@@ -116,7 +116,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.kind = (type == "ellipse") ? xBezelShape::Ellipse : (type == "poly") ? xBezelShape::Poly
 			: (type == "text") ? xBezelShape::Text : (type == "grille") ? xBezelShape::Grille : xBezelShape::Rect;
 		s.pitch = num(so, "pitch", s.pitch);
-		s.dot = num(so, "dot", s.dot);
+		s.bar = num(so, "bar", s.bar);
 		const QString from = so.value("from").toString();
 		s.from = (from == "top-right") ? xBezelShape::TopRight : (from == "bottom-left") ? xBezelShape::BottomLeft
 			: (from == "bottom-right") ? xBezelShape::BottomRight : xBezelShape::TopLeft;
@@ -212,11 +212,14 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		const double gap = std::max(skin.insertGap * u, 1.0);
 		const double rad = geom.slopeRad + 0.4 * iw;
 		const QRectF ins = well.adjusted(-iw, -iw, iw, iw);
-		// the gap: dark, its far wall catching a little light
+		// the gap: a channel in the face's own plastic - its floor dark, the wall under
+		// the light's side in shadow, the far one lit, and the insert standing up out of it
 		const QRectF groove = ins.adjusted(-gap, -gap, gap, gap);
-		p.setBrush(QColor(0, 0, 0, 170));
+		p.setBrush(skin.faceColor.darker(240));
 		p.drawRoundedRect(groove, rad + gap, rad + gap);
-		edgeOf(groove.adjusted(-gap * 0.5, -gap * 0.5, gap * 0.5, gap * 0.5), rad + gap * 1.5, std::max(gap * 0.5, 0.75), false);
+		const double wall = std::max(gap * 0.4, 0.75);
+		edgeOf(groove, rad + gap, wall, false);
+		edgeOf(ins.adjusted(-wall, -wall, wall, wall), rad + wall, wall, true);
 		p.setBrush(brushOf(skin.insertColor, skin.insertColor2, ins));
 		p.drawRoundedRect(ins, rad, rad);
 	}
@@ -252,26 +255,42 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			tr.shear(-s.slant, 0);
 			path = tr.map(text);
 		} else if (s.kind == xBezelShape::Grille) {
-			// rows of round holes, the grid in the rectangle's middle; each with a lit lower edge
+			// A lattice of the face's plastic over a dark opening: bars across, then bars
+			// down over them. The lower ones lie in the upper ones' shadow; the upper
+			// ones have a lit and a dark edge, so the ribs show on a dark cabinet too
 			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
-			const double pitch = std::max(s.pitch * u, 2.0);
-			const double dot = std::max(s.dot * u, 1.0);
-			const int nx = std::max(1, int((rc.width() - dot) / pitch) + 1);
-			const int ny = std::max(1, int((rc.height() - dot) / pitch) + 1);
-			const double x0 = rc.center().x() - (nx - 1) * pitch / 2;
-			const double y0 = rc.center().y() - (ny - 1) * pitch / 2;
-			QPainterPath lit;
-			for (int j = 0; j < ny; j++) {
-				for (int i = 0; i < nx; i++) {
-					const QPointF at(x0 + i * pitch, y0 + j * pitch);
-					path.addEllipse(at, dot / 2, dot / 2);
-					lit.addEllipse(at + QPointF(dot * 0.14, dot * 0.14), dot / 2, dot / 2);
-				}
-			}
-			p.setBrush(QColor(255, 255, 255, 60));
-			p.drawPath(lit);
+			const double pitch = std::max(s.pitch * u, 3.0);
+			const double bar = std::min(std::max(s.bar * u, 1.0), pitch - 1.0);
+			const double line = std::max(0.07 * u, 0.6);
+			const int nx = std::max(1, int((rc.width() + pitch - bar) / pitch));
+			const int ny = std::max(1, int((rc.height() + pitch - bar) / pitch));
+			// the holes whole: the lattice starts and ends with a bar
+			const QRectF in(rc.center().x() - ((nx - 1) * pitch + bar) / 2, rc.center().y() - ((ny - 1) * pitch + bar) / 2,
+				(nx - 1) * pitch + bar, (ny - 1) * pitch + bar);
 			p.setBrush(s.color);
-			p.drawPath(path);
+			p.drawRect(in);
+			const QColor upper = skin.faceColor2.isValid() ? skin.faceColor2 : skin.faceColor;
+			for (int j = 0; j < ny; j++) {
+				const QRectF b(in.left(), in.top() + j * pitch, in.width(), bar);
+				p.setBrush(upper.darker(150));
+				p.drawRect(b);
+				p.setBrush(QColor(255, 255, 255, 28));
+				p.drawRect(QRectF(b.left(), b.top(), b.width(), line));
+			}
+			for (int i = 0; i < nx; i++) {
+				const QRectF b(in.left() + i * pitch, in.top(), bar, in.height());
+				// its shadow on what lies under it, to the right
+				p.setBrush(QColor(0, 0, 0, 90));
+				p.drawRect(QRectF(b.right(), b.top(), line * 1.5, b.height()));
+				p.setBrush(upper);
+				p.drawRect(b);
+				p.setBrush(QColor(255, 255, 255, 75));
+				p.drawRect(QRectF(b.left(), b.top(), line, b.height()));
+				p.setBrush(QColor(0, 0, 0, 80));
+				p.drawRect(QRectF(b.right() - line, b.top(), line, b.height()));
+			}
+			// the opening's own edge: pressed into the face
+			edgeOf(in.adjusted(-line, -line, line, line), 0, line, false);
 			continue;
 		} else {
 			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);

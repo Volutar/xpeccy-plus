@@ -4868,6 +4868,8 @@ void SetupWin::makeBezelPopup() {
 		sld->setTickInterval(rows[i].tick);
 		sld->setMinimumWidth(200);
 		sld->setToolTip(lab->toolTip());
+		static const char* ids[4] = {"bezelWidth", "bezelCorner", "bezelReflect", "bezelZoom"};
+		sld->setObjectName(ids[i]);
 		lay->addWidget(lab, i, 0);
 		lay->addWidget(sld, i, 1);
 		sldBezel[i] = sld;
@@ -4879,8 +4881,10 @@ void SetupWin::makeBezelPopup() {
 	cbBezelInside = new QCheckBox(tr("Fill inside"));
 	cbBezelInside->setToolTip(tr("The cabinet as wide as the window,\nthe side fill inside its glass"));
 	lay->addWidget(cbBezelInside, 4, 1);
+	cbBezelInside->setObjectName("bezelInside");
 	connect(cbBezelInside, &QCheckBox::toggled, this, [this](bool on) {
 		conf.vid.bezelInside = on ? 1 : 0;
+		sldBezel[1]->setEnabled(!on);		// as wide as the window: no corners of its own to round
 		emit s_fill();
 	});
 	QPushButton* def = new QPushButton(tr("Defaults"));
@@ -4920,6 +4924,7 @@ void SetupWin::bezelToUi() {
 	cbBezelInside->blockSignals(true);
 	cbBezelInside->setChecked(conf.vid.bezelInside);
 	cbBezelInside->blockSignals(false);
+	sldBezel[1]->setEnabled(!conf.vid.bezelInside);
 }
 
 void SetupWin::bezelTake() {

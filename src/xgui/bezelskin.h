@@ -33,8 +33,8 @@ struct xBezelShape {
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
 	double spacing = 0;		// ...its letters that much further apart
-	double pitch = 1;		// Grille: round holes of `dot` across, that far apart, over its rectangle
-	double dot = 0.5;
+	double pitch = 1;		// Grille: bars `bar` wide, that far apart, across and over them down: square holes
+	double bar = 0.4;
 	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right; below 0: pressed in
 };
 
