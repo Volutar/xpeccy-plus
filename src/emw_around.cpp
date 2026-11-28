@@ -154,9 +154,9 @@ const char* aroundDrawBody() {
 		"    col *= 1.0 - 0.65 * sh * sh;\n"
 		// The slope lies between two round-cornered edges, the opening's and its own outer
 		// one. Across it (along: 0 at the opening, 1 at the outer edge) the corner's
-		// centre moves from the one's to the other's; a point past that centre both
-		// ways faces out from it, any other point faces straight out of its side. So
-		// the sides turn into each other over the corner as the edges themselves do.
+		// centre moves from the one's to the other's (qn: this point from that centre):
+		// past it both ways the two faces turn into each other, short of it a point
+		// belongs to its side's face. So the faces meet over the corner as the edges do.
 		// (the opening bends with the glass, the slope's outer edge stays straight)
 		"    vec2 pn = pc / hg;\n"
 		"    vec2 pcW = pc * (1.0 + vec2(pn.y * pn.y * u_bend.x, pn.x * pn.x * u_bend.y));\n"
@@ -164,8 +164,6 @@ const char* aroundDrawBody() {
 		"    float dOut = box(pc, hg + u_bz.x + u_bz.y, u_bz.w);\n"
 		"    float along = clamp(dIn / max(dIn - dOut, 0.001), 0.0, 1.0);\n"
 		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc) - (hg + u_bz.x + u_bz.y - u_bz.w), along);\n"
-		"    vec2 n = ((qn.x > 0.0) && (qn.y > 0.0)) ? normalize(qn) : ((qn.x > qn.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0));\n"
-		"    n *= vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
 		// Each of the slope's four faces is a mirror of its own, set along its edge of the
 		// glass: a side face shows the picture across it at the same height, the top and
 		// the bottom one at the same place across - where the glass is bent, along the
@@ -173,8 +171,14 @@ const char* aroundDrawBody() {
 		// The picture's light, three ways (u_glow has mipmaps): as that mirror shows
 		// it, sharper by the glass; spread wide; and the whole picture's mean
 		"    vec2 qm = abs(pcW) - hg;\n"
-		"    float meet = max(0.25 * u_bz.y, 2.0);\n"
-		"    float sideFace = smoothstep(-meet, meet, qm.x - qm.y);\n"
+		// (which face: by the corner the slope turns about here - its centre and radius go
+		// from the opening's to the outer edge's across it, so the faces run into each
+		// other over the arc that is there, wide where the radius is; over a pixel at
+		// the least, for a corner that is sharp)
+		// (short of that centre both ways the nearer side is the face: the two are
+		// measured from where the further one is 0)
+		"    vec2 qa = max(qn - min(max(qn.x, qn.y), 0.0) + 1.0, vec2(0.0));\n"
+		"    float sideFace = (qa.x * qa.x) / max(dot(qa, qa), 0.0001);\n"
 		"    float soft = 1.0 - abs(2.0 * sideFace - 1.0);\n"
 		"    vec2 sg = vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
 		"    vec2 past = max(qm - u_bz.x, vec2(0.0));\n"
@@ -198,7 +202,7 @@ const char* aroundDrawBody() {
 		"    }\n"
 		"    float cs = clamp(0.5 - dOut, 0.0, 1.0);\n"
 		"    if (cs > 0.0) {\n"
-		"        float side = mix(u_shade.y, (n.y > 0.0) ? u_shade.x : u_shade.z, abs(n.y));\n"
+		"        float side = mix(u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
 		"        vec3 base = u_slopeCol * side * grain;\n"
 		// the lip by the opening catches the most
 		"        float lip = 1.0 - smoothstep(0.0, 0.18, along);\n"
