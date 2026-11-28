@@ -4836,7 +4836,7 @@ void SetupWin::fillPut() {
 
 // The cabinet's settings, in the order of the pop-up's rows
 static int* bezel_val(int i) {
-	int* vals[3] = {&conf.vid.bezelWidth, &conf.vid.bezelReflect, &conf.vid.bezelRoom};
+	int* vals[3] = {&conf.vid.bezelWidth, &conf.vid.bezelReflect, &conf.vid.bezelZoom};
 	return vals[i];
 }
 
@@ -4846,7 +4846,7 @@ void SetupWin::makeBezelPopup() {
 	static const struct {const char* name; const char* tip; int min; int max; int step; int tick; int def;} rows[3] = {
 		{"Width", "How wide the slope around the glass is", BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX, 5, 10, BEZEL_WIDTH_DEF},
 		{"Reflection", "How much of the picture's light the cabinet shows", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
-		{"Make room", "The picture made smaller, so the cabinet fits", 0, BEZEL_ROOM_MAX, 1, 5, 0},
+		{"Zoom", "Closer to the screen: the cabinet runs past the window", 0, 100, 5, 10, 0},
 	};
 	ui.cbBezel->addItem(tr("None"), QString());
 	foreach(const QString& nam, bezel_names())

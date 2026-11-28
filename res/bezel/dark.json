@@ -3,17 +3,14 @@
 	"ring": 0.8,
 	"opening": {"radius": 1.8},
 	"slope": {"color": "#111112", "corner": 0.6, "top": 0.5, "side": 1.0, "bottom": 2.0},
-	"face": {
-		"left": 9, "right": 9, "top": 7, "bottom": 17, "radius": 2.5,
-		"color": ["#35342f", "#262523"], "shadow": 5
-	},
+	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17, "radius": 2.5, "color": ["#35342f", "#262523"], "shadow": 5},
 	"shapes": [
-		{"type": "poly", "from": "bottom-left", "points": [[6.6, -6.6], [11.6, -6.6], [12.8, -10.4], [7.8, -10.4]], "color": "#0b0b0b", "relief": 0.12},
-		{"type": "poly", "from": "bottom-left", "points": [[7.15, -7.0], [7.95, -7.0], [8.9, -10.0], [8.1, -10.0]], "color": ["#f03a2e", "#c71f16"]},
-		{"type": "poly", "from": "bottom-left", "points": [[8.2, -7.0], [9.0, -7.0], [9.95, -10.0], [9.15, -10.0]], "color": ["#f6dc2a", "#cfae10"]},
-		{"type": "poly", "from": "bottom-left", "points": [[9.25, -7.0], [10.05, -7.0], [11.0, -10.0], [10.2, -10.0]], "color": ["#2cc24a", "#178f2c"]},
-		{"type": "poly", "from": "bottom-left", "points": [[10.3, -7.0], [11.1, -7.0], [12.05, -10.0], [11.25, -10.0]], "color": ["#3fd0f2", "#1596c2"]},
-		{"type": "text", "from": "bottom-left", "text": "XPECCY+", "x": 13.7, "y": -7.3, "h": 2.4, "slant": 0.316, "spacing": 0.32, "color": ["#d9d6cc", "#8d8a81"], "relief": 0.09},
-		{"type": "ellipse", "from": "bottom-right", "x": -9.4, "y": -9.2, "w": 1.3, "h": 1.3, "color": ["#ff5a3c", "#c81e10"], "relief": 0.07}
+		{"type": "rect", "from": "bottom-left", "x": 6.4, "y": -10.6, "w": 23.3, "h": 4.0, "radius": 0.5, "color": ["#101010", "#191918"], "relief": -0.1},
+		{"type": "poly", "from": "bottom-left", "points": [[7.2, -7.4], [7.9, -7.4], [8.66, -9.8], [7.96, -9.8]], "color": ["#f03a2e", "#c71f16"]},
+		{"type": "poly", "from": "bottom-left", "points": [[8.15, -7.4], [8.85, -7.4], [9.61, -9.8], [8.91, -9.8]], "color": ["#f6dc2a", "#cfae10"]},
+		{"type": "poly", "from": "bottom-left", "points": [[9.1, -7.4], [9.799999999999999, -7.4], [10.559999999999999, -9.8], [9.86, -9.8]], "color": ["#2cc24a", "#178f2c"]},
+		{"type": "poly", "from": "bottom-left", "points": [[10.05, -7.4], [10.75, -7.4], [11.51, -9.8], [10.81, -9.8]], "color": ["#3fd0f2", "#1596c2"]},
+		{"type": "text", "from": "bottom-left", "text": "XPECCY+", "x": 12.6, "y": -7.65, "h": 1.9, "slant": 0.316, "spacing": 0.3, "color": ["#dedbd1", "#9a978e"]},
+		{"type": "rect", "from": "bottom-right", "x": -9.6, "y": -9.2, "w": 1.2, "h": 1.2, "radius": 0.15, "color": ["#6bea7c", "#1f9a3a"], "relief": 0.07}
 	]
 }

@@ -1461,7 +1461,7 @@ none - nothing comes back (+2A, +3)</string>
                <item row="3" column="2">
                 <widget class="QToolButton" name="tbBezel">
                  <property name="toolTip">
-                  <string>The cabinet's width, reflection and room</string>
+                  <string>The cabinet's width, reflection and zoom</string>
                  </property>
                  <property name="text">
                   <string>...</string>

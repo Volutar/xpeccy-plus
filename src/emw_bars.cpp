@@ -666,7 +666,7 @@ void MainWin::tbFill(QToolBar* bar) {
 	bar->setAcceptDrops(!conf.win.tbLocked);
 	static_cast<xToolBar*>(bar)->watch();
 	// what there is to fit is known now; fullscreen's bar is as wide as the screen
-	tbSize(bar, (bar == fsTool) ? frame->width() : drawW);
+	tbSize(bar, (bar == fsTool) ? frame->width() : drawRoomW);
 }
 
 // The user's size, or Auto: 24 while every button fits the width at 24, else 16. The
@@ -690,7 +690,7 @@ void MainWin::tbSize(QToolBar* bar, int width) {
 // comes from the picture alone, so updateWindow decides the same size and stops there.
 void MainWin::tbAuto() {
 	int was = toolBar->iconSize().width();
-	tbSize(toolBar, drawW);
+	tbSize(toolBar, drawRoomW);
 	if (fsTool && fsTool->isVisible()) tbSize(fsTool, frame->width());
 	if ((toolBar->iconSize().width() != was) && !conf.vid.fullScreen)
 		updateWindow();

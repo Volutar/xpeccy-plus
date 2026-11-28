@@ -33,7 +33,7 @@ struct xBezelShape {
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
 	double spacing = 0;		// ...its letters that much further apart
-	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right
+	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right; below 0: pressed in
 };
 
 struct xBezelSkin {
@@ -57,8 +57,6 @@ struct xBezelSkin {
 	QVector<xBezelShape> shapes;
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
-	// how far above the cabinet's middle the picture's middle stands, in picture heights
-	double bias() const {return (faceBottom - faceTop) / 200.0;}
 };
 
 // where a skin's parts stand around a picture: device pixels, rows from the bottom as GL counts

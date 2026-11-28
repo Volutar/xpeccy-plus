@@ -380,7 +380,7 @@ void saveConfig() {
 	fprintf(cfile, "bezel = %s\n", conf.vid.bezel.empty() ? "none" : conf.vid.bezel.c_str());
 	fprintf(cfile, "bezel.width = %i\n", conf.vid.bezelWidth);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
-	fprintf(cfile, "bezel.room = %i\n", conf.vid.bezelRoom);
+	fprintf(cfile, "bezel.zoom = %i\n", conf.vid.bezelZoom);
 	fprintf(cfile, "menubar = %s\n", YESNO(conf.win.menubar));
 	fprintf(cfile, "toolbar = %s\n", YESNO(conf.win.toolbar));
 	if (conf.win.tbIcons) {
@@ -1010,7 +1010,7 @@ void loadConfig() {
 	conf.vid.bezel.clear();
 	conf.vid.bezelWidth = BEZEL_WIDTH_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
-	conf.vid.bezelRoom = 0;
+	conf.vid.bezelZoom = 0;
 	conf.vid.scale = 2;		// a config with no scale must not make a zero-size window
 	conf.win.menubar = 1;
 	conf.win.toolbar = 1;
@@ -1400,7 +1400,7 @@ void loadConfig() {
 					if (pnam=="bezel") conf.vid.bezel = (pval == "none") ? std::string() : pval;
 					if (pnam=="bezel.width") conf.vid.bezelWidth = getRanged(arg.s, BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
-					if (pnam=="bezel.room") conf.vid.bezelRoom = getRanged(arg.s, 0, BEZEL_ROOM_MAX);
+					if (pnam=="bezel.zoom") conf.vid.bezelZoom = getRanged(arg.s, 0, 100);
 					if (pnam=="menubar") conf.win.menubar = arg.b;
 					if (pnam=="toolbar") conf.win.toolbar = arg.b;
 					if (pnam=="toolbar.icons") conf.win.tbIcons = ((arg.i == 16) || (arg.i == 24)) ? arg.i : 0;

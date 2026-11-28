@@ -12,6 +12,8 @@ int drawX = 0;
 int drawY = 0;
 int drawW = 0;
 int drawH = 0;
+int drawRoomW = 0;
+int drawRoomH = 0;
 int drawZoom = 0;
 int drawPX = 0;
 int drawPY = 0;
@@ -98,11 +100,14 @@ static QSize fullscreenSize;
 // device pixels per logical one on that monitor
 static double fitDpr = 1.0;
 
-// a cabinet's own middle lies under the picture's by this much of the picture's height
-static double bezelBias = 0.0;
+// what a cabinet takes beside the picture: left, right, top, bottom, in picture heights
+static double bezelM[4] = {0.0, 0.0, 0.0, 0.0};
 
-void vid_set_bezel_bias(double bias) {
-	bezelBias = bias;
+void vid_set_bezel_margins(double left, double right, double top, double bottom) {
+	bezelM[0] = left;
+	bezelM[1] = right;
+	bezelM[2] = top;
+	bezelM[3] = bottom;
 }
 
 void vid_set_dpr(double dpr) {
@@ -227,21 +232,53 @@ vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio,
 void vid_upd_scale(const QSize& screenSize) {
 	if (!screenSize.isEmpty()) fullscreenSize = screenSize;
 	Video* vid = conf.zx->vid;
-	// A cabinet's room: the picture is fitted into the window less that share and stands
-	// in the middle of the whole of it. A window of the zoom's own size has no room to give
+	// A cabinet stands around the picture whole: a fitted picture is made smaller by its
+	// margins, a window of the zoom's own size grows by them. Zoom takes the margins
+	// away again, up to the picture as without a cabinet - the cabinet then runs past
+	// the window's edges.
 	const QSize room = vid_room(conf.vid.fullScreen);
-	const int share = (!conf.vid.bezel.empty() && !room.isEmpty()) ? conf.vid.bezelRoom : 0;
-	const QSize inner = share ? QSize(room.width() * (100 - share) / 100, room.height() * (100 - share) / 100) : room;
+	const double part = (conf.vid.gl && !conf.vid.bezel.empty()) ? (100 - conf.vid.bezelZoom) / 100.0 : 0.0;
+	const double ml = bezelM[0] * part;
+	const double mr = bezelM[1] * part;
+	const double mt = bezelM[2] * part;
+	const double mb = bezelM[3] * part;
+	const bool cab = (ml + mr + mt + mb) > 0.0;
+	const double xscale = conf.zx->hw->xscale;		// pixel aspect, 1.0 on every zx
+	QSize inner = room;
+	if (cab && !room.isEmpty()) {
+		// the picture's height that lets the cabinet in: by the room's height, and by
+		// its width at the picture's shape
+		const vCoord crop = vid_crop_size(vid, vid->brdmode);
+		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
+		double h = room.height() / (1.0 + mt + mb);
+		if (conf.vid.keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
+		inner = QSize(std::max(1, int(room.width() - h * (ml + mr))), std::max(1, int(h)));
+	}
 	vidFit f = vid_fit(vid, vid->brdmode, inner, conf.vid.scale, conf.vid.keepRatio,
-		conf.vid.intScale, conf.vid.fillBorder, conf.zx->hw->xscale, fitDpr);	// pixel aspect, 1.0 on every zx
-	if (share) {
+		conf.vid.intScale, conf.vid.fillBorder, xscale, fitDpr);
+	if (cab && room.isEmpty()) {
+		// the window is the cabinet's size
+		const int left = int(ml * f.h + 0.5);
+		const int top = int(mt * f.h + 0.5);
+		f.roomW = f.w + left + int(mr * f.h + 0.5);
+		f.roomH = f.h + top + int(mb * f.h + 0.5);
+		f.x = left;
+		f.y = top;
+		f.devW = int(f.roomW * fitDpr + 0.5);
+		f.devH = int(f.roomH * fitDpr + 0.5);
+		f.px = int(f.x * fitDpr + 0.5);
+		f.py = f.devH - int(f.y * fitDpr + 0.5) - f.ph;
+	} else if (cab) {
+		// the cabinet in the window's middle, the picture where it stands in the cabinet
 		f.roomW = room.width();
 		f.roomH = room.height();
 		f.devW = int(f.roomW * fitDpr + 0.5);
 		f.devH = int(f.roomH * fitDpr + 0.5);
-		f.px = (f.devW - f.pw) / 2;
-		// the cabinet in the middle: the picture above it, as far as the window lets it
-		f.py = (f.devH - f.ph) / 2 + int(bezelBias * f.ph + 0.5);
+		const double left = ml * f.ph;
+		const double bottom = mb * f.ph;
+		f.px = int((f.devW - (f.pw + left + mr * f.ph)) / 2 + left + 0.5);
+		f.py = int((f.devH - (f.ph + bottom + mt * f.ph)) / 2 + bottom + 0.5);
+		f.px = std::max(0, std::min(f.px, f.devW - f.pw));
 		f.py = std::max(0, std::min(f.py, f.devH - f.ph));
 		f.x = (int)std::floor(f.px / fitDpr + 0.5);
 		f.y = (int)std::floor((f.devH - f.py - f.ph) / fitDpr + 0.5);
@@ -252,6 +289,8 @@ void vid_upd_scale(const QSize& screenSize) {
 	drawY = f.y;
 	drawW = f.w;
 	drawH = f.h;
+	drawRoomW = f.roomW;
+	drawRoomH = f.roomH;
 	drawZoom = f.zoom;
 	drawPX = f.px;
 	drawPY = f.py;

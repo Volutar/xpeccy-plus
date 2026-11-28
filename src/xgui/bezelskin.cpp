@@ -206,8 +206,9 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, const QRect& p
 			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
 			else path.addRoundedRect(rc, s.radius * u, s.radius * u);
 		}
-		if (s.relief > 0) {
-			const double d = std::max(s.relief * u, 0.75);
+		if (s.relief != 0) {
+			// pressed in: the light and the shadow change sides
+			const double d = std::max(std::fabs(s.relief) * u, 0.75) * ((s.relief < 0) ? -1.0 : 1.0);
 			p.setBrush(QColor(0, 0, 0, 120));
 			p.drawPath(path.translated(d, d));
 			p.setBrush(QColor(255, 255, 255, 80));

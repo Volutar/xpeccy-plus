@@ -276,6 +276,7 @@ void MainWin::applyOnTop() {
 
 void MainWin::updateWindow() {
 	block = 1;
+	bezelSync();
 	// the texture still holds the frame cut to the old bounds, and painting it
 	// into the resized window would stretch it until the next frame arrives
 	refit = 1;
@@ -285,7 +286,7 @@ void MainWin::updateWindow() {
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(QSize());
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
-	const QSize zoomSize(drawW, drawH);	// windowed: the zoom's size
+	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
 	// window out of the state, and Qt puts it where it was when the state came - which,
 	// for a start in fullscreen, is before it was ever shown, at 0,0
@@ -1903,6 +1904,8 @@ void MainWin::paintGLView() {
 	if (bezelSync()) {
 		vid_upd_scale();
 		refit = 1;
+		// a window of the zoom's size is the cabinet's size: it follows once this paint is over
+		if (!winFit && !conf.vid.fullScreen) QTimer::singleShot(0, this, &MainWin::updateWindow);
 	}
 
 	// The window (or the border) has just changed. Read the frame out of the
@@ -4610,8 +4613,12 @@ void MainWin::fillBorderMenu() {
 void MainWin::fillPreview() {
 	Video* vid = conf.zx->vid;
 	const vCoord was = vid->vsze;
+	const QSize roomWas(drawRoomW, drawRoomH);
+	bezelSync();
 	vid_upd_scale();
-	if ((vid->vsze.x != was.x) || (vid->vsze.y != was.y)) {
+	// (a cabinet changes the size of a window that is the zoom's size)
+	const bool grew = !winFit && !conf.vid.fullScreen && (QSize(drawRoomW, drawRoomH) != roomWas);
+	if ((vid->vsze.x != was.x) || (vid->vsze.y != was.y) || grew) {
 		optResize();
 	} else {
 		presentFrame();

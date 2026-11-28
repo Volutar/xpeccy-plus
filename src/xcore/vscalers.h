@@ -53,8 +53,8 @@ bool sfill_sharp();
 #define BEZEL_WIDTH_MAX		120
 #define BEZEL_WIDTH_DEF		45
 #define BEZEL_REFLECT_DEF	50
-#define BEZEL_ROOM_MAX		40
-void vid_set_bezel_bias(double bias);	// xBezelSkin::bias() of the skin in use
+// what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
+void vid_set_bezel_margins(double left, double right, double top, double bottom);
 
 // Where the frame goes inside the window, in window pixels. The picture is
 // always drawn at a whole multiple of the dot, so this is the window itself in
@@ -64,6 +64,8 @@ extern int drawX;
 extern int drawY;
 extern int drawW;
 extern int drawH;
+extern int drawRoomW;	// the room the picture stands in: the window's, a cabinet's margins in it
+extern int drawRoomH;
 // window pixels per dot, or 0 when the picture is stretched to the screen
 extern int drawZoom;
 // the same in device pixels, as GL draws it, and the screen scale it was laid out at

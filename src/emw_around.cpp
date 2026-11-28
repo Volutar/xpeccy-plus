@@ -141,7 +141,7 @@ const char* aroundDrawBody() {
 		"    vec3 direct = pow(textureLod(u_glow, back, 3.0 * along).rgb, vec3(2.2));\n"
 		"    vec3 spread = pow(textureLod(u_glow, (edge + hg) / u_pic.zw, 4.0).rgb, vec3(2.2));\n"
 		"    vec3 mean = pow(textureLod(u_glow, vec2(0.5), 16.0).rgb, vec3(2.2));\n"
-		"    float crease = ((o.x > 0.0) && (o.y > 0.0)) ? 0.55 : 1.0;\n"
+		"    float crease = 1.0 - 0.9 * abs(n.x * n.y);\n"
 		// plastic is not even: a grain that stays where it is
 		"    float grain = 1.0 + 0.05 * (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5);\n"
 		"    vec4 ft = texelFetch(u_face, ivec2(gl_FragCoord.xy), 0);\n"
@@ -245,19 +245,31 @@ bool MainWin::seenTarget(const QSize& view) {
 	return ok;
 }
 
-// The cabinet's skin read when the choice changes; true: it did, and the picture's place
-// with it. Called before a paint places the picture.
+// The cabinet's skin read when the choice changes, and what it takes beside the picture
+// told to the fit; true: that changed, and the picture's place with it. Called before
+// the picture is placed (updateWindow, fillPreview, a paint's top).
 bool MainWin::bezelSync() {
 	const QString name = QString::fromStdString(conf.vid.bezel);
-	if (name == bezelSkin.name) return false;
-	if (name.isEmpty()) {
-		bezelSkin = xBezelSkin();
-	} else {
-		QString err;
-		if (!bezelSkin.load(name, &err)) xlog(XLG_GL, XLL_WARN, "%s", err.toLocal8Bit().constData());
+	const QString key = QString("%1|%2").arg(name).arg(conf.vid.bezelWidth);
+	if (key == bezelKey) return false;
+	bezelKey = key;
+	if (name != bezelSkin.name) {
+		if (name.isEmpty()) {
+			bezelSkin = xBezelSkin();
+		} else {
+			QString err;
+			if (!bezelSkin.load(name, &err)) xlog(XLG_GL, XLL_WARN, "%s", err.toLocal8Bit().constData());
+		}
+		faceKey.clear();
 	}
-	faceKey.clear();
-	vid_set_bezel_bias(name.isEmpty() ? 0.0 : bezelSkin.bias());
+	if (name.isEmpty()) {
+		vid_set_bezel_margins(0, 0, 0, 0);
+	} else {
+		// the ring, the slope, the face and a little of what is behind it, for its edge to show
+		const double in = bezelSkin.ring + conf.vid.bezelWidth / 10.0 + 1.5;
+		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
+			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
+	}
 	return true;
 }
 
