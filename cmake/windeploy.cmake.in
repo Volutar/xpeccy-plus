@@ -76,6 +76,25 @@ endif()
 # MSYS2's Qt (win-arm64) they are libc++, ICU, harfbuzz, freetype and the rest. Each is
 # taken from beside Qt or the compiler; one found nowhere stops the install here rather
 # than on a user's machine.
+# MSYS2's SDL2 is sdl2-compat: a shim that loads SDL3.dll by hand, so no import table names
+# it and without it the app stops in a modal error before main(). Put SDL3 beside it.
+set(sdl2_src "")
+foreach(d "${CMAKE_INSTALL_PREFIX}" "@CXX_BIN_DIR@")
+	if(NOT sdl2_src AND EXISTS "${d}/SDL2.dll")
+		set(sdl2_src "${d}/SDL2.dll")
+	endif()
+endforeach()
+if(sdl2_src)
+	file(STRINGS "${sdl2_src}" sdl2_shim REGEX "Failed loading SDL3" LIMIT_COUNT 1)
+	if(sdl2_shim)
+		if(NOT EXISTS "@CXX_BIN_DIR@/SDL3.dll")
+			message(FATAL_ERROR "SDL2 is the sdl2-compat shim, but @CXX_BIN_DIR@/SDL3.dll is not there")
+		endif()
+		message(STATUS "sdl2-compat: adding @CXX_BIN_DIR@/SDL3.dll")
+		file(COPY "@CXX_BIN_DIR@/SDL3.dll" DESTINATION "${CMAKE_INSTALL_PREFIX}")
+	endif()
+endif()
+
 set(CMAKE_GET_RUNTIME_DEPENDENCIES_PLATFORM "windows+pe")
 set(CMAKE_GET_RUNTIME_DEPENDENCIES_TOOL "objdump")
 set(CMAKE_GET_RUNTIME_DEPENDENCIES_COMMAND "@CMAKE_OBJDUMP@")
