@@ -4897,7 +4897,7 @@ void SetupWin::makeBezelPopup() {
 	connect(def, &QPushButton::released, this, [this]() {
 		for (int i = 0; i < 6; i++)
 			sldBezel[i]->setValue(rows[i].def);
-		cbBezelInside->setChecked(false);
+		cbBezelInside->setChecked(true);
 	});
 	connect(ui.tbBezel, &QToolButton::released, this, [this]() {
 		bezelPop->adjustSize();
