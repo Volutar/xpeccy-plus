@@ -3768,9 +3768,9 @@ void MainWin::initMenuBar() {
 			act->setChecked(item == cur);
 		}
 	});
-	// a monitor's cabinet around the picture: none, or one of the skins
+	// a monitor's cabinet around the picture: none, or one of the skins. It stands in the
+	// Display menu, after the looks (fillUserMenu)
 	bezelMenu = new xMenu("Bezel", this);
-	viewMenu->addMenu(bezelMenu);
 	QActionGroup* bezGrp = new QActionGroup(bezelMenu);
 	QStringList bnames = bezel_names();
 	bnames.prepend(QString());
@@ -3787,8 +3787,7 @@ void MainWin::initMenuBar() {
 		});
 		if (bnam.isEmpty()) bezelMenu->addSeparator();
 	}
-	// (the submenu stands in View and in Display: its ticks are set as it opens)
-	connect(viewMenu, &QMenu::aboutToShow, this, [this]() {
+	connect(shdMenu, &QMenu::aboutToShow, this, [this]() {
 		bezelMenu->setEnabled(conf.vid.gl);
 	});
 	connect(bezelMenu, &QMenu::aboutToShow, this, [this]() {
