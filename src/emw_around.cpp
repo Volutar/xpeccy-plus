@@ -182,11 +182,13 @@ const char* aroundDrawBody() {
 		"    float soft = 1.0 - abs(2.0 * sideFace - 1.0);\n"
 		"    vec2 sg = vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
 		"    vec2 past = max(qm - u_bz.x, vec2(0.0));\n"
-		// What a face shows further from the glass lies deeper behind it, and looks
-		// smaller for that: along the face the picture draws in towards the middle, and
-		// past its end the face shows none of it - no edge of the picture drawn out
-		"    float farS = pcW.y * (1.0 + 0.8 * past.x / hg.y);\n"
-		"    float farT = pcW.x * (1.0 + 0.8 * past.y / hg.y);\n"
+		// A face comes out from the glass towards the eye, as a box's wall does: what is
+		// on it spreads out from the screen's middle the nearer it is. So a face reads
+		// the picture along the line from the middle through the point - the stripes of
+		// a side face open out towards its outer edge - and past the picture's end it
+		// shows none of it, no edge of the picture drawn out
+		"    float farS = pcW.y * hg.x / max(abs(pcW.x), hg.x);\n"
+		"    float farT = pcW.x * hg.y / max(abs(pcW.y), hg.y);\n"
 		// (not to black there: the next face's own light comes round the corner)
 		"    float fade = max(0.7 * u_bz.y, 2.0);\n"
 		"    float seeS = 1.0 - 0.75 * smoothstep(0.0, fade, abs(farS) - hg.y);\n"
