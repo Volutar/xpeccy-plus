@@ -103,17 +103,20 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	shadow = num(fc, "shadow", shadow);
 	colors(fc.value("color"), &faceColor, &faceColor2);
 	bevel = num(fc, "bevel", bevel);
-	const QJsonObject rm = fc.value("rim").toObject();
-	rimWidth = num(rm, "width", rimWidth);
-	colors(rm.value("color"), &rimColor, &rimColor2);
-	if (!rimColor.isValid()) rimWidth = 0;
+	const QJsonObject in = fc.value("insert").toObject();
+	insertWidth = num(in, "width", insertWidth);
+	insertGap = num(in, "gap", insertGap);
+	colors(in.value("color"), &insertColor, &insertColor2);
+	if (!insertColor.isValid()) insertWidth = 0;
 	const QJsonArray arr = o.value("shapes").toArray();
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
 		xBezelShape s;
 		const QString type = so.value("type").toString();
 		s.kind = (type == "ellipse") ? xBezelShape::Ellipse : (type == "poly") ? xBezelShape::Poly
-			: (type == "text") ? xBezelShape::Text : xBezelShape::Rect;
+			: (type == "text") ? xBezelShape::Text : (type == "grille") ? xBezelShape::Grille : xBezelShape::Rect;
+		s.pitch = num(so, "pitch", s.pitch);
+		s.dot = num(so, "dot", s.dot);
 		const QString from = so.value("from").toString();
 		s.from = (from == "top-right") ? xBezelShape::TopRight : (from == "bottom-left") ? xBezelShape::BottomLeft
 			: (from == "bottom-right") ? xBezelShape::BottomRight : xBezelShape::TopLeft;
@@ -204,12 +207,18 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 	// the slope's outer edge, and a frame standing round it
 	const QRectF well(outer.left() + skin.faceLeft * u, outer.top() + skin.faceTop * u,
 		outer.width() - (skin.faceLeft + skin.faceRight) * u, outer.height() - (skin.faceTop + skin.faceBottom) * u);
-	if (skin.rimWidth > 0) {
-		const double rw = skin.rimWidth * u;
-		const QRectF rim = well.adjusted(-rw, -rw, rw, rw);
-		p.setBrush(brushOf(skin.rimColor, skin.rimColor2, rim));
-		p.drawRoundedRect(rim, geom.slopeRad + rw, geom.slopeRad + rw);
-		edgeOf(rim, geom.slopeRad + rw, std::max(skin.bevel, 0.25) * u, true);
+	if (skin.insertWidth > 0) {
+		const double iw = skin.insertWidth * u;
+		const double gap = std::max(skin.insertGap * u, 1.0);
+		const double rad = geom.slopeRad + 0.4 * iw;
+		const QRectF ins = well.adjusted(-iw, -iw, iw, iw);
+		// the gap: dark, its far wall catching a little light
+		const QRectF groove = ins.adjusted(-gap, -gap, gap, gap);
+		p.setBrush(QColor(0, 0, 0, 170));
+		p.drawRoundedRect(groove, rad + gap, rad + gap);
+		edgeOf(groove.adjusted(-gap * 0.5, -gap * 0.5, gap * 0.5, gap * 0.5), rad + gap * 1.5, std::max(gap * 0.5, 0.75), false);
+		p.setBrush(brushOf(skin.insertColor, skin.insertColor2, ins));
+		p.drawRoundedRect(ins, rad, rad);
 	}
 	for (const xBezelShape& s : skin.shapes) {
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
@@ -242,6 +251,28 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			tr.scale(k, k);
 			tr.shear(-s.slant, 0);
 			path = tr.map(text);
+		} else if (s.kind == xBezelShape::Grille) {
+			// rows of round holes, the grid in the rectangle's middle; each with a lit lower edge
+			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+			const double pitch = std::max(s.pitch * u, 2.0);
+			const double dot = std::max(s.dot * u, 1.0);
+			const int nx = std::max(1, int((rc.width() - dot) / pitch) + 1);
+			const int ny = std::max(1, int((rc.height() - dot) / pitch) + 1);
+			const double x0 = rc.center().x() - (nx - 1) * pitch / 2;
+			const double y0 = rc.center().y() - (ny - 1) * pitch / 2;
+			QPainterPath lit;
+			for (int j = 0; j < ny; j++) {
+				for (int i = 0; i < nx; i++) {
+					const QPointF at(x0 + i * pitch, y0 + j * pitch);
+					path.addEllipse(at, dot / 2, dot / 2);
+					lit.addEllipse(at + QPointF(dot * 0.14, dot * 0.14), dot / 2, dot / 2);
+				}
+			}
+			p.setBrush(QColor(255, 255, 255, 60));
+			p.drawPath(lit);
+			p.setBrush(s.color);
+			p.drawPath(path);
+			continue;
 		} else {
 			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
 			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);

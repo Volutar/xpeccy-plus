@@ -18,7 +18,7 @@
 #include <QVector>
 
 struct xBezelShape {
-	enum {Rect = 0, Ellipse, Poly, Text};
+	enum {Rect = 0, Ellipse, Poly, Text, Grille};
 	enum {TopLeft = 0, TopRight, BottomLeft, BottomRight};
 	int kind = Rect;
 	int from = TopLeft;		// the cabinet's corner x and y are counted from
@@ -33,6 +33,8 @@ struct xBezelShape {
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
 	double spacing = 0;		// ...its letters that much further apart
+	double pitch = 1;		// Grille: round holes of `dot` across, that far apart, over its rectangle
+	double dot = 0.5;
 	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right; below 0: pressed in
 };
 
@@ -55,9 +57,12 @@ struct xBezelSkin {
 	QColor faceColor2;
 	double shadow = 5;		// how far its shadow lies on what is behind
 	double bevel = 0;		// the cabinet's edge: a lit line along the top and left, a dark one opposite, that wide
-	double rimWidth = 0;		// a raised frame round the slope, that wide; 0: none
-	QColor rimColor;
-	QColor rimColor2;
+	// An insert of another plastic round the slope, that wide past it, a gap between it
+	// and the rest of the face, both flush; 0: none
+	double insertWidth = 0;
+	double insertGap = 0.3;
+	QColor insertColor;
+	QColor insertColor2;
 	QVector<xBezelShape> shapes;
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);

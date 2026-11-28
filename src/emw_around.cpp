@@ -306,6 +306,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
 	const double unit = pic.height() / 100.0;
 	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelWidth);
+	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
 	if (conf.vid.bezelInside) {
 		// the cabinet is the whole window: nothing shows past it, whatever a pixel's rounding leaves
 		bezelGeom.outer = bezelGeom.outer.united(QRectF(0, 0, view.width(), view.height()));
@@ -314,7 +315,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	}
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelWidth).arg(rad).arg(unit)
-		.arg(conf.vid.bezelInside ? 1 : 0);
+		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1").arg(conf.vid.bezelCorner);
 	if (faceTex && (key == faceKey)) return;
 	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
 	if (!faceTex) glGenTextures(1, &faceTex);

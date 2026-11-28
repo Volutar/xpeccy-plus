@@ -379,6 +379,7 @@ void saveConfig() {
 	fprintf(cfile, "sidefill.stretch = %i\n", conf.vid.fillStretch);
 	fprintf(cfile, "bezel = %s\n", conf.vid.bezel.empty() ? "none" : conf.vid.bezel.c_str());
 	fprintf(cfile, "bezel.width = %i\n", conf.vid.bezelWidth);
+	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
 	fprintf(cfile, "bezel.zoom = %i\n", conf.vid.bezelZoom);
 	fprintf(cfile, "bezel.inside = %s\n", YESNO(conf.vid.bezelInside));
@@ -1010,6 +1011,7 @@ void loadConfig() {
 	conf.vid.fillStretch = SFILL_STRETCH_DEF;
 	conf.vid.bezel.clear();
 	conf.vid.bezelWidth = BEZEL_WIDTH_DEF;
+	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
 	conf.vid.bezelZoom = 0;
 	conf.vid.bezelInside = 0;
@@ -1401,6 +1403,7 @@ void loadConfig() {
 					if (pnam=="sidefill.stretch") conf.vid.fillStretch = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel") conf.vid.bezel = (pval == "none") ? std::string() : pval;
 					if (pnam=="bezel.width") conf.vid.bezelWidth = getRanged(arg.s, BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX);
+					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom") conf.vid.bezelZoom = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.inside") conf.vid.bezelInside = arg.b;
