@@ -3778,6 +3778,7 @@ void MainWin::initMenuBar() {
 		act = bezelMenu->addAction(bnam.isEmpty() ? QString("None") : bezel_title(bnam));
 		act->setCheckable(true);
 		act->setData(bnam);
+		act->setObjectName("bezelItem");
 		bezGrp->addAction(act);
 		connect(act, &QAction::triggered, this, [this, bnam]() {
 			conf.vid.bezel = bnam.toStdString();
@@ -3786,8 +3787,11 @@ void MainWin::initMenuBar() {
 		});
 		if (bnam.isEmpty()) bezelMenu->addSeparator();
 	}
+	// (the submenu stands in View and in Display: its ticks are set as it opens)
 	connect(viewMenu, &QMenu::aboutToShow, this, [this]() {
 		bezelMenu->setEnabled(conf.vid.gl);
+	});
+	connect(bezelMenu, &QMenu::aboutToShow, this, [this]() {
 		const QString cur = QString::fromStdString(conf.vid.bezel);
 		foreach(QAction* act, bezelMenu->actions())
 			if (!act->isSeparator()) act->setChecked(act->data().toString() == cur);
@@ -4559,6 +4563,14 @@ void MainWin::fillUserMenu() {
 	if (legacy) {
 		legacy->menuAction()->setCheckable(true);
 		legacy->menuAction()->setChecked(legacyOn);
+	}
+	// the cabinet's skins, right after the Legacy shaders
+	if (bezelMenu) {
+		const QList<QAction*> all = shdMenu->actions();
+		const int at = legacy ? all.indexOf(legacy->menuAction()) : -1;
+		if ((at >= 0) && (at + 1 < all.size())) shdMenu->insertMenu(all[at + 1], bezelMenu);
+		else shdMenu->addMenu(bezelMenu);
+		bezelMenu->setEnabled(conf.vid.gl);
 	}
 	// the look's knobs, out of the looks' one tick
 	shdMenu->addSeparator();

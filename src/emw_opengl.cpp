@@ -608,6 +608,7 @@ bool MainWin::lookStale() {
 
 // an item of the Display menu: a look, as file and preset, or the sheet of knobs
 void MainWin::shdSelected(QAction* act) {
+	if (act->objectName() == "bezelItem") return;		// the Bezel submenu's own, not a look
 	if (act->objectName() == "displaySettings") {
 		displaySettings();
 		return;

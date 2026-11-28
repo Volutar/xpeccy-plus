@@ -565,7 +565,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QMenu* brdMenu;
 		void fillBorderMenu();
 		QMenu* fillMenu;
-		QMenu* bezelMenu;
+		QMenu* bezelMenu = nullptr;
 		QMenu* recentMenu;
 		void fillRecent();
 		QMenu* quickMenu;
