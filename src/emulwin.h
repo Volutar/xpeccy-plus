@@ -494,7 +494,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void rzxFinalizeFile();
 		int rzxContStage = 0;		// Open and Continue: 1 waits for the playback, 2 for the run to its end
 		void grabScreen();
-		void drawPicture(bool wide = false);
+		void drawPicture(bool wide = false, bool soft = false, const QVector<QRect>* cuts = nullptr);
 		QRect modeSlot();
 		void drawSign(QPainter&, int);
 		int speedOsd();
@@ -803,4 +803,22 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool fillWanted();
 		void prepareFill();
 		void drawFill(const QRect* clip = nullptr, bool dimOnly = false);
+		// What is around the picture (emw_around.cpp), for the built-in program and a
+		// chain: Stretched Edges drawn by the look's own shader, the other fills from
+		// the picture as it is seen. An old one-pass file keeps the fill above.
+		xGlProgram aroundDraw;
+		int aroundState = 0;		// its program: 0 not built yet, 1 there, -1 none
+		GLuint seenTex = 0;		// the picture as drawn, in a texture the window's size
+		GLuint seenFbo = 0;
+		QSize seenSize;
+		xSoftTex aroundSoft;		// ...shrunk and blurred
+		bool fillAround = false;	// this paint's fill is this one
+		bool aroundOk = false;		// ...and its textures are there to draw again from
+		void initAround();
+		void dropAround();
+		bool aroundPrograms();
+		bool seenTarget(const QSize& view);
+		void aroundPaint(const QRect* clip = nullptr);
+		void aroundUniforms(const QRect& pic, const QSize& view, bool only);
+		void aroundDim(const QRect* clip);
 };

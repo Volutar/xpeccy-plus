@@ -297,6 +297,7 @@ void MainWin::initializeGL() {
 	fillDraw.forget();
 	if (!chain.init(cache)) xlog(XLG_GL, XLL_ERROR, "the default shader failed to compile or link");
 	initFill();
+	initAround();
 	glReady = true;
 
 	loadShader(false);
@@ -311,6 +312,7 @@ void MainWin::cleanupGL() {
 	if (vbo.isCreated()) vbo.destroy();
 	if (vaoWide.isCreated()) vaoWide.destroy();
 	if (vboWide.isCreated()) vboWide.destroy();
+	dropAround();
 	chain.destroy();
 	glDeleteTextures(XP_RING_MAX, texids);
 	fillDown.destroy();
@@ -379,8 +381,9 @@ bool MainWin::fillPrograms() {
 }
 
 // a fill is chosen, there is a frame, and the picture leaves room beside it
+// (its programs are the caller's to ask for: fillPrograms() or aroundPrograms())
 bool MainWin::fillWanted() {
-	if ((conf.vid.sideFill == SFILL_BLACK) || !curtxid || (fillState < 0)) return false;
+	if ((conf.vid.sideFill == SFILL_BLACK) || !curtxid) return false;
 	bool room;
 	if (conf.vid.intScale) {
 		// placed in device pixels: a gap of one would round away in logical ones
@@ -390,7 +393,7 @@ bool MainWin::fillWanted() {
 	} else {
 		room = (drawX > 0) || (drawY > 0) || (drawX + drawW < width()) || (drawY + drawH < height());
 	}
-	return room && fillPrograms();
+	return room;
 }
 
 // The picture shrunk into fillTex[0] and blurred there, across and down. Mirror

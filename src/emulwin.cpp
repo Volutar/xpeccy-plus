@@ -1915,7 +1915,6 @@ void MainWin::paintGLView() {
 	// that was never generated is undefined - macOS says so out loud, other
 	// drivers quietly sample black.
 	fillOn = fillWanted();
-	fillWide = fillOn && sfill_sharp();
 	// the shader's passes before the last one, into their own textures
 	chainFrameSet();
 	chain.run(chainFrame, shaderUsed());
@@ -1923,17 +1922,27 @@ void MainWin::paintGLView() {
 	// mixes them itself: the emulation thread reads this at its next frame
 	// (only a chain that is drawing: one still being built or one that failed mixes nothing)
 	conf.vid.shdRaw = (shaderUsed() && chain.active() && !chain.failed() && chain.rawFrames()) ? 1 : 0;
-	drawPicture(fillWide);
-	// after the picture: Mirror reads it back as it is shown, and the fill only
-	// goes beside it
-	chain.segBegin(xShaderChain::SEG_FILL);
-	if (fillWide) {
-		drawFill(nullptr, true);
-	} else if (fillOn) {
-		prepareFill();
-		drawFill();
+	// an old one-pass file keeps the fill it always had; its programs or the new one's
+	// are built here, the first time one is to draw
+	fillAround = fillOn && !chain.drawsLegacy();
+	if (fillOn) fillOn = fillAround ? aroundPrograms() : fillPrograms();
+	fillAround = fillAround && fillOn;
+	fillWide = fillOn && !fillAround && sfill_sharp();
+	if (fillAround) {
+		aroundPaint();
+	} else {
+		drawPicture(fillWide);
+		// after the picture: Mirror reads it back as it is shown, and the fill only
+		// goes beside it
+		chain.segBegin(xShaderChain::SEG_FILL);
+		if (fillWide) {
+			drawFill(nullptr, true);
+		} else if (fillOn) {
+			prepareFill();
+			drawFill();
+		}
+		chain.segEnd();
 	}
-	chain.segEnd();
 	// before the indicators go on
 	if ((shotDue || shotClip) && (conf.scrShot.source == VREC_SRC_SCREEN))
 		grabPicture();
@@ -1959,7 +1968,9 @@ void MainWin::paintGLView() {
 			glScissor(cut.x(), cut.y(), cut.width(), cut.height());
 			glClearColor(0, 0, 0, 1);
 			glClear(GL_COLOR_BUFFER_BIT);
-			if (fillWide) {
+			if (fillAround) {
+				aroundPaint(&cut);
+			} else if (fillWide) {
 				drawPicture(true);
 				drawFill(&cut, true);
 			} else {
@@ -2008,8 +2019,10 @@ void MainWin::shaderSay() {
 	shdTell = false;
 }
 
-// the frame, through the shader, where drawX/Y/W/H say; wide: on to the view's edges (sfill_sharp)
-void MainWin::drawPicture(bool wide) {
+// the frame, through the shader, where drawX/Y/W/H say; wide: on to the view's edges (sfill_sharp);
+// soft: from the blurred textures chain.softInputs() left, not timed as the picture;
+// cuts: drawn once under each as the scissor (the caller enables the test and puts its own back)
+void MainWin::drawPicture(bool wide, bool soft, const QVector<QRect>* cuts) {
 	if (!glReady || !curtxid || !chainFrame.cur.tex) return;
 	// the quad covers the viewport, and the viewport is the picture: in
 	// fullscreen it is a whole-zoom rectangle in the middle of the screen,
@@ -2047,11 +2060,19 @@ void MainWin::drawPicture(bool wide) {
 		glViewport(pic.x(), pic.y(), pic.width(), pic.height());
 	}
 	QOpenGLVertexArrayObject& arr = wide ? vaoWide : vao;
-	chain.drawLast(chainFrame, place, wide, [this, &arr]() {
+	chain.drawLast(chainFrame, place, wide, [this, &arr, cuts]() {
 		arr.bind();
-		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		if (cuts) {
+			for (const QRect& c : *cuts) {
+				if (c.isEmpty()) continue;
+				glScissor(c.x(), c.y(), c.width(), c.height());
+				glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+			}
+		} else {
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		}
 		arr.release();
-	});
+	}, soft, !soft);
 }
 
 // The window as it was just painted, shader and indicators and all. Read

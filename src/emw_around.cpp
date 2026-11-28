@@ -1,0 +1,305 @@
+#include "emulwin.h"
+#include "xcore/vscalers.h"
+#include "xcore/log.h"
+
+#include <cmath>
+
+// -----------------------------------------------------------------------------
+// What is around the picture, for the built-in program and a chain.
+//
+// Two kinds of surface. Stretched Edges is the screen itself going on: the look's
+// own shader draws it, the picture's quad run on past its edges, so the mask and
+// the scanlines cross the picture's edge with nothing to see there; with a blur,
+// the bars are drawn once more from the shader's textures blurred. Mirror and
+// Letterbox are other things lit by the picture: they take the picture as it is
+// seen - drawn into a texture first - shrunk and blurred as light, with no pattern
+// of the tube left in it.
+// -----------------------------------------------------------------------------
+
+namespace {
+
+const char* aroundVertexBody() {
+	return
+		"layout(location=0) in vec2 a_pos;\n"
+		"void main() {\n"
+		"    gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);\n"
+		"}\n";
+}
+
+// One pass over the window: the picture where it stands, texel for texel out of u_seen,
+// the fill out of u_src (the picture shrunk and blurred, rows from the bottom) elsewhere.
+// u_pic: the picture in framebuffer pixels from the bottom left;
+// u_ramp: framebuffer pixels from the picture's edge, at full brightness, to the full dimming;
+// u_stretch: k of ln(1 + k*d) / k, d picture sizes out from the edge - the reflection drawn
+// out like pulled rubber: as it is by the picture, 1 + k*d times wider further out;
+// u_cover: Letterbox's cover in fb px (z = 0: off), run into over u_ramp; u_paper: its uv;
+// u_only: the dimming alone, to multiply what is drawn there already (Stretched Edges)
+const char* aroundDrawBody() {
+	return
+		"uniform highp sampler2D u_seen;\n"
+		"uniform highp sampler2D u_src;\n"
+		"uniform vec4 u_pic;\n"
+		"uniform vec2 u_view;\n"
+		"uniform float u_dim;\n"
+		"uniform float u_fade;\n"
+		"uniform float u_ramp;\n"
+		"uniform float u_stretch;\n"
+		"uniform vec4 u_cover;\n"
+		"uniform vec4 u_paper;\n"
+		"uniform int u_only;\n"
+		"out vec4 fragColor;\n"
+		"void main() {\n"
+		"    vec2 px = max(max(u_pic.xy - gl_FragCoord.xy, gl_FragCoord.xy - u_pic.xy - u_pic.zw), vec2(0.0));\n"
+		"    float away = max(px.x, px.y);\n"
+		"    if ((u_only == 0) && (away <= 0.0)) {\n"
+		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
+		"        return;\n"
+		"    }\n"
+		"    vec2 room_lo = max(u_pic.xy, vec2(1.0));\n"
+		"    vec2 room_hi = max(u_view - u_pic.xy - u_pic.zw, vec2(1.0));\n"
+		"    vec2 out_lo = (u_pic.xy - gl_FragCoord.xy) / room_lo;\n"
+		"    vec2 out_hi = (gl_FragCoord.xy - u_pic.xy - u_pic.zw) / room_hi;\n"
+		"    vec2 d = max(max(out_lo, out_hi), vec2(0.0));\n"
+		"    float f = clamp(max(d.x, d.y), 0.0, 1.0);\n"
+		"    float t = smoothstep(0.0, max(u_ramp, 1.0), away);\n"
+		"    float k = mix(1.0, u_dim, t);\n"
+		"    if (u_only != 0) {\n"
+		"        fragColor = vec4(vec3(k * (1.0 - u_fade * f)), 1.0);\n"
+		"        return;\n"
+		"    }\n"
+		"    vec2 p = (gl_FragCoord.xy - u_pic.xy) / u_pic.zw;\n"
+		"    if (u_stretch > 0.0) {\n"
+		"        vec2 lo = max(-p, vec2(0.0));\n"
+		"        vec2 hi = max(p - 1.0, vec2(0.0));\n"
+		"        p += lo - log(1.0 + u_stretch * lo) / u_stretch;\n"
+		"        p -= hi - log(1.0 + u_stretch * hi) / u_stretch;\n"
+		"    }\n"
+		"    vec3 c = texture(u_src, p).rgb;\n"
+		"    if (u_cover.z > 0.0) {\n"
+		"        vec2 q = (gl_FragCoord.xy - u_cover.xy) / u_cover.zw;\n"
+		"        vec3 b = texture(u_src, u_paper.xy + q * u_paper.zw).rgb;\n"
+		"        c = mix(c, b, t);\n"
+		"    }\n"
+		"    fragColor = vec4(c * k * (1.0 - u_fade * f), 1.0);\n"
+		"}\n";
+}
+
+// the four bars beside a picture in a view, each cut to clip where there is one
+QVector<QRect> barsOf(const QRect& pic, const QSize& view, const QRect* clip) {
+	const int px = pic.x();
+	const int py = pic.y();
+	const int pw = pic.width();
+	const int ph = pic.height();
+	const int vw = view.width();
+	const int vh = view.height();
+	QVector<QRect> bars;
+	bars << QRect(0, 0, px, vh) << QRect(px + pw, 0, vw - px - pw, vh)
+		<< QRect(px, 0, pw, py) << QRect(px, py + ph, pw, vh - py - ph);
+	if (clip) for (QRect& b : bars) b &= *clip;
+	return bars;
+}
+
+} // anonymous namespace
+
+// a context made (again): nothing of the old one's is there to delete
+void MainWin::initAround() {
+	aroundDraw.forget();
+	aroundState = 0;
+	seenTex = 0;
+	seenFbo = 0;
+	seenSize = QSize();
+	aroundSoft = xSoftTex();
+	aroundOk = false;
+}
+
+void MainWin::dropAround() {
+	aroundDraw.destroy();
+	if (seenFbo) glDeleteFramebuffers(1, &seenFbo);
+	if (seenTex) glDeleteTextures(1, &seenTex);
+	chain.softDrop(aroundSoft);
+	seenTex = 0;
+	seenFbo = 0;
+	seenSize = QSize();
+	aroundState = 0;
+}
+
+// the program, from the cache or compiled, the first time it is to draw
+bool MainWin::aroundPrograms() {
+	if (aroundState) return aroundState > 0;
+	aroundState = -1;
+	chain.builtin(aroundDraw, xshd_compose(aroundVertexBody()), xshd_compose(aroundDrawBody()));
+	if (aroundDraw.ready()) aroundState = 1;
+	return aroundState > 0;
+}
+
+// The texture the picture is drawn into, the window's size: the picture stands in it
+// where it stands in the window, so a shader sees the numbers it sees there.
+bool MainWin::seenTarget(const QSize& view) {
+	if (seenTex && (seenSize == view)) return true;
+	if (!seenTex) glGenTextures(1, &seenTex);
+	if (!seenFbo) glGenFramebuffers(1, &seenFbo);
+	glBindTexture(GL_TEXTURE_2D, seenTex);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, view.width(), view.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	glBindFramebuffer(GL_FRAMEBUFFER, seenFbo);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, seenTex, 0);
+	const bool ok = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+	glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
+	glBindTexture(GL_TEXTURE_2D, 0);
+	if (!ok) xlog(XLG_GL, XLL_WARN, "side fill: the picture's framebuffer is incomplete");
+	seenSize = ok ? view : QSize();
+	return ok;
+}
+
+// aroundDraw's uniforms; the program is in use
+void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only) {
+	const int pw = pic.width();
+	const int ph = pic.height();
+	const int vw = view.width();
+	const int vh = view.height();
+	glUniform1i(aroundDraw.loc("u_seen"), 0);
+	glUniform1i(aroundDraw.loc("u_src"), 1);
+	glUniform4f(aroundDraw.loc("u_pic"), GLfloat(pic.x()), GLfloat(pic.y()), GLfloat(pw), GLfloat(ph));
+	glUniform2f(aroundDraw.loc("u_view"), GLfloat(vw), GLfloat(vh));
+	glUniform1f(aroundDraw.loc("u_dim"), GLfloat(conf.vid.fillDim / 100.0));
+	glUniform1f(aroundDraw.loc("u_fade"), GLfloat(conf.vid.fillFade / 100.0));
+	// a dot is pw / vsze.x pixels across, and as many down
+	const Video* vid = conf.zx->vid;
+	glUniform1f(aroundDraw.loc("u_ramp"), GLfloat(conf.vid.fillEdge * pw / (double)std::max(vid->vsze.x, 1)));
+	// 100 %: k = 10, the far edge of a bar a third of the picture wide drawn out 4 times
+	const bool mirror = (conf.vid.sideFill == SFILL_MIRROR);
+	glUniform1f(aroundDraw.loc("u_stretch"), GLfloat(mirror ? conf.vid.fillStretch * 0.1 : 0.0));
+	// Letterbox: the screen area as big as it takes to cover the view, centred on it
+	GLfloat cover[4] = {0, 0, 0, 0};
+	GLfloat paper[4] = {0, 0, 1, 1};
+	if ((conf.vid.sideFill == SFILL_LETTERBOX) && (vid->vsze.x > 0) && (vid->vsze.y > 0) && (pw > 0) && (ph > 0)) {
+		QRect scr = vid_paper(vid) & QRect(0, 0, vid->vsze.x, vid->vsze.y);
+		if (scr.isEmpty()) scr = QRect(0, 0, vid->vsze.x, vid->vsze.y);
+		// the small texture's rows go up, the frame's down
+		paper[0] = GLfloat(scr.x()) / vid->vsze.x;
+		paper[1] = GLfloat(vid->vsze.y - scr.y() - scr.height()) / vid->vsze.y;
+		paper[2] = GLfloat(scr.width()) / vid->vsze.x;
+		paper[3] = GLfloat(scr.height()) / vid->vsze.y;
+		const double sw = paper[2] * pw;
+		const double sh = paper[3] * ph;
+		const double k = std::max(vw / sw, vh / sh);
+		cover[2] = GLfloat(sw * k);
+		cover[3] = GLfloat(sh * k);
+		cover[0] = GLfloat((vw - sw * k) / 2);
+		cover[1] = GLfloat((vh - sh * k) / 2);
+	}
+	glUniform4f(aroundDraw.loc("u_cover"), cover[0], cover[1], cover[2], cover[3]);
+	glUniform4f(aroundDraw.loc("u_paper"), paper[0], paper[1], paper[2], paper[3]);
+	glUniform1i(aroundDraw.loc("u_only"), only ? 1 : 0);
+}
+
+// Brightness and Fade multiplied into the bars drawn already (Stretched Edges)
+void MainWin::aroundDim(const QRect* clip) {
+	if ((conf.vid.fillDim >= 100) && (conf.vid.fillFade <= 0)) return;
+	const QRect pic = chainFrame.pic;
+	const QSize view = chainFrame.view;
+	glViewport(0, 0, view.width(), view.height());
+	glUseProgram(aroundDraw.id());
+	aroundUniforms(pic, view, true);
+	vao.bind();
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ZERO, GL_SRC_COLOR);
+	glEnable(GL_SCISSOR_TEST);
+	for (const QRect& bar : barsOf(pic, view, clip)) {
+		if (bar.isEmpty()) continue;
+		glScissor(bar.x(), bar.y(), bar.width(), bar.height());
+		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	}
+	glDisable(GL_BLEND);
+	if (clip) {
+		glScissor(clip->x(), clip->y(), clip->width(), clip->height());
+	} else {
+		glDisable(GL_SCISSOR_TEST);
+	}
+	vao.release();
+	glUseProgram(0);
+}
+
+// The picture and what is around it. clip: a part of the window drawn again from what
+// the paint left (the slot under REC); the caller has scissored to it.
+void MainWin::aroundPaint(const QRect* clip) {
+	const QRect pic = chainFrame.pic;
+	const QSize view = chainFrame.view;
+	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
+	if (!clip) aroundOk = false;
+	// TEMP (checkpoint 1, to be removed): blurred Stretched Edges the other way, smooth
+	// from the picture as seen, for the user to choose between the two by eye
+	static const bool edgesSmooth = qEnvironmentVariableIsSet("XP_EDGES_SMOOTH");
+	const int blk = qBound(0, conf.vid.fillBlur, SFILL_BLUR_MAX);
+	if ((conf.vid.sideFill == SFILL_EDGES) && !(edgesSmooth && (blk > 0))) {
+		if (blk <= 0) {
+			// the picture and the bars are one draw
+			drawPicture(true);
+			chain.segBegin(xShaderChain::SEG_FILL);
+		} else {
+			// the same quad twice, so the pattern has no seam: the picture as it is,
+			// the bars from the shader's textures blurred
+			glEnable(GL_SCISSOR_TEST);
+			QVector<QRect> cut;
+			cut << (clip ? (pic & *clip) : pic);
+			drawPicture(true, false, &cut);
+			chain.segBegin(xShaderChain::SEG_FILL);
+			if (!clip) chain.softInputs(chainFrame, blk);
+			cut = barsOf(pic, view, clip);
+			drawPicture(true, true, &cut);
+			if (clip) {
+				glScissor(clip->x(), clip->y(), clip->width(), clip->height());
+			} else {
+				glDisable(GL_SCISSOR_TEST);
+			}
+		}
+		aroundDim(clip);
+		chain.segEnd();
+		aroundOk = true;
+		return;
+	}
+	// Mirror, Letterbox
+	if (!clip) {
+		if (!seenTarget(view)) {
+			drawPicture();		// no target: the picture alone, as with no fill
+			return;
+		}
+		glBindFramebuffer(GL_FRAMEBUFFER, seenFbo);
+		drawPicture();
+		glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
+		chain.segBegin(xShaderChain::SEG_FILL);
+		// the blur is 2 texels: 2 * dots a texel
+		const Video* vid = conf.zx->vid;
+		const int per = qMax(blk, SFILL_BLUR_LOW);
+		const QSize sz((vid->vsze.x + per - 1) / per, (vid->vsze.y + per - 1) / per);
+		const GLint wrap = (conf.vid.sideFill == SFILL_MIRROR) ? GL_MIRRORED_REPEAT : GL_CLAMP_TO_EDGE;
+		const QRect from = pic & QRect(QPoint(0, 0), view);
+		aroundOk = chain.soften(aroundSoft, seenTex, from, sz, GL_RGBA8, wrap, 2.2f, false);
+	}
+	if (!aroundOk) {
+		// the picture is in its texture, not in the window: put there by the old way
+		chain.segEnd();
+		drawPicture();
+		return;
+	}
+	glDisable(GL_BLEND);
+	glViewport(0, 0, view.width(), view.height());
+	glUseProgram(aroundDraw.id());
+	aroundUniforms(pic, view, false);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, aroundSoft.tex);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, seenTex);
+	vao.bind();
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	vao.release();
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glUseProgram(0);
+	chain.segEnd();
+}
