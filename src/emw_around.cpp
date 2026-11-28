@@ -70,6 +70,12 @@ const char* aroundDrawBody() {
 		"    vec2 q = abs(p) - h + r;\n"
 		"    return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r;\n"
 		"}\n"
+		// a point of the bent glass (about its middle, half size h) put back where the screen shows it:
+		// the look's warp undone, nearly - it is small
+		"vec2 unbend(vec2 p, vec2 h) {\n"
+		"    vec2 q = p / h;\n"
+		"    return p / (1.0 + vec2(q.y * q.y * u_bend.x, q.x * q.x * u_bend.y));\n"
+		"}\n"
 		"void main() {\n"
 		"    vec2 px = max(max(u_pic.xy - gl_FragCoord.xy, gl_FragCoord.xy - u_pic.xy - u_pic.zw), vec2(0.0));\n"
 		"    float away = max(px.x, px.y);\n"
@@ -160,17 +166,27 @@ const char* aroundDrawBody() {
 		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc) - (hg + u_bz.x + u_bz.y - u_bz.w), along);\n"
 		"    vec2 n = ((qn.x > 0.0) && (qn.y > 0.0)) ? normalize(qn) : ((qn.x > qn.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0));\n"
 		"    n *= vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
-		// the glass's edge under this point, and the picture as a mirror set there shows it
-		"    float e = max(dIn, 0.0);\n"
-		"    vec2 edge = pc - n * (e + u_bz.x);\n"
-		// The picture's light on the cabinet, three ways (u_glow has mipmaps): as that
-		// mirror shows it, sharper by the glass; spread wide; and the whole picture's mean.
-		// Where a corner turns, two sides share the first
-		"    vec2 back = (edge - n * e * 1.8 + toPic) / u_pic.zw;\n"
-		"    vec3 direct = pow(textureLod(u_glow, back, 3.0 * along).rgb, vec3(2.2));\n"
-		"    vec3 spread = pow(textureLod(u_glow, (edge + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2));\n"
+		// Each of the slope's four faces is a mirror of its own, set along its edge of the
+		// glass: a side face shows the picture across it at the same height, the top and
+		// the bottom one at the same place across - where the glass is bent, along the
+		// bent edge. Where two faces meet they run into each other, blurred.
+		// The picture's light, three ways (u_glow has mipmaps): as that mirror shows
+		// it, sharper by the glass; spread wide; and the whole picture's mean
+		"    vec2 qm = abs(pcW) - hg;\n"
+		"    float meet = max(0.25 * u_bz.y, 2.0);\n"
+		"    float sideFace = smoothstep(-meet, meet, qm.x - qm.y);\n"
+		"    float soft = 1.0 - abs(2.0 * sideFace - 1.0);\n"
+		"    vec2 sg = vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
+		"    vec2 past = max(qm - u_bz.x, vec2(0.0));\n"
+		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
+		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
+		"    float lod = 3.0 * along + 2.0 * soft;\n"
+		"    vec3 direct = mix(pow(textureLod(u_glow, (unbend(inT, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)),\n"
+		"        pow(textureLod(u_glow, (unbend(inS, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)), sideFace);\n"
+		"    vec3 spread = mix(pow(textureLod(u_glow, (unbend(vec2(inT.x, sg.y * hg.y), hg) + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2)),\n"
+		"        pow(textureLod(u_glow, (unbend(vec2(sg.x * hg.x, inS.y), hg) + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2)), sideFace);\n"
 		"    vec3 mean = pow(textureLod(u_glow, vec2(0.5), 16.0).rgb, vec3(2.2));\n"
-		"    float crease = 1.0 - 0.9 * abs(n.x * n.y);\n"
+		"    float crease = 1.0 - 0.4 * soft;\n"
 		// plastic is not even: a grain that stays where it is
 		"    float grain = 1.0 + 0.05 * (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5);\n"
 		"    vec4 ft = texelFetch(u_face, ivec2(gl_FragCoord.xy), 0);\n"
