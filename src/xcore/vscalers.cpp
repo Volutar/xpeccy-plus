@@ -98,6 +98,13 @@ static QSize fullscreenSize;
 // device pixels per logical one on that monitor
 static double fitDpr = 1.0;
 
+// a cabinet's own middle lies under the picture's by this much of the picture's height
+static double bezelBias = 0.0;
+
+void vid_set_bezel_bias(double bias) {
+	bezelBias = bias;
+}
+
 void vid_set_dpr(double dpr) {
 	if (dpr > 0) fitDpr = dpr;
 }
@@ -233,7 +240,9 @@ void vid_upd_scale(const QSize& screenSize) {
 		f.devW = int(f.roomW * fitDpr + 0.5);
 		f.devH = int(f.roomH * fitDpr + 0.5);
 		f.px = (f.devW - f.pw) / 2;
-		f.py = (f.devH - f.ph) / 2;
+		// the cabinet in the middle: the picture above it, as far as the window lets it
+		f.py = (f.devH - f.ph) / 2 + int(bezelBias * f.ph + 0.5);
+		f.py = std::max(0, std::min(f.py, f.devH - f.ph));
 		f.x = (int)std::floor(f.px / fitDpr + 0.5);
 		f.y = (int)std::floor((f.devH - f.py - f.ph) / fitDpr + 0.5);
 	}

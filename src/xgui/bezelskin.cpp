@@ -5,12 +5,16 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
+#include <QFontMetricsF>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPolygonF>
+#include <QTransform>
 
 #include <algorithm>
 #include <cmath>
@@ -42,6 +46,19 @@ void colors(const QJsonValue& v, QColor* a, QColor* b) {
 		*a = QColor(v.toString());
 		*b = QColor();
 	}
+}
+
+// the bold sans the keyboards' skins are lettered in (res/vkbd), by its family's name
+QString faceFont() {
+	static QString family;
+	static bool tried = false;
+	if (!tried) {
+		tried = true;
+		const int id = QFontDatabase::addApplicationFont(":/res/vkbd/keys-font.ttf");
+		const QStringList fams = QFontDatabase::applicationFontFamilies(id);
+		if (!fams.isEmpty()) family = fams.first();
+	}
+	return family;
 }
 
 double num(const QJsonObject& o, const char* key, double def) {
@@ -89,7 +106,9 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
 		xBezelShape s;
-		s.kind = (so.value("type").toString() == "ellipse") ? xBezelShape::Ellipse : xBezelShape::Rect;
+		const QString type = so.value("type").toString();
+		s.kind = (type == "ellipse") ? xBezelShape::Ellipse : (type == "poly") ? xBezelShape::Poly
+			: (type == "text") ? xBezelShape::Text : xBezelShape::Rect;
 		const QString from = so.value("from").toString();
 		s.from = (from == "top-right") ? xBezelShape::TopRight : (from == "bottom-left") ? xBezelShape::BottomLeft
 			: (from == "bottom-right") ? xBezelShape::BottomRight : xBezelShape::TopLeft;
@@ -98,8 +117,24 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.w = num(so, "w", 0);
 		s.h = num(so, "h", 0);
 		s.radius = num(so, "radius", 0);
+		s.slant = num(so, "slant", 0);
+		s.spacing = num(so, "spacing", 0);
+		s.text = so.value("text").toString();
+		const QJsonArray pts = so.value("points").toArray();
+		for (const QJsonValue& pv : pts) {
+			const QJsonArray pt = pv.toArray();
+			if (pt.size() == 2) s.points.append(QPointF(pt[0].toDouble(), pt[1].toDouble()));
+		}
 		colors(so.value("color"), &s.color, &s.color2);
-		if ((s.w > 0) && (s.h > 0) && s.color.isValid()) shapes.append(s);
+		if (!s.color.isValid()) continue;
+		if (s.kind == xBezelShape::Poly) {
+			if (s.points.size() < 3) continue;
+		} else if (s.kind == xBezelShape::Text) {
+			if (s.text.isEmpty() || (s.h <= 0)) continue;
+		} else if ((s.w <= 0) || (s.h <= 0)) {
+			continue;
+		}
+		shapes.append(s);
 	}
 	return true;
 }
@@ -144,8 +179,32 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, const QRect& p
 	for (const xBezelShape& s : skin.shapes) {
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight);
-		const QRectF rc((right ? outer.right() : outer.left()) + s.x * u, (bottom ? outer.bottom() : outer.top()) + s.y * u,
-			s.w * u, s.h * u);
+		const QPointF org(right ? outer.right() : outer.left(), bottom ? outer.bottom() : outer.top());
+		if (s.kind == xBezelShape::Poly) {
+			QPolygonF poly;
+			for (const QPointF& pt : s.points) poly << (org + pt * u);
+			p.setBrush(brushOf(s.color, s.color2, poly.boundingRect()));
+			p.drawPolygon(poly);
+			continue;
+		}
+		if (s.kind == xBezelShape::Text) {
+			// drawn as a shape, from the font the keyboards' skins carry: the same on every system
+			QFont font(faceFont());
+			font.setPixelSize(100);
+			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * 100.0 / s.h);
+			QPainterPath path;
+			path.addText(0, 0, font, s.text);
+			const double cap = QFontMetricsF(font).capHeight();
+			const double k = s.h * u / std::max(cap, 1.0);
+			QTransform tr;
+			tr.translate(org.x() + s.x * u, org.y() + s.y * u);
+			tr.scale(k, k);
+			tr.shear(-s.slant, 0);
+			p.setBrush(s.color);
+			p.drawPath(tr.map(path));
+			continue;
+		}
+		const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
 		p.setBrush(brushOf(s.color, s.color2, rc));
 		if (s.kind == xBezelShape::Ellipse) p.drawEllipse(rc);
 		else p.drawRoundedRect(rc, s.radius * u, s.radius * u);

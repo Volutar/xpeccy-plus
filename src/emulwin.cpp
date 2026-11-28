@@ -1898,6 +1898,13 @@ void MainWin::paintGLView() {
 		dsync_frame_drawn();
 	}
 
+	// A cabinet chosen or changed: its skin is read here, and the picture placed again
+	// by it (Make room stands the cabinet, not the picture, in the window's middle)
+	if (bezelSync()) {
+		vid_upd_scale();
+		refit = 1;
+	}
+
 	// The window (or the border) has just changed. Read the frame out of the
 	// buffer again with the new bounds instead of stretching the old texture
 	// over the new window - and while the machine is paused, no new frame is

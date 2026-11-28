@@ -1,14 +1,18 @@
 {
-	"title": "Light",
-	"ring": 0.6,
+	"title": "Beige",
+	"ring": 0.8,
 	"opening": {"radius": 2.4},
-	"slope": {"color": "#77736a", "corner": 0.8, "top": 0.6, "side": 1.0, "bottom": 1.35},
+	"slope": {"color": "#7b7159", "corner": 0.8, "top": 0.6, "side": 1.0, "bottom": 1.35},
 	"face": {
 		"left": 9, "right": 9, "top": 7, "bottom": 17, "radius": 2.5,
-		"color": ["#b3aea1", "#9a9588"], "shadow": 5
+		"color": ["#b8ab8a", "#a59878"], "shadow": 5
 	},
 	"shapes": [
-		{"type": "rect", "from": "bottom-left", "x": 6, "y": -10.6, "w": 15, "h": 3.4, "radius": 0.5, "color": ["#8d897d", "#858175"]},
-		{"type": "ellipse", "from": "bottom-right", "x": -9.4, "y": -9.6, "w": 1.3, "h": 1.3, "color": "#e3301c"}
+		{"type": "poly", "from": "bottom-left", "points": [[7.0, -7.0], [7.75, -7.0], [8.8, -10.0], [8.05, -10.0]], "color": "#c8281e"},
+		{"type": "poly", "from": "bottom-left", "points": [[7.9, -7.0], [8.65, -7.0], [9.7, -10.0], [8.95, -10.0]], "color": "#d9b91c"},
+		{"type": "poly", "from": "bottom-left", "points": [[8.8, -7.0], [9.55, -7.0], [10.6, -10.0], [9.85, -10.0]], "color": "#249a3c"},
+		{"type": "poly", "from": "bottom-left", "points": [[9.7, -7.0], [10.45, -7.0], [11.5, -10.0], [10.75, -10.0]], "color": "#1fa3c4"},
+		{"type": "text", "from": "bottom-left", "text": "XPECCY+", "x": 12.2, "y": -7.45, "h": 2.1, "slant": 0.35, "spacing": 0.3, "color": "#4b4434"},
+		{"type": "ellipse", "from": "bottom-right", "x": -9.4, "y": -9.2, "w": 1.3, "h": 1.3, "color": "#e3301c"}
 	]
 }

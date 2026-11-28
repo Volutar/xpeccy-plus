@@ -133,21 +133,33 @@ const char* aroundDrawBody() {
 		"    float e = length(o);\n"
 		"    vec2 n = (e > 0.0) ? (o / e) * sign(pc) : vec2(0.0);\n"
 		"    vec2 edge = pc - n * e;\n"
-		// the picture's light there, and the picture as a mirror set at the edge shows it
-		"    vec3 lit = pow(texture(u_glow, (edge + hg) / u_pic.zw).rgb, vec3(2.2));\n"
-		"    vec3 seenIn = pow(texture(u_glow, (edge - n * e * 1.8 + hg) / u_pic.zw).rgb, vec3(2.2));\n"
+		// The picture's light on the cabinet, three ways (u_glow has mipmaps): as a mirror
+		// set at the glass's edge shows it, sharper by the glass; spread wide; and the
+		// whole picture's mean. A corner sees less of the first: two sides meet there
+		"    float along = clamp((e - u_bz.x) / max(u_bz.y, 1.0), 0.0, 1.0);\n"
+		"    vec2 back = (edge - n * e * 1.8 + hg) / u_pic.zw;\n"
+		"    vec3 direct = pow(textureLod(u_glow, back, 3.0 * along).rgb, vec3(2.2));\n"
+		"    vec3 spread = pow(textureLod(u_glow, (edge + hg) / u_pic.zw, 4.0).rgb, vec3(2.2));\n"
+		"    vec3 mean = pow(textureLod(u_glow, vec2(0.5), 16.0).rgb, vec3(2.2));\n"
+		"    float crease = ((o.x > 0.0) && (o.y > 0.0)) ? 0.55 : 1.0;\n"
+		// plastic is not even: a grain that stays where it is
+		"    float grain = 1.0 + 0.05 * (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5);\n"
 		"    vec4 ft = texelFetch(u_face, ivec2(gl_FragCoord.xy), 0);\n"
 		"    if (ft.a > 0.0) {\n"
-		"        vec3 fl = pow(ft.rgb / ft.a, vec3(2.2));\n"
+		"        vec3 fl = pow(ft.rgb / ft.a, vec3(2.2)) * grain;\n"
 		"        float far = max(e - u_bz.x - u_bz.y, 0.0);\n"
-		"        fl += fl * lit * u_reflect * 1.5 * exp(-far / (0.10 * u_pic.w));\n"
+		"        fl += fl * u_reflect * (1.5 * spread * exp(-far / (0.10 * u_pic.w)) + 0.4 * mean);\n"
 		"        col = mix(col, fl, ft.a);\n"
 		"    }\n"
 		"    float cs = clamp(0.5 - box(pc, hg + u_bz.x + u_bz.y, u_bz.w), 0.0, 1.0);\n"
 		"    if (cs > 0.0) {\n"
-		"        float along = clamp((e - u_bz.x) / max(u_bz.y, 1.0), 0.0, 1.0);\n"
 		"        float side = mix(u_shade.y, (n.y > 0.0) ? u_shade.x : u_shade.z, abs(n.y));\n"
-		"        vec3 sl = u_slopeCol * side * (1.0 + 2.0 * u_reflect * lit) + seenIn * u_reflect * (0.55 - 0.35 * along);\n"
+		"        vec3 base = u_slopeCol * side * grain;\n"
+		// the lip by the opening catches the most
+		"        float lip = 1.0 - smoothstep(0.0, 0.18, along);\n"
+		"        vec3 sl = base * (1.0 + u_reflect * (2.0 * spread + 0.8 * mean))\n"
+		"            + u_reflect * crease * direct * (0.55 - 0.35 * along + 0.35 * lip)\n"
+		"            + u_reflect * 0.10 * spread;\n"
 		"        col = mix(col, sl, cs);\n"
 		"    }\n"
 		"    col *= 1.0 - clamp(0.5 - box(pc, hg + u_bz.x, u_bz.z), 0.0, 1.0);\n"
@@ -233,15 +245,19 @@ bool MainWin::seenTarget(const QSize& view) {
 	return ok;
 }
 
-// a cabinet is chosen and its skin is there; the skin is read when the choice changes
-bool MainWin::bezelWanted() {
-	if (conf.vid.bezel.empty()) return false;
+// The cabinet's skin read when the choice changes; true: it did, and the picture's place
+// with it. Called before a paint places the picture.
+bool MainWin::bezelSync() {
 	const QString name = QString::fromStdString(conf.vid.bezel);
-	if (name != bezelSkin.name) {
+	if (name == bezelSkin.name) return false;
+	if (name.isEmpty()) {
+		bezelSkin = xBezelSkin();
+	} else {
 		QString err;
 		if (!bezelSkin.load(name, &err)) xlog(XLG_GL, XLL_WARN, "%s", err.toLocal8Bit().constData());
-		faceKey.clear();
 	}
+	faceKey.clear();
+	vid_set_bezel_bias(name.isEmpty() ? 0.0 : bezelSkin.bias());
 	return true;
 }
 
@@ -395,7 +411,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 	const QRect pic = chainFrame.pic;
 	const QSize view = chainFrame.view;
 	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
-	const bool bezel = bezelWanted();
+	const bool bezel = !conf.vid.bezel.empty() && !bezelSkin.name.isEmpty();
 	const bool edges = (conf.vid.sideFill == SFILL_EDGES);
 	const bool own = (conf.vid.sideFill == SFILL_MIRROR) || (conf.vid.sideFill == SFILL_LETTERBOX);
 	if (edges && !bezel) {
@@ -429,6 +445,13 @@ void MainWin::aroundPaint(const QRect* clip) {
 			// the reflection's own copy: the fill's follows the fill's Blur
 			const QSize sz((vid->vsze.x + 1) / 2, (vid->vsze.y + 1) / 2);
 			aroundOk = chain.soften(bezelSoft, seenTex, from, sz, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, false);
+			if (aroundOk) {
+				// wider and wider copies of it, down to the whole picture's mean
+				glBindTexture(GL_TEXTURE_2D, bezelSoft.tex);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+				glGenerateMipmap(GL_TEXTURE_2D);
+				glBindTexture(GL_TEXTURE_2D, 0);
+			}
 			bezelFace(pic, view, glassRadius(pic));
 		}
 	}

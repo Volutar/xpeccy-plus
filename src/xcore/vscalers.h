@@ -54,6 +54,7 @@ bool sfill_sharp();
 #define BEZEL_WIDTH_DEF		45
 #define BEZEL_REFLECT_DEF	50
 #define BEZEL_ROOM_MAX		40
+void vid_set_bezel_bias(double bias);	// xBezelSkin::bias() of the skin in use
 
 // Where the frame goes inside the window, in window pixels. The picture is
 // always drawn at a whole multiple of the dot, so this is the window itself in

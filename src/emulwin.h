@@ -830,6 +830,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		GLuint faceTex = 0;		// its face, the window's size
 		QString faceKey;		// what the face was drawn for
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
-		bool bezelWanted();
+		bool bezelSync();
 		void bezelFace(const QRect& pic, const QSize& view, double glassRad);
 };
