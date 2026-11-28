@@ -182,11 +182,20 @@ const char* aroundDrawBody() {
 		"    float soft = 1.0 - abs(2.0 * sideFace - 1.0);\n"
 		"    vec2 sg = vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
 		"    vec2 past = max(qm - u_bz.x, vec2(0.0));\n"
-		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
-		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
+		// What a face shows further from the glass lies deeper behind it, and looks
+		// smaller for that: along the face the picture draws in towards the middle, and
+		// past its end the face shows none of it - no edge of the picture drawn out
+		"    float farS = pcW.y * (1.0 + 0.8 * past.x / hg.y);\n"
+		"    float farT = pcW.x * (1.0 + 0.8 * past.y / hg.y);\n"
+		// (not to black there: the next face's own light comes round the corner)
+		"    float fade = max(0.7 * u_bz.y, 2.0);\n"
+		"    float seeS = 1.0 - 0.75 * smoothstep(0.0, fade, abs(farS) - hg.y);\n"
+		"    float seeT = 1.0 - 0.75 * smoothstep(0.0, fade, abs(farT) - hg.x);\n"
+		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(farS, -hg.y, hg.y));\n"
+		"    vec2 inT = vec2(clamp(farT, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
 		"    float lod = 3.0 * along + 2.0 * soft;\n"
-		"    vec3 direct = mix(pow(textureLod(u_glow, (unbend(inT, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)),\n"
-		"        pow(textureLod(u_glow, (unbend(inS, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)), sideFace);\n"
+		"    vec3 direct = mix(seeT * pow(textureLod(u_glow, (unbend(inT, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)),\n"
+		"        seeS * pow(textureLod(u_glow, (unbend(inS, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)), sideFace);\n"
 		"    vec3 spread = mix(pow(textureLod(u_glow, (unbend(vec2(inT.x, sg.y * hg.y), hg) + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2)),\n"
 		"        pow(textureLod(u_glow, (unbend(vec2(sg.x * hg.x, inS.y), hg) + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2)), sideFace);\n"
 		"    vec3 mean = pow(textureLod(u_glow, vec2(0.5), 16.0).rgb, vec3(2.2));\n"
