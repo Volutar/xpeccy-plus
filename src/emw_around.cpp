@@ -134,15 +134,23 @@ const char* aroundDrawBody() {
 		"    float sdc = box(gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw, 0.5 * u_outer.zw, u_outerEdge.x);\n"
 		"    float sh = clamp(1.0 - sdc / u_outerEdge.y, 0.0, 1.0);\n"
 		"    col *= 1.0 - 0.65 * sh * sh;\n"
-		// the nearest point of the picture's edge and the way out from it
-		"    vec2 o = max(abs(pc) - hg, vec2(0.0));\n"
-		"    float e = length(o);\n"
-		"    vec2 n = (e > 0.0) ? (o / e) * sign(pc) : vec2(0.0);\n"
-		"    vec2 edge = pc - n * e;\n"
-		// The picture's light on the cabinet, three ways (u_glow has mipmaps): as a mirror
-		// set at the glass's edge shows it, sharper by the glass; spread wide; and the
-		// whole picture's mean. A corner sees less of the first: two sides meet there
-		"    float along = clamp((e - u_bz.x) / max(u_bz.y, 1.0), 0.0, 1.0);\n"
+		// The slope lies between two round-cornered edges, the opening's and its own outer
+		// one. Across it (along: 0 at the opening, 1 at the outer edge) the corner's
+		// centre moves from the one's to the other's; a point past that centre both
+		// ways faces out from it, any other point faces straight out of its side. So
+		// the sides turn into each other over the corner as the edges themselves do.
+		"    float dIn = box(pc, hg + u_bz.x, u_bz.z);\n"
+		"    float dOut = box(pc, hg + u_bz.x + u_bz.y, u_bz.w);\n"
+		"    float along = clamp(dIn / max(dIn - dOut, 0.001), 0.0, 1.0);\n"
+		"    vec2 qn = abs(pc) - mix(hg + u_bz.x - u_bz.z, hg + u_bz.x + u_bz.y - u_bz.w, along);\n"
+		"    vec2 n = ((qn.x > 0.0) && (qn.y > 0.0)) ? normalize(qn) : ((qn.x > qn.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0));\n"
+		"    n *= vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
+		// the glass's edge under this point, and the picture as a mirror set there shows it
+		"    float e = max(dIn, 0.0);\n"
+		"    vec2 edge = pc - n * (e + u_bz.x);\n"
+		// The picture's light on the cabinet, three ways (u_glow has mipmaps): as that
+		// mirror shows it, sharper by the glass; spread wide; and the whole picture's mean.
+		// Where a corner turns, two sides share the first
 		"    vec2 back = (edge - n * e * 1.8 + toPic) / u_pic.zw;\n"
 		"    vec3 direct = pow(textureLod(u_glow, back, 3.0 * along).rgb, vec3(2.2));\n"
 		"    vec3 spread = pow(textureLod(u_glow, (edge + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2));\n"
@@ -153,11 +161,11 @@ const char* aroundDrawBody() {
 		"    vec4 ft = texelFetch(u_face, ivec2(gl_FragCoord.xy), 0);\n"
 		"    if (ft.a > 0.0) {\n"
 		"        vec3 fl = pow(ft.rgb / ft.a, vec3(2.2)) * grain;\n"
-		"        float far = max(e - u_bz.x - u_bz.y, 0.0);\n"
+		"        float far = max(dOut, 0.0);\n"
 		"        fl += fl * u_reflect * (1.5 * spread * exp(-far / (0.10 * u_pic.w)) + 0.4 * mean);\n"
 		"        col = mix(col, fl, ft.a);\n"
 		"    }\n"
-		"    float cs = clamp(0.5 - box(pc, hg + u_bz.x + u_bz.y, u_bz.w), 0.0, 1.0);\n"
+		"    float cs = clamp(0.5 - dOut, 0.0, 1.0);\n"
 		"    if (cs > 0.0) {\n"
 		"        float side = mix(u_shade.y, (n.y > 0.0) ? u_shade.x : u_shade.z, abs(n.y));\n"
 		"        vec3 base = u_slopeCol * side * grain;\n"
@@ -168,7 +176,7 @@ const char* aroundDrawBody() {
 		"            + u_reflect * 0.10 * spread;\n"
 		"        col = mix(col, sl, cs);\n"
 		"    }\n"
-		"    col *= 1.0 - clamp(0.5 - box(pc, hg + u_bz.x, u_bz.z), 0.0, 1.0);\n"
+		"    col *= 1.0 - clamp(0.5 - dIn, 0.0, 1.0);\n"
 		// the glass shows what is behind the picture too, when it is wider than the picture
 		"    if (u_inside != 0) col += clamp(0.5 - box(pc, hg, u_glassRad), 0.0, 1.0) * pow(c, vec3(2.2));\n"
 		"    if (cover > 0.0) col = col * (1.0 - cover) + pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2));\n"

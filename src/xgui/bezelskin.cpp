@@ -102,6 +102,11 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	faceRadius = num(fc, "radius", faceRadius);
 	shadow = num(fc, "shadow", shadow);
 	colors(fc.value("color"), &faceColor, &faceColor2);
+	bevel = num(fc, "bevel", bevel);
+	const QJsonObject rm = fc.value("rim").toObject();
+	rimWidth = num(rm, "width", rimWidth);
+	colors(rm.value("color"), &rimColor, &rimColor2);
+	if (!rimColor.isValid()) rimWidth = 0;
 	const QJsonArray arr = o.value("shapes").toArray();
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
@@ -177,6 +182,35 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 	};
 	p.setBrush(brushOf(skin.faceColor, skin.faceColor2, outer));
 	p.drawRoundedRect(outer, geom.outerRad, geom.outerRad);
+	// an edge that stands up: lit from the top left, dark to the bottom right
+	auto edgeOf = [&p](const QRectF& rc, double rad, double w, bool raised) {
+		if (w <= 0) return;
+		QLinearGradient gr(rc.topLeft(), rc.bottomRight());
+		const QColor lit(255, 255, 255, 70);
+		const QColor dark(0, 0, 0, 95);
+		gr.setColorAt(0.0, raised ? lit : dark);
+		gr.setColorAt(0.45, QColor(128, 128, 128, 0));
+		gr.setColorAt(0.55, QColor(128, 128, 128, 0));
+		gr.setColorAt(1.0, raised ? dark : lit);
+		QPen pen(QBrush(gr), w);
+		pen.setJoinStyle(Qt::RoundJoin);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		const double in = w / 2;
+		p.drawRoundedRect(rc.adjusted(in, in, -in, -in), std::max(rad - in, 0.0), std::max(rad - in, 0.0));
+		p.setPen(Qt::NoPen);
+	};
+	edgeOf(outer, geom.outerRad, skin.bevel * u, true);
+	// the slope's outer edge, and a frame standing round it
+	const QRectF well(outer.left() + skin.faceLeft * u, outer.top() + skin.faceTop * u,
+		outer.width() - (skin.faceLeft + skin.faceRight) * u, outer.height() - (skin.faceTop + skin.faceBottom) * u);
+	if (skin.rimWidth > 0) {
+		const double rw = skin.rimWidth * u;
+		const QRectF rim = well.adjusted(-rw, -rw, rw, rw);
+		p.setBrush(brushOf(skin.rimColor, skin.rimColor2, rim));
+		p.drawRoundedRect(rim, geom.slopeRad + rw, geom.slopeRad + rw);
+		edgeOf(rim, geom.slopeRad + rw, std::max(skin.bevel, 0.25) * u, true);
+	}
 	for (const xBezelShape& s : skin.shapes) {
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight);
@@ -187,6 +221,13 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			for (const QPointF& pt : s.points) poly << (org + pt * u);
 			path.addPolygon(poly);
 			path.closeSubpath();
+			if (s.radius > 0) {
+				// a pen with round joins drawn along its outline, and the two as one shape
+				QPainterPathStroker pen;
+				pen.setWidth(2 * s.radius * u);
+				pen.setJoinStyle(Qt::RoundJoin);
+				path = path.united(pen.createStroke(path)).simplified();
+			}
 		} else if (s.kind == xBezelShape::Text) {
 			// drawn as a shape, from the font the keyboards' skins carry: the same on every system
 			QFont font(faceFont());

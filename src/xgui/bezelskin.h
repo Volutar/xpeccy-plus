@@ -26,7 +26,7 @@ struct xBezelShape {
 	double y = 0;
 	double w = 0;
 	double h = 0;
-	double radius = 0;
+	double radius = 0;		// a polygon grows by it, its corners round
 	QColor color;
 	QColor color2;			// valid: color runs into it downwards
 	QVector<QPointF> points;	// Poly: its corners, from the same corner of the cabinet
@@ -54,6 +54,10 @@ struct xBezelSkin {
 	QColor faceColor = QColor(52, 51, 47);
 	QColor faceColor2;
 	double shadow = 5;		// how far its shadow lies on what is behind
+	double bevel = 0;		// the cabinet's edge: a lit line along the top and left, a dark one opposite, that wide
+	double rimWidth = 0;		// a raised frame round the slope, that wide; 0: none
+	QColor rimColor;
+	QColor rimColor2;
 	QVector<xBezelShape> shapes;
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
