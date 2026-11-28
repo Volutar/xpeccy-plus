@@ -182,19 +182,16 @@ const char* aroundDrawBody() {
 		"    float soft = 1.0 - abs(2.0 * sideFace - 1.0);\n"
 		"    vec2 sg = vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
 		"    vec2 past = max(qm - u_bz.x, vec2(0.0));\n"
-		// A face is a mirror leaning away: what it shows further from the glass lies
-		// deeper behind it and looks smaller, so along the face the picture draws in
-		// towards the middle, where the eye looks - by a twentieth across a slope of the
-		// usual width, as measured on a photo of a Commodore 1084S with border stripes
-		// on. Past the picture's end the face shows none of it, no edge row drawn out
-		"    float farS = pcW.y * (1.0 + 0.5 * past.x / hg.y);\n"
-		"    float farT = pcW.x * (1.0 + 0.5 * past.y / hg.y);\n"
+		// A face shows the picture straight on, as its continuation - a side face at the
+		// same height, the top and the bottom at the same place across; no perspective
+		// (the user's 1084S, and his word). Past the picture's end it shows none of it:
+		// no edge row drawn out
 		// (not to black there: the next face's own light comes round the corner)
 		"    float fade = max(0.7 * u_bz.y, 2.0);\n"
-		"    float seeS = 1.0 - 0.75 * smoothstep(0.0, fade, abs(farS) - hg.y);\n"
-		"    float seeT = 1.0 - 0.75 * smoothstep(0.0, fade, abs(farT) - hg.x);\n"
-		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(farS, -hg.y, hg.y));\n"
-		"    vec2 inT = vec2(clamp(farT, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
+		"    float seeS = 1.0 - 0.75 * smoothstep(0.0, fade, abs(pcW.y) - hg.y);\n"
+		"    float seeT = 1.0 - 0.75 * smoothstep(0.0, fade, abs(pcW.x) - hg.x);\n"
+		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
+		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
 		"    float lod = 3.0 * along + 2.0 * soft;\n"
 		"    vec3 direct = mix(seeT * pow(textureLod(u_glow, (unbend(inT, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)),\n"
 		"        seeS * pow(textureLod(u_glow, (unbend(inS, hg) + toPic) / u_pic.zw, lod).rgb, vec3(2.2)), sideFace);\n"
