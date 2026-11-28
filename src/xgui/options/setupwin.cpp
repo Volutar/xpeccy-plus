@@ -4834,72 +4834,22 @@ void SetupWin::fillPut() {
 	emit s_fill();
 }
 
-// The cabinet's settings, in the order of the pop-up's rows
-static int* bezel_val(int i) {
-	int* vals[6] = {&conf.vid.bezelWidth, &conf.vid.bezelOpen, &conf.vid.bezelSlope, &conf.vid.bezelCorner,
-		&conf.vid.bezelReflect, &conf.vid.bezelZoom};
-	return vals[i];
-}
-
-// The cabinet: a list of the skins and a pop-up of sliders, shown in the window at once
-// as the side fill's are.
+// The cabinet: a list of the skins and a pop-up of its sheet of sliders, shown in the
+// window at once as the side fill's are.
 void SetupWin::makeBezelPopup() {
-	static const struct {const char* name; const char* tip; int min; int max; int step; int tick; int def;} rows[6] = {
-		{"Width", "How wide the slope around the glass is", BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX, 5, 10, BEZEL_WIDTH_DEF},
-		{"Glass corners", "How round the slope is by the glass", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_OPEN_DEF},
-		{"Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
-		{"Cabinet corners", "How round the cabinet's own corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
-		{"Reflection", "How much of the picture's light the cabinet shows", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
-		{"Zoom", "Closer to the screen: the cabinet runs past the window", 0, 100, 5, 10, 0},
-	};
 	ui.cbBezel->addItem(tr("None"), QString());
 	foreach(const QString& nam, bezel_names())
 		ui.cbBezel->addItem(bezel_title(nam), nam);
 	bezelPop = new QFrame(this, Qt::Popup);
 	bezelPop->setFrameShape(QFrame::StyledPanel);
 	bezelPop->setAutoFillBackground(true);
-	QGridLayout* lay = new QGridLayout(bezelPop);
-	for (int i = 0; i < 6; i++) {
-		QLabel* lab = new QLabel(tr(rows[i].name));
-		lab->setToolTip(tr(rows[i].tip));
-		xSlider* sld = new xSlider;
-		sld->setOrientation(Qt::Horizontal);
-		sld->setRange(rows[i].min, rows[i].max);
-		sld->setSingleStep(rows[i].step);
-		sld->setPageStep(rows[i].tick);
-		sld->setTickPosition(QSlider::TicksBelow);
-		sld->setTickInterval(rows[i].tick);
-		sld->setMinimumWidth(200);
-		sld->setToolTip(lab->toolTip());
-		static const char* ids[6] = {"bezelWidth", "bezelOpen", "bezelSlope", "bezelCorner", "bezelReflect", "bezelZoom"};
-		sld->setObjectName(ids[i]);
-		lay->addWidget(lab, i, 0);
-		lay->addWidget(sld, i, 1);
-		sldBezel[i] = sld;
-		connect(sld, &QSlider::valueChanged, this, [this, i](int val) {
-			*bezel_val(i) = val;
-			emit s_fill();
-		});
-	}
-	cbBezelInside = new QCheckBox(tr("Fill inside"));
-	cbBezelInside->setToolTip(tr("The cabinet as wide as the window,\nthe side fill inside its glass"));
-	lay->addWidget(cbBezelInside, 6, 1);
-	cbBezelInside->setObjectName("bezelInside");
-	connect(cbBezelInside, &QCheckBox::toggled, this, [this](bool on) {
-		conf.vid.bezelInside = on ? 1 : 0;
-		sldBezel[3]->setEnabled(!on);		// as wide as the window: no corners of its own to round
-		emit s_fill();
-	});
-	QPushButton* def = new QPushButton(tr("Defaults"));
-	def->setObjectName("bezelDefaults");
-	def->setToolTip(tr("Every slider back to where it starts"));
-	lay->addWidget(def, 7, 1, Qt::AlignRight);
-	connect(def, &QPushButton::released, this, [this]() {
-		for (int i = 0; i < 6; i++)
-			sldBezel[i]->setValue(rows[i].def);
-		cbBezelInside->setChecked(true);
-	});
+	QVBoxLayout* lay = new QVBoxLayout(bezelPop);
+	lay->setContentsMargins(0, 0, 0, 0);
+	bezelSheet = new xBezelSheet(bezelPop);
+	lay->addWidget(bezelSheet);
+	connect(bezelSheet, &xBezelSheet::s_change, this, [this]() { emit s_fill(); });
 	connect(ui.tbBezel, &QToolButton::released, this, [this]() {
+		bezelSheet->load();
 		bezelPop->adjustSize();
 		bezelPop->move(ui.tbBezel->mapToGlobal(QPoint(0, ui.tbBezel->height())));
 		bezelPop->show();
@@ -4919,33 +4869,25 @@ void SetupWin::bezelToUi() {
 	ui.cbBezel->blockSignals(false);
 	ui.cbBezel->setEnabled(conf.vid.gl);
 	ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
-	for (int i = 0; i < 6; i++) {
-		sldBezel[i]->blockSignals(true);
-		sldBezel[i]->setValue(*bezel_val(i));
-		sldBezel[i]->blockSignals(false);
-	}
-	cbBezelInside->blockSignals(true);
-	cbBezelInside->setChecked(conf.vid.bezelInside);
-	cbBezelInside->blockSignals(false);
-	sldBezel[3]->setEnabled(!conf.vid.bezelInside);
+	bezelSheet->load();
 }
 
 void SetupWin::bezelTake() {
 	bezelWas = conf.vid.bezel;
 	bezelWasInside = (conf.vid.bezelInside != 0);
-	for (int i = 0; i < 6; i++)
-		bezelWasVal[i] = *bezel_val(i);
+	for (int i = 0; i < xBezelSheet::Count; i++)
+		bezelWasVal[i] = *xBezelSheet::value(i);
 }
 
 void SetupWin::bezelPut() {
 	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside);
-	for (int i = 0; i < 6; i++)
-		same = same && (*bezel_val(i) == bezelWasVal[i]);
+	for (int i = 0; i < xBezelSheet::Count; i++)
+		same = same && (*xBezelSheet::value(i) == bezelWasVal[i]);
 	if (same) return;
 	conf.vid.bezel = bezelWas;
 	conf.vid.bezelInside = bezelWasInside ? 1 : 0;
-	for (int i = 0; i < 6; i++)
-		*bezel_val(i) = bezelWasVal[i];
+	for (int i = 0; i < xBezelSheet::Count; i++)
+		*xBezelSheet::value(i) = bezelWasVal[i];
 	emit s_fill();
 }
 

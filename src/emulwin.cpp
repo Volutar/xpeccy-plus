@@ -3787,13 +3787,20 @@ void MainWin::initMenuBar() {
 		});
 		if (bnam.isEmpty()) bezelMenu->addSeparator();
 	}
+	// its sliders, to set while the picture is looked at
+	bezelMenu->addSeparator();
+	act = bezelMenu->addAction(QIcon(":/images/settings.png"), "Settings...");
+	act->setObjectName("bezelSettings");
+	connect(act, &QAction::triggered, this, &MainWin::bezelSettings);
 	connect(shdMenu, &QMenu::aboutToShow, this, [this]() {
 		bezelMenu->setEnabled(conf.vid.gl);
 	});
 	connect(bezelMenu, &QMenu::aboutToShow, this, [this]() {
 		const QString cur = QString::fromStdString(conf.vid.bezel);
-		foreach(QAction* act, bezelMenu->actions())
-			if (!act->isSeparator()) act->setChecked(act->data().toString() == cur);
+		foreach(QAction* act, bezelMenu->actions()) {
+			if (act->objectName() == "bezelItem") act->setChecked(act->data().toString() == cur);
+			else if (act->objectName() == "bezelSettings") act->setEnabled(!cur.isEmpty());
+		}
 	});
 	ratioAct = cutAction(viewMenu, "Keep Aspect Ratio", XCUT_RATIO, "display");
 	ratioAct->setCheckable(true);
@@ -4620,11 +4627,33 @@ void MainWin::fillBorderMenu() {
 	}
 }
 
+// Bezel > Settings...: the cabinet's sliders in a window of their own, beside the
+// picture they change; the config is written when it closes
+void MainWin::bezelSettings() {
+	if (!bezelDlg) {
+		bezelDlg = new QDialog(this);
+		bezelDlg->setWindowTitle(tr("Bezel"));
+		QVBoxLayout* lay = new QVBoxLayout(bezelDlg);
+		lay->setContentsMargins(0, 0, 0, 0);
+		lay->setSizeConstraint(QLayout::SetFixedSize);
+		bezelSheet = new xBezelSheet(bezelDlg);
+		lay->addWidget(bezelSheet);
+		connect(bezelSheet, &xBezelSheet::s_change, this, &MainWin::fillPreview);
+		connect(bezelDlg, &QDialog::finished, this, [this]() { saveConfig(); });
+	}
+	bezelSheet->load();
+	bezelDlg->show();
+	bezelDlg->raise();
+	bezelDlg->activateWindow();
+}
+
 // The border first or not changes the frame's size; a slider only how it looks.
 void MainWin::fillPreview() {
 	Video* vid = conf.zx->vid;
 	const vCoord was = vid->vsze;
 	const QSize roomWas(drawRoomW, drawRoomH);
+	// (Options or the menu changed what the sheet shows)
+	if (bezelSheet && bezelDlg->isVisible() && (sender() != bezelSheet)) bezelSheet->load();
 	bezelSync();
 	vid_upd_scale();
 	// (a cabinet changes the size of a window that is the zoom's size)

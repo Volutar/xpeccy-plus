@@ -32,6 +32,7 @@ struct xMount;
 #include "vkeyboard.h"
 #include "xgui/inputosd.h"
 #include "xgui/bezelskin.h"
+#include "xgui/bezelsheet.h"
 #include "xgui/snownotice.h"
 #include "ethread.h"
 
@@ -566,6 +567,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fillBorderMenu();
 		QMenu* fillMenu;
 		QMenu* bezelMenu = nullptr;
+		QDialog* bezelDlg = nullptr;	// Bezel > Settings...: the cabinet's sliders, by the window
+		xBezelSheet* bezelSheet = nullptr;
+		void bezelSettings();
 		QMenu* recentMenu;
 		void fillRecent();
 		QMenu* quickMenu;

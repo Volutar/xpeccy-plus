@@ -17,6 +17,7 @@
 #include "../../xcore/xcore.h"
 #include "../../xcore/vidrec.h"
 #include "../../xcore/vscalers.h"
+#include "../bezelsheet.h"
 #include "../portwatch.h"
 #include "../displaysheet.h"
 #include "opt_romset.h"
@@ -114,10 +115,9 @@ class SetupWin : public QDialog {
 		// window shows each move at once, and Cancel puts back what was there
 		QFrame* fillPop;
 		QFrame* bezelPop;
-		xSlider* sldBezel[6];		// width, glass / slope / cabinet corners, reflection, zoom
+		xBezelSheet* bezelSheet;	// the pop-up's sliders
 		std::string bezelWas;		// conf.vid.bezel and the three, as applied
 		int bezelWasVal[6];
-		QCheckBox* cbBezelInside;
 		bool bezelWasInside;
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch
 		QLabel* fillOff;		// Blur's Off, Stretched Edges' alone
