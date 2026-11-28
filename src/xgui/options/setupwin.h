@@ -113,11 +113,19 @@ class SetupWin : public QDialog {
 		// the side fill's strength, in a pop-up under the gear beside its list; the
 		// window shows each move at once, and Cancel puts back what was there
 		QFrame* fillPop;
+		QFrame* bezelPop;
+		xSlider* sldBezel[3];		// width, reflection, room
+		std::string bezelWas;		// conf.vid.bezel and the three, as applied
+		int bezelWasVal[3];
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch
 		QLabel* fillOff;		// Blur's Off, Stretched Edges' alone
 		void fillModeToUi();
 		int fillWas[7];			// sideFill, the five, fillBorder, as applied
 		void makeFillPopup();
+		void makeBezelPopup();
+		void bezelToUi();
+		void bezelTake();
+		void bezelPut();
 		void fillToUi();
 		void fillSet(int item);		// a Side fill item into conf
 		void fillTake();

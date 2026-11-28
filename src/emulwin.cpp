@@ -3765,6 +3765,30 @@ void MainWin::initMenuBar() {
 			act->setChecked(item == cur);
 		}
 	});
+	// a monitor's cabinet around the picture: none, or one of the skins
+	bezelMenu = new xMenu("Bezel", this);
+	viewMenu->addMenu(bezelMenu);
+	QActionGroup* bezGrp = new QActionGroup(bezelMenu);
+	QStringList bnames = bezel_names();
+	bnames.prepend(QString());
+	foreach(const QString& bnam, bnames) {
+		act = bezelMenu->addAction(bnam.isEmpty() ? QString("None") : bezel_title(bnam));
+		act->setCheckable(true);
+		act->setData(bnam);
+		bezGrp->addAction(act);
+		connect(act, &QAction::triggered, this, [this, bnam]() {
+			conf.vid.bezel = bnam.toStdString();
+			fillPreview();
+			saveConfig();
+		});
+		if (bnam.isEmpty()) bezelMenu->addSeparator();
+	}
+	connect(viewMenu, &QMenu::aboutToShow, this, [this]() {
+		bezelMenu->setEnabled(conf.vid.gl);
+		const QString cur = QString::fromStdString(conf.vid.bezel);
+		foreach(QAction* act, bezelMenu->actions())
+			if (!act->isSeparator()) act->setChecked(act->data().toString() == cur);
+	});
 	ratioAct = cutAction(viewMenu, "Keep Aspect Ratio", XCUT_RATIO, "display");
 	ratioAct->setCheckable(true);
 	ratioAct->setIconVisibleInMenu(false);	// a setting: its tick, which an icon would take the place of

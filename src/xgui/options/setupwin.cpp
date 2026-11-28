@@ -57,6 +57,7 @@
 #include "xcore/gamepad.h"
 #include "xcore/xcore.h"
 #include "xcore/vscalers.h"
+#include "xgui/bezelskin.h"
 #include "xcore/sound.h"
 #include "xcore/log.h"
 #include "xcore/vfilters.h"
@@ -1089,6 +1090,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		}
 	}
 	makeFillPopup();
+	makeBezelPopup();
 	ui.bszsld->setMaximum(VID_BRD_OVERSCAN);	// one tick per border size
 	ui.sldSpeed->setMaximum(XSPD_MAX);		// one tick per step of the overclock scale
 	ui.cbCpuFrq->addItem("3.5 MHz");
@@ -1733,6 +1735,8 @@ void SetupWin::fillPages() {
 	setRFIndex(ui.cbFit, !conf.vid.keepRatio ? FIT_STRETCH : conf.vid.intScale ? FIT_INT : FIT_KEEP);
 	fillToUi();
 	fillTake();
+	bezelToUi();
+	bezelTake();
 	ui.cbVSync->setChecked(conf.vid.vsync);
 	ui.cbFrameSkip->setChecked(conf.vid.frameSkip);
 #if !defined(__WIN32) && !defined(__APPLE__)
@@ -2286,6 +2290,7 @@ void SetupWin::applyGlobal() {
 	conf.vid.intScale = fitInt();
 	fillSet(getRFIData(ui.cbSideFill));
 	fillTake();		// the pop-up's values are in conf already: now they stay
+	bezelTake();
 	conf.vid.vsync = ui.cbVSync->isChecked() ? 1 : 0;
 	conf.vid.frameSkip = ui.cbFrameSkip->isChecked() ? 1 : 0;
 	conf.vid.scale = getRFIData(ui.cbScale);
@@ -2519,6 +2524,7 @@ void SetupWin::openLogDir() {
 
 void SetupWin::reject() {
 	fillPut();		// shown while it was set, and not applied
+	bezelPut();
 	lookPut();
 	hide();
 	emit closed();
@@ -4828,9 +4834,102 @@ void SetupWin::fillPut() {
 	emit s_fill();
 }
 
+// The cabinet's settings, in the order of the pop-up's rows
+static int* bezel_val(int i) {
+	int* vals[3] = {&conf.vid.bezelWidth, &conf.vid.bezelReflect, &conf.vid.bezelRoom};
+	return vals[i];
+}
+
+// The cabinet: a list of the skins and a pop-up of sliders, shown in the window at once
+// as the side fill's are.
+void SetupWin::makeBezelPopup() {
+	static const struct {const char* name; const char* tip; int min; int max; int step; int tick; int def;} rows[3] = {
+		{"Width", "How wide the slope around the glass is", BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX, 5, 10, BEZEL_WIDTH_DEF},
+		{"Reflection", "How much of the picture's light the cabinet shows", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
+		{"Make room", "The picture made smaller, so the cabinet fits", 0, BEZEL_ROOM_MAX, 1, 5, 0},
+	};
+	ui.cbBezel->addItem(tr("None"), QString());
+	foreach(const QString& nam, bezel_names())
+		ui.cbBezel->addItem(bezel_title(nam), nam);
+	bezelPop = new QFrame(this, Qt::Popup);
+	bezelPop->setFrameShape(QFrame::StyledPanel);
+	bezelPop->setAutoFillBackground(true);
+	QGridLayout* lay = new QGridLayout(bezelPop);
+	for (int i = 0; i < 3; i++) {
+		QLabel* lab = new QLabel(tr(rows[i].name));
+		lab->setToolTip(tr(rows[i].tip));
+		xSlider* sld = new xSlider;
+		sld->setOrientation(Qt::Horizontal);
+		sld->setRange(rows[i].min, rows[i].max);
+		sld->setSingleStep(rows[i].step);
+		sld->setPageStep(rows[i].tick);
+		sld->setTickPosition(QSlider::TicksBelow);
+		sld->setTickInterval(rows[i].tick);
+		sld->setMinimumWidth(200);
+		sld->setToolTip(lab->toolTip());
+		lay->addWidget(lab, i, 0);
+		lay->addWidget(sld, i, 1);
+		sldBezel[i] = sld;
+		connect(sld, &QSlider::valueChanged, this, [this, i](int val) {
+			*bezel_val(i) = val;
+			emit s_fill();
+		});
+	}
+	QPushButton* def = new QPushButton(tr("Defaults"));
+	def->setObjectName("bezelDefaults");
+	def->setToolTip(tr("Every slider back to where it starts"));
+	lay->addWidget(def, 3, 1, Qt::AlignRight);
+	connect(def, &QPushButton::released, this, [this]() {
+		for (int i = 0; i < 3; i++)
+			sldBezel[i]->setValue(rows[i].def);
+	});
+	connect(ui.tbBezel, &QToolButton::released, this, [this]() {
+		bezelPop->adjustSize();
+		bezelPop->move(ui.tbBezel->mapToGlobal(QPoint(0, ui.tbBezel->height())));
+		bezelPop->show();
+	});
+	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
+		conf.vid.bezel = ui.cbBezel->currentData().toString().toStdString();
+		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+		emit s_fill();
+	});
+}
+
+// the plain picture has no cabinet: the choice stays for a run with OpenGL
+void SetupWin::bezelToUi() {
+	ui.cbBezel->blockSignals(true);
+	const int at = ui.cbBezel->findData(QString::fromStdString(conf.vid.bezel));
+	ui.cbBezel->setCurrentIndex((at < 0) ? 0 : at);
+	ui.cbBezel->blockSignals(false);
+	ui.cbBezel->setEnabled(conf.vid.gl);
+	ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+	for (int i = 0; i < 3; i++) {
+		sldBezel[i]->blockSignals(true);
+		sldBezel[i]->setValue(*bezel_val(i));
+		sldBezel[i]->blockSignals(false);
+	}
+}
+
+void SetupWin::bezelTake() {
+	bezelWas = conf.vid.bezel;
+	for (int i = 0; i < 3; i++)
+		bezelWasVal[i] = *bezel_val(i);
+}
+
+void SetupWin::bezelPut() {
+	bool same = (conf.vid.bezel == bezelWas);
+	for (int i = 0; i < 3; i++)
+		same = same && (*bezel_val(i) == bezelWasVal[i]);
+	if (same) return;
+	conf.vid.bezel = bezelWas;
+	for (int i = 0; i < 3; i++)
+		*bezel_val(i) = bezelWasVal[i];
+	emit s_fill();
+}
+
 // the first column of the Video page's groups, one width for all of them
 void SetupWin::alignVideoLabels() {
-	QList<QLabel*> col = QList<QLabel*>() << ui.label_3 << ui.labFit << ui.labPalPreset << ui.labShader << ui.labSideFill
+	QList<QLabel*> col = QList<QLabel*>() << ui.label_3 << ui.labFit << ui.labPalPreset << ui.labShader << ui.labSideFill << ui.labBezel
 		<< ui.label_12 << ui.antiflickerModeLabel << ui.label_13 << ui.label_5
 		<< labRecSrc << labRecOut << labRecFfm;
 	// Picture sets its column in the .ui, a label may be wider in a bigger font
@@ -4919,7 +5018,7 @@ void SetupWin::showShotSize() {
 		bool room = (f.x > 0) || (f.y > 0) || (f.x + f.w < f.roomW) || (f.y + f.h < f.roomH);
 		if (fitInt())
 			room = (f.px > 0) || (f.py > 0) || (f.px + f.pw < f.devW) || (f.py + f.ph < f.devH);
-		bool beside = conf.vid.gl && ((fill & ~SFILL_BORDER) != SFILL_BLACK) && room;
+		bool beside = conf.vid.gl && (((fill & ~SFILL_BORDER) != SFILL_BLACK) || !conf.vid.bezel.empty()) && room;
 		if (nob) {
 			out = QSize(int(vid->scrn.x * (double)f.pw / f.crop.x + 0.5), int(vid->scrn.y * (double)f.ph / f.crop.y + 0.5));
 		} else if (beside) {
