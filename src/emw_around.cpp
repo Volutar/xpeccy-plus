@@ -359,7 +359,8 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	}
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
-		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3").arg(conf.vid.bezelCorner).arg(conf.vid.bezelOpen).arg(conf.vid.bezelSlope);
+		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3").arg(conf.vid.bezelCorner).arg(conf.vid.bezelOpen).arg(conf.vid.bezelSlope)
+		+ bezelSkin.face1().name();		// (a face in the window's color follows the style)
 	if (faceTex && (key == faceKey)) return;
 	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
 	if (!faceTex) glGenTextures(1, &faceTex);
@@ -434,7 +435,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
 	glUniform2f(aroundDraw.loc("u_outerEdge"), GLfloat(g.outerRad), GLfloat(g.shadow));
 	// the skin's colors are coded, the shader adds light
-	const QColor sc = bezelSkin.slopeColor;
+	const QColor sc = bezelSkin.slope();
 	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2)), GLfloat(std::pow(sc.greenF(), 2.2)), GLfloat(std::pow(sc.blueF(), 2.2)));
 	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));

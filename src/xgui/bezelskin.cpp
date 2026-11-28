@@ -3,6 +3,7 @@
 #include "xcore/xcore.h"
 
 #include <QDir>
+#include <QApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -12,6 +13,8 @@
 #include <QJsonObject>
 #include <QLinearGradient>
 #include <QPainter>
+#include <QPalette>
+#include <QRegularExpression>
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QTransform>
@@ -68,6 +71,34 @@ double num(const QJsonObject& o, const char* key, double def) {
 
 } // anonymous namespace
 
+// The window's color in the style that is on: a style is a sheet whose first rule, QWidget,
+// names it (res/styles); with no sheet - System - it is the palette's
+static QColor themeColor() {
+	static QString seen;
+	static QColor color;
+	const QString sheet = qApp->styleSheet();
+	if (color.isValid() && (sheet == seen)) return color;
+	seen = sheet;
+	static const QRegularExpression re(QStringLiteral(R"re(QWidget\s*\{[^}]*?background-color\s*:\s*(#[0-9a-fA-F]{3,8}))re"));
+	const QRegularExpressionMatch m = re.match(sheet);
+	color = m.hasMatch() ? QColor(m.captured(1)) : QColor();
+	if (!color.isValid()) color = QApplication::palette().color(QPalette::Window);
+	return color;
+}
+
+QColor xBezelSkin::face1() const {
+	return faceTheme ? themeColor() : faceColor;
+}
+
+QColor xBezelSkin::face2() const {
+	return faceTheme ? themeColor().darker(112) : faceColor2;
+}
+
+// (the slope lies in the face's shadow: its plastic a good deal darker)
+QColor xBezelSkin::slope() const {
+	return slopeTheme ? themeColor().darker(200) : slopeColor;
+}
+
 bool xBezelSkin::load(const QString& nam, QString* err) {
 	*this = xBezelSkin();
 	name = nam;
@@ -89,6 +120,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	const QJsonObject sl = o.value("slope").toObject();
 	QColor none;
 	colors(sl.value("color"), &slopeColor, &none);
+	slopeTheme = (sl.value("color").toString() == "theme");
 	shadeTop = num(sl, "top", shadeTop);
 	shadeSide = num(sl, "side", shadeSide);
 	shadeBottom = num(sl, "bottom", shadeBottom);
@@ -97,9 +129,9 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	faceRight = num(fc, "right", faceRight);
 	faceTop = num(fc, "top", faceTop);
 	faceBottom = num(fc, "bottom", faceBottom);
-	faceRadius = num(fc, "radius", faceRadius);
 	shadow = num(fc, "shadow", shadow);
 	colors(fc.value("color"), &faceColor, &faceColor2);
+	faceTheme = (fc.value("color").toString() == "theme");
 	bevel = num(fc, "bevel", bevel);
 	const QJsonObject in = fc.value("insert").toObject();
 	insertWidth = num(in, "width", insertWidth);
@@ -164,7 +196,7 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 	g.outer = QRectF(pic.x() - in - skin.faceLeft * u, pic.y() - in - skin.faceBottom * u,
 		pic.width() + 2 * in + (skin.faceLeft + skin.faceRight) * u,
 		pic.height() + 2 * in + (skin.faceTop + skin.faceBottom) * u);
-	g.outerRad = skin.faceRadius * u;
+	g.outerRad = 0;		// the user's: conf.vid.bezelCorner, set by who draws
 	g.shadow = std::max(skin.shadow * u, 1.0);
 	return g;
 }
@@ -186,7 +218,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		gr.setColorAt(1, b);
 		return QBrush(gr);
 	};
-	p.setBrush(brushOf(skin.faceColor, skin.faceColor2, outer));
+	p.setBrush(brushOf(skin.face1(), skin.face2(), outer));
 	p.drawRoundedRect(outer, geom.outerRad, geom.outerRad);
 	// an edge that stands up: lit from the top left, dark to the bottom right
 	auto edgeOf = [&p](const QRectF& rc, double rad, double w, bool raised) {
@@ -218,7 +250,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		// the gap: a channel in the face's own plastic - its floor dark, the wall under
 		// the light's side in shadow, the far one lit, and the insert standing up out of it
 		const QRectF groove = ins.adjusted(-gap, -gap, gap, gap);
-		p.setBrush(skin.faceColor.darker(240));
+		p.setBrush(skin.face1().darker(240));
 		p.drawRoundedRect(groove, rad + gap, rad + gap);
 		const double wall = std::max(gap * 0.4, 0.75);
 		edgeOf(groove, rad + gap, wall, false);
@@ -272,7 +304,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 				(nx - 1) * pitch + bar, (ny - 1) * pitch + bar);
 			p.setBrush(s.color);
 			p.drawRect(in);
-			const QColor upper = skin.faceColor2.isValid() ? skin.faceColor2 : skin.faceColor;
+			const QColor upper = skin.face2().isValid() ? skin.face2() : skin.face1();
 			for (int j = 0; j < ny; j++) {
 				const QRectF b(in.left(), in.top() + j * pitch, in.width(), bar);
 				p.setBrush(upper.darker(150));

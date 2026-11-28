@@ -50,7 +50,6 @@ struct xBezelSkin {
 	double faceRight = 9;
 	double faceTop = 7;
 	double faceBottom = 17;
-	double faceRadius = 2.5;
 	QColor faceColor = QColor(52, 51, 47);
 	QColor faceColor2;
 	double shadow = 5;		// how far its shadow lies on what is behind
@@ -62,6 +61,13 @@ struct xBezelSkin {
 	QColor insertColor;
 	QColor insertColor2;
 	QVector<xBezelShape> shapes;
+	// "theme" for the face's or the slope's color: the window's own, of the style chosen
+	// in Options > Appearance - the cabinet then goes with the window round it
+	bool faceTheme = false;
+	bool slopeTheme = false;
+	QColor face1() const;		// the face's color, and what it runs into (may be invalid)
+	QColor face2() const;
+	QColor slope() const;
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
 };
