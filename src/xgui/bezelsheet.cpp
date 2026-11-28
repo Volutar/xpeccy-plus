@@ -45,6 +45,7 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		s->setToolTip(lab->toolTip());
 		lay->addWidget(lab, i, 0);
 		lay->addWidget(s, i, 1);
+		label_for(lab, s);
 		sld[i] = s;
 		connect(s, &QSlider::valueChanged, this, [this, i](int val) {
 			*value(i) = val;

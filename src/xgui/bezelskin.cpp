@@ -279,10 +279,10 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			// drawn as a shape, from the font the keyboards' skins carry: the same on every system
 			QFont font(faceFont());
 			font.setPixelSize(100);
-			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * 100.0 / s.h);
+			const double cap = QFontMetricsF(font).capHeight();
+			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * cap / s.h);
 			QPainterPath text;
 			text.addText(0, 0, font, s.text);
-			const double cap = QFontMetricsF(font).capHeight();
 			const double k = s.h * u / std::max(cap, 1.0);
 			QTransform tr;
 			tr.translate(org.x() + s.x * u, org.y() + s.y * u);
@@ -356,7 +356,7 @@ QStringList bezel_names() {
 	for (const char* n : kBuiltin) out << QString::fromLatin1(n);
 	const QFileInfoList own = QDir(userDir()).entryInfoList(QStringList() << "*.json", QDir::Files, QDir::Name);
 	for (const QFileInfo& f : own)
-		if (!out.contains(f.completeBaseName())) out << f.completeBaseName();
+		if (!out.contains(f.completeBaseName()) && (f.completeBaseName() != "none")) out << f.completeBaseName();	// ("none" is the config's word for no cabinet)
 	return out;
 }
 
