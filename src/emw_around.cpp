@@ -230,11 +230,8 @@ void MainWin::aroundPaint(const QRect* clip) {
 	const QSize view = chainFrame.view;
 	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
 	if (!clip) aroundOk = false;
-	// TEMP (checkpoint 1, to be removed): blurred Stretched Edges the other way, smooth
-	// from the picture as seen, for the user to choose between the two by eye
-	static const bool edgesSmooth = qEnvironmentVariableIsSet("XP_EDGES_SMOOTH");
 	const int blk = qBound(0, conf.vid.fillBlur, SFILL_BLUR_MAX);
-	if ((conf.vid.sideFill == SFILL_EDGES) && !(edgesSmooth && (blk > 0))) {
+	if (conf.vid.sideFill == SFILL_EDGES) {
 		if (blk <= 0) {
 			// the picture and the bars are one draw
 			drawPicture(true);
