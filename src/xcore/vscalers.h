@@ -54,6 +54,8 @@ bool sfill_sharp();
 #define BEZEL_WIDTH_DEF		45
 #define BEZEL_REFLECT_DEF	50
 #define BEZEL_CORNER_MAX		60
+#define BEZEL_OPEN_DEF		10
+#define BEZEL_SLOPE_DEF		10
 #define BEZEL_CORNER_DEF		12
 // what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
 void vid_set_bezel_margins(double left, double right, double top, double bottom);

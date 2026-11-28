@@ -114,9 +114,9 @@ class SetupWin : public QDialog {
 		// window shows each move at once, and Cancel puts back what was there
 		QFrame* fillPop;
 		QFrame* bezelPop;
-		xSlider* sldBezel[4];		// width, corners, reflection, zoom
+		xSlider* sldBezel[6];		// width, glass / slope / cabinet corners, reflection, zoom
 		std::string bezelWas;		// conf.vid.bezel and the three, as applied
-		int bezelWasVal[4];
+		int bezelWasVal[6];
 		QCheckBox* cbBezelInside;
 		bool bezelWasInside;
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch

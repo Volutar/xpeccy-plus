@@ -42,9 +42,7 @@ struct xBezelSkin {
 	QString name;
 	QString title;			// what the lists show
 	double ring = 0.6;		// black, between the glass and the cabinet's opening
-	double openRadius = 1.8;	// the opening's corners
 	QColor slopeColor = QColor(16, 16, 17);
-	double slopeCorner = 0.6;	// its outer corners: the opening's radius plus this share of its width
 	double shadeTop = 0.55;		// its light by side, times the color
 	double shadeSide = 1.0;
 	double shadeBottom = 1.6;
@@ -81,8 +79,12 @@ struct xBezelGeom {
 };
 
 // glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
-// glassRad: the radius of the glass's own corners, pixels; width: conf.vid.bezelWidth
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int width);
+// glassRad: the radius of the glass's own corners, pixels; width, open, slope: conf.vid.bezelWidth,
+// bezelOpen, bezelSlope (the slope's width and the radii of its inner and outer corners)
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int width, int open, int slope);
+// the black ring's width in units for an opening of that radius: a round opening over a
+// square picture must stand off it
+double bezel_ring(const xBezelSkin& skin, int open);
 // the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet
 QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view);
 // the skins there are, by name: the built-in ones, then the config's own

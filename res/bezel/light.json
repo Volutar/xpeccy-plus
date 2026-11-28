@@ -1,8 +1,7 @@
 {
 	"title": "Beige",
 	"ring": 0.8,
-	"opening": {"radius": 1.0},
-	"slope": {"color": "#4f4839", "corner": 0.0, "top": 0.6, "side": 1.0, "bottom": 1.4},
+	"slope": {"color": "#4f4839", "top": 0.6, "side": 1.0, "bottom": 1.4},
 	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17, "radius": 1.2, "color": ["#b8ab8a", "#a59878"], "shadow": 5, "bevel": 0.3, "insert": {"width": 3.0, "gap": 0.7, "color": ["#6a604d", "#5b5241"]}},
 	"shapes": [
 		{"type": "poly", "from": "bottom-left", "radius": 0.35, "points": [[6.878, -6.949999999999999], [28.864, -6.949999999999999], [29.906, -10.25], [7.92, -10.25]], "color": ["#101010", "#191918"], "relief": -0.1},

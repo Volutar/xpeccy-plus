@@ -266,7 +266,7 @@ bool MainWin::seenTarget(const QSize& view) {
 // the picture is placed (updateWindow, fillPreview, a paint's top).
 bool MainWin::bezelSync() {
 	const QString name = QString::fromStdString(conf.vid.bezel);
-	const QString key = QString("%1|%2|%3").arg(name).arg(conf.vid.bezelWidth).arg(conf.vid.bezelInside ? 1 : 0);
+	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelWidth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelOpen);
 	if (key == bezelKey) return false;
 	bezelKey = key;
 	if (name != bezelSkin.name) {
@@ -283,7 +283,7 @@ bool MainWin::bezelSync() {
 	} else {
 		// the ring, the slope, the face and a little of what is behind it, for its edge to
 		// show - none of that when the cabinet is as wide as the window
-		const double in = bezelSkin.ring + conf.vid.bezelWidth / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
+		const double in = bezel_ring(bezelSkin, conf.vid.bezelOpen) + conf.vid.bezelWidth / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
 		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
 			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
 	}
@@ -305,7 +305,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	// the picture's own round corners are the glass's while the glass is the picture
 	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
 	const double unit = pic.height() / 100.0;
-	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelWidth);
+	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelWidth, conf.vid.bezelOpen, conf.vid.bezelSlope);
 	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
 	if (conf.vid.bezelInside) {
 		// the cabinet is the whole window: nothing shows past it, whatever a pixel's rounding leaves
@@ -315,7 +315,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	}
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelWidth).arg(rad).arg(unit)
-		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1").arg(conf.vid.bezelCorner);
+		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3").arg(conf.vid.bezelCorner).arg(conf.vid.bezelOpen).arg(conf.vid.bezelSlope);
 	if (faceTex && (key == faceKey)) return;
 	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
 	if (!faceTex) glGenTextures(1, &faceTex);

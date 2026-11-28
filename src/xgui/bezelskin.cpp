@@ -86,11 +86,9 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	const QJsonObject o = doc.object();
 	title = o.value("title").toString(nam);
 	ring = num(o, "ring", ring);
-	openRadius = num(o.value("opening").toObject(), "radius", openRadius);
 	const QJsonObject sl = o.value("slope").toObject();
 	QColor none;
 	colors(sl.value("color"), &slopeColor, &none);
-	slopeCorner = num(sl, "corner", slopeCorner);
 	shadeTop = num(sl, "top", shadeTop);
 	shadeSide = num(sl, "side", shadeSide);
 	shadeBottom = num(sl, "bottom", shadeBottom);
@@ -148,14 +146,19 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	return true;
 }
 
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int width) {
+double bezel_ring(const xBezelSkin& skin, int open) {
+	// the arc keeps off the picture's square corner while the ring is 0.3 of the radius
+	return std::max(skin.ring, open / 10.0 / 3.4);
+}
+
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int width, int open, int slope) {
 	xBezelGeom g;
 	const double u = unit;
-	g.ring = std::max(skin.ring * u, 2.0);
+	const double openWanted = open / 10.0 * u;
+	g.ring = std::max(std::max(skin.ring * u, 2.0), (openWanted - glassRad) / 3.4);
 	g.slope = std::max(width / 10.0 * u, 2.0);
-	// a round opening over a square corner: the ring keeps the arc off the picture
-	g.openRad = std::min(std::max(glassRad + g.ring, skin.openRadius * u), glassRad + 3.4 * g.ring);
-	g.slopeRad = g.openRad + skin.slopeCorner * g.slope;
+	g.openRad = std::max(glassRad + g.ring, openWanted);
+	g.slopeRad = slope / 10.0 * u;
 	const double in = g.ring + g.slope;
 	// rows from the bottom: the face's bottom part lies under the picture
 	g.outer = QRectF(pic.x() - in - skin.faceLeft * u, pic.y() - in - skin.faceBottom * u,
