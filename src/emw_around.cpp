@@ -33,7 +33,8 @@ const char* aroundVertexBody() {
 // u_stretch: k of ln(1 + k*d) / k, d picture sizes out from the edge - the reflection drawn
 // out like pulled rubber: as it is by the picture, 1 + k*d times wider further out;
 // u_cover: Letterbox's cover in fb px (z = 0: off), run into over u_ramp; u_paper: its uv;
-// u_only: the dimming alone, to multiply what is drawn there already (Stretched Edges)
+// u_only: the dimming alone, to multiply what is drawn there already (Stretched Edges);
+// u_rad: the radius of the screen's corners in fb px, 0: square
 const char* aroundDrawBody() {
 	return
 		"uniform highp sampler2D u_seen;\n"
@@ -47,11 +48,19 @@ const char* aroundDrawBody() {
 		"uniform vec4 u_cover;\n"
 		"uniform vec4 u_paper;\n"
 		"uniform int u_only;\n"
+		"uniform float u_rad;\n"
 		"out vec4 fragColor;\n"
 		"void main() {\n"
 		"    vec2 px = max(max(u_pic.xy - gl_FragCoord.xy, gl_FragCoord.xy - u_pic.xy - u_pic.zw), vec2(0.0));\n"
 		"    float away = max(px.x, px.y);\n"
-		"    if ((u_only == 0) && (away <= 0.0)) {\n"
+		// how much of the pixel is the screen's: all or none along the straight edges,
+		// which lie between pixels, the distance to the arc in a round corner
+		"    float cover = (away <= 0.0) ? 1.0 : 0.0;\n"
+		"    if (u_rad > 0.0) {\n"
+		"        vec2 q = abs(gl_FragCoord.xy - u_pic.xy - 0.5 * u_pic.zw) - (0.5 * u_pic.zw - u_rad);\n"
+		"        if ((q.x > 0.0) && (q.y > 0.0)) cover = clamp(0.5 - (length(q) - u_rad), 0.0, 1.0);\n"
+		"    }\n"
+		"    if ((u_only == 0) && (cover > 0.999)) {\n"
 		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
 		"        return;\n"
 		"    }\n"
@@ -80,7 +89,14 @@ const char* aroundDrawBody() {
 		"        vec3 b = texture(u_src, u_paper.xy + q * u_paper.zw).rgb;\n"
 		"        c = mix(c, b, t);\n"
 		"    }\n"
-		"    fragColor = vec4(c * k * (1.0 - u_fade * f), 1.0);\n"
+		"    c *= k * (1.0 - u_fade * f);\n"
+		// on the arc the shader left the picture's share of the pixel's light and black
+		// for the rest: the rest is the fill's, added as light
+		"    if (cover > 0.0) {\n"
+		"        vec3 pic = texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb;\n"
+		"        c = pow(pow(pic, vec3(2.2)) + (1.0 - cover) * pow(c, vec3(2.2)), vec3(1.0 / 2.2));\n"
+		"    }\n"
+		"    fragColor = vec4(c, 1.0);\n"
 		"}\n";
 }
 
@@ -194,6 +210,9 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only) {
 	glUniform4f(aroundDraw.loc("u_cover"), cover[0], cover[1], cover[2], cover[3]);
 	glUniform4f(aroundDraw.loc("u_paper"), paper[0], paper[1], paper[2], paper[3]);
 	glUniform1i(aroundDraw.loc("u_only"), only ? 1 : 0);
+	// The screen's round corners: a chain's parameter named CORNER is their radius as a
+	// share of the picture's shorter side, and its last pass has cut them by it
+	glUniform1f(aroundDraw.loc("u_rad"), GLfloat(only ? 0.0 : chain.drawnParam("CORNER") * std::min(pw, ph)));
 }
 
 // Brightness and Fade multiplied into the bars drawn already (Stretched Edges)

@@ -241,6 +241,9 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 			bool soft = false, bool timeIt = true);
 		// after run(): an old one-pass file is what drawLast() draws with
 		bool drawsLegacy() const {return useChain && preset.legacy;}
+		// after run(): a parameter of the chain that draws this paint; 0: it has none of
+		// that name, or the built-in program draws
+		float drawnParam(const QString& name) const;
 		// The part `from` of a texture (texels, rows as they are stored) averaged down to
 		// `small` texels and blurred there, 9 taps of sigma 2 texels across and down.
 		// gamma: the coding the values are averaged out of (2.2 for a picture, 1 for none);

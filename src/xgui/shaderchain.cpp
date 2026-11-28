@@ -1724,6 +1724,13 @@ void xShaderChain::run(const xChainFrame& frm, bool use) {
 	lastSize = srcSize;
 }
 
+float xShaderChain::drawnParam(const QString& name) const {
+	if (!useChain) return 0.0f;
+	for (const xShdParam& p : preset.params)
+		if (p.name == name) return p.value;
+	return 0.0f;
+}
+
 int xShaderChain::lastPass() const {
 	const int n = (int)passes.size();
 	const Pass* lp = (useChain && n) ? &passes[n - 1] : nullptr;
