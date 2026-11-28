@@ -21,11 +21,22 @@ SCAN = 0.7
 CURVE = 0.02
 ```
 
-With Side fill set to Stretched Edges and its Blur to Off, the shader draws the whole view:
-the texture coordinates run on past 0 and 1 to the view's edges, the frame is clamped at its
+With Side fill set to Stretched Edges the shader draws the whole view, at any Blur: the
+texture coordinates run on past 0 and 1 to the view's edges, the frame is clamped at its
 edge dots there, and `uniform float xpWide` is 1 (0 otherwise). A shader of your own can read
 it to leave off what belongs to the tube's edge - rounded corners, a vignette - as the bundled
 ones do; a curve is best kept to the picture, `warp(clamp(uv, 0.0, 1.0)) + (uv - clamp(uv, 0.0, 1.0))`.
+With a Blur the bars beside the picture are drawn once more by the last pass, from blurred
+copies of every texture it reads, each at its own size: nothing for a shader to do.
+
+Mirror, Letterbox and the Bezel take the picture as the chain drew it. What they need to
+know of the screen's shape they read from the chain's parameters by name, as CRT has them:
+`CORNER` - the radius of the screen's round corners, a share of the picture's shorter side
+(the last pass cuts them and leaves black past the arc; the fill or the cabinet shows
+there); `CURVE`, with `CURVEX` and `CURVEY` (1 each when the file has none) - the warp
+`p *= vec2(1 + p.y * p.y * CURVE * CURVEX, 1 + p.x * p.x * CURVE * CURVEY)` over the
+picture from -1 to 1, by which the cabinet's opening bends with the screen. A file with
+other names, or another warp, gets a square, flat opening.
 
 Scanlines and CRT are Xpeccy+'s own, under its MIT license; what each builds on is named
 with it below. The older files kept under Display > Legacy shaders (deprecated) keep their authors' terms: see
