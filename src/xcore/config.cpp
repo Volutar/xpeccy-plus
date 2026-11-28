@@ -377,6 +377,10 @@ void saveConfig() {
 	fprintf(cfile, "sidefill.fade = %i\n", conf.vid.fillFade);
 	fprintf(cfile, "sidefill.edge = %i\n", conf.vid.fillEdge);
 	fprintf(cfile, "sidefill.stretch = %i\n", conf.vid.fillStretch);
+	fprintf(cfile, "bezel = %s\n", conf.vid.bezel.empty() ? "none" : conf.vid.bezel.c_str());
+	fprintf(cfile, "bezel.width = %i\n", conf.vid.bezelWidth);
+	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
+	fprintf(cfile, "bezel.room = %i\n", conf.vid.bezelRoom);
 	fprintf(cfile, "menubar = %s\n", YESNO(conf.win.menubar));
 	fprintf(cfile, "toolbar = %s\n", YESNO(conf.win.toolbar));
 	if (conf.win.tbIcons) {
@@ -1003,6 +1007,10 @@ void loadConfig() {
 	conf.vid.fillFade = SFILL_FADE_DEF;
 	conf.vid.fillEdge = SFILL_EDGE_DEF;
 	conf.vid.fillStretch = SFILL_STRETCH_DEF;
+	conf.vid.bezel.clear();
+	conf.vid.bezelWidth = BEZEL_WIDTH_DEF;
+	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
+	conf.vid.bezelRoom = 0;
 	conf.vid.scale = 2;		// a config with no scale must not make a zero-size window
 	conf.win.menubar = 1;
 	conf.win.toolbar = 1;
@@ -1389,6 +1397,10 @@ void loadConfig() {
 					if (pnam=="sidefill.fade") conf.vid.fillFade = getRanged(arg.s, 0, 100);
 					if (pnam=="sidefill.edge") conf.vid.fillEdge = getRanged(arg.s, 0, SFILL_EDGE_MAX);
 					if (pnam=="sidefill.stretch") conf.vid.fillStretch = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel") conf.vid.bezel = (pval == "none") ? std::string() : pval;
+					if (pnam=="bezel.width") conf.vid.bezelWidth = getRanged(arg.s, BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX);
+					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel.room") conf.vid.bezelRoom = getRanged(arg.s, 0, BEZEL_ROOM_MAX);
 					if (pnam=="menubar") conf.win.menubar = arg.b;
 					if (pnam=="toolbar") conf.win.toolbar = arg.b;
 					if (pnam=="toolbar.icons") conf.win.tbIcons = ((arg.i == 16) || (arg.i == 24)) ? arg.i : 0;

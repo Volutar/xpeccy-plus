@@ -1924,7 +1924,9 @@ void MainWin::paintGLView() {
 	conf.vid.shdRaw = (shaderUsed() && chain.active() && !chain.failed() && chain.rawFrames()) ? 1 : 0;
 	// an old one-pass file keeps the fill it always had; its programs or the new one's
 	// are built here, the first time one is to draw
+	// (...and no cabinet: with Black there is nothing for it to draw)
 	fillAround = fillOn && !chain.drawsLegacy();
+	if (fillOn && !fillAround && (conf.vid.sideFill == SFILL_BLACK)) fillOn = false;
 	if (fillOn) fillOn = fillAround ? aroundPrograms() : fillPrograms();
 	fillAround = fillAround && fillOn;
 	fillWide = fillOn && !fillAround && sfill_sharp();

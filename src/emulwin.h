@@ -31,6 +31,7 @@ struct xMount;
 #include "watcher.h"
 #include "vkeyboard.h"
 #include "xgui/inputosd.h"
+#include "xgui/bezelskin.h"
 #include "xgui/snownotice.h"
 #include "ethread.h"
 
@@ -819,6 +820,16 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool aroundPrograms();
 		bool seenTarget(const QSize& view);
 		void aroundPaint(const QRect* clip = nullptr);
-		void aroundUniforms(const QRect& pic, const QSize& view, bool only);
+		void aroundEdges(const QRect* clip);
+		void aroundUniforms(const QRect& pic, const QSize& view, bool only, int fill, bool bezel);
 		void aroundDim(const QRect* clip);
+		double glassRadius(const QRect& pic);
+		// the cabinet around the picture (conf.vid.bezel, xgui/bezelskin)
+		xBezelSkin bezelSkin;
+		xBezelGeom bezelGeom;		// where it stands this paint
+		GLuint faceTex = 0;		// its face, the window's size
+		QString faceKey;		// what the face was drawn for
+		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
+		bool bezelWanted();
+		void bezelFace(const QRect& pic, const QSize& view, double glassRad);
 };

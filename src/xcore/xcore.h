@@ -1173,6 +1173,10 @@ struct xConfig {
 		int fillFade;		// how much darker it gets by the screen's edge, %
 		int fillEdge;		// dots from the picture's edge to the full dimming
 		int fillStretch;	// Mirror: how much the reflection is drawn out towards the screen's edge, %; 0: a plain one
+		std::string bezel;	// the cabinet drawn around the picture: a skin of xgui/bezelskin by name, empty: none
+		int bezelWidth;		// its slope from the glass out, tenths of a hundredth of the picture's height
+		int bezelReflect;	// how much of the picture's light the slope gives back, %
+		int bezelRoom;		// the share of the window a fitted picture leaves to it, %; 0: the picture as without
 		int scale;		// x1..x4
 		int fcount;		// frames counter (for fps showing) (= fcnt ???)
 		long long fctime;	// time of that frame, ns (see paceClockNs)

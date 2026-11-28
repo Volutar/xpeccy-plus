@@ -220,8 +220,23 @@ vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio,
 void vid_upd_scale(const QSize& screenSize) {
 	if (!screenSize.isEmpty()) fullscreenSize = screenSize;
 	Video* vid = conf.zx->vid;
-	vidFit f = vid_fit(vid, vid->brdmode, vid_room(conf.vid.fullScreen), conf.vid.scale, conf.vid.keepRatio,
+	// A cabinet's room: the picture is fitted into the window less that share and stands
+	// in the middle of the whole of it. A window of the zoom's own size has no room to give
+	const QSize room = vid_room(conf.vid.fullScreen);
+	const int share = (!conf.vid.bezel.empty() && !room.isEmpty()) ? conf.vid.bezelRoom : 0;
+	const QSize inner = share ? QSize(room.width() * (100 - share) / 100, room.height() * (100 - share) / 100) : room;
+	vidFit f = vid_fit(vid, vid->brdmode, inner, conf.vid.scale, conf.vid.keepRatio,
 		conf.vid.intScale, conf.vid.fillBorder, conf.zx->hw->xscale, fitDpr);	// pixel aspect, 1.0 on every zx
+	if (share) {
+		f.roomW = room.width();
+		f.roomH = room.height();
+		f.devW = int(f.roomW * fitDpr + 0.5);
+		f.devH = int(f.roomH * fitDpr + 0.5);
+		f.px = (f.devW - f.pw) / 2;
+		f.py = (f.devH - f.ph) / 2;
+		f.x = (int)std::floor(f.px / fitDpr + 0.5);
+		f.y = (int)std::floor((f.devH - f.py - f.ph) / fitDpr + 0.5);
+	}
 	vid_upd_crop(vid);
 	if (f.widen) vid_widen_crop(vid, f.wideW, f.wideH);
 	drawX = f.x;

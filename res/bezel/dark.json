@@ -1,0 +1,14 @@
+{
+	"title": "Dark",
+	"ring": 0.6,
+	"opening": {"radius": 1.8},
+	"slope": {"color": "#111112", "corner": 0.6, "top": 0.55, "side": 1.0, "bottom": 1.6},
+	"face": {
+		"left": 9, "right": 9, "top": 7, "bottom": 17, "radius": 2.5,
+		"color": ["#35342f", "#262523"], "shadow": 5
+	},
+	"shapes": [
+		{"type": "rect", "from": "bottom-left", "x": 6, "y": -10.6, "w": 15, "h": 3.4, "radius": 0.5, "color": ["#1c1c1b", "#151514"]},
+		{"type": "ellipse", "from": "bottom-right", "x": -9.4, "y": -9.6, "w": 1.3, "h": 1.3, "color": "#e3301c"}
+	]
+}

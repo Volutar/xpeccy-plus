@@ -48,6 +48,13 @@ bool sfill_sharp();
 #define SFILL_EDGE_DEF	12
 #define SFILL_STRETCH_DEF	50
 
+// the cabinet around the picture (conf.vid.bezel*, xgui/bezelskin)
+#define BEZEL_WIDTH_MIN		10
+#define BEZEL_WIDTH_MAX		120
+#define BEZEL_WIDTH_DEF		45
+#define BEZEL_REFLECT_DEF	50
+#define BEZEL_ROOM_MAX		40
+
 // Where the frame goes inside the window, in window pixels. The picture is
 // always drawn at a whole multiple of the dot, so this is the window itself in
 // windowed mode and a centered rectangle with black around it in fullscreen
