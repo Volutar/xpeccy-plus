@@ -24,7 +24,7 @@
 
 namespace {
 
-const char* const kBuiltin[] = {"frame", "dark", "light"};
+const char* const kBuiltin[] = {"frame", "frame-theme", "dark", "light"};
 
 QString userDir() {
 	return QString::fromLocal8Bit(conf.path.confDir.c_str()) + "/bezels";

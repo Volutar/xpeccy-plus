@@ -1091,6 +1091,13 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	}
 	makeFillPopup();
 	makeBezelPopup();
+	// (the Picture group's rows stand in another order than the form lists them: Tab follows the rows)
+	{
+		QWidget* const order[] = {ui.cbFit, ui.bszsld, ui.cbSideFill, ui.tbSideFill, ui.cbShader, ui.tbDisplay,
+			ui.cbBezel, ui.tbBezel, ui.cbPalPreset, ui.tbPalEdit, ui.tbPalRestore};
+		for (size_t i = 1; i < sizeof(order) / sizeof(order[0]); i++)
+			QWidget::setTabOrder(order[i - 1], order[i]);
+	}
 	ui.bszsld->setMaximum(VID_BRD_OVERSCAN);	// one tick per border size
 	ui.sldSpeed->setMaximum(XSPD_MAX);		// one tick per step of the overclock scale
 	ui.cbCpuFrq->addItem("3.5 MHz");
