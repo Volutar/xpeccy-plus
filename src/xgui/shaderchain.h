@@ -243,7 +243,7 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		bool drawsLegacy() const {return useChain && preset.legacy;}
 		// after run(): a parameter of the chain that draws this paint; 0: it has none of
 		// that name, or the built-in program draws
-		float drawnParam(const QString& name) const;
+		float drawnParam(const QString& name, float none = 0.0f) const;
 		// The part `from` of a texture (texels, rows as they are stored) averaged down to
 		// `small` texels and blurred there, 9 taps of sigma 2 texels across and down.
 		// gamma: the coding the values are averaged out of (2.2 for a picture, 1 for none);

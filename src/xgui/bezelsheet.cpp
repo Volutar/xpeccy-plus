@@ -12,7 +12,7 @@
 namespace {
 
 const struct {const char* id; const char* name; const char* tip; int min; int max; int step; int tick; int def;} rows[xBezelSheet::Count] = {
-	{"bezelWidth", "Width", "How wide the slope around the glass is", BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX, 5, 10, BEZEL_WIDTH_DEF},
+	{"bezelDepth", "Depth", "How deep the screen sits behind the cabinet's face", BEZEL_DEPTH_MIN, BEZEL_DEPTH_MAX, 5, 10, BEZEL_DEPTH_DEF},
 	{"bezelOpen", "Glass corners", "How round the slope is by the glass", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_OPEN_DEF},
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
 	{"bezelCorner", "Cabinet corners", "How round the cabinet's own corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
@@ -23,7 +23,7 @@ const struct {const char* id; const char* name; const char* tip; int min; int ma
 } // anonymous namespace
 
 int* xBezelSheet::value(int i) {
-	int* vals[Count] = {&conf.vid.bezelWidth, &conf.vid.bezelOpen, &conf.vid.bezelSlope, &conf.vid.bezelCorner,
+	int* vals[Count] = {&conf.vid.bezelDepth, &conf.vid.bezelOpen, &conf.vid.bezelSlope, &conf.vid.bezelCorner,
 		&conf.vid.bezelReflect, &conf.vid.bezelZoom};
 	return vals[i];
 }

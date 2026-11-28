@@ -63,6 +63,7 @@ const char* aroundDrawBody() {
 		"uniform vec4 u_glass;\n"
 		"uniform float u_glassRad;\n"
 		"uniform int u_inside;\n"
+		"uniform vec3 u_bend;\n"
 		"out vec4 fragColor;\n"
 		// the distance to a rectangle of half size h with corners of radius r, about the origin
 		"float box(vec2 p, vec2 h, float r) {\n"
@@ -78,6 +79,17 @@ const char* aroundDrawBody() {
 		"    if (u_rad > 0.0) {\n"
 		"        vec2 q = abs(gl_FragCoord.xy - u_pic.xy - 0.5 * u_pic.zw) - (0.5 * u_pic.zw - u_rad);\n"
 		"        if ((q.x > 0.0) && (q.y > 0.0)) cover = clamp(0.5 - (length(q) - u_rad), 0.0, 1.0);\n"
+		"    }\n"
+		// A cabinet round a bent screen: the glass ends where the bent picture does - its
+		// corners drawn in, as the look's shader draws them (u_bend: what its warp
+		// multiplies by across and down, and whether it is on)
+		"    bool bent = (u_only == 0) && (u_bezel != 0) && (u_inside == 0) && (u_bend.z > 0.5);\n"
+		"    if (bent) {\n"
+		"        vec2 hp = 0.5 * u_pic.zw;\n"
+		"        vec2 pp = gl_FragCoord.xy - u_pic.xy - hp;\n"
+		"        vec2 pq = pp / hp;\n"
+		"        pp *= 1.0 + vec2(pq.y * pq.y * u_bend.x, pq.x * pq.x * u_bend.y);\n"
+		"        cover = clamp(0.5 - box(pp, hp, max(u_bz.z - u_bz.x, 0.0)), 0.0, 1.0);\n"
 		"    }\n"
 		"    if ((u_only == 0) && (cover > 0.999)) {\n"
 		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
@@ -139,10 +151,13 @@ const char* aroundDrawBody() {
 		// centre moves from the one's to the other's; a point past that centre both
 		// ways faces out from it, any other point faces straight out of its side. So
 		// the sides turn into each other over the corner as the edges themselves do.
-		"    float dIn = box(pc, hg + u_bz.x, u_bz.z);\n"
+		// (the opening bends with the glass, the slope's outer edge stays straight)
+		"    vec2 pn = pc / hg;\n"
+		"    vec2 pcW = pc * (1.0 + vec2(pn.y * pn.y * u_bend.x, pn.x * pn.x * u_bend.y));\n"
+		"    float dIn = box(pcW, hg + u_bz.x, u_bz.z);\n"
 		"    float dOut = box(pc, hg + u_bz.x + u_bz.y, u_bz.w);\n"
 		"    float along = clamp(dIn / max(dIn - dOut, 0.001), 0.0, 1.0);\n"
-		"    vec2 qn = abs(pc) - mix(hg + u_bz.x - u_bz.z, hg + u_bz.x + u_bz.y - u_bz.w, along);\n"
+		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc) - (hg + u_bz.x + u_bz.y - u_bz.w), along);\n"
 		"    vec2 n = ((qn.x > 0.0) && (qn.y > 0.0)) ? normalize(qn) : ((qn.x > qn.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0));\n"
 		"    n *= vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
 		// the glass's edge under this point, and the picture as a mirror set there shows it
@@ -179,7 +194,8 @@ const char* aroundDrawBody() {
 		"    col *= 1.0 - clamp(0.5 - dIn, 0.0, 1.0);\n"
 		// the glass shows what is behind the picture too, when it is wider than the picture
 		"    if (u_inside != 0) col += clamp(0.5 - box(pc, hg, u_glassRad), 0.0, 1.0) * pow(c, vec3(2.2));\n"
-		"    if (cover > 0.0) col = col * (1.0 - cover) + pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2));\n"
+		// (the shader cut its own round corners and left their share; a bent edge is cut here)
+		"    if (cover > 0.0) col = col * (1.0 - cover) + pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2)) * (bent ? cover : 1.0);\n"
 		"    fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);\n"
 		"}\n";
 }
@@ -266,7 +282,7 @@ bool MainWin::seenTarget(const QSize& view) {
 // the picture is placed (updateWindow, fillPreview, a paint's top).
 bool MainWin::bezelSync() {
 	const QString name = QString::fromStdString(conf.vid.bezel);
-	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelWidth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelOpen);
+	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelOpen);
 	if (key == bezelKey) return false;
 	bezelKey = key;
 	if (name != bezelSkin.name) {
@@ -283,7 +299,7 @@ bool MainWin::bezelSync() {
 	} else {
 		// the ring, the slope, the face and a little of what is behind it, for its edge to
 		// show - none of that when the cabinet is as wide as the window
-		const double in = bezel_ring(bezelSkin, conf.vid.bezelOpen) + conf.vid.bezelWidth / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
+		const double in = bezel_ring(bezelSkin, conf.vid.bezelOpen) + conf.vid.bezelDepth / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
 		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
 			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
 	}
@@ -305,7 +321,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	// the picture's own round corners are the glass's while the glass is the picture
 	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
 	const double unit = pic.height() / 100.0;
-	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelWidth, conf.vid.bezelOpen, conf.vid.bezelSlope);
+	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelDepth, conf.vid.bezelOpen, conf.vid.bezelSlope);
 	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
 	if (conf.vid.bezelInside) {
 		// the cabinet is the whole window: nothing shows past it, whatever a pixel's rounding leaves
@@ -314,7 +330,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 		bezelGeom.flush = true;
 	}
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
-		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelWidth).arg(rad).arg(unit)
+		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
 		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3").arg(conf.vid.bezelCorner).arg(conf.vid.bezelOpen).arg(conf.vid.bezelSlope);
 	if (faceTex && (key == faceKey)) return;
 	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
@@ -394,6 +410,19 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2)), GLfloat(std::pow(sc.greenF(), 2.2)), GLfloat(std::pow(sc.blueF(), 2.2)));
 	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
+	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
+	// the bundled looks have it - none while a dot is under two and a half pixels, all of
+	// it from three and a half. Stretched Edges is drawn on past the picture: no bend
+	float bx = 0.0f;
+	float by = 0.0f;
+	const float curve = (conf.vid.sideFill == SFILL_EDGES) ? 0.0f : chain.drawnParam("CURVE");
+	if ((curve > 0.0f) && (chainFrame.dots.height() > 0)) {
+		const double t = qBound(0.0, ph / double(chainFrame.dots.height()) - 2.5, 1.0);
+		const double k = curve * t * t * (3.0 - 2.0 * t);
+		bx = float(k * chain.drawnParam("CURVEX", 1.0f));
+		by = float(k * chain.drawnParam("CURVEY", 1.0f));
+	}
+	glUniform3f(aroundDraw.loc("u_bend"), bx, by, ((bx > 0.0f) || (by > 0.0f)) ? 1.0f : 0.0f);
 }
 
 // The radius of the screen's round corners, pixels: a chain's parameter named CORNER is

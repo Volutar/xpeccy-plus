@@ -1174,7 +1174,7 @@ struct xConfig {
 		int fillEdge;		// dots from the picture's edge to the full dimming
 		int fillStretch;	// Mirror: how much the reflection is drawn out towards the screen's edge, %; 0: a plain one
 		std::string bezel;	// the cabinet drawn around the picture: a skin of xgui/bezelskin by name, empty: none
-		int bezelWidth;		// its slope from the glass out, tenths of a hundredth of the picture's height
+		int bezelDepth;		// how deep the screen sits in it - its slope's width from the glass out, tenths of a hundredth of the picture's height
 		int bezelOpen;		// the radius of its opening's corners, by the glass, in the same tenths
 		int bezelSlope;		// ...of its slope's outer corners
 		int bezelCorner;	// the radius of its outer corners, tenths of a hundredth of the picture's height

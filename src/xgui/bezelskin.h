@@ -79,7 +79,7 @@ struct xBezelGeom {
 };
 
 // glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
-// glassRad: the radius of the glass's own corners, pixels; width, open, slope: conf.vid.bezelWidth,
+// glassRad: the radius of the glass's own corners, pixels; width, open, slope: conf.vid.bezelDepth,
 // bezelOpen, bezelSlope (the slope's width and the radii of its inner and outer corners)
 xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int width, int open, int slope);
 // the black ring's width in units for an opening of that radius: a round opening over a

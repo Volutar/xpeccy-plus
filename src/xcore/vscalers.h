@@ -49,9 +49,9 @@ bool sfill_sharp();
 #define SFILL_STRETCH_DEF	50
 
 // the cabinet around the picture (conf.vid.bezel*, xgui/bezelskin)
-#define BEZEL_WIDTH_MIN		10
-#define BEZEL_WIDTH_MAX		120
-#define BEZEL_WIDTH_DEF		45
+#define BEZEL_DEPTH_MIN		10
+#define BEZEL_DEPTH_MAX		120
+#define BEZEL_DEPTH_DEF		45
 #define BEZEL_REFLECT_DEF	50
 #define BEZEL_CORNER_MAX		60
 #define BEZEL_OPEN_DEF		10
