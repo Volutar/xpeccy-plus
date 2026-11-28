@@ -72,6 +72,7 @@ struct xBezelGeom {
 	QRectF outer;			// the cabinet
 	double outerRad = 0;
 	double shadow = 0;
+	bool flush = false;		// it runs to the window's edges: no edge of its own is drawn
 };
 
 // glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;

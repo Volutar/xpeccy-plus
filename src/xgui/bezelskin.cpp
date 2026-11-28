@@ -200,7 +200,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		p.drawRoundedRect(rc.adjusted(in, in, -in, -in), std::max(rad - in, 0.0), std::max(rad - in, 0.0));
 		p.setPen(Qt::NoPen);
 	};
-	edgeOf(outer, geom.outerRad, skin.bevel * u, true);
+	if (!geom.flush) edgeOf(outer, geom.outerRad, skin.bevel * u, true);
 	// the slope's outer edge, and a frame standing round it
 	const QRectF well(outer.left() + skin.faceLeft * u, outer.top() + skin.faceTop * u,
 		outer.width() - (skin.faceLeft + skin.faceRight) * u, outer.height() - (skin.faceTop + skin.faceBottom) * u);
