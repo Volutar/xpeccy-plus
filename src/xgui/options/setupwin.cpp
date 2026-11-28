@@ -4875,13 +4875,21 @@ void SetupWin::makeBezelPopup() {
 			emit s_fill();
 		});
 	}
+	cbBezelInside = new QCheckBox(tr("Fill inside"));
+	cbBezelInside->setToolTip(tr("The cabinet as wide as the window,\nthe side fill inside its glass"));
+	lay->addWidget(cbBezelInside, 3, 1);
+	connect(cbBezelInside, &QCheckBox::toggled, this, [this](bool on) {
+		conf.vid.bezelInside = on ? 1 : 0;
+		emit s_fill();
+	});
 	QPushButton* def = new QPushButton(tr("Defaults"));
 	def->setObjectName("bezelDefaults");
 	def->setToolTip(tr("Every slider back to where it starts"));
-	lay->addWidget(def, 3, 1, Qt::AlignRight);
+	lay->addWidget(def, 4, 1, Qt::AlignRight);
 	connect(def, &QPushButton::released, this, [this]() {
 		for (int i = 0; i < 3; i++)
 			sldBezel[i]->setValue(rows[i].def);
+		cbBezelInside->setChecked(false);
 	});
 	connect(ui.tbBezel, &QToolButton::released, this, [this]() {
 		bezelPop->adjustSize();
@@ -4908,20 +4916,25 @@ void SetupWin::bezelToUi() {
 		sldBezel[i]->setValue(*bezel_val(i));
 		sldBezel[i]->blockSignals(false);
 	}
+	cbBezelInside->blockSignals(true);
+	cbBezelInside->setChecked(conf.vid.bezelInside);
+	cbBezelInside->blockSignals(false);
 }
 
 void SetupWin::bezelTake() {
 	bezelWas = conf.vid.bezel;
+	bezelWasInside = (conf.vid.bezelInside != 0);
 	for (int i = 0; i < 3; i++)
 		bezelWasVal[i] = *bezel_val(i);
 }
 
 void SetupWin::bezelPut() {
-	bool same = (conf.vid.bezel == bezelWas);
+	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside);
 	for (int i = 0; i < 3; i++)
 		same = same && (*bezel_val(i) == bezelWasVal[i]);
 	if (same) return;
 	conf.vid.bezel = bezelWas;
+	conf.vid.bezelInside = bezelWasInside ? 1 : 0;
 	for (int i = 0; i < 3; i++)
 		*bezel_val(i) = bezelWasVal[i];
 	emit s_fill();

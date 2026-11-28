@@ -1176,6 +1176,7 @@ struct xConfig {
 		std::string bezel;	// the cabinet drawn around the picture: a skin of xgui/bezelskin by name, empty: none
 		int bezelWidth;		// its slope from the glass out, tenths of a hundredth of the picture's height
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
+		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass
 		int bezelZoom;		// how close: 0 the whole cabinet in the window, 100 the picture as without one, %
 		int scale;		// x1..x4
 		int fcount;		// frames counter (for fps showing) (= fcnt ???)

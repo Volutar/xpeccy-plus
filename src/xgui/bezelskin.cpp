@@ -140,9 +140,9 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	return true;
 }
 
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double glassRad, int width) {
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int width) {
 	xBezelGeom g;
-	const double u = pic.height() / 100.0;
+	const double u = unit;
 	g.ring = std::max(skin.ring * u, 2.0);
 	g.slope = std::max(width / 10.0 * u, 2.0);
 	// a round opening over a square corner: the ring keeps the arc off the picture
@@ -158,10 +158,10 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double glassRad,
 	return g;
 }
 
-QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, const QRect& pic, const QSize& view) {
+QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view) {
 	QImage img(view, QImage::Format_RGBA8888_Premultiplied);
 	img.fill(Qt::transparent);
-	const double u = pic.height() / 100.0;
+	const double u = unit;
 	// QPainter's rows go down
 	const QRectF outer(geom.outer.x(), view.height() - geom.outer.y() - geom.outer.height(),
 		geom.outer.width(), geom.outer.height());

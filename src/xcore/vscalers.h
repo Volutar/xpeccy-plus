@@ -66,6 +66,12 @@ extern int drawW;
 extern int drawH;
 extern int drawRoomW;	// the room the picture stands in: the window's, a cabinet's margins in it
 extern int drawRoomH;
+// a cabinet's glass, device pixels from the bottom left: the picture's own place, or with
+// conf.vid.bezelInside what the cabinet's margins leave of the window
+extern int drawGX;
+extern int drawGY;
+extern int drawGW;
+extern int drawGH;
 // window pixels per dot, or 0 when the picture is stretched to the screen
 extern int drawZoom;
 // the same in device pixels, as GL draws it, and the screen scale it was laid out at

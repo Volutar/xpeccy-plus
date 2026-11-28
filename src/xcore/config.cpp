@@ -381,6 +381,7 @@ void saveConfig() {
 	fprintf(cfile, "bezel.width = %i\n", conf.vid.bezelWidth);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
 	fprintf(cfile, "bezel.zoom = %i\n", conf.vid.bezelZoom);
+	fprintf(cfile, "bezel.inside = %s\n", YESNO(conf.vid.bezelInside));
 	fprintf(cfile, "menubar = %s\n", YESNO(conf.win.menubar));
 	fprintf(cfile, "toolbar = %s\n", YESNO(conf.win.toolbar));
 	if (conf.win.tbIcons) {
@@ -1011,6 +1012,7 @@ void loadConfig() {
 	conf.vid.bezelWidth = BEZEL_WIDTH_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
 	conf.vid.bezelZoom = 0;
+	conf.vid.bezelInside = 0;
 	conf.vid.scale = 2;		// a config with no scale must not make a zero-size window
 	conf.win.menubar = 1;
 	conf.win.toolbar = 1;
@@ -1401,6 +1403,7 @@ void loadConfig() {
 					if (pnam=="bezel.width") conf.vid.bezelWidth = getRanged(arg.s, BEZEL_WIDTH_MIN, BEZEL_WIDTH_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom") conf.vid.bezelZoom = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel.inside") conf.vid.bezelInside = arg.b;
 					if (pnam=="menubar") conf.win.menubar = arg.b;
 					if (pnam=="toolbar") conf.win.toolbar = arg.b;
 					if (pnam=="toolbar.icons") conf.win.tbIcons = ((arg.i == 16) || (arg.i == 24)) ? arg.i : 0;

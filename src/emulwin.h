@@ -833,5 +833,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString bezelKey;		// the skin and width the fit was told of
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
 		bool bezelSync();
-		void bezelFace(const QRect& pic, const QSize& view, double glassRad);
+		void bezelFace(const QRect& pic, const QSize& view);
+		QRect glassRect(const QRect& pic);
 };

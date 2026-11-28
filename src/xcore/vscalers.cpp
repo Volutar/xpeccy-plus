@@ -14,6 +14,10 @@ int drawW = 0;
 int drawH = 0;
 int drawRoomW = 0;
 int drawRoomH = 0;
+int drawGX = 0;
+int drawGY = 0;
+int drawGW = 0;
+int drawGH = 0;
 int drawZoom = 0;
 int drawPX = 0;
 int drawPY = 0;
@@ -245,6 +249,7 @@ void vid_upd_scale(const QSize& screenSize) {
 	const bool cab = (ml + mr + mt + mb) > 0.0;
 	const double xscale = conf.zx->hw->xscale;		// pixel aspect, 1.0 on every zx
 	QSize inner = room;
+	QRect glass;
 	if (cab && !room.isEmpty()) {
 		// the picture's height that lets the cabinet in: by the room's height, and by
 		// its width at the picture's shape
@@ -252,7 +257,9 @@ void vid_upd_scale(const QSize& screenSize) {
 		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
 		double h = room.height() / (1.0 + mt + mb);
 		if (conf.vid.keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
-		inner = QSize(std::max(1, int(room.width() - h * (ml + mr))), std::max(1, int(h)));
+		// (the cabinet as wide as the window: the glass is all its margins leave)
+		inner = QSize(std::max(1, int(room.width() - h * (ml + mr))),
+			std::max(1, conf.vid.bezelInside ? int(room.height() - h * (mt + mb)) : int(h)));
 	}
 	vidFit f = vid_fit(vid, vid->brdmode, inner, conf.vid.scale, conf.vid.keepRatio,
 		conf.vid.intScale, conf.vid.fillBorder, xscale, fitDpr);
@@ -278,6 +285,14 @@ void vid_upd_scale(const QSize& screenSize) {
 		const double bottom = mb * f.ph;
 		f.px = int((f.devW - (f.pw + left + mr * f.ph)) / 2 + left + 0.5);
 		f.py = int((f.devH - (f.ph + bottom + mt * f.ph)) / 2 + bottom + 0.5);
+		if (conf.vid.bezelInside) {
+			// the glass between the margins, the picture in its middle
+			glass = QRect(int(left + 0.5), int(bottom + 0.5), 0, 0);
+			glass.setWidth(std::max(f.pw, f.devW - glass.x() - int(mr * f.ph + 0.5)));
+			glass.setHeight(std::max(f.ph, f.devH - glass.y() - int(mt * f.ph + 0.5)));
+			f.px = glass.x() + (glass.width() - f.pw) / 2;
+			f.py = glass.y() + (glass.height() - f.ph) / 2;
+		}
 		f.px = std::max(0, std::min(f.px, f.devW - f.pw));
 		f.py = std::max(0, std::min(f.py, f.devH - f.ph));
 		f.x = (int)std::floor(f.px / fitDpr + 0.5);
@@ -291,6 +306,11 @@ void vid_upd_scale(const QSize& screenSize) {
 	drawH = f.h;
 	drawRoomW = f.roomW;
 	drawRoomH = f.roomH;
+	if (glass.isEmpty()) glass = QRect(f.px, f.py, f.pw, f.ph);
+	drawGX = glass.x();
+	drawGY = glass.y();
+	drawGW = glass.width();
+	drawGH = glass.height();
 	drawZoom = f.zoom;
 	drawPX = f.px;
 	drawPY = f.py;

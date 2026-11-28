@@ -117,6 +117,8 @@ class SetupWin : public QDialog {
 		xSlider* sldBezel[3];		// width, reflection, room
 		std::string bezelWas;		// conf.vid.bezel and the three, as applied
 		int bezelWasVal[3];
+		QCheckBox* cbBezelInside;
+		bool bezelWasInside;
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch
 		QLabel* fillOff;		// Blur's Off, Stretched Edges' alone
 		void fillModeToUi();

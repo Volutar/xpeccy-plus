@@ -59,6 +59,10 @@ const char* aroundDrawBody() {
 		"uniform vec3 u_slopeCol;\n"
 		"uniform vec3 u_shade;\n"
 		"uniform float u_reflect;\n"
+		"uniform vec4 u_room;\n"
+		"uniform vec4 u_glass;\n"
+		"uniform float u_glassRad;\n"
+		"uniform int u_inside;\n"
 		"out vec4 fragColor;\n"
 		// the distance to a rectangle of half size h with corners of radius r, about the origin
 		"float box(vec2 p, vec2 h, float r) {\n"
@@ -79,8 +83,8 @@ const char* aroundDrawBody() {
 		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
 		"        return;\n"
 		"    }\n"
-		"    vec2 room_lo = max(u_pic.xy, vec2(1.0));\n"
-		"    vec2 room_hi = max(u_view - u_pic.xy - u_pic.zw, vec2(1.0));\n"
+		"    vec2 room_lo = max(u_pic.xy - u_room.xy, vec2(1.0));\n"
+		"    vec2 room_hi = max(u_room.xy + u_room.zw - u_pic.xy - u_pic.zw, vec2(1.0));\n"
 		"    vec2 out_lo = (u_pic.xy - gl_FragCoord.xy) / room_lo;\n"
 		"    vec2 out_hi = (gl_FragCoord.xy - u_pic.xy - u_pic.zw) / room_hi;\n"
 		"    vec2 d = max(max(out_lo, out_hi), vec2(0.0));\n"
@@ -123,8 +127,10 @@ const char* aroundDrawBody() {
 		// The cabinet, from the back to the front, as light: its shadow on what is
 		// behind, the face, the slope with the picture in it, the black ring, the glass
 		"    vec3 col = pow(c, vec3(2.2));\n"
-		"    vec2 hg = 0.5 * u_pic.zw;\n"
-		"    vec2 pc = gl_FragCoord.xy - u_pic.xy - hg;\n"
+		"    vec2 hg = 0.5 * u_glass.zw;\n"
+		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
+		// (a point about the glass's middle, as the picture's texture counts it)
+		"    vec2 toPic = u_glass.xy + hg - u_pic.xy;\n"
 		"    float sdc = box(gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw, 0.5 * u_outer.zw, u_outerEdge.x);\n"
 		"    float sh = clamp(1.0 - sdc / u_outerEdge.y, 0.0, 1.0);\n"
 		"    col *= 1.0 - 0.65 * sh * sh;\n"
@@ -137,9 +143,9 @@ const char* aroundDrawBody() {
 		// set at the glass's edge shows it, sharper by the glass; spread wide; and the
 		// whole picture's mean. A corner sees less of the first: two sides meet there
 		"    float along = clamp((e - u_bz.x) / max(u_bz.y, 1.0), 0.0, 1.0);\n"
-		"    vec2 back = (edge - n * e * 1.8 + hg) / u_pic.zw;\n"
+		"    vec2 back = (edge - n * e * 1.8 + toPic) / u_pic.zw;\n"
 		"    vec3 direct = pow(textureLod(u_glow, back, 3.0 * along).rgb, vec3(2.2));\n"
-		"    vec3 spread = pow(textureLod(u_glow, (edge + hg) / u_pic.zw, 4.0).rgb, vec3(2.2));\n"
+		"    vec3 spread = pow(textureLod(u_glow, (edge + toPic) / u_pic.zw, 4.0).rgb, vec3(2.2));\n"
 		"    vec3 mean = pow(textureLod(u_glow, vec2(0.5), 16.0).rgb, vec3(2.2));\n"
 		"    float crease = 1.0 - 0.9 * abs(n.x * n.y);\n"
 		// plastic is not even: a grain that stays where it is
@@ -163,7 +169,9 @@ const char* aroundDrawBody() {
 		"        col = mix(col, sl, cs);\n"
 		"    }\n"
 		"    col *= 1.0 - clamp(0.5 - box(pc, hg + u_bz.x, u_bz.z), 0.0, 1.0);\n"
-		"    if (cover > 0.0) col += pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2));\n"
+		// the glass shows what is behind the picture too, when it is wider than the picture
+		"    if (u_inside != 0) col += clamp(0.5 - box(pc, hg, u_glassRad), 0.0, 1.0) * pow(c, vec3(2.2));\n"
+		"    if (cover > 0.0) col = col * (1.0 - cover) + pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2));\n"
 		"    fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);\n"
 		"}\n";
 }
@@ -273,14 +281,26 @@ bool MainWin::bezelSync() {
 	return true;
 }
 
+// The cabinet's glass, device pixels from the bottom left: the picture's place, or wider
+// than the picture when the side fill goes inside it (conf.vid.bezelInside)
+QRect MainWin::glassRect(const QRect& pic) {
+	if (!conf.vid.bezelInside || conf.vid.bezel.empty() || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
+	const QRect g(drawGX, drawGY, drawGW, drawGH);
+	return g.contains(pic) ? g : pic;
+}
+
 // The cabinet's face as a texture the window's size, drawn again when the window, the
-// picture's place, the skin or its width changed.
-void MainWin::bezelFace(const QRect& pic, const QSize& view, double glassRad) {
-	bezelGeom = bezel_geom(bezelSkin, pic, glassRad, conf.vid.bezelWidth);
-	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9").arg(bezelSkin.name).arg(pic.x()).arg(pic.y())
-		.arg(pic.width()).arg(pic.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelWidth).arg(glassRad);
+// glass's place, the skin or its width changed.
+void MainWin::bezelFace(const QRect& pic, const QSize& view) {
+	const QRect glass = glassRect(pic);
+	// the picture's own round corners are the glass's while the glass is the picture
+	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
+	const double unit = pic.height() / 100.0;
+	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelWidth);
+	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
+		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelWidth).arg(rad).arg(unit);
 	if (faceTex && (key == faceKey)) return;
-	const QImage img = bezel_face(bezelSkin, bezelGeom, pic, view);
+	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
 	if (!faceTex) glGenTextures(1, &faceTex);
 	glBindTexture(GL_TEXTURE_2D, faceTex);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -306,6 +326,14 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1i(aroundDraw.loc("u_glow"), 3);
 	glUniform4f(aroundDraw.loc("u_pic"), GLfloat(pic.x()), GLfloat(pic.y()), GLfloat(pw), GLfloat(ph));
 	glUniform2f(aroundDraw.loc("u_view"), GLfloat(vw), GLfloat(vh));
+	// the room the fill is in: the window, or the cabinet's glass when it goes inside
+	const QRect glass = glassRect(pic);		// the picture's own place with no cabinet
+	const bool inside = (glass != pic);
+	const QRect room = inside ? glass : QRect(0, 0, vw, vh);
+	glUniform4f(aroundDraw.loc("u_room"), GLfloat(room.x()), GLfloat(room.y()), GLfloat(room.width()), GLfloat(room.height()));
+	glUniform4f(aroundDraw.loc("u_glass"), GLfloat(glass.x()), GLfloat(glass.y()), GLfloat(glass.width()), GLfloat(glass.height()));
+	glUniform1f(aroundDraw.loc("u_glassRad"), 0.0f);
+	glUniform1i(aroundDraw.loc("u_inside"), inside ? 1 : 0);
 	glUniform1f(aroundDraw.loc("u_dim"), GLfloat(conf.vid.fillDim / 100.0));
 	glUniform1f(aroundDraw.loc("u_fade"), GLfloat(conf.vid.fillFade / 100.0));
 	// a dot is pw / vsze.x pixels across, and as many down
@@ -327,11 +355,11 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 		paper[3] = GLfloat(scr.height()) / vid->vsze.y;
 		const double sw = paper[2] * pw;
 		const double sh = paper[3] * ph;
-		const double k = std::max(vw / sw, vh / sh);
+		const double k = std::max(room.width() / sw, room.height() / sh);
 		cover[2] = GLfloat(sw * k);
 		cover[3] = GLfloat(sh * k);
-		cover[0] = GLfloat((vw - sw * k) / 2);
-		cover[1] = GLfloat((vh - sh * k) / 2);
+		cover[0] = GLfloat(room.x() + (room.width() - sw * k) / 2);
+		cover[1] = GLfloat(room.y() + (room.height() - sh * k) / 2);
 	}
 	glUniform4f(aroundDraw.loc("u_cover"), cover[0], cover[1], cover[2], cover[3]);
 	glUniform4f(aroundDraw.loc("u_paper"), paper[0], paper[1], paper[2], paper[3]);
@@ -464,7 +492,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 				glGenerateMipmap(GL_TEXTURE_2D);
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}
-			bezelFace(pic, view, glassRadius(pic));
+			bezelFace(pic, view);
 		}
 	}
 	if (!aroundOk) {

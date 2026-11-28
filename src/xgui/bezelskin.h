@@ -70,10 +70,11 @@ struct xBezelGeom {
 	double shadow = 0;
 };
 
-// glassRad: the radius of the screen's own corners, pixels; width: conf.vid.bezelWidth
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double glassRad, int width);
+// glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
+// glassRad: the radius of the glass's own corners, pixels; width: conf.vid.bezelWidth
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int width);
 // the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet
-QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, const QRect& pic, const QSize& view);
+QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view);
 // the skins there are, by name: the built-in ones, then the config's own
 QStringList bezel_names();
 QString bezel_title(const QString& name);
