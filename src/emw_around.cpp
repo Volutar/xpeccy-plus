@@ -259,8 +259,9 @@ void MainWin::initAround() {
 	aroundOk = false;
 }
 
-void MainWin::dropAround() {
-	aroundDraw.destroy();
+// programToo: the window is closing; otherwise only the textures go (the stage is not drawing)
+void MainWin::dropAround(bool programToo) {
+	if (programToo) aroundDraw.destroy();
 	if (seenFbo) glDeleteFramebuffers(1, &seenFbo);
 	if (seenTex) glDeleteTextures(1, &seenTex);
 	if (faceTex) glDeleteTextures(1, &faceTex);
@@ -271,7 +272,8 @@ void MainWin::dropAround() {
 	faceTex = 0;
 	faceKey.clear();
 	seenSize = QSize();
-	aroundState = 0;
+	aroundOk = false;
+	if (programToo) aroundState = 0;
 }
 
 // the program, from the cache or compiled, the first time it is to draw
@@ -308,21 +310,26 @@ bool MainWin::seenTarget(const QSize& view) {
 // The cabinet's skin read when the choice changes, and what it takes beside the picture
 // told to the fit; true: that changed, and the picture's place with it. Called before
 // the picture is placed (updateWindow, fillPreview, a paint's top).
+// No cabinet, and no room for one, with an old one-pass shader file (it keeps the fill it
+// had) or with a skin that is not there or does not read - the config keeps its name.
 bool MainWin::bezelSync() {
-	const QString name = QString::fromStdString(conf.vid.bezel);
+	const bool old = !conf.vid.shader.empty() && chain.legacyFile();
+	const QString name = old ? QString() : QString::fromStdString(conf.vid.bezel);
 	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelOpen);
 	if (key == bezelKey) return false;
 	bezelKey = key;
-	if (name != bezelSkin.name) {
-		if (name.isEmpty()) {
+	if (name != bezelName) {
+		bezelName = name;
+		bezelSkin = xBezelSkin();
+		QString err;
+		if (!name.isEmpty() && !bezelSkin.load(name, &err)) {
+			xlog(XLG_GL, XLL_WARN, "%s", err.toLocal8Bit().constData());
 			bezelSkin = xBezelSkin();
-		} else {
-			QString err;
-			if (!bezelSkin.load(name, &err)) xlog(XLG_GL, XLL_WARN, "%s", err.toLocal8Bit().constData());
 		}
 		faceKey.clear();
 	}
-	if (name.isEmpty()) {
+	bezelOn = !bezelSkin.name.isEmpty();
+	if (!bezelOn) {
 		vid_set_bezel_margins(0, 0, 0, 0);
 	} else {
 		// the ring, the slope, the face and a little of what is behind it, for its edge to
@@ -337,7 +344,7 @@ bool MainWin::bezelSync() {
 // The cabinet's glass, device pixels from the bottom left: the picture's place, or wider
 // than the picture when the side fill goes inside it (conf.vid.bezelInside)
 QRect MainWin::glassRect(const QRect& pic) {
-	if (!conf.vid.bezelInside || conf.vid.bezel.empty() || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
+	if (!conf.vid.bezelInside || !bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
 	const QRect g(drawGX, drawGY, drawGW, drawGH);
 	return g.contains(pic) ? g : pic;
 }
@@ -348,7 +355,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const QRect glass = glassRect(pic);
 	// the picture's own round corners are the glass's while the glass is the picture
 	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
-	const double unit = pic.height() / 100.0;
+	const double unit = ((std::fabs(widgetDpr(this) - drawDpr) < 1e-9) && (drawUnit > 0.0)) ? drawUnit : pic.height() / 100.0;
 	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelDepth, conf.vid.bezelOpen, conf.vid.bezelSlope);
 	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
 	if (conf.vid.bezelInside) {
@@ -490,8 +497,9 @@ void MainWin::aroundDim(const QRect* clip) {
 }
 
 // Stretched Edges into what is bound: the picture and its bars by the look's own shader,
-// Brightness and Fade multiplied in. clip: as aroundPaint's
-void MainWin::aroundEdges(const QRect* clip) {
+// Brightness and Fade multiplied in. clip: as aroundPaint's; more: the fill's timed
+// segment is left open for what the caller draws after
+void MainWin::aroundEdges(const QRect* clip, bool more) {
 	const QRect pic = chainFrame.pic;
 	const QSize view = chainFrame.view;
 	const int blk = qBound(0, conf.vid.fillBlur, SFILL_BLUR_MAX);
@@ -517,7 +525,7 @@ void MainWin::aroundEdges(const QRect* clip) {
 		}
 	}
 	aroundDim(clip);
-	chain.segEnd();
+	if (!more) chain.segEnd();
 }
 
 // The picture and what is around it. clip: a part of the window drawn again from what
@@ -526,12 +534,12 @@ void MainWin::aroundPaint(const QRect* clip) {
 	const QRect pic = chainFrame.pic;
 	const QSize view = chainFrame.view;
 	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
-	const bool bezel = !conf.vid.bezel.empty() && !bezelSkin.name.isEmpty();
+	const bool bezel = bezelOn;
 	const bool edges = (conf.vid.sideFill == SFILL_EDGES);
 	const bool own = (conf.vid.sideFill == SFILL_MIRROR) || (conf.vid.sideFill == SFILL_LETTERBOX);
 	if (edges && !bezel) {
 		// nothing lies over the screen and its bars: straight into the window
-		aroundEdges(clip);
+		aroundEdges(clip, false);
 		aroundOk = true;
 		return;
 	}
@@ -542,7 +550,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 			return;
 		}
 		glBindFramebuffer(GL_FRAMEBUFFER, seenFbo);
-		if (edges) aroundEdges(nullptr);
+		if (edges) aroundEdges(nullptr, true);
 		else drawPicture();
 		glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
 		chain.segBegin(xShaderChain::SEG_FILL);

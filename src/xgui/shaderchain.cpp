@@ -1029,6 +1029,7 @@ void xShaderChain::clear() {
 		}
 	}
 	passes.clear();
+	softRelease();		// by bind of a chain that is gone
 	for (Tex& t : textures)
 		if (t.tex && (t.tex != black)) glDeleteTextures(1, &t.tex);
 	textures.clear();
@@ -1996,6 +1997,13 @@ bool xShaderChain::soften(xSoftTex& t, GLuint src, const QRect& from, const QSiz
 	if (wasScissor) glEnable(GL_SCISSOR_TEST);
 	if (wasBlend) glEnable(GL_BLEND);
 	return ok;
+}
+
+void xShaderChain::softRelease() {
+	if (softPool.empty()) return;
+	for (xSoftTex& t : softPool) softDrop(t);
+	softPool.clear();
+	softTex.clear();
 }
 
 void xShaderChain::softInputs(const xChainFrame& frm, int blk) {

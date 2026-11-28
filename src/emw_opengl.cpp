@@ -384,7 +384,7 @@ bool MainWin::fillPrograms() {
 // (its programs are the caller's to ask for: fillPrograms() or aroundPrograms()).
 // A cabinet stands in that room too, with any fill.
 bool MainWin::fillWanted() {
-	if (((conf.vid.sideFill == SFILL_BLACK) && conf.vid.bezel.empty()) || !curtxid) return false;
+	if (((conf.vid.sideFill == SFILL_BLACK) && !bezelOn) || !curtxid) return false;
 	bool room;
 	if (conf.vid.intScale) {
 		// placed in device pixels: a gap of one would round away in logical ones

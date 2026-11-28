@@ -241,6 +241,10 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 			bool soft = false, bool timeIt = true);
 		// after run(): an old one-pass file is what drawLast() draws with
 		bool drawsLegacy() const {return useChain && preset.legacy;}
+		// the file loaded is an old one-pass one
+		bool legacyFile() const {return loaded() && preset.legacy;}
+		// softInputs()'s textures, when no paint asks for them
+		void softRelease();
 		// after run(): a parameter of the chain that draws this paint; 0: it has none of
 		// that name, or the built-in program draws
 		float drawnParam(const QString& name, float none = 0.0f) const;

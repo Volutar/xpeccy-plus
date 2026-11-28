@@ -76,6 +76,9 @@ extern int drawGX;
 extern int drawGY;
 extern int drawGW;
 extern int drawGH;
+// a hundredth of the height a cabinet's lengths are counted from, device pixels: the picture's,
+// or with conf.vid.bezelInside the one the picture was planned at (a border shown first may make it taller)
+extern double drawUnit;
 // window pixels per dot, or 0 when the picture is stretched to the screen
 extern int drawZoom;
 // the same in device pixels, as GL draws it, and the screen scale it was laid out at

@@ -821,11 +821,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool fillAround = false;	// this paint's fill is this one
 		bool aroundOk = false;		// ...and its textures are there to draw again from
 		void initAround();
-		void dropAround();
+		void dropAround(bool programToo = true);
 		bool aroundPrograms();
 		bool seenTarget(const QSize& view);
 		void aroundPaint(const QRect* clip = nullptr);
-		void aroundEdges(const QRect* clip);
+		void aroundEdges(const QRect* clip, bool more);
 		void aroundUniforms(const QRect& pic, const QSize& view, bool only, int fill, bool bezel);
 		void aroundDim(const QRect* clip);
 		double glassRadius(const QRect& pic);
@@ -834,7 +834,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xBezelGeom bezelGeom;		// where it stands this paint
 		GLuint faceTex = 0;		// its face, the window's size
 		QString faceKey;		// what the face was drawn for
-		QString bezelKey;		// the skin and width the fit was told of
+		QString bezelKey;		// the skin and depth the fit was told of
+		QString bezelName;		// the skin asked for last, read or not
+		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
 		bool bezelSync();
 		void bezelFace(const QRect& pic, const QSize& view);
