@@ -7,9 +7,9 @@
 
 The page has four groups:
 
-- **Picture** - **Border**, **Fit** (**Stretch**, **Keep ratio** or **Integer scale**),
-  **Side fill**, **Bezel**, **Palette** with the {icon}`edit` button for the **Palette
-  Editor**, **Display** with the {icon}`settings` button for the look's settings, and on
+- **Picture** - **Fit** (**Stretch**, **Keep ratio** or **Integer scale**), **Border**,
+  **Side fill**, **Display** with the {icon}`settings` button for the look's settings,
+  **Bezel**, **Palette** with the {icon}`edit` button for the **Palette Editor**, and on
   the right the window scale (**Scale x1** to **Scale x6**),
   **Fullscreen**, **VSync**, **Frame skip**, **Grayscale** and **Flat screen**. The scale,
   **Fullscreen**, **Fit**, **Side fill**, the bezel, the palette, the look and **Flat
@@ -62,9 +62,10 @@ picture as it is shown, a bent screen and its round corners too.
 ```{index} Bezel, cabinet, Frame
 ```
 
-**Bezel** draws a monitor's cabinet around the picture: **None**, **Frame** - a slope
-round the screen and a narrow frame in the window's own color - **Dark** or **Beige**, a
-whole cabinet with a dark insert round the screen. It is the same choice as **View >
+**Bezel** draws a monitor's cabinet around the picture: **None**; **Frame** - a slope
+round the screen and a narrow dark frame; **Frame (theme)** - the same in the window's own
+color, of the style chosen on the **Appearance** page; **Dark** or **Beige** - a whole
+cabinet with a dark insert round the screen. It is the same choice as **View >
 Display > Bezel**. The slope shows the picture's reflection, and with a curved look its
 opening bends as the screen does.
 
