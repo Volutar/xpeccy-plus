@@ -12,8 +12,8 @@ before that point is upstream's history and is not repeated here.
 ### Added
 
 - **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and Options >
-  Video. Frame is a slope round the screen with the picture's reflection in it; Dark and
-  Beige add a cabinet. Settings... sets its depth, corners, reflection and zoom while you
+  Video. Frame is a slope round the screen with the picture's reflection in it, Frame
+  (theme) the same in the window's own color; Dark and Beige add a cabinet. Settings... sets its depth, corners, reflection and zoom while you
   look. It follows a curved screen. With Fill inside (on at first) the cabinet is as wide
   as the window and the side fill goes inside its glass. Cabinets of your own:
   `res/bezel/README.md`.

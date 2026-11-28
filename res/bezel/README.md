@@ -5,8 +5,9 @@ By the glass - a black ring and a slope with the picture's reflection in it - th
 own shader draws; the cabinet's face is drawn from a skin, at the window's pixels, so it is
 sharp at any size.
 
-- `frame.json` - Frame: the slope and a narrow frame round it in the window's own color,
-  nothing else.
+- `frame.json` - Frame: the slope and a narrow dark frame round it, nothing else.
+- `frame-theme.json` - Frame (theme): the same in the window's own color, of the style
+  chosen in Options > Appearance.
 - `dark.json`, `light.json` - Dark and Beige: a cabinet of no make with a dark insert round
   the screen, the Xpeccy+ name plate, a speaker grille and a power lamp.
 
