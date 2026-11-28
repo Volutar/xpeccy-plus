@@ -119,6 +119,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.radius = num(so, "radius", 0);
 		s.slant = num(so, "slant", 0);
 		s.spacing = num(so, "spacing", 0);
+		s.relief = num(so, "relief", 0);
 		s.text = so.value("text").toString();
 		const QJsonArray pts = so.value("points").toArray();
 		for (const QJsonValue& pv : pts) {
@@ -180,34 +181,40 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, const QRect& p
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight);
 		const QPointF org(right ? outer.right() : outer.left(), bottom ? outer.bottom() : outer.top());
+		QPainterPath path;
 		if (s.kind == xBezelShape::Poly) {
 			QPolygonF poly;
 			for (const QPointF& pt : s.points) poly << (org + pt * u);
-			p.setBrush(brushOf(s.color, s.color2, poly.boundingRect()));
-			p.drawPolygon(poly);
-			continue;
-		}
-		if (s.kind == xBezelShape::Text) {
+			path.addPolygon(poly);
+			path.closeSubpath();
+		} else if (s.kind == xBezelShape::Text) {
 			// drawn as a shape, from the font the keyboards' skins carry: the same on every system
 			QFont font(faceFont());
 			font.setPixelSize(100);
 			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * 100.0 / s.h);
-			QPainterPath path;
-			path.addText(0, 0, font, s.text);
+			QPainterPath text;
+			text.addText(0, 0, font, s.text);
 			const double cap = QFontMetricsF(font).capHeight();
 			const double k = s.h * u / std::max(cap, 1.0);
 			QTransform tr;
 			tr.translate(org.x() + s.x * u, org.y() + s.y * u);
 			tr.scale(k, k);
 			tr.shear(-s.slant, 0);
-			p.setBrush(s.color);
-			p.drawPath(tr.map(path));
-			continue;
+			path = tr.map(text);
+		} else {
+			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
+			else path.addRoundedRect(rc, s.radius * u, s.radius * u);
 		}
-		const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
-		p.setBrush(brushOf(s.color, s.color2, rc));
-		if (s.kind == xBezelShape::Ellipse) p.drawEllipse(rc);
-		else p.drawRoundedRect(rc, s.radius * u, s.radius * u);
+		if (s.relief > 0) {
+			const double d = std::max(s.relief * u, 0.75);
+			p.setBrush(QColor(0, 0, 0, 120));
+			p.drawPath(path.translated(d, d));
+			p.setBrush(QColor(255, 255, 255, 80));
+			p.drawPath(path.translated(-d, -d));
+		}
+		p.setBrush(brushOf(s.color, s.color2, path.boundingRect()));
+		p.drawPath(path);
 	}
 	p.end();
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)

@@ -33,6 +33,7 @@ struct xBezelShape {
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
 	double spacing = 0;		// ...its letters that much further apart
+	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right
 };
 
 struct xBezelSkin {
