@@ -1594,11 +1594,25 @@ static void fullscreenTip(QCheckBox* box) {
 		: QString("Fill the screen with the picture. %0 does the same").arg(key));
 }
 
+// where it was last, this run or the one before; the first time over the main window
 void SetupWin::start() {
 	fillPages();
 	bool shown = isVisible();
+	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
+	const bool placed = conf.win.optPlaced;
 	show();
-	if (!shown) center_over(this, parentWidget() ? parentWidget()->window() : nullptr);
+	if (shown) return;
+	// its own size (the pages make it), wholly on a screen: OK under the bottom edge is no good
+	place_window(this, QRect(was, size()), PW_CLIENT | PW_KEEPSIZE | PW_FIT | (placed ? 0 : PW_NOPLACE));
+}
+
+// kept as it moves: the program may quit with it open
+void SetupWin::moveEvent(QMoveEvent* ev) {
+	if (!inBench && isVisible()) {
+		conf.win.optPos = geometry().topLeft();
+		conf.win.optPlaced = true;
+	}
+	QDialog::moveEvent(ev);
 }
 
 // --bench-apply: Ok pressed on the pages as opening Options fills them, nothing shown.

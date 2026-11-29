@@ -379,7 +379,8 @@ its settings:
 
 The machine gets the mouse only while the mouse is grabbed. Grab it in one of these ways:
 
-- click the picture with the middle button;
+- click the picture with the middle button (the **Middle Click** of **Grab Mouse** in
+  [Hotkeys](hotkeys.md#mouse));
 - click the picture with the left button, while a program reads the mouse;
 - **Input > Grab Mouse**.
 
@@ -387,4 +388,5 @@ While the mouse is grabbed, the PC pointer is hidden and the buttons go to the m
 wheel too when **Wheel** is ticked. The same hand movement moves the Spectrum pointer the
 same distance, whatever size the picture is drawn at. To release the mouse, click the
 middle button again, use **Grab Mouse** again, or press Ctrl and Alt together and release
-them (Ctrl and Cmd on a Mac).
+them (Ctrl and Cmd on a Mac). With the middle click taken from **Grab Mouse**, the middle
+button goes to the machine too.

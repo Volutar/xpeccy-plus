@@ -661,6 +661,9 @@ enum {
 	XCUT_CARD_EJECT,
 	XCUT_CARD_REFRESH,
 	XCUT_INTSCALE,
+	XCUT_DOTADDR,
+	XCUT_VOL_UP,
+	XCUT_VOL_DOWN,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -735,7 +738,18 @@ typedef struct {
 	const char* name;
 	const char* text;
 	QKeySequence seq[2];	// live keys: the main one and an alternate
+	int mouse;		// live mouse gesture on the picture, XMG_*: 0 none
 } xShortcut;
+
+// A hotkey's mouse gesture over the picture: XMG_* | the modifiers (as xNativeMods gives);
+// a plain left or right click is none (the machine's, the menu's)
+#define XMG_DBLCLICK	1
+#define XMG_LCLICK	2
+#define XMG_RCLICK	3
+#define XMG_MCLICK	4	// works grabbed too; none: the machine's middle button
+#define XMG_WHEELUP	5
+#define XMG_WHEELDN	6
+#define XMG_ACTS	0xff
 
 // The keys come from a preset, or from Custom: a preset (its base) with the
 // user's own changes over it. Custom is kept while a preset is in use.
@@ -745,6 +759,9 @@ struct xHotkeySet {
 	int preset = HKP_MODERN;
 	int base = HKP_MODERN;			// what Custom is changed from
 	std::map<int, std::pair<QKeySequence, QKeySequence>> over;	// Custom's own keys, by action id
+	std::map<int, int> mouse;		// ...and its own mouse gestures (0: none)
+	bool own() const {return !over.empty() || !mouse.empty();}
+	void drop() {over.clear(); mouse.clear();}
 };
 
 void shortcut_init();
@@ -762,6 +779,15 @@ void hotkeys_resolve(const xHotkeySet&, int, QKeySequence*);
 QList<int> hotkeys_holders(const xHotkeySet&, int, const QKeySequence&);
 void hotkeys_put(xHotkeySet&, int, const QKeySequence*);
 void hotkeys_assign(xHotkeySet&, int, int, const QKeySequence&);
+int hotkeys_mouse_default(int);
+int hotkeys_mouse(const xHotkeySet&, int);
+QList<int> hotkeys_mouse_holders(const xHotkeySet&, int, int);
+void hotkeys_mouse_assign(xHotkeySet&, int, int);
+int shortcut_mouse(int, int);
+QString mouse_gesture_text(int, bool = false);	// true: as the config keeps it
+int mouse_gesture(int, Qt::KeyboardModifiers);	// XMG_* and what is held; 0: no gesture
+int mouse_button_act(Qt::MouseButton);		// XMG_*CLICK, 0 for another button
+int mouse_wheel_act(QPoint);			// XMG_WHEEL* by angleDelta, 0 for none
 const xHotkeySet& hotkeys_get();
 void hotkeys_set(const xHotkeySet&);
 const char* hotkeys_preset_name(int);
@@ -1177,7 +1203,7 @@ struct xConfig {
 		int bezelDepth;		// how deep the screen sits in it - its slope's width from the glass out, tenths of a hundredth of the picture's height
 		int bezelRing;		// the black rim between the picture and the slope, in the same tenths; 0: none
 		int bezelGlass;		// the radius of its glass's corners, in the same tenths
-		int bezelSlope;		// ...of its slope's outer corners
+		int bezelSlope;		// ...of its slope's outer corners: at the glass's value they run with it (bezel_geom)
 		int bezelCorner;	// the radius of its outer corners, tenths of a hundredth of the picture's height
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
 		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass
@@ -1204,6 +1230,8 @@ struct xConfig {
 		unsigned ptrHide:1;	// the pointer hides itself, still for a while over the picture (MainWin::ptrArm)
 		int tbIcons;		// 16 or 24; 0 for what the window's width allows
 		std::string tbItems;	// the toolbar's buttons, ids and "|", comma-separated; "*" for the default ones
+		QPoint optPos;		// Options where it was last (geometry())...
+		bool optPlaced;		// ...if ever: else over the main window
 	} win;
 	struct {
 		unsigned enabled:1;

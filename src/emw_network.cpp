@@ -536,6 +536,30 @@ void MainWin::socketRead() {
 				sock->write("\r\n");
 			}
 		}
+	} else if (com == "wheel") {
+		// wheel X Y STEPS [alt|ctrl|shift]: up for STEPS above 0 (a posted one goes where the
+		// real pointer is); Qt's names - on macOS ctrl is Cmd
+		if (prm.size() > 3) {
+			QPoint gp = frame->mapToGlobal(QPoint(prm[1].toInt(), prm[2].toInt()));
+			Qt::KeyboardModifiers mods = Qt::NoModifier;
+			if (prm.size() > 4) {
+				if (prm[4] == "alt") mods = Qt::AltModifier;
+				else if (prm[4] == "ctrl") mods = Qt::ControlModifier;
+				else if (prm[4] == "shift") mods = Qt::ShiftModifier;
+			}
+			QWidget* w = QApplication::widgetAt(gp);
+			QByteArray name("nothing");
+			if (w) {
+				name = w->metaObject()->className();
+				QWheelEvent whl(QPointF(w->mapFromGlobal(gp)), QPointF(gp), QPoint(), QPoint(0, 120 * prm[3].toInt()),
+					Qt::NoButton, mods, Qt::NoScrollPhase, false);
+				QApplication::sendEvent(w, &whl);
+			}
+			if (sock) {
+				sock->write(name);
+				sock->write("\r\n");
+			}
+		}
 	} else if (com == "click-widget") {
 		// click-widget NAME DX DY [right|shift]: at that point of a widget, by object name or
 		// else class name - the one in the window in front first - wherever the window is;

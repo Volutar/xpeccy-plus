@@ -54,7 +54,7 @@ static const struct {int sec; int id;} hk_place[] = {
 	{HK_FILE, XCUT_QUICKSAVE}, {HK_FILE, XCUT_QUICKLOAD}, {HK_FILE, XCUT_QUICKUNDO}, {HK_FILE, XCUT_RESUME}, {HK_FILE, XCUT_SAVEHIST},
 	{HK_MACHINE, XCUT_RESET}, {HK_MACHINE, XCUT_RES_48}, {HK_MACHINE, XCUT_RES_128}, {HK_MACHINE, XCUT_RES_DOS},
 	{HK_MACHINE, XCUT_RES_SERVICE}, {HK_MACHINE, XCUT_RES_HARD}, {HK_MACHINE, XCUT_DIVMMC}, {HK_MACHINE, XCUT_NMI}, {HK_MACHINE, XCUT_TURBO},
-	{HK_MACHINE, XCUT_SPEED_UP}, {HK_MACHINE, XCUT_SPEED_DOWN}, {HK_MACHINE, XCUT_MUTE},
+	{HK_MACHINE, XCUT_SPEED_UP}, {HK_MACHINE, XCUT_SPEED_DOWN}, {HK_MACHINE, XCUT_MUTE}, {HK_MACHINE, XCUT_VOL_UP}, {HK_MACHINE, XCUT_VOL_DOWN},
 	{HK_TIME, XCUT_PAUSE}, {HK_TIME, XCUT_FAST}, {HK_TIME, XCUT_SLOWMO}, {HK_TIME, XCUT_FFWD}, {HK_TIME, XCUT_TIME_SLOWER}, {HK_TIME, XCUT_TIME_FASTER},{HK_TIME, XCUT_REWIND},
 	{HK_TAPE, XCUT_TAPWIN}, {HK_TAPE, XCUT_TAPLAY}, {HK_TAPE, XCUT_TAPREC}, {HK_TAPE, XCUT_TAPE_START},
 	{HK_CAPTURE, XCUT_SCRSHOT}, {HK_CAPTURE, XCUT_SCRCOPY}, {HK_CAPTURE, XCUT_COMBOSHOT}, {HK_CAPTURE, XCUT_VIDREC}, {HK_CAPTURE, XCUT_WAV_OUT},
@@ -65,7 +65,7 @@ static const struct {int sec; int id;} hk_place[] = {
 	{HK_VIEW, XCUT_NOFLICK}, {HK_VIEW, XCUT_RELOAD_SHD}, {HK_VIEW, XCUT_MENUBAR}, {HK_VIEW, XCUT_KEYBOARD},
 	{HK_INPUT, XCUT_GRABKBD}, {HK_INPUT, XCUT_MOUSE}, {HK_INPUT, XCUT_PADWIN},
 	{HK_TOOLS, XCUT_CHEATS}, {HK_TOOLS, XCUT_DEBUG}, {HK_TOOLS, XCUT_SCRWIN}, {HK_TOOLS, XCUT_SNDWIN},
-	{HK_TOOLS, XCUT_HEATWIN},
+	{HK_TOOLS, XCUT_HEATWIN}, {HK_TOOLS, XCUT_DOTADDR},
 	{HK_TOOLS, XCUT_OPTIONS}, {HK_TOOLS, XCUT_HOTKEYS},
 };
 
@@ -137,7 +137,7 @@ QString xHotkeyModel::rowText(int row) const {
 }
 
 int xHotkeyModel::columnCount(const QModelIndex&) const {
-	return 3;
+	return 4;
 }
 
 int xHotkeyModel::rowCount(const QModelIndex&) const {
@@ -146,8 +146,8 @@ int xHotkeyModel::rowCount(const QModelIndex&) const {
 
 QVariant xHotkeyModel::headerData(int sec, Qt::Orientation ori, int role) const {
 	if ((ori != Qt::Horizontal) || (role != Qt::DisplayRole)) return QVariant();
-	static const char* names[3] = {"Action", "Key", "Alternate"};
-	return ((sec >= 0) && (sec < 3)) ? QString(names[sec]) : QVariant();
+	static const char* names[4] = {"Action", "Key", "Alternate", "Mouse"};
+	return ((sec >= 0) && (sec < 4)) ? QString(names[sec]) : QVariant();
 }
 
 // built-in header colors are for a light ground; dark System takes the palette's
@@ -172,13 +172,16 @@ QVariant xHotkeyModel::data(const QModelIndex& idx, int role) const {
 	xShortcut* tab = shortcut_tab();
 	int t = list[row].tab;
 	QKeySequence keys[2];
-	if ((t >= 0) && (col > 0)) hotkeys_resolve(*set, tab[t].id, keys);
-	// a key Custom has of its own, unlike its base
-	bool own = (t >= 0) && (set->preset == HKP_CUSTOM) && set->over.count(tab[t].id);
+	if ((t >= 0) && (col > 0) && (col < 3)) hotkeys_resolve(*set, tab[t].id, keys);
+	// a key Custom has of its own, unlike its base; the mouse's only in the main window
+	bool mouse = (col == 3);
+	bool own = (t >= 0) && (set->preset == HKP_CUSTOM) && (mouse ? set->mouse.count(tab[t].id) : set->over.count(tab[t].id));
 	switch (role) {
 		case Qt::DisplayRole:
 			if (col == 0) {
 				var = list[row].text;
+			} else if (mouse) {
+				if ((t >= 0) && (tab[t].grp & SCG_MAIN)) var = mouse_gesture_text(hotkeys_mouse(*set, tab[t].id));
 			} else if (t >= 0) {
 				var = shortcutText(keys[col - 1]);
 			}
@@ -191,7 +194,10 @@ QVariant xHotkeyModel::data(const QModelIndex& idx, int role) const {
 			}
 			break;
 		case Qt::ToolTipRole:
-			if (own && (col > 0)) {
+			if (own && mouse) {
+				int base = hotkeys_mouse_default(tab[t].id);
+				var = QString("%0: %1").arg(presetTitles[set->base]).arg(base ? mouse_gesture_text(base) : QString("none"));
+			} else if (own && (col > 0)) {
 				QKeySequence base[2];
 				hotkeys_default(set->base, tab[t].id, base);
 				var = QString("%0: %1").arg(presetTitles[set->base])
@@ -216,7 +222,7 @@ xHotkeyTable::xHotkeyTable(QWidget* p):QTableView(p) {
 	setModel(model);
 	setItemDelegate(new xHotkeyItem(this));
 	for (int r = 0; r < model->rowCount(); r++)
-		if (model->cut(r) < 0) setSpan(r, 0, 1, 3);
+		if (model->cut(r) < 0) setSpan(r, 0, 1, 4);
 	setContextMenuPolicy(Qt::CustomContextMenu);
 
 	preset = new QComboBox;
@@ -233,6 +239,7 @@ xHotkeyTable::xHotkeyTable(QWidget* p):QTableView(p) {
 	connect(this, &QTableView::doubleClicked, this, &xHotkeyTable::dbl_click);
 	connect(this, &QWidget::customContextMenuRequested, this, &xHotkeyTable::rowMenu);
 	connect(edt, &xKeyEditor::s_done, this, &xHotkeyTable::set_seq);
+	connect(edt, &xKeyEditor::s_mouse, this, &xHotkeyTable::set_mouse);
 	connect(preset, QOverload<int>::of(&QComboBox::activated), this, &xHotkeyTable::presetChanged);
 	connect(filter, &QLineEdit::textChanged, this, &xHotkeyTable::filterChanged);
 	connect(reset, &QPushButton::clicked, this, &xHotkeyTable::resetCustom);
@@ -258,6 +265,7 @@ void xHotkeyTable::load() {
 	horizontalHeader()->setStretchLastSection(false);
 	horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
 	horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+	horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
 	// the names column fits every name, so it keeps its width while the search hides rows
 	horizontalHeader()->setSectionResizeMode(0, QHeaderView::Interactive);
 	if (!filter->text().isEmpty()) filter->clear();
@@ -278,8 +286,8 @@ void xHotkeyTable::focusFilter() {
 
 void xHotkeyTable::updateControls() {
 	preset->setCurrentIndex(work.preset);
-	reset->setEnabled((work.preset == HKP_CUSTOM) && !work.over.empty());
-	preset->setItemText(HKP_CUSTOM, work.over.empty() ? QString(presetTitles[HKP_CUSTOM])
+	reset->setEnabled((work.preset == HKP_CUSTOM) && work.own());
+	preset->setItemText(HKP_CUSTOM, !work.own() ? QString(presetTitles[HKP_CUSTOM])
 		: QString("%0 (from %1)").arg(presetTitles[HKP_CUSTOM]).arg(presetTitles[work.base]));
 }
 
@@ -293,7 +301,7 @@ void xHotkeyTable::presetChanged(int idx) {
 void xHotkeyTable::resetCustom() {
 	if (QMessageBox::question(this, "Hotkeys", QString("Clear your own keys and go back to %0?")
 			.arg(presetTitles[work.base])) != QMessageBox::Yes) return;
-	work.over.clear();
+	work.drop();
 	updateControls();
 	model->update();
 }
@@ -327,14 +335,22 @@ void xHotkeyTable::filterChanged(const QString& txt) {
 				|| key.endsWith("+" + kflt, Qt::CaseInsensitive)
 				|| (kflt.contains('+') && key.contains(kflt, Qt::CaseInsensitive));
 		}
+		if (!fit && !kflt.isEmpty() && (tab[t].grp & SCG_MAIN)) {
+			// a gesture as a key: whole, or by its click - "double" finds Ctrl+Double Click
+			QString gest = mouse_gesture_text(hotkeys_mouse(work, tab[t].id));
+			QString act = gest.section('+', -1);
+			fit = !gest.isEmpty() && (!gest.compare(kflt, Qt::CaseInsensitive)
+				|| ((kflt.size() > 2) && act.startsWith(kflt, Qt::CaseInsensitive))
+				|| (kflt.contains('+') && gest.contains(kflt, Qt::CaseInsensitive)));
+		}
 		setRowHidden(r, !fit);
 		any |= fit;
 	}
 }
 
-// the key column edits the key, the alternate's the alternate
+// the key column edits the key, the alternate's the alternate, the mouse's the gesture
 static int slotOf(const QModelIndex& idx) {
-	return (idx.column() == 2) ? 1 : 0;
+	return (idx.column() == 3) ? 2 : (idx.column() == 2) ? 1 : 0;
 }
 
 void xHotkeyTable::dbl_click(QModelIndex idx) {
@@ -345,6 +361,10 @@ void xHotkeyTable::editSlot(int row, int slot) {
 	int t = model->cut(row);
 	if (t < 0) return;			// a heading
 	xShortcut* tab = shortcut_tab();
+	if (slot == 2) {
+		if (tab[t].grp & SCG_MAIN) edt->editMouse(tab[t].id, model->rowText(row), hotkeys_mouse(work, tab[t].id));
+		return;
+	}
 	QKeySequence keys[2];
 	hotkeys_resolve(work, tab[t].id, keys);
 	edt->edit(tab[t].id, slot, model->rowText(row), keys[slot]);
@@ -359,8 +379,14 @@ void xHotkeyTable::keyPressEvent(QKeyEvent* ev) {
 			break;
 		case Qt::Key_Delete:
 		case Qt::Key_Backspace:
-			if (idx.isValid() && (model->cut(idx.row()) >= 0))
-				set_seq(shortcut_tab()[model->cut(idx.row())].id, slotOf(idx), QKeySequence());
+			if (idx.isValid() && (model->cut(idx.row()) >= 0)) {
+				const xShortcut& sc = shortcut_tab()[model->cut(idx.row())];
+				if (slotOf(idx) < 2) {
+					set_seq(sc.id, slotOf(idx), QKeySequence());
+				} else if (sc.grp & SCG_MAIN) {
+					set_mouse(sc.id, 0);
+				}
+			}
 			break;
 		default:
 			QTableView::keyPressEvent(ev);
@@ -377,14 +403,20 @@ void xHotkeyTable::rowMenu(const QPoint& pos) {
 	QMenu menu(this);
 	menu.addAction("Change key...", this, [this, row]() {editSlot(row, 0);});
 	menu.addAction("Change alternate...", this, [this, row]() {editSlot(row, 1);});
+	if (shortcut_tab()[t].grp & SCG_MAIN)
+		menu.addAction("Change mouse...", this, [this, row]() {editSlot(row, 2);});
 	menu.addAction("No keys", this, [this, id]() {
 		QKeySequence none[2];
-		if (toCustom()) putKeys(id, none);
+		if (!toCustom()) return;
+		hotkeys_mouse_assign(work, id, 0);
+		putKeys(id, none);
 	});
-	if ((work.preset == HKP_CUSTOM) && work.over.count(id)) {
+	if ((work.preset == HKP_CUSTOM) && (work.over.count(id) || work.mouse.count(id))) {
 		menu.addSeparator();
 		menu.addAction(QString("As in %0").arg(presetTitles[work.base]), this, [this, id]() {
 			work.over.erase(id);
+			work.mouse.erase(id);
+			hotkeys_mouse_assign(work, id, hotkeys_mouse(work, id));
 			updateControls();
 			model->update();
 		});
@@ -396,12 +428,12 @@ void xHotkeyTable::rowMenu(const QPoint& pos) {
 // changes of its own, starting over loses them, so it asks.
 bool xHotkeyTable::toCustom() {
 	if (work.preset == HKP_CUSTOM) return true;
-	if (!work.over.empty() && (work.base != work.preset)) {
+	if (work.own() && (work.base != work.preset)) {
 		int ans = QMessageBox::question(this, "Hotkeys",
 			QString("Your Custom keys were made from %0.\nStart Custom again from %1? Your changes will be lost.")
 			.arg(presetTitles[work.base]).arg(presetTitles[work.preset]));
 		if (ans != QMessageBox::Yes) return false;
-		work.over.clear();
+		work.drop();
 	}
 	work.base = work.preset;
 	work.preset = HKP_CUSTOM;
@@ -434,6 +466,28 @@ void xHotkeyTable::set_seq(int id, int slot, QKeySequence seq) {
 	filterChanged(filter->text());
 }
 
+// a gesture put on an action, as a key is
+void xHotkeyTable::set_mouse(int id, int g) {
+	if (id < 0) {			// Find key: the gesture goes into the search
+		filter->setText(mouse_gesture_text(g));
+		return;
+	}
+	if (g == hotkeys_mouse(work, id)) return;		// as it was: no Custom made of it
+	QStringList names;
+	for (int other : hotkeys_mouse_holders(work, id, g))
+		names.append(QString(find_shortcut_id(other)->text));
+	if (!names.isEmpty()) {
+		int ans = QMessageBox::question(this, "Hotkeys",
+			QString("%0 is already %1.\nMove it here?").arg(mouse_gesture_text(g)).arg(names.join(", ")));
+		if (ans != QMessageBox::Yes) return;
+	}
+	if (!toCustom()) return;
+	hotkeys_mouse_assign(work, id, g);
+	updateControls();
+	model->update();
+	filterChanged(filter->text());
+}
+
 // editor
 
 xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
@@ -447,6 +501,17 @@ xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 	lab.setAlignment(Qt::AlignCenter);
 	lab.setMinimumWidth(240);
 	lay->addWidget(&lab);
+	// what the mouse can do here, under the value, from the start: the window is that wide
+#ifdef __APPLE__
+	// (Ctrl with the left button is a right click there)
+	hint.setText("Double Click, Middle Click, Wheel Up, Wheel Down\nLeft Click, Right Click: with Cmd, Alt or Shift held");
+#else
+	hint.setText("Double Click, Middle Click, Wheel Up, Wheel Down\nLeft Click, Right Click: with Ctrl, Alt or Shift held");
+#endif
+	hint.setAlignment(Qt::AlignCenter);
+	hint.setForegroundRole(QPalette::PlaceholderText);
+	lay->addWidget(&hint);
+	lay->addSpacing(6);
 	hbx->addWidget(&clr);
 	hbx->addWidget(&but);
 	lay->addLayout(hbx);
@@ -457,6 +522,12 @@ xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 }
 
 void xKeyEditor::keyPressEvent(QKeyEvent* ev) {
+	if (mouseOnly) {		// the Mouse column takes clicks alone; Esc leaves
+		if (ev->key() == Qt::Key_Escape) reject();
+		return;
+	}
+	gesture = 0;
+	lab.setStyleSheet(QString());
 	QString str;
 	Qt::KeyboardModifiers mods = xNativeMods(ev->modifiers());
 	if (mods & Qt::AltModifier) str += "Alt + ";
@@ -488,28 +559,86 @@ void xKeyEditor::keyPressEvent(QKeyEvent* ev) {
 }
 
 void xKeyEditor::keyReleaseEvent(QKeyEvent*) {
-	if (kseq.isEmpty())
+	if (!mouseOnly && !gesture && kseq.isEmpty())
 		lab.setText("<press now>");
+}
+
+// The Mouse column's gesture, and Find a key's: what is done here with the mouse and what
+// is held. A left or right click with nothing held is no gesture
+void xKeyEditor::takeMouse(Qt::KeyboardModifiers mods, int act) {
+	if (!mouseOnly && (foo >= 0)) return;
+	int g = mouse_gesture(act, mods);
+	if (!g) return;
+	gesture = g;
+	lab.setText(mouse_gesture_text(gesture));
+	lab.setStyleSheet("font-weight: bold");
+}
+
+// the hint shown where the mouse counts, the window fitted to it
+void xKeyEditor::showHint(bool on) {
+	hint.setVisible(on);
+	adjustSize();
+}
+
+void xKeyEditor::mousePressEvent(QMouseEvent* ev) {
+	takeMouse(ev->modifiers(), mouse_button_act(ev->button()));
+	QDialog::mousePressEvent(ev);
+}
+
+void xKeyEditor::wheelEvent(QWheelEvent* ev) {
+	takeMouse(ev->modifiers(), mouse_wheel_act(ev->angleDelta()));
+}
+
+void xKeyEditor::mouseDoubleClickEvent(QMouseEvent* ev) {
+	if (ev->button() == Qt::LeftButton) {
+		takeMouse(ev->modifiers(), XMG_DBLCLICK);
+	} else {
+		QDialog::mouseDoubleClickEvent(ev);
+	}
 }
 
 void xKeyEditor::edit(int f, int s, const QString& name, const QKeySequence& seq) {
 	foo = f;
 	slot = s;
 	kseq = seq;
+	mouseOnly = false;
+	gesture = 0;
 	setWindowTitle(QString("%0: %1").arg(name).arg(s ? "Alternate" : "Key"));
 	lab.setText(kseq.isEmpty() ? "<no key>" : shortcutText(kseq));
+	lab.setStyleSheet(QString());
+	showHint(f < 0);		// Find a key takes the mouse too
+	show();
+	grabKeyboard();
+}
+
+void xKeyEditor::editMouse(int f, const QString& name, int g) {
+	foo = f;
+	slot = 2;
+	kseq = QKeySequence();
+	mouseOnly = true;
+	gesture = g;
+	setWindowTitle(QString("%0: Mouse").arg(name));
+	lab.setText(g ? mouse_gesture_text(g) : QString("<none>"));
+	lab.setStyleSheet(g ? QString("font-weight: bold") : QString());
+	showHint(true);
 	show();
 	grabKeyboard();
 }
 
 void xKeyEditor::clear() {
 	kseq = QKeySequence();
-	lab.setText("<no key>");
+	gesture = 0;
+	lab.setText(mouseOnly ? "<none>" : "<no key>");
+	lab.setStyleSheet(QString());
 }
 
 void xKeyEditor::okay() {
 	reject();
-	emit s_done(foo, slot, kseq);
+	if (mouseOnly || gesture) {
+		emit s_mouse(foo, gesture);
+	} else {
+		emit s_done(foo, slot, kseq);
+	}
 }
 
 void xKeyEditor::reject() {
