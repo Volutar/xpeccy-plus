@@ -85,8 +85,8 @@ Settings...**, open its settings; the window shows every move at once.
 - **Zoom** - closer to the screen: the cabinet runs past the window's edges, up to the
   picture as big as without one;
 - **Fill inside** - the cabinet is as wide as the window, its glass takes all the room
-  it leaves, and the side fill goes inside the glass around the picture. It is on at
-  first. Turned off, the cabinet fits the picture and the side fill is around the cabinet.
+  it leaves, and the side fill goes inside the glass around the picture. It is off at
+  first: the cabinet fits the picture and the side fill is around the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** gets none
 either. Cabinets of your own are small text files: see `res/bezel/README.md`.
