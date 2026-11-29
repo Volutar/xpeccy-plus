@@ -1025,7 +1025,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>The CPU is slowed down in shared memory while the ULA draws</string>
+                  <string>The CPU is slowed in shared memory while the ULA draws</string>
                  </property>
                 </widget>
                </item>
@@ -1129,7 +1129,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>Snow on the screen when register I points at shared memory</string>
+                  <string>Snow when register I points at shared memory</string>
                  </property>
                 </widget>
                </item>
@@ -1181,7 +1181,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>MIC (bit 3) is heard along with EAR (bit 4), ten times quieter, as on a real ULA</string>
+                  <string>MIC (bit 3) is heard 10x quieter than EAR, as on a ULA</string>
                  </property>
                 </widget>
                </item>
@@ -3675,7 +3675,7 @@ Right-click: reset to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Shows BASIC and TR-DOS system variable names in operands: LD HL,(CH_ADD)</string>
+                   <string>BASIC and TR-DOS variable names in operands: LD HL,(CH_ADD)</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3719,7 +3719,7 @@ Right-click: reset to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Save session records the tape and disks in use; Load session puts them back in</string>
+                   <string>Save session records the tape and disks; Load session puts them in</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3880,7 +3880,7 @@ Right-click: reset to the style color</string>
            </font>
           </property>
           <property name="text">
-           <string>Hides the mouse pointer when it rests over the picture for 2 s</string>
+           <string>Hides the mouse pointer resting over the picture for 2 s</string>
           </property>
          </widget>
         </item>
@@ -4054,7 +4054,7 @@ Right-click: reset to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Shows which keyboard rows the program is reading (ZX only)</string>
+                   <string>Keyboard rows the program is reading (ZX only)</string>
                   </property>
                  </widget>
                 </item>
