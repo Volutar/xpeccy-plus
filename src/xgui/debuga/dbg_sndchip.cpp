@@ -983,13 +983,12 @@ xSndPanel::xSndPanel(QWidget* p):QWidget(p) {
 	foot->addSpacing(12);
 	// how the box is drawn, beside the readout that says what it is showing
 	cbFit = new QCheckBox("Fit");
-	cbFit->setToolTip("Centre the trace and scale the box to it.\n"
-					"Off shows the level as it is, on one fixed scale.");
+	cbFit->setToolTip("Centers the wave and scales it to fill the box.\n"
+					"Off: the level as it is, on one fixed scale.");
 	cbFit->setChecked(conf.dbg.sndfit);
 	foot->addWidget(cbFit);
 	cbLog = new QCheckBox("Log");
-	cbLog->setToolTip("Draw the wave on a curve, so a quiet tune is\n"
-					"still something to see beside a loud one.");
+	cbLog->setToolTip("Draws the wave on a curved scale, so a quiet\ntune is still visible beside a loud one.");
 	cbLog->setChecked(conf.dbg.sndlog);
 	foot->addWidget(cbLog);
 	connect(cbFit, &QCheckBox::toggled, this, [this](bool on){

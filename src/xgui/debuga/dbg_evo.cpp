@@ -143,7 +143,7 @@ xEvoList::xEvoList(QStringList head, QWidget* p):QTreeWidget(p) {
 	setItemsExpandable(false);
 	setIndentation(0);
 	header()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-	header()->setToolTip("Right click: in words or by field names");
+	header()->setToolTip("Right-click: show as words or by field names");
 	setContextMenuPolicy(Qt::CustomContextMenu);
 	header()->setContextMenuPolicy(Qt::CustomContextMenu);
 	auto menu = [this](const QPoint&) {evo_style_menu(onStyle);};
@@ -836,8 +836,8 @@ xTsTilePage::xTsTilePage(QWidget* p):xEvoInfoPage(HW_TSLAB, qMax(tileMapNames.si
 	top->addStretch(1);
 	lay->insertLayout(0, top);
 	view->img = QImage(512, 512, QImage::Format_ARGB32_Premultiplied);
-	QLabel* legend = new QLabel("Checker: color 0, or tile 0 without Z_EN.\n"
-		"Outlined: the part of the map the frame shows.");
+	QLabel* legend = new QLabel("Checkerboard: color 0, or tile 0 when Z_EN is off.\n"
+		"Outlined: the part of the map that is on screen.");
 	legend->setWordWrap(true);		// a narrow window still can be: the text never changes
 	lay->addWidget(legend);
 	view->onHover = [this](int x, int y) {
@@ -1214,8 +1214,7 @@ void xEvoPalPage::setup(int hw) {
 		view->tagNames.clear();
 	}
 	view->pick = -1;
-	labLegend->setText(ts ? "B, T0, T1, S: the rows the bitmap, tile layers and sprites use now. Dashed: the border. "
-		"With VDAC_MODE 0 (PWM) a level is full from 24." : "Dashed: the border.");
+	labLegend->setText(ts ? "B, T0, T1, S: the rows the bitmap, tile layers and sprites use now. Dashed: the border color. With VDAC_MODE 0 (PWM), levels from 24 up are full brightness." : "Dashed: the border.");
 	setNames(nl, nl, {"#FFFFFF", "border"});		// after the grid's sizes: it fits
 }
 
@@ -1380,7 +1379,7 @@ xEvoPanel::xEvoPanel(int kind, QWidget* p):QWidget(p), kind(kind) {
 	tabs->setObjectName((kind == NEXT_PANEL) ? "nextTabs" : "evoTabs");
 	tabs->setDrawBase(false);
 	labHidden = new QLabel("Layers hidden");
-	labHidden->setToolTip("Some of the layers are kept out of the picture (Registers tab)");
+	labHidden->setToolTip("Some layers are turned off in the picture (Registers tab)");
 	labHidden->hide();
 	tbDetach = new QToolButton;
 	tbDetach->setIcon(QIcon(":/images/display.png"));

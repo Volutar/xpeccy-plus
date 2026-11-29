@@ -92,7 +92,7 @@
      <item>
       <widget class="QCheckBox" name="cbHeatUntouched">
        <property name="toolTip">
-        <string>List the pages nothing touched too</string>
+        <string>Also list the pages with no reads, writes or execution</string>
        </property>
        <property name="text">
         <string>Untouched</string>

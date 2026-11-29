@@ -269,7 +269,7 @@ static QString mmu_text(Computer* comp, int s) {
 	QString area = QString("#%0: ").arg(gethexword(s << 13));
 	if (pg == 0xff && (s < 2)) return area + QString("ROM %0").arg(next_rom(comp));
 	// no SRAM cycle: the byte of the last SRAM read stays (the GHDL run of the core shows it)
-	if (pg >= 0xe0) return area + "nothing (the last SRAM byte read)";
+	if (pg >= 0xe0) return area + "no memory: a read returns the last SRAM byte read";
 	if (pg >= next_ram_pages(comp)) return area + page_text(pg) + ", no chip (1 MB board)";
 	return area + page_text(pg);
 }
@@ -626,7 +626,7 @@ static QString cop_text(int w) {
 
 void xNxCopPage::draw(Computer* comp) {
 	xNextState& N = *comp->next;
-	static const char* const modes[4] = {"stopped", "runs from 0, loops", "runs on from where it stopped, loops", "runs from 0, again at each frame"};
+	static const char* const modes[4] = {"stopped", "runs from 0, loops", "resumes where it stopped, and loops", "runs from 0, restarting each frame"};
 	labState->setText(QString("The copper %0. PC %1, writes go to %2.").arg(modes[N.nr[0x62] >> 6]).arg(hx3(N.copPc)).arg(hx3(N.coppAdr >> 1)));
 	if (!filled) {
 		for (int i = 0; i < 1024; i++) {
@@ -714,13 +714,13 @@ void xNxLayerPage::setup(int mode) {
 	const QStringList& nl = (mode <= LV_L2S) ? lvL2Names : (mode <= LV_ULA7) ? lvUlaNames : (mode == LV_LORES) ? lvLoNames : lvPatNames;
 	setNames(nl, lvL2Names + lvUlaNames + lvLoNames + lvPatNames, {"pages 10..19, bank 5", "x 255..255, y 191..191", "Layer 2 second + 15"});
 	static const char* const legends[7] = {
-		"The memory as it stands, unscrolled; checker: the transparent colour.",
-		"The memory as it stands, unscrolled; checker: the transparent colour.",
-		"Bitmap and attributes as they stand, without FLASH; checker: the transparent colour.",
-		"Bitmap and attributes as they stand, without FLASH; checker: the transparent colour.",
-		"The memory as it stands, unscrolled; checker: the transparent colour.",
-		"With palette offset 0; outlined: the patterns visible sprites use.",
-		"With palette offset 0; outlined: the patterns visible sprites use."
+		"The memory as is, without scrolling. Checkerboard: the transparent color.",
+		"The memory as is, without scrolling. Checkerboard: the transparent color.",
+		"Bitmap and attributes as is, without FLASH. Checkerboard: the transparent color.",
+		"Bitmap and attributes as is, without FLASH. Checkerboard: the transparent color.",
+		"The memory as is, without scrolling. Checkerboard: the transparent color.",
+		"Drawn with palette offset 0. Outlined: the patterns that visible sprites use.",
+		"Drawn with palette offset 0. Outlined: the patterns that visible sprites use."
 	};
 	labLegend->setText(legends[mode]);
 }
@@ -999,7 +999,7 @@ xNxTilePage::xNxTilePage(QWidget* p):xEvoInfoPage(HW_ZXNEXT, qMax(tmMapNames.siz
 	top->addWidget(sbPal);
 	top->addStretch(1);
 	lay->insertLayout(0, top);
-	QLabel* legend = new QLabel("The whole map, unscrolled; checker: the transparent index.");
+	QLabel* legend = new QLabel("The whole map, without scrolling. Checkerboard: the transparent index.");
 	legend->setWordWrap(true);
 	lay->addWidget(legend);
 	view->onHover = [this](int x, int y) {

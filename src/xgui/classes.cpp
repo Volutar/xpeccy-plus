@@ -1274,7 +1274,7 @@ QPushButton* slider_defaults(QGridLayout* lay, int row, const char* id, const xS
 	QPushButton* def = new QPushButton(QCoreApplication::translate("Sheet", "Defaults"));
 	def->setObjectName(id);
 	def->setAutoDefault(false);
-	def->setToolTip(QCoreApplication::translate("Sheet", "Every slider back to where it starts"));
+	def->setToolTip(QCoreApplication::translate("Sheet", "Resets every slider to its default"));
 	lay->addWidget(def, row, 1, Qt::AlignRight);
 	std::vector<xSlider*> all(sld, sld + count);
 	QObject::connect(def, &QPushButton::released, def, [rows, all]() {

@@ -484,14 +484,14 @@ bool xBrkManager::readRange(xBrkPoint* brk, QString* err, QLineEdit** fld) {
 	if (ecell < 0) {
 		*fld = ui.leEnd;
 		if (!comp_cell_xadr(conf.zx, c0.area, c0.page, eadr, &mt, &ecell)) {
-			*err = "the offset is past the page";
+			*err = "the offset is larger than the page size";
 			return false;
 		}
 	}
 	xCell c1 = comp_cell(conf.zx, mt, ecell);
 	*fld = ui.leEnd;
 	if ((c1.area != c0.area) || (c1.page != c0.page)) {
-		*err = "the end is in another page";
+		*err = "the range ends in another page";
 		return false;
 	}
 	if (ecell < cell) {
@@ -634,9 +634,7 @@ void xBrkManager::chaCond(QString str) {
 		if ((ui.brkType->itemData(ui.brkType->currentIndex()).toInt() == BRK_COND)
 			&& xexpr_uses_var(exp, XV_HITS)) {
 			ui.labCondErr->setStyleSheet("color:#c17d11");
-			res.append(QString(QChar(10)) + "HITS counts what this condition fired, so it can limit"
-				" (HITS <= 3) but not skip. To stop on the Nth hit of an"
-				" address, make it an address breakpoint with HITS > N-1");
+			res.append(QString(QChar(10)) + "HITS counts how many times this condition was true, so it can limit stops (HITS <= 3) but cannot skip the first hits. To stop on the Nth hit of an address, use an address breakpoint with HITS > N-1");
 		} else {
 			ui.labCondErr->setStyleSheet("");
 		}

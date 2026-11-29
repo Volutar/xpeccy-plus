@@ -176,7 +176,7 @@ void xLabeList::editGroup() {
 void xLabeList::delGroup() {
 	xLabelSet* set = conf.curlabset;
 	if (!set) return;
-	if (!areSure("Do you want to delete this labelset?")) return;
+	if (!areSure("Delete this label set?")) return;
 	delLabelSet(set->name);
 	fillSetList();
 	mod->reset(ui.name->text());
