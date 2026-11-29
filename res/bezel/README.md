@@ -42,7 +42,9 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 - `face` - how far the cabinet goes past the slope on each side (`left`, `right`, `top`,
   `bottom`), its `color`, the `shadow` it casts on what is behind it and a `bevel`: a lit
   line along its top and left edge, a dark one opposite. The radius of its corners is the
-  user's too: Cabinet corners.
+  user's too: Cabinet corners. `edge` - how round its other edges are, where the slope
+  starts and along an insert's channel: over that width the edge turns and catches light
+  (0.45 if left out; 0: sharp).
 - `face.insert` - a frame of another plastic round the slope, `width` wide, flush with the
   face, a channel `gap` wide between the two. Left out: none.
 - `shapes` - what stands on the face, drawn in this order.

@@ -133,6 +133,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	colors(fc.value("color"), &faceColor, &faceColor2);
 	faceTheme = (fc.value("color").toString() == "theme");
 	bevel = num(fc, "bevel", bevel);
+	edge = num(fc, "edge", edge);
 	const QJsonObject in = fc.value("insert").toObject();
 	insertWidth = num(in, "width", insertWidth);
 	insertGap = num(in, "gap", insertGap);
@@ -198,6 +199,7 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 		pic.height() + 2 * in + (skin.faceTop + skin.faceBottom) * u);
 	g.outerRad = 0;		// the user's: conf.vid.bezelCorner, set by who draws
 	g.shadow = std::max(skin.shadow * u, 1.0);
+	g.edge = (skin.edge > 0) ? std::max(skin.edge * u, 1.0) : 0.0;
 	return g;
 }
 
@@ -221,11 +223,12 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 	p.setBrush(brushOf(skin.face1(), skin.face2(), outer));
 	p.drawRoundedRect(outer, geom.outerRad, geom.outerRad);
 	// an edge that stands up: lit from the top left, dark to the bottom right
-	auto edgeOf = [&p](const QRectF& rc, double rad, double w, bool raised) {
+	// (part: that much of the light and the shadow)
+	auto edgeOf = [&p](const QRectF& rc, double rad, double w, bool raised, double part = 1.0) {
 		if (w <= 0) return;
 		QLinearGradient gr(rc.topLeft(), rc.bottomRight());
-		const QColor lit(255, 255, 255, 70);
-		const QColor dark(0, 0, 0, 95);
+		const QColor lit(255, 255, 255, int(70 * part + 0.5));
+		const QColor dark(0, 0, 0, int(95 * part + 0.5));
 		gr.setColorAt(0.0, raised ? lit : dark);
 		gr.setColorAt(0.45, QColor(128, 128, 128, 0));
 		gr.setColorAt(0.55, QColor(128, 128, 128, 0));
@@ -253,10 +256,26 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		p.setBrush(skin.face1().darker(240));
 		p.drawRoundedRect(groove, rad + gap, rad + gap);
 		const double wall = std::max(gap * 0.4, 0.75);
-		edgeOf(groove, rad + gap, wall, false);
-		edgeOf(ins.adjusted(-wall, -wall, wall, wall), rad + wall, wall, true);
+		if (geom.edge <= 0) {
+			edgeOf(groove, rad + gap, wall, false);
+			edgeOf(ins.adjusted(-wall, -wall, wall, wall), rad + wall, wall, true);
+		}
 		p.setBrush(brushOf(skin.insertColor, skin.insertColor2, ins));
 		p.drawRoundedRect(ins, rad, rad);
+		if (geom.edge > 0) {
+			// Both plastics' edges are round: each turns down into the channel, the more
+			// the nearer to it - lit where it then faces the light, in shadow where it
+			// faces away. Thin lines side by side, each a little weaker than the last
+			const int steps = std::max(2, int(std::ceil(geom.edge / 0.75)));
+			const double st = geom.edge / steps;
+			for (int k = 0; k < steps; k++) {
+				const double part = 1.0 - (k + 0.5) / steps;
+				const double in = k * st;
+				edgeOf(ins.adjusted(in, in, -in, -in), std::max(rad - in, 0.0), st, true, part);
+				const double out = gap + (k + 1) * st;
+				edgeOf(ins.adjusted(-out, -out, out, out), rad + out, st, false, part);
+			}
+		}
 	}
 	for (const xBezelShape& s : skin.shapes) {
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);

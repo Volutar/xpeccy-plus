@@ -54,6 +54,7 @@ struct xBezelSkin {
 	QColor faceColor2;
 	double shadow = 5;		// how far its shadow lies on what is behind
 	double bevel = 0;		// the cabinet's edge: a lit line along the top and left, a dark one opposite, that wide
+	double edge = 0.45;		// the face's other edges - where the slope starts, an insert's channel - are that round
 	// An insert of another plastic round the slope, that wide past it, a gap between it
 	// and the rest of the face, both flush; 0: none
 	double insertWidth = 0;
@@ -81,6 +82,7 @@ struct xBezelGeom {
 	QRectF outer;			// the cabinet
 	double outerRad = 0;
 	double shadow = 0;
+	double edge = 0;		// the round edges' width; 0: sharp
 	bool flush = false;		// it runs to the window's edges: no edge of its own is drawn
 };
 

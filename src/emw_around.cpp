@@ -59,6 +59,7 @@ const char* aroundDrawBody() {
 		"uniform vec3 u_slopeCol;\n"
 		"uniform vec3 u_shade;\n"
 		"uniform float u_reflect;\n"
+		"uniform float u_edge;\n"
 		"uniform vec4 u_room;\n"
 		"uniform vec4 u_glass;\n"
 		"uniform float u_glassRad;\n"
@@ -217,6 +218,20 @@ const char* aroundDrawBody() {
 		"        vec3 sl = base * (1.0 + u_reflect * (2.0 * spread + 0.8 * mean))\n"
 		"            + u_reflect * crease * direct * (0.55 - 0.35 * along + 0.35 * lip)\n"
 		"            + u_reflect * 0.10 * spread;\n"
+		// The edge the slope starts at is round: over u_edge the slope turns into the
+		// face, and the turn catches light - the room's where it faces the top left
+		// (the right and the bottom edge), the picture's all round; where it faces
+		// away from the room's light it is in shadow
+		"        if (u_edge > 0.0) {\n"
+		"            float turn = smoothstep(-u_edge, 0.0, dOut);\n"
+		"            vec2 inward = -sg * sqrt(vec2(sideFace, 1.0 - sideFace));\n"
+		"            float lit = dot(inward, vec2(-0.7071, 0.7071));\n"
+		"            float crest = 4.0 * turn * (1.0 - turn);\n"
+		"            vec3 over = mix(sl, col, turn);\n"
+		"            over += crest * crest * (max(lit, 0.0) * (0.03 + 0.3 * col) + u_reflect * 0.3 * spread);\n"
+		"            over *= 1.0 - 0.45 * crest * max(-lit, 0.0);\n"
+		"            sl = over;\n"
+		"        }\n"
 		"        col = mix(col, sl, cs);\n"
 		"    }\n"
 		"    col *= 1.0 - clamp(0.5 - dIn, 0.0, 1.0);\n"
@@ -446,6 +461,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2)), GLfloat(std::pow(sc.greenF(), 2.2)), GLfloat(std::pow(sc.blueF(), 2.2)));
 	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
+	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
 	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
 	// the bundled looks have it - none while a dot is under two and a half pixels, all of
 	// it from three and a half. Stretched Edges is drawn on past the picture: no bend
