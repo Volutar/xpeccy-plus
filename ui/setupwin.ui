@@ -1024,7 +1024,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>The CPU is slowed down in the screen banks while the ULA draws</string>
+                  <string>The CPU is slowed down in shared memory while the ULA draws</string>
                  </property>
                 </widget>
                </item>
@@ -1128,7 +1128,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>Snow on the screen when register I points at the screen banks</string>
+                  <string>Snow on the screen when register I points at shared memory</string>
                  </property>
                 </widget>
                </item>
@@ -1154,7 +1154,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>Snow also corrupts RAM on this machine, so it may hang or reset</string>
+                  <string>Under snow this machine may hang or reset</string>
                  </property>
                 </widget>
                </item>

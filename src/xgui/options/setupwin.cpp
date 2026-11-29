@@ -3239,7 +3239,7 @@ void SetupWin::buildDevices() {
 		<< field("Mouse Btn", QStringList() << tr("Right/Left"), tr("The buttons: Left/Right, or swapped,\nRight/Left")), gear(mouseGear), false);
 	// the row's name is this computer's switch: the mouse in use, DPI and buttons NextZXOS's
 	nxMouseOn = new QCheckBox(tr("Mouse"));
-	nxMouseOn->setToolTip(tr("Your mouse works as the Next's mouse.\nClick in the window to capture the pointer"));
+	nxMouseOn->setToolTip(tr("Your mouse works as the Next's mouse.\nClick in the window to grab the pointer"));
 	QLayoutItem* mlab = grid->itemAtPosition(grid->rowCount() - 1, 0);
 	delete mlab->widget();
 	grid->addWidget(nxMouseOn, grid->rowCount() - 1, 0);
@@ -4647,7 +4647,7 @@ void SetupWin::buildRecording() {
 	// that runs from ram, as Scorpion's does, needs the program's own address.
 	adv.group(tr("Auto recording"), -1, ":/images/grp-auto.png");
 	cbRecStart = new QCheckBox(tr("Autostart at"));
-	cbRecStart->setToolTip(tr("Records from each reset. Turned on here, it starts at the next reset"));
+	cbRecStart->setToolTip(tr("Armed at each reset; starts when the condition is met. Turned on here, armed from the next reset"));
 	cbRecStartAt = new QComboBox;
 	cbRecStartAt->setToolTip(tr("Command line: --video-autostart ram | ==#6000"));
 	leRecStartAt = new QLineEdit;

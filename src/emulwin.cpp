@@ -3983,7 +3983,7 @@ void MainWin::mbSet(bool on) {
 // where a menu bar just taken off is found again
 void MainWin::mbGoneNote(bool on) {
 	if (!on && mbHidden() && !conf.vid.fullScreen)	// fullscreen has it hidden anyway
-		setMessage(" menu bar: move the mouse to the top edge or right-click ", 4.0);
+		setMessage(" menu bar: top edge or right-click ", 4.0);
 }
 
 // A window that covers the monitor exactly is scanned out on its own, past the

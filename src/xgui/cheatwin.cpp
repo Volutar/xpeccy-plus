@@ -18,8 +18,8 @@
 
 enum {CW_CHECK = 0, CW_NAME, CW_VALUE, CW_NOTE};
 
-static const char* cw_bad[] = {"", "cannot read this line", "a number out of range",
-	"this line is not a POKE", "the closing POKE (Z) is missing", "no pokes"};
+static const char* cw_bad[] = {"", "unreadable line", "a number out of range",
+	"not a POKE", "closing POKE (Z) missing", "no pokes"};
 
 xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	setWindowTitle("Cheats");

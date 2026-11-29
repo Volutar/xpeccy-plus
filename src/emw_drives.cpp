@@ -522,7 +522,7 @@ void MainWin::folderAsk() {
 	static bool asking = false;
 	if (asking) return;
 	if (vfat_pin_news(conf.zx->sdc->vfat))
-		setMessage(" saves are lost on reset: put the game on the card ", 8.0);
+		setMessage(" saves lost on reset: put the game on the card ", 8.0);
 	if (xm_next_wants_card()) nextCard(true);
 	vFat* vf = fold_waiting(conf.zx);
 	if (!vf) return;

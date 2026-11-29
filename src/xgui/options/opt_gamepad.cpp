@@ -196,7 +196,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	cbKey->view()->setMinimumWidth(kw + cbKey->style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 24);
 	btnPress = new xTextsButton(QStringList() << "Press" << "Press a key");
 	btnPress->setCheckable(true);
-	btnPress->setToolTip("Press a PC key to see which Spectrum key it is on");
+	btnPress->setToolTip("Press a PC key to pick the Spectrum key it is on");
 	btnPress->installEventFilter(this);
 	labMod = new QLabel("Modifier");
 	labMod->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -216,7 +216,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	cbJoy->addItem("Fire 3", XJ_BUT3);
 	cbJoy->addItem("Fire 4", XJ_BUT4);
 	rbMouse = new QRadioButton("Mouse");
-	rbMouse->setToolTip("Kempston mouse: speeds up the longer the key is held");
+	rbMouse->setToolTip("Kempston mouse: speeds up the longer it is held");
 	cbMouse = new QComboBox;
 	cbMouse->addItem("Up", XM_UP);
 	cbMouse->addItem("Down", XM_DOWN);

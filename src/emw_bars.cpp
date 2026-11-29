@@ -838,7 +838,7 @@ void MainWin::makeBoardActs() {
 		conf.snd.all.board = act->data().toInt();
 		int own = xm_snd_drop_running(SND_GRP_BOARD);
 		setMessage((own == SND_GLOBAL) ? QString(" board filter: %0 ").arg(act->text())
-			: QString(" board filter: %0; this machine's own %1 cleared ").arg(act->text(), board_type_name(own)));
+			: QString(" board filter: %0; own %1 cleared ").arg(act->text(), board_type_name(own)));
 		saveConfig();
 	});
 	// and the Sound page's Low cut and High cut, switches of their own
@@ -1161,7 +1161,7 @@ void MainWin::updateStatus() {
 	if (mouse) {
 		QStringList grab;
 		// a grabbed pointer never gets here: it is free over the bar only while paused
-		if (grabMice) grab << (mouseHeld() ? "Grabbed" : "Captured, released while paused");
+		if (grabMice) grab << (mouseHeld() ? "Grabbed" : "Grabbed, released while paused");
 		tell(sbMouseIcon, "Kempston mouse", mouseRead, grab);
 	}
 	sbInputBox->setVisible(joy || mouse);
