@@ -402,6 +402,16 @@ bool xDumpModel::setData(const QModelIndex& idx, const QVariant& val, int role) 
 
 // TEXT COLUMN
 
+// the outline caret: a line round the box in the byte's color, a light fill of it inside
+static void dump_caret_box(QPainter* pnt, const QRect& rc, QColor clr) {
+	pnt->save();
+	pnt->setPen(clr);
+	clr.setAlpha(64);		// over the text too: its own color, it stays as it is
+	pnt->setBrush(clr);
+	pnt->drawRect(rc.adjusted(0, 0, -1, -1));
+	pnt->restore();
+}
+
 void xDumpText::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) const {
 	drawBackground(pnt, opt, idx);
 	QString txt = idx.data(Qt::DisplayRole).toString();
@@ -418,14 +428,12 @@ void xDumpText::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QMod
 	int x = opt.rect.right() + 1 - margin - n * cw;
 	// the caret's character: the current cell's byte, on this row
 	int car = -1;
-	const QAbstractItemView* view = qobject_cast<const QAbstractItemView*>(opt.widget);
-	QModelIndex cur = view ? view->currentIndex() : QModelIndex();
-	if (cur.isValid() && (cur.row() == idx.row()) && (cur.column() > 0) && (cur.column() < DUMP_TEXTCOL))
+	QModelIndex cur = view->currentIndex();
+	if ((cur.row() == idx.row()) && dump_byte_cell(view, cur))
 		car = cur.column() - 1;
 	pnt->save();
 	pnt->setClipRect(opt.rect);
 	pnt->setFont(opt.font);
-	pnt->setBrush(Qt::NoBrush);
 	for (int i = 0; i < n; i++, x += cw) {
 		QRect rc(x, opt.rect.top(), cw, opt.rect.height());
 		QColor pen = txc;
@@ -444,60 +452,49 @@ void xDumpText::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QMod
 	pnt->restore();
 }
 
-bool xDumpText::clicked(int col) {
-	if (col < 0) return false;
+bool dump_byte_cell(const QAbstractItemView* view, const QModelIndex& idx) {
+	if (!idx.isValid() || (idx.column() < 1) || (idx.column() >= DUMP_TEXTCOL)) return false;
+	const QTableView* tab = qobject_cast<const QTableView*>(view);
+	if (tab && tab->isColumnHidden(idx.column())) return false;
+	return !idx.data(Qt::DisplayRole).toString().isEmpty();		// a disk's cells past its track are empty
+}
+
+// the text cells of the rows the caret leaves and comes to: Qt repaints only the byte cells
+xDumpText::xDumpText(QAbstractItemView* v) : QItemDelegate(v), view(v) {
+	connect(view->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& cur, const QModelIndex& prev) {
+		for (const QModelIndex& i : {cur, prev})
+			if (i.isValid()) view->viewport()->update(view->visualRect(view->model()->index(i.row(), DUMP_TEXTCOL)));
+	});
+}
+
+void xDumpText::clicked(QMouseEvent* ev) {
+	if ((ev->button() != Qt::LeftButton) && (ev->button() != Qt::RightButton)) return;
+	QModelIndex idx = view->indexAt(ev->pos());
+	if (!idx.isValid()) return;
 	bool was = active;
-	active = (col == DUMP_TEXTCOL);
-	return active != was;
+	active = (idx.column() == DUMP_TEXTCOL);
+	if (active != was) view->viewport()->update();
 }
 
-bool dump_caret_outline(const QStyleOptionViewItem& opt, const QModelIndex& idx, const xDumpText* text) {
-	if (!text || !text->active) return false;
-	if ((idx.column() < 1) || (idx.column() >= DUMP_TEXTCOL)) return false;
-	const QAbstractItemView* view = qobject_cast<const QAbstractItemView*>(opt.widget);
-	return view && (view->currentIndex() == idx);
-}
-
-QStyleOptionViewItem dump_unselect(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) {
-	QStyleOptionViewItem o(opt);
-	o.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
-	pnt->fillRect(o.rect, o.palette.brush((o.features & QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base));
+bool xDumpText::byteCell(QPainter* pnt, QStyleOptionViewItem* o, const QModelIndex& idx) const {
+	if ((view->currentIndex() != idx) || (idx.column() < 1) || (idx.column() >= DUMP_TEXTCOL)) return false;
+	bool byte = dump_byte_cell(view, idx);
+	if (byte && !active) return false;		// the filled caret: Qt's selected cell
+	// the view put its selection under the cell, which shows in a group's gap: the cell's own color over it
+	o->state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+	pnt->fillRect(o->rect, o->palette.brush((o->features & QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base));
 	QVariant bg = idx.data(Qt::BackgroundRole);
-	if (bg.canConvert<QBrush>()) pnt->fillRect(o.rect, bg.value<QBrush>());
-	return o;
-}
-
-void dump_caret_moved(QTableView* view, const QModelIndex& cur, const QModelIndex& prev) {
-	if (prev.isValid()) view->viewport()->update(view->visualRect(view->model()->index(prev.row(), DUMP_TEXTCOL)));
-	if (cur.isValid()) view->viewport()->update(view->visualRect(view->model()->index(cur.row(), DUMP_TEXTCOL)));
+	if (bg.canConvert<QBrush>()) pnt->fillRect(o->rect, bg.value<QBrush>());
+	return byte;
 }
 
 // round the two digits, as wide as a cell: a group's gap left out
-void dump_draw_outline(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) {
+void xDumpText::outline(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) const {
 	QPalette::ColorGroup cg = (opt.state & QStyle::State_Active) ? QPalette::Normal : QPalette::Inactive;
 	QVariant fg = idx.data(Qt::ForegroundRole);
 	QColor clr = fg.isValid() ? fg.value<QColor>() : opt.palette.color(cg, QPalette::Text);
-	int w = qMin(dump_cell_width(QFontMetrics(conf.dbg.font)), opt.rect.width());
+	int w = qMin(dump_cell_width(QFontMetrics(opt.font)), opt.rect.width());
 	dump_caret_box(pnt, QRect(opt.rect.right() + 1 - w, opt.rect.top(), w, opt.rect.height()), clr);
-}
-
-void dump_caret_box(QPainter* pnt, const QRect& rc, QColor clr) {
-	pnt->save();
-	pnt->setPen(clr);
-	clr.setAlpha(64);		// over the text too: its own color, it stays as it is
-	pnt->setBrush(clr);
-	pnt->drawRect(rc.adjusted(0, 0, -1, -1));
-	pnt->restore();
-}
-
-void xDumpByte::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) const {
-	if (!dump_caret_outline(opt, idx, text)) {
-		xItemDelegate::paint(pnt, opt, idx);
-		return;
-	}
-	QStyleOptionViewItem o = dump_unselect(pnt, opt, idx);
-	xItemDelegate::paint(pnt, o, idx);
-	dump_draw_outline(pnt, o, idx);
 }
 
 // the character under x, of count in the cell as painted; past the ends the nearest
@@ -532,8 +529,6 @@ xDumpTable::xDumpTable(QWidget* p):QTableView(p) {
 	horizontalHeader()->setStretchLastSection(false);
 
 	connect(selectionModel(), SIGNAL(currentChanged(QModelIndex,QModelIndex)), this, SLOT(curAdrChanged()));
-	// the text column's caret moves with the current cell: Qt repaints only the cells
-	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& cur, const QModelIndex& prev) {dump_caret_moved(this, cur, prev);});
 
 	connect(model, SIGNAL(s_datach()), this, SIGNAL(s_datach()));
 	connect(model, SIGNAL(s_adrch(int)), this, SIGNAL(s_adrch(int)));
@@ -634,6 +629,9 @@ void xDumpTable::layoutColumns() {
 		if (n < DUMP_GROUP) n = DUMP_GROUP;	// one group always, even if it clips
 	}
 	model->dmpsize = n;
+	QModelIndex cur = currentIndex();		// fewer bytes a row: the caret onto the row's last
+	if (cur.isValid() && (cur.column() > n) && (cur.column() < DUMP_TEXTCOL))
+		setCurrentIndex(model->index(cur.row(), n));
 
 	setColumnWidth(0, w0);
 	for (int c = 1; c <= DUMP_MAXBYTES; c++) {
@@ -686,7 +684,7 @@ void xDumpTable::gotoReg(const char* name) {
 // page shown, as a hex digit typed does; Backspace goes a byte back
 bool xDumpTable::typeChar(QKeyEvent* ev) {
 	QModelIndex idx = currentIndex();
-	if (!text->active || !idx.isValid() || (idx.column() < 1) || (idx.column() >= DUMP_TEXTCOL)) return false;
+	if (!text->active || !dump_byte_cell(this, idx)) return false;
 	if (state() == QAbstractItemView::EditingState) return false;
 	int adr = getCurrentAdr();
 	if ((ev->key() == Qt::Key_Backspace) && !ev->modifiers()) {
@@ -694,13 +692,18 @@ bool xDumpTable::typeChar(QKeyEvent* ev) {
 		selClear();
 		return true;
 	}
-	// Ctrl or Alt alone is a command; both are AltGr, which types, and so does Option on macOS
-	Qt::KeyboardModifiers mod = ev->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+	// a key with Ctrl or Alt is a command, but for the one that types: AltGr, on macOS Option
+	// (Ctrl is Command there)
 #ifdef Q_OS_MACOS
-	if (mod == Qt::AltModifier) mod = Qt::NoModifier;
+	const Qt::KeyboardModifiers types = Qt::AltModifier;
+#else
+	const Qt::KeyboardModifiers types = Qt::ControlModifier | Qt::AltModifier;
 #endif
-	if (mod && (mod != (Qt::ControlModifier | Qt::AltModifier))) return false;
-	if (shortcut_event(SCG_DEBUGA, ev) >= 0) return false;		// a Debugger key, if one is a plain key
+	Qt::KeyboardModifiers mod = ev->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+	if (mod && (mod != types)) return false;
+	// a Debugger key wins, and a dump key with a modifier: a plain one (G) is a letter here
+	if (shortcut_event(SCG_DEBUGA, ev) >= 0) return false;
+	if (mod && (shortcut_event(SCG_DUMP, ev) >= 0)) return false;
 	QString str = ev->text();
 	if ((str.size() != 1) || !str.at(0).isPrint()) return false;
 	int bt = dump_char_byte(str.at(0), model->codePage);
@@ -937,8 +940,7 @@ void xDumpTable::dropSelection() {
 void xDumpTable::mousePressEvent(QMouseEvent* ev) {
 	int was = getCurrentAdr();
 	QTableView::mousePressEvent(ev);
-	if (((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton)) && indexAt(ev->pos()).isValid() && text->clicked(columnAt(ev->pos().x())))
-		viewport()->update();
+	text->clicked(ev);
 	// Ctrl is a plain click: Qt would take the cursor's cell off instead
 	if ((ev->modifiers() & Qt::ControlModifier) && indexAt(ev->pos()).isValid())
 		selectionModel()->setCurrentIndex(indexAt(ev->pos()), QItemSelectionModel::ClearAndSelect);
@@ -1115,7 +1117,7 @@ xDumpWidget::xDumpWidget(QString i, QString t, QWidget* p):xDockWidget(i,t,p) {
 	connect(ui.actWrite, &QAction::triggered, this, &xDumpWidget::brkAction);
 
 	xid_addr = new xItemDelegate(XTYPE_LABEL);
-	xid_byte = new xDumpByte(ui.dumpTable->textDelegate());
+	xid_byte = new xDumpByte<xItemDelegate>(ui.dumpTable->textDelegate(), XTYPE_BYTE);
 
 	ui.dumpTable->setItemDelegate(xid_byte);
 	ui.dumpTable->setItemDelegateForColumn(0, xid_addr);	// the text column has its own, the table's

@@ -5,24 +5,6 @@
 #include <QPainter>
 #include <QStyledItemDelegate>
 
-// the byte cells: drawn as the plain delegate does, the caret's outline on top
-class xDiskByte : public QStyledItemDelegate {
-	public:
-		xDiskByte(const xDumpText* t, QObject* par) : QStyledItemDelegate(par), text(t) {}
-	protected:
-		void paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override {
-			if (!dump_caret_outline(opt, idx, text)) {
-				QStyledItemDelegate::paint(pnt, opt, idx);
-				return;
-			}
-			QStyleOptionViewItem o = dump_unselect(pnt, opt, idx);
-			QStyledItemDelegate::paint(pnt, o, idx);
-			dump_draw_outline(pnt, o, idx);
-		}
-	private:
-		const xDumpText* text;
-};
-
 // dump index is a physical track: (cylinder << 1) | side, the same slot flpNext
 // addresses. how far the head steps is the limit flpStep uses: the drive's,
 // or a wider image's. note the number is a slot, not a count: a single-sided
@@ -38,9 +20,8 @@ xDiskDump::xDiskDump(QWidget*) {
 	setModel(mod);
 	// the text column and the caret as the memory dump has them
 	text = new xDumpText(this);
-	setItemDelegate(new xDiskByte(text, this));
+	setItemDelegate(new xDumpByte<QStyledItemDelegate>(text, this));	// its cells as the plain delegate draws them
 	setItemDelegateForColumn(DUMP_TEXTCOL, text);
-	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& cur, const QModelIndex& prev) {dump_caret_moved(this, cur, prev);});
 	dbg_cell_tips(this);
 	setDrive(0);
 }
@@ -156,8 +137,7 @@ QModelIndex xDiskDump::byteAt(const QPoint& pos) {
 void xDiskDump::mousePressEvent(QMouseEvent* ev) {
 	QTableView::mousePressEvent(ev);
 	if ((ev->button() != Qt::LeftButton) && (ev->button() != Qt::RightButton)) return;
-	if (indexAt(ev->pos()).isValid() && text->clicked(columnAt(ev->pos().x())))
-		viewport()->update();
+	text->clicked(ev);
 	QModelIndex idx = byteAt(ev->pos());
 	if (idx.isValid()) setCurrentIndex(idx);
 }
