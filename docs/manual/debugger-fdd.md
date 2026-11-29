@@ -21,9 +21,9 @@ gaps, the sector headers, the data and the checksums, byte by byte. It is on a t
 
 Each row starts with the track, in hex, and the place on the track, in the form picked for
 the Debugger (see [Hex or decimal](debugger-code.md#hex-or-decimal)): `02:#0040`. The cursor
-shows in the bytes and in the text, as in **DUMP**. The byte under the head is in bold. Sector headers are in the **ID / Label** color of the
-**Debugger** page of **Options**, sector data in the **Data** color and the checksums in
-the **CRC** color. Rest the mouse on a byte for its place, its value in hex, decimal and
+shows in the bytes and in the text, as in **DUMP**. The byte under the head is in bold.
+Sector headers are in the **ID / Label** color of the **Debugger** page of **Options**,
+sector data in the **Data** color and the checksums in the **CRC** color. Rest the mouse on a byte for its place, its value in hex, decimal and
 binary, and the word read from it (see
 [Typing a number](debugger-code.md#typing-a-number)). With no disk in the drive the panel
 says so: **No disk in drive A**. The panel cannot be edited; to change a disk's files, use the **Disk Manager** (see
