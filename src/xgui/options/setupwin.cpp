@@ -2990,7 +2990,7 @@ void SetupWin::buildDevices() {
 	dv.field(tr("RAM"), divRamBox);
 	divWrBox = new QCheckBox;
 	divWrBox->setObjectName("divWrBox");
-	dv.check(divWrBox, tr("EEPROM writable"), tr("To flash new firmware. While on, the firmware does not run"));
+	dv.check(divWrBox, tr("EEPROM writable"), tr("For flashing: while on, the firmware does not run"));
 	dv.line();
 	divFwBox = new QComboBox;
 	divFwBox->setObjectName("divFwBox");
