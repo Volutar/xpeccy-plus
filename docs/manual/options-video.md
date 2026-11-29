@@ -63,9 +63,9 @@ picture as it is shown, a bent screen and its round corners too.
 ```
 
 **Bezel** draws a monitor's cabinet around the picture: **None**; **Frame** - a slope
-round the screen and a narrow dark frame; **Frame (theme)** - the same in the window's own
-color, of the style chosen on the **Appearance** page; **Dark** or **Beige** - a whole
-cabinet with a dark insert round the screen. It is the same choice as **View >
+round the screen and a narrow dark frame; **Themed Frame** - the same in the window's own
+color, of the style chosen on the **Appearance** page; **Dark Monitor** or **Beige
+Monitor** - a whole cabinet with a dark insert round the screen. It is the same choice as **View >
 Display > Bezel**. The slope shows the picture's reflection, and with a curved look its
 opening bends as the screen does.
 

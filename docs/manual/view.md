@@ -187,8 +187,8 @@ settings still show its own values, and moving one of the two turns Flat screen 
 ```
 
 **View > Display > Bezel** draws a monitor's cabinet around the picture - **Frame**,
-**Frame (theme)**, **Dark** or **Beige** - and **Settings...** under them sets it while you look; see
-[Bezel](options-video.md#bezel).
+**Themed Frame**, **Dark Monitor** or **Beige Monitor** - and **Settings...** under them
+sets it while you look; see [Bezel](options-video.md#bezel).
 
 The shader files the tube's looks came instead of are still there, in **View > Display >
 Legacy shaders (deprecated)** and as **Legacy:** items in the **Options** list. They are to
