@@ -3,7 +3,7 @@
 // The cabinet drawn around the picture (Bezel). A skin is a small JSON file,
 // res/bezels/<name>.json or the config's bezels/<name>.json over it; its lengths are
 // hundredths of the picture's height, so the cabinet grows with the picture.
-// By the glass - the black ring, the slope with the picture's reflection - the
+// By the glass - the black rim, the slope with the picture's reflection - the
 // window's own shader draws from the skin's numbers (emw_around.cpp); the face
 // with what stands on it is drawn here, by QPainter, at the window's pixels.
 
@@ -42,7 +42,6 @@ struct xBezelSkin {
 	QString name;
 	QString title;			// what the lists show
 	double order = 1000;		// ...and where: the lower the earlier, then by file name
-	double ring = 0.6;		// black, between the glass and the cabinet's opening
 	QColor slopeColor = QColor(16, 16, 17);
 	double shadeTop = 0.55;		// its light by side, times the color
 	double shadeSide = 1.0;
@@ -88,12 +87,9 @@ struct xBezelGeom {
 };
 
 // glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
-// glassRad: the radius of the glass's own corners, pixels; width, open, slope: conf.vid.bezelDepth,
-// bezelOpen, bezelSlope (the slope's width and the radii of its inner and outer corners)
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int width, int open, int slope);
-// the black ring's width in units for an opening of that radius: a round opening over a
-// square picture must stand off it
-double bezel_ring(const xBezelSkin& skin, int open);
+// glassRad: the radius the look cut the picture's corners with, pixels; the rest: conf.vid.bezel*.
+// The glass's own corners come out as openRad - ring
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int ring, int depth, int glassCorner, int slopeCorner);
 // the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet
 QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view);
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name

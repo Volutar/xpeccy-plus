@@ -1,7 +1,7 @@
 # The bezel
 
 A monitor's cabinet drawn around the picture (View > Display > Bezel, Options > Video).
-By the glass - a black ring and a slope with the picture's reflection in it - the window's
+By the glass - a black rim and a slope with the picture's reflection in it - the window's
 own shader draws; the cabinet's face is drawn from a skin, at the window's pixels, so it is
 sharp at any size.
 
@@ -25,7 +25,6 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 {
 	"title": "Dark Monitor",
 	"order": 3,
-	"ring": 0.8,
 	"slope": {"color": "#121212", "top": 0.5, "side": 1.0, "bottom": 2.0},
 	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17,
 		"color": ["#35342f", "#262523"], "shadow": 5, "bevel": 0.3,
@@ -37,11 +36,10 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 - `title` - the name in the lists; `order` - its place there: the lower the earlier
   (the built-in four have 1 to 4), left out - after them, by file name; a file that
   stands in for a built-in one keeps that one's place.
-- `ring` - the black ring between the glass and the slope. It widens by itself for a
-  rounder opening, so that the opening keeps off the picture's corners.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
   times that color (the top one faces down and is the darkest). Its width and the radii of
-  its corners are the user's: Depth, Glass corners and Slope corners.
+  its corners are the user's: Depth, Glass corners and Slope corners. So is the black rim
+  between the picture and the slope: Black rim.
 - `face` - how far the cabinet goes past the slope on each side (`left`, `right`, `top`,
   `bottom`), its `color`, the `shadow` it casts on what is behind it and a `bevel`: a lit
   line along its top and left edge, a dark one opposite. The radius of its corners is the

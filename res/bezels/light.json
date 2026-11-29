@@ -1,7 +1,6 @@
 {
 	"title": "Beige Monitor",
 	"order": 4,
-	"ring": 0.8,
 	"slope": {"color": "#4f4839", "top": 0.6, "side": 1.0, "bottom": 1.4},
 	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17, "color": ["#b8ab8a", "#a59878"], "shadow": 5, "bevel": 0.3, "insert": {"width": 3.0, "gap": 0.7, "color": ["#6a604d", "#5b5241"]}},
 	"shapes": [

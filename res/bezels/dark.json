@@ -1,7 +1,6 @@
 {
 	"title": "Dark Monitor",
 	"order": 3,
-	"ring": 0.8,
 	"slope": {"color": "#121212", "top": 0.5, "side": 1.0, "bottom": 2.0},
 	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17, "color": ["#35342f", "#262523"], "shadow": 5, "bevel": 0.3, "insert": {"width": 3.0, "gap": 0.7, "color": ["#232322", "#1b1b1a"]}},
 	"shapes": [
