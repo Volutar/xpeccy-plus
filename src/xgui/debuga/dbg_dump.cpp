@@ -460,7 +460,7 @@ bool dump_caret_outline(const QStyleOptionViewItem& opt, const QModelIndex& idx,
 
 QStyleOptionViewItem dump_unselect(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) {
 	QStyleOptionViewItem o(opt);
-	o.state &= ~QStyle::State_Selected;
+	o.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
 	pnt->fillRect(o.rect, o.palette.brush((o.features & QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base));
 	QVariant bg = idx.data(Qt::BackgroundRole);
 	if (bg.canConvert<QBrush>()) pnt->fillRect(o.rect, bg.value<QBrush>());
@@ -694,9 +694,13 @@ bool xDumpTable::typeChar(QKeyEvent* ev) {
 		selClear();
 		return true;
 	}
-	// Ctrl or Alt alone is a command; both are AltGr, which types
+	// Ctrl or Alt alone is a command; both are AltGr, which types, and so does Option on macOS
 	Qt::KeyboardModifiers mod = ev->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+#ifdef Q_OS_MACOS
+	if (mod == Qt::AltModifier) mod = Qt::NoModifier;
+#endif
 	if (mod && (mod != (Qt::ControlModifier | Qt::AltModifier))) return false;
+	if (shortcut_event(SCG_DEBUGA, ev) >= 0) return false;		// a Debugger key, if one is a plain key
 	QString str = ev->text();
 	if ((str.size() != 1) || !str.at(0).isPrint()) return false;
 	int bt = dump_char_byte(str.at(0), model->codePage);
@@ -732,8 +736,8 @@ void xDumpTable::keyPressEvent(QKeyEvent* ev) {
 			break;
 	}
 	int navKey = key;
-	if (nav && shift && ((key == Qt::Key_Left) || (key == Qt::Key_Right))) {
-		// byte by byte across the rows, never onto the address or the text
+	if (nav && (shift || text->active) && ((key == Qt::Key_Left) || (key == Qt::Key_Right))) {
+		// byte by byte across the rows, never onto the address or the text: typing goes on there
 		putCaret((was + ((key == Qt::Key_Left) ? -1 : 1) + model->maxadr) % model->maxadr);
 		key = 0;
 	}
@@ -933,7 +937,7 @@ void xDumpTable::dropSelection() {
 void xDumpTable::mousePressEvent(QMouseEvent* ev) {
 	int was = getCurrentAdr();
 	QTableView::mousePressEvent(ev);
-	if (((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton)) && text->clicked(columnAt(ev->pos().x())))
+	if (((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton)) && indexAt(ev->pos()).isValid() && text->clicked(columnAt(ev->pos().x())))
 		viewport()->update();
 	// Ctrl is a plain click: Qt would take the cursor's cell off instead
 	if ((ev->modifiers() & Qt::ControlModifier) && indexAt(ev->pos()).isValid())

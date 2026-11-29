@@ -156,7 +156,7 @@ QModelIndex xDiskDump::byteAt(const QPoint& pos) {
 void xDiskDump::mousePressEvent(QMouseEvent* ev) {
 	QTableView::mousePressEvent(ev);
 	if ((ev->button() != Qt::LeftButton) && (ev->button() != Qt::RightButton)) return;
-	if (text->clicked(columnAt(ev->pos().x())))
+	if (indexAt(ev->pos()).isValid() && text->clicked(columnAt(ev->pos().x())))
 		viewport()->update();
 	QModelIndex idx = byteAt(ev->pos());
 	if (idx.isValid()) setCurrentIndex(idx);
