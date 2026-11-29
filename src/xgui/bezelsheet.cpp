@@ -69,7 +69,7 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	connect(def, &QPushButton::released, this, [this]() {
 		for (int i = 0; i < Count; i++)
 			sld[i]->setValue(rows[i].def);
-		inside->setChecked(true);
+		inside->setChecked(false);
 	});
 	load();
 }
