@@ -92,7 +92,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	setTabOrder(adrDec, valDec);
 	setTabOrder(valDec, adrHex);
 	setTabOrder(adrHex, valHex);
-	btnPoke = new QPushButton("Poke");
+	btnPoke = new QPushButton("POKE");
 	btnPoke->setObjectName("cheatPoke");
 	btnPoke->setAutoDefault(false);
 	btnPoke->setEnabled(false);
