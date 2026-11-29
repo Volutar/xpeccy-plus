@@ -29,6 +29,9 @@ The title of the panel shows the address of the byte under the cursor: **DUMP | 
 The addresses are in the form picked for the Debugger: see
 [Hex or decimal](debugger-code.md#hex-or-decimal).
 
+The cursor is on the same byte in the bytes and in the text: filled in the column clicked
+last, an outline in the other. A click on a character puts the cursor on its byte.
+
 In the text column a byte below 32, and 127, shows as a dot. **Auto** puts as many groups of four
 bytes on a row as the panel is wide enough for.
 
