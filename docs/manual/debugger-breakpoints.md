@@ -220,7 +220,7 @@ A cell of RAM, ROM or the slot can be given in four ways:
 The line under the fields shows how the address was read: `8000, START` for a CPU address
 with its label; `RAM 05:1800-1AFF, at 5800 now` for a cell, or `not mapped now` when its
 page is not in the memory at the moment. When it cannot be read, the line says why in red,
-such as **the range ends before it starts** or **the end is in another page**, and
+such as **the range ends before it starts** or **the range ends in another page**, and
 {icon}`ok-apply` **OK** does not accept it.
 
 ```{index} port mask

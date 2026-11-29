@@ -86,7 +86,7 @@ mounted when you switch machines, and are opened again at the next start.
 **Open Folder...** in **Media > SD Card**, in a divMMC's card menus and in **Media > Drives**
 lets the machine use a folder of your computer as if it were a FAT32 card or disk. There is
 no image to make: copy programs into the folder and open it. The window that picks the
-folder is **Folder to serve as the card** or **Folder to serve as the disk**. How the disk is made and
+folder is **Folder to use as the card** or **Folder to use as the disk**. How the disk is made and
 written back is in [A folder as a disk](folder-as-disk.md) of Under the Hood.
 
 - The folder is read when it is opened, and again at **Machine > Reset > Hard Reset** and
@@ -96,10 +96,10 @@ written back is in [A folder as a disk](folder-as-disk.md) of Under the Hood.
   [Refresh](#refresh)).
 - The disk is made big enough for the folder, from 512 MB up to 32 GB. A folder that takes
   writes gets as much free room again as its files take, and 256 MB more. A larger folder
-  is not opened, and the message **folder too big for a disk** says so.
+  is not opened, and the message **folder is too big for a disk** says so.
 - These are left out: files of 4 GB and over, folders more than 16 levels deep, entries
   past 65536 in one folder, and anything past 200000 entries in all. The message
-  **folder: not all of it fits** says when something was left out.
+  **folder: some files do not fit** says when something was left out.
 - A link to a folder (a junction on Windows) is followed once: one that leads back into
   the folder, or to a place already shown, is left out. A Windows shortcut (`.lnk`) is a
   file like any other; files your system hides are left out.
@@ -171,7 +171,7 @@ stayed keep their place on the disk, so a file the machine has open, a disk imag
 mounted and the folder it is in read on as before.
 
 **Refresh** is refused, with a message, when what the machine wrote has not all reached the
-folder, when the folder no longer follows the machine, or when the changes do not fit on
+folder, when the machine no longer writes to the folder, or when the changes do not fit on
 the disk; **Eject** and **Open Folder...** then read the folder anew. An image file has no
 **Refresh**. A changed `ZXLDR` boots only after a **Hard Reset**.
 

@@ -229,7 +229,7 @@ on the page, such as **PNG, 352×288**; a high-resolution picture comes out twic
 
 **SCR** and **Hobeta** hold only the standard Spectrum screen. In another video mode (Profi,
 ATM, ZX Evo and TSConf modes of their own, the ZX Spectrum Next) no file is saved and the
-message says **not the ZX screen: no SCR**.
+message says **not the ZX screen: no SCR saved**.
 
 ## Recording
 
