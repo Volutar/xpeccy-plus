@@ -201,7 +201,8 @@
      <item>
       <widget class="QCheckBox" name="brkOnChange">
        <property name="toolTip">
-        <string>Fires once when the condition turns true, not on each instruction while it stays true</string>
+        <string>Fires once when the condition turns true,
+not on each instruction while it stays true</string>
        </property>
        <property name="text">
         <string>On change</string>

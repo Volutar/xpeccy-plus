@@ -1327,7 +1327,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	romWin->resize(620, 340);
 	QPushButton* pbExpert = romSetWin->findChild<QDialogButtonBox*>()->addButton(tr("Expert settings"), QDialogButtonBox::ActionRole);
 	pbExpert->setIcon(QIcon(":/images/settings.png"));
-	pbExpert->setToolTip(tr("Where each file starts, how much of it is read, and where it goes in the ROM"));
+	pbExpert->setToolTip(tr("Where each file starts, how much of it\nis read, and where it goes in the ROM"));
 	connect(pbExpert, SIGNAL(released()), this, SLOT(showRomFiles()));
 	buildStart();
 	buildDevices();
@@ -1639,7 +1639,7 @@ void SetupWin::fillPages() {
 	cbStart->insertItem(0, tr("The last one chosen"), -MS_LAST - 1);
 	cbStart->insertItem(1, tr("Ask"), -MS_ASK - 1);
 	cbStart->insertItem(2, tr("Resume last session"), -MS_RESUME - 1);
-	cbStart->setItemData(0, tr("The machine you picked last. A machine set by opening a file is not remembered"), Qt::ToolTipRole);
+	cbStart->setItemData(0, tr("The machine you picked last. A machine set\nby opening a file is not remembered"), Qt::ToolTipRole);
 	cbStart->setItemData(2, tr("Continue where you left off: the same machine,\nprogram and media as at exit"), Qt::ToolTipRole);
 	cbStart->insertSeparator(3);
 	cbStart->setMaxVisibleItems(cbStart->count());
@@ -1750,7 +1750,7 @@ void SetupWin::fillPages() {
 #if !defined(__WIN32) && !defined(__APPLE__)
 	// the swaps are the tick here, and only a GL context made with them waiting has them
 	ui.cbVSync->setEnabled(conf.vid.gl);
-	ui.cbVSync->setToolTip(conf.vid.gl ? "No tearing, smooth motion. Restart the emulator to apply" : "Needs OpenGL");
+	ui.cbVSync->setToolTip(conf.vid.gl ? "No tearing, smooth motion.\nRestart the emulator to apply" : "Needs OpenGL");
 #endif
 	setRFIndex(ui.cbScale, conf.vid.scale, 1);	// x2 if the file says something odd
 	ui.sldNoflic->setValue(noflic); chaflc();
@@ -1760,7 +1760,7 @@ void SetupWin::fillPages() {
 	bool next = (conf.zx->hw->id == HW_ZXNEXT);
 	ui.cbNoflicAhead->setEnabled(!next);
 	ui.cbNoflicAhead->setToolTip(next ? tr("Not on the ZX Spectrum Next: running its frames ahead is too slow")
-		: tr("Adaptive modes: run frames ahead to detect flicker as soon as it begins"));
+		: tr("Adaptive modes: run frames ahead to\ndetect flicker as soon as it begins"));
 	ui.sbNoflicGamma->setValue(noflicGamma);
 	ui.grayscale->setChecked(greyScale);
 //	ui.cbScanlines->setChecked(scanlines);
@@ -4264,7 +4264,7 @@ void SetupWin::buildFolders() {
 	gridFolders->setColumnStretch(2, 1);
 	cbFolderWrite = new QComboBox;
 	cbFolderWrite->addItem(tr("R/O"), 0);
-	cbFolderWrite->setItemData(0, tr("Read-only: the folder is never changed. Takes effect on Apply"), Qt::ToolTipRole);
+	cbFolderWrite->setItemData(0, tr("Read-only: the folder is never changed.\nTakes effect on Apply"), Qt::ToolTipRole);
 	cbFolderWrite->addItem(tr("R/W"), 1);
 	cbFolderWrite->setItemData(1, tr("Read/write: the machine's writes change the\nfolder's files. Takes effect at the next\nHard Reset"), Qt::ToolTipRole);
 	cbFolderTrash = new QComboBox;
@@ -4487,7 +4487,7 @@ void SetupWin::buildRecording() {
 	cbRecFps->addItem(tr("50 FPS"), VREC_FPS_50);
 	cbRecFps->addItem(tr("60 FPS"), VREC_FPS_60);
 	cbRecFps->addItem(tr("50/60 FPS"), VREC_FPS_NOMINAL);
-	cbRecFps->setToolTip(tr("-framerate: the machine's own rate, or 50 or 60 with the sound adjusted to match. 50/60: whichever is nearer the machine's rate"));
+	cbRecFps->setToolTip(tr("-framerate: the machine's own rate, or 50 or 60\nwith the sound adjusted to match. 50/60: whichever\nis nearer the machine's rate"));
 	foreach(QComboBox* box, QList<QComboBox*>() << cbRecSrc << cbRecScale << cbRecFps) {
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::showRecSize);
 	}
@@ -4647,7 +4647,7 @@ void SetupWin::buildRecording() {
 	// that runs from ram, as Scorpion's does, needs the program's own address.
 	adv.group(tr("Auto recording"), -1, ":/images/grp-auto.png");
 	cbRecStart = new QCheckBox(tr("Autostart at"));
-	cbRecStart->setToolTip(tr("Armed at each reset; starts when the condition is met. Turned on here, armed from the next reset"));
+	cbRecStart->setToolTip(tr("Armed at each reset; starts when the\ncondition is met. Turned on here,\narmed from the next reset"));
 	cbRecStartAt = new QComboBox;
 	cbRecStartAt->setToolTip(tr("Command line: --video-autostart ram | ==#6000"));
 	leRecStartAt = new QLineEdit;
@@ -5207,7 +5207,7 @@ void SetupWin::showRecCmd() {
 	// the colour resolution the video is written in, under its size
 	if (recProbing) {
 		labRecFmt->setText(tr("checking FFmpeg..."));
-		labRecFmt->setToolTip(tr("Encoders this FFmpeg supports here; checked once per FFmpeg file"));
+		labRecFmt->setToolTip(tr("Encoders this FFmpeg supports here;\nchecked once per FFmpeg file"));
 	} else if (!rec.videoOver.empty()) {
 		labRecFmt->setText(tr("format: custom"));
 		labRecFmt->setToolTip(tr("Video override sets it"));

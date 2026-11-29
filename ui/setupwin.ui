@@ -493,7 +493,8 @@ may be off: no real machine ran that fast</string>
                     <normaloff>:/images/refresh.png</normaloff>:/images/refresh.png</iconset>
                   </property>
                   <property name="toolTip">
-                   <string>Undo all your changes to this machine and restore its original settings</string>
+                   <string>Undo all your changes to this machine
+and restore its original settings</string>
                   </property>
                   <property name="text">
                    <string>Restore machine</string>
@@ -1390,7 +1391,8 @@ none - nothing comes back (+2A, +3)</string>
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>How the picture fits in fullscreen or in a maximized or resized window</string>
+                  <string>How the picture fits in fullscreen or
+in a maximized or resized window</string>
                  </property>
                 </widget>
                </item>
@@ -1741,7 +1743,8 @@ to your display's, it runs at the display's rate</string>
                 <item row="0" column="0">
                  <widget class="QLabel" name="label_12">
                   <property name="toolTip">
-                   <string>How much of the previous frames stays visible in the picture</string>
+                   <string>How much of the previous frames
+stays visible in the picture</string>
                   </property>
                   <property name="text">
                    <string>Intensity</string>
@@ -1763,7 +1766,8 @@ to your display's, it runs at the display's rate</string>
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>How much of the previous frames stays visible in the picture</string>
+                   <string>How much of the previous frames
+stays visible in the picture</string>
                   </property>
                   <property name="maximum">
                    <number>50</number>
@@ -1892,7 +1896,8 @@ to your display's, it runs at the display's rate</string>
                    <item>
                     <widget class="QCheckBox" name="cbNoflicAhead">
                      <property name="toolTip">
-                      <string>Adaptive modes: run frames ahead to detect flicker as soon as it begins</string>
+                      <string>Adaptive modes: run frames ahead to
+detect flicker as soon as it begins</string>
                      </property>
                      <property name="text">
                       <string>Look ahead</string>
@@ -2941,7 +2946,8 @@ a longer press works as Hold</string>
                 <item row="4" column="0">
                  <widget class="QComboBox" name="cbFastFps">
                   <property name="toolTip">
-                   <string>Frames per second shown in Fast Mode and during fast loading</string>
+                   <string>Frames per second shown in Fast Mode
+and during fast loading</string>
                   </property>
                   <property name="editable">
                    <bool>true</bool>

@@ -212,7 +212,7 @@ QString look_legacy_tip() {
 }
 
 QString look_flat_tip() {
-	return QCoreApplication::translate("Display", "Removes curvature and rounded corners from every look. Changing curvature or corners in a look turns this off");
+	return QCoreApplication::translate("Display", "Removes curvature and rounded corners from every\nlook. Changing curvature or corners in a look\nturns this off");
 }
 
 QList<xLook> look_list() {

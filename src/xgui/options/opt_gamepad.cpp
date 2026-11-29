@@ -204,7 +204,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	cbMod->addItem("-", 0);
 	cbMod->addItem(pad_zx_name('C'), int('C'));
 	cbMod->addItem(pad_zx_name('S'), int('S'));
-	cbMod->setToolTip("Pressed together with the key: Caps Shift + 5 is cursor left");
+	cbMod->setToolTip("Pressed together with the key:\nCaps Shift + 5 is cursor left");
 	rbJoy = new QRadioButton("Kempston");
 	cbJoy = new QComboBox;
 	cbJoy->addItem("Up", XJ_UP);
