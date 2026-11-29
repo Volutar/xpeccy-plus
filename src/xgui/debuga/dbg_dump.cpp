@@ -449,13 +449,18 @@ bool dump_caret_outline(const QStyleOptionViewItem& opt, const QModelIndex& idx,
 	return view && (view->currentIndex() == idx);
 }
 
-QStyleOptionViewItem dump_unselect(QPainter* pnt, const QStyleOptionViewItem& opt) {
+QStyleOptionViewItem dump_unselect(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) {
 	QStyleOptionViewItem o(opt);
 	o.state &= ~QStyle::State_Selected;
 	pnt->fillRect(o.rect, o.palette.brush((o.features & QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base));
-	QVariant bg = o.index.data(Qt::BackgroundRole);
+	QVariant bg = idx.data(Qt::BackgroundRole);
 	if (bg.canConvert<QBrush>()) pnt->fillRect(o.rect, bg.value<QBrush>());
 	return o;
+}
+
+void dump_caret_moved(QTableView* view, const QModelIndex& cur, const QModelIndex& prev) {
+	if (prev.isValid()) view->viewport()->update(view->visualRect(view->model()->index(prev.row(), DUMP_TEXTCOL)));
+	if (cur.isValid()) view->viewport()->update(view->visualRect(view->model()->index(cur.row(), DUMP_TEXTCOL)));
 }
 
 // round the two digits, as wide as a cell: a group's gap left out
@@ -477,7 +482,7 @@ void xDumpByte::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QMod
 		xItemDelegate::paint(pnt, opt, idx);
 		return;
 	}
-	QStyleOptionViewItem o = dump_unselect(pnt, opt);
+	QStyleOptionViewItem o = dump_unselect(pnt, opt, idx);
 	xItemDelegate::paint(pnt, o, idx);
 	dump_draw_outline(pnt, o, idx);
 }
@@ -515,7 +520,7 @@ xDumpTable::xDumpTable(QWidget* p):QTableView(p) {
 
 	connect(selectionModel(), SIGNAL(currentChanged(QModelIndex,QModelIndex)), this, SLOT(curAdrChanged()));
 	// the text column's caret moves with the current cell: Qt repaints only the cells
-	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this]() {viewport()->update();});
+	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& cur, const QModelIndex& prev) {dump_caret_moved(this, cur, prev);});
 
 	connect(model, SIGNAL(s_datach()), this, SIGNAL(s_datach()));
 	connect(model, SIGNAL(s_adrch(int)), this, SIGNAL(s_adrch(int)));

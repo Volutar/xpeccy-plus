@@ -111,7 +111,9 @@ class xDumpText : public QItemDelegate {
 // a byte cell is the caret's outline: the current one, with the text column active
 bool dump_caret_outline(const QStyleOptionViewItem&, const QModelIndex&, const xDumpText*);
 // such a cell not selected: its own color over the view's selection, which shows in a group's gap
-QStyleOptionViewItem dump_unselect(QPainter*, const QStyleOptionViewItem&);
+QStyleOptionViewItem dump_unselect(QPainter*, const QStyleOptionViewItem&, const QModelIndex&);
+// the text cells of the rows the caret left and came to, to be painted again
+void dump_caret_moved(QTableView*, const QModelIndex& cur, const QModelIndex& prev);
 void dump_draw_outline(QPainter*, const QStyleOptionViewItem&, const QModelIndex&);
 
 // the byte cells of the memory dump

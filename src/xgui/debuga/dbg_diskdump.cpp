@@ -15,7 +15,7 @@ class xDiskByte : public QStyledItemDelegate {
 				QStyledItemDelegate::paint(pnt, opt, idx);
 				return;
 			}
-			QStyleOptionViewItem o = dump_unselect(pnt, opt);
+			QStyleOptionViewItem o = dump_unselect(pnt, opt, idx);
 			QStyledItemDelegate::paint(pnt, o, idx);
 			dump_draw_outline(pnt, o, idx);
 		}
@@ -40,7 +40,7 @@ xDiskDump::xDiskDump(QWidget*) {
 	text = new xDumpText(this);
 	setItemDelegate(new xDiskByte(text, this));
 	setItemDelegateForColumn(DUMP_TEXTCOL, text);
-	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this]() {viewport()->update();});
+	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& cur, const QModelIndex& prev) {dump_caret_moved(this, cur, prev);});
 	dbg_cell_tips(this);
 	setDrive(0);
 }
@@ -141,19 +141,33 @@ void xDiskDump::paintEvent(QPaintEvent* ev) {
 		: QString("No drive %0 on this machine").arg(name));
 }
 
-// a click in the text column puts the cursor on its byte
+// the byte cell under a point, a character's for the text; past the track's end its last byte
+QModelIndex xDiskDump::byteAt(const QPoint& pos) {
+	int row = rowAt(pos.y());
+	int col = columnAt(pos.x());
+	if ((row < 0) || (col < 1)) return QModelIndex();
+	int n = mod->rowLen(row);
+	if (n < 1) return QModelIndex();
+	int ofs = (col == DUMP_TEXTCOL) ? text->charAt(visualRect(mod->index(row, DUMP_TEXTCOL)), pos.x(), mod->rowBytes) : (col - 1);
+	return mod->index(row, qMin(ofs, n - 1) + 1);
+}
+
+// a click on a byte or a character puts the cursor on the byte
 void xDiskDump::mousePressEvent(QMouseEvent* ev) {
 	QTableView::mousePressEvent(ev);
 	if ((ev->button() != Qt::LeftButton) && (ev->button() != Qt::RightButton)) return;
-	int col = columnAt(ev->pos().x());
-	if (text->clicked(col))
+	if (text->clicked(columnAt(ev->pos().x())))
 		viewport()->update();
-	int row = rowAt(ev->pos().y());
-	if ((col != DUMP_TEXTCOL) || (row < 0)) return;
-	int n = mod->rowLen(row);
-	if (n < 1) return;
-	int ch = text->charAt(visualRect(mod->index(row, DUMP_TEXTCOL)), ev->pos().x(), mod->rowBytes);
-	setCurrentIndex(mod->index(row, qMin(ch, n - 1) + 1));	// past the track's end: its last byte
+	QModelIndex idx = byteAt(ev->pos());
+	if (idx.isValid()) setCurrentIndex(idx);
+}
+
+// a drag too: Qt's own would put the cursor on the text cell
+void xDiskDump::mouseMoveEvent(QMouseEvent* ev) {
+	QTableView::mouseMoveEvent(ev);
+	if (!(ev->buttons() & Qt::LeftButton)) return;
+	QModelIndex idx = byteAt(ev->pos());
+	if (idx.isValid() && (idx != currentIndex())) setCurrentIndex(idx);
 }
 
 // the base sets the scroll range and the row header's height, which bounds the painted rows

@@ -42,7 +42,9 @@ class xDiskDump : public QTableView {
 		void layoutColumns();
 		xDiskDumpModel* mod;
 		xDumpText* text;
+		QModelIndex byteAt(const QPoint&);
 		void mousePressEvent(QMouseEvent*) override;
+		void mouseMoveEvent(QMouseEvent*) override;
 		void resizeEvent(QResizeEvent*);
 		void paintEvent(QPaintEvent*);
 };
