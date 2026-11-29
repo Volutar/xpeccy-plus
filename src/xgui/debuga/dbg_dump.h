@@ -89,17 +89,44 @@ class xDumpModel : public xTableModel {
 		bool isSel(int adr) const;
 };
 
-// the text column, a character a cell: the selection and a click find their byte
+// the text column, a character a cell: the selection and a click find their byte. It
+// keeps the caret too: the current byte, filled in the column clicked last, outlined in the other
 class xDumpText : public QItemDelegate {
 	public:
-		xDumpText(QObject* par = nullptr) : QItemDelegate(par) {}
+		xDumpText(QAbstractItemView* view);
 		int charAt(const QRect& cell, int x, int count) const;
+		bool active = false;	// the text column has the filled caret
+		void clicked(QMouseEvent*);	// a click on a cell sets the active column
+		// a byte cell's option: the caret's cell unselected, but for the filled caret; true: outline it
+		bool byteCell(QPainter*, QStyleOptionViewItem*, const QModelIndex&) const;
+		void outline(QPainter*, const QStyleOptionViewItem&, const QModelIndex&) const;
 		QWidget* createEditor(QWidget*, const QStyleOptionViewItem&, const QModelIndex&) const override {return nullptr;}
 	protected:
 		void paint(QPainter*, const QStyleOptionViewItem&, const QModelIndex&) const override;
 	private:
+		QAbstractItemView* view;
 		mutable int cw = 0;		// as last painted
 		mutable int margin = 3;
+};
+
+// the byte a character is in a code page (XCP_*), -1: none
+int dump_char_byte(QChar, int cp);
+// a cell the caret can be on: a byte shown
+bool dump_byte_cell(const QAbstractItemView*, const QModelIndex&);
+
+// the byte cells of a dump, on its delegate B, with the caret
+template <class B> class xDumpByte : public B {
+	public:
+		template <class... A> xDumpByte(const xDumpText* t, A... a) : B(a...), text(t) {}
+	protected:
+		void paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override {
+			QStyleOptionViewItem o(opt);
+			bool box = text->byteCell(pnt, &o, idx);
+			B::paint(pnt, o, idx);
+			if (box) text->outline(pnt, o, idx);
+		}
+	private:
+		const xDumpText* text;
 };
 
 class xDumpTable:public QTableView {
@@ -119,6 +146,7 @@ class xDumpTable:public QTableView {
 		QList<QByteArray> selRows();
 		int shownAdr(int adr);
 		void dropSelection();		// a page view's too, no signal
+		const xDumpText* textDelegate() const {return text;}
 	public slots:
 		void setAdr(int);
 		int getCurrentAdr();
@@ -151,6 +179,7 @@ class xDumpTable:public QTableView {
 		int selTo(int pos, int anc);
 		void focusOutEvent(QFocusEvent*) override;
 		void putCaret(int);
+		bool typeChar(QKeyEvent*);
 		void selSet(int, int);
 		void selClear();
 		void dragTo();

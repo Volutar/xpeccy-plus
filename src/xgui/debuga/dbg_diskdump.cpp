@@ -3,6 +3,7 @@
 #include "../../xcore/xcore.h"
 
 #include <QPainter>
+#include <QStyledItemDelegate>
 
 // dump index is a physical track: (cylinder << 1) | side, the same slot flpNext
 // addresses. how far the head steps is the limit flpStep uses: the drive's,
@@ -17,6 +18,10 @@ xDiskDump::xDiskDump(QWidget*) {
 	rowBytes = 0;			// auto
 	mod = new xDiskDumpModel();
 	setModel(mod);
+	// the text column and the caret as the memory dump has them
+	text = new xDumpText(this);
+	setItemDelegate(new xDumpByte<QStyledItemDelegate>(text, this));	// its cells as the plain delegate draws them
+	setItemDelegateForColumn(DUMP_TEXTCOL, text);
 	dbg_cell_tips(this);
 	setDrive(0);
 }
@@ -117,6 +122,34 @@ void xDiskDump::paintEvent(QPaintEvent* ev) {
 		: QString("No drive %0 on this machine").arg(name));
 }
 
+// the byte cell under a point, a character's for the text; past the track's end its last byte
+QModelIndex xDiskDump::byteAt(const QPoint& pos) {
+	int row = rowAt(pos.y());
+	int col = columnAt(pos.x());
+	if ((row < 0) || (col < 1)) return QModelIndex();
+	int n = mod->rowLen(row);
+	if (n < 1) return QModelIndex();
+	int ofs = (col == DUMP_TEXTCOL) ? text->charAt(visualRect(mod->index(row, DUMP_TEXTCOL)), pos.x(), mod->rowBytes) : (col - 1);
+	return mod->index(row, qMin(ofs, n - 1) + 1);
+}
+
+// a click on a byte or a character puts the cursor on the byte
+void xDiskDump::mousePressEvent(QMouseEvent* ev) {
+	QTableView::mousePressEvent(ev);
+	if ((ev->button() != Qt::LeftButton) && (ev->button() != Qt::RightButton)) return;
+	text->clicked(ev);
+	QModelIndex idx = byteAt(ev->pos());
+	if (idx.isValid()) setCurrentIndex(idx);
+}
+
+// a drag too: Qt's own would put the cursor on the text cell
+void xDiskDump::mouseMoveEvent(QMouseEvent* ev) {
+	QTableView::mouseMoveEvent(ev);
+	if (!(ev->buttons() & Qt::LeftButton)) return;
+	QModelIndex idx = byteAt(ev->pos());
+	if (idx.isValid() && (idx != currentIndex())) setCurrentIndex(idx);
+}
+
 // the base sets the scroll range and the row header's height, which bounds the painted rows
 void xDiskDump::resizeEvent(QResizeEvent* ev) {
 	QTableView::resizeEvent(ev);
@@ -138,6 +171,12 @@ bool xDiskDumpModel::hasDisk() const {
 	if (!conf.zx || !conf.zx->dif) return false;
 	Floppy* flp = conf.zx->dif->flp[drv];
 	return flp && flp->insert;
+}
+
+int xDiskDumpModel::rowLen(int row) const {
+	if (!hasDisk()) return 0;
+	int n = conf.zx->dif->flp[drv]->trklen - row * rowBytes;
+	return (n < rowBytes) ? n : rowBytes;
 }
 
 void xDiskDumpModel::setDrive(int dr) {

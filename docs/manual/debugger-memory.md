@@ -29,6 +29,9 @@ The title of the panel shows the address of the byte under the cursor: **DUMP | 
 The addresses are in the form picked for the Debugger: see
 [Hex or decimal](debugger-code.md#hex-or-decimal).
 
+The cursor is on the same byte in the bytes and in the text: filled in the column clicked
+last, an outline in the other. A click on a character puts the cursor on its byte.
+
 In the text column a byte below 32, and 127, shows as a dot. **Auto** puts as many groups of four
 bytes on a row as the panel is wide enough for.
 
@@ -77,7 +80,11 @@ a label, or a register with a dot in front, as `.HL`. The labels are offered as 
 ```
 
 Double-click a byte, or select it and press Enter, and type the new value: two hex digits.
-Enter writes it. The text column cannot be edited.
+Enter writes it.
+
+Click a character, and what you type goes into the bytes as text, in the code page picked,
+one after another; Backspace goes back a byte. In the text column G is a letter: click a byte
+to use G as Go to address.
 
 The new value goes into the byte the dump shows. RAM is always written. Memory the machine
 itself cannot write is protected: ROM, divMMC's ROM and its page 3 under MAPRAM, and on the

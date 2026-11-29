@@ -7,6 +7,8 @@
 
 #include "../classes.h"
 
+class xDumpText;
+
 class xDiskDumpModel : public xTableModel {
 	public:
 		xDiskDumpModel(QObject* = NULL);
@@ -17,6 +19,7 @@ class xDiskDumpModel : public xTableModel {
 		int rowBytes;			// bytes on one line, a multiple of DUMP_GROUP
 		int codePage;			// XCP_*: the text column's
 		bool hasDisk() const;		// the drive shown holds a disk
+		int rowLen(int row) const;	// the bytes of the track on a row
 	private:
 		int drv;
 		int trk;
@@ -38,6 +41,10 @@ class xDiskDump : public QTableView {
 		int rowBytes;			// what setRowBytes was given
 		void layoutColumns();
 		xDiskDumpModel* mod;
+		xDumpText* text;
+		QModelIndex byteAt(const QPoint&);
+		void mousePressEvent(QMouseEvent*) override;
+		void mouseMoveEvent(QMouseEvent*) override;
 		void resizeEvent(QResizeEvent*);
 		void paintEvent(QPaintEvent*);
 };

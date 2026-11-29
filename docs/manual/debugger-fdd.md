@@ -20,14 +20,14 @@ gaps, the sector headers, the data and the checksums, byte by byte. It is on a t
   at now.
 
 Each row starts with the track, in hex, and the place on the track, in the form picked for
-the Debugger (see [Hex or decimal](debugger-code.md#hex-or-decimal)): `02:#0040`. The byte
-under the head is in bold. Sector headers are in the **ID / Label** color of the
-**Debugger** page of **Options**, sector data in the **Data** color and the checksums in
-the **CRC** color. Rest the mouse on a byte for its place, its value in hex, decimal and
-binary, and the word read from it (see
+the Debugger (see [Hex or decimal](debugger-code.md#hex-or-decimal)): `02:#0040`. The cursor
+shows in the bytes and in the text, as in **DUMP**. The byte under the head is in bold.
+Sector headers are in the **ID / Label** color of the **Debugger** page of **Options**,
+sector data in the **Data** color and the checksums in the **CRC** color. Rest the mouse on
+a byte for its place, its value in hex, decimal and binary, and the word read from it (see
 [Typing a number](debugger-code.md#typing-a-number)). With no disk in the drive the panel
-says so: **No disk in drive A**. The panel cannot be edited; to change a disk's files, use the **Disk Manager** (see
-[Floppy disks](disks.md)).
+says so: **No disk in drive A**. The panel cannot be edited; to change a disk's files, use
+the **Disk Manager** (see [Floppy disks](disks.md)).
 
 Use it to see how a disk is laid out: how many sectors a track has, how long they are, and
 whether a protected disk has a header or a checksum that is wrong on purpose.
