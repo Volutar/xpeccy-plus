@@ -495,29 +495,29 @@ QString board_type_name(int type) {
 
 // a BEEP_* type's tooltip in those lists
 static QString board_type_tip(int type) {
-	static const char* tips[BEEP_ALL] = {"Every machine straight out,\nnothing filtered",
-		"The 48K's ULA pin and small speaker:\nthe highs softened, the bass thin",
-		"A TV's aerial input: highs cut\nfrom 3.2 kHz",
-		"The +2A/+3's mixer: highs cut\nfrom 2.5 kHz, lows below 340 Hz",
-		"The Evo's RC: highs cut from 8.6 kHz",
-		"The Scorpion's coupling capacitor:\nlows cut below 530 Hz",
-		"The ATM's coupling capacitor:\nlows cut below 80 Hz",
-		"A piezo sounder: rings at 4.1 kHz,\nthe bass falls off gently",
-		"For PWM music: its carrier gone,\nthe bass kept"};
+	static const char* tips[BEEP_ALL] = {"Every machine's sound as it is,\nwith no filter",
+		"Like the 48K's small speaker:\nsofter highs, weaker bass",
+		"Like a TV's antenna input:\ncuts highs above 3.2 kHz",
+		"Like the +2A/+3 mixer: cuts highs\nabove 2.5 kHz and lows below 340 Hz",
+		"Like the Evo's RC filter:\ncuts highs above 8.6 kHz",
+		"Like the Scorpion's coupling capacitor:\ncuts lows below 530 Hz",
+		"Like the ATM's coupling capacitor:\ncuts lows below 80 Hz",
+		"Like a piezo sounder: resonates at 4.1 kHz,\nthe bass fades out gradually",
+		"For PWM music: removes the high\ncarrier tone and keeps the bass"};
 	return ((type >= 0) && (type < BEEP_ALL)) ? QObject::tr(tips[type]) : QString();
 }
 
 QList<xBoardPick> board_picks() {
 	QList<xBoardPick> res;
 	res.append({BOARD_MACHINE, QObject::tr("By machine"),
-		QObject::tr("Each machine as its Machine page says:\nits board's own filter, or its own pick"), false});
+		QObject::tr("Each machine uses the filter set on its Machine\npage: as on its real board, or one you pick"), false});
 	for (int t = BEEP_LINE; t < BEEP_ALL; t++)		// No filter and the first type under a line each
 		res.append({t, board_type_name(t), board_type_tip(t), t <= BEEP_LINE + 1});
 	return res;
 }
 
 QList<xCutPick> cut_picks() {
-	return {{QObject::tr("Low cut (DC)"), QObject::tr("Removes the offset the chips sit on")},	// CUT_LOW
+	return {{QObject::tr("Low cut (DC)"), QObject::tr("Removes the constant offset (DC) from the sound")},	// CUT_LOW
 		{QObject::tr("High cut (anti-alias)"), QObject::tr("Removes aliasing; costs a little CPU")}};
 }
 
@@ -550,7 +550,7 @@ static void own_mark_spec(QComboBox* box, int spec, QString (*name)(int), QStrin
 		if (!val.isValid() || (val.toInt() < 0)) continue;		// a line, the first item
 		bool is = (val.toInt() == spec);
 		box->setItemText(i, is ? two_part(name(spec), QObject::tr("Machine spec")) : name(val.toInt()));
-		box->setItemData(i, is ? QObject::tr("As this machine's board was made")
+		box->setItemData(i, is ? QObject::tr("As on this machine's real board")
 			: tip ? tip(val.toInt()) : QString(), Qt::ToolTipRole);
 	}
 }
@@ -561,7 +561,7 @@ static bool snd_owns_grp(const xSndPicks& p, int grp) {
 }
 
 // the first item's tooltip in a machine's lists
-static const char* const ownGlobalTip = QT_TR_NOOP("What the Sound page picks; By machine there:\nas this machine's board was made");
+static const char* const ownGlobalTip = QT_TR_NOOP("The Sound page's setting. By machine\nthere: as on this machine's real board");
 
 // By machine in those menus, with the running machine's board: "By machine (TV (RF))"
 QString board_machine_note() {
@@ -588,7 +588,7 @@ static void snd_first_item(QComboBox* box, bool own, const QString& tip) {
 }
 
 static void lay_fill_box(QComboBox* box, bool own) {
-	snd_first_item(box, own, QObject::tr("Each machine as its PSG sheet says: as\nits board was made, or its own pick"));
+	snd_first_item(box, own, QObject::tr("Each machine uses the order set on its PSG\nsheet: as on its real board, or one you pick"));
 	box->insertSeparator(1);
 	for (int lay = AY_MONO; lay <= AY_CBA; lay++)
 		box->addItem(psg_lay_name(lay), lay);
@@ -621,12 +621,12 @@ static void two_part_box(QComboBox* box, bool narrow) {
 void SetupWin::makeSoundGroup() {
 	cbPsgLay = new QComboBox;
 	lay_fill_box(cbPsgLay, false);
-	cbPsgLay->setToolTip(tr("The PSG's voices from left to right on every\nmachine without its own pick (its PSG sheet);\nthe Next keeps what its software set"));
+	cbPsgLay->setToolTip(tr("Where the PSG's three channels sit, left to right.\nUsed by machines without their own setting\n(PSG sheet). The Next uses what its software sets"));
 	sldSep = sep_slider(&labSep);
-	sldSep->setToolTip(tr("100% the sides kept apart, 0% mono;\nthe PSG, the General Sound and the Next"));
+	sldSep->setToolTip(tr("Stereo width: 100% is full stereo, 0% is mono.\nFor the PSG, the General Sound and the Next"));
 	cbBoard = new QComboBox;
 	board_fill_box(cbBoard, false);
-	cbBoard->setToolTip(tr("For every machine without its own pick\n(its Machine page). A type picked: all the\nsound through it. By machine: each board's\nown, the beeper and on some boards the PSG"));
+	cbBoard->setToolTip(tr("The filter all sound goes through, on machines\nwithout their own setting (Machine page).\nBy machine: each board's own filter, on the\nbeeper and, on some boards, the PSG"));
 	cbPsgLay->setObjectName("sndLayBox");		// for the control port
 	sldSep->setObjectName("sndSepSlider");
 	cbBoard->setObjectName("sndBoardBox");
@@ -689,7 +689,7 @@ void SetupWin::makeSoundGroup() {
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::sndOwnShow);
 	// over the groups, the page's own switch: off, nothing is worked out, and the rest greys
 	chkSndOn = new QCheckBox(tr("Emulate sound"));
-	QLabel* hint = new QLabel(tr("Off: silence, its CPU time saved"));
+	QLabel* hint = new QLabel(tr("Off: no sound, and less CPU time is used"));
 	QFont fnt = hint->font();
 	fnt.setItalic(true);
 	hint->setFont(fnt);
@@ -793,7 +793,7 @@ void SetupWin::sndResetOwn(int grp) {
 	for (const QString& tip : sndOwnTips[grp]) lines << tip.toHtmlEscaped();
 	QString msg = (board ? tr("Reset the board filter of all machines to <b>%0</b> now?")
 		: tr("Reset the PSG stereo of all machines to <b>%0</b> now?")).arg(val.toHtmlEscaped())
-		+ "<br>" + tr("Their own go, and Cancel in Options will not bring them back:")
+		+ "<br>" + tr("This replaces the setting of these machines, and Cancel in Options will not undo it:")
 		+ "<br><br>" + lines.join("<br>");
 	if (!areSure(msg.toUtf8().constData())) return;
 	if (board) conf.snd.all.board = getRFIData(cbBoard);
@@ -995,7 +995,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	// the notice is the window's, for every machine: one place for it
 	QWidget* snowRow[] = {ui.cbSnow, ui.nam_cbSnow, ui.lab_cbSnow};
 	for (QWidget* w : snowRow)
-		w->setToolTip("The notice when a game snows:\nOptions > Appearance > Configure indicators");
+		w->setToolTip("The snow notice is set in\nOptions > Appearance > Configure indicators");
 
 	rseditor = new xRomsetEditor(this);
 	rseditor->setModal(true);
@@ -1031,9 +1031,8 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		QString key = QString::fromStdString(it->first);
 		ui.ssfbox->addItem((key == "hobeta") ? QString("Hobeta") : key.toUpper(), key);
 	}
-	cbShotSrc = src_box(tr("RAW frame: the machine's picture, no shader\nScreen: the picture as the window shows it, shader and all"));
-	cbShotScale = scale_box(SHOT_SCALE_MAX, tr("x1: a pixel for each dot of the machine;\n"
-		"a hi-res mode keeps all its dots, lines doubled"));
+	cbShotSrc = src_box(tr("RAW frame: the machine's picture, without the shader\nScreen: the picture as the window shows it, with the shader"));
+	cbShotScale = scale_box(SHOT_SCALE_MAX, tr("x1: one screen pixel per machine pixel.\nHi-res modes keep every pixel; lines are doubled"));
 	ui.horizontalLayout_3->insertWidget(0, cbShotSrc);
 	ui.horizontalLayout_3->insertWidget(1, cbShotScale);
 	labShotSize = new QLabel;
@@ -1049,9 +1048,9 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	connect(ui.cbFullscreen, &QCheckBox::toggled, this, &SetupWin::showShotSize);
 	// Keep ratio and Integer scale in one list: a stretched picture has no scale to keep whole
 	static const struct {int fit; const char* name; const char* tip;} fits[] = {
-		{FIT_STRETCH, QT_TR_NOOP("Stretch"), QT_TR_NOOP("Fills the room, the shape changes")},
+		{FIT_STRETCH, QT_TR_NOOP("Stretch"), QT_TR_NOOP("Fills the window; the proportions change")},
 		{FIT_KEEP, QT_TR_NOOP("Keep ratio"), QT_TR_NOOP("Keeps the shape")},
-		{FIT_INT, QT_TR_NOOP("Integer scale"), QT_TR_NOOP("Whole pixels per dot, as many as fit")},
+		{FIT_INT, QT_TR_NOOP("Integer scale"), QT_TR_NOOP("The largest whole-number scale that fits")},
 	};
 	for (auto& f : fits) {
 		ui.cbFit->addItem(tr(f.name), f.fit);
@@ -1751,7 +1750,7 @@ void SetupWin::fillPages() {
 #if !defined(__WIN32) && !defined(__APPLE__)
 	// the swaps are the tick here, and only a GL context made with them waiting has them
 	ui.cbVSync->setEnabled(conf.vid.gl);
-	ui.cbVSync->setToolTip(conf.vid.gl ? "No tearing, steady motion; takes a restart" : "Needs OpenGL");
+	ui.cbVSync->setToolTip(conf.vid.gl ? "No tearing, smooth motion. Restart the emulator to apply" : "Needs OpenGL");
 #endif
 	setRFIndex(ui.cbScale, conf.vid.scale, 1);	// x2 if the file says something odd
 	ui.sldNoflic->setValue(noflic); chaflc();
@@ -1760,8 +1759,8 @@ void SetupWin::fillPages() {
 	// the Next's frames cost too much to run more of them than the machine needs
 	bool next = (conf.zx->hw->id == HW_ZXNEXT);
 	ui.cbNoflicAhead->setEnabled(!next);
-	ui.cbNoflicAhead->setToolTip(next ? tr("Not on the ZX Spectrum Next: its frames cost too much to run ahead")
-		: tr("Adaptive modes: frames run ahead to catch a flicker as it starts"));
+	ui.cbNoflicAhead->setToolTip(next ? tr("Not on the ZX Spectrum Next: running its frames ahead is too slow")
+		: tr("Adaptive modes: run frames ahead to detect flicker as soon as it begins"));
 	ui.sbNoflicGamma->setValue(noflicGamma);
 	ui.grayscale->setChecked(greyScale);
 //	ui.cbScanlines->setChecked(scanlines);
@@ -4177,7 +4176,7 @@ void SetupWin::palstore() {
 
 void SetupWin::palRestore() {
 	QString nam = getRFSData(ui.cbPalPreset);
-	if (nam.isEmpty() || !areSure("Drop your changes to this palette and take it as it ships?")) return;
+	if (nam.isEmpty() || !areSure("Undo your changes to this palette and restore the original?")) return;
 	palPending.remove(nam);
 	QFile::remove(palette_own_file(nam));
 	if (nam == QString::fromStdString(conf.palette)) {
@@ -4736,11 +4735,11 @@ static int* fill_val(int i) {
 // fixed. Every move goes to conf and the window at once, so it can be judged.
 void SetupWin::makeFillPopup() {
 	static const xSliderRow rows[5] = {
-		{nullptr, "Blur", "How soft the fill is, up to a wide glow. Off: Stretched Edges carries the edge dots out sharp, through the shader", SFILL_BLUR_MIN, SFILL_BLUR_MAX, 1, 1, SFILL_BLUR_DEF},
+		{nullptr, "Blur", "How soft the fill is, up to a wide glow. Off: Stretched Edges repeats the edge pixels sharply, through the shader", SFILL_BLUR_MIN, SFILL_BLUR_MAX, 1, 1, SFILL_BLUR_DEF},
 		{nullptr, "Brightness", "How bright the fill is beside the picture", SFILL_DIM_MIN, 100, 5, 10, SFILL_DIM_DEF},
-		{nullptr, "Fade", "How much darker it gets towards the screen's edge", 0, 100, 5, 10, SFILL_FADE_DEF},
-		{nullptr, "Edge", "How gently the picture runs into the fill", 0, SFILL_EDGE_MAX, 1, 4, SFILL_EDGE_DEF},
-		{nullptr, "Stretch", "Mirror: the reflection drawn out towards the screen's edge", 0, 100, 5, 10, SFILL_STRETCH_DEF},
+		{nullptr, "Fade", "How much darker it gets toward the screen's edge", 0, 100, 5, 10, SFILL_FADE_DEF},
+		{nullptr, "Edge", "How softly the picture's edge blends into the fill", 0, SFILL_EDGE_MAX, 1, 4, SFILL_EDGE_DEF},
+		{nullptr, "Stretch", "Mirror: how far the reflected picture stretches toward the screen's edge", 0, 100, 5, 10, SFILL_STRETCH_DEF},
 	};
 	fillPop = new QFrame(this, Qt::Popup);
 	fillPop->setFrameShape(QFrame::StyledPanel);
@@ -4980,7 +4979,7 @@ void SetupWin::showShotSize() {
 		vCoord sze = vid_crop_size(vid, ui.bszsld->value());
 		QSize pic(nob ? vid->scrn.x : sze.x, nob ? vid->scrn.y : sze.y);
 		out = pic * getRFIData(cbShotScale);
-		labShotSize->setToolTip(tr("A hi-res picture comes out twice as big,\nwith all its dots"));
+		labShotSize->setToolTip(tr("A hi-res picture comes out twice as big,\nwith all its pixels"));
 	} else {
 		// as MainWin::grabPicture() reads it
 		vidFit f = pageFit();

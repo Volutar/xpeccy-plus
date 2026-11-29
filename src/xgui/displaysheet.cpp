@@ -58,9 +58,9 @@ xDisplaySheet::xDisplaySheet(QWidget* parent) : QDialog(parent) {
 	btnAll->setCheckable(true);
 	btnAll->setToolTip(tr("The finer knobs too"));
 	btnDef = new QPushButton(tr("Defaults"));
-	btnDef->setToolTip(tr("Every knob back to where this look has it"));
+	btnDef->setToolTip(tr("Resets every knob to this look's values"));
 	btnSave = new QPushButton(tr("Save as preset..."));
-	btnSave->setToolTip(tr("A look of your own in the Display list"));
+	btnSave->setToolTip(tr("Saves your settings as a new look in the Display list"));
 	btnDel = new QPushButton(tr("Delete preset"));
 	QPushButton* btnClose = new QPushButton(tr("Close"));
 	btnAll->setObjectName("dispAll");
@@ -71,7 +71,7 @@ xDisplaySheet::xDisplaySheet(QWidget* parent) : QDialog(parent) {
 	foreach(QPushButton* btn, QList<QPushButton*>() << btnAll << btnDef << btnSave << btnDel << btnClose)
 		btn->setAutoDefault(false);
 	gpuLab = new QLabel;
-	gpuLab->setToolTip(tr("What this look takes of the graphics card, a frame, and of the time between two refreshes of the display"));
+	gpuLab->setToolTip(tr("GPU time this look takes per frame, and its share of the time between two display refreshes"));
 	QFont fnt = gpuLab->font();
 	fnt.setItalic(true);
 	gpuLab->setFont(fnt);

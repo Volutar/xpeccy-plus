@@ -598,7 +598,7 @@ bool xshd_parse(const QString& path, xShdPreset& out, QString* err) {
 		}
 		if (lin.startsWith("vertex:") || lin.startsWith("fragment:")) {
 			if (out.passes.isEmpty()) {
-				note(n, "a stage before the first pass");
+				note(n, "a vertex: or fragment: line before the first pass");
 				mode = TOP;
 				continue;
 			}
@@ -618,7 +618,7 @@ bool xshd_parse(const QString& path, xShdPreset& out, QString* err) {
 					xShdTexture tx;
 					tx.line = n + 1;
 					if (textureLine(lin, tx)) out.textures << tx;
-					else note(n, "a texture line not understood");
+					else note(n, "a texture line that cannot be read");
 				} else {
 					headLine(lin, n, out, head);
 				}

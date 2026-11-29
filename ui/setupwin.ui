@@ -1390,7 +1390,7 @@ none - nothing comes back (+2A, +3)</string>
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>Fullscreen, a maximized or resized window: the picture's shape</string>
+                  <string>How the picture fits in fullscreen or in a maximized or resized window</string>
                  </property>
                 </widget>
                </item>
@@ -1416,7 +1416,7 @@ none - nothing comes back (+2A, +3)</string>
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>What fills the room beside a fitted picture</string>
+                  <string>What fills the space beside the picture</string>
                  </property>
                 </widget>
                </item>
@@ -1519,7 +1519,7 @@ none - nothing comes back (+2A, +3)</string>
                  <item>
                   <widget class="QToolButton" name="tbPalRestore">
                    <property name="toolTip">
-                    <string>Drop your changes and take the palette as it ships</string>
+                    <string>Undo your changes and restore the original palette</string>
                    </property>
                    <property name="text">
                     <string>...</string>
@@ -1674,7 +1674,8 @@ Integer scaling, so every pixel is the same size</string>
                     <item>
                      <widget class="QCheckBox" name="cbVSync">
                       <property name="toolTip">
-                       <string>No tearing; a machine near the screen's rate runs at it</string>
+                       <string>No tearing. If the machine's frame rate is close
+to your display's, it runs at the display's rate</string>
                       </property>
                       <property name="text">
                        <string>VSync</string>
@@ -1691,7 +1692,7 @@ Integer scaling, so every pixel is the same size</string>
                     <item>
                      <widget class="QCheckBox" name="cbFrameSkip">
                       <property name="toolTip">
-                       <string>A computer too slow for the machine leaves a frame undrawn now and then, and the machine keeps its speed</string>
+                       <string>If your computer is too slow, a frame is skipped now and then so the machine keeps its speed</string>
                       </property>
                       <property name="text">
                        <string>Frame skip</string>
@@ -1740,7 +1741,7 @@ Integer scaling, so every pixel is the same size</string>
                 <item row="0" column="0">
                  <widget class="QLabel" name="label_12">
                   <property name="toolTip">
-                   <string>How much of the frames before is left in the picture</string>
+                   <string>How much of the previous frames stays visible in the picture</string>
                   </property>
                   <property name="text">
                    <string>Intensity</string>
@@ -1762,7 +1763,7 @@ Integer scaling, so every pixel is the same size</string>
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>How much of the frames before is left in the picture</string>
+                   <string>How much of the previous frames stays visible in the picture</string>
                   </property>
                   <property name="maximum">
                    <number>50</number>
@@ -1811,8 +1812,8 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QLabel" name="antiflickerGammaLabel">
                     <property name="toolTip">
-                     <string>Gamma the frames are blended with. Typical: 1.8-2.4
-(2.2 is close to a CRT, 1.0 blends linearly)</string>
+                     <string>Gamma used to blend the frames. Typical: 1.8-2.4
+(2.2 is close to a CRT, 1.0 is a plain average)</string>
                     </property>
                     <property name="text">
                      <string>Gamma</string>
@@ -1822,8 +1823,8 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QDoubleSpinBox" name="sbNoflicGamma">
                     <property name="toolTip">
-                     <string>Gamma the frames are blended with. Typical: 1.8-2.4
-(2.2 is close to a CRT, 1.0 blends linearly)</string>
+                     <string>Gamma used to blend the frames. Typical: 1.8-2.4
+(2.2 is close to a CRT, 1.0 is a plain average)</string>
                     </property>
                     <property name="decimals">
                      <number>2</number>
@@ -1891,7 +1892,7 @@ Integer scaling, so every pixel is the same size</string>
                    <item>
                     <widget class="QCheckBox" name="cbNoflicAhead">
                      <property name="toolTip">
-                      <string>Adaptive modes: frames run ahead to catch a flicker as it starts</string>
+                      <string>Adaptive modes: run frames ahead to detect flicker as soon as it begins</string>
                      </property>
                      <property name="text">
                       <string>Look ahead</string>
@@ -1939,7 +1940,7 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QComboBox" name="ssfbox">
                     <property name="toolTip">
-                     <string>File format screenshots are saved in</string>
+                     <string>The file format of screenshots</string>
                     </property>
                    </widget>
                   </item>
@@ -2015,7 +2016,7 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QSpinBox" name="sintbox">
                     <property name="toolTip">
-                     <string>Frames between the screenshots of a combo</string>
+                     <string>Frames between the screenshots taken by one key press</string>
                     </property>
                    </widget>
                   </item>
@@ -2209,8 +2210,9 @@ Less is more responsive; too little and the sound clicks</string>
                 <item>
                  <widget class="QCheckBox" name="chkSndLatAuto">
                   <property name="toolTip">
-                   <string>Find the latency by itself: raise it when the buffer runs
-thin, lower it again after a long clean spell</string>
+                   <string>Adjusts the latency by itself: raises it when
+the buffer runs low, lowers it again after
+a long time without clicks</string>
                   </property>
                   <property name="text">
                    <string>Auto adjust</string>
