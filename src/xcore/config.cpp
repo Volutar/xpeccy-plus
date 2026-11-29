@@ -381,7 +381,7 @@ void saveConfig() {
 	fprintf(cfile, "bezel.depth = %i\n", conf.vid.bezelDepth);
 	fprintf(cfile, "bezel.ring = %i\n", conf.vid.bezelRing);
 	fprintf(cfile, "bezel.glass = %i\n", conf.vid.bezelGlass);
-	fprintf(cfile, "bezel.slope = %i\n", conf.vid.bezelSlope);
+	fprintf(cfile, "bezel.slope.corner = %i\n", conf.vid.bezelSlope);
 	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
 	fprintf(cfile, "bezel.zoom = %i\n", conf.vid.bezelZoom);
@@ -398,6 +398,7 @@ void saveConfig() {
 	fprintf(cfile, "statusbar = %s\n", YESNO(conf.win.statusbar));
 	fprintf(cfile, "ontop = %s\n", YESNO(conf.win.onTop));
 	fprintf(cfile, "pointer.hide = %s\n", YESNO(conf.win.ptrHide));
+	if (conf.win.optPlaced) fprintf(cfile, "options.window = %i:%i\n", conf.win.optPos.x(), conf.win.optPos.y());
 	fprintf(cfile, "lowlatency = %s\n", YESNO(conf.vid.lowLatency));
 	fprintf(cfile, "vsync = %s\n", YESNO(conf.vid.vsync));
 	fprintf(cfile, "frameskip = %s\n", YESNO(conf.vid.frameSkip));
@@ -605,6 +606,10 @@ void saveConfig() {
 		lst << ov.second.first;
 		if (!ov.second.second.isEmpty()) lst << ov.second.second;
 		fprintf(cfile, "%s = %s\n", cut->name, QKeySequence::listToString(lst).toUtf8().data());
+	}
+	for (auto& ms : hks.mouse) {
+		xShortcut* cut = find_shortcut_id(ms.first);
+		if (cut) fprintf(cfile, "%s.mouse = %s\n", cut->name, mouse_gesture_text(ms.second, true).toUtf8().data());
 	}
 
 	xm_save_media(cfile);
@@ -1032,6 +1037,7 @@ void loadConfig() {
 	conf.win.tbLocked = 1;
 	conf.win.onTop = 0;
 	conf.win.ptrHide = 1;
+	conf.win.optPlaced = false;
 	conf.dbg.numfmt = CPU_NUM_HASH;
 	conf.dbg.hexfmt = CPU_NUM_HASH;
 	conf.dbg.dbsize = 8;
@@ -1417,7 +1423,8 @@ void loadConfig() {
 						bezelGlassRead = true;
 					}
 					if (pnam=="bezel.open") bezelOpenOld = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
-					if (pnam=="bezel.slope") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
+					// (the old bezel.slope, a radius of its own, is not read)
+					if (pnam=="bezel.slope.corner") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom") conf.vid.bezelZoom = getRanged(arg.s, 0, 100);
@@ -1430,6 +1437,13 @@ void loadConfig() {
 					if (pnam=="statusbar") conf.win.statusbar = arg.b;
 					if (pnam=="ontop") conf.win.onTop = arg.b;
 					if (pnam=="pointer.hide") conf.win.ptrHide = (pval != "never") && arg.b;	// once never/fullscreen/always
+					if (pnam=="options.window") {
+						vect = splitstr(pval, ":");
+						if (vect.size() > 1) {
+							conf.win.optPos = QPoint(atoi(vect[0].c_str()), atoi(vect[1].c_str()));
+							conf.win.optPlaced = true;
+						}
+					}
 					if (pnam=="lowlatency") conf.vid.lowLatency = arg.b;
 					if (pnam=="vsync") conf.vid.vsync = arg.b;
 					if (pnam=="frameskip") conf.vid.frameSkip = arg.b;

@@ -233,17 +233,15 @@ const char* aroundDrawBody() {
 		"        vec3 sl = base * (1.0 + u_reflect * (2.0 * spread + 0.8 * mean))\n"
 		"            + u_reflect * crease * direct * (0.55 - 0.35 * along + 0.35 * lip)\n"
 		"            + u_reflect * 0.10 * spread;\n"
-		// The edge the slope starts at is round: over u_edge the slope turns into the
-		// face, and the turn catches light - the room's where it faces the top left
-		// (the right and the bottom edge), the picture's all round; where it faces
-		// away from the room's light it is in shadow
+		// The round edge into the face, over u_edge: lit from the top left, in shadow away from
+		// it; it faces the viewer, so the picture only lights its plastic, not mirrored in it
 		"        if (u_edge > 0.0) {\n"
 		"            float turn = smoothstep(-u_edge, 0.0, dOut);\n"
 		"            vec2 inward = -sg * way;\n"
 		"            float lit = dot(inward, vec2(-0.7071, 0.7071));\n"
 		"            float crest = 4.0 * turn * (1.0 - turn);\n"
 		"            vec3 over = mix(sl, col, turn);\n"
-		"            over += crest * crest * (max(lit, 0.0) * (0.03 + 0.3 * col) + u_reflect * 0.3 * spread);\n"
+		"            over += crest * crest * (max(lit, 0.0) * (0.03 + 0.3 * col) + u_reflect * 0.6 * (1.0 - turn) * spread * over);\n"
 		"            over *= 1.0 - 0.45 * crest * max(-lit, 0.0);\n"
 		"            sl = over;\n"
 		"        }\n"

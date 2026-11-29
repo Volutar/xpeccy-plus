@@ -1130,6 +1130,9 @@ bool place_window(QWidget* w, const QRect& saved, int flags) {
 		const QPoint mid = home->frameGeometry().center();
 		frame.moveCenter(((home != w) && scr->geometry().contains(mid)) ? mid : avail.center());
 		frame.moveTopLeft(fit_frame(frame, avail));
+	} else if (flags & PW_FIT) {
+		if (QScreen* scr = QGuiApplication::screenAt(frame.center()))
+			frame.moveTopLeft(fit_frame(frame, scr->availableGeometry()));
 	}
 	if (flags & PW_CLIENT) {
 		w->setGeometry(QRect(frame.topLeft() + lead, size));

@@ -6,8 +6,9 @@
 ```{index} see: preferences; Options
 ```
 
-**Tools > Options...** opens the settings. The pages are listed on the left, and each one
-has a page of its own here, in the same order.
+**Tools > Options...** opens the settings, where the window was last closed (the first time,
+over the main window). The pages are listed on the left, and each one has a page of its own
+here, in the same order.
 
 {icon}`ok-apply` **OK** applies the changes and closes the window, **Apply** applies them
 and keeps it open, {icon}`cancel` **Cancel** discards them. Hold the mouse over a setting to

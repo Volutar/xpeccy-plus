@@ -45,6 +45,8 @@ class SetupWin : public QDialog {
 	public slots:
 		void start();
 		void startHotkeys();
+	protected:
+		void moveEvent(QMoveEvent*) override;
 	private:
 		bool inBench = false;		// benchApply(): no files written, the sound output left alone
 		struct {			// the machine's page as filled: applyMachine() sets only what moved

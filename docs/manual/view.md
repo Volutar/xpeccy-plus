@@ -67,7 +67,8 @@ grays out the sizes smaller than the machine shows.
 ```{index} Fullscreen, Keep Aspect Ratio, aspect ratio, Integer Scale, Fit
 ```
 
-**View > Fullscreen** fills the whole screen with the picture. In fullscreen the
+**View > Fullscreen** fills the whole screen with the picture; a double click on the
+picture does the same, and back (see [Mouse](hotkeys.md#mouse)). In fullscreen the
 picture is fitted to the screen rather than kept to whole pixels, unless
 **View > Integer Scale** is ticked. How to reach the menu from there is in
 [Fullscreen](main-window.md#fullscreen).

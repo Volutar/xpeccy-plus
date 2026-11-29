@@ -146,6 +146,9 @@ before that point is upstream's history and is not repeated here.
   the paused machine on any machine, with its border and FLASH, until a key or a click. The
   machine goes on as it was.
 
+- **A double click on the picture toggles fullscreen**; Options > Hotkeys has a Mouse column
+  for clicks and the wheel. *(requested by Volutar)*
+
 ### Changed
 
 - **Plainer wording**: tooltips, notes in Options and messages say in plain words what a
@@ -233,6 +236,8 @@ before that point is upstream's history and is not repeated here.
 - **The Debugger's DUMP and FDD show the cursor in the text column too**, on the same byte
   as in the hex. Typing in the DUMP's text column writes the bytes as text, in the code page
   picked. *(reported by Liniya)*
+- **Options opens where it was closed**, in this run and the next; the first time over the
+  main window. *(requested by Volutar)*
 
 ### Removed
 
