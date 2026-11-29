@@ -224,7 +224,8 @@ const char* aroundDrawBody() {
 		// away from the room's light it is in shadow
 		"        if (u_edge > 0.0) {\n"
 		"            float turn = smoothstep(-u_edge, 0.0, dOut);\n"
-		"            vec2 inward = -sg * sqrt(vec2(sideFace, 1.0 - sideFace));\n"
+		// (sideFace may come out a hair past 1: no root of what is under 0)
+		"            vec2 inward = -sg * sqrt(clamp(vec2(sideFace, 1.0 - sideFace), 0.0, 1.0));\n"
 		"            float lit = dot(inward, vec2(-0.7071, 0.7071));\n"
 		"            float crest = 4.0 * turn * (1.0 - turn);\n"
 		"            vec3 over = mix(sl, col, turn);\n"
