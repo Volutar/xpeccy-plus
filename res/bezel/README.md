@@ -6,9 +6,9 @@ own shader draws; the cabinet's face is drawn from a skin, at the window's pixel
 sharp at any size.
 
 - `frame.json` - Frame: the slope and a narrow dark frame round it, nothing else.
-- `frame-theme.json` - Frame (theme): the same in the window's own color, of the style
+- `frame-theme.json` - Themed Frame: the same in the window's own color, of the style
   chosen in Options > Appearance.
-- `dark.json`, `light.json` - Dark and Beige: a cabinet of no make with a dark insert round
+- `dark.json`, `light.json` - Dark Monitor and Beige Monitor: a cabinet of no make with a dark insert round
   the screen, the Xpeccy+ name plate, a speaker grille and a power lamp.
 
 A file of the same name in `bezels/` of the configuration folder is read in place of the
@@ -23,7 +23,7 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 
 ```
 {
-	"title": "Dark",
+	"title": "Dark Monitor",
 	"ring": 0.8,
 	"slope": {"color": "#121212", "top": 0.5, "side": 1.0, "bottom": 2.0},
 	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17,

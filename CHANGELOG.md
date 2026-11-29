@@ -12,11 +12,11 @@ before that point is upstream's history and is not repeated here.
 ### Added
 
 - **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and Options >
-  Video. Frame is a slope round the screen with the picture's reflection in it, Frame
-  (theme) the same in the window's own color; Dark and Beige add a cabinet. Settings... sets its depth, corners, reflection and zoom while you
-  look. It follows a curved screen. With Fill inside the cabinet is as wide
-  as the window and the side fill goes inside its glass. Cabinets of your own:
-  `res/bezel/README.md`.
+  Video. Frame is a slope round the screen with the picture's reflection in it, Themed
+  Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
+  Settings... sets its depth, corners, reflection and zoom while you look. It follows a
+  curved screen. With Fill inside the cabinet is as wide as the window and the side fill
+  goes inside its glass. Cabinets of your own: `res/bezel/README.md`.
 
 - **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module.
   Options > Machine, ZiFi: ESP-01 (emulated) fits the module the ZX Spectrum Next has, on
