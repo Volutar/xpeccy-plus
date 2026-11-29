@@ -144,7 +144,7 @@ the drives and on the disks. In the picture drive A holds Fire 'n Ice (n-Discove
   **SecLen** (length in sectors), **Trk** and **Sec** (where the file begins). A +3DOS disk
   has columns of its own (see below); any other disk shows no catalog. A +3 disk that starts
   its own loader and has no +3DOS directory, as copy-protected games are made, says so in the
-  line at the bottom: **+3 boot disk with no +3DOS catalog: start it from the Loader**.
+  line at the bottom: **+3 boot disk, no +3DOS catalog: it starts from the Loader**.
 - **The line at the bottom** - the disk's label, how many files and deleted files it has,
   free sectors, and **modified** when it has unsaved changes. While the drive's motor runs,
   **Head on track** shows where the head is, and the file under it is shown in bold.

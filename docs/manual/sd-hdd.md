@@ -96,10 +96,10 @@ written back is in [A folder as a disk](folder-as-disk.md) of Under the Hood.
   [Refresh](#refresh)).
 - The disk is made big enough for the folder, from 512 MB up to 32 GB. A folder that takes
   writes gets as much free room again as its files take, and 256 MB more. A larger folder
-  is not opened, and the message **folder is too big for a disk** says so.
+  is not opened, and the message **folder too big for a disk** says so.
 - These are left out: files of 4 GB and over, folders more than 16 levels deep, entries
   past 65536 in one folder, and anything past 200000 entries in all. The message
-  **folder: some files do not fit** says when something was left out.
+  **folder: not all of it fits** says when something was left out.
 - A link to a folder (a junction on Windows) is followed once: one that leads back into
   the folder, or to a place already shown, is left out. A Windows shortcut (`.lnk`) is a
   file like any other; files your system hides are left out.
