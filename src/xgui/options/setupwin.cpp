@@ -1598,11 +1598,12 @@ static void fullscreenTip(QCheckBox* box) {
 void SetupWin::start() {
 	fillPages();
 	bool shown = isVisible();
+	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
 	show();
 	if (shown) return;
 	// (its size is its own: the pages make it)
-	if (conf.win.optPos != QPoint(-1, -1)) {
-		place_window(this, QRect(conf.win.optPos, size()), PW_CLIENT | PW_KEEPSIZE);
+	if (was != QPoint(-1, -1)) {
+		place_window(this, QRect(was, size()), PW_CLIENT | PW_KEEPSIZE);
 	} else {
 		center_over(this, parentWidget() ? parentWidget()->window() : nullptr);
 	}
