@@ -78,8 +78,11 @@ The {icon}`settings` button beside the list, and **View > Display > Bezel >
 Settings...**, open its settings; the window shows every move at once.
 
 - **Depth** - how deep the screen sits behind the cabinet's face: the slope's width;
-- **Glass corners**, **Slope corners** - how round the slope is by the glass and at its
-  outer edge; with both small its sides meet in a sharp line, as on later monitors;
+- **Black rim** - how wide the black rim between the picture and the slope is; at 0
+  there is none and the slope starts at the picture;
+- **Glass corners**, **Slope corners** - how round the glass's corners and the slope's
+  outer ones are; with both small the slope's sides meet in a sharp line, as on later
+  monitors. The picture's corners are cut round with the glass's, whatever the look;
 - **Cabinet corners** - how round the cabinet's own corners are;
 - **Reflection** - how much of the picture's light the cabinet shows;
 - **Zoom** - closer to the screen: the cabinet runs past the window's edges, up to the
