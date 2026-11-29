@@ -207,7 +207,7 @@ void xCheatWin::pokeByHand() {
 		return;
 	}
 	if (res != POK_FITS) {
-		note(QString("No RAM at %0 (#%1): nothing poked.").arg(adr).arg(adr, 4, 16, QChar('0')).toUpper());
+		note(QString("No RAM at %0 (#%1): nothing was poked.").arg(adr).arg(adr, 4, 16, QChar('0')).toUpper());
 		return;
 	}
 	note(QString());
@@ -239,7 +239,7 @@ bool xCheatWin::openFile(const QString& path) {
 
 bool xCheatWin::askValue(int idx, const QString& name) {
 	bool ok;
-	QString txt = QInputDialog::getText(this, "Cheats", QString("%0: the value to poke (0-255, #hex)").arg(name),
+	QString txt = QInputDialog::getText(this, "Cheats", QString("%0: the value to POKE (0-255, #hex)").arg(name),
 		QLineEdit::Normal, QString(), &ok);
 	if (!ok) return false;
 	int v = str_num(txt, &ok);

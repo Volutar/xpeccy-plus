@@ -2341,7 +2341,7 @@ void DebugWin::fillMem() {
 					if (effective.abs >= 0) source = "Layer 2 over bank 5/7";
 					else if ((page < 0xe0) && (page >= next_ram_pages(comp))) source = "no chip (1 MB board): a read returns what is on the bus";
 					else if ((page >= 0xe0) && (i >= 2)) source = "no memory: a read returns the last SRAM byte read";
-					else source = "nothing (floating bus)";
+					else source = "no memory: a read returns the floating bus";
 					break;
 			}
 			tip.append(QString("\nMMU #%0, CPU sees %1").arg(gethexbyte(page), source));

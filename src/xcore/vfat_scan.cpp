@@ -393,7 +393,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	}
 	if (drop.told) vfsSlow(path, false);
 	QStringList why;
-	if (drop.count) why << QString("everything past %0 entries").arg(VFS_MAXNODES);
+	if (drop.count) why << QString("everything after %0 entries").arg(VFS_MAXNODES);
 	if (drop.deep) why << QString("%0 folders deeper than %1").arg(drop.deep).arg(VFS_MAXDEPTH);
 	if (drop.full) why << QString("%0 names exceed the limit of %1 per folder").arg(drop.full).arg(VF_MAXDENTS);
 	if (drop.big) why << QString("%0 files of 4G and over").arg(drop.big);

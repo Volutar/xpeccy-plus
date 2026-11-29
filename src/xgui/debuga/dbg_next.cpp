@@ -425,7 +425,7 @@ void xNxRegsPage::draw(Computer* comp) {
 	}
 
 	g = "Copper";
-	static const char* const copModes[4] = {"stopped", "from 0, loops", "from where it stopped, loops", "from 0, again at each frame"};
+	static const char* const copModes[4] = {"stopped", "from 0, loops", "resumes where it stopped, and loops", "from 0, restarting each frame"};
 	list->put(g, "62", {"62", "Copper control", hx(nr[0x62]), copModes[nr[0x62] >> 6]});
 	list->put(g, "pc", {"", "Copper PC", hx3(N.copPc), ""});
 	list->put(g, "61", {"61/62", "Write address", hx3(N.coppAdr), QString("instruction %0, %1 byte").arg(hx3(N.coppAdr >> 1)).arg((N.coppAdr & 1) ? "low" : "high")});
