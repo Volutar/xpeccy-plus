@@ -1711,7 +1711,7 @@ void loadConfig() {
 	// A config from before the rim was a setting has no bezel.ring, and its bezel.open
 	// is the radius of the opening: the glass's is the rim less
 	if ((conf.vid.bezelRing < 0) && (conf.vid.bezelOpen >= 0))
-		conf.vid.bezelOpen = qMax(0, conf.vid.bezelOpen - BEZEL_RING_DEF);
+		conf.vid.bezelOpen = qMax(0, conf.vid.bezelOpen - BEZEL_RING_OLD);
 	if (conf.vid.bezelRing < 0) conf.vid.bezelRing = BEZEL_RING_DEF;
 	if (conf.vid.bezelOpen < 0) conf.vid.bezelOpen = BEZEL_OPEN_DEF;
 	// this must be after setCurrentProfile

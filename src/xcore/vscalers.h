@@ -53,7 +53,8 @@ bool sfill_sharp();
 #define BEZEL_DEPTH_MAX		120
 #define BEZEL_DEPTH_DEF		45
 #define BEZEL_RING_MAX		30
-#define BEZEL_RING_DEF		8
+#define BEZEL_RING_DEF		1
+#define BEZEL_RING_OLD		8	// what it was before it was a setting (a config with no bezel.ring)
 #define BEZEL_REFLECT_DEF	50
 #define BEZEL_CORNER_MAX		60
 #define BEZEL_OPEN_DEF		12
