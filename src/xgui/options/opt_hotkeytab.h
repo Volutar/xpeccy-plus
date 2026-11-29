@@ -29,6 +29,7 @@ class xKeyEditor : public QDialog {
 		int gesture = 0;		// XMG_* and what was held: the click made here
 		bool tookMouse = false;		// Find a key: the last thing done was a click
 		QLabel lab;
+		QLabel hint;
 		QPushButton but;
 		QPushButton clr;
 		QKeySequence kseq;
@@ -39,6 +40,7 @@ class xKeyEditor : public QDialog {
 		void mouseDoubleClickEvent(QMouseEvent*);
 		void wheelEvent(QWheelEvent*);
 		void takeMouse(Qt::KeyboardModifiers, int);
+		void showHint(bool);
 	private slots:
 		void okay();
 		void clear();

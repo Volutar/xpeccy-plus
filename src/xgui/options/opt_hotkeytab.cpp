@@ -490,8 +490,6 @@ void xHotkeyTable::set_mouse(int id, int g) {
 
 // editor
 
-static const char* mousePrompt = "<double click, middle click, wheel, or a click with Ctrl, Alt, Shift>";
-
 xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 	QVBoxLayout* lay = new QVBoxLayout;
 	QHBoxLayout* hbx = new QHBoxLayout;
@@ -503,6 +501,12 @@ xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 	lab.setAlignment(Qt::AlignCenter);
 	lab.setMinimumWidth(240);
 	lay->addWidget(&lab);
+	// what the mouse can do here, under the value, from the start: the window is that wide
+	hint.setText("Double Click, Middle Click, Wheel Up, Wheel Down\nLeft Click, Right Click: with Ctrl, Alt or Shift held");
+	hint.setAlignment(Qt::AlignCenter);
+	hint.setForegroundRole(QPalette::PlaceholderText);
+	lay->addWidget(&hint);
+	lay->addSpacing(6);
 	hbx->addWidget(&clr);
 	hbx->addWidget(&but);
 	lay->addLayout(hbx);
@@ -518,6 +522,7 @@ void xKeyEditor::keyPressEvent(QKeyEvent* ev) {
 		return;
 	}
 	tookMouse = false;
+	lab.setStyleSheet(QString());
 	QString str;
 	Qt::KeyboardModifiers mods = xNativeMods(ev->modifiers());
 	if (mods & Qt::AltModifier) str += "Alt + ";
@@ -562,6 +567,13 @@ void xKeyEditor::takeMouse(Qt::KeyboardModifiers mods, int act) {
 	gesture = g;
 	tookMouse = true;
 	lab.setText(mouse_gesture_text(gesture));
+	lab.setStyleSheet("font-weight: bold");
+}
+
+// the hint shown where the mouse counts, the window fitted to it
+void xKeyEditor::showHint(bool on) {
+	hint.setVisible(on);
+	adjustSize();
 }
 
 void xKeyEditor::mousePressEvent(QMouseEvent* ev) {
@@ -593,6 +605,8 @@ void xKeyEditor::edit(int f, int s, const QString& name, const QKeySequence& seq
 	gesture = 0;
 	setWindowTitle(QString("%0: %1").arg(name).arg(s ? "Alternate" : "Key"));
 	lab.setText(kseq.isEmpty() ? "<no key>" : shortcutText(kseq));
+	lab.setStyleSheet(QString());
+	showHint(f < 0);		// Find a key takes the mouse too
 	show();
 	grabKeyboard();
 }
@@ -605,7 +619,9 @@ void xKeyEditor::editMouse(int f, const QString& name, int g) {
 	tookMouse = false;
 	gesture = g;
 	setWindowTitle(QString("%0: Mouse").arg(name));
-	lab.setText(g ? mouse_gesture_text(g) : QString(mousePrompt));
+	lab.setText(g ? mouse_gesture_text(g) : QString("<none>"));
+	lab.setStyleSheet(g ? QString("font-weight: bold") : QString());
+	showHint(true);
 	show();
 	grabKeyboard();
 }
@@ -614,7 +630,8 @@ void xKeyEditor::clear() {
 	kseq = QKeySequence();
 	gesture = 0;
 	tookMouse = false;
-	lab.setText(mouseOnly ? mousePrompt : "<no key>");
+	lab.setText(mouseOnly ? "<none>" : "<no key>");
+	lab.setStyleSheet(QString());
 }
 
 void xKeyEditor::okay() {
