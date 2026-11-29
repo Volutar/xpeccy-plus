@@ -263,7 +263,8 @@ void center_once(QWidget*);
 // Kept where saved if its title bar can be grabbed on a screen, else wholly over the
 // parent's window, on its screen (none: the window's own). True when kept.
 // CLIENT: saved is geometry() - move() takes the frame's corner and would walk the window down.
-enum {PW_CLIENT = 1, PW_KEEPSIZE = 2, PW_NOPLACE = 4};
+// FIT: kept, but moved wholly onto the screen it is on
+enum {PW_CLIENT = 1, PW_KEEPSIZE = 2, PW_NOPLACE = 4, PW_FIT = 8};
 bool place_window(QWidget* w, const QRect& saved, int flags);
 QPoint fit_frame(const QRect& frame, const QRect& avail);	// the corner that puts it wholly inside
 

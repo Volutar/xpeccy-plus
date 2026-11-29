@@ -1594,29 +1594,24 @@ static void fullscreenTip(QCheckBox* box) {
 		: QString("Fill the screen with the picture. %0 does the same").arg(key));
 }
 
-// where it was closed, this run or the one before; the first time over the main window
+// where it was last, this run or the one before; the first time over the main window
 void SetupWin::start() {
 	fillPages();
 	bool shown = isVisible();
 	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
+	const bool placed = conf.win.optPlaced;
 	show();
 	if (shown) return;
-	// (its size is its own: the pages make it)
-	if (was != QPoint(-1, -1)) {
-		place_window(this, QRect(was, size()), PW_CLIENT | PW_KEEPSIZE);
-	} else {
-		center_over(this, parentWidget() ? parentWidget()->window() : nullptr);
-	}
+	// its own size (the pages make it), wholly on a screen: OK under the bottom edge is no good
+	place_window(this, QRect(was, size()), PW_CLIENT | PW_KEEPSIZE | PW_FIT | (placed ? 0 : PW_NOPLACE));
 }
 
-// (as it moves, too: the program may quit with it open)
-void SetupWin::hideEvent(QHideEvent* ev) {
-	if (!inBench && !ev->spontaneous()) conf.win.optPos = geometry().topLeft();
-	QDialog::hideEvent(ev);
-}
-
+// kept as it moves: the program may quit with it open
 void SetupWin::moveEvent(QMoveEvent* ev) {
-	if (!inBench && isVisible()) conf.win.optPos = geometry().topLeft();
+	if (!inBench && isVisible()) {
+		conf.win.optPos = geometry().topLeft();
+		conf.win.optPlaced = true;
+	}
 	QDialog::moveEvent(ev);
 }
 

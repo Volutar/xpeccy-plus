@@ -46,7 +46,6 @@ class SetupWin : public QDialog {
 		void start();
 		void startHotkeys();
 	protected:
-		void hideEvent(QHideEvent*) override;
 		void moveEvent(QMoveEvent*) override;
 	private:
 		bool inBench = false;		// benchApply(): no files written, the sound output left alone

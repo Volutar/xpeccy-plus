@@ -1230,7 +1230,8 @@ struct xConfig {
 		unsigned ptrHide:1;	// the pointer hides itself, still for a while over the picture (MainWin::ptrArm)
 		int tbIcons;		// 16 or 24; 0 for what the window's width allows
 		std::string tbItems;	// the toolbar's buttons, ids and "|", comma-separated; "*" for the default ones
-		QPoint optPos;		// Options where it was closed (geometry()); -1,-1: over the main window
+		QPoint optPos;		// Options where it was last (geometry())...
+		bool optPlaced;		// ...if ever: else over the main window
 	} win;
 	struct {
 		unsigned enabled:1;
