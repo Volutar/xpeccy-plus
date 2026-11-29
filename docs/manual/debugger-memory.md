@@ -83,8 +83,8 @@ Double-click a byte, or select it and press Enter, and type the new value: two h
 Enter writes it.
 
 Click a character, and what you type goes into the bytes as text, in the code page picked,
-one after another; Backspace goes back a byte. There G types a G: to go to an address, click
-a byte first.
+one after another; Backspace goes back a byte. In the text column G is a letter: click a byte
+to use G as Go to address.
 
 The new value goes into the byte the dump shows. RAM is always written. Memory the machine
 itself cannot write is protected: ROM, divMMC's ROM and its page 3 under MAPRAM, and on the
