@@ -14,22 +14,24 @@ By default the toolbar has {icon}`fileopen` **Open**, {icon}`floppy` **Save**,
 
 Right-click the toolbar to change it:
 
-- **Buttons** - every command that can be a button, by group; tick the ones you want.
+- **Buttons** - every command that can be a button, in groups. Tick the ones you want.
 - **Remove** - removes the button you right-clicked.
-- **Add Separator Here**, **Add Space Here** - a line or a gap between groups.
-- **Icon Size** - **Auto**, the default: 24 x 24 while every button fits the window's
-  width, 16 x 16 when it does not. Or always 16 x 16 or 24 x 24.
-- **Restore Default Buttons** - back to the set above.
-- **Lock Toolbar** - on by default, so a slip of the mouse moves no button.
-- **Hide Toolbar** - **View > Toolbar** brings it back.
+- **Add Separator Here**, **Add Space Here** - add a line or a gap between groups.
+- **Icon Size** - **Auto** (the default) uses 24 x 24 while every button fits the window's
+  width, and 16 x 16 if they do not. The other choices are always 16 x 16 or always
+  24 x 24.
+- **Restore Default Buttons** - puts back the set above.
+- **Lock Toolbar** - on by default, so a slip of the mouse cannot move a button.
+- **Hide Toolbar** - hides the toolbar; **View > Toolbar** brings it back.
 
 To move a button, untick **Lock Toolbar** and drag the button.
 
 ```{index} Mute, volume
 ```
 
-The arrow beside **Mute** opens a volume slider, the **Board filter**'s choices and the **Output filters**, **Low cut** and **High cut**. Alt with the mouse wheel over the picture
-changes the volume too.
+The arrow beside **Mute** opens a volume slider, the **Board filter**'s choices and the
+**Output filters** (**Low cut** and **High cut**). You can also change the volume with Alt
+and the mouse wheel over the picture.
 
 ## The buttons
 
@@ -37,7 +39,8 @@ changes the volume too.
 ```
 
 **Buttons** in the toolbar's right-click menu lists every command that can be a button,
-in groups. Each one is the command of the same name in a menu, described there:
+in groups. Each button does the same as the menu command of the same name, which is
+described on that menu's page:
 
 | Described in | Buttons |
 |---|---|
@@ -51,11 +54,12 @@ in groups. Each one is the command of the same name in a menu, described there:
 | [Tools menu](tools.md) | **Cheats...**, **Debugger**, **Screen**, **Sound Chips**, **Heat Map**, **Options...** |
 | [Mute](machines.md#mute) | **Mute** |
 
-A button for a menu - **Model**, **Turbo Mode**, **Size** and the like - opens that menu
-when clicked. A button with an arrow beside it does its command when clicked, and the arrow
-opens its menu: **Reset** lists the ROMs, **Disk Manager** the drives, **divMMC** the cards,
+Clicking a button for a menu - **Model**, **Turbo Mode**, **Size** and the like - opens
+that menu. Clicking a button with an arrow beside it runs its command, and the arrow opens
+its menu: **Reset** lists the ROMs, **Disk Manager** the drives, **divMMC** the cards,
 **Gamepads** the joysticks, **Debugger** its windows, **Mute** the volume slider and the
 sound's filters.
 
-**Rewind** has no menu item: it works while the button or its key is held down. The time
-buttons work as their keys do; see [How the keys work](time.md#how-the-keys-work).
+**Rewind** has no menu item. It works only while you hold down its button or its key. The
+time buttons work the same way as their keys (see
+[How the keys work](time.md#how-the-keys-work)).

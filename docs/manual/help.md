@@ -6,12 +6,12 @@
 An item with a box and an arrow at its right end opens a page in your browser.
 
 - **Manual** - this manual, from the program's own files; see
-  [This manual](getting-started.md#this-manual). A build that came without them opens the
-  copy on the web, and then the item has the mark.
+  [This manual](getting-started.md#this-manual). If your build came without them, the
+  item opens the copy on the web and has the mark.
 - **Project Page** - the project's page on GitHub, in your browser.
 - **What's New** - the list of changes of every version.
-- **Report a Problem** - the page where problems are reported. Say which version you run
-  (it is in **About**), on which system, and what you did; a log helps too (see
+- **Report a Problem** - the page where you report problems. Say which version you run
+  (you can see it in **About**), on which system, and what you did. A log helps too (see
   [Application page](options-application.md)).
 - **Check for Updates...** - ask GitHub now whether a newer version is out; see
   [Updates](getting-started.md#updates).

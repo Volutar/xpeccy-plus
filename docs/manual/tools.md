@@ -3,15 +3,15 @@
 ```{index} Tools
 ```
 
-The **Tools** menu holds the windows for looking into the machine and changing it, and the
+The **Tools** menu has the windows for looking into the machine and changing it, and the
 settings. The right-click menu over the picture has the same windows under **Tools**, and
-**Options...** at its foot.
+**Options...** at the bottom.
 
 - {icon}`cheats` **Cheats...** - trainers and pokes for the program that runs; see
   [Cheats](cheats.md).
 - {icon}`bug` **Debugger** - stops the machine and shows what is inside it; see
   [Debugger](debugger.md).
-- {icon}`objective` **Watcher** - registers and memory, followed while the machine runs; see
+- {icon}`objective` **Watcher** - watches registers and memory while the machine runs; see
   [Watcher](debugger-watcher.md).
 - {icon}`rulers` **Screen** and {icon}`note` **Sound Chips** - two panels of the Debugger in
   windows of their own, described below.
@@ -30,19 +30,19 @@ settings. The right-click menu over the picture has the same windows under **Too
 ![The Sound Chips window](images/dbg-sound-window.png)
 
 **Tools > Screen** and **Tools > Sound Chips** move the **Screen** and **Sound Chip**
-panels out of the Debugger into windows of their own. The same command again puts the
-panel back. In the Classic preset the keys are Alt+S and Alt+A; the Modern preset has no
-keys for them.
+panels out of the Debugger into windows of their own. Choosing the same command again puts
+the panel back. In the Classic preset the keys are Alt+S and Alt+A. The Modern preset has
+no keys for them.
 
 The button at the top right of each panel, {icon}`display` **Show in its own window**, does
-the same. In the window it is pressed in; click it again, or close the window, to put the
-panel back in the Debugger. While the panel is out, its tab in the Debugger says so, with a
-**Bring it back** or **Bring them back** button.
+the same. In the window the button is pressed in. To put the panel back in the Debugger,
+click the button again or close the window. While the panel is out, its tab in the Debugger
+says so and shows a **Bring it back** or **Bring them back** button.
 
-The windows work without the Debugger: they follow the machine while the machine runs, one
-picture a frame (in fast mode, one in ten frames). The settings are the same as in the
-panel. Each window keeps its place and size, and a window that was open when you quit
-opens again at the next start.
+The windows work without the Debugger. While the machine runs, they follow it, with one
+picture a frame (in fast mode, one in ten frames). They have the same settings as the
+panels. Each window keeps its place and size. If a window was open when you quit, it opens
+again at the next start.
 
 ```{toctree}
 :maxdepth: 2

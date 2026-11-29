@@ -11,8 +11,8 @@
    lower left corner and fade away.
 4. **Status bar** - the machine, its tape and drives, speed.
 
-The menus are described in [Menu bar](menu-bar.md), the buttons in
-[Toolbar](toolbar.md), and the menu a right-click on the picture opens in
+The menus are described in [Menu bar](menu-bar.md), and the buttons in
+[Toolbar](toolbar.md). The menu that opens when you right-click the picture is described in
 [Right-click menu](context-menu.md).
 
 ## Status bar
@@ -22,52 +22,52 @@ The menus are described in [Menu bar](menu-bar.md), the buttons in
 
 ![The status bar](images/status-bar.png)
 
-1. the name of the running machine; a click or a right-click on it opens the list of
+1. the name of the running machine - click or right-click it to open the list of
    machines;
 2. {icon}`tapeGreen` **tape** - the tape light, the block being played (`3/7`) and how far
    the tape is through that block;
 3. {icon}`diskGreen` **A: B: C: D:** - a light for each floppy drive the machine has;
 4. {icon}`joystick` **joystick** and {icon}`mouse` **mouse** - lit while the running
-   program reads them; the tip says so too, which players play the joystick and whether
-   the PC mouse is grabbed;
+   program reads them. The tip says so too, and also shows which players use the joystick
+   and whether the PC mouse is grabbed;
 5. the CPU clock in MHz;
 6. frames per second, or **paused**.
 
-The tape and the drives light up the same way: dim - nothing is in, gray - a tape or a disk
-is in, green - reading, red - writing. While it reads or writes, a light blinks: the tape's
-between its color and a brighter one all the time it moves, a drive's each time its head
-steps to another track.
+The tape and drive lights work the same way: dim - nothing is in, gray - a tape or a disk
+is in, green - reading, red - writing. While reading or writing, a light blinks. The tape
+light blinks between its color and a brighter one all the time the tape moves. A drive
+light blinks each time the drive's head steps to another track.
 
-Hold the mouse over the tape or a drive to see which file is in it. A click opens the
-**Tape Player**, or the **Disk Manager** on that drive's page; a right-click opens a short
+Hold the mouse over the tape or a drive to see which file is in it. Click it to open the
+**Tape Player**, or the **Disk Manager** on that drive's page. Right-click it for a short
 menu of the same commands - play, rewind, open, eject.
 
 ![The status bar with a divMMC on](images/status-bar-divmmc.png)
 
-While a [divMMC](divmmc.md) is on, the {icon}`sdcard` **SD** light is the light of its
-cards - dim with no card in, blue with one, green while one is read, red while one is
-written - and either button on it
-opens a menu of its cards. The board itself is switched off from the **Media** menu. The
-drives are out of the machine then:
-their lights are dim and struck through.
+While a [divMMC](divmmc.md) is on, the {icon}`sdcard` **SD** light shows its cards: dim
+with no card in, blue with a card in, green while a card is read, red while a card is
+written. Click it with either mouse button to open a menu of its cards. You switch the
+board itself off from the **Media** menu. While the divMMC is on, the floppy drives are out
+of the machine, so their lights are dim and struck through.
 
 ![The status bar of a ZX Evolution with a card in](images/status-bar-sd.png)
 
 The two ZX Evolution machines and the ZX Spectrum Next have an
-[SD card slot](sd-hdd.md#sd-card) of their own, as a machine with a
-[Z-Controller](sd-hdd.md#z-controller) does, and the {icon}`sdcard` **SD** light is the
-light of that card, lit the same way. Hold the mouse over it to see the image or folder in
-the slot, and whether it is write protected; on the Next, whether it is the Next's own
-card. Either button on it opens the menu of **Media > SD Card**.
+[SD card slot](sd-hdd.md#sd-card) of their own, and so does a machine with a
+[Z-Controller](sd-hdd.md#z-controller). On these machines the {icon}`sdcard` **SD** light
+shows that card and lights up the same way. Hold the mouse over it to see the image or
+folder in the slot and whether it is write protected. On the Next, it also shows whether
+this is the Next's own card. Click it with either mouse button to open the menu of
+**Media > SD Card**.
 
 ### Frames per second
 
 ```{index} FPS, frames per second
 ```
 
-The status bar shows how many frames a second the machine actually runs at. With the
-status bar hidden, tick **FPS** under **Configure indicators** on the **Appearance** page of
-**Options** to see the number in the top right corner of the picture.
+The status bar shows how many frames a second the machine actually runs at. If the
+status bar is hidden, tick **FPS** under **Configure indicators** on the **Appearance**
+page of **Options** to see the number in the top right corner of the picture.
 
 ## The picture
 
@@ -76,11 +76,12 @@ status bar hidden, tick **FPS** under **Configure indicators** on the **Appearan
 
 - A right-click opens the [right-click menu](context-menu.md).
 - Drop a file onto the picture to open it (see [Run a program](getting-started.md#run-a-program)).
-- A click with the middle button grabs the mouse for a program that uses one; another
-  click lets the mouse go.
-- Alt with the mouse wheel changes the volume.
-- The pointer hides itself after 2 seconds still over the picture, and a move brings it
-  back; [View > Auto-Hide Pointer](view.md#auto-hide-pointer) turns that off.
+- Click with the middle button to grab the mouse for a program that uses one. Click
+  again to let the mouse go.
+- Hold Alt and turn the mouse wheel to change the volume.
+- If the pointer stays still over the picture for 2 seconds, it hides itself; move the
+  mouse to bring it back. [View > Auto-Hide Pointer](view.md#auto-hide-pointer) turns this
+  off.
 
 ## Fullscreen
 
