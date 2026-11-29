@@ -54,7 +54,7 @@ static const struct {int sec; int id;} hk_place[] = {
 	{HK_FILE, XCUT_QUICKSAVE}, {HK_FILE, XCUT_QUICKLOAD}, {HK_FILE, XCUT_QUICKUNDO}, {HK_FILE, XCUT_RESUME}, {HK_FILE, XCUT_SAVEHIST},
 	{HK_MACHINE, XCUT_RESET}, {HK_MACHINE, XCUT_RES_48}, {HK_MACHINE, XCUT_RES_128}, {HK_MACHINE, XCUT_RES_DOS},
 	{HK_MACHINE, XCUT_RES_SERVICE}, {HK_MACHINE, XCUT_RES_HARD}, {HK_MACHINE, XCUT_DIVMMC}, {HK_MACHINE, XCUT_NMI}, {HK_MACHINE, XCUT_TURBO},
-	{HK_MACHINE, XCUT_SPEED_UP}, {HK_MACHINE, XCUT_SPEED_DOWN}, {HK_MACHINE, XCUT_MUTE},
+	{HK_MACHINE, XCUT_SPEED_UP}, {HK_MACHINE, XCUT_SPEED_DOWN}, {HK_MACHINE, XCUT_MUTE}, {HK_MACHINE, XCUT_VOL_UP}, {HK_MACHINE, XCUT_VOL_DOWN},
 	{HK_TIME, XCUT_PAUSE}, {HK_TIME, XCUT_FAST}, {HK_TIME, XCUT_SLOWMO}, {HK_TIME, XCUT_FFWD}, {HK_TIME, XCUT_TIME_SLOWER}, {HK_TIME, XCUT_TIME_FASTER},{HK_TIME, XCUT_REWIND},
 	{HK_TAPE, XCUT_TAPWIN}, {HK_TAPE, XCUT_TAPLAY}, {HK_TAPE, XCUT_TAPREC}, {HK_TAPE, XCUT_TAPE_START},
 	{HK_CAPTURE, XCUT_SCRSHOT}, {HK_CAPTURE, XCUT_SCRCOPY}, {HK_CAPTURE, XCUT_COMBOSHOT}, {HK_CAPTURE, XCUT_VIDREC}, {HK_CAPTURE, XCUT_WAV_OUT},
@@ -490,7 +490,7 @@ void xHotkeyTable::set_mouse(int id, int g) {
 
 // editor
 
-static const char* mousePrompt = "<double click, or click with Ctrl, Alt or Shift>";
+static const char* mousePrompt = "<double click, middle click, wheel, or a click with Ctrl, Alt, Shift>";
 
 xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 	QVBoxLayout* lay = new QVBoxLayout;
@@ -553,11 +553,11 @@ void xKeyEditor::keyReleaseEvent(QKeyEvent*) {
 		lab.setText("<press now>");
 }
 
-// The Mouse column's gesture, and Find a key's: a click here with what is held, or a
-// double click. A click with nothing held is no gesture
-void xKeyEditor::takeMouse(QMouseEvent* ev, int act) {
+// The Mouse column's gesture, and Find a key's: what is done here with the mouse and what
+// is held. A left or right click with nothing held is no gesture
+void xKeyEditor::takeMouse(Qt::KeyboardModifiers mods, int act) {
 	if (!mouseOnly && (foo >= 0)) return;
-	int g = mouse_gesture(act, ev->modifiers());
+	int g = mouse_gesture(act, mods);
 	if (!g) return;
 	gesture = g;
 	tookMouse = true;
@@ -565,14 +565,20 @@ void xKeyEditor::takeMouse(QMouseEvent* ev, int act) {
 }
 
 void xKeyEditor::mousePressEvent(QMouseEvent* ev) {
-	if (ev->button() == Qt::LeftButton) takeMouse(ev, XMG_LCLICK);
-	else if (ev->button() == Qt::RightButton) takeMouse(ev, XMG_RCLICK);
+	if (ev->button() == Qt::LeftButton) takeMouse(ev->modifiers(), XMG_LCLICK);
+	else if (ev->button() == Qt::RightButton) takeMouse(ev->modifiers(), XMG_RCLICK);
+	else if (ev->button() == X_MidButton) takeMouse(ev->modifiers(), XMG_MCLICK);
 	QDialog::mousePressEvent(ev);
+}
+
+void xKeyEditor::wheelEvent(QWheelEvent* ev) {
+	int d = ev->angleDelta().y() ? ev->angleDelta().y() : ev->angleDelta().x();
+	if (d) takeMouse(ev->modifiers(), (d > 0) ? XMG_WHEELUP : XMG_WHEELDN);
 }
 
 void xKeyEditor::mouseDoubleClickEvent(QMouseEvent* ev) {
 	if (ev->button() == Qt::LeftButton) {
-		takeMouse(ev, XMG_DBLCLICK);
+		takeMouse(ev->modifiers(), XMG_DBLCLICK);
 	} else {
 		QDialog::mouseDoubleClickEvent(ev);
 	}

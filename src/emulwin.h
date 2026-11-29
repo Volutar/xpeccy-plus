@@ -716,7 +716,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void openManual();
 		void favManage();
 		void calcCoords(QPoint, bool);
-		bool mouseGesture(QMouseEvent*, int);
+		bool mouseGesture(int, Qt::KeyboardModifiers, QPoint);
 		QPoint winCenter();		// the middle of the window, on the screen
 		void winCursorTo(QPoint);
 		QPoint winCursorPos();

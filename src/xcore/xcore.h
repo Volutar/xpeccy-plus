@@ -662,6 +662,8 @@ enum {
 	XCUT_CARD_REFRESH,
 	XCUT_INTSCALE,
 	XCUT_DOTADDR,
+	XCUT_VOL_UP,
+	XCUT_VOL_DOWN,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -740,12 +742,15 @@ typedef struct {
 } xShortcut;
 
 // A mouse gesture a hotkey can have besides its keys, in the main window: what is done
-// with the buttons, and the modifiers held (Qt::KeyboardModifiers, as xNativeMods gives).
-// A click alone is not one: the left is the machine's (the grab, the resume), the right
-// opens the menu
+// with the buttons and the wheel, and the modifiers held (Qt::KeyboardModifiers, as
+// xNativeMods gives). A left or right click alone is not one: the left is the machine's
+// (the grab, the resume), the right opens the menu
 #define XMG_DBLCLICK	1
 #define XMG_LCLICK	2
 #define XMG_RCLICK	3
+#define XMG_MCLICK	4	// works grabbed too; none: the machine's middle button
+#define XMG_WHEELUP	5
+#define XMG_WHEELDN	6
 #define XMG_ACTS	0xff
 
 // The keys come from a preset, or from Custom: a preset (its base) with the

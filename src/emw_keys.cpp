@@ -349,6 +349,11 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_HEATWIN:
 				emit s_heat_show();
 				break;
+			case XCUT_VOL_UP:
+			case XCUT_VOL_DOWN:
+				conf.snd.vol.master = toLimits(conf.snd.vol.master + ((xkey == XCUT_VOL_UP) ? 5 : -5), 0, 100);
+				volumeChanged();
+				break;
 			case XCUT_DOTADDR:
 				// where it was clicked, or by a key where the pointer is
 				calcCoords(gestureClick ? gestureAt : mapFromGlobal(QCursor::pos()), true);

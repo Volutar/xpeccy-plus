@@ -37,7 +37,8 @@ class xKeyEditor : public QDialog {
 		void keyReleaseEvent(QKeyEvent*);
 		void mousePressEvent(QMouseEvent*);
 		void mouseDoubleClickEvent(QMouseEvent*);
-		void takeMouse(QMouseEvent*, int);
+		void wheelEvent(QWheelEvent*);
+		void takeMouse(Qt::KeyboardModifiers, int);
 	private slots:
 		void okay();
 		void clear();

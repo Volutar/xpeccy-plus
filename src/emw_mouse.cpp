@@ -21,15 +21,15 @@ static unsigned rawAbs = 0;
 // how long after the last read of the mouse a click still takes it
 #define MOUSE_READ_NS	1000000000LL
 
-// A hotkey's gesture, while the clicks are nobody's: not a grabbed mouse's (a program
-// that reads it grabbed it on the first click), not the Debugger's. Its release is not
-// the machine's either. True when one was done
-bool MainWin::mouseGesture(QMouseEvent* ev, int act) {
-	if (grabMice || conf.zx->flgDBG) return false;
-	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, ev->modifiers()));
+// A hotkey's gesture, while the mouse is nobody's: not a grabbed mouse's (a program
+// that reads it grabbed it on the first click; the middle button's gesture lets it go),
+// not the Debugger's. A click's release is not the machine's either. True when one was done
+bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
+	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
+	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, mods));
 	if (id < 0) return false;
-	clickResumed = true;
-	gestureAt = QPoint(ev->xEventX, ev->xEventY);
+	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;
+	gestureAt = at;
 	gestureClick = true;
 	xkey_press(id, true);
 	xcut_release(id);
@@ -55,8 +55,12 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 			calcCoords(QPoint(ev->xEventX, ev->xEventY), ev->modifiers() & Qt::AltModifier);
 		}
 		ev->ignore();
-	} else if (((ev->button() == Qt::LeftButton) && mouseGesture(ev, XMG_LCLICK))
-			|| ((ev->button() == Qt::RightButton) && mouseGesture(ev, XMG_RCLICK))) {
+	} else if (ev->button() == X_MidButton) {
+		// a gesture, grabbed or not; none: the machine's button while grabbed
+		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY)) && grabMice)
+			comp->mouse->mmb = 1;
+	} else if (((ev->button() == Qt::LeftButton) && mouseGesture(XMG_LCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY)))
+			|| ((ev->button() == Qt::RightButton) && mouseGesture(XMG_RCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY)))) {
 		return;
 	} else if ((grabMice ? ((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton))
 			: (ev->button() == Qt::LeftButton))
@@ -91,7 +95,7 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 		clickResumed = true;
 		return;
 	}
-	if ((ev->button() == Qt::LeftButton) && !pressTaken && mouseGesture(ev, XMG_DBLCLICK)) return;
+	if ((ev->button() == Qt::LeftButton) && !pressTaken && mouseGesture(XMG_DBLCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY))) return;
 	QWidget::mouseDoubleClickEvent(ev);
 }
 
@@ -121,11 +125,7 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 				}
 				break;
 			case X_MidButton:
-				if (grabMice) {
-					mouseGrabOff();
-				} else {
-					mouseGrabOn();
-				}
+				if (grabMice) comp->mouse->mmb = 0;
 				break;
 			default: break;
 		}
@@ -139,15 +139,12 @@ void MainWin::wheelEvent(QWheelEvent* ev) {
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
 			mousePress(comp->mouse, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
-	} else if (ev->modifiers() & Qt::AltModifier) {
-		// the volume, with Alt: a bare wheel is too easily turned. Alt turns the
-		// wheel sideways on Windows and X11, so either axis is taken
-		int d = ev->angleDelta().y() ? ev->angleDelta().y() : ev->angleDelta().x();
-		if (!d) return;
-		conf.snd.vol.master = toLimits(conf.snd.vol.master + ((d > 0) ? 5 : -5), 0, 100);
-		volumeChanged();
 	} else {
-		ev->ignore();
+		// a gesture (Alt+Wheel: the volume). Alt turns the wheel sideways on Windows
+		// and X11, so either axis is taken
+		int d = ev->angleDelta().y() ? ev->angleDelta().y() : ev->angleDelta().x();
+		QPoint at(int(ev->position().x()), int(ev->position().y()));
+		if (!d || !mouseGesture((d > 0) ? XMG_WHEELUP : XMG_WHEELDN, ev->modifiers(), at)) ev->ignore();
 	}
 }
 
@@ -219,6 +216,7 @@ void MainWin::mouseGrabOn() {
 
 void MainWin::mouseGrabOff() {
 	grabMice = 0;
+	conf.zx->mouse->mmb = 0;	// (let go by its own button: never to be held after)
 	releaseMouse();
 	mouseClip(false);
 	rawMouse(false);
