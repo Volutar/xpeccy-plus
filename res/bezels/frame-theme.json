@@ -1,5 +1,6 @@
 {
 	"title": "Themed Frame",
+	"order": 2,
 	"ring": 0.8,
 	"slope": {"color": "theme", "top": 0.5, "side": 1.0, "bottom": 2.0},
 	"face": {"left": 3, "right": 3, "top": 3, "bottom": 3, "color": "theme", "shadow": 5, "bevel": 0.3},

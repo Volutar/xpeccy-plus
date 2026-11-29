@@ -125,6 +125,13 @@ typedef struct {
 #define	MEDIA_SRCS	7
 #define	MEDIA_SNAP	-1
 
+// the four bars beside a picture in a view, each cut to clip where there is one
+QVector<QRect> fill_bars(const QRect& pic, const QSize& view, const QRect* clip);
+// Letterbox: the screen area (the paper) as big as it takes to cover the room, centred on
+// it. cover: its rectangle, pixels - all 0 with another fill; paper: its part of the
+// frame, rows from the top, or with up from the bottom (a texture drawn into)
+void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[4], GLfloat paper[4]);
+
 class MainWin;
 
 // a screen file shown over the paused machine (MainWin::viewOpen)
@@ -814,9 +821,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// the picture as it is seen. An old one-pass file keeps the fill above.
 		xGlProgram aroundDraw;
 		int aroundState = 0;		// its program: 0 not built yet, 1 there, -1 none
-		GLuint seenTex = 0;		// the picture as drawn, in a texture the window's size
-		GLuint seenFbo = 0;
-		QSize seenSize;
+		xSoftTex seen;			// the picture as drawn, in a texture the window's size (one level; tex: it is there)
 		xSoftTex aroundSoft;		// ...shrunk and blurred
 		bool fillAround = false;	// this paint's fill is this one
 		bool aroundOk = false;		// ...and its textures are there to draw again from

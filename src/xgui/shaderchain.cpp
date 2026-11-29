@@ -1783,16 +1783,15 @@ void xShaderChain::drawLast(const xChainFrame& frm, const float place[4], bool w
 
 // ---------------------------------------------------------------- blurred copies
 
-namespace {
-
-// every pass covers its whole target; the fragment's position is all it needs
-const char* softVertexBody() {
+const char* xshd_full_vertex() {
 	return
 		"layout(location=0) in vec2 a_pos;\n"
 		"void main() {\n"
 		"    gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);\n"
 		"}\n";
 }
+
+namespace {
 
 // one texel = the mean of a block of the source's texels, read one by one.
 // u_from: the source's part, texels; u_blk: its texels a texel here;
@@ -1866,7 +1865,7 @@ const char* softCopyBody() {
 bool xShaderChain::softPrograms() {
 	if (softState) return softState > 0;
 	softState = -1;
-	const QByteArray vtx = xshd_compose(softVertexBody());
+	const QByteArray vtx = xshd_compose(xshd_full_vertex());
 	builtin(softDown, vtx, xshd_compose(softDownBody()));
 	builtin(softBlur, vtx, xshd_compose(softBlurBody()));
 	builtin(softCopy, vtx, xshd_compose(softCopyBody()));

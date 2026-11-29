@@ -124,6 +124,8 @@ bool xshd_parse(const QString& path, xShdPreset& out, QString* err);
 
 // a stage of the window's own programs: the context's #version line in front of body
 QByteArray xshd_compose(const char* body);
+// ...the vertex stage of each: its pass covers the whole target, the fragment's position is all it needs
+const char* xshd_full_vertex();
 
 // ---------------------------------------------------------------- a program
 
@@ -255,6 +257,9 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		// result drawn back at from's size. false: nothing made (t.tex is 0)
 		bool soften(xSoftTex& t, GLuint src, const QRect& from, const QSize& small, GLenum fmt, GLint wrap, float gamma, bool full);
 		void softDrop(xSoftTex& t);
+		// one texture of that size and a framebuffer that draws into it, made again when
+		// the size or the format changed (the framebuffer is left bound then)
+		bool softLevel(xSoftTex::Level& l, const QSize& size, GLenum fmt);
 		// The textures drawLast() reads this paint, each blurred as the side fill blurs
 		// (blk dots a texel) and kept at its own size: what a picture drawn on past its
 		// edges carries out there (Side fill: Stretched Edges with a blur)
@@ -350,7 +355,6 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		int softState = 0;		// 0 not built yet, 1 there, -1 failed
 		std::vector<xSoftTex> softPool;	// softInputs(): by bind too
 		bool softPrograms();
-		bool softLevel(xSoftTex::Level& l, const QSize& size, GLenum fmt);
 		int lastPass() const;		// the pass drawLast() draws with, -1: the built-in program
 		bool bindTex(const Bind& b, int pass, const xChainFrame& frm, GLuint srcTex, const QSize& srcSize,
 			GLuint* tex, QSize* size) const;

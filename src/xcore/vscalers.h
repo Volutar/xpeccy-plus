@@ -118,5 +118,8 @@ typedef struct {
 // intScale: a whole number of device pixels per dot, as many as fit (keepRatio only)
 vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
 	double xscale, double dpr);
+// ...with the cabinet in use round the picture: its margins are in the room too
+vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
+	double xscale, double dpr, QRect* glass = nullptr, double* unit = nullptr);
 // The GUI supplies the current monitor size in logical pixels; setters reuse it.
 void vid_upd_scale(const QSize& screenSize = QSize());

@@ -4736,36 +4736,23 @@ static int* fill_val(int i) {
 // The side fill's strength: a name and a slider each, the ranges being short and
 // fixed. Every move goes to conf and the window at once, so it can be judged.
 void SetupWin::makeFillPopup() {
-	static const struct {const char* name; const char* tip; int min; int max; int step; int tick; int def;} rows[5] = {
-		{"Blur", "How soft the fill is, up to a wide glow. Off: Stretched Edges carries the edge dots out sharp, through the shader", SFILL_BLUR_MIN, SFILL_BLUR_MAX, 1, 1, SFILL_BLUR_DEF},
-		{"Brightness", "How bright the fill is beside the picture", SFILL_DIM_MIN, 100, 5, 10, SFILL_DIM_DEF},
-		{"Fade", "How much darker it gets towards the screen's edge", 0, 100, 5, 10, SFILL_FADE_DEF},
-		{"Edge", "How gently the picture runs into the fill", 0, SFILL_EDGE_MAX, 1, 4, SFILL_EDGE_DEF},
-		{"Stretch", "Mirror: the reflection drawn out towards the screen's edge", 0, 100, 5, 10, SFILL_STRETCH_DEF},
+	static const xSliderRow rows[5] = {
+		{nullptr, "Blur", "How soft the fill is, up to a wide glow. Off: Stretched Edges carries the edge dots out sharp, through the shader", SFILL_BLUR_MIN, SFILL_BLUR_MAX, 1, 1, SFILL_BLUR_DEF},
+		{nullptr, "Brightness", "How bright the fill is beside the picture", SFILL_DIM_MIN, 100, 5, 10, SFILL_DIM_DEF},
+		{nullptr, "Fade", "How much darker it gets towards the screen's edge", 0, 100, 5, 10, SFILL_FADE_DEF},
+		{nullptr, "Edge", "How gently the picture runs into the fill", 0, SFILL_EDGE_MAX, 1, 4, SFILL_EDGE_DEF},
+		{nullptr, "Stretch", "Mirror: the reflection drawn out towards the screen's edge", 0, 100, 5, 10, SFILL_STRETCH_DEF},
 	};
 	fillPop = new QFrame(this, Qt::Popup);
 	fillPop->setFrameShape(QFrame::StyledPanel);
 	fillPop->setAutoFillBackground(true);
 	QGridLayout* lay = new QGridLayout(fillPop);
 	for (int i = 0; i < 5; i++) {
-		QLabel* lab = new QLabel(tr(rows[i].name));
-		lab->setToolTip(tr(rows[i].tip));
-		xSlider* sld = new xSlider;
-		sld->setOrientation(Qt::Horizontal);
-		sld->setRange(rows[i].min, rows[i].max);
-		sld->setSingleStep(rows[i].step);
-		sld->setPageStep(rows[i].tick);
-		sld->setTickPosition(QSlider::TicksBelow);
-		sld->setTickInterval(rows[i].tick);
-		sld->setMinimumWidth(200);
-		sld->setToolTip(lab->toolTip());
 		// Blur's first step is Off, named on a row of its own under it
-		const int row = (i == 0) ? 0 : i + 1;
-		lay->addWidget(lab, row, 0);
-		lay->addWidget(sld, row, 1);
+		xSlider* sld = slider_row(lay, (i == 0) ? 0 : i + 1, rows[i]);
 		if (i == 0) {
 			fillOff = new QLabel(tr("Off"));
-			fillOff->setToolTip(lab->toolTip());
+			fillOff->setToolTip(sld->toolTip());
 			lay->addWidget(fillOff, 1, 1, Qt::AlignLeft | Qt::AlignTop);
 		}
 		sldFill[i] = sld;
@@ -4774,14 +4761,7 @@ void SetupWin::makeFillPopup() {
 			emit s_fill();
 		});
 	}
-	QPushButton* def = new QPushButton(tr("Defaults"));
-	def->setObjectName("fillDefaults");
-	def->setToolTip(tr("Every slider back to where it starts"));
-	lay->addWidget(def, 6, 1, Qt::AlignRight);
-	connect(def, &QPushButton::released, this, [this]() {
-		for (int i = 0; i < 5; i++)
-			sldFill[i]->setValue(rows[i].def);
-	});
+	slider_defaults(lay, 6, "fillDefaults", rows, sldFill, 5);
 	connect(ui.tbSideFill, &QToolButton::released, this, [this]() {
 		fillPop->adjustSize();
 		fillPop->move(ui.tbSideFill->mapToGlobal(QPoint(0, ui.tbSideFill->height())));
@@ -4868,7 +4848,12 @@ void SetupWin::makeBezelPopup() {
 	lay->setContentsMargins(0, 0, 0, 0);
 	bezelSheet = new xBezelSheet(bezelPop);
 	lay->addWidget(bezelSheet);
-	connect(bezelSheet, &xBezelSheet::s_change, this, [this]() { emit s_fill(); });
+	// (the window has taken the cabinet in by the time s_fill() is back: the sizes by it)
+	connect(bezelSheet, &xBezelSheet::s_change, this, [this]() {
+		emit s_fill();
+		showShotSize();
+		showRecSize();
+	});
 	connect(ui.tbBezel, &QToolButton::released, this, [this]() {
 		bezelSheet->load();
 		bezelPop->adjustSize();
@@ -4879,6 +4864,8 @@ void SetupWin::makeBezelPopup() {
 		conf.vid.bezel = ui.cbBezel->currentData().toString().toStdString();
 		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
 		emit s_fill();
+		showShotSize();
+		showRecSize();
 	});
 }
 
@@ -4939,10 +4926,10 @@ int SetupWin::fitKeep() {
 	return (getRFIData(ui.cbFit) != FIT_STRETCH) ? 1 : 0;
 }
 
-// where the picture goes in the main window with this page's settings
+// where the picture goes in the main window with this page's settings, the cabinet round it
 vidFit SetupWin::pageFit() {
 	int fill = getRFIData(ui.cbSideFill);
-	return vid_fit(conf.zx->vid, ui.bszsld->value(), vid_room(ui.cbFullscreen->isChecked()), getRFIData(ui.cbScale),
+	return vid_fit_cab(conf.zx->vid, ui.bszsld->value(), vid_room(ui.cbFullscreen->isChecked()), getRFIData(ui.cbScale),
 		fitKeep(), fitInt(), (fill & SFILL_BORDER) ? 1 : 0, conf.zx->hw->xscale,
 		main_dpr(this));
 }

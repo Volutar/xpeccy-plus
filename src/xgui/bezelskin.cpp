@@ -1,6 +1,7 @@
 #include "bezelskin.h"
 
 #include "xcore/xcore.h"
+#include "xapp.h"
 
 #include <QDir>
 #include <QApplication>
@@ -14,7 +15,6 @@
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPalette>
-#include <QRegularExpression>
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QTransform>
@@ -24,18 +24,13 @@
 
 namespace {
 
-const char* const kBuiltin[] = {"frame", "frame-theme", "dark", "light"};
-
-QString userDir() {
-	return QString::fromLocal8Bit(conf.path.confDir.c_str()) + "/bezels";
-}
+// the kind of file a skin is: res/bezels in the build, bezels/ in the configuration
+#define	BEZEL_KIND	"bezels"
 
 // the config's file wins over the built-in one of the same name
 QByteArray skinText(const QString& name) {
-	QFile own(userDir() + "/" + name + ".json");
-	if (own.open(QIODevice::ReadOnly)) return own.readAll();
-	QFile res(":/res/bezel/" + name + ".json");
-	if (res.open(QIODevice::ReadOnly)) return res.readAll();
+	QFile file(xres_path(BEZEL_KIND, name + ".json"));
+	if (file.open(QIODevice::ReadOnly)) return file.readAll();
 	return QByteArray();
 }
 
@@ -64,6 +59,11 @@ QString faceFont() {
 	return family;
 }
 
+// (a file is anyone's: its numbers are held to what can be drawn)
+double held(double val, double lo, double hi) {
+	return std::max(lo, std::min(val, hi));
+}
+
 double num(const QJsonObject& o, const char* key, double def) {
 	const QJsonValue v = o.value(QLatin1String(key));
 	return v.isDouble() ? v.toDouble() : def;
@@ -71,19 +71,10 @@ double num(const QJsonObject& o, const char* key, double def) {
 
 } // anonymous namespace
 
-// The window's color in the style that is on: a style is a sheet whose first rule, QWidget,
-// names it (res/styles); with no sheet - System - it is the palette's
+// the window's color in the style that is on; before the first style is applied, the palette's
 static QColor themeColor() {
-	static QString seen;
-	static QColor color;
-	const QString sheet = qApp->styleSheet();
-	if (color.isValid() && (sheet == seen)) return color;
-	seen = sheet;
-	static const QRegularExpression re(QStringLiteral(R"re(QWidget\s*\{[^}]*?background-color\s*:\s*(#[0-9a-fA-F]{3,8}))re"));
-	const QRegularExpressionMatch m = re.match(sheet);
-	color = m.hasMatch() ? QColor(m.captured(1)) : QColor();
-	if (!color.isValid()) color = QApplication::palette().color(QPalette::Window);
-	return color;
+	const QColor color = xapp_window_color();
+	return color.isValid() ? color : QApplication::palette().color(QPalette::Window);
 }
 
 QColor xBezelSkin::face1() const {
@@ -116,7 +107,8 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	}
 	const QJsonObject o = doc.object();
 	title = o.value("title").toString(nam);
-	ring = num(o, "ring", ring);
+	order = num(o, "order", order);
+	ring = held(num(o, "ring", ring), 0, 10);
 	const QJsonObject sl = o.value("slope").toObject();
 	QColor none;
 	colors(sl.value("color"), &slopeColor, &none);
@@ -125,18 +117,19 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	shadeSide = num(sl, "side", shadeSide);
 	shadeBottom = num(sl, "bottom", shadeBottom);
 	const QJsonObject fc = o.value("face").toObject();
-	faceLeft = num(fc, "left", faceLeft);
-	faceRight = num(fc, "right", faceRight);
-	faceTop = num(fc, "top", faceTop);
-	faceBottom = num(fc, "bottom", faceBottom);
-	shadow = num(fc, "shadow", shadow);
+	// (the four of them at most as much as the picture again each way)
+	faceLeft = held(num(fc, "left", faceLeft), 0, 50);
+	faceRight = held(num(fc, "right", faceRight), 0, 50);
+	faceTop = held(num(fc, "top", faceTop), 0, 50);
+	faceBottom = held(num(fc, "bottom", faceBottom), 0, 50);
+	shadow = held(num(fc, "shadow", shadow), 0, 30);
 	colors(fc.value("color"), &faceColor, &faceColor2);
 	faceTheme = (fc.value("color").toString() == "theme");
-	bevel = num(fc, "bevel", bevel);
-	edge = num(fc, "edge", edge);
+	bevel = held(num(fc, "bevel", bevel), 0, 5);
+	edge = held(num(fc, "edge", edge), 0, 5);
 	const QJsonObject in = fc.value("insert").toObject();
-	insertWidth = num(in, "width", insertWidth);
-	insertGap = num(in, "gap", insertGap);
+	insertWidth = held(num(in, "width", insertWidth), 0, 20);
+	insertGap = held(num(in, "gap", insertGap), 0, 5);
 	colors(in.value("color"), &insertColor, &insertColor2);
 	if (!insertColor.isValid()) insertWidth = 0;
 	const QJsonArray arr = o.value("shapes").toArray();
@@ -146,16 +139,17 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		const QString type = so.value("type").toString();
 		s.kind = (type == "ellipse") ? xBezelShape::Ellipse : (type == "poly") ? xBezelShape::Poly
 			: (type == "text") ? xBezelShape::Text : (type == "grille") ? xBezelShape::Grille : xBezelShape::Rect;
-		s.pitch = num(so, "pitch", s.pitch);
-		s.bar = num(so, "bar", s.bar);
+		s.pitch = held(num(so, "pitch", s.pitch), 0.1, 100);
+		s.bar = held(num(so, "bar", s.bar), 0.02, 100);
 		const QString from = so.value("from").toString();
 		s.from = (from == "top-right") ? xBezelShape::TopRight : (from == "bottom-left") ? xBezelShape::BottomLeft
 			: (from == "bottom-right") ? xBezelShape::BottomRight : xBezelShape::TopLeft;
-		s.x = num(so, "x", 0);
-		s.y = num(so, "y", 0);
-		s.w = num(so, "w", 0);
-		s.h = num(so, "h", 0);
-		s.radius = num(so, "radius", 0);
+		// (a cabinet is a few picture heights at the most: nothing on it is further or bigger)
+		s.x = held(num(so, "x", 0), -400, 400);
+		s.y = held(num(so, "y", 0), -400, 400);
+		s.w = held(num(so, "w", 0), 0, 400);
+		s.h = held(num(so, "h", 0), 0, 400);
+		s.radius = held(num(so, "radius", 0), 0, 100);
 		s.slant = num(so, "slant", 0);
 		s.spacing = num(so, "spacing", 0);
 		s.relief = num(so, "relief", 0);
@@ -299,8 +293,9 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			const double pitch = std::max(s.pitch * u, 3.0);
 			const double bar = std::min(std::max(s.bar * u, 1.0), pitch - 1.0);
 			const double line = std::max(0.07 * u, 0.6);
-			const int nx = std::max(1, int((rc.width() + pitch - bar) / pitch));
-			const int ny = std::max(1, int((rc.height() + pitch - bar) / pitch));
+			// (a lattice finer than that is a gray field, and a long time to draw)
+			const int nx = std::min(std::max(1, int((rc.width() + pitch - bar) / pitch)), 400);
+			const int ny = std::min(std::max(1, int((rc.height() + pitch - bar) / pitch)), 400);
 			// the holes whole: the lattice starts and ends with a bar
 			const QRectF in(rc.center().x() - ((nx - 1) * pitch + bar) / 2, rc.center().y() - ((ny - 1) * pitch + bar) / 2,
 				(nx - 1) * pitch + bar, (ny - 1) * pitch + bar);
@@ -354,11 +349,18 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 }
 
 QStringList bezel_names() {
+	QList<QPair<double, QString> > rows;
+	// (by file name already)
+	for (const QString& file : xres_list(BEZEL_KIND, QStringList() << "*.json")) {
+		const QString name = QFileInfo(file).completeBaseName();
+		if (name == "none") continue;		// the config's word for no cabinet
+		xBezelSkin s;
+		s.load(name);
+		rows << qMakePair(s.order, name);
+	}
+	std::stable_sort(rows.begin(), rows.end(), [](const QPair<double, QString>& a, const QPair<double, QString>& b) {return a.first < b.first;});
 	QStringList out;
-	for (const char* n : kBuiltin) out << QString::fromLatin1(n);
-	const QFileInfoList own = QDir(userDir()).entryInfoList(QStringList() << "*.json", QDir::Files, QDir::Name);
-	for (const QFileInfo& f : own)
-		if (!out.contains(f.completeBaseName()) && (f.completeBaseName() != "none")) out << f.completeBaseName();	// ("none" is the config's word for no cabinet)
+	for (const auto& r : rows) out << r.second;
 	return out;
 }
 

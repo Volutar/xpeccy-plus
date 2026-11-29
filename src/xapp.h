@@ -20,3 +20,7 @@ class xApp : public QApplication {
 		bool event(QEvent*);
 		bool eventFilter(QObject*, QEvent*);
 };
+
+// the window's color in the style that is on (a widget the style has polished says it;
+// the platform's own with no style). Not valid before the first d_style()
+QColor xapp_window_color();

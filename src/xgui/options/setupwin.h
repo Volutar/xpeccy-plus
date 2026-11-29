@@ -117,7 +117,7 @@ class SetupWin : public QDialog {
 		QFrame* bezelPop;
 		xBezelSheet* bezelSheet;	// the pop-up's sliders
 		std::string bezelWas;		// conf.vid.bezel, the sheet's values and its tick, as applied
-		int bezelWasVal[6];
+		int bezelWasVal[xBezelSheet::Count];
 		bool bezelWasInside;
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch
 		QLabel* fillOff;		// Blur's Off, Stretched Edges' alone

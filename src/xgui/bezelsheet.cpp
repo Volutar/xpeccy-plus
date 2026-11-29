@@ -11,7 +11,7 @@
 
 namespace {
 
-const struct {const char* id; const char* name; const char* tip; int min; int max; int step; int tick; int def;} rows[xBezelSheet::Count] = {
+const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelDepth", "Depth", "How deep the screen sits behind the cabinet's face", BEZEL_DEPTH_MIN, BEZEL_DEPTH_MAX, 5, 10, BEZEL_DEPTH_DEF},
 	{"bezelOpen", "Glass corners", "How round the slope is by the glass", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_OPEN_DEF},
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
@@ -31,23 +31,8 @@ int* xBezelSheet::value(int i) {
 xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	QGridLayout* lay = new QGridLayout(this);
 	for (int i = 0; i < Count; i++) {
-		QLabel* lab = new QLabel(tr(rows[i].name));
-		lab->setToolTip(tr(rows[i].tip));
-		xSlider* s = new xSlider;
-		s->setObjectName(rows[i].id);
-		s->setOrientation(Qt::Horizontal);
-		s->setRange(rows[i].min, rows[i].max);
-		s->setSingleStep(rows[i].step);
-		s->setPageStep(rows[i].tick);
-		s->setTickPosition(QSlider::TicksBelow);
-		s->setTickInterval(rows[i].tick);
-		s->setMinimumWidth(200);
-		s->setToolTip(lab->toolTip());
-		lay->addWidget(lab, i, 0);
-		lay->addWidget(s, i, 1);
-		label_for(lab, s);
-		sld[i] = s;
-		connect(s, &QSlider::valueChanged, this, [this, i](int val) {
+		sld[i] = slider_row(lay, i, rows[i]);
+		connect(sld[i], &QSlider::valueChanged, this, [this, i](int val) {
 			*value(i) = val;
 			emit s_change();
 		});
@@ -61,14 +46,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		sld[3]->setEnabled(!on);		// as wide as the window: no corners of its own to round
 		emit s_change();
 	});
-	QPushButton* def = new QPushButton(tr("Defaults"));
-	def->setObjectName("bezelDefaults");
-	def->setAutoDefault(false);
-	def->setToolTip(tr("Every slider back to where it starts"));
-	lay->addWidget(def, Count + 1, 1, Qt::AlignRight);
+	QPushButton* def = slider_defaults(lay, Count + 1, "bezelDefaults", rows, sld, Count);
 	connect(def, &QPushButton::released, this, [this]() {
-		for (int i = 0; i < Count; i++)
-			sld[i]->setValue(rows[i].def);
 		inside->setChecked(false);
 	});
 	load();

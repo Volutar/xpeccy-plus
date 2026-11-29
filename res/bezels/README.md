@@ -24,6 +24,7 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 ```
 {
 	"title": "Dark Monitor",
+	"order": 3,
 	"ring": 0.8,
 	"slope": {"color": "#121212", "top": 0.5, "side": 1.0, "bottom": 2.0},
 	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17,
@@ -33,7 +34,8 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 }
 ```
 
-- `title` - the name in the lists.
+- `title` - the name in the lists; `order` - its place there: the lower the earlier
+  (the built-in four have 1 to 4), left out - after them, by file name.
 - `ring` - the black ring between the glass and the slope. It widens by itself for a
   rounder opening, so that the opening keeps off the picture's corners.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,

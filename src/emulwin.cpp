@@ -1935,16 +1935,18 @@ void MainWin::paintGLView() {
 	// an old one-pass file keeps the fill it always had; its programs or the new one's
 	// are built here, the first time one is to draw
 	// (...and no cabinet: with Black there is nothing for it to draw)
-	fillAround = fillOn && !chain.drawsLegacy();
+	// (the new one's program did not build: the fill as it was before it, and no cabinet -
+	// bezelSync() gives one no room from then on)
+	fillAround = fillOn && !chain.drawsLegacy() && aroundPrograms();
+	if ((aroundState < 0) && bezelOn) QTimer::singleShot(0, this, &MainWin::fillPreview);
 	if (fillOn && !fillAround && (conf.vid.sideFill == SFILL_BLACK)) fillOn = false;
-	if (fillOn) fillOn = fillAround ? aroundPrograms() : fillPrograms();
-	fillAround = fillAround && fillOn;
+	if (fillOn && !fillAround) fillOn = fillPrograms();
 	fillWide = fillOn && !fillAround && sfill_sharp();
 	if (fillAround) {
 		aroundPaint();
 	} else {
 		// (what the stage kept - textures the window's size - goes when it is not drawing)
-		if (seenTex || faceTex) dropAround(false);
+		if (seen.tex || faceTex) dropAround(false);
 		chain.softRelease();
 		drawPicture(fillWide);
 		// after the picture: Mirror reads it back as it is shown, and the fill only

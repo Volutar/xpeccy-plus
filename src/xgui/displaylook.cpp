@@ -507,14 +507,15 @@ bool look_delete_preset(const xLook& lk) {
 // the light over all, the bend). The knobs are turned only on a look not turned yet.
 #define	OLD_CRISP	"CURVE 0, CURVEX 1, SPOT 0, MASKS 0.6, SCAN 1.0, WIDTH 0.8, FOCUS 0.9, GROW 0, GLOW 0.1, BRIGHT 0.55, DIVERGE 0"
 #define	OLD_SOFT	"CURVE 0, CURVEX 1, SPOT 0, MASKS 0.45, SCAN 0.6, WIDTH 0.8, FOCUS 0.65, GROW 0, GLOW 0.1, BRIGHT 0.7, DIVERGE 0"
-#define	OLD_GRILLE	"MASK 1, PITCH 1.0, "
-#define	OLD_FINE	"MASK 1, PITCH 2.0, "
+// (Sony PVM's own vignette back to none: the old files had none)
+#define	OLD_GRILLE	"MASK 1, PITCH 1.0, VIGN 0, "
+#define	OLD_FINE	"MASK 1, PITCH 2.0, VIGN 0, "
 // (Tridot's own ghost, grain, glow and the like back to none: the old files had none)
 #define	OLD_TRIDOT	"KEEP 1, PITCH 1.5, MBEND 0, SHIMMER 0.15, GHOST 0, GHOSTX 1.6, WIGGLE 0, NOISE 0, CORNER 0, VIGN 0, BLOOM 0, CONTRAST 0, CURVEY 1, GLOWR 1.5, AFTER 0, "
 #define	OLD_SHADOW	"MASK 3, MSIZE 2, " OLD_TRIDOT
 #define	OLD_WIDE	"MASK 3, MSIZE 3, " OLD_TRIDOT
 #define	OLD_CURVE	", CURVE 0.02"
-#define	OLD_TVLINE	"CURVE 0, CURVEX 1, SPOT 0, MASK 1, MASKS 0.3, PITCH 2.5, WIDTH 0.8, FOCUS 0.85, GLOW 0, DIVERGE 0, "
+#define	OLD_TVLINE	"CURVE 0, CURVEX 1, SPOT 0, MASK 1, MASKS 0.3, PITCH 2.5, WIDTH 0.8, FOCUS 0.85, GLOW 0, DIVERGE 0, VIGN 0, "
 
 // a look of the tube moves to another name: the config that has it and its kept knobs
 static void look_move(const QString& was, const QString& now) {
@@ -598,7 +599,7 @@ void look_old_names() {
 		{"tvline-curve-light.txt", "", "Sony PVM", OLD_TVLINE "SCAN 0.9, GROW 1.0, BRIGHT 0.95, CURVE 0.02"},
 		{"monitor-1084.txt", "", "RGB monitor", ""},
 		{"monitor-1084-flat.txt", "", "RGB monitor", "CURVE 0, CORNER 0, VIGN 0"},
-		{"pvm-sharp.txt", "", "Sony PVM", ""},
+		{"pvm-sharp.txt", "", "Sony PVM", "VIGN 0"},
 		{"composite-crt.txt", "", "Home TV (composite)", ""},
 		{"composite-crt-flat.txt", "", "Home TV (composite)", "CURVE 0, VIGN 0"},
 		{"zx-rf-artifact.txt", "", "Home TV (composite)", "INPUT 2"},
