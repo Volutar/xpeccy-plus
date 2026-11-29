@@ -1594,11 +1594,23 @@ static void fullscreenTip(QCheckBox* box) {
 		: QString("Fill the screen with the picture. %0 does the same").arg(key));
 }
 
+// where it was closed, this run or the one before; the first time over the main window
 void SetupWin::start() {
 	fillPages();
 	bool shown = isVisible();
 	show();
-	if (!shown) center_over(this, parentWidget() ? parentWidget()->window() : nullptr);
+	if (shown) return;
+	// (its size is its own: the pages make it)
+	if (conf.win.optPos != QPoint(-1, -1)) {
+		place_window(this, QRect(conf.win.optPos, size()), PW_CLIENT | PW_KEEPSIZE);
+	} else {
+		center_over(this, parentWidget() ? parentWidget()->window() : nullptr);
+	}
+}
+
+void SetupWin::hideEvent(QHideEvent* ev) {
+	if (!inBench && !ev->spontaneous()) conf.win.optPos = geometry().topLeft();
+	QDialog::hideEvent(ev);
 }
 
 // --bench-apply: Ok pressed on the pages as opening Options fills them, nothing shown.
