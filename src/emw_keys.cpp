@@ -8,7 +8,6 @@
 #include "xcore/rzxrecord.h"
 
 #include <QMenu>
-#include <QCursor>
 #include <QFileDialog>
 #include <QGuiApplication>
 
@@ -356,7 +355,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_DOTADDR:
 				// where it was clicked, or by a key where the pointer is
-				calcCoords(gestureClick ? gestureAt : mapFromGlobal(QCursor::pos()), true);
+				calcCoords(gestureClick ? gestureAt : mapFromGlobal(winCursorPos()), true);
 				break;
 			case XCUT_MUTE:
 				conf.snd.mute ^= 1;

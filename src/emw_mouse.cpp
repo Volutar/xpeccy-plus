@@ -21,12 +21,11 @@ static unsigned rawAbs = 0;
 // how long after the last read of the mouse a click still takes it
 #define MOUSE_READ_NS	1000000000LL
 
-// A hotkey's gesture, while the mouse is nobody's: not a grabbed mouse's (a program
-// that reads it grabbed it on the first click; the middle button's gesture lets it go),
-// not the Debugger's. A click's release is not the machine's either. True when one was done
+// A hotkey's gesture, not while grabbed (but the middle click, with any modifier: a game's
+// Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's
 bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
-	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, mods));
+	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, grabMice ? Qt::NoModifier : mods));
 	if (id < 0) return false;
 	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;
 	gestureAt = at;
@@ -40,6 +39,7 @@ bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 
 void MainWin::mousePressEvent(QMouseEvent *ev){
 	Computer* comp = conf.zx;
+	const QPoint at(ev->xEventX, ev->xEventY);
 	pressTaken = false;
 	clickResumed = false;		// (a release lost in a switch to fullscreen: not this press's)
 	dotHeld = false;
@@ -52,15 +52,13 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	}
 	if (comp->flgDBG) {
 		if (ev->button() == Qt::LeftButton) {
-			calcCoords(QPoint(ev->xEventX, ev->xEventY), ev->modifiers() & Qt::AltModifier);
+			calcCoords(at, ev->modifiers() & Qt::AltModifier);
 		}
 		ev->ignore();
 	} else if (ev->button() == X_MidButton) {
-		// a gesture, grabbed or not; none: the machine's button while grabbed
-		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY)) && grabMice)
-			comp->mouse->mmb = 1;
-	} else if (((ev->button() == Qt::LeftButton) && mouseGesture(XMG_LCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY)))
-			|| ((ev->button() == Qt::RightButton) && mouseGesture(XMG_RCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY)))) {
+		// none given: the machine's button while grabbed
+		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), at) && grabMice) comp->mouse->mmb = 1;
+	} else if (mouseGesture(mouse_button_act(ev->button()), ev->modifiers(), at)) {
 		return;
 	} else if ((grabMice ? ((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton))
 			: (ev->button() == Qt::LeftButton))
@@ -86,8 +84,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	}
 }
 
-// the second half of a double click whose first press ended a view: no press of its own;
-// else a gesture, unless the first click resumed - or the second press
+// a double click: a view's end, a gesture (not after a resume) or the second press
 void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 	if (scrView.clickAt && (ev->button() == Qt::LeftButton)
 			&& (ev->timestamp() - scrView.clickAt <= (ulong)QApplication::doubleClickInterval())) {
@@ -139,12 +136,8 @@ void MainWin::wheelEvent(QWheelEvent* ev) {
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
 			mousePress(comp->mouse, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
-	} else {
-		// a gesture (Alt+Wheel: the volume). Alt turns the wheel sideways on Windows
-		// and X11, so either axis is taken
-		int d = ev->angleDelta().y() ? ev->angleDelta().y() : ev->angleDelta().x();
-		QPoint at(int(ev->position().x()), int(ev->position().y()));
-		if (!d || !mouseGesture((d > 0) ? XMG_WHEELUP : XMG_WHEELDN, ev->modifiers(), at)) ev->ignore();
+	} else if (!mouseGesture(mouse_wheel_act(ev->angleDelta()), ev->modifiers(), ev->position().toPoint())) {
+		ev->ignore();
 	}
 }
 
@@ -348,9 +341,9 @@ void MainWin::mouseClip(bool on) {
 
 void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	if (!mouseHeld()) {
-		// dragged with the button down: the Debugger follows, Dot Address goes on saying
+		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {
-			calcCoords(QPoint(ev->xEventX, ev->xEventY), dotHeld);
+			calcCoords(QPoint(ev->xEventX, ev->xEventY), dotHeld || (conf.zx->flgDBG && (ev->modifiers() & Qt::AltModifier)));
 		}
 		return;
 	}

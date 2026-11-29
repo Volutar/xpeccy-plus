@@ -945,7 +945,7 @@ static const struct {int id; int gesture;} mouseDefs[] = {
 	{XCUT_VOL_DOWN, XMG_WHEELDN | int(Qt::AltModifier)},
 };
 
-int hotkeys_mouse_default(int, int id) {
+int hotkeys_mouse_default(int id) {
 	for (const auto& d : mouseDefs)
 		if (d.id == id) return d.gesture;
 	return 0;
@@ -956,25 +956,44 @@ int hotkeys_mouse(const xHotkeySet& set, int id) {
 	if (set.preset == HKP_CUSTOM) {
 		auto it = set.mouse.find(id);
 		if (it != set.mouse.end()) return it->second;
-		return hotkeys_mouse_default(set.base, id);
+		return hotkeys_mouse_default(id);
 	}
-	return hotkeys_mouse_default(set.preset, id);
+	return hotkeys_mouse_default(id);
 }
 
 static const Qt::KeyboardModifiers gestureMods = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
 
-int mouse_gesture(int act, Qt::KeyboardModifiers mods) {
-	const int held = int(xNativeMods(mods) & gestureMods);
-	if (((act == XMG_LCLICK) || (act == XMG_RCLICK)) && !held) return 0;
-	return act | held;
+static const char* gestureNames[] = {"", "Double Click", "Left Click", "Right Click", "Middle Click", "Wheel Up", "Wheel Down"};
+
+// a gesture there is; a left or right click needs a modifier
+static bool gesture_valid(int g) {
+	const int act = g & XMG_ACTS;
+	if ((act < XMG_DBLCLICK) || (act > XMG_WHEELDN)) return false;
+	return ((act != XMG_LCLICK) && (act != XMG_RCLICK)) || (g & ~XMG_ACTS);
 }
 
-static const char* gestureNames[] = {"", "Double Click", "Left Click", "Right Click", "Middle Click", "Wheel Up", "Wheel Down"};
+int mouse_gesture(int act, Qt::KeyboardModifiers mods) {
+	const int g = act | int(xNativeMods(mods) & gestureMods);
+	return gesture_valid(g) ? g : 0;
+}
+
+int mouse_button_act(Qt::MouseButton btn) {
+	if (btn == Qt::LeftButton) return XMG_LCLICK;
+	if (btn == Qt::RightButton) return XMG_RCLICK;
+	if (btn == X_MidButton) return XMG_MCLICK;
+	return 0;
+}
+
+// (Alt turns the wheel sideways on Windows and X11: either axis)
+int mouse_wheel_act(QPoint angle) {
+	const int d = angle.y() ? angle.y() : angle.x();
+	return (d > 0) ? XMG_WHEELUP : (d < 0) ? XMG_WHEELDN : 0;
+}
 
 // as the Hotkeys table shows it, or (config) as the config keeps it
 QString mouse_gesture_text(int g, bool config) {
+	if (!gesture_valid(g)) return QString();
 	const int act = g & XMG_ACTS;
-	if ((act < XMG_DBLCLICK) || (act > XMG_WHEELDN)) return QString();
 	QString res;
 	if (g & Qt::ControlModifier) res += "Ctrl+";
 	if (g & Qt::AltModifier) res += "Alt+";
@@ -992,22 +1011,16 @@ static int mouse_gesture_parse(const QString& txt) {
 	int g = 0;
 	for (const QString& part : txt.split('+', X_SkipEmptyParts)) {
 		QString p = part.trimmed();
-		if (!p.compare("DoubleClick", Qt::CaseInsensitive)) g |= XMG_DBLCLICK;
-		else if (!p.compare("LeftClick", Qt::CaseInsensitive)) g |= XMG_LCLICK;
-		else if (!p.compare("RightClick", Qt::CaseInsensitive)) g |= XMG_RCLICK;
-		else if (!p.compare("MiddleClick", Qt::CaseInsensitive)) g |= XMG_MCLICK;
-		else if (!p.compare("WheelUp", Qt::CaseInsensitive)) g |= XMG_WHEELUP;
-		else if (!p.compare("WheelDown", Qt::CaseInsensitive)) g |= XMG_WHEELDN;
+		int act = XMG_DBLCLICK;
+		while ((act <= XMG_WHEELDN) && p.compare(QString(gestureNames[act]).remove(' '), Qt::CaseInsensitive)) act++;
+		if (act <= XMG_WHEELDN) g |= act;
 		else if (!p.compare("Ctrl", Qt::CaseInsensitive)) g |= Qt::ControlModifier;
 		else if (!p.compare("Alt", Qt::CaseInsensitive)) g |= Qt::AltModifier;
 		else if (!p.compare("Shift", Qt::CaseInsensitive)) g |= Qt::ShiftModifier;
 		else if (!p.compare("Meta", Qt::CaseInsensitive)) g |= Qt::MetaModifier;
 		else return 0;
 	}
-	// (a click needs a modifier, as mouse_gesture() makes them)
-	const int act = g & XMG_ACTS;
-	if ((act < XMG_DBLCLICK) || (act > XMG_WHEELDN) || (((act == XMG_LCLICK) || (act == XMG_RCLICK)) && !(g & ~XMG_ACTS))) return 0;
-	return g;
+	return gesture_valid(g) ? g : 0;
 }
 
 // the other actions of the main window that have that gesture
@@ -1022,7 +1035,7 @@ QList<int> hotkeys_mouse_holders(const xHotkeySet& set, int id, int g) {
 }
 
 static void hotkeys_mouse_put(xHotkeySet& set, int id, int g) {
-	if (g == hotkeys_mouse_default(set.base, id)) {
+	if (g == hotkeys_mouse_default(id)) {
 		set.mouse.erase(id);
 	} else {
 		set.mouse[id] = g;

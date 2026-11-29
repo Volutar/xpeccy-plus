@@ -26,8 +26,7 @@ class xKeyEditor : public QDialog {
 		int foo;
 		int slot;
 		bool mouseOnly = false;		// the Mouse column's: a click, no key
-		int gesture = 0;		// XMG_* and what was held: the click made here
-		bool tookMouse = false;		// Find a key: the last thing done was a click
+		int gesture = 0;		// XMG_* and what was held: done here (Find a key: the last thing done)
 		QLabel lab;
 		QLabel hint;
 		QPushButton but;

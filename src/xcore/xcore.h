@@ -741,10 +741,8 @@ typedef struct {
 	int mouse;		// live mouse gesture on the picture, XMG_*: 0 none
 } xShortcut;
 
-// A mouse gesture a hotkey can have besides its keys, in the main window: what is done
-// with the buttons and the wheel, and the modifiers held (Qt::KeyboardModifiers, as
-// xNativeMods gives). A left or right click alone is not one: the left is the machine's
-// (the grab, the resume), the right opens the menu
+// A hotkey's mouse gesture over the picture: XMG_* | the modifiers (as xNativeMods gives);
+// a plain left or right click is none (the machine's, the menu's)
 #define XMG_DBLCLICK	1
 #define XMG_LCLICK	2
 #define XMG_RCLICK	3
@@ -781,13 +779,15 @@ void hotkeys_resolve(const xHotkeySet&, int, QKeySequence*);
 QList<int> hotkeys_holders(const xHotkeySet&, int, const QKeySequence&);
 void hotkeys_put(xHotkeySet&, int, const QKeySequence*);
 void hotkeys_assign(xHotkeySet&, int, int, const QKeySequence&);
-int hotkeys_mouse_default(int, int);
+int hotkeys_mouse_default(int);
 int hotkeys_mouse(const xHotkeySet&, int);
 QList<int> hotkeys_mouse_holders(const xHotkeySet&, int, int);
 void hotkeys_mouse_assign(xHotkeySet&, int, int);
 int shortcut_mouse(int, int);
 QString mouse_gesture_text(int, bool = false);	// true: as the config keeps it
 int mouse_gesture(int, Qt::KeyboardModifiers);	// XMG_* and what is held; 0: no gesture
+int mouse_button_act(Qt::MouseButton);		// XMG_*CLICK, 0 for another button
+int mouse_wheel_act(QPoint);			// XMG_WHEEL* by angleDelta, 0 for none
 const xHotkeySet& hotkeys_get();
 void hotkeys_set(const xHotkeySet&);
 const char* hotkeys_preset_name(int);

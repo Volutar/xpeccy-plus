@@ -172,7 +172,7 @@ QVariant xHotkeyModel::data(const QModelIndex& idx, int role) const {
 	xShortcut* tab = shortcut_tab();
 	int t = list[row].tab;
 	QKeySequence keys[2];
-	if ((t >= 0) && (col > 0)) hotkeys_resolve(*set, tab[t].id, keys);
+	if ((t >= 0) && (col > 0) && (col < 3)) hotkeys_resolve(*set, tab[t].id, keys);
 	// a key Custom has of its own, unlike its base; the mouse's only in the main window
 	bool mouse = (col == 3);
 	bool own = (t >= 0) && (set->preset == HKP_CUSTOM) && (mouse ? set->mouse.count(tab[t].id) : set->over.count(tab[t].id));
@@ -195,7 +195,7 @@ QVariant xHotkeyModel::data(const QModelIndex& idx, int role) const {
 			break;
 		case Qt::ToolTipRole:
 			if (own && mouse) {
-				int base = hotkeys_mouse_default(set->base, tab[t].id);
+				int base = hotkeys_mouse_default(tab[t].id);
 				var = QString("%0: %1").arg(presetTitles[set->base]).arg(base ? mouse_gesture_text(base) : QString("none"));
 			} else if (own && (col > 0)) {
 				QKeySequence base[2];
@@ -502,7 +502,12 @@ xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 	lab.setMinimumWidth(240);
 	lay->addWidget(&lab);
 	// what the mouse can do here, under the value, from the start: the window is that wide
+#ifdef __APPLE__
+	// (Ctrl with the left button is a right click there)
+	hint.setText("Double Click, Middle Click, Wheel Up, Wheel Down\nLeft Click, Right Click: with Cmd, Alt or Shift held");
+#else
 	hint.setText("Double Click, Middle Click, Wheel Up, Wheel Down\nLeft Click, Right Click: with Ctrl, Alt or Shift held");
+#endif
 	hint.setAlignment(Qt::AlignCenter);
 	hint.setForegroundRole(QPalette::PlaceholderText);
 	lay->addWidget(&hint);
@@ -521,7 +526,7 @@ void xKeyEditor::keyPressEvent(QKeyEvent* ev) {
 		if (ev->key() == Qt::Key_Escape) reject();
 		return;
 	}
-	tookMouse = false;
+	gesture = 0;
 	lab.setStyleSheet(QString());
 	QString str;
 	Qt::KeyboardModifiers mods = xNativeMods(ev->modifiers());
@@ -554,7 +559,7 @@ void xKeyEditor::keyPressEvent(QKeyEvent* ev) {
 }
 
 void xKeyEditor::keyReleaseEvent(QKeyEvent*) {
-	if (!mouseOnly && !tookMouse && kseq.isEmpty())
+	if (!mouseOnly && !gesture && kseq.isEmpty())
 		lab.setText("<press now>");
 }
 
@@ -565,7 +570,6 @@ void xKeyEditor::takeMouse(Qt::KeyboardModifiers mods, int act) {
 	int g = mouse_gesture(act, mods);
 	if (!g) return;
 	gesture = g;
-	tookMouse = true;
 	lab.setText(mouse_gesture_text(gesture));
 	lab.setStyleSheet("font-weight: bold");
 }
@@ -577,15 +581,12 @@ void xKeyEditor::showHint(bool on) {
 }
 
 void xKeyEditor::mousePressEvent(QMouseEvent* ev) {
-	if (ev->button() == Qt::LeftButton) takeMouse(ev->modifiers(), XMG_LCLICK);
-	else if (ev->button() == Qt::RightButton) takeMouse(ev->modifiers(), XMG_RCLICK);
-	else if (ev->button() == X_MidButton) takeMouse(ev->modifiers(), XMG_MCLICK);
+	takeMouse(ev->modifiers(), mouse_button_act(ev->button()));
 	QDialog::mousePressEvent(ev);
 }
 
 void xKeyEditor::wheelEvent(QWheelEvent* ev) {
-	int d = ev->angleDelta().y() ? ev->angleDelta().y() : ev->angleDelta().x();
-	if (d) takeMouse(ev->modifiers(), (d > 0) ? XMG_WHEELUP : XMG_WHEELDN);
+	takeMouse(ev->modifiers(), mouse_wheel_act(ev->angleDelta()));
 }
 
 void xKeyEditor::mouseDoubleClickEvent(QMouseEvent* ev) {
@@ -601,7 +602,6 @@ void xKeyEditor::edit(int f, int s, const QString& name, const QKeySequence& seq
 	slot = s;
 	kseq = seq;
 	mouseOnly = false;
-	tookMouse = false;
 	gesture = 0;
 	setWindowTitle(QString("%0: %1").arg(name).arg(s ? "Alternate" : "Key"));
 	lab.setText(kseq.isEmpty() ? "<no key>" : shortcutText(kseq));
@@ -616,7 +616,6 @@ void xKeyEditor::editMouse(int f, const QString& name, int g) {
 	slot = 2;
 	kseq = QKeySequence();
 	mouseOnly = true;
-	tookMouse = false;
 	gesture = g;
 	setWindowTitle(QString("%0: Mouse").arg(name));
 	lab.setText(g ? mouse_gesture_text(g) : QString("<none>"));
@@ -629,14 +628,13 @@ void xKeyEditor::editMouse(int f, const QString& name, int g) {
 void xKeyEditor::clear() {
 	kseq = QKeySequence();
 	gesture = 0;
-	tookMouse = false;
 	lab.setText(mouseOnly ? "<none>" : "<no key>");
 	lab.setStyleSheet(QString());
 }
 
 void xKeyEditor::okay() {
 	reject();
-	if (mouseOnly || tookMouse) {
+	if (mouseOnly || gesture) {
 		emit s_mouse(foo, gesture);
 	} else {
 		emit s_done(foo, slot, kseq);

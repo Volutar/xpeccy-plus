@@ -537,8 +537,8 @@ void MainWin::socketRead() {
 			}
 		}
 	} else if (com == "wheel") {
-		// wheel X Y STEPS [alt|ctrl|shift]: the wheel turned at a point of the window, up
-		// for STEPS above 0 (a posted one goes where the real pointer is)
+		// wheel X Y STEPS [alt|ctrl|shift]: up for STEPS above 0 (a posted one goes where the
+		// real pointer is); Qt's names - on macOS ctrl is Cmd
 		if (prm.size() > 3) {
 			QPoint gp = frame->mapToGlobal(QPoint(prm[1].toInt(), prm[2].toInt()));
 			Qt::KeyboardModifiers mods = Qt::NoModifier;
@@ -547,7 +547,7 @@ void MainWin::socketRead() {
 				else if (prm[4] == "ctrl") mods = Qt::ControlModifier;
 				else if (prm[4] == "shift") mods = Qt::ShiftModifier;
 			}
-			QPointer<QWidget> w = QApplication::widgetAt(gp);
+			QWidget* w = QApplication::widgetAt(gp);
 			QByteArray name("nothing");
 			if (w) {
 				name = w->metaObject()->className();
