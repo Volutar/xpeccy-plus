@@ -497,7 +497,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				QJsonArray ra = rv.isArray() ? rv.toArray() : QJsonArray({rv});
 				foreach(QJsonValue r, ra) {
 					unsigned char c = robikKeyNamed(r.toString());
-					if (!c) return fail(QString("no key of the Robik's own is called \"%0\"").arg(r.toString()));
+					if (!c) return fail(QString("the Robik keyboard has no key called \"%0\"").arg(r.toString()));
 					key.robik.append((char)c);
 				}
 			}
@@ -519,14 +519,14 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 			}
 			if (ko.contains("lamp")) {
 				key.lamp = color(ko.value("lamp").toString());
-				if (!key.lamp.isValid()) return fail(QString("the lamp's color is not one: %0").arg(ko.value("lamp").toString()));
+				if (!key.lamp.isValid()) return fail(QString("the lamp's color is not a valid color: %0").arg(ko.value("lamp").toString()));
 				key.hasZx = true;
 			}
 			// a polygon of right angles instead of the box; the box is its bounds
 			if (ko.contains("outline")) {
 				key.outline = cleanPoly(points(ko.value("outline")));
 				if (!isRectilinear(key.outline))
-					return fail("its outline is not a polygon of right angles");
+					return fail("the outline must be a polygon with right-angle corners only");
 				QRectF br = QPolygonF(key.outline).boundingRect();
 				key.x = br.x();
 				key.y = br.y();
@@ -560,7 +560,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				if (po.contains("outline")) {
 					part.outline = cleanPoly(points(po.value("outline")));
 					if (!isRectilinear(part.outline))
-						return fail(pw + "its outline is not a polygon of right angles");
+						return fail(pw + "the outline must be a polygon with right-angle corners only");
 					QRectF br = QPolygonF(part.outline).boundingRect();
 					part.x = br.x();
 					part.y = br.y();
@@ -759,7 +759,7 @@ bool VkSkin::readCap(const QJsonObject& o, Key& key, QString& why) const {
 			for (int i = 0; i < 4; i++)
 				key.corner[i] = ca.at(i).toDouble();
 		} else {
-			why = "its corner is a number or four of them";
+			why = "the corner must be one number or four";
 			return false;
 		}
 		key.hasCorner = true;
@@ -887,7 +887,7 @@ bool VkSkin::makeKeys(QString* err) {
 			} else if (zxKeyAt(r, i)) {
 				vk.zx = QByteArray(1, (char)zxKeyAt(r, i));
 			} else {
-				if (err) *err = QString("key %0 of row %1 is off the 48K's rows and has no \"zx\"").arg(i).arg(r);
+				if (err) *err = QString("key %0 of row %1 is outside the 48K's rows and has no \"zx\"").arg(i).arg(r);
 				return false;
 			}
 			vk.ch = (vk.zx.size() == 1) ? (unsigned char)vk.zx[0] : 0;

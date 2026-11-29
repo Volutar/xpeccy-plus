@@ -1063,10 +1063,9 @@ void MainWin::slowHint() {
 	xlog(XLG_VIDEO, XLL_INFO, "slow: %.1f fps of %.1f, Frame skip offered", conf.vid.curfps, rate);
 	pause(true, PR_EXTRA);
 	QMessageBox box(QMessageBox::Information, "Frame skip",
-		QString("This computer cannot keep up with the machine: it runs at %0 frames a second "
-		"instead of %1.\n\n"
-		"Frame skip leaves a frame undrawn now and then, so the machine and its sound keep "
-		"their speed. It can be turned off in Options (Video).")
+		QString("This computer cannot keep up with the machine: it runs at %0 frames a second instead of %1.\n"
+		"\n"
+		"Frame skip drops a frame from the screen now and then, so the machine and its sound keep full speed. You can turn it off in Options (Video).")
 		.arg(conf.vid.curfps, 0, 'f', 0).arg(rate, 0, 'f', 0), QMessageBox::NoButton, this);
 	QPushButton* on = box.addButton("Turn On", QMessageBox::AcceptRole);
 	QPushButton* later = box.addButton("Not Now", QMessageBox::RejectRole);
@@ -2621,7 +2620,7 @@ int MainWin::askRunKeep(const QString& path) {
 	box.addButton(QMessageBox::Cancel);
 	box.setDefaultButton(run);
 	QCheckBox* keep = new QCheckBox("Remember my choice");
-	keep->setToolTip("Options > File types can change it");
+	keep->setToolTip("You can change it later in Options > File types");
 	box.setCheckBox(keep);
 	box.exec();
 	int res = (box.clickedButton() == run) ? AR_RUN : (box.clickedButton() == mount) ? AR_MOUNT : -1;
@@ -2948,7 +2947,7 @@ void MainWin::screenShot(bool clip) {
 	}
 	if (((frm == SCR_SCR) || (frm == SCR_HOB)) && !scrView.on && !shot_zx_screen(comp)) {
 		scrCounter = 0;		// a series would only say it again
-		setMessage(" not the ZX screen: no SCR ");
+		setMessage(" not the ZX screen: no SCR saved ");
 		return;
 	}
 	QString fnams = shot_path(fext);
@@ -3984,7 +3983,7 @@ void MainWin::mbSet(bool on) {
 // where a menu bar just taken off is found again
 void MainWin::mbGoneNote(bool on) {
 	if (!on && mbHidden() && !conf.vid.fullScreen)	// fullscreen has it hidden anyway
-		setMessage(" menu bar: top edge or right-click ", 4.0);
+		setMessage(" menu bar: move the mouse to the top edge or right-click ", 4.0);
 }
 
 // A window that covers the monitor exactly is scanned out on its own, past the
@@ -5043,11 +5042,10 @@ bool MainWin::padGameEdited() {
 	if (c->gameEdit == GE_ASK) {
 		if (!c->gameChanged()) return true;	// a control set back after a cancel
 		QMessageBox box(QMessageBox::Question, "Gamepads",
-			QString("You changed player 1's bindings, the ones from %0.\nWhere should the change go?").arg(name),
+			QString("You changed player 1's bindings, which came from %0.\nWhere should the change be saved?").arg(name),
 			QMessageBox::NoButton, QApplication::activeWindow());
-		box.setInformativeText(QString("Game config: kept in %0.\n"
-			"User config: into your usual bindings.\n"
-			"Temporary: until the next image.").arg(name));
+		box.setInformativeText(QString("Game config: saved in %0.\nUser config: saved to your usual bindings.\n"
+			"Temporary: kept until you open another image.").arg(name));
 		QPushButton* btFile = box.addButton("Game config", QMessageBox::AcceptRole);
 		QPushButton* btAll = box.addButton("User config", QMessageBox::AcceptRole);
 		QPushButton* btNow = box.addButton("Temporary", QMessageBox::AcceptRole);

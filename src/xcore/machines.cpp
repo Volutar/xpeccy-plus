@@ -966,7 +966,7 @@ static void mac_rom_missing(const QString& slot, const std::string& path) {
 
 static void mac_rom_warn() {
 	if (romMissing.isEmpty()) return;
-	QString msg = "These ROM files could not be read, the machine runs without them:";
+	QString msg = "These ROM files could not be read, so the machine runs without them:";
 	foreach(QString ln, romMissing) msg += "<br>" + ln.toHtmlEscaped();
 	romMissing.clear();
 	shitHappens(msg.toUtf8().constData());

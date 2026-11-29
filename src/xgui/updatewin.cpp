@@ -308,7 +308,7 @@ void xUpdateRun::got(const QString& file) {
 	QString root = ok ? sn_unpacked_root(stage) : QString();
 	if (ok && !QFileInfo::exists(root + "/" XPKGNAME ".exe")) {
 		ok = false;
-		err = tr("the archive has no program in it");
+		err = tr("the archive does not contain the program");
 	}
 	// a Qt 5 build is the one for Windows 7 and 8.1, where Qt 6 does not start: an update
 	// never moves an install from one Qt to the other, whatever the file was called - but
@@ -348,7 +348,7 @@ void xUpdateRun::ready() {
 	updPend.kind = upd_kind();
 	bar->hide();
 	line->hide();
-	lab->setText(tr("Xpeccy+ %0 is ready. Restart now, or it takes the place of this one when you quit.").arg(updPend.version));
+	lab->setText(tr("Xpeccy+ %0 is ready. Restart now, or it is installed when you quit.").arg(updPend.version));
 	btnRestart->show();
 	btnRestart->setDefault(true);
 	box->button(QDialogButtonBox::Cancel)->setText(tr("Later"));
@@ -403,18 +403,18 @@ xUpdateWin::xUpdateWin(QWidget* p, const upRelease& r, const QString& news, bool
 	}
 	lay->addWidget(head);
 	QLabel* mine = new QLabel(same
-		? tr("You have %0 for %1, which this ARM64 computer runs under emulation. The native build of the same version runs faster.").arg(upd_name(), upd_own_arch())
+		? tr("You have %0 for %1, which runs under emulation on this ARM64 computer. The native build of the same version is faster.").arg(upd_name(), upd_own_arch())
 		: tr("You have %0.").arg(upd_name()));
 	mine->setWordWrap(true);
 	lay->addWidget(mine);
 	if (rel.native && !same) {
-		QLabel* arm = new QLabel(tr("It comes as the native ARM64 build, faster on this computer than this %0 one under emulation.").arg(upd_own_arch()));
+		QLabel* arm = new QLabel(tr("It comes as the native ARM64 build, which is faster on this computer than the %0 one under emulation.").arg(upd_own_arch()));
 		arm->setWordWrap(true);
 		lay->addWidget(arm);
 	}
 	// a package renamed or no longer made: the page is all there is, and why is said
 	if (rel.asset.url.isEmpty() && !QString(XPACKAGE).isEmpty()) {
-		QLabel* none = new QLabel(tr("It has no %0 file like yours: download the one for your system from the release page.").arg(XPACKAGE));
+		QLabel* none = new QLabel(tr("The release has no %0 file like yours: download the file for your system from the release page.").arg(XPACKAGE));
 		none->setWordWrap(true);
 		lay->addWidget(none);
 	}
@@ -753,7 +753,7 @@ void upd_report(QWidget* main) {
 		if (!updDone.kept.isEmpty()) {
 			QStringList names;
 			foreach(QString rel, updDone.kept) names.append(QDir::toNativeSeparators(rel));
-			text += "<br><br>" + QObject::tr("These files of yours were kept; the new version's are in %0:")
+			text += "<br><br>" + QObject::tr("Your changed files were kept; the new version's copies are in %0:")
 				.arg(QDir::toNativeSeparators("config/update-" + updDone.version))
 				+ "<br>" + names.join("<br>");
 		}
@@ -764,7 +764,7 @@ void upd_report(QWidget* main) {
 		QTimer::singleShot(15000, []() {up_resume(QCoreApplication::applicationDirPath());});
 	} else if (updDone.state == UPR_UNDONE) {
 		QMessageBox* box = new QMessageBox(QMessageBox::Warning, QObject::tr("Update"),
-			QObject::tr("The update to %0 was cut short. The version you had is back.").arg(updDone.version), QMessageBox::Ok, main);
+			QObject::tr("The update to %0 did not finish. Your previous version was restored.").arg(updDone.version), QMessageBox::Ok, main);
 		box->setAttribute(Qt::WA_DeleteOnClose);
 		box->show();
 	}

@@ -128,7 +128,7 @@ bool up_apply(const QString& app, const QString& stage, const QString& version,
 	jr.stopAfter = stopAfter;
 	jr.file.setFileName(app + "/" UP_JOURNAL);
 	if (!jr.file.open(QFile::WriteOnly | QFile::Truncate)) {
-		if (err) *err = "Cannot write in the program's folder";
+		if (err) *err = "Cannot write to the program's folder";
 		return false;
 	}
 	jr.line("update\t" + version);

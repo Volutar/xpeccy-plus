@@ -1107,8 +1107,8 @@ void MainWin::updateStatus() {
 			if (!prog.isEmpty()) {
 				QString user = QString::fromLocal8Bit(xm_next_card_kept().c_str());
 				tip = QString("SD card\nCard for %0: %1").arg(prog, (sdc->vfat && !sdc->vfat->home)
-					? QString("System/Next, what is written kept in memory") : QString("System/Next and the program's folder"));
-				if (!user.isEmpty()) tip += QString("\nyours, %0, is back on Eject").arg(QFileInfo(user).fileName());
+					? QString("System/Next; what is written stays in memory") : QString("System/Next and the program's folder"));
+				if (!user.isEmpty()) tip += QString("\nyour card, %0, comes back on Eject").arg(QFileInfo(user).fileName());
 			}
 			if (sdc->image && sdc_protected(sdc)) tip += "\nwrite protected";
 		} else {
