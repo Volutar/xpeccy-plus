@@ -6,7 +6,7 @@
 Xpeccy+ opens snapshots, tapes, disks, cartridges, RZX recordings and ZX screens, and saves
 snapshots, tapes and disks. The **File** menu opens and saves them and keeps the quick
 saves. Tapes and disks have pages of their own under the **Media** menu:
-[Tapes](tapes.md) and [Floppy disks](disks.md). Which machine a file runs on is set on the
+[Tapes](tapes.md) and [Floppy disks](disks.md). You set which machine a file runs on in the
 [File types page](options-file-types.md).
 
 ## File formats
@@ -34,28 +34,29 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 | Cheats | `.pok` | yes, into the [Cheats](cheats.md) window | no |
 | Archive | `.zip`, `.gz`, `.7z` | yes, an image in it: see [Images in archives](#images-in-archives) | no |
 
-A Hobeta file opens as a TR-DOS file on a disk: in drive A, or in the drive picked from the
-file types of the open dialog. A drive with no disk gets a new, formatted one first. A
-Hobeta screen (a `C` file of 6912 bytes) opens as a screen, unless **Disk** is picked in
-the open dialog.
+A Hobeta file opens as a TR-DOS file on a disk, in drive A or in the drive you pick among
+the file types of the open dialog. If that drive has no disk, it first gets a new, formatted
+one. A Hobeta screen (a `C` file of 6912 bytes) opens as a screen, unless you pick **Disk**
+in the open dialog.
 
 ```{index} RAW file to disk
 ```
 
-**RAW file to disk** is a choice of file type in the open dialog. It writes any file onto
+**RAW file to disk** is one of the file types in the open dialog. It writes any file onto
 the disk in drive A as a TR-DOS file, in parts if the file is long.
 
-Screenshots, video and sound files are in [Capture menu](capture.md).
+For screenshots, video and sound files, see [Capture menu](capture.md).
 
 ### Screens
 
 ```{index} SCR; open, screen file
 ```
 
-A screen file is shown over the machine, which stops meanwhile. The picture is drawn as
-the machine draws its own screen, with its border, through the shader, size and border
-size set. Press any key that is not a hotkey, or click the picture, and the machine goes
-on from where it stopped, its memory, colors and border as they were.
+A screen file is shown over the machine, and the machine stops while it is shown. The
+picture is drawn the way the machine draws its own screen: with its border, through the
+shader, at the size and border size that are set. Press any key that is not a hotkey, or
+click the picture, and the machine goes on from where it stopped, with its memory, colors
+and border as they were.
 
 | Size | What it holds |
 |---|---|
@@ -63,22 +64,23 @@ on from where it stopped, its memory, colors and border as they were.
 | 6144 bytes | the picture alone: black on white |
 | 6976 bytes | the picture and a ULA+ palette |
 
-A ULA+ palette shows on every machine, **ULA plus** on or not. FLASH blinks.
+A ULA+ palette shows on every machine, whether **ULA plus** is on or not. FLASH blinks.
 
-The border takes the color most of the picture's edge has, BRIGHT left out; with a ULA+
-palette, the border color nearest to it.
+The border takes the color that most of the picture's edge has, leaving BRIGHT out. With a
+ULA+ palette, it takes the border color nearest to that.
 
-Over the picture you can take screenshots - an SCR or Hobeta one saves the screen shown -
-change the size, go fullscreen or switch the shader. A hotkey that changes
-the machine, such as Reset, Open, Quick Load, Pause or the Debugger, ends the picture
-first. A reset or another machine ends it too.
+While the picture is shown, you can take screenshots, change the size, go fullscreen or
+switch the shader. An SCR or Hobeta screenshot saves the screen shown. A hotkey that
+changes the machine, such as Reset, Open, Quick Load, Pause or the Debugger, first ends the
+picture. A reset or a switch to another machine ends it too.
 
-A screen never switches the machine, and it is not the game: the window title, pads,
-cheats and saves stay with the game that was in. **Recent** takes it, **Reload** keeps to
-the game. It shows on every machine, whatever video mode the machine is in: the picture is
-drawn as a plain ZX screen, the machine's own modes and layers set aside. While a disk is
-being read or written it cannot be shown, and a message says so. A screen named on the
-command line shows before the machine starts; the machine starts after the key.
+A screen never switches the machine, and it does not count as the game: the window title,
+pads, cheats and saves stay with the game that was in. The screen goes on the **Recent**
+list, but **Reload** still opens the game. The screen shows on every machine, whatever
+video mode the machine is in: the picture is drawn as a plain ZX screen, without the
+machine's own modes and layers. A screen cannot be shown while a disk is being read or
+written, and a message says so. A screen named on the command line shows before the
+machine starts, and the machine starts after you press a key.
 
 ## Opening a file
 
@@ -87,37 +89,37 @@ command line shows before the machine starts; the machine starts after the key.
 
 **File > Open...** opens the program's file dialog. You can also drop a file onto the
 window, pick one from **File > Recent** or from **Favorites**, or name it on the command
-line. Whether a tape or a disk is run or only mounted is explained in
-[Run a program](getting-started.md#run-a-program).
+line. [Run a program](getting-started.md#run-a-program) explains whether a tape or a disk
+is run or only mounted.
 
-To choose Run or Mount for one file only, hold Shift as you drop it, or as you click
-**Open** in the open dialog. A small menu asks: **Run** or **Mount**.
+To choose Run or Mount for one file only, hold Shift while you drop it, or while you click
+**Open** in the open dialog. A small menu then asks: **Run** or **Mount**.
 
-**File > Recent** lists the last 10 files opened, newest first. Click a file to open it, or
-press its number: **1** to **9**, and **0** for the tenth. Hold the mouse over an item
-to see where the file is. A file that no longer exists is reported and taken off the list.
-A file of a type Xpeccy+ does not know is reported as **Unknown file type** and does not
-go on the list.
-**Clear** empties the list. A file whose game has saves has an arrow: hold the mouse over it
-to see the game's saves, newest first, and click one to load it (see
-[Quick saves](#quick-saves)). On macOS that menu also starts with **Open**, which opens the
+**File > Recent** lists the last 10 files you opened, newest first. Click a file to open it,
+or press its number: **1** to **9**, and **0** for the tenth. Hold the mouse over an item
+to see where the file is. If a file no longer exists, a message says so, and the file is
+taken off the list. If Xpeccy+ does not know the file's type, the message says
+**Unknown file type**, and the file does not go on the list.
+**Clear** empties the list. If a file's game has saves, the file has an arrow. Hold the
+mouse over it to see the game's saves, newest first, and click one to load it (see
+[Quick saves](#quick-saves)). On macOS this menu also starts with **Open**, which opens the
 file.
 
-The **Recent Files** hotkey opens the list over the picture, so a file can be opened with
-two keys: the hotkey, then the file's number. It has no key at first; set one on the
-[Hotkeys page](hotkeys.md).
+The **Recent Files** hotkey opens the list over the picture, so you can open a file with
+two keys: the hotkey, then the file's number. The hotkey has no key at first. You can set
+one on the [Hotkeys page](hotkeys.md).
 
 **File > Reload** opens the last file again, the way it was opened: into the same drive,
-run or mounted. After a quick save is loaded, it opens the game the window title names,
-on the machine the save is on. If you loaded a labels file in the Debugger, it is read
-again too.
+run or mounted. After you load a quick save, it opens the game that the window title names,
+on the machine the save is on. If you loaded a labels file in the Debugger, it reads that
+file again too.
 
 ```{index} Auto-load labels, labels file
 ```
 
-When **Auto-load labels** is ticked on the **Debugger** page of **Options**, opening a file
-also loads a `.labels` file of the same name from the same folder, if there is one, with
-the marks, comments and breakpoints it may hold (see
+If **Auto-load labels** is ticked on the **Debugger** page of **Options**, opening a file
+also loads a `.labels` file with the same name from the same folder, if there is one. The
+labels file may hold marks, comments and breakpoints (see
 [Label files](debugger-code.md#label-files)). A disk opened into drive B, C or D does not
 load labels.
 
@@ -127,32 +129,34 @@ load labels.
 ```
 
 A snapshot, tape or disk packed in a `.zip`, `.gz` or `.7z` archive opens as if it were not
-packed: open the archive, drop it onto the window, pick it from **Recent** or name it on the
-command line. No archiver is needed.
+packed. Open the archive, drop it onto the window, pick it from **Recent** or name it on
+the command line. You do not need an archiver.
 
-Only the images the open is for are offered: **Disk** in the open dialog offers the disks
-in the archive, the Tape Player's **Open** its tapes. Text files, pictures, cheats and the
-`SCRSHOT`, `INFO` and `POKES` folders of an archive are left out. A screen opens from an
-archive only when there is no other image in it; **Screen** in the open dialog offers
-every screen in the archive, those in `SCRSHOT` too.
+Xpeccy+ offers only the images of the kind you are opening: **Disk** in the open dialog
+offers the disks in the archive, and the Tape Player's **Open** offers its tapes. Text
+files, pictures, cheats and the `SCRSHOT`, `INFO` and `POKES` folders of an archive are left
+out. A screen opens from an archive only if there is no other image in it. **Screen** in
+the open dialog offers every screen in the archive, including those in `SCRSHOT`.
 
 ![Open from Archive](images/open-archive.png)
 
-An archive with one image opens it at once. With several, **Open from Archive** lists them
-with their kind and size, the first one ready: Side A before Side B, Part 2 before Part 10.
-The command line takes the first one without asking.
+If an archive has one image, that image opens at once. If it has several,
+**Open from Archive** lists them with their kind and size, with the first one selected:
+Side A before Side B, Part 2 before Part 10. From the command line, the first one opens
+without asking.
 
-The window title, **Recent**, **Favorites** and **Reload** name the image with its archive,
-as `game.zip > Side B.tzx`, and open that image again. While a disk or a tape from an
-archive with several of its kind is in, the drive's menu and the tape menu list them under
-**Open...**, the one that is in marked: pick another to put it in.
+The window title, **Recent**, **Favorites** and **Reload** show the image's name with its
+archive, such as `game.zip > Side B.tzx`, and open that image again. If a disk or a tape
+comes from an archive with several images of its kind, the drive's menu and the tape menu
+list them under **Open...** while it is in. The one that is in is marked; pick another to
+put it in.
 
-Nothing is written into an archive. A changed disk from one is saved as a file of its own:
-the save dialog offers the image's name in the archive's folder. A `.labels` file is looked
-for in that folder too, named after the image.
+Xpeccy+ never writes into an archive. A changed disk from an archive is saved as a file of
+its own: the save dialog offers the image's name in the archive's folder. Xpeccy+ also
+looks for a `.labels` file in that folder, named after the image.
 
-An encrypted archive, a ZIP64 one, one split into parts, or an image that unpacks to more
-than 256 MB is not opened; a message says why.
+Xpeccy+ does not open an encrypted archive, a ZIP64 archive, an archive split into parts,
+or an image that unpacks to more than 256 MB. A message says why.
 
 ### The other sides beside an image
 
@@ -160,51 +164,54 @@ than 256 MB is not opened; a message says why.
 ```
 
 A game on two sides, or on several tapes or disks, usually comes as several files in one
-folder. While a tape or a disk is in, the tape menu and the drive's menu list the other files
-of its set under **Open...**, the one that is in marked: pick another to put it in. More than
-eight go into a submenu named after the folder. The same list drops down from the file's
-name at the top of the **Tape Player** and of each drive's page in the **Disk Manager**.
+folder. While a tape or a disk is in, the tape menu and the drive's menu list the other
+files of its set under **Open...**. The one that is in is marked; pick another to put it
+in. If there are more than eight, they go into a submenu named after the folder. The same
+list drops down from the file's name at the top of the **Tape Player** and of each drive's
+page in the **Disk Manager**.
 
-The drives share a set: an empty drive B, or one whose disk has no set of its own, lists the
-set of the disk in drive A, so the program's second disk goes into B with one click. A disk
-that is in another drive is shown with that drive's letter and cannot be picked. While the
-tape plays, its other sides cannot be picked either, as it cannot be ejected.
+The drives share a set. If drive B is empty, or its disk has no set of its own, it lists
+the set of the disk in drive A, so you can put the program's second disk into B with one
+click. A disk that is in another drive is shown with that drive's letter, and you cannot
+pick it. While the tape plays, you cannot pick its other sides either, because the tape
+cannot be ejected.
 
-A side picked from the list is still the same game: the quick saves go on into its folder,
-and its gamepad bindings and its cheat file stay, as when the next tape of a set goes in by
-itself (see [Tapes](tapes.md)). The side goes in while the machine runs, with no pause in
-the picture or the sound.
+A side you pick from the list is still the same game. The quick saves still go into its
+folder, and its gamepad bindings and its cheat file stay, just as when the next tape of a
+set goes in by itself (see [Tapes](tapes.md)). The side goes in while the machine runs,
+with no pause in the picture or the sound.
 
 ```{index} Next Tape or Disk, Previous Tape or Disk, side; changing by a key
 ```
 
-**Media > Next Tape** or **Next Disk**, Shift+F3, puts in the next side without a menu:
-side B after side A, disk 3 after disk 2, and the first after the last; **Previous Tape** or
-**Previous Disk** goes the other way and has no key at first (see [Hotkeys](hotkeys.md),
-where they are **Next Tape or Disk** and **Previous Tape or Disk**). It works on the tape or
-the drive that the program used last, the one the window title names, and keeps to it while
-you press it again; before the program has used either, on the tape if it is one of a set,
-else on drive A. The menu names which one it is - **Next Tape/Disk** while nothing is in it -
-and grays the items when there is no other side to put in. A playing tape is stopped first. A disk that is in another drive is passed
-over. The screen shows what went in, as `drive A: side B`, or `no other tape`, `no other
-disk`. Of the files of one side, as
-`Side A` and `Side A [a]`, the one with the same notes in brackets goes in. An image from
-an archive of several whose names make no set, as `BR_MHM1.TRD` and `BR_MHM2.TRD`, steps
-through the archive's list, as its menu shows it; the next tape of a set going in by
-itself keeps to the names. The
-{icon}`tape-prev` {icon}`tape-next` buttons of the **Tape Player** and of each drive in the
-**Disk Manager** do the same for the tape or that drive.
+**Media > Next Tape** or **Next Disk** (Shift+F3) puts in the next side without a menu:
+side B after side A, disk 3 after disk 2, and the first after the last. **Previous Tape**
+or **Previous Disk** goes the other way and has no key at first (see [Hotkeys](hotkeys.md),
+where these commands are **Next Tape or Disk** and **Previous Tape or Disk**). The command
+works on the tape or the drive that the program used last, the one the window title names,
+and keeps to it while you press it again. Before the program has used either, it works on
+the tape if the tape is one of a set, and otherwise on drive A. The menu item shows which
+one it is (**Next Tape/Disk** while nothing is in it), and it is grayed out if there is no
+other side to put in. A playing tape is stopped first. A disk that is in another drive is
+skipped. The screen shows what went in, such as `drive A: side B`, or `no other tape`,
+`no other disk`. If one side has several files, such as `Side A` and `Side A [a]`, the one
+with the same notes in brackets goes in. Some archives hold several images whose names make
+no set, such as `BR_MHM1.TRD` and `BR_MHM2.TRD`. For an image from such an archive, the
+command steps through the archive's list, in the order its menu shows. When the next tape
+of a set goes in by itself, it still follows the names. The {icon}`tape-prev`
+{icon}`tape-next` buttons of the **Tape Player** and of each drive in the **Disk Manager**
+do the same for the tape or that drive.
 
-The set is found by the names: files named the same but for the side or the part, as
-`Game (Side A).tzx` and `Game (Side B).tzx`, `Game - Side 1.tzx`, `game_a.tap` and
+Xpeccy+ finds the set by the names: files named the same except for the side or the part,
+such as `Game (Side A).tzx` and `Game (Side B).tzx`, `Game - Side 1.tzx`, `game_a.tap` and
 `game_b.tap`, `Game (Tape 1 of 2).tzx`, `Game - Disk 2.trd`. A number alone does not make a
 part: `Dizzy 2` and `Dizzy 3` are two games. A game with its level tape beside it is a set
-too, as some archives name them: `Game` and `Game - Levels`, `Game - The Game` and
-`Game - Level Data`; the game comes first. Notes in square brackets, as `[a]` or
-`[SpeedLock 4]`, may differ from side to side, and a `.tap` side goes with a `.tzx` one when
-there is no other. An archive beside it counts when it holds one image of that kind, as
-`Game (Side B).tzx.zip`. A tape or disk from an archive holding several lists that archive's
-images instead, as above.
+too, with the names some archives give them: `Game` and `Game - Levels`, `Game - The Game`
+and `Game - Level Data`. The game comes first. Notes in square brackets, such as `[a]` or
+`[SpeedLock 4]`, may differ from side to side. A `.tap` side goes with a `.tzx` one if
+there is no other. An archive beside the file counts if it holds one image of that kind,
+such as `Game (Side B).tzx.zip`. A tape or disk from an archive that holds several images
+lists that archive's images instead, as described above.
 
 ### The file dialog
 
@@ -212,10 +219,10 @@ images instead, as above.
 ```
 
 All opening and saving goes through the program's own file dialog, the same on every
-system. It starts in the folder you used last, at the size you left it, and keeps the width
-you drag the list of places on the left to.
+system. It opens in the folder you used last, at the size you left it. It also keeps the
+width you give the list of places on the left by dragging it.
 
-The list of file types at the bottom is more than a filter: the type you pick says what
+The list of file types at the bottom is more than a filter: the type you pick decides what
 the file is opened as. **Disk** puts a disk into drive A, **RAW file to disk** writes any
 file onto disk A, and with **All files** the file's extension decides. A drive's own
 **Open...** (**Media > Floppy Drives**) puts the disk into that drive.
@@ -225,31 +232,32 @@ file onto disk A, and with **All files** the file's extension decides. A drive's
 ```{index} Save, snapshot; saving, tape; saving, disk; saving
 ```
 
-**File > Save...** saves a snapshot, the tape or a disk. The file types in the dialog say
-what is saved: **Snapshot**, **Tape** when a tape is in, and **Disk A** to **Disk D** for
-each drive with a disk. Type the extension of the format you want; with no extension the
-file gets `.szx`, `.tap` or `.trd`.
+**File > Save...** saves a snapshot, the tape or a disk. The file types in the dialog show
+what is saved: **Snapshot**, **Tape** if a tape is in, and **Disk A** to **Disk D** for
+each drive with a disk. Type the extension of the format you want. Without an extension,
+the file gets `.szx`, `.tap` or `.trd`.
 
-When a tape or a disk is in, there are two snapshot types. **Snapshot with tape and disks**
-puts the images inside the `.szx`; **Snapshot** only names them. The dialog remembers the
-one you picked last. The first time, the program asks once which you want, unless you have
-picked the other type yourself; the [Saves page](options-saves.md) of **Options** changes
-the answer later.
+If a tape or a disk is in, there are two snapshot types. **Snapshot with tape and disks**
+puts the images inside the `.szx`. **Snapshot** only stores their names. The dialog
+remembers the type you picked last. The first time, the program asks once which one you
+want, unless you have already picked the other type yourself. You can change the answer
+later on the [Saves page](options-saves.md) of **Options**.
 
 **WAV recording, export** writes the tape as sound (see
 [Export to WAV](tapes.md#export-to-wav)). It is a copy, not the tape's own file, so the
 tape still counts as changed after the export.
 
-When a file cannot be saved, a message says why, for example a tape with blocks a `.tap`
-cannot hold, or a disk that is not TR-DOS saved as `.trd`.
+If a file cannot be saved, a message says why: for example, a tape has blocks that a
+`.tap` cannot hold, or a disk that is not TR-DOS is saved as `.trd`.
 
 ```{index} Save Changed Disks
 ```
 
 **File > Save Changed Disks** saves every disk that was written to, each to its own file.
-It asks about each disk first: **Yes**, **No** or **Cancel**. The same question is asked
-for a changed disk or tape when you close the program, eject it or put another one in;
-**Cancel** keeps the disk or tape where it is, and keeps the program open.
+It asks about each disk first: **Yes**, **No** or **Cancel**. The program asks the same
+question about a changed disk or tape when you close the program, eject the disk or tape,
+or put another one in. **Cancel** keeps the disk or tape where it is, and keeps the program
+open.
 
 ## Snapshots
 
@@ -265,29 +273,29 @@ moment, and it runs on from there.
 **SZX** is the format to use. A `.szx` saved by Xpeccy+ keeps everything: memory, the
 processor, the sound chips, the disk controller, the tape position, and the exact point in
 the frame. It also records the machine it was taken on, and the file names of the tape and
-the disks. Saved as **Snapshot with tape and disks**, it carries the images too, as they
-were at that moment: the tape, the TR-DOS disks and the +3 disks. A tape that was recorded
-onto, or one over 4 MB (a long WAV), is only named.
+the disks. If you save it as **Snapshot with tape and disks**, it carries the images too,
+as they were at that moment: the tape, the TR-DOS disks and the +3 disks. A tape that was
+recorded onto, or one over 4 MB (a long WAV), is stored by its name only.
 
-When an SZX is opened, its tape and disks go back in: from where they were, or from the
-snapshot's own folder. The tape is wound to the block it was at. A disk that is already
-in its drive is left as it is, so what was written to it since is not lost. A drive the
-snapshot had empty, or a tape it did not have, stays as it is. **Load media** on the
-[Saves page](options-saves.md) can leave all media as they are. Images that a snapshot
+When you open an SZX, its tape and disks go back in, from where they were or from the
+snapshot's own folder. The tape is wound to the block it was at. A disk that is already in
+its drive is left as it is, so what was written to it since is not lost. If the snapshot
+had a drive empty, or had no tape, that drive or the tape stays as it is. **Load media** on
+the [Saves page](options-saves.md) can leave all media as they are. Images that a snapshot
 carries inside it go back in under their old names.
 
-A carried disk goes back to its file only when you save it. If it had unsaved changes when
-the snapshot was taken, or its file is no longer there, it counts as changed, so the program
-asks to save it when you close it, eject the disk or put another one in. When the file is
-gone, the answer **Yes** opens the Save dialog with the old name.
+A disk carried in a snapshot goes back to its file only when you save it. If it had unsaved
+changes when the snapshot was taken, or its file is no longer there, it counts as changed.
+The program then asks to save it when you close the program, eject the disk or put another
+one in. If the file is gone, the answer **Yes** opens the Save dialog with the old name.
 
 An SZX opens on exactly the model it names. If that model is not one of the built-in
-machines, it opens on the nearest one. When the snapshot was taken with something the
+machines, it opens on the nearest one. If the snapshot was taken with something the
 machine does not have - other ULA timings, ULA+, an AY, a disk interface, a device that
 is not emulated - a warning lists what is missing. The machine's settings are not changed
 to match.
 
-What an SZX holds and how Xpeccy+ reads it is in [SZX snapshots](szx.md).
+[SZX snapshots](szx.md) describes what an SZX holds and how Xpeccy+ reads it.
 
 ```{index} Z80, SNA
 ```
@@ -302,8 +310,8 @@ What an SZX holds and how Xpeccy+ reads it is in [SZX snapshots](szx.md).
 
 A `.z80` opens on the model it names, as an SZX does. A `.sna` names only 48K or 128K and
 opens on any machine that can run it: a 48K one anywhere, a 128K one on anything but a 48K.
-The [File types page](options-file-types.md) sets this for each format and says when a
-snapshot needs its own ROM.
+On the [File types page](options-file-types.md) you set this for each format, and the page
+also says when a snapshot needs its own ROM.
 
 ```{index} SPG
 ```
@@ -314,12 +322,12 @@ that machine.
 ```{index} NEX, SNX
 ```
 
-**NEX** programs and **SNX** snapshots need the ZX Spectrum Next. It starts them, and `.sna`
-snapshots too, through NextZXOS, from a card of their own - and a `.z80` when **Auto** does not
-switch it to the model it names: see
-[Starting programs](zx-next.md#starting-programs). The Next's own state saves as `.szx`: a
-`.sna` or `.z80` has no room for it, and a `.nex` holds a program, not a running machine. See
-[Snapshots](zx-next.md#snapshots).
+**NEX** programs and **SNX** snapshots need the ZX Spectrum Next. The Next starts them
+through NextZXOS, from a card of their own. It starts `.sna` snapshots the same way, and a
+`.z80` too if **Auto** does not switch it to the model it names: see
+[Starting programs](zx-next.md#starting-programs). The Next's own state is saved as `.szx`:
+a `.sna` or `.z80` has no room for it, and a `.nex` holds a program, not a running machine.
+See [Snapshots](zx-next.md#snapshots).
 
 ## Quick saves
 
@@ -327,23 +335,25 @@ switch it to the model it names: see
 ```
 
 **File > Quick Save** (F5) saves the machine as it is now into the folder of the game that
-runs: the image you opened last into drive A, as a tape or as a snapshot, or the tape or the
-disk in drive A that started since - a disk run from TR-DOS, say. A disk in drive B does not
-count, nor does another side of the game picked from its list. Each game keeps the last 20
-quick saves; a new one past that number deletes the oldest. The game is known by its
-contents, so the same game opened from an archive, as a plain file or from another folder
-shares its saves. When no game is open, or the game's tape or disk has been taken out, the
-saves go to the folder of the machine instead.
+is running. That game is the image you opened last (into drive A, as a tape or as a
+snapshot), or the tape or the disk in drive A that has started since, for example a disk
+run from TR-DOS. A disk in drive B does not count, and neither does another side of the
+game picked from its list. Each game keeps the last 20 quick saves. Past that number, a new
+save deletes the oldest. Xpeccy+ knows the game by its contents, so the same game shares
+its saves whether you open it from an archive, as a plain file or from another folder. If
+no game is open, or the game's tape or disk has been taken out, the saves go to the folder
+of the machine instead.
 
-A reset, a hard reset or a switch to another machine ends the game: until a tape or a disk
-starts again, the saves go to the folder of the machine, and the window title names no image.
-The reset that starts an image you open is part of the start. Loading a save brings back the
-game it was taken in, so the quick saves after it go to that game's folder. How the game is found and
-what a save carries is in [What a quick save keeps](quick-saves-inside.md).
+A reset, a hard reset or a switch to another machine ends the game. Until a tape or a disk
+starts again, the saves go to the folder of the machine, and the window title names no
+image. The reset that starts an image you open is part of the start. Loading a save brings
+back the game it was taken in, so the quick saves after it go to that game's folder.
+[What a quick save keeps](quick-saves-inside.md) explains how the game is found and what a
+save carries.
 
 **File > Quick Load** (F9) puts back the game's newest quick save, on the machine it was
 taken on. **File > Quick Saves** lists the game's saves, newest first, with the time each
-was taken; hold the mouse over one to see its picture, click it to load it.
+one was taken. Hold the mouse over a save to see its picture, and click it to load it.
 **Show Saves Folder** opens the game's folder.
 
 ![The Quick Saves menu](images/menu-quick-saves.png)
@@ -363,16 +373,17 @@ A save of the ZX Spectrum Next does not take its SD card with it, only its name:
 ```{index} autosave, Resume Last Session
 ```
 
-When the program closes, it saves the machine. **File > Resume Last Session** puts that
-back: the machine, the game and its media. With the pointer on it, the item shows the save
-it will load: its picture, the game and the time; a click on the picture loads it too. To start
-where you left off every time, choose
-**Resume last session** in **Machine at start** on the [Application page](options-application.md).
+When the program closes, it saves the machine. **File > Resume Last Session** brings that
+back: the machine, the game and its media. If you hold the pointer on the item, it shows
+the save it will load: its picture, the game and the time. Clicking the picture loads the
+save too. To start where you left off every time, choose **Resume last session** in
+**Machine at start** on the [Application page](options-application.md).
 
-The autosave on exit goes where a quick save would: into the folder of the game that runs, or
-of the machine after a reset. Each folder keeps the last few of them, and **Resume Last
-Session** loads the newest. The [Saves page](options-saves.md) of **Options** can also save
-every few minutes of play, and sets how many saves of each kind a game keeps.
+The autosave on exit goes where a quick save would: into the folder of the game that is
+running, or into the machine's folder after a reset. Each folder keeps the last few
+autosaves, and **Resume Last Session** loads the newest. On the
+[Saves page](options-saves.md) of **Options** you can also have the machine saved every few
+minutes of play, and set how many saves of each kind a game keeps.
 
 ### Save History
 
@@ -381,7 +392,7 @@ every few minutes of play, and sets how many saves of each kind a game keeps.
 
 **File > Save History...** (Shift+F9) lists every game with saves: the time of its last save,
 how many quick saves and autosaves it has, and their size in MB. It opens on the game in use,
-its newest save picked: Enter loads it.
+with its newest save selected, so Enter loads it.
 
 ![The Save History window](images/save-history.png)
 
@@ -389,12 +400,12 @@ its newest save picked: Enter loads it.
 **Old** and **Old MB** columns show what it would delete. With **Keep at least one save** on,
 each game keeps its newest save however old it is.
 
-Click a game to see its saves below - each with its type: **Quick**, **On exit** or
-**Auto** - and a picture of the selected one. **Load** loads it (a double click does too),
+Click a game to see its saves below, each with its type (**Quick**, **On exit** or
+**Auto**), and a picture of the selected save. **Load** loads it (so does a double click),
 **Delete** deletes the selected saves, and **Show in Folder** opens the game's folder.
-**Delete Game** deletes every save of the game picked, and its folder. The Delete key does
-the same in each list, and a right click offers it. Both ask first. A game whose last save
-goes disappears from the list.
+**Delete Game** deletes every save of the selected game, and its folder. In each list the
+Delete key does the same, and a right click offers it. Both ask first. When a game's last
+save is deleted, the game disappears from the list.
 
 ## RZX recordings
 
@@ -412,6 +423,6 @@ it in the **RZX Player**, on exactly the machine it was recorded on. See
 ```
 
 **File > Exit** closes the program (on macOS it is **Quit** in the application menu). Before
-it closes, it asks about every changed disk and tape, and with **Confirm exit** on the
-**Application** page of **Options** it asks first whether to close at all. **Options...** is
-in the [Tools menu](tools.md).
+it closes, it asks about every changed disk and tape. If you turn on **Confirm exit** on the
+**Application** page of **Options**, it first asks whether to close at all. **Options...**
+is in the [Tools menu](tools.md).
