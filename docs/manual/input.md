@@ -1,18 +1,19 @@
 # Input menu
 
-Type on the PC keyboard and the machine gets the keys. A gamepad, or a few keys of the PC
-keyboard, can be a joystick; the PC mouse can be a Kempston mouse. The **Input** menu has the
-commands for all of this: **Grab Keyboard**, **Grab Mouse**, **Keymap** and **Gamepads**.
-Their settings are on the [Input page](options-input.md) of **Options**, and the
-machine's joystick and mouse interfaces on its [Machine page](options-machine.md).
+What you type on the PC keyboard goes to the machine. A gamepad, or a few keys of the PC
+keyboard, can work as a joystick, and the PC mouse can work as a Kempston mouse. The
+**Input** menu has the commands for all of this: **Grab Keyboard**, **Grab Mouse**,
+**Keymap** and **Gamepads**. Their settings are on the [Input page](options-input.md) of
+**Options**. You set the machine's joystick and mouse interfaces on its
+[Machine page](options-machine.md).
 
 ## The keyboard
 
 ```{index} keyboard, Caps Shift, Symbol Shift, BREAK
 ```
 
-The Spectrum keys are where they are on the PC: letters, digits, Space and Enter. The two
-shift keys of the Spectrum are the PC's:
+The Spectrum keys are where they are on the PC: letters, digits, Space and Enter. The
+Spectrum's two shift keys are these PC keys:
 
 | PC key | Spectrum key |
 |---|---|
@@ -20,11 +21,11 @@ shift keys of the Spectrum are the PC's:
 | Ctrl | Symbol Shift |
 
 The symbol keys `;` `'` `,` `.` `/` `-` `=` type what is printed on them, with Shift too:
-Shift+`;` gives `:`, Shift+`'` gives `"`, Shift+`/` gives `?`. The machine gets the
-Spectrum's own way of typing it, Symbol Shift and a key. Letters and digits are the
-Spectrum's, so Shift+A is a capital A, Shift+`0` is DELETE and Shift+`9` GRAPHICS, and games
-read the keys as they always have. Symbols on the digits are typed as on the Spectrum, with
-Ctrl: Ctrl+`2` gives `@`.
+Shift+`;` gives `:`, Shift+`'` gives `"`, Shift+`/` gives `?`. The machine gets each symbol
+the way it is typed on the Spectrum, as Symbol Shift and a key. Letters and digits work as
+the Spectrum's own keys, so Shift+A is a capital A, Shift+`0` is DELETE and Shift+`9` is
+GRAPHICS, and games read the keys as they always have. You type the symbols on the digit
+keys as on the Spectrum, with Ctrl: Ctrl+`2` gives `@`.
 
 ```{index} typing, keyboard; typing PC symbols
 ```
@@ -63,22 +64,23 @@ With **Key Positions**, the symbol keys are fixed too:
 
 The F-keys, Alt, Insert and the numeric keypad do nothing on the machine.
 
-A key that is a hotkey runs its command instead of reaching the machine. No hotkey is Ctrl
-with a Spectrum key, so Ctrl is always Symbol Shift. Which other keys are hotkeys depends on
-the set of hotkeys you use: in Modern, Delete, Home, End and Insert are hotkeys, while Esc is
-left to the machine as BREAK. See [Hotkeys page](hotkeys.md). To give the machine every key,
-grab the keyboard.
+If a key is a hotkey, it runs its command instead of reaching the machine. No hotkey uses
+Ctrl with a Spectrum key, so Ctrl is always Symbol Shift. Which other keys are hotkeys
+depends on the set of hotkeys you use. In Modern, Delete, Home, End and Insert are hotkeys,
+while Esc is left to the machine as BREAK. See [Hotkeys page](hotkeys.md). To give the
+machine every key, grab the keyboard.
 
 ```{index} keyboard; system layout
 ```
 
 A key is recognized by its place on the keyboard, not by what the system layout puts on it,
-so a Cyrillic or another layout changes nothing, and switching layouts does not either. A
-symbol key types the symbol of the US layout, the Latin one printed on it: with a Russian
+so a Cyrillic or any other layout changes nothing, and neither does switching layouts. A
+symbol key types its symbol from the US layout, the Latin one printed on it: on a Russian
 keyboard, Shift+`Ж` gives `:`.
 
-The ZX Spectrum Next takes the keys as its own PS/2 keyboard does, Shift as Caps Shift (see
-[ZX Spectrum Next](zx-next.md)). The Profi with a grabbed keyboard has a layout of its own.
+The ZX Spectrum Next reads the keys as its own PS/2 keyboard does, with Shift as Caps Shift
+(see [ZX Spectrum Next](zx-next.md)). On the Profi, a grabbed keyboard has a layout of its
+own.
 
 ## Keymaps
 
@@ -88,52 +90,52 @@ The ZX Spectrum Next takes the keys as its own PS/2 keyboard does, Shift as Caps
 A keymap says which PC key presses which Spectrum key. Pick one in **Input > Keymap**, or in
 the **Keymap** list on the **Input** page of **Options**:
 
-- **By machine**, the default - each machine takes its own: the ZX Spectrum 48K the 48K
-  keymap, the Robik the Robik's, every other machine ZX Spectrum 128K (see
-  [A keymap for a machine](#a-keymap-for-a-machine)). The **Input** page shows which one the
-  current machine takes;
+- **By machine**, the default - each machine uses its own keymap: the ZX Spectrum 48K uses
+  the 48K keymap, the Robik uses the Robik's, and every other machine uses ZX Spectrum 128K
+  (see [A keymap for a machine](#a-keymap-for-a-machine)). The **Input** page shows which
+  one the current machine uses;
 - **ZX Spectrum 128K** - the keys described above: both Shift keys are Caps Shift and both
-  Ctrl keys Symbol Shift, as on a PC keyboard;
-- **ZX Spectrum 48K** - Caps Shift on both left Shift and left Ctrl, Symbol Shift on both
-  right Shift and right Ctrl, as the two keys are placed on a 48K. The `\` key is GRAPHICS
+  Ctrl keys are Symbol Shift, as on a PC keyboard;
+- **ZX Spectrum 48K** - Caps Shift is on left Shift and left Ctrl, and Symbol Shift on right
+  Shift and right Ctrl, as the two keys are placed on a 48K. The `\` key is GRAPHICS
   (Caps Shift + 9);
-- **Robik** - the 48K one, and the Robik's 11 keys of its own at their places on its case
-  (see [Robik](machines.md#robik)); right Alt is its C key and right Ctrl its L key there,
-  so Symbol Shift is the right Shift only.
+- **Robik** - the 48K keymap, plus the Robik's 11 keys of its own at their places on its
+  case (see [Robik](machines.md#robik)). Right Alt is its C key and right Ctrl its L key, so
+  only the right Shift is Symbol Shift.
 
-A keymap picked by name is used on every machine. A keymap changes only the keys it names;
-all the others stay as in ZX Spectrum 128K.
+If you pick a keymap by name, it is used on every machine. A keymap changes only the keys it
+names, and all the others stay as in ZX Spectrum 128K.
 
-On macOS the left and right Shift, Control and Option keys are told apart too. A MacBook's
-keyboard has no right Control: there the 48K keymap's Symbol Shift is the right Shift.
+On macOS, the left and right Shift, Control and Option keys are told apart too. A MacBook's
+keyboard has no right Control, so there the 48K keymap has Symbol Shift on the right Shift.
 
-The Robik keymap on a Mac has the Robik's C on the right Command and its L on the right
-Option, the two keys right of the space, as on its case; a right Control is L as well.
-Command is the emulator's own key there, so C is pressed by a tap: press the right Command
-and let it go at once, with no other key. Held, alone or with a key, it is the hotkeys' as
-before.
+On a Mac, the Robik keymap puts the Robik's C on the right Command and its L on the right
+Option, the two keys to the right of the space bar, as on its case. A right Control is L as
+well. Command is the emulator's own key on a Mac, so you press C with a tap: press the right
+Command and let it go at once, with no other key. If you hold it, alone or with a key, it
+works for the hotkeys as before.
 
 ### Your own keymap
 
 ```{index} keymap; own, MAP
 ```
 
-A keymap is a text file with the extension `.map`, put in the `keymaps` folder of the settings
-folder (see [Where the settings are](getting-started.md#where-the-settings-are)). It shows in
-the **Keymap** menu by its name without `.map` the next time the menu is opened. A file with
-the name of a built-in keymap is used instead of that one. A `ZX Spectrum 128K.map` left from
-an earlier version is not listed, that keymap is built in now; one you changed is listed as
-**ZX Spectrum 128K.map**.
+A keymap is a text file with the extension `.map` in the `keymaps` folder of the settings
+folder (see [Where the settings are](getting-started.md#where-the-settings-are)). The next
+time you open the **Keymap** menu, the file shows there under its name without `.map`. A
+file with the name of a built-in keymap is used instead of that keymap. A
+`ZX Spectrum 128K.map` left from an earlier version is not listed, because that keymap is
+built in now. If you changed that file, it is listed as **ZX Spectrum 128K.map**.
 
 ### A keymap for a machine
 
 ```{index} keymap; for a machine
 ```
 
-With **By machine**, a machine takes the keymap with its own name: the Robik takes
-`Robik.map`. A machine of your own (see [Machine page](options-machine.md)) with no keymap of
-its name takes the one of the machine it was made from, so **Robik (mine)** takes the Robik's.
-A machine with neither takes ZX Spectrum 128K.
+With **By machine**, a machine uses the keymap with its own name: the Robik uses
+`Robik.map`. If a machine of your own (see [Machine page](options-machine.md)) has no keymap
+of its name, it uses the keymap of the machine it was made from, so **Robik (mine)** uses
+the Robik's. A machine with neither uses ZX Spectrum 128K.
 
 To give a machine a keymap of its own, name the file after the machine as the machine list
 shows it, letter for letter, without the `*` of a changed one: `Pentagon.map` for the
@@ -147,18 +149,18 @@ LS	C
 RS	S
 ```
 
-The first line makes the `` ` `` key press Caps Shift and 1 together, which is EDIT. A line with a
-PC key alone makes that key press nothing. A key your keymap changes presses what the keymap
-says, with **Type PC Symbols** on too.
+The first line makes the `` ` `` key press Caps Shift and 1 together, which is EDIT. A line
+with a PC key alone makes that key press nothing. A key that your keymap changes presses
+what the keymap says, even when **Type PC Symbols** is on.
 
 PC keys are named `1` to `0`, `A` to `Z`, `ENT`, `SPC`, `LS` and `RS` (left and right Shift),
 `LC` and `RC` (Ctrl), `LA` and `RA` (Alt), `TAB`, `CAPS`, `BSP`, `ESC`, `F1` to `F11`, `UP`,
 `DOWN`, `LEFT`, `RIGHT`, `HOME`, `END`, `INS`, `DEL`, `PGUP`, `PGDN`, the symbol keys
 `` ` ``, `\`, `[`, `]`, `;`, `"` (the quote key), `-`, `+` (the = key), `,`, `.`, `/`, and on
 the numeric keypad `N0` to `N9`, `NDOT`, `NENT`, `NPLUS`, `NMINUS`, `NMUL`, `NSLASH`,
-`NLOCK`. On macOS `LCMD` and `RCMD` are the left and right Command: one given a Spectrum key
-presses it when tapped - pressed and let go at once, alone - and stays the hotkeys' key when
-held.
+`NLOCK`. On macOS, `LCMD` and `RCMD` are the left and right Command. If you give one of them
+a Spectrum key, it presses that key when tapped (pressed and let go at once, alone), and it
+still works for the hotkeys when held.
 
 Spectrum keys are one character each: `1` to `0`, the letters in lower case `a` to `z`, `E`
 for Enter, `C` for Caps Shift, `S` for Symbol Shift, and a space for Space.
@@ -166,9 +168,10 @@ for Enter, `C` for Caps Shift, `S` for Symbol Shift, and a space for Space.
 A PC key can also move the Kempston joystick: `JU`, `JD`, `JL`, `JR` for up, down, left and
 right, `JF` for fire, `J2` to `J4` for the extra buttons.
 
-A line `[macOS]`, `[Windows]` or `[Linux]`, in any case, starts the keys of that system
-alone: the lines after it, up to the next such line, are read only there. The lines before
-the first one are for every system. The Robik keymap moves its C and L for a Mac's keyboard this way:
+A line `[macOS]`, `[Windows]` or `[Linux]`, in upper or lower case, starts the keys for that
+system only: the lines after it, up to the next such line, are read only on that system.
+The lines before the first such line are for every system. This is how the Robik keymap
+moves its C and L for a Mac's keyboard:
 
 ```
 RA	R
@@ -195,7 +198,7 @@ RA	L
 - the commands in the menus and on the toolbar still work.
 
 To release the keyboard, press the **Grab Keyboard** key again, or press Ctrl and Alt together
-and release them with no other key between (Ctrl and Cmd on a Mac). A short message on the
+and release them with no other key in between (Ctrl and Cmd on a Mac). A short message on the
 picture says when the keyboard is grabbed and released.
 
 ## Machines with a keyboard of their own
@@ -210,8 +213,8 @@ own keys. When the keyboard is not grabbed, the PC keyboard works as the Spectru
 described above.
 
 **ATM Turbo 2+ and ZX Evolution.** These machines read a PC keyboard as well as the
-Spectrum one, and every key you press reaches both. The **PC keyboard** row in the **Input**
-group of the **Machine** page of **Options** sets the scan codes the machine gets:
+Spectrum one, and every key you press reaches both. You set the scan codes the machine gets
+in the **PC keyboard** row in the **Input** group of the **Machine** page of **Options**:
 **As the machine has it**, **Scanset 1 (XT)**, **Scanset 2 (AT)** or
 **Scanset 3 (PS/2)**. Leave it as the machine has it unless a program asks for another set.
 
@@ -220,7 +223,7 @@ group of the **Machine** page of **Options** sets the scan codes the machine get
 ```{index} joystick, joystick; Kempston, Kempston joystick, ALF TV Game; joysticks
 ```
 
-The joystick interface of the machine is set on the **Machine** page of **Options**, in the
+You set the machine's joystick interface on the **Machine** page of **Options**, in the
 **Input** group: **Joystick** is **None**, **Kempston 5-bit** or **Kempston 8-bit**. The 8-bit
 one has three more fire buttons, **Fire 2** to **Fire 4**. The Scorpion ZS 256 and its Turbo+
 have only the 5-bit one: the joystick port on the board has no lines for **Fire 2** to
@@ -229,8 +232,8 @@ have only the 5-bit one: the joystick port on the board has no lines for **Fire 
 Sinclair, cursor and QAOP joysticks are keys on the Spectrum keyboard, so they need no
 interface: a player set up in the **Gamepads** window presses those keys for you.
 
-The ALF TV Game consoles have no keyboard: there the arrows with Space or Enter are the first
-joystick, and W, A, S, D with left Shift or left Ctrl are the second.
+The ALF TV Game consoles have no keyboard. On them, the arrows with Space or Enter are the
+first joystick, and W, A, S, D with left Shift or left Ctrl are the second.
 
 ## Gamepads
 
@@ -242,10 +245,10 @@ joystick, and W, A, S, D with left Shift or left Ctrl are the second.
 
 ![The Gamepads window](images/gamepads.png)
 
-A click on **Input > Gamepads**, or **Input > Gamepads > Manage...**, opens the **Gamepads**
-window (on macOS, **Manage...** only). It has a tab for each of two
-players, **Player 1** and **Player 2**. A change takes effect at once; there is nothing to
-apply.
+Click **Input > Gamepads**, or choose **Input > Gamepads > Manage...**, to open the
+**Gamepads** window (on macOS, only **Manage...** opens it). It has a tab for each of the two
+players, **Player 1** and **Player 2**. A change takes effect at once, so there is nothing
+to apply.
 
 **Device** - what the player plays with:
 
@@ -255,13 +258,14 @@ apply.
 - a gamepad connected to the PC, or one used before and now unplugged, marked
   **(not connected)**.
 
-Under it, a line shows what the last button or key pressed does, so you can try the pad right
-there. A key a player on the keyboard uses works only that line: the arrows do not move
-around the window. A gamepad plugged in for the first time is given to a player that has no device, and
-the window opens by itself to show it (not in fullscreen).
+Under it, a line shows what the last button or key you pressed does, so you can try the pad
+right there. In the window, the keys of a player on the keyboard work only that line: the
+arrows do not move around the window. If you plug in a gamepad for the first time, it goes
+to a player that has no device, and the window opens by itself to show it (not in
+fullscreen).
 
-On macOS a gamepad with an XInput / DInput switch is not seen at all in XInput mode: switch it
-to DInput.
+On macOS, a gamepad with an XInput / DInput switch is not seen at all in XInput mode, so
+switch it to DInput.
 
 **Joystick** - which joystick the Spectrum sees for this player:
 
@@ -288,12 +292,12 @@ each row. On a gamepad the directions are the D-pad and the left stick, shown as
 - Double-click a row, or right-click it and choose **Change...**, to set its buttons.
 - {icon}`add` **Add mapping**, or **Add...** on the right-click menu, adds a row of your
   own.
-- Right-click a row of your own and choose **Delete** to remove it; on a joystick row the
+- Right-click a row of your own and choose **Delete** to remove it. On a joystick row, the
   menu has **Back to defaults** instead.
 - Tick **Turbo** on a row to make it repeat while the button is held. **Turbo rate** sets how
   fast, from 1 to 25 times a second.
 - **Stick dead zone** - how far a stick has to move before the move counts. A player on the
-  keyboard has no stick, and the setting is grayed out.
+  keyboard has no stick, so the setting is grayed out.
 
 ### Setting up a row
 
@@ -303,12 +307,13 @@ each row. On a gamepad the directions are the D-pad and the left stick, shown as
 The window that **Change...** opens has two sides. The right side, **Gamepad** or **PC
 Keyboard**, lists the buttons or keys that work the row: press the buttons on the pad, or
 click in the box and press the keys. The **PC Keyboard** box takes every key, Tab and Enter
-too; Esc closes the window without changes. The first button or key replaces what the row had, the next
-ones are added. {icon}`add` **Add from list** picks a pad input by name, with no pad needed.
-**Clear** empties the list, **Defaults** puts back the joystick row's own buttons.
+too, but Esc closes the window without changes. The first button or key you press replaces
+what the row had, and the next ones are added. {icon}`add` **Add from list** lets you pick a
+pad input by name, with no pad needed. **Clear** empties the list, and **Defaults** puts back
+the joystick row's own buttons.
 
-The left side, **Spectrum**, says what the row does on the Spectrum. On a joystick row that
-is set by the **Joystick** choice, except on **Custom**, where you pick the key. A row you
+The left side, **Spectrum**, says what the row does on the Spectrum. On a joystick row, this
+is set by the **Joystick** choice, except with **Custom**, where you pick the key. A row you
 added can do one of these:
 
 - **Joystick** - press up, down, left, right or fire of the player's joystick, whichever
@@ -320,7 +325,7 @@ added can do one of these:
   the longer it lasts;
 - **Action** - run any command of the emulator, as its hotkey does.
 
-**Turbo: repeats while held** is the row's **Turbo** box. {icon}`ok-apply` **OK** keeps the
+**Turbo: repeats while held** is the same as the row's **Turbo** box. {icon}`ok-apply` **OK** keeps the
 changes.
 
 ### Saving the bindings
@@ -328,28 +333,28 @@ changes.
 ```{index} PAD, gamepad; saving bindings, gamepad; presets
 ```
 
-{icon}`save-as` **Save as...** writes the player's table to a `.pad` file; {icon}`fileopen`
-**Load...** reads one back. Its menu lists the last eight files loaded or saved, by name,
-with a check by the one the table matches, and **Browse...** below them for any other file;
-when there are no such files yet, **Load...** opens the file dialog at once.
+{icon}`save-as` **Save as...** writes the player's table to a `.pad` file, and
+{icon}`fileopen` **Load...** reads one back. Its menu lists by name the last eight files you
+loaded or saved, with a check by the one the table matches, and **Browse...** below them for
+any other file. If there are no such files yet, **Load...** opens the file dialog at once.
 {icon}`refresh` **Reset** sets the player back to the joystick's defaults and deletes the
 rows you added.
 
 ```{index} Game bindings
 ```
 
-**Game bindings.** When the box **Game bindings** on the **Input** page of **Options** is
-ticked, opening a tape, disk or snapshot looks for a `.pad` file of the same name beside it:
-for `Exolon.tzx` that is `Exolon.pad`. Player 1 uses those bindings until the next file is
-opened (another side of the game picked from its list keeps them), and the window says
-**From Exolon.pad, until the next image** beside a {icon}`cancel` **Revert** button, which
-goes back to your own bindings. **Save as...** offers that name and place, so saving a table
-for a game is one click.
+**Game bindings.** If the **Game bindings** box on the **Input** page of **Options** is
+ticked, Xpeccy+ looks for a `.pad` file of the same name beside each tape, disk or snapshot
+you open: for `Exolon.tzx` that is `Exolon.pad`. Player 1 uses those bindings until you open
+the next file (if you pick another side of the game from its list, the bindings stay). The
+window then says **From Exolon.pad, until the next image**, beside a {icon}`cancel`
+**Revert** button that goes back to your own bindings. **Save as...** offers that name and
+place, so you can save a table for a game with one click.
 
-When you change player 1's bindings while a game's file is in use, the program asks where the
-change goes: **Game config** saves it into the game's `.pad` file, **User config** makes the
-table your own, **Temporary** keeps it until the next file. {icon}`cancel` **Cancel**, Esc or
-closing the question undoes the change.
+If you change player 1's bindings while a game's file is in use, the program asks where the
+change goes. **Game config** saves it into the game's `.pad` file, **User config** makes the
+table your own, and **Temporary** keeps it until the next file. {icon}`cancel` **Cancel**,
+Esc, or closing the question undoes the change.
 
 ### Quick switch
 
@@ -374,7 +379,7 @@ its settings:
 - **Sensitivity** - how fast the pointer moves. In the middle position the Spectrum pointer
   moves as fast as the PC pointer.
 - **Wheel** - the wheel is read too, as on the extended Kempston mouse.
-- **Swap buttons** - the left and right buttons trade places, for a program that takes them
+- **Swap buttons** - the left and right buttons trade places, for a program that reads them
   the other way round.
 
 The machine gets the mouse only while the mouse is grabbed. Grab it in one of these ways:
@@ -384,9 +389,9 @@ The machine gets the mouse only while the mouse is grabbed. Grab it in one of th
 - click the picture with the left button, while a program reads the mouse;
 - **Input > Grab Mouse**.
 
-While the mouse is grabbed, the PC pointer is hidden and the buttons go to the machine, the
-wheel too when **Wheel** is ticked. The same hand movement moves the Spectrum pointer the
-same distance, whatever size the picture is drawn at. To release the mouse, click the
+While the mouse is grabbed, the PC pointer is hidden and the buttons go to the machine, and
+so does the wheel if **Wheel** is ticked. The same hand movement moves the Spectrum pointer
+the same distance, whatever size the picture is drawn at. To release the mouse, click the
 middle button again, use **Grab Mouse** again, or press Ctrl and Alt together and release
-them (Ctrl and Cmd on a Mac). With the middle click taken from **Grab Mouse**, the middle
-button goes to the machine too.
+them (Ctrl and Cmd on a Mac). If you take the middle click away from **Grab Mouse**, the
+middle button goes to the machine too.
