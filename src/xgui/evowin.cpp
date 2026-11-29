@@ -45,9 +45,6 @@ void xEvoWin::updateStyle() {
 
 void xEvoWin::setDetached(bool on) {
 	if (on) {
-		// geometry(), not move/resize: the same rectangle both ways, where
-		// pos()/move() would walk the window down the screen by the height
-		// of its own title bar on every restore
 		if (place() != QPoint(-1, -1)) {
 			place_window(this, QRect(place(), extent()), PW_CLIENT);
 		} else {

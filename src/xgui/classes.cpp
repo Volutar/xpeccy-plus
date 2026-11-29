@@ -1072,18 +1072,20 @@ void center_over(QWidget* dlg, QWidget* win) {
 	if (!dlg || !win) return;
 	QRect fr = dlg->frameGeometry();
 	QPoint at = win->frameGeometry().center() - QPoint(fr.width() / 2, fr.height() / 2);
-	if (QScreen* scr = QGuiApplication::screenAt(win->frameGeometry().center())) {
-		QRect av = scr->availableGeometry();
-		at.setX(qBound(av.left(), at.x(), qMax(av.left(), av.right() + 1 - fr.width())));
-		at.setY(qBound(av.top(), at.y(), qMax(av.top(), av.bottom() + 1 - fr.height())));
-	}
+	if (QScreen* scr = QGuiApplication::screenAt(win->frameGeometry().center()))
+		at = fit_frame(QRect(at, fr.size()), scr->availableGeometry());
 	dlg->move(at + (dlg->pos() - fr.topLeft()));
+}
+
+QPoint fit_frame(const QRect& frame, const QRect& avail) {
+	return QPoint(qBound(avail.left(), frame.left(), std::max(avail.left(), avail.right() + 1 - frame.width())),
+		qBound(avail.top(), frame.top(), std::max(avail.top(), avail.bottom() + 1 - frame.height())));
 }
 
 // a window's frame: its own once shown, else home's, else a guess
 static QMargins frame_margins(QWidget* w, QWidget* home) {
 	for (QWidget* x : {w, home}) {
-		if (!x || !x->windowHandle() || !x->isVisible()) continue;
+		if (!x->isVisible()) continue;
 		QRect fg = x->frameGeometry();
 		QRect g = x->geometry();
 		if (fg != g) return QMargins(g.left() - fg.left(), g.top() - fg.top(), fg.right() - g.right(), fg.bottom() - g.bottom());
@@ -1108,46 +1110,34 @@ static bool title_on_screen(const QRect& frame, int title) {
 	return false;
 }
 
-bool place_window(QWidget* w, const QRect& saved, int flags, QWidget* home) {
-	if (!home && w->parentWidget()) home = w->parentWidget()->window();
+bool place_window(QWidget* w, const QRect& saved, int flags) {
+	QWidget* home = w->parentWidget() ? w->parentWidget()->window() : w;
 	const QMargins m = frame_margins(w, home);
+	const QPoint lead(m.left(), m.top());
 	const QSize deco(m.left() + m.right(), m.top() + m.bottom());
-	const QPoint corner = (flags & PW_CLIENT) ? saved.topLeft() - QPoint(m.left(), m.top()) : saved.topLeft();
-	QRect frame(corner, saved.size() + deco);
-	const bool kept = !(flags & PW_NOPLACE) && title_on_screen(frame, std::max(m.top(), 8));
-	if (kept) {
-		if (flags & PW_CLIENT) {
-			w->setGeometry(saved);
-		} else {
-			w->move(saved.topLeft());
-			if (!(flags & PW_KEEPSIZE)) w->resize(saved.size());
-		}
-		return true;
-	}
-	// home's screen, or the one under home's middle; for the window itself, its own
-	QScreen* scr = nullptr;
-	if (home) {
-		scr = QGuiApplication::screenAt(home->frameGeometry().center());
-		if (!scr) scr = home->screen();
-	}
-	if (!scr) scr = QGuiApplication::primaryScreen();
-	if (!scr) return false;
-	const QRect avail = scr->availableGeometry();
 	QSize size = saved.size();
-	if (!(flags & PW_KEEPSIZE)) size = size.boundedTo(avail.size() - deco);
-	frame.setSize(size + deco);
-	const QPoint mid = (home && (home != w) && scr->geometry().contains(home->frameGeometry().center()))
-			? home->frameGeometry().center() : avail.center();
-	frame.moveCenter(mid);
-	frame.moveLeft(qBound(avail.left(), frame.left(), std::max(avail.left(), avail.right() + 1 - frame.width())));
-	frame.moveTop(qBound(avail.top(), frame.top(), std::max(avail.top(), avail.bottom() + 1 - frame.height())));
+	QRect frame(saved.topLeft() - ((flags & PW_CLIENT) ? lead : QPoint()), size + deco);
+	const bool kept = !(flags & PW_NOPLACE) && title_on_screen(frame, std::max(m.top(), 8));
+	if (!kept) {
+		// home's screen: the one under its middle, else its own, else the primary
+		QScreen* scr = QGuiApplication::screenAt(home->frameGeometry().center());
+		if (!scr) scr = home->screen();
+		if (!scr) scr = QGuiApplication::primaryScreen();
+		if (!scr) return false;
+		const QRect avail = scr->availableGeometry();
+		if (!(flags & PW_KEEPSIZE)) size = size.boundedTo(avail.size() - deco);
+		frame.setSize(size + deco);
+		const QPoint mid = home->frameGeometry().center();
+		frame.moveCenter(((home != w) && scr->geometry().contains(mid)) ? mid : avail.center());
+		frame.moveTopLeft(fit_frame(frame, avail));
+	}
 	if (flags & PW_CLIENT) {
-		w->setGeometry(QRect(frame.topLeft() + QPoint(m.left(), m.top()), size));
+		w->setGeometry(QRect(frame.topLeft() + lead, size));
 	} else {
 		w->move(frame.topLeft());
 		if (!(flags & PW_KEEPSIZE)) w->resize(size);
 	}
-	return false;
+	return kept;
 }
 
 // the first time only: after that the window stays where the user put it

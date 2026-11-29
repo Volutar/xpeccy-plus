@@ -1291,7 +1291,7 @@ int main(int ac,char** av) {
 	if (!app.pendingFile.isEmpty()) given = true;
 	open_pending(app, mwin);
 
-	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), 0);
+	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), conf.dbg.pos.isNull() ? 0 : PW_CLIENT);	// 0,0: never moved, the frame's corner
 	if (!hlp) dezog_apply();
 #ifdef __APPLE__
 	if (!style) {

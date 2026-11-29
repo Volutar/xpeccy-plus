@@ -35,9 +35,6 @@ void xSndWin::updateStyle() {
 
 void xSndWin::setDetached(bool on) {
 	if (on) {
-		// geometry(), not move/resize: the same rectangle both ways, where
-		// pos()/move() would walk the window down the screen by the height
-		// of its own title bar on every restore
 		if (conf.dbg.sndpos != QPoint(-1, -1)) {
 			place_window(this, QRect(conf.dbg.sndpos, conf.dbg.sndsiz), PW_CLIENT);
 		} else {

@@ -411,10 +411,7 @@ void MainWin::updateWindow() {
 		restoreFree = QSize();
 		QTimer::singleShot(0, this, [this, sz]() {
 			frame->resize(sz);
-			const QRect avail = frame->screen()->availableGeometry();
-			const QRect fg = frame->frameGeometry();
-			frame->move(std::max(avail.left(), std::min(fg.x(), avail.right() + 1 - fg.width())),
-				std::max(avail.top(), std::min(fg.y(), avail.bottom() + 1 - fg.height())));
+			frame->move(fit_frame(frame->frameGeometry(), frame->screen()->availableGeometry()));
 		});
 	}
 	if (winFit && !backMax) fitWindow();		// the area as the bars leave it
@@ -4069,8 +4066,7 @@ void MainWin::fsOverlay(QWidget* w) {
 // Back from fullscreen, once the window has its size back. fsHome, not conf: the way
 // out's moves are written there; -1,-1 is a window started in fullscreen.
 void MainWin::placeWindow() {
-	int none = (fsHome == QPoint(-1, -1)) ? PW_NOPLACE : 0;
-	place_window(frame, QRect(fsHome, frame->size()), PW_KEEPSIZE | none, frame);
+	place_window(frame, QRect(fsHome, frame->size()), PW_KEEPSIZE | ((fsHome == QPoint(-1, -1)) ? PW_NOPLACE : 0));
 }
 
 // At the start; a fullscreen one off every screen is left with no place, as one started in it

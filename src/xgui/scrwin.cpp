@@ -36,12 +36,7 @@ void xScrWin::updateStyle() {
 
 void xScrWin::setDetached(bool on) {
 	if (on) {
-		// Put it back where it was left, before show(): the move and resize
-		// events that follow would otherwise record the place it is being taken
-		// away from. Geometry, not move/resize: geometry() and setGeometry()
-		// are the same rectangle - the one inside the frame - so a window saved
-		// and restored lands where it was, where move() would walk it down the
-		// screen by the height of its own title bar every time.
+		// before show(): the events that follow would record the place it is taken from
 		if (conf.dbg.scrpos != QPoint(-1, -1)) {
 			place_window(this, QRect(conf.dbg.scrpos, conf.dbg.scrsiz), PW_CLIENT);
 		} else {

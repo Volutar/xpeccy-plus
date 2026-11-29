@@ -40,9 +40,6 @@ void xHeatWin::updateStyle() {
 
 void xHeatWin::setDetached(bool on) {
 	if (on) {
-		// geometry(), not move/resize: the same rectangle both ways, where
-		// pos()/move() would walk the window down the screen by the height
-		// of its own title bar on every restore
 		if (conf.dbg.heatpos != QPoint(-1, -1)) {
 			place_window(this, QRect(conf.dbg.heatpos, conf.dbg.heatsiz), PW_CLIENT);
 		} else {
