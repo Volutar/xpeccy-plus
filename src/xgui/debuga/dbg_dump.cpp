@@ -79,6 +79,15 @@ QString getDumpString(QByteArray bts, int cp) {
 	return res;
 }
 
+int dump_char_byte(QChar ch, int cp) {
+	QByteArray all;
+	for (int b = 32; b < 256; b++)
+		if (b != 127) all.append((char)b);
+	int i = getDumpString(all, cp).indexOf(ch);
+	if (i < 0) return -1;
+	return (unsigned char)all.at(i);
+}
+
 QString dump_page_token(int area, int page) {
 	char buf[16];
 	xCell cell = {area, page, 0, 0};
@@ -430,7 +439,7 @@ void xDumpText::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QMod
 		pnt->setPen(pen);
 		pnt->drawText(rc, Qt::AlignCenter, QString(txt.at(i)));
 		if ((i == car) && !active)
-			pnt->drawRect(rc.adjusted(0, 0, -1, -1));
+			dump_caret_box(pnt, rc, pen);
 	}
 	pnt->restore();
 }
@@ -469,10 +478,14 @@ void dump_draw_outline(QPainter* pnt, const QStyleOptionViewItem& opt, const QMo
 	QVariant fg = idx.data(Qt::ForegroundRole);
 	QColor clr = fg.isValid() ? fg.value<QColor>() : opt.palette.color(cg, QPalette::Text);
 	int w = qMin(dump_cell_width(QFontMetrics(conf.dbg.font)), opt.rect.width());
-	QRect rc(opt.rect.right() + 1 - w, opt.rect.top(), w, opt.rect.height());
+	dump_caret_box(pnt, QRect(opt.rect.right() + 1 - w, opt.rect.top(), w, opt.rect.height()), clr);
+}
+
+void dump_caret_box(QPainter* pnt, const QRect& rc, QColor clr) {
 	pnt->save();
 	pnt->setPen(clr);
-	pnt->setBrush(Qt::NoBrush);
+	clr.setAlpha(64);		// over the text too: its own color, it stays as it is
+	pnt->setBrush(clr);
 	pnt->drawRect(rc.adjusted(0, 0, -1, -1));
 	pnt->restore();
 }
@@ -669,7 +682,34 @@ void xDumpTable::gotoReg(const char* name) {
 	setAdr(adr);
 }
 
+// the text column active: a character goes into the byte under the caret, in the code
+// page shown, as a hex digit typed does; Backspace goes a byte back
+bool xDumpTable::typeChar(QKeyEvent* ev) {
+	QModelIndex idx = currentIndex();
+	if (!text->active || !idx.isValid() || (idx.column() < 1) || (idx.column() >= DUMP_TEXTCOL)) return false;
+	if (state() == QAbstractItemView::EditingState) return false;
+	int adr = getCurrentAdr();
+	if ((ev->key() == Qt::Key_Backspace) && !ev->modifiers()) {
+		if (adr > 0) putCaret(adr - 1);
+		selClear();
+		return true;
+	}
+	// Ctrl or Alt alone is a command; both are AltGr, which types
+	Qt::KeyboardModifiers mod = ev->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+	if (mod && (mod != (Qt::ControlModifier | Qt::AltModifier))) return false;
+	QString str = ev->text();
+	if ((str.size() != 1) || !str.at(0).isPrint()) return false;
+	int bt = dump_char_byte(str.at(0), model->codePage);
+	if (bt >= 0) {
+		model->setData(idx, gethexbyte(bt), Qt::EditRole);
+		selClear();
+		if (adr + 1 < (int)model->maxadr) putCaret(adr + 1);
+	}
+	return true;
+}
+
 void xDumpTable::keyPressEvent(QKeyEvent* ev) {
+	if (typeChar(ev)) return;
 	QModelIndex idx = currentIndex();
 	int key = shortcut_event(SCG_DUMP, ev);
 	if ((key < 0) && (shortcut_event(SCG_DEBUGA, ev) >= 0)) {

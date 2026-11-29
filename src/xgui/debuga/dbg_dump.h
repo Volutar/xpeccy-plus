@@ -115,6 +115,10 @@ QStyleOptionViewItem dump_unselect(QPainter*, const QStyleOptionViewItem&, const
 // the text cells of the rows the caret left and came to, to be painted again
 void dump_caret_moved(QTableView*, const QModelIndex& cur, const QModelIndex& prev);
 void dump_draw_outline(QPainter*, const QStyleOptionViewItem&, const QModelIndex&);
+// the outline caret: the box in the byte's color, a light fill of it under a line round it
+void dump_caret_box(QPainter*, const QRect&, QColor);
+// the byte a character is in a code page (XCP_*), -1: none
+int dump_char_byte(QChar, int cp);
 
 // the byte cells of the memory dump
 class xDumpByte : public xItemDelegate {
@@ -176,6 +180,7 @@ class xDumpTable:public QTableView {
 		int selTo(int pos, int anc);
 		void focusOutEvent(QFocusEvent*) override;
 		void putCaret(int);
+		bool typeChar(QKeyEvent*);
 		void selSet(int, int);
 		void selClear();
 		void dragTo();
