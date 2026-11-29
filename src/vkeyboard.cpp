@@ -368,8 +368,10 @@ void keyWindow::setDock(bool d) {
 	snap();
 	placeUndocked();
 	if (vis) show();		// changing the flags takes the window off screen
-	if (!d)
+	if (!d) {
 		setZoom(storedZoom());
+		placeUndocked();	// again at the zoom's size
+	}
 }
 
 void keyWindow::snap() {
@@ -457,18 +459,11 @@ void keyWindow::moveEvent(QMoveEvent* ev) {
 }
 
 // Undocked, the window comes back where it was left: a dialog shown again is
-// put in the middle of its parent otherwise. A position on a screen that is not
-// there any more is left to the system; one half off a screen is pulled onto it.
+// put in the middle of its parent otherwise. One off every screen goes over the
+// main window.
 void keyWindow::placeUndocked() {
 	if (dock || !conf.keywin.haspos) return;
-	QPoint at(conf.keywin.xpos, conf.keywin.ypos);
-	QScreen* scr = QGuiApplication::screenAt(at + QPoint(40, 10));
-	if (!scr) return;
-	QRect avail = scr->availableGeometry();
-	QRect fg = frameGeometry();
-	at.setX(std::max(avail.left(), std::min(at.x(), avail.right() + 1 - fg.width())));
-	at.setY(std::max(avail.top(), std::min(at.y(), avail.bottom() + 1 - fg.height())));
-	move(at);
+	place_window(this, QRect(QPoint(conf.keywin.xpos, conf.keywin.ypos), size()), PW_KEEPSIZE);
 }
 
 void keyWindow::showMenu(QPoint gpos) {

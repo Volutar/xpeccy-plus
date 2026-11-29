@@ -411,10 +411,7 @@ void MainWin::updateWindow() {
 		restoreFree = QSize();
 		QTimer::singleShot(0, this, [this, sz]() {
 			frame->resize(sz);
-			const QRect avail = frame->screen()->availableGeometry();
-			const QRect fg = frame->frameGeometry();
-			frame->move(std::max(avail.left(), std::min(fg.x(), avail.right() + 1 - fg.width())),
-				std::max(avail.top(), std::min(fg.y(), avail.bottom() + 1 - fg.height())));
+			frame->move(fit_frame(frame->frameGeometry(), frame->screen()->availableGeometry()));
 		});
 	}
 	if (winFit && !backMax) fitWindow();		// the area as the bars leave it
@@ -4066,20 +4063,26 @@ void MainWin::fsOverlay(QWidget* w) {
 	if ((w != frame) && fs_window(w)) fsCompose(false);
 }
 
-// Back from fullscreen: where the window was, else in the middle - either way
-// on a screen, title bar in view. Asked for once the window has its size back.
+// Back from fullscreen, once the window has its size back. fsHome, not conf: the way
+// out's moves are written there; -1,-1 is a window started in fullscreen.
 void MainWin::placeWindow() {
-	// fsHome, not conf: the moves of the way out have been written there meanwhile.
-	// -1,-1 is a window that has had no place yet: one started in fullscreen.
-	QScreen* scr = (fsHome != QPoint(-1, -1)) ? QGuiApplication::screenAt(fsHome + QPoint(40, 10)) : nullptr;
-	bool kept = (scr != nullptr);
-	if (!scr) scr = frame->screen();
-	QRect avail = scr->availableGeometry();
-	QRect fg = frame->frameGeometry();
-	QPoint at = kept ? fsHome : avail.center() - QPoint(fg.width() / 2, fg.height() / 2);
-	at.setX(std::max(avail.left(), std::min(at.x(), avail.right() + 1 - fg.width())));
-	at.setY(std::max(avail.top(), std::min(at.y(), avail.bottom() + 1 - fg.height())));
-	frame->move(at);
+	place_window(frame, QRect(fsHome, frame->size()), PW_KEEPSIZE | ((fsHome == QPoint(-1, -1)) ? PW_NOPLACE : 0));
+}
+
+// At the start; a fullscreen one off every screen is left with no place, as one started in it
+void MainWin::placeSaved() {
+	if ((conf.xpos == -1) && (conf.ypos == -1)) return;
+	QSize sz = conf.vid.fullScreen ? QSize(drawRoomW, drawRoomH) : frame->size();	// the window's, not the screen's
+	if ((conf.wsizeX > 0) && (conf.wsizeY > 0) && !conf.vid.maximized)
+		sz = QSize(conf.wsizeX, conf.wsizeY);	// the size startSize gives it
+	if (place_window(frame, QRect(QPoint(conf.xpos, conf.ypos), sz), PW_KEEPSIZE)) return;
+	if (conf.vid.fullScreen) {
+		conf.xpos = conf.ypos = -1;
+		fsHome = QPoint(-1, -1);
+	} else {
+		conf.xpos = frame->pos().x();
+		conf.ypos = frame->pos().y();
+	}
 }
 
 void MainWin::popupUserMenu(const QPoint& pos) {

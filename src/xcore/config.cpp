@@ -1168,8 +1168,8 @@ void loadConfig() {
 							vect.insert(vect.begin(), "0");
 						}
 						if (vect.size() > 3) {
-							fprt = atoi(vect[0].c_str()); if (fprt >= 0) conf.dbg.pos.setX(fprt);
-							fprt = atoi(vect[1].c_str()); if (fprt >= 0) conf.dbg.pos.setY(fprt);
+							conf.dbg.pos.setX(atoi(vect[0].c_str()));
+							conf.dbg.pos.setY(atoi(vect[1].c_str()));
 							fprt = atoi(vect[2].c_str()); if (fprt > 0) conf.dbg.siz.setWidth(fprt);
 							fprt = atoi(vect[3].c_str()); if (fprt > 0) conf.dbg.siz.setHeight(fprt);
 						}

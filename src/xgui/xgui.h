@@ -260,6 +260,13 @@ extern const QString detail_sep;	// " - ", between a two-part list item's name a
 void center_over(QWidget*, QWidget*);
 void center_once(QWidget*);
 
+// Kept where saved if its title bar can be grabbed on a screen, else wholly over the
+// parent's window, on its screen (none: the window's own). True when kept.
+// CLIENT: saved is geometry() - move() takes the frame's corner and would walk the window down.
+enum {PW_CLIENT = 1, PW_KEEPSIZE = 2, PW_NOPLACE = 4};
+bool place_window(QWidget* w, const QRect& saved, int flags);
+QPoint fit_frame(const QRect& frame, const QRect& avail);	// the corner that puts it wholly inside
+
 void help_window(QWidget* parent, QDialog** win, const QString& res, const QString& title);
 void label_complete(QLineEdit*, bool asm_line = false);	// asm_line: an instruction, labels in its operands only
 bool lab_char(QChar);
