@@ -45,7 +45,10 @@ before that point is upstream's history and is not repeated here.
   crawl - a setting, the same for any machine. Programs that draw with the carrier -
   Chromatrons Attack - show their picture, with Anti-flicker on too. And a SECAM set,
   where a checkerboard of dots turns one flat warm color. Under Input in a look's settings;
-  every look but Home TV (composite) starts on RGB.
+  every look but Home TV (composite) starts on RGB. Phase (P1 - P8, as a phase test on a
+  +2 numbers them) and Field order are what a 128K picks at power-on; at first a snapshot
+  of the rainbow tests shows them as a +2 does *(fitted to NEO SPECTRUMAN's photos of a
+  +2)*.
 
 - **The older shader files are under Display > Legacy shaders (deprecated)**: the aperture
   grille and shadow mask looks, TV lines, monitor-1084, pvm-sharp, composite-crt and
