@@ -230,6 +230,10 @@ before that point is upstream's history and is not repeated here.
   the menu names the tape or the disk the key turns over, and grays them when it has no other
   side. *(reported by Volutar)*
 
+- **The Debugger's DUMP and FDD show the cursor in the text column too**, on the same byte
+  as in the hex: filled in the column clicked last, an outline in the other. *(reported by
+  Liniya)*
+
 ### Removed
 
 - **`-p` and `--profile` on the command line**, the old name of `-m`. `-m` still takes the
