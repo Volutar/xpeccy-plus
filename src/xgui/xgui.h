@@ -260,12 +260,9 @@ extern const QString detail_sep;	// " - ", between a two-part list item's name a
 void center_over(QWidget*, QWidget*);
 void center_once(QWidget*);
 
-// A window put back where it was left: there when its title bar can be grabbed
-// on a screen, else over home (default: its parent's window; none: the primary
-// screen), wholly inside.
-// The place is the frame's corner, or the inside's with PW_CLIENT; the size is
-// the inside's. True when the saved place was kept.
-enum {PW_CLIENT = 1, PW_KEEPSIZE = 2, PW_NOPLACE = 4};	// NOPLACE: none saved, over home
+// Kept where saved if its title bar can be grabbed on a screen, else wholly over home
+// (default: the parent's window; none: the primary screen). True when kept.
+enum {PW_CLIENT = 1, PW_KEEPSIZE = 2, PW_NOPLACE = 4};	// CLIENT: saved is geometry(), else the frame's corner
 bool place_window(QWidget* w, const QRect& saved, int flags, QWidget* home = nullptr);
 
 void help_window(QWidget* parent, QDialog** win, const QString& res, const QString& title);

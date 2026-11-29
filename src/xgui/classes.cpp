@@ -1080,8 +1080,7 @@ void center_over(QWidget* dlg, QWidget* win) {
 	dlg->move(at + (dlg->pos() - fr.topLeft()));
 }
 
-// The frame round a window's inside: its own once it has been shown, else
-// home's, else a guess - a title bar, no sides
+// a window's frame: its own once shown, else home's, else a guess
 static QMargins frame_margins(QWidget* w, QWidget* home) {
 	for (QWidget* x : {w, home}) {
 		if (!x || !x->windowHandle() || !x->isVisible()) continue;
@@ -1092,8 +1091,7 @@ static QMargins frame_margins(QWidget* w, QWidget* home) {
 	return QMargins(0, 30, 0, 0);
 }
 
-// Enough of the title bar to drag it by, the buttons' end left out: 100 px of
-// it on one screen, at least half its height.
+// enough title bar to drag by: 100 px past the buttons on one screen, half its height
 static bool title_on_screen(const QRect& frame, int title) {
 	const int buttons = 150;
 #if defined(__APPLE__)
@@ -1143,8 +1141,12 @@ bool place_window(QWidget* w, const QRect& saved, int flags, QWidget* home) {
 	frame.moveCenter(mid);
 	frame.moveLeft(qBound(avail.left(), frame.left(), std::max(avail.left(), avail.right() + 1 - frame.width())));
 	frame.moveTop(qBound(avail.top(), frame.top(), std::max(avail.top(), avail.bottom() + 1 - frame.height())));
-	w->move(frame.topLeft());
-	if (!(flags & PW_KEEPSIZE)) w->resize(size);
+	if (flags & PW_CLIENT) {
+		w->setGeometry(QRect(frame.topLeft() + QPoint(m.left(), m.top()), size));
+	} else {
+		w->move(frame.topLeft());
+		if (!(flags & PW_KEEPSIZE)) w->resize(size);
+	}
 	return false;
 }
 

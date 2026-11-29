@@ -368,8 +368,10 @@ void keyWindow::setDock(bool d) {
 	snap();
 	placeUndocked();
 	if (vis) show();		// changing the flags takes the window off screen
-	if (!d)
+	if (!d) {
 		setZoom(storedZoom());
+		placeUndocked();	// again at the zoom's size
+	}
 }
 
 void keyWindow::snap() {

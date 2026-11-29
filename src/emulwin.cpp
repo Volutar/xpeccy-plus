@@ -4066,22 +4066,18 @@ void MainWin::fsOverlay(QWidget* w) {
 	if ((w != frame) && fs_window(w)) fsCompose(false);
 }
 
-// Back from fullscreen: where the window was, else in the middle of its screen.
-// Asked for once the window has its size back.
+// Back from fullscreen, once the window has its size back. fsHome, not conf: the way
+// out's moves are written there; -1,-1 is a window started in fullscreen.
 void MainWin::placeWindow() {
-	// fsHome, not conf: the moves of the way out have been written there meanwhile.
-	// -1,-1 is a window that has had no place yet: one started in fullscreen.
 	int none = (fsHome == QPoint(-1, -1)) ? PW_NOPLACE : 0;
 	place_window(frame, QRect(fsHome, frame->size()), PW_KEEPSIZE | none, frame);
 }
 
-// Where the last session left the window, at the start: one off every screen
-// goes to the primary. Under fullscreen it has no place then: the way out
-// centers it, as for a window started in fullscreen.
+// At the start; a fullscreen one off every screen is left with no place, as one started in it
 void MainWin::placeSaved() {
 	if ((conf.xpos == -1) && (conf.ypos == -1)) return;
-	QSize sz = frame->size();
-	if ((conf.wsizeX > 0) && (conf.wsizeY > 0) && !conf.vid.maximized && !conf.vid.fullScreen)
+	QSize sz = conf.vid.fullScreen ? QSize(drawRoomW, drawRoomH) : frame->size();	// the window's, not the screen's
+	if ((conf.wsizeX > 0) && (conf.wsizeY > 0) && !conf.vid.maximized)
 		sz = QSize(conf.wsizeX, conf.wsizeY);	// the size startSize gives it
 	if (place_window(frame, QRect(QPoint(conf.xpos, conf.ypos), sz), PW_KEEPSIZE)) return;
 	if (conf.vid.fullScreen) {
