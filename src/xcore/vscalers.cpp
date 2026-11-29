@@ -257,6 +257,8 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	QSize inner = room;
 	QRect glass;
 	double unit = 0.0;
+	const int devW = int(room.width() * dpr + 0.5);
+	const int devH = int(room.height() * dpr + 0.5);
 	if (cab && !room.isEmpty()) {
 		// the picture's height that lets the cabinet in: by the room's height, and by
 		// its width at the picture's shape
@@ -265,18 +267,12 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		double h = room.height() / (1.0 + mt + mb);
 		if (keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
 		if (conf.vid.bezelInside) {
-			// As wide as the window, the cabinet is the window's: its lengths go by that
-			// height (a border shown first may make the picture itself taller), its glass
-			// is all its margins leave - each of them as wide as its number says, whatever
-			// the picture comes to - and the picture is fitted to the glass
+			// the margins go by h, not by the picture: a border shown first makes it taller
 			const double base = h * dpr;
-			const int devW = int(room.width() * dpr + 0.5);
-			const int devH = int(room.height() * dpr + 0.5);
 			glass = QRect(int(ml * base + 0.5), int(mb * base + 0.5), 0, 0);
 			glass.setWidth(std::max(1, devW - glass.x() - int(mr * base + 0.5)));
 			glass.setHeight(std::max(1, devH - glass.y() - int(mt * base + 0.5)));
-			// (at a screen scale that is not whole, logical pixels do not come to the glass's
-			// own: over it where a border shown first fills it anyway, short of it otherwise)
+			// (logical pixels: over the glass where a border fills it anyway, else short of it)
 			const double up = fillBorder ? 1.0 - 1e-6 : 1e-6;
 			inner = QSize(std::max(1, int(glass.width() / dpr + up)), std::max(1, int(glass.height() / dpr + up)));
 			unit = base / 100.0;
@@ -301,13 +297,10 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		// the cabinet in the window's middle, the picture where it stands in the cabinet
 		f.roomW = room.width();
 		f.roomH = room.height();
-		f.devW = int(f.roomW * dpr + 0.5);
-		f.devH = int(f.roomH * dpr + 0.5);
+		f.devW = devW;
+		f.devH = devH;
 		if (!glass.isEmpty()) {
-			// the picture in the glass's middle. A border shown first takes a part of a
-			// dot more than fits: the glass cuts that, as the window's edge does with no
-			// cabinet (grown to it, the glass would take from one side's margins, a dot
-			// at a time as the window is dragged)
+			// (a border shown first is a part of a dot over: the glass cuts it, not grows to it)
 			f.px = glass.x() + int(std::floor((glass.width() - f.pw) / 2.0));
 			f.py = glass.y() + int(std::floor((glass.height() - f.ph) / 2.0));
 		} else {

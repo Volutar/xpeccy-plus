@@ -181,17 +181,15 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	return true;
 }
 
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int ring, int width, int open, int slope) {
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int ring, int depth, int glassCorner, int slopeCorner) {
 	xBezelGeom g;
 	const double u = unit;
-	// (a rim that is asked for is a line at the least, at any scale: where the plastic
-	// meets the glass there is a shadow)
+	// (a rim that is asked for is a pixel at the least: a line of shadow at any scale)
 	g.ring = (ring > 0) ? std::max(ring / 10.0 * u, 1.0) : 0.0;
-	g.slope = std::max(width / 10.0 * u, 2.0);
-	// the glass's corners are the user's, or the look's own where it cut them rounder; the
-	// opening's are the rim's width out from them, so the rim is as wide all the way round
-	g.openRad = std::max(glassRad, open / 10.0 * u) + g.ring;
-	g.slopeRad = slope / 10.0 * u;
+	g.slope = std::max(depth / 10.0 * u, 2.0);
+	// (the rim's width out from the glass's corners, so the rim is even round them)
+	g.openRad = std::max(glassRad, glassCorner / 10.0 * u) + g.ring;
+	g.slopeRad = slopeCorner / 10.0 * u;
 	const double in = g.ring + g.slope;
 	// rows from the bottom: the face's bottom part lies under the picture
 	g.outer = QRectF(pic.x() - in - skin.faceLeft * u, pic.y() - in - skin.faceBottom * u,

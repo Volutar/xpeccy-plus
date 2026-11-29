@@ -84,6 +84,10 @@ const char* aroundDrawBody() {
 		"vec3 enc(vec3 c) {\n"
 		"    return pow(c, vec3(1.0 / 2.2));\n"
 		"}\n"
+		// how much of the picture a mirror shows d past the picture's end, gone over `over`
+		"float seen(float d, float over) {\n"
+		"    return 1.0 - 0.75 * smoothstep(0.0, over, d);\n"
+		"}\n"
 		"void main() {\n"
 		"    vec2 px = max(max(u_pic.xy - gl_FragCoord.xy, gl_FragCoord.xy - u_pic.xy - u_pic.zw), vec2(0.0));\n"
 		"    float away = max(px.x, px.y);\n"
@@ -94,18 +98,13 @@ const char* aroundDrawBody() {
 		"        vec2 q = abs(gl_FragCoord.xy - u_pic.xy - 0.5 * u_pic.zw) - (0.5 * u_pic.zw - u_rad);\n"
 		"        if ((q.x > 0.0) && (q.y > 0.0)) cover = inside(length(q) - u_rad);\n"
 		"    }\n"
-		// A cabinet's glass has its opening's shape, the black rim's width in from it: the
-		// corners round with the opening's, the edges bent as the look bends the screen
-		// (u_bend: what its warp multiplies by across and down). Nothing of the picture
-		// or of a fill shows past it - whatever the look is, flat or bent, and whether the
-		// glass is the picture's own place or wider (the fill inside)
+		// a cabinet's glass: the opening's shape, the rim's width in; nothing shows past it
 		"    float glassIn = 1.0;\n"
 		"    if ((u_only == 0) && (u_bezel != 0)) {\n"
 		"        vec2 gh = 0.5 * u_glass.zw;\n"
-		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, max(u_bz.z - u_bz.x, 0.0)));\n"
+		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, u_bz.z - u_bz.x));\n"
 		"    }\n"
-		// (shown: the picture's share of the pixel; cover: what the look's shader has
-		// multiplied its light by already)
+		// (cover is in the picture's light already: the look's shader multiplied by it)
 		"    float shown = min(cover, glassIn);\n"
 		"    if ((u_only == 0) && (shown > 0.999)) {\n"
 		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
@@ -197,24 +196,19 @@ const char* aroundDrawBody() {
 		// no edge row drawn out
 		// (not to black there: the next face's own light comes round the corner)
 		"    float fade = max(0.7 * u_bz.y, 2.0);\n"
-		"    float seeS = 1.0 - 0.75 * smoothstep(0.0, fade, abs(pcW.y) - hg.y);\n"
-		"    float seeT = 1.0 - 0.75 * smoothstep(0.0, fade, abs(pcW.x) - hg.x);\n"
+		"    float seeS = seen(abs(pcW.y) - hg.y, fade);\n"
+		"    float seeT = seen(abs(pcW.x) - hg.x, fade);\n"
 		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
 		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
 		"    float lod = 3.0 * along + 2.0 * soft;\n"
-		// Over a round corner the slope turns from the one face into the other, and its
-		// mirror with it: a point there looks into the picture its own way - in from the
-		// glass's corner, between the two faces' ways - so the reflection goes round
-		// the corner whole. On a face it is that face's, as above; a sharp corner has a
-		// pixel of this.
-		// How much of the picture the turn shows is what the faces show where it starts:
-		// all of it while the corner's centre is within the picture's end (by the glass,
-		// and all the way out on a slope with round outer corners), less as the centre
-		// goes past it - so the light is even across the corner, not a streak
-		"    vec2 way = sqrt(clamp(vec2(sideFace, 1.0 - sideFace), 0.0, 1.0));\n"
-		"    vec2 inD = sg * (min(abs(pcW), hg) - 1.8 * dot(past, way * way) * way);\n"
-		"    float turnPast = mix(u_bz.x - u_bz.z, u_bz.x + u_bz.y - u_bz.w, along);\n"
-		"    float seeD = 1.0 - 0.75 * smoothstep(0.0, fade, turnPast);\n"
+		// Over a round corner the mirror turns with the slope: a point looks in from the
+		// glass's corner its own way, between the two faces' (on a face: that face's).
+		// It shows what the faces show where the turn starts, or the corner is a streak
+		// (sideFace may come out a hair past 1: no root of what is under 0)
+		"    float face = clamp(sideFace, 0.0, 1.0);\n"
+		"    vec2 way = sqrt(vec2(face, 1.0 - face));\n"
+		"    vec2 inD = sg * (min(abs(pcW), hg) - 1.8 * mix(past.y, past.x, face) * way);\n"
+		"    float seeD = seen(mix(u_bz.x - u_bz.z, u_bz.x + u_bz.y - u_bz.w, along), fade);\n"
 		"    float see = mix(mix(seeT, seeS, sideFace), seeD, soft);\n"
 		"    vec3 direct = see * lin(textureLod(u_glow, (unbend(inD, hg) + toPic) / u_pic.zw, lod).rgb);\n"
 		"    vec3 spread = mix(lin(textureLod(u_glow, (unbend(vec2(inT.x, sg.y * hg.y), hg) + toPic) / u_pic.zw, 4.0).rgb),\n"
@@ -245,8 +239,7 @@ const char* aroundDrawBody() {
 		// away from the room's light it is in shadow
 		"        if (u_edge > 0.0) {\n"
 		"            float turn = smoothstep(-u_edge, 0.0, dOut);\n"
-		// (sideFace may come out a hair past 1: no root of what is under 0)
-		"            vec2 inward = -sg * sqrt(clamp(vec2(sideFace, 1.0 - sideFace), 0.0, 1.0));\n"
+		"            vec2 inward = -sg * way;\n"
 		"            float lit = dot(inward, vec2(-0.7071, 0.7071));\n"
 		"            float crest = 4.0 * turn * (1.0 - turn);\n"
 		"            vec3 over = mix(sl, col, turn);\n"
@@ -256,10 +249,8 @@ const char* aroundDrawBody() {
 		"        }\n"
 		"        col = mix(col, sl, cs);\n"
 		"    }\n"
-		// What is in the opening: the picture over its share of a pixel, behind it - where
-		// the glass is wider than the picture - the fill, and black for the rest: the rim.
-		// (The cabinet has left the opening's share already: with no rim the glass's edge
-		// is the opening's, and a pixel on it is the slope's and the picture's, no black)
+		// in the opening: the picture, the fill behind it in a wider glass, black for the rim
+		// (each by its share of the pixel, once: no dark line where no rim is)
 		"    col *= 1.0 - inside(dIn);\n"
 		"    if (u_inside != 0) col += (glassIn - shown) * lin(c);\n"
 		// (the shader cut its own round corners and left their share; the glass's edge is cut here)
@@ -400,20 +391,19 @@ bool MainWin::bezelSync() {
 QRect MainWin::glassRect(const QRect& pic) {
 	if (!conf.vid.bezelInside || !bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
 	const QRect g(drawGX, drawGY, drawGW, drawGH);
-	// (short of the picture by a dot or so at the most: more than that is not this picture's glass)
-	const int dot = pic.height() / 100 + 2;
-	return g.adjusted(-dot, -dot, dot, dot).contains(pic) ? g : pic;
+	// (the picture is over the glass by a dot and a logical pixel at the most: else it is not its glass)
+	const int over = int(std::ceil(pic.height() / double(std::max(conf.zx->vid->vsze.y, 1)) + drawDpr)) + 1;
+	return g.adjusted(-over, -over, over, over).contains(pic) ? g : pic;
 }
 
 // The cabinet's face as a texture the window's size, drawn again when the window, the
 // glass's place, the skin or its width changed.
 void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const QRect glass = glassRect(pic);
-	// the picture's own round corners are the glass's while the glass is the picture, or
-	// a part of a dot short of it
+	// (the look's own round corners are the glass's while the glass is not wider than the picture)
 	const double rad = pic.contains(glass) ? glassRadius(pic) : 0.0;
 	const double unit = ((std::fabs(widgetDpr(this) - drawDpr) < 1e-9) && (drawUnit > 0.0)) ? drawUnit : pic.height() / 100.0;
-	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelRing, conf.vid.bezelDepth, conf.vid.bezelOpen, conf.vid.bezelSlope);
+	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelRing, conf.vid.bezelDepth, conf.vid.bezelGlass, conf.vid.bezelSlope);
 	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
 	if (conf.vid.bezelInside) {
 		// the cabinet is the whole window: nothing shows past it, whatever a pixel's rounding leaves
@@ -423,7 +413,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	}
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
-		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3|%4").arg(conf.vid.bezelCorner).arg(conf.vid.bezelOpen).arg(conf.vid.bezelSlope).arg(conf.vid.bezelRing)
+		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3|%4").arg(conf.vid.bezelCorner).arg(conf.vid.bezelGlass).arg(conf.vid.bezelSlope).arg(conf.vid.bezelRing)
 		+ bezelSkin.face1().name();		// (a face in the window's color follows the style)
 	if (faceTex && (key == faceKey)) return;
 	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);

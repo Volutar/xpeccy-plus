@@ -54,10 +54,10 @@ bool sfill_sharp();
 #define BEZEL_DEPTH_DEF		45
 #define BEZEL_RING_MAX		30
 #define BEZEL_RING_DEF		1
-#define BEZEL_RING_OLD		8	// what it was before it was a setting (a config with no bezel.ring)
+#define BEZEL_RING_OLD		8	// the rim of before it was a setting (config: bezel.open)
 #define BEZEL_REFLECT_DEF	50
 #define BEZEL_CORNER_MAX		60
-#define BEZEL_OPEN_DEF		12
+#define BEZEL_GLASS_DEF		12
 #define BEZEL_SLOPE_DEF		20
 #define BEZEL_CORNER_DEF		12
 // what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
@@ -76,8 +76,7 @@ extern int drawH;
 extern int drawRoomW;	// the room the picture stands in: the window's, a cabinet's margins in it
 extern int drawRoomH;
 // a cabinet's glass, device pixels from the bottom left: the picture's own place, or with
-// conf.vid.bezelInside what the cabinet's margins leave of the window (a picture that is
-// a part of a dot larger than that is cut by it)
+// conf.vid.bezelInside what the cabinet's margins leave of the window
 extern int drawGX;
 extern int drawGY;
 extern int drawGW;

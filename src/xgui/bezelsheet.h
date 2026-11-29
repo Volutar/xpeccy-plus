@@ -15,7 +15,7 @@ class xBezelSheet : public QWidget {
 		xBezelSheet(QWidget* parent = nullptr);
 		void load();			// the controls to what conf has
 		static int* value(int i);	// conf's field of the i-th slider
-		enum {Depth = 0, Ring, Open, Slope, Corner, Reflect, Zoom, Count};
+		enum {Depth = 0, Ring, Glass, Slope, Corner, Reflect, Zoom, Count};
 	signals:
 		void s_change();		// a setting moved: conf has it
 	private:

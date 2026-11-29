@@ -1176,7 +1176,7 @@ struct xConfig {
 		std::string bezel;	// the cabinet drawn around the picture: a skin of xgui/bezelskin by name, empty: none
 		int bezelDepth;		// how deep the screen sits in it - its slope's width from the glass out, tenths of a hundredth of the picture's height
 		int bezelRing;		// the black rim between the picture and the slope, in the same tenths; 0: none
-		int bezelOpen;		// the radius of its glass's corners, in the same tenths: the picture's are cut by it, the opening's are the rim wider
+		int bezelGlass;		// the radius of its glass's corners, in the same tenths
 		int bezelSlope;		// ...of its slope's outer corners
 		int bezelCorner;	// the radius of its outer corners, tenths of a hundredth of the picture's height
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
