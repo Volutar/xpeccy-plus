@@ -147,8 +147,10 @@ before that point is upstream's history and is not repeated here.
   machine goes on as it was.
 
 - **A double click on the picture toggles fullscreen**, unless the mouse is the machine's. In
-  Options > Hotkeys the new Mouse column gives any action a double click, or a left or right
-  click with Ctrl, Alt or Shift; Alt+Left Click is Dot Address there. *(requested by Volutar)*
+  Options > Hotkeys the new Mouse column gives any action a double click, a middle click or
+  the wheel, or a left or right click with Ctrl, Alt or Shift; there Grab Mouse has the middle
+  click, Volume Up and Down Alt+Wheel, Dot Address Alt+Left Click. A middle button given to
+  nothing is the Kempston mouse's middle button. *(requested by Volutar)*
 
 ### Changed
 
