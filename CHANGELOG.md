@@ -239,7 +239,8 @@ before that point is upstream's history and is not repeated here.
 
 - **Windows come back on a screen**: one closed on a monitor that is no longer there opens on
   the main screen (the Debugger, its windows and the keyboard over the main window), and one
-  closed on a monitor left of or above the main one opens there again. *(reported by Serdjuk)*
+  closed on a monitor left of or above the main one opens there again. The Debugger moved by
+  hand no longer opens a title bar lower. *(reported by Serdjuk)*
 
 - **A quick save comes back under its own game**: with another program's finished tape still in
   the deck, loading the save no longer puts that tape in the title or sends the next quick saves
