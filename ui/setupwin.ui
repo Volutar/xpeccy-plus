@@ -3598,7 +3598,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Names the routines and data of known ROMs: 48K and 128K BASIC, +3, +3DOS, TR-DOS</string>
+                   <string>Names the routines and data of known ROMs: 48K/128K BASIC, +3, +3DOS, TR-DOS</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
