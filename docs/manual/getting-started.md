@@ -41,7 +41,7 @@ developer, so macOS refuses to start it the first time: open
 The first start asks which machine to run:
 
 - **Which machine to start?** - any of the built-in machines.
-- **Next time** - **Start the last one chosen**, **Ask again**, or **Start this one**.
+- **Next time** - **Start last machine used**, **Ask again**, or **Start this one**.
 
 You can change the answer later on the **Application** page of **Options**.
 

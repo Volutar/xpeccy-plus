@@ -171,7 +171,7 @@ stayed keep their place on the disk, so a file the machine has open, a disk imag
 mounted and the folder it is in read on as before.
 
 **Refresh** is refused, with a message, when what the machine wrote has not all reached the
-folder, when the machine no longer writes to the folder, or when the changes do not fit on
+folder, when the folder is no longer written to, or when the changes do not fit on
 the disk; **Eject** and **Open Folder...** then read the folder anew. An image file has no
 **Refresh**. A changed `ZXLDR` boots only after a **Hard Reset**.
 
