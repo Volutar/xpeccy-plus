@@ -607,6 +607,10 @@ void saveConfig() {
 		if (!ov.second.second.isEmpty()) lst << ov.second.second;
 		fprintf(cfile, "%s = %s\n", cut->name, QKeySequence::listToString(lst).toUtf8().data());
 	}
+	for (auto& ms : hks.mouse) {
+		xShortcut* cut = find_shortcut_id(ms.first);
+		if (cut) fprintf(cfile, "%s.mouse = %s\n", cut->name, mouse_gesture_text(ms.second, true).toUtf8().data());
+	}
 
 	xm_save_media(cfile);
 	fclose(cfile);

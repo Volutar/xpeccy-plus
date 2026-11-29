@@ -933,6 +933,88 @@ void hotkeys_default(int preset, int id, QKeySequence* out) {
 	}
 }
 
+// A mouse gesture per action, the same in every preset
+static const struct {int id; int gesture;} mouseDefs[] = {
+	{XCUT_FULLSCR, XMG_DBLCLICK},
+};
+
+int hotkeys_mouse_default(int, int id) {
+	for (const auto& d : mouseDefs)
+		if (d.id == id) return d.gesture;
+	return 0;
+}
+
+// the gesture an action has in a set: Custom's own, else its preset's
+int hotkeys_mouse(const xHotkeySet& set, int id) {
+	if (set.preset == HKP_CUSTOM) {
+		auto it = set.mouse.find(id);
+		if (it != set.mouse.end()) return it->second;
+		return hotkeys_mouse_default(set.base, id);
+	}
+	return hotkeys_mouse_default(set.preset, id);
+}
+
+static const Qt::KeyboardModifiers gestureMods = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
+
+int mouse_gesture(Qt::KeyboardModifiers mods) {
+	return XMG_DBLCLICK | int(xNativeMods(mods) & gestureMods);
+}
+
+// as the Hotkeys table shows it, or (config) as the config keeps it
+QString mouse_gesture_text(int g, bool config) {
+	if (!(g & XMG_ACTS)) return QString();
+	QString res;
+	if (g & Qt::ControlModifier) res += "Ctrl+";
+	if (g & Qt::AltModifier) res += "Alt+";
+	if (g & Qt::ShiftModifier) res += "Shift+";
+#ifdef __APPLE__
+	if (g & Qt::MetaModifier) res += config ? "Meta+" : "Cmd+";
+#else
+	if (g & Qt::MetaModifier) res += "Meta+";
+#endif
+	return res + (config ? "DoubleClick" : "Double Click");
+}
+
+static int mouse_gesture_parse(const QString& txt) {
+	int g = 0;
+	for (const QString& part : txt.split('+', X_SkipEmptyParts)) {
+		QString p = part.trimmed();
+		if (!p.compare("DoubleClick", Qt::CaseInsensitive)) g |= XMG_DBLCLICK;
+		else if (!p.compare("Ctrl", Qt::CaseInsensitive)) g |= Qt::ControlModifier;
+		else if (!p.compare("Alt", Qt::CaseInsensitive)) g |= Qt::AltModifier;
+		else if (!p.compare("Shift", Qt::CaseInsensitive)) g |= Qt::ShiftModifier;
+		else if (!p.compare("Meta", Qt::CaseInsensitive)) g |= Qt::MetaModifier;
+		else return 0;
+	}
+	return (g & XMG_ACTS) ? g : 0;
+}
+
+// the other actions of the main window that have that gesture
+QList<int> hotkeys_mouse_holders(const xHotkeySet& set, int id, int g) {
+	QList<int> res;
+	if (!g) return res;
+	for (int i = 0; short_tab[i].id >= 0; i++) {
+		if ((short_tab[i].id == id) || !(short_tab[i].grp & SCG_MAIN)) continue;
+		if (hotkeys_mouse(set, short_tab[i].id) == g) res.append(short_tab[i].id);
+	}
+	return res;
+}
+
+static void hotkeys_mouse_put(xHotkeySet& set, int id, int g) {
+	if (g == hotkeys_mouse_default(set.base, id)) {
+		set.mouse.erase(id);
+	} else {
+		set.mouse[id] = g;
+	}
+}
+
+// a gesture given to an action in Custom, taken from whichever other had it
+void hotkeys_mouse_assign(xHotkeySet& set, int id, int g) {
+	for (int other : hotkeys_mouse_holders(set, id, g))
+		hotkeys_mouse_put(set, other, 0);
+	hotkeys_mouse_put(set, id, g);
+}
+
 // the keys an action has in a set: Custom's own, else its preset's
 void hotkeys_resolve(const xHotkeySet& set, int id, QKeySequence* out) {
 	if (set.preset == HKP_CUSTOM) {
@@ -956,8 +1038,10 @@ const xHotkeySet& hotkeys_get() {
 
 void hotkeys_set(const xHotkeySet& set) {
 	hkSet = set;
-	for (int i = 0; short_tab[i].id >= 0; i++)
+	for (int i = 0; short_tab[i].id >= 0; i++) {
 		hotkeys_resolve(hkSet, short_tab[i].id, short_tab[i].seq);
+		short_tab[i].mouse = (short_tab[i].grp & SCG_MAIN) ? hotkeys_mouse(hkSet, short_tab[i].id) : 0;
+	}
 }
 
 void shortcut_init() {
@@ -1038,10 +1122,18 @@ void hotkeys_assign(xHotkeySet& set, int id, int slot, const QKeySequence& seq) 
 
 void hotkeys_load_end() {
 	xHotkeySet set = hkSet;
-	set.over.clear();
+	set.drop();
 	if (hkSawPreset) {
+		const std::string mouseTail = ".mouse";
 		for (auto& ln : hkLines) {
-			xShortcut* cut = find_shortcut_name(ln.first.c_str());
+			// key.<action>.mouse: Custom's own gesture, empty for none
+			const std::string& nm = ln.first;
+			if ((nm.size() > mouseTail.size()) && !nm.compare(nm.size() - mouseTail.size(), mouseTail.size(), mouseTail)) {
+				xShortcut* cut = find_shortcut_name(nm.substr(0, nm.size() - mouseTail.size()).c_str());
+				if (cut && (cut->grp & SCG_MAIN)) set.mouse[cut->id] = mouse_gesture_parse(QString::fromStdString(ln.second));
+				continue;
+			}
+			xShortcut* cut = find_shortcut_name(nm.c_str());
 			if (!cut) continue;
 			QList<QKeySequence> lst = QKeySequence::listFromString(QString::fromStdString(ln.second));
 			set.over[cut->id] = {lst.value(0), lst.value(1)};
@@ -1097,6 +1189,14 @@ static int shortcut_check(int grp, QKeySequence seq) {
 		if ((short_tab[i].seq[0] == seq) || (short_tab[i].seq[1] == seq))
 			return short_tab[i].id;
 	}
+	return -1;
+}
+
+// the action a mouse gesture means in a group, -1 for none
+int shortcut_mouse(int grp, int g) {
+	if (!g) return -1;
+	for (int i = 0; short_tab[i].id >= 0; i++)
+		if ((short_tab[i].grp & grp) && (short_tab[i].mouse == g)) return short_tab[i].id;
 	return -1;
 }
 

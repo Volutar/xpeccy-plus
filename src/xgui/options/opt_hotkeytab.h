@@ -18,11 +18,16 @@ class xKeyEditor : public QDialog {
 	public:
 		xKeyEditor(QWidget* p = NULL);
 		void edit(int, int, const QString&, const QKeySequence&);
+		void editMouse(int, const QString&, int);
 	signals:
 		void s_done(int, int, QKeySequence);
+		void s_mouse(int, int);
 	private:
 		int foo;
 		int slot;
+		bool mouseOnly = false;		// the Mouse column's: a double click, no key
+		int gesture = 0;		// XMG_*: the double click made here
+		bool tookMouse = false;		// Find a key: the last thing done was the double click
 		QLabel lab;
 		QPushButton but;
 		QPushButton clr;
@@ -30,6 +35,7 @@ class xKeyEditor : public QDialog {
 		bool focusNextPrevChild(bool) override {return false;}	// Tab is a key to assign here
 		void keyPressEvent(QKeyEvent*);
 		void keyReleaseEvent(QKeyEvent*);
+		void mouseDoubleClickEvent(QMouseEvent*);
 	private slots:
 		void okay();
 		void clear();
@@ -65,6 +71,7 @@ class xHotkeyTable : public QTableView {
 	private slots:
 		void dbl_click(QModelIndex);
 		void set_seq(int, int, QKeySequence);
+		void set_mouse(int, int);
 		void presetChanged(int);
 		void filterChanged(const QString&);
 		void resetCustom();
@@ -78,7 +85,7 @@ class xHotkeyTable : public QTableView {
 		QPushButton* reset;
 		QPushButton* findKey;
 		void keyPressEvent(QKeyEvent*);
-		void editSlot(int row, int slot);
+		void editSlot(int row, int slot);	// 2: the mouse gesture
 		bool toCustom();
 		void putKeys(int id, const QKeySequence* keys);
 		void updateControls();

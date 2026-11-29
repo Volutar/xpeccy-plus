@@ -735,7 +735,13 @@ typedef struct {
 	const char* name;
 	const char* text;
 	QKeySequence seq[2];	// live keys: the main one and an alternate
+	int mouse;		// live mouse gesture on the picture, XMG_*: 0 none
 } xShortcut;
+
+// A mouse gesture a hotkey can have besides its keys, in the main window: what is done
+// with the left button, and the modifiers held (Qt::KeyboardModifiers, as xNativeMods gives)
+#define XMG_DBLCLICK	1
+#define XMG_ACTS	0xff
 
 // The keys come from a preset, or from Custom: a preset (its base) with the
 // user's own changes over it. Custom is kept while a preset is in use.
@@ -745,6 +751,9 @@ struct xHotkeySet {
 	int preset = HKP_MODERN;
 	int base = HKP_MODERN;			// what Custom is changed from
 	std::map<int, std::pair<QKeySequence, QKeySequence>> over;	// Custom's own keys, by action id
+	std::map<int, int> mouse;		// ...and its own mouse gestures (0: none)
+	bool own() const {return !over.empty() || !mouse.empty();}
+	void drop() {over.clear(); mouse.clear();}
 };
 
 void shortcut_init();
@@ -762,6 +771,13 @@ void hotkeys_resolve(const xHotkeySet&, int, QKeySequence*);
 QList<int> hotkeys_holders(const xHotkeySet&, int, const QKeySequence&);
 void hotkeys_put(xHotkeySet&, int, const QKeySequence*);
 void hotkeys_assign(xHotkeySet&, int, int, const QKeySequence&);
+int hotkeys_mouse_default(int, int);
+int hotkeys_mouse(const xHotkeySet&, int);
+QList<int> hotkeys_mouse_holders(const xHotkeySet&, int, int);
+void hotkeys_mouse_assign(xHotkeySet&, int, int);
+int shortcut_mouse(int, int);
+QString mouse_gesture_text(int, bool = false);	// true: as the config keeps it
+int mouse_gesture(Qt::KeyboardModifiers);
 const xHotkeySet& hotkeys_get();
 void hotkeys_set(const xHotkeySet&);
 const char* hotkeys_preset_name(int);

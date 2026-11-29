@@ -350,6 +350,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int menusOpen = 0;		// menus of this window up, submenus counted (PR_MENU)
 		bool menuPick = false;		// the UI port picks an item: its aboutToShow opens nothing
 		bool clickResumed = false;	// the button down took the pause off: its release is not the machine's
+		bool pressTaken = false;	// ...or ended a view: no gesture starts with it
 		void menuWatch(QMenu*);
 		QMetaObject::Connection screenGeometryConnection;
 		QMetaObject::Connection screenRateConnection;

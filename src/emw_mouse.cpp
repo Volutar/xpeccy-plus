@@ -23,7 +23,9 @@ static unsigned rawAbs = 0;
 
 void MainWin::mousePressEvent(QMouseEvent *ev){
 	Computer* comp = conf.zx;
+	pressTaken = false;
 	if (scrView.on && (ev->button() == Qt::LeftButton)) {
+		pressTaken = true;
 		viewEnd();
 		scrView.clickAt = ev->timestamp();
 		clickResumed = true;		// its release is not the machine's
@@ -38,6 +40,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 			: ((ev->button() == Qt::LeftButton) && !(ev->modifiers() & Qt::AltModifier)))
 			&& inputResume()) {
 		clickResumed = true;	// only the resume: no fire, and its release takes no mouse
+		pressTaken = true;
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
@@ -68,6 +71,18 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 		scrView.clickAt = 0;
 		clickResumed = true;
 		return;
+	}
+	// A hotkey's gesture, while the clicks are nobody's: not a grabbed mouse's (a
+	// program that reads it grabbed it on the first release), not the Debugger's, and
+	// not after a first click that resumed. Its release is not the machine's either
+	if ((ev->button() == Qt::LeftButton) && !grabMice && !conf.zx->flgDBG && !pressTaken) {
+		int id = shortcut_mouse(SCG_MAIN, mouse_gesture(ev->modifiers()));
+		if (id >= 0) {
+			clickResumed = true;
+			xkey_press(id, true);
+			xcut_release(id);
+			return;
+		}
 	}
 	QWidget::mouseDoubleClickEvent(ev);
 }
