@@ -1200,9 +1200,9 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	hiface->addItem("NemoIDE A8",IDE_NEMOA8);
 	hiface->addItem("NemoIDE (ZX Evo)",IDE_NEMO_EVO);
 	hiface->addItem("SMUC",IDE_SMUC);
-	hiface->setItemData(hiface->count() - 1, tr("The Scorpion's original: its ports\nanswer only while TR-DOS is paged in"), Qt::ToolTipRole);
+	hiface->setItemData(hiface->count() - 1, tr("As on the original Scorpion: its ports\nwork only while TR-DOS is paged in"), Qt::ToolTipRole);
 	hiface->addItem("SMUC 2.x",IDE_SMUC2);
-	hiface->setItemData(hiface->count() - 1, tr("The home-made boards: the same ports\nanswer in any ROM"), Qt::ToolTipRole);
+	hiface->setItemData(hiface->count() - 1, tr("As on home-made boards: the same ports\nwork in any ROM"), Qt::ToolTipRole);
 	hiface->addItem("ATM Turbo",IDE_ATM);
 	hiface->addItem("Profi",IDE_PROFI);
 	hm_type->addItem(QIcon(":/images/cancel.png"),"Not connected",IDE_NONE);
@@ -1328,7 +1328,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	romWin->resize(620, 340);
 	QPushButton* pbExpert = romSetWin->findChild<QDialogButtonBox*>()->addButton(tr("Expert settings"), QDialogButtonBox::ActionRole);
 	pbExpert->setIcon(QIcon(":/images/settings.png"));
-	pbExpert->setToolTip(tr("Where each file starts, how much of it is read, and where it lands"));
+	pbExpert->setToolTip(tr("Where each file starts, how much of it is read, and where it goes in the ROM"));
 	connect(pbExpert, SIGNAL(released()), this, SLOT(showRomFiles()));
 	buildStart();
 	buildDevices();
@@ -2594,7 +2594,7 @@ void SetupWin::delLayout() {
 	if (eidx < 0) return;
 	const xLayout* shp = layout_shipped(conf.layList[eidx].name);
 	if (shp) {
-		if (!areSure("Put this layout back the way it ships?")) return;
+		if (!areSure("Reset this layout to its original state?")) return;
 		conf.layList[eidx] = *shp;
 		return;
 	}
@@ -2894,14 +2894,14 @@ void SetupWin::buildDevices() {
 	tapeSum = new QLabel;
 	xOptSheet tape;
 	tape.field(tr("Playback speed"), fieldPair(sldTapeSpeed, labTapeSpeedVal, true),
-		tr("Per cent of normal. A few images made on machines with an unusual clock load only when it is nudged either way"));
+		tr("Percent of normal speed. A few tapes made on machines with an unusual clock load only a little above or below 100"));
 	tape.line();
 	tape.check(cbTapeAuto, tr("Auto play / stop"), tr("Start the tape when a loader asks for it, stop it between blocks"), true);
-	tape.check(cbTapeRewind, tr("Rewind at end"), tr("Play or the next load starts the tape again. Off: it stops at the end"), true);
-	tape.check(cbTapeSet, tr("Next tape of a set"), tr("With rewind at end: a load goes on to the next tape of the set (Side B). Off: the same tape starts again, as a levels tape wants"), true);
-	tape.check(cbTapeFast, tr("Fast loading"), tr("Full speed, sound off and picture held while a loader reads the tape"), true);
-	tape.check(cbTapeFlash, tr("Flash loading"), tr("With fast loading: ROM blocks go straight to the machine"), true);
-	tape.check(cbTapeEdge, tr("Edge detection"), tr("With fast loading: a loader waiting for a pulse gets it at once. Faster, not exact"), true);
+	tape.check(cbTapeRewind, tr("Rewind at end"), tr("When the tape ends, Play or the next load starts it from the beginning. Off: it stays at the end"), true);
+	tape.check(cbTapeSet, tr("Next tape of a set"), tr("With Rewind at end: the next load moves on to the next tape of the set (such as Side B). Off: the same tape plays again, for games that load levels from it"), true);
+	tape.check(cbTapeFast, tr("Fast loading"), tr("Loads at full speed, with the sound off and the picture paused"), true);
+	tape.check(cbTapeFlash, tr("Flash loading"), tr("With fast loading: blocks read by the ROM loader go straight into memory"), true);
+	tape.check(cbTapeEdge, tr("Edge detection"), tr("With fast loading: skips the wait for each tape pulse. Faster, but less exact"), true);
 	QToolButton* tapeGear = devRow(grid, tr("Tape"), tapeSum, tape.body, "Machine: Tape");
 	foreach(QCheckBox* cb, QList<QCheckBox*>() << cbTapeAuto << cbTapeRewind << cbTapeFast << cbTapeFlash << cbTapeEdge)
 		connect(cb, &QCheckBox::toggled, this, &SetupWin::fillDevSummary);
@@ -2922,7 +2922,7 @@ void SetupWin::buildDevices() {
 		romSlotFile(dosRomBox, hw_reset_bank(conf.zx->hw->id, RES_DOS));
 		fillRomSlots();
 	});
-	disk.field(tr("TR-DOS ROM"), fieldPair(dosRomBox, dosRomBtn, false), tr("The same slot as TR-DOS in the ROM window"));
+	disk.field(tr("TR-DOS ROM"), fieldPair(dosRomBox, dosRomBtn, false), tr("Same setting as the TR-DOS slot in the ROM window"));
 	// a Beta Disk put on a machine with nothing in that slot would not boot
 	connect(diskTypeBox, QOverload<int>::of(&QComboBox::activated), this, [this]() {
 		int bank = hw_reset_bank(conf.zx->hw->id, RES_DOS);
@@ -2933,7 +2933,7 @@ void SetupWin::buildDevices() {
 		fillDosRom();
 	});
 	disk.field(tr("Interleave"), cbFlpInterleave,
-		tr("Sector order on each track of a TRD or SCL image, set when it is opened. TR-DOS formats 1, 9, 2, 10..."));
+		tr("The order of sectors on each track of a TRD or SCL image, applied when it is opened. TR-DOS itself formats disks as 1, 9, 2, 10..."));
 	// how many drives are on the cable, and what each is; the disk in one is
 	// the Drives menu's
 	drvCountBox = new QComboBox;
@@ -2944,7 +2944,7 @@ void SetupWin::buildDevices() {
 	drvCountBox->setItemDelegate(new xTwoPartDelegate(drvCountBox));
 	new xTwoPartPainter(drvCountBox);
 	connect(drvCountBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showDriveRows();});
-	disk.field(tr("Number of drives"), drvCountBox, tr("A drive left out is not there at all: software finds it missing"));
+	disk.field(tr("Number of drives"), drvCountBox, tr("Drives above this number are not connected: programs see them as missing"));
 	QWidget* drvs = new QWidget;
 	QGridLayout* dgrid = new QGridLayout(drvs);
 	dgrid->setContentsMargins(0, 0, 0, 0);
@@ -2991,7 +2991,7 @@ void SetupWin::buildDevices() {
 	dv.field(tr("RAM"), divRamBox);
 	divWrBox = new QCheckBox;
 	divWrBox->setObjectName("divWrBox");
-	dv.check(divWrBox, tr("EEPROM writable"), tr("For flashing; the firmware does not start"));
+	dv.check(divWrBox, tr("EEPROM writable"), tr("To flash new firmware. While on, the firmware does not run"));
 	dv.line();
 	divFwBox = new QComboBox;
 	divFwBox->setObjectName("divFwBox");
@@ -2999,7 +2999,7 @@ void SetupWin::buildDevices() {
 	fwBtn->setIcon(QIcon(":/images/fileopen.png"));
 	fwBtn->setToolTip(tr("Pick a firmware file"));
 	connect(fwBtn, &QToolButton::released, this, &SetupWin::divFirmwareFile);
-	dv.field(tr("Firmware"), fieldPair(divFwBox, fwBtn, false), tr("What the EEPROM holds. Apply writes it"));
+	dv.field(tr("Firmware"), fieldPair(divFwBox, fwBtn, false), tr("The firmware in the EEPROM. Apply writes it to the chip"));
 	btn = devRow(grid, tr("SD card"), divBox, dv.body, "Machine: divMMC");
 	btn->setObjectName("divGear");
 	divRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << divBox << btn;
@@ -3016,10 +3016,10 @@ void SetupWin::buildDevices() {
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
-		tr("How fast the pointer moves. In the middle it keeps up with the PC one"));
+		tr("How fast the pointer moves. In the middle it matches your mouse"));
 	mouse.line();
 	mouse.check(ratWheel, tr("Wheel"), tr("The wheel is read too, as on the extended Kempston mouse"));
-	mouse.check(cbSwapButtons, tr("Swap buttons"), tr("The left and right buttons trade places"));
+	mouse.check(cbSwapButtons, tr("Swap buttons"), tr("Swaps the left and right buttons"));
 	QToolButton* mouseGear = devRow(grid, tr("Mouse"), mouseBox, mouse.body, "Machine: Mouse");
 	btn = devRow(grid, tr("PC keyboard"), cbScanTab, NULL, NULL);
 	kbdRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << cbScanTab << btn;
@@ -3073,9 +3073,9 @@ void SetupWin::buildDevices() {
 	clockBox = devCombo(QStringList() << tr("None") << tr("Gluk"));	// MAC_CLOCK_*
 	btn = devRow(grid, tr("Clock"), clockBox, NULL, NULL);
 	clockRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << clockBox << btn;
-	clockRow[0]->setToolTip(tr("Mr Gluk's clock on ports #EFF7, #DFF7, #BFF7. It tells your computer's time"));
+	clockRow[0]->setToolTip(tr("Mr Gluk's clock on ports #EFF7, #DFF7, #BFF7. It shows your computer's time"));
 	// the Evo's Wi-Fi: an ESP-01 on the AVR's ZiFi ports
-	const QString lanTip = tr("The emulated module's server (AT+CIPSERVER) and a UDP link's own port take clients from other computers too. Off: the server only from this one, at 127.0.0.1; a UDP link hears only whom it sent to");
+	const QString lanTip = tr("Other computers can connect to the module's server (AT+CIPSERVER) and to its UDP ports. Off: only this computer can (127.0.0.1), and a UDP link hears only the address it sent to");
 	zifiBox = devCombo(QStringList() << tr("Not connected") << tr("ESP-01 (emulated)"));	// MAC_ZIFI_*
 	zifiBox->setObjectName("zifiBox");
 	cbZifiLan = new QCheckBox;
@@ -3093,9 +3093,10 @@ void SetupWin::buildDevices() {
 		robikRows << lab << box << b;
 	};
 	shadowBox = devCombo(QStringList() << tr("Off") << tr("Port #0F (Robik)"));	// MAC_SHADOW_*
-	robikRow(tr("Shadow RAM"), shadowBox, tr("16K of RAM under the ROM, and how it is switched in.\n"
-		"Port #0F (Robik): any OUT or IN on port 15 swaps\nthe two, and a write to the ROM's addresses\n"
-		"lands in the RAM. Not every board has it"));
+	robikRow(tr("Shadow RAM"), shadowBox, tr("16K of RAM at the ROM's addresses, and how it\n"
+		"is switched in. Port #0F (Robik): any OUT or IN\n"
+		"on port 15 swaps ROM and RAM, and a write to the\nROM's addresses goes to the RAM.\n"
+		"Not every board has it"));
 	// a board taken to 128K has none here: page 3 is 128K software's, and how such a
 	// board switched one nobody wrote down
 	QString shadowTip = shadowBox->toolTip();
@@ -3109,7 +3110,7 @@ void SetupWin::buildDevices() {
 		if (robik && memArmed && (was >= 0) && (now >= 0) && ((was < MEM_128K) != fits))
 			resTarget = fits ? RES_48 : RES_128;
 		was = now;
-		QString tip = fits ? shadowTip : shadowTip + "\n\n" + tr("Not with 128 KB: how such a board\nswitched it is not known");
+		QString tip = fits ? shadowTip : shadowTip + "\n\n" + tr("Not with 128 KB: it is not known\nhow those boards switched it");
 		shadowBox->setEnabled(fits);
 		shadowLab->setEnabled(fits);
 		shadowBox->setToolTip(tip);
@@ -3118,8 +3119,8 @@ void SetupWin::buildDevices() {
 			fillRomSlots();		// which ROM boots goes with the size
 	});
 	brightBox = devCombo(QStringList() << tr("All bright") << tr("Two levels"));
-	robikRow(tr("BRIGHT"), brightBox, tr("All bright: every color bright, as the factory board\n"
-		"shows it. Two levels: as a 48K, with the owners' jumper"));
+	robikRow(tr("BRIGHT"), brightBox, tr("All bright: every color is bright, as on the\n"
+		"factory board. Two levels: as on a 48K, with\nthe jumper some owners fitted"));
 	edgesBox = devCombo(QStringList() << tr("Off") << tr("On"));
 	robikRow(tr("Cell edges"), edgesBox, tr("A thin line where a character cell's colors change,\n"
 		"as most boards show it"));
@@ -3139,7 +3140,7 @@ void SetupWin::buildDevices() {
 	title->setFont(tf);
 	nxCore = new QLabel;
 	QLabel* whose = new QLabel(tr("(the gray ones are set by NextZXOS)"));
-	whose->setToolTip(tr("NextZXOS sets these itself: in its NMI menu,\nSettings. What is changed there takes\neffect when the menu closes"));
+	whose->setToolTip(tr("NextZXOS sets these in its NMI menu\n(Settings). Changes apply when the\nmenu closes"));
 	QFrame* rule = new QFrame;
 	rule->setFrameShape(QFrame::HLine);
 	rule->setFrameShadow(QFrame::Sunken);
@@ -3239,7 +3240,7 @@ void SetupWin::buildDevices() {
 		<< field("Mouse Btn", QStringList() << tr("Right/Left"), tr("The buttons: Left/Right, or swapped,\nRight/Left")), gear(mouseGear), false);
 	// the row's name is this computer's switch: the mouse in use, DPI and buttons NextZXOS's
 	nxMouseOn = new QCheckBox(tr("Mouse"));
-	nxMouseOn->setToolTip(tr("This computer's mouse as the Next's: a click\nin the window takes the pointer"));
+	nxMouseOn->setToolTip(tr("Your mouse works as the Next's mouse.\nClick in the window to capture the pointer"));
 	QLayoutItem* mlab = grid->itemAtPosition(grid->rowCount() - 1, 0);
 	delete mlab->widget();
 	grid->addWidget(nxMouseOn, grid->rowCount() - 1, 0);
@@ -3251,9 +3252,9 @@ void SetupWin::buildDevices() {
 	grid = nxGroup(0, 1, ":/images/speaker.png", tr("Sound"));
 	line(grid, tr("PSG"), QList<QWidget*>()
 		<< field("Audiochip", QStringList() << QString::fromUtf8("×3 ZXN-8950"),
-			tr("YM, AY, ZXN-8950 or Off. x3: TurboSound,\nall three play; x1: the one selected only"))
-		<< field("Stereo", QStringList() << "ACB", tr("ABC or ACB: the voices from left to right")), NULL, false);
-	QString monoTip = tr("The chip's three voices on both sides");
+			tr("YM, AY, ZXN-8950 or Off. x3: TurboSound,\nall three play; x1: only the selected one"))
+		<< field("Stereo", QStringList() << "ACB", tr("ABC or ACB: the channels from left to right")), NULL, false);
+	QString monoTip = tr("All three channels on both sides");
 	line(grid, tr("AY mono"), QList<QWidget*>() << pack(QList<QWidget*>() << flag("AY0 Mono", "0", monoTip)
 		<< flag("AY1 Mono", "1", monoTip) << flag("AY2 Mono", "2", monoTip)), NULL, true);
 	line(grid, tr("DAC"), QList<QWidget*>() << flag("Covox", tr("Covox"), tr("The DACs: Covox, Soundrive and SpecDrum\nports")), NULL, true);
@@ -3264,11 +3265,11 @@ void SetupWin::buildDevices() {
 
 	grid = nxGroup(1, 1, ":/images/grp-board.png", tr("Board features"));
 	line(grid, tr("Timing"), QList<QWidget*>()
-		<< field("CPU speed", QStringList() << "3.5 MHz" << "28 MHz", tr("CPU speed: 3.5, 7, 14 or 28 MHz,\nas programs ask"))
+		<< field("CPU speed", QStringList() << "3.5 MHz" << "28 MHz", tr("CPU speed: 3.5, 7, 14 or 28 MHz,\nas programs set it"))
 		<< field("Frequency", QStringList() << "50 Hz", tr("Frames: 50 or 60 Hz"))
 		<< field("Timings", QStringList() << "Next (+3)" << "Pentagon", tr("48K, 128K, Next (+3) or Pentagon: that\nmachine's frame and contention")), NULL, false);
 	line(grid, QString(), QList<QWidget*>() << pack(QList<QWidget*>()
-		<< flag("Contention", tr("Contention"), tr("The ULA holds the CPU off the screen\nbanks, at 3.5 MHz"))
+		<< flag("Contention", tr("Contention"), tr("The CPU is slowed down in the screen\nbanks (at 3.5 MHz)"))
 		<< flag("Timex RD", tr("Timex RD"), tr("Port #FF reads back the Timex screen\nmode"))
 		<< flag("ULAplus", tr("ULAplus"), tr("64 colors, when the program asks for them"))), NULL, true);
 	cbEspLan = new QCheckBox;
@@ -3642,8 +3643,8 @@ void SetupWin::cfgImport() {
 		QString::fromLocal8Bit(conf.path.confDir.c_str()) + SLASH CFG_NAME,
 		tr(CFG_FILTER));
 	if (path.isEmpty()) return;
-	if (!areSure("Take the settings out of this file?<br>"
-		"What you have now is replaced, this machine included.")) return;
+	if (!areSure("Load the settings from this file?<br>"
+		"Your current settings are replaced, this machine included.")) return;
 	if (!xconf_import(path)) {
 		shitHappens("Could not read the settings file");
 		return;
@@ -3652,8 +3653,7 @@ void SetupWin::cfgImport() {
 }
 
 void SetupWin::cfgReset() {
-	if (!areSure("Back to the settings the emulator ships with?<br>"
-		"Your own machines are left where they are.")) return;
+	if (!areSure("Reset to the emulator's default settings?<br>Your own machines are kept.")) return;
 	if (!xconf_reset()) {
 		shitHappens("Could not read the settings");
 		return;
@@ -3683,8 +3683,7 @@ void SetupWin::saveMachine() {
 	if (!ok || name.isEmpty()) return;
 	std::string nam = std::string(name.toLocal8Bit().data());
 	if (!xm_name_free(nam)) {
-		shitHappens("A machine is already called that.<br>"
-			"Give this one a name of its own.");
+		shitHappens("A machine with this name already exists.<br>Give this one another name.");
 		return;
 	}
 	// what is saved is what the page shows, so the page goes in first
@@ -3703,8 +3702,8 @@ void SetupWin::saveMachine() {
 
 void SetupWin::delMachine() {
 	if (!xm_is_users(conf.macId)) {
-		shitHappens("This machine ships with the emulator, so there is nothing to delete.<br>"
-			"Restore machine drops what you changed on it.");
+		shitHappens("This is a built-in machine, so it cannot be deleted.<br>"
+			"Restore machine undoes your changes to it.");
 		return;
 	}
 	if (!areSure("Delete this machine?")) return;
@@ -3726,8 +3725,8 @@ void SetupWin::delMachine() {
 
 void SetupWin::resetMachine() {
 	if (!areSure(xm_is_users(conf.macId)
-		? "Drop everything you changed on this machine, back to the one it was made from?"
-		: "Take this machine as it ships, dropping everything you changed on it?")) return;
+		? "Undo all your changes and go back to the machine this one was copied from?"
+		: "Restore this machine to its original settings, undoing all your changes?")) return;
 	xm_reset_over();
 	start();
 	emit s_prf_changed();
