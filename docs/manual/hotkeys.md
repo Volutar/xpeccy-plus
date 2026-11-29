@@ -91,26 +91,37 @@ changes and takes Custom back to the set it was made from.
 
 ## Mouse
 
-```{index} hotkeys; mouse, double click, Double Click, Dot Address
+```{index} hotkeys; mouse, double click, Double Click, Dot Address, Volume Up, Volume Down, middle button
 ```
 
-An action of the main window can also have a click on the picture: the **Mouse** column. It
-takes a double click, alone or with Ctrl, Alt or Shift held, and a left or right click with
-one of them held. A plain click is not there: the left one is the machine's (it grabs the
-mouse and takes the pause off), the right one opens the menu. In every set, **Fullscreen**
-has **Double Click** and **Dot Address** has **Alt+Left Click**: it shows the address of the
-dot under the pointer, and its attribute's, at the bottom of the picture, and goes on while
-you drag; by a key, the dot is the one under the pointer.
+An action of the main window can also have something done with the mouse over the picture:
+the **Mouse** column. It takes a double click, a middle click and the wheel turned up or
+down, alone or with Ctrl, Alt or Shift held, and a left or right click with one of them
+held. A plain left or right click is not there: the left one is the machine's (it grabs the
+mouse and takes the pause off), the right one opens the menu.
 
-To change a click, double-click the **Mouse** cell of an action, then double-click, or click
-holding a modifier, inside the small window that opens and click {icon}`ok-apply`
-**Confirm**. **Clear**, or Delete on the cell, takes it away; **No keys** takes it away too.
-Like a key, a click belongs to one action at a time. When a click and the double click with
-the same modifiers belong to two actions, the double click does both.
+What the sets give, the same in all of them:
 
-The clicks are the machine's, not hotkeys, while the mouse is grabbed: a program that reads
-the Kempston mouse grabs it on the first click. They do nothing with the **Debugger** open,
-and a double click does nothing when its first click only took the pause off.
+- **Fullscreen** - **Double Click**;
+- **Grab Mouse** - **Middle Click**: it grabs the mouse and lets it go;
+- **Volume Up**, **Volume Down** - **Alt+Wheel Up**, **Alt+Wheel Down**: 5% a step;
+- **Dot Address** - **Alt+Left Click**: it shows the address of the dot under the pointer,
+  and its attribute's, at the bottom of the picture, and goes on while you drag; by a key,
+  the dot is the one under the pointer.
+
+To change one, double-click the **Mouse** cell of an action, then do it inside the small
+window that opens - click, double-click or turn the wheel, holding a modifier if you want
+one - and click {icon}`ok-apply` **Confirm**. **Clear**, or Delete on the cell, takes it
+away; **No keys** takes it away too. Like a key, it belongs to one action at a time. When a
+click and the double click with the same modifiers belong to two actions, the double click
+does both.
+
+While the mouse is grabbed, the buttons and the wheel are the machine's, not hotkeys - a
+program that reads the Kempston mouse grabs it on the first click - except the middle
+click: what it is given works grabbed too, so **Grab Mouse** lets the mouse go. Given to
+nothing, the middle button is the machine's while the mouse is grabbed, the middle button of
+the Kempston mouse. Nothing works with the **Debugger** open, and a double click does nothing
+when its first click only took the pause off.
 
 ## Find a key
 
@@ -217,6 +228,8 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Overclock Up | Alt+Num++, Alt+= | Alt+Num++ |
 | Overclock Down | Alt+Num+-, Alt+- | Alt+Num+- |
 | Mute | Alt+U | - |
+| Volume Up | Alt+Wheel Up | Alt+Wheel Up |
+| Volume Down | Alt+Wheel Down | Alt+Wheel Down |
 
 ### Time
 
@@ -284,7 +297,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Action | Modern | Classic |
 |---|---|---|
 | Grab Keyboard | ScrollLock, Alt+G | Alt+G |
-| Grab Mouse | Alt+M | Alt+M |
+| Grab Mouse | Alt+M; Middle Click | Alt+M; Middle Click |
 | Gamepads | - | - |
 
 ### Tools

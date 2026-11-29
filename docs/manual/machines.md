@@ -289,7 +289,8 @@ brings it back. The arrow beside the **Mute** button opens a slider for the volu
 [Toolbar](toolbar.md) and [Board filter](options-sound.md#board-filter)). **Sound** in the
 right-click menu has **Mute** and the same filters.
 
-Alt with the mouse wheel over the picture turns the volume up or down by 5%. The slider
+Alt with the mouse wheel over the picture turns the volume up or down by 5% (**Volume Up**
+and **Volume Down** in [Hotkeys](hotkeys.md#mouse), where keys can be given to them). The slider
 under the **Mute** button shows the new volume for a moment; when the toolbar is hidden,
 the volume is shown over the picture. While the mouse is grabbed, the wheel goes to the
 machine instead.
