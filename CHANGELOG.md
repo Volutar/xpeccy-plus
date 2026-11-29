@@ -231,8 +231,8 @@ before that point is upstream's history and is not repeated here.
   side. *(reported by Volutar)*
 
 - **The Debugger's DUMP and FDD show the cursor in the text column too**, on the same byte
-  as in the hex: filled in the column clicked last, an outline in the other. *(reported by
-  Liniya)*
+  as in the hex: filled in the column clicked last, an outline in the other. Typing in the
+  DUMP's text column writes the bytes as text, in the code page picked. *(reported by Liniya)*
 
 ### Removed
 
