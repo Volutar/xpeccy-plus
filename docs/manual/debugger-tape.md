@@ -5,10 +5,10 @@
 
 ![The Tape panel](images/dbg-tape.png)
 
-The **Tape** panel draws the tape signal around the place the tape is at. The red
-vertical line is the current position: on its left is the signal that has played, on its
-right what comes next. The picture covers about two milliseconds of tape at the machine's speed. In the
-picture Exolon is loading, with fast loading off.
+The **Tape** panel draws the tape signal around the tape's current position, which is the
+red vertical line. To its left is the signal that has already played, and to its right is
+what comes next. The picture covers about two milliseconds of tape at the machine's speed.
+In the picture Exolon is loading, with fast loading off.
 
 | Field | What it shows |
 |---|---|
@@ -19,4 +19,4 @@ picture Exolon is loading, with fast loading off.
 | **Tape out** | the bit the machine sends to the tape: the bar is full while it is 1 |
 
 Use it while you step through a loader, to see which pulse it is reading and what comes
-next. The tape itself is controlled from the **Tape Player** (see [Tapes](tapes.md)).
+next. You control the tape itself from the **Tape Player** (see [Tapes](tapes.md)).

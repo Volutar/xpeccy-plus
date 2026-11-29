@@ -8,7 +8,7 @@
 1. **Tabs** - the pages of the panel; which there are depends on the machine.
 2. **Layers hidden** - shown while a TSConf layer is kept out of the picture.
 3. {icon}`display` **Show in its own window** - moves the panel into the **ZX Evolution**
-   window; in this picture the button is pressed in, as the panel is in the window.
+   window. In this picture the button is pressed in, because the panel is in the window.
 4. **Show** - the six layer switches of TSConf.
 5. **Register list** - the registers in groups, each with what it means.
 
@@ -25,14 +25,15 @@ on a tab beside **Breakpoints**. Its tab shows the NedoPC logo, and its title ba
 | **ZX Evolution (TSConf)** | **Registers**, **Sprites**, **Tiles**, **Palette**, **DMA** |
 | **ZX Evolution (BaseConf)** | **Ports**, **Palette** |
 
-In the lists of registers a value that changed since the last step is in the **Changed**
-color, as in the **CPU** panel.
+In the lists of registers, a value that has changed since the last step is in the
+**Changed** color, as in the **CPU** panel.
 
 Right-click a list of registers, or its header, and choose **In words** or **Field names**.
-**In words** says in the last column, **Means**, what a value sets. **Field names** names
-the bit fields instead, the way the TSConf and BaseConf documents name them, for example
-`VM=ZX RRES=256x192`, and the column is called **Fields**. The choice applies to every list
-of the panel and is remembered for the next time.
+With **In words**, the last column, **Means**, says what a value sets. With
+**Field names**, it shows the names of the bit fields instead, as the TSConf and BaseConf
+documents name them, for example `VM=ZX RRES=256x192`, and the column is called
+**Fields**. The choice applies to every list of the panel and is remembered for the next
+time.
 
 ## The Registers tab
 
@@ -55,12 +56,12 @@ value only at the start of the next line. While a new value waits, **Value** sho
 value in use and the value that comes next, as in `00 > 01`, and **Means** describes the
 value that comes next.
 
-**FMAddr** in the **Memory** group gives where the three parts of the FMAPS window start:
-CRAM, SFILE and the registers. The dump marks the same bytes: see
-[The FMAPS window on TSConf](debugger-memory.md#the-fmaps-window-on-tsconf).
+**FMAddr** in the **Memory** group shows where the three parts of the FMAPS window start:
+CRAM, SFILE and the registers. The dump marks the same bytes (see
+[The FMAPS window on TSConf](debugger-memory.md#the-fmaps-window-on-tsconf)).
 
-The **DMA** group is the same as at the top of the **DMA** tab: see
-[The DMA tab](#the-dma-tab).
+The **DMA** group is the same as at the top of the **DMA** tab (see
+[The DMA tab](#the-dma-tab)).
 
 ## Hiding layers
 
@@ -89,11 +90,11 @@ stopped in the Debugger, the main window draws the frame again at once with the 
 they are now set, as far as the machine had drawn it.
 
 To draw the frame again, the machine runs it once more from a snapshot taken at its start.
-When that cannot be done, a note under the switches says why: **Shown from the next
+If that cannot be done, a note under the switches says why: **Shown from the next
 frame:** followed by the reason, such as **the tape or a disk command is running** or
 **an RZX is playing or recording**. The layers then change when the machine runs again.
 These snapshots are taken only after the Debugger or the **ZX Evolution** window has been
-open on TSConf once, so at the first stop there may be none yet: the reason is then
+open on TSConf once, so at the first stop there may be none yet. The reason is then
 **no snapshot of the frame before**.
 
 While any layer is hidden, **Layers hidden** shows at the top of the panel, on every tab.
@@ -106,7 +107,7 @@ The layers stay hidden after you close the Debugger, until you tick them again.
 
 ![The Sprites tab](images/dbg-evo-sprites.png)
 
-The **Sprites** tab lists the 85 sprites of TSConf, a row each.
+The **Sprites** tab lists the 85 sprites of TSConf, one row for each.
 
 | Column | What it shows |
 |---|---|
@@ -119,8 +120,8 @@ The **Sprites** tab lists the 85 sprites of TSConf, a row each.
 | **Flags** | `ACT` active; `XF`, `YF` flipped across or down; `LEAP` the next sprite is on the next layer |
 
 A sprite that is not drawn, because it is not active or comes after the third layer, is
-grayed. **Active only**, ticked by default, leaves the sprites that are not active out of
-the list.
+grayed. **Active only** is ticked by default and leaves the sprites that are not active out
+of the list.
 
 Click a sprite to see it under the list, in the colors it has now and as large as the room
 allows. The dots that are transparent show a checker. Beside the sprite are its size and
@@ -139,10 +140,10 @@ tiles of 8 x 8 dots. Choose what it draws in the list at the top left:
 
 - **Map, layer 0** and **Map, layer 1** - the tile map of a tile layer, drawn with its
   tiles and colors. A box in the **Header** color outlines the part of the map the picture
-  shows. Where that part runs past an edge of the map it goes on at the other edge, so the
+  shows. If that part runs past an edge of the map, it goes on at the other edge, so the
   box can be in two or four pieces.
 - **Graphics** - a page of tile graphics with all its 4096 tiles in order. **Page** is the
-  RAM page it starts at, in hex; its arrows step by 8, the length of a graphics page.
+  RAM page it starts at, in hex. Its arrows step by 8, the length of a graphics page.
   **Palette** is the palette row the tiles are drawn with, 0 to 15. Both are grayed out
   while a map is shown.
 
@@ -185,7 +186,7 @@ that the bitmap, tile layer 0, tile layer 1 and the sprites take their colors fr
 The color of the border is framed with a dashed line.
 
 Move the mouse over a color to see it in the column beside the grid. Click a color to keep
-it there while the mouse is elsewhere; it is framed in white and black.
+it there while the mouse is elsewhere. The color you clicked is framed in white and black.
 
 | Row | What it shows |
 |---|---|
@@ -218,8 +219,9 @@ At the top are its registers:
 | **DMAStatus** | **running** or **idle** |
 | **Source now**, **Dest now**, **Done** | while a transfer runs, how far it has got |
 
-The address registers get their new values only when a transfer ends, so while one runs,
-**Source now** and **Dest now** show where it is and **Done** which burst and word it is at.
+The address registers get their new values only when a transfer ends. So while a transfer
+runs, **Source now** and **Dest now** show where it is, and **Done** shows which burst and
+word it is at.
 
 Under them, **Started this frame and the last** lists each transfer the program started in
 the frame the machine is in and in the frame before:
@@ -248,7 +250,7 @@ groups:
   or ROM page in each.
 - **Pager** - the eight pager registers, two for each window, written through ports
   `0FF7`, `4FF7`, `8FF7` and `CFF7`. One of each pair is used while the ROM signal is off
-  (**ROM=0**), the other while it is on (**ROM=1**); a `*` marks the ones in use now.
+  (**ROM=0**), the other while it is on (**ROM=1**). A `*` marks the ones in use now.
 - **System** - the DOS and NMI state, the CPU clock, the trap address, the border color,
   the virtual drives and ports `2F`, `4F`, `6F` and `8F`.
 
@@ -259,12 +261,12 @@ groups:
 
 The button at the top right of the panel, {icon}`display` **Show in its own window**, moves
 the panel into a window of its own, **ZX Evolution**. In the window the button is pressed
-in; click it again, or close the window, to put the panel back in the Debugger. While the
-panel is out, its tab in the Debugger says so, with a **Bring it back** button. Unlike the
-**Screen** and **Sound Chips** windows, this one has no command in the **Tools** menu.
+in. Click it again, or close the window, to put the panel back in the Debugger. While the
+panel is out, its tab in the Debugger says so and has a **Bring it back** button. Unlike
+the **Screen** and **Sound Chips** windows, this one has no command in the **Tools** menu.
 
-The window works without the Debugger: it follows the machine while the machine runs, once
+The window works without the Debugger. While the machine runs, the window is updated once
 a frame (in fast mode, once in ten frames), and its layer switches work as in the panel.
-The window keeps its place and size, and a window that was open when you quit opens again at the next
-start. On a machine that is not a ZX Evolution it shows **Nothing to show on this
+The window keeps its place and size, and if it was open when you quit, it opens again at
+the next start. On a machine that is not a ZX Evolution it shows **Nothing to show on this
 machine**.
