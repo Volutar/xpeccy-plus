@@ -503,7 +503,7 @@ void MainWin::esxCheck() {
 	// that release in the EEPROM would start from this card: card 1, or card 2 for a
 	// release that looks there too
 	bool flash = (other == 0) || div_esx_checks_sys(sys[other]);
-	QString what = QString("Card %0 has the system files of esxDOS %1, but the EEPROM has esxDOS %2. esxDOS starts only when both are the same release.\n"
+	QString what = QString("Card %0 has the system files of esxDOS %1; the EEPROM has esxDOS %2. esxDOS starts only when both are the same release.\n"
 		"\n")
 		.arg(other + 1).arg(sys[other].c_str()).arg(chip.c_str());
 	what += flash
@@ -798,7 +798,7 @@ static QString esx_ask_release(QWidget* parent) {
 	QComboBox* box = new QComboBox;
 	for (int i = 0; div_esx_releases[i]; i++)
 		box->addItem(QString("esxDOS %0").arg(div_esx_releases[i]), QString(div_esx_releases[i]));
-	sheet.field("Release", box, "The EEPROM has none of these releases: write the same one to it in Options");
+	sheet.field("Release", box, "The EEPROM has none of them: write the same one to it in Options");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
@@ -835,7 +835,7 @@ void MainWin::sdcNewEsx(int card) {
 		return;
 	}
 	if (!copy_tree(esx + "/SYS", path + "/SYS") || !copy_tree(esx + "/BIN", path + "/BIN") || !dir.mkpath("TMP")) {
-		shitHappens("Cannot copy the esxDOS files into this folder");
+		shitHappens("Can't copy the esxDOS files into this folder");
 		return;
 	}
 	driveOp([card, path]() {
@@ -862,7 +862,7 @@ void MainWin::hddProps(int id) {
 	sheet.line();
 	QCheckBox* lba = new QCheckBox;
 	lba->setChecked(dev->hasLBA);
-	sheet.check(lba, "LBA", "The drive can use sector numbers, not only cylinder, head and sector");
+	sheet.check(lba, "LBA", "The drive takes sector numbers, not only cylinder, head and sector");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);

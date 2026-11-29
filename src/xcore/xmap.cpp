@@ -143,7 +143,7 @@ void load_xmap(QString path) {
 				setLabelSet(sname);
 		}
 	} else {
-		shitHappens("Cannot open this file for reading");
+		shitHappens("Can't open this file for reading");
 	}
 }
 
@@ -241,7 +241,7 @@ void save_xmap(QString path) {
 			qfputi(file, arr.size());
 			file.write(arr.data(), arr.size());
 		} else {
-			shitHappens("Cannot open this file for writing");
+			shitHappens("Can't open this file for writing");
 		}
 	}
 }

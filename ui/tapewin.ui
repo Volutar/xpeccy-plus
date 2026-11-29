@@ -569,7 +569,7 @@ Off: the tape stays at the end</string>
         </size>
        </property>
        <property name="toolTip">
-        <string>Autoreverse: at the end, a tape moves on to the next one of its set</string>
+        <string>Autoreverse: at its end, a tape goes on to the next of its set</string>
        </property>
        <property name="checkable">
         <bool>true</bool>

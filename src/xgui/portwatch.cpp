@@ -21,7 +21,7 @@ xPortWatch::xPortWatch(QWidget* p) : QWidget(p) {
 	tbAdd->setToolTip("Watch one more port");
 	QToolButton* tbDel = new QToolButton(this);
 	tbDel->setIcon(QIcon(":/images/cancel.png"));
-	tbDel->setToolTip("Remove this port from the list");
+	tbDel->setToolTip("Take this port off the list");
 
 	QVBoxLayout* buts = new QVBoxLayout;
 	buts->addWidget(tbAdd);

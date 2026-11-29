@@ -308,7 +308,7 @@ void xUpdateRun::got(const QString& file) {
 	QString root = ok ? sn_unpacked_root(stage) : QString();
 	if (ok && !QFileInfo::exists(root + "/" XPKGNAME ".exe")) {
 		ok = false;
-		err = tr("the archive does not contain the program");
+		err = tr("the archive has no program in it");
 	}
 	// a Qt 5 build is the one for Windows 7 and 8.1, where Qt 6 does not start: an update
 	// never moves an install from one Qt to the other, whatever the file was called - but
@@ -408,13 +408,13 @@ xUpdateWin::xUpdateWin(QWidget* p, const upRelease& r, const QString& news, bool
 	mine->setWordWrap(true);
 	lay->addWidget(mine);
 	if (rel.native && !same) {
-		QLabel* arm = new QLabel(tr("It comes as the native ARM64 build, which is faster on this computer than the %0 one under emulation.").arg(upd_own_arch()));
+		QLabel* arm = new QLabel(tr("It comes as the native ARM64 build, faster here than the %0 one under emulation.").arg(upd_own_arch()));
 		arm->setWordWrap(true);
 		lay->addWidget(arm);
 	}
 	// a package renamed or no longer made: the page is all there is, and why is said
 	if (rel.asset.url.isEmpty() && !QString(XPACKAGE).isEmpty()) {
-		QLabel* none = new QLabel(tr("The release has no %0 file like yours: download the file for your system from the release page.").arg(XPACKAGE));
+		QLabel* none = new QLabel(tr("It has no %0 file like yours: get the one for your system from the release page.").arg(XPACKAGE));
 		none->setWordWrap(true);
 		lay->addWidget(none);
 	}
@@ -753,7 +753,7 @@ void upd_report(QWidget* main) {
 		if (!updDone.kept.isEmpty()) {
 			QStringList names;
 			foreach(QString rel, updDone.kept) names.append(QDir::toNativeSeparators(rel));
-			text += "<br><br>" + QObject::tr("Your changed files were kept; the new version's copies are in %0:")
+			text += "<br><br>" + QObject::tr("Your changed files were kept; the new ones are in %0:")
 				.arg(QDir::toNativeSeparators("config/update-" + updDone.version))
 				+ "<br>" + names.join("<br>");
 		}
@@ -764,7 +764,7 @@ void upd_report(QWidget* main) {
 		QTimer::singleShot(15000, []() {up_resume(QCoreApplication::applicationDirPath());});
 	} else if (updDone.state == UPR_UNDONE) {
 		QMessageBox* box = new QMessageBox(QMessageBox::Warning, QObject::tr("Update"),
-			QObject::tr("The update to %0 did not finish. Your previous version was restored.").arg(updDone.version), QMessageBox::Ok, main);
+			QObject::tr("The update to %0 did not finish. Your old version is back.").arg(updDone.version), QMessageBox::Ok, main);
 		box->setAttribute(Qt::WA_DeleteOnClose);
 		box->show();
 	}

@@ -335,7 +335,7 @@ xZXScrPanel::xZXScrPanel(QWidget* p):QWidget(p) {
 	for (int i = 0; i < 4; i++) lastdot[i] = -2;
 
 	view = new xZXScrView;
-	view->setToolTip("Click to freeze the readout, right-click to copy it");
+	view->setToolTip("Click: freeze the readout. Right-click: copy");
 	view->setFocusFrom(QList<QWidget*>() << ui.leScr << ui.leAtr);
 	ui.layScrBody->insertWidget(0, view, 10);
 

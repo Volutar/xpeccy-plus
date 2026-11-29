@@ -128,7 +128,7 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 		start.clear();
 	}
 	if (start.isEmpty()) start = sn_default_path(false);
-	QLabel* intro = new QLabel(QString("The Next starts from an SD card with System/Next on it: its ROMs, NextZXOS and the programs that come with it. It is not part of Xpeccy+. This window makes a card from the official release, unchanged: an archive of it in the emulator's folder, or one downloaded from <a href=\"%0\">%1</a>.").arg(sn_repo_url()).arg(QString(sn_repo_url()).remove("https://")));
+	QLabel* intro = new QLabel(QString("The Next starts from an SD card with System/Next on it: its ROMs, NextZXOS and the programs that come with it. It is not part of Xpeccy+. Here a card is made from the official release, unchanged: its archive in the emulator's folder, or downloaded from <a href=\"%0\">%1</a>.").arg(sn_repo_url()).arg(QString(sn_repo_url()).remove("https://")));
 	intro->setWordWrap(true);
 	intro->setTextInteractionFlags(Qt::TextBrowserInteraction);
 	intro->setOpenExternalLinks(true);
@@ -159,7 +159,7 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 	for (int gb : {1, 2, 4, 8, 16})
 		cbSize->addItem(QString("%0 GB").arg(gb), (qint64)gb << 30);
 	cbSize->setCurrentIndex(2);
-	sheet.field("Size", cbSize, "On your disk it takes only the space of what is written to it");
+	sheet.field("Size", cbSize, "Takes disk space only for what is written");
 	cbRel = new QComboBox;
 	sheet.field("Release", cbRel);
 	labFrom = new QLabel;
@@ -252,7 +252,7 @@ void xNextCard::showFrom() {
 	}
 	const snRelease& r = rels[idx];
 	QString from = !r.local.isEmpty()
-		? QString(r.cached ? "%0, downloaded before" : "%0, in the emulator's folder").arg(QFileInfo(r.local).fileName())
+		? QString(r.cached ? "%0, downloaded before" : "%0, in Xpeccy+'s folder").arg(QFileInfo(r.local).fileName())
 		: QString("gitlab.com%0").arg(r.bytes ? QString(", about %0").arg(nc_size_name(r.bytes)) : QString());
 	if (!r.checked()) from += "<br><i>No checksum is known for this release, so it cannot be checked.</i>";
 	labFrom->setText(from);
@@ -267,7 +267,7 @@ void xNextCard::check() {
 	QString say;
 	kind = NC_NONE;
 	if (at.isEmpty()) {
-		say = "Enter where the card is, or where to make one.";
+		say = "Say where the card is, or where to make one.";
 	} else if (inf.exists() && sn_card_ok(at)) {
 		kind = NC_HAVE;
 		say = inf.isDir() ? "<b>Found</b> a card with System/Next: the Next starts from it."
@@ -319,7 +319,7 @@ void xNextCard::browse() {
 	QString got;
 	if (act == dir) {
 		QString from = QFileInfo(at).isDir() ? at : QFileInfo(at).path();
-		got = QFileDialog::getExistingDirectory(this, "The card's folder, or a folder to make it in", from,
+		got = QFileDialog::getExistingDirectory(this, "The card's folder, or one to make it in", from,
 			QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly);
 	} else if (act == img) {
 		QFileDialog dlg(this, "The card's image, or a name for a new one");
@@ -546,7 +546,7 @@ bool next_system_download(QWidget* parent) {
 	QString why;
 	if (rel.release.isEmpty() || !conf.path.nextSystem.empty() || !dl_available(&why)) return false;
 	QMessageBox ask(QMessageBox::Question, "System/Next",
-		QString("NEX and SNX files start from NextZXOS, which comes with System/Next. It is not part of Xpeccy+, so it is downloaded from GitLab once (about %0).\n"
+		QString("NEX and SNX files start from NextZXOS, which comes with System/Next. It is not part of Xpeccy+: it is downloaded from GitLab once, about %0.\n"
 			"\nDownload System/Next %1 now?")
 			.arg(nc_size_name(rel.bytes)).arg(rel.release),
 		QMessageBox::Yes | QMessageBox::No, parent);

@@ -226,7 +226,7 @@ xHotkeyTable::xHotkeyTable(QWidget* p):QTableView(p) {
 	filter->setPlaceholderText("Search an action or a key");
 	filter->setClearButtonEnabled(true);
 	reset = new QPushButton("Reset");
-	reset->setToolTip("Reset Custom to the preset it was made from");
+	reset->setToolTip("Reset Custom to the preset it came from");
 	findKey = new QPushButton("Find key...");
 	findKey->setToolTip("Press a key to see what it does");
 
@@ -291,7 +291,7 @@ void xHotkeyTable::presetChanged(int idx) {
 }
 
 void xHotkeyTable::resetCustom() {
-	if (QMessageBox::question(this, "Hotkeys", QString("Remove your own keys and go back to the %0 preset?")
+	if (QMessageBox::question(this, "Hotkeys", QString("Clear your own keys and go back to %0?")
 			.arg(presetTitles[work.base])) != QMessageBox::Yes) return;
 	work.over.clear();
 	updateControls();

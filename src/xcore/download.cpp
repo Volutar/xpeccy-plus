@@ -63,7 +63,7 @@ const dlApi& dl_api() {
 			&& dl_sym(lib, "curl_easy_strerror", &api.easy_strerror)
 			&& dl_sym(lib, "curl_version_info", &api.version_info);
 		if (!all) {
-			api.why = "This libcurl cannot download: it lacks needed features";
+			api.why = "This libcurl lacks features needed to download";
 			return;
 		}
 #else
@@ -115,7 +115,7 @@ QString dl_error(const dlApi& api, CURLcode res, long code, const QString& host,
 		case CURLE_WRITE_ERROR:
 			return writeErr.isEmpty() ? QString("The download could not be written") : writeErr;
 		case CURLE_PEER_FAILED_VERIFICATION:
-			return QString("The certificate of %0 is not trusted on this computer").arg(host);
+			return QString("The certificate of %0 is not trusted here").arg(host);
 		case CURLE_SSL_CONNECT_ERROR:
 			return QString("No secure connection to %0: %1").arg(host).arg(*detail ? detail : api.easy_strerror(res));
 		case CURLE_PARTIAL_FILE:
@@ -124,7 +124,7 @@ QString dl_error(const dlApi& api, CURLcode res, long code, const QString& host,
 		case CURLE_GOT_NOTHING:
 			return QString("The connection to %0 broke off").arg(host);
 		case CURLE_UNSUPPORTED_PROTOCOL:
-			return QString("%0 redirected the download to an address that is not HTTPS").arg(host);
+			return QString("%0 sent the download to an address that is not HTTPS").arg(host);
 		default:
 			return QString("%0: %1").arg(host).arg(api.easy_strerror(res));
 	}

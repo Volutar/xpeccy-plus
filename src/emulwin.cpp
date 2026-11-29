@@ -1065,7 +1065,7 @@ void MainWin::slowHint() {
 	QMessageBox box(QMessageBox::Information, "Frame skip",
 		QString("This computer cannot keep up with the machine: it runs at %0 frames a second instead of %1.\n"
 		"\n"
-		"Frame skip drops a frame from the screen now and then, so the machine and its sound keep full speed. You can turn it off in Options (Video).")
+		"Frame skip leaves out a frame now and then, so the machine and its sound keep their speed. You can turn it off in Options (Video).")
 		.arg(conf.vid.curfps, 0, 'f', 0).arg(rate, 0, 'f', 0), QMessageBox::NoButton, this);
 	QPushButton* on = box.addButton("Turn On", QMessageBox::AcceptRole);
 	QPushButton* later = box.addButton("Not Now", QMessageBox::RejectRole);
@@ -2620,7 +2620,7 @@ int MainWin::askRunKeep(const QString& path) {
 	box.addButton(QMessageBox::Cancel);
 	box.setDefaultButton(run);
 	QCheckBox* keep = new QCheckBox("Remember my choice");
-	keep->setToolTip("You can change it later in Options > File types");
+	keep->setToolTip("Change it in Options > File types");
 	box.setCheckBox(keep);
 	box.exec();
 	int res = (box.clickedButton() == run) ? AR_RUN : (box.clickedButton() == mount) ? AR_MOUNT : -1;
@@ -2947,7 +2947,7 @@ void MainWin::screenShot(bool clip) {
 	}
 	if (((frm == SCR_SCR) || (frm == SCR_HOB)) && !scrView.on && !shot_zx_screen(comp)) {
 		scrCounter = 0;		// a series would only say it again
-		setMessage(" not the ZX screen: no SCR saved ");
+		setMessage(" not the ZX screen: no SCR ");
 		return;
 	}
 	QString fnams = shot_path(fext);
@@ -5042,10 +5042,10 @@ bool MainWin::padGameEdited() {
 	if (c->gameEdit == GE_ASK) {
 		if (!c->gameChanged()) return true;	// a control set back after a cancel
 		QMessageBox box(QMessageBox::Question, "Gamepads",
-			QString("You changed player 1's bindings, which came from %0.\nWhere should the change be saved?").arg(name),
+			QString("You changed player 1's bindings, taken from %0.\nWhere should the change be saved?").arg(name),
 			QMessageBox::NoButton, QApplication::activeWindow());
-		box.setInformativeText(QString("Game config: saved in %0.\nUser config: saved to your usual bindings.\n"
-			"Temporary: kept until you open another image.").arg(name));
+		box.setInformativeText(QString("Game config: saved in %0.\nUser config: your usual bindings.\n"
+			"Temporary: until the next image.").arg(name));
 		QPushButton* btFile = box.addButton("Game config", QMessageBox::AcceptRole);
 		QPushButton* btAll = box.addButton("User config", QMessageBox::AcceptRole);
 		QPushButton* btNow = box.addButton("Temporary", QMessageBox::AcceptRole);

@@ -417,9 +417,9 @@ void xDiskWin::fill() {
 	} else if (p3_disk(flp, &p3dsk)) {
 		fillP3(flp, txt);
 	} else if (p3_boots(flp)) {
-		txt.append("+3 boot disk with no +3DOS catalog: start it from the Loader");
+		txt.append("+3 boot disk, no +3DOS catalog: it starts from the Loader");
 	} else {
-		txt.append("Not a TR-DOS or +3DOS disk: there is no catalog to show");
+		txt.append("Not a TR-DOS or +3DOS disk: no catalog to show");
 	}
 	if (kind == DK_NONE)
 		list->setRows(trdHeads, 2, {});
@@ -463,13 +463,13 @@ void xDiskWin::copyToTape() {
 	foreach(int n, sel) {
 		TRFile& f = cat[n];
 		if (!diskGetSectorsData(flp, f.trk, f.sec + 1, buf, f.slen)) {
-			shitHappens("Cannot read the file's data, skipped");
+			shitHappens("No file data, skipped");
 			continue;
 		}
 		int line;
 		int size = trd_file_len(&f, buf, &line);
 		if (size < 0) {
-			shitHappens("The file seems to be part of another file, skipped");
+			shitHappens("Part of another file, skipped");
 			continue;
 		}
 		memcpy(name, (char*)f.name, 8);
@@ -516,13 +516,13 @@ void xDiskWin::p3ToTape(QList<int> sel) {
 	foreach(int n, sel) {
 		p3File& f = p3files[n];
 		if (!f.hdr || (f.type > 3)) {
-			shitHappens("The file has no +3DOS header, skipped");
+			shitHappens("No +3DOS header, skipped");
 			continue;
 		}
 		QByteArray buf(f.records * 128, 0);
 		unsigned char* ptr = (unsigned char*)buf.data();
 		if (p3_read(flp, &p3dsk, &f, ptr, buf.size()) < f.len + 128) {
-			shitHappens("Cannot read the file's data, skipped");
+			shitHappens("No file data, skipped");
 			continue;
 		}
 		tapAddFile(comp->tape, f.name, f.type, f.len, f.param1, f.param2, ptr + 128, true);

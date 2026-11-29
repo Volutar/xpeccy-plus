@@ -495,29 +495,29 @@ QString board_type_name(int type) {
 
 // a BEEP_* type's tooltip in those lists
 static QString board_type_tip(int type) {
-	static const char* tips[BEEP_ALL] = {"Every machine's sound as it is,\nwith no filter",
+	static const char* tips[BEEP_ALL] = {"Every machine as is,\nwith no filter",
 		"Like the 48K's small speaker:\nsofter highs, weaker bass",
 		"Like a TV's antenna input:\ncuts highs above 3.2 kHz",
-		"Like the +2A/+3 mixer: cuts highs\nabove 2.5 kHz and lows below 340 Hz",
-		"Like the Evo's RC filter:\ncuts highs above 8.6 kHz",
-		"Like the Scorpion's coupling capacitor:\ncuts lows below 530 Hz",
-		"Like the ATM's coupling capacitor:\ncuts lows below 80 Hz",
-		"Like a piezo sounder: resonates at 4.1 kHz,\nthe bass fades out gradually",
-		"For PWM music: removes the high\ncarrier tone and keeps the bass"};
+		"The +2A/+3's mixer: highs cut\nfrom 2.5 kHz, lows below 340 Hz",
+		"The Evo's RC: highs cut from 8.6 kHz",
+		"The Scorpion's coupling capacitor:\ncuts lows below 530 Hz",
+		"The ATM's coupling capacitor:\ncuts lows below 80 Hz",
+		"A piezo sounder: rings at 4.1 kHz,\nthe bass fades out gently",
+		"For PWM music: removes the\ncarrier, keeps the bass"};
 	return ((type >= 0) && (type < BEEP_ALL)) ? QObject::tr(tips[type]) : QString();
 }
 
 QList<xBoardPick> board_picks() {
 	QList<xBoardPick> res;
 	res.append({BOARD_MACHINE, QObject::tr("By machine"),
-		QObject::tr("Each machine uses the filter set on its Machine\npage: as on its real board, or one you pick"), false});
+		QObject::tr("Each as set on its Machine page:\nas on its real board, or one you pick"), false});
 	for (int t = BEEP_LINE; t < BEEP_ALL; t++)		// No filter and the first type under a line each
 		res.append({t, board_type_name(t), board_type_tip(t), t <= BEEP_LINE + 1});
 	return res;
 }
 
 QList<xCutPick> cut_picks() {
-	return {{QObject::tr("Low cut (DC)"), QObject::tr("Removes the constant offset (DC) from the sound")},	// CUT_LOW
+	return {{QObject::tr("Low cut (DC)"), QObject::tr("Removes the sound's DC offset")},	// CUT_LOW
 		{QObject::tr("High cut (anti-alias)"), QObject::tr("Removes aliasing; costs a little CPU")}};
 }
 
@@ -588,7 +588,7 @@ static void snd_first_item(QComboBox* box, bool own, const QString& tip) {
 }
 
 static void lay_fill_box(QComboBox* box, bool own) {
-	snd_first_item(box, own, QObject::tr("Each machine uses the order set on its PSG\nsheet: as on its real board, or one you pick"));
+	snd_first_item(box, own, QObject::tr("Each machine as set on its PSG sheet:\nas on its real board, or one you pick"));
 	box->insertSeparator(1);
 	for (int lay = AY_MONO; lay <= AY_CBA; lay++)
 		box->addItem(psg_lay_name(lay), lay);
@@ -621,12 +621,12 @@ static void two_part_box(QComboBox* box, bool narrow) {
 void SetupWin::makeSoundGroup() {
 	cbPsgLay = new QComboBox;
 	lay_fill_box(cbPsgLay, false);
-	cbPsgLay->setToolTip(tr("Where the PSG's three channels sit, left to right.\nUsed by machines without their own setting\n(PSG sheet). The Next uses what its software sets"));
+	cbPsgLay->setToolTip(tr("The PSG's channels from left to right, for\nmachines without their own (PSG sheet).\nThe Next uses what its software sets"));
 	sldSep = sep_slider(&labSep);
-	sldSep->setToolTip(tr("Stereo width: 100% is full stereo, 0% is mono.\nFor the PSG, the General Sound and the Next"));
+	sldSep->setToolTip(tr("Stereo width: 100% full stereo, 0% mono.\nFor the PSG, General Sound and the Next"));
 	cbBoard = new QComboBox;
 	board_fill_box(cbBoard, false);
-	cbBoard->setToolTip(tr("The filter all sound goes through, on machines\nwithout their own setting (Machine page).\nBy machine: each board's own filter, on the\nbeeper and, on some boards, the PSG"));
+	cbBoard->setToolTip(tr("The filter for all sound on machines without\ntheir own (Machine page). By machine: each\nboard's own filter, on the beeper and, on\nsome boards, the PSG"));
 	cbPsgLay->setObjectName("sndLayBox");		// for the control port
 	sldSep->setObjectName("sndSepSlider");
 	cbBoard->setObjectName("sndBoardBox");
@@ -689,7 +689,7 @@ void SetupWin::makeSoundGroup() {
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::sndOwnShow);
 	// over the groups, the page's own switch: off, nothing is worked out, and the rest greys
 	chkSndOn = new QCheckBox(tr("Emulate sound"));
-	QLabel* hint = new QLabel(tr("Off: no sound, and less CPU time is used"));
+	QLabel* hint = new QLabel(tr("Off: silent, saves CPU time"));
 	QFont fnt = hint->font();
 	fnt.setItalic(true);
 	hint->setFont(fnt);
@@ -793,7 +793,7 @@ void SetupWin::sndResetOwn(int grp) {
 	for (const QString& tip : sndOwnTips[grp]) lines << tip.toHtmlEscaped();
 	QString msg = (board ? tr("Reset the board filter of all machines to <b>%0</b> now?")
 		: tr("Reset the PSG stereo of all machines to <b>%0</b> now?")).arg(val.toHtmlEscaped())
-		+ "<br>" + tr("This replaces the setting of these machines, and Cancel in Options will not undo it:")
+		+ "<br>" + tr("Their own settings are replaced, and Cancel will not undo it:")
 		+ "<br><br>" + lines.join("<br>");
 	if (!areSure(msg.toUtf8().constData())) return;
 	if (board) conf.snd.all.board = getRFIData(cbBoard);
@@ -1031,8 +1031,8 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		QString key = QString::fromStdString(it->first);
 		ui.ssfbox->addItem((key == "hobeta") ? QString("Hobeta") : key.toUpper(), key);
 	}
-	cbShotSrc = src_box(tr("RAW frame: the machine's picture, without the shader\nScreen: the picture as the window shows it, with the shader"));
-	cbShotScale = scale_box(SHOT_SCALE_MAX, tr("x1: one screen pixel per machine pixel.\nHi-res modes keep every pixel; lines are doubled"));
+	cbShotSrc = src_box(tr("RAW frame: the machine's picture, no shader\nScreen: the picture as the window shows it, shader and all"));
+	cbShotScale = scale_box(SHOT_SCALE_MAX, tr("x1: one screen pixel per machine pixel.\nHi-res keeps every pixel, lines doubled"));
 	ui.horizontalLayout_3->insertWidget(0, cbShotSrc);
 	ui.horizontalLayout_3->insertWidget(1, cbShotScale);
 	labShotSize = new QLabel;
@@ -1048,9 +1048,9 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	connect(ui.cbFullscreen, &QCheckBox::toggled, this, &SetupWin::showShotSize);
 	// Keep ratio and Integer scale in one list: a stretched picture has no scale to keep whole
 	static const struct {int fit; const char* name; const char* tip;} fits[] = {
-		{FIT_STRETCH, QT_TR_NOOP("Stretch"), QT_TR_NOOP("Fills the window; the proportions change")},
+		{FIT_STRETCH, QT_TR_NOOP("Stretch"), QT_TR_NOOP("Fills the window; shape changes")},
 		{FIT_KEEP, QT_TR_NOOP("Keep ratio"), QT_TR_NOOP("Keeps the shape")},
-		{FIT_INT, QT_TR_NOOP("Integer scale"), QT_TR_NOOP("The largest whole-number scale that fits")},
+		{FIT_INT, QT_TR_NOOP("Integer scale"), QT_TR_NOOP("The largest whole scale that fits")},
 	};
 	for (auto& f : fits) {
 		ui.cbFit->addItem(tr(f.name), f.fit);
@@ -1201,7 +1201,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	hiface->addItem("SMUC",IDE_SMUC);
 	hiface->setItemData(hiface->count() - 1, tr("As on the original Scorpion: its ports\nwork only while TR-DOS is paged in"), Qt::ToolTipRole);
 	hiface->addItem("SMUC 2.x",IDE_SMUC2);
-	hiface->setItemData(hiface->count() - 1, tr("As on home-made boards: the same ports\nwork in any ROM"), Qt::ToolTipRole);
+	hiface->setItemData(hiface->count() - 1, tr("On home-made boards: the same ports\nwork in any ROM"), Qt::ToolTipRole);
 	hiface->addItem("ATM Turbo",IDE_ATM);
 	hiface->addItem("Profi",IDE_PROFI);
 	hm_type->addItem(QIcon(":/images/cancel.png"),"Not connected",IDE_NONE);
@@ -1220,7 +1220,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 			grd->addWidget(padSum[i], i, 1);
 		}
 		cbPadFiles = new QCheckBox(tr("Game bindings"));
-		QLabel* lab = new QLabel(tr("Player 1 uses a .pad file with the image's name, until you open another image"));
+		QLabel* lab = new QLabel(tr("Player 1 uses a .pad named after the image, until the next one"));
 		QFont fnt = lab->font();
 		fnt.setItalic(true);
 		lab->setFont(fnt);
@@ -1327,7 +1327,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	romWin->resize(620, 340);
 	QPushButton* pbExpert = romSetWin->findChild<QDialogButtonBox*>()->addButton(tr("Expert settings"), QDialogButtonBox::ActionRole);
 	pbExpert->setIcon(QIcon(":/images/settings.png"));
-	pbExpert->setToolTip(tr("Where each file starts, how much of it\nis read, and where it goes in the ROM"));
+	pbExpert->setToolTip(tr("Where each file starts, how much of it is read, and where it goes"));
 	connect(pbExpert, SIGNAL(released()), this, SLOT(showRomFiles()));
 	buildStart();
 	buildDevices();
@@ -1639,8 +1639,8 @@ void SetupWin::fillPages() {
 	cbStart->insertItem(0, tr("The last one chosen"), -MS_LAST - 1);
 	cbStart->insertItem(1, tr("Ask"), -MS_ASK - 1);
 	cbStart->insertItem(2, tr("Resume last session"), -MS_RESUME - 1);
-	cbStart->setItemData(0, tr("The machine you picked last. A machine set\nby opening a file is not remembered"), Qt::ToolTipRole);
-	cbStart->setItemData(2, tr("Continue where you left off: the same machine,\nprogram and media as at exit"), Qt::ToolTipRole);
+	cbStart->setItemData(0, tr("The machine you picked last; not one a file switched to"), Qt::ToolTipRole);
+	cbStart->setItemData(2, tr("Where you left off: the same machine,\nprogram and media as at exit"), Qt::ToolTipRole);
 	cbStart->insertSeparator(3);
 	cbStart->setMaxVisibleItems(cbStart->count());
 	if (conf.macStart == MS_THIS) {
@@ -1750,7 +1750,7 @@ void SetupWin::fillPages() {
 #if !defined(__WIN32) && !defined(__APPLE__)
 	// the swaps are the tick here, and only a GL context made with them waiting has them
 	ui.cbVSync->setEnabled(conf.vid.gl);
-	ui.cbVSync->setToolTip(conf.vid.gl ? "No tearing, smooth motion.\nRestart the emulator to apply" : "Needs OpenGL");
+	ui.cbVSync->setToolTip(conf.vid.gl ? "No tearing, steady motion; takes a restart" : "Needs OpenGL");
 #endif
 	setRFIndex(ui.cbScale, conf.vid.scale, 1);	// x2 if the file says something odd
 	ui.sldNoflic->setValue(noflic); chaflc();
@@ -1760,7 +1760,7 @@ void SetupWin::fillPages() {
 	bool next = (conf.zx->hw->id == HW_ZXNEXT);
 	ui.cbNoflicAhead->setEnabled(!next);
 	ui.cbNoflicAhead->setToolTip(next ? tr("Not on the ZX Spectrum Next: running its frames ahead is too slow")
-		: tr("Adaptive modes: run frames ahead to\ndetect flicker as soon as it begins"));
+		: tr("Adaptive modes: run frames ahead to catch flicker as it begins"));
 	ui.sbNoflicGamma->setValue(noflicGamma);
 	ui.grayscale->setChecked(greyScale);
 //	ui.cbScanlines->setChecked(scanlines);
@@ -2893,13 +2893,13 @@ void SetupWin::buildDevices() {
 	tapeSum = new QLabel;
 	xOptSheet tape;
 	tape.field(tr("Playback speed"), fieldPair(sldTapeSpeed, labTapeSpeedVal, true),
-		tr("Percent of normal speed. A few tapes made on machines with an unusual clock load only a little above or below 100"));
+		tr("Percent of normal speed. Some tapes made on machines with an odd clock load only a little above or below 100"));
 	tape.line();
 	tape.check(cbTapeAuto, tr("Auto play / stop"), tr("Start the tape when a loader asks for it, stop it between blocks"), true);
-	tape.check(cbTapeRewind, tr("Rewind at end"), tr("When the tape ends, Play or the next load starts it from the beginning. Off: it stays at the end"), true);
-	tape.check(cbTapeSet, tr("Next tape of a set"), tr("With Rewind at end: the next load moves on to the next tape of the set (such as Side B). Off: the same tape plays again, for games that load levels from it"), true);
+	tape.check(cbTapeRewind, tr("Rewind at end"), tr("At its end, Play or a load starts the tape again. Off: it stays there"), true);
+	tape.check(cbTapeSet, tr("Next tape of a set"), tr("With Rewind at end: a load goes on to the next tape of the set (Side B). Off: the same tape plays again, for loading levels"), true);
 	tape.check(cbTapeFast, tr("Fast loading"), tr("Loads at full speed, with the sound off and the picture paused"), true);
-	tape.check(cbTapeFlash, tr("Flash loading"), tr("With fast loading: blocks read by the ROM loader go straight into memory"), true);
+	tape.check(cbTapeFlash, tr("Flash loading"), tr("With fast loading: ROM blocks go straight to memory"), true);
 	tape.check(cbTapeEdge, tr("Edge detection"), tr("With fast loading: skips the wait for each tape pulse. Faster, but less exact"), true);
 	QToolButton* tapeGear = devRow(grid, tr("Tape"), tapeSum, tape.body, "Machine: Tape");
 	foreach(QCheckBox* cb, QList<QCheckBox*>() << cbTapeAuto << cbTapeRewind << cbTapeFast << cbTapeFlash << cbTapeEdge)
@@ -2921,7 +2921,7 @@ void SetupWin::buildDevices() {
 		romSlotFile(dosRomBox, hw_reset_bank(conf.zx->hw->id, RES_DOS));
 		fillRomSlots();
 	});
-	disk.field(tr("TR-DOS ROM"), fieldPair(dosRomBox, dosRomBtn, false), tr("Same setting as the TR-DOS slot in the ROM window"));
+	disk.field(tr("TR-DOS ROM"), fieldPair(dosRomBox, dosRomBtn, false), tr("Same as the TR-DOS slot in the ROM window"));
 	// a Beta Disk put on a machine with nothing in that slot would not boot
 	connect(diskTypeBox, QOverload<int>::of(&QComboBox::activated), this, [this]() {
 		int bank = hw_reset_bank(conf.zx->hw->id, RES_DOS);
@@ -2932,7 +2932,7 @@ void SetupWin::buildDevices() {
 		fillDosRom();
 	});
 	disk.field(tr("Interleave"), cbFlpInterleave,
-		tr("The order of sectors on each track of a TRD or SCL image, applied when it is opened. TR-DOS itself formats disks as 1, 9, 2, 10..."));
+		tr("Sector order on each track of a TRD or SCL image, set on opening. TR-DOS formats 1, 9, 2, 10..."));
 	// how many drives are on the cable, and what each is; the disk in one is
 	// the Drives menu's
 	drvCountBox = new QComboBox;
@@ -2943,7 +2943,7 @@ void SetupWin::buildDevices() {
 	drvCountBox->setItemDelegate(new xTwoPartDelegate(drvCountBox));
 	new xTwoPartPainter(drvCountBox);
 	connect(drvCountBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showDriveRows();});
-	disk.field(tr("Number of drives"), drvCountBox, tr("Drives above this number are not connected: programs see them as missing"));
+	disk.field(tr("Number of drives"), drvCountBox, tr("Drives above this number are not connected"));
 	QWidget* drvs = new QWidget;
 	QGridLayout* dgrid = new QGridLayout(drvs);
 	dgrid->setContentsMargins(0, 0, 0, 0);
@@ -2990,7 +2990,7 @@ void SetupWin::buildDevices() {
 	dv.field(tr("RAM"), divRamBox);
 	divWrBox = new QCheckBox;
 	divWrBox->setObjectName("divWrBox");
-	dv.check(divWrBox, tr("EEPROM writable"), tr("For flashing: while on, the firmware does not run"));
+	dv.check(divWrBox, tr("EEPROM writable"), tr("For flashing; the firmware does not run"));
 	dv.line();
 	divFwBox = new QComboBox;
 	divFwBox->setObjectName("divFwBox");
@@ -2998,7 +2998,7 @@ void SetupWin::buildDevices() {
 	fwBtn->setIcon(QIcon(":/images/fileopen.png"));
 	fwBtn->setToolTip(tr("Pick a firmware file"));
 	connect(fwBtn, &QToolButton::released, this, &SetupWin::divFirmwareFile);
-	dv.field(tr("Firmware"), fieldPair(divFwBox, fwBtn, false), tr("The firmware in the EEPROM. Apply writes it to the chip"));
+	dv.field(tr("Firmware"), fieldPair(divFwBox, fwBtn, false), tr("The EEPROM's firmware. Apply writes it"));
 	btn = devRow(grid, tr("SD card"), divBox, dv.body, "Machine: divMMC");
 	btn->setObjectName("divGear");
 	divRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << divBox << btn;
@@ -3072,7 +3072,7 @@ void SetupWin::buildDevices() {
 	clockBox = devCombo(QStringList() << tr("None") << tr("Gluk"));	// MAC_CLOCK_*
 	btn = devRow(grid, tr("Clock"), clockBox, NULL, NULL);
 	clockRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << clockBox << btn;
-	clockRow[0]->setToolTip(tr("Mr Gluk's clock on ports #EFF7, #DFF7, #BFF7. It shows your computer's time"));
+	clockRow[0]->setToolTip(tr("Mr Gluk's clock on ports #EFF7, #DFF7, #BFF7. It tells your computer's time"));
 	// the Evo's Wi-Fi: an ESP-01 on the AVR's ZiFi ports
 	const QString lanTip = tr("Other computers can connect to the module's server (AT+CIPSERVER) and to its UDP ports. Off: only this computer can (127.0.0.1), and a UDP link hears only the address it sent to");
 	zifiBox = devCombo(QStringList() << tr("Not connected") << tr("ESP-01 (emulated)"));	// MAC_ZIFI_*
@@ -3092,10 +3092,10 @@ void SetupWin::buildDevices() {
 		robikRows << lab << box << b;
 	};
 	shadowBox = devCombo(QStringList() << tr("Off") << tr("Port #0F (Robik)"));	// MAC_SHADOW_*
-	robikRow(tr("Shadow RAM"), shadowBox, tr("16K of RAM at the ROM's addresses, and how it\n"
-		"is switched in. Port #0F (Robik): any OUT or IN\n"
-		"on port 15 swaps ROM and RAM, and a write to the\nROM's addresses goes to the RAM.\n"
-		"Not every board has it"));
+	robikRow(tr("Shadow RAM"), shadowBox, tr("16K of RAM at the ROM's addresses and how it is\n"
+		"switched in. Port #0F (Robik): any IN or OUT on\n"
+		"port 15 swaps ROM and RAM; writes to the ROM's\n"
+		"addresses go to the RAM. Not every board has it"));
 	// a board taken to 128K has none here: page 3 is 128K software's, and how such a
 	// board switched one nobody wrote down
 	QString shadowTip = shadowBox->toolTip();
@@ -3118,8 +3118,8 @@ void SetupWin::buildDevices() {
 			fillRomSlots();		// which ROM boots goes with the size
 	});
 	brightBox = devCombo(QStringList() << tr("All bright") << tr("Two levels"));
-	robikRow(tr("BRIGHT"), brightBox, tr("All bright: every color is bright, as on the\n"
-		"factory board. Two levels: as on a 48K, with\nthe jumper some owners fitted"));
+	robikRow(tr("BRIGHT"), brightBox, tr("All bright: every color bright, as on the factory board.\n"
+		"Two levels: as a 48K, with the jumper owners fitted"));
 	edgesBox = devCombo(QStringList() << tr("Off") << tr("On"));
 	robikRow(tr("Cell edges"), edgesBox, tr("A thin line where a character cell's colors change,\n"
 		"as most boards show it"));
@@ -3252,7 +3252,7 @@ void SetupWin::buildDevices() {
 	line(grid, tr("PSG"), QList<QWidget*>()
 		<< field("Audiochip", QStringList() << QString::fromUtf8("×3 ZXN-8950"),
 			tr("YM, AY, ZXN-8950 or Off. x3: TurboSound,\nall three play; x1: only the selected one"))
-		<< field("Stereo", QStringList() << "ACB", tr("ABC or ACB: the channels from left to right")), NULL, false);
+		<< field("Stereo", QStringList() << "ACB", tr("ABC or ACB: channels from left to right")), NULL, false);
 	QString monoTip = tr("All three channels on both sides");
 	line(grid, tr("AY mono"), QList<QWidget*>() << pack(QList<QWidget*>() << flag("AY0 Mono", "0", monoTip)
 		<< flag("AY1 Mono", "1", monoTip) << flag("AY2 Mono", "2", monoTip)), NULL, true);
@@ -3643,7 +3643,7 @@ void SetupWin::cfgImport() {
 		tr(CFG_FILTER));
 	if (path.isEmpty()) return;
 	if (!areSure("Load the settings from this file?<br>"
-		"Your current settings are replaced, this machine included.")) return;
+		"All your settings are replaced, this machine included.")) return;
 	if (!xconf_import(path)) {
 		shitHappens("Could not read the settings file");
 		return;
@@ -3682,7 +3682,7 @@ void SetupWin::saveMachine() {
 	if (!ok || name.isEmpty()) return;
 	std::string nam = std::string(name.toLocal8Bit().data());
 	if (!xm_name_free(nam)) {
-		shitHappens("A machine with this name already exists.<br>Give this one another name.");
+		shitHappens("This name is already taken.<br>Give this one another name.");
 		return;
 	}
 	// what is saved is what the page shows, so the page goes in first
@@ -3725,7 +3725,7 @@ void SetupWin::delMachine() {
 void SetupWin::resetMachine() {
 	if (!areSure(xm_is_users(conf.macId)
 		? "Undo all your changes and go back to the machine this one was copied from?"
-		: "Restore this machine to its original settings, undoing all your changes?")) return;
+		: "Restore this machine's original settings, undoing all your changes?")) return;
 	xm_reset_over();
 	start();
 	emit s_prf_changed();
@@ -4176,7 +4176,7 @@ void SetupWin::palstore() {
 
 void SetupWin::palRestore() {
 	QString nam = getRFSData(ui.cbPalPreset);
-	if (nam.isEmpty() || !areSure("Undo your changes to this palette and restore the original?")) return;
+	if (nam.isEmpty() || !areSure("Undo your changes and restore the original palette?")) return;
 	palPending.remove(nam);
 	QFile::remove(palette_own_file(nam));
 	if (nam == QString::fromStdString(conf.palette)) {
@@ -4264,9 +4264,9 @@ void SetupWin::buildFolders() {
 	gridFolders->setColumnStretch(2, 1);
 	cbFolderWrite = new QComboBox;
 	cbFolderWrite->addItem(tr("R/O"), 0);
-	cbFolderWrite->setItemData(0, tr("Read-only: the folder is never changed.\nTakes effect on Apply"), Qt::ToolTipRole);
+	cbFolderWrite->setItemData(0, tr("Read-only: the folder is kept as is, from Apply"), Qt::ToolTipRole);
 	cbFolderWrite->addItem(tr("R/W"), 1);
-	cbFolderWrite->setItemData(1, tr("Read/write: the machine's writes change the\nfolder's files. Takes effect at the next\nHard Reset"), Qt::ToolTipRole);
+	cbFolderWrite->setItemData(1, tr("Read/write: the machine's writes change the\nfolder's files, from the next Hard Reset"), Qt::ToolTipRole);
 	cbFolderTrash = new QComboBox;
 	cbFolderTrash->addItem(tr("Move to trash"), 1);
 	cbFolderTrash->addItem(tr("Delete permanently"), 0);
@@ -4364,7 +4364,7 @@ void SetupWin::buildSaves() {
 	QGridLayout* grid = gridSaves[3] = savesGroup(lay, ":/images/save-as.png", tr("Snapshots"));
 	cbSnapEmbed = new QCheckBox;
 	savesRow(grid, cbSnapEmbed, tr("Embed media"), tr("Off: only links to the files"),
-		tr("File > Save puts the tape and disks into\nthe snapshot as they are. Until you choose,\nthe first save asks"));
+		tr("File > Save puts the tape and disks into\nthe snapshot as they are. Until set here,\nthe first save asks"));
 	connect(cbSnapEmbed, &QCheckBox::toggled, this, [this]() { snapTouched = true; });
 	cbSnapLoad = new QCheckBox;
 	savesRow(grid, cbSnapLoad, tr("Load media"), tr("Off: the tape and drives stay as they are"),
@@ -4376,16 +4376,16 @@ void SetupWin::buildSaves() {
 		tr("On: a folder for each game opened\nOff: one for each machine"));
 	sbQuickKeep = new QSpinBox;
 	sbQuickKeep->setRange(1, 99);
-	savesRow(grid, sbQuickKeep, tr("Quick saves kept"), tr("When there are too many, the oldest is deleted"),
+	savesRow(grid, sbQuickKeep, tr("Quick saves kept"), tr("Past this number, the oldest is deleted"),
 		tr("Quick saves each folder keeps"));
 	cbSaveEmbed = new QCheckBox;
 	savesRow(grid, cbSaveEmbed, tr("Embed media"), tr("Off: only links to the files"),
-		tr("Quick saves and autosaves include the tape\nand disks, so they load even if the\noriginal files are gone"));
+		tr("Quick saves and autosaves hold the tape\nand disks, so they load even if the\noriginal files are gone"));
 
 	grid = gridSaves[1] = savesGroup(lay, ":/images/grp-auto.png", tr("Autosaves"));
 	cbExitSave = new QCheckBox;
 	savesRow(grid, cbExitSave, tr("Autosave on exit"), tr("File > Resume Last Session goes back to it"),
-		tr("Saves the machine when the emulator closes"));
+		tr("Saves the machine on exit"));
 	sbExitKeep = new QSpinBox;
 	sbExitKeep->setRange(1, 99);
 	savesRow(grid, sbExitKeep, tr("Exit autosaves kept"), tr("In the game's folder, or the machine's"),
@@ -4394,10 +4394,10 @@ void SetupWin::buildSaves() {
 	sbTimedMin->setRange(0, 60);
 	sbTimedMin->setSpecialValueText(tr("Off"));
 	savesRow(grid, sbTimedMin, tr("Autosave every"), tr("Minutes, counted while the machine runs"),
-		tr("An autosave every set number of minutes;\nthe count stops during a pause or in\nthe Debugger"));
+		tr("An autosave every so many minutes;\na pause or the Debugger stops the count"));
 	sbTimedKeep = new QSpinBox;
 	sbTimedKeep->setRange(1, 99);
-	savesRow(grid, sbTimedKeep, tr("Timed autosaves kept"), tr("Kept separately from the saves made on exit"),
+	savesRow(grid, sbTimedKeep, tr("Timed autosaves kept"), tr("Kept apart from the saves made on exit"),
 		tr("Timed autosaves each folder keeps"));
 
 	grid = gridSaves[2] = savesGroup(lay, ":/images/fileopen.png", tr("Folder and clean-up"));
@@ -4427,8 +4427,8 @@ void SetupWin::buildSaves() {
 	sbCleanDays = new QSpinBox;
 	sbCleanDays->setRange(0, 999);
 	sbCleanDays->setSpecialValueText(tr("Off"));
-	savesRow(grid, sbCleanDays, tr("Delete saves older than"), tr("In days. Checked at start, for every game"),
-		tr("Old saves are deleted at each start;\nFile > Save History deletes them by hand"));
+	savesRow(grid, sbCleanDays, tr("Delete saves older than"), tr("In days, for every game"),
+		tr("Old saves are deleted at each start;\nFile > Save History does it by hand"));
 	cbKeepOne = new QCheckBox;
 	savesRow(grid, cbKeepOne, tr("Keep at least one save"), tr("A game's newest save stays, however old"),
 		tr("Here and in File > Save History"));
@@ -4480,14 +4480,14 @@ void SetupWin::buildRecording() {
 	ui.verticalLayout_rec->addLayout(grid);
 
 	// the picture: three lists and the button after them
-	cbRecSrc = src_box(tr("RAW frame: the machine's picture, without shader or indicators\nScreen: the window as you see it"));
+	cbRecSrc = src_box(tr("RAW frame: the machine's picture, no shader or indicators\nScreen: the window as you see it"));
 	cbRecScale = scale_box(VREC_SCALE_MAX, "-vf scale=W:H:flags=neighbor");
 	cbRecFps = new QComboBox;
 	cbRecFps->addItem(tr("Real FPS"), VREC_FPS_MACHINE);
 	cbRecFps->addItem(tr("50 FPS"), VREC_FPS_50);
 	cbRecFps->addItem(tr("60 FPS"), VREC_FPS_60);
 	cbRecFps->addItem(tr("50/60 FPS"), VREC_FPS_NOMINAL);
-	cbRecFps->setToolTip(tr("-framerate: the machine's own rate, or 50 or 60\nwith the sound adjusted to match. 50/60: whichever\nis nearer the machine's rate"));
+	cbRecFps->setToolTip(tr("-framerate: the machine's own, or 50 or 60 with the sound adjusted. 50/60: whichever is nearer"));
 	foreach(QComboBox* box, QList<QComboBox*>() << cbRecSrc << cbRecScale << cbRecFps) {
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::showRecSize);
 	}
@@ -4575,7 +4575,7 @@ void SetupWin::buildRecording() {
 	cbRecPreset = new QComboBox;
 	for (int i = 0; vrecPresets[i]; i++)
 		cbRecPreset->addItem(vrecPresets[i], vrecPresets[i]);
-	cbRecPreset->setToolTip(tr("-preset, AMF -quality: slower gives smaller files,\nbut may slow the machine down"));
+	cbRecPreset->setToolTip(tr("-preset, AMF -quality: slower gives smaller\nfiles, but may slow the machine down"));
 	cbRecAbr = new QComboBox;
 	for (int i = 0; recBitrates[i]; i++)
 		cbRecAbr->addItem(QString("%0 kbps").arg(recBitrates[i]), recBitrates[i]);
@@ -4589,9 +4589,9 @@ void SetupWin::buildRecording() {
 	leRecExtra->setToolTip(tr("Added to the encoder's options, as typed"));
 	// empty, each shows what it would stand in for
 	leRecVOver = new QLineEdit;
-	leRecVOver->setToolTip(tr("Replaces the picture options (everything from -vf)"));
+	leRecVOver->setToolTip(tr("Replaces the picture options (from -vf on)"));
 	leRecSOver = new QLineEdit;
-	leRecSOver->setToolTip(tr("Replaces the sound options when sound is recorded"));
+	leRecSOver->setToolTip(tr("Replaces the sound options when recorded"));
 	cbRec60 = new QCheckBox;
 	cbRecPitch = new QCheckBox;
 	leRecName = new QLineEdit;
@@ -4647,12 +4647,12 @@ void SetupWin::buildRecording() {
 	// that runs from ram, as Scorpion's does, needs the program's own address.
 	adv.group(tr("Auto recording"), -1, ":/images/grp-auto.png");
 	cbRecStart = new QCheckBox(tr("Autostart at"));
-	cbRecStart->setToolTip(tr("Armed at each reset; starts when the\ncondition is met. Turned on here,\narmed from the next reset"));
+	cbRecStart->setToolTip(tr("Armed at each reset. Turned on here: from the next reset"));
 	cbRecStartAt = new QComboBox;
 	cbRecStartAt->setToolTip(tr("Command line: --video-autostart ram | ==#6000"));
 	leRecStartAt = new QLineEdit;
 	cbRecStop = new QCheckBox(tr("Autostop at"));
-	cbRecStop->setToolTip(tr("Ends any recording, including one started by hand"));
+	cbRecStop->setToolTip(tr("Ends any recording, even a manual one"));
 	cbRecStopAt = new QComboBox;
 	cbRecStopAt->setToolTip(tr("Command line: --video-autostop reset | ==#0000"));
 	leRecStopAt = new QLineEdit;
@@ -4738,8 +4738,8 @@ void SetupWin::makeFillPopup() {
 		{nullptr, "Blur", "How soft the fill is, up to a wide glow. Off: Stretched Edges repeats the edge pixels sharply, through the shader", SFILL_BLUR_MIN, SFILL_BLUR_MAX, 1, 1, SFILL_BLUR_DEF},
 		{nullptr, "Brightness", "How bright the fill is beside the picture", SFILL_DIM_MIN, 100, 5, 10, SFILL_DIM_DEF},
 		{nullptr, "Fade", "How much darker it gets toward the screen's edge", 0, 100, 5, 10, SFILL_FADE_DEF},
-		{nullptr, "Edge", "How softly the picture's edge blends into the fill", 0, SFILL_EDGE_MAX, 1, 4, SFILL_EDGE_DEF},
-		{nullptr, "Stretch", "Mirror: how far the reflected picture stretches toward the screen's edge", 0, 100, 5, 10, SFILL_STRETCH_DEF},
+		{nullptr, "Edge", "How softly the edge blends into the fill", 0, SFILL_EDGE_MAX, 1, 4, SFILL_EDGE_DEF},
+		{nullptr, "Stretch", "Mirror: how far the reflection reaches toward the edge", 0, 100, 5, 10, SFILL_STRETCH_DEF},
 	};
 	fillPop = new QFrame(this, Qt::Popup);
 	fillPop->setFrameShape(QFrame::StyledPanel);
@@ -5137,9 +5137,9 @@ void SetupWin::showProbe(const vrecProbe& res) {
 		leRecFfmpeg->setToolTip("FFmpeg " + vrec_ffmpeg_release(res.version));
 	} else if (recProbeFor.isEmpty()) {
 		leRecFfmpeg->setPlaceholderText(tr("Not found: pick ffmpeg"));
-		leRecFfmpeg->setToolTip(tr("FFmpeg not found in the config folder or on PATH"));
+		leRecFfmpeg->setToolTip(tr("Not in the config folder or on PATH"));
 	} else {
-		leRecFfmpeg->setToolTip(tr("This file does not run as FFmpeg"));
+		leRecFfmpeg->setToolTip(tr("This does not run as FFmpeg"));
 	}
 	fillCodecs(res.works);
 }
@@ -5207,7 +5207,7 @@ void SetupWin::showRecCmd() {
 	// the colour resolution the video is written in, under its size
 	if (recProbing) {
 		labRecFmt->setText(tr("checking FFmpeg..."));
-		labRecFmt->setToolTip(tr("Encoders this FFmpeg supports here;\nchecked once per FFmpeg file"));
+		labRecFmt->setToolTip(tr("Encoders this FFmpeg has; checked once per FFmpeg file"));
 	} else if (!rec.videoOver.empty()) {
 		labRecFmt->setText(tr("format: custom"));
 		labRecFmt->setToolTip(tr("Video override sets it"));

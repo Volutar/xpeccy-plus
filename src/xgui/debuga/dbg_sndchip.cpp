@@ -988,7 +988,7 @@ xSndPanel::xSndPanel(QWidget* p):QWidget(p) {
 	cbFit->setChecked(conf.dbg.sndfit);
 	foot->addWidget(cbFit);
 	cbLog = new QCheckBox("Log");
-	cbLog->setToolTip("Draws the wave on a curved scale, so a quiet\ntune is still visible beside a loud one.");
+	cbLog->setToolTip("Draws the wave on a curved scale, so quiet\ntunes are still visible beside loud ones.");
 	cbLog->setChecked(conf.dbg.sndlog);
 	foot->addWidget(cbLog);
 	connect(cbFit, &QCheckBox::toggled, this, [this](bool on){

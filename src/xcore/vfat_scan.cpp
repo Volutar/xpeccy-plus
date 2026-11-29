@@ -399,7 +399,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	if (drop.big) why << QString("%0 files of 4G and over").arg(drop.big);
 	if (!why.isEmpty()) {
 		xlog(XLG_DISK, XLL_WARN, "folder %s: %i entries taken, left out %s", lpath.constData(), vf->nodes - 1, qPrintable(why.join(", ")));
-		if (conf.zx && build) conf.zx->msg = (char*)" folder: some files do not fit ";
+		if (conf.zx && build) conf.zx->msg = (char*)" folder: not all of it fits ";
 	}
 	if (!build) {
 		if (cut) *cut = drop.count;
@@ -413,7 +413,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	}
 	if (!vfat_build(vf, (unsigned int)minsec)) {
 		xlog(XLG_DISK, XLL_WARN, "folder %s: more than a 32G disk holds, not mounted", lpath.constData());
-		if (conf.zx) conf.zx->msg = (char*)" folder is too big for a disk ";
+		if (conf.zx) conf.zx->msg = (char*)" folder too big for a disk ";
 		vfat_free(vf);
 		return NULL;
 	}
@@ -618,7 +618,7 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 	memset(r, 0x00, sizeof(vfRefresh));
 	if (!vf || !vf->root) return QString();
 	if (vf->home || (launch.sdc && (launch.sdc->vfat == vf)))
-		return QString("A program's card cannot be refreshed. Open the program again.");
+		return QString("A program's card is not refreshed: open the program again.");
 	vfat_flush(vf);
 	int res = vfat_refresh_ready(vf);		// before the scan: a refused one reads nothing
 	if (res == VFR_STUCK) {		// once more: a guest mid-save, or what the user has cleared since
@@ -649,11 +649,11 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 				.arg(what.isEmpty() ? QString() : QString(" (%0)").arg(what));
 		}
 		case VFR_DETACHED:
-			return QString("The machine no longer writes to the folder. Eject it and open it again.");
+			return QString("Writes no longer reach the folder: Eject it and open it again.");
 		case VFR_FULL:
-			return QString("The changes in the folder do not fit on the disk. Eject it and open it again.");
+			return QString("The folder's changes do not fit on the disk: Eject it and open it again.");
 		case VFR_PART:
-			return QString("%0 of the changes in the folder could not be put on the disk. Eject it and open it again to see them all.").arg(r->left);
+			return QString("%0 of the folder's changes could not be put on the disk: Eject it and open it again to see them all.").arg(r->left);
 	}
 	return QString("There is no memory left to refresh the folder.");
 }

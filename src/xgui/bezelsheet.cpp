@@ -13,11 +13,11 @@ namespace {
 
 const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelDepth", "Depth", "How deep the screen sits behind the cabinet's face", BEZEL_DEPTH_MIN, BEZEL_DEPTH_MAX, 5, 10, BEZEL_DEPTH_DEF},
-	{"bezelOpen", "Glass corners", "How round the slope's corners are at the glass", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_OPEN_DEF},
-	{"bezelSlope", "Slope corners", "How round the slope's outer corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
-	{"bezelCorner", "Cabinet corners", "How round the cabinet's outer corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
-	{"bezelReflect", "Reflection", "How strongly the cabinet reflects light from the picture", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
-	{"bezelZoom", "Zoom", "Zooms in on the screen; the cabinet extends past the window's edges", 0, 100, 5, 10, 0},
+	{"bezelOpen", "Glass corners", "How round the slope is at the glass", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_OPEN_DEF},
+	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
+	{"bezelCorner", "Cabinet corners", "How round the cabinet's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
+	{"bezelReflect", "Reflection", "How much the cabinet reflects the picture's light", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
+	{"bezelZoom", "Zoom", "Zooms in: the cabinet goes past the window's edges", 0, 100, 5, 10, 0},
 };
 
 } // anonymous namespace
@@ -39,7 +39,7 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	}
 	inside = new QCheckBox(tr("Fill inside"));
 	inside->setObjectName("bezelInside");
-	inside->setToolTip(tr("Makes the cabinet as wide as the window,\nwith the side fill shown inside the glass"));
+	inside->setToolTip(tr("The cabinet as wide as the window,\nthe side fill inside its glass"));
 	lay->addWidget(inside, Count, 1);
 	connect(inside, &QCheckBox::toggled, this, [this](bool on) {
 		conf.vid.bezelInside = on ? 1 : 0;

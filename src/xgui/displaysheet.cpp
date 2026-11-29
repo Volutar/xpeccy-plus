@@ -60,7 +60,7 @@ xDisplaySheet::xDisplaySheet(QWidget* parent) : QDialog(parent) {
 	btnDef = new QPushButton(tr("Defaults"));
 	btnDef->setToolTip(tr("Resets every knob to this look's values"));
 	btnSave = new QPushButton(tr("Save as preset..."));
-	btnSave->setToolTip(tr("Saves your settings as a new look in the Display list"));
+	btnSave->setToolTip(tr("Save as a new look in the Display list"));
 	btnDel = new QPushButton(tr("Delete preset"));
 	QPushButton* btnClose = new QPushButton(tr("Close"));
 	btnAll->setObjectName("dispAll");

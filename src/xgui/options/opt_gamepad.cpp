@@ -196,7 +196,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	cbKey->view()->setMinimumWidth(kw + cbKey->style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 24);
 	btnPress = new xTextsButton(QStringList() << "Press" << "Press a key");
 	btnPress->setCheckable(true);
-	btnPress->setToolTip("Press a PC key to pick the Spectrum key it is on");
+	btnPress->setToolTip("Press a PC key to pick its Spectrum key");
 	btnPress->installEventFilter(this);
 	labMod = new QLabel("Modifier");
 	labMod->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -204,7 +204,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	cbMod->addItem("-", 0);
 	cbMod->addItem(pad_zx_name('C'), int('C'));
 	cbMod->addItem(pad_zx_name('S'), int('S'));
-	cbMod->setToolTip("Pressed together with the key:\nCaps Shift + 5 is cursor left");
+	cbMod->setToolTip("Held with the key: Caps Shift + 5 is cursor left");
 	rbJoy = new QRadioButton("Kempston");
 	cbJoy = new QComboBox;
 	cbJoy->addItem("Up", XJ_UP);
@@ -272,7 +272,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	btnPick = new xSideButton;
 	btnPick->setText("Add from list");
 	btnPick->setIcon(QIcon(":/images/add.png"));
-	btnPick->setToolTip("An input picked by name; no pad needs to be connected");
+	btnPick->setToolTip("An input picked by name: no pad needed");
 	pickMenu = new QMenu(btnPick);
 	// a menu of its own, not the button's: style sheets draw that arrow over the text
 	connect(btnPick, &QPushButton::clicked, this, [this]() {
@@ -623,7 +623,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	radio(GPS_QAOP, "QAOP", 1, 1, cbQaop);
 	radio(GPS_CUSTOM, "Custom", 2, 1)->setToolTip("Spectrum keys of your own");
 	rgrid->setColumnStretch(1, 1);
-	grpScheme->button(GPS_KEMPSTON)->setToolTip("The Kempston interface is turned on with it.\nFire 2-4 need the 8-button kind");
+	grpScheme->button(GPS_KEMPSTON)->setToolTip("Turns on the Kempston interface.\nFire 2-4 need the 8-button kind");
 	grid->addWidget(new QLabel("Joystick"), row, 0, Qt::AlignTop);
 	grid->addWidget(radios, row++, 1);
 
@@ -671,7 +671,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	bbox->addWidget(btnReset);
 	bbox->addStretch(1);
 	QPushButton* btnAdd = sideButton("Add mapping", ":/images/add.png");
-	btnAdd->setToolTip("Add a key, a button or an action of your own");
+	btnAdd->setToolTip("Add a key, button or action of your own");
 	QHBoxLayout* abox = new QHBoxLayout;
 	abox->addWidget(padNote("Double-click a row to change it, right-click for more"));
 	abox->addStretch(1);
@@ -956,7 +956,7 @@ void xGamepadWidget::presetItems(QMenu* menu, xGamepad* gp, const QStringList& l
 }
 
 bool xGamepadWidget::askReset() {
-	return areSure("Reset to the joystick's defaults? Extra rows will be removed.");
+	return areSure("Reset to defaults? Extra rows are removed.");
 }
 
 // The presets used last, then the file dialog; with none yet, the dialog.

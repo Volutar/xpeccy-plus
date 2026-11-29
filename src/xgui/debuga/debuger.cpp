@@ -760,7 +760,7 @@ DebugWin::DebugWin(QWidget* par):QMainWindow(par) {
 	numTipsAct = new QAction("Number tips", this);
 	numTipsAct->setCheckable(true);
 	numTipsAct->setChecked(conf.dbg.numtips);
-	numTipsAct->setToolTip("Shows the number under the mouse in hex, decimal and binary");
+	numTipsAct->setToolTip("A number's hex, decimal and binary under the mouse");
 	connect(numTipsAct, &QAction::toggled, this, [](bool on) { conf.dbg.numtips = on ? 1 : 0; });
 	ui_asm.tbDbgOpt->addAction(numTipsAct);
 	ui_asm.tbDbgOpt->addAction(ui_asm.actBlockSep);
@@ -1372,9 +1372,8 @@ static QString dbg_int_now(Computer* comp, int im, int* adr, int* cell, bool* st
 		res.append("\n").append(line);
 	}
 	if (floating >= 0) {
-		res.append(QString("\n\n* The table at %0 does not hold the same byte\n"
-			"257 times. On a real machine a device may put\n"
-			"a byte other than %1 on the bus, and the CPU\nthen jumps somewhere else.").arg(dbg_word(floating & 0xff00), dbg_byte(floating & 0xff)));
+		res.append(QString("\n\n* The table at %0 is not the same byte\n257 times. On a real machine a device\n"
+			"may put a byte other than %1 on the\nbus, and the CPU then jumps elsewhere.").arg(dbg_word(floating & 0xff00), dbg_byte(floating & 0xff)));
 	}
 	return res;
 }
@@ -2339,9 +2338,9 @@ void DebugWin::fillMem() {
 				case CELL_MFRAM: source = "Multiface RAM"; break;
 				default:
 					if (effective.abs >= 0) source = "Layer 2 over bank 5/7";
-					else if ((page < 0xe0) && (page >= next_ram_pages(comp))) source = "no chip (1 MB board): a read returns what is on the bus";
-					else if ((page >= 0xe0) && (i >= 2)) source = "no memory: a read returns the last SRAM byte read";
-					else source = "no memory: a read returns the floating bus";
+					else if ((page < 0xe0) && (page >= next_ram_pages(comp))) source = "no chip (1 MB board): what the bus holds";
+					else if ((page >= 0xe0) && (i >= 2)) source = "nothing (the last SRAM byte read)";
+					else source = "nothing (floating bus)";
 					break;
 			}
 			tip.append(QString("\nMMU #%0, CPU sees %1").arg(gethexbyte(page), source));
@@ -3279,7 +3278,7 @@ void DebugWin::loadDump() {
 		return;
 	}
 	if (start + dumpSize > dump_room(oui.cbSource, oui.sbPage)) {
-		shitHappens("The file does not fit in memory from this address");
+		shitHappens("The file runs past the end of the memory");
 		return;
 	}
 	if (comp_cell_rom(area) && !conf.dbg.romwr) {
