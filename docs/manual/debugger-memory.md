@@ -80,7 +80,11 @@ a label, or a register with a dot in front, as `.HL`. The labels are offered as 
 ```
 
 Double-click a byte, or select it and press Enter, and type the new value: two hex digits.
-Enter writes it. The text column cannot be edited.
+Enter writes it.
+
+Click a character, and what you type goes into the bytes as text, in the code page picked,
+one after another; Backspace goes back a byte. There G types a G: to go to an address, click
+a byte first.
 
 The new value goes into the byte the dump shows. RAM is always written. Memory the machine
 itself cannot write is protected: ROM, divMMC's ROM and its page 3 under MAPRAM, and on the
