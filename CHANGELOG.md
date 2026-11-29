@@ -147,8 +147,8 @@ before that point is upstream's history and is not repeated here.
   machine goes on as it was.
 
 - **A double click on the picture toggles fullscreen**, unless the mouse is the machine's. In
-  Options > Hotkeys a double click, with Ctrl, Alt or Shift too, can be given to another
-  action in the new Mouse column. *(requested by Volutar)*
+  Options > Hotkeys the new Mouse column gives any action a double click, or a left or right
+  click with Ctrl, Alt or Shift; Alt+Left Click is Dot Address there. *(requested by Volutar)*
 
 ### Changed
 
