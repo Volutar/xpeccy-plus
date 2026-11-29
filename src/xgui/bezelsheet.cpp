@@ -13,7 +13,7 @@ namespace {
 
 const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelDepth", "Depth", "How deep the screen sits behind the cabinet's face", BEZEL_DEPTH_MIN, BEZEL_DEPTH_MAX, 5, 10, BEZEL_DEPTH_DEF},
-	{"bezelRing", "Black rim", "How wide the black rim round the picture is", 0, BEZEL_RING_MAX, 1, 5, BEZEL_RING_DEF},
+	{"bezelRing", "Black rim", "How much of the depth is a black rim round the picture", 0, BEZEL_RING_MAX, 1, 5, BEZEL_RING_DEF},
 	{"bezelOpen", "Glass corners", "How round the glass's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_OPEN_DEF},
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
 	{"bezelCorner", "Cabinet corners", "How round the cabinet's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
