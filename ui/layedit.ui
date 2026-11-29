@@ -239,7 +239,7 @@ A dot is one screen pixel, two of them to a T-state</string>
            <item row="1" column="0">
             <widget class="QLabel" name="label_5">
              <property name="toolTip">
-              <string>Dot in that line the interrupt starts at</string>
+              <string>The dot in the line where the interrupt starts</string>
              </property>
              <property name="text">
               <string>Pos</string>
@@ -249,7 +249,7 @@ A dot is one screen pixel, two of them to a T-state</string>
            <item row="1" column="1">
             <widget class="QSpinBox" name="intPosBox">
              <property name="toolTip">
-              <string>Dot in that line the interrupt starts at</string>
+              <string>The dot in the line where the interrupt starts</string>
              </property>
              <property name="maximum">
               <number>512</number>

@@ -2493,7 +2493,7 @@ a long time without clicks</string>
               <item row="1" column="1">
                <widget class="QComboBox" name="keyMapBox">
                 <property name="toolTip">
-                 <string>Which PC keys the machine's keys sit on</string>
+                 <string>Which PC key stands for each machine key</string>
                 </property>
                </widget>
               </item>
@@ -2549,15 +2549,15 @@ a long time without clicks</string>
                </font>
               </property>
               <property name="text">
-               <string>The images in the drives are back on the next start</string>
+               <string>The tape and disks that were in are put back on the next start</string>
               </property>
              </widget>
             </item>
             <item row="0" column="0">
              <widget class="QComboBox" name="cbAutorun">
               <property name="toolTip">
-               <string>Run resets the machine and starts a tape or a disk,
-the way a snapshot starts itself</string>
+               <string>Run resets the machine and starts the tape
+or disk, like a snapshot that starts on its own</string>
               </property>
              </widget>
             </item>
@@ -2593,7 +2593,8 @@ the way a snapshot starts itself</string>
                 <item row="0" column="0">
                  <widget class="QCheckBox" name="cbLowLat">
                   <property name="toolTip">
-                   <string>Each frame shown at once; off is smoother</string>
+                   <string>Shows each frame immediately;
+turn off for smoother motion</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -2613,7 +2614,8 @@ the way a snapshot starts itself</string>
                 <item row="0" column="1">
                  <widget class="QLabel" name="labLowLat">
                   <property name="toolTip">
-                   <string>Each frame shown at once; off is smoother</string>
+                   <string>Shows each frame immediately;
+turn off for smoother motion</string>
                   </property>
                   <property name="text">
                    <string>Low latency</string>
@@ -2631,7 +2633,7 @@ the way a snapshot starts itself</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Show each frame at once, fully only in fullscreen</string>
+                   <string>Shows each frame immediately; works fully only in fullscreen</string>
                   </property>
                  </widget>
                 </item>
@@ -2663,7 +2665,7 @@ the way a snapshot starts itself</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Frames to run ahead, keys respond sooner</string>
+                   <string>How many frames to run ahead; keys respond sooner</string>
                   </property>
                  </widget>
                 </item>
@@ -2723,9 +2725,9 @@ the way a snapshot starts itself</string>
                   <item>
                    <widget class="QSpinBox" name="sbRewStep">
                     <property name="toolTip">
-                     <string>Frames of history per frame shown going back.
-A smaller step rewinds more smoothly,
-but keeps more snapshots in memory</string>
+                     <string>Frames skipped back per frame shown while
+rewinding. A smaller step rewinds more
+smoothly, but keeps more snapshots in memory</string>
                     </property>
                     <property name="suffix">
                      <string> fr</string>
@@ -2741,9 +2743,9 @@ but keeps more snapshots in memory</string>
                   <item>
                    <widget class="QLabel" name="labRewStep">
                     <property name="toolTip">
-                     <string>Frames of history per frame shown going back.
-A smaller step rewinds more smoothly,
-but keeps more snapshots in memory</string>
+                     <string>Frames skipped back per frame shown while
+rewinding. A smaller step rewinds more
+smoothly, but keeps more snapshots in memory</string>
                     </property>
                     <property name="text">
                      <string>Step</string>
@@ -2825,9 +2827,10 @@ change, and when Step or History is changed</string>
                   <item>
                    <widget class="QComboBox" name="cbSlowmoKey">
                     <property name="toolTip">
-                     <string>Toggle: a press of the key switches it on and off.
+                     <string>Toggle: each press switches it on or off.
 Hold: on while the key is held.
-Tap or hold: a tap switches it, a longer press holds it</string>
+Tap or hold: a tap switches it,
+a longer press works as Hold</string>
                     </property>
                    </widget>
                   </item>
@@ -2870,9 +2873,10 @@ The sound plays sped up</string>
                   <item>
                    <widget class="QComboBox" name="cbFfwdKey">
                     <property name="toolTip">
-                     <string>Toggle: a press of the key switches it on and off.
+                     <string>Toggle: each press switches it on or off.
 Hold: on while the key is held.
-Tap or hold: a tap switches it, a longer press holds it</string>
+Tap or hold: a tap switches it,
+a longer press works as Hold</string>
                     </property>
                    </widget>
                   </item>
@@ -2888,7 +2892,7 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                 <item row="3" column="1">
                  <widget class="QLabel" name="labFast">
                   <property name="toolTip">
-                   <string>Not Fast Forward, which keeps its speed and sound</string>
+                   <string>Unlike Fast Forward, it has no speed limit and no sound</string>
                   </property>
                   <property name="text">
                    <string>Fast Mode, no limit</string>
@@ -2906,9 +2910,10 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                   <item>
                    <widget class="QComboBox" name="cbFastKey">
                     <property name="toolTip">
-                     <string>Toggle: a press of the key switches it on and off.
+                     <string>Toggle: each press switches it on or off.
 Hold: on while the key is held.
-Tap or hold: a tap switches it, a longer press holds it</string>
+Tap or hold: a tap switches it,
+a longer press works as Hold</string>
                     </property>
                    </widget>
                   </item>
@@ -2936,7 +2941,7 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                 <item row="4" column="0">
                  <widget class="QComboBox" name="cbFastFps">
                   <property name="toolTip">
-                   <string>Frames a second Fast Mode shows, fast loading too</string>
+                   <string>Frames per second shown in Fast Mode and during fast loading</string>
                   </property>
                   <property name="editable">
                    <bool>true</bool>
@@ -3137,8 +3142,8 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                        <string>Number tips</string>
                       </property>
                       <property name="toolTip">
-                       <string>A number's hex, decimal and binary
-under the mouse: the listing and the dumps</string>
+                       <string>Shows the number under the mouse in hex,
+decimal and binary, in the listing and dumps</string>
                       </property>
                      </widget>
                     </item>
@@ -3150,7 +3155,7 @@ under the mouse: the listing and the dumps</string>
                      <string>Number format</string>
                     </property>
                     <property name="toolTip">
-                     <string>How the debugger writes addresses and values.
+                     <string>How the Debugger shows addresses and values.
 HEX/DEC on the listing's bar switches it</string>
                     </property>
                     <property name="indent">
@@ -3161,7 +3166,7 @@ HEX/DEC on the listing's bar switches it</string>
                   <item row="2" column="3">
                    <widget class="QComboBox" name="cbDbgNumbers">
                     <property name="toolTip">
-                     <string>How the debugger writes addresses and values.
+                     <string>How the Debugger shows addresses and values.
 HEX/DEC on the listing's bar switches it</string>
                     </property>
                    </widget>
@@ -3172,8 +3177,8 @@ HEX/DEC on the listing's bar switches it</string>
                      <string>Stack offset</string>
                     </property>
                     <property name="toolTip">
-                     <string>Offset the stack panel starts at.
-It goes on until the panel runs out of height</string>
+                     <string>The offset the stack panel starts at.
+It shows as many entries as fit</string>
                     </property>
                     <property name="indent">
                      <number>12</number>
@@ -3183,8 +3188,8 @@ It goes on until the panel runs out of height</string>
                   <item row="3" column="3">
                    <widget class="QSpinBox" name="sbDbgStackOfs">
                     <property name="toolTip">
-                     <string>Offset the stack panel starts at.
-It goes on until the panel runs out of height</string>
+                     <string>The offset the stack panel starts at.
+It shows as many entries as fit</string>
                     </property>
                     <property name="minimum">
                      <number>-16</number>
@@ -3223,8 +3228,8 @@ It goes on until the panel runs out of height</string>
                        <string>Memmap</string>
                       </property>
                       <property name="toolTip">
-                       <string>Memory pages.
-The panel is dragged by that title, so the block stays</string>
+                       <string>Memory pages. Always shown: the panel
+is moved by dragging this block's title</string>
                       </property>
                      </widget>
                     </item>
@@ -3573,7 +3578,7 @@ and the ones it skips</string>
                     </property>
                     <property name="toolTip">
                      <string>Constants in the listing.
-Right click: back to the style color</string>
+Right-click: reset to the style color</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -3664,7 +3669,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Names the variables of BASIC and TR-DOS in operands: LD HL,(CH_ADD)</string>
+                   <string>Shows BASIC and TR-DOS system variable names in operands: LD HL,(CH_ADD)</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3686,7 +3691,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Save session names the machine; Load session switches to it</string>
+                   <string>Save session records the machine; Load session switches to it</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3708,7 +3713,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Save session names the tape and disks in; Load session puts them in</string>
+                   <string>Save session records the tape and disks in use; Load session puts them back in</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3869,7 +3874,7 @@ Right click: back to the style color</string>
            </font>
           </property>
           <property name="text">
-           <string>Hides the mouse pointer after 2s still over the picture</string>
+           <string>Hides the mouse pointer when it rests over the picture for 2 s</string>
           </property>
          </widget>
         </item>
@@ -3967,7 +3972,7 @@ Right click: back to the style color</string>
             <normaloff>:/images/lamp.png</normaloff>:/images/lamp.png</iconset>
           </property>
           <property name="toolTip">
-           <string>Signs and messages over the picture</string>
+           <string>Icons and messages shown over the picture</string>
           </property>
           <property name="text">
            <string>Configure indicators</string>
@@ -4043,7 +4048,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Rows of keys the program is reading (ZX only)</string>
+                   <string>Shows which keyboard rows the program is reading (ZX only)</string>
                   </property>
                  </widget>
                 </item>
@@ -4277,7 +4282,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>T-states to the HALT and in the frame (bottom right)</string>
+                   <string>T-states until the HALT and per frame (bottom right)</string>
                   </property>
                  </widget>
                 </item>
@@ -4316,7 +4321,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Shown while the CPU is off its base clock (bottom right)</string>
+                   <string>Shown while the CPU is not at its base clock (bottom right)</string>
                   </property>
                  </widget>
                 </item>
@@ -4433,7 +4438,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Signs and messages fade away instead of vanishing</string>
+                   <string>Icons and messages fade out instead of vanishing</string>
                   </property>
                  </widget>
                 </item>
@@ -4686,7 +4691,7 @@ from this computer only</string>
                        <normaloff>:/images/fileopen.png</normaloff>:/images/fileopen.png</iconset>
                      </property>
                      <property name="toolTip">
-                      <string>Take the settings out of a file written by Export</string>
+                      <string>Load the settings from a file made by Export</string>
                      </property>
                      <property name="text">
                       <string>Import settings...</string>
@@ -4700,7 +4705,7 @@ from this computer only</string>
                        <normaloff>:/images/refresh.png</normaloff>:/images/refresh.png</iconset>
                      </property>
                      <property name="toolTip">
-                      <string>Back to the settings the emulator ships with. Your own machines are left alone</string>
+                      <string>Reset to the emulator's default settings. Your own machines are kept</string>
                      </property>
                      <property name="text">
                       <string>Reset to defaults</string>
@@ -4770,8 +4775,8 @@ from this computer only</string>
                   <item>
                    <widget class="QLabel" name="labLogLevel">
                     <property name="toolTip">
-                     <string>How much is written. Single groups can be moved apart
-from the rest with --log-groups, or the groups line
+                     <string>How much is written. Single groups can have their
+own level with --log-groups or the groups line
 in config.conf</string>
                     </property>
                     <property name="text">
@@ -4782,8 +4787,8 @@ in config.conf</string>
                   <item>
                    <widget class="QComboBox" name="cbxLogLevel">
                     <property name="toolTip">
-                     <string>How much is written. Single groups can be moved apart
-from the rest with --log-groups, or the groups line
+                     <string>How much is written. Single groups can have their
+own level with --log-groups or the groups line
 in config.conf</string>
                     </property>
                     <property name="minimumSize">
@@ -4811,7 +4816,7 @@ in config.conf</string>
                      <string>Folder the log files go to</string>
                     </property>
                     <property name="placeholderText">
-                     <string>beside the binary</string>
+                     <string>next to the program</string>
                     </property>
                    </widget>
                   </item>

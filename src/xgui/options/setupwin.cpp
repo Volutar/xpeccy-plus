@@ -1220,7 +1220,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 			grd->addWidget(padSum[i], i, 1);
 		}
 		cbPadFiles = new QCheckBox(tr("Game bindings"));
-		QLabel* lab = new QLabel(tr("Player 1 takes a .pad named after the image, until the next one"));
+		QLabel* lab = new QLabel(tr("Player 1 uses a .pad file with the image's name, until you open another image"));
 		QFont fnt = lab->font();
 		fnt.setItalic(true);
 		lab->setFont(fnt);
@@ -1311,7 +1311,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 
 	// the indicators too, and which of them the status bar shows while it is there
 	// (fullscreen hides it, and they are over the picture then)
-	QLabel* ledNote = new QLabel(tr("Joystick, Mouse, Tape, Disk, FPS, CPU clock: in the status bar while it is shown"));
+	QLabel* ledNote = new QLabel(tr("Joystick, Mouse, Tape, Disk, FPS and CPU clock show in the status bar while it is on"));
 	QFont fnt = ledNote->font();
 	fnt.setItalic(true);
 	ledNote->setFont(fnt);
@@ -1458,7 +1458,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		connect(tbarr[i], SIGNAL(released()), this, SLOT(selectColor()));
 		connect(tbarr[i], SIGNAL(customContextMenuRequested(QPoint)), this, SLOT(triggerColor()));
 		if (tbarr[i]->toolTip().isEmpty())
-			tbarr[i]->setToolTip(tr("Right click: back to the style color"));
+			tbarr[i]->setToolTip(tr("Right-click: reset to the style color"));
 		i++;
 	}
 // profiles manager
@@ -1639,8 +1639,8 @@ void SetupWin::fillPages() {
 	cbStart->insertItem(0, tr("The last one chosen"), -MS_LAST - 1);
 	cbStart->insertItem(1, tr("Ask"), -MS_ASK - 1);
 	cbStart->insertItem(2, tr("Resume last session"), -MS_RESUME - 1);
-	cbStart->setItemData(0, tr("The last one you picked. One a file switched to is not kept"), Qt::ToolTipRole);
-	cbStart->setItemData(2, tr("Where you left off: the machine, the game\nand its media as they were on exit"), Qt::ToolTipRole);
+	cbStart->setItemData(0, tr("The machine you picked last. A machine set by opening a file is not remembered"), Qt::ToolTipRole);
+	cbStart->setItemData(2, tr("Continue where you left off: the same machine,\nprogram and media as at exit"), Qt::ToolTipRole);
 	cbStart->insertSeparator(3);
 	cbStart->setMaxVisibleItems(cbStart->count());
 	if (conf.macStart == MS_THIS) {
@@ -4264,9 +4264,9 @@ void SetupWin::buildFolders() {
 	gridFolders->setColumnStretch(2, 1);
 	cbFolderWrite = new QComboBox;
 	cbFolderWrite->addItem(tr("R/O"), 0);
-	cbFolderWrite->setItemData(0, tr("Read-only: the folder stays as it is, from Apply on"), Qt::ToolTipRole);
+	cbFolderWrite->setItemData(0, tr("Read-only: the folder is never changed. Takes effect on Apply"), Qt::ToolTipRole);
 	cbFolderWrite->addItem(tr("R/W"), 1);
-	cbFolderWrite->setItemData(1, tr("Read/write: the folder's files follow what\nthe machine writes, from the next Hard Reset"), Qt::ToolTipRole);
+	cbFolderWrite->setItemData(1, tr("Read/write: the machine's writes change the\nfolder's files. Takes effect at the next\nHard Reset"), Qt::ToolTipRole);
 	cbFolderTrash = new QComboBox;
 	cbFolderTrash->addItem(tr("Move to trash"), 1);
 	cbFolderTrash->addItem(tr("Delete permanently"), 0);
@@ -4277,16 +4277,16 @@ void SetupWin::buildFolders() {
 		lab->setToolTip(tip);
 		return lab;
 	};
-	QLabel* note = new QLabel(tr("Whether a folder in a card slot or a drive takes what the machine saves"));
+	QLabel* note = new QLabel(tr("Lets the machine save into a folder used as a disk or card"));
 	QFont font = note->font();
 	font.setItalic(true);
 	note->setFont(font);
 	gridFolders->addWidget(cbFolderWrite, 0, 0);
 	gridFolders->addWidget(label(cbFolderWrite, tr("Folders"),
-		tr("R/O: read-only, the folder stays as it is,\nfrom Apply on\nR/W: read/write, the folder's files follow\nwhat the machine writes, from the next Hard Reset")), 0, 1);
+		tr("R/O: the folder is never changed;\ntakes effect on Apply\nR/W: the machine's writes change the folder's\nfiles; takes effect at the next Hard Reset")), 0, 1);
 	gridFolders->addWidget(note, 0, 2);
 	gridFolders->addWidget(label(cbFolderTrash, tr("Deleted files"),
-		tr("Where a file the machine deletes in such\na folder goes. A file the trash will not\ntake stays in the folder")), 1, 1);
+		tr("Where files the machine deletes in such\na folder go. If the trash refuses a file,\nit stays in the folder")), 1, 1);
 	gridFolders->addWidget(cbFolderTrash, 1, 2, Qt::AlignLeft);
 	ui.verticalLayout_16->insertWidget(ui.verticalLayout_16->indexOf(ui.gbRewind) + 1, box);
 }
@@ -4364,7 +4364,7 @@ void SetupWin::buildSaves() {
 	QGridLayout* grid = gridSaves[3] = savesGroup(lay, ":/images/save-as.png", tr("Snapshots"));
 	cbSnapEmbed = new QCheckBox;
 	savesRow(grid, cbSnapEmbed, tr("Embed media"), tr("Off: only links to the files"),
-		tr("The tape and the disks go into a snapshot\nsaved with File > Save, as they were;\nuntil set here, the first one asks"));
+		tr("File > Save puts the tape and disks into\nthe snapshot as they are. Until you choose,\nthe first save asks"));
 	connect(cbSnapEmbed, &QCheckBox::toggled, this, [this]() { snapTouched = true; });
 	cbSnapLoad = new QCheckBox;
 	savesRow(grid, cbSnapLoad, tr("Load media"), tr("Off: the tape and drives stay as they are"),
@@ -4376,16 +4376,16 @@ void SetupWin::buildSaves() {
 		tr("On: a folder for each game opened\nOff: one for each machine"));
 	sbQuickKeep = new QSpinBox;
 	sbQuickKeep->setRange(1, 99);
-	savesRow(grid, sbQuickKeep, tr("Quick saves kept"), tr("The oldest goes when a new one is past it"),
+	savesRow(grid, sbQuickKeep, tr("Quick saves kept"), tr("When there are too many, the oldest is deleted"),
 		tr("Quick saves each folder keeps"));
 	cbSaveEmbed = new QCheckBox;
 	savesRow(grid, cbSaveEmbed, tr("Embed media"), tr("Off: only links to the files"),
-		tr("The tape and the disks go into a quick save\nor an autosave, as they were;\nit loads with the files gone"));
+		tr("Quick saves and autosaves include the tape\nand disks, so they load even if the\noriginal files are gone"));
 
 	grid = gridSaves[1] = savesGroup(lay, ":/images/grp-auto.png", tr("Autosaves"));
 	cbExitSave = new QCheckBox;
 	savesRow(grid, cbExitSave, tr("Autosave on exit"), tr("File > Resume Last Session goes back to it"),
-		tr("The machine saved as the emulator closes"));
+		tr("Saves the machine when the emulator closes"));
 	sbExitKeep = new QSpinBox;
 	sbExitKeep->setRange(1, 99);
 	savesRow(grid, sbExitKeep, tr("Exit autosaves kept"), tr("In the game's folder, or the machine's"),
@@ -4394,10 +4394,10 @@ void SetupWin::buildSaves() {
 	sbTimedMin->setRange(0, 60);
 	sbTimedMin->setSpecialValueText(tr("Off"));
 	savesRow(grid, sbTimedMin, tr("Autosave every"), tr("Minutes, counted while the machine runs"),
-		tr("An autosave every so many minutes;\na pause or the Debugger holds the count"));
+		tr("An autosave every set number of minutes;\nthe count stops during a pause or in\nthe Debugger"));
 	sbTimedKeep = new QSpinBox;
 	sbTimedKeep->setRange(1, 99);
-	savesRow(grid, sbTimedKeep, tr("Timed autosaves kept"), tr("A ring of their own, beside the exit ones"),
+	savesRow(grid, sbTimedKeep, tr("Timed autosaves kept"), tr("Kept separately from the saves made on exit"),
 		tr("Timed autosaves each folder keeps"));
 
 	grid = gridSaves[2] = savesGroup(lay, ":/images/fileopen.png", tr("Folder and clean-up"));
@@ -4427,8 +4427,8 @@ void SetupWin::buildSaves() {
 	sbCleanDays = new QSpinBox;
 	sbCleanDays->setRange(0, 999);
 	sbCleanDays->setSpecialValueText(tr("Off"));
-	savesRow(grid, sbCleanDays, tr("Delete saves older than"), tr("Days, at start, in every game"),
-		tr("Old saves deleted at each start;\nFile > Save History does it by hand"));
+	savesRow(grid, sbCleanDays, tr("Delete saves older than"), tr("In days. Checked at start, for every game"),
+		tr("Old saves are deleted at each start;\nFile > Save History deletes them by hand"));
 	cbKeepOne = new QCheckBox;
 	savesRow(grid, cbKeepOne, tr("Keep at least one save"), tr("A game's newest save stays, however old"),
 		tr("Here and in File > Save History"));
@@ -4480,14 +4480,14 @@ void SetupWin::buildRecording() {
 	ui.verticalLayout_rec->addLayout(grid);
 
 	// the picture: three lists and the button after them
-	cbRecSrc = src_box(tr("RAW frame: the machine's picture, no shader or indicators\nScreen: the window as shown"));
+	cbRecSrc = src_box(tr("RAW frame: the machine's picture, without shader or indicators\nScreen: the window as you see it"));
 	cbRecScale = scale_box(VREC_SCALE_MAX, "-vf scale=W:H:flags=neighbor");
 	cbRecFps = new QComboBox;
 	cbRecFps->addItem(tr("Real FPS"), VREC_FPS_MACHINE);
 	cbRecFps->addItem(tr("50 FPS"), VREC_FPS_50);
 	cbRecFps->addItem(tr("60 FPS"), VREC_FPS_60);
 	cbRecFps->addItem(tr("50/60 FPS"), VREC_FPS_NOMINAL);
-	cbRecFps->setToolTip(tr("-framerate: the machine's own, or 50 or 60 with the sound fitted to it. 50/60: the nearer to the machine's"));
+	cbRecFps->setToolTip(tr("-framerate: the machine's own rate, or 50 or 60 with the sound adjusted to match. 50/60: whichever is nearer the machine's rate"));
 	foreach(QComboBox* box, QList<QComboBox*>() << cbRecSrc << cbRecScale << cbRecFps) {
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::showRecSize);
 	}
@@ -4575,7 +4575,7 @@ void SetupWin::buildRecording() {
 	cbRecPreset = new QComboBox;
 	for (int i = 0; vrecPresets[i]; i++)
 		cbRecPreset->addItem(vrecPresets[i], vrecPresets[i]);
-	cbRecPreset->setToolTip(tr("-preset, AMF -quality: slower packs smaller,\nbut can hold the machine up"));
+	cbRecPreset->setToolTip(tr("-preset, AMF -quality: slower gives smaller files,\nbut may slow the machine down"));
 	cbRecAbr = new QComboBox;
 	for (int i = 0; recBitrates[i]; i++)
 		cbRecAbr->addItem(QString("%0 kbps").arg(recBitrates[i]), recBitrates[i]);
@@ -4589,9 +4589,9 @@ void SetupWin::buildRecording() {
 	leRecExtra->setToolTip(tr("Added to the encoder's options, as typed"));
 	// empty, each shows what it would stand in for
 	leRecVOver = new QLineEdit;
-	leRecVOver->setToolTip(tr("In place of the picture's options, from -vf on"));
+	leRecVOver->setToolTip(tr("Replaces the picture options (everything from -vf)"));
 	leRecSOver = new QLineEdit;
-	leRecSOver->setToolTip(tr("In place of the sound's options when it is put in"));
+	leRecSOver->setToolTip(tr("Replaces the sound options when sound is recorded"));
 	cbRec60 = new QCheckBox;
 	cbRecPitch = new QCheckBox;
 	leRecName = new QLineEdit;
@@ -4647,12 +4647,12 @@ void SetupWin::buildRecording() {
 	// that runs from ram, as Scorpion's does, needs the program's own address.
 	adv.group(tr("Auto recording"), -1, ":/images/grp-auto.png");
 	cbRecStart = new QCheckBox(tr("Autostart at"));
-	cbRecStart->setToolTip(tr("Armed once a reset; switched on here, from the next one"));
+	cbRecStart->setToolTip(tr("Records from each reset. Turned on here, it starts at the next reset"));
 	cbRecStartAt = new QComboBox;
 	cbRecStartAt->setToolTip(tr("Command line: --video-autostart ram | ==#6000"));
 	leRecStartAt = new QLineEdit;
 	cbRecStop = new QCheckBox(tr("Autostop at"));
-	cbRecStop->setToolTip(tr("Ends any recording, one started by hand too"));
+	cbRecStop->setToolTip(tr("Ends any recording, including one started by hand"));
 	cbRecStopAt = new QComboBox;
 	cbRecStopAt->setToolTip(tr("Command line: --video-autostop reset | ==#0000"));
 	leRecStopAt = new QLineEdit;
@@ -4678,7 +4678,7 @@ void SetupWin::buildRecording() {
 	adv.wide(teRecCmd);
 	// the checkboxes lose their tooltips to the sheet, their names keep one
 	cbRec60->setToolTip("framerate=fps=60");
-	cbRecPitch->setToolTip(tr("-af atempo: sped up or slowed down in time, not in pitch"));
+	cbRecPitch->setToolTip(tr("-af atempo: the sound's speed changes, not its pitch"));
 	connect(cbRecCodec, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
 		bool lossy = getRFIData(cbRecCodec) != VREC_FFV1;
 		// FFV1 goes into MKV only, and the choice made for the others is kept
@@ -5137,9 +5137,9 @@ void SetupWin::showProbe(const vrecProbe& res) {
 		leRecFfmpeg->setToolTip("FFmpeg " + vrec_ffmpeg_release(res.version));
 	} else if (recProbeFor.isEmpty()) {
 		leRecFfmpeg->setPlaceholderText(tr("Not found: pick ffmpeg"));
-		leRecFfmpeg->setToolTip(tr("Not in the config folder, not on PATH"));
+		leRecFfmpeg->setToolTip(tr("FFmpeg not found in the config folder or on PATH"));
 	} else {
-		leRecFfmpeg->setToolTip(tr("This does not run as FFmpeg"));
+		leRecFfmpeg->setToolTip(tr("This file does not run as FFmpeg"));
 	}
 	fillCodecs(res.works);
 }
@@ -5207,7 +5207,7 @@ void SetupWin::showRecCmd() {
 	// the colour resolution the video is written in, under its size
 	if (recProbing) {
 		labRecFmt->setText(tr("checking FFmpeg..."));
-		labRecFmt->setToolTip(tr("Which encoders it runs here, asked once for each program"));
+		labRecFmt->setToolTip(tr("Encoders this FFmpeg supports here; checked once per FFmpeg file"));
 	} else if (!rec.videoOver.empty()) {
 		labRecFmt->setText(tr("format: custom"));
 		labRecFmt->setToolTip(tr("Video override sets it"));
@@ -5219,7 +5219,7 @@ void SetupWin::showRecCmd() {
 		case VREC_444:
 			labRecFmt->setText(tr("format 4:4:4 (*)"));
 			labRecFmt->setToolTip((rec.chroma == VREC_CH_444) ? tr("Some players and editors cannot open it")
-				: tr("An odd scale or a shader needs every pixel's own colour.\nSome players and editors cannot open it"));
+				: tr("An odd scale or a shader needs each pixel's own color.\nSome players and editors cannot open it"));
 			break;
 		default:
 			labRecFmt->setText(tr("format 4:2:0"));

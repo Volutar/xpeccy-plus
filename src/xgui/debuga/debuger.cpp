@@ -760,7 +760,7 @@ DebugWin::DebugWin(QWidget* par):QMainWindow(par) {
 	numTipsAct = new QAction("Number tips", this);
 	numTipsAct->setCheckable(true);
 	numTipsAct->setChecked(conf.dbg.numtips);
-	numTipsAct->setToolTip("A number's hex, decimal and binary under the mouse");
+	numTipsAct->setToolTip("Shows the number under the mouse in hex, decimal and binary");
 	connect(numTipsAct, &QAction::toggled, this, [](bool on) { conf.dbg.numtips = on ? 1 : 0; });
 	ui_asm.tbDbgOpt->addAction(numTipsAct);
 	ui_asm.tbDbgOpt->addAction(ui_asm.actBlockSep);
