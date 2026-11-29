@@ -5,9 +5,10 @@
 
 ![The Machine page](images/options-machine.png)
 
-This page sets up the running machine: **Model**, **Memory**, **ROM** and the **Overclock**
-slider at the top, then its devices in four groups - **Storage**, **Input**, **Sound** and
-**Board features**. The {icon}`settings` gear beside a device opens the rest of its settings.
+On this page you set up the running machine. At the top are **Model**, **Memory**, **ROM**
+and the **Overclock** slider, and below them the machine's devices in four groups -
+**Storage**, **Input**, **Sound** and **Board features**. The {icon}`settings` gear beside a
+device opens the rest of its settings.
 
 What you change here is kept for this machine only. {icon}`save-as` **Save machine...**,
 {icon}`refresh` **Restore machine** and {icon}`cancel` **Delete this machine** are explained
@@ -16,11 +17,11 @@ in [Your own machines](#your-own-machines).
 ```{index} Memory
 ```
 
-**Tools > Options...** opens **Options**; **Machine** is its first page. At the top:
+**Tools > Options...** opens **Options**, and **Machine** is its first page. At the top are:
 
 - **Model** - the machine.
 - **Memory** - how much RAM the machine has.
-- **ROM** - the ROM files in use; the {icon}`settings` button opens **Machine: ROM**.
+- **ROM** - the ROM files in use. The {icon}`settings` button opens **Machine: ROM**.
 - **Overclock** - the slider described in [Overclock](#overclock).
 - {icon}`settings` **Advanced settings** - opens **Machine: Advanced Settings** (see
   [Advanced settings](#advanced-settings)).
@@ -31,10 +32,10 @@ in [Your own machines](#your-own-machines).
 ```
 
 Below them are the machine's devices, in four groups. Each row has a choice and a
-{icon}`settings` gear button; the gear opens the rest of that device's settings, in a window
-named after it, such as **Machine: Floppy Disk**. A gray gear means the device has nothing more to
-set. **OK** closes such a window and keeps what you set in it for **Apply**; **Cancel** (or
-Esc) puts back what it showed when it opened.
+{icon}`settings` gear button. The gear opens the rest of that device's settings, in a window
+named after the device, such as **Machine: Floppy Disk**. A gray gear means the device has
+nothing more to set. **OK** closes such a window and keeps what you set in it, to take
+effect with **Apply**. **Cancel** (or Esc) puts back what the window showed when it opened.
 
 | Group | Row | What it sets |
 |---|---|---|
@@ -69,10 +70,10 @@ Changes take effect when you press **Apply** or {icon}`ok-apply` **OK**.
 
 ![The Machine page on the ZX Spectrum Next](images/options-machine-next.png)
 
-The ZX Spectrum Next sets up most of its hardware itself: NextZXOS sets it at start, from
-its own settings, and a program may change it as it runs. So on the Next the page shows,
-under a **ZX Spectrum Next** heading with the version of its core, groups of its own in
-place of the usual ones. What NextZXOS has set is grayed out; the rest is set here, as on the
+The ZX Spectrum Next sets up most of its hardware itself. NextZXOS sets it at start, from
+its own settings, and a program may change it as it runs. So on the Next, the page shows
+groups of its own in place of the usual ones, under a **ZX Spectrum Next** heading with the
+version of its core. What NextZXOS has set is grayed out. You set the rest here, as on the
 other machines.
 
 | Group | What it shows |
@@ -82,11 +83,12 @@ other machines.
 | **Sound** | **PSG**: the chip, **x3** with TurboSound on (all three play) or **x1**, and the stereo; **AY mono** for each chip; **DAC**: Covox; **Beeper**: where BEEP goes, and the internal speaker |
 | **Board features** | **Timing**: the CPU speed, 50 or 60 Hz, and the timings; **Contention**, **Timex RD** and **ULAplus**; **ESP UART** and **Pi UART** |
 
-The values are what the machine has set now; hold the mouse over one to see what else it can
-be. To change them, press NMI, then **Settings**, in NextZXOS: a change made there takes
-effect when the menu closes. **Next (+3)** in **Timings** is the timing NextZXOS calls
-**Next**, that of the +3. **Scanlines** and **HDMI Sound** are not listed: they are for a
-monitor, not emulated. **Advanced settings** is grayed out on the Next.
+The values are what the machine has set now. Hold the mouse over one to see what else it
+can be. To change them, press NMI in NextZXOS, then choose **Settings**. A change made there
+takes effect when the menu closes. **Next (+3)** in **Timings** is the timing that NextZXOS
+calls **Next**, the timing of the +3. **Scanlines** and **HDMI Sound** are not listed: they
+are for a monitor, and they are not emulated. **Advanced settings** is grayed out on the
+Next.
 
 ## Overclock
 
@@ -95,12 +97,12 @@ monitor, not emulated. **Advanced settings** is grayed out on the Next.
 
 **Overclock** on the **Machine** page of **Options** is a slider for the CPU's clock:
 **No overclock**, then **Overclock x2**, **x4** and **x8**. The CPU runs faster, while the
-frame rate stays where it was. To slow the whole machine down or speed it up, frames and
+frame rate stays the same. To slow the whole machine down or speed it up, frames and
 sound included, use **Slow Motion** and **Fast Forward** (see [Speed and time](time.md)).
 
-No real machine ran faster than 14 MHz, so past that the timing of a program is not
-guaranteed. The slider is not saved: the next start is without overclock. The
-**Overclock Up** and **Overclock Down** hotkeys move it too.
+No real machine ran faster than 14 MHz, so above that speed a program's timing is not
+guaranteed. The slider's position is not saved: the next time you start the program, there
+is no overclock. The **Overclock Up** and **Overclock Down** hotkeys move the slider too.
 
 ## Advanced settings
 
@@ -120,9 +122,10 @@ of how you use it. Leave them alone unless you know the hardware.
 - **Board** - **Even M1** (Scorpion ZS 256) and **DD palette** (Profi).
 
 Each one is explained beside it, or in a tooltip when you hold the mouse over it. On the
-ZX Spectrum Next the button is grayed out: the Next sets them itself (see
-[On the ZX Spectrum Next](#on-the-zx-spectrum-next)). What contention, snow and the floating bus are, and how they are emulated, is in
-[Contention, snow and the floating bus](ula-snow-floating-bus.md).
+ZX Spectrum Next the button is grayed out, because the Next sets these itself (see
+[On the ZX Spectrum Next](#on-the-zx-spectrum-next)).
+[Contention, snow and the floating bus](ula-snow-floating-bus.md) explains what these
+are and how they are emulated.
 
 ## Machine: Tape
 
@@ -130,22 +133,22 @@ ZX Spectrum Next the button is grayed out: the Next sets them itself (see
 ```
 
 On the **Machine** page of **Options**, the **Storage** group has a **Tape** row. It sums
-up the settings: **plain**, or the ones that are on: **fast**, **flash**, **edge**,
-**auto**. By default all four are on. The {icon}`settings` button at the end of the
+up the settings: it shows **plain**, or the settings that are on: **fast**, **flash**,
+**edge**, **auto**. By default all four are on. The {icon}`settings` button at the end of the
 row opens the **Machine: Tape** sheet:
 
 - **Playback speed**;
 - **Auto play / stop**;
-- **Rewind at end**, and under it **Next tape of a set**: at its end a tape of a set goes
-  on to the next one (on by default), or, off, starts over itself;
+- **Rewind at end**, and under it **Next tape of a set**: when a tape of a set ends, the
+  next tape of the set starts (on by default). If this is off, the tape starts over;
 - **Fast loading**, **Flash loading** and **Edge detection**.
 
 **Playback speed**, **Auto play / stop**, **Rewind at end**, **Next tape of a set**
 ({icon}`tape-autorev` **Autoreverse** there) and **Fast loading** are also in the
 **Tape Player**, where a change takes effect at once.
 
-The tape's loudness is **Tape** in the **Volumes** group of the **Sound** page (see
-[Sound page](options-sound.md)).
+You set the tape's loudness with **Tape** in the **Volumes** group of the **Sound** page
+(see [Sound page](options-sound.md)).
 
 ## Machine: Floppy Disk
 
@@ -161,7 +164,7 @@ The {icon}`settings` gear in the **Floppy disk** row of the **Machine** page ope
 - **TR-DOS ROM** - which ROM image the Beta Disk runs.
 - **Interleave** - the order of sectors on each track of a `.trd` or `.scl` image, set when
   the image is opened. TR-DOS formats its own disks as 1, 9, 2, 10...
-- **Number of drives** - from one (A) to four (A to D); a +3 has two at most. A drive left
+- **Number of drives** - from one (A) to four (A to D). A +3 has two at most. A drive left
   out is not there at all, and programs find it missing.
 - **Drives** - for each drive, **80 cylinders** and **Double side**.
 
@@ -171,9 +174,9 @@ The {icon}`settings` gear in the **Floppy disk** row of the **Machine** page ope
 ```
 
 The **Sound** group on the **Machine** page of **Options** lists the sound devices of
-the running machine. Each machine keeps its own devices: a change here applies to this
+the running machine. Each machine keeps its own devices, so a change here applies to this
 machine only. The button with the {icon}`settings` gear at the end of a row opens the
-device's further settings. How loud each device plays is set on the
+device's further settings. You set how loud each device plays on the
 [Sound page](options-sound.md).
 
 ### Board filter
@@ -183,23 +186,25 @@ device's further settings. How loud each device plays is set on the
 
 The beeper is a single bit of a port, but what you heard from it depended on the board: a
 48K's own small speaker, a TV, an amplifier behind a coupling capacitor. On some machines
-the sound chip went the same way. The **Board filter** list picks what this machine is
+the sound chip went the same way. In the **Board filter** list you pick what this machine is
 heard through:
 
-- **Global setting**, the default - the **Board filter** of the **Sound** page, in gray:
-  **Global setting (No filter)**, or with **By machine** there, **Global setting (Machine
-  spec)**, its board's own. The line under the list says what this machine is heard
-  through: **Result: TV (RF) (machine spec)**.
-- under a line, **No filter**, and under another, the filters. The board's own is marked: **TV (RF)
-  (Machine spec)** on the 128K, **No filter (Machine spec)** on the Pentagon.
+- **Global setting**, the default - the **Board filter** of the **Sound** page, shown in
+  gray: **Global setting (No filter)**, or, with **By machine** there,
+  **Global setting (Machine spec)**, which is its board's own filter. The line under the
+  list shows what this machine is heard through: **Result: TV (RF) (machine spec)**.
+- below a separator line, **No filter**, and below another line, the filters. The board's
+  own filter is marked: **TV (RF) (Machine spec)** on the 128K,
+  **No filter (Machine spec)** on the Pentagon.
 
-Every choice but the first is this machine's own, heard whatever the **Sound** page says.
-The marked one filters what the board filtered; another filter takes all of the sound. The
-wheel does not change the list while it is closed. A filter picked under the **Mute**
-button's arrow or in **Sound** of the right-click menu is for every machine, this one too:
-its own choice goes, back to **Global setting**. The filters are
-described in [Board filter](options-sound.md#board-filter); [A machine's own](options-sound.md#a-machines-own)
-says how the **Sound** page shows the machines with a choice of their own.
+Every choice except the first is this machine's own, and you hear it whatever the **Sound**
+page says. The marked filter filters what the board filtered. Any other filter takes all of
+the sound. The mouse wheel does not change the list while it is closed. A filter you pick
+under the **Mute** button's arrow or in **Sound** of the right-click menu is for every
+machine, this one too: the machine's own choice is dropped, and the list goes back to
+**Global setting**. [Board filter](options-sound.md#board-filter) describes the filters,
+and [A machine's own](options-sound.md#a-machines-own) explains how the **Sound** page
+shows the machines with a choice of their own.
 
 ### PSG
 
@@ -231,22 +236,23 @@ The {icon}`settings` gear opens **Machine: PSG**:
 ![Machine: PSG](images/options-machine-psg.png)
 
 
-- **Chip** - **AY-3-8910** or **YM2149**. The two sound alike; the YM2149 plays volume
-  envelopes in finer steps. **YM2203** is the chip of TurboSound FM: choosing
-  **x2 - TurboSound FM** sets it, and the list is then grayed out.
+- **Chip** - **AY-3-8910** or **YM2149**. The two sound alike, but the YM2149 plays volume
+  envelopes in finer steps. **YM2203** is the chip of TurboSound FM. Choosing
+  **x2 - TurboSound FM** sets it, and then the list is grayed out.
 - **Clock** - the chip's clock in MHz, which sets the pitch. **Auto** is half the
   machine's base CPU clock, as the boards divide it, and the list shows the resulting
-  value. **1.773447** is the clock of the ZX Spectrum 128, +2 and +3; **1.75** that of
-  most clones. Music written for one of them sounds a little out of tune on the other.
-  You can also type a clock of your own.
+  value. **1.773447** is the clock of the ZX Spectrum 128, +2 and +3, and **1.75** is the
+  clock of most clones. Music written for one of them sounds a little out of tune on the
+  other. You can also type a clock of your own.
 - **Stereo** - the order of the three voices from left to right for this machine. The
-  first choice, the default, is **PSG stereo** of the **Sound** page - **Global setting
-  (ABC)**, or with **By machine** there, **Global setting (Machine spec)**: how this
-  board sends them out. The line under it says what you hear: **Result: Mono (machine
-  spec)**. **Mono** or an order is this machine's own, whatever the **Sound** page says;
-  the board's own is marked: **Mono (Machine spec)** on the 128K, **ABC (Machine spec)**
-  on the Pentagon (see [A machine's own](options-sound.md#a-machines-own)). How far apart
-  the sides are is **Separation** on the **Sound** page, for every machine.
+  first choice, the default, is the **PSG stereo** of the **Sound** page -
+  **Global setting (ABC)**, or, with **By machine** there,
+  **Global setting (Machine spec)**, which is how this board sends the voices out. The line
+  under the list shows what you hear: **Result: Mono (machine spec)**. If you choose
+  **Mono** or an order, it is this machine's own, whatever the **Sound** page says. The
+  board's own order is marked: **Mono (Machine spec)** on the 128K, **ABC (Machine spec)**
+  on the Pentagon (see [A machine's own](options-sound.md#a-machines-own)). You set how far
+  apart the sides are with **Separation** on the **Sound** page, for every machine.
 
 ### DAC
 
@@ -270,21 +276,21 @@ Pick the one the program is written for.
 ```{index} General Sound, NeoGS
 ```
 
-A sound card with a processor and memory of its own, which plays music modules and
-samples for the programs written for it. How far apart its two sides are is **Stereo
-separation** on the **Sound** page. The row puts one in the machine:
+General Sound is a sound card with a processor and memory of its own, which plays music
+modules and samples for the programs written for it. You set how far apart its two sides
+are with **Separation** on the **Sound** page. The row puts one in the machine:
 
-- **Original** - the card as X-Trade made it. A change of a channel's volume clicks, as
-  on the card, and each side carries some of the other;
+- **Original** - the card as X-Trade made it. When a channel's volume changes, it clicks,
+  as on the card, and each side carries some of the other;
 - **NeoGS** - the card NedoPC makes today: up to 8 channels, 4 MB of memory, no clicks,
   and its own firmware. Programs written for the NeoGS find it. Its SD card slot and MP3
   chip are not there yet. The ZX Evolution machines come with one.
 
 The {icon}`settings` gear opens **Machine: General Sound**:
 
-- **ROM** - the card's own: the Original's ROM of this machine, or the NeoGS flash image,
-  which every machine shares; another NeoGS image starts the card afresh. Picked from
-  the list or from a file with the {icon}`fileopen` folder button;
+- **ROM** - the card's own ROM: the Original's ROM of this machine, or the NeoGS flash
+  image, which every machine shares. Another NeoGS image starts the card afresh. Pick it
+  from the list, or from a file with the {icon}`fileopen` folder button;
 - **Reset** - the card is reset together with the machine.
 
 ### SAA1099
@@ -300,15 +306,15 @@ in the machine.
 ```{index} Gluk clock, clock chip; Gluk, Gluk Reset Service; clock
 ```
 
-A clock chip that Pentagon owners added to their boards, made for Gluk Reset Service, the
-service ROM of the Pentagons. The Pentagon 1024 SL has it on the board; on the Pentagon set
-**Clock** to **Gluk** to fit it. Gluk then shows the time and date in its menu, and a reset
-to **Service** with **S** held down opens its CMOS Setup. The time is your computer's.
-Gluk keeps its own settings in the chip, such as the drive and the turbo (see
-[Turbo Mode](machines.md#turbo-mode)).
+The Gluk clock is a clock chip that Pentagon owners added to their boards, made for Gluk
+Reset Service, the service ROM of the Pentagons. The Pentagon 1024 SL has it on the board.
+On the Pentagon, set **Clock** to **Gluk** to fit it. Gluk then shows the time and date in
+its menu. If you reset to **Service** with **S** held down, Gluk opens its CMOS Setup. The
+time comes from your computer. Gluk keeps its own settings in the chip, such as the drive
+and the turbo (see [Turbo Mode](machines.md#turbo-mode)).
 
 The ZXM-Phoenix has a clock on the same ports, kept by the controller of its keyboard and
-mouse; programs that read the Gluk clock read it.
+mouse. Programs that read the Gluk clock read this one.
 
 ## Your own machines
 
@@ -317,11 +323,11 @@ mouse; programs that read the Gluk clock read it.
 
 A change you make to a machine stays with that machine. It is saved when you apply it and
 when you switch to another machine, so when you come back to that machine, you find it as
-you left it. Each machine keeps its own: memory, the ROM set and the marked ROM, base clock,
-turbo steps, the **Advanced settings**, and its devices - disk interface and number of
-drives, hard disk interface, PSG, DAC, General Sound, SAA1099, clock, joystick, mouse and
-PC keyboard. The other settings on the page, such as the tape settings, are the same for every
-machine.
+you left it. Each machine keeps its own settings: memory, the ROM set and the marked ROM,
+base clock, turbo steps, the **Advanced settings**, and its devices - disk interface and
+number of drives, hard disk interface, PSG, DAC, General Sound, SAA1099, clock, joystick,
+mouse and PC keyboard. The other settings on the page, such as the tape settings, are the
+same for every machine.
 
 A built-in machine you have changed gets an asterisk after its name. It still gets the
 fixes that a new version of Xpeccy+ brings, in every setting you did not change.
@@ -331,19 +337,19 @@ The three buttons on the **Machine** page:
 - {icon}`save-as` **Save machine...** saves the current settings as a new machine under a
   name you give (Xpeccy+ suggests the machine's name with `(mine)` after it). The new
   machine appears in the machine list and runs at once. It is based on the machine it was
-  made from, so it too gets that machine's fixes in every setting you did not change. The
-  name must be one no other machine has.
+  made from, so it too gets that machine's fixes in every setting you did not change. No
+  other machine may have the same name.
 - {icon}`refresh` **Restore machine** undoes every change. A built-in machine goes back to
-  its original settings; one of your own goes back to the settings of the machine it was
+  its original settings. One of your own goes back to the settings of the machine it was
   made from, and stays in the list.
 - {icon}`cancel` **Delete this machine** removes a machine of your own, after asking, and
-  switches to the one it was made from. Built-in machines cannot be deleted: use
-  **Restore machine**.
+  switches to the one it was made from. You cannot delete a built-in machine: use
+  **Restore machine** instead.
 
 Each machine you have changed or made is a small text file in the `machines` folder of the
 settings folder (see [Where the settings are](getting-started.md#where-the-settings-are)).
-It holds only what differs from the machine it is based on. Deleting the file of a built-in
-machine, with Xpeccy+ closed, does the same as **Restore machine**.
+It holds only what differs from the machine it is based on. If you delete the file of a
+built-in machine while Xpeccy+ is closed, it does the same as **Restore machine**.
 {icon}`save-as` **Export settings...** on the **Application** page exports your own
 machines together with the settings.
 
@@ -353,7 +359,7 @@ machines together with the settings.
 ```
 
 The ROM images are in the `roms` folder of the settings folder. Xpeccy+ comes with every
-image its machines need. The images come under their own license terms: `LICENSE` and
+image its machines need. The images come under their own license terms. `LICENSE` and
 `PROVENANCE.md` in the same folder say where each one came from.
 
 To replace a ROM for every machine that uses it, put your file into `roms` under the same
@@ -383,5 +389,5 @@ standard ROMs again. Adding or editing opens the **Romset Editor** with **File**
 
 The new ROM is in place when you press **Apply**. Reset the machine to start from it.
 
-If a ROM file cannot be read - moved, deleted or on a disk that is not there - Xpeccy+ says
-which, and the machine runs with that bank empty.
+If a ROM file cannot be read - moved, deleted or on a disk that is not there - Xpeccy+ tells
+you which file it is, and the machine runs with that bank empty.

@@ -9,8 +9,8 @@
 - **Always on top**, **Auto-hide pointer**, **Menu bar**, **Toolbar**, **Status bar** - the
   same switches as in the **View** menu: see [Always on Top](view.md#always-on-top),
   [Auto-Hide Pointer](view.md#auto-hide-pointer) and
-  [Menu Bar, Toolbar and Status Bar](view.md#menu-bar-toolbar-and-status-bar). There is no
-  **Menu bar** where the menus are in the system's menu bar, as on macOS.
+  [Menu Bar, Toolbar and Status Bar](view.md#menu-bar-toolbar-and-status-bar). If the
+  menus are in the system's menu bar, as on macOS, there is no **Menu bar** switch.
 - {icon}`lamp` **Configure indicators** - which signs are shown over the picture. See
   [Indicators on the picture](#indicators-on-the-picture).
 
@@ -19,9 +19,9 @@
 ```{index} Indicators, CPU clock, HALT indicator, Fade out, Snow notice
 ```
 
-**Configure indicators** on the **Appearance** page of **Options** opens a window that sets
-what is drawn over the picture. Tick the ones you want; **OK** keeps them for the
-**Options** window, **Cancel** puts them back as they were:
+**Configure indicators** on the **Appearance** page of **Options** opens a window where you
+choose what is drawn over the picture. Tick the ones you want. **OK** keeps your choice for
+the **Options** window, and **Cancel** puts the indicators back as they were:
 
 ![The indicators](images/options-indicators.png)
 
@@ -40,10 +40,10 @@ what is drawn over the picture. Tick the ones you want; **OK** keeps them for th
 | **Fade out** | signs and messages fade away instead of vanishing at once |
 
 **Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** and **CPU clock** are drawn on the
-picture only while the status bar is hidden; with the status bar shown, they are in the
-status bar instead (see [Status bar](main-window.md#status-bar)). Fullscreen hides the
-status bar, so there they are over the picture.
+picture only while the status bar is hidden. While the status bar is shown, they are in the
+status bar instead (see [Status bar](main-window.md#status-bar)). In fullscreen the status
+bar is hidden, so there they are drawn over the picture.
 
-In the top right corner a sign also shows the speed mode, in the manner of a video
-recorder: pause, rewind with how many seconds back, fast mode, fast forward or slow
-motion (see [Speed and time](time.md)).
+A sign in the top right corner also shows the speed mode, as on a video recorder: pause,
+rewind with how many seconds back, fast mode, fast forward or slow motion (see
+[Speed and time](time.md)).
