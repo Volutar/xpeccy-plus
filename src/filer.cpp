@@ -2405,8 +2405,9 @@ static int snap_carry(const QString& words, const QString& picked, const QString
 	if ((mode == SNAP_MEDIA_ASK) && (picked == preLine)) {
 		QMessageBox box(QMessageBox::Question, "Save Snapshot", QString("<b>Put the %0 into the snapshot?</b>").arg(words),
 			QMessageBox::NoButton, fileDlgParent);
-		box.setInformativeText("Embedded, it loads even if the files are moved or changed. Linked, it is smaller but needs the files where they are.\n"
-			"\nAsked once: the file type in the Save dialog changes it later.");
+		box.setInformativeText("Embedded, it loads even if the files are moved or changed. Linked, it is smaller but "
+			"needs the files where they are.\n\n"
+			"Asked once: the file type in the Save dialog changes it later.");
 		QPushButton* embed = box.addButton("Embed", QMessageBox::YesRole);
 		QPushButton* link = box.addButton("Link Only", QMessageBox::NoRole);
 		box.addButton(QMessageBox::Cancel);

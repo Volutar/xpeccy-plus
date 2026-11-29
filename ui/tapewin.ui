@@ -81,7 +81,7 @@
           <widget class="QLabel" name="labSpeed">
            <property name="toolTip">
             <string>Tape speed in percent of normal. Some tapes made
-on machines with an unusual clock load only
+on machines with an odd clock load only
 a little above or below 100</string>
            </property>
            <property name="text">
@@ -93,7 +93,7 @@ a little above or below 100</string>
           <widget class="xSlider" name="sldSpeed">
            <property name="toolTip">
             <string>Tape speed in percent of normal. Some tapes made
-on machines with an unusual clock load only
+on machines with an odd clock load only
 a little above or below 100</string>
            </property>
            <property name="minimum">

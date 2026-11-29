@@ -716,8 +716,8 @@ void xNxLayerPage::setup(int mode) {
 	static const char* const legends[7] = {
 		"The memory as is, not scrolled. Checkered: the transparent color.",
 		"The memory as is, not scrolled. Checkered: the transparent color.",
-		"Bitmap and attributes as is, without FLASH. Checkerboard: the transparent color.",
-		"Bitmap and attributes as is, without FLASH. Checkerboard: the transparent color.",
+		"Bitmap and attributes as is, without FLASH. Checkered: the transparent color.",
+		"Bitmap and attributes as is, without FLASH. Checkered: the transparent color.",
 		"The memory as is, not scrolled. Checkered: the transparent color.",
 		"Palette offset 0. Outlined: patterns that visible sprites use.",
 		"Palette offset 0. Outlined: patterns that visible sprites use."

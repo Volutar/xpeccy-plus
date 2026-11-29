@@ -1063,9 +1063,10 @@ void MainWin::slowHint() {
 	xlog(XLG_VIDEO, XLL_INFO, "slow: %.1f fps of %.1f, Frame skip offered", conf.vid.curfps, rate);
 	pause(true, PR_EXTRA);
 	QMessageBox box(QMessageBox::Information, "Frame skip",
-		QString("This computer cannot keep up with the machine: it runs at %0 frames a second instead of %1.\n"
-		"\n"
-		"Frame skip leaves out a frame now and then, so the machine and its sound keep their speed. You can turn it off in Options (Video).")
+		QString("This computer cannot keep up with the machine: it runs at %0 frames a second instead of "
+		"%1.\n\n"
+		"Frame skip leaves out a frame now and then, so the machine and its sound keep their "
+		"speed. You can turn it off in Options (Video).")
 		.arg(conf.vid.curfps, 0, 'f', 0).arg(rate, 0, 'f', 0), QMessageBox::NoButton, this);
 	QPushButton* on = box.addButton("Turn On", QMessageBox::AcceptRole);
 	QPushButton* later = box.addButton("Not Now", QMessageBox::RejectRole);
@@ -5398,10 +5399,10 @@ void MainWin::askStartMachine() {
 	fill_machine_list(mac);
 	setRFIndex(mac, QString::fromLocal8Bit(conf.macId.c_str()));
 	QComboBox* next = new QComboBox;
-	next->addItem("Start the last one chosen", MS_LAST);
+	next->addItem("Start last machine used", MS_LAST);
 	next->addItem("Ask again", MS_ASK);
 	next->addItem("Start this one", MS_THIS);
-	setRFIndex(next, conf.macStart);		// unset is the first, the last one chosen
+	setRFIndex(next, conf.macStart);		// unset is the first, the last machine used
 	next->setToolTip("Options > Application can change it");
 	QDialogButtonBox* bbox = new QDialogButtonBox;
 	bbox->addButton("Start", QDialogButtonBox::AcceptRole)->setIcon(QIcon(":/images/play-green.png"));

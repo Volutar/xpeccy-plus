@@ -497,11 +497,11 @@ QString board_type_name(int type) {
 static QString board_type_tip(int type) {
 	static const char* tips[BEEP_ALL] = {"Every machine as is,\nwith no filter",
 		"Like the 48K's small speaker:\nsofter highs, weaker bass",
-		"Like a TV's antenna input:\ncuts highs above 3.2 kHz",
+		"Like a TV's antenna input:\nhighs cut from 3.2 kHz",
 		"The +2A/+3's mixer: highs cut\nfrom 2.5 kHz, lows below 340 Hz",
 		"The Evo's RC: highs cut from 8.6 kHz",
-		"The Scorpion's coupling capacitor:\ncuts lows below 530 Hz",
-		"The ATM's coupling capacitor:\ncuts lows below 80 Hz",
+		"The Scorpion's coupling capacitor:\nlows cut below 530 Hz",
+		"The ATM's coupling capacitor:\nlows cut below 80 Hz",
 		"A piezo sounder: rings at 4.1 kHz,\nthe bass fades out gently",
 		"For PWM music: removes the\ncarrier, keeps the bass"};
 	return ((type >= 0) && (type < BEEP_ALL)) ? QObject::tr(tips[type]) : QString();
@@ -4283,7 +4283,7 @@ void SetupWin::buildFolders() {
 	note->setFont(font);
 	gridFolders->addWidget(cbFolderWrite, 0, 0);
 	gridFolders->addWidget(label(cbFolderWrite, tr("Folders"),
-		tr("R/O: the folder is never changed;\ntakes effect on Apply\nR/W: the machine's writes change the folder's\nfiles; takes effect at the next Hard Reset")), 0, 1);
+		tr("R/O: read-only, the folder is kept as is,\nfrom Apply\nR/W: read/write, the machine's writes change\nthe folder's files, from the next Hard Reset")), 0, 1);
 	gridFolders->addWidget(note, 0, 2);
 	gridFolders->addWidget(label(cbFolderTrash, tr("Deleted files"),
 		tr("Where files the machine deletes in such\na folder go. If the trash refuses a file,\nit stays in the folder")), 1, 1);

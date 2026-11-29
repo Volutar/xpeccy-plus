@@ -128,7 +128,10 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 		start.clear();
 	}
 	if (start.isEmpty()) start = sn_default_path(false);
-	QLabel* intro = new QLabel(QString("The Next starts from an SD card with System/Next on it: its ROMs, NextZXOS and the programs that come with it. It is not part of Xpeccy+. Here a card is made from the official release, unchanged: its archive in the emulator's folder, or downloaded from <a href=\"%0\">%1</a>.").arg(sn_repo_url()).arg(QString(sn_repo_url()).remove("https://")));
+	QLabel* intro = new QLabel(QString("The Next starts from an SD card with System/Next on it: its ROMs, NextZXOS and the "
+		"programs that come with it. It is not part of Xpeccy+. Here a card is made from the "
+		"official release, unchanged: its archive in the emulator's folder, or downloaded from "
+		"<a href=\"%0\">%1</a>.").arg(sn_repo_url()).arg(QString(sn_repo_url()).remove("https://")));
 	intro->setWordWrap(true);
 	intro->setTextInteractionFlags(Qt::TextBrowserInteraction);
 	intro->setOpenExternalLinks(true);
@@ -546,8 +549,8 @@ bool next_system_download(QWidget* parent) {
 	QString why;
 	if (rel.release.isEmpty() || !conf.path.nextSystem.empty() || !dl_available(&why)) return false;
 	QMessageBox ask(QMessageBox::Question, "System/Next",
-		QString("NEX and SNX files start from NextZXOS, which comes with System/Next. It is not part of Xpeccy+: it is downloaded from GitLab once, about %0.\n"
-			"\nDownload System/Next %1 now?")
+		QString("NEX and SNX files start from NextZXOS, which comes with System/Next. It is not part of "
+			"Xpeccy+: it is downloaded from GitLab once, about %0.\n\nDownload System/Next %1 now?")
 			.arg(nc_size_name(rel.bytes)).arg(rel.release),
 		QMessageBox::Yes | QMessageBox::No, parent);
 	ask.button(QMessageBox::Yes)->setText("Download");

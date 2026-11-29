@@ -1213,7 +1213,8 @@ void xEvoPalPage::setup(int hw) {
 		view->tagNames.clear();
 	}
 	view->pick = -1;
-	labLegend->setText(ts ? "B, T0, T1, S: the rows the bitmap, tile layers and sprites use now. Dashed: the border. With VDAC_MODE 0 (PWM) a level is full from 24." : "Dashed: the border.");
+	labLegend->setText(ts ? "B, T0, T1, S: the rows the bitmap, tile layers and sprites use now. Dashed: the border. "
+		"With VDAC_MODE 0 (PWM) a level is full from 24." : "Dashed: the border.");
 	setNames(nl, nl, {"#FFFFFF", "border"});		// after the grid's sizes: it fits
 }
 

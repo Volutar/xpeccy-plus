@@ -516,8 +516,11 @@ QString fold_news(Computer* comp) {
 		const char* top = vf[i]->home ? vf[i]->node[vf[i]->home].hroot : vf[i]->root;
 		QString root = QDir::toNativeSeparators(QString::fromUtf8(top ? top : ""));
 		if (k == 1)
-			return QString("The folder\n%0\nis no longer written by the machine: %1.\n\n"
-				"What the machine writes now stays in memory only. It is lost when you reload the folder or close the emulator.").arg(root).arg(why);
+			return QString("The folder\n"
+				"%0\n"
+				"is no longer written to: %1.\n\n"
+				"What the machine writes now stays in memory only. It is lost when you reload the folder "
+				"or close the emulator.").arg(root).arg(why);
 		return QString("Not everything the machine wrote got into the folder\n%0\n\n%1\n\n"
 			"What could not go to its place is in the folder's top level, with (recovered) in its name.").arg(root).arg(QString::fromUtf8(why));
 	}
@@ -649,11 +652,12 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 				.arg(what.isEmpty() ? QString() : QString(" (%0)").arg(what));
 		}
 		case VFR_DETACHED:
-			return QString("Writes no longer reach the folder: Eject it and open it again.");
+			return QString("The folder is no longer written to: Eject it and open it again.");
 		case VFR_FULL:
 			return QString("The folder's changes do not fit on the disk: Eject it and open it again.");
 		case VFR_PART:
-			return QString("%0 of the folder's changes could not be put on the disk: Eject it and open it again to see them all.").arg(r->left);
+			return QString("%0 of the folder's changes could not be put on the disk: Eject it and open it again "
+				"to see them all.").arg(r->left);
 	}
 	return QString("There is no memory left to refresh the folder.");
 }
