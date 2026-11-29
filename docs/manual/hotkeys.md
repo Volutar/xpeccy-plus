@@ -55,8 +55,9 @@ the system, Alt+M is still Alt+M.
 ```{index} hotkeys; changing, Alternate, As in Modern, As in Classic
 ```
 
-The table on the **Hotkeys** page has three columns: **Action**, **Key** and **Alternate**.
-Each action can have two keys, and either one works. The actions are grouped as in the menus:
+The table on the **Hotkeys** page has four columns: **Action**, **Key**, **Alternate** and
+**Mouse**. Each action can have two keys, and either one works; the **Mouse** column is
+described below. The actions are grouped as in the menus:
 **File**, **Machine**, **Time**, **Tape**, **Capture**, **RZX**, **View**, **Input**,
 **Tools**, and then the keys of the **Debugger**: **Debugger**, **Disassembler** and
 **Memory dump**.
@@ -88,6 +89,29 @@ In Custom, a key you changed is shown in bold. Hold the mouse over it to see the
 original set has for that action. **Reset**, beside the **Preset** list, drops all your
 changes and takes Custom back to the set it was made from.
 
+## Mouse
+
+```{index} hotkeys; mouse, double click, Double Click, Dot Address
+```
+
+An action of the main window can also have a click on the picture: the **Mouse** column. It
+takes a double click, alone or with Ctrl, Alt or Shift held, and a left or right click with
+one of them held. A plain click is not there: the left one is the machine's (it grabs the
+mouse and takes the pause off), the right one opens the menu. In every set, **Fullscreen**
+has **Double Click** and **Dot Address** has **Alt+Left Click**: it shows the address of the
+dot under the pointer, and its attribute's, at the bottom of the picture, and goes on while
+you drag; by a key, the dot is the one under the pointer.
+
+To change a click, double-click the **Mouse** cell of an action, then double-click, or click
+holding a modifier, inside the small window that opens and click {icon}`ok-apply`
+**Confirm**. **Clear**, or Delete on the cell, takes it away; **No keys** takes it away too.
+Like a key, a click belongs to one action at a time. When a click and the double click with
+the same modifiers belong to two actions, the double click does both.
+
+The clicks are the machine's, not hotkeys, while the mouse is grabbed: a program that reads
+the Kempston mouse grabs it on the first click. They do nothing with the **Debugger** open,
+and a double click does nothing when its first click only took the pause off.
+
 ## Find a key
 
 ```{index} hotkeys; search, Find key
@@ -98,7 +122,7 @@ shows the tape commands, "F5" shows what F5 does. A key is matched whole, so F1 
 find F10.
 
 **Find key...** asks you to press a key and puts it into the search, so you see what that
-key does.
+key does. A click in its window, as in the **Mouse** column, puts that click into the search.
 
 ## How the keys behave
 
@@ -247,7 +271,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Size x4 | Alt+4 | Alt+4 |
 | Size x5 | Alt+5 | Alt+5 |
 | Size x6 | Alt+6 | Alt+6 |
-| Fullscreen | Alt+Return, F11 | Alt+Return |
+| Fullscreen | Alt+Return, F11; Double Click | Alt+Return; Double Click |
 | Keep Aspect Ratio | - | Alt+R |
 | Integer Scale | - | - |
 | Anti-flicker | Alt+N | Alt+N |
@@ -272,6 +296,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Screen | - | Alt+S |
 | Sound Chips | - | Alt+A |
 | Heat Map | - | - |
+| Dot Address | Alt+Left Click | Alt+Left Click |
 | Options | Alt+, | F1 |
 | Hotkey List | - | - |
 
