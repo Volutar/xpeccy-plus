@@ -1608,9 +1608,15 @@ void SetupWin::start() {
 	}
 }
 
+// (as it moves, too: the program may quit with it open)
 void SetupWin::hideEvent(QHideEvent* ev) {
 	if (!inBench && !ev->spontaneous()) conf.win.optPos = geometry().topLeft();
 	QDialog::hideEvent(ev);
+}
+
+void SetupWin::moveEvent(QMoveEvent* ev) {
+	if (!inBench && isVisible()) conf.win.optPos = geometry().topLeft();
+	QDialog::moveEvent(ev);
 }
 
 // --bench-apply: Ok pressed on the pages as opening Options fills them, nothing shown.
