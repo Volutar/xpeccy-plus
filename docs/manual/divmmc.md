@@ -131,12 +131,12 @@ Each release's own `README.TXT` is in `config/esxdos/<version>/`.
 - On a Pentagon whose plain reset starts Gluk Reset Service, as the Pentagon 1024 SL's
   does, the plain reset starts **Basic 128** while the board is on, because Gluk and the
   divMMC do not work together (see [Reset](machines.md#reset)).
-- While the board is on, a tape or disk opened to be run
+- While the board is on, a tape opened to be run
   ([Run a program](getting-started.md#run-a-program)) starts after a Hard Reset, so that a
   tape attached in esxDOS does not take the `LOAD ""` instead. The keys are typed into the
-  48K BASIC that the firmware leaves the machine in. A disk cannot be started this way: the
-  drives are out while the board is on, so Xpeccy+ offers to switch the board off first. A
-  `.trd` on the card starts from the esxDOS browser.
+  48K BASIC that the firmware leaves the machine in. A disk opened to be run cannot start:
+  the drives are out while the board is on, so Xpeccy+ offers to switch the board off first.
+  A `.trd` on the card starts from the esxDOS browser.
 - While esxDOS reads the card, the window title shows the card's image file or folder, as
   it shows a disk while its drive runs.
 - esxDOS runs in 48K BASIC. 128 BASIC and +3 BASIC stop working with the board on, as they
