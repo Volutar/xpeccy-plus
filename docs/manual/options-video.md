@@ -89,7 +89,7 @@ Settings...**, open its settings; the window shows every move at once.
   first: the cabinet fits the picture and the side fill is around the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** gets none
-either. Cabinets of your own are small text files: see `res/bezel/README.md`.
+either. Cabinets of your own are small text files: see `res/bezels/README.md`.
 
 ## VSync
 
