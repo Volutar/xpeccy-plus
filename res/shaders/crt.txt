@@ -43,8 +43,10 @@ tip COLOR = How strong the colors of a composite or RF picture are
 #pragma parameter SHARP "Sharpness" 0.5 0.0 1.0 0.05
 tip SHARP = How fine a detail the set's video path lets through
 #pragma parameter PHASE "Phase" 1 1 8 1
-tip PHASE = A locked carrier against the dots, as a 128K finds it at power-on (P1 - P8 of a phase test)
+list PHASE = P1, P2, P3, P4, P5, P6, P7, P8
+tip PHASE = A locked carrier against the dots, as a 128K finds it at power-on
 #pragma parameter FIELD "Field order" 1 1 2 1
+list FIELD = 1, 2
 tip FIELD = Which frame a 128K starts the V switch on, the other thing it picks at power-on
 #pragma parameter SHIMMER "Shimmer" 0.15 0.0 1.0 0.05
 tip SHIMMER = How much of the color pattern's flicker from frame to frame shows
@@ -245,7 +247,7 @@ fragment:
 
 	// the V switch's sense on a line
 	float sense(float line) {
-		float turned = (CARRIER < 0.5) ? float((xpFrame + 2 - int(FIELD + 0.5)) & 1) : 0.0;
+		float turned = (CARRIER < 0.5) ? float((xpFrame + int(FIELD + 0.5)) & 1) : 0.0;
 		return (mod(line + turned, 2.0) < 0.5) ? 1.0 : -1.0;
 	}
 
