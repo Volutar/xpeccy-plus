@@ -368,7 +368,7 @@ bool MainWin::seenTarget(const QSize& view) {
 bool MainWin::bezelSync() {
 	const bool old = (!conf.vid.shader.empty() && chain.legacyFile()) || (aroundState < 0);
 	const QString name = old ? QString() : QString::fromStdString(conf.vid.bezel);
-	const QString key = QString("%1|%2|%3").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0);
+	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelRing);
 	if (key == bezelKey) return false;
 	bezelKey = key;
 	if (name != bezelName) {
@@ -385,9 +385,9 @@ bool MainWin::bezelSync() {
 	if (!bezelOn) {
 		vid_set_bezel_margins(0, 0, 0, 0);
 	} else {
-		// the depth (the rim and the slope), the face and a little of what is behind it, for
-		// its edge to show - none of that when the cabinet is as wide as the window
-		const double in = conf.vid.bezelDepth / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
+		// the rim, the slope, the face and a little of what is behind it, for its edge to
+		// show - none of that when the cabinet is as wide as the window
+		const double in = (conf.vid.bezelRing + conf.vid.bezelDepth) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
 		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
 			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
 	}

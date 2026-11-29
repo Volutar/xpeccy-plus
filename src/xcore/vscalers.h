@@ -51,7 +51,7 @@ bool sfill_sharp();
 // the cabinet around the picture (conf.vid.bezel*, xgui/bezelskin)
 #define BEZEL_DEPTH_MIN		10
 #define BEZEL_DEPTH_MAX		120
-#define BEZEL_DEPTH_DEF		53
+#define BEZEL_DEPTH_DEF		45
 #define BEZEL_RING_MAX		30
 #define BEZEL_RING_DEF		8
 #define BEZEL_REFLECT_DEF	50

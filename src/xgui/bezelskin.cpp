@@ -184,10 +184,8 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int ring, int width, int open, int slope) {
 	xBezelGeom g;
 	const double u = unit;
-	// the rim lies in the depth: the slope is what it leaves of it, two pixels at the least
-	const double depth = std::max(width / 10.0 * u, 2.0);
-	g.ring = std::min(ring / 10.0 * u, std::max(depth - 2.0, 0.0));
-	g.slope = depth - g.ring;
+	g.ring = ring / 10.0 * u;
+	g.slope = std::max(width / 10.0 * u, 2.0);
 	// the glass's corners are the user's, or the look's own where it cut them rounder; the
 	// opening's are the rim's width out from them, so the rim is as wide all the way round
 	g.openRad = std::max(glassRad, open / 10.0 * u) + g.ring;

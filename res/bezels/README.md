@@ -39,7 +39,7 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
   times that color (the top one faces down and is the darkest). Its width and the radii of
   its corners are the user's: Depth, Glass corners and Slope corners. So is the black rim
-  between the picture and the slope: Black rim, taken out of Depth.
+  between the picture and the slope: Black rim.
 - `face` - how far the cabinet goes past the slope on each side (`left`, `right`, `top`,
   `bottom`), its `color`, the `shadow` it casts on what is behind it and a `bevel`: a lit
   line along its top and left edge, a dark one opposite. The radius of its corners is the
