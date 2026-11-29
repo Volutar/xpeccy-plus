@@ -18,6 +18,9 @@ A paragraph whose English changed only in its `{icon}` roles (a button got anoth
 an icon was put before a name) is not: `update` makes the same change in its translations.
 
 **Translating.** Fill `msgstr` of each entry; remove `#, fuzzy` once an entry is right.
+Translate by meaning, in the language's own word order, not word for word. Each language
+has `locale/<lang>/glossary.md`: how the reader is addressed, its terms and the calques to
+avoid. Follow it, and add a term there when you first translate it.
 A new language: `python tools/manual.py update --add xx` (the ISO 639-1 code, the one
 the system reports - Ukrainian is `uk`), and its name and title in `LANG_NAMES` and
 `TITLES` of `conf.py`. Help > Manual and the Pages front page pick it by that code.
@@ -87,3 +90,5 @@ does, a concept in lower case.
 
 **Style.** American English. Say what a thing does and where it is, in short sentences.
 Name controls in bold, exactly as the program shows them: **Tape Player**, **Debugger**.
+Write for the user, not in the terse style of the code's comments: "you" for the reader,
+the subject named, one idea a sentence, no inverted or elliptic sentences.
