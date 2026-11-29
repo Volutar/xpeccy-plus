@@ -202,12 +202,25 @@ const char* aroundDrawBody() {
 		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
 		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
 		"    float lod = 3.0 * along + 2.0 * soft;\n"
-		"    vec3 direct = mix(seeT * lin(textureLod(u_glow, (unbend(inT, hg) + toPic) / u_pic.zw, lod).rgb),\n"
-		"        seeS * lin(textureLod(u_glow, (unbend(inS, hg) + toPic) / u_pic.zw, lod).rgb), sideFace);\n"
+		// Over a round corner the slope turns from the one face into the other, and its
+		// mirror with it: a point there looks into the picture its own way - in from the
+		// glass's corner, between the two faces' ways - so the reflection goes round
+		// the corner whole. On a face it is that face's, as above; a sharp corner has a
+		// pixel of this.
+		// How much of the picture the turn shows is what the faces show where it starts:
+		// all of it while the corner's centre is within the picture's end (by the glass,
+		// and all the way out on a slope with round outer corners), less as the centre
+		// goes past it - so the light is even across the corner, not a streak
+		"    vec2 way = sqrt(clamp(vec2(sideFace, 1.0 - sideFace), 0.0, 1.0));\n"
+		"    vec2 inD = sg * (min(abs(pcW), hg) - 1.8 * dot(past, way * way) * way);\n"
+		"    float turnPast = mix(u_bz.x - u_bz.z, u_bz.x + u_bz.y - u_bz.w, along);\n"
+		"    float seeD = 1.0 - 0.75 * smoothstep(0.0, fade, turnPast);\n"
+		"    float see = mix(mix(seeT, seeS, sideFace), seeD, soft);\n"
+		"    vec3 direct = see * lin(textureLod(u_glow, (unbend(inD, hg) + toPic) / u_pic.zw, lod).rgb);\n"
 		"    vec3 spread = mix(lin(textureLod(u_glow, (unbend(vec2(inT.x, sg.y * hg.y), hg) + toPic) / u_pic.zw, 4.0).rgb),\n"
 		"        lin(textureLod(u_glow, (unbend(vec2(sg.x * hg.x, inS.y), hg) + toPic) / u_pic.zw, 4.0).rgb), sideFace);\n"
 		"    vec3 mean = lin(textureLod(u_glow, vec2(0.5), 16.0).rgb);\n"
-		"    float crease = 1.0 - 0.4 * soft;\n"
+		"    float crease = 1.0 - 0.15 * soft;\n"
 		// plastic is not even: a grain that stays where it is
 		"    float grain = 1.0 + 0.05 * (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5);\n"
 		"    vec4 ft = texelFetch(u_face, ivec2(gl_FragCoord.xy), 0);\n"
