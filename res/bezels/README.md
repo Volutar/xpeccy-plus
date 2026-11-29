@@ -35,7 +35,8 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 ```
 
 - `title` - the name in the lists; `order` - its place there: the lower the earlier
-  (the built-in four have 1 to 4), left out - after them, by file name.
+  (the built-in four have 1 to 4), left out - after them, by file name; a file that
+  stands in for a built-in one keeps that one's place.
 - `ring` - the black ring between the glass and the slope. It widens by itself for a
   rounder opening, so that the opening keeps off the picture's corners.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,

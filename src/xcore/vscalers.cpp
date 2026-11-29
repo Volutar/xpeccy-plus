@@ -234,6 +234,10 @@ vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio,
 	return f;
 }
 
+bool vid_bezel_room() {
+	return (bezelM[0] + bezelM[1] + bezelM[2] + bezelM[3]) > 0.0;
+}
+
 // vid_fit() with the cabinet in use round the picture (vid_set_bezel_margins; Zoom and
 // Fill inside as conf has them): the room is the cabinet's too.
 // A cabinet stands around the picture whole: a fitted picture is made smaller by its

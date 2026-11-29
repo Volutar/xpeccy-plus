@@ -4990,7 +4990,7 @@ void SetupWin::showShotSize() {
 		bool room = (f.x > 0) || (f.y > 0) || (f.x + f.w < f.roomW) || (f.y + f.h < f.roomH);
 		if (fitInt())
 			room = (f.px > 0) || (f.py > 0) || (f.px + f.pw < f.devW) || (f.py + f.ph < f.devH);
-		bool beside = conf.vid.gl && (((fill & ~SFILL_BORDER) != SFILL_BLACK) || !conf.vid.bezel.empty()) && room;
+		bool beside = conf.vid.gl && (((fill & ~SFILL_BORDER) != SFILL_BLACK) || vid_bezel_room()) && room;
 		if (nob) {
 			out = QSize(int(vid->scrn.x * (double)f.pw / f.crop.x + 0.5), int(vid->scrn.y * (double)f.ph / f.crop.y + 0.5));
 		} else if (beside) {

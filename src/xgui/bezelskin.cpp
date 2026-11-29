@@ -34,6 +34,14 @@ QByteArray skinText(const QString& name) {
 	return QByteArray();
 }
 
+// the place in the list of the built-in skin of that name; none of that name: after them
+double builtinOrder(const QString& name) {
+	QFile file(xres_root(BEZEL_KIND) + "/" + name + ".json");
+	if (!file.open(QIODevice::ReadOnly)) return 1000;
+	const QJsonValue v = QJsonDocument::fromJson(file.readAll()).object().value(QLatin1String("order"));
+	return v.isDouble() ? v.toDouble() : 1000;
+}
+
 // "#rrggbb", or two of them in an array: the second is where the first runs to
 void colors(const QJsonValue& v, QColor* a, QColor* b) {
 	if (v.isArray()) {
@@ -107,7 +115,8 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	}
 	const QJsonObject o = doc.object();
 	title = o.value("title").toString(nam);
-	order = num(o, "order", order);
+	// (a file of the config's that says none, standing in for a built-in one, keeps that one's)
+	order = num(o, "order", builtinOrder(nam));
 	ring = held(num(o, "ring", ring), 0, 10);
 	const QJsonObject sl = o.value("slope").toObject();
 	QColor none;

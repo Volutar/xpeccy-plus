@@ -337,9 +337,14 @@ bool MainWin::seenTarget(const QSize& view) {
 	const bool ok = chain.softLevel(l, view, GL_RGBA8);
 	glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
 	glBindTexture(GL_TEXTURE_2D, 0);
-	if (!ok) xlog(XLG_GL, XLL_WARN, "side fill: the picture's framebuffer is incomplete");
-	seen.tex = ok ? l.tex : 0;
-	return ok;
+	if (!ok) {
+		// (its names go with it: nothing is kept that seen.tex does not tell of)
+		xlog(XLG_GL, XLL_WARN, "side fill: the picture's framebuffer is incomplete");
+		chain.softDrop(seen);
+		return false;
+	}
+	seen.tex = l.tex;
+	return true;
 }
 
 // The cabinet's skin read when the choice changes, and what it takes beside the picture

@@ -59,6 +59,8 @@ bool sfill_sharp();
 #define BEZEL_CORNER_DEF		12
 // what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
 void vid_set_bezel_margins(double left, double right, double top, double bottom);
+// a cabinet is in use: it has been given room (none for one that is named and not drawn)
+bool vid_bezel_room();
 
 // Where the frame goes inside the window, in window pixels. The picture is
 // always drawn at a whole multiple of the dot, so this is the window itself in
