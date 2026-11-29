@@ -83,10 +83,11 @@ the color on a carrier - and decoded as a set does: the color low-passed and com
 with what its delay line holds of the line before, the luma less a band around the
 carrier. So fine black and white
 patterns take on color and color edges crawl. Color carrier picks the encoder, for any
-machine alike: a 128K's is locked to its dots and its patterns stand (Phase picks one
-of the 8 ways it can lock at power-on, P1 - P8 as a phase test on a +2 numbers them, and
-Field order which frame starts the V switch; P1 and order 1 at first, the rainbow tests
-as photos of a +2 show them), a 48K's runs free and they move. Programs that
+machine alike: a 128K's is locked to its dots and its patterns stand, a 48K's runs free
+and they move. Phase picks one of the 8 ways a 128K's can lock at power-on, P1 - P8 as a
+phase test on a +2 numbers them, and Field order which frame starts the V switch - seen
+only on a picture that changes every frame; at P1 and order 1, the defaults, a snapshot
+of the rainbow tests shows them as photos of a +2 do. Programs that
 draw with the carrier are written for the 128K's. With Input at SECAM a line carries one
 color difference as the frequency of a carrier and the set reads that frequency alone
 (ITU-R BT.470's numbers): a pattern of a dot on, a dot off - 3.5 MHz, beside the
