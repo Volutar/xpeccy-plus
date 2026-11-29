@@ -1680,6 +1680,13 @@ Integer scaling, so every pixel is the same size</string>
                      </widget>
                     </item>
                     <item>
+                     <widget class="QCheckBox" name="cbFlatScreen">
+                      <property name="text">
+                       <string>Flat screen</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
                      <widget class="QCheckBox" name="cbFrameSkip">
                       <property name="toolTip">
                        <string>A computer too slow for the machine leaves a frame undrawn now and then, and the machine keeps its speed</string>
@@ -1696,13 +1703,6 @@ Integer scaling, so every pixel is the same size</string>
                       </property>
                       <property name="text">
                        <string>Grayscale</string>
-                      </property>
-                     </widget>
-                    </item>
-                    <item>
-                     <widget class="QCheckBox" name="cbFlatScreen">
-                      <property name="text">
-                       <string>Flat screen</string>
                       </property>
                      </widget>
                     </item>

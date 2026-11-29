@@ -1091,10 +1091,12 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	}
 	makeFillPopup();
 	makeBezelPopup();
-	// (the Picture group's rows stand in another order than the form lists them: Tab follows the rows)
+	// (the Picture group's rows stand in another order than the form lists them: Tab goes
+	// down the left column, then down the right one)
 	{
 		QWidget* const order[] = {ui.cbFit, ui.bszsld, ui.cbSideFill, ui.tbSideFill, ui.cbShader, ui.tbDisplay,
-			ui.cbBezel, ui.tbBezel, ui.cbPalPreset, ui.tbPalEdit, ui.tbPalRestore};
+			ui.cbBezel, ui.tbBezel, ui.cbPalPreset, ui.tbPalEdit, ui.tbPalRestore,
+			ui.cbScale, ui.cbFullscreen, ui.cbVSync, ui.cbFlatScreen, ui.cbFrameSkip, ui.grayscale};
 		for (size_t i = 1; i < sizeof(order) / sizeof(order[0]); i++)
 			QWidget::setTabOrder(order[i - 1], order[i]);
 	}
@@ -2000,7 +2002,19 @@ void SetupWin::fitWidths() {
 		// it comes in the gear's place: its room is the cell's at all times, so the page
 		// does not move when it comes
 		ui.gridLayout_2->setColumnMinimumWidth(2, btn->width());
-		ui.gridLayout_2->setRowMinimumHeight(4, hint.height());
+		// Picture's right column is a layout of its own: rows as high and as far apart as
+		// the grid's, so each stands by the row it belongs to (Flat screen by Display,
+		// Grayscale by Palette)
+		int high = hint.height();
+		for (QWidget* w : {(QWidget*)ui.cbFit, (QWidget*)ui.tbSideFill, (QWidget*)ui.cbScale})
+			high = qMax(high, w->sizeHint().height());
+		for (int row = 0; row < ui.gridLayout_2->rowCount(); row++)
+			ui.gridLayout_2->setRowMinimumHeight(row, high);
+		for (QWidget* w : {(QWidget*)ui.cbScale, (QWidget*)ui.cbFullscreen, (QWidget*)ui.cbVSync, (QWidget*)ui.cbFlatScreen,
+				(QWidget*)ui.cbFrameSkip, (QWidget*)ui.grayscale})
+			w->setFixedHeight(high);
+		int rows = ui.gridLayout_2->verticalSpacing();
+		ui.verticalLayout_23->setSpacing((rows < 0) ? ui.gridLayout_2->spacing() : rows);
 	}
 	// Style's icon in the check boxes' column: where their box is, Style where their names are
 	QStyleOptionButton opt;
