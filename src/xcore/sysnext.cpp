@@ -297,7 +297,7 @@ static QString sn_system_make(const snRelease& rel, QString* err) {
 		*err = QDir::toNativeSeparators(rel.local) + " is not a System/Next release";
 		bad = true;
 	} else if (!known && rel.checked() && ((sum = sn_tree_hash(root)) != rel.treeSha)) {
-		*err = QString("The files of %0 are not those of System/Next %1").arg(QDir::toNativeSeparators(rel.local), rel.release);
+		*err = QString("The files of %0 do not match System/Next %1").arg(QDir::toNativeSeparators(rel.local), rel.release);
 		bad = true;
 	} else if (!QDir().rename(root, dir)) {
 		*err = "Cannot write into " + QDir::toNativeSeparators(sn_system_root());
@@ -352,7 +352,7 @@ QString sn_system_dir(QString* err) {
 		err->clear();
 		return beside;
 	}
-	if (err->isEmpty()) *err = "There is no System/Next release here to start it from";
+	if (err->isEmpty()) *err = "No System/Next release is here to start it from";
 	return QString();
 }
 

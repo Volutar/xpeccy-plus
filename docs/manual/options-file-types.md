@@ -29,7 +29,7 @@ The **File types** group has a row per format:
 - **Format** - the kind of file.
 - **Needs** - what a machine must have to run it: **any machine**, **Beta Disk (TR-DOS)**,
   **+3 disk drive**, **TSConf**, **ZX Spectrum Next**, **read from the file** (a `.z80` names its
-  model, a `.sna` names only 48K or 128K), **exactly the one it was taken on** (SZX) or **exactly the one it was recorded
+  model, a `.sna` names only 48K or 128K), **the machine it was made on** (SZX) or **the machine it was recorded
   on** (RZX).
 - **Opened on** - **Auto**, **Ask**, **Keep current**, or one machine from the list.
 

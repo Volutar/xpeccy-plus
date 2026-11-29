@@ -137,7 +137,7 @@ int rzxr_stop(Computer* comp, bool finalize) {
 void rzxr_bookmark() {
 	if (!rzxr_on()) return;
 	rzx_rec_bookmark();
-	rr_say(conf.emu.pause ? " RZX bookmark when it runs on " : " RZX bookmark ");
+	rr_say(conf.emu.pause ? " RZX bookmark on resume " : " RZX bookmark ");
 }
 
 // what the recording holds so far, for the player to show

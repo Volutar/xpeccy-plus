@@ -83,7 +83,7 @@ cursor is dimmed.
 
 Enter in **Address** goes on to **Value**. Enter in **Value** pokes the byte, moves the
 address on by one and keeps the value ready to be typed over, so a run of bytes goes in one
-after another. **Poke** does the same as Enter.
+after another. **POKE** does the same as Enter.
 
 The address is the one the processor sees, with the memory paged in now. An address in ROM
 is refused.

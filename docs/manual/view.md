@@ -476,9 +476,9 @@ while they are pressed. It is marked **EXPERIMENTAL** in the menu.
   Kempston joystick with its fire buttons, the Kempston mouse with its buttons and wheel. A
   joystick or mouse the machine does not have is drawn faint.
 - **Source** - where the overlay takes the input from:
-  **Auto: replay reads, host otherwise** - what the program read while an RZX replay plays,
+  **Auto: replay or your keys** - what the program read while an RZX replay plays,
   and what you press the rest of the time; **What the program reads** - only the keys and
-  buttons a program has read; **What is pressed on the host** - everything you press, read or
+  buttons a program has read; **What you press** - everything you press, read or
   not.
 - **Position** - **Bottom left**, **Bottom**, **Bottom right** (the default), **Top left**,
   **Top** or **Top right**.

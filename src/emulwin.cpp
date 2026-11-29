@@ -1063,10 +1063,10 @@ void MainWin::slowHint() {
 	xlog(XLG_VIDEO, XLL_INFO, "slow: %.1f fps of %.1f, Frame skip offered", conf.vid.curfps, rate);
 	pause(true, PR_EXTRA);
 	QMessageBox box(QMessageBox::Information, "Frame skip",
-		QString("This computer cannot keep up with the machine: it runs at %0 frames a second "
-		"instead of %1.\n\n"
-		"Frame skip leaves a frame undrawn now and then, so the machine and its sound keep "
-		"their speed. It can be turned off in Options (Video).")
+		QString("This computer cannot keep up with the machine: it runs at %0 frames a second instead of "
+		"%1.\n\n"
+		"Frame skip leaves out a frame now and then, so the machine and its sound keep their "
+		"speed. You can turn it off in Options (Video).")
 		.arg(conf.vid.curfps, 0, 'f', 0).arg(rate, 0, 'f', 0), QMessageBox::NoButton, this);
 	QPushButton* on = box.addButton("Turn On", QMessageBox::AcceptRole);
 	QPushButton* later = box.addButton("Not Now", QMessageBox::RejectRole);
@@ -2541,9 +2541,9 @@ void MainWin::initIosdMenu(QMenu* mnu) {
 	add(mnu, "Mouse", &conf.iosd.mouse, -1);
 	mnu->addSeparator();
 	QMenu* src = mnu->addMenu("Source");
-	add(src, "Auto: replay reads, host otherwise", &conf.iosd.source, IOSD_SRC_AUTO);
+	add(src, "Auto: replay or your keys", &conf.iosd.source, IOSD_SRC_AUTO);
 	add(src, "What the program reads", &conf.iosd.source, IOSD_SRC_READS);
-	add(src, "What is pressed on the host", &conf.iosd.source, IOSD_SRC_HOST);
+	add(src, "What you press", &conf.iosd.source, IOSD_SRC_HOST);
 	QMenu* pos = mnu->addMenu("Position");
 	add(pos, "Bottom left", &conf.iosd.pos, IOSD_POS_BOTTOM_LEFT);
 	add(pos, "Bottom", &conf.iosd.pos, IOSD_POS_BOTTOM);
@@ -2621,7 +2621,7 @@ int MainWin::askRunKeep(const QString& path) {
 	box.addButton(QMessageBox::Cancel);
 	box.setDefaultButton(run);
 	QCheckBox* keep = new QCheckBox("Remember my choice");
-	keep->setToolTip("Options > File types can change it");
+	keep->setToolTip("Change it in Options > File types");
 	box.setCheckBox(keep);
 	box.exec();
 	int res = (box.clickedButton() == run) ? AR_RUN : (box.clickedButton() == mount) ? AR_MOUNT : -1;
@@ -5043,10 +5043,9 @@ bool MainWin::padGameEdited() {
 	if (c->gameEdit == GE_ASK) {
 		if (!c->gameChanged()) return true;	// a control set back after a cancel
 		QMessageBox box(QMessageBox::Question, "Gamepads",
-			QString("You changed player 1's bindings, the ones from %0.\nWhere should the change go?").arg(name),
+			QString("You changed player 1's bindings, taken from %0.\nWhere should the change be saved?").arg(name),
 			QMessageBox::NoButton, QApplication::activeWindow());
-		box.setInformativeText(QString("Game config: kept in %0.\n"
-			"User config: into your usual bindings.\n"
+		box.setInformativeText(QString("Game config: saved in %0.\nUser config: your usual bindings.\n"
 			"Temporary: until the next image.").arg(name));
 		QPushButton* btFile = box.addButton("Game config", QMessageBox::AcceptRole);
 		QPushButton* btAll = box.addButton("User config", QMessageBox::AcceptRole);
@@ -5400,10 +5399,10 @@ void MainWin::askStartMachine() {
 	fill_machine_list(mac);
 	setRFIndex(mac, QString::fromLocal8Bit(conf.macId.c_str()));
 	QComboBox* next = new QComboBox;
-	next->addItem("Start the last one chosen", MS_LAST);
+	next->addItem("Start last machine used", MS_LAST);
 	next->addItem("Ask again", MS_ASK);
 	next->addItem("Start this one", MS_THIS);
-	setRFIndex(next, conf.macStart);		// unset is the first, the last one chosen
+	setRFIndex(next, conf.macStart);		// unset is the first, the last machine used
 	next->setToolTip("Options > Application can change it");
 	QDialogButtonBox* bbox = new QDialogButtonBox;
 	bbox->addButton("Start", QDialogButtonBox::AcceptRole)->setIcon(QIcon(":/images/play-green.png"));

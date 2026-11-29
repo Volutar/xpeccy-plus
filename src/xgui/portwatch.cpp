@@ -21,7 +21,7 @@ xPortWatch::xPortWatch(QWidget* p) : QWidget(p) {
 	tbAdd->setToolTip("Watch one more port");
 	QToolButton* tbDel = new QToolButton(this);
 	tbDel->setIcon(QIcon(":/images/cancel.png"));
-	tbDel->setToolTip("Drop this port from the list");
+	tbDel->setToolTip("Take this port off the list");
 
 	QVBoxLayout* buts = new QVBoxLayout;
 	buts->addWidget(tbAdd);
@@ -48,9 +48,9 @@ void xPortWatch::addPort(QString port, bool on) {
 	QListWidgetItem* itm = new QListWidgetItem(port);
 	itm->setFlags(itm->flags() | Qt::ItemIsEditable | Qt::ItemIsUserCheckable);
 	itm->setCheckState(on ? Qt::Checked : Qt::Unchecked);
-	itm->setToolTip("The port in hex: four digits are the address as it is, two are\n"
-			"a byte port, matched on the low byte alone. An unticked port\n"
-			"keeps its place in the list and is not watched");
+	itm->setToolTip("The port in hex. Four digits: the full address.\n"
+			"Two digits: the low byte only. A port with its\n"
+			"box unchecked stays in the list but is not watched");
 	list->addItem(itm);
 }
 

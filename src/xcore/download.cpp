@@ -63,7 +63,7 @@ const dlApi& dl_api() {
 			&& dl_sym(lib, "curl_easy_strerror", &api.easy_strerror)
 			&& dl_sym(lib, "curl_version_info", &api.version_info);
 		if (!all) {
-			api.why = "The libcurl here lacks what downloading needs";
+			api.why = "This libcurl lacks features needed to download";
 			return;
 		}
 #else

@@ -147,6 +147,11 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
+- **Plainer wording**: tooltips, notes in Options and messages say in plain words what a
+  setting or a message is about, and take no more room than before. Renamed: Options >
+  Application, Last machine used; the input overlay's sources Auto: replay or your keys and
+  What you press; the Cheats window's POKE button.
+
 - **The side fill under a Display look is as bright as the picture**: Stretched Edges is
   drawn by the look itself at any Blur, so its scanlines and mask run on past the picture
   with no seam; Mirror and Letterbox take the picture as it is shown. With round corners

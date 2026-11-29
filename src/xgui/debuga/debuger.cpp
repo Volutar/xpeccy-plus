@@ -1372,10 +1372,8 @@ static QString dbg_int_now(Computer* comp, int im, int* adr, int* cell, bool* st
 		res.append("\n").append(line);
 	}
 	if (floating >= 0) {
-		res.append(QString("\n\n* The table at %0 is not one byte repeated\n"
-			"257 times. On a real machine a device can\n"
-			"put another byte than %1 on the bus, and\n"
-			"the CPU jumps elsewhere.").arg(dbg_word(floating & 0xff00), dbg_byte(floating & 0xff)));
+		res.append(QString("\n\n* The table at %0 is not the same byte\n257 times. On a real machine a device\n"
+			"may put a byte other than %1 on the\nbus, and the CPU then jumps elsewhere.").arg(dbg_word(floating & 0xff00), dbg_byte(floating & 0xff)));
 	}
 	return res;
 }

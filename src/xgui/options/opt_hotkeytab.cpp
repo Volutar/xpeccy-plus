@@ -226,7 +226,7 @@ xHotkeyTable::xHotkeyTable(QWidget* p):QTableView(p) {
 	filter->setPlaceholderText("Search an action or a key");
 	filter->setClearButtonEnabled(true);
 	reset = new QPushButton("Reset");
-	reset->setToolTip("Custom back to the preset it was made from");
+	reset->setToolTip("Reset Custom to the preset it came from");
 	findKey = new QPushButton("Find key...");
 	findKey->setToolTip("Press a key to see what it does");
 
@@ -291,7 +291,7 @@ void xHotkeyTable::presetChanged(int idx) {
 }
 
 void xHotkeyTable::resetCustom() {
-	if (QMessageBox::question(this, "Hotkeys", QString("Drop your own keys and go back to %0?")
+	if (QMessageBox::question(this, "Hotkeys", QString("Clear your own keys and go back to %0?")
 			.arg(presetTitles[work.base])) != QMessageBox::Yes) return;
 	work.over.clear();
 	updateControls();
@@ -398,7 +398,7 @@ bool xHotkeyTable::toCustom() {
 	if (work.preset == HKP_CUSTOM) return true;
 	if (!work.over.empty() && (work.base != work.preset)) {
 		int ans = QMessageBox::question(this, "Hotkeys",
-			QString("Your Custom keys are changed from %0.\nStart Custom over from %1? Your changes there are lost.")
+			QString("Your Custom keys were made from %0.\nStart Custom again from %1? Your changes will be lost.")
 			.arg(presetTitles[work.base]).arg(presetTitles[work.preset]));
 		if (ans != QMessageBox::Yes) return false;
 		work.over.clear();

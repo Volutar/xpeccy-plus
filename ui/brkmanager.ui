@@ -156,7 +156,7 @@
      <item>
       <widget class="QComboBox" name="brkSpan">
        <property name="toolTip">
-        <string>T from an opening point to the next closing one</string>
+        <string>T-states from opening point to next closing one</string>
        </property>
       </widget>
      </item>
@@ -201,7 +201,7 @@
      <item>
       <widget class="QCheckBox" name="brkOnChange">
        <property name="toolTip">
-        <string>Fire when it becomes true, not on every instruction while it is</string>
+        <string>Fires when the condition turns true, not while it stays true</string>
        </property>
        <property name="text">
         <string>On change</string>

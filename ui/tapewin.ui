@@ -27,7 +27,7 @@
          <item>
           <widget class="xPathBox" name="tpath">
            <property name="toolTip">
-            <string>The tape image in the machine, and the other sides beside it</string>
+            <string>The tape in the machine, and its other sides</string>
            </property>
           </widget>
          </item>
@@ -80,9 +80,9 @@
          <item>
           <widget class="QLabel" name="labSpeed">
            <property name="toolTip">
-            <string>How fast the tape signal is played, in per cent of normal.
-A few images made on machines with an unusual clock
-load only when it is nudged either way</string>
+            <string>Tape speed in percent of normal. Some tapes made
+on machines with an odd clock load only
+a little above or below 100</string>
            </property>
            <property name="text">
             <string>Playback speed</string>
@@ -92,9 +92,9 @@ load only when it is nudged either way</string>
          <item>
           <widget class="xSlider" name="sldSpeed">
            <property name="toolTip">
-            <string>How fast the tape signal is played, in per cent of normal.
-A few images made on machines with an unusual clock
-load only when it is nudged either way</string>
+            <string>Tape speed in percent of normal. Some tapes made
+on machines with an odd clock load only
+a little above or below 100</string>
            </property>
            <property name="minimum">
             <number>95</number>
@@ -180,9 +180,9 @@ stop it between blocks</string>
          <item>
           <widget class="QCheckBox" name="cbRewind">
            <property name="toolTip">
-            <string>At the end of the tape, Play or the next load starts it again;
-a load goes on to the next tape of a set.
-Off: the tape stops at the end</string>
+            <string>When the tape ends, Play or the next load starts
+it again, or it moves on to the next tape of a set.
+Off: the tape stays at the end</string>
            </property>
            <property name="text">
             <string>Rewind at end</string>
@@ -192,7 +192,7 @@ Off: the tape stops at the end</string>
          <item>
           <widget class="QCheckBox" name="cbFast">
            <property name="toolTip">
-            <string>Run at full speed, sound off and picture held, while a loader reads the tape</string>
+            <string>Loads at full speed, with the sound off and the picture paused</string>
            </property>
            <property name="text">
             <string>Fast loading</string>
@@ -343,7 +343,7 @@ Off: the tape stops at the end</string>
      <item row="1" column="0">
       <widget class="QProgressBar" name="tapeBar">
        <property name="toolTip">
-        <string>How far the tape stands into the block it is on</string>
+        <string>How far the tape is into the current block</string>
        </property>
        <property name="value">
         <number>0</number>
@@ -569,7 +569,7 @@ Off: the tape stops at the end</string>
         </size>
        </property>
        <property name="toolTip">
-        <string>Autoreverse: at its end a tape goes on to the next one of its set</string>
+        <string>Autoreverse: at its end, a tape goes on to the next of its set</string>
        </property>
        <property name="checkable">
         <bool>true</bool>

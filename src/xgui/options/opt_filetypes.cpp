@@ -56,7 +56,7 @@ void xFileTypesBox::fill() {
 		table->setItem(i, FTC_NEEDS, new QTableWidgetItem(fm_need_text(rows[i].need)));
 		QComboBox* box = new QComboBox;
 		bool any = (rows[i].need == FMN_ANY);
-		ft_add(box, "Auto", FM_AUTO, any ? "Back to your machine if a file switched" : "Switch only when needed, then back to yours");
+		ft_add(box, "Auto", FM_AUTO, any ? "Back to yours if a file switched it" : "Switches only if a file needs it, then back");
 		if (!any)
 			ft_add(box, "Ask", FM_ASK, "Ask which machine to run it on whenever there is a choice");
 		ft_add(box, "Keep current", FM_KEEP, "Never switch the machine");

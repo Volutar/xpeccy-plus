@@ -269,7 +269,7 @@ static void xe_primary(xeParser* prs) {
 			prs->ptr++;
 		}
 		if (x_digit(*prs->ptr, 16) >= 0) {	// 0FF and such: no bare hex any more
-			xe_fail(prs, "wrong digit for this base, hex needs #, $, 0x or h");
+			xe_fail(prs, "invalid digit for this base; hex needs #, $, 0x or h");
 			return;
 		}
 		xe_emit_num(prs, val, base);

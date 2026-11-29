@@ -618,7 +618,7 @@ bool xshd_parse(const QString& path, xShdPreset& out, QString* err) {
 					xShdTexture tx;
 					tx.line = n + 1;
 					if (textureLine(lin, tx)) out.textures << tx;
-					else note(n, "a texture line not understood");
+					else note(n, "an unreadable texture line");
 				} else {
 					headLine(lin, n, out, head);
 				}

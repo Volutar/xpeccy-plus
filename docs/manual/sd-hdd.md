@@ -86,7 +86,7 @@ mounted when you switch machines, and are opened again at the next start.
 **Open Folder...** in **Media > SD Card**, in a divMMC's card menus and in **Media > Drives**
 lets the machine use a folder of your computer as if it were a FAT32 card or disk. There is
 no image to make: copy programs into the folder and open it. The window that picks the
-folder is **Folder to serve as the card** or **Folder to serve as the disk**. How the disk is made and
+folder is **Folder to use as the card** or **Folder to use as the disk**. How the disk is made and
 written back is in [A folder as a disk](folder-as-disk.md) of Under the Hood.
 
 - The folder is read when it is opened, and again at **Machine > Reset > Hard Reset** and
@@ -171,7 +171,7 @@ stayed keep their place on the disk, so a file the machine has open, a disk imag
 mounted and the folder it is in read on as before.
 
 **Refresh** is refused, with a message, when what the machine wrote has not all reached the
-folder, when the folder no longer follows the machine, or when the changes do not fit on
+folder, when the folder is no longer written to, or when the changes do not fit on
 the disk; **Eject** and **Open Folder...** then read the folder anew. An image file has no
 **Refresh**. A changed `ZXLDR` boots only after a **Hard Reset**.
 

@@ -102,7 +102,7 @@ static QVariant tcmTips[TCC_COUNT] = {
 	"Stop the tape when it reaches this block",
 	"How long the block plays",
 	"Bytes in the block",
-	"The name in the header, or what kind of block it is",
+	"The name in the header, or the block type",
 	"What the header says about the file"
 };
 

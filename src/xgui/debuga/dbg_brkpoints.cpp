@@ -634,9 +634,8 @@ void xBrkManager::chaCond(QString str) {
 		if ((ui.brkType->itemData(ui.brkType->currentIndex()).toInt() == BRK_COND)
 			&& xexpr_uses_var(exp, XV_HITS)) {
 			ui.labCondErr->setStyleSheet("color:#c17d11");
-			res.append(QString(QChar(10)) + "HITS counts what this condition fired, so it can limit"
-				" (HITS <= 3) but not skip. To stop on the Nth hit of an"
-				" address, make it an address breakpoint with HITS > N-1");
+			res.append(QString(QChar(10)) + "HITS counts how often it fired, so it can limit (HITS <= 3) but not skip. To stop on the "
+				"Nth hit of an address, use an address breakpoint with HITS > N-1");
 		} else {
 			ui.labCondErr->setStyleSheet("");
 		}

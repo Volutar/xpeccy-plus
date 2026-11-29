@@ -128,7 +128,7 @@
      <item>
       <widget class="QToolButton" name="tbTarget">
        <property name="toolTip">
-        <string>To the drive, the track and the byte under the head</string>
+        <string>Go to the drive, track and byte under the head</string>
        </property>
        <property name="text">
         <string>...</string>

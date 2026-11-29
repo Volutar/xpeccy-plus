@@ -340,7 +340,7 @@ QMessageBox* snow_notice_box(QWidget* parent, const QUrl& more, std::function<vo
 	box->setEscapeButton(btGo);
 	// the notice only, not the snow: unticked by default
 	QCheckBox* quiet = new QCheckBox("Don't show this again", box);
-	quiet->setToolTip("Options > Appearance can turn it back on");
+	quiet->setToolTip("Turn it back on in Options > Appearance");
 	box->setQuiet(quiet, btOff);
 	QObject::connect(box, &QMessageBox::buttonClicked, box, [btOff, off](QAbstractButton* bt) {
 		if (bt == btOff) off();

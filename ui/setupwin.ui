@@ -380,9 +380,9 @@ switches to it when the settings are applied</string>
                   <item>
                    <widget class="xSlider" name="sldSpeed">
                     <property name="toolTip">
-                     <string>The CPU gets a multiplier, the frame rate
-stays where it was. Not saved. Past 14 MHz
-no real machine ran: timing is not guaranteed</string>
+                     <string>Speeds up the CPU; the frame rate stays
+the same. Not saved. Above 14 MHz timing
+may be off: no real machine ran that fast</string>
                     </property>
                     <property name="maximum">
                      <number>3</number>
@@ -493,7 +493,7 @@ no real machine ran: timing is not guaranteed</string>
                     <normaloff>:/images/refresh.png</normaloff>:/images/refresh.png</iconset>
                   </property>
                   <property name="toolTip">
-                   <string>Drop everything you changed on this machine and take it as it ships</string>
+                   <string>Undo your changes to this machine, back to its original settings</string>
                   </property>
                   <property name="text">
                    <string>Restore machine</string>
@@ -507,7 +507,7 @@ no real machine ran: timing is not guaranteed</string>
                     <normaloff>:/images/save-as.png</normaloff>:/images/save-as.png</iconset>
                   </property>
                   <property name="toolTip">
-                   <string>Keep this configuration as a machine of your own</string>
+                   <string>Save this configuration as a machine of your own</string>
                   </property>
                   <property name="text">
                    <string>Save machine...</string>
@@ -521,7 +521,7 @@ no real machine ran: timing is not guaranteed</string>
                     <normaloff>:/images/cancel.png</normaloff>:/images/cancel.png</iconset>
                   </property>
                   <property name="toolTip">
-                   <string>Drop a machine of your own</string>
+                   <string>Delete your own machine</string>
                   </property>
                   <property name="text">
                    <string>Delete this machine</string>
@@ -716,8 +716,8 @@ no real machine ran: timing is not guaranteed</string>
                <item row="0" column="1">
                 <widget class="QLabel" name="nam_cpufrq">
                  <property name="toolTip">
-                  <string>The crystal this board runs on. The dot clock comes
-off it as well, so changing it moves the frame rate too</string>
+                  <string>The board's crystal frequency. The video clock comes
+from it, so changing it also changes the frame rate</string>
                  </property>
                  <property name="text">
                   <string>Base clock</string>
@@ -738,8 +738,8 @@ off it as well, so changing it moves the frame rate too</string>
                   <bool>true</bool>
                  </property>
                  <property name="toolTip">
-                  <string>The crystal this board runs on. The dot clock comes
-off it as well, so changing it moves the frame rate too</string>
+                  <string>The board's crystal frequency. The video clock comes
+from it, so changing it also changes the frame rate</string>
                  </property>
                 </widget>
                  </item>
@@ -827,7 +827,7 @@ where in the frame the interrupt falls</string>
                  <item>
                   <widget class="QToolButton" name="layDel">
                    <property name="toolTip">
-                    <string>Delete this layout, or put a shipped one back</string>
+                    <string>Delete this layout, or reset a built-in one</string>
                    </property>
                    <property name="text">
                     <string>...</string>
@@ -856,10 +856,10 @@ where in the frame the interrupt falls</string>
                <item row="1" column="1">
                 <widget class="QLabel" name="nam_cbContPattern">
                  <property name="toolTip">
-                  <string>How long the ULA holds the CPU off the bus,
-and over which banks: the Ferranti ULA takes
-banks 1, 3, 5, 7, the Amstrad gate array
-banks 4, 5, 6, 7, and the clones take none</string>
+                  <string>How long the ULA delays the CPU, and in
+which banks: Ferranti ULA in 1, 3, 5, 7, the
+Amstrad gate array in 4, 5, 6, 7, the clones
+in none</string>
                  </property>
                  <property name="text">
                   <string>ULA pattern</string>
@@ -871,10 +871,10 @@ banks 4, 5, 6, 7, and the clones take none</string>
                  <item>
                   <widget class="QComboBox" name="cbContPattern">
                    <property name="toolTip">
-                    <string>How long the ULA holds the CPU off the bus,
-and over which banks: the Ferranti ULA takes
-banks 1, 3, 5, 7, the Amstrad gate array
-banks 4, 5, 6, 7, and the clones take none</string>
+                    <string>How long the ULA delays the CPU, and in
+which banks: Ferranti ULA in 1, 3, 5, 7, the
+Amstrad gate array in 4, 5, 6, 7, the clones
+in none</string>
                    </property>
                    <property name="minimumSize">
                     <size>
@@ -902,11 +902,11 @@ banks 4, 5, 6, 7, and the clones take none</string>
                <item row="2" column="1">
                 <widget class="QLabel" name="nam_cbFloatBus">
                  <property name="toolTip">
-                  <string>What a port nothing answers reads back: the byte
-the ULA is fetching for the screen, which is how
-a program can follow the beam. The clones have
-no such bus, only a port #FF that gives the
-attribute of the cell being shown.</string>
+                  <string>What a read of an unused port returns: the byte
+the ULA is fetching for the screen, so a program
+can follow the beam. Clones have no such bus,
+only a port #FF that returns the attribute of
+the cell being drawn</string>
                  </property>
                  <property name="text">
                   <string>Floating bus</string>
@@ -918,11 +918,11 @@ attribute of the cell being shown.</string>
                  <item>
                   <widget class="QComboBox" name="cbFloatBus">
                    <property name="toolTip">
-                    <string>What a port nothing answers reads back: the byte
-the ULA is fetching for the screen, which is how
-a program can follow the beam. The clones have
-no such bus, only a port #FF that gives the
-attribute of the cell being shown.</string>
+                    <string>What a read of an unused port returns: the byte
+the ULA is fetching for the screen, so a program
+can follow the beam. Clones have no such bus,
+only a port #FF that returns the attribute of
+the cell being drawn</string>
                    </property>
                    <property name="minimumSize">
                     <size>
@@ -1022,7 +1022,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>The ULA holds the CPU off the screen banks while it draws</string>
+                  <string>The CPU is slowed in shared memory while the ULA draws</string>
                  </property>
                 </widget>
                </item>
@@ -1048,7 +1048,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>It holds an in or out cycle the same way</string>
+                  <string>IN and OUT are slowed the same way</string>
                  </property>
                 </widget>
                </item>
@@ -1126,7 +1126,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>Rubbish when register I points at shared memory</string>
+                  <string>Snow when register I points at shared memory</string>
                  </property>
                 </widget>
                </item>
@@ -1152,7 +1152,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>This machine's RAM gives up under it: hangs or resets</string>
+                  <string>Under snow this machine may hang or reset</string>
                  </property>
                 </widget>
                </item>
@@ -1178,7 +1178,7 @@ none - nothing comes back (+2A, +3)</string>
                   </font>
                  </property>
                  <property name="text">
-                  <string>Bit 3 is heard with bit 4, a tenth as loud, as from a ULA</string>
+                  <string>MIC (bit 3) is heard 10x quieter than EAR, as on a ULA</string>
                  </property>
                 </widget>
                </item>
@@ -1388,7 +1388,7 @@ none - nothing comes back (+2A, +3)</string>
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>Fullscreen, a maximized or resized window: the picture's shape</string>
+                  <string>How the picture fits a fullscreen, maximized or resized window</string>
                  </property>
                 </widget>
                </item>
@@ -1414,7 +1414,7 @@ none - nothing comes back (+2A, +3)</string>
                   </size>
                  </property>
                  <property name="toolTip">
-                  <string>What fills the room beside a fitted picture</string>
+                  <string>What fills the space beside the picture</string>
                  </property>
                 </widget>
                </item>
@@ -1517,7 +1517,7 @@ none - nothing comes back (+2A, +3)</string>
                  <item>
                   <widget class="QToolButton" name="tbPalRestore">
                    <property name="toolTip">
-                    <string>Drop your changes and take the palette as it ships</string>
+                    <string>Undo your changes, back to the original palette</string>
                    </property>
                    <property name="text">
                     <string>...</string>
@@ -1672,7 +1672,7 @@ Integer scaling, so every pixel is the same size</string>
                     <item>
                      <widget class="QCheckBox" name="cbVSync">
                       <property name="toolTip">
-                       <string>No tearing; a machine near the screen's rate runs at it</string>
+                       <string>No tearing; a frame rate near the display's is set to it</string>
                       </property>
                       <property name="text">
                        <string>VSync</string>
@@ -1689,7 +1689,7 @@ Integer scaling, so every pixel is the same size</string>
                     <item>
                      <widget class="QCheckBox" name="cbFrameSkip">
                       <property name="toolTip">
-                       <string>A computer too slow for the machine leaves a frame undrawn now and then, and the machine keeps its speed</string>
+                       <string>If your computer is too slow, a frame is skipped now and then so the machine keeps its speed</string>
                       </property>
                       <property name="text">
                        <string>Frame skip</string>
@@ -1738,7 +1738,7 @@ Integer scaling, so every pixel is the same size</string>
                 <item row="0" column="0">
                  <widget class="QLabel" name="label_12">
                   <property name="toolTip">
-                   <string>How much of the frames before is left in the picture</string>
+                   <string>How much of past frames stays in the picture</string>
                   </property>
                   <property name="text">
                    <string>Intensity</string>
@@ -1760,7 +1760,7 @@ Integer scaling, so every pixel is the same size</string>
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>How much of the frames before is left in the picture</string>
+                   <string>How much of past frames stays in the picture</string>
                   </property>
                   <property name="maximum">
                    <number>50</number>
@@ -1809,8 +1809,8 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QLabel" name="antiflickerGammaLabel">
                     <property name="toolTip">
-                     <string>Gamma the frames are blended with. Typical: 1.8-2.4
-(2.2 is close to a CRT, 1.0 blends linearly)</string>
+                     <string>Gamma used to blend the frames. Typical: 1.8-2.4
+(2.2 is close to a CRT, 1.0 is a plain average)</string>
                     </property>
                     <property name="text">
                      <string>Gamma</string>
@@ -1820,8 +1820,8 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QDoubleSpinBox" name="sbNoflicGamma">
                     <property name="toolTip">
-                     <string>Gamma the frames are blended with. Typical: 1.8-2.4
-(2.2 is close to a CRT, 1.0 blends linearly)</string>
+                     <string>Gamma used to blend the frames. Typical: 1.8-2.4
+(2.2 is close to a CRT, 1.0 is a plain average)</string>
                     </property>
                     <property name="decimals">
                      <number>2</number>
@@ -1889,7 +1889,7 @@ Integer scaling, so every pixel is the same size</string>
                    <item>
                     <widget class="QCheckBox" name="cbNoflicAhead">
                      <property name="toolTip">
-                      <string>Adaptive modes: frames run ahead to catch a flicker as it starts</string>
+                      <string>Adaptive modes: run frames ahead to catch flicker as it begins</string>
                      </property>
                      <property name="text">
                       <string>Look ahead</string>
@@ -1937,7 +1937,7 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QComboBox" name="ssfbox">
                     <property name="toolTip">
-                     <string>File format screenshots are saved in</string>
+                     <string>The file format of screenshots</string>
                     </property>
                    </widget>
                   </item>
@@ -2013,7 +2013,7 @@ Integer scaling, so every pixel is the same size</string>
                   <item>
                    <widget class="QSpinBox" name="sintbox">
                     <property name="toolTip">
-                     <string>Frames between the screenshots of a combo</string>
+                     <string>Frames between the shots of one press</string>
                     </property>
                    </widget>
                   </item>
@@ -2207,8 +2207,8 @@ Less is more responsive; too little and the sound clicks</string>
                 <item>
                  <widget class="QCheckBox" name="chkSndLatAuto">
                   <property name="toolTip">
-                   <string>Find the latency by itself: raise it when the buffer runs
-thin, lower it again after a long clean spell</string>
+                   <string>Adjusts the latency itself: raises it when the buffer
+runs low, lowers it after a long time without clicks</string>
                   </property>
                   <property name="text">
                    <string>Auto adjust</string>
@@ -2489,7 +2489,7 @@ thin, lower it again after a long clean spell</string>
               <item row="1" column="1">
                <widget class="QComboBox" name="keyMapBox">
                 <property name="toolTip">
-                 <string>Which PC keys the machine's keys sit on</string>
+                 <string>Which PC key is each machine key</string>
                 </property>
                </widget>
               </item>
@@ -2545,15 +2545,15 @@ thin, lower it again after a long clean spell</string>
                </font>
               </property>
               <property name="text">
-               <string>The images in the drives are back on the next start</string>
+               <string>The tape and disks are put back on the next start</string>
               </property>
              </widget>
             </item>
             <item row="0" column="0">
              <widget class="QComboBox" name="cbAutorun">
               <property name="toolTip">
-               <string>Run resets the machine and starts a tape or a disk,
-the way a snapshot starts itself</string>
+               <string>Run resets the machine and starts the tape
+or disk, like a snapshot that starts on its own</string>
               </property>
              </widget>
             </item>
@@ -2589,7 +2589,7 @@ the way a snapshot starts itself</string>
                 <item row="0" column="0">
                  <widget class="QCheckBox" name="cbLowLat">
                   <property name="toolTip">
-                   <string>Each frame shown at once; off is smoother</string>
+                   <string>Shows each frame at once; off is smoother</string>
                   </property>
                   <property name="text">
                    <string/>
@@ -2609,7 +2609,7 @@ the way a snapshot starts itself</string>
                 <item row="0" column="1">
                  <widget class="QLabel" name="labLowLat">
                   <property name="toolTip">
-                   <string>Each frame shown at once; off is smoother</string>
+                   <string>Shows each frame at once; off is smoother</string>
                   </property>
                   <property name="text">
                    <string>Low latency</string>
@@ -2659,7 +2659,7 @@ the way a snapshot starts itself</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Frames to run ahead, keys respond sooner</string>
+                   <string>Frames to run ahead; keys respond sooner</string>
                   </property>
                  </widget>
                 </item>
@@ -2719,9 +2719,9 @@ the way a snapshot starts itself</string>
                   <item>
                    <widget class="QSpinBox" name="sbRewStep">
                     <property name="toolTip">
-                     <string>Frames of history per frame shown going back.
-A smaller step rewinds more smoothly,
-but keeps more snapshots in memory</string>
+                     <string>Frames skipped back per frame shown while
+rewinding. A smaller step rewinds more
+smoothly but keeps more snapshots in memory</string>
                     </property>
                     <property name="suffix">
                      <string> fr</string>
@@ -2737,9 +2737,9 @@ but keeps more snapshots in memory</string>
                   <item>
                    <widget class="QLabel" name="labRewStep">
                     <property name="toolTip">
-                     <string>Frames of history per frame shown going back.
-A smaller step rewinds more smoothly,
-but keeps more snapshots in memory</string>
+                     <string>Frames skipped back per frame shown while
+rewinding. A smaller step rewinds more
+smoothly but keeps more snapshots in memory</string>
                     </property>
                     <property name="text">
                      <string>Step</string>
@@ -2821,9 +2821,9 @@ change, and when Step or History is changed</string>
                   <item>
                    <widget class="QComboBox" name="cbSlowmoKey">
                     <property name="toolTip">
-                     <string>Toggle: a press of the key switches it on and off.
+                     <string>Toggle: each press switches it on or off.
 Hold: on while the key is held.
-Tap or hold: a tap switches it, a longer press holds it</string>
+Tap or hold: a tap switches it, a long press holds it</string>
                     </property>
                    </widget>
                   </item>
@@ -2866,9 +2866,9 @@ The sound plays sped up</string>
                   <item>
                    <widget class="QComboBox" name="cbFfwdKey">
                     <property name="toolTip">
-                     <string>Toggle: a press of the key switches it on and off.
+                     <string>Toggle: each press switches it on or off.
 Hold: on while the key is held.
-Tap or hold: a tap switches it, a longer press holds it</string>
+Tap or hold: a tap switches it, a long press holds it</string>
                     </property>
                    </widget>
                   </item>
@@ -2884,7 +2884,7 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                 <item row="3" column="1">
                  <widget class="QLabel" name="labFast">
                   <property name="toolTip">
-                   <string>Not Fast Forward, which keeps its speed and sound</string>
+                   <string>Unlike Fast Forward: no speed limit, no sound</string>
                   </property>
                   <property name="text">
                    <string>Fast Mode, no limit</string>
@@ -2902,9 +2902,9 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                   <item>
                    <widget class="QComboBox" name="cbFastKey">
                     <property name="toolTip">
-                     <string>Toggle: a press of the key switches it on and off.
+                     <string>Toggle: each press switches it on or off.
 Hold: on while the key is held.
-Tap or hold: a tap switches it, a longer press holds it</string>
+Tap or hold: a tap switches it, a long press holds it</string>
                     </property>
                    </widget>
                   </item>
@@ -2932,7 +2932,7 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                 <item row="4" column="0">
                  <widget class="QComboBox" name="cbFastFps">
                   <property name="toolTip">
-                   <string>Frames a second Fast Mode shows, fast loading too</string>
+                   <string>Frames per second in Fast Mode and fast loading</string>
                   </property>
                   <property name="editable">
                    <bool>true</bool>
@@ -3133,8 +3133,8 @@ Tap or hold: a tap switches it, a longer press holds it</string>
                        <string>Number tips</string>
                       </property>
                       <property name="toolTip">
-                       <string>A number's hex, decimal and binary
-under the mouse: the listing and the dumps</string>
+                       <string>Hex, decimal and binary of the number
+under the mouse, in the listing and dumps</string>
                       </property>
                      </widget>
                     </item>
@@ -3146,7 +3146,7 @@ under the mouse: the listing and the dumps</string>
                      <string>Number format</string>
                     </property>
                     <property name="toolTip">
-                     <string>How the debugger writes addresses and values.
+                     <string>How addresses and values are shown.
 HEX/DEC on the listing's bar switches it</string>
                     </property>
                     <property name="indent">
@@ -3157,7 +3157,7 @@ HEX/DEC on the listing's bar switches it</string>
                   <item row="2" column="3">
                    <widget class="QComboBox" name="cbDbgNumbers">
                     <property name="toolTip">
-                     <string>How the debugger writes addresses and values.
+                     <string>How addresses and values are shown.
 HEX/DEC on the listing's bar switches it</string>
                     </property>
                    </widget>
@@ -3168,8 +3168,8 @@ HEX/DEC on the listing's bar switches it</string>
                      <string>Stack offset</string>
                     </property>
                     <property name="toolTip">
-                     <string>Offset the stack panel starts at.
-It goes on until the panel runs out of height</string>
+                     <string>The offset the stack panel starts at.
+It shows as many entries as fit</string>
                     </property>
                     <property name="indent">
                      <number>12</number>
@@ -3179,8 +3179,8 @@ It goes on until the panel runs out of height</string>
                   <item row="3" column="3">
                    <widget class="QSpinBox" name="sbDbgStackOfs">
                     <property name="toolTip">
-                     <string>Offset the stack panel starts at.
-It goes on until the panel runs out of height</string>
+                     <string>The offset the stack panel starts at.
+It shows as many entries as fit</string>
                     </property>
                     <property name="minimum">
                      <number>-16</number>
@@ -3219,8 +3219,8 @@ It goes on until the panel runs out of height</string>
                        <string>Memmap</string>
                       </property>
                       <property name="toolTip">
-                       <string>Memory pages.
-The panel is dragged by that title, so the block stays</string>
+                       <string>Memory pages. Always shown: the panel
+is moved by dragging this block's title</string>
                       </property>
                      </widget>
                     </item>
@@ -3569,7 +3569,7 @@ and the ones it skips</string>
                     </property>
                     <property name="toolTip">
                      <string>Constants in the listing.
-Right click: back to the style color</string>
+Right-click: reset to the style color</string>
                     </property>
                     <property name="text">
                      <string/>
@@ -3660,7 +3660,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Names the variables of BASIC and TR-DOS in operands: LD HL,(CH_ADD)</string>
+                   <string>BASIC and TR-DOS variable names in operands: LD HL,(CH_ADD)</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3682,7 +3682,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Save session names the machine; Load session switches to it</string>
+                   <string>Save session keeps the machine; Load session switches to it</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3704,7 +3704,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Save session names the tape and disks in; Load session puts them in</string>
+                   <string>Save session records the tape and disks; Load session puts them in</string>
                   </property>
                   <property name="wordWrap">
                    <bool>true</bool>
@@ -3865,7 +3865,7 @@ Right click: back to the style color</string>
            </font>
           </property>
           <property name="text">
-           <string>Hides the mouse pointer after 2s still over the picture</string>
+           <string>Hides the pointer once it rests 2 s on the picture</string>
           </property>
          </widget>
         </item>
@@ -3963,7 +3963,7 @@ Right click: back to the style color</string>
             <normaloff>:/images/lamp.png</normaloff>:/images/lamp.png</iconset>
           </property>
           <property name="toolTip">
-           <string>Signs and messages over the picture</string>
+           <string>Icons and messages over the picture</string>
           </property>
           <property name="text">
            <string>Configure indicators</string>
@@ -4039,7 +4039,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Rows of keys the program is reading (ZX only)</string>
+                   <string>Key rows the program is reading (ZX only)</string>
                   </property>
                  </widget>
                 </item>
@@ -4273,7 +4273,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>T-states to the HALT and in the frame (bottom right)</string>
+                   <string>T-states until the HALT and per frame (bottom right)</string>
                   </property>
                  </widget>
                 </item>
@@ -4312,7 +4312,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Shown while the CPU is off its base clock (bottom right)</string>
+                   <string>Shown while the CPU clock is changed (bottom right)</string>
                   </property>
                  </widget>
                 </item>
@@ -4429,7 +4429,7 @@ Right click: back to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Signs and messages fade away instead of vanishing</string>
+                   <string>Icons and messages fade out instead of vanishing</string>
                   </property>
                  </widget>
                 </item>
@@ -4682,7 +4682,7 @@ from this computer only</string>
                        <normaloff>:/images/fileopen.png</normaloff>:/images/fileopen.png</iconset>
                      </property>
                      <property name="toolTip">
-                      <string>Take the settings out of a file written by Export</string>
+                      <string>Load the settings from a file made by Export</string>
                      </property>
                      <property name="text">
                       <string>Import settings...</string>
@@ -4696,7 +4696,7 @@ from this computer only</string>
                        <normaloff>:/images/refresh.png</normaloff>:/images/refresh.png</iconset>
                      </property>
                      <property name="toolTip">
-                      <string>Back to the settings the emulator ships with. Your own machines are left alone</string>
+                      <string>Reset to the emulator's default settings. Your own machines are kept</string>
                      </property>
                      <property name="text">
                       <string>Reset to defaults</string>
@@ -4766,8 +4766,8 @@ from this computer only</string>
                   <item>
                    <widget class="QLabel" name="labLogLevel">
                     <property name="toolTip">
-                     <string>How much is written. Single groups can be moved apart
-from the rest with --log-groups, or the groups line
+                     <string>How much is written. Single groups can have their
+own level with --log-groups or the groups line
 in config.conf</string>
                     </property>
                     <property name="text">
@@ -4778,8 +4778,8 @@ in config.conf</string>
                   <item>
                    <widget class="QComboBox" name="cbxLogLevel">
                     <property name="toolTip">
-                     <string>How much is written. Single groups can be moved apart
-from the rest with --log-groups, or the groups line
+                     <string>How much is written. Single groups can have their
+own level with --log-groups or the groups line
 in config.conf</string>
                     </property>
                     <property name="minimumSize">
@@ -4807,7 +4807,7 @@ in config.conf</string>
                      <string>Folder the log files go to</string>
                     </property>
                     <property name="placeholderText">
-                     <string>beside the binary</string>
+                     <string>beside Xpeccy+</string>
                     </property>
                    </widget>
                   </item>

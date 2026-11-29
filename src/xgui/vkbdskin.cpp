@@ -497,7 +497,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				QJsonArray ra = rv.isArray() ? rv.toArray() : QJsonArray({rv});
 				foreach(QJsonValue r, ra) {
 					unsigned char c = robikKeyNamed(r.toString());
-					if (!c) return fail(QString("no key of the Robik's own is called \"%0\"").arg(r.toString()));
+					if (!c) return fail(QString("the Robik has no key called \"%0\"").arg(r.toString()));
 					key.robik.append((char)c);
 				}
 			}
@@ -519,14 +519,14 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 			}
 			if (ko.contains("lamp")) {
 				key.lamp = color(ko.value("lamp").toString());
-				if (!key.lamp.isValid()) return fail(QString("the lamp's color is not one: %0").arg(ko.value("lamp").toString()));
+				if (!key.lamp.isValid()) return fail(QString("the lamp's color is wrong: %0").arg(ko.value("lamp").toString()));
 				key.hasZx = true;
 			}
 			// a polygon of right angles instead of the box; the box is its bounds
 			if (ko.contains("outline")) {
 				key.outline = cleanPoly(points(ko.value("outline")));
 				if (!isRectilinear(key.outline))
-					return fail("its outline is not a polygon of right angles");
+					return fail("the outline must have right angles only");
 				QRectF br = QPolygonF(key.outline).boundingRect();
 				key.x = br.x();
 				key.y = br.y();
@@ -560,7 +560,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				if (po.contains("outline")) {
 					part.outline = cleanPoly(points(po.value("outline")));
 					if (!isRectilinear(part.outline))
-						return fail(pw + "its outline is not a polygon of right angles");
+						return fail(pw + "the outline must have right angles only");
 					QRectF br = QPolygonF(part.outline).boundingRect();
 					part.x = br.x();
 					part.y = br.y();
@@ -759,7 +759,7 @@ bool VkSkin::readCap(const QJsonObject& o, Key& key, QString& why) const {
 			for (int i = 0; i < 4; i++)
 				key.corner[i] = ca.at(i).toDouble();
 		} else {
-			why = "its corner is a number or four of them";
+			why = "the corner takes one number or four";
 			return false;
 		}
 		key.hasCorner = true;

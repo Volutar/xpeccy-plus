@@ -838,7 +838,7 @@ void MainWin::makeBoardActs() {
 		conf.snd.all.board = act->data().toInt();
 		int own = xm_snd_drop_running(SND_GRP_BOARD);
 		setMessage((own == SND_GLOBAL) ? QString(" board filter: %0 ").arg(act->text())
-			: QString(" board filter: %0; own %1 dropped ").arg(act->text(), board_type_name(own)));
+			: QString(" board filter: %0; own %1 cleared ").arg(act->text(), board_type_name(own)));
 		saveConfig();
 	});
 	// and the Sound page's Low cut and High cut, switches of their own
@@ -1107,7 +1107,7 @@ void MainWin::updateStatus() {
 			if (!prog.isEmpty()) {
 				QString user = QString::fromLocal8Bit(xm_next_card_kept().c_str());
 				tip = QString("SD card\nCard for %0: %1").arg(prog, (sdc->vfat && !sdc->vfat->home)
-					? QString("System/Next, what is written kept in memory") : QString("System/Next and the program's folder"));
+					? QString("System/Next; writes are kept in memory") : QString("System/Next and the program's folder"));
 				if (!user.isEmpty()) tip += QString("\nyours, %0, is back on Eject").arg(QFileInfo(user).fileName());
 			}
 			if (sdc->image && sdc_protected(sdc)) tip += "\nwrite protected";
@@ -1161,7 +1161,7 @@ void MainWin::updateStatus() {
 	if (mouse) {
 		QStringList grab;
 		// a grabbed pointer never gets here: it is free over the bar only while paused
-		if (grabMice) grab << (mouseHeld() ? "Grabbed" : "Grabbed, free while paused");
+		if (grabMice) grab << (mouseHeld() ? "Grabbed" : "Grabbed, freed on pause");
 		tell(sbMouseIcon, "Kempston mouse", mouseRead, grab);
 	}
 	sbInputBox->setVisible(joy || mouse);
