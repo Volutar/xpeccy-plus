@@ -146,11 +146,8 @@ before that point is upstream's history and is not repeated here.
   the paused machine on any machine, with its border and FLASH, until a key or a click. The
   machine goes on as it was.
 
-- **A double click on the picture toggles fullscreen**, unless the mouse is the machine's. In
-  Options > Hotkeys the new Mouse column gives any action a double click, a middle click or
-  the wheel, or a left or right click with Ctrl, Alt or Shift; there Grab Mouse has the middle
-  click, Volume Up and Down Alt+Wheel, Dot Address Alt+Left Click. A middle button given to
-  nothing is the Kempston mouse's middle button. *(requested by Volutar)*
+- **A double click on the picture toggles fullscreen**; Options > Hotkeys has a Mouse column
+  for clicks and the wheel. *(requested by Volutar)*
 
 ### Changed
 
