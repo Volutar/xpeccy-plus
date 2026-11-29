@@ -1080,6 +1080,74 @@ void center_over(QWidget* dlg, QWidget* win) {
 	dlg->move(at + (dlg->pos() - fr.topLeft()));
 }
 
+// The frame round a window's inside: its own once it has been shown, else
+// home's, else a guess - a title bar, no sides
+static QMargins frame_margins(QWidget* w, QWidget* home) {
+	for (QWidget* x : {w, home}) {
+		if (!x || !x->windowHandle() || !x->isVisible()) continue;
+		QRect fg = x->frameGeometry();
+		QRect g = x->geometry();
+		if (fg != g) return QMargins(g.left() - fg.left(), g.top() - fg.top(), fg.right() - g.right(), fg.bottom() - g.bottom());
+	}
+	return QMargins(0, 30, 0, 0);
+}
+
+// Enough of the title bar to drag it by, the buttons' end left out: 100 px of
+// it on one screen, at least half its height.
+static bool title_on_screen(const QRect& frame, int title) {
+	const int buttons = 150;
+#if defined(__APPLE__)
+	QRect strip(frame.left() + buttons, frame.top(), frame.width() - buttons, title);
+#else
+	QRect strip(frame.left(), frame.top(), frame.width() - buttons, title);
+#endif
+	if (strip.width() <= 0) strip = QRect(frame.left(), frame.top(), frame.width(), title);
+	const int need = std::min(100, strip.width());
+	for (QScreen* scr : QGuiApplication::screens()) {
+		QRect in = strip & scr->availableGeometry();
+		if ((in.width() >= need) && (in.height() * 2 >= title)) return true;
+	}
+	return false;
+}
+
+bool place_window(QWidget* w, const QRect& saved, int flags, QWidget* home) {
+	if (!home && w->parentWidget()) home = w->parentWidget()->window();
+	const QMargins m = frame_margins(w, home);
+	const QSize deco(m.left() + m.right(), m.top() + m.bottom());
+	const QPoint corner = (flags & PW_CLIENT) ? saved.topLeft() - QPoint(m.left(), m.top()) : saved.topLeft();
+	QRect frame(corner, saved.size() + deco);
+	const bool kept = !(flags & PW_NOPLACE) && title_on_screen(frame, std::max(m.top(), 8));
+	if (kept) {
+		if (flags & PW_CLIENT) {
+			w->setGeometry(saved);
+		} else {
+			w->move(saved.topLeft());
+			if (!(flags & PW_KEEPSIZE)) w->resize(saved.size());
+		}
+		return true;
+	}
+	// home's screen, or the one under home's middle; for the window itself, its own
+	QScreen* scr = nullptr;
+	if (home) {
+		scr = QGuiApplication::screenAt(home->frameGeometry().center());
+		if (!scr) scr = home->screen();
+	}
+	if (!scr) scr = QGuiApplication::primaryScreen();
+	if (!scr) return false;
+	const QRect avail = scr->availableGeometry();
+	QSize size = saved.size();
+	if (!(flags & PW_KEEPSIZE)) size = size.boundedTo(avail.size() - deco);
+	frame.setSize(size + deco);
+	const QPoint mid = (home && (home != w) && scr->geometry().contains(home->frameGeometry().center()))
+			? home->frameGeometry().center() : avail.center();
+	frame.moveCenter(mid);
+	frame.moveLeft(qBound(avail.left(), frame.left(), std::max(avail.left(), avail.right() + 1 - frame.width())));
+	frame.moveTop(qBound(avail.top(), frame.top(), std::max(avail.top(), avail.bottom() + 1 - frame.height())));
+	w->move(frame.topLeft());
+	if (!(flags & PW_KEEPSIZE)) w->resize(size);
+	return false;
+}
+
 // the first time only: after that the window stays where the user put it
 void center_once(QWidget* dlg) {
 	if (!dlg || dlg->property("xCentered").toBool() || !dlg->parentWidget()) return;

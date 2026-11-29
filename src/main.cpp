@@ -860,8 +860,7 @@ int main(int ac,char** av) {
 	dbgw.setFont(conf.dbg.font);
 //	mwin.loadShader();
 	mwin.fillUserMenu();
-	if ((conf.xpos >= 0) && (conf.ypos >= 0))
-		mframe.move(conf.xpos, conf.ypos);
+	mwin.placeSaved();
 
 	app.connect(&ethread, SIGNAL(s_close()), &mframe, SLOT(close()));
 
@@ -1292,8 +1291,7 @@ int main(int ac,char** av) {
 	if (!app.pendingFile.isEmpty()) given = true;
 	open_pending(app, mwin);
 
-	dbgw.move(conf.dbg.pos);
-	dbgw.resize(conf.dbg.siz);
+	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), 0);
 	if (!hlp) dezog_apply();
 #ifdef __APPLE__
 	if (!style) {

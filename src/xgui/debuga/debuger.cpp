@@ -344,7 +344,7 @@ void DebugWin::start() {
 	labels_rom_check(comp);		// a snapshot an RZX played brought a ROM of its own
 	emu_unlock();
 
-	this->move(conf.dbg.pos);
+	place_window(this, QRect(conf.dbg.pos, size()), 0);
 	comp->vid->debug = 1;
 	comp->flgDBG = 1;
 	comp->flgBRK = 0;

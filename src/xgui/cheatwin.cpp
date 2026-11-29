@@ -380,8 +380,8 @@ void xCheatWin::upd() {
 }
 
 void xCheatWin::showWindow() {
-	if ((conf.dbg.cheatpos.x() >= 0) && (conf.dbg.cheatpos.y() >= 0)) {
-		setGeometry(QRect(conf.dbg.cheatpos, conf.dbg.cheatsiz));
+	if (conf.dbg.cheatpos != QPoint(-1, -1)) {
+		place_window(this, QRect(conf.dbg.cheatpos, conf.dbg.cheatsiz), PW_CLIENT);
 	} else {
 		resize(conf.dbg.cheatsiz);
 		center_over(this, parentWidget());

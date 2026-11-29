@@ -42,8 +42,8 @@ void xScrWin::setDetached(bool on) {
 		// are the same rectangle - the one inside the frame - so a window saved
 		// and restored lands where it was, where move() would walk it down the
 		// screen by the height of its own title bar every time.
-		if ((conf.dbg.scrpos.x() >= 0) && (conf.dbg.scrpos.y() >= 0)) {
-			setGeometry(QRect(conf.dbg.scrpos, conf.dbg.scrsiz));
+		if (conf.dbg.scrpos != QPoint(-1, -1)) {
+			place_window(this, QRect(conf.dbg.scrpos, conf.dbg.scrsiz), PW_CLIENT);
 		} else {
 			resize(conf.dbg.scrsiz);
 		}
