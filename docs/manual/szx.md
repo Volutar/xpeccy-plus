@@ -3,20 +3,21 @@
 ```{index} SZX; format, snapshot; SZX format
 ```
 
-How Xpeccy+ reads and writes zx-state (`.szx`) files: what it takes from each standard block,
-what it adds, and where. The format is Spectaculator's, version 1.5, maintained by Jonathan
-Needle ([the specification](http://www.spectaculator.com/redirect.php?id=szx)); this page only
-covers what the spec leaves open and what Xpeccy+ keeps beyond it. How to save and open a
-snapshot is in [Snapshots](files.md#snapshots). The code is `src/libxpeccy/filetypes/szx.c`
-(the standard blocks) and `szx_ext.c` (our own data); where this page and the code disagree,
-the code is right.
+This page describes how Xpeccy+ reads and writes zx-state (`.szx`) files: what it takes from
+each standard block, what it adds, and where. The format comes from Spectaculator. It is at
+version 1.5 and is maintained by Jonathan Needle
+([the specification](http://www.spectaculator.com/redirect.php?id=szx)). This page covers
+only what the spec leaves open and what Xpeccy+ keeps beyond it. To learn how to save and
+open a snapshot, see [Snapshots](files.md#snapshots). The code is in
+`src/libxpeccy/filetypes/szx.c` (the standard blocks) and `szx_ext.c` (our own data). Where
+this page and the code disagree, the code is right.
 
-The page is written for the authors of other programs. The format has no version newer
-than 1.5, and machines it never named - TSConf, TurboSound FM, the ZX Spectrum
-Next - are now common. If each program keeps them its own way, a snapshot can only be opened
-where it was made. So everything Xpeccy+ writes is described here, field by field: another
-program can read our files and write files we read, and for TSConf and TurboSound FM the last
-section proposes blocks to share instead of each program inventing its own.
+This page is for the authors of other programs. The format has no version newer than 1.5,
+and machines it never named - TSConf, TurboSound FM, the ZX Spectrum Next - are now common.
+If each program keeps them its own way, a snapshot can be opened only in the program that
+made it. So this page describes everything Xpeccy+ writes, field by field, and another
+program can read our files and write files we read. For TSConf and TurboSound FM, the last
+section proposes blocks to share, so that each program does not have to invent its own.
 
 ## Two kinds of file
 
@@ -28,19 +29,21 @@ section proposes blocks to share instead of each program inventing its own.
 - **A machine it cannot name** - ZX Evolution (BaseConf, TSConf), ATM Turbo 2+, Profi,
   Phoenix, ALF - is written with machine id `0x80`. The standard blocks are still there (CPU,
   memory, AY, disks, tape), but only Xpeccy+ knows which machine to build for it, so other
-  readers refuse the file. Ids 0..16 are the spec's; `0x80` was picked well clear of them.
+  readers refuse the file. Ids 0..16 belong to the spec, and `0x80` was picked well clear of
+  them.
 
-Both are loaded on the model they name. A Pentagon file opened while a 128K is running
-switches the machine to a Pentagon first, since the frame position in the file means nothing on
-a machine with another frame. Only a machine of the user's own (one saved under its own id)
-on the same core is left as it is. Settings the file records and the machine does not match -
-ULA timings, board issue, ULA+, an AY, a Beta 128, a Covox, a device not emulated - are not
-changed: the user is told and the load goes on. A joystick, a mouse and a General Sound are only
-logged, as writers record whatever they were set to, used or not.
+Both kinds of file are loaded on the model they name. If you open a Pentagon file while a
+128K is running, the machine first switches to a Pentagon, because the frame position in the
+file means nothing on a machine with another frame. Only the user's own machine (one saved
+under its own id) on the same core is left as it is. If the file records settings that the
+machine does not match - ULA timings, board issue, ULA+, an AY, a Beta 128, a Covox, a
+device not emulated - they are not changed. The user is told, and the load goes on. A
+joystick, a mouse and a General Sound are only logged, because writers record whatever they
+were set to, used or not.
 
 ## Standard blocks
 
-Read means what Xpeccy+ takes from a block; written means what it puts in one.
+In the table, Read is what Xpeccy+ takes from a block, and Written is what it puts in one.
 
 | Block | Read | Written |
 |---|---|---|
@@ -64,56 +67,58 @@ Read means what Xpeccy+ takes from a block; written means what it puts in one.
 
 What the spec leaves open, and how it is read here:
 
-- **`Z80R.dwCyclesStart`** is where the machine stands in its frame, in T from the start of the
-  frame interrupt; the raster, the contention phase and the floating bus are put there. A
-  `.z80` or `.sna` cannot say this, which is why SZX is the default format. The T is the
-  CPU's at the speed it runs when the snapshot is taken, turbo included. Our own `RAY `
-  record (below) carries the exact dot as well.
+- **`Z80R.dwCyclesStart`** is the machine's position in its frame, in T from the start of
+  the frame interrupt. The raster, the contention phase and the floating bus are set to that
+  position. A `.z80` or `.sna` cannot store this, which is why SZX is the default format. T
+  is counted at the speed the CPU runs when the snapshot is taken, turbo included. Our own
+  `RAY ` record (below) carries the exact dot as well.
 - **`Z80R.chHoldIntReqCycles`** is what is left of the INT pulse, in T. A pulse not yet taken
   can still be taken after the load.
 - **`Z80R.chFlags`**: `SUPPRESS_INTS` is "the last instruction was EI", `HALTED` the HALT
   state, `FSET` "the last instruction changed the flags" (for SCF/CCF's undocumented bits).
   `SUPPRESS_INTS` and `HALTED` exclude each other.
 - **IFF1 and IFF2**: inside an NMI handler IFF1 is 0 and IFF2 1, and the RETN at its end
-  enables interrupts with no EI. A reader that gates INT on IFF1 alone handles this anyway;
-  one that keeps a separate "EI was last" flag has to set it from IFF1 *or* IFF2.
+  enables interrupts with no EI. A reader that gates INT on IFF1 alone handles this anyway.
+  A reader that keeps a separate "EI was last" flag has to set it from IFF1 *or* IFF2.
 - **`Z80R.wMemPtr`** is the Z80's internal WZ register; it decides bits 3 and 5 of the flags
   after `BIT n,(HL)`.
 - **`AY.chCurrentRegister`** is the byte last written to `FFFD`, all eight bits. An AY or YM
-  only answers when the upper four bits are 0000: any other number deselects it until the next
-  one, so writes go nowhere and a read sees the floating bus. A reader should keep the byte, not
-  mask it to four bits.
-- **`B128`**: the system register (`FF`) is set, not written. Written, its MR bit going high
-  would start the RESTORE a real WD1793 runs coming out of reset, which the machine saved had
-  finished long ago. The `CONNECTED` flag is not looked at on reading, as some writers leave it
-  clear on a Pentagon.
+  answers only when the upper four bits are 0000. Any other number deselects the chip until
+  the next number is written, so writes go nowhere and a read sees the floating bus. A
+  reader should keep the byte, not mask it to four bits.
+- **`B128`**: the system register (`FF`) is set, not written. If it were written, its MR bit
+  going high would start the RESTORE that a real WD1793 runs when it comes out of reset, and
+  the saved machine had finished that long ago. The `CONNECTED` flag is ignored on reading,
+  because some writers leave it clear on a Pentagon.
 - **`RAMP` on a Pentagon 512/1024** numbers pages 0..31 and 0..63 the way `7FFD` and `EFF7`
   page them.
 - **Links** in `TAPE`, `BDSK` and `DSK` are written as full paths in the host's own form. On
-  reading, a link that does not resolve is looked for beside the snapshot by its file name, and
-  an image already in the drive is left there, so a disk written to since is not lost.
+  reading, if a link does not resolve, the image is looked for beside the snapshot by its
+  file name. An image already in the drive is left there, so a disk written to since then is
+  not lost.
 - **An embedded `DSK`**: the spec names `ZXSTDSKF_EMBEDDED` and `ZXSTDSKF_COMPRESSED` but
   marks them not implemented, and says only that `chData` is a file name. Xpeccy+ reads them
-  the way `TAPE` has it: with `EMBEDDED` set, `chData` is the `.dsk` file's own bytes and
-  `dwUncompressedSize` its length; with `COMPRESSED` too, the bytes are a zlib stream that
-  unpacks to that length. It writes an extended `.dsk` (`EXTENDED CPC DSK File`), packed when
-  that gains anything.
+  the way `TAPE` uses them. With `EMBEDDED` set, `chData` is the `.dsk` file's own bytes and
+  `dwUncompressedSize` its length. With `COMPRESSED` set too, the bytes are a zlib stream
+  that unpacks to that length. Xpeccy+ writes an extended `.dsk` (`EXTENDED CPC DSK File`),
+  packed if that makes it smaller.
 - **An embedded `BDSK`** is read as the type its `chDiskType` names - TRD, SCL, FDI or UDI - and
   written as a UDI, whatever file the disk came from: a UDI keeps the whole track, sector
   layout and protection included.
 - **Carried media**: an image written into the file (the tape as its file is, a Beta disk as
-  a UDI, a +3 disk as a `.dsk`) still goes back in under its old name, from our `LINK`
-  record. A disk that was unsaved when the file was written, or whose file is gone, comes
-  back unsaved, so the program asks to save it.
-- **Empty drives**: a drive with no `BDSK` or `DSK` block, or no `TAPE` block, keeps what
-  is in it on loading: the file says nothing about it. The user can keep the file's media
-  out altogether (**Load media** on the Saves page); a quick load always puts them in.
+  a UDI, a +3 disk as a `.dsk`) still goes back in under its old name, which our `LINK`
+  record keeps. A disk that was unsaved when the file was written, or whose file is gone,
+  comes back unsaved, so the program asks you to save it.
+- **Empty drives**: if the file has no `BDSK` or `DSK` block for a drive, or no `TAPE`
+  block, the drive or the tape keeps what is in it on loading, because the file says nothing
+  about it. The user can keep the file's media out altogether (**Load media** on the Saves
+  page), but a quick load always puts them in.
 
 ## Our data: the creator block's `chData`
 
 Some readers report every block they do not know to the user as an error, even though the
-load succeeds. So Xpeccy+ adds no blocks of its own: its data goes in `CRTR.chData`, which the
-spec gives to "the program that created the file" and every reader skips.
+load succeeds. So Xpeccy+ adds no blocks of its own. Its data goes in `CRTR.chData`, which
+the spec gives to "the program that created the file", and which every reader skips.
 
 ```
 CRTR block
@@ -142,15 +147,16 @@ Most records are a list of named **fields**:
   byte  data[len]
 ```
 
-A reader takes a field only when it has one of that name **and** that size, and leaves the
-rest as the standard blocks set it. That is what lets a build read a file of an older or newer
-one: a field that changed size is skipped, not misread. An unknown record is skipped whole.
+A reader takes a field only if it has one of that name **and** that size. Everything else
+stays as the standard blocks set it. This lets a build read a file written by an older or
+newer build: a field that changed size is skipped, not misread. An unknown record is skipped
+whole.
 
 **What a field holds is Xpeccy+'s own memory layout** - the C structure the emulator runs on,
 not a description of the hardware. That is fine for a snapshot that has to put the machine
 back exactly, and useless to anyone else. Only `MACH`, `MAP`, `RAY`, `TS`, `FDCP`, `FM n`
-and `SDCD` have a layout of their own, written down here (`TS  ` is fields with one byte after them); the
-rest are opaque.
+and `SDCD` have a layout of their own, which is written down here (`TS  ` is fields with one
+byte after them). The rest are opaque.
 
 ### Which machine: `MACH` and id `0x80`
 
@@ -161,9 +167,10 @@ rest are opaque.
   char  machine[]         the machine's id, zero terminated ("zx48", "evo-tsconf"...)
 ```
 
-A file with machine id `0x80` is built as the machine `MACH` names. The other records are only
-taken when the file's core is the running core; on another core only the sound chips' records
-(`TS`, `CHPn`, `FM n`) are, since the ports, flags and video mean something different there.
+For a file with machine id `0x80`, the program builds the machine that `MACH` names. The
+other records are taken only if the file's core is the running core. On another core only
+the sound chips' records (`TS`, `CHPn`, `FM n`) are taken, because the ports, flags and
+video mean something different there.
 
 ### The records
 
@@ -215,15 +222,15 @@ TSConf is a ZX Evolution configuration, so its files carry machine id `0x80` and
 - `MAP ` - windows 1-3 exist only in the pager's map (`#11AF`..`#13AF` write it directly), so
   the map is carried as it is rather than rebuilt from ports.
 
-With ZiFi fitted (see [ZiFi](machines.md#zifi)) two more follow:
+With ZiFi fitted (see [ZiFi](machines.md#zifi)), two more records follow:
 
 - `ZIFI` - the board controller's side: the API mode, which device the data register serves,
   the interrupt mask and sources, the thresholds, both pairs of FIFOs with what is in them,
   the bytes on their way from the module, and the clock its times count by.
 - `ESP ` - the module itself, as for the ZX Spectrum Next below.
 
-A file without them, loaded with ZiFi fitted, starts both as at power-on; with ZiFi not
-fitted they are passed over.
+If a file without them is loaded with ZiFi fitted, both start as at power-on. If ZiFi is not
+fitted, these records are skipped.
 
 `RAY ` puts the raster back to the dot, which matters here: TSConf moves its INT anywhere in
 the frame, and a T is a different number of dots at each of its three speeds.
@@ -231,28 +238,30 @@ the frame, and a T is a different number of dots at each of its three speeds.
 ## ZX Spectrum Next
 
 A Next file carries machine id `0x80` and `MACH` names `ZXNext` / `zxnext`. The memory is the
-board's SRAM in `RAMP` blocks, pages 0 to 127 on 2 MB and 0 to 63 on 1 MB: the ROMs the firmware
-loaded from the card, the divMMC and Multiface memory and the RAM banks, all where the board
-keeps them. A file of the other size runs the Next on its own. The rest is in records of our
-own, all opaque:
+board's SRAM in `RAMP` blocks, pages 0 to 127 on 2 MB and 0 to 63 on 1 MB. It holds the
+ROMs the firmware loaded from the card, the divMMC and Multiface memory and the RAM banks,
+all where the board keeps them. A file of the other size runs the Next with the file's memory
+size. The rest is in records of our own, all opaque:
 
 - `NEXT` - the board, part by part: the nextregs, the memory map and the ports, the copper
   and its program, the palettes, the sprites and their patterns, the layers and the picture
   the mixer is drawing, the DMA, the interrupt controller, the CTC, the AY and the DACs, the
   divMMC paging, the keyboard maps, both UARTs, and the SRAM behind the three banks the CPU
   sees as fast memory.
-- `NCLK` - the Next's times count from when the machine was made, in its 28 MHz clock, so the
-  clock comes back with them; and whether the firmware's start is still to come (a recording
-  begun at power-on).
+- `NCLK` - the Next's times are counted from when the machine was made, in its 28 MHz clock,
+  so the clock comes back with them. The record also says whether the firmware's start is
+  still to come (a recording begun at power-on).
 - `RTC ` - the DS1307 clock chip, its battery side too.
 - `VCLK` - the video clock's fraction of a dot.
-- `SDCD` - the SD card: a card is far too big to carry, but NextZXOS keeps what it read of it
-  in memory. The record names the card (an image or a folder), the folder a program opened
-  from elsewhere was put on it as, and a print of what the card holds as the Next reads it.
-  A load puts the card back in and that folder back on it, and says so when what it holds
-  has changed since. A program's own card (b2) is made again from that System/Next, with the
-  user's card set aside as opening the program sets it. A collection an older build put on whole (see
-  [Starting programs](zx-next.md#starting-programs)) goes back empty: the program is in memory already.
+- `SDCD` - the SD card. A card is far too big to carry, but NextZXOS keeps in memory what it
+  read from the card. The record names the card (an image or a folder) and the folder on the
+  card where a program opened from elsewhere was put. It also holds a print of what the
+  card holds, as the Next reads it. A load puts the card back in and that folder back on it,
+  and says so if the card's content has changed since. A program's own card (b2) is made
+  again from that System/Next, and the user's card is set aside, as it is when the program
+  is opened. If an older build put a whole collection on the card (see
+  [Starting programs](zx-next.md#starting-programs)), the collection goes back empty,
+  because the program is in memory already.
 
 ```
   byte  flags             b0: a folder, not an image; b1: the print at the end follows;
@@ -272,19 +281,20 @@ own, all opaque:
 
 - `ESP ` - the ESP-01 module, which runs outside the machine: its UART, boot, the command
   being received, the replies waiting to go out, the Wi-Fi and TCP settings and what its links
-  hold. Empty when no module is fitted. The network side is not in it: a load finds the
-  connections closed, and the module goes on as when the far end drops them.
+  hold. The record is empty if no module is fitted. The network side is not in it: after a
+  load the connections are closed, and the module goes on as it does when the far end drops
+  them.
 
 `RAY ` puts the raster back to the dot, as for TSConf: the Next runs at four speeds.
 
 ## TurboSound FM
 
-A TurboSound FM is two YM2203s behind one pair of ports. A write to `FFFD` of `%11111xxx` is
-the board's own command, not a register number, and neither chip sees it: bit 0 picks the
-chip, bit 1 clear means a read of `FFFD` returns the status, and bit 2 set turns the FM halves
-off. Any other byte goes to the selected chip.
+A TurboSound FM is two YM2203s behind one pair of ports. If `%11111xxx` is written to
+`FFFD`, it is the board's own command, not a register number, and neither chip sees it.
+Bit 0 picks the chip, bit 1 clear means that a read of `FFFD` returns the status, and bit 2
+set turns the FM halves off. Any other byte goes to the selected chip.
 
-How it is kept:
+How its state is kept:
 
 - The standard `AY` block holds chip 0's SSG half, so any SZX reader gets the first chip's
   music, without FM.
@@ -299,12 +309,13 @@ How it is kept:
 
 The FM registers alone do not put a note back: they say what was last written, not how far each
 envelope has gone. A reader that has only them can restart the notes from the registers, which
-is what Xpeccy+ does when `FM n` does not fit.
+is what Xpeccy+ does if `FM n` does not fit.
 
 ## A shared block for TSConf and TurboSound FM
 
-What follows is a proposal, not something Xpeccy+ reads yet. Both blocks describe the hardware
-at register level, so any emulator can write and read them whatever its own structures.
+What follows is a proposal: Xpeccy+ does not read these blocks yet. Both blocks describe the
+hardware at register level, so any emulator can write and read them, whatever its own
+structures are.
 
 ### `TSFM`: TurboSound and TurboSound FM
 
@@ -344,13 +355,13 @@ above.
   byte  chNvram[256]      the Evo's clock RAM
 ```
 
-`chPorts` is the core of it: TSConf's registers are write-only, so the last value written is
-the state, and an emulator rebuilds its own decoding (pages, offsets, video mode) from them as
-it would from the writes. Paging windows 1-3 are in `chPorts` at `#11AF`..`#13AF`. What the
-ports do not hold - the palette, the sprite file, the cache, a DMA mid-transfer - follows them.
-The frame position is given in dots, as a T is a different number of dots at each of TSConf's
-three speeds.
+`chPorts` is the core of the block. TSConf's registers are write-only, so the last value
+written is the state. An emulator rebuilds its own decoding (pages, offsets, video mode)
+from these values, as it would from the writes. Paging windows 1-3 are in `chPorts` at
+`#11AF`..`#13AF`. What the ports do not hold - the palette, the sprite file, the cache, a
+DMA mid-transfer - follows them. The frame position is given in dots, because a T is a
+different number of dots at each of TSConf's three speeds.
 
 The specification invites other authors to contribute to it, through
-[its enquiry address](http://www.spectaculator.com/redirect.php?id=szxenquiry); a block both
-sides agree on would go there before any emulator writes it.
+[its enquiry address](http://www.spectaculator.com/redirect.php?id=szxenquiry). A block that
+both sides agree on would go there before any emulator writes it.
