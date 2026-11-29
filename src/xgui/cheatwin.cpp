@@ -19,7 +19,7 @@
 enum {CW_CHECK = 0, CW_NAME, CW_VALUE, CW_NOTE};
 
 static const char* cw_bad[] = {"", "unreadable line", "a number out of range",
-	"not a poke", "no last poke (Z)", "no pokes"};
+	"not a POKE", "no last POKE (Z)", "no POKEs"};
 
 xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	setWindowTitle("Cheats");
@@ -207,7 +207,7 @@ void xCheatWin::pokeByHand() {
 		return;
 	}
 	if (res != POK_FITS) {
-		note(QString("No RAM at %0 (#%1): nothing poked.").arg(adr).arg(adr, 4, 16, QChar('0')).toUpper());
+		note(QString("No RAM at %0 (#%1): no POKE made.").arg(adr).arg(adr, 4, 16, QChar('0')).toUpper());
 		return;
 	}
 	note(QString());
@@ -239,7 +239,7 @@ bool xCheatWin::openFile(const QString& path) {
 
 bool xCheatWin::askValue(int idx, const QString& name) {
 	bool ok;
-	QString txt = QInputDialog::getText(this, "Cheats", QString("%0: the value to poke (0-255, #hex)").arg(name),
+	QString txt = QInputDialog::getText(this, "Cheats", QString("%0: value to POKE (0-255, #hex)").arg(name),
 		QLineEdit::Normal, QString(), &ok);
 	if (!ok) return false;
 	int v = str_num(txt, &ok);
@@ -276,10 +276,10 @@ void xCheatWin::onClick(QTreeWidgetItem* it, int col) {
 	}
 	switch (res) {
 		case CHT_RZX: note("An RZX is playing: no POKEs while it plays."); break;
-		case POK_NO_PAGE: note(QString("\"%0\" pokes a 128K page this machine does not have.").arg(name)); break;
-		case POK_NO_RAM: note(QString("\"%0\" pokes where this machine has no RAM now.").arg(name)); break;
+		case POK_NO_PAGE: note(QString("\"%0\" POKEs a 128K page this machine lacks.").arg(name)); break;
+		case POK_NO_RAM: note(QString("\"%0\" POKEs where the machine has no RAM now.").arg(name)); break;
 		case CHT_NO_LABEL:
-			note(QString("\"%0\" pokes at the label %1, which is not in the loaded labels.").arg(name, miss));
+			note(QString("\"%0\" POKEs at the label %1, which is not in the loaded labels.").arg(name, miss));
 			break;
 		default: note(QString()); break;
 	}
