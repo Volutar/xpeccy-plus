@@ -1636,7 +1636,7 @@ void SetupWin::fillPages() {
 	fill_machine_list(ui.machbox);
 	fill_machine_list(cbStart);
 	// the first rows: the last one, Ask, the last session; then the machines (MS_THIS)
-	cbStart->insertItem(0, tr("The last one chosen"), -MS_LAST - 1);
+	cbStart->insertItem(0, tr("Last machine used"), -MS_LAST - 1);
 	cbStart->insertItem(1, tr("Ask"), -MS_ASK - 1);
 	cbStart->insertItem(2, tr("Resume last session"), -MS_RESUME - 1);
 	cbStart->setItemData(0, tr("The machine you picked last; not one a file switched to"), Qt::ToolTipRole);

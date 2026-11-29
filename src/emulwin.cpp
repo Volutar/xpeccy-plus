@@ -2540,9 +2540,9 @@ void MainWin::initIosdMenu(QMenu* mnu) {
 	add(mnu, "Mouse", &conf.iosd.mouse, -1);
 	mnu->addSeparator();
 	QMenu* src = mnu->addMenu("Source");
-	add(src, "Auto: replay reads, host otherwise", &conf.iosd.source, IOSD_SRC_AUTO);
+	add(src, "Auto: replay or your keys", &conf.iosd.source, IOSD_SRC_AUTO);
 	add(src, "What the program reads", &conf.iosd.source, IOSD_SRC_READS);
-	add(src, "What is pressed on the host", &conf.iosd.source, IOSD_SRC_HOST);
+	add(src, "What you press", &conf.iosd.source, IOSD_SRC_HOST);
 	QMenu* pos = mnu->addMenu("Position");
 	add(pos, "Bottom left", &conf.iosd.pos, IOSD_POS_BOTTOM_LEFT);
 	add(pos, "Bottom", &conf.iosd.pos, IOSD_POS_BOTTOM);
