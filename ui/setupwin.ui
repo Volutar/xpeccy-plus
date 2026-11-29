@@ -4327,7 +4327,7 @@ Right-click: reset to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Shown while the CPU is not at its base clock (bottom right)</string>
+                   <string>Shown while the CPU clock is changed (bottom right)</string>
                   </property>
                  </widget>
                 </item>

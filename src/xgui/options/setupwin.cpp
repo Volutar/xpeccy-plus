@@ -1311,7 +1311,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 
 	// the indicators too, and which of them the status bar shows while it is there
 	// (fullscreen hides it, and they are over the picture then)
-	QLabel* ledNote = new QLabel(tr("Joystick, Mouse, Tape, Disk, FPS and CPU clock show in the status bar while it is on"));
+	QLabel* ledNote = new QLabel(tr("Joystick, Mouse, Tape, Disk, FPS and CPU clock go to the status bar if shown"));
 	QFont fnt = ledNote->font();
 	fnt.setItalic(true);
 	ledNote->setFont(fnt);
