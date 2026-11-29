@@ -190,12 +190,14 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 	// (the rim's width out from the glass's corners, so the rim is even round them)
 	g.openRad = std::max(glassRad, glassCorner / 10.0 * u) + g.ring;
 	const double in = g.ring + g.slope;
-	// At the glass's radius the slope's outer corner runs with the glass, the slope's
-	// width out; under it it goes from square to that, past it it stays as round
-	// past the glass (a glass under a step: over a step)
+	// At Glass corners' value the slope's outer corner runs with the glass as it is (the
+	// look's own corners may be rounder), the slope's width out; under it it goes from
+	// square to that, past it it is that much rounder (a glass under a step: over a step)
 	const double s = slopeCorner / 10.0 * u;
-	const double ramp = std::max(g.openRad - g.ring, 0.2 * u);
-	g.slopeRad = std::min(s + in * std::min(s / ramp, 1.0), 0.5 * std::min(pic.width(), pic.height()) + in);
+	const double at = std::max(glassCorner / 10.0 * u, 0.2 * u);
+	const double with = g.openRad + g.slope;
+	const double rad = (s < at) ? with * s / at : with + s - at;
+	g.slopeRad = std::min(rad, 0.5 * std::min(pic.width(), pic.height()) + in);
 	// rows from the bottom: the face's bottom part lies under the picture
 	g.outer = QRectF(pic.x() - in - skin.faceLeft * u, pic.y() - in - skin.faceBottom * u,
 		pic.width() + 2 * in + (skin.faceLeft + skin.faceRight) * u,
