@@ -275,7 +275,10 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 			glass = QRect(int(ml * base + 0.5), int(mb * base + 0.5), 0, 0);
 			glass.setWidth(std::max(1, devW - glass.x() - int(mr * base + 0.5)));
 			glass.setHeight(std::max(1, devH - glass.y() - int(mt * base + 0.5)));
-			inner = QSize(int(std::ceil(glass.width() / dpr - 1e-6)), int(std::ceil(glass.height() / dpr - 1e-6)));
+			// (at a screen scale that is not whole, logical pixels do not come to the glass's
+			// own: over it where a border shown first fills it anyway, short of it otherwise)
+			const double up = fillBorder ? 1.0 - 1e-6 : 1e-6;
+			inner = QSize(std::max(1, int(glass.width() / dpr + up)), std::max(1, int(glass.height() / dpr + up)));
 			unit = base / 100.0;
 		} else {
 			inner = QSize(std::max(1, int(room.width() - h * (ml + mr))), std::max(1, int(h)));

@@ -243,11 +243,14 @@ const char* aroundDrawBody() {
 		"        }\n"
 		"        col = mix(col, sl, cs);\n"
 		"    }\n"
+		// What is in the opening: the picture over its share of a pixel, behind it - where
+		// the glass is wider than the picture - the fill, and black for the rest: the rim.
+		// (The cabinet has left the opening's share already: with no rim the glass's edge
+		// is the opening's, and a pixel on it is the slope's and the picture's, no black)
 		"    col *= 1.0 - inside(dIn);\n"
-		// the glass shows what is behind the picture too, when it is wider than the picture
-		"    if (u_inside != 0) col += glassIn * lin(c);\n"
+		"    if (u_inside != 0) col += (glassIn - shown) * lin(c);\n"
 		// (the shader cut its own round corners and left their share; the glass's edge is cut here)
-		"    if (shown > 0.0) col = col * (1.0 - shown) + lin(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb) * (shown / cover);\n"
+		"    if (shown > 0.0) col += lin(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb) * (shown / cover);\n"
 		"    fragColor = vec4(enc(col), 1.0);\n"
 		"}\n";
 }
@@ -384,15 +387,18 @@ bool MainWin::bezelSync() {
 QRect MainWin::glassRect(const QRect& pic) {
 	if (!conf.vid.bezelInside || !bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
 	const QRect g(drawGX, drawGY, drawGW, drawGH);
-	return g.intersects(pic) ? g : pic;
+	// (short of the picture by a dot or so at the most: more than that is not this picture's glass)
+	const int dot = pic.height() / 100 + 2;
+	return g.adjusted(-dot, -dot, dot, dot).contains(pic) ? g : pic;
 }
 
 // The cabinet's face as a texture the window's size, drawn again when the window, the
 // glass's place, the skin or its width changed.
 void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const QRect glass = glassRect(pic);
-	// the picture's own round corners are the glass's while the glass is the picture
-	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
+	// the picture's own round corners are the glass's while the glass is the picture, or
+	// a part of a dot short of it
+	const double rad = pic.contains(glass) ? glassRadius(pic) : 0.0;
 	const double unit = ((std::fabs(widgetDpr(this) - drawDpr) < 1e-9) && (drawUnit > 0.0)) ? drawUnit : pic.height() / 100.0;
 	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelRing, conf.vid.bezelDepth, conf.vid.bezelOpen, conf.vid.bezelSlope);
 	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
@@ -435,7 +441,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform2f(aroundDraw.loc("u_view"), GLfloat(vw), GLfloat(vh));
 	// the room the fill is in: the window, or the cabinet's glass when it goes inside
 	const QRect glass = glassRect(pic);		// the picture's own place with no cabinet
-	const bool inside = (glass != pic);
+	const bool inside = !pic.contains(glass);	// wider than the picture somewhere: the fill shows in it
 	const QRect room = inside ? glass : QRect(0, 0, vw, vh);
 	glUniform4f(aroundDraw.loc("u_room"), GLfloat(room.x()), GLfloat(room.y()), GLfloat(room.width()), GLfloat(room.height()));
 	glUniform4f(aroundDraw.loc("u_glass"), GLfloat(glass.x()), GLfloat(glass.y()), GLfloat(glass.width()), GLfloat(glass.height()));

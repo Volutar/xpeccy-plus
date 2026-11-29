@@ -1014,8 +1014,8 @@ void loadConfig() {
 	conf.vid.fillStretch = SFILL_STRETCH_DEF;
 	conf.vid.bezel.clear();
 	conf.vid.bezelDepth = BEZEL_DEPTH_DEF;
-	conf.vid.bezelRing = BEZEL_RING_DEF;
-	conf.vid.bezelOpen = BEZEL_OPEN_DEF;
+	conf.vid.bezelRing = -1;		// (not read yet: see after the file is read)
+	conf.vid.bezelOpen = -1;
 	conf.vid.bezelSlope = BEZEL_SLOPE_DEF;
 	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
@@ -1708,6 +1708,12 @@ void loadConfig() {
 	// xm_set() loads the keys itself; a migrating profile only names its layout
 	// after that has run, so that path needs them loaded again
 	if (schema < 2) loadKeys();
+	// A config from before the rim was a setting has no bezel.ring, and its bezel.open
+	// is the radius of the opening: the glass's is the rim less
+	if ((conf.vid.bezelRing < 0) && (conf.vid.bezelOpen >= 0))
+		conf.vid.bezelOpen = qMax(0, conf.vid.bezelOpen - BEZEL_RING_DEF);
+	if (conf.vid.bezelRing < 0) conf.vid.bezelRing = BEZEL_RING_DEF;
+	if (conf.vid.bezelOpen < 0) conf.vid.bezelOpen = BEZEL_OPEN_DEF;
 	// this must be after setCurrentProfile
 	vid_set_zoom(conf.vid.scale);
 	vid_set_fullscreen(conf.vid.fullScreen);
