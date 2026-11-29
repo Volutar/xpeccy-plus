@@ -146,6 +146,10 @@ before that point is upstream's history and is not repeated here.
   the paused machine on any machine, with its border and FLASH, until a key or a click. The
   machine goes on as it was.
 
+- **A double click on the picture toggles fullscreen**, unless the mouse is the machine's. In
+  Options > Hotkeys a double click, with Ctrl, Alt or Shift too, can be given to another
+  action in the new Mouse column. *(requested by Volutar)*
+
 ### Changed
 
 - **Plainer wording**: tooltips, notes in Options and messages say in plain words what a
@@ -229,6 +233,9 @@ before that point is upstream's history and is not repeated here.
 - **Next Side and Previous Side are Next and Previous Tape or Disk**, apart in the Media menu:
   the menu names the tape or the disk the key turns over, and grays them when it has no other
   side. *(reported by Volutar)*
+
+- **Options opens where it was closed**, in this run and the next; the first time over the
+  main window. *(requested by Volutar)*
 
 ### Removed
 
