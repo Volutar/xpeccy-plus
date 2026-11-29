@@ -165,6 +165,12 @@ void xApp::d_frame() {
 	postEvent(this, new QEvent(QEvent::User));
 }
 
+static QColor styleWindow;
+
+QColor xapp_window_color() {
+	return styleWindow;
+}
+
 void xApp::d_style() {
 	QString sheet = styleSheet();		// a style that cannot be read leaves this alone
 	if (conf.style.empty()) {
@@ -187,7 +193,8 @@ void xApp::d_style() {
 	{
 		QWidget probe;
 		probe.ensurePolished();
-		if (xIconEngine::setDark(probe.palette().color(QPalette::Window).lightness() < 128)) {
+		styleWindow = probe.palette().color(QPalette::Window);
+		if (xIconEngine::setDark(styleWindow.lightness() < 128)) {
 			foreach(QWidget* w, allWidgets()) w->update();
 		}
 	}

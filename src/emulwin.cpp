@@ -276,6 +276,7 @@ void MainWin::applyOnTop() {
 
 void MainWin::updateWindow() {
 	block = 1;
+	bezelSync();
 	// the texture still holds the frame cut to the old bounds, and painting it
 	// into the resized window would stretch it until the next frame arrives
 	refit = 1;
@@ -285,7 +286,7 @@ void MainWin::updateWindow() {
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(QSize());
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
-	const QSize zoomSize(drawW, drawH);	// windowed: the zoom's size
+	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
 	// window out of the state, and Qt puts it where it was when the state came - which,
 	// for a start in fullscreen, is before it was ever shown, at 0,0
@@ -1898,6 +1899,15 @@ void MainWin::paintGLView() {
 		dsync_frame_drawn();
 	}
 
+	// A cabinet chosen or changed: its skin is read here, and the picture placed again
+	// by it (Make room stands the cabinet, not the picture, in the window's middle)
+	if (bezelSync()) {
+		vid_upd_scale();
+		refit = 1;
+		// a window of the zoom's size is the cabinet's size: it follows once this paint is over
+		if (!winFit && !conf.vid.fullScreen) QTimer::singleShot(0, this, &MainWin::updateWindow);
+	}
+
 	// The window (or the border) has just changed. Read the frame out of the
 	// buffer again with the new bounds instead of stretching the old texture
 	// over the new window - and while the machine is paused, no new frame is
@@ -1915,7 +1925,6 @@ void MainWin::paintGLView() {
 	// that was never generated is undefined - macOS says so out loud, other
 	// drivers quietly sample black.
 	fillOn = fillWanted();
-	fillWide = fillOn && sfill_sharp();
 	// the shader's passes before the last one, into their own textures
 	chainFrameSet();
 	chain.run(chainFrame, shaderUsed());
@@ -1923,17 +1932,34 @@ void MainWin::paintGLView() {
 	// mixes them itself: the emulation thread reads this at its next frame
 	// (only a chain that is drawing: one still being built or one that failed mixes nothing)
 	conf.vid.shdRaw = (shaderUsed() && chain.active() && !chain.failed() && chain.rawFrames()) ? 1 : 0;
-	drawPicture(fillWide);
-	// after the picture: Mirror reads it back as it is shown, and the fill only
-	// goes beside it
-	chain.segBegin(xShaderChain::SEG_FILL);
-	if (fillWide) {
-		drawFill(nullptr, true);
-	} else if (fillOn) {
-		prepareFill();
-		drawFill();
+	// an old one-pass file keeps the fill it always had; its programs or the new one's
+	// are built here, the first time one is to draw
+	// (...and no cabinet: with Black there is nothing for it to draw)
+	// (the new one's program did not build: the fill as it was before it, and no cabinet -
+	// bezelSync() gives one no room from then on)
+	fillAround = fillOn && !chain.drawsLegacy() && aroundPrograms();
+	if ((aroundState < 0) && bezelOn) QTimer::singleShot(0, this, &MainWin::fillPreview);
+	if (fillOn && !fillAround && (conf.vid.sideFill == SFILL_BLACK)) fillOn = false;
+	if (fillOn && !fillAround) fillOn = fillPrograms();
+	fillWide = fillOn && !fillAround && sfill_sharp();
+	if (fillAround) {
+		aroundPaint();
+	} else {
+		// (what the stage kept - textures the window's size - goes when it is not drawing)
+		if (seen.tex || faceTex) dropAround(false);
+		chain.softRelease();
+		drawPicture(fillWide);
+		// after the picture: Mirror reads it back as it is shown, and the fill only
+		// goes beside it
+		chain.segBegin(xShaderChain::SEG_FILL);
+		if (fillWide) {
+			drawFill(nullptr, true);
+		} else if (fillOn) {
+			prepareFill();
+			drawFill();
+		}
+		chain.segEnd();
 	}
-	chain.segEnd();
 	// before the indicators go on
 	if ((shotDue || shotClip) && (conf.scrShot.source == VREC_SRC_SCREEN))
 		grabPicture();
@@ -1959,7 +1985,9 @@ void MainWin::paintGLView() {
 			glScissor(cut.x(), cut.y(), cut.width(), cut.height());
 			glClearColor(0, 0, 0, 1);
 			glClear(GL_COLOR_BUFFER_BIT);
-			if (fillWide) {
+			if (fillAround) {
+				aroundPaint(&cut);
+			} else if (fillWide) {
 				drawPicture(true);
 				drawFill(&cut, true);
 			} else {
@@ -2008,8 +2036,10 @@ void MainWin::shaderSay() {
 	shdTell = false;
 }
 
-// the frame, through the shader, where drawX/Y/W/H say; wide: on to the view's edges (sfill_sharp)
-void MainWin::drawPicture(bool wide) {
+// the frame, through the shader, where drawX/Y/W/H say; wide: on to the view's edges (sfill_sharp);
+// soft: from the blurred textures chain.softInputs() left, not timed as the picture;
+// cuts: drawn once under each as the scissor (the caller enables the test and puts its own back)
+void MainWin::drawPicture(bool wide, bool soft, const QVector<QRect>* cuts) {
 	if (!glReady || !curtxid || !chainFrame.cur.tex) return;
 	// the quad covers the viewport, and the viewport is the picture: in
 	// fullscreen it is a whole-zoom rectangle in the middle of the screen,
@@ -2047,11 +2077,19 @@ void MainWin::drawPicture(bool wide) {
 		glViewport(pic.x(), pic.y(), pic.width(), pic.height());
 	}
 	QOpenGLVertexArrayObject& arr = wide ? vaoWide : vao;
-	chain.drawLast(chainFrame, place, wide, [this, &arr]() {
+	chain.drawLast(chainFrame, place, wide, [this, &arr, cuts]() {
 		arr.bind();
-		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		if (cuts) {
+			for (const QRect& c : *cuts) {
+				if (c.isEmpty()) continue;
+				glScissor(c.x(), c.y(), c.width(), c.height());
+				glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+			}
+		} else {
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		}
 		arr.release();
-	});
+	}, soft, !soft);
 }
 
 // The window as it was just painted, shader and indicators and all. Read
@@ -3735,6 +3773,40 @@ void MainWin::initMenuBar() {
 			act->setChecked(item == cur);
 		}
 	});
+	// a monitor's cabinet around the picture: none, or one of the skins. It stands in the
+	// Display menu, after the looks (fillUserMenu)
+	bezelMenu = new xMenu("Bezel", this);
+	QActionGroup* bezGrp = new QActionGroup(bezelMenu);
+	QStringList bnames = bezel_names();
+	bnames.prepend(QString());
+	foreach(const QString& bnam, bnames) {
+		act = bezelMenu->addAction(bnam.isEmpty() ? QString("None") : bezel_title(bnam));
+		act->setCheckable(true);
+		act->setData(bnam);
+		act->setObjectName("bezelItem");
+		bezGrp->addAction(act);
+		connect(act, &QAction::triggered, this, [this, bnam]() {
+			conf.vid.bezel = bnam.toStdString();
+			fillPreview();
+			saveConfig();
+		});
+		if (bnam.isEmpty()) bezelMenu->addSeparator();
+	}
+	// its sliders, to set while the picture is looked at
+	bezelMenu->addSeparator();
+	act = bezelMenu->addAction(QIcon(":/images/settings.png"), "Settings...");
+	act->setObjectName("bezelSettings");
+	connect(act, &QAction::triggered, this, &MainWin::bezelSettings);
+	connect(shdMenu, &QMenu::aboutToShow, this, [this]() {
+		bezelMenu->setEnabled(conf.vid.gl);
+	});
+	connect(bezelMenu, &QMenu::aboutToShow, this, [this]() {
+		const QString cur = QString::fromStdString(conf.vid.bezel);
+		foreach(QAction* act, bezelMenu->actions()) {
+			if (act->objectName() == "bezelItem") act->setChecked(act->data().toString() == cur);
+			else if (act->objectName() == "bezelSettings") act->setEnabled(!cur.isEmpty());
+		}
+	});
 	ratioAct = cutAction(viewMenu, "Keep Aspect Ratio", XCUT_RATIO, "display");
 	ratioAct->setCheckable(true);
 	ratioAct->setIconVisibleInMenu(false);	// a setting: its tick, which an icon would take the place of
@@ -4503,6 +4575,14 @@ void MainWin::fillUserMenu() {
 		legacy->menuAction()->setCheckable(true);
 		legacy->menuAction()->setChecked(legacyOn);
 	}
+	// the cabinet's skins, right after the Legacy shaders
+	if (bezelMenu) {
+		const QList<QAction*> all = shdMenu->actions();
+		const int at = legacy ? all.indexOf(legacy->menuAction()) : -1;
+		if ((at >= 0) && (at + 1 < all.size())) shdMenu->insertMenu(all[at + 1], bezelMenu);
+		else shdMenu->addMenu(bezelMenu);
+		bezelMenu->setEnabled(conf.vid.gl);
+	}
 	// the look's knobs, out of the looks' one tick
 	shdMenu->addSeparator();
 	shdMenu->setToolTipsVisible(true);
@@ -4552,12 +4632,38 @@ void MainWin::fillBorderMenu() {
 	}
 }
 
+// Bezel > Settings...: the cabinet's sliders in a window of their own, beside the
+// picture they change; the config is written when it closes
+void MainWin::bezelSettings() {
+	if (!bezelDlg) {
+		bezelDlg = new QDialog(this);
+		bezelDlg->setWindowTitle(tr("Bezel"));
+		QVBoxLayout* lay = new QVBoxLayout(bezelDlg);
+		lay->setContentsMargins(0, 0, 0, 0);
+		lay->setSizeConstraint(QLayout::SetFixedSize);
+		bezelSheet = new xBezelSheet(bezelDlg);
+		lay->addWidget(bezelSheet);
+		connect(bezelSheet, &xBezelSheet::s_change, this, &MainWin::fillPreview);
+		connect(bezelDlg, &QDialog::finished, this, [this]() { saveConfig(); });
+	}
+	bezelSheet->load();
+	bezelDlg->show();
+	bezelDlg->raise();
+	bezelDlg->activateWindow();
+}
+
 // The border first or not changes the frame's size; a slider only how it looks.
 void MainWin::fillPreview() {
 	Video* vid = conf.zx->vid;
 	const vCoord was = vid->vsze;
+	const QSize roomWas(drawRoomW, drawRoomH);
+	// (Options or the menu changed what the sheet shows)
+	if (bezelSheet && bezelDlg->isVisible() && (sender() != bezelSheet)) bezelSheet->load();
+	bezelSync();
 	vid_upd_scale();
-	if ((vid->vsze.x != was.x) || (vid->vsze.y != was.y)) {
+	// (a cabinet changes the size of a window that is the zoom's size)
+	const bool grew = !winFit && !conf.vid.fullScreen && (QSize(drawRoomW, drawRoomH) != roomWas);
+	if ((vid->vsze.x != was.x) || (vid->vsze.y != was.y) || grew) {
 		optResize();
 	} else {
 		presentFrame();

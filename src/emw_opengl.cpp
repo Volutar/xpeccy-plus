@@ -33,15 +33,6 @@ constexpr GLfloat kQuadVertices[] = {
 // The picture is drawn over the middle afterwards.
 // -----------------------------------------------------------------------------
 
-// every pass covers its whole target; the fragment's position is all it needs
-const char* fillVertexShaderBody() {
-	return
-		"layout(location=0) in vec2 a_pos;\n"
-		"void main() {\n"
-		"    gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);\n"
-		"}\n";
-}
-
 // one texel = the average of a block of source texels: read one by one from the
 // frame (NEAREST, no mipmaps), or one sample of the mipmap level that size
 // (u_lod, the shown picture - a block there is a thousand pixels and more).
@@ -297,6 +288,7 @@ void MainWin::initializeGL() {
 	fillDraw.forget();
 	if (!chain.init(cache)) xlog(XLG_GL, XLL_ERROR, "the default shader failed to compile or link");
 	initFill();
+	initAround();
 	glReady = true;
 
 	loadShader(false);
@@ -311,6 +303,7 @@ void MainWin::cleanupGL() {
 	if (vbo.isCreated()) vbo.destroy();
 	if (vaoWide.isCreated()) vaoWide.destroy();
 	if (vboWide.isCreated()) vboWide.destroy();
+	dropAround();
 	chain.destroy();
 	glDeleteTextures(XP_RING_MAX, texids);
 	fillDown.destroy();
@@ -370,7 +363,7 @@ bool MainWin::fillPrograms() {
 	if (fillState) return fillState > 0;
 	fillState = -1;
 	if (!fillFboOk) return false;
-	const QByteArray vtx = xshd_compose(fillVertexShaderBody());
+	const QByteArray vtx = xshd_compose(xshd_full_vertex());
 	chain.builtin(fillDown, vtx, xshd_compose(fillDownShaderBody()));
 	chain.builtin(fillBlur, vtx, xshd_compose(fillBlurShaderBody()));
 	chain.builtin(fillDraw, vtx, xshd_compose(fillDrawShaderBody()));
@@ -379,8 +372,10 @@ bool MainWin::fillPrograms() {
 }
 
 // a fill is chosen, there is a frame, and the picture leaves room beside it
+// (its programs are the caller's to ask for: fillPrograms() or aroundPrograms()).
+// A cabinet stands in that room too, with any fill.
 bool MainWin::fillWanted() {
-	if ((conf.vid.sideFill == SFILL_BLACK) || !curtxid || (fillState < 0)) return false;
+	if (((conf.vid.sideFill == SFILL_BLACK) && !bezelOn) || !curtxid) return false;
 	bool room;
 	if (conf.vid.intScale) {
 		// placed in device pixels: a gap of one would round away in logical ones
@@ -390,7 +385,7 @@ bool MainWin::fillWanted() {
 	} else {
 		room = (drawX > 0) || (drawY > 0) || (drawX + drawW < width()) || (drawY + drawH < height());
 	}
-	return room && fillPrograms();
+	return room;
 }
 
 // The picture shrunk into fillTex[0] and blurred there, across and down. Mirror
@@ -478,12 +473,6 @@ void MainWin::drawFill(const QRect* clip, bool dimOnly) {
 	const int py = pic.y();
 	const int pw = pic.width();
 	const int ph = pic.height();
-	const QRect bars[4] = {
-		QRect(0, 0, px, vh),
-		QRect(px + pw, 0, vw - px - pw, vh),
-		QRect(px, 0, pw, py),
-		QRect(px, py + ph, pw, vh - py - ph)
-	};
 	glViewport(0, 0, vw, vh);
 	glUseProgram(fillDraw.id());
 	glUniform1i(fillDraw.loc("u_src"), 0);
@@ -496,25 +485,10 @@ void MainWin::drawFill(const QRect* clip, bool dimOnly) {
 	// 100 %: k = 10, the far edge of a bar a third of the picture wide drawn out 4 times
 	const bool mirror = (conf.vid.sideFill == SFILL_MIRROR);
 	glUniform1f(fillDraw.loc("u_stretch"), GLfloat(mirror ? conf.vid.fillStretch * 0.1 : 0.0));
-	// Letterbox: the screen area as big as it takes to cover the view, centred on it
-	GLfloat cover[4] = {0, 0, 0, 0};
-	GLfloat paper[4] = {0, 0, 1, 1};
-	const Video* vid = conf.zx->vid;
-	if ((conf.vid.sideFill == SFILL_LETTERBOX) && (vid->vsze.x > 0) && (vid->vsze.y > 0) && (pw > 0) && (ph > 0)) {
-		QRect scr = vid_paper(vid) & QRect(0, 0, vid->vsze.x, vid->vsze.y);
-		if (scr.isEmpty()) scr = QRect(0, 0, vid->vsze.x, vid->vsze.y);
-		paper[0] = GLfloat(scr.x()) / vid->vsze.x;
-		paper[1] = GLfloat(scr.y()) / vid->vsze.y;
-		paper[2] = GLfloat(scr.width()) / vid->vsze.x;
-		paper[3] = GLfloat(scr.height()) / vid->vsze.y;
-		const double sw = paper[2] * pw;
-		const double sh = paper[3] * ph;
-		const double k = std::max(vw / sw, vh / sh);
-		cover[2] = GLfloat(sw * k);
-		cover[3] = GLfloat(sh * k);
-		cover[0] = GLfloat((vw - sw * k) / 2);
-		cover[1] = GLfloat((vh - sh * k) / 2);
-	}
+	// (the frame's own rows, from the top)
+	GLfloat cover[4];
+	GLfloat paper[4];
+	fill_letterbox(pic.size(), QRect(0, 0, vw, vh), false, cover, paper);
 	glUniform4f(fillDraw.loc("u_cover"), cover[0], cover[1], cover[2], cover[3]);
 	glUniform4f(fillDraw.loc("u_paper"), paper[0], paper[1], paper[2], paper[3]);
 	glUniform1i(fillDraw.loc("u_only"), dimOnly ? 1 : 0);
@@ -526,8 +500,7 @@ void MainWin::drawFill(const QRect* clip, bool dimOnly) {
 		glBlendFunc(GL_ZERO, GL_SRC_COLOR);
 	}
 	glEnable(GL_SCISSOR_TEST);
-	for (const QRect& bar : bars) {
-		const QRect cut = clip ? (bar & *clip) : bar;
+	for (const QRect& cut : fill_bars(pic, dev, clip)) {
 		if (cut.isEmpty()) continue;
 		glScissor(cut.x(), cut.y(), cut.width(), cut.height());
 		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -604,6 +577,7 @@ bool MainWin::lookStale() {
 
 // an item of the Display menu: a look, as file and preset, or the sheet of knobs
 void MainWin::shdSelected(QAction* act) {
+	if (act->objectName().startsWith("bezel")) return;	// the Bezel submenu's own, not a look
 	if (act->objectName() == "displaySettings") {
 		displaySettings();
 		return;

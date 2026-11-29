@@ -1251,6 +1251,39 @@ void label_for(QLabel* lab, QWidget* tgt) {
 	if (label_takes(tgt)) new xLabelFor(lab, tgt);
 }
 
+xSlider* slider_row(QGridLayout* lay, int row, const xSliderRow& r) {
+	QLabel* lab = new QLabel(QCoreApplication::translate("Sheet", r.name));
+	lab->setToolTip(QCoreApplication::translate("Sheet", r.tip));
+	xSlider* s = new xSlider;
+	if (r.id) s->setObjectName(r.id);
+	s->setOrientation(Qt::Horizontal);
+	s->setRange(r.min, r.max);
+	s->setSingleStep(r.step);
+	s->setPageStep(r.tick);
+	s->setTickPosition(QSlider::TicksBelow);
+	s->setTickInterval(r.tick);
+	s->setMinimumWidth(200);
+	s->setToolTip(lab->toolTip());
+	lay->addWidget(lab, row, 0);
+	lay->addWidget(s, row, 1);
+	label_for(lab, s);
+	return s;
+}
+
+QPushButton* slider_defaults(QGridLayout* lay, int row, const char* id, const xSliderRow* rows, xSlider* const* sld, int count) {
+	QPushButton* def = new QPushButton(QCoreApplication::translate("Sheet", "Defaults"));
+	def->setObjectName(id);
+	def->setAutoDefault(false);
+	def->setToolTip(QCoreApplication::translate("Sheet", "Every slider back to where it starts"));
+	lay->addWidget(def, row, 1, Qt::AlignRight);
+	std::vector<xSlider*> all(sld, sld + count);
+	QObject::connect(def, &QPushButton::released, def, [rows, all]() {
+		for (size_t i = 0; i < all.size(); i++)
+			all[i]->setValue(rows[i].def);
+	});
+	return def;
+}
+
 static bool label_tied(QLabel* lab) {
 	foreach(QObject* obj, lab->children()) {
 		if (dynamic_cast<xLabelFor*>(obj)) return true;

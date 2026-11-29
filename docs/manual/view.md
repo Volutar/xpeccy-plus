@@ -179,9 +179,16 @@ there. The list has up to four parts:
 ```{index} Display; Flat screen, curvature
 ```
 
-**View > Display > Flat screen**, also a tick under the **Display** list in **Options**,
+**View > Display > Flat screen**, also a tick on the **Video** page of **Options**,
 keeps every look flat: no **Curvature** or **Corners**. It is on at first. A look's
 settings still show its own values, and moving one of the two turns Flat screen off.
+
+```{index} Bezel
+```
+
+**View > Display > Bezel** draws a monitor's cabinet around the picture - **Frame**,
+**Themed Frame**, **Dark Monitor** or **Beige Monitor** - and **Settings...** under them
+sets it while you look; see [Bezel](options-video.md#bezel).
 
 The shader files the tube's looks came instead of are still there, in **View > Display >
 Legacy shaders (deprecated)** and as **Legacy:** items in the **Options** list. They are to

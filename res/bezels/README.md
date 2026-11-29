@@ -1,0 +1,70 @@
+# The bezel
+
+A monitor's cabinet drawn around the picture (View > Display > Bezel, Options > Video).
+By the glass - a black ring and a slope with the picture's reflection in it - the window's
+own shader draws; the cabinet's face is drawn from a skin, at the window's pixels, so it is
+sharp at any size.
+
+- `frame.json` - Frame: the slope and a narrow dark frame round it, nothing else.
+- `frame-theme.json` - Themed Frame: the same in the window's own color, of the style
+  chosen in Options > Appearance.
+- `dark.json`, `light.json` - Dark Monitor and Beige Monitor: a cabinet of no make with a dark insert round
+  the screen, the Xpeccy+ name plate, a speaker grille and a power lamp.
+
+A file of the same name in `bezels/` of the configuration folder is read in place of the
+built-in one; any other `.json` there is one more cabinet in the list, by its `title`.
+
+## A skin
+
+Plain JSON. Lengths are hundredths of the picture's height, so a cabinet grows with the
+picture; colors are `"#rrggbb"`, or two of them in an array - the first runs into the
+second downwards. The face's and the slope's color may be `"theme"`: the window's color
+in the style chosen in Options > Appearance, the slope a good deal darker.
+
+```
+{
+	"title": "Dark Monitor",
+	"order": 3,
+	"ring": 0.8,
+	"slope": {"color": "#121212", "top": 0.5, "side": 1.0, "bottom": 2.0},
+	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17,
+		"color": ["#35342f", "#262523"], "shadow": 5, "bevel": 0.3,
+		"insert": {"width": 3.0, "gap": 0.7, "color": ["#232322", "#1b1b1a"]}},
+	"shapes": [ ... ]
+}
+```
+
+- `title` - the name in the lists; `order` - its place there: the lower the earlier
+  (the built-in four have 1 to 4), left out - after them, by file name; a file that
+  stands in for a built-in one keeps that one's place.
+- `ring` - the black ring between the glass and the slope. It widens by itself for a
+  rounder opening, so that the opening keeps off the picture's corners.
+- `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
+  times that color (the top one faces down and is the darkest). Its width and the radii of
+  its corners are the user's: Depth, Glass corners and Slope corners.
+- `face` - how far the cabinet goes past the slope on each side (`left`, `right`, `top`,
+  `bottom`), its `color`, the `shadow` it casts on what is behind it and a `bevel`: a lit
+  line along its top and left edge, a dark one opposite. The radius of its corners is the
+  user's too: Cabinet corners. `edge` - how round the edge is where the slope
+  starts: over that width the slope turns into the face and catches light (0.9 if left
+  out; 0: sharp).
+- `face.insert` - a frame of another plastic round the slope, `width` wide, flush with the
+  face, a channel `gap` wide between the two. Left out: none.
+- `shapes` - what stands on the face, drawn in this order.
+
+A shape is measured `from` a corner of the cabinet - `"top-left"` (the default),
+`"top-right"`, `"bottom-left"`, `"bottom-right"` - with `x` to the right and `y` down, so
+a shape by the right edge has a negative `x`, one at the bottom a negative `y`. Its `type`:
+
+- `"rect"` (the default) - `x`, `y`, `w`, `h`, `radius`, `color`.
+- `"ellipse"` - in the rectangle `x`, `y`, `w`, `h`.
+- `"poly"` - `points`: `[[x, y], ...]`; with a `radius` it grows by that much and its
+  corners are round.
+- `"text"` - `text`, with `x`, `y` the left end of its baseline, `h` the height of its
+  capitals, `slant` (how far it leans right, of its height) and `spacing` between letters.
+  The font is the keyboards' (`res/vkbd/keys-font.ttf`): Latin letters, figures, signs.
+- `"grille"` - a lattice over a dark opening `x`, `y`, `w`, `h`: bars `bar` wide, `pitch`
+  apart, across and then down over them; `color` is the opening's.
+
+Any shape but a grille may have a `relief`: raised that much, lit from the top left with a
+shadow to the bottom right; below 0 it is pressed in.

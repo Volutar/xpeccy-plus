@@ -1,0 +1,17 @@
+{
+	"title": "Beige Monitor",
+	"order": 4,
+	"ring": 0.8,
+	"slope": {"color": "#4f4839", "top": 0.6, "side": 1.0, "bottom": 1.4},
+	"face": {"left": 9, "right": 9, "top": 7, "bottom": 17, "color": ["#b8ab8a", "#a59878"], "shadow": 5, "bevel": 0.3, "insert": {"width": 3.0, "gap": 0.7, "color": ["#6a604d", "#5b5241"]}},
+	"shapes": [
+		{"type": "poly", "from": "bottom-left", "radius": 0.35, "points": [[6.878, -6.949999999999999], [28.864, -6.949999999999999], [29.906, -10.25], [7.92, -10.25]], "color": ["#101010", "#191918"], "relief": -0.1},
+		{"type": "poly", "from": "bottom-left", "points": [[7.45, -7.4], [8.15, -7.4], [8.91, -9.8], [8.21, -9.8]], "color": ["#f03a2e", "#c71f16"]},
+		{"type": "poly", "from": "bottom-left", "points": [[8.4, -7.4], [9.1, -7.4], [9.86, -9.8], [9.16, -9.8]], "color": ["#f6dc2a", "#cfae10"]},
+		{"type": "poly", "from": "bottom-left", "points": [[9.35, -7.4], [10.05, -7.4], [10.81, -9.8], [10.11, -9.8]], "color": ["#2cc24a", "#178f2c"]},
+		{"type": "poly", "from": "bottom-left", "points": [[10.3, -7.4], [11.0, -7.4], [11.76, -9.8], [11.06, -9.8]], "color": ["#3fd0f2", "#1596c2"]},
+		{"type": "text", "from": "bottom-left", "text": "XPECCY+", "x": 12.85, "y": -7.65, "h": 1.9, "slant": 0.316, "spacing": 0.42, "color": ["#dedbd1", "#9a978e"]},
+		{"type": "grille", "from": "bottom-right", "x": -52.0, "y": -11.1, "w": 30.0, "h": 5.0, "pitch": 1.25, "color": "#1c1913", "bar": 0.42},
+		{"type": "rect", "from": "bottom-right", "x": -10.4, "y": -9.0, "w": 2.2, "h": 0.8, "radius": 0.12, "color": ["#6bea7c", "#1f9a3a"], "relief": 0.07}
+	]
+}

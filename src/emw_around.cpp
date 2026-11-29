@@ -1,0 +1,644 @@
+#include "emulwin.h"
+#include "xcore/vscalers.h"
+#include "xcore/log.h"
+
+#include <cmath>
+
+// -----------------------------------------------------------------------------
+// What is around the picture, for the built-in program and a chain.
+//
+// Two kinds of surface. Stretched Edges is the screen itself going on: the look's
+// own shader draws it, the picture's quad run on past its edges, so the mask and
+// the scanlines cross the picture's edge with nothing to see there; with a blur,
+// the bars are drawn once more from the shader's textures blurred. Mirror and
+// Letterbox are other things lit by the picture: they take the picture as it is
+// seen - drawn into a texture first - shrunk and blurred as light, with no pattern
+// of the tube left in it.
+// -----------------------------------------------------------------------------
+
+namespace {
+
+// One pass over the window: the picture where it stands, texel for texel out of u_seen,
+// the fill out of u_src (the picture shrunk and blurred, rows from the bottom) elsewhere.
+// u_pic: the picture in framebuffer pixels from the bottom left;
+// u_ramp: framebuffer pixels from the picture's edge, at full brightness, to the full dimming;
+// u_stretch: k of ln(1 + k*d) / k, d picture sizes out from the edge - the reflection drawn
+// out like pulled rubber: as it is by the picture, 1 + k*d times wider further out;
+// u_cover: Letterbox's cover in fb px (z = 0: off), run into over u_ramp; u_paper: its uv;
+// u_only: the dimming alone, to multiply what is drawn there already (Stretched Edges);
+// u_rad: the radius of the screen's corners in fb px, 0: square
+const char* aroundDrawBody() {
+	return
+		"uniform highp sampler2D u_seen;\n"
+		"uniform highp sampler2D u_src;\n"
+		"uniform highp sampler2D u_face;\n"
+		"uniform highp sampler2D u_glow;\n"
+		"uniform vec4 u_pic;\n"
+		"uniform vec2 u_view;\n"
+		"uniform float u_dim;\n"
+		"uniform float u_fade;\n"
+		"uniform float u_ramp;\n"
+		"uniform float u_stretch;\n"
+		"uniform vec4 u_cover;\n"
+		"uniform vec4 u_paper;\n"
+		"uniform int u_only;\n"
+		"uniform float u_rad;\n"
+		"uniform int u_fill;\n"
+		"uniform int u_bezel;\n"
+		"uniform vec4 u_bz;\n"
+		"uniform vec4 u_outer;\n"
+		"uniform vec2 u_outerEdge;\n"
+		"uniform vec3 u_slopeCol;\n"
+		"uniform vec3 u_shade;\n"
+		"uniform float u_reflect;\n"
+		"uniform float u_edge;\n"
+		"uniform vec4 u_room;\n"
+		"uniform vec4 u_glass;\n"
+		"uniform int u_inside;\n"
+		"uniform vec3 u_bend;\n"
+		"out vec4 fragColor;\n"
+		// the distance to a rectangle of half size h with corners of radius r, about the origin
+		"float box(vec2 p, vec2 h, float r) {\n"
+		"    vec2 q = abs(p) - h + r;\n"
+		"    return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r;\n"
+		"}\n"
+		// a point about the glass's middle (half size h) as the bent glass has it: the look's
+		// warp (u_bend: what it multiplies by across and down)
+		"vec2 bend(vec2 p, vec2 h) {\n"
+		"    vec2 q = p / h;\n"
+		"    return p * (1.0 + vec2(q.y * q.y * u_bend.x, q.x * q.x * u_bend.y));\n"
+		"}\n"
+		// ...and put back where the screen shows it: that warp undone, nearly - it is small
+		"vec2 unbend(vec2 p, vec2 h) {\n"
+		"    vec2 q = p / h;\n"
+		"    return p / (1.0 + vec2(q.y * q.y * u_bend.x, q.x * q.x * u_bend.y));\n"
+		"}\n"
+		// how much of a pixel d from an edge (inside: below 0) lies inside it
+		"float inside(float d) {\n"
+		"    return clamp(0.5 - d, 0.0, 1.0);\n"
+		"}\n"
+		// the light of a coded color, and back
+		"vec3 lin(vec3 c) {\n"
+		"    return pow(c, vec3(2.2));\n"
+		"}\n"
+		"vec3 enc(vec3 c) {\n"
+		"    return pow(c, vec3(1.0 / 2.2));\n"
+		"}\n"
+		"void main() {\n"
+		"    vec2 px = max(max(u_pic.xy - gl_FragCoord.xy, gl_FragCoord.xy - u_pic.xy - u_pic.zw), vec2(0.0));\n"
+		"    float away = max(px.x, px.y);\n"
+		// how much of the pixel is the screen's: all or none along the straight edges,
+		// which lie between pixels, the distance to the arc in a round corner
+		"    float cover = (away <= 0.0) ? 1.0 : 0.0;\n"
+		"    if (u_rad > 0.0) {\n"
+		"        vec2 q = abs(gl_FragCoord.xy - u_pic.xy - 0.5 * u_pic.zw) - (0.5 * u_pic.zw - u_rad);\n"
+		"        if ((q.x > 0.0) && (q.y > 0.0)) cover = inside(length(q) - u_rad);\n"
+		"    }\n"
+		// A cabinet round a bent screen: the glass ends where the bent picture does - its
+		// corners drawn in, as the look's shader draws them (u_bend: what its warp
+		// multiplies by across and down, and whether it is on)
+		"    bool bent = (u_only == 0) && (u_bezel != 0) && (u_inside == 0) && (u_bend.z > 0.5);\n"
+		"    if (bent) {\n"
+		"        vec2 hp = 0.5 * u_pic.zw;\n"
+		"        cover = inside(box(bend(gl_FragCoord.xy - u_pic.xy - hp, hp), hp, max(u_bz.z - u_bz.x, 0.0)));\n"
+		"    }\n"
+		// With the fill inside, the glass is wider than the picture and has the opening's
+		// shape: its corners round with the opening's, bent as the opening is. Nothing
+		// of the picture or of the fill shows past it
+		"    float glassIn = 1.0;\n"
+		"    if ((u_only == 0) && (u_bezel != 0) && (u_inside != 0)) {\n"
+		"        vec2 gh = 0.5 * u_glass.zw;\n"
+		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, max(u_bz.z - u_bz.x, 0.0)));\n"
+		"        cover *= glassIn;\n"
+		"    }\n"
+		"    if ((u_only == 0) && (cover > 0.999)) {\n"
+		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
+		"        return;\n"
+		"    }\n"
+		"    vec2 room_lo = max(u_pic.xy - u_room.xy, vec2(1.0));\n"
+		"    vec2 room_hi = max(u_room.xy + u_room.zw - u_pic.xy - u_pic.zw, vec2(1.0));\n"
+		"    vec2 out_lo = (u_pic.xy - gl_FragCoord.xy) / room_lo;\n"
+		"    vec2 out_hi = (gl_FragCoord.xy - u_pic.xy - u_pic.zw) / room_hi;\n"
+		"    vec2 d = max(max(out_lo, out_hi), vec2(0.0));\n"
+		"    float f = clamp(max(d.x, d.y), 0.0, 1.0);\n"
+		"    float t = smoothstep(0.0, max(u_ramp, 1.0), away);\n"
+		"    float k = mix(1.0, u_dim, t);\n"
+		"    if (u_only != 0) {\n"
+		"        fragColor = vec4(vec3(k * (1.0 - u_fade * f)), 1.0);\n"
+		"        return;\n"
+		"    }\n"
+		"    vec3 c = vec3(0.0);\n"
+		"    if (u_fill == 1) {\n"
+		"        vec2 p = (gl_FragCoord.xy - u_pic.xy) / u_pic.zw;\n"
+		"        if (u_stretch > 0.0) {\n"
+		"            vec2 lo = max(-p, vec2(0.0));\n"
+		"            vec2 hi = max(p - 1.0, vec2(0.0));\n"
+		"            p += lo - log(1.0 + u_stretch * lo) / u_stretch;\n"
+		"            p -= hi - log(1.0 + u_stretch * hi) / u_stretch;\n"
+		"        }\n"
+		"        c = texture(u_src, p).rgb;\n"
+		"        if (u_cover.z > 0.0) {\n"
+		"            vec2 q = (gl_FragCoord.xy - u_cover.xy) / u_cover.zw;\n"
+		"            vec3 b = texture(u_src, u_paper.xy + q * u_paper.zw).rgb;\n"
+		"            c = mix(c, b, t);\n"
+		"        }\n"
+		"        c *= k * (1.0 - u_fade * f);\n"
+		"    } else if (u_fill == 2) {\n"
+		"        c = texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb;\n"
+		"    }\n"
+		"    if (u_bezel == 0) {\n"
+		// on the arc the shader left the picture's share of the pixel's light and black
+		// for the rest: the rest is the fill's, added as light
+		"        if (cover > 0.0) {\n"
+		"            vec3 pic = texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb;\n"
+		"            c = enc(lin(pic) + (1.0 - cover) * lin(c));\n"
+		"        }\n"
+		"        fragColor = vec4(c, 1.0);\n"
+		"        return;\n"
+		"    }\n"
+		// The cabinet, from the back to the front, as light: its shadow on what is
+		// behind, the face, the slope with the picture in it, the black ring, the glass
+		"    vec3 col = lin(c);\n"
+		"    vec2 hg = 0.5 * u_glass.zw;\n"
+		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
+		// (a point about the glass's middle, as the picture's texture counts it)
+		"    vec2 toPic = u_glass.xy + hg - u_pic.xy;\n"
+		"    float sdc = box(gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw, 0.5 * u_outer.zw, u_outerEdge.x);\n"
+		"    float sh = clamp(1.0 - sdc / u_outerEdge.y, 0.0, 1.0);\n"
+		"    col *= 1.0 - 0.65 * sh * sh;\n"
+		// The slope lies between two round-cornered edges, the opening's and its own outer
+		// one. Across it (along: 0 at the opening, 1 at the outer edge) the corner's
+		// centre moves from the one's to the other's (qn: this point from that centre):
+		// past it both ways the two faces turn into each other, short of it a point
+		// belongs to its side's face. So the faces meet over the corner as the edges do.
+		// (the opening bends with the glass, the slope's outer edge stays straight)
+		"    vec2 pcW = bend(pc, hg);\n"
+		"    float dIn = box(pcW, hg + u_bz.x, u_bz.z);\n"
+		"    float dOut = box(pc, hg + u_bz.x + u_bz.y, u_bz.w);\n"
+		"    float along = clamp(dIn / max(dIn - dOut, 0.001), 0.0, 1.0);\n"
+		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc) - (hg + u_bz.x + u_bz.y - u_bz.w), along);\n"
+		// Each of the slope's four faces is a mirror of its own, set along its edge of the
+		// glass: a side face shows the picture across it at the same height, the top and
+		// the bottom one at the same place across - where the glass is bent, along the
+		// bent edge. Where two faces meet they run into each other, blurred.
+		// The picture's light, three ways (u_glow has mipmaps): as that mirror shows
+		// it, sharper by the glass; spread wide; and the whole picture's mean
+		"    vec2 qm = abs(pcW) - hg;\n"
+		// (which face: by the corner the slope turns about here - its centre and radius go
+		// from the opening's to the outer edge's across it, so the faces run into each
+		// other over the arc that is there, wide where the radius is; over a pixel at
+		// the least, for a corner that is sharp)
+		// (short of that centre both ways the nearer side is the face: the two are
+		// measured from where the further one is 0)
+		"    vec2 qa = max(qn - min(max(qn.x, qn.y), 0.0) + 1.0, vec2(0.0));\n"
+		"    float sideFace = (qa.x * qa.x) / max(dot(qa, qa), 0.0001);\n"
+		"    float soft = 1.0 - abs(2.0 * sideFace - 1.0);\n"
+		"    vec2 sg = vec2((pc.x < 0.0) ? -1.0 : 1.0, (pc.y < 0.0) ? -1.0 : 1.0);\n"
+		"    vec2 past = max(qm - u_bz.x, vec2(0.0));\n"
+		// A face shows the picture straight on, as its continuation - a side face at the
+		// same height, the top and the bottom at the same place across; no perspective
+		// (the user's 1084S, and his word). Past the picture's end it shows none of it:
+		// no edge row drawn out
+		// (not to black there: the next face's own light comes round the corner)
+		"    float fade = max(0.7 * u_bz.y, 2.0);\n"
+		"    float seeS = 1.0 - 0.75 * smoothstep(0.0, fade, abs(pcW.y) - hg.y);\n"
+		"    float seeT = 1.0 - 0.75 * smoothstep(0.0, fade, abs(pcW.x) - hg.x);\n"
+		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
+		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
+		"    float lod = 3.0 * along + 2.0 * soft;\n"
+		"    vec3 direct = mix(seeT * lin(textureLod(u_glow, (unbend(inT, hg) + toPic) / u_pic.zw, lod).rgb),\n"
+		"        seeS * lin(textureLod(u_glow, (unbend(inS, hg) + toPic) / u_pic.zw, lod).rgb), sideFace);\n"
+		"    vec3 spread = mix(lin(textureLod(u_glow, (unbend(vec2(inT.x, sg.y * hg.y), hg) + toPic) / u_pic.zw, 4.0).rgb),\n"
+		"        lin(textureLod(u_glow, (unbend(vec2(sg.x * hg.x, inS.y), hg) + toPic) / u_pic.zw, 4.0).rgb), sideFace);\n"
+		"    vec3 mean = lin(textureLod(u_glow, vec2(0.5), 16.0).rgb);\n"
+		"    float crease = 1.0 - 0.4 * soft;\n"
+		// plastic is not even: a grain that stays where it is
+		"    float grain = 1.0 + 0.05 * (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5);\n"
+		"    vec4 ft = texelFetch(u_face, ivec2(gl_FragCoord.xy), 0);\n"
+		"    if (ft.a > 0.0) {\n"
+		"        vec3 fl = lin(ft.rgb / ft.a) * grain;\n"
+		"        float far = max(dOut, 0.0);\n"
+		"        fl += fl * u_reflect * (1.5 * spread * exp(-far / (0.10 * u_pic.w)) + 0.4 * mean);\n"
+		"        col = mix(col, fl, ft.a);\n"
+		"    }\n"
+		"    float cs = inside(dOut);\n"
+		"    if (cs > 0.0) {\n"
+		"        float side = mix(u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
+		"        vec3 base = u_slopeCol * side * grain;\n"
+		// the lip by the opening catches the most
+		"        float lip = 1.0 - smoothstep(0.0, 0.18, along);\n"
+		"        vec3 sl = base * (1.0 + u_reflect * (2.0 * spread + 0.8 * mean))\n"
+		"            + u_reflect * crease * direct * (0.55 - 0.35 * along + 0.35 * lip)\n"
+		"            + u_reflect * 0.10 * spread;\n"
+		// The edge the slope starts at is round: over u_edge the slope turns into the
+		// face, and the turn catches light - the room's where it faces the top left
+		// (the right and the bottom edge), the picture's all round; where it faces
+		// away from the room's light it is in shadow
+		"        if (u_edge > 0.0) {\n"
+		"            float turn = smoothstep(-u_edge, 0.0, dOut);\n"
+		// (sideFace may come out a hair past 1: no root of what is under 0)
+		"            vec2 inward = -sg * sqrt(clamp(vec2(sideFace, 1.0 - sideFace), 0.0, 1.0));\n"
+		"            float lit = dot(inward, vec2(-0.7071, 0.7071));\n"
+		"            float crest = 4.0 * turn * (1.0 - turn);\n"
+		"            vec3 over = mix(sl, col, turn);\n"
+		"            over += crest * crest * (max(lit, 0.0) * (0.03 + 0.3 * col) + u_reflect * 0.3 * spread);\n"
+		"            over *= 1.0 - 0.45 * crest * max(-lit, 0.0);\n"
+		"            sl = over;\n"
+		"        }\n"
+		"        col = mix(col, sl, cs);\n"
+		"    }\n"
+		"    col *= 1.0 - inside(dIn);\n"
+		// the glass shows what is behind the picture too, when it is wider than the picture
+		"    if (u_inside != 0) col += glassIn * lin(c);\n"
+		// (the shader cut its own round corners and left their share; a bent edge is cut here)
+		"    if (cover > 0.0) col = col * (1.0 - cover) + lin(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb) * (bent ? cover : glassIn);\n"
+		"    fragColor = vec4(enc(col), 1.0);\n"
+		"}\n";
+}
+
+} // anonymous namespace
+
+QVector<QRect> fill_bars(const QRect& pic, const QSize& view, const QRect* clip) {
+	const int px = pic.x();
+	const int py = pic.y();
+	const int pw = pic.width();
+	const int ph = pic.height();
+	const int vw = view.width();
+	const int vh = view.height();
+	QVector<QRect> bars;
+	bars << QRect(0, 0, px, vh) << QRect(px + pw, 0, vw - px - pw, vh)
+		<< QRect(px, 0, pw, py) << QRect(px, py + ph, pw, vh - py - ph);
+	if (clip) for (QRect& b : bars) b &= *clip;
+	return bars;
+}
+
+void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[4], GLfloat paper[4]) {
+	const Video* vid = conf.zx->vid;
+	const int pw = pic.width();
+	const int ph = pic.height();
+	cover[0] = cover[1] = cover[2] = cover[3] = 0;
+	paper[0] = paper[1] = 0;
+	paper[2] = paper[3] = 1;
+	if ((conf.vid.sideFill != SFILL_LETTERBOX) || (vid->vsze.x <= 0) || (vid->vsze.y <= 0) || (pw <= 0) || (ph <= 0)) return;
+	QRect scr = vid_paper(vid) & QRect(0, 0, vid->vsze.x, vid->vsze.y);
+	if (scr.isEmpty()) scr = QRect(0, 0, vid->vsze.x, vid->vsze.y);
+	paper[0] = GLfloat(scr.x()) / vid->vsze.x;
+	paper[1] = GLfloat(up ? (vid->vsze.y - scr.y() - scr.height()) : scr.y()) / vid->vsze.y;
+	paper[2] = GLfloat(scr.width()) / vid->vsze.x;
+	paper[3] = GLfloat(scr.height()) / vid->vsze.y;
+	const double sw = paper[2] * pw;
+	const double sh = paper[3] * ph;
+	const double k = std::max(room.width() / sw, room.height() / sh);
+	cover[2] = GLfloat(sw * k);
+	cover[3] = GLfloat(sh * k);
+	cover[0] = GLfloat(room.x() + (room.width() - sw * k) / 2);
+	cover[1] = GLfloat(room.y() + (room.height() - sh * k) / 2);
+}
+
+// a context made (again): nothing of the old one's is there to delete
+void MainWin::initAround() {
+	aroundDraw.forget();
+	aroundState = 0;
+	seen = xSoftTex();
+	aroundSoft = xSoftTex();
+	bezelSoft = xSoftTex();
+	faceTex = 0;
+	faceKey.clear();
+	aroundOk = false;
+}
+
+// programToo: the window is closing; otherwise only the textures go (the stage is not drawing)
+void MainWin::dropAround(bool programToo) {
+	if (programToo) aroundDraw.destroy();
+	if (faceTex) glDeleteTextures(1, &faceTex);
+	chain.softDrop(seen);
+	chain.softDrop(aroundSoft);
+	chain.softDrop(bezelSoft);
+	faceTex = 0;
+	faceKey.clear();
+	aroundOk = false;
+	if (programToo) aroundState = 0;
+}
+
+// the program, from the cache or compiled, the first time it is to draw
+bool MainWin::aroundPrograms() {
+	if (aroundState) return aroundState > 0;
+	aroundState = -1;
+	chain.builtin(aroundDraw, xshd_compose(xshd_full_vertex()), xshd_compose(aroundDrawBody()));
+	if (aroundDraw.ready()) aroundState = 1;
+	return aroundState > 0;
+}
+
+// The texture the picture is drawn into, the window's size: the picture stands in it
+// where it stands in the window, so a shader sees the numbers it sees there.
+bool MainWin::seenTarget(const QSize& view) {
+	if (seen.levels.empty()) seen.levels.resize(1);
+	xSoftTex::Level& l = seen.levels[0];
+	const bool ok = chain.softLevel(l, view, GL_RGBA8);
+	glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
+	glBindTexture(GL_TEXTURE_2D, 0);
+	if (!ok) {
+		// (its names go with it: nothing is kept that seen.tex does not tell of)
+		xlog(XLG_GL, XLL_WARN, "side fill: the picture's framebuffer is incomplete");
+		chain.softDrop(seen);
+		return false;
+	}
+	seen.tex = l.tex;
+	return true;
+}
+
+// The cabinet's skin read when the choice changes, and what it takes beside the picture
+// told to the fit; true: that changed, and the picture's place with it. Called before
+// the picture is placed (updateWindow, fillPreview, a paint's top).
+// No cabinet, and no room for one, with an old one-pass shader file (it keeps the fill it
+// had), with a skin that is not there or does not read - the config keeps its name - or
+// when the program that draws it did not build.
+bool MainWin::bezelSync() {
+	const bool old = (!conf.vid.shader.empty() && chain.legacyFile()) || (aroundState < 0);
+	const QString name = old ? QString() : QString::fromStdString(conf.vid.bezel);
+	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelOpen);
+	if (key == bezelKey) return false;
+	bezelKey = key;
+	if (name != bezelName) {
+		bezelName = name;
+		bezelSkin = xBezelSkin();
+		QString err;
+		if (!name.isEmpty() && !bezelSkin.load(name, &err)) {
+			xlog(XLG_GL, XLL_WARN, "%s", err.toLocal8Bit().constData());
+			bezelSkin = xBezelSkin();
+		}
+		faceKey.clear();
+	}
+	bezelOn = !bezelSkin.name.isEmpty();
+	if (!bezelOn) {
+		vid_set_bezel_margins(0, 0, 0, 0);
+	} else {
+		// the ring, the slope, the face and a little of what is behind it, for its edge to
+		// show - none of that when the cabinet is as wide as the window
+		const double in = bezel_ring(bezelSkin, conf.vid.bezelOpen) + conf.vid.bezelDepth / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
+		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
+			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
+	}
+	return true;
+}
+
+// The cabinet's glass, device pixels from the bottom left: the picture's place, or wider
+// than the picture when the side fill goes inside it (conf.vid.bezelInside)
+QRect MainWin::glassRect(const QRect& pic) {
+	if (!conf.vid.bezelInside || !bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
+	const QRect g(drawGX, drawGY, drawGW, drawGH);
+	return g.contains(pic) ? g : pic;
+}
+
+// The cabinet's face as a texture the window's size, drawn again when the window, the
+// glass's place, the skin or its width changed.
+void MainWin::bezelFace(const QRect& pic, const QSize& view) {
+	const QRect glass = glassRect(pic);
+	// the picture's own round corners are the glass's while the glass is the picture
+	const double rad = (glass == pic) ? glassRadius(pic) : 0.0;
+	const double unit = ((std::fabs(widgetDpr(this) - drawDpr) < 1e-9) && (drawUnit > 0.0)) ? drawUnit : pic.height() / 100.0;
+	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelDepth, conf.vid.bezelOpen, conf.vid.bezelSlope);
+	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
+	if (conf.vid.bezelInside) {
+		// the cabinet is the whole window: nothing shows past it, whatever a pixel's rounding leaves
+		bezelGeom.outer = bezelGeom.outer.united(QRectF(0, 0, view.width(), view.height()));
+		bezelGeom.outerRad = 0;
+		bezelGeom.flush = true;
+	}
+	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
+		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
+		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3").arg(conf.vid.bezelCorner).arg(conf.vid.bezelOpen).arg(conf.vid.bezelSlope)
+		+ bezelSkin.face1().name();		// (a face in the window's color follows the style)
+	if (faceTex && (key == faceKey)) return;
+	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
+	if (!faceTex) glGenTextures(1, &faceTex);
+	glBindTexture(GL_TEXTURE_2D, faceTex);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, img.width(), img.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, img.constBits());
+	glBindTexture(GL_TEXTURE_2D, 0);
+	faceKey = key;
+}
+
+// aroundDraw's uniforms; the program is in use.
+// fill: 0 black, 1 the fill's own (Mirror, Letterbox), 2 what u_seen holds there (Stretched Edges)
+void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int fill, bool bezel) {
+	const int pw = pic.width();
+	const int ph = pic.height();
+	const int vw = view.width();
+	const int vh = view.height();
+	glUniform1i(aroundDraw.loc("u_seen"), 0);
+	glUniform1i(aroundDraw.loc("u_src"), 1);
+	glUniform1i(aroundDraw.loc("u_face"), 2);
+	glUniform1i(aroundDraw.loc("u_glow"), 3);
+	glUniform4f(aroundDraw.loc("u_pic"), GLfloat(pic.x()), GLfloat(pic.y()), GLfloat(pw), GLfloat(ph));
+	glUniform2f(aroundDraw.loc("u_view"), GLfloat(vw), GLfloat(vh));
+	// the room the fill is in: the window, or the cabinet's glass when it goes inside
+	const QRect glass = glassRect(pic);		// the picture's own place with no cabinet
+	const bool inside = (glass != pic);
+	const QRect room = inside ? glass : QRect(0, 0, vw, vh);
+	glUniform4f(aroundDraw.loc("u_room"), GLfloat(room.x()), GLfloat(room.y()), GLfloat(room.width()), GLfloat(room.height()));
+	glUniform4f(aroundDraw.loc("u_glass"), GLfloat(glass.x()), GLfloat(glass.y()), GLfloat(glass.width()), GLfloat(glass.height()));
+	glUniform1i(aroundDraw.loc("u_inside"), inside ? 1 : 0);
+	glUniform1f(aroundDraw.loc("u_dim"), GLfloat(conf.vid.fillDim / 100.0));
+	glUniform1f(aroundDraw.loc("u_fade"), GLfloat(conf.vid.fillFade / 100.0));
+	// a dot is pw / vsze.x pixels across, and as many down
+	const Video* vid = conf.zx->vid;
+	glUniform1f(aroundDraw.loc("u_ramp"), GLfloat(conf.vid.fillEdge * pw / (double)std::max(vid->vsze.x, 1)));
+	// 100 %: k = 10, the far edge of a bar a third of the picture wide drawn out 4 times
+	const bool mirror = (conf.vid.sideFill == SFILL_MIRROR);
+	glUniform1f(aroundDraw.loc("u_stretch"), GLfloat(mirror ? conf.vid.fillStretch * 0.1 : 0.0));
+	// (the small texture's rows go up, the frame's down)
+	GLfloat cover[4];
+	GLfloat paper[4];
+	fill_letterbox(pic.size(), room, true, cover, paper);
+	glUniform4f(aroundDraw.loc("u_cover"), cover[0], cover[1], cover[2], cover[3]);
+	glUniform4f(aroundDraw.loc("u_paper"), paper[0], paper[1], paper[2], paper[3]);
+	glUniform1i(aroundDraw.loc("u_only"), only ? 1 : 0);
+	glUniform1f(aroundDraw.loc("u_rad"), GLfloat(only ? 0.0 : glassRadius(pic)));
+	glUniform1i(aroundDraw.loc("u_fill"), fill);
+	glUniform1i(aroundDraw.loc("u_bezel"), bezel ? 1 : 0);
+	if (!bezel) return;
+	const xBezelGeom& g = bezelGeom;
+	glUniform4f(aroundDraw.loc("u_bz"), GLfloat(g.ring), GLfloat(g.slope), GLfloat(g.openRad), GLfloat(g.slopeRad));
+	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
+	glUniform2f(aroundDraw.loc("u_outerEdge"), GLfloat(g.outerRad), GLfloat(g.shadow));
+	// the skin's colors are coded, the shader adds light
+	const QColor sc = bezelSkin.slope();
+	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2)), GLfloat(std::pow(sc.greenF(), 2.2)), GLfloat(std::pow(sc.blueF(), 2.2)));
+	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
+	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
+	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
+	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
+	// the bundled looks have it - none while a dot is under two and a half pixels, all of
+	// it from three and a half. Stretched Edges is drawn on past the picture: no bend
+	float bx = 0.0f;
+	float by = 0.0f;
+	const float curve = (conf.vid.sideFill == SFILL_EDGES) ? 0.0f : chain.drawnParam("CURVE");
+	if ((curve > 0.0f) && (chainFrame.dots.height() > 0)) {
+		const double t = qBound(0.0, ph / double(chainFrame.dots.height()) - 2.5, 1.0);
+		const double k = curve * t * t * (3.0 - 2.0 * t);
+		bx = float(k * chain.drawnParam("CURVEX", 1.0f));
+		by = float(k * chain.drawnParam("CURVEY", 1.0f));
+	}
+	glUniform3f(aroundDraw.loc("u_bend"), bx, by, ((bx > 0.0f) || (by > 0.0f)) ? 1.0f : 0.0f);
+}
+
+// The radius of the screen's round corners, pixels: a chain's parameter named CORNER is
+// that as a share of the picture's shorter side, and its last pass has cut them by it.
+// Stretched Edges is drawn on past the picture, with no corners of its own.
+double MainWin::glassRadius(const QRect& pic) {
+	if (conf.vid.sideFill == SFILL_EDGES) return 0.0;
+	return chain.drawnParam("CORNER") * std::min(pic.width(), pic.height());
+}
+
+// Brightness and Fade multiplied into the bars drawn already (Stretched Edges)
+void MainWin::aroundDim(const QRect* clip) {
+	if ((conf.vid.fillDim >= 100) && (conf.vid.fillFade <= 0)) return;
+	const QRect pic = chainFrame.pic;
+	const QSize view = chainFrame.view;
+	glViewport(0, 0, view.width(), view.height());
+	glUseProgram(aroundDraw.id());
+	aroundUniforms(pic, view, true, 0, false);
+	vao.bind();
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ZERO, GL_SRC_COLOR);
+	glEnable(GL_SCISSOR_TEST);
+	for (const QRect& bar : fill_bars(pic, view, clip)) {
+		if (bar.isEmpty()) continue;
+		glScissor(bar.x(), bar.y(), bar.width(), bar.height());
+		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	}
+	glDisable(GL_BLEND);
+	if (clip) {
+		glScissor(clip->x(), clip->y(), clip->width(), clip->height());
+	} else {
+		glDisable(GL_SCISSOR_TEST);
+	}
+	vao.release();
+	glUseProgram(0);
+}
+
+// Stretched Edges into what is bound: the picture and its bars by the look's own shader,
+// Brightness and Fade multiplied in. clip: as aroundPaint's; more: the fill's timed
+// segment is left open for what the caller draws after
+void MainWin::aroundEdges(const QRect* clip, bool more) {
+	const QRect pic = chainFrame.pic;
+	const QSize view = chainFrame.view;
+	const int blk = qBound(0, conf.vid.fillBlur, SFILL_BLUR_MAX);
+	if (blk <= 0) {
+		// the picture and the bars are one draw (and no blurred copies are kept for it)
+		if (!clip) chain.softRelease();
+		drawPicture(true);
+		chain.segBegin(xShaderChain::SEG_FILL);
+	} else {
+		// the same quad twice, so the pattern has no seam: the picture as it is,
+		// the bars from the shader's textures blurred
+		glEnable(GL_SCISSOR_TEST);
+		QVector<QRect> cut;
+		cut << (clip ? (pic & *clip) : pic);
+		drawPicture(true, false, &cut);
+		chain.segBegin(xShaderChain::SEG_FILL);
+		if (!clip) chain.softInputs(chainFrame, blk);
+		cut = fill_bars(pic, view, clip);
+		drawPicture(true, true, &cut);
+		if (clip) {
+			glScissor(clip->x(), clip->y(), clip->width(), clip->height());
+		} else {
+			glDisable(GL_SCISSOR_TEST);
+		}
+	}
+	aroundDim(clip);
+	if (!more) chain.segEnd();
+}
+
+// The picture and what is around it. clip: a part of the window drawn again from what
+// the paint left (the slot under REC); the caller has scissored to it.
+void MainWin::aroundPaint(const QRect* clip) {
+	const QRect pic = chainFrame.pic;
+	const QSize view = chainFrame.view;
+	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
+	const bool bezel = bezelOn;
+	const bool edges = (conf.vid.sideFill == SFILL_EDGES);
+	const bool own = (conf.vid.sideFill == SFILL_MIRROR) || (conf.vid.sideFill == SFILL_LETTERBOX);
+	if (edges && !bezel) {
+		// nothing lies over the screen and its bars: straight into the window
+		// (...and what another fill or a cabinet kept goes)
+		if (!clip && (seen.tex || faceTex)) dropAround(false);
+		aroundEdges(clip, false);
+		aroundOk = true;
+		return;
+	}
+	if (!clip) {
+		aroundOk = false;
+		if (!seenTarget(view)) {
+			drawPicture();		// no target: the picture alone, as with no fill
+			return;
+		}
+		// what this fill and this cabinet do not use goes: the other fill's small
+		// copy, Stretched Edges' blurred ones, a cabinet's face and its light
+		if (!edges) chain.softRelease();
+		if (!own) chain.softDrop(aroundSoft);
+		if (!bezel) {
+			chain.softDrop(bezelSoft);
+			if (faceTex) glDeleteTextures(1, &faceTex);
+			faceTex = 0;
+			faceKey.clear();
+		}
+		glBindFramebuffer(GL_FRAMEBUFFER, seen.levels[0].fbo);
+		if (edges) aroundEdges(nullptr, true);
+		else drawPicture();
+		glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
+		chain.segBegin(xShaderChain::SEG_FILL);
+		const Video* vid = conf.zx->vid;
+		const QRect from = pic & QRect(QPoint(0, 0), view);
+		aroundOk = true;
+		if (own) {
+			// the blur is 2 texels: 2 * dots a texel
+			const int per = qBound(SFILL_BLUR_LOW, conf.vid.fillBlur, SFILL_BLUR_MAX);
+			const QSize sz((vid->vsze.x + per - 1) / per, (vid->vsze.y + per - 1) / per);
+			const GLint wrap = (conf.vid.sideFill == SFILL_MIRROR) ? GL_MIRRORED_REPEAT : GL_CLAMP_TO_EDGE;
+			aroundOk = chain.soften(aroundSoft, seen.tex, from, sz, GL_RGBA8, wrap, 2.2f, false);
+		}
+		if (bezel && aroundOk) {
+			// the reflection's own copy: the fill's follows the fill's Blur
+			const QSize sz((vid->vsze.x + 1) / 2, (vid->vsze.y + 1) / 2);
+			aroundOk = chain.soften(bezelSoft, seen.tex, from, sz, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, false);
+			if (aroundOk) {
+				// wider and wider copies of it, down to the whole picture's mean
+				glBindTexture(GL_TEXTURE_2D, bezelSoft.tex);
+				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+				glGenerateMipmap(GL_TEXTURE_2D);
+				glBindTexture(GL_TEXTURE_2D, 0);
+			}
+			bezelFace(pic, view);
+		}
+	}
+	if (!aroundOk) {
+		// the picture is in its texture, not in the window: put there by the old way
+		chain.segEnd();
+		drawPicture();
+		return;
+	}
+	glDisable(GL_BLEND);
+	glViewport(0, 0, view.width(), view.height());
+	glUseProgram(aroundDraw.id());
+	aroundUniforms(pic, view, false, own ? 1 : (edges ? 2 : 0), bezel);
+	const GLuint tex[4] = {seen.tex, own ? aroundSoft.tex : seen.tex, bezel ? faceTex : seen.tex, bezel ? bezelSoft.tex : seen.tex};
+	for (int i = 3; i >= 0; i--) {
+		glActiveTexture(GL_TEXTURE0 + i);
+		glBindTexture(GL_TEXTURE_2D, tex[i]);
+	}
+	vao.bind();
+	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	vao.release();
+	for (int i = 3; i >= 0; i--) {
+		glActiveTexture(GL_TEXTURE0 + i);
+		glBindTexture(GL_TEXTURE_2D, 0);
+	}
+	glUseProgram(0);
+	chain.segEnd();
+}

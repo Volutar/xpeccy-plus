@@ -7,12 +7,13 @@
 
 The page has four groups:
 
-- **Picture** - **Border**, **Fit** (**Stretch**, **Keep ratio** or **Integer scale**),
-  **Side fill**, **Palette** with the {icon}`edit` button for the **Palette Editor**,
-  **Display** with the {icon}`settings` button for the look's settings, and on the right
-  the window scale (**Scale x1** to **Scale x6**),
-  **Fullscreen**, **VSync**, **Frame skip** and **Grayscale**. The scale, **Fullscreen**,
-  **Fit**, **Side fill**, the palette and the look are the same settings as in the
+- **Picture** - **Fit** (**Stretch**, **Keep ratio** or **Integer scale**), **Border**,
+  **Side fill**, **Display** with the {icon}`settings` button for the look's settings,
+  **Bezel**, **Palette** with the {icon}`edit` button for the **Palette Editor**, and on
+  the right the window scale (**Scale x1** to **Scale x6**),
+  **Fullscreen**, **VSync**, **Flat screen**, **Frame skip** and **Grayscale**. The scale,
+  **Fullscreen**, **Fit**, **Side fill**, the bezel, the palette, the look and **Flat
+  screen** are the same settings as in the
   **View** menu, where **Fit** is **Keep Aspect Ratio** and **Integer Scale**; see
   [View menu](view.md), and [Display](view.md#display) for the looks and their settings.
   For **VSync** see [VSync](#vsync), for **Frame skip** see [Frame skip](#frame-skip).
@@ -37,9 +38,10 @@ every slider back where it starts, and **Cancel** puts back what was there.
 
 - **Blur** - how soft the fill is, from crisp to a wide glow. At **Off**, its left end,
   **Stretched edges** is sharp: every row of the picture's edge dots runs on to the
-  window's edge as it is, through the shader with its scanlines and mask; **Mirror** and
-  **Letterbox** take Off as the first step. A shader of your own draws there what it draws
-  past the picture's edge (see `config/shaders/README.md`);
+  window's edge as it is; **Mirror** and **Letterbox** take Off as the first step.
+  **Stretched edges** is the screen itself going on: the look draws it, so its scanlines
+  and mask run on past the picture with no seam, at any blur. A shader of your own draws
+  there what it draws past the picture's edge (see `config/shaders/README.md`);
 - **Brightness** - how bright it is beside the picture;
 - **Fade** - how much darker it gets towards the screen's edge;
 - **Edge** - how gently the picture runs into the fill; with **Letterbox**, also how wide
@@ -51,6 +53,43 @@ every slider back where it starts, and **Cancel** puts back what was there.
 
 The button is grayed out with **Black** and **Border + black**. Without OpenGL only these
 two can be picked.
+
+Under a look the fill is as bright as the picture: **Mirror** and **Letterbox** take the
+picture as it is shown, a bent screen and its round corners too.
+
+## Bezel
+
+```{index} Bezel, cabinet, Frame
+```
+
+**Bezel** draws a monitor's cabinet around the picture: **None**; **Frame** - a slope
+round the screen and a narrow dark frame; **Themed Frame** - the same in the window's own
+color, of the style chosen on the **Appearance** page; **Dark Monitor** or **Beige
+Monitor** - a whole cabinet with a dark insert round the screen. It is the same choice as **View >
+Display > Bezel**. The slope shows the picture's reflection, and with a curved look its
+opening bends as the screen does.
+
+The whole cabinet is in the window as soon as it is on: a window of a scale's own size
+grows by it, in fullscreen or a window of another size the picture gets smaller.
+
+![The bezel settings](images/options-video-bezel.png)
+
+The {icon}`settings` button beside the list, and **View > Display > Bezel >
+Settings...**, open its settings; the window shows every move at once.
+
+- **Depth** - how deep the screen sits behind the cabinet's face: the slope's width;
+- **Glass corners**, **Slope corners** - how round the slope is by the glass and at its
+  outer edge; with both small its sides meet in a sharp line, as on later monitors;
+- **Cabinet corners** - how round the cabinet's own corners are;
+- **Reflection** - how much of the picture's light the cabinet shows;
+- **Zoom** - closer to the screen: the cabinet runs past the window's edges, up to the
+  picture as big as without one;
+- **Fill inside** - the cabinet is as wide as the window, its glass takes all the room
+  it leaves, and the side fill goes inside the glass around the picture. It is off at
+  first: the cabinet fits the picture and the side fill is around the cabinet.
+
+Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** gets none
+either. Cabinets of your own are small text files: see `res/bezels/README.md`.
 
 ## VSync
 

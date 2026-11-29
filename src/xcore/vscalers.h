@@ -48,6 +48,20 @@ bool sfill_sharp();
 #define SFILL_EDGE_DEF	12
 #define SFILL_STRETCH_DEF	50
 
+// the cabinet around the picture (conf.vid.bezel*, xgui/bezelskin)
+#define BEZEL_DEPTH_MIN		10
+#define BEZEL_DEPTH_MAX		120
+#define BEZEL_DEPTH_DEF		45
+#define BEZEL_REFLECT_DEF	50
+#define BEZEL_CORNER_MAX		60
+#define BEZEL_OPEN_DEF		20
+#define BEZEL_SLOPE_DEF		20
+#define BEZEL_CORNER_DEF		12
+// what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
+void vid_set_bezel_margins(double left, double right, double top, double bottom);
+// a cabinet is in use: it has been given room (none for one that is named and not drawn)
+bool vid_bezel_room();
+
 // Where the frame goes inside the window, in window pixels. The picture is
 // always drawn at a whole multiple of the dot, so this is the window itself in
 // windowed mode and a centered rectangle with black around it in fullscreen
@@ -56,6 +70,17 @@ extern int drawX;
 extern int drawY;
 extern int drawW;
 extern int drawH;
+extern int drawRoomW;	// the room the picture stands in: the window's, a cabinet's margins in it
+extern int drawRoomH;
+// a cabinet's glass, device pixels from the bottom left: the picture's own place, or with
+// conf.vid.bezelInside what the cabinet's margins leave of the window
+extern int drawGX;
+extern int drawGY;
+extern int drawGW;
+extern int drawGH;
+// a hundredth of the height a cabinet's lengths are counted from, device pixels: the picture's,
+// or with conf.vid.bezelInside the one the picture was planned at (a border shown first may make it taller)
+extern double drawUnit;
 // window pixels per dot, or 0 when the picture is stretched to the screen
 extern int drawZoom;
 // the same in device pixels, as GL draws it, and the screen scale it was laid out at
@@ -95,5 +120,8 @@ typedef struct {
 // intScale: a whole number of device pixels per dot, as many as fit (keepRatio only)
 vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
 	double xscale, double dpr);
+// ...with the cabinet in use round the picture: its margins are in the room too
+vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
+	double xscale, double dpr, QRect* glass = nullptr, double* unit = nullptr);
 // The GUI supplies the current monitor size in logical pixels; setters reuse it.
 void vid_upd_scale(const QSize& screenSize = QSize());

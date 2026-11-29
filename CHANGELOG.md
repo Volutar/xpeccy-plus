@@ -11,6 +11,13 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
+- **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and Options >
+  Video. Frame is a slope round the screen with the picture's reflection in it, Themed
+  Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
+  Settings... sets its depth, corners, reflection and zoom while you look. It follows a
+  curved screen. With Fill inside the cabinet is as wide as the window and the side fill
+  goes inside its glass. Cabinets of your own: `res/bezels/README.md`.
+
 - **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module.
   Options > Machine, ZiFi: ESP-01 (emulated) fits the module the ZX Spectrum Next has, on
   the computer's network; the ZiFi client and ESP probe 2 run on it. Not connected as the
@@ -136,6 +143,11 @@ before that point is upstream's history and is not repeated here.
   machine goes on as it was.
 
 ### Changed
+
+- **The side fill under a Display look is as bright as the picture**: Stretched Edges is
+  drawn by the look itself at any Blur, so its scanlines and mask run on past the picture
+  with no seam; Mirror and Letterbox take the picture as it is shown. With round corners
+  the fill shows past them, not black. *(reported by Volutar)*
 
 - **Starts faster**: the first frame comes about 0.1 s sooner, and a folder opened as a hard
   disk or a divMMC card is read only on a machine that has that drive - with one, the

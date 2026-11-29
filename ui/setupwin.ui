@@ -1315,7 +1315,7 @@ none - nothing comes back (+2A, +3)</string>
              <layout class="QHBoxLayout" name="horizontalLayout_pic">
               <item>
                <layout class="QGridLayout" name="gridLayout_2" columnstretch="0,0,1" columnminimumwidth="55,0,0">
-               <item row="0" column="0">
+               <item row="1" column="0">
                 <widget class="QLabel" name="label_3">
                  <property name="toolTip">
                   <string>How much border is shown around the screen</string>
@@ -1325,7 +1325,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="0" column="1">
+               <item row="1" column="1">
                 <widget class="xSlider" name="bszsld">
                  <property name="minimumSize">
                   <size>
@@ -1359,21 +1359,21 @@ none - nothing comes back (+2A, +3)</string>
                    </property>
                 </widget>
                </item>
-               <item row="0" column="2">
+               <item row="1" column="2">
                 <widget class="QLabel" name="bszlab">
                  <property name="text">
                   <string/>
                  </property>
                 </widget>
                </item>
-               <item row="1" column="0">
+               <item row="0" column="0">
                 <widget class="QLabel" name="labFit">
                  <property name="text">
                   <string>Fit</string>
                  </property>
                 </widget>
                </item>
-               <item row="1" column="1">
+               <item row="0" column="1">
                 <widget class="QComboBox" name="cbFit">
                  <property name="minimumSize">
                   <size>
@@ -1432,14 +1432,54 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="3" column="0">
+               <item row="4" column="0">
+                <widget class="QLabel" name="labBezel">
+                 <property name="text">
+                  <string>Bezel</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="4" column="1">
+                <widget class="QComboBox" name="cbBezel">
+                 <property name="minimumSize">
+                  <size>
+                   <width>200</width>
+                   <height>0</height>
+                  </size>
+                 </property>
+                 <property name="maximumSize">
+                  <size>
+                   <width>200</width>
+                   <height>16777215</height>
+                  </size>
+                 </property>
+                 <property name="toolTip">
+                  <string>A monitor's cabinet drawn around the picture</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="4" column="2">
+                <widget class="QToolButton" name="tbBezel">
+                 <property name="toolTip">
+                  <string>The cabinet's depth, corners, reflection and zoom</string>
+                 </property>
+                 <property name="text">
+                  <string>...</string>
+                 </property>
+                 <property name="icon">
+                  <iconset resource="../xpeccy.qrc">
+                   <normaloff>:/images/settings.png</normaloff>:/images/settings.png</iconset>
+                 </property>
+                </widget>
+               </item>
+               <item row="5" column="0">
                 <widget class="QLabel" name="labPalPreset">
                  <property name="text">
                   <string>Palette</string>
                  </property>
                 </widget>
                </item>
-               <item row="3" column="1">
+               <item row="5" column="1">
                 <widget class="QComboBox" name="cbPalPreset">
                  <property name="minimumSize">
                   <size>
@@ -1458,7 +1498,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="3" column="2">
+               <item row="5" column="2">
                 <layout class="QHBoxLayout" name="horizontalLayout_40">
                  <item>
                   <widget class="QToolButton" name="tbPalEdit">
@@ -1503,14 +1543,14 @@ none - nothing comes back (+2A, +3)</string>
                  </item>
                 </layout>
                </item>
-               <item row="4" column="0">
+               <item row="3" column="0">
                 <widget class="QLabel" name="labShader">
                  <property name="text">
                   <string>Display</string>
                  </property>
                 </widget>
                </item>
-               <item row="4" column="1">
+               <item row="3" column="1">
                 <widget class="QComboBox" name="cbShader">
                  <property name="minimumSize">
                   <size>
@@ -1529,7 +1569,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="4" column="2">
+               <item row="3" column="2">
                 <layout class="QHBoxLayout" name="horizontalLayout_disp">
                  <item>
                   <widget class="QToolButton" name="tbDisplay">
@@ -1570,13 +1610,6 @@ none - nothing comes back (+2A, +3)</string>
                   </spacer>
                  </item>
                 </layout>
-               </item>
-               <item row="5" column="1" colspan="2">
-                <widget class="QCheckBox" name="cbFlatScreen">
-                 <property name="text">
-                  <string>Flat screen</string>
-                 </property>
-                </widget>
                </item>
                </layout>
               </item>
@@ -1643,6 +1676,13 @@ Integer scaling, so every pixel is the same size</string>
                       </property>
                       <property name="text">
                        <string>VSync</string>
+                      </property>
+                     </widget>
+                    </item>
+                    <item>
+                     <widget class="QCheckBox" name="cbFlatScreen">
+                      <property name="text">
+                       <string>Flat screen</string>
                       </property>
                      </widget>
                     </item>

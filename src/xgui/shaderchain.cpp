@@ -945,6 +945,12 @@ bool xShaderChain::init(const QString& cacheDir) {
 		textures.clear();
 		preset = xShdPreset();
 		none.forget();
+		softDown.forget();
+		softBlur.forget();
+		softCopy.forget();
+		softState = 0;
+		softPool.clear();
+		softTex.clear();
 		for (Seg& s : segs) s = Seg();
 		black = vao = vbo = 0;
 		bad = live = false;
@@ -1023,6 +1029,7 @@ void xShaderChain::clear() {
 		}
 	}
 	passes.clear();
+	softRelease();		// by bind of a chain that is gone
 	for (Tex& t : textures)
 		if (t.tex && (t.tex != black)) glDeleteTextures(1, &t.tex);
 	textures.clear();
@@ -1045,6 +1052,13 @@ void xShaderChain::clear() {
 void xShaderChain::destroy() {
 	clear();
 	none.destroy();
+	softDown.destroy();
+	softBlur.destroy();
+	softCopy.destroy();
+	softState = 0;
+	for (xSoftTex& t : softPool) softDrop(t);
+	softPool.clear();
+	softTex.clear();
 	for (auto& a : samplers)
 		for (auto& b : a)
 			for (GLuint& s : b)
@@ -1481,73 +1495,76 @@ void xShaderChain::unbind(const std::vector<Bind>& binds) {
 	glActiveTexture(GL_TEXTURE0);
 }
 
+// the texture a bind reads or tells the size of; false: the bind is of another kind
+bool xShaderChain::bindTex(const Bind& b, int pass, const xChainFrame& frm, GLuint srcTex, const QSize& srcSize,
+		GLuint* tex, QSize* size) const {
+	switch (b.kind) {
+		case K_SOURCE: case K_SOURCE_SIZE:
+			*tex = srcTex;
+			*size = srcSize;
+			return true;
+		case K_ORIGINAL: case K_ORIGINAL_SIZE:
+			*tex = frm.cur.tex;
+			*size = frm.cur.size;
+			return true;
+		case K_HISTORY: case K_HISTORY_SIZE: {
+			const xFrameTex& h = b.index ? frm.hist[b.index] : frm.cur;
+			*tex = h.tex ? h.tex : black;
+			*size = h.tex ? h.size : frm.cur.size;
+			return true;
+		}
+		case K_PASSOUT: case K_PASSOUT_SIZE: {
+			const bool ok = (b.index < (int)passes.size()) && (pass > b.index) && passes[b.index].outTex;
+			*tex = ok ? passes[b.index].outTex : black;
+			*size = ok ? passes[b.index].outSize : srcSize;
+			return true;
+		}
+		case K_FEEDBACK: case K_FEEDBACK_SIZE: {
+			const Pass* q = (b.index < (int)passes.size()) ? &passes[b.index] : nullptr;
+			// a pass later in the chain has not drawn yet this paint: its last output
+			// is still the current one
+			const Target* t = (q && q->feedback) ? &q->tgt[q->flipped ? 1 - q->cur : q->cur] : nullptr;
+			*tex = (t && t->tex) ? t->tex : black;
+			*size = (t && t->tex) ? t->size : srcSize;
+			return true;
+		}
+		case K_TEXTURE: case K_TEXTURE_SIZE:
+			*tex = textures[b.index].tex;
+			*size = textures[b.index].size;
+			return true;
+	}
+	return false;
+}
+
 // The uniforms of a program for one draw. legacyTex: the textures are read with their
 // own filter and wrap, as an old file and the built-in program always read the frame;
-// otherwise through the pass's sampler.
+// otherwise through the pass's sampler. soft: by bind, a texture read in place of its own.
 void xShaderChain::apply(const std::vector<Bind>& binds, int pass, const xChainFrame& frm,
 		GLuint srcTex, const QSize& srcSize, const QSize& outSize, const float* mvp,
-		const float place[4], bool wide, bool legacyTex) {
+		const float place[4], bool wide, bool legacyTex, const std::vector<GLuint>* soft) {
 	const xShdPass* sp = (pass >= 0) ? &preset.passes[pass] : nullptr;
 	const bool linear = sp && sp->linear;
 	const int wrap = (sp && !wide) ? sp->wrap : XSHD_WRAP_CLAMP;
 	const xFrameNums& m = frm.cur.nums;
-	for (const Bind& b : binds) {
+	if (soft && (soft->size() != binds.size())) soft = nullptr;
+	for (size_t i = 0; i < binds.size(); i++) {
+		const Bind& b = binds[i];
 		GLuint tex = 0;
 		QSize size;
-		GLuint smp = 0;
-		bool isTex = true;
-		switch (b.kind) {
-			case K_SOURCE: case K_SOURCE_SIZE:
-				tex = srcTex;
-				size = srcSize;
-				if (!legacyTex) smp = sampler(linear, wrap, sp && sp->mipmap);
-				break;
-			case K_ORIGINAL: case K_ORIGINAL_SIZE:
-				tex = frm.cur.tex;
-				size = frm.cur.size;
-				if (!legacyTex) smp = sampler(linear, wrap, false);
-				break;
-			case K_HISTORY: case K_HISTORY_SIZE: {
-				const xFrameTex& h = b.index ? frm.hist[b.index] : frm.cur;
-				tex = h.tex ? h.tex : black;
-				size = h.tex ? h.size : frm.cur.size;
-				if (!legacyTex) smp = sampler(linear, wrap, false);
-				break;
-			}
-			case K_PASSOUT: case K_PASSOUT_SIZE: {
-				const bool ok = (b.index < (int)passes.size()) && (pass > b.index) && passes[b.index].outTex;
-				tex = ok ? passes[b.index].outTex : black;
-				size = ok ? passes[b.index].outSize : srcSize;
-				if (!legacyTex) smp = sampler(linear, wrap, false);
-				break;
-			}
-			case K_FEEDBACK: case K_FEEDBACK_SIZE: {
-				const Pass* q = (b.index < (int)passes.size()) ? &passes[b.index] : nullptr;
-				// a pass later in the chain has not drawn yet this paint: its last output
-				// is still the current one
-				const Target* t = (q && q->feedback) ? &q->tgt[q->flipped ? 1 - q->cur : q->cur] : nullptr;
-				tex = (t && t->tex) ? t->tex : black;
-				size = (t && t->tex) ? t->size : srcSize;
-				if (!legacyTex) smp = sampler(linear, wrap, false);
-				break;
-			}
-			case K_TEXTURE: case K_TEXTURE_SIZE:
-				tex = textures[b.index].tex;
-				size = textures[b.index].size;
-				smp = textures[b.index].sampler;
-				break;
-			default:
-				isTex = false;
-				break;
-		}
-		if (isTex) {
-			if (b.kind < K_SAMPLERS) {
-				glActiveTexture(GL_TEXTURE0 + b.unit);
-				glBindTexture(GL_TEXTURE_2D, tex);
-				glBindSampler(b.unit, smp);
-			} else {
+		if (bindTex(b, pass, frm, srcTex, srcSize, &tex, &size)) {
+			if (b.kind >= K_SAMPLERS) {
 				size4(this, b.loc, size);
+				continue;
 			}
+			// a blurred copy stands in at the same size, with no mipmaps of its own
+			const bool softHere = soft && (*soft)[i];
+			if (softHere) tex = (*soft)[i];
+			GLuint smp = 0;
+			if (b.kind == K_TEXTURE) smp = textures[b.index].sampler;
+			else if (!legacyTex) smp = sampler(linear, wrap, (b.kind == K_SOURCE) && sp && sp->mipmap && !softHere);
+			glActiveTexture(GL_TEXTURE0 + b.unit);
+			glBindTexture(GL_TEXTURE_2D, tex);
+			glBindSampler(b.unit, smp);
 			continue;
 		}
 		switch (b.kind) {
@@ -1611,6 +1628,7 @@ void xShaderChain::run(const xChainFrame& frm, bool use) {
 	useChain = use && live && frm.cur.tex;
 	lastTex = frm.cur.tex;
 	lastSize = frm.cur.size;
+	softTex.clear();
 	for (Pass& p : passes) {
 		p.outTex = 0;
 		p.ran = false;
@@ -1707,25 +1725,38 @@ void xShaderChain::run(const xChainFrame& frm, bool use) {
 	lastSize = srcSize;
 }
 
-void xShaderChain::drawLast(const xChainFrame& frm, const float place[4], bool wide, const std::function<void()>& quad) {
+float xShaderChain::drawnParam(const QString& name, float none) const {
+	if (!useChain) return 0.0f;
+	for (const xShdParam& p : preset.params)
+		if (p.name == name) return p.value;
+	return none;
+}
+
+int xShaderChain::lastPass() const {
 	const int n = (int)passes.size();
-	Pass* lp = (useChain && n) ? &passes[n - 1] : nullptr;
-	const bool chainLast = lp && lp->on && lp->prg.ready() && lp->bound;
-	xGlProgram& p = chainLast ? lp->prg : none;
-	const std::vector<Bind>& binds = chainLast ? lp->binds : noneBinds;
+	const Pass* lp = (useChain && n) ? &passes[n - 1] : nullptr;
+	return (lp && lp->on && lp->prg.ready() && lp->bound) ? n - 1 : -1;
+}
+
+void xShaderChain::drawLast(const xChainFrame& frm, const float place[4], bool wide, const std::function<void()>& quad,
+		bool soft, bool timeIt) {
+	const int last = lastPass();
+	const bool chainLast = (last >= 0);
+	xGlProgram& p = chainLast ? passes[last].prg : none;
+	const std::vector<Bind>& binds = chainLast ? passes[last].binds : noneBinds;
 	if (!p.ready()) return;
 	const GLuint src = useChain ? lastTex : frm.cur.tex;
 	const QSize srcSize = useChain ? lastSize : frm.cur.size;
 	// an old file and the built-in program read the texture as it is set up itself
 	const bool legacyTex = !chainLast || preset.legacy;
-	segBegin(SEG_PICTURE);
-	if (chainLast && !preset.legacy && preset.passes[n - 1].mipmap) {
+	if (timeIt) segBegin(SEG_PICTURE);
+	if (chainLast && !preset.legacy && preset.passes[last].mipmap && !soft) {
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, src);
 		glGenerateMipmap(GL_TEXTURE_2D);
 	}
 	glUseProgram(p.id());
-	apply(binds, chainLast ? n - 1 : -1, frm, src, srcSize, frm.pic.size(), kMvpWindow, place, wide, legacyTex);
+	apply(binds, last, frm, src, srcSize, frm.pic.size(), kMvpWindow, place, wide, legacyTex, soft ? &softTex : nullptr);
 	int srcUnit = 0;
 	for (const Bind& b : binds)
 		if (b.kind == K_SOURCE) srcUnit = b.unit;
@@ -1747,7 +1778,273 @@ void xShaderChain::drawLast(const xChainFrame& frm, const float place[4], bool w
 	}
 	unbind(binds);
 	glUseProgram(0);
-	segEnd();
+	if (timeIt) segEnd();
+}
+
+// ---------------------------------------------------------------- blurred copies
+
+const char* xshd_full_vertex() {
+	return
+		"layout(location=0) in vec2 a_pos;\n"
+		"void main() {\n"
+		"    gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);\n"
+		"}\n";
+}
+
+namespace {
+
+// one texel = the mean of a block of the source's texels, read one by one.
+// u_from: the source's part, texels; u_blk: its texels a texel here;
+// u_gamma: the values are averaged as light out of that coding (1: as they are)
+const char* softDownBody() {
+	return
+		"uniform highp sampler2D u_src;\n"
+		"uniform vec4 u_from;\n"
+		"uniform vec2 u_blk;\n"
+		"uniform float u_gamma;\n"
+		"out vec4 fragColor;\n"
+		"void main() {\n"
+		"    vec2 at = floor(gl_FragCoord.xy);\n"
+		"    ivec2 org = ivec2(u_from.xy);\n"
+		"    ivec2 lo = min(ivec2(floor(at * u_blk)), ivec2(u_from.zw) - 1);\n"
+		"    ivec2 hi = min(ivec2(ceil((at + 1.0) * u_blk)), ivec2(u_from.zw));\n"
+		"    vec4 sum = vec4(0.0);\n"
+		"    float n = 0.0;\n"
+		"    for (int y = lo.y; y < hi.y; y++) {\n"
+		"        for (int x = lo.x; x < hi.x; x++) {\n"
+		"            vec4 c = texelFetch(u_src, org + ivec2(x, y), 0);\n"
+		"            if (u_gamma != 1.0) c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(u_gamma));\n"
+		"            sum += c;\n"
+		"            n += 1.0;\n"
+		"        }\n"
+		"    }\n"
+		"    sum /= max(n, 1.0);\n"
+		"    if (u_gamma != 1.0) sum.rgb = pow(sum.rgb, vec3(1.0 / u_gamma));\n"
+		"    fragColor = sum;\n"
+		"}\n";
+}
+
+// 9-tap gaussian, sigma 2 texels, along u_dir (one texel in uv), as light too
+const char* softBlurBody() {
+	return
+		"uniform highp sampler2D u_src;\n"
+		"uniform vec2 u_dir;\n"
+		"uniform float u_gamma;\n"
+		"out vec4 fragColor;\n"
+		"const float w[5] = float[5](0.2042, 0.1802, 0.1238, 0.0663, 0.0276);\n"
+		"vec4 tap(vec2 uv) {\n"
+		"    vec4 c = texture(u_src, uv);\n"
+		"    if (u_gamma != 1.0) c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(u_gamma));\n"
+		"    return c;\n"
+		"}\n"
+		"void main() {\n"
+		"    vec2 uv = gl_FragCoord.xy / vec2(textureSize(u_src, 0));\n"
+		"    vec4 c = tap(uv) * w[0];\n"
+		"    for (int i = 1; i < 5; i++) {\n"
+		"        c += tap(uv + u_dir * float(i)) * w[i];\n"
+		"        c += tap(uv - u_dir * float(i)) * w[i];\n"
+		"    }\n"
+		"    if (u_gamma != 1.0) c.rgb = pow(c.rgb, vec3(1.0 / u_gamma));\n"
+		"    fragColor = c;\n"
+		"}\n";
+}
+
+// the small texture over a target of any size; u_px: one over the target's size
+const char* softCopyBody() {
+	return
+		"uniform highp sampler2D u_src;\n"
+		"uniform vec2 u_px;\n"
+		"out vec4 fragColor;\n"
+		"void main() {\n"
+		"    fragColor = texture(u_src, gl_FragCoord.xy * u_px);\n"
+		"}\n";
+}
+
+} // anonymous namespace
+
+bool xShaderChain::softPrograms() {
+	if (softState) return softState > 0;
+	softState = -1;
+	const QByteArray vtx = xshd_compose(xshd_full_vertex());
+	builtin(softDown, vtx, xshd_compose(softDownBody()));
+	builtin(softBlur, vtx, xshd_compose(softBlurBody()));
+	builtin(softCopy, vtx, xshd_compose(softCopyBody()));
+	if (softDown.ready() && softBlur.ready() && softCopy.ready()) softState = 1;
+	return softState > 0;
+}
+
+bool xShaderChain::softLevel(xSoftTex::Level& l, const QSize& size, GLenum fmt) {
+	if (l.tex && (l.size == size) && (l.fmt == fmt)) return true;
+	if (!l.tex) glGenTextures(1, &l.tex);
+	if (!l.fbo) glGenFramebuffers(1, &l.fbo);
+	glBindTexture(GL_TEXTURE_2D, l.tex);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	const GLenum type = (fmt == GL_RGBA16F) ? GL_HALF_FLOAT : GL_UNSIGNED_BYTE;
+	glTexImage2D(GL_TEXTURE_2D, 0, fmt, size.width(), size.height(), 0, GL_RGBA, type, nullptr);
+	glBindFramebuffer(GL_FRAMEBUFFER, l.fbo);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, l.tex, 0);
+	const bool ok = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+	l.size = ok ? size : QSize();
+	l.fmt = fmt;
+	return ok;
+}
+
+void xShaderChain::softDrop(xSoftTex& t) {
+	for (xSoftTex::Level& l : t.levels) {
+		if (l.fbo) glDeleteFramebuffers(1, &l.fbo);
+		if (l.tex) glDeleteTextures(1, &l.tex);
+	}
+	t = xSoftTex();
+}
+
+bool xShaderChain::soften(xSoftTex& t, GLuint src, const QRect& from, const QSize& smallAsked, GLenum fmt, GLint wrap,
+		float gamma, bool full) {
+	t.tex = 0;
+	if (!src || from.isEmpty() || smallAsked.isEmpty() || !softPrograms()) return false;
+	const QSize small = smallAsked.boundedTo(from.size());
+	// The steps down. A block of thousands of texels is a long loop in few fragments,
+	// which a GPU does badly: a quarter at a time until six texels or less are left
+	std::vector<QSize> sizes;
+	QSize cur = from.size();
+	while ((cur.width() > small.width() * 6) || (cur.height() > small.height() * 6)) {
+		cur = QSize(std::max(small.width(), (cur.width() + 3) / 4), std::max(small.height(), (cur.height() + 3) / 4));
+		sizes.push_back(cur);
+	}
+	if (sizes.empty() || (sizes.back() != small)) sizes.push_back(small);
+	const size_t down = sizes.size();
+	sizes.push_back(small);			// the blur's other texture
+	if (full) sizes.push_back(from.size());
+	GLint wasFbo = 0;
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &wasFbo);
+	GLint wasView[4];
+	glGetIntegerv(GL_VIEWPORT, wasView);
+	const GLboolean wasScissor = glIsEnabled(GL_SCISSOR_TEST);
+	const GLboolean wasBlend = glIsEnabled(GL_BLEND);
+	glActiveTexture(GL_TEXTURE0);
+	glBindSampler(0, 0);
+	if (t.levels.size() != sizes.size()) {
+		softDrop(t);
+		t.levels.resize(sizes.size());
+	}
+	bool ok = true;
+	for (size_t i = 0; ok && (i < sizes.size()); i++) ok = softLevel(t.levels[i], sizes[i], fmt);
+	if (ok) {
+		glDisable(GL_SCISSOR_TEST);
+		glDisable(GL_BLEND);
+		glBindVertexArray(vao);
+		glUseProgram(softDown.id());
+		glUniform1i(softDown.loc("u_src"), 0);
+		glUniform1f(softDown.loc("u_gamma"), gamma);
+		GLuint in = src;
+		QRect rc = from;
+		for (size_t i = 0; i < down; i++) {
+			const xSoftTex::Level& l = t.levels[i];
+			glBindFramebuffer(GL_FRAMEBUFFER, l.fbo);
+			glViewport(0, 0, l.size.width(), l.size.height());
+			glUniform4f(softDown.loc("u_from"), GLfloat(rc.x()), GLfloat(rc.y()), GLfloat(rc.width()), GLfloat(rc.height()));
+			glUniform2f(softDown.loc("u_blk"), GLfloat(rc.width()) / l.size.width(), GLfloat(rc.height()) / l.size.height());
+			glBindTexture(GL_TEXTURE_2D, in);
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+			in = l.tex;
+			rc = QRect(QPoint(0, 0), l.size);
+		}
+		// the wrap is set before the blur, so the blur at the edge sees what is read past it
+		const xSoftTex::Level& a = t.levels[down - 1];
+		const xSoftTex::Level& b = t.levels[down];
+		for (const xSoftTex::Level* l : {&a, &b}) {
+			glBindTexture(GL_TEXTURE_2D, l->tex);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+		}
+		glUseProgram(softBlur.id());
+		glUniform1i(softBlur.loc("u_src"), 0);
+		glUniform1f(softBlur.loc("u_gamma"), gamma);
+		glViewport(0, 0, small.width(), small.height());
+		glBindFramebuffer(GL_FRAMEBUFFER, b.fbo);
+		glUniform2f(softBlur.loc("u_dir"), GLfloat(1.0 / small.width()), GLfloat(0));
+		glBindTexture(GL_TEXTURE_2D, a.tex);
+		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		glBindFramebuffer(GL_FRAMEBUFFER, a.fbo);
+		glUniform2f(softBlur.loc("u_dir"), GLfloat(0), GLfloat(1.0 / small.height()));
+		glBindTexture(GL_TEXTURE_2D, b.tex);
+		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		t.tex = a.tex;
+		t.size = small;
+		if (full) {
+			const xSoftTex::Level& f = t.levels[down + 1];
+			glUseProgram(softCopy.id());
+			glUniform1i(softCopy.loc("u_src"), 0);
+			glUniform2f(softCopy.loc("u_px"), GLfloat(1.0 / f.size.width()), GLfloat(1.0 / f.size.height()));
+			glBindFramebuffer(GL_FRAMEBUFFER, f.fbo);
+			glViewport(0, 0, f.size.width(), f.size.height());
+			glBindTexture(GL_TEXTURE_2D, a.tex);
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+			t.tex = f.tex;
+			t.size = f.size;
+		}
+		glBindVertexArray(0);
+		glUseProgram(0);
+	}
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, wasFbo);
+	glViewport(wasView[0], wasView[1], wasView[2], wasView[3]);
+	if (wasScissor) glEnable(GL_SCISSOR_TEST);
+	if (wasBlend) glEnable(GL_BLEND);
+	return ok;
+}
+
+void xShaderChain::softRelease() {
+	if (softPool.empty()) return;
+	for (xSoftTex& t : softPool) softDrop(t);
+	softPool.clear();
+	softTex.clear();
+}
+
+void xShaderChain::softInputs(const xChainFrame& frm, int blk) {
+	softTex.clear();
+	if (!frm.cur.tex || frm.dots.isEmpty() || (blk < 1)) return;
+	const int last = lastPass();
+	const std::vector<Bind>& binds = (last >= 0) ? passes[last].binds : noneBinds;
+	const GLuint src = useChain ? lastTex : frm.cur.tex;
+	const QSize srcSize = useChain ? lastSize : frm.cur.size;
+	const QSize small((frm.dots.width() + blk - 1) / blk, (frm.dots.height() + blk - 1) / blk);
+	softTex.assign(binds.size(), 0);
+	if (softPool.size() < binds.size()) softPool.resize(binds.size());
+	std::vector<GLuint> done(binds.size(), 0);	// the texture each bind's copy was made of
+	for (size_t i = 0; i < binds.size(); i++) {
+		const Bind& b = binds[i];
+		if ((b.kind >= K_SAMPLERS) || (b.kind == K_TEXTURE)) continue;
+		GLuint tex = 0;
+		QSize size;
+		if (!bindTex(b, last, frm, src, srcSize, &tex, &size) || !tex || (tex == black) || size.isEmpty()) continue;
+		// read under two names: one copy
+		bool have = false;
+		for (size_t k = 0; !have && (k < i); k++) {
+			if (softTex[k] && (done[k] == tex)) {
+				softTex[i] = softTex[k];
+				have = true;
+			}
+		}
+		if (have) continue;
+		// a frame is coded light; what a pass left is averaged as it stands, in a
+		// format that holds what the pass's own does
+		bool frame = (tex == frm.cur.tex);
+		for (int h = 1; !frame && (h <= XSHD_HISTORY_MAX); h++) frame = (tex == frm.hist[h].tex);
+		GLenum fmt = GL_RGBA8;
+		for (const Pass& p : passes) {
+			if (frame || ((p.tgt[0].tex != tex) && (p.tgt[1].tex != tex))) continue;
+			if (p.fmt && (p.fmt != GL_RGBA8) && caps.floatTarget) fmt = GL_RGBA16F;
+		}
+		if (soften(softPool[i], tex, QRect(QPoint(0, 0), size), small, fmt, GL_CLAMP_TO_EDGE, frame ? 2.2f : 1.0f, true)) {
+			softTex[i] = softPool[i].tex;
+			done[i] = tex;
+		}
+	}
 }
 
 // ---------------------------------------------------------------- GPU time

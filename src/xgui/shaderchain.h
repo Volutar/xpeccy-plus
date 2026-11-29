@@ -124,6 +124,8 @@ bool xshd_parse(const QString& path, xShdPreset& out, QString* err);
 
 // a stage of the window's own programs: the context's #version line in front of body
 QByteArray xshd_compose(const char* body);
+// ...the vertex stage of each: its pass covers the whole target, the fragment's position is all it needs
+const char* xshd_full_vertex();
 
 // ---------------------------------------------------------------- a program
 
@@ -196,6 +198,20 @@ struct xChainFrame {
 	int direction = 1;		// -1 while rewinding
 };
 
+// A texture shrunk and blurred (xShaderChain::soften): the steps down, the pair the blur
+// goes between and, where asked, the copy back at the first size.
+struct xSoftTex {
+	struct Level {
+		GLuint tex = 0;
+		GLuint fbo = 0;
+		QSize size;
+		GLenum fmt = 0;
+	};
+	std::vector<Level> levels;
+	GLuint tex = 0;			// the result, 0: none
+	QSize size;
+};
+
 class xShaderChain : protected QOpenGLExtraFunctions {
 	public:
 		enum {SEG_PICTURE = XSHD_PASS_MAX, SEG_FILL, SEG_COUNT};
@@ -221,8 +237,33 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		void run(const xChainFrame& frm, bool use);
 		// The last pass, or the built-in program, into the viewport the caller has
 		// set. place: u_place_; wide: the quad runs past the picture (sfill_sharp).
-		// quad draws the caller's quad
-		void drawLast(const xChainFrame& frm, const float place[4], bool wide, const std::function<void()>& quad);
+		// quad draws the caller's quad. soft: its textures as softInputs() left them;
+		// timeIt: the draw is the paint's SEG_PICTURE
+		void drawLast(const xChainFrame& frm, const float place[4], bool wide, const std::function<void()>& quad,
+			bool soft = false, bool timeIt = true);
+		// after run(): an old one-pass file is what drawLast() draws with
+		bool drawsLegacy() const {return useChain && preset.legacy;}
+		// the file loaded is an old one-pass one
+		bool legacyFile() const {return loaded() && preset.legacy;}
+		// softInputs()'s textures, when no paint asks for them
+		void softRelease();
+		// after run(): a parameter of the chain that draws this paint; 0: it has none of
+		// that name, or the built-in program draws
+		float drawnParam(const QString& name, float none = 0.0f) const;
+		// The part `from` of a texture (texels, rows as they are stored) averaged down to
+		// `small` texels and blurred there, 9 taps of sigma 2 texels across and down.
+		// gamma: the coding the values are averaged out of (2.2 for a picture, 1 for none);
+		// wrap: what the blur and whoever reads the result see past the edge; full: the
+		// result drawn back at from's size. false: nothing made (t.tex is 0)
+		bool soften(xSoftTex& t, GLuint src, const QRect& from, const QSize& small, GLenum fmt, GLint wrap, float gamma, bool full);
+		void softDrop(xSoftTex& t);
+		// one texture of that size and a framebuffer that draws into it, made again when
+		// the size or the format changed (the framebuffer is left bound then)
+		bool softLevel(xSoftTex::Level& l, const QSize& size, GLenum fmt);
+		// The textures drawLast() reads this paint, each blurred as the side fill blurs
+		// (blk dots a texel) and kept at its own size: what a picture drawn on past its
+		// edges carries out there (Side fill: Stretched Edges with a blur)
+		void softInputs(const xChainFrame& frm, int blk);
 		// a program of the window's own (the side fill), through the cache
 		void builtin(xGlProgram& p, const QByteArray& vtx, const QByteArray& frg);
 		// parameters by name
@@ -306,6 +347,17 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		GLuint lastTex = 0;		// the last pass's Source
 		QSize lastSize;
 		bool useChain = false;
+		std::vector<GLuint> softTex;	// by bind of drawLast()'s program: read in its texture's place, 0: its own
+		// soften(): its programs, built when first asked for
+		xGlProgram softDown;
+		xGlProgram softBlur;
+		xGlProgram softCopy;
+		int softState = 0;		// 0 not built yet, 1 there, -1 failed
+		std::vector<xSoftTex> softPool;	// softInputs(): by bind too
+		bool softPrograms();
+		int lastPass() const;		// the pass drawLast() draws with, -1: the built-in program
+		bool bindTex(const Bind& b, int pass, const xChainFrame& frm, GLuint srcTex, const QSize& srcSize,
+			GLuint* tex, QSize* size) const;
 
 		void clear();
 		void sources(int i, QByteArray& vtx, QByteArray& frg);
@@ -314,7 +366,7 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		void makeBinds(xGlProgram& p, std::vector<Bind>& binds);
 		void apply(const std::vector<Bind>& binds, int pass, const xChainFrame& frm,
 			GLuint srcTex, const QSize& srcSize, const QSize& outSize, const float* mvp,
-			const float place[4], bool wide, bool legacyTex);
+			const float place[4], bool wide, bool legacyTex, const std::vector<GLuint>* soft = nullptr);
 		void unbind(const std::vector<Bind>& binds);
 		bool target(Pass& p, int idx, const QSize& size, GLenum fmt);
 		GLuint sampler(bool linear, int wrap, bool mip);

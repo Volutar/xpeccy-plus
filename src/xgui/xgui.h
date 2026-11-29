@@ -123,6 +123,14 @@ class xSlider : public QSlider {
 		void paintEvent(QPaintEvent*);
 };
 
+// A row of a sheet of settings: a name and a ticked slider. id: the slider's object name
+// (may be null); step and tick: a key's step, and a page's and the ticks' distance
+struct xSliderRow {const char* id; const char* name; const char* tip; int min; int max; int step; int tick; int def;};
+// ...made at that row of a two-column grid: the name clicks to the slider
+xSlider* slider_row(QGridLayout* lay, int row, const xSliderRow& r);
+// ...and the button under such rows that puts each slider back to its row's def
+QPushButton* slider_defaults(QGridLayout* lay, int row, const char* id, const xSliderRow* rows, xSlider* const* sld, int count);
+
 // a closed list the wheel does not change: what is under it scrolls instead
 class xWheelGuard : public QObject {
 	public:

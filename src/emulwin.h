@@ -31,6 +31,8 @@ struct xMount;
 #include "watcher.h"
 #include "vkeyboard.h"
 #include "xgui/inputosd.h"
+#include "xgui/bezelskin.h"
+#include "xgui/bezelsheet.h"
 #include "xgui/snownotice.h"
 #include "ethread.h"
 
@@ -122,6 +124,13 @@ typedef struct {
 #define	MEDIA_CARD	5
 #define	MEDIA_SRCS	7
 #define	MEDIA_SNAP	-1
+
+// the four bars beside a picture in a view, each cut to clip where there is one
+QVector<QRect> fill_bars(const QRect& pic, const QSize& view, const QRect* clip);
+// Letterbox: the screen area (the paper) as big as it takes to cover the room, centred on
+// it. cover: its rectangle, pixels - all 0 with another fill; paper: its part of the
+// frame, rows from the top, or with up from the bottom (a texture drawn into)
+void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[4], GLfloat paper[4]);
 
 class MainWin;
 
@@ -494,7 +503,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void rzxFinalizeFile();
 		int rzxContStage = 0;		// Open and Continue: 1 waits for the playback, 2 for the run to its end
 		void grabScreen();
-		void drawPicture(bool wide = false);
+		void drawPicture(bool wide = false, bool soft = false, const QVector<QRect>* cuts = nullptr);
 		QRect modeSlot();
 		void drawSign(QPainter&, int);
 		int speedOsd();
@@ -564,6 +573,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QMenu* brdMenu;
 		void fillBorderMenu();
 		QMenu* fillMenu;
+		QMenu* bezelMenu = nullptr;
+		QDialog* bezelDlg = nullptr;	// Bezel > Settings...: the cabinet's sliders, by the window
+		xBezelSheet* bezelSheet = nullptr;
+		void bezelSettings();
 		QMenu* recentMenu;
 		void fillRecent();
 		QMenu* quickMenu;
@@ -803,4 +816,34 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool fillWanted();
 		void prepareFill();
 		void drawFill(const QRect* clip = nullptr, bool dimOnly = false);
+		// What is around the picture (emw_around.cpp), for the built-in program and a
+		// chain: Stretched Edges drawn by the look's own shader, the other fills from
+		// the picture as it is seen. An old one-pass file keeps the fill above.
+		xGlProgram aroundDraw;
+		int aroundState = 0;		// its program: 0 not built yet, 1 there, -1 none
+		xSoftTex seen;			// the picture as drawn, in a texture the window's size (one level; tex: it is there)
+		xSoftTex aroundSoft;		// ...shrunk and blurred
+		bool fillAround = false;	// this paint's fill is this one
+		bool aroundOk = false;		// ...and its textures are there to draw again from
+		void initAround();
+		void dropAround(bool programToo = true);
+		bool aroundPrograms();
+		bool seenTarget(const QSize& view);
+		void aroundPaint(const QRect* clip = nullptr);
+		void aroundEdges(const QRect* clip, bool more);
+		void aroundUniforms(const QRect& pic, const QSize& view, bool only, int fill, bool bezel);
+		void aroundDim(const QRect* clip);
+		double glassRadius(const QRect& pic);
+		// the cabinet around the picture (conf.vid.bezel, xgui/bezelskin)
+		xBezelSkin bezelSkin;
+		xBezelGeom bezelGeom;		// where it stands this paint
+		GLuint faceTex = 0;		// its face, the window's size
+		QString faceKey;		// what the face was drawn for
+		QString bezelKey;		// the skin and depth the fit was told of
+		QString bezelName;		// the skin asked for last, read or not
+		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
+		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
+		bool bezelSync();
+		void bezelFace(const QRect& pic, const QSize& view);
+		QRect glassRect(const QRect& pic);
 };

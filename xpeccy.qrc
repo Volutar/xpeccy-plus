@@ -321,6 +321,10 @@
         <file>images/exclamation-16.png</file>
         <file>images/arrow-circle-double.png</file>
         <file>images/arrow-circle-double-16.png</file>
+        <file>res/bezels/frame.json</file>
+        <file>res/bezels/frame-theme.json</file>
+        <file>res/bezels/dark.json</file>
+        <file>res/bezels/light.json</file>
         <file>res/vkbd/zx-black.json</file>
         <file>res/vkbd/zx-white.json</file>
         <file>res/vkbd/zx-128.json</file>
