@@ -42,8 +42,10 @@ tip CARRIER = A PAL encoder's: a 128K's pattern stands still, a 48K's crawls
 tip COLOR = How strong the colors of a composite or RF picture are
 #pragma parameter SHARP "Sharpness" 0.5 0.0 1.0 0.05
 tip SHARP = How fine a detail the set's video path lets through
-#pragma parameter PHASE "Phase" 0 0 7 1
-tip PHASE = A locked carrier against the dots, as a 128K finds it at power-on
+#pragma parameter PHASE "Phase" 1 1 8 1
+tip PHASE = A locked carrier against the dots, as a 128K finds it at power-on (P1 - P8 of a phase test)
+#pragma parameter FIELD "Field order" 1 1 2 1
+tip FIELD = Which frame a 128K starts the V switch on, the other thing it picks at power-on
 #pragma parameter SHIMMER "Shimmer" 0.15 0.0 1.0 0.05
 tip SHIMMER = How much of the color pattern's flicker from frame to frame shows
 #pragma parameter GHOST "Ghost" 0.0 0.0 1.0 0.05
@@ -53,7 +55,7 @@ tip GHOSTX = Per cent of the picture's width
 #pragma parameter WIGGLE "Interference" 0.0 0.0 1.0 0.05
 tip WIGGLE = Lines pushed aside by a wave that runs down
 #pragma parameter NOISE "Noise" 0.0 0.0 1.0 0.05
-more CARRIER SHARP PHASE SHIMMER GHOSTX WIGGLE
+more CARRIER SHARP PHASE FIELD SHIMMER GHOSTX WIGGLE
 
 # Composite and RF take each frame as the machine made it and mix after decoding
 frames raw when INPUT
@@ -234,7 +236,8 @@ fragment:
 	// the carrier's turn, radians, at a texel column of a line of the whole raster
 	float turnAt(float tx, float line) {
 		float dot_ = xpRaster.z + tx * 0.5;
-		if (CARRIER < 0.5) return PI2 * (fract(0.625 * dot_) + PHASE * 0.125);
+		// the +2's phases as a phase test numbers them: P1 - P8 step the other way, 7.5 degrees off our dots
+		if (CARRIER < 0.5) return PI2 * (fract(0.625 * dot_) + (1.83 - PHASE) * 0.125);
 		// 0.4992 cycle further each frame: the two crystals do not keep step
 		float frame = fract(float(xpFrame % 1250) * 0.4992);
 		return PI2 * (fract(0.63337411 * dot_) + fract(0.7516 * line) + frame);
@@ -242,7 +245,7 @@ fragment:
 
 	// the V switch's sense on a line
 	float sense(float line) {
-		float turned = (CARRIER < 0.5) ? float(xpFrame & 1) : 0.0;
+		float turned = (CARRIER < 0.5) ? float((xpFrame + 2 - int(FIELD + 0.5)) & 1) : 0.0;
 		return (mod(line + turned, 2.0) < 0.5) ? 1.0 : -1.0;
 	}
 
