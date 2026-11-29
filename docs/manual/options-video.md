@@ -11,7 +11,7 @@ The page has four groups:
   **Side fill**, **Display** with the {icon}`settings` button for the look's settings,
   **Bezel**, **Palette** with the {icon}`edit` button for the **Palette Editor**, and on
   the right the window scale (**Scale x1** to **Scale x6**),
-  **Fullscreen**, **VSync**, **Frame skip**, **Grayscale** and **Flat screen**. The scale,
+  **Fullscreen**, **VSync**, **Flat screen**, **Frame skip** and **Grayscale**. The scale,
   **Fullscreen**, **Fit**, **Side fill**, the bezel, the palette, the look and **Flat
   screen** are the same settings as in the
   **View** menu, where **Fit** is **Keep Aspect Ratio** and **Integer Scale**; see
