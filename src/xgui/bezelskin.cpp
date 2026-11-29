@@ -117,7 +117,6 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	title = o.value("title").toString(nam);
 	// (a file of the config's that says none, standing in for a built-in one, keeps that one's)
 	order = num(o, "order", builtinOrder(nam));
-	ring = held(num(o, "ring", ring), 0, 10);
 	const QJsonObject sl = o.value("slope").toObject();
 	QColor none;
 	colors(sl.value("color"), &slopeColor, &none);
@@ -182,18 +181,14 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	return true;
 }
 
-double bezel_ring(const xBezelSkin& skin, int open) {
-	// the arc keeps off the picture's square corner while the ring is 0.3 of the radius
-	return std::max(skin.ring, open / 10.0 / 3.4);
-}
-
-xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int width, int open, int slope) {
+xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, double glassRad, int ring, int width, int open, int slope) {
 	xBezelGeom g;
 	const double u = unit;
-	const double openWanted = open / 10.0 * u;
-	g.ring = std::max(std::max(skin.ring * u, 2.0), (openWanted - glassRad) / 3.4);
+	g.ring = ring / 10.0 * u;
 	g.slope = std::max(width / 10.0 * u, 2.0);
-	g.openRad = std::max(glassRad + g.ring, openWanted);
+	// the glass's corners are the user's, or the look's own where it cut them rounder; the
+	// opening's are the rim's width out from them, so the rim is as wide all the way round
+	g.openRad = std::max(glassRad, open / 10.0 * u) + g.ring;
 	g.slopeRad = slope / 10.0 * u;
 	const double in = g.ring + g.slope;
 	// rows from the bottom: the face's bottom part lies under the picture

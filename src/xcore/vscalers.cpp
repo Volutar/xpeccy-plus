@@ -257,7 +257,6 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	QSize inner = room;
 	QRect glass;
 	double unit = 0.0;
-	double planned = 0.0;		// the picture's height the cabinet was laid out for, logical
 	if (cab && !room.isEmpty()) {
 		// the picture's height that lets the cabinet in: by the room's height, and by
 		// its width at the picture's shape
@@ -265,10 +264,22 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
 		double h = room.height() / (1.0 + mt + mb);
 		if (keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
-		planned = h;
-		// (the cabinet as wide as the window: the glass is all its margins leave)
-		inner = QSize(std::max(1, int(room.width() - h * (ml + mr))),
-			std::max(1, conf.vid.bezelInside ? int(room.height() - h * (mt + mb)) : int(h)));
+		if (conf.vid.bezelInside) {
+			// As wide as the window, the cabinet is the window's: its lengths go by that
+			// height (a border shown first may make the picture itself taller), its glass
+			// is all its margins leave - each of them as wide as its number says, whatever
+			// the picture comes to - and the picture is fitted to the glass
+			const double base = h * dpr;
+			const int devW = int(room.width() * dpr + 0.5);
+			const int devH = int(room.height() * dpr + 0.5);
+			glass = QRect(int(ml * base + 0.5), int(mb * base + 0.5), 0, 0);
+			glass.setWidth(std::max(1, devW - glass.x() - int(mr * base + 0.5)));
+			glass.setHeight(std::max(1, devH - glass.y() - int(mt * base + 0.5)));
+			inner = QSize(int(std::ceil(glass.width() / dpr - 1e-6)), int(std::ceil(glass.height() / dpr - 1e-6)));
+			unit = base / 100.0;
+		} else {
+			inner = QSize(std::max(1, int(room.width() - h * (ml + mr))), std::max(1, int(h)));
+		}
 	}
 	vidFit f = vid_fit(vid, mode, inner, zoom, keepRatio, intScale, fillBorder, xscale, dpr);
 	if (cab && room.isEmpty()) {
@@ -289,22 +300,18 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		f.roomH = room.height();
 		f.devW = int(f.roomW * dpr + 0.5);
 		f.devH = int(f.roomH * dpr + 0.5);
-		// As wide as the window, the cabinet is the window's: its lengths go by the
-		// height the picture was planned at - a border shown first may make the picture
-		// itself taller than that, and the margins must not grow with it
-		const double base = conf.vid.bezelInside ? planned * dpr : f.ph;
-		const double left = ml * base;
-		const double bottom = mb * base;
-		f.px = int((f.devW - (f.pw + left + mr * base)) / 2 + left + 0.5);
-		f.py = int((f.devH - (f.ph + bottom + mt * base)) / 2 + bottom + 0.5);
-		if (conf.vid.bezelInside) {
-			// the glass between the margins, the picture in its middle
-			glass = QRect(int(left + 0.5), int(bottom + 0.5), 0, 0);
-			glass.setWidth(std::max(f.pw, f.devW - glass.x() - int(mr * base + 0.5)));
-			glass.setHeight(std::max(f.ph, f.devH - glass.y() - int(mt * base + 0.5)));
-			f.px = glass.x() + (glass.width() - f.pw) / 2;
-			f.py = glass.y() + (glass.height() - f.ph) / 2;
-			unit = base / 100.0;
+		if (!glass.isEmpty()) {
+			// the picture in the glass's middle. A border shown first takes a part of a
+			// dot more than fits: the glass cuts that, as the window's edge does with no
+			// cabinet (grown to it, the glass would take from one side's margins, a dot
+			// at a time as the window is dragged)
+			f.px = glass.x() + int(std::floor((glass.width() - f.pw) / 2.0));
+			f.py = glass.y() + int(std::floor((glass.height() - f.ph) / 2.0));
+		} else {
+			const double left = ml * f.ph;
+			const double bottom = mb * f.ph;
+			f.px = int((f.devW - (f.pw + left + mr * f.ph)) / 2 + left + 0.5);
+			f.py = int((f.devH - (f.ph + bottom + mt * f.ph)) / 2 + bottom + 0.5);
 		}
 		f.px = std::max(0, std::min(f.px, f.devW - f.pw));
 		f.py = std::max(0, std::min(f.py, f.devH - f.ph));
