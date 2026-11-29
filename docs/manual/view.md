@@ -219,7 +219,10 @@ that can be switched off, and then costs nothing:
   through, whatever the machine - a **128K**'s, whose color pattern stands still (programs
   that paint with it, such as Chromatrons Attack, need this one), or a **48K**'s, whose
   pattern crawls; **Phase**, one of the eight ways a 128K's pattern can fall, as the
-  machine picks one at power-on; **Shimmer**, how much of the pattern's flicker from frame
+  machine picks one at power-on, numbered P1 - P8 as a phase test program on a real +2
+  numbers them; **Field order**, the other thing it picks then: which of two frames starts
+  the switch of the color's sign from line to line - with the other one a rainbow's
+  colors come in the reverse order; **Shimmer**, how much of the pattern's flicker from frame
   to frame shows; **Interference**, a wave that pushes the lines aside;
 - **Mask** - **Aperture grille**, **Slot mask** or **Shadow mask**, its **Strength** and
   **Fineness**: how many triads of the mask a dot of the picture has. The mask is drawn in
