@@ -1018,7 +1018,7 @@ void loadConfig() {
 	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
 	conf.vid.bezelZoom = 0;
-	conf.vid.bezelInside = 1;
+	conf.vid.bezelInside = 0;
 	conf.vid.scale = 2;		// a config with no scale must not make a zero-size window
 	conf.win.menubar = 1;
 	conf.win.toolbar = 1;

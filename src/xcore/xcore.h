@@ -1179,7 +1179,7 @@ struct xConfig {
 		int bezelSlope;		// ...of its slope's outer corners
 		int bezelCorner;	// the radius of its outer corners, tenths of a hundredth of the picture's height
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
-		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass (on at first)
+		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass
 		int bezelZoom;		// how close: 0 the whole cabinet in the window, 100 the picture as without one, %
 		int scale;		// x1..x4
 		int fcount;		// frames counter (for fps showing) (= fcnt ???)

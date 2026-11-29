@@ -62,7 +62,6 @@ const char* aroundDrawBody() {
 		"uniform float u_edge;\n"
 		"uniform vec4 u_room;\n"
 		"uniform vec4 u_glass;\n"
-		"uniform float u_glassRad;\n"
 		"uniform int u_inside;\n"
 		"uniform vec3 u_bend;\n"
 		"out vec4 fragColor;\n"
@@ -97,6 +96,18 @@ const char* aroundDrawBody() {
 		"        vec2 pq = pp / hp;\n"
 		"        pp *= 1.0 + vec2(pq.y * pq.y * u_bend.x, pq.x * pq.x * u_bend.y);\n"
 		"        cover = clamp(0.5 - box(pp, hp, max(u_bz.z - u_bz.x, 0.0)), 0.0, 1.0);\n"
+		"    }\n"
+		// With the fill inside, the glass is wider than the picture and has the opening's
+		// shape: its corners round with the opening's, bent as the opening is. Nothing
+		// of the picture or of the fill shows past it
+		"    float glassIn = 1.0;\n"
+		"    if ((u_only == 0) && (u_bezel != 0) && (u_inside != 0)) {\n"
+		"        vec2 gh = 0.5 * u_glass.zw;\n"
+		"        vec2 gp = gl_FragCoord.xy - u_glass.xy - gh;\n"
+		"        vec2 gq = gp / gh;\n"
+		"        gp *= 1.0 + vec2(gq.y * gq.y * u_bend.x, gq.x * gq.x * u_bend.y);\n"
+		"        glassIn = clamp(0.5 - box(gp, gh, max(u_bz.z - u_bz.x, 0.0)), 0.0, 1.0);\n"
+		"        cover *= glassIn;\n"
 		"    }\n"
 		"    if ((u_only == 0) && (cover > 0.999)) {\n"
 		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
@@ -237,9 +248,9 @@ const char* aroundDrawBody() {
 		"    }\n"
 		"    col *= 1.0 - clamp(0.5 - dIn, 0.0, 1.0);\n"
 		// the glass shows what is behind the picture too, when it is wider than the picture
-		"    if (u_inside != 0) col += clamp(0.5 - box(pc, hg, u_glassRad), 0.0, 1.0) * pow(c, vec3(2.2));\n"
+		"    if (u_inside != 0) col += glassIn * pow(c, vec3(2.2));\n"
 		// (the shader cut its own round corners and left their share; a bent edge is cut here)
-		"    if (cover > 0.0) col = col * (1.0 - cover) + pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2)) * (bent ? cover : 1.0);\n"
+		"    if (cover > 0.0) col = col * (1.0 - cover) + pow(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, vec3(2.2)) * (bent ? cover : glassIn);\n"
 		"    fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);\n"
 		"}\n";
 }
@@ -417,7 +428,6 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	const QRect room = inside ? glass : QRect(0, 0, vw, vh);
 	glUniform4f(aroundDraw.loc("u_room"), GLfloat(room.x()), GLfloat(room.y()), GLfloat(room.width()), GLfloat(room.height()));
 	glUniform4f(aroundDraw.loc("u_glass"), GLfloat(glass.x()), GLfloat(glass.y()), GLfloat(glass.width()), GLfloat(glass.height()));
-	glUniform1f(aroundDraw.loc("u_glassRad"), 0.0f);
 	glUniform1i(aroundDraw.loc("u_inside"), inside ? 1 : 0);
 	glUniform1f(aroundDraw.loc("u_dim"), GLfloat(conf.vid.fillDim / 100.0));
 	glUniform1f(aroundDraw.loc("u_fade"), GLfloat(conf.vid.fillFade / 100.0));
