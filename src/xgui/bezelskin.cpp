@@ -190,9 +190,8 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 	// (the rim's width out from the glass's corners, so the rim is even round them)
 	g.openRad = std::max(glassRad, glassCorner / 10.0 * u) + g.ring;
 	const double in = g.ring + g.slope;
-	// At Glass corners' value the slope's outer corner runs with the glass as it is (the
-	// look's own corners may be rounder), the slope's width out; under it it goes from
-	// square to that, past it it is that much rounder (a glass under a step: over a step)
+	// At Glass corners' value the slope's outer corner is concentric with the glass as drawn;
+	// below it goes to square at 0 (over one step at least, so a square glass makes no jump)
 	const double s = slopeCorner / 10.0 * u;
 	const double at = std::max(glassCorner / 10.0 * u, 0.2 * u);
 	const double with = g.openRad + g.slope;
