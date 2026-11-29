@@ -1177,7 +1177,7 @@ struct xConfig {
 		int bezelDepth;		// how deep the screen sits in it - its slope's width from the glass out, tenths of a hundredth of the picture's height
 		int bezelRing;		// the black rim between the picture and the slope, in the same tenths; 0: none
 		int bezelGlass;		// the radius of its glass's corners, in the same tenths
-		int bezelSlope;		// ...of its slope's outer corners
+		int bezelSlope;		// ...of its slope's outer corners: at the glass's value they run with it (bezel_geom)
 		int bezelCorner;	// the radius of its outer corners, tenths of a hundredth of the picture's height
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
 		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass

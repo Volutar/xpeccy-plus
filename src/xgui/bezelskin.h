@@ -88,7 +88,8 @@ struct xBezelGeom {
 
 // glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
 // glassRad: the radius the look cut the picture's corners with, pixels; the rest: conf.vid.bezel*.
-// The glass's own corners come out as openRad - ring
+// The glass's own corners come out as openRad - ring; slopeCorner at their value makes
+// the slope's outer ones run with them
 xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int ring, int depth, int glassCorner, int slopeCorner);
 // the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet
 QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view);

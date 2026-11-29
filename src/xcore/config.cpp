@@ -381,7 +381,7 @@ void saveConfig() {
 	fprintf(cfile, "bezel.depth = %i\n", conf.vid.bezelDepth);
 	fprintf(cfile, "bezel.ring = %i\n", conf.vid.bezelRing);
 	fprintf(cfile, "bezel.glass = %i\n", conf.vid.bezelGlass);
-	fprintf(cfile, "bezel.slope = %i\n", conf.vid.bezelSlope);
+	fprintf(cfile, "bezel.slopeCorner = %i\n", conf.vid.bezelSlope);
 	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
 	fprintf(cfile, "bezel.zoom = %i\n", conf.vid.bezelZoom);
@@ -1417,7 +1417,8 @@ void loadConfig() {
 						bezelGlassRead = true;
 					}
 					if (pnam=="bezel.open") bezelOpenOld = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
-					if (pnam=="bezel.slope") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
+					// (bezel.slope: a radius of its own before it ran with the glass's - not read)
+					if (pnam=="bezel.slopeCorner") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom") conf.vid.bezelZoom = getRanged(arg.s, 0, 100);
