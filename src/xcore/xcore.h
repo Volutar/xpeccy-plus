@@ -661,6 +661,7 @@ enum {
 	XCUT_CARD_EJECT,
 	XCUT_CARD_REFRESH,
 	XCUT_INTSCALE,
+	XCUT_DOTADDR,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -739,8 +740,12 @@ typedef struct {
 } xShortcut;
 
 // A mouse gesture a hotkey can have besides its keys, in the main window: what is done
-// with the left button, and the modifiers held (Qt::KeyboardModifiers, as xNativeMods gives)
+// with the buttons, and the modifiers held (Qt::KeyboardModifiers, as xNativeMods gives).
+// A click alone is not one: the left is the machine's (the grab, the resume), the right
+// opens the menu
 #define XMG_DBLCLICK	1
+#define XMG_LCLICK	2
+#define XMG_RCLICK	3
 #define XMG_ACTS	0xff
 
 // The keys come from a preset, or from Custom: a preset (its base) with the
@@ -777,7 +782,7 @@ QList<int> hotkeys_mouse_holders(const xHotkeySet&, int, int);
 void hotkeys_mouse_assign(xHotkeySet&, int, int);
 int shortcut_mouse(int, int);
 QString mouse_gesture_text(int, bool = false);	// true: as the config keeps it
-int mouse_gesture(Qt::KeyboardModifiers);
+int mouse_gesture(int, Qt::KeyboardModifiers);	// XMG_* and what is held; 0: no gesture
 const xHotkeySet& hotkeys_get();
 void hotkeys_set(const xHotkeySet&);
 const char* hotkeys_preset_name(int);

@@ -65,7 +65,7 @@ static const struct {int sec; int id;} hk_place[] = {
 	{HK_VIEW, XCUT_NOFLICK}, {HK_VIEW, XCUT_RELOAD_SHD}, {HK_VIEW, XCUT_MENUBAR}, {HK_VIEW, XCUT_KEYBOARD},
 	{HK_INPUT, XCUT_GRABKBD}, {HK_INPUT, XCUT_MOUSE}, {HK_INPUT, XCUT_PADWIN},
 	{HK_TOOLS, XCUT_CHEATS}, {HK_TOOLS, XCUT_DEBUG}, {HK_TOOLS, XCUT_SCRWIN}, {HK_TOOLS, XCUT_SNDWIN},
-	{HK_TOOLS, XCUT_HEATWIN},
+	{HK_TOOLS, XCUT_HEATWIN}, {HK_TOOLS, XCUT_DOTADDR},
 	{HK_TOOLS, XCUT_OPTIONS}, {HK_TOOLS, XCUT_HOTKEYS},
 };
 
@@ -336,9 +336,12 @@ void xHotkeyTable::filterChanged(const QString& txt) {
 				|| (kflt.contains('+') && key.contains(kflt, Qt::CaseInsensitive));
 		}
 		if (!fit && !kflt.isEmpty() && (tab[t].grp & SCG_MAIN)) {
+			// a gesture as a key: whole, or by its click - "double" finds Ctrl+Double Click
 			QString gest = mouse_gesture_text(hotkeys_mouse(work, tab[t].id));
-			fit = !gest.isEmpty() && (!gest.compare(kflt, Qt::CaseInsensitive) || gest.endsWith("+" + kflt, Qt::CaseInsensitive)
-				|| ((kflt.size() > 2) && gest.startsWith(kflt, Qt::CaseInsensitive)));
+			QString act = gest.section('+', -1);
+			fit = !gest.isEmpty() && (!gest.compare(kflt, Qt::CaseInsensitive)
+				|| ((kflt.size() > 2) && act.startsWith(kflt, Qt::CaseInsensitive))
+				|| (kflt.contains('+') && gest.contains(kflt, Qt::CaseInsensitive)));
 		}
 		setRowHidden(r, !fit);
 		any |= fit;
@@ -404,13 +407,16 @@ void xHotkeyTable::rowMenu(const QPoint& pos) {
 		menu.addAction("Change mouse...", this, [this, row]() {editSlot(row, 2);});
 	menu.addAction("No keys", this, [this, id]() {
 		QKeySequence none[2];
-		if (toCustom()) putKeys(id, none);
+		if (!toCustom()) return;
+		hotkeys_mouse_assign(work, id, 0);
+		putKeys(id, none);
 	});
 	if ((work.preset == HKP_CUSTOM) && (work.over.count(id) || work.mouse.count(id))) {
 		menu.addSeparator();
 		menu.addAction(QString("As in %0").arg(presetTitles[work.base]), this, [this, id]() {
 			work.over.erase(id);
 			work.mouse.erase(id);
+			hotkeys_mouse_assign(work, id, hotkeys_mouse(work, id));
 			updateControls();
 			model->update();
 		});
@@ -466,6 +472,7 @@ void xHotkeyTable::set_mouse(int id, int g) {
 		filter->setText(mouse_gesture_text(g));
 		return;
 	}
+	if (g == hotkeys_mouse(work, id)) return;		// as it was: no Custom made of it
 	QStringList names;
 	for (int other : hotkeys_mouse_holders(work, id, g))
 		names.append(QString(find_shortcut_id(other)->text));
@@ -482,6 +489,8 @@ void xHotkeyTable::set_mouse(int id, int g) {
 }
 
 // editor
+
+static const char* mousePrompt = "<double click, or click with Ctrl, Alt or Shift>";
 
 xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 	QVBoxLayout* lay = new QVBoxLayout;
@@ -504,7 +513,7 @@ xKeyEditor::xKeyEditor(QWidget* p):QDialog(p) {
 }
 
 void xKeyEditor::keyPressEvent(QKeyEvent* ev) {
-	if (mouseOnly) {		// the Mouse column takes a double click alone; Esc leaves
+	if (mouseOnly) {		// the Mouse column takes clicks alone; Esc leaves
 		if (ev->key() == Qt::Key_Escape) reject();
 		return;
 	}
@@ -544,15 +553,29 @@ void xKeyEditor::keyReleaseEvent(QKeyEvent*) {
 		lab.setText("<press now>");
 }
 
-// the Mouse column's gesture, and Find a key's: a double click here, with what is held
-void xKeyEditor::mouseDoubleClickEvent(QMouseEvent* ev) {
-	if ((ev->button() != Qt::LeftButton) || (!mouseOnly && (foo >= 0))) {
-		QDialog::mouseDoubleClickEvent(ev);
-		return;
-	}
-	gesture = mouse_gesture(ev->modifiers());
+// The Mouse column's gesture, and Find a key's: a click here with what is held, or a
+// double click. A click with nothing held is no gesture
+void xKeyEditor::takeMouse(QMouseEvent* ev, int act) {
+	if (!mouseOnly && (foo >= 0)) return;
+	int g = mouse_gesture(act, ev->modifiers());
+	if (!g) return;
+	gesture = g;
 	tookMouse = true;
 	lab.setText(mouse_gesture_text(gesture));
+}
+
+void xKeyEditor::mousePressEvent(QMouseEvent* ev) {
+	if (ev->button() == Qt::LeftButton) takeMouse(ev, XMG_LCLICK);
+	else if (ev->button() == Qt::RightButton) takeMouse(ev, XMG_RCLICK);
+	QDialog::mousePressEvent(ev);
+}
+
+void xKeyEditor::mouseDoubleClickEvent(QMouseEvent* ev) {
+	if (ev->button() == Qt::LeftButton) {
+		takeMouse(ev, XMG_DBLCLICK);
+	} else {
+		QDialog::mouseDoubleClickEvent(ev);
+	}
 }
 
 void xKeyEditor::edit(int f, int s, const QString& name, const QKeySequence& seq) {
@@ -576,7 +599,7 @@ void xKeyEditor::editMouse(int f, const QString& name, int g) {
 	tookMouse = false;
 	gesture = g;
 	setWindowTitle(QString("%0: Mouse").arg(name));
-	lab.setText(g ? mouse_gesture_text(g) : QString("<double click here>"));
+	lab.setText(g ? mouse_gesture_text(g) : QString(mousePrompt));
 	show();
 	grabKeyboard();
 }
@@ -585,7 +608,7 @@ void xKeyEditor::clear() {
 	kseq = QKeySequence();
 	gesture = 0;
 	tookMouse = false;
-	lab.setText(mouseOnly ? "<double click here>" : "<no key>");
+	lab.setText(mouseOnly ? mousePrompt : "<no key>");
 }
 
 void xKeyEditor::okay() {

@@ -25,9 +25,9 @@ class xKeyEditor : public QDialog {
 	private:
 		int foo;
 		int slot;
-		bool mouseOnly = false;		// the Mouse column's: a double click, no key
-		int gesture = 0;		// XMG_*: the double click made here
-		bool tookMouse = false;		// Find a key: the last thing done was the double click
+		bool mouseOnly = false;		// the Mouse column's: a click, no key
+		int gesture = 0;		// XMG_* and what was held: the click made here
+		bool tookMouse = false;		// Find a key: the last thing done was a click
 		QLabel lab;
 		QPushButton but;
 		QPushButton clr;
@@ -35,7 +35,9 @@ class xKeyEditor : public QDialog {
 		bool focusNextPrevChild(bool) override {return false;}	// Tab is a key to assign here
 		void keyPressEvent(QKeyEvent*);
 		void keyReleaseEvent(QKeyEvent*);
+		void mousePressEvent(QMouseEvent*);
 		void mouseDoubleClickEvent(QMouseEvent*);
+		void takeMouse(QMouseEvent*, int);
 	private slots:
 		void okay();
 		void clear();

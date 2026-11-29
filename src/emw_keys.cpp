@@ -8,6 +8,7 @@
 #include "xcore/rzxrecord.h"
 
 #include <QMenu>
+#include <QCursor>
 #include <QFileDialog>
 #include <QGuiApplication>
 
@@ -347,6 +348,10 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_HEATWIN:
 				emit s_heat_show();
+				break;
+			case XCUT_DOTADDR:
+				// where it was clicked, or by a key where the pointer is
+				calcCoords(gestureClick ? gestureAt : mapFromGlobal(QCursor::pos()), true);
 				break;
 			case XCUT_MUTE:
 				conf.snd.mute ^= 1;
@@ -738,15 +743,17 @@ void MainWin::xkey_release(int keyid) {
 	emit s_keywin_upd(comp->keyb);
 }
 
-void MainWin::calcCoords(QMouseEvent* ev) {
+// The screen's dot under a point of the window: the Debugger follows it; say: its
+// address and its attribute's on the picture
+void MainWin::calcCoords(QPoint at, bool say) {
 	Computer* comp = conf.zx;
 	if ((drawW < 1) || (drawH < 1)) return;
-	int x = ((ev->xEventX - drawX) * comp->vid->vsze.x / drawW) + comp->vid->lcut.x - comp->vid->bord.x;
-	int y = ((ev->xEventY - drawY) * comp->vid->vsze.y / drawH) + comp->vid->lcut.y - comp->vid->bord.y;
+	int x = ((at.x() - drawX) * comp->vid->vsze.x / drawW) + comp->vid->lcut.x - comp->vid->bord.x;
+	int y = ((at.y() - drawY) * comp->vid->vsze.y / drawH) + comp->vid->lcut.y - comp->vid->bord.y;
 	if ((x >= 0) && (x < comp->vid->scrn.x) && (y >= 0) && (y < comp->vid->scrn.y)) {	// inside screen
 		int adr, atr;
 		vid_scr_adr(vid_scr_base(comp->vid->vidPage), x, y, &adr, &atr);
-		if (ev->modifiers() & Qt::AltModifier)		// Option on macOS, as for the volume
+		if (say)
 			setMessage(QString(" %0.%1 | %2 ").arg(gethexword(adr)).arg(vid_scr_bit(x)).arg(gethexword(atr)));
 		emit s_scradr(x, y, adr, atr);
 	}

@@ -604,6 +604,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN | SCG_DEBUGA, XCUT_SCRWIN, "key.scrwin", "Screen", {}},
 	{SCG_MAIN | SCG_DEBUGA, XCUT_SNDWIN, "key.sndwin", "Sound Chips", {}},
 	{SCG_MAIN | SCG_DEBUGA, XCUT_HEATWIN, "key.heatwin", "Heat Map", {}},
+	{SCG_MAIN, XCUT_DOTADDR, "key.dotaddr", "Dot Address", {}},
 	{SCG_MAIN, XCUT_MUTE, "key.mute", "Mute", {}},
 	{SCG_MAIN, XCUT_TAPLAY, "key.tape.play", "Tape Play/Stop", {}},
 	{SCG_MAIN, XCUT_TAPREC, "key.tape.rec", "Tape Record/Stop", {}},
@@ -936,6 +937,7 @@ void hotkeys_default(int preset, int id, QKeySequence* out) {
 // A mouse gesture per action, the same in every preset
 static const struct {int id; int gesture;} mouseDefs[] = {
 	{XCUT_FULLSCR, XMG_DBLCLICK},
+	{XCUT_DOTADDR, XMG_LCLICK | int(Qt::AltModifier)},
 };
 
 int hotkeys_mouse_default(int, int id) {
@@ -956,13 +958,18 @@ int hotkeys_mouse(const xHotkeySet& set, int id) {
 
 static const Qt::KeyboardModifiers gestureMods = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
 
-int mouse_gesture(Qt::KeyboardModifiers mods) {
-	return XMG_DBLCLICK | int(xNativeMods(mods) & gestureMods);
+int mouse_gesture(int act, Qt::KeyboardModifiers mods) {
+	const int held = int(xNativeMods(mods) & gestureMods);
+	if ((act != XMG_DBLCLICK) && !held) return 0;
+	return act | held;
 }
+
+static const char* gestureNames[] = {"", "Double Click", "Left Click", "Right Click"};
 
 // as the Hotkeys table shows it, or (config) as the config keeps it
 QString mouse_gesture_text(int g, bool config) {
-	if (!(g & XMG_ACTS)) return QString();
+	const int act = g & XMG_ACTS;
+	if ((act < XMG_DBLCLICK) || (act > XMG_RCLICK)) return QString();
 	QString res;
 	if (g & Qt::ControlModifier) res += "Ctrl+";
 	if (g & Qt::AltModifier) res += "Alt+";
@@ -972,7 +979,8 @@ QString mouse_gesture_text(int g, bool config) {
 #else
 	if (g & Qt::MetaModifier) res += "Meta+";
 #endif
-	return res + (config ? "DoubleClick" : "Double Click");
+	QString name(gestureNames[act]);
+	return res + (config ? name.remove(' ') : name);
 }
 
 static int mouse_gesture_parse(const QString& txt) {
@@ -980,13 +988,18 @@ static int mouse_gesture_parse(const QString& txt) {
 	for (const QString& part : txt.split('+', X_SkipEmptyParts)) {
 		QString p = part.trimmed();
 		if (!p.compare("DoubleClick", Qt::CaseInsensitive)) g |= XMG_DBLCLICK;
+		else if (!p.compare("LeftClick", Qt::CaseInsensitive)) g |= XMG_LCLICK;
+		else if (!p.compare("RightClick", Qt::CaseInsensitive)) g |= XMG_RCLICK;
 		else if (!p.compare("Ctrl", Qt::CaseInsensitive)) g |= Qt::ControlModifier;
 		else if (!p.compare("Alt", Qt::CaseInsensitive)) g |= Qt::AltModifier;
 		else if (!p.compare("Shift", Qt::CaseInsensitive)) g |= Qt::ShiftModifier;
 		else if (!p.compare("Meta", Qt::CaseInsensitive)) g |= Qt::MetaModifier;
 		else return 0;
 	}
-	return (g & XMG_ACTS) ? g : 0;
+	// (a click needs a modifier, as mouse_gesture() makes them)
+	const int act = g & XMG_ACTS;
+	if ((act < XMG_DBLCLICK) || (act > XMG_RCLICK) || ((act != XMG_DBLCLICK) && !(g & ~XMG_ACTS))) return 0;
+	return g;
 }
 
 // the other actions of the main window that have that gesture
