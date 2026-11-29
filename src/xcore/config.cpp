@@ -954,6 +954,8 @@ void loadConfig() {
 	int section = SECT_NONE;
 	int schema = 1;
 	bool padNew[2] = {false, false};	// the player's table is in the file
+	bool bezelRingRead = false;		// the file has bezel.ring, bezel.open
+	bool bezelOpenRead = false;
 	conf.gpctrl->gpada->resetRows();
 	conf.gpctrl->gpadb->resetRows();
 	// the machine the config asks for. conf.macId names the one that is
@@ -1014,8 +1016,8 @@ void loadConfig() {
 	conf.vid.fillStretch = SFILL_STRETCH_DEF;
 	conf.vid.bezel.clear();
 	conf.vid.bezelDepth = BEZEL_DEPTH_DEF;
-	conf.vid.bezelRing = -1;		// (not read yet: see after the file is read)
-	conf.vid.bezelOpen = -1;
+	conf.vid.bezelRing = BEZEL_RING_DEF;
+	conf.vid.bezelOpen = BEZEL_OPEN_DEF;
 	conf.vid.bezelSlope = BEZEL_SLOPE_DEF;
 	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
@@ -1409,8 +1411,14 @@ void loadConfig() {
 					if (pnam=="sidefill.stretch") conf.vid.fillStretch = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel") conf.vid.bezel = (pval == "none") ? std::string() : pval;
 					if (pnam=="bezel.depth") conf.vid.bezelDepth = getRanged(arg.s, BEZEL_DEPTH_MIN, BEZEL_DEPTH_MAX);
-					if (pnam=="bezel.ring") conf.vid.bezelRing = getRanged(arg.s, 0, BEZEL_RING_MAX);
-					if (pnam=="bezel.open") conf.vid.bezelOpen = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
+					if (pnam=="bezel.ring") {
+						conf.vid.bezelRing = getRanged(arg.s, 0, BEZEL_RING_MAX);
+						bezelRingRead = true;
+					}
+					if (pnam=="bezel.open") {
+						conf.vid.bezelOpen = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
+						bezelOpenRead = true;
+					}
 					if (pnam=="bezel.slope") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
@@ -1709,11 +1717,10 @@ void loadConfig() {
 	// after that has run, so that path needs them loaded again
 	if (schema < 2) loadKeys();
 	// A config from before the rim was a setting has no bezel.ring, and its bezel.open
-	// is the radius of the opening: the glass's is the rim less
-	if ((conf.vid.bezelRing < 0) && (conf.vid.bezelOpen >= 0))
+	// is the radius of the opening: the glass's is the rim of then less. (The rim itself
+	// is the one new cabinets start with: the thin line)
+	if (bezelOpenRead && !bezelRingRead)
 		conf.vid.bezelOpen = qMax(0, conf.vid.bezelOpen - BEZEL_RING_OLD);
-	if (conf.vid.bezelRing < 0) conf.vid.bezelRing = BEZEL_RING_DEF;
-	if (conf.vid.bezelOpen < 0) conf.vid.bezelOpen = BEZEL_OPEN_DEF;
 	// this must be after setCurrentProfile
 	vid_set_zoom(conf.vid.scale);
 	vid_set_fullscreen(conf.vid.fullScreen);
