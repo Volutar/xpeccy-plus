@@ -115,7 +115,7 @@ static bool arc_own_root(QString* err) {
 	arc_lock.reset(new QLockFile(QDir(arc_root()).filePath("lock")));
 	if (!arc_lock->tryLock(0)) {
 		arc_lock.reset();
-		return arc_fail(err, "The folder for unpacked images is in use");
+		return arc_fail(err, "Another program is using the folder for unpacked images");
 	}
 	return true;
 }

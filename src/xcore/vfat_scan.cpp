@@ -395,11 +395,11 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	QStringList why;
 	if (drop.count) why << QString("everything past %0 entries").arg(VFS_MAXNODES);
 	if (drop.deep) why << QString("%0 folders deeper than %1").arg(drop.deep).arg(VFS_MAXDEPTH);
-	if (drop.full) why << QString("%0 names past the %1 entries of their folder").arg(drop.full).arg(VF_MAXDENTS);
+	if (drop.full) why << QString("%0 names exceed the limit of %1 per folder").arg(drop.full).arg(VF_MAXDENTS);
 	if (drop.big) why << QString("%0 files of 4G and over").arg(drop.big);
 	if (!why.isEmpty()) {
 		xlog(XLG_DISK, XLL_WARN, "folder %s: %i entries taken, left out %s", lpath.constData(), vf->nodes - 1, qPrintable(why.join(", ")));
-		if (conf.zx && build) conf.zx->msg = (char*)" folder: not all of it fits ";
+		if (conf.zx && build) conf.zx->msg = (char*)" folder: some files do not fit ";
 	}
 	if (!build) {
 		if (cut) *cut = drop.count;
@@ -413,7 +413,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	}
 	if (!vfat_build(vf, (unsigned int)minsec)) {
 		xlog(XLG_DISK, XLL_WARN, "folder %s: more than a 32G disk holds, not mounted", lpath.constData());
-		if (conf.zx) conf.zx->msg = (char*)" folder too big for a disk ";
+		if (conf.zx) conf.zx->msg = (char*)" folder is too big for a disk ";
 		vfat_free(vf);
 		return NULL;
 	}
@@ -441,7 +441,7 @@ static vFat* vfat_scan_launch(const QString& base, const QString& sub, const QSt
 	if (!vf) return NULL;
 	vf->hold = 0;
 	vf->own = 1;
-	if (!vf->home) vfat_read_only(vf, "a program's card with nothing to write to");
+	if (!vf->home) vfat_read_only(vf, "a program's card with no place to save");
 	return vf;
 }
 
@@ -516,12 +516,10 @@ QString fold_news(Computer* comp) {
 		const char* top = vf[i]->home ? vf[i]->node[vf[i]->home].hroot : vf[i]->root;
 		QString root = QDir::toNativeSeparators(QString::fromUtf8(top ? top : ""));
 		if (k == 1)
-			return QString("The folder\n%0\nno longer follows the machine: %1.\n\n"
-				"What the machine writes there stays in memory, and is lost when the folder is "
-				"read again or the emulator closes.").arg(root).arg(why);
-		return QString("Not all of what the machine wrote reached the folder\n%0\n\n%1\n\n"
-			"Content that could not be put in its place is kept in the folder's top level, "
-			"with (recovered) in its name.").arg(root).arg(QString::fromUtf8(why));
+			return QString("The folder\n%0\nis no longer written by the machine: %1.\n\n"
+				"What the machine writes now stays in memory only. It is lost when you reload the folder or close the emulator.").arg(root).arg(why);
+		return QString("Not everything the machine wrote got into the folder\n%0\n\n%1\n\n"
+			"What could not go to its place is in the folder's top level, with (recovered) in its name.").arg(root).arg(QString::fromUtf8(why));
 	}
 	return QString();
 }
@@ -620,7 +618,7 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 	memset(r, 0x00, sizeof(vfRefresh));
 	if (!vf || !vf->root) return QString();
 	if (vf->home || (launch.sdc && (launch.sdc->vfat == vf)))
-		return QString("A program's card is not refreshed: open the program again.");
+		return QString("A program's card cannot be refreshed. Open the program again.");
 	vfat_flush(vf);
 	int res = vfat_refresh_ready(vf);		// before the scan: a refused one reads nothing
 	if (res == VFR_STUCK) {		// once more: a guest mid-save, or what the user has cleared since
@@ -634,7 +632,7 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 		if (!fresh) return QString("The folder\n%0\ncannot be read.").arg(QDir::toNativeSeparators(path));
 		if (cut) {
 			vfat_free(fresh);
-			return QString("The folder holds more than %0 entries: Eject it and open it again.").arg(VFS_MAXNODES);
+			return QString("The folder has more than %0 entries. Eject it and open it again.").arg(VFS_MAXNODES);
 		}
 		res = vfat_refresh(vf, fresh, VFS_MAXDEPTH, r);
 		vfat_free(fresh);
@@ -644,19 +642,18 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 		case VFR_OK:
 			return QString();
 		case VFR_WRITES:
-			return QString("Not all of what the machine wrote has reached the folder yet; refreshing would lose it.");
+			return QString("Some of what the machine wrote is not in the folder yet; a refresh would lose it.");
 		case VFR_STUCK: {
 			QString what = QString::fromUtf8(vfat_stuck(vf));
-			return QString("Some of what the machine wrote could not be put into the folder%0: Eject it and open it again.")
+			return QString("Some of what the machine wrote could not be saved to the folder%0. Eject it and open it again.")
 				.arg(what.isEmpty() ? QString() : QString(" (%0)").arg(what));
 		}
 		case VFR_DETACHED:
-			return QString("The folder no longer follows the machine: Eject it and open it again.");
+			return QString("The machine no longer writes to the folder. Eject it and open it again.");
 		case VFR_FULL:
-			return QString("The folder's changes do not fit on the disk: Eject it and open it again.");
+			return QString("The changes in the folder do not fit on the disk. Eject it and open it again.");
 		case VFR_PART:
-			return QString("%0 of the folder's changes could not be put on the disk: Eject it and open it again "
-				"to see them all.").arg(r->left);
+			return QString("%0 of the changes in the folder could not be put on the disk. Eject it and open it again to see them all.").arg(r->left);
 	}
 	return QString("There is no memory left to refresh the folder.");
 }

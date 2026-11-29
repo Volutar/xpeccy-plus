@@ -1011,29 +1011,29 @@ static xFilerError err_tab[] = {
 	{ERR_SCL_MANY, "Too many files in SCL"},
 	{ERR_RAW_LONG, "File is too big"},
 	{ERR_DSK_SIGN, "Wrong DSK signature"},
-	{ERR_DSK_WIDE, "DSK holds 86 cylinders, this disk has more: save it as TRD or UDI"},
+	{ERR_DSK_WIDE, "DSK holds up to 86 cylinders and this disk has more: save it as TRD or UDI"},
 	{ERR_TD0_SIGN, "Wrong TD0 signature"},
 	{ERR_TD0_TYPE, "Unsupported TD0"},
 	{ERR_TD0_VERSION, "Unsupported TD0 version"},
 	{ERR_WAV_HEAD, "Wrong WAV header"},
 	{ERR_WAV_FORMAT, "Unsupported WAV format"},
 	{ERR_Z80_HW, "Z80 snapshot: unsupported hardware"},
-	{ERR_TRD_SNF, "Wrong disk structure for TRD file"},
+	{ERR_TRD_SNF, "The disk layout does not fit a TRD file"},
 	{ERR_SPG_SIGN, "Wrong SPG signature"},
 	{ERR_SPG_VERSION, "Unsupported SPG version"},
 	{ERR_SZX_SIGN, "Wrong SZX signature"},
 	{ERR_SZX_HW, "SZX snapshot: a machine this emulator does not have"},
 	{ERR_SZX_DATA, "SZX snapshot: no CPU or memory in it"},
-	{ERR_TAP_DATA, "This tape has blocks TAP cannot hold: export it to WAV"},
+	{ERR_TAP_DATA, "This tape has blocks a TAP file cannot hold: export it to WAV"},
 	{ERR_TAP_EMPTY, "The tape is empty"},
 	{ERR_NOTRD, "Not a TR-DOS disk"},
 	{ERR_CANT_SAVE, "Can't save in this format"},
 	{ERR_FILE_TYPE, "Unknown file type"},
 	{ERR_SNAP_SHORT, "The snapshot is cut short"},
 	{ERR_NEX_HW, "NEX and SNX files need the ZX Spectrum Next"},
-	{ERR_NEX_SYSTEM, "NEX and SNX files start from NextZXOS, and there is no System/Next release here to start them from"},
+	{ERR_NEX_SYSTEM, "NEX and SNX files start from NextZXOS, and no System/Next release is here to start them"},
 	{ERR_NEX_NAME, "The file's name cannot be typed in NextZXOS"},
-	{ERR_SNAP_NEXT, "The ZX Spectrum Next's state saves only as .szx"},
+	{ERR_SNAP_NEXT, "The ZX Spectrum Next's state can only be saved as .szx"},
 	{ERR_SCR_SIZE, "A screen file is 6912, 6144 or 6976 bytes"},
 	{ERR_SCR_MODE, "The machine is not showing the ZX screen"},
 	{ERR_OK, ""}
@@ -1203,7 +1203,7 @@ static bool media_ask_machine(const QString& path, const xFileMacPick& pick, std
 	QString text = pick.runs ? QString("Run <b>%1</b> on:").arg(name)
 		: QString("<b>%1</b> does not run on %2.<br>Run it on:").arg(name, curName.toHtmlEscaped());
 	if (pick.unsure)
-		text = QString("The snapshot needs the ROM of the model it was taken on, and the file does not say which.<br>") + text;
+		text = QString("The snapshot needs the ROM of the model it was made on, but the file does not say which model.<br>") + text;
 	QLabel* lab = new QLabel(text);
 	lab->setWordWrap(true);
 	lay->addWidget(lab);
@@ -1573,9 +1573,9 @@ static void szx_warn() {
 		int note;
 		const char* text;
 	} tab[] = {
-		{SZN_RELATIVE, "a model this emulator does not have, loaded on its nearest relative"},
-		{SZN_TIMINGS, "the other ULA timings (early/late)"},
-		{SZN_ISSUE, "another board issue (2/3), so the EAR bit reads otherwise"},
+		{SZN_RELATIVE, "a model not emulated here, loaded on the closest one"},
+		{SZN_TIMINGS, "the other ULA timing (early or late)"},
+		{SZN_ISSUE, "a different board issue (2 or 3), so the EAR bit reads differently"},
 		{SZN_ULAPLUS, "ULA+ in use"},
 		{SZN_AY, "an AY"},
 		{SZN_BETA, "a Beta 128 disk interface"},
@@ -1593,7 +1593,7 @@ static void szx_warn() {
 			text += QString("\n- ") + tab[i].text;
 	}
 	text += "\n\n";
-	text += QObject::tr("It may not run as it did. The machine's settings are left as they are.");
+	text += QObject::tr("It may not run correctly. The machine's settings were not changed.");
 	// paused while up: a save loads under emu_lock with no pause, read as a slow host (Frame skip)
 	int held = pause_has(PR_FILE);
 	pause_add(PR_FILE);
@@ -1700,7 +1700,7 @@ QStringList media_candidates(Computer* comp, const QString& archive, int id, int
 	if (res.isEmpty()) res = screens;
 	std::stable_sort(res.begin(), res.end(), natural_less);
 	if (res.isEmpty())
-		*err = QString("%1 holds no image this machine can open here").arg(QFileInfo(archive).fileName());
+		*err = QString("%1 has no image this machine can open").arg(QFileInfo(archive).fileName());
 	return res;
 }
 
@@ -2405,9 +2405,8 @@ static int snap_carry(const QString& words, const QString& picked, const QString
 	if ((mode == SNAP_MEDIA_ASK) && (picked == preLine)) {
 		QMessageBox box(QMessageBox::Question, "Save Snapshot", QString("<b>Put the %0 into the snapshot?</b>").arg(words),
 			QMessageBox::NoButton, fileDlgParent);
-		box.setInformativeText("Inside, it loads whole even if the files are moved or changed. "
-			"Linked, it is smaller but needs the files where they are.\n\n"
-			"Asked once: the file type in the Save dialog changes it.");
+		box.setInformativeText("Embedded, it loads complete even if the files are moved or changed. Linked, it is smaller but needs the files where they are.\n"
+			"\nAsked only once: the file type in the Save dialog changes it later.");
 		QPushButton* embed = box.addButton("Embed", QMessageBox::YesRole);
 		QPushButton* link = box.addButton("Link Only", QMessageBox::NoRole);
 		box.addButton(QMessageBox::Cancel);

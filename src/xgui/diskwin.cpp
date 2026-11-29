@@ -35,7 +35,7 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	list->horizontalHeader()->setHighlightSections(false);
 	// what is in the drive, above what is on it
 	path = new xPathBox;
-	path->setToolTip("The disk in the drive, and the other disks beside it");
+	path->setToolTip("The disk in the drive, and the other disks of its set");
 	path->empty = "No other disks beside it";
 	path->fill = [this](QMenu* m) {
 		if (others && (drive() >= 0)) others(m, drive());
@@ -417,9 +417,9 @@ void xDiskWin::fill() {
 	} else if (p3_disk(flp, &p3dsk)) {
 		fillP3(flp, txt);
 	} else if (p3_boots(flp)) {
-		txt.append("+3 boot disk, no +3DOS catalog: it starts from the Loader");
+		txt.append("+3 boot disk with no +3DOS catalog: start it from the Loader");
 	} else {
-		txt.append("Neither TR-DOS nor +3DOS: there is no catalog to show");
+		txt.append("Not a TR-DOS or +3DOS disk: there is no catalog to show");
 	}
 	if (kind == DK_NONE)
 		list->setRows(trdHeads, 2, {});
@@ -463,13 +463,13 @@ void xDiskWin::copyToTape() {
 	foreach(int n, sel) {
 		TRFile& f = cat[n];
 		if (!diskGetSectorsData(flp, f.trk, f.sec + 1, buf, f.slen)) {
-			shitHappens("Can't get file data, skip");
+			shitHappens("Cannot read the file's data, skipped");
 			continue;
 		}
 		int line;
 		int size = trd_file_len(&f, buf, &line);
 		if (size < 0) {
-			shitHappens("File seems to be joined, skip");
+			shitHappens("The file seems to be part of another file, skipped");
 			continue;
 		}
 		memcpy(name, (char*)f.name, 8);
@@ -516,13 +516,13 @@ void xDiskWin::p3ToTape(QList<int> sel) {
 	foreach(int n, sel) {
 		p3File& f = p3files[n];
 		if (!f.hdr || (f.type > 3)) {
-			shitHappens("File has no +3DOS header, skip");
+			shitHappens("The file has no +3DOS header, skipped");
 			continue;
 		}
 		QByteArray buf(f.records * 128, 0);
 		unsigned char* ptr = (unsigned char*)buf.data();
 		if (p3_read(flp, &p3dsk, &f, ptr, buf.size()) < f.len + 128) {
-			shitHappens("Can't get file data, skip");
+			shitHappens("Cannot read the file's data, skipped");
 			continue;
 		}
 		tapAddFile(comp->tape, f.name, f.type, f.len, f.param1, f.param2, ptr + 128, true);

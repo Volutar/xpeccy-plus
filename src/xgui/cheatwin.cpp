@@ -18,8 +18,8 @@
 
 enum {CW_CHECK = 0, CW_NAME, CW_VALUE, CW_NOTE};
 
-static const char* cw_bad[] = {"", "a line that does not read", "a number out of range",
-	"a line that is not a poke", "no last poke (Z)", "no pokes"};
+static const char* cw_bad[] = {"", "cannot read this line", "a number out of range",
+	"this line is not a POKE", "the closing POKE (Z) is missing", "no pokes"};
 
 xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	setWindowTitle("Cheats");
@@ -203,7 +203,7 @@ void xCheatWin::pokeByHand() {
 	if ((adr < 0) || (val < 0)) return;
 	int res = cheats_hand_poke(conf.zx, adr, val);
 	if (res == CHT_RZX) {
-		note("An RZX is playing: nothing goes in while it plays.");
+		note("An RZX is playing: no POKEs while it plays.");
 		return;
 	}
 	if (res != POK_FITS) {
@@ -228,7 +228,7 @@ bool xCheatWin::openFile(const QString& path) {
 	}
 	QString why;
 	switch (err) {
-		case POK_ERR_EMPTY: why = "There are no trainers in it: it is not a .pok file."; break;
+		case POK_ERR_EMPTY: why = "It has no trainers: it is not a .pok file."; break;
 		case POK_ERR_SIZE: why = "It is too big for a .pok file."; break;
 		case POK_ERR_MEM: why = "Out of memory."; break;
 		default: why = "It can't be read."; break;
@@ -267,19 +267,19 @@ void xCheatWin::onClick(QTreeWidgetItem* it, int col) {
 	QString miss;
 	int res = cheats_set(conf.zx, idx, !on, false, &miss);
 	if (res == POK_MISMATCH) {
-		QString q = QString("\"%0\" does not match this release: the bytes it expects to change are not in memory.\n\n"
-			"Poke anyway?").arg(name);
+		QString q = QString("\"%0\" does not match this release: the bytes it changes are not what it expects.\n\n"
+			"POKE anyway?").arg(name);
 		if (areSure(q.toUtf8().constData()))
 			res = cheats_set(conf.zx, idx, true, true);
 		else
 			res = POK_FITS;
 	}
 	switch (res) {
-		case CHT_RZX: note("An RZX is playing: nothing goes in while it plays."); break;
+		case CHT_RZX: note("An RZX is playing: no POKEs while it plays."); break;
 		case POK_NO_PAGE: note(QString("\"%0\" pokes a 128K page this machine does not have.").arg(name)); break;
-		case POK_NO_RAM: note(QString("\"%0\" pokes where this machine has no RAM now.").arg(name)); break;
+		case POK_NO_RAM: note(QString("\"%0\" pokes where this machine has no RAM right now.").arg(name)); break;
 		case CHT_NO_LABEL:
-			note(QString("\"%0\" pokes at the label %1, which the labels loaded do not have.").arg(name, miss));
+			note(QString("\"%0\" pokes at the label %1, which is not in the loaded labels.").arg(name, miss));
 			break;
 		default: note(QString()); break;
 	}
@@ -349,7 +349,7 @@ void xCheatWin::fill() {
 			it->setForeground(CW_NOTE, col);
 		}
 		if (r.mark == POK_UNCHECKED)
-			it->setToolTip(CW_NOTE, "The file has no original bytes for it to compare");
+			it->setToolTip(CW_NOTE, "The file has no original bytes to compare with");
 		if (r.why || (r.mark == POK_NO_PAGE) || (r.mark == POK_NO_RAM) || (r.mark == CHT_NO_LABEL))
 			it->setForeground(CW_NAME, grey);
 		for (int k = 0; k < r.pokes.size(); k++) {
@@ -368,7 +368,7 @@ void xCheatWin::fill() {
 	foreach(const xCheatRow& r, rows) ask |= (r.ask != 0);
 	tree->setColumnHidden(CW_VALUE, !ask);
 	rzx = conf.zx->rzx.play;
-	if (rzx) note("An RZX is playing: nothing goes in while it plays.");
+	if (rzx) note("An RZX is playing: no POKEs while it plays.");
 }
 
 void xCheatWin::upd() {

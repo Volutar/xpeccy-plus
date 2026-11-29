@@ -57,7 +57,7 @@ std::string fm_snap_target(int snap) {
 
 static const char* fm_need_tab[] = {
 	"any machine", "TSConf", "ZX Spectrum Next", "Beta Disk (TR-DOS)", "+3 disk drive", "read from the file",
-	"exactly the one it was recorded on", "exactly the one it was taken on"
+	"the machine it was recorded on", "the machine it was made on"
 };
 
 static std::map<std::string, std::string> fm_pref_map;

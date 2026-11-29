@@ -503,8 +503,8 @@ void MainWin::esxCheck() {
 	// that release in the EEPROM would start from this card: card 1, or card 2 for a
 	// release that looks there too
 	bool flash = (other == 0) || div_esx_checks_sys(sys[other]);
-	QString what = QString("Card %0 has the system files of esxDOS %1, the EEPROM holds esxDOS %2. "
-		"esxDOS starts only when both are the same release.\n\n")
+	QString what = QString("Card %0 has the system files of esxDOS %1, but the EEPROM has esxDOS %2. esxDOS starts only when both are the same release.\n"
+		"\n")
 		.arg(other + 1).arg(sys[other].c_str()).arg(chip.c_str());
 	what += flash
 		? QString("Write esxDOS %0 to the EEPROM in Options (divMMC, Firmware), or make the card again "
@@ -522,7 +522,7 @@ void MainWin::folderAsk() {
 	static bool asking = false;
 	if (asking) return;
 	if (vfat_pin_news(conf.zx->sdc->vfat))
-		setMessage(" saves lost on reset: put the game on the card ", 8.0);
+		setMessage(" saves are lost on reset: put the game on the card ", 8.0);
 	if (xm_next_wants_card()) nextCard(true);
 	vFat* vf = fold_waiting(conf.zx);
 	if (!vf) return;
@@ -530,12 +530,9 @@ void MainWin::folderAsk() {
 	pause(true, PR_EXTRA);
 	QMessageBox box(QMessageBox::Warning, "Writing to a folder",
 		QString("The machine is writing to the folder\n%0\n\n"
-		"With Read/write on, what it saves, changes or deletes there changes the files "
-		"in the folder itself, and a deleted file %1. Keep a copy of anything you cannot "
-		"afford to lose.\n\n"
-		"Read-only keeps what the machine writes in memory until the folder is mounted "
-		"again. Both can be changed in Options (Emulation, Folder as a disk): Read-only "
-		"takes effect at once, Read/write at the next Hard Reset.")
+		"With Read/write, what it saves, changes or deletes there changes the real files in the folder, and a deleted file %1. Keep a copy of anything you cannot afford to lose.\n"
+		"\n"
+		"With Read-only, what the machine writes stays in memory until the folder is mounted again. You can change this in Options (Emulation, Folder as a disk): Read-only applies at once, Read/write at the next Hard Reset.")
 		.arg(QDir::toNativeSeparators(QString::fromUtf8(vf->root ? vf->root : "")))
 		.arg(conf.fold.trash ? "goes to the trash" : "is deleted permanently"), QMessageBox::NoButton, this);
 	QPushButton* allow = box.addButton("Allow writing", QMessageBox::AcceptRole);
@@ -760,7 +757,7 @@ void MainWin::diskEject(int drv) {
 void MainWin::hddOpen(int dev, bool dir) {
 	pause(true, PR_FILE);
 	QString path = dir
-		? QFileDialog::getExistingDirectory(this, "Folder to serve as the disk", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
+		? QFileDialog::getExistingDirectory(this, "Folder to use as the disk", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
 		: QFileDialog::getOpenFileName(this, "Hard disk image", "", "All files (*)", NULL, QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite);
 	pause(false, PR_FILE);
 	if (!path.isEmpty()) driveOp([dev, path]() {ide_mount(conf.zx->ide, dev, path);});
@@ -769,7 +766,7 @@ void MainWin::hddOpen(int dev, bool dir) {
 void MainWin::sdcOpen(int card, bool dir) {
 	pause(true, PR_FILE);
 	QString path = dir
-		? QFileDialog::getExistingDirectory(this, "Folder to serve as the card", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
+		? QFileDialog::getExistingDirectory(this, "Folder to use as the card", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
 		: QFileDialog::getOpenFileName(this, "SD card image", "", "All files (*)", NULL, QFileDialog::DontUseNativeDialog);
 	pause(false, PR_FILE);
 	if (!path.isEmpty()) driveOp([card, path]() {
@@ -801,7 +798,7 @@ static QString esx_ask_release(QWidget* parent) {
 	QComboBox* box = new QComboBox;
 	for (int i = 0; div_esx_releases[i]; i++)
 		box->addItem(QString("esxDOS %0").arg(div_esx_releases[i]), QString(div_esx_releases[i]));
-	sheet.field("Release", box, "The EEPROM holds none of them: write the same one there in Options");
+	sheet.field("Release", box, "The EEPROM has none of these releases: write the same one to it in Options");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
@@ -838,7 +835,7 @@ void MainWin::sdcNewEsx(int card) {
 		return;
 	}
 	if (!copy_tree(esx + "/SYS", path + "/SYS") || !copy_tree(esx + "/BIN", path + "/BIN") || !dir.mkpath("TMP")) {
-		shitHappens("Can't copy the esxDOS files into this folder");
+		shitHappens("Cannot copy the esxDOS files into this folder");
 		return;
 	}
 	driveOp([card, path]() {
@@ -865,7 +862,7 @@ void MainWin::hddProps(int id) {
 	sheet.line();
 	QCheckBox* lba = new QCheckBox;
 	lba->setChecked(dev->hasLBA);
-	sheet.check(lba, "LBA", "The drive takes sector numbers, not only cylinder, head and sector");
+	sheet.check(lba, "LBA", "The drive can use sector numbers, not only cylinder, head and sector");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);

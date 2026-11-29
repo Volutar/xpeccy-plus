@@ -551,7 +551,7 @@ bool arc_list(const QString& archive, QVector<arcEntry>* list, QString* err) {
 		case ARC_GZ: return gz_list(&file, list, err);
 		case ARC_7Z: return sz_list(&file, list, err);
 	}
-	return arc_fail(err, "This is not an archive the program reads");
+	return arc_fail(err, "This archive type is not supported");
 }
 
 bool arc_extract(const QString& archive, const QString& entry, const QString& to, QString* err) {
@@ -563,5 +563,5 @@ bool arc_extract(const QString& archive, const QString& entry, const QString& to
 		case ARC_GZ: return gz_extract(&file, entry, to, err);
 		case ARC_7Z: return sz_extract(&file, entry, to, err);
 	}
-	return arc_fail(err, "This is not an archive the program reads");
+	return arc_fail(err, "This archive type is not supported");
 }
