@@ -407,20 +407,79 @@ void xDumpText::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QMod
 	QColor txc = opt.palette.color(cg, (opt.state & QStyle::State_Selected) ? QPalette::HighlightedText : QPalette::Text);
 	int n = txt.size();
 	int x = opt.rect.right() + 1 - margin - n * cw;
+	// the caret's character: the current cell's byte, on this row
+	int car = -1;
+	const QAbstractItemView* view = qobject_cast<const QAbstractItemView*>(opt.widget);
+	QModelIndex cur = view ? view->currentIndex() : QModelIndex();
+	if (cur.isValid() && (cur.row() == idx.row()) && (cur.column() > 0) && (cur.column() < DUMP_TEXTCOL))
+		car = cur.column() - 1;
 	pnt->save();
 	pnt->setClipRect(opt.rect);
 	pnt->setFont(opt.font);
+	pnt->setBrush(Qt::NoBrush);
 	for (int i = 0; i < n; i++, x += cw) {
 		QRect rc(x, opt.rect.top(), cw, opt.rect.height());
-		if (sel & (1 << i)) {
+		QColor pen = txc;
+		if ((i == car) && active) {
+			pnt->fillRect(rc, opt.palette.color(cg, QPalette::Highlight));
+			pen = opt.palette.color(cg, QPalette::HighlightedText);
+		} else if (sel & (1 << i)) {
 			pnt->fillRect(rc, conf.pal["dbg.sel.bg"]);
-			pnt->setPen(conf.pal["dbg.sel.txt"]);
-		} else {
-			pnt->setPen(txc);
+			pen = conf.pal["dbg.sel.txt"];
 		}
+		pnt->setPen(pen);
 		pnt->drawText(rc, Qt::AlignCenter, QString(txt.at(i)));
+		if ((i == car) && !active)
+			pnt->drawRect(rc.adjusted(0, 0, -1, -1));
 	}
 	pnt->restore();
+}
+
+bool xDumpText::clicked(int col) {
+	if (col < 0) return false;
+	bool was = active;
+	active = (col == DUMP_TEXTCOL);
+	return active != was;
+}
+
+bool dump_caret_outline(const QStyleOptionViewItem& opt, const QModelIndex& idx, const xDumpText* text) {
+	if (!text || !text->active) return false;
+	if ((idx.column() < 1) || (idx.column() >= DUMP_TEXTCOL)) return false;
+	const QAbstractItemView* view = qobject_cast<const QAbstractItemView*>(opt.widget);
+	return view && (view->currentIndex() == idx);
+}
+
+QStyleOptionViewItem dump_unselect(QPainter* pnt, const QStyleOptionViewItem& opt) {
+	QStyleOptionViewItem o(opt);
+	o.state &= ~QStyle::State_Selected;
+	pnt->fillRect(o.rect, o.palette.brush((o.features & QStyleOptionViewItem::Alternate) ? QPalette::AlternateBase : QPalette::Base));
+	QVariant bg = o.index.data(Qt::BackgroundRole);
+	if (bg.canConvert<QBrush>()) pnt->fillRect(o.rect, bg.value<QBrush>());
+	return o;
+}
+
+// round the two digits, as wide as a cell: a group's gap left out
+void dump_draw_outline(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) {
+	QPalette::ColorGroup cg = (opt.state & QStyle::State_Active) ? QPalette::Normal : QPalette::Inactive;
+	QVariant fg = idx.data(Qt::ForegroundRole);
+	QColor clr = fg.isValid() ? fg.value<QColor>() : opt.palette.color(cg, QPalette::Text);
+	int w = qMin(dump_cell_width(QFontMetrics(conf.dbg.font)), opt.rect.width());
+	QRect rc(opt.rect.right() + 1 - w, opt.rect.top(), w, opt.rect.height());
+	pnt->save();
+	pnt->setPen(clr);
+	pnt->setBrush(Qt::NoBrush);
+	pnt->drawRect(rc.adjusted(0, 0, -1, -1));
+	pnt->restore();
+}
+
+void xDumpByte::paint(QPainter* pnt, const QStyleOptionViewItem& opt, const QModelIndex& idx) const {
+	if (!dump_caret_outline(opt, idx, text)) {
+		xItemDelegate::paint(pnt, opt, idx);
+		return;
+	}
+	QStyleOptionViewItem o = dump_unselect(pnt, opt);
+	xItemDelegate::paint(pnt, o, idx);
+	dump_draw_outline(pnt, o, idx);
 }
 
 // the character under x, of count in the cell as painted; past the ends the nearest
@@ -455,6 +514,8 @@ xDumpTable::xDumpTable(QWidget* p):QTableView(p) {
 	horizontalHeader()->setStretchLastSection(false);
 
 	connect(selectionModel(), SIGNAL(currentChanged(QModelIndex,QModelIndex)), this, SLOT(curAdrChanged()));
+	// the text column's caret moves with the current cell: Qt repaints only the cells
+	connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this]() {viewport()->update();});
 
 	connect(model, SIGNAL(s_datach()), this, SIGNAL(s_datach()));
 	connect(model, SIGNAL(s_adrch(int)), this, SIGNAL(s_adrch(int)));
@@ -827,6 +888,8 @@ void xDumpTable::dropSelection() {
 void xDumpTable::mousePressEvent(QMouseEvent* ev) {
 	int was = getCurrentAdr();
 	QTableView::mousePressEvent(ev);
+	if (((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton)) && text->clicked(columnAt(ev->pos().x())))
+		viewport()->update();
 	// Ctrl is a plain click: Qt would take the cursor's cell off instead
 	if ((ev->modifiers() & Qt::ControlModifier) && indexAt(ev->pos()).isValid())
 		selectionModel()->setCurrentIndex(indexAt(ev->pos()), QItemSelectionModel::ClearAndSelect);
@@ -1003,7 +1066,7 @@ xDumpWidget::xDumpWidget(QString i, QString t, QWidget* p):xDockWidget(i,t,p) {
 	connect(ui.actWrite, &QAction::triggered, this, &xDumpWidget::brkAction);
 
 	xid_addr = new xItemDelegate(XTYPE_LABEL);
-	xid_byte = new xItemDelegate(XTYPE_BYTE);
+	xid_byte = new xDumpByte(ui.dumpTable->textDelegate());
 
 	ui.dumpTable->setItemDelegate(xid_byte);
 	ui.dumpTable->setItemDelegateForColumn(0, xid_addr);	// the text column has its own, the table's

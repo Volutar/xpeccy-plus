@@ -89,17 +89,39 @@ class xDumpModel : public xTableModel {
 		bool isSel(int adr) const;
 };
 
+// The caret is the current byte cell, shown in both columns: filled in the one
+// clicked last (active), an outline in the other.
+
 // the text column, a character a cell: the selection and a click find their byte
 class xDumpText : public QItemDelegate {
 	public:
 		xDumpText(QObject* par = nullptr) : QItemDelegate(par) {}
 		int charAt(const QRect& cell, int x, int count) const;
+		bool active = false;	// the text column has the filled caret
+		// the active column from a click in column col of a dump; true if it changed
+		bool clicked(int col);
 		QWidget* createEditor(QWidget*, const QStyleOptionViewItem&, const QModelIndex&) const override {return nullptr;}
 	protected:
 		void paint(QPainter*, const QStyleOptionViewItem&, const QModelIndex&) const override;
 	private:
 		mutable int cw = 0;		// as last painted
 		mutable int margin = 3;
+};
+
+// a byte cell is the caret's outline: the current one, with the text column active
+bool dump_caret_outline(const QStyleOptionViewItem&, const QModelIndex&, const xDumpText*);
+// such a cell not selected: its own color over the view's selection, which shows in a group's gap
+QStyleOptionViewItem dump_unselect(QPainter*, const QStyleOptionViewItem&);
+void dump_draw_outline(QPainter*, const QStyleOptionViewItem&, const QModelIndex&);
+
+// the byte cells of the memory dump
+class xDumpByte : public xItemDelegate {
+	public:
+		xDumpByte(const xDumpText* t) : xItemDelegate(XTYPE_BYTE), text(t) {}
+	protected:
+		void paint(QPainter*, const QStyleOptionViewItem&, const QModelIndex&) const override;
+	private:
+		const xDumpText* text;
 };
 
 class xDumpTable:public QTableView {
@@ -119,6 +141,7 @@ class xDumpTable:public QTableView {
 		QList<QByteArray> selRows();
 		int shownAdr(int adr);
 		void dropSelection();		// a page view's too, no signal
+		const xDumpText* textDelegate() const {return text;}
 	public slots:
 		void setAdr(int);
 		int getCurrentAdr();
