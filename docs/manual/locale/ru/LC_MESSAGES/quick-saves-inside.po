@@ -147,7 +147,7 @@ msgstr ""
 "памяти и пропадает при закрытии эмулятора."
 
 msgid "Quick saves"
-msgstr "Quick saves"
+msgstr "быстрые сохранения"
 
 msgid "how it works"
 msgstr "как работает"

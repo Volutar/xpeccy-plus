@@ -28,7 +28,7 @@ msgid ""
 "it."
 msgstr ""
 "Xpeccy+ es un emulador del ZX Spectrum y sus clones, con un depurador "
-"integrado. Este manual dice qué hace cada parte y dónde encontrarla."
+"integrado. Este manual explica qué hace cada parte y dónde encontrarla."
 
 msgid ""
 "Look a word up in the search box. The search also works in the copy of "

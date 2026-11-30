@@ -353,7 +353,7 @@ msgid "how it works"
 msgstr "як це працює"
 
 msgid "ULA snow"
-msgstr "ULA snow"
+msgstr "сніг ULA"
 
 msgid "floating bus"
 msgstr "плаваюча шина"

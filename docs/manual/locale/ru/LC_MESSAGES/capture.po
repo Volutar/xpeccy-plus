@@ -399,7 +399,7 @@ msgid "screenshot"
 msgstr "скриншот"
 
 msgid "screen capture"
-msgstr "снимок экрана"
+msgstr "захват экрана"
 
 msgid "video"
 msgstr "видео"

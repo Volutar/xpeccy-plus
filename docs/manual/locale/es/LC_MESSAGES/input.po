@@ -1130,7 +1130,7 @@ msgid "quick switch"
 msgstr "cambio rápido"
 
 msgid "Kempston mouse"
-msgstr "ratón Kempston"
+msgstr "Kempston mouse"
 
 msgid "mouse"
 msgstr "ratón"

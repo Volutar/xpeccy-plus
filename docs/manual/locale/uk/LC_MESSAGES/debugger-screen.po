@@ -33,8 +33,8 @@ msgid ""
 "**Mode** - **Auto**, **Main**, **Shadow**, **Both** or **Custom**: which "
 "screen is drawn."
 msgstr ""
-"**Mode** — **Auto**, **Main**, **Shadow**, **Both** або **Custom**: який "
-"екран малювати."
+"**Режим** — **Auto**, **Main**, **Shadow**, **Both** або **Custom**: який"
+" екран малювати."
 
 #, python-brace-format
 msgid ""

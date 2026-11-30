@@ -235,7 +235,7 @@ msgstr ""
 "2.0."
 
 msgid "Cartridge"
-msgstr "Cartucho"
+msgstr "Cartridge"
 
 msgid ""
 "The ZX Spectrum 48K has a slot for an Interface 2 ROM cartridge, and the "

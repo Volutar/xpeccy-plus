@@ -1119,7 +1119,7 @@ msgid "quick switch"
 msgstr "быстрое переключение"
 
 msgid "Kempston mouse"
-msgstr "мышь Kempston"
+msgstr "Kempston mouse"
 
 msgid "mouse"
 msgstr "мышь"

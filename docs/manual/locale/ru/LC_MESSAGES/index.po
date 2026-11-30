@@ -40,5 +40,5 @@ msgstr ""
 
 #, python-brace-format
 msgid "The {ref}`genindex` lists terms, commands and settings from A to Z."
-msgstr "{ref}`genindex` перечисляет термины, команды и настройки по алфавиту."
+msgstr "В {ref}`genindex` по алфавиту собраны термины, команды и настройки."
 
