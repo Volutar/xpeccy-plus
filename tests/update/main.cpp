@@ -119,16 +119,14 @@ static void test_parse(const QString& dir) {
 	CHECK(up_parse(latest, "macos-arm64").asset.url.isEmpty());
 }
 
-// The nightly of 2026-10-27 with its files named the 2026.9 way, plus the copies under the
-// old names nightly.yml adds for the builds from before (win-x64-qt6, win-x86)
+// The nightly of 2026-10-27 with its files named the 2026.9 way; nightly.yml no longer adds
+// copies under the old names (win-x64-qt6, win-x86) for the builds from before
 static QByteArray renamed_nightly(const QByteArray& json) {
-	static const struct {const char* from; const char* to; bool copy;} ren[] = {
-		{"-win-x64.zip", "-win-x64-legacy.zip", false},
-		{"-win-x64-qt6.zip", "-win-x64.zip", false},
-		{"-win-x86.zip", "-win-x86-legacy.zip", false},
-		{"-macos-arm64-qt6.dmg", "-macos-arm64.dmg", false},
-		{"-win-x64.zip", "-win-x64-qt6.zip", true},		// of the renamed: Qt 6
-		{"-win-x86-legacy.zip", "-win-x86.zip", true},
+	static const struct {const char* from; const char* to;} ren[] = {
+		{"-win-x64.zip", "-win-x64-legacy.zip"},
+		{"-win-x64-qt6.zip", "-win-x64.zip"},
+		{"-win-x86.zip", "-win-x86-legacy.zip"},
+		{"-macos-arm64-qt6.dmg", "-macos-arm64.dmg"},
 	};
 	QJsonObject obj = QJsonDocument::fromJson(json).object();
 	QJsonArray assets = obj["assets"].toArray();
@@ -141,11 +139,7 @@ static QByteArray renamed_nightly(const QByteArray& json) {
 			a["name"] = name;
 			QString url = a["browser_download_url"].toString();
 			a["browser_download_url"] = url.left(url.lastIndexOf('/') + 1) + QString(name).replace("+", "%2B");
-			if (r.copy) {
-				assets.append(a);
-			} else {
-				assets[i] = a;
-			}
+			assets[i] = a;
 			break;
 		}
 	}
@@ -167,9 +161,9 @@ static void test_renamed(const QString& dir) {
 		{"win-x86-legacy", qt5x86, "-win-x86-legacy.zip"},
 		{"macos-arm64", "db834ea914d80748", "-macos-arm64.dmg"},
 		{"linux-x86_64", "22bfdf42bd3f4e14", "-linux-x86_64.AppImage"},
-		// builds from before: Qt 6 and x86 by the copies, macOS by the page
-		{"win-x64-qt6", qt6, "-win-x64-qt6.zip"},
-		{"win-x86", qt5x86, "-win-x86.zip"},
+		// builds from before: by the page
+		{"win-x64-qt6", NULL, NULL},
+		{"win-x86", NULL, NULL},
 		{"macos-arm64-qt6", NULL, NULL},
 		// an ARM64 build takes no x64 file from a nightly with none of its own
 		{"win-arm64", NULL, NULL},
