@@ -99,3 +99,5 @@ names as written: 48K, 128K.
 | default | por defecto; predeterminado as an adjective | |
 | input lag; flicker | retardo de entrada; parpadeo | Not «latencia». |
 | palette; sprite; tile; layer | paleta; sprite; tile; capa | |
+| keymap | mapa de teclas | The program's key table; «distribución del teclado» is the system's layout. |
+| compositor | compositor de ventanas | The system's compositing window manager. |

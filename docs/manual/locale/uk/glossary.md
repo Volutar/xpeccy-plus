@@ -108,3 +108,5 @@ the English, nothing added.
 | input lag; flicker | затримка введення; мерехтіння | |
 | palette; sprite; tile; layer | палітра; спрайт; тайл; шар | |
 | fixed point | фіксована кома | |
+| keymap | карта клавіш | The program's key table; «розкладка» is the system's layout. |
+| compositor | композитний менеджер | The system's compositing window manager. |

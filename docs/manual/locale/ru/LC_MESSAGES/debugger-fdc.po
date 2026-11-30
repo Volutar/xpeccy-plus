@@ -29,7 +29,6 @@ msgstr "![Панель FDC](images/dbg-fdc.png)"
 msgid "The FDC panel"
 msgstr "Панель FDC"
 
-#, fuzzy
 msgid ""
 "The **FDC** panel shows the floppy disk controller in its left and middle"
 " columns, and the drive the controller works with in the right column. "
@@ -38,11 +37,12 @@ msgid ""
 "picture Fire 'n Ice (n-Discovery, 2003) is loading from a TR-DOS disk, "
 "and the controller is reading a sector (command 80)."
 msgstr ""
-"Панель **FDC** показывает контроллер дисковода в левом и среднем столбцах"
-" и дисковод, с которым он работает, в правом. Она есть только на машине с"
-" дисковым интерфейсом (см. [Дискеты](disks.md)). Все числа "
-"шестнадцатеричные; флаг — 1 или 0. На рисунке Fire 'n Ice (n-Discovery, "
-"2003) загружается с диска TR-DOS: контроллер читает сектор, команда 80."
+"В левом и среднем столбцах панели **FDC** показан контроллер дисковода, а"
+" в правом — дисковод, с которым контроллер работает. Панель есть только "
+"на машинах с дисковым интерфейсом (см. [Дискеты](disks.md)). Все числа "
+"шестнадцатеричные, флаги равны 1 или 0. На рисунке с диска TR-DOS "
+"загружается Fire 'n Ice (n-Discovery, 2003), и контроллер читает сектор "
+"(команда 80)."
 
 msgid "Field"
 msgstr "Поле"
@@ -60,19 +60,19 @@ msgid "**COM**"
 msgstr "**COM**"
 
 msgid "the command it carries out; `--` when it is idle"
-msgstr "выполняемая команда; `--`, когда контроллер свободен"
+msgstr "выполняемая команда; `--`, когда контроллер простаивает"
 
 msgid "**IRQ**"
 msgstr "**IRQ**"
 
 msgid "the controller's interrupt request: the command has ended"
-msgstr "запрос прерывания контроллера: команда завершилась"
+msgstr "запрос прерывания от контроллера: команда завершена"
 
 msgid "**DRQ**"
 msgstr "**DRQ**"
 
 msgid "the data request: a byte is waiting to be read or written"
-msgstr "запрос данных: байт ждёт чтения или записи"
+msgstr "запрос данных: байт ждёт, когда его прочитают или запишут"
 
 msgid "**HEAD**"
 msgstr "**HEAD**"
@@ -102,13 +102,13 @@ msgid "**CRC**"
 msgstr "**CRC**"
 
 msgid "the checksum the controller has worked out so far"
-msgstr "контрольная сумма, которую контроллер насчитал на данный момент"
+msgstr "контрольная сумма, которую контроллер успел подсчитать к этому моменту"
 
 msgid "**INT**"
 msgstr "**INT**"
 
 msgid "an interrupt waiting on the +3's controller"
-msgstr "ожидающее прерывание контроллера +3"
+msgstr "у контроллера +3 есть необработанное прерывание"
 
 msgid "**DMA**"
 msgstr "**DMA**"
@@ -156,20 +156,20 @@ msgid "**DATA**"
 msgstr "**DATA**"
 
 msgid "the byte under the head; `--` with no disk"
-msgstr "байт под головкой; `--` без диска"
+msgstr "байт под головкой; `--`, если диска нет"
 
 msgid "**IDX**"
 msgstr "**IDX**"
 
 msgid "the index hole is passing: the start of the track"
-msgstr "проходит индексное отверстие: начало дорожки"
+msgstr "под головкой проходит индексное отверстие, то есть начало дорожки"
 
 msgid ""
 "Use it to follow a disk loader: step over the OUT that gives a command, "
 "then watch **BUSY**, **DRQ** and the registers as the command runs."
 msgstr ""
-"Пользуйтесь ей, чтобы следить за дисковым загрузчиком: шагните через OUT,"
-" который подаёт команду, а затем следите за **BUSY**, **DRQ** и "
+"По этой панели удобно разбирать дисковый загрузчик: выполнить шагом OUT, "
+"которым контроллеру подаётся команда, и следить за **BUSY**, **DRQ** и "
 "регистрами, пока команда выполняется."
 
 msgid "floppy disk controller"
