@@ -6,7 +6,7 @@
 ![The Hotkeys page](images/options-hotkeys.png)
 
 This page holds the keys of every command, in the Modern or Classic preset or in one of
-your own. See [Hotkeys page](hotkeys.md).
+your own.
 
 ```{index} hotkeys, Hotkey List
 ```
