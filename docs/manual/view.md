@@ -34,7 +34,7 @@ size in **View > Size**, the window gets that scale's size back, with whole pixe
 restore a maximized window, it gets the size it had before. On macOS the green button is
 fullscreen, and Option-click on it maximizes the window.
 
-The window's size is remembered. If you close the program while it is maximized, it starts
+The window's size is remembered. If you close Xpeccy+ while it is maximized, it starts
 maximized next time, on the same screen. If you close it at a size of its own, it starts at
 that size.
 
@@ -128,7 +128,7 @@ It is the same setting as **Side fill** on the **Video** page of **Options**, wh
 also set its blur and brightness (see [Side fill](options-video.md#side-fill)). Without
 OpenGL, you can pick only **Border + Black** and **Black**.
 
-Fullscreen is remembered: if you close the program in fullscreen, it starts in fullscreen
+Fullscreen is remembered: if you close Xpeccy+ in fullscreen, it starts in fullscreen
 next time.
 
 ## Always on Top
@@ -137,7 +137,7 @@ next time.
 ```
 
 **View > Always on Top** keeps the main window over the windows of other programs, even
-when another program is in use. The program's own windows - the **Debugger**, the **Tape
+when another program is in use. Xpeccy+'s own windows - the **Debugger**, the **Tape
 Player**, **Options**, a message - still open over it. It is off in fullscreen and comes
 back when you leave fullscreen. The switch is remembered. It is also on the
 [Appearance page](options-appearance.md) of **Options**, as **Always on top**.
@@ -275,7 +275,7 @@ display. Near 100%, the card falls behind.
 - **Delete preset** - removes a preset of yours.
 
 Your changes to the looks go into the file that **Export settings...** writes, and
-**Reset to defaults** puts every look back as it came with the program
+**Reset to defaults** puts every look back as it came with Xpeccy+
 (see [Application page](options-application.md)). Your presets stay.
 
 A look is not used at **x1**, where there is no room for its effect. With **None**, if a
@@ -335,7 +335,7 @@ and from then on that file is used instead of the bundled one. You cannot edit t
 
 If you have edited a bundled palette, a second button, {icon}`refresh`, appears beside the
 edit button. It asks first, then deletes your edited copy, and the palette is again the one
-that came with the program.
+that came with Xpeccy+.
 
 ```{index} palette; own
 ```

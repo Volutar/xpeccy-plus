@@ -17,8 +17,8 @@ Pick the file for your system:
 | Linux | `xpeccy-plus-<version>-linux-x86_64.AppImage` | |
 | macOS | `xpeccy-plus-<version>-macos-arm64.dmg` | Apple silicon |
 
-You do not need to install anything else. Machines, ROM images and settings come with the
-program, so it runs right away.
+You do not need to install anything else. Machines, ROM images and settings come with
+Xpeccy+, so it runs right away.
 
 **Windows.** Unpack the archive to any folder you can write to, and run `xpeccy-plus.exe`.
 On Windows 10 (version 1903 or later) and 11, folder and file names may use any letters
@@ -28,7 +28,7 @@ On Windows 10 (version 1903 or later) and 11, folder and file names may use any 
 need a distribution no older than Ubuntu 22.04 (glibc 2.35).
 
 **macOS.** You need macOS 13 or later on a Mac with Apple silicon. Open the disk image and
-drag **xpeccy-plus** into Applications. The program is not signed by a registered
+drag **xpeccy-plus** into Applications. Xpeccy+ is not signed by a registered
 developer, so macOS refuses to start it the first time. Open
 **System Settings > Privacy & Security**, find the message about Xpeccy+ and click
 **Open Anyway**.
@@ -38,7 +38,7 @@ developer, so macOS refuses to start it the first time. Open
 ```{index} first start, Which machine to start?
 ```
 
-On the first start, the program asks which machine to run:
+On the first start, Xpeccy+ asks which machine to run:
 
 - **Which machine to start?** - pick any of the built-in machines.
 - **Next time** - **Start last machine used**, **Ask again**, or **Start this one**.
@@ -107,8 +107,8 @@ On the **File types** page of **Options** you set this for each kind of file:
 Everything you change is kept in this folder: the settings in `config.conf`, the ROM images
 in `roms`. To replace a built-in ROM image, put a file with the same name into `roms`.
 
-On Windows the settings are in the program's folder, so you can move or copy the program
-together with its settings. To use a different settings folder, start the program with
+On Windows the settings are in Xpeccy+'s folder, so you can move or copy the emulator
+together with its settings. To use a different settings folder, start the emulator with
 `--confdir <folder>`.
 
 ## Updates
@@ -131,16 +131,16 @@ Both settings are also on the [Application page](options-application.md).
 **Help > Check for Updates...** checks right now.
 
 On Windows, and with the Linux AppImage, the window has **Update** instead of **Download**.
-The program downloads the new version, checks it and gets it ready. **Restart Now** closes
-the program the usual way (it saves the machine and asks about a disk with unsaved changes)
+Xpeccy+ downloads the new version, checks it and gets it ready. **Restart Now** closes
+the emulator the usual way (it saves the machine and asks about a disk with unsaved changes)
 and starts the new version. With **Later**, the new version replaces the old one when you
 quit.
 
-- On Windows only the program's own files change: the folder keeps its name and place.
+- On Windows only Xpeccy+'s own files change: the folder keeps its name and place.
   In `config`, your settings, machines, NVRAM, cards and the files you added are never
-  touched. If you changed a file that came with the program, such as a ROM image you
+  touched. If you changed a file that came with Xpeccy+, such as a ROM image you
   replaced, your file is kept. If the new version has a new copy of that file, the copy
-  goes to `config\update-<version>`, and the program tells you so.
+  goes to `config\update-<version>`, and the emulator tells you so.
 - If an update is cut short, for example by a power cut, it is undone at the next start.
 - A build is updated only to the same kind: x64 to x64, `arm64` to `arm64`, and each
   `legacy` file to itself. To change the kind, download the other file yourself. If a new
@@ -152,14 +152,14 @@ quit.
   update does. **Don't Ask Again**, in the switch window or the update window, keeps your
   build: it is updated to its own kind, and only **Help > Check for Updates...** offers the
   switch.
-- If you cannot write to the program's folder (for example, in `Program Files`), the window
+- If you cannot write to Xpeccy+'s folder (for example, in `Program Files`), the window
   offers **Download** instead.
 - The AppImage file is replaced with the new one.
 
-On the very first start the program does not check for updates, and `--no-update-check`
+On the very first start Xpeccy+ does not check for updates, and `--no-update-check`
 skips the check for one run. The check sends a request to `api.github.com`, and for the
 list of changes one more to `raw.githubusercontent.com`. The requests carry only the
-program's version.
+emulator's version.
 
 A build you made yourself, or one from a Linux distribution's package, checks for updates
 only if you turn the check on. It then offers the release page, not a file.
@@ -169,6 +169,6 @@ only if you turn the check on. It then offers the release page, not a file.
 ```{index} Manual
 ```
 
-**Help > Manual** opens this manual from the program's own files, so it needs no network.
+**Help > Manual** opens this manual from Xpeccy+'s own files, so it needs no network.
 It opens in the language of your system if the manual has that language, and in English if
 it does not. You can switch the language at the top of the left column.

@@ -87,7 +87,7 @@ machine starts, and the machine starts after you press a key.
 ```{index} Open, Recent, Reload
 ```
 
-**File > Open...** opens the program's file dialog. You can also drop a file onto the
+**File > Open...** opens Xpeccy+'s file dialog. You can also drop a file onto the
 window, pick one from **File > Recent** or from **Favorites**, or name it on the command
 line. [Run a program](getting-started.md#run-a-program) explains whether a tape or a disk
 is run or only mounted.
@@ -218,7 +218,7 @@ lists that archive's images instead, as described above.
 ```{index} file dialog
 ```
 
-All opening and saving goes through the program's own file dialog, the same on every
+All opening and saving goes through Xpeccy+'s own file dialog, the same on every
 system. It opens in the folder you used last, at the size you left it. It also keeps the
 width you give the list of places on the left by dragging it.
 
@@ -239,7 +239,7 @@ the file gets `.szx`, `.tap` or `.trd`.
 
 If a tape or a disk is in, there are two snapshot types. **Snapshot with tape and disks**
 puts the images inside the `.szx`. **Snapshot** only stores their names. The dialog
-remembers the type you picked last. The first time, the program asks once which one you
+remembers the type you picked last. The first time, Xpeccy+ asks once which one you
 want, unless you have already picked the other type yourself. You can change the answer
 later on the [Saves page](options-saves.md) of **Options**.
 
@@ -254,9 +254,9 @@ If a file cannot be saved, a message says why: for example, a tape has blocks th
 ```
 
 **File > Save Changed Disks** saves every disk that was written to, each to its own file.
-It asks about each disk first: **Yes**, **No** or **Cancel**. The program asks the same
-question about a changed disk or tape when you close the program, eject the disk or tape,
-or put another one in. **Cancel** keeps the disk or tape where it is, and keeps the program
+It asks about each disk first: **Yes**, **No** or **Cancel**. Xpeccy+ asks the same
+question about a changed disk or tape when you close the emulator, eject the disk or tape,
+or put another one in. **Cancel** keeps the disk or tape where it is, and keeps the emulator
 open.
 
 ## Snapshots
@@ -286,7 +286,7 @@ carries inside it go back in under their old names.
 
 A disk carried in a snapshot goes back to its file only when you save it. If it had unsaved
 changes when the snapshot was taken, or its file is no longer there, it counts as changed.
-The program then asks to save it when you close the program, eject the disk or put another
+Xpeccy+ then asks to save it when you close the emulator, eject the disk or put another
 one in. If the file is gone, the answer **Yes** opens the Save dialog with the old name.
 
 An SZX opens on exactly the model it names. If that model is not one of the built-in
@@ -373,7 +373,7 @@ A save of the ZX Spectrum Next does not take its SD card with it, only its name:
 ```{index} autosave, Resume Last Session
 ```
 
-When the program closes, it saves the machine. **File > Resume Last Session** brings that
+When Xpeccy+ closes, it saves the machine. **File > Resume Last Session** brings that
 back: the machine, the game and its media. If you hold the pointer on the item, it shows
 the save it will load: its picture, the game and the time. Clicking the picture loads the
 save too. To start where you left off every time, choose **Resume last session** in
@@ -422,7 +422,7 @@ it in the **RZX Player**, on exactly the machine it was recorded on. See
 ```{index} Exit
 ```
 
-**File > Exit** closes the program (on macOS it is **Quit** in the application menu). Before
+**File > Exit** closes Xpeccy+ (on macOS it is **Quit** in the application menu). Before
 it closes, it asks about every changed disk and tape. If you turn on **Confirm exit** on the
 **Application** page of **Options**, it first asks whether to close at all. **Options...**
 is in the [Tools menu](tools.md).

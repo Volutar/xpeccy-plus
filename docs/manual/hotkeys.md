@@ -24,7 +24,7 @@ if you want to use it.
 ```{index} Preset, Modern, Classic, Custom, hotkeys; preset
 ```
 
-Two sets of keys come with the program. Pick one in the **Preset** list at the top of the
+Two sets of keys come with Xpeccy+. Pick one in the **Preset** list at the top of the
 **Hotkeys** page.
 
 - **Modern** - the set a new installation starts with. The commands you use while a program
@@ -32,7 +32,7 @@ Two sets of keys come with the program. Pick one in the **Preset** list at the t
   and F9 are quick save and quick load, F6 is the **Tape Player**, F10 the **Debugger**, F12
   resets. Most of the rest use Alt. Esc is not a hotkey here, so it goes to the machine as
   BREAK.
-- **Classic** - the keys of earlier versions of the program: F1 opens **Options**, Esc opens
+- **Classic** - the keys of earlier versions of Xpeccy+: F1 opens **Options**, Esc opens
   the **Debugger**, F9 saves the changed disks, F5 records to tape.
 - **Custom** - your own keys. It starts as a copy of Modern or Classic and keeps only the
   keys you change. Everything else follows the set it was made from. Once you have changed
@@ -81,10 +81,10 @@ Right-click an action for the same commands and a few more: **Change key...**,
 (or **As in Classic**), which puts the key of the original set back.
 
 If you change a key while Modern or Classic is picked, the list switches to Custom, made from
-that set. If Custom already holds changes made from the other set, the program asks first:
+that set. If Custom already holds changes made from the other set, Xpeccy+ asks first:
 Custom then starts again from the set you have picked now, and those changes are lost.
 
-If the key you press already belongs to another action, the program says which action and
+If the key you press already belongs to another action, the emulator says which action and
 asks whether to move the key to the new one. The main window and the **Debugger** keep
 their keys apart, so F7 can be **Screenshot** in one and **Step in** in the other.
 

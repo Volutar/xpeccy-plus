@@ -6,7 +6,7 @@ Xpeccy+ is an emulator of the ZX Spectrum and its clones, with a debugger built 
 manual says what each part of it does and where to find it.
 
 Look a word up in the search box. The search also works in the copy of the manual that
-comes with the program, with no network.
+comes with Xpeccy+, with no network.
 
 :::{only} not builder_singlehtml
 The {ref}`genindex` lists terms, commands and settings from A to Z.

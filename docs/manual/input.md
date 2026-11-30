@@ -351,7 +351,7 @@ window then says **From Exolon.pad, until the next image**, beside a {icon}`canc
 **Revert** button that goes back to your own bindings. **Save as...** offers that name and
 place, so you can save a table for a game with one click.
 
-If you change player 1's bindings while a game's file is in use, the program asks where the
+If you change player 1's bindings while a game's file is in use, Xpeccy+ asks where the
 change goes. **Game config** saves it into the game's `.pad` file, **User config** makes the
 table your own, and **Temporary** keeps it until the next file. {icon}`cancel` **Cancel**,
 Esc, or closing the question undoes the change.

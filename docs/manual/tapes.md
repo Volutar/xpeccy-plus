@@ -193,8 +193,8 @@ tape opened from a `.tzx` or a `.wav`, it asks for a new name instead, to save t
 `.tap`. Only a tape of standard blocks can become a `.tap`. Export any other tape as a WAV
 recording (see below).
 
-As with a disk, the program asks about a changed tape before you eject it or open another
-tape, and when the program closes: **Tape: game.tap has been changed. Do you
+As with a disk, Xpeccy+ asks about a changed tape before you eject it or open another
+tape, and when the emulator closes: **Tape: game.tap has been changed. Do you
 want to save it?**
 
 ## WAV files

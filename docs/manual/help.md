@@ -5,7 +5,7 @@
 
 An item with a box and an arrow at its right end opens a page in your browser.
 
-- **Manual** - this manual, from the program's own files; see
+- **Manual** - this manual, from Xpeccy+'s own files; see
   [This manual](getting-started.md#this-manual). If your build came without them, the
   item opens the copy on the web and has the mark.
 - **Project Page** - the project's page on GitHub, in your browser.

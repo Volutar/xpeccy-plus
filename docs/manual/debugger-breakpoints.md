@@ -168,7 +168,7 @@ The right-click menu of the list has:
 Hold the mouse over the row of a breakpoint that opens a span to see what the span
 measured (see [Spans](#spans)).
 
-The list is not kept when the program closes. Save it to a file to use it again.
+The list is not kept when Xpeccy+ closes. Save it to a file to use it again.
 
 ## The Breakpoint Editor
 
@@ -497,7 +497,7 @@ You can see what the spans measured:
 - beside **Span** in the **Breakpoint Editor**, for an opening breakpoint;
 - when you hold the mouse over its row in the **Breakpoints** panel, such as
   `938 spans: min 10767, avg 11193.0, max 11486 T, 0 with an interrupt`;
-- at the end of the breakpoint log, when the program closes, if a breakpoint wrote to it,
+- at the end of the breakpoint log, when Xpeccy+ closes, if a breakpoint wrote to it,
   and at the end of a [run with no window](command-line.md#running-with-no-window): one
   line for each opening breakpoint.
 
@@ -523,9 +523,9 @@ Tick **Log** in the **Breakpoint Editor**, and every time the breakpoint fires, 
 to the breakpoint log, whatever its action is. With the action **Counter**, this logs every
 hit without stopping.
 
-The log is a file of its own. The program creates it at the first logged hit, and there is
+The log is a file of its own. Xpeccy+ creates it at the first logged hit, and there is
 nothing else to switch on. The file is `xpeccy-plus-<date>-<time>-brk.log`, in
-`logs/<date>/` beside the program, or in the **Folder** of the **Log** group on the
+`logs/<date>/` beside the emulator, or in the **Folder** of the **Log** group on the
 **Application** page of **Options**. If that folder cannot be written to, the log goes to
 the settings folder. **Open breakpoint log** in the right-click menu of the **Breakpoints**
 list opens it. `--brk-log` on the command line sends it elsewhere (see
@@ -602,7 +602,7 @@ brk DONE exec if "DT > 11400" span=close
 | `onchange` | **On change**, for a global condition |
 | `off` | switched off |
 
-If the program does not know a word, it skips the word and names it in the program's log.
+If Xpeccy+ does not know a word, it skips the word and names it in the emulator's log.
 
 Lists from earlier versions still load: one breakpoint on each line, with its fields
 separated by colons.

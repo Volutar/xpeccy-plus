@@ -7,8 +7,8 @@
 
 1. **Menu bar** - every command, with its key beside it.
 2. **Toolbar** - the commands you use most, one click away.
-3. **Picture** - the machine's screen. Short messages from the program appear in its
-   lower left corner and fade away.
+3. **Picture** - the machine's screen. Short messages from Xpeccy+ appear in the
+   lower left corner of the picture and fade away.
 4. **Status bar** - the machine, its tape and drives, speed.
 
 The menus are described in [Menu bar](menu-bar.md), and the buttons in

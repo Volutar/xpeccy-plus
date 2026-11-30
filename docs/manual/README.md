@@ -91,4 +91,6 @@ does, a concept in lower case.
 **Style.** American English. Say what a thing does and where it is, in short sentences.
 Name controls in bold, exactly as the program shows them: **Tape Player**, **Debugger**.
 Write for the user, not in the terse style of the code's comments: "you" for the reader,
-the subject named, one idea a sentence, no inverted or elliptic sentences.
+the subject named, one idea a sentence, no inverted or elliptic sentences. Xpeccy+ itself is
+"Xpeccy+" or "the emulator"; "program" is only software running on the emulated machine (or
+other software, named as such), so the two are never confused.

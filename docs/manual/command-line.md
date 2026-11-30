@@ -9,7 +9,7 @@ Xpeccy+ takes file names and options on the command line:
 xpeccy-plus [options] [files]
 ```
 
-On Windows the program is `xpeccy-plus.exe`. If a name has spaces in it, put it in quotes.
+On Windows Xpeccy+ is `xpeccy-plus.exe`. If a name has spaces in it, put it in quotes.
 
 ```{index} --help, -h
 ```
@@ -17,8 +17,8 @@ On Windows the program is `xpeccy-plus.exe`. If a name has spaces in it, put it 
 `-h` or `--help` prints the list of options and quits without opening the window. On
 Windows add `-c` to see the list.
 
-If the program does not know an option, or an option comes last without its value, the
-program does not open it as a file. Instead it writes a warning to the log and, once the
+If Xpeccy+ does not know an option, or an option comes last without its value, the
+emulator does not open it as a file. Instead it writes a warning to the log and, once the
 window is up, shows a message over the picture. If an address or a page number is not a
 number, you get the same warning, and the option is ignored.
 
@@ -29,7 +29,7 @@ number, you get the same warning, and the option is ignored.
 
 Every word that is not an option is a file to open: a snapshot, a tape, a disk or anything
 else that **File > Open...** can open. To open several files, name them all, for example a
-disk and a tape. From an archive, the program opens the first image. To open another image
+disk and a tape. From an archive, Xpeccy+ opens the first image. To open another image
 in it, add the image's name after the archive's name, as in `game.zip/Side B.tzx`.
 
 The command line is read from left to right, and an option acts on the files after it.
@@ -46,7 +46,7 @@ A file opened here can switch the machine, as it does when you open the file fro
 (see [Run a program](getting-started.md#run-a-program)), unless `-m` names the machine.
 
 If **Options** is set to ask for the machine at start, and you name a file or a machine
-here, the program skips the **Start Machine** question (see
+here, Xpeccy+ skips the **Start Machine** question (see
 [Machine at start](options-application.md#machine-at-start)).
 
 ## Machine and media
@@ -97,7 +97,7 @@ cheat file's trainers are not. Tick it once the game has loaded.
 ```
 
 - `POKE` is `ADR,VAL`: the address and the byte to write there, 0 to 255. If the byte is
-  `?`, the program asks for it when the trainer is ticked.
+  `?`, Xpeccy+ asks for it when the trainer is ticked.
 - `PAGE/ADR,VAL` writes into a 128K memory page, 0 to 7, at that address in the page.
 - `ADR,VAL,ORG` adds the byte the game has there, so the window can tell whether the game
   in memory is the one the poke is for. `0` means it is not known, as in a cheat file.
@@ -140,7 +140,7 @@ for the next start.
 
 These are for this run only:
 
-- `--no-gl` - draw the picture without OpenGL, and so with no shader. The program does
+- `--no-gl` - draw the picture without OpenGL, and so with no shader. Xpeccy+ does
   this by itself when the computer's graphics have no usable OpenGL.
 - `--no-update-check` - do not look for a newer version (see
   [Updates](getting-started.md#updates)).
@@ -214,7 +214,7 @@ A breakpoint whose action is **Debugger** ends the run where it fires. A breakpo
 **Counter** counts and lets the run go on, and one with **Log** writes its log line, as it
 does in the window.
 
-What the run prints goes to the standard output. The program's log, if it is written to
+What the run prints goes to the standard output. Xpeccy+'s log, if it is written to
 the console, goes to the standard error. A run ends with a line that shows its speed:
 
 ```
@@ -269,7 +269,7 @@ xpeccy-plus -m zx48 game.tap --bench-keys "500:5,600:_/10" --bench 2000 --bench-
 `--help` lists a few more `--bench-` options. They are for testing the emulator itself.
 
 On Linux and macOS, a shell waits for the run and gets its exit code as usual. On Windows,
-the console you start the program from does not wait for it. In PowerShell, send what it
+the console you start Xpeccy+ from does not wait for it. In PowerShell, send what it
 prints into a pipe, and the exit code is in `$LASTEXITCODE`:
 
 ```
@@ -301,20 +301,20 @@ See [Capture menu](capture.md) for what each one does.
 
 These options act for this start only. The settings in **Options** stay as they are.
 
-- `--log` - write a log file, to `logs/<date>/` beside the program. If the program's folder
+- `--log` - write a log file, to `logs/<date>/` beside Xpeccy+. If the emulator's folder
   cannot be written to, the log goes to the settings folder.
 - `--no-log` - no log file, even if **Options** says to write one.
 - `--log-dir DIR` - put the `logs` folder into `DIR`.
 - `--log-level LEVEL` - how much is written: `error`, `warn`, `info` (the usual),
   `debug` or `trace`.
-- `--log-groups SPEC` - a level for separate parts of the program, such as
+- `--log-groups SPEC` - a level for separate parts of Xpeccy+, such as
   `"video:trace,net:off"`. `"all:debug"` sets them all, and a part with `-` in front, such
   as `-sound`, is turned off. The parts are `app`, `conf`, `core`, `cpu`, `video`, `sound`,
   `tape`, `disk`, `input`, `hw`, `file`, `gui`, `gl`, `net` and `brk`.
 - `--log-console` - write the log to the standard error as well, as **To the console** in
-  **Options** does. On Windows the program has a standard error only when it is started with
+  **Options** does. On Windows Xpeccy+ has a standard error only when it is started with
   `-c` or with its output redirected.
-- `-c`, `--console` - Windows only: write to the console the program was started from, or
+- `-c`, `--console` - Windows only: write to the console Xpeccy+ was started from, or
   open a console of its own if there is none. That console waits for a key before it
   closes. The log goes there at `debug` level unless `--log-level` says otherwise. Output
   sent to a file stays in the file.

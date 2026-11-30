@@ -12,7 +12,7 @@ where the [quick saves](files.md#quick-saves) and autosaves go, and how many of 
 
 - **Embed media** - a snapshot saved with **File > Save...** carries the tape and the disks,
   as they were. If this is off, the snapshot only links to the files. The type you pick in
-  the Save dialog sets it too. Until you set it, here or in the dialog, the program asks the
+  the Save dialog sets it too. Until you set it, here or in the dialog, Xpeccy+ asks the
   first time you save a snapshot with a tape or a disk in.
 - **Load media** - when you open a snapshot, its tape and disks are put in. Anything the
   snapshot did not carry is left as it is. If this is off, the tape and the drives stay as
@@ -30,7 +30,7 @@ where the [quick saves](files.md#quick-saves) and autosaves go, and how many of 
 
 **Autosaves**
 
-- **Autosave on exit** - the machine is saved as the program closes, for
+- **Autosave on exit** - the machine is saved as Xpeccy+ closes, for
   **File > Resume Last Session**.
 - **Exit autosaves kept** - how many exit autosaves a folder keeps, the game's or the
   machine's.
@@ -43,6 +43,6 @@ where the [quick saves](files.md#quick-saves) and autosaves go, and how many of 
 - **Saves folder** - where the saves go. Pick it with the button. If the field is empty, the
   saves go to the `saves` folder in the
   [settings folder](getting-started.md#where-the-settings-are).
-- **Delete saves older than** - at each start, the program deletes saves older than so many
+- **Delete saves older than** - at each start, Xpeccy+ deletes saves older than so many
   days, in every game. **Off** by default. **File > Save History** does the same by hand.
 - **Keep at least one save** - each game keeps its newest save, however old.

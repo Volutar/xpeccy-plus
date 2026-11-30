@@ -70,7 +70,7 @@ pixel is mixed only after its two colors have taken turns for about six frames. 
 stays sharp, even a 1-pixel scroll at 50 frames a second.
 
 When a GigaScreen picture scrolls, both of its pictures move, and no pixel takes turns in its
-place any more. So the program cuts the picture into bands of 16 rows. For each band it finds
+place any more. So Xpeccy+ cuts the picture into bands of 16 rows. For each band it finds
 how far the band moved in two frames - from one picture to the same picture again. It then
 mixes the frame with the frame before, moved half that far, which puts the other picture
 where this one now stands. Some bands are left alone:

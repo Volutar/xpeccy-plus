@@ -190,7 +190,7 @@ These commands have keys of their own, listed in
   register clicked in the **CPU** panel.
 - **Bookmark 1** to **Bookmark 5** remember the address at the top of the listing.
   **Go to bookmark 1** to **Go to bookmark 5** take the listing back to that address.
-  Bookmarks are not kept when the program closes.
+  Bookmarks are not kept when Xpeccy+ closes.
 
 Click a register's name in the **CPU** panel to take the listing to the address the
 register holds. Right-click the name to do the same in the **DUMP** panel (see
@@ -448,8 +448,8 @@ you type a ROM label's name in the address column, it makes a label of yours, as
 does. `@LD_BYTES` goes to the ROM's `LD_BYTES` (on a +2A/+3, the one in the ROM paged in
 now). You cannot remove a ROM label, and **Save labels** does not save it. **ROM labels**
 on the **Debugger** page of **Options** switches off the names and the data marks, and
-**System variables** switches off the variables. `config/rom-labels/README.md`, beside the
-program, says where they come from and gives their licenses.
+**System variables** switches off the variables. `config/rom-labels/README.md`, beside
+Xpeccy+, says where they come from and gives their licenses.
 
 ```{index} Auto-load labels, label; loading automatically
 ```
@@ -595,7 +595,7 @@ A right-click on the listing opens a shorter menu: **Breakpoints**, **View**,
 - **Block separator** - the empty row after each return and jump. On by default.
 - **Show segment** - addresses as the memory and page they are in: `RAM:05:0000` is the
   first byte of RAM page 5, `ROM:00:0038` a byte of ROM page 0, and `DIV:` a byte of a
-  [divMMC](divmmc.md)'s EEPROM or RAM. Off each time the program starts.
+  [divMMC](divmmc.md)'s EEPROM or RAM. Off each time Xpeccy+ starts.
 - **Allow ROM wr** - lets the listing, the dump, the filler and a loaded dump write into
   ROM and into a divMMC's EEPROM.
 - **Runtime mapping**, **Clear mapping** - see [How memory is shown](#how-memory-is-shown).

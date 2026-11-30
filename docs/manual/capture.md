@@ -87,8 +87,8 @@ When the window says **FFmpeg ... is ready**, close it and choose **Record Video
 **Capture > Record Sound to WAV...** asks for a file name and writes everything the machine
 plays into that file, until you choose the command again. The file is 16-bit stereo, at the
 **Rate** set on the **Sound** page of **Options**. The messages **start WAV output** and
-**stop WAV output** show when recording starts and stops. To record from the start, run the
-program with `--wav-out <file>`.
+**stop WAV output** show when recording starts and stops. To record from the start, run
+Xpeccy+ with `--wav-out <file>`.
 
 ## RZX
 

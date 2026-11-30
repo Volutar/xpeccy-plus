@@ -32,7 +32,7 @@ the name means the disk has been changed and not saved yet. Each submenu has:
 - the other disks of the set, under **Open...** - the disks beside this drive's disk, or,
   for an empty drive, the disks beside drive A's disk. Pick one to put it in (see
   [The other sides beside an image](files.md#the-other-sides-beside-an-image)).
-- **New** - put an empty disk into this drive. On a Beta Disk machine, the program asks
+- **New** - put an empty disk into this drive. On a Beta Disk machine, Xpeccy+ asks
   **Format for TR-DOS?**. {icon}`ok-apply` **Yes** gives an empty TR-DOS disk ready for
   files. {icon}`cancel` **No** gives an unformatted disk, for a program that formats it
   itself.
@@ -115,8 +115,8 @@ file yet, it asks for a file name. It does the same for a disk opened from a for
 reads but does not write, such as `.td0`, `.fdi` or `.ima`. If a save fails, a message says
 why, and the disk stays changed.
 
-The program asks the same question before you eject or replace a changed disk, and when you
-close Xpeccy+. **Cancel** keeps the disk in the drive, or keeps the program open.
+The emulator asks the same question before you eject or replace a changed disk, and when you
+close Xpeccy+. **Cancel** keeps the disk in the drive, or keeps Xpeccy+ open.
 
 With **Remember mounted media** on the **File types** page of **Options**, the disks in the
 drives are opened again at the next start.

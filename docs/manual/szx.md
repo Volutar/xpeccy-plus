@@ -108,7 +108,7 @@ What the spec leaves open, and how it is read here:
 - **Carried media**: an image written into the file (the tape as its file is, a Beta disk as
   a UDI, a +3 disk as a `.dsk`) still goes back in under its old name, which our `LINK`
   record keeps. A disk that was unsaved when the file was written, or whose file is gone,
-  comes back unsaved, so the program asks you to save it.
+  comes back unsaved, so Xpeccy+ asks you to save it.
 - **Empty drives**: if the file has no `BDSK` or `DSK` block for a drive, or no `TAPE`
   block, the drive or the tape keeps what is in it on loading, because the file says nothing
   about it. The user can keep the file's media out altogether (**Load media** on the Saves
@@ -167,7 +167,7 @@ byte after them). The rest are opaque.
   char  machine[]         the machine's id, zero terminated ("zx48", "evo-tsconf"...)
 ```
 
-For a file with machine id `0x80`, the program builds the machine that `MACH` names. The
+For a file with machine id `0x80`, Xpeccy+ builds the machine that `MACH` names. The
 other records are taken only if the file's core is the running core. On another core only
 the sound chips' records (`TS`, `CHPn`, `FM n`) are taken, because the ports, flags and
 video mean something different there.

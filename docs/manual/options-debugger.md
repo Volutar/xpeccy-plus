@@ -13,7 +13,7 @@ The font, the colors and what the Debugger shows.
 **View**:
 
 - **Font** - the font of all the Debugger's panels. Pick one with the {icon}`font` button
-  beside it. The menus keep the font of the rest of the program.
+  beside it. The menus keep the font of the rest of Xpeccy+.
 - **DB in row**, **DW in row**, **Max text length** - how many bytes, words or characters
   one line of the listing holds when it shows data instead of code. See
   [Disasm panel](debugger-code.md).

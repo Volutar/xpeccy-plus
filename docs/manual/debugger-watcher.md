@@ -48,7 +48,7 @@ the moment.
 On the Next, a label in a **CPU addr** watch follows MMU paging. If its page is not mapped,
 the watch shows `??`. A **RAM addr** watch still reads the label's own RAM page.
 
-The watches are not kept when the program closes.
+The watches are not kept when Xpeccy+ closes.
 
 ## Watched ports
 

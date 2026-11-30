@@ -12,7 +12,7 @@ settings are in the **Folder as a disk** group on the
 
 ## A disk made up as it is read
 
-When you open a folder, the program reads its tree once - names, sizes, dates - and lays out
+When you open a folder, Xpeccy+ reads its tree once - names, sizes, dates - and lays out
 a FAT32 disk in memory around it. The disk has a partition table, a boot sector, two file
 tables, and one unbroken run of 4 KB clusters for every file. The file tables then follow
 from simple arithmetic, and only the directories are made up as the machine reads them. A
@@ -74,11 +74,11 @@ machine with that drive, or give the machine a hard disk interface in **Options*
 A DOS does not write a file all at once. It writes the data, then the file table, then the
 directory, and in between the disk is half done. So the machine's writes are first kept in
 memory, and the machine always reads back what it wrote. Once the machine has written
-nothing for about half a second, the program reads back the file tables and directories as
+nothing for about half a second, Xpeccy+ reads back the file tables and directories as
 the machine left them and compares them with the tree it knows. Then it makes the same
 changes in the folder: new files, changed files, renames, moves and deletions.
 
-The program is careful with your files:
+The emulator is careful with your files:
 
 - a file is deleted only when all of its old clusters are free, and replaced only when its
   new content is complete;

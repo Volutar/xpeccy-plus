@@ -101,7 +101,7 @@ frame rate stays the same. To slow the whole machine down or speed it up, frames
 sound included, use **Slow Motion** and **Fast Forward** (see [Speed and time](time.md)).
 
 No real machine ran faster than 14 MHz, so above that speed a program's timing is not
-guaranteed. The slider's position is not saved: the next time you start the program, there
+guaranteed. The slider's position is not saved: the next time you start Xpeccy+, there
 is no overclock. The **Overclock Up** and **Overclock Down** hotkeys move the slider too.
 
 ## Advanced settings

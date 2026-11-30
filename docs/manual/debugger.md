@@ -45,7 +45,7 @@ Open the Debugger in any of these ways:
 - **Tools > Debugger**, or the {icon}`bug` **Debugger** button on the toolbar;
 - **Debugger** in the menu that a right-click on the picture opens;
 - the **Debugger** hotkey: F10 (Modern), Esc (Classic);
-- `-d` on the command line opens it as soon as the program starts (see
+- `-d` on the command line opens it as soon as Xpeccy+ starts (see
   [Command line](command-line.md#debugging));
 - a breakpoint opens it by itself when the machine reaches it (see
   [Breakpoints panel](debugger-breakpoints.md)), unless [DeZog](debugger-dezog.md) is
@@ -114,7 +114,7 @@ change how they share the space.
 
 A panel cannot be closed, and it cannot leave the window.
 
-The Debugger keeps the arrangement the next time it opens, and the next time the program
+The Debugger keeps the arrangement the next time it opens, and the next time Xpeccy+
 starts. To get back the arrangement it ships with, choose **Reset panel layout** from the
 {icon}`settings` **Options** button over the listing. This command also brings the window
 back to its original size.

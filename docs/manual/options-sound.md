@@ -16,8 +16,8 @@ On the **Sound** page you set how the sound is played and how loud each device i
 ```{index} Emulate sound, sound; off
 ```
 
-**Emulate sound**, above the groups, switches the sound off and on. When it is off, the
-program plays silence. The machine still runs at its normal speed, but its sound is not
+**Emulate sound**, above the groups, switches the sound off and on. When it is off,
+Xpeccy+ plays silence. The machine still runs at its normal speed, but its sound is not
 worked out at all, which leaves more of the computer's power for the emulation. The
 Debugger's scope and the sound of a rewind are silent for that time too. While it is off,
 the rest of the page is grayed out. This is not the same as the **NULL** driver below: that
@@ -35,10 +35,10 @@ Under it are four groups.
   and shows that rate. **48000** and **44100** set a fixed rate.
 - **Latency** - how much sound is kept ready ahead of playback, from 10 to 150 ms. A
   lower value makes the sound follow the picture and the keys more closely, but if the
-  value is too low, the sound clicks. With **Auto adjust** ticked (the default), the
-  program finds the value by itself. It raises the latency when the sound runs short, and
+  value is too low, the sound clicks. With **Auto adjust** ticked (the default),
+  Xpeccy+ finds the value by itself. It raises the latency when the sound runs short, and
   lowers it again after a long time with no gaps. The slider then shows the value the
-  program has settled on.
+  emulator has settled on.
 
 ```{index} Stereo, Filters, Board filter, PSG stereo, Separation, PSG; stereo, By machine
 ```

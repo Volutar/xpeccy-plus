@@ -89,7 +89,7 @@ nothing to gain:
 - while the disk controller is busy with a command;
 - while an RZX recording plays - its input is fixed, so there are no keys to answer;
 - in Fast Mode and Fast Forward, while the machine is paused or rewound, while the
-  **Debugger** is open, and while the program types a file's start command.
+  **Debugger** is open, and while Xpeccy+ types a file's start command.
 
 ## The least lag, step by step
 

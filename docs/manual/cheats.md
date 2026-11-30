@@ -111,7 +111,7 @@ originals, the trainer is poked again. If its bytes are something else, it goes 
 An RZX recording keeps each cheat you turn on or off, so it plays back the same. While an
 RZX plays, the window does not poke.
 
-Cheats last until the program closes. A snapshot saved while a cheat is on has the poked
+Cheats last until Xpeccy+ closes. A snapshot saved while a cheat is on has the poked
 bytes in it.
 
 **Cheats** has no key by default. You can set one on the **Hotkeys** page of **Options**,

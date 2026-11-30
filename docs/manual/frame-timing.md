@@ -53,7 +53,7 @@ the sound goes down or up in pitch, like a tape played slow or fast.
 
 The sound waiting to be played follows on from the machine's last moment. After Fast Mode, a
 rewind, an opened file, a reset or a switch to another machine, the machine's new sound no
-longer follows on from what is waiting. So the program drops the waiting sound and waits until
+longer follows on from what is waiting. So Xpeccy+ drops the waiting sound and waits until
 enough new sound is ready to play without running short. Then it fades from the last sample
 played into the new sound over 5 ms, so there is no click. A pause drops nothing, because the
 waiting sound is what comes next.

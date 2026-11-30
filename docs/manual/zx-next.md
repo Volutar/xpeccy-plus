@@ -72,7 +72,7 @@ start by itself on it.
 
 The Next starts from a card with **System/Next** on it: the official release of its ROMs,
 NextZXOS and the programs that come with it. System/Next is not part of Xpeccy+. The
-program makes a card from the official release when the Next needs one.
+emulator makes a card from the official release when the Next needs one.
 
 ![The ZX Spectrum Next SD Card window](images/next-sd-card.png)
 
@@ -87,7 +87,7 @@ any time with **Media > SD Card > System/Next Card...**.
 | **Path** | a card you have, or where to make a new one; the button beside it picks a **Folder...** or an **Image...** |
 | **Size** | for a new image, 1 to 16 GB; on the disk it takes only what is written to it |
 | **Release** | the System/Next release to put on a new card |
-| **From** | where the release comes from: an archive downloaded before, one beside the program, or gitlab.com, about 51 MB |
+| **From** | where the release comes from: an archive downloaded before, one beside the emulator, or gitlab.com, about 51 MB |
 
 The line under **Path** says what the window will do with it:
 
@@ -106,7 +106,7 @@ Xpeccy+ knows no checksum for a release, the release is marked **(not checked)**
 The new card goes in right away, and the Next starts from it. Xpeccy+ downloads and unpacks
 the archive itself, with a progress bar and Cancel. On Linux the download uses the system's
 libcurl, which nearly every distribution has. If a `.tar.gz` or a `.zip` is beside the
-program, no download is needed at all.
+emulator, no download is needed at all.
 
 ```{index} SD card; Next's own card
 ```
@@ -122,7 +122,7 @@ Folder...**, **Eject**, **Refresh** and **Write Protect** (see [SD card](sd-hdd.
 You can also set the card with the `--sdcard` option on the command line.
 
 **Writing.** A card made here takes what NextZXOS writes, without asking. A folder of your
-own follows the **Folder as a disk** settings, and the program asks the first time (see
+own follows the **Folder as a disk** settings, and Xpeccy+ asks the first time (see
 [Writing to a folder](sd-hdd.md#writing-to-a-folder)). An image is written to directly. A
 folder keeps files, not everything a card holds (see
 [What a folder cannot do](folder-as-disk.md#what-a-folder-cannot-do)), so for full
@@ -158,7 +158,7 @@ or not - a program starts on a card of its own:
 
 - **System/Next** as its release has it. The first time a program starts, Xpeccy+ unpacks
   the release into `next-system` in the settings folder, from the archive that the
-  **ZX Spectrum Next SD Card** window downloaded, or from one beside the program. Its
+  **ZX Spectrum Next SD Card** window downloaded, or from one beside the emulator. Its
   NextZXOS settings are the release's, not your card's, and what NextZXOS writes there stays
   in memory.
 - **The program's folder**, in the card's root, with everything in it, for the files that a
@@ -191,7 +191,7 @@ palettes, sprites, layers, DMA, the clock chip and the ESP-01. **Quick Save**, t
 [Quick saves](files.md#quick-saves) and [RZX](capture.md#rzx)). Other programs cannot open
 these files: the SZX format has no ZX Spectrum Next. If you open a snapshot taken on 1 MB
 on a 2 MB Next, the Next runs on 1 MB, and the other way round, until you choose another
-machine or close the program. **Memory** in **Options** still shows the machine's own size.
+machine or close Xpeccy+. **Memory** in **Options** still shows the machine's own size.
 If you pick the other size there, it becomes the machine's own.
 
 The SD card is not in the snapshot - it is far too big - but NextZXOS keeps in memory what it

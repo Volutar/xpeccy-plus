@@ -120,7 +120,7 @@ how many seconds back you are. Let go, and the machine continues from the pictur
 screen. Everything that came after that picture is gone.
 
 Rewind is on by default. **Machine > Allow Rewind** switches it off and on. While it is
-off, the **Rewind** button is grayed out. While it is on, the program keeps a history
+off, the **Rewind** button is grayed out. While it is on, Xpeccy+ keeps a history
 of the machine in memory, a snapshot every few frames. This takes 20 to 45 MB with the
 default settings and costs a little emulation speed. How the history is kept is described
 in [Keeping time and going back](frame-timing.md#rewind).
