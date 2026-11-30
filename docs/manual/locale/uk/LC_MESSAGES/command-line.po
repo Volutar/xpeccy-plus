@@ -490,7 +490,7 @@ msgid ""
 msgstr ""
 "`(stopped early)` означає, що прогін завершила точка зупинки. Після цього"
 " рядка йде по рядку `SPAN` на кожен інтервал, виміряний точками зупинки "
-"(див. [Інтервали](debugger-breakpoints.md#spans))."
+"(див. [Проміжки](debugger-breakpoints.md#spans))."
 
 msgid "The exit code tells a script how the run ended:"
 msgstr "За кодом виходу скрипт дізнається, як закінчився прогін:"

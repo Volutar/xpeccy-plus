@@ -116,7 +116,7 @@ msgid "**Custom**"
 msgstr "**Custom**"
 
 msgid "any 16K page, from any offset in it"
-msgstr "будь-яка сторінка 16K, починаючи з будь-якого зсуву в ній"
+msgstr "будь-яка сторінка 16K, починаючи з будь-якого зміщення в ній"
 
 msgid ""
 "**Shadow** and **Both** are grayed out on a machine with no page 7, such "

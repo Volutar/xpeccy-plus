@@ -459,7 +459,7 @@ msgid "**Address**"
 msgstr "**Address**"
 
 msgid "where the cell's entry is: page and offset, in hex"
-msgstr "де лежить запис клітинки: сторінка й зсув у шістнадцятковому вигляді"
+msgstr "де лежить запис клітинки: сторінка й зміщення у шістнадцятковому вигляді"
 
 msgid "**Entry**"
 msgstr "**Entry**"
@@ -608,7 +608,7 @@ msgid "**DMASAddr**, **DMADAddr**"
 msgstr "**DMASAddr**, **DMADAddr**"
 
 msgid "the source and the destination: page and offset, in hex"
-msgstr "джерело і приймач: сторінка й зсув у шістнадцятковому вигляді"
+msgstr "джерело і приймач: сторінка й зміщення у шістнадцятковому вигляді"
 
 msgid "**DMALen**"
 msgstr "**DMALen**"

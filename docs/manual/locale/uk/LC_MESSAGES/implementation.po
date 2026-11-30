@@ -89,7 +89,7 @@ msgid ""
 "[What a quick save keeps](quick-saves-inside.md) - how the running game "
 "is found, where its saves go and what they carry."
 msgstr ""
-"[Що зберігає швидке збереження](quick-saves-inside.md) — як Xpeccy+ "
+"[Що потрапляє у швидке збереження](quick-saves-inside.md) — як Xpeccy+ "
 "знаходить запущену гру, куди потрапляють її збереження і що в них є."
 
 msgid ""

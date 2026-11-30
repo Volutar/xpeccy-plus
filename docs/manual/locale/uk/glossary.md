@@ -110,3 +110,39 @@ the English, nothing added.
 | fixed point | фіксована кома | |
 | keymap | карта клавіш | The program's key table; «розкладка» is the system's layout. |
 | compositor | композитний менеджер | The system's compositing window manager. |
+| sign (of a hex number: `#`, `$`, `0x`, `h`) | ознака; «число без ознаки — десяткове» | Not «знак», not «префікс». Unsigned stays «беззнаковий», «без знака». |
+| sign (on the picture: recording, pause, speed) | знак | |
+| chapter of the manual; page; Under the Hood | розділ; сторінка; частина «Під капотом» | |
+| side fill; input overlay (in prose) | бічне заповнення; індикація введення | **Side Fill**, **Input Overlay** stay as names. |
+| run ahead (in prose) | забігання наперед | **Run ahead**, **Look ahead** stay as names. |
+| anti-flicker (in prose) | усунення мерехтіння | **Anti-flicker** stays as the name. |
+| fast mode; fast forward; slow motion (in prose) | швидкий режим; прискорення; сповільнення | **Fast Mode**, **Fast Forward**, **Slow Motion** stay as names. |
+| look (Display); tube looks; bezel; cabinet | ефект; ефекти кінескопа; корпус монітора; корпус | |
+| triad; tearing; skin (keyboard) | тріада; розриви; скін | |
+| chip; clock chip | чип; мікросхема годинника | «звуковий чип»; the clock is always «мікросхема годинника». |
+| CPU (in prose); plain logic; shadow RAM | процесор; розсипна логіка; тіньовий ОЗП | ПЗП, ОЗП are masculine. |
+| gate array; refresh (DRAM); paging latch | вентильна матриця (gate array); регенерація; засувка перемикання сторінок | «засувка» for any latch. |
+| offset (in a page); offset (palette, scroll, DC) | зміщення; зсув | |
+| hit (breakpoint); hit count | влучання; лічильник влучань | A breakpoint «спрацьовує». |
+| logpoint; watchpoint; span | точка журналу; точка спостереження; проміжок | |
+| event log; session (.xdbg) | журнал подій; сеанс | |
+| view (DUMP: CPU, RAM...); readout | режим; поле координат, дані під вказівником | |
+| sprite pattern; fill pattern | патерн; шаблон | |
+| bitmap screen (TSConf); pager; FLASH | растровий екран; диспетчер сторінок; блимання | |
+| DMA: destination, burst, transfer; blanking | приймач, пакет, пересилання; гасіння | |
+| DAC; PWM; low-pass, high-pass filter | ЦАП; ШІМ; ФНЧ, ФВЧ | |
+| coupling capacitor; piezo sounder; wave box; FM engine | розділовий конденсатор; п'єзовипромінювач; осцилограма; FM-синтез | |
+| file dialog; open, save dialog | вікно вибору файлу; вікно відкриття файлу, вікно збереження | |
+| tape set; multi-load; pulse; pilot tone | комплект; дозавантаження; імпульс; пілот-тон | |
+| edge loop; keyboard scan | цикл очікування фронту; опитування клавіатури | |
+| folder card; folder disk; Writing to a folder (heading) | картка-папка; диск-папка; «Запис у папку» | The window **Writing to a folder** stays English. |
+| jumper; flasher; dot commands | перемичка; програма-прошивальник; команди з крапкою | |
+| fingerprint; file table (FAT); directory entry | відбиток; таблиця розміщення файлів (FAT), then таблиця FAT; запис каталогу | |
+| record (SZX); creator block; collection (Next) | запис; блок творця; колекція | |
+| SkoolKit control file; file-name template key | файл керування SkoolKit; ключ | |
+| always on top; recent files; favorites | поверх усіх вікон; останні файли; вибране | |
+| pointer (mouse); lock keys; grayed out | вказівник; клавіші фіксації; неактивний | |
+| slider; gear (button) | повзунок; шестерня | |
+| another program on the computer; release of a game | застосунок; версія гри | «реліз» is a release of Xpeccy+. |
+| timing (index term) | відлік часу | |
+| Command Prompt (Windows) | «Командний рядок» | As Windows names it in Ukrainian. |
