@@ -3,10 +3,10 @@
 ```{index} Under the Hood, how it works
 ```
 
-The rest of this manual says what each part of Xpeccy+ does and where to find it. These pages
-say how some of it works, and why it was done that way: the details that are not obvious from
-the options, the problems behind them and how they were solved. Each page links to the settings
-it explains. The section grows as more is written.
+The rest of this manual explains what each part of Xpeccy+ does and where to find it. These
+pages explain how some of it works, and why it was done that way: the details that are not
+obvious from the options, the problems behind them and how they were solved. Each page links
+to the settings it explains. This section grows as more pages are written.
 
 - [Low input lag](input-lag.md) - where the delay between a key and the screen comes from, and
   how to get the least of it.

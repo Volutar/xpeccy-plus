@@ -9,18 +9,19 @@ The **CPU** panel shows the Z80 registers: PC, AF, BC, DE, HL, SP, the alternate
 BC', DE', HL', then IX, IY, IR, IM and the interrupt switches IFF1 and IFF2. Under them
 are the flags S, Z, 5, H, 3, P, N and C.
 
-A register that changed in the last step is marked in the **Changed** color of the
-**Debugger** page of **Options**. With **Split pairs** on, only the byte that changed is
-marked: after an instruction that changes only A, only the A half of AF lights up.
+A register that changed in the last step is marked in the **Changed** color, which you set
+on the **Debugger** page of **Options**. With **Split pairs** on, only the byte that changed
+is marked: after an instruction that changes only A, only the A half of AF lights up.
 
-The values are hex or decimal, as the Debugger's other numbers (see
-[Hex or decimal](debugger-code.md#hex-or-decimal)). In decimal a pair is two numbers with
-**Split pairs** on, a byte each in a field of its own, as `  1 | 255` for HL = 511, and each
-lights up on its own; with **Split pairs** off it is one number, `  511`. PC and SP are as
-wide as a pair, and IM as one byte of it; every number stands at the right of its field.
+The values are in hex or decimal, like the Debugger's other numbers (see
+[Hex or decimal](debugger-code.md#hex-or-decimal)). In decimal with **Split pairs** on, a
+pair is two numbers, one byte each in a field of its own, such as `  1 | 255` for HL = 511,
+and each byte lights up on its own. With **Split pairs** off, a pair is one number,
+`  511`. PC and SP are as wide as a pair, and IM is as wide as one byte of it. Every number
+is aligned to the right of its field.
 
-Rest the mouse on **IM**, **IFF1** or **IFF2** for what it is. The tip of **IM** also says
-where an INT goes now, as the tip of **INT** in the side panel does (see
+Rest the mouse on **IM**, **IFF1** or **IFF2** to see what it is. The tip of **IM** also
+says where an INT goes now, as the tip of **INT** in the side panel does (see
 [MEMMAP panel](debugger-memmap.md)).
 
 ## Changing registers
@@ -41,12 +42,12 @@ Click the name of a register to see, in the listing, the code at the address the
 holds.
 Right-click the name to see that address in the **DUMP** panel.
 
-**IM** and **IR** are no addresses, so they point at where an INT goes instead:
+**IM** and **IR** do not hold addresses, so they show where an INT goes instead:
 
-- click **IM** or **IR** - the listing shows the interrupt handler: in IM 1 `#0038`, in
-  IM 2 (and for **IR** always) the address from the table at I * 256;
-- right-click **IM** - **DUMP** shows the word of the table the CPU reads in IM 2, the
-  handler in IM 0 and IM 1;
+- click **IM** or **IR** - the listing shows the interrupt handler: `#0038` in IM 1, and in
+  IM 2 (and always for **IR**) the address from the table at I * 256;
+- right-click **IM** - **DUMP** shows the word in the table that the CPU reads in IM 2, or
+  the handler in IM 0 and IM 1;
 - right-click **IR** - **DUMP** shows the table itself, from I * 256.
 
 ## Layouts

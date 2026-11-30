@@ -5,11 +5,11 @@
 
 ![The FDC panel](images/dbg-fdc.png)
 
-The **FDC** panel shows the floppy disk controller in its left and middle columns and the
-drive it works with in the right one. It is there only on a machine with a disk interface
-(see [Floppy disks](disks.md)). All numbers are hex; a flag is 1 or 0. In the picture
-Fire 'n Ice (n-Discovery, 2003) is loading from a TR-DOS disk: the controller reads a
-sector, command 80.
+The **FDC** panel shows the floppy disk controller in its left and middle columns, and the
+drive the controller works with in the right column. The panel is there only on a machine
+with a disk interface (see [Floppy disks](disks.md)). All numbers are in hex, and a flag is
+1 or 0. In the picture Fire 'n Ice (n-Discovery, 2003) is loading from a TR-DOS disk, and
+the controller is reading a sector (command 80).
 
 | Field | What it shows |
 |---|---|

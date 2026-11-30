@@ -37,7 +37,7 @@ like.
 The name above a picture says where it comes from: **Main (5)**, **Shadow (7)**, or
 **Page** with a number for any other page. In **Custom** mode it is **Custom** with the
 page number. The name of the screen the machine is showing is in the **Header** color of
-the **Debugger** page of **Options**; the other one is plain.
+the **Debugger** page of **Options**. The other name is plain.
 
 In **Custom** mode, type the page into **Page** and the place in the page where the screen
 starts into **Offset**, both in hex. **Offset** goes from 0000 to 3FFF. Use **Custom** to
@@ -82,9 +82,9 @@ while you move the mouse away. Click again to let go.
 Right-click the picture for **Copy screen address** and **Copy attribute address**. They
 copy the address of the dot under the mouse, or of the held dot, as four hex digits.
 
-The readout works the other way too: type an address into **Screen:** or **Attr:** and the
-cell it belongs to is marked on the picture. Move the mouse back over the picture to make the
-readout follow the mouse again.
+The readout works the other way too: type an address into **Screen:** or **Attr:**, and the
+picture marks the cell that the address belongs to. Move the mouse back over the picture to
+make the readout follow the mouse again.
 
 ## Examples
 
@@ -97,7 +97,7 @@ shown and then flip, so that the picture never shows half drawn.
 2. Choose **Tools > Screen**. The **Screen** window opens.
 3. Click **Both**. The window shows **Main (5)** and **Shadow (7)** together.
 4. Let the program run. The name of the screen the machine shows is in the **Header**
-   color; when the program flips, the other name takes that color.
+   color. When the program flips, the other name takes that color.
 
 You see the hidden screen being drawn while the other one is shown. Click **Auto** to see
 only the screen the machine shows, the way the main window does.

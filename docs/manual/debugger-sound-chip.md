@@ -17,7 +17,7 @@
 
 In the picture the title tune of Cybernoid (Dave Rogers, Hewson, 1988) plays.
 
-The tabs are named **PSG1**, **PSG2** and so on, one for each AY or YM chip: a TurboSound
+The tabs are named **PSG1**, **PSG2** and so on, one for each AY or YM chip. A TurboSound
 machine has two. A chip with an FM part, as in TurboSound FM, has an **FM** tab beside its
 **PSG** tab. A machine with no sound chip has no tabs.
 
@@ -42,12 +42,11 @@ The table below it shows the same registers by channel:
 | **State** | the output of the tone or noise generator, 0 or 1 |
 | **Mute** | tick to silence the channel |
 
-**Period** and **Vol** can be changed as the registers can: click and type in hex.
+You can change **Period** and **Vol** the same way as the registers: click and type in hex.
 
 **Lev** is green, amber near the top and red at the end. While the machine runs, the bar
 shows the loudest level of the channel since the last refresh. While the machine stands
-still, the bar
-and the number on it show exactly what the channel puts out at that moment.
+still, the bar and the number on it show exactly what the channel puts out at that moment.
 
 **State** is shown only while the machine stands still. A tone generator flips much too
 fast to be read while the machine runs, so the column shows `-` then.
@@ -56,8 +55,8 @@ fast to be read while the machine runs, so the column shows `-` then.
 same registers, and the other channels play as before. Use it to pick one voice out of a
 tune.
 
-The E row draws the envelope shape set in register 13: two cycles of it, so the eight
-shapes can be told apart.
+The E row draws two cycles of the envelope shape set in register 13, so that you can tell
+the eight shapes apart.
 
 ## The FM page
 
@@ -99,7 +98,8 @@ the box holds. The scale at the left marks the levels.
 
 - **Fit** - centers the wave and scales the box to it, so quiet sound fills the box too.
   With **Fit** off, the box keeps one fixed scale.
-- **Log** - draws the wave on a curve, so a quiet tune is still visible beside a loud one.
+- **Log** - draws the wave on a logarithmic scale, so a quiet tune is still visible beside a
+  loud one.
 
 **Beeper** is a bar of the beeper's level.
 

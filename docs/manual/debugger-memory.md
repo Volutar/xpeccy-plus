@@ -2,9 +2,9 @@
 
 The Debugger shows memory byte by byte in the **DUMP** panel, and the bytes the registers
 point at in **REG-DUMP**. The tools around them find bytes, fill memory, show it as pictures,
-save it to a file and load it back. Which memory pages the CPU sees is in the
-[MEMMAP panel](debugger-memmap.md), and which memory the program uses and how in the
-[Heat map panel](debugger-heatmap.md).
+save it to a file and load it back. The [MEMMAP panel](debugger-memmap.md) shows which
+memory pages the CPU sees, and the [Heat map panel](debugger-heatmap.md) shows which memory
+the program uses and how.
 
 ## The DUMP panel
 
@@ -26,16 +26,16 @@ save it to a file and load it back. Which memory pages the CPU sees is in the
 5. **Scrollbar** - drag it to move through memory.
 
 The title of the panel shows the address of the byte under the cursor: **DUMP | #C000**.
-The addresses are in the form picked for the Debugger: see
-[Hex or decimal](debugger-code.md#hex-or-decimal).
+The addresses are in the form picked for the Debugger (see
+[Hex or decimal](debugger-code.md#hex-or-decimal)).
 
-The cursor is on the same byte in the bytes and in the text: filled in the column clicked
-last, an outline in the other. A click on a character puts the cursor on its byte.
+The cursor marks the same byte in the bytes and in the text. It is filled in the column you
+clicked last and outlined in the other. Click a character to put the cursor on its byte.
 
-In the text column a byte below 32, and 127, shows as a dot. **Auto** puts as many groups of four
-bytes on a row as the panel is wide enough for.
+In the text column, a byte below 32, or 127, shows as a dot. With **Auto**, a row holds as
+many groups of four bytes as the panel is wide enough for.
 
-Rest the mouse on a byte, here or in **REG-DUMP**, for its address and label, its value in
+Rest the mouse on a byte, here or in **REG-DUMP**, to see its address and label, its value in
 hex, decimal and binary, and the word read from it (see
 [Typing a number](debugger-code.md#typing-a-number)).
 
@@ -50,8 +50,9 @@ hex, decimal and binary, and the word read from it (see
 | PageUp, PageDown | scroll one page up or down |
 | mouse wheel | scroll by one row |
 
-These keys can be changed on the **Hotkeys** page of **Options**; the two presets differ only in
-**Go to address**, which the Modern preset also gives Ctrl+G (see [Debugger keys](hotkeys.md#debugger-keys)):
+You can change these keys on the **Hotkeys** page of **Options**. The two presets differ
+only in **Go to address**, which also has Ctrl+G in the Modern preset (see
+[Debugger keys](hotkeys.md#debugger-keys)):
 
 | Command | Key | Goes to |
 |---|---|---|
@@ -64,14 +65,15 @@ These keys can be changed on the **Hotkeys** page of **Options**; the two preset
 | **Go to (IX)** | Ctrl+X | the address in IX |
 | **Go to (IY)** | Ctrl+Y | the address in IY |
 
-A right-click on a register's name in the **CPU** panel moves the dump to the address the
+Right-click a register's name in the **CPU** panel to move the dump to the address the
 register holds.
 
 To go to an address, double-click the address of any row, or select it and press Enter, and
 type the address to go to. The dump scrolls so that the address lands on that row. An
 address can be a number - hex with a sign, `#8000`, `$8000`, `0x8000` or `8000h`, or
 decimal without one, `32768` (see [Typing a number](debugger-code.md#typing-a-number)) -
-a label, or a register with a dot in front, as `.HL`. The labels are offered as you type, as in the listing (see
+a label, or a register with a dot in front, such as `.HL`. As in the listing, labels are
+offered as you type (see
 [Labels offered as you type](debugger-code.md#labels-offered-as-you-type)).
 
 ### Editing
@@ -79,16 +81,16 @@ a label, or a register with a dot in front, as `.HL`. The labels are offered as 
 ```{index} DUMP panel; editing, Allow ROM wr
 ```
 
-Double-click a byte, or select it and press Enter, and type the new value: two hex digits.
-Enter writes it.
+Double-click a byte, or select it and press Enter, and type the new value, two hex digits.
+Press Enter to write it.
 
-Click a character, and what you type goes into the bytes as text, in the code page picked,
-one after another; Backspace goes back a byte. In the text column G is a letter: click a byte
-to use G as Go to address.
+Click a character, and what you type goes into the bytes as text, one after another, in the
+code page picked. Backspace goes back a byte. In the text column G is just a letter. To use
+G as Go to address, click a byte first.
 
 The new value goes into the byte the dump shows. RAM is always written. Memory the machine
 itself cannot write is protected: ROM, divMMC's ROM and its page 3 under MAPRAM, and on the
-Next its alternate ROM and the Multiface's ROM. Such a byte is written only with
+Next its alternate ROM and the Multiface's ROM. You can write such a byte only with
 **Allow ROM wr** ticked in the {icon}`settings` **Options** menu of the **Disasm** panel. A
 cartridge is never written.
 
@@ -109,48 +111,49 @@ and in labels.
 The rows then show the page and the address, as `07:C000`.
 
 **DIV** shows one 8K page of a [divMMC](divmmc.md)'s RAM, whether it is paged in or
-not; on a Next, the divMMC RAM it has inside. **Pg** counts the board's pages, the address
-starts at 2000, where the board pages them in.
+not. On a Next, it shows the divMMC RAM the Next has inside. **Pg** counts the board's
+pages, and the address starts at 2000, where the board pages them in.
 
 ### Selecting and breakpoints
 
 ```{index} Fetch break, Read break, Write break, Copy as hex, Copy as DB, Copy as text, Save as binary file, block; selecting in the dump
 ```
 
-Bytes are selected the way text is in an editor, in the bytes and in the text column alike:
+You select bytes the way you select text in an editor, in the bytes and in the text column
+alike:
 
-- a click puts the cursor on a byte and clears the selection; on an address it puts the
-  cursor there, for Enter to type another address;
-- drag from a byte to select up to the byte under the mouse; past the top or the bottom of
-  the panel the dump scrolls on;
+- a click puts the cursor on a byte and clears the selection. A click on an address puts
+  the cursor there, so that you can press Enter and type another address;
+- drag from a byte to select up to the byte under the mouse. If you drag past the top or
+  the bottom of the panel, the dump scrolls on;
 - Shift+click selects from where the selection started, or from the cursor, to the byte
-  clicked; Shift with the arrow keys, Page Up and Page Down does the same from the
+  clicked. Shift with the arrow keys, Page Up and Page Down does the same from the
   keyboard;
 - a click with the middle button clears the selection.
 
 In the **CPU** view the **DUMP** and the **Disasm** listing share one selection, so a block
 selected here is ready for **View**, **Fill...** and the other block commands of the
 listing (see [Selecting a block](debugger-code.md#selecting-a-block)). A **RAM**, **ROM** or
-**DIV** view keeps a selection of its own, shown on that page. **Save dump** opens on the
-selection of the view on show.
+**DIV** view keeps a selection of its own, shown on that page. **Save dump** opens with the
+selection of the view that is shown.
 
 ![The menu of a selection](images/dbg-dump-select.png)
 
-A right-click opens a menu. A click inside the selection keeps it; elsewhere it moves the
-cursor there and clears the selection.
+Right-click to open a menu. A right-click inside the selection keeps the selection. A
+right-click elsewhere moves the cursor there and clears the selection.
 
 - **Copy as hex** (Ctrl+C) - the selected bytes in one line, `3E 01 D3 FE`, in hex whatever
-  the Debugger shows. A hex editor pastes it as bytes.
+  form the Debugger shows. A hex editor pastes this as bytes.
 - **Copy as DB** - the bytes as assembler source, a `DB` line for each row of the dump the
-  selection covers, the numbers written as the Debugger writes them: `DB #3E,#01`,
-  `DB 0FEh`, `DB 254`.
-- **Copy as text** - the bytes as the text column shows them, in the code page it names, as
-  **Copy as text (CP866)**; a control code is a dot. For a message in a program, to read it
-  or look it up.
-- **Save as binary file...** - writes the selected bytes to a file. Its name is made of the
-  image in use, the page and the addresses, as `exolon_C000-C3FF.bin` or
-  `exolon_RAM5_C000-C3FF.bin`; the folder is the one the last file went to, at first the
-  image's.
+  selection covers, with the numbers written the way the Debugger writes them:
+  `DB #3E,#01`, `DB 0FEh`, `DB 254`.
+- **Copy as text** - the bytes as the text column shows them, in the code page the item
+  names, such as **Copy as text (CP866)**. A control code becomes a dot. Use it to read a
+  message in a program or to search for it.
+- **Save as binary file...** - writes the selected bytes to a file. The file's name is made
+  of the image in use, the page and the addresses, such as `exolon_C000-C3FF.bin` or
+  `exolon_RAM5_C000-C3FF.bin`. The file goes into the folder the last file went to, at
+  first the image's folder.
 - **Fetch break**, **Read break** and **Write break** - tick one to stop the machine when
   the CPU runs, reads or writes the byte under the cursor. See
   [Breakpoints panel](debugger-breakpoints.md).
@@ -164,11 +167,11 @@ cursor there and clears the selection.
 
 On the **ZX Evolution (TSConf)**, while port `15AF` (**FMAddr**) has the FMAPS window on,
 the **CPU** view draws its bytes in the **FMAPS** color. The dump shows what is in the bank
-there, since a read never reaches the window; a write by the program goes to the bank and
+there, since a read never reaches the window. A write by the program goes to the bank and
 also to the palette, the sprite descriptors or a TSConf register. Hold the mouse over a
 byte to see which: `FMAPS: CRAM, color #02`, `FMAPS: SFILE, sprite 3`,
-`FMAPS: port #15AF`. The **MEMMAP** row `FM` says where the window is: see
-[MEMMAP panel](debugger-memmap.md).
+`FMAPS: port #15AF`. The **MEMMAP** row `FM` says where the window is (see
+[MEMMAP panel](debugger-memmap.md)).
 
 ## REG-DUMP
 
@@ -177,11 +180,11 @@ byte to see which: `FMAPS: CRAM, color #02`, `FMAPS: SFILE, sprite 3`,
 
 ![The REG-DUMP panel](images/dbg-regdump.png)
 
-**REG-DUMP** shares a place with the **DUMP**: click its tab. It has a row for each
-register that can point into memory - PC, BC, DE, HL, SP, BC', DE', HL', IX and IY. Each
+**REG-DUMP** shares its place with the **DUMP**. Click its tab to see it. It has a row for
+each register that can point into memory - PC, BC, DE, HL, SP, BC', DE', HL', IX and IY. Each
 row starts with the register and its value, `HL (5CB0):`, and goes on with the bytes from
 that address, as many as fit. It changes with every step, so you see at once what an
-instruction is about to read. It cannot be edited.
+instruction is about to read. You cannot edit it.
 
 ## Memory Finder
 
@@ -191,11 +194,12 @@ instruction is about to read. It cannot be edited.
 ![The Memory Finder](images/dbg-finder.png)
 
 **Search** in the {icon}`other` **Tools** menu of the **Disasm** panel opens the
-**Memory Finder**, as does the **Find pattern** key: Ctrl+F in both presets.
+**Memory Finder**. So does the **Find pattern** key, Ctrl+F in both presets.
 
 - **Bytes** - up to 8 bytes in hex, separated by colons: `3E:05:C9`.
-- **Mask** - for each byte, the bits that must match: `FF` all of them, `00` none, so that
-  any byte will do there, `0F` only the low four bits. Bytes with no mask must match whole.
+- **Mask** - for each byte, the bits that must match: `FF` for all of them, `00` for none
+  (any byte will do there), `0F` for only the low four bits. Bytes with no mask must match
+  in full.
 - **Text** - up to 8 characters. Typing text fills **Bytes** with its codes, and typing
   bytes shows them here as text. The case of the letters matters.
 
@@ -238,10 +242,10 @@ only with **Allow ROM wr** ticked.
 ![The Memory Sprite Scanner](images/dbg-sprite-scanner.png)
 
 **Sprite scanner** in the {icon}`other` **Tools** menu opens the **Memory Sprite Scanner**.
-The scanner shows memory as a picture, one bit a pixel, so that sprites, fonts and screens
-can be found by eye. The picture here shows Exolon (Raffaele Cecco, Hewson, 1987): with
-**Width** 3, the frames of the running hero stand one under another, and **Columns** draws
-the memory that follows them in more columns side by side.
+The scanner shows memory as a picture, one bit to a pixel, so that you can find sprites,
+fonts and screens by eye. The picture here shows Exolon (Raffaele Cecco, Hewson, 1987).
+With **Width** 3, the frames of the running hero stand one under another, and **Columns**
+draws the memory that follows them in more columns side by side.
 
 - **Page** - the RAM page read for the addresses from C000 to FFFF. At first it is the
   page the CPU has there.
@@ -249,9 +253,9 @@ the memory that follows them in more columns side by side.
 - **Width** - how many bytes make one line of the picture, 8 pixels each.
 - **Height** - how many rows of 8 lines the picture has.
 - **Inversion** - swaps black and white.
-- **Columns** - when **Width** is narrow, the memory that follows is drawn in more columns
+- **Columns** - if **Width** is narrow, the memory that follows is drawn in more columns
   side by side, every second column in green, to fill the picture.
-- **Grid** - shades every other 8 x 8 square, to see where the bytes and rows fall.
+- **Grid** - shades every other 8 x 8 square, so you can see where the bytes and rows fall.
 - **ZX screen** - reads the memory the way the ZX screen lays it out: 6144 bytes from
   **Addr**.
 
@@ -267,8 +271,8 @@ The scanner window hides when you close the Debugger, and opens again with the D
 ```
 
 **Save dump** and **Load dump** are in the {icon}`floppy` floppy disk menu at the right of
-the **Disasm** toolbar. Each has a key of its own: see
-[Debugger keys](hotkeys.md#debugger-keys).
+the **Disasm** toolbar. Each has a key of its own (see
+[Debugger keys](hotkeys.md#debugger-keys)).
 
 ![The Save Memory Dump window](images/dbg-save-dump.png)
 
@@ -277,7 +281,7 @@ the **Disasm** toolbar. Each has a key of its own: see
 - **CPU** - the 64K the CPU sees now, with whatever pages are in it;
 - the memory the machine has, whether the CPU sees it now or not: **RAM**, **ROM**, and
   where the machine has them **Alt ROM**, **divMMC ROM**, **divMMC RAM**,
-  **Multiface ROM**, **Multiface RAM** and **Cartridge**. **Page** picks the page; the
+  **Multiface ROM**, **Multiface RAM** and **Cartridge**. **Page** picks the page. The
   list's tooltip says how big the pages are and how many there are. On a Next, RAM is
   counted in its own 8K pages.
 
@@ -285,30 +289,31 @@ The window opens on what the **DUMP** panel shows: **CPU**, or the RAM, ROM or D
 it is on.
 
 Fill in **Start** and **End**, or **Start** and **Length**, in the Debugger's numbers (see
-[Hex or decimal](debugger-code.md#hex-or-decimal)): the third field is filled in by itself. With **CPU** they are addresses. With any other source they count
-from the start of the page, and may run on into the pages after it, up to the end of that
-memory. Picking another source sets them to one whole page; **Page** 0 with
-**Length** 20000 saves all the RAM of a 128K. Then pick from {icon}`save-as` **Save as...**:
+[Hex or decimal](debugger-code.md#hex-or-decimal)). The third field is filled in by itself.
+With **CPU** they are addresses. With any other source they count from the start of the
+page, and may run on into the pages after it, up to the end of that memory. If you pick
+another source, they are set to one whole page. **Page** 0 with **Length** 20000 saves all
+the RAM of a 128K. Then pick an item of {icon}`save-as` **Save as...**:
 
 - **...as bin** - the bytes as they are, into a file you name;
-- **...as Hobeta** - a `.$C` file: a TR-DOS code file. From **CPU** it is named after the
-  start address and loads back to it. From a page it is named after the page - `RAM7`,
+- **...as Hobeta** - a `.$C` file, which is a TR-DOS code file. From **CPU** it is named
+  after the start address and loads back to it. From a page it is named after the page - `RAM7`,
   `ROM1`, `DIV3`, with the start after a `+` if it is not 0 and the name has room - and
   loads where the CPU sees that page: C000 for RAM, 0000 for ROM, 2000 for divMMC RAM;
 - **...to disk A** to **...to disk D** - a code file on the TR-DOS disk in that drive,
-  named and placed the same way. A drive with no disk gets a new, formatted one. A file
-  saved this way can be up to FF00 bytes long.
+  named and placed the same way. If the drive has no disk, it gets a new, formatted one. A
+  file saved this way can be up to FF00 bytes long.
 
 ![The Open Memory Dump window](images/dbg-open-dump.png)
 
-**Open Memory Dump** loads a file into memory. The {icon}`fileopen` button beside **File**
-picks the file. **Source** and **Page** say which memory it goes into, as when saving.
-**Start** is where the file is loaded - C000 at first for **CPU**, the start of the page
-for the rest - and **Length** and **End** show how far the file reaches. A file that would
-run past the end of the memory is moved down to end there; one too long for it at all is
-not loaded. Into **CPU** a file can be up to FF00 bytes long. {icon}`ok-apply` **OK**
-writes the file; ROM, divMMC ROM, Alt ROM, Multiface ROM and a cartridge only with
-**Allow ROM wr** ticked.
+**Open Memory Dump** loads a file into memory. Use the {icon}`fileopen` button beside
+**File** to pick the file. **Source** and **Page** say which memory it goes into, as when
+saving. **Start** is where the file is loaded - C000 at first for **CPU**, the start of the
+page for the rest - and **Length** and **End** show how far the file reaches. If a file
+would run past the end of the memory, it is moved down to end there. A file that is too
+long for that memory is not loaded at all. A file loaded into **CPU** can be up to FF00
+bytes long. {icon}`ok-apply` **OK** writes the file. It writes into ROM, divMMC ROM, Alt
+ROM, Multiface ROM and a cartridge only with **Allow ROM wr** ticked.
 
 ## Example: find where the score is kept
 
