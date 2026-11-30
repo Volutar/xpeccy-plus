@@ -30,7 +30,7 @@ msgid "The Debugger page"
 msgstr "Раздел Debugger"
 
 msgid "The font, the colors and what the Debugger shows."
-msgstr "Шрифт, цвета и то, что показывать в Debugger."
+msgstr "Шрифт, цвета и то, что показывает Debugger."
 
 msgid "**View**:"
 msgstr "**View**:"

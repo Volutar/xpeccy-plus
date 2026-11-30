@@ -56,7 +56,7 @@ msgid ""
 "The machine also waits while **Options**, a file dialog or the "
 "**Debugger** is open, and continues when that window closes."
 msgstr ""
-"Машина ждёт и тогда, когда открыто окно **Options**, окно выбора файла "
+"Машина ждёт и тогда, когда открыто окно **Options**, окно выбора файлов "
 "или **Debugger**, а когда это окно закрывается, продолжает работу."
 
 msgid ""

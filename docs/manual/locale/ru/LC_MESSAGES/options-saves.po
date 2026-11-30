@@ -118,7 +118,7 @@ msgid ""
 "time the machine runs counts: a pause, a menu or the Debugger stops the "
 "count. **Off** by default."
 msgstr ""
-"**Autosave every** — машина сохраняется через заданное число минут. "
+"**Autosave every** — машина сохраняется раз в заданное число минут. "
 "Считается только время, пока машина работает: пауза, открытое меню или "
 "Debugger останавливают отсчёт. По умолчанию **Off**."
 

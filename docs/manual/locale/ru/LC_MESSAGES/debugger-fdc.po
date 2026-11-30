@@ -162,14 +162,14 @@ msgid "**IDX**"
 msgstr "**IDX**"
 
 msgid "the index hole is passing: the start of the track"
-msgstr "под головкой проходит индексное отверстие, то есть начало дорожки"
+msgstr "проходит индексное отверстие — начало дорожки"
 
 msgid ""
 "Use it to follow a disk loader: step over the OUT that gives a command, "
 "then watch **BUSY**, **DRQ** and the registers as the command runs."
 msgstr ""
-"По этой панели удобно разбирать дисковый загрузчик: выполнить шагом OUT, "
-"которым контроллеру подаётся команда, и следить за **BUSY**, **DRQ** и "
+"По этой панели удобно следить за дисковым загрузчиком: пройти шагом OUT, "
+"который подаёт контроллеру команду, и наблюдать за **BUSY**, **DRQ** и "
 "регистрами, пока команда выполняется."
 
 msgid "floppy disk controller"

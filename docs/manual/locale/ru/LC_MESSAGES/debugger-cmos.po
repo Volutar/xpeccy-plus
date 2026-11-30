@@ -84,8 +84,8 @@ msgstr ""
 
 msgid "Use it to see which settings a BIOS has stored, or to change one by hand."
 msgstr ""
-"По этой панели можно посмотреть, какие настройки сохранил BIOS, или "
-"вручную изменить какую-нибудь из них."
+"На этой панели можно посмотреть, какие настройки сохранил BIOS, или "
+"вручную изменить любую из них."
 
 msgid "clock chip"
 msgstr "микросхема часов"

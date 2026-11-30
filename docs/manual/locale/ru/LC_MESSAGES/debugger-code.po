@@ -542,7 +542,7 @@ msgid "`@print_score`"
 msgstr "`@print_score`"
 
 msgid "the label's address, and never a new label"
-msgstr "адрес метки, и никогда не новая метка"
+msgstr "адрес метки; новая метка не создаётся никогда"
 
 msgid "`.HL`"
 msgstr "`.HL`"
@@ -611,33 +611,31 @@ msgid "`db #3F`"
 msgstr "`db #3F`"
 
 msgid "one byte, shown as data"
-msgstr "один байт, он показывается как данные"
+msgstr "один байт (показывается как данные)"
 
 msgid "`db \"SCORE\"`"
 msgstr "`db \"SCORE\"`"
 
 msgid "the text, shown as text"
-msgstr "текст, он показывается как текст"
+msgstr "текст (показывается как текст)"
 
 msgid "`dc \"SCORE\"`"
 msgstr "`dc \"SCORE\"`"
 
 msgid "the text with bit 7 set in its last character, shown as text"
-msgstr ""
-"текст с установленным битом 7 в последнем символе, он показывается как "
-"текст"
+msgstr "текст с установленным битом 7 в последнем символе (показывается как текст)"
 
 msgid "`dw #4000`"
 msgstr "`dw #4000`"
 
 msgid "a word, shown as a word"
-msgstr "слово, оно показывается как слово"
+msgstr "слово (показывается как слово)"
 
 msgid "`dw table`"
 msgstr "`dw table`"
 
 msgid "the label's address, shown as an address"
-msgstr "адрес метки, он показывается как адрес"
+msgstr "адрес метки (показывается как адрес)"
 
 #, python-brace-format
 msgid ""
@@ -988,10 +986,10 @@ msgstr ""
 "руководств к Бейсику 48 (5C00–5CB5), к 128K и +2 (5B00–5BFF), к +2A/+3 "
 "(свои 5B00–5BFF), а переменные TR-DOS названы так, как их называет Marcos"
 " Cruz (с 5CB6: `TRDOS_VARIABLE_FILENAME`, "
-"`TRDOS_VARIABLE_ERROR_CODE`...), — каждые на машине, где есть ПЗУ этой "
-"системы. Отдельной строки переменная никогда не получает, потому что "
-"память там может использоваться и для другого. Их можно вводить, как "
-"другие имена: `BASIC48.ERR_SP` или `ERR_SP`."
+"`TRDOS_VARIABLE_ERROR_CODE`...). Каждое имя действует на машине, где есть"
+" ПЗУ его системы. Отдельной строки переменная никогда не получает, потому"
+" что память там может использоваться и для другого. Их можно вводить, как"
+" другие имена: `BASIC48.ERR_SP` или `ERR_SP`."
 
 msgid ""
 "They work like other labels: in the listing, typed as an address, and in "
@@ -1111,7 +1109,7 @@ msgid "a click puts the cursor on a row and clears the selection;"
 msgstr "щелчок ставит курсор на строку и снимает выделение;"
 
 msgid "drag over the rows with the left button;"
-msgstr "перетаскивание по строкам с левой кнопкой выделяет их;"
+msgstr "перетаскивание мыши по строкам с нажатой левой кнопкой выделяет их;"
 
 msgid ""
 "Shift+click selects from where the selection started, or from the cursor "
@@ -1676,7 +1674,7 @@ msgid "Number format"
 msgstr "Number format"
 
 msgid "Numbers (Debugger)"
-msgstr "Numbers (Debugger)"
+msgstr "числа (отладчик)"
 
 msgid "Decimal numbers"
 msgstr "Decimal numbers"

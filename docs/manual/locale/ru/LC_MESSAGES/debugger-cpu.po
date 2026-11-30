@@ -100,8 +100,8 @@ msgstr "X переключает поле между шестнадцатери�
 
 msgid "IFF1 and IFF2 are check boxes. Tick or untick a flag to change it in F."
 msgstr ""
-"IFF1 и IFF2 — флажки. Флаг можно отметить или снять, и так он меняется в "
-"регистре F."
+"IFF1 и IFF2 — флажки. Если отметить флаг или снять с него отметку, он "
+"изменится в регистре F."
 
 msgid ""
 "Click the name of a register to see, in the listing, the code at the "
@@ -110,7 +110,7 @@ msgid ""
 msgstr ""
 "Щелчок по имени регистра показывает в листинге код по адресу, который "
 "записан в регистре. Щелчок правой кнопкой по имени показывает этот адрес "
-"в панели **DUMP**."
+"на панели **DUMP**."
 
 msgid ""
 "**IM** and **IR** do not hold addresses, so they show where an INT goes "
