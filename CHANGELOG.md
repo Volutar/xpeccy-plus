@@ -89,7 +89,7 @@ before that point is upstream's history and is not repeated here.
 
 - **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module: Options
   > Machine, ZiFi: ESP-01 (emulated), not connected at first, on the computer's network; the
-  ZiFi client and ESP probe 2 run on it.
+  ZiFi client and ESP probe 2 run on it. A snapshot keeps it.
 
 - **Disks and cards** in Options > Machine:
   - **SMUC 2.x**: the home-made boards whose ports answer outside TR-DOS too, as Z-Player and
@@ -236,8 +236,7 @@ before that point is upstream's history and is not repeated here.
   faster than it listens, and a .pok poke into a page lands in that page.
 
 - **Snapshots and replays**: an SZX of a Profi, a Phoenix or a Scorpion ZS 256 Turbo+ in turbo
-  goes on exactly as taken, a playing RZX is left alone by the cheats, and a Hobeta screenshot
-  loads back.
+  goes on exactly as taken, and a playing RZX is left alone by the cheats.
 
 - **Frame skip is no longer offered on a fast computer** after a snapshot's notice was left
   open. *(reported by Volutar)*
@@ -251,8 +250,8 @@ before that point is upstream's history and is not repeated here.
   - A tape being recorded is asked about at exit; Import and Reset to defaults in Options take
     the Recent list too; Options windows open at full width the first time; the hard disk's
     Properties show the image's path as a tip again.
-  - A program that turns ULA+ off gets the plain colors back, and the virtual keyboard fills its
-    window at every size.
+  - A program that turns ULA+ off gets the plain colors back, a Hobeta screenshot loads back,
+    and the virtual keyboard fills its window at every size.
   - Linux: the legacy zx-rf-artifact shader works with Mesa drivers, the aperture grille and
     shadow mask ones with OpenGL ES.
 
