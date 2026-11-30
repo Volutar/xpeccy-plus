@@ -303,7 +303,7 @@ in the machine.
 
 ## The Gluk clock
 
-```{index} Gluk clock, clock chip; Gluk, Gluk Reset Service; clock
+```{index} Gluk clock, clock chip; Gluk, Gluk Reset Service; clock chip
 ```
 
 The Gluk clock is a clock chip that Pentagon owners added to their boards, made for Gluk
