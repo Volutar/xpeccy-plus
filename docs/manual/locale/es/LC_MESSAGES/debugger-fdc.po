@@ -28,7 +28,6 @@ msgstr "![El panel FDC](images/dbg-fdc.png)"
 msgid "The FDC panel"
 msgstr "El panel FDC"
 
-#, fuzzy
 msgid ""
 "The **FDC** panel shows the floppy disk controller in its left and middle"
 " columns, and the drive the controller works with in the right column. "
@@ -37,12 +36,13 @@ msgid ""
 "picture Fire 'n Ice (n-Discovery, 2003) is loading from a TR-DOS disk, "
 "and the controller is reading a sector (command 80)."
 msgstr ""
-"El panel **FDC** muestra el controlador de disquete en sus columnas "
-"izquierda y central, y la unidad con la que trabaja en la derecha. Solo "
-"está en una máquina con interfaz de disco (consulta "
-"[Disquetes](disks.md)). Todos los números son hexadecimales; un flag es 1"
-" o 0. En la imagen se está cargando Fire 'n Ice (n-Discovery, 2003) desde"
-" un disco TR-DOS: el controlador lee un sector, comando 80."
+"El panel **FDC** muestra el controlador de disquete en las columnas "
+"izquierda y central, y en la columna derecha, la disquetera con la que "
+"trabaja el controlador. El panel solo aparece en las máquinas con "
+"interfaz de disco (ver [Disquetes](disks.md)). Todos los números están en"
+" hexadecimal, y un flag vale 1 o 0. En la imagen se está cargando Fire 'n"
+" Ice (n-Discovery, 2003) desde un disco TR-DOS y el controlador está "
+"leyendo un sector (comando 80)."
 
 msgid "Field"
 msgstr "Campo"
@@ -60,7 +60,7 @@ msgid "**COM**"
 msgstr "**COM**"
 
 msgid "the command it carries out; `--` when it is idle"
-msgstr "el comando que ejecuta; `--` cuando está inactivo"
+msgstr "el comando que está ejecutando; `--` si está en reposo"
 
 msgid "**IRQ**"
 msgstr "**IRQ**"
@@ -72,7 +72,7 @@ msgid "**DRQ**"
 msgstr "**DRQ**"
 
 msgid "the data request: a byte is waiting to be read or written"
-msgstr "la petición de datos: hay un byte esperando a ser leído o escrito"
+msgstr "la petición de datos: hay un byte esperando a que se lea o se escriba"
 
 msgid "**HEAD**"
 msgstr "**HEAD**"
@@ -84,7 +84,7 @@ msgid "**TRK**, **SEC**, **DATA**"
 msgstr "**TRK**, **SEC**, **DATA**"
 
 msgid "the track, sector and data registers"
-msgstr "los registros de pista, sector y datos"
+msgstr "los registros de pista, de sector y de datos"
 
 msgid "**SR**"
 msgstr "**SR**"
@@ -102,7 +102,7 @@ msgid "**CRC**"
 msgstr "**CRC**"
 
 msgid "the checksum the controller has worked out so far"
-msgstr "la suma de comprobación que ha calculado el controlador hasta ahora"
+msgstr "la suma de comprobación que lleva calculada el controlador"
 
 msgid "**INT**"
 msgstr "**INT**"
@@ -120,25 +120,25 @@ msgid "**IE**"
 msgstr "**IE**"
 
 msgid "1 when interrupts from the disk interface are enabled"
-msgstr "1 cuando las interrupciones de la interfaz de disco están habilitadas"
+msgstr "1 si las interrupciones de la interfaz de disco están habilitadas"
 
 msgid "**FLP**"
 msgstr "**FLP**"
 
 msgid "the drive the controller works with, **A** to **D**"
-msgstr "la unidad con la que trabaja el controlador, de **A** a **D**"
+msgstr "la unidad con la que trabaja el controlador, de la **A** a la **D**"
 
 msgid "**RDY**"
 msgstr "**RDY**"
 
 msgid "a disk is in the drive"
-msgstr "hay un disco en la unidad"
+msgstr "hay un disco en la disquetera"
 
 msgid "**MOT**"
 msgstr "**MOT**"
 
 msgid "the drive motor is on"
-msgstr "el motor de la unidad está en marcha"
+msgstr "el motor de la disquetera está en marcha"
 
 msgid "**TRK**"
 msgstr "**TRK**"
@@ -150,27 +150,29 @@ msgid "**POS**"
 msgstr "**POS**"
 
 msgid "the place on the track under the head, in bytes from its start"
-msgstr "el lugar de la pista bajo el cabezal, en bytes desde su inicio"
+msgstr ""
+"la posición de la pista que pasa bajo el cabezal, en bytes desde el "
+"principio de la pista"
 
 msgid "**DATA**"
 msgstr "**DATA**"
 
 msgid "the byte under the head; `--` with no disk"
-msgstr "el byte bajo el cabezal; `--` sin disco"
+msgstr "el byte que está bajo el cabezal; `--` si no hay disco"
 
 msgid "**IDX**"
 msgstr "**IDX**"
 
 msgid "the index hole is passing: the start of the track"
-msgstr "está pasando el agujero índice: el inicio de la pista"
+msgstr "está pasando el orificio índice, es decir, el principio de la pista"
 
 msgid ""
 "Use it to follow a disk loader: step over the OUT that gives a command, "
 "then watch **BUSY**, **DRQ** and the registers as the command runs."
 msgstr ""
-"Úsalo para seguir un cargador de disco: pasa por encima del OUT que da un"
-" comando y después observa **BUSY**, **DRQ** y los registros mientras se "
-"ejecuta el comando."
+"Sirve para seguir un cargador de disco: avanza un paso para ejecutar el "
+"OUT que envía un comando y observa después **BUSY**, **DRQ** y los "
+"registros mientras se ejecuta el comando."
 
 msgid "floppy disk controller"
 msgstr "controlador de disquete"
