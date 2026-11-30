@@ -101,28 +101,13 @@ jobs:
           # and the copy in src/ is not where this runs
           GH_REPO: ${{ github.repository }}
         run: |
-          # Bridge for builds made before the Windows files were renamed (2026-11):
-          # their update check looks for exactly its old name. win-x64-qt6 is the
-          # new win-x64 (Qt 6), win-x86 the new win-x86-legacy. Drop once 2026.9
-          # has been out a month. The old win-x64 (Qt 5) takes the new win-x64 as
-          # it is - Qt 6, which is right on Windows 10 and 11
-          for f in dist/*-win-x64.zip; do cp "$f" "${f%-win-x64.zip}-win-x64-qt6.zip"; done
-          for f in dist/*-win-x86-legacy.zip; do cp "$f" "${f%-win-x86-legacy.zip}-win-x86.zip"; done
           ls -lh dist
-          # the page: which file is for which system (packaging/release-files.sh),
-          # and why two are there twice - that part goes with the copies above
+          # the page: which file is for which system (packaging/release-files.sh)
           base=$(basename dist/*-win-x64.zip -win-x64.zip)
           {
             echo "Automated build from the latest commit on \`main\` (${GITHUB_SHA:0:7}, $(date -u +%Y-%m-%d)). May be unstable - see Releases for the latest stable version."
             echo
             sh src/packaging/release-files.sh nightly "$base"
-            echo
-            echo "**Copies under the old names**"
-            echo
-            echo "The Windows files were renamed in November 2026. Builds made before look for their file by its old name, so two files are here a second time under it - for those builds to update themselves, not to download:"
-            echo
-            echo "- \`$base-win-x64-qt6.zip\` is \`$base-win-x64.zip\`"
-            echo "- \`$base-win-x86.zip\` is \`$base-win-x86-legacy.zip\`"
           } > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
           # deleted and recreated rather than edited: the tag has to move to the

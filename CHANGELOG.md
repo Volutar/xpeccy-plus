@@ -11,394 +11,252 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
-- **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and Options >
-  Video. Frame is a slope round the screen with the picture's reflection in it, Themed
-  Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
-  Settings... sets its depth, the black rim round the picture, its corners, reflection
-  and zoom while you look. It follows a curved screen. With Fill inside the cabinet is as
-  wide as the window and the side fill goes inside its glass. Cabinets of your own:
-  `res/bezels/README.md`.
+- **Display, with CRT looks**: the Shader list of Options > Video is Display, and View > Shaders
+  is View > Display.
+  - **CRT looks**: Home TV, Home TV (composite), RGB monitor, Commodore 1084S, Sony PVM, Tridot
+    and Xpixie - one tube of beam, mask, glow, afterglow, signal and screen, its mask as fine as
+    the tube's own or a set number of screen pixels. A new installation starts with Sony PVM.
+    *(beam divergence and Tridot's settings by Volutar)*
+  - **Composite, RF and SECAM input**: a PAL picture as a set decodes it - fine patterns take on
+    color, standing with a 128K's carrier and crawling with a 48K's (a setting, the same for any
+    machine), and Chromatrons Attack shows its picture. Under Input in a look's settings; every
+    look but Home TV (composite) starts on RGB. Phase (P1 - P8) and Field order are what a 128K
+    picks at power-on. *(fitted to NEO SPECTRUMAN's photos of a +2)*
+  - **Scanlines**, beside None: plain lines with a hard or a soft dot, a line of the picture at
+    any window size.
+  - **A sheet of knobs** for a look with settings - the gear beside the list, or
+    View > Display > Settings: each move shows on the picture at once and stays with the look,
+    and Save as preset makes a look of your own.
+  - **Flat screen** (View > Display), on at first, keeps every look flat, with no curvature or
+    corners; moving one of those knobs turns it off.
+  - The older shader files are under Display > Legacy shaders (deprecated), to be removed in a
+    coming release; a config naming one then opens the nearest CRT look.
 
-- **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module.
-  Options > Machine, ZiFi: ESP-01 (emulated) fits the module the ZX Spectrum Next has, on
-  the computer's network; the ZiFi client and ESP probe 2 run on it. Not connected as the
-  machine starts. A snapshot keeps it.
+- **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and
+  Options > Video. Frame is a slope around the screen with the picture's reflection in it,
+  Themed Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
+  Settings... sets its depth, rim, corners, reflection and zoom while you look, and it follows a
+  curved screen. Cabinets of your own: `res/bezels/README.md`.
 
-- **Display, with knobs**: the Shader list of Options > Video is Display, and View > Shaders
-  is View > Display. A look with settings has a sheet of knobs - the gear beside the list, or
-  View > Display > Settings: each move shows on the picture and stays with the look, and an
-  icon beside a changed one puts it back. Save as preset makes a look of your own.
+- **Robik**, the 48K clone from Cherkasy:
+  - Its V03 ROM with Cyrillic, its 11 extra keys with a keymap for them, its own frame and
+    screen-write wait. Options > Machine, Board: shadow RAM under the ROM, BRIGHT as the factory
+    board or two levels, and the thin lines at cell edges most boards show. *(timings measured
+    by Mikhail Sudakov and AlexZor)*
+  - Memory 128 KB is the board its owners upgraded, with the Pentagon 128's paging and ROMs; a
+    PSG and the Kempston mouse can be fitted.
+  - **Robik** and **Robik (Full-Size)** in the Virtual Keyboard, with its logo and power light:
+    its extra keys are its own, its cursor block is the Kempston joystick, its two RES keys
+    reset the machine together.
+  - On a Mac the C and L keys that sit on its case are the right Command tapped alone and the
+    right Option. A keymap file can keep keys for one system under `[macOS]`, `[Windows]` or
+    `[Linux]`. *(reported by Pavel Druzhinin and Mikhail Sudakov)*
 
-- **Scanlines**, beside None in the Display list: plain scanlines with a hard or a soft dot,
-  by Depth (past 1 a black band), Gap width, Keep brightness and Softness. Each is a line of
-  the picture at any window size, and the picture keeps its brightness unless asked not to.
+- **The picture and the room around it**:
+  - **Integer Scale** (View and Options > Video): in fullscreen and in a maximized or resized
+    window the picture keeps a whole number of pixels per dot, the largest that fits.
+  - **Letterbox side fill** (View > Side Fill): the screen itself, blown up and blurred, behind
+    the picture, its edges carried out into it.
+  - **Sharp Stretched Edges** (Side fill settings, Blur at Off): the picture's edge dots run on
+    to the window's edges as they are; with Border + Stretched Edges a loading border fills the
+    whole screen.
+  - Under a Display look the side fill is as bright as the picture, Stretched Edges carries its
+    scanlines and mask on with no seam, and the fill shows past round corners. *(reported by
+    Volutar)*
 
-- **CRT looks**: Home TV, Home TV (composite), RGB monitor, Commodore 1084S, Sony PVM,
-  Tridot and Xpixie in the Display list. One tube in stages that switch off - beam,
-  divergence, mask, glow, afterglow, signal, screen - with the mask as fine as the tube's
-  own and thinning out as the picture gets smaller, or a set number of screen pixels at
-  any scale. A new installation starts with Sony PVM. View > Display > Flat screen, on at
-  first, keeps every look flat - no curvature or corners; moving one of those knobs
-  turns it off. *(beam divergence and Tridot's settings by Volutar)*
+- **Sound through the machine's own board**: Options > Sound, Stereo and Filters; the filter,
+  Low cut and High cut also under the Mute button's arrow and in the right-click menu. By
+  machine, each sounds as its board does - the 48K's ULA and small speaker, a TV on the aerial
+  input, the +2A/+3's mixer, the ZX Evolution's filter, the Scorpion's and the ATM's coupling
+  capacitors; or one filter for all, a piezo sounder or a 5 kHz low-pass for PWM beeper music
+  among them. No filter by default. PSG stereo and one Separation serve every machine, and a
+  machine can keep its own stereo and filter on the Machine page; a filter picked in the menus
+  is for every machine, the running one too. Enabled is now Emulate sound.
 
-- **Composite and RF input** for the CRT looks: a PAL picture as a set decodes it. Fine
-  patterns take on color; with a 128K's color carrier they stand, with a 48K's they
-  crawl - a setting, the same for any machine. Programs that draw with the carrier -
-  Chromatrons Attack - show their picture, with Anti-flicker on too. And a SECAM set,
-  where a checkerboard of dots turns one flat warm color. Under Input in a look's settings;
-  every look but Home TV (composite) starts on RGB. Phase (P1 - P8, as a phase test on a
-  +2 numbers them) and Field order are what a 128K picks at power-on; at first a snapshot
-  of the rainbow tests shows them as a +2 does *(fitted to NEO SPECTRUMAN's photos of a
-  +2)*.
-
-- **The older shader files are under Display > Legacy shaders (deprecated)**: the aperture
-  grille and shadow mask looks, TV lines, monitor-1084, pvm-sharp, composite-crt and
-  zx-rf-artifact. They are to be removed in a coming release; a config naming one then
-  opens the nearest CRT look.
-
-- **Keymap By machine**, the default: Input > Keymap and Options > Input. The Robik takes the
+- **Keymap By machine**, the default (Input > Keymap, Options > Input): the Robik takes the
   Robik's keymap, the ZX Spectrum 48K the 48K one, every other machine ZX Spectrum 128K. A
   keymap named after a machine of your own (`My Scorpion.map`) is taken by it.
 
-- **Sharp Stretched Edges**: Options > Video, Side fill settings, Blur at Off. The picture's
-  edge dots run on to the window's edges as they are, row by row, through the shader with its
-  scanlines; with Border + Stretched Edges a loading border fills the whole screen.
-
-- **Robik**, the 48K clone from Cherkasy: its V03 ROM with Cyrillic, its 11 extra keys and
-  a keymap for them, its own frame and screen-write wait. Options > Machine, Board: shadow
-  RAM under the ROM, BRIGHT as the factory board or two levels, and the thin lines at cell
-  edges most boards show. Memory 128 KB is a board its owners upgraded: the Pentagon 128's
-  paging and ROMs, its menu at start. A PSG and the Kempston mouse can be fitted.
-  *(timings measured by Mikhail Sudakov and AlexZor)*
-
-- **Robik** and **Robik (Full-Size)** in the Virtual Keyboard: the Robik's
-  keyboard with its logo and power light, Robik shown on the Robik. Its extra keys
-  are the Robik's own, its cursor block is the Kempston joystick, its two RES keys reset the
-  machine together.
-
-- **The mouse pointer hides itself** after 2 seconds still over the picture, in a window and
-  in fullscreen; a move brings it back. View > Auto-Hide Pointer turns it off.
-
-- **Debugger sessions**: Save session and Load session (`.xdbg`) keep the labels, the data
-  marks, the comments and the breakpoints together, and the machine and its tape and disks
-  as Options > Debugger says. A session is a text file, one line a thing: it can be edited,
-  joined with others and read by Load labels too. Old memory maps (`.xmap`) still load.
-
-- **Data statements in the Debugger**: a `DB`, `DW` or text row ends where its statement
-  does, as in an assembler's source, and a labels file can give each statement's length
-  (`db :9000 7*4` is four `DB` of 7); statements of one byte share a row. The ROMs' tables are cut as Richard Dymond's and Paul
-  Farrow's disassemblies have them.
-
-- **Load labels reads SjASMPlus's SLD**, with DeZog's `WPMEM`, `ASSERTION` and `LOGPOINT`
-  comments as breakpoints, **SkoolKit control files** and **ZX Spin symbol files**. A labels
-  file can hold data marks, comments and breakpoints as well; the format is in
-  `docs/debugger-format.md`.
-
-- **Comments of several lines** in the Debugger: `\n` where a line ends.
-
-- **60 FPS video**: Options > Video, Recording. **60 FPS** and **50/60 FPS** join Real FPS
-  and 50 FPS; 50/60 records a Next in its 60 Hz modes at 60 and every other machine at 50,
-  and is the default in new settings.
-
-- **esxDOS 0.9.0** for the divMMC: in Options > Machine, divMMC, Firmware and in New esxDOS
-  Folder, and in the EEPROM of a new configuration. An existing EEPROM keeps its esxDOS.
-  Bundled with the permission of Papaya Dezign.
-
-- **Always on Top**: View > Always on Top keeps the main window over other programs'
-  windows; the program's own still open over it. Off in fullscreen, remembered.
-  *(reported by Volutar)*
-
-- **SMUC 2.x**: Options > Machine, Hard disk row. The home-made SMUC boards, whose ports
-  answer outside TR-DOS too, as Z-Player and Demeter expect; ProfROM calls it version 2.0.
-  The original SMUC still answers only in TR-DOS.
-
-- **Z-Controller SD card** on the Pentagons and the Scorpions: Options > Machine, SD card row.
-  The Scorpion's ProfROM 4.xx.38 and later finds the card and reads it in its navigator,
-  FATALL copies files to and from it.
-
-- **Board filter and stereo**: Options > Sound, Stereo and Filters; the filter, Low cut and
-  High cut also under the Mute button's arrow and in Sound of the right-click menu. Every
-  machine can sound through
-  its own board (By machine): the 48K's ULA and small speaker, a TV on the aerial input or
-  the +2A/+3's own mixer (both with the AY too), the ZX Evolution's filter, the Scorpion's
-  and the ATM's coupling capacitors. Or one of them, a piezo sounder or a 5 kHz low-pass for
-  PWM beeper music is picked for all, the ZX Next too, and takes all of the sound. No filter
-  by default. The filter follows Slow Motion and Fast Forward, so a tone it cuts stays cut as it
-  drops in pitch. Beside it, PSG stereo sets the voices' order for every machine (the Next
-  keeps its own), and one Separation serves the PSG, the General Sound and the Next. A
-  machine can have its own filter and stereo on the Machine page and in its PSG sheet
-  (Global setting or a value, the board's own marked Machine spec: that filter takes what
-  the board filtered, any other all of the sound), and the Sound page marks a list some
-  machines override, with how many: a click puts them all back on it. A filter picked in
-  the menus is for every machine, the running one too: its own goes.
-  The page's Enabled is now Emulate sound, over its groups, which grey while it is off.
-
-- **Integer Scale**: View > Integer Scale and Options > Video. In fullscreen and in a maximized
-  or resized window the picture keeps a whole number of pixels per dot, the largest that fits,
-  and the side fill takes the room around it.
-
-- **Letterbox side fill**: View > Side Fill and Options > Video. The screen itself, blown up
-  to cover the whole room and blurred, behind the picture; by the picture its edges are
-  carried out into it, so there is no hard edge. Best with no border.
+- **The mouse**:
+  - The pointer hides itself after 2 seconds still over the picture, in a window and in
+    fullscreen; View > Auto-Hide Pointer turns it off.
+  - A double click on the picture toggles fullscreen, and Options > Hotkeys has a Mouse column
+    where the clicks and the wheel (middle click, Alt+wheel) can be set. *(requested by
+    Volutar)*
 
 - **Screen files open**: a `.scr` (6912 or 6144 bytes, or 6976 with a ULA+ palette) or a Hobeta
-  screen, by File > Open, a drop, Recent, Favorites, an archive or the command line, is shown over
-  the paused machine on any machine, with its border and FLASH, until a key or a click. The
-  machine goes on as it was.
+  screen, opened any way a file opens, is shown over the paused machine with its border and
+  FLASH until a key or a click; the machine goes on as it was.
 
-- **A double click on the picture toggles fullscreen**; Options > Hotkeys has a Mouse column
-  for clicks and the wheel. *(requested by Volutar)*
+- **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module:
+  Options > Machine, ZiFi: ESP-01 (emulated), not connected at first, on the computer's network;
+  the ZiFi client and ESP probe 2 run on it. A snapshot keeps it.
+
+- **Disks and cards** in Options > Machine:
+  - **SMUC 2.x**: the home-made boards whose ports answer outside TR-DOS too, as Z-Player and
+    Demeter expect.
+  - **Z-Controller SD card** on the Pentagons and the Scorpions: ProfROM 4.xx.38 and later reads
+    it in its navigator, FATALL copies files to and from it.
+  - **esxDOS 0.9.0** for the divMMC, in the EEPROM of a new configuration; an existing EEPROM
+    keeps its esxDOS, and 0.9.0 is in divMMC, Firmware and New esxDOS Folder. Bundled with the
+    permission of Papaya Dezign.
+
+- **Always on Top** (View): the main window stays over other programs' windows; off in
+  fullscreen. *(reported by Volutar)*
+
+- **60 FPS video**: Options > Video, Recording. 50/60 FPS, the new default, records a Next in
+  its 60 Hz modes at 60 and every other machine at 50.
+
+- **Debugger sessions and labels files**:
+  - Save session and Load session (`.xdbg`) keep the labels, data marks, comments and
+    breakpoints together, and the machine with its tape and disks as Options > Debugger says. A
+    session is a text file, one line a thing; old memory maps (`.xmap`) still load.
+  - Load labels reads SjASMPlus's SLD, with DeZog's `WPMEM`, `ASSERTION` and `LOGPOINT` as
+    breakpoints, SkoolKit control files and ZX Spin symbol files. The format is in
+    `docs/debugger-format.md`.
+  - A `DB`, `DW` or text row ends where its statement does, as in an assembler's source, and a
+    labels file can give each statement's length (`db :9000 7*4`); the ROMs' tables are cut as
+    Richard Dymond's and Paul Farrow's disassemblies have them.
+  - Comments of several lines: `\n` where a line ends.
 
 ### Changed
 
-- **Plainer wording**: tooltips, notes in Options and messages say in plain words what a
-  setting or a message is about, and take no more room than before. Renamed: Options >
-  Application, Last machine used; the input overlay's sources Auto: replay or your keys and
-  What you press; the Cheats window's POKE button.
+- **The ZX Spectrum Next runs faster**: games and demos 3-37% and a few percent more since, the
+  DMA-driven ones and those that play sampled sound through the copper the most (BattleTanks
+  about half as fast again); the heaviest DMA demos keep full speed on a Steam Deck. The Linux
+  and macOS builds are now profile-guided, as the Windows ones are. *(thanks to nodeus for the
+  report and the measurements)*
 
-- **The side fill under a Display look is as bright as the picture**: Stretched Edges is
-  drawn by the look itself at any Blur, so its scanlines and mask run on past the picture
-  with no seam; Mirror and Letterbox take the picture as it is shown. With round corners
-  the fill shows past them, not black. *(reported by Volutar)*
+- **A ZX Spectrum Next program starts whatever card is in the slot**: a `.nex` or `.snx` runs on
+  a card of its own, System/Next and the program's folder; what it saves goes into its folder.
+  Eject puts your card back.
 
-- **Starts faster**: the first frame comes about 0.1 s sooner, and a folder opened as a hard
-  disk or a divMMC card is read only on a machine that has that drive - with one, the
-  ZX Spectrum Next starts about 0.3 s sooner.
+- **Lighter on the computer**:
+  - Starts faster: on Windows the window is up about half a second sooner, and a folder opened
+    as a hard disk or a card is read only on a machine that has that drive. A compiled shader is
+    kept between runs, and one that has to be compiled is built beside the picture.
+  - Less CPU at normal speed while the machine is silent and no gamepad is connected: a 48K at
+    its prompt takes about a quarter less.
+  - The virtual keyboard draws faster.
 
-- **Shaders start without a wait**: a compiled shader is kept between runs, and one that has
-  to be compiled is built beside the picture. A shader that does not compile stays chosen:
-  the button Error: check the log beside the Display list of Options > Video has the first
-  error and its line in its tip, a click opens all of them. No message on the picture when
-  a shader is picked.
+- **Plainer wording**: tooltips, notes in Options and messages say in plain words what a setting
+  or a message is about, and take no more room than before. The user manual is rewritten the
+  same way, and its Russian, Ukrainian and Spanish translations are made anew. Renamed:
+  Options > Application, Last machine used; the input overlay's sources Auto: replay or your
+  keys and What you press; the Cheats window's POKE button.
 
-- **A shader file can hold several passes**, with parameters, textures, earlier frames and
-  its own last output, under the names RetroArch's slang shaders use:
-  `config/shaders/README.md`. For shader authors; the format may still change.
-
-- **A ZX Spectrum Next program starts whatever card is in the slot**: a `.nex` or `.snx`
-  runs on a card of its own, System/Next and the program's folder, with an image card, a
-  folder or none. What it saves goes into its folder. Eject puts your card back.
-
-- **Options > Appearance shows and hides the bars**: Menu bar, Toolbar, Status bar, Always
-  on top and Auto-hide pointer, as in the View menu - for a menu bar that is hidden. The
-  indicators have a window of their own there: Configure indicators.
-
-- **The Debugger's breakpoint list is saved as `brk` lines** (`brk :8000 exec if "A==#FF"`);
-  lists saved before, and Unreal Speccy's `bpx.ini`, still load. The ROM lists moved to
-  `config/rom-labels`.
-
-- **The virtual keyboard's title names its skin**: "Virtual Keyboard - Next (White)", as the
-  Skin menu has it.
-
-- **The status bar's joystick and mouse tips say what they are doing**: whether the program
-  reads them, which players play the joystick, and whether the PC mouse is grabbed.
-
-- **ZXM-Phoenix is the real board now**, revision 08.1, from its schematics and firmware:
-  its own frame of 69 888 ticks and a border that changes every eight pixels, so demos
-  written for it draw their border pictures right; the ROM of revision 07 with Fatall 0.25
-  and TR-DOS 6.11Q; NemoIDE, SD card, clock, TurboSound; a turbo that drops to 3.5 MHz in
-  TR-DOS by itself; 128, 1024 or 2048 KB. BIOS 5.03 is still there as `phoenix.rom`.
-
-- **The ZX Spectrum Next runs faster on weak computers**: the heaviest parts of DMA-driven
-  demos such as Forever 35 run about half as fast again, and on a Steam Deck keep full speed.
-  On top of that Next games and demos run 3-37% faster, the DMA-driven ones the most.
-  Programs that play sampled sound through the copper gain more still: BattleTanks a third.
-  Since then another 3-8%, BattleTanks 12%: the border costs less to draw.
-  The Linux and macOS builds are now profile-guided, as the Windows ones are. *(thanks to
-  nodeus for the report and the measurements)*
-
-- **ROM labels of the 128K and +2**: the +2 editor ROM has nearly every name of the 128K's
-  (1070, was 757), the address tables of both show as `DW` with names, and the 128K's keypad
-  and TV tuner code is named as in the disassembly. *(thanks to Paul Farrow for his Spectrum
-  128 ROM disassemblies)*
+- **ZXM-Phoenix is the real board now**, revision 08.1, from its schematics and firmware: its
+  own frame and a border that changes every eight pixels, so demos written for it draw their
+  border pictures right; NemoIDE, SD card, clock, TurboSound, 128, 1024 or 2048 KB, and a turbo
+  that drops to 3.5 MHz in TR-DOS by itself. BIOS 5.03 is still there as `phoenix.rom`.
 
 - **The Scorpion ZS 256 Turbo+ comes with ProfROM 4.44** (LW's, the SMUC build), with its
   navigator, FAT32 and SD card support. ProfROM 4.01 stays in the ROM folder.
 
-- **Starts faster on Windows**: the window is up about half a second sooner.
+- **For shader authors**: a shader file can hold several passes, with parameters, textures and
+  earlier frames, under the names slang shaders use (`config/shaders/README.md`); the format may
+  still change. A shader that does not compile stays chosen, and the Error: check the log button
+  beside the Display list shows its errors.
 
-- **Less CPU used at normal speed** while the machine is silent and no gamepad is connected:
-  a 48K at its prompt takes about a quarter less.
+- **Smaller changes**:
+  - Options > Appearance shows and hides the menu bar, toolbar and status bar, Always on top and
+    Auto-hide pointer; Configure indicators has a window of its own there.
+  - Options opens where it was closed, in this run and the next. *(requested by Volutar)*
+  - Next and Previous Tape or Disk replace Next and Previous Side in the Media menu, naming what
+    the key turns over, grayed with no other side. *(reported by Volutar)*
+  - Slow Motion and Fast Forward keep the overclock. *(reported by Volutar)*
+  - The virtual keyboard's title names its skin, and the status bar's joystick and mouse tips
+    say what they are doing.
 
-- **The virtual keyboard draws faster**: the 128K and Klava skins in a quarter to a third less
-  time, the Robik ones several times faster than they first did.
-
-- **Slow Motion and Fast Forward keep the overclock**, and moving the overclock no longer
-  ends them. *(reported by Volutar)*
-
-- **The shader's name on the picture** when one is picked from View > Shaders or read again
-  by Reload Shader, in place of "shader compiled"; nothing at start. *(reported by Volutar)*
-
-- **Next Side and Previous Side are Next and Previous Tape or Disk**, apart in the Media menu:
-  the menu names the tape or the disk the key turns over, and grays them when it has no other
-  side. *(reported by Volutar)*
-
-- **The Debugger's DUMP and FDD show the cursor in the text column too**, on the same byte
-  as in the hex. Typing in the DUMP's text column writes the bytes as text, in the code page
-  picked. *(reported by Liniya)*
-- **Options opens where it was closed**, in this run and the next; the first time over the
-  main window. *(requested by Volutar)*
+- **The Debugger**:
+  - The DUMP and FDD panels show the cursor in the text column too, and typing there writes text
+    in the code page picked. *(reported by Liniya)*
+  - ROM labels of the 128K and +2: the +2 editor ROM has nearly every name of the 128K's, the
+    address tables show as `DW` with names, and the keypad and TV tuner code is named. *(thanks
+    to Paul Farrow for his Spectrum 128 ROM disassemblies)*
+  - The breakpoint list is saved as `brk` lines (`brk :8000 exec if "A==#FF"`); lists saved
+    before, and a `bpx.ini` of `x0=`, `r0=` and `w0=` lines, still load. The ROM lists moved to
+    `config/rom-labels`.
+  - Show Labels off takes the names out of the instructions too. *(reported by Volutar)*
 
 ### Removed
 
-- **`-p` and `--profile` on the command line**, the old name of `-m`. `-m` still takes the
-  name a profile went by.
+- **`-p` and `--profile` on the command line**, the old name of `-m`. `-m` still takes the name
+  a profile went by.
 
 ### Fixed
 
 - **Windows come back on a screen**: one closed on a monitor that is no longer there opens on
-  the main screen (the Debugger, its windows and the keyboard over the main window), and one
-  closed on a monitor left of or above the main one opens there again. The Debugger moved by
-  hand no longer opens a title bar lower. *(reported by Serdjuk)*
+  the main screen, and one closed on a monitor left of or above the main one opens there again,
+  and the Debugger moved by hand no longer opens a title bar lower. *(reported by Serdjuk)*
 
-- **A quick save comes back under its own game**: with another program's finished tape still in
-  the deck, loading the save no longer puts that tape in the title or sends the next quick saves
-  to it. The same for Undo, Resume Last Session and a snapshot opened from a file.
-  *(reported by Volutar)*
+- **A quick save comes back under its own game**: another program's finished tape left in the
+  deck no longer takes over the title and the next quick saves. *(reported by Volutar)*
 
-- **ULA+ switched off brings the plain colors back**: a program that turns the ULA+ mode off no
-  longer draws in its palette's colors.
+- **Disks**:
+  - Protected FDI and TD0 images load: ANAMORIG and Gallows start. *(reported by Alexey
+    Boldyrev)*
+  - A disk write the program sends no data for leaves the disk as it was, as on a real Beta disk
+    interface. *(reported by Alexey Boldyrev)*
+  - TR-DOS disks of up to 1 MB (128 cylinders) open, read, write and save whole. *(reported by
+    Alexey Boldyrev)*
+  - The Satisfaction demo loads every part. *(reported by Faster)*
+  - Short names on a folder card or disk end in `~1` when 8.3 cannot hold the long name, as
+    Windows makes them.
 
-- **A Hobeta screenshot loads back** to the screen: it starts at #4000 and its header is
-  right.
+- **Hard Reset clears the memory on every machine**, as it says it does, and a switch to another
+  machine no longer shows the old one's screen. The magic button on the Scorpion, the Pentagon
+  and the other clones works every time from 128 BASIC, and ProfROM 4.44's shadow monitor opens
+  on it.
 
-- **Linux: the zx-rf-artifact shader** works with Mesa drivers, and the aperture grille and
-  shadow mask shaders with OpenGL ES.
+- **Pentagon border and multicolor effects on the ZX Evolution**: the border meets the paper
+  where it does on a real Evo, and Across the Edge and RAGE show their pictures whole on TSConf.
+  *(thanks to Wally for checking on a real ZX Evolution)*
 
-- **The virtual keyboard fills its window** at every size: at some widths a dark line ran
-  down its right edge.
+- **Hard disks**: Demeter finds the drive, and a write to a NemoIDE or a SMUC no longer changes
+  the Pentagon's border, nor a NemoIDE's the memory paging.
+
+- **The file dialog** on Windows shows every local drive at once, even with a network drive that
+  does not answer; it keeps its size and the width of its places list between runs *(reported by
+  Liniya)*; and its name hints are back in the legacy builds *(reported by Volutar)*.
+
+- **Video recording** keeps the machine's frame rate and pitch with VSync on, and stays in step
+  when a Next switches 50/60 Hz.
+
+- **A grabbed mouse stays in the window**: fast moves no longer let the pointer slip out.
+  *(reported by Alexey Boldyrev)*
+
+- **OTLA turbo tapes load with Auto play** again (River Raid+, Crazy Cars II+).
 
 - **macOS: the right Shift, Control and Option** are keys of their own, so the 48K and Robik
-  keymaps have Symbol Shift there, and both Shifts held together give extended mode.
+  keymaps have Symbol Shift there, and both Shifts together give extended mode.
 
-- **macOS: the Robik's C and L keys** are on a MacBook's keyboard too, where they sit on its
-  case: C is the right Command tapped alone, L the right Option. A keymap file can keep keys
-  for one system under `[macOS]`, `[Windows]` or `[Linux]`.
-  *(reported by Pavel Druzhinin and Mikhail Sudakov)*
-
-- **OTLA turbo tapes load with Auto play** again (River Raid+, Crazy Cars II+): the tape no
-  longer stays stopped after the BASIC part.
-
-- **The file dialog shows every local drive at once** on Windows. A mapped network drive that
-  does not answer no longer hides them for half a minute, and a flash drive plugged in with the
-  dialog open shows within a second.
-
-- **The file dialog keeps its size**, and the width of the places list on the left if you
-  drag it, between runs. A very long name there no longer widens the list over the files:
-  it takes at most a third of the dialog and the name is cut. *(reported by Liniya)*
-
-- **Short names on a folder card or disk end in `~1`** when 8.3 cannot hold the long name as
-  it is, as Windows makes them: a DOS without long names lists `A_NAME~1.TAP`, not a cut name that
-  looks like the file's real one.
-
-- **A Next switching 50/60 Hz while a video records** stays in step: the sound no longer
-  drifts away from the picture, and keeps its pitch.
-
-- **VSync no longer changes a video recording**: a machine pulled up to the screen's rate is
-  recorded at its own frame rate and pitch, and Keep pitch works with VSync on too.
-
-- **Protected FDI and TD0 disk images** load: a track with extra sector headers or one sector
-  too many is no longer left blank, and the sectors the image marks as having no data, a CRC
-  error or deleted data read that way. ANAMORIG and Gallows now start. *(reported by Alexey
-  Boldyrev)*
-
-- **A disk write the program sends no data for leaves the disk as it was**, as on a real
-  Beta disk interface, instead of spoiling the sectors it named. Some boot menus then showed
-  an empty file list, and ANAMORIG's programs stopped with a disk error. *(reported by Alexey
-  Boldyrev)*
-
-- **Hard Reset clears the memory on every machine**, as it says it does: the RAM, the General
-  Sound card and the palettes come up as at power-on. A Scorpion service monitor stuck in a
-  loop starts afresh. A switch to another machine no longer shows the old one's screen.
-
-- **The magic button on the Scorpion, the Pentagon and the other clones** now works every
-  time from 128 BASIC: the NMI key is held as long as it is pressed, as the real button is,
-  instead of for a moment that the program often spent in ROM.
-
-- **Pentagon border and multicolour effects on the ZX Evolution**, BaseConf and TSConf: the
-  border meets the paper where it does on a real Evo. On TSConf that is where it does on the
-  Pentagon, and Across the Edge and RAGE show their pictures whole there. *(thanks to Wally
-  for checking on a real ZX Evolution)*
-
-- **The picture of File > Resume Last Session is part of the item**: the pointer can go onto
-  it without the menu closing, and a click on it resumes. *(reported by Volutar)*
-
-- **No "shader compiled" note when the window changes size** and the shader goes off at x1
-  or comes back.
-
-- **File > Reload after a quick load** opens the game the title names, where it said
-  "nothing to reload". *(reported by Volutar)*
-
-- **Debugger: Show Labels off takes the names out of the instructions too**, not only the
-  label rows. *(reported by Volutar)*
-
-- **A palette or Grayscale changed while paused shows at once**, not only after resuming.
+- **Windows**: the picture no longer freezes for up to half a second when a device is plugged in
+  or removed, and menus appear whole. Checked items on Windows 10 show the tick alone.
   *(reported by Volutar)*
 
-- **The arrows of a keyboard player no longer move around the Gamepads window** while you
-  try them. *(reported by Volutar)*
+- **The ZX Spectrum Next** no longer slows to a crawl when a program sends to the Wi-Fi module
+  faster than it listens, and a .pok poke into a page lands in that page.
 
-- **The wheel over a list in Options > File types scrolls the table** instead of changing the
-  list under the pointer. *(reported by Volutar)*
-
-- **A tape being recorded is asked about at exit**, as on eject or when another tape is
-  opened: the part recorded so far was lost without a question.
-
-- **Import and Reset to defaults in Options take the Recent list too**: the old one was kept.
-
-- **Options windows such as ROM open at their full width the first time** too, not narrower.
-
-- **Shaders are listed without .txt** in View > Shaders and Options > Video, as palettes are.
-
-- **The hard disk's Properties** show the image's full path as a tip again.
-
-- **Cheats on the ZX Spectrum Next**: a .pok poke into a page lands in that page; it went
-  into the ROM area and did nothing.
-
-- **An SZX of a Profi, a Phoenix or a Scorpion ZS 256 Turbo+ in turbo** goes on exactly as
-  it was taken; it could load a few ticks off.
-
-- **A playing RZX is left alone by the cheats**: opening another cheat file or clearing the
-  list wrote bytes into its machine.
-
-- **Demeter finds the hard disk**: the drive gives its whole name and answers its self-test
-  as a real one does.
-
-- **A write to a NemoIDE or a SMUC stays with the card**: on the Pentagon it also changed
-  the border, and a NemoIDE's could page memory. The +2A and +3 keep the old way: their
-  edge connector has no line for a card to take the bus.
-
-- **The Satisfaction demo loads every part**: after the first part its loader no longer
-  hangs on a disk read. *(reported by Faster)*
-
-- **The picture no longer freezes on Windows when a device is plugged in or removed**: it
-  could stand still for up to half a second, several times in a row.
-
-- **A grabbed mouse stays in the window**: fast moves no longer let the pointer slip out of
-  it, onto the desktop or another monitor. *(reported by Alexey Boldyrev)*
-
-- **The ZX Spectrum Next no longer slows to a crawl** when a program sends to the Wi-Fi
-  module much faster than the module listens.
-
-- **TR-DOS disks of up to 1 MB** (128 cylinders) open, and TR-DOS reads and writes every
-  cylinder; they were refused past 127, and nothing past cylinder 86 could be read. They save
-  whole as TRD, SCL and UDI. *(reported by Alexey Boldyrev)*
-
-- **Checked menu items on Windows 10** show the tick or the dot alone, without the blue square
-  behind it, as on Windows 11. *(reported by Volutar)*
-
-- **Menus on Windows** appear whole: moving quickly from menu to menu no longer shows a
-  menu's shadow and outline a frame or two before the menu itself.
-
-- **The file dialog's name hints** are back in the legacy Windows builds: typing the start of
-  a name lists the matching files again. *(reported by Volutar)*
-
-- **ProfROM 4.44's shadow monitor opens on the NMI button** instead of starting over and over
-  with fast tape loading on.
+- **Snapshots and replays**: an SZX of a Profi, a Phoenix or a Scorpion ZS 256 Turbo+ in turbo
+  goes on exactly as taken, and a playing RZX is left alone by the cheats.
 
 - **Frame skip is no longer offered on a fast computer** after a snapshot's notice was left
-  open: the time the notice held the machine counted as the computer falling behind.
-  *(reported by Volutar)*
+  open. *(reported by Volutar)*
+
+- **Smaller fixes**:
+  - The picture of File > Resume Last Session can be clicked without the menu closing,
+    File > Reload after a quick load opens the game the title names, and a palette changed while
+    paused shows at once. *(reported by Volutar)*
+  - The arrows of a keyboard player no longer move around the Gamepads window, and the wheel
+    over a list in Options > File types scrolls the table. *(reported by Volutar)*
+  - A tape being recorded is asked about at exit; Import and Reset to defaults in Options take
+    the Recent list too; Options windows open at full width the first time; the hard disk's
+    Properties show the image's path as a tip again.
+  - A program that turns ULA+ off gets the plain colors back, a Hobeta screenshot loads back,
+    and the virtual keyboard fills its window at every size.
+  - Linux: the legacy zx-rf-artifact shader works with Mesa drivers, the aperture grille and
+    shadow mask ones with OpenGL ES.
 
 ## 2026.10.1 - 2026-11-13
 
