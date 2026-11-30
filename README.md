@@ -50,7 +50,9 @@ On top of upstream build `20260807`:
   photographed on real machines, and frames are handed over at the machine's real rate rather
   than on a 20 ms timer.
 - **The ZX Spectrum Next** from its FPGA core: NextZXOS on a card of its own, Wi-Fi
-  included. And divMMC with esxDOS on the 48K to the +3 and the Pentagons.
+  included, and a program from your computer starts on a card of its own too. And divMMC
+  with esxDOS on the 48K to the +3 and the Pentagons, the Z-Controller's SD card on the
+  Pentagons and Scorpions.
 - **Input lag** measured with a photosensor and kept low, and run ahead for less still.
 - **Ready to use.** Every machine is built in, ROMs and all, so it runs straight out of the
   archive, and what you change is kept for that machine. macOS builds included. A newer
@@ -79,20 +81,23 @@ On top of upstream build `20260807`:
 - **A debugger worth using.** Movable panels, conditional breakpoints that can log, a listing
   that reads like one, with the ROMs and system variables named and labels offered as you
   type, a memory heat map, register layouts to choose from, ZX Evo and Next panels, a screen
-  and a sound chip panel that detach into windows of their own, and debugging from VS Code
-  with DeZog.
+  and a sound chip panel that detach into windows of their own, sessions kept as text,
+  SjASMPlus and SkoolKit labels read, and debugging from VS Code with DeZog.
 - **Sound.** Made on a CPU core of its own; the FM half of TurboSound runs on ymfm, the
-  General Sound comes as the original card or the NeoGS, latency looks after itself, and the
-  mix can be filtered.
+  General Sound comes as the original card or the NeoGS, latency looks after itself, and
+  each machine can sound through its own board - a 48K's small speaker, a TV, a +3's mixer.
 - **Snapshots.** SZX by default, on every machine, the Next included, coming back exactly
   where it was saved, with the tape and disks inside if you like; `.z80` and `.sna` as well.
   Quick saves are kept for each game, twenty deep, and Resume Last Session picks up where
   you left off.
-- **Looks.** Eight interface styles, six border sizes, a window that maximizes and resizes
-  with the picture fitted and the sides filled from its edges, VSync for even motion, and an
-  optional antiflicker that leaves moving pictures alone.
+- **Looks.** CRT looks from a home TV to a Sony PVM, through composite or RF if you like,
+  with knobs to set them and a monitor's cabinet round the picture. Eight interface styles,
+  six border sizes, integer scaling, a window that maximizes and resizes with the sides
+  filled from the picture's edges, VSync for even motion, and an optional antiflicker that
+  leaves moving pictures alone.
 - **Machines built from their own sources.** ZX Evo, BaseConf and TSConf alike, follows its
-  FPGA sources; Scorpion ZS 256 and Profi, two boards each, follow their schematics.
+  FPGA sources, ZiFi's Wi-Fi too; Scorpion ZS 256 and Profi, two boards each, and the
+  ZXM-Phoenix follow their schematics. The Robik is there with its own keyboard.
 - **Fixes.** Tape loading, disks with loaders of their own, sound that does not click.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list.
@@ -208,9 +213,9 @@ the version in brackets in the window title - `Xpeccy+ (2026.11-dev+20261112)`, 
 ## Bundled ROMs
 
 Releases ship with `config/`, so the emulator works right after unpacking. Machines, screen
-layouts, palettes, shaders, styles and keymaps are built into the binary; `config/` carries
-the ROM images (`config/roms/`), and a file of the same name dropped in there replaces a
-built-in one, and the files below.
+layouts, palettes, shaders, bezels, styles and keymaps are built into the binary; `config/`
+carries the ROM images (`config/roms/`), and a file of the same name dropped in there
+replaces a built-in one, and the files below.
 
 The images are firmware of the emulated machines and are **not** covered by the MIT license
 of this project - they stay under the terms of their own copyright holders. Details:
