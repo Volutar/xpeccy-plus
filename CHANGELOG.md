@@ -18,9 +18,10 @@ before that point is upstream's history and is not repeated here.
     the tube's own or a set number of screen pixels. A new installation starts with Sony PVM.
     *(beam divergence and Tridot's settings by Volutar)*
   - **Composite, RF and SECAM input**: a PAL picture as a set decodes it - fine patterns take on
-    color, standing with a 128K's carrier and crawling with a 48K's, and Chromatrons Attack
-    shows its picture. Phase (P1 - P8) and Field order are what a 128K picks at power-on.
-    *(fitted to NEO SPECTRUMAN's photos of a +2)*
+    color, standing with a 128K's carrier and crawling with a 48K's (a setting, the same for any
+    machine), and Chromatrons Attack shows its picture. Under Input in a look's settings; every
+    look but Home TV (composite) starts on RGB. Phase (P1 - P8) and Field order are what a 128K
+    picks at power-on. *(fitted to NEO SPECTRUMAN's photos of a +2)*
   - **Scanlines**, beside None: plain lines with a hard or a soft dot, a line of the picture at
     any window size.
   - **A sheet of knobs** for a look with settings - the gear beside the list, or View > Display
@@ -54,21 +55,22 @@ before that point is upstream's history and is not repeated here.
 - **The picture and the room around it**:
   - **Integer Scale** (View and Options > Video): in fullscreen and in a maximized or resized
     window the picture keeps a whole number of pixels per dot, the largest that fits.
-  - **Letterbox side fill**: the screen itself, blown up and blurred, behind the picture, its
-    edges carried out into it.
+  - **Letterbox side fill** (View > Side Fill): the screen itself, blown up and blurred, behind
+    the picture, its edges carried out into it.
   - **Sharp Stretched Edges** (Side fill settings, Blur at Off): the picture's edge dots run on
     to the window's edges as they are; with Border + Stretched Edges a loading border fills the
     whole screen.
-  - Under a Display look the side fill is as bright as the picture, its scanlines and mask run
-    on past it with no seam, and it shows past round corners. *(reported by Volutar)*
+  - Under a Display look the side fill is as bright as the picture, Stretched Edges carries its
+    scanlines and mask on with no seam, and the fill shows past round corners. *(reported by
+    Volutar)*
 
-- **Sound through the machine's own board**: Options > Sound, Stereo and Filters, also under the
-  Mute button's arrow and in the right-click menu. By machine, each sounds as its board does -
-  the 48K's ULA and small speaker, a TV on the aerial input, the +2A/+3's mixer, the ZX
-  Evolution's filter, the Scorpion's and the ATM's coupling capacitors; or one filter for all, a
-  piezo sounder or a 5 kHz low-pass for PWM beeper music among them. No filter by default. PSG
-  stereo and one Separation serve every machine, and a machine can keep its own on the Machine
-  page. Enabled is now Emulate sound.
+- **Sound through the machine's own board**: Options > Sound, Stereo and Filters; the filter,
+  Low cut and High cut also under the Mute button's arrow and in the right-click menu. By
+  machine, each sounds as its board does - the 48K's ULA and small speaker, a TV on the aerial
+  input, the +2A/+3's mixer, the ZX Evolution's filter, the Scorpion's and the ATM's coupling
+  capacitors; or one filter for all, a piezo sounder or a 5 kHz low-pass for PWM beeper music
+  among them. No filter by default. PSG stereo and one Separation serve every machine, and a
+  machine can keep its own stereo and filter on the Machine page. Enabled is now Emulate sound.
 
 - **Keymap By machine**, the default (Input > Keymap, Options > Input): the Robik takes the
   Robik's keymap, the ZX Spectrum 48K the 48K one, every other machine ZX Spectrum 128K. A
@@ -77,24 +79,26 @@ before that point is upstream's history and is not repeated here.
 - **The mouse**:
   - The pointer hides itself after 2 seconds still over the picture, in a window and in
     fullscreen; View > Auto-Hide Pointer turns it off.
-  - A double click on the picture toggles fullscreen, a middle click grabs the mouse and
-    Alt+wheel sets the volume: Options > Hotkeys has a Mouse column for clicks and the wheel.
-    *(requested by Volutar)*
+  - A double click on the picture toggles fullscreen, and Options > Hotkeys has a Mouse column
+    where the clicks and the wheel (middle click, Alt+wheel) can be set. *(requested by
+    Volutar)*
 
 - **Screen files open**: a `.scr` (6912 or 6144 bytes, or 6976 with a ULA+ palette) or a Hobeta
   screen, opened any way a file opens, is shown over the paused machine with its border and
   FLASH until a key or a click; the machine goes on as it was.
 
-- **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module (Options
-  > Machine), on the computer's network; the ZiFi client and ESP probe 2 run on it.
+- **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module: Options
+  > Machine, ZiFi: ESP-01 (emulated), not connected at first, on the computer's network; the
+  ZiFi client and ESP probe 2 run on it.
 
-- **Hardware for the clones** in Options > Machine:
+- **Disks and cards** in Options > Machine:
   - **SMUC 2.x**: the home-made boards whose ports answer outside TR-DOS too, as Z-Player and
     Demeter expect.
   - **Z-Controller SD card** on the Pentagons and the Scorpions: ProfROM 4.xx.38 and later reads
     it in its navigator, FATALL copies files to and from it.
   - **esxDOS 0.9.0** for the divMMC, in the EEPROM of a new configuration; an existing EEPROM
-    keeps its esxDOS. Bundled with the permission of Papaya Dezign.
+    keeps its esxDOS, and 0.9.0 is in divMMC, Firmware and New esxDOS Folder. Bundled with the
+    permission of Papaya Dezign.
 
 - **Always on Top** (View): the main window stays over other programs' windows. *(reported by
   Volutar)*
@@ -115,10 +119,11 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
-- **The ZX Spectrum Next runs faster**: games and demos by up to nearly half, the DMA-driven
-  ones and those that play sampled sound through the copper the most; the heaviest DMA demos
-  keep full speed on a Steam Deck. The Linux and macOS builds are now profile-guided, as the
-  Windows ones are. *(thanks to nodeus for the report and the measurements)*
+- **The ZX Spectrum Next runs faster**: games and demos 3-37% and a few percent more since, the
+  DMA-driven ones and those that play sampled sound through the copper the most (BattleTanks
+  about half as fast again); the heaviest DMA demos keep full speed on a Steam Deck. The Linux
+  and macOS builds are now profile-guided, as the Windows ones are. *(thanks to nodeus for the
+  report and the measurements)*
 
 - **A ZX Spectrum Next program starts whatever card is in the slot**: a `.nex` or `.snx` runs on
   a card of its own, System/Next and the program's folder; what it saves goes into its folder.
@@ -139,8 +144,8 @@ before that point is upstream's history and is not repeated here.
 
 - **ZXM-Phoenix is the real board now**, revision 08.1, from its schematics and firmware: its
   own frame and a border that changes every eight pixels, so demos written for it draw their
-  border pictures right; NemoIDE, SD card, clock, TurboSound, 128 to 2048 KB, and a turbo that
-  drops to 3.5 MHz in TR-DOS by itself. BIOS 5.03 is still there as `phoenix.rom`.
+  border pictures right; NemoIDE, SD card, clock, TurboSound, 128, 1024 or 2048 KB, and a turbo
+  that drops to 3.5 MHz in TR-DOS by itself. BIOS 5.03 is still there as `phoenix.rom`.
 
 - **The Scorpion ZS 256 Turbo+ comes with ProfROM 4.44** (LW's, the SMUC build), with its
   navigator, FAT32 and SD card support. ProfROM 4.01 stays in the ROM folder.
@@ -198,14 +203,15 @@ before that point is upstream's history and is not repeated here.
 
 - **Hard Reset clears the memory on every machine**, as it says it does, and a switch to another
   machine no longer shows the old one's screen. The magic button on the Scorpion, the Pentagon
-  and the other clones works every time from 128 BASIC.
+  and the other clones works every time from 128 BASIC, and ProfROM 4.44's shadow monitor opens
+  on it.
 
 - **Pentagon border and multicolour effects on the ZX Evolution**: the border meets the paper
   where it does on a real Evo, and Across the Edge and RAGE show their pictures whole on TSConf.
   *(thanks to Wally for checking on a real ZX Evolution)*
 
-- **Hard disks**: Demeter finds the drive, a write to a NemoIDE or a SMUC no longer changes the
-  Pentagon's border or pages memory, and ProfROM 4.44's shadow monitor opens on the NMI button.
+- **Hard disks**: Demeter finds the drive, and a write to a NemoIDE or a SMUC no longer changes
+  the Pentagon's border, nor a NemoIDE's the memory paging.
 
 - **The file dialog** on Windows shows every local drive at once, even with a network drive that
   does not answer; it keeps its size and the width of its places list between runs *(reported by
@@ -223,15 +229,15 @@ before that point is upstream's history and is not repeated here.
   keymaps have Symbol Shift there.
 
 - **Windows**: the picture no longer freezes for up to half a second when a device is plugged in
-  or removed, menus appear whole, and checked items on Windows 10 show the tick alone.
+  or removed, and menus appear whole. Checked items on Windows 10 show the tick alone.
   *(reported by Volutar)*
 
 - **The ZX Spectrum Next** no longer slows to a crawl when a program sends to the Wi-Fi module
   faster than it listens, and a .pok poke into a page lands in that page.
 
 - **Snapshots and replays**: an SZX of a Profi, a Phoenix or a Scorpion ZS 256 Turbo+ in turbo
-  goes on exactly as taken, a playing RZX is left alone by the cheats, ULA+ switched off brings
-  the plain colors back, and a Hobeta screenshot loads back.
+  goes on exactly as taken, a playing RZX is left alone by the cheats, and a Hobeta screenshot
+  loads back.
 
 - **Frame skip is no longer offered on a fast computer** after a snapshot's notice was left
   open. *(reported by Volutar)*
@@ -245,8 +251,10 @@ before that point is upstream's history and is not repeated here.
   - A tape being recorded is asked about at exit; Import and Reset to defaults in Options take
     the Recent list too; Options windows open at full width the first time; the hard disk's
     Properties show the image's path as a tip again.
-  - The virtual keyboard fills its window at every size, and on Linux the legacy aperture
-    grille, shadow mask and zx-rf-artifact shaders work with Mesa and OpenGL ES.
+  - A program that turns ULA+ off gets the plain colors back, and the virtual keyboard fills its
+    window at every size.
+  - Linux: the legacy zx-rf-artifact shader works with Mesa drivers, the aperture grille and
+    shadow mask ones with OpenGL ES.
 
 ## 2026.10.1 - 2026-11-13
 
