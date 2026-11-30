@@ -152,16 +152,16 @@ msgid "Run a program"
 msgstr "Ejecutar un programa"
 
 msgid "To open a file, do one of these:"
-msgstr "Un archivo se puede abrir de cualquiera de estas formas:"
+msgstr "Para abrir un archivo, haz una de estas cosas:"
 
 msgid "choose **File > Open...**;"
-msgstr "con **File > Open...**;"
+msgstr "elige **File > Open...**;"
 
 msgid "drop the file onto the window;"
-msgstr "arrastrándolo a la ventana;"
+msgstr "arrastra el archivo a la ventana;"
 
 msgid "give its name on the command line: `xpeccy-plus game.tzx`."
-msgstr "escribiendo su nombre en la línea de comandos: `xpeccy-plus game.tzx`."
+msgstr "escribe su nombre en la línea de comandos: `xpeccy-plus game.tzx`."
 
 msgid ""
 "A snapshot (`.szx`, `.z80`, `.sna`) continues right away from where it "
@@ -413,8 +413,8 @@ msgstr ""
 "La primera vez que se abre, Xpeccy+ no busca actualizaciones, y con "
 "`--no-update-check` la comprobación se omite en ese arranque. Para "
 "comprobarlo, se envía una petición a `api.github.com` y, para la lista de"
-" cambios, otra a `raw.githubusercontent.com`. En las peticiones solo va "
-"la versión de Xpeccy+."
+" cambios, otra a `raw.githubusercontent.com`. Las peticiones solo "
+"contienen la versión de Xpeccy+."
 
 msgid ""
 "A build you made yourself, or one from a Linux distribution's package, "

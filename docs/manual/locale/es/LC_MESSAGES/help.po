@@ -36,7 +36,7 @@ msgid ""
 msgstr ""
 "**Manual** — este manual, desde los archivos del propio Xpeccy+ (ver "
 "[Este manual](getting-started.md#this-manual)). Si tu compilación no los "
-"incluye, el elemento abre la copia de la web y lleva esa marca."
+"incluye, el elemento abre la copia de la web y aparece con esa marca."
 
 msgid "**Project Page** - the project's page on GitHub, in your browser."
 msgstr "**Project Page** — la página del proyecto en GitHub, en el navegador."

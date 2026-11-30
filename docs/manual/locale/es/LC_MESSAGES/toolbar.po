@@ -74,7 +74,9 @@ msgstr ""
 "si no caben. Las demás opciones son siempre 16 x 16 o siempre 24 x 24."
 
 msgid "**Restore Default Buttons** - puts back the set above."
-msgstr "**Restore Default Buttons** — vuelve a poner el conjunto de arriba."
+msgstr ""
+"**Restore Default Buttons** — vuelve a poner los botones de la lista de "
+"arriba."
 
 msgid ""
 "**Lock Toolbar** - on by default, so a slip of the mouse cannot move a "

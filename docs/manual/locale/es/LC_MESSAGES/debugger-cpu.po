@@ -126,7 +126,7 @@ msgid ""
 msgstr ""
 "clic en **IM** o en **IR**: el listado muestra la rutina de interrupción:"
 " `#0038` en IM 1, y en IM 2 (y siempre en el caso de **IR**), la "
-"dirección que hay en la tabla de I * 256;"
+"dirección que hay en la tabla situada en I * 256;"
 
 msgid ""
 "right-click **IM** - **DUMP** shows the word in the table that the CPU "

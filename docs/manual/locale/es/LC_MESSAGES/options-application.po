@@ -75,8 +75,8 @@ msgid ""
 "one file, and bring them back."
 msgstr ""
 "{icon}`save-as` **Export settings...**, {icon}`fileopen` **Import "
-"settings...**: guardan en un solo archivo todos tus ajustes, también tus "
-"propias máquinas, y los recuperan de él."
+"settings...**: guardan todos tus ajustes, incluidas tus propias máquinas,"
+" en un solo archivo y los recuperan de él."
 
 #, python-brace-format
 msgid ""

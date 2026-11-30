@@ -314,7 +314,7 @@ msgstr ""
 "archivo, pide un nombre de archivo. Hace lo mismo con un disco abierto "
 "desde un formato que Xpeccy+ lee pero no escribe, como `.td0`, `.fdi` o "
 "`.ima`. Si falla el guardado, un mensaje explica por qué y el disco sigue"
-" como modificado."
+" marcado como modificado."
 
 msgid ""
 "The program asks the same question before you eject or replace a changed "

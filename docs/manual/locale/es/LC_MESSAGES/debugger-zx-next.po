@@ -188,7 +188,7 @@ msgstr ""
 "**Addr**, **Word** e **Instruction** (`WAIT`, `MOVE`, `NOOP`, `HALT`). La"
 " línea de arriba indica en qué modo funciona el copper, dónde está su PC "
 "y adónde van las escrituras de un programa. La fila del PC aparece "
-"resaltada. Con **Follow PC** marcado, la lista la sigue."
+"resaltada. Con **Follow PC** marcado, la lista sigue al PC."
 
 msgid "Layers"
 msgstr "Layers"
