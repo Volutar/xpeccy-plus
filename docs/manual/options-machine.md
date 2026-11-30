@@ -193,8 +193,8 @@ heard through:
   gray: **Global setting (No filter)**, or, with **By machine** there,
   **Global setting (Machine spec)**, which is its board's own filter. The line under the
   list shows what this machine is heard through: **Result: TV (RF) (machine spec)**.
-- below a separator line, **No filter**, and below another line, the filters. The board's
-  own filter is marked: **TV (RF) (Machine spec)** on the 128K,
+- below a separator line, **No filter**, and below one more line, the filters themselves.
+  The board's own filter is marked: **TV (RF) (Machine spec)** on the 128K,
   **No filter (Machine spec)** on the Pentagon.
 
 Every choice except the first is this machine's own, and you hear it whatever the **Sound**

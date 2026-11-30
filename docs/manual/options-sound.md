@@ -45,7 +45,7 @@ Under it are four groups.
 
 **Stereo** and **Filters**, side by side, set how every machine is heard. This is a matter
 of taste, as a shader is, so you set it once here for all machines, and it stays when the
-machine changes. A machine can have its own **PSG stereo** and **Board filter**, which
+machine changes. A machine can have its own **Stereo** and **Board filter**, which
 take the place of these (see [A machine's own](#a-machines-own) below). Each group's title
 shows what the machine shown in **Options** has now: **Stereo (current: Mono)**,
 **Filters (board: TV (RF))**. With **By machine**, the title shows the board's own value.

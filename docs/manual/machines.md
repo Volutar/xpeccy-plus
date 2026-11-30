@@ -265,8 +265,7 @@ is paged in. It is not known how such a board switched its shadow RAM, so it has
 **Shadow RAM** is grayed out. If you change **Memory** between 48 and 128 KB, the machine is
 switched off and on again, as if the other board were fitted, and it boots that board's ROM:
 the menu at 128 KB, the Robik's BASIC at 48 KB (another ROM can be chosen in
-**Machine: ROM**). You pick the
-AY and the mouse on the same page, at any memory size.
+**Machine: ROM**). You pick the AY and the mouse on the same page, at any memory size.
 
 The keymap **Robik**, which the Robik uses by itself (see [Keymaps](input.md#keymaps)), puts
 the Robik's 11 keys of its own (Х, Ж, Э, Б, Ю, comma, period, EDIT, DELETE and the language

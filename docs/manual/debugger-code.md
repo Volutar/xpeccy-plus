@@ -611,9 +611,9 @@ separator** are kept between sessions.
 
 **Disasm to file** in the {icon}`floppy` floppy disk menu writes the listing to a text file
 you name: the selected block, or all 64K if nothing is selected. The file starts with a
-comment line, then an `ORG` line. Labels are written as `name:`, comments as they are, and instructions after a
-tab. If the instructions use a [ROM label](#rom-labels) or a system variable, it is written
-by its full name and gets an `EQU` line before the `ORG`, such as
+comment line, then an `ORG` line. Labels are written as `name:`, comments as they are, and
+instructions after a tab. If the instructions use a [ROM label](#rom-labels) or a system
+variable, it is written by its full name and gets an `EQU` line before the `ORG`, such as
 `BASIC48.LD_BYTES EQU 0x0556`. If a label of yours has the same name, the instructions get
 the ROM label's address instead. An assembler can read the file back.
 
