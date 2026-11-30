@@ -203,7 +203,7 @@ msgstr ""
 " HL,(CH_ADD)`. Див. [ROM labels](debugger-code.md#rom-labels). **Machine "
 "in sessions**: **Save session** записує, яка це машина, а **Load "
 "session** перемикає на неї. **Images in sessions**: **Save session** "
-"записує, які стрічку й диски вставлено в машину, а **Load session** "
+"записує, яку стрічку і які диски вставлено в машину, а **Load session** "
 "вставляє їх. Див. [Сеанси](debugger-code.md#sessions)."
 
 msgid "Debugger"

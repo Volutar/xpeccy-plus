@@ -41,7 +41,9 @@ msgstr ""
 "така позначка."
 
 msgid "**Project Page** - the project's page on GitHub, in your browser."
-msgstr "**Project Page** — сторінка проєкту на GitHub, відкривається в браузері."
+msgstr ""
+"**Project Page** — сторінка проєкту на GitHub, яка відкривається в "
+"браузері."
 
 msgid "**What's New** - the list of changes of every version."
 msgstr "**What's New** — список змін у кожній версії."

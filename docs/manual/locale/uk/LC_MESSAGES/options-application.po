@@ -44,7 +44,7 @@ msgid ""
 " Code, on this port. Only programs on this computer can connect."
 msgstr ""
 "**DeZog port** — дозволяє [DeZog](debugger-dezog.md) налагоджувати машину"
-" з VS Code через цей порт. Під'єднатися можуть лише програми на цьому "
+" з VS Code через цей порт. Під'єднатися можуть лише застосунки на цьому "
 "комп'ютері."
 
 msgid ""

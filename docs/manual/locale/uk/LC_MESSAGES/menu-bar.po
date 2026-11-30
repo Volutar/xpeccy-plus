@@ -126,7 +126,7 @@ msgstr ""
 
 msgid "Each menu has a page of its own, in the order of the menu bar:"
 msgstr ""
-"Кожному меню присвячено окремий розділ, у тому самому порядку, що й у "
+"Кожне меню описано на окремій сторінці, у тому самому порядку, що й у "
 "рядку меню:"
 
 msgid "menu bar"
