@@ -91,13 +91,13 @@ On top of upstream build `20260807`:
   Quick saves are kept for each game, twenty deep, and Resume Last Session picks up where
   you left off.
 - **Looks.** CRT looks from a home TV to a Sony PVM, through composite or RF if you like,
-  with knobs to set them and a monitor's cabinet round the picture. Eight interface styles,
+  with knobs to set them and a monitor's cabinet around the picture. Eight interface styles,
   six border sizes, integer scaling, a window that maximizes and resizes with the sides
   filled from the picture's edges, VSync for even motion, and an optional antiflicker that
   leaves moving pictures alone.
 - **Machines built from their own sources.** ZX Evo, BaseConf and TSConf alike, follows its
-  FPGA sources, ZiFi's Wi-Fi too; Scorpion ZS 256 and Profi, two boards each, and the
-  ZXM-Phoenix follow their schematics. The Robik is there with its own keyboard.
+  FPGA sources, and TSConf has Wi-Fi through ZiFi; Scorpion ZS 256 and Profi, two boards
+  each, and the ZXM-Phoenix follow their schematics. The Robik is there with its own keyboard.
 - **Fixes.** Tape loading, disks with loaders of their own, sound that does not click.
 
 See [CHANGELOG.md](CHANGELOG.md) for the full list.

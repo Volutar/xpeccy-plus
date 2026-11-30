@@ -28,13 +28,13 @@ before that point is upstream's history and is not repeated here.
     View > Display > Settings: each move shows on the picture at once and stays with the look,
     and Save as preset makes a look of your own.
   - **Flat screen** (View > Display), on at first, keeps every look flat, with no curvature or
-    corners.
+    corners; moving one of those knobs turns it off.
   - The older shader files are under Display > Legacy shaders (deprecated), to be removed in a
     coming release; a config naming one then opens the nearest CRT look.
 
 - **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and
-  Options > Video. Frame is a slope round the screen with the picture's reflection in it, Themed
-  Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
+  Options > Video. Frame is a slope around the screen with the picture's reflection in it,
+  Themed Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
   Settings... sets its depth, rim, corners, reflection and zoom while you look, and it follows a
   curved screen. Cabinets of your own: `res/bezels/README.md`.
 
@@ -70,7 +70,8 @@ before that point is upstream's history and is not repeated here.
   input, the +2A/+3's mixer, the ZX Evolution's filter, the Scorpion's and the ATM's coupling
   capacitors; or one filter for all, a piezo sounder or a 5 kHz low-pass for PWM beeper music
   among them. No filter by default. PSG stereo and one Separation serve every machine, and a
-  machine can keep its own stereo and filter on the Machine page. Enabled is now Emulate sound.
+  machine can keep its own stereo and filter on the Machine page; a filter picked in the menus
+  is for every machine, the running one too. Enabled is now Emulate sound.
 
 - **Keymap By machine**, the default (Input > Keymap, Options > Input): the Robik takes the
   Robik's keymap, the ZX Spectrum 48K the 48K one, every other machine ZX Spectrum 128K. A
@@ -100,8 +101,8 @@ before that point is upstream's history and is not repeated here.
     keeps its esxDOS, and 0.9.0 is in divMMC, Firmware and New esxDOS Folder. Bundled with the
     permission of Papaya Dezign.
 
-- **Always on Top** (View): the main window stays over other programs' windows. *(reported by
-  Volutar)*
+- **Always on Top** (View): the main window stays over other programs' windows; off in
+  fullscreen. *(reported by Volutar)*
 
 - **60 FPS video**: Options > Video, Recording. 50/60 FPS, the new default, records a Next in
   its 60 Hz modes at 60 and every other machine at 50.
@@ -113,8 +114,9 @@ before that point is upstream's history and is not repeated here.
   - Load labels reads SjASMPlus's SLD, with DeZog's `WPMEM`, `ASSERTION` and `LOGPOINT` as
     breakpoints, SkoolKit control files and ZX Spin symbol files. The format is in
     `docs/debugger-format.md`.
-  - A `DB`, `DW` or text row ends where its statement does, as in an assembler's source; the
-    ROMs' tables are cut as Richard Dymond's and Paul Farrow's disassemblies have them.
+  - A `DB`, `DW` or text row ends where its statement does, as in an assembler's source, and a
+    labels file can give each statement's length (`db :9000 7*4`); the ROMs' tables are cut as
+    Richard Dymond's and Paul Farrow's disassemblies have them.
   - Comments of several lines: `\n` where a line ends.
 
 ### Changed
@@ -152,16 +154,16 @@ before that point is upstream's history and is not repeated here.
   navigator, FAT32 and SD card support. ProfROM 4.01 stays in the ROM folder.
 
 - **For shader authors**: a shader file can hold several passes, with parameters, textures and
-  earlier frames, under the names RetroArch's slang shaders use (`config/shaders/README.md`);
-  the format may still change. A shader that does not compile stays chosen, and the Error: check
-  the log button beside the Display list shows its errors.
+  earlier frames, under the names slang shaders use (`config/shaders/README.md`); the format may
+  still change. A shader that does not compile stays chosen, and the Error: check the log button
+  beside the Display list shows its errors.
 
 - **Smaller changes**:
   - Options > Appearance shows and hides the menu bar, toolbar and status bar, Always on top and
     Auto-hide pointer; Configure indicators has a window of its own there.
   - Options opens where it was closed, in this run and the next. *(requested by Volutar)*
   - Next and Previous Tape or Disk replace Next and Previous Side in the Media menu, naming what
-    the key turns over. *(reported by Volutar)*
+    the key turns over, grayed with no other side. *(reported by Volutar)*
   - Slow Motion and Fast Forward keep the overclock. *(reported by Volutar)*
   - The virtual keyboard's title names its skin, and the status bar's joystick and mouse tips
     say what they are doing.
@@ -173,7 +175,7 @@ before that point is upstream's history and is not repeated here.
     address tables show as `DW` with names, and the keypad and TV tuner code is named. *(thanks
     to Paul Farrow for his Spectrum 128 ROM disassemblies)*
   - The breakpoint list is saved as `brk` lines (`brk :8000 exec if "A==#FF"`); lists saved
-    before, and Unreal Speccy's `bpx.ini`, still load. The ROM lists moved to
+    before, and a `bpx.ini` of `x0=`, `r0=` and `w0=` lines, still load. The ROM lists moved to
     `config/rom-labels`.
   - Show Labels off takes the names out of the instructions too. *(reported by Volutar)*
 
@@ -185,8 +187,8 @@ before that point is upstream's history and is not repeated here.
 ### Fixed
 
 - **Windows come back on a screen**: one closed on a monitor that is no longer there opens on
-  the main screen, and one closed on a monitor left of or above the main one opens there again.
-  *(reported by Serdjuk)*
+  the main screen, and one closed on a monitor left of or above the main one opens there again,
+  and the Debugger moved by hand no longer opens a title bar lower. *(reported by Serdjuk)*
 
 - **A quick save comes back under its own game**: another program's finished tape left in the
   deck no longer takes over the title and the next quick saves. *(reported by Volutar)*
@@ -207,7 +209,7 @@ before that point is upstream's history and is not repeated here.
   and the other clones works every time from 128 BASIC, and ProfROM 4.44's shadow monitor opens
   on it.
 
-- **Pentagon border and multicolour effects on the ZX Evolution**: the border meets the paper
+- **Pentagon border and multicolor effects on the ZX Evolution**: the border meets the paper
   where it does on a real Evo, and Across the Edge and RAGE show their pictures whole on TSConf.
   *(thanks to Wally for checking on a real ZX Evolution)*
 
@@ -227,7 +229,7 @@ before that point is upstream's history and is not repeated here.
 - **OTLA turbo tapes load with Auto play** again (River Raid+, Crazy Cars II+).
 
 - **macOS: the right Shift, Control and Option** are keys of their own, so the 48K and Robik
-  keymaps have Symbol Shift there.
+  keymaps have Symbol Shift there, and both Shifts together give extended mode.
 
 - **Windows**: the picture no longer freezes for up to half a second when a device is plugged in
   or removed, and menus appear whole. Checked items on Windows 10 show the tick alone.
