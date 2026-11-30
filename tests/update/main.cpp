@@ -154,8 +154,8 @@ static void test_renamed(const QString& dir) {
 	static const char* qt5x64 = "2f19fad5ce279015";
 	static const char* qt5x86 = "a0a65203458d9422";
 	static const struct {const char* pkg; const char* sha; const char* file;} tab[] = {
-		// win-x64 is also the old Qt 5 x64 build's name: that one takes Qt 6 now,
-		// as nightly.yml says (builds since never change Qt by an update: updatewin.cpp)
+		// win-x64 is also the old Qt 5 x64 build's name: that one takes Qt 6 now
+		// (builds since never change Qt by an update: updatewin.cpp)
 		{"win-x64", qt6, "-win-x64.zip"},
 		{"win-x64-legacy", qt5x64, "-win-x64-legacy.zip"},
 		{"win-x86-legacy", qt5x86, "-win-x86-legacy.zip"},

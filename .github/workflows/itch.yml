@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           # one folder per channel, holding its one file; a whole tail, so
-          # -win-x64.zip catches neither -legacy nor an old-name copy
+          # -win-x64.zip does not catch -legacy
           for ch in win-x64.zip win-x86-legacy.zip linux-x86_64.AppImage macos-arm64.dmg; do
             gh release download "$TAG" -p "*-$ch" -D "push/${ch%.*}"
           done
