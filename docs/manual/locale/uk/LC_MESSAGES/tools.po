@@ -80,7 +80,7 @@ msgid ""
 msgstr ""
 "{icon}`other` **Options...** — налаштування емулятора (див. "
 "[Налаштування](options.md)). На macOS це пункт **Settings...** у меню "
-"програми."
+"застосунку."
 
 msgid "Screen and Sound Chips windows"
 msgstr "Вікна Screen і Sound Chips"

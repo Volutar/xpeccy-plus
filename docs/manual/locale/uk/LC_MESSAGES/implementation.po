@@ -97,7 +97,7 @@ msgid ""
 "field, for the authors of other programs."
 msgstr ""
 "[Снапшоти SZX](szx.md) — що Xpeccy+ зберігає у файлі `.szx`, поле за "
-"полем, для авторів інших програм."
+"полем, для авторів інших застосунків."
 
 msgid "how it works"
 msgstr "як це працює"
