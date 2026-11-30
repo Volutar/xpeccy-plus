@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.9\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 17:25+0100\n"
+"POT-Creation-Date: 2026-11-30 00:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -29,12 +29,13 @@ msgstr "![Сторінка Sound](images/options-sound.png)"
 msgid "The Sound page"
 msgstr "Сторінка Sound"
 
+#, fuzzy
 msgid ""
 "What you hear comes from the machine's own sound devices - the beeper, "
-"the tape, and whatever sound chips and cards the machine has. Which "
-"devices a machine has is set on the **Machine** page of **Options** (see "
-"[Sound devices](options-machine.md#sound-devices)); how the sound is "
-"played and how loud each device is are on the **Sound** page."
+"the tape, and whatever sound chips and cards the machine has. You choose "
+"which devices a machine has on the **Machine** page of **Options** (see "
+"[Sound devices](options-machine.md#sound-devices)). On the **Sound** page"
+" you set how the sound is played and how loud each device is."
 msgstr ""
 "Звук іде від власних звукових пристроїв машини — біпера, стрічки та тих "
 "звукових чипів і карт, що вона має. Які пристрої має машина, задають на "
@@ -42,8 +43,23 @@ msgstr ""
 "machine.md#sound-devices)); як звук відтворюється і наскільки гучно "
 "звучить кожен пристрій — на сторінці **Sound**."
 
-msgid "**Options > Sound** has three groups."
-msgstr "**Options > Sound** має три групи."
+#, fuzzy
+msgid ""
+"**Emulate sound**, above the groups, switches the sound off and on. When "
+"it is off, the program plays silence. The machine still runs at its "
+"normal speed, but its sound is not worked out at all, which leaves more "
+"of the computer's power for the emulation. The Debugger's scope and the "
+"sound of a rewind are silent for that time too. While it is off, the rest"
+" of the page is grayed out. This is not the same as the **NULL** driver "
+"below: that driver works the sound out but does not play it."
+msgstr ""
+"**Enabled** — коли вимкнено, програма відтворює тишу. Машина й далі "
+"працює зі звичайною швидкістю, а її звук узагалі не обчислюється, і це "
+"лишає більше ресурсів комп'ютера емуляції. Осцилограф Debugger і звук "
+"перемотування на цей час теж замовкають."
+
+msgid "Under it are four groups."
+msgstr ""
 
 msgid "**Output** - how the sound reaches your speakers:"
 msgstr "**Output** — як звук доходить до ваших динаміків:"
@@ -51,22 +67,24 @@ msgstr "**Output** — як звук доходить до ваших динам
 msgid "**Driver** - **SDL** plays the sound; **NULL** plays nothing."
 msgstr "**Driver** — **SDL** відтворює звук; **NULL** не відтворює нічого."
 
+#, fuzzy
 msgid ""
-"**Rate** - the sample rate: **Auto** uses the rate of your computer's "
-"sound device and shows that rate; **48000** and **44100** set a fixed "
+"**Rate** - the sample rate. **Auto** uses the rate of your computer's "
+"sound device and shows that rate. **48000** and **44100** set a fixed "
 "rate."
 msgstr ""
 "**Rate** — частота дискретизації: **Auto** використовує частоту звукового"
 " пристрою вашого комп'ютера і показує її; **48000** і **44100** задають "
 "фіксовану частоту."
 
+#, fuzzy
 msgid ""
 "**Latency** - how much sound is kept ready ahead of playback, from 10 to "
 "150 ms. A lower value makes the sound follow the picture and the keys "
-"more closely; a value too low makes the sound click. With **Auto adjust**"
-" ticked (the default) the program finds the value by itself: it raises "
-"the latency when the sound runs short and lowers it again after a long "
-"time with no gaps. The slider then shows the value the program has "
+"more closely, but if the value is too low, the sound clicks. With **Auto "
+"adjust** ticked (the default), the program finds the value by itself. It "
+"raises the latency when the sound runs short, and lowers it again after a"
+" long time with no gaps. The slider then shows the value the program has "
 "settled on."
 msgstr ""
 "**Latency** — скільки звуку тримається напоготові наперед до відтворення,"
@@ -76,19 +94,53 @@ msgstr ""
 "затримку, коли звуку бракує, і знову зменшує її після довгого часу без "
 "пропусків. Повзунок тоді показує значення, на якому програма зупинилася."
 
-msgid "The **Sound** group beside **Output** has three switches:"
-msgstr "Група **Sound** поруч з **Output** має три перемикачі:"
+msgid ""
+"**Stereo** and **Filters**, side by side, set how every machine is heard."
+" This is a matter of taste, as a shader is, so you set it once here for "
+"all machines, and it stays when the machine changes. A machine can have "
+"its own **PSG stereo** and **Board filter**, which take the place of "
+"these (see [A machine's own](#a-machines-own) below). Each group's title "
+"shows what the machine shown in **Options** has now: **Stereo (current: "
+"Mono)**, **Filters (board: TV (RF))**. With **By machine**, the title "
+"shows the board's own value. If the machine has a choice of its own, the "
+"title shows that choice. A machine with no PSG has no order to show, and "
+"neither has the ZX Next."
+msgstr ""
+
+#, fuzzy
+msgid "**Stereo**:"
+msgstr "**Master**"
 
 msgid ""
-"**Enabled** - with it off, the program plays silence. The machine still "
-"runs at its normal speed, and its sound is not worked out at all, which "
-"leaves more of the computer to the emulation. The Debugger's scope and "
-"the sound of a rewind are silent for that time too."
+"**PSG stereo** - the order of the sound chip's three voices from left to "
+"right: **Mono**, **ABC**, **ACB**, **BAC**, **BCA**, **CAB**, **CBA**. "
+"**ABC** puts the second voice in the middle. **ACB** puts the third voice"
+" there. **By machine**, the default, keeps each board's own order - mono "
+"on the 128K, **ABC** on the Pentagon, **BAC** on the Scorpion - as shown "
+"in the machine's **Machine: PSG**. The ZX Next keeps the order its own "
+"software sets."
 msgstr ""
-"**Enabled** — коли вимкнено, програма відтворює тишу. Машина й далі "
-"працює зі звичайною швидкістю, а її звук узагалі не обчислюється, і це "
-"лишає більше ресурсів комп'ютера емуляції. Осцилограф Debugger і звук "
-"перемотування на цей час теж замовкають."
+
+#, python-format
+msgid ""
+"**Separation** - how far apart the left and right sides are, for the "
+"sound chips (the ZX Next's too) and the General Sound. 100% keeps them "
+"fully apart, and 0% is mono. It is 75% at first. One value serves every "
+"machine."
+msgstr ""
+
+#, fuzzy
+msgid "**Filters**:"
+msgstr "**Master**"
+
+msgid ""
+"**Board filter** - what every machine sounds through (see [Board filter"
+"](#board-filter) below). **No filter**, the default, plays every machine "
+"clean. **By machine** gives each machine its own board's filter, the one "
+"named in its **Board filter** list on the **Machine** page. That filter "
+"is on the beeper, and on some boards on the sound chip too. Any other "
+"choice puts all of the sound of every machine through that filter."
+msgstr ""
 
 msgid ""
 "**Low cut (DC)** - takes out the lowest frequencies. The chips' output "
@@ -99,10 +151,11 @@ msgstr ""
 " нуля, а не довкола нього, і цей зсув лише забирає гучність у решти "
 "звуку. Типово ввімкнено."
 
+#, fuzzy
 msgid ""
 "**High cut (anti-alias)** - takes out the frequencies too high for the "
-"output rate. Without it they come back as false notes, which is heard "
-"most in beeper music as a harsh crunch. On by default; it costs a little "
+"output rate. Without it, they come back as false notes, which you hear "
+"most in beeper music as a harsh crunch. On by default. It costs a little "
 "CPU time."
 msgstr ""
 "**High cut (anti-alias)** — прибирає частоти, зависокі для вихідної "
@@ -161,19 +214,254 @@ msgstr "**SAA1099**"
 msgid "the SAA1099 chip"
 msgstr "мікросхему SAA1099"
 
-msgid "The **Sound** page is the same for every machine."
+#, fuzzy
+msgid "The rest of the **Sound** page is the same for every machine."
 msgstr "Сторінка **Sound** однакова для всіх машин."
+
+#, fuzzy
+msgid "A machine's own"
+msgstr "власний динамік машини"
+
+msgid ""
+"A machine can sound different from what this page says. It can have its "
+"own **PSG stereo** in **Machine: PSG** (see [PSG](options-"
+"machine.md#psg)) and its own **Board filter** on the **Machine** page "
+"(see [Board filter](options-machine.md#board-filter)). Those lists have:"
+msgstr ""
+
+msgid ""
+"**Global setting**, the default - this page's choice, shown in gray: "
+"**Global setting (ABC)**, or, with **By machine** here, **Global setting "
+"(Machine spec)**, which means each machine as its board was made. A note "
+"under the list shows what this gives the machine: **Result: Mono (machine"
+" spec)**, **Result: TV (RF) (machine spec)**;"
+msgstr ""
+
+msgid ""
+"then, below a separator line, the values. The value the board was made "
+"with is marked: **Mono (Machine spec)**, **TV (RF) (Machine spec)**."
+msgstr ""
+
+msgid ""
+"Any choice except the first is the machine's own. You hear it whatever "
+"this page says, and a change on this page does not take it away. The "
+"first choice puts the machine back on this page's setting. So does a "
+"filter you pick in the sound menus while that machine runs (see [Board "
+"filter](#board-filter) below)."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"While any machine has a choice of its own, a button marked "
+"{icon}`exclamation` appears after **PSG stereo** or **Board filter**, "
+"with the number of such machines. Its tooltip lists them, one per line, "
+"with what each one has. Click the button to set that list's choice for "
+"every machine at once and take their own choices away. It asks first, "
+"with the same list, and keeps whatever else you changed on those "
+"machines. **Cancel** in **Options** does not undo it."
+msgstr ""
+
+msgid "The ZX Next has no choices of its own here: it is heard as this page says."
+msgstr ""
+
+msgid "Board filter"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"The beeper is a single bit of a port, but what you heard from it depended"
+" on the board: a 48K's own small speaker, a TV, an amplifier behind a "
+"coupling capacitor, or a piezo sounder. On some machines the sound chip "
+"went the same way. With **Board filter** in **Filters** you pick what "
+"every machine sounds through. The same choices are also under the arrow "
+"of the toolbar's {icon}`speaker` **Mute** button and in **Sound** of the "
+"right-click menu. Next to them, under **Output filters**, are **Low cut "
+"(DC)** and **High cut (anti-alias)**. In those menus the mark is on the "
+"filter the running machine is heard through, and **By machine** shows the"
+" name of its board's filter: **By machine (TV (RF))**. A filter you pick "
+"there becomes this page's setting, for every machine, and you hear it at "
+"once. If the running machine had a filter of its own, that filter is "
+"dropped, and the message says which one. Other machines keep theirs. "
+"Picking the marked filter again changes nothing."
+msgstr ""
+
+msgid ""
+"The filter runs in the machine's time, so it slows down and speeds up "
+"with the machine. In **Slow Motion**, a high tone that the filter cuts "
+"stays cut as it drops in pitch."
+msgstr ""
+
+msgid "Choice"
+msgstr "Вибір"
+
+msgid "Filters"
+msgstr ""
+
+msgid "What goes through them"
+msgstr ""
+
+msgid "What it is on the board"
+msgstr ""
+
+msgid "Machines it comes with"
+msgstr ""
+
+#, fuzzy
+msgid "**No filter**"
+msgstr "**Master**"
+
+msgid "none"
+msgstr ""
+
+msgid "-"
+msgstr "-"
+
+msgid "boards with only resistors between the beeper and the output"
+msgstr ""
+
+msgid "Pentagon, Pentagon 1024 SL, Profi, Phoenix, ALF, ZX Next"
+msgstr ""
+
+msgid "**48K speaker**"
+msgstr ""
+
+msgid ""
+"low-pass, 4.4 kHz on a rising edge and 2.3 kHz on a falling one; high-"
+"pass, 500 Hz, 12 dB an octave"
+msgstr ""
+
+#, fuzzy
+msgid "beeper, tape"
+msgstr "біпер"
+
+msgid ""
+"the ULA's pin drives the speaker with slow, uneven edges; the speaker is "
+"small and gives little bass. The 500 Hz is a guess: there is no "
+"measurement of the speaker"
+msgstr ""
+
+msgid "48K"
+msgstr ""
+
+msgid "**TV (RF)**"
+msgstr ""
+
+msgid "low-pass, 3.2 kHz"
+msgstr ""
+
+msgid "beeper, tape, PSG"
+msgstr ""
+
+msgid ""
+"a TV's FM sound on its aerial input (50 us de-emphasis); the board mixes "
+"the PSG in before the modulator"
+msgstr ""
+
+msgid "128K, +2"
+msgstr ""
+
+msgid "**+2A/+3**"
+msgstr ""
+
+msgid ""
+"low-pass, 2.5 kHz; high-pass, 340 Hz on the beeper and the tape, 150 Hz "
+"on the PSG"
+msgstr ""
+
+msgid ""
+"the transistor that mixes them has a 100 nF capacitor on its output, on "
+"every socket; the high-passes are the coupling capacitors. Worked out "
+"from the schematic, not measured; the 150 Hz is a guess"
+msgstr ""
+
+msgid "+2A, +3"
+msgstr ""
+
+msgid "**ZX Evolution**"
+msgstr ""
+
+msgid "low-pass, 8.6 kHz"
+msgstr ""
+
+msgid "a 2.2K resistor and a 10 nF capacitor on the beeper's input"
+msgstr ""
+
+msgid "ZX Evolution"
+msgstr "ZX Evolution"
+
+msgid "**Scorpion**"
+msgstr ""
+
+msgid "high-pass, 530 Hz"
+msgstr ""
+
+msgid "the coupling capacitor on the beeper's way out"
+msgstr ""
+
+msgid "Scorpion ZS 256 and Turbo+"
+msgstr ""
+
+#, fuzzy
+msgid "**ATM Turbo**"
+msgstr "**Master**"
+
+msgid "high-pass, 80 Hz"
+msgstr ""
+
+msgid "the coupling capacitor into the amplifier"
+msgstr ""
+
+msgid "ATM Turbo 2+"
+msgstr "ATM Turbo 2+"
+
+#, fuzzy
+msgid "**Piezo**"
+msgstr "**Tape**"
+
+msgid "a ring at 4.1 kHz; under it the bass falls off 6 dB an octave"
+msgstr ""
+
+msgid ""
+"a piezo sounder of the ZP-3 kind, as some clones had. The ring is the "
+"element's own; how sharp it is and how the bass falls were set by ear, as"
+" there is no measurement of the element"
+msgstr ""
+
+msgid ""
+"The low-pass and high-pass filters here fall off 6 dB an octave unless "
+"the table says otherwise."
+msgstr ""
+
+msgid ""
+"With **By machine**, a filter takes what the table's third column says, "
+"as on the board. The other sound devices - General Sound, the SAA1099, "
+"Covox and Soundrive - have outputs of their own on every board and are "
+"not filtered. A filter you pick from the list takes all of the sound, the"
+" sound chips and cards too. This is how the music would sound through "
+"that board, whether or not the machine could have had it. With **TV "
+"(RF)** and **+2A/+3**, the chips and cards go the way the table gives for"
+" the PSG."
+msgstr ""
+
+msgid ""
+"**Low-pass 5 kHz, 24 dB/oct**, last in the list, does not come from any "
+"board. It cuts the highs from 5 kHz, 24 dB an octave, and keeps the bass."
+" It is made for beeper music played by pulse width (PWM), whose pulses "
+"carry a whistle far above the tune. The filter removes the whistle, and "
+"the music sounds a little duller."
+msgstr ""
 
 msgid "Beeper"
 msgstr "Біпер"
 
+#, fuzzy
 msgid ""
-"The beeper is the machine's own speaker, and every machine has it. Its "
-"volume is **Beeper** on the **Sound** page. **MIC in the beeper**, in the"
-" **ULA** group of **Machine: Advanced Settings**, also mixes the signal "
-"the machine sends to the tape into the beeper sound, a tenth as loud, as "
-"a machine with a ULA does (see [Advanced settings](options-machine.md"
-"#advanced-settings))."
+"The beeper is the machine's own speaker, and every machine has it. You "
+"set its volume with **Beeper** on the **Sound** page. **MIC in the "
+"beeper**, in the **ULA** group of **Machine: Advanced Settings**, also "
+"mixes the signal the machine sends to the tape into the beeper sound, a "
+"tenth as loud, as a machine with a ULA does (see [Advanced settings"
+"](options-machine.md#advanced-settings))."
 msgstr ""
 "Біпер — власний динамік машини, і він є в кожної машини. Його гучність — "
 "**Beeper** на сторінці **Sound**. **MIC in the beeper** у групі **ULA** "
@@ -185,8 +473,9 @@ msgstr ""
 msgid "Recording the sound"
 msgstr "Запис звуку"
 
+#, fuzzy
 msgid ""
-"**Capture > Record Sound to WAV...** writes what you hear to a file; see "
+"**Capture > Record Sound to WAV...** writes what you hear to a file. See "
 "[Capture menu](capture.md)."
 msgstr ""
 "**Capture > Record Sound to WAV...** записує те, що ви чуєте, у файл; "
@@ -194,6 +483,12 @@ msgstr ""
 
 msgid "sound"
 msgstr "звук"
+
+msgid "Emulate sound"
+msgstr ""
+
+msgid "off"
+msgstr ""
 
 msgid "Driver"
 msgstr "Driver"
@@ -206,6 +501,25 @@ msgstr "Auto adjust"
 
 msgid "latency"
 msgstr "затримка"
+
+#, fuzzy
+msgid "Stereo"
+msgstr "Master"
+
+msgid "PSG stereo"
+msgstr ""
+
+msgid "Separation"
+msgstr "Separation"
+
+msgid "PSG"
+msgstr "PSG"
+
+msgid "stereo"
+msgstr "стерео"
+
+msgid "By machine"
+msgstr ""
 
 msgid "Low cut (DC)"
 msgstr "Low cut (DC)"
@@ -222,8 +536,32 @@ msgstr "Volumes"
 msgid "Master"
 msgstr "Master"
 
+msgid "Overridden"
+msgstr ""
+
+msgid "Global setting"
+msgstr ""
+
+msgid "Machine spec"
+msgstr ""
+
 msgid "beeper"
 msgstr "біпер"
+
+msgid "speaker"
+msgstr ""
+
+msgid "filter"
+msgstr ""
+
+msgid "piezo"
+msgstr ""
+
+msgid "PWM music"
+msgstr ""
+
+msgid "Low-pass 5 kHz"
+msgstr ""
 
 msgid "MIC in the beeper"
 msgstr "MIC in the beeper"
@@ -233,4 +571,10 @@ msgstr "Record Sound to WAV"
 
 msgid "recording"
 msgstr "запис"
+
+#~ msgid "**Options > Sound** has three groups."
+#~ msgstr "**Options > Sound** має три групи."
+
+#~ msgid "The **Sound** group beside **Output** has three switches:"
+#~ msgstr "Група **Sound** поруч з **Output** має три перемикачі:"
 

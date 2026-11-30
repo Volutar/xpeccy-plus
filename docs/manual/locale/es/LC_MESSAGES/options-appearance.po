@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.9\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 17:25+0100\n"
+"POT-Creation-Date: 2026-11-30 00:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -28,16 +28,27 @@ msgstr "![La página Appearance](images/options-appearance.png)"
 msgid "The Appearance page"
 msgstr "La página Appearance"
 
+#, fuzzy
 msgid ""
-"**Interface** - **Style**: **System** (the look of your system) or one of"
-" seven bundled styles."
+"**Style** - **System** (the look of your system) or one of seven bundled "
+"styles."
 msgstr ""
 "**Interface** — **Style**: **System** (el aspecto de tu sistema) o uno de"
 " los siete estilos incluidos."
 
 msgid ""
-"**Indicators** - which signs are shown over the picture. See [Indicators "
-"on the picture](#indicators-on-the-picture)."
+"**Always on top**, **Auto-hide pointer**, **Menu bar**, **Toolbar**, "
+"**Status bar** - the same switches as in the **View** menu: see [Always "
+"on Top](view.md#always-on-top), [Auto-Hide Pointer](view.md#auto-hide-"
+"pointer) and [Menu Bar, Toolbar and Status Bar](view.md#menu-bar-toolbar-"
+"and-status-bar). If the menus are in the system's menu bar, as on macOS, "
+"there is no **Menu bar** switch."
+msgstr ""
+
+#, fuzzy, python-brace-format
+msgid ""
+"{icon}`lamp` **Configure indicators** - which signs are shown over the "
+"picture. See [Indicators on the picture](#indicators-on-the-picture)."
 msgstr ""
 "**Indicators** — qué indicadores se muestran sobre la imagen. Consulta "
 "[Indicadores sobre la imagen](#indicators-on-the-picture)."
@@ -46,11 +57,19 @@ msgid "Indicators on the picture"
 msgstr "Indicadores sobre la imagen"
 
 msgid ""
-"The **Indicators** group on the **Appearance** page of **Options** sets "
-"what is drawn over the picture. Tick the ones you want:"
+"**Configure indicators** on the **Appearance** page of **Options** opens "
+"a window where you choose what is drawn over the picture. Tick the ones "
+"you want. **OK** keeps your choice for the **Options** window, and "
+"**Cancel** puts the indicators back as they were:"
 msgstr ""
-"El grupo **Indicators** de la página **Appearance** de **Options** fija "
-"qué se dibuja sobre la imagen. Marca los que quieras:"
+
+#, fuzzy
+msgid "![The indicators](images/options-indicators.png)"
+msgstr "![La página Appearance](images/options-appearance.png)"
+
+#, fuzzy
+msgid "The indicators"
+msgstr "Indicators"
 
 msgid "Indicator"
 msgstr "Indicador"
@@ -141,21 +160,24 @@ msgstr "**Fade out**"
 msgid "signs and messages fade away instead of vanishing at once"
 msgstr "los símbolos y mensajes se desvanecen en lugar de desaparecer de golpe"
 
+#, fuzzy
 msgid ""
 "**Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** and **CPU clock** "
-"are drawn on the picture only while the status bar is hidden; with the "
-"status bar shown, they are in the status bar instead (see [Status bar"
-"](main-window.md#status-bar))."
+"are drawn on the picture only while the status bar is hidden. While the "
+"status bar is shown, they are in the status bar instead (see [Status bar"
+"](main-window.md#status-bar)). In fullscreen the status bar is hidden, so"
+" there they are drawn over the picture."
 msgstr ""
 "**Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** y **CPU clock** solo"
 " se dibujan sobre la imagen mientras la barra de estado está oculta; con "
 "la barra de estado visible, aparecen en la barra de estado (consulta "
 "[Barra de estado](main-window.md#status-bar))."
 
+#, fuzzy
 msgid ""
-"In the top right corner a sign also shows the speed mode, in the manner "
-"of a video recorder: pause, rewind with how many seconds back, fast mode,"
-" fast forward or slow motion (see [Speed and time](time.md))."
+"A sign in the top right corner also shows the speed mode, as on a video "
+"recorder: pause, rewind with how many seconds back, fast mode, fast "
+"forward or slow motion (see [Speed and time](time.md))."
 msgstr ""
 "En la esquina superior derecha, un símbolo también muestra el modo de "
 "velocidad, al estilo de un vídeo doméstico: pausa, rebobinado con cuántos"
@@ -167,6 +189,25 @@ msgstr "Style"
 
 msgid "interface style"
 msgstr "estilo de la interfaz"
+
+msgid "Menu bar"
+msgstr "Barra de menús"
+
+msgid "Toolbar"
+msgstr "Barra de herramientas"
+
+msgid "Status bar"
+msgstr "Barra de estado"
+
+msgid "Always on top"
+msgstr ""
+
+msgid "Auto-hide pointer"
+msgstr ""
+
+#, fuzzy
+msgid "Configure indicators"
+msgstr "Indicators"
 
 msgid "Indicators"
 msgstr "Indicators"
@@ -182,4 +223,15 @@ msgstr "Fade out"
 
 msgid "Snow notice"
 msgstr "Snow notice"
+
+#~ msgid ""
+#~ "The **Indicators** group on the "
+#~ "**Appearance** page of **Options** sets "
+#~ "what is drawn over the picture. "
+#~ "Tick the ones you want:"
+#~ msgstr ""
+#~ "El grupo **Indicators** de la página "
+#~ "**Appearance** de **Options** fija qué "
+#~ "se dibuja sobre la imagen. Marca "
+#~ "los que quieras:"
 

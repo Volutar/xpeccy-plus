@@ -58,7 +58,7 @@ the English, nothing added.
 | loader | завантажувач | |
 | fast loading; flash loading | швидке завантаження; миттєве завантаження | The second in prose only; the switch is **Flash loading**. |
 | block (tape) | блок | |
-| mount | вставити | «підключити» only for memory pages; not «змонтувати». |
+| mount | вставити; as a subject «вставлення (Mount)» | «підключити» only for memory pages; not «змонтувати». |
 | run (a tape, a disk) | запустити; as a subject «запуск (Run)», «під час запуску (Run)» | Never the bare English word as a sentence subject. |
 | eject | вийняти | |
 | cheats; trainer; POKE | чити; трейнер; POKE | |
@@ -99,6 +99,11 @@ the English, nothing added.
 | the program (Xpeccy+) | Xpeccy+, емулятор | Not «програма»: that is a Spectrum program. |
 | emulation; emulator | емуляція, емулювати; емулятор | |
 | release; nightly build | реліз; нічна збірка | Not «випуск». |
+| development build | нічна збірка in prose (it is the same build); «збірка розробки» only as an index term | |
+| rollback (RZX) | відкат, робити відкат | As for **Rewind**. |
+| progress bar | смуга прогресу | |
+| screen capture (index alias) | знімок екрана | Only as a see-alias in the index, where a reader may look for it; prose says скриншот. |
+| macOS's own names | «Програми» (Applications), **Системні параметри > Приватність і безпека**, **Все одно відкрити** | As Apple's Ukrainian macOS has them (support.apple.com/uk-ua/102445). |
 | default | за замовчуванням | Not «типово»; never «по замовчуванню». |
 | input lag; flicker | затримка введення; мерехтіння | |
 | palette; sprite; tile; layer | палітра; спрайт; тайл; шар | |

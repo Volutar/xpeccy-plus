@@ -102,6 +102,11 @@ or ":" becomes two sentences. No «является», «данный». Markup 
 | the program (Xpeccy+) | Xpeccy+, эмулятор | Not «программа»: that is a Spectrum program. |
 | emulation; emulator | эмуляция; эмулятор | |
 | release; nightly build; update | релиз; ночная сборка; обновление | Not «выпуск». |
+| development build | ночная сборка; in the index «сборка Development» | Not «сборка разработки». |
+| Apple silicon | Mac с чипом Apple | As Apple writes it in Russian. |
+| operating system's own windows and buttons | as the system shows them in Russian: **Системные настройки > Конфиденциальность и безопасность**, папка «Программы» | Bold where the English is bold. |
+| sign (on the picture: recording, pause, speed) | значок | Not «знак». |
+| progress bar | полоса прогресса | |
 | default | по умолчанию | Not «изначально» (reads as "at first"). |
 | input lag; flicker | задержка ввода; мерцание | |
 | palette; sprite; tile; layer | палитра; спрайт; тайл; слой | |
