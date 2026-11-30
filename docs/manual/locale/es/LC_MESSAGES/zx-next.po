@@ -155,7 +155,6 @@ msgstr ""
 msgid "The SD card"
 msgstr "La tarjeta SD"
 
-#, fuzzy
 msgid ""
 "The Next starts from a card with **System/Next** on it: the official "
 "release of its ROMs, NextZXOS and the programs that come with it. "
@@ -225,7 +224,6 @@ msgstr "la versión de System/Next que se pondrá en una tarjeta nueva"
 msgid "**From**"
 msgstr "**From**"
 
-#, fuzzy
 msgid ""
 "where the release comes from: an archive downloaded before, one beside "
 "the emulator, or gitlab.com, about 51 MB"
@@ -286,7 +284,6 @@ msgstr ""
 "conoce la suma de comprobación de una versión, esa versión aparece "
 "marcada como **(not checked)**."
 
-#, fuzzy
 msgid ""
 "The new card goes in right away, and the Next starts from it. Xpeccy+ "
 "downloads and unpacks the archive itself, with a progress bar and Cancel."
@@ -328,7 +325,6 @@ msgstr ""
 "Protect** (ver [Tarjeta SD](sd-hdd.md#sd-card)). También puedes indicar "
 "la tarjeta con la opción `--sdcard` de la línea de comandos."
 
-#, fuzzy
 msgid ""
 "**Writing.** A card made here takes what NextZXOS writes, without asking."
 " A folder of your own follows the **Folder as a disk** settings, and "
@@ -402,7 +398,6 @@ msgstr ""
 " del Next o nada, protegida contra escritura o no), un programa arranca "
 "en una tarjeta propia:"
 
-#, fuzzy
 msgid ""
 "**System/Next** as its release has it. The first time a program starts, "
 "Xpeccy+ unpacks the release into `next-system` in the settings folder, "
@@ -474,7 +469,6 @@ msgstr ""
 msgid "Snapshots"
 msgstr "Snapshots"
 
-#, fuzzy
 msgid ""
 "**File > Save...** saves the whole Next as an `.szx` snapshot: its "
 "memory, the nextregs, copper, palettes, sprites, layers, DMA, the clock "

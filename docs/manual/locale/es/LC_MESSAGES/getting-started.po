@@ -84,7 +84,6 @@ msgstr "`xpeccy-plus-<version>-macos-arm64.dmg`"
 msgid "Apple silicon"
 msgstr "Mac con chip de Apple"
 
-#, fuzzy
 msgid ""
 "You do not need to install anything else. Machines, ROM images and "
 "settings come with Xpeccy+, so it runs right away."
@@ -114,7 +113,6 @@ msgstr ""
 " propiedades) y ejecútalo. Hace falta una distribución que no sea "
 "anterior a Ubuntu 22.04 (glibc 2.35)."
 
-#, fuzzy
 msgid ""
 "**macOS.** You need macOS 13 or later on a Mac with Apple silicon. Open "
 "the disk image and drag **xpeccy-plus** into Applications. Xpeccy+ is not"
@@ -132,7 +130,6 @@ msgstr ""
 msgid "The first start"
 msgstr "Primer arranque"
 
-#, fuzzy
 msgid "On the first start, Xpeccy+ asks which machine to run:"
 msgstr "La primera vez que lo abres, Xpeccy+ pregunta qué máquina iniciar:"
 
@@ -275,7 +272,6 @@ msgstr ""
 "`config.conf`; las imágenes de ROM, en `roms`. Para sustituir una imagen "
 "de ROM incluida, pon en `roms` un archivo con el mismo nombre."
 
-#, fuzzy
 msgid ""
 "On Windows the settings are in Xpeccy+'s folder, so you can move or copy "
 "the emulator together with its settings. To use a different settings "
@@ -327,7 +323,6 @@ msgstr ""
 "application.md). Con **Help > Check for Updates...** se comprueba en el "
 "acto."
 
-#, fuzzy
 msgid ""
 "On Windows, and with the Linux AppImage, the window has **Update** "
 "instead of **Download**. Xpeccy+ downloads the new version, checks it and"
@@ -343,7 +338,6 @@ msgstr ""
 "guardar) y se abre la versión nueva. Con **Later**, la versión nueva "
 "sustituye a la antigua cuando sales."
 
-#, fuzzy
 msgid ""
 "On Windows only Xpeccy+'s own files change: the folder keeps its name and"
 " place. In `config`, your settings, machines, NVRAM, cards and the files "
@@ -399,7 +393,6 @@ msgstr ""
 "compilación: se actualiza dentro de su tipo, y el cambio solo se ofrece "
 "desde **Help > Check for Updates...**."
 
-#, fuzzy
 msgid ""
 "If you cannot write to Xpeccy+'s folder (for example, in `Program "
 "Files`), the window offers **Download** instead."
@@ -410,7 +403,6 @@ msgstr ""
 msgid "The AppImage file is replaced with the new one."
 msgstr "El archivo AppImage se sustituye por el nuevo."
 
-#, fuzzy
 msgid ""
 "On the very first start Xpeccy+ does not check for updates, and `--no-"
 "update-check` skips the check for one run. The check sends a request to "
@@ -436,7 +428,6 @@ msgstr ""
 msgid "This manual"
 msgstr "Este manual"
 
-#, fuzzy
 msgid ""
 "**Help > Manual** opens this manual from Xpeccy+'s own files, so it needs"
 " no network. It opens in the language of your system if the manual has "

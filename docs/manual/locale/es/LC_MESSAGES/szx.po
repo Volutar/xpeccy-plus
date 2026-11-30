@@ -415,7 +415,6 @@ msgstr ""
 "que procede el disco: un UDI conserva la pista entera, con la disposición"
 " de los sectores y la protección incluidas."
 
-#, fuzzy
 msgid ""
 "**Carried media**: an image written into the file (the tape as its file "
 "is, a Beta disk as a UDI, a +3 disk as a `.dsk`) still goes back in under"
@@ -499,7 +498,6 @@ msgstr "Qué máquina: `MACH` y el id `0x80`"
 msgid "`MACH` is always the first record:"
 msgstr "`MACH` es siempre la primera entrada:"
 
-#, fuzzy
 msgid ""
 "For a file with machine id `0x80`, Xpeccy+ builds the machine that `MACH`"
 " names. The other records are taken only if the file's core is the "

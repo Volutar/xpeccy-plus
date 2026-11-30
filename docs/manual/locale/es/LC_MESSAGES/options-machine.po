@@ -478,7 +478,6 @@ msgstr ""
 "máquina, fotogramas y sonido incluidos, usa **Slow Motion** y **Fast "
 "Forward** (ver [Velocidad y tiempo](time.md))."
 
-#, fuzzy
 msgid ""
 "No real machine ran faster than 14 MHz, so above that speed a program's "
 "timing is not guaranteed. The slider's position is not saved: the next "

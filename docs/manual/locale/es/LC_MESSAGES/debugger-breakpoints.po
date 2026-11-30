@@ -520,7 +520,6 @@ msgstr ""
 "Deja el ratón sobre la fila de un breakpoint que abre un tramo para ver "
 "lo que ha medido ese tramo (ver [Tramos](#spans))."
 
-#, fuzzy
 msgid ""
 "The list is not kept when Xpeccy+ closes. Save it to a file to use it "
 "again."
@@ -1475,7 +1474,6 @@ msgstr ""
 "al dejar el ratón sobre su fila en el panel **Breakpoints**, por ejemplo "
 "`938 spans: min 10767, avg 11193.0, max 11486 T, 0 with an interrupt`;"
 
-#, fuzzy
 msgid ""
 "at the end of the breakpoint log, when Xpeccy+ closes, if a breakpoint "
 "wrote to it, and at the end of a [run with no window](command-line.md"
@@ -1520,7 +1518,6 @@ msgstr ""
 "acción. Con la acción **Counter**, así se anotan todas las visitas sin "
 "detener la máquina."
 
-#, fuzzy
 msgid ""
 "The log is a file of its own. Xpeccy+ creates it at the first logged hit,"
 " and there is nothing else to switch on. The file is `xpeccy-"
@@ -1745,13 +1742,12 @@ msgstr "`off`"
 msgid "switched off"
 msgstr "desactivado"
 
-#, fuzzy
 msgid ""
 "If Xpeccy+ does not know a word, it skips the word and names it in the "
 "emulator's log."
 msgstr ""
-"Si Xpeccy+ no conoce una palabra, se la salta y la menciona en el log de "
-"eventos."
+"Si Xpeccy+ no conoce una palabra, se la salta y la menciona en el log del"
+" emulador."
 
 msgid ""
 "Lists from earlier versions still load: one breakpoint on each line, with"

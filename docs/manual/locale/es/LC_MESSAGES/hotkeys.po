@@ -51,7 +51,6 @@ msgstr ""
 msgid "Modern, Classic and Custom"
 msgstr "Modern, Classic y Custom"
 
-#, fuzzy
 msgid ""
 "Two sets of keys come with Xpeccy+. Pick one in the **Preset** list at "
 "the top of the **Hotkeys** page."
@@ -75,7 +74,6 @@ msgstr ""
 "va con Alt. Aquí Esc no es un atajo, así que llega a la máquina como "
 "BREAK."
 
-#, fuzzy
 msgid ""
 "**Classic** - the keys of earlier versions of Xpeccy+: F1 opens "
 "**Options**, Esc opens the **Debugger**, F9 saves the changed disks, F5 "
@@ -187,7 +185,6 @@ msgstr ""
 "Custom, para una tecla que hayas cambiado, **As in Modern** (o **As in "
 "Classic**), que recupera la tecla del juego original."
 
-#, fuzzy
 msgid ""
 "If you change a key while Modern or Classic is picked, the list switches "
 "to Custom, made from that set. If Custom already holds changes made from "
@@ -199,7 +196,6 @@ msgstr ""
 "del otro juego, Xpeccy+ pregunta antes, porque entonces Custom vuelve a "
 "empezar desde el juego que has elegido ahora y esos cambios se pierden."
 
-#, fuzzy
 msgid ""
 "If the key you press already belongs to another action, the emulator says"
 " which action and asks whether to move the key to the new one. The main "

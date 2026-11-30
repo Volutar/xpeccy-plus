@@ -249,7 +249,6 @@ msgstr ""
 "mientras se reproduce una grabación RZX: sus entradas ya están fijadas, "
 "así que no hay teclas a las que responder;"
 
-#, fuzzy
 msgid ""
 "in Fast Mode and Fast Forward, while the machine is paused or rewound, "
 "while the **Debugger** is open, and while Xpeccy+ types a file's start "

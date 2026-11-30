@@ -34,7 +34,7 @@ msgstr "La fuente, los colores y lo que se ve en el Debugger."
 msgid "**View**:"
 msgstr "**View**:"
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid ""
 "**Font** - the font of all the Debugger's panels. Pick one with the "
 "{icon}`font` button beside it. The menus keep the font of the rest of "

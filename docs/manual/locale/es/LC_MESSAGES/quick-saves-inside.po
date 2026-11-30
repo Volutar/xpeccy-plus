@@ -22,7 +22,6 @@ msgstr ""
 msgid "What a quick save keeps"
 msgstr "Qué contiene un guardado rápido"
 
-#, fuzzy
 msgid ""
 "[Quick saves](files.md#quick-saves) are kept per game, so a game's saves "
 "stay together and the saves of another game do not push them out. For "
@@ -56,7 +55,6 @@ msgstr ""
 " veces un disco para guardar partidas, y una tarjeta contiene un sistema "
 "entero."
 
-#, fuzzy
 msgid ""
 "Xpeccy+ recognizes a game by its content, not by its file name. The same "
 "game opened as a bare file, from an archive or from another folder shares"
@@ -92,7 +90,6 @@ msgstr ""
 msgid "Where the saves go"
 msgstr "Dónde van los guardados"
 
-#, fuzzy
 msgid ""
 "Each game has its own folder in the saves folder. The folder's name is "
 "the game's name with a few characters of its fingerprint: `Exolon - "
@@ -129,7 +126,6 @@ msgstr ""
 "escribió en él. Los discos duros y las tarjetas no se incluyen porque son"
 " demasiado grandes: el guardado solo conserva sus nombres."
 
-#, fuzzy
 msgid ""
 "A save opens on the machine it was taken on; Xpeccy+ switches to that "
 "machine first."
@@ -140,7 +136,6 @@ msgstr ""
 msgid "Undo"
 msgstr "Deshacer"
 
-#, fuzzy
 msgid ""
 "Before every quick load, Xpeccy+ keeps the machine as it is in memory, "
 "with its media and its game. **Undo Quick Load** puts it back. Choose it "

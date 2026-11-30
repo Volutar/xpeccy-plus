@@ -25,7 +25,6 @@ msgstr "Línea de comandos"
 msgid "Xpeccy+ takes file names and options on the command line:"
 msgstr "Xpeccy+ acepta nombres de archivo y opciones en la línea de comandos:"
 
-#, fuzzy
 msgid ""
 "On Windows Xpeccy+ is `xpeccy-plus.exe`. If a name has spaces in it, put "
 "it in quotes."
@@ -40,7 +39,6 @@ msgstr ""
 "`-h` o `--help` muestra la lista de opciones y sale sin abrir la ventana."
 " En Windows, añade `-c` para ver la lista."
 
-#, fuzzy
 msgid ""
 "If Xpeccy+ does not know an option, or an option comes last without its "
 "value, the emulator does not open it as a file. Instead it writes a "
@@ -57,7 +55,6 @@ msgstr ""
 msgid "Files"
 msgstr "Archivos"
 
-#, fuzzy
 msgid ""
 "Every word that is not an option is a file to open: a snapshot, a tape, a"
 " disk or anything else that **File > Open...** can open. To open several "
@@ -111,7 +108,6 @@ msgstr ""
 "cuando lo abres desde el menú (ver [Ejecutar un programa](getting-"
 "started.md#run-a-program)), salvo que `-m` indique la máquina."
 
-#, fuzzy
 msgid ""
 "If **Options** is set to ask for the machine at start, and you name a "
 "file or a machine here, Xpeccy+ skips the **Start Machine** question (see"
@@ -216,7 +212,6 @@ msgstr ""
 "no lo quedan los trainers de un archivo de trucos. Márcalo cuando el "
 "juego haya cargado."
 
-#, fuzzy
 msgid ""
 "`POKE` is `ADR,VAL`: the address and the byte to write there, 0 to 255. "
 "If the byte is `?`, Xpeccy+ asks for it when the trainer is ticked."
@@ -327,7 +322,6 @@ msgstr ""
 msgid "These are for this run only:"
 msgstr "Estas solo valen para esta ejecución:"
 
-#, fuzzy
 msgid ""
 "`--no-gl` - draw the picture without OpenGL, and so with no shader. "
 "Xpeccy+ does this by itself when the computer's graphics have no usable "
@@ -491,7 +485,6 @@ msgstr ""
 "salta. Uno con **Counter** cuenta y deja que la ejecución siga, y uno con"
 " **Log** escribe su línea en el log, igual que en la ventana."
 
-#, fuzzy
 msgid ""
 "What the run prints goes to the standard output. Xpeccy+'s log, if it is "
 "written to the console, goes to the standard error. A run ends with a "
@@ -633,7 +626,6 @@ msgstr ""
 "`--help` muestra algunas opciones `--bench-` más. Sirven para probar el "
 "propio emulador."
 
-#, fuzzy
 msgid ""
 "On Linux and macOS, a shell waits for the run and gets its exit code as "
 "usual. On Windows, the console you start Xpeccy+ from does not wait for "
@@ -690,7 +682,6 @@ msgstr ""
 "Estas opciones solo actúan en este arranque. Los ajustes de **Options** "
 "no cambian."
 
-#, fuzzy
 msgid ""
 "`--log` - write a log file, to `logs/<date>/` beside Xpeccy+. If the "
 "emulator's folder cannot be written to, the log goes to the settings "
@@ -715,7 +706,6 @@ msgstr ""
 "`--log-level LEVEL` — cuánto se escribe: `error`, `warn`, `info` (lo "
 "habitual), `debug` o `trace`."
 
-#, fuzzy
 msgid ""
 "`--log-groups SPEC` - a level for separate parts of Xpeccy+, such as "
 "`\"video:trace,net:off\"`. `\"all:debug\"` sets them all, and a part with"
@@ -729,7 +719,6 @@ msgstr ""
 " `conf`, `core`, `cpu`, `video`, `sound`, `tape`, `disk`, `input`, `hw`, "
 "`file`, `gui`, `gl`, `net` y `brk`."
 
-#, fuzzy
 msgid ""
 "`--log-console` - write the log to the standard error as well, as **To "
 "the console** in **Options** does. On Windows Xpeccy+ has a standard "
@@ -740,7 +729,6 @@ msgstr ""
 "tiene salida de error estándar si se inicia con `-c` o con su salida "
 "redirigida."
 
-#, fuzzy
 msgid ""
 "`-c`, `--console` - Windows only: write to the console Xpeccy+ was "
 "started from, or open a console of its own if there is none. That console"

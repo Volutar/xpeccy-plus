@@ -89,7 +89,7 @@ msgstr ""
 "Elige uno para ponerlo (ver [Las demás caras junto a la imagen](files.md"
 "#the-other-sides-beside-an-image))."
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid ""
 "**New** - put an empty disk into this drive. On a Beta Disk machine, "
 "Xpeccy+ asks **Format for TR-DOS?**. {icon}`ok-apply` **Yes** gives an "
@@ -316,7 +316,6 @@ msgstr ""
 "`.ima`. Si falla el guardado, un mensaje explica por qué y el disco sigue"
 " marcado como modificado."
 
-#, fuzzy
 msgid ""
 "The emulator asks the same question before you eject or replace a changed"
 " disk, and when you close Xpeccy+. **Cancel** keeps the disk in the "

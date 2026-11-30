@@ -927,7 +927,7 @@ msgstr ""
 " propias asignaciones. **Save as...** propone ese nombre y esa ubicación,"
 " así que puedes guardar la tabla de un juego con un solo clic."
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid ""
 "If you change player 1's bindings while a game's file is in use, Xpeccy+ "
 "asks where the change goes. **Game config** saves it into the game's "

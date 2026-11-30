@@ -42,7 +42,6 @@ msgstr ""
 "devices)). En la sección **Sound** se ajusta cómo se reproduce el sonido "
 "y el volumen de cada dispositivo."
 
-#, fuzzy
 msgid ""
 "**Emulate sound**, above the groups, switches the sound off and on. When "
 "it is off, Xpeccy+ plays silence. The machine still runs at its normal "
@@ -80,7 +79,6 @@ msgstr ""
 "sonido de tu ordenador y muestra cuál es. **48000** y **44100** fijan una"
 " frecuencia concreta."
 
-#, fuzzy
 msgid ""
 "**Latency** - how much sound is kept ready ahead of playback, from 10 to "
 "150 ms. A lower value makes the sound follow the picture and the keys "

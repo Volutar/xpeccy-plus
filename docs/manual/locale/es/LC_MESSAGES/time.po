@@ -280,7 +280,6 @@ msgstr ""
 "máquina continúa desde la imagen que está en la pantalla. Todo lo que "
 "vino después de esa imagen se pierde."
 
-#, fuzzy
 msgid ""
 "Rewind is on by default. **Machine > Allow Rewind** switches it off and "
 "on. While it is off, the **Rewind** button is grayed out. While it is on,"

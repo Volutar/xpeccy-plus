@@ -29,7 +29,6 @@ msgstr ""
 "Un elemento con un recuadro y una flecha en su extremo derecho abre una "
 "página en el navegador."
 
-#, fuzzy
 msgid ""
 "**Manual** - this manual, from Xpeccy+'s own files; see [This manual"
 "](getting-started.md#this-manual). If your build came without them, the "

@@ -31,7 +31,6 @@ msgstr "La sección Application"
 msgid "**Machine at start** - see [Machine at start](#machine-at-start)."
 msgstr "**Machine at start**: se explica en [Machine at start](#machine-at-start)."
 
-#, fuzzy
 msgid ""
 "**Listen port** - the network port Xpeccy+ listens on, for tools that "
 "control it."
@@ -87,7 +86,6 @@ msgstr ""
 "{icon}`refresh` **Reset to defaults**: devuelve todos los ajustes a sus "
 "valores por defecto. Tus propias máquinas no se tocan."
 
-#, fuzzy
 msgid ""
 "**Log** - a log file of what Xpeccy+ does, for reporting a problem: "
 "**Write a log file**, **To the console**, **Level**, **Folder**."
@@ -116,7 +114,6 @@ msgstr ""
 msgid "**Ask** - the **Start Machine** window asks every time."
 msgstr "**Ask**: la ventana **Start Machine** te lo pregunta cada vez."
 
-#, fuzzy
 msgid ""
 "**Resume last session** - the last machine used, and it goes on from "
 "where you left off: from the newest autosave, taken when Xpeccy+ closed "
@@ -129,7 +126,6 @@ msgstr ""
 msgid "one of the machines - always that one."
 msgstr "una máquina concreta: siempre esa."
 
-#, fuzzy
 msgid ""
 "On the first start Xpeccy+ asks you (see [The first start](getting-"
 "started.md#the-first-start)). If you name a machine or a file on the "

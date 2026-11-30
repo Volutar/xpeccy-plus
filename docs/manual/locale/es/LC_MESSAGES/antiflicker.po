@@ -199,7 +199,6 @@ msgstr ""
 "colores llevan unos seis fotogramas alternándose. El movimiento normal "
 "sigue nítido, incluso un scroll de 1 píxel a 50 fotogramas por segundo."
 
-#, fuzzy
 msgid ""
 "When a GigaScreen picture scrolls, both of its pictures move, and no "
 "pixel takes turns in its place any more. So Xpeccy+ cuts the picture into"

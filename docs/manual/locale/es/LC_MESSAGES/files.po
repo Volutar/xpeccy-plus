@@ -293,7 +293,6 @@ msgstr ""
 msgid "Opening a file"
 msgstr "Abrir un archivo"
 
-#, fuzzy
 msgid ""
 "**File > Open...** opens Xpeccy+'s file dialog. You can also drop a file "
 "onto the window, pick one from **File > Recent** or from **Favorites**, "
@@ -390,7 +389,7 @@ msgstr ""
 "Un snapshot, una cinta o un disco comprimidos en un archivo `.zip`, `.gz`"
 " o `.7z` se abren como si no lo estuvieran. Abre el archivo comprimido, "
 "arrástralo a la ventana, elígelo en **Recent** o indícalo en la línea de "
-"comandos. No hace falta ningún programa para descomprimirlo."
+"comandos. No hace falta ninguna aplicación para descomprimirlo."
 
 msgid ""
 "Xpeccy+ offers only the images of the kind you are opening: **Disk** in "
@@ -596,7 +595,6 @@ msgstr ""
 msgid "The file dialog"
 msgstr "La ventana de archivos"
 
-#, fuzzy
 msgid ""
 "All opening and saving goes through Xpeccy+'s own file dialog, the same "
 "on every system. It opens in the folder you used last, at the size you "
@@ -639,7 +637,6 @@ msgstr ""
 "disquetera con disco. Escribe la extensión del formato que quieras. Sin "
 "extensión, el archivo recibe `.szx`, `.tap` o `.trd`."
 
-#, fuzzy
 msgid ""
 "If a tape or a disk is in, there are two snapshot types. **Snapshot with "
 "tape and disks** puts the images inside the `.szx`. **Snapshot** only "
@@ -674,7 +671,6 @@ msgstr ""
 "ejemplo, la cinta tiene bloques que no caben en un `.tap`, o se intenta "
 "guardar como `.trd` un disco que no es TR-DOS."
 
-#, fuzzy
 msgid ""
 "**File > Save Changed Disks** saves every disk that was written to, each "
 "to its own file. It asks about each disk first: **Yes**, **No** or "
@@ -739,7 +735,6 @@ msgstr ""
 "como están. Las imágenes que contiene el snapshot vuelven a ponerse con "
 "sus nombres de antes."
 
-#, fuzzy
 msgid ""
 "A disk carried in a snapshot goes back to its file only when you save it."
 " If it had unsaved changes when the snapshot was taken, or its file is no"
@@ -939,7 +934,6 @@ msgstr ""
 msgid "Autosaves"
 msgstr "Guardados automáticos"
 
-#, fuzzy
 msgid ""
 "When Xpeccy+ closes, it saves the machine. **File > Resume Last Session**"
 " brings that back: the machine, the game and its media. If you hold the "
@@ -1041,7 +1035,6 @@ msgstr ""
 msgid "Exit"
 msgstr "Exit"
 
-#, fuzzy
 msgid ""
 "**File > Exit** closes Xpeccy+ (on macOS it is **Quit** in the "
 "application menu). Before it closes, it asks about every changed disk and"

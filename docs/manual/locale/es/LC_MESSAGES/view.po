@@ -84,7 +84,6 @@ msgstr ""
 "macOS el botón verde activa la pantalla completa, y un clic sobre él con "
 "Option pulsada maximiza la ventana."
 
-#, fuzzy
 msgid ""
 "The window's size is remembered. If you close Xpeccy+ while it is "
 "maximized, it starts maximized next time, on the same screen. If you "
@@ -335,7 +334,6 @@ msgstr ""
 "fill](options-video.md#side-fill)). Sin OpenGL solo se pueden elegir "
 "**Border + Black** y **Black**."
 
-#, fuzzy
 msgid ""
 "Fullscreen is remembered: if you close Xpeccy+ in fullscreen, it starts "
 "in fullscreen next time."
@@ -346,7 +344,6 @@ msgstr ""
 msgid "Always on Top"
 msgstr "Always on Top"
 
-#, fuzzy
 msgid ""
 "**View > Always on Top** keeps the main window over the windows of other "
 "programs, even when another program is in use. Xpeccy+'s own windows - "
@@ -679,7 +676,6 @@ msgstr ""
 msgid "**Delete preset** - removes a preset of yours."
 msgstr "**Delete preset**: elimina uno de tus presets."
 
-#, fuzzy
 msgid ""
 "Your changes to the looks go into the file that **Export settings...** "
 "writes, and **Reset to defaults** puts every look back as it came with "
@@ -803,7 +799,7 @@ msgstr ""
 "La paleta integrada **Xpeccy+** no se puede editar, así que con ella el "
 "botón de edición aparece en gris."
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid ""
 "If you have edited a bundled palette, a second button, {icon}`refresh`, "
 "appears beside the edit button. It asks first, then deletes your edited "

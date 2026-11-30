@@ -167,7 +167,6 @@ msgstr ""
 msgid "When the time jumps"
 msgstr "Cuando el tiempo da un salto"
 
-#, fuzzy
 msgid ""
 "The sound waiting to be played follows on from the machine's last moment."
 " After Fast Mode, a rewind, an opened file, a reset or a switch to "

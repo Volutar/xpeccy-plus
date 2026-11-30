@@ -127,7 +127,6 @@ msgstr "**Debugger** en el menú contextual de la imagen;"
 msgid "the **Debugger** hotkey: F10 (Modern), Esc (Classic);"
 msgstr "el atajo **Debugger**: F10 (Modern), Esc (Classic);"
 
-#, fuzzy
 msgid ""
 "`-d` on the command line opens it as soon as Xpeccy+ starts (see [Command"
 " line](command-line.md#debugging));"
@@ -396,7 +395,7 @@ msgstr ""
 msgid "A panel cannot be closed, and it cannot leave the window."
 msgstr "Un panel no se puede cerrar ni sacar de la ventana."
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid ""
 "The Debugger keeps the arrangement the next time it opens, and the next "
 "time Xpeccy+ starts. To get back the arrangement it ships with, choose "

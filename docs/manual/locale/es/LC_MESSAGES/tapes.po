@@ -501,7 +501,6 @@ msgstr ""
 "estándar puede pasar a `.tap`. Cualquier otra cinta, expórtala como "
 "grabación WAV (ver más abajo)."
 
-#, fuzzy
 msgid ""
 "As with a disk, Xpeccy+ asks about a changed tape before you eject it or "
 "open another tape, and when the emulator closes: **Tape: game.tap has "

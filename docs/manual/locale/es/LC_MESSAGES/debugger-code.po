@@ -499,7 +499,6 @@ msgstr ""
 "elegida en la **Labels List** y cada registro pulsado en el panel "
 "**CPU**."
 
-#, fuzzy
 msgid ""
 "**Bookmark 1** to **Bookmark 5** remember the address at the top of the "
 "listing. **Go to bookmark 1** to **Go to bookmark 5** take the listing "
@@ -1036,7 +1035,6 @@ msgstr ""
 "como `PC == READ_SECTORS` solo se cumple, y un breakpoint en esa "
 "dirección solo actúa, mientras esa ROM está paginada."
 
-#, fuzzy
 msgid ""
 "Your own labels come first. If one of your labels has the same name, an "
 "address or an instruction gets yours, and if one of yours is at the same "
@@ -1454,7 +1452,6 @@ msgstr ""
 "**Block separator**: la fila vacía después de cada retorno y cada salto. "
 "Activado por defecto."
 
-#, fuzzy
 msgid ""
 "**Show segment** - addresses as the memory and page they are in: "
 "`RAM:05:0000` is the first byte of RAM page 5, `ROM:00:0038` a byte of "

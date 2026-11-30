@@ -31,13 +31,13 @@ msgstr "**Barra de menús** — todos los comandos, cada uno con su tecla al lad
 msgid "**Toolbar** - the commands you use most, one click away."
 msgstr "**Barra de herramientas** — los comandos más usados, a un solo clic."
 
-#, fuzzy
 msgid ""
 "**Picture** - the machine's screen. Short messages from Xpeccy+ appear in"
 " the lower left corner of the picture and fade away."
 msgstr ""
-"**Imagen** — la pantalla de la máquina. En su esquina inferior izquierda "
-"aparecen mensajes breves de Xpeccy+, que se desvanecen al poco."
+"**Imagen** — la pantalla de la máquina. En la esquina inferior izquierda "
+"de la imagen aparecen mensajes breves de Xpeccy+, que se desvanecen al "
+"poco."
 
 msgid "**Status bar** - the machine, its tape and drives, speed."
 msgstr ""

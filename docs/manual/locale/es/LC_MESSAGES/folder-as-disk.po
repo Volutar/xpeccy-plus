@@ -42,7 +42,6 @@ msgstr ""
 msgid "A disk made up as it is read"
 msgstr "Un disco que se construye a medida que se lee"
 
-#, fuzzy
 msgid ""
 "When you open a folder, Xpeccy+ reads its tree once - names, sizes, dates"
 " - and lays out a FAT32 disk in memory around it. The disk has a "
@@ -181,7 +180,6 @@ msgstr ""
 msgid "Writing back"
 msgstr "Escritura en la carpeta"
 
-#, fuzzy
 msgid ""
 "A DOS does not write a file all at once. It writes the data, then the "
 "file table, then the directory, and in between the disk is half done. So "
@@ -202,7 +200,6 @@ msgstr ""
 "carpeta: archivos nuevos, archivos modificados, cambios de nombre, "
 "traslados y borrados."
 
-#, fuzzy
 msgid "The emulator is careful with your files:"
 msgstr "Xpeccy+ trata tus archivos con cuidado:"
 

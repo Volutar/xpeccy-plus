@@ -193,7 +193,6 @@ msgstr ""
 msgid "Record Sound to WAV"
 msgstr "Record Sound to WAV"
 
-#, fuzzy
 msgid ""
 "**Capture > Record Sound to WAV...** asks for a file name and writes "
 "everything the machine plays into that file, until you choose the command"

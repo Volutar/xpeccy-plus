@@ -278,7 +278,6 @@ msgstr ""
 "reproduce igual. Mientras se reproduce un RZX, la ventana no escribe nada"
 " en la memoria."
 
-#, fuzzy
 msgid ""
 "Cheats last until Xpeccy+ closes. A snapshot saved while a cheat is on "
 "has the poked bytes in it."

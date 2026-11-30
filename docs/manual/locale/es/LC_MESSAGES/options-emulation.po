@@ -86,7 +86,6 @@ msgstr ""
 "los fotogramas pasan por un búfer y el movimiento es más suave. Está "
 "activado por defecto."
 
-#, fuzzy
 msgid ""
 "**Run ahead** makes keys respond sooner by one or two frames. Each frame,"
 " Xpeccy+ emulates that many frames further, shows the picture from there,"

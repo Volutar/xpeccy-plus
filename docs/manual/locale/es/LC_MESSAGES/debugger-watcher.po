@@ -135,7 +135,6 @@ msgstr ""
 "muestra `??`. Una vigilancia **RAM addr** sigue leyendo la página de RAM "
 "de la etiqueta."
 
-#, fuzzy
 msgid "The watches are not kept when Xpeccy+ closes."
 msgstr "Las vigilancias se pierden al cerrar Xpeccy+."
 

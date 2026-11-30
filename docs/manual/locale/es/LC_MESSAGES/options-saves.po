@@ -40,7 +40,6 @@ msgstr ""
 msgid "**Snapshots**"
 msgstr "**Snapshots**"
 
-#, fuzzy
 msgid ""
 "**Embed media** - a snapshot saved with **File > Save...** carries the "
 "tape and the disks, as they were. If this is off, the snapshot only links"
@@ -99,7 +98,6 @@ msgstr ""
 msgid "**Autosaves**"
 msgstr "**Autosaves**"
 
-#, fuzzy
 msgid ""
 "**Autosave on exit** - the machine is saved as Xpeccy+ closes, for **File"
 " > Resume Last Session**."
@@ -142,7 +140,6 @@ msgstr ""
 "botón. Si el campo está vacío, van a la carpeta `saves` de la [carpeta de"
 " ajustes](getting-started.md#where-the-settings-are)."
 
-#, fuzzy
 msgid ""
 "**Delete saves older than** - at each start, Xpeccy+ deletes saves older "
 "than so many days, in every game. **Off** by default. **File > Save "
