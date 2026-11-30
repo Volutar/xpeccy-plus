@@ -103,7 +103,7 @@ The rest of the **Sound** page is the same for every machine.
 ```{index} A machine's own, Overridden, Global setting, Machine spec
 ```
 
-A machine can sound different from what this page says. It can have its own **PSG stereo**
+A machine can sound different from what this page says. It can have its own **Stereo**
 in **Machine: PSG** (see [PSG](options-machine.md#psg)) and its own **Board filter** on the
 **Machine** page (see [Board filter](options-machine.md#board-filter)). Those lists have:
 
