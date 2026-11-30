@@ -24,19 +24,19 @@ before that point is upstream's history and is not repeated here.
     picks at power-on. *(fitted to NEO SPECTRUMAN's photos of a +2)*
   - **Scanlines**, beside None: plain lines with a hard or a soft dot, a line of the picture at
     any window size.
-  - **A sheet of knobs** for a look with settings - the gear beside the list, or View > Display
-    > Settings: each move shows on the picture at once and stays with the look, and Save as
-    preset makes a look of your own.
+  - **A sheet of knobs** for a look with settings - the gear beside the list, or
+    View > Display > Settings: each move shows on the picture at once and stays with the look,
+    and Save as preset makes a look of your own.
   - **Flat screen** (View > Display), on at first, keeps every look flat, with no curvature or
     corners.
   - The older shader files are under Display > Legacy shaders (deprecated), to be removed in a
     coming release; a config naming one then opens the nearest CRT look.
 
-- **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and Options >
-  Video. Frame is a slope round the screen with the picture's reflection in it, Themed Frame the
-  same in the window's own color; Dark Monitor and Beige Monitor add a cabinet. Settings... sets
-  its depth, rim, corners, reflection and zoom while you look, and it follows a curved screen.
-  Cabinets of your own: `res/bezels/README.md`.
+- **Bezel**: a monitor's cabinet around the picture - View > Display > Bezel and
+  Options > Video. Frame is a slope round the screen with the picture's reflection in it, Themed
+  Frame the same in the window's own color; Dark Monitor and Beige Monitor add a cabinet.
+  Settings... sets its depth, rim, corners, reflection and zoom while you look, and it follows a
+  curved screen. Cabinets of your own: `res/bezels/README.md`.
 
 - **Robik**, the 48K clone from Cherkasy:
   - Its V03 ROM with Cyrillic, its 11 extra keys with a keymap for them, its own frame and
@@ -87,9 +87,9 @@ before that point is upstream's history and is not repeated here.
   screen, opened any way a file opens, is shown over the paused machine with its border and
   FLASH until a key or a click; the machine goes on as it was.
 
-- **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module: Options
-  > Machine, ZiFi: ESP-01 (emulated), not connected at first, on the computer's network; the
-  ZiFi client and ESP probe 2 run on it. A snapshot keeps it.
+- **Wi-Fi on the ZX Evolution (TSConf)**: ZiFi, the board's ports for an ESP-01 module:
+  Options > Machine, ZiFi: ESP-01 (emulated), not connected at first, on the computer's network;
+  the ZiFi client and ESP probe 2 run on it. A snapshot keeps it.
 
 - **Disks and cards** in Options > Machine:
   - **SMUC 2.x**: the home-made boards whose ports answer outside TR-DOS too, as Z-Player and
@@ -138,9 +138,10 @@ before that point is upstream's history and is not repeated here.
   - The virtual keyboard draws faster.
 
 - **Plainer wording**: tooltips, notes in Options and messages say in plain words what a setting
-  or a message is about, and take no more room than before. Renamed: Options > Application, Last
-  machine used; the input overlay's sources Auto: replay or your keys and What you press; the
-  Cheats window's POKE button.
+  or a message is about, and take no more room than before. The user manual is rewritten the
+  same way, and its Russian, Ukrainian and Spanish translations are made anew. Renamed:
+  Options > Application, Last machine used; the input overlay's sources Auto: replay or your
+  keys and What you press; the Cheats window's POKE button.
 
 - **ZXM-Phoenix is the real board now**, revision 08.1, from its schematics and firmware: its
   own frame and a border that changes every eight pixels, so demos written for it draw their
@@ -242,9 +243,9 @@ before that point is upstream's history and is not repeated here.
   open. *(reported by Volutar)*
 
 - **Smaller fixes**:
-  - The picture of File > Resume Last Session can be clicked without the menu closing, File >
-    Reload after a quick load opens the game the title names, and a palette changed while paused
-    shows at once. *(reported by Volutar)*
+  - The picture of File > Resume Last Session can be clicked without the menu closing,
+    File > Reload after a quick load opens the game the title names, and a palette changed while
+    paused shows at once. *(reported by Volutar)*
   - The arrows of a keyboard player no longer move around the Gamepads window, and the wheel
     over a list in Options > File types scrolls the table. *(reported by Volutar)*
   - A tape being recorded is asked about at exit; Import and Reset to defaults in Options take
