@@ -8,8 +8,8 @@ CPU registers, the memory, the stack and the state of the devices. From there yo
 program one instruction at a time, change registers and memory, and set breakpoints that
 stop the machine where you want it.
 
-This page is about the window, opening and closing it, and running and stepping. Each panel
-has a page of its own, listed at the end of [The panels](#the-panels).
+This page covers the window, how to open and close it, and how to run and step the
+program. Each panel has a page of its own, listed at the end of [The panels](#the-panels).
 
 ## The window
 
@@ -29,11 +29,11 @@ has a page of its own, listed at the end of [The panels](#the-panels).
    [MEMMAP panel](debugger-memmap.md).
 6. **STACK** - the words on the stack. See [STACK panel](debugger-stack.md).
 
-Most pictures of the Debugger chapters show it stopped in a game, Exolon (Raffaele Cecco,
+Most pictures in the Debugger chapters show it stopped in a game, Exolon (Raffaele Cecco,
 Hewson, 1987), with three labels and three breakpoints set for it.
 
-The window title is **Xpeccy+ Debugger**. The Debugger keeps its own position and size,
-and its own font, set on the **Debugger** page of **Options**.
+The window title is **Xpeccy+ Debugger**. The Debugger keeps its own position and size. It
+also has its own font, which you set on the **Debugger** page of **Options**.
 
 ## Opening and closing
 
@@ -45,7 +45,7 @@ Open the Debugger in any of these ways:
 - **Tools > Debugger**, or the {icon}`bug` **Debugger** button on the toolbar;
 - **Debugger** in the menu that a right-click on the picture opens;
 - the **Debugger** hotkey: F10 (Modern), Esc (Classic);
-- `-d` on the command line opens it as soon as the program starts (see
+- `-d` on the command line opens it as soon as Xpeccy+ starts (see
   [Command line](command-line.md#debugging));
 - a breakpoint opens it by itself when the machine reaches it (see
   [Breakpoints panel](debugger-breakpoints.md)), unless [DeZog](debugger-dezog.md) is
@@ -53,13 +53,13 @@ Open the Debugger in any of these ways:
 
 While the Debugger is open, the machine stands still. There is no sound, fast mode is
 switched off, and keys pressed in the main window do not reach the machine. The picture in
-the main window shows the frame as far as the machine had drawn it; the part not drawn yet
-shows the previous frame, darkened. A click on the main window brings the Debugger back to
-the front.
+the main window shows the frame as far as the machine had drawn it. The part not drawn yet
+shows the previous frame, darkened. If you click the main window, the Debugger comes back
+to the front.
 
 To let the machine run on, close the Debugger: press Esc, press the **Debugger** hotkey
 again, or close the window. The machine goes on from the instruction the Debugger shows.
-That instruction runs first even if a breakpoint is on it, so the machine does not stop on
+That instruction runs first even if a breakpoint is on it, so the machine does not stop at
 the same place again at once.
 
 ## The panels
@@ -67,9 +67,9 @@ the same place again at once.
 ```{index} panel
 ```
 
-Every part of the window is a panel that can be moved. Panels that share a place are
-tabs: click a tab to bring its panel to the front. Some tabs show only an icon; the name of
-the panel in front is in its title bar.
+Every part of the window is a panel that you can move. Panels that share a place are
+shown as tabs. Click a tab to bring its panel to the front. Some tabs show only an icon,
+and the name of the panel in front is shown in its title bar.
 
 | Panel | What it shows | Explained in |
 |---|---|---|
@@ -97,11 +97,10 @@ are there only on a machine with a disk interface. **ZX Evo** is there only on a
 Evolution, with TSConf or BaseConf, and **Palette** on every other machine. **ZX Next** is
 there only on a ZX Spectrum Next.
 
-**Screen**, **Sound Chip** and **Heat map** can also be windows of their own: **Tools >
-Screen**, **Tools > Sound Chips** and **Tools > Heat Map** open them, and they work while
-the machine runs. **ZX Evo** and
-**ZX Next** can be too, from the {icon}`display` button at the top right of the panel. See
-[Device panels](#device-panels).
+**Screen**, **Sound Chip** and **Heat map** can also be windows of their own, which work
+while the machine runs. **Tools > Screen**, **Tools > Sound Chips** and
+**Tools > Heat Map** open them. **ZX Evo** and **ZX Next** can be windows too: use the
+{icon}`display` button at the top right of the panel. See [Device panels](#device-panels).
 
 ### Arranging the panels
 
@@ -111,12 +110,12 @@ the machine runs. **ZX Evo** and
 Drag a panel by its title bar and drop it where you want it: beside another panel, above
 or below it, or onto it to put the two panels on tabs. Drop it at the far left or far right
 edge of the window to give it a column of its own. Drag the line between two panels to
-share the room differently.
+change how they share the space.
 
 A panel cannot be closed, and it cannot leave the window.
 
-The arrangement is kept: the next time the Debugger opens, and the next time the program
-starts. To get the arrangement it ships with, choose **Reset panel layout** from the
+The Debugger keeps the arrangement the next time it opens, and the next time Xpeccy+
+starts. To get back the arrangement it ships with, choose **Reset panel layout** from the
 {icon}`settings` **Options** button over the listing. This command also brings the window
 back to its original size.
 
@@ -127,8 +126,9 @@ back to its original size.
 
 Besides the CPU and the memory, the Debugger shows the state of the machine's devices: the
 screen, the sound chips, the tape, the floppy disk controller, the clock chip and the
-palette, and on a ZX Evolution or a ZX Spectrum Next its video hardware. Each is a panel of its own, on a tab
-beside **Breakpoints** or **DUMP**. Like every panel, they show the state the machine stopped in and change with each step.
+palette, and on a ZX Evolution or a ZX Spectrum Next its video hardware. Each is a panel of
+its own, on a tab beside **Breakpoints** or **DUMP**. Like every panel, they show the state
+in which the machine stopped, and they change with each step.
 
 The **Screen** and **Sound Chip** panels can also be windows of their own that work while
 the machine runs: see [Screen and Sound Chips windows](tools.md#screen-and-sound-chips-windows).
@@ -148,7 +148,7 @@ So can the **ZX Evo** and **ZX Next** panels: see
 | **ZX Next** | a ZX Spectrum Next | see its registers, sprites, copper, layers, tilemap, palettes and DMA |
 
 **ZX Evo** and **ZX Next** are made for one machine each. On a ZX Evolution, **ZX Evo**
-takes the place of **Palette** and has a **Palette** tab of its own; on the Next,
+takes the place of **Palette** and has a **Palette** tab of its own. On the Next,
 **Palette** stays beside **ZX Next**.
 
 ### The pages of the panels
@@ -193,7 +193,7 @@ a button to see its name. The menus that belong to the listing are described in 
 | {icon}`label` **Labels** | show, load, save and list labels - see [Disasm panel](debugger-code.md) |
 | {icon}`bars` **View** | show the lines as **Opcode**, **Byte**, **ASCII**, **Word** or **Address** - see [Disasm panel](debugger-code.md) |
 | {icon}`arrGreen` **Trace** | the kinds of trace - see [Trace](#trace) |
-| {icon}`other` **Tools** | **Search**, **Fill...**, **Sprite scanner** ([DUMP panel](debugger-memory.md)), **Keyboard** (the [Virtual Keyboard](view.md#virtual-keyboard)), **Watcher** ([Breakpoints panel](debugger-breakpoints.md)) |
+| {icon}`other` **Tools** | **Search**, **Fill...**, **Sprite scanner** ([DUMP panel](debugger-memory.md)), **Keyboard** (the [Virtual Keyboard](view.md#virtual-keyboard)), **Watcher** ([Watcher](debugger-watcher.md)) |
 | {icon}`settings` **Options** | how the listing looks, writing to ROM, runtime mapping ([Disasm panel](debugger-code.md)), and **Reset panel layout** |
 | {icon}`refresh` **Reload snapshot & labels** | opens the last file again and its labels, as **File > Reload** does |
 | {icon}`floppy` (disk) | **Disasm to file**, **Load dump**, **Save dump**, **Load session**, **Save session** - see [Disasm panel](debugger-code.md) and [DUMP panel](debugger-memory.md) |
@@ -204,7 +204,7 @@ a button to see its name. The menus that belong to the listing are described in 
 ```
 
 These keys work while the Debugger has the focus. The **Hotkeys** page of **Options** lists
-them under **Debugger**, and changes them there (see [Hotkeys page](hotkeys.md)).
+them under **Debugger**, and you can change them there (see [Hotkeys page](hotkeys.md)).
 
 | Action | Modern | Classic | What it does |
 |---|---|---|---|
@@ -216,7 +216,7 @@ them under **Debugger**, and changes them there (see [Hotkeys page](hotkeys.md))
 | Trace | Ctrl+T | Ctrl+T | runs instruction by instruction until you press a key |
 | Close | Esc | Esc | closes the Debugger and lets the machine run |
 
-After each step every panel shows the new state, and the registers that changed are
+After each step, every panel shows the new state, and the registers that changed are
 marked.
 
 ```{index} Step in, Step over, Step out, Stop here
@@ -240,13 +240,14 @@ in the listing. Click the line first, so the listing has the focus.
 
 **Step over**, **Step out** and **Stop here** let the machine run with the Debugger
 closed. If a breakpoint stops the machine first, or you open the Debugger yourself, the
-place where the machine was to stop is forgotten. If the program never gets there, the
-machine just runs on.
+Debugger forgets the place where the machine was to stop. If the program never gets there,
+the machine just runs on.
 
-While you step or trace, breakpoints are not checked. They work again once the machine
-runs with the Debugger closed, from the instruction at PC: a read, a write or a port it
-uses can stop the machine at once, and the Debugger then stays open after that instruction.
-So **Step out** with PC on the RET itself stops after that RET.
+While you step or trace, the Debugger does not check breakpoints. They work again once the
+machine runs with the Debugger closed, starting from the instruction at PC. A read, a write
+or a port that this instruction uses can stop the machine at once, and the Debugger then
+stays open after that instruction. So if PC is on the RET itself, **Step out** stops after
+that RET.
 
 ### Trace
 
@@ -270,7 +271,7 @@ The {icon}`arrGreen` **Trace** button over the listing holds four kinds of trace
 ```{index} trace; log format
 ```
 
-The first line of a trace log names the columns. On a Z80 it reads:
+The first line of a trace log gives the names of the columns. On a Z80 it reads:
 
 ```
 addr|command|PC|AF|BC|DE|HL|SP|AF'|BC'|DE'|HL'|IX|IY|IR|IM|IFF1|IFF2
@@ -278,8 +279,8 @@ addr|command|PC|AF|BC|DE|HL|SP|AF'|BC'|DE'|HL'|IX|IY|IR|IM|IFF1|IFF2
 
 Each following line is one instruction: its address, the instruction itself, and the
 registers after it ran, in hex. The columns are separated by `|`, and the numbers are in
-quotes so that a spreadsheet keeps them as text: open the file there with `|` as the
-separator.
+quotes so that a spreadsheet keeps them as text. To open the file in a spreadsheet, use
+`|` as the separator.
 
 ### The T-state counter
 
@@ -297,8 +298,8 @@ Above the listing, on the right, are two numbers:
 Tick **Accumulate T** to add the steps up: the left number keeps growing from step to step
 until you untick it. Ticking it starts the count again from 0.
 
-The count is the real time on the machine, with memory contention and the interrupts that
-came in between.
+The count is the real time on the machine, including memory contention and the interrupts
+that came in between.
 
 ## Examples
 
@@ -322,8 +323,8 @@ A program on tape usually loads a code block and starts it at its first byte. Th
 7. Press F7 to run one instruction at a time and watch the registers change. Press F8 on a
    CALL to run the whole subroutine at once.
 
-The breakpoint stays and stops the machine there again the next time. Press Space on the
-line again to remove it.
+The breakpoint stays, and it stops the machine there again the next time. Press Space on
+the line again to remove it.
 
 ![Stopped at the start of a program](images/dbg-example-start.png)
 

@@ -3,11 +3,11 @@
 ```{index} Floppy Drives
 ```
 
-The floppy drives are in the **Media** menu: **Floppy Drives** has the commands of each
-drive, **Disk Manager** shows the files on the disks, **Fast Disk Access** skips the
-waits of a real drive. Which machine has which drives is in
-[Which machine has what](media.md#which-machine-has-what); the drives themselves are set up
-in [Machine: Floppy Disk](options-machine.md#machine-floppy-disk).
+The floppy drives are in the **Media** menu. **Floppy Drives** has the commands of each
+drive, **Disk Manager** shows the files on the disks, and **Fast Disk Access** skips the
+waits of a real drive. [Which machine has what](media.md#which-machine-has-what) lists
+which machine has which drives. You set up the drives themselves in
+[Machine: Floppy Disk](options-machine.md#machine-floppy-disk).
 
 ## Putting a disk in
 
@@ -24,20 +24,20 @@ Open a disk image with **File > Open...**, or drop it onto the window: it goes i
 ![Media > Floppy Drives](images/menu-floppy.png)
 
 **Media > Floppy Drives** has a submenu for each drive the machine has. The submenu is named
-after the disk in the drive, or **(empty)**; the drive letter is on its icon. A star after
+after the disk in the drive, or **(empty)**. The drive letter is on its icon. A star after
 the name means the disk has been changed and not saved yet. Each submenu has:
 
 - **Open...** - put a disk image into this drive. It is only mounted: nothing starts, and
   the machine stays the same.
-- the other disks of the set, under **Open...** - the disks beside this drive's one, or for
-  an empty drive the disks beside drive A's; pick one to put it in (see
+- the other disks of the set, under **Open...** - the disks beside this drive's disk, or,
+  for an empty drive, the disks beside drive A's disk. Pick one to put it in (see
   [The other sides beside an image](files.md#the-other-sides-beside-an-image)).
-- **New** - put an empty disk into this drive. On a Beta Disk machine you are asked
-  **Format for TR-DOS?**: {icon}`ok-apply` **Yes** gives an empty TR-DOS disk ready for
-  files, {icon}`cancel` **No** gives an unformatted one, for a program that formats it
+- **New** - put an empty disk into this drive. On a Beta Disk machine, Xpeccy+ asks
+  **Format for TR-DOS?**. {icon}`ok-apply` **Yes** gives an empty TR-DOS disk ready for
+  files. {icon}`cancel` **No** gives an unformatted disk, for a program that formats it
   itself.
 - **Save** - write the disk back to the file it came from.
-- **Save As...** - write the disk to a new file; you pick the name and the format.
+- **Save As...** - write the disk to a new file. You pick the name and the format.
 - **Eject** - take the disk out.
 - **Write Protect** - the machine cannot write to this disk, as with the tab on a real one.
 
@@ -60,14 +60,15 @@ A right-click on a drive's {icon}`diskGreen` light in the status bar opens the s
 | `.$B`, `.$C`... | yes | - | Hobeta: one TR-DOS file |
 
 A TR-DOS disk can be up to 1 MB: 128 cylinders, the most TR-DOS can count. A real drive
-stops at about 86 cylinders; with a larger image in it, the drive goes as far as the image
-does. Such a disk saves whole as `.trd`, `.scl` or `.udi`; `.dsk` holds 86 cylinders and
-refuses it.
+stops at about 86 cylinders. With a larger image in it, the drive goes as far as the image
+does. Such a disk is saved whole as `.trd`, `.scl` or `.udi`. A `.dsk` holds 86 cylinders,
+so such a disk cannot be saved as `.dsk`.
 
 A **Hobeta** file is not a disk but a single TR-DOS file. Opening it into a drive adds the
-file to the disk that is there; an empty drive gets a new TR-DOS disk with the file on it.
+file to the disk that is there. If the drive is empty, it gets a new TR-DOS disk with the
+file on it.
 
-Any other file can be opened as **RAW file to disk**: it is copied onto the TR-DOS disk in
+You can open any other file as **RAW file to disk**. It is copied onto the TR-DOS disk in
 the drive as one file, named after the host file. A file longer than 65280 bytes is split
 into several parts.
 
@@ -77,14 +78,14 @@ into several parts.
 ```
 
 Most TR-DOS disks start with a file named `boot`, which the machine runs when it boots from
-the disk. When a TR-DOS disk has no `boot` of its own, Xpeccy+ adds one as the disk is opened,
+the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ adds one when you open the disk,
 so the disk starts by itself and shows a menu of its files. Adding this file does not count
 as a change to the disk, and the image file is not touched unless you save the disk.
 
 To stop this, open the **Machine** page of **Options**, click the {icon}`settings` gear in
 the **Floppy disk** row and clear **Add boot loader**. The file added is `boot.$B` in the
-[settings folder](getting-started.md#where-the-settings-are); put another Hobeta file there
-under the same name to use your own.
+[settings folder](getting-started.md#where-the-settings-are). To use your own, put another
+Hobeta file there under the same name.
 
 ## Fast Disk Access
 
@@ -110,12 +111,12 @@ save the disk.
 **File > Save Changed Disks** asks about each drive whose disk was changed:
 **Disk A: game.trd has been changed. Do you want to save it?** **Yes** writes the disk to its
 file, **No** goes on without saving it, **Cancel** stops asking. For a new disk that has no
-file yet you are asked for a file name. The same happens for a disk opened from a format
-Xpeccy+ reads but does not write, such as `.td0`, `.fdi` or `.ima`. When a save fails, a
-message says why, and the disk stays changed.
+file yet, it asks for a file name. It does the same for a disk opened from a format Xpeccy+
+reads but does not write, such as `.td0`, `.fdi` or `.ima`. If a save fails, a message says
+why, and the disk stays changed.
 
-Before a changed disk is ejected or replaced, and when you close Xpeccy+, you are asked the
-same question. **Cancel** keeps the disk in the drive, or keeps the program open.
+The emulator asks the same question before you eject or replace a changed disk, and when you
+close Xpeccy+. **Cancel** keeps the disk in the drive, or keeps Xpeccy+ open.
 
 With **Remember mounted media** on the **File types** page of **Options**, the disks in the
 drives are opened again at the next start.
@@ -127,26 +128,26 @@ drives are opened again at the next start.
 
 ![The Disk Manager](images/disk-manager.png)
 
-**Media > Disk Manager** (also {icon}`fdd_disk` on the toolbar, and a click on a drive
-{icon}`diskGreen` light in the status bar, which opens that drive's tab) shows what is in
-the drives and on the disks. In the picture drive A holds Fire 'n Ice (n-Discovery, 2003).
+**Media > Disk Manager** shows what is in the drives and on the disks. The {icon}`fdd_disk`
+toolbar button opens it too, and so does a click on a drive's {icon}`diskGreen` light in the
+status bar, which opens that drive's tab. In the picture, drive A holds Fire 'n Ice
+(n-Discovery, 2003).
 
 - **Tabs** - one for each drive, named after the disk's own TR-DOS label or the file name.
   **Fast disk access** beside them is the same switch as in the **Media** menu.
-- **The line under the tabs** - the file in the drive, whose arrow lists the other disks of
-  its set, then buttons to {icon}`fileopen` open
-  a disk image, {icon}`doc-new` insert a new disk, {icon}`floppy` save the changes to the
-  disk's own file, {icon}`save-as` save the disk to a new file, and {icon}`tape-eject` eject,
-  {icon}`tape-prev` the previous and {icon}`tape-next` the next disk of the set (gray when
-  the disk has none), and the **Write protect** box.
-  They do what the **Floppy Drives** menu does.
+- **The line under the tabs** - the file in the drive (its arrow lists the other disks of
+  its set), then buttons to {icon}`fileopen` open a disk image, {icon}`doc-new` insert a
+  new disk, {icon}`floppy` save the changes to the disk's own file, {icon}`save-as` save the
+  disk to a new file, and {icon}`tape-eject` eject it, then {icon}`tape-prev` the previous
+  and {icon}`tape-next` the next disk of the set (gray if the disk has none), and the
+  **Write protect** box. They do what the **Floppy Drives** menu does.
 - **The catalog** - the files on a TR-DOS disk: **Name**, **Ext**, **Start**, **Length**,
   **SecLen** (length in sectors), **Trk** and **Sec** (where the file begins). A +3DOS disk
-  has columns of its own (see below); any other disk shows no catalog. A +3 disk that starts
-  its own loader and has no +3DOS directory, as copy-protected games are made, says so in the
-  line at the bottom: **+3 boot disk, no +3DOS catalog: it starts from the Loader**.
+  has columns of its own (see below). Any other disk shows no catalog. If a +3 disk starts
+  its own loader and has no +3DOS directory, as copy-protected games are made, the line at
+  the bottom says so: **+3 boot disk, no +3DOS catalog: it starts from the Loader**.
 - **The line at the bottom** - the disk's label, how many files and deleted files it has,
-  free sectors, and **modified** when it has unsaved changes. While the drive's motor runs,
+  free sectors, and **modified** if it has unsaved changes. While the drive's motor runs,
   **Head on track** shows where the head is, and the file under it is shown in bold.
 
 Select one or more files in the catalog (Ctrl or Shift for several) and use the buttons on
@@ -175,6 +176,6 @@ other than 0 has its number before the name, as `3:GAME`. The line at the bottom
 kind of disk it is, how many files it has and how much space is free.
 
 The buttons work as on TR-DOS. {icon}`tape` **Copy to tape** and {icon}`dollar`
-**Save as Hobeta** need the file's +3DOS header, which gives its type, address and length; a
-file without one is skipped. {icon}`filebin` **Save as RAW** writes the data without the
-header, or the whole file when it has none.
+**Save as Hobeta** need the file's +3DOS header, which gives its type, address and length. A
+file without a header is skipped. {icon}`filebin` **Save as RAW** writes the data without
+the header, or the whole file if it has none.

@@ -8,13 +8,15 @@
 
 ![The menu over the picture](images/menu-picture.png)
 
-A right-click on the picture opens a menu with the commands needed while playing: open a
+Right-click the picture to open a menu with the commands you need while playing: open a
 file, favorites, machine, turbo, reset, sound, display, palette, the media windows, grab
 keyboard, virtual keyboard, gamepads, **Tools** (**Cheats** and the **Debugger**) and
-**Options**. Some of its items act on a click as well as opening their submenu: **Reset**
-resets the machine, **Disk Manager** and **Gamepads** open their windows.
+**Options**. Some of its items also do something when you click them, besides opening
+their submenu: **Reset** resets the machine, and **Disk Manager** and **Gamepads** open
+their windows.
 
-Each item is the command of the same name in a menu of the menu bar, described there:
+Each item does the same as the command of the same name in the menu bar, which is described
+on that menu's page:
 
 | Items | Described in |
 |---|---|
@@ -29,7 +31,7 @@ Each item is the command of the same name in a menu of the menu bar, described t
 | {icon}`bug` **Tools** | [Tools menu](tools.md) |
 | {icon}`other` **Options...** | [Options](options.md) |
 
-A menu that has nothing for the running machine is not shown: **Disk Manager** needs
-floppy drives, **Cartridge** a cartridge slot, **SD Card** an SD card slot. **Show Menu Bar**
-is there only while the menu bar is hidden (see
+If a menu has nothing for the running machine, it is not shown: **Disk Manager** needs
+floppy drives, **Cartridge** needs a cartridge slot, and **SD Card** needs an SD card slot.
+**Show Menu Bar** appears only while the menu bar is hidden (see
 [Menu Bar, Toolbar and Status Bar](view.md#menu-bar-toolbar-and-status-bar)).

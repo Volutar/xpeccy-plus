@@ -5,8 +5,8 @@
 
 ![The Hotkeys page](images/options-hotkeys.png)
 
-The keys of every command, in the Modern or Classic preset or one of your own. See
-[Hotkeys page](hotkeys.md).
+This page holds the keys of every command, in the Modern or Classic preset or in one of
+your own.
 
 ```{index} hotkeys, Hotkey List
 ```
@@ -14,40 +14,43 @@ The keys of every command, in the Modern or Classic preset or one of your own. S
 ```{index} see: keyboard shortcut; hotkeys
 ```
 
-A command that has a key shows it beside its name in the menu. All the keys are set on the
-**Hotkeys** page of **Options**. The **Hotkey List** action opens that page with its search
-box ready. It is in no menu and has no key in either set: give it a key to use it.
+If a command has a key, the menu shows the key beside the command's name. You set all the
+keys on the **Hotkeys** page of **Options**. The **Hotkey List** action opens that page with
+its search box ready. It is not in any menu and has no key in either set, so give it a key
+if you want to use it.
 
 ## Modern, Classic and Custom
 
 ```{index} Preset, Modern, Classic, Custom, hotkeys; preset
 ```
 
-Two sets of keys come with the program. Pick one in the **Preset** list at the top of the
+Two sets of keys come with Xpeccy+. Pick one in the **Preset** list at the top of the
 **Hotkeys** page.
 
 - **Modern** - the set a new installation starts with. The commands you use while a program
-  runs sit on the F-keys and on the block of keys above the arrows: F2 saves, F3 opens, F5 and
-  F9 are quick save and quick load, F6 is the **Tape Player**, F10 the **Debugger**, F12 resets.
-  Most of the rest use Alt. Esc is not a hotkey here: it goes to the machine as BREAK.
-- **Classic** - the keys of earlier versions of the program: F1 opens **Options**, Esc opens
+  runs are on the F-keys and on the block of keys above the arrows: F2 saves, F3 opens, F5
+  and F9 are quick save and quick load, F6 is the **Tape Player**, F10 the **Debugger**, F12
+  resets. Most of the rest use Alt. Esc is not a hotkey here, so it goes to the machine as
+  BREAK.
+- **Classic** - the keys of earlier versions of Xpeccy+: F1 opens **Options**, Esc opens
   the **Debugger**, F9 saves the changed disks, F5 records to tape.
-- **Custom** - your own keys. It starts as a copy of Modern or Classic, and keeps only what
-  you change; everything else follows the set it was made from. The list shows it as
-  **Custom (from Modern)** or **Custom (from Classic)** once you have changed something.
+- **Custom** - your own keys. It starts as a copy of Modern or Classic and keeps only the
+  keys you change. Everything else follows the set it was made from. Once you have changed
+  something, the list shows it as **Custom (from Modern)** or **Custom (from Classic)**.
 
-A Spectrum program needs every key the machine has, so Modern keeps to the F-keys, the block
-above the arrows and Alt, which is no Spectrum key. Ctrl is Symbol Shift on the machine, so
-no hotkey is Ctrl with a Spectrum key: Ctrl+O on the machine is `;`. **Options** is Alt+,.
+A Spectrum program needs every key the machine has, so Modern uses only the F-keys, the
+block above the arrows and Alt, which is not a Spectrum key. Ctrl is Symbol Shift on the
+machine, so no hotkey uses Ctrl with a Spectrum key: Ctrl+O types `;` on the machine.
+**Options** is Alt+,.
 
-Picking Modern or Classic does not delete your Custom keys: pick Custom again and your keys
-are back. The
-change takes effect when you click {icon}`ok-apply` **OK** or **Apply** in **Options**.
+If you pick Modern or Classic, your Custom keys are not deleted: pick Custom again, and your
+keys are back. The change takes effect when you click {icon}`ok-apply` **OK** or **Apply**
+in **Options**.
 
 ```{index} hotkeys; keyboard layout
 ```
 
-A key works by its place on the keyboard: with a Cyrillic or another layout switched on in
+A key works by its place on the keyboard. If a Cyrillic or another layout is switched on in
 the system, Alt+M is still Alt+M.
 
 ## Change a key
@@ -56,7 +59,7 @@ the system, Alt+M is still Alt+M.
 ```
 
 The table on the **Hotkeys** page has four columns: **Action**, **Key**, **Alternate** and
-**Mouse**. Each action can have two keys, and either one works; the **Mouse** column is
+**Mouse**. Each action can have two keys, and either one works. The **Mouse** column is
 described below. The actions are grouped as in the menus:
 **File**, **Machine**, **Time**, **Tape**, **Capture**, **RZX**, **View**, **Input**,
 **Tools**, and then the keys of the **Debugger**: **Debugger**, **Disassembler** and
@@ -66,23 +69,23 @@ To change a key:
 
 1. Double-click the **Key** or the **Alternate** cell of the action, or select it and press
    Enter.
-2. Press the new key with its modifiers - Alt, Ctrl, Shift. A modifier alone is not a key;
-   Tab, Enter and Esc are.
-3. Click {icon}`ok-apply` **Confirm**. {icon}`cancel` **Clear** leaves the action without
-   that key.
+2. Press the new key with its modifiers - Alt, Ctrl, Shift. A modifier alone is not a key,
+   but Tab, Enter and Esc are.
+3. Click {icon}`ok-apply` **Confirm**. {icon}`cancel` **Clear** removes that key from the
+   action.
 
-Delete or Backspace on a selected cell clears that key straight away.
+Press Delete or Backspace on a selected cell to clear that key right away.
 
 Right-click an action for the same commands and a few more: **Change key...**,
-**Change alternate...**, **No keys**, and on Custom, for a key you changed, **As in Modern**
-(or **As in Classic**) to put the key of the original set back.
+**Change alternate...**, **No keys**, and, on Custom, for a key you changed, **As in Modern**
+(or **As in Classic**), which puts the key of the original set back.
 
-A change made while Modern or Classic is picked switches the list to Custom, made from that
-set. If Custom already holds changes made from the other set, the program asks first, since
-Custom then starts again from the set now picked and those changes are lost.
+If you change a key while Modern or Classic is picked, the list switches to Custom, made from
+that set. If Custom already holds changes made from the other set, Xpeccy+ asks first:
+Custom then starts again from the set you have picked now, and those changes are lost.
 
-When the key you press already belongs to another action, the program says which action
-and asks whether to move the key to the new one. The main window and the **Debugger** keep
+If the key you press already belongs to another action, the emulator says which action and
+asks whether to move the key to the new one. The main window and the **Debugger** keep
 their keys apart, so F7 can be **Screenshot** in one and **Step in** in the other.
 
 In Custom, a key you changed is shown in bold. Hold the mouse over it to see the key the
@@ -94,28 +97,29 @@ changes and takes Custom back to the set it was made from.
 ```{index} hotkeys; mouse, double click, Double Click, Dot Address, Volume Up, Volume Down, middle button
 ```
 
-An action of the main window can also have something done with the mouse over the picture:
-the **Mouse** column. It takes a double click, a middle click and the wheel turned up or
-down, alone or with Ctrl, Alt or Shift held, and a left or right click with one of them
-held. A plain left or right click is not there: the left one is the machine's (it grabs the
-mouse and takes the pause off), the right one opens the menu. On a Mac, Ctrl with the left
-button is the system's right click, so Ctrl+Left Click cannot be given. The sets' own are in
-the tables below.
+An action of the main window can also be run with the mouse over the picture: you set this
+in the **Mouse** column. It takes a double click, a middle click, and the wheel turned up or
+down, alone or with Ctrl, Alt or Shift held. It also takes a left or right click with one of
+these keys held. A plain left or right click is not offered: the left one belongs to the
+machine (it grabs the mouse and takes the pause off), and the right one opens the menu. On a
+Mac, Ctrl with the left button is the system's right click, so you cannot set Ctrl+Left
+Click. The mouse gestures of the two sets are in the tables below.
 
-**Dot Address** (Alt+Left Click) shows the address of the dot under the pointer, and its
-attribute's, at the bottom of the picture, and goes on while you drag; by a key, the dot is
-the one under the pointer.
+**Dot Address** (Alt+Left Click) shows the address of the dot under the pointer, and the
+address of its attribute, at the bottom of the picture. It keeps showing them while you
+drag. If you run it with a key, it takes the dot under the pointer.
 
-To change one, double-click the **Mouse** cell of an action, then do it inside the small
-window that opens and click {icon}`ok-apply` **Confirm**. **Clear**, Delete on the cell or
-**No keys** takes it away. Like a key, it belongs to one action at a time. When a click and
-the double click with the same modifiers belong to two actions, the double click does both.
-A gesture is a tap: an action that works while its key is held, as **Rewind (Hold)**, does
-not by a gesture.
+To change a gesture, double-click the **Mouse** cell of an action, make the gesture inside
+the small window that opens, and click {icon}`ok-apply` **Confirm**. **Clear**, Delete on
+the cell or **No keys** removes it. Like a key, a gesture belongs to one action at a time.
+If a click and the double click with the same modifiers belong to two actions, the double
+click runs both. A gesture works as a tap, so an action that works only while its key is
+held, such as **Rewind (Hold)**, does not work with a gesture.
 
-While the mouse is grabbed, the buttons and the wheel are the machine's, but the middle
-click: **Grab Mouse**'s lets the mouse go, and given to nothing it is the Kempston mouse's
-middle button. Nothing works with the **Debugger** open.
+While the mouse is grabbed, the buttons and the wheel go to the machine. The middle click is
+the exception: if it is set for **Grab Mouse**, it lets the mouse go; if it is set for
+nothing, it is the middle button of the Kempston mouse. With the **Debugger** open,
+no gesture works.
 
 ## Find a key
 
@@ -127,7 +131,8 @@ shows the tape commands, "F5" shows what F5 does. A key is matched whole, so F1 
 find F10.
 
 **Find key...** asks you to press a key and puts it into the search, so you see what that
-key does. A click in its window, as in the **Mouse** column, puts that click into the search.
+key does. You can also click in its window, as in the **Mouse** column, to put that click
+into the search.
 
 ## How the keys behave
 
@@ -135,26 +140,27 @@ key does. A click in its window, as in the **Mouse** column, puts that click int
 ```
 
 **Grab Keyboard.** While the keyboard is grabbed, every key goes to the machine and the
-hotkeys stop working, except the hotkey that releases the keyboard. Ctrl+Alt pressed
-together and released with no other key between also releases the keyboard. See
+hotkeys stop working, except the hotkey that releases the keyboard. Pressing Ctrl+Alt
+together and releasing them with no other key in between also releases the keyboard. See
 [Grab Keyboard](input.md#grab-keyboard).
 
-**Menus.** A command picked from a menu or from the toolbar always works, grabbed keyboard
-or not.
+**Menus.** A command picked from a menu or from the toolbar always works, whether the
+keyboard is grabbed or not.
 
 **Holding a key.** A held hotkey does not repeat, except **Faster**, **Slower**,
-**Overclock Up** and **Overclock Down**, which keep changing the speed while you hold them. **Rewind (Hold)** goes back in time for
-as long as you hold its key. **Fast Mode**, **Slow Motion** and **Fast Forward** each work
-in one of three ways, set on the **Emulation** page of **Options**: **Toggle**, **Hold**,
-or **Tap or hold** (the default): a short tap switches the mode on or off, a longer press
-keeps it on only while the key is held. See [Speed and time](time.md).
+**Overclock Up** and **Overclock Down**, which keep changing the speed while you hold them.
+**Rewind (Hold)** goes back in time for as long as you hold its key. **Fast Mode**,
+**Slow Motion** and **Fast Forward** each work in one of three ways, which you set on the
+**Emulation** page of **Options**: **Toggle**, **Hold**, or **Tap or hold** (the default).
+With the default, a short tap switches the mode on or off, and a longer press keeps it on
+only while the key is held. See [Speed and time](time.md).
 
 **Shift and Ctrl.** A hotkey's own Shift or Ctrl is not passed to the machine as Caps Shift
-or Symbol Shift: Shift+F9 in Modern does not leave Caps Shift pressed. When Shift or Ctrl
-is held with a key and the combination is not a hotkey, the key works as it does alone,
-and Shift or Ctrl stays pressed for the machine. So on the ZX Evolution (TSConf), Ctrl+F12
-resets into the TS-BIOS setup, and Shift+F12 resets with Caps Shift held, so TS-BIOS starts
-the boot its setup names for Caps Shift: by default, `boot.$c` from the SD card.
+or Symbol Shift: Shift+F9 in Modern does not leave Caps Shift pressed. If you hold Shift or
+Ctrl with a key and the combination is not a hotkey, the key works as it does alone, and
+Shift or Ctrl stays pressed for the machine. So on the ZX Evolution (TSConf), Ctrl+F12
+resets into the TS-BIOS setup. Shift+F12 resets with Caps Shift held, so TS-BIOS starts the
+boot that its setup gives for Caps Shift, by default `boot.$c` from the SD card.
 
 **Other windows.** In the **Tape Player**, the **Disk Manager**, **Gamepads** and the other
 tool windows, the hotkeys on the F-keys, Pause and Scroll Lock, and those with Alt or Ctrl,
@@ -173,7 +179,7 @@ minimizes a window. **Fullscreen** is Cmd+Ctrl+F or Cmd+Return, and in Modern th
 **Debugger** has F10 only. Classic keeps its Alt keys; only **Options** moves from F1 to
 Cmd+,.
 
-Ctrl+Cmd, pressed and released together, lets a grabbed keyboard or mouse go.
+To let a grabbed keyboard or mouse go, press Ctrl+Cmd together and release them.
 
 The **Hotkeys** page always shows the keys of your system, so check a key there. The tables
 below give the keys of Windows and Linux.

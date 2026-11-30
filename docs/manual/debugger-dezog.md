@@ -18,8 +18,9 @@ own protocol (DZRP), so no plugin or bridge is needed.
 
 - **Options > Application > DeZog port** - tick it and set the port, 14000 by default. The
   setting stays.
-- `--dezog` on the command line - on for this run, on the port Options set.
-  `--dezog-port N` - on for this run, on port N. See [Command line](command-line.md#debugging).
+- `--dezog` on the command line - turns it on for this run, on the port set in Options.
+  `--dezog-port N` - turns it on for this run, on port N. See
+  [Command line](command-line.md#debugging).
 
 Xpeccy+ then waits for DeZog on that port. Only programs on this computer can connect, and
 only one at a time. While the option is off, nothing listens.
@@ -29,14 +30,14 @@ only one at a time. While the option is off, nothing listens.
 ```{index} DeZog; launch.json, DeZog; session
 ```
 
-1. Assemble your program with SjASMPlus and its `--sld` option, which writes the file
-   DeZog maps the addresses to your source lines with.
+1. Assemble your program with SjASMPlus and its `--sld` option. This option writes the file
+   that DeZog uses to map the addresses to your source lines.
 2. Open the program in Xpeccy+: on the command line (`xpeccy-plus game.sna --dezog`), from
    the menu, or by dropping it on the window. A tape or a disk works too.
 3. In VS Code, start debugging with a `launch.json` like the one below.
 
 DeZog connects, and the machine stops where it was. Press **Continue** in VS Code to run
-it. When DeZog closes the connection, its breakpoints go and the machine runs on.
+it. When DeZog closes the connection, its breakpoints are removed and the machine runs on.
 
 For DeZog 3.8 and later:
 
@@ -59,8 +60,8 @@ For DeZog 3.8 and later:
 }
 ```
 
-DeZog 3.7 has no remote type of its own for an emulator yet; use the one it names `cspect`,
-with the same port:
+DeZog 3.7 does not yet have a remote type of its own for an emulator. Use the one it calls
+`cspect`, with the same port:
 
 ```json
 			"remoteType": "cspect",
@@ -77,19 +78,19 @@ machine is running.
 ```
 
 - Breakpoints on source lines, with conditions, hit counts, logpoints (`LOGPOINT`) and
-  assertions (`ASSERTION`). DeZog works the conditions out itself, each time the machine
+  assertions (`ASSERTION`). DeZog works out the conditions itself, each time the machine
   stops at one.
 - **Step Over**, **Step Into**, **Step Out**, **Continue** and **Pause**.
 - Registers, memory, the call stack and the memory banks. A breakpoint on a line in a paged
   bank stops only when that bank is paged in.
-- Watchpoints (`WPMEM` in the source), and saving and restoring the machine state
-  (`-state save` and `-state restore` in DeZog's debug console): DeZog 3.8 and later. A
-  state is put back in the run of Xpeccy+ that saved it, not in another.
+- With DeZog 3.8 and later: watchpoints (`WPMEM` in the source), and saving and restoring
+  the machine state (`-state save` and `-state restore` in DeZog's debug console). You can
+  restore a state only in the run of Xpeccy+ that saved it, not in another.
 - On the ZX Spectrum Next: the sprites, their patterns and palettes, and the Next registers.
 
-Not available: DeZog's code coverage, its count of T-states, and stepping back through
-everything the program did; DeZog asks those only of its own simulator. Its **Step Back**
-goes back over the steps you took.
+These are not available: DeZog's code coverage, its count of T-states, and stepping back
+through everything the program did. DeZog asks for those only from its own simulator. Its
+**Step Back** goes back over the steps you took.
 
 ## Machines
 
@@ -103,21 +104,21 @@ ZX Evolution) and a ROM other than the two of the 128K (TR-DOS). In the +2A/+3's
 paging it shows the RAM banks where a 128K has its ROM or a fixed bank. Breakpoints on an
 address and stepping work on every machine.
 
-Switching to another machine ends the debug session; start it again.
+If you switch to another machine, the debug session ends. Start it again.
 
 ## DeZog and the Debugger
 
 ```{index} DeZog; Debugger window
 ```
 
-While DeZog is connected, the machine's stops are DeZog's: a breakpoint stops the
-machine and VS Code shows where, and the [Debugger](debugger.md) window does not open by
+While DeZog is connected, DeZog handles the machine's stops. A breakpoint stops the
+machine, VS Code shows where, and the [Debugger](debugger.md) window does not open by
 itself. Your own breakpoints from the [Breakpoints panel](debugger-breakpoints.md) still
-stop the machine; DeZog shows them as *Xpeccy+ breakpoint* with what they caught. DeZog's
-breakpoints are not in that panel.
+stop the machine, and DeZog shows them as *Xpeccy+ breakpoint* with what they caught.
+DeZog's breakpoints do not appear in that panel.
 
-While the machine is stopped you can open the Debugger to look at it. While the Debugger
-is open, **Continue** and the steps in VS Code stop at once with a note; close the Debugger
+While the machine is stopped, you can open the Debugger to look at it. While the Debugger
+is open, **Continue** and the steps in VS Code stop at once with a note. Close the Debugger
 first.
 
 ## Without a window
@@ -126,6 +127,6 @@ first.
 ```
 
 With `--bench` (see [Command line](command-line.md#running-with-no-window)) and
-`--dezog-port`, Xpeccy+ runs with no window and DeZog, or a test of your own that speaks
-DZRP, drives it. While DeZog holds the machine stopped, the frames of `--bench` do not
+`--dezog-port`, Xpeccy+ runs with no window, and DeZog (or a test of your own that speaks
+DZRP) drives it. While DeZog holds the machine stopped, the frames of `--bench` do not
 count.
