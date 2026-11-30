@@ -30,8 +30,8 @@ msgid ""
 msgstr ""
 "**Tools > Options...** abre la ventana de ajustes en el mismo sitio donde"
 " se cerró la última vez (la primera vez, encima de la ventana principal)."
-" A la izquierda están sus secciones, y cada una tiene su propio capítulo "
-"en este manual, en el mismo orden."
+" A la izquierda están sus secciones, y cada una tiene su propia página en"
+" este manual, en el mismo orden."
 
 #, python-brace-format
 msgid ""

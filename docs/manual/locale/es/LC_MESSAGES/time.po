@@ -294,7 +294,7 @@ msgstr ""
 "memoria un historial de la máquina: un snapshot cada pocos fotogramas. "
 "Esto ocupa de 20 a 45 MB con los ajustes por defecto y resta un poco de "
 "velocidad a la emulación. Cómo se guarda el historial se explica en "
-"[Llevar el tiempo y volver atrás](frame-timing.md#rewind)."
+"[Mantener el ritmo y volver atrás](frame-timing.md#rewind)."
 
 msgid ""
 "**Rewind** on the **Emulation** page of **Options** is the same switch, "

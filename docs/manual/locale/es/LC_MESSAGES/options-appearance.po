@@ -157,7 +157,7 @@ msgid ""
 msgstr ""
 "el mensaje, la nieve que cae y el copo que parpadea cuando un juego "
 "provoca nieve de la ULA, y el copo fijo mientras siga nevando (ver "
-"[Cuando un juego tiene nieve](ula-snow-floating-bus.md#when-a-game-"
+"[Cuando un juego provoca nieve](ula-snow-floating-bus.md#when-a-game-"
 "snows)); la nieve en sí se sigue viendo"
 
 msgid "**Fade out**"

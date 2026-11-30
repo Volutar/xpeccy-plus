@@ -121,7 +121,7 @@ msgid ""
 "Xpeccy+."
 msgstr ""
 "El vídeo incluye la imagen y el sonido, por defecto en un archivo MP4. Lo"
-" genera FFmpeg, un programa libre que no forma parte de Xpeccy+."
+" genera FFmpeg, una aplicación libre que no forma parte de Xpeccy+."
 
 msgid "Getting FFmpeg"
 msgstr "Cómo conseguir FFmpeg"

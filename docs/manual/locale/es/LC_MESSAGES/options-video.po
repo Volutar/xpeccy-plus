@@ -776,7 +776,7 @@ msgstr ""
 " de tu sistema."
 
 msgid "**FFmpeg** - see [Getting FFmpeg](capture.md#getting-ffmpeg)."
-msgstr "**FFmpeg**: ver [Obtener FFmpeg](capture.md#getting-ffmpeg)."
+msgstr "**FFmpeg**: ver [Cómo conseguir FFmpeg](capture.md#getting-ffmpeg)."
 
 msgid ""
 "The size and frame rate of the video are shown beside these settings. The"

@@ -159,7 +159,7 @@ msgstr ""
 " botón derecho en él y elige **Reset counter** para que vuelva a empezar "
 "desde 0, por ejemplo para contar cuántos fotogramas pasan hasta que "
 "ocurre algo. Las condiciones de los breakpoints leen este mismo número "
-"como `FRAME` (ver [panel Breakpoints](debugger-breakpoints.md))."
+"como `FRAME` (ver [Panel Breakpoints](debugger-breakpoints.md))."
 
 msgid ""
 "**RAY** is where the beam is on the frame: X on the first line, Y on the "

@@ -881,7 +881,7 @@ msgstr ""
 "de ese arranque. Al cargar un guardado vuelve el juego en el que se hizo,"
 " así que los guardados rápidos siguientes van a la carpeta de ese juego. "
 "Cómo se reconoce el juego y qué incluye un guardado se explica en [Qué "
-"conserva un guardado rápido](quick-saves-inside.md)."
+"contiene un guardado rápido](quick-saves-inside.md)."
 
 msgid ""
 "**File > Quick Load** (F9) puts back the game's newest quick save, on the"

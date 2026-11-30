@@ -616,8 +616,8 @@ msgstr ""
 
 msgid "**Add boot loader** - see [The boot file](disks.md#the-boot-file)."
 msgstr ""
-"**Add boot loader**: se explica en [El archivo de arranque](disks.md#the-"
-"boot-file)."
+"**Add boot loader**: se explica en [El archivo boot](disks.md#the-boot-"
+"file)."
 
 msgid "**TR-DOS ROM** - which ROM image the Beta Disk runs."
 msgstr "**TR-DOS ROM**: qué imagen de ROM ejecuta el Beta Disk."

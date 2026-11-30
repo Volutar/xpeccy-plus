@@ -70,8 +70,10 @@ names as written: 48K, 128K.
 | Debugger | **Debugger** for the window; depurador in topic headings and the generic sense | Never both in one paragraph. |
 | listing; label; dump | listado; etiqueta; volcado | |
 | memory page; paged in | página; paginar | |
-| Options page | la sección **X** de **Options** | Everywhere: prose, headings, captions. «página» is a memory page. |
-| bank; port; register; stack | banco; puerto; registro; pila | |
+| Options page | la sección **X** de **Options** | Everywhere: prose, headings, captions. Heading «Sección X»; a link «(ver [Sección X])», with an article «la [sección X]». |
+| bank; port; register; stack | banco; puerto; registro; pila | «registro» is only a register (Z80, AY, MMU). |
+| log; log file; event log | log (m.); archivo de log; log de eventos | Breakpoint log: log de breakpoints. |
+| record (SZX); field; reader | entrada; campo; lector | |
 | instruction; routine | instrucción; rutina | |
 | step; trace | paso, paso a paso; traza | |
 | machine | máquina | |
@@ -101,3 +103,44 @@ names as written: 48K, 128K.
 | palette; sprite; tile; layer | paleta; sprite; tile; capa | |
 | keymap | mapa de teclas | The program's key table; «distribución del teclado» is the system's layout. |
 | compositor | compositor de ventanas | The system's compositing window manager. |
+| tearing | desgarro (de imagen); desgarrarse | |
+| anti-flicker (in prose) | el antiparpadeo | **Anti-flicker** stays as the name. |
+| sign of a hex number (`#`, `$`, `0x`, `h`) | marca | «un número sin marca es decimal»; unsigned: «sin signo». |
+| another program on the PC | aplicación | «programa» is a Spectrum program. |
+| page; chapter (of the manual) | página; parte del manual | «sección» is an Options page. |
+| file dialog | ventana de archivos | The emulator's own. |
+| F-keys; middle click; gesture | teclas de función; clic con el botón central; gesto | |
+| grab (keyboard, mouse) | capturar | |
+| tick; dot | estado T; punto | |
+| jumper; divMMC | puente; el divMMC (m.) | |
+| shadow RAM; core; build | shadow RAM; núcleo; compilación | Development build: compilación de desarrollo. |
+| turbo steps; CPU clock | niveles de turbo; frecuencia de CPU | |
+| plain logic chips | chips de lógica discreta | |
+| soft reset; hard reset (prose) | reinicio suave; reinicio completo | |
+| look (View > Display); vkbd skin | aspecto (de la imagen); diseño | |
+| side fill; border pictures | relleno lateral; gráficos en el borde | |
+| bezel; slope; glass; black rim | carcasa; bisel; cristal; reborde negro | |
+| glow; afterglow; ghost; triad; slot mask | resplandor; persistencia; imagen fantasma; tríada; máscara de ranuras | |
+| preset (looks); "own" shader, palette | preset (m.); de usuario | Hotkey presets: juego de atajos. |
+| input overlay; always on top; slider | superposición de entrada; siempre visible; control deslizante | |
+| grayed out | aparece en gris | |
+| fast forward; rollback (RZX) | avance rápido; vuelta atrás | Run ahead, Look ahead stay names. |
+| game mode; comb pattern; band | modo juego; efecto peine; franja | |
+| paging latch; ULA snow | registro de paginación; nieve de la ULA | |
+| low/high-pass filter; rising/falling edge | filtro de paso bajo/alto; flanco de subida/de bajada | |
+| coupling capacitor; piezo; de-emphasis | condensador de acoplamiento; zumbador piezoeléctrico; deénfasis | |
+| driver; scan codes | controlador; códigos de escaneo | |
+| set (tapes, disks); side | conjunto; cara | |
+| pulse; pilot tone; header | pulso; tono guía; cabecera | |
+| edge detection (prose); multi-load; keyboard scan | detección de flancos; multicarga; lectura del teclado | |
+| media; head; catalog; trash | soportes; cabezal; catálogo; papelera | |
+| folder card; dot commands; flasher | tarjeta de carpeta; comandos de punto; programa de grabación | |
+| embedded; linked; carried | incrustado; enlazado; incluido | |
+| exit code; headless run | código de salida; ejecución sin ventana | |
+| watchpoint; hit; hit count; assertion | punto de vigilancia; visita; número de visitas; aserción | logpoint stays. |
+| reset counters | poner a cero | |
+| wave box; paper; ink | gráfica de onda; papel; tinta | |
+| index hole; gaps (FDD) | orificio índice; huecos entre sectores | |
+| blanking; burst; prescaler; offset | borrado; ráfaga; preescalador; desplazamiento | |
+| checker (transparent dots) | damero | |
+| a machine's own settings | ajustes propios de una máquina | |
