@@ -24,18 +24,17 @@ msgid "Appearance page"
 msgstr "Розділ Appearance"
 
 msgid "![The Appearance page](images/options-appearance.png)"
-msgstr "![Сторінка Appearance](images/options-appearance.png)"
+msgstr "![Розділ Appearance](images/options-appearance.png)"
 
 msgid "The Appearance page"
-msgstr "Сторінка Appearance"
+msgstr "Розділ Appearance"
 
-#, fuzzy
 msgid ""
 "**Style** - **System** (the look of your system) or one of seven bundled "
 "styles."
 msgstr ""
-"**Interface** — **Style**: **System** (вигляд вашої системи) або один із "
-"семи вбудованих стилів."
+"**Style** — **System** (оформлення вашої системи) або один із семи "
+"вбудованих стилів."
 
 msgid ""
 "**Always on top**, **Auto-hide pointer**, **Menu bar**, **Toolbar**, "
@@ -45,14 +44,20 @@ msgid ""
 "and-status-bar). If the menus are in the system's menu bar, as on macOS, "
 "there is no **Menu bar** switch."
 msgstr ""
+"**Always on top**, **Auto-hide pointer**, **Menu bar**, **Toolbar**, "
+"**Status bar** — ті самі перемикачі, що й у меню **View**. Див. [Always "
+"on Top](view.md#always-on-top), [Auto-Hide Pointer](view.md#auto-hide-"
+"pointer) і [Menu Bar, Toolbar і Status Bar](view.md#menu-bar-toolbar-and-"
+"status-bar). Якщо меню розташовано в системному рядку меню, як у macOS, "
+"перемикача **Menu bar** немає."
 
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid ""
 "{icon}`lamp` **Configure indicators** - which signs are shown over the "
 "picture. See [Indicators on the picture](#indicators-on-the-picture)."
 msgstr ""
-"**Indicators** — які знаки показуються поверх зображення. Див. "
-"[Індикатори на зображенні](#indicators-on-the-picture)."
+"{icon}`lamp` **Configure indicators** — які знаки показувати поверх "
+"зображення. Див. [Індикатори на зображенні](#indicators-on-the-picture)."
 
 msgid "Indicators on the picture"
 msgstr "Індикатори на зображенні"
@@ -63,14 +68,17 @@ msgid ""
 "you want. **OK** keeps your choice for the **Options** window, and "
 "**Cancel** puts the indicators back as they were:"
 msgstr ""
+"Що малювати поверх зображення, можна вибрати у вікні, яке відкриває "
+"кнопка **Configure indicators** у розділі **Appearance** вікна "
+"**Options**. Потрібні індикатори достатньо позначити. **OK** передає "
+"вибір у вікно **Options**, а **Cancel** повертає індикатори до "
+"попереднього стану:"
 
-#, fuzzy
 msgid "![The indicators](images/options-indicators.png)"
-msgstr "![Сторінка Appearance](images/options-appearance.png)"
+msgstr "![Індикатори](images/options-indicators.png)"
 
-#, fuzzy
 msgid "The indicators"
-msgstr "Indicators"
+msgstr "Індикатори"
 
 msgid "Indicator"
 msgstr "Індикатор"
@@ -82,43 +90,43 @@ msgid "**Keyboard**"
 msgstr "**Keyboard**"
 
 msgid "the rows of keys the program is reading (ZX machines only)"
-msgstr "ряди клавіш, які читає програма (лише на машинах ZX)"
+msgstr "ряди клавіш, які опитує програма (лише на машинах ZX)"
 
 msgid "**Joystick**"
 msgstr "**Joystick**"
 
 msgid "blinks while the joystick is read"
-msgstr "блимає, поки читається джойстик"
+msgstr "блимає під час опитування джойстика"
 
 msgid "**Mouse**"
 msgstr "**Mouse**"
 
 msgid "blinks while the mouse is read"
-msgstr "блимає, поки читається миша"
+msgstr "блимає під час опитування миші"
 
 msgid "**Tape**"
 msgstr "**Tape**"
 
 msgid "on while the tape plays, red while it records"
-msgstr "світиться, поки стрічка відтворюється, червоний — поки записує"
+msgstr "світиться, поки грає стрічка, а під час запису стає червоним"
 
 msgid "**Disk**"
 msgstr "**Disk**"
 
 msgid "green when a disk is read, red when it is written"
-msgstr "зелений, коли диск читається, червоний — коли на нього пишуть"
+msgstr "зелений під час читання диска, червоний під час запису"
 
 msgid "**FPS**"
 msgstr "**FPS**"
 
 msgid "frames per second, top right"
-msgstr "кадри за секунду, вгорі праворуч"
+msgstr "кількість кадрів на секунду, угорі праворуч"
 
 msgid "**HALT**"
 msgstr "**HALT**"
 
 msgid "the T-states up to the HALT and in the whole frame, bottom right"
-msgstr "такти до HALT і за весь кадр, унизу праворуч"
+msgstr "кількість тактів до HALT і в усьому кадрі, унизу праворуч"
 
 msgid "**CPU clock**"
 msgstr "**CPU clock**"
@@ -127,8 +135,8 @@ msgid ""
 "the clock in MHz, bottom right, while the CPU is not on its base clock - "
 "turbo or overclock"
 msgstr ""
-"частота в МГц, унизу праворуч, коли CPU працює не на базовій частоті — "
-"турбо чи розгін"
+"частота процесора в МГц, унизу праворуч, коли процесор працює не на "
+"базовій частоті — у турбо або з розгоном"
 
 msgid "**Messages**"
 msgstr "**Messages**"
@@ -136,7 +144,7 @@ msgstr "**Messages**"
 msgid ""
 "what Xpeccy+ has just done, bottom left: \"size x3\", \"quick save\" and "
 "so on"
-msgstr "що Xpeccy+ щойно зробила, унизу ліворуч: «size x3», «quick save» тощо"
+msgstr "що Xpeccy+ щойно зробив, унизу ліворуч: «size x3», «quick save» тощо"
 
 msgid "**Snow notice**"
 msgstr "**Snow notice**"
@@ -146,9 +154,10 @@ msgid ""
 "snow, and the snowflake while it snows on (see [When a game snows](ula-"
 "snow-floating-bus.md#when-a-game-snows)); the snow itself stays"
 msgstr ""
-"повідомлення, сніг, що падає, і блимаюча сніжинка, коли гра спричиняє "
-"«сніг» ULA, а також сніжинка, поки «сніг» триває (див. [Коли в грі йде "
-"сніг](ula-snow-floating-bus.md#when-a-game-snows)); сам «сніг» лишається"
+"повідомлення, сніг, що падає, і сніжинка, що блимає, коли в грі "
+"з'являється «сніг» ULA, а далі сніжинка, поки сніг триває (див. [Коли в "
+"грі йде сніг](ula-snow-floating-bus.md#when-a-game-snows)). Сам сніг від "
+"цього не зникає"
 
 msgid "**Fade out**"
 msgstr "**Fade out**"
@@ -156,7 +165,6 @@ msgstr "**Fade out**"
 msgid "signs and messages fade away instead of vanishing at once"
 msgstr "знаки й повідомлення поступово згасають, а не зникають одразу"
 
-#, fuzzy
 msgid ""
 "**Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** and **CPU clock** "
 "are drawn on the picture only while the status bar is hidden. While the "
@@ -165,19 +173,19 @@ msgid ""
 " there they are drawn over the picture."
 msgstr ""
 "**Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** і **CPU clock** "
-"малюються на зображенні, лише коли рядок стану приховано; коли рядок "
-"стану видно, вони натомість у рядку стану (див. [Рядок стану](main-"
-"window.md#status-bar))."
+"малюються на зображенні, лише коли рядок стану приховано. Коли рядок "
+"стану видно, ці індикатори показано в ньому (див. [Рядок стану](main-"
+"window.md#status-bar)). У повноекранному режимі рядка стану немає, тож "
+"там вони малюються поверх зображення."
 
-#, fuzzy
 msgid ""
 "A sign in the top right corner also shows the speed mode, as on a video "
 "recorder: pause, rewind with how many seconds back, fast mode, fast "
 "forward or slow motion (see [Speed and time](time.md))."
 msgstr ""
-"У верхньому правому куті знак також показує режим швидкості, як на "
-"відеомагнітофоні: пауза, перемотування назад із кількістю секунд, швидкий"
-" режим, прискорення чи сповільнення (див. [Швидкість і час](time.md))."
+"Крім того, знак у верхньому правому куті показує режим швидкості, як на "
+"відеомагнітофоні: паузу, відкат (і на скільки секунд назад), швидкий "
+"режим, прискорення чи сповільнення (див. [Швидкість і час](time.md))."
 
 msgid "Style"
 msgstr "Style"
@@ -186,26 +194,25 @@ msgid "interface style"
 msgstr "стиль інтерфейсу"
 
 msgid "Menu bar"
-msgstr "Рядок меню"
+msgstr "Menu bar"
 
 msgid "Toolbar"
-msgstr "Панель інструментів"
+msgstr "Toolbar"
 
 msgid "Status bar"
-msgstr "Рядок стану"
+msgstr "Status bar"
 
 msgid "Always on top"
-msgstr ""
+msgstr "Always on top"
 
 msgid "Auto-hide pointer"
-msgstr ""
+msgstr "Auto-hide pointer"
 
-#, fuzzy
 msgid "Configure indicators"
-msgstr "Indicators"
+msgstr "Configure indicators"
 
 msgid "Indicators"
-msgstr "Indicators"
+msgstr "індикатори"
 
 msgid "CPU clock"
 msgstr "CPU clock"
@@ -218,15 +225,4 @@ msgstr "Fade out"
 
 msgid "Snow notice"
 msgstr "Snow notice"
-
-#~ msgid ""
-#~ "The **Indicators** group on the "
-#~ "**Appearance** page of **Options** sets "
-#~ "what is drawn over the picture. "
-#~ "Tick the ones you want:"
-#~ msgstr ""
-#~ "Група **Indicators** на сторінці "
-#~ "**Appearance** вікна **Options** задає, що "
-#~ "малюється поверх зображення. Позначте "
-#~ "потрібні:"
 

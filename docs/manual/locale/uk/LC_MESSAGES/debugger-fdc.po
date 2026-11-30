@@ -29,7 +29,6 @@ msgstr "![Панель FDC](images/dbg-fdc.png)"
 msgid "The FDC panel"
 msgstr "Панель FDC"
 
-#, fuzzy
 msgid ""
 "The **FDC** panel shows the floppy disk controller in its left and middle"
 " columns, and the drive the controller works with in the right column. "
@@ -38,18 +37,18 @@ msgid ""
 "picture Fire 'n Ice (n-Discovery, 2003) is loading from a TR-DOS disk, "
 "and the controller is reading a sector (command 80)."
 msgstr ""
-"Панель **FDC** показує контролер дисковода в лівому і середньому "
-"стовпцях, а дисковод, з яким він працює, — у правому. Вона є лише на "
-"машині з дисковим інтерфейсом (див. [Дискети](disks.md)). Усі числа "
-"шістнадцяткові; прапорець — 1 або 0. На зображенні Fire 'n Ice "
-"(n-Discovery, 2003) завантажується з диска TR-DOS: контролер читає "
-"сектор, команда 80."
+"У лівому й середньому стовпцях панелі **FDC** видно стан контролера "
+"дисковода, а в правому — дисковода, з яким контролер працює. Панель є "
+"лише на машинах із дисковим інтерфейсом (див. [Дискети](disks.md)). Усі "
+"числа шістнадцяткові, прапорець дорівнює 1 або 0. На зображенні Fire 'n "
+"Ice (n-Discovery, 2003) завантажується з диска TR-DOS, і контролер читає "
+"сектор (команда 80)."
 
 msgid "Field"
 msgstr "Поле"
 
 msgid "What it shows"
-msgstr "Що показує"
+msgstr "Що в ньому видно"
 
 msgid "**BUSY**"
 msgstr "**BUSY**"
@@ -61,19 +60,19 @@ msgid "**COM**"
 msgstr "**COM**"
 
 msgid "the command it carries out; `--` when it is idle"
-msgstr "команда, яку він виконує; `--`, коли він простоює"
+msgstr "команда, яку контролер виконує; `--`, коли він простоює"
 
 msgid "**IRQ**"
 msgstr "**IRQ**"
 
 msgid "the controller's interrupt request: the command has ended"
-msgstr "запит на переривання від контролера: команда завершилася"
+msgstr "запит переривання від контролера: команду завершено"
 
 msgid "**DRQ**"
 msgstr "**DRQ**"
 
 msgid "the data request: a byte is waiting to be read or written"
-msgstr "запит даних: байт чекає на читання або запис"
+msgstr "запит даних: байт чекає, щоб його прочитали або записали"
 
 msgid "**HEAD**"
 msgstr "**HEAD**"
@@ -85,7 +84,7 @@ msgid "**TRK**, **SEC**, **DATA**"
 msgstr "**TRK**, **SEC**, **DATA**"
 
 msgid "the track, sector and data registers"
-msgstr "регістри доріжки, сектора і даних"
+msgstr "регістри доріжки, сектора й даних"
 
 msgid "**SR**"
 msgstr "**SR**"
@@ -103,13 +102,13 @@ msgid "**CRC**"
 msgstr "**CRC**"
 
 msgid "the checksum the controller has worked out so far"
-msgstr "контрольна сума, яку контролер обчислив на цей момент"
+msgstr "контрольна сума, яку контролер устиг обчислити"
 
 msgid "**INT**"
 msgstr "**INT**"
 
 msgid "an interrupt waiting on the +3's controller"
-msgstr "переривання, що чекає на контролері +3"
+msgstr "переривання, яке чекає в контролері +3"
 
 msgid "**DMA**"
 msgstr "**DMA**"
@@ -157,21 +156,21 @@ msgid "**DATA**"
 msgstr "**DATA**"
 
 msgid "the byte under the head; `--` with no disk"
-msgstr "байт під головкою; `--` без диска"
+msgstr "байт під головкою; `--`, якщо диска немає"
 
 msgid "**IDX**"
 msgstr "**IDX**"
 
 msgid "the index hole is passing: the start of the track"
-msgstr "проходить індексний отвір: початок доріжки"
+msgstr "саме проходить індексний отвір, тобто початок доріжки"
 
 msgid ""
 "Use it to follow a disk loader: step over the OUT that gives a command, "
 "then watch **BUSY**, **DRQ** and the registers as the command runs."
 msgstr ""
-"Користуйтеся нею, щоб стежити за дисковим завантажувачем: виконайте крок "
-"через OUT, що подає команду, а потім стежте за **BUSY**, **DRQ** і "
-"регістрами, поки команда виконується."
+"Ця панель допомагає стежити за дисковим завантажувачем: варто виконати "
+"кроком OUT, який віддає контролеру команду, а потім дивитися, як під час "
+"її виконання змінюються **BUSY**, **DRQ** і регістри."
 
 msgid "floppy disk controller"
 msgstr "контролер дисковода"
