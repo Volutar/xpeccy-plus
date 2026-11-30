@@ -56,11 +56,13 @@ Snow happens mostly when a program puts its interrupt table in shared memory. A 
 the clones do not snow. Xpeccy+ follows the study and the tests of weiv, which PheeL and
 balford filmed on real machines. The snow falls on the same columns and in the same shape as
 on the real machine, and on a 128K it comes from the same page. A +2 running Mark Woodmass's
-IR Contention 128 snows the same way as the real +2 in its photo.
+IR Contention 128 snows the same way as a real +2 does in a photo of its screen taken
+during that test.
 
-Some 128K machines hang or reset under snow. How this happens is not known, so
-**...and it crashes** is a model of the right shape, not of a known mechanism. It is off on
-every machine.
+Some 128K machines hang or reset under snow. Nobody knows exactly why, so
+**...and it crashes** only imitates the effect: after a snowy access, the next instruction
+the processor reads from the shared memory comes from the wrong address, and the program
+usually crashes. It is off on every machine.
 
 ### When a game snows
 

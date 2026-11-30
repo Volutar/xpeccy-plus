@@ -59,8 +59,8 @@ the very same ROM:
 - A `.z80` taken in the menu or editor runs only on the model it names. Even the clones'
   ROMs differ there: the Pentagon's menu has a TR-DOS item that the 128K's menu does not
   have. The +2A and +3 share their ROMs, but a +3's disk system is set up for its drive. A
-  snapshot stopped in a 48 BASIC routine needs the same editor: a 128K one runs on the 128K
-  and the clones, but not on the +2, +2A or +3.
+  snapshot stopped in a routine of 48 BASIC needs the same 48 BASIC ROM: one taken on a
+  128K runs on the 128K and the clones, but not on the +2, +2A or +3.
 - A `.sna` does not name a model. If it was taken in the menu or editor, Xpeccy+ tells a
   +2, a +2A or a +3 apart by what the ROM left in memory. The 128K and its clones share
   that code, so for them, and whenever the snapshot gives no clue, **Auto** asks which

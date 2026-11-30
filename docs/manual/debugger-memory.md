@@ -149,7 +149,7 @@ right-click elsewhere moves the cursor there and clears the selection.
   `DB #3E,#01`, `DB 0FEh`, `DB 254`.
 - **Copy as text** - the bytes as the text column shows them, in the code page the item
   names, such as **Copy as text (CP866)**. A control code becomes a dot. Use it to read a
-  message in a program, or to look the message up.
+  message in a program.
 - **Save as binary file...** - writes the selected bytes to a file. The file's name is made
   of the image in use, the page and the addresses, such as `exolon_C000-C3FF.bin` or
   `exolon_RAM5_C000-C3FF.bin`. The file goes into the folder the last file went to, at

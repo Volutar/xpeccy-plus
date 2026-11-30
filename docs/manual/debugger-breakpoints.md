@@ -602,7 +602,7 @@ brk DONE exec if "DT > 11400" span=close
 | `onchange` | **On change**, for a global condition |
 | `off` | switched off |
 
-If the program does not know a word, it skips the word and names it in the log.
+If the program does not know a word, it skips the word and names it in the program's log.
 
 Lists from earlier versions still load: one breakpoint on each line, with its fields
 separated by colons.

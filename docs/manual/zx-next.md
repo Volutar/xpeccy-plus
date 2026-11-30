@@ -79,7 +79,7 @@ program makes a card from the official release when the Next needs one.
 The **ZX Spectrum Next SD Card** window opens by itself when the Next has no card to start
 from: the first time, or when its card was moved or deleted, or has no System/Next on it.
 If a card of yours without System/Next is in the slot, and the Next has no card of its own,
-the window opens on your card. Its first line then says which. You can open the window at
+the window opens on your card, and its first line names that card. You can open the window at
 any time with **Media > SD Card > System/Next Card...**.
 
 | Field | What it sets |

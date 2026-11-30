@@ -18,8 +18,8 @@ instead of 50.08, a frame fewer every 20 seconds, and its music would be that mu
 
 So Xpeccy+ keeps these periods in fixed point, to 1/65536 of a nanosecond. What one step leaves
 over is carried into the next instead of being dropped. The periods are also made from one
-another, not each rounded on its own: a tick is exactly two dots, and a frame is exactly so
-many of them. If two periods were rounded separately, they would drift against each other: a
+another, not each rounded on its own: a tick is exactly two dots, and a frame is a fixed
+number of dots. If two periods were rounded separately, they would drift against each other: a
 picture standing still would creep by a dot every few seconds.
 
 | Machine | Frame | Frames a second |

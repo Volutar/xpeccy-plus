@@ -209,8 +209,8 @@ that set the memory ports carelessly. The older ROM of these boards, BIOS 5.03, 
 
 ZiFi is the ZX Evolution's Wi-Fi under TSConf: an ESP-01 module on the board's controller,
 which a program reaches through the ports `#xxEF`. The **ZiFi** row on the **Machine** page of
-**Options** fits it - **ESP-01 (emulated)** - or leaves it out, **Not connected**, as the
-machine starts (see [Machine page](options-machine.md)). The row is shown only for the
+**Options** fits it (**ESP-01 (emulated)**) or leaves it out (**Not connected**, the
+default; see [Machine page](options-machine.md)). The row is shown only for the
 ZX Evolution (TSConf), because BaseConf does not have these ports.
 
 ![The Machine page on the ZX Evolution (TSConf), the module on ZiFi](images/options-machine-zifi.png)
@@ -264,7 +264,8 @@ wait stay the Robik's. A write into either screen, page 5 or page 7, waits where
 is paged in. It is not known how such a board switched its shadow RAM, so it has none, and
 **Shadow RAM** is grayed out. If you change **Memory** between 48 and 128 KB, the machine is
 switched off and on again, as if the other board were fitted, and it boots that board's ROM:
-the menu at 128 KB, the Robik's BASIC at 48 KB (the ROM page can pick another). You pick the
+the menu at 128 KB, the Robik's BASIC at 48 KB (another ROM can be chosen in
+**Machine: ROM**). You pick the
 AY and the mouse on the same page, at any memory size.
 
 The keymap **Robik**, which the Robik uses by itself (see [Keymaps](input.md#keymaps)), puts

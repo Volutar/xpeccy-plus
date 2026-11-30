@@ -248,8 +248,8 @@ part that you can switch off, and then it costs nothing:
   edge is along the line; **Spot**, how wide the beam's spot is (with it, a dot's ends come
   out round, and a bright line comes out a little thicker than a dim one, as on a tube).
   Under **All settings**: **Wider where brighter**, how much of its gap a bright line
-  fills; **Roll**, how fast the scanlines drift down the screen: they become bands a little
-  shorter than a line that move over the picture, while the picture stays where it is;
+  fills; **Roll**, how fast the scanlines slowly drift down the screen, just for the look;
+  the picture itself stays where it is;
 - **Screen** - **Curvature**, **Corners**, **Vignette**, **Brightness**; **Keep brightness** -
   the light the mask and the scanlines take is given back to the lit lines, so the picture
   stays as bright as without a look. Turned down, less of it is given back, and the picture

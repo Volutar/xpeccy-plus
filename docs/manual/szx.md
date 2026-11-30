@@ -248,7 +248,7 @@ size. The rest is in records of our own, all opaque:
   the mixer is drawing, the DMA, the interrupt controller, the CTC, the AY and the DACs, the
   divMMC paging, the keyboard maps, both UARTs, and the SRAM behind the three banks the CPU
   sees as fast memory.
-- `NCLK` - the Next's times are counted from when the machine was made, in its 28 MHz clock,
+- `NCLK` - the Next's times are counted from when the machine started, in its 28 MHz clock,
   so the clock comes back with them. The record also says whether the firmware's start is
   still to come (a recording begun at power-on).
 - `RTC ` - the DS1307 clock chip, its battery side too.

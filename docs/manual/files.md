@@ -206,7 +206,7 @@ Xpeccy+ finds the set by the names: files named the same except for the side or 
 such as `Game (Side A).tzx` and `Game (Side B).tzx`, `Game - Side 1.tzx`, `game_a.tap` and
 `game_b.tap`, `Game (Tape 1 of 2).tzx`, `Game - Disk 2.trd`. A number alone does not make a
 part: `Dizzy 2` and `Dizzy 3` are two games. A game with its level tape beside it is a set
-too, with the names some archives give them: `Game` and `Game - Levels`, `Game - The Game`
+too, with the names some game collections give them: `Game` and `Game - Levels`, `Game - The Game`
 and `Game - Level Data`. The game comes first. Notes in square brackets, such as `[a]` or
 `[SpeedLock 4]`, may differ from side to side. A `.tap` side goes with a `.tzx` one if
 there is no other. An archive beside the file counts if it holds one image of that kind,

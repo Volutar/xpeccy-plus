@@ -126,7 +126,8 @@ the next tape instead. When a program's own loader reads it again at its end, or
 through the ROM asks for a block that is not on it, the next tape of the set goes in at its
 start and plays - side A, side B, then side A again - and the screen shows `tape: side B`.
 A game whose levels are on side B gets them after side A without you touching the deck.
-**Play** rewinds the tape that is in, as above, and so does a tape you have recorded on.
+**Play** still rewinds the tape that is in, as above. A tape you have recorded on also stays
+in and rewinds: it would have to be saved before another tape goes in.
 With {icon}`tape-autorev` **Autoreverse** not pressed (**Next tape of a set** off in Options,
 see [Machine page](options-machine.md)), the tape that is in rewinds instead, as a lone
 tape does. Use this for a game that loads its levels again and again from side B and needs

@@ -98,7 +98,8 @@ the box holds. The scale at the left marks the levels.
 
 - **Fit** - centers the wave and scales the box to it, so quiet sound fills the box too.
   With **Fit** off, the box keeps one fixed scale.
-- **Log** - draws the wave on a curve, so a quiet tune is still visible beside a loud one.
+- **Log** - draws the wave on a logarithmic scale, so a quiet tune is still visible beside a
+  loud one.
 
 **Beeper** is a bar of the beeper's level.
 
