@@ -609,7 +609,7 @@ msgstr ""
 "провернётся диск. См. [Fast Disk Access](disks.md#fast-disk-access)."
 
 msgid "**Add boot loader** - see [The boot file](disks.md#the-boot-file)."
-msgstr "**Add boot loader** — см. [Загрузочный файл](disks.md#the-boot-file)."
+msgstr "**Add boot loader** — см. [Файл boot](disks.md#the-boot-file)."
 
 msgid "**TR-DOS ROM** - which ROM image the Beta Disk runs."
 msgstr "**TR-DOS ROM** — с каким образом ПЗУ работает Beta Disk."

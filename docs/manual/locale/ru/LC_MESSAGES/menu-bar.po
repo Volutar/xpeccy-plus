@@ -69,7 +69,7 @@ msgid "**Input**"
 msgstr "**Input**"
 
 msgid "keyboard and mouse grab, keymaps, gamepads"
-msgstr "захват клавиатуры и мыши, раскладки, геймпады"
+msgstr "захват клавиатуры и мыши, карты клавиш, геймпады"
 
 msgid "**Media**"
 msgstr "**Media**"
