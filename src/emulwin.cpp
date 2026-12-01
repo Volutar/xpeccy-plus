@@ -4405,10 +4405,13 @@ void MainWin::initMachineMenus() {
 		m->addAction(cutById.value(XCUT_SCRWIN));
 		m->addAction(cutById.value(XCUT_SNDWIN));
 		m->addAction(cutById.value(XCUT_HEATWIN));
+#if !XRELEASE_BUILD
+		// not in a release until netplay-sync gives the link a use; dev builds have it
 		m->addSeparator();
 		// a menu of its own under each Tools: one QMenu under two parents re-pops
-		QMenu* net = m->addMenu("Netplay");
+		QMenu* net = m->addMenu(QIcon(":/images/netplay.png"), "Netplay");
 		connect(net, &QMenu::aboutToShow, this, [this, net]() {fillNetMenu(net);});
+#endif
 	}
 	// Options at the menu bar's Tools foot, where people look for it; the right-click
 	// menu has its own item. On macOS it goes to the app menu as Settings, with Cmd+,
