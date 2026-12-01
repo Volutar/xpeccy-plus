@@ -540,7 +540,8 @@ void on_juice_gathered(juice_agent_t* agent, void* user) {
 				return;
 			}
 		}
-		xlog(XLG_NET, XLL_DEBUG, "netplay: link %d description:\n%s", id, out.c_str());
+		// the addresses, the outside one too: only at the most detailed level
+		xlog(XLG_NET, XLL_TRACE, "netplay: link %d description:\n%s", id, out.c_str());
 		const unsigned g = s.gen;
 		const std::string server = s.server;
 		const std::string token = s.token;

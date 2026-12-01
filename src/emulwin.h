@@ -17,6 +17,7 @@
 
 struct xMount;
 
+#include <QPointer>
 #include <QTcpServer>
 #include <QTcpSocket>
 
@@ -611,6 +612,16 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QLabel* sbJoyIcon;
 		QLabel* sbMouseIcon;
 		QWidget* sbInputBox = nullptr;
+		// netplay (emw_netplay.cpp): its light, its menus, the guests asking in
+		QLabel* sbNet = nullptr;
+		QLabel* sbNetIcon = nullptr;
+		QWidget* sbNetBox = nullptr;
+		std::atomic<bool> netDue{false};	// an update is on its way to the GUI thread
+		unsigned netNotes = 0;			// the notes shown so far
+		QMap<QString, QPointer<class QMessageBox>> netAsks;
+		void initNetplay();
+		void netUpdate();
+		void fillNetMenu(QMenu*);
 		QPixmap sbPix[SB_COUNT];
 		int sbTapeShown = -1;
 		int sbDiskShown[4] = {-1, -1, -1, -1};

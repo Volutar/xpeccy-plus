@@ -582,6 +582,11 @@ void MainWin::initBars() {
 	sbMouseIcon = new QLabel;
 	sbInputBox = pair(sbJoyIcon, sbMouseIcon);
 	sbInputBox->layout()->setSpacing(6);		// two lights, not a light and its text
+	// netplay's: there while a session is (emw_netplay.cpp)
+	sbNet = new QLabel;
+	sbNetIcon = new QLabel;
+	sbNetBox = pair(sbNetIcon, sbNet);
+	sbNetBox->hide();
 	// as wide as the longest they can say, or every change of clock or rate
 	// would shift the lights to their left
 	auto fixed = [sb](QLabel* lab, const char* longest) {

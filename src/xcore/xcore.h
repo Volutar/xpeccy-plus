@@ -1118,6 +1118,12 @@ struct xConfig {
 		unsigned short port;
 	} dezog;
 	struct {
+		std::string server;	// the lobby; empty: the build's own (XP_NETPLAY_SERVER)
+		std::string name;	// this player's, as others see it
+		std::string session;	// the name the last session hosted had
+		unsigned relayOnly:1;	// hosting: no one learns this side's address
+	} netplay;
+	struct {
 		int check;		// UPC_*: how often to ask GitHub for a newer build
 		int channel;		// UP_RELEASES, UP_DEV (xcore/update.h); -1: the build's default
 		qint64 last;		// unix time of the last check; 0: none yet, the clock starts now

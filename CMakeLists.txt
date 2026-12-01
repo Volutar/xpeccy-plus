@@ -503,6 +503,10 @@ include_directories(${INCLUDIRS})
 target_link_libraries(${PROJECT_NAME} ${LIBRARIES})
 add_dependencies(${PROJECT_NAME} version_header)
 
+# the netplay lobby a build offers first (tools/netplay-server); empty: the user types one
+set(NETPLAY_SERVER "" CACHE STRING "The netplay lobby's address, https://...")
+target_compile_definitions(${PROJECT_NAME} PRIVATE XP_NETPLAY_SERVER="${NETPLAY_SERVER}")
+
 # netplay's console test tool (tools/netplay-probe/probe.cpp), not shipped
 option(NETPLAY_PROBE "Build netplay-probe, netplay's test tool" OFF)
 if(NETPLAY_PROBE)

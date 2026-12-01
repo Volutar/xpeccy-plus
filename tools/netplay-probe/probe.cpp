@@ -425,7 +425,7 @@ int main(int argc, char** argv) {
 	xlog_init();
 	xlog_set_console(opts.count("verbose") ? 1 : 0);
 	for (int g = 0; g < XLG_COUNT; g++) xlog_lev[g] = XLL_OFF;
-	if (opts.count("verbose")) xlog_lev[XLG_NET] = XLL_DEBUG;
+	if (opts.count("verbose")) xlog_lev[XLG_NET] = XLL_TRACE;
 	const std::string cmd = argv[1];
 	if (cmd == "selftest") return selftest();
 	QString why;
