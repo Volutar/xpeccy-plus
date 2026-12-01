@@ -10,6 +10,7 @@ asks to join a full session is turned away.
 
 In this version the link is all there is: Xpeccy+ finds a path between the copies, keeps
 it open and shows how fast it is. Playing on one machine together comes in a later version.
+Until then, Netplay is only in the development builds (nightly), not in releases.
 
 ## Hosting a session
 
