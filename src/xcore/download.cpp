@@ -26,6 +26,8 @@ struct dlApi {
 	void (*easy_cleanup)(CURL*) = nullptr;
 	const char* (*easy_strerror)(CURLcode) = nullptr;
 	curl_version_info_data* (*version_info)(CURLversion) = nullptr;
+	curl_slist* (*slist_append)(curl_slist*, const char*) = nullptr;
+	void (*slist_free_all)(curl_slist*) = nullptr;
 	bool ok = false;
 	QString why;
 };
@@ -61,7 +63,9 @@ const dlApi& dl_api() {
 			&& dl_sym(lib, "curl_easy_getinfo", &api.easy_getinfo)
 			&& dl_sym(lib, "curl_easy_cleanup", &api.easy_cleanup)
 			&& dl_sym(lib, "curl_easy_strerror", &api.easy_strerror)
-			&& dl_sym(lib, "curl_version_info", &api.version_info);
+			&& dl_sym(lib, "curl_version_info", &api.version_info)
+			&& dl_sym(lib, "curl_slist_append", &api.slist_append)
+			&& dl_sym(lib, "curl_slist_free_all", &api.slist_free_all);
 		if (!all) {
 			api.why = "This libcurl lacks features needed to download";
 			return;
@@ -75,6 +79,8 @@ const dlApi& dl_api() {
 		api.easy_cleanup = curl_easy_cleanup;
 		api.easy_strerror = curl_easy_strerror;
 		api.version_info = curl_version_info;
+		api.slist_append = curl_slist_append;
+		api.slist_free_all = curl_slist_free_all;
 #endif
 		if (api.global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
 			api.why = "libcurl does not start";
@@ -370,4 +376,98 @@ bool dl_available(QString* why) {
 	const dlApi& api = dl_api();
 	if (why) *why = api.why;
 	return api.ok;
+}
+
+// ------------------------------------------------------------------ one call
+
+namespace {
+
+struct dlCall {
+	std::string* reply;
+	const std::atomic<bool>* stop;
+
+	static size_t write(char* data, size_t size, size_t count, void* user) {
+		dlCall* c = static_cast<dlCall*>(user);
+		const size_t len = size * count;
+		if (c->reply->size() + len > (1 << 20)) return 0;	// a lobby's answer is small
+		c->reply->append(data, len);
+		return len;
+	}
+
+	static int info(void* user, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+		dlCall* c = static_cast<dlCall*>(user);
+		return (c->stop && *c->stop) ? 1 : 0;
+	}
+};
+
+}	// namespace
+
+int dl_request(const std::string& method, const std::string& url, const std::string& body,
+		const std::string& token, int timeout, const std::atomic<bool>* stop,
+		std::string* reply, std::string* error) {
+	reply->clear();
+	error->clear();
+	QString why;
+	if (!dl_available(&why)) {
+		*error = why.toStdString();
+		return 0;
+	}
+	const dlApi& api = dl_api();
+	const QUrl qurl(QString::fromStdString(url));
+	const QString host = qurl.host();
+	// plain HTTP only to this machine: a lobby run here for tests
+	const bool local = (qurl.scheme() == "http") && ((host == "127.0.0.1") || (host == "localhost") || (host == "::1"));
+	CURL* h = api.easy_init();
+	if (!h) {
+		*error = "libcurl does not start";
+		return 0;
+	}
+	dlCall c;
+	c.reply = reply;
+	c.stop = stop;
+	char detail[CURL_ERROR_SIZE] = {0};
+	curl_slist* hdr = nullptr;
+	if (!body.empty()) hdr = api.slist_append(hdr, "Content-Type: application/json");
+	if (!token.empty()) hdr = api.slist_append(hdr, ("Authorization: Bearer " + token).c_str());
+	api.easy_setopt(h, CURLOPT_URL, url.c_str());
+	if (local) {
+#if LIBCURL_VERSION_NUM >= 0x075500
+		api.easy_setopt(h, CURLOPT_PROTOCOLS_STR, "http");
+#else
+		api.easy_setopt(h, (CURLoption)(CURLOPTTYPE_LONG + 181), 1L);	// CURLPROTO_HTTP
+#endif
+	} else {
+		dl_https_only(api, h);
+	}
+	api.easy_setopt(h, CURLOPT_CUSTOMREQUEST, method.c_str());
+	if (!body.empty()) {
+		api.easy_setopt(h, CURLOPT_POSTFIELDS, body.c_str());
+		api.easy_setopt(h, CURLOPT_POSTFIELDSIZE, (long)body.size());
+	}
+	if (hdr) api.easy_setopt(h, CURLOPT_HTTPHEADER, hdr);
+	api.easy_setopt(h, CURLOPT_NOSIGNAL, 1L);
+	api.easy_setopt(h, CURLOPT_USERAGENT, XPRODUCT "/" XVERSION);
+	api.easy_setopt(h, CURLOPT_ERRORBUFFER, detail);
+	api.easy_setopt(h, CURLOPT_CONNECTTIMEOUT, 15L);
+	if (timeout > 0) api.easy_setopt(h, CURLOPT_TIMEOUT, (long)timeout);
+#ifdef _WIN32
+	api.easy_setopt(h, CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_REVOKE_BEST_EFFORT);
+#endif
+	api.easy_setopt(h, CURLOPT_WRITEFUNCTION, &dlCall::write);
+	api.easy_setopt(h, CURLOPT_WRITEDATA, &c);
+	api.easy_setopt(h, CURLOPT_NOPROGRESS, 0L);
+	api.easy_setopt(h, CURLOPT_XFERINFOFUNCTION, &dlCall::info);
+	api.easy_setopt(h, CURLOPT_XFERINFODATA, &c);
+	CURLcode res = api.easy_perform(h);
+	long code = 0;
+	api.easy_getinfo(h, CURLINFO_RESPONSE_CODE, &code);
+	api.easy_cleanup(h);
+	if (hdr) api.slist_free_all(hdr);
+	if (res != CURLE_OK) {
+		if (!(stop && *stop)) *error = dl_error(api, res, code, host, QString(), detail).toStdString();
+		xlog(XLG_NET, XLL_DEBUG, "lobby: %s %s, %s%s%s", method.c_str(), url.c_str(),
+			api.easy_strerror(res), *detail ? ": " : "", detail);
+		return 0;
+	}
+	return (int)code;
 }

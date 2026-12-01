@@ -503,6 +503,22 @@ include_directories(${INCLUDIRS})
 target_link_libraries(${PROJECT_NAME} ${LIBRARIES})
 add_dependencies(${PROJECT_NAME} version_header)
 
+# netplay's console test tool (tools/netplay-probe/probe.cpp), not shipped
+option(NETPLAY_PROBE "Build netplay-probe, netplay's test tool" OFF)
+if(NETPLAY_PROBE)
+	add_executable(netplay-probe
+		${CMAKE_SOURCE_DIR}/tools/netplay-probe/probe.cpp
+		${CMAKE_SOURCE_DIR}/src/xcore/netplay.cpp
+		${CMAKE_SOURCE_DIR}/src/xcore/netplay_chan.cpp
+		${CMAKE_SOURCE_DIR}/src/xcore/netplay_crypt.cpp
+		${CMAKE_SOURCE_DIR}/src/xcore/download.cpp
+		${CMAKE_SOURCE_DIR}/src/libxpeccy/xlog.c
+	)
+	target_include_directories(netplay-probe PRIVATE ${CMAKE_SOURCE_DIR}/src/xcore)
+	target_link_libraries(netplay-probe ${LIBRARIES})
+	add_dependencies(netplay-probe version_header)
+endif()
+
 # install
 #
 # Windows: a self-contained, ready-to-run folder. Build it with

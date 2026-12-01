@@ -434,6 +434,9 @@ export class Lobby extends DurableObject {
 				if (got.username) s.turnUsers.push(got.username);
 			} else if (mode === "coturn") {
 				out.turn = [await this.coturnIssue(ttl, s.id)];
+			} else if (mode === "static") {
+				// tests only: one fixed user for a relay run on the same machine
+				out.turn = [{ urls: this.turnUrls(), username: this.env.TURN_USER || "", credential: this.env.TURN_PASS || "" }];
 			}
 			out.ttl = ttl;
 		} catch (e) {
@@ -478,7 +481,10 @@ export class Lobby extends DurableObject {
 		const key = await crypto.subtle.importKey(
 			"raw", new TextEncoder().encode(this.env.TURN_SECRET || ""), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
 		const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(user));
-		const urls = (this.env.TURN_URLS || "").split(",").map((u) => u.trim()).filter((u) => u);
-		return { urls, username: user, credential: b64(mac) };
+		return { urls: this.turnUrls(), username: user, credential: b64(mac) };
+	}
+
+	turnUrls() {
+		return (this.env.TURN_URLS || "").split(",").map((u) => u.trim()).filter((u) => u);
 	}
 }

@@ -28,8 +28,10 @@ const lobby :Workerd.Worker = (
 	durableObjectStorage = (localDisk = "data"),
 	bindings = [
 		(name = "LOBBY", durableObjectNamespace = "Lobby"),
-		# none, coturn or cloudflare
+		# none, coturn or cloudflare (static: tests only, TURN_USER and TURN_PASS)
 		(name = "TURN_MODE", fromEnvironment = "NETPLAY_TURN_MODE"),
+		(name = "TURN_USER", fromEnvironment = "NETPLAY_TURN_USER"),
+		(name = "TURN_PASS", fromEnvironment = "NETPLAY_TURN_PASS"),
 		# coturn: its static-auth-secret, and its addresses, as
 		# "turn:host:3478?transport=udp" (more than one: comma between)
 		(name = "TURN_SECRET", fromEnvironment = "NETPLAY_TURN_SECRET"),
