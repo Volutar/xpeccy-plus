@@ -385,7 +385,7 @@ class xItemDelegate : public QItemDelegate {
 	public:
 		xItemDelegate(int);
 		int type;
-		QWidget* createEditor(QWidget*, const QStyleOptionViewItem&, const QModelIndex&) const;
+		QWidget* createEditor(QWidget*, const QStyleOptionViewItem&, const QModelIndex&) const override;
 };
 
 // a check column: an item view puts its check indicator at the left edge of the

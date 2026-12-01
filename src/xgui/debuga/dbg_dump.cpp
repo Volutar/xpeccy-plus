@@ -720,7 +720,6 @@ void xDumpTable::stepCaret() {
 	if (adr + 1 < (int)model->maxadr) putCaret(adr + 1);
 }
 
-// both digits in and the cursor past them: written and closed, as Enter does, then on
 QWidget* xDumpHex::createEditor(QWidget* par, const QStyleOptionViewItem& opt, const QModelIndex& idx) const {
 	QWidget* wid = xItemDelegate::createEditor(par, opt, idx);
 	QLineEdit* edt = qobject_cast<QLineEdit*>(wid);
@@ -816,12 +815,11 @@ void xDumpTable::keyPressEvent(QKeyEvent* ev) {
 			ev->ignore();
 			break;
 		default:
-			// a byte takes hex digits only: a space between bytes, or another letter, opens no editor;
-			// a key with Ctrl, Alt or Meta goes on up, as the view passes it
+			// hex digits only; modified keys go on up
 			if ((state() != QAbstractItemView::EditingState) && dump_byte_cell(this, idx)
 				&& !(ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))) {
 				QString str = ev->text();
-				if ((str.size() == 1) && str.at(0).isPrint() && !QString("0123456789ABCDEFabcdef").contains(str.at(0))) break;
+				if ((str.size() == 1) && str.at(0).isPrint() && !is_hex_char(str.at(0))) break;
 			}
 			QTableView::keyPressEvent(ev);
 			break;
