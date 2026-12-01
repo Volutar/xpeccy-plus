@@ -13,6 +13,7 @@ en Hobeta
 en shader
 en cheats
 en pok
+en netplay
 ru панель
 ru снапшот
 ru полноэкранный

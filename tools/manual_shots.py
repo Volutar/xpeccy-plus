@@ -15,6 +15,9 @@ Each docs/manual/shots/<name>.json says how one picture is made:
       "prepare": ["{media}/GAME.TAP", "--bench", "2400", "--bench-save", "{media}/game.sna"]
                                                      a run with no window before the shot, as
                                                      to get into a game for a snapshot
+      "service": ["netplay_lobby.py", "18791"]       a script of shots/ run with Python for as
+                                                     long as the shot, as a server the picture
+                                                     needs; its arguments after its name
       "steps": [["wait", 3000], ["run", "run-action key.tapewin"]],
       "frames": [{"n": 1, "widget": "QMenuBar"}],    numbered frames around widgets
       "crop": {"widget": "QToolBar", "pad": 6}       or [x, y, w, h]; none = the whole window
@@ -324,6 +327,12 @@ def shoot(src, name, exe):
                 sys.exit(f"prepare: exit code {res.returncode}")
         args = [a.replace("{media}", str(media)) for a in spec.get("args", [])]
         cmd = [exe, "--confdir", cfg, "--no-log"] + args
+        svc = None
+        if spec.get("service"):
+            sv = spec["service"]
+            svc = subprocess.Popen([sys.executable, "-I", str(src / "shots" / sv[0])] + [str(a) for a in sv[1:]],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1)
         if os.name == "nt" and not os.environ.get("XP_VISIBLE"):
             pid, handle = start_hidden(cmd, exe.parent)
         else:
@@ -378,6 +387,9 @@ def shoot(src, name, exe):
                 crop = [x0, y0, x1 - x0, y1 - y0]
         finally:
             stop(pid, handle)
+            if svc:
+                svc.terminate()
+                svc.wait()
             time.sleep(0.5)     # the files are let go of with the process
             shutil.rmtree(media, ignore_errors=True)
         from PIL import Image
