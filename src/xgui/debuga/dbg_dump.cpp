@@ -816,8 +816,10 @@ void xDumpTable::keyPressEvent(QKeyEvent* ev) {
 			ev->ignore();
 			break;
 		default:
-			// a byte takes hex digits only: a space between bytes, or another letter, opens no editor
-			if ((state() != QAbstractItemView::EditingState) && dump_byte_cell(this, idx)) {
+			// a byte takes hex digits only: a space between bytes, or another letter, opens no editor;
+			// a key with Ctrl, Alt or Meta goes on up, as the view passes it
+			if ((state() != QAbstractItemView::EditingState) && dump_byte_cell(this, idx)
+				&& !(ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))) {
 				QString str = ev->text();
 				if ((str.size() == 1) && str.at(0).isPrint() && !QString("0123456789ABCDEFabcdef").contains(str.at(0))) break;
 			}
