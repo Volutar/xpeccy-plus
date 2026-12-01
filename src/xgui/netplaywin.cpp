@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QTimer>
 #include <QTreeWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #ifndef XP_NETPLAY_SERVER
@@ -29,11 +30,15 @@ QString net_server() {
 	return QString(XP_NETPLAY_SERVER);
 }
 
-// "https://host" or "http://127.0.0.1:port", no slash at the end; empty if not one
+// "https://host", or plain "http://" to this machine (a server run here for tests), no
+// slash at the end; empty if not one - as dl_request() takes them
 static QString net_url(const QString& text) {
 	QString s = text.trimmed();
 	while (s.endsWith('/')) s.chop(1);
-	if (!s.startsWith("https://") && !s.startsWith("http://")) return QString();
+	const QUrl url(s);
+	const QString host = url.host();
+	const bool local = (host == "127.0.0.1") || (host == "localhost") || (host == "::1");
+	if (host.isEmpty() || !((url.scheme() == "https") || ((url.scheme() == "http") && local))) return QString();
 	return s;
 }
 
@@ -135,6 +140,7 @@ class xNetJoinWin : public QDialog {
 		QPushButton* joinBtn;
 		QTimer watch;
 		bool asking = false;		// a request of ours is under way
+		unsigned attempt = 0;		// its number in np_status(): what is older is not about it
 		void pick();
 		void join();
 		void look();
@@ -250,6 +256,11 @@ void xNetJoinWin::join() {
 	QTreeWidgetItem* it = list->currentItem();
 	const QString url = net_url(server->text());
 	if (!it || asking || url.isEmpty()) return;
+	// joining ends the session this copy is in: not without asking
+	const npStatus now = np_status();
+	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",
+			"Joining leaves the session you are in. Join?") != QMessageBox::Yes)) return;
+	attempt = now.attempt + 1;
 	npJoinConf c;
 	c.server = url.toStdString();
 	c.session = it->data(COL_NAME, Qt::UserRole).toString().toStdString();
@@ -269,6 +280,7 @@ void xNetJoinWin::join() {
 void xNetJoinWin::look() {
 	if (!asking) return;
 	const npStatus st = np_status();
+	if (st.attempt < attempt) return;		// the session before ours, not yet ended
 	switch (st.state) {
 		case NP_STARTING: state->setText("Asking the server..."); break;
 		case NP_ASKING: state->setText("Waiting for the host to let you in..."); break;

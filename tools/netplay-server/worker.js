@@ -276,6 +276,7 @@ export class Lobby extends DurableObject {
 		const body = await request.json();
 		if (!s) return fail(404, "gone", "The session is gone");
 		if (!s.open) return fail(403, "closed", "The host does not take new guests");
+		if (s.players >= s.maxPlayers) return fail(403, "full", "The session is full");
 		if (!this.hit("join:" + ip, this.num("JOINS_PER_IP_HOUR"), 3600000))
 			return fail(429, "limit", "Too many requests from this address, try again later");
 		let pending = 0;

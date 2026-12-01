@@ -64,6 +64,7 @@ struct npRequestInfo {
 struct npStatus {
 	int role = NP_ROLE_OFF;
 	int state = NP_OFF;
+	unsigned attempt = 0;			// grows with each np_host() and np_join()
 	std::string sessionId;
 	std::string sessionName;
 	bool open = true;

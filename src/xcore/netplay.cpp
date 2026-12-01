@@ -116,6 +116,7 @@ struct npPeer {
 	bool up = false;
 	int path = NP_PATH_NONE;
 	int bad = 0;			// sealed packets that did not open
+	uint8_t psk[32];		// the password's key when the link was made
 	int pingShown = -1;
 	int64_t created = 0;
 	int64_t connectedAt = 0;
@@ -130,6 +131,7 @@ struct npSession {
 	int role = NP_ROLE_OFF;
 	int state = NP_OFF;
 	unsigned gen = 0;
+	unsigned attempt = 0;
 	npHostConf hc;
 	npJoinConf jc;
 	std::string server;
@@ -143,7 +145,6 @@ struct npSession {
 	std::vector<std::unique_ptr<npPeer>> peers;
 	std::vector<npRequestInfo> requests;
 	std::map<std::string, std::string> requestDesc;
-	int nextId = 1;
 	std::vector<std::pair<int, std::string>> others;	// guest: the host's list of the rest
 	std::shared_ptr<std::atomic<bool>> cancel;	// ends this session's lobby calls
 	unsigned noteSeq = 0;
@@ -180,8 +181,9 @@ void publish();
 void loop_run() {
 	npModule& m = M();
 	std::unique_lock<std::mutex> lk(m.lock);
-	while (!m.quit) {
+	for (;;) {
 		m.cv.wait_for(lk, std::chrono::milliseconds(4), [&m] {return m.quit || !m.jobs.empty();});
+		// the jobs first, before quit is looked at: np_close's end_session is one of them
 		while (!m.jobs.empty()) {
 			std::function<void()> job = std::move(m.jobs.front());
 			m.jobs.pop_front();
@@ -228,6 +230,7 @@ void publish() {
 	npStatus st;
 	st.role = s.role;
 	st.state = s.state;
+	st.attempt = s.attempt;
 	st.sessionId = s.sid;
 	st.sessionName = (s.role == NP_ROLE_HOST) ? s.hc.session : std::string();
 	st.open = s.hc.open;
@@ -393,13 +396,16 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user);
 void on_message(npPeer* p, int chan, const uint8_t* data, size_t size);
 void on_bye(int id, const std::string& reason);
 
-// a link's agent, with the session's STUN and TURN; user: the peer's id
+// a link's agent, with the session's STUN and TURN; user: the peer's id. Null if
+// libjuice cannot make one (no socket)
 npPeer* make_peer(int id, const std::string& name) {
 	npSession& s = M().s;
 	std::unique_ptr<npPeer> p(new npPeer);
 	p->id = id;
 	p->name = name;
 	p->created = now_us();
+	// a later re-announce gives the session another id, and so another key: this link keeps its own
+	memcpy(p->psk, s.psk, sizeof(p->psk));
 	p->crypt.start(s.role == NP_ROLE_HOST);
 	juice_config_t cfg;
 	memset(&cfg, 0, sizeof(cfg));
@@ -426,6 +432,10 @@ npPeer* make_peer(int id, const std::string& name) {
 	// session over is dropped
 	cfg.user_ptr = (void*)(intptr_t)(((intptr_t)(s.gen & 0xffff) << 16) | (intptr_t)(id & 0xffff));
 	p->agent = juice_create(&cfg);
+	if (!p->agent) {
+		xlog(XLG_NET, XLL_ERROR, "netplay: libjuice made no agent");
+		return nullptr;
+	}
 	npPeer* raw = p.get();
 	raw->chan.out = [raw](const uint8_t* d, size_t n) {send_sealed(raw, d, n);};
 	raw->chan.deliver = [raw](int chan, const uint8_t* d, size_t n) {on_message(raw, chan, d, n);};
@@ -569,7 +579,8 @@ void on_juice_gathered(juice_agent_t* agent, void* user) {
 						end_session(why);
 						return;
 					}
-					s.state = NP_ASKING;
+					// not back from further on: the host may have answered already
+					if (s.state == NP_STARTING) s.state = NP_ASKING;
 					s.dirty = true;
 				});
 			});
@@ -589,7 +600,7 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 		if (!p || pkt.empty()) return;
 		if (pkt[0] == NP_PKT_HELLO) {
 			const bool before = p->crypt.ready();
-			if (!p->crypt.agree(pkt.data(), pkt.size(), s.psk)) return;
+			if (!p->crypt.agree(pkt.data(), pkt.size(), p->psk)) return;
 			if (!before) {
 				// ours again, in case the first was lost, and the first sealed packet
 				uint8_t h[NP_HELLO_SIZE];
@@ -728,6 +739,10 @@ void end_session(const std::string& why) {
 		if (p->agent) juice_destroy(p->agent);
 	}
 	s.peers.clear();
+	{
+		std::lock_guard<std::mutex> grd(m.lock);
+		m.queued.clear();
+	}
 	lobby_delete();			// by the role and state it had
 	if (s.cancel) *s.cancel = true;
 	s.role = NP_ROLE_OFF;
@@ -787,6 +802,7 @@ void begin(int role) {
 	npSession& s = M().s;
 	if (s.role != NP_ROLE_OFF) end_session(std::string());
 	s.gen++;
+	s.attempt++;
 	s.role = role;
 	s.state = NP_STARTING;
 	s.why.clear();
@@ -794,7 +810,6 @@ void begin(int role) {
 	s.token.clear();
 	s.joinId.clear();
 	s.ice = npIce();
-	s.nextId = 1;
 	s.cancel = std::make_shared<std::atomic<bool>>(false);
 	s.dirty = true;
 }
@@ -804,11 +819,13 @@ void host_announce() {
 	const unsigned gen = s.gen;
 	const npHostConf c = s.hc;
 	auto cancel = s.cancel;
-	M().caller.post([gen, c, cancel]() {
+	int players = 1;
+	for (auto& p : s.peers) if (p->up) players++;
+	M().caller.post([gen, c, cancel, players]() {
 		QJsonObject b{
 			{"name", QString::fromStdString(c.session)}, {"host", QString::fromStdString(c.name)},
 			{"machine", QString::fromStdString(c.machine)}, {"app", QString::fromStdString(c.app)},
-			{"players", 1}, {"maxPlayers", c.maxPlayers}, {"password", !c.password.empty()}, {"open", c.open},
+			{"players", players}, {"maxPlayers", c.maxPlayers}, {"password", !c.password.empty()}, {"open", c.open},
 		};
 		QJsonObject r;
 		std::string why;
@@ -1073,7 +1090,10 @@ void np_join(const npJoinConf& conf) {
 				s.ice = ice;
 				memcpy(s.psk, key.data(), 32);
 				npPeer* p = make_peer(NP_HOST_ID, "Host");
-				juice_gather_candidates(p->agent);
+				if (!p || juice_gather_candidates(p->agent) < 0) {
+					end_session("Netplay cannot open a network socket here");
+					return;
+				}
 				M().poller.post([g = s.gen, server = s.server, join, token, cancel = s.cancel]() {
 					guest_poll(g, server, join, token, cancel);
 				});
@@ -1101,16 +1121,22 @@ void np_answer(const std::string& join, bool accept) {
 		const std::string desc = s.requestDesc[join];
 		s.requestDesc.erase(join);
 		s.dirty = true;
-		const bool full = s.peers.size() >= NP_MAX_PEERS;
-		if (!accept || full) {
+		auto refuse = [&s, join](const char* reason) {
 			const std::string server = s.server, sid = s.sid, token = s.token;
+			const std::string why = reason;
 			auto cancel = s.cancel;
 			M().caller.post([=]() {
-				QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", false}, {"reason", full ? "full" : "refused"}};
+				QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", false}, {"reason", QString::fromStdString(why)}};
 				QJsonObject r;
-				std::string why;
-				lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &why);
+				std::string w;
+				lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &w);
 			});
+		};
+		// every link counts, the ones still connecting too, and the host itself
+		const bool full = (s.peers.size() + 1 >= (size_t)s.hc.maxPlayers) || (s.peers.size() >= NP_MAX_PEERS);
+		if (!accept || full) {
+			refuse(accept ? "full" : "refused");
+			if (accept) note(q.name + " was turned away: the session is full");
 			return;
 		}
 		std::string d = desc;
@@ -1120,11 +1146,21 @@ void np_answer(const std::string& join, bool accept) {
 			bool any;
 			d = relay_only(desc, &any);
 		}
-		npPeer* p = make_peer(s.nextId++, q.name);
+		// the lowest id free: PEERS carries an id in a byte, and 0 is the host
+		int id = 1;
+		while (find_peer(id)) id++;
+		npPeer* p = make_peer(id, q.name);
+		if (!p) {
+			refuse("refused");
+			note("Netplay cannot open a network socket here");
+			return;
+		}
 		p->join = join;
 		p->app = q.app;
-		juice_set_remote_description(p->agent, d.c_str());
-		juice_gather_candidates(p->agent);
+		if (juice_set_remote_description(p->agent, d.c_str()) < 0 || juice_gather_candidates(p->agent) < 0) {
+			refuse("refused");
+			end_peer(id, "its description was not understood", nullptr);
+		}
 	});
 }
 
