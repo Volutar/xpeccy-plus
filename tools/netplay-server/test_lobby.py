@@ -73,7 +73,11 @@ def host(ip=None, **kw):
 
 
 def guest(sid, ip=None, name="Bob"):
-    return call("POST", "/v1/sessions/%s/join" % sid, {"name": name, "app": "Xpeccy+ test", "desc": "v=0 guest"}, ip=ip or fresh_ip())
+    st, r = call("POST", "/v1/sessions/%s/join" % sid, {"name": name, "app": "Xpeccy+ test"}, ip=ip or fresh_ip())
+    if st == 201:
+        st2, r2 = call("POST", "/v1/joins/" + r["join"], {"desc": "v=0 guest"}, token=r["token"])
+        assert st2 == 200, (st2, r2)
+    return st, r
 
 
 def leave(s):
@@ -109,9 +113,13 @@ def test_accept_refuse():
     s = host()
     st, g = guest(s["id"])
     check(st == 201 and g.get("join") and g.get("token"), "join request taken")
+    st, r = call("POST", "/v1/joins/" + g["join"], {"desc": "again"}, token=g["token"])
+    check(st == 409, "the description goes once")
+    call("POST", "/v1/sessions/%s/join" % s["id"], {"name": "Half"}, ip=fresh_ip())
     st, r = call("GET", "/v1/sessions/%s/wait?after=0" % s["id"], token=s["token"])
     ev = r.get("events", [])
-    check(len(ev) == 1 and ev[0]["type"] == "join" and ev[0]["name"] == "Bob" and ev[0]["desc"] == "v=0 guest", "the host gets the request")
+    check(len(ev) == 1 and ev[0]["type"] == "join" and ev[0]["name"] == "Bob" and ev[0]["desc"] == "v=0 guest",
+          "the host gets the request with its description, not one still without")
     seq = ev[0]["seq"] if ev else 0
     # the guest waits; the host answers while it does
     got = {}

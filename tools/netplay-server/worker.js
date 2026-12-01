@@ -144,6 +144,7 @@ export class Lobby extends DurableObject {
 				if (!j) return fail(404, "gone", "The request is gone");
 				if (bearer(request) !== j.token) return fail(401, "unauthorized");
 				if (m === "GET") return await this.result(j);
+				if (m === "POST") return await this.describe(request, j);
 				if (m === "DELETE") return this.cancel(j);
 			}
 			if (parts[1] === "turn" && parts.length === 2 && m === "POST") return await this.turn(request, ip);
@@ -280,15 +281,13 @@ export class Lobby extends DurableObject {
 		let pending = 0;
 		for (const j of this.joins.values()) if (j.sid === s.id && j.state === "waiting") pending++;
 		if (pending >= this.num("PENDING_JOINS")) return fail(429, "busy", "The host has too many guests waiting");
-		if (typeof body.desc !== "string" || !body.desc || body.desc.length > 8192)
-			return fail(400, "bad-request", "No description");
 		const j = {
 			id: randomId(),
 			token: randomHex(16),
 			sid: s.id,
 			name: text(body.name, 24) || "Guest",
 			app: text(body.app, 40),
-			desc: body.desc,
+			desc: "",
 			state: "waiting",
 			answer: "",
 			reason: "",
@@ -297,9 +296,22 @@ export class Lobby extends DurableObject {
 			waiter: null,
 		};
 		this.joins.set(j.id, j);
-		this.push(s, { type: "join", join: j.id, name: j.name, app: j.app, desc: j.desc });
 		const ice = await this.ice(s, ip);
 		return reply(201, { join: j.id, token: j.token, ice, poll: this.num("POLL_SECONDS") });
+	}
+
+	// the guest's description, made with the ICE list the join handed it: only now
+	// does the host hear of the guest
+	async describe(request, j) {
+		const body = await request.json();
+		if (typeof body.desc !== "string" || !body.desc || body.desc.length > 8192)
+			return fail(400, "bad-request", "No description");
+		if (j.desc || j.state !== "waiting") return fail(409, "done", "The description was sent already");
+		const s = this.sessions.get(j.sid);
+		if (!s) return fail(404, "gone", "The session is gone");
+		j.desc = body.desc;
+		this.push(s, { type: "join", join: j.id, name: j.name, app: j.app, desc: j.desc });
+		return reply(200, {});
 	}
 
 	decide(j, state, answer, reason) {
@@ -327,7 +339,7 @@ export class Lobby extends DurableObject {
 	// the guest gives up before the host answers
 	cancel(j) {
 		const s = this.sessions.get(j.sid);
-		if (j.state === "waiting" && s) this.push(s, { type: "cancel", join: j.id });
+		if (j.state === "waiting" && j.desc && s) this.push(s, { type: "cancel", join: j.id });
 		if (j.waiter) j.waiter.done({ state: "refused", reason: "cancelled" });
 		this.joins.delete(j.id);
 		return reply(200, {});
@@ -363,7 +375,7 @@ export class Lobby extends DurableObject {
 			if (j.state === "waiting" && t - j.created > timeout) {
 				const s = this.sessions.get(j.sid);
 				this.decide(j, "refused", "", "timeout");
-				if (s) this.push(s, { type: "cancel", join: j.id });
+				if (s && j.desc) this.push(s, { type: "cancel", join: j.id });
 			}
 			// refused: kept a minute for the guest to read; accepted: while the session
 			// lives, for the guest's relay credentials

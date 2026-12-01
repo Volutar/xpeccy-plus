@@ -24,7 +24,8 @@ that need a token send it as `Authorization: Bearer <token>`.
 | `DELETE /v1/sessions/<id>` | host | | `{}` - the session ends, waiting guests are refused (`gone`) |
 | `GET /v1/sessions/<id>/wait?after=<seq>` | host | | `{events: [...]}` - long poll |
 | `POST /v1/sessions/<id>/answer` | host | `{join, accept: true, desc}` or `{join, accept: false, reason}` | `{}` |
-| `POST /v1/sessions/<id>/join` | guest | `{name, app, desc}` | 201 `{join, token, ice, poll}` |
+| `POST /v1/sessions/<id>/join` | guest | `{name, app}` | 201 `{join, token, ice, poll}` |
+| `POST /v1/joins/<join>` | guest | `{desc}` | `{}` - once; only now does the host hear of the guest |
 | `GET /v1/joins/<join>` | guest | | `{state: "waiting"}`, `{state: "accepted", desc}` or `{state: "refused", reason}` - long poll |
 | `DELETE /v1/joins/<join>` | guest | | `{}` - the guest gives up |
 | `POST /v1/turn` | host, accepted guest | | `{ice}` - fresh relay credentials |
@@ -36,7 +37,9 @@ that need a token send it as `Authorization: Bearer <token>`.
   time). The host passes the last `seq` it has seen as `after`, so a reply lost on the way
   comes again. The wait is also the host's heartbeat: a session whose host has not called for
   60 seconds is dropped.
-- **A guest's request** stands for 120 seconds; unanswered, it is refused with `timeout`.
+- **Joining takes two calls,** since the guest needs the `ice` list the join hands out to make
+  its description: the join, then the description. A guest's request stands for 120 seconds
+  from the join; unanswered, it is refused with `timeout`.
 - **`desc`** is opaque to the server, up to 8,192 characters: the ICE description the agent
   made (libjuice's SDP text) and what Xpeccy+ adds to it. The host's reaches the guest
   only after the host accepts it, so a guest learns the host's addresses only then.
@@ -52,13 +55,13 @@ that need a token send it as `Authorization: Bearer <token>`.
 - `stun` - the servers to learn one's own outside address from.
 - `turn` - relay credentials good for `ttl` seconds (12 hours by default); empty when the
   server has no relay. `relay` says why there is none: `limit` (the day's or the address's cap)
-  or `error` (the relay's provider did not answer). Xpeccy+ asks `POST /v1/turn` for new
-  ones before `ttl` runs out.
+  or `error` (the relay's provider did not answer). A relayed path ends when its
+  credentials do (Cloudflare drops it shortly after); `POST /v1/turn` gives new ones.
 - Xpeccy+ uses `turn:` addresses over UDP only (libjuice has no TURN over TCP or TLS).
 
 ## Errors
 
-`{error, message?}` with the status: 400 `bad-request`, 401 `unauthorized`, 403 `closed` (the
+`{error, message?}` with the status: 400 `bad-request`, 401 `unauthorized`, 409 `done` (a description sent twice), 403 `closed` (the
 host takes no new guests), 404 `gone` (no such session or request) or `not-found`, 429
 `limit` (too many requests from one address) or `busy` (8 guests already waiting for that
 host), 503 `full` (the server holds as many sessions as it may).
