@@ -1,0 +1,19 @@
+# The lobby on Cloudflare (README.md, "On Cloudflare").
+# Secrets are set apart, never here: wrangler secret put TURN_KEY_ID / TURN_KEY_TOKEN
+
+name = "xpeccy-netplay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]
+
+[vars]
+TURN_MODE = "cloudflare"
+IP_HEADER = "cf-connecting-ip"
