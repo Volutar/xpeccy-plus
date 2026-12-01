@@ -5,7 +5,8 @@
 
 **Tools > Netplay** links copies of Xpeccy+ over the internet. One player hosts a session.
 The others find it in a list on a netplay server and ask to join, and the host lets each
-of them in. A session holds up to eight guests.
+of them in. A session holds up to four players: the host and three guests. A guest who
+asks to join a full session is turned away.
 
 In this version the link is all there is: Xpeccy+ finds a path between the copies, keeps
 it open and shows how fast it is. Playing on one machine together comes in a later version.
@@ -103,6 +104,7 @@ When neither works, the window or the status bar says why:
 - **The password does not match** - check the password with the host.
 - **The host refused**, **The host did not answer** - the host clicked **Refuse**, or did
   not answer in two minutes.
+- **The session is full** - it has four players already.
 - **The session is gone** - the host left, or the session was taken off the list.
 - **The connection was lost** - the other side has not been heard from for ten seconds.
 
