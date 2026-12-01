@@ -8,7 +8,7 @@ game's own traffic never passes through it.
 - `wrangler.toml` - its settings on Cloudflare.
 - `workerd.capnp` - its settings under [workerd](https://github.com/cloudflare/workerd),
   Cloudflare's open-source runtime, on a machine of your own.
-- `setup-vps.sh` - sets it up, with coturn for the relay, on a Debian or Ubuntu server.
+- `run-lobby.sh` - runs it on a Linux server from its folder, nothing installed.
 - `test_lobby.py` - the protocol test (Python 3, nothing to install).
 - `check_relay.py` - checks a running lobby's relay: a credential from the lobby, an address
   from the relay.
@@ -27,16 +27,16 @@ The test starts its own server with short timings on port 18787 and stops it at 
 Linux with glibc 2.35 or newer (Ubuntu 22.04 and on), an HTTPS proxy in front (nginx, Caddy),
 and coturn for the relay if you want one.
 
-On Debian or Ubuntu, `setup-vps.sh` does steps 1, 2 and 4 below. Copy this folder to the
-server, then:
+The quick way installs nothing: copy this folder to the server and, as any user,
 
-    sudo bash setup-vps.sh example.org
+    ./run-lobby.sh start
 
-`example.org` is the server's public name: the relay and STUN are offered at it. The script
-prints the lines for nginx (step 3); add them and reload nginx. `--no-relay` leaves coturn out,
-`--port` moves the lobby off 127.0.0.1:8787. It can be run again, e.g. after an update.
+It fetches `workerd` into the folder, starts the lobby on 127.0.0.1:8787 and prints the lines
+for nginx (step 3 below) and for starting it with the machine. Its settings, the relay among
+them (none at first), are in `lobby.env` beside it. `./run-lobby.sh stop` stops it; removing
+the folder removes everything.
 
-By hand:
+As a service, with coturn for the relay:
 
 1. Put `worker.js`, `workerd.capnp` and the `workerd` binary in a folder of their own, e.g.
    `/opt/xpeccy-netplay`, with an empty `data/` beside them, owned by a user of its own.
