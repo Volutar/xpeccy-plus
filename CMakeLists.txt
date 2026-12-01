@@ -454,6 +454,31 @@ target_compile_definitions(xplzma PRIVATE Z7_PPMD_SUPPORT Z7_EXTRACT_ONLY)
 set(LIBRARIES ${LIBRARIES} xplzma)
 set(INCLUDIRS ${INCLUDIRS} ${LZMA_DIR})
 
+# libjuice: netplay's path between two programs, ICE/STUN/TURN over UDP
+# (thirdparty/libjuice/README.xpeccy.md)
+
+set(JUICE_DIR ${CMAKE_SOURCE_DIR}/thirdparty/libjuice)
+file(GLOB JUICE_SOURCES ${JUICE_DIR}/src/*.c)
+add_library(xpjuice STATIC ${JUICE_SOURCES})
+set_target_properties(xpjuice PROPERTIES C_STANDARD 11)
+target_include_directories(xpjuice PUBLIC ${JUICE_DIR}/include)
+target_include_directories(xpjuice PRIVATE ${JUICE_DIR}/include/juice ${JUICE_DIR}/src)
+target_compile_definitions(xpjuice PUBLIC JUICE_STATIC)
+target_compile_definitions(xpjuice PRIVATE JUICE_EXPORTS USE_NETTLE=0 $<$<CONFIG:Release>:RELEASE=1>)
+if(WIN32)
+	target_compile_definitions(xpjuice PRIVATE WIN32_LEAN_AND_MEAN)
+	target_link_libraries(xpjuice PRIVATE ws2_32 iphlpapi bcrypt)
+endif()
+target_link_libraries(xpjuice PRIVATE Threads::Threads)
+set(LIBRARIES ${LIBRARIES} xpjuice)
+
+# Monocypher: netplay's sealed packets (thirdparty/monocypher/README.xpeccy.md)
+
+set(MONO_DIR ${CMAKE_SOURCE_DIR}/thirdparty/monocypher/src)
+add_library(xpmonocypher STATIC ${MONO_DIR}/monocypher.c)
+target_include_directories(xpmonocypher PUBLIC ${MONO_DIR})
+set(LIBRARIES ${LIBRARIES} xpmonocypher)
+
 # other
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
@@ -512,6 +537,8 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 		${CMAKE_SOURCE_DIR}/LICENSE_YMFM
 		${CMAKE_SOURCE_DIR}/LICENSE_FREETYPE
 		${CMAKE_SOURCE_DIR}/LICENSE_LZMA
+		${CMAKE_SOURCE_DIR}/LICENSE_LIBJUICE
+		${CMAKE_SOURCE_DIR}/LICENSE_MONOCYPHER
 		${CMAKE_SOURCE_DIR}/LICENSE_LIBERATION
 		${CMAKE_SOURCE_DIR}/LICENSE_ICONS
 		${CMAKE_SOURCE_DIR}/LICENSE_CURL
@@ -574,6 +601,8 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 		${CMAKE_SOURCE_DIR}/LICENSE_YMFM
 		${CMAKE_SOURCE_DIR}/LICENSE_FREETYPE
 		${CMAKE_SOURCE_DIR}/LICENSE_LZMA
+		${CMAKE_SOURCE_DIR}/LICENSE_LIBJUICE
+		${CMAKE_SOURCE_DIR}/LICENSE_MONOCYPHER
 		${CMAKE_SOURCE_DIR}/LICENSE_LIBERATION
 		${CMAKE_SOURCE_DIR}/LICENSE_ICONS
 		${CMAKE_SOURCE_DIR}/LICENSE_CURL
@@ -601,6 +630,8 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
 		${CMAKE_SOURCE_DIR}/LICENSE_YMFM
 		${CMAKE_SOURCE_DIR}/LICENSE_FREETYPE
 		${CMAKE_SOURCE_DIR}/LICENSE_LZMA
+		${CMAKE_SOURCE_DIR}/LICENSE_LIBJUICE
+		${CMAKE_SOURCE_DIR}/LICENSE_MONOCYPHER
 		${CMAKE_SOURCE_DIR}/LICENSE_LIBERATION
 		${CMAKE_SOURCE_DIR}/LICENSE_ICONS
 		${CMAKE_SOURCE_DIR}/LICENSE_CURL

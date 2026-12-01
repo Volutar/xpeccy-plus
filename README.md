@@ -263,6 +263,13 @@ Images packed in a .7z archive are opened with the 7z reader of the LZMA SDK 26.
 Pavlov, which is in the public domain - see [`LICENSE_LZMA`](LICENSE_LZMA). Its sources are in
 `thirdparty/lzma/`.
 
+Netplay finds its way between two copies of Xpeccy+ with [libjuice](https://github.com/paullouisageneau/libjuice)
+1.7.6 by Paul-Louis Ageneau, under the Mozilla Public License 2.0 - see
+[`LICENSE_LIBJUICE`](LICENSE_LIBJUICE), and seals its packets with
+[Monocypher](https://monocypher.org) 4.0.3, under the 2-clause BSD license - see
+[`LICENSE_MONOCYPHER`](LICENSE_MONOCYPHER). Their sources are in `thirdparty/libjuice/` and
+`thirdparty/monocypher/`.
+
 The lettering itself is "Xpeccy Keys Sans", cut down from Liberation Sans Bold 2.1.5 and
 built into the binary. It is under the SIL Open Font License 1.1 - see
 [`LICENSE_LIBERATION`](LICENSE_LIBERATION).
