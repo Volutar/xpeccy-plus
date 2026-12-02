@@ -1,0 +1,324 @@
+// Netplay's Host and Join windows (netplaywin.h)
+
+#include "netplaywin.h"
+#include "xgui.h"
+#include "../xcore/xcore.h"
+#include "../xcore/netplay.h"
+#include "../xcore/download.h"
+#include "version.h"
+
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPointer>
+#include <QPushButton>
+#include <QTreeWidget>
+#include <QUrl>
+#include <QVBoxLayout>
+
+QString net_tip(const QStringList& lines) {
+	QStringList out;
+	for (const QString& l : lines) if (!l.isEmpty()) out << l.toHtmlEscaped();
+	if (out.isEmpty()) return QString();		// no tooltip
+	return "<p style='white-space:pre'>" + out.join("<br>") + "</p>";
+}
+
+QString net_menu_text(const std::string& text) {
+	return QString::fromStdString(text).replace("&", "&&");
+}
+
+// the lobby: the one set in the config, else the build's own
+static QString net_server() {
+	if (!conf.netplay.server.empty()) return QString::fromStdString(conf.netplay.server);
+	return QString(XP_NETPLAY_SERVER);
+}
+
+// "https://host", or plain "http://" to this machine (a server run here for tests), no
+// slash at the end; empty if not one - as dl_request() takes them
+static QString net_url(const QString& text) {
+	QString s = text.trimmed();
+	while (s.endsWith('/')) s.chop(1);
+	const QUrl url(s);
+	if (url.host().isEmpty() || !((url.scheme() == "https") || dl_local_http(s.toStdString()))) return QString();
+	return s;
+}
+
+// what goes in the config: empty while it is the build's own
+static void net_keep_server(const QString& url) {
+	conf.netplay.server = (url == QString(XP_NETPLAY_SERVER)) ? std::string() : url.toStdString();
+}
+
+static std::string net_app() {
+	return XPRODUCT " " XVERSION;
+}
+
+static QString net_machine() {
+	const xMachine* mac = xm_find(conf.macId);
+	return mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString();
+}
+
+static QLineEdit* net_server_edit() {
+	QLineEdit* ed = new QLineEdit(net_server());
+	ed->setPlaceholderText("https://...");
+	ed->setMinimumWidth(300);
+	return ed;
+}
+
+void net_host_dialog(QWidget* parent) {
+	QDialog dlg(parent);
+	dlg.setWindowTitle("Host a Session");
+	xOptSheet sheet;
+	QLineEdit* name = new QLineEdit(QString::fromStdString(conf.netplay.name));
+	name->setMaxLength(24);
+	name->setPlaceholderText("Player");
+	QLineEdit* session = new QLineEdit(QString::fromStdString(conf.netplay.session));
+	session->setMaxLength(40);
+	session->setPlaceholderText(net_machine());
+	QLineEdit* pass = new QLineEdit;
+	pass->setEchoMode(QLineEdit::Password);
+	QLineEdit* server = net_server_edit();
+	QCheckBox* relay = new QCheckBox;
+	relay->setChecked(conf.netplay.relayOnly);
+	// names for the control port's tests
+	name->setObjectName("npName");
+	session->setObjectName("npSession");
+	pass->setObjectName("npPassword");
+	server->setObjectName("npServer");
+	relay->setObjectName("npRelay");
+	sheet.field("Your name", name);
+	sheet.field("Session", session, "Its name in the list");
+	sheet.field("Password", pass, "Optional: guests type it to join");
+	sheet.field("Server", server);
+	sheet.line();
+	sheet.check(relay, "Relay only", "Guests never see your address:\nall goes through the server's relay");
+	QVBoxLayout* lay = new QVBoxLayout(&dlg);
+	lay->addWidget(sheet.body);
+	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+	bbox->button(QDialogButtonBox::Ok)->setText("Host");
+	bbox->button(QDialogButtonBox::Ok)->setObjectName("npHostOk");
+	bbox->button(QDialogButtonBox::Ok)->setIcon(QIcon(":/images/ok-apply.png"));
+	bbox->button(QDialogButtonBox::Cancel)->setIcon(QIcon(":/images/cancel.png"));
+	lay->addWidget(bbox);
+	QObject::connect(bbox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+	QObject::connect(bbox, &QDialogButtonBox::accepted, &dlg, [&]() {
+		if (net_url(server->text()).isEmpty()) {
+			QMessageBox::warning(&dlg, "Host a Session", "The server's address starts with https://");
+			server->setFocus();
+			return;
+		}
+		dlg.accept();
+	});
+	if (dlg.exec() != QDialog::Accepted) return;
+	npHostConf c;
+	c.server = net_url(server->text()).toStdString();
+	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
+	c.session = session->text().trimmed().isEmpty() ? net_machine().toStdString() : session->text().trimmed().toStdString();
+	c.machine = net_machine().toStdString();
+	c.app = net_app();
+	c.password = pass->text().toStdString();
+	c.relayOnly = relay->isChecked();
+	conf.netplay.name = name->text().trimmed().toStdString();
+	conf.netplay.session = session->text().trimmed().toStdString();
+	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
+	net_keep_server(QString::fromStdString(c.server));
+	saveConfig();
+	np_host(c);
+}
+
+// ------------------------------------------------------------ Join
+
+class xNetJoinWin : public QDialog {
+	public:
+		xNetJoinWin(QWidget* parent);
+		void refresh();
+		void look(const npStatus& st);
+	private:
+		QLineEdit* server;
+		QTreeWidget* list;
+		QLineEdit* name;
+		QLineEdit* pass;
+		QLabel* state;
+		QPushButton* joinBtn;
+		bool asking = false;		// a request of ours is under way
+		unsigned attempt = 0;		// its number in np_status(): what is older is not about it
+		void pick();
+		void join();
+		void got(bool ok, const std::vector<npSessionInfo>& found, const QString& why);
+		void reject() override;
+};
+
+enum {COL_NAME = 0, COL_HOST, COL_MACHINE, COL_PLAYERS, COL_PASS};
+
+xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
+	setWindowTitle("Join a Session");
+	setAttribute(Qt::WA_DeleteOnClose);
+	QVBoxLayout* lay = new QVBoxLayout(this);
+	QHBoxLayout* top = new QHBoxLayout;
+	server = net_server_edit();
+	QPushButton* again = new QPushButton(QIcon(":/images/refresh.png"), "Refresh");
+	top->addWidget(new QLabel("Server"));
+	top->addWidget(server, 1);
+	top->addWidget(again);
+	lay->addLayout(top);
+	list = new QTreeWidget;
+	list->setRootIsDecorated(false);
+	list->setHeaderLabels({"Session", "Host", "Machine", "Players", "Password"});
+	list->header()->setSectionResizeMode(COL_NAME, QHeaderView::Stretch);
+	for (int c = COL_HOST; c <= COL_PASS; c++) list->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+	list->setMinimumSize(520, 200);
+	lay->addWidget(list, 1);
+	xOptSheet sheet;
+	name = new QLineEdit(QString::fromStdString(conf.netplay.name));
+	name->setMaxLength(24);
+	name->setPlaceholderText("Player");
+	pass = new QLineEdit;
+	pass->setEchoMode(QLineEdit::Password);
+	pass->setEnabled(false);
+	sheet.field("Your name", name);
+	sheet.field("Password", pass);
+	lay->addWidget(sheet.body);
+	server->setObjectName("npJoinServer");
+	list->setObjectName("npJoinList");
+	name->setObjectName("npJoinName");
+	pass->setObjectName("npJoinPass");
+	state = new QLabel;
+	state->setTextFormat(Qt::PlainText);		// the server's words
+	QFont fnt = state->font();
+	fnt.setItalic(true);
+	state->setFont(fnt);
+	state->setWordWrap(true);
+	lay->addWidget(state);
+	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Close, this);
+	joinBtn = bbox->addButton("Join", QDialogButtonBox::AcceptRole);
+	joinBtn->setIcon(QIcon(":/images/ok-apply.png"));
+	joinBtn->setObjectName("npJoinBtn");
+	joinBtn->setEnabled(false);
+	bbox->button(QDialogButtonBox::Close)->setIcon(QIcon(":/images/cancel.png"));
+	lay->addWidget(bbox);
+	connect(bbox, &QDialogButtonBox::rejected, this, &xNetJoinWin::reject);
+	connect(joinBtn, &QPushButton::clicked, this, &xNetJoinWin::join);
+	connect(again, &QPushButton::clicked, this, &xNetJoinWin::refresh);
+	connect(server, &QLineEdit::returnPressed, this, &xNetJoinWin::refresh);
+	connect(list, &QTreeWidget::itemSelectionChanged, this, &xNetJoinWin::pick);
+	connect(list, &QTreeWidget::itemDoubleClicked, this, &xNetJoinWin::join);
+}
+
+void xNetJoinWin::refresh() {
+	const QString url = net_url(server->text());
+	if (url.isEmpty()) {
+		state->setText("The server's address starts with https://");
+		return;
+	}
+	state->setText("Asking the server...");
+	QPointer<xNetJoinWin> me(this);
+	np_list(url.toStdString(), [me](bool ok, const std::vector<npSessionInfo>& found, const std::string& why) {
+		// the list comes on the lobby's thread
+		QMetaObject::invokeMethod(qApp, [me, ok, found, why]() {
+			if (me) me->got(ok, found, QString::fromStdString(why));
+		}, Qt::QueuedConnection);
+	});
+}
+
+void xNetJoinWin::got(bool ok, const std::vector<npSessionInfo>& found, const QString& why) {
+	if (!ok) {
+		state->setText(why);
+		return;
+	}
+	const QString was = list->currentItem() ? list->currentItem()->data(COL_NAME, Qt::UserRole).toString() : QString();
+	list->clear();
+	for (const npSessionInfo& s : found) {
+		QTreeWidgetItem* it = new QTreeWidgetItem(list);
+		it->setText(COL_NAME, QString::fromStdString(s.name));
+		it->setText(COL_HOST, QString::fromStdString(s.host));
+		it->setText(COL_MACHINE, QString::fromStdString(s.machine));
+		it->setText(COL_PLAYERS, QString("%0 / %1").arg(s.players).arg(s.maxPlayers));
+		it->setText(COL_PASS, s.password ? "Yes" : "");
+		it->setTextAlignment(COL_PLAYERS, Qt::AlignCenter);
+		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
+		it->setData(COL_PASS, Qt::UserRole, s.password);
+		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app)}));
+		if (QString::fromStdString(s.id) == was) list->setCurrentItem(it);
+	}
+	state->setText(found.empty() ? "No sessions on this server now" : QString());
+	pick();
+}
+
+void xNetJoinWin::pick() {
+	QTreeWidgetItem* it = list->currentItem();
+	const bool locked = it && it->data(COL_PASS, Qt::UserRole).toBool();
+	pass->setEnabled(locked);
+	joinBtn->setEnabled(it && !asking);
+}
+
+void xNetJoinWin::join() {
+	QTreeWidgetItem* it = list->currentItem();
+	const QString url = net_url(server->text());
+	if (!it || asking || url.isEmpty()) return;
+	// joining ends the session this copy is in: not without asking
+	const npStatus now = np_status();
+	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",
+			"Joining leaves the session you are in. Join?") != QMessageBox::Yes)) return;
+	attempt = now.attempt + 1;
+	npJoinConf c;
+	c.server = url.toStdString();
+	c.session = it->data(COL_NAME, Qt::UserRole).toString().toStdString();
+	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
+	c.app = net_app();
+	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
+	conf.netplay.name = name->text().trimmed().toStdString();
+	net_keep_server(url);
+	saveConfig();
+	asking = true;
+	joinBtn->setEnabled(false);
+	state->setText("Asking the server...");
+	np_join(c);
+}
+
+// how the request stands; up: done, the window goes
+void xNetJoinWin::look(const npStatus& st) {
+	if (!asking) return;
+	if (st.attempt < attempt) return;		// the session before ours, not yet ended
+	switch (st.state) {
+		case NP_STARTING: state->setText("Asking the server..."); break;
+		case NP_ASKING: state->setText("Waiting for the host to let you in..."); break;
+		case NP_CONNECTING: state->setText("Finding a path to the host..."); break;
+		case NP_UP:
+			asking = false;
+			close();
+			break;
+		case NP_ENDED:
+		case NP_OFF:
+			asking = false;
+			state->setText(st.why.empty() ? QString("Not joined") : QString::fromStdString(st.why));
+			pick();
+			break;
+	}
+}
+
+// closed while asking: the request is withdrawn
+void xNetJoinWin::reject() {
+	if (asking) np_leave();
+	asking = false;
+	QDialog::reject();
+}
+
+static QPointer<xNetJoinWin> joinWin;
+
+void net_join_window(QWidget* parent) {
+	if (!joinWin) {
+		joinWin = new xNetJoinWin(parent);
+		joinWin->show();
+		joinWin->refresh();
+	}
+	joinWin->raise();
+	joinWin->activateWindow();
+}
+
+void net_join_update(const npStatus& st) {
+	if (joinWin) joinWin->look(st);
+}

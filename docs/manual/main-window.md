@@ -60,6 +60,9 @@ folder in the slot and whether it is write protected. On the Next, it also shows
 this is the Next's own card. Click it with either mouse button to open the menu of
 **Media > SD Card**.
 
+While you host or join a netplay session, a netplay light with the ping stands before the
+CPU clock; see [The light](netplay.md#the-light).
+
 ### Frames per second
 
 ```{index} FPS, frames per second

@@ -20,6 +20,7 @@
 #include "xcore/sound.h"
 #include "xcore/pacing.h"
 #include "xcore/dezog.h"
+#include "xcore/netplay.h"
 #include "xgui/dispsync.h"
 #include "xcore/autostart.h"
 #include "xcore/fastload.h"
@@ -1380,6 +1381,7 @@ int main(int ac,char** av) {
 		app.exec();
 		optw.stopProbe();
 		dezog_close();		// a machine DeZog holds is let go, or the thread never stops
+		np_close();		// a session's guests are told, its threads joined
 		ethread.stop();
 		ethread.wait();
 		dsync_stop();

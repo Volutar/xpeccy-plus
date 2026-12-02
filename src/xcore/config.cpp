@@ -94,6 +94,7 @@ void conf_init(char* confdir) {
 	conf.port = 30000;
 	conf.dezog.on = 0;
 	conf.dezog.port = 14000;		// DeZog's own default for a DZRP remote
+	conf.netplay.relayOnly = 0;
 #if defined(__linux) || defined(__APPLE__) || defined(__BSD)
 	if (confdir == NULL) {
 		// own directory, not the one upstream Xpeccy uses (~/.config/samstyle/xpeccy):
@@ -290,6 +291,10 @@ void saveConfig() {
 	fprintf(cfile, "port = %i\n", conf.port);
 	fprintf(cfile, "dezog = %s\n", YESNO(conf.dezog.on));
 	fprintf(cfile, "dezog.port = %i\n", conf.dezog.port);
+	if (!conf.netplay.server.empty()) fprintf(cfile, "netplay.server = %s\n", conf.netplay.server.c_str());
+	if (!conf.netplay.name.empty()) fprintf(cfile, "netplay.name = %s\n", conf.netplay.name.c_str());
+	if (!conf.netplay.session.empty()) fprintf(cfile, "netplay.session = %s\n", conf.netplay.session.c_str());
+	fprintf(cfile, "netplay.relayonly = %s\n", YESNO(conf.netplay.relayOnly));
 	// unset: the build's default, which a later build may change
 	if (conf.upd.check != UPC_UNSET) fprintf(cfile, "update.check = %s\n", upd_check_name[conf.upd.check]);
 	if (conf.upd.channel >= 0) fprintf(cfile, "update.channel = %s\n", upd_channel_name[conf.upd.channel]);
@@ -1598,6 +1603,10 @@ void loadConfig() {
 					if (pnam == "port") conf.port = arg.i & 0xffff;
 					if (pnam == "dezog") conf.dezog.on = arg.b;
 					if ((pnam == "dezog.port") && (arg.i > 0) && (arg.i < 0x10000)) conf.dezog.port = arg.i;
+					if (pnam == "netplay.server") conf.netplay.server = pval;
+					if (pnam == "netplay.name") conf.netplay.name = pval;
+					if (pnam == "netplay.session") conf.netplay.session = pval;
+					if (pnam == "netplay.relayonly") conf.netplay.relayOnly = arg.b;
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);
 					if (pnam == "update.channel") conf.upd.channel = (pval == "nightly") ? UP_DEV : rec_id(upd_channel_name, pval, -1);	// nightly: before 2026.9
 					if (pnam == "update.last") conf.upd.last = strtoll(pval.c_str(), NULL, 10);
