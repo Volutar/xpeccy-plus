@@ -441,6 +441,8 @@ export class Lobby extends DurableObject {
 			}
 			out.ttl = ttl;
 		} catch (e) {
+			// the operator's clue: under workerd it goes to the lobby's log
+			console.error("relay credential (" + mode + "): " + (e && e.message ? e.message : e));
 			out.relay = "error";
 		}
 		return out;
@@ -454,7 +456,7 @@ export class Lobby extends DurableObject {
 				headers: { authorization: "Bearer " + this.env.TURN_KEY_TOKEN, "content-type": "application/json" },
 				body: JSON.stringify({ ttl }),
 			});
-		if (!r.ok) throw new Error("TURN key: " + r.status);
+		if (!r.ok) throw new Error("Cloudflare TURN answered " + r.status + ": " + (await r.text()).slice(0, 200));
 		const body = await r.json();
 		const out = { stun: [], turn: [], username: "" };
 		for (const e of body.iceServers || []) {
