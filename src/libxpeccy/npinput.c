@@ -222,11 +222,12 @@ static int np_apply_slot(Computer* comp, npMach* m, const npSlotRule* rule, int 
 				int flags = get_uint(d);
 				get_entry(d, &e);
 				if (rd_broken(d) || !rule->keys) break;
-				comp->keyb->grab = (flags & NPK_GRAB) ? 1 : 0;
+				// a raw key (the virtual keyboard's) leaves the grab as it is, as x_kbd_raw does
 				if (flags & NPK_RAW) {
 					if (flags & NPK_DOWN) kbd_press(comp->keyb, &e);
 					else kbd_release(comp->keyb, &e);
 				} else {
+					comp->keyb->grab = (flags & NPK_GRAB) ? 1 : 0;
 					cbHwKey cb = (flags & NPK_DOWN) ? comp->hw->keyp : comp->hw->keyr;
 					if (cb) {
 						x_input_bump();
@@ -511,7 +512,7 @@ int np_hold_read(Computer* comp, npMach* m, const unsigned char* p, int len) {
 #define NP_MIX_LANE(a, v)	do {(a) = ((a) ^ (v)) * NP_MIX_P; (a) ^= (a) >> 29;} while (0)
 
 // The bytes into the hash, 8 at a time; a long run in four lanes of its own (a few MB
-// of ram a frame: the lanes do not wait on each other), folded into one at its end
+// of RAM a frame: the lanes do not wait on each other), folded into one at its end
 static unsigned long long np_mix(unsigned long long h, const unsigned char* p, size_t n) {
 	if (n >= 256) {
 		unsigned long long a = h, b = h ^ 0x9e3779b97f4a7c15ULL, c = h ^ 0xc2b2ae3d27d4eb4fULL, d = h ^ 0x165667b19e3779f9ULL;
@@ -549,7 +550,7 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	// The time the chips and the tape only counted, made into their ticks: when that is
 	// done is no part of the state - one count over a stretch comes out as the counts
 	// over its parts (ay_flush, tape_settle, the Next's UARTs run up to now, the GS's
-	// cpu run out of a skipped loop as a snapshot has it); and what the mixing works out
+	// CPU run out of a skipped loop as a snapshot has it); and what the mixing works out
 	// from the state before it reads it, worked out (saa_settle)
 	aymChip* chip[4] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC, comp->ts->chipD};
 	for (int i = 0; i < 4; i++)

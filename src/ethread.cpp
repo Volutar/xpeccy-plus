@@ -923,6 +923,7 @@ void xThread::emuCycle(Computer* comp) {
 	// remainder on every wake-up, and wake-ups come every 2ms.
 	conf.snd.fill = 1;
 	xreplay_hold = conf.emu.fast;	// no redraw snapshots of a machine run fast
+	xhost_session_frame_start(comp);	// a machine replaced in a session: the clock goes on
 	// a stop the redraw ran into (MainWin::renderFrame) is acted on now; its
 	// step's conditions were asked there
 	if (comp->flgBRK)
@@ -1746,9 +1747,11 @@ static unsigned long long bench_np_rand(unsigned long long x) {
 // the power and the turbo come between the cycles as ever, each a session event. Prints
 // what the plain bench does, the frames hash over the final frames only, and np's counts.
 int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
+	// each comes after the frame end it is at, the first one's at the earliest
 	std::vector<int> events;
 	for (benchKey& k : bkList)
-		if (!(bkInput & (1 << k.kind))) events.push_back(k.at);
+		if (!(bkInput & (1 << k.kind))) events.push_back(std::max(k.at, 1));
+	if (benchApplyAt >= 0) events.push_back(std::max(benchApplyAt, 1));
 	const int noise = np_bench_cfg.noise;
 	const unsigned seed = np_bench_cfg.seed;
 	np_frame_source = [bkInput, noise, seed](Computer* c, int slot, int frame) {
@@ -1782,6 +1785,7 @@ int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
 		emuCycle(comp);
 		bench_keys_step(comp, np_bench_frame(), ~bkInput);
 		emu_unlock();
+		benchApplyStep(np_bench_frame());
 	}
 	emu_lock();
 	int done = np_bench_frame();

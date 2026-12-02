@@ -10,6 +10,8 @@
 #include "xcore.h"
 #include "autostart.h"
 #include "tapetrap.h"
+#include "rewind.h"
+#include "fastload.h"
 #include "../libxpeccy/filetypes/szx.h"
 #include "../libxpeccy/xlog.h"
 #include "../libxpeccy/xstate.h"
@@ -28,18 +30,24 @@ static int npLocal = 0;			// the slot this side owns
 // Each slot's input since the last frame end as this side makes it: the local slot's
 // from the window, every slot's from the bench's script. Keys go into the record as
 // they come; the joysticks, the mouse buttons and the moves are states and sums, put in
-// once at the frame end when they changed.
+// once at the frame end when they changed. What went down and up between two frame
+// ends is down for one frame: the release goes into the next frame's record (a state:
+// down in this one), else the machine would see it at no T at all.
 typedef struct {
 	keyEntry ent;
-	int raw;
+	int flags;			// NPK_RAW, NPK_GRAB as it went down: its release goes so
+	int fresh;			// its press is in the record not taken yet
 } npHeldKey;
 
 typedef struct {
 	npRec rec;			// keys, rows, NMI, in their order
 	std::vector<npHeldKey> keys;	// down now: a release goes as its press went
+	std::vector<npHeldKey> later;	// up in the frame they went down in: released next frame
 	unsigned char rows[8];		// the Next's extended keys down now
-	int joy[2], joySent[2];
-	int mbtn, mbtnSent;
+	unsigned char rowsFresh[8], rowsLater[8];
+	int nmi, nmiFresh, nmiLater;
+	int joy[2], joySent[2], joyFresh[2];	// fresh: down since the last frame end
+	int mbtn, mbtnSent, mbtnFresh;
 	int dx, dy, wheel;
 } npInSlot;
 
@@ -53,9 +61,14 @@ static void np_in_reset() {
 		npInSlot& n = npIn[i];
 		npr_clear(&n.rec);
 		n.keys.clear();
+		n.later.clear();
 		memset(n.rows, 0, sizeof(n.rows));
-		n.joy[0] = n.joy[1] = n.joySent[0] = n.joySent[1] = 0;
-		n.mbtn = n.mbtnSent = 0;
+		memset(n.rowsFresh, 0, sizeof(n.rowsFresh));
+		memset(n.rowsLater, 0, sizeof(n.rowsLater));
+		n.nmi = n.nmiFresh = n.nmiLater = 0;
+		for (int j = 0; j < 2; j++)
+			n.joy[j] = n.joySent[j] = n.joyFresh[j] = 0;
+		n.mbtn = n.mbtnSent = n.mbtnFresh = 0;
 		n.dx = n.dy = n.wheel = 0;
 	}
 	npInTo = npLocal;
@@ -79,6 +92,13 @@ static void np_table_all(int n) {
 }
 
 void np_local_start(Computer* comp) {
+	// every side at one pace from the start: the guards only refuse to switch these on
+	xspeed_modes_off();
+	rewind_want(0);
+	// the bench's loop skipping (--bench-loops) as fastload_frame's: by what this side
+	// has seen, which a frame run again has not (benchNp turns it off the same way)
+	if (fastload_on) fprintf(stdout, "np: --bench-loops is off in a session\n");
+	fastload_bench(0);
 	np_table_all(1);
 	npLocal = 0;
 	np_in_reset();
@@ -113,14 +133,24 @@ static void np_key_event(const keyEntry* ent, int down, int raw, int grab) {
 	npInSlot& n = npIn[npInTo];
 	int flags = (raw ? NPK_RAW : 0) | (grab ? NPK_GRAB : 0);
 	if (down) {
-		n.keys.push_back({*ent, raw});
+		// up and down again before the frame end: it stays down
+		for (size_t i = 0; i < n.later.size(); i++) {
+			if (((n.later[i].flags & NPK_RAW) != (flags & NPK_RAW)) || !np_same_key(&n.later[i].ent, ent)) continue;
+			n.keys.push_back(n.later[i]);
+			n.later.erase(n.later.begin() + i);
+			return;
+		}
+		n.keys.push_back({*ent, flags, 1});
 		npr_key(&n.rec, ent, flags | NPK_DOWN);
 		return;
 	}
-	// typed by its symbol, or pressed under another layout since: let go of as it went down
+	// typed by its symbol, pressed under another layout or with the grab other since:
+	// let go of as it went down
 	for (size_t i = 0; i < n.keys.size(); i++) {
-		if ((n.keys[i].raw != raw) || !np_same_key(&n.keys[i].ent, ent)) continue;
-		npr_key(&n.rec, &n.keys[i].ent, flags);
+		npHeldKey& k = n.keys[i];
+		if (((k.flags & NPK_RAW) != (flags & NPK_RAW)) || !np_same_key(&k.ent, ent)) continue;
+		if (k.fresh) n.later.push_back(k);
+		else npr_key(&n.rec, &k.ent, k.flags);
 		n.keys.erase(n.keys.begin() + i);
 		return;
 	}
@@ -139,8 +169,21 @@ void np_in_nxrow(int row, int col, int down) {
 	std::lock_guard<std::mutex> lk(npInMx);
 	npInSlot& n = npIn[npInTo];
 	row &= 7;
-	if (down) n.rows[row] |= (1 << col);
-	else n.rows[row] &= ~(1 << col);
+	unsigned char bit = 1 << (col & 7);
+	if (down) {
+		n.rows[row] |= bit;
+		if (n.rowsLater[row] & bit) {		// up and down again before the frame end
+			n.rowsLater[row] &= ~bit;
+			return;
+		}
+		n.rowsFresh[row] |= bit;
+	} else if (n.rows[row] & n.rowsFresh[row] & bit) {
+		n.rows[row] &= ~bit;
+		n.rowsLater[row] |= bit;
+		return;
+	} else {
+		n.rows[row] &= ~bit;
+	}
 	npr_nxrow(&n.rec, row, col, down);
 }
 
@@ -148,8 +191,12 @@ void np_in_joy(int which, int mask, int down) {
 	std::lock_guard<std::mutex> lk(npInMx);
 	npInSlot& n = npIn[npInTo];
 	which &= 1;
-	if (down) n.joy[which] |= mask & 0xff;
-	else n.joy[which] &= ~mask;
+	if (down) {
+		n.joy[which] |= mask & 0xff;
+		n.joyFresh[which] |= mask & 0xff;
+	} else {
+		n.joy[which] &= ~mask;
+	}
 }
 
 void np_in_mouse_move(int dx, int dy) {
@@ -162,8 +209,12 @@ void np_in_mouse_move(int dx, int dy) {
 void np_in_mouse_btn(int bit, int down) {
 	std::lock_guard<std::mutex> lk(npInMx);
 	npInSlot& n = npIn[npInTo];
-	if (down) n.mbtn |= bit;
-	else n.mbtn &= ~bit;
+	if (down) {
+		n.mbtn |= bit;
+		n.mbtnFresh |= bit;
+	} else {
+		n.mbtn &= ~bit;
+	}
 }
 
 void np_in_mouse_wheel(int steps) {
@@ -173,22 +224,42 @@ void np_in_mouse_wheel(int steps) {
 
 void np_in_nmi(int down) {
 	std::lock_guard<std::mutex> lk(npInMx);
-	npr_nmi(&npIn[npInTo].rec, down);
+	npInSlot& n = npIn[npInTo];
+	if (down) {
+		n.nmi = 1;
+		if (n.nmiLater) {		// up and down again before the frame end
+			n.nmiLater = 0;
+			return;
+		}
+		n.nmiFresh = 1;
+	} else if (n.nmi && n.nmiFresh) {
+		n.nmi = 0;
+		n.nmiLater = 1;
+		return;
+	} else {
+		n.nmi = 0;
+	}
+	npr_nmi(&n.rec, down);
 }
 
+// the keys only, as kbdReleaseAll() outside a session: the pads' contacts and the mouse
+// buttons are let go of by their own paths (syncJoy, x_mouse_release_all)
 void np_in_release_all() {
 	std::lock_guard<std::mutex> lk(npInMx);
 	npInSlot& n = npIn[npInTo];
-	for (const npHeldKey& k : n.keys)
-		npr_key(&n.rec, &k.ent, k.raw ? NPK_RAW : 0);
+	for (const npHeldKey& k : n.keys) {
+		if (k.fresh) n.later.push_back(k);
+		else npr_key(&n.rec, &k.ent, k.flags);
+	}
 	n.keys.clear();
 	for (int r = 0; r < 8; r++) {
-		for (int c = 0; c < 8; c++)
-			if (n.rows[r] & (1 << c)) npr_nxrow(&n.rec, r, c, 0);
+		for (int c = 0; c < 8; c++) {
+			if (!(n.rows[r] & (1 << c))) continue;
+			if (n.rowsFresh[r] & (1 << c)) n.rowsLater[r] |= (1 << c);
+			else npr_nxrow(&n.rec, r, c, 0);
+		}
 		n.rows[r] = 0;
 	}
-	n.joy[0] = n.joy[1] = 0;
-	n.mbtn = 0;
 }
 
 // a slot's record of the frame that has just ended, the states put in last
@@ -198,15 +269,33 @@ static void np_take(int slot, npRec* out) {
 	npr_clear(out);
 	npr_append(out, n.rec.data, n.rec.len);
 	npr_clear(&n.rec);
-	for (int j = 0; j < 2; j++) {
-		if (n.joy[j] == n.joySent[j]) continue;
-		npr_joy(out, j, n.joy[j]);
-		n.joySent[j] = n.joy[j];
+	// what went up in the frame it went down in: up at the next one's start
+	for (const npHeldKey& k : n.later)
+		npr_key(&n.rec, &k.ent, k.flags);
+	n.later.clear();
+	for (npHeldKey& k : n.keys)
+		k.fresh = 0;
+	for (int r = 0; r < 8; r++) {
+		for (int c = 0; c < 8; c++)
+			if (n.rowsLater[r] & (1 << c)) npr_nxrow(&n.rec, r, c, 0);
+		n.rowsLater[r] = n.rowsFresh[r] = 0;
 	}
-	if (n.dx || n.dy || n.wheel || (n.mbtn != n.mbtnSent)) {
-		npr_mouse(out, n.dx, n.dy, n.mbtn, n.wheel);
+	if (n.nmiLater) npr_nmi(&n.rec, 0);
+	n.nmiLater = n.nmiFresh = 0;
+	// a contact or a button down since the last frame end is down in this frame
+	for (int j = 0; j < 2; j++) {
+		int st = n.joy[j] | n.joyFresh[j];
+		n.joyFresh[j] = 0;
+		if (st == n.joySent[j]) continue;
+		npr_joy(out, j, st);
+		n.joySent[j] = st;
+	}
+	int mb = n.mbtn | n.mbtnFresh;
+	n.mbtnFresh = 0;
+	if (n.dx || n.dy || n.wheel || (mb != n.mbtnSent)) {
+		npr_mouse(out, n.dx, n.dy, mb, n.wheel);
 		n.dx = n.dy = n.wheel = 0;
-		n.mbtnSent = n.mbtn;
+		n.mbtnSent = mb;
 	}
 }
 
@@ -214,8 +303,7 @@ static void npb_boundary(Computer*);
 
 void np_frame_end(Computer* comp) {
 	if (!np_active()) return;
-	xhost_session_machine(comp);		// a machine built anew goes on with the session's clock
-	xhost_session_secs();
+	xhost_session_frame_end(comp);		// where a machine replaced next goes on from
 	if (np_bench_cfg.nslots > 0) {
 		npb_boundary(comp);
 		return;
@@ -575,6 +663,7 @@ void np_event(int kind) {
 	if (!np_active()) return;
 	static const char* name[] = {"", "the machine replaced", "a medium changed", "the clock changed"};
 	xlog(XLG_INPUT, XLL_INFO, "netplay: session event, %s", name[(kind >= 0) && (kind <= NPV_SPEED) ? kind : 0]);
+	if (kind == NPV_STATE) xhost_session_replaced();
 	if (np_bench_cfg.nslots <= 0) return;
 	npB.evCount++;
 	if (npB.barrierAt != npB.frame) {	// it came at a frame end the bench did not wait at

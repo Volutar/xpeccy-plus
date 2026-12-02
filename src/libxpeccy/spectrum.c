@@ -1325,7 +1325,8 @@ static Computer* sess_comp = NULL;
 static long long sess_secs = 0;		// at sess_ns of sess_comp
 static long long sess_ns = 0;
 static unsigned int sess_seed = 0;
-static long long sess_last = 0;		// the time last read: where another machine goes on from
+static long long sess_done = 0;		// ns of the session at the last frame end
+static int sess_moved = 0;		// the machine replaced since: its time is another's
 
 // days from 1970-01-01 of a civil date (H. Hinnant's algorithm, as ds1307.c has it)
 static long long sess_days(long long y, int m, int d) {
@@ -1354,7 +1355,8 @@ void xhost_session_start(Computer* comp, long long secs, unsigned int seed) {
 	sess_secs = secs;
 	sess_ns = comp_ns(comp);
 	sess_seed = seed ? seed : 1;
-	sess_last = secs;
+	sess_done = 0;
+	sess_moved = 0;
 	power_calls = 0;
 }
 
@@ -1364,16 +1366,25 @@ void xhost_session_end(void) {
 
 long long xhost_session_secs(void) {
 	if (!sess_comp) return 0;
-	sess_last = sess_secs + sess_floor_div(comp_ns(sess_comp) - sess_ns, 1000000000LL);
-	return sess_last;
+	return sess_secs + sess_floor_div(comp_ns(sess_comp) - sess_ns, 1000000000LL);
 }
 
-// another machine in the session (built anew): the clock goes on from where it stood
-void xhost_session_machine(Computer* comp) {
-	if (!sess_comp || (comp == sess_comp)) return;
-	sess_secs = sess_last;
+void xhost_session_frame_end(Computer* comp) {
+	if (sess_comp && !sess_moved) sess_done = comp_ns(comp) - sess_ns;
+}
+
+// A reset, a load or another machine (a session event, between two frames) brings its
+// own time (a snapshot's, none): the clock goes on from the last frame end, counted from
+// where the new machine stands before its first frame
+void xhost_session_replaced(void) {
+	if (sess_comp) sess_moved = 1;
+}
+
+void xhost_session_frame_start(Computer* comp) {
+	if (!sess_comp || (!sess_moved && (comp == sess_comp))) return;
+	sess_moved = 0;
 	sess_comp = comp;
-	sess_ns = comp_ns(comp);
+	sess_ns = comp_ns(comp) - sess_done;
 }
 
 struct tm* xhost_tm(void) {
