@@ -39,7 +39,11 @@ that need a token send it as `Authorization: Bearer <token>`.
   60 seconds is dropped.
 - **Joining takes two calls,** since the guest needs the `ice` list the join hands out to make
   its description: the join, then the description. A guest's request stands for 120 seconds
-  from the join; unanswered, it is refused with `timeout`.
+  from the join; unanswered, it is refused with `timeout`, as is one with no description
+  after 30 seconds. An answer to a request already settled gets 409 `done`.
+- **Relay credentials** handed out with a join end (are revoked) when the request does
+  unaccepted; the session's own and its accepted guests' end with the session, also when the
+  server drops a silent host. Only Cloudflare's can be revoked; coturn's live out their `ttl`.
 - **`desc`** is opaque to the server, up to 8,192 characters: the ICE description the agent
   made (libjuice's SDP text) and what Xpeccy+ adds to it. The host's reaches the guest
   only after the host accepts it, so a guest learns the host's addresses only then.
@@ -57,14 +61,16 @@ that need a token send it as `Authorization: Bearer <token>`.
   server has no relay. `relay` says why there is none: `limit` (the day's or the address's cap)
   or `error` (the relay's provider did not answer). A relayed path ends when its
   credentials do (Cloudflare drops it shortly after); `POST /v1/turn` gives new ones.
+  Xpeccy+ does not call it yet: a link through the relay lasts the `ttl`, 12 hours. Calling
+  it before the `ttl` runs out (and handing libjuice the new credentials) is for later.
 - Xpeccy+ uses `turn:` addresses over UDP only (libjuice has no TURN over TCP or TLS).
 
 ## Errors
 
-`{error, message?}` with the status: 400 `bad-request`, 401 `unauthorized`, 409 `done` (a description sent twice), 403 `closed` (the
+`{error, message?}` with the status: 400 `bad-request`, 401 `unauthorized`, 409 `done` (a description sent twice, an answer to a settled request), 403 `closed` (the
 host takes no new guests), 404 `gone` (no such session or request) or `not-found`, 429
-`limit` (too many requests from one address) or `busy` (8 guests already waiting for that
-host), 503 `full` (the server holds as many sessions as it may).
+`limit` (too many requests from one address) or `busy` (8 guests with a description already
+waiting for that host), 503 `full` (the server holds as many sessions as it may).
 
 ## Limits
 

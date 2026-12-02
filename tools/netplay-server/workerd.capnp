@@ -46,6 +46,7 @@ const lobby :Workerd.Worker = (
 		(name = "POLL_SECONDS", fromEnvironment = "NETPLAY_POLL_SECONDS"),
 		(name = "SESSION_IDLE_SECONDS", fromEnvironment = "NETPLAY_SESSION_IDLE_SECONDS"),
 		(name = "JOIN_TIMEOUT_SECONDS", fromEnvironment = "NETPLAY_JOIN_TIMEOUT_SECONDS"),
+		(name = "DESCRIBE_SECONDS", fromEnvironment = "NETPLAY_DESCRIBE_SECONDS"),
 		(name = "SESSIONS_PER_IP_HOUR", fromEnvironment = "NETPLAY_SESSIONS_PER_IP_HOUR"),
 		(name = "TURN_PER_DAY", fromEnvironment = "NETPLAY_TURN_PER_DAY"),
 	],

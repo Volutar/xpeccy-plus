@@ -17,8 +17,9 @@ const DEFAULTS = {
 	POLL_SECONDS: 25,		// how long a long poll is held
 	SESSION_IDLE_SECONDS: 60,	// a host not heard from for this long is gone
 	JOIN_TIMEOUT_SECONDS: 120,	// a host that does not answer a guest refuses it
+	DESCRIBE_SECONDS: 30,		// a guest that sends no description in this time is dropped
 	MAX_SESSIONS: 500,
-	PENDING_JOINS: 8,		// guests waiting for one host's answer
+	PENDING_JOINS: 8,		// described guests waiting for one host's answer
 	SESSIONS_PER_IP_HOUR: 20,
 	JOINS_PER_IP_HOUR: 60,
 	LIST_PER_IP_MINUTE: 30,
@@ -135,7 +136,7 @@ export class Lobby extends DurableObject {
 				if (bearer(request) !== s.token) return fail(401, "unauthorized");
 				s.seen = now();
 				if (parts.length === 3 && m === "PATCH") return await this.update(request, s);
-				if (parts.length === 3 && m === "DELETE") return this.remove(s, true);
+				if (parts.length === 3 && m === "DELETE") return this.remove(s);
 				if (parts.length === 4 && parts[3] === "wait" && m === "GET") return await this.wait(s, url);
 				if (parts.length === 4 && parts[3] === "answer" && m === "POST") return await this.answer(request, s);
 			}
@@ -169,16 +170,12 @@ export class Lobby extends DurableObject {
 	list(ip) {
 		if (!this.hit("list:" + ip, this.num("LIST_PER_IP_MINUTE"), 60000))
 			return fail(429, "limit", "Too many requests, try again in a minute");
-		const out = [];
-		for (const s of this.sessions.values()) {
-			if (!s.open) continue;
-			out.push({
-				id: s.id, name: s.name, host: s.host, machine: s.machine, app: s.app,
-				players: s.players, maxPlayers: s.maxPlayers, password: s.password,
-			});
-		}
-		out.sort((a, b) => this.sessions.get(b.id).created - this.sessions.get(a.id).created);
-		return reply(200, { sessions: out.slice(0, 200) });
+		const open = [...this.sessions.values()].filter((s) => s.open).sort((a, b) => b.created - a.created);
+		const out = open.slice(0, 200).map((s) => ({
+			id: s.id, name: s.name, host: s.host, machine: s.machine, app: s.app,
+			players: s.players, maxPlayers: s.maxPlayers, password: s.password,
+		}));
+		return reply(200, { sessions: out });
 	}
 
 	async create(request, ip) {
@@ -203,7 +200,7 @@ export class Lobby extends DurableObject {
 			seq: 0,
 			events: [],		// {seq, type: "join" | "cancel", ...}
 			waiter: null,		// the host's long poll
-			turnUsers: [],		// relay credentials to revoke when the host leaves
+			turnUsers: [],		// relay credentials to revoke when the session ends
 		};
 		this.sessions.set(s.id, s);
 		const ice = await this.ice(s, ip);
@@ -220,20 +217,26 @@ export class Lobby extends DurableObject {
 		return reply(200, {});
 	}
 
-	// the host leaves (revoke: its relay credentials end too), or is gone
-	remove(s, revoke) {
+	// the host leaves, or is gone: every relay credential of the session ends
+	remove(s) {
 		this.sessions.delete(s.id);
 		if (s.waiter) s.waiter.done({ events: [] });
 		for (const j of this.joins.values()) {
 			if (j.sid !== s.id) continue;
 			if (j.state === "waiting") this.decide(j, "refused", "", "gone");
+			this.revoke(j);
 			this.joins.delete(j.id);
 		}
-		if (revoke && s.turnUsers.length && this.turnMode() === "cloudflare") {
-			const users = s.turnUsers.splice(0);
-			this.ctx.waitUntil(Promise.all(users.map((u) => this.cfRevoke(u).catch(() => {}))));
-		}
+		this.revoke(s);
 		return reply(200, {});
+	}
+
+	// the relay credentials handed to a session or a join end now, not at their ttl
+	// (only Cloudflare's can be revoked; coturn's are good until they expire)
+	revoke(owner) {
+		if (!owner.turnUsers.length || this.turnMode() !== "cloudflare") return;
+		const users = owner.turnUsers.splice(0);
+		this.ctx.waitUntil(Promise.all(users.map((u) => this.cfRevoke(u).catch(() => {}))));
 	}
 
 	push(s, ev) {
@@ -259,7 +262,8 @@ export class Lobby extends DurableObject {
 		const body = await request.json();
 		const j = this.joins.get(text(body.join, 16));
 		if (!j || j.sid !== s.id) return fail(404, "gone", "The request is gone");
-		if (j.state !== "waiting") return reply(200, {});
+		// timed out or given up already: the guest is not waiting for this answer
+		if (j.state !== "waiting") return fail(409, "done", "The request is settled");
 		if (body.accept === true) {
 			if (typeof body.desc !== "string" || body.desc.length > 8192)
 				return fail(400, "bad-request", "No description");
@@ -279,8 +283,9 @@ export class Lobby extends DurableObject {
 		if (s.players >= s.maxPlayers) return fail(403, "full", "The session is full");
 		if (!this.hit("join:" + ip, this.num("JOINS_PER_IP_HOUR"), 3600000))
 			return fail(429, "limit", "Too many requests from this address, try again later");
+		// the ones the host has heard of: a join with no description is dropped soon anyway
 		let pending = 0;
-		for (const j of this.joins.values()) if (j.sid === s.id && j.state === "waiting") pending++;
+		for (const j of this.joins.values()) if (j.sid === s.id && j.state === "waiting" && j.desc) pending++;
 		if (pending >= this.num("PENDING_JOINS")) return fail(429, "busy", "The host has too many guests waiting");
 		const j = {
 			id: randomId(),
@@ -295,9 +300,10 @@ export class Lobby extends DurableObject {
 			created: now(),
 			decided: 0,
 			waiter: null,
+			turnUsers: [],		// its relay credentials: revoked unless it is accepted
 		};
 		this.joins.set(j.id, j);
-		const ice = await this.ice(s, ip);
+		const ice = await this.ice(j, ip);
 		return reply(201, { join: j.id, token: j.token, ice, poll: this.num("POLL_SECONDS") });
 	}
 
@@ -320,6 +326,10 @@ export class Lobby extends DurableObject {
 		j.answer = answer;
 		j.reason = reason;
 		j.decided = now();
+		// an accepted guest's credentials go to the session's, to end with it
+		const s = this.sessions.get(j.sid);
+		if (state === "accepted" && s) s.turnUsers.push(...j.turnUsers.splice(0));
+		else this.revoke(j);
 		if (j.waiter) j.waiter.done(this.joinState(j));
 	}
 
@@ -342,6 +352,7 @@ export class Lobby extends DurableObject {
 		const s = this.sessions.get(j.sid);
 		if (j.state === "waiting" && j.desc && s) this.push(s, { type: "cancel", join: j.id });
 		if (j.waiter) j.waiter.done({ state: "refused", reason: "cancelled" });
+		if (j.state !== "accepted") this.revoke(j);
 		this.joins.delete(j.id);
 		return reply(200, {});
 	}
@@ -370,10 +381,13 @@ export class Lobby extends DurableObject {
 		this.lastSweep = t;
 		const idle = this.num("SESSION_IDLE_SECONDS") * 1000;
 		for (const s of this.sessions.values())
-			if (!s.waiter && t - s.seen > idle) this.remove(s, false);
+			if (!s.waiter && t - s.seen > idle) this.remove(s);
 		const timeout = this.num("JOIN_TIMEOUT_SECONDS") * 1000;
+		const describe = this.num("DESCRIBE_SECONDS") * 1000;
 		for (const j of this.joins.values()) {
-			if (j.state === "waiting" && t - j.created > timeout) {
+			if (j.state === "waiting" && !j.desc && t - j.created > describe) {
+				this.decide(j, "refused", "", "timeout");
+			} else if (j.state === "waiting" && t - j.created > timeout) {
 				const s = this.sessions.get(j.sid);
 				this.decide(j, "refused", "", "timeout");
 				if (s && j.desc) this.push(s, { type: "cancel", join: j.id });
@@ -408,8 +422,9 @@ export class Lobby extends DurableObject {
 		return reply(200, { ice: await this.ice(s, ip) });
 	}
 
-	// the STUN list and, when the relay is on and inside its limits, a credential
-	async ice(s, ip) {
+	// the STUN list and, when the relay is on and inside its limits, a credential for
+	// owner (a session or a join: what ends it)
+	async ice(owner, ip) {
 		const out = { stun: this.stunList(), turn: [], ttl: 0 };
 		const mode = this.turnMode();
 		if (mode === "none") return out;
@@ -432,9 +447,9 @@ export class Lobby extends DurableObject {
 				const got = await this.cfIssue(ttl);
 				out.turn = got.turn;
 				for (const u of got.stun) if (!out.stun.includes(u)) out.stun.push(u);
-				if (got.username) s.turnUsers.push(got.username);
+				if (got.username) owner.turnUsers.push(got.username);
 			} else if (mode === "coturn") {
-				out.turn = [await this.coturnIssue(ttl, s.id)];
+				out.turn = [await this.coturnIssue(ttl, owner.id)];
 			} else if (mode === "static") {
 				// tests only: one fixed user for a relay run on the same machine
 				out.turn = [{ urls: this.turnUrls(), username: this.env.TURN_USER || "", credential: this.env.TURN_PASS || "" }];

@@ -148,6 +148,8 @@ def test_accept_refuse():
     call("POST", "/v1/sessions/%s/answer" % s["id"], {"join": g2["join"], "accept": False, "reason": "full"}, token=s["token"])
     st, r = call("GET", "/v1/joins/" + g2["join"], token=g2["token"])
     check(r == {"state": "refused", "reason": "full"}, "refused with the host's reason")
+    st, r = call("POST", "/v1/sessions/%s/answer" % s["id"], {"join": g2["join"], "accept": True, "desc": "v=0 late"}, token=s["token"])
+    check(st == 409 and r.get("error") == "done", "an answer to a settled request: 409")
     st, r = call("POST", "/v1/turn", token=g["token"])
     check(st == 200 and "ice" in r, "an accepted guest may ask for relay credentials")
     st, r = call("POST", "/v1/turn", token=g2["token"])
@@ -182,17 +184,24 @@ def test_cancel_and_leave():
 def test_busy():
     print("guests waiting")
     s = host()
+    bare = [call("POST", "/v1/sessions/%s/join" % s["id"], {"name": "Bare"}, ip=fresh_ip())[0] for _ in range(8)]
     codes = [guest(s["id"])[0] for _ in range(9)]
-    check(codes[:8] == [201] * 8 and codes[8] == 429, "the ninth waiting guest is turned away")
+    check(bare == [201] * 8 and codes[:8] == [201] * 8, "joins with no description do not count")
+    check(codes[8] == 429, "the ninth waiting guest is turned away")
     leave(s)
 
 
 def test_timeouts():
     print("timeouts (short timings)")
     s = host()
+    st, bare = call("POST", "/v1/sessions/%s/join" % s["id"], {"name": "Bare"}, ip=fresh_ip())
     st, g = guest(s["id"])
-    time.sleep(4)
+    time.sleep(2.2)
     call("GET", "/v1/sessions", ip=fresh_ip())		# the sweep runs on a request
+    st, r = call("GET", "/v1/joins/" + bare["join"], token=bare["token"])
+    check(r == {"state": "refused", "reason": "timeout"}, "a join with no description goes first")
+    time.sleep(1.8)
+    call("GET", "/v1/sessions", ip=fresh_ip())
     st, r = call("GET", "/v1/joins/" + g["join"], token=g["token"])
     check(r == {"state": "refused", "reason": "timeout"}, "a host that does not answer refuses")
     st, r = call("GET", "/v1/sessions/%s/wait?after=0" % s["id"], token=s["token"])
@@ -249,7 +258,7 @@ def main():
             "NETPLAY_TURN_MODE": "coturn", "NETPLAY_TURN_SECRET": SECRET,
             "NETPLAY_TURN_URLS": "turn:127.0.0.1:3478?transport=udp", "NETPLAY_IP_HEADER": "x-test-ip",
             "NETPLAY_POLL_SECONDS": str(POLL), "NETPLAY_SESSION_IDLE_SECONDS": "6",
-            "NETPLAY_JOIN_TIMEOUT_SECONDS": "3", "NETPLAY_SESSIONS_PER_IP_HOUR": "3",
+            "NETPLAY_JOIN_TIMEOUT_SECONDS": "3", "NETPLAY_DESCRIBE_SECONDS": "2", "NETPLAY_SESSIONS_PER_IP_HOUR": "3",
             "NETPLAY_TURN_PER_DAY": str(TURN_PER_DAY),
         })
         port = 18787
