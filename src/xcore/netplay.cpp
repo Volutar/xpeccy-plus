@@ -152,6 +152,7 @@ struct npSession {
 	std::string why;
 	std::vector<std::unique_ptr<npPeer>> peers;
 	uint32_t serials = 0;
+	bool unlisted = false;		// host: the lobby lost the session and did not take it again
 	std::vector<npRequest> requests;
 	std::vector<std::pair<int, std::string>> others;	// guest: the host's list of the rest
 	std::shared_ptr<std::atomic<bool>> cancel;	// ends this session's lobby calls
@@ -311,22 +312,21 @@ int lobby_call(const std::string& method, const std::string& url, const QJsonObj
 }
 
 void end_peer(int id, const std::string& why, const char* told);
+npPeer* find_peer_serial(uint32_t serial);
 
 typedef std::function<void(int code, const QJsonObject& reply, const std::string& why)> npReply;
 
-// a call for this session on the caller's thread, with its token; done runs there too
-// (it may do slow work), so a job for the loop goes through on_loop()
-void lobby_async(const std::string& method, const std::string& path, const QJsonObject* body, npReply done) {
+// a call for this session on the caller's thread, with its token and body (empty: none);
+// done runs there too (it may do slow work), so a job for the loop goes through on_loop()
+void lobby_async(const std::string& method, const std::string& path, const QJsonObject& body, npReply done) {
 	npSession& s = M().s;
 	const std::string url = s.server + path;
 	const std::string token = s.token;
 	auto cancel = s.cancel;
-	const bool hasBody = (body != nullptr);
-	const QJsonObject b = hasBody ? *body : QJsonObject();
-	M().caller.post([method, url, token, cancel, hasBody, b, done]() {
+	M().caller.post([method, url, token, cancel, body, done]() {
 		QJsonObject r;
 		std::string why;
-		const int code = lobby_call(method, url, hasBody ? &b : nullptr, token, 20, cancel.get(), &r, &why);
+		const int code = lobby_call(method, url, body.isEmpty() ? nullptr : &body, token, 20, cancel.get(), &r, &why);
 		if (done) done(code, r, why);
 	});
 }
@@ -340,17 +340,19 @@ npReply on_loop(npReply fn) {
 }
 
 // host: the answer to a guest's request - a refusal with its reason, or this side's
-// description; an answer that does not go through ends the guest's link
-void send_answer(const std::string& join, bool accept, const std::string& text, int peer) {
+// description; an answer that does not go through ends the guest's link (by its serial:
+// an id is used again once free)
+void send_answer(const std::string& join, bool accept, const std::string& text, uint32_t serial) {
 	QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", accept}};
 	b.insert(accept ? "desc" : "reason", QString::fromStdString(text));
 	const std::string path = "/v1/sessions/" + M().s.sid + "/answer";
 	if (!accept) {
-		lobby_async("POST", path, &b, nullptr);
+		lobby_async("POST", path, b, nullptr);
 		return;
 	}
-	lobby_async("POST", path, &b, on_loop([peer](int code, const QJsonObject&, const std::string& why) {
-		if (code != 200) end_peer(peer, why, nullptr);
+	lobby_async("POST", path, b, on_loop([serial](int code, const QJsonObject&, const std::string& why) {
+		npPeer* p = find_peer_serial(serial);
+		if (p && (code != 200)) end_peer(p->id, why, nullptr);
 	}));
 }
 
@@ -409,6 +411,12 @@ npIce parse_ice(const QJsonObject& o) {
 
 npPeer* find_peer(int id) {
 	for (auto& p : M().s.peers) if (p->id == id) return p.get();
+	return nullptr;
+}
+
+// by the serial, for what may come after its link ended and the id went to another
+npPeer* find_peer_serial(uint32_t serial) {
+	for (auto& p : M().s.peers) if (p->serial == serial) return p.get();
 	return nullptr;
 }
 
@@ -506,10 +514,12 @@ npPeer* make_peer(int id, const std::string& name) {
 	npPeer* raw = p.get();
 	raw->chan.out = [raw](const uint8_t* d, size_t n) {send_sealed(raw, d, n);};
 	raw->chan.deliver = [raw](int chan, const uint8_t* d, size_t n) {on_message(raw, chan, d, n);};
-	const int pid = id;
-	raw->chan.bye = [pid](const std::string& why) {
+	const uint32_t serial = raw->serial;
+	raw->chan.bye = [serial](const std::string& why) {
 		// after this packet is done with
-		post([pid, why]() {on_bye(pid, why);});
+		post([serial, why]() {
+			if (npPeer* p = find_peer_serial(serial)) on_bye(p->id, why);
+		});
 	};
 	s.peers.push_back(std::move(p));
 	return raw;
@@ -544,6 +554,8 @@ void end_peer(int id, const std::string& why, const char* told) {
 				send_peers();
 				patch_players();
 			}
+			// off the server's list (announcing it again failed): with no guest left, it is over
+			if (s.unlisted && s.peers.empty()) end_session("The session is off the server's list");
 		} else {
 			end_session(why);
 		}
@@ -555,12 +567,7 @@ void end_peer(int id, const std::string& why, const char* told) {
 void post_peer(void* user, std::function<void(npPeer*)> fn) {
 	const uint32_t serial = (uint32_t)(uintptr_t)user;
 	post([serial, fn]() {
-		for (auto& p : M().s.peers) {
-			if (p->serial == serial) {
-				fn(p.get());
-				return;
-			}
-		}
+		if (npPeer* p = find_peer_serial(serial)) fn(p);
 	});
 }
 
@@ -618,7 +625,7 @@ void desc_ready(npPeer* p, const std::string& gathered) {
 		if (!any) {
 			const std::string why = "Relay only, but " + (s.ice.relayWhy.empty() ? std::string("the relay gave no address") : s.ice.relayWhy);
 			// host: the guest refused, as this side cannot hide behind a relay now
-			if (s.role == NP_ROLE_HOST) send_answer(p->join, false, "no relay", id);
+			if (s.role == NP_ROLE_HOST) send_answer(p->join, false, "no relay", p->serial);
 			end_peer(id, why, nullptr);
 			return;
 		}
@@ -626,10 +633,10 @@ void desc_ready(npPeer* p, const std::string& gathered) {
 	// the addresses, the outside one too: only at the most detailed level
 	xlog(XLG_NET, XLL_TRACE, "netplay: link %d description:\n%s", id, out.c_str());
 	if (s.role == NP_ROLE_HOST) {
-		send_answer(p->join, true, out, id);
+		send_answer(p->join, true, out, p->serial);
 	} else {
 		const QJsonObject b{{"desc", QString::fromStdString(out)}};
-		lobby_async("POST", "/v1/joins/" + s.joinId, &b, on_loop([](int code, const QJsonObject&, const std::string& why) {
+		lobby_async("POST", "/v1/joins/" + s.joinId, b, on_loop([](int code, const QJsonObject&, const std::string& why) {
 			npSession& s = M().s;
 			if (code != 200) {
 				end_session(why);
@@ -821,7 +828,7 @@ void lobby_delete() {
 void patch(const QJsonObject& body) {
 	npSession& s = M().s;
 	if (s.role != NP_ROLE_HOST || s.sid.empty()) return;
-	lobby_async("PATCH", "/v1/sessions/" + s.sid, &body, nullptr);
+	lobby_async("PATCH", "/v1/sessions/" + s.sid, body, nullptr);
 }
 
 void patch_players() {
@@ -843,6 +850,7 @@ void begin(int role) {
 	s.sid.clear();
 	s.token.clear();
 	s.joinId.clear();
+	s.unlisted = false;
 	s.ice = npIce();
 	s.cancel = std::make_shared<std::atomic<bool>>(false);
 	s.dirty = true;
@@ -861,14 +869,15 @@ void host_announce(bool again) {
 		{"machine", QString::fromStdString(c.machine)}, {"app", QString::fromStdString(c.app)},
 		{"players", players}, {"maxPlayers", c.maxPlayers}, {"password", !c.password.empty()}, {"open", c.open},
 	};
-	lobby_async("POST", "/v1/sessions", &b, [gen, password, again](int code, const QJsonObject& r, const std::string& why) {
+	lobby_async("POST", "/v1/sessions", b, [gen, password, again](int code, const QJsonObject& r, const std::string& why) {
 		if (code != 201) {
 			post_for(gen, [why, again]() {
 				bool linked = false;
 				for (auto& p : M().s.peers) linked |= p->up;
 				// the guests in keep their links; only new ones cannot find the session
 				if (again && linked) {
-					note("The session is off the server's list: " + why);
+					M().s.unlisted = true;
+					note("The session is off the server's list (" + why + "); it ends when the last guest leaves");
 				} else {
 					end_session(why);
 				}
@@ -991,6 +1000,8 @@ void guest_poll(unsigned gen, std::string server, std::string join, std::string 
 					else if (reason == "gone") why = "The session is gone";
 					else if (reason == "full") why = "The session is full";
 					else if (reason == "no relay") why = "The host could not hide behind the relay";
+					else if (reason == "late") why = "The request ran out of time";
+					else if (reason == "busy") why = "The host has too many guests waiting";
 					end_session(why);
 					return;
 				}
@@ -1130,7 +1141,7 @@ void np_join(const npJoinConf& conf) {
 		s.sid = conf.session;
 		const unsigned gen = s.gen;
 		const QJsonObject b{{"name", QString::fromStdString(conf.name)}, {"app", QString::fromStdString(conf.app)}};
-		lobby_async("POST", "/v1/sessions/" + conf.session + "/join", &b, [gen, conf](int code, const QJsonObject& r, const std::string& why) {
+		lobby_async("POST", "/v1/sessions/" + conf.session + "/join", b, [gen, conf](int code, const QJsonObject& r, const std::string& why) {
 			if (code != 201) {
 				post_for(gen, [why]() {end_session(why);});
 				return;
@@ -1178,7 +1189,7 @@ void np_answer(const std::string& join, bool accept) {
 		// every link counts, the ones still connecting too, and the host itself
 		const bool full = (s.peers.size() + 1 >= (size_t)s.hc.maxPlayers) || (s.peers.size() >= NP_MAX_PEERS);
 		if (!accept || full) {
-			send_answer(join, false, accept ? "full" : "refused", -1);
+			send_answer(join, false, accept ? "full" : "refused", 0);
 			if (accept) note(q.info.name + " was turned away: the session is full");
 			return;
 		}
@@ -1194,14 +1205,14 @@ void np_answer(const std::string& join, bool accept) {
 		while (find_peer(id)) id++;
 		npPeer* p = make_peer(id, q.info.name);
 		if (!p) {
-			send_answer(join, false, "refused", -1);
+			send_answer(join, false, "refused", 0);
 			note("Netplay cannot start a link here");
 			return;
 		}
 		p->join = join;
 		p->app = q.info.app;
 		if (juice_set_remote_description(p->agent, d.c_str()) < 0 || juice_gather_candidates(p->agent) < 0) {
-			send_answer(join, false, "refused", -1);
+			send_answer(join, false, "refused", 0);
 			end_peer(id, "its description was not understood", nullptr);
 		}
 	});

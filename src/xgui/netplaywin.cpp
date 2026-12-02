@@ -23,7 +23,8 @@
 
 QString net_tip(const QStringList& lines) {
 	QStringList out;
-	for (const QString& l : lines) out << l.toHtmlEscaped();
+	for (const QString& l : lines) if (!l.isEmpty()) out << l.toHtmlEscaped();
+	if (out.isEmpty()) return QString();		// no tooltip
 	return "<p style='white-space:pre'>" + out.join("<br>") + "</p>";
 }
 
