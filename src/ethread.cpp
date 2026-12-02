@@ -244,7 +244,6 @@ xThread::xThread() {
 	benchHashEvery = 1;
 	benchCrop = 0;
 	benchDrawEvery = 0;
-	earBlock = -1;
 	conf.emu.fast = 0;
 	finish = 0;
 }
@@ -341,8 +340,8 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 	// the rest itself (Technician Ted) needs the block played, not handed over:
 	// the rom is left to read that part by ear.
 	if (atStart)
-		earBlock = (tap->blkData[blk].hasBytes && (tapGetBlockInfo(tap, blk).size > comp->cpu->regDE)) ? blk : -1;
-	if (tape_flash() && tap->blkData[blk].hasBytes && (blk != earBlock)
+		tap->earBlock = (tap->blkData[blk].hasBytes && (tapGetBlockInfo(tap, blk).size > comp->cpu->regDE)) ? blk : -1;
+	if (tape_flash() && tap->blkData[blk].hasBytes && (blk != tap->earBlock)
 			&& (atStart || tap_rom_caller(comp, base))) {
 		// A playing tape and a flash load get out of step: the rom reads the
 		// block by ear and moves on while the tape still stands on it, and the
@@ -360,7 +359,7 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 		tap_hand_over(comp, blk, base, dir);
 	// A block with no bytes (#15, #18, #19) cannot be handed over: under flash
 	// loading it is played for the rom to read, not waited on.
-	} else if ((conf.tape.autostart || (blk == earBlock)
+	} else if ((conf.tape.autostart || (blk == tap->earBlock)
 			|| (atStart && tape_flash() && !tap->blkData[blk].hasBytes)) && !tap->on) {
 		// 05E7 is LD-EDGE-1, which the rom calls for every edge, so this is
 		// reached thousands of times per block - hence the guard. The window

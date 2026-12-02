@@ -20,6 +20,7 @@ Tape* tape_create(cbirq cb, void* p) {
 	tap->speed = 100;
 	tap->autorew = 1;
 	tap->ldBase = -1;
+	tap->earBlock = -1;
 	tap->inPc = -1;
 	blkClear(&tap->tmpBlock);
 	return tap;
@@ -460,7 +461,9 @@ void tapStop(Tape* tap) {
 		tap->paused.ok = !tap->rec && !tap->tail;
 		tap->paused.block = tap->block;
 		tap->paused.pos = tap->pos;
-		tap->paused.sigLen = tap->sigLen;
+		// a stop at a pulse's end (sigLen < 1) stands at that end however late a
+		// step or a HALT run on saw it: the time past it is not the tape's
+		tap->paused.sigLen = (tap->sigLen > 0) ? tap->sigLen : 0;
 		tap->paused.vol = tap->volPlay;
 		if (tap->rec)
 			tapStoreBlock(tap);

@@ -402,6 +402,7 @@ static const szxField fld_tape[] = {
 	FLD(Tape, detectLastPc),
 	FLD(Tape, detectRegs),
 	FLD(Tape, detectReads),
+	FLD(Tape, looseReads),
 	FLD(Tape, detectAlien),
 	FLDRAW("bits3", offsetof(Tape, detectAlien) + 4, 4),	// alien
 	FLD(Tape, paused),
@@ -410,6 +411,7 @@ static const szxField fld_tape[] = {
 	FLD(Tape, ldBase),
 	FLD(Tape, ldDir),
 	FLD(Tape, ldBlock),
+	FLD(Tape, earBlock),
 	FLD(Tape, inPc),
 	FLD(Tape, inFrame),
 	FLD(Tape, inUse),
@@ -1650,12 +1652,14 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 			memcpy(tape->detectRegs, tmp_.detectRegs, sizeof(tape->detectRegs));
 			tape->detectReads = tmp_.detectReads;
 			tape->detectAlien = tmp_.detectAlien;
+			tape->looseReads = tmp_.looseReads;
 			tape->paused = tmp_.paused;
 			tape->portReads = tmp_.portReads;
 			tape->loaderReads = tmp_.loaderReads;
 			tape->ldBase = tmp_.ldBase;
 			tape->ldDir = tmp_.ldDir;
 			tape->ldBlock = tmp_.ldBlock;
+			tape->earBlock = tmp_.earBlock;
 			tape->inPc = tmp_.inPc;
 			tape->inFrame = tmp_.inFrame;
 			tape->inUse = tmp_.inUse;

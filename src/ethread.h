@@ -32,7 +32,6 @@ class xThread : public QThread {
 		const char* benchKeys;	// keys pressed at frames counted from the bench start, NULL: none
 		int benchApplyAt;	// Options' Ok pressed at this frame, counted as the keys are, -1: never
 		std::function<void()> benchApply;	// ...which is this, called with the machine let go
-		int earBlock;		// the block the rom reads only part of, -1: none
 	public slots:
 		void stop();
 	signals:

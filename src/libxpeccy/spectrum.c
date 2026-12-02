@@ -1681,6 +1681,11 @@ static int comp_step_end(Computer* comp, int unsynced, int t) {
 // reset: the media go in after the machine is built, and the firmware reads them.
 static void comp_boot(Computer* comp) {
 	comp->flgBOOT = 0;
+	// between two steps: none of the next one's T yet, the video where the last
+	// one left it - not the last step's own t and res4, which a rollback or
+	// another machine before leaves as they were
+	comp->cpu->t = 0;
+	res4 = 0;
 	if (comp->hw->boot) comp->hw->boot(comp);
 }
 

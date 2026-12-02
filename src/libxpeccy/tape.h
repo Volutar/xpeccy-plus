@@ -142,6 +142,7 @@ typedef struct {
 	int ldBase;		// a copy of LD-BYTES in ram flash loading answers for, -1: none
 	int ldDir;		// its INC IX (+1) or DEC IX (-1)
 	int ldBlock;		// the block its edge routine was last checked on
+	int earBlock;		// the block a LD-BYTES asked for only part of, read by ear: -1 none
 	int inPc;		// the last IN from the tape port looked at (zx_in_use)
 	int inFrame;		// on which frame
 	int inUse;		// and what it was
