@@ -108,7 +108,8 @@ int flp_get_interleave() {
 
 void flpWr(Floppy* flp, int hd, unsigned char val) {
 	flp->wr = 1;
-	if (x_runahead) return;			// this frame is going to be rolled back
+	x_media_wanted += x_media_spec;
+	if (x_runahead || x_media_spec) return;	// this frame is going to be rolled back
 	hd &= 1;
 	if (hd & !flp->doubleSide) return;	// saving on HD1 for SS Floppy
 	if (flp->insert && flp->door) {

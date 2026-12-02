@@ -3,6 +3,8 @@
 
 #include "npinput.h"
 #include "xlog.h"
+#include "filetypes/szx.h"
+#include "hardware/zxnext.h"
 
 // A record is a list of events: a kind byte, then its fields. Numbers are varints,
 // signed ones zigzagged, so a frame of nothing is no bytes at all and a key is a
@@ -309,6 +311,8 @@ void np_hold_get(npHold* h, Computer* comp, const npMach* m) {
 	h->my = comp->mouse->ypos;
 	h->mwheel = comp->mouse->wheel;
 	h->mbtn = (comp->mouse->lmb ? 1 : 0) | (comp->mouse->rmb ? 2 : 0) | (comp->mouse->mmb ? 4 : 0);
+	h->nmiKey = comp->nmiKey;
+	h->nmiUp = comp->nmiUp;
 	h->mach = *m;
 	h->tape = *comp->tape;
 }
@@ -330,8 +334,10 @@ void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
 	comp->mouse->lmb = (h->mbtn & 1) ? 1 : 0;
 	comp->mouse->rmb = (h->mbtn & 2) ? 1 : 0;
 	comp->mouse->mmb = (h->mbtn & 4) ? 1 : 0;
+	comp->nmiKey = h->nmiKey;
+	comp->nmiUp = h->nmiUp;
 	*m = h->mach;
-	if (tap_same_image(comp->tape, &h->tape)) tap_copy_pos(comp->tape, &h->tape);
+	if (tap_same_image(comp->tape, &h->tape)) szx_tape_copy(comp->tape, &h->tape);	// all a snapshot has of it
 	x_input_bump();
 }
 
@@ -453,7 +459,7 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->kper);
 }
 
-#define NP_HOLD_VER	1
+#define NP_HOLD_VER	2
 
 static void io_hold(npIO* io, npHold* h) {
 	int ver = NP_HOLD_VER;
@@ -468,6 +474,8 @@ static void io_hold(npIO* io, npHold* h) {
 	io_int(io, &h->my);
 	io_u8(io, &h->mwheel);
 	io_u8(io, &h->mbtn);
+	io_int(io, &h->nmiKey);
+	io_int(io, &h->nmiUp);
 	for (int s = 0; s < NP_SLOTS; s++) {
 		io_bytes(io, h->mach.joy[s], 2);
 		io_u8(io, &h->mach.mbtn[s]);
@@ -497,4 +505,66 @@ int np_hold_read(Computer* comp, npMach* m, const unsigned char* p, int len) {
 	}
 	free(h);
 	return ok;
+}
+
+#define NP_MIX_P	0x100000001b3ULL
+#define NP_MIX_LANE(a, v)	do {(a) = ((a) ^ (v)) * NP_MIX_P; (a) ^= (a) >> 29;} while (0)
+
+// The bytes into the hash, 8 at a time; a long run in four lanes of its own (a few MB
+// of ram a frame: the lanes do not wait on each other), folded into one at its end
+static unsigned long long np_mix(unsigned long long h, const unsigned char* p, size_t n) {
+	if (n >= 256) {
+		unsigned long long a = h, b = h ^ 0x9e3779b97f4a7c15ULL, c = h ^ 0xc2b2ae3d27d4eb4fULL, d = h ^ 0x165667b19e3779f9ULL;
+		while (n >= 32) {
+			unsigned long long v[4];
+			memcpy(v, p, 32);
+			NP_MIX_LANE(a, v[0]);
+			NP_MIX_LANE(b, v[1]);
+			NP_MIX_LANE(c, v[2]);
+			NP_MIX_LANE(d, v[3]);
+			p += 32;
+			n -= 32;
+		}
+		h = a;
+		NP_MIX_LANE(h, b);
+		NP_MIX_LANE(h, c);
+		NP_MIX_LANE(h, d);
+	}
+	while (n >= 8) {
+		unsigned long long v;
+		memcpy(&v, p, 8);
+		h = (h ^ v) * 0x100000001b3ULL;
+		h ^= h >> 29;
+		p += 8;
+		n -= 8;
+	}
+	while (n-- > 0)
+		h = (h ^ *p++) * 0x100000001b3ULL;
+	return h;
+}
+
+unsigned long long np_checksum(Computer* comp, const npMach* m) {
+	static npRec hold = {NULL, 0, 0};
+	unsigned long long h = 0xcbf29ce484222325ULL;
+	// The time the chips and the tape only counted, made into their ticks: when that is
+	// done is no part of the state - one count over a stretch comes out as the counts
+	// over its parts (ay_flush, tape_settle, the Next's UARTs run up to now, the GS's
+	// cpu run out of a skipped loop as a snapshot has it); and what the mixing works out
+	// from the state before it reads it, worked out (saa_settle)
+	aymChip* chip[4] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC, comp->ts->chipD};
+	for (int i = 0; i < 4; i++)
+		if (chip[i] && (chip[i]->type != SND_NONE)) ay_flush(chip[i]);
+	tape_settle(comp->tape);
+	if ((comp->hw->id == HW_ZXNEXT) && comp->next) nx_uart_run(comp, nx_now(comp));
+	if (comp->saa) saa_settle(comp->saa);
+	if (comp->gs) gsSettle(comp->gs);
+	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
+	if (comp->gs && comp->gs->enable && comp->gs->mem)
+		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
+	if (comp->div && comp->div->model && comp->div->data)
+		h = np_mix(h, comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000);
+	h = szx_ext_sum(comp, h);
+	npr_clear(&hold);
+	npr_hold(&hold, comp, m);
+	return np_mix(h, hold.data, hold.len);
 }

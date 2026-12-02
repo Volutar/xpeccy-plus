@@ -160,6 +160,8 @@ static const szxField fld_vid[] = {
 	FLD(Video, tsconf),
 	FLD(Video, line),		// the line TSConf's layers are drawn into, half done mid-line
 	FLD(Video, linb),
+	FLD(Video, rbInkL),
+	FLD(Video, rbPapL),
 	FLDEND
 };
 // a palette is the machine's only where its own ports write it: elsewhere it is
@@ -424,6 +426,12 @@ static const szxField fld_tape[] = {
 	FLD(Tape, sigLen),
 	FLDEND
 };
+
+// the tape's state as a snapshot has it, from one Tape to another of the same image
+void szx_tape_copy(Tape* dst, const Tape* src) {
+	for (const szxField* f = fld_tape; f->key; f++)
+		memcpy((unsigned char*)dst + f->off, (const unsigned char*)src + f->off, f->size);
+}
 
 // The ZX Spectrum Next: the whole board (xNextState), part by part. Every member of
 // xNextState goes here, or a snapshot leaves it as the reset before the load set it.
@@ -870,10 +878,14 @@ void szx_set_machine(const char* id) {
 	szx_mac_id = id ? id : "";
 }
 
+// set while szx_ext_sum() has the records written: nothing that names the host, and
+// nothing taken from the sound thread
+static int ext_for_sum = 0;
+
 void szx_ext_save(szxBuf* b, Computer* comp) {
 	size_t mark;
 	int i;
-	if (xstate_fm_back) xstate_fm_back(comp);	// a YM2203's fm, from the copy that made the sound
+	if (xstate_fm_back && !ext_for_sum) xstate_fm_back(comp);	// a YM2203's fm, from the copy that made the sound
 	sb_put(b, szx_ext_tag, sizeof(szx_ext_tag));
 	// the Next's picture walks the counted dots with the board's state: done before
 	// any of it is taken (VID below does the same for every machine)
@@ -900,7 +912,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		rec_fields(b, XR_NEXT, comp->next, fld_next);
 		rec_fields(b, XR_NCLK, comp, fld_nclk);
 		rec_fields(b, XR_RTC, comp->rtc, fld_rtc);
-		ext_card_save(b, comp);
+		if (!ext_for_sum) ext_card_save(b, comp);
 	}
 	// The pager's own map: a core rebuilds it from its ports, but not every
 	// core keeps every window in a port (TSConf's #11AF..#13AF write it alone)
@@ -942,7 +954,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		}
 		rec_fields(b, XR_CHIP + ((unsigned)i << 24), &tmp, fld_chip);
 		fmsize = ts_state_range(comp->ts, i, &fm);
-		if (fm && (fmsize > 0)) {
+		if (fm && (fmsize > 0) && !ext_for_sum) {
 			rec_begin(b, XR_FM + ((unsigned)i << 24), &mark);
 			sb_dword(b, (unsigned)fmsize);
 			sb_put(b, fm, fmsize);
@@ -1012,7 +1024,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		rec_fields(b, XR_TAPE, &tape, fld_tape);
 	}
 	// what the carried images were called, for putting them back under their names
-	for (i = 0; i < 5; i++) {
+	for (i = 0; !ext_for_sum && (i < 5); i++) {
 		int kind = !i ? SZX_MED_TAPE : (comp->dif && (comp->dif->type == DIF_P3DOS)) ? SZX_MED_PLUS3 : SZX_MED_BETA;
 		const char* link = szx_carried_link(kind, i - 1);
 		if (!link) continue;
@@ -1030,11 +1042,121 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		rec_end(b, mark);
 	}
 	// the ESP-01 last: its times are the board's, put back by NCLK (the Next) or ZIFI before it is read
-	if ((ext_is_next(comp) || comp->zifi->on) && szx_esp_save) {
+	if ((ext_is_next(comp) || comp->zifi->on) && szx_esp_save && !ext_for_sum) {
 		rec_begin(b, XR_ESP, &mark);
 		szx_esp_save(comp, b);
 		rec_end(b, mark);
 	}
+}
+
+// The bits of the video's first word that are the picture's, not the machine's: whoever
+// runs the machine sets them at a frame end (fast_picture_frame), and a frame run again
+// after a rollback finds them as they were kept
+static unsigned sum_vid_still(void) {
+	static unsigned mask = 0;
+	if (!mask) {
+		Video v;
+		memset(&v, 0, sizeof(v));
+		v.still = 1;
+		v.stillOk = 1;
+		v.stillBreak = 1;
+		memcpy(&mask, (const unsigned char*)&v + fld_vid[0].off, 4);	// "bits1"
+	}
+	return mask;
+}
+
+// Fields of the records a netplay checksum leaves out, each with why; with a mask, only
+// those bits of the field's first word
+static const struct {
+	unsigned id;
+	const char* key;
+	unsigned (*mask)(void);
+} sum_skip[] = {
+	{XR_VID, "bits1", sum_vid_still},	// still, stillOk, stillBreak: the picture's
+	{0, NULL, NULL}
+};
+
+// the field as it goes into the sum: NULL if left out, else its bytes (in *tmp if masked)
+static const unsigned char* sum_field(unsigned id, const unsigned char* key, size_t k, const unsigned char* val, size_t len, unsigned char* tmp) {
+	for (int i = 0; sum_skip[i].key; i++) {
+		if ((sum_skip[i].id != id) || (strlen(sum_skip[i].key) != k) || memcmp(sum_skip[i].key, key, k)) continue;
+		if (!sum_skip[i].mask) return NULL;
+		if (len < 4) return val;
+		unsigned w;
+		memcpy(&w, val, 4);
+		w &= ~sum_skip[i].mask();
+		memcpy(tmp, &w, 4);
+		return tmp;
+	}
+	return val;
+}
+
+static unsigned long long sum_mix(unsigned long long h, const unsigned char* p, size_t n) {
+	while (n >= 8) {
+		unsigned long long v;
+		memcpy(&v, p, 8);
+		h = (h ^ v) * 0x100000001b3ULL;
+		h ^= h >> 29;
+		p += 8;
+		n -= 8;
+	}
+	while (n-- > 0)
+		h = (h ^ *p++) * 0x100000001b3ULL;
+	return h;
+}
+
+// The records as a file would have them, field by field into the hash: the YM2203's
+// fm is made on the sound thread and left out (what the machine reads of the chip -
+// its timers, busy - is in its CHP record), and so are the names of carried images,
+// the card's path and the ESP, which are the host's. The RAM is the caller's, the
+// GS's past 512K too.
+unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
+	static szxBuf b = {NULL, 0, 0, 0};
+	b.len = 0;
+	b.fail = 0;
+	ext_for_sum = 1;
+	szx_ext_save(&b, comp);
+	ext_for_sum = 0;
+	if (b.fail) return h ^ 0xfa11;
+	size_t pos = sizeof(szx_ext_tag);
+	while (pos + 8 <= b.len) {
+		unsigned id = b.data[pos] | (b.data[pos + 1] << 8) | (b.data[pos + 2] << 16) | ((unsigned)b.data[pos + 3] << 24);
+		size_t n = rd_dword(b.data + pos + 4);
+		const unsigned char* p = b.data + pos + 8;
+		pos += 8 + n;
+		if (pos > b.len) break;
+		h = sum_mix(h, (const unsigned char*)&id, 4);
+		// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
+		// walk as fields where they parse, the raw ones whole
+		size_t q = 0;
+		int fields = 1;
+		while (q < n) {
+			size_t k = p[q];
+			if ((q + 1 + k + 2 > n) || (q + 1 + k + 2 + rd_word(p + q + 1 + k) > n)) {
+				fields = 0;
+				break;
+			}
+			q += 1 + k + 2 + rd_word(p + q + 1 + k);
+		}
+		if (!fields || (q != n)) {
+			h = sum_mix(h, p, n);
+			continue;
+		}
+		for (q = 0; q < n;) {
+			size_t k = p[q];
+			size_t len = rd_word(p + q + 1 + k);
+			const unsigned char* val = p + q + 1 + k + 2;
+			unsigned char tmp[4];
+			const unsigned char* v = sum_field(id, p + q + 1, k, val, len, tmp);
+			if (v) {
+				h = sum_mix(h, p + q, 1 + k + 2);
+				h = sum_mix(h, v, (v == tmp) ? 4 : len);
+				if (v == tmp) h = sum_mix(h, val + 4, len - 4);
+			}
+			q += 1 + k + 2 + len;
+		}
+	}
+	return h;
 }
 
 void (*szx_esp_save)(Computer*, szxBuf*) = NULL;
@@ -1774,7 +1896,8 @@ static void ext_gs_save(szxBuf* b, Computer* comp) {
 	int i;
 	rec_fields(b, XR_GS, gs, fld_gs);
 	rec_fields(b, XR_GSCPU, gs->cpu, fld_cpu);
-	for (i = SZG_PAGES; (i + 1) * MEM_32K <= gs->mem->ramSize; i++) {
+	// a sum has the GS's ram from np_checksum, all of it and with nothing to pack
+	for (i = SZG_PAGES; !ext_for_sum && ((i + 1) * MEM_32K <= gs->mem->ramSize); i++) {
 		rec_begin(b, XR_GSRAM, &mark);
 		sb_byte(b, i);
 		sb_deflate(b, gs->mem->ramData + i * MEM_32K, MEM_32K);

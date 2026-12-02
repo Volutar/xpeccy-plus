@@ -70,3 +70,4 @@ int saaWrite(saaChip*, int, int);
 void saaSync(saaChip*, int);
 // void saaFlush(saaChip*);
 sndPair saaVolume(saaChip*);
+void saa_settle(saaChip*);

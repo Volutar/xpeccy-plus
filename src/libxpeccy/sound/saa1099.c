@@ -236,14 +236,20 @@ sndPair saaMixTNE(saaChan* ch, saaNoise* noiz, saaEnv* env) {
 	return res;
 }
 
+// The noise levels from where the generators stand: only the mixing reads them, and
+// does this first
+void saa_settle(saaChip* saa) {
+	saa->noiz[0].lev = noizes[saa->noiz[0].pos & 0x1ffff] ? 1 : 0;
+	saa->noiz[1].lev = noizes[saa->noiz[1].pos & 0x1ffff] ? 1 : 0;
+}
+
 sndPair saaVolume(saaChip* ptr) {
 	saaChip* saa = (saaChip*)ptr;
 	sndPair res;
 	int levl = 0;
 	int levr = 0;
 	if (!saa->off && saa->enabled) {
-		saa->noiz[0].lev = noizes[saa->noiz[0].pos & 0x1ffff] ? 1 : 0;
-		saa->noiz[1].lev = noizes[saa->noiz[1].pos & 0x1ffff] ? 1 : 0;
+		saa_settle(saa);
 		for (int i = 0; i < 6; i++) {
 			switch (i) {
 				case 0:

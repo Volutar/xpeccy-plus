@@ -151,6 +151,13 @@ void help() {
 	printf("--bench-split\t\thash so that a run cut by a snapshot compares with a whole one\n");
 	printf("--bench-rewind N\t1: report the rewind history, 2: check every snapshot in it\n");
 	printf("--np-local\t\ta netplay session of one: input latched at the frame end, as every side would\n");
+	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
+	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
+	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
+	printf("--bench-np-seed N\tfor the lateness and the noise (1)\n");
+	printf("--bench-np-noise N\tevery slot presses joystick contacts at random, N in 100 frames\n");
+	printf("--bench-np-log FILE\tevery final frame end: frame, checksum, picture hash\n");
+	printf("--bench-np-portable\ta rollback takes the input back from its bytes\n");
 	printf("--bench-loops N\t\tskip loader loops: 1 exact, 2 edge detection, 3 exact, each skip checked\n");
 	printf("--bench-rzx N\t\tplay the RZX opened to its frame N\n");
 	printf("--bench-rzx-seek M\tthere, seek to frame M and play to N again\n");
@@ -1138,6 +1145,27 @@ int main(int ac,char** av) {
 			} else if (!strcmp(parg,"--bench-draw-every")) {
 				ethread.benchDrawEvery = atoi(av[i++]);
 				ethread.benchHashEvery = ethread.benchDrawEvery;
+			} else if (!strcmp(parg,"--bench-np")) {
+				sscanf(av[i++], "%i/%i", &np_bench_cfg.local, &np_bench_cfg.nslots);
+				if ((np_bench_cfg.nslots < 1) || (np_bench_cfg.nslots > NP_SLOTS) || (np_bench_cfg.local < 0) || (np_bench_cfg.local >= np_bench_cfg.nslots)) {
+					printf("--bench-np: SLOT/SLOTS, 1 to %i slots\n", NP_SLOTS);
+					return 1;
+				}
+			} else if (!strcmp(parg,"--bench-np-late")) {
+				if (sscanf(av[i++], "%i-%i", &np_bench_cfg.lateMin, &np_bench_cfg.lateMax) < 2)
+					np_bench_cfg.lateMax = np_bench_cfg.lateMin;
+				if ((np_bench_cfg.lateMin < 0) || (np_bench_cfg.lateMax < np_bench_cfg.lateMin) || (np_bench_cfg.lateMax > 32)) {
+					printf("--bench-np-late: MIN-MAX frames, 0 to 32\n");
+					return 1;
+				}
+			} else if (!strcmp(parg,"--bench-np-seed")) {
+				np_bench_cfg.seed = (unsigned)strtoul(av[i++], NULL, 0);
+			} else if (!strcmp(parg,"--bench-np-noise")) {
+				np_bench_cfg.noise = atoi(av[i++]);
+			} else if (!strcmp(parg,"--bench-np-log")) {
+				np_bench_cfg.log = av[i++];
+			} else if (!strcmp(parg,"--bench-np-portable")) {
+				np_bench_cfg.portable = 1;
 			} else if (!strcmp(parg,"--bench-keys")) {
 				ethread.benchKeys = av[i++];
 			} else if (!strcmp(parg,"--bench-apply")) {

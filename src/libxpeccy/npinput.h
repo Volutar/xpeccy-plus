@@ -78,14 +78,15 @@ void np_mach_clear(Computer*, npMach*);
 
 // The input beside the machine's state, which xstate leaves out on purpose: the
 // keyboard with its clocks (a shift's lead, the PS/2 log, the repeat), the joysticks'
-// contacts, the mouse's counters and buttons, what the slots hold, and where the tape
-// stands (rewind keeps it beside its states the same way). Not the settings: the
+// contacts, the mouse's counters and buttons, the NMI button (held, let go), what the
+// slots hold, and where the tape stands (rewind keeps it beside its states the same way). Not the settings: the
 // mouse's sensitivity or a joystick's type are the session's and stay as they are.
 typedef struct {
 	Keyboard kbd;
 	int joy[2];
 	int mx, my;
 	unsigned char mwheel, mbtn;
+	int nmiKey, nmiUp;
 	npMach mach;
 	Tape tape;
 } npHold;
@@ -97,6 +98,11 @@ void np_hold_put(const npHold*, Computer*, npMach*);
 // snapshot. 0 when the bytes are broken, and then nothing is changed
 void npr_hold(npRec*, Computer*, const npMach*);
 int np_hold_read(Computer*, npMach*, const unsigned char*, int len);
+
+// The machine as a number two processes can compare: its memory (RAM, the GS's, the
+// divMMC's), the records a snapshot writes (szx_ext_sum) and the hold's bytes. Not
+// xstate's bytes: those are full of this process's pointers.
+unsigned long long np_checksum(Computer*, const npMach*);
 
 #ifdef __cplusplus
 }

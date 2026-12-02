@@ -10,6 +10,11 @@ extern int x_runahead;
 // Bumped on every write to a medium those writers make. A snapshot taken
 // before a write cannot be put back after it: the medium stays written.
 extern unsigned x_media_writes;
+// Set while a netplay frame runs on another side's input still guessed at: a write
+// those writers would make is not made but counted, and the frame is run again once
+// the input is known (xcore/npsync.cpp)
+extern int x_media_spec;
+extern unsigned x_media_wanted;
 
 #include <stdint.h>
 #include <stdio.h>

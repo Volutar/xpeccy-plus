@@ -1220,7 +1220,6 @@ void vidDrawNormal(Video* vid) {
 // 31's colors (the owners' photos of the start screen: a dot of the copyright
 // sign at the right edge), and the last cell it fetches before the paper, the
 // line's first cell's old attribute, is column 20 (ROBIK TEST 2 on two boards).
-static unsigned char rbInkL, rbPapL;		// column 20's colors, for the next line's start
 
 static void rb_cols(Video* vid) {
 	zx_attr_cols(vid, vid->atrbyte, &scrbyte, &ink, &pap, 0);
@@ -1257,16 +1256,16 @@ void vidDrawRobik(Video* vid) {
 		return;
 	}
 	if ((xscr & 7) == 0) {
-		unsigned char oldInk = xscr ? ink : rbInkL;
-		unsigned char oldPap = xscr ? pap : rbPapL;
+		unsigned char oldInk = xscr ? ink : vid->rbInkL;
+		unsigned char oldPap = xscr ? pap : vid->rbPapL;
 		scrbyte = nxtbyte;
 		adr = zx_box_atr_adr(vid->idx);
 		vid->atrbyte = vid->mrd(MADR(vid->vidPage, adr), vid->xptr);
 		if (vid->idx < 0x1b00) vid->idx++;
 		rb_cols(vid);
 		if (xscr == 20 * 8) {
-			rbInkL = ink;
-			rbPapL = pap;
+			vid->rbInkL = ink;
+			vid->rbPapL = pap;
 		}
 		if (vid->cellEdge) {
 			int on = scrbyte & 0x80;

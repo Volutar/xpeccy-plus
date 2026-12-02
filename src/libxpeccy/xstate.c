@@ -16,6 +16,8 @@
 
 int x_runahead = 0;
 unsigned x_media_writes = 0;
+int x_media_spec = 0;
+unsigned x_media_wanted = 0;
 
 #define XST_MAX_CHUNKS	48
 

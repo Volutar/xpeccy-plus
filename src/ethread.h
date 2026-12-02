@@ -46,6 +46,8 @@ class xThread : public QThread {
 		void emuCycle(Computer*);
 		void rzx_begin(Computer*);
 		void rewindCheck(Computer*, int full);
+		int benchNp(Computer*, int total, int bkInput, const char* shot);
+		int npReplayFrame(Computer*);
 		int takeHits(Computer*, int* brkskip, bool conds = true);
 		// a fetch/IRQ hit that stopped nothing, to be stepped over at this
 		// tickTotal: a cycle can end between the hit and that step

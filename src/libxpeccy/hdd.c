@@ -149,7 +149,8 @@ void ataReadSector(ATADev* dev) {
 }
 
 void ataWriteSector(ATADev* dev) {
-	if (x_runahead) return;			// this frame is going to be rolled back
+	x_media_wanted += x_media_spec;
+	if (x_runahead || x_media_spec) return;	// this frame is going to be rolled back
 	ataSetLBA(dev);
 	if (dev->lba >= dev->maxlba) {			// sector not found
 		dev->reg.state |= HDF_ERR;
