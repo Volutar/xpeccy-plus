@@ -709,10 +709,31 @@ bool xDumpTable::typeChar(QKeyEvent* ev) {
 	int bt = dump_char_byte(str.at(0), model->codePage);
 	if (bt >= 0) {
 		model->setData(idx, gethexbyte(bt), Qt::EditRole);
-		selClear();
-		if (adr + 1 < (int)model->maxadr) putCaret(adr + 1);
+		stepCaret();
 	}
 	return true;
+}
+
+void xDumpTable::stepCaret() {
+	selClear();
+	int adr = getCurrentAdr();
+	if (adr + 1 < (int)model->maxadr) putCaret(adr + 1);
+}
+
+QWidget* xDumpHex::createEditor(QWidget* par, const QStyleOptionViewItem& opt, const QModelIndex& idx) const {
+	QWidget* wid = xItemDelegate::createEditor(par, opt, idx);
+	QLineEdit* edt = qobject_cast<QLineEdit*>(wid);
+	if (!edt) return wid;
+	xDumpHex* self = const_cast<xDumpHex*>(this);
+	connect(edt, &QLineEdit::textEdited, edt, [self, edt]() {
+		// the mask's digits are optional ("hh"): one alone is acceptable input
+		int len = edt->maxLength();
+		if ((edt->text().size() < len) || (edt->cursorPosition() < len)) return;
+		emit self->commitData(edt);
+		emit self->closeEditor(edt);
+		self->table->stepCaret();
+	});
+	return edt;
 }
 
 void xDumpTable::keyPressEvent(QKeyEvent* ev) {
@@ -794,6 +815,12 @@ void xDumpTable::keyPressEvent(QKeyEvent* ev) {
 			ev->ignore();
 			break;
 		default:
+			// hex digits only; modified keys go on up
+			if ((state() != QAbstractItemView::EditingState) && dump_byte_cell(this, idx)
+				&& !(ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))) {
+				QString str = ev->text();
+				if ((str.size() == 1) && str.at(0).isPrint() && !is_hex_char(str.at(0))) break;
+			}
 			QTableView::keyPressEvent(ev);
 			break;
 	}
@@ -1117,7 +1144,7 @@ xDumpWidget::xDumpWidget(QString i, QString t, QWidget* p):xDockWidget(i,t,p) {
 	connect(ui.actWrite, &QAction::triggered, this, &xDumpWidget::brkAction);
 
 	xid_addr = new xItemDelegate(XTYPE_LABEL);
-	xid_byte = new xDumpByte<xItemDelegate>(ui.dumpTable->textDelegate(), XTYPE_BYTE);
+	xid_byte = new xDumpHex(ui.dumpTable);
 
 	ui.dumpTable->setItemDelegate(xid_byte);
 	ui.dumpTable->setItemDelegateForColumn(0, xid_addr);	// the text column has its own, the table's

@@ -9,6 +9,11 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Changed
+
+- **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
+  byte. *(reported by Liniya)*
+
 ## 2026.11 - 2026-11-30
 
 ### Added

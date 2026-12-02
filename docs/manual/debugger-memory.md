@@ -81,8 +81,8 @@ offered as you type (see
 ```{index} DUMP panel; editing, Allow ROM wr
 ```
 
-Double-click a byte, or select it and press Enter, and type the new value, two hex digits.
-Press Enter to write it.
+Click a byte and type its new value, two hex digits: it is written, and the cursor goes on to
+the next byte, so `3E 01 C9` fills three bytes.
 
 Click a character, and what you type goes into the bytes as text, one after another, in the
 code page picked. Backspace goes back a byte. In the text column G is just a letter. To use

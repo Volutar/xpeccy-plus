@@ -147,6 +147,7 @@ class xDumpTable:public QTableView {
 		int shownAdr(int adr);
 		void dropSelection();		// a page view's too, no signal
 		const xDumpText* textDelegate() const {return text;}
+		void stepCaret();		// a byte typed: on to the next, the end of memory stays
 	public slots:
 		void setAdr(int);
 		int getCurrentAdr();
@@ -190,6 +191,15 @@ class xDumpTable:public QTableView {
 		void mouseReleaseEvent(QMouseEvent*);
 		void wheelEvent(QWheelEvent*);
 		void resizeEvent(QResizeEvent*);
+};
+
+// the DUMP's byte cells: the second hex digit typed writes the byte and steps on
+class xDumpHex : public xDumpByte<xItemDelegate> {
+	public:
+		xDumpHex(xDumpTable* t) : xDumpByte<xItemDelegate>(t->textDelegate(), XTYPE_BYTE), table(t) {}
+		QWidget* createEditor(QWidget*, const QStyleOptionViewItem&, const QModelIndex&) const override;
+	private:
+		xDumpTable* table;
 };
 
 #include "ui_form_dump.h"
