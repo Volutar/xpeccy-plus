@@ -181,6 +181,13 @@ static void test_chan() {
 	say("  time: %.1f s simulated, %llu fragments sent, %llu again", t / 1e6,
 		(unsigned long long)a.sentFrags, (unsigned long long)a.resent);
 	check(a.pingMs() >= 10 && a.pingMs() < 150, "the ping measured");
+	// a whole message (first and last) with no bytes, not even its channel: refused
+	npChan c;
+	int delivered = 0;
+	c.out = [](const uint8_t*, size_t) {};
+	c.deliver = [&](int, const uint8_t*, size_t) {delivered++;};
+	const uint8_t empty[6] = {NP_PT_DATA, 1, 0, 0, 0, 3};	// seq 1, the first one expected
+	check(!c.input(empty, sizeof(empty), 0) && !delivered, "an empty message breaks the rules");
 }
 
 static int selftest() {

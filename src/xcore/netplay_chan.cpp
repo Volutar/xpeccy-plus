@@ -142,6 +142,8 @@ bool npChan::gotData(const uint8_t* p, size_t n) {
 	frag f;
 	f.seq = seq;
 	f.flags = p[4];
+	// a message's first fragment carries its channel at least
+	if ((f.flags & FRAG_FIRST) && (n == 5)) return false;
 	f.data.assign(p + 5, p + n);
 	early[seq] = std::move(f);
 	for (auto it = early.find(expect); it != early.end(); it = early.find(expect)) {
