@@ -504,7 +504,7 @@ target_link_libraries(${PROJECT_NAME} ${LIBRARIES})
 add_dependencies(${PROJECT_NAME} version_header)
 
 # the netplay lobby a build offers first (tools/netplay-server); empty: the user types one
-set(NETPLAY_SERVER "" CACHE STRING "The netplay lobby's address, https://...")
+set(NETPLAY_SERVER "https://netplay.xpeccy-plus.workers.dev" CACHE STRING "The netplay lobby's address, https://...")
 target_compile_definitions(${PROJECT_NAME} PRIVATE XP_NETPLAY_SERVER="${NETPLAY_SERVER}")
 
 # netplay's console test tool (tools/netplay-probe/probe.cpp), not shipped
