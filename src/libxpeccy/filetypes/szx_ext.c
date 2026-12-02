@@ -533,9 +533,11 @@ static const szxField fld_next[] = {
 	FLDEND
 };
 
-// The Next's times count from when the machine was made (CLK_28 edges, T), so the
-// clock they count by comes back with them. And whether the firmware's hand-off is
-// still to come: a snapshot right after a power-on (an RZX started there) has it ahead
+// The machine's clock: what comp_ns() counts from, so that the ns every device is
+// handed after a load fall where they fell before it (the double they are worked out
+// in rounds by the distance from the base). The Next's times count from when the
+// machine was made (CLK_28 edges, T) too. And whether the firmware's hand-off is still
+// to come: a snapshot right after a power-on (an RZX started there) has it ahead
 static const szxField fld_nclk[] = {
 	FLD(Computer, tickTotal),
 	FLD(Computer, nsBase),
@@ -544,10 +546,10 @@ static const szxField fld_nclk[] = {
 	FLDEND
 };
 
-// The time short of a whole dot. Elsewhere a saved video stands settled, where that
-// is nsDrawFixed (ext_vid); the Next's runs on with what its steps leave. And whether
-// it takes the ticks as whole dots: a raster change clears that (vid_set_dot_ns)
-// until the clock's rate is worked out again, which the board does not do by itself
+// The time short of a whole dot, which the steps leave apart from nsDrawFixed (the
+// drawing's): a file without it reads it as that (ext_vid). And whether it takes the
+// ticks as whole dots: a raster change clears that (vid_set_dot_ns) until the clock's
+// rate is worked out again, which the Next's board does not do by itself
 static const szxField fld_vclk[] = {
 	FLD(Video, clkFixed),
 	FLD(Video, tickWhole),
@@ -634,6 +636,17 @@ static void ext_div_get(extDiv* r, const DivMMC* div) {
 	r->ee = div->ee;
 }
 
+// The moment of the file, which the times below count from: a file is written and read
+// between two steps, where the last step's T are in the counts already and cpu->t still
+// holds them (as zifi_now() leaves them out outside an IN or OUT)
+static long long ext_ns(Computer* comp) {
+	int t = comp->cpu->t;
+	comp->cpu->t = 0;
+	long long ns = comp_ns(comp);
+	comp->cpu->t = t;
+	return ns;
+}
+
 // a Z-Controller's SD port; its card is the slot's (SDC). spiEnd as an offset from
 // the moment of the file, as the divMMC's
 static const szxField fld_zc[] = {
@@ -713,9 +726,9 @@ static void ext_zc(Computer* comp, const unsigned char* p, size_t n) {
 		szx_note(SZN_ZC);
 		return;
 	}
-	zc->spiEnd -= comp_ns(comp);
+	zc->spiEnd -= ext_ns(comp);
 	fld_get(zc, fld_zc, p, n);
-	zc->spiEnd += comp_ns(comp);
+	zc->spiEnd += ext_ns(comp);
 }
 
 // the times moved by d: the file holds them as offsets from its own moment
@@ -731,9 +744,9 @@ static void ext_div(Computer* comp, const unsigned char* p, size_t n) {
 	if (!div->model) return;
 	extDiv r;
 	ext_div_get(&r, div);
-	ext_div_times(&r, -comp_ns(comp));	// what a field the file lacks reads as
+	ext_div_times(&r, -ext_ns(comp));	// what a field the file lacks reads as
 	fld_get(&r, fld_div, p, n);
-	ext_div_times(&r, comp_ns(comp));
+	ext_div_times(&r, ext_ns(comp));
 	div->conmem = r.conmem;
 	div->mapram = r.mapram;
 	div->bank = r.bank;
@@ -908,9 +921,10 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	rec_fields(b, XR_COMP, comp, fld_comp);
 	// after COMP, which sets the turbo (and so the clock's rate) on a load; before
 	// VID, which the board's raster layout would undo
-	if (ext_is_next(comp)) {
+	if (ext_is_next(comp))
 		rec_fields(b, XR_NEXT, comp->next, fld_next);
-		rec_fields(b, XR_NCLK, comp, fld_nclk);
+	rec_fields(b, XR_NCLK, comp, fld_nclk);
+	if (ext_is_next(comp)) {
 		rec_fields(b, XR_RTC, comp->rtc, fld_rtc);
 		if (!ext_for_sum) ext_card_save(b, comp);
 	}
@@ -924,8 +938,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	rec_end(b, mark);
 	vid_unlazy(comp->vid);			// the dots an undrawn frame only counted, walked
 	rec_fields(b, XR_VID, comp->vid, fld_vid);
-	if (ext_is_next(comp))
-		rec_fields(b, XR_VCLK, comp->vid, fld_vclk);	// after VID, which settles it
+	rec_fields(b, XR_VCLK, comp->vid, fld_vclk);	// after VID, which settles it
 	if (ext_own_palette(comp))
 		rec_fields(b, XR_PAL, comp->vid, fld_vid_pal);
 	// where the ray is, as dots past the INT: the counters and pointers are
@@ -1006,14 +1019,14 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	if (comp->div->model) {
 		extDiv r;
 		ext_div_get(&r, comp->div);
-		ext_div_times(&r, -comp_ns(comp));
+		ext_div_times(&r, -ext_ns(comp));
 		rec_fields(b, XR_DIV, &r, fld_div);
 		for (i = 0; i < 2; i++)
 			rec_fields(b, XR_DCD + ((unsigned)i << 24), comp->div->card[i], fld_sdc);
 	}
 	if (comp->zc->on) {
 		ZCtrl zc = *comp->zc;
-		zc.spiEnd -= comp_ns(comp);
+		zc.spiEnd -= ext_ns(comp);
 		rec_fields(b, XR_ZC, &zc, fld_zc);
 	}
 	if (comp->gs && comp->gs->enable)
@@ -1065,31 +1078,37 @@ static unsigned sum_vid_still(void) {
 	return mask;
 }
 
-// Fields of the records a netplay checksum leaves out, each with why; with a mask, only
-// those bits of the field's first word
+// rd, wr of a drive's second word: the drive's light, which the window puts out at its
+// own pace
+static unsigned sum_flp_light(void) {
+	static unsigned mask = 0;
+	if (!mask) {
+		Floppy f;
+		memset(&f, 0, sizeof(f));
+		f.rd = 1;
+		f.wr = 1;
+		memcpy(&mask, (const unsigned char*)&f + 8, 4);		// "bits2"
+	}
+	return mask;
+}
+
+// Fields of the records a netplay checksum leaves out, each with why: with a mask, only
+// those bits of the field's first word; else len bytes from off
 static const struct {
 	unsigned id;
 	const char* key;
 	unsigned (*mask)(void);
+	size_t off, len;
 } sum_skip[] = {
-	{XR_VID, "bits1", sum_vid_still},	// still, stillOk, stillBreak: the picture's
-	{0, NULL, NULL}
+	{XR_VID, "bits1", sum_vid_still, 0, 0},		// still, stillOk, stillBreak: the picture's
+	{XR_FLP + (0u << 24), "bits2", sum_flp_light, 0, 0},
+	{XR_FLP + (1u << 24), "bits2", sum_flp_light, 0, 0},
+	{XR_FLP + (2u << 24), "bits2", sum_flp_light, 0, 0},
+	{XR_FLP + (3u << 24), "bits2", sum_flp_light, 0, 0},
+	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
+	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
+	{0, NULL, NULL, 0, 0}
 };
-
-// the field as it goes into the sum: NULL if left out, else its bytes (in *tmp if masked)
-static const unsigned char* sum_field(unsigned id, const unsigned char* key, size_t k, const unsigned char* val, size_t len, unsigned char* tmp) {
-	for (int i = 0; sum_skip[i].key; i++) {
-		if ((sum_skip[i].id != id) || (strlen(sum_skip[i].key) != k) || memcmp(sum_skip[i].key, key, k)) continue;
-		if (!sum_skip[i].mask) return NULL;
-		if (len < 4) return val;
-		unsigned w;
-		memcpy(&w, val, 4);
-		w &= ~sum_skip[i].mask();
-		memcpy(tmp, &w, 4);
-		return tmp;
-	}
-	return val;
-}
 
 static unsigned long long sum_mix(unsigned long long h, const unsigned char* p, size_t n) {
 	while (n >= 8) {
@@ -1103,6 +1122,25 @@ static unsigned long long sum_mix(unsigned long long h, const unsigned char* p, 
 	while (n-- > 0)
 		h = (h ^ *p++) * 0x100000001b3ULL;
 	return h;
+}
+
+// a field into the sum, but what sum_skip leaves out of it
+static unsigned long long sum_field(unsigned long long h, unsigned id, const unsigned char* key, size_t k, const unsigned char* val, size_t len) {
+	for (int i = 0; sum_skip[i].key; i++) {
+		if ((sum_skip[i].id != id) || (strlen(sum_skip[i].key) != k) || memcmp(sum_skip[i].key, key, k)) continue;
+		if (sum_skip[i].mask) {
+			if (len < 4) break;
+			unsigned w;
+			memcpy(&w, val, 4);
+			w &= ~sum_skip[i].mask();
+			h = sum_mix(h, (const unsigned char*)&w, 4);
+			return sum_mix(h, val + 4, len - 4);
+		}
+		if (sum_skip[i].off + sum_skip[i].len > len) break;
+		h = sum_mix(h, val, sum_skip[i].off);
+		return sum_mix(h, val + sum_skip[i].off + sum_skip[i].len, len - sum_skip[i].off - sum_skip[i].len);
+	}
+	return sum_mix(h, val, len);
 }
 
 // The records as a file would have them, field by field into the hash: the YM2203's
@@ -1146,13 +1184,8 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 			size_t k = p[q];
 			size_t len = rd_word(p + q + 1 + k);
 			const unsigned char* val = p + q + 1 + k + 2;
-			unsigned char tmp[4];
-			const unsigned char* v = sum_field(id, p + q + 1, k, val, len, tmp);
-			if (v) {
-				h = sum_mix(h, p + q, 1 + k + 2);
-				h = sum_mix(h, v, (v == tmp) ? 4 : len);
-				if (v == tmp) h = sum_mix(h, val + 4, len - 4);
-			}
+			h = sum_mix(h, p + q, 1 + k + 2);
+			h = sum_field(h, id, p + q + 1, k, val, len);
 			q += 1 + k + 2 + len;
 		}
 	}
@@ -1345,6 +1378,8 @@ static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	vid->fntbyte = tmp_.fntbyte;
 	vid->snowLow = tmp_.snowLow;
 	vid->snowBank = tmp_.snowBank;
+	vid->rbInkL = tmp_.rbInkL;
+	vid->rbPapL = tmp_.rbPapL;
 	vid_set_int_pos(vid, tmp_.intp.x, tmp_.intp.y);
 	vid->intsize = tmp_.intsize;
 	vid->scrsize = tmp_.scrsize;
@@ -1420,6 +1455,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->mfm = t->mfm;
 	fdc->crchi = t->crchi;
 	fdc->slow = t->slow;
+	fdc->ram = t->ram;
 	fdc->intr = t->intr;
 	fdc->trk = t->trk;
 	fdc->sec = t->sec;
@@ -1606,7 +1642,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				}
 				break;
 			// after NEXT: a change of its video timing sets the clock's rate anew
-			case XR_NCLK: if (ext_is_next(comp)) fld_get(comp, fld_nclk, p, n); break;
+			case XR_NCLK: fld_get(comp, fld_nclk, p, n); break;
 			case XR_RTC: if (ext_is_next(comp)) fld_get(comp->rtc, fld_rtc, p, n); break;
 			case XR_SDCD:
 				if (ext_is_next(comp)) ext_card_load(p, n);
@@ -1618,15 +1654,14 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			case XR_ZIFI:
 				zifi = ext_zifi(comp, p, n);
 				break;
-			case XR_VCLK:
-				if (ext_is_next(comp)) {
-					Video* vid = comp->vid;
-					// whole dots to a tick at this machine's rate (comp_update_timings)
-					int whole = (comp->nsPerTickFixed > 0) && !(comp->nsPerTickFixed % vid->nsPerDotFixed);
-					fld_get(vid, fld_vclk, p, n);
-					if (!whole) vid->tickWhole = 0;	// the file's only where it holds here too
-				}
+			case XR_VCLK: {
+				Video* vid = comp->vid;
+				// whole dots to a tick at this machine's rate (comp_update_timings)
+				int whole = (comp->nsPerTickFixed > 0) && !(comp->nsPerTickFixed % vid->nsPerDotFixed);
+				fld_get(vid, fld_vclk, p, n);
+				if (!whole) vid->tickWhole = 0;	// the file's only where it holds here too
 				break;
+			}
 			case XR_TS:
 				if (n > 0) {
 					EXT_TAKE(TSound, comp->ts, fld_ts, p, n - 1)
@@ -1759,7 +1794,7 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 		if ((id == XR_TAPE) && tape_too && comp->tape->blkCount) {
 			Tape* tape = comp->tape;
 			EXT_TAKE(Tape, tape, fld_tape, p, n)
-			if (tmp_.block >= tape->blkCount) continue;
+			if (tmp_.block > tape->blkCount) continue;	// == : run out, as tapNextBlock leaves it
 			tape->on = tmp_.on;
 			tape->rec = tmp_.rec;
 			tape->isData = tmp_.isData;
@@ -1896,7 +1931,7 @@ static void ext_gs_save(szxBuf* b, Computer* comp) {
 	int i;
 	rec_fields(b, XR_GS, gs, fld_gs);
 	rec_fields(b, XR_GSCPU, gs->cpu, fld_cpu);
-	// a sum has the GS's ram from np_checksum, all of it and with nothing to pack
+	// a sum has the GS's RAM from np_checksum, all of it and with nothing to pack
 	for (i = SZG_PAGES; !ext_for_sum && ((i + 1) * MEM_32K <= gs->mem->ramSize); i++) {
 		rec_begin(b, XR_GSRAM, &mark);
 		sb_byte(b, i);
