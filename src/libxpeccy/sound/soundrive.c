@@ -43,10 +43,11 @@ int sdrvWrite(SDrive* sdrv, int adr, int data) {
 	return 1;
 }
 
-// Two channels a side, a full pair as loud as a full AY side (XMAXVOL). The ZX Evolution
-// says so (rev C schematic, the AY amplifier: "Vp-p 1.4 V for the AY, 1.4 V for the
-// beeper", and the Covox shares the beeper's PWM pin, sound.v); no other board's level is
-// known, so every one gets it. A Covox writes all four, a Soundrive channel is half a side.
+// Two channels a side, a full pair as loud as a full AY side (XMAXVOL): the ZX Evolution's
+// ratio. Its Covox shares the beeper's output (sound.v), which the board makes as loud as
+// the AY (rev C schematic: "Vp-p 1.4 V for the AY, 1.4 V for the beeper"); the beeper here
+// is kept at half that (BEEP_MAX). No other board's level is known, so every one gets this.
+// A Covox writes all four channels, a Soundrive channel is half a side.
 #define SDRV_PAIR_MAX	(2 * 0xff)
 
 sndPair sdrvVolume(SDrive* sdrv) {
