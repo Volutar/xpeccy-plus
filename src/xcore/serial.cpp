@@ -20,6 +20,7 @@
 #include "esp.h"
 #include "pacing.h"
 #include "xcore.h"
+#include "npsync.h"
 #include "../libxpeccy/spectrum.h"
 #include "../libxpeccy/hardware/hardware.h"
 #include "../libxpeccy/xlog.h"
@@ -428,6 +429,17 @@ void serial_frame(Computer* comp) {
 		hooked = true;
 	}
 	bool next = comp && comp->hw && (comp->hw->id == HW_ZXNEXT);
+	// In a netplay session the lines go nowhere, on every side alike: the ESP's network
+	// and a port's device are this host's, and a frame run again would not hear them again
+	if (np_active()) {
+		if (serEsp) {
+			esp_detach(comp);
+			serEsp = SER_ESP_NONE;
+		}
+		for (int i = 0; i < 2; i++) ser_drop(next ? comp : NULL, i, "a netplay session");
+		esp_forget_snapshot();
+		return;
+	}
 	if (hw_zifi_on(comp)) {
 		ser_esp_on(comp, SER_ESP_ZIFI, "esp01-zifi.conf");
 	} else if (!next && serEsp) {

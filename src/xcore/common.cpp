@@ -182,11 +182,14 @@ void x_user_reset(Computer* comp, int res) {
 	compUserReset(comp, res);
 }
 
+static void x_state_forget();
+
 // A reset key of the Next's own keyboard (F1, F4, F9 with a digit) is the user resetting
-// too: the machine has reset itself, what the app kept for it goes as above
+// too: the machine has reset itself, what the app kept for it goes as above. In a netplay
+// session it is no session event: the machine did it, from its keys, on every side
 static void x_board_reset(Computer*) {
 	xUserResets.fetch_add(1);
-	x_state_replaced();
+	x_state_forget();
 }
 
 static struct boardHooks {
@@ -201,6 +204,11 @@ std::function<void(bool replaced)> x_view_end;
 // were on are gone with the memory they were in. autostart_arm()
 // resets through x_user_reset() too, before it arms, so it does not cancel itself.
 void x_state_replaced() {
+	np_event(NPV_STATE);
+	x_state_forget();
+}
+
+static void x_state_forget() {
 	x_input_bump();
 	snd_drop();		// the old machine's sound
 	autostart_cancel();
@@ -217,6 +225,7 @@ void x_state_replaced() {
 // in the memory they are in. Run-ahead's frames were made with the old medium, and
 // autostart would go on typing at the old one's loader.
 void x_media_replaced() {
+	np_event(NPV_MEDIA);
 	x_input_bump();
 	autostart_cancel();
 	fastload_forget();
@@ -644,8 +653,10 @@ double xspeed_mult(int pos) {
 
 void xspeed_set(int pos) {
 	pos = toLimits(pos, 0, xspeed_max());
-	if (conf.zx)
+	if (conf.zx) {
+		np_event(NPV_SPEED);
 		compSetTurbo(conf.zx, xspeed_mult(pos));
+	}
 }
 
 static void xtime_set(int mode, double speed) {
@@ -657,6 +668,7 @@ static void xtime_set(int mode, double speed) {
 // Slow motion and fast forward are emulated time run slower or faster than the
 // host's. The overclock is kept through them.
 void xspeed_toggle(int mode) {
+	if (np_active() && (conf.emu.tmode != mode)) return;	// a session runs every side at one pace
 	if (conf.emu.tmode == mode)
 		xtime_set(XTM_NONE, 1.0);
 	else

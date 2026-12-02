@@ -49,6 +49,7 @@
 #include "../libxpeccy/cpu/Z80/z80.h"
 #include "../libxpeccy/hardware/hardware.h"
 #include "../libxpeccy/xstate.h"
+#include "npsync.h"
 
 // Frames run flat out with the tape armed - flash loading has handed over the
 // rom's blocks and the loader they started has not asked for the rest yet.
@@ -568,7 +569,7 @@ static void fl_frame(Computer* comp) {
 	fl_reads = 0;
 	// Insert pressed by hand is the user's own fast mode, and autostart runs one
 	// of its own until the load begins
-	int may = conf.tape.fast && !fl_hold && !tap->rec && !comp->flgDBG
+	int may = conf.tape.fast && !fl_hold && !tap->rec && !comp->flgDBG && !np_active()
 		&& !autostart_busy() && !rewind_active() && (fl_held || !conf.emu.fast);
 	if (!tap->armed)
 		fl_armed = 0;

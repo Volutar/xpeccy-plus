@@ -23,6 +23,7 @@
 #include "vfat_scan.h"
 #include "vscalers.h"
 #include "sysnext.h"
+#include "npsync.h"
 
 #include <fstream>
 #include <algorithm>
@@ -366,6 +367,7 @@ int xm_turbo_index(Computer* comp) {
 
 // put the board on one of them; a reset brings hwMul back from turboStep
 void xm_turbo_step(Computer* comp, int idx) {
+	np_event(NPV_SPEED);
 	comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
 	compSetHwTurbo(comp, comp->turboStep);
 }
