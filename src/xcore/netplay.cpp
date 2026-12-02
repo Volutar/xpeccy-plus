@@ -119,7 +119,6 @@ struct npPeer {
 	bool up = false;
 	int path = NP_PATH_NONE;
 	int bad = 0;			// sealed packets that did not open
-	npKey psk;			// the password's key when the link was made
 	int pingShown = -1;
 	int64_t created = 0;
 	int64_t connectedAt = 0;
@@ -469,10 +468,9 @@ npPeer* make_peer(int id, const std::string& name) {
 	p->name = name;
 	p->created = now_us();
 	p->gatherAt = p->created;
-	// a later re-announce gives the session another id, and so another key: this link keeps its own
-	p->psk = s.psk;
-	// no random key pair: no link (a zero secret is a key everyone knows)
-	if (!p->crypt.start(s.role == NP_ROLE_HOST)) {
+	// the password's point is fixed here: a later re-announce (another id, another key)
+	// leaves this link as it is. No random key pair: no link (a zero secret is known to all)
+	if (!p->crypt.start(s.role == NP_ROLE_HOST, s.psk.data())) {
 		xlog(XLG_NET, XLL_ERROR, "netplay: no random numbers for a key pair");
 		return nullptr;
 	}
@@ -652,7 +650,7 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 		const int id = p->id;
 		if (pkt[0] == NP_PKT_HELLO) {
 			const bool before = p->crypt.ready();
-			if (!p->crypt.agree(pkt.data(), pkt.size(), p->psk.data())) return;
+			if (!p->crypt.agree(pkt.data(), pkt.size())) return;
 			if (!before) {
 				// ours again, in case the first was lost, and the first sealed packet
 				uint8_t h[NP_HELLO_SIZE];

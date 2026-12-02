@@ -18,7 +18,7 @@
 #include <errno.h>
 #endif
 
-#define NP_CRYPT_VERSION 1
+#define NP_CRYPT_VERSION 2
 
 bool np_random(void* buf, size_t size) {
 #ifdef _WIN32
@@ -82,11 +82,23 @@ void npCrypt::wipe() {
 	rxTop = 0;
 }
 
-bool npCrypt::start(bool host) {
+bool npCrypt::start(bool host, const uint8_t psk[32], const uint8_t* fixedSecret) {
 	wipe();
 	isHost = host;
-	if (!np_random(secret, sizeof(secret))) return false;
-	crypto_x25519_public_key(pub, secret);
+	if (fixedSecret) {
+		memcpy(secret, fixedSecret, sizeof(secret));
+	} else if (!np_random(secret, sizeof(secret))) {
+		return false;
+	}
+	// CPace: the base point is the password's own, mapped onto the curve; the public half
+	// is the secret times it, so only a side with the same password shares a secret
+	uint8_t hidden[32];
+	crypto_blake2b_keyed(hidden, sizeof(hidden), psk, 32, (const uint8_t*)"xpn2-cpace", 10);
+	uint8_t gen[32];
+	crypto_elligator_map(gen, hidden);
+	crypto_x25519(pub, secret, gen);
+	crypto_wipe(hidden, sizeof(hidden));
+	crypto_wipe(gen, sizeof(gen));
 	return true;
 }
 
@@ -97,7 +109,7 @@ void npCrypt::hello(uint8_t* out) const {
 	memcpy(out + 3, pub, 32);
 }
 
-bool npCrypt::agree(const uint8_t* pkt, size_t size, const uint8_t psk[32]) {
+bool npCrypt::agree(const uint8_t* pkt, size_t size) {
 	if ((size != NP_HELLO_SIZE) || (pkt[0] != NP_PKT_HELLO) || (pkt[1] != NP_CRYPT_VERSION)) return false;
 	if ((pkt[2] != 0) == isHost) return false;	// both ends think they are the host
 	if (keyed) return memcmp(peer, pkt + 3, 32) == 0;	// the same hello again
@@ -110,14 +122,14 @@ bool npCrypt::agree(const uint8_t* pkt, size_t size, const uint8_t psk[32]) {
 		memset(peer, 0, sizeof(peer));
 		return false;			// a low-order point: no secret
 	}
-	// "xpn1" | shared | host's key | guest's key
+	// "xpn2" | shared | host's key | guest's key; the password is in the shared secret already
 	uint8_t msg[4 + 32 * 3];
-	memcpy(msg, "xpn1", 4);
+	memcpy(msg, "xpn2", 4);
 	memcpy(msg + 4, shared, 32);
 	memcpy(msg + 36, isHost ? pub : peer, 32);
 	memcpy(msg + 68, isHost ? peer : pub, 32);
 	uint8_t keys[64];
-	crypto_blake2b_keyed(keys, 64, psk, 32, msg, sizeof(msg));
+	crypto_blake2b(keys, 64, msg, sizeof(msg));
 	// the first half seals what the host sends
 	memcpy(isHost ? txKey : rxKey, keys, 32);
 	memcpy(isHost ? rxKey : txKey, keys + 32, 32);

@@ -79,26 +79,27 @@ static void check(bool ok, const char* what) {
 
 static void test_crypt() {
 	say("crypt");
+	uint8_t psk[32], wrong[32], none[32];
+	const int64_t t0 = ms_now();
+	np_password_key("secret", "abcdefghij", psk);
+	say("  the password's key: %lld ms", (long long)(ms_now() - t0));
+	np_password_key("Secret", "abcdefghij", wrong);
+	np_password_key("", "abcdefghij", none);
+	check(memcmp(psk, wrong, 32) != 0, "the password's key depends on the password");
 	npCrypt h, g, h2, g2;
-	h.start(true);
-	g.start(false);
-	h2.start(true);
-	g2.start(false);
+	h.start(true, psk);
+	g.start(false, psk);
+	h2.start(true, psk);
+	g2.start(false, wrong);
 	uint8_t hh[NP_HELLO_SIZE], gh[NP_HELLO_SIZE], h2h[NP_HELLO_SIZE], g2h[NP_HELLO_SIZE];
 	h.hello(hh);
 	g.hello(gh);
 	h2.hello(h2h);
 	g2.hello(g2h);
-	uint8_t psk[32], wrong[32];
-	const int64_t t0 = ms_now();
-	np_password_key("secret", "abcdefghij", psk);
-	say("  the password's key: %lld ms", (long long)(ms_now() - t0));
-	np_password_key("Secret", "abcdefghij", wrong);
-	check(memcmp(psk, wrong, 32) != 0, "the password's key depends on the password");
-	check(!h.agree(hh, sizeof(hh), psk), "a host's hello refused by a host");
-	check(h.agree(gh, sizeof(gh), psk) && g.agree(hh, sizeof(hh), psk), "hellos swapped");
-	// the same two keys pairs, the guest with another password
-	check(h2.agree(g2h, sizeof(g2h), psk) && g2.agree(h2h, sizeof(h2h), wrong), "hellos swapped, the passwords differ");
+	check(!h.agree(hh, sizeof(hh)), "a host's hello refused by a host");
+	check(h.agree(gh, sizeof(gh)) && g.agree(hh, sizeof(hh)), "hellos swapped");
+	// the guest with another password: the hellos still swap, nothing opens
+	check(h2.agree(g2h, sizeof(g2h)) && g2.agree(h2h, sizeof(h2h)), "hellos swapped, the passwords differ");
 	const char* text = "the quick brown fox";
 	uint8_t pkt[64], plain[64];
 	size_t n = h.seal((const uint8_t*)text, strlen(text), pkt);
@@ -106,11 +107,60 @@ static void test_crypt() {
 	check(g.open(pkt, n, plain) == -2, "the same packet again: a replay");
 	n = h2.seal((const uint8_t*)text, strlen(text), pkt);
 	check(g2.open(pkt, n, plain) == -1, "another password: it does not open");
+	n = g2.seal((const uint8_t*)text, strlen(text), pkt);
+	check(h2.open(pkt, n, plain) == -1, "nor the other way");
 	n = g.seal((const uint8_t*)text, strlen(text), pkt);
 	check(h.open(pkt, n, plain) == (int)strlen(text), "guest to host opens");
 	n = g.seal((const uint8_t*)text, strlen(text), pkt);
 	pkt[30] ^= 0x40;
 	check(h.open(pkt, n, plain) == -1, "a changed byte: dropped");
+	// no password: zeros, both sides alike
+	npCrypt hn, gn;
+	hn.start(true, none);
+	gn.start(false, none);
+	uint8_t hnh[NP_HELLO_SIZE], gnh[NP_HELLO_SIZE];
+	hn.hello(hnh);
+	gn.hello(gnh);
+	hn.agree(gnh, sizeof(gnh));
+	gn.agree(hnh, sizeof(hnh));
+	n = hn.seal((const uint8_t*)text, strlen(text), pkt);
+	check(gn.open(pkt, n, plain) == (int)strlen(text), "no password on either side: opens");
+	// offline guessing: an attacker sends one hello made with a guess and gets the host's
+	// sealed packet back. Keeping its secret, it can redo its side for any other password -
+	// the right one too - and none of those keys opens the packet: the host's key follows
+	// the hello it got, so each guess takes a hello, a connection, of its own
+	uint8_t attacker[32];
+	for (int i = 0; i < 32; i++) attacker[i] = (uint8_t)(i * 7 + 1);
+	npCrypt victim, guess;
+	victim.start(true, psk);
+	guess.start(false, wrong, attacker);
+	uint8_t vh[NP_HELLO_SIZE], ah[NP_HELLO_SIZE];
+	victim.hello(vh);
+	guess.hello(ah);
+	victim.agree(ah, sizeof(ah));
+	uint8_t caught[64];
+	const size_t cn = victim.seal((const uint8_t*)text, strlen(text), caught);
+	const char* tries[] = {"Secret", "secret", "password", ""};
+	bool any = false;
+	for (const char* t : tries) {
+		uint8_t k[32];
+		np_password_key(t, "abcdefghij", k);
+		npCrypt again;
+		again.start(false, k, attacker);
+		again.agree(vh, sizeof(vh));
+		any |= (again.open(caught, cn, plain) >= 0);
+	}
+	check(!any, "a caught exchange opens for no password tried offline, the right one included");
+	// the same attacker whose hello carried the right guess does get in: one guess, online
+	npCrypt victim2, right;
+	victim2.start(true, psk);
+	right.start(false, psk, attacker);
+	victim2.hello(vh);
+	right.hello(ah);
+	victim2.agree(ah, sizeof(ah));
+	right.agree(vh, sizeof(vh));
+	const size_t rn = victim2.seal((const uint8_t*)text, strlen(text), caught);
+	check(right.open(caught, rn, plain) == (int)strlen(text), "a hello with the right guess opens: the test above is no accident");
 	// out of order within the window, and far behind it
 	std::vector<std::vector<uint8_t>> many;
 	for (int i = 0; i < 1100; i++) {

@@ -87,3 +87,13 @@ agree on over the path itself; with a session password, that agreement also prov
 the password, which the server never receives - so a server cannot sit in the middle of a
 session with a password. Without one it could in principle; the host still accepts every guest
 by name.
+
+The agreement is CPace on X25519 (`src/xcore/netplay_crypt.cpp`). The password's key is
+Argon2id of the password salted with `"xpeccy+netplay:" + session id` (32 zero bytes with no
+password); BLAKE2b keyed with it over `"xpn2-cpace"`, mapped onto the curve by Elligator 2, is
+the point each side multiplies its random secret with. The products go in the clear in the
+hellos (`[1][version 2][role][32 bytes]`); the two keys, one per direction, are BLAKE2b of
+`"xpn2"`, the shared secret, the host's hello key and the guest's. A side with another password
+ends up with another secret, so its packets never open; and as a hello fixes the one password
+it can be right for, neither the server nor a guest let in learns anything to test other
+passwords against offline - each guess takes a connection of its own.

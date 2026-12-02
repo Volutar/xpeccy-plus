@@ -1,12 +1,16 @@
 #pragma once
 
-// Netplay's sealed packets. Each side of a link makes an X25519 key pair of its
-// own; the two swap the public halves in the clear (a hello), and each derives
-// one key per direction from the shared secret, both public keys and a key from
-// the session's password (Argon2; none: zeros). A packet is then a kind byte, an
-// 8-byte counter in the clear, a 16-byte tag and the XChaCha20-Poly1305 of the
-// rest; a counter seen before, or more than 1024 behind the newest, is dropped.
-// A wrong password shows as packets that never open.
+// Netplay's sealed packets. The key exchange is CPace on X25519: the session's
+// password key (Argon2, salted by the session id; none: zeros) is hashed and
+// mapped onto the curve (Elligator 2), and that point, not the usual base point,
+// is what each side multiplies its random secret with. The two swap the results
+// in the clear (a hello); each derives one key per direction from the shared
+// secret and both hellos. Sides with different passwords get different secrets,
+// and a hello fixes the one password it can be right for: whoever sees or takes
+// part in an exchange learns nothing to test other passwords against offline.
+// A packet is then a kind byte, an 8-byte counter in the clear, a 16-byte tag and
+// the XChaCha20-Poly1305 of the rest; a counter seen before, or more than 1024
+// behind the newest, is dropped. A wrong password shows as packets that never open.
 
 #include <cstddef>
 #include <cstdint>
@@ -31,13 +35,14 @@ class npCrypt {
 	public:
 		npCrypt();
 		~npCrypt();
-		// a new key pair; host: which end of the link this is
-		bool start(bool host);
+		// a new key pair on the password's point; host: which end of the link this is;
+		// fixedSecret: this secret, not a random one (tests). false: no random numbers
+		bool start(bool host, const uint8_t psk[32], const uint8_t* fixedSecret = nullptr);
 		// the hello to send: NP_HELLO_SIZE bytes
 		void hello(uint8_t* out) const;
 		// the other side's hello: the keys are agreed. false if it is not one, or
 		// carries a key that gives no secret
-		bool agree(const uint8_t* pkt, size_t size, const uint8_t psk[32]);
+		bool agree(const uint8_t* pkt, size_t size);
 		bool ready() const {return keyed;}
 		// out takes size + NP_SEAL_OVERHEAD bytes; returns that
 		size_t seal(const uint8_t* plain, size_t size, uint8_t* out);
