@@ -121,6 +121,7 @@ private, as when you stream your screen, host with **Relay only**.
 
 Without a password, a server could in principle place itself between the two sides. With
 a password it cannot: the keys depend on the password, which the server never receives.
+Nor can it, or a guest let in, try passwords on its own: each guess takes a new connection.
 
 ## The server
 
