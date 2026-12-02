@@ -189,6 +189,17 @@ def test_busy():
     check(bare == [201] * 8 and codes[:8] == [201] * 8, "joins with no description do not count")
     check(codes[8] == 429, "the ninth waiting guest is turned away")
     leave(s)
+    # joins taken while there was room, described once it is gone
+    s = host()
+    late = [call("POST", "/v1/sessions/%s/join" % s["id"], {"name": "Late"}, ip=fresh_ip())[1] for _ in range(2)]
+    codes = [guest(s["id"])[0] for _ in range(7)]
+    st1, r1 = call("POST", "/v1/joins/" + late[0]["join"], {"desc": "v=0 late"}, token=late[0]["token"])
+    st2, r2 = call("POST", "/v1/joins/" + late[1]["join"], {"desc": "v=0 late"}, token=late[1]["token"])
+    check(codes == [201] * 7 and st1 == 200 and st2 == 429 and r2.get("error") == "busy",
+          "the cap holds when the description comes")
+    st, r = call("GET", "/v1/joins/" + late[1]["join"], token=late[1]["token"])
+    check(r == {"state": "refused", "reason": "busy"}, "and that request is refused, busy")
+    leave(s)
 
 
 def test_timeouts():
@@ -199,7 +210,9 @@ def test_timeouts():
     time.sleep(2.2)
     call("GET", "/v1/sessions", ip=fresh_ip())		# the sweep runs on a request
     st, r = call("GET", "/v1/joins/" + bare["join"], token=bare["token"])
-    check(r == {"state": "refused", "reason": "timeout"}, "a join with no description goes first")
+    check(r == {"state": "refused", "reason": "late"}, "a join with no description goes first, late")
+    st, r = call("POST", "/v1/joins/" + bare["join"], {"desc": "v=0 too late"}, token=bare["token"])
+    check(st == 409 and r.get("error") == "late", "its description is refused as late")
     time.sleep(1.8)
     call("GET", "/v1/sessions", ip=fresh_ip())
     st, r = call("GET", "/v1/joins/" + g["join"], token=g["token"])

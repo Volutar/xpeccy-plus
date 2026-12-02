@@ -39,16 +39,20 @@ that need a token send it as `Authorization: Bearer <token>`.
   60 seconds is dropped.
 - **Joining takes two calls,** since the guest needs the `ice` list the join hands out to make
   its description: the join, then the description. A guest's request stands for 120 seconds
-  from the join; unanswered, it is refused with `timeout`, as is one with no description
-  after 30 seconds. An answer to a request already settled gets 409 `done`.
+  from the join; unanswered, it is refused with `timeout`. One with no description after 30
+  seconds is refused with `late` (a description after that gets 409 `late`). The cap of
+  guests waiting holds when the description comes: past it, 429 `busy`, and the request is
+  refused with `busy`. An answer to a request already settled gets 409 `done`.
 - **Relay credentials** handed out with a join end (are revoked) when the request does
-  unaccepted; the session's own and its accepted guests' end with the session, also when the
-  server drops a silent host. Only Cloudflare's can be revoked; coturn's live out their `ttl`.
+  unaccepted; the session's own and its accepted guests' end with the session. A silent host
+  dropped by the server keeps them if it had let guests in (it may still be linked to them
+  through the relay): they run out at their `ttl`. Only Cloudflare's can be revoked; coturn's
+  live out their `ttl`.
 - **`desc`** is opaque to the server, up to 8,192 characters: the ICE description the agent
   made (libjuice's SDP text) and what Xpeccy+ adds to it. The host's reaches the guest
   only after the host accepts it, so a guest learns the host's addresses only then.
 - **Refusal reasons:** the host's own word (up to 24 characters; Xpeccy+ sends `refused`,
-  `full`), `timeout`, `gone`, `cancelled`.
+  `full`, `no relay`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
 - **Strings** lose control characters and are cut: `name` 40, `host` and guest `name` 24,
   `machine` 32, `app` 40.
 

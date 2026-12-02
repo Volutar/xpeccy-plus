@@ -136,7 +136,7 @@ export class Lobby extends DurableObject {
 				if (bearer(request) !== s.token) return fail(401, "unauthorized");
 				s.seen = now();
 				if (parts.length === 3 && m === "PATCH") return await this.update(request, s);
-				if (parts.length === 3 && m === "DELETE") return this.remove(s);
+				if (parts.length === 3 && m === "DELETE") return this.remove(s, true);
 				if (parts.length === 4 && parts[3] === "wait" && m === "GET") return await this.wait(s, url);
 				if (parts.length === 4 && parts[3] === "answer" && m === "POST") return await this.answer(request, s);
 			}
@@ -217,18 +217,27 @@ export class Lobby extends DurableObject {
 		return reply(200, {});
 	}
 
-	// the host leaves, or is gone: every relay credential of the session ends
-	remove(s) {
+	// the host leaves (revoke: every relay credential of the session ends), or goes silent
+	// (dropped by sweep: revoke unless guests were let in - a host that lost the lobby may
+	// still be linked to them through the relay; those credentials run out at their ttl)
+	remove(s, revoke) {
 		this.sessions.delete(s.id);
 		if (s.waiter) s.waiter.done({ events: [] });
+		let accepted = false;
 		for (const j of this.joins.values()) {
 			if (j.sid !== s.id) continue;
+			accepted ||= (j.state === "accepted");
+			// a waiting guest's credentials end with the refusal
 			if (j.state === "waiting") this.decide(j, "refused", "", "gone");
-			this.revoke(j);
 			this.joins.delete(j.id);
 		}
-		this.revoke(s);
+		if (revoke || !accepted) this.revoke(s);
 		return reply(200, {});
+	}
+
+	// still in the lobby: a credential got for an owner removed meanwhile is revoked at once
+	live(owner) {
+		return this.sessions.get(owner.id) === owner || this.joins.get(owner.id) === owner;
 	}
 
 	// the relay credentials handed to a session or a join end now, not at their ttl
@@ -283,10 +292,7 @@ export class Lobby extends DurableObject {
 		if (s.players >= s.maxPlayers) return fail(403, "full", "The session is full");
 		if (!this.hit("join:" + ip, this.num("JOINS_PER_IP_HOUR"), 3600000))
 			return fail(429, "limit", "Too many requests from this address, try again later");
-		// the ones the host has heard of: a join with no description is dropped soon anyway
-		let pending = 0;
-		for (const j of this.joins.values()) if (j.sid === s.id && j.state === "waiting" && j.desc) pending++;
-		if (pending >= this.num("PENDING_JOINS")) return fail(429, "busy", "The host has too many guests waiting");
+		if (this.pending(s) >= this.num("PENDING_JOINS")) return fail(429, "busy", "The host has too many guests waiting");
 		const j = {
 			id: randomId(),
 			token: randomHex(16),
@@ -307,15 +313,29 @@ export class Lobby extends DurableObject {
 		return reply(201, { join: j.id, token: j.token, ice, poll: this.num("POLL_SECONDS") });
 	}
 
+	// guests the host has heard of (with a description) still waiting for its answer
+	pending(s) {
+		let n = 0;
+		for (const j of this.joins.values()) if (j.sid === s.id && j.state === "waiting" && j.desc) n++;
+		return n;
+	}
+
 	// the guest's description, made with the ICE list the join handed it: only now
 	// does the host hear of the guest
 	async describe(request, j) {
 		const body = await request.json();
 		if (typeof body.desc !== "string" || !body.desc || body.desc.length > 8192)
 			return fail(400, "bad-request", "No description");
+		if (j.state === "refused" && j.reason === "late") return fail(409, "late", "The request ran out of time");
 		if (j.desc || j.state !== "waiting") return fail(409, "done", "The description was sent already");
 		const s = this.sessions.get(j.sid);
 		if (!s) return fail(404, "gone", "The session is gone");
+		// the cap holds here, where the host hears of the guest: joins taken while it had room
+		// may all come to describe
+		if (this.pending(s) >= this.num("PENDING_JOINS")) {
+			this.decide(j, "refused", "", "busy");
+			return fail(429, "busy", "The host has too many guests waiting");
+		}
 		j.desc = body.desc;
 		this.push(s, { type: "join", join: j.id, name: j.name, app: j.app, desc: j.desc });
 		return reply(200, {});
@@ -381,12 +401,12 @@ export class Lobby extends DurableObject {
 		this.lastSweep = t;
 		const idle = this.num("SESSION_IDLE_SECONDS") * 1000;
 		for (const s of this.sessions.values())
-			if (!s.waiter && t - s.seen > idle) this.remove(s);
+			if (!s.waiter && t - s.seen > idle) this.remove(s, false);
 		const timeout = this.num("JOIN_TIMEOUT_SECONDS") * 1000;
 		const describe = this.num("DESCRIBE_SECONDS") * 1000;
 		for (const j of this.joins.values()) {
 			if (j.state === "waiting" && !j.desc && t - j.created > describe) {
-				this.decide(j, "refused", "", "timeout");
+				this.decide(j, "refused", "", "late");
 			} else if (j.state === "waiting" && t - j.created > timeout) {
 				const s = this.sessions.get(j.sid);
 				this.decide(j, "refused", "", "timeout");
@@ -448,6 +468,8 @@ export class Lobby extends DurableObject {
 				out.turn = got.turn;
 				for (const u of got.stun) if (!out.stun.includes(u)) out.stun.push(u);
 				if (got.username) owner.turnUsers.push(got.username);
+				// removed while the credential was on its way: nothing would end it
+				if (!this.live(owner)) this.revoke(owner);
 			} else if (mode === "coturn") {
 				out.turn = [await this.coturnIssue(ttl, owner.id)];
 			} else if (mode === "static") {
