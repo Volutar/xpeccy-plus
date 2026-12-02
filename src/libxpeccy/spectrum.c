@@ -1307,13 +1307,89 @@ void comp_power_on(Computer* comp) {
 		comp->hw->power(comp);
 }
 
+// Switch-ons in this process, or in the session: each comes up somewhere else
+static unsigned int power_calls = 0;
+
 // The ULA comes up at any point of its frame (Time to First INT on a real 48K);
 // a reset leaves it where it is.
 void comp_power_phase(Computer* comp) {
-	static unsigned int calls = 0;
 	int flen = comp_frame_ok(comp);
 	if (!flen) return;
-	comp_set_frame_tick(comp, (int)((((xhost_seed() + calls++) * 2654435761u) >> 8) % (unsigned int)flen));
+	comp_set_frame_tick(comp, (int)((((xhost_seed() + power_calls++) * 2654435761u) >> 8) % (unsigned int)flen));
+}
+
+// A netplay session's clock and seed. Every side must read the same time at the same
+// T, whatever its own clock and time zone: the host's wall time at the start, kept as
+// seconds that gmtime() shows as that local time, and the machine's own time since.
+static Computer* sess_comp = NULL;
+static long long sess_secs = 0;		// at sess_ns of sess_comp
+static long long sess_ns = 0;
+static unsigned int sess_seed = 0;
+static long long sess_last = 0;		// the time last read: where another machine goes on from
+
+// days from 1970-01-01 of a civil date (H. Hinnant's algorithm, as ds1307.c has it)
+static long long sess_days(long long y, int m, int d) {
+	long long era, yoe, doy, doe;
+	y -= (m <= 2);
+	era = ((y >= 0) ? y : (y - 399)) / 400;
+	yoe = y - era * 400;
+	doy = (153 * (m + ((m > 2) ? -3 : 9)) + 2) / 5 + d - 1;
+	doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	return era * 146097 + doe - 719468;
+}
+
+static long long sess_floor_div(long long a, long long b) {
+	return (a >= 0) ? (a / b) : -((-a + b - 1) / b);
+}
+
+long long xhost_local_secs(void) {
+	time_t t = xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL);
+	struct tm* tm = localtime(&t);
+	if (!tm) return 0;
+	return sess_days(tm->tm_year + 1900LL, tm->tm_mon + 1, tm->tm_mday) * 86400 + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec;
+}
+
+void xhost_session_start(Computer* comp, long long secs, unsigned int seed) {
+	sess_comp = comp;
+	sess_secs = secs;
+	sess_ns = comp_ns(comp);
+	sess_seed = seed ? seed : 1;
+	sess_last = secs;
+	power_calls = 0;
+}
+
+void xhost_session_end(void) {
+	sess_comp = NULL;
+}
+
+long long xhost_session_secs(void) {
+	if (!sess_comp) return 0;
+	sess_last = sess_secs + sess_floor_div(comp_ns(sess_comp) - sess_ns, 1000000000LL);
+	return sess_last;
+}
+
+// another machine in the session (built anew): the clock goes on from where it stood
+void xhost_session_machine(Computer* comp) {
+	if (!sess_comp || (comp == sess_comp)) return;
+	sess_secs = sess_last;
+	sess_comp = comp;
+	sess_ns = comp_ns(comp);
+}
+
+struct tm* xhost_tm(void) {
+	if (sess_comp) {
+		time_t t = (time_t)xhost_session_secs();
+		return gmtime(&t);
+	}
+	time_t t = xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL);
+	return localtime(&t);
+}
+
+// What varies from one switch-on to the next: the session's seed, the host clock, or
+// the clock --bench froze
+unsigned int xhost_seed(void) {
+	if (sess_comp) return sess_seed;
+	return (unsigned int)(xhost_time_fixed ? xhost_time_fixed : time(NULL));
 }
 
 // A divMMC takes the place of the disk systems: while it is on, the floppy and

@@ -43,8 +43,7 @@ static long long ds_secs(int y, int mo, int d, int h, int mi, int s) {
 }
 
 static long long ds_host(void) {
-	time_t t = xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL);
-	struct tm* tm = localtime(&t);
+	struct tm* tm = xhost_tm();
 	if (!tm) return 0;
 	return ds_secs(tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
 }

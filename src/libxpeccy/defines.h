@@ -143,3 +143,7 @@ typedef reg16(w,h,l) xreg16;
 // pattern) at this time_t, so two runs can be compared byte for byte.
 extern long long xhost_time_fixed;
 unsigned int xhost_seed(void);
+// The time the machine's clocks read (CMOS, DS1307, the ATM2's keyboard controller), as
+// localtime() gives it: a netplay session's (xhost_session_start), --bench's frozen
+// one, or the host's. Not thread safe, as localtime() is not.
+struct tm* xhost_tm(void);

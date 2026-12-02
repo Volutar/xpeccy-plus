@@ -53,6 +53,8 @@ void np_local_start(Computer* comp) {
 	np_in_reset();
 	emu_lock();
 	np_mach_clear(comp, &npM);
+	// the session's clock and seed: this host's, as the host of a session gives them
+	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
 	emu_unlock();
 	npOn.store(1);
 	xlog(XLG_INPUT, XLL_INFO, "netplay: a session of one, the input latched at the frame end");
@@ -63,6 +65,7 @@ void np_stop(Computer* comp) {
 	np_in_reset();
 	emu_lock();
 	np_mach_clear(comp, &npM);
+	xhost_session_end();
 	emu_unlock();
 }
 
@@ -172,6 +175,8 @@ static void np_take_local(npRec* out) {
 void np_frame_end(Computer* comp) {
 	if (!np_active()) return;
 	static npRec local = {NULL, 0, 0};
+	xhost_session_machine(comp);		// a machine built anew goes on with the session's clock
+	xhost_session_secs();
 	if (np_frame_source) np_frame_source(comp);
 	np_take_local(&local);
 	const unsigned char* rec[NP_SLOTS] = {NULL};

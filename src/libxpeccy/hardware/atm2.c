@@ -135,9 +135,7 @@ int atm2inFE(Computer* comp, int port) {
 	// int res = kbdRead(comp->keyb, port & 0xffff);
 	int res = 0xff;
 	int hi = (port >> 14) & 3;
-	time_t rtime;
-	time(&rtime);
-	struct tm* ctime = localtime(&rtime);
+	struct tm* ctime = xhost_tm();		// frozen under --bench as the other clocks are
 	if (comp->keyb->wcom) {
 		comp->keyb->com = (port >> 8) & 0x3f;
 		comp->keyb->wcom = 0;

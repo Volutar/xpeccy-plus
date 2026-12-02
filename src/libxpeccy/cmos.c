@@ -44,13 +44,7 @@ int toBCD(int val) {
 
 int rtc_read(CMOS* cms) {
 	int res = -1;
-	time_t rtime;
-	struct tm* ctime;
-	if (xhost_time_fixed)
-		rtime = (time_t)xhost_time_fixed;
-	else
-		time(&rtime);
-	ctime = localtime(&rtime);
+	struct tm* ctime = xhost_tm();
 	// register C b4 (UF) rises once a second and falls when C is read: a clock
 	// on screen is redrawn when it sees it
 	if (ctime->tm_sec != cms->sec) {
