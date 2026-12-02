@@ -132,6 +132,6 @@ other, so that they can find a direct path. If it has a relay, it also lends it 
 that find no direct path. Apart from the relay, the game's own traffic never goes through
 the server.
 
-The **Server** field in both windows sets which server to use, and Xpeccy+ keeps it for
-next time. Anyone can run a server of their own: its program and the instructions are in
+The **Server** field in both windows sets which server to use. It starts with the Xpeccy+
+server; another one typed there is kept for next time. Anyone can run a server of their own: its program and the instructions are in
 the `tools/netplay-server` folder of the Xpeccy+ sources.
