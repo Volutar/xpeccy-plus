@@ -5,21 +5,9 @@
 #include "xcore/netplay.h"
 #include "xgui/netplaywin.h"
 
+#include <QLabel>
 #include <QMessageBox>
-#include <QPainter>
 #include <QPushButton>
-
-// the light: a dot, gray while nothing is linked, green direct, amber through the relay
-static QPixmap net_dot(QColor col) {
-	QPixmap pix(16, 16);
-	pix.fill(Qt::transparent);
-	QPainter pnt(&pix);
-	pnt.setRenderHint(QPainter::Antialiasing);
-	pnt.setPen(col.darker(150));
-	pnt.setBrush(col);
-	pnt.drawEllipse(QRectF(3.5, 3.5, 9, 9));
-	return pix;
-}
 
 static QString net_path(const npPeerInfo& p) {
 	if (p.state != NP_PEER_UP) return "connecting";
@@ -42,11 +30,11 @@ void MainWin::initNetplay() {
 
 void MainWin::netUpdate() {
 	const npStatus st = np_status();
+	net_join_update(st);
 	// what happened, briefly, where the status bar has room for it
 	if (st.noteSeq != netNotes) {
-		const unsigned fresh = st.noteSeq - netNotes;
 		netNotes = st.noteSeq;
-		if (!st.notes.empty() && fresh) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
+		if (!st.notes.empty()) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
 	}
 	// the light
 	const bool on = (st.role != NP_ROLE_OFF);
@@ -69,8 +57,8 @@ void MainWin::netUpdate() {
 				text = (st.state == NP_UP && ping >= 0) ? QString("%0 ms").arg(ping) : QString("...");
 			}
 			sbNet->setText(text);
-			sbNetIcon->setPixmap(net_dot(!up ? QColor(160, 160, 160) : relay ? QColor(230, 170, 40) : QColor(60, 190, 60)));
-			sbNetBox->setToolTip(tip.join("\n"));
+			sbNetIcon->setPixmap(sbPix[!up ? SB_NET_IDLE : relay ? SB_NET_RELAY : SB_NET_DIRECT]);
+			sbNetBox->setToolTip(net_tip(tip));
 		}
 	}
 	// a host is asked about each guest knocking, once
@@ -79,10 +67,13 @@ void MainWin::netUpdate() {
 		const QString join = QString::fromStdString(q.join);
 		waiting.insert(join);
 		if (netAsks.contains(join)) continue;
+		// the name and the program are the guest's own words: plain text
 		QMessageBox* box = new QMessageBox(QMessageBox::Question, "Netplay",
 			QString("%0 asks to join.").arg(QString::fromStdString(q.name)), QMessageBox::NoButton, this);
 		box->setAttribute(Qt::WA_DeleteOnClose);
+		box->setTextFormat(Qt::PlainText);
 		box->setInformativeText(QString::fromStdString(q.app));
+		if (QLabel* info = box->findChild<QLabel*>("qt_msgbox_informativelabel")) info->setTextFormat(Qt::PlainText);
 		QPushButton* yes = box->addButton("Let In", QMessageBox::AcceptRole);
 		yes->setObjectName("npLetIn");
 		box->addButton("Refuse", QMessageBox::RejectRole)->setObjectName("npRefuse");
@@ -113,22 +104,23 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		mnu->addAction("Join...", this, [this]() {net_join_window(this);});
 		return;
 	}
-	QAction* head;
+	QString head;
 	if (st.role == NP_ROLE_HOST) {
-		head = mnu->addAction(QString("Hosting %0").arg(QString::fromStdString(st.sessionName)));
+		head = (st.state == NP_STARTING) ? QString("Announcing...") : QString("Hosting %0").arg(net_menu_text(st.sessionName));
 	} else {
-		head = mnu->addAction((st.state == NP_UP) ? QString("Linked") : QString("Joining..."));
+		head = (st.state == NP_UP) ? QString("Linked") : QString("Joining...");
 	}
-	head->setEnabled(false);
-	if (st.role == NP_ROLE_HOST && st.state == NP_STARTING) head->setText("Announcing...");
+	mnu->addAction(head)->setEnabled(false);
 	for (const npPeerInfo& p : st.peers) {
 		const QString name = QString::fromStdString(p.name);
-		const QString line = QString("%0 - %1").arg(name, net_path(p));
+		const QString line = QString("%0 - %1").arg(net_menu_text(p.name), net_path(p));
 		if (st.role == NP_ROLE_HOST) {
 			// a guest can be let go
 			const int id = p.id;
 			mnu->addAction(line, this, [this, id, name]() {
-				if (QMessageBox::question(this, "Netplay", QString("Drop %0?").arg(name)) == QMessageBox::Yes) np_drop(id);
+				QMessageBox box(QMessageBox::Question, "Netplay", QString("Drop %0?").arg(name), QMessageBox::Yes | QMessageBox::No, this);
+				box.setTextFormat(Qt::PlainText);
+				if (box.exec() == QMessageBox::Yes) np_drop(id);
 			});
 		} else {
 			mnu->addAction(line)->setEnabled(false);

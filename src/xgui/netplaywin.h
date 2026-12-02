@@ -1,15 +1,23 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <QWidget>
+#include <string>
+
+struct npStatus;
 
 // Netplay's windows (xcore/netplay.h does the work): Host asks how to announce a
 // session and starts it; Join lists the sessions on the server, asks the chosen
 // one's host and waits for the path, then closes.
 
-// the lobby: the one set in the config, else the build's own
-QString net_server();
-// true when a session was started
-bool net_host_dialog(QWidget* parent);
+void net_host_dialog(QWidget* parent);
 // shown, not waited for; a second call brings the same window up
 void net_join_window(QWidget* parent);
+// the session's status changed: the Join window, if open, follows it
+void net_join_update(const npStatus& st);
+
+// names and words from the lobby and other players are text, never markup: a tooltip
+// of these lines, and a name for a menu (an & is no shortcut)
+QString net_tip(const QStringList& lines);
+QString net_menu_text(const std::string& text);

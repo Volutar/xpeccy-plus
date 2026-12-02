@@ -4406,7 +4406,7 @@ void MainWin::initMachineMenus() {
 		m->addAction(cutById.value(XCUT_SNDWIN));
 		m->addAction(cutById.value(XCUT_HEATWIN));
 #if !XRELEASE_BUILD
-		// not in a release until netplay-sync gives the link a use; dev builds have it
+		// not in a release until the link carries a machine; dev builds have it
 		m->addSeparator();
 		// a menu of its own under each Tools: one QMenu under two parents re-pops
 		QMenu* net = m->addMenu(QIcon(":/images/netplay.png"), "Netplay");

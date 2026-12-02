@@ -4,6 +4,7 @@
 #include "xgui.h"
 #include "../xcore/xcore.h"
 #include "../xcore/netplay.h"
+#include "../xcore/download.h"
 #include "version.h"
 
 #include <QCheckBox>
@@ -16,16 +17,22 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
-#include <QTimer>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
 
-#ifndef XP_NETPLAY_SERVER
-#define XP_NETPLAY_SERVER ""
-#endif
+QString net_tip(const QStringList& lines) {
+	QStringList out;
+	for (const QString& l : lines) out << l.toHtmlEscaped();
+	return "<p style='white-space:pre'>" + out.join("<br>") + "</p>";
+}
 
-QString net_server() {
+QString net_menu_text(const std::string& text) {
+	return QString::fromStdString(text).replace("&", "&&");
+}
+
+// the lobby: the one set in the config, else the build's own
+static QString net_server() {
 	if (!conf.netplay.server.empty()) return QString::fromStdString(conf.netplay.server);
 	return QString(XP_NETPLAY_SERVER);
 }
@@ -36,9 +43,7 @@ static QString net_url(const QString& text) {
 	QString s = text.trimmed();
 	while (s.endsWith('/')) s.chop(1);
 	const QUrl url(s);
-	const QString host = url.host();
-	const bool local = (host == "127.0.0.1") || (host == "localhost") || (host == "::1");
-	if (host.isEmpty() || !((url.scheme() == "https") || ((url.scheme() == "http") && local))) return QString();
+	if (url.host().isEmpty() || !((url.scheme() == "https") || dl_local_http(s.toStdString()))) return QString();
 	return s;
 }
 
@@ -63,7 +68,7 @@ static QLineEdit* net_server_edit() {
 	return ed;
 }
 
-bool net_host_dialog(QWidget* parent) {
+void net_host_dialog(QWidget* parent) {
 	QDialog dlg(parent);
 	dlg.setWindowTitle("Host a Session");
 	xOptSheet sheet;
@@ -107,7 +112,7 @@ bool net_host_dialog(QWidget* parent) {
 		}
 		dlg.accept();
 	});
-	if (dlg.exec() != QDialog::Accepted) return false;
+	if (dlg.exec() != QDialog::Accepted) return;
 	npHostConf c;
 	c.server = net_url(server->text()).toStdString();
 	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
@@ -122,7 +127,6 @@ bool net_host_dialog(QWidget* parent) {
 	net_keep_server(QString::fromStdString(c.server));
 	saveConfig();
 	np_host(c);
-	return true;
 }
 
 // ------------------------------------------------------------ Join
@@ -131,6 +135,7 @@ class xNetJoinWin : public QDialog {
 	public:
 		xNetJoinWin(QWidget* parent);
 		void refresh();
+		void look(const npStatus& st);
 	private:
 		QLineEdit* server;
 		QTreeWidget* list;
@@ -138,12 +143,10 @@ class xNetJoinWin : public QDialog {
 		QLineEdit* pass;
 		QLabel* state;
 		QPushButton* joinBtn;
-		QTimer watch;
 		bool asking = false;		// a request of ours is under way
 		unsigned attempt = 0;		// its number in np_status(): what is older is not about it
 		void pick();
 		void join();
-		void look();
 		void got(bool ok, const std::vector<npSessionInfo>& found, const QString& why);
 		void reject() override;
 };
@@ -183,6 +186,7 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	name->setObjectName("npJoinName");
 	pass->setObjectName("npJoinPass");
 	state = new QLabel;
+	state->setTextFormat(Qt::PlainText);		// the server's words
 	QFont fnt = state->font();
 	fnt.setItalic(true);
 	state->setFont(fnt);
@@ -201,8 +205,6 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	connect(server, &QLineEdit::returnPressed, this, &xNetJoinWin::refresh);
 	connect(list, &QTreeWidget::itemSelectionChanged, this, &xNetJoinWin::pick);
 	connect(list, &QTreeWidget::itemDoubleClicked, this, &xNetJoinWin::join);
-	connect(&watch, &QTimer::timeout, this, &xNetJoinWin::look);
-	watch.start(200);
 }
 
 void xNetJoinWin::refresh() {
@@ -238,7 +240,7 @@ void xNetJoinWin::got(bool ok, const std::vector<npSessionInfo>& found, const QS
 		it->setTextAlignment(COL_PLAYERS, Qt::AlignCenter);
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
-		it->setToolTip(COL_NAME, QString::fromStdString(s.app));
+		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app)}));
 		if (QString::fromStdString(s.id) == was) list->setCurrentItem(it);
 	}
 	state->setText(found.empty() ? "No sessions on this server now" : QString());
@@ -277,9 +279,8 @@ void xNetJoinWin::join() {
 }
 
 // how the request stands; up: done, the window goes
-void xNetJoinWin::look() {
+void xNetJoinWin::look(const npStatus& st) {
 	if (!asking) return;
-	const npStatus st = np_status();
 	if (st.attempt < attempt) return;		// the session before ours, not yet ended
 	switch (st.state) {
 		case NP_STARTING: state->setText("Asking the server..."); break;
@@ -315,4 +316,8 @@ void net_join_window(QWidget* parent) {
 	}
 	joinWin->raise();
 	joinWin->activateWindow();
+}
+
+void net_join_update(const npStatus& st) {
+	if (joinWin) joinWin->look(st);
 }

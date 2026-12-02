@@ -84,6 +84,18 @@ static QPixmap sb_card(QColor col, double alpha = 1.0) {
 	return sb_tint(":/images/sdcard.png", col, alpha).scaled(16, 16, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 }
 
+// netplay's light: a dot
+static QPixmap sb_dot(QColor col) {
+	QPixmap pix(16, 16);
+	pix.fill(Qt::transparent);
+	QPainter pnt(&pix);
+	pnt.setRenderHint(QPainter::Antialiasing);
+	pnt.setPen(col.darker(150));
+	pnt.setBrush(col);
+	pnt.drawEllipse(QRectF(3.5, 3.5, 9, 9));
+	return pix;
+}
+
 #define TB_SEPARATOR "|"
 #define TB_SPACE "~"		// takes what room is left, so what follows sits at the right edge
 
@@ -547,6 +559,10 @@ void MainWin::initBars() {
 	sbPix[SB_JOY_IDLE] = sb_tint(":/images/joystick.png", QColor(150, 150, 150), 0.3);
 	sbPix[SB_MOUSE_READ] = sb_bright(":/images/mouse.png", 1.3);	// gray of its own, so lit up instead of coloured
 	sbPix[SB_MOUSE_IDLE] = sb_tint(":/images/mouse.png", QColor(150, 150, 150), 0.3);
+	// gray while nothing is linked, green direct, amber through the relay
+	sbPix[SB_NET_IDLE] = sb_dot(QColor(160, 160, 160));
+	sbPix[SB_NET_DIRECT] = sb_dot(QColor(60, 190, 60));
+	sbPix[SB_NET_RELAY] = sb_dot(QColor(230, 170, 40));
 	// a light and what it is about, side by side; the pair takes the clicks
 	auto pair = [this, sb](QLabel* text, QLabel* icon) {
 		QWidget* box = new QWidget;
