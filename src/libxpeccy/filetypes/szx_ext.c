@@ -104,7 +104,7 @@ static const szxField fld_cpu[] = {
 	FLD(CPU, inten),
 	FLDEND
 };
-static const int cpu_state_flags[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 58, 59, 60, 62, -1};
+static const int cpu_state_flags[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 51, 58, 59, 60, 62, -1};
 
 static const szxField fld_comp[] = {
 	FLD(Computer, hwMul),
