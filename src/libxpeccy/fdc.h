@@ -84,6 +84,7 @@ struct FDC {
 	unsigned debug:1;
 	unsigned slow:1;	// uPD765: this command keeps real time whatever fast access says
 	unsigned ram:1;		// uPD765: the byte being written comes from a program in RAM
+	unsigned :0;		// the unit ends here on every compiler (szx_ext.c reads it raw)
 
 	unsigned char trk;	// registers
 	unsigned char sec;

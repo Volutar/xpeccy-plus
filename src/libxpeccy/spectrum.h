@@ -279,7 +279,7 @@ typedef struct {
 // one of the Next's UARTs (hardware/zxnext_uart.c, serial/uart.vhd, uart_rx.vhd)
 typedef struct {
 	unsigned char frame;		// uart_framing_r: reset, break/pause, flow control, bits, parity, stop
-	long presc;			// the 17-bit prescaler, msb_r & lsb_r
+	int presc;			// the 17-bit prescaler, msb_r & lsb_r (int: the record has it raw, the same on every host)
 	// Tx
 	unsigned char txq[64];		// the Tx FIFO
 	unsigned char fifo, txHead;	// bytes in it, the first
@@ -293,7 +293,7 @@ typedef struct {
 	// Rx: the line, the debounce, the receiver, uart.vhd's FIFO side
 	unsigned char lin, b0, b1, dcnt, dbo, rxd;
 	unsigned char rst, upd, bitc, rpar, shift, fbits, fpar, fstop;
-	long timer, fpresc;
+	int timer, fpresc;
 	unsigned char oav, avd, wrD, ovf, ferr, oavReg, onfReg, rtrN;
 	unsigned short byteD;
 	unsigned short rxf[512];	// the Rx FIFO, 9 bits: the error flag and the byte
