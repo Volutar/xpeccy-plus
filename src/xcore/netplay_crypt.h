@@ -44,8 +44,6 @@ class npCrypt {
 		// plain takes size - NP_SEAL_OVERHEAD bytes; returns that, or -1 when the
 		// packet does not open (a wrong key, damage) or -2 when it came before
 		int open(const uint8_t* pkt, size_t size, uint8_t* plain);
-		// the other side's public key from its hello (zeros before)
-		const uint8_t* peerKey() const {return peer;}
 	private:
 		bool isHost = false;
 		bool keyed = false;

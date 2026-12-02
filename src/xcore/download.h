@@ -56,3 +56,5 @@ bool dl_available(QString* why = nullptr);
 int dl_request(const std::string& method, const std::string& url, const std::string& body,
 	const std::string& token, int timeout, const std::atomic<bool>* stop,
 	std::string* reply, std::string* error);
+// true for plain "http://" to this machine, which dl_request() takes besides HTTPS
+bool dl_local_http(const std::string& url);

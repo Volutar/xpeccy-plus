@@ -68,8 +68,6 @@ struct npStatus {
 	std::string sessionId;
 	std::string sessionName;
 	bool open = true;
-	bool relayOnly = false;
-	std::string relayWhy;			// empty: the server offers a relay; else why not
 	std::string why;			// NP_ENDED: why, in words
 	std::vector<npPeerInfo> peers;		// host: its guests; guest: the host and the others
 	std::vector<npRequestInfo> requests;	// host: guests waiting for an answer
@@ -127,8 +125,6 @@ void np_list(const std::string& server,
 bool np_send(int peer, int chan, const void* data, size_t size, bool reliable);
 // what arrives, on the netplay thread
 void np_on_receive(std::function<void(int peer, int chan, const uint8_t* data, size_t size)> fn);
-// bytes still on their way to a peer on its stream
-size_t np_queued(int peer);
 
 // tests: this share of the sealed packets sent, in percent, is dropped
 void np_test_loss(int percent);

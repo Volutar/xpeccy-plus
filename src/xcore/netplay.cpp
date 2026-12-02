@@ -20,13 +20,13 @@
 #include <QJsonObject>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -103,8 +103,11 @@ struct npIce {
 	std::string relayWhy;		// empty when there is a relay
 };
 
+typedef std::array<uint8_t, 32> npKey;
+
 struct npPeer {
 	int id;
+	uint32_t serial;		// its libjuice callbacks' tag: never reused, unlike the id
 	std::string join;		// host: the guest's request
 	std::string name;
 	std::string app;
@@ -116,15 +119,21 @@ struct npPeer {
 	bool up = false;
 	int path = NP_PATH_NONE;
 	int bad = 0;			// sealed packets that did not open
-	uint8_t psk[32];		// the password's key when the link was made
+	npKey psk;			// the password's key when the link was made
 	int pingShown = -1;
 	int64_t created = 0;
 	int64_t connectedAt = 0;
 	int64_t helloAt = 0;
 	std::string localDesc;
-	std::string remoteDesc;		// guest: the host's, once it answers
+	bool answered = false;		// guest: the host's description is in
 	bool gathered = false;		// its description is sent
 	int64_t gatherAt = 0;
+};
+
+// host: a guest waiting for an answer, with its description
+struct npRequest {
+	npRequestInfo info;
+	std::string desc;
 };
 
 // what only the loop thread touches
@@ -134,18 +143,17 @@ struct npSession {
 	unsigned gen = 0;
 	unsigned attempt = 0;
 	npHostConf hc;
-	npJoinConf jc;
 	std::string server;
 	std::string sid;		// the session
 	std::string token;		// host: the session's; guest: the join's
 	std::string joinId;		// guest
 	npIce ice;
-	uint8_t psk[32] = {0};
+	npKey psk = {};
 	bool relayOnly = false;
 	std::string why;
 	std::vector<std::unique_ptr<npPeer>> peers;
-	std::vector<npRequestInfo> requests;
-	std::map<std::string, std::string> requestDesc;
+	uint32_t serials = 0;
+	std::vector<npRequest> requests;
 	std::vector<std::pair<int, std::string>> others;	// guest: the host's list of the rest
 	std::shared_ptr<std::atomic<bool>> cancel;	// ends this session's lobby calls
 	unsigned noteSeq = 0;
@@ -160,7 +168,6 @@ struct npModule {
 	std::thread loop;
 	bool quit = false;
 	npStatus status;
-	std::map<int, size_t> queued;
 	std::function<void()> onChange;
 	std::function<void(int, int, const uint8_t*, size_t)> onReceive;
 	npWorker poller;
@@ -182,8 +189,14 @@ void publish();
 void loop_run() {
 	npModule& m = M();
 	std::unique_lock<std::mutex> lk(m.lock);
+	auto due = [&m] {return m.quit || !m.jobs.empty();};
 	for (;;) {
-		m.cv.wait_for(lk, std::chrono::milliseconds(4), [&m] {return m.quit || !m.jobs.empty();});
+		// links have timers; with none, only a job wakes it
+		if (m.s.peers.empty()) {
+			m.cv.wait(lk, due);
+		} else {
+			m.cv.wait_for(lk, std::chrono::milliseconds(4), due);
+		}
 		// the jobs first, before quit is looked at: np_close's end_session is one of them
 		while (!m.jobs.empty()) {
 			std::function<void()> job = std::move(m.jobs.front());
@@ -235,8 +248,6 @@ void publish() {
 	st.sessionId = s.sid;
 	st.sessionName = (s.role == NP_ROLE_HOST) ? s.hc.session : std::string();
 	st.open = s.hc.open;
-	st.relayOnly = s.relayOnly;
-	st.relayWhy = s.ice.relayWhy;
 	st.why = s.why;
 	for (auto& p : s.peers) {
 		npPeerInfo pi;
@@ -257,7 +268,7 @@ void publish() {
 		pi.ping = -1;
 		st.peers.push_back(pi);
 	}
-	st.requests = s.requests;
+	for (auto& q : s.requests) st.requests.push_back(q.info);
 	st.noteSeq = s.noteSeq;
 	st.notes = s.notes;
 	std::function<void()> fn;
@@ -298,6 +309,57 @@ int lobby_call(const std::string& method, const std::string& url, const QJsonObj
 		*why = msg.empty() ? ("The server answered with error " + std::to_string(code)) : msg;
 	}
 	return code;
+}
+
+void end_peer(int id, const std::string& why, const char* told);
+
+typedef std::function<void(int code, const QJsonObject& reply, const std::string& why)> npReply;
+
+// a call for this session on the caller's thread, with its token; done runs there too
+// (it may do slow work), so a job for the loop goes through on_loop()
+void lobby_async(const std::string& method, const std::string& path, const QJsonObject* body, npReply done) {
+	npSession& s = M().s;
+	const std::string url = s.server + path;
+	const std::string token = s.token;
+	auto cancel = s.cancel;
+	const bool hasBody = (body != nullptr);
+	const QJsonObject b = hasBody ? *body : QJsonObject();
+	M().caller.post([method, url, token, cancel, hasBody, b, done]() {
+		QJsonObject r;
+		std::string why;
+		const int code = lobby_call(method, url, hasBody ? &b : nullptr, token, 20, cancel.get(), &r, &why);
+		if (done) done(code, r, why);
+	});
+}
+
+// done on the loop, unless the session is over by then
+npReply on_loop(npReply fn) {
+	const unsigned gen = M().s.gen;
+	return [gen, fn](int code, const QJsonObject& r, const std::string& why) {
+		post_for(gen, [fn, code, r, why]() {fn(code, r, why);});
+	};
+}
+
+// host: the answer to a guest's request - a refusal with its reason, or this side's
+// description; an answer that does not go through ends the guest's link
+void send_answer(const std::string& join, bool accept, const std::string& text, int peer) {
+	QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", accept}};
+	b.insert(accept ? "desc" : "reason", QString::fromStdString(text));
+	const std::string path = "/v1/sessions/" + M().s.sid + "/answer";
+	if (!accept) {
+		lobby_async("POST", path, &b, nullptr);
+		return;
+	}
+	lobby_async("POST", path, &b, on_loop([peer](int code, const QJsonObject&, const std::string& why) {
+		if (code != 200) end_peer(peer, why, nullptr);
+	}));
+}
+
+// the password's key for a session (Argon2: not on the loop)
+npKey password_key(const std::string& password, const std::string& sid) {
+	npKey k;
+	np_password_key(password, sid, k.data());
+	return k;
 }
 
 // "stun:host:port", "turn:host:port?transport=udp"; false for what libjuice cannot use
@@ -408,8 +470,13 @@ npPeer* make_peer(int id, const std::string& name) {
 	p->created = now_us();
 	p->gatherAt = p->created;
 	// a later re-announce gives the session another id, and so another key: this link keeps its own
-	memcpy(p->psk, s.psk, sizeof(p->psk));
-	p->crypt.start(s.role == NP_ROLE_HOST);
+	p->psk = s.psk;
+	// no random key pair: no link (a zero secret is a key everyone knows)
+	if (!p->crypt.start(s.role == NP_ROLE_HOST)) {
+		xlog(XLG_NET, XLL_ERROR, "netplay: no random numbers for a key pair");
+		return nullptr;
+	}
+	p->serial = ++s.serials;
 	juice_config_t cfg;
 	memset(&cfg, 0, sizeof(cfg));
 	cfg.concurrency_mode = JUICE_CONCURRENCY_MODE_POLL;
@@ -431,9 +498,8 @@ npPeer* make_peer(int id, const std::string& name) {
 	cfg.cb_state_changed = on_juice_state;
 	cfg.cb_gathering_done = on_juice_gathered;
 	cfg.cb_recv = on_juice_recv;
-	// the peer's id, and the generation in the high bits: a callback from an agent of a
-	// session over is dropped
-	cfg.user_ptr = (void*)(intptr_t)(((intptr_t)(s.gen & 0xffff) << 16) | (intptr_t)(id & 0xffff));
+	// a callback from an agent already gone finds no link with its serial
+	cfg.user_ptr = (void*)(uintptr_t)p->serial;
 	p->agent = juice_create(&cfg);
 	if (!p->agent) {
 		xlog(XLG_NET, XLL_ERROR, "netplay: libjuice made no agent");
@@ -455,16 +521,20 @@ void end_session(const std::string& why);
 void send_peers();
 void patch_players();
 
+// the other side is told why the link ends: twice, as a lone datagram may be lost
+void say_bye(npPeer* p, const char* why) {
+	if (!p->confirmed) return;
+	p->chan.sendBye(why);
+	p->chan.sendBye(why);
+}
+
 // a link ends; told: the other side is told why
 void end_peer(int id, const std::string& why, const char* told) {
 	npSession& s = M().s;
 	for (size_t i = 0; i < s.peers.size(); i++) {
 		npPeer* p = s.peers[i].get();
 		if (p->id != id) continue;
-		if (told && p->confirmed) {
-			p->chan.sendBye(told);
-			p->chan.sendBye(told);
-		}
+		if (told) say_bye(p, told);
 		const bool wasUp = p->up;
 		const std::string name = p->name;
 		if (p->agent) juice_destroy(p->agent);
@@ -483,16 +553,23 @@ void end_peer(int id, const std::string& why, const char* told) {
 	}
 }
 
-// juice's thread: to the loop
+// a libjuice callback (its thread) to the loop, with its link; dropped if that is gone
+void post_peer(void* user, std::function<void(npPeer*)> fn) {
+	const uint32_t serial = (uint32_t)(uintptr_t)user;
+	post([serial, fn]() {
+		for (auto& p : M().s.peers) {
+			if (p->serial == serial) {
+				fn(p.get());
+				return;
+			}
+		}
+	});
+}
+
 void on_juice_state(juice_agent_t*, juice_state_t state, void* user) {
-	const intptr_t tag = (intptr_t)user;
-	const unsigned gen = (unsigned)(tag >> 16);
-	const int id = (int)(tag & 0xffff);
-	post([gen, id, state]() {
+	post_peer(user, [state](npPeer* p) {
 		npSession& s = M().s;
-		if ((s.gen & 0xffff) != gen) return;
-		npPeer* p = find_peer(id);
-		if (!p) return;
+		const int id = p->id;
 		xlog(XLG_NET, XLL_DEBUG, "netplay: link %d %s", id, juice_state_to_string(state));
 		if ((state == JUICE_STATE_CONNECTED || state == JUICE_STATE_COMPLETED) && !p->connected) {
 			p->connected = true;
@@ -518,18 +595,11 @@ void on_juice_state(juice_agent_t*, juice_state_t state, void* user) {
 }
 
 void on_juice_gathered(juice_agent_t* agent, void* user) {
-	const intptr_t tag = (intptr_t)user;
-	const unsigned gen = (unsigned)(tag >> 16);
-	const int id = (int)(tag & 0xffff);
 	char sdp[JUICE_MAX_SDP_STRING_LEN];
 	if (juice_get_local_description(agent, sdp, sizeof(sdp)) < 0) sdp[0] = 0;
 	const std::string desc(sdp);
-	post([gen, id, desc]() {
-		npSession& s = M().s;
-		if ((s.gen & 0xffff) != gen) return;
-		npPeer* p = find_peer(id);
-		if (!p || p->gathered) return;
-		desc_ready(p, desc);
+	post_peer(user, [desc](npPeer* p) {
+		if (!p->gathered) desc_ready(p, desc);
 	});
 }
 
@@ -549,72 +619,40 @@ void desc_ready(npPeer* p, const std::string& gathered) {
 		out = relay_only(desc, &any);
 		if (!any) {
 			const std::string why = "Relay only, but " + (s.ice.relayWhy.empty() ? std::string("the relay gave no address") : s.ice.relayWhy);
-			if (s.role == NP_ROLE_HOST) {
-				// refuse the guest: this host cannot hide behind a relay now
-				const std::string join = p->join;
-				const std::string server = s.server, sid = s.sid, token = s.token;
-				auto cancel = s.cancel;
-				M().caller.post([=]() {
-					QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", false}, {"reason", "no relay"}};
-					QJsonObject r;
-					std::string w;
-					lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &w);
-				});
-			}
+			// host: the guest refused, as this side cannot hide behind a relay now
+			if (s.role == NP_ROLE_HOST) send_answer(p->join, false, "no relay", id);
 			end_peer(id, why, nullptr);
 			return;
 		}
 	}
 	// the addresses, the outside one too: only at the most detailed level
 	xlog(XLG_NET, XLL_TRACE, "netplay: link %d description:\n%s", id, out.c_str());
-	const unsigned g = s.gen;
-	const std::string server = s.server;
-	const std::string token = s.token;
-	auto cancel = s.cancel;
 	if (s.role == NP_ROLE_HOST) {
-		const std::string sid = s.sid;
-		const std::string join = p->join;
-		M().caller.post([=]() {
-			QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", true}, {"desc", QString::fromStdString(out)}};
-			QJsonObject r;
-			std::string why;
-			const int code = lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &why);
-			if (code != 200) post_for(g, [id, why]() {end_peer(id, why, nullptr);});
-		});
+		send_answer(p->join, true, out, id);
 	} else {
-		const std::string join = s.joinId;
-		M().caller.post([=]() {
-			QJsonObject b{{"desc", QString::fromStdString(out)}};
-			QJsonObject r;
-			std::string why;
-			const int code = lobby_call("POST", server + "/v1/joins/" + join, &b, token, 20, cancel.get(), &r, &why);
-			post_for(g, [code, why]() {
-				npSession& s = M().s;
-				if (code != 200) {
-					end_session(why);
-					return;
-				}
-				// not back from further on: the host may have answered already
-				if (s.state == NP_STARTING) s.state = NP_ASKING;
-				s.dirty = true;
-			});
-		});
+		const QJsonObject b{{"desc", QString::fromStdString(out)}};
+		lobby_async("POST", "/v1/joins/" + s.joinId, &b, on_loop([](int code, const QJsonObject&, const std::string& why) {
+			npSession& s = M().s;
+			if (code != 200) {
+				end_session(why);
+				return;
+			}
+			// not back from further on: the host may have answered already
+			if (s.state == NP_STARTING) s.state = NP_ASKING;
+			s.dirty = true;
+		}));
 	}
 }
 
 void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
-	const intptr_t tag = (intptr_t)user;
-	const unsigned gen = (unsigned)(tag >> 16);
-	const int id = (int)(tag & 0xffff);
+	if (!size) return;
 	std::vector<uint8_t> pkt((const uint8_t*)data, (const uint8_t*)data + size);
-	post([gen, id, pkt]() {
+	post_peer(user, [pkt = std::move(pkt)](npPeer* p) {
 		npSession& s = M().s;
-		if ((s.gen & 0xffff) != gen) return;
-		npPeer* p = find_peer(id);
-		if (!p || pkt.empty()) return;
+		const int id = p->id;
 		if (pkt[0] == NP_PKT_HELLO) {
 			const bool before = p->crypt.ready();
-			if (!p->crypt.agree(pkt.data(), pkt.size(), p->psk)) return;
+			if (!p->crypt.agree(pkt.data(), pkt.size(), p->psk.data())) return;
 			if (!before) {
 				// ours again, in case the first was lost, and the first sealed packet
 				uint8_t h[NP_HELLO_SIZE];
@@ -742,21 +780,13 @@ void lobby_delete();
 
 // over: links ended, lobby calls stopped
 void end_session(const std::string& why) {
-	npModule& m = M();
-	npSession& s = m.s;
+	npSession& s = M().s;
 	if (s.role == NP_ROLE_OFF) return;
 	for (auto& p : s.peers) {
-		if (p->confirmed) {
-			p->chan.sendBye("left");
-			p->chan.sendBye("left");
-		}
+		say_bye(p.get(), "left");
 		if (p->agent) juice_destroy(p->agent);
 	}
 	s.peers.clear();
-	{
-		std::lock_guard<std::mutex> grd(m.lock);
-		m.queued.clear();
-	}
 	lobby_delete();			// by the role and state it had
 	if (s.cancel) *s.cancel = true;
 	s.role = NP_ROLE_OFF;
@@ -764,7 +794,6 @@ void end_session(const std::string& why) {
 	s.why = why;
 	if (!why.empty()) note(why);
 	s.requests.clear();
-	s.requestDesc.clear();
 	s.others.clear();
 	s.gen++;			// what is still on its way for this session is dropped
 	s.dirty = true;
@@ -782,6 +811,7 @@ void lobby_delete() {
 	} else {
 		return;
 	}
+	// not lobby_async: the session's cancel is set next, and this one goes out anyway
 	const std::string token = s.token;
 	M().caller.post([url, token]() {
 		QJsonObject r;
@@ -793,14 +823,7 @@ void lobby_delete() {
 void patch(const QJsonObject& body) {
 	npSession& s = M().s;
 	if (s.role != NP_ROLE_HOST || s.sid.empty()) return;
-	const std::string url = s.server + "/v1/sessions/" + s.sid;
-	const std::string token = s.token;
-	auto cancel = s.cancel;
-	M().caller.post([url, token, body, cancel]() {
-		QJsonObject r;
-		std::string why;
-		lobby_call("PATCH", url, &body, token, 20, cancel.get(), &r, &why);
-	});
+	lobby_async("PATCH", "/v1/sessions/" + s.sid, &body, nullptr);
 }
 
 void patch_players() {
@@ -810,7 +833,6 @@ void patch_players() {
 }
 
 void host_poll(unsigned gen, std::string server, std::string sid, std::string token, std::shared_ptr<std::atomic<bool>> cancel);
-void host_announce();
 
 void begin(int role) {
 	npSession& s = M().s;
@@ -828,38 +850,43 @@ void begin(int role) {
 	s.dirty = true;
 }
 
-void host_announce() {
+// host: the session on the lobby's list; again: the lobby lost it, guests may be linked
+void host_announce(bool again) {
 	npSession& s = M().s;
 	const unsigned gen = s.gen;
-	const npHostConf c = s.hc;
-	auto cancel = s.cancel;
+	const std::string password = s.hc.password;
 	int players = 1;
 	for (auto& p : s.peers) if (p->up) players++;
-	M().caller.post([gen, c, cancel, players]() {
-		QJsonObject b{
-			{"name", QString::fromStdString(c.session)}, {"host", QString::fromStdString(c.name)},
-			{"machine", QString::fromStdString(c.machine)}, {"app", QString::fromStdString(c.app)},
-			{"players", players}, {"maxPlayers", c.maxPlayers}, {"password", !c.password.empty()}, {"open", c.open},
-		};
-		QJsonObject r;
-		std::string why;
-		const int code = lobby_call("POST", c.server + "/v1/sessions", &b, "", 20, cancel.get(), &r, &why);
+	const npHostConf& c = s.hc;
+	const QJsonObject b{
+		{"name", QString::fromStdString(c.session)}, {"host", QString::fromStdString(c.name)},
+		{"machine", QString::fromStdString(c.machine)}, {"app", QString::fromStdString(c.app)},
+		{"players", players}, {"maxPlayers", c.maxPlayers}, {"password", !c.password.empty()}, {"open", c.open},
+	};
+	lobby_async("POST", "/v1/sessions", &b, [gen, password, again](int code, const QJsonObject& r, const std::string& why) {
 		if (code != 201) {
-			post_for(gen, [why]() {end_session(why);});
+			post_for(gen, [why, again]() {
+				bool linked = false;
+				for (auto& p : M().s.peers) linked |= p->up;
+				// the guests in keep their links; only new ones cannot find the session
+				if (again && linked) {
+					note("The session is off the server's list: " + why);
+				} else {
+					end_session(why);
+				}
+			});
 			return;
 		}
 		const std::string sid = str(r, "id");
 		const std::string token = str(r, "token");
 		const npIce ice = parse_ice(r.value("ice").toObject());
-		uint8_t psk[32];
-		np_password_key(c.password, sid, psk);
-		std::vector<uint8_t> key(psk, psk + 32);
+		const npKey key = password_key(password, sid);
 		post_for(gen, [sid, token, ice, key]() {
 			npSession& s = M().s;
 			s.sid = sid;
 			s.token = token;
 			s.ice = ice;
-			memcpy(s.psk, key.data(), 32);
+			s.psk = key;
 			s.state = NP_LISTED;
 			s.dirty = true;
 			xlog(XLG_NET, XLL_INFO, "netplay: hosting %s, STUN %s:%d, %d relay address(es)%s%s", sid.c_str(),
@@ -901,23 +928,22 @@ void host_poll(unsigned gen, std::string server, std::string sid, std::string to
 				post_for(gen, [type, join, name, app, desc]() {
 					npSession& s = M().s;
 					if (type == "join") {
-						for (auto& q : s.requests) if (q.join == join) return;
-						npRequestInfo q;
-						q.join = join;
-						q.name = name;
-						q.app = app;
+						for (auto& q : s.requests) if (q.info.join == join) return;
+						npRequest q;
+						q.info.join = join;
+						q.info.name = name;
+						q.info.app = app;
+						q.desc = desc;
 						s.requests.push_back(q);
-						s.requestDesc[join] = desc;
 						note(name + " asks to join");
 					} else if (type == "cancel") {
 						for (size_t i = 0; i < s.requests.size(); i++) {
-							if (s.requests[i].join == join) {
-								note(s.requests[i].name + " gave up waiting");
+							if (s.requests[i].info.join == join) {
+								note(s.requests[i].info.name + " gave up waiting");
 								s.requests.erase(s.requests.begin() + i);
 								break;
 							}
 						}
-						s.requestDesc.erase(join);
 					}
 					s.dirty = true;
 				});
@@ -925,8 +951,14 @@ void host_poll(unsigned gen, std::string server, std::string sid, std::string to
 		} else if (code == 404) {
 			// the server lost the list (a restart): announced again, under a new id
 			post_for(gen, []() {
+				npSession& s = M().s;
 				note("The server lost the session; announcing it again");
-				host_announce();
+				// the requests were for the old id: those guests have to ask again
+				if (!s.requests.empty()) note("The guests waiting have to ask again");
+				s.requests.clear();
+				s.sid.clear();
+				s.token.clear();
+				host_announce(true);
 			});
 			return;
 		} else {
@@ -975,7 +1007,7 @@ void guest_poll(unsigned gen, std::string server, std::string join, std::string 
 						return;
 					}
 				}
-				p->remoteDesc = d;
+				p->answered = true;
 				p->created = now_us();		// the time to connect counts from here
 				juice_set_remote_description(p->agent, d.c_str());
 				s.state = NP_CONNECTING;
@@ -1001,11 +1033,9 @@ void tick() {
 	if (s.role == NP_ROLE_OFF) return;
 	const int64_t t = now_us();
 	std::vector<std::pair<int, std::string>> ends;
+	std::vector<std::pair<int, std::string>> ready;		// descriptions to send
 	for (auto& p : s.peers) {
-		// libjuice calls gathering done only when every server has answered or timed out: a
-		// relay that cannot be reached (an IPv6 address without IPv6) takes it 24 s. A relayed
-		// address, or a public one with no relay offered, will do: it goes half a second after
-		// it is there; anything gathered goes after 5 s, unless relay only wants a relay
+		// before libjuice's gathering done, which waits out every server (24 s for one out of reach)
 		if (!p->gathered && p->agent) {
 			const int64_t since = t - p->gatherAt;
 			if (since >= 500000) {
@@ -1015,12 +1045,10 @@ void tick() {
 					const bool relay = has_candidate(d, "relay");
 					const bool enough = relay || (s.ice.turn.empty() && has_candidate(d, "srflx"));
 					const bool late = (since >= 5000000) && !s.relayOnly && has_candidate(d, "host");
-					// never the relay-only case with no relay here: that one ends the peer, which
-					// must not happen inside this loop
 					if (enough || late) {
 						xlog(XLG_NET, XLL_DEBUG, "netplay: link %d sends its description after %d ms, gathering goes on",
 							p->id, (int)(since / 1000));
-						desc_ready(p.get(), d);
+						ready.push_back({p->id, d});
 					}
 				}
 			}
@@ -1043,7 +1071,7 @@ void tick() {
 			} else if (t - p->connectedAt > 10000000) {
 				ends.push_back({p->id, "The other side does not answer"});
 			}
-		} else if (!p->connected && p->gathered && (s.role == NP_ROLE_HOST || !p->remoteDesc.empty())) {
+		} else if (!p->connected && p->gathered && (s.role == NP_ROLE_HOST || p->answered)) {
 			if (t - p->created > 45000000) ends.push_back({p->id, "No path found in time"});
 		}
 		if (p->up) {
@@ -1055,12 +1083,12 @@ void tick() {
 			}
 		}
 	}
+	// out of the loop over the links: either may end one
+	for (auto& r : ready) {
+		npPeer* p = find_peer(r.first);
+		if (p && !p->gathered) desc_ready(p, r.second);
+	}
 	for (auto& e : ends) end_peer(e.first, e.second, nullptr);
-	// the queues for np_queued(), fresh every tick
-	npModule& m = M();
-	std::lock_guard<std::mutex> grd(m.lock);
-	m.queued.clear();
-	for (auto& p : s.peers) if (p->up) m.queued[p->id] = p->chan.queued();
 }
 
 void juice_log(juice_log_level_t level, const char* message) {
@@ -1089,7 +1117,7 @@ void np_host(const npHostConf& conf) {
 		s.hc = conf;
 		s.server = conf.server;
 		s.relayOnly = conf.relayOnly;
-		host_announce();
+		host_announce(false);
 	});
 }
 
@@ -1098,18 +1126,13 @@ void np_join(const npJoinConf& conf) {
 	post([conf]() {
 		npSession& s = M().s;
 		begin(NP_ROLE_GUEST);
-		s.jc = conf;
 		s.hc = npHostConf();
 		s.server = conf.server;
 		s.relayOnly = conf.relayOnly;
 		s.sid = conf.session;
 		const unsigned gen = s.gen;
-		auto cancel = s.cancel;
-		M().caller.post([gen, conf, cancel]() {
-			QJsonObject b{{"name", QString::fromStdString(conf.name)}, {"app", QString::fromStdString(conf.app)}};
-			QJsonObject r;
-			std::string why;
-			const int code = lobby_call("POST", conf.server + "/v1/sessions/" + conf.session + "/join", &b, "", 20, cancel.get(), &r, &why);
+		const QJsonObject b{{"name", QString::fromStdString(conf.name)}, {"app", QString::fromStdString(conf.app)}};
+		lobby_async("POST", "/v1/sessions/" + conf.session + "/join", &b, [gen, conf](int code, const QJsonObject& r, const std::string& why) {
 			if (code != 201) {
 				post_for(gen, [why]() {end_session(why);});
 				return;
@@ -1117,18 +1140,16 @@ void np_join(const npJoinConf& conf) {
 			const std::string join = str(r, "join");
 			const std::string token = str(r, "token");
 			const npIce ice = parse_ice(r.value("ice").toObject());
-			uint8_t psk[32];
-			np_password_key(conf.password, conf.session, psk);
-			std::vector<uint8_t> key(psk, psk + 32);
+			const npKey key = password_key(conf.password, conf.session);
 			post_for(gen, [join, token, ice, key]() {
 				npSession& s = M().s;
 				s.joinId = join;
 				s.token = token;
 				s.ice = ice;
-				memcpy(s.psk, key.data(), 32);
+				s.psk = key;
 				npPeer* p = make_peer(NP_HOST_ID, "Host");
 				if (!p || juice_gather_candidates(p->agent) < 0) {
-					end_session("Netplay cannot open a network socket here");
+					end_session("Netplay cannot start a link here");
 					return;
 				}
 				M().poller.post([g = s.gen, server = s.server, join, token, cancel = s.cancel]() {
@@ -1144,10 +1165,10 @@ void np_answer(const std::string& join, bool accept) {
 	post([join, accept]() {
 		npSession& s = M().s;
 		if (s.role != NP_ROLE_HOST) return;
-		npRequestInfo q;
+		npRequest q;
 		bool found = false;
 		for (size_t i = 0; i < s.requests.size(); i++) {
-			if (s.requests[i].join == join) {
+			if (s.requests[i].info.join == join) {
 				q = s.requests[i];
 				s.requests.erase(s.requests.begin() + i);
 				found = true;
@@ -1155,47 +1176,34 @@ void np_answer(const std::string& join, bool accept) {
 			}
 		}
 		if (!found) return;
-		const std::string desc = s.requestDesc[join];
-		s.requestDesc.erase(join);
 		s.dirty = true;
-		auto refuse = [&s, join](const char* reason) {
-			const std::string server = s.server, sid = s.sid, token = s.token;
-			const std::string why = reason;
-			auto cancel = s.cancel;
-			M().caller.post([=]() {
-				QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", false}, {"reason", QString::fromStdString(why)}};
-				QJsonObject r;
-				std::string w;
-				lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &w);
-			});
-		};
 		// every link counts, the ones still connecting too, and the host itself
 		const bool full = (s.peers.size() + 1 >= (size_t)s.hc.maxPlayers) || (s.peers.size() >= NP_MAX_PEERS);
 		if (!accept || full) {
-			refuse(accept ? "full" : "refused");
-			if (accept) note(q.name + " was turned away: the session is full");
+			send_answer(join, false, accept ? "full" : "refused", -1);
+			if (accept) note(q.info.name + " was turned away: the session is full");
 			return;
 		}
-		std::string d = desc;
+		std::string d = q.desc;
 		if (s.relayOnly) {
 			// only the guest's relay addresses: a check from here to its own would show
 			// it this side's address
 			bool any;
-			d = relay_only(desc, &any);
+			d = relay_only(q.desc, &any);
 		}
 		// the lowest id free: PEERS carries an id in a byte, and 0 is the host
 		int id = 1;
 		while (find_peer(id)) id++;
-		npPeer* p = make_peer(id, q.name);
+		npPeer* p = make_peer(id, q.info.name);
 		if (!p) {
-			refuse("refused");
-			note("Netplay cannot open a network socket here");
+			send_answer(join, false, "refused", -1);
+			note("Netplay cannot start a link here");
 			return;
 		}
 		p->join = join;
-		p->app = q.app;
+		p->app = q.info.app;
 		if (juice_set_remote_description(p->agent, d.c_str()) < 0 || juice_gather_candidates(p->agent) < 0) {
-			refuse("refused");
+			send_answer(join, false, "refused", -1);
 			end_peer(id, "its description was not understood", nullptr);
 		}
 	});
@@ -1228,21 +1236,17 @@ void np_close() {
 		std::lock_guard<std::mutex> grd(m.lock);
 		running = m.loop.joinable();
 	}
-	if (!running) {
-		m.exiting = true;
-		m.poller.stop();
-		m.caller.stop();
-		return;
+	if (running) {
+		post([]() {end_session(std::string());});
+		{
+			std::lock_guard<std::mutex> grd(m.lock);
+			m.quit = true;
+			m.cv.notify_one();
+		}
+		m.loop.join();
+		// the session's DELETE gets a moment to go out, no more
+		m.caller.drain(2000);
 	}
-	post([]() {end_session(std::string());});
-	{
-		std::lock_guard<std::mutex> grd(m.lock);
-		m.quit = true;
-		m.cv.notify_one();
-	}
-	m.loop.join();
-	// the session's DELETE gets a moment to go out, no more
-	m.caller.drain(2000);
 	m.exiting = true;
 	m.poller.stop();
 	m.caller.stop();
@@ -1292,7 +1296,7 @@ bool np_send(int peer, int chan, const void* data, size_t size, bool reliable) {
 	if (chan <= 0 || chan > 255) return false;
 	if (reliable ? (size > NP_MAX_MESSAGE) : (size > NP_FRAG)) return false;
 	std::vector<uint8_t> msg((const uint8_t*)data, (const uint8_t*)data + size);
-	post([peer, chan, msg, reliable]() {
+	post([peer, chan, msg = std::move(msg), reliable]() {
 		for (auto& p : M().s.peers) {
 			if (!p->up || (peer >= 0 && p->id != peer)) continue;
 			if (reliable) {
@@ -1313,11 +1317,4 @@ void np_on_receive(std::function<void(int, int, const uint8_t*, size_t)> fn) {
 
 void np_test_loss(int percent) {
 	testLoss = percent;
-}
-
-size_t np_queued(int peer) {
-	npModule& m = M();
-	std::lock_guard<std::mutex> grd(m.lock);
-	auto it = m.queued.find(peer);
-	return (it == m.queued.end()) ? 0 : it->second;
 }
