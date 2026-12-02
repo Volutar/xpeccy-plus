@@ -123,7 +123,8 @@ struct npPeer {
 	int64_t helloAt = 0;
 	std::string localDesc;
 	std::string remoteDesc;		// guest: the host's, once it answers
-	bool gathered = false;
+	bool gathered = false;		// its description is sent
+	int64_t gatherAt = 0;
 };
 
 // what only the loop thread touches
@@ -392,6 +393,7 @@ void send_sealed(npPeer* p, const uint8_t* plain, size_t size) {
 
 void on_juice_state(juice_agent_t*, juice_state_t state, void* user);
 void on_juice_gathered(juice_agent_t*, void* user);
+void desc_ready(npPeer* p, const std::string& desc);
 void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user);
 void on_message(npPeer* p, int chan, const uint8_t* data, size_t size);
 void on_bye(int id, const std::string& reason);
@@ -404,6 +406,7 @@ npPeer* make_peer(int id, const std::string& name) {
 	p->id = id;
 	p->name = name;
 	p->created = now_us();
+	p->gatherAt = p->created;
 	// a later re-announce gives the session another id, and so another key: this link keeps its own
 	memcpy(p->psk, s.psk, sizeof(p->psk));
 	p->crypt.start(s.role == NP_ROLE_HOST);
@@ -526,66 +529,77 @@ void on_juice_gathered(juice_agent_t* agent, void* user) {
 		if ((s.gen & 0xffff) != gen) return;
 		npPeer* p = find_peer(id);
 		if (!p || p->gathered) return;
-		p->gathered = true;
-		p->localDesc = desc;
-		std::string out = desc;
-		if (s.relayOnly) {
-			bool any;
-			out = relay_only(desc, &any);
-			if (!any) {
-				const std::string why = "Relay only, but " + (s.ice.relayWhy.empty() ? std::string("the relay gave no address") : s.ice.relayWhy);
-				if (s.role == NP_ROLE_HOST) {
-					// refuse the guest: this host cannot hide behind a relay now
-					const std::string join = p->join;
-					const std::string server = s.server, sid = s.sid, token = s.token;
-					auto cancel = s.cancel;
-					M().caller.post([=]() {
-						QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", false}, {"reason", "no relay"}};
-						QJsonObject r;
-						std::string w;
-						lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &w);
-					});
-				}
-				end_peer(id, why, nullptr);
-				return;
-			}
-		}
-		// the addresses, the outside one too: only at the most detailed level
-		xlog(XLG_NET, XLL_TRACE, "netplay: link %d description:\n%s", id, out.c_str());
-		const unsigned g = s.gen;
-		const std::string server = s.server;
-		const std::string token = s.token;
-		auto cancel = s.cancel;
-		if (s.role == NP_ROLE_HOST) {
-			const std::string sid = s.sid;
-			const std::string join = p->join;
-			M().caller.post([=]() {
-				QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", true}, {"desc", QString::fromStdString(out)}};
-				QJsonObject r;
-				std::string why;
-				const int code = lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &why);
-				if (code != 200) post_for(g, [id, why]() {end_peer(id, why, nullptr);});
-			});
-		} else {
-			const std::string join = s.joinId;
-			M().caller.post([=]() {
-				QJsonObject b{{"desc", QString::fromStdString(out)}};
-				QJsonObject r;
-				std::string why;
-				const int code = lobby_call("POST", server + "/v1/joins/" + join, &b, token, 20, cancel.get(), &r, &why);
-				post_for(g, [code, why]() {
-					npSession& s = M().s;
-					if (code != 200) {
-						end_session(why);
-						return;
-					}
-					// not back from further on: the host may have answered already
-					if (s.state == NP_STARTING) s.state = NP_ASKING;
-					s.dirty = true;
-				});
-			});
-		}
+		desc_ready(p, desc);
 	});
+}
+
+// the local description goes to the other side, once: when libjuice is done gathering,
+// or earlier from tick() when what is needed is there
+void desc_ready(npPeer* p, const std::string& gathered) {
+	npSession& s = M().s;
+	const int id = p->id;
+	p->gathered = true;
+	std::string desc = gathered;
+	// nothing more follows it: the other side need not wait for more
+	if (desc.find("a=end-of-candidates") == std::string::npos) desc += "a=end-of-candidates\r\n";
+	p->localDesc = desc;
+	std::string out = desc;
+	if (s.relayOnly) {
+		bool any;
+		out = relay_only(desc, &any);
+		if (!any) {
+			const std::string why = "Relay only, but " + (s.ice.relayWhy.empty() ? std::string("the relay gave no address") : s.ice.relayWhy);
+			if (s.role == NP_ROLE_HOST) {
+				// refuse the guest: this host cannot hide behind a relay now
+				const std::string join = p->join;
+				const std::string server = s.server, sid = s.sid, token = s.token;
+				auto cancel = s.cancel;
+				M().caller.post([=]() {
+					QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", false}, {"reason", "no relay"}};
+					QJsonObject r;
+					std::string w;
+					lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &w);
+				});
+			}
+			end_peer(id, why, nullptr);
+			return;
+		}
+	}
+	// the addresses, the outside one too: only at the most detailed level
+	xlog(XLG_NET, XLL_TRACE, "netplay: link %d description:\n%s", id, out.c_str());
+	const unsigned g = s.gen;
+	const std::string server = s.server;
+	const std::string token = s.token;
+	auto cancel = s.cancel;
+	if (s.role == NP_ROLE_HOST) {
+		const std::string sid = s.sid;
+		const std::string join = p->join;
+		M().caller.post([=]() {
+			QJsonObject b{{"join", QString::fromStdString(join)}, {"accept", true}, {"desc", QString::fromStdString(out)}};
+			QJsonObject r;
+			std::string why;
+			const int code = lobby_call("POST", server + "/v1/sessions/" + sid + "/answer", &b, token, 20, cancel.get(), &r, &why);
+			if (code != 200) post_for(g, [id, why]() {end_peer(id, why, nullptr);});
+		});
+	} else {
+		const std::string join = s.joinId;
+		M().caller.post([=]() {
+			QJsonObject b{{"desc", QString::fromStdString(out)}};
+			QJsonObject r;
+			std::string why;
+			const int code = lobby_call("POST", server + "/v1/joins/" + join, &b, token, 20, cancel.get(), &r, &why);
+			post_for(g, [code, why]() {
+				npSession& s = M().s;
+				if (code != 200) {
+					end_session(why);
+					return;
+				}
+				// not back from further on: the host may have answered already
+				if (s.state == NP_STARTING) s.state = NP_ASKING;
+				s.dirty = true;
+			});
+		});
+	}
 }
 
 void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
@@ -988,6 +1002,29 @@ void tick() {
 	const int64_t t = now_us();
 	std::vector<std::pair<int, std::string>> ends;
 	for (auto& p : s.peers) {
+		// libjuice calls gathering done only when every server has answered or timed out: a
+		// relay that cannot be reached (an IPv6 address without IPv6) takes it 24 s. A relayed
+		// address, or a public one with no relay offered, will do: it goes half a second after
+		// it is there; anything gathered goes after 5 s, unless relay only wants a relay
+		if (!p->gathered && p->agent) {
+			const int64_t since = t - p->gatherAt;
+			if (since >= 500000) {
+				char sdp[JUICE_MAX_SDP_STRING_LEN];
+				if (juice_get_local_description(p->agent, sdp, sizeof(sdp)) == 0) {
+					const std::string d(sdp);
+					const bool relay = has_candidate(d, "relay");
+					const bool enough = relay || (s.ice.turn.empty() && has_candidate(d, "srflx"));
+					const bool late = (since >= 5000000) && !s.relayOnly && has_candidate(d, "host");
+					// never the relay-only case with no relay here: that one ends the peer, which
+					// must not happen inside this loop
+					if (enough || late) {
+						xlog(XLG_NET, XLL_DEBUG, "netplay: link %d sends its description after %d ms, gathering goes on",
+							p->id, (int)(since / 1000));
+						desc_ready(p.get(), d);
+					}
+				}
+			}
+		}
 		if (p->connected && !p->confirmed) {
 			// hellos until a sealed packet comes back
 			if (t - p->helloAt >= 200000) {
