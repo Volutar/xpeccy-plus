@@ -57,7 +57,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 		ev->ignore();
 	} else if (ev->button() == X_MidButton) {
 		// none given: the machine's button while grabbed
-		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), at) && grabMice) comp->mouse->mmb = 1;
+		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), at) && grabMice) x_mouse_press(comp, XM_MMB, 0);
 	} else if (mouseGesture(mouse_button_act(ev->button()), ev->modifiers(), at)) {
 		return;
 	} else if ((grabMice ? ((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton))
@@ -68,11 +68,11 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
-				if (grabMice) comp->mouse->lmb = 1;
+				if (grabMice) x_mouse_press(comp, XM_LMB, 0);
 				break;
 			case Qt::RightButton:
 				if (grabMice) {
-					comp->mouse->rmb = 1;
+					x_mouse_press(comp, XM_RMB, 0);
 				} else {
 					// opened on the press, so the release of the same button
 					// lands in the menu - xRootMenu drops it (see emulwin.cpp)
@@ -110,7 +110,7 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 		switch (ev->button()) {
 			case Qt::LeftButton:
 				if (grabMice) {
-					comp->mouse->lmb = 0;
+					x_mouse_release(comp, XM_LMB);
 				} else if (!(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
 						&& (comp->mouse->used || (paceClockNs() - mouseReadAt < MOUSE_READ_NS))) {
 					mouseGrabOn();		// a click takes it only while a program reads it
@@ -118,11 +118,11 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 				break;
 			case Qt::RightButton:
 				if (grabMice) {
-					comp->mouse->rmb = 0;
+					x_mouse_release(comp, XM_RMB);
 				}
 				break;
 			case X_MidButton:
-				if (grabMice) comp->mouse->mmb = 0;
+				if (grabMice) x_mouse_release(comp, XM_MMB);
 				break;
 			default: break;
 		}
@@ -135,7 +135,7 @@ void MainWin::wheelEvent(QWheelEvent* ev) {
 		ev->ignore();
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
-			mousePress(comp->mouse, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
+			x_mouse_press(comp, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
 	} else if (!mouseGesture(mouse_wheel_act(ev->angleDelta()), ev->modifiers(), ev->position().toPoint())) {
 		ev->ignore();
 	}
@@ -209,7 +209,7 @@ void MainWin::mouseGrabOn() {
 
 void MainWin::mouseGrabOff() {
 	grabMice = 0;
-	conf.zx->mouse->mmb = 0;	// (let go by its own button: never to be held after)
+	x_mouse_release(conf.zx, XM_MMB);	// (let go by its own button: never to be held after)
 	releaseMouse();
 	mouseClip(false);
 	rawMouse(false);
@@ -431,9 +431,7 @@ void MainWin::mouseRead() {
 	comp->mouse->ydelta = (int)fy;
 	mouseRemX = fx - comp->mouse->xdelta;
 	mouseRemY = fy - comp->mouse->ydelta;
-	if (comp->mouse->xdelta || comp->mouse->ydelta) x_input_bump();
-	comp->mouse->xpos += comp->mouse->xdelta;
-	comp->mouse->ypos -= comp->mouse->ydelta;	// axis is reverted
+	x_mouse_move(comp, comp->mouse->xdelta, -comp->mouse->ydelta);	// axis is reverted
 	// while one is pending, again only once on the edge or out: the moves in flight
 	// can put the pointer back over a recentering, a mouse by steps too
 	if (winFar(gpos) && (!warpTtl || !winInner(gpos)))

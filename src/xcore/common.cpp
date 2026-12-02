@@ -16,6 +16,7 @@
 #include "fastload.h"
 #include "cheats.h"
 #include "vidrec.h"
+#include "npsync.h"
 #include "../filer.h"
 
 #ifdef _WIN32
@@ -54,19 +55,124 @@ std::atomic<int> xUserResets(0);
 
 // Every write to the machine's keyboard from the gui goes under the emulation's
 // lock: the emulation thread runs the ps/2 repeat and reads the scancode log
-// meanwhile, and run-ahead puts the whole keyboard back as it was.
-void x_key(Computer* comp, keyEntry* ent, int press) {
+// meanwhile, and run-ahead puts the whole keyboard back as it was. In a netplay
+// session none of it reaches the machine from here: it goes into this side's slot,
+// which the emulation thread applies at the frame end (npsync.h).
+void x_key_grab(Computer* comp, keyEntry* ent, int press, int grab) {
+	if (np_active()) {
+		np_in_key(ent, press, grab);
+		return;
+	}
 	cbHwKey cb = press ? comp->hw->keyp : comp->hw->keyr;
 	if (!cb) return;
 	x_input_bump();
 	emu_lock();
+	comp->keyb->grab = grab ? 1 : 0;
 	cb(comp, ent);
 	emu_unlock();
 }
 
+void x_key(Computer* comp, keyEntry* ent, int press) {
+	x_key_grab(comp, ent, press, comp->keyb->grab);
+}
+
 void x_kbd_release_all(Keyboard* kbd) {
+	if (np_active()) {
+		np_in_release_all();
+		return;
+	}
 	emu_lock();
 	kbdReleaseAll(kbd);
+	emu_unlock();
+}
+
+void x_kbd_raw(Keyboard* kbd, keyEntry* ent, int press) {
+	if (np_active()) {
+		np_in_key_raw(ent, press);
+		return;
+	}
+	emu_lock();
+	if (press) kbd_press(kbd, ent);
+	else kbd_release(kbd, ent);
+	emu_unlock();
+}
+
+void x_nxrow(Keyboard* kbd, int row, int col, int press) {
+	if (np_active()) {
+		np_in_nxrow(row, col, press);
+		return;
+	}
+	emu_lock();
+	if (press) kbd->nxKeys[row & 7] |= (1 << col);
+	else kbd->nxKeys[row & 7] &= ~(1 << col);
+	emu_unlock();
+}
+
+void x_joy(Computer* comp, Joystick* joy, int mask, int press) {
+	if (np_active()) {
+		np_in_joy((joy == comp->joyb) ? 1 : 0, mask, press);
+	} else if (press) {
+		joyPress(joy, mask);
+	} else {
+		joyRelease(joy, mask);
+	}
+}
+
+// the buttons and the wheel by netplay; the directions are the window's own, it
+// moves the counters by them (x_mouse_move)
+static int x_mouse_bit(int wut) {
+	switch (wut) {
+		case XM_LMB: return 1;
+		case XM_RMB: return 2;
+		case XM_MMB: return 4;
+	}
+	return 0;
+}
+
+void x_mouse_press(Computer* comp, int wut, int val) {
+	if (np_active() && x_mouse_bit(wut)) {
+		np_in_mouse_btn(x_mouse_bit(wut), 1);
+	} else if (np_active() && ((wut == XM_WHEELUP) || (wut == XM_WHEELDN))) {
+		np_in_mouse_wheel((wut == XM_WHEELDN) ? 1 : -1);
+	} else {
+		mousePress(comp->mouse, wut, val);
+	}
+}
+
+void x_mouse_release(Computer* comp, int wut) {
+	if (np_active() && x_mouse_bit(wut)) np_in_mouse_btn(x_mouse_bit(wut), 0);
+	else mouseRelease(comp->mouse, wut);
+}
+
+void x_mouse_move(Computer* comp, int dx, int dy) {
+	if (!dx && !dy) return;
+	if (np_active()) {
+		np_in_mouse_move(dx, dy);
+		return;
+	}
+	x_input_bump();
+	comp->mouse->xpos += dx;
+	comp->mouse->ypos += dy;
+}
+
+void x_mouse_release_all(Computer* comp) {
+	if (np_active()) {
+		for (int b = 1; b <= 4; b <<= 1) np_in_mouse_btn(b, 0);
+		comp->mouse->autox = 0;		// the window's own
+		comp->mouse->autoy = 0;
+		return;
+	}
+	mouseReleaseAll(comp->mouse);
+}
+
+// the Next raises it on the CPU at once
+void x_nmi(Computer* comp, int press) {
+	if (np_active()) {
+		np_in_nmi(press);
+		return;
+	}
+	emu_lock();
+	comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
 	emu_unlock();
 }
 

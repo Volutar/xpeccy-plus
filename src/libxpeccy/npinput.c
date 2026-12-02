@@ -1,0 +1,500 @@
+#include <stdlib.h>
+#include <string.h>
+
+#include "npinput.h"
+#include "xlog.h"
+
+// A record is a list of events: a kind byte, then its fields. Numbers are varints,
+// signed ones zigzagged, so a frame of nothing is no bytes at all and a key is a
+// handful. Nothing in it is a pointer or depends on the host's byte order.
+
+enum {
+	NPE_KEY = 1,	// flags, field mask, the fields present
+	NPE_NXROW,	// row, column, down
+	NPE_JOY,	// which, state
+	NPE_MOUSE,	// dx, dy, buttons, wheel
+	NPE_NMI		// down
+};
+
+// the keyEntry fields a key carries, when they are not empty
+enum {
+	NPF_KEY = 1, NPF_ZX = 2, NPF_EXT = 4, NPF_EXTSH = 8, NPF_CH = 16, NPF_CHHELD = 32,
+	NPF_ATM = 64, NPF_PS = 128, NPF_AT = 256, NPF_XT = 512
+};
+
+void npr_clear(npRec* r) {
+	r->len = 0;
+}
+
+void npr_free(npRec* r) {
+	free(r->data);
+	r->data = NULL;
+	r->len = 0;
+	r->cap = 0;
+}
+
+static void put_byte(npRec* r, int b) {
+	if (r->len >= r->cap) {
+		int cap = r->cap ? r->cap * 2 : 64;
+		unsigned char* p = (unsigned char*)realloc(r->data, cap);
+		if (!p) return;
+		r->data = p;
+		r->cap = cap;
+	}
+	r->data[r->len++] = (unsigned char)b;
+}
+
+void npr_append(npRec* r, const unsigned char* p, int len) {
+	for (int i = 0; i < len; i++) put_byte(r, p[i]);
+}
+
+static void put_uint(npRec* r, unsigned int v) {
+	while (v >= 0x80) {
+		put_byte(r, (v & 0x7f) | 0x80);
+		v >>= 7;
+	}
+	put_byte(r, v);
+}
+
+static void put_int(npRec* r, int v) {
+	put_uint(r, ((unsigned int)v << 1) ^ (unsigned int)(v >> 31));
+}
+
+static void put_seq(npRec* r, const unsigned char* s) {
+	int n = (int)strnlen((const char*)s, KEYSEQ_MAXLEN);
+	put_uint(r, n);
+	for (int i = 0; i < n; i++) put_byte(r, s[i]);
+}
+
+static void put_entry(npRec* r, const keyEntry* e) {
+	int mask = 0;
+	if (e->key) mask |= NPF_KEY;
+	if (e->zxKey[0]) mask |= NPF_ZX;
+	if (e->extKey[0]) mask |= NPF_EXT;
+	if (e->extShKey[0]) mask |= NPF_EXTSH;
+	if (e->chKey[0]) mask |= NPF_CH;
+	if (e->chHeld) mask |= NPF_CHHELD;
+	if (e->atmCode.cpmCode || e->atmCode.rowScan) mask |= NPF_ATM;
+	if (e->psCode) mask |= NPF_PS;
+	if (e->atCode) mask |= NPF_AT;
+	if (e->xtCode) mask |= NPF_XT;
+	put_uint(r, mask);
+	if (mask & NPF_KEY) put_int(r, e->key);
+	if (mask & NPF_ZX) put_seq(r, e->zxKey);
+	if (mask & NPF_EXT) put_seq(r, e->extKey);
+	if (mask & NPF_EXTSH) put_seq(r, e->extShKey);
+	if (mask & NPF_CH) put_seq(r, e->chKey);
+	if (mask & NPF_CHHELD) put_int(r, e->chHeld);
+	if (mask & NPF_ATM) {
+		put_byte(r, e->atmCode.cpmCode);
+		put_byte(r, e->atmCode.rowScan);
+	}
+	if (mask & NPF_PS) put_int(r, e->psCode);
+	if (mask & NPF_AT) put_int(r, e->atCode);
+	if (mask & NPF_XT) put_int(r, e->xtCode);
+}
+
+void npr_key(npRec* r, const keyEntry* e, int flags) {
+	put_byte(r, NPE_KEY);
+	put_uint(r, flags);
+	put_entry(r, e);
+}
+
+void npr_nxrow(npRec* r, int row, int col, int down) {
+	put_byte(r, NPE_NXROW);
+	put_byte(r, row & 7);
+	put_byte(r, col & 7);
+	put_byte(r, down ? 1 : 0);
+}
+
+void npr_joy(npRec* r, int which, int state) {
+	put_byte(r, NPE_JOY);
+	put_byte(r, which & 1);
+	put_byte(r, state & 0xff);
+}
+
+void npr_mouse(npRec* r, int dx, int dy, int buttons, int wheel) {
+	put_byte(r, NPE_MOUSE);
+	put_int(r, dx);
+	put_int(r, dy);
+	put_byte(r, buttons & 7);
+	put_int(r, wheel);
+}
+
+void npr_nmi(npRec* r, int down) {
+	put_byte(r, NPE_NMI);
+	put_byte(r, down ? 1 : 0);
+}
+
+// reading: pos past the end means the record was broken
+typedef struct {
+	const unsigned char* p;
+	int len;
+	int pos;
+} npRd;
+
+static int get_byte(npRd* d) {
+	if (d->pos >= d->len) {
+		d->pos = d->len + 1;
+		return 0;
+	}
+	return d->p[d->pos++];
+}
+
+static unsigned int get_uint(npRd* d) {
+	unsigned int v = 0;
+	for (int sh = 0; sh < 35; sh += 7) {
+		int b = get_byte(d);
+		v |= (unsigned int)(b & 0x7f) << sh;
+		if (!(b & 0x80)) return v;
+	}
+	d->pos = d->len + 1;		// more than 5 bytes: no number of ours
+	return 0;
+}
+
+static int get_int(npRd* d) {
+	unsigned int v = get_uint(d);
+	return (int)(v >> 1) ^ -(int)(v & 1);
+}
+
+static void get_seq(npRd* d, unsigned char* dst) {
+	unsigned int n = get_uint(d);
+	if (n >= KEYSEQ_MAXLEN) {	// one byte is the terminator
+		d->pos = d->len + 1;
+		return;
+	}
+	for (unsigned int i = 0; i < n; i++) dst[i] = get_byte(d);
+}
+
+static int rd_broken(npRd* d) {
+	return d->pos > d->len;
+}
+
+// a key as put_entry() wrote it; the name is no one's
+static void get_entry(npRd* d, keyEntry* e) {
+	memset(e, 0, sizeof(keyEntry));
+	e->name = "";
+	int mask = get_uint(d);
+	if (mask & NPF_KEY) e->key = get_int(d);
+	if (mask & NPF_ZX) get_seq(d, e->zxKey);
+	if (mask & NPF_EXT) get_seq(d, e->extKey);
+	if (mask & NPF_EXTSH) get_seq(d, e->extShKey);
+	if (mask & NPF_CH) get_seq(d, e->chKey);
+	if (mask & NPF_CHHELD) e->chHeld = get_int(d);
+	if (mask & NPF_ATM) {
+		e->atmCode.cpmCode = get_byte(d);
+		e->atmCode.rowScan = get_byte(d);
+	}
+	if (mask & NPF_PS) e->psCode = get_int(d);
+	if (mask & NPF_AT) e->atCode = get_int(d);
+	if (mask & NPF_XT) e->xtCode = get_int(d);
+}
+
+// the joysticks and the mouse buttons as the slots on them hold them
+static void np_mach_out(Computer* comp, npMach* m, const npSlotRule* table) {
+	int j1 = 0, j2 = 0, mb = 0;
+	for (int s = 0; s < NP_SLOTS; s++) {
+		for (int j = 0; j < 2; j++) {
+			if (table[s].joy[j] == NPJ_J1) j1 |= m->joy[s][j];
+			else if (table[s].joy[j] == NPJ_J2) j2 |= m->joy[s][j];
+		}
+		if (table[s].mouse) mb |= m->mbtn[s];
+	}
+	if ((comp->joy->state != j1) || (comp->joyb->state != j2)) x_input_bump();
+	comp->joy->state = j1;
+	comp->joyb->state = j2;
+	Mouse* mou = comp->mouse;
+	int was = (mou->lmb ? 1 : 0) | (mou->rmb ? 2 : 0) | (mou->mmb ? 4 : 0);
+	if (was != mb) x_input_bump();
+	mou->lmb = (mb & 1) ? 1 : 0;
+	mou->rmb = (mb & 2) ? 1 : 0;
+	mou->mmb = (mb & 4) ? 1 : 0;
+}
+
+static int np_apply_slot(Computer* comp, npMach* m, const npSlotRule* rule, int s, npRd* d) {
+	while ((d->pos < d->len) && !rd_broken(d)) {
+		int kind = get_byte(d);
+		switch (kind) {
+			case NPE_KEY: {
+				keyEntry e;
+				int flags = get_uint(d);
+				get_entry(d, &e);
+				if (rd_broken(d) || !rule->keys) break;
+				comp->keyb->grab = (flags & NPK_GRAB) ? 1 : 0;
+				if (flags & NPK_RAW) {
+					if (flags & NPK_DOWN) kbd_press(comp->keyb, &e);
+					else kbd_release(comp->keyb, &e);
+				} else {
+					cbHwKey cb = (flags & NPK_DOWN) ? comp->hw->keyp : comp->hw->keyr;
+					if (cb) {
+						x_input_bump();
+						cb(comp, &e);
+					}
+				}
+				break;
+			}
+			case NPE_NXROW: {
+				int row = get_byte(d) & 7;
+				int col = get_byte(d) & 7;
+				int down = get_byte(d);
+				if (rd_broken(d) || !rule->keys) break;
+				x_input_bump();
+				if (down) comp->keyb->nxKeys[row] |= (1 << col);
+				else comp->keyb->nxKeys[row] &= ~(1 << col);
+				break;
+			}
+			case NPE_JOY: {
+				int which = get_byte(d) & 1;
+				int state = get_byte(d);
+				if (rd_broken(d)) break;
+				m->joy[s][which] = state;
+				break;
+			}
+			case NPE_MOUSE: {
+				int dx = get_int(d);
+				int dy = get_int(d);
+				int btn = get_byte(d) & 7;
+				int wheel = get_int(d);
+				if (rd_broken(d) || !rule->mouse) break;
+				if (dx || dy || wheel) x_input_bump();
+				comp->mouse->xpos += dx;
+				comp->mouse->ypos += dy;
+				comp->mouse->wheel += wheel;
+				m->mbtn[s] = btn;
+				break;
+			}
+			case NPE_NMI: {
+				int down = get_byte(d);
+				if (rd_broken(d) || !rule->nmi) break;
+				comp_irq(down ? IRQ_NMI : IRQ_NMI_UP, comp);
+				break;
+			}
+			default:
+				d->pos = d->len + 1;
+				break;
+		}
+	}
+	return !rd_broken(d);
+}
+
+int np_apply(Computer* comp, npMach* m, const npSlotRule* table, const unsigned char* const* rec, const int* len) {
+	int ok = 1;
+	for (int s = 0; s < NP_SLOTS; s++) {
+		if (!rec[s] || (len[s] <= 0)) continue;
+		npRd d = {rec[s], len[s], 0};
+		if (!np_apply_slot(comp, m, &table[s], s, &d)) {
+			xlog(XLG_CORE, XLL_WARN, "netplay: slot %i's input of %i bytes is broken", s, len[s]);
+			ok = 0;
+		}
+	}
+	np_mach_out(comp, m, table);
+	return ok;
+}
+
+void np_mach_clear(Computer* comp, npMach* m) {
+	memset(m, 0, sizeof(npMach));
+	kbdReleaseAll(comp->keyb);
+	comp->joy->state = 0;
+	comp->joyb->state = 0;
+	mouseReleaseAll(comp->mouse);
+}
+
+// The hold
+
+void np_hold_get(npHold* h, Computer* comp, const npMach* m) {
+	h->kbd = *comp->keyb;
+	h->joy[0] = comp->joy->state;
+	h->joy[1] = comp->joyb->state;
+	h->mx = comp->mouse->xpos;
+	h->my = comp->mouse->ypos;
+	h->mwheel = comp->mouse->wheel;
+	h->mbtn = (comp->mouse->lmb ? 1 : 0) | (comp->mouse->rmb ? 2 : 0) | (comp->mouse->mmb ? 4 : 0);
+	h->mach = *m;
+	h->tape = *comp->tape;
+}
+
+void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
+	Keyboard* kbd = comp->keyb;
+	xKbdCore* core = kbd->core;		// the live keyboard's own; a copy in this process has the same
+	cbirq xirq = kbd->xirq;
+	void* xptr = kbd->xptr;
+	*kbd = h->kbd;
+	kbd->core = core;
+	kbd->xirq = xirq;
+	kbd->xptr = xptr;
+	comp->joy->state = h->joy[0];
+	comp->joyb->state = h->joy[1];
+	comp->mouse->xpos = h->mx;
+	comp->mouse->ypos = h->my;
+	comp->mouse->wheel = h->mwheel;
+	comp->mouse->lmb = (h->mbtn & 1) ? 1 : 0;
+	comp->mouse->rmb = (h->mbtn & 2) ? 1 : 0;
+	comp->mouse->mmb = (h->mbtn & 4) ? 1 : 0;
+	*m = h->mach;
+	if (tap_same_image(comp->tape, &h->tape)) tap_copy_pos(comp->tape, &h->tape);
+	x_input_bump();
+}
+
+// One walk over the fields for both ways, so the two cannot drift apart: writing
+// (w set) or reading (d set) the same list.
+typedef struct {
+	npRec* w;
+	npRd* d;
+} npIO;
+
+static void io_int(npIO* io, int* v) {
+	if (io->w) put_int(io->w, *v);
+	else *v = get_int(io->d);
+}
+
+static void io_ll(npIO* io, long long* v) {
+	if (io->w) {
+		unsigned long long z = ((unsigned long long)*v << 1) ^ (unsigned long long)(*v >> 63);
+		while (z >= 0x80) {
+			put_byte(io->w, (int)(z & 0x7f) | 0x80);
+			z >>= 7;
+		}
+		put_byte(io->w, (int)z);
+	} else {
+		unsigned long long z = 0;
+		int sh;
+		for (sh = 0; sh < 70; sh += 7) {
+			int b = get_byte(io->d);
+			z |= (unsigned long long)(b & 0x7f) << sh;
+			if (!(b & 0x80)) break;
+		}
+		if (sh >= 70) io->d->pos = io->d->len + 1;
+		*v = (long long)(z >> 1) ^ -(long long)(z & 1);
+	}
+}
+
+static void io_bytes(npIO* io, unsigned char* p, int n) {
+	for (int i = 0; i < n; i++) {
+		if (io->w) put_byte(io->w, p[i]);
+		else p[i] = get_byte(io->d);
+	}
+}
+
+static void io_u8(npIO* io, unsigned char* v) {
+	io_bytes(io, v, 1);
+}
+
+static void io_u16(npIO* io, unsigned short* v) {
+	int x = *v;
+	io_int(io, &x);
+	*v = (unsigned short)x;
+}
+
+static void io_ints(npIO* io, int* v, int n) {
+	for (int i = 0; i < n; i++) io_int(io, &v[i]);
+}
+
+static void io_entry(npIO* io, keyEntry* e) {
+	if (io->w) put_entry(io->w, e);
+	else get_entry(io->d, e);
+}
+
+// what the machine keeps of its keyboard: every field but the pointers
+static void io_kbd(npIO* io, Keyboard* k) {
+	int bits[4] = {k->wcom, k->warg, k->grab, k->lock};
+	int i;
+	io_ints(io, bits, 4);
+	k->wcom = bits[0] ? 1 : 0;
+	k->warg = bits[1] ? 1 : 0;
+	k->grab = bits[2] ? 1 : 0;
+	k->lock = bits[3] ? 1 : 0;
+	io_u8(io, &k->port);
+	io_u8(io, &k->scanmask);
+	io_int(io, &k->com);
+	io_int(io, &k->arg);
+	io_u8(io, &k->keycode);
+	io_u8(io, &k->lastkey);
+	io_u8(io, &k->flag1);
+	io_u8(io, &k->flag2);
+	io_ints(io, &k->matrix[0][0], 16 * 16);
+	io_ints(io, k->map, 8);
+	io_int(io, &k->extkey);
+	io_int(io, &k->prfshift);
+	io_ints(io, k->prfsh, 8);
+	io_bytes(io, k->nxKeys, 8);
+	io_u8(io, &k->nxCaps);
+	io_u8(io, &k->nxSym);
+	io_u16(io, &k->nxLast);
+	io_bytes(io, k->nxDown, 64);
+	for (i = 0; i < 4; i++) io_u16(io, &k->nxW[i]);
+	io_int(io, &k->nxScan);
+	io_int(io, &k->nxNmiDown);
+	io_ll(io, &k->nxNmiAt);
+	io_int(io, &k->nxNmiCut);
+	io_int(io, &k->cbLead);
+	io_int(io, &k->cbLag);
+	io_int(io, &k->cbWait);
+	io_int(io, &k->cbRel);
+	io_bytes(io, k->cbKeys, KEYSEQ_MAXLEN);
+	io_bytes(io, k->cbThen, KEYSEQ_MAXLEN);
+	for (i = 0; i < KBD_TY_MODS; i++) {
+		io_int(io, &k->tyMod[i].key);
+		io_int(io, &k->tyMod[i].hid);
+		io_bytes(io, k->tyMod[i].zx, KEYSEQ_MAXLEN);
+	}
+	for (i = 0; i < KBD_TY_KEYS; i++) {
+		io_int(io, &k->tyKey[i].key);
+		io_int(io, &k->tyKey[i].held);
+		io_bytes(io, k->tyKey[i].zx, KEYSEQ_MAXLEN);
+	}
+	io_int(io, &k->pcmode);
+	io_int(io, &k->pcmodeovr);
+	io_bytes(io, k->log, 16);
+	io_u8(io, &k->logStart);
+	io_u8(io, &k->logEnd);
+	io_entry(io, &k->kent);
+	io_int(io, &k->per);
+	io_int(io, &k->kdel);
+	io_int(io, &k->kper);
+}
+
+#define NP_HOLD_VER	1
+
+static void io_hold(npIO* io, npHold* h) {
+	int ver = NP_HOLD_VER;
+	io_int(io, &ver);
+	if (!io->w && (ver != NP_HOLD_VER)) {
+		io->d->pos = io->d->len + 1;
+		return;
+	}
+	io_kbd(io, &h->kbd);
+	io_ints(io, h->joy, 2);
+	io_int(io, &h->mx);
+	io_int(io, &h->my);
+	io_u8(io, &h->mwheel);
+	io_u8(io, &h->mbtn);
+	for (int s = 0; s < NP_SLOTS; s++) {
+		io_bytes(io, h->mach.joy[s], 2);
+		io_u8(io, &h->mach.mbtn[s]);
+	}
+}
+
+void npr_hold(npRec* r, Computer* comp, const npMach* m) {
+	npHold* h = (npHold*)malloc(sizeof(npHold));
+	if (!h) return;
+	np_hold_get(h, comp, m);
+	npIO io = {r, NULL};
+	io_hold(&io, h);
+	free(h);
+}
+
+int np_hold_read(Computer* comp, npMach* m, const unsigned char* p, int len) {
+	npHold* h = (npHold*)malloc(sizeof(npHold));
+	if (!h) return 0;
+	np_hold_get(h, comp, m);		// the pointers and the tape as they stand here
+	npRd d = {p, len, 0};
+	npIO io = {NULL, &d};
+	io_hold(&io, h);
+	int ok = !rd_broken(&d) && (d.pos == len);
+	if (ok) {
+		h->kbd.kent.name = "";
+		np_hold_put(h, comp, m);
+	}
+	free(h);
+	return ok;
+}

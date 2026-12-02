@@ -21,6 +21,7 @@
 #include "xcore/tapetrap.h"
 #include "xcore/vfilters.h"
 #include "xcore/serial.h"
+#include "xcore/npsync.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/xstate.h"
 #include "libxpeccy/xreplay.h"
@@ -1026,11 +1027,10 @@ void xThread::emuCycle(Computer* comp) {
 			comp->frmCount++;
 			int mdx, mdy;
 			pad_mouse_frame(comp->vid->nsPerFrame, &mdx, &mdy);
-			if (mdx || mdy) x_input_bump();
-			comp->mouse->xpos += mdx;
-			comp->mouse->ypos += mdy;
+			x_mouse_move(comp, mdx, mdy);
 			ldc_frame();
 			autostart_frame(comp);
+			np_frame_end(comp);		// a netplay session's input, the frame's typing in it
 			fastload_frame(comp);
 			rzx_seek_frame(comp);
 			rzxr_frame(comp);
@@ -1292,12 +1292,14 @@ static void bench_key_set(Computer* comp, benchKey& k, int press) {
 		case BK_JOY:
 		case BK_JOYB: {
 			Joystick* joy = (k.kind == BK_JOYB) ? comp->joyb : comp->joy;
-			if (press) joyPress(joy, k.mask);
+			if (np_active()) x_joy(comp, joy, k.mask, press);
+			else if (press) joyPress(joy, k.mask);
 			else joyRelease(joy, k.mask);
 			break;
 		}
 		case BK_NMI:
-			comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
+			if (np_active()) np_in_nmi(press);
+			else comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
 			break;
 		case BK_POWER:
 			if (press) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
@@ -1320,8 +1322,11 @@ static void bench_key_set(Computer* comp, benchKey& k, int press) {
 	}
 }
 
-static void bench_keys_step(Computer* comp, int frame) {
+// kinds: a mask of 1 << BK_*. In a netplay session the input goes in at the frame
+// end (np_frame_source), the resets and the turbo between the cycles as ever
+static void bench_keys_step(Computer* comp, int frame, int kinds = ~0) {
 	for (benchKey& k : bkList) {
+		if (!(kinds & (1 << k.kind))) continue;
 		if ((k.state == 0) && (frame >= k.at)) {
 			bench_key_set(comp, k, 1);
 			k.state = 1;
@@ -1480,13 +1485,18 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	int f0 = conf.vid.fcount;
 	int fk = f0;			// --bench-keys counts from here
 	bench_keys_parse(benchKeys);
+	// in a netplay session the input is pressed as a player's, in at the frame end
+	const int bkInput = (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_NMI) | (1 << BK_PC);
+	const int bkLoop = np_active() ? ~bkInput : ~0;
+	if (np_active())
+		np_frame_source = [fk, bkInput](Computer* c) {bench_keys_step(c, conf.vid.fcount - fk, bkInput);};
 	benchStop = f0 + skip;		// and on a frame, so both builds start measuring on the same one
 	while ((conf.vid.fcount - f0 < skip) && !(conf.emu.pause & ~PR_DEZOG)) {
 		if (bench_held()) continue;
 		conf.snd.need = full ? 256 : 0;
 		emu_lock();
 		emuCycle(comp);
-		bench_keys_step(comp, conf.vid.fcount - fk);
+		bench_keys_step(comp, conf.vid.fcount - fk, bkLoop);
 		emu_unlock();
 		benchApplyStep(conf.vid.fcount - fk);
 	}
@@ -1548,7 +1558,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 		conf.snd.need = full ? 256 : 0;
 		emu_lock();
 		emuCycle(comp);
-		bench_keys_step(comp, conf.vid.fcount - fk);
+		bench_keys_step(comp, conf.vid.fcount - fk, bkLoop);
 		if ((benchDrawEvery > 1) && (conf.vid.fcount != fd)) {
 			fd = conf.vid.fcount;
 			vid_set_nodraw_next(comp->vid, (fd - f0 + 1) % every != 0);
@@ -1657,6 +1667,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	else if (rw > 0)
 		fprintf(stdout, "rewind: %i snapshots, %u KB\n", rewind_count(), (unsigned)(rewind_bytes() >> 10));
 	conf.emu.rewind.on = rwOn;
+	np_frame_source = nullptr;
 	fflush(stdout);
 	fastload_hold(0);
 	fast_picture_hold(0);

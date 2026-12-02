@@ -887,21 +887,14 @@ void keyWindow::pressKeys(const QByteArray& zx, bool down) {
 	if (!kb || zx.isEmpty()) return;
 	int bit;
 	if (unsigned char* row = nextExtKey(kb, zx, &bit)) {
-		emu_lock();
-		if (down) *row |= bit;
-		else *row &= ~bit;
-		emu_unlock();
+		int col = 0;
+		while ((col < 7) && !(bit & (1 << col))) col++;
+		x_nxrow(kb, (int)(row - kb->nxKeys), col, down);
 		return;
 	}
 	memset(xent.zxKey, 0, sizeof(xent.zxKey));
 	memcpy(xent.zxKey, zx.constData(), std::min((int)zx.size(), KEYSEQ_MAXLEN - 1));
-	emu_lock();		// see x_key()
-	if (down) {
-		kbd_press(kb, &xent);
-	} else {
-		kbd_release(kb, &xent);
-	}
-	emu_unlock();
+	x_kbd_raw(kb, &xent, down);
 }
 
 // every key up: the machine's, and the Kempston's contacts this window latched
@@ -927,8 +920,8 @@ void keyWindow::syncJoy() {
 	int up = joyMine & ~want;
 	if (!down && !up) return;
 	emu_lock();
-	if (down) joyPress(joy, down);
-	if (up) joyRelease(joy, up);
+	if (down) x_joy(conf.zx, joy, down, 1);
+	if (up) x_joy(conf.zx, joy, up, 0);
 	emu_unlock();
 	joyMine = (joyMine | down) & ~up;
 }

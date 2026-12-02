@@ -21,6 +21,7 @@
 #include "xcore/pacing.h"
 #include "xcore/dezog.h"
 #include "xcore/netplay.h"
+#include "xcore/npsync.h"
 #include "xgui/dispsync.h"
 #include "xcore/autostart.h"
 #include "xcore/fastload.h"
@@ -149,6 +150,7 @@ void help() {
 	printf("Checks of the emulator itself:\n");
 	printf("--bench-split\t\thash so that a run cut by a snapshot compares with a whole one\n");
 	printf("--bench-rewind N\t1: report the rewind history, 2: check every snapshot in it\n");
+	printf("--np-local\t\ta netplay session of one: input latched at the frame end, as every side would\n");
 	printf("--bench-loops N\t\tskip loader loops: 1 exact, 2 edge detection, 3 exact, each skip checked\n");
 	printf("--bench-rzx N\t\tplay the RZX opened to its frame N\n");
 	printf("--bench-rzx-seek M\tthere, seek to frame M and play to N again\n");
@@ -1004,6 +1006,7 @@ int main(int ac,char** av) {
 	const char* bnSave = NULL;	// a snapshot of the machine at the end, by its extension
 	int bnSteps = 0;		// instructions run after the skip, to stop mid-frame
 	int bnSplit = 0;		// hash so that a run cut by a snapshot and one that is not compare
+	int npLocal = 0;		// --np-local
 	const char* bnState = NULL;	// the raw machine state at the end, for a byte diff of two runs
 	int bnNodraw = 0;
 	int bnHeat = 0;
@@ -1045,6 +1048,8 @@ int main(int ac,char** av) {
 			bnHeat = 1;
 		} else if (!strcmp(parg,"--bench-split")) {
 			bnSplit = 1;
+		} else if (!strcmp(parg,"--np-local")) {
+			npLocal = 1;
 		} else if (!strcmp(parg,"--bench-rzx-rec-final")) {
 			ethread.benchRecFinal = 1;
 		} else if (!strcmp(parg,"--video-auto")) {
@@ -1291,6 +1296,7 @@ int main(int ac,char** av) {
 	// a document macOS handed over before there was a window to open it through
 	if (!app.pendingFile.isEmpty()) given = true;
 	open_pending(app, mwin);
+	if (npLocal) np_local_start(conf.zx);
 
 	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), conf.dbg.pos.isNull() ? 0 : PW_CLIENT);	// 0,0: never moved, the frame's corner
 	if (!hlp) dezog_apply();
