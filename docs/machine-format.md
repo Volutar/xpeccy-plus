@@ -78,7 +78,8 @@ is skipped without a word.
 | `snow` | yes/no | the ULA snow effect |
 | `snow.crash` | yes/no | ...and RAM that cannot take it: hangs or resets |
 | `floatbus` | `none` `ula` `asic` `attr` | what a port nothing answers reads back: `#FF`, the byte the 48K/128K ULA is fetching, the same on a +2A/+3 gate array (its own ports, paging on, bit 0 forced), or the clones' port `#FF`, which gives the attribute of the cell being shown |
-| `border` | `default` `no` `tiny` `small` `medium` `full` `overscan` | the machine's own border size (View > Border); `default` or none: the size of Options > Video. A machine whose own screen modes are bigger than 256x192 ships with the size they fill |
+| `border.min` | `no` `tiny` `small` `medium` `full` `overscan` | the least border shown whatever the border size says, for a machine whose own screen modes are bigger than 256x192. Read from the definition, never written back |
+| `border.limit` | yes/no | `border.min` holds (yes, the default); with `no` any border size can be picked. View > Border > Machine's minimum |
 | `ULAplus` | yes/no | |
 | `DDpal` | yes/no | Profi's own palette registers |
 | `bright` | yes/no | the Robik: BRIGHT wired, two levels as on a 48K; `no` is every color bright, as the factory board |

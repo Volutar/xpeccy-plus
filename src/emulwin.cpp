@@ -3734,6 +3734,16 @@ void MainWin::initMenuBar() {
 			saveConfig();
 		});
 	}
+	// the machine's own: no size under the least its screen modes fill, or any
+	brdMenu->addSeparator();
+	brdLimitAct = brdMenu->addAction("Machine's minimum");
+	brdLimitAct->setCheckable(true);
+	connect(brdLimitAct, &QAction::triggered, this, [this](bool on) {
+		xm_border_limit_set(conf.zx, on);
+		vid_set_border_mode(conf.vid.border);
+		optResize();
+		xm_save_over();
+	});
 	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);	// the submenu itself may be off
 	// what fills the room beside a fitted picture: border first or not, then the
 	// fill; the plain picture has black only
@@ -4615,13 +4625,15 @@ void MainWin::doOptions() {
 
 // Each size as the Options label gives it on this machine: overscan's is the machine's own.
 // A machine whose screen modes need more border shows that much whatever is picked, so the
-// sizes under it are off, with no size of their own to give, and the whole submenu is off
-// where the machine always shows its whole frame.
+// sizes under it are off, with no size of their own to give - unless Machine's minimum is
+// off, which a machine with no minimum has nothing to do with.
 void MainWin::fillBorderMenu() {
 	Video* vid = conf.zx->vid;
 	int shown = qMax(conf.vid.border, vid->brdmin);
-	brdMenu->setEnabled(vid->brdmin < VID_BRD_OVERSCAN);
+	brdLimitAct->setEnabled(xm_border_min() > VID_BRD_NONE);
+	brdLimitAct->setChecked(brdLimitAct->isEnabled() && xm_border_limit());
 	foreach(QAction* act, brdMenu->actions()) {
+		if (act->isSeparator() || (act == brdLimitAct)) continue;
 		int mode = act->data().toInt();
 		QString name = QString(brd_mode_name(mode));
 		name[0] = name[0].toUpper();
