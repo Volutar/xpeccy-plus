@@ -11,6 +11,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
+- **Border**: View > Border can give the machine running a size of its own - a ZX Spectrum
+  Next at No, for one - while Default follows the Options slider for the rest.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
 
