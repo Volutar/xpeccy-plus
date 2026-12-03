@@ -150,5 +150,10 @@ extern long long xhost_time_fixed;
 unsigned int xhost_seed(void);
 // The time the machine's clocks read (CMOS, DS1307, the ATM2's keyboard controller), as
 // localtime() gives it: a netplay session's (xhost_session_start), --bench's frozen
-// one, or the host's. Not thread safe, as localtime() is not.
-struct tm* xhost_tm(void);
+// one, or the host's. Into out; NULL when the host cannot say.
+struct tm* xhost_tm(struct tm* out);
+// localtime() and gmtime() into the caller's tm, so two threads never share one
+struct tm* x_localtime(time_t, struct tm* out);
+struct tm* x_gmtime(time_t, struct tm* out);
+// days from 1970-01-01 of a civil date (H. Hinnant's algorithm; ds1307.c)
+long long days_from_civil(long long y, int m, int d);

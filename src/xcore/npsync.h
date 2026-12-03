@@ -1,14 +1,6 @@
-// A netplay session's machine side: the input of every slot latched at the frame end.
-//
-// With no session, input reaches the machine as it always did: the window writes it
-// under the emulation's lock at whatever T it gets there. In a session nothing from
-// the window touches the machine. What this side's devices do goes into the record of
-// the slot it owns, and the emulation thread applies the records of all slots at the
-// frame end - the same frame end on every side, so every side's machine sees the same
-// input at the same T (npinput.h).
-//
-// The window and the emulation thread both write the local record: x_key() and
-// friends (xcore.h) send here while a session is on.
+// A netplay session's machine side. In a session the window never touches the machine:
+// x_key() and friends (xcore.h) write this side's slot record, and the emulation thread
+// applies every slot's at the frame end, the same T on every side (npinput.h).
 
 #pragma once
 
@@ -25,7 +17,11 @@ static inline bool np_active() {return npOn.load(std::memory_order_relaxed) != 0
 // A session of one: this side owns slot 0, which drives everything (--np-local).
 // For trying the latch out with no one else.
 void np_local_start(Computer*);
-void np_stop(Computer*);
+// what a session turns off as it starts, out of the emulation's lock (the guards below
+// keep it off): slow motion and fast forward, rewind, the bench's loop skipping, which
+// goes by what this side has seen and a frame run again has not
+void np_guards_on();
+void np_stop(Computer*);	// no caller yet: netplay-sync ends a session with it
 
 // What this side's devices did, for the local slot's record. Any thread.
 void np_in_key(const keyEntry*, int down, int grab);
@@ -60,15 +56,19 @@ void np_event(int kind);
 // - slow motion and fast forward: refused (xspeed_toggle), every side runs at one pace;
 // - rewind: refused (rewind_want); a rollback is the session's own;
 // - fast loading's loop skipping: off (fastload_frame), it keeps state of the host's;
-// - a medium is written only in a frame run on known input (x_media_spec, the writers);
-//   a frame on a guess that wants a write is run again once the input is in;
+// - a medium is written only in a frame run on known input (x_media_spec, the writers,
+//   a tape's SAVE trap and recording too); a frame on a guess that wants a write is run
+//   again once the input is in;
+// - the SAVE trap starting a recording (no flash): not in a session, the window would
+//   start it at its own time; the user's Rec, Play and Stop are netplay-sync's events;
 // - run-ahead: left on, it is this side's own and puts the machine back;
 // - flash loading and the tape traps: run in a frame run again as in a live one (they
 //   are the session's settings, the same on every side).
 // - the serial lines: to nothing (serial_frame), the ESP-01 (the Next's, ZiFi's) taken out
 //   and the host's ports closed; their far ends are this host's and are not run again;
 // For netplay-sync, where the join decides it: folder disks (their files are the host's),
-// RZX play and recording.
+// RZX play and recording; the Debugger's steps and anything else that runs the machine
+// outside emuCycle (no np_frame_end there): refused in a session.
 
 // The bench's peer (--bench-np, npsync.cpp): one side of a session of `slots`, owning
 // `local`; the others' records come lateMin-lateMax frames late, from the seed. noise:

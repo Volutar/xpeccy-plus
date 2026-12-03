@@ -1328,15 +1328,20 @@ static unsigned int sess_seed = 0;
 static long long sess_done = 0;		// ns of the session at the last frame end
 static int sess_moved = 0;		// the machine replaced since: its time is another's
 
-// days from 1970-01-01 of a civil date (H. Hinnant's algorithm, as ds1307.c has it)
-static long long sess_days(long long y, int m, int d) {
-	long long era, yoe, doy, doe;
-	y -= (m <= 2);
-	era = ((y >= 0) ? y : (y - 399)) / 400;
-	yoe = y - era * 400;
-	doy = (153 * (m + ((m > 2) ? -3 : 9)) + 2) / 5 + d - 1;
-	doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-	return era * 146097 + doe - 719468;
+struct tm* x_localtime(time_t t, struct tm* out) {
+#ifdef _WIN32
+	return localtime_s(out, &t) ? NULL : out;
+#else
+	return localtime_r(&t, out);
+#endif
+}
+
+struct tm* x_gmtime(time_t t, struct tm* out) {
+#ifdef _WIN32
+	return gmtime_s(out, &t) ? NULL : out;
+#else
+	return gmtime_r(&t, out);
+#endif
 }
 
 static long long sess_floor_div(long long a, long long b) {
@@ -1344,10 +1349,10 @@ static long long sess_floor_div(long long a, long long b) {
 }
 
 long long xhost_local_secs(void) {
-	time_t t = xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL);
-	struct tm* tm = localtime(&t);
+	struct tm tmv;
+	struct tm* tm = x_localtime(xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL), &tmv);
 	if (!tm) return 0;
-	return sess_days(tm->tm_year + 1900LL, tm->tm_mon + 1, tm->tm_mday) * 86400 + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec;
+	return days_from_civil(tm->tm_year + 1900LL, tm->tm_mon + 1, tm->tm_mday) * 86400 + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec;
 }
 
 void xhost_session_start(Computer* comp, long long secs, unsigned int seed) {
@@ -1364,8 +1369,7 @@ void xhost_session_end(void) {
 	sess_comp = NULL;
 }
 
-long long xhost_session_secs(void) {
-	if (!sess_comp) return 0;
+static long long xhost_session_secs(void) {
 	return sess_secs + sess_floor_div(comp_ns(sess_comp) - sess_ns, 1000000000LL);
 }
 
@@ -1387,13 +1391,9 @@ void xhost_session_frame_start(Computer* comp) {
 	sess_ns = comp_ns(comp) - sess_done;
 }
 
-struct tm* xhost_tm(void) {
-	if (sess_comp) {
-		time_t t = (time_t)xhost_session_secs();
-		return gmtime(&t);
-	}
-	time_t t = xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL);
-	return localtime(&t);
+struct tm* xhost_tm(struct tm* out) {
+	if (sess_comp) return x_gmtime((time_t)xhost_session_secs(), out);
+	return x_localtime(xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL), out);
 }
 
 // What varies from one switch-on to the next: the session's seed, the host clock, or

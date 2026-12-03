@@ -9,6 +9,7 @@
 #include "../sound/soundrive.h"
 #include "../hdd.h"
 #include "../xstate.h"
+#include "../xhash.h"
 #include "../sdcard.h"
 #include "../nvram.h"
 
@@ -269,10 +270,11 @@ static const szxField fld_dif[] = {
 
 // a drive's head, motor and where the disk has turned to; what is in it is the
 // medium's, not the snapshot's
+#define FLP_BITS2	8		// rd, wr's word: the record's and the checksum's
 static const szxField fld_flp[] = {
 	FLDRAW("bits", 0, 4),		// motor, virt, door, changed, index
 	FLD(Floppy, dwait),
-	FLDRAW("bits2", 8, 4),		// rd, wr
+	FLDRAW("bits2", FLP_BITS2, 4),	// rd, wr
 	FLD(Floppy, trk),
 	FLD(Floppy, field),
 	FLD(Floppy, pos),
@@ -1034,6 +1036,13 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	if (comp->tape && comp->tape->blkCount) {
 		Tape tape = *comp->tape;
 		tape.blkChange = 0;		// the window's to clear, not the tape's
+		if (ext_for_sum) {		// the host's: the window's list and set, its saves, fast loading's quiet
+			tape.newBlock = 0;
+			tape.inSet = 0;
+			tape.wantNext = 0;
+			tape.changed = 0;
+			tape.mute = 0;
+		}
 		rec_fields(b, XR_TAPE, &tape, fld_tape);
 	}
 	// what the carried images were called, for putting them back under their names
@@ -1062,10 +1071,9 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	}
 }
 
-// The bits of the video's first word that are the picture's, not the machine's: whoever
-// runs the machine sets them at a frame end (fast_picture_frame), and a frame run again
-// after a rollback finds them as they were kept
-static unsigned sum_vid_still(void) {
+// The bits of the video's first word that are the picture's or the host's: the still
+// frame's (fast_picture_frame), an undrawn frame (frame skip), the Debugger's drawing
+static unsigned sum_vid_host(void) {
 	static unsigned mask = 0;
 	if (!mask) {
 		Video v;
@@ -1073,6 +1081,8 @@ static unsigned sum_vid_still(void) {
 		v.still = 1;
 		v.stillOk = 1;
 		v.stillBreak = 1;
+		v.nodraw = 1;
+		v.debug = 1;
 		memcpy(&mask, (const unsigned char*)&v + fld_vid[0].off, 4);	// "bits1"
 	}
 	return mask;
@@ -1087,7 +1097,7 @@ static unsigned sum_flp_light(void) {
 		memset(&f, 0, sizeof(f));
 		f.rd = 1;
 		f.wr = 1;
-		memcpy(&mask, (const unsigned char*)&f + 8, 4);		// "bits2"
+		memcpy(&mask, (const unsigned char*)&f + FLP_BITS2, 4);
 	}
 	return mask;
 }
@@ -1100,7 +1110,9 @@ static const struct {
 	unsigned (*mask)(void);
 	size_t off, len;
 } sum_skip[] = {
-	{XR_VID, "bits1", sum_vid_still, 0, 0},		// still, stillOk, stillBreak: the picture's
+	{XR_VID, "bits1", sum_vid_host, 0, 0},
+	// TSConf's layers the Debugger hides, and the sets they are drawn apart into meanwhile
+	{XR_VID, "tsconf", NULL, offsetof(Video, tsconf.hide) - offsetof(Video, tsconf), offsetof(Video, tsconf.layNext) - offsetof(Video, tsconf.hide)},
 	{XR_FLP + (0u << 24), "bits2", sum_flp_light, 0, 0},
 	{XR_FLP + (1u << 24), "bits2", sum_flp_light, 0, 0},
 	{XR_FLP + (2u << 24), "bits2", sum_flp_light, 0, 0},
@@ -1109,20 +1121,6 @@ static const struct {
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
 	{0, NULL, NULL, 0, 0}
 };
-
-static unsigned long long sum_mix(unsigned long long h, const unsigned char* p, size_t n) {
-	while (n >= 8) {
-		unsigned long long v;
-		memcpy(&v, p, 8);
-		h = (h ^ v) * 0x100000001b3ULL;
-		h ^= h >> 29;
-		p += 8;
-		n -= 8;
-	}
-	while (n-- > 0)
-		h = (h ^ *p++) * 0x100000001b3ULL;
-	return h;
-}
 
 // a field into the sum, but what sum_skip leaves out of it
 static unsigned long long sum_field(unsigned long long h, unsigned id, const unsigned char* key, size_t k, const unsigned char* val, size_t len) {
@@ -1133,21 +1131,18 @@ static unsigned long long sum_field(unsigned long long h, unsigned id, const uns
 			unsigned w;
 			memcpy(&w, val, 4);
 			w &= ~sum_skip[i].mask();
-			h = sum_mix(h, (const unsigned char*)&w, 4);
-			return sum_mix(h, val + 4, len - 4);
+			h = x_mix64(h, (const unsigned char*)&w, 4);
+			return x_mix64(h, val + 4, len - 4);
 		}
 		if (sum_skip[i].off + sum_skip[i].len > len) break;
-		h = sum_mix(h, val, sum_skip[i].off);
-		return sum_mix(h, val + sum_skip[i].off + sum_skip[i].len, len - sum_skip[i].off - sum_skip[i].len);
+		h = x_mix64(h, val, sum_skip[i].off);
+		return x_mix64(h, val + sum_skip[i].off + sum_skip[i].len, len - sum_skip[i].off - sum_skip[i].len);
 	}
-	return sum_mix(h, val, len);
+	return x_mix64(h, val, len);
 }
 
-// The records as a file would have them, field by field into the hash: the YM2203's
-// fm is made on the sound thread and left out (what the machine reads of the chip -
-// its timers, busy - is in its CHP record), and so are the names of carried images,
-// the card's path and the ESP, which are the host's. The RAM is the caller's, the
-// GS's past 512K too.
+// The records as a file has them, field by field into the hash, less the host's (see
+// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too.
 unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 	static szxBuf b = {NULL, 0, 0, 0};
 	b.len = 0;
@@ -1163,7 +1158,7 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 		const unsigned char* p = b.data + pos + 8;
 		pos += 8 + n;
 		if (pos > b.len) break;
-		h = sum_mix(h, (const unsigned char*)&id, 4);
+		h = x_mix64(h, (const unsigned char*)&id, 4);
 		// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
 		// walk as fields where they parse, the raw ones whole
 		size_t q = 0;
@@ -1177,14 +1172,14 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 			q += 1 + k + 2 + rd_word(p + q + 1 + k);
 		}
 		if (!fields || (q != n)) {
-			h = sum_mix(h, p, n);
+			h = x_mix64(h, p, n);
 			continue;
 		}
 		for (q = 0; q < n;) {
 			size_t k = p[q];
 			size_t len = rd_word(p + q + 1 + k);
 			const unsigned char* val = p + q + 1 + k + 2;
-			h = sum_mix(h, p + q, 1 + k + 2);
+			h = x_mix64(h, p + q, 1 + k + 2);
 			h = sum_field(h, id, p + q + 1, k, val, len);
 			q += 1 + k + 2 + len;
 		}

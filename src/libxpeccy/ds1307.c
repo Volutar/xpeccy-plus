@@ -12,8 +12,7 @@ enum {DS_PADDR = 0, DS_PPTR, DS_PDATA, DS_PREAD};
 
 #define DS_DAY		86400LL
 
-// days from 1970-01-01 of a civil date (H. Hinnant's algorithm)
-static long long days_from_civil(long long y, int m, int d) {
+long long days_from_civil(long long y, int m, int d) {
 	long long era, yoe, doy, doe;
 	y -= (m <= 2);
 	era = ((y >= 0) ? y : (y - 399)) / 400;
@@ -43,7 +42,8 @@ static long long ds_secs(int y, int mo, int d, int h, int mi, int s) {
 }
 
 static long long ds_host(void) {
-	struct tm* tm = xhost_tm();
+	struct tm tmv;
+	struct tm* tm = xhost_tm(&tmv);
 	if (!tm) return 0;
 	return ds_secs(tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
 }

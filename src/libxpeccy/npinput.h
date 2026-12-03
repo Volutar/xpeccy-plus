@@ -1,19 +1,9 @@
-// Netplay's input: what one participant's devices did in one frame, as bytes, and
-// what those bytes do to the machine.
-//
-// A slot is what one participant drives: its keyboard, two joysticks, a mouse, the
-// NMI button. Each frame of each slot is a short record of events, made on the side
-// that owns the slot and applied, unchanged, on every side at the same frame end -
-// so the machines see the same input at the same T wherever they run.
-//
-// A key travels resolved: the sender's keymap and typing have already turned the
-// host key into what the machine gets (keyEntry), so no keymap is sent and each
-// participant keeps the layout of its own keyboard. The session's table then says
-// which slots reach which device: keys of all slots OR by themselves (the matrix
-// counts presses), joysticks are the OR of the slots on each, mouse moves add up.
-//
-// What the slots hold in the machine (their joysticks, their mouse buttons) is kept
-// in npMach, beside the machine's own state: a rollback puts it back with the rest.
+// Netplay's input. A slot is what one participant drives (keyboard, two joysticks,
+// mouse, NMI); each frame of it is a record of events made by its owner and applied
+// unchanged on every side at the same frame end. Keys travel resolved (keyEntry), so
+// each side keeps its own keymap. The session's table routes slots to devices: keys
+// add up (the matrix counts presses), joysticks OR, mouse moves add. What the slots
+// hold in the machine is npMach, rolled back with it.
 
 #pragma once
 
@@ -54,7 +44,7 @@ typedef struct {
 } npRec;
 
 void npr_clear(npRec*);
-void npr_free(npRec*);
+void npr_free(npRec*);		// no caller yet: netplay-sync frees the records it keeps
 void npr_append(npRec*, const unsigned char*, int len);
 
 // key flags
@@ -76,12 +66,10 @@ int np_apply(Computer*, npMach*, const npSlotRule* table, const unsigned char* c
 // whatever the slots hold let go of, in the machine too (a new session, a join)
 void np_mach_clear(Computer*, npMach*);
 
-// The input beside the machine's state, which xstate leaves out on purpose: the
-// keyboard with its clocks (a shift's lead, the PS/2 log, the repeat), the joysticks'
-// contacts, the mouse's counters and buttons, the NMI button (held, let go), what the
-// slots hold, and where the tape stands (rewind keeps it beside its states the same way). Not the settings: a
-// joystick's type is the session's and stays as it is; the mouse's sensitivity is each
-// side's own, its moves come in the record already scaled.
+// The input xstate leaves out, held beside it: the keyboard with its clocks, the
+// joysticks, the mouse's counters and buttons, the NMI button, npMach, and where the tape
+// stands. Not settings: a joystick's type is the session's, the mouse's sensitivity
+// each side's own (its moves come scaled).
 typedef struct {
 	Keyboard kbd;
 	int joy[2];

@@ -4,7 +4,6 @@
 #include <mutex>
 #include <string.h>
 #include <vector>
-#include <string>
 
 #include "npsync.h"
 #include "xcore.h"
@@ -16,6 +15,7 @@
 #include "../libxpeccy/xlog.h"
 #include "../libxpeccy/xstate.h"
 #include "../libxpeccy/video/video.h"
+#include "../libxpeccy/xhash.h"
 
 std::atomic<int> npOn(0);
 std::function<void(Computer*, int, int)> np_frame_source;
@@ -58,18 +58,10 @@ static int npInTo = 0;			// the slot np_in_* write to, under npInMx
 static void np_in_reset() {
 	std::lock_guard<std::mutex> lk(npInMx);
 	for (int i = 0; i < NP_SLOTS; i++) {
-		npInSlot& n = npIn[i];
-		npr_clear(&n.rec);
-		n.keys.clear();
-		n.later.clear();
-		memset(n.rows, 0, sizeof(n.rows));
-		memset(n.rowsFresh, 0, sizeof(n.rowsFresh));
-		memset(n.rowsLater, 0, sizeof(n.rowsLater));
-		n.nmi = n.nmiFresh = n.nmiLater = 0;
-		for (int j = 0; j < 2; j++)
-			n.joy[j] = n.joySent[j] = n.joyFresh[j] = 0;
-		n.mbtn = n.mbtnSent = n.mbtnFresh = 0;
-		n.dx = n.dy = n.wheel = 0;
+		npRec rec = npIn[i].rec;	// its buffer kept
+		npr_clear(&rec);
+		npIn[i] = npInSlot{};
+		npIn[i].rec = rec;
 	}
 	npInTo = npLocal;
 }
@@ -91,14 +83,15 @@ static void np_table_all(int n) {
 	}
 }
 
-void np_local_start(Computer* comp) {
-	// every side at one pace from the start: the guards only refuse to switch these on
+void np_guards_on() {
 	xspeed_modes_off();
 	rewind_want(0);
-	// the bench's loop skipping (--bench-loops) as fastload_frame's: by what this side
-	// has seen, which a frame run again has not (benchNp turns it off the same way)
 	if (fastload_on) fprintf(stdout, "np: --bench-loops is off in a session\n");
 	fastload_bench(0);
+}
+
+void np_local_start(Computer* comp) {
+	np_guards_on();
 	np_table_all(1);
 	npLocal = 0;
 	np_in_reset();
@@ -322,27 +315,13 @@ void np_frame_end(Computer* comp) {
 
 // --- The bench's peer (--bench-np) ---
 //
-// Every side of a session makes the records of its own slot and gets the others' a few
-// frames late. Here one process plays one side: it makes every slot's records from the
-// same script, its own slot's known at once, the others' known only when the schedule
-// says they would have come in (from the seed: in order, 1-8 frames late), and runs on
-// meanwhile as a side would:
-//
-// - a record not known yet is guessed: nothing new from that slot, every key and contact
-//   held as it was (the last known input, repeated);
-// - at each frame end the machine is kept (xstate, the hold) before the frame's records
-//   go in; a record that comes in and differs from its guess sends the machine back to
-//   that frame's end, and the frames since are run again with what is known now;
-// - a frame run on a guess makes no write to a medium (x_media_spec): one that wanted
-//   to is run again once every record it depends on is in - the side stalls meanwhile;
-// - while the host's autostart types, and at a frame a session event (a reset, the
-//   power, the turbo) comes at, every record is waited for: those read or change the
-//   machine from outside the records, so no frame before them may be run again.
-//
-// A frame end all of whose records are known is final: its checksum (np_checksum) goes
-// into the log and its picture into the frames hash. Every side and the reference (no
-// lateness) have to log the same, and end on the same machine.
-
+// One process plays one side: every slot's records from one script, its own known at
+// once, the others' late by the seed's schedule. A record not in yet is guessed (the
+// last input held); the machine is kept at each frame end, and a guess found wrong
+// sends it back there to run the frames again. A frame on a guess writes no medium
+// (x_media_spec): it waits for its records. Autostart and session events wait for every
+// record. A frame end with every record known is final: its checksum and picture go
+// into the log, which every side and the reference (nothing late) must share.
 
 #define NPB_RING	64		// frame ends kept: more than the latest a record comes
 
@@ -386,30 +365,17 @@ static struct {
 	int barrierAt;			// the last frame end every record was waited for at
 } npB;
 
-static unsigned long long npb_rand(unsigned long long x) {
-	x += 0x9e3779b97f4a7c15ULL;
-	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
-	x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
-	return x ^ (x >> 31);
-}
-
 // how late slot s's record of frame f comes, as this side sees it
 static int npb_late(int s, int f) {
 	const npBenchCfg& c = np_bench_cfg;
 	if (c.lateMax <= 0) return 0;
-	unsigned long long r = npb_rand(((unsigned long long)c.seed << 32) ^ ((unsigned long long)c.local << 24) ^ ((unsigned long long)s << 20) ^ (unsigned)f);
+	unsigned long long r = x_splitmix64(((unsigned long long)c.seed << 32) ^ ((unsigned long long)c.local << 24) ^ ((unsigned long long)s << 20) ^ (unsigned)f);
 	return c.lateMin + (int)(r % (unsigned)(c.lateMax - c.lateMin + 1));
 }
 
 static npbFrame& npb_in(int f) {
 	while (f >= npB.base + (int)npB.in.size()) {
-		npbFrame fr;
-		for (int s = 0; s < NP_SLOTS; s++) {
-			fr.arrive[s] = 0;
-			fr.known[s] = 0;
-			fr.used[s] = NPB_NONE;
-		}
-		npB.in.push_back(fr);
+		npB.in.push_back(npbFrame{});		// nothing known, nothing used (NPB_NONE)
 	}
 	return npB.in[f - npB.base];
 }
@@ -469,20 +435,6 @@ static void npb_apply(Computer* comp, int f) {
 	np_apply(comp, &npM, npTable, rec, len);
 }
 
-static unsigned long long npb_mix(unsigned long long h, const unsigned char* p, size_t n) {
-	while (n >= 8) {
-		unsigned long long v;
-		memcpy(&v, p, 8);
-		h = (h ^ v) * 0x100000001b3ULL;
-		h ^= h >> 29;
-		p += 8;
-		n -= 8;
-	}
-	while (n-- > 0)
-		h = (h ^ *p++) * 0x100000001b3ULL;
-	return h;
-}
-
 static void npb_keep(Computer* comp, int f) {
 	npbKept& k = npB.ring[f % NPB_RING];
 	if (!k.st) {
@@ -516,7 +468,7 @@ static void npb_keep(Computer* comp, int f) {
 	Video* vid = comp->vid;
 	unsigned long long h = 0xcbf29ce484222325ULL;
 	for (int y = 0; y < vid->full.y; y++)
-		h = npb_mix(h, bufimg + y * bytesPerLine, vid->full.x * 8);
+		h = x_mix64(h, bufimg + y * bytesPerLine, vid->full.x * 8);
 	k.pic = h;
 }
 
@@ -587,7 +539,7 @@ static void npb_log_final() {
 			continue;
 		}
 		if (npB.log) fprintf(npB.log, "%i %016llx %016llx\n", c, k.sum, k.pic);
-		npB.hFrm = npb_mix(npB.hFrm, (const unsigned char*)&k.pic, 8);
+		npB.hFrm = x_mix64(npB.hFrm, (const unsigned char*)&k.pic, 8);
 	}
 	while ((npB.base < npB.logged - NPB_RING) && !npB.in.empty()) {
 		npB.in.pop_front();
@@ -735,5 +687,12 @@ unsigned long long np_bench_finish(Computer* comp) {
 	xhost_session_end();
 	np_in_reset();
 	np_bench_cfg.nslots = 0;
+	for (npbKept& k : npB.ring) {
+		if (k.st) xstate_destroy(k.st);
+		delete k.hold;
+		k.st = NULL;
+		k.hold = NULL;
+		k.frame = 0;
+	}
 	return npB.hFrm;
 }

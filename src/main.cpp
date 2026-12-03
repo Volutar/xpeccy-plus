@@ -150,14 +150,14 @@ void help() {
 	printf("Checks of the emulator itself:\n");
 	printf("--bench-split\t\thash so that a run cut by a snapshot compares with a whole one\n");
 	printf("--bench-rewind N\t1: report the rewind history, 2: check every snapshot in it\n");
-	printf("--np-local\t\ta netplay session of one: input latched at the frame end, as every side would\n");
+	printf("--np-local\t\ta netplay session of one: input applied at frame ends\n");
 	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
 	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
 	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
 	printf("--bench-np-seed N\tfor the lateness and the noise (1)\n");
-	printf("--bench-np-noise N\tevery slot presses joystick contacts at random, N in 100 frames\n");
+	printf("--bench-np-noise N\tevery slot presses joystick contacts at random, N in 100 frames (0-100)\n");
 	printf("--bench-np-log FILE\tevery final frame end: frame, checksum, picture hash\n");
-	printf("--bench-np-portable\ta rollback takes the input back from its bytes\n");
+	printf("--bench-np-portable\trollbacks restore input from its serialized form\n");
 	printf("--bench-loops N\t\tskip loader loops: 1 exact, 2 edge detection, 3 exact, each skip checked\n");
 	printf("--bench-rzx N\t\tplay the RZX opened to its frame N\n");
 	printf("--bench-rzx-seek M\tthere, seek to frame M and play to N again\n");
@@ -1148,7 +1148,7 @@ int main(int ac,char** av) {
 			} else if (!strcmp(parg,"--bench-np")) {
 				sscanf(av[i++], "%i/%i", &np_bench_cfg.local, &np_bench_cfg.nslots);
 				if ((np_bench_cfg.nslots < 1) || (np_bench_cfg.nslots > NP_SLOTS) || (np_bench_cfg.local < 0) || (np_bench_cfg.local >= np_bench_cfg.nslots)) {
-					printf("--bench-np: SLOT/SLOTS, 1 to %i slots\n", NP_SLOTS);
+					printf("--bench-np: L/N, side L of N slots, N 1 to %i\n", NP_SLOTS);
 					return 1;
 				}
 			} else if (!strcmp(parg,"--bench-np-late")) {
@@ -1162,6 +1162,10 @@ int main(int ac,char** av) {
 				np_bench_cfg.seed = (unsigned)strtoul(av[i++], NULL, 0);
 			} else if (!strcmp(parg,"--bench-np-noise")) {
 				np_bench_cfg.noise = atoi(av[i++]);
+				if ((np_bench_cfg.noise < 0) || (np_bench_cfg.noise > 100)) {
+					printf("--bench-np-noise: 0 to 100 presses in 100 frames\n");
+					return 1;
+				}
 			} else if (!strcmp(parg,"--bench-np-log")) {
 				np_bench_cfg.log = av[i++];
 			} else if (!strcmp(parg,"--bench-np-portable")) {

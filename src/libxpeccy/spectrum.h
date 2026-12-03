@@ -899,18 +899,15 @@ int comp_frame_ticks(Computer*);
 double comp_fps(Computer*);		// frames a second of emulated time
 void comp_set_frame_tick(Computer*, int);
 void comp_power_phase(Computer*);	// the frame position a machine is switched on at
-// A netplay session's clock (xhost_tm) and seed (xhost_seed), the machine's time
-// counted from secs at the start; a machine replaced in the session (reset, loaded,
-// another) goes on from where the clock stood at the last frame end: replaced marks it,
-// frame_start (before a live frame) counts on from the new machine's time.
-// xhost_local_secs: the host's local time as such seconds
+// A netplay session's clock (xhost_tm) and seed (xhost_seed): secs at the start plus the
+// machine's time; a replaced machine goes on from the last frame end (replaced, then
+// frame_start). xhost_local_secs: the host's local time in that count.
 long long xhost_local_secs(void);
 void xhost_session_start(Computer*, long long secs, unsigned int seed);
 void xhost_session_end(void);
 void xhost_session_frame_end(Computer*);
 void xhost_session_replaced(void);
 void xhost_session_frame_start(Computer*);
-long long xhost_session_secs(void);
 void comp_board_storage(Computer*);	// disks, hard disks and a Z-Controller out while a divMMC is on
 void comp_power_on(Computer*);		// the power comes on: before the reset that follows
 int comp_get_frame_tick(Computer*);

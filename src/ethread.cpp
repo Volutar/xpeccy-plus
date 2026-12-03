@@ -22,6 +22,7 @@
 #include "xcore/vfilters.h"
 #include "xcore/serial.h"
 #include "xcore/npsync.h"
+#include "libxpeccy/xhash.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/xstate.h"
 #include "libxpeccy/xreplay.h"
@@ -517,6 +518,8 @@ void xThread::tap_hand_over(Computer* comp, int blk, int base, int dir) {
 }
 
 void xThread::tap_catch_save(Computer* comp) {
+	x_media_wanted += x_media_spec;
+	if (x_media_spec) return;		// a frame run on a guess saves nothing: it runs again
 	if (tape_flash()) {
 		unsigned short de = comp->cpu->regDE;	// len
 		unsigned short ix = comp->cpu->regIX;	// adr
@@ -541,7 +544,7 @@ void xThread::tap_catch_save(Computer* comp) {
 		comp->cpu->regHL = 0x0000;
 		comp->cpu->regA = 0x00;
 		cpu_set_flag(comp->cpu, 0x51); // comp->cpu->f = 0x51;
-	} else if (conf.tape.autostart) {
+	} else if (conf.tape.autostart && !np_active()) {	// the window's own time: not a session's
 		emit tapeSignal(TW_STATE, TWS_REC);
 	}
 }
@@ -858,7 +861,7 @@ int xThread::npReplayFrame(Computer* comp) {
 	comp->tape->loaderReads = 0;
 	comp->snowHits = 0;
 	// the steps as emuCycle()'s fast mode runs them, run on in one go between the
-	// places its tape hooks look at
+	// places its tape hooks look at: keep the two alike, call for call
 	Tape* tap = comp->tape;
 	while (!comp->flgFRM && (guard-- > 0)) {
 		for (;;) {
@@ -968,7 +971,8 @@ void xThread::emuCycle(Computer* comp) {
 				// every step, as below. A HALT is run on to the next event at once,
 				// but not under fast loading, which looks at every step of it.
 				// Between those, the steps run on in one go (comp_run_quiet) up to
-				// the rom's tape entry points the hooks below look for.
+				// the rom's tape entry points the hooks below look for. A netplay
+				// rollback runs them as npReplayFrame() does: keep the two alike.
 				Tape* tap = comp->tape;
 				for (;;) {
 					if (fastload_on) {
@@ -1248,21 +1252,6 @@ static DWORD WINAPI bench_prof_thread(LPVOID p) {
 }
 #endif
 
-// 64-bit mix over a block: only there to tell two runs apart
-static unsigned long long bench_mix(unsigned long long h, const unsigned char* ptr, int len) {
-	while (len >= 8) {
-		unsigned long long v;
-		memcpy(&v, ptr, 8);
-		h = (h ^ v) * 0x100000001b3ULL;
-		h ^= h >> 29;
-		ptr += 8;
-		len -= 8;
-	}
-	while (len-- > 0)
-		h = (h ^ *ptr++) * 0x100000001b3ULL;
-	return h;
-}
-
 // --bench-keys "F:keys[/N],...": pressed at frame F counted from the start of
 // the bench, held N frames (4). keys are matrix names as autostart types them,
 // '_' for space; "joy:" or "joyb:" and joystick rows as a .pad names them (up,
@@ -1398,6 +1387,36 @@ static int bench_held() {
 	if (!pause_has(PR_DEZOG)) return 0;
 	QThread::msleep(1);
 	return 1;
+}
+
+// the bench's line of hashes: the frames and the sound as the run made them, the RAM
+// and the CPU as they stand
+static void bench_print_hash(Computer* comp, unsigned long long hFrm, unsigned long long hSnd) {
+	CPU* cpu = comp->cpu;
+	unsigned long long hMem = x_mix64(0xcbf29ce484222325ULL, comp->mem->ramData, comp->mem->ramMask + 1);
+	int regs[] = {cpu->regPC, cpu->regSP, cpu->regAF, cpu->regBC, cpu->regDE, cpu->regHL,
+		cpu->regIX, cpu->regIY, cpu->regI, cpu->regR, comp->tickCount, comp->frmtCount};
+	unsigned long long hCpu = x_mix64(0xcbf29ce484222325ULL, (unsigned char*)regs, sizeof(regs));
+	fprintf(stdout, "hash: frames %016llx sound %016llx ram %016llx cpu %016llx pc %04X T %i\n",
+		hFrm, hSnd, hMem, hCpu, cpu->regPC & 0xffff, comp->frmtCount);
+}
+
+// the last finished frame, whole raster, as a binary ppm
+static void bench_write_shot(Computer* comp, const char* shot) {
+	FILE* file = shot ? fopen(shot, "wb") : NULL;
+	if (!file) return;
+	Video* vid = comp->vid;
+	fprintf(file, "P6\n%i %i\n255\n", vid->full.x * 2, vid->full.y);
+	for (int y = 0; y < vid->full.y; y++) {
+		unsigned char* ptr = bufimg + y * bytesPerLine;
+		for (int x = 0; x < vid->full.x * 2; x++) {
+			fputc(ptr[0], file);
+			fputc(ptr[1], file);
+			fputc(ptr[2], file);
+			ptr += 4;
+		}
+	}
+	fclose(file);
 }
 
 // --bench-apply: Options' Ok, once, at its frame; the rewind the page sets is put
@@ -1634,17 +1653,17 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 				Video* vid = comp->vid;
 				if (benchCrop) {
 					for (int y = vid->dlt.y; y < vid->drb.y; y++)
-						hFrm = bench_mix(hFrm, bufimg + y * bytesPerLine + vid->dlt.x * 8, (vid->drb.x - vid->dlt.x) * 8);
+						hFrm = x_mix64(hFrm, bufimg + y * bytesPerLine + vid->dlt.x * 8, (vid->drb.x - vid->dlt.x) * 8);
 				} else {
 					for (int y = 0; y < vid->full.y; y++)
-						hFrm = bench_mix(hFrm, bufimg + y * bytesPerLine, vid->full.x * 8);
+						hFrm = x_mix64(hFrm, bufimg + y * bytesPerLine, vid->full.x * 8);
 				}
 			}
 			snd_sync_wait();
 			int epos = snd_ring_fill_pos();
 			while (spos != epos) {
 				unsigned char b = snd_ring_byte(spos++);
-				hSnd = bench_mix(hSnd, &b, 1);
+				hSnd = x_mix64(hSnd, &b, 1);
 			}
 		}
 	}
@@ -1677,20 +1696,14 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 		conf.macId.c_str(), full ? "full" : "fast", done, sec, fps, fps / rt,
 		(t1 - t0) / (double)(ticks ? ticks : 1), conf.emu.pause ? " (stopped early)" : "");
 	if (hash) {
-		CPU* cpu = comp->cpu;
-		unsigned long long hMem = bench_mix(0xcbf29ce484222325ULL, comp->mem->ramData, comp->mem->ramMask + 1);
-		int regs[] = {cpu->regPC, cpu->regSP, cpu->regAF, cpu->regBC, cpu->regDE, cpu->regHL,
-			cpu->regIX, cpu->regIY, cpu->regI, cpu->regR, comp->tickCount, comp->frmtCount};
-		unsigned long long hCpu = bench_mix(0xcbf29ce484222325ULL, (unsigned char*)regs, sizeof(regs));
-		fprintf(stdout, "hash: frames %016llx sound %016llx ram %016llx cpu %016llx pc %04X T %i\n",
-			hFrm, hSnd, hMem, hCpu, cpu->regPC & 0xffff, comp->frmtCount);
+		bench_print_hash(comp, hFrm, hSnd);
 		if (heat) {
 			unsigned long long hHeat = 0xcbf29ce484222325ULL;
 			xHeatBank* banks[] = {&comp->heatRam, &comp->heatRom};
 			for (xHeatBank* bk : banks) {
 				unsigned int* cnt[] = {bk->rd, bk->wr, bk->ex};
 				for (unsigned int* c : cnt)
-					if (bk->size) hHeat = bench_mix(hHeat, (unsigned char*)c, bk->size * sizeof(unsigned int));
+					if (bk->size) hHeat = x_mix64(hHeat, (unsigned char*)c, bk->size * sizeof(unsigned int));
 			}
 			fprintf(stdout, "heat: %016llx\n", hHeat);
 			// divMMC's own memory apart, so RAM and ROM compare with builds that had no such bank
@@ -1699,29 +1712,12 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 				unsigned long long hDiv = 0xcbf29ce484222325ULL;
 				unsigned int* cnt[] = {div->rd, div->wr, div->ex};
 				for (unsigned int* c : cnt)
-					hDiv = bench_mix(hDiv, (unsigned char*)c, div->size * sizeof(unsigned int));
+					hDiv = x_mix64(hDiv, (unsigned char*)c, div->size * sizeof(unsigned int));
 				fprintf(stdout, "heat-div: %016llx\n", hDiv);
 			}
 		}
 	}
-	// the last finished frame, whole raster, as a binary ppm
-	if (shot) {
-		FILE* file = fopen(shot, "wb");
-		if (file) {
-			Video* vid = comp->vid;
-			fprintf(file, "P6\n%i %i\n255\n", vid->full.x * 2, vid->full.y);
-			for (int y = 0; y < vid->full.y; y++) {
-				unsigned char* ptr = bufimg + y * bytesPerLine;
-				for (int x = 0; x < vid->full.x * 2; x++) {
-					fputc(ptr[0], file);
-					fputc(ptr[1], file);
-					fputc(ptr[2], file);
-					ptr += 4;
-				}
-			}
-			fclose(file);
-		}
-	}
+	bench_write_shot(comp, shot);
 	if (rw > 1)
 		rewindCheck(comp, full);
 	else if (rw > 0)
@@ -1732,13 +1728,6 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	fastload_hold(0);
 	fast_picture_hold(0);
 	return done;
-}
-
-static unsigned long long bench_np_rand(unsigned long long x) {
-	x += 0x9e3779b97f4a7c15ULL;
-	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
-	x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
-	return x ^ (x >> 31);
 }
 
 // --bench-np: the whole run as one side of a netplay session (npsync.cpp), in fast mode.
@@ -1757,19 +1746,14 @@ int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
 	np_frame_source = [bkInput, noise, seed](Computer* c, int slot, int frame) {
 		bench_keys_step(c, frame, bkInput, slot);
 		if (noise <= 0) return;
-		unsigned long long r = bench_np_rand(((unsigned long long)seed << 32) ^ ((unsigned long long)slot << 24) ^ (unsigned)frame);
+		unsigned long long r = x_splitmix64(((unsigned long long)seed << 32) ^ ((unsigned long long)slot << 24) ^ (unsigned)frame);
 		if ((int)(r % 100) >= noise) return;
 		np_in_joy(0, 1 << ((r >> 8) % 5), (int)((r >> 16) & 1));
 	};
 	static xThread* self;
 	self = this;
 	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};
-	// the loader loops skipped (--bench-loops) go by what this side has seen so far, which
-	// a frame run again has not: no session skips them
-	if (fastload_on) {
-		fprintf(stdout, "np: --bench-loops is off in a session\n");
-		fastload_bench(0);
-	}
+	np_guards_on();
 	int still = vid_still_on;
 	vid_still_on = 0;		// a frame run again draws every dot, as the reference's does
 	conf.emu.fast = 1;
@@ -1801,30 +1785,9 @@ int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
 	fprintf(stdout, "bench: machine %s, np, %i frames in %.3f s: %.1f fps, x%.2f real time, %.2f ns/T%s\n",
 		conf.macId.c_str(), done, sec, fps, fps / comp_fps(comp),
 		(t1 - t0) / (double)(ticks ? ticks : 1), conf.emu.pause ? " (stopped early)" : "");
-	CPU* cpu = comp->cpu;
-	unsigned long long hMem = bench_mix(0xcbf29ce484222325ULL, comp->mem->ramData, comp->mem->ramMask + 1);
-	int regs[] = {cpu->regPC, cpu->regSP, cpu->regAF, cpu->regBC, cpu->regDE, cpu->regHL,
-		cpu->regIX, cpu->regIY, cpu->regI, cpu->regR, comp->tickCount, comp->frmtCount};
-	unsigned long long hCpu = bench_mix(0xcbf29ce484222325ULL, (unsigned char*)regs, sizeof(regs));
-	fprintf(stdout, "hash: frames %016llx sound %016llx ram %016llx cpu %016llx pc %04X T %i\n",
-		hFrm, 0xcbf29ce484222325ULL, hMem, hCpu, cpu->regPC & 0xffff, comp->frmtCount);
-	if (shot) {
-		FILE* file = fopen(shot, "wb");
-		if (file) {
-			Video* vid = comp->vid;
-			fprintf(file, "P6\n%i %i\n255\n", vid->full.x * 2, vid->full.y);
-			for (int y = 0; y < vid->full.y; y++) {
-				unsigned char* ptr = bufimg + y * bytesPerLine;
-				for (int x = 0; x < vid->full.x * 2; x++) {
-					fputc(ptr[0], file);
-					fputc(ptr[1], file);
-					fputc(ptr[2], file);
-					ptr += 4;
-				}
-			}
-			fclose(file);
-		}
-	}
+	// the sound: no samples in fast mode, so the hash's start value, as the plain bench prints
+	bench_print_hash(comp, hFrm, 0xcbf29ce484222325ULL);
+	bench_write_shot(comp, shot);
 	return done;
 }
 

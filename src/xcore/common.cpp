@@ -130,8 +130,9 @@ static int x_mouse_bit(int wut) {
 }
 
 void x_mouse_press(Computer* comp, int wut, int val) {
-	if (np_active() && x_mouse_bit(wut)) {
-		np_in_mouse_btn(x_mouse_bit(wut), 1);
+	int bit = np_active() ? x_mouse_bit(wut) : 0;
+	if (bit) {
+		np_in_mouse_btn(bit, 1);
 	} else if (np_active() && ((wut == XM_WHEELUP) || (wut == XM_WHEELDN))) {
 		np_in_mouse_wheel((wut == XM_WHEELDN) ? 1 : -1);
 	} else {
@@ -144,21 +145,23 @@ void x_mouse_release(Computer* comp, int wut) {
 	else mouseRelease(comp->mouse, wut);
 }
 
-// Every move of the host's (the window's, a pad's, the auto move) is scaled by the
-// sensitivity here, before the machine or a netplay record gets it: the setting is
-// this host's own, and the machine reads its counters as they are. What the scaling
-// leaves short of a whole step goes with the next move.
-static double mouseRemX = 0.0;
-static double mouseRemY = 0.0;
+// The host's moves (window, pads, auto move) scaled by its own sensitivity, the
+// fraction left carried to the next; the machine reads its counters as they are
+static double sensRemX = 0.0;
+static double sensRemY = 0.0;
+static QMutex sensMx;		// the window's moves and a pad's (the emulation thread's)
 
 void x_mouse_move(Computer* comp, int dx, int dy) {
 	if (!dx && !dy) return;
-	double fx = dx * comp->mouse->sensitivity + mouseRemX;
-	double fy = dy * comp->mouse->sensitivity + mouseRemY;
-	dx = (int)fx;
-	dy = (int)fy;
-	mouseRemX = fx - dx;
-	mouseRemY = fy - dy;
+	{
+		QMutexLocker lk(&sensMx);
+		double fx = dx * comp->mouse->sensitivity + sensRemX;
+		double fy = dy * comp->mouse->sensitivity + sensRemY;
+		dx = (int)fx;
+		dy = (int)fy;
+		sensRemX = fx - dx;
+		sensRemY = fy - dy;
+	}
 	if (!dx && !dy) return;
 	if (np_active()) {
 		np_in_mouse_move(dx, dy);

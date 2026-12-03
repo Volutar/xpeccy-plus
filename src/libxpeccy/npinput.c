@@ -5,6 +5,7 @@
 #include "xlog.h"
 #include "filetypes/szx.h"
 #include "hardware/zxnext.h"
+#include "xhash.h"
 
 // A record is a list of events: a kind byte, then its fields. Numbers are varints,
 // signed ones zigzagged, so a frame of nothing is no bytes at all and a key is a
@@ -39,7 +40,7 @@ static void put_byte(npRec* r, int b) {
 	if (r->len >= r->cap) {
 		int cap = r->cap ? r->cap * 2 : 64;
 		unsigned char* p = (unsigned char*)realloc(r->data, cap);
-		if (!p) return;
+		if (!p) abort();	// a record short of a byte would part the sides unseen
 		r->data = p;
 		r->cap = cap;
 	}
@@ -531,17 +532,7 @@ static unsigned long long np_mix(unsigned long long h, const unsigned char* p, s
 		NP_MIX_LANE(h, c);
 		NP_MIX_LANE(h, d);
 	}
-	while (n >= 8) {
-		unsigned long long v;
-		memcpy(&v, p, 8);
-		h = (h ^ v) * 0x100000001b3ULL;
-		h ^= h >> 29;
-		p += 8;
-		n -= 8;
-	}
-	while (n-- > 0)
-		h = (h ^ *p++) * 0x100000001b3ULL;
-	return h;
+	return x_mix64(h, p, n);
 }
 
 unsigned long long np_checksum(Computer* comp, const npMach* m) {
