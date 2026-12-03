@@ -1366,6 +1366,9 @@ static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	vid->nsDrawFixed = tmp_.nsDrawFixed;
 	vid->clkFixed = tmp_.nsDrawFixed;	// saved settled: the dot short of whole is all there is
 	vid->nsOwedFixed = tmp_.nsOwedFixed;
+	// saved between two steps, where a step's time is all handed out; the reset before
+	// the load may have left some (an Evo's turbo waits for its clock's edge)
+	vid->stepFixed = 0;
 	vid->nsCalmFixed = tmp_.nsCalmFixed;
 	vid->time = tmp_.time;
 	vid->flash = tmp_.flash;
