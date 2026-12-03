@@ -61,7 +61,9 @@ endif()
 
 # compilation flags
 
-set(CMAKE_C_FLAGS "-std=gnu99 -Wall -O2 ${CMAKE_C_FLAGS}")
+# no fused multiply-add: floating point the machine reads (the EAR's charge, the Next's
+# mouse, a WAV's decoding) rounds the same on ARM64 as on x64, which has no FMA by default
+set(CMAKE_C_FLAGS "-std=gnu99 -Wall -O2 -ffp-contract=off ${CMAKE_C_FLAGS}")
 set(CMAKE_C_FLAGS_RELEASE "-DNDEBUG ${CMAKE_C_FLAGS_RELEASE}")
 set(CMAKE_C_FLAGS_DEBUG "-g -DISDEBUG ${CMAKE_C_FLAGS_DEBUG}")
 
