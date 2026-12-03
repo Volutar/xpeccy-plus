@@ -16,6 +16,11 @@ before that point is upstream's history and is not repeated here.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
 
+### Fixed
+
+- **Pentagon at overscan**: switching to it from a ZX Spectrum 48K or a Next no longer crashes
+  the emulator.
+
 ## 2026.11 - 2026-11-30
 
 ### Added
