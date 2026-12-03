@@ -443,9 +443,10 @@ static void mac_defaults(xMachine& mac) {
 }
 
 // a machine file's own border size; "default" or a word that is no size: none (-1)
-static int mac_brd_own(const std::string& val) {
+static int mac_brd_own(const std::string& val, const char* id) {
 	for (int m = VID_BRD_NONE; m <= VID_BRD_OVERSCAN; m++)
 		if (val == brd_mode_name(m)) return m;
+	if (val != "default") xlog(XLG_CONF, XLL_WARN, "machine %s: unknown value '%s'", id, val.c_str());
 	return -1;
 }
 
@@ -504,7 +505,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "bright") mac.bright = arg.b;
 			else if (nam == "cell.edges") mac.edges = arg.b;
 			else if (nam == "floatbus") mac.floatbus = mac_word(fbusTab, val, FBUS_NONE, id);
-			else if (nam == "border") mac.brdown = mac_brd_own(val);
+			else if (nam == "border") mac.brdown = mac_brd_own(val, id);
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
 		} else if (ln.sect == "sound") {

@@ -283,7 +283,7 @@ class SetupWin : public QDialog {
 		int appColMin;
 		void fitWidths();
 		QString borderText(int);
-		int brdLoaded;		// the slider's size as the page was filled: what this machine showed
+		bool brdMoved = false;	// the Border slider moved since the page was filled, back to where it was too
 		int recBoxKeep = 0;	// the container picked for a codec that has a choice
 		bool recFilling = false;	// the controls are being set, not changed
 		bool recProbing = false;	// FFmpeg is being asked what it can do

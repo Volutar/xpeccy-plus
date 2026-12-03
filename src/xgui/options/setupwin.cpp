@@ -1790,9 +1790,9 @@ void SetupWin::fillPages() {
 	ui.cbBeepMic->setChecked(comp->beep->mic);
 	chasnow();
 	// what this machine shows: its own size, else Default
-	brdLoaded = xm_border_shown();
-	ui.bszsld->setValue(brdLoaded);
+	ui.bszsld->setValue(xm_border_shown());
 	chabsz();
+	brdMoved = false;
 	ui.pathle->setText(QString::fromStdString(conf.scrShot.dir));
 	ui.ssfbox->setCurrentIndex(ui.ssfbox->findData(QString::fromStdString(conf.scrShot.format)));
 	ui.scntbox->setValue(conf.scrShot.count);
@@ -2103,9 +2103,9 @@ void SetupWin::apply() {
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
 	// Border moved: Default for every machine, and the machine whose page this was on
 	// it - before a switch, so its file keeps that and the next machine its own
-	if (ui.bszsld->value() != brdLoaded) {
-		brdLoaded = ui.bszsld->value();
-		conf.vid.border = brdLoaded;
+	if (brdMoved) {
+		brdMoved = false;
+		conf.vid.border = ui.bszsld->value();
 		if (conf.vid.brdOwn >= 0) {
 			conf.vid.brdOwn = -1;
 			xm_save_over();
@@ -4086,6 +4086,7 @@ void SetupWin::setmszbox(int idx) {
 // the label beside the slider says what the mode gives on this machine - the
 // fixed sizes are the same everywhere, overscan is not
 void SetupWin::chabsz() {
+	brdMoved = true;
 	ui.bszlab->setText(borderText(ui.bszsld->value()));
 }
 
