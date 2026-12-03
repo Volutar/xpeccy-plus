@@ -4618,18 +4618,18 @@ void MainWin::doOptions() {
 }
 
 // Each size as the Options label gives it on this machine: overscan's is the machine's own.
-// Default names the size it gives this machine: the slider's, or the machine's least.
+// Default names the size the Options slider gives: "Default (Full 336x288)".
 void MainWin::fillBorderMenu() {
 	Video* vid = conf.zx->vid;
 	foreach(QAction* act, brdMenu->actions()) {
 		if (act->isSeparator()) continue;
 		int mode = act->data().toInt();
-		const int size = (mode < 0) ? xm_border_default() : mode;
+		const int size = (mode < 0) ? conf.vid.border : mode;
 		QString name = QString(brd_mode_name(size));
 		name[0] = name[0].toUpper();
 		vCoord sze = vid_crop_size(vid, size);
-		name += QString(" (%0×%1)").arg(sze.x).arg(sze.y);
-		act->setText((mode < 0) ? QString("Default (%0)").arg(name) : name);
+		const QString frame = QString("%0×%1").arg(sze.x).arg(sze.y);
+		act->setText((mode < 0) ? QString("Default (%0 %1)").arg(name, frame) : QString("%0 (%1)").arg(name, frame));
 		act->setChecked(mode == conf.vid.brdOwn);
 	}
 }

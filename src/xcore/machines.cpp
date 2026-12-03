@@ -268,7 +268,7 @@ static const struct {
 	{"clock", "machine"}, {"shadow", "machine"}, {"zifi", "machine"},
 	{"geometry", "video"}, {"contPattern", "video"}, {"earlyTiming", "video"},
 	{"4t-border", "video"}, {"ULAplus", "video"}, {"DDpal", "video"},
-	{"snow", "video"}, {"snow.crash", "video"}, {"floatbus", "video"}, {"border.min", "video"}, {"border", "video"},
+	{"snow", "video"}, {"snow.crash", "video"}, {"floatbus", "video"}, {"border", "video"},
 	{"bright", "video"}, {"cell.edges", "video"},
 	{"psg.count", "sound"}, {"psg.type", "sound"}, {"psg.frq", "sound"},
 	{"psg.stereo", "sound"}, {"gs", "sound"},
@@ -412,7 +412,6 @@ static void mac_defaults(xMachine& mac) {
 	mac.bright = 1;
 	mac.edges = 0;
 	mac.floatbus = FBUS_NONE;
-	mac.brdmin = VID_BRD_NONE;
 	mac.brdown = -1;
 	mac.ramCold.clear();
 	mac.ramNoise = 0;
@@ -505,7 +504,6 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "bright") mac.bright = arg.b;
 			else if (nam == "cell.edges") mac.edges = arg.b;
 			else if (nam == "floatbus") mac.floatbus = mac_word(fbusTab, val, FBUS_NONE, id);
-			else if (nam == "border.min") mac.brdmin = brd_mode_id(val.c_str());
 			else if (nam == "border") mac.brdown = mac_brd_own(val);
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
@@ -1563,18 +1561,12 @@ static void mac_from_def(const xMachine* mac) {
 	xm_border_apply();
 }
 
-int xm_border_least() {
-	const xMachine* mac = xm_find(conf.macId);
-	return mac ? mac->brdmin : VID_BRD_NONE;
+int xm_border_shown() {
+	return (conf.vid.brdOwn >= 0) ? conf.vid.brdOwn : conf.vid.border;
 }
 
-int xm_border_default() {
-	return qMax(conf.vid.border, xm_border_least());
-}
-
-// a size of its own may be below the machine's least
 void xm_border_apply() {
-	if (conf.zx) vid_set_border(conf.zx->vid, (conf.vid.brdOwn >= 0) ? conf.vid.brdOwn : xm_border_default());
+	if (conf.zx) vid_set_border(conf.zx->vid, xm_border_shown());
 }
 
 // the RAM size a machine comes up with, before it is loaded: the value it has
@@ -1900,7 +1892,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	mac_put_yn(out, "saa", comp->saa->enabled, mac->saa);
 	mac_put(out, "beeper", mac_word_name(beepTab, comp->beepType), mac_word_name(beepTab, mac->beepType));
 	mac_put_yn(out, "beeper.mic", comp->beep->mic, mac->beepmic);
-	// the user's own over Global: none ships, so any is written
+	// the user's own over Global (a border size ships with some: Default is written "default" there)
 	if (withSoundPicks) {
 		mac_put(out, "psg.layout", mac_snd_key(stereoTab, conf.snd.own.lay), mac_snd_key(stereoTab, mac->snd.lay));
 		mac_put(out, "board.filter", mac_snd_key(beepTab, conf.snd.own.board), mac_snd_key(beepTab, mac->snd.board));

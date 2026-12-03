@@ -930,8 +930,7 @@ typedef struct {
 	unsigned bright:1;		// the Robik's BRIGHT wired (a 48K's two levels; not: all bright)
 	unsigned edges:1;		// the Robik's cell-edge lines
 	int floatbus;			// FBUS_*: what a port nothing answers reads back
-	int brdmin;			// VID_BRD_*: the frame its own screen modes fill
-	int brdown;			// VID_BRD_*: the user's own border size for it, -1: Default
+	int brdown;			// VID_BRD_*: its own border size (shipped for one with bigger screens, or the user's), -1: Default
 	int psgCount;
 	int psgType;			// SND_*
 	double psgFrq;			// MHz, 0 = the chip type's own clock
@@ -983,9 +982,8 @@ const xMachine* xm_find_by_core(std::string);
 int xm_ram_size(std::string, int* mask = NULL);
 // the sound picks a machine has over Global (conf.snd)
 void xm_snd_apply();			// the running machine heard with its own picks over Global
-void xm_border_apply();			// the running machine's border: its own size, else Default at its least
-int xm_border_least();			// VID_BRD_*: the least the running machine shows on Default
-int xm_border_default();		// VID_BRD_*: what Default gives the running machine
+void xm_border_apply();			// the running machine's border: its own size, else Default
+int xm_border_shown();			// VID_BRD_*: the size the running machine shows
 enum {SND_GRP_LAY = 0, SND_GRP_BOARD};	// the Sound page's groups: Stereo (layout), Filters (board filter)
 int xm_snd_drop_running(int grp);	// the running machine's own pick of a group dropped: what it was heard as, SND_GLOBAL with none
 void xm_snd_drop_own(int grp);		// every machine's own pick of a group dropped from its file
@@ -1196,7 +1194,7 @@ struct xConfig {
 		unsigned frameSkip:1;	// a frame is left undrawn while the emulation is behind (fast_picture_frame)
 		unsigned skipHint:1;	// offer Frame skip when the computer falls behind (MainWin::slowHint)
 		unsigned flatScreen:1;	// Flat screen: every look's `flat` knobs 0 (or their nearest), knobs turned too (xgui/displaylook)
-		int border;		// VID_BRD_* : Default, how much border every machine shows (at least its own least)
+		int border;		// VID_BRD_* : Default, how much border a machine with no size of its own shows
 		int brdOwn;		// VID_BRD_* : the running machine's own size, what its file keeps; -1: Default
 		int sideFill;		// SFILL_* : what fills the room beside a fitted picture
 		int fillBlur;		// dots per texel of the shrunk frame, SFILL_BLUR_LOW..MAX; 0 Off (sfill_sharp)

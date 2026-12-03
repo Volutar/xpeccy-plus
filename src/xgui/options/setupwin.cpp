@@ -1100,14 +1100,6 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 			QWidget::setTabOrder(order[i - 1], order[i]);
 	}
 	ui.bszsld->setMaximum(VID_BRD_OVERSCAN);	// one tick per border size
-	// what this machine shows where it is not the slider's; shown only then, with a gap as
-	// high in the right column, which keeps level with the grid's rows
-	QFont nfnt = ui.bszNote->font();
-	nfnt.setItalic(true);
-	ui.bszNote->setFont(nfnt);
-	brdNoteGap = new QWidget;
-	ui.verticalLayout_23->insertWidget(ui.verticalLayout_23->indexOf(ui.cbFullscreen) + 1, brdNoteGap);
-	brdNoteGap->hide();
 	ui.sldSpeed->setMaximum(XSPD_MAX);		// one tick per step of the overclock scale
 	ui.cbCpuFrq->addItem("3.5 MHz");
 	ui.cbCpuFrq->addItem("3.5469 MHz");
@@ -1797,7 +1789,9 @@ void SetupWin::fillPages() {
 	ui.cbSnowCrash->setChecked(comp->flgSNOWX);
 	ui.cbBeepMic->setChecked(comp->beep->mic);
 	chasnow();
-	ui.bszsld->setValue(conf.vid.border);
+	// what this machine shows: its own size, else Default
+	brdLoaded = xm_border_shown();
+	ui.bszsld->setValue(brdLoaded);
 	chabsz();
 	ui.pathle->setText(QString::fromStdString(conf.scrShot.dir));
 	ui.ssfbox->setCurrentIndex(ui.ssfbox->findData(QString::fromStdString(conf.scrShot.format)));
@@ -2000,9 +1994,6 @@ void SetupWin::noteShown() {
 
 // widths that follow the font and style: on fill and after a style is applied
 void SetupWin::fitWidths() {
-	// the note under Border and its gap in the right column, as high as the style's font
-	ui.bszNote->setFixedHeight(ui.bszNote->fontMetrics().height());
-	brdNoteGap->setFixedHeight(ui.bszNote->height());
 	int wid = machColMin;
 	for (xSideButton* btn : {ui.pbAdvMachine, ui.pbResetMachine, ui.pbSaveMachine, ui.pbDelMachine, btnRecAdv})
 		wid = qMax(wid, btn->sizeHint().width());
@@ -2029,10 +2020,8 @@ void SetupWin::fitWidths() {
 		int high = hint.height();
 		for (QWidget* w : {(QWidget*)ui.cbFit, (QWidget*)ui.tbSideFill, (QWidget*)ui.cbScale})
 			high = qMax(high, w->sizeHint().height());
-		int noteRow, col, rs, cs;
-		ui.gridLayout_2->getItemPosition(ui.gridLayout_2->indexOf(ui.bszNote), &noteRow, &col, &rs, &cs);
 		for (int row = 0; row < ui.gridLayout_2->rowCount(); row++)
-			if (row != noteRow) ui.gridLayout_2->setRowMinimumHeight(row, high);
+			ui.gridLayout_2->setRowMinimumHeight(row, high);
 		for (QWidget* w : {(QWidget*)ui.cbScale, (QWidget*)ui.cbFullscreen, (QWidget*)ui.cbVSync, (QWidget*)ui.cbFlatScreen,
 				(QWidget*)ui.cbFrameSkip, (QWidget*)ui.grayscale})
 			w->setFixedHeight(high);
@@ -2112,10 +2101,11 @@ void SetupWin::apply() {
 	// the NeoGS flash is every machine's, so it goes in before a switch builds the
 	// new machine; a NeoGS reads it when it is the card and the file is new to it
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
-	// Border moved: Default, and the machine whose page this was back on it - before a
-	// switch, so its file keeps that and the next machine its own
-	if (ui.bszsld->value() != conf.vid.border) {
-		conf.vid.border = ui.bszsld->value();
+	// Border moved: Default for every machine, and the machine whose page this was on
+	// it - before a switch, so its file keeps that and the next machine its own
+	if (ui.bszsld->value() != brdLoaded) {
+		brdLoaded = ui.bszsld->value();
+		conf.vid.border = brdLoaded;
 		if (conf.vid.brdOwn >= 0) {
 			conf.vid.brdOwn = -1;
 			xm_save_over();
@@ -2367,7 +2357,8 @@ void SetupWin::applyGlobal() {
 	conf.scrShot.name = leShotName->text().trimmed().toStdString();
 	emu_unlock();
 	applyRecording();
-	vid_set_border_own(conf.vid.brdOwn);		// Default taken in apply(), with the machine's own
+	xm_border_apply();		// Default taken in apply(), with the machine's own
+	vid_upd_scale();
 	lookTake();		// the look and its knobs are in place since they were picked: now they stay
 	look_store_save();
 	std::string pal = getRFSData(ui.cbPalPreset).toStdString();		// empty: the built-in one
@@ -4092,31 +4083,10 @@ void SetupWin::setmszbox(int idx) {
 
 // video
 
-// the label beside the slider: Default's size; the note under it, what this machine shows
-// where that differs - its least, or a size of its own from View > Border
+// the label beside the slider says what the mode gives on this machine - the
+// fixed sizes are the same everywhere, overscan is not
 void SetupWin::chabsz() {
-	const int mode = ui.bszsld->value();
-	const int here = brdHere();
-	ui.bszlab->setText(borderText(mode));
-	QString note;
-	if (here != mode) {
-		const xMachine* mac = xm_find(conf.macId);
-		const QString name = mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString();
-		note = ((conf.vid.brdOwn >= 0) && (mode == conf.vid.border))
-			? tr("%0: %1, set in View > Border").arg(name, borderText(here))
-			: tr("%0: %1").arg(name, borderText(here));
-	}
-	ui.bszNote->setText(note);
-	ui.bszNote->setVisible(!note.isEmpty());
-	brdNoteGap->setVisible(!note.isEmpty());
-}
-
-// the border size this machine shows after Apply: its own unless the slider moves, else
-// the slider's at the machine's least
-int SetupWin::brdHere() {
-	const int mode = ui.bszsld->value();
-	if ((conf.vid.brdOwn >= 0) && (mode == conf.vid.border)) return conf.vid.brdOwn;
-	return qMax(mode, xm_border_least());
+	ui.bszlab->setText(borderText(ui.bszsld->value()));
 }
 
 // a border size's name and the frame it gives on this machine
@@ -4977,14 +4947,14 @@ int SetupWin::fitKeep() {
 // where the picture goes in the main window with this page's settings, the cabinet round it
 vidFit SetupWin::pageFit() {
 	int fill = getRFIData(ui.cbSideFill);
-	return vid_fit_cab(conf.zx->vid, brdHere(), vid_room(ui.cbFullscreen->isChecked()), getRFIData(ui.cbScale),
+	return vid_fit_cab(conf.zx->vid, ui.bszsld->value(), vid_room(ui.cbFullscreen->isChecked()), getRFIData(ui.cbScale),
 		fitKeep(), fitInt(), (fill & SFILL_BORDER) ? 1 : 0, conf.zx->hw->xscale,
 		main_dpr(this));
 }
 
 // the pictures handed to FFmpeg and the video made of them, as the page is set now
 void SetupWin::recSizes(QSize* in, QSize* out) {
-	vCoord sze = vid_crop_size(conf.zx->vid, brdHere());
+	vCoord sze = vid_crop_size(conf.zx->vid, ui.bszsld->value());
 	if (getRFIData(cbRecSrc) == VREC_SRC_SCREEN) {
 		vidFit f = pageFit();
 		qreal r = main_dpr(this);
@@ -5026,7 +4996,7 @@ void SetupWin::showShotSize() {
 	bool nob = ui.ssNoBord->isChecked();
 	QSize out;
 	if (!screen) {
-		vCoord sze = vid_crop_size(vid, brdHere());
+		vCoord sze = vid_crop_size(vid, ui.bszsld->value());
 		QSize pic(nob ? vid->scrn.x : sze.x, nob ? vid->scrn.y : sze.y);
 		out = pic * getRFIData(cbShotScale);
 		labShotSize->setToolTip(tr("A hi-res picture comes out twice as big,\nwith all its pixels"));

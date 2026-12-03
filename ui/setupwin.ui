@@ -1366,13 +1366,6 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="2" column="1" colspan="2">
-                <widget class="QLabel" name="bszNote">
-                 <property name="text">
-                  <string/>
-                 </property>
-                </widget>
-               </item>
                <item row="0" column="0">
                 <widget class="QLabel" name="labFit">
                  <property name="text">
@@ -1399,14 +1392,14 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="3" column="0">
+               <item row="2" column="0">
                 <widget class="QLabel" name="labSideFill">
                  <property name="text">
                   <string>Side fill</string>
                  </property>
                 </widget>
                </item>
-               <item row="3" column="1">
+               <item row="2" column="1">
                 <widget class="QComboBox" name="cbSideFill">
                  <property name="minimumSize">
                   <size>
@@ -1425,7 +1418,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="3" column="2">
+               <item row="2" column="2">
                 <widget class="QToolButton" name="tbSideFill">
                  <property name="toolTip">
                   <string>How soft and bright the side fill is</string>
@@ -1439,14 +1432,14 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="5" column="0">
+               <item row="4" column="0">
                 <widget class="QLabel" name="labBezel">
                  <property name="text">
                   <string>Bezel</string>
                  </property>
                 </widget>
                </item>
-               <item row="5" column="1">
+               <item row="4" column="1">
                 <widget class="QComboBox" name="cbBezel">
                  <property name="minimumSize">
                   <size>
@@ -1465,7 +1458,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="5" column="2">
+               <item row="4" column="2">
                 <widget class="QToolButton" name="tbBezel">
                  <property name="toolTip">
                   <string>The cabinet's depth, corners, reflection and zoom</string>
@@ -1479,14 +1472,14 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="6" column="0">
+               <item row="5" column="0">
                 <widget class="QLabel" name="labPalPreset">
                  <property name="text">
                   <string>Palette</string>
                  </property>
                 </widget>
                </item>
-               <item row="6" column="1">
+               <item row="5" column="1">
                 <widget class="QComboBox" name="cbPalPreset">
                  <property name="minimumSize">
                   <size>
@@ -1505,7 +1498,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="6" column="2">
+               <item row="5" column="2">
                 <layout class="QHBoxLayout" name="horizontalLayout_40">
                  <item>
                   <widget class="QToolButton" name="tbPalEdit">
@@ -1550,14 +1543,14 @@ none - nothing comes back (+2A, +3)</string>
                  </item>
                 </layout>
                </item>
-               <item row="4" column="0">
+               <item row="3" column="0">
                 <widget class="QLabel" name="labShader">
                  <property name="text">
                   <string>Display</string>
                  </property>
                 </widget>
                </item>
-               <item row="4" column="1">
+               <item row="3" column="1">
                 <widget class="QComboBox" name="cbShader">
                  <property name="minimumSize">
                   <size>
@@ -1576,7 +1569,7 @@ none - nothing comes back (+2A, +3)</string>
                  </property>
                 </widget>
                </item>
-               <item row="4" column="2">
+               <item row="3" column="2">
                 <layout class="QHBoxLayout" name="horizontalLayout_disp">
                  <item>
                   <widget class="QToolButton" name="tbDisplay">
