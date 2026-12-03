@@ -14,6 +14,11 @@ before that point is upstream's history and is not repeated here.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
 
+### Fixed
+
+- **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
+  every machine, as on a ZX Evolution board; before, a quarter of that. *(reported by djdron)*
+
 ## 2026.11 - 2026-11-30
 
 ### Added

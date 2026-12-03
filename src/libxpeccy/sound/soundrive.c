@@ -43,9 +43,13 @@ int sdrvWrite(SDrive* sdrv, int adr, int data) {
 	return 1;
 }
 
+// A full pair is as loud as a full AY side (XMAXVOL), as on the ZX Evolution
+// (rev C schematic: AY and beeper, which carries its Covox, both 1.4 Vp-p).
+#define SDRV_PAIR_MAX	(2 * 0xff)
+
 sndPair sdrvVolume(SDrive* sdrv) {
 	sndPair res;
-	res.left = ((sdrv->chan[0] << 3) + (sdrv->chan[1] << 3));
-	res.right = ((sdrv->chan[2] << 3) + (sdrv->chan[3] << 3));
+	res.left = (sdrv->chan[0] + sdrv->chan[1]) * XMAXVOL / SDRV_PAIR_MAX;
+	res.right = (sdrv->chan[2] + sdrv->chan[3]) * XMAXVOL / SDRV_PAIR_MAX;
 	return res;
 }
