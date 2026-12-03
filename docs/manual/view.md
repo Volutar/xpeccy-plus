@@ -56,14 +56,22 @@ in machine pixels:
 | **full** | 352 x 288 |
 | **overscan** | the whole frame the machine draws |
 
-**View > Border** has the same sizes. They take effect at once, whether the machine is
-running or paused.
+The slider is the **Default** for every machine, but some machines need more of their
+frame than others: on **Default**, ATM Turbo 2+ and ZX Evolution (BaseConf) show at least
+**medium**, the ZX Spectrum Next at least **full**, and ZX Evolution (TSConf) its whole
+frame. Where the machine running shows more than the slider, a note under the slider says
+how much.
 
-The setting is the same for every machine, but some machines need more of their frame
-than others: ATM Turbo 2+ and ZX Evolution (BaseConf) show at least **medium**, the ZX
-Spectrum Next at least **full**, and ZX Evolution (TSConf) always shows its whole frame, so
-the slider and **View > Border** are grayed out there. On the others, **View > Border**
-grays out the sizes smaller than the machine shows.
+```{index} border; of one machine
+```
+
+**View > Border** sets the size for the machine running. **Default** follows the slider,
+and the size in its brackets is what it gives this machine. Any size picked below it
+becomes this machine's own, smaller than its least too - a Next at **no**, for a game that
+draws only on the 256 x 192 screen. Other machines keep theirs, and the machine keeps its
+size when you come back to it or start the program again. Moving the **Border** slider in
+**Options** puts the machine running back on **Default**. A size takes effect at once,
+whether the machine is running or paused.
 
 ## Fullscreen
 

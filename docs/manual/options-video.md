@@ -7,9 +7,10 @@
 
 The page has four groups:
 
-- **Picture** - **Fit** (**Stretch**, **Keep ratio** or **Integer scale**), **Border**,
-  **Side fill**, **Display** with the {icon}`settings` button for the look's settings,
-  **Bezel**, **Palette** with the {icon}`edit` button for the **Palette Editor**, and on
+- **Picture** - **Fit** (**Stretch**, **Keep ratio** or **Integer scale**), **Border** (the
+  **Default** for every machine, see [Border](view.md#border)), **Side fill**,
+  **Display** with the {icon}`settings` button for the look's settings, **Bezel**,
+  **Palette** with the {icon}`edit` button for the **Palette Editor**, and on
   the right the window scale (**Scale x1** to **Scale x6**), **Fullscreen**, **VSync**,
   **Flat screen**, **Frame skip** and **Grayscale**. The scale, **Fullscreen**, **Fit**,
   **Side fill**, the bezel, the palette, the look and **Flat screen** are the same settings
