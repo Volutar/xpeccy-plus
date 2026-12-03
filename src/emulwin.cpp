@@ -3738,7 +3738,7 @@ void MainWin::initMenuBar() {
 		});
 		if (i < 0) brdMenu->addSeparator();
 	}
-	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);	// the submenu itself may be off
+	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);
 	// what fills the room beside a fitted picture: border first or not, then the
 	// fill; the plain picture has black only
 	fillMenu = new xMenu("Side Fill", this);

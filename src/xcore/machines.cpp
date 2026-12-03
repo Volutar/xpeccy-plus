@@ -443,6 +443,17 @@ static void mac_defaults(xMachine& mac) {
 	mac.romBanks = 4;
 }
 
+// a machine file's own border size; "default" or a word that is no size: none (-1)
+static int mac_brd_own(const std::string& val) {
+	for (int m = VID_BRD_NONE; m <= VID_BRD_OVERSCAN; m++)
+		if (val == brd_mode_name(m)) return m;
+	return -1;
+}
+
+static const char* mac_brd_word(int own) {
+	return (own < 0) ? "default" : brd_mode_name(own);
+}
+
 static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 	const char* id = mac.id.c_str();
 	xArg arg;
@@ -495,7 +506,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "cell.edges") mac.edges = arg.b;
 			else if (nam == "floatbus") mac.floatbus = mac_word(fbusTab, val, FBUS_NONE, id);
 			else if (nam == "border.min") mac.brdmin = brd_mode_id(val.c_str());
-			else if (nam == "border") mac.brdown = brd_mode_id(val.c_str());
+			else if (nam == "border") mac.brdown = mac_brd_own(val);
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
 		} else if (ln.sect == "sound") {
@@ -1893,8 +1904,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	if (withSoundPicks) {
 		mac_put(out, "psg.layout", mac_snd_key(stereoTab, conf.snd.own.lay), mac_snd_key(stereoTab, mac->snd.lay));
 		mac_put(out, "board.filter", mac_snd_key(beepTab, conf.snd.own.board), mac_snd_key(beepTab, mac->snd.board));
-		mac_put(out, "border", std::string((conf.vid.brdOwn < 0) ? "" : brd_mode_name(conf.vid.brdOwn)),
-			std::string((mac->brdown < 0) ? "" : brd_mode_name(mac->brdown)));
+		mac_put(out, "border", std::string(mac_brd_word(conf.vid.brdOwn)), std::string(mac_brd_word(mac->brdown)));
 	}
 	mac_put(out, "soundrive", mac_word_name(sdrvTab, comp->sdrv->type), mac_word_name(sdrvTab, mac->soundrive));
 	mac_put(out, "disk", mac_word_name(diskTab, comp->dif->cfg), mac_word_name(diskTab, mac->disk));

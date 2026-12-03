@@ -361,11 +361,6 @@ void vid_set_fullscreen(int f) {
 	vid_upd_scale();
 }
 
-void vid_set_border_mode(int mode) {
-	conf.vid.border = mode;
-	vid_set_border_own(-1);		// what is moved is what is seen, as Board filter does
-}
-
 void vid_set_border_own(int mode) {
 	if (mode != conf.vid.brdOwn) {
 		conf.vid.brdOwn = mode;

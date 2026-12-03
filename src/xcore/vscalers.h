@@ -99,7 +99,6 @@ void vid_set_ratio(int);
 void vid_set_int_scale(int);
 // the window's device pixels per logical one, for the fits that follow
 void vid_set_dpr(double);
-void vid_set_border_mode(int);		// Default, from Options: the running machine's own size goes
 void vid_set_border_own(int);		// the running machine's own size, from View > Border; -1: Default
 // the picture area of a window that is not the zoom's size, fitted as fullscreen
 // is; empty: the window is the zoom's size

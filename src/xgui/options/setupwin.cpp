@@ -1105,9 +1105,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	QFont nfnt = ui.bszNote->font();
 	nfnt.setItalic(true);
 	ui.bszNote->setFont(nfnt);
-	ui.bszNote->setFixedHeight(QFontMetrics(nfnt).height());
 	brdNoteGap = new QWidget;
-	brdNoteGap->setFixedHeight(ui.bszNote->height());
 	ui.verticalLayout_23->insertWidget(ui.verticalLayout_23->indexOf(ui.cbFullscreen) + 1, brdNoteGap);
 	brdNoteGap->hide();
 	ui.sldSpeed->setMaximum(XSPD_MAX);		// one tick per step of the overclock scale
@@ -2002,6 +2000,9 @@ void SetupWin::noteShown() {
 
 // widths that follow the font and style: on fill and after a style is applied
 void SetupWin::fitWidths() {
+	// the note under Border and its gap in the right column, as high as the style's font
+	ui.bszNote->setFixedHeight(ui.bszNote->fontMetrics().height());
+	brdNoteGap->setFixedHeight(ui.bszNote->height());
 	int wid = machColMin;
 	for (xSideButton* btn : {ui.pbAdvMachine, ui.pbResetMachine, ui.pbSaveMachine, ui.pbDelMachine, btnRecAdv})
 		wid = qMax(wid, btn->sizeHint().width());
@@ -2111,6 +2112,15 @@ void SetupWin::apply() {
 	// the NeoGS flash is every machine's, so it goes in before a switch builds the
 	// new machine; a NeoGS reads it when it is the card and the file is new to it
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
+	// Border moved: Default, and the machine whose page this was back on it - before a
+	// switch, so its file keeps that and the next machine its own
+	if (ui.bszsld->value() != conf.vid.border) {
+		conf.vid.border = ui.bszsld->value();
+		if (conf.vid.brdOwn >= 0) {
+			conf.vid.brdOwn = -1;
+			xm_save_over();
+		}
+	}
 	if (another) {
 		xm_choose(mid);
 	} else {
@@ -2357,9 +2367,7 @@ void SetupWin::applyGlobal() {
 	conf.scrShot.name = leShotName->text().trimmed().toStdString();
 	emu_unlock();
 	applyRecording();
-	// Default moved: the running machine follows it, its own size goes
-	if (ui.bszsld->value() != conf.vid.border) vid_set_border_mode(ui.bszsld->value());
-	else vid_set_border_own(conf.vid.brdOwn);
+	vid_set_border_own(conf.vid.brdOwn);		// Default taken in apply(), with the machine's own
 	lookTake();		// the look and its knobs are in place since they were picked: now they stay
 	look_store_save();
 	std::string pal = getRFSData(ui.cbPalPreset).toStdString();		// empty: the built-in one
@@ -4093,8 +4101,10 @@ void SetupWin::chabsz() {
 	QString note;
 	if (here != mode) {
 		const xMachine* mac = xm_find(conf.macId);
-		note = QString("%0: %1").arg(mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString(), borderText(here));
-		if ((conf.vid.brdOwn >= 0) && (mode == conf.vid.border)) note += tr(", set in View > Border");
+		const QString name = mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString();
+		note = ((conf.vid.brdOwn >= 0) && (mode == conf.vid.border))
+			? tr("%0: %1, set in View > Border").arg(name, borderText(here))
+			: tr("%0: %1").arg(name, borderText(here));
 	}
 	ui.bszNote->setText(note);
 	ui.bszNote->setVisible(!note.isEmpty());
