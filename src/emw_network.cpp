@@ -791,9 +791,9 @@ void MainWin::socketRead() {
 			.arg(conf.vid.fullScreen).arg(conf.vid.keepRatio).arg(conf.vid.scale).arg(conf.vid.border)
 			.arg(conf.vid.lowLatency).arg(fsTall).arg(conf.emu.pause, 0, 16);
 		Video* vid = comp->vid;
-		out += QString("crop: vsze %0x%1 lcut %2,%3 rcut %4,%5 full %6x%7 brdmode %8\r\n")
+		out += QString("crop: vsze %0x%1 lcut %2,%3 rcut %4,%5 full %6x%7 brdmode %8 own %9\r\n")
 			.arg(vid->vsze.x).arg(vid->vsze.y).arg(vid->lcut.x).arg(vid->lcut.y)
-			.arg(vid->rcut.x).arg(vid->rcut.y).arg(vid->full.x).arg(vid->full.y).arg(vid->brdmode);
+			.arg(vid->rcut.x).arg(vid->rcut.y).arg(vid->full.x).arg(vid->full.y).arg(vid->brdmode).arg(conf.vid.brdOwn);
 		out += QString("draw: %0,%1 %2x%3 zoom %4\r\n").arg(drawX).arg(drawY).arg(drawW).arg(drawH).arg(drawZoom);
 		out += QString("drawdev: %0,%1 %2x%3 dpr %4 intScale %5\r\n").arg(drawPX).arg(drawPY).arg(drawPW).arg(drawPH)
 			.arg(drawDpr).arg(conf.vid.intScale);

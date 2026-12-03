@@ -268,7 +268,7 @@ static const struct {
 	{"clock", "machine"}, {"shadow", "machine"}, {"zifi", "machine"},
 	{"geometry", "video"}, {"contPattern", "video"}, {"earlyTiming", "video"},
 	{"4t-border", "video"}, {"ULAplus", "video"}, {"DDpal", "video"},
-	{"snow", "video"}, {"snow.crash", "video"}, {"floatbus", "video"}, {"border.min", "video"},
+	{"snow", "video"}, {"snow.crash", "video"}, {"floatbus", "video"}, {"border.min", "video"}, {"border", "video"},
 	{"bright", "video"}, {"cell.edges", "video"},
 	{"psg.count", "sound"}, {"psg.type", "sound"}, {"psg.frq", "sound"},
 	{"psg.stereo", "sound"}, {"gs", "sound"},
@@ -413,6 +413,7 @@ static void mac_defaults(xMachine& mac) {
 	mac.edges = 0;
 	mac.floatbus = FBUS_NONE;
 	mac.brdmin = VID_BRD_NONE;
+	mac.brdown = -1;
 	mac.ramCold.clear();
 	mac.ramNoise = 0;
 	mac.psgCount = 1;
@@ -494,6 +495,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "cell.edges") mac.edges = arg.b;
 			else if (nam == "floatbus") mac.floatbus = mac_word(fbusTab, val, FBUS_NONE, id);
 			else if (nam == "border.min") mac.brdmin = brd_mode_id(val.c_str());
+			else if (nam == "border") mac.brdown = brd_mode_id(val.c_str());
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
 		} else if (ln.sect == "sound") {
@@ -1249,7 +1251,7 @@ bool xm_set_layout(std::string nm) {
 	conf.layName = nm;
 	conf.layGeom = lay->lay;
 	comp_set_layout(conf.zx, &lay->lay);
-	vid_set_border(conf.zx->vid, conf.vid.border);
+	xm_border_apply();
 	if ((conf.zx->vid->res.x > 0) && (conf.zx->vid->res.y > 0))
 		vid_set_resolution(conf.zx->vid, conf.zx->vid->res.x, conf.zx->vid->res.y);
 	return true;
@@ -1518,7 +1520,6 @@ static void mac_from_def(const xMachine* mac) {
 	comp->vid->ula->early = mac->early;
 	comp->vid->ula->enabled = mac->ulaplus;
 	comp->vid->brdstep = mac->brd4t ? 7 : 1;
-	comp->vid->brdmin = mac->brdmin;
 	xm_snow_set(comp, mac->snow);
 	comp->flgSNOWX = mac->snowcrash;
 	comp->flgSHDW = (mac->shadow == MAC_SHADOW_ROBIK);
@@ -1547,6 +1548,22 @@ static void mac_from_def(const xMachine* mac) {
 	conf.layName = mac->geometry;
 	conf.snd.own = mac->snd;
 	xm_snd_apply();
+	conf.vid.brdOwn = mac->brdown;
+	xm_border_apply();
+}
+
+int xm_border_least() {
+	const xMachine* mac = xm_find(conf.macId);
+	return mac ? mac->brdmin : VID_BRD_NONE;
+}
+
+int xm_border_default() {
+	return qMax(conf.vid.border, xm_border_least());
+}
+
+// a size of its own may be below the machine's least
+void xm_border_apply() {
+	if (conf.zx) vid_set_border(conf.zx->vid, (conf.vid.brdOwn >= 0) ? conf.vid.brdOwn : xm_border_default());
 }
 
 // the RAM size a machine comes up with, before it is loaded: the value it has
@@ -1823,7 +1840,7 @@ static bool mac_same_roms(const xRomset* rs, const xRomset* set) {
 
 // everything about the machine in use that differs from what it ships with
 
-// withSoundPicks: the user's sound picks over Global too, which are no part of what the machine is
+// withSoundPicks: the user's picks over Global too (sound, the border size), no part of what the machine is
 static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoundPicks = true) {
 	if (!mac || !conf.zx) return;
 	Computer* comp = conf.zx;
@@ -1876,6 +1893,8 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	if (withSoundPicks) {
 		mac_put(out, "psg.layout", mac_snd_key(stereoTab, conf.snd.own.lay), mac_snd_key(stereoTab, mac->snd.lay));
 		mac_put(out, "board.filter", mac_snd_key(beepTab, conf.snd.own.board), mac_snd_key(beepTab, mac->snd.board));
+		mac_put(out, "border", std::string((conf.vid.brdOwn < 0) ? "" : brd_mode_name(conf.vid.brdOwn)),
+			std::string((mac->brdown < 0) ? "" : brd_mode_name(mac->brdown)));
 	}
 	mac_put(out, "soundrive", mac_word_name(sdrvTab, comp->sdrv->type), mac_word_name(sdrvTab, mac->soundrive));
 	mac_put(out, "disk", mac_word_name(diskTab, comp->dif->cfg), mac_word_name(diskTab, mac->disk));

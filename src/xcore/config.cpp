@@ -1010,6 +1010,7 @@ void loadConfig() {
 	conf.iosd.size = 40;
 	conf.iosd.opacity = 85;
 	conf.vid.border = VID_BRD_FULL;
+	conf.vid.brdOwn = -1;
 	conf.vid.sideFill = SFILL_BLACK;
 	conf.vid.fillBorder = 1;
 	conf.vid.flatScreen = 1;
