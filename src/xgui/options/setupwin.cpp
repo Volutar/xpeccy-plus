@@ -1789,10 +1789,11 @@ void SetupWin::fillPages() {
 	ui.cbSnowCrash->setChecked(comp->flgSNOWX);
 	ui.cbBeepMic->setChecked(comp->beep->mic);
 	chasnow();
-	// what this machine shows: its own size, else Default
-	ui.bszsld->setValue(xm_border_shown());
+	ui.bszsld->setValue(conf.vid.border);
+	// the setting is global and stays as it was; only this machine ignores it
+	ui.bszsld->setEnabled(comp->vid->brdmin < VID_BRD_OVERSCAN);
+	ui.bszsld->setToolTip(ui.bszsld->isEnabled() ? QString() : tr("This machine always shows its whole frame"));
 	chabsz();
-	brdMoved = false;
 	ui.pathle->setText(QString::fromStdString(conf.scrShot.dir));
 	ui.ssfbox->setCurrentIndex(ui.ssfbox->findData(QString::fromStdString(conf.scrShot.format)));
 	ui.scntbox->setValue(conf.scrShot.count);
@@ -2065,7 +2066,7 @@ void SetupWin::fitWidths() {
 		wid = qMax(wid, btn->sizeHint().width());
 	ui.appButtons->setFixedWidth(wid);
 	wid = 0;
-	for (int m = VID_BRD_NONE; m <= VID_BRD_OVERSCAN; m++)
+	for (int m = conf.zx->vid->brdmin; m <= VID_BRD_OVERSCAN; m++)
 		wid = qMax(wid, ui.bszlab->fontMetrics().horizontalAdvance(borderText(m)));
 	ui.bszlab->setMinimumWidth(wid);
 }
@@ -2101,16 +2102,6 @@ void SetupWin::apply() {
 	// the NeoGS flash is every machine's, so it goes in before a switch builds the
 	// new machine; a NeoGS reads it when it is the card and the file is new to it
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
-	// Border moved: Default for every machine, and the machine whose page this was on
-	// it - before a switch, so its file keeps that and the next machine its own
-	if (brdMoved) {
-		brdMoved = false;
-		conf.vid.border = ui.bszsld->value();
-		if (conf.vid.brdOwn >= 0) {
-			conf.vid.brdOwn = -1;
-			xm_save_over();
-		}
-	}
 	if (another) {
 		xm_choose(mid);
 	} else {
@@ -2357,8 +2348,7 @@ void SetupWin::applyGlobal() {
 	conf.scrShot.name = leShotName->text().trimmed().toStdString();
 	emu_unlock();
 	applyRecording();
-	xm_border_apply();		// Default taken in apply(), with the machine's own
-	vid_upd_scale();
+	vid_set_border_mode(ui.bszsld->value());
 	lookTake();		// the look and its knobs are in place since they were picked: now they stay
 	look_store_save();
 	std::string pal = getRFSData(ui.cbPalPreset).toStdString();		// empty: the built-in one
@@ -4084,10 +4074,13 @@ void SetupWin::setmszbox(int idx) {
 // video
 
 // the label beside the slider says what the mode gives on this machine - the
-// fixed sizes are the same everywhere, overscan is not
+// fixed sizes are the same everywhere, overscan is not, and a machine whose own
+// screen modes need more border shows that much whatever the slider says
 void SetupWin::chabsz() {
-	brdMoved = true;
-	ui.bszlab->setText(borderText(ui.bszsld->value()));
+	Computer* comp = conf.zx;
+	int mode = ui.bszsld->value();
+	if (mode < comp->vid->brdmin) mode = comp->vid->brdmin;
+	ui.bszlab->setText(borderText(mode));
 }
 
 // a border size's name and the frame it gives on this machine

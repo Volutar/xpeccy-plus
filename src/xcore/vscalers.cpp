@@ -361,12 +361,10 @@ void vid_set_fullscreen(int f) {
 	vid_upd_scale();
 }
 
-void vid_set_border_own(int mode) {
-	if (mode != conf.vid.brdOwn) {
-		conf.vid.brdOwn = mode;
-		xm_save_over();
-	}
-	xm_border_apply();
+void vid_set_border_mode(int mode) {
+	Computer* comp = conf.zx;
+	conf.vid.border = mode;
+	vid_set_border(comp->vid, mode);
 	vid_upd_scale();
 }
 

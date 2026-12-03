@@ -3719,26 +3719,22 @@ void MainWin::initMenuBar() {
 		saveConfig();
 	});
 	ptrAct->setCheckable(true);
-	// Default (the Options slider), then the sizes, each a size of the running machine's own
+	// the border sizes Options has, taken at once as its Apply takes them
 	brdMenu = new xMenu("Border", this);
 	viewMenu->addMenu(brdMenu);
 	QActionGroup* bgrp = new QActionGroup(brdMenu);
-	for (int i = -1; i <= VID_BRD_OVERSCAN; i++) {
+	for (int i = VID_BRD_NONE; i <= VID_BRD_OVERSCAN; i++) {
 		act = brdMenu->addAction(QString());
 		act->setCheckable(true);
 		act->setData(i);
 		bgrp->addAction(act);
 		connect(act, &QAction::triggered, this, [this, i]() {
-			if (i == conf.vid.brdOwn) return;
-			vid_set_border_own(i);
+			vid_set_border_mode(i);
 			optResize();
-			const xMachine* mac = xm_find(conf.macId);
-			setMessage((i < 0) ? QString(" border: default ")
-				: QString(" border: %0 for %1 ").arg(brd_mode_name(i), mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString()));
+			saveConfig();
 		});
-		if (i < 0) brdMenu->addSeparator();
 	}
-	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);
+	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);	// the submenu itself may be off
 	// what fills the room beside a fitted picture: border first or not, then the
 	// fill; the plain picture has black only
 	fillMenu = new xMenu("Side Fill", this);
@@ -4618,19 +4614,24 @@ void MainWin::doOptions() {
 }
 
 // Each size as the Options label gives it on this machine: overscan's is the machine's own.
-// Default names the size the Options slider gives: "Default (Full 336x288)".
+// A machine whose screen modes need more border shows that much whatever is picked, so the
+// sizes under it are off, with no size of their own to give, and the whole submenu is off
+// where the machine always shows its whole frame.
 void MainWin::fillBorderMenu() {
 	Video* vid = conf.zx->vid;
+	int shown = qMax(conf.vid.border, vid->brdmin);
+	brdMenu->setEnabled(vid->brdmin < VID_BRD_OVERSCAN);
 	foreach(QAction* act, brdMenu->actions()) {
-		if (act->isSeparator()) continue;
 		int mode = act->data().toInt();
-		const int size = (mode < 0) ? conf.vid.border : mode;
-		QString name = QString(brd_mode_name(size));
+		QString name = QString(brd_mode_name(mode));
 		name[0] = name[0].toUpper();
-		vCoord sze = vid_crop_size(vid, size);
-		const QString frame = QString("%0×%1").arg(sze.x).arg(sze.y);
-		act->setText((mode < 0) ? QString("Default (%0 %1)").arg(name, frame) : QString("%0 (%1)").arg(name, frame));
-		act->setChecked(mode == conf.vid.brdOwn);
+		act->setEnabled(mode >= vid->brdmin);
+		if (act->isEnabled()) {
+			vCoord sze = vid_crop_size(vid, mode);
+			name += QString(" (%0×%1)").arg(sze.x).arg(sze.y);
+		}
+		act->setText(name);
+		act->setChecked(mode == shown);
 	}
 }
 

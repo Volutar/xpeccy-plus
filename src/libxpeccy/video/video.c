@@ -263,6 +263,7 @@ static int brd_max_x(Video* vid) {
 // machine is like that) gets a smaller frame rather than black bars.
 static vCoord brd_margin(Video* vid, int mode) {
 	vCoord mrg;
+	if (mode < vid->brdmin) mode = vid->brdmin;
 	mrg.x = brd_max_x(vid);
 	mrg.y = vid->bord.y;					// border above the screen
 	if (vid->full.y - vid->send.y < mrg.y)			// ...and below it
@@ -296,7 +297,7 @@ vCoord vid_crop_size(Video* vid, int mode) {
 // instead of black, up to the full border - the screen stays in the middle and
 // a dot keeps its shape, there is simply more border on show. Past the full
 // border (the overscan, where border effects end ragged) only when overscan is
-// the size asked for. Never smaller than the
+// the size asked for, or the least the machine shows. Never smaller than the
 // border size asks for. wid, hei: the frame wanted, in dots (0: as it is); an
 // odd one is rounded up, the caller cuts the picture at the room's edge.
 static vCoord brd_widen_margin(Video* vid, int mode, int wid, int hei) {
