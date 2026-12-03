@@ -79,8 +79,9 @@ void np_mach_clear(Computer*, npMach*);
 // The input beside the machine's state, which xstate leaves out on purpose: the
 // keyboard with its clocks (a shift's lead, the PS/2 log, the repeat), the joysticks'
 // contacts, the mouse's counters and buttons, the NMI button (held, let go), what the
-// slots hold, and where the tape stands (rewind keeps it beside its states the same way). Not the settings: the
-// mouse's sensitivity or a joystick's type are the session's and stay as they are.
+// slots hold, and where the tape stands (rewind keeps it beside its states the same way). Not the settings: a
+// joystick's type is the session's and stays as it is; the mouse's sensitivity is each
+// side's own, its moves come in the record already scaled.
 typedef struct {
 	Keyboard kbd;
 	int joy[2];

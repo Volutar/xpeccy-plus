@@ -425,13 +425,11 @@ void MainWin::mouseRead() {
 	}
 	double fx = dx * kx + mouseRemX;
 	double fy = dy * ky + mouseRemY;
-	// TODO: sensitivity is applied when the port is read - ps/2, which works
-	// with the delta, would need it here
-	comp->mouse->xdelta = (int)fx;
-	comp->mouse->ydelta = (int)fy;
-	mouseRemX = fx - comp->mouse->xdelta;
-	mouseRemY = fy - comp->mouse->ydelta;
-	x_mouse_move(comp, comp->mouse->xdelta, -comp->mouse->ydelta);	// axis is reverted
+	int ix = (int)fx;
+	int iy = (int)fy;
+	mouseRemX = fx - ix;
+	mouseRemY = fy - iy;
+	x_mouse_move(comp, ix, -iy);	// axis is reverted
 	// while one is pending, again only once on the edge or out: the moves in flight
 	// can put the pointer back over a recentering, a mouse by steps too
 	if (winFar(gpos) && (!warpTtl || !winInner(gpos)))

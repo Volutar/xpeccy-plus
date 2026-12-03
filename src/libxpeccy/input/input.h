@@ -89,17 +89,15 @@ typedef struct {
 	unsigned hasWheel:1;
 	unsigned swapButtons:1;
 	unsigned leftD0:1;	// left button on D0 (ZX Evo's AVR), else D1
-	double sensitivity;
+	double sensitivity;	// the host's setting, not the machine's: see xpos
 
 	unsigned lmb:1;
 	unsigned rmb:1;
 	unsigned mmb:1;
 	unsigned char wheel;
 
-	int xpos;
-	int ypos;
-	int xdelta;		// already in emulated pixels, but not scaled by
-	int ydelta;		// sensitivity - that is done where the port is read
+	int xpos;		// the counters the machine reads, as they are: the host's
+	int ypos;		// moves come in scaled by its sensitivity (x_mouse_move)
 	int autox;
 	int autoy;
 	// callbacks
@@ -239,8 +237,6 @@ void mouseDestroy(Mouse*);
 void mousePress(Mouse*, int, int);
 void mouseRelease(Mouse*, int);
 void mouseReleaseAll(Mouse*);
-int mouseGetX(Mouse*);
-int mouseGetY(Mouse*);
 int mouse_host_lrm(Mouse*);
 int mouse_buttons(Mouse*);
 int mouse_lrm(Mouse*, int);

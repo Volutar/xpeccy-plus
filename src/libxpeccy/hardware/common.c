@@ -578,12 +578,12 @@ int xInFADF(Computer* comp, int port) {
 
 int xInFBDF(Computer* comp, int port) {
 	comp->mouse->used = 1;
-	return comp->mouse->enable ? comp->mouse->xpos * comp->mouse->sensitivity : zx_in_float(comp, port);
+	return comp->mouse->enable ? comp->mouse->xpos : zx_in_float(comp, port);
 }
 
 int xInFFDF(Computer* comp, int port) {
 	comp->mouse->used = 1;
-	return comp->mouse->enable ? comp->mouse->ypos * comp->mouse->sensitivity : zx_in_float(comp, port);
+	return comp->mouse->enable ? comp->mouse->ypos : zx_in_float(comp, port);
 }
 
 // out

@@ -144,7 +144,21 @@ void x_mouse_release(Computer* comp, int wut) {
 	else mouseRelease(comp->mouse, wut);
 }
 
+// Every move of the host's (the window's, a pad's, the auto move) is scaled by the
+// sensitivity here, before the machine or a netplay record gets it: the setting is
+// this host's own, and the machine reads its counters as they are. What the scaling
+// leaves short of a whole step goes with the next move.
+static double mouseRemX = 0.0;
+static double mouseRemY = 0.0;
+
 void x_mouse_move(Computer* comp, int dx, int dy) {
+	if (!dx && !dy) return;
+	double fx = dx * comp->mouse->sensitivity + mouseRemX;
+	double fy = dy * comp->mouse->sensitivity + mouseRemY;
+	dx = (int)fx;
+	dy = (int)fy;
+	mouseRemX = fx - dx;
+	mouseRemY = fy - dy;
 	if (!dx && !dy) return;
 	if (np_active()) {
 		np_in_mouse_move(dx, dy);
