@@ -11,14 +11,15 @@ A side that never went back proves nothing: it is flagged.
 
 The cases are regress.py's suites (tests/suites, the corpus in XPECCY_CORPUS). Their
 --bench-keys are slot 0's; --noise has every slot press its joystick at random.
---single also runs each case as a session of one (--np-local), which the reference of
-one slot has to equal: the peer's path is the session's.
+Each case also runs as a session of one (--np-local, no checksums), which the reference
+of one slot (a checksum every frame) has to equal: the peer's path is the session's, and
+taking a checksum leaves the machine as it was. --no-single leaves that out.
 
 --keep-logs keeps the checksum logs, to hold another host's against (the same
 machine on Windows and Linux logs the same).
 
   netplay_bench.py [suite...] [-k PATTERN] [--sides 2,4] [--late 1-8] [--seed N]
-                   [--noise N] [--portable] [--single] [--frames N] [-j N] [--app DIR]
+                   [--noise N] [--portable] [--no-single] [--frames N] [-j N] [--app DIR]
                    [--keep-logs DIR]
 """
 
@@ -115,7 +116,8 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--noise", type=int, default=10, help="joystick presses of every slot, in 100 frames (10)")
     ap.add_argument("--portable", action="store_true", help="rollbacks take the input back from the hold's bytes")
-    ap.add_argument("--single", action="store_true", help="also check the reference of one slot against --np-local")
+    ap.add_argument("--no-single", dest="single", action="store_false",
+                    help="skip the reference of one slot against --np-local (run by default)")
     ap.add_argument("--frames", type=int, default=0, help="frames instead of the case's (an hour: 180000)")
     ap.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     ap.add_argument("--timeout", type=int, default=900)
