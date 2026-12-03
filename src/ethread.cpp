@@ -199,19 +199,20 @@ static int frame_hand_over() {
 	return !frameOwed.exchange(1);
 }
 
-// The whole raster of the machine now, as the picture is read out of it. Not bufSize:
-// that follows in updateWindow, and a frame may be drawn before it, just after a
-// switch to a machine with a taller raster (48K or Next to Pentagon, at overscan).
-static int frame_raster_size() {
+// The copy is read as the raster of the machine now: it must be of that shape and hold
+// all of it. Not bufSize alone: that follows in updateWindow, and a frame may be drawn
+// before it, just after a switch to a machine with a taller raster (48K or Next to
+// Pentagon, at overscan) - read past its end - or another line length.
+static bool frame_copy_fits() {
 	const Video* vid = conf.zx->vid;
-	return vid->full.x * 8 * vid->full.y * (vid->linedbl ? 2 : 1);
+	const int size = vid->full.x * 8 * vid->full.y * (vid->linedbl ? 2 : 1);
+	return (shownNums.fullX == vid->full.x) && (shownNums.fullY == vid->full.y) && ((int)shownImg.size() >= size);
 }
 
 // A paused machine is only drawn by the gui thread itself, so bufimg is safe then.
 const unsigned char* frame_shown_lock() {
 	shownGuard.lock();
-	// a copy from a machine with a smaller raster is not read past its end
-	if (conf.emu.pause || ((int)shownImg.size() < frame_raster_size())) return bufimg;
+	if (conf.emu.pause || !frame_copy_fits()) return bufimg;
 	return shownImg.data();
 }
 
@@ -221,7 +222,7 @@ void frame_shown_unlock() {
 
 // the numbers of the picture frame_shown_lock() gave
 void frame_shown_nums(xFrameNums* n) {
-	if (conf.emu.pause || ((int)shownImg.size() < frame_raster_size())) frame_nums(conf.zx, n);
+	if (conf.emu.pause || !frame_copy_fits()) frame_nums(conf.zx, n);
 	else *n = shownNums;
 }
 
