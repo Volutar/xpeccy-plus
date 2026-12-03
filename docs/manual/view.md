@@ -56,16 +56,15 @@ in machine pixels:
 | **full** | 352 x 288 |
 | **overscan** | the whole frame the machine draws |
 
-```{index} border; of one machine
-```
+**View > Border** has the same sizes. They take effect at once, whether the machine is
+running or paused.
 
-**View > Border** sets the size for the machine running: **Default**, the slider's size,
-or a size of its own, which it keeps when you come back to it or start the program again.
-Machines whose screen modes need more come with a size of their own: ATM Turbo 2+ and ZX
-Evolution (BaseConf) **medium**, the ZX Spectrum Next **full**, ZX Evolution (TSConf)
-**overscan**. The slider shows the size of the machine running; moving it changes
-**Default** and puts this machine on it. A size takes effect at once, whether the machine
-is running or paused.
+The setting is the same for every machine, but some machines need more of their frame
+than others: ATM Turbo 2+ and ZX Evolution (BaseConf) show at least **medium**, the ZX
+Spectrum Next at least **full**, and ZX Evolution (TSConf) its whole frame. There **View >
+Border** grays out the smaller sizes, and on TSConf the slider too. Uncheck **Machine's
+minimum** at the bottom of **View > Border** to pick any size on that machine, a smaller
+one too: what a program draws past it is then cut off. Each machine keeps its own choice.
 
 ## Fullscreen
 
