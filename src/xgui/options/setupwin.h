@@ -284,6 +284,7 @@ class SetupWin : public QDialog {
 		void fitWidths();
 		QString borderText(int);
 		int brdHere();
+		QWidget* brdNoteGap;		// in Picture's right column, as high as the note under Border
 		int recBoxKeep = 0;	// the container picked for a codec that has a choice
 		bool recFilling = false;	// the controls are being set, not changed
 		bool recProbing = false;	// FFmpeg is being asked what it can do

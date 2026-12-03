@@ -1100,11 +1100,16 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 			QWidget::setTabOrder(order[i - 1], order[i]);
 	}
 	ui.bszsld->setMaximum(VID_BRD_OVERSCAN);	// one tick per border size
-	// what this machine shows where it is not the slider's: empty, it keeps its line
+	// what this machine shows where it is not the slider's; shown only then, with a gap as
+	// high in the right column, which keeps level with the grid's rows
 	QFont nfnt = ui.bszNote->font();
 	nfnt.setItalic(true);
 	ui.bszNote->setFont(nfnt);
-	ui.bszNote->setMinimumHeight(QFontMetrics(nfnt).height());
+	ui.bszNote->setFixedHeight(QFontMetrics(nfnt).height());
+	brdNoteGap = new QWidget;
+	brdNoteGap->setFixedHeight(ui.bszNote->height());
+	ui.verticalLayout_23->insertWidget(ui.verticalLayout_23->indexOf(ui.cbFullscreen) + 1, brdNoteGap);
+	brdNoteGap->hide();
 	ui.sldSpeed->setMaximum(XSPD_MAX);		// one tick per step of the overclock scale
 	ui.cbCpuFrq->addItem("3.5 MHz");
 	ui.cbCpuFrq->addItem("3.5469 MHz");
@@ -2023,8 +2028,10 @@ void SetupWin::fitWidths() {
 		int high = hint.height();
 		for (QWidget* w : {(QWidget*)ui.cbFit, (QWidget*)ui.tbSideFill, (QWidget*)ui.cbScale})
 			high = qMax(high, w->sizeHint().height());
+		int noteRow, col, rs, cs;
+		ui.gridLayout_2->getItemPosition(ui.gridLayout_2->indexOf(ui.bszNote), &noteRow, &col, &rs, &cs);
 		for (int row = 0; row < ui.gridLayout_2->rowCount(); row++)
-			ui.gridLayout_2->setRowMinimumHeight(row, high);
+			if (row != noteRow) ui.gridLayout_2->setRowMinimumHeight(row, high);
 		for (QWidget* w : {(QWidget*)ui.cbScale, (QWidget*)ui.cbFullscreen, (QWidget*)ui.cbVSync, (QWidget*)ui.cbFlatScreen,
 				(QWidget*)ui.cbFrameSkip, (QWidget*)ui.grayscale})
 			w->setFixedHeight(high);
@@ -4090,6 +4097,8 @@ void SetupWin::chabsz() {
 		if ((conf.vid.brdOwn >= 0) && (mode == conf.vid.border)) note += tr(", set in View > Border");
 	}
 	ui.bszNote->setText(note);
+	ui.bszNote->setVisible(!note.isEmpty());
+	brdNoteGap->setVisible(!note.isEmpty());
 }
 
 // the border size this machine shows after Apply: its own unless the slider moves, else
