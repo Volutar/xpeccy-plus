@@ -11,9 +11,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Fixed
 
-- **Covox and Soundrive as loud as on the board**: a full-scale Covox is as loud as the AY's
-  full output, as on a ZX Evolution, where before it was a quarter of that. *(reported by
-  djdron)*
+- **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
+  every machine, as on a ZX Evolution board; before, a quarter of that. *(reported by djdron)*
 
 ## 2026.11 - 2026-11-30
 
