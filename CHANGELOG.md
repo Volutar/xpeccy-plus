@@ -11,8 +11,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
-- **Border**: a machine can have a border size of its own, from View > Border - a ZX Spectrum
-  Next at No, for one; the Options slider sets Default for the rest.
+- **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, unchecking View > Border >
+  Machine's minimum lets any border size be picked there, a smaller one too.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
 
