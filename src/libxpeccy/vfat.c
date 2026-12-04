@@ -385,8 +385,8 @@ static int sib_taken(void* ctx, const char* sname) {
 }
 
 void vf_fat_stamp(unsigned int mtime, unsigned short* date, unsigned short* tim) {
-	time_t t = (time_t)mtime;
-	struct tm* tms = localtime(&t);
+	struct tm tmv;
+	struct tm* tms = x_localtime((time_t)mtime, &tmv);
 	if (tms && (tms->tm_year >= 80)) {
 		*date = ((tms->tm_year - 80) << 9) | ((tms->tm_mon + 1) << 5) | tms->tm_mday;
 		*tim = (tms->tm_hour << 11) | (tms->tm_min << 5) | (tms->tm_sec >> 1);

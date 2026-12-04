@@ -1,6 +1,7 @@
 #include "hardware.h"
 #include <math.h>
 #include "../xlog.h"
+#include "../xmath.h"
 #include "../ldbytes.h"
 #include "../filetypes/filetypes.h"
 #include "../cpu/Z80/z80.h"
@@ -370,16 +371,16 @@ static void zx_ear_edge(Computer* comp, int lev, int mic) {
 	double dt = (double)(unsigned)(now - comp->earTick) / tpt;
 	if (comp->beep->lev) {
 		double top = 1.0 + (comp->tape->levRec ? rc->mic : 0.0);
-		comp->earV = top - (top - comp->earV) * exp(-dt / rc->charge);
+		comp->earV = top - (top - comp->earV) * x_exp(-dt / rc->charge);
 	} else {
-		comp->earV *= exp(-dt / rc->drain);
+		comp->earV *= x_exp(-dt / rc->drain);
 	}
 	if (lev && !comp->beep->lev)
 		comp->earV += (1.0 + (mic ? rc->mic : 0.0) - comp->earV) * rc->jump;
 	if (!lev && comp->beep->lev) {
 		double hold = rc->hold;
 		if (comp->earV > rc->level)
-			hold = fmax(hold, rc->drain * log(comp->earV / rc->level));
+			hold = fmax(hold, rc->drain * x_log(comp->earV / rc->level));
 		comp->earDead = now + (int)(hold * tpt);
 	}
 	comp->earTick = now;
@@ -577,12 +578,12 @@ int xInFADF(Computer* comp, int port) {
 
 int xInFBDF(Computer* comp, int port) {
 	comp->mouse->used = 1;
-	return comp->mouse->enable ? comp->mouse->xpos * comp->mouse->sensitivity : zx_in_float(comp, port);
+	return comp->mouse->enable ? comp->mouse->xpos : zx_in_float(comp, port);
 }
 
 int xInFFDF(Computer* comp, int port) {
 	comp->mouse->used = 1;
-	return comp->mouse->enable ? comp->mouse->ypos * comp->mouse->sensitivity : zx_in_float(comp, port);
+	return comp->mouse->enable ? comp->mouse->ypos : zx_in_float(comp, port);
 }
 
 // out

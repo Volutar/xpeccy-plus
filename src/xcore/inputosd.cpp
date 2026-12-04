@@ -37,8 +37,8 @@ static void iosd_host(Computer* comp, InState* st) {
 		st->mbtn = mouse_host_lrm(mou);
 	}
 	st->mwheel = mou->wheel & 0x0f;
-	st->mx = mouseGetX(mou);
-	st->my = mouseGetY(mou);
+	st->mx = mou->xpos;
+	st->my = mou->ypos;
 }
 
 // What the overlay shows at the frame's end, taken with the picture it goes

@@ -107,6 +107,10 @@ void szx_note(int);		// ...one more of them, as the load goes
 
 typedef struct szxBuf szxBuf;
 void szx_ext_save(szxBuf*, Computer*);
+// the machine's own records hashed, for comparing two sides of a netplay session
+unsigned long long szx_ext_sum(Computer*, unsigned long long h);
+// the tape's state as the snapshot's record has it, from one Tape to another of the same image
+void szx_tape_copy(Tape* dst, const Tape* src);
 // The Next's ESP-01, which the program runs outside the machine (xcore/esp.cpp): save adds
 // its record's bytes, none when no module is fitted; load takes them back, or n = 0 from a
 // file without the module. NULL: no such part.

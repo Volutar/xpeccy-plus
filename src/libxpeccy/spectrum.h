@@ -279,7 +279,7 @@ typedef struct {
 // one of the Next's UARTs (hardware/zxnext_uart.c, serial/uart.vhd, uart_rx.vhd)
 typedef struct {
 	unsigned char frame;		// uart_framing_r: reset, break/pause, flow control, bits, parity, stop
-	long presc;			// the 17-bit prescaler, msb_r & lsb_r
+	int presc;			// the 17-bit prescaler, msb_r & lsb_r (int: the record has it raw, the same on every host)
 	// Tx
 	unsigned char txq[64];		// the Tx FIFO
 	unsigned char fifo, txHead;	// bytes in it, the first
@@ -293,7 +293,7 @@ typedef struct {
 	// Rx: the line, the debounce, the receiver, uart.vhd's FIFO side
 	unsigned char lin, b0, b1, dcnt, dbo, rxd;
 	unsigned char rst, upd, bitc, rpar, shift, fbits, fpar, fstop;
-	long timer, fpresc;
+	int timer, fpresc;
 	unsigned char oav, avd, wrD, ovf, ferr, oavReg, onfReg, rtrN;
 	unsigned short byteD;
 	unsigned short rxf[512];	// the Rx FIFO, 9 bits: the error flag and the byte
@@ -899,6 +899,15 @@ int comp_frame_ticks(Computer*);
 double comp_fps(Computer*);		// frames a second of emulated time
 void comp_set_frame_tick(Computer*, int);
 void comp_power_phase(Computer*);	// the frame position a machine is switched on at
+// A netplay session's clock (xhost_tm) and seed (xhost_seed): secs at the start plus the
+// machine's time; a replaced machine goes on from the last frame end (replaced, then
+// frame_start). xhost_local_secs: the host's local time in that count.
+long long xhost_local_secs(void);
+void xhost_session_start(Computer*, long long secs, unsigned int seed);
+void xhost_session_end(void);
+void xhost_session_frame_end(Computer*);
+void xhost_session_replaced(void);
+void xhost_session_frame_start(Computer*);
 void comp_board_storage(Computer*);	// disks, hard disks and a Z-Controller out while a divMMC is on
 void comp_power_on(Computer*);		// the power comes on: before the reset that follows
 int comp_get_frame_tick(Computer*);

@@ -55,6 +55,7 @@
 #include "xcore/fastload.h"
 #include "xcore/rzxseek.h"
 #include "xcore/rzxrecord.h"
+#include "xcore/npsync.h"
 #include "emulwin.h"
 #include "keys_mac.h"
 #include "xcore/cheats.h"
@@ -884,13 +885,13 @@ void MainWin::mapRelease(Computer* comp, xJoyMapEntry ent) {
 			mapKeySeq(ent, false);
 			break;
 		case JMAP_JOY:
-			joyRelease(comp->joy, ent.dir);
+			x_joy(comp, comp->joy, ent.dir, 0);
 			break;
 		case JMAP_JOYB:
-			joyRelease(comp->joyb, ent.dir);
+			x_joy(comp, comp->joyb, ent.dir, 0);
 			break;
 		case JMAP_MOUSE:
-			mouseRelease(comp->mouse, ent.dir);	// the buttons: pad_mouse_frame() moves it
+			x_mouse_release(comp, ent.dir);	// the buttons: pad_mouse_frame() moves it
 			break;
 		case JMAP_CUT:
 			xcut_release(ent.dir);
@@ -916,14 +917,14 @@ void MainWin::mapPress(Computer* comp, xJoyMapEntry ent) {
 			mapKeySeq(ent, true);
 			break;
 		case JMAP_JOY:
-			joyPress(comp->joy, ent.dir);
+			x_joy(comp, comp->joy, ent.dir, 1);
 			break;
 		case JMAP_JOYB:
-			joyPress(comp->joyb, ent.dir);
+			x_joy(comp, comp->joyb, ent.dir, 1);
 			break;
 		case JMAP_MOUSE:
 			if (ent.dir >= XM_LMB)		// buttons and wheel
-				mousePress(comp->mouse, ent.dir, 0);	// the moves are pad_mouse_frame()'s
+				x_mouse_press(comp, ent.dir, 0);	// the moves are pad_mouse_frame()'s
 			break;
 		case JMAP_CUT:
 			xkey_press(ent.dir, true);
@@ -1167,9 +1168,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		bool mlive = padLive() && !conf.emu.pause;
 		pad_mouse_set(mlive ? mvx : 0, mlive ? mvy : 0);	// moved a frame at a time, by the emulation
 // process mouse auto move
-		if (comp->mouse->autox || comp->mouse->autoy) x_input_bump();
-		comp->mouse->xpos += comp->mouse->autox;
-		comp->mouse->ypos += comp->mouse->autoy;
+		x_mouse_move(comp, comp->mouse->autox, comp->mouse->autoy);
 // if computer sends a message, show it
 		if (comp->msg) {
 			setMessage(QString(comp->msg));
@@ -1230,7 +1229,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 // if window is not active release keys & buttons, release mouse
 void MainWin::focusOutEvent(QFocusEvent*) {
 	Computer* comp = conf.zx;
-	mouseReleaseAll(comp->mouse);
+	x_mouse_release_all(comp);
 	unsetCursor();
 	ptrHidden = false;
 	ptrIdle.stop();
@@ -5290,7 +5289,8 @@ void MainWin::watchTapeSet(Computer* comp) {
 	const bool set = on && !next.isEmpty();
 	if (set) xlog(XLG_TAPE, XLL_INFO, "one of a set: next comes %s", next.toLocal8Bit().constData());
 	emu_lock();
-	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set;
+	// a session's tape has no set: the next one is a file of this host's, put in as a medium event
+	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active();
 	emu_unlock();
 	spareTape(comp, set ? next : QString(), place);
 }

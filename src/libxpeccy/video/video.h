@@ -176,6 +176,8 @@ struct Video {
 	int brdmin;		// VID_BRD_* : the least the machine's own picture needs
 	int allBright;		// VID_ROBIK: BRIGHT not wired, every color at its bright level
 	int cellEdge;		// VID_ROBIK: half a dot of the old attribute where a cell starts
+	unsigned char rbInkL;	// ...and column 20's colors, for the next line's start (the
+	unsigned char rbPapL;	// frame's first line has the last frame's)
 	unsigned char brdcol;
 	unsigned char nextbrd;
 

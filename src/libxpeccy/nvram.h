@@ -27,6 +27,7 @@ typedef struct {
 	unsigned scl:1;
 	unsigned out:1;		// what the chip puts on SDA
 	unsigned outz:1;	// ...or SDA released, and the host's own level reads back
+	unsigned :0;		// the unit ends here on every compiler (szx_ext.c reads it raw)
 	unsigned char mem[NV_SIZE];
 } nvRam;
 

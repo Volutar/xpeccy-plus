@@ -1,0 +1,19 @@
+# Netplay sessions (--bench-np): one side of a session of 2 or 4, the other slots' input
+# 1-8 frames late (seed 1), a joystick press on every slot about every 10 frames, the
+# frames a late input finds guessed wrong run again. A side ends equal to the session
+# run with no input late (tests/netplay_bench.py checks that over every suite); these
+# keep a few of them, one a family.
+# name             machine        how   skip   frames  file                                  options
+np_techted_1of2    zx48           auto  16000  300     "tape/Technician Ted.tzx"             --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_chasehq_3of4    zxplus3        auto  6000   300     "disk/plus3/Chase HQ.dsk"             --bench-np 3/4 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_dwot_0of2       pent           auto  3000   300     disk/dwot.trd                         --bench-np 0/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_gs_1of2         pent           auto  3000   300     disk/ATWP2_GS.TRD                     mac:sound.gs=yes --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+# the NMI button held through the frames run again
+np_loop_0of2       scorp          open  600    50      snap/scorp-295-loop.szx               keys:50:power,400:nmi --bench-np 0/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_badtruck_2of4   evo-tsconf     open  1500   300     evo/badtruck.spg                      --bench-np 2/4 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_dwot_evo_1of2   evo-baseconf   auto  4000   300     disk/dwot.trd                         --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_next_boot_1of2  zxnext         boot  850    50      sd:next/sysnext-24.11-min             --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+np_robik_1of2      robik          boot  0      400                                           --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+# a SAVE to tape (the ROM trap, flash) in frames that late input runs again: run by
+# netplay_bench.py as every side, by regress as a plain case
+np_save_48         zx48           boot  0      500                                           keys:200:s,215:Sp,230:x,245:Sp,260:E,330:E cfg:TAPE.fast=yes

@@ -246,13 +246,11 @@ static QByteArray host_zx(Computer* comp, keyEntry* kent) {
 
 // the grab under the same lock as the key: the profi's press reads it
 void MainWin::machineKey(Computer* comp, keyEntry* kent, bool down) {
-	emu_lock();
-	comp->keyb->grab = pckAct->isChecked();
-	x_key(comp, kent, down);
-	emu_unlock();
+	bool grab = pckAct->isChecked();
+	x_key_grab(comp, kent, down, grab);
 	// the virtual keyboard lights a combination's own key from it; a grabbed Profi
 	// presses its own xt layout instead
-	bool profi = comp->keyb->grab && comp->keyb->core && (comp->keyb->core->id == KBD_PROFI);
+	bool profi = grab && comp->keyb->core && (comp->keyb->core->id == KBD_PROFI);
 	bool right = (kent->key == XKEY_RSHIFT) || (kent->key == XKEY_RCTRL) || (kent->key == XKEY_RALT);
 	if (!profi)
 		emit s_keywin_host(host_zx(comp, kent), down, right);
@@ -287,9 +285,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 		machineKey(comp, &kent, true);
 		if (kent.joyMask) {
 			if (kent.joyMask & XJ_JOYB) {
-				joyPress(comp->joyb, kent.joyMask & 0xff);
+				x_joy(comp, comp->joyb, kent.joyMask & 0xff, 1);
 			} else {
-				joyPress(comp->joy, kent.joyMask & 0xff);
+				x_joy(comp, comp->joy, kent.joyMask & 0xff, 1);
 			}
 		}
 	} else {
@@ -582,9 +580,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_NMI:
 				if (comp->rzx.play) break;
-				emu_lock();		// the Next raises it on the CPU at once
-				comp_irq(IRQ_NMI, comp);	// every core is a Z80 now, the Next's Z80N included
-				emu_unlock();
+				x_nmi(comp, 1);		// every core is a Z80 now, the Next's Z80N included
 				nmiKeyDown = !cmd;
 				break;
 			case XCUT_TAPWIN:
@@ -622,9 +618,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				machineKey(comp, &kent, true);
 				if (kent.joyMask & 0xff) {
 					if (kent.joyMask & XJ_JOYB) {
-						joyPress(comp->joyb, kent.joyMask);
+						x_joy(comp, comp->joyb, kent.joyMask, 1);
 					} else {
-						joyPress(comp->joy, kent.joyMask);
+						x_joy(comp, comp->joy, kent.joyMask, 1);
 					}
 				}
 				break;
@@ -718,9 +714,7 @@ void MainWin::xcut_release(int keyid) {
 // the NMI button up: the machine holds it as long as the key, a few frames at least
 void MainWin::nmi_let_go() {
 	nmiKeyDown = false;
-	emu_lock();
-	comp_irq(IRQ_NMI_UP, conf.zx);
-	emu_unlock();
+	x_nmi(conf.zx, 0);
 }
 
 void MainWin::xkey_release(int keyid) {
@@ -739,9 +733,9 @@ void MainWin::xkey_release(int keyid) {
 	machineKey(comp, &kent, false);
 	if (kent.joyMask) {
 		if (kent.joyMask & XJ_JOYB) {
-			joyRelease(comp->joyb, kent.joyMask & 0xff);
+			x_joy(comp, comp->joyb, kent.joyMask & 0xff, 0);
 		} else {
-			joyRelease(comp->joy, kent.joyMask & 0xff);
+			x_joy(comp, comp->joy, kent.joyMask & 0xff, 0);
 		}
 	}
 	emit s_keywin_upd(comp->keyb);

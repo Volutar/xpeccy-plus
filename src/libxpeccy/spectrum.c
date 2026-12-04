@@ -1307,13 +1307,100 @@ void comp_power_on(Computer* comp) {
 		comp->hw->power(comp);
 }
 
+// Switch-ons in this process, or in the session: each comes up somewhere else
+static unsigned int power_calls = 0;
+
 // The ULA comes up at any point of its frame (Time to First INT on a real 48K);
 // a reset leaves it where it is.
 void comp_power_phase(Computer* comp) {
-	static unsigned int calls = 0;
 	int flen = comp_frame_ok(comp);
 	if (!flen) return;
-	comp_set_frame_tick(comp, (int)((((xhost_seed() + calls++) * 2654435761u) >> 8) % (unsigned int)flen));
+	comp_set_frame_tick(comp, (int)((((xhost_seed() + power_calls++) * 2654435761u) >> 8) % (unsigned int)flen));
+}
+
+// A netplay session's clock and seed. Every side must read the same time at the same
+// T, whatever its own clock and time zone: the host's wall time at the start, kept as
+// seconds that gmtime() shows as that local time, and the machine's own time since.
+static Computer* sess_comp = NULL;
+static long long sess_secs = 0;		// at sess_ns of sess_comp
+static long long sess_ns = 0;
+static unsigned int sess_seed = 0;
+static long long sess_done = 0;		// ns of the session at the last frame end
+static int sess_moved = 0;		// the machine replaced since: its time is another's
+
+struct tm* x_localtime(time_t t, struct tm* out) {
+#ifdef _WIN32
+	return localtime_s(out, &t) ? NULL : out;
+#else
+	return localtime_r(&t, out);
+#endif
+}
+
+struct tm* x_gmtime(time_t t, struct tm* out) {
+#ifdef _WIN32
+	return gmtime_s(out, &t) ? NULL : out;
+#else
+	return gmtime_r(&t, out);
+#endif
+}
+
+static long long sess_floor_div(long long a, long long b) {
+	return (a >= 0) ? (a / b) : -((-a + b - 1) / b);
+}
+
+long long xhost_local_secs(void) {
+	struct tm tmv;
+	struct tm* tm = x_localtime(xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL), &tmv);
+	if (!tm) return 0;
+	return days_from_civil(tm->tm_year + 1900LL, tm->tm_mon + 1, tm->tm_mday) * 86400 + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec;
+}
+
+void xhost_session_start(Computer* comp, long long secs, unsigned int seed) {
+	sess_comp = comp;
+	sess_secs = secs;
+	sess_ns = comp_ns(comp);
+	sess_seed = seed ? seed : 1;
+	sess_done = 0;
+	sess_moved = 0;
+	power_calls = 0;
+}
+
+void xhost_session_end(void) {
+	sess_comp = NULL;
+}
+
+static long long xhost_session_secs(void) {
+	return sess_secs + sess_floor_div(comp_ns(sess_comp) - sess_ns, 1000000000LL);
+}
+
+void xhost_session_frame_end(Computer* comp) {
+	if (sess_comp && !sess_moved) sess_done = comp_ns(comp) - sess_ns;
+}
+
+// A reset, a load or another machine (a session event, between two frames) brings its
+// own time (a snapshot's, none): the clock goes on from the last frame end, counted from
+// where the new machine stands before its first frame
+void xhost_session_replaced(void) {
+	if (sess_comp) sess_moved = 1;
+}
+
+void xhost_session_frame_start(Computer* comp) {
+	if (!sess_comp || (!sess_moved && (comp == sess_comp))) return;
+	sess_moved = 0;
+	sess_comp = comp;
+	sess_ns = comp_ns(comp) - sess_done;
+}
+
+struct tm* xhost_tm(struct tm* out) {
+	if (sess_comp) return x_gmtime((time_t)xhost_session_secs(), out);
+	return x_localtime(xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL), out);
+}
+
+// What varies from one switch-on to the next: the session's seed, the host clock, or
+// the clock --bench froze
+unsigned int xhost_seed(void) {
+	if (sess_comp) return sess_seed;
+	return (unsigned int)(xhost_time_fixed ? xhost_time_fixed : time(NULL));
 }
 
 // A divMMC takes the place of the disk systems: while it is on, the floppy and
@@ -1605,6 +1692,11 @@ static int comp_step_end(Computer* comp, int unsynced, int t) {
 // reset: the media go in after the machine is built, and the firmware reads them.
 static void comp_boot(Computer* comp) {
 	comp->flgBOOT = 0;
+	// between two steps: none of the next one's T yet, the video where the last
+	// one left it - not the last step's own t and res4, which a rollback or
+	// another machine before leaves as they were
+	comp->cpu->t = 0;
+	res4 = 0;
 	if (comp->hw->boot) comp->hw->boot(comp);
 }
 

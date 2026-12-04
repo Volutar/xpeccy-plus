@@ -760,8 +760,9 @@ void keyWindow::rall(Keyboard* k) {
 // The Next's extended keys (membrane.vhd): what the 48K has as a combination - EDIT,
 // the arrows, ; and the rest - is a key of its own on the Next, at columns 5 and 6 of
 // its 8x7 matrix. Pressed there, the machine makes the combination itself, unless NR 68
-// b4 says not, and NR B0/B1 see it. 0 for a key that is none of them, or another machine.
-static unsigned char* nextExtKey(Keyboard* kb, const QByteArray& zx, int* bit) {
+// b4 says not, and NR B0/B1 see it. 0 for a key that is none of them, or another machine;
+// else its row, and its column in *col.
+static unsigned char* nextExtKey(Keyboard* kb, const QByteArray& zx, int* col) {
 	static const struct {const char* zx; int row, col;} tab[] = {
 		{"CS", 0, 5}, {"C7", 0, 6}, {"C2", 1, 5}, {"C9", 1, 6}, {"C3", 2, 5}, {"C4", 2, 6},
 		{"C ", 3, 5}, {"C1", 3, 6}, {"So", 4, 5}, {"Sp", 4, 6}, {"Sn", 5, 5}, {"Sm", 5, 6},
@@ -774,7 +775,7 @@ static unsigned char* nextExtKey(Keyboard* kb, const QByteArray& zx, int* bit) {
 	QByteArray k = QByteArray(1, zx[s]) + zx[1 - s];
 	for (const auto& e : tab) {
 		if (k == e.zx) {
-			*bit = 1 << e.col;
+			*col = e.col;
 			return &kb->nxKeys[e.row];
 		}
 	}
@@ -838,13 +839,13 @@ QVector<double> keyWindow::lights(const QByteArray& down) {
 	for (int n = 0; n < keys.size(); n++) {
 		const VkKey& key = keys[n];
 		bool mine = (n == held) || ((n < latched.size()) && latched[n]);
-		int bit;
+		int col;
 		if (key.joy) {			// from wherever the Kempston is pressed: a pad too
 			lv[n] = (conf.zx && conf.zx->joy && (conf.zx->joy->state & key.joy)) ? 1 : 0;
 		} else if (key.reset) {
 			lv[n] = mine ? 1 : 0;
-		} else if (unsigned char* ext = nextExtKey(kb, key.zx, &bit)) {
-			lv[n] = (*ext & bit) ? 1 : 0;
+		} else if (unsigned char* ext = nextExtKey(kb, key.zx, &col)) {
+			lv[n] = (*ext & (1 << col)) ? 1 : 0;
 		} else if (key.ch) {
 			if (mine && down.contains((char)key.ch)) {	// a latch let go of elsewhere is none
 				alone.append((char)key.ch);
@@ -885,23 +886,14 @@ QVector<double> keyWindow::lights(const QByteArray& down) {
 // a key's string pressed or let go of all at once, as one entry
 void keyWindow::pressKeys(const QByteArray& zx, bool down) {
 	if (!kb || zx.isEmpty()) return;
-	int bit;
-	if (unsigned char* row = nextExtKey(kb, zx, &bit)) {
-		emu_lock();
-		if (down) *row |= bit;
-		else *row &= ~bit;
-		emu_unlock();
+	int col;
+	if (unsigned char* row = nextExtKey(kb, zx, &col)) {
+		x_nxrow(kb, (int)(row - kb->nxKeys), col, down);
 		return;
 	}
 	memset(xent.zxKey, 0, sizeof(xent.zxKey));
 	memcpy(xent.zxKey, zx.constData(), std::min((int)zx.size(), KEYSEQ_MAXLEN - 1));
-	emu_lock();		// see x_key()
-	if (down) {
-		kbd_press(kb, &xent);
-	} else {
-		kbd_release(kb, &xent);
-	}
-	emu_unlock();
+	x_kbd_raw(kb, &xent, down);
 }
 
 // every key up: the machine's, and the Kempston's contacts this window latched
@@ -927,8 +919,8 @@ void keyWindow::syncJoy() {
 	int up = joyMine & ~want;
 	if (!down && !up) return;
 	emu_lock();
-	if (down) joyPress(joy, down);
-	if (up) joyRelease(joy, up);
+	if (down) x_joy(conf.zx, joy, down, 1);
+	if (up) x_joy(conf.zx, joy, up, 0);
 	emu_unlock();
 	joyMine = (joyMine | down) & ~up;
 }

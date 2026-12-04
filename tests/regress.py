@@ -254,6 +254,9 @@ def pick(args):
         cases = [c for c in cases if matches(c.name, c.key, args.k)]
     if not cases:
         sys.exit("no cases match")
+    if getattr(args, "app_args", None):
+        for c in cases:
+            c.extra = c.extra + shlex.split(args.app_args)
     return cases
 
 
@@ -401,6 +404,7 @@ def main():
     ap.add_argument("--twice", action="store_true", help="run every case twice and flag any that differ")
     ap.add_argument("--json", help="write the raw results here")
     ap.add_argument("--every", type=int, default=3, help="drawcheck: draw every Nth frame (default 3)")
+    ap.add_argument("--app-args", help="more arguments for the app in every case (one string)")
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--no-build", action="store_true", help="quick: use what build/out/tests holds")
     ap.add_argument("--bless", action="store_true", help="quick: take the current output as expected")

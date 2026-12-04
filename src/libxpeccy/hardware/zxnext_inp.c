@@ -388,9 +388,10 @@ int nx_inp_in(Computer* comp, int port, int* any) {
 			}
 			case 0x0b: case 0x0f: {
 				// the counters add the moves scaled by the dpi nr_0A has as they come:
-				// x2, x1, /2, /4 (ps2_mouse.v 165-203)
+				// x2, x1, /2, /4 (ps2_mouse.v 165-203); powers of two, so the sums are
+				// exact on every host
 				static const double dpi[4] = {2.0, 1.0, 0.5, 0.25};
-				double k = ms->sensitivity * dpi[nr[0x0a] & 3];
+				double k = dpi[nr[0x0a] & 3];
 				IN.mx += (ms->xpos - IN.hx) * k;
 				IN.my += (ms->ypos - IN.hy) * k;
 				IN.hx = ms->xpos;

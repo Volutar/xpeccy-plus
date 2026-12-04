@@ -437,9 +437,19 @@ struct EmuLock {
 	EmuLock() {emu_lock();}
 	~EmuLock() {emu_unlock();}
 };
-// a key to the machine, and all its keys let go, under that lock
+// a key to the machine, and all its keys let go, under that lock; in a netplay
+// session (npsync.h) these and the ones below go into this side's slot instead
 void x_key(Computer*, keyEntry*, int press);
+void x_key_grab(Computer*, keyEntry*, int press, int grab);	// with the host keyboard's grab, which a Profi reads
 void x_kbd_release_all(Keyboard*);
+void x_kbd_raw(Keyboard*, keyEntry*, int press);	// past the board, as the virtual keyboard presses
+void x_nxrow(Keyboard*, int row, int col, int press);	// a Next extended key on the membrane
+void x_joy(Computer*, Joystick*, int mask, int press);
+void x_mouse_press(Computer*, int wut, int val);	// as mousePress/mouseRelease (XM_*)
+void x_mouse_release(Computer*, int wut);
+void x_mouse_move(Computer*, int dx, int dy);		// counter steps, as Mouse.xpos/ypos take them
+void x_mouse_release_all(Computer*);
+void x_nmi(Computer*, int press);
 
 // the last finished picture, for the gui to read while the emulation draws on
 void frame_publish();
