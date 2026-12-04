@@ -2680,6 +2680,9 @@ static void nx_power(Computer* comp) {
 	NX.powered = 1;
 	nx_regs_reset(comp);
 	nx_layout(comp);
+	// the core reloads and draws nothing: the rest of this frame is black, not an older one
+	unsigned char* from = comp->vid->ray.ptr;
+	if (scrimg && (from >= scrimg) && (from < scrimg + bufSize)) memset(from, 0, scrimg + bufSize - from);
 	// the ray at raw (0, 0); the reset holds the cpu for 16 dots, the T80 leaves it
 	// on its first clock edge and fetches from the second (hc_ula 275)
 	comp->vid->ray.x = comp->vid->vend.x;
