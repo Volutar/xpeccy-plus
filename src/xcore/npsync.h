@@ -91,6 +91,10 @@ struct npSyncStatus {
 	int resyncs = 0;		// host: the machines found apart; guest: the host's machine again
 };
 npSyncStatus np_sync_status();
+// the session's table of who reaches what, NP_SLOTS rules (a copy)
+void np_sync_table(npSlotRule* out);
+// host: a slot's rule, everyone's from the next frame end (the machine goes to all again)
+void np_sync_set_rule(int slot, const npSlotRule& rule);
 
 // once: the link's sync messages come here. HELLO, REFUSE and STATE go on to the window
 // (on the netplay thread), the rest to the emulation thread

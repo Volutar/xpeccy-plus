@@ -3,7 +3,10 @@
 #include <QString>
 #include <QStringList>
 #include <QWidget>
+#include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 struct npStatus;
 
@@ -16,6 +19,8 @@ void net_host_dialog(QWidget* parent);
 void net_join_window(QWidget* parent);
 // the session's status changed: the Join window, if open, follows it
 void net_join_update(const npStatus& st);
+// who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
+void net_players_window(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who);
 
 // names and words from the lobby and other players are text, never markup: a tooltip
 // of these lines, and a name for a menu (an & is no shortcut)

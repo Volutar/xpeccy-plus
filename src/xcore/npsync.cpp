@@ -904,6 +904,9 @@ static struct {
 	int resyncs;			// host: the machines found apart (npl_compare); guest: STATEs past its first
 	// from the netplay thread
 	std::mutex mx;
+	npSlotRule tableSeen[NP_SLOTS];	// the table as the window shows it
+	npSlotRule tableWant[NP_SLOTS];	// host: the window's, for the next frame end...
+	int tableNew;			// ...when set
 	std::condition_variable cv;
 	std::vector<std::pair<int, npwInput>> inbox;
 	std::vector<std::pair<int, std::vector<uint8_t>>> ctl;	// PLAY, PLAYING
@@ -1381,6 +1384,8 @@ void np_sync_test_spoil(int frame) {
 	npl_spoilAt = frame;
 }
 
+static bool npl_table_take();
+
 static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
@@ -1395,6 +1400,10 @@ static void npl_boundary(Computer* comp) {
 	if (np_frame_source) np_frame_source(comp, -1, cur);
 	np_take(npLocal, &made);
 	npl_delay(comp, !made.len);
+	if (npL.host && npl_table_take()) {	// the players' table: everyone's from this frame end
+		xlog(XLG_INPUT, XLL_INFO, "netplay: the players' table changed at frame %i", cur);
+		npl_changed();
+	}
 	int sent = npE.knownTo[npLocal];		// this side's records the others may have
 	if (npL.host && npL.stateAll && (sent + 2 > cur)) {
 		// A STATE to all goes at a frame end no guest can have made final: one past the
@@ -1509,9 +1518,44 @@ static void npl_reset() {
 	npL.admitSlot.clear();
 }
 
-// the engine on the link: frames on a guess hash and log nothing (np_sync_log for tests)
+// the table as it stands, for the window
+static void npl_table_seen() {
+	std::lock_guard<std::mutex> lk(npL.mx);
+	memcpy(npL.tableSeen, npTable, sizeof(npTable));
+	npL.tableNew = 0;
+}
+
+// host: the window's table, if it changed one: true
+static bool npl_table_take() {
+	std::lock_guard<std::mutex> lk(npL.mx);
+	if (!npL.tableNew) return false;
+	memcpy(npTable, npL.tableWant, sizeof(npTable));
+	npL.tableNew = 0;
+	return true;
+}
+
+void np_sync_table(npSlotRule* out) {
+	std::lock_guard<std::mutex> lk(npL.mx);
+	memcpy(out, npL.tableSeen, sizeof(npL.tableSeen));
+}
+
+void np_sync_set_rule(int slot, const npSlotRule& rule) {
+	if ((slot < 0) || (slot >= NP_SLOTS)) return;
+	std::lock_guard<std::mutex> lk(npL.mx);
+	if (!npL.host || (npL.state == NPS_OFF)) return;
+	npL.tableSeen[slot] = rule;
+	memcpy(npL.tableWant, npL.tableSeen, sizeof(npL.tableSeen));
+	npL.tableNew = 1;
+}
+
+// the engine on the link: frames on a guess hash and log nothing (np_sync_log for tests).
+// The table: everyone reaches the keys and both joysticks (a 48K has one Kempston, a
+// guest's pad Sinclair keys as often as not); the mouse is the host's
 static void npl_engine(Computer* comp, int nslots, int local) {
 	npe_start(comp, nslots, local, npl_log, 0, npl_wait);
+	for (int s = 1; s < NP_SLOTS; s++)
+		npTable[s].mouse = 0;
+	npl_table_seen();
 	pause_del(PR_MENU | PR_FOCUS | PR_SAVES);	// the window's own: they stop no one in a session
 	npE.sumEvery = npl_log ? 1 : NPE_SUM_STEP;
 	npE.picHash = npl_log ? 1 : 0;
@@ -1660,6 +1704,7 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		npL.keptEdge = conf.tape.edge;
 	}
 	memcpy(npTable, table, sizeof(npTable));
+	npl_table_seen();
 	conf.tape.flash = flash;
 	conf.tape.edge = edge;
 	np_host_off(comp);

@@ -5,9 +5,13 @@
 #include "../xcore/xcore.h"
 #include "../xcore/netplay.h"
 #include "../xcore/download.h"
+#include "../xcore/npsync.h"
 #include "version.h"
 
 #include <QCheckBox>
+#include <QComboBox>
+#include <QGridLayout>
+#include <QTimer>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -310,6 +314,159 @@ void xNetJoinWin::reject() {
 	if (asking) np_leave();
 	asking = false;
 	QDialog::reject();
+}
+
+// ------------------------------------------------------------ Players
+
+// Who reaches what of the machine, a row a player: the host's to set, a guest's to see.
+// A change goes to everyone at the next frame end, with the machine
+class xNetPlayersWin : public QDialog {
+	public:
+		xNetPlayersWin(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who);
+	private:
+		struct row {
+			int slot;
+			QLabel* name;
+			QCheckBox* keys;
+			QComboBox* joy[2];
+			QCheckBox* mouse;
+		};
+		std::function<std::vector<std::pair<int, QString>>()> who;
+		QGridLayout* grid;
+		QLabel* note;
+		std::vector<row> rows;
+		bool host = false;
+		void look();
+		void put(const row&);
+};
+
+static QComboBox* net_joy_box() {
+	QComboBox* box = new QComboBox;
+	box->addItem("Kempston", NPJ_J1);
+	box->addItem("Joystick 2", NPJ_J2);
+	box->addItem("Off", NPJ_NONE);
+	return box;
+}
+
+xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> w) : QDialog(parent), who(w) {
+	setWindowTitle("Players");
+	setAttribute(Qt::WA_DeleteOnClose);
+	QVBoxLayout* lay = new QVBoxLayout(this);
+	grid = new QGridLayout;
+	grid->setHorizontalSpacing(12);
+	const char* const head[] = {"Player", "Keys", "Kempston", "Joystick 2", "Mouse"};
+	for (int c = 0; c < 5; c++) {
+		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
+		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
+	}
+	grid->setColumnStretch(0, 1);
+	lay->addLayout(grid);
+	note = new QLabel;
+	note->setStyleSheet("font-style: italic; color: palette(placeholder-text);");
+	lay->addWidget(note);
+	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Close, this);
+	bbox->button(QDialogButtonBox::Close)->setIcon(QIcon(":/images/cancel.png"));
+	connect(bbox, &QDialogButtonBox::rejected, this, &QDialog::reject);
+	lay->addWidget(bbox);
+	look();
+	QTimer* t = new QTimer(this);
+	connect(t, &QTimer::timeout, this, [this]() {look();});
+	t->start(500);
+}
+
+// the rows as the session stands: a player in or gone, the table as it came
+void xNetPlayersWin::look() {
+	const npSyncStatus ss = np_sync_status();
+	if (ss.state == NPS_OFF) {
+		close();
+		return;
+	}
+	host = (np_status().role == NP_ROLE_HOST);
+	note->setText(host ? "Changes reach everyone at once" : "The host sets these");
+	std::vector<std::pair<int, QString>> players = who();
+	bool same = (players.size() == rows.size());
+	for (size_t i = 0; same && (i < rows.size()); i++)
+		same = (rows[i].slot == players[i].first) && (rows[i].name->text() == players[i].second);
+	if (!same) {
+		for (row& r : rows) {
+			delete r.name;
+			delete r.keys;
+			delete r.joy[0];
+			delete r.joy[1];
+			delete r.mouse;
+		}
+		rows.clear();
+		int y = 1;
+		for (auto& p : players) {
+			row r;
+			r.slot = p.first;
+			r.name = new QLabel(p.second);
+			r.name->setTextFormat(Qt::PlainText);
+			r.keys = new QCheckBox;
+			r.joy[0] = net_joy_box();
+			r.joy[1] = net_joy_box();
+			r.mouse = new QCheckBox;
+			r.keys->setObjectName(QString("npKeys%0").arg(r.slot));	// for the control port's tests
+			r.joy[0]->setObjectName(QString("npJoyA%0").arg(r.slot));
+			r.joy[1]->setObjectName(QString("npJoyB%0").arg(r.slot));
+			r.mouse->setObjectName(QString("npMouse%0").arg(r.slot));
+			grid->addWidget(r.name, y, 0);
+			grid->addWidget(r.keys, y, 1, Qt::AlignHCenter);
+			grid->addWidget(r.joy[0], y, 2);
+			grid->addWidget(r.joy[1], y, 3);
+			grid->addWidget(r.mouse, y, 4, Qt::AlignHCenter);
+			y++;
+			rows.push_back(r);
+			const int slot = r.slot;
+			auto changed = [this, slot]() {
+				for (const row& q : rows) if (q.slot == slot) put(q);
+			};
+			connect(r.keys, &QCheckBox::toggled, this, changed);
+			connect(r.mouse, &QCheckBox::toggled, this, changed);
+			connect(r.joy[0], QOverload<int>::of(&QComboBox::activated), this, changed);
+			connect(r.joy[1], QOverload<int>::of(&QComboBox::activated), this, changed);
+		}
+		adjustSize();
+	}
+	npSlotRule table[NP_SLOTS];
+	np_sync_table(table);
+	for (row& r : rows) {
+		const npSlotRule& t = table[r.slot];
+		QWidget* w[] = {r.keys, r.joy[0], r.joy[1], r.mouse};
+		for (QWidget* x : w) {
+			x->blockSignals(true);
+			x->setEnabled(host);
+		}
+		r.keys->setChecked(t.keys);
+		r.mouse->setChecked(t.mouse);
+		for (int j = 0; j < 2; j++)
+			r.joy[j]->setCurrentIndex(r.joy[j]->findData((int)t.joy[j]));
+		for (QWidget* x : w)
+			x->blockSignals(false);
+	}
+}
+
+void xNetPlayersWin::put(const row& r) {
+	if (!host) return;
+	npSlotRule table[NP_SLOTS];
+	np_sync_table(table);
+	npSlotRule t = table[r.slot];
+	t.keys = r.keys->isChecked() ? 1 : 0;
+	t.mouse = r.mouse->isChecked() ? 1 : 0;
+	for (int j = 0; j < 2; j++)
+		t.joy[j] = (unsigned char)r.joy[j]->currentData().toInt();
+	np_sync_set_rule(r.slot, t);
+}
+
+static QPointer<xNetPlayersWin> playersWin;
+
+void net_players_window(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who) {
+	if (!playersWin) {
+		playersWin = new xNetPlayersWin(parent, who);
+		playersWin->show();
+	}
+	playersWin->raise();
+	playersWin->activateWindow();
 }
 
 static QPointer<xNetJoinWin> joinWin;

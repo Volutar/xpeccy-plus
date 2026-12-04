@@ -1131,6 +1131,8 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 			updateWindow();
 		}
 		vsyncUpdate();
+		// a guest held by the host makes no frames: its sign and the host's word are painted here
+		if (np_sync_guest() && np_sync_held() && !conf.emu.pause) presentFrame();
 		slowHint();
 		lightLook();
 		updateStatus();
@@ -2319,6 +2321,8 @@ void MainWin::drawSign(QPainter& pnt, int sign) {
 // the speed mode, VCR style
 int MainWin::speedOsd() {
 	if (conf.emu.pause & ~PR_VIEW)	// the one place a pause shows; a screen viewed is not one
+		return osd_pause;
+	if (np_sync_guest() && np_sync_held())	// held by the host: this machine stands still
 		return osd_pause;
 	if (rewind_active())
 		return osd_rewind;

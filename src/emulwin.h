@@ -621,6 +621,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QWidget* sbNetBox = nullptr;
 		std::atomic<bool> netDue{false};	// an update is on its way to the GUI thread
 		unsigned netNotes = 0;			// the notes shown so far
+		long long netReplaySeen = 0;		// the light: frames run again as of netReplayAt (ms)...
+		qint64 netReplayAt = 0;
+		int netReplayRate = 0;			// ...and a second
 		QMap<QString, QPointer<class QMessageBox>> netAsks;
 		void initNetplay();
 		// a netplay session (npsync.h): the HELLO said, the guests in it
@@ -637,6 +640,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netTestStart(int role, const QString& server);
 		void netTestEvents(int ms, unsigned seed);
 		void netTestOpen(int frame, const QString& path);
+		std::vector<std::pair<int, QString>> netPlayers();
 	private:
 		void netUpdate();
 		void fillNetMenu(QMenu*);

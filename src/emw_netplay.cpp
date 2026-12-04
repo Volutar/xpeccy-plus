@@ -196,6 +196,12 @@ void MainWin::initNetplay() {
 			netUpdate();
 		}, Qt::QueuedConnection);
 	});
+	// the light's figures go on changing with no news from the link
+	QTimer* t = new QTimer(this);
+	connect(t, &QTimer::timeout, this, [this]() {
+		if (np_status().role != NP_ROLE_OFF) netUpdate();
+	});
+	t->start(1000);
 }
 
 void MainWin::netUpdate() {
@@ -247,6 +253,27 @@ void MainWin::netUpdate() {
 				text = up ? QString("%0 ms").arg(ping < 0 ? 0 : ping) : QString("open");
 			} else {
 				text = (st.state == NP_UP && ping >= 0) ? QString("%0 ms").arg(ping) : QString("...");
+			}
+			// the session: its delay by the ping, the frames run again a second, the resyncs
+			const npSyncStatus ss = np_sync_status();
+			const qint64 now = QDateTime::currentMSecsSinceEpoch();
+			if (ss.state == NPS_OFF) {
+				netReplayAt = 0;
+				if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP)) {
+					text = "...";
+					tip << "Getting the host's machine";
+				}
+			} else {
+				if (netReplayAt && (now > netReplayAt))
+					netReplayRate = int((ss.replayed - netReplaySeen) * 1000 / (now - netReplayAt));
+				if (!netReplayAt || (now - netReplayAt >= 1000)) {
+					netReplaySeen = ss.replayed;
+					netReplayAt = now;
+				}
+				text += QString(" D%0").arg(ss.delay);
+				tip << QString("Delay: %0 frames").arg(ss.delay)
+					<< QString("Replayed: %0 frames a second").arg(netReplayRate)
+					<< QString("Resyncs: %0").arg(ss.resyncs);
 			}
 			sbNet->setText(text);
 			sbNetIcon->setPixmap(sbPix[!up ? SB_NET_IDLE : relay ? SB_NET_RELAY : SB_NET_DIRECT]);
@@ -390,6 +417,26 @@ void MainWin::netTestOpen(int frame, const QString& path) {
 }
 
 // the menu as the session stands: how to start one, or who is in and how to leave
+// the session's players by slot: the host 0, its guest 1 (two play for now)
+std::vector<std::pair<int, QString>> MainWin::netPlayers() {
+	std::vector<std::pair<int, QString>> out;
+	const npStatus st = np_status();
+	const QString me = conf.netplay.name.empty() ? QString("Player") : QString::fromStdString(conf.netplay.name);
+	if (st.role == NP_ROLE_HOST) {
+		out.push_back({0, me + " (host)"});
+		for (const npPeerInfo& p : st.peers)
+			if (netSyncGuests.contains(p.id)) out.push_back({1, QString::fromStdString(p.name)});
+	} else if (st.role == NP_ROLE_GUEST) {
+		for (const npPeerInfo& p : st.peers) {
+			out.push_back({0, QString::fromStdString(p.name) + " (host)"});
+			break;
+		}
+		const int slot = np_sync_status().slot;
+		if (slot > 0) out.push_back({slot, me});
+	}
+	return out;
+}
+
 void MainWin::fillNetMenu(QMenu* mnu) {
 	mnu->clear();
 	const npStatus st = np_status();
@@ -421,6 +468,8 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		}
 	}
 	mnu->addSeparator();
+	if (np_sync_status().state != NPS_OFF)
+		mnu->addAction("Players...", this, [this]() {net_players_window(this, [this]() {return netPlayers();});});
 	if (st.role == NP_ROLE_HOST) {
 		QAction* open = mnu->addAction("Take New Guests", this, [](bool on) {np_set_open(on);});
 		open->setCheckable(true);
