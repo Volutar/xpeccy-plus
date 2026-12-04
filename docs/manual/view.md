@@ -362,6 +362,34 @@ A machine with ULA+ can show 64 colors when a program asks for them. You switch 
 with **ULA plus** in the machine's advanced settings (see
 [Advanced settings](options-machine.md#advanced-settings)).
 
+## Crisp Text
+
+```{index} Crisp Text, small text, e-zines; small text
+```
+
+Many e-zines, newspapers and programs print their text in a font only 4 to 6 dots wide,
+to fit 64, 51 or 42 letters on a line. **View > Crisp Text** (Alt+X) draws such text
+again with sharper letters. Each letter is drawn at twice the width, on the half-dots of
+the picture, and keeps the look of the program's own font. The letters were drawn by hand,
+font by font, from the text of real e-zines, newspapers and the intros of cracked games.
+
+![Above, the machine's picture; below, with Crisp Text](images/view-small-text.png)
+
+Xpeccy+ finds the text by the letters themselves. A row of text is drawn again only when
+it knows the letters in it - all but a few side by side, such as those under a mouse
+pointer - so pictures, and text in a font it does not know yet, stay as the machine draws
+them, while text beside a picture is drawn again. So do the lines of frames and tables,
+so that they still meet the rows above and below. The letters keep the colors of the screen. While rows are
+drawn again, **Aa** shows in the [status bar](main-window.md#status-bar), and its tooltip
+says how many.
+
+Only the picture in the window changes: the machine and what it runs do not see it. A
+screenshot shows the text as the window does, saved at twice the width so that the
+half-dots are kept. A video recording shows it so too. The text is found
+on the ZX screen only, not on the screens of other modes; on the ZX Spectrum Next that
+includes NextZXOS's own small text, such as the Browser and the welcome pages. It is off
+by default, and the switch is remembered.
+
 ## Menu Bar, Toolbar and Status Bar
 
 ```{index} Menu Bar; hiding, Toolbar; showing, Status Bar; showing
