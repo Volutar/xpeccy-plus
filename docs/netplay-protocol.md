@@ -127,12 +127,21 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   build, 2 another machine or settings (a guest that has that machine switches to it and says
   hello again), 3 other ROMs, 4 no room, 5 a broken hello.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
-  `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes a slot]{[record]}[held
-  input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8, seed 4, power 4][flash
-  loading][edge loading][SZX]` - the records of that frame end beside it, and the SZX with its
-  tape and disks in it. Every record before the frame is known from it on: nothing earlier is
-  run again.
+  `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
+  a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
+  seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
+  set][overclock 8][turbo step 8][machine id][its settings][SZX]` - the records of that frame
+  end beside it, and the SZX with its tape and disks in it. Every record before the frame is
+  known from it on: nothing earlier is run again. The host's own change to the machine (a
+  reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at a frame
+  end none of them can have made final yet: two past the last record of the host's they may
+  have. A guest on another machine switches to the host's if it has it alike.
 - `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
   only) and its slot may play.
-- `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
-  before it are empty.
+- `PLAYING` (6), host: `[frame 4][flags: 1 a guest's Pause holds everyone]` - the guest's
+  slot plays from that frame end; its records before it are empty.
+- `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another][frame 4]` - the host's machine
+  runs alone (a pause, autostart, fast loading, the Debugger, Options) from that frame end; the
+  guests wait, and the first STATE past that frame ends it.
+- `PAUSE` (8), guest: `[on]` - its Pause, when the host lets guests pause: the host pauses or
+  goes on, and so holds everyone.
