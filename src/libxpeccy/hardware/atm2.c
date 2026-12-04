@@ -1,6 +1,7 @@
 #include "../spectrum.h"
 #include "zx_step.h"
 
+#include <string.h>
 #include <time.h>
 
 #define flgZ_I	ATM_FLG_Z_I
