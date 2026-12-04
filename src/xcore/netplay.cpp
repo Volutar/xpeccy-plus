@@ -444,20 +444,49 @@ bool has_candidate(const std::string& desc, const char* type) {
 }
 
 std::atomic<int> testLoss{0};
+std::atomic<int> testDelayMs{0}, testJitterMs{0};
+
+// tests: packets held back before they go, in the order they were sealed
+struct npHeld {
+	int64_t due;
+	int peer;
+	std::vector<uint8_t> pkt;
+};
+std::deque<npHeld> testHeld;
+
+static uint32_t test_rand() {
+	static uint32_t x = 2463534242u;
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	return x;
+}
 
 void send_sealed(npPeer* p, const uint8_t* plain, size_t size) {
 	if (!p->agent || !p->crypt.ready()) return;
-	if (testLoss) {
-		static uint32_t x = 2463534242u;
-		x ^= x << 13;
-		x ^= x >> 17;
-		x ^= x << 5;
-		if ((int)(x % 100) < testLoss) return;
-	}
+	if (testLoss && ((int)(test_rand() % 100) < testLoss)) return;
 	uint8_t pkt[NP_FRAG + 64];
 	if (size + NP_SEAL_OVERHEAD > sizeof(pkt)) return;
 	const size_t n = p->crypt.seal(plain, size, pkt);
+	if (testDelayMs || testJitterMs) {
+		int64_t due = now_us() + 1000LL * testDelayMs;
+		if (testJitterMs) due += 1000LL * (int64_t)(test_rand() % (unsigned)(testJitterMs + 1));
+		if (!testHeld.empty() && (due < testHeld.back().due)) due = testHeld.back().due;
+		testHeld.push_back({due, p->id, std::vector<uint8_t>(pkt, pkt + n)});
+		return;
+	}
 	juice_send(p->agent, (const char*)pkt, n);
+}
+
+// the held packets whose time has come (the loop, every few ms)
+void send_held() {
+	const int64_t t = now_us();
+	while (!testHeld.empty() && (testHeld.front().due <= t)) {
+		npHeld& h = testHeld.front();
+		for (auto& p : M().s.peers)
+			if ((p->id == h.peer) && p->agent) juice_send(p->agent, (const char*)h.pkt.data(), h.pkt.size());
+		testHeld.pop_front();
+	}
 }
 
 void on_juice_state(juice_agent_t*, juice_state_t state, void* user);
@@ -1040,6 +1069,7 @@ void guest_poll(unsigned gen, std::string server, std::string join, std::string 
 void tick() {
 	npSession& s = M().s;
 	if (s.role == NP_ROLE_OFF) return;
+	if (!testHeld.empty()) send_held();
 	const int64_t t = now_us();
 	std::vector<std::pair<int, std::string>> ends;
 	std::vector<std::pair<int, std::string>> ready;		// descriptions to send
@@ -1326,4 +1356,9 @@ void np_on_receive(std::function<void(int, int, const uint8_t*, size_t)> fn) {
 
 void np_test_loss(int percent) {
 	testLoss = percent;
+}
+
+void np_test_delay(int ms, int jitter) {
+	testDelayMs = ms;
+	testJitterMs = jitter;
 }

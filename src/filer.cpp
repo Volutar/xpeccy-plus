@@ -2657,6 +2657,23 @@ static int quick_put(Computer* comp, quickKept* k) {
 	return res;
 }
 
+bool np_szx_take(Computer* comp, std::vector<unsigned char>* out) {
+	szxBuf b;
+	if (build_szx(comp, &b, true) != ERR_OK) return false;
+	out->assign(b.data, b.data + b.len);
+	sb_free(&b);
+	return true;
+}
+
+bool np_szx_put(Computer* comp, const unsigned char* data, size_t size) {
+	if (comp->rzx.play) rzxStop(comp);
+	if (loadSZX_buf(comp, data, size) != ERR_OK) return false;
+	szx_exact = true;
+	szx_mount(comp, QString());
+	szx_exact = false;
+	return true;
+}
+
 // the machine as it is, for quick_undo: taken before a quick load switches
 // the machine, which resets it
 static quickKept redoKept = {QByteArray(), NULL, std::string(), xGame()};

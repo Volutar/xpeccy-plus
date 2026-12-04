@@ -5,6 +5,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -69,6 +70,42 @@ void np_event(int kind);
 // For netplay-sync, where the join decides it: folder disks (their files are the host's),
 // RZX play and recording; the Debugger's steps and anything else that runs the machine
 // outside emuCycle (no np_frame_end there): refused in a session.
+
+// --- A session over the link (netplay.h; the messages npwire.h) ---
+// The host's machine is the session's. A guest gets it at a frame end (STATE), runs on
+// the host's records to where the host stands, then plays its slot from a frame the host
+// names. Every side runs the machine, sends its slot's records at each frame end and rolls
+// back on its own. The window does the link and puts a STATE's machine in; the rest runs
+// on the emulation thread at frame ends.
+enum {NPS_OFF = 0, NPS_HOST, NPS_CATCHING, NPS_PLAYING};
+
+struct npSyncStatus {
+	int state = NPS_OFF;
+	int slot = -1;			// this side's
+	int frame = 0;			// the frame end the machine stands at
+	int guessed = 0;		// frames run on a guess
+	long long rollbacks = 0, replayed = 0, stalls = 0;
+};
+npSyncStatus np_sync_status();
+
+// once: the link's sync messages come here. HELLO, REFUSE and STATE go on to the window
+// (on the netplay thread), the rest to the emulation thread
+void np_sync_install(std::function<void(int peer, const std::vector<uint8_t>& msg)> window);
+// host: the machine becomes the session's (out of the lock: it turns things off first)
+void np_sync_host_start(Computer*);
+// host: a guest whose HELLO was right: the machine goes to it at the next frame end, and
+// slot `slot` once it has caught up
+void np_sync_admit(int peer, int slot);
+// guest: a STATE's machine is in (np_szx_put, held): the session goes on from its frame end
+bool np_sync_state_in(Computer*, int peer, const std::vector<uint8_t>& msg);
+// a STATE's snapshot, for the window to put in first; false: broken
+bool np_sync_state_szx(const std::vector<uint8_t>& msg, size_t* at, size_t* len);
+// the session over on this side (out of the lock)
+void np_sync_end(Computer*);
+// between the emulation's cycles (held): true while the machine must wait for records
+bool np_sync_wait(Computer*);
+// tests: every final frame end's checksum and picture into this file, for the next session
+void np_sync_log(const char* path);
 
 // The bench's peer (--bench-np, npsync.cpp): one side of a session of `slots`, owning
 // `local`; the others' records come lateMin-lateMax frames late, from the seed. noise:

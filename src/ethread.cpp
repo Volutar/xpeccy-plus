@@ -1186,6 +1186,9 @@ void xThread::rzx_begin(Computer* comp) {
 void xThread::run() {
 	Computer* comp;
 	conf.snd.need = 0;		// reset sound buffer
+	static xThread* self;
+	self = this;
+	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
 	do {
 #if !USEMUTEX
 		sleepy = 1;
@@ -1194,7 +1197,7 @@ void xThread::run() {
 		comp = conf.zx;
 		if (comp) {
 			rzx_begin(comp);
-			if (!conf.emu.pause) {
+			if (!conf.emu.pause && !np_sync_wait(comp)) {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());

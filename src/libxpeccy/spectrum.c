@@ -1391,6 +1391,24 @@ void xhost_session_frame_start(Computer* comp) {
 	sess_ns = comp_ns(comp) - sess_done;
 }
 
+void xhost_session_get(Computer* comp, xSessionClock* c) {
+	c->secs = sess_secs;
+	c->ns = (sess_moved || (comp != sess_comp)) ? comp_ns(comp) - sess_done : sess_ns;
+	c->done = sess_done;
+	c->seed = sess_seed;
+	c->power = power_calls;
+}
+
+void xhost_session_set(Computer* comp, const xSessionClock* c) {
+	sess_comp = comp;
+	sess_secs = c->secs;
+	sess_ns = c->ns;
+	sess_done = c->done;
+	sess_seed = c->seed ? c->seed : 1;
+	sess_moved = 0;
+	power_calls = c->power;
+}
+
 struct tm* xhost_tm(struct tm* out) {
 	if (sess_comp) return x_gmtime((time_t)xhost_session_secs(), out);
 	return x_localtime(xhost_time_fixed ? (time_t)xhost_time_fixed : time(NULL), out);

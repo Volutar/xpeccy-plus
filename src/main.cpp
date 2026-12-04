@@ -23,6 +23,7 @@
 #include "xcore/dezog.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
+#include "libxpeccy/xhash.h"
 #include "xgui/dispsync.h"
 #include "xcore/autostart.h"
 #include "xcore/fastload.h"
@@ -153,6 +154,13 @@ void help() {
 	printf("--bench-split\t\thash so that a run cut by a snapshot compares with a whole one\n");
 	printf("--bench-rewind N\t1: report the rewind history, 2: check every snapshot in it\n");
 	printf("--np-local\t\ta netplay session of one: input applied at frame ends\n");
+	printf("--np-host URL\t\ttests: host a netplay session on that server, let every guest in\n");
+	printf("--np-join URL\t\ttests: join the first session that server lists\n");
+	printf("--np-log FILE\t\ttests: every final frame end's checksum and picture of a session\n");
+	printf("--np-noise N\t\ttests: this side's joystick pressed at random, N times in 100 frames\n");
+	printf("--np-seed N\t\ttests: ...from this seed\n");
+	printf("--np-loss N\t\ttests: N %% of the link's packets lost\n");
+	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
 	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
 	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
 	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
@@ -1017,6 +1025,10 @@ int main(int ac,char** av) {
 	int bnSteps = 0;		// instructions run after the skip, to stop mid-frame
 	int bnSplit = 0;		// hash so that a run cut by a snapshot and one that is not compare
 	int npLocal = 0;		// --np-local
+	int npTestRole = 0;		// --np-host, --np-join: NP_ROLE_*
+	const char* npTestServer = NULL;
+	int npTestNoise = 0;		// --np-noise: joystick presses in 100 frames, this side's slot
+	unsigned npTestSeed = 1;
 	const char* bnState = NULL;	// the raw machine state at the end, for a byte diff of two runs
 	int bnNodraw = 0;
 	int bnHeat = 0;
@@ -1173,6 +1185,24 @@ int main(int ac,char** av) {
 				np_bench_cfg.log = av[i++];
 			} else if (!strcmp(parg,"--bench-np-portable")) {
 				np_bench_cfg.portable = 1;
+			} else if (!strcmp(parg,"--np-host")) {
+				npTestRole = NP_ROLE_HOST;
+				npTestServer = av[i++];
+			} else if (!strcmp(parg,"--np-join")) {
+				npTestRole = NP_ROLE_GUEST;
+				npTestServer = av[i++];
+			} else if (!strcmp(parg,"--np-log")) {
+				np_sync_log(av[i++]);
+			} else if (!strcmp(parg,"--np-noise")) {
+				npTestNoise = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-seed")) {
+				npTestSeed = (unsigned)strtoul(av[i++], NULL, 0);
+			} else if (!strcmp(parg,"--np-loss")) {
+				np_test_loss(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-delay")) {
+				int ms = 0, jitter = 0;
+				sscanf(av[i++], "%i/%i", &ms, &jitter);
+				np_test_delay(ms, jitter);
 			} else if (!strcmp(parg,"--bench-keys")) {
 				ethread.benchKeys = av[i++];
 			} else if (!strcmp(parg,"--bench-frames")) {
@@ -1334,6 +1364,24 @@ int main(int ac,char** av) {
 	if (!app.pendingFile.isEmpty()) given = true;
 	open_pending(app, mwin);
 	if (npLocal) np_local_start(conf.zx);
+	if (npTestNoise > 0) {
+		// half of the presses on the joystick, half on keys games take: the menus' digits,
+		// Q A O P M
+		np_frame_source = [npTestNoise, npTestSeed](Computer*, int, int frame) {
+			static const char keys[] = "0123456789qaopm";
+			unsigned long long r = x_splitmix64(((unsigned long long)npTestSeed << 32) ^ (unsigned)frame);
+			if ((int)(r % 100) >= npTestNoise) return;
+			int down = (int)((r >> 16) & 1);
+			if ((r >> 17) & 1) {
+				np_in_joy(0, 1 << ((r >> 8) % 5), down);
+			} else {
+				keyEntry ent = {};
+				ent.zxKey[0] = keys[(r >> 24) % (sizeof(keys) - 1)];
+				np_in_key(&ent, down, 0);
+			}
+		};
+	}
+	if (npTestRole) mwin.netTestStart(npTestRole, QString::fromLocal8Bit(npTestServer));
 
 	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), conf.dbg.pos.isNull() ? 0 : PW_CLIENT);	// 0,0: never moved, the frame's corner
 	if (!hlp) dezog_apply();

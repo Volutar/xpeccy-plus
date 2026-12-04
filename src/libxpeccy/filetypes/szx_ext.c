@@ -911,7 +911,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 
 	rec_begin(b, XR_MACH, &mark);
 	ext_put_string(b, comp->hw->name);
-	ext_put_string(b, szx_mac_id);
+	ext_put_string(b, ext_for_sum ? "" : szx_mac_id);	// a sum: the machine, not what the last save was told
 	rec_end(b, mark);
 	if (comp->hw->id == HW_ROBIK) {		// 48 or 128 KB: the paging comes with the size
 		rec_begin(b, XR_RAMS, &mark);

@@ -2,8 +2,14 @@
 // host's questions about guests asking in (the link itself is xcore/netplay.cpp)
 
 #include "emulwin.h"
+#include "filer.h"
+#include "buildid.h"
+#include "version.h"
 #include "xcore/netplay.h"
+#include "xcore/npsync.h"
+#include "xcore/npwire.h"
 #include "xgui/netplaywin.h"
+#include "libxpeccy/xhash.h"
 
 #include <QLabel>
 #include <QMessageBox>
@@ -17,7 +23,121 @@ static QString net_path(const npPeerInfo& p) {
 	return s;
 }
 
+// the ROMs the machine runs, as a number both sides compare
+static unsigned long long net_roms(Computer* comp) {
+	return x_mix64(0xcbf29ce484222325ULL, comp->mem->romData, comp->mem->romMask + 1);
+}
+
+static std::string net_build() {
+	return XCOMMIT;
+}
+
+// guest: who it is, for the host to check
+void MainWin::netSendHello() {
+	npwPut o;
+	o.u8(NPW_HELLO);
+	o.str(net_build());
+	o.str(conf.macId);
+	o.str(xm_signature());
+	emu_lock();
+	o.u64(net_roms(conf.zx));
+	emu_unlock();
+	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
+}
+
+static void net_refuse(int peer, int why, const QString& words) {
+	npwPut o;
+	o.u8(NPW_REFUSE);
+	o.u8(why);
+	o.str(words.toStdString());
+	o.str(conf.macId);
+	o.str(xm_signature());
+	np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
+}
+
+// A sync message the window answers: the host checks a HELLO and lets the guest have the
+// machine, a guest takes a refusal or puts the host's machine in
+void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
+	const npStatus st = np_status();
+	npwGet g(msg.data(), msg.size());
+	const int type = g.u8();
+	if ((type == NPW_HELLO) && (st.role == NP_ROLE_HOST)) {
+		std::string build = g.str(), id = g.str(), sig = g.str();
+		unsigned long long roms = g.u64();
+		if (g.bad) {
+			net_refuse(peer, NPR_BROKEN, "It sent a broken greeting");
+			return;
+		}
+		if (build != net_build()) {
+			net_refuse(peer, NPR_BUILD, QString("The host runs build %0").arg(QString::fromStdString(net_build())));
+			return;
+		}
+		if (sig != xm_signature()) {
+			net_refuse(peer, NPR_MACHINE, QString("The host runs %0 with other settings").arg(QString::fromStdString(conf.macId)));
+			return;
+		}
+		emu_lock();
+		bool sameRoms = (roms == net_roms(conf.zx));
+		emu_unlock();
+		if (!sameRoms) {
+			net_refuse(peer, NPR_ROMS, QString("The host's %0 has other ROMs").arg(QString::fromStdString(conf.macId)));
+			return;
+		}
+		if (!netSyncGuests.isEmpty() && !netSyncGuests.contains(peer)) {
+			net_refuse(peer, NPR_FULL, "Two play at a time for now");
+			return;
+		}
+		netSyncGuests.insert(peer);
+		np_sync_host_start(conf.zx);
+		np_sync_admit(peer, 1);
+		return;
+	}
+	if ((type == NPW_REFUSE) && (st.role == NP_ROLE_GUEST)) {
+		int why = g.u8();
+		QString words = QString::fromStdString(g.str());
+		std::string id = g.str(), sig = g.str();
+		// the host's machine, if there is one here like it: switched to, and asked again
+		if ((why == NPR_MACHINE) && !g.bad && (id != conf.macId) && xm_find(id)) {
+			setMachine(id);
+			if (xm_signature() == sig) {
+				setMessage(QString(" Netplay: switched to %0, the host's machine ").arg(QString::fromStdString(id)));
+				netSendHello();
+				return;
+			}
+		}
+		if (why == NPR_MACHINE) words += ". Pick the same machine and its settings, then join again";
+		QMessageBox box(QMessageBox::Warning, "Netplay", words, QMessageBox::Ok, this);
+		box.setTextFormat(Qt::PlainText);
+		np_leave();
+		box.exec();
+		return;
+	}
+	if ((type == NPW_STATE) && (st.role == NP_ROLE_GUEST)) {
+		size_t at, len;
+		bool ok = np_sync_state_szx(msg, &at, &len);
+		if (ok) {
+			np_guards_on();
+			emu_lock();
+			ok = np_szx_put(conf.zx, msg.data() + at, len);
+			if (ok) {
+				x_state_replaced();		// a guest's own: np_event leaves it
+				ok = np_sync_state_in(conf.zx, peer, msg);
+			}
+			emu_unlock();
+		}
+		if (!ok) {
+			np_sync_end(conf.zx);
+			np_leave();
+			QMessageBox::warning(this, "Netplay", "The host's machine did not come in whole");
+		}
+	}
+}
+
 void MainWin::initNetplay() {
+	np_sync_install([this](int peer, const std::vector<uint8_t>& msg) {
+		// the netplay thread
+		QMetaObject::invokeMethod(this, [this, peer, msg]() {netSyncMessage(peer, msg);}, Qt::QueuedConnection);
+	});
 	np_on_change([this]() {
 		// the netplay thread: one update queued at a time
 		if (netDue.exchange(true)) return;
@@ -31,6 +151,26 @@ void MainWin::initNetplay() {
 void MainWin::netUpdate() {
 	const npStatus st = np_status();
 	net_join_update(st);
+	// the session: a guest says who it is once linked; it ends with the link, or for the
+	// host when the last guest has gone
+	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {
+		netHelloFor = st.attempt;
+		netSendHello();
+	}
+	if (st.role == NP_ROLE_HOST) {
+		for (auto it = netSyncGuests.begin(); it != netSyncGuests.end();) {
+			bool here = false;
+			for (const npPeerInfo& p : st.peers)
+				if (p.id == *it) here = true;
+			if (here) ++it;
+			else it = netSyncGuests.erase(it);
+		}
+	}
+	if ((np_sync_status().state != NPS_OFF) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
+			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
+		np_sync_end(conf.zx);
+		netSyncGuests.clear();
+	}
 	// what happened, briefly, where the status bar has room for it
 	if (st.noteSeq != netNotes) {
 		netNotes = st.noteSeq;
@@ -67,6 +207,11 @@ void MainWin::netUpdate() {
 		const QString join = QString::fromStdString(q.join);
 		waiting.insert(join);
 		if (netAsks.contains(join)) continue;
+		if (netTest == NP_ROLE_HOST) {
+			netAsks.insert(join, nullptr);
+			np_answer(q.join, true);
+			continue;
+		}
 		// the name and the program are the guest's own words: plain text
 		QMessageBox* box = new QMessageBox(QMessageBox::Question, "Netplay",
 			QString("%0 asks to join.").arg(QString::fromStdString(q.name)), QMessageBox::NoButton, this);
@@ -93,6 +238,38 @@ void MainWin::netUpdate() {
 		if (it.value()) it.value()->close();
 		it = netAsks.erase(it);
 	}
+}
+
+// Tests: the host announces "test" and lets everyone in; a guest joins the first session
+// the server lists, as soon as there is one
+void MainWin::netTestStart(int role, const QString& server) {
+	netTest = role;
+	netTestServer = server;
+	if (role == NP_ROLE_HOST) {
+		npHostConf c;
+		c.server = server.toStdString();
+		c.session = "test";
+		c.name = "host";
+		c.machine = conf.macId;
+		c.app = XPRODUCT " " XVERSION;
+		np_host(c);
+		return;
+	}
+	np_list(server.toStdString(), [this](bool ok, const std::vector<npSessionInfo>& list, const std::string&) {
+		std::string id = (ok && !list.empty()) ? list.front().id : std::string();
+		QMetaObject::invokeMethod(this, [this, id]() {
+			if (id.empty()) {
+				QTimer::singleShot(500, this, [this]() {netTestStart(NP_ROLE_GUEST, netTestServer);});
+				return;
+			}
+			npJoinConf c;
+			c.server = netTestServer.toStdString();
+			c.session = id;
+			c.name = "guest";
+			c.app = XPRODUCT " " XVERSION;
+			np_join(c);
+		}, Qt::QueuedConnection);
+	});
 }
 
 // the menu as the session stands: how to start one, or who is in and how to leave

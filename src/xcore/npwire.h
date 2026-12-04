@@ -18,7 +18,14 @@
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][acks n]{[slot][known to 4]}
 			// [runs n]{[slot][first 4][count]{[len varint][record]}}
+	NPW_HELLO,	// guest: [build][machine id][machine][ROMs 8], strings as [len varint][bytes]
+	NPW_REFUSE,	// host: [why: NPR_*][words][the host's machine id][machine]
+	NPW_STATE,	// host: the machine at a frame end, before its records (npsync.cpp)
+	NPW_PLAY,	// guest: caught up, its slot may play
+	NPW_PLAYING,	// host: [frame 4] the guest's slot plays from it
 };
+
+enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN};
 
 // little-endian bytes in and out
 struct npwPut {

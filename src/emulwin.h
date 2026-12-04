@@ -623,6 +623,17 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		unsigned netNotes = 0;			// the notes shown so far
 		QMap<QString, QPointer<class QMessageBox>> netAsks;
 		void initNetplay();
+		// a netplay session (npsync.h): the HELLO said, the guests in it
+		unsigned netHelloFor = 0;		// the attempt the HELLO went for
+		QSet<int> netSyncGuests;
+		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
+		void netSendHello();
+		// tests (--np-host, --np-join): a session started, guests let in, no questions
+		int netTest = 0;		// NP_ROLE_*
+		QString netTestServer;
+	public:
+		void netTestStart(int role, const QString& server);
+	private:
 		void netUpdate();
 		void fillNetMenu(QMenu*);
 		QPixmap sbPix[SB_COUNT];

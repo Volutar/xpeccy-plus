@@ -128,3 +128,5 @@ void np_on_receive(std::function<void(int peer, int chan, const uint8_t* data, s
 
 // tests: this share of the sealed packets sent, in percent, is dropped
 void np_test_loss(int percent);
+// tests: every sealed packet goes this many ms late, and up to jitter ms more (kept in order)
+void np_test_delay(int ms, int jitter);

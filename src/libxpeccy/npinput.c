@@ -411,7 +411,7 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	k->warg = bits[1] ? 1 : 0;
 	k->grab = bits[2] ? 1 : 0;
 	k->lock = bits[3] ? 1 : 0;
-	io_u8(io, &k->port);
+	// not port: the rows read for the window's light, put back by the window as it paints
 	io_u8(io, &k->scanmask);
 	io_int(io, &k->com);
 	io_int(io, &k->arg);
@@ -461,7 +461,7 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->kper);
 }
 
-#define NP_HOLD_VER	2
+#define NP_HOLD_VER	3
 
 static void io_hold(npIO* io, npHold* h) {
 	int ver = NP_HOLD_VER;
