@@ -1362,3 +1362,7 @@ void np_test_delay(int ms, int jitter) {
 	testDelayMs = ms;
 	testJitterMs = jitter;
 }
+
+int np_test_delay_ms() {
+	return testDelayMs;
+}
