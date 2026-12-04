@@ -113,10 +113,13 @@ its player pressed as a record for its slot; the machine applies every slot's re
 frame end. A record not heard yet is guessed (nothing new pressed); when it comes in otherwise,
 the side goes back to that frame end and runs the frames again (at most 8 frames on a guess).
 
-- `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][acks n]{[slot][known
+- `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
-  checksum of a final frame end, what it knows of each other slot, and its own records the peer
-  has not acknowledged yet, oldest first. A lost datagram costs nothing; the next has them too.
+  checksum of a final frame end, how far ahead of the peer it finds itself (1/16 frames, signed),
+  what it knows of each other slot, and its own records the peer has not acknowledged yet, oldest
+  first. A lost datagram costs nothing; the next has them too. Half of one side's lead less the
+  other's is how far apart they run, the time on the way cancelled out: the side ahead runs up
+  to 0.5 % slower, and 3 frames ahead waits a frame.
 - `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8]`.
 - `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another
   build, 2 another machine or settings (a guest that has that machine switches to it and says
