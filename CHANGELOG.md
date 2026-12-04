@@ -11,7 +11,7 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
-- **Stutter in the log**: when pictures reach the window late, the log says so once a second,
+- **Stutter in the log**: when pictures reach the window late, the log says so at most once a second,
   and whether the emulation or the window held them up.
 
 ### Changed
