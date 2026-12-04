@@ -156,8 +156,11 @@ struct npSession {
 	std::vector<npRequest> requests;
 	std::vector<std::pair<int, std::string>> others;	// guest: the host's list of the rest
 	std::shared_ptr<std::atomic<bool>> cancel;	// ends this session's lobby calls
+	bool othersKnown = false;	// guest: a PEERS came; the next ones tell who joined or left
 	unsigned noteSeq = 0;
 	std::vector<std::string> notes;
+	unsigned screenSeq = 0;
+	std::vector<std::string> screen;
 	bool dirty = false;
 };
 
@@ -229,12 +232,18 @@ void post_for(unsigned gen, std::function<void()> fn) {
 	});
 }
 
-void note(const std::string& text) {
+// screen: a short line for over the picture (a player in or out), else the status bar has it
+void note(const std::string& text, const std::string& screen = std::string()) {
 	npSession& s = M().s;
 	xlog(XLG_NET, XLL_INFO, "netplay: %s", text.c_str());
 	s.notes.push_back(text);
 	if (s.notes.size() > 8) s.notes.erase(s.notes.begin());
 	s.noteSeq++;
+	if (!screen.empty()) {
+		s.screen.push_back(screen);
+		if (s.screen.size() > 8) s.screen.erase(s.screen.begin());
+		s.screenSeq++;
+	}
 	s.dirty = true;
 }
 
@@ -271,6 +280,8 @@ void publish() {
 	for (auto& q : s.requests) st.requests.push_back(q.info);
 	st.noteSeq = s.noteSeq;
 	st.notes = s.notes;
+	st.screenSeq = s.screenSeq;
+	st.screen = s.screen;
 	std::function<void()> fn;
 	{
 		std::lock_guard<std::mutex> grd(m.lock);
@@ -578,7 +589,8 @@ void end_peer(int id, const std::string& why, const char* told) {
 		s.peers.erase(s.peers.begin() + i);
 		s.dirty = true;
 		if (s.role == NP_ROLE_HOST) {
-			note(name + (wasUp ? " left" : " did not connect") + (why.empty() ? "" : ": " + why));
+			note(name + (wasUp ? " left" : " did not connect") + (why.empty() ? "" : ": " + why),
+				wasUp ? "Player " + name + " left" : (why == NP_WHY_PASSWORD) ? "Player " + name + ": wrong password" : std::string());
 			if (wasUp) {
 				send_peers();
 				patch_players();
@@ -720,12 +732,13 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 			p->chan.tick(t);	// the first ping now
 			s.dirty = true;
 			if (s.role == NP_ROLE_HOST) {
-				note(p->name + " joined" + (p->path == NP_PATH_RELAY ? " (relay)" : ""));
+				note(p->name + " joined" + (p->path == NP_PATH_RELAY ? " (relay)" : ""), "Player " + p->name + " joined");
 				send_peers();
 				patch_players();
 			} else {
 				s.state = NP_UP;
-				note(std::string("Linked to the host") + (p->path == NP_PATH_RELAY ? " through the relay" : ", direct"));
+				note(std::string("Linked to the host") + (p->path == NP_PATH_RELAY ? " through the relay" : ", direct"),
+					"Joined the session");
 			}
 		}
 		if (!p->chan.input(plain, (size_t)n, t)) end_peer(id, "It broke the protocol", "protocol");
@@ -789,6 +802,18 @@ void on_message(npPeer* p, int chan, const uint8_t* data, size_t size) {
 			others.push_back({id, name});
 		}
 	}
+	// the rest who came and went since the last list; the first is who was there already
+	if (s.othersKnown) {
+		auto has = [](const std::vector<std::pair<int, std::string>>& v, int id) {
+			for (auto& o : v) if (o.first == id) return true;
+			return false;
+		};
+		for (auto& o : others)
+			if (!has(s.others, o.first)) note(o.second + " joined", "Player " + o.second + " joined");
+		for (auto& o : s.others)
+			if (!has(others, o.first)) note(o.second + " left", "Player " + o.second + " left");
+	}
+	s.othersKnown = true;
 	s.others = others;
 	s.dirty = true;
 }
@@ -823,12 +848,15 @@ void end_session(const std::string& why) {
 	s.peers.clear();
 	lobby_delete();			// by the role and state it had
 	if (s.cancel) *s.cancel = true;
+	// a guest that was in sees why it is out over the picture
+	const bool wasIn = (s.role == NP_ROLE_GUEST) && (s.state == NP_UP);
 	s.role = NP_ROLE_OFF;
 	s.state = why.empty() ? NP_OFF : NP_ENDED;
 	s.why = why;
-	if (!why.empty()) note(why);
+	if (!why.empty()) note(why, wasIn ? why : std::string());
 	s.requests.clear();
 	s.others.clear();
+	s.othersKnown = false;
 	s.gen++;			// what is still on its way for this session is dropped
 	s.dirty = true;
 }
@@ -1106,9 +1134,10 @@ void tick() {
 			}
 			// its packets come and do not open: the keys differ, and only the password can
 			if (p->bad >= 5) {
-				ends.push_back({p->id, "The password does not match"});
+				ends.push_back({p->id, NP_WHY_PASSWORD});
 			} else if (t - p->connectedAt > 10000000) {
-				ends.push_back({p->id, "The other side does not answer"});
+				// a few that did not open, then quiet: the other side saw it first and left
+				ends.push_back({p->id, p->bad ? NP_WHY_PASSWORD : "The other side does not answer"});
 			}
 		} else if (!p->connected && p->gathered && (s.role == NP_ROLE_HOST || p->answered)) {
 			if (t - p->created > 45000000) ends.push_back({p->id, "No path found in time"});

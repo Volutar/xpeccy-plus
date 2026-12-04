@@ -489,7 +489,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QImage readBack(const QRect&);
 
 		QImage alphabet;
-		void drawText(QPainter*, int, int, const char*);
+		void drawText(QPainter*, int, int, const QString&);
 
 		QTcpServer srv;
 		QList<QTcpSocket*> clients;
@@ -621,10 +621,12 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QWidget* sbNetBox = nullptr;
 		std::atomic<bool> netDue{false};	// an update is on its way to the GUI thread
 		unsigned netNotes = 0;			// the notes shown so far
+		unsigned netScreen = 0;			// the lines over the picture shown so far
+		unsigned netPassWarned = 0;		// the attempt whose wrong password was told
 		long long netReplaySeen = 0;		// the light: frames run again as of netReplayAt (ms)...
 		qint64 netReplayAt = 0;
 		int netReplayRate = 0;			// ...and a second
-		QMap<QString, QPointer<class QMessageBox>> netAsks;
+		QMap<QString, QPointer<class QDialog>> netAsks;
 		void initNetplay();
 		// a netplay session (npsync.h): the HELLO said, the guests in it
 		unsigned netHelloFor = 0;		// the attempt the HELLO went for

@@ -21,6 +21,9 @@ void net_join_window(QWidget* parent);
 void net_join_update(const npStatus& st);
 // who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
 void net_players_window(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who);
+// a host's question about a guest knocking, shown, not waited for: answer gets the pick
+// (closing the window refuses)
+class QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app, std::function<void(bool)> answer);
 
 // names and words from the lobby and other players are text, never markup: a tooltip
 // of these lines, and a name for a menu (an & is no shortcut)

@@ -1725,10 +1725,31 @@ void MainWin::lateShown() {
 
 static char numbuf[32];
 
-void MainWin::drawText(QPainter* pnt, int x, int y, const char* buf) {
-	size_t len = strlen(buf);
-	for (size_t i = 0; i < len; i++) {
-		pnt->drawImage(x, y, alphabet, 0, (buf[i] - 32) * 12, 12, 12);
+void MainWin::drawText(QPainter* pnt, int x, int y, const QString& text) {
+	const int glyphs = alphabet.height() / 12;
+	for (char32_t c : text.toUcs4()) {
+		if ((c >= 32) && (c < 127) && ((int)c - 32 < glyphs)) {
+			pnt->drawImage(x, y, alphabet, 0, (c - 32) * 12, 12, 12);
+		} else {
+			// past the font's ASCII (a player's name): its cell, the letter from the bundled
+			// monospace font without smoothing, twice a pixel apart: the font's own strokes
+			// are two pixels wide and one high
+			static QFont fnt = []() {
+				QFont f("DejaVu Sans Mono");
+				f.setPixelSize(14);
+				f.setStyleStrategy(QFont::NoAntialias);
+				return f;
+			}();
+			const QString ch = QString::fromUcs4(&c, 1);
+			pnt->save();
+			pnt->fillRect(x, y, 12, 12, QColor(0, 0, 0, 128));
+			pnt->setClipRect(x, y, 12, 12);
+			pnt->setFont(fnt);
+			pnt->setPen(Qt::white);
+			pnt->drawText(QRect(x - 1, y - 2, 13, 15), Qt::AlignCenter, ch);
+			pnt->drawText(QRect(x, y - 2, 13, 15), Qt::AlignCenter, ch);
+			pnt->restore();
+		}
 		x += 12;
 	}
 }
@@ -2518,7 +2539,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 		if (conf.led.message) {
 			if (conf.led.fade && (msgTimer < MSG_FADE_FRAMES))	// its last moments, fading
 				pnt.setOpacity(double(msgTimer) / MSG_FADE_FRAMES);
-			drawText(&pnt, 5, height() - 20, msg.toLocal8Bit().data());
+			drawText(&pnt, 5, height() - 20, msg);
 			pnt.setOpacity(1.0);
 		}
 		msgTimer--;

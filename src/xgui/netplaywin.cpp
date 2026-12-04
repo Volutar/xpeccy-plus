@@ -21,6 +21,7 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
+#include <QStyle>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -34,6 +35,53 @@ QString net_tip(const QStringList& lines) {
 
 QString net_menu_text(const std::string& text) {
 	return QString::fromStdString(text).replace("&", "&&");
+}
+
+QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app, std::function<void(bool)> answer) {
+	QDialog* dlg = new QDialog(parent);
+	dlg->setWindowTitle("Netplay");
+	dlg->setAttribute(Qt::WA_DeleteOnClose);
+	dlg->setWindowModality(Qt::NonModal);
+	QLabel* icon = new QLabel;
+	const int side = dlg->style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, dlg);
+	icon->setPixmap(dlg->style()->standardIcon(QStyle::SP_MessageBoxQuestion, nullptr, dlg).pixmap(side, side));
+	icon->setAlignment(Qt::AlignTop);
+	// the name and the program are the guest's own words: escaped, never markup
+	QLabel* head = new QLabel(QString("<b>%0</b> asks to join.").arg(name.toHtmlEscaped()));
+	head->setTextFormat(Qt::RichText);
+	QFont fnt = head->font();
+	fnt.setPointSizeF(fnt.pointSizeF() * 1.4);
+	head->setFont(fnt);
+	QLabel* prog = new QLabel(app);
+	prog->setTextFormat(Qt::PlainText);		// one line, however long
+	QVBoxLayout* words = new QVBoxLayout;
+	words->setSpacing(side / 4);
+	words->addWidget(head);
+	words->addWidget(prog);
+	words->addStretch(1);
+	QHBoxLayout* row = new QHBoxLayout;
+	row->addWidget(icon);
+	row->addSpacing(side / 3);
+	row->addLayout(words, 1);
+	QDialogButtonBox* bbox = new QDialogButtonBox;
+	QPushButton* yes = bbox->addButton("Let In", QDialogButtonBox::AcceptRole);
+	yes->setIcon(QIcon(":/images/ok-apply.png"));
+	yes->setObjectName("npLetIn");
+	QPushButton* no = bbox->addButton("Refuse", QDialogButtonBox::RejectRole);
+	no->setIcon(QIcon(":/images/cancel.png"));
+	no->setObjectName("npRefuse");
+	yes->setDefault(true);
+	QVBoxLayout* lay = new QVBoxLayout(dlg);
+	lay->addLayout(row);
+	lay->addSpacing(side / 3);
+	lay->addWidget(bbox);
+	lay->setContentsMargins(side / 2, side / 2, side / 2, side / 2);
+	lay->addStrut(side * 10);		// room around a short name
+	lay->setSizeConstraint(QLayout::SetFixedSize);
+	QObject::connect(bbox, &QDialogButtonBox::accepted, dlg, &QDialog::accept);
+	QObject::connect(bbox, &QDialogButtonBox::rejected, dlg, &QDialog::reject);
+	QObject::connect(dlg, &QDialog::finished, dlg, [answer](int r) {answer(r == QDialog::Accepted);});
+	return dlg;
 }
 
 // the lobby: the one set in the config, else the build's own
@@ -177,8 +225,19 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	list = new QTreeWidget;
 	list->setRootIsDecorated(false);
 	list->setHeaderLabels({"Session", "Host", "Machine", "Players", "Password"});
+	// widths set once, wide enough for what a column can hold: by the rows they would
+	// jump each time a session comes or goes
+	const QFontMetrics fm(list->font());
+	const int pad = fm.horizontalAdvance("MM");
+	int macW = fm.horizontalAdvance("Machine");
+	for (const xMachine& m : xm_list()) macW = qMax(macW, fm.horizontalAdvance(QString::fromLocal8Bit(m.name.c_str())));
+	list->header()->setStretchLastSection(false);
+	list->header()->setSectionResizeMode(QHeaderView::Interactive);
 	list->header()->setSectionResizeMode(COL_NAME, QHeaderView::Stretch);
-	for (int c = COL_HOST; c <= COL_PASS; c++) list->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+	list->setColumnWidth(COL_HOST, fm.horizontalAdvance("Player Player") + pad);
+	list->setColumnWidth(COL_MACHINE, qMin(macW, fm.horizontalAdvance("ZX Spectrum 128K +2A Ab")) + pad);
+	list->setColumnWidth(COL_PLAYERS, fm.horizontalAdvance("Players") + pad);
+	list->setColumnWidth(COL_PASS, fm.horizontalAdvance("Password") + pad);
 	list->setMinimumSize(520, 200);
 	lay->addWidget(list, 1);
 	xOptSheet sheet;
@@ -251,6 +310,8 @@ void xNetJoinWin::got(bool ok, const std::vector<npSessionInfo>& found, const QS
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
 		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app)}));
+		it->setToolTip(COL_HOST, it->text(COL_HOST));		// cut short in a narrow column
+		it->setToolTip(COL_MACHINE, it->text(COL_MACHINE));
 		if (QString::fromStdString(s.id) == was) list->setCurrentItem(it);
 	}
 	state->setText(found.empty() ? "No sessions on this server now" : QString());

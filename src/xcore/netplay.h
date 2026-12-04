@@ -73,7 +73,12 @@ struct npStatus {
 	std::vector<npRequestInfo> requests;	// host: guests waiting for an answer
 	unsigned noteSeq = 0;			// grows with each note
 	std::vector<std::string> notes;		// the last few things that happened ("Bob left")
+	unsigned screenSeq = 0;			// grows with each of these
+	std::vector<std::string> screen;	// the ones to show over the picture: players in and out
 };
+
+// NP_ENDED's why when the two sides' passwords differ
+#define NP_WHY_PASSWORD "The password does not match"
 
 struct npHostConf {
 	std::string server;		// the lobby, "https://..."

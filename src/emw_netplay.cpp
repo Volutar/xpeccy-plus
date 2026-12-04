@@ -229,10 +229,27 @@ void MainWin::netUpdate() {
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
 		watchTapeSet(conf.zx);
 	}
-	// what happened, briefly, where the status bar has room for it
-	if (st.noteSeq != netNotes) {
+	// players in and out over the picture, where they are seen; what else happened, briefly,
+	// where the status bar has room for it
+	if (st.screenSeq != netScreen) {
+		const unsigned fresh = qMin<unsigned>(st.screenSeq - netScreen, (unsigned)st.screen.size());
+		netScreen = st.screenSeq;
+		netNotes = st.noteSeq;
+		QStringList lines;
+		for (size_t i = st.screen.size() - fresh; i < st.screen.size(); i++) lines << QString::fromStdString(st.screen[i]);
+		if (!lines.isEmpty()) setMessage(" " + lines.join(", ") + " ", 4.0);
+	} else if (st.noteSeq != netNotes) {
 		netNotes = st.noteSeq;
 		if (!st.notes.empty()) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
+	}
+	// a wrong password ends a join with nothing else to show for it: said plainly, once
+	if ((st.state == NP_ENDED) && (st.why == NP_WHY_PASSWORD) && (netPassWarned != st.attempt)) {
+		netPassWarned = st.attempt;
+		QMessageBox* box = new QMessageBox(QMessageBox::Warning, "Netplay",
+			"Wrong password.\nThe host's session has another one.", QMessageBox::Ok, this);
+		box->setAttribute(Qt::WA_DeleteOnClose);
+		box->setWindowModality(Qt::NonModal);
+		box->show();
 	}
 	// the light
 	const bool on = (st.role != NP_ROLE_OFF);
@@ -291,19 +308,8 @@ void MainWin::netUpdate() {
 			np_answer(q.join, true);
 			continue;
 		}
-		// the name and the program are the guest's own words: plain text
-		QMessageBox* box = new QMessageBox(QMessageBox::Question, "Netplay",
-			QString("%0 asks to join.").arg(QString::fromStdString(q.name)), QMessageBox::NoButton, this);
-		box->setAttribute(Qt::WA_DeleteOnClose);
-		box->setTextFormat(Qt::PlainText);
-		box->setInformativeText(QString::fromStdString(q.app));
-		if (QLabel* info = box->findChild<QLabel*>("qt_msgbox_informativelabel")) info->setTextFormat(Qt::PlainText);
-		QPushButton* yes = box->addButton("Let In", QMessageBox::AcceptRole);
-		yes->setObjectName("npLetIn");
-		box->addButton("Refuse", QMessageBox::RejectRole)->setObjectName("npRefuse");
-		box->setWindowModality(Qt::NonModal);
-		connect(box, &QMessageBox::buttonClicked, this, [join, yes](QAbstractButton* btn) {
-			np_answer(join.toStdString(), btn == yes);
+		QDialog* box = net_ask_window(this, QString::fromStdString(q.name), QString::fromStdString(q.app), [join](bool yes) {
+			np_answer(join.toStdString(), yes);
 		});
 		netAsks.insert(join, box);
 		box->show();
@@ -314,7 +320,10 @@ void MainWin::netUpdate() {
 			++it;
 			continue;
 		}
-		if (it.value()) it.value()->close();
+		if (it.value()) {
+			it.value()->disconnect();		// no answer to a question that is gone
+			it.value()->close();
+		}
 		it = netAsks.erase(it);
 	}
 }
@@ -344,7 +353,7 @@ void MainWin::netTestStart(int role, const QString& server) {
 			npJoinConf c;
 			c.server = netTestServer.toStdString();
 			c.session = id;
-			c.name = "guest";
+			c.name = conf.netplay.name.empty() ? std::string("guest") : conf.netplay.name;
 			c.app = XPRODUCT " " XVERSION;
 			np_join(c);
 		}, Qt::QueuedConnection);
