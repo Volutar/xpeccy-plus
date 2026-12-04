@@ -317,11 +317,6 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 	// included, which moves it on without ever playing it. Play, a rewind or
 	// another tape hands it back.
 	if (tap->userStop) return;
-	// a recording the trap may stop is stored then (tapStop): not in a frame run on a guess
-	if (tap->rec && tap->on) {
-		x_media_wanted += x_media_spec;
-		if (x_media_spec) return;
-	}
 	// A load asks for a tape that has run out: "Rewind at end" winds it back here
 	// too, not only under the Play button - to the block asked for, its flag (A')
 	// and its length, or on to the next tape of its set when the block is not on
@@ -355,6 +350,11 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 		// tape, so stop it; the rom's edge loop gives up within a few hundred
 		// T and comes back to LD_START, where the block is handed over.
 		if (!atStart || tap->on) {
+			// a recording stopped here is stored (tapStop): not in a frame run on a guess
+			if (tap->rec && tap->on) {
+				x_media_wanted += x_media_spec;
+				if (x_media_spec) return;
+			}
 			// a block the tape has already played out (to a loader of its
 			// own) is not the one the rom asks for now
 			if (tap->on && (tap_block_done(tap) || (atStart && tap_past_pilot(tap))))
