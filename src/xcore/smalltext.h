@@ -24,11 +24,24 @@ typedef struct {
 	std::vector<stxtGlyph> repl;	// what the cell becomes, by its key; sorted
 } stxtRule;
 
+// a glyph one font reads as one letter and another as another (N of one, M of another): a twin for each,
+// taken where the screen shows the glyphs only those fonts have
+typedef struct {
+	uint16_t rows[8];
+	std::vector<uint64_t> witness;	// keys, sorted
+} stxtReading;
+
+typedef struct {
+	uint64_t key;
+	std::vector<stxtReading> readings;
+} stxtShared;
+
 typedef struct {
 	int pitch;			// 0: not loaded
 	std::vector<stxtGlyph> glyphs;	// sorted by key
 	std::vector<stxtRule> rules;
 	std::vector<stxtGlyph> alts;	// a glyph drawn both ways (Latin N, Cyrillic I): its other twin; sorted
+	std::vector<stxtShared> shared;	// sorted by key
 } stxtFont;
 
 class xSmallText {

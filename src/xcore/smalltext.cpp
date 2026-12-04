@@ -66,7 +66,7 @@ bool xSmallText::loaded() const {
 
 bool xSmallText::load(const unsigned char* data, size_t size) {
 	const unsigned char* end = data + size;
-	if ((size < 16) || memcmp(data, "XPST", 4) || (data[4] < 1) || (data[4] > 2)) return false;
+	if ((size < 16) || memcmp(data, "XPST", 4) || (data[4] < 1) || (data[4] > 3)) return false;
 	int pitch = data[5];
 	if ((pitch < 4) || (pitch > 6)) return false;
 	uint32_t nglyph = rd32(data + 8);
@@ -125,6 +125,33 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 		}
 		std::sort(fnt.alts.begin(), fnt.alts.end(), by_key);
 	}
+	if (data[4] >= 3) {
+		// the glyphs fonts read as different letters: per reading its twin and the keys only its fonts have
+		if (end - p < 4) return false;
+		uint32_t nshared = rd32(p);
+		p += 4;
+		for (uint32_t i = 0; i < nshared; i++) {
+			if (end - p < 9) return false;
+			stxtShared sh;
+			sh.key = rd64(p);
+			const int nread = p[8];
+			p += 9;
+			for (int k = 0; k < nread; k++) {
+				if (end - p < rowBytes + 2) return false;
+				stxtReading rd;
+				p = rd_rows(p, pitch, rd.rows);
+				const int nw = p[0] | (p[1] << 8);
+				p += 2;
+				if (end - p < nw * 8) return false;
+				for (int w = 0; w < nw; w++, p += 8)
+					rd.witness.push_back(rd64(p));
+				std::sort(rd.witness.begin(), rd.witness.end());
+				sh.readings.push_back(rd);
+			}
+			fnt.shared.push_back(sh);
+		}
+		std::sort(fnt.shared.begin(), fnt.shared.end(), [](const stxtShared& a, const stxtShared& b) { return a.key < b.key; });
+	}
 	fonts[pitch - 4] = fnt;
 	lastIn.clear();
 	return true;
@@ -143,6 +170,9 @@ struct Cell {
 	bool flipR;
 	uint64_t glyph;		// the key of the glyph found (flipped as found)
 	uint8_t script;		// its stxtGlyph::script; 0 once a pair rule redrew the cell
+	bool same;		// the twin is the glyph doubled (a shade, a frame, a letter already sharp)
+	bool open;		// the glyph's top or bottom line blank, as a letter's is
+	bool gap;		// the glyph's gap column blank, as most letters' is
 };
 
 struct Screen {
@@ -168,11 +198,17 @@ int cell_key(const Screen& s, int y, int x, int p, uint8_t* key) {
 	return n;
 }
 
-// every inked cell of the row at phase ph known, else false; a stray dot or a filled cell is left alone
-bool read_row(const Screen& s, const stxtFont& f, int y, int ph, std::vector<Cell>& cells) {
+// cells the font does not have that a row may hold side by side (a mouse pointer over the text): left as the
+// machine draws them
+#define STXT_UNKNOWN 4
+
+// the cells of the row at phase ph, a stray dot or a filled cell left out: the known ones into cells, the x of
+// the others into unknownX; how many those are
+int scan_row(const Screen& s, const stxtFont& f, int y, int ph, std::vector<Cell>& cells, int* unknownX) {
 	const int p = f.pitch;
 	const uint8_t full = (uint8_t)(((1 << p) - 1) << (8 - p));
 	static const uint8_t flips[4][2] = {{0, 0}, {1, 1}, {0, 1}, {1, 0}};
+	int unknown = 0;
 	cells.clear();
 	for (int x = ph; x + p <= STXT_W; x += p) {
 		Cell c;
@@ -184,30 +220,202 @@ bool read_row(const Screen& s, const stxtFont& f, int y, int ph, std::vector<Cel
 		const uint8_t right = (uint8_t)(full & (0xff >> c.split));
 		const int tries = (c.split < p) ? 4 : 2;
 		const stxtGlyph* g = NULL;
+		uint8_t k[8];
 		for (int t = 0; !g && (t < tries); t++) {
 			const uint8_t m = (uint8_t)((flips[t][0] ? (full & ~right) : 0) | (flips[t][1] ? right : 0));
-			uint8_t k[8];
 			for (int r = 0; r < 8; r++) k[r] = c.key[r] ^ m;
 			g = find_glyph(f.glyphs, m ? stxt_hash(k) : c.hash);
 			c.flipL = flips[t][0];
 			c.flipR = flips[t][1];
 		}
-		if (!g) return false;
+		if (!g) {
+			unknownX[unknown++] = x;
+			continue;
+		}
 		memcpy(c.rows, g->rows, sizeof(c.rows));
 		c.glyph = g->key;
 		c.script = g->script;
+		c.same = true;
+		for (int r = 0; r < 8; r++) {
+			uint16_t d = 0;
+			for (int i = 0; i < p; i++)
+				if (k[r] & (0x80 >> i)) d |= (uint16_t)(0xc000 >> (2 * i));
+			c.same = c.same && (d == g->rows[r]);
+		}
+		c.open = !k[0] || !k[7];
+		c.gap = true;
+		for (int r = 0; r < 8; r++) c.gap = c.gap && !(k[r] & 0x80);
 		cells.push_back(c);
 	}
-	// a row of bar edges only (the 128 menu's stripes cut by a band, an underline, dashes)
-	// is no text: at least two cells inked on three lines or more, as any letter is
+	return unknown;
+}
+
+// a cell inked on three lines or more, as any letter is (not a bar's edge, an underline, a dash); drawn: and
+// redrawn other than doubled
+int letters_in(const Cell* c, size_t n, bool drawn = false) {
 	int letters = 0;
-	for (const Cell& c : cells) {
+	for (size_t i = 0; i < n; i++) {
 		int lines = 0;
-		for (int r = 0; r < 8; r++) lines += (c.key[r] != 0);
-		if (lines > 2) letters++;
+		for (int r = 0; r < 8; r++) lines += (c[i].key[r] != 0);
+		if ((lines > 2) && !(drawn && c[i].same)) letters++;
 	}
-	if (letters < 2) cells.clear();
-	return true;
+	return letters;
+}
+
+// every inked cell of the row at phase ph known, but in a long row (a short one may be 8 dot text read in halves,
+// "48 BASIC" of a 128 menu) a few side by side, and - wide - any past the text's ends (a frame's side, a picture
+// beside the text): the cells not known (0: the row read whole), else -1; a stray dot or a filled cell is left
+// alone. seen: the cells known, whatever the verdict
+int read_row(const Screen& s, const stxtFont& f, int y, int ph, bool wide, std::vector<Cell>& cells, int* seen) {
+	const int p = f.pitch;
+	int unknownX[STXT_W / 4];
+	const int unknown = scan_row(s, f, y, ph, cells, unknownX);
+	*seen = (int)cells.size();
+	// a row of bar edges only (the 128 menu's stripes cut by a band, an underline, dashes) is no text
+	if (letters_in(cells.data(), cells.size()) < 2) cells.clear();
+	if (!unknown) return 0;
+	if (cells.size() < 4 * STXT_UNKNOWN) return -1;
+	int inside = 0;
+	int first = -1, last = -1;
+	for (int i = 0; i < unknown; i++) {
+		if (wide && ((unknownX[i] < cells.front().x) || (unknownX[i] > cells.back().x))) continue;
+		if (first < 0) first = unknownX[i];
+		last = unknownX[i];
+		inside++;
+	}
+	if ((inside > STXT_UNKNOWN) || (inside && (last - first >= STXT_UNKNOWN * p))) return -1;
+	return unknown;
+}
+
+// a row read in pieces knows this many cells over its phases at least (fewer: no pieces of text there)
+#define STXT_PIECES_SEEN 6
+// a piece: this many letters known side by side at one phase; the pieces of a row: this many in all (a few
+// strokes of a logo read as letters are not a row of text), this many of them redrawn other than doubled (the
+// shades of a picture are not), this many glyphs different and most of them with their top or bottom line
+// blank (not a picture's stripes) and their gap column blank (not slices of bold letters)
+#define STXT_PIECE 3
+#define STXT_PIECES_READ 12
+#define STXT_PIECES_DRAWN 4
+#define STXT_PIECES_KINDS 6
+
+// A row printed in pieces at different phases (a status line laid out field by field, a letter boxed in inverse
+// wider than a cell, NextZXOS's Browser): the runs of cells known at one phase - blank cells inside, none not
+// known - that do not overlap and read the most cells, from two phases at least. The ink they leave is a few
+// cells and a box wide at most a place (a short word after a boxed letter) and half what they read in all.
+// The places left (0: none), else -1
+int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cells) {
+	const int p = f.pitch;
+	struct Run {
+		int from, to, ph;
+		size_t first, end;		// in all
+	};
+	std::vector<Cell> all, got;
+	std::vector<Run> runs;
+	int unknownX[STXT_W / 4];
+	for (int ph = 0; ph < p; ph++) {
+		const int unknown = scan_row(s, f, y, ph, got, unknownX);
+		int u = 0;
+		for (size_t i = 0; i < got.size(); ) {
+			size_t j = i + 1;
+			while ((u < unknown) && (unknownX[u] < got[i].x)) u++;
+			while ((j < got.size()) && !((u < unknown) && (unknownX[u] < got[j].x))) j++;
+			if (letters_in(&got[i], j - i) >= STXT_PIECE) {
+				Run r = {got[i].x, got[j - 1].x + p, ph, all.size(), all.size() + (j - i)};
+				all.insert(all.end(), got.begin() + i, got.begin() + j);
+				runs.push_back(r);
+			}
+			i = j;
+		}
+	}
+	cells.clear();
+	if (runs.size() < 2) return -1;
+	// the runs that do not overlap and read the most cells (weighted interval scheduling)
+	std::sort(runs.begin(), runs.end(), [](const Run& a, const Run& b) { return a.to < b.to; });
+	const size_t n = runs.size();
+	std::vector<int> most(n + 1, 0), before(n, 0);
+	for (size_t i = 0; i < n; i++) {
+		int k = (int)i;
+		while ((k > 0) && (runs[k - 1].to > runs[i].from)) k--;
+		before[i] = k;
+		most[i + 1] = std::max(most[i], (int)(runs[i].end - runs[i].first) + most[k]);
+	}
+	std::vector<const Run*> pick;
+	for (size_t i = n; i > 0; ) {
+		const Run& r = runs[i - 1];
+		if (most[i] == most[i - 1]) {
+			i--;
+			continue;
+		}
+		pick.push_back(&r);
+		i = before[i - 1];
+	}
+	bool phases = false;
+	for (const Run* r : pick) phases |= (r->ph != pick.front()->ph);
+	if (!phases) return -1;
+	bool covered[STXT_W] = {};
+	for (const Run* r : pick) {
+		for (int x = r->from; x < r->to; x++) covered[x] = true;
+		cells.insert(cells.end(), all.begin() + r->first, all.begin() + r->end);
+	}
+	std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.x < b.x; });
+	if ((letters_in(cells.data(), cells.size()) < STXT_PIECES_READ) ||
+		(letters_in(cells.data(), cells.size(), true) < STXT_PIECES_DRAWN)) return -1;
+	std::vector<uint64_t> kinds;
+	int open = 0, gap = 0;
+	for (const Cell& c : cells) {
+		kinds.push_back(c.glyph);
+		open += c.open;
+		gap += c.gap;
+	}
+	if ((4 * open < 3 * (int)cells.size()) || (4 * gap < 3 * (int)cells.size())) return -1;
+	std::sort(kinds.begin(), kinds.end());
+	if (std::unique(kinds.begin(), kinds.end()) - kinds.begin() < STXT_PIECES_KINDS) return -1;
+	// the ink left: runs of inked columns no piece covers
+	int places = 0, left = 0;
+	for (int x = 0; x < STXT_W; ) {
+		bool ink = false;
+		for (int r = 0; r < 8; r++) ink |= (s.dot[y + r][x] != 0);
+		if (!ink || covered[x]) {
+			x++;
+			continue;
+		}
+		int e = x;
+		bool more = true;
+		while (more && (e < STXT_W) && !covered[e]) {
+			more = false;
+			for (int r = 0; r < 8; r++) more |= (s.dot[y + r][e] != 0);
+			if (more) e++;
+		}
+		if (e - x > (STXT_UNKNOWN + 1) * p) return -1;
+		places++;
+		left += e - x;
+		x = e;
+	}
+	if (2 * left > (int)cells.size() * p) return -1;
+	return places;
+}
+
+// A line of the cell running on past the band, up or down, two lines each side (a frame's side, a table's rule):
+// box drawing, left as the machine draws it so that it meets the rows above and below. A letter touching the next
+// row's (a font with no blank line between rows) does not run on so. The cell's ink (the paper, read inverted: a
+// dark stripe in a dithered logo) is met past the band by its colour, as the paper of an 8x8 cell there may differ;
+// and as a line, with another colour beside it - a bar of the letter's colour under it (a status line) is no line.
+bool line_at(const uint32_t* in, int y, int i, uint32_t col) {
+	const uint32_t* r = in + y * STXT_W;
+	return (r[i] == col) && (((i > 0) && (r[i - 1] != col)) || ((i + 1 < STXT_W) && (r[i + 1] != col)));
+}
+
+bool runs_on(const Screen& s, const uint32_t* in, int y, const Cell& c, int p) {
+	for (int i = c.x; i < c.x + p; i++) {
+		const uint8_t f = ((i - c.x < c.split) ? c.flipL : c.flipR) ? 1 : 0;
+		const uint32_t ct = in[y * STXT_W + i];
+		const uint32_t cb = in[(y + 7) * STXT_W + i];
+		if ((y >= 2) && (s.dot[y][i] ^ f) && (s.dot[y + 1][i] ^ f) && line_at(in, y - 1, i, ct) && line_at(in, y - 2, i, ct))
+			return true;
+		if ((y + 9 < STXT_H) && (s.dot[y + 6][i] ^ f) && (s.dot[y + 7][i] ^ f) && line_at(in, y + 8, i, cb) && line_at(in, y + 9, i, cb))
+			return true;
+	}
+	return false;
 }
 
 // the pair rules, as the lab's batchshow.redraw runs them
@@ -243,6 +451,9 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 			c.flipL = c.flipR = false;
 			c.glyph = r.after;
 			c.script = 0;
+			c.same = false;
+			c.open = true;
+			c.gap = true;
 			size_t j = 0;
 			while ((j < at.size()) && (at[j].first != x - p)) j++;
 			if (j < at.size()) {
@@ -310,6 +521,20 @@ void choose(const stxtFont& f, std::vector<Cell>& cells, const int* screen) {
 			if (g) memcpy(cells[k].rows, g->rows, sizeof(cells[k].rows));
 		}
 	}
+}
+
+// a band cutting a row of text: more than a quarter of its cells with ink running on past its top or bottom line
+bool band_cut(const Screen& s, int y, const std::vector<Cell>& cells, int p) {
+	int cut = 0;
+	for (const Cell& c : cells) {
+		for (int i = c.x; i < c.x + p; i++) {
+			if (((y > 0) && s.dot[y][i] && s.dot[y - 1][i]) || ((y + 8 < STXT_H) && s.dot[y + 7][i] && s.dot[y + 8][i])) {
+				cut++;
+				break;
+			}
+		}
+	}
+	return 4 * cut > (int)cells.size();
 }
 
 bool by_x(const Cell& a, const Cell& b) {
@@ -402,44 +627,110 @@ int xSmallText::redraw(const uint32_t* frame, uint32_t* out, int stride, int x0,
 		read_colours(s, cur.data(), cy);
 	// Every 8-line band, from any line (text printed off the 8x8 grid): the pitch and phase reading
 	// most of it, 2 cells at least (not a glyph met by chance in a picture); then the bands that do
-	// not overlap and read the most cells - a band of the grid wherever one reads at all, as cut
-	// pieces of grid text are known too and would read it off the grid as well
+	// not overlap and read the most cells - a band of the grid wherever one reads whole, as cut
+	// pieces of grid text are known too and would read it off the grid as well (a band of the grid
+	// read with cells not known within its text, or with letters running on past its edges, may be
+	// rows of text off the grid cut). A second pass reads the lines no band took, wide: a row of text
+	// beside a picture or in a frame, not cutting letters off the grid
 	const int bands = STXT_H - 7;
 	std::vector<Cell> cells;
 	std::vector<std::vector<Cell> > best(bands);
 	std::vector<const stxtFont*> bestFont(bands, (const stxtFont*)NULL);
 	std::vector<int> weight(bands, 0);
-	for (int y = 0; y < bands; y++) {
-		for (int fi = 0; fi < STXT_FONTS; fi++) {
-			const stxtFont& f = fonts[fi];
-			if (!f.pitch) continue;
-			for (int ph = 0; ph < f.pitch; ph++) {
-				if (read_row(s, f, y, ph, cells) && (cells.size() >= 2) && (cells.size() > best[y].size())) {
-					best[y].swap(cells);
-					bestFont[y] = &f;
-				}
-			}
-		}
-		if (bestFont[y]) weight[y] = (int)best[y].size() + ((y % 8) ? 0 : 100000);
-	}
+	std::vector<bool> taken(STXT_H, false);
 	std::vector<int> most(STXT_H + 8, 0);		// the most weight the bands from line y on can take
-	for (int y = STXT_H - 1; y >= 0; y--) {
-		most[y] = most[y + 1];
-		if ((y < bands) && weight[y] && (weight[y] + most[y + 8] > most[y])) most[y] = weight[y] + most[y + 8];
-	}
 	std::vector<int> chosen;
 	int screen[STXT_FONTS][2] = {};		// the voting letters of each width's rows
-	for (int y = 0; y < bands; ) {
-		if (!weight[y] || (weight[y] + most[y + 8] != most[y])) {
-			y++;
-			continue;
+	for (int pass = 0; pass < 2; pass++) {
+		const bool wide = (pass == 1);
+		for (int y = 0; y < bands; y++) {
+			weight[y] = 0;
+			bool free = true;
+			for (int r = 0; r < 8; r++) free = free && !taken[y + r];
+			if (!free) continue;
+			best[y].clear();
+			bestFont[y] = NULL;
+			bool whole = false;
+			int seen[STXT_FONTS] = {};
+			for (int fi = 0; fi < STXT_FONTS; fi++) {
+				const stxtFont& f = fonts[fi];
+				if (!f.pitch) continue;
+				for (int ph = 0; ph < f.pitch; ph++) {
+					int n = 0;
+					const int unknown = read_row(s, f, y, ph, wide, cells, &n);
+					seen[fi] += n;
+					if ((unknown >= 0) && (cells.size() >= 2) && (cells.size() > best[y].size())) {
+						best[y].swap(cells);
+						bestFont[y] = &f;
+						whole = (unknown == 0);
+					}
+				}
+			}
+			// no phase reads it: a row of the grid printed in pieces at different phases
+			const bool read = (bestFont[y] != NULL) || wide || (y % 8);
+			for (int fi = 0; !read && (fi < STXT_FONTS); fi++) {
+				const stxtFont& f = fonts[fi];
+				if (!f.pitch || (seen[fi] < STXT_PIECES_SEEN)) continue;
+				const int places = read_mixed(s, f, y, cells);
+				if ((places >= 0) && (cells.size() > best[y].size())) {
+					best[y].swap(cells);
+					bestFont[y] = &f;
+					whole = (places == 0);
+				}
+			}
+			if (!bestFont[y]) continue;
+			if (wide && (y % 8) && band_cut(s, y, best[y], bestFont[y]->pitch)) continue;
+			weight[y] = (int)best[y].size() + ((whole && !(y % 8)) ? 100000 : 0);
 		}
-		std::vector<Cell>& band = best[y];
-		pair_rules(s, *bestFont[y], y, band);
-		std::sort(band.begin(), band.end(), by_x);
-		count_votes(band.data(), band.size(), screen[bestFont[y]->pitch - 4]);
-		chosen.push_back(y);
-		y += 8;
+		for (int y = STXT_H - 1; y >= 0; y--) {
+			most[y] = most[y + 1];
+			if ((y < bands) && weight[y] && (weight[y] + most[y + 8] > most[y])) most[y] = weight[y] + most[y + 8];
+		}
+		for (int y = 0; y < bands; ) {
+			if (!weight[y] || (weight[y] + most[y + 8] != most[y])) {
+				y++;
+				continue;
+			}
+			std::vector<Cell>& band = best[y];
+			pair_rules(s, *bestFont[y], y, band);
+			std::sort(band.begin(), band.end(), by_x);
+			count_votes(band.data(), band.size(), screen[bestFont[y]->pitch - 4]);
+			chosen.push_back(y);
+			for (int r = 0; r < 8; r++) taken[y + r] = true;
+			y += 8;
+		}
+	}
+	std::sort(chosen.begin(), chosen.end());
+	// a glyph fonts read as different letters takes the reading whose fonts' own glyphs the screen shows most;
+	// none shown, it stays as drawn (and its word may choose)
+	std::vector<uint64_t> shown;
+	for (int y : chosen)
+		for (const Cell& c : best[y]) shown.push_back(c.glyph);
+	std::sort(shown.begin(), shown.end());
+	shown.erase(std::unique(shown.begin(), shown.end()), shown.end());
+	for (int y : chosen) {
+		const stxtFont& f = *bestFont[y];
+		if (f.shared.empty()) continue;
+		for (Cell& c : best[y]) {
+			stxtShared probe;
+			probe.key = c.glyph;
+			std::vector<stxtShared>::const_iterator it = std::lower_bound(f.shared.begin(), f.shared.end(), probe,
+				[](const stxtShared& a, const stxtShared& b) { return a.key < b.key; });
+			if ((it == f.shared.end()) || (it->key != c.glyph)) continue;
+			const stxtReading* pick = NULL;
+			size_t most = 0;
+			for (const stxtReading& rd : it->readings) {
+				size_t n = 0;
+				for (uint64_t w : rd.witness) n += std::binary_search(shown.begin(), shown.end(), w) ? 1 : 0;
+				if (n > most) {
+					most = n;
+					pick = &rd;
+				}
+			}
+			if (!pick) continue;
+			memcpy(c.rows, pick->rows, sizeof(c.rows));
+			c.script = 0;
+		}
 	}
 	const int rows = (int)chosen.size();
 	for (int y : chosen) {
@@ -447,6 +738,7 @@ int xSmallText::redraw(const uint32_t* frame, uint32_t* out, int stride, int x0,
 		choose(*bestFont[y], band, screen[bestFont[y]->pitch - 4]);
 		const int p = bestFont[y]->pitch;
 		for (const Cell& c : band) {
+			if (runs_on(s, cur.data(), y, c, p)) continue;
 			const int ca = c.x / 8;
 			const int cb = (c.x + p - 1) / 8;
 			// which of the (up to) two 8x8 cells across hold dots of the glyph itself, per 8x8 row
