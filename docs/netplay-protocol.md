@@ -20,11 +20,11 @@ that need a token send it as `Authorization: Bearer <token>`.
 | `GET /v1` | anyone | | `{server: "xpeccy-netplay", protocol: 1, poll, relay}` |
 | `GET /v1/sessions` | anyone | | `{sessions: [{id, name, host, machine, app, players, maxPlayers, password}]}` - open sessions only, newest first, at most 200 |
 | `POST /v1/sessions` | host | `{name, host, machine, app, players, maxPlayers, password, open}` | 201 `{id, token, ice, poll}` |
-| `PATCH /v1/sessions/<id>` | host | any of `{open, password, players, maxPlayers, name}` | `{}` |
+| `PATCH /v1/sessions/<id>` | host | any of `{open, password, players, maxPlayers, name, knock}` | `{}` |
 | `DELETE /v1/sessions/<id>` | host | | `{}` - the session ends, waiting guests are refused (`gone`) |
 | `GET /v1/sessions/<id>/wait?after=<seq>` | host | | `{events: [...]}` - long poll |
 | `POST /v1/sessions/<id>/answer` | host | `{join, accept: true, desc}` or `{join, accept: false, reason}` | `{}` |
-| `POST /v1/sessions/<id>/join` | guest | `{name, app}` | 201 `{join, token, ice, poll}` |
+| `POST /v1/sessions/<id>/join` | guest | `{name, app}` | 201 `{join, token, ice, poll, knock?}` |
 | `POST /v1/joins/<join>` | guest | `{desc}` | `{}` - once; only now does the host hear of the guest |
 | `GET /v1/joins/<join>` | guest | | `{state: "waiting"}`, `{state: "accepted", desc}` or `{state: "refused", reason}` - long poll |
 | `DELETE /v1/joins/<join>` | guest | | `{}` - the guest gives up |
@@ -51,8 +51,10 @@ that need a token send it as `Authorization: Bearer <token>`.
 - **`desc`** is opaque to the server, up to 8,192 characters: the ICE description the agent
   made (libjuice's SDP text) and what Xpeccy+ adds to it. The host's reaches the guest
   only after the host accepts it, so a guest learns the host's addresses only then.
+- **`knock`** is the host's half of the password check (see Security): 70 hex digits, kept
+  by the server as the host last set it and handed to every join after that.
 - **Refusal reasons:** the host's own word (up to 24 characters; Xpeccy+ sends `refused`,
-  `full`, `no relay`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
+  `full`, `no relay`, `password`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
 - **Strings** lose control characters and are cut: `name` 40, `host` and guest `name` 24,
   `machine` 32, `app` 40.
 
@@ -101,6 +103,19 @@ hellos (`[1][version 2][role][32 bytes]`); the two keys, one per direction, are 
 ends up with another secret, so its packets never open; and as a hello fixes the one password
 it can be right for, neither the server nor a guest let in learns anything to test other
 passwords against offline - each guess takes a connection of its own.
+
+**The knock** checks the password before the host is asked, so a guest with a wrong one is
+turned away (`password`) without the question. It is the same CPace through the lobby, apart
+from the link's: once the server gives the host its session id (the password key's salt), the
+host makes a secret it keeps for that id and sets its hello, hex, as the session's `knock`. A
+guest makes its own hello for the hello it got with its join, and its description starts with
+the line `knock <its hello, hex> <packet, hex>\n`: a sealed packet (as on the link, counter 1)
+of `"xpn2-knock "` and the join id, under the key the guest's direction gets. The host takes the
+line off and opens the packet; one that does not open, or holds another join's id, is a wrong
+password. The server sees both hellos and the packet - nothing to test passwords against, as on
+the link - and each knock tries one password, at the join limit's rate. No `knock` with the
+join (a server older than it), or no line in the description: the host asks as before, and a
+wrong password shows on the link.
 
 ## Sync
 

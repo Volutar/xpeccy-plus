@@ -157,6 +157,9 @@ struct npSession {
 	std::vector<std::pair<int, std::string>> others;	// guest: the host's list of the rest
 	std::shared_ptr<std::atomic<bool>> cancel;	// ends this session's lobby calls
 	bool othersKnown = false;	// guest: a PEERS came; the next ones tell who joined or left
+	npKey knockSecret = {};		// host: its half of the knocks (see knock_check)...
+	bool knockSet = false;		// ...made for this announce
+	std::string knockLine;		// guest: what its description starts with
 	unsigned noteSeq = 0;
 	std::vector<std::string> notes;
 	unsigned screenSeq = 0;
@@ -372,6 +375,62 @@ npKey password_key(const std::string& password, const std::string& sid) {
 	npKey k;
 	np_password_key(password, sid, k.data());
 	return k;
+}
+
+// The knock: a guest shows it has the session's password before its host is asked, by a
+// CPace of its own through the lobby (the link makes a fresh one later). The host puts its
+// half, made from a secret it keeps for the session, on the session; a guest gets it with
+// its join, and its description starts "knock <its half> <a packet sealed with the key they
+// share>\n", the packet the join id. Only the same password opens it; the lobby, seeing both
+// halves, has nothing to try passwords against, and a knock tries one password.
+static const char* NP_KNOCK_TEXT = "xpn2-knock ";
+
+static std::string to_hex(const uint8_t* data, size_t size) {
+	return QByteArray((const char*)data, (int)size).toHex().toStdString();
+}
+
+// host: its half, hex
+std::string knock_hello(const npKey& psk, const uint8_t secret[32]) {
+	npCrypt c;
+	if (!c.start(true, psk.data(), secret)) return std::string();
+	uint8_t h[NP_HELLO_SIZE];
+	c.hello(h);
+	return to_hex(h, sizeof(h));
+}
+
+// guest: the line its description starts with; empty when the host's half is not one
+std::string knock_line(const npKey& psk, const std::string& hostHello, const std::string& join) {
+	const QByteArray h = QByteArray::fromHex(QByteArray::fromStdString(hostHello));
+	npCrypt c;
+	if (!c.start(false, psk.data()) || !c.agree((const uint8_t*)h.constData(), (size_t)h.size())) return std::string();
+	uint8_t mine[NP_HELLO_SIZE];
+	c.hello(mine);
+	const std::string text = NP_KNOCK_TEXT + join;
+	std::vector<uint8_t> pkt(text.size() + NP_SEAL_OVERHEAD);
+	c.seal((const uint8_t*)text.data(), text.size(), pkt.data());
+	return "knock " + to_hex(mine, sizeof(mine)) + " " + to_hex(pkt.data(), pkt.size()) + "\n";
+}
+
+// host: a description's knock taken off it. 1: the password is right, 0: wrong, -1: no
+// knock (a lobby that does not carry the host's half), or no secret to check it with
+int knock_check(std::string& desc, const npKey& psk, const uint8_t* secret, const std::string& join) {
+	if (desc.compare(0, 6, "knock ") != 0) return -1;
+	const size_t eol = desc.find('\n');
+	if (eol == std::string::npos) return 0;
+	const std::string line = desc.substr(6, eol - 6);
+	desc.erase(0, eol + 1);
+	if (!secret) return -1;
+	const size_t sp = line.find(' ');
+	if (sp == std::string::npos) return 0;
+	const QByteArray g = QByteArray::fromHex(QByteArray::fromStdString(line.substr(0, sp)));
+	const QByteArray pkt = QByteArray::fromHex(QByteArray::fromStdString(line.substr(sp + 1)));
+	if ((size_t)pkt.size() < NP_SEAL_OVERHEAD) return 0;
+	npCrypt c;
+	if (!c.start(true, psk.data(), secret) || !c.agree((const uint8_t*)g.constData(), (size_t)g.size())) return 0;
+	std::vector<uint8_t> plain(pkt.size() - NP_SEAL_OVERHEAD + 1);
+	const int n = c.open((const uint8_t*)pkt.constData(), (size_t)pkt.size(), plain.data());
+	const std::string want = NP_KNOCK_TEXT + join;
+	return ((n == (int)want.size()) && !memcmp(plain.data(), want.data(), want.size())) ? 1 : 0;
 }
 
 // "stun:host:port", "turn:host:port?transport=udp"; false for what libjuice cannot use
@@ -676,7 +735,7 @@ void desc_ready(npPeer* p, const std::string& gathered) {
 	if (s.role == NP_ROLE_HOST) {
 		send_answer(p->join, true, out, p->serial);
 	} else {
-		const QJsonObject b{{"desc", QString::fromStdString(out)}};
+		const QJsonObject b{{"desc", QString::fromStdString(s.knockLine + out)}};
 		lobby_async("POST", "/v1/joins/" + s.joinId, b, on_loop([](int code, const QJsonObject&, const std::string& why) {
 			npSession& s = M().s;
 			if (code != 200) {
@@ -907,6 +966,8 @@ void begin(int role) {
 	s.sid.clear();
 	s.token.clear();
 	s.joinId.clear();
+	s.knockSet = false;
+	s.knockLine.clear();
 	s.unlisted = false;
 	s.ice = npIce();
 	s.cancel = std::make_shared<std::atomic<bool>>(false);
@@ -953,6 +1014,10 @@ void host_announce(bool again) {
 			s.psk = key;
 			s.state = NP_LISTED;
 			s.dirty = true;
+			// the host's half of the knocks, for this id's key; a lobby that does not keep it
+			// leaves the guests knocking without one, asked about as before
+			s.knockSet = np_random(s.knockSecret.data(), s.knockSecret.size());
+			if (s.knockSet) patch(QJsonObject{{"knock", QString::fromStdString(knock_hello(key, s.knockSecret.data()))}});
 			xlog(XLG_NET, XLL_INFO, "netplay: hosting %s, STUN %s:%d, %d relay address(es)%s%s", sid.c_str(),
 				ice.stunHost.c_str(), ice.stunPort, (int)ice.turn.size(), ice.relayWhy.empty() ? "" : ": ", ice.relayWhy.c_str());
 			M().poller.post([g = s.gen, server = s.server, sid, token, cancel = s.cancel]() {
@@ -993,11 +1058,18 @@ void host_poll(unsigned gen, std::string server, std::string sid, std::string to
 					npSession& s = M().s;
 					if (type == "join") {
 						for (auto& q : s.requests) if (q.info.join == join) return;
+						// a wrong password is turned away here, the host never asked
+						std::string d = desc;
+						if (knock_check(d, s.psk, s.knockSet ? s.knockSecret.data() : nullptr, join) == 0) {
+							send_answer(join, false, "password", 0);
+							note(name + " was turned away: " NP_WHY_PASSWORD, "Player " + name + ": wrong password");
+							return;
+						}
 						npRequest q;
 						q.info.join = join;
 						q.info.name = name;
 						q.info.app = app;
-						q.desc = desc;
+						q.desc = d;
 						s.requests.push_back(q);
 						note(name + " asks to join");
 					} else if (type == "cancel") {
@@ -1056,6 +1128,7 @@ void guest_poll(unsigned gen, std::string server, std::string join, std::string 
 					if (reason == "timeout") why = "The host did not answer";
 					else if (reason == "gone") why = "The session is gone";
 					else if (reason == "full") why = "The session is full";
+					else if (reason == "password") why = NP_WHY_PASSWORD;
 					else if (reason == "no relay") why = "The host could not hide behind the relay";
 					else if (reason == "late") why = "The request ran out of time";
 					else if (reason == "busy") why = "The host has too many guests waiting";
@@ -1209,10 +1282,13 @@ void np_join(const npJoinConf& conf) {
 			const std::string token = str(r, "token");
 			const npIce ice = parse_ice(r.value("ice").toObject());
 			const npKey key = password_key(conf.password, conf.session);
-			post_for(gen, [join, token, ice, key]() {
+			// the host's half of the knock, when the lobby carries one
+			const std::string knock = knock_line(key, str(r, "knock"), join);
+			post_for(gen, [join, token, ice, key, knock]() {
 				npSession& s = M().s;
 				s.joinId = join;
 				s.token = token;
+				s.knockLine = knock;
 				s.ice = ice;
 				s.psk = key;
 				npPeer* p = make_peer(NP_HOST_ID, "Host");

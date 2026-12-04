@@ -195,6 +195,7 @@ export class Lobby extends DurableObject {
 			maxPlayers: Math.max(1, Math.min(8, Number(body.maxPlayers) | 0 || 4)),
 			password: body.password === true,
 			open: body.open !== false,
+			knock: "",		// the host's half of the password check, handed to each join
 			created: now(),
 			seen: now(),
 			seq: 0,
@@ -214,6 +215,7 @@ export class Lobby extends DurableObject {
 		if (body.players !== undefined) s.players = Math.max(1, Math.min(8, Number(body.players) | 0 || 1));
 		if (body.maxPlayers !== undefined) s.maxPlayers = Math.max(1, Math.min(8, Number(body.maxPlayers) | 0 || 1));
 		if (typeof body.name === "string" && text(body.name, 40)) s.name = text(body.name, 40);
+		if (typeof body.knock === "string" && /^[0-9a-f]{70}$/.test(body.knock)) s.knock = body.knock;
 		return reply(200, {});
 	}
 
@@ -310,7 +312,9 @@ export class Lobby extends DurableObject {
 		};
 		this.joins.set(j.id, j);
 		const ice = await this.ice(j, ip);
-		return reply(201, { join: j.id, token: j.token, ice, poll: this.num("POLL_SECONDS") });
+		const out = { join: j.id, token: j.token, ice, poll: this.num("POLL_SECONDS") };
+		if (s.knock) out.knock = s.knock;
+		return reply(201, out);
 	}
 
 	// guests the host has heard of (with a description) still waiting for its answer

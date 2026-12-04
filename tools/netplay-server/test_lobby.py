@@ -26,7 +26,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 SECRET = "test-secret"
 POLL = 2
-TURN_PER_DAY = 40
+TURN_PER_DAY = 48
 
 server = ""
 ip_counter = [0]
@@ -109,6 +109,18 @@ def test_basics():
     check(st == 400, "not JSON: 400")
     st, r = guest("nosuchid00")
     check(st == 404 and r.get("error") == "gone", "a session that does not exist is gone")
+    leave(s)
+    # the host's half of the password check goes to every join after it is set
+    s = host()
+    st, r = guest(s["id"])
+    check(st == 201 and "knock" not in r, "no knock before the host sets one")
+    call("PATCH", "/v1/sessions/" + s["id"], {"knock": "zz"}, token=s["token"])
+    st, r = guest(s["id"])
+    check(st == 201 and "knock" not in r, "a knock that is not 70 hex digits is not kept")
+    knock = "01" + "02" + "00" + "ab" * 32
+    call("PATCH", "/v1/sessions/" + s["id"], {"knock": knock}, token=s["token"])
+    st, r = guest(s["id"])
+    check(st == 201 and r.get("knock") == knock, "the knock handed to a join")
     leave(s)
 
 
