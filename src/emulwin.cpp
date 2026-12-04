@@ -71,6 +71,7 @@
 
 #include "xcore/vfilters.h"
 #include "xcore/vscalers.h"
+#include "xcore/smalltext.h"
 #include "xcore/vidrec.h"
 #include "xcore/dezog.h"
 
@@ -1571,6 +1572,37 @@ void MainWin::rzxStateChanged(int state) {
 	}
 }
 
+// View > Sharp Small Text, on a ZX screen: the shown frame goes out as a redrawn copy
+static bool stxt_on(Computer* comp) {
+	Video* vid = comp->vid;
+	if (!conf.vid.smallText || comp->flgDBG || !vid_zx_shown(vid) || (vid->vmode == VID_NEXT)) return false;
+	if ((vid->scrn.x != 256) || (vid->scrn.y != 192)) return false;
+	if (((vid->bord.x + 256) * 2 > bytesPerLine / 4) || (vid->bord.y + 192 > bufSize / bytesPerLine)) return false;
+	return stxt_shared()->loaded();
+}
+
+// gui thread only: taken under frame_shown_lock, redrawn after it (the emulation waits on the lock)
+static std::vector<uint32_t> stxtCopy;
+
+static unsigned char* stxt_take(const unsigned char* img) {
+	stxtCopy.resize(bufSize / 4);
+	memcpy(stxtCopy.data(), img, (size_t)bufSize);
+	return (unsigned char*)stxtCopy.data();
+}
+
+// the text rows redrawn
+static int stxt_apply(Computer* comp) {
+	Video* vid = comp->vid;
+	return stxt_shared()->redraw(stxtCopy.data(), stxtCopy.data(), bytesPerLine / 4, vid->bord.x * 2, vid->bord.y);
+}
+
+// the next picture uploaded shows it: the frame timer uploads one while paused too
+void MainWin::smallTextSet(bool on) {
+	conf.vid.smallText = on;
+	syncActions();
+	saveConfig();
+}
+
 // Hand the shown part of the raster to the texture. The rest of the buffer is
 // skipped by the unpack settings, so the frame stays whole in memory and can be
 // read out again with new bounds - that is what makes a border change take
@@ -1586,15 +1618,24 @@ void MainWin::uploadFrame() {
 	glPixelStorei(GL_UNPACK_SKIP_PIXELS, vid->lcut.x * 2);
 	glPixelStorei(GL_UNPACK_SKIP_ROWS, vid->lcut.y);
 	const unsigned char* img = frame_shown_lock();
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, vid->vsze.x * 2, vid->vsze.y, 0,
-		GL_RGBA, GL_UNSIGNED_BYTE, comp->flgDBG ? scrimg : img);
+	const bool text = stxt_on(comp);
+	if (text) img = stxt_take(img);
+	else if (comp->flgDBG) img = scrimg;
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
 	slot.size = QSize(vid->vsze.x * 2, vid->vsze.y);
 	frame_shown_nums(&slot.nums);
 	ringSeq[curtex] = ringCount;
-	frame_shown_unlock();
+	if (text) {
+		frame_shown_unlock();
+		stxtRows = stxt_apply(comp);
+	} else {
+		stxtRows = 0;
+	}
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, vid->vsze.x * 2, vid->vsze.y, 0,
+		GL_RGBA, GL_UNSIGNED_BYTE, img);
+	if (!text) frame_shown_unlock();
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 	glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
 	glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
@@ -1775,9 +1816,17 @@ void MainWin::paintPlain(QPainter& pnt) {
 	Video* vid = comp->vid;
 	// cut out under the lock and scaled after it: the emulation waits on it
 	const unsigned char* shown = frame_shown_lock();
+	const bool text = stxt_on(comp);
+	if (text) {
+		shown = stxt_take(shown);
+		frame_shown_unlock();
+		stxtRows = stxt_apply(comp);
+	} else {
+		stxtRows = 0;
+	}
 	QImage img = QImage(comp->flgDBG ? scrimg : shown, vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888)
 		.copy(vid->lcut.x * 2, vid->lcut.y, vid->vsze.x * 2, vid->vsze.y);
-	frame_shown_unlock();
+	if (!text) frame_shown_unlock();
 	pnt.drawImage(pic, img);
 	pnt.restore();
 }
@@ -2924,9 +2973,17 @@ static QImage shot_picture(Computer* comp) {
 	vCoord sze = conf.scrShot.noBorder ? vid->scrn : vid_crop_size(vid, vid->brdmode);
 	int x = vid->bord.x - (sze.x - vid->scrn.x) / 2;
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
-	QImage img(frame_shown_lock(), vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888);
+	// small text redrawn as the window shows it: its half-dots make a hi-res shot
+	const unsigned char* shown = frame_shown_lock();
+	const bool text = stxt_on(comp);
+	if (text) {
+		shown = stxt_take(shown);
+		frame_shown_unlock();
+		stxt_apply(comp);
+	}
+	QImage img(shown, vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
-	frame_shown_unlock();
+	if (!text) frame_shown_unlock();
 	if (img.isNull()) return img;
 	img = img.convertToFormat(QImage::Format_RGB32);	// no alpha for a viewer to find
 	int n = qMax(1, conf.scrShot.scale);
@@ -3839,6 +3896,8 @@ void MainWin::initMenuBar() {
 	ratioAct->setIconVisibleInMenu(false);	// a setting: its tick, which an icon would take the place of
 	intAct = cutAction(viewMenu, "Integer Scale", XCUT_INTSCALE);
 	intAct->setCheckable(true);
+	stxtAct = cutAction(viewMenu, "Sharp Small Text", XCUT_SMALLTEXT);
+	stxtAct->setCheckable(true);
 	viewMenu->addSeparator();
 	viewMenu->addMenu(shdMenu);
 	viewMenu->addMenu(palMenu);

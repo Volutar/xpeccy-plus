@@ -1,0 +1,48 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+#include <vector>
+
+// View > Sharp Small Text: a row of 4 or 6 dot text whose glyphs are all known is redrawn on the half-dot grid
+
+typedef struct {
+	uint64_t key;			// FNV-1a 64 of the cell's 8 bytes, dots from bit 7, the gap column first
+	uint16_t rows[8];		// the twin: 2 * pitch half-dots a row from bit 15 down
+} stxtGlyph;
+
+// a letter drawn over two cells: the cell after `after`, with `mask` in its column 0, redraws `after`
+typedef struct {
+	uint64_t after;
+	uint8_t mask;			// column 0, bit 7 = line 0
+	uint8_t keep;			// the cell itself stays as it is
+	uint16_t rows[8];		// what the cell before becomes
+	std::vector<uint64_t> except;
+	std::vector<stxtGlyph> repl;	// what the cell becomes, by its key; sorted
+} stxtRule;
+
+typedef struct {
+	int pitch;			// 0: not loaded
+	std::vector<stxtGlyph> glyphs;	// sorted by key
+	std::vector<stxtRule> rules;
+} stxtFont;
+
+class xSmallText {
+	public:
+		xSmallText();
+		bool load(const unsigned char* data, size_t size);	// one res/smalltext/twinsN.bin
+		bool loaded() const;
+		// the 256x192 screen at x0,y0 of frame (RGBA words, 2 pixels a dot) redrawn into out, which
+		// holds a copy of frame (or is frame); the rows redrawn, 0 for a hi-res screen
+		int redraw(const uint32_t* frame, uint32_t* out, int stride, int x0, int y0);
+	private:
+		stxtFont fonts[2];		// 4 and 6 dots
+		std::vector<uint32_t> cur;	// the screen read, a colour a dot
+		std::vector<uint32_t> lastIn;	// the screen last redrawn, and what went out
+		std::vector<uint32_t> lastOut;
+		int lastRows;
+		std::vector<uint64_t> work;	// smalltext.cpp's Screen
+};
+
+// the program's own, from the resources (gui thread)
+xSmallText* stxt_shared();
