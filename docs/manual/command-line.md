@@ -235,7 +235,7 @@ The exit code tells a script how the run ended:
 | `1` | something on the command line was not understood; nothing was run |
 | `2` | a breakpoint stopped the run |
 
-```{index} --bench-skip, --bench-steps, --bench-full, --bench-keys, --bench-hash, --bench-shot, --bench-save, --bench-state, --bench-nodraw, --bench-heat, --bench-prof
+```{index} --bench-skip, --bench-steps, --bench-full, --bench-keys, --bench-hash, --bench-shot, --bench-save, --bench-state, --bench-nodraw, --bench-heat, --bench-prof, --bench-frames
 ```
 
 More options for such a run:
@@ -251,7 +251,9 @@ More options for such a run:
 - `--bench-state FILE` - save the raw state of the machine at the end;
 - `--bench-nodraw` - draw no picture, to measure the rest without it;
 - `--bench-heat` - collect the memory heat map, and include it in the `--bench-hash` sum;
-- `--bench-prof FILE` - Windows only: write to FILE where the emulation spends its time.
+- `--bench-prof FILE` - Windows only: write to FILE where the emulation spends its time;
+- `--bench-frames FILE` - write to FILE how long each frame took, in nanoseconds, a line a
+  frame, and print the slowest one.
 
 The value of `--bench-keys` is a list separated by commas. Each item is `FRAME:KEYS` or
 `FRAME:KEYS/N`: the keys are pressed on that frame of the run and held for N frames, or 4
@@ -318,3 +320,8 @@ These options act for this start only. The settings in **Options** stay as they 
   open a console of its own if there is none. That console waits for a key before it
   closes. The log goes there at `debug` level unless `--log-level` says otherwise. Output
   sent to a file stays in the file.
+
+If the picture stutters, the log tells why. A line `video: N frames late, worst M ms`
+says a picture came M ms after the one before. In brackets after it, `machine` is the
+longest the emulation worked on one frame, and `window` the longest a finished frame
+waited to be shown. When both are small, the computer was busy with something else.
