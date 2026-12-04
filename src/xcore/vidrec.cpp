@@ -53,6 +53,8 @@ struct vrJob {
 	int copies;		// frames of video it stands for
 	double smp;		// samples of sound those frames last
 	std::vector<sndPair> snd;
+	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
+	int textY = -1;
 };
 
 class vrWriter : public QThread {
@@ -871,7 +873,8 @@ void vrec_sample(sndPair lev) {
 }
 
 // the shown part of the raster, centred on the canvas: fullscreen can widen it
-static void grab_picture(Video* vid, QByteArray& out) {
+static void grab_picture(Video* vid, vrJob* job) {
+	QByteArray& out = job->pic;
 	out.resize(vrW * vrH * 4);
 	int sw = vid->vsze.x * 2;
 	int sh = vid->vsze.y;
@@ -887,15 +890,15 @@ static void grab_picture(Video* vid, QByteArray& out) {
 		src += bytesPerLine;
 		dst += vrW * 4;
 	}
-	// View > Crisp Text as the window shows it, by a reader of this thread's own
+	// View > Crisp Text as the window shows it, redrawn by the writer (not on the emulation's time): where
+	// the whole screen was copied, not over the canvas' black past a crop that cuts into it
 	if (conf.vid.smallText && vid_zx_shown(vid) && (vid->scrn.x == 256) && (vid->scrn.y == 192)) {
-		static xSmallText* st = NULL;
-		if (!st) st = stxt_new();
 		const int x0 = (vid->bord.x - vid->lcut.x) * 2 - sx + dx;
 		const int y0 = (vid->bord.y - vid->lcut.y) - (sh - ch) / 2 + (vrH - ch) / 2;
-		if ((x0 >= 0) && (y0 >= 0) && (x0 + 512 <= vrW) && (y0 + 192 <= vrH)) {
-			uint32_t* pic = (uint32_t*)out.data();
-			st->redraw(pic, pic, vrW, x0, y0);
+		const int top = (vrH - ch) / 2;
+		if ((x0 >= dx) && (y0 >= top) && (x0 + 512 <= dx + cw) && (y0 + 192 <= top + ch)) {
+			job->textX = x0;
+			job->textY = y0;
 		}
 	}
 }
@@ -956,7 +959,7 @@ void vrec_frame(Computer* comp) {
 	job->snd.swap(emSnd);
 	emSnd.reserve(job->snd.size());		// the next frame takes about as many
 	if (vrSrc == VREC_SRC_PICTURE)
-		grab_picture(vid, job->pic);
+		grab_picture(vid, job);
 	vr_push(job);
 }
 
@@ -1062,7 +1065,13 @@ void vrWriter::run() {
 				fwrite(abuf.data(), 2, abuf.size(), wav);
 				wavBytes += abuf.size() * 2;
 			}
-			// the picture, as many times as it lasts
+			// the picture, as many times as it lasts; Crisp Text by a reader of this thread's own
+			if (job->textX >= 0) {
+				static xSmallText* st = NULL;
+				if (!st) st = stxt_new();
+				uint32_t* px = (uint32_t*)job->pic.data();
+				st->redraw(px, px, vrW, job->textX, job->textY);
+			}
 			if (screenPic.isEmpty()) screenPic = screen_frame(QImage());
 			const QByteArray& pic = job->pic.isEmpty() ? screenPic : job->pic;
 			for (int i = 0; ok && (i < job->copies); i++) {

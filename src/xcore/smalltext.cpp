@@ -365,7 +365,7 @@ int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cel
 	if (!phases) return -1;
 	// the phase changes at a space (two blank columns), at ink no piece reads (a box, a wide letter left
 	// as drawn) or at a wide letter read whole (its gap column inked: the text after it a dot on - Spectrofon's
-	// м, ы), not between two letters read (a wide letter cut into cells of another phase)
+	// Cyrillic em, yery), not between two letters read (a wide letter cut into cells of another phase)
 	std::sort(pick.begin(), pick.end(), [](const Run* a, const Run* b) { return a->from < b->from; });
 	for (size_t i = 1; i < pick.size(); i++) {
 		if (pick[i]->ph == pick[i - 1]->ph) continue;
@@ -398,7 +398,7 @@ int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cel
 	if ((4 * open < 3 * (int)cells.size()) || (4 * gap < 3 * (int)cells.size())) return -1;
 	std::sort(kinds.begin(), kinds.end());
 	if (std::unique(kinds.begin(), kinds.end()) - kinds.begin() < STXT_PIECES_KINDS) return -1;
-	// between two pieces, words too short for a piece ("E - в" before a wide letter's piece): each run of
+	// between two pieces, words too short for a piece ("E - v", Cyrillic ve, before a wide letter's piece): each run of
 	// ink there (spaces of two blank columns apart) read when one phase knows every inked cell of it
 	std::vector<Cell> phaseCells[8];
 	int phaseUnknown[8][STXT_W / 4];
@@ -494,7 +494,7 @@ int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cel
 	}
 	std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.x < b.x; });
 	// a letter cut at its last column - a cell with its gap column blank whose ink runs on into the column after
-	// it (a proportional font's wide letter: Spectrofon's ю, ф) - is read a column on, where one cell holds it;
+	// it (a proportional font's wide letter: Spectrofon's Cyrillic yu, ef) - is read a column on, where one cell holds it;
 	// a cell after it holding that column alone (a bare stroke) goes. Only a letter drawn for that font (the
 	// library marks it wide): another font's glyph met there draws it worse than the cut cells do
 	for (size_t i = 0; i < cells.size(); i++) {
@@ -586,6 +586,15 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 			uint8_t prev[8];
 			cell_key(s, y, x - p, p, prev);
 			if (stxt_hash(prev) != r.after) continue;
+			// the cell before, if read: the one at x - p; one of another phase over it (a row read in pieces)
+			// leaves the pair as read
+			size_t j = at.size();
+			bool clash = false;
+			for (size_t k = 0; k < at.size(); k++) {
+				if (at[k].first == x - p) j = k;
+				else if ((at[k].first > x - 2 * p) && (at[k].first < x)) clash = true;
+			}
+			if (clash) continue;
 			if (!r.keep) {
 				const stxtGlyph* g = find_glyph(r.repl, cells[i].hash);
 				if (!g) continue;		// a cell found inverted: not the rule's
@@ -606,12 +615,11 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 			c.open = true;
 			c.gap = true;
 			c.wide = false;
-			size_t j = 0;
-			while ((j < at.size()) && (at[j].first != x - p)) j++;
 			if (j < at.size()) {
 				cells[at[j].second] = c;
 			} else {
 				cells.push_back(c);
+				at.push_back(std::make_pair(c.x, cells.size() - 1));
 			}
 		}
 	}

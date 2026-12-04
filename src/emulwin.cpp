@@ -1572,12 +1572,21 @@ void MainWin::rzxStateChanged(int state) {
 	}
 }
 
+// The screen's place in the raster, taken under frame_shown_lock with the frame (the emulation thread may
+// move the border once it is let go)
+struct StxtAt {
+	int x0;
+	int y0;
+};
+
 // View > Crisp Text, on a ZX screen: the shown frame goes out as a redrawn copy
-static bool stxt_on(Computer* comp) {
+static bool stxt_on(Computer* comp, StxtAt* at) {
 	Video* vid = comp->vid;
 	if (!conf.vid.smallText || comp->flgDBG || !vid_zx_shown(vid)) return false;
 	if ((vid->scrn.x != 256) || (vid->scrn.y != 192)) return false;
 	if (((vid->bord.x + 256) * 2 > bytesPerLine / 4) || (vid->bord.y + 192 > bufSize / bytesPerLine)) return false;
+	at->x0 = vid->bord.x * 2;
+	at->y0 = vid->bord.y;
 	return stxt_shared()->loaded();
 }
 
@@ -1591,13 +1600,13 @@ static unsigned char* stxt_take(const unsigned char* img) {
 }
 
 // the text rows redrawn
-static int stxt_apply(Computer* comp) {
-	Video* vid = comp->vid;
-	return stxt_shared()->redraw(stxtCopy.data(), stxtCopy.data(), bytesPerLine / 4, vid->bord.x * 2, vid->bord.y);
+static int stxt_apply(const StxtAt& at) {
+	return stxt_shared()->redraw(stxtCopy.data(), stxtCopy.data(), bytesPerLine / 4, at.x0, at.y0);
 }
 
 // the next picture uploaded shows it: the frame timer uploads one while paused too
 void MainWin::smallTextSet(bool on) {
+	if (on) stxt_shared();		// the library read here, not under the frame lock the emulation waits on
 	conf.vid.smallText = on;
 	syncActions();
 	saveConfig();
@@ -1618,7 +1627,8 @@ void MainWin::uploadFrame() {
 	glPixelStorei(GL_UNPACK_SKIP_PIXELS, vid->lcut.x * 2);
 	glPixelStorei(GL_UNPACK_SKIP_ROWS, vid->lcut.y);
 	const unsigned char* img = frame_shown_lock();
-	const bool text = stxt_on(comp);
+	StxtAt at;
+	const bool text = stxt_on(comp, &at);
 	if (text) img = stxt_take(img);
 	else if (comp->flgDBG) img = scrimg;
 	// every caller has bound the ring's current texture: what it holds now
@@ -1629,7 +1639,7 @@ void MainWin::uploadFrame() {
 	ringSeq[curtex] = ringCount;
 	if (text) {
 		frame_shown_unlock();
-		stxtRows = stxt_apply(comp);
+		stxtRows = stxt_apply(at);
 	} else {
 		stxtRows = 0;
 	}
@@ -1816,11 +1826,12 @@ void MainWin::paintPlain(QPainter& pnt) {
 	Video* vid = comp->vid;
 	// cut out under the lock and scaled after it: the emulation waits on it
 	const unsigned char* shown = frame_shown_lock();
-	const bool text = stxt_on(comp);
+	StxtAt at;
+	const bool text = stxt_on(comp, &at);
 	if (text) {
 		shown = stxt_take(shown);
 		frame_shown_unlock();
-		stxtRows = stxt_apply(comp);
+		stxtRows = stxt_apply(at);
 	} else {
 		stxtRows = 0;
 	}
@@ -2975,11 +2986,12 @@ static QImage shot_picture(Computer* comp) {
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
 	// small text redrawn as the window shows it: its half-dots make a hi-res shot
 	const unsigned char* shown = frame_shown_lock();
-	const bool text = stxt_on(comp);
+	StxtAt at;
+	const bool text = stxt_on(comp, &at);
 	if (text) {
 		shown = stxt_take(shown);
 		frame_shown_unlock();
-		stxt_apply(comp);
+		stxt_apply(at);
 	}
 	QImage img(shown, vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
