@@ -1102,6 +1102,31 @@ static unsigned sum_flp_light(void) {
 	return mask;
 }
 
+// changed of a drive's first word, a tape's second: the medium unsaved since it was read,
+// a fact about the host's file (a guest without the file has its copy from the snapshot
+// as unsaved), never read by the machine
+static unsigned sum_flp_file(void) {
+	static unsigned mask = 0;
+	if (!mask) {
+		Floppy f;
+		memset(&f, 0, sizeof(f));
+		f.changed = 1;
+		memcpy(&mask, (const unsigned char*)&f, 4);
+	}
+	return mask;
+}
+
+static unsigned sum_tape_file(void) {
+	static unsigned mask = 0;
+	if (!mask) {
+		Tape t;
+		memset(&t, 0, sizeof(t));
+		t.changed = 1;
+		memcpy(&mask, (const unsigned char*)&t + offsetof(Tape, speed) + 4, 4);
+	}
+	return mask;
+}
+
 // Fields of the records a netplay checksum leaves out, each with why: with a mask, only
 // those bits of the field's first word; else len bytes from off
 static const struct {
@@ -1120,6 +1145,11 @@ static const struct {
 	{XR_FLP + (1u << 24), "bits2", sum_flp_light, 0, 0},
 	{XR_FLP + (2u << 24), "bits2", sum_flp_light, 0, 0},
 	{XR_FLP + (3u << 24), "bits2", sum_flp_light, 0, 0},
+	{XR_FLP + (0u << 24), "bits", sum_flp_file, 0, 0},
+	{XR_FLP + (1u << 24), "bits", sum_flp_file, 0, 0},
+	{XR_FLP + (2u << 24), "bits", sum_flp_file, 0, 0},
+	{XR_FLP + (3u << 24), "bits", sum_flp_file, 0, 0},
+	{XR_TAPE, "bits2", sum_tape_file, 0, 0},
 	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
 	{0, NULL, NULL, 0, 0}
