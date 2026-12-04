@@ -516,6 +516,8 @@ void vid_set_border(Video*, int);
 void vid_upd_crop(Video*);
 void vid_widen_crop(Video*, int, int);
 vCoord vid_crop_size(Video*, int);
+// bytes of the whole raster in the frame buffer
+static inline int vid_raster_bytes(const Video* vid) {return vid->full.x * 8 * vid->full.y * (vid->linedbl ? 2 : 1);}
 vCoord vid_widen_size(Video*, int, int, int);
 void vid_upd_layout(Video*);
 void vid_upd_timings(Video*, double);

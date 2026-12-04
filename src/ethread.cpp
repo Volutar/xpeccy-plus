@@ -96,8 +96,9 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 
 void frame_publish() {
 	QMutexLocker lock(&shownGuard);
-	shownImg.resize(bufSize);
-	memcpy(shownImg.data(), bufimg, bufSize);
+	const int size = std::max(bufSize, vid_raster_bytes(conf.zx->vid));	// bufSize: the window's, maybe the last machine's
+	shownImg.resize(size);
+	memcpy(shownImg.data(), bufimg, size);
 	shownSwaps = bufSwaps;
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
@@ -199,11 +200,16 @@ static int frame_hand_over() {
 	return !frameOwed.exchange(1);
 }
 
+// the copy must have the raster's shape and hold all of it
+static bool frame_copy_fits() {
+	const Video* vid = conf.zx->vid;
+	return (shownNums.fullX == vid->full.x) && (shownNums.fullY == vid->full.y) && ((int)shownImg.size() >= vid_raster_bytes(vid));
+}
+
 // A paused machine is only drawn by the gui thread itself, so bufimg is safe then.
 const unsigned char* frame_shown_lock() {
 	shownGuard.lock();
-	// a copy from a machine with a smaller raster is not read past its end
-	if (conf.emu.pause || ((int)shownImg.size() < bufSize)) return bufimg;
+	if (conf.emu.pause || !frame_copy_fits()) return bufimg;
 	return shownImg.data();
 }
 
@@ -213,7 +219,7 @@ void frame_shown_unlock() {
 
 // the numbers of the picture frame_shown_lock() gave
 void frame_shown_nums(xFrameNums* n) {
-	if (conf.emu.pause || ((int)shownImg.size() < bufSize)) frame_nums(conf.zx, n);
+	if (conf.emu.pause || !frame_copy_fits()) frame_nums(conf.zx, n);
 	else *n = shownNums;
 }
 

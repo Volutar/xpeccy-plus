@@ -269,6 +269,7 @@ static const struct {
 	{"geometry", "video"}, {"contPattern", "video"}, {"earlyTiming", "video"},
 	{"4t-border", "video"}, {"ULAplus", "video"}, {"DDpal", "video"},
 	{"snow", "video"}, {"snow.crash", "video"}, {"floatbus", "video"}, {"border.min", "video"},
+	{"border.any", "video"},
 	{"bright", "video"}, {"cell.edges", "video"},
 	{"psg.count", "sound"}, {"psg.type", "sound"}, {"psg.frq", "sound"},
 	{"psg.stereo", "sound"}, {"gs", "sound"},
@@ -413,6 +414,7 @@ static void mac_defaults(xMachine& mac) {
 	mac.edges = 0;
 	mac.floatbus = FBUS_NONE;
 	mac.brdmin = VID_BRD_NONE;
+	mac.brdany = 0;
 	mac.ramCold.clear();
 	mac.ramNoise = 0;
 	mac.psgCount = 1;
@@ -494,6 +496,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "cell.edges") mac.edges = arg.b;
 			else if (nam == "floatbus") mac.floatbus = mac_word(fbusTab, val, FBUS_NONE, id);
 			else if (nam == "border.min") mac.brdmin = brd_mode_id(val.c_str());
+			else if (nam == "border.any") mac.brdany = arg.b;
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
 		} else if (ln.sect == "sound") {
@@ -1493,6 +1496,19 @@ void xm_snow_keep(Computer* comp) {
 		comp_set_snow(comp, snowUser && !snowHeld);
 }
 
+// The least border the machine's own screen modes fill, and whether it holds: with
+// smaller sizes allowed (View > Border) any can be picked, the user's own choice to cut them.
+static int brdMinOwn = VID_BRD_NONE;
+static int brdAnyUser = 0;
+
+void xm_border_any_set(Computer* comp, int on) {
+	brdAnyUser = on ? 1 : 0;
+	comp->vid->brdmin = brdAnyUser ? VID_BRD_NONE : brdMinOwn;
+}
+
+int xm_border_any() {return brdAnyUser;}
+int xm_border_min() {return brdMinOwn;}
+
 static void mac_from_def(const xMachine* mac) {
 	Computer* comp = conf.zx;
 	xm_set_hardware(mac->hw);
@@ -1518,7 +1534,8 @@ static void mac_from_def(const xMachine* mac) {
 	comp->vid->ula->early = mac->early;
 	comp->vid->ula->enabled = mac->ulaplus;
 	comp->vid->brdstep = mac->brd4t ? 7 : 1;
-	comp->vid->brdmin = mac->brdmin;
+	brdMinOwn = mac->brdmin;
+	xm_border_any_set(comp, mac->brdany);
 	xm_snow_set(comp, mac->snow);
 	comp->flgSNOWX = mac->snowcrash;
 	comp->flgSHDW = (mac->shadow == MAC_SHADOW_ROBIK);
@@ -1823,8 +1840,8 @@ static bool mac_same_roms(const xRomset* rs, const xRomset* set) {
 
 // everything about the machine in use that differs from what it ships with
 
-// withSoundPicks: the user's sound picks over Global too, which are no part of what the machine is
-static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoundPicks = true) {
+// withPicks: the user's sound and view picks too, which are no part of what the machine is
+static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPicks = true) {
 	if (!mac || !conf.zx) return;
 	Computer* comp = conf.zx;
 	std::string cpu = comp->cpu->core->name;
@@ -1851,6 +1868,8 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	mac_put_yn(out, "4t-border", comp->vid->brdstep & 0x06, mac->brd4t);
 	mac_put_yn(out, "snow", snowUser, mac->snow);
 	mac_put_yn(out, "snow.crash", comp->flgSNOWX, mac->snowcrash);
+	if (withPicks && (brdMinOwn > VID_BRD_NONE))		// with no minimum there is nothing to lift
+		mac_put_yn(out, "border.any", brdAnyUser, mac->brdany);
 	if (comp->hw->id == HW_ROBIK) {		// the board's own: nothing else draws or pages by them
 		mac_put(out, "shadow", mac_word_name(shadowTab, comp->flgSHDW ? MAC_SHADOW_ROBIK : MAC_SHADOW_NONE),
 			mac_word_name(shadowTab, mac->shadow));
@@ -1873,7 +1892,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	mac_put(out, "beeper", mac_word_name(beepTab, comp->beepType), mac_word_name(beepTab, mac->beepType));
 	mac_put_yn(out, "beeper.mic", comp->beep->mic, mac->beepmic);
 	// the user's own over Global: none ships, so any is written
-	if (withSoundPicks) {
+	if (withPicks) {
 		mac_put(out, "psg.layout", mac_snd_key(stereoTab, conf.snd.own.lay), mac_snd_key(stereoTab, mac->snd.lay));
 		mac_put(out, "board.filter", mac_snd_key(beepTab, conf.snd.own.board), mac_snd_key(beepTab, mac->snd.board));
 	}
@@ -1974,7 +1993,7 @@ std::string xm_signature() {
 	const xMachine* base = xm_stock(conf.macId);
 	if (!macLive || !conf.zx || !base) return "";
 	QList<xMacLine> lines;
-	mac_put_all(lines, base, false);	// a sound pick neither ends a recording nor the rewind
+	mac_put_all(lines, base, false);	// a sound or view pick neither ends a recording nor the rewind
 	std::string res = conf.macId;
 	for (const xMacLine& ln : lines)
 		res += "\n" + ln.sect + "." + ln.name + "=" + ln.val;
