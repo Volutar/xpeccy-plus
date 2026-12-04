@@ -888,7 +888,7 @@ static void grab_picture(Video* vid, QByteArray& out) {
 		dst += vrW * 4;
 	}
 	// View > Crisp Text as the window shows it, by a reader of this thread's own
-	if (conf.vid.smallText && vid_zx_shown(vid) && (vid->vmode != VID_NEXT) && (vid->scrn.x == 256) && (vid->scrn.y == 192)) {
+	if (conf.vid.smallText && vid_zx_shown(vid) && (vid->scrn.x == 256) && (vid->scrn.y == 192)) {
 		static xSmallText* st = NULL;
 		if (!st) st = stxt_new();
 		const int x0 = (vid->bord.x - vid->lcut.x) * 2 - sx + dx;

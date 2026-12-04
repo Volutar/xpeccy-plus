@@ -1575,7 +1575,7 @@ void MainWin::rzxStateChanged(int state) {
 // View > Crisp Text, on a ZX screen: the shown frame goes out as a redrawn copy
 static bool stxt_on(Computer* comp) {
 	Video* vid = comp->vid;
-	if (!conf.vid.smallText || comp->flgDBG || !vid_zx_shown(vid) || (vid->vmode == VID_NEXT)) return false;
+	if (!conf.vid.smallText || comp->flgDBG || !vid_zx_shown(vid)) return false;
 	if ((vid->scrn.x != 256) || (vid->scrn.y != 192)) return false;
 	if (((vid->bord.x + 256) * 2 > bytesPerLine / 4) || (vid->bord.y + 192 > bufSize / bytesPerLine)) return false;
 	return stxt_shared()->loaded();
