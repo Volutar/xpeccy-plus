@@ -132,7 +132,8 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][machine id][its settings][SZX]` - the records of that frame
+  set][overclock 8][turbo step 8][machine id][its settings][SZX]` (flash and edge as they
+  work: 0 with fast loading off) - the records of that frame
   end beside it, and the SZX with its tape and disks in it. Every record before the frame is
   known from it on: nothing earlier is run again. The host's own change to the machine (a
   reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at a frame
