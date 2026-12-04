@@ -320,17 +320,16 @@ void np_frame_end(Computer* comp) {
 	np_apply(comp, &npM, npTable, rec, len);
 }
 
-// --- The bench's peer (--bench-np) ---
+// --- The session engine ---
 //
-// One process plays one side: every slot's records from one script, its own known at
-// once, the others' late by the seed's schedule. A record not in yet is guessed (the
-// last input held); the machine is kept at each frame end, and a guess found wrong
+// Every side runs the machine on every slot's records. A record not in yet is guessed
+// (the last input held); the machine is kept at each frame end, and a guess found wrong
 // sends it back there to run the frames again. A frame on a guess writes no medium
-// (x_media_spec): it waits for its records. Autostart and session events wait for every
-// record. A frame end with every record known is final: its checksum and picture go
-// into the log, which every side and the reference (nothing late) must share.
+// (x_media_spec): it waits for its records. A frame end with every record known is
+// final: its checksum and picture go into the log, which every side must share.
+// Where the records come from is the feed's: the bench's schedule, or the link.
 
-#define NPB_RING	64		// frame ends kept: more than the latest a record comes
+#define NPE_RING	64		// frame ends kept: more than the latest a record comes
 
 typedef struct {
 	int frame;			// the frame end it is of, 0: none
@@ -339,122 +338,105 @@ typedef struct {
 	unsigned long long sum;		// np_checksum
 	unsigned long long pic;		// the picture of the frame that ended there
 	int ldcReads;			// flash loading's last look at the tape port (tapetrap.cpp)
-	std::vector<unsigned char> holdRec;	// the hold as bytes (np_bench_cfg.portable)
+	std::vector<unsigned char> holdRec;	// the hold as bytes (portable)
 	std::vector<unsigned char> head;	// the next frame's first dots, drawn already
-} npbKept;
+} npeKept;
 
-enum {NPB_NONE = 0, NPB_GUESSED, NPB_KNOWN};	// how a record went in
+enum {NPE_NONE = 0, NPE_GUESSED, NPE_KNOWN};	// how a record went in
 
 typedef struct {
 	std::vector<unsigned char> rec[NP_SLOTS];
-	int arrive[NP_SLOTS];		// the tick it is known at
 	unsigned char known[NP_SLOTS];
-	unsigned char used[NP_SLOTS];	// NPB_*
-} npbFrame;
+	unsigned char used[NP_SLOTS];	// NPE_*
+} npeFrame;
 
 static struct {
+	int nslots;
+	int portable;			// a rollback puts the input back from the hold's bytes
+	void (*wait)(int f);		// the feed: until every record to frame end f is known
 	int frame;			// the frame end the machine stands at: 1 the first
-	int tick;			// the link's time: one a frame end, and on through a stall
 	int base;			// in[0] is of this frame
-	std::deque<npbFrame> in;
+	std::deque<npeFrame> in;
 	int knownTo[NP_SLOTS];		// every record of the slot to this frame is known
-	int lastArrive[NP_SLOTS];
+	int wrong;			// the first frame a wrong guess went into since the last settle
 	int logged;			// final frame ends logged up to this
-	int busyPrev;			// the autostart was busy at the last frame end
-	std::vector<int> events;	// frames a session event comes at
 	int liveSpec;			// the frame running now runs on a guess
 	unsigned wantedAt;		// x_media_wanted as it started
-	npbKept ring[NPB_RING];
+	npeKept ring[NPE_RING];
 	FILE* log;
 	unsigned long long hFrm;
 	long long rollbacks, replayed, stalls, barriers, sums, sumNs, broken, evCount;
 	int deepest;
 	int barrierAt;			// the last frame end every record was waited for at
-} npB;
+} npE;
 
-// how late slot s's record of frame f comes, as this side sees it
-static int npb_late(int s, int f) {
-	const npBenchCfg& c = np_bench_cfg;
-	if (c.lateMax <= 0) return 0;
-	unsigned long long r = x_splitmix64(((unsigned long long)c.seed << 32) ^ ((unsigned long long)c.local << 24) ^ ((unsigned long long)s << 20) ^ (unsigned)f);
-	return c.lateMin + (int)(r % (unsigned)(c.lateMax - c.lateMin + 1));
-}
-
-static npbFrame& npb_in(int f) {
-	while (f >= npB.base + (int)npB.in.size()) {
-		npB.in.push_back(npbFrame{});		// nothing known, nothing used (NPB_NONE)
+static npeFrame& npe_in(int f) {
+	while (f >= npE.base + (int)npE.in.size()) {
+		npE.in.push_back(npeFrame{});		// nothing known, nothing used (NPE_NONE)
 	}
-	return npB.in[f - npB.base];
+	return npE.in[f - npE.base];
 }
 
-static int npb_min_known() {
-	int m = npB.knownTo[0];
-	for (int s = 1; s < np_bench_cfg.nslots; s++)
-		if (npB.knownTo[s] < m) m = npB.knownTo[s];
+static int npe_min_known() {
+	int m = npE.knownTo[0];
+	for (int s = 1; s < npE.nslots; s++)
+		if (npE.knownTo[s] < m) m = npE.knownTo[s];
 	return m;
 }
 
 // The frame from frame end f on runs on known records only
-static int npb_final(int f) {
-	return f <= npb_min_known();
+static int npe_final(int f) {
+	return f <= npe_min_known();
 }
 
-// What has come in by tick now, slot by slot in order; the first frame whose record went
-// in as a guess that was wrong, or INT_MAX
-static int npb_deliver(int now) {
-	int rb = INT_MAX;
-	for (int s = 0; s < np_bench_cfg.nslots; s++) {
-		for (int f = npB.knownTo[s] + 1; f <= npB.frame; f++) {
-			npbFrame& fr = npb_in(f);
-			if (fr.arrive[s] > now) break;
-			fr.known[s] = 1;
-			npB.knownTo[s] = f;
-			if ((fr.used[s] == NPB_GUESSED) && !fr.rec[s].empty() && (f < rb)) rb = f;
-		}
+// Slot s's record of frame f is known now; they come in order. A wrong guess marks
+// where the machine has to go back to
+static void npe_known(int s, int f, const unsigned char* data, int len) {
+	if (f != npE.knownTo[s] + 1) {
+		npE.broken++;
+		return;
 	}
-	return rb;
+	npeFrame& fr = npe_in(f);
+	fr.rec[s].assign(data, data + len);
+	fr.known[s] = 1;
+	npE.knownTo[s] = f;
+	if ((fr.used[s] == NPE_GUESSED) && (len > 0) && (f < npE.wrong)) npE.wrong = f;
 }
 
-// everything made so far is in by now
-static void npb_all_in(int now) {
-	for (int s = 0; s < np_bench_cfg.nslots; s++) {
-		for (int f = npB.knownTo[s] + 1; f <= npB.frame; f++) {
-			npbFrame& fr = npb_in(f);
-			if (fr.arrive[s] > now) fr.arrive[s] = now;
-		}
-		if (npB.lastArrive[s] > now) npB.lastArrive[s] = now;
-	}
+static void npe_barrier(int f) {
+	npE.barriers++;
+	npE.barrierAt = f;
 }
 
-static void npb_apply(Computer* comp, int f) {
-	npbFrame& fr = npb_in(f);
+static void npe_apply(Computer* comp, int f) {
+	npeFrame& fr = npe_in(f);
 	const unsigned char* rec[NP_SLOTS] = {NULL};
 	int len[NP_SLOTS] = {0};
-	for (int s = 0; s < np_bench_cfg.nslots; s++) {
+	for (int s = 0; s < npE.nslots; s++) {
 		if (fr.known[s]) {
 			rec[s] = fr.rec[s].data();
 			len[s] = (int)fr.rec[s].size();
-			fr.used[s] = NPB_KNOWN;
+			fr.used[s] = NPE_KNOWN;
 		} else {
-			fr.used[s] = NPB_GUESSED;	// nothing new: the last known input held
+			fr.used[s] = NPE_GUESSED;	// nothing new: the last known input held
 		}
 	}
 	np_apply(comp, &npM, npTable, rec, len);
 }
 
-static void npb_keep(Computer* comp, int f) {
-	npbKept& k = npB.ring[f % NPB_RING];
+static void npe_keep(Computer* comp, int f) {
+	npeKept& k = npE.ring[f % NPE_RING];
 	if (!k.st) {
 		k.st = xstate_create();
 		k.hold = new npHold;
 	}
 	if (!xstate_save_as_is(k.st, comp)) {
-		npB.broken++;
+		npE.broken++;
 		k.frame = 0;
 		return;
 	}
 	np_hold_get(k.hold, comp, &npM);
-	if (np_bench_cfg.portable) {
+	if (npE.portable) {
 		static npRec r = {NULL, 0, 0};
 		npr_clear(&r);
 		npr_hold(&r, comp, &npM);
@@ -470,8 +452,8 @@ static void npb_keep(Computer* comp, int f) {
 	k.frame = f;
 	auto t0 = std::chrono::steady_clock::now();
 	k.sum = np_checksum(comp, &npM);
-	npB.sumNs += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
-	npB.sums++;
+	npE.sumNs += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+	npE.sums++;
 	Video* vid = comp->vid;
 	unsigned long long h = 0xcbf29ce484222325ULL;
 	for (int y = 0; y < vid->full.y; y++)
@@ -479,15 +461,15 @@ static void npb_keep(Computer* comp, int f) {
 	k.pic = h;
 }
 
-static int npb_load(Computer* comp, int f) {
-	npbKept& k = npB.ring[f % NPB_RING];
+static int npe_load(Computer* comp, int f) {
+	npeKept& k = npE.ring[f % NPE_RING];
 	if (k.frame != f) return 0;
 	int seed = comp->sndSeed;		// the sound devices' copy never saw the frames thrown away
 	int ok = xstate_load(k.st, comp);
 	comp->sndSeed = seed;
 	if (ok) {
 		np_hold_put(k.hold, comp, &npM);
-		if (np_bench_cfg.portable) {
+		if (npE.portable) {
 			// the input let go and off where it was, then the bytes: they alone put it back
 			// (the tape stays as put: it travels in the snapshot)
 			np_mach_clear(comp, &npM);
@@ -496,7 +478,7 @@ static int npb_load(Computer* comp, int f) {
 			comp->nmiKey = 0;
 			comp->nmiUp = 0;
 			if (!np_hold_read(comp, &npM, k.holdRec.data(), (int)k.holdRec.size())) {
-				npB.broken++;
+				npE.broken++;
 				xlog(XLG_INPUT, XLL_WARN, "netplay: the hold of frame %i does not read back", f);
 			}
 		}
@@ -511,90 +493,234 @@ static int npb_load(Computer* comp, int f) {
 // Back to frame end g and on to the frame end `to`, the records as known now; the frames
 // on known records only make their writes. 1: there; 0: a frame on a guess wanted a write
 // (*wait: the frame end it ran from), the machine past it of no use; -1: no state kept
-static int npb_replay(Computer* comp, int g, int to, int* wait) {
-	if (!npb_load(comp, g)) {
-		npB.broken++;
+static int npe_replay(Computer* comp, int g, int to, int* wait) {
+	if (!npe_load(comp, g)) {
+		npE.broken++;
 		return -1;
 	}
-	npB.rollbacks++;
-	if (to - g > npB.deepest) npB.deepest = to - g;
+	npE.rollbacks++;
+	if (to - g > npE.deepest) npE.deepest = to - g;
 	for (int f = g; f < to; f++) {
-		npb_apply(comp, f);
-		x_media_spec = !npb_final(f);
+		npe_apply(comp, f);
+		x_media_spec = !npe_final(f);
 		unsigned w = x_media_wanted;
 		np_replay_frame(comp);
 		x_media_spec = 0;
-		npB.replayed++;
+		npE.replayed++;
 		if (x_media_wanted != w) {
 			*wait = f;
 			return 0;
 		}
-		npb_keep(comp, f + 1);
+		npe_keep(comp, f + 1);
 	}
 	return 1;
 }
 
 // The frame ends that are final now, into the log and the frames hash
-static void npb_log_final() {
-	int upto = npb_min_known() + 1;
-	if (upto > npB.frame) upto = npB.frame;
-	for (int c = npB.logged + 1; c <= upto; c++) {
-		npbKept& k = npB.ring[c % NPB_RING];
-		npB.logged = c;
+static void npe_log_final() {
+	int upto = npe_min_known() + 1;
+	if (upto > npE.frame) upto = npE.frame;
+	for (int c = npE.logged + 1; c <= upto; c++) {
+		npeKept& k = npE.ring[c % NPE_RING];
+		npE.logged = c;
 		if (k.frame != c) {
-			npB.broken++;
+			npE.broken++;
 			continue;
 		}
-		if (npB.log) fprintf(npB.log, "%i %016llx %016llx\n", c, k.sum, k.pic);
-		npB.hFrm = x_mix64(npB.hFrm, (const unsigned char*)&k.pic, 8);
+		if (npE.log) fprintf(npE.log, "%i %016llx %016llx\n", c, k.sum, k.pic);
+		npE.hFrm = x_mix64(npE.hFrm, (const unsigned char*)&k.pic, 8);
 	}
-	while ((npB.base < npB.logged - NPB_RING) && !npB.in.empty()) {
-		npB.in.pop_front();
-		npB.base++;
+	while ((npE.base < npE.logged - NPE_RING) && !npE.in.empty()) {
+		npE.in.pop_front();
+		npE.base++;
 	}
 }
 
 // Back to where a wrong guess or a write on a guess sends the machine, and on to frame
-// end cur again; waits (the link's time going on) where a write has to
-static void npb_settle(Computer* comp, int rb, int wait, int cur) {
+// end cur again; waits (the feed's time going on) where a write has to
+static void npe_settle(Computer* comp, int wait, int cur) {
 	for (;;) {
 		if (wait >= 0) {
-			npB.stalls++;
-			while (npb_min_known() < wait) {
-				npB.tick++;
-				int r = npb_deliver(npB.tick);
-				if (r < rb) rb = r;
-			}
-			if (wait < rb) rb = wait;
+			npE.stalls++;
+			if (npe_min_known() < wait) npE.wait(wait);
+			if (wait < npE.wrong) npE.wrong = wait;
 			wait = -1;
 		}
+		int rb = npE.wrong;
 		if (rb > cur) return;
-		int done = npb_replay(comp, rb, cur, &wait);
-		rb = INT_MAX;
-		if (done != 0) return;
+		npE.wrong = INT_MAX;
+		if (npe_replay(comp, rb, cur, &wait) != 0) return;
+	}
+}
+
+static void npe_start(Computer* comp, int nslots, int local, const char* log, int portable, void (*wait)(int)) {
+	np_table_all(nslots);
+	npLocal = local;
+	np_in_reset();
+	for (npeKept& k : npE.ring)
+		k.frame = 0;
+	npE.nslots = nslots;
+	npE.portable = portable;
+	npE.wait = wait;
+	npE.frame = 0;
+	npE.base = 1;
+	npE.in.clear();
+	for (int s = 0; s < NP_SLOTS; s++)
+		npE.knownTo[s] = 0;
+	npE.wrong = INT_MAX;
+	npE.logged = 0;
+	npE.liveSpec = 0;
+	npE.hFrm = 0xcbf29ce484222325ULL;
+	npE.rollbacks = npE.replayed = npE.stalls = npE.barriers = npE.sums = npE.sumNs = npE.broken = npE.evCount = 0;
+	npE.barrierAt = -1;
+	npE.deepest = 0;
+	npE.log = log ? fopen(log, "w") : NULL;
+	np_host_off(comp);
+	np_mach_clear(comp, &npM);
+	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
+	npOn.store(1);
+}
+
+// A frame end: its number; *wait: the frame that has just ended ran on a guess and
+// wanted a write, it runs again (-1: none)
+static int npe_frame_begin(int* wait) {
+	int cur = ++npE.frame;
+	*wait = (npE.liveSpec && (x_media_wanted != npE.wantedAt)) ? cur - 1 : -1;
+	x_media_spec = 0;
+	npE.liveSpec = 0;
+	return cur;
+}
+
+// ...and once the feed has put in what it knows: the machine put right, kept, the
+// frame's records applied, the next frame on a guess or not
+static void npe_frame_end(Computer* comp, int cur, int wait) {
+	npe_settle(comp, wait, cur);
+	npe_keep(comp, cur);
+	npe_apply(comp, cur);
+	npE.liveSpec = !npe_final(cur);
+	x_media_spec = npE.liveSpec;
+	npE.wantedAt = x_media_wanted;
+	npe_log_final();
+}
+
+// Every record in: the machine put right at the last frame end, the rest logged
+static void npe_catch_up(Computer* comp) {
+	if (npE.frame <= 0) return;
+	int rb = npE.wrong;
+	npE.wrong = INT_MAX;
+	if (rb <= npE.frame) {
+		int wait = -1;
+		if ((rb == npE.frame) ? npe_load(comp, rb) : (npe_replay(comp, rb, npE.frame, &wait) > 0)) {
+			npe_keep(comp, npE.frame);
+			npe_apply(comp, npE.frame);
+		} else {
+			npE.broken++;
+		}
+	}
+	npe_log_final();
+}
+
+static void npe_end() {
+	x_media_spec = 0;
+	if (npE.log) fclose(npE.log);
+	npE.log = NULL;
+	npOn.store(0);
+	xhost_session_end();
+	np_in_reset();
+	for (npeKept& k : npE.ring) {
+		if (k.st) xstate_destroy(k.st);
+		delete k.hold;
+		k.st = NULL;
+		k.hold = NULL;
+		k.frame = 0;
+	}
+	npE.in.clear();
+}
+
+void np_event(int kind) {
+	if (!np_active()) return;
+	static const char* name[] = {"", "the machine replaced", "a medium changed", "the clock changed"};
+	xlog(XLG_INPUT, XLL_INFO, "netplay: session event, %s", name[(kind >= 0) && (kind <= NPV_SPEED) ? kind : 0]);
+	if (kind == NPV_STATE) xhost_session_replaced();
+	if (np_bench_cfg.nslots <= 0) return;
+	npE.evCount++;
+	if (npE.barrierAt != npE.frame) {	// it came at a frame end the bench did not wait at
+		npE.broken++;
+		xlog(XLG_INPUT, XLL_WARN, "netplay: a session event at frame %i, not a barrier", npE.frame);
+	}
+}
+
+// --- The bench's peer (--bench-np) ---
+//
+// One process plays one side: every slot's records from one script, its own known at
+// once, the others late by the seed's schedule. Autostart and session events wait for
+// every record. Every side and the reference (nothing late) must log alike.
+
+typedef struct {
+	int frame;
+	int arrive;			// the tick it is known at
+	std::vector<unsigned char> rec;
+} npbMade;
+
+static struct {
+	int tick;			// the link's time: one a frame end, and on through a stall
+	std::deque<npbMade> q[NP_SLOTS];	// made, not known yet, in order
+	int lastArrive[NP_SLOTS];
+	int busyPrev;			// the autostart was busy at the last frame end
+	std::vector<int> events;	// frames a session event comes at
+} npB;
+
+// how late slot s's record of frame f comes, as this side sees it
+static int npb_late(int s, int f) {
+	const npBenchCfg& c = np_bench_cfg;
+	if (c.lateMax <= 0) return 0;
+	unsigned long long r = x_splitmix64(((unsigned long long)c.seed << 32) ^ ((unsigned long long)c.local << 24) ^ ((unsigned long long)s << 20) ^ (unsigned)f);
+	return c.lateMin + (int)(r % (unsigned)(c.lateMax - c.lateMin + 1));
+}
+
+// what has come in by tick now, slot by slot in order
+static void npb_deliver(int now) {
+	for (int s = 0; s < np_bench_cfg.nslots; s++) {
+		std::deque<npbMade>& q = npB.q[s];
+		while (!q.empty() && (q.front().arrive <= now)) {
+			npe_known(s, q.front().frame, q.front().rec.data(), (int)q.front().rec.size());
+			q.pop_front();
+		}
+	}
+}
+
+// everything made so far is in by now
+static void npb_all_in(int now) {
+	for (int s = 0; s < np_bench_cfg.nslots; s++) {
+		for (npbMade& m : npB.q[s])
+			if (m.arrive > now) m.arrive = now;
+		if (npB.lastArrive[s] > now) npB.lastArrive[s] = now;
+	}
+}
+
+// the link's time goes on until every record to frame end f is in
+static void npb_wait(int f) {
+	while (npe_min_known() < f) {
+		npB.tick++;
+		npb_deliver(npB.tick);
 	}
 }
 
 static void npb_boundary(Computer* comp) {
 	const npBenchCfg& c = np_bench_cfg;
-	int cur = ++npB.frame;
+	int wait;
+	int cur = npe_frame_begin(&wait);
 	npB.tick++;
-	// the frame that has just ended ran on a guess and wanted a write: it runs again
-	int wait = (npB.liveSpec && (x_media_wanted != npB.wantedAt)) ? cur - 1 : -1;
-	x_media_spec = 0;
-	npB.liveSpec = 0;
 	// every slot's record of this frame end, made as its side would
 	static npRec made = {NULL, 0, 0};
 	for (int s = 0; s < c.nslots; s++) {
 		np_in_slot(s);
 		if (np_frame_source) np_frame_source(comp, s, cur);
 		np_take(s, &made);
-		npbFrame& fr = npb_in(cur);
-		fr.rec[s].assign(made.data, made.data + made.len);
 		int at = (s == c.local) ? npB.tick : cur + npb_late(s, cur);
 		if (at < npB.lastArrive[s]) at = npB.lastArrive[s];	// in order, as a stream brings them
-		fr.arrive[s] = at;
 		npB.lastArrive[s] = at;
+		npB.q[s].push_back({cur, at, std::vector<unsigned char>(made.data, made.data + made.len)});
 	}
 	np_in_slot(0);		// the host's: what autostart types between frame ends
 	// a barrier: the autostart reads the machine, a session event changes it outside the records
@@ -604,103 +730,45 @@ static void npb_boundary(Computer* comp) {
 	for (int e : npB.events)
 		if (e == cur) barrier = 1;
 	if (barrier) {
-		npB.barriers++;
-		npB.barrierAt = cur;
+		npe_barrier(cur);
 		npb_all_in(npB.tick);
 	}
-	int rb = npb_deliver(npB.tick);
-	if ((rb <= cur) || (wait >= 0)) npb_settle(comp, rb, wait, cur);
-	npb_keep(comp, cur);
-	npb_apply(comp, cur);
-	npB.liveSpec = !npb_final(cur);
-	x_media_spec = npB.liveSpec;
-	npB.wantedAt = x_media_wanted;
-	npb_log_final();
-}
-
-void np_event(int kind) {
-	if (!np_active()) return;
-	static const char* name[] = {"", "the machine replaced", "a medium changed", "the clock changed"};
-	xlog(XLG_INPUT, XLL_INFO, "netplay: session event, %s", name[(kind >= 0) && (kind <= NPV_SPEED) ? kind : 0]);
-	if (kind == NPV_STATE) xhost_session_replaced();
-	if (np_bench_cfg.nslots <= 0) return;
-	npB.evCount++;
-	if (npB.barrierAt != npB.frame) {	// it came at a frame end the bench did not wait at
-		npB.broken++;
-		xlog(XLG_INPUT, XLL_WARN, "netplay: a session event at frame %i, not a barrier", npB.frame);
-	}
+	npb_deliver(npB.tick);
+	npe_frame_end(comp, cur, wait);
 }
 
 void np_bench_start(Computer* comp, const std::vector<int>& events) {
 	npBenchCfg& c = np_bench_cfg;
-	np_table_all(c.nslots);
-	npLocal = c.local;
-	np_in_reset();
-	for (npbKept& k : npB.ring)
-		k.frame = 0;
-	npB.frame = 0;
 	npB.tick = 0;
-	npB.base = 1;
-	npB.in.clear();
 	for (int s = 0; s < NP_SLOTS; s++) {
-		npB.knownTo[s] = 0;
+		npB.q[s].clear();
 		npB.lastArrive[s] = 0;
 	}
-	npB.logged = 0;
 	npB.busyPrev = 1;	// the first frame end waits as a busy one would
 	npB.events = events;
-	npB.liveSpec = 0;
-	npB.hFrm = 0xcbf29ce484222325ULL;
-	npB.rollbacks = npB.replayed = npB.stalls = npB.barriers = npB.sums = npB.sumNs = npB.broken = npB.evCount = 0;
-	npB.barrierAt = -1;
-	npB.deepest = 0;
-	npB.log = c.log ? fopen(c.log, "w") : NULL;
-	np_host_off(comp);
-	np_mach_clear(comp, &npM);
-	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
-	npOn.store(1);
+	npe_start(comp, c.nslots, c.local, c.log, c.portable, npb_wait);
 }
 
 int np_bench_frame() {
-	return npB.frame;
+	return npE.frame;
 }
 
 // The link catches up: every record in, the machine put right, the last frame ends
 // logged. The machine stands at the last frame end as the reference's does.
 unsigned long long np_bench_finish(Computer* comp) {
 	const npBenchCfg& c = np_bench_cfg;
-	if (npB.frame > 0) {
+	if (npE.frame > 0) {
 		npb_all_in(npB.tick);
-		int rb = npb_deliver(npB.tick);
-		if (rb <= npB.frame) {
-			int wait = -1;
-			if ((rb == npB.frame) ? npb_load(comp, rb) : (npb_replay(comp, rb, npB.frame, &wait) > 0)) {
-				npb_keep(comp, npB.frame);
-				npb_apply(comp, npB.frame);
-			} else {
-				npB.broken++;
-			}
-		}
-		npb_log_final();
+		npb_deliver(npB.tick);
+		npe_catch_up(comp);
 	}
-	x_media_spec = 0;
-	if (npB.log) fclose(npB.log);
-	npB.log = NULL;
-	unsigned long long last = (npB.logged > 0) ? npB.ring[npB.logged % NPB_RING].sum : 0;
+	unsigned long long last = (npE.logged > 0) ? npE.ring[npE.logged % NPE_RING].sum : 0;
 	fprintf(stdout, "np: slot %i of %i, late %i-%i, seed %u: %i frames, %lld rollbacks (%lld frames run again, deepest %i), %lld stalls, %lld barriers, %lld events, %lld broken\n",
-		c.local, c.nslots, c.lateMin, c.lateMax, c.seed, npB.logged, npB.rollbacks, npB.replayed, npB.deepest, npB.stalls, npB.barriers, npB.evCount, npB.broken);
-	fprintf(stdout, "np: checksum %016llx, %lld sums at %.1f us each\n", last, npB.sums,
-		npB.sums ? npB.sumNs / 1000.0 / npB.sums : 0.0);
-	npOn.store(0);
-	xhost_session_end();
-	np_in_reset();
+		c.local, c.nslots, c.lateMin, c.lateMax, c.seed, npE.logged, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.barriers, npE.evCount, npE.broken);
+	fprintf(stdout, "np: checksum %016llx, %lld sums at %.1f us each\n", last, npE.sums,
+		npE.sums ? npE.sumNs / 1000.0 / npE.sums : 0.0);
+	unsigned long long h = npE.hFrm;
+	npe_end();
 	np_bench_cfg.nslots = 0;
-	for (npbKept& k : npB.ring) {
-		if (k.st) xstate_destroy(k.st);
-		delete k.hold;
-		k.st = NULL;
-		k.hold = NULL;
-		k.frame = 0;
-	}
-	return npB.hFrm;
+	return h;
 }
