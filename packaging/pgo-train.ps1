@@ -10,7 +10,8 @@
 # copy of it) as its card, boots NextZXOS and runs programs that come with it. -Extra
 # adds every .nex found under the folders given (programs of one's own, run on the same
 # card with the folder of each put onto it, so the files beside a program are where it
-# looks). The card is copied first: a run may write to it. -TsConf: every .spg and .trd
+# looks); a <name>.pgo beside one says where to train it (keys to press, frames to skip
+# and to run). The card is copied first: a run may write to it. -TsConf: every .spg and .trd
 # under the folders, on the TSConf, each in a fresh config. The runs go one after
 # another: the counts of each are added to the same files at its exit.
 
@@ -56,18 +57,30 @@ try {
 		Copy-Item -Recurse $SysNext $card
 		# NextZXOS boots for some 1200 frames before a program starts; a program starts from
 		# the System/Next named, and the build under training has none of its own
-		$next = "-m zxnext --sdcard `"$card`" --next-system `"$card`" --bench-skip 1500"
-		$cases.Add(@{ a = $next; own = $false })
+		$next = "-m zxnext --sdcard `"$card`" --next-system `"$card`""
+		$cases.Add(@{ a = "$next --bench-skip 1500"; own = $false })
 		foreach ($p in 'demos/scrollnutter/ScrollNutter.nex', 'demos/Spectron 2084/Spectron2084.nex',
 				'demos/tilemap/tm.nex', 'demos/WidescreenImageDemo/Daybreak.nex', 'games/Next/TX-1696/main.nex',
 				'games/Next/Warhawk/Warhawk.nex', 'games/Next/Nextoid/nextoid.nex', 'games/Next/AngryBloaters/Bloaters.nex') {
 			$f = Join-Path $card $p
-			if (Test-Path $f) { $cases.Add(@{ a = "$next `"$f`""; own = $false }) }
+			if (Test-Path $f) { $cases.Add(@{ a = "$next `"$f`" --bench-skip 1500"; own = $false }) }
 		}
 		foreach ($d in $Extra) {
 			if (-not (Test-Path $d)) { throw "Not found: $d" }
 			foreach ($f in (Get-ChildItem $d -Recurse -File -Include '*.nex' | ForEach-Object FullName)) {
-				$cases.Add(@{ a = "$next `"$f`""; own = $true })
+				# <name>.pgo beside a program: where to train it, "key = value" a line -
+				# skip and frames as --bench-skip and --bench, keys as --bench-keys (its
+				# frames counted from the start, the boot's 1500 included)
+				$o = @{ skip = 1500; frames = $Frames; keys = '' }
+				$side = [IO.Path]::ChangeExtension($f, '.pgo')
+				if (Test-Path $side) {
+					foreach ($l in (Get-Content $side)) {
+						if ($l -match '^\s*(skip|frames|keys)\s*=\s*(.*?)\s*$') { $o[$Matches[1]] = $Matches[2] }
+					}
+				}
+				$a = "$next `"$f`" --bench-skip $($o.skip)"
+				if ($o.keys) { $a += " --bench-keys `"$($o.keys)`"" }
+				$cases.Add(@{ a = $a; own = $true; frames = [int]$o.frames })
 			}
 		}
 	} elseif ($Extra) {
@@ -84,7 +97,8 @@ try {
 			$dir = Join-Path $work "config-$n"
 			New-Item -ItemType Directory -Force $dir | Out-Null
 		}
-		$cl = "--confdir `"$dir`" --no-update-check $($c.a) --bench $Frames --bench-full"
+		$run = if ($c.frames) { $c.frames } else { $Frames }
+		$cl = "--confdir `"$dir`" --no-update-check $($c.a) --bench $run --bench-full"
 		$p = Start-Process $exe -ArgumentList $cl -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err"
 		$line = Get-Content $out | Select-String '^bench' | Select-Object -Last 1
 		# a program that did not open leaves the machine idle: counts of nothing
