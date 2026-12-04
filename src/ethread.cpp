@@ -899,6 +899,7 @@ void xThread::emuCycle(Computer* comp) {
 			if (rw) {
 				if (rw > 1) {
 					conf.vid.fctime = paceClockNs();
+					flate_frame_end(conf.vid.fctime, false);	// the history's picture, not the machine's frame
 					conf.vid.fcount++;
 					vrec_frame(comp);
 					bool fresh = frame_hand_over();
@@ -1581,12 +1582,13 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 		vid_set_nodraw_next(comp->vid, 1 % every != 0);
 	benchStop = f0 + frames;	// the last cycle ends on the frame, whatever the budget
 	// --bench-frames: each frame's time, from the end of the one before (conf.vid.fctime,
-	// taken at the frame end itself); the run starts on a frame end. The work done at a
-	// frame end (rewind's snapshot, antiflicker) comes after the stamp: in the next frame
+	// taken at the frame end itself); the run starts on a frame end, but for --bench-steps,
+	// whose frame 0 is the rest of a frame. The work done at a frame end (rewind's
+	// snapshot, antiflicker) comes after the stamp: in the next frame
 	std::vector<long long> ftimes;
 	long long fprev = t0;
 	int fseen = f0;
-	if (benchFrames) ftimes.reserve(frames);
+	if (benchFrames) ftimes.reserve(std::min(frames, 1 << 20));
 	while ((conf.vid.fcount - f0 < frames) && !(conf.emu.pause & ~PR_DEZOG)) {
 		if (bench_held()) continue;
 		conf.snd.need = full ? 256 : 0;

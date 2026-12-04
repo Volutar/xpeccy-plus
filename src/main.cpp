@@ -16,6 +16,7 @@
 
 #include "xcore/xcore.h"
 #include "xcore/vidrec.h"
+#include "xcore/framelate.h"
 #include "xcore/log.h"
 #include "xcore/sound.h"
 #include "xcore/pacing.h"
@@ -578,6 +579,7 @@ bool xApp::event(QEvent* ev) {
 				pendingFile = path;
 			break;
 		case QEvent::User:
+			flate_taken();		// before the next frame may be handed over
 			frame_taken();
 			emit s_frame();
 			break;

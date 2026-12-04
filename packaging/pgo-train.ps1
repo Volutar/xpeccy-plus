@@ -74,8 +74,12 @@ try {
 				$o = @{ skip = 1500; frames = $Frames; keys = '' }
 				$side = [IO.Path]::ChangeExtension($f, '.pgo')
 				if (Test-Path $side) {
+					# a line not understood keeps the default, and is said (the program is not named)
 					foreach ($l in (Get-Content $side)) {
-						if ($l -match '^\s*(skip|frames|keys)\s*=\s*(.*?)\s*$') { $o[$Matches[1]] = $Matches[2] }
+						if ($l -match '^\s*(#|$)') { continue }
+						if ($l -match '^\s*(skip|frames)\s*=\s*(\d+)\s*$') { $o[$Matches[1]] = [int]$Matches[2] }
+						elseif ($l -match '^\s*keys\s*=\s*(\S+)\s*$') { $o.keys = $Matches[1] }
+						else { Write-Host 'pgo: a .pgo line not understood, left out' -ForegroundColor Yellow }
 					}
 				}
 				$a = "$next `"$f`" --bench-skip $($o.skip)"

@@ -1691,19 +1691,17 @@ void MainWin::d_frame() {
 	}
 	// Low latency: show the frame now. Buffered: let the timer show it - unless
 	// VSync paces the frames, see frame_timer()
-	if (!lateEnd) lateEnd = flate_take();
 	if (conf.vid.lowLatency || pacing_locked()) {
 		presentFrame();
 		lateShown();
 	}
 }
 
-// a new picture on screen, for the log's late frames (xcore/framelate.h)
+// a picture painted, for the log's late frames (xcore/framelate.h)
 void MainWin::lateShown() {
 	Computer* comp = conf.zx;
 	bool watched = comp && !conf.emu.fast && !conf.emu.pause && (conf.emu.speed == 1.0) && !rewind_active();
-	flate_shown(lateEnd, paceClockNs(), comp ? comp->vid->nsPerFrame : 0, watched);
-	lateEnd = 0;
+	flate_shown(paceClockNs(), comp ? comp->vid->nsPerFrame : 0, watched);
 }
 
 static char numbuf[32];

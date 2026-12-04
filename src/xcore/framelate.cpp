@@ -29,11 +29,15 @@ void flate_cycle_end(long long now) {
 	cycleStart = -1;
 }
 
+// a frame at another rate (fast, rewind): the gap up to the next picture is not one to count
+static std::atomic<bool> unwatched{false};
+
 void flate_frame_end(long long now, bool watched) {
 	long long busy = busyAcc + ((cycleStart >= 0) ? now - cycleStart : 0);
 	busyAcc = 0;
 	if (cycleStart >= 0) cycleStart = now;		// the rest of the cycle is the next frame's
 	if (watched) keep_max(worstBusy, busy);
+	else unwatched.store(true, std::memory_order_relaxed);
 }
 
 // the end of the first frame handed over that the gui has not taken yet
@@ -44,24 +48,30 @@ void flate_handed(long long frameEnd, bool fresh) {
 }
 
 // gui thread
-static long long lastShown = -1;
+static long long lastShown = -1;	// when the last new picture was painted, -1: not counting
+static long long takenEnd = 0;		// the end of the first frame taken since then, 0: none
 
-long long flate_take() {
-	return waitSince.load(std::memory_order_relaxed);
+void flate_taken() {
+	if (!takenEnd) takenEnd = waitSince.load(std::memory_order_relaxed);
 }
 
-void flate_shown(long long frameEnd, long long now, int nsPerFrame, bool watched) {
+void flate_shown(long long now, int nsPerFrame, bool watched) {
+	bool restart = unwatched.exchange(false, std::memory_order_relaxed);
+	long long end = takenEnd;
+	takenEnd = 0;
 	if (!watched) {
 		lastShown = -1;		// the next gap is not one the player waited through
 		return;
 	}
+	if (!end) return;		// the same picture painted again: nothing new shown
+	if (restart) lastShown = -1;
 	if (lastShown >= 0) {
 		long long gap = now - lastShown;
 		keep_max(worstGap, gap);
 		if (gap > nsPerFrame * 3LL / 2) lateCount.fetch_add(1, std::memory_order_relaxed);
 	}
 	lastShown = now;
-	if (frameEnd > 0) keep_max(worstDelay, now - frameEnd);
+	keep_max(worstDelay, now - end);
 }
 
 // the pacer
