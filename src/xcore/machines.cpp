@@ -269,7 +269,7 @@ static const struct {
 	{"geometry", "video"}, {"contPattern", "video"}, {"earlyTiming", "video"},
 	{"4t-border", "video"}, {"ULAplus", "video"}, {"DDpal", "video"},
 	{"snow", "video"}, {"snow.crash", "video"}, {"floatbus", "video"}, {"border.min", "video"},
-	{"border.limit", "video"},
+	{"border.any", "video"},
 	{"bright", "video"}, {"cell.edges", "video"},
 	{"psg.count", "sound"}, {"psg.type", "sound"}, {"psg.frq", "sound"},
 	{"psg.stereo", "sound"}, {"gs", "sound"},
@@ -414,7 +414,7 @@ static void mac_defaults(xMachine& mac) {
 	mac.edges = 0;
 	mac.floatbus = FBUS_NONE;
 	mac.brdmin = VID_BRD_NONE;
-	mac.brdlimit = 1;
+	mac.brdany = 0;
 	mac.ramCold.clear();
 	mac.ramNoise = 0;
 	mac.psgCount = 1;
@@ -496,7 +496,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "cell.edges") mac.edges = arg.b;
 			else if (nam == "floatbus") mac.floatbus = mac_word(fbusTab, val, FBUS_NONE, id);
 			else if (nam == "border.min") mac.brdmin = brd_mode_id(val.c_str());
-			else if (nam == "border.limit") mac.brdlimit = arg.b;
+			else if (nam == "border.any") mac.brdany = arg.b;
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
 		} else if (ln.sect == "sound") {
@@ -1496,17 +1496,17 @@ void xm_snow_keep(Computer* comp) {
 		comp_set_snow(comp, snowUser && !snowHeld);
 }
 
-// The least border the machine's own screen modes fill, and whether it holds: with the
-// limit off (View > Border) any size can be picked, the user's own choice to cut them.
+// The least border the machine's own screen modes fill, and whether it holds: with
+// smaller sizes allowed (View > Border) any can be picked, the user's own choice to cut them.
 static int brdMinOwn = VID_BRD_NONE;
-static int brdLimitUser = 1;
+static int brdAnyUser = 0;
 
-void xm_border_limit_set(Computer* comp, int on) {
-	brdLimitUser = on ? 1 : 0;
-	comp->vid->brdmin = brdLimitUser ? brdMinOwn : VID_BRD_NONE;
+void xm_border_any_set(Computer* comp, int on) {
+	brdAnyUser = on ? 1 : 0;
+	comp->vid->brdmin = brdAnyUser ? VID_BRD_NONE : brdMinOwn;
 }
 
-int xm_border_limit() {return brdLimitUser;}
+int xm_border_any() {return brdAnyUser;}
 int xm_border_min() {return brdMinOwn;}
 
 static void mac_from_def(const xMachine* mac) {
@@ -1535,7 +1535,7 @@ static void mac_from_def(const xMachine* mac) {
 	comp->vid->ula->enabled = mac->ulaplus;
 	comp->vid->brdstep = mac->brd4t ? 7 : 1;
 	brdMinOwn = mac->brdmin;
-	xm_border_limit_set(comp, mac->brdlimit);
+	xm_border_any_set(comp, mac->brdany);
 	xm_snow_set(comp, mac->snow);
 	comp->flgSNOWX = mac->snowcrash;
 	comp->flgSHDW = (mac->shadow == MAC_SHADOW_ROBIK);
@@ -1869,7 +1869,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	mac_put_yn(out, "snow", snowUser, mac->snow);
 	mac_put_yn(out, "snow.crash", comp->flgSNOWX, mac->snowcrash);
 	if (brdMinOwn > VID_BRD_NONE)		// with no minimum there is nothing to lift
-		mac_put_yn(out, "border.limit", brdLimitUser, mac->brdlimit);
+		mac_put_yn(out, "border.any", brdAnyUser, mac->brdany);
 	if (comp->hw->id == HW_ROBIK) {		// the board's own: nothing else draws or pages by them
 		mac_put(out, "shadow", mac_word_name(shadowTab, comp->flgSHDW ? MAC_SHADOW_ROBIK : MAC_SHADOW_NONE),
 			mac_word_name(shadowTab, mac->shadow));

@@ -576,7 +576,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QMenu* keywinMenu(QMenu*);
 		QMenu* sizeMenu;
 		QMenu* brdMenu;
-		QAction* brdLimitAct;		// View > Border > Machine's minimum
+		QAction* brdAnyAct;		// View > Border > Allow Smaller Sizes
 		void fillBorderMenu();
 		QMenu* fillMenu;
 		QMenu* bezelMenu = nullptr;

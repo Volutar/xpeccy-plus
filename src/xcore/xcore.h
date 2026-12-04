@@ -512,9 +512,9 @@ int xm_snow_user();
 void xm_snow_hold(Computer*, int off);
 int xm_snow_held();
 void xm_snow_keep(Computer*);		// a state loaded back carries its own flag: put the session's back
-// the machine's border minimum (border.min), and the limit it puts on the size picked
-void xm_border_limit_set(Computer*, int on);
-int xm_border_limit();
+// the machine's border minimum (border.min), and sizes under it allowed or not
+void xm_border_any_set(Computer*, int on);
+int xm_border_any();
 int xm_border_min();
 // The bundled esxDOS releases, newest first, each in conf.path.esxDir/<version>/
 // with the divMMC's EEPROM image and the folders a card needs. A fresh EEPROM
@@ -935,7 +935,7 @@ typedef struct {
 	unsigned edges:1;		// the Robik's cell-edge lines
 	int floatbus;			// FBUS_*: what a port nothing answers reads back
 	int brdmin;			// VID_BRD_*: the frame its own screen modes fill
-	unsigned brdlimit:1;		// ...no smaller size can be picked (not: any, the user's)
+	unsigned brdany:1;		// ...smaller sizes can be picked too, the user's choice
 	int psgCount;
 	int psgType;			// SND_*
 	double psgFrq;			// MHz, 0 = the chip type's own clock
