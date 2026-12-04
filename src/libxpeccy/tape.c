@@ -882,8 +882,7 @@ void tap_sync_slow(Tape* tap, int ns) {
 	tap->tickAcc &= (1LL << TAPE_RATE_BITS) - 1;
 	if (tap->on) {
 		if (tap->rec && x_media_spec) {
-			// a recording writes the medium: not in a frame run on a guess. Waiting for its
-			// first edge it writes nothing, and nothing has to wait
+			// a guessed frame writes no medium; a recording waiting for its first edge writes none
 			if ((tap->oldRec != tap->levRec) || (!tap->wait && (tap->tmpBlock.sigCount > 0)))
 				x_media_wanted++;
 		} else if (tap->rec) {

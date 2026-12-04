@@ -673,7 +673,7 @@ static int fs_said = 0;			// the log said it skips
 
 int frame_skip_allowed(Computer* comp) {
 	return !conf.emu.runahead && (vrec_state() == VREC_IDLE) && !fp_watched(comp) && !autostart_busy()
-		&& !fastload_busy() && !rzx_seeking() && !rewind_active() && !np_active();
+		&& !fastload_busy() && !rzx_seeking() && !rewind_active() && !np_active();	// a session draws every frame
 }
 
 int frame_skipping() {
@@ -733,11 +733,9 @@ void fast_picture_frame(Computer* comp) {
 	Video* vid = comp->vid;
 	// A still frame keeps the last picture and leaves the dots undrawn: not while
 	// something may stop the machine mid-frame and look at the picture to the ray,
-	// or writes memory past the machine's own writes (the tape's loaders). A session draws
-	// every frame, as with frame skip: an undrawn frame leaves the Next's picture state,
-	// which the checksum reads, unlike a drawn one's
+	// or writes memory past the machine's own writes (the tape's loaders)
 	vid->stillOk = !fp_watched(comp) && !rewind_active() && !rzx_seeking() && !autostart_busy()
-		&& !fastload_busy() && !comp->tape->on && !np_active();
+		&& !fastload_busy() && !comp->tape->on && !np_active();	// undrawn, the Next's picture state differs
 	int drawn = (bufSwaps != fp_swaps);	// the frame that just ended swapped a picture in
 	fp_swaps = bufSwaps;
 	fp_last = drawn;

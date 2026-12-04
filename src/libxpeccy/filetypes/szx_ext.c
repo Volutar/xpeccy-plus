@@ -1111,8 +1111,7 @@ static const struct {
 	size_t off, len;
 } sum_skip[] = {
 	{XR_VID, "bits1", sum_vid_host, 0, 0},
-	// the picture, made of the machine's state but never read by it: a TSConf layer the
-	// Debugger hides is left out of it, and the sets it is drawn apart into
+	// the picture, never read by the machine (a TSConf layer the Debugger hides changes it)
 	{XR_VID, "tsconf", NULL, offsetof(Video, tsconf.tsNext) - offsetof(Video, tsconf), sizeof(((Video*)0)->tsconf.tsNext)},
 	{XR_VID, "tsconf", NULL, offsetof(Video, tsconf.hide) - offsetof(Video, tsconf), offsetof(Video, tsconf.layNext) - offsetof(Video, tsconf.hide)},
 	{XR_VID, "line", NULL, 0, sizeof(((Video*)0)->line)},

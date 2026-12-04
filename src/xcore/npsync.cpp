@@ -90,8 +90,7 @@ void np_guards_on() {
 	fastload_bench(0);
 }
 
-// What the machine takes from this host's window, off for the session (under the lock):
-// a tape's set, whose next tape is a file of this host's (tap_next_at_end reads it)
+// no tape set in a session: its next tape is a file of this host's (under the lock)
 static void np_host_off(Computer* comp) {
 	comp->tape->inSet = 0;
 	comp->tape->wantNext = 0;
