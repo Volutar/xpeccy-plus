@@ -16,6 +16,7 @@
 #include "fastload.h"
 #include "cheats.h"
 #include "vidrec.h"
+#include "framelate.h"
 #include "../filer.h"
 
 #ifdef _WIN32
@@ -96,6 +97,7 @@ std::function<void(bool replaced)> x_view_end;
 // resets through x_user_reset() too, before it arms, so it does not cancel itself.
 void x_state_replaced() {
 	x_input_bump();
+	flate_restart();	// the time it took is no late frame
 	snd_drop();		// the old machine's sound
 	autostart_cancel();
 	if (x_view_end) x_view_end(true);
@@ -112,6 +114,7 @@ void x_state_replaced() {
 // autostart would go on typing at the old one's loader.
 void x_media_replaced() {
 	x_input_bump();
+	flate_restart();
 	autostart_cancel();
 	fastload_forget();
 }

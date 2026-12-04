@@ -393,6 +393,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool mouseClipped = false;	// the system keeps the pointer in the window
 		unsigned block:1;
 		unsigned hasPicture:1;	// the emulation has handed over a frame
+		unsigned newShown:1;	// the next paint shows a frame not painted before, for lateShown()
 		int upSwaps;		// bufSwaps at the last upload the timer made, -1: upload
 		unsigned refit:1;	// geometry changed: re-read the frame before painting it
 		unsigned paintOwed:1;	// presentFrame asked, or resizeGL left an empty framebuffer

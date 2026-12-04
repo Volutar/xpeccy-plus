@@ -194,12 +194,15 @@ static void snow_frame(Computer* comp) {
 	}
 }
 
-// 1 when the gui is to be told: it shows the newest copy whenever it gets there
-static int frame_hand_over() {
+// 1 when the gui is to be told: it shows the newest copy whenever it gets there.
+// watched: a frame at the machine's own rate, for the log's late frames
+static int frame_hand_over(bool watched) {
 	bool quick = conf.emu.fast || (conf.emu.speed > 1.0);
 	if ((shownSwaps != bufSwaps) && (!quick || (paceClockNs() - shownNs >= SHOWN_FAST_NS)))
 		frame_publish();
-	return !frameOwed.exchange(1);
+	bool fresh = !frameOwed.exchange(1);
+	flate_handed(paceClockNs(), watched, fresh);
+	return fresh;
 }
 
 // the copy must have the raster's shape and hold all of it
@@ -899,12 +902,9 @@ void xThread::emuCycle(Computer* comp) {
 			if (rw) {
 				if (rw > 1) {
 					conf.vid.fctime = paceClockNs();
-					flate_frame_end(conf.vid.fctime, false);	// the history's picture, not the machine's frame
 					conf.vid.fcount++;
 					vrec_frame(comp);
-					bool fresh = frame_hand_over();
-					flate_handed(conf.vid.fctime, fresh);
-					if (fresh) emit s_frame();
+					if (frame_hand_over(false)) emit s_frame();	// the history's picture, not the machine's frame
 				}
 				if (conf.snd.need <= 0) conf.snd.fill = 0;
 				continue;
@@ -1034,7 +1034,6 @@ void xThread::emuCycle(Computer* comp) {
 			if ((benchStop >= 0) && (conf.vid.fcount + 1 >= benchStop))
 				conf.snd.fill = 0;		// the bench stops on a frame, not on a sample
 			conf.vid.fctime = paceClockNs();	// for the fps readout
-			flate_frame_end(conf.vid.fctime, !fast && !conf.emu.fast && (conf.emu.speed == 1.0));
 			conf.vid.fcount++;
 			comp->frmCount++;
 			int mdx, mdy;
@@ -1091,9 +1090,7 @@ void xThread::emuCycle(Computer* comp) {
 			}
 
 			vrec_frame(comp);
-			bool fresh = frame_hand_over();
-			flate_handed(conf.vid.fctime, fresh);
-			if (fresh) emit s_frame();
+			if (frame_hand_over(!fast && !conf.emu.fast && (conf.emu.speed == 1.0))) emit s_frame();
 			// Auto play asked for the next tape of a set: the machine waits for the
 			// gui to put it in, at any speed, so a loader hears a frame of the run-out
 			// tape at most
@@ -1581,10 +1578,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	if (benchDrawEvery > 1)
 		vid_set_nodraw_next(comp->vid, 1 % every != 0);
 	benchStop = f0 + frames;	// the last cycle ends on the frame, whatever the budget
-	// --bench-frames: each frame's time, from the end of the one before (conf.vid.fctime,
-	// taken at the frame end itself); the run starts on a frame end, but for --bench-steps,
-	// whose frame 0 is the rest of a frame. The work done at a frame end (rewind's
-	// snapshot, antiflicker) comes after the stamp: in the next frame
+	// --bench-frames: frame end to frame end (conf.vid.fctime); a frame end's own work falls in the next frame
 	std::vector<long long> ftimes;
 	long long fprev = t0;
 	int fseen = f0;

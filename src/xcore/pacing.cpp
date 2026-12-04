@@ -4,7 +4,6 @@
 #include <atomic>
 
 #include "pacing.h"
-#include "framelate.h"
 #include "sound.h"
 #include "xcore.h"
 
@@ -122,7 +121,6 @@ static Uint32 pace_tick(Uint32 interval, void*) {
 		paceRemainderNs = 0;
 	}
 	sndAutoTick(nowNs);
-	flate_tick(nowNs);
 	pace_wake();
 	return interval;
 }

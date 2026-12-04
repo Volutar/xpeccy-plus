@@ -68,16 +68,15 @@ try {
 		foreach ($d in $Extra) {
 			if (-not (Test-Path $d)) { throw "Not found: $d" }
 			foreach ($f in (Get-ChildItem $d -Recurse -File -Include '*.nex' | ForEach-Object FullName)) {
-				# <name>.pgo beside a program: where to train it, "key = value" a line -
-				# skip and frames as --bench-skip and --bench, keys as --bench-keys (its
-				# frames counted from the start, the boot's 1500 included)
+				# <name>.pgo beside it: "skip|frames|keys = value" a line, as --bench-skip/--bench/--bench-keys
 				$o = @{ skip = 1500; frames = $Frames; keys = '' }
 				$side = [IO.Path]::ChangeExtension($f, '.pgo')
-				if (Test-Path $side) {
+				if (Test-Path -LiteralPath $side) {
 					# a line not understood keeps the default, and is said (the program is not named)
-					foreach ($l in (Get-Content $side)) {
+					foreach ($l in (Get-Content -LiteralPath $side)) {
 						if ($l -match '^\s*(#|$)') { continue }
-						if ($l -match '^\s*(skip|frames)\s*=\s*(\d+)\s*$') { $o[$Matches[1]] = [int]$Matches[2] }
+						$v = 0
+						if (($l -match '^\s*(skip|frames)\s*=\s*(\d+)\s*$') -and [int]::TryParse($Matches[2], [ref]$v)) { $o[$Matches[1]] = $v }
 						elseif ($l -match '^\s*keys\s*=\s*(\S+)\s*$') { $o.keys = $Matches[1] }
 						else { Write-Host 'pgo: a .pgo line not understood, left out' -ForegroundColor Yellow }
 					}
