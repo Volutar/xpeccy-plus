@@ -28,19 +28,39 @@ where it was, with the same letters on a line.
 
 For every letter of every font it knows, Xpeccy+ has a twin: the same letter drawn by hand
 at twice the width. A twin keeps the look of its font: its weight, its height and its
-quirks. A bold font stays bold, and a handwritten one stays handwritten. The fonts were
-collected from real programs: e-zines and newspapers, assemblers, the intros of cracked
-games and NextZXOS. So far that is about 14,700 letters: some 6,000 of 4 dot fonts, 1,400
-of 5 dot fonts and 7,300 of 6 dot fonts.
+quirks. A bold font stays bold, and a handwritten one stays handwritten. So far that is
+about 14,700 letters: some 6,000 of 4 dot fonts, 1,400 of 5 dot fonts and 7,300 of 6 dot
+fonts.
+
+The fonts were collected from the screens of real programs, more than 250 of them:
+
+- **In English** - the e-zines AlchNews, Subliminal Extacy, EMULATE! and YS2, Tasman's
+  Tasword and Tascalc, and NextZXOS on the ZX Spectrum Next.
+- **In Russian** - e-zines and newspapers such as Adventurer, Body, Born Dead, Buzz,
+  Deja Vu, Inferno, Insanity, Optron, Psychoz, Spectrofon, ZX-Format and ZX-Pilot.
+- **In Czech and Polish** - X-Magazine and Hooy.
+- **Programs** - the TASM, Alasm and GENS assemblers, iS-DOS, Perfect Commander and the
+  intros of cracked games.
 
 No font is copied into Xpeccy+. A letter is known by a short fingerprint of its dots, a
 hash, and only the fingerprints and the twins come with it.
 
 ## Finding the text
 
-Crisp Text does not read the program's memory. Many programs keep their font where nothing
-could find it, or draw their letters in their own way. So it looks at the picture only, the
-way a reader does:
+Crisp Text does not look for the program's font in its memory. It looks at the picture
+only, the way a reader does. That gives a better result, for several reasons:
+
+- **The picture is the same for every program.** Programs print text in many ways: with
+  their own routines, from a font packed or built on the fly, or as part of a picture.
+  Spectrofon's title pages, for example, are pictures with no font in memory at all.
+  However the text got there, the dots on the screen are what all of them have in common.
+- **What is drawn again is exactly what is shown.** Memory can hold several fonts, or a
+  font no longer in use, and nothing in it says which bytes are a font. The picture leaves
+  nothing to guess.
+- **Nothing has to be set up per program.** The same reading works on every machine and in
+  every program, a game's text page or an e-zine alike.
+
+It reads the picture like this:
 
 - **Cells.** The screen is cut into cells as wide as a letter (4, 5 or 6 dots) and 8 lines
   high, and each cell's fingerprint is looked up. Text does not have to sit on the
