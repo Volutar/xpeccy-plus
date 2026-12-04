@@ -80,6 +80,7 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 	for (uint32_t i = 0; i < nglyph; i++) {
 		fnt.glyphs[i].key = rd64(p);
 		fnt.glyphs[i].script = 0;
+		fnt.glyphs[i].wide = false;
 		p = rd_rows(p + 8, pitch, fnt.glyphs[i].rows);
 	}
 	std::sort(fnt.glyphs.begin(), fnt.glyphs.end(), by_key);
@@ -112,10 +113,15 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 			if (end - p < 9) return false;
 			stxtGlyph probe;
 			probe.key = rd64(p);
-			const uint8_t cls = p[8];
+			// bit 7: a proportional font's wide letter
+			const uint8_t cls = p[8] & 0x7f;
+			const bool wide = (p[8] & 0x80) != 0;
 			p += 9;
 			std::vector<stxtGlyph>::iterator it = std::lower_bound(fnt.glyphs.begin(), fnt.glyphs.end(), probe, by_key);
-			if ((it != fnt.glyphs.end()) && (it->key == probe.key)) it->script = cls;
+			if ((it != fnt.glyphs.end()) && (it->key == probe.key)) {
+				it->script = cls;
+				it->wide = wide;
+			}
 			if ((cls == 3) || (cls == 4)) {
 				if (end - p < rowBytes) return false;
 				p = rd_rows(p, pitch, probe.rows);
@@ -173,6 +179,7 @@ struct Cell {
 	bool same;		// the twin is the glyph doubled (a shade, a frame, a letter already sharp)
 	bool open;		// the glyph's top or bottom line blank, as a letter's is
 	bool gap;		// the glyph's gap column blank, as most letters' is
+	bool wide;		// its stxtGlyph::wide
 };
 
 struct Screen {
@@ -235,6 +242,7 @@ int scan_row(const Screen& s, const stxtFont& f, int y, int ph, std::vector<Cell
 		memcpy(c.rows, g->rows, sizeof(c.rows));
 		c.glyph = g->key;
 		c.script = g->script;
+		c.wide = g->wide;
 		c.same = true;
 		for (int r = 0; r < 8; r++) {
 			uint16_t d = 0;
@@ -265,12 +273,15 @@ int letters_in(const Cell* c, size_t n, bool drawn = false) {
 // every inked cell of the row at phase ph known, but in a long row (a short one may be 8 dot text read in halves,
 // "48 BASIC" of a 128 menu) a few side by side, and - wide - any past the text's ends (a frame's side, a picture
 // beside the text): the cells not known (0: the row read whole), else -1; a stray dot or a filled cell is left
-// alone. seen: the cells known, whatever the verdict
-int read_row(const Screen& s, const stxtFont& f, int y, int ph, bool wide, std::vector<Cell>& cells, int* seen) {
+// alone. seen: the cells known, whatever the verdict; stop: set when one is a stop glyph
+int read_row(const Screen& s, const stxtFont& f, int y, int ph, bool wide, std::vector<Cell>& cells, int* seen,
+	bool* stop) {
 	const int p = f.pitch;
 	int unknownX[STXT_W / 4];
 	const int unknown = scan_row(s, f, y, ph, cells, unknownX);
 	*seen = (int)cells.size();
+	// a stop glyph: a font the library leaves as the machine draws it (stops.py)
+	for (const Cell& c : cells) *stop = *stop || (c.script == 6);
 	// a row of bar edges only (the 128 menu's stripes cut by a band, an underline, dashes) is no text
 	if (letters_in(cells.data(), cells.size()) < 2) cells.clear();
 	if (!unknown) return 0;
@@ -302,8 +313,8 @@ int read_row(const Screen& s, const stxtFont& f, int y, int ph, bool wide, std::
 // wider than a cell, NextZXOS's Browser): the runs of cells known at one phase - blank cells inside, none not
 // known - that do not overlap and read the most cells, from two phases at least. The ink they leave is a few
 // cells and a box wide at most a place (a short word after a boxed letter) and half what they read in all.
-// The places left (0: none), else -1
-int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cells) {
+// The places left (0: none), and the inked columns left in *inkLeft; else -1
+int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cells, int* inkLeft) {
 	const int p = f.pitch;
 	struct Run {
 		int from, to, ph;
@@ -352,6 +363,23 @@ int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cel
 	bool phases = false;
 	for (const Run* r : pick) phases |= (r->ph != pick.front()->ph);
 	if (!phases) return -1;
+	// the phase changes at a space (two blank columns), at ink no piece reads (a box, a wide letter left
+	// as drawn) or at a wide letter read whole (its gap column inked: the text after it a dot on - Spectrofon's
+	// м, ы), not between two letters read (a wide letter cut into cells of another phase)
+	std::sort(pick.begin(), pick.end(), [](const Run* a, const Run* b) { return a->from < b->from; });
+	for (size_t i = 1; i < pick.size(); i++) {
+		if (pick[i]->ph == pick[i - 1]->ph) continue;
+		int blank = 0, ink = 0, mostBlank = 0, mostInk = 0;
+		for (int x = pick[i - 1]->to; x < pick[i]->from; x++) {
+			bool dot = false;
+			for (int r = 0; r < 8; r++) dot |= (s.dot[y + r][x] != 0);
+			blank = dot ? 0 : blank + 1;
+			ink = dot ? ink + 1 : 0;
+			mostBlank = std::max(mostBlank, blank);
+			mostInk = std::max(mostInk, ink);
+		}
+		if ((mostBlank < 2) && !mostInk && all[pick[i]->first].gap) return -1;
+	}
 	bool covered[STXT_W] = {};
 	for (const Run* r : pick) {
 		for (int x = r->from; x < r->to; x++) covered[x] = true;
@@ -370,6 +398,128 @@ int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cel
 	if ((4 * open < 3 * (int)cells.size()) || (4 * gap < 3 * (int)cells.size())) return -1;
 	std::sort(kinds.begin(), kinds.end());
 	if (std::unique(kinds.begin(), kinds.end()) - kinds.begin() < STXT_PIECES_KINDS) return -1;
+	// between two pieces, words too short for a piece ("E - в" before a wide letter's piece): each run of
+	// ink there (spaces of two blank columns apart) read when one phase knows every inked cell of it
+	std::vector<Cell> phaseCells[8];
+	int phaseUnknown[8][STXT_W / 4];
+	int phaseUnknowns[8];
+	for (int ph = 0; ph < p; ph++) phaseUnknowns[ph] = scan_row(s, f, y, ph, phaseCells[ph], phaseUnknown[ph]);
+	// and before the first piece and after the last: a word the pieces left at the row's ends
+	std::vector<std::pair<int, int> > gaps;
+	gaps.push_back(std::make_pair(0, pick.front()->from));
+	for (size_t i = 1; i < pick.size(); i++) gaps.push_back(std::make_pair(pick[i - 1]->to, pick[i]->from));
+	gaps.push_back(std::make_pair(pick.back()->to, (int)STXT_W));
+	for (const std::pair<int, int>& gp : gaps) {
+		const int g0 = gp.first;
+		const int g1 = gp.second;
+		for (int a = g0; a < g1; ) {
+			bool dot = false;
+			for (int r = 0; r < 8; r++) dot |= (s.dot[y + r][a] != 0);
+			if (!dot) {
+				a++;
+				continue;
+			}
+			int b = a + 1, blank = 0;		// the run: to two blank columns
+			for (; (b < g1) && (blank < 2); b++) {
+				bool d = false;
+				for (int r = 0; r < 8; r++) d |= (s.dot[y + r][b] != 0);
+				blank = d ? 0 : blank + 1;
+			}
+			const int e = b - blank;
+			bool filled = false;
+			for (int ph = 0; !filled && (ph < p); ph++) {
+				// the cells over the run, inside the gap, all known
+				std::vector<Cell> in;
+				bool ok = true;
+				for (int u = 0; ok && (u < phaseUnknowns[ph]); u++) {
+					const int ux = phaseUnknown[ph][u];
+					ok = (ux + p <= a) || (ux >= e);
+				}
+				for (const Cell& c : phaseCells[ph])
+					if ((c.x + p > a) && (c.x < e)) {
+						ok = ok && (c.x >= g0) && (c.x + p <= g1);
+						for (int x = c.x; ok && (x < c.x + p); x++) ok = !covered[x];
+						in.push_back(c);
+					}
+				for (int x = a; ok && (x < e); x++) {
+					bool d = false;
+					for (int r = 0; r < 8; r++) d |= (s.dot[y + r][x] != 0);
+					bool inside = !d;
+					for (const Cell& c : in) inside |= (x >= c.x) && (x < c.x + p);
+					ok = inside;
+				}
+				if (!ok || in.empty()) continue;
+				for (const Cell& c : in)
+					for (int x = c.x; x < c.x + p; x++) covered[x] = true;
+				cells.insert(cells.end(), in.begin(), in.end());
+				filled = true;
+			}
+			// no one phase: letter by letter (a proportional font, its wide letters moving the text on) - each
+			// letter where its ink starts after a blank column, the cell at the phase that puts its gap there
+			// (or the letter itself in column 0, a wide one); what no cell reads stays as drawn
+			for (int x = a; !filled && (x < e); ) {
+				bool d = false;
+				for (int r = 0; r < 8; r++) d |= (s.dot[y + r][x] != 0);
+				if (!d) {
+					x++;
+					continue;
+				}
+				const Cell* take = NULL;
+				for (int ph = 0; !take && (ph < p); ph++)
+					for (const Cell& c : phaseCells[ph]) {
+						// a letter's cell (a blank top or bottom line): not a frame's side or a picture's edge
+						if (((c.x != x - 1) && (c.x != x)) || (c.x < g0) || (c.x + p > g1) || !c.open) continue;
+						bool free = true;
+						for (int k = c.x; free && (k < c.x + p); k++) free = !covered[k];
+						if (free) {
+							take = &c;
+							break;
+						}
+					}
+				if (take) {
+					for (int k = take->x; k < take->x + p; k++) covered[k] = true;
+					cells.push_back(*take);
+					x = take->x + p;
+					continue;
+				}
+				while (x < e) {		// to the next blank column
+					bool dd = false;
+					for (int r = 0; r < 8; r++) dd |= (s.dot[y + r][x] != 0);
+					if (!dd) break;
+					x++;
+				}
+			}
+			a = b;
+		}
+	}
+	std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.x < b.x; });
+	// a letter cut at its last column - a cell with its gap column blank whose ink runs on into the column after
+	// it (a proportional font's wide letter: Spectrofon's ю, ф) - is read a column on, where one cell holds it;
+	// a cell after it holding that column alone (a bare stroke) goes. Only a letter drawn for that font (the
+	// library marks it wide): another font's glyph met there draws it worse than the cut cells do
+	for (size_t i = 0; i < cells.size(); i++) {
+		const Cell& c = cells[i];
+		if (!c.gap || c.flipL || c.flipR || (c.x + p >= STXT_W)) continue;
+		bool runsOn = false;
+		for (int r = 0; r < 8; r++) runsOn |= s.dot[y + r][c.x + p - 1] && s.dot[y + r][c.x + p];
+		if (!runsOn) continue;
+		const size_t j = i + 1;
+		bool drop = false;
+		if ((j < cells.size()) && (cells[j].x <= c.x + p)) {
+			if (cells[j].x != c.x + p) continue;
+			bool bare = true;
+			for (int r = 0; r < 8; r++) bare = bare && !(cells[j].key[r] & 0x7f);
+			if (!bare) continue;
+			drop = true;
+		}
+		const Cell* whole = NULL;
+		for (const Cell& o : phaseCells[(c.x + 1) % p])
+			if (o.x == c.x + 1) whole = &o;
+		if (!whole || !whole->wide || whole->flipL || whole->flipR) continue;
+		covered[c.x + p] = true;
+		cells[i] = *whole;
+		if (drop) cells.erase(cells.begin() + j);
+	}
 	// the ink left: runs of inked columns no piece covers
 	int places = 0, left = 0;
 	for (int x = 0; x < STXT_W; ) {
@@ -392,6 +542,7 @@ int read_mixed(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& cel
 		x = e;
 	}
 	if (2 * left > (int)cells.size() * p) return -1;
+	*inkLeft = left;
 	return places;
 }
 
@@ -454,6 +605,7 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 			c.same = false;
 			c.open = true;
 			c.gap = true;
+			c.wide = false;
 			size_t j = 0;
 			while ((j < at.size()) && (at[j].first != x - p)) j++;
 			if (j < at.size()) {
@@ -655,32 +807,60 @@ int xSmallText::redraw(const uint32_t* frame, uint32_t* out, int stride, int x0,
 			for (int fi = 0; fi < STXT_FONTS; fi++) {
 				const stxtFont& f = fonts[fi];
 				if (!f.pitch) continue;
+				// a stop glyph at any phase: this font leaves the band alone
+				bool stop = false;
+				std::vector<Cell> mine;
+				bool mineWhole = false;
 				for (int ph = 0; ph < f.pitch; ph++) {
 					int n = 0;
-					const int unknown = read_row(s, f, y, ph, wide, cells, &n);
+					const int unknown = read_row(s, f, y, ph, wide, cells, &n, &stop);
 					seen[fi] += n;
-					if ((unknown >= 0) && (cells.size() >= 2) && (cells.size() > best[y].size())) {
-						best[y].swap(cells);
-						bestFont[y] = &f;
-						whole = (unknown == 0);
+					if ((unknown >= 0) && (cells.size() >= 2) && (cells.size() > mine.size())) {
+						mine.swap(cells);
+						mineWhole = (unknown == 0);
 					}
 				}
+				if (stop) {
+					seen[fi] = 0;
+					continue;
+				}
+				if (mine.size() > best[y].size()) {
+					best[y].swap(mine);
+					bestFont[y] = &f;
+					whole = mineWhole;
+				}
 			}
-			// no phase reads it: a row of the grid printed in pieces at different phases
-			const bool read = (bestFont[y] != NULL) || wide || (y % 8);
+			// no phase reads it: a row printed in pieces at different phases - in the wide pass, once no band
+			// of the grid read it at one phase and the wide reading failed too (a wide letter its pair rule
+			// draws) or left cells unknown past its ends (a second column at another phase)
+			const bool read = ((bestFont[y] != NULL) && whole) || !wide;
+			bool pieces = false;
+			int piecesLeft = 0;
 			for (int fi = 0; !read && (fi < STXT_FONTS); fi++) {
 				const stxtFont& f = fonts[fi];
 				if (!f.pitch || (seen[fi] < STXT_PIECES_SEEN)) continue;
-				const int places = read_mixed(s, f, y, cells);
-				if ((places >= 0) && (cells.size() > best[y].size())) {
+				int left = 0;
+				const int places = read_mixed(s, f, y, cells, &left);
+				// over a wide reading, a second column past its ends (not a stray cell of a picture beside it)
+				int past = 0;
+				if (bestFont[y] && (places >= 0))
+					for (const Cell& c : cells)
+						past += (c.x + f.pitch <= best[y].front().x) || (c.x >= best[y].back().x + bestFont[y]->pitch);
+				const bool more = bestFont[y] ? (past >= STXT_PIECES_READ / 2) : (cells.size() > best[y].size());
+				if ((places >= 0) && more) {
 					best[y].swap(cells);
 					bestFont[y] = &f;
 					whole = (places == 0);
+					pieces = true;
+					piecesLeft = left;
 				}
 			}
 			if (!bestFont[y]) continue;
 			if (wide && (y % 8) && band_cut(s, y, best[y], bestFont[y]->pitch)) continue;
-			weight[y] = (int)best[y].size() + ((whole && !(y % 8)) ? 100000 : 0);
+			// a row read in pieces weighs its cells less the cells' worth of ink it left: of two bands a line
+			// apart the one reading more of the text wins
+			weight[y] = pieces ? (int)best[y].size() - (piecesLeft + bestFont[y]->pitch - 1) / bestFont[y]->pitch :
+				(int)best[y].size() + ((whole && !(y % 8)) ? 100000 : 0);
 		}
 		for (int y = STXT_H - 1; y >= 0; y--) {
 			most[y] = most[y + 1];

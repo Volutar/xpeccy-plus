@@ -11,7 +11,8 @@
 typedef struct {
 	uint64_t key;			// FNV-1a 64 of the cell's 8 bytes, dots from bit 7, the gap column first
 	uint16_t rows[8];		// the twin: 2 * pitch half-dots a row from bit 15 down
-	uint8_t script;			// 1/2: votes Latin/Cyrillic; 3/4: drawn Latin/Cyrillic, the other twin in alts; 5: a mark
+	uint8_t script;			// 1/2: votes Latin/Cyrillic; 3/4: drawn Latin/Cyrillic, the other twin in alts; 5: a mark; 6: a stop - its row not read
+	bool wide;			// a proportional font's wide letter, read whole where a cell cuts it
 } stxtGlyph;
 
 // a letter drawn over two cells: the cell after `after`, with `mask` in its column 0, redraws `after`
