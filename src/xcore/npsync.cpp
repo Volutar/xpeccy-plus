@@ -894,7 +894,7 @@ static struct {
 	int afford;			// the frames this side can run again within 80 % of a frame
 	double replayAvg, busyAvg;	// ns: a frame run again, a frame's work as it is shown
 	long long replayNsSeen, replayedSeen;
-	int keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
+	int keptFast, keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
 	int keptTape;			// ...NPT_*
 	double keptFrq;			// ...and its overclock
 	int keptTurbo;			// ...the turbo switch's step
@@ -1175,8 +1175,10 @@ static bool npl_state_make(Computer* comp, int cur, int you, std::vector<uint8_t
 	o.u64(c.done);
 	o.u32(c.seed);
 	o.u32(c.power);
-	o.u8(conf.tape.flash);
-	o.u8(conf.tape.edge);
+	// as the machine has them: each is nothing with fast loading off (tape_flash), and a
+	// guest's own fast loading is not the host's
+	o.u8(tape_flash());
+	o.u8(tape_edge());
 	o.u8((conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0));
 	o.u64(npl_bits(comp->frqMul));
 	o.u64(npl_bits(comp->turboStep));
@@ -1684,6 +1686,7 @@ bool np_sync_state_pre(Computer* comp, const std::vector<uint8_t>& msg) {
 		npL.keptTape = (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
 		npL.keptFrq = comp->frqMul;
 		npL.keptTurbo = comp->turboStep;
+		npL.keptFast = conf.tape.fast;
 		npL.keptFlash = conf.tape.flash;
 		npL.keptEdge = conf.tape.edge;
 		npL.kept = 1;
@@ -1746,6 +1749,8 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	npl_table_seen();
 	conf.tape.flash = flash;
 	conf.tape.edge = edge;
+	if (flash || edge) conf.tape.fast = 1;		// the speed-up itself is off in a session (fastload.cpp)
+	tape_apply_options(comp->tape);		// the tape's own copies, which the machine reads
 	np_host_off(comp);
 	if (!np_hold_read(comp, &npM, hold, (int)hk)) return false;
 	ldcReads = ldc;
@@ -1875,9 +1880,11 @@ void np_sync_end(Computer* comp) {
 	if ((npL.state == NPS_OFF) && !npL.kept) return;
 	emu_lock();
 	if (npL.kept) {
+		conf.tape.fast = npL.keptFast;
 		conf.tape.flash = npL.keptFlash;
 		conf.tape.edge = npL.keptEdge;
 		npl_tape_set(npL.keptTape);
+		tape_apply_options(comp->tape);
 		compSetTurbo(comp, npL.keptFrq);
 		comp->turboStep = npL.keptTurbo;
 		npL.kept = 0;
