@@ -400,7 +400,7 @@ void MainWin::updateWindow() {
 	blockSignals(false);
 	// the buffer holds the whole raster, whatever part of it is shown
 	bytesPerLine = comp->vid->full.x * 8;
-	bufSize = bytesPerLine * comp->vid->full.y * (comp->vid->linedbl ? 2 : 1);
+	bufSize = vid_raster_bytes(comp->vid);
 	updateHead();
 	applyOnTop();
 	ptrSync();
@@ -3734,12 +3734,14 @@ void MainWin::initMenuBar() {
 			saveConfig();
 		});
 	}
-	// the machine's own: no size under the least its screen modes fill, or any
+	// per machine: sizes under its border.min can be picked too
 	brdMenu->addSeparator();
 	brdAnyAct = brdMenu->addAction("Allow Smaller Sizes");
 	brdAnyAct->setCheckable(true);
 	connect(brdAnyAct, &QAction::triggered, this, [this](bool on) {
+		emu_lock();
 		xm_border_any_set(conf.zx, on);
+		emu_unlock();
 		vid_set_border_mode(conf.vid.border);
 		optResize();
 		xm_save_over();

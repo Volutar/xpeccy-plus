@@ -96,8 +96,9 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 
 void frame_publish() {
 	QMutexLocker lock(&shownGuard);
-	shownImg.resize(bufSize);
-	memcpy(shownImg.data(), bufimg, bufSize);
+	const int size = std::max(bufSize, vid_raster_bytes(conf.zx->vid));	// bufSize: the window's, maybe the last machine's
+	shownImg.resize(size);
+	memcpy(shownImg.data(), bufimg, size);
 	shownSwaps = bufSwaps;
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
@@ -199,14 +200,10 @@ static int frame_hand_over() {
 	return !frameOwed.exchange(1);
 }
 
-// The copy is read as the raster of the machine now: it must be of that shape and hold
-// all of it. Not bufSize alone: that follows in updateWindow, and a frame may be drawn
-// before it, just after a switch to a machine with a taller raster (48K or Next to
-// Pentagon, at overscan) - read past its end - or another line length.
+// the copy must have the raster's shape and hold all of it
 static bool frame_copy_fits() {
 	const Video* vid = conf.zx->vid;
-	const int size = vid->full.x * 8 * vid->full.y * (vid->linedbl ? 2 : 1);
-	return (shownNums.fullX == vid->full.x) && (shownNums.fullY == vid->full.y) && ((int)shownImg.size() >= size);
+	return (shownNums.fullX == vid->full.x) && (shownNums.fullY == vid->full.y) && ((int)shownImg.size() >= vid_raster_bytes(vid));
 }
 
 // A paused machine is only drawn by the gui thread itself, so bufimg is safe then.

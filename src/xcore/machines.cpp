@@ -1840,8 +1840,8 @@ static bool mac_same_roms(const xRomset* rs, const xRomset* set) {
 
 // everything about the machine in use that differs from what it ships with
 
-// withSoundPicks: the user's sound picks over Global too, which are no part of what the machine is
-static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoundPicks = true) {
+// withPicks: the user's sound and view picks too, which are no part of what the machine is
+static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPicks = true) {
 	if (!mac || !conf.zx) return;
 	Computer* comp = conf.zx;
 	std::string cpu = comp->cpu->core->name;
@@ -1868,7 +1868,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	mac_put_yn(out, "4t-border", comp->vid->brdstep & 0x06, mac->brd4t);
 	mac_put_yn(out, "snow", snowUser, mac->snow);
 	mac_put_yn(out, "snow.crash", comp->flgSNOWX, mac->snowcrash);
-	if (brdMinOwn > VID_BRD_NONE)		// with no minimum there is nothing to lift
+	if (withPicks && (brdMinOwn > VID_BRD_NONE))		// with no minimum there is nothing to lift
 		mac_put_yn(out, "border.any", brdAnyUser, mac->brdany);
 	if (comp->hw->id == HW_ROBIK) {		// the board's own: nothing else draws or pages by them
 		mac_put(out, "shadow", mac_word_name(shadowTab, comp->flgSHDW ? MAC_SHADOW_ROBIK : MAC_SHADOW_NONE),
@@ -1892,7 +1892,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withSoun
 	mac_put(out, "beeper", mac_word_name(beepTab, comp->beepType), mac_word_name(beepTab, mac->beepType));
 	mac_put_yn(out, "beeper.mic", comp->beep->mic, mac->beepmic);
 	// the user's own over Global: none ships, so any is written
-	if (withSoundPicks) {
+	if (withPicks) {
 		mac_put(out, "psg.layout", mac_snd_key(stereoTab, conf.snd.own.lay), mac_snd_key(stereoTab, mac->snd.lay));
 		mac_put(out, "board.filter", mac_snd_key(beepTab, conf.snd.own.board), mac_snd_key(beepTab, mac->snd.board));
 	}
@@ -1993,7 +1993,7 @@ std::string xm_signature() {
 	const xMachine* base = xm_stock(conf.macId);
 	if (!macLive || !conf.zx || !base) return "";
 	QList<xMacLine> lines;
-	mac_put_all(lines, base, false);	// a sound pick neither ends a recording nor the rewind
+	mac_put_all(lines, base, false);	// a sound or view pick neither ends a recording nor the rewind
 	std::string res = conf.macId;
 	for (const xMacLine& ln : lines)
 		res += "\n" + ln.sect + "." + ln.name + "=" + ln.val;
