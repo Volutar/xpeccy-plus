@@ -375,6 +375,20 @@ void MainWin::netTestEvents(int ms, unsigned seed) {
 	next();
 }
 
+// Tests (--np-open): the host opens a file as a person would, once the session stands at
+// that frame end with a guest in
+void MainWin::netTestOpen(int frame, const QString& path) {
+	QTimer* t = new QTimer(this);
+	connect(t, &QTimer::timeout, this, [this, t, frame, path]() {
+		if (netSyncGuests.isEmpty() || (np_sync_status().frame < frame)) return;
+		t->stop();
+		t->deleteLater();
+		xlog(XLG_INPUT, XLL_INFO, "netplay test: the host opens %s", path.toLocal8Bit().constData());
+		openMedia(path, FG_ALL, 0, AR_RUN);		// started, no question
+	});
+	t->start(50);
+}
+
 // the menu as the session stands: how to start one, or who is in and how to leave
 void MainWin::fillNetMenu(QMenu* mnu) {
 	mnu->clear();

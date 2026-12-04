@@ -132,6 +132,10 @@ void np_sync_log(const char* path);
 void np_sync_test_cost(int us, int frames);
 // tests: a guest changes a byte of its memory at that frame end (the host finds it and resyncs)
 void np_sync_test_spoil(int frame);
+// tests (--np-keys, ethread.cpp): the bench's key script pressed at the session's frame ends;
+// it returns the frame end past its last key
+int np_test_keys(const char* spec);
+void np_test_keys_step(Computer*, int frame);
 
 // The bench's peer (--bench-np, npsync.cpp): one side of a session of `slots`, owning
 // `local`; the others' records come lateMin-lateMax frames late, from the seed. noise:

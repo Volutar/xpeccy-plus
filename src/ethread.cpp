@@ -1402,6 +1402,20 @@ static void bench_keys_step(Computer* comp, int frame, int kinds = ~0, int slot 
 	}
 }
 
+// Tests (--np-keys): the bench's key script in a netplay session, its frames the session's
+// frame ends; the frame end past its last key
+int np_test_keys(const char* spec) {
+	bench_keys_parse(spec);
+	int last = 0;
+	for (benchKey& k : bkList)
+		last = std::max(last, k.at + k.hold);
+	return last;
+}
+
+void np_test_keys_step(Computer* comp, int frame) {
+	bench_keys_step(comp, frame, (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_PC));
+}
+
 // Between the bench's cycles: whoever waits for the machine (DeZog's server) gets
 // it, and while DeZog holds it stopped the bench waits, out of the lock. 1 = held
 static int bench_held() {

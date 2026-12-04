@@ -164,6 +164,8 @@ void help() {
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
 	printf("--np-spoil F\t\ttests: a guest changes a byte of its memory at frame F\n");
+	printf("--np-keys SPEC\t\ttests: as --bench-keys, at the session's frames; --np-noise after it\n");
+	printf("--np-open F:FILE\ttests: the host opens FILE at the session's frame F, a guest in\n");
 	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
 	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
 	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
@@ -1031,6 +1033,8 @@ int main(int ac,char** av) {
 	int npTestRole = 0;		// --np-host, --np-join: NP_ROLE_*
 	const char* npTestServer = NULL;
 	int npTestEvents = 0;		// --np-events: ms between the host's events, about
+	const char* npTestKeys = NULL;	// --np-keys: the bench's key script at the session's frames
+	const char* npTestOpen = NULL;	// --np-open F:FILE
 	int npTestNoise = 0;		// --np-noise: joystick presses in 100 frames, this side's slot
 	unsigned npTestSeed = 1;
 	const char* bnState = NULL;	// the raw machine state at the end, for a byte diff of two runs
@@ -1197,6 +1201,10 @@ int main(int ac,char** av) {
 				npTestServer = av[i++];
 			} else if (!strcmp(parg,"--np-log")) {
 				np_sync_log(av[i++]);
+			} else if (!strcmp(parg,"--np-keys")) {
+				npTestKeys = av[i++];
+			} else if (!strcmp(parg,"--np-open")) {
+				npTestOpen = av[i++];
 			} else if (!strcmp(parg,"--np-spoil")) {
 				np_sync_test_spoil(atoi(av[i++]));
 			} else if (!strcmp(parg,"--np-events")) {
@@ -1376,10 +1384,13 @@ int main(int ac,char** av) {
 	if (!app.pendingFile.isEmpty()) given = true;
 	open_pending(app, mwin);
 	if (npLocal) np_local_start(conf.zx);
+	int npKeysEnd = npTestKeys ? np_test_keys(npTestKeys) : 0;
 	if (npTestNoise > 0) {
 		// half of the presses on the joystick, half on keys games take: the menus' digits,
-		// Q A O P M
-		np_frame_source = [npTestNoise, npTestSeed](Computer*, int, int frame) {
+		// Q A O P M; past the key script
+		np_frame_source = [npTestNoise, npTestSeed, npKeysEnd](Computer* comp, int, int frame) {
+			if (npKeysEnd) np_test_keys_step(comp, frame);
+			if (frame < npKeysEnd) return;
 			static const char keys[] = "0123456789qaopm";
 			unsigned long long r = x_splitmix64(((unsigned long long)npTestSeed << 32) ^ (unsigned)frame);
 			if ((int)(r % 100) >= npTestNoise) return;
@@ -1392,9 +1403,15 @@ int main(int ac,char** av) {
 				np_in_key(&ent, down, 0);
 			}
 		};
+	} else if (npKeysEnd) {
+		np_frame_source = [](Computer* comp, int, int frame) {np_test_keys_step(comp, frame);};
 	}
 	if (npTestRole) mwin.netTestStart(npTestRole, QString::fromLocal8Bit(npTestServer));
 	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed);
+	if ((npTestRole == NP_ROLE_HOST) && npTestOpen) {
+		const char* c = strchr(npTestOpen, ':');
+		if (c) mwin.netTestOpen(atoi(npTestOpen), QString::fromLocal8Bit(c + 1));
+	}
 
 	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), conf.dbg.pos.isNull() ? 0 : PW_CLIENT);	// 0,0: never moved, the frame's corner
 	if (!hlp) dezog_apply();

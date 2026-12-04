@@ -636,6 +636,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	public:
 		void netTestStart(int role, const QString& server);
 		void netTestEvents(int ms, unsigned seed);
+		void netTestOpen(int frame, const QString& path);
 	private:
 		void netUpdate();
 		void fillNetMenu(QMenu*);
