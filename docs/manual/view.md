@@ -390,6 +390,12 @@ on the ZX screen only, not on the screens of other modes; on the ZX Spectrum Nex
 includes NextZXOS's own small text, such as the Browser and the welcome pages. It is off
 by default, and the switch is remembered.
 
+Crisp Text finds the text only by how it looks, so mistakes are quite possible: a part of a
+picture can be drawn as letters, or a letter as another font's. They are more likely in
+games, where the picture changes all the time. Turn Crisp Text on to read, and off to play.
+How it finds the text and where its letters come from is explained in
+[Crisp Text under the hood](crisp-text.md).
+
 ## Menu Bar, Toolbar and Status Bar
 
 ```{index} Menu Bar; hiding, Toolbar; showing, Status Bar; showing
