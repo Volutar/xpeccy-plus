@@ -400,7 +400,7 @@ void MainWin::updateWindow() {
 	blockSignals(false);
 	// the buffer holds the whole raster, whatever part of it is shown
 	bytesPerLine = comp->vid->full.x * 8;
-	bufSize = bytesPerLine * comp->vid->full.y * (comp->vid->linedbl ? 2 : 1);
+	bufSize = vid_raster_bytes(comp->vid);
 	updateHead();
 	applyOnTop();
 	ptrSync();
@@ -3734,7 +3734,19 @@ void MainWin::initMenuBar() {
 			saveConfig();
 		});
 	}
-	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);	// the submenu itself may be off
+	// per machine: sizes under its border.min can be picked too
+	brdMenu->addSeparator();
+	brdAnyAct = brdMenu->addAction("Allow Smaller Sizes");
+	brdAnyAct->setCheckable(true);
+	connect(brdAnyAct, &QAction::triggered, this, [this](bool on) {
+		emu_lock();
+		xm_border_any_set(conf.zx, on);
+		emu_unlock();
+		vid_set_border_mode(conf.vid.border);
+		optResize();
+		xm_save_over();
+	});
+	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::fillBorderMenu);	// sizes and Allow Smaller Sizes per machine
 	// what fills the room beside a fitted picture: border first or not, then the
 	// fill; the plain picture has black only
 	fillMenu = new xMenu("Side Fill", this);
@@ -4615,13 +4627,15 @@ void MainWin::doOptions() {
 
 // Each size as the Options label gives it on this machine: overscan's is the machine's own.
 // A machine whose screen modes need more border shows that much whatever is picked, so the
-// sizes under it are off, with no size of their own to give, and the whole submenu is off
-// where the machine always shows its whole frame.
+// sizes under it are off, with no size of their own to give - unless Allow Smaller Sizes is
+// on, which a machine with no minimum has nothing to do with.
 void MainWin::fillBorderMenu() {
 	Video* vid = conf.zx->vid;
 	int shown = qMax(conf.vid.border, vid->brdmin);
-	brdMenu->setEnabled(vid->brdmin < VID_BRD_OVERSCAN);
+	brdAnyAct->setEnabled(xm_border_min() > VID_BRD_NONE);
+	brdAnyAct->setChecked(brdAnyAct->isEnabled() && xm_border_any());
 	foreach(QAction* act, brdMenu->actions()) {
+		if (act->isSeparator() || (act == brdAnyAct)) continue;
 		int mode = act->data().toInt();
 		QString name = QString(brd_mode_name(mode));
 		name[0] = name[0].toUpper();

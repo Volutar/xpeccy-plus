@@ -1792,7 +1792,7 @@ void SetupWin::fillPages() {
 	ui.bszsld->setValue(conf.vid.border);
 	// the setting is global and stays as it was; only this machine ignores it
 	ui.bszsld->setEnabled(comp->vid->brdmin < VID_BRD_OVERSCAN);
-	ui.bszsld->setToolTip(ui.bszsld->isEnabled() ? QString() : tr("This machine always shows its whole frame"));
+	ui.bszsld->setToolTip(ui.bszsld->isEnabled() ? QString() : tr("Set in View > Border for this machine"));
 	chabsz();
 	ui.pathle->setText(QString::fromStdString(conf.scrShot.dir));
 	ui.ssfbox->setCurrentIndex(ui.ssfbox->findData(QString::fromStdString(conf.scrShot.format)));

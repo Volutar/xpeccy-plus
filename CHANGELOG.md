@@ -11,6 +11,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
+- **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
+  Sizes lets any border size be picked there, a smaller one too.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
 
@@ -18,6 +20,8 @@ before that point is upstream's history and is not repeated here.
 
 - **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
   every machine, as on a ZX Evolution board; before, a quarter of that. *(reported by djdron)*
+- **Pentagon at overscan**: switching to it from a ZX Spectrum 48K or a Next no longer crashes
+  the emulator.
 
 ## 2026.11 - 2026-11-30
 

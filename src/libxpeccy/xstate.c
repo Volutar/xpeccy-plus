@@ -298,6 +298,7 @@ int xstate_load(xState* st, Computer* comp) {
 	vCoord drb = comp->vid->drb;
 	int drawAll = comp->vid->drawAll;
 	int brdmode = comp->vid->brdmode;
+	int brdmin = comp->vid->brdmin;		// View > Border > Allow Smaller Sizes sets it
 	// What the breakpoint list has set up is the list of now, not of the time
 	// the snapshot was taken: a point added since fires, one deleted is gone
 	int brkMem = comp->flgBRKMEM;
@@ -339,6 +340,7 @@ int xstate_load(xState* st, Computer* comp) {
 	comp->vid->drb = drb;
 	comp->vid->drawAll = drawAll;
 	comp->vid->brdmode = brdmode;
+	comp->vid->brdmin = brdmin;
 	// the buffers are not in the snapshot: the picture is drawn again from the ray
 	comp->vid->still = 0;
 	comp->vid->stillBreak = 1;
