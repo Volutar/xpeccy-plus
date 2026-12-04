@@ -88,6 +88,7 @@ struct npSyncStatus {
 	long long rollbacks = 0, replayed = 0, stalls = 0;
 	int delay = 0;			// D: this side's presses go in this many frames later
 	double ahead = 0;		// frames this side runs ahead of the slowest peer
+	int resyncs = 0;		// host: the machines found apart; guest: the host's machine again
 };
 npSyncStatus np_sync_status();
 
@@ -129,6 +130,8 @@ void np_sync_log(const char* path);
 // tests: a frame run again takes this many us more (a slower host), up to that frame end
 // (0: all along)
 void np_sync_test_cost(int us, int frames);
+// tests: a guest changes a byte of its memory at that frame end (the host finds it and resyncs)
+void np_sync_test_spoil(int frame);
 
 // The bench's peer (--bench-np, npsync.cpp): one side of a session of `slots`, owning
 // `local`; the others' records come lateMin-lateMax frames late, from the seed. noise:

@@ -163,6 +163,7 @@ void help() {
 	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
+	printf("--np-spoil F\t\ttests: a guest changes a byte of its memory at frame F\n");
 	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
 	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
 	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
@@ -1196,6 +1197,8 @@ int main(int ac,char** av) {
 				npTestServer = av[i++];
 			} else if (!strcmp(parg,"--np-log")) {
 				np_sync_log(av[i++]);
+			} else if (!strcmp(parg,"--np-spoil")) {
+				np_sync_test_spoil(atoi(av[i++]));
 			} else if (!strcmp(parg,"--np-events")) {
 				npTestEvents = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-noise")) {

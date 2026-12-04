@@ -346,6 +346,7 @@ void np_frame_end(Computer* comp) {
 // Where the records come from is the feed's: the bench's schedule, or the link.
 
 #define NPE_RING	64		// frame ends kept: more than the latest a record comes
+#define NPE_SUM_STEP	50		// a session sums every so many frame ends, its sides compare them
 
 typedef struct {
 	int frame;			// the frame end it is of, 0: none
@@ -386,6 +387,7 @@ static struct {
 	int deepest;
 	int barrierAt;			// the last frame end every record was waited for at
 	int sumEvery;			// a checksum every so many frame ends, 0: none
+	std::deque<std::pair<int, unsigned long long>> finalSums;	// the last final frame ends summed
 	int picHash;			// the picture hashed at each keep
 } npE;
 
@@ -572,6 +574,10 @@ static void npe_log_final() {
 		}
 		if (npE.log) fprintf(npE.log, "%i %016llx %016llx\n", c, k.sum, k.pic);
 		npE.hFrm = x_mix64(npE.hFrm, (const unsigned char*)&k.pic, 8);
+		if (npE.sumEvery && !(c % NPE_SUM_STEP) && !(c % npE.sumEvery)) {
+			npE.finalSums.push_back({c, k.sum});
+			if (npE.finalSums.size() > 16) npE.finalSums.pop_front();
+		}
 	}
 	while ((npE.base < npE.logged - NPE_RING) && !npE.in.empty()) {
 		npE.in.pop_front();
@@ -612,6 +618,7 @@ static void npe_start(Computer* comp, int nslots, int local, const char* log, in
 		npE.knownTo[s] = 0;
 	npE.wrong = INT_MAX;
 	npE.logged = 0;
+	npE.finalSums.clear();
 	npE.liveSpec = 0;
 	npE.hFrm = 0xcbf29ce484222325ULL;
 	npE.rollbacks = npE.replayed = npE.stalls = npE.barriers = npE.sums = npE.sumNs = npE.broken = npE.evCount = npE.replayNs = 0;
@@ -855,6 +862,10 @@ typedef struct {
 	int leads = 0;			// datagrams that went into it
 	int itsLead = 0;		// its own lead over this side, 1/16 frames
 	int itsAfford = NPL_GUESS;	// the frames it can run again in a frame's time
+	int stateAt = 0;		// host: the frame end of the last STATE it was sent
+	int sumFrame = 0;		// host: its last final frame end summed, not compared yet...
+	unsigned long long sum = 0;	// ...and the sum
+	int sumSeen = 0;		// host: compared to this frame end
 	npwOut out;			// what it has not acknowledged
 } nplPeer;
 
@@ -886,6 +897,7 @@ static struct {
 	int heldAt;			// ...the host's frame end as it began
 	int stateIn;			// guest: the frame end of the last STATE in
 	int guestPause;			// guest: its Pause holds everyone (the host lets it)
+	int resyncs;			// host: the machines found apart (npl_compare); guest: STATEs past its first
 	// from the netplay thread
 	std::mutex mx;
 	std::condition_variable cv;
@@ -967,6 +979,7 @@ npSyncStatus np_sync_status() {
 	st.stalls = npE.stalls;
 	st.delay = npL.delay;
 	st.ahead = npL.ahead;
+	st.resyncs = npL.resyncs;
 	return st;
 }
 
@@ -978,6 +991,10 @@ static void npl_send(int peer, const std::vector<uint8_t>& msg, bool reliable) {
 static void npl_send_input() {
 	npwInput head;
 	head.frame = npE.frame;
+	if (!npL.host && !npE.finalSums.empty()) {
+		head.sumFrame = (uint32_t)npE.finalSums.back().first;
+		head.sum = npE.finalSums.back().second;
+	}
 	for (int s = 0; s < npE.nslots; s++)
 		if (s != npLocal) head.acks.push_back({s, (uint32_t)npE.knownTo[s]});
 	for (auto& it : npL.peers) {
@@ -1031,6 +1048,11 @@ static void npl_take_inbox() {
 		p.leads++;
 		p.itsLead = m.second.lead;
 		p.itsAfford = m.second.afford;
+		int sf = (int)m.second.sumFrame;
+		if (npL.host && (sf > p.sumSeen) && (sf > p.stateAt) && (sf > p.sumFrame)) {
+			p.sumFrame = sf;
+			p.sum = m.second.sum;
+		}
 		for (auto& a : m.second.acks)
 			p.out.ack(a.first, a.second);
 		// a peer speaks for its own slot only
@@ -1176,6 +1198,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 			continue;
 		}
 		npl_send(it.first, msg, true);
+		p.stateAt = cur;
 		// from here on it hears this side's records; its own before it are lost. Those made
 		// for frames past this one (the delay) go to it again
 		p.admitted = 1;
@@ -1321,10 +1344,46 @@ static void npl_record(int cur, const npRec* made) {
 	}
 }
 
+// Host: a guest's sum of a final frame end against this side's of it. Another means the
+// machines went apart - input that should not be there, or state the records do not carry:
+// the machine goes to everyone again (a STATE), and the log says where
+static void npl_compare() {
+	for (auto& it : npL.peers) {
+		nplPeer& p = it.second;
+		if (!p.sumFrame || (p.sumFrame > npE.logged)) continue;	// not final here yet
+		int f = p.sumFrame;
+		p.sumSeen = f;
+		p.sumFrame = 0;
+		if (f <= p.stateAt) continue;
+		for (auto& s : npE.finalSums) {
+			if (s.first != f) continue;
+			if (s.second != p.sum) {
+				npL.resyncs++;
+				npL.stateAll = 1;
+				xlog(XLG_INPUT, XLL_WARN, "netplay: frame end %i differs on peer %i (%s): the machine goes again", f, it.first, conf.macId.c_str());
+			}
+			break;
+		}
+	}
+}
+
+// tests (np_sync_test_spoil): one byte of a guest's memory changed at a frame end, as a
+// machine gone apart would have it
+static int npl_spoilAt = 0;
+
+void np_sync_test_spoil(int frame) {
+	npl_spoilAt = frame;
+}
+
 static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
 	npl_take_inbox();
+	if (npl_spoilAt && !npL.host && (npL.state == NPS_PLAYING) && (cur >= npl_spoilAt)) {
+		npl_spoilAt = 0;
+		memWr(comp->mem, 0x5800 + 31, memRd(comp->mem, 0x5800 + 31) ^ 0x3f);
+		xlog(XLG_INPUT, XLL_WARN, "netplay test: memory spoiled at frame %i", cur);
+	}
 	// this side's record of the frame: from the frame its slot plays from
 	static npRec made = {NULL, 0, 0};
 	if (np_frame_source) np_frame_source(comp, -1, cur);
@@ -1355,6 +1414,7 @@ static void npl_boundary(Computer* comp) {
 			npl_send(npL.hostPeer, o.b, true);
 		}
 	}
+	if (npL.host) npl_compare();
 	npl_send_input();
 	npl_time_sync(comp);
 	if (npE.log && !(cur % 500))		// tests: how the session went so far (np_cmp skips the line)
@@ -1405,6 +1465,7 @@ static void npl_reset() {
 	npL.heldAt = 0;
 	npL.stateIn = 0;
 	npL.guestPause = 0;
+	npL.resyncs = 0;
 	npL.ahead = 0;
 	npL.delay = 0;
 	npL.delayLow = 0;
@@ -1424,7 +1485,7 @@ static void npl_reset() {
 static void npl_engine(Computer* comp, int nslots, int local) {
 	npe_start(comp, nslots, local, npl_log, 0, npl_wait);
 	pause_del(PR_MENU | PR_FOCUS | PR_SAVES);	// the window's own: they stop no one in a session
-	npE.sumEvery = npl_log ? 1 : 0;
+	npE.sumEvery = npl_log ? 1 : NPE_SUM_STEP;
 	npE.picHash = npl_log ? 1 : 0;
 }
 
@@ -1602,7 +1663,9 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	npE.wrong = INT_MAX;
 	npE.liveSpec = 0;
 	x_media_spec = 0;
+	if (!fresh) npL.resyncs++;
 	npL.stateIn = f;
+	npE.finalSums.clear();			// another machine's
 	if (f > npL.heldAt) npL.held = 0;	// a STATE sent before the hold began does not end it
 	npe_barrier(f);
 	npe_keep(comp, f);
