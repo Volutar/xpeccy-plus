@@ -313,8 +313,6 @@ void tapStoreBlock(Tape* tap) {
 	for (i = 0; i < 11; i++) siglens[i]=0;
 	int cnt = 0;
 	TapeBlock* tblk = &tap->tmpBlock;
-	x_media_wanted += x_media_spec;
-	if (x_media_spec) return;		// a frame run on a guess writes no medium
 	if (tblk->sigCount < 1) return;
 	if (!tblk->data) return;
 	for (i = 0; i < tblk->sigCount; i++) {
@@ -884,7 +882,10 @@ void tap_sync_slow(Tape* tap, int ns) {
 	tap->tickAcc &= (1LL << TAPE_RATE_BITS) - 1;
 	if (tap->on) {
 		if (tap->rec && x_media_spec) {
-			x_media_wanted++;	// a recording writes the medium: not in a frame run on a guess
+			// a recording writes the medium: not in a frame run on a guess. Waiting for its
+			// first edge it writes nothing, and nothing has to wait
+			if ((tap->oldRec != tap->levRec) || (!tap->wait && (tap->tmpBlock.sigCount > 0)))
+				x_media_wanted++;
 		} else if (tap->rec) {
 			if (tap->wait) {
 				if (tap->oldRec != tap->levRec) {

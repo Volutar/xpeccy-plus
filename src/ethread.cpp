@@ -317,6 +317,11 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 	// included, which moves it on without ever playing it. Play, a rewind or
 	// another tape hands it back.
 	if (tap->userStop) return;
+	// a recording the trap may stop is stored then (tapStop): not in a frame run on a guess
+	if (tap->rec && tap->on) {
+		x_media_wanted += x_media_spec;
+		if (x_media_spec) return;
+	}
 	// A load asks for a tape that has run out: "Rewind at end" winds it back here
 	// too, not only under the Play button - to the block asked for, its flag (A')
 	// and its length, or on to the next tape of its set when the block is not on
@@ -518,9 +523,9 @@ void xThread::tap_hand_over(Computer* comp, int blk, int base, int dir) {
 }
 
 void xThread::tap_catch_save(Computer* comp) {
-	x_media_wanted += x_media_spec;
-	if (x_media_spec) return;		// a frame run on a guess saves nothing: it runs again
 	if (tape_flash()) {
+		x_media_wanted += x_media_spec;
+		if (x_media_spec) return;	// a frame run on a guess saves nothing: it runs again
 		unsigned short de = comp->cpu->regDE;	// len
 		unsigned short ix = comp->cpu->regIX;	// adr
 		unsigned char crc = comp->cpu->regA;	// block type
