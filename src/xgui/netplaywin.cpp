@@ -84,6 +84,9 @@ void net_host_dialog(QWidget* parent) {
 	QLineEdit* server = net_server_edit();
 	QCheckBox* relay = new QCheckBox;
 	relay->setChecked(conf.netplay.relayOnly);
+	QCheckBox* guestPause = new QCheckBox;
+	guestPause->setChecked(conf.netplay.guestPause);
+	guestPause->setObjectName("npGuestPause");
 	// names for the control port's tests
 	name->setObjectName("npName");
 	session->setObjectName("npSession");
@@ -96,6 +99,7 @@ void net_host_dialog(QWidget* parent) {
 	sheet.field("Server", server);
 	sheet.line();
 	sheet.check(relay, "Relay only", "Guests never see your address:\nall goes through the server's relay");
+	sheet.check(guestPause, "Guests may pause", "A guest's Pause holds everyone;\noff, Pause is yours alone");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
@@ -125,6 +129,7 @@ void net_host_dialog(QWidget* parent) {
 	conf.netplay.name = name->text().trimmed().toStdString();
 	conf.netplay.session = session->text().trimmed().toStdString();
 	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
+	conf.netplay.guestPause = guestPause->isChecked() ? 1 : 0;
 	net_keep_server(QString::fromStdString(c.server));
 	saveConfig();
 	np_host(c);

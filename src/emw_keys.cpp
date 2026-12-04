@@ -391,7 +391,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_SPEED_DOWN:
 				if (comp->rzx.play) {
 					setMessage(" not in RZX ");
-				} else {
+				} else if (!netHostOnly()) {
 					int pos = xspeed_get() + ((xkey == XCUT_SPEED_UP) ? 1 : -1);
 					if ((pos < 0) || (pos > xspeed_max())) {
 						setMessage(" limit reached ");

@@ -3,6 +3,7 @@
 #include "xgui.h"
 #include "xcore/xcore.h"
 #include "../filer.h"
+#include "xcore/npsync.h"
 #include "ui_tapeexp.h"
 
 TapeWin::TapeWin(QWidget *par):QDialog(par) {
@@ -116,29 +117,45 @@ void TapeWin::updList(Tape* tape) {
 		ui.tapeList->selectRow(row);
 }
 
-// slots
+// slots: a guest's tape is the host's; the host's change goes to everyone
+
+static bool tape_guest() {
+	return np_sync_refuse();
+}
+
+static void tape_changed() {
+	np_event(NPV_MEDIA);
+}
 
 void TapeWin::doPlay() {
+	if (tape_guest()) return;
 	Tape* tap = conf.zx->tape;
 	tapUserPlay(tap);
+	tape_changed();
 	upd(tap);
 }
 
 void TapeWin::doStop() {
+	if (tape_guest()) return;
 	Tape* tap = conf.zx->tape;
 	tapUserStop(tap);
+	tape_changed();
 	upd(tap);
 }
 
 void TapeWin::doRec() {
+	if (tape_guest()) return;
 	Tape* tap = conf.zx->tape;
 	tapRec(tap);
+	tape_changed();
 	upd(tap);
 }
 
 void TapeWin::doRewind() {
+	if (tape_guest()) return;
 	Tape* tap = conf.zx->tape;
 	tapRewind(tap, 0);
+	tape_changed();
 	upd(tap);
 }
 
@@ -222,21 +239,27 @@ void TapeWin::setOptions() {
 }
 
 void TapeWin::doBlkUp() {
+	if (tape_guest()) return;
 	ui.tapeList->blkMove(conf.zx->tape, -1);
+	tape_changed();
 }
 
 void TapeWin::doBlkDn() {
+	if (tape_guest()) return;
 	ui.tapeList->blkMove(conf.zx->tape, 1);
+	tape_changed();
 }
 
 void TapeWin::doBlkDel() {
+	if (tape_guest()) return;
 	ui.tapeList->blkDel(conf.zx->tape);
+	tape_changed();
 }
 
 void TapeWin::doToDisk(QAction* act) {
 	Computer* comp = conf.zx;
 	int row = ui.tapeList->current();
-	if ((row < 0) || !act) return;
+	if ((row < 0) || !act || tape_guest()) return;
 	int drv = act->data().toInt() & 3;
 	if (!tape_disk_ready(comp, drv)) return;
 	QString msg;
@@ -253,22 +276,25 @@ void TapeWin::doToDisk(QAction* act) {
 void TapeWin::doDClick(QModelIndex idx) {
 	int row = idx.row();
 	int col = idx.column();
-	if (col == TCC_BRK) return;
+	if ((col == TCC_BRK) || tape_guest()) return;
 	tapRewind(conf.zx->tape, row);
+	tape_changed();
 	updList(conf.zx->tape);
 }
 
 void TapeWin::doClick(QModelIndex idx) {
 	int row = idx.row();
 	int col = idx.column();
-	if (col != TCC_BRK) return;
+	if ((col != TCC_BRK) || tape_guest()) return;
 	conf.zx->tape->blkData[row].breakPoint ^= 1;
+	tape_changed();
 	updList(conf.zx->tape);
 }
 
 void TapeWin::setSpeed(int s) {
 	if (s < 95) return;
-	if (s > 105) return;
+	if ((s > 105) || tape_guest()) return;
 	tape_set_speed(conf.zx->tape, s);
+	tape_changed();
 	ui.labSpeedVal->setText(QString("%0%").arg(s));
 }

@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 
 #include "cheats.h"
+#include "npsync.h"
 #include "xcore.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 
@@ -103,6 +104,12 @@ static int ch_resolve(Computer* comp, xTrainer* tr, const chState* st, QString* 
 	return POK_FITS;
 }
 
+// the memory changed from outside: a recording and a session hear of it
+static void ch_touched() {
+	rzx_rec_touch();
+	np_event(NPV_POKE);
+}
+
 // a trainer's bytes back; none while an RZX plays, whose frames own the memory
 static bool ch_undo(Computer* comp, xTrainer* tr, int val) {
 	if (!comp || comp->rzx.play) return false;
@@ -117,7 +124,7 @@ static void ch_drop_file(Computer* comp) {
 		if (ch_state[i].on && ch_undo(comp, &ch_file.list[i], ch_state[i].val))
 			wrote = true;
 	}
-	if (wrote) rzx_rec_touch();
+	if (wrote) ch_touched();
 	pok_free(&ch_file);
 	ch_state.clear();
 	ch_path.clear();
@@ -141,7 +148,7 @@ static void ch_all_back() {
 		ch_state[i].on = 0;
 		ch_state[i].mismatch = 0;
 	}
-	if (wrote) rzx_rec_touch();
+	if (wrote) ch_touched();
 	ch_changed();
 }
 
@@ -293,7 +300,7 @@ void cheats_clear() {
 	chLock lock;
 	ch_drop_file(ch_comp);
 	if (ch_hand_st.on && ch_undo(ch_comp, &ch_hand, 0))
-		rzx_rec_touch();
+		ch_touched();
 	pok_trainer_free(&ch_hand);
 	ch_hand_st = {0, -1, 0};
 	ch_changed();
@@ -324,7 +331,7 @@ int cheats_set(Computer* comp, int idx, bool on, bool force, QString* miss) {
 		pok_undo(comp, tr, st->val);
 	}
 	st->on = on;
-	rzx_rec_touch();
+	ch_touched();
 	ch_changed();
 	return POK_FITS;
 }
@@ -350,7 +357,7 @@ int cheats_hand_poke(Computer* comp, int adr, int val) {
 		ch_hand_st.on = 1;
 		ch_comp = comp;
 	}
-	rzx_rec_touch();
+	ch_touched();
 	ch_changed();
 	return res;
 }
@@ -358,7 +365,7 @@ int cheats_hand_poke(Computer* comp, int adr, int val) {
 void cheats_hand_clear(Computer* comp) {
 	chLock lock;
 	if (ch_hand_st.on && ch_undo(comp, &ch_hand, 0))
-		rzx_rec_touch();
+		ch_touched();
 	pok_trainer_free(&ch_hand);
 	ch_hand_st = {0, -1, 0};
 	ch_changed();
@@ -434,7 +441,7 @@ static void ch_back(Computer* comp, xTrainer* tr, chState* st, const char* name)
 		case POK_AT_ON: break;
 		case POK_AT_OFF:
 			pok_apply(comp, tr, st->val);
-			rzx_rec_touch();
+			ch_touched();
 			xlog(XLG_CORE, XLL_INFO, "cheats: '%s' poked again after going back", name);
 			break;
 		default:

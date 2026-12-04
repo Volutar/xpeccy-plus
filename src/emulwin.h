@@ -628,11 +628,14 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QSet<int> netSyncGuests;
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();
+		int netPauseMask(int msk, bool on);
+		bool netHostOnly();
 		// tests (--np-host, --np-join): a session started, guests let in, no questions
 		int netTest = 0;		// NP_ROLE_*
 		QString netTestServer;
 	public:
 		void netTestStart(int role, const QString& server);
+		void netTestEvents(int ms, unsigned seed);
 	private:
 		void netUpdate();
 		void fillNetMenu(QMenu*);

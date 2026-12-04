@@ -2,6 +2,7 @@
 
 #include "vkeyboard.h"
 #include "xcore/xcore.h"
+#include "xcore/npsync.h"
 #include "xgui/xgui.h"
 
 #include <algorithm>
@@ -935,7 +936,7 @@ void keyWindow::checkReset() {
 		if ((n != held) && !((n < latched.size()) && latched[n])) return;
 		count++;
 	}
-	if (!count || !conf.zx) return;
+	if (!count || !conf.zx || np_sync_refuse()) return;
 	emu_lock();
 	x_user_reset(conf.zx, RES_DEFAULT);
 	emu_unlock();

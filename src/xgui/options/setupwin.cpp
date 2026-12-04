@@ -56,6 +56,7 @@
 #include "xgui/favorites.h"
 #include "xcore/gamepad.h"
 #include "xcore/xcore.h"
+#include "xcore/npsync.h"
 #include "xcore/vscalers.h"
 #include "xgui/bezelskin.h"
 #include "xcore/sound.h"
@@ -1597,6 +1598,10 @@ static void fullscreenTip(QCheckBox* box) {
 // where it was last, this run or the one before; the first time over the main window
 void SetupWin::start() {
 	fillPages();
+	// a guest's machine is the host's: its page is not this side's to change
+	const bool guest = np_sync_guest();
+	ui.tab1->setEnabled(!guest);
+	ui.pageList->item(ui.pages->indexOf(ui.tab1))->setToolTip(guest ? "The machine is the host's" : QString());
 	bool shown = isVisible();
 	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
 	const bool placed = conf.win.optPlaced;
@@ -2102,7 +2107,9 @@ void SetupWin::apply() {
 	// the NeoGS flash is every machine's, so it goes in before a switch builds the
 	// new machine; a NeoGS reads it when it is the card and the file is new to it
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
-	if (another) {
+	if (np_sync_guest()) {
+		another = false;	// the host's (start() leaves the page off)
+	} else if (another) {
 		xm_choose(mid);
 	} else {
 		applyMachine();

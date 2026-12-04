@@ -49,8 +49,9 @@ void np_frame_end(Computer*);
 //   NPV_STATE  x_state_replaced(): a reset, the power, a snapshot or file loaded, another machine
 //   NPV_MEDIA  x_media_replaced(): a tape or disk put in or taken out
 //   NPV_SPEED  xspeed_set(), xm_turbo_step(): the CPU's clock
+//   NPV_POKE   a cheat or a poke of the user's; the tape's buttons go as NPV_MEDIA
 // The autostart reads the machine and presses Play: the bench waits on it frame by frame.
-enum {NPV_STATE = 1, NPV_MEDIA, NPV_SPEED};
+enum {NPV_STATE = 1, NPV_MEDIA, NPV_SPEED, NPV_POKE};
 void np_event(int kind);
 
 // What a session turns off or keeps to itself (the guards), and where:
@@ -102,10 +103,27 @@ void np_sync_admit(int peer, int slot);
 bool np_sync_state_in(Computer*, int peer, const std::vector<uint8_t>& msg);
 // a STATE's snapshot, for the window to put in first; false: broken
 bool np_sync_state_szx(const std::vector<uint8_t>& msg, size_t* at, size_t* len);
+// a STATE as it came, opened (inflated) for the calls above; false: broken
+bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* msg);
 // the session over on this side (out of the lock)
 void np_sync_end(Computer*);
 // between the emulation's cycles (held): true while the machine must wait for records
 bool np_sync_wait(Computer*);
+// host, each turn of the emulation's loop: a pause, autostart or fast loading holds the
+// session (its guests wait), a STATE ends it
+void np_sync_phase(Computer*);
+int np_sync_held();			// host: holding, guest: held, as NPH_* (npwire.h); 0 not
+bool np_sync_guest();			// this side is a guest in a session
+// guest: Pause asks the host (on -1: the other way from how the session stands); false when
+// the host does not let it
+bool np_sync_guest_pause(int on);
+// a guest's change to the machine is the host's: true there, and np_refused says so
+bool np_sync_refuse();
+extern std::function<void()> np_refused;
+// the machine a STATE is of: its id and xm_signature()
+bool np_sync_state_machine(const std::vector<uint8_t>& msg, std::string* id, std::string* sig);
+// a guest, before a STATE's machine goes in: the session's settings (the clock, the tape's)
+bool np_sync_state_pre(Computer*, const std::vector<uint8_t>& msg);
 // tests: every final frame end's checksum and picture into this file, for the next session
 void np_sync_log(const char* path);
 // tests: a frame run again takes this many us more (a slower host), up to that frame end

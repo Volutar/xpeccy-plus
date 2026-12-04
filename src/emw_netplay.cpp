@@ -8,6 +8,7 @@
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
+#include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
 #include "libxpeccy/xhash.h"
 
@@ -112,16 +113,44 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		box.exec();
 		return;
 	}
+	if ((type == NPW_HOLD) && (st.role == NP_ROLE_GUEST)) {
+		int why = g.u8();
+		static const char* say[] = {"", "paused", "loading", "busy"};
+		setMessage(QString(" Held by the host: %0 ").arg(say[((why >= NPH_PAUSE) && (why <= NPH_OTHER)) ? why : NPH_OTHER]));
+		return;
+	}
+	if ((type == NPW_PAUSE) && (st.role == NP_ROLE_HOST)) {
+		// a guest's Pause: everyone's, if the host lets guests pause
+		int on = g.u8();
+		if (conf.netplay.guestPause && !g.bad && netSyncGuests.contains(peer)) {
+			pause(on != 0, PR_PAUSE);
+			if (on) setMessage(" Paused by a guest ");
+		}
+		return;
+	}
 	if ((type == NPW_STATE) && (st.role == NP_ROLE_GUEST)) {
-		size_t at, len;
-		bool ok = np_sync_state_szx(msg, &at, &len);
+		std::vector<uint8_t> state;		// the message opened
+		size_t at = 0, len = 0;
+		bool ok = np_sync_state_open(msg, &state) && np_sync_state_szx(state, &at, &len);
+		// the host switched machines: so does this side, if it has that one alike
+		std::string id, sig;
+		if (ok && np_sync_state_machine(state, &id, &sig) && ((id != conf.macId) || (sig != xm_signature()))) {
+			if ((id != conf.macId) && xm_find(id)) setMachine(id);
+			if (sig != xm_signature()) {
+				np_sync_end(conf.zx);
+				np_leave();
+				QMessageBox::warning(this, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(id)));
+				return;
+			}
+			setMessage(QString(" Netplay: switched to %0, the host's machine ").arg(QString::fromStdString(id)));
+		}
 		if (ok) {
 			np_guards_on();
 			emu_lock();
-			ok = np_szx_put(conf.zx, msg.data() + at, len);
+			ok = np_sync_state_pre(conf.zx, state) && np_szx_put(conf.zx, state.data() + at, len);
 			if (ok) {
 				x_state_replaced();		// a guest's own: np_event leaves it
-				ok = np_sync_state_in(conf.zx, peer, msg);
+				ok = np_sync_state_in(conf.zx, peer, state);
 			}
 			emu_unlock();
 		}
@@ -133,7 +162,28 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	}
 }
 
+// A pause in a session: one for the window's sake (a menu, the focus, Save History) stops
+// no one. The host's others hold the session (np_sync_phase); a guest's stop nothing - its
+// Pause asks the host, when the host lets guests pause (a toggle; off: go on). What is left of
+// the mask
+// A guest's change to the machine (Open, Reset, the tape's buttons...): the host's
+bool MainWin::netHostOnly() {
+	return np_sync_refuse();
+}
+
+int MainWin::netPauseMask(int msk, bool on) {
+	if (!on) {
+		if ((msk & PR_PAUSE) && np_sync_guest()) np_sync_guest_pause(0);
+		return msk;		// whatever stops this side goes off
+	}
+	msk &= ~(PR_MENU | PR_FOCUS | PR_SAVES);
+	if (!np_sync_guest()) return msk;
+	if ((msk & PR_PAUSE) && !np_sync_guest_pause(-1)) setMessage(" Pause is the host's ");
+	return msk & (PR_QUIT | PR_EXIT | PR_EXTRA);
+}
+
 void MainWin::initNetplay() {
+	np_refused = [this]() {setMessage(" The machine is the host's ");};
 	np_sync_install([this](int peer, const std::vector<uint8_t>& msg) {
 		// the netplay thread
 		QMetaObject::invokeMethod(this, [this, peer, msg]() {netSyncMessage(peer, msg);}, Qt::QueuedConnection);
@@ -170,6 +220,8 @@ void MainWin::netUpdate() {
 			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
 		np_sync_end(conf.zx);
 		netSyncGuests.clear();
+		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
+		watchTapeSet(conf.zx);
 	}
 	// what happened, briefly, where the status bar has room for it
 	if (st.noteSeq != netNotes) {
@@ -270,6 +322,57 @@ void MainWin::netTestStart(int role, const QString& server) {
 			np_join(c);
 		}, Qt::QueuedConnection);
 	});
+}
+
+// Tests (--np-events): the host does what a person at it would, at random, every ms ms
+// or so while a guest plays - a reset, a poke, the CPU's clock, a pause, the Debugger in
+// and out, the tape's Play or Stop. Each is a STATE to everyone, or a hold and then one
+void MainWin::netTestEvents(int ms, unsigned seed) {
+	static unsigned r = 1;
+	r = seed ? seed : 1;
+	static int every = 1000;
+	every = qMax(100, ms);
+	static std::function<void()> next;
+	next = [this]() {
+		r = r * 1103515245u + 12345u;
+		int wait = every / 2 + (int)((r >> 8) % (unsigned)every);
+		QTimer::singleShot(wait, this, [this]() {
+			if (netSyncGuests.isEmpty() || conf.emu.pause) {
+				next();
+				return;
+			}
+			r = r * 1103515245u + 12345u;
+			int kind = (r >> 16) % 12;
+			const char* what = "";
+			if (kind == 0) {
+				what = "reset";
+				resetMachine(RES_DEFAULT);
+			} else if (kind <= 3) {
+				what = "poke";
+				emu_lock();
+				cheats_hand_poke(conf.zx, 0x5800 + (int)((r >> 4) % 768), (int)(r >> 24) & 0xff);
+				emu_unlock();
+			} else if (kind <= 5) {
+				what = "clock";
+				xspeed_set(xspeed_get() ? XSPD_NORMAL : XSPD_NORMAL + 1);
+			} else if (kind <= 7) {
+				what = "pause";
+				pause(true, PR_PAUSE);
+				QTimer::singleShot(150 + (int)((r >> 3) % 400), this, [this]() {pause(false, PR_PAUSE);});
+			} else if (kind <= 9) {
+				what = "debugger";
+				pause(true, PR_DEBUG);
+				conf.zx->flgDBG = 1;
+				QTimer::singleShot(150 + (int)((r >> 3) % 400), this, [this]() {dbgReturn();});
+			} else {
+				what = "tape";
+				tapStateChanged(TW_STATE, conf.zx->tape->on ? TWS_STOP : TWS_PLAY);
+			}
+			xlog(XLG_INPUT, XLL_INFO, "netplay test: the host's %s", what);
+			next();
+		});
+	};
+	next();
 }
 
 // the menu as the session stands: how to start one, or who is in and how to leave

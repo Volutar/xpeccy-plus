@@ -428,6 +428,10 @@ bool MainWin::saveChanged(bool tape) {
 }
 
 void MainWin::pause(bool p, int msk) {
+	if (np_sync_status().state != NPS_OFF) {
+		msk = netPauseMask(msk, p);
+		if (!msk) return;
+	}
 	// fast mode leaves most frames undrawn: a pause of the user's own waits for
 	// the machine to draw one whole (fast_picture_frame), the others stop it now
 	if (p && (msk & PR_PAUSE) && conf.emu.fast && !conf.emu.pause && fast_picture_busy()) {
@@ -1489,6 +1493,7 @@ void MainWin::menuHide() {
 // connection between tape window & tape state
 
 void MainWin::tapStateChanged(int wut, int val) {
+	if (netHostOnly()) return;
 	Computer* comp = conf.zx;
 	switch(wut) {
 		case TW_STATE:
@@ -1522,6 +1527,7 @@ void MainWin::tapStateChanged(int wut, int val) {
 			emit s_tape_upd(comp->tape);
 			break;
 	}
+	np_event(NPV_MEDIA);		// the host's tape went another way: everyone's does
 }
 
 // the rzx player plays the file it shows again
@@ -2659,6 +2665,7 @@ void MainWin::dropAsk(QString path) {
 // A tape or a disk put into the running machine goes in without holding it
 // (mountMedia); the machine is held only while a dialog can come up.
 void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinned, bool side, const QString& note) {
+	if (netHostOnly()) return;
 	Computer* comp = conf.zx;
 	const QString from = side ? mediaIn(id, drv) : QString();
 	bool held = false;
@@ -4758,6 +4765,7 @@ void MainWin::optApply() {
 }
 
 void MainWin::doDebug() {
+	if (netHostOnly()) return;
 	viewEnd();
 	conf.emu.fast = 0;
 	pause(true, PR_DEBUG);
@@ -5202,6 +5210,7 @@ void MainWin::padWinModal() {
 }
 
 void MainWin::cheatWinShow() {
+	if (netHostOnly()) return;
 	cheatWin->showWindow();
 }
 
@@ -5308,7 +5317,7 @@ void MainWin::watchTapeSet(Computer* comp) {
 	if (set) xlog(XLG_TAPE, XLL_INFO, "one of a set: next comes %s", next.toLocal8Bit().constData());
 	emu_lock();
 	// a session's tape has no set: the next one is a file of this host's, put in as a medium event
-	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active();
+	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active() && (np_sync_status().state == NPS_OFF);
 	emu_unlock();
 	spareTape(comp, set ? next : QString(), place);
 }
@@ -5350,6 +5359,7 @@ void MainWin::spareTape(Computer* comp, const QString& next, const QString& plac
 // whole and the deck is as it was, else read now. Not a user's open: no Recent, and the
 // game stays the one opened. Should it not open, this tape rewinds as a lone one does.
 void MainWin::tapeNext() {
+	if (netHostOnly()) return;
 	Computer* comp = conf.zx;
 	Tape* tap = comp->tape;
 	const QString now = QString::fromLocal8Bit(tap->path ? tap->path : "");
@@ -5398,6 +5408,7 @@ void MainWin::setMachine(const std::string& id) {
 // Read here and now, one after another: a mount in the background would cancel the
 // one before it, and come in after the session's labels, over them
 void MainWin::openSession(const QString& machine, const QStringList& media) {
+	if (netHostOnly()) return;
 	if (!machine.isEmpty()) {
 		std::string id = machine.toLocal8Bit().constData();
 		if (!xm_find(id)) {
@@ -5477,6 +5488,7 @@ void MainWin::reset(QAction* act) {
 
 // off and on again: what a reset keeps (RAM, a divMMC's MAPRAM) goes too
 void MainWin::hardReset() {
+	if (netHostOnly()) return;
 	emu_lock();
 	xm_power_cycle();
 	emu_unlock();
@@ -5496,6 +5508,7 @@ void MainWin::resetTo(int res) {
 // A reset from the running machine's window: one landing mid-opcode lets the opcode
 // finish on the new state, and a jump then takes the pc back from the reset.
 void MainWin::resetMachine(int res) {
+	if (netHostOnly()) return;
 	emu_lock();		// reset re-inits the hardware
 	x_user_reset(conf.zx, res);
 	emu_unlock();
@@ -5503,6 +5516,7 @@ void MainWin::resetMachine(int res) {
 
 // the board's own turbo, one of the steps it declares
 void MainWin::setTurbo(int idx) {
+	if (netHostOnly()) return;
 	Computer* comp = conf.zx;
 	if (comp->turboCount < 2) {
 		setMessage(" model has no Turbo ");

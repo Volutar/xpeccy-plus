@@ -22,8 +22,19 @@ enum {
 	NPW_REFUSE,	// host: [why: NPR_*][words][the host's machine id][machine]
 	NPW_STATE,	// host: the machine at a frame end, before its records (npsync.cpp)
 	NPW_PLAY,	// guest: caught up, its slot may play
-	NPW_PLAYING,	// host: [frame 4] the guest's slot plays from it
+	NPW_PLAYING,	// host: [frame 4][flags: NPF_*] the guest's slot plays from it
+	NPW_HOLD,	// host: [why: NPH_*][frame 4] the session holds; a STATE past that frame ends it
+	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on (NPF_GUEST_PAUSE)
 };
+
+#define NPF_GUEST_PAUSE	1		// PLAYING: a guest's Pause holds everyone
+
+enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER};
+
+// STATE: the session's tape settings
+#define NPT_AUTO	1		// auto play / stop
+#define NPT_REWIND	2		// rewind at end
+#define NPT_NEXT	4		// ...or the next tape of a set
 
 enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN};
 

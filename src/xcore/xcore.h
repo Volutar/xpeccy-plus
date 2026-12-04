@@ -1137,6 +1137,7 @@ struct xConfig {
 		std::string name;	// this player's, as others see it
 		std::string session;	// the name the last session hosted had
 		unsigned relayOnly:1;	// hosting: no one learns this side's address
+		unsigned guestPause:1;	// hosting: a guest's Pause holds everyone
 	} netplay;
 	struct {
 		int check;		// UPC_*: how often to ask GitHub for a newer build

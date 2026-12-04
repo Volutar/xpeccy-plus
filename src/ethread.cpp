@@ -1197,6 +1197,7 @@ void xThread::run() {
 		comp = conf.zx;
 		if (comp) {
 			rzx_begin(comp);
+			np_sync_phase(comp);
 			if (!conf.emu.pause && !np_sync_wait(comp)) {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
@@ -1362,14 +1363,14 @@ static void bench_key_set(Computer* comp, benchKey& k, int press) {
 			if (np_active()) np_in_nmi(press);
 			else comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
 			break;
-		case BK_POWER:
-			if (press) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
+		case BK_POWER:		// the machine's buttons are the host's in a session
+			if (press && !np_sync_guest()) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
 			break;
 		case BK_RESET:
-			if (press) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
+			if (press && !np_sync_guest()) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
 			break;
 		case BK_TURBO:
-			if (press && (comp->turboCount > 1))
+			if (press && (comp->turboCount > 1) && !np_sync_guest())
 				xm_turbo_step(comp, (xm_turbo_index(comp) + 1) % comp->turboCount);
 			break;
 		case BK_PC: {
