@@ -324,4 +324,4 @@ These options act for this start only. The settings in **Options** stay as they 
 If the picture stutters, the log tells why. A line `video: N frames late, worst M ms`
 says a picture came M ms after the one before. `machine` is the longest the emulation
 worked on one frame, `window` the longest a finished frame waited to be shown. When both
-are small, the time went to another program, or to opening a file or applying Options.
+are small, the time went to another program.
