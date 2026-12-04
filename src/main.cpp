@@ -16,6 +16,7 @@
 
 #include "xcore/xcore.h"
 #include "xcore/vidrec.h"
+#include "xcore/framelate.h"
 #include "xcore/log.h"
 #include "xcore/sound.h"
 #include "xcore/pacing.h"
@@ -145,6 +146,7 @@ void help() {
 	printf("--bench-draw-every N\tthe same, and the frames between are not drawn\n");
 	printf("--bench-heat\t\tcollect the memory heat map, hashed with --bench-hash\n");
 	printf("--bench-prof FILE\tWindows only: a sampled profile of the emulation\n");
+	printf("--bench-frames FILE\teach frame's host time in ns, a line a frame, and the worst ones\n");
 	printf("Checks of the emulator itself:\n");
 	printf("--bench-split\t\thash so that a run cut by a snapshot compares with a whole one\n");
 	printf("--bench-rewind N\t1: report the rewind history, 2: check every snapshot in it\n");
@@ -577,6 +579,7 @@ bool xApp::event(QEvent* ev) {
 				pendingFile = path;
 			break;
 		case QEvent::User:
+			flate_taken();		// before the next frame may be handed over
 			frame_taken();
 			emit s_frame();
 			break;
@@ -1134,6 +1137,8 @@ int main(int ac,char** av) {
 				ethread.benchHashEvery = ethread.benchDrawEvery;
 			} else if (!strcmp(parg,"--bench-keys")) {
 				ethread.benchKeys = av[i++];
+			} else if (!strcmp(parg,"--bench-frames")) {
+				ethread.benchFrames = av[i++];
 			} else if (!strcmp(parg,"--bench-apply")) {
 				ethread.benchApplyAt = atoi(av[i++]);
 				ethread.benchApply = [&optw]() {optw.benchApply();};

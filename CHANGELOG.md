@@ -9,6 +9,11 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Added
+
+- **Stutter in the log**: when pictures reach the window late, the log says so at most once a second,
+  and whether the emulation or the window held them up.
+
 ### Changed
 
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller

@@ -65,6 +65,7 @@
 #include "watcher.h"
 #include "xgui/favorites.h"
 #include "xgui/xgui.h"
+#include "xcore/framelate.h"
 #include "xcore/pacing.h"
 #include "xgui/dispsync.h"
 
@@ -678,6 +679,7 @@ MainWin::MainWin(QMainWindow* frm) {
 	warpFail = 0;
 	block = 0;
 	hasPicture = 0;
+	newShown = 0;
 	upSwaps = -1;
 	scrView.flash = new QTimer(this);
 	connect(scrView.flash, &QTimer::timeout, this, [this]() {
@@ -1633,7 +1635,10 @@ void MainWin::frame_timer() {
 	}
 	// autostart draws nothing, and what bufimg still holds is the machine from
 	// before its reset: the window keeps the picture it had
-	if (autostart_busy()) return;
+	if (autostart_busy()) {
+		flate_restart();	// its whole length is no late frame
+		return;
+	}
 	Computer* comp = conf.zx;
 	if (comp) {
 		frm_ns += comp->vid->nsPerFrame;
@@ -1660,7 +1665,9 @@ void MainWin::frame_timer() {
 		queue.clear();
 		queue.append(texids[curtex]);
 	}
+	if (glw) newShown = !queue.isEmpty();	// buffered: a frame of the queue goes on screen
 	presentFrame();
+	lateShown();
 }
 
 void MainWin::d_frame() {
@@ -1687,10 +1694,21 @@ void MainWin::d_frame() {
 		curtex = (curtex + 1) % ringSize;
 		ringCount++;
 	}
+	newShown = 1;
 	// Low latency: show the frame now. Buffered: let the timer show it - unless
 	// VSync paces the frames, see frame_timer()
-	if (conf.vid.lowLatency || pacing_locked())
+	if (conf.vid.lowLatency || pacing_locked()) {
 		presentFrame();
+		lateShown();
+	}
+}
+
+// a picture painted, for the log's late frames (xcore/framelate.h)
+void MainWin::lateShown() {
+	Computer* comp = conf.zx;
+	bool watched = comp && !conf.emu.fast && !conf.emu.pause && (conf.emu.speed == 1.0) && !rewind_active();
+	flate_shown(paceClockNs(), comp ? comp->vid->nsPerFrame : 0, watched, newShown);
+	newShown = 0;
 }
 
 static char numbuf[32];
