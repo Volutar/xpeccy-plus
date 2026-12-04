@@ -20,7 +20,7 @@ and one guest. Netplay is only in the development builds (nightly), not in relea
 1. **Your name** - the name the other players see.
 2. **Session** - the session's name in the list. Left empty, it is the machine's name.
 3. **Password** - optional. A guest has to type it to join. The server never receives the
-   password, and a guest with a wrong one cannot connect.
+   password, and a guest with a wrong one is turned away before you are asked.
 4. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
 5. **Relay only** - your address is never sent to the guests. Everything goes through the
    server's relay instead, which is a little slower. If the server has no relay, nobody can
