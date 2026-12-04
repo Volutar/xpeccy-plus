@@ -147,9 +147,9 @@ sees the largest ping of its guests, and **open** while nobody is in. In a game,
 number follow: the frames by which your presses reach the machine later, so that the other
 side gets them in time. Hold the mouse over the light to see every player with its ping and
 path, and in a game the delay, the frames run again a second and **Resyncs**: how many
-times the machines were found apart and the host's went to the guest again. What happens in
-the session, such as a guest joining or leaving, shows briefly at the left of the status
-bar.
+times the machines were found apart and the host's went to the guest again. A player joining
+or leaving shows briefly over the picture; other news of the session, at the left of the
+status bar.
 
 ## When it does not connect
 
@@ -166,7 +166,7 @@ When neither works, the window or the status bar says why:
   are of a kind that blocks direct paths. A server with a relay links them.
 - **The server's relay is over its limit for today** - the relay serves a set amount a day.
   Try again tomorrow, or on another server.
-- **The password does not match** - check the password with the host.
+- **The password does not match** - a window says **Wrong password**. Check it with the host.
 - **The host refused**, **The host did not answer** - the host clicked **Refuse**, or did
   not answer in two minutes.
 - **The session is full** - it has four players already.
