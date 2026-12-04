@@ -1,0 +1,78 @@
+#pragma once
+
+// Netplay's sync messages on the link (docs/netplay-protocol.md, "Sync"): the bytes
+// only, no machine and no link. Every message starts with its type. INPUT goes as a
+// datagram at every frame end: the records the peer has not acknowledged, oldest
+// first, so a lost one costs nothing; the rest go on the stream.
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <string>
+#include <vector>
+
+#define NPW_CHAN	1		// the link's channel sync is on
+#define NPW_SLOTS	4		// = NP_SLOTS (npinput.h)
+#define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
+
+enum {
+	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][acks n]{[slot][known to 4]}
+			// [runs n]{[slot][first 4][count]{[len varint][record]}}
+};
+
+// little-endian bytes in and out
+struct npwPut {
+	std::vector<uint8_t> b;
+	void u8(unsigned v) {b.push_back((uint8_t)v);}
+	void u32(uint32_t v) {for (int i = 0; i < 4; i++) b.push_back((uint8_t)(v >> (8 * i)));}
+	void u64(uint64_t v) {for (int i = 0; i < 8; i++) b.push_back((uint8_t)(v >> (8 * i)));}
+	void var(uint32_t v);
+	void bytes(const uint8_t* p, size_t n) {b.insert(b.end(), p, p + n);}
+	void str(const std::string& s) {var((uint32_t)s.size()); bytes((const uint8_t*)s.data(), s.size());}
+};
+
+struct npwGet {
+	const uint8_t* p;
+	size_t n;
+	bool bad = false;		// read past the end or a broken varint: stays set
+	npwGet(const uint8_t* data, size_t size) : p(data), n(size) {}
+	bool have(size_t k) {if (bad || (n < k)) {bad = true; return false;} return true;}
+	unsigned u8() {if (!have(1)) return 0; n--; return *p++;}
+	uint32_t u32();
+	uint64_t u64();
+	uint32_t var();
+	const uint8_t* bytes(size_t k) {if (!have(k)) return nullptr; const uint8_t* r = p; p += k; n -= k; return r;}
+	std::string str();
+};
+
+struct npwRecord {
+	int slot;
+	uint32_t frame;
+	std::vector<uint8_t> rec;
+};
+
+struct npwInput {
+	uint32_t frame = 0;		// the frame end the sender stands at
+	uint32_t sumFrame = 0;		// a final frame end's checksum, 0: none
+	uint64_t sum = 0;
+	std::vector<std::pair<int, uint32_t>> acks;	// slot, every record to this frame known
+	std::vector<npwRecord> recs;	// in frame order within a slot
+};
+
+// The records one side sends one peer, from the first the peer has not acknowledged
+class npwOut {
+	public:
+		// the next record of a slot (frames in order, from first)
+		void add(int slot, uint32_t frame, const uint8_t* rec, size_t len);
+		// the peer knows the slot to this frame
+		void ack(int slot, uint32_t knownTo);
+		void clear();
+		size_t pending(int slot) const {return q[slot & 3].size();}
+		// one datagram: as many records as fit, oldest first, slot by slot
+		std::vector<uint8_t> datagram(const npwInput& head) const;
+	private:
+		std::deque<npwRecord> q[NPW_SLOTS];
+};
+
+// false when the bytes are broken (then nothing of it is to be used)
+bool npw_input_read(const uint8_t* data, size_t size, npwInput* out);

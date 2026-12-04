@@ -517,6 +517,7 @@ if(NETPLAY_PROBE)
 		${CMAKE_SOURCE_DIR}/src/xcore/netplay.cpp
 		${CMAKE_SOURCE_DIR}/src/xcore/netplay_chan.cpp
 		${CMAKE_SOURCE_DIR}/src/xcore/netplay_crypt.cpp
+		${CMAKE_SOURCE_DIR}/src/xcore/npwire.cpp
 		${CMAKE_SOURCE_DIR}/src/xcore/download.cpp
 		${CMAKE_SOURCE_DIR}/src/libxpeccy/xlog.c
 	)
