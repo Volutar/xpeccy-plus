@@ -37,6 +37,7 @@
 #include "sound.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "rewind.h"
+#include "smalltext.h"
 #include "../libxpeccy/video/video.h"
 #include "../libxpeccy/cpu/Z80/z80.h"
 #include "../libxpeccy/xlog.h"
@@ -885,6 +886,17 @@ static void grab_picture(Video* vid, QByteArray& out) {
 		memcpy(dst, src, cw * 4);
 		src += bytesPerLine;
 		dst += vrW * 4;
+	}
+	// View > Sharp Small Text as the window shows it, by a reader of this thread's own
+	if (conf.vid.smallText && vid_zx_shown(vid) && (vid->vmode != VID_NEXT) && (vid->scrn.x == 256) && (vid->scrn.y == 192)) {
+		static xSmallText* st = NULL;
+		if (!st) st = stxt_new();
+		const int x0 = (vid->bord.x - vid->lcut.x) * 2 - sx + dx;
+		const int y0 = (vid->bord.y - vid->lcut.y) - (sh - ch) / 2 + (vrH - ch) / 2;
+		if ((x0 >= 0) && (y0 >= 0) && (x0 + 512 <= vrW) && (y0 + 192 <= vrH)) {
+			uint32_t* pic = (uint32_t*)out.data();
+			st->redraw(pic, pic, vrW, x0, y0);
+		}
 	}
 }
 

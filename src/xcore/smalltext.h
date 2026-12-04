@@ -4,11 +4,14 @@
 #include <stdint.h>
 #include <vector>
 
-// View > Sharp Small Text: a row of 4 or 6 dot text whose glyphs are all known is redrawn on the half-dot grid
+#define STXT_FONTS	3
+
+// View > Sharp Small Text: a row of 4 to 6 dot text whose glyphs are all known is redrawn on the half-dot grid
 
 typedef struct {
 	uint64_t key;			// FNV-1a 64 of the cell's 8 bytes, dots from bit 7, the gap column first
 	uint16_t rows[8];		// the twin: 2 * pitch half-dots a row from bit 15 down
+	uint8_t script;			// 1/2: votes Latin/Cyrillic; 3/4: drawn Latin/Cyrillic, the other twin in alts; 5: a mark
 } stxtGlyph;
 
 // a letter drawn over two cells: the cell after `after`, with `mask` in its column 0, redraws `after`
@@ -25,6 +28,7 @@ typedef struct {
 	int pitch;			// 0: not loaded
 	std::vector<stxtGlyph> glyphs;	// sorted by key
 	std::vector<stxtRule> rules;
+	std::vector<stxtGlyph> alts;	// a glyph drawn both ways (Latin N, Cyrillic I): its other twin; sorted
 } stxtFont;
 
 class xSmallText {
@@ -36,7 +40,7 @@ class xSmallText {
 		// holds a copy of frame (or is frame); the rows redrawn, 0 for a hi-res screen
 		int redraw(const uint32_t* frame, uint32_t* out, int stride, int x0, int y0);
 	private:
-		stxtFont fonts[2];		// 4 and 6 dots
+		stxtFont fonts[STXT_FONTS];	// 4, 5 and 6 dots
 		std::vector<uint32_t> cur;	// the screen read, a colour a dot
 		std::vector<uint32_t> lastIn;	// the screen last redrawn, and what went out
 		std::vector<uint32_t> lastOut;
@@ -46,3 +50,5 @@ class xSmallText {
 
 // the program's own, from the resources (gui thread)
 xSmallText* stxt_shared();
+// one more from the resources, for another thread
+xSmallText* stxt_new();

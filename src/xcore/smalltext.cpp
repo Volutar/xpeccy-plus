@@ -54,20 +54,21 @@ static const stxtGlyph* find_glyph(const std::vector<stxtGlyph>& v, uint64_t key
 }
 
 xSmallText::xSmallText() {
-	fonts[0].pitch = 0;
-	fonts[1].pitch = 0;
+	for (int i = 0; i < STXT_FONTS; i++) fonts[i].pitch = 0;
 	lastRows = 0;
 }
 
 bool xSmallText::loaded() const {
-	return fonts[0].pitch || fonts[1].pitch;
+	for (int i = 0; i < STXT_FONTS; i++)
+		if (fonts[i].pitch) return true;
+	return false;
 }
 
 bool xSmallText::load(const unsigned char* data, size_t size) {
 	const unsigned char* end = data + size;
-	if ((size < 16) || memcmp(data, "XPST", 4) || (data[4] != 1)) return false;
+	if ((size < 16) || memcmp(data, "XPST", 4) || (data[4] < 1) || (data[4] > 2)) return false;
 	int pitch = data[5];
-	if ((pitch != 4) && (pitch != 6)) return false;
+	if ((pitch < 4) || (pitch > 6)) return false;
 	uint32_t nglyph = rd32(data + 8);
 	uint32_t nrule = rd32(data + 12);
 	const int rowBytes = (pitch == 4) ? 8 : 16;
@@ -78,6 +79,7 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 	fnt.glyphs.resize(nglyph);
 	for (uint32_t i = 0; i < nglyph; i++) {
 		fnt.glyphs[i].key = rd64(p);
+		fnt.glyphs[i].script = 0;
 		p = rd_rows(p + 8, pitch, fnt.glyphs[i].rows);
 	}
 	std::sort(fnt.glyphs.begin(), fnt.glyphs.end(), by_key);
@@ -101,7 +103,29 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 		std::sort(r.repl.begin(), r.repl.end(), by_key);
 		fnt.rules.push_back(r);
 	}
-	fonts[(pitch == 4) ? 0 : 1] = fnt;
+	if (data[4] >= 2) {
+		// the alphabet each glyph votes for, and the twins of the glyphs drawn both ways
+		if (end - p < 4) return false;
+		uint32_t nscript = rd32(p);
+		p += 4;
+		for (uint32_t i = 0; i < nscript; i++) {
+			if (end - p < 9) return false;
+			stxtGlyph probe;
+			probe.key = rd64(p);
+			const uint8_t cls = p[8];
+			p += 9;
+			std::vector<stxtGlyph>::iterator it = std::lower_bound(fnt.glyphs.begin(), fnt.glyphs.end(), probe, by_key);
+			if ((it != fnt.glyphs.end()) && (it->key == probe.key)) it->script = cls;
+			if ((cls == 3) || (cls == 4)) {
+				if (end - p < rowBytes) return false;
+				p = rd_rows(p, pitch, probe.rows);
+				probe.script = cls;
+				fnt.alts.push_back(probe);
+			}
+		}
+		std::sort(fnt.alts.begin(), fnt.alts.end(), by_key);
+	}
+	fonts[pitch - 4] = fnt;
 	lastIn.clear();
 	return true;
 }
@@ -117,6 +141,8 @@ struct Cell {
 	int split;
 	bool flipL;
 	bool flipR;
+	uint64_t glyph;		// the key of the glyph found (flipped as found)
+	uint8_t script;		// its stxtGlyph::script; 0 once a pair rule redrew the cell
 };
 
 struct Screen {
@@ -168,8 +194,19 @@ bool read_row(const Screen& s, const stxtFont& f, int y, int ph, std::vector<Cel
 		}
 		if (!g) return false;
 		memcpy(c.rows, g->rows, sizeof(c.rows));
+		c.glyph = g->key;
+		c.script = g->script;
 		cells.push_back(c);
 	}
+	// a row of bar edges only (the 128 menu's stripes cut by a band, an underline, dashes)
+	// is no text: at least two cells inked on three lines or more, as any letter is
+	int letters = 0;
+	for (const Cell& c : cells) {
+		int lines = 0;
+		for (int r = 0; r < 8; r++) lines += (c.key[r] != 0);
+		if (lines > 2) letters++;
+	}
+	if (letters < 2) cells.clear();
 	return true;
 }
 
@@ -195,6 +232,7 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 				if (!g) continue;		// a cell found inverted: not the rule's
 				memcpy(cells[i].rows, g->rows, sizeof(cells[i].rows));
 				cells[i].flipL = cells[i].flipR = false;
+				cells[i].script = 0;
 			}
 			Cell c;
 			c.x = x - p;
@@ -203,6 +241,8 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 			memcpy(c.rows, r.rows, sizeof(c.rows));
 			c.split = p;
 			c.flipL = c.flipR = false;
+			c.glyph = r.after;
+			c.script = 0;
 			size_t j = 0;
 			while ((j < at.size()) && (at[j].first != x - p)) j++;
 			if (j < at.size()) {
@@ -212,6 +252,68 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 			}
 		}
 	}
+}
+
+void count_votes(const Cell* c, size_t n, int* votes) {
+	for (size_t i = 0; i < n; i++)
+		if ((c[i].script == 1) || (c[i].script == 2)) votes[c[i].script - 1]++;
+}
+
+struct Word {
+	size_t first, end;
+	int vote;		// 0 none or a tie, 1 Latin, 2 Cyrillic
+	bool twoWay;
+};
+
+// A glyph drawn both ways (Latin N, Cyrillic I) takes the twin of its word's alphabet: the word's voting letters; a word
+// of that glyph alone is Cyrillic (the word "i", and); else the nearest words of the row that vote, on either side, if
+// they agree (or one side has none); if no word of the row votes, the screen's letters; else the twin
+// drawn. Words end at a space or a mark. Cells sorted by x; as the lab's batchshow.choose.
+void choose(const stxtFont& f, std::vector<Cell>& cells, const int* screen) {
+	if (f.alts.empty()) return;
+	std::vector<Word> words;
+	bool rowVotes = false;
+	for (size_t i = 0; i < cells.size(); ) {
+		if (cells[i].script == 5) {
+			i++;
+			continue;
+		}
+		size_t j = i + 1;
+		while ((j < cells.size()) && (cells[j].x == cells[j - 1].x + f.pitch) && (cells[j].script != 5)) j++;
+		int v[2] = {0, 0};
+		count_votes(&cells[i], j - i, v);
+		Word w = {i, j, (v[0] == v[1]) ? 0 : (v[0] > v[1]) ? 1 : 2, false};
+		for (size_t k = i; k < j; k++) w.twoWay |= (cells[k].script == 3) || (cells[k].script == 4);
+		rowVotes |= (w.vote != 0);
+		words.push_back(w);
+		i = j;
+	}
+	const int screenVote = (screen[0] == screen[1]) ? 0 : (screen[0] > screen[1]) ? 1 : 2;
+	for (size_t wi = 0; wi < words.size(); wi++) {
+		const Word& w = words[wi];
+		if (!w.twoWay) continue;
+		int want = w.vote;
+		if (!want && (w.end - w.first == 1)) {
+			want = 2;
+		} else if (!want && rowVotes) {
+			int left = 0, right = 0;
+			for (size_t k = wi; (k > 0) && !left; k--) left = words[k - 1].vote;
+			for (size_t k = wi + 1; (k < words.size()) && !right; k++) right = words[k].vote;
+			want = (!right || (left == right)) ? left : !left ? right : 0;
+		} else if (!want) {
+			want = screenVote;
+		}
+		for (size_t k = w.first; k < w.end; k++) {
+			if ((cells[k].script != 3) && (cells[k].script != 4)) continue;
+			if (!want || (want == cells[k].script - 2)) continue;
+			const stxtGlyph* g = find_glyph(f.alts, cells[k].glyph);
+			if (g) memcpy(cells[k].rows, g->rows, sizeof(cells[k].rows));
+		}
+	}
+}
+
+bool by_x(const Cell& a, const Cell& b) {
+	return a.x < b.x;
 }
 
 // Ink and paper of each 8x8 cell of row cy. The paper is the colour that has more dots in most
@@ -298,41 +400,81 @@ int xSmallText::redraw(const uint32_t* frame, uint32_t* out, int stride, int x0,
 	Screen& s = *reinterpret_cast<Screen*>(work.data());
 	for (int cy = 0; cy < STXT_ROWS; cy++)
 		read_colours(s, cur.data(), cy);
-	int rows = 0;
-	std::vector<Cell> cells, best;
-	for (int y = 0; y < STXT_H; y += 8) {
-		// the pitch and phase reading most of the row; 2 cells at least, not a glyph met by chance in a picture
-		const stxtFont* bestFont = NULL;
-		best.clear();
-		for (int fi = 0; fi < 2; fi++) {
+	// Every 8-line band, from any line (text printed off the 8x8 grid): the pitch and phase reading
+	// most of it, 2 cells at least (not a glyph met by chance in a picture); then the bands that do
+	// not overlap and read the most cells - a band of the grid wherever one reads at all, as cut
+	// pieces of grid text are known too and would read it off the grid as well
+	const int bands = STXT_H - 7;
+	std::vector<Cell> cells;
+	std::vector<std::vector<Cell> > best(bands);
+	std::vector<const stxtFont*> bestFont(bands, (const stxtFont*)NULL);
+	std::vector<int> weight(bands, 0);
+	for (int y = 0; y < bands; y++) {
+		for (int fi = 0; fi < STXT_FONTS; fi++) {
 			const stxtFont& f = fonts[fi];
 			if (!f.pitch) continue;
 			for (int ph = 0; ph < f.pitch; ph++) {
-				if (read_row(s, f, y, ph, cells) && (cells.size() >= 2) && (cells.size() > best.size())) {
-					best.swap(cells);
-					bestFont = &f;
+				if (read_row(s, f, y, ph, cells) && (cells.size() >= 2) && (cells.size() > best[y].size())) {
+					best[y].swap(cells);
+					bestFont[y] = &f;
 				}
 			}
 		}
-		if (!bestFont) continue;
-		pair_rules(s, *bestFont, y, best);
-		rows++;
-		const int p = bestFont->pitch;
-		const int cy = y / 8;
-		for (const Cell& c : best) {
-			// the twin's ink over a cell of one colour: the ink of the glyph's other cell, else the row's
+		if (bestFont[y]) weight[y] = (int)best[y].size() + ((y % 8) ? 0 : 100000);
+	}
+	std::vector<int> most(STXT_H + 8, 0);		// the most weight the bands from line y on can take
+	for (int y = STXT_H - 1; y >= 0; y--) {
+		most[y] = most[y + 1];
+		if ((y < bands) && weight[y] && (weight[y] + most[y + 8] > most[y])) most[y] = weight[y] + most[y + 8];
+	}
+	std::vector<int> chosen;
+	int screen[STXT_FONTS][2] = {};		// the voting letters of each width's rows
+	for (int y = 0; y < bands; ) {
+		if (!weight[y] || (weight[y] + most[y + 8] != most[y])) {
+			y++;
+			continue;
+		}
+		std::vector<Cell>& band = best[y];
+		pair_rules(s, *bestFont[y], y, band);
+		std::sort(band.begin(), band.end(), by_x);
+		count_votes(band.data(), band.size(), screen[bestFont[y]->pitch - 4]);
+		chosen.push_back(y);
+		y += 8;
+	}
+	const int rows = (int)chosen.size();
+	for (int y : chosen) {
+		std::vector<Cell>& band = best[y];
+		choose(*bestFont[y], band, screen[bestFont[y]->pitch - 4]);
+		const int p = bestFont[y]->pitch;
+		for (const Cell& c : band) {
 			const int ca = c.x / 8;
 			const int cb = (c.x + p - 1) / 8;
-			const bool spareOk = s.inked[cy][ca] || s.inked[cy][cb] || s.rowInked[cy];
-			const uint32_t spare = s.inked[cy][ca] ? s.ink[cy][ca] : s.inked[cy][cb] ? s.ink[cy][cb] : s.rowInk[cy];
+			// which of the (up to) two 8x8 cells across hold dots of the glyph itself, per 8x8 row
+			// it spans: the twin's ink in a cell where the glyph has none (its gap column beside
+			// a picture) takes the glyph's own colour, not that cell's
+			bool own[2][2] = {{false, false}, {false, false}};
 			for (int r = 0; r < 8; r++) {
+				const int k = (y + r) / 8 - y / 8;
+				for (int i = 0; i < p; i++)
+					if (s.dot[y + r][c.x + i]) own[k][((c.x + i) / 8 == ca) ? 0 : 1] = true;
+			}
+			for (int r = 0; r < 8; r++) {
+				// the colours of the 8x8 cells the line is in; the twin's ink over a cell of one
+				// colour takes the ink of the glyph's other cell, else the row's
+				const int cy = (y + r) / 8;
+				const bool* mine = own[cy - y / 8];
+				const bool spareOk = s.inked[cy][ca] || s.inked[cy][cb] || s.rowInked[cy];
+				const uint32_t spare = s.inked[cy][ca] ? s.ink[cy][ca] : s.inked[cy][cb] ? s.ink[cy][cb] : s.rowInk[cy];
 				const uint16_t v = c.rows[r];
 				uint32_t* dst = out + (size_t)(y0 + y + r) * stride + x0 + 2 * c.x;
 				for (int h = 0; h < 2 * p; h++) {
 					const int cx = (c.x + h / 2) / 8;
 					const bool flip = (h / 2 < c.split) ? c.flipL : c.flipR;
+					const int side = (cx == ca) ? 0 : 1;
 					if ((((v >> (15 - h)) & 1) != 0) == flip) {
 						dst[h] = s.paper[cy][cx];
+					} else if (!c.flipL && !c.flipR && (ca != cb) && !mine[side] && mine[side ^ 1] && s.inked[cy][side ? ca : cb]) {
+						dst[h] = s.ink[cy][side ? ca : cb];
 					} else if (s.inked[cy][cx]) {
 						dst[h] = s.ink[cy][cx];
 					} else if (spareOk) {
@@ -352,18 +494,21 @@ int xSmallText::redraw(const uint32_t* frame, uint32_t* out, int stride, int x0,
 
 #ifndef STXT_LAB
 
+xSmallText* stxt_new() {
+	xSmallText* st = new xSmallText;
+	static const char* files[] = {":/res/smalltext/twins4.bin", ":/res/smalltext/twins5.bin", ":/res/smalltext/twins6.bin", NULL};
+	for (int i = 0; files[i]; i++) {
+		QFile file(files[i]);
+		if (!file.open(QIODevice::ReadOnly)) continue;
+		QByteArray data = file.readAll();
+		st->load((const unsigned char*)data.constData(), data.size());
+	}
+	return st;
+}
+
 xSmallText* stxt_shared() {
 	static xSmallText* st = NULL;
-	if (!st) {
-		st = new xSmallText;
-		static const char* files[] = {":/res/smalltext/twins4.bin", ":/res/smalltext/twins6.bin", NULL};
-		for (int i = 0; files[i]; i++) {
-			QFile file(files[i]);
-			if (!file.open(QIODevice::ReadOnly)) continue;
-			QByteArray data = file.readAll();
-			st->load((const unsigned char*)data.constData(), data.size());
-		}
-	}
+	if (!st) st = stxt_new();
 	return st;
 }
 
