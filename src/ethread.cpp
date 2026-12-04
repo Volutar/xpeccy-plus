@@ -1202,6 +1202,8 @@ void xThread::run() {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());
+			} else if (conf.emu.pause) {
+				np_sync_idle();
 			}
 		}
 		emu_unlock();

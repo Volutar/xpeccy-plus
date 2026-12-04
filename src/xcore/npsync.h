@@ -93,6 +93,8 @@ struct npSyncStatus {
 npSyncStatus np_sync_status();
 // the session's table of who reaches what, NP_SLOTS rules (a copy)
 void np_sync_table(npSlotRule* out);
+// paused here: what came is taken and the others hear this side (its silence rule runs)
+void np_sync_idle();
 // host: a slot's rule, everyone's from the next frame end (the machine goes to all again)
 void np_sync_set_rule(int slot, const npSlotRule& rule);
 

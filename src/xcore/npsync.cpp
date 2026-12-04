@@ -873,14 +873,15 @@ typedef struct {
 } nplPeer;
 
 static struct {
-	int state;			// NPS_*
-	int host;			// this side hosts
+	std::atomic<int> state;		// NPS_* (atomic: the window reads these four)
+	std::atomic<int> host;			// this side hosts
 	int hostPeer;			// a guest's link to the host
 	int from[NP_SLOTS];		// the slot plays from this frame: its records before it are empty
 	int askedPlay;			// a guest has asked to play
 	std::map<int, nplPeer> peers;
 	std::vector<int> stateFor;	// host: the peers a STATE goes to at the next frame end
 	int stateAll;			// host: ...every peer, the machine changed (np_event)
+	std::atomic<int> stateWant;	// host: np_event from any thread, into stateAll at a frame end
 	int loading;			// a STATE's machine going in: not the host's own event
 	long long lastSend;
 	long long seenRollbacks;
@@ -896,8 +897,10 @@ static struct {
 	int keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
 	int keptTape;			// ...NPT_*
 	double keptFrq;			// ...and its overclock
-	int holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
-	int held;			// guest: held by the host (NPH_*) until a STATE past heldAt
+	int keptTurbo;			// ...the turbo switch's step
+	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
+	std::atomic<int> holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
+	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
 	int heldAt;			// ...the host's frame end as it began
 	int stateIn;			// guest: the frame end of the last STATE in
 	int guestPause;			// guest: its Pause holds everyone (the host lets it)
@@ -930,7 +933,7 @@ static int npl_hosting() {
 
 // the host's machine changed outside the records: it goes to every guest at the next frame end
 static void npl_changed() {
-	npL.stateAll = 1;
+	npL.stateWant.store(1);
 }
 
 // the next frame would run past the guesses allowed: a replica runs on known records only
@@ -990,8 +993,8 @@ npSyncStatus np_sync_status() {
 	return st;
 }
 
-static void npl_send(int peer, const std::vector<uint8_t>& msg, bool reliable) {
-	np_send(peer, NPW_CHAN, msg.data(), msg.size(), reliable);
+static bool npl_send(int peer, const std::vector<uint8_t>& msg, bool reliable) {
+	return np_send(peer, NPW_CHAN, msg.data(), msg.size(), reliable);
 }
 
 // every peer: the records it has not acknowledged, where this side stands, what it knows
@@ -1205,7 +1208,12 @@ static void npl_after_keep(Computer* comp, int cur) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the machine does not go into a snapshot");
 			continue;
 		}
-		npl_send(it.first, msg, true);
+		if (!npl_send(it.first, msg, true)) {
+			xlog(XLG_INPUT, XLL_WARN, "netplay: the machine (%i KB) is too big to send: peer %i let go", (int)(msg.size() >> 10), it.first);
+			p.gone = 1;
+			np_drop(it.first);
+			continue;
+		}
 		p.stateAt = cur;
 		// from here on it hears this side's records; its own before it are lost. Those made
 		// for frames past this one (the delay) go to it again
@@ -1235,6 +1243,8 @@ static void npl_barrier(int cur) {
 }
 
 // a write on a guess waits here for its records, the machine held
+static bool npl_silent(long long since);
+
 static void npl_wait(int f) {
 	long long t0 = npl_now();
 	while (npe_min_known() < f) {
@@ -1247,6 +1257,10 @@ static void npl_wait(int f) {
 		npl_fill_absent(npE.frame);
 		long long now = npl_now();
 		if (now - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
+		if ((now - t0 >= NPL_SILENT_NS) && npl_silent(t0)) {
+			npl_barrier(f);		// it is let go: the session is over for it
+			return;
+		}
 		if (now - t0 >= NPL_LOST_NS) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: no records for frame %i: the other side is gone", f);
 			npl_barrier(f);		// the session is over for it; the link says so soon
@@ -1390,6 +1404,7 @@ static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
 	npl_take_inbox();
+	if (npL.stateWant.exchange(0)) npL.stateAll = 1;	// once a frame end, for its jump and its barrier
 	if (npl_spoilAt && !npL.host && (npL.state == NPS_PLAYING) && (cur >= npl_spoilAt)) {
 		npl_spoilAt = 0;
 		memWr(comp->mem, 0x5800 + 31, memRd(comp->mem, 0x5800 + 31) ^ 0x3f);
@@ -1402,7 +1417,7 @@ static void npl_boundary(Computer* comp) {
 	npl_delay(comp, !made.len);
 	if (npL.host && npl_table_take()) {	// the players' table: everyone's from this frame end
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the players' table changed at frame %i", cur);
-		npl_changed();
+		npL.stateAll = 1;
 	}
 	int sent = npE.knownTo[npLocal];		// this side's records the others may have
 	if (npL.host && npL.stateAll && (sent + 2 > cur)) {
@@ -1448,26 +1463,47 @@ static void npl_boundary(Computer* comp) {
 // Held for a peer's records, and nothing at all from it for seconds (its datagrams come
 // every frame, or every 15 ms while it waits): it is gone - a crash, a cable. Its link is
 // ended now, not when the link's own timeout says so, and the session with it
-static void npl_silent() {
+static bool npl_silent(long long since) {
 	long long now = npl_now();
-	if (!npL.stallSince) npL.stallSince = now;
-	if (now - npL.stallSince < NPL_SILENT_NS) return;
+	if (now - since < NPL_SILENT_NS) return false;
+	bool any = false;
 	for (auto& it : npL.peers) {
 		nplPeer& p = it.second;
 		if (!p.admitted || p.gone || (now - p.heard < NPL_SILENT_NS)) continue;
 		p.gone = 1;
+		any = true;
 		xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i silent for %lld ms: gone", it.first, (now - p.heard) / 1000000);
 		if (npL.host) np_drop(it.first);
 		else np_leave();
 	}
+	return any;
+}
+
+// this side stands (held, paused, a phase of the host's): the others hear it still, and its
+// silence rule runs
+static void npl_keep_alive() {
+	if (npl_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
+}
+
+void np_sync_idle() {
+	if (npL.state == NPS_OFF) return;
+	npl_take_inbox();
+	npl_keep_alive();
 }
 
 bool np_sync_wait(Computer* comp) {
 	(void)comp;
-	if ((npL.state == NPS_OFF) || npL.holding) return false;	// a host holding runs its machine alone
+	if (npL.state == NPS_OFF) return false;
+	if (npL.holding) {		// a host holding runs its machine alone
+		npl_keep_alive();
+		return false;
+	}
 	npl_take_inbox();
+	if (!npL.stallSince) npL.stallSince = npl_now();
 	if (npL.held) {		// a guest held by the host: no frame until its STATE
 		conf.snd.need = 0;
+		npl_keep_alive();
+		npl_silent(npL.stallSince);
 		return true;
 	}
 	npl_fill_absent(npE.frame + 1);		// the slots not playing yet, for the frame to come
@@ -1475,7 +1511,7 @@ bool np_sync_wait(Computer* comp) {
 		npL.stallSince = 0;
 		return false;
 	}
-	npl_silent();
+	npl_silent(npL.stallSince);
 	if (npl_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
 	conf.snd.need = 0;		// no sprint after the wait: the sound runs dry instead
 	return true;
@@ -1491,6 +1527,7 @@ static void npl_reset() {
 	npL.peers.clear();
 	npL.stateFor.clear();
 	npL.stateAll = 0;
+	npL.stateWant.store(0);
 	npL.loading = 0;
 	npL.lastSend = 0;
 	npL.seenRollbacks = 0;
@@ -1643,9 +1680,13 @@ bool np_sync_state_pre(Computer* comp, const std::vector<uint8_t>& msg) {
 	nplSettings s;
 	if (!np_state_parts(msg, &at, &len, NULL, NULL, &s)) return false;
 	if (!(s.frqMul > 0) || !(s.turboStep > 0)) return false;
-	if (npL.state == NPS_OFF) {
+	if ((npL.state == NPS_OFF) && !npL.kept) {
 		npL.keptTape = (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
 		npL.keptFrq = comp->frqMul;
+		npL.keptTurbo = comp->turboStep;
+		npL.keptFlash = conf.tape.flash;
+		npL.keptEdge = conf.tape.edge;
+		npL.kept = 1;
 	}
 	npl_tape_set(s.tape);
 	compSetTurbo(comp, s.frqMul);
@@ -1700,8 +1741,6 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		npL.peers[peer].heard = npl_now();
 		npL.from[0] = 0;
 		npL.state = NPS_CATCHING;
-		npL.keptFlash = conf.tape.flash;
-		npL.keptEdge = conf.tape.edge;
 	}
 	memcpy(npTable, table, sizeof(npTable));
 	npl_table_seen();
@@ -1718,10 +1757,23 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	for (npeKept& k : npE.ring)
 		k.frame = 0;
 	if (fresh || (cur <= f)) {
-		// a join, or the host is ahead: the session goes on from f
+		// a join, or the host is ahead: the session goes on from f. The records past it
+		// this side knows (its own, made D frames ahead) stay: knownTo says they are in
+		std::vector<std::pair<int, npeFrame>> past;
+		if (!fresh)
+			for (int e = std::max(f + 1, npE.base); e < npE.base + (int)npE.in.size(); e++)
+				past.push_back({e, npE.in[e - npE.base]});
 		npE.frame = f;
 		npE.base = f;
 		npE.in.clear();
+		for (auto& pf : past) {
+			npeFrame& fr = npe_in(pf.first);
+			for (int s = 0; s < NP_SLOTS; s++) {
+				if (!pf.second.known[s]) continue;
+				fr.rec[s] = pf.second.rec[s];
+				fr.known[s] = 1;
+			}
+		}
 		cur = f;
 	}
 	// f's picture is this side's, drawn before the machine came in; the frames before it
@@ -1772,10 +1824,11 @@ void np_sync_phase(Computer* comp) {
 	if (!npL.host || (npL.state == NPS_OFF)) return;
 	int want = conf.emu.pause ? (pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
 		: (autostart_busy() || (conf.tape.fast && comp->tape->on && !comp->tape->rec)) ? NPH_LOADING : 0;
-	if (!want == !npL.holding) return;
+	if (want == npL.holding) return;
+	const int was = npL.holding;
 	npL.holding = want;
 	if (want) {
-		npOn.store(0);
+		if (!was) npOn.store(0);
 		npwPut o;
 		o.u8(NPW_HOLD);
 		o.u8(want);
@@ -1818,18 +1871,23 @@ bool np_sync_guest_pause(int on) {
 }
 
 void np_sync_end(Computer* comp) {
-	if (npL.state == NPS_OFF) return;
+	// a first STATE that did not go in leaves the session off, its settings in
+	if ((npL.state == NPS_OFF) && !npL.kept) return;
 	emu_lock();
-	np_mach_clear(comp, &npM);
-	if (!npL.host) {
+	if (npL.kept) {
 		conf.tape.flash = npL.keptFlash;
 		conf.tape.edge = npL.keptEdge;
 		npl_tape_set(npL.keptTape);
 		compSetTurbo(comp, npL.keptFrq);
+		comp->turboStep = npL.keptTurbo;
+		npL.kept = 0;
 	}
-	npe_end();
-	npl_reset();
-	pacing_np_scale(1.0);
+	if (npL.state != NPS_OFF) {
+		np_mach_clear(comp, &npM);
+		npe_end();
+		npl_reset();
+		pacing_np_scale(1.0);
+	}
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the session is over on this side");
 }

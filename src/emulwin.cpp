@@ -1055,6 +1055,10 @@ static struct {
 void MainWin::slowHint() {
 	Computer* comp = conf.zx;
 	if (slowAsked || !comp || conf.vid.frameSkip || !conf.vid.skipHint) return;
+	if (np_sync_status().state != NPS_OFF) {	// a session's waits are the link's, not this computer's
+		slowTicks = 0;
+		return;
+	}
 	int calm = !conf.emu.pause && !conf.emu.fast && (conf.emu.tmode == XTM_NONE) && (conf.emu.speed == 1.0)
 		&& !comp->vid->debug && frame_skip_ok()
 		&& (fpsmem.size() >= FPS_WINDOW) && (comp->vid->nsPerFrame > 0);
