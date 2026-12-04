@@ -12,6 +12,7 @@
 #include "npwire.h"
 #include "netplay.h"
 #include "xcore.h"
+#include "pacing.h"
 #include "../filer.h"
 #include "autostart.h"
 #include "tapetrap.h"
@@ -821,11 +822,17 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_CATCH_NS	10000000LL	// a frame end runs a replica's frames this long at most
 #define NPL_RESEND_NS	15000000LL	// waiting, the records go again this often
 #define NPL_LOST_NS	5000000000LL	// a wait for a write's records gives up after this
+#define NPL_LEAD_AVG	32		// a peer's lead is smoothed over about this many datagrams
+#define NPL_SLOW_PPM	5000		// time sync: the side ahead runs at most this much slower
+#define NPL_WAIT_AHEAD	3.0		// ...and waits a whole frame this many frames ahead
 
 typedef struct {
 	int slot = -1;			// the slot it plays, -1 none yet
 	int admitted = 0;		// it has had the machine
 	uint32_t frame = 0;		// where it last said it stands
+	double lead = 0;		// this side's frame less its, as its datagrams come in (smoothed)
+	int leads = 0;			// datagrams that went into it
+	int itsLead = 0;		// its own lead over this side, 1/16 frames
 	npwOut out;			// what it has not acknowledged
 } nplPeer;
 
@@ -841,6 +848,9 @@ static struct {
 	int loading;			// a STATE's machine going in: not the host's own event
 	long long lastSend;
 	long long seenRollbacks;
+	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
+	int waits;
+	double ahead;			// the last time sync's finding, frames
 	int keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
 	// from the netplay thread
 	std::mutex mx;
@@ -936,6 +946,7 @@ static void npl_send_input() {
 		if (s != npLocal) head.acks.push_back({s, (uint32_t)npE.knownTo[s]});
 	for (auto& it : npL.peers) {
 		if (!it.second.admitted) continue;
+		head.lead = (int16_t)std::max(-32000.0, std::min(32000.0, it.second.lead * 16));
 		std::vector<uint8_t> d = it.second.out.datagram(head);
 		npl_send(it.first, d, false);
 	}
@@ -976,6 +987,12 @@ static void npl_take_inbox() {
 		if (it == npL.peers.end()) continue;
 		nplPeer& p = it->second;
 		p.frame = m.second.frame;
+		// where it stood as it sent, against where this side stands now: its lead and this
+		// side's differ by the time the datagrams take both ways
+		double l = (double)npE.frame - (double)m.second.frame;
+		p.lead = p.leads ? p.lead + (l - p.lead) / NPL_LEAD_AVG : l;
+		p.leads++;
+		p.itsLead = m.second.lead;
 		for (auto& a : m.second.acks)
 			p.out.ack(a.first, a.second);
 		// a peer speaks for its own slot only
@@ -1132,6 +1149,30 @@ static void npl_catch_up(Computer* comp) {
 	}
 }
 
+// Time sync: how far this side runs ahead of the slowest peer that plays - half of its
+// lead less the peer's own, the time the datagrams take cancelled out. Ahead, it runs up
+// to 0.5 % slower (a frame's lead lost in 4 s); 3 frames ahead it also waits a frame.
+static void npl_time_sync(Computer* comp) {
+	double ahead = 0;
+	int any = 0;
+	for (auto& it : npL.peers) {
+		nplPeer& p = it.second;
+		if (!p.admitted || (p.leads < NPL_LEAD_AVG)) continue;
+		if (npL.host ? ((p.slot < 0) || (npL.from[p.slot] == INT_MAX)) : (npL.state != NPS_PLAYING)) continue;
+		double a = (p.lead - p.itsLead / 16.0) / 2;
+		if (!any || (a > ahead)) ahead = a;
+		any = 1;
+	}
+	npL.ahead = ahead;
+	double slow = any ? std::min(1.0, std::max(0.0, (ahead - 0.25) / 2)) : 0;
+	pacing_np_scale(1.0 - slow * NPL_SLOW_PPM / 1e6);
+	if (any && (ahead >= NPL_WAIT_AHEAD) && (npl_now() >= npL.waitUntil)) {
+		npL.waitUntil = npl_now() + comp->vid->nsPerFrame;
+		npL.waits++;
+		xlog(XLG_INPUT, XLL_DEBUG, "netplay: %.1f frames ahead, a frame's wait", ahead);
+	}
+}
+
 static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
@@ -1163,9 +1204,10 @@ static void npl_boundary(Computer* comp) {
 		}
 	}
 	npl_send_input();
+	npl_time_sync(comp);
 	if (npE.log && !(cur % 500))		// tests: how the session went so far (np_cmp skips the line)
-		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken\n",
-			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken);
+		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken; ahead %.2f, %i waits\n",
+			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken, npL.ahead, npL.waits);
 	if (npE.rollbacks != npL.seenRollbacks) {
 		npL.seenRollbacks = npE.rollbacks;
 		comp->sndSeed = 1;		// the sound thread's copy goes on from the machine as it is now
@@ -1180,7 +1222,7 @@ bool np_sync_wait(Computer* comp) {
 	if (npL.state == NPS_OFF) return false;
 	npl_take_inbox();
 	npl_fill_absent(npE.frame + 1);		// the slots not playing yet, for the frame to come
-	if (!npl_must_wait()) return false;
+	if (!npl_must_wait() && (npl_now() >= npL.waitUntil)) return false;
 	if (npl_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
 	conf.snd.need = 0;		// no sprint after the wait: the sound runs dry instead
 	return true;
@@ -1199,6 +1241,9 @@ static void npl_reset() {
 	npL.loading = 0;
 	npL.lastSend = 0;
 	npL.seenRollbacks = 0;
+	npL.waitUntil = 0;
+	npL.waits = 0;
+	npL.ahead = 0;
 	std::lock_guard<std::mutex> lk(npL.mx);
 	npL.inbox.clear();
 	npL.ctl.clear();
@@ -1366,6 +1411,7 @@ void np_sync_end(Computer* comp) {
 	}
 	npe_end();
 	npl_reset();
+	pacing_np_scale(1.0);
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the session is over on this side");
 }

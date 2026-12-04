@@ -60,6 +60,8 @@ std::vector<uint8_t> npwOut::datagram(const npwInput& head) const {
 	o.u32(head.frame);
 	o.u32(head.sumFrame);
 	o.u64(head.sum);
+	o.u8((uint16_t)head.lead & 0xff);
+	o.u8((uint16_t)head.lead >> 8);
 	o.u8((unsigned)head.acks.size());
 	for (auto& a : head.acks) {
 		o.u8(a.first);
@@ -107,6 +109,8 @@ bool npw_input_read(const uint8_t* data, size_t size, npwInput* out) {
 	out->frame = g.u32();
 	out->sumFrame = g.u32();
 	out->sum = g.u64();
+	unsigned lo = g.u8();
+	out->lead = (int16_t)(uint16_t)(lo | (g.u8() << 8));
 	unsigned na = g.u8();
 	for (unsigned i = 0; (i < na) && !g.bad; i++) {
 		int s = g.u8();

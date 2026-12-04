@@ -16,7 +16,7 @@
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
 enum {
-	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][acks n]{[slot][known to 4]}
+	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][acks n]{[slot][known to 4]}
 			// [runs n]{[slot][first 4][count]{[len varint][record]}}
 	NPW_HELLO,	// guest: [build][machine id][machine][ROMs 8], strings as [len varint][bytes]
 	NPW_REFUSE,	// host: [why: NPR_*][words][the host's machine id][machine]
@@ -62,6 +62,7 @@ struct npwInput {
 	uint32_t frame = 0;		// the frame end the sender stands at
 	uint32_t sumFrame = 0;		// a final frame end's checksum, 0: none
 	uint64_t sum = 0;
+	int16_t lead = 0;		// how far ahead of the peer the sender finds itself, 1/16 frames
 	std::vector<std::pair<int, uint32_t>> acks;	// slot, every record to this frame known
 	std::vector<npwRecord> recs;	// in frame order within a slot
 };
