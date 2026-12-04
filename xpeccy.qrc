@@ -4,6 +4,7 @@
         <file>config/roms/128-0.rom</file>
         <file>config/roms/128-1.rom</file>
         <file>res/smalltext/twins4.bin</file>
+        <file>res/smalltext/twins5.bin</file>
         <file>res/smalltext/twins6.bin</file>
         <file>res/palettes/atm.txt</file>
         <file>res/palettes/hardware.txt</file>
