@@ -22,6 +22,7 @@
 #include "xcore/tapetrap.h"
 #include "xcore/vfilters.h"
 #include "xcore/serial.h"
+#include "xcore/framelate.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/xstate.h"
 #include "libxpeccy/xreplay.h"
@@ -900,7 +901,9 @@ void xThread::emuCycle(Computer* comp) {
 					conf.vid.fctime = paceClockNs();
 					conf.vid.fcount++;
 					vrec_frame(comp);
-					if (frame_hand_over()) emit s_frame();
+					bool fresh = frame_hand_over();
+					flate_handed(conf.vid.fctime, fresh);
+					if (fresh) emit s_frame();
 				}
 				if (conf.snd.need <= 0) conf.snd.fill = 0;
 				continue;
@@ -1030,6 +1033,7 @@ void xThread::emuCycle(Computer* comp) {
 			if ((benchStop >= 0) && (conf.vid.fcount + 1 >= benchStop))
 				conf.snd.fill = 0;		// the bench stops on a frame, not on a sample
 			conf.vid.fctime = paceClockNs();	// for the fps readout
+			flate_frame_end(conf.vid.fctime, !fast && !conf.emu.fast && (conf.emu.speed == 1.0));
 			conf.vid.fcount++;
 			comp->frmCount++;
 			int mdx, mdy;
@@ -1086,7 +1090,9 @@ void xThread::emuCycle(Computer* comp) {
 			}
 
 			vrec_frame(comp);
-			if (frame_hand_over()) emit s_frame();
+			bool fresh = frame_hand_over();
+			flate_handed(conf.vid.fctime, fresh);
+			if (fresh) emit s_frame();
 			// Auto play asked for the next tape of a set: the machine waits for the
 			// gui to put it in, at any speed, so a loader hears a frame of the run-out
 			// tape at most
@@ -1138,7 +1144,9 @@ void xThread::run() {
 		if (comp) {
 			rzx_begin(comp);
 			if (!conf.emu.pause) {
+				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
+				flate_cycle_end(paceClockNs());
 			}
 		}
 		emu_unlock();

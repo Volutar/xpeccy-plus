@@ -394,6 +394,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		unsigned block:1;
 		unsigned hasPicture:1;	// the emulation has handed over a frame
 		int upSwaps;		// bufSwaps at the last upload the timer made, -1: upload
+		long long lateEnd = 0;	// the end of the first frame taken since the last shown; 0: none
 		unsigned refit:1;	// geometry changed: re-read the frame before painting it
 		unsigned paintOwed:1;	// presentFrame asked, or resizeGL left an empty framebuffer
 
@@ -516,6 +517,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void drawIcons(QPainter&);
 		void drawInputOsd(QPainter&);
 		void presentFrame();
+		void lateShown();
 		void uploadFrame();
 		void uploadOffPaint();
 		void renderFrame();
