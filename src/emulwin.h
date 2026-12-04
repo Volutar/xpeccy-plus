@@ -569,7 +569,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* fullAct;
 		QAction* ratioAct;
 		QAction* intAct;
-		QAction* stxtAct;		// View > Sharp Small Text (conf.vid.smallText)
+		QAction* stxtAct;		// View > Crisp Text (conf.vid.smallText)
 		void smallTextSet(bool);
 		int stxtRows = 0;		// text rows the last picture shown had redrawn
 		QLabel* sbText;			// the status bar's sign of it

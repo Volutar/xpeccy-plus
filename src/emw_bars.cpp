@@ -582,7 +582,7 @@ void MainWin::initBars() {
 	sbMouseIcon = new QLabel;
 	sbInputBox = pair(sbJoyIcon, sbMouseIcon);
 	sbInputBox->layout()->setSpacing(6);		// two lights, not a light and its text
-	// Sharp Small Text: its room kept while it is on, so the lights do not shift as Aa comes and goes
+	// Crisp Text: its room kept while it is on, so the lights do not shift as Aa comes and goes
 	sbText = new QLabel;
 	sbText->ensurePolished();
 	sbText->setFixedWidth(sbText->fontMetrics().horizontalAdvance(" Aa "));
@@ -1065,7 +1065,7 @@ void MainWin::updateStatus() {
 		.arg(pacing_locked() ? ", VSync" : ""));
 	sbText->setVisible(conf.vid.smallText);
 	sbText->setText(stxtRows ? QString("Aa") : QString());
-	const QString textTip = stxtRows ? QString("Sharp Small Text: %0 rows redrawn").arg(stxtRows) : QString();
+	const QString textTip = stxtRows ? QString("Crisp Text: %0 rows redrawn").arg(stxtRows) : QString();
 	if (sbText->toolTip() != textTip) sbText->setToolTip(textTip);
 	// the light stays with no tape in: a click on it is the way to one
 	Tape* tape = comp->tape;

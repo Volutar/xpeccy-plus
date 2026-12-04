@@ -887,7 +887,7 @@ static void grab_picture(Video* vid, QByteArray& out) {
 		src += bytesPerLine;
 		dst += vrW * 4;
 	}
-	// View > Sharp Small Text as the window shows it, by a reader of this thread's own
+	// View > Crisp Text as the window shows it, by a reader of this thread's own
 	if (conf.vid.smallText && vid_zx_shown(vid) && (vid->vmode != VID_NEXT) && (vid->scrn.x == 256) && (vid->scrn.y == 192)) {
 		static xSmallText* st = NULL;
 		if (!st) st = stxt_new();

@@ -488,7 +488,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_SMALLTEXT:
 				smallTextSet(!conf.vid.smallText);
-				setMessage(conf.vid.smallText ? " sharp small text " : " small text as drawn ");
+				setMessage(conf.vid.smallText ? " crisp text " : " small text as drawn ");
 				break;
 			case XCUT_MOUSE:
 				if (grabMice) {

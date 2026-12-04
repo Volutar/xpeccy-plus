@@ -1572,7 +1572,7 @@ void MainWin::rzxStateChanged(int state) {
 	}
 }
 
-// View > Sharp Small Text, on a ZX screen: the shown frame goes out as a redrawn copy
+// View > Crisp Text, on a ZX screen: the shown frame goes out as a redrawn copy
 static bool stxt_on(Computer* comp) {
 	Video* vid = comp->vid;
 	if (!conf.vid.smallText || comp->flgDBG || !vid_zx_shown(vid) || (vid->vmode == VID_NEXT)) return false;
@@ -3896,11 +3896,12 @@ void MainWin::initMenuBar() {
 	ratioAct->setIconVisibleInMenu(false);	// a setting: its tick, which an icon would take the place of
 	intAct = cutAction(viewMenu, "Integer Scale", XCUT_INTSCALE);
 	intAct->setCheckable(true);
-	stxtAct = cutAction(viewMenu, "Sharp Small Text", XCUT_SMALLTEXT);
-	stxtAct->setCheckable(true);
 	viewMenu->addSeparator();
+	// the picture's filters: the display's shaders, the palette, the small text redrawn
 	viewMenu->addMenu(shdMenu);
 	viewMenu->addMenu(palMenu);
+	stxtAct = cutAction(viewMenu, "Crisp Text", XCUT_SMALLTEXT);
+	stxtAct->setCheckable(true);
 	viewMenu->addSeparator();
 #ifndef __APPLE__
 	mbShowAct = cutAction(viewMenu, "Menu Bar", XCUT_MENUBAR);

@@ -6,7 +6,7 @@
 
 #define STXT_FONTS	3
 
-// View > Sharp Small Text: a row of 4 to 6 dot text whose glyphs are all known is redrawn on the half-dot grid
+// View > Crisp Text: a row of 4 to 6 dot text whose glyphs are all known is redrawn on the half-dot grid
 
 typedef struct {
 	uint64_t key;			// FNV-1a 64 of the cell's 8 bytes, dots from bit 7, the gap column first
