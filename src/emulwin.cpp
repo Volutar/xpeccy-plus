@@ -55,6 +55,7 @@
 #include "xcore/fastload.h"
 #include "xcore/rzxseek.h"
 #include "xcore/rzxrecord.h"
+#include "xcore/npsync.h"
 #include "emulwin.h"
 #include "keys_mac.h"
 #include "xcore/cheats.h"
@@ -5274,7 +5275,8 @@ void MainWin::watchTapeSet(Computer* comp) {
 	const bool set = on && !next.isEmpty();
 	if (set) xlog(XLG_TAPE, XLL_INFO, "one of a set: next comes %s", next.toLocal8Bit().constData());
 	emu_lock();
-	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set;
+	// a session's tape has no set: the next one is a file of this host's, put in as a medium event
+	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active();
 	emu_unlock();
 	spareTape(comp, set ? next : QString(), place);
 }

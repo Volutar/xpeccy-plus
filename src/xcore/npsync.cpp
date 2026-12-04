@@ -90,12 +90,20 @@ void np_guards_on() {
 	fastload_bench(0);
 }
 
+// What the machine takes from this host's window, off for the session (under the lock):
+// a tape's set, whose next tape is a file of this host's (tap_next_at_end reads it)
+static void np_host_off(Computer* comp) {
+	comp->tape->inSet = 0;
+	comp->tape->wantNext = 0;
+}
+
 void np_local_start(Computer* comp) {
 	np_guards_on();
 	np_table_all(1);
 	npLocal = 0;
 	np_in_reset();
 	emu_lock();
+	np_host_off(comp);
 	np_mach_clear(comp, &npM);
 	// the session's clock and seed: this host's, as the host of a session gives them
 	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
@@ -648,6 +656,7 @@ void np_bench_start(Computer* comp, const std::vector<int>& events) {
 	npB.barrierAt = -1;
 	npB.deepest = 0;
 	npB.log = c.log ? fopen(c.log, "w") : NULL;
+	np_host_off(comp);
 	np_mach_clear(comp, &npM);
 	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
 	npOn.store(1);
