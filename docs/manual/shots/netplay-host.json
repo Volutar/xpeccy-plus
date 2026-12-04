@@ -13,6 +13,7 @@
     {"n": 2, "widget": "npSession"},
     {"n": 3, "widget": "npPassword"},
     {"n": 4, "widget": "npServer"},
-    {"n": 5, "widget": "npRelay"}
+    {"n": 5, "widget": "npRelay"},
+    {"n": 6, "widget": "npGuestPause"}
   ]
 }

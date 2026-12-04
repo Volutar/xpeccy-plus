@@ -3,14 +3,10 @@
 ```{index} Netplay, netplay; session, network play
 ```
 
-**Tools > Netplay** links copies of Xpeccy+ over the internet. One player hosts a session.
-The others find it in a list on a netplay server and ask to join, and the host lets each
-of them in. A session holds up to four players: the host and three guests. A guest who
-asks to join a full session is turned away.
-
-In this version the link is all there is: Xpeccy+ finds a path between the copies, keeps
-it open and shows how fast it is. Playing on one machine together comes in a later version.
-Until then, Netplay is only in the development builds (nightly), not in releases.
+**Tools > Netplay** lets players on different computers play on one machine together over
+the internet. One player hosts a session. The others find it in a list on a netplay server
+and ask to join, and the host lets each of them in. In this version two can play: the host
+and one guest. Netplay is only in the development builds (nightly), not in releases.
 
 ## Hosting a session
 
@@ -29,6 +25,8 @@ Until then, Netplay is only in the development builds (nightly), not in releases
 5. **Relay only** - your address is never sent to the guests. Everything goes through the
    server's relay instead, which is a little slower. If the server has no relay, nobody can
    join.
+6. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
+   you resumes it. Off, only you can pause (see [What the host does](#what-the-host-does)).
 
 Click **Host**. The session goes into the list, and the netplay light comes on in the
 status bar (see [The light](#the-light)).
@@ -71,6 +69,68 @@ the request.
 While you are in a session, the **Netplay** menu shows the host with the ping, and the
 other guests. **Leave** leaves the session.
 
+## Playing together
+
+```{index} Netplay; playing together, Netplay; guest's machine
+```
+
+When the host lets you in, your machine becomes the host's: its memory, the tapes and disks
+in it, and its settings come over (the light's tooltip says **Getting the host's machine**
+meanwhile). From then on both computers run the same machine, frame by frame. Each player
+uses their own keyboard and joysticks, and the machine gets both players' presses.
+
+To join, you need the same version of Xpeccy+ as the host and the host's machine with the
+same settings and ROMs. If you have a machine of that name, Xpeccy+ switches to it. While
+the session lasts, the host's settings for fast tape loading and the processor clock are
+used; yours come back when it ends.
+
+Neither side waits for the other's presses. A machine goes on as if the other player
+pressed nothing new, and when their presses arrive, it runs the last few frames again with
+them. On a slow link you may see the other player's figure jump a little.
+
+## What the host does
+
+```{index} Netplay; host's machine, Netplay; held by the host, Netplay; Guests may pause
+```
+
+The machine is the host's. On a guest, opening a file, a reset, the tape's buttons, pokes
+and the Debugger are refused with **The machine is the host's** in the status bar, and the
+**Machine** page of Options is grayed out. What the host does reaches everyone: when the
+host opens a file, resets or changes the clock, the machine goes to the guests again.
+
+While the host pauses, has the Debugger, Options or a file window open, or loads a tape at
+full speed, the guests are held: their machine stands still with the pause sign over the
+picture, and **Held by the host** says why. It goes on when the host's machine comes over
+again.
+
+Only the host pauses the game, unless the host turned on **Guests may pause**. Without
+it, a guest's **Pause** says **Pause is the host's**.
+
+## Players
+
+```{index} Netplay; Players, Netplay; joysticks of the players
+```
+
+**Tools > Netplay > Players...** shows what each player reaches of the machine, a row a
+player. **Keys** and **Mouse** are on or off. **Kempston** and **Joystick 2** are what the
+player's gamepad sends as these: each goes to the machine's Kempston, to its second
+joystick on a machine that has one, or nowhere (**Off**). The host changes these, and a
+change reaches everyone at once; a guest only sees them.
+
+At the start, both players reach the keys and both joysticks, and the mouse is the host's.
+Two players on one Kempston add up: in a game for two, one player takes the Kempston and the
+other the keys or a Sinclair joystick, set up as usual on that player's own computer.
+
+## When a player leaves
+
+```{index} Netplay; leaving
+```
+
+When the guest leaves, the host plays on alone. When the host leaves or the link is lost,
+the guest's session ends: the machine runs on as the guest's own, and the guest's settings
+come back. A side waiting for the other's presses that hears nothing from it for three
+seconds takes it as gone.
+
 ## The light
 
 ```{index} status bar; netplay light, ping
@@ -83,9 +143,13 @@ While you host or join a session, the status bar has a netplay light:
 - amber - linked, and at least one link goes through the relay.
 
 Beside it is the ping in milliseconds: the time a packet takes there and back. The host
-sees the largest ping of its guests, and **open** while nobody is in. Hold the mouse over
-the light to see every player with its ping and path. What happens in the session, such as
-a guest joining or leaving, shows briefly at the left of the status bar.
+sees the largest ping of its guests, and **open** while nobody is in. In a game, **D** and a
+number follow: the frames by which your presses reach the machine later, so that the other
+side gets them in time. Hold the mouse over the light to see every player with its ping and
+path, and in a game the delay, the frames run again a second and **Resyncs**: how many
+times the machines were found apart and the host's went to the guest again. What happens in
+the session, such as a guest joining or leaving, shows briefly at the left of the status
+bar.
 
 ## When it does not connect
 
@@ -106,6 +170,11 @@ When neither works, the window or the status bar says why:
 - **The host refused**, **The host did not answer** - the host clicked **Refuse**, or did
   not answer in two minutes.
 - **The session is full** - it has four players already.
+- **Two play at a time for now** - the host has a guest in the game already.
+- **The host runs build ...** - the guest's version of Xpeccy+ is another one.
+- **The host runs ... with other settings** - you have no machine of that name with the
+  same settings. Set it up as the host has it, then join again.
+- **The host's ... has other ROMs** - the machine's ROMs differ from the host's.
 - **The session is gone** - the host left, or the session was taken off the list.
 - **The connection was lost** - the other side has not been heard from for ten seconds.
 
