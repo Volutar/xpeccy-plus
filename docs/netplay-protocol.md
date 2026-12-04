@@ -121,7 +121,9 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   other's is how far apart they run, the time on the way cancelled out: the side ahead runs up
   to 0.5 % slower, and 3 frames ahead waits a frame. Afford is how many frames the sender can
   run again within 80 % of a frame's time; each side puts its own presses enough frames later
-  (its delay) that they reach each peer no later than the peer affords.
+  (its delay) that they reach each peer no later than the peer affords. A guest's checksum is of
+  its last final frame end of the 50th (0: none yet); the host compares it with its own of that
+  frame end, and another sends the machine to everyone again (a STATE).
 - `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8]`.
 - `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another
   build, 2 another machine or settings (a guest that has that machine switches to it and says
