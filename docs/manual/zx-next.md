@@ -26,7 +26,7 @@ The Next sets its own CPU speed, 3.5, 7, 14 or 28 MHz, as programs ask. It also 
 sound chips, joysticks, contention and the rest from NextZXOS's settings. So the **Machine**
 page of **Options** shows what the machine has set, in groups of the Next's own (see
 [On the ZX Spectrum Next](options-machine.md#on-the-zx-spectrum-next)). The picture shows
-at least the **full** border, unless **View > Border > Machine's minimum** is unchecked
+at least the **full** border, unless **View > Border > Allow Smaller Sizes** is checked
 (see [Border](view.md#border)).
 
 ```{index} ZX Spectrum Next; reset, Hard Reset; ZX Spectrum Next, NMI; ZX Spectrum Next, buttons; ZX Spectrum Next, DRIVE button
