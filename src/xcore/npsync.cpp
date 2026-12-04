@@ -849,6 +849,7 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_CATCH_NS	10000000LL	// a frame end runs a replica's frames this long at most
 #define NPL_RESEND_NS	15000000LL	// waiting, the records go again this often
 #define NPL_LOST_NS	5000000000LL	// a wait for a write's records gives up after this
+#define NPL_SILENT_NS	3000000000LL	// a peer not heard this long while this side waits for it: gone
 #define NPL_LEAD_AVG	32		// a peer's lead is smoothed over about this many datagrams
 #define NPL_SLOW_PPM	5000		// time sync: the side ahead runs at most this much slower
 #define NPL_WAIT_AHEAD	3.0		// ...and waits a whole frame this many frames ahead
@@ -866,6 +867,8 @@ typedef struct {
 	int sumFrame = 0;		// host: its last final frame end summed, not compared yet...
 	unsigned long long sum = 0;	// ...and the sum
 	int sumSeen = 0;		// host: compared to this frame end
+	long long heard = 0;		// ns: its last datagram
+	int gone = 0;			// found silent: its link is being ended
 	npwOut out;			// what it has not acknowledged
 } nplPeer;
 
@@ -882,6 +885,7 @@ static struct {
 	long long lastSend;
 	long long seenRollbacks;
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
+	long long stallSince;		// ns: np_sync_wait has held the machine since, 0 not
 	int waits;
 	double ahead;			// the last time sync's finding, frames
 	int delay;			// D: this side's record of a frame end goes to frame end + D
@@ -1041,6 +1045,7 @@ static void npl_take_inbox() {
 		if (it == npL.peers.end()) continue;
 		nplPeer& p = it->second;
 		p.frame = m.second.frame;
+		p.heard = npl_now();
 		// where it stood as it sent, against where this side stands now: its lead and this
 		// side's differ by the time the datagrams take both ways
 		double l = (double)npE.frame - (double)m.second.frame;
@@ -1202,6 +1207,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		// from here on it hears this side's records; its own before it are lost. Those made
 		// for frames past this one (the delay) go to it again
 		p.admitted = 1;
+		p.heard = npl_now();
 		p.out.clear();
 		for (int g = cur + 1; g <= npE.knownTo[npLocal]; g++)
 			if (g >= npL.from[npLocal]) p.out.add(npLocal, g, npe_in(g).rec[npLocal].data(), npe_in(g).rec[npLocal].size());
@@ -1430,6 +1436,23 @@ static void npl_boundary(Computer* comp) {
 	if (npl_must_wait()) conf.snd.fill = 0;
 }
 
+// Held for a peer's records, and nothing at all from it for seconds (its datagrams come
+// every frame, or every 15 ms while it waits): it is gone - a crash, a cable. Its link is
+// ended now, not when the link's own timeout says so, and the session with it
+static void npl_silent() {
+	long long now = npl_now();
+	if (!npL.stallSince) npL.stallSince = now;
+	if (now - npL.stallSince < NPL_SILENT_NS) return;
+	for (auto& it : npL.peers) {
+		nplPeer& p = it.second;
+		if (!p.admitted || p.gone || (now - p.heard < NPL_SILENT_NS)) continue;
+		p.gone = 1;
+		xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i silent for %lld ms: gone", it.first, (now - p.heard) / 1000000);
+		if (npL.host) np_drop(it.first);
+		else np_leave();
+	}
+}
+
 bool np_sync_wait(Computer* comp) {
 	(void)comp;
 	if ((npL.state == NPS_OFF) || npL.holding) return false;	// a host holding runs its machine alone
@@ -1439,7 +1462,11 @@ bool np_sync_wait(Computer* comp) {
 		return true;
 	}
 	npl_fill_absent(npE.frame + 1);		// the slots not playing yet, for the frame to come
-	if (!npl_must_wait() && (npl_now() >= npL.waitUntil)) return false;
+	if (!npl_must_wait() && (npl_now() >= npL.waitUntil)) {
+		npL.stallSince = 0;
+		return false;
+	}
+	npl_silent();
 	if (npl_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
 	conf.snd.need = 0;		// no sprint after the wait: the sound runs dry instead
 	return true;
@@ -1459,6 +1486,7 @@ static void npl_reset() {
 	npL.lastSend = 0;
 	npL.seenRollbacks = 0;
 	npL.waitUntil = 0;
+	npL.stallSince = 0;
 	npL.waits = 0;
 	npL.holding = 0;
 	npL.held = 0;
@@ -1625,6 +1653,7 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		npL.hostPeer = peer;
 		npL.peers[peer].slot = 0;
 		npL.peers[peer].admitted = 1;
+		npL.peers[peer].heard = npl_now();
 		npL.from[0] = 0;
 		npL.state = NPS_CATCHING;
 		npL.keptFlash = conf.tape.flash;
