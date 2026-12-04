@@ -101,3 +101,33 @@ hellos (`[1][version 2][role][32 bytes]`); the two keys, one per direction, are 
 ends up with another secret, so its packets never open; and as a hello fixes the one password
 it can be right for, neither the server nor a guest let in learns anything to test other
 passwords against offline - each guess takes a connection of its own.
+
+## Sync
+
+Once linked, the two sides run one machine together on channel 1 of the link
+(`src/xcore/npwire.h`, `src/xcore/npsync.cpp`). Every message starts with its type; numbers are
+little-endian, strings and byte strings are `[length varint][bytes]`.
+
+The host decides what the machine is; every side runs it. Each frame end, each side latches what
+its player pressed as a record for its slot; the machine applies every slot's records at that
+frame end. A record not heard yet is guessed (nothing new pressed); when it comes in otherwise,
+the side goes back to that frame end and runs the frames again (at most 8 frames on a guess).
+
+- `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][acks n]{[slot][known
+  to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
+  checksum of a final frame end, what it knows of each other slot, and its own records the peer
+  has not acknowledged yet, oldest first. A lost datagram costs nothing; the next has them too.
+- `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8]`.
+- `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another
+  build, 2 another machine or settings (a guest that has that machine switches to it and says
+  hello again), 3 other ROMs, 4 no room, 5 a broken hello.
+- `STATE` (4), host: the machine at a frame end, before that frame end's records:
+  `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes a slot]{[record]}[held
+  input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8, seed 4, power 4][flash
+  loading][edge loading][SZX]` - the records of that frame end beside it, and the SZX with its
+  tape and disks in it. Every record before the frame is known from it on: nothing earlier is
+  run again.
+- `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
+  only) and its slot may play.
+- `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
+  before it are empty.
