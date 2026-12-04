@@ -85,6 +85,8 @@ struct npSyncStatus {
 	int frame = 0;			// the frame end the machine stands at
 	int guessed = 0;		// frames run on a guess
 	long long rollbacks = 0, replayed = 0, stalls = 0;
+	int delay = 0;			// D: this side's presses go in this many frames later
+	double ahead = 0;		// frames this side runs ahead of the slowest peer
 };
 npSyncStatus np_sync_status();
 
@@ -106,6 +108,9 @@ void np_sync_end(Computer*);
 bool np_sync_wait(Computer*);
 // tests: every final frame end's checksum and picture into this file, for the next session
 void np_sync_log(const char* path);
+// tests: a frame run again takes this many us more (a slower host), up to that frame end
+// (0: all along)
+void np_sync_test_cost(int us, int frames);
 
 // The bench's peer (--bench-np, npsync.cpp): one side of a session of `slots`, owning
 // `local`; the others' records come lateMin-lateMax frames late, from the seed. noise:

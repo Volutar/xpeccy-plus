@@ -6,6 +6,8 @@
 void flate_cycle_begin(long long now);
 void flate_cycle_end(long long now);
 void flate_handed(long long now, bool watched, bool fresh);
+// emulation thread: the last frame's work up to its hand-over, ns (netplay's fixed delay)
+long long flate_last_busy();
 
 // any thread: the machine replaced or reset, a file put in - the gap up to the next picture is not counted
 void flate_restart();

@@ -161,6 +161,7 @@ void help() {
 	printf("--np-seed N\t\ttests: ...from this seed\n");
 	printf("--np-loss N\t\ttests: N %% of the link's packets lost\n");
 	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
+	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
 	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
 	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
@@ -1199,6 +1200,10 @@ int main(int ac,char** av) {
 				npTestSeed = (unsigned)strtoul(av[i++], NULL, 0);
 			} else if (!strcmp(parg,"--np-loss")) {
 				np_test_loss(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-cost")) {
+				int us = 0, frames = 0;
+				sscanf(av[i++], "%i/%i", &us, &frames);
+				np_sync_test_cost(us, frames);
 			} else if (!strcmp(parg,"--np-delay")) {
 				int ms = 0, jitter = 0;
 				sscanf(av[i++], "%i/%i", &ms, &jitter);

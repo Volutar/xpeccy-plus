@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <chrono>
 #include <climits>
+#include <cmath>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -13,6 +14,7 @@
 #include "netplay.h"
 #include "xcore.h"
 #include "pacing.h"
+#include "framelate.h"
 #include "../filer.h"
 #include "autostart.h"
 #include "tapetrap.h"
@@ -379,6 +381,7 @@ static struct {
 	FILE* log;
 	unsigned long long hFrm;
 	long long rollbacks, replayed, stalls, barriers, sums, sumNs, broken, evCount;
+	long long replayNs;		// the time the frames run again took
 	int deepest;
 	int barrierAt;			// the last frame end every record was waited for at
 	int sumEvery;			// a checksum every so many frame ends, 0: none
@@ -516,6 +519,18 @@ static int npe_load(Computer* comp, int f) {
 // Back to frame end g and on to the frame end `to`, the records as known now; the frames
 // on known records only make their writes. 1: there; 0: a frame on a guess wanted a write
 // (*wait: the frame end it ran from), the machine past it of no use; -1: no state kept
+static long long npe_test_cost_ns = 0;
+static int npe_test_cost_to = INT_MAX;		// ...up to this frame end
+
+static long long npe_now() {
+	return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void np_sync_test_cost(int us, int frames) {
+	npe_test_cost_ns = 1000LL * us;
+	npe_test_cost_to = (frames > 0) ? frames : INT_MAX;
+}
+
 static int npe_replay(Computer* comp, int g, int to, int* wait) {
 	if (!npe_load(comp, g)) {
 		npE.broken++;
@@ -527,7 +542,11 @@ static int npe_replay(Computer* comp, int g, int to, int* wait) {
 		npe_apply(comp, f);
 		x_media_spec = !npe_final(f);
 		unsigned w = x_media_wanted;
+		long long t0 = npe_now();
 		np_replay_frame(comp);
+		if (npe_test_cost_ns && (f < npe_test_cost_to))		// tests: a slower host
+			while (npe_now() - t0 < npe_test_cost_ns) {}
+		npE.replayNs += npe_now() - t0;
 		x_media_spec = 0;
 		npE.replayed++;
 		if (x_media_wanted != w) {
@@ -594,7 +613,7 @@ static void npe_start(Computer* comp, int nslots, int local, const char* log, in
 	npE.logged = 0;
 	npE.liveSpec = 0;
 	npE.hFrm = 0xcbf29ce484222325ULL;
-	npE.rollbacks = npE.replayed = npE.stalls = npE.barriers = npE.sums = npE.sumNs = npE.broken = npE.evCount = 0;
+	npE.rollbacks = npE.replayed = npE.stalls = npE.barriers = npE.sums = npE.sumNs = npE.broken = npE.evCount = npE.replayNs = 0;
 	npE.barrierAt = -1;
 	npE.deepest = 0;
 	npE.sumEvery = 1;
@@ -825,6 +844,7 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_LEAD_AVG	32		// a peer's lead is smoothed over about this many datagrams
 #define NPL_SLOW_PPM	5000		// time sync: the side ahead runs at most this much slower
 #define NPL_WAIT_AHEAD	3.0		// ...and waits a whole frame this many frames ahead
+#define NPL_DELAY_DOWN_NS	5000000000LL	// a smaller delay steady this long: down a frame
 
 typedef struct {
 	int slot = -1;			// the slot it plays, -1 none yet
@@ -833,6 +853,7 @@ typedef struct {
 	double lead = 0;		// this side's frame less its, as its datagrams come in (smoothed)
 	int leads = 0;			// datagrams that went into it
 	int itsLead = 0;		// its own lead over this side, 1/16 frames
+	int itsAfford = NPL_GUESS;	// the frames it can run again in a frame's time
 	npwOut out;			// what it has not acknowledged
 } nplPeer;
 
@@ -851,6 +872,11 @@ static struct {
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
 	int waits;
 	double ahead;			// the last time sync's finding, frames
+	int delay;			// D: this side's record of a frame end goes to frame end + D
+	long long delayLow;		// since when a smaller D would have done, 0: not
+	int afford;			// the frames this side can run again within 80 % of a frame
+	double replayAvg, busyAvg;	// ns: a frame run again, a frame's work as it is shown
+	long long replayNsSeen, replayedSeen;
 	int keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
 	// from the netplay thread
 	std::mutex mx;
@@ -931,6 +957,8 @@ npSyncStatus np_sync_status() {
 	st.rollbacks = npE.rollbacks;
 	st.replayed = npE.replayed;
 	st.stalls = npE.stalls;
+	st.delay = npL.delay;
+	st.ahead = npL.ahead;
 	return st;
 }
 
@@ -947,6 +975,7 @@ static void npl_send_input() {
 	for (auto& it : npL.peers) {
 		if (!it.second.admitted) continue;
 		head.lead = (int16_t)std::max(-32000.0, std::min(32000.0, it.second.lead * 16));
+		head.afford = (uint8_t)npL.afford;
 		std::vector<uint8_t> d = it.second.out.datagram(head);
 		npl_send(it.first, d, false);
 	}
@@ -993,6 +1022,7 @@ static void npl_take_inbox() {
 		p.lead = p.leads ? p.lead + (l - p.lead) / NPL_LEAD_AVG : l;
 		p.leads++;
 		p.itsLead = m.second.lead;
+		p.itsAfford = m.second.afford;
 		for (auto& a : m.second.acks)
 			p.out.ack(a.first, a.second);
 		// a peer speaks for its own slot only
@@ -1093,9 +1123,12 @@ static void npl_after_keep(Computer* comp, int cur) {
 			continue;
 		}
 		npl_send(it.first, msg, true);
-		// from here on it hears this side's records; its own before it are lost
+		// from here on it hears this side's records; its own before it are lost. Those made
+		// for frames past this one (the delay) go to it again
 		p.admitted = 1;
 		p.out.clear();
+		for (int g = cur + 1; g <= npE.knownTo[npLocal]; g++)
+			if (g >= npL.from[npLocal]) p.out.add(npLocal, g, npe_in(g).rec[npLocal].data(), npe_in(g).rec[npLocal].size());
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the machine at frame %i to peer %i (%i bytes)", cur, it.first, (int)msg.size());
 	}
 	npL.stateFor.clear();
@@ -1173,6 +1206,65 @@ static void npl_time_sync(Computer* comp) {
 	}
 }
 
+// The fixed delay. What this side can afford: the frames it can run again, beside a frame
+// as it is shown (drawn, run-ahead), within 80 % of a frame's time. What it sets: D, so that
+// its records reach each peer that plays no more frames late than the peer can afford -
+// the peer's lead less D. Up at once; down a frame at a time after 5 s of less being
+// enough, and only on an empty record (a press is never lost or moved)
+static void npl_delay(Computer* comp, int empty) {
+	long long dNs = npE.replayNs - npL.replayNsSeen;
+	long long dFr = npE.replayed - npL.replayedSeen;
+	npL.replayNsSeen = npE.replayNs;
+	npL.replayedSeen = npE.replayed;
+	if (dFr > 0) {
+		double one = (double)dNs / dFr;
+		npL.replayAvg = (npL.replayAvg > 0) ? npL.replayAvg + (one - npL.replayAvg) / 16 : one;
+	}
+	double busy = (double)std::max(0LL, flate_last_busy() - dNs);
+	npL.busyAvg = (npL.busyAvg > 0) ? npL.busyAvg + (busy - npL.busyAvg) / 16 : busy;
+	double room = 0.8 * comp->vid->nsPerFrame - npL.busyAvg;
+	npL.afford = (npL.replayAvg <= 0) ? NPL_GUESS : (int)std::max(0.0, std::min((double)NPL_GUESS, room / npL.replayAvg));
+	int want = 0;
+	for (auto& it : npL.peers) {
+		nplPeer& p = it.second;
+		if (!p.admitted || (p.leads < NPL_LEAD_AVG)) continue;
+		if (npL.host ? ((p.slot < 0) || (npL.from[p.slot] == INT_MAX)) : (npL.state != NPS_PLAYING)) continue;
+		if (std::fabs(p.lead - p.itsLead / 16.0) > 2) continue;		// not in step yet (the start): its lead says nothing
+		int w = (int)std::ceil(p.itsLead / 16.0 - p.itsAfford);
+		want = std::max(want, std::min(NPL_GUESS, w));
+	}
+	if (want > npL.delay) {
+		npL.delay = want;
+		npL.delayLow = 0;
+		xlog(XLG_INPUT, XLL_DEBUG, "netplay: delay %i", npL.delay);
+	} else if (want < npL.delay) {
+		long long now = npl_now();
+		if (!npL.delayLow) npL.delayLow = now;
+		if (empty && (now - npL.delayLow >= NPL_DELAY_DOWN_NS)) {
+			npL.delay--;
+			xlog(XLG_INPUT, XLL_DEBUG, "netplay: delay %i", npL.delay);
+		}
+	} else {
+		npL.delayLow = 0;
+	}
+}
+
+// this side's record, made at frame end cur, for frame end cur + D; the frames a rise of D
+// skips over are empty; one a fall makes twice is the empty one dropped
+static void npl_record(int cur, const npRec* made) {
+	static const unsigned char none = 0;
+	int to = cur + npL.delay;
+	if ((npL.from[npLocal] > to) || (to <= npE.knownTo[npLocal])) return;
+	for (int g = npE.knownTo[npLocal] + 1; g <= to; g++) {
+		const unsigned char* d = (g == to) ? made->data : &none;
+		int len = (g == to) ? made->len : 0;
+		npe_known(npLocal, g, d, len);
+		if (g < npL.from[npLocal]) continue;
+		for (auto& it : npL.peers)
+			if (it.second.admitted) it.second.out.add(npLocal, g, d, len);
+	}
+}
+
 static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
@@ -1181,11 +1273,8 @@ static void npl_boundary(Computer* comp) {
 	static npRec made = {NULL, 0, 0};
 	if (np_frame_source) np_frame_source(comp, -1, cur);
 	np_take(npLocal, &made);
-	if (npL.from[npLocal] <= cur) {
-		npe_known(npLocal, cur, made.data, made.len);
-		for (auto& it : npL.peers)
-			if (it.second.admitted) it.second.out.add(npLocal, cur, made.data, made.len);
-	}
+	npl_delay(comp, !made.len);
+	npl_record(cur, &made);
 	npl_fill_absent(cur);
 	if (npL.host && (!npL.stateFor.empty() || npL.stateAll)) {
 		npl_barrier(cur);
@@ -1206,8 +1295,9 @@ static void npl_boundary(Computer* comp) {
 	npl_send_input();
 	npl_time_sync(comp);
 	if (npE.log && !(cur % 500))		// tests: how the session went so far (np_cmp skips the line)
-		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken; ahead %.2f, %i waits\n",
-			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken, npL.ahead, npL.waits);
+		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken; ahead %.2f, %i waits; delay %i, affords %i (%.0f us a frame again, %.0f us shown)\n",
+			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken, npL.ahead, npL.waits,
+			npL.delay, npL.afford, npL.replayAvg / 1000, npL.busyAvg / 1000);
 	if (npE.rollbacks != npL.seenRollbacks) {
 		npL.seenRollbacks = npE.rollbacks;
 		comp->sndSeed = 1;		// the sound thread's copy goes on from the machine as it is now
@@ -1244,6 +1334,13 @@ static void npl_reset() {
 	npL.waitUntil = 0;
 	npL.waits = 0;
 	npL.ahead = 0;
+	npL.delay = 0;
+	npL.delayLow = 0;
+	npL.afford = NPL_GUESS;
+	npL.replayAvg = 0;
+	npL.busyAvg = 0;
+	npL.replayNsSeen = 0;
+	npL.replayedSeen = 0;
 	std::lock_guard<std::mutex> lk(npL.mx);
 	npL.inbox.clear();
 	npL.ctl.clear();
