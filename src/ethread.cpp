@@ -3,6 +3,7 @@
 #include <QWaitCondition>
 #include <QThread>
 #include <QTime>
+#include <algorithm>
 #include <atomic>
 #include <vector>
 
@@ -245,6 +246,7 @@ xThread::xThread() {
 	benchRecFinal = 0;
 	benchRecNmi = 0;
 	benchKeys = NULL;
+	benchFrames = NULL;
 	benchApplyAt = -1;
 	benchHashEvery = 1;
 	benchCrop = 0;
@@ -1349,6 +1351,27 @@ static int bench_held() {
 	return 1;
 }
 
+// --bench-frames: a line a frame, its number in the run and its host time in ns, and on
+// stdout the worst of them against the machine's own frame time
+static void bench_frames_report(const char* name, const std::vector<long long>& ft, int nsFrame) {
+	FILE* file = fopen(name, "wb");
+	if (file) {
+		for (size_t i = 0; i < ft.size(); i++)
+			fprintf(file, "%i %lld\n", (int)i, ft[i]);
+		fclose(file);
+	} else {
+		fprintf(stderr, "--bench-frames: cannot write %s\n", name);
+	}
+	if (ft.empty()) return;
+	size_t worst = std::max_element(ft.begin(), ft.end()) - ft.begin();
+	std::vector<long long> sorted(ft);
+	std::sort(sorted.begin(), sorted.end());
+	int over = (int)(sorted.end() - std::upper_bound(sorted.begin(), sorted.end(), (long long)nsFrame));
+	fprintf(stdout, "frames: worst %.2f ms at frame %i, p99 %.2f ms, p50 %.2f ms, %i over the machine's %.2f ms\n",
+		ft[worst] / 1e6, (int)worst, sorted[sorted.size() * 99 / 100] / 1e6, sorted[sorted.size() / 2] / 1e6,
+		over, nsFrame / 1e6);
+}
+
 // --bench-apply: Options' Ok, once, at its frame; the rewind the page sets is put
 // back to the bench's own
 void xThread::benchApplyStep(int frame) {
@@ -1549,11 +1572,26 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	if (benchDrawEvery > 1)
 		vid_set_nodraw_next(comp->vid, 1 % every != 0);
 	benchStop = f0 + frames;	// the last cycle ends on the frame, whatever the budget
+	// --bench-frames: each frame's time, from the end of the one before (conf.vid.fctime,
+	// taken at the frame end itself); the run starts on a frame end. The work done at a
+	// frame end (rewind's snapshot, antiflicker) comes after the stamp: in the next frame
+	std::vector<long long> ftimes;
+	long long fprev = t0;
+	int fseen = f0;
+	if (benchFrames) ftimes.reserve(frames);
 	while ((conf.vid.fcount - f0 < frames) && !(conf.emu.pause & ~PR_DEZOG)) {
 		if (bench_held()) continue;
 		conf.snd.need = full ? 256 : 0;
 		emu_lock();
 		emuCycle(comp);
+		if (benchFrames && (conf.vid.fcount != fseen)) {
+			// a cycle ends one frame at most; should it end more, they share the time
+			int n = conf.vid.fcount - fseen;
+			for (int i = 0; i < n; i++)
+				ftimes.push_back((conf.vid.fctime - fprev) / n);
+			fprev = conf.vid.fctime;
+			fseen = conf.vid.fcount;
+		}
 		bench_keys_step(comp, conf.vid.fcount - fk);
 		if ((benchDrawEvery > 1) && (conf.vid.fcount != fd)) {
 			fd = conf.vid.fcount;
@@ -1612,6 +1650,8 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	fprintf(stdout, "bench: machine %s, %s, %i frames in %.3f s: %.1f fps, x%.2f real time, %.2f ns/T%s\n",
 		conf.macId.c_str(), full ? "full" : "fast", done, sec, fps, fps / rt,
 		(t1 - t0) / (double)(ticks ? ticks : 1), conf.emu.pause ? " (stopped early)" : "");
+	if (benchFrames)
+		bench_frames_report(benchFrames, ftimes, comp->vid->nsPerFrame);
 	if (hash) {
 		CPU* cpu = comp->cpu;
 		unsigned long long hMem = bench_mix(0xcbf29ce484222325ULL, comp->mem->ramData, comp->mem->ramMask + 1);

@@ -30,6 +30,7 @@ class xThread : public QThread {
 		int benchCrop;		// the Next draws, and the frames hash covers, only what a window can show
 		int benchDrawEvery;	// ...and the others are left undrawn, 0: every frame drawn
 		const char* benchKeys;	// keys pressed at frames counted from the bench start, NULL: none
+		const char* benchFrames;	// each measured frame's host time goes into this file, NULL: none
 		int benchApplyAt;	// Options' Ok pressed at this frame, counted as the keys are, -1: never
 		std::function<void()> benchApply;	// ...which is this, called with the machine let go
 		int earBlock;		// the block the rom reads only part of, -1: none
