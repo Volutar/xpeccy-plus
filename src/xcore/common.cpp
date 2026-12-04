@@ -17,6 +17,7 @@
 #include "cheats.h"
 #include "vidrec.h"
 #include "npsync.h"
+#include "framelate.h"
 #include "../filer.h"
 
 #ifdef _WIN32
@@ -227,6 +228,7 @@ void x_state_replaced() {
 
 static void x_state_forget() {
 	x_input_bump();
+	flate_restart();	// the time it took is no late frame
 	snd_drop();		// the old machine's sound
 	autostart_cancel();
 	if (x_view_end) x_view_end(true);
@@ -244,6 +246,7 @@ static void x_state_forget() {
 void x_media_replaced() {
 	np_event(NPV_MEDIA);
 	x_input_bump();
+	flate_restart();
 	autostart_cancel();
 	fastload_forget();
 }
