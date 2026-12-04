@@ -1111,8 +1111,12 @@ static const struct {
 	size_t off, len;
 } sum_skip[] = {
 	{XR_VID, "bits1", sum_vid_host, 0, 0},
-	// TSConf's layers the Debugger hides, and the sets they are drawn apart into meanwhile
+	// the picture, made of the machine's state but never read by it: a TSConf layer the
+	// Debugger hides is left out of it, and the sets it is drawn apart into
+	{XR_VID, "tsconf", NULL, offsetof(Video, tsconf.tsNext) - offsetof(Video, tsconf), sizeof(((Video*)0)->tsconf.tsNext)},
 	{XR_VID, "tsconf", NULL, offsetof(Video, tsconf.hide) - offsetof(Video, tsconf), offsetof(Video, tsconf.layNext) - offsetof(Video, tsconf.hide)},
+	{XR_VID, "line", NULL, 0, sizeof(((Video*)0)->line)},
+	{XR_VID, "linb", NULL, 0, sizeof(((Video*)0)->linb)},
 	{XR_FLP + (0u << 24), "bits2", sum_flp_light, 0, 0},
 	{XR_FLP + (1u << 24), "bits2", sum_flp_light, 0, 0},
 	{XR_FLP + (2u << 24), "bits2", sum_flp_light, 0, 0},
@@ -1122,23 +1126,27 @@ static const struct {
 	{0, NULL, NULL, 0, 0}
 };
 
-// a field into the sum, but what sum_skip leaves out of it
+// a field into the sum, what sum_skip leaves out of it zeroed (a field is under 64K)
 static unsigned long long sum_field(unsigned long long h, unsigned id, const unsigned char* key, size_t k, const unsigned char* val, size_t len) {
+	static unsigned char buf[0x10000];
+	const unsigned char* src = val;
 	for (int i = 0; sum_skip[i].key; i++) {
 		if ((sum_skip[i].id != id) || (strlen(sum_skip[i].key) != k) || memcmp(sum_skip[i].key, key, k)) continue;
-		if (sum_skip[i].mask) {
-			if (len < 4) break;
-			unsigned w;
-			memcpy(&w, val, 4);
-			w &= ~sum_skip[i].mask();
-			h = x_mix64(h, (const unsigned char*)&w, 4);
-			return x_mix64(h, val + 4, len - 4);
+		if (src == val) {
+			memcpy(buf, val, len);
+			src = buf;
 		}
-		if (sum_skip[i].off + sum_skip[i].len > len) break;
-		h = x_mix64(h, val, sum_skip[i].off);
-		return x_mix64(h, val + sum_skip[i].off + sum_skip[i].len, len - sum_skip[i].off - sum_skip[i].len);
+		if (sum_skip[i].mask) {
+			if (len < 4) continue;
+			unsigned w;
+			memcpy(&w, buf, 4);
+			w &= ~sum_skip[i].mask();
+			memcpy(buf, &w, 4);
+		} else if (sum_skip[i].off + sum_skip[i].len <= len) {
+			memset(buf + sum_skip[i].off, 0, sum_skip[i].len);
+		}
 	}
-	return x_mix64(h, val, len);
+	return x_mix64(h, src, len);
 }
 
 // The records as a file has them, field by field into the hash, less the host's (see
