@@ -65,8 +65,8 @@ picture as it is shown, including a bent screen and its round corners.
 **Bezel** draws a monitor's cabinet around the picture: **None**; **Frame** - a slope
 around the screen and a narrow dark frame; **Themed Frame** - the same in the window's own
 color, in the style chosen on the **Appearance** page; **Dark Monitor** or **Beige
-Monitor** - a whole cabinet with a dark insert around the screen; **Sony PVM-14** and
-**Sony PVM-20** - the studio monitors, with their deep tunnel around the screen; **Commodore
+Monitor** - a whole cabinet with a dark insert around the screen; **Sony PVM** - the studio
+monitor, with its deep tunnel around the screen; **Commodore
 1084S** - the beige monitor of home computers; **Philips TV** - a black TV of the 2000s. It
 is the same choice as **View > Display > Bezel**. The slope shows the picture's reflection,
 and with a curved look its opening bends as the screen does.
@@ -95,7 +95,7 @@ Settings...**, open its settings. The window shows every change at once.
   picture's corners are rounded with the glass's, whatever the look;
 - **Cabinet corners** - how round the cabinet's own corners are;
 - **Reflection** - how much of the picture's light the cabinet shows;
-- **Zoom across**, **Zoom down** - bring you closer to the screen: the cabinet runs past the
+- **Zoom horizontal**, **Zoom vertical** - bring you closer to the screen: the cabinet runs past the
   window's edges, the wider side first, so the picture comes to the window's middle and the
   frame round the screen can be all you see. At 100 the picture is as big as without a
   bezel. They are the same for every cabinet;
