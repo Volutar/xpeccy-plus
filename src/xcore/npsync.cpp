@@ -904,7 +904,6 @@ static struct {
 	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
 	int heldAt;			// ...the host's frame end as it began
 	int stateIn;			// guest: the frame end of the last STATE in
-	int guestPause;			// guest: its Pause holds everyone (the host lets it)
 	int resyncs;			// host: the machines found apart (npl_compare); guest: STATEs past its first
 	// from the netplay thread
 	std::mutex mx;
@@ -1123,13 +1122,11 @@ static void npl_take_inbox() {
 			npwPut o;
 			o.u8(NPW_PLAYING);
 			o.u32(g);
-			o.u8(conf.netplay.guestPause ? NPF_GUEST_PAUSE : 0);
 			npl_send(m.first, o.b, true);
 			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i plays from frame %i", p.slot, g);
 		} else if ((m.second[0] == NPW_PLAYING) && !npL.host && (npLocal >= 0) && (m.second.size() >= 5)) {
 			npwGet g(m.second.data() + 1, m.second.size() - 1);
 			int from = (int)g.u32();
-			npL.guestPause = (g.u8() & NPF_GUEST_PAUSE) ? 1 : 0;
 			npL.from[npLocal] = from;
 			// the frames already run from there: empty, as they went in
 			for (int f = from; f <= npE.knownTo[npLocal]; f++)
@@ -1608,7 +1605,6 @@ static void npl_reset() {
 	npL.held = 0;
 	npL.heldAt = 0;
 	npL.stateIn = 0;
-	npL.guestPause = 0;
 	npL.resyncs = 0;
 	npL.ahead = 0;
 	npL.delay = 0;
@@ -1971,7 +1967,7 @@ bool np_sync_refuse() {
 }
 
 bool np_sync_guest_pause(int on) {
-	if (!np_sync_guest() || !npL.guestPause) return false;
+	if (!np_sync_guest()) return false;
 	if (on < 0) on = (npL.held != NPH_PAUSE);	// held by a pause: go on; else pause
 	npwPut o;
 	o.u8(NPW_PAUSE);

@@ -22,24 +22,29 @@ enum {
 	NPW_REFUSE,	// host: [why: NPR_*][words][the host's machine id][machine]
 	NPW_STATE,	// host: the machine at a frame end, before its records (npsync.cpp)
 	NPW_PLAY,	// guest: caught up, its slot may play
-	NPW_PLAYING,	// host: [frame 4][flags: NPF_*] the guest's slot plays from it
+	NPW_PLAYING,	// host: [frame 4] the guest's slot plays from it
 	NPW_HOLD,	// host: [why: NPH_*][frame 4] the session holds; a STATE past that frame ends it
-	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on (NPF_GUEST_PAUSE)
-	NPW_ROSTER,	// host: [n][this guest's row]{[id][slot, 255 none][role: NPRO_*][colour][name]},
-			// the host's first (id 0, a guest's its link id)
+	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on, as ROSTER's NPGP_* lets it
+	NPW_ROSTER,	// host: [n][this guest's row][guests' Pause: NPGP_*]{[id][slot, 255 none][role: NPRO_*]
+			// [colour][name]}, the host's first (id 0, a guest's its link id)
 	NPW_POINT,	// a pointer and its pen: [owner id, 255 the sender][flags: NPP_*][n]{[x 2][y 2]}
 			// in quarter dots of the whole frame; a guest's go to the host, which puts its
 			// id in and passes them on to everyone else
+	NPW_PAUSED,	// host: [NPPA_*][seconds] its answer to a guest's PAUSE
 };
 
 enum {NPRO_PLAY = 0, NPRO_NAV, NPRO_OBSERVE};	// a slot; none, its pointer shown (navigator); none
+// a guest's Pause (a player's or a navigator's): only the host's; everyone's; a request to the host
+enum {NPGP_OFF = 0, NPGP_ALL, NPGP_ASK};
+// PAUSED: the request shown; asked again too soon (seconds to wait); turned down; given, the guest
+// may go on; the pause is the host's
+enum {NPPA_ASKED = 1, NPPA_WAIT, NPPA_NO, NPPA_YOURS, NPPA_HOSTS};
 
 #define NPP_ON		1		// POINT: over the picture
 #define NPP_PEN		2		// ...the button down: the points are a stroke's
 #define NPP_STROKE	4		// ...a new stroke from the first point
 #define NPP_MAX		64		// points in one message
 
-#define NPF_GUEST_PAUSE	1		// PLAYING: a guest's Pause holds everyone
 #define NPHF_OBSERVE	1		// HELLO: it joins to observe, with no slot
 #define NPHF_NAV	2		// ...to navigate: no slot, its pointer shown
 

@@ -4520,14 +4520,15 @@ void SetupWin::buildNetwork() {
 		pic->setPixmap(QIcon(path).pixmap(16, 16));
 		return pic;
 	};
-	// a line of text: its icon, its name, the field at one width; the tip on all three
-	auto field = [&names, icon](QGridLayout* grid, const char* pic, const QString& name, QLineEdit* ed, const QString& tip) {
+	// a field: its icon, its name, the field - a line of text at one width, a list as wide as it
+	// needs; the tip on all three
+	auto field = [&names, icon](QGridLayout* grid, const char* pic, const QString& name, QWidget* ed, const QString& tip) {
 		const int row = grid->rowCount();
 		QLabel* lab = new QLabel(name);
 		lab->setBuddy(ed);
 		lab->setToolTip(tip);
 		ed->setToolTip(tip);
-		ed->setFixedWidth(260);
+		ed->setFixedWidth(qobject_cast<QComboBox*>(ed) ? ed->sizeHint().width() : 260);
 		if (pic) grid->addWidget(icon(pic), row, 0);
 		grid->addWidget(lab, row, 1);
 		grid->addWidget(ed, row, 2, Qt::AlignLeft);
@@ -4565,10 +4566,9 @@ void SetupWin::buildNetwork() {
 	cbNetRelay->setObjectName("optNetRelay");
 	savesRow(grid, cbNetRelay, tr("Relay only"), tr("Guests never see your address"), tr("Everything goes through the server's relay"));
 	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
-	cbNetGuestPause = new QCheckBox;
+	cbNetGuestPause = net_guest_pause_box();
 	cbNetGuestPause->setObjectName("optNetGuestPause");
-	savesRow(grid, cbNetGuestPause, tr("Guests may pause"), tr("A guest's Pause holds everyone"), tr("Off: only you pause the game"));
-	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+	field(grid, ":/images/time-pause-16.png", tr("Guests' Pause"), cbNetGuestPause, tr("What a guest's Pause does"));
 
 	grid = savesGroup(lay, ":/images/servers.png", tr("Servers"));
 	grids.push_back(grid);
@@ -4627,7 +4627,7 @@ void SetupWin::fillNetwork() {
 	leNetName->setText(QString::fromStdString(conf.netplay.name));
 	leNetSession->setText(QString::fromStdString(conf.netplay.session));
 	cbNetRelay->setChecked(conf.netplay.relayOnly);
-	cbNetGuestPause->setChecked(conf.netplay.guestPause);
+	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
 	cbNetMarksShot->setChecked(conf.netplay.marksShot);
 	lwNetLobby->clear();
 	for (const QString& s : net_build_servers()) {
@@ -4654,7 +4654,7 @@ void SetupWin::applyNetwork() {
 	conf.netplay.name = leNetName->text().trimmed().toStdString();
 	conf.netplay.session = leNetSession->text().trimmed().toStdString();
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
-	conf.netplay.guestPause = cbNetGuestPause->isChecked() ? 1 : 0;
+	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
 	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
 	// the user's lobbies, cleaned: one that is no address, or one twice, goes
 	const QStringList own = net_build_servers();

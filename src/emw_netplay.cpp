@@ -8,14 +8,20 @@
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
+#include "xcore/vscalers.h"
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
 #include "libxpeccy/xhash.h"
 
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QUrl>
+
+#define NP_PAUSE_WAIT_MS	10000	// a request for a pause unanswered this long is turned down
+#define NP_PAUSE_AGAIN_MS	30000	// a guest turned down asks again this much later
 
 static QString net_path(const npPeerInfo& p) {
 	if (p.state != NP_PEER_UP) return "connecting";
@@ -155,12 +161,19 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		return;
 	}
 	if ((type == NPW_PAUSE) && (st.role == NP_ROLE_HOST)) {
-		// a guest's Pause: everyone's, if the host lets guests pause
-		int on = g.u8();
-		if (conf.netplay.guestPause && !g.bad && (netSyncGuests.value(peer, -1) > 0)) {
-			pause(on != 0, PR_PAUSE);
-			if (on) setMessage(" Paused by a guest ");
-		}
+		const int on = g.u8();
+		if (!g.bad) netPauseIn(peer, on);
+		return;
+	}
+	if ((type == NPW_PAUSED) && (st.role == NP_ROLE_GUEST)) {
+		const int what = g.u8();
+		const int secs = g.u8();
+		if (g.bad) return;
+		if (what == NPPA_ASKED) setMessage(" Asked the host for a pause ");
+		else if (what == NPPA_WAIT) setMessage(QString(" Ask again in %0 s ").arg(secs));
+		else if (what == NPPA_NO) setMessage(" The host goes on ");
+		else if (what == NPPA_YOURS) setMessage(" Paused for you: your Pause goes on ");
+		else setMessage(" Pause is the host's ");
 		return;
 	}
 	if (type == NPW_POINT) {
@@ -171,6 +184,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		std::vector<netPlayer> list;
 		const int n = g.u8();
 		const int you = g.u8();
+		const int rule = g.u8();
 		for (int i = 0; i < n; i++) {
 			netPlayer p;
 			p.id = g.u8();
@@ -184,6 +198,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		if (!g.bad) {
 			netRoster = list;
+			netPauseRule = rule;
 			// the marks of one gone, or no longer a navigator, go with it
 			for (int id : netMarkOf.keys()) {
 				bool nav = false;
@@ -237,14 +252,162 @@ bool MainWin::netHostOnly() {
 }
 
 int MainWin::netPauseMask(int msk, bool on) {
+	// a guest's Pause: a player's or a navigator's, when the host lets it
+	bool mine = np_sync_guest() && (netPauseRule != NPGP_OFF);
+	for (const netPlayer& p : netRoster)
+		if (p.me && (p.role == NPRO_OBSERVE)) mine = false;
+	const bool host = (np_status().role == NP_ROLE_HOST);
 	if (!on) {
-		if ((msk & PR_PAUSE) && np_sync_guest()) np_sync_guest_pause(0);
+		if ((msk & PR_PAUSE) && mine) np_sync_guest_pause(0);
+		if ((msk & PR_PAUSE) && host) netPauseGiven.clear();	// gone on: the pause is no one's
 		return msk;		// whatever stops this side goes off
 	}
 	msk &= ~(PR_MENU | PR_FOCUS | PR_SAVES);
+	if ((msk & PR_PAUSE) && host && !netPauseAsk.isEmpty()) netPauseGive();	// the host's Pause answers
 	if (!np_sync_guest()) return msk;
-	if ((msk & PR_PAUSE) && !np_sync_guest_pause(-1)) setMessage(" Pause is the host's ");
+	if (msk & PR_PAUSE) {
+		if (mine) np_sync_guest_pause(-1);
+		else setMessage(" Pause is the host's ");
+	}
 	return msk & (PR_QUIT | PR_EXIT | PR_EXTRA);
+}
+
+// host: a guest's Pause, as Guests' Pause says
+void MainWin::netPauseIn(int peer, int on) {
+	const bool may = (netSyncGuests.value(peer, -1) > 0) || netNavigators.contains(peer);
+	const int rule = conf.netplay.guestPause;
+	if (!may || (rule == NPGP_OFF)) {
+		netPauseAnswer(peer, NPPA_HOSTS);
+		return;
+	}
+	if (rule == NPGP_ALL) {
+		pause(on != 0, PR_PAUSE);
+		if (on) setMessage(" Paused by a guest ");
+		return;
+	}
+	const bool paused = (conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE;
+	if (!on) {
+		// only the one it was given to goes on
+		if (netPauseGiven.contains(peer) && paused) pause(false, PR_PAUSE);
+		else netPauseAnswer(peer, NPPA_HOSTS);
+		return;
+	}
+	if (paused || netPauseAsk.contains(peer)) return;
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	const qint64 no = netPauseNo.value(peer, 0);
+	if (no && (now - no < NP_PAUSE_AGAIN_MS)) {
+		netPauseAnswer(peer, NPPA_WAIT, int((NP_PAUSE_AGAIN_MS - (now - no) + 999) / 1000));
+		return;
+	}
+	netPauseAsk[peer] = now;
+	netPauseAnswer(peer, NPPA_ASKED);
+	netPauseShow();
+}
+
+void MainWin::netPauseAnswer(int peer, int what, int secs) {
+	npwPut o;
+	o.u8(NPW_PAUSED);
+	o.u8(what);
+	o.u8(qBound(0, secs, 255));
+	np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
+}
+
+// host: the pause given to those asking (the bar's Pause, or the host's own)
+void MainWin::netPauseGive() {
+	const QList<int> who = netPauseAsk.keys();
+	netPauseAsk.clear();
+	netPauseShow();
+	for (int peer : who) {
+		netPauseGiven.insert(peer);
+		netPauseAnswer(peer, NPPA_YOURS);
+	}
+	if (!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE)) pause(true, PR_PAUSE);
+}
+
+// host: Not now; all: every request, else only those gone unanswered too long
+void MainWin::netPauseRefuse(bool all) {
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	for (auto it = netPauseAsk.begin(); it != netPauseAsk.end();) {
+		if (!all && (now - it.value() < NP_PAUSE_WAIT_MS)) {
+			++it;
+			continue;
+		}
+		netPauseNo[it.key()] = now;
+		netPauseAnswer(it.key(), NPPA_NO);
+		it = netPauseAsk.erase(it);
+	}
+	netPauseShow();
+}
+
+// host: the bar over the top of the picture, with who asks; gone with no one asking
+void MainWin::netPauseShow() {
+	if (netPauseAsk.isEmpty()) {
+		if (netPauseBar) netPauseBar->hide();
+		netPauseTimer.stop();
+		return;
+	}
+	if (!netPauseBar) {
+		netPauseBar = new QFrame(this);
+		netPauseBar->setObjectName("npPauseBar");
+		netPauseBar->setFrameShape(QFrame::StyledPanel);
+		netPauseBar->setAutoFillBackground(true);
+		netPauseBar->setFocusPolicy(Qt::NoFocus);
+		QHBoxLayout* lay = new QHBoxLayout(netPauseBar);
+		lay->setContentsMargins(10, 6, 6, 6);
+		netPauseText = new QLabel;
+		netPauseText->setTextFormat(Qt::RichText);
+		lay->addWidget(netPauseText);
+		lay->addSpacing(8);
+		QPushButton* give = new QPushButton(QIcon(":/images/time-pause-16.png"), "Pause");
+		give->setObjectName("npPauseGive");
+		QPushButton* no = new QPushButton(QIcon(":/images/cancel.png"), "Not now");
+		no->setObjectName("npPauseNo");
+		// the keyboard stays the game's
+		for (QPushButton* b : {give, no}) {
+			b->setFocusPolicy(Qt::NoFocus);
+			lay->addWidget(b);
+		}
+		connect(give, &QPushButton::clicked, this, [this]() {netPauseGive();});
+		connect(no, &QPushButton::clicked, this, [this]() {netPauseRefuse(true);});
+		connect(&netPauseTimer, &QTimer::timeout, this, [this]() {
+			if (conf.netplay.guestPause != NPGP_ASK) netPauseRefuse(true);	// the rule changed
+			else netPauseRefuse(false);
+		});
+	}
+	// the names are the guests' own words: escaped
+	QStringList names;
+	const std::vector<netPlayer> list = netPlayers();
+	for (int peer : netPauseAsk.keys())
+		for (const netPlayer& p : list)
+			if (p.peer == peer) names.push_back(QString("<b>%0</b>").arg(p.name.toHtmlEscaped()));
+	QString who = names.isEmpty() ? QString("A guest") : names.last();
+	if (names.size() > 1) who = QStringList(names.mid(0, names.size() - 1)).join(", ") + " and " + names.last();
+	netPauseText->setText(QString("%0 %1 for a pause").arg(who, (names.size() > 1) ? "ask" : "asks"));
+	netPauseBar->adjustSize();
+	const int x = drawX + (drawW - netPauseBar->width()) / 2;
+	netPauseBar->move(qMax(0, x), drawY + 8);
+	netPauseBar->show();
+	netPauseBar->raise();
+	if (!netPauseTimer.isActive()) netPauseTimer.start(500);
+}
+
+// the session over: no requests, no one's pause
+void MainWin::netPauseReset() {
+	netPauseAsk.clear();
+	netPauseGiven.clear();
+	netPauseNo.clear();
+	netPauseRule = NPGP_OFF;
+	netPauseShow();
+}
+
+// host: Guests' Pause from the Netplay menu, kept as the Network page's; the guests learn it
+// with the roster
+void MainWin::netSetGuestPause(int rule) {
+	conf.netplay.guestPause = rule;
+	saveConfig();
+	if (rule != NPGP_ASK) netPauseRefuse(true);
+	if (rule == NPGP_OFF) netPauseGiven.clear();
+	netSendRoster();
 }
 
 void MainWin::initNetplay() {
@@ -293,6 +456,8 @@ void MainWin::netUpdate() {
 			netNavigators.remove(it.key());
 			netColors.remove(it.key());
 			netMarkOf.remove(it.key());
+			netPauseGiven.remove(it.key());
+			if (netPauseAsk.remove(it.key())) netPauseShow();
 			it = netSyncGuests.erase(it);
 		}
 		netSendRoster();
@@ -304,6 +469,7 @@ void MainWin::netUpdate() {
 		netNavigators.clear();
 		netColors.clear();
 		netMarksClear();
+		netPauseReset();
 		netRosterSent.clear();
 		netRoster.clear();
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
@@ -589,6 +755,7 @@ void MainWin::netSendRoster() {
 	if (np_status().role != NP_ROLE_HOST) return;
 	const std::vector<netPlayer> list = netPlayers();
 	npwPut body;
+	body.u8(conf.netplay.guestPause);
 	for (const netPlayer& p : list) {
 		body.u8(p.id);
 		body.u8((p.slot < 0) ? 255 : p.slot);
@@ -715,6 +882,14 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		QAction* open = mnu->addAction("Take New Guests", this, [](bool on) {np_set_open(on);});
 		open->setCheckable(true);
 		open->setChecked(st.open);
+		QMenu* gp = mnu->addMenu(QIcon(":/images/time-pause-16.png"), "Guests' Pause");
+		QActionGroup* grp = new QActionGroup(gp);
+		for (int r : {NPGP_ALL, NPGP_ASK, NPGP_OFF}) {
+			QAction* a = gp->addAction(net_guest_pause_name(r), this, [this, r]() {netSetGuestPause(r);});
+			a->setCheckable(true);
+			a->setChecked(conf.netplay.guestPause == r);
+			grp->addAction(a);
+		}
 	}
 	mnu->addAction("Leave", this, []() {np_leave();});
 }

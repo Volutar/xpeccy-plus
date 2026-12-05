@@ -1140,7 +1140,7 @@ struct xConfig {
 		std::string name;	// this player's, as others see it
 		std::string session;	// the name the last session hosted had
 		unsigned relayOnly:1;	// hosting: no one learns this side's address
-		unsigned guestPause:1;	// hosting: a guest's Pause holds everyone
+		unsigned guestPause:2;	// hosting: what a guest's Pause does, NPGP_* (npwire.h)
 		unsigned marksShot:1;	// the pointers and marks go into screenshots and video too
 		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
 	} netplay;

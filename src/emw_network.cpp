@@ -303,6 +303,8 @@ void MainWin::socketRead() {
 				snowFall->render(&pnt, scr.topLeft() + snowFall->pos(), QRegion(), QWidget::DrawChildren);
 			if (fsTool && fsTool->isVisible())
 				fsTool->render(&pnt, fsTool->pos());
+			if (netPauseBar && netPauseBar->isVisible())		// a guest asks for a pause
+				netPauseBar->render(&pnt, scr.topLeft() + netPauseBar->pos());
 			// the window's own, laid out over the picture when its arrow is open
 			if (toolBar->isVisible() && toolBar->geometry().intersects(scr))
 				toolBar->render(&pnt, toolBar->pos());

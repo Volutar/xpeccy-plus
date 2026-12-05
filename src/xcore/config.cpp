@@ -297,7 +297,8 @@ void saveConfig() {
 	if (!conf.netplay.name.empty()) fprintf(cfile, "netplay.name = %s\n", conf.netplay.name.c_str());
 	if (!conf.netplay.session.empty()) fprintf(cfile, "netplay.session = %s\n", conf.netplay.session.c_str());
 	fprintf(cfile, "netplay.relayonly = %s\n", YESNO(conf.netplay.relayOnly));
-	fprintf(cfile, "netplay.guestpause = %s\n", YESNO(conf.netplay.guestPause));
+	// yes / no as before "ask" came
+	fprintf(cfile, "netplay.guestpause = %s\n", (conf.netplay.guestPause == 2) ? "ask" : YESNO(conf.netplay.guestPause));
 	fprintf(cfile, "netplay.marksshot = %s\n", YESNO(conf.netplay.marksShot));
 	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
 	// unset: the build's default, which a later build may change
@@ -1613,7 +1614,7 @@ void loadConfig() {
 					if (pnam == "netplay.name") conf.netplay.name = pval;
 					if (pnam == "netplay.session") conf.netplay.session = pval;
 					if (pnam == "netplay.relayonly") conf.netplay.relayOnly = arg.b;
-					if (pnam == "netplay.guestpause") conf.netplay.guestPause = arg.b;
+					if (pnam == "netplay.guestpause") conf.netplay.guestPause = (pval == "ask") ? 2 : arg.b ? 1 : 0;
 					if (pnam == "netplay.marksshot") conf.netplay.marksShot = arg.b;
 					if ((pnam == "netplay.lobby") && !pval.empty()) conf.netplay.servers.push_back(pval);
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);

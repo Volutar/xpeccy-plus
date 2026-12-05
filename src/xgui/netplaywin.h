@@ -50,3 +50,7 @@ QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
+// Guests' Pause (NPGP_*): its name, and a list of the three set to conf's
+QString net_guest_pause_name(int rule);
+class QComboBox;
+QComboBox* net_guest_pause_box();

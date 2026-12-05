@@ -156,6 +156,27 @@ static QString net_machine() {
 }
 
 // the lobby's address: the build's own and the one kept to pick from, any other typed in
+QString net_guest_pause_name(int rule) {
+	if (rule == NPGP_ALL) return "Pauses all";
+	if (rule == NPGP_ASK) return "Asks you";
+	return "Off";
+}
+
+QComboBox* net_guest_pause_box() {
+	QComboBox* box = new QComboBox;
+	static const char* const tip[] = {
+		"Only you pause the game",
+		"A guest's Pause holds everyone;\neither of you goes on",
+		"A guest asks; you answer on a bar\nover the picture or with your Pause",
+	};
+	for (int r : {NPGP_ALL, NPGP_ASK, NPGP_OFF}) {
+		box->addItem(net_guest_pause_name(r), r);
+		box->setItemData(box->count() - 1, tip[r], Qt::ToolTipRole);
+	}
+	box->setCurrentIndex(qMax(0, box->findData((int)conf.netplay.guestPause)));
+	return box;
+}
+
 static QComboBox* net_server_box() {
 	QComboBox* box = new QComboBox;
 	box->setEditable(true);
@@ -199,9 +220,9 @@ void net_host_dialog(QWidget* parent) {
 	QComboBox* server = net_server_box();
 	QCheckBox* relay = new QCheckBox;
 	relay->setChecked(conf.netplay.relayOnly);
-	QCheckBox* guestPause = new QCheckBox;
-	guestPause->setChecked(conf.netplay.guestPause);
+	QComboBox* guestPause = net_guest_pause_box();
 	guestPause->setObjectName("npGuestPause");
+	guestPause->setFixedWidth(guestPause->sizeHint().width());
 	// names for the control port's tests
 	name->setObjectName("npName");
 	session->setObjectName("npSession");
@@ -222,7 +243,8 @@ void net_host_dialog(QWidget* parent) {
 	sheet.field("Server", server, QString(), ":/images/server.png");
 	sheet.line();
 	sheet.check(relay, "Relay only", "Guests never see your address");
-	sheet.check(guestPause, "Guests may pause", "A guest's Pause holds everyone");
+	tip(sheet.field("Guests' Pause", guestPause, QString(), ":/images/time-pause-16.png"), guestPause,
+		"What a guest's Pause does");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
@@ -254,7 +276,7 @@ void net_host_dialog(QWidget* parent) {
 	c.relayOnly = relay->isChecked();
 	conf.netplay.session = session->text().trimmed().toStdString();
 	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
-	conf.netplay.guestPause = guestPause->isChecked() ? 1 : 0;
+	conf.netplay.guestPause = guestPause->currentData().toInt();
 	net_keep_server(QString::fromStdString(c.server));
 	saveConfig();
 	np_host(c);

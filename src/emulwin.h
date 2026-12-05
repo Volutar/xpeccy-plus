@@ -693,6 +693,23 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
 		bool netTakeMachine(const std::string& id, const std::string& sig);
 		int netPauseMask(int msk, bool on);
+		// a guest's Pause (Guests' Pause, NPGP_*)
+		QMap<int, qint64> netPauseAsk;		// host: the guests asking for a pause, since when
+		QSet<int> netPauseGiven;		// host: those it was given to: they may go on
+		QMap<int, qint64> netPauseNo;		// host: when each was last turned down
+		QFrame* netPauseBar = nullptr;		// host: the request, over the picture
+		QLabel* netPauseText = nullptr;
+		QTimer netPauseTimer;			// host: a request goes unanswered
+		int netPauseRule = 0;			// guest: the host's Guests' Pause
+		void netPauseIn(int peer, int on);
+		void netPauseAnswer(int peer, int what, int secs = 0);
+		void netPauseGive();
+		void netPauseRefuse(bool all);
+		void netPauseShow();
+		void netPauseReset();
+	public:
+		void netSetGuestPause(int rule);
+	private:
 		bool netHostOnly();
 		// tests (--np-host, --np-join): a session started, guests let in, no questions
 		int netTest = 0;		// NP_ROLE_*

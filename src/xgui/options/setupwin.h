@@ -185,7 +185,7 @@ class SetupWin : public QDialog {
 		QLineEdit* leNetName;
 		QLineEdit* leNetSession;
 		QCheckBox* cbNetRelay;
-		QCheckBox* cbNetGuestPause;
+		QComboBox* cbNetGuestPause;
 		QCheckBox* cbNetMarksShot;
 		class QListWidget* lwNetLobby;
 		QComboBox* cbNetDelay;
