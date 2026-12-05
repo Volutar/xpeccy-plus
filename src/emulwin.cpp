@@ -1772,6 +1772,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 			shotTick();
 			QPainter img(&plainKept);
 			paintPlain(img);
+			drawNetMarks(img);
 			drawInputOsd(img);
 			drawIcons(img);
 		}
@@ -1782,6 +1783,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 	shotTick();
 	QPainter pnt(this);
 	paintPlain(pnt);
+	drawNetMarks(pnt);
 	drawInputOsd(pnt);
 	drawIcons(pnt);
 }
@@ -2011,6 +2013,10 @@ void MainWin::paintGLView() {
 		grabPicture();
 	glFlush();
 	pnt.endNativePainting();
+	// netplay's marks go into a video of the window only with their setting on: else drawn
+	// once it is read
+	const bool marksAfter = vrec_wants_screen() && !conf.netplay.marksShot;
+	if (!marksAfter) drawNetMarks(pnt);
 	drawInputOsd(pnt);
 	drawIcons(pnt);
 	pnt.end();
@@ -2046,6 +2052,10 @@ void MainWin::paintGLView() {
 			drawSign(top, rec);
 		}
 		if (snow) snowFall->drawSign(top, snowSignAt());
+	}
+	if (marksAfter && !netMarkOf.isEmpty()) {
+		QPainter over(glw);
+		drawNetMarks(over);
 	}
 }
 
@@ -2193,6 +2203,7 @@ void MainWin::grabPicture() {
 	}
 	rc &= win;
 	if (rc.isEmpty()) return;
+	shotGrabRc = rc;
 	QImage img = readBack(rc);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
 	img = img.flipped(Qt::Vertical);
@@ -2951,13 +2962,15 @@ static bool shot_hires(const QImage& img) {
 
 // The shown frame at the size set. xN is N pixels a dot; a hi-res frame keeps
 // all its dots and doubles its lines, so its shape stays.
-static QImage shot_picture(Computer* comp) {
+// area: the frame's part in it (dots)
+static QImage shot_picture(Computer* comp, QRect* area = nullptr) {
 	Video* vid = comp->vid;
 	// the border size's frame, around the screen in its middle; not the window's
 	// crop, which a fitted window widens with its side fill
 	vCoord sze = conf.scrShot.noBorder ? vid->scrn : vid_crop_size(vid, vid->brdmode);
 	int x = vid->bord.x - (sze.x - vid->scrn.x) / 2;
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
+	if (area) *area = QRect(x, y, sze.x, sze.y);
 	QImage img(frame_shown_lock(), vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
 	frame_shown_unlock();
@@ -2967,6 +2980,35 @@ static QImage shot_picture(Computer* comp) {
 	if (shot_hires(img))
 		return img.scaled(img.width() * n, img.height() * 2 * n);
 	return img.scaled(img.width() / 2 * n, img.height() * n);
+}
+
+// the shot's picture: this paint's for Source: Screen, else the machine's frame; netplay's
+// pointers and marks over it with their setting on
+QImage MainWin::shotImage() {
+	Computer* comp = conf.zx;
+	Video* vid = comp->vid;
+	if (!shotGrab.isNull()) {
+		QImage img = shotGrab;
+		if ((vid->vsze.x > 0) && (vid->vsze.y > 0)) {
+			const qreal r = widgetDpr(this);
+			const double left = shotGrabRc.x();
+			const double top = devSize().height() - shotGrabRc.y() - shotGrabRc.height();
+			const double kx = drawW * r / vid->vsze.x;
+			const double ky = drawH * r / vid->vsze.y;
+			const double ox = drawX * r - left - vid->lcut.x * kx;
+			const double oy = drawY * r - top - vid->lcut.y * ky;
+			netMarksOnto(img, [=](QPoint f) {return QPointF(ox + f.x() / 4.0 * kx, oy + f.y() / 4.0 * ky);}, ky, kx / ky);
+		}
+		return img;
+	}
+	QRect area;
+	QImage img = shot_picture(comp, &area);
+	if (!img.isNull() && (area.width() > 0) && (area.height() > 0)) {
+		const double kx = img.width() / (double)area.width();
+		const double ky = img.height() / (double)area.height();
+		netMarksOnto(img, [=](QPoint f) {return QPointF((f.x() / 4.0 - area.x()) * kx, (f.y() / 4.0 - area.y()) * ky);}, ky, kx / ky);
+	}
+	return img;
 }
 
 // SCR and Hobeta are the ZX screen's memory: a mode that draws from anything
@@ -2981,7 +3023,7 @@ static bool shot_zx_screen(Computer* comp) {
 void MainWin::screenShot(bool clip) {
 	Computer* comp = conf.zx;
 	if (clip) {
-		QImage img = shotGrab.isNull() ? shot_picture(comp) : shotGrab;
+		QImage img = shotImage();
 		if (!img.isNull()) QGuiApplication::clipboard()->setImage(img);
 		setMessage(img.isNull() ? " can't copy screenshot " : " screenshot copied ");
 		return;
@@ -3019,7 +3061,7 @@ void MainWin::screenShot(bool clip) {
 			file.close();
 			break;
 		default: {
-			QImage img = shotGrab.isNull() ? shot_picture(comp) : shotGrab;
+			QImage img = shotImage();
 			saved = !img.isNull() && img.save(fnams, fext);
 			break;
 		}

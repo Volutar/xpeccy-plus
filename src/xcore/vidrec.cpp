@@ -870,6 +870,8 @@ void vrec_sample(sndPair lev) {
 }
 
 // the shown part of the raster, centred on the canvas: fullscreen can widen it
+void (*vrec_overlay)(QImage& img, double x0, double y0, double kx, double ky) = nullptr;
+
 static void grab_picture(Video* vid, QByteArray& out) {
 	out.resize(vrW * vrH * 4);
 	int sw = vid->vsze.x * 2;
@@ -885,6 +887,11 @@ static void grab_picture(Video* vid, QByteArray& out) {
 		memcpy(dst, src, cw * 4);
 		src += bytesPerLine;
 		dst += vrW * 4;
+	}
+	if (vrec_overlay) {
+		// the picture's top left is the frame's (lcut + the cut) less the room around it
+		QImage img((uchar*)out.data(), vrW, vrH, vrW * 4, QImage::Format_RGBA8888);
+		vrec_overlay(img, vid->lcut.x + (sx - dx) / 2.0, vid->lcut.y + (sh - ch) / 2 - (vrH - ch) / 2, 2.0, 1.0);
 	}
 }
 

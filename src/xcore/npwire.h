@@ -25,13 +25,23 @@ enum {
 	NPW_PLAYING,	// host: [frame 4][flags: NPF_*] the guest's slot plays from it
 	NPW_HOLD,	// host: [why: NPH_*][frame 4] the session holds; a STATE past that frame ends it
 	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on (NPF_GUEST_PAUSE)
-	NPW_ROSTER,	// host: [n][this guest's row]{[slot, 255 none][role: NPRO_*][name]}, the host's first
+	NPW_ROSTER,	// host: [n][this guest's row]{[id][slot, 255 none][role: NPRO_*][colour][name]},
+			// the host's first (id 0, a guest's its link id)
+	NPW_POINT,	// a pointer and its pen: [owner id, 255 the sender][flags: NPP_*][n]{[x 2][y 2]}
+			// in quarter dots of the whole frame; a guest's go to the host, which puts its
+			// id in and passes them on to everyone else
 };
 
-enum {NPRO_PLAY = 0, NPRO_POINT, NPRO_OBSERVE};	// a slot; none, its pointer shown; none
+enum {NPRO_PLAY = 0, NPRO_NAV, NPRO_OBSERVE};	// a slot; none, its pointer shown (navigator); none
+
+#define NPP_ON		1		// POINT: over the picture
+#define NPP_PEN		2		// ...the button down: the points are a stroke's
+#define NPP_STROKE	4		// ...a new stroke from the first point
+#define NPP_MAX		64		// points in one message
 
 #define NPF_GUEST_PAUSE	1		// PLAYING: a guest's Pause holds everyone
 #define NPHF_OBSERVE	1		// HELLO: it joins to observe, with no slot
+#define NPHF_NAV	2		// ...to navigate: no slot, its pointer shown
 
 enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER};
 

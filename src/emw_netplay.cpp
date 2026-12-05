@@ -44,7 +44,7 @@ void MainWin::netSendHello() {
 	emu_lock();
 	o.u64(net_roms(conf.zx));
 	emu_unlock();
-	o.u8(net_observe ? NPHF_OBSERVE : 0);
+	o.u8((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0);
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
 
@@ -87,7 +87,9 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	if ((type == NPW_HELLO) && (st.role == NP_ROLE_HOST)) {
 		std::string build = g.str(), id = g.str(), sig = g.str();
 		unsigned long long roms = g.u64();
-		const bool watch = g.u8() & NPHF_OBSERVE;
+		const unsigned hf = g.u8();
+		const bool nav = hf & NPHF_NAV;
+		const bool watch = (hf & NPHF_OBSERVE) || nav;
 		if (g.bad) {
 			net_refuse(peer, NPR_BROKEN, "It sent a broken greeting");
 			return;
@@ -116,7 +118,15 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			return;
 		}
 		netSyncGuests.insert(peer, slot);
-		netPointers.remove(peer);
+		if (nav) netNavigators.insert(peer);
+		else netNavigators.remove(peer);
+		// a colour of its own: the first no one has (the host's counted)
+		if (!netColors.contains(NP_HOST_ID)) netColors.insert(NP_HOST_ID, 0);
+		if (!netColors.contains(peer)) {
+			int c = 0;
+			while ((c < NET_COLORS - 1) && netColors.values().contains(c)) c++;
+			netColors.insert(peer, c);
+		}
 		np_sync_host_start(conf.zx);
 		np_sync_admit(peer, slot);
 		netSendRoster();
@@ -153,20 +163,34 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		return;
 	}
+	if (type == NPW_POINT) {
+		netMarksIn(peer, msg.data() + 1, msg.size() - 1);
+		return;
+	}
 	if ((type == NPW_ROSTER) && (st.role == NP_ROLE_GUEST)) {
 		std::vector<netPlayer> list;
 		const int n = g.u8();
 		const int you = g.u8();
 		for (int i = 0; i < n; i++) {
 			netPlayer p;
+			p.id = g.u8();
 			const int slot = g.u8();
 			p.slot = (slot == 255) ? -1 : slot;
 			p.role = g.u8();
+			p.color = g.u8();
 			p.name = QString::fromStdString(g.str());
 			p.me = (i == you);
 			list.push_back(p);
 		}
-		if (!g.bad) netRoster = list;
+		if (!g.bad) {
+			netRoster = list;
+			// the marks of one gone go with it
+			for (int id : netMarkOf.keys()) {
+				bool here = false;
+				for (const netPlayer& p : list) if (p.id == id) here = true;
+				if (!here) netMarkOf.remove(id);
+			}
+		}
 		return;
 	}
 	if ((type == NPW_STATE) && (st.role == NP_ROLE_GUEST)) {
@@ -266,7 +290,9 @@ void MainWin::netUpdate() {
 			}
 			// the others play on: its slot empties at a frame end
 			if (netSyncGuests.size() > 1) np_sync_part(it.key());
-			netPointers.remove(it.key());
+			netNavigators.remove(it.key());
+			netColors.remove(it.key());
+			netMarkOf.remove(it.key());
 			it = netSyncGuests.erase(it);
 		}
 		netSendRoster();
@@ -275,7 +301,9 @@ void MainWin::netUpdate() {
 			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
 		np_sync_end(conf.zx);
 		netSyncGuests.clear();
-		netPointers.clear();
+		netNavigators.clear();
+		netColors.clear();
+		netMarksClear();
 		netRosterSent.clear();
 		netRoster.clear();
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
@@ -522,15 +550,19 @@ std::vector<netPlayer> MainWin::netPlayers() {
 	const QString me = conf.netplay.name.empty() ? QString("Player") : QString::fromStdString(conf.netplay.name);
 	netPlayer p;
 	if (st.role == NP_ROLE_HOST) {
+		p.id = NP_HOST_ID;
 		p.slot = 0;
+		p.color = netColors.value(NP_HOST_ID, 0);
 		p.name = me + " (host)";
 		p.me = true;
 		out.push_back(p);
 		for (const npPeerInfo& i : st.peers) {
 			if (!netSyncGuests.contains(i.id)) continue;
 			p.peer = i.id;
+			p.id = i.id;
+			p.color = netColors.value(i.id, 0);
 			p.slot = netSyncGuests.value(i.id);
-			p.role = (p.slot >= 0) ? NPRO_PLAY : netPointers.contains(i.id) ? NPRO_POINT : NPRO_OBSERVE;
+			p.role = (p.slot >= 0) ? NPRO_PLAY : netNavigators.contains(i.id) ? NPRO_NAV : NPRO_OBSERVE;
 			p.name = QString::fromStdString(i.name);
 			p.me = false;
 			out.push_back(p);
@@ -558,8 +590,10 @@ void MainWin::netSendRoster() {
 	const std::vector<netPlayer> list = netPlayers();
 	npwPut body;
 	for (const netPlayer& p : list) {
+		body.u8(p.id);
 		body.u8((p.slot < 0) ? 255 : p.slot);
 		body.u8(p.role);
+		body.u8(p.color);
 		body.str(p.name.toStdString());
 	}
 	const QByteArray now((const char*)body.b.data(), (int)body.b.size());
@@ -592,16 +626,28 @@ void MainWin::netSetRole(int peer, int role) {
 			return;
 		}
 		it.value() = slot;
-		netPointers.remove(peer);
+		netNavigators.remove(peer);
 		np_sync_role(peer, slot);
 	} else {
 		if (it.value() > 0) {
 			it.value() = -1;
 			np_sync_role(peer, -1);
 		}
-		if (role == NPRO_POINT) netPointers.insert(peer);
-		else netPointers.remove(peer);
+		if (role == NPRO_NAV) netNavigators.insert(peer);
+		else netNavigators.remove(peer);
+		// an observer draws nothing: what it drew goes
+		if (role == NPRO_OBSERVE) netMarkOf.remove(peer);
 	}
+	netSendRoster();
+}
+
+// host: another colour for a participant's pointer and marks; one who had it takes the old one
+void MainWin::netSetColor(int id, int color) {
+	if ((np_status().role != NP_ROLE_HOST) || !netColors.contains(id)) return;
+	const int was = netColors.value(id);
+	for (auto it = netColors.begin(); it != netColors.end(); ++it)
+		if (it.value() == color) it.value() = was;
+	netColors[id] = color;
 	netSendRoster();
 }
 
@@ -661,7 +707,8 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 	mnu->addSeparator();
 	if (np_sync_status().state != NPS_OFF)
 		mnu->addAction("Players...", this, [this]() {
-			net_players_window(this, [this]() {return netPlayers();}, [this](int peer, int role) {netSetRole(peer, role);});
+			net_players_window(this, [this]() {return netPlayers();}, [this](int peer, int role) {netSetRole(peer, role);},
+				[this](int id, int color) {netSetColor(id, color);});
 		});
 	if (st.role == NP_ROLE_HOST) {
 		QAction* open = mnu->addAction("Take New Guests", this, [](bool on) {np_set_open(on);});

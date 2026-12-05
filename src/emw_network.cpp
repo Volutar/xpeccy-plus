@@ -456,8 +456,9 @@ void MainWin::socketRead() {
 	} else if (com == "move") {
 		// move X Y: the pointer seen at a point of the window, buttons up
 		if (prm.size() > 2) {
-			QPoint gp = frame->mapToGlobal(QPoint(prm[1].toInt(), prm[2].toInt()));
-			QWidget* w = QApplication::widgetAt(gp);
+			const QPoint at(prm[1].toInt(), prm[2].toInt());
+			QPoint gp = frame->mapToGlobal(at);
+			QWidget* w = frame->childAt(at);		// this window's, as drag
 			if (w) {
 				QMouseEvent mev(QEvent::MouseMove, w->mapFromGlobal(gp), gp, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
 				QApplication::sendEvent(w, &mev);
@@ -465,6 +466,29 @@ void MainWin::socketRead() {
 			sock->write(w ? w->metaObject()->className() : "nothing");
 			sock->write("\r\n");
 		}
+	} else if (com == "drag") {
+		// drag X1 Y1 X2 Y2 ... [hold]: the left button down at the first point of the window,
+		// through the others, up at the last (hold: still down there)
+		const bool hold = (prm.last() == "hold");
+		const int n = (prm.size() - 1 - (hold ? 1 : 0)) / 2;
+		QPointer<QWidget> w;
+		QPoint gp;
+		for (int i = 0; i < n; i++) {
+			const QPoint at(prm[1 + 2 * i].toInt(), prm[2 + 2 * i].toInt());
+			gp = frame->mapToGlobal(at);
+			// this window's own widget there, whatever window is over it (copies side by side)
+			if (!i) w = frame->childAt(at);
+			if (!w) break;
+			QMouseEvent mev(i ? QEvent::MouseMove : QEvent::MouseButtonPress, w->mapFromGlobal(gp), gp,
+				i ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+			QApplication::sendEvent(w, &mev);
+		}
+		if (w && !hold) {
+			QMouseEvent rls(QEvent::MouseButtonRelease, w->mapFromGlobal(gp), gp, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+			QApplication::sendEvent(w, &rls);
+		}
+		sock->write(w ? w->metaObject()->className() : "nothing");
+		sock->write("\r\n");
 	} else if (com == "tip") {
 		// tip X Y TITLE: the tip a resting mouse gets at winshot's X Y (Qt sends it only
 		// to the active window, which a hidden desktop never has); answers it or nothing.

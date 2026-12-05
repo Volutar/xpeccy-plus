@@ -20,10 +20,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMap>
+#include <QMenu>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPointer>
 #include <QPushButton>
 #include <QStyle>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -133,7 +136,7 @@ QString net_lobby_url(const QString& text) {
 	return net_url(text);
 }
 
-bool net_observe = false;
+int net_join_role = NPRO_PLAY;
 
 #define NET_FIELD_W	260		// the Host window's fields: a lobby's address fits
 
@@ -330,13 +333,15 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	pass->setEchoMode(QLineEdit::Password);
 	pass->setEnabled(false);
 	role = new QComboBox;
-	role->addItems({"Player", "Observer"});
+	role->addItem("Player", NPRO_PLAY);
+	role->addItem("Navigator", NPRO_NAV);
+	role->addItem("Observer", NPRO_OBSERVE);
 	role->setObjectName("npJoinRole");
 	for (QWidget* w : {(QWidget*)name, (QWidget*)role, (QWidget*)pass}) w->setFixedWidth(NET_FIELD_W);	// as in Host
 	sheet.field("Your name", name, QString(), ":/images/profile.png");
 	QLabel* roleName = sheet.field("Join as", role);
 	// after field(), which clears a field's tooltip
-	role->setToolTip("An observer sees the game a little later, with no slot of its own");
+	role->setToolTip("A navigator points and draws over the picture, an observer watches;\nneither has a slot, and both see the game a little later");
 	roleName->setToolTip(role->toolTip());
 	sheet.field("Password", pass, QString(), ":/images/lock.png");
 	lay->addWidget(sheet.body);
@@ -449,7 +454,7 @@ void xNetJoinWin::join() {
 	c.name = net_name();
 	c.app = net_app();
 	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
-	net_observe = (role->currentIndex() == 1);
+	net_join_role = role->currentData().toInt();
 	net_keep_server(url);
 	saveConfig();
 	asking = true;
@@ -492,18 +497,21 @@ void xNetJoinWin::reject() {
 // set, a guest's to see. A change goes to everyone at the next frame end, with the machine
 class xNetPlayersWin : public QDialog {
 	public:
-		xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int, int)> setRole);
+		xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int, int)> setRole,
+			std::function<void(int, int)> setColor);
 	private:
 		struct row {
 			netPlayer who;
 			QLabel* name;
 			QComboBox* role;
+			QToolButton* color;
 			QCheckBox* keys;
 			QComboBox* joy[2];
 			QCheckBox* mouse;
 		};
 		std::function<std::vector<netPlayer>()> who;
 		std::function<void(int, int)> setRole;
+		std::function<void(int, int)> setColor;
 		QGridLayout* grid;
 		QLabel* note;
 		std::vector<row> rows;
@@ -522,21 +530,54 @@ static QComboBox* net_joy_box() {
 
 static QComboBox* net_role_box() {
 	QComboBox* box = new QComboBox;
-	box->addItem("Play", NPRO_PLAY);
-	box->addItem("Point", NPRO_POINT);
-	box->addItem("Observe", NPRO_OBSERVE);
-	box->setToolTip("Play: a slot of its own; Point: no slot, its pointer shown; Observe: no slot");
+	box->addItem("Player", NPRO_PLAY);
+	box->addItem("Navigator", NPRO_NAV);
+	box->addItem("Observer", NPRO_OBSERVE);
+	box->setToolTip("Player: a slot of its own; Navigator: no slot,\npoints and draws; Observer: no slot, watches");
 	return box;
 }
 
-xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> w, std::function<void(int, int)> r) : QDialog(parent), who(w), setRole(r) {
+// bright on the picture's colours, apart from each other
+QColor net_color(int i) {
+	static const QRgb pal[NET_COLORS] = {0xff8c1a, 0x22c8ff, 0x7ce83a, 0xff4fc8, 0xffe03a, 0xff4848, 0xa680ff, 0xf0f0f0};
+	return QColor(pal[((i % NET_COLORS) + NET_COLORS) % NET_COLORS]);
+}
+
+static QIcon net_swatch(int i) {
+	QPixmap pix(14, 14);
+	pix.fill(Qt::transparent);
+	QPainter p(&pix);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setPen(QPen(QColor(0, 0, 0, 160), 1));
+	p.setBrush(net_color(i));
+	p.drawEllipse(QRectF(1.5, 1.5, 11, 11));
+	return QIcon(pix);
+}
+
+// a participant's colour: a swatch; the host's opens the palette
+static QToolButton* net_color_button(int color, bool host, std::function<void(int)> pick) {
+	QToolButton* btn = new QToolButton;
+	btn->setIcon(net_swatch(color));
+	btn->setAutoRaise(true);
+	btn->setToolTip(host ? "Its pointer and marks: click for another colour" : "Its pointer and marks");
+	if (!host) return btn;
+	QMenu* menu = new QMenu(btn);
+	for (int i = 0; i < NET_COLORS; i++)
+		menu->addAction(net_swatch(i), QString(), [pick, i]() {pick(i);});
+	btn->setMenu(menu);
+	btn->setPopupMode(QToolButton::InstantPopup);
+	return btn;
+}
+
+xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> w, std::function<void(int, int)> r,
+		std::function<void(int, int)> c) : QDialog(parent), who(w), setRole(r), setColor(c) {
 	setWindowTitle("Players");
 	setAttribute(Qt::WA_DeleteOnClose);
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	grid = new QGridLayout;
 	grid->setHorizontalSpacing(12);
-	const char* const head[] = {"Player", "Role", "Keys", "Kempston", "Joystick 2", "Mouse"};
-	for (int c = 0; c < 6; c++) {
+	const char* const head[] = {"Player", "Color", "Role", "Keys", "Kempston", "Joystick 2", "Mouse"};
+	for (int c = 0; c < 7; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
 		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
@@ -569,12 +610,14 @@ void xNetPlayersWin::look() {
 	for (size_t i = 0; same && (i < rows.size()); i++) {
 		const netPlayer& a = rows[i].who;
 		const netPlayer& b = players[i];
-		same = (a.peer == b.peer) && (a.slot == b.slot) && (a.role == b.role) && (a.name == b.name) && (a.me == b.me);
+		same = (a.peer == b.peer) && (a.id == b.id) && (a.slot == b.slot) && (a.role == b.role) && (a.color == b.color)
+			&& (a.name == b.name) && (a.me == b.me);
 	}
 	if (!same) {
 		for (row& r : rows) {
 			delete r.name;
 			delete r.role;
+			delete r.color;
 			delete r.keys;
 			delete r.joy[0];
 			delete r.joy[1];
@@ -591,6 +634,9 @@ void xNetPlayersWin::look() {
 			r.role->setCurrentIndex(r.role->findData(p.role));
 			// the host's own row stays a player's for now
 			r.role->setEnabled(host && (p.peer >= 0));
+			const int id = p.id;
+			r.color = net_color_button(p.color, host && (id >= 0), [this, id](int c) {if (setColor) setColor(id, c);});
+			r.color->setObjectName(QString("npColor%0").arg(y));
 			r.keys = new QCheckBox;
 			r.joy[0] = net_joy_box();
 			r.joy[1] = net_joy_box();
@@ -602,11 +648,12 @@ void xNetPlayersWin::look() {
 			r.joy[1]->setObjectName(QString("npJoyB%0").arg(slot));
 			r.mouse->setObjectName(QString("npMouse%0").arg(slot));
 			grid->addWidget(r.name, y, 0);
-			grid->addWidget(r.role, y, 1);
-			grid->addWidget(r.keys, y, 2, Qt::AlignHCenter);
-			grid->addWidget(r.joy[0], y, 3);
-			grid->addWidget(r.joy[1], y, 4);
-			grid->addWidget(r.mouse, y, 5, Qt::AlignHCenter);
+			grid->addWidget(r.color, y, 1, Qt::AlignHCenter);
+			grid->addWidget(r.role, y, 2);
+			grid->addWidget(r.keys, y, 3, Qt::AlignHCenter);
+			grid->addWidget(r.joy[0], y, 4);
+			grid->addWidget(r.joy[1], y, 5);
+			grid->addWidget(r.mouse, y, 6, Qt::AlignHCenter);
 			// no slot: nothing of the machine to reach
 			QWidget* w[] = {r.keys, r.joy[0], r.joy[1], r.mouse};
 			for (QWidget* x : w)
@@ -661,9 +708,10 @@ void xNetPlayersWin::put(const row& r) {
 
 static QPointer<xNetPlayersWin> playersWin;
 
-void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int, int)> role) {
+void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int, int)> role,
+		std::function<void(int, int)> color) {
 	if (!playersWin) {
-		playersWin = new xNetPlayersWin(parent, who, role);
+		playersWin = new xNetPlayersWin(parent, who, role, color);
 		playersWin->show();
 	}
 	playersWin->raise();

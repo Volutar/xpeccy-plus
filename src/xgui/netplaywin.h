@@ -23,13 +23,19 @@ void net_join_update(const npStatus& st);
 // one in the session, as the Players window lists it
 struct netPlayer {
 	int peer = -1;		// the host's link to it; -1 the host itself, or not known (a guest's list)
+	int id = -1;		// its marks' owner: the host 0, a guest its link id on the host; -1 not known
 	int slot = -1;		// -1 none
 	int role = 0;		// NPRO_*
+	int color = 0;		// net_color()'s
 	QString name;
 	bool me = false;
 };
-// role: the host's, to give a participant another (NPRO_*)
-void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role);
+// role: the host's, to give a participant another (NPRO_*); color: to give one another colour
+void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role,
+	std::function<void(int id, int color)> color);
+// a participant's colour, for its pointer and marks: one of NET_COLORS
+#define NET_COLORS 8
+QColor net_color(int i);
 // a host's question about a guest knocking, shown, not waited for: answer gets the pick
 // (closing the window refuses)
 class QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app, std::function<void(bool)> answer);
@@ -42,5 +48,5 @@ QString net_menu_text(const std::string& text);
 // the build's own lobbies, as the Server lists show them; an address cleaned, empty if none
 QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
-// the next join is to observe, with no slot (the HELLO says it)
-extern bool net_observe;
+// the next join's role, the guest's pick (NPRO_*): the HELLO says it
+extern int net_join_role;

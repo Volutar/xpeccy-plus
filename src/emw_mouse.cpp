@@ -69,7 +69,11 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
-				if (grabMice) x_mouse_press(comp, XM_LMB, 0);
+				if (grabMice) {
+					x_mouse_press(comp, XM_LMB, 0);
+				} else {
+					netPenPress(at);		// netplay: a stroke, if this side may draw
+				}
 				break;
 			case Qt::RightButton:
 				if (grabMice) {
@@ -99,6 +103,8 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 
 void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	dotHeld = false;
+	// netplay: a stroke ends; one drawn by a drag takes no mouse
+	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
 	if (clickResumed) {
 		clickResumed = false;
 		return;
@@ -112,7 +118,7 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 			case Qt::LeftButton:
 				if (grabMice) {
 					x_mouse_release(comp, XM_LMB);
-				} else if (!(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
+				} else if (!drew && !(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
 						&& (comp->mouse->used || (paceClockNs() - mouseReadAt < MOUSE_READ_NS))) {
 					mouseGrabOn();		// a click takes it only while a program reads it
 				}
@@ -194,6 +200,7 @@ void MainWin::mouseGrabOn() {
 	if (!isActiveWindow()) return;
 	if (!np_sync_mouse_mine()) return;		// another player's in a session: this side points
 	grabMice = 1;
+	netPtrMove(QPointF());		// netplay: the machine has the mouse, the pointer goes out
 	mbHintShow(false);
 	ptrIdle.stop();
 	ptrShow();		// the window's own pointer comes back with a release, so not a blank one
@@ -342,6 +349,7 @@ void MainWin::mouseClip(bool on) {
 }
 
 void MainWin::mouseMoveEvent(QMouseEvent *ev) {
+	netPtrMove(QPointF(ev->xEventX, ev->xEventY));		// netplay: this side's pointer for the others
 	if (!mouseHeld()) {
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {

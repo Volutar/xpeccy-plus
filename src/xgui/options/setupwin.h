@@ -186,6 +186,7 @@ class SetupWin : public QDialog {
 		QLineEdit* leNetSession;
 		QCheckBox* cbNetRelay;
 		QCheckBox* cbNetGuestPause;
+		QCheckBox* cbNetMarksShot;
 		class QListWidget* lwNetLobby;
 		QComboBox* cbNetDelay;
 		int netDelayShown = 0;		// the pick fillNetwork made, so Apply changes only a new one

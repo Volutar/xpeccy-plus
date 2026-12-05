@@ -632,11 +632,52 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// a netplay session (npsync.h): the HELLO said, the guests in it
 		unsigned netHelloFor = 0;		// the attempt the HELLO went for
 		QMap<int, int> netSyncGuests;		// host: the guests in the game, each with its slot (-1 none)
-		QSet<int> netPointers;			// host: guests with no slot whose pointer is shown
+		QSet<int> netNavigators;		// host: guests with no slot whose pointer is shown
+		QMap<int, int> netColors;		// host: each participant's colour, by its id (the host's 0)
 		QByteArray netRosterSent;		// host: the roster as it went last
 		std::vector<netPlayer> netRoster;	// guest: as the host said it
 		void netSendRoster();
 		void netSetRole(int peer, int role);
+		void netSetColor(int id, int color);
+		// pointers and marks over the picture (emw_netmarks.cpp), by owner id: the others' and
+		// this side's own strokes
+		struct netMarks {
+			QPoint at;			// the pointer, quarter dots of the whole frame
+			bool on = false;		// over the picture
+			bool pen = false;		// drawing
+			QList<QVector<QPoint>> strokes;
+			qint64 drawnAt = 0;		// the last stroke's end (ms): the marks stay a while after it
+		};
+		QMap<int, netMarks> netMarkOf;
+		QTimer netMarkTimer;			// fading, and this side's pointer sent
+		bool netMarkTimerSet = false;
+		void netMarkWake();
+		QVector<QPoint> netPtrOut;		// this side's pen points not sent yet
+		QPoint netPtrAt;
+		bool netPtrOn = false;
+		bool netPenDown = false;
+		bool netPenFresh = false;		// the next points open a stroke
+		bool netPenMoved = false;		// the stroke is a drag, not a click
+		bool netPtrDirty = false;
+		QPoint netPenStart;			// where the stroke began
+		qint64 netPtrSentAt = 0;		// the last sent, and with the pen down or not
+		bool netPtrSentPen = false;
+		bool netMayPoint();
+		int netOwnId();
+		bool netFrameAt(QPointF w, QPoint* f);
+		void netPtrMove(QPointF w);
+		bool netPenPress(QPointF w);
+		bool netPenRelease();
+		void netPtrSend();
+		void netMarksIn(int peer, const uint8_t* data, size_t size);
+		void netMarksTick();
+		void netMarksClear();
+		void drawNetMarks(QPainter&);
+		std::vector<struct netMarkView> netMarksView(bool own);
+		void netMarksOnto(QImage& img, std::function<QPointF(QPoint)> map, double dot, double ax);
+		QImage shotImage();
+		void netMarksPublish();
+		QRect shotGrabRc;		// where shotGrab is in the window, device pixels from the bottom
 		void netAllObserve();
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();

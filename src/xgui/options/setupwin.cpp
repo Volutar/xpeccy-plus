@@ -4541,6 +4541,11 @@ void SetupWin::buildNetwork() {
 	leNetName->setPlaceholderText("Player");
 	leNetName->setObjectName("optNetName");
 	field(grid, ":/images/profile.png", tr("Your name"), leNetName, tr("What the other players see"));
+	cbNetMarksShot = new QCheckBox;
+	cbNetMarksShot->setObjectName("optNetMarksShot");
+	savesRow(grid, cbNetMarksShot, tr("Marks in shots"), tr("Pointers and marks in screenshots and video"),
+		tr("Off: only the window shows them"));
+	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 	cbNetDelay = new QComboBox;
 	cbNetDelay->setObjectName("optNetDelay");
 	// the figures alone, so the list is as narrow as Saves' counters; the unit is in the note
@@ -4623,6 +4628,7 @@ void SetupWin::fillNetwork() {
 	leNetSession->setText(QString::fromStdString(conf.netplay.session));
 	cbNetRelay->setChecked(conf.netplay.relayOnly);
 	cbNetGuestPause->setChecked(conf.netplay.guestPause);
+	cbNetMarksShot->setChecked(conf.netplay.marksShot);
 	lwNetLobby->clear();
 	for (const QString& s : net_build_servers()) {
 		QListWidgetItem* it = new QListWidgetItem(s, lwNetLobby);
@@ -4649,6 +4655,7 @@ void SetupWin::applyNetwork() {
 	conf.netplay.session = leNetSession->text().trimmed().toStdString();
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->isChecked() ? 1 : 0;
+	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
 	// the user's lobbies, cleaned: one that is no address, or one twice, goes
 	const QStringList own = net_build_servers();
 	QStringList kept;

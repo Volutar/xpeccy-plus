@@ -23,6 +23,7 @@
 #include "xcore/dezog.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
+#include "xcore/npwire.h"
 #include "libxpeccy/xhash.h"
 #include "xgui/dispsync.h"
 #include "xcore/autostart.h"
@@ -1203,8 +1204,10 @@ int main(int ac,char** av) {
 			} else if (!strcmp(parg,"--np-join")) {
 				npTestRole = NP_ROLE_GUEST;
 				npTestServer = av[i++];
+			} else if (!strcmp(parg,"--np-nav")) {
+				net_join_role = NPRO_NAV;
 			} else if (!strcmp(parg,"--np-observe")) {
-				net_observe = true;
+				net_join_role = NPRO_OBSERVE;
 			} else if (!strcmp(parg,"--np-log")) {
 				np_sync_log(av[i++]);
 			} else if (!strcmp(parg,"--np-keys")) {
