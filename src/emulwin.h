@@ -653,6 +653,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 			QList<QVector<QPoint>> strokes;
 			QList<netRing> rings;
 			qint64 drawnAt = 0;		// the last stroke's end (ms): the marks stay a while after it
+			quint64 gen = 0;		// changed as lines go: the window draws its picture of them again
 		};
 		void netStrokeEnd(netMarks&);
 		QMap<int, netMarks> netMarkOf;

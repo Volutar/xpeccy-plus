@@ -158,9 +158,9 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   only) and its slot may play.
 - `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
   before it are empty.
-- `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another][frame 4]` - the host's machine
-  runs alone (a pause, autostart, fast loading, the Debugger, Options) from that frame end; the
-  guests wait, and the first STATE past that frame ends it.
+- `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another, 4 Fast mode][frame 4]` - the
+  host's machine runs alone (a pause, autostart, fast loading, Fast mode, the Debugger,
+  Options) from that frame end; the guests wait, and the first STATE past that frame ends it.
 - `PAUSE` (8), guest: `[on]` - a player's or a navigator's Pause, as the host's Guests' Pause
   says (the roster carries it: 0 the host's alone, 1 everyone's, 2 a request): the host pauses
   or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the

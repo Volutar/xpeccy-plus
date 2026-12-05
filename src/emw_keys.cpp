@@ -700,6 +700,7 @@ void MainWin::fast_key(bool down) {
 }
 
 void MainWin::fast_toggle() {
+	if (!conf.emu.fast && netHostOnly()) return;	// a guest's machine is the host's: the host's Fast holds the session
 	conf.emu.fast ^= 1;
 	updateHead();
 }

@@ -48,7 +48,7 @@ enum {NPPA_ASKED = 1, NPPA_WAIT, NPPA_NO, NPPA_YOURS, NPPA_HOSTS};
 #define NPHF_OBSERVE	1		// HELLO: it joins to observe, with no slot
 #define NPHF_NAV	2		// ...to navigate: no slot, its pointer shown
 
-enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER};
+enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST};
 
 // STATE: the session's tape settings
 #define NPT_AUTO	1		// auto play / stop

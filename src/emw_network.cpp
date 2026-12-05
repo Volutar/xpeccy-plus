@@ -810,6 +810,7 @@ void MainWin::socketRead() {
 				.arg(w->isVisible() ? "" : " hidden").arg(w->isModal() ? " modal" : "");
 		};
 		QString out;
+		out += QString("fps: %0\r\n").arg(conf.vid.curfps, 0, 'f', 1);
 		out += QString("modal: %0\r\n").arg(wname(QApplication::activeModalWidget()));
 		out += QString("popup: %0\r\n").arg(wname(QApplication::activePopupWidget()));
 		out += QString("active: %0\r\n").arg(wname(QApplication::activeWindow()));

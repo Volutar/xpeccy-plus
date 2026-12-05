@@ -156,8 +156,8 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	}
 	if ((type == NPW_HOLD) && (st.role == NP_ROLE_GUEST)) {
 		int why = g.u8();
-		static const char* say[] = {"", "paused", "loading", "busy"};
-		setMessage(QString(" Held by the host: %0 ").arg(say[((why >= NPH_PAUSE) && (why <= NPH_OTHER)) ? why : NPH_OTHER]));
+		static const char* say[] = {"", "paused", "loading", "busy", "Fast mode"};
+		setMessage(QString(" Held by the host: %0 ").arg(say[((why >= NPH_PAUSE) && (why <= NPH_FAST)) ? why : NPH_OTHER]));
 		return;
 	}
 	if ((type == NPW_PAUSE) && (st.role == NP_ROLE_HOST)) {

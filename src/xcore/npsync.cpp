@@ -1922,14 +1922,15 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	return true;
 }
 
-// Host, each turn of the emulation's loop (under the lock): a pause, autostart or fast
-// loading is a phase of the host's own. The session holds - every guest is told and
+// Host, each turn of the emulation's loop (under the lock): a pause, autostart, fast
+// loading or Fast mode is a phase of the host's own. The session holds - every guest is told and
 // waits - and the host's machine runs alone, its input straight in; when it is over, the
 // machine as it is then goes to everyone (a STATE) and the session goes on from it
 void np_sync_phase(Computer* comp) {
 	if (!npL.host || (npL.state == NPS_OFF)) return;
 	int want = conf.emu.pause ? (pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
-		: (autostart_busy() || (conf.tape.fast && comp->tape->on && !comp->tape->rec)) ? NPH_LOADING : 0;
+		: (autostart_busy() || (conf.tape.fast && comp->tape->on && !comp->tape->rec)) ? NPH_LOADING
+		: conf.emu.fast ? NPH_FAST : 0;
 	if (want == npL.holding) return;
 	const int was = npL.holding;
 	npL.holding = want;

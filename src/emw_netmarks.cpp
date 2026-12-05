@@ -13,7 +13,6 @@
 
 #include <QPainter>
 #include <QPainterPath>
-#include <QPicture>
 #include <QDateTime>
 #include <QMutex>
 
@@ -21,11 +20,13 @@
 #define MARK_FADE_MS	700	// ...then fade out together
 #define PTR_SEND_MS	33	// this side's pointer goes this often at most
 #define MARK_TICK_MS	33
-#define RING_DOTS	8	// a click's ring grows to this radius (dots of the picture)...
-#define RING_GROW_MS	500
-#define RING_FADE_MS	500	// ...then on by half as much again, fading out and thickening
-#define RING_THICK	2.5	// its line at the end, to the pen's
+#define RING_DOTS	14	// a click's ring grows to this radius (dots of the picture)...
+#define RING_GROW_MS	300
+#define RING_FADE_MS	300	// ...then on by half as much again, fading out
+#define RING_THICK	2.5	// its line at the end, to the pen's: thicker all the way
 #define CLICK_DOTS	2	// a stroke no longer than this (dots) is a click: a ring
+#define MARK_STEP	4	// a stroke's points this far apart at least (quarter dots: a dot)
+#define MARK_POINTS	4000	// a participant's lines keep this many points at most: the oldest go
 #define PTR_IDLE_MS	3000	// a pointer at rest this long...
 #define PTR_FADE_MS	500	// ...fades out
 
@@ -35,14 +36,35 @@ static qint64 mark_now() {
 
 static bool stroke_click(const QVector<QPoint>& s) {
 	if (s.isEmpty()) return true;
+	if (s.size() > 100) return false;		// a click's points fit a few dots: not so many
 	const QRect span = QPolygon(s).boundingRect();
 	return qMax(span.width(), span.height()) <= CLICK_DOTS * 4;
+}
+
+static quint64 inkGen = 0;		// for netMarks::gen
+
+// the oldest lines go past MARK_POINTS, whatever a side sends
+template <class M> static void mark_trim(M& m) {
+	int n = 0;
+	for (const QVector<QPoint>& s : m.strokes) n += s.size();
+	bool cut = false;
+	while ((n > MARK_POINTS) && (m.strokes.size() > 1)) {
+		n -= m.strokes.first().size();
+		m.strokes.removeFirst();
+		cut = true;
+	}
+	if (n > MARK_POINTS) {		// one line alone: its start goes
+		m.strokes.first().remove(0, n - MARK_POINTS);
+		cut = true;
+	}
+	if (cut) m.gen = ++inkGen;
 }
 
 // the pen came up: a click's stroke becomes a ring
 void MainWin::netStrokeEnd(netMarks& m) {
 	if (m.strokes.isEmpty() || !stroke_click(m.strokes.last())) return;
 	const QVector<QPoint> s = m.strokes.takeLast();
+	m.gen = ++inkGen;
 	m.rings.push_back({s.isEmpty() ? m.at : s.first(), mark_now()});
 }
 
@@ -105,15 +127,20 @@ void MainWin::netPtrMove(QPointF w) {
 	QPoint f;
 	const bool on = !grabMice && netFrameAt(w, &f);
 	if (!on && !netPtrOn && !netPenDown) return;
-	if (on) {
-		if (netPenDown && (f != netPtrAt)) {
+	if (on && netPenDown) {
+		netMarks& m = netMarkOf[netOwnId()];
+		// a dot on from the stroke's last point: a finer line costs every side's paint
+		const QPoint last = (!m.strokes.isEmpty() && !m.strokes.last().isEmpty()) ? m.strokes.last().last() : f;
+		if (!m.strokes.isEmpty() && (qMax(qAbs(f.x() - last.x()), qAbs(f.y() - last.y())) >= MARK_STEP)) {
 			netPtrOut.push_back(f);
-			netMarks& m = netMarkOf[netOwnId()];
-			if (!m.strokes.isEmpty()) m.strokes.last().push_back(f);
+			m.strokes.last().push_back(f);
+			mark_trim(m);
 			m.drawnAt = mark_now();
 			const QPoint d = f - netPenStart;
 			if (qMax(qAbs(d.x()), qAbs(d.y())) > CLICK_DOTS * 4) netPenMoved = true;
 		}
+	}
+	if (on) {
 		if (!netPtrOn || (f != netPtrAt)) netPtrMovedAt = mark_now();
 		netPtrAt = f;
 	}
@@ -149,6 +176,11 @@ bool MainWin::netPenRelease() {
 	if (!netPenDown) return false;
 	netPenDown = false;
 	netMarks& m = netMarkOf[netOwnId()];
+	// the stroke ends where the pen came up, short of a step as it may be
+	if (!m.strokes.isEmpty() && !m.strokes.last().isEmpty() && (m.strokes.last().last() != netPtrAt)) {
+		m.strokes.last().push_back(netPtrAt);
+		netPtrOut.push_back(netPtrAt);
+	}
 	m.pen = false;
 	netStrokeEnd(m);
 	m.drawnAt = mark_now();
@@ -245,6 +277,7 @@ void MainWin::netMarksIn(int peer, const uint8_t* data, size_t size) {
 	if (flags & NPP_PEN) {
 		if ((flags & NPP_STROKE) || m.strokes.isEmpty() || !m.pen) m.strokes.push_back(QVector<QPoint>());
 		if (!pts.isEmpty()) m.strokes.last() += pts;
+		mark_trim(m);
 		m.pen = true;
 		m.drawnAt = mark_now();
 	} else if (m.pen) {
@@ -262,7 +295,10 @@ void MainWin::netMarksTick() {
 	bool live = netPtrDirty || netPenDown;
 	for (auto it = netMarkOf.begin(); it != netMarkOf.end();) {
 		netMarks& m = it.value();
-		if (!m.strokes.isEmpty() && !m.pen && (now - m.drawnAt > MARK_HOLD_MS + MARK_FADE_MS)) m.strokes.clear();
+		if (!m.strokes.isEmpty() && !m.pen && (now - m.drawnAt > MARK_HOLD_MS + MARK_FADE_MS)) {
+			m.strokes.clear();
+			m.gen = ++inkGen;
+		}
 		while (!m.rings.isEmpty() && (now - m.rings.first().t > RING_GROW_MS + RING_FADE_MS)) m.rings.removeFirst();
 		if (m.on && !m.pen && (now - m.movedAt > PTR_IDLE_MS + PTR_FADE_MS)) m.on = false;	// gone to rest
 		if (m.strokes.isEmpty() && m.rings.isEmpty() && !m.on && !m.pen) {
@@ -292,13 +328,16 @@ void MainWin::netMarksClear() {
 
 // a participant's marks as drawn: the window's paint, a shot and the recorder draw from these
 struct netMarkView {
+	int id = -1;
+	quint64 gen = 0;
 	QColor col;
 	QString name;
 	bool ptr = false;		// its pointer shown
 	QPoint at;
 	qreal ptrAlpha = 1.0;		// its fade, at rest
-	QList<QVector<QPoint>> strokes;
-	qreal alpha = 1.0;		// the strokes' fade
+	QList<QVector<QPoint>> strokes;	// the lines done...
+	QVector<QPoint> cur;		// ...and the one being drawn
+	qreal alpha = 1.0;		// the lines' fade
 	struct ring {QPoint at; qreal r; qreal a; qreal w;};	// r in dots; w the line to the pen's
 	QList<ring> rings;
 };
@@ -319,6 +358,8 @@ std::vector<netMarkView> MainWin::netMarksView(bool own) {
 	for (auto it = all.constBegin(); it != all.constEnd(); ++it) {
 		const netMarks& m = it.value();
 		netMarkView v;
+		v.id = it.key();
+		v.gen = m.gen;
 		v.col = net_color(0);
 		for (const netPlayer& p : who) {
 			if (p.id != it.key()) continue;
@@ -328,124 +369,301 @@ std::vector<netMarkView> MainWin::netMarksView(bool own) {
 		// the strokes: whole while drawing and a while after, then fading together
 		if (!m.pen && (now - m.drawnAt > MARK_HOLD_MS))
 			v.alpha = qMax(0.0, 1.0 - (now - m.drawnAt - MARK_HOLD_MS) / (double)MARK_FADE_MS);
-		if (v.alpha > 0.0)
-			for (const QVector<QPoint>& s : m.strokes)
-				if (!stroke_click(s)) v.strokes.push_back(s);		// a click is a ring once it ends
+		if ((v.alpha > 0.0) && !m.strokes.isEmpty()) {
+			v.strokes = m.strokes;		// shared, not copied
+			if (m.pen) {
+				v.strokes.removeLast();
+				if (!stroke_click(m.strokes.last())) v.cur = m.strokes.last();	// a click is a ring once it ends
+			}
+		}
 		// a click's ring: out to its size at once, then on a little as it fades
 		for (const MainWin::netRing& r : m.rings) {
 			const double p = now - r.t;
 			if (p < RING_GROW_MS) {
 				const double x = qMax(0.0, p / RING_GROW_MS);
-				v.rings.push_back({r.at, RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x)), 1.0, 1.0});
+				v.rings.push_back({r.at, RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x)), 1.0,
+					1.0 + (RING_THICK - 1.0) * p / (RING_GROW_MS + RING_FADE_MS)});
 			} else if (p < RING_GROW_MS + RING_FADE_MS) {
 				const double q = (p - RING_GROW_MS) / RING_FADE_MS;
-				v.rings.push_back({r.at, RING_DOTS * (1.0 + 0.5 * q), 1.0 - q, 1.0 + (RING_THICK - 1.0) * q});
+				v.rings.push_back({r.at, RING_DOTS * (1.0 + 0.5 * q), 1.0 - q,
+					1.0 + (RING_THICK - 1.0) * p / (RING_GROW_MS + RING_FADE_MS)});
 			}
 		}
 		const qint64 rest = now - m.movedAt;
 		if (!m.pen && (rest > PTR_IDLE_MS)) v.ptrAlpha = qMax(0.0, 1.0 - (rest - PTR_IDLE_MS) / (double)PTR_FADE_MS);
 		v.ptr = m.on && (v.ptrAlpha > 0.0) && (own || (it.key() != me));
 		v.at = m.at;
-		if (v.ptr || !v.strokes.isEmpty() || !v.rings.isEmpty()) out.push_back(v);
+		if (v.ptr || !v.strokes.isEmpty() || !v.cur.isEmpty() || !v.rings.isEmpty()) out.push_back(v);
 	}
 	return out;
 }
 
-// map: a frame point (quarter dots) to the target's; dot: the target's pixels a dot, down;
-// ax: across to down (2 for the recorder's picture, its dots two pixels wide)
-static void marks_paint(QPainter& pnt, const std::vector<netMarkView>& views, std::function<QPointF(QPoint)> map,
-		double dot, double ax) {
-	pnt.save();
-	pnt.setRenderHint(QPainter::Antialiasing, true);
-	const qreal width = qMax(2.0, dot * 1.2);
-	for (const netMarkView& v : views) {
-		QColor c = v.col;
-		c.setAlphaF(v.alpha);
-		const QColor shade(0, 0, 0, int(140 * v.alpha));
-		pnt.setBrush(Qt::NoBrush);
-		for (const netMarkView::ring& g : v.rings) {
-			QColor rc = v.col;
-			rc.setAlphaF(g.a);
-			const QPointF at = map(g.at);
-			const qreal r = g.r * dot;
-			const qreal w = width * g.w;
-			pnt.setPen(QPen(QColor(0, 0, 0, int(140 * g.a)), w + 2));
-			pnt.drawEllipse(at, r * ax, r);
-			pnt.setPen(QPen(rc, w));
-			pnt.drawEllipse(at, r * ax, r);
+typedef std::function<QPointF(QPoint)> markMap;
+
+static qreal mark_width(double dot) {
+	return qMax(2.0, dot * 1.2);
+}
+
+#define SHADE_ALPHA	(140 / 255.0)	// the lines' shade, to their colour
+
+// a line's segments, one by one: one path of thousands of points costs the stroker far more
+static void segs_paint(QPainter& p, const QVector<QPoint>& s, const markMap& map) {
+	if (s.isEmpty()) return;
+	if (s.size() == 1) {
+		p.drawPoint(map(s.first()));
+		return;
+	}
+	QVector<QLineF> segs;
+	segs.reserve(s.size() - 1);
+	QPointF a = map(s.first());
+	for (int i = 1; i < s.size(); i++) {
+		const QPointF b = map(s[i]);
+		segs.push_back(QLineF(a, b));
+		a = b;
+	}
+	p.drawLines(segs);
+}
+
+// lines onto two layers, both opaque: their shade, and their colour over it. The shade
+// layer goes down at SHADE_ALPHA and the colour on it, so every line's shade is under
+// every line, and a crossing or a joint is no darker than the rest
+static void layers_add(QImage& shade, QImage& ink, const QPoint& origin, const QList<QVector<QPoint>>& lines, int from,
+		const QVector<QPoint>& cur, const QColor& col, const markMap& map, double dot) {
+	const qreal width = mark_width(dot);
+	for (int pass = 0; pass < 2; pass++) {
+		QPainter p(pass ? &ink : &shade);
+		p.setRenderHint(QPainter::Antialiasing, true);
+		p.translate(-origin);
+		p.setPen(QPen(pass ? col : QColor(Qt::black), pass ? width : width + 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+		for (int k = from; k < lines.size(); k++) segs_paint(p, lines[k], map);
+		segs_paint(p, cur, map);
+	}
+}
+
+static QImage layer(const QSize& size, qreal dpr) {
+	QImage img((QSizeF(size) * dpr).toSize(), QImage::Format_ARGB32_Premultiplied);
+	img.setDevicePixelRatio(dpr);
+	img.fill(Qt::transparent);
+	return img;
+}
+
+static void layers_draw(QPainter& pnt, const QPoint& at, const QImage& shade, const QImage& ink, qreal alpha) {
+	const qreal was = pnt.opacity();
+	pnt.setOpacity(was * alpha * SHADE_ALPHA);
+	pnt.drawImage(at, shade);
+	pnt.setOpacity(was * alpha);
+	pnt.drawImage(at, ink);
+	pnt.setOpacity(was);
+}
+
+static QRect lines_box(const QList<QVector<QPoint>>& lines, int from, const QVector<QPoint>& cur, const markMap& map, double dot) {
+	qreal x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+	auto add = [&](const QVector<QPoint>& s) {
+		for (const QPoint& p : s) {
+			const QPointF w = map(p);
+			if (x1 < x0) {
+				x0 = x1 = w.x();
+				y0 = y1 = w.y();
+			}
+			x0 = qMin(x0, w.x());
+			x1 = qMax(x1, w.x());
+			y0 = qMin(y0, w.y());
+			y1 = qMax(y1, w.y());
 		}
-		// one path: the shade under every line, and a crossing faded no darker than the rest
-		QPainterPath path;
-		for (const QVector<QPoint>& s : v.strokes) {
-			if (s.isEmpty()) continue;
-			path.moveTo(map(s.first()));
-			for (int i = 1; i < s.size(); i++) path.lineTo(map(s[i]));
-		}
-		if (!path.isEmpty()) {
-			pnt.setPen(QPen(shade, width + 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-			pnt.drawPath(path);
-			pnt.setPen(QPen(c, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-			pnt.drawPath(path);
-		}
-		if (!v.ptr) continue;
-		// the pointer: an arrow and the name beside it
-		pnt.save();
-		pnt.setOpacity(v.ptrAlpha);
-		pnt.translate(map(v.at));
-		pnt.scale(ax, 1.0);
-		const qreal k = qBound(1.0, dot / 2.0, 2.0);
+	};
+	for (int k = from; k < lines.size(); k++) add(lines[k]);
+	add(cur);
+	if (x1 < x0) return QRect();
+	const qreal m = mark_width(dot) / 2 + 3;
+	return QRectF(QPointF(x0 - m, y0 - m), QPointF(x1 + m, y1 + m)).toAlignedRect();
+}
+
+// lines at once onto a picture made once (a shot, a video's frame), through layers of their own
+static void lines_paint(QPainter& pnt, const QList<QVector<QPoint>>& lines, const QVector<QPoint>& cur, const QColor& col,
+		qreal alpha, const markMap& map, double dot) {
+	const QRect box = lines_box(lines, 0, cur, map, dot);
+	if (box.isEmpty()) return;
+	QImage shade = layer(box.size(), 1.0);
+	QImage ink = layer(box.size(), 1.0);
+	layers_add(shade, ink, box.topLeft(), lines, 0, cur, col, map, dot);
+	layers_draw(pnt, box.topLeft(), shade, ink, alpha);
+}
+
+static QRectF ring_box(const netMarkView::ring& g, const markMap& map, double dot, double ax) {
+	const qreal r = g.r * dot;
+	const qreal m = mark_width(dot) * g.w / 2 + 2;
+	const QPointF at = map(g.at);
+	return QRectF(at.x() - r * ax - m, at.y() - r - m, 2 * (r * ax + m), 2 * (r + m));
+}
+
+static void ring_paint(QPainter& pnt, const netMarkView::ring& g, QColor col, const markMap& map, double dot, double ax) {
+	col.setAlphaF(g.a);
+	const QPointF at = map(g.at);
+	const qreal r = g.r * dot;
+	const qreal w = mark_width(dot) * g.w;
+	pnt.setBrush(Qt::NoBrush);
+	pnt.setPen(QPen(QColor(0, 0, 0, int(140 * g.a)), w + 2));
+	pnt.drawEllipse(at, r * ax, r);
+	pnt.setPen(QPen(col, w));
+	pnt.drawEllipse(at, r * ax, r);
+}
+
+// the pointer: an arrow and the name beside it, from its tip; its box from there
+static QRectF pointer_paint(QPainter* pnt, const netMarkView& v, double dot, double ax) {
+	const qreal k = qBound(1.0, dot / 2.0, 2.0);
+	QFont fnt = pnt ? pnt->font() : QFont();
+	fnt.setPixelSize(qRound(11 * k));
+	const QFontMetrics fm(fnt);
+	const QRectF tag(QPointF(12 * k, 12 * k), QSizeF(fm.horizontalAdvance(v.name) + 8, fm.height() + 2));
+	if (pnt) {
+		pnt->save();
+		pnt->setOpacity(pnt->opacity() * v.ptrAlpha);
+		pnt->scale(ax, 1.0);
 		QPolygonF arrow;
 		arrow << QPointF(0, 0) << QPointF(0, 15) << QPointF(4, 11) << QPointF(7, 17) << QPointF(9, 16)
 			<< QPointF(6, 10) << QPointF(11, 10);
 		for (QPointF& p : arrow) p *= k;
-		pnt.setPen(QPen(QColor(0, 0, 0, 200), 1.2));
-		pnt.setBrush(v.col);
-		pnt.drawPolygon(arrow);
+		pnt->setPen(QPen(QColor(0, 0, 0, 200), 1.2));
+		pnt->setBrush(v.col);
+		pnt->drawPolygon(arrow);
 		if (!v.name.isEmpty()) {
-			QFont fnt = pnt.font();
-			fnt.setPixelSize(qRound(11 * k));
-			pnt.setFont(fnt);
-			const QFontMetrics fm(fnt);
-			const QRectF tag(QPointF(12 * k, 12 * k), QSizeF(fm.horizontalAdvance(v.name) + 8, fm.height() + 2));
-			pnt.setPen(Qt::NoPen);
-			pnt.setBrush(QColor(0, 0, 0, 160));
-			pnt.drawRoundedRect(tag, 3, 3);
-			pnt.setPen(v.col);
-			pnt.drawText(tag, Qt::AlignCenter, v.name);
+			pnt->setFont(fnt);
+			pnt->setPen(Qt::NoPen);
+			pnt->setBrush(QColor(0, 0, 0, 160));
+			pnt->drawRoundedRect(tag, 3, 3);
+			pnt->setPen(v.col);
+			pnt->drawText(tag, Qt::AlignCenter, v.name);
 		}
+		pnt->restore();
+	}
+	const QRectF box = QRectF(-2, -2, 13 * k + 2, 19 * k + 2) | (v.name.isEmpty() ? QRectF() : tag.adjusted(-1, -1, 1, 1));
+	return QRectF(box.x() * ax, box.y(), box.width() * ax, box.height());
+}
+
+// everything at once, onto a picture made once (a screenshot, a video's frame): map takes a
+// frame point (quarter dots) to the target's; dot: the target's pixels a dot, down; ax: across
+// to down (2 for the recorder's picture, its dots two pixels wide)
+static void marks_paint(QPainter& pnt, const std::vector<netMarkView>& views, const markMap& map, double dot, double ax) {
+	pnt.save();
+	pnt.setRenderHint(QPainter::Antialiasing, true);
+	for (const netMarkView& v : views) {
+		for (const netMarkView::ring& g : v.rings) ring_paint(pnt, g, v.col, map, dot, ax);
+		lines_paint(pnt, v.strokes, v.cur, v.col, v.alpha, map, dot);
+		if (!v.ptr) continue;
+		pnt.save();
+		pnt.translate(map(v.at));
+		pointer_paint(&pnt, v, dot, ax);
 		pnt.restore();
 	}
 	pnt.restore();
 }
 
-// over the picture: each one's strokes, rings and pointer, in its colour; this side's own
+// the window's: each part drawn smooth into images of its own size (a GL painter without
+// multisampling leaves lines unsmoothed), then onto the picture. The lines done are kept: a
+// line done is drawn onto them once, and they fade as a whole; only the line being drawn is
+// drawn again at every paint
+struct netInk {
+	QImage shade, ink;
+	QRect box;
+	quint64 gen = 0;
+	int lines = 0;
+	QColor col;
+	QRect pic;			// the picture's place and the frame's part in it, when drawn
+	QRect cut;
+	qreal dpr = 0;
+};
+static QHash<int, netInk> inkOf;
+
+static QImage smooth(const QRect& box, qreal dpr, const std::function<void(QPainter&)>& draw) {
+	QImage img = layer(box.size(), dpr);
+	QPainter p(&img);
+	p.setRenderHint(QPainter::Antialiasing, true);
+	p.translate(-box.topLeft());
+	draw(p);
+	return img;
+}
+
+// over the picture: each one's lines, rings and pointer, in its colour; this side's own
 // pointer is the system's
 void MainWin::drawNetMarks(QPainter& pnt) {
-	if (netMarkOf.isEmpty()) return;
 	Video* vid = conf.zx->vid;
-	if ((drawW <= 0) || (drawH <= 0) || (vid->vsze.y <= 0)) return;
+	if (netMarkOf.isEmpty() || (drawW <= 0) || (drawH <= 0) || (vid->vsze.y <= 0)) {
+		inkOf.clear();
+		return;
+	}
 	const std::vector<netMarkView> views = netMarksView(false);
-	if (views.empty()) return;
 	const double dot = drawH / (double)vid->vsze.y;
-	// drawn into an image as big as the marks first: a GL painter without multisampling
-	// leaves the lines unsmoothed
-	QPicture rec;
-	{
-		QPainter p(&rec);
-		marks_paint(p, views, win_at, dot, 1.0);
+	const qreal dpr = widgetDpr(this);
+	const QRect pic(drawX, drawY, drawW, drawH);
+	const QRect cut(vid->lcut.x, vid->lcut.y, vid->vsze.x, vid->vsze.y);
+	const markMap map = win_at;
+	QSet<int> inked;
+	pnt.save();
+	pnt.setClipRect(pic);
+	for (const netMarkView& v : views) {
+		if (!v.strokes.isEmpty()) {
+			inked.insert(v.id);
+			netInk& k = inkOf[v.id];
+			const bool same = (k.gen == v.gen) && (k.col == v.col) && (k.pic == pic) && (k.cut == cut) && (k.dpr == dpr);
+			if (!same || (k.lines > v.strokes.size())) {
+				// lines gone, or the picture changed: all of them again
+				k = netInk();
+				k.gen = v.gen;
+				k.col = v.col;
+				k.pic = pic;
+				k.cut = cut;
+				k.dpr = dpr;
+			}
+			if (k.lines < v.strokes.size()) {
+				const QRect add = lines_box(v.strokes, k.lines, QVector<QPoint>(), map, dot) & pic;
+				if (!add.isEmpty() && !k.box.contains(add)) {
+					// room for them: the layers so far moved into bigger ones
+					const QRect box = k.box.isEmpty() ? add : (k.box | add);
+					QImage shade = layer(box.size(), dpr);
+					QImage ink = layer(box.size(), dpr);
+					if (!k.box.isEmpty()) {
+						QPainter(&shade).drawImage(k.box.topLeft() - box.topLeft(), k.shade);
+						QPainter(&ink).drawImage(k.box.topLeft() - box.topLeft(), k.ink);
+					}
+					k.shade = shade;
+					k.ink = ink;
+					k.box = box;
+				}
+				if (!k.box.isEmpty())
+					layers_add(k.shade, k.ink, k.box.topLeft(), v.strokes, k.lines, QVector<QPoint>(), v.col, map, dot);
+				k.lines = v.strokes.size();
+			}
+			if (!k.box.isEmpty()) layers_draw(pnt, k.box.topLeft(), k.shade, k.ink, v.alpha);
+		}
+		if (!v.cur.isEmpty()) {
+			const QRect box = lines_box(QList<QVector<QPoint>>(), 0, v.cur, map, dot) & pic;
+			if (!box.isEmpty()) {
+				QImage shade = layer(box.size(), dpr);
+				QImage ink = layer(box.size(), dpr);
+				layers_add(shade, ink, box.topLeft(), QList<QVector<QPoint>>(), 0, v.cur, v.col, map, dot);
+				layers_draw(pnt, box.topLeft(), shade, ink, v.alpha);
+			}
+		}
+		for (const netMarkView::ring& g : v.rings) {
+			const QRect box = ring_box(g, map, dot, 1.0).toAlignedRect() & pic;
+			if (!box.isEmpty())
+				pnt.drawImage(box.topLeft(), smooth(box, dpr, [&](QPainter& p) {ring_paint(p, g, v.col, map, dot, 1.0);}));
+		}
+		if (v.ptr) {
+			const QPointF at = map(v.at);
+			const QRect box = pointer_paint(nullptr, v, dot, 1.0).translated(at).toAlignedRect() & pic;
+			if (!box.isEmpty())
+				pnt.drawImage(box.topLeft(), smooth(box, dpr, [&](QPainter& p) {
+					p.translate(at);
+					pointer_paint(&p, v, dot, 1.0);
+				}));
+		}
 	}
-	const QRect box = rec.boundingRect().adjusted(-4, -4, 4, 4) & QRect(drawX, drawY, drawW, drawH);
-	if (box.isEmpty()) return;
-	const qreal r = widgetDpr(this);
-	QImage img((QSizeF(box.size()) * r).toSize(), QImage::Format_ARGB32_Premultiplied);
-	img.setDevicePixelRatio(r);
-	img.fill(Qt::transparent);
-	{
-		QPainter p(&img);
-		p.translate(-box.topLeft());
-		marks_paint(p, views, win_at, dot, 1.0);
+	pnt.restore();
+	for (auto it = inkOf.begin(); it != inkOf.end();) {
+		if (inked.contains(it.key())) ++it;
+		else it = inkOf.erase(it);
 	}
-	pnt.drawImage(box.topLeft(), img);
 }
 
 // a screenshot, with the setting on: map takes a frame point to the shot's
