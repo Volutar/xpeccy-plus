@@ -21,7 +21,7 @@ before that point is upstream's history and is not repeated here.
   programs, 4 to 6 dots a letter, again with sharper letters drawn by hand for each font,
   NextZXOS's too. Meant for reading, not for games; off by default.
 - **Bezel**: three new cabinets - a Sony PVM, a Commodore 1084 and a Philips TV. Each cabinet
-  keeps its own settings and look, and Dark room shows it in a dim room. Zoom works
+  keeps its own settings, and Dark room shows it in a dim room. Zoom works
   horizontally and vertically apart and closes in on the picture's middle.
 
 ### Changed
