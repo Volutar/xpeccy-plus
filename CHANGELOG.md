@@ -22,7 +22,8 @@ before that point is upstream's history and is not repeated here.
   NextZXOS's too. Meant for reading, not for games; off by default.
 - **Bezel**: three new cabinets - a Sony PVM, a Commodore 1084 and a Philips TV. Each cabinet
   keeps its own settings, and Dark room shows it in a dim room. Zoom works
-  horizontally and vertically apart and closes in on the picture's middle.
+  horizontally and vertically apart and closes in on the picture's middle. With Fill inside
+  a curved look bends the whole glass, Stretched Edges too.
 
 ### Changed
 
