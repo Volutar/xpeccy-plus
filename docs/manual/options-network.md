@@ -28,12 +28,16 @@ session's password is set only in that window.
    [Hosting a session](netplay.md#hosting-a-session)).
 6. **Guests' Pause** - what a guest's **Pause** does: pauses the game for everyone, asks
    you, or nothing (see [Pausing together](netplay.md#pausing-together)).
+7. **Without asking** - a guest with the right password comes straight in, with no
+   question to you; in a session with no password, anyone who asks does.
+8. **Host at start** - Xpeccy+ hosts a session as set here each time it starts, with no
+   password (`--password` gives one, see [Command line](command-line.md#netplay)).
 
 **Servers**:
 
-7. The netplay servers that the **Server** lists of **Host** and **Join** offer. The first
+9. The netplay servers that the **Server** lists of **Host** and **Join** offer. The first
    ones come with Xpeccy+ and cannot be changed. {icon}`add` adds a server of your own:
    type its address, starting with `https://`. {icon}`cancel` removes the one picked. An
    address typed in **Host** or **Join** is added here too.
-8. **Run your own server** - opens [A server of your own](netplay.md#a-server-of-your-own)
-   in this manual.
+10. **Run your own server** - opens [A server of your own](netplay.md#a-server-of-your-own)
+    in this manual.

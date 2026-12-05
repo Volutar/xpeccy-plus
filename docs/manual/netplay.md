@@ -27,11 +27,13 @@ Netplay is only in the development builds (nightly), not in releases.
 5. **Relay only** - your address is never sent to the guests. Everything goes through a
    relay instead, the server's, which is a little slower.
    With no relay at all, nobody can join.
-6. **Guests' Pause** - what a guest's **Pause** does (see
+6. **Without asking** - a guest with the right password comes straight in, and you are not
+   asked (see [Letting guests in](#letting-guests-in)).
+7. **Guests' Pause** - what a guest's **Pause** does (see
    [Pausing together](#pausing-together)).
 
-**Your name**, **Session name**, **Relay only** and **Guests' Pause** start as set on the
-[Network page](options-network.md), and a change here is kept there.
+**Your name**, **Session name**, **Relay only**, **Without asking** and **Guests' Pause**
+start as set on the [Network page](options-network.md), and a change here is kept there.
 
 Click **Host**. The session goes into the list, and the netplay light comes on in the
 status bar (see [The light](#the-light)).
@@ -46,6 +48,10 @@ status bar (see [The light](#the-light)).
 When someone asks to join, Xpeccy+ asks you with the guest's name and the version of
 Xpeccy+ the guest runs. Click **Let In** or **Refuse**. A guest left without an answer
 for two minutes is refused.
+
+With **Without asking** on, there is no question: a guest with the right password comes
+straight in, and in a session with no password anyone who asks does. **Let In Without
+Asking** in the **Netplay** menu turns it on or off while you host.
 
 While you host, the **Netplay** menu lists the guests, each with its ping and its path:
 **direct**, or **relay** for one that goes through the server's relay. Click a guest to

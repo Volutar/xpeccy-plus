@@ -58,6 +58,14 @@
     },
     {
       "n": 7,
+      "widget": "optNetUnasked"
+    },
+    {
+      "n": 8,
+      "widget": "optNetHostStart"
+    },
+    {
+      "n": 9,
       "widgets": [
         "optNetLobby",
         "optNetLobbyAdd",
@@ -65,7 +73,7 @@
       ]
     },
     {
-      "n": 8,
+      "n": 10,
       "widget": "optNetOwnServer"
     }
   ]

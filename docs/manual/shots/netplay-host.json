@@ -58,6 +58,13 @@
     },
     {
       "n": 6,
+      "widgets": [
+        "npUnasked",
+        "npUnaskedDesc"
+      ]
+    },
+    {
+      "n": 7,
       "widget": "npGuestPause"
     }
   ]
