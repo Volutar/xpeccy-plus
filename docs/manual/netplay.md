@@ -133,7 +133,7 @@ other the keys or a Sinclair joystick, set up as usual on that player's own comp
 When the guest leaves, the host plays on alone. When the host leaves or the link is lost,
 the guest's session ends: the machine runs on as the guest's own, and the guest's settings
 come back. A machine that took the host's settings keeps them until you pick a machine,
-the same one too, or click **Restore machine**. A side waiting for the other's presses that hears nothing from it for three
+the same one too. Until then its **Machine** page in **Options** is grayed out. A side waiting for the other's presses that hears nothing from it for three
 seconds takes it as gone.
 
 ## The light

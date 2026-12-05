@@ -15,8 +15,9 @@ takes. What belongs to one session (its name, its password, **Relay only**) is s
    your own: type its address, starting with `https://`. {icon}`cancel` removes the one
    picked. An address typed in **Host** or **Join** is added here too.
 3. **TURN servers** - relays of your own, for when the two computers find no direct path.
-   They are tried before the server's relay, and they also work with a server that has
-   none. Give each one its address (`host:port`, port 3478 if none), the user name and the
-   password. Only UDP is used. The password is kept in the settings file as it is typed.
+   The first of them is tried beside the server's relay, and with a server that has none,
+   the first two. Give each one its address (`host:port`, port 3478 if none), the user
+   name and the password. Only UDP is used. The password is kept in the settings file as
+   it is typed.
 4. **Test delay** - for testing a game over a slow link: your packets are held back by
    this many milliseconds, so the ping grows by as much. It is **Off** again at each start.
