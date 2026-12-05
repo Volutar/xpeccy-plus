@@ -56,6 +56,8 @@ QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
+// --role's, for the host too: its own role from each session's start (NPRO_*), -1 a player
+extern int net_host_role;
 // with no window: host a session as the Host window last set it (--host, Host at start);
 // password empty: none
 void net_host_now(const QString& password);

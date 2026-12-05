@@ -122,7 +122,7 @@ void help() {
 	printf("--session-name NAME\tyour session's name, kept in Options (Qt takes --session itself)\n");
 	printf("--password PASS\t\tthe session's password for --host or --join\n");
 	printf("--player-name NAME\tyour name in netplay sessions, kept in Options\n");
-	printf("--role ROLE\t\tfor --join and the Join window: play, nav (navigator) or observe\n");
+	printf("--role ROLE\t\tplay, nav (navigator) or observe: as a guest, and as the host\n");
 	printf("--log\t\t\twrite a log file to logs/<date>/ beside the binary\n");
 	printf("--no-log\t\tno log file, whatever the options say\n");
 	printf("--log-console\t\talso write the log to stderr\n");
@@ -1225,6 +1225,7 @@ int main(int ac,char** av) {
 				else if (!strcmp(r, "nav") || !strcmp(r, "navigator")) net_join_role = NPRO_NAV;
 				else if (!strcmp(r, "observe") || !strcmp(r, "observer")) net_join_role = NPRO_OBSERVE;
 				else cli_warn("--role is play, nav or observe");
+				net_host_role = net_join_role;
 			} else if (!strcmp(parg,"--np-host")) {
 				npTestRole = NP_ROLE_HOST;
 				npTestServer = av[i++];

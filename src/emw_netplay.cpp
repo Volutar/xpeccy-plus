@@ -140,8 +140,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			while ((c < NET_COLORS - 1) && netColors.values().contains(c)) c++;
 			netColors.insert(peer, c);
 		}
+		const bool fresh = (np_sync_status().state == NPS_OFF);
 		np_sync_host_start(conf.zx);
 		np_sync_admit(peer, slot);
+		// --role's for the host: from the session's start, its own to change after
+		if (fresh && (net_host_role >= 0)) netSetHostRole(net_host_role);
 		netSendRoster();
 		return;
 	}

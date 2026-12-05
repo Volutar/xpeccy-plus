@@ -139,6 +139,7 @@ QString net_lobby_url(const QString& text) {
 }
 
 int net_join_role = NPRO_PLAY;
+int net_host_role = -1;
 
 // this player's name in a session
 static std::string net_name() {
