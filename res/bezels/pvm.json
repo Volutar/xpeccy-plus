@@ -1849,6 +1849,20 @@
 			"color": "#e2e2e0"
 		},
 		{
+			"type": "ellipse",
+			"from": "bottom-right",
+			"x": -20.0,
+			"y": -5.33,
+			"w": 0.9,
+			"h": 0.9,
+			"color": [
+				"#c9b25a",
+				"#8a6f14",
+				"#4a3a06"
+			],
+			"radial": true
+		},
+		{
 			"type": "rect",
 			"from": "bottom-left",
 			"inset": [
