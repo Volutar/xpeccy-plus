@@ -9,6 +9,7 @@
 #include "../xcore/npsync.h"
 #include "version.h"
 
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QGridLayout>
@@ -774,9 +775,16 @@ void xNetPlayersWin::look() {
 		}
 		adjustSize();
 	}
-	// the pings change all the time: the labels, not the rows
+	// the pings change all the time: the labels, not the rows; a role the host picked and
+	// was refused (four play already) goes back to the one it has
 	for (size_t i = 0; i < rows.size(); i++) {
 		const netPlayer& p = players[i];
+		QComboBox* rb = rows[i].role;
+		if (!rb->view()->isVisible() && (rb->currentData().toInt() != p.role)) {
+			rb->blockSignals(true);
+			rb->setCurrentIndex(rb->findData(p.role));
+			rb->blockSignals(false);
+		}
 		rows[i].ping->setText((p.ping >= 0) ? QString("%0 ms").arg(p.ping) : QString());
 		// from the first 20 pings on; a link with fewer shows a dash
 		rows[i].loss->setText((p.loss >= 0) ? QString("%0 %").arg(p.loss) : (p.ping >= 0) ? QString("-") : QString());

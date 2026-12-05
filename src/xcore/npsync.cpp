@@ -1499,7 +1499,7 @@ static void npl_boundary(Computer* comp) {
 	if (npL.host && !npL.stateFor.empty())
 		for (auto& it : npL.peers)
 			if (it.second.admitted && !it.second.gone) npL.stateAll = 1;
-	int sent = npE.knownTo[npLocal];		// this side's records the others may have
+	int sent = (npLocal >= 0) ? npE.knownTo[npLocal] : 0;	// this side's records the others may have
 	if (npL.host && npL.stateAll && (std::max(sent + 2, npL.roleJump) > cur)) {
 		// A STATE to all goes at a frame end no guest can have made final: one past the
 		// first that needs a record of this side's it has not had. The machine as it is
@@ -1868,6 +1868,12 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		if (you >= 0) npL.from[you] = INT_MAX;
 		npL.askedPlay = 0;
 		npL.state = (you < 0) ? NPS_OBSERVING : NPS_CATCHING;
+		{
+			// a PLAYING still waiting came before the STATE: it was for the old slot
+			std::lock_guard<std::mutex> lk(npL.mx);
+			npL.ctl.erase(std::remove_if(npL.ctl.begin(), npL.ctl.end(),
+				[](const std::pair<int, std::vector<uint8_t>>& m) {return m.second[0] == NPW_PLAYING;}), npL.ctl.end());
+		}
 		auto hp = npL.peers.find(npL.hostPeer);
 		if (hp != npL.peers.end()) hp->second.out.clear();
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the host gives this side slot %i at frame %i", you, f);

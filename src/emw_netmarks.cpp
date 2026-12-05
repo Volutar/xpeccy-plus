@@ -705,5 +705,7 @@ void MainWin::netMarksPublish() {
 	QMutexLocker lock(&markRecLock);
 	if (views.empty() && markRec.empty()) return;
 	markRec.swap(views);
-	vrec_overlay = marks_rec;
 }
+
+// the recorder's hook: set at the start, before its thread, and never again
+[[maybe_unused]] static const bool markRecHooked = (vrec_overlay = marks_rec, true);

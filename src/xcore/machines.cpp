@@ -1755,14 +1755,15 @@ bool xm_borrow(const std::string& sig) {
 	const xMachine* base = xm_ships(id) ? xm_stock(id) : NULL;
 	if (!base) return false;
 	QList<xMacLine> lines;
-	if (eol != std::string::npos) {
-		foreach(const QString& ln, QString::fromStdString(sig.substr(eol + 1)).split('\n')) {
-			const int dot = ln.indexOf('.');
-			const int eq = ln.indexOf('=');
-			if ((dot < 1) || (eq < dot)) return false;
-			lines << mac_line(ln.left(dot).toLatin1().data(), ln.mid(dot + 1, eq - dot - 1).toLatin1().data(),
-				ln.mid(eq + 1).toStdString());
-		}
+	// split as bytes: a value is the host's file's, in whatever encoding it has
+	for (size_t at = eol; at != std::string::npos;) {
+		const size_t next = sig.find('\n', at + 1);
+		const std::string ln = sig.substr(at + 1, (next == std::string::npos) ? std::string::npos : next - at - 1);
+		at = next;
+		const size_t dot = ln.find('.');
+		const size_t eq = ln.find('=');
+		if ((dot == std::string::npos) || (dot < 1) || (eq == std::string::npos) || (eq < dot)) return false;
+		lines << mac_line(ln.substr(0, dot).c_str(), ln.substr(dot + 1, eq - dot - 1).c_str(), ln.substr(eq + 1));
 	}
 	xMachine mac = *base;
 	mac_apply(mac, lines);

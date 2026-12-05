@@ -1097,7 +1097,9 @@ int main(int ac,char** av) {
 			netCli = NP_ROLE_HOST;
 		} else if (!strcmp(parg,"--join")) {
 			netCli = NP_ROLE_GUEST;
-			if ((i < ac) && (av[i][0] != '-')) netCliJoin = QString::fromLocal8Bit(av[i++]);
+			// a name, not a file to open (a file has no part in a guest's session, but say so)
+			if ((i < ac) && (av[i][0] != '-') && !QFileInfo::exists(QString::fromLocal8Bit(av[i])))
+				netCliJoin = QString::fromLocal8Bit(av[i++]);
 		} else if (!strcmp(parg,"--bench-rzx-rec-final")) {
 			ethread.benchRecFinal = 1;
 		} else if (!strcmp(parg,"--video-auto")) {
