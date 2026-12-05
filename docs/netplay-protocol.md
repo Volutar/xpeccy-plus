@@ -141,13 +141,17 @@ another role, the host makes the slot's next record let go of everything its rec
 
 A side trusts no peer: a guest's record more than 32 frames past the host's frame end is
 dropped (it comes again when acknowledged), and a guest that keeps sending such, whose
-checksums stay apart three times running, or whose records stop for 5 s while it is heard (a
-STATE still on its way to it not counted, up to 30 s), is let go. A guest takes the host's
-records up to 6000 frames ahead, a STATE no further back than the records it still holds, a
-clock of 256 times the board's at most, and an opened STATE of 64 MB at most; it greets once,
-and a second HELLO from a guest let in is ignored. A guest whose write waits for the host's
-records stops waiting at a HOLD past that frame or a STATE: it makes them up and logs nothing
-final until the STATE is in. Without the host's records for 5 s it leaves.
+checksums stay apart three times running, is let go. A guest takes the host's records up to
+6000 frames ahead, a STATE no further back than the records it still holds (the frames it keeps,
+64, and its guesses: up to 72 frames run again as it comes in), a clock of 256 times the board's
+at most, and an opened STATE of 64 MB at most; it greets once, and a second HELLO from a guest
+let in is ignored.
+
+A frame on a guess writes no medium (a tape, a disk, a hard disk, a folder): the write is marked,
+and the frame runs again, writing, once every record of it is in - nothing waits for them. A
+guest never makes up a record; a STATE drops its marked writes (the host's machine has them).
+The host makes up the records it has not heard before a STATE and as a hold begins, so a write
+it marked is made before the machine goes to the guests or runs alone.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
