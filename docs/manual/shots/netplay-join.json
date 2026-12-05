@@ -13,7 +13,7 @@
   "frames": [
     {"n": 1, "widget": "npJoinServer"},
     {"n": 2, "widget": "npJoinList"},
-    {"n": 3, "widgets": ["npJoinName", "npJoinPass"]},
+    {"n": 3, "widget": "npJoinPass"},
     {"n": 4, "widget": "npJoinBtn"}
   ]
 }

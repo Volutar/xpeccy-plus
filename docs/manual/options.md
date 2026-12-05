@@ -26,6 +26,7 @@ options-input
 options-file-types
 options-emulation
 options-saves
+options-network
 options-debugger
 hotkeys
 options-appearance

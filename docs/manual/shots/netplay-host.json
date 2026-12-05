@@ -9,11 +9,10 @@
     ["wait", 300]
   ],
   "frames": [
-    {"n": 1, "widget": "npName"},
-    {"n": 2, "widget": "npSession"},
-    {"n": 3, "widget": "npPassword"},
-    {"n": 4, "widget": "npServer"},
-    {"n": 5, "widget": "npRelay"},
-    {"n": 6, "widget": "npGuestPause"}
+    {"n": 1, "widget": "npSession"},
+    {"n": 2, "widget": "npPassword"},
+    {"n": 3, "widget": "npServer"},
+    {"n": 4, "widget": "npRelay"},
+    {"n": 5, "widget": "npGuestPause"}
   ]
 }

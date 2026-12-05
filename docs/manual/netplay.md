@@ -17,16 +17,18 @@ and one guest. Netplay is only in the development builds (nightly), not in relea
 
 **Tools > Netplay > Host...** opens the window.
 
-1. **Your name** - the name the other players see.
-2. **Session** - the session's name in the list. Left empty, it is the machine's name.
-3. **Password** - optional. A guest has to type it to join. The server never receives the
+1. **Session** - the session's name in the list. Left empty, it is the machine's name.
+2. **Password** - optional. A guest has to type it to join. The server never receives the
    password, and a guest with a wrong one is turned away before you are asked.
-4. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
-5. **Relay only** - your address is never sent to the guests. Everything goes through the
-   server's relay instead, which is a little slower. If the server has no relay, nobody can
-   join.
-6. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
+3. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
+4. **Relay only** - your address is never sent to the guests. Everything goes through a
+   relay instead, the server's or [your own](options-network.md), which is a little slower.
+   With no relay at all, nobody can join.
+5. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
    you resumes it. Off, only you can pause (see [What the host does](#what-the-host-does)).
+
+The name the other players see is set on the [Network page](options-network.md) of
+**Options**.
 
 Click **Host**. The session goes into the list, and the netplay light comes on in the
 status bar (see [The light](#the-light)).
@@ -59,7 +61,7 @@ in stay. **Leave** ends the session for everyone.
 1. **Server** - the netplay server. **Refresh** asks it for the list again.
 2. The sessions that take guests now: their names, hosts, machines and players.
    **Password** says **Yes** if the session has one.
-3. **Your name**, and the session's **Password** when it needs one.
+3. The session's **Password**, when it needs one.
 4. **Join** asks the host. Double-clicking a session does the same.
 
 The window then says what is going on: it waits for the host to let you in, then finds a
@@ -79,10 +81,12 @@ in it, and its settings come over (the light's tooltip says **Getting the host's
 meanwhile). From then on both computers run the same machine, frame by frame. Each player
 uses their own keyboard and joysticks, and the machine gets both players' presses.
 
-To join, you need the same version of Xpeccy+ as the host and the host's machine with the
-same settings and ROMs. If you have a machine of that name, Xpeccy+ switches to it. While
-the session lasts, the host's settings for fast tape loading and the processor clock are
-used; yours come back when it ends.
+To join, you need the same version of Xpeccy+ as the host and the host's ROMs. Xpeccy+
+switches to the host's machine. If the host changed its settings, say added a Kempston
+mouse, your machine takes the host's settings for the session. They are never saved: your
+own settings of that machine stay as they were. While the session lasts, the host's
+settings for fast tape loading and the processor clock are used too; yours come back when
+it ends.
 
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with
@@ -128,7 +132,8 @@ other the keys or a Sinclair joystick, set up as usual on that player's own comp
 
 When the guest leaves, the host plays on alone. When the host leaves or the link is lost,
 the guest's session ends: the machine runs on as the guest's own, and the guest's settings
-come back. A side waiting for the other's presses that hears nothing from it for three
+come back. A machine that took the host's settings keeps them until you pick a machine,
+the same one too, or click **Restore machine**. A side waiting for the other's presses that hears nothing from it for three
 seconds takes it as gone.
 
 ## The light
@@ -163,7 +168,8 @@ When neither works, the window or the status bar says why:
 - **No UDP gets out of this network** - the network lets no game traffic out, as some
   office and hotel networks do. Try another network.
 - **No direct path between the two networks, and the server has no relay** - both routers
-  are of a kind that blocks direct paths. A server with a relay links them.
+  are of a kind that blocks direct paths. A server with a relay links them, or a TURN
+  server of your own (see the [Network page](options-network.md)).
 - **The server's relay is over its limit for today** - the relay serves a set amount a day.
   Try again tomorrow, or on another server.
 - **The password does not match** - a window says **Wrong password**. Check it with the host.
@@ -172,8 +178,8 @@ When neither works, the window or the status bar says why:
 - **The session is full** - it has four players already.
 - **Two play at a time for now** - the host has a guest in the game already.
 - **The host runs build ...** - the guest's version of Xpeccy+ is another one.
-- **The host runs ... with other settings** - you have no machine of that name with the
-  same settings. Set it up as the host has it, then join again.
+- **The host runs ... with other settings** - the host's machine is one of its own, which
+  you do not have. Set it up as the host has it, then join again.
 - **The host's ... has other ROMs** - the machine's ROMs differ from the host's.
 - **The session is gone** - the host left, or the session was taken off the list.
 - **The connection was lost** - the other side has not been heard from for ten seconds.
@@ -203,8 +209,9 @@ that find no direct path. Apart from the relay, the game's own traffic never goe
 the server.
 
 The **Server** field in both windows sets which server to use. It starts with the Xpeccy+
-server, and its list holds both Xpeccy+ servers and the one you used last, so an address
-typed over is picked again from there. Another one typed there is kept for next time. With
-the first Xpeccy+ server, a host goes to the second when the first does not answer, and
-**Join** lists the sessions of both. Anyone can run a server of their own: its program and the instructions are in
-the `tools/netplay-server` folder of the Xpeccy+ sources.
+server, and its list holds both Xpeccy+ servers and those on the
+[Network page](options-network.md), so an address typed over is picked again from there.
+Another one typed there is added to the page. With the first Xpeccy+ server, a host goes
+to the second when the first does not answer, and **Join** lists the sessions of both.
+Anyone can run a server of their own: its program and the instructions are in the
+`tools/netplay-server` folder of the Xpeccy+ sources.

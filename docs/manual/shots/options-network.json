@@ -1,0 +1,51 @@
+{
+  "config": {
+    "GENERAL": {
+      "netplay.name": "Alice",
+      "netplay.lobby": "https://lobby.example.org",
+      "netplay.turn": "turn.example.org%3A3478 alice swordfish"
+    }
+  },
+  "steps": [
+    [
+      "wait",
+      3000
+    ],
+    [
+      "run",
+      "run-action key.options"
+    ],
+    [
+      "wait",
+      1200
+    ],
+    [
+      "click",
+      "pageList",
+      60,
+      240
+    ],
+    [
+      "wait",
+      800
+    ]
+  ],
+  "frames": [
+    {
+      "n": 1,
+      "widget": "optNetName"
+    },
+    {
+      "n": 2,
+      "widget": "optNetLobby"
+    },
+    {
+      "n": 3,
+      "widget": "optNetTurn"
+    },
+    {
+      "n": 4,
+      "widget": "optNetDelay"
+    }
+  ]
+}
