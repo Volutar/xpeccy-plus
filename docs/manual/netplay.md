@@ -123,14 +123,14 @@ it, a guest's **Pause** says **Pause is the host's**.
 ```
 
 **Tools > Netplay > Players...** lists everyone in the session, your own row in bold.
-**Color** is the color of each one's pointer and marks (see
+**Color** is the color of a navigator's pointer and marks (see
 [Pointing and drawing](#pointing-and-drawing)). Each one gets a color of its own on
 joining; the host clicks it to pick another. **Role** is what each one does:
 
 - **Player** - with a slot of its own in the machine. Up to four play.
 - **Navigator** - no part in the game, but points and draws over the picture for the
   others: as a second pair of eyes, say, that knows the way through the game.
-- **Observer** - only watches. Its pointer is not shown.
+- **Observer** - only watches.
 
 A navigator's or an observer's machine runs only the frames whose presses are all in, so
 its picture never jumps back, and it comes a little later.
@@ -157,15 +157,14 @@ other the keys or a Sinclair joystick, set up as usual on that player's own comp
 ```{index} Netplay; pointers, Netplay; marks, Netplay; drawing over the picture, Marks in shots
 ```
 
-The host, the players and the navigators see each other's pointers over the picture: an
-arrow in the color of its owner, with the name beside it. Your own is the usual one.
+Navigators point and draw over the picture for everyone in the session. Players do not:
+their mouse and hands are the game's. A navigator's pointer is an arrow in its color, with
+its name beside it; at rest for a few seconds, it goes out. Your own is the usual one.
 
-To show something, draw on the picture with the left button held down, or click a place
-to put a ring round it. The others see the line as it is drawn. A drawing stays while you
-go on drawing, and fades out a little after your last line, all of it at once, so there
-is time to write a word or draw a way through a maze. On a machine with a Kempston mouse,
-a click still takes the mouse into the machine for the player whose **Mouse** is on; a
-line drawn does not.
+To show something, draw on the picture with the left button held down, or click a place:
+a ring spreads out from it and fades. The others see the line as it is drawn. A drawing
+stays while you go on drawing, and fades out a little after your last line, all of it at
+once, so there is time to write a word or draw a way through a maze.
 
 Screenshots and videos have no pointers and marks in them, unless **Marks in shots** is
 on, on the [Network page](options-network.md).

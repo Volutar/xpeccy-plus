@@ -12,8 +12,8 @@ takes, what the **Host** window starts with, and the servers both windows list.
 
 1. **Your name** - the name the other players see. Left empty, it is **Player**. The
    **Host** and **Join** windows have it too; a change there is kept here.
-2. **Marks in shots** - the other players' pointers and marks, and your own pointer,
-   go into screenshots and videos too (see
+2. **Marks in shots** - the navigators' pointers and marks, your own among them, go
+   into screenshots and videos too (see
    [Pointing and drawing](netplay.md#pointing-and-drawing)). Off, only the window shows
    them.
 3. **Test delay** - for testing a game over a slow link: your packets are held back by
