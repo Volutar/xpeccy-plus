@@ -222,6 +222,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		std::vector<uint8_t> state;		// the message opened
 		npSyncState st;
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
+		if (ok) {		// on the machine its frames ran on, before it may be switched
+			emu_lock();
+			np_sync_state_settle(conf.zx);
+			emu_unlock();
+		}
 		// the host switched machines: so does this side, if it has that one alike
 		if (ok && ((st.id != conf.macId) || (st.sig != xm_signature())) && !netTakeMachine(st.id, st.sig)) {
 			np_sync_end(conf.zx);
@@ -671,7 +676,7 @@ void MainWin::netTestEvents(int ms, unsigned seed) {
 				emu_unlock();
 			} else if (kind <= 5) {
 				what = "clock";
-				xspeed_set(xspeed_get() ? XSPD_NORMAL : XSPD_NORMAL + 1);
+				np_change(-1, []() {xspeed_set(xspeed_get() ? XSPD_NORMAL : XSPD_NORMAL + 1);});
 			} else if (kind <= 7) {
 				what = "pause";
 				pause(true, PR_PAUSE);
@@ -679,7 +684,9 @@ void MainWin::netTestEvents(int ms, unsigned seed) {
 			} else if (kind <= 9) {
 				what = "debugger";
 				pause(true, PR_DEBUG);
+				emu_lock();
 				conf.zx->flgDBG = 1;
+				emu_unlock();
 				QTimer::singleShot(150 + (int)((r >> 3) % 400), this, [this]() {dbgReturn();});
 			} else {
 				what = "tape";

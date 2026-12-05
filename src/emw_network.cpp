@@ -100,6 +100,7 @@ void MainWin::socketRead() {
 		}
 		if (np_sync_on()) {		// the write, then its event, with no frame end between
 			emu_lock();
+			np_settle_host();
 			poked.on = true;
 		}
 	}

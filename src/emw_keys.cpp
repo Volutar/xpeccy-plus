@@ -397,7 +397,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 					if ((pos < 0) || (pos > xspeed_max())) {
 						setMessage(" limit reached ");
 					} else {
-						xspeed_set(pos);
+						np_change(-1, [pos]() {xspeed_set(pos);});
 						setMessage(QString(" %0 ").arg(xspeed_name(pos, true)));
 					}
 				}

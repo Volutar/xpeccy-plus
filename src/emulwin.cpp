@@ -1503,7 +1503,10 @@ void MainWin::tapStateChanged(int wut, int val) {
 	Computer* comp = conf.zx;
 	// the change and its event with no frame end between; opening a file says it itself
 	const bool opening = (wut == TW_STATE) && (val == TWS_OPEN);
-	if (!opening) emu_lock();
+	if (!opening) {
+		emu_lock();
+		np_settle_host();
+	}
 	switch(wut) {
 		case TW_STATE:
 			switch(val) {
@@ -2771,6 +2774,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		bool medium = file_is_medium(comp, fpath, id);
 		// the pause does not wait for the cycle, and a snapshot resets the machine
 		emu_lock();
+		np_settle_host();
 		if (medium)
 			x_media_replaced();		// a run resets the machine below, and that replaces it
 		else if (!screen)		// a poke (the Debugger's): the machine as it is
@@ -4460,10 +4464,7 @@ void MainWin::initMachineMenus() {
 	drvMenu = media->addMenu(QIcon(":/images/fdd.png"), "Floppy Drives");
 	QAction* fdcFastAct = media->addAction("Fast Disk Access", this, [this](bool on) {
 		if (np_sync_refuse()) return;		// the menu shows it again as it is when it opens
-		emu_lock();
-		setFlagBit(on, &fdcFlag, FDC_FAST);
-		np_event(NPV_MEDIA);
-		emu_unlock();
+		np_change(NPV_MEDIA, [on]() {setFlagBit(on, &fdcFlag, FDC_FAST);});
 		saveConfig();
 	});
 	fdcFastAct->setCheckable(true);
@@ -4848,7 +4849,9 @@ void MainWin::doDebug() {
 	viewEnd();
 	conf.emu.fast = 0;
 	pause(true, PR_DEBUG);
+	emu_lock();		// between two cycles: never in a frame a netplay session still runs
 	conf.zx->flgDBG = 1;
+	emu_unlock();
 	emit s_debug();
 }
 
@@ -5510,6 +5513,7 @@ void MainWin::openSession(const QString& machine, const QStringList& media) {
 		int d = (drv < 0) ? 0 : drv;
 		QByteArray loc = path.toLocal8Bit();
 		emu_lock();
+		np_settle_host();
 		x_media_replaced();
 		int err = load_file(comp, loc.data(), FG_ALL, d);
 		emu_unlock();
@@ -5590,6 +5594,7 @@ void MainWin::resetTo(int res) {
 void MainWin::resetMachine(int res) {
 	if (np_sync_refuse()) return;
 	emu_lock();		// reset re-inits the hardware
+	np_settle_host();
 	x_user_reset(conf.zx, res);
 	emu_unlock();
 }
@@ -5604,6 +5609,7 @@ void MainWin::setTurbo(int idx) {
 		setMessage(" not in RZX ");
 	} else {
 		emu_lock();		// the new clock re-inits the hardware
+		np_settle_host();
 		xm_turbo_step(comp, idx);
 		emu_unlock();
 		setMessage(QString(" %0 MHz (x%1) ").arg(xspeed_clock(), 0, 'g', 6)

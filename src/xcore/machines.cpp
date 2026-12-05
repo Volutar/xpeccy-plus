@@ -368,10 +368,11 @@ int xm_turbo_index(Computer* comp) {
 
 // put the board on one of them; a reset brings hwMul back from turboStep
 void xm_turbo_step(Computer* comp, int idx) {
-	np_change(NPV_SPEED, [comp, idx]() {
-		comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
-		compSetHwTurbo(comp, comp->turboStep);
-	});
+	emu_lock();		// the change and its event with no frame end between
+	comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
+	compSetHwTurbo(comp, comp->turboStep);
+	np_event(NPV_SPEED);
+	emu_unlock();
 }
 
 // a board that takes it, picked or on the board

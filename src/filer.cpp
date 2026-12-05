@@ -10,6 +10,7 @@
 #include "xcore/saves.h"
 #include "xcore/siblings.h"
 #include "xcore/sysnext.h"
+#include "xcore/npsync.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/xstate.h"
@@ -2300,6 +2301,7 @@ bool media_mount_put(xMount* m) {
 
 int media_mount_end(xMount* m) {
 	emu_lock();
+	np_settle_host();
 	bool put = media_mount_put(m);
 	if (put) x_media_replaced();
 	emu_unlock();

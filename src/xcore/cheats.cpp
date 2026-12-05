@@ -33,7 +33,11 @@ static std::atomic<int> ch_serial(0);
 
 class chLock {
 	public:
-		chLock() {emu_lock();}
+		// user: a change of the user's, which a netplay host settles its frames for first
+		chLock(bool user = false) {
+			emu_lock();
+			if (user) np_settle_host();
+		}
 		~chLock() {emu_unlock();}
 };
 
@@ -160,7 +164,7 @@ int cheats_open(const QString& path, bool picked) {
 	xPokFile pf;
 	int err = pok_parse(buf.constData(), buf.size(), &pf);
 	if (err != POK_OK) return err;
-	chLock lock;
+	chLock lock(true);
 	ch_drop_file(ch_comp);
 	ch_file = pf;
 	ch_state.assign(pf.cnt, chState{0, -1, 0});
@@ -297,7 +301,7 @@ bool cheats_cli() {
 }
 
 void cheats_clear() {
-	chLock lock;
+	chLock lock(true);
 	ch_drop_file(ch_comp);
 	if (ch_hand_st.on && ch_undo(ch_comp, &ch_hand, 0))
 		ch_touched();
@@ -307,7 +311,7 @@ void cheats_clear() {
 }
 
 int cheats_set(Computer* comp, int idx, bool on, bool force, QString* miss) {
-	chLock lock;
+	chLock lock(true);
 	chState* st;
 	xTrainer* tr = ch_trainer(idx, &st);
 	if (!tr || (tr->why && on) || (st->on == on)) return POK_FITS;
@@ -347,7 +351,7 @@ void cheats_set_value(int idx, int val) {
 }
 
 int cheats_hand_poke(Computer* comp, int adr, int val) {
-	chLock lock;
+	chLock lock(true);
 	if (comp->rzx.play) return CHT_RZX;
 	if (np_sync_guest()) return CHT_GUEST;
 	if (!ch_hand_st.on && ch_hand.cnt) {
@@ -365,7 +369,7 @@ int cheats_hand_poke(Computer* comp, int adr, int val) {
 }
 
 void cheats_hand_clear(Computer* comp) {
-	chLock lock;
+	chLock lock(true);
 	if (ch_hand_st.on && ch_undo(comp, &ch_hand, 0))
 		ch_touched();
 	pok_trainer_free(&ch_hand);

@@ -938,6 +938,7 @@ void keyWindow::checkReset() {
 	}
 	if (!count || !conf.zx || np_sync_refuse()) return;
 	emu_lock();
+	np_settle_host();
 	x_user_reset(conf.zx, RES_DEFAULT);
 	emu_unlock();
 	for (int n = 0; (n < keys.size()) && (n < latched.size()); n++) {

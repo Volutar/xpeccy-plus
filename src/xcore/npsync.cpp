@@ -732,10 +732,19 @@ static void npe_end() {
 static int npl_hosting();
 static void npl_changed();
 
+static void npl_settle_host(Computer* comp);
+
+void np_settle_host() {
+	emu_lock();
+	if (conf.zx) npl_settle_host(conf.zx);
+	emu_unlock();
+}
+
 void np_change(int kind, const std::function<void()>& fn) {
 	emu_lock();
+	np_settle_host();
 	fn();
-	np_event(kind);
+	if (kind >= 0) np_event(kind);
 	emu_unlock();
 }
 
@@ -1593,6 +1602,33 @@ static void npl_as_is(int wait) {
 	npE.writeAt = INT_MAX;
 }
 
+// Between two frame ends: the frames that ran on a guess run again now where the records
+// known say (made up first to the frame end the machine stands at, where makeUp), the writes
+// they wanted made; the frame under way starts again from its frame end if the machine went back
+static void npl_final_now(Computer* comp, bool makeUp) {
+	if (npE.frame <= 0) return;
+	const int wait = (npE.liveSpec && (x_media_wanted != npE.wantedAt)) ? npE.frame : -1;
+	const long long rb = npE.rollbacks;
+	if (makeUp && (npe_min_known() < npE.frame)) npl_barrier(npE.frame);
+	npe_settle(comp, wait, npE.frame);
+	if (npE.rollbacks != rb) {
+		npe_apply(comp, npE.frame);
+		npE.wantedAt = x_media_wanted;
+		comp->sndSeed = 1;
+		x_input_bump();
+	}
+	npE.liveSpec = !npe_final(npE.frame);
+	x_media_spec = npE.liveSpec;
+}
+
+// the host's machine as it is now is the session's: the next frame end sends it. Records
+// made up here are a guest's no more than at any barrier: they too go with a STATE
+static void npl_settle_host(Computer* comp) {
+	if (!npl_hosting() || (npL.state == NPS_OFF) || npL.holding) return;
+	if (npe_min_known() < npE.frame) npl_changed();
+	npl_final_now(comp, true);
+}
+
 static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
@@ -1720,7 +1756,7 @@ void np_sync_idle() {
 	npl_keep_alive();
 }
 
-bool np_sync_wait(Computer*) {
+bool np_sync_wait(Computer* comp) {
 	if (npL.state == NPS_OFF) return false;
 	npl_take_inbox();
 	if (npL.holding) {		// a host holding runs its machine alone
@@ -1738,6 +1774,8 @@ bool np_sync_wait(Computer*) {
 		return true;
 	}
 	if (npL.held) {		// a guest held by the host: no frame until its STATE
+		// ...but a write on a guess whose records are in now is made
+		if ((npE.writeAt != INT_MAX) && (npe_min_known() >= npE.writeAt)) npl_final_now(comp, false);
 		conf.snd.need = 0;
 		npl_keep_alive();
 		npl_silent(npL.stallSince);
@@ -1960,7 +1998,20 @@ bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* 
 // A guest, before a STATE's machine goes in: the session's settings in place of its own
 // (kept for the session's end). The clock first: a change after the load would drop the
 // debt the snapshot carries
+void np_sync_state_settle(Computer* comp) {
+	if (npL.host || (npL.state == NPS_OFF)) return;
+	npl_final_now(comp, false);
+}
+
 bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
+	if (npL.state != NPS_OFF) {
+		// what is still on a guess goes with the machine the STATE replaces (its writes made
+		// in np_sync_state_settle where the records allowed): nothing of it runs again
+		npE.wrong = INT_MAX;
+		npE.writeAt = INT_MAX;
+		npE.liveSpec = 0;
+		x_media_spec = 0;
+	}
 	if ((npL.state == NPS_OFF) && !npL.kept) {
 		npL.keptTape = npl_tape_get();
 		npL.keptFrq = comp->frqMul;
@@ -2118,15 +2169,12 @@ void np_sync_phase(Computer* comp) {
 			// that frame end final (what was still not heard made up), any frame on a guess
 			// run again on it, a write it wanted made: nothing before the hold runs again
 			// after it, and what runs in it writes
-			const int wait = (npE.liveSpec && (x_media_wanted != npE.wantedAt)) ? npE.frame : -1;
-			const long long rb = npE.rollbacks;
-			if (npe_min_known() < npE.frame) npl_barrier(npE.frame);
-			if (npL.stateWant) npl_as_is(wait);	// a change of the host's not sent yet stands
-			else npe_settle(comp, wait, npE.frame);
-			if (npE.rollbacks != rb) {
-				npe_apply(comp, npE.frame);
-				comp->sndSeed = 1;
-				x_input_bump();
+			if (npL.stateWant) {		// a change of the host's not sent yet stands
+				const int wait = (npE.liveSpec && (x_media_wanted != npE.wantedAt)) ? npE.frame : -1;
+				if (npe_min_known() < npE.frame) npl_barrier(npE.frame);
+				npl_as_is(wait);
+			} else {
+				npl_final_now(comp, true);
 			}
 			npE.liveSpec = 0;
 			x_media_spec = 0;
@@ -2224,6 +2272,15 @@ void np_sync_end(Computer* comp) {
 		npL.kept = 0;
 	}
 	if (npL.state != NPS_OFF) {
+		// the machine goes on alone: the frames on a guess run again first, the records not
+		// heard taken as nothing new, and the writes they wanted made
+		if (!npE.wait) {
+			static const unsigned char none = 0;
+			for (int s = 0; s < npE.nslots; s++)
+				while (npE.knownTo[s] < npE.frame)
+					npe_known(s, npE.knownTo[s] + 1, &none, 0);
+			npl_final_now(comp, false);
+		}
 		np_mach_clear(comp, &npM);
 		npe_end();
 		npl_reset();

@@ -56,9 +56,17 @@ void np_frame_end(Computer*);
 // The autostart reads the machine and presses Play: the bench waits on it frame by frame.
 enum {NPV_STATE = 1, NPV_MEDIA, NPV_SPEED, NPV_POKE};
 void np_event(int kind);
-// the host's change to the machine from the window, and its event, with no frame end between:
-// fn under the emulation's lock, the event after it
+// The host, before a change of its own to the machine from outside the records (a click, a
+// key, a file): the frames that ran on a guess run again now on the records (made up where
+// not heard), the writes they wanted made, so no rollback after undoes the change. Takes the
+// emulation's lock; the change goes under the same lock after it
+void np_settle_host();
+// ...the change from the window, and its event, with no frame end between: the frames settled,
+// fn under the emulation's lock, the event after it (kind -1: fn raises its own)
 void np_change(int kind, const std::function<void()>& fn);
+// A guest, a STATE in hand, before the host's machine comes in: the frames on a guess run again
+// on the records known, the writes they wanted made; the rest the STATE replaces
+void np_sync_state_settle(Computer* comp);
 
 // What a session turns off or keeps to itself (the guards), and where:
 // - slow motion and fast forward: refused (xspeed_toggle), every side runs at one pace;

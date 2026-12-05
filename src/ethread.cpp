@@ -1195,10 +1195,11 @@ void xThread::run() {
 #endif
 		emu_lock();
 		comp = conf.zx;
+		bool npHeld = false;		// a netplay session holds the frames
 		if (comp) {
 			rzx_begin(comp);
 			np_sync_phase(comp);
-			if (!conf.emu.pause && !np_sync_wait(comp)) {
+			if (!conf.emu.pause && !(npHeld = np_sync_wait(comp))) {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());
@@ -1212,6 +1213,7 @@ void xThread::run() {
 		// paused, fast mode is still set by whoever holds it: the next frame
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
+		if (npHeld && !idle && !finish) QThread::msleep(1);	// fast mode, held: no spin on the lock
 #if USEMUTEX
 		if (idle && !finish) {
 			emutex.lock();
