@@ -4573,6 +4573,8 @@ void SetupWin::buildNetwork() {
 	lwNetLobby->setToolTip(tr("Host and Join list these; the first ones are built in"));
 	QToolButton* lobbyAdd = new QToolButton;
 	QToolButton* lobbyDel = new QToolButton;
+	lobbyAdd->setObjectName("optNetLobbyAdd");		// the manual frames the list with its buttons
+	lobbyDel->setObjectName("optNetLobbyDel");
 	lobbyAdd->setIcon(QIcon(":/images/add.png"));
 	lobbyDel->setIcon(QIcon(":/images/cancel.png"));
 	lobbyAdd->setToolTip(tr("Add a server"));

@@ -1046,9 +1046,9 @@ void xOptSheet::check(QCheckBox* cb, const QString& name, const QString& desc, b
 	cb->setText(QString());
 	cb->setToolTip(QString());
 	QLabel* nam = new QLabel(name);
-	if (!cb->objectName().isEmpty()) nam->setObjectName(cb->objectName() + "Name");	// for the manual's frames
 	if (global) nam->setToolTip(QObject::tr("Applies to all machines"));
 	QLabel* dsc = text(desc);
+	if (!cb->objectName().isEmpty()) dsc->setObjectName(cb->objectName() + "Desc");	// the manual frames the row
 	label_for(nam, cb);
 	label_for(dsc, cb);
 	nam->setContentsMargins(0, 0, SHEET_GAP, 0);
