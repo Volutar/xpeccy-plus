@@ -5,9 +5,9 @@
 
 **Tools > Netplay** lets players on different computers play on one machine together over
 the internet. One player hosts a session. The others find it in a list on a netplay server
-and ask to join, and the host lets each of them in. Up to four play, the host among them,
-and others can join as observers. Netplay is only in the development builds (nightly), not
-in releases.
+and ask to join, and the host lets each of them in. Up to four play, the host among them.
+Others can join as navigators, who point and draw over the picture, or as observers.
+Netplay is only in the development builds (nightly), not in releases.
 
 ## Hosting a session
 
@@ -65,8 +65,8 @@ in stay. **Leave** ends the session for everyone.
 2. The sessions that take guests now: their names, hosts, machines and players.
    **Password** says **Yes** if the session has one.
 3. **Your name** - as in the **Host** window.
-4. **Join as** - **Player**, to play, or **Observer**, to watch the game without a part
-   in it (see [Players and observers](#players-and-observers)).
+4. **Join as** - **Player**, to play; **Navigator**, to point and draw over the picture
+   without a part in the game; **Observer**, to watch (see [Roles](#roles)).
 5. The session's **Password**, when it needs one.
 6. **Join** asks the host. Double-clicking a session does the same.
 
@@ -117,20 +117,25 @@ again.
 Only the host pauses the game, unless the host turned on **Guests may pause**. Without
 it, a guest's **Pause** says **Pause is the host's**.
 
-## Players and observers
+## Roles
 
-```{index} Netplay; Players, Netplay; joysticks of the players, Netplay; observers, Netplay; roles
+```{index} Netplay; Players, Netplay; joysticks of the players, Netplay; observers, Netplay; navigators, Netplay; roles, Netplay; colors
 ```
 
 **Tools > Netplay > Players...** lists everyone in the session, your own row in bold.
-**Role** is what each one does:
+**Color** is the color of each one's pointer and marks (see
+[Pointing and drawing](#pointing-and-drawing)). Each one gets a color of its own on
+joining; the host clicks it to pick another. **Role** is what each one does:
 
-- **Play** - a player, with a slot of its own in the machine. Up to four play.
-- **Point** - no part in the game, but its pointer is shown to the others.
-- **Observe** - no part in the game. An observer's machine runs only the frames whose
-  presses are all in, so its picture never jumps back, and it comes a little later.
+- **Player** - with a slot of its own in the machine. Up to four play.
+- **Navigator** - no part in the game, but points and draws over the picture for the
+  others: as a second pair of eyes, say, that knows the way through the game.
+- **Observer** - only watches. Its pointer is not shown.
 
-A guest joins as a player or as an observer, as it chose in the **Join** window. The host
+A navigator's or an observer's machine runs only the frames whose presses are all in, so
+its picture never jumps back, and it comes a little later.
+
+A guest joins in the role it chose in the **Join** window. The host
 changes anyone's role with one click; **Netplay: Everyone Observes**, a hotkey with no key
 of its own at first (see [Hotkeys](hotkeys.md)), makes every guest an observer at once. A
 player becoming an observer, or the other way round, gets the machine again, as at the
@@ -146,6 +151,24 @@ host's. On a machine with a Kempston mouse, a click takes the mouse into the mac
 for the player whose **Mouse** is on; for the others the mouse stays the window's.
 Two players on one Kempston add up: in a game for two, one player takes the Kempston and the
 other the keys or a Sinclair joystick, set up as usual on that player's own computer.
+
+## Pointing and drawing
+
+```{index} Netplay; pointers, Netplay; marks, Netplay; drawing over the picture, Marks in shots
+```
+
+The host, the players and the navigators see each other's pointers over the picture: an
+arrow in the color of its owner, with the name beside it. Your own is the usual one.
+
+To show something, draw on the picture with the left button held down, or click a place
+to put a ring round it. The others see the line as it is drawn. A drawing stays while you
+go on drawing, and fades out a little after your last line, all of it at once, so there
+is time to write a word or draw a way through a maze. On a machine with a Kempston mouse,
+a click still takes the mouse into the machine for the player whose **Mouse** is on; a
+line drawn does not.
+
+Screenshots and videos have no pointers and marks in them, unless **Marks in shots** is
+on, on the [Network page](options-network.md).
 
 ## When a player leaves
 

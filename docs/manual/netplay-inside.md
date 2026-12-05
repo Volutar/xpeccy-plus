@@ -63,12 +63,15 @@ file, resets it, changes the clock, sets a poke. While the host pauses, has the 
 open or loads a tape at full speed, the session holds: the host's machine runs alone, and
 the guests wait for it to come over when that is done.
 
-## More players and observers
+## More players, navigators and observers
 
 Guests talk only to the host. The host passes each guest's records on to the others, so a
-session of four still has one link per guest. An observer has no records of its own: its
-machine runs only final frames and never needs to go back, so its picture is always right
-and a little later than the players'.
+session of four still has one link per guest. Navigators and observers have no records of
+their own: their machines run only final frames and never need to go back, so their
+picture is always right and a little later than the players'.
+
+Pointers and marks go the same way, through the host, but apart from the records: they
+are drawn over the picture and never reach the machine.
 
 ## The link
 

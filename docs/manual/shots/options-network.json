@@ -38,22 +38,26 @@
     },
     {
       "n": 2,
-      "widget": "optNetDelay"
+      "widget": "optNetMarksShot"
     },
     {
       "n": 3,
-      "widget": "optNetSession"
+      "widget": "optNetDelay"
     },
     {
       "n": 4,
-      "widget": "optNetRelay"
+      "widget": "optNetSession"
     },
     {
       "n": 5,
-      "widget": "optNetGuestPause"
+      "widget": "optNetRelay"
     },
     {
       "n": 6,
+      "widget": "optNetGuestPause"
+    },
+    {
+      "n": 7,
       "widgets": [
         "optNetLobby",
         "optNetLobbyAdd",
@@ -61,7 +65,7 @@
       ]
     },
     {
-      "n": 7,
+      "n": 8,
       "widget": "optNetOwnServer"
     }
   ]
