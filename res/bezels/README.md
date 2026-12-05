@@ -90,8 +90,9 @@ centred. Its `type`:
 - `"grille"` - a lattice over a dark opening `x`, `y`, `w`, `h`: bars `bar` wide, `pitch`
   apart, across and then down over them; `color` is the opening's.
 - `"holes"` - a perforated sheet `x`, `y`, `w`, `h`: round holes `bar` wide, `pitch` apart,
-  in rows; `color` is the holes', `color2` the sheet's (where the holes are too small to
-  draw, the two mixed).
+  in rows (`stagger: true` - every other row half a pitch along, the holes in triangles);
+  `color` is the holes', `color2` the sheet's (where the holes are too small to draw, the
+  two mixed).
 - `"path"` - SVG path data `d` (M L H V C S Q T A Z, absolute and relative), its box
   `view` (`[x, y, w, h]`) fitted into `x`, `y`, `w`, `h`; without a `view` its numbers are
   units from `x`, `y`. Sharp at any size: a maker's mark.

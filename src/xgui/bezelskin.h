@@ -44,6 +44,7 @@ struct xBezelShape {
 	bool serif = false;		// ...in the serif font, not the keyboards' sans
 	double pitch = 1;		// Grille: bars `bar` wide, that far apart, across and over them down: square holes
 	double bar = 0.4;		// ...Holes: round holes that wide, `pitch` apart, in rows
+	bool stagger = false;		// ...every other row half a pitch along: the holes in triangles
 	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right; below 0: pressed in
 	double stroke = 0;		// an outline that wide instead of a fill
 	bool tube = false;		// ...a round bar along the outline: its colors from the rim in to the lit crest

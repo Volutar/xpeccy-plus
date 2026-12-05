@@ -188,6 +188,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			: (type == "image") ? xBezelShape::Image : xBezelShape::Rect;
 		s.pitch = held(num(so, "pitch", s.pitch), 0.1, 100);
 		s.bar = held(num(so, "bar", s.bar), 0.02, 100);
+		s.stagger = so.value("stagger").toBool();
 		const QString from = so.value("from").toString();
 		s.from = (from == "top-right") ? xBezelShape::TopRight : (from == "bottom-left") ? xBezelShape::BottomLeft
 			: (from == "bottom-right") ? xBezelShape::BottomRight : (from == "top") ? xBezelShape::Top
@@ -629,12 +630,14 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			const QRectF rc = place(org);
 			const double pitch = s.pitch * u;
 			const double dia = std::min(s.bar * u, pitch);
+			// staggered rows sit closer: each hole as far from its six neighbours
+			const double row = s.stagger ? pitch * 0.866 : pitch;
 			const QColor sheet = s.color2.isValid() ? s.color2 : skin.face2().isValid() ? skin.face2() : skin.face1();
-			const int nx = std::max(1, int((rc.width() - dia) / pitch) + 1);
-			const int ny = std::max(1, int((rc.height() - dia) / pitch) + 1);
+			const int nx = std::max(1, int((rc.width() - dia - (s.stagger ? pitch / 2 : 0)) / pitch) + 1);
+			const int ny = std::max(1, int((rc.height() - dia) / row) + 1);
 			// (more holes than that are a long time to draw: the sheet as a whole then)
 			if ((pitch < 3.0) || (double(nx) * ny > 40000)) {
-				const double share = 0.785 * (dia * dia) / (pitch * pitch);
+				const double share = 0.785 * (dia * dia) / (pitch * row);
 				QColor mix;
 				mix.setRgbF(sheet.redF() + (s.color.redF() - sheet.redF()) * share, sheet.greenF() + (s.color.greenF() - sheet.greenF()) * share,
 					sheet.blueF() + (s.color.blueF() - sheet.blueF()) * share);
@@ -642,12 +645,13 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 				p.drawRect(rc);
 				continue;
 			}
-			const double x0 = rc.center().x() - ((nx - 1) * pitch) / 2;
-			const double y0 = rc.center().y() - ((ny - 1) * pitch) / 2;
+			const double x0 = rc.center().x() - ((nx - 1) * pitch + (s.stagger ? pitch / 2 : 0)) / 2;
+			const double y0 = rc.center().y() - ((ny - 1) * row) / 2;
 			const double wall = std::max(0.12 * dia, 0.6);
 			for (int j = 0; j < ny; j++) {
+				const double shift = (s.stagger && (j & 1)) ? pitch / 2 : 0;
 				for (int i = 0; i < nx; i++) {
-					const QRectF h(x0 + i * pitch - dia / 2, y0 + j * pitch - dia / 2, dia, dia);
+					const QRectF h(x0 + shift + i * pitch - dia / 2, y0 + j * row - dia / 2, dia, dia);
 					p.setBrush(QColor(255, 255, 255, 60));
 					p.drawEllipse(h);
 					p.setBrush(s.color);
