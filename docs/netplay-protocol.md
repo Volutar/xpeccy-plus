@@ -83,7 +83,8 @@ waiting for that host), 503 `full` (the server holds as many sessions as it may)
 Counted per client address (the server's `IP_HEADER`, `CF-Connecting-IP` on Cloudflare):
 20 sessions an hour, 60 join requests an hour, 30 list reads a minute, 50 relay credentials a
 day; and in all: 500 sessions, 2,000 relay credentials a day. Each is a server variable of the
-same name (`tools/netplay-server/worker.js`, `DEFAULTS`).
+same name (`tools/netplay-server/worker.js`, `DEFAULTS`). A session's `players` and
+`maxPlayers` are 1 to 9: the host and the 8 links it holds.
 
 ## Security
 
@@ -119,14 +120,22 @@ wrong password shows on the link.
 
 ## Sync
 
-Once linked, the two sides run one machine together on channel 1 of the link
+Once linked, the sides run one machine together on channel 1 of the link
 (`src/xcore/npwire.h`, `src/xcore/npsync.cpp`). Every message starts with its type; numbers are
 little-endian, strings and byte strings are `[length varint][bytes]`.
 
-The host decides what the machine is; every side runs it. Each frame end, each side latches what
-its player pressed as a record for its slot; the machine applies every slot's records at that
-frame end. A record not heard yet is guessed (nothing new pressed); when it comes in otherwise,
-the side goes back to that frame end and runs the frames again (at most 8 frames on a guess).
+The host decides what the machine is; every side runs it. A session has up to 4 slots, the
+host's 0 and the guests' 1 to 3, and up to 9 sides: the host and 8 links. Each frame end, each
+side that plays latches what its player pressed as a record for its slot; the machine applies
+every slot's records at that frame end. A record not heard yet is guessed (nothing new
+pressed); when it comes in otherwise, the side goes back to that frame end and runs the frames
+again (at most 8 frames on a guess).
+
+Guests hear only the host: it passes each slot's records on to every other guest, empty ones
+too, so no guest makes up another's. A side with no slot (a navigator or an observer) runs only
+frame ends whose records are all in and never goes back; it sends acks and its checksum, and
+nobody waits for it. The host keeps slot 0 whatever its own role: navigating or observing, its
+records go on, empty but for what its autostart types.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -139,10 +148,12 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   (its delay) that they reach each peer no later than the peer affords. A guest's checksum is of
   its last final frame end of the 50th (0: none yet); the host compares it with its own of that
   frame end, and another sends the machine to everyone again (a STATE).
-- `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8]`.
+- `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8][flags]`; flags: 1 it
+  joins to observe, 2 to navigate (neither takes a slot), none to play.
 - `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another
   build, 2 another machine or settings (a guest that has that machine switches to it and says
-  hello again), 3 other ROMs, 4 no room, 5 a broken hello.
+  hello again; one that has not borrows the host's for the session), 3 other ROMs, 4 no slot
+  free, 5 a broken hello.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
@@ -153,7 +164,9 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   known from it on: nothing earlier is run again. The host's own change to the machine (a
   reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at a frame
   end none of them can have made final yet: two past the last record of the host's they may
-  have. A guest on another machine switches to the host's if it has it alike.
+  have. A guest on another machine switches to the host's if it has it alike. The host gives
+  a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
+  the old slot past that frame end are dropped.
 - `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
   only) and its slot may play.
 - `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
@@ -165,6 +178,16 @@ the side goes back to that frame end and runs the frames again (at most 8 frames
   says (the roster carries it: 0 the host's alone, 1 everyone's, 2 a request): the host pauses
   or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the
   pause may go on.
+- `ROSTER` (9), host: `[rows][this guest's row][Guests' Pause]{[id][slot, 255 none][role]
+  [colour][name]}` - who is in the session, the host's row first: id 0 the host, a guest's its
+  link id on the host; role 0 a player, 1 a navigator, 2 an observer; colour a pick of 8 for its
+  pointer and marks. Sent to every guest when anything in it changes.
+- `POINT` (10): `[owner][flags][count]{[x 2][y 2]}` - a navigator's pointer and pen, in quarter
+  dots of the whole frame (every side's border agrees), about 30 a second. Flags: 1 over the
+  picture, 2 the button down (the points are a stroke's), 4 a new stroke from the first point.
+  A guest sends owner 255 to the host, which puts the guest's id in and passes it on to every
+  other guest; anyone else's is dropped. A pointer with no flags is gone: its stroke in hand
+  ends.
 - `PAUSED` (11), host: `[answer][seconds]` - to a guest's `PAUSE`: 1 the request is shown, 2
   asked again too soon (the seconds to wait), 3 turned down, 4 given (this guest may go on), 5
   the pause is the host's.
