@@ -153,7 +153,7 @@ its picture never jumps back; it keeps three frames in hand, so it goes as smoot
 host's, 60 ms later.
 
 **Ping** is the way there and back to each one: the host sees every guest's, a guest the
-host's. When some of the last 20 pings went missing, it also says what share was lost.
+host's. **Loss** is the share of the last 20 pings that went missing.
 
 A guest joins in the role it chose in the **Join** window. The host
 changes anyone's role with one click; **Netplay: Everyone Observes**, a hotkey with no key
