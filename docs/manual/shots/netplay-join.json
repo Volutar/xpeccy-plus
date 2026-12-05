@@ -1,19 +1,68 @@
 {
-  "config": {"GENERAL": {"netplay.server": "http://127.0.0.1:18791", "netplay.name": "Bob"}},
-  "service": ["netplay_lobby.py", "18791"],
+  "config": {
+    "GENERAL": {
+      "netplay.server": "http://127.0.0.1:18791",
+      "netplay.name": "Bob"
+    }
+  },
+  "service": [
+    "netplay_lobby.py",
+    "18791"
+  ],
   "steps": [
-    ["wait", 2500],
-    ["run", "menu-action Tools/Netplay/Join..."],
-    ["wait", 1500],
-    ["run", "click-widget npJoinList 60 50"],
-    ["wait", 300],
-    ["run", "set-value npJoinPass swordfish"],
-    ["wait", 300]
+    [
+      "wait",
+      2500
+    ],
+    [
+      "run",
+      "menu-action Tools/Netplay/Join..."
+    ],
+    [
+      "wait",
+      1500
+    ],
+    [
+      "run",
+      "click-widget npJoinList 60 50"
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "set-value npJoinPass swordfish"
+    ],
+    [
+      "wait",
+      300
+    ]
   ],
   "frames": [
-    {"n": 1, "widget": "npJoinServer"},
-    {"n": 2, "widget": "npJoinList"},
-    {"n": 3, "widget": "npJoinPass"},
-    {"n": 4, "widget": "npJoinBtn"}
+    {
+      "n": 1,
+      "widget": "npJoinServer"
+    },
+    {
+      "n": 2,
+      "widget": "npJoinList"
+    },
+    {
+      "n": 3,
+      "widget": "npJoinName"
+    },
+    {
+      "n": 4,
+      "widget": "npJoinRole"
+    },
+    {
+      "n": 5,
+      "widget": "npJoinPass"
+    },
+    {
+      "n": 6,
+      "widget": "npJoinBtn"
+    }
   ]
 }

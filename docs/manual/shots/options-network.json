@@ -2,8 +2,8 @@
   "config": {
     "GENERAL": {
       "netplay.name": "Alice",
-      "netplay.lobby": "https://lobby.example.org",
-      "netplay.turn": "turn.example.org%3A3478 alice swordfish"
+      "netplay.session": "Manic Miner night",
+      "netplay.lobby": "https://lobby.example.org"
     }
   },
   "steps": [
@@ -37,14 +37,18 @@
     },
     {
       "n": 2,
-      "widget": "optNetLobby"
+      "widget": "optNetSession"
     },
     {
       "n": 3,
-      "widget": "optNetTurn"
+      "widget": "optNetLobby"
     },
     {
       "n": 4,
+      "widget": "optNetOwnServer"
+    },
+    {
+      "n": 5,
       "widget": "optNetDelay"
     }
   ]

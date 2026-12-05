@@ -312,6 +312,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Dot Address | Alt+Left Click | Alt+Left Click |
 | Options | Alt+, | F1 |
 | Hotkey List | - | - |
+| Netplay: Everyone Observes | - | - |
 
 ### Debugger keys
 

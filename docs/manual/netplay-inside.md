@@ -63,10 +63,10 @@ file, resets it, changes the clock, sets a poke. While the host pauses, has the 
 open or loads a tape at full speed, the session holds: the host's machine runs alone, and
 the guests wait for it to come over when that is done.
 
-## More players and watchers
+## More players and observers
 
 Guests talk only to the host. The host passes each guest's records on to the others, so a
-session of four still has one link per guest. A watcher has no records of its own: its
+session of four still has one link per guest. An observer has no records of its own: its
 machine runs only final frames and never needs to go back, so its picture is always right
 and a little later than the players'.
 
@@ -74,8 +74,7 @@ and a little later than the players'.
 
 The server only introduces the computers: it lists the sessions and passes each side's
 addresses to the other. The two then look for a direct path through both routers. When
-there is none, the link goes through a relay: the server's, or a TURN server of the user's
-own from the [Network page](options-network.md).
+there is none, the link goes through the server's relay.
 
 Every packet is sealed. The two sides agree on keys by themselves, and with a password the
 keys depend on it, so no one without the password can read or change what they send. The

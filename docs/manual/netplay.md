@@ -5,8 +5,9 @@
 
 **Tools > Netplay** lets players on different computers play on one machine together over
 the internet. One player hosts a session. The others find it in a list on a netplay server
-and ask to join, and the host lets each of them in. In this version two can play: the host
-and one guest. Netplay is only in the development builds (nightly), not in releases.
+and ask to join, and the host lets each of them in. Up to four play, the host among them,
+and others can join as observers. Netplay is only in the development builds (nightly), not
+in releases.
 
 ## Hosting a session
 
@@ -19,12 +20,13 @@ and one guest. Netplay is only in the development builds (nightly), not in relea
 
 1. **Your name** - the name the other players see, the one on the
    [Network page](options-network.md) of **Options**: a change here is kept there too.
-2. **Session** - the session's name in the list. Left empty, it is the machine's name.
+2. **Session name** - the session's name in the list. Left empty, it is the machine's name.
+   It is kept on the Network page too.
 3. **Password** - optional. A guest has to type it to join. The server never receives the
    password, and a guest with a wrong one is turned away before you are asked.
 4. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
 5. **Relay only** - your address is never sent to the guests. Everything goes through a
-   relay instead, the server's or [your own](options-network.md), which is a little slower.
+   relay instead, the server's, which is a little slower.
    With no relay at all, nobody can join.
 6. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
    you resumes it. Off, only you can pause (see [What the host does](#what-the-host-does)).
@@ -61,8 +63,10 @@ in stay. **Leave** ends the session for everyone.
 2. The sessions that take guests now: their names, hosts, machines and players.
    **Password** says **Yes** if the session has one.
 3. **Your name** - as in the **Host** window.
-4. The session's **Password**, when it needs one.
-5. **Join** asks the host. Double-clicking a session does the same.
+4. **Join as** - **Player**, to play, or **Observer**, to watch the game without a part
+   in it (see [Players and observers](#players-and-observers)).
+5. The session's **Password**, when it needs one.
+6. **Join** asks the host. Double-clicking a session does the same.
 
 The window then says what is going on: it waits for the host to let you in, then finds a
 path to the host. When the link is up, the window closes. **Close** before that withdraws
@@ -111,18 +115,33 @@ again.
 Only the host pauses the game, unless the host turned on **Guests may pause**. Without
 it, a guest's **Pause** says **Pause is the host's**.
 
-## Players
+## Players and observers
 
-```{index} Netplay; Players, Netplay; joysticks of the players
+```{index} Netplay; Players, Netplay; joysticks of the players, Netplay; observers, Netplay; roles
 ```
 
-**Tools > Netplay > Players...** shows what each player reaches of the machine, a row a
-player. **Keys** and **Mouse** are on or off. **Kempston** and **Joystick 2** are what the
+**Tools > Netplay > Players...** lists everyone in the session, your own row in bold.
+**Role** is what each one does:
+
+- **Play** - a player, with a slot of its own in the machine. Up to four play.
+- **Point** - no part in the game, but its pointer is shown to the others.
+- **Observe** - no part in the game. An observer's machine runs only the frames whose
+  presses are all in, so its picture never jumps back, and it comes a little later.
+
+A guest joins as a player or as an observer, as it chose in the **Join** window. The host
+changes anyone's role with one click; **Netplay: Everyone Observes**, a hotkey with no key
+of its own at first (see [Hotkeys](hotkeys.md)), makes every guest an observer at once. A
+player becoming an observer, or the other way round, gets the machine again, as at the
+join.
+
+For a player, **Keys** and **Mouse** are on or off. **Kempston** and **Joystick 2** are what the
 player's gamepad sends as these: each goes to the machine's Kempston, to its second
 joystick on a machine that has one, or nowhere (**Off**). The host changes these, and a
 change reaches everyone at once; a guest only sees them.
 
-At the start, both players reach the keys and both joysticks, and the mouse is the host's.
+At the start, every player reaches the keys and both joysticks, and the mouse is the
+host's. On a machine with a Kempston mouse, a click takes the mouse into the machine only
+for the player whose **Mouse** is on; for the others the mouse stays the window's.
 Two players on one Kempston add up: in a game for two, one player takes the Kempston and the
 other the keys or a Sinclair joystick, set up as usual on that player's own computer.
 
@@ -131,7 +150,7 @@ other the keys or a Sinclair joystick, set up as usual on that player's own comp
 ```{index} Netplay; leaving
 ```
 
-When the guest leaves, the host plays on alone. When the host leaves or the link is lost,
+When a guest leaves, the others play on; the last one leaving leaves the host alone. When the host leaves or the link is lost,
 the guest's session ends: the machine runs on as the guest's own, and the guest's settings
 come back. A machine that took the host's settings keeps them until you pick a machine,
 the same one too. Until then its **Machine** page in **Options** is grayed out. A side waiting for the other's presses that hears nothing from it for three
@@ -153,7 +172,9 @@ sees the largest ping of its guests, and **open** while nobody is in. In a game,
 number follow: the frames by which your presses reach the machine later, so that the other
 side gets them in time. Hold the mouse over the light to see every player with its ping and
 path, and in a game the delay, the frames run again a second and **Resyncs**: how many
-times the machines were found apart and the host's went to the guest again. A player joining
+times the machines were found apart and the host's went to the guest again. Right-click the
+light for the **Netplay** menu, with **Test Delay** in it (as on the
+[Network page](options-network.md)). A player joining
 or leaving shows briefly over the picture; other news of the session, at the left of the
 status bar.
 
@@ -169,15 +190,14 @@ When neither works, the window or the status bar says why:
 - **No UDP gets out of this network** - the network lets no game traffic out, as some
   office and hotel networks do. Try another network.
 - **No direct path between the two networks, and the server has no relay** - both routers
-  are of a kind that blocks direct paths. A server with a relay links them, or a TURN
-  server of your own (see the [Network page](options-network.md)).
+  are of a kind that blocks direct paths. A server with a relay links them.
 - **The server's relay is over its limit for today** - the relay serves a set amount a day.
   Try again tomorrow, or on another server.
 - **The password does not match** - a window says **Wrong password**. Check it with the host.
 - **The host refused**, **The host did not answer** - the host clicked **Refuse**, or did
   not answer in two minutes.
-- **The session is full** - it has four players already.
-- **Two play at a time for now** - the host has a guest in the game already.
+- **The session is full** - it has as many people in it as it takes.
+- **Four play already; join as an observer** - all four slots are taken.
 - **The host runs build ...** - the guest's version of Xpeccy+ is another one.
 - **The host runs ... with other settings** - the host's machine is one of its own, which
   you do not have. Set it up as the host has it, then join again.
@@ -214,5 +234,22 @@ server, and its list holds both Xpeccy+ servers and those on the
 [Network page](options-network.md), so an address typed over is picked again from there.
 Another one typed there is added to the page. With the first Xpeccy+ server, a host goes
 to the second when the first does not answer, and **Join** lists the sessions of both.
-Anyone can run a server of their own: its program and the instructions are in the
-`tools/netplay-server` folder of the Xpeccy+ sources.
+Anyone can run a server of their own (see below).
+
+### A server of your own
+
+```{index} Netplay; server of your own, netplay server; running one
+```
+
+A server of your own keeps a list for your friends only, or stands in when the Xpeccy+
+servers are busy. It runs in either of two places:
+
+- **On Cloudflare**, on a free account. Its relay is Cloudflare's TURN service, which has a
+  free monthly allowance.
+- **On a Linux machine of your own**, behind an HTTPS proxy such as nginx or Caddy. It
+  runs from its folder with nothing installed; for a relay, add a coturn server.
+
+The program and the step-by-step instructions for both are in the `tools/netplay-server`
+folder of the Xpeccy+ sources, in its
+[README](https://github.com/dotkoval/xpeccy-plus/blob/main/tools/netplay-server/README.md).
+When it runs, add its address to **Servers** on the [Network page](options-network.md).
