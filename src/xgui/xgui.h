@@ -15,6 +15,7 @@
 #include <QStyledItemDelegate>
 #include <QTreeView>
 #include <QWheelEvent>
+#include <QUrl>
 
 #include <functional>
 
@@ -30,6 +31,8 @@
 // common
 
 void shitHappens(const char*);
+// a page of the manual (the package's copy, else the web's) and a part of it
+QUrl manual_url(const QString& page = QString(), const QString& part = QString());
 bool areSure(const char*);
 void showInfo(const char*);
 
@@ -205,7 +208,7 @@ class xOptSheet {
 		QWidget* body;
 		xOptSheet();
 		QGroupBox* group(const QString&, int side = -1, const QString& icon = QString());
-		void field(const QString&, QWidget*, const QString& = QString());
+		QLabel* field(const QString&, QWidget*, const QString& = QString());	// the name's label
 		QLabel* row(const QString&, QWidget*);
 		void wide(QWidget*);
 		void line();

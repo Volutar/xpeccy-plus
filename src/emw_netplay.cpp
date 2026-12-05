@@ -44,7 +44,7 @@ void MainWin::netSendHello() {
 	emu_lock();
 	o.u64(net_roms(conf.zx));
 	emu_unlock();
-	o.u8(net_watch ? NPHF_WATCH : 0);
+	o.u8(net_observe ? NPHF_OBSERVE : 0);
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
 
@@ -87,7 +87,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	if ((type == NPW_HELLO) && (st.role == NP_ROLE_HOST)) {
 		std::string build = g.str(), id = g.str(), sig = g.str();
 		unsigned long long roms = g.u64();
-		const bool watch = g.u8() & NPHF_WATCH;
+		const bool watch = g.u8() & NPHF_OBSERVE;
 		if (g.bad) {
 			net_refuse(peer, NPR_BROKEN, "It sent a broken greeting");
 			return;
@@ -107,12 +107,12 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			net_refuse(peer, NPR_ROMS, QString("The host's %0 has other ROMs").arg(QString::fromStdString(conf.macId)));
 			return;
 		}
-		// a player: the first slot no guest has, 1 to 3 (the host's is 0); a watcher none
+		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
 		int slot = watch ? -1 : netSyncGuests.value(peer, 0);
 		for (int s = 1; !slot && (s < NPW_SLOTS); s++)
 			if (!netSyncGuests.values().contains(s)) slot = s;
 		if (!slot) {
-			net_refuse(peer, NPR_FULL, "Four play already; join as a watcher");
+			net_refuse(peer, NPR_FULL, "Four play already; join as an observer");
 			return;
 		}
 		netSyncGuests.insert(peer, slot);
@@ -248,6 +248,7 @@ void MainWin::initNetplay() {
 void MainWin::netUpdate() {
 	const npStatus st = np_status();
 	net_join_update(st);
+	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();	// the mouse went to another player
 	// the session: a guest says who it is once linked; it ends with the link, or for the
 	// host when the last guest has gone
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {
@@ -402,7 +403,6 @@ void MainWin::netTestStart(int role, const QString& server) {
 		c.name = "host";
 		c.machine = conf.macId;
 		c.app = XPRODUCT " " XVERSION;
-		for (const auto& t : conf.netplay.turn) c.turn.push_back({t.url, t.user, t.pass});
 		np_host(c);
 		return;
 	}
@@ -418,7 +418,6 @@ void MainWin::netTestStart(int role, const QString& server) {
 			c.session = id;
 			c.name = conf.netplay.name.empty() ? std::string("guest") : conf.netplay.name;
 			c.app = XPRODUCT " " XVERSION;
-			for (const auto& t : conf.netplay.turn) c.turn.push_back({t.url, t.user, t.pass});
 			np_join(c);
 		}, Qt::QueuedConnection);
 	});
@@ -475,8 +474,8 @@ void MainWin::netTestEvents(int ms, unsigned seed) {
 	next();
 }
 
-// Tests (--np-roles): every ms ms or so the host makes a guest that plays a watcher, or
-// one that watches a player
+// Tests (--np-roles): every ms ms or so the host makes a guest that plays an observer, or
+// one that observes a player
 void MainWin::netTestRoles(int ms, unsigned seed) {
 	static unsigned r = 1;
 	r = (seed ? seed : 1) ^ 0x5bd1e995u;
@@ -492,8 +491,8 @@ void MainWin::netTestRoles(int ms, unsigned seed) {
 				const QList<int> ids = netSyncGuests.keys();
 				const int peer = ids[(int)((r >> 16) % (unsigned)ids.size())];
 				const bool plays = netSyncGuests.value(peer) > 0;
-				netSetRole(peer, plays ? NPRO_WATCH : NPRO_PLAY);
-				xlog(XLG_INPUT, XLL_INFO, "netplay test: peer %i %s", peer, plays ? "watches" : "plays");
+				netSetRole(peer, plays ? NPRO_OBSERVE : NPRO_PLAY);
+				xlog(XLG_INPUT, XLL_INFO, "netplay test: peer %i %s", peer, plays ? "observes" : "plays");
 			}
 			next();
 		});
@@ -531,7 +530,7 @@ std::vector<netPlayer> MainWin::netPlayers() {
 			if (!netSyncGuests.contains(i.id)) continue;
 			p.peer = i.id;
 			p.slot = netSyncGuests.value(i.id);
-			p.role = (p.slot >= 0) ? NPRO_PLAY : netPointers.contains(i.id) ? NPRO_POINT : NPRO_WATCH;
+			p.role = (p.slot >= 0) ? NPRO_PLAY : netPointers.contains(i.id) ? NPRO_POINT : NPRO_OBSERVE;
 			p.name = QString::fromStdString(i.name);
 			p.me = false;
 			out.push_back(p);
@@ -545,7 +544,7 @@ std::vector<netPlayer> MainWin::netPlayers() {
 			break;
 		}
 		p.slot = np_sync_status().slot;
-		p.role = (p.slot >= 0) ? NPRO_PLAY : NPRO_WATCH;
+		p.role = (p.slot >= 0) ? NPRO_PLAY : NPRO_OBSERVE;
 		p.name = me;
 		p.me = true;
 		out.push_back(p);
@@ -577,7 +576,7 @@ void MainWin::netSendRoster() {
 	}
 }
 
-// host: a guest plays (a free slot), points or watches; the slot goes at a frame end
+// host: a guest plays (a free slot), points or observes; the slot goes at a frame end
 void MainWin::netSetRole(int peer, int role) {
 	auto it = netSyncGuests.find(peer);
 	if (it == netSyncGuests.end()) return;
@@ -606,12 +605,27 @@ void MainWin::netSetRole(int peer, int role) {
 	netSendRoster();
 }
 
-// host: every guest to watch, the slots back
-void MainWin::netAllWatch() {
+// host: every guest to observe, the slots back
+void MainWin::netAllObserve() {
 	if ((np_status().role != NP_ROLE_HOST) || (np_sync_status().state == NPS_OFF)) return;
 	for (int peer : netSyncGuests.keys())
-		netSetRole(peer, NPRO_WATCH);
-	setMessage(" Netplay: everyone watches ");
+		netSetRole(peer, NPRO_OBSERVE);
+	setMessage(" Netplay: everyone observes ");
+}
+
+// the light's menu: the Netplay menu's items, and the test delay (Options > Network's too)
+void MainWin::netContextMenu(const QPoint& at) {
+	QMenu mnu(this);
+	fillNetMenu(&mnu);
+	mnu.addSeparator();
+	QMenu* delay = mnu.addMenu("Test Delay");
+	const int now = np_test_delay_ms();
+	for (int ms : {0, 20, 50, 100, 150, 200}) {
+		QAction* act = delay->addAction(ms ? QString("+%0 ms").arg(ms) : QString("Off"), this, [ms]() {np_test_delay(ms, 0);});
+		act->setCheckable(true);
+		act->setChecked(ms == now);
+	}
+	mnu.exec(at);
 }
 
 void MainWin::fillNetMenu(QMenu* mnu) {

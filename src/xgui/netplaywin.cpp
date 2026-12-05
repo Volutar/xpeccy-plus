@@ -133,18 +133,12 @@ QString net_lobby_url(const QString& text) {
 	return net_url(text);
 }
 
-// this player's name in a session, and the user's TURN servers
-bool net_watch = false;
+bool net_observe = false;
 
+// this player's name in a session
 static std::string net_name() {
 	const QString n = QString::fromStdString(conf.netplay.name).trimmed();
 	return n.isEmpty() ? std::string("Player") : n.toStdString();
-}
-
-static std::vector<npTurnConf> net_turn() {
-	std::vector<npTurnConf> out;
-	for (const auto& t : conf.netplay.turn) out.push_back({t.url, t.user, t.pass});
-	return out;
 }
 
 static std::string net_app() {
@@ -210,8 +204,13 @@ void net_host_dialog(QWidget* parent) {
 	server->setObjectName("npServer");
 	relay->setObjectName("npRelay");
 	sheet.field("Your name", name);
-	sheet.field("Session", session, "Its name in the list");
-	sheet.field("Password", pass, "Optional: guests type it to join");
+	// what each is: a tooltip on the name and the field both
+	auto tip = [](QLabel* lab, QWidget* w, const QString& t) {
+		lab->setToolTip(t);
+		w->setToolTip(t);
+	};
+	tip(sheet.field("Session name", session), session, "Its name in the list");
+	tip(sheet.field("Password", pass), pass, "Optional: guests type it to join");
 	sheet.field("Server", server);
 	sheet.line();
 	sheet.check(relay, "Relay only", "Guests never see your address");
@@ -245,7 +244,6 @@ void net_host_dialog(QWidget* parent) {
 	c.app = net_app();
 	c.password = pass->text().toStdString();
 	c.relayOnly = relay->isChecked();
-	c.turn = net_turn();
 	conf.netplay.session = session->text().trimmed().toStdString();
 	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
 	conf.netplay.guestPause = guestPause->isChecked() ? 1 : 0;
@@ -318,13 +316,15 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);
 	pass->setEnabled(false);
-	sheet.field("Your name", name);
-	sheet.field("Password", pass);
 	role = new QComboBox;
-	role->addItems({"Player", "Watcher"});
-	role->setToolTip("A watcher sees the game a little later, with no slot of its own");
+	role->addItems({"Player", "Observer"});
 	role->setObjectName("npJoinRole");
-	sheet.field("Join as", role);
+	sheet.field("Your name", name);
+	QLabel* roleName = sheet.field("Join as", role);
+	// after field(), which clears a field's tooltip
+	role->setToolTip("An observer sees the game a little later, with no slot of its own");
+	roleName->setToolTip(role->toolTip());
+	sheet.field("Password", pass);
 	lay->addWidget(sheet.body);
 	server->setObjectName("npJoinServer");
 	list->setObjectName("npJoinList");
@@ -435,8 +435,7 @@ void xNetJoinWin::join() {
 	c.name = net_name();
 	c.app = net_app();
 	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
-	c.turn = net_turn();
-	net_watch = (role->currentIndex() == 1);
+	net_observe = (role->currentIndex() == 1);
 	net_keep_server(url);
 	saveConfig();
 	asking = true;
@@ -511,8 +510,8 @@ static QComboBox* net_role_box() {
 	QComboBox* box = new QComboBox;
 	box->addItem("Play", NPRO_PLAY);
 	box->addItem("Point", NPRO_POINT);
-	box->addItem("Watch", NPRO_WATCH);
-	box->setToolTip("Play: a slot of its own; Point: no slot, its pointer shown; Watch: no slot");
+	box->addItem("Observe", NPRO_OBSERVE);
+	box->setToolTip("Play: a slot of its own; Point: no slot, its pointer shown; Observe: no slot");
 	return box;
 }
 

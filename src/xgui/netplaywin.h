@@ -42,5 +42,5 @@ QString net_menu_text(const std::string& text);
 // the build's own lobbies, as the Server lists show them; an address cleaned, empty if none
 QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
-// the next join is to watch, with no slot (the HELLO says it)
-extern bool net_watch;
+// the next join is to observe, with no slot (the HELLO says it)
+extern bool net_observe;

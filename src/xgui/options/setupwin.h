@@ -180,10 +180,10 @@ class SetupWin : public QDialog {
 		QSpinBox* sbCleanDays;		// 0: never
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
-		// Network: the player's name, the user's lobbies and TURN servers, the test delay
+		// Network: the player's name, the session's, the user's lobbies, the test delay
 		QLineEdit* leNetName;
+		QLineEdit* leNetSession;
 		class QListWidget* lwNetLobby;
-		class QTableWidget* twNetTurn;
 		QComboBox* cbNetDelay;
 		int netDelayShown = 0;		// the pick fillNetwork made, so Apply changes only a new one
 		QCheckBox* cbSnapEmbed;

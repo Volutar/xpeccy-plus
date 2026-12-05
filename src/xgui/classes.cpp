@@ -990,7 +990,7 @@ void xOptSheet::wide(QWidget* wid) {
 	if (cb) cols->checks.append(cb);
 }
 
-void xOptSheet::field(const QString& name, QWidget* wid, const QString& desc) {
+QLabel* xOptSheet::field(const QString& name, QWidget* wid, const QString& desc) {
 	int row = grid->rowCount();
 	// as tall as its field, so the two read as one line at the top
 	QLabel* nam = new QLabel(name);
@@ -1009,10 +1009,11 @@ void xOptSheet::field(const QString& name, QWidget* wid, const QString& desc) {
 	grid->addWidget(wid, row, 2, al);
 	wid->setToolTip(QString());
 	label_for(nam, wid);
-	if (desc.isEmpty()) return;
+	if (desc.isEmpty()) return nam;
 	QLabel* dsc = text(desc);
 	grid->addWidget(dsc, row + 1, 2, Qt::AlignTop);
 	label_for(dsc, wid);
+	return nam;
 }
 
 void xOptSheet::line() {

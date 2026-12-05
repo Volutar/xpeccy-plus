@@ -3141,7 +3141,6 @@ class xMenu : public QMenu {
 		bool onPreview(QMouseEvent*, QMouseEvent**);
 };
 
-static QUrl manual_url(const QString& page = QString(), const QString& part = QString());
 
 // an item of a refilled menu that does what a hotkey does: the key after a tab, as
 // cutTexts() gives the others
@@ -4234,7 +4233,7 @@ void MainWin::openManual() {
 // The manual the package carries, in the system's language when it has that
 // one; a build without it (a plain dev build) opens the copy on the web.
 // A page and a part of it, or the contents.
-static QUrl manual_url(const QString& page, const QString& part) {
+QUrl manual_url(const QString& page, const QString& part) {
 #if defined(__APPLE__)
 	QString dir = QCoreApplication::applicationDirPath() + "/../Resources/doc/manual";
 #elif defined(__linux) || defined(__BSD)

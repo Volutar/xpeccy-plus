@@ -1,4 +1,5 @@
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "keys_mac.h"
 #include "filer.h"
 #include "xcore/xcore.h"
@@ -449,8 +450,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_CARD_REFRESH:
 				folderRefreshAll();
 				break;
-			case XCUT_NP_ALLWATCH:
-				netAllWatch();
+			case XCUT_NP_OBSERVE_ALL:
+				netAllObserve();
 				break;
 			case XCUT_TAPE_START:
 				tapStateChanged(TW_REWIND, 0);
@@ -490,6 +491,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_MOUSE:
 				if (grabMice) {
 					mouseGrabOff();
+				} else if (!np_sync_mouse_mine()) {
+					setMessage(" Netplay: the mouse is another player's ");
 				} else {
 					mouseGrabOn();
 				}

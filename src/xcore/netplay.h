@@ -81,13 +81,6 @@ struct npStatus {
 // NP_ENDED's why when the two sides' passwords differ
 #define NP_WHY_PASSWORD "The password does not match"
 
-// a TURN server of the user's own, beside the lobby's relay: "host:port" or "turn:host:port"
-struct npTurnConf {
-	std::string url;
-	std::string user;
-	std::string pass;
-};
-
 struct npHostConf {
 	std::string server;		// the lobby, "https://..."
 	std::string fallback;		// empty, or the lobby to go to when the first does not take it
@@ -96,10 +89,9 @@ struct npHostConf {
 	std::string machine;
 	std::string app;
 	std::string password;		// empty: none
-	int maxPlayers = NP_MAX_PEERS + 1;	// everyone in it, watchers too, the host counted
+	int maxPlayers = NP_MAX_PEERS + 1;	// everyone in it, observers too, the host counted
 	bool open = true;
 	bool relayOnly = false;		// no one learns this side's address
-	std::vector<npTurnConf> turn;	// the user's own, tried before the lobby's
 };
 
 struct npJoinConf {
@@ -109,7 +101,6 @@ struct npJoinConf {
 	std::string app;
 	std::string password;
 	bool relayOnly = false;
-	std::vector<npTurnConf> turn;
 };
 
 void np_host(const npHostConf& conf);

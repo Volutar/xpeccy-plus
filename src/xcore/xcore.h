@@ -680,7 +680,7 @@ enum {
 	XCUT_DOTADDR,
 	XCUT_VOL_UP,
 	XCUT_VOL_DOWN,
-	XCUT_NP_ALLWATCH,
+	XCUT_NP_OBSERVE_ALL,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -1142,12 +1142,6 @@ struct xConfig {
 		unsigned relayOnly:1;	// hosting: no one learns this side's address
 		unsigned guestPause:1;	// hosting: a guest's Pause holds everyone
 		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
-		struct turnServer {
-			std::string url;	// "host:port"
-			std::string user;
-			std::string pass;
-		};
-		std::vector<turnServer> turn;	// relays of the user's own, beside the lobby's
 	} netplay;
 	struct {
 		int check;		// UPC_*: how often to ask GitHub for a newer build

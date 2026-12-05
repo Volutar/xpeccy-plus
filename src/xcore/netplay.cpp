@@ -149,7 +149,6 @@ struct npSession {
 	npIce ice;
 	npKey psk = {};
 	bool relayOnly = false;
-	std::vector<npTurnConf> ownTurn;	// the user's TURN servers, put before the lobby's
 	std::string why;
 	std::vector<std::unique_ptr<npPeer>> peers;
 	uint32_t serials = 0;
@@ -441,29 +440,6 @@ bool parse_url(const std::string& url, const char* scheme, std::string* host, in
 	*host = rest.substr(0, c);
 	*port = (c == std::string::npos) ? 3478 : std::atoi(rest.c_str() + c + 1);
 	return !host->empty() && *port > 0 && *port < 65536;
-}
-
-// the lobby's servers with the user's own TURN before its relay; libjuice takes 2 relays
-// (MAX_RELAY_ENTRIES_COUNT), so one of the user's when the lobby has a relay, else two
-static npIce with_own(npIce ice, const std::vector<npTurnConf>& own) {
-	std::vector<npTurn> mine;
-	const size_t most = ice.turn.empty() ? 2 : 1;
-	for (const npTurnConf& t : own) {
-		npTurn e;
-		const std::string url = (t.url.compare(0, 5, "turn:") == 0) ? t.url : "turn:" + t.url;
-		if (!parse_url(url, "turn", &e.host, &e.port)) {
-			xlog(XLG_NET, XLL_WARN, "netplay: TURN server %s: not host:port over UDP, left out", t.url.c_str());
-			continue;
-		}
-		if (mine.size() >= most) break;
-		e.user = t.user;
-		e.pass = t.pass;
-		mine.push_back(e);
-	}
-	if (mine.empty()) return ice;
-	ice.turn.insert(ice.turn.begin(), mine.begin(), mine.end());
-	ice.relayWhy.clear();
-	return ice;
 }
 
 npIce parse_ice(const QJsonObject& o) {
@@ -1033,7 +1009,7 @@ void host_announce(bool again) {
 			npSession& s = M().s;
 			s.sid = sid;
 			s.token = token;
-			s.ice = with_own(ice, s.ownTurn);
+			s.ice = ice;
 			s.psk = key;
 			s.state = NP_LISTED;
 			s.dirty = true;
@@ -1280,7 +1256,6 @@ void np_host(const npHostConf& conf) {
 		s.hc = conf;
 		s.server = conf.server;
 		s.relayOnly = conf.relayOnly;
-		s.ownTurn = conf.turn;
 		host_announce(false);
 	});
 }
@@ -1293,7 +1268,6 @@ void np_join(const npJoinConf& conf) {
 		s.hc = npHostConf();
 		s.server = conf.server;
 		s.relayOnly = conf.relayOnly;
-		s.ownTurn = conf.turn;
 		s.sid = conf.session;
 		const unsigned gen = s.gen;
 		const QJsonObject b{{"name", QString::fromStdString(conf.name)}, {"app", QString::fromStdString(conf.app)}};
@@ -1313,7 +1287,7 @@ void np_join(const npJoinConf& conf) {
 				s.joinId = join;
 				s.token = token;
 				s.knockLine = knock;
-				s.ice = with_own(ice, s.ownTurn);
+				s.ice = ice;
 				s.psk = key;
 				npPeer* p = make_peer(NP_HOST_ID, "Host");
 				if (!p || juice_gather_candidates(p->agent) < 0) {

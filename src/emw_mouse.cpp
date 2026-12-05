@@ -1,4 +1,5 @@
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "xcore/vscalers.h"
 #include "xcore/pacing.h"
 
@@ -191,6 +192,7 @@ bool MainWin::mouseHeld() {
 // A new grab starts the reading over. Not from a tool window: no focus out would end it
 void MainWin::mouseGrabOn() {
 	if (!isActiveWindow()) return;
+	if (!np_sync_mouse_mine()) return;		// another player's in a session: this side points
 	grabMice = 1;
 	mbHintShow(false);
 	ptrIdle.stop();

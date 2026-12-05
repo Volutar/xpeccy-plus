@@ -637,7 +637,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		std::vector<netPlayer> netRoster;	// guest: as the host said it
 		void netSendRoster();
 		void netSetRole(int peer, int role);
-		void netAllWatch();
+		void netAllObserve();
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();
 		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
@@ -657,6 +657,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	private:
 		void netUpdate();
 		void fillNetMenu(QMenu*);
+		void netContextMenu(const QPoint& at);
 		QPixmap sbPix[SB_COUNT];
 		int sbTapeShown = -1;
 		int sbDiskShown[4] = {-1, -1, -1, -1};

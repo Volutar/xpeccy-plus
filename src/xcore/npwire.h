@@ -28,10 +28,10 @@ enum {
 	NPW_ROSTER,	// host: [n][this guest's row]{[slot, 255 none][role: NPRO_*][name]}, the host's first
 };
 
-enum {NPRO_PLAY = 0, NPRO_POINT, NPRO_WATCH};	// a slot; none, its pointer shown; none
+enum {NPRO_PLAY = 0, NPRO_POINT, NPRO_OBSERVE};	// a slot; none, its pointer shown; none
 
 #define NPF_GUEST_PAUSE	1		// PLAYING: a guest's Pause holds everyone
-#define NPHF_WATCH	1		// HELLO: it joins to watch, with no slot
+#define NPHF_OBSERVE	1		// HELLO: it joins to observe, with no slot
 
 enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER};
 
