@@ -375,6 +375,7 @@ void saveConfig() {
 	fprintf(cfile, "maximized = %s\n", YESNO(conf.vid.maximized));
 	fprintf(cfile, "keepratio = %s\n", YESNO(conf.vid.keepRatio));
 	fprintf(cfile, "integerscale = %s\n", YESNO(conf.vid.intScale));
+	fprintf(cfile, "smalltext = %s\n", YESNO(conf.vid.smallText));
 	fprintf(cfile, "sidefill = %s\n", sfill_name(conf.vid.sideFill));
 	fprintf(cfile, "sidefill.border = %s\n", YESNO(conf.vid.fillBorder));
 	fprintf(cfile, "sidefill.blur = %i\n", conf.vid.fillBlur);
@@ -1019,6 +1020,7 @@ void loadConfig() {
 	conf.vid.fillBorder = 1;
 	conf.vid.flatScreen = 1;
 	conf.vid.intScale = 0;
+	conf.vid.smallText = 0;
 	conf.vid.fillBlur = SFILL_BLUR_DEF;
 	conf.vid.fillDim = SFILL_DIM_DEF;
 	conf.vid.fillFade = SFILL_FADE_DEF;
@@ -1413,6 +1415,7 @@ void loadConfig() {
 					if (pnam=="maximized") conf.vid.maximized = arg.b;
 					if (pnam=="keepratio") conf.vid.keepRatio = arg.b;
 					if (pnam=="integerscale") conf.vid.intScale = arg.b;
+					if (pnam=="smalltext") conf.vid.smallText = arg.b;
 					if (pnam=="sidefill") conf.vid.sideFill = sfill_id(arg.s);
 					if (pnam=="sidefill.border") conf.vid.fillBorder = arg.b;
 					if (pnam=="sidefill.blur") conf.vid.fillBlur = getRanged(arg.s, SFILL_BLUR_MIN, SFILL_BLUR_MAX);
