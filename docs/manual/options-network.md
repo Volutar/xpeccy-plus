@@ -9,7 +9,8 @@ On the **Network** page of **Options** you set what every [Netplay](netplay.md) 
 takes. What belongs to one session (its name, its password, **Relay only**) is set in the
 **Host** and **Join** windows.
 
-1. **Your name** - the name the other players see. Left empty, it is **Player**.
+1. **Your name** - the name the other players see. Left empty, it is **Player**. The
+   **Host** and **Join** windows have it too, to change before a session.
 2. **Servers** - the netplay servers that the **Server** lists of **Host** and **Join** offer.
    The first ones come with Xpeccy+ and cannot be changed. {icon}`add` adds a server of
    your own: type its address, starting with `https://`. {icon}`cancel` removes the one

@@ -17,18 +17,17 @@ and one guest. Netplay is only in the development builds (nightly), not in relea
 
 **Tools > Netplay > Host...** opens the window.
 
-1. **Session** - the session's name in the list. Left empty, it is the machine's name.
-2. **Password** - optional. A guest has to type it to join. The server never receives the
+1. **Your name** - the name the other players see, the one on the
+   [Network page](options-network.md) of **Options**: a change here is kept there too.
+2. **Session** - the session's name in the list. Left empty, it is the machine's name.
+3. **Password** - optional. A guest has to type it to join. The server never receives the
    password, and a guest with a wrong one is turned away before you are asked.
-3. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
-4. **Relay only** - your address is never sent to the guests. Everything goes through a
+4. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
+5. **Relay only** - your address is never sent to the guests. Everything goes through a
    relay instead, the server's or [your own](options-network.md), which is a little slower.
    With no relay at all, nobody can join.
-5. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
+6. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
    you resumes it. Off, only you can pause (see [What the host does](#what-the-host-does)).
-
-The name the other players see is set on the [Network page](options-network.md) of
-**Options**.
 
 Click **Host**. The session goes into the list, and the netplay light comes on in the
 status bar (see [The light](#the-light)).
@@ -61,8 +60,9 @@ in stay. **Leave** ends the session for everyone.
 1. **Server** - the netplay server. **Refresh** asks it for the list again.
 2. The sessions that take guests now: their names, hosts, machines and players.
    **Password** says **Yes** if the session has one.
-3. The session's **Password**, when it needs one.
-4. **Join** asks the host. Double-clicking a session does the same.
+3. **Your name** - as in the **Host** window.
+4. The session's **Password**, when it needs one.
+5. **Join** asks the host. Double-clicking a session does the same.
 
 The window then says what is going on: it waits for the host to let you in, then finds a
 path to the host. When the link is up, the window closes. **Close** before that withdraws
@@ -90,7 +90,8 @@ it ends.
 
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with
-them. On a slow link you may see the other player's figure jump a little.
+them. On a slow link you may see the other player's figure jump a little. How this works is
+explained in [How netplay keeps machines together](netplay-inside.md).
 
 ## What the host does
 

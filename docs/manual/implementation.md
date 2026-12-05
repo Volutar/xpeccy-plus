@@ -22,6 +22,8 @@ to the settings it explains. This section grows as more pages are written.
   machine writes gets back into it.
 - [What a quick save keeps](quick-saves-inside.md) - how the running game is found, where its
   saves go and what they carry.
+- [How netplay keeps machines together](netplay-inside.md) - what goes between the computers,
+  how a late press is caught up with, and what the delay and the resyncs are.
 - [SZX snapshots](szx.md) - what Xpeccy+ keeps in an `.szx` file, field by field, for the
   authors of other programs.
 
@@ -35,5 +37,6 @@ frame-timing
 ula-snow-floating-bus
 folder-as-disk
 quick-saves-inside
+netplay-inside
 szx
 ```
