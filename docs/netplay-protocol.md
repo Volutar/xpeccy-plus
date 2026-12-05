@@ -135,7 +135,16 @@ Guests hear only the host: it passes each slot's records on to every other guest
 too, so no guest makes up another's. A side with no slot (a navigator or an observer) runs only
 frame ends whose records are all in and never goes back; it sends acks and its checksum, and
 nobody waits for it. The host keeps slot 0 whatever its own role: navigating or observing, its
-records go on, empty but for what its autostart types.
+records go on, empty but for what its autostart types. When a slot's player leaves or takes
+another role, the host makes the slot's next record let go of everything its records left held
+(keys, the Next's rows, pads, mouse buttons, NMI), so nothing stays down on any side.
+
+A side trusts no peer: a guest's record more than 32 frames past the host's frame end is
+dropped (it comes again when acknowledged), and a guest that keeps sending such, whose
+checksums stay apart three times running, or whose records stop for 5 s while it is heard, is
+let go. A guest takes the host's records up to 6000 frames ahead, a STATE no further back than
+the frames it keeps (32), a clock of 256 times the board's at most, and an opened STATE of
+64 MB at most; it greets once, and a second HELLO from a guest let in is ignored.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -158,7 +167,7 @@ records go on, empty but for what its autostart types.
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][machine id][its settings][SZX]` (flash and edge as they
+  set][overclock 8][turbo step 8][fast disk access][machine id][its settings][SZX]` (flash and edge as they
   work: 0 with fast loading off) - the records of that frame
   end beside it, and the SZX with its tape and disks in it. Every record before the frame is
   known from it on: nothing earlier is run again. The host's own change to the machine (a
@@ -166,7 +175,8 @@ records go on, empty but for what its autostart types.
   end none of them can have made final yet: two past the last record of the host's they may
   have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
-  the old slot past that frame end are dropped.
+  the old slot past that frame end are dropped. A guest borrowing the host's machine takes a
+  ROM by its name in its own ROM folder only, never a path.
 - `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
   only) and its slot may play.
 - `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
