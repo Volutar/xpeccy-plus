@@ -524,11 +524,18 @@ void MainWin::netUpdate() {
 			QStringList tip;
 			tip << ((st.role == NP_ROLE_HOST) ? QString("Hosting %0").arg(QString::fromStdString(st.sessionName)) : QString("Netplay"));
 			tip << QString("Server: %0").arg(QUrl(QString::fromStdString(st.server)).host());
+			// who does not play says so: navigators and observers counted apart. Ids are the
+			// host's links: a guest knows the host's row by them, not the other guests'
+			QMap<int, int> roles;
+			for (const netPlayer& w : netPlayers()) roles.insert(w.id, w.role);
 			for (const npPeerInfo& p : st.peers) {
 				if (p.state == NP_PEER_UP) up++;
 				if (p.path == NP_PATH_RELAY) relay++;
 				if (p.ping > ping) ping = p.ping;
-				tip << QString("%0: %1").arg(QString::fromStdString(p.name), net_path(p));
+				const int role = ((st.role == NP_ROLE_HOST) || (p.id == NP_HOST_ID)) ? roles.value(p.id, NPRO_PLAY) : NPRO_PLAY;
+				const QString who = QString::fromStdString(p.name)
+					+ ((role == NPRO_NAV) ? " (navigator)" : (role == NPRO_OBSERVE) ? " (observer)" : "");
+				tip << QString("%0: %1").arg(who, net_path(p));
 			}
 			QString text;
 			if (st.role == NP_ROLE_HOST) {
