@@ -23,7 +23,7 @@
 #define RING_DOTS	8	// a click's ring grows to this radius (dots of the picture)...
 #define RING_GROW_MS	300
 #define RING_FADE_MS	300	// ...then on by half as much again, fading out
-#define RING_THICK	3.0	// its line at its widest, to the pen's: thicker as it widens
+#define RING_THICK	5.0	// its line at its widest, to the pen's: thicker as it widens
 #define CLICK_DOTS	2	// a stroke no longer than this (dots) is a click: a ring
 #define MARK_STEP	4	// a stroke's points this far apart at least (quarter dots: a dot)
 #define MARK_POINTS	4000	// a participant's lines keep this many points at most: the oldest go
