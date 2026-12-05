@@ -641,13 +641,20 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netSetColor(int id, int color);
 		// pointers and marks over the picture (emw_netmarks.cpp), by owner id: the others' and
 		// this side's own strokes
+		struct netRing {
+			QPoint at;
+			qint64 t;			// the click (ms): a ring grows from it and fades
+		};
 		struct netMarks {
 			QPoint at;			// the pointer, quarter dots of the whole frame
 			bool on = false;		// over the picture
 			bool pen = false;		// drawing
+			qint64 movedAt = 0;		// the pointer's last move (ms): it goes out a while after
 			QList<QVector<QPoint>> strokes;
+			QList<netRing> rings;
 			qint64 drawnAt = 0;		// the last stroke's end (ms): the marks stay a while after it
 		};
+		void netStrokeEnd(netMarks&);
 		QMap<int, netMarks> netMarkOf;
 		QTimer netMarkTimer;			// fading, and this side's pointer sent
 		bool netMarkTimerSet = false;
@@ -660,6 +667,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool netPenMoved = false;		// the stroke is a drag, not a click
 		bool netPtrDirty = false;
 		QPoint netPenStart;			// where the stroke began
+		qint64 netPtrMovedAt = 0;		// this side's pointer's last move, for a shot
 		qint64 netPtrSentAt = 0;		// the last sent, and with the pen down or not
 		bool netPtrSentPen = false;
 		bool netMayPoint();
