@@ -19,8 +19,8 @@ const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
 	{"bezelCorner", "Cabinet corners", "How round the cabinet's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
 	{"bezelReflect", "Reflection", "How much the cabinet reflects the picture's light", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
-	{"bezelZoomX", "Zoom across", "Zooms in on the picture's middle:\nthe cabinet's sides go past the window", 0, 100, 5, 10, 0},
-	{"bezelZoomY", "Zoom down", "Zooms in on the picture's middle:\nits top and bottom go past the window", 0, 100, 5, 10, 0},
+	{"bezelZoomX", "Zoom horizontal", "Zooms in on the picture's middle:\nthe cabinet's sides go past the window", 0, 100, 5, 10, 0},
+	{"bezelZoomY", "Zoom vertical", "Zooms in on the picture's middle:\nits top and bottom go past the window", 0, 100, 5, 10, 0},
 };
 
 } // anonymous namespace

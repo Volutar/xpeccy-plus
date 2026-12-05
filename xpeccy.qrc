@@ -339,8 +339,7 @@
         <file>res/bezels/frame-theme.json</file>
         <file>res/bezels/dark.json</file>
         <file>res/bezels/light.json</file>
-        <file>res/bezels/pvm-14.json</file>
-        <file>res/bezels/pvm-20.json</file>
+        <file>res/bezels/pvm.json</file>
         <file>res/bezels/1084s.json</file>
         <file>res/bezels/tv.json</file>
         <file>res/bezels/serif-font.ttf</file>

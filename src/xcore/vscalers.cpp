@@ -241,7 +241,7 @@ bool vid_bezel_room() {
 // vid_fit() with the cabinet in use round the picture (vid_set_bezel_margins; Zoom and
 // Fill inside as conf has them): the room is the cabinet's too.
 // A cabinet stands around the picture whole: a fitted picture is made smaller by its
-// margins, a window of the zoom's own size grows by them. Zoom, across and down apart,
+// margins, a window of the zoom's own size grows by them. Zoom, horizontal and vertical,
 // takes the margins away again, up to the picture as without a cabinet - the cabinet then
 // runs past the window's edges. Of a pair the wider goes first, down to the other: so the
 // window closes in on the picture's middle, and the frame round the screen can be all

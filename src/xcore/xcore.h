@@ -1247,8 +1247,8 @@ struct xConfig {
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
 		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass
 		unsigned bezelDark:1;	// ...in a dark room: its plastic in a dim warm light, its lamps the brighter
-		int bezelZoomX;		// how close across: 0 the whole cabinet's width in the window, 100 the picture's, %
-		int bezelZoomY;		// ...and up and down
+		int bezelZoomX;		// how close, horizontally: 0 the whole cabinet's width in the window, 100 the picture's, %
+		int bezelZoomY;		// ...and vertically
 		int scale;		// x1..x4
 		int fcount;		// frames counter (for fps showing) (= fcnt ???)
 		long long fctime;	// time of that frame, ns (see paceClockNs)

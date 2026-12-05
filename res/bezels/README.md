@@ -10,8 +10,8 @@ sharp at any size.
   chosen in Options > Appearance.
 - `dark.json`, `light.json` - Dark Monitor and Beige Monitor: a cabinet of no make with a dark insert round
   the screen, the Xpeccy+ name plate, a speaker grille and a power lamp.
-- `pvm-14.json`, `pvm-20.json` - Sony PVM-14 and PVM-20: the broadcast monitors PVM-14M4U and
-  PVM-20M4U, their deep tunnel, controls and handles.
+- `pvm.json` - Sony PVM: the broadcast monitor (the PVM-14M4U), its deep tunnel, controls
+  and handles.
 - `1084s.json` - Commodore 1084S: the beige monitor (the Philips-made 1084S-P), its insert,
   door and tilt foot.
 - `tv.json` - Philips TV: a black CRT TV of the 2000s with its jacks and buttons.
