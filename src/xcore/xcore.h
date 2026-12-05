@@ -478,6 +478,8 @@ int xm_set_hardware(std::string);
 void xm_save_over();
 bool xm_pad_kempston();		// switch the Kempston on if a pad drives it; true if it did
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
+bool xm_borrow(const std::string& sig);	// netplay: run the host's machine of that signature, kept nowhere
+bool xm_borrowed();		// the running machine is a borrowed one, until the next switch
 void xm_reset_over();		// drop it and take the machine as it ships
 
 // a config written before schema 3 kept the same settings in [MACHINE.<id>]

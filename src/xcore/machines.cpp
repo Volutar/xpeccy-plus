@@ -693,7 +693,16 @@ const QList<xMachine>& xm_list() {
 	return macList;
 }
 
+// netplay: the host's machine on a guest, out of the list and never written (xm_borrow)
+static xMachine macBorrowed;
+static bool macBorrow = false;
+
+bool xm_borrowed() {
+	return macBorrow;
+}
+
 const xMachine* xm_find(std::string id) {
+	if (macBorrow && (id == conf.macId)) return &macBorrowed;
 	for (int i = 0; i < macList.size(); i++) {
 		if (macList[i].id == id) return &macList[i];
 	}
@@ -1720,15 +1729,52 @@ bool xm_next_wants_card() {
 	return want;
 }
 
+static void mac_switch(const std::string& id, const xMachine* mac);
+
 bool xm_set(std::string id) {
 	// before anything: what the user has done to the machine that is running
 	// goes into its own file, so coming back finds it there
 	xm_save_over();
+	const bool was = macBorrow;
+	macBorrow = false;			// any switch ends a borrowed machine, to the same id too
 	const xMachine* mac = xm_find(id);
 	if (!mac) {
+		macBorrow = was;
 		xlog(XLG_CONF, XLL_ERROR, "no such machine: %s", id.c_str());
 		return false;
 	}
+	mac_switch(id, mac);
+	return true;
+}
+
+// the host's machine for a netplay session: its shipped one with the signature's lines over
+// it, as a user file of them would make it
+bool xm_borrow(const std::string& sig) {
+	const size_t eol = sig.find('\n');
+	const std::string id = sig.substr(0, eol);
+	const xMachine* base = xm_ships(id) ? xm_stock(id) : NULL;
+	if (!base) return false;
+	QList<xMacLine> lines;
+	if (eol != std::string::npos) {
+		foreach(const QString& ln, QString::fromStdString(sig.substr(eol + 1)).split('\n')) {
+			const int dot = ln.indexOf('.');
+			const int eq = ln.indexOf('=');
+			if ((dot < 1) || (eq < dot)) return false;
+			lines << mac_line(ln.left(dot).toLatin1().data(), ln.mid(dot + 1, eq - dot - 1).toLatin1().data(),
+				ln.mid(eq + 1).toStdString());
+		}
+	}
+	xMachine mac = *base;
+	mac_apply(mac, lines);
+	xm_save_over();				// the machine left behind, as xm_set
+	macBorrowed = mac;
+	macBorrow = true;
+	mac_switch(id, &macBorrowed);
+	xlog(XLG_CONF, XLL_INFO, "machine: the host's %s for the session", id.c_str());
+	return true;
+}
+
+static void mac_switch(const std::string& id, const xMachine* mac) {
 	emu_lock();
 	pause_add(PR_EXTRA);
 	rzxr_stop(conf.zx);		// a recording is of one machine
@@ -1781,7 +1827,6 @@ bool xm_set(std::string id) {
 	emu_unlock();
 	macLive = true;
 	xlog(XLG_CONF, XLL_INFO, "machine: %s (%s)", conf.macId.c_str(), conf.zx->hw->name);
-	return true;
 }
 
 // A switch to a file's machine is for that file, so only a pick of the user's
@@ -2009,7 +2054,7 @@ static bool mac_write_or_remove(const std::string& id, const QList<xMacLine>& li
 }
 
 void xm_save_over() {
-	if (!macLive || !conf.zx) return;
+	if (!macLive || !conf.zx || macBorrow) return;		// the host's is not the user's to keep
 	const xMachine* mac = xm_find(conf.macId);
 	const xMachine* base = xm_stock(conf.macId);
 	if (!mac || !base) return;
@@ -2031,6 +2076,10 @@ void xm_save_over() {
 // to what it inherits.
 
 void xm_reset_over() {
+	if (macBorrow) {			// the host's settings go, the user's own stay
+		xm_set(conf.macId);
+		return;
+	}
 	const xMachine* mac = xm_find(conf.macId);
 	if (!mac) return;
 	std::string id = conf.macId;

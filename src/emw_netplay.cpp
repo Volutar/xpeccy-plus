@@ -47,6 +47,25 @@ void MainWin::netSendHello() {
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
 
+// guest: the host's machine of that signature, its own one here when that is equal, else the
+// host's borrowed for the session; false when neither
+bool MainWin::netTakeMachine(const std::string& id, const std::string& sig) {
+	if (sig == xm_signature()) return true;
+	if (netOwnMac.empty()) netOwnMac = conf.macId;		// back to it if the join fails
+	if (((id != conf.macId) || xm_borrowed()) && xm_find(id)) setMachine(id);
+	if (sig != xm_signature()) {
+		emu_lock();
+		xm_borrow(sig);
+		onPrfChange();
+		emu_unlock();
+		emit s_machine();
+	}
+	if (sig != xm_signature()) return false;
+	setMessage(QString(xm_borrowed() ? " Netplay: %0 as the host has it " : " Netplay: switched to %0, the host's machine ")
+		.arg(QString::fromLocal8Bit(xm_find(conf.macId)->name.c_str())));
+	return true;
+}
+
 static void net_refuse(int peer, int why, const QString& words) {
 	npwPut o;
 	o.u8(NPW_REFUSE);
@@ -98,14 +117,10 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		int why = g.u8();
 		QString words = QString::fromStdString(g.str());
 		std::string id = g.str(), sig = g.str();
-		// the host's machine, if there is one here like it: switched to, and asked again
-		if ((why == NPR_MACHINE) && !g.bad && (id != conf.macId) && xm_find(id)) {
-			setMachine(id);
-			if (xm_signature() == sig) {
-				setMessage(QString(" Netplay: switched to %0, the host's machine ").arg(QString::fromStdString(id)));
-				netSendHello();
-				return;
-			}
+		// the host's machine, its own here or borrowed for the session: switched to, asked again
+		if ((why == NPR_MACHINE) && !g.bad && netTakeMachine(id, sig)) {
+			netSendHello();
+			return;
 		}
 		if (why == NPR_MACHINE) words += ". Pick the same machine and its settings, then join again";
 		QMessageBox box(QMessageBox::Warning, "Netplay", words, QMessageBox::Ok, this);
@@ -135,15 +150,12 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_szx(state, &at, &len);
 		// the host switched machines: so does this side, if it has that one alike
 		std::string id, sig;
-		if (ok && np_sync_state_machine(state, &id, &sig) && ((id != conf.macId) || (sig != xm_signature()))) {
-			if ((id != conf.macId) && xm_find(id)) setMachine(id);
-			if (sig != xm_signature()) {
-				np_sync_end(conf.zx);
-				np_leave();
-				QMessageBox::warning(this, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(id)));
-				return;
-			}
-			setMessage(QString(" Netplay: switched to %0, the host's machine ").arg(QString::fromStdString(id)));
+		if (ok && np_sync_state_machine(state, &id, &sig) && ((id != conf.macId) || (sig != xm_signature()))
+				&& !netTakeMachine(id, sig)) {
+			np_sync_end(conf.zx);
+			np_leave();
+			QMessageBox::warning(this, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(id)));
+			return;
 		}
 		if (ok) {
 			np_guards_on();
@@ -155,7 +167,10 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			}
 			emu_unlock();
 		}
-		if (!ok) {
+		if (ok) {
+			netOwnMac.clear();		// in the game: the machine stays the host's after it
+			netBorrowSaid = false;
+		} else {
 			np_sync_end(conf.zx);
 			np_leave();
 			QMessageBox::warning(this, "Netplay", "The host's machine did not come in whole");
@@ -241,6 +256,17 @@ void MainWin::netUpdate() {
 	if (st.noteSeq != netNotes) {
 		netNotes = st.noteSeq;
 		if (!st.notes.empty()) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
+	}
+	// guest: a join that failed before the game puts back the machine it switched from; after
+	// the game the host's settings run on, said once
+	if (!netOwnMac.empty() && ((st.role != NP_ROLE_GUEST) || (st.state == NP_ENDED))) {
+		const std::string back = netOwnMac;
+		netOwnMac.clear();
+		if ((back != conf.macId) || xm_borrowed()) setMachine(back);
+	}
+	if (!netBorrowSaid && (np_sync_status().state == NPS_OFF)) {
+		netBorrowSaid = true;
+		if (xm_borrowed()) statusBar->showMessage(" The host's machine settings stay until another machine is picked ", 10000);
 	}
 	// a wrong password ends a join with nothing else to show for it: said plainly, once
 	if ((st.state == NP_ENDED) && (st.why == NP_WHY_PASSWORD) && (netPassWarned != st.attempt)) {

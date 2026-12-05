@@ -633,6 +633,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QSet<int> netSyncGuests;
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();
+		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
+		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
+		bool netTakeMachine(const std::string& id, const std::string& sig);
 		int netPauseMask(int msk, bool on);
 		bool netHostOnly();
 		// tests (--np-host, --np-join): a session started, guests let in, no questions
