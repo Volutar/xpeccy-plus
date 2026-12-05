@@ -239,14 +239,10 @@ void post_for(unsigned gen, std::function<void()> fn) {
 void note(const std::string& text, const std::string& screen = std::string()) {
 	npSession& s = M().s;
 	xlog(XLG_NET, XLL_INFO, "netplay: %s", text.c_str());
-	s.notes.push_back(text);
-	if (s.notes.size() > 8) s.notes.erase(s.notes.begin());
-	s.noteSeq++;
-	if (!screen.empty()) {
-		s.screen.push_back(screen);
-		if (s.screen.size() > 8) s.screen.erase(s.screen.begin());
-		s.screenSeq++;
-	}
+	std::vector<std::string>& to = screen.empty() ? s.notes : s.screen;
+	to.push_back(screen.empty() ? text : screen);
+	if (to.size() > 8) to.erase(to.begin());
+	(screen.empty() ? s.noteSeq : s.screenSeq)++;
 	s.dirty = true;
 }
 
@@ -378,12 +374,7 @@ npKey password_key(const std::string& password, const std::string& sid) {
 	return k;
 }
 
-// The knock: a guest shows it has the session's password before its host is asked, by a
-// CPace of its own through the lobby (the link makes a fresh one later). The host puts its
-// half, made from a secret it keeps for the session, on the session; a guest gets it with
-// its join, and its description starts "knock <its half> <a packet sealed with the key they
-// share>\n", the packet the join id. Only the same password opens it; the lobby, seeing both
-// halves, has nothing to try passwords against, and a knock tries one password.
+// the knock: the password checked before the host is asked (docs/netplay-protocol.md, Security)
 static const char* NP_KNOCK_TEXT = "xpn2-knock ";
 
 static std::string to_hex(const uint8_t* data, size_t size) {
@@ -412,12 +403,11 @@ std::string knock_line(const npKey& psk, const std::string& hostHello, const std
 	return "knock " + to_hex(mine, sizeof(mine)) + " " + to_hex(pkt.data(), pkt.size()) + "\n";
 }
 
-// host: a description's knock taken off it. 1: the password is right, 0: wrong, -1: no
-// knock (a lobby that does not carry the host's half), or no secret to check it with
+// host: the knock taken off a description; 1 right, 0 wrong, -1 none or no secret (ask as before)
 int knock_check(std::string& desc, const npKey& psk, const uint8_t* secret, const std::string& join) {
 	if (desc.compare(0, 6, "knock ") != 0) return -1;
 	const size_t eol = desc.find('\n');
-	if (eol == std::string::npos) return 0;
+	if (eol == std::string::npos) return secret ? 0 : -1;
 	const std::string line = desc.substr(6, eol - 6);
 	desc.erase(0, eol + 1);
 	if (!secret) return -1;
@@ -773,7 +763,7 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 		if (pkt.size() > sizeof(plain) + NP_SEAL_OVERHEAD) return;
 		const int n = p->crypt.open(pkt.data(), pkt.size(), plain);
 		if (n == -1) {
-			p->bad++;
+			if (p->crypt.ready()) p->bad++;		// one before the hello is only early
 			return;
 		}
 		if (n < 0) return;
@@ -1023,8 +1013,7 @@ void host_announce(bool again) {
 			s.psk = key;
 			s.state = NP_LISTED;
 			s.dirty = true;
-			// the host's half of the knocks, for this id's key; a lobby that does not keep it
-			// leaves the guests knocking without one, asked about as before
+			// the host's half of the knocks; a lobby that does not keep it leaves them unchecked
 			s.knockSet = np_random(s.knockSecret.data(), s.knockSecret.size());
 			if (s.knockSet) patch(QJsonObject{{"knock", QString::fromStdString(knock_hello(key, s.knockSecret.data()))}});
 			xlog(XLG_NET, XLL_INFO, "netplay: hosting %s, STUN %s:%d, %d relay address(es)%s%s", sid.c_str(),

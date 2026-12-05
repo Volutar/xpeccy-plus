@@ -85,10 +85,17 @@ QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app
 	return dlg;
 }
 
+static QString net_url(const QString& text);
+
+// the build's own lobby, as net_url gives it
+static QString net_own() {
+	return net_url(QString(XP_NETPLAY_SERVER));
+}
+
 // the lobby: the one set in the config, else the build's own
 static QString net_server() {
 	if (!conf.netplay.server.empty()) return QString::fromStdString(conf.netplay.server);
-	return QString(XP_NETPLAY_SERVER);
+	return net_own();
 }
 
 // "https://host", or plain "http://" to this machine (a server run here for tests), no
@@ -101,18 +108,17 @@ static QString net_url(const QString& text) {
 	return s;
 }
 
-// the lobbies an address stands for: the build's own is both of the build's (a host falls
-// back to the second, Join lists both); any other, itself
+// the lobbies an address stands for: the build's own is both of the build's, any other itself
 static QStringList net_servers(const QString& url) {
 	QStringList out{url};
 	const QString second = net_url(QString(XP_NETPLAY_SERVER2));
-	if ((url == QString(XP_NETPLAY_SERVER)) && !second.isEmpty() && (second != url)) out << second;
+	if ((url == net_own()) && !second.isEmpty() && (second != url)) out << second;
 	return out;
 }
 
 // what goes in the config: empty while it is the build's own
 static void net_keep_server(const QString& url) {
-	conf.netplay.server = (url == QString(XP_NETPLAY_SERVER)) ? std::string() : url.toStdString();
+	conf.netplay.server = (url == net_own()) ? std::string() : url.toStdString();
 }
 
 static std::string net_app() {
@@ -124,18 +130,17 @@ static QString net_machine() {
 	return mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString();
 }
 
-// the lobby's address: the build's own lobbies and the one kept to pick from, any other
-// typed in (a lost address is picked again)
+// the lobby's address: the build's own and the one kept to pick from, any other typed in
 static QComboBox* net_server_box() {
 	QComboBox* box = new QComboBox;
 	box->setEditable(true);
 	box->setInsertPolicy(QComboBox::NoInsert);
-	const QStringList own = net_servers(QString(XP_NETPLAY_SERVER));
+	const QStringList own = net_own().isEmpty() ? QStringList() : net_servers(net_own());
 	for (const QString& s : own) box->addItem(s);
 	if (own.size() > 1)
 		box->setItemData(0, net_tip({"With the second server below:", "Host falls back to it, Join lists both"}), Qt::ToolTipRole);
 	const QString mine = net_server();
-	if (box->findText(mine) < 0) box->addItem(mine);
+	if (!mine.isEmpty() && (box->findText(mine) < 0)) box->addItem(mine);
 	box->setCurrentText(mine);
 	box->lineEdit()->setPlaceholderText("https://...");
 	box->setMinimumWidth(300);
@@ -226,8 +231,7 @@ class xNetJoinWin : public QDialog {
 		QPushButton* joinBtn;
 		bool asking = false;		// a request of ours is under way
 		unsigned attempt = 0;		// its number in np_status(): what is older is not about it
-		// a refresh asks every lobby the address stands for (net_servers): the answers so
-		// far, by lobby, in the order asked
+		// the answers so far of the lobbies a refresh asks (net_servers), in the order asked
 		unsigned listing = 0;		// which refresh the answers are for
 		QStringList listed;
 		QMap<QString, std::vector<npSessionInfo>> found;
@@ -254,8 +258,7 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	list = new QTreeWidget;
 	list->setRootIsDecorated(false);
 	list->setHeaderLabels({"Session", "Host", "Machine", "Players", "Password"});
-	// widths set once, wide enough for what a column can hold: by the rows they would
-	// jump each time a session comes or goes
+	// widths set once: fitted to the rows they would jump as sessions come and go
 	const QFontMetrics fm(list->font());
 	const int pad = fm.horizontalAdvance("MM");
 	int macW = fm.horizontalAdvance("Machine");
@@ -300,7 +303,8 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	connect(bbox, &QDialogButtonBox::rejected, this, &xNetJoinWin::reject);
 	connect(joinBtn, &QPushButton::clicked, this, &xNetJoinWin::join);
 	connect(again, &QPushButton::clicked, this, &xNetJoinWin::refresh);
-	connect(server->lineEdit(), &QLineEdit::returnPressed, this, &xNetJoinWin::refresh);
+	// Enter on an address in the list comes as activated too
+	connect(server->lineEdit(), &QLineEdit::returnPressed, this, [this]() {if (server->findText(server->currentText()) < 0) refresh();});
 	// a server picked from the list: its sessions at once
 	connect(server, QOverload<int>::of(&QComboBox::activated), this, [this](int) {refresh();});
 	connect(list, &QTreeWidget::itemSelectionChanged, this, &xNetJoinWin::pick);
@@ -360,7 +364,8 @@ void xNetJoinWin::got(unsigned refresh, const QString& from, bool ok, const std:
 	if (any) state->clear();
 	else if (found.size() + failed.size() < listed.size()) state->setText("Asking the server...");
 	else if (found.isEmpty()) state->setText(failed.value(listed[0], failed.first()));
-	else state->setText("No sessions on this server now");
+	else if (failed.isEmpty()) state->setText("No sessions on this server now");
+	else state->setText(QString("No sessions; %0: %1").arg(QUrl(failed.firstKey()).host(), failed.first()));
 	pick();
 }
 
@@ -373,7 +378,7 @@ void xNetJoinWin::pick() {
 
 void xNetJoinWin::join() {
 	QTreeWidgetItem* it = list->currentItem();
-	const QString url = net_url(server->currentText());
+	const QString url = listed.isEmpty() ? QString() : listed[0];		// what was listed, not typed since
 	if (!it || asking || url.isEmpty()) return;
 	// joining ends the session this copy is in: not without asking
 	const npStatus now = np_status();

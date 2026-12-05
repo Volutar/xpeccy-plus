@@ -1731,9 +1731,7 @@ void MainWin::drawText(QPainter* pnt, int x, int y, const QString& text) {
 		if ((c >= 32) && (c < 127) && ((int)c - 32 < glyphs)) {
 			pnt->drawImage(x, y, alphabet, 0, (c - 32) * 12, 12, 12);
 		} else {
-			// past the font's ASCII (a player's name): its cell, the letter from the bundled
-			// monospace font without smoothing, twice a pixel apart: the font's own strokes
-			// are two pixels wide and one high
+			// past the font's ASCII: a mono letter drawn twice a pixel apart, the font's 2x1 strokes
 			static QFont fnt = []() {
 				QFont f("DejaVu Sans Mono");
 				f.setPixelSize(14);

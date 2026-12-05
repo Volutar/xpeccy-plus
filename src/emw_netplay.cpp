@@ -230,16 +230,15 @@ void MainWin::netUpdate() {
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
 		watchTapeSet(conf.zx);
 	}
-	// players in and out over the picture, where they are seen; what else happened, briefly,
-	// where the status bar has room for it
+	// players in and out over the picture, the rest in the status bar
 	if (st.screenSeq != netScreen) {
 		const unsigned fresh = qMin<unsigned>(st.screenSeq - netScreen, (unsigned)st.screen.size());
 		netScreen = st.screenSeq;
-		netNotes = st.noteSeq;
 		QStringList lines;
 		for (size_t i = st.screen.size() - fresh; i < st.screen.size(); i++) lines << QString::fromStdString(st.screen[i]);
 		if (!lines.isEmpty()) setMessage(" " + lines.join(", ") + " ", 4.0);
-	} else if (st.noteSeq != netNotes) {
+	}
+	if (st.noteSeq != netNotes) {
 		netNotes = st.noteSeq;
 		if (!st.notes.empty()) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
 	}
