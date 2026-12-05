@@ -701,7 +701,8 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		}
 		if ((s.stroke > 0) && s.tube) {
 			// A round bar bent along the path: its shadow on what is behind, then narrower and
-			// narrower lines of its colors, each a little towards the light - the crest lit
+			// narrower lines of its colors along the same middle - one crest the whole way, so
+			// the bends read as one part with the straight runs
 			const double w = std::max(s.stroke * u, 1.0);
 			const QVector<QColor> st = s.stops.isEmpty() ? (s.color2.isValid() ? QVector<QColor>{s.color, s.color2} : QVector<QColor>{s.color}) : s.stops;
 			p.setBrush(Qt::NoBrush);
@@ -712,22 +713,12 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 					p.drawPath(path.translated(0.35 * d, 0.7 * d));
 				}
 			}
-			// the inner lines lean to the light, held inside the bar's own outline
-			QPainterPathStroker bar;
-			bar.setWidth(w);
-			bar.setCapStyle(Qt::RoundCap);
-			bar.setJoinStyle(Qt::RoundJoin);
-			const QPainterPath outline = bar.createStroke(path);
 			const int n = st.size();
-			p.save();
 			for (int i = 0; i < n; i++) {
 				const double f = 1.0 - double(i) / n;
-				const double off = (1.0 - f) * w * 0.3;
 				p.setPen(QPen(st[i], std::max(w * f, 0.5), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-				p.drawPath(path.translated(-0.6 * off, -0.8 * off));
-				if (i == 0) p.setClipPath(outline, Qt::IntersectClip);
+				p.drawPath(path);
 			}
-			p.restore();
 			p.setPen(Qt::NoPen);
 			continue;
 		}
