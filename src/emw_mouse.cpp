@@ -26,6 +26,8 @@ static unsigned rawAbs = 0;
 // Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's
 bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
+	// a netplay navigator's left button is its pen: a double click is two dots, not fullscreen
+	if (((act == XMG_LCLICK) || (act == XMG_DBLCLICK)) && netMayPoint()) return false;
 	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, grabMice ? Qt::NoModifier : mods));
 	if (id < 0) return false;
 	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;

@@ -534,7 +534,7 @@ void MainWin::socketRead() {
 			sock->write("nothing\r\n");
 		}
 	} else if (com == "click") {
-		// click X Y [right]: at a point of the window, whatever is there
+		// click X Y [right|double]: at a point of the window, whatever is there
 		if (prm.size() > 2) {
 			QPoint gp = frame->mapToGlobal(QPoint(prm[1].toInt(), prm[2].toInt()));
 			Qt::MouseButton btn = ((prm.size() > 3) && (prm[3] == "right")) ? Qt::RightButton : Qt::LeftButton;
@@ -552,6 +552,14 @@ void MainWin::socketRead() {
 					if (w && (btn == Qt::RightButton)) {	// the window system makes this one of a real click
 						QContextMenuEvent cme(QContextMenuEvent::Mouse, w->mapFromGlobal(gp), gp);
 						QApplication::sendEvent(w, &cme);
+					}
+					if (w && (prm.size() > 3) && (prm[3] == "double")) {	// click X Y double: the second press as Qt gives it
+						QMouseEvent dbl(QEvent::MouseButtonDblClick, w->mapFromGlobal(gp), gp, btn, btn, Qt::NoModifier);
+						QApplication::sendEvent(w, &dbl);
+						if (w) {
+							QMouseEvent rls2(QEvent::MouseButtonRelease, w->mapFromGlobal(gp), gp, btn, Qt::NoButton, Qt::NoModifier);
+							QApplication::sendEvent(w, &rls2);
+						}
 					}
 				}
 			}

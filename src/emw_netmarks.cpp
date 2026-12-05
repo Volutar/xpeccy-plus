@@ -21,9 +21,10 @@
 #define MARK_FADE_MS	700	// ...then fade out together
 #define PTR_SEND_MS	33	// this side's pointer goes this often at most
 #define MARK_TICK_MS	33
-#define RING_DOTS	16	// a click's ring grows to this radius (dots of the picture)...
-#define RING_GROW_MS	350
-#define RING_FADE_MS	350	// ...then on by half as much again, fading out
+#define RING_DOTS	8	// a click's ring grows to this radius (dots of the picture)...
+#define RING_GROW_MS	500
+#define RING_FADE_MS	500	// ...then on by half as much again, fading out and thickening
+#define RING_THICK	2.5	// its line at the end, to the pen's
 #define CLICK_DOTS	2	// a stroke no longer than this (dots) is a click: a ring
 #define PTR_IDLE_MS	3000	// a pointer at rest this long...
 #define PTR_FADE_MS	500	// ...fades out
@@ -298,7 +299,7 @@ struct netMarkView {
 	qreal ptrAlpha = 1.0;		// its fade, at rest
 	QList<QVector<QPoint>> strokes;
 	qreal alpha = 1.0;		// the strokes' fade
-	struct ring {QPoint at; qreal r; qreal a;};	// r in dots
+	struct ring {QPoint at; qreal r; qreal a; qreal w;};	// r in dots; w the line to the pen's
 	QList<ring> rings;
 };
 
@@ -335,10 +336,10 @@ std::vector<netMarkView> MainWin::netMarksView(bool own) {
 			const double p = now - r.t;
 			if (p < RING_GROW_MS) {
 				const double x = qMax(0.0, p / RING_GROW_MS);
-				v.rings.push_back({r.at, RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x)), 1.0});
+				v.rings.push_back({r.at, RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x)), 1.0, 1.0});
 			} else if (p < RING_GROW_MS + RING_FADE_MS) {
 				const double q = (p - RING_GROW_MS) / RING_FADE_MS;
-				v.rings.push_back({r.at, RING_DOTS * (1.0 + 0.5 * q), 1.0 - q});
+				v.rings.push_back({r.at, RING_DOTS * (1.0 + 0.5 * q), 1.0 - q, 1.0 + (RING_THICK - 1.0) * q});
 			}
 		}
 		const qint64 rest = now - m.movedAt;
@@ -367,9 +368,10 @@ static void marks_paint(QPainter& pnt, const std::vector<netMarkView>& views, st
 			rc.setAlphaF(g.a);
 			const QPointF at = map(g.at);
 			const qreal r = g.r * dot;
-			pnt.setPen(QPen(QColor(0, 0, 0, int(140 * g.a)), width + 2));
+			const qreal w = width * g.w;
+			pnt.setPen(QPen(QColor(0, 0, 0, int(140 * g.a)), w + 2));
 			pnt.drawEllipse(at, r * ax, r);
-			pnt.setPen(QPen(rc, width));
+			pnt.setPen(QPen(rc, w));
 			pnt.drawEllipse(at, r * ax, r);
 		}
 		// one path: the shade under every line, and a crossing faded no darker than the rest
