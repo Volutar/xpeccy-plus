@@ -71,6 +71,7 @@
 
 #include "xcore/vfilters.h"
 #include "xcore/vscalers.h"
+#include "xcore/smalltext.h"
 #include "xcore/vidrec.h"
 #include "xcore/dezog.h"
 
@@ -1571,6 +1572,73 @@ void MainWin::rzxStateChanged(int state) {
 	}
 }
 
+// Crisp Text's screen in the machine's raster, read under frame_shown_lock (the emulation may change it after)
+struct xStxtAt {
+	int x0, y0;		// the screen, in pixels and lines
+	int stride;		// pixels a raster line
+	int bytes;		// the raster
+};
+
+static bool stxt_on(Computer* comp, xStxtAt* at) {
+	Video* vid = comp->vid;
+	if (comp->flgDBG || !stxt_screen(vid)) return false;
+	at->stride = vid->full.x * 2;
+	at->bytes = vid_raster_bytes(vid);
+	if ((vid->bord.x + 256 > vid->full.x) || (vid->bord.y + 192 > at->bytes / (at->stride * 4))) return false;
+	at->x0 = vid->bord.x * 2;
+	at->y0 = vid->bord.y;
+	return stxt_shared()->loaded();
+}
+
+// the shown frame and its raster, read under frame_shown_lock; with Crisp Text a copy redrawn after the lock
+struct xShownFrame {
+	const unsigned char* img;
+	bool held;
+	int rows;		// text rows Crisp Text redrew
+	int lineBytes;
+	int lines;
+	int fullPx;		// pixels a raster line
+	QRect cut;		// the window's part, in pixels and lines
+};
+
+static std::vector<uint32_t> stxtCopy;		// gui thread only
+
+static xShownFrame shown_take(Computer* comp, xFrameNums* nums) {
+	if (conf.vid.smallText) stxt_shared();		// its library read before the lock, not under it
+	Video* vid = comp->vid;
+	xShownFrame f;
+	f.img = frame_shown_lock();
+	if (nums) frame_shown_nums(nums);
+	f.held = true;
+	f.rows = 0;
+	f.lineBytes = bytesPerLine;
+	f.lines = bufSize / bytesPerLine;
+	f.fullPx = vid->full.x * 2;
+	f.cut = QRect(vid->lcut.x * 2, vid->lcut.y, vid->vsze.x * 2, vid->vsze.y);
+	xStxtAt at;
+	if (!stxt_on(comp, &at)) return f;
+	stxtCopy.resize(at.bytes / 4);
+	memcpy(stxtCopy.data(), f.img, (size_t)at.bytes);
+	frame_shown_unlock();
+	f.held = false;
+	f.img = (const unsigned char*)stxtCopy.data();
+	f.lineBytes = at.stride * 4;
+	f.lines = at.bytes / f.lineBytes;
+	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0);
+	return f;
+}
+
+static void shown_done(const xShownFrame& f) {
+	if (f.held) frame_shown_unlock();
+}
+
+// the next picture uploaded shows it: the frame timer uploads one while paused too
+void MainWin::smallTextSet(bool on) {
+	conf.vid.smallText = on;
+	syncActions();
+	saveConfig();
+}
+
 // Hand the shown part of the raster to the texture. The rest of the buffer is
 // skipped by the unpack settings, so the frame stays whole in memory and can be
 // read out again with new bounds - that is what makes a border change take
@@ -1578,23 +1646,22 @@ void MainWin::rzxStateChanged(int state) {
 void MainWin::uploadFrame() {
 	if (!glw) return;
 	Computer* comp = conf.zx;
-	Video* vid = comp->vid;
-	// GL_UNPACK_ROW_LENGTH and friends are core in GL 3.3 and GLES 3.0, which
-	// is what the shaders here ask for anyway ("#version 330" / "300 es"), so
-	// a context that has no unpack settings could not draw the picture either
-	glPixelStorei(GL_UNPACK_ROW_LENGTH, vid->full.x * 2);
-	glPixelStorei(GL_UNPACK_SKIP_PIXELS, vid->lcut.x * 2);
-	glPixelStorei(GL_UNPACK_SKIP_ROWS, vid->lcut.y);
-	const unsigned char* img = frame_shown_lock();
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, vid->vsze.x * 2, vid->vsze.y, 0,
-		GL_RGBA, GL_UNSIGNED_BYTE, comp->flgDBG ? scrimg : img);
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
-	slot.size = QSize(vid->vsze.x * 2, vid->vsze.y);
-	frame_shown_nums(&slot.nums);
+	const xShownFrame f = shown_take(comp, &slot.nums);
+	slot.size = f.cut.size();
 	ringSeq[curtex] = ringCount;
-	frame_shown_unlock();
+	stxtRows = f.rows;
+	// GL_UNPACK_ROW_LENGTH and friends are core in GL 3.3 and GLES 3.0, which
+	// is what the shaders here ask for anyway ("#version 330" / "300 es"), so
+	// a context that has no unpack settings could not draw the picture either
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, f.fullPx);
+	glPixelStorei(GL_UNPACK_SKIP_PIXELS, f.cut.x());
+	glPixelStorei(GL_UNPACK_SKIP_ROWS, f.cut.y());
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, f.cut.width(), f.cut.height(), 0,
+		GL_RGBA, GL_UNSIGNED_BYTE, comp->flgDBG ? scrimg : f.img);
+	shown_done(f);
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 	glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
 	glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
@@ -1772,12 +1839,12 @@ void MainWin::paintPlain(QPainter& pnt) {
 	for (const QRect& rc : QRegion(area).subtracted(pic))
 		pnt.fillRect(rc, Qt::black);
 	Computer* comp = conf.zx;
-	Video* vid = comp->vid;
 	// cut out under the lock and scaled after it: the emulation waits on it
-	const unsigned char* shown = frame_shown_lock();
-	QImage img = QImage(comp->flgDBG ? scrimg : shown, vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888)
-		.copy(vid->lcut.x * 2, vid->lcut.y, vid->vsze.x * 2, vid->vsze.y);
-	frame_shown_unlock();
+	const xShownFrame f = shown_take(comp, NULL);
+	stxtRows = f.rows;
+	QImage img = QImage(comp->flgDBG ? scrimg : f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888)
+		.copy(f.cut);
+	shown_done(f);
 	pnt.drawImage(pic, img);
 	pnt.restore();
 }
@@ -2924,9 +2991,11 @@ static QImage shot_picture(Computer* comp) {
 	vCoord sze = conf.scrShot.noBorder ? vid->scrn : vid_crop_size(vid, vid->brdmode);
 	int x = vid->bord.x - (sze.x - vid->scrn.x) / 2;
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
-	QImage img(frame_shown_lock(), vid->full.x * 2, bufSize / bytesPerLine, bytesPerLine, QImage::Format_RGBA8888);
+	// small text redrawn as the window shows it: its half-dots make a hi-res shot
+	const xShownFrame f = shown_take(comp, NULL);
+	QImage img(f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
-	frame_shown_unlock();
+	shown_done(f);
 	if (img.isNull()) return img;
 	img = img.convertToFormat(QImage::Format_RGB32);	// no alpha for a viewer to find
 	int n = qMax(1, conf.scrShot.scale);
@@ -3840,8 +3909,11 @@ void MainWin::initMenuBar() {
 	intAct = cutAction(viewMenu, "Integer Scale", XCUT_INTSCALE);
 	intAct->setCheckable(true);
 	viewMenu->addSeparator();
+	// the picture's filters: the display's shaders, the palette, the small text redrawn
 	viewMenu->addMenu(shdMenu);
 	viewMenu->addMenu(palMenu);
+	stxtAct = cutAction(viewMenu, "Crisp Text", XCUT_SMALLTEXT);
+	stxtAct->setCheckable(true);
 	viewMenu->addSeparator();
 #ifndef __APPLE__
 	mbShowAct = cutAction(viewMenu, "Menu Bar", XCUT_MENUBAR);

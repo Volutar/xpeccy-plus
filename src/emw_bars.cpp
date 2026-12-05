@@ -582,6 +582,13 @@ void MainWin::initBars() {
 	sbMouseIcon = new QLabel;
 	sbInputBox = pair(sbJoyIcon, sbMouseIcon);
 	sbInputBox->layout()->setSpacing(6);		// two lights, not a light and its text
+	// Crisp Text: its room kept while it is on, so the lights do not shift as Aa comes and goes
+	sbText = new QLabel;
+	sbText->ensurePolished();
+	sbText->setFixedWidth(sbText->fontMetrics().horizontalAdvance(" Aa "));
+	sbText->setAlignment(Qt::AlignCenter);
+	sbText->setVisible(false);
+	sb->addPermanentWidget(sbText);
 	// as wide as the longest they can say, or every change of clock or rate
 	// would shift the lights to their left
 	auto fixed = [sb](QLabel* lab, const char* longest) {
@@ -971,6 +978,7 @@ void MainWin::syncActions() {
 	ratioAct->setChecked(conf.vid.keepRatio);
 	intAct->setChecked(conf.vid.intScale);
 	intAct->setEnabled(conf.vid.keepRatio);		// a stretched picture has no scale to keep whole
+	stxtAct->setChecked(conf.vid.smallText);
 	for (int i = 0; i < sizeActs.size(); i++)
 		sizeActs[i]->setChecked(conf.vid.scale == i + 1);
 }
@@ -1055,6 +1063,10 @@ void MainWin::updateStatus() {
 	// VSync said while it holds the machine to the display's rate
 	sbFps->setText(conf.emu.pause ? QString(" paused ") : QString(" %0 fps%1 ").arg(conf.vid.curfps, 0, 'f', 1)
 		.arg(pacing_locked() ? ", VSync" : ""));
+	sbText->setVisible(conf.vid.smallText);
+	sbText->setText(stxtRows ? QString("Aa") : QString());
+	const QString textTip = stxtRows ? QString("Crisp Text: %0 rows redrawn").arg(stxtRows) : QString();
+	if (sbText->toolTip() != textTip) sbText->setToolTip(textTip);
 	// the light stays with no tape in: a click on it is the way to one
 	Tape* tape = comp->tape;
 	if (tapeLight != sbTapeShown) {

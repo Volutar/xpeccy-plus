@@ -12,6 +12,8 @@ to the settings it explains. This section grows as more pages are written.
   how to get the least of it.
 - [Anti-flicker](antiflicker.md) - why Spectrum pictures flicker on a modern screen, and how
   the frames are mixed back without blurring what moves.
+- [Crisp Text](crisp-text.md) - how small text is found on the screen without knowing the
+  program, where its sharper letters come from, and why it is for reading, not for games.
 - [Tape loading by itself](tape-loading.md) - how a loader is recognized, and what auto play,
   fast loading, flash loading and edge detection do with it.
 - [Keeping time and going back](frame-timing.md) - how the machine keeps its exact speed, what
@@ -30,6 +32,7 @@ to the settings it explains. This section grows as more pages are written.
 
 input-lag
 antiflicker
+crisp-text
 tape-loading
 frame-timing
 ula-snow-floating-bus

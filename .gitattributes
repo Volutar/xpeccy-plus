@@ -6,6 +6,7 @@ config/profiles/**/*.cmos binary
 config/profiles/**/*.nvram binary
 res/nvram/*.cmos binary
 res/nvram/*.nvram binary
+res/smalltext/*.bin binary
 config/boot.$B binary
 # esxDOS as Papaya Dezign released it: dot commands have no extension, and every
 # file stays byte-identical to the release

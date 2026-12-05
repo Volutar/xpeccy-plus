@@ -33,6 +33,9 @@ The menus are described in [Menu bar](menu-bar.md), and the buttons in
 5. the CPU clock in MHz;
 6. frames per second, or **paused**.
 
+**Aa**, before the CPU clock, shows while [Crisp Text](view.md#crisp-text) draws
+rows of text again.
+
 The tape and drive lights work the same way: dim - nothing is in, gray - a tape or a disk
 is in, green - reading, red - writing. While reading or writing, a light blinks. The tape
 light blinks between its color and a brighter one all the time the tape moves. A drive

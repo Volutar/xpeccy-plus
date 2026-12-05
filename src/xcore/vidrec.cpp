@@ -37,6 +37,7 @@
 #include "sound.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "rewind.h"
+#include "smalltext.h"
 #include "../libxpeccy/video/video.h"
 #include "../libxpeccy/cpu/Z80/z80.h"
 #include "../libxpeccy/xlog.h"
@@ -52,6 +53,8 @@ struct vrJob {
 	int copies;		// frames of video it stands for
 	double smp;		// samples of sound those frames last
 	std::vector<sndPair> snd;
+	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
+	int textY = -1;
 };
 
 class vrWriter : public QThread {
@@ -870,7 +873,8 @@ void vrec_sample(sndPair lev) {
 }
 
 // the shown part of the raster, centred on the canvas: fullscreen can widen it
-static void grab_picture(Video* vid, QByteArray& out) {
+static void grab_picture(Video* vid, vrJob* job) {
+	QByteArray& out = job->pic;
 	out.resize(vrW * vrH * 4);
 	int sw = vid->vsze.x * 2;
 	int sh = vid->vsze.y;
@@ -885,6 +889,16 @@ static void grab_picture(Video* vid, QByteArray& out) {
 		memcpy(dst, src, cw * 4);
 		src += bytesPerLine;
 		dst += vrW * 4;
+	}
+	// Crisp Text: redrawn by the writer, off the emulation's time, where the whole screen was copied
+	if (stxt_screen(vid)) {
+		const int x0 = (vid->bord.x - vid->lcut.x) * 2 - sx + dx;
+		const int y0 = (vid->bord.y - vid->lcut.y) - (sh - ch) / 2 + (vrH - ch) / 2;
+		const int top = (vrH - ch) / 2;
+		if ((x0 >= dx) && (y0 >= top) && (x0 + 512 <= dx + cw) && (y0 + 192 <= top + ch)) {
+			job->textX = x0;
+			job->textY = y0;
+		}
 	}
 }
 
@@ -944,7 +958,7 @@ void vrec_frame(Computer* comp) {
 	job->snd.swap(emSnd);
 	emSnd.reserve(job->snd.size());		// the next frame takes about as many
 	if (vrSrc == VREC_SRC_PICTURE)
-		grab_picture(vid, job->pic);
+		grab_picture(vid, job);
 	vr_push(job);
 }
 
@@ -1050,7 +1064,12 @@ void vrWriter::run() {
 				fwrite(abuf.data(), 2, abuf.size(), wav);
 				wavBytes += abuf.size() * 2;
 			}
-			// the picture, as many times as it lasts
+			// the picture, as many times as it lasts; Crisp Text by a reader of this thread's own
+			if (job->textX >= 0) {
+				static xSmallText* st = NULL;
+				if (!st) st = stxt_new();
+				st->redraw((uint32_t*)job->pic.data(), vrW, job->textX, job->textY);
+			}
 			if (screenPic.isEmpty()) screenPic = screen_frame(QImage());
 			const QByteArray& pic = job->pic.isEmpty() ? screenPic : job->pic;
 			for (int i = 0; ok && (i < job->copies); i++) {
