@@ -105,13 +105,17 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			net_refuse(peer, NPR_ROMS, QString("The host's %0 has other ROMs").arg(QString::fromStdString(conf.macId)));
 			return;
 		}
-		if (!netSyncGuests.isEmpty() && !netSyncGuests.contains(peer)) {
-			net_refuse(peer, NPR_FULL, "Two play at a time for now");
+		// the first slot no guest has: 1 to 3, the host's is 0
+		int slot = netSyncGuests.value(peer, 0);
+		for (int s = 1; !slot && (s < NPW_SLOTS); s++)
+			if (!netSyncGuests.values().contains(s)) slot = s;
+		if (!slot) {
+			net_refuse(peer, NPR_FULL, "The session is full");
 			return;
 		}
-		netSyncGuests.insert(peer);
+		netSyncGuests.insert(peer, slot);
 		np_sync_host_start(conf.zx);
-		np_sync_admit(peer, 1);
+		np_sync_admit(peer, slot);
 		return;
 	}
 	if ((type == NPW_REFUSE) && (st.role == NP_ROLE_GUEST)) {
@@ -234,9 +238,14 @@ void MainWin::netUpdate() {
 		for (auto it = netSyncGuests.begin(); it != netSyncGuests.end();) {
 			bool here = false;
 			for (const npPeerInfo& p : st.peers)
-				if (p.id == *it) here = true;
-			if (here) ++it;
-			else it = netSyncGuests.erase(it);
+				if (p.id == it.key()) here = true;
+			if (here) {
+				++it;
+				continue;
+			}
+			// the others play on: its slot empties at a frame end
+			if (netSyncGuests.size() > 1) np_sync_part(it.key());
+			it = netSyncGuests.erase(it);
 		}
 	}
 	if ((np_sync_status().state != NPS_OFF) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
@@ -464,7 +473,7 @@ std::vector<std::pair<int, QString>> MainWin::netPlayers() {
 	if (st.role == NP_ROLE_HOST) {
 		out.push_back({0, me + " (host)"});
 		for (const npPeerInfo& p : st.peers)
-			if (netSyncGuests.contains(p.id)) out.push_back({1, QString::fromStdString(p.name)});
+			if (netSyncGuests.contains(p.id)) out.push_back({netSyncGuests.value(p.id), QString::fromStdString(p.name)});
 	} else if (st.role == NP_ROLE_GUEST) {
 		for (const npPeerInfo& p : st.peers) {
 			out.push_back({0, QString::fromStdString(p.name) + " (host)"});

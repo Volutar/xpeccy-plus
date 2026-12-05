@@ -106,6 +106,8 @@ void np_sync_host_start(Computer*);
 // host: a guest whose HELLO was right: the machine goes to it at the next frame end, and
 // slot `slot` once it has caught up
 void np_sync_admit(int peer, int slot);
+// host: a guest gone while others play: its slot is empty from the first record not heard
+void np_sync_part(int peer);
 // guest: a STATE's machine is in (np_szx_put, held): the session goes on from its frame end
 bool np_sync_state_in(Computer*, int peer, const std::vector<uint8_t>& msg);
 // a STATE's snapshot, for the window to put in first; false: broken

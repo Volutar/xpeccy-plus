@@ -630,7 +630,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void initNetplay();
 		// a netplay session (npsync.h): the HELLO said, the guests in it
 		unsigned netHelloFor = 0;		// the attempt the HELLO went for
-		QSet<int> netSyncGuests;
+		QMap<int, int> netSyncGuests;		// host: the guests in the game, each with its slot
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();
 		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
