@@ -101,6 +101,9 @@ own settings of that machine stay as they were. While the session lasts, the hos
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
 
+A hard disk or SD card image does not come over: start with the same image on every
+computer. A program that writes to one can leave the copies different.
+
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with
 them. On a slow link you may see the other player's figure jump a little. How this works is
