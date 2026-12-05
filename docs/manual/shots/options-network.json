@@ -54,7 +54,11 @@
     },
     {
       "n": 6,
-      "widget": "optNetLobby"
+      "widgets": [
+        "optNetLobby",
+        "optNetLobbyAdd",
+        "optNetLobbyDel"
+      ]
     },
     {
       "n": 7,

@@ -33,7 +33,10 @@ Options, a tab); "click-nowait" for one that opens a menu. The picture is the
 window "winshot" takes when the steps are done: a menu or dialog open over the
 main window, a tool window, or the main window. A frame is {"n", "widget"} or
 {"n", "rect": [x, y, w, h]}, in the picture's own coordinates; "widget" is an
-object name or a class name, as the control port's widget-rect takes it.
+object name or a class name, as the control port's widget-rect takes it ("widgets":
+a list, framed as one). A frame goes round its widget; "pad" is the most it may
+stand out of it, for a label close by that no frame names (0: on its edge; a
+"rect" frame, -2: inside it).
 
 The program runs with a fresh copy of the factory settings, on a desktop of its
 own on Windows (nothing shows on yours), and is stopped when the picture is
@@ -211,6 +214,41 @@ def rect_of(port, widget):
 
 
 BADGE = 11          # radius of a number's circle
+STROKE = 3          # a frame's line
+OUTSET = STROKE + 1     # a frame goes round its widget, a pixel clear of it
+APART = 2           # the least clear gap between two frames
+
+
+def outsets(rects, width, height, caps):
+    """How far each frame stands out of its widget on each side (left, top, right,
+    bottom): OUTSET; less, down to inside the widget, where a neighbour's widget is
+    close, so two frames stay APART; and inside the picture. A widget within
+    another's rectangle (a field in its group) does not count. caps: a frame's own
+    "pad", the most it stands out anywhere (a label close by that no frame names)."""
+    out = []
+    for i, (x, y, w, h) in enumerate(rects):
+        side = [OUTSET] * 4
+        if caps[i] is not None:
+            side = [min(v, caps[i]) for v in side]
+        for j, (x2, y2, w2, h2) in enumerate(rects):
+            if i == j:
+                continue
+            gx = max(x2 - (x + w), x - (x2 + w2))     # the gap across, < 0 if they overlap
+            gy = max(y2 - (y + h), y - (y2 + h2))     # the gap down
+            if gx < 0 and gy < 0:
+                continue
+            if gy < 0 <= gx:        # side by side: the sides facing each other
+                k = 2 if x2 >= x + w else 0
+                side[k] = min(side[k], (gx - APART) // 2)
+            elif gx < 0 <= gy:      # one above the other
+                k = 3 if y2 >= y + h else 1
+                side[k] = min(side[k], (gy - APART) // 2)
+        side[0] = min(side[0], x)
+        side[1] = min(side[1], y)
+        side[2] = min(side[2], width - (x + w))
+        side[3] = min(side[3], height - (y + h))
+        out.append(side)
+    return out
 
 
 def annotate(img, frames, crop, zoom=1, top=False, inside=False):
@@ -239,6 +277,7 @@ def annotate(img, frames, crop, zoom=1, top=False, inside=False):
         out.paste(img, (margin, 0))
     d = ImageDraw.Draw(out)
     font = ImageFont.truetype(str(ROOT / "DejaVuSansMono.ttf"), 15)
+    rects = []
     for fr in frames:
         x, y, w, h = [v * zoom for v in fr["rect"]]
         x -= ox * zoom
@@ -247,8 +286,13 @@ def annotate(img, frames, crop, zoom=1, top=False, inside=False):
             y += margin
         else:
             x += margin
-        # inside the widget by a pixel or two, so neighbours' frames do not overlap
-        d.rounded_rectangle([x + 2, y + 2, x + w - 3, y + h - 3], radius=4, outline=ACCENT, width=3)
+        rects.append([x, y, w, h])
+    # a rect given by hand was fitted to a frame 2 px inside it: drawn so still
+    sides = outsets(rects, out.width, out.height, [fr.get("pad", -2 if fr.get("hand") else None) for fr in frames])
+    for fr, (x, y, w, h), (pl, pt, pr, pb) in zip(frames, rects, sides):
+        # round the widget
+        box = [x - pl, y - pt, x + w - 1 + pr, y + h - 1 + pb]
+        d.rounded_rectangle(box, radius=4 + max(0, min(pl, pt, pr, pb)), outline=ACCENT, width=STROKE)
         if inside:
             # "at": where the number goes from the frame's corner, for a frame too
             # small to hold it
@@ -261,13 +305,13 @@ def annotate(img, frames, crop, zoom=1, top=False, inside=False):
             at = fr.get("at", w // 2)
             dx = {"left": r + 6, "right": w - r - 6}.get(at, w // 2) if isinstance(at, str) else at
             cx, cy = x + dx, r + 2
-            d.line([cx, cy + r, cx, y + 3], fill=ACCENT, width=3)
+            d.line([cx, cy + r, cx, box[1] + 1], fill=ACCENT, width=STROKE)
         else:
             # level with a short frame's middle, near a tall one's top
             cy = y + h // 2 if h <= 4 * r else y + 2 * r
             cy = min(max(cy, r + 1), out.height - r - 2)
             cx = r + 2
-            d.line([cx + r, cy, x + 3, cy], fill=ACCENT, width=3)
+            d.line([cx + r, cy, box[0] + 1, cy], fill=ACCENT, width=STROKE)
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ACCENT, outline=(255, 255, 255), width=2)
         d.text((cx, cy), str(fr["n"]), font=font, fill=(255, 255, 255), anchor="mm",
             stroke_width=1, stroke_fill=(255, 255, 255))
@@ -357,7 +401,7 @@ def shoot(src, name, exe):
                     print(f"  {step[0]} {step[1]}: {click_in(port, *step[1:4], tmp, step[0] == 'click', button)}")
                 else:
                     print(f"  {step[1]}: {port.run(step[1])}")
-            frames = [dict(fr, rect=fr.get("rect") or union([rect_of(port, w)
+            frames = [dict(fr, hand="rect" in fr, rect=fr.get("rect") or union([rect_of(port, w)
                 for w in fr.get("widgets", [fr.get("widget")])])) for fr in spec.get("frames", [])]
             crop = spec.get("crop")
             if isinstance(crop, dict) and ("widget" in crop or "widgets" in crop):

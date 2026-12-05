@@ -50,11 +50,17 @@
     },
     {
       "n": 5,
-      "widget": "npRelay"
+      "widgets": [
+        "npRelay",
+        "npRelayDesc"
+      ]
     },
     {
       "n": 6,
-      "widget": "npGuestPause"
+      "widgets": [
+        "npGuestPause",
+        "npGuestPauseDesc"
+      ]
     }
   ]
 }
