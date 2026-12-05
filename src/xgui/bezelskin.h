@@ -46,6 +46,7 @@ struct xBezelShape {
 	double bar = 0.4;		// ...Holes: round holes that wide, `pitch` apart, in rows
 	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right; below 0: pressed in
 	double stroke = 0;		// an outline that wide instead of a fill
+	bool tube = false;		// ...a round bar along the outline: its colors from the rim in to the lit crest
 	bool across = false;		// the colors run left to right, not down
 	double glow = 0;		// a lamp: a halo that far round it, its light added
 	bool span = false;		// as wide as the cabinet, but for insetL and insetR at its sides (x, w unused)

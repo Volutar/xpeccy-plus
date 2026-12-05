@@ -195,6 +195,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.serif = (so.value("font").toString() == "serif");
 		s.stroke = held(num(so, "stroke", 0), 0, 20);
 		s.across = so.value("across").toBool();
+		s.tube = so.value("tube").toBool();
 		s.glow = held(num(so, "glow", 0), 0, 50);
 		// (a row of a hundred is a grille's work)
 		const QJsonArray rep = so.value("repeat").toArray();
@@ -697,6 +698,29 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			const QRectF rc = place(org);
 			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
 			else path.addRoundedRect(rc, s.radius * u, s.radius * u);
+		}
+		if ((s.stroke > 0) && s.tube) {
+			// A round bar bent along the path: its shadow on what is behind, then narrower and
+			// narrower lines of its colors, each a little towards the light - the crest lit
+			const double w = std::max(s.stroke * u, 1.0);
+			const QVector<QColor> st = s.stops.isEmpty() ? (s.color2.isValid() ? QVector<QColor>{s.color, s.color2} : QVector<QColor>{s.color}) : s.stops;
+			p.setBrush(Qt::NoBrush);
+			if (s.drop > 0) {
+				const double d = s.drop * u;
+				for (int k = 2; k >= 0; k--) {
+					p.setPen(QPen(QColor(0, 0, 0, 34), w * (1.0 + 0.45 * k), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+					p.drawPath(path.translated(0.35 * d, 0.7 * d));
+				}
+			}
+			const int n = st.size();
+			for (int i = 0; i < n; i++) {
+				const double f = 1.0 - double(i) / n;
+				const double off = (1.0 - f) * w * 0.3;
+				p.setPen(QPen(st[i], std::max(w * f, 0.5), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+				p.drawPath(path.translated(-0.6 * off, -0.8 * off));
+			}
+			p.setPen(Qt::NoPen);
+			continue;
 		}
 		if (s.stroke > 0) {
 			// an outline: a line at least a pixel wide, a thinner one as much fainter

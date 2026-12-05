@@ -108,6 +108,8 @@ before. A rect, ellipse, poly, text or path may have:
   up left of its middle, as on a dome;
 - `shine` - a gloss over its upper half, that strong (0 to 1);
 - `drop` - a soft shadow that far below it, on what is behind;
+- `tube: true` (with `stroke`) - a round bar bent along its outline, its colors from the
+  rim in to the lit crest, as a handle;
 - `knurl` (an ellipse) - that many grooves round its rim, as on a knob;
 - `glow` - a lamp: a halo that far round it, the brighter in a dark room.
 
