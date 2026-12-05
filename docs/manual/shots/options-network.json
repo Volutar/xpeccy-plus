@@ -3,7 +3,8 @@
     "GENERAL": {
       "netplay.name": "Alice",
       "netplay.session": "Manic Miner night",
-      "netplay.lobby": "https://lobby.example.org"
+      "netplay.lobby": "https://lobby.example.org",
+      "netplay.guestpause": "yes"
     }
   },
   "steps": [
@@ -37,19 +38,27 @@
     },
     {
       "n": 2,
-      "widget": "optNetSession"
-    },
-    {
-      "n": 3,
       "widget": "optNetLobby"
     },
     {
-      "n": 4,
+      "n": 3,
       "widget": "optNetOwnServer"
     },
     {
-      "n": 5,
+      "n": 4,
       "widget": "optNetDelay"
+    },
+    {
+      "n": 5,
+      "widget": "optNetSession"
+    },
+    {
+      "n": 6,
+      "widget": "optNetRelay"
+    },
+    {
+      "n": 7,
+      "widget": "optNetGuestPause"
     }
   ]
 }

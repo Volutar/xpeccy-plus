@@ -21,7 +21,6 @@ in releases.
 1. **Your name** - the name the other players see, the one on the
    [Network page](options-network.md) of **Options**: a change here is kept there too.
 2. **Session name** - the session's name in the list. Left empty, it is the machine's name.
-   It is kept on the Network page too.
 3. **Password** - optional. A guest has to type it to join. The server never receives the
    password, and a guest with a wrong one is turned away before you are asked.
 4. **Server** - the netplay server that keeps the list (see [The server](#the-server)).
@@ -30,6 +29,9 @@ in releases.
    With no relay at all, nobody can join.
 6. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
    you resumes it. Off, only you can pause (see [What the host does](#what-the-host-does)).
+
+**Your name**, **Session name**, **Relay only** and **Guests may pause** start as set on the
+[Network page](options-network.md), and a change here is kept there.
 
 Click **Host**. The session goes into the list, and the netplay light comes on in the
 status bar (see [The light](#the-light)).
