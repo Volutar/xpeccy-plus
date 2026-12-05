@@ -12,8 +12,8 @@ sharp at any size.
   the screen, the Xpeccy+ name plate, a speaker grille and a power lamp.
 - `pvm.json` - Sony PVM: the broadcast monitor (the PVM-14M4U), its deep tunnel, controls
   and handles.
-- `1084s.json` - Commodore 1084S: the beige monitor (the Philips-made 1084S-P), its insert,
-  door and tilt foot.
+- `1084.json` - Commodore 1084: the beige monitor, its insert, the niche of its knobs with
+  the door off, and tilt foot.
 - `tv.json` - Philips TV: a black CRT TV of the 2000s with its jacks and buttons.
 - `serif-font.ttf` - the serif some makers' names are lettered in: Liberation Serif Bold
   2.1.5 (SIL Open Font License 1.1) cut down to ASCII and renamed, by `tools/bezel_font.py`.
