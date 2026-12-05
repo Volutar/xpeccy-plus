@@ -18,16 +18,20 @@
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known to 4]}
 			// [runs n]{[slot][first 4][count]{[len varint][record]}}
-	NPW_HELLO,	// guest: [build][machine id][machine][ROMs 8], strings as [len varint][bytes]
+	NPW_HELLO,	// guest: [build][machine id][machine][ROMs 8][NPHF_*], strings as [len varint][bytes]
 	NPW_REFUSE,	// host: [why: NPR_*][words][the host's machine id][machine]
 	NPW_STATE,	// host: the machine at a frame end, before its records (npsync.cpp)
 	NPW_PLAY,	// guest: caught up, its slot may play
 	NPW_PLAYING,	// host: [frame 4][flags: NPF_*] the guest's slot plays from it
 	NPW_HOLD,	// host: [why: NPH_*][frame 4] the session holds; a STATE past that frame ends it
 	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on (NPF_GUEST_PAUSE)
+	NPW_ROSTER,	// host: [n][this guest's row]{[slot, 255 none][role: NPRO_*][name]}, the host's first
 };
 
+enum {NPRO_PLAY = 0, NPRO_POINT, NPRO_WATCH};	// a slot; none, its pointer shown; none
+
 #define NPF_GUEST_PAUSE	1		// PLAYING: a guest's Pause holds everyone
+#define NPHF_WATCH	1		// HELLO: it joins to watch, with no slot
 
 enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER};
 

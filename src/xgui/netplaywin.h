@@ -20,7 +20,16 @@ void net_join_window(QWidget* parent);
 // the session's status changed: the Join window, if open, follows it
 void net_join_update(const npStatus& st);
 // who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
-void net_players_window(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who);
+// one in the session, as the Players window lists it
+struct netPlayer {
+	int peer = -1;		// the host's link to it; -1 the host itself, or not known (a guest's list)
+	int slot = -1;		// -1 none
+	int role = 0;		// NPRO_*
+	QString name;
+	bool me = false;
+};
+// role: the host's, to give a participant another (NPRO_*)
+void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role);
 // a host's question about a guest knocking, shown, not waited for: answer gets the pick
 // (closing the window refuses)
 class QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app, std::function<void(bool)> answer);
@@ -33,3 +42,5 @@ QString net_menu_text(const std::string& text);
 // the build's own lobbies, as the Server lists show them; an address cleaned, empty if none
 QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
+// the next join is to watch, with no slot (the HELLO says it)
+extern bool net_watch;

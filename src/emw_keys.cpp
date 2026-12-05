@@ -449,6 +449,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_CARD_REFRESH:
 				folderRefreshAll();
 				break;
+			case XCUT_NP_ALLWATCH:
+				netAllWatch();
+				break;
 			case XCUT_TAPE_START:
 				tapStateChanged(TW_REWIND, 0);
 				setMessage(" tape to start ");

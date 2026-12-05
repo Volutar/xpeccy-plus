@@ -96,7 +96,7 @@ struct npHostConf {
 	std::string machine;
 	std::string app;
 	std::string password;		// empty: none
-	int maxPlayers = 4;
+	int maxPlayers = NP_MAX_PEERS + 1;	// everyone in it, watchers too, the host counted
 	bool open = true;
 	bool relayOnly = false;		// no one learns this side's address
 	std::vector<npTurnConf> turn;	// the user's own, tried before the lobby's

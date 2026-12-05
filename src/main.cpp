@@ -30,6 +30,7 @@
 #include "xcore/vfat_scan.h"
 #include "xcore/serial.h"
 #include "xgui/xgui.h"
+#include "xgui/netplaywin.h"
 #include "libxpeccy/spectrum.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 
@@ -156,6 +157,8 @@ void help() {
 	printf("--np-local\t\ta netplay session of one: input applied at frame ends\n");
 	printf("--np-host URL\t\ttests: host a netplay session on that server, let every guest in\n");
 	printf("--np-join URL\t\ttests: join the first session that server lists\n");
+	printf("--np-watch\t\ttests: ...as a watcher, with no slot\n");
+	printf("--np-roles MS\t\ttests: the host makes a guest a watcher or a player every MS ms or so\n");
 	printf("--np-log FILE\t\ttests: every final frame end's checksum and picture of a session\n");
 	printf("--np-noise N\t\ttests: this side's joystick pressed at random, N times in 100 frames\n");
 	printf("--np-seed N\t\ttests: ...from this seed\n");
@@ -1033,6 +1036,7 @@ int main(int ac,char** av) {
 	int npTestRole = 0;		// --np-host, --np-join: NP_ROLE_*
 	const char* npTestServer = NULL;
 	int npTestEvents = 0;		// --np-events: ms between the host's events, about
+	int npTestRoles = 0;		// --np-roles: ms between the host's role changes, about
 	const char* npTestKeys = NULL;	// --np-keys: the bench's key script at the session's frames
 	const char* npTestOpen = NULL;	// --np-open F:FILE
 	int npTestNoise = 0;		// --np-noise: joystick presses in 100 frames, this side's slot
@@ -1199,6 +1203,8 @@ int main(int ac,char** av) {
 			} else if (!strcmp(parg,"--np-join")) {
 				npTestRole = NP_ROLE_GUEST;
 				npTestServer = av[i++];
+			} else if (!strcmp(parg,"--np-watch")) {
+				net_watch = true;
 			} else if (!strcmp(parg,"--np-log")) {
 				np_sync_log(av[i++]);
 			} else if (!strcmp(parg,"--np-keys")) {
@@ -1209,6 +1215,8 @@ int main(int ac,char** av) {
 				np_sync_test_spoil(atoi(av[i++]));
 			} else if (!strcmp(parg,"--np-events")) {
 				npTestEvents = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-roles")) {
+				npTestRoles = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-noise")) {
 				npTestNoise = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-seed")) {
@@ -1408,6 +1416,7 @@ int main(int ac,char** av) {
 	}
 	if (npTestRole) mwin.netTestStart(npTestRole, QString::fromLocal8Bit(npTestServer));
 	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed);
+	if ((npTestRole == NP_ROLE_HOST) && npTestRoles) mwin.netTestRoles(npTestRoles, npTestSeed);
 	if ((npTestRole == NP_ROLE_HOST) && npTestOpen) {
 		const char* c = strchr(npTestOpen, ':');
 		if (c) mwin.netTestOpen(atoi(npTestOpen), QString::fromLocal8Bit(c + 1));

@@ -35,7 +35,7 @@ npBenchCfg np_bench_cfg = {0, 0, 0, 0, 1, 0, NULL, 0};
 // the session: who drives what, and what the slots hold in the machine
 static npSlotRule npTable[NP_SLOTS];
 static npMach npM;
-static int npLocal = 0;			// the slot this side owns
+static int npLocal = 0;			// the slot this side owns, -1 none (a watcher)
 
 // Each slot's input since the last frame end as this side makes it: the local slot's
 // from the window, every slot's from the bench's script. Keys go into the record as
@@ -62,18 +62,18 @@ typedef struct {
 } npInSlot;
 
 static std::mutex npInMx;
-static npInSlot npIn[NP_SLOTS];
+static npInSlot npIn[NP_SLOTS + 1];	// the last: a watcher's input, taken and dropped
 static int npInTo = 0;			// the slot np_in_* write to, under npInMx
 
 static void np_in_reset() {
 	std::lock_guard<std::mutex> lk(npInMx);
-	for (int i = 0; i < NP_SLOTS; i++) {
+	for (int i = 0; i <= NP_SLOTS; i++) {
 		npRec rec = npIn[i].rec;	// its buffer kept
 		npr_clear(&rec);
 		npIn[i] = npInSlot{};
 		npIn[i].rec = rec;
 	}
-	npInTo = npLocal;
+	npInTo = (npLocal < 0) ? NP_SLOTS : npLocal;
 }
 
 static void np_in_slot(int slot) {
@@ -917,6 +917,8 @@ static struct {
 	std::vector<int> admit;		// host: peers let in, with their slots
 	std::vector<int> admitSlot;
 	std::vector<int> part;		// host: peers gone while others play: their slots end
+	std::vector<std::pair<int, int>> roles;	// host: peers given another slot (-1 none)
+	int roleJump;			// host: a slot ended by a role: the STATE goes past its last record
 	std::function<void(int, const std::vector<uint8_t>&)> window;
 } npL;
 
@@ -940,7 +942,7 @@ static void npl_changed() {
 
 // the next frame would run past the guesses allowed: a replica runs on known records only
 static bool npl_must_wait() {
-	int allowed = (npL.state == NPS_CATCHING) ? 0 : NPL_GUESS;
+	int allowed = ((npL.state == NPS_CATCHING) || (npL.state == NPS_WATCHING)) ? 0 : NPL_GUESS;
 	return npE.frame + 1 - npe_min_known() > allowed;
 }
 
@@ -1052,6 +1054,7 @@ static void npl_take_inbox() {
 	std::vector<std::pair<int, npwInput>> in;
 	std::vector<std::pair<int, std::vector<uint8_t>>> ctl;
 	std::vector<int> admit, admitSlot, part;
+	std::vector<std::pair<int, int>> roles;
 	{
 		std::lock_guard<std::mutex> lk(npL.mx);
 		in.swap(npL.inbox);
@@ -1059,6 +1062,7 @@ static void npl_take_inbox() {
 		admit.swap(npL.admit);
 		admitSlot.swap(npL.admitSlot);
 		part.swap(npL.part);
+		roles.swap(npL.roles);
 	}
 	for (int id : part) {
 		auto it = npL.peers.find(id);
@@ -1122,7 +1126,7 @@ static void npl_take_inbox() {
 			o.u8(conf.netplay.guestPause ? NPF_GUEST_PAUSE : 0);
 			npl_send(m.first, o.b, true);
 			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i plays from frame %i", p.slot, g);
-		} else if ((m.second[0] == NPW_PLAYING) && !npL.host && (m.second.size() >= 5)) {
+		} else if ((m.second[0] == NPW_PLAYING) && !npL.host && (npLocal >= 0) && (m.second.size() >= 5)) {
 			npwGet g(m.second.data() + 1, m.second.size() - 1);
 			int from = (int)g.u32();
 			npL.guestPause = (g.u8() & NPF_GUEST_PAUSE) ? 1 : 0;
@@ -1143,6 +1147,21 @@ static void npl_take_inbox() {
 				xlog(XLG_INPUT, XLL_INFO, "netplay: held by the host at frame %i (%i)", at, why);
 			}
 		}
+	}
+	// Another slot for a peer, or none: everyone gets the machine at a frame end, each its
+	// slot with it. The slot it leaves is empty past its last record heard, and the STATE
+	// goes no earlier than that, so no side has a record of it the others lack
+	for (auto& r : roles) {
+		auto it = npL.peers.find(r.first);
+		if ((it == npL.peers.end()) || (it->second.slot == r.second)) continue;
+		const int old = it->second.slot;
+		if ((old >= 0) && (npL.from[old] != INT_MAX)) {
+			npL.from[old] = INT_MAX;
+			npL.roleJump = std::max(npL.roleJump, npE.knownTo[old] + 1);
+		}
+		it->second.slot = r.second;
+		if (it->second.admitted) npL.stateAll = 1;
+		xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i from slot %i to %i", r.first, old, r.second);
 	}
 }
 
@@ -1241,7 +1260,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		bool fresh = std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) != npL.stateFor.end();
 		if (!fresh && !(npL.stateAll && p.admitted)) continue;
 		std::vector<uint8_t> msg;
-		if (!npl_state_make(comp, cur, fresh ? p.slot : -1, &msg)) {
+		if (!npl_state_make(comp, cur, p.slot, &msg)) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the machine does not go into a snapshot");
 			continue;
 		}
@@ -1266,6 +1285,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 	}
 	npL.stateFor.clear();
 	npL.stateAll = 0;
+	npL.roleJump = 0;
 }
 
 // Before a STATE: every record to frame end cur known (what was not heard: empty, as it
@@ -1397,7 +1417,7 @@ static void npl_delay(Computer* comp, int empty) {
 static void npl_record(int cur, const npRec* made) {
 	static const unsigned char none = 0;
 	int to = cur + npL.delay;
-	if ((npL.from[npLocal] > to) || (to <= npE.knownTo[npLocal])) return;
+	if ((npLocal < 0) || (npL.from[npLocal] > to) || (to <= npE.knownTo[npLocal])) return;
 	for (int g = npE.knownTo[npLocal] + 1; g <= to; g++) {
 		const unsigned char* d = (g == to) ? made->data : &none;
 		int len = (g == to) ? made->len : 0;
@@ -1454,7 +1474,7 @@ static void npl_boundary(Computer* comp) {
 	// this side's record of the frame: from the frame its slot plays from
 	static npRec made = {NULL, 0, 0};
 	if (np_frame_source) np_frame_source(comp, -1, cur);
-	np_take(npLocal, &made);
+	np_take((npLocal < 0) ? NP_SLOTS : npLocal, &made);
 	npl_delay(comp, !made.len);
 	if (npL.host && npl_table_take()) {	// the players' table: everyone's from this frame end
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the players' table changed at frame %i", cur);
@@ -1466,11 +1486,11 @@ static void npl_boundary(Computer* comp) {
 		for (auto& it : npL.peers)
 			if (it.second.admitted && !it.second.gone) npL.stateAll = 1;
 	int sent = npE.knownTo[npLocal];		// this side's records the others may have
-	if (npL.host && npL.stateAll && (sent + 2 > cur)) {
+	if (npL.host && npL.stateAll && (std::max(sent + 2, npL.roleJump) > cur)) {
 		// A STATE to all goes at a frame end no guest can have made final: one past the
 		// first that needs a record of this side's it has not had. The machine as it is
 		// now is that frame's end; the frames between are never run
-		npE.frame = cur = sent + 2;
+		npE.frame = cur = std::max(sent + 2, npL.roleJump);
 	}
 	npl_record(cur, &made);
 	// the host: a slot no one plays is empty as far ahead as its own records go (a guest
@@ -1481,11 +1501,11 @@ static void npl_boundary(Computer* comp) {
 		wait = -1;
 	}
 	npe_frame_end(comp, cur, wait, npl_after_keep);
-	if (npL.state == NPS_CATCHING) {
+	if ((npL.state == NPS_CATCHING) || (npL.state == NPS_WATCHING)) {
 		npl_catch_up(comp);
 		// caught up: where the host said it stood, or past it
 		auto it = npL.peers.find(npL.hostPeer);
-		if (!npL.askedPlay && (it != npL.peers.end()) && (it->second.frame > 0) && ((int)it->second.frame <= npE.frame + 2)) {
+		if (!npL.askedPlay && (npLocal >= 0) && (it != npL.peers.end()) && (it->second.frame > 0) && ((int)it->second.frame <= npE.frame + 2)) {
 			npL.askedPlay = 1;
 			npwPut o;
 			o.u8(NPW_PLAY);
@@ -1604,6 +1624,8 @@ static void npl_reset() {
 	npL.admit.clear();
 	npL.admitSlot.clear();
 	npL.part.clear();
+	npL.roles.clear();
+	npL.roleJump = 0;
 }
 
 // the table as it stands, for the window
@@ -1666,6 +1688,12 @@ void np_sync_admit(int peer, int slot) {
 	std::lock_guard<std::mutex> lk(npL.mx);
 	npL.admit.push_back(peer);
 	npL.admitSlot.push_back(slot);
+}
+
+void np_sync_role(int peer, int slot) {
+	std::lock_guard<std::mutex> lk(npL.mx);
+	npL.roles.push_back({peer, slot});
+	npL.cv.notify_all();
 }
 
 void np_sync_part(int peer) {
@@ -1789,8 +1817,22 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	int edge = g.u8();
 	if (g.bad || !hold) return false;
 	bool fresh = (npL.state == NPS_OFF);
+	if (you == 255) you = -1;		// none: a watcher
+	if (you >= n) return false;
+	// the host gave this side another slot, or none: its own records of the old one past
+	// the STATE are dropped (the host has none there), it plays the new one as a join does
+	const int dropped = (!fresh && (you != npLocal)) ? npLocal : -1;
+	if (!fresh && (you != npLocal)) {
+		npLocal = you;
+		np_in_reset();
+		if (you >= 0) npL.from[you] = INT_MAX;
+		npL.askedPlay = 0;
+		npL.state = (you < 0) ? NPS_WATCHING : NPS_CATCHING;
+		auto hp = npL.peers.find(npL.hostPeer);
+		if (hp != npL.peers.end()) hp->second.out.clear();
+		xlog(XLG_INPUT, XLL_INFO, "netplay: the host gives this side slot %i at frame %i", you, f);
+	}
 	if (fresh) {
-		if (you >= n) return false;
 		npl_reset();
 		npl_engine(comp, n, you);
 		npL.hostPeer = peer;
@@ -1798,7 +1840,7 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		npL.peers[peer].admitted = 1;
 		npL.peers[peer].heard = npl_now();
 		npL.from[0] = 0;
-		npL.state = NPS_CATCHING;
+		npL.state = (you < 0) ? NPS_WATCHING : NPS_CATCHING;
 	}
 	memcpy(npTable, table, sizeof(npTable));
 	npl_table_seen();
@@ -1829,7 +1871,7 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		for (auto& pf : past) {
 			npeFrame& fr = npe_in(pf.first);
 			for (int s = 0; s < NP_SLOTS; s++) {
-				if (!pf.second.known[s]) continue;
+				if (!pf.second.known[s] || (s == dropped)) continue;
 				fr.rec[s] = pf.second.rec[s];
 				fr.known[s] = 1;
 			}
@@ -1844,7 +1886,7 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		fr.rec[s] = recs[s];
 		fr.known[s] = 1;
 		fr.used[s] = NPE_NONE;
-		if (npE.knownTo[s] < f) npE.knownTo[s] = f;
+		if ((npE.knownTo[s] < f) || (s == dropped)) npE.knownTo[s] = f;
 	}
 	npE.wrong = INT_MAX;
 	npE.liveSpec = 0;
@@ -1909,7 +1951,7 @@ int np_sync_held() {
 }
 
 bool np_sync_guest() {
-	return !npL.host && ((npL.state == NPS_CATCHING) || (npL.state == NPS_PLAYING));
+	return !npL.host && (npL.state != NPS_OFF);
 }
 
 std::function<void()> np_refused;

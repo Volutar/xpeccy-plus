@@ -35,6 +35,7 @@ struct xMount;
 #include "xgui/bezelskin.h"
 #include "xgui/bezelsheet.h"
 #include "xgui/snownotice.h"
+#include "xgui/netplaywin.h"
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -630,7 +631,13 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void initNetplay();
 		// a netplay session (npsync.h): the HELLO said, the guests in it
 		unsigned netHelloFor = 0;		// the attempt the HELLO went for
-		QMap<int, int> netSyncGuests;		// host: the guests in the game, each with its slot
+		QMap<int, int> netSyncGuests;		// host: the guests in the game, each with its slot (-1 none)
+		QSet<int> netPointers;			// host: guests with no slot whose pointer is shown
+		QByteArray netRosterSent;		// host: the roster as it went last
+		std::vector<netPlayer> netRoster;	// guest: as the host said it
+		void netSendRoster();
+		void netSetRole(int peer, int role);
+		void netAllWatch();
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();
 		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
@@ -644,8 +651,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	public:
 		void netTestStart(int role, const QString& server);
 		void netTestEvents(int ms, unsigned seed);
+		void netTestRoles(int ms, unsigned seed);
 		void netTestOpen(int frame, const QString& path);
-		std::vector<std::pair<int, QString>> netPlayers();
+		std::vector<netPlayer> netPlayers();
 	private:
 		void netUpdate();
 		void fillNetMenu(QMenu*);

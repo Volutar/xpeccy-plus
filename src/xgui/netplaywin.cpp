@@ -1,6 +1,7 @@
 // Netplay's Host and Join windows (netplaywin.h)
 
 #include "netplaywin.h"
+#include "../xcore/npwire.h"
 #include "xgui.h"
 #include "../xcore/xcore.h"
 #include "../xcore/netplay.h"
@@ -133,6 +134,8 @@ QString net_lobby_url(const QString& text) {
 }
 
 // this player's name in a session, and the user's TURN servers
+bool net_watch = false;
+
 static std::string net_name() {
 	const QString n = QString::fromStdString(conf.netplay.name).trimmed();
 	return n.isEmpty() ? std::string("Player") : n.toStdString();
@@ -248,6 +251,7 @@ class xNetJoinWin : public QDialog {
 		QLineEdit* pass;
 		QLabel* state;
 		QPushButton* joinBtn;
+		QComboBox* role;
 		bool asking = false;		// a request of ours is under way
 		unsigned attempt = 0;		// its number in np_status(): what is older is not about it
 		// the answers so far of the lobbies a refresh asks (net_servers), in the order asked
@@ -296,6 +300,11 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	pass->setEchoMode(QLineEdit::Password);
 	pass->setEnabled(false);
 	sheet.field("Password", pass);
+	role = new QComboBox;
+	role->addItems({"Player", "Watcher"});
+	role->setToolTip("A watcher sees the game a little later, with no slot of its own");
+	role->setObjectName("npJoinRole");
+	sheet.field("Join as", role);
 	lay->addWidget(sheet.body);
 	server->setObjectName("npJoinServer");
 	list->setObjectName("npJoinList");
@@ -406,6 +415,7 @@ void xNetJoinWin::join() {
 	c.app = net_app();
 	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
 	c.turn = net_turn();
+	net_watch = (role->currentIndex() == 1);
 	net_keep_server(url);
 	saveConfig();
 	asking = true;
@@ -444,20 +454,22 @@ void xNetJoinWin::reject() {
 
 // ------------------------------------------------------------ Players
 
-// Who reaches what of the machine, a row a player: the host's to set, a guest's to see.
-// A change goes to everyone at the next frame end, with the machine
+// Who is in the session and what of the machine each reaches, a row each: the host's to
+// set, a guest's to see. A change goes to everyone at the next frame end, with the machine
 class xNetPlayersWin : public QDialog {
 	public:
-		xNetPlayersWin(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who);
+		xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int, int)> setRole);
 	private:
 		struct row {
-			int slot;
+			netPlayer who;
 			QLabel* name;
+			QComboBox* role;
 			QCheckBox* keys;
 			QComboBox* joy[2];
 			QCheckBox* mouse;
 		};
-		std::function<std::vector<std::pair<int, QString>>()> who;
+		std::function<std::vector<netPlayer>()> who;
+		std::function<void(int, int)> setRole;
 		QGridLayout* grid;
 		QLabel* note;
 		std::vector<row> rows;
@@ -474,14 +486,23 @@ static QComboBox* net_joy_box() {
 	return box;
 }
 
-xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> w) : QDialog(parent), who(w) {
+static QComboBox* net_role_box() {
+	QComboBox* box = new QComboBox;
+	box->addItem("Play", NPRO_PLAY);
+	box->addItem("Point", NPRO_POINT);
+	box->addItem("Watch", NPRO_WATCH);
+	box->setToolTip("Play: a slot of its own; Point: no slot, its pointer shown; Watch: no slot");
+	return box;
+}
+
+xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> w, std::function<void(int, int)> r) : QDialog(parent), who(w), setRole(r) {
 	setWindowTitle("Players");
 	setAttribute(Qt::WA_DeleteOnClose);
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	grid = new QGridLayout;
 	grid->setHorizontalSpacing(12);
-	const char* const head[] = {"Player", "Keys", "Kempston", "Joystick 2", "Mouse"};
-	for (int c = 0; c < 5; c++) {
+	const char* const head[] = {"Player", "Role", "Keys", "Kempston", "Joystick 2", "Mouse"};
+	for (int c = 0; c < 6; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
 		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
@@ -509,13 +530,17 @@ void xNetPlayersWin::look() {
 	}
 	host = (np_status().role == NP_ROLE_HOST);
 	note->setText(host ? "Changes reach everyone at once" : "The host sets these");
-	std::vector<std::pair<int, QString>> players = who();
+	std::vector<netPlayer> players = who();
 	bool same = (players.size() == rows.size());
-	for (size_t i = 0; same && (i < rows.size()); i++)
-		same = (rows[i].slot == players[i].first) && (rows[i].name->text() == players[i].second);
+	for (size_t i = 0; same && (i < rows.size()); i++) {
+		const netPlayer& a = rows[i].who;
+		const netPlayer& b = players[i];
+		same = (a.peer == b.peer) && (a.slot == b.slot) && (a.role == b.role) && (a.name == b.name) && (a.me == b.me);
+	}
 	if (!same) {
 		for (row& r : rows) {
 			delete r.name;
+			delete r.role;
 			delete r.keys;
 			delete r.joy[0];
 			delete r.joy[1];
@@ -525,27 +550,42 @@ void xNetPlayersWin::look() {
 		int y = 1;
 		for (auto& p : players) {
 			row r;
-			r.slot = p.first;
-			r.name = new QLabel(p.second);
-			r.name->setTextFormat(Qt::PlainText);
+			r.who = p;
+			r.name = new QLabel(p.me ? QString("<b>%0</b>").arg(p.name.toHtmlEscaped()) : p.name.toHtmlEscaped());
+			r.name->setTextFormat(Qt::RichText);
+			r.role = net_role_box();
+			r.role->setCurrentIndex(r.role->findData(p.role));
+			// the host's own row stays a player's for now
+			r.role->setEnabled(host && (p.peer >= 0));
 			r.keys = new QCheckBox;
 			r.joy[0] = net_joy_box();
 			r.joy[1] = net_joy_box();
 			r.mouse = new QCheckBox;
-			r.keys->setObjectName(QString("npKeys%0").arg(r.slot));	// for the control port's tests
-			r.joy[0]->setObjectName(QString("npJoyA%0").arg(r.slot));
-			r.joy[1]->setObjectName(QString("npJoyB%0").arg(r.slot));
-			r.mouse->setObjectName(QString("npMouse%0").arg(r.slot));
+			const int slot = p.slot;
+			r.role->setObjectName(QString("npRole%0").arg(y));		// for the control port's tests
+			r.keys->setObjectName(QString("npKeys%0").arg(slot));
+			r.joy[0]->setObjectName(QString("npJoyA%0").arg(slot));
+			r.joy[1]->setObjectName(QString("npJoyB%0").arg(slot));
+			r.mouse->setObjectName(QString("npMouse%0").arg(slot));
 			grid->addWidget(r.name, y, 0);
-			grid->addWidget(r.keys, y, 1, Qt::AlignHCenter);
-			grid->addWidget(r.joy[0], y, 2);
-			grid->addWidget(r.joy[1], y, 3);
-			grid->addWidget(r.mouse, y, 4, Qt::AlignHCenter);
+			grid->addWidget(r.role, y, 1);
+			grid->addWidget(r.keys, y, 2, Qt::AlignHCenter);
+			grid->addWidget(r.joy[0], y, 3);
+			grid->addWidget(r.joy[1], y, 4);
+			grid->addWidget(r.mouse, y, 5, Qt::AlignHCenter);
+			// no slot: nothing of the machine to reach
+			QWidget* w[] = {r.keys, r.joy[0], r.joy[1], r.mouse};
+			for (QWidget* x : w)
+				x->setVisible(slot >= 0);
 			y++;
 			rows.push_back(r);
-			const int slot = r.slot;
+			const int peer = p.peer;
+			connect(r.role, QOverload<int>::of(&QComboBox::activated), this, [this, peer](int i) {
+				for (const row& q : rows)
+					if ((q.who.peer == peer) && setRole) setRole(peer, q.role->itemData(i).toInt());
+			});
 			auto changed = [this, slot]() {
-				for (const row& q : rows) if (q.slot == slot) put(q);
+				for (const row& q : rows) if (q.who.slot == slot) put(q);
 			};
 			connect(r.keys, &QCheckBox::toggled, this, changed);
 			connect(r.mouse, &QCheckBox::toggled, this, changed);
@@ -557,7 +597,8 @@ void xNetPlayersWin::look() {
 	npSlotRule table[NP_SLOTS];
 	np_sync_table(table);
 	for (row& r : rows) {
-		const npSlotRule& t = table[r.slot];
+		if (r.who.slot < 0) continue;
+		const npSlotRule& t = table[r.who.slot];
 		QWidget* w[] = {r.keys, r.joy[0], r.joy[1], r.mouse};
 		for (QWidget* x : w) {
 			x->blockSignals(true);
@@ -573,22 +614,22 @@ void xNetPlayersWin::look() {
 }
 
 void xNetPlayersWin::put(const row& r) {
-	if (!host) return;
+	if (!host || (r.who.slot < 0)) return;
 	npSlotRule table[NP_SLOTS];
 	np_sync_table(table);
-	npSlotRule t = table[r.slot];
+	npSlotRule t = table[r.who.slot];
 	t.keys = r.keys->isChecked() ? 1 : 0;
 	t.mouse = r.mouse->isChecked() ? 1 : 0;
 	for (int j = 0; j < 2; j++)
 		t.joy[j] = (unsigned char)r.joy[j]->currentData().toInt();
-	np_sync_set_rule(r.slot, t);
+	np_sync_set_rule(r.who.slot, t);
 }
 
 static QPointer<xNetPlayersWin> playersWin;
 
-void net_players_window(QWidget* parent, std::function<std::vector<std::pair<int, QString>>()> who) {
+void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int, int)> role) {
 	if (!playersWin) {
-		playersWin = new xNetPlayersWin(parent, who);
+		playersWin = new xNetPlayersWin(parent, who, role);
 		playersWin->show();
 	}
 	playersWin->raise();

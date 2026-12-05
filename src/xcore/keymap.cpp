@@ -659,6 +659,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN, XCUT_RESUME, "key.resume", "Resume Last Session", {}},
 	{SCG_MAIN, XCUT_SAVEHIST, "key.save.history", "Save History", {}},
 	{SCG_MAIN, XCUT_TAPE_START, "key.tape.start", "Tape Rewind to Start", {}},
+	{SCG_MAIN, XCUT_NP_ALLWATCH, "key.netplay.allwatch", "Netplay: Everyone Watches", {}},
 
 	{SCG_DEBUGA, XCUT_STEPIN, "key.dbg.stepin", "Debugger: Step in", {}},
 	{SCG_DEBUGA, XCUT_STEPOVER, "key.dbg.stepover", "Debugger: Step over", {}},

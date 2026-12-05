@@ -78,7 +78,7 @@ void np_event(int kind);
 // names. Every side runs the machine, sends its slot's records at each frame end and rolls
 // back on its own. The window does the link and puts a STATE's machine in; the rest runs
 // on the emulation thread at frame ends.
-enum {NPS_OFF = 0, NPS_HOST, NPS_CATCHING, NPS_PLAYING};
+enum {NPS_OFF = 0, NPS_HOST, NPS_CATCHING, NPS_PLAYING, NPS_WATCHING};
 
 struct npSyncStatus {
 	int state = NPS_OFF;
@@ -108,6 +108,9 @@ void np_sync_host_start(Computer*);
 void np_sync_admit(int peer, int slot);
 // host: a guest gone while others play: its slot is empty from the first record not heard
 void np_sync_part(int peer);
+// host: a guest's slot changed (-1 none, a watcher): everyone has the machine again, each
+// its slot with it; a player plays its new slot as a join does
+void np_sync_role(int peer, int slot);
 // guest: a STATE's machine is in (np_szx_put, held): the session goes on from its frame end
 bool np_sync_state_in(Computer*, int peer, const std::vector<uint8_t>& msg);
 // a STATE's snapshot, for the window to put in first; false: broken
