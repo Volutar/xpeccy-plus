@@ -381,13 +381,15 @@ bool MainWin::bezelSync() {
 	} else {
 		// the rim, the slope, the face and a little of what is behind it, for its edge to
 		// show - none of that when the cabinet is as wide as the window
-		// (the slope as wide on each side as bezel_geom draws it; what stands under it: below)
+		// (the slope as wide on each side as bezel_geom draws it; what stands under it: below,
+		// but not when the cabinet runs to the window's bottom - nothing stands under it then)
 		// ((ring + depth) / 10 as before at k = 1: the same sum to the last bit)
 		double side[4];
 		for (int i = 0; i < 4; i++)
 			side[i] = (conf.vid.bezelRing + conf.vid.bezelDepth * bezelSkin.slopeK[i]) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
+		const double foot = conf.vid.bezelInside ? 0.0 : bezelSkin.foot;
 		vid_set_bezel_margins((side[0] + bezelSkin.faceLeft) / 100.0, (side[1] + bezelSkin.faceRight) / 100.0,
-			(side[2] + bezelSkin.faceTop) / 100.0, (side[3] + bezelSkin.faceBottom + bezelSkin.foot) / 100.0);
+			(side[2] + bezelSkin.faceTop) / 100.0, (side[3] + bezelSkin.faceBottom + foot) / 100.0);
 	}
 	return true;
 }
