@@ -68,8 +68,9 @@ in stay. **Leave** ends the session for everyone.
 **Tools > Netplay > Join...** opens the window.
 
 1. **Server** - the netplay server. **Refresh** asks it for the list again.
-2. The sessions that take guests now: their names, hosts, machines and players.
-   **Password** says **Yes** if the session has one.
+2. The sessions that take guests now: their names, hosts, machines and how many are in
+   each, of 9 at most (players, navigators and observers, the host counted). **Password**
+   says **Yes** if the session has one.
 3. **Your name** - as in the **Host** window.
 4. **Join as** - **Player**, to play; **Navigator**, to point and draw over the picture
    without a part in the game; **Observer**, to watch (see [Roles](#roles)).
@@ -143,6 +144,8 @@ An observer's **Pause** says **Pause is the host's**. The host sets **Guests' Pa
 
 ```{index} Netplay; Players, Netplay; joysticks of the players, Netplay; observers, Netplay; navigators, Netplay; roles, Netplay; colors
 ```
+
+![The Players window](images/netplay-players.png)
 
 **Tools > Netplay > Players...** lists everyone in the session, your own row in bold.
 **Color** is the color of a navigator's pointer and marks (see
@@ -225,8 +228,8 @@ While you host or join a session, the status bar has a netplay light:
 Beside it is the ping in milliseconds: the time a packet takes there and back. The host
 sees the largest ping of its guests, and **open** while nobody is in. In a game, **D** and a
 number follow: the frames by which your presses reach the machine later, so that the other
-side gets them in time. Hold the mouse over the light to see every player with its ping and
-path, and in a game the delay, the frames run again a second and **Resyncs**: how many
+side gets them in time. Hold the mouse over the light to see everyone with its ping and
+path (a navigator or an observer marked so), and in a game the delay, the frames run again a second and **Resyncs**: how many
 times the machines were found apart and the host's went to the guest again. Right-click the
 light for the **Netplay** menu, with **Test Delay** in it (as on the
 [Network page](options-network.md)). A player joining
