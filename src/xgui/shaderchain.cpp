@@ -864,7 +864,7 @@ enum {
 	K_FRAMECOUNT, K_DIRECTION, K_SUBFRAME, K_SUBFRAMES,
 	K_MVP,
 	K_RUBY_INPUT, K_RUBY_TEXTURE, K_RUBY_OUTPUT, K_SMOOTH, K_PLACE, K_WIDE,
-	K_XP_PICTURE, K_XP_WINDOW, K_XP_RASTER, K_XP_CARRIER, K_XP_FRAME, K_XP_BLEND,
+	K_XP_PICTURE, K_XP_WINDOW, K_XP_RASTER, K_XP_CARRIER, K_XP_FRAME, K_XP_BLEND, K_XP_GLASS,
 	K_PARAM
 };
 
@@ -884,7 +884,7 @@ const FixedName kFixed[] = {
 	{"rubyInputSize", K_RUBY_INPUT}, {"rubyTextureSize", K_RUBY_TEXTURE}, {"rubyOutputSize", K_RUBY_OUTPUT},
 	{"u_smooth", K_SMOOTH}, {"u_place_", K_PLACE}, {"xpWide", K_WIDE},
 	{"xpPicture", K_XP_PICTURE}, {"xpWindow", K_XP_WINDOW}, {"xpRaster", K_XP_RASTER},
-	{"xpCarrier", K_XP_CARRIER}, {"xpFrame", K_XP_FRAME}, {"xpBlend", K_XP_BLEND},
+	{"xpCarrier", K_XP_CARRIER}, {"xpFrame", K_XP_FRAME}, {"xpBlend", K_XP_BLEND}, {"xpGlass", K_XP_GLASS},
 };
 
 // "PassOutput3" or "PassOutput3Size" under the prefix "PassOutput": the number, and whether a size
@@ -905,7 +905,7 @@ GLenum kindType(int kind) {
 	switch (kind) {
 		case K_SOURCE_SIZE: case K_ORIGINAL_SIZE: case K_HISTORY_SIZE: case K_PASSOUT_SIZE:
 		case K_FEEDBACK_SIZE: case K_TEXTURE_SIZE: case K_OUTPUT_SIZE: case K_FINAL_SIZE:
-		case K_PLACE: case K_XP_PICTURE: case K_XP_RASTER: case K_XP_CARRIER:
+		case K_PLACE: case K_XP_PICTURE: case K_XP_RASTER: case K_XP_CARRIER: case K_XP_GLASS:
 			return GL_FLOAT_VEC4;
 		case K_RUBY_INPUT: case K_RUBY_TEXTURE: case K_RUBY_OUTPUT: case K_XP_WINDOW: case K_XP_BLEND:
 			return GL_FLOAT_VEC2;
@@ -1140,7 +1140,7 @@ QByteArray xShaderChain::preamble(int i, bool vertex) {
 		"uniform uint FrameCount;\nuniform int FrameDirection;\n"
 		"uniform uint CurrentSubFrame;\nuniform uint TotalSubFrames;\n"
 		"uniform vec4 xpPicture;\nuniform vec2 xpWindow;\nuniform vec4 xpRaster;\n"
-		"uniform vec4 xpCarrier;\nuniform int xpFrame;\nuniform float xpWide;\nuniform vec2 xpBlend;\n";
+		"uniform vec4 xpCarrier;\nuniform int xpFrame;\nuniform float xpWide;\nuniform vec2 xpBlend;\nuniform vec4 xpGlass;\n";
 	for (const xShdParam& p : preset.params)
 		s += QString("uniform float %1;\n").arg(p.name);
 	if (vertex)
@@ -1600,6 +1600,12 @@ void xShaderChain::apply(const std::vector<Bind>& binds, int pass, const xChainF
 				glUniform4f(b.loc, GLfloat(frm.pic.x()), GLfloat(frm.pic.y()), GLfloat(frm.pic.width()), GLfloat(frm.pic.height()));
 				break;
 			case K_XP_WINDOW: glUniform2f(b.loc, GLfloat(frm.view.width()), GLfloat(frm.view.height())); break;
+			case K_XP_GLASS: {
+				// the screen the picture is a part of: the cabinet's glass, or the picture itself
+				const QRect& g = frm.glass.isEmpty() ? frm.pic : frm.glass;
+				glUniform4f(b.loc, GLfloat(g.x()), GLfloat(g.y()), GLfloat(g.width()), GLfloat(g.height()));
+				break;
+			}
 			case K_XP_RASTER: glUniform4f(b.loc, GLfloat(m.fullX), GLfloat(m.fullY), GLfloat(m.cutX), GLfloat(m.cutY)); break;
 			case K_XP_CARRIER: {
 				// a free carrier's phase at the frame's first dot, from the frame's number: in

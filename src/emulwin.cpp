@@ -2140,6 +2140,9 @@ void MainWin::chainFrameSet() {
 	chainFrame = xChainFrame();
 	chainFrame.pic = picRect();
 	chainFrame.view = devSize();
+	// (a glass wider than the picture: the look bends the two as one screen)
+	const QRect glass = glassRect(chainFrame.pic);
+	if (glass != chainFrame.pic) chainFrame.glass = glass;
 	chainFrame.direction = rewind_active() ? -1 : 1;
 	int at = -1;
 	for (int i = 0; (at < 0) && (i < XP_RING_MAX); i++)
