@@ -4507,8 +4507,9 @@ void SetupWin::applySaves() {
 	conf.saves.dir = QDir::fromNativeSeparators(leSaveDir->text().trimmed());
 }
 
-// The Network page, after Saves: what every netplay session takes, and the names Host and
-// Join start with (each window changes them too). Compact: the page does not grow
+// The Network page, after Saves: what every netplay session takes, then what hosting one
+// starts with - the Host window shows and changes the same settings. Compact: the page
+// does not grow
 void SetupWin::buildNetwork() {
 	QWidget* page = new QWidget;
 	QVBoxLayout* lay = new QVBoxLayout(page);
@@ -4518,26 +4519,30 @@ void SetupWin::buildNetwork() {
 	grid->setVerticalSpacing(8);
 	grid->setColumnStretch(1, 1);
 	lay->addWidget(box);
-	auto field = [grid](const QString& name, QWidget* w, const QString& tip) {
-		const int row = grid->rowCount();
+	xIconGroup* hostBox = new xIconGroup;
+	hostBox->setTitle(tr("Hosting"));
+	QGridLayout* hostGrid = new QGridLayout(hostBox);
+	hostGrid->setHorizontalSpacing(12);
+	hostGrid->setVerticalSpacing(8);
+	hostGrid->setColumnStretch(1, 1);
+	std::vector<QLabel*> names;		// both groups' names, one width
+	auto field = [&names](QGridLayout* g, const QString& name, QWidget* w, const QString& tip) {
+		const int row = g->rowCount();
 		QLabel* lab = new QLabel(name);
 		lab->setBuddy(w);
 		lab->setToolTip(tip);
 		w->setToolTip(tip);
-		grid->addWidget(lab, row, 0);
-		grid->addWidget(w, row, 1);
+		g->addWidget(lab, row, 0);
+		g->addWidget(w, row, 1);
+		names.push_back(lab);
+		return lab;
 	};
 
 	leNetName = new QLineEdit;
 	leNetName->setMaxLength(24);
 	leNetName->setPlaceholderText("Player");
 	leNetName->setObjectName("optNetName");
-	field(tr("Your name"), leNetName, tr("What the other players see"));
-	leNetSession = new QLineEdit;
-	leNetSession->setMaxLength(40);
-	leNetSession->setPlaceholderText(tr("The machine's name"));
-	leNetSession->setObjectName("optNetSession");
-	field(tr("Session name"), leNetSession, tr("Your session's name in the list when you host"));
+	field(grid, tr("Your name"), leNetName, tr("What the other players see"));
 
 	lwNetLobby = new QListWidget;
 	lwNetLobby->setObjectName("optNetLobby");
@@ -4563,6 +4568,7 @@ void SetupWin::buildNetwork() {
 	lwNetLobby->setToolTip(lab->toolTip());
 	grid->addWidget(lab, row, 0);
 	grid->addLayout(lobbies, row, 1);
+	names.push_back(lab);
 	// how to run one: the manual's part, which points on to the server's README
 	QLabel* own = new QLabel(QString("<a href=\"#\">%0</a>").arg(tr("How to run a server of your own")));
 	own->setObjectName("optNetOwnServer");
@@ -4590,6 +4596,27 @@ void SetupWin::buildNetwork() {
 	delay->addWidget(savesHint(tr("For tests: your packets held back; Off at each start")), 1);
 	grid->addWidget(lab, row, 0);
 	grid->addLayout(delay, row, 1);
+	names.push_back(lab);
+
+	// hosting: what the Host window starts with
+	leNetSession = new QLineEdit;
+	leNetSession->setMaxLength(40);
+	leNetSession->setPlaceholderText(tr("The machine's name"));
+	leNetSession->setObjectName("optNetSession");
+	field(hostGrid, tr("Session name"), leNetSession, tr("Your session's name in the list"));
+	cbNetRelay = new QCheckBox(tr("Relay only"));
+	cbNetRelay->setObjectName("optNetRelay");
+	cbNetRelay->setToolTip(tr("Guests never see your address"));
+	hostGrid->addWidget(cbNetRelay, hostGrid->rowCount(), 1);
+	cbNetGuestPause = new QCheckBox(tr("Guests may pause"));
+	cbNetGuestPause->setObjectName("optNetGuestPause");
+	cbNetGuestPause->setToolTip(tr("A guest's Pause holds everyone"));
+	hostGrid->addWidget(cbNetGuestPause, hostGrid->rowCount(), 1);
+	lay->addWidget(hostBox);
+	int nameW = 0;
+	for (QLabel* l : names) nameW = qMax(nameW, l->sizeHint().width());
+	grid->setColumnMinimumWidth(0, nameW);
+	hostGrid->setColumnMinimumWidth(0, nameW);
 
 	lay->addStretch(1);
 	int at = ui.pages->indexOf(ui.tabEmulation) + 2;		// after Saves
@@ -4600,6 +4627,8 @@ void SetupWin::buildNetwork() {
 void SetupWin::fillNetwork() {
 	leNetName->setText(QString::fromStdString(conf.netplay.name));
 	leNetSession->setText(QString::fromStdString(conf.netplay.session));
+	cbNetRelay->setChecked(conf.netplay.relayOnly);
+	cbNetGuestPause->setChecked(conf.netplay.guestPause);
 	lwNetLobby->clear();
 	for (const QString& s : net_build_servers()) {
 		QListWidgetItem* it = new QListWidgetItem(s, lwNetLobby);
@@ -4624,6 +4653,8 @@ void SetupWin::fillNetwork() {
 void SetupWin::applyNetwork() {
 	conf.netplay.name = leNetName->text().trimmed().toStdString();
 	conf.netplay.session = leNetSession->text().trimmed().toStdString();
+	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
+	conf.netplay.guestPause = cbNetGuestPause->isChecked() ? 1 : 0;
 	// the user's lobbies, cleaned: one that is no address, or one twice, goes
 	const QStringList own = net_build_servers();
 	QStringList kept;
