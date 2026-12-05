@@ -309,8 +309,9 @@ See [Capture menu](capture.md) for what each one does.
   [Network page](options-network.md).
 - `--password PASS` - the session's password, for `--host` or `--join`.
 - `--player-name NAME` - your name in sessions, kept the same way.
-- `--role ROLE` - for `--join`, and what the **Join** window starts with: `play`, `nav`
-  (a navigator) or `observe`.
+- `--role ROLE` - `play`, `nav` (a navigator) or `observe`: for `--join`, and what the
+  **Join** window starts with; with `--host`, the host's own role from each session's start,
+  for streaming a game others play, say.
 
 A pair of copies on one computer, each with its own settings folder (`--confdir`), can
 start a session from a batch file:
