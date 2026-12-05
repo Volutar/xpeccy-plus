@@ -33,6 +33,7 @@ struct xBezelShape {
 	QVector<QPointF> points;	// Poly: its corners, from the same corner of the cabinet
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
+	double wide = 1;		// ...its letters that much wider
 	double spacing = 0;		// ...its letters that much further apart
 	bool serif = false;		// ...in the serif font, not the keyboards' sans
 	double pitch = 1;		// Grille: bars `bar` wide, that far apart, across and over them down: square holes
@@ -41,6 +42,9 @@ struct xBezelShape {
 	double stroke = 0;		// an outline that wide instead of a fill
 	bool across = false;		// the colors run left to right, not down
 	double glow = 0;		// a lamp: a halo that far round it, its light added
+	bool span = false;		// as wide as the cabinet, but for insetL and insetR at its sides (x, w unused)
+	double insetL = 0;
+	double insetR = 0;
 	int count = 1;			// drawn that many times, each (dx, dy) on from the one before
 	double dx = 0;
 	double dy = 0;

@@ -202,6 +202,12 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			s.dx = held(rep[1].toDouble(), -400, 400);
 			s.dy = held(rep[2].toDouble(), -400, 400);
 		}
+		const QJsonArray ins = so.value("inset").toArray();
+		if (ins.size() == 2) {
+			s.span = true;
+			s.insetL = held(ins[0].toDouble(), 0, 400);
+			s.insetR = held(ins[1].toDouble(), 0, 400);
+		}
 		s.d = so.value("d").toString();
 		const QJsonArray vb = so.value("view").toArray();
 		if (vb.size() == 4) s.view = QRectF(vb[0].toDouble(), vb[1].toDouble(), vb[2].toDouble(), vb[3].toDouble());
@@ -209,10 +215,11 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		// (a cabinet is a few picture heights at the most: nothing on it is further or bigger)
 		s.x = held(num(so, "x", 0), -400, 400);
 		s.y = held(num(so, "y", 0), -400, 400);
-		s.w = held(num(so, "w", 0), 0, 400);
+		s.w = s.span ? 1.0 : held(num(so, "w", 0), 0, 400);		// (a span's width is the cabinet's)
 		s.h = held(num(so, "h", 0), 0, 400);
 		s.radius = held(num(so, "radius", 0), 0, 100);
 		s.slant = num(so, "slant", 0);
+		s.wide = held(num(so, "wide", 1), 0.3, 3);
 		s.spacing = num(so, "spacing", 0);
 		s.relief = num(so, "relief", 0);
 		s.text = so.value("text").toString();
@@ -518,6 +525,11 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight) || (s.from == xBezelShape::Bottom);
 		const bool middle = (s.from == xBezelShape::Top) || (s.from == xBezelShape::Bottom);
 		const QPointF org0(middle ? outer.center().x() : right ? outer.right() : outer.left(), bottom ? outer.bottom() : outer.top());
+		// its rectangle: x, y, w, h from that corner, or as wide as the cabinet but for its insets
+		auto place = [&](const QPointF& org) {
+			return s.span ? QRectF(outer.left() + s.insetL * u, org.y() + s.y * u, outer.width() - (s.insetL + s.insetR) * u, s.h * u)
+				: QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+		};
 		for (int rep = 0; rep < s.count; rep++) {
 		const QPointF org = org0 + QPointF(s.dx * rep, s.dy * rep) * u;
 		QPainterPath path;
@@ -544,7 +556,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			const double k = s.h * u / std::max(cap, 1.0);
 			QTransform tr;
 			tr.translate(org.x() + s.x * u, org.y() + s.y * u);
-			tr.scale(k, k);
+			tr.scale(k * s.wide, k);
 			tr.shear(-s.slant, 0);
 			path = tr.map(text);
 		} else if (s.kind == xBezelShape::Path) {
@@ -570,7 +582,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		} else if (s.kind == xBezelShape::Holes) {
 			// Round holes in a sheet, in rows, `pitch` apart: each dark, its wall away from
 			// the light lit. Too small to tell apart: the sheet as gray as the holes make it
-			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+			const QRectF rc = place(org);
 			const double pitch = s.pitch * u;
 			const double dia = std::min(s.bar * u, pitch);
 			const QColor sheet = s.color2.isValid() ? s.color2 : skin.face2().isValid() ? skin.face2() : skin.face1();
@@ -602,7 +614,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			// A lattice of the face's plastic over a dark opening: bars across, then bars
 			// down over them. The lower ones lie in the upper ones' shadow; the upper
 			// ones have a lit and a dark edge, so the ribs show on a dark cabinet too
-			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+			const QRectF rc = place(org);
 			const double pitch = std::max(s.pitch * u, 3.0);
 			const double bar = std::min(std::max(s.bar * u, 1.0), pitch - 1.0);
 			const double line = std::max(0.07 * u, 0.6);
@@ -638,7 +650,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			edgeOf(in.adjusted(-line, -line, line, line), 0, line, false);
 			continue;
 		} else {
-			const QRectF rc(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+			const QRectF rc = place(org);
 			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
 			else path.addRoundedRect(rc, s.radius * u, s.radius * u);
 		}
@@ -801,12 +813,14 @@ int* confOf(int i) {
 }
 
 void storeKeep(const QString& name, const QString& key, const QString& val, bool own) {
-	QMap<QString, QString>& sect = store[name];
 	if (own) {
-		if (!sect.contains(key)) return;
-		sect.remove(key);
-		if (sect.isEmpty()) store.remove(name);
+		// (back at its own: nothing kept, no empty section either)
+		auto it = store.find(name);
+		if ((it == store.end()) || !it->contains(key)) return;
+		it->remove(key);
+		if (it->isEmpty()) store.erase(it);
 	} else {
+		QMap<QString, QString>& sect = store[name];
 		if (sect.value(key) == val) return;
 		sect[key] = val;
 	}
