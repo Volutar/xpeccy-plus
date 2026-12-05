@@ -26,7 +26,8 @@ session's password is set only in that window.
 4. **Session name** - your session's name in the list. Left empty, it is the machine's name.
 5. **Relay only** - your address is never sent to the guests (see
    [Hosting a session](netplay.md#hosting-a-session)).
-6. **Guests may pause** - a guest's **Pause** pauses the game for everyone.
+6. **Guests' Pause** - what a guest's **Pause** does: pauses the game for everyone, asks
+   you, or nothing (see [Pausing together](netplay.md#pausing-together)).
 
 **Servers**:
 

@@ -2,7 +2,8 @@
   "config": {
     "GENERAL": {
       "netplay.server": "https://lobby.example.org",
-      "netplay.name": "Alice"
+      "netplay.name": "Alice",
+      "netplay.guestpause": "ask"
     }
   },
   "steps": [
@@ -57,10 +58,7 @@
     },
     {
       "n": 6,
-      "widgets": [
-        "npGuestPause",
-        "npGuestPauseDesc"
-      ]
+      "widget": "npGuestPause"
     }
   ]
 }

@@ -27,10 +27,10 @@ Netplay is only in the development builds (nightly), not in releases.
 5. **Relay only** - your address is never sent to the guests. Everything goes through a
    relay instead, the server's, which is a little slower.
    With no relay at all, nobody can join.
-6. **Guests may pause** - a guest's **Pause** pauses the game for everyone, and either of
-   you resumes it. Off, only you can pause (see [What the host does](#what-the-host-does)).
+6. **Guests' Pause** - what a guest's **Pause** does (see
+   [Pausing together](#pausing-together)).
 
-**Your name**, **Session name**, **Relay only** and **Guests may pause** start as set on the
+**Your name**, **Session name**, **Relay only** and **Guests' Pause** start as set on the
 [Network page](options-network.md), and a change here is kept there.
 
 Click **Host**. The session goes into the list, and the netplay light comes on in the
@@ -101,7 +101,7 @@ explained in [How netplay keeps machines together](netplay-inside.md).
 
 ## What the host does
 
-```{index} Netplay; host's machine, Netplay; held by the host, Netplay; Guests may pause
+```{index} Netplay; host's machine, Netplay; held by the host
 ```
 
 The machine is the host's. On a guest, opening a file, a reset, the tape's buttons, pokes
@@ -114,8 +114,24 @@ full speed, the guests are held: their machine stands still with the pause sign 
 picture, and **Held by the host** says why. It goes on when the host's machine comes over
 again.
 
-Only the host pauses the game, unless the host turned on **Guests may pause**. Without
-it, a guest's **Pause** says **Pause is the host's**.
+### Pausing together
+
+```{index} Netplay; Guests' Pause, Netplay; asking for a pause
+```
+
+What a player's or a navigator's **Pause** does is the host's choice, **Guests' Pause**:
+
+- **Pauses all** - it pauses the game for everyone, and any of you goes on.
+- **Asks you** - it asks the host. A bar over the host's picture says who asks: **Pause**
+  gives the pause, and so does the host's own **Pause**; **Not now** turns it down, as does
+  leaving it for ten seconds. The guest sees the answer in its status bar. A guest turned down
+  asks again only half a minute later. The guest given the pause goes on with its **Pause**;
+  for the others, only the host does.
+- **Off** - only the host pauses; a guest's **Pause** says **Pause is the host's**.
+
+An observer's **Pause** says **Pause is the host's**. The host sets **Guests' Pause** in the
+**Host** window, on the [Network page](options-network.md), and during a session in the
+**Netplay** menu, where a change reaches the guests at once.
 
 ## Roles
 
