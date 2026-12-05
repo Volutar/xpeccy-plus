@@ -68,7 +68,9 @@ the guests wait for it to come over when that is done.
 Guests talk only to the host. The host passes each guest's records on to the others, so a
 session of four still has one link per guest. Navigators and observers have no records of
 their own: their machines run only final frames and never need to go back, so their
-picture is always right and a little later than the players'.
+picture is always right and a little later than the players'. Each keeps three final frames
+in hand and steers its clock, within 1 %, to keep them: a record that comes a little late
+still finds a frame to show, and the picture goes on at the host's pace with no frame lost.
 
 Pointers and marks go the same way, through the host, but apart from the records: they
 are drawn over the picture and never reach the machine.
