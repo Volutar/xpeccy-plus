@@ -104,15 +104,15 @@ explained in [How netplay keeps machines together](netplay-inside.md).
 ```{index} Netplay; host's machine, Netplay; held by the host
 ```
 
-The machine is the host's. On a guest, opening a file, a reset, the tape's buttons, pokes
-and the Debugger are refused with **The machine is the host's** in the status bar, and the
-**Machine** page of Options is grayed out. What the host does reaches everyone: when the
-host opens a file, resets or changes the clock, the machine goes to the guests again.
+The machine is the host's. On a guest, opening a file, a reset, the tape's buttons, pokes,
+**Fast** and the Debugger are refused with **The machine is the host's** in the status bar,
+and the **Machine** page of Options is grayed out. What the host does reaches everyone: when
+the host opens a file, resets or changes the clock, the machine goes to the guests again.
 
-While the host pauses, has the Debugger, Options or a file window open, or loads a tape at
-full speed, the guests are held: their machine stands still with the pause sign over the
-picture, and **Held by the host** says why. It goes on when the host's machine comes over
-again.
+While the host pauses, has the Debugger, Options or a file window open, or runs at full
+speed (**Fast**, a tape loading fast), the guests are held: their machine stands still with
+the pause sign over the picture, and **Held by the host** says why. It goes on when the
+host's machine comes over again.
 
 ### Pausing together
 
