@@ -157,16 +157,15 @@ of its own at first (see [Hotkeys](hotkeys.md)), makes every guest an observer a
 player becoming an observer, or the other way round, gets the machine again, as at the
 join.
 
-For a player, **Keys** and **Mouse** are on or off. **Kempston** and **Joystick 2** are what the
-player's gamepad sends as these: each goes to the machine's Kempston, to its second
-joystick on a machine that has one, or nowhere (**Off**). The host changes these, and a
-change reaches everyone at once; a guest only sees them.
+For a player, **Keys** and **Mouse** are on or off. The host changes these, and a change
+reaches everyone at once; a guest only sees them. At the start, every player reaches the
+keys, and the mouse is the host's. On a machine with a Kempston mouse, a click takes the
+mouse into the machine only for the player whose **Mouse** is on; for the others the mouse
+stays the window's.
 
-At the start, every player reaches the keys and both joysticks, and the mouse is the
-host's. On a machine with a Kempston mouse, a click takes the mouse into the machine only
-for the player whose **Mouse** is on; for the others the mouse stays the window's.
-Two players on one Kempston add up: in a game for two, one player takes the Kempston and the
-other the keys or a Sinclair joystick, set up as usual on that player's own computer.
+Every player's gamepad goes where that player set it up on their own computer, and the
+presses of all add up, as at one keyboard: in a game for two, one player takes the
+Kempston and the other the keys or a Sinclair joystick.
 
 ## Pointing and drawing
 
