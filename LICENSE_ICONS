@@ -20,6 +20,8 @@ Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
   grp-ula.png, grp-ula-16.png, book-question-16.png, document-text.png, document-text-16.png,
   exclamation.png, exclamation-16.png, arrow-circle-double.png, arrow-circle-double-16.png
   book-question.png: the same icon at 32 px from https://github.com/chrisjbillington/fugue-2x-icons
+  lock-16.png, server-16.png, servers-16.png, globe-network-16.png; lock.png, server.png,
+  servers.png, globe-network.png: the same icons at 32 px from fugue-2x-icons
   save-as.png, save-as-16.png: Xpeccy's floppy.png with the pencil of disk--pencil.png
   (the 24 px one from the 32 px drawing above)
 

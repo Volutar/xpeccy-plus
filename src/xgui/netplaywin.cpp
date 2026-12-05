@@ -210,14 +210,13 @@ void net_host_dialog(QWidget* parent) {
 		lab->setToolTip(t);
 		w->setToolTip(t);
 	};
-	sheet.field("Your name", name, QString(), ":/images/profile.png");
-	tip(sheet.field("Session name", session, QString(), ":/images/label.png"), session, "Its name in the list");
-	tip(sheet.field("Password", pass), pass, "Optional: guests type it to join");
-	sheet.field("Server", server);
-	// one width for the four, as long as a lobby's address needs (after field(), which sets
-	// a list's least width)
+	// one width for the four, as long as a lobby's address needs
 	for (QWidget* w : {(QWidget*)name, (QWidget*)session, (QWidget*)pass, (QWidget*)server})
 		w->setFixedWidth(NET_FIELD_W);
+	sheet.field("Your name", name, QString(), ":/images/profile.png");
+	tip(sheet.field("Session name", session, QString(), ":/images/label.png"), session, "Its name in the list");
+	tip(sheet.field("Password", pass, QString(), ":/images/lock.png"), pass, "Optional: guests type it to join");
+	sheet.field("Server", server, QString(), ":/images/server.png");
 	sheet.line();
 	sheet.check(relay, "Relay only", "Guests never see your address");
 	sheet.check(guestPause, "Guests may pause", "A guest's Pause holds everyone");
@@ -295,7 +294,15 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	QHBoxLayout* top = new QHBoxLayout;
 	server = net_server_box();
 	QPushButton* again = new QPushButton(QIcon(":/images/refresh.png"), "Refresh");
-	top->addWidget(new QLabel("Server"));
+	// an icon, then the name, as in the fields below: the names start at one line
+	QLabel* pic = new QLabel;
+	pic->setPixmap(QIcon(":/images/server.png").pixmap(16, 16));
+	pic->setFixedWidth(16 + 8);
+	QHBoxLayout* named = new QHBoxLayout;
+	named->setSpacing(0);
+	named->addWidget(pic);
+	named->addWidget(new QLabel("Server"));
+	top->addLayout(named);
 	top->addWidget(server, 1);
 	top->addWidget(again);
 	lay->addLayout(top);
@@ -325,12 +332,13 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	role = new QComboBox;
 	role->addItems({"Player", "Observer"});
 	role->setObjectName("npJoinRole");
-	sheet.field("Your name", name);
+	for (QWidget* w : {(QWidget*)name, (QWidget*)role, (QWidget*)pass}) w->setFixedWidth(NET_FIELD_W);	// as in Host
+	sheet.field("Your name", name, QString(), ":/images/profile.png");
 	QLabel* roleName = sheet.field("Join as", role);
 	// after field(), which clears a field's tooltip
 	role->setToolTip("An observer sees the game a little later, with no slot of its own");
 	roleName->setToolTip(role->toolTip());
-	sheet.field("Password", pass);
+	sheet.field("Password", pass, QString(), ":/images/lock.png");
 	lay->addWidget(sheet.body);
 	server->setObjectName("npJoinServer");
 	list->setObjectName("npJoinList");

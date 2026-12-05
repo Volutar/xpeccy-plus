@@ -841,6 +841,7 @@ void xIconGroup::paintEvent(QPaintEvent* ev) {
 #define	SHEET_GAP	16		// from a name to its description, as in Advanced settings
 #define	SHEET_SIDE_MIN	300		// the right column of a row of frames, which takes a wider window
 #define	SHEET_CTRL	200		// a list's width, as in Advanced settings
+#define	SHEET_ICON_GAP	8		// from a field's 16 px icon to its name
 
 // Every frame of a sheet is a grid of its own, so the columns are lined up
 // across them here, once the style has given the labels their font.
@@ -849,6 +850,7 @@ class xSheetColumns : public QObject {
 		QList<QGridLayout*> grids;
 		QList<QLabel*> names[2];	// the right column's frames line up among themselves
 		QList<QCheckBox*> checks;
+		bool icons = false;		// a field's icon stands where a check box would
 		QHash<QGridLayout*, QList<QWidget*> > sized;	// side by side: the frame's own width
 		xSheetColumns(QWidget* body) : QObject(body) {
 			body->installEventFilter(this);
@@ -867,14 +869,18 @@ class xSheetColumns : public QObject {
 			// Every name starts where a check box's text does, in every frame, with
 			// or without a check box in it. The grids have no spacing of their own:
 			// a grid leaves it out after an empty column, and the names moved about.
+			// With icons and no check box, a check box's offset still: the same gap as in a
+			// sheet that has both.
 			int off = 0;
-			if (!checks.isEmpty()) {
-				QCheckBox* cb = checks.first();
+			if (!checks.isEmpty() || icons) {
+				QCheckBox probe;
+				QCheckBox* cb = checks.isEmpty() ? &probe : checks.first();
 				QStyleOptionButton opt;
 				opt.initFrom(cb);
 				opt.text = "x";
 				off = cb->style()->subElementRect(QStyle::SE_CheckBoxContents, &opt, cb).left();
 			}
+			if (icons) off = qMax(off, 16 + SHEET_ICON_GAP);
 			foreach(QGridLayout* grd, grids) grd->setColumnMinimumWidth(0, off);
 			// a frame that shares its row is as wide as its longest value needs
 			foreach(QList<QWidget*> list, sized) {
@@ -1002,11 +1008,13 @@ QLabel* xOptSheet::field(const QString& name, QWidget* wid, const QString& desc,
 	cols->names[nameSet].append(nam);
 	// a list keeps the width of the others on the page, as in Advanced settings
 	Qt::Alignment al = Qt::AlignTop;
+	// a field of a set width keeps it, at the left; the spare width stays in the column
+	const bool fixed = wid->maximumWidth() < QWIDGETSIZE_MAX;
 	if (qobject_cast<QComboBox*>(wid)) {
-		wid->setMinimumWidth(SHEET_CTRL);
+		if (!fixed) wid->setMinimumWidth(SHEET_CTRL);
 		al |= Qt::AlignLeft;
 	}
-	if (wid->maximumWidth() < QWIDGETSIZE_MAX) al |= Qt::AlignLeft;		// a set width keeps it
+	if (fixed) al |= Qt::AlignLeft;
 	grid->addWidget(wid, row, 2, al);
 	if (!icon.isEmpty()) {
 		QLabel* pic = new QLabel;
@@ -1014,6 +1022,7 @@ QLabel* xOptSheet::field(const QString& name, QWidget* wid, const QString& desc,
 		pic->setMinimumHeight(wid->sizeHint().height());
 		grid->addWidget(pic, row, 0, Qt::AlignLeft | Qt::AlignTop);
 		label_for(pic, wid);
+		cols->icons = true;
 	}
 	wid->setToolTip(QString());
 	label_for(nam, wid);
@@ -1037,6 +1046,7 @@ void xOptSheet::check(QCheckBox* cb, const QString& name, const QString& desc, b
 	cb->setText(QString());
 	cb->setToolTip(QString());
 	QLabel* nam = new QLabel(name);
+	if (!cb->objectName().isEmpty()) nam->setObjectName(cb->objectName() + "Name");	// for the manual's frames
 	if (global) nam->setToolTip(QObject::tr("Applies to all machines"));
 	QLabel* dsc = text(desc);
 	label_for(nam, cb);

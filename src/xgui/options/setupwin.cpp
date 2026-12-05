@@ -4384,7 +4384,7 @@ static void savesRow(QGridLayout* grid, QWidget* ctl, const QString& name, const
 	lab->setBuddy(ctl);
 	ctl->setToolTip(tip);
 	lab->setToolTip(tip);
-	grid->addWidget(ctl, row, 0);
+	grid->addWidget(ctl, row, 0, Qt::AlignLeft);		// a check box as wide as it looks
 	grid->addWidget(lab, row, 1);
 	if (!hint.isEmpty()) grid->addWidget(savesHint(hint), row, 2);
 }
@@ -4543,12 +4543,13 @@ void SetupWin::buildNetwork() {
 	field(grid, ":/images/profile.png", tr("Your name"), leNetName, tr("What the other players see"));
 	cbNetDelay = new QComboBox;
 	cbNetDelay->setObjectName("optNetDelay");
-	for (int ms : {0, 20, 50, 100, 150, 200}) cbNetDelay->addItem(ms ? QString("+%0 ms").arg(ms) : tr("Off"), ms);
-	savesRow(grid, cbNetDelay, tr("Test delay"), tr("For tests: your packets held back; Off at each start"),
-		tr("Your packets held back by this much,\nas over a slow link"));
+	// the figures alone, so the list is as narrow as Saves' counters; the unit is in the note
+	for (int ms : {0, 20, 50, 100, 150, 200}) cbNetDelay->addItem(ms ? QString::number(ms) : tr("Off"), ms);
+	savesRow(grid, cbNetDelay, tr("Test delay"), tr("Milliseconds, as over a slow link; Off at each start"),
+		tr("For tests: your packets held back\nby this much"));
 	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 
-	grid = savesGroup(lay, "", tr("Hosting"));
+	grid = savesGroup(lay, ":/images/globe-network.png", tr("Hosting"));
 	grids.push_back(grid);
 	leNetSession = new QLineEdit;
 	leNetSession->setMaxLength(40);
@@ -4564,7 +4565,7 @@ void SetupWin::buildNetwork() {
 	savesRow(grid, cbNetGuestPause, tr("Guests may pause"), tr("A guest's Pause holds everyone"), tr("Off: only you pause the game"));
 	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 
-	grid = savesGroup(lay, "", tr("Servers"));
+	grid = savesGroup(lay, ":/images/servers.png", tr("Servers"));
 	grids.push_back(grid);
 	lwNetLobby = new QListWidget;
 	lwNetLobby->setObjectName("optNetLobby");
