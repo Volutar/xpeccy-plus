@@ -268,7 +268,10 @@ def annotate(img, frames, crop, zoom=1, top=False, inside=False):
     if not frames:
         return img
     r = BADGE
-    margin = 0 if inside else 2 * r + 12
+    def wide(n):
+        return 4 * (len(str(n)) - 1)
+    widest = max(wide(fr["n"]) for fr in frames)
+    margin = 0 if inside else 2 * (r + widest) + 12
     if top:
         out = Image.new("RGBA", (img.width, img.height + margin), (0, 0, 0, 0))
         out.paste(img, (0, margin))
@@ -310,9 +313,11 @@ def annotate(img, frames, crop, zoom=1, top=False, inside=False):
             # level with a short frame's middle, near a tall one's top
             cy = y + h // 2 if h <= 4 * r else y + 2 * r
             cy = min(max(cy, r + 1), out.height - r - 2)
-            cx = r + 2
-            d.line([cx + r, cy, box[0] + 1, cy], fill=ACCENT, width=STROKE)
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ACCENT, outline=(255, 255, 255), width=2)
+            cx = r + 2 + widest     # the numbers' middles in a line
+            d.line([cx + r + wide(fr["n"]), cy, box[0] + 1, cy], fill=ACCENT, width=STROKE)
+        # a number of two digits: the circle drawn out sideways to hold them
+        hw = r + wide(fr["n"])
+        d.rounded_rectangle([cx - hw, cy - r, cx + hw, cy + r], radius=r, fill=ACCENT, outline=(255, 255, 255), width=2)
         d.text((cx, cy), str(fr["n"]), font=font, fill=(255, 255, 255), anchor="mm",
             stroke_width=1, stroke_fill=(255, 255, 255))
     return out
