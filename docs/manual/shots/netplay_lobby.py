@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 SESSIONS = [
     {"id": "k7xa2mq9fd", "name": "Manic Miner night", "host": "Alice", "machine": "ZX Spectrum 48K",
      "app": "Xpeccy+ 2026.12", "players": 1, "maxPlayers": 9, "password": False},
-    {"id": "p3ne8wrt5b", "name": "Chaos tournament", "host": "Dmitry", "machine": "ZX Spectrum 128K",
+    {"id": "p3ne8wrt5b", "name": "Chaos tournament", "host": "Dmytro", "machine": "ZX Spectrum 128K",
      "app": "Xpeccy+ 2026.12", "players": 5, "maxPlayers": 9, "password": True},
     {"id": "c9vu4hs2ke", "name": "Head over Heels", "host": "Marta", "machine": "Pentagon 128K",
      "app": "Xpeccy+ 2026.12", "players": 2, "maxPlayers": 9, "password": False},
