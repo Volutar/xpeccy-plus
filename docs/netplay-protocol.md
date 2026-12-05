@@ -147,11 +147,21 @@ checksums stay apart three times running, is let go. A guest takes the host's re
 at most, and an opened STATE of 64 MB at most; it greets once, and a second HELLO from a guest
 let in is ignored.
 
-A frame on a guess writes no medium (a tape, a disk, a hard disk, a folder): the write is marked,
-and the frame runs again, writing, once every record of it is in - nothing waits for them. A
-guest never makes up a record; a STATE drops its marked writes (the host's machine has them).
-The host makes up the records it has not heard before a STATE and as a hold begins, so a write
-it marked is made before the machine goes to the guests or runs alone.
+A frame on a guess writes no medium (a tape, a disk, a hard disk, an SD card, a folder): the
+write is marked, and the frame runs again, writing, once every record of it is in - nothing
+waits for them. A guest never makes up a record. The host makes up the records it has not heard,
+and so makes the writes it marked, before a STATE, as a hold begins (after up to a second for
+them to come), and before a change of its own from the window (a reset, a file, a poke, the
+tape's or the disk window's buttons, the clock); a side whose session ends makes them on what
+it knows. A guest makes the writes whose records are in before a STATE comes in and while it is
+held; the STATE drops the rest.
+
+A STATE carries no hard disk or SD card image, so a guest's can go apart from the host's for
+good where the two sides wrote differently: a write the STATE dropped; one the host made on
+records it made up, which a guest had made final on its own (a guest silent past the hold's
+second); or one in the frames past a hold's frame end that the host's records already reached
+(up to its delay, 8 frames at most), which guests run and the host never does. A change from
+Options or of the machine is not settled first: what is on a guess then goes unwritten.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
