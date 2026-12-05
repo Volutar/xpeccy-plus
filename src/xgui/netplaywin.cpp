@@ -528,7 +528,6 @@ class xNetPlayersWin : public QDialog {
 			QComboBox* role;
 			QToolButton* color;
 			QCheckBox* keys;
-			QComboBox* joy[2];
 			QCheckBox* mouse;
 		};
 		std::function<std::vector<netPlayer>()> who;
@@ -541,14 +540,6 @@ class xNetPlayersWin : public QDialog {
 		void look();
 		void put(const row&);
 };
-
-static QComboBox* net_joy_box() {
-	QComboBox* box = new QComboBox;
-	box->addItem("Kempston", NPJ_J1);
-	box->addItem("Joystick 2", NPJ_J2);
-	box->addItem("Off", NPJ_NONE);
-	return box;
-}
 
 static QComboBox* net_role_box() {
 	QComboBox* box = new QComboBox;
@@ -598,8 +589,9 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	grid = new QGridLayout;
 	grid->setHorizontalSpacing(12);
-	const char* const head[] = {"Player", "Color", "Role", "Keys", "Kempston", "Joystick 2", "Mouse"};
-	for (int c = 0; c < 7; c++) {
+	// joysticks are not here: everyone's go to the machine's, as at one keyboard
+	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse"};
+	for (int c = 0; c < 5; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
 		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
@@ -641,8 +633,6 @@ void xNetPlayersWin::look() {
 			delete r.role;
 			delete r.color;
 			delete r.keys;
-			delete r.joy[0];
-			delete r.joy[1];
 			delete r.mouse;
 		}
 		rows.clear();
@@ -660,26 +650,19 @@ void xNetPlayersWin::look() {
 			r.color = net_color_button(p.color, host && (id >= 0), [this, id](int c) {if (setColor) setColor(id, c);});
 			r.color->setObjectName(QString("npColor%0").arg(y));
 			r.keys = new QCheckBox;
-			r.joy[0] = net_joy_box();
-			r.joy[1] = net_joy_box();
 			r.mouse = new QCheckBox;
 			const int slot = p.slot;
 			r.role->setObjectName(QString("npRole%0").arg(y));		// for the control port's tests
 			r.keys->setObjectName(QString("npKeys%0").arg(slot));
-			r.joy[0]->setObjectName(QString("npJoyA%0").arg(slot));
-			r.joy[1]->setObjectName(QString("npJoyB%0").arg(slot));
 			r.mouse->setObjectName(QString("npMouse%0").arg(slot));
 			grid->addWidget(r.name, y, 0);
 			grid->addWidget(r.color, y, 1, Qt::AlignHCenter);
 			grid->addWidget(r.role, y, 2);
 			grid->addWidget(r.keys, y, 3, Qt::AlignHCenter);
-			grid->addWidget(r.joy[0], y, 4);
-			grid->addWidget(r.joy[1], y, 5);
-			grid->addWidget(r.mouse, y, 6, Qt::AlignHCenter);
+			grid->addWidget(r.mouse, y, 4, Qt::AlignHCenter);
 			// no slot: nothing of the machine to reach
-			QWidget* w[] = {r.keys, r.joy[0], r.joy[1], r.mouse};
-			for (QWidget* x : w)
-				x->setVisible(slot >= 0);
+			r.keys->setVisible(slot >= 0);
+			r.mouse->setVisible(slot >= 0);
 			y++;
 			rows.push_back(r);
 			const int peer = p.peer;
@@ -692,8 +675,6 @@ void xNetPlayersWin::look() {
 			};
 			connect(r.keys, &QCheckBox::toggled, this, changed);
 			connect(r.mouse, &QCheckBox::toggled, this, changed);
-			connect(r.joy[0], QOverload<int>::of(&QComboBox::activated), this, changed);
-			connect(r.joy[1], QOverload<int>::of(&QComboBox::activated), this, changed);
 		}
 		adjustSize();
 	}
@@ -702,15 +683,13 @@ void xNetPlayersWin::look() {
 	for (row& r : rows) {
 		if (r.who.slot < 0) continue;
 		const npSlotRule& t = table[r.who.slot];
-		QWidget* w[] = {r.keys, r.joy[0], r.joy[1], r.mouse};
+		QWidget* w[] = {r.keys, r.mouse};
 		for (QWidget* x : w) {
 			x->blockSignals(true);
 			x->setEnabled(host);
 		}
 		r.keys->setChecked(t.keys);
 		r.mouse->setChecked(t.mouse);
-		for (int j = 0; j < 2; j++)
-			r.joy[j]->setCurrentIndex(r.joy[j]->findData((int)t.joy[j]));
 		for (QWidget* x : w)
 			x->blockSignals(false);
 	}
@@ -723,8 +702,6 @@ void xNetPlayersWin::put(const row& r) {
 	npSlotRule t = table[r.who.slot];
 	t.keys = r.keys->isChecked() ? 1 : 0;
 	t.mouse = r.mouse->isChecked() ? 1 : 0;
-	for (int j = 0; j < 2; j++)
-		t.joy[j] = (unsigned char)r.joy[j]->currentData().toInt();
 	np_sync_set_rule(r.who.slot, t);
 }
 
