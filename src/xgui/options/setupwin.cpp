@@ -1605,9 +1605,12 @@ static void fullscreenTip(QCheckBox* box) {
 void SetupWin::start() {
 	fillPages();
 	// a guest's machine is the host's: its page is not this side's to change
+	// as is one borrowed from a host after the session: nothing done to it would be kept
 	const bool guest = np_sync_guest();
-	ui.tab1->setEnabled(!guest);
-	ui.pageList->item(ui.pages->indexOf(ui.tab1))->setToolTip(guest ? "The machine is the host's" : QString());
+	const bool borrowed = !guest && xm_borrowed();
+	ui.tab1->setEnabled(!guest && !borrowed);
+	ui.pageList->item(ui.pages->indexOf(ui.tab1))->setToolTip(guest ? "The machine is the host's"
+		: borrowed ? "The host's settings: pick a machine to change it" : QString());
 	bool shown = isVisible();
 	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
 	const bool placed = conf.win.optPlaced;
@@ -4631,7 +4634,12 @@ void SetupWin::fillNetwork() {
 		it->setForeground(palette().brush(QPalette::Disabled, QPalette::Text));
 		it->setToolTip(tr("Built in"));
 	}
-	for (const std::string& s : conf.netplay.servers) {
+	// an older config's one lobby (netplay.server) is the list's too
+	std::vector<std::string> mine = conf.netplay.servers;
+	const std::string last = conf.netplay.server;
+	if (!last.empty() && !net_build_servers().contains(QString::fromStdString(last))
+			&& (std::find(mine.begin(), mine.end(), last) == mine.end())) mine.push_back(last);
+	for (const std::string& s : mine) {
 		QListWidgetItem* it = new QListWidgetItem(QString::fromStdString(s), lwNetLobby);
 		it->setFlags(it->flags() | Qt::ItemIsEditable);
 	}
@@ -4645,6 +4653,7 @@ void SetupWin::fillNetwork() {
 	}
 	const int at = cbNetDelay->findData(np_test_delay_ms());
 	cbNetDelay->setCurrentIndex(at < 0 ? 0 : at);
+	netDelayShown = cbNetDelay->currentIndex();
 }
 
 void SetupWin::applyNetwork() {
@@ -4660,7 +4669,8 @@ void SetupWin::applyNetwork() {
 	conf.netplay.servers.clear();
 	for (const QString& s : kept) conf.netplay.servers.push_back(s.toStdString());
 	// the one used last, removed here: the build's own again
-	if (!kept.contains(QString::fromStdString(conf.netplay.server))) conf.netplay.server.clear();
+	const QString last = QString::fromStdString(conf.netplay.server);
+	if (!kept.contains(last) && !own.contains(last)) conf.netplay.server.clear();
 	conf.netplay.turn.clear();
 	for (int r = 0; r < twNetTurn->rowCount(); r++) {
 		auto cell = [this, r](int c) {		// a password as typed, spaces and all
@@ -4670,7 +4680,8 @@ void SetupWin::applyNetwork() {
 		};
 		if (!cell(0).empty()) conf.netplay.turn.push_back({cell(0), cell(1), cell(2)});
 	}
-	np_test_delay(cbNetDelay->currentData().toInt(), 0);
+	// only a pick of the user's: a --np-delay with jitter stays as it was
+	if (cbNetDelay->currentIndex() != netDelayShown) np_test_delay(cbNetDelay->currentData().toInt(), 0);
 }
 
 void SetupWin::buildRecording() {

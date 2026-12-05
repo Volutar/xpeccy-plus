@@ -185,6 +185,7 @@ class SetupWin : public QDialog {
 		class QListWidget* lwNetLobby;
 		class QTableWidget* twNetTurn;
 		QComboBox* cbNetDelay;
+		int netDelayShown = 0;		// the pick fillNetwork made, so Apply changes only a new one
 		QCheckBox* cbSnapEmbed;
 		QCheckBox* cbSnapLoad;
 		bool snapTouched = false;	// the box clicked: an answer, no more asking

@@ -51,7 +51,8 @@ void MainWin::netSendHello() {
 // host's borrowed for the session; false when neither
 bool MainWin::netTakeMachine(const std::string& id, const std::string& sig) {
 	if (sig == xm_signature()) return true;
-	if (netOwnMac.empty()) netOwnMac = conf.macId;		// back to it if the join fails
+	// back to it if the join fails; a switch in the game ends as the session does
+	if (netOwnMac.empty() && (np_sync_status().state == NPS_OFF)) netOwnMac = conf.macId;
 	if (((id != conf.macId) || xm_borrowed()) && xm_find(id)) setMachine(id);
 	if (sig != xm_signature()) {
 		emu_lock();
@@ -367,7 +368,6 @@ void MainWin::netTestStart(int role, const QString& server) {
 		c.name = "host";
 		c.machine = conf.macId;
 		c.app = XPRODUCT " " XVERSION;
-		c.relayOnly = conf.netplay.relayOnly;
 		for (const auto& t : conf.netplay.turn) c.turn.push_back({t.url, t.user, t.pass});
 		np_host(c);
 		return;
