@@ -203,7 +203,8 @@ that find no direct path. Apart from the relay, the game's own traffic never goe
 the server.
 
 The **Server** field in both windows sets which server to use. It starts with the Xpeccy+
-server; another one typed there is kept for next time. The Xpeccy+ server has a second one
-behind it: a host goes there when the first does not answer, and **Join** lists the sessions
-of both. Anyone can run a server of their own: its program and the instructions are in
+server, and its list holds both Xpeccy+ servers and the one you used last, so an address
+typed over is picked again from there. Another one typed there is kept for next time. With
+the first Xpeccy+ server, a host goes to the second when the first does not answer, and
+**Join** lists the sessions of both. Anyone can run a server of their own: its program and the instructions are in
 the `tools/netplay-server` folder of the Xpeccy+ sources.
