@@ -287,7 +287,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Fullscreen | Alt+Return, F11; Double Click | Alt+Return; Double Click |
 | Keep Aspect Ratio | - | Alt+R |
 | Integer Scale | - | - |
-| Crisp Text | Alt+X | Alt+X |
+| Crisp Text | Alt+C | Alt+C |
 | Anti-flicker | Alt+N | Alt+N |
 | Reload Shader | - | - |
 | Menu Bar | - | - |

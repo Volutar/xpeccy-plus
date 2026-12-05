@@ -96,7 +96,7 @@ dots. A row read one dot off can come out half a dot wider. Such mistakes are ra
 and more likely in games, where the picture changes all the time.
 
 So turn Crisp Text on to read: e-zines, newspapers, documents, file managers, assemblers.
-Turn it off to play (Alt+X does both).
+Turn it off to play (Alt+C does both).
 
 ## What it costs
 

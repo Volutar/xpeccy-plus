@@ -368,7 +368,7 @@ with **ULA plus** in the machine's advanced settings (see
 ```
 
 Many e-zines, newspapers and programs print their text in a font only 4 to 6 dots wide,
-to fit 64, 51 or 42 letters on a line. **View > Crisp Text** (Alt+X) draws such text
+to fit 64, 51 or 42 letters on a line. **View > Crisp Text** (Alt+C) draws such text
 again with sharper letters. Each letter is drawn at twice the width, on the half-dots of
 the picture, and keeps the look of the program's own font. The letters were drawn by hand,
 font by font, from the text of real e-zines, newspapers and the intros of cracked games.
