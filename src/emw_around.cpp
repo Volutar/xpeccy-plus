@@ -495,10 +495,11 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
 	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
 	// the bundled looks have it - none while a dot is under two and a half pixels, all of
-	// it from three and a half. Stretched Edges is drawn on past the picture: no bend
+	// it from three and a half. (Stretched Edges: the look draws its warp on past the
+	// picture, the opening bends over it as over any fill)
 	float bx = 0.0f;
 	float by = 0.0f;
-	const float curve = (conf.vid.sideFill == SFILL_EDGES) ? 0.0f : chain.drawnParam("CURVE");
+	const float curve = chain.drawnParam("CURVE");
 	if ((curve > 0.0f) && (chainFrame.dots.height() > 0)) {
 		const double t = qBound(0.0, ph / double(chainFrame.dots.height()) - 2.5, 1.0);
 		const double k = curve * t * t * (3.0 - 2.0 * t);
