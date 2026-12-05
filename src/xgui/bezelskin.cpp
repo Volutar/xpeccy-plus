@@ -708,17 +708,26 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			if (s.drop > 0) {
 				const double d = s.drop * u;
 				for (int k = 2; k >= 0; k--) {
-					p.setPen(QPen(QColor(0, 0, 0, 34), w * (1.0 + 0.45 * k), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+					p.setPen(QPen(QColor(0, 0, 0, 40), w * (1.0 + 0.18 * k), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 					p.drawPath(path.translated(0.35 * d, 0.7 * d));
 				}
 			}
+			// the inner lines lean to the light, held inside the bar's own outline
+			QPainterPathStroker bar;
+			bar.setWidth(w);
+			bar.setCapStyle(Qt::RoundCap);
+			bar.setJoinStyle(Qt::RoundJoin);
+			const QPainterPath outline = bar.createStroke(path);
 			const int n = st.size();
+			p.save();
 			for (int i = 0; i < n; i++) {
 				const double f = 1.0 - double(i) / n;
 				const double off = (1.0 - f) * w * 0.3;
 				p.setPen(QPen(st[i], std::max(w * f, 0.5), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
 				p.drawPath(path.translated(-0.6 * off, -0.8 * off));
+				if (i == 0) p.setClipPath(outline, Qt::IntersectClip);
 			}
+			p.restore();
 			p.setPen(Qt::NoPen);
 			continue;
 		}
