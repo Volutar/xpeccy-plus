@@ -11,6 +11,11 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
+- **Netplay**: Tools > Netplay lets players on different computers play one machine together
+  over the internet - one hosts, the others join from a list on the netplay server, with no
+  ports to open. Up to four play; more can join as navigators, who point and draw over the
+  picture, or as observers. A session can have a password. For now in the development builds
+  only.
 - **Stutter in the log**: when pictures reach the window late, the log says so at most once a second,
   and whether the emulation or the window held them up.
 
