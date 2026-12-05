@@ -1747,6 +1747,17 @@ bool xm_set(std::string id) {
 	return true;
 }
 
+// a peer's ROM: a plain file name (a bank's past its numbers), no folder, no drive (C:x is
+// the current folder of drive C), nothing to step out with
+static bool rom_plain_name(const std::string& key, const std::string& val) {
+	std::vector<int> num;
+	const std::string name = ((key.compare(0, 3, "rom") == 0) && (key.size() > 3) && isdigit((unsigned char)key[3])) ? split_tail_nums(val, 2, num) : val;
+	if (name.empty() || (name == ".") || (name == "..")) return false;
+	for (char c : name)
+		if ((c == '/') || (c == '\\') || (c == ':') || ((unsigned char)c < 32)) return false;
+	return true;
+}
+
 // the host's machine for a netplay session: its shipped one with the signature's lines over
 // it, as a user file of them would make it
 bool xm_borrow(const std::string& sig) {
@@ -1765,9 +1776,9 @@ bool xm_borrow(const std::string& sig) {
 		if ((dot == std::string::npos) || (dot < 1) || (eq == std::string::npos) || (eq < dot)) return false;
 		// a ROM by its name in this side's ROM folder only: a path is the host's to name, not
 		// a file here for it to have opened (its hash goes back in HELLO)
-		const std::string sect = ln.substr(0, dot), val = ln.substr(eq + 1);
-		if ((sect == "rom") && ((val.find_first_of("/\\") != std::string::npos) || (val.rfind("..", 0) == 0))) return false;
-		lines << mac_line(sect.c_str(), ln.substr(dot + 1, eq - dot - 1).c_str(), val);
+		const std::string sect = ln.substr(0, dot), key = ln.substr(dot + 1, eq - dot - 1), val = ln.substr(eq + 1);
+		if ((sect == "rom") && (key != "banks") && !rom_plain_name(key, val)) return false;
+		lines << mac_line(sect.c_str(), key.c_str(), val);
 	}
 	xMachine mac = *base;
 	mac_apply(mac, lines);

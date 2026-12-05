@@ -131,6 +131,8 @@ void np_list(const std::string& server,
 // send to one peer, or to every one that is up with peer -1; reliable: on the
 // stream (whole, in order), else a datagram (up to 1,100 bytes, may be lost)
 bool np_send(int peer, int chan, const void* data, size_t size, bool reliable);
+// bytes of the stream to a peer not acknowledged yet, as of the netplay thread's last tick
+size_t np_queued(int peer);
 // what arrives, on the netplay thread
 void np_on_receive(std::function<void(int peer, int chan, const uint8_t* data, size_t size)> fn);
 

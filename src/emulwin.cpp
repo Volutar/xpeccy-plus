@@ -4455,8 +4455,10 @@ void MainWin::initMachineMenus() {
 	drvMenu = media->addMenu(QIcon(":/images/fdd.png"), "Floppy Drives");
 	QAction* fdcFastAct = media->addAction("Fast Disk Access", this, [this](bool on) {
 		if (np_sync_refuse()) return;		// the menu shows it again as it is when it opens
+		emu_lock();
 		setFlagBit(on, &fdcFlag, FDC_FAST);
 		np_event(NPV_MEDIA);
+		emu_unlock();
 		saveConfig();
 	});
 	fdcFastAct->setCheckable(true);

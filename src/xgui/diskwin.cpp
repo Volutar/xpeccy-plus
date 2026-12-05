@@ -105,15 +105,25 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	connect(btnNext, &QToolButton::released, this, [this]() {if (side && (drive() >= 0)) side(drive(), 1);});
 	connect(protect, &QCheckBox::clicked, this, [this](bool on) {
 		int drv = drive();
-		if (drv >= 0) conf.zx->dif->flp[drv]->protect = on ? 1 : 0;
+		if (drv < 0) return;
+		if (np_sync_refuse()) {			// the session's, the host's
+			protect->setChecked(!on);
+			return;
+		}
+		emu_lock();
+		conf.zx->dif->flp[drv]->protect = on ? 1 : 0;
+		np_event(NPV_MEDIA);
+		emu_unlock();
 	});
 	connect(fast, &QCheckBox::clicked, this, [this](bool on) {
 		if (np_sync_refuse()) {			// the session's, the host's
 			fast->setChecked(!on);
 			return;
 		}
+		emu_lock();
 		setFlagBit(on, &fdcFlag, FDC_FAST);
 		np_event(NPV_MEDIA);
+		emu_unlock();
 		saveConfig();
 	});
 	connect(toTape, &QToolButton::released, this, [this]() {copyToTape();});

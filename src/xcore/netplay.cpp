@@ -149,6 +149,7 @@ struct npSession {
 	npIce ice;
 	npKey psk = {};
 	bool relayOnly = false;
+	int lastId = 0;			// host: the last id given
 	std::string why;
 	std::vector<std::unique_ptr<npPeer>> peers;
 	uint32_t serials = 0;
@@ -561,7 +562,11 @@ void on_bye(int id, const std::string& reason);
 
 // a link's agent, with the session's STUN and TURN; user: the peer's id. Null if
 // libjuice cannot make one (no socket)
+// each peer's np_queued, by id (any thread reads it)
+static std::atomic<uint32_t> peerQueued[256];
+
 npPeer* make_peer(int id, const std::string& name) {
+	peerQueued[id & 255].store(0);
 	npSession& s = M().s;
 	std::unique_ptr<npPeer> p(new npPeer);
 	p->id = id;
@@ -953,6 +958,7 @@ void begin(int role) {
 	if (s.role != NP_ROLE_OFF) end_session(std::string());
 	s.gen++;
 	s.attempt++;
+	s.lastId = 0;
 	s.role = role;
 	s.state = NP_STARTING;
 	s.why.clear();
@@ -1217,6 +1223,7 @@ void tick() {
 		}
 		if (p->up) {
 			p->chan.tick(t);
+			peerQueued[p->id & 255].store((uint32_t)std::min<size_t>(p->chan.queued(), UINT32_MAX));
 			if (t - p->chan.lastHeard() > 10000000) ends.push_back({p->id, "The connection was lost"});
 			if (p->chan.pingMs() != p->pingShown) {
 				p->pingShown = p->chan.pingMs();
@@ -1335,9 +1342,11 @@ void np_answer(const std::string& join, bool accept) {
 			bool any;
 			d = relay_only(q.desc, &any);
 		}
-		// the lowest id free: PEERS carries an id in a byte, and 0 is the host
-		int id = 1;
-		while (find_peer(id)) id++;
+		// the next id free after the last given, never one just gone (its leave may not be
+		// seen yet): PEERS carries an id in a byte, and 0 is the host
+		int id = s.lastId;
+		do id = id % 254 + 1; while (find_peer(id));
+		s.lastId = id;
 		npPeer* p = make_peer(id, q.info.name);
 		if (!p) {
 			send_answer(join, false, "refused", 0);
@@ -1434,6 +1443,10 @@ void np_list(const std::string& server,
 		}
 		reply(true, list, std::string());
 	});
+}
+
+size_t np_queued(int peer) {
+	return peerQueued[peer & 255].load();
 }
 
 bool np_send(int peer, int chan, const void* data, size_t size, bool reliable) {

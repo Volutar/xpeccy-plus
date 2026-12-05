@@ -182,6 +182,8 @@ void np_sync_test_cost(int us, int frames);
 void np_sync_test_spoil(int frame);
 // tests: a guest sends records far past the session for this many frame ends (the host lets it go)
 void np_sync_test_far(int frames);
+// tests: from this frame end every frame wants a medium write (one on a guess waits for its records)
+void np_sync_test_writes(int frame);
 // tests (--np-keys, ethread.cpp): the bench's key script pressed at the session's frame ends;
 // it returns the frame end past its last key
 int np_test_keys(const char* spec);

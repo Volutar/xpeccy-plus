@@ -174,6 +174,7 @@ void help() {
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
 	printf("--np-spoil F\t\ttests: a guest changes a byte of its memory at frame F\n");
+	printf("--np-writes F\t\ttests: every frame from F wants a medium write\n");
 	printf("--np-hostile F\t\ttests: a guest greets again, points off the frame, sends records far ahead at F\n");
 	printf("--np-keys SPEC\t\ttests: as --bench-keys, at the session's frames; --np-noise after it\n");
 	printf("--np-open F:FILE\ttests: the host opens FILE at the session's frame F, a guest in\n");
@@ -1247,6 +1248,8 @@ int main(int ac,char** av) {
 				npTestOpen = av[i++];
 			} else if (!strcmp(parg,"--np-spoil")) {
 				np_sync_test_spoil(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-writes")) {
+				np_sync_test_writes(atoi(av[i++]));
 			} else if (!strcmp(parg,"--np-hostile")) {
 				npTestHostile = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-events")) {

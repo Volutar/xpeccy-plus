@@ -85,12 +85,23 @@ void MainWin::socketRead() {
 	Computer* comp = conf.zx;
 	// what changes the machine: a guest's is the host's, the host's goes to everyone
 	static const QStringList writes = {"step", "setreg", "load", "asm", "poke", "memwr", "pokew", "memwrw", "memfill", "memcopy"};
+	struct pokeEnd {
+		bool on = false;
+		~pokeEnd() {
+			if (!on) return;
+			np_event(NPV_POKE);
+			emu_unlock();
+		}
+	} poked;
 	if (writes.contains(com)) {
 		if (np_sync_guest()) {
 			sock->write("netplay: the machine is the host's\r\n");
 			return;
 		}
-		np_event(NPV_POKE);
+		if (np_sync_on()) {		// the write, then its event, with no frame end between
+			emu_lock();
+			poked.on = true;
+		}
 	}
 	// and do something with this
 	if ((com == "debug") || (com == "dbg")) {
