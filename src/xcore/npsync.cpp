@@ -854,6 +854,9 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_SLOW_PPM	5000		// time sync: the side ahead runs at most this much slower
 #define NPL_WAIT_AHEAD	3.0		// ...and waits a whole frame this many frames ahead
 #define NPL_DELAY_DOWN_NS	5000000000LL	// a smaller delay steady this long: down a frame
+#define NPL_OBS_LAG	3		// a side with no slot stays this many frames behind the records it has...
+#define NPL_OBS_FAR	10		// ...this many behind, it runs frames at once back to the lag...
+#define NPL_OBS_PPM	10000		// ...and between, its clock runs at most this much faster or slower
 
 typedef struct {
 	int slot = -1;			// the slot it plays, -1 none yet
@@ -889,6 +892,10 @@ static struct {
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
 	long long stallSince;		// ns: np_sync_wait has held the machine since, 0 not
 	int waits;
+	int obsRefill;			// no slot: the frames in hand ran out, none until the lag is back
+	int obsCatch;			// no slot: running frames at once, down to the lag
+	double obsBehind;		// no slot: the frames in hand at a frame end (smoothed)
+	long long caught;		// frames a replica ran at once (catching up), for the log
 	double ahead;			// the last time sync's finding, frames
 	int delay;			// D: this side's record of a frame end goes to frame end + D
 	long long delayLow;		// since when a smaller D would have done, 0: not
@@ -1327,13 +1334,14 @@ static void npl_wait(int f) {
 	}
 }
 
-// A guest catching up: the host's frames run at once, as long as they are all known
-static void npl_catch_up(Computer* comp) {
+// A guest catching up: the host's frames run at once, as long as more than leave are known
+static void npl_catch_up(Computer* comp, int leave) {
 	long long t0 = npl_now();
 	while (npl_now() - t0 < NPL_CATCH_NS) {
 		npl_fill_absent(npE.frame + 1);
-		if (npe_min_known() <= npE.frame) break;
+		if (npe_min_known() - npE.frame <= leave) break;
 		np_replay_frame(comp);
+		npL.caught++;
 		int wait;
 		int cur = npe_frame_begin(&wait);
 		npl_fill_absent(cur);
@@ -1346,6 +1354,15 @@ static void npl_catch_up(Computer* comp) {
 // lead less the peer's own, the time the datagrams take cancelled out. Ahead, it runs up
 // to 0.5 % slower (a frame's lead lost in 4 s); 3 frames ahead it also waits a frame.
 static void npl_time_sync(Computer* comp) {
+	if (npL.state == NPS_OBSERVING) {
+		// no slot: no one waits for it. It keeps NPL_OBS_LAG frames in hand, so a record
+		// a little late still finds a frame to show at every one; its clock steers there
+		npL.obsBehind += (npe_min_known() - npE.frame - npL.obsBehind) / NPL_LEAD_AVG;
+		npL.ahead = 0;
+		double k = std::min(1.0, std::max(-1.0, (npL.obsBehind - NPL_OBS_LAG) / 2));
+		pacing_np_scale(1.0 + k * NPL_OBS_PPM / 1e6);
+		return;
+	}
 	double ahead = 0;
 	int any = 0;
 	for (auto& it : npL.peers) {
@@ -1498,8 +1515,16 @@ static void npl_boundary(Computer* comp) {
 		wait = -1;
 	}
 	npe_frame_end(comp, cur, wait, npl_after_keep);
-	if ((npL.state == NPS_CATCHING) || (npL.state == NPS_OBSERVING)) {
-		npl_catch_up(comp);
+	if (npL.state == NPS_OBSERVING) {
+		// far behind (the join, a long hiccup): frames at once, back to the lag
+		if (npe_min_known() - npE.frame > NPL_OBS_FAR) npL.obsCatch = 1;
+		if (npL.obsCatch) {
+			npl_catch_up(comp, NPL_OBS_LAG);
+			if (npe_min_known() - npE.frame <= NPL_OBS_LAG) npL.obsCatch = 0;
+		}
+	}
+	if (npL.state == NPS_CATCHING) {
+		npl_catch_up(comp, 0);
 		// caught up: where the host said it stood, or past it
 		auto it = npL.peers.find(npL.hostPeer);
 		if (!npL.askedPlay && (npLocal >= 0) && (it != npL.peers.end()) && (it->second.frame > 0) && ((int)it->second.frame <= npE.frame + 2)) {
@@ -1513,8 +1538,8 @@ static void npl_boundary(Computer* comp) {
 	npl_send_input();
 	npl_time_sync(comp);
 	if (npE.log && !(cur % 500))		// tests: how the session went so far (np_cmp skips the line)
-		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken; ahead %.2f, %i waits; delay %i, affords %i (%.0f us a frame again, %.0f us shown)\n",
-			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken, npL.ahead, npL.waits,
+		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken; ahead %.2f, %i waits, %lld caught up; delay %i, affords %i (%.0f us a frame again, %.0f us shown)\n",
+			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken, npL.ahead, npL.waits, npL.caught,
 			npL.delay, npL.afford, npL.replayAvg / 1000, npL.busyAvg / 1000);
 	if (npE.rollbacks != npL.seenRollbacks) {
 		npL.seenRollbacks = npE.rollbacks;
@@ -1572,7 +1597,14 @@ bool np_sync_wait(Computer* comp) {
 		return true;
 	}
 	npl_fill_absent(npE.frame + 1);		// the slots not playing yet, for the frame to come
-	if (!npl_must_wait() && (npl_now() >= npL.waitUntil)) {
+	if (npL.state == NPS_OBSERVING) {
+		// no slot: the frames in hand ran out - none until the lag is back, so the
+		// picture goes on a frame at a time again rather than stop and go at every one
+		const int behind = npe_min_known() - npE.frame;
+		if (behind < 1) npL.obsRefill = 1;
+		else if (behind >= NPL_OBS_LAG) npL.obsRefill = 0;
+	}
+	if (!npl_must_wait() && !((npL.state == NPS_OBSERVING) && npL.obsRefill) && (npl_now() >= npL.waitUntil)) {
 		npL.stallSince = 0;
 		return false;
 	}
@@ -1601,6 +1633,10 @@ static void npl_reset() {
 	npL.waitUntil = 0;
 	npL.stallSince = 0;
 	npL.waits = 0;
+	npL.obsRefill = 0;
+	npL.obsCatch = 0;
+	npL.obsBehind = NPL_OBS_LAG;
+	npL.caught = 0;
 	npL.holding = 0;
 	npL.held = 0;
 	npL.heldAt = 0;
