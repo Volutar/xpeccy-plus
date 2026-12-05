@@ -2,6 +2,7 @@
 #include "xcore/vscalers.h"
 #include "xcore/log.h"
 
+#include <algorithm>
 #include <cmath>
 
 // -----------------------------------------------------------------------------
@@ -46,6 +47,7 @@ const char* aroundDrawBody() {
 		"uniform int u_fill;\n"
 		"uniform int u_bezel;\n"
 		"uniform vec4 u_bz;\n"
+		"uniform vec4 u_sides;\n"
 		"uniform vec4 u_outer;\n"
 		"uniform vec2 u_outerEdge;\n"
 		"uniform vec3 u_slopeCol;\n"
@@ -169,9 +171,12 @@ const char* aroundDrawBody() {
 		// (the opening bends with the glass, the slope's outer edge stays straight)
 		"    vec2 pcW = bend(pc, hg);\n"
 		"    float dIn = box(pcW, hg + u_bz.x, u_bz.z);\n"
-		"    float dOut = box(pc, hg + u_bz.x + u_bz.y, u_bz.w);\n"
+		// (a slope wider on some sides: its outer edge's box that much bigger, its middle moved)
+		"    vec2 oc = 0.5 * vec2(u_sides.y - u_sides.x, u_sides.z - u_sides.w);\n"
+		"    vec2 oh = hg + u_bz.x + u_bz.y + 0.5 * vec2(u_sides.x + u_sides.y, u_sides.z + u_sides.w);\n"
+		"    float dOut = box(pc - oc, oh, u_bz.w);\n"
 		"    float along = clamp(dIn / max(dIn - dOut, 0.001), 0.0, 1.0);\n"
-		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc) - (hg + u_bz.x + u_bz.y - u_bz.w), along);\n"
+		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc - oc) - (oh - u_bz.w), along);\n"
 		// Each of the slope's four faces is a mirror of its own, set along its edge of the
 		// glass: a side face shows the picture across it at the same height, the top and
 		// the bottom one at the same place across - where the glass is bent, along the
@@ -376,9 +381,14 @@ bool MainWin::bezelSync() {
 	} else {
 		// the rim, the slope, the face and a little of what is behind it, for its edge to
 		// show - none of that when the cabinet is as wide as the window
+		// (a slope wider on a side than Depth: that much more there; what stands under it: below)
 		const double in = (conf.vid.bezelRing + conf.vid.bezelDepth) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
-		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
-			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
+		const double* k = bezelSkin.slopeK;
+		const double kmin = std::min(std::min(k[0], k[1]), std::min(k[2], k[3]));
+		double side[4];
+		for (int i = 0; i < 4; i++) side[i] = in + conf.vid.bezelDepth / 10.0 * (k[i] - kmin);
+		vid_set_bezel_margins((side[0] + bezelSkin.faceLeft) / 100.0, (side[1] + bezelSkin.faceRight) / 100.0,
+			(side[2] + bezelSkin.faceTop) / 100.0, (side[3] + bezelSkin.faceBottom + bezelSkin.foot) / 100.0);
 	}
 	return true;
 }
@@ -412,9 +422,10 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
 		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3|%4").arg(conf.vid.bezelCorner).arg(conf.vid.bezelGlass).arg(conf.vid.bezelSlope).arg(conf.vid.bezelRing)
-		+ bezelSkin.face1().name();		// (a face in the window's color follows the style)
+		+ bezelSkin.face1().name()		// (a face in the window's color follows the style)
+		+ (conf.vid.bezelDark ? "|dark" : "");
 	if (faceTex && (key == faceKey)) return;
-	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
+	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark);
 	if (!faceTex) glGenTextures(1, &faceTex);
 	glBindTexture(GL_TEXTURE_2D, faceTex);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -471,8 +482,13 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
 	glUniform2f(aroundDraw.loc("u_outerEdge"), GLfloat(g.outerRad), GLfloat(g.shadow));
 	// the skin's colors are coded, the shader adds light
+	// (in a dark room the slope has as little of the room's light as the face)
 	const QColor sc = bezelSkin.slope();
-	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2)), GLfloat(std::pow(sc.greenF(), 2.2)), GLfloat(std::pow(sc.blueF(), 2.2)));
+	const double lit = conf.vid.bezelDark ? BEZEL_DARK_LIGHT : 1.0;
+	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2) * lit), GLfloat(std::pow(sc.greenF(), 2.2) * lit),
+		GLfloat(std::pow(sc.blueF(), 2.2) * lit));
+	// the slope wider than its narrowest side, by side: left, right, top, bottom
+	glUniform4f(aroundDraw.loc("u_sides"), GLfloat(g.extra[0]), GLfloat(g.extra[1]), GLfloat(g.extra[2]), GLfloat(g.extra[3]));
 	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));

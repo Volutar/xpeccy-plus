@@ -1,4 +1,5 @@
 #include "bezelsheet.h"
+#include "bezelskin.h"
 
 #include "xgui.h"
 #include "xcore/xcore.h"
@@ -35,6 +36,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		sld[i] = slider_row(lay, i, rows[i]);
 		connect(sld[i], &QSlider::valueChanged, this, [this, i](int val) {
 			*value(i) = val;
+			// the cabinet's own (Zoom is how it is looked at: one for all)
+			if (i != Zoom) bezel_keep(QString::fromStdString(conf.vid.bezel), i, val);
 			emit s_change();
 		});
 	}
@@ -47,9 +50,21 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		sld[Corner]->setEnabled(!on);		// as wide as the window: no corners of its own to round
 		emit s_change();
 	});
-	QPushButton* def = slider_defaults(lay, Count + 1, "bezelDefaults", rows, sld, Count);
+	dark = new QCheckBox(tr("Dark room"));
+	dark->setObjectName("bezelDark");
+	dark->setToolTip(tr("The cabinet in a dim room:\nits lamps glow, the picture stays"));
+	lay->addWidget(dark, Count + 1, 1);
+	connect(dark, &QCheckBox::toggled, this, [this](bool on) {
+		conf.vid.bezelDark = on ? 1 : 0;
+		emit s_change();
+	});
+	QPushButton* def = slider_defaults(lay, Count + 2, "bezelDefaults", rows, sld, Count);
+	// (after the rows' defaults: the cabinet's own over them)
 	connect(def, &QPushButton::released, this, [this]() {
+		const QString name = QString::fromStdString(conf.vid.bezel);
+		for (int i = 0; i < Zoom; i++) sld[i]->setValue(bezel_own(name, i));
 		inside->setChecked(false);
+		dark->setChecked(false);
 	});
 	load();
 }
@@ -63,5 +78,8 @@ void xBezelSheet::load() {
 	inside->blockSignals(true);
 	inside->setChecked(conf.vid.bezelInside);
 	inside->blockSignals(false);
+	dark->blockSignals(true);
+	dark->setChecked(conf.vid.bezelDark);
+	dark->blockSignals(false);
 	sld[Corner]->setEnabled(!conf.vid.bezelInside);
 }

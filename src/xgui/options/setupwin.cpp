@@ -5084,7 +5084,12 @@ void SetupWin::makeBezelPopup() {
 		bezelPop->show();
 	});
 	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
-		conf.vid.bezel = ui.cbBezel->currentData().toString().toStdString();
+		// with its own settings and look
+		if (bezel_pick(ui.cbBezel->currentData().toString())) {
+			lookToUi();
+			emit s_look();
+		}
+		bezelSheet->load();
 		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
 		emit s_fill();
 		showShotSize();
@@ -5106,17 +5111,22 @@ void SetupWin::bezelToUi() {
 void SetupWin::bezelTake() {
 	bezelWas = conf.vid.bezel;
 	bezelWasInside = (conf.vid.bezelInside != 0);
+	bezelWasDark = (conf.vid.bezelDark != 0);
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		bezelWasVal[i] = *xBezelSheet::value(i);
+	bezelKept = bezel_store_take();
 }
 
 void SetupWin::bezelPut() {
-	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside);
+	bezel_store_put(bezelKept);
+	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside)
+		&& ((conf.vid.bezelDark != 0) == bezelWasDark);
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		same = same && (*xBezelSheet::value(i) == bezelWasVal[i]);
 	if (same) return;
 	conf.vid.bezel = bezelWas;
 	conf.vid.bezelInside = bezelWasInside ? 1 : 0;
+	conf.vid.bezelDark = bezelWasDark ? 1 : 0;
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		*xBezelSheet::value(i) = bezelWasVal[i];
 	emit s_fill();

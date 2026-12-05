@@ -18,6 +18,7 @@
 #include "../../xcore/vidrec.h"
 #include "../../xcore/vscalers.h"
 #include "../bezelsheet.h"
+#include "../bezelskin.h"
 #include "../portwatch.h"
 #include "../displaysheet.h"
 #include "opt_romset.h"
@@ -125,6 +126,8 @@ class SetupWin : public QDialog {
 		std::string bezelWas;		// conf.vid.bezel, the sheet's values and its tick, as applied
 		int bezelWasVal[xBezelSheet::Count];
 		bool bezelWasInside;
+		bool bezelWasDark;
+		xBezelStore bezelKept;		// each cabinet's settings, as applied
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch
 		QLabel* fillOff;		// Blur's Off, Stretched Edges' alone
 		void fillModeToUi();

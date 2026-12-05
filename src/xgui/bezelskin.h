@@ -9,6 +9,7 @@
 
 #include <QColor>
 #include <QImage>
+#include <QMap>
 #include <QPointF>
 #include <QRect>
 #include <QRectF>
@@ -18,10 +19,10 @@
 #include <QVector>
 
 struct xBezelShape {
-	enum {Rect = 0, Ellipse, Poly, Text, Grille};
-	enum {TopLeft = 0, TopRight, BottomLeft, BottomRight};
+	enum {Rect = 0, Ellipse, Poly, Text, Grille, Holes, Path, Image};
+	enum {TopLeft = 0, TopRight, BottomLeft, BottomRight, Top, Bottom};
 	int kind = Rect;
-	int from = TopLeft;		// the cabinet's corner x and y are counted from
+	int from = TopLeft;		// the cabinet's corner x and y are counted from; Top, Bottom: that edge's middle
 	double x = 0;			// its top left corner; negative: leftwards, upwards
 	double y = 0;
 	double w = 0;
@@ -33,9 +34,31 @@ struct xBezelShape {
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
 	double spacing = 0;		// ...its letters that much further apart
+	bool serif = false;		// ...in the serif font, not the keyboards' sans
 	double pitch = 1;		// Grille: bars `bar` wide, that far apart, across and over them down: square holes
-	double bar = 0.4;
+	double bar = 0.4;		// ...Holes: round holes that wide, `pitch` apart, in rows
 	double relief = 0;		// raised that much: lit from the top left, a shadow to the bottom right; below 0: pressed in
+	double stroke = 0;		// an outline that wide instead of a fill
+	bool across = false;		// the colors run left to right, not down
+	double glow = 0;		// a lamp: a halo that far round it, its light added
+	int count = 1;			// drawn that many times, each (dx, dy) on from the one before
+	double dx = 0;
+	double dy = 0;
+	QString d;			// Path: SVG path data, in the box `view` fitted into x, y, w, h
+	QRectF view;			// ...invalid: its numbers are units, from x, y
+	QString file;			// Image: a PNG of the config's bezels/, fitted into x, y, w, h
+};
+
+// what a skin says suits it: the sliders' values (conf.vid.bezel*, in their tenths) and the
+// Display look (its title); -1, empty: not said - the defaults
+struct xBezelSuits {
+	int depth = -1;
+	int ring = -1;
+	int glass = -1;
+	int slope = -1;
+	int corner = -1;
+	int reflect = -1;
+	QString look;
 };
 
 struct xBezelSkin {
@@ -46,6 +69,7 @@ struct xBezelSkin {
 	double shadeTop = 0.55;		// its light by side, times the color
 	double shadeSide = 1.0;
 	double shadeBottom = 1.6;
+	double slopeK[4] = {1, 1, 1, 1};	// its width by side - left, right, top, bottom - times Depth
 	double faceLeft = 9;		// the face past the slope
 	double faceRight = 9;
 	double faceTop = 7;
@@ -55,13 +79,20 @@ struct xBezelSkin {
 	double shadow = 5;		// how far its shadow lies on what is behind
 	double bevel = 0;		// the cabinet's edge: a lit line along the top and left, a dark one opposite, that wide
 	double edge = 0.9;		// the edge the slope starts at is that round
-	// An insert of another plastic round the slope, that wide past it, a gap between it
-	// and the rest of the face, both flush; 0: none
+	double foot = 0;		// room under the cabinet, for what stands below it (feet)
+	double grain = 0;		// the plastic's grain: how strong...
+	double grainSize = 0.08;	// ...and how big a speck is, at least a pixel
+	double sheen = 0;		// broad bands of light across it, that strong
+	// An insert of another plastic round the slope, that wide past it (left, right, top,
+	// bottom), a gap between it and the rest of the face, both flush; 0: none
 	double insertWidth = 0;
+	double insertW[4] = {0, 0, 0, 0};
+	double insertRadius = -1;	// its outer corners' radius; below 0: by its width
 	double insertGap = 0.3;
 	QColor insertColor;
 	QColor insertColor2;
 	QVector<xBezelShape> shapes;
+	xBezelSuits suits;
 	// "theme" for the face's or the slope's color: the window's own, of the style chosen
 	// in Options > Appearance - the cabinet then goes with the window round it
 	bool faceTheme = false;
@@ -76,7 +107,8 @@ struct xBezelSkin {
 // where a skin's parts stand around a picture: device pixels, rows from the bottom as GL counts
 struct xBezelGeom {
 	double ring = 0;
-	double slope = 0;
+	double slope = 0;		// the slope's width, its narrowest side's...
+	double extra[4] = {0, 0, 0, 0};	// ...and how much wider it is on each: left, right, top, bottom
 	double openRad = 0;
 	double slopeRad = 0;
 	QRectF outer;			// the cabinet
@@ -91,8 +123,34 @@ struct xBezelGeom {
 // The glass's own corners come out as openRad - ring; slopeCorner at their value makes
 // the slope's outer ones run with them
 xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int ring, int depth, int glassCorner, int slopeCorner);
-// the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet
-QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view);
+// the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet;
+// dark: as in a dark room - the plastic in a dim warm light, the lamps the brighter
+QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view, bool dark = false);
+// how much of the light a dark room leaves the slope
+#define	BEZEL_DARK_LIGHT	0.3
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name
 QStringList bezel_names();
 QString bezel_title(const QString& name);
+
+// Each skin keeps its own settings: what it says suits it, with what the user changed while
+// it was on over that (bezels/values.conf of the config).
+// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has
+int bezel_value(const QString& name, int slider);
+// what it says itself, and the defaults where it says nothing
+int bezel_own(const QString& name, int slider);
+// a slider moved, or the look chosen, while that skin was on: kept for it, unless it is back at its own
+void bezel_keep(const QString& name, int slider, int value);
+void bezel_keep_look(const QString& name, const QString& lookId, const QString& lookTitle);
+// its look: the one chosen while it was on, or the one it names; empty: none of either
+QString bezel_look(const QString& name);
+void bezel_reset(const QString& name);		// the sliders back at its own (the look stays)
+// A skin picked (the Bezel menu, Options; empty: none): it goes on with its settings and its
+// look, and the one left keeps the look it had. true: the look changed - its chain is to be loaded
+bool bezel_pick(const QString& name);
+// the kept values as a whole, for a window that can be cancelled
+typedef QMap<QString, QMap<QString, QString> > xBezelStore;
+xBezelStore bezel_store_take();
+void bezel_store_put(const xBezelStore&);
+void bezel_store_save();			// to bezels/values.conf, if anything changed
+void bezel_store_reload();			// the configuration is read again...
+void bezel_store_read();			// ...and its values read (after conf.vid.bezel*)
