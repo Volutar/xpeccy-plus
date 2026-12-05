@@ -890,9 +890,8 @@ static void grab_picture(Video* vid, vrJob* job) {
 		src += bytesPerLine;
 		dst += vrW * 4;
 	}
-	// View > Crisp Text as the window shows it, redrawn by the writer (not on the emulation's time): where
-	// the whole screen was copied, not over the canvas' black past a crop that cuts into it
-	if (conf.vid.smallText && vid_zx_shown(vid) && (vid->scrn.x == 256) && (vid->scrn.y == 192)) {
+	// Crisp Text: redrawn by the writer, off the emulation's time, where the whole screen was copied
+	if (stxt_screen(vid)) {
 		const int x0 = (vid->bord.x - vid->lcut.x) * 2 - sx + dx;
 		const int y0 = (vid->bord.y - vid->lcut.y) - (sh - ch) / 2 + (vrH - ch) / 2;
 		const int top = (vrH - ch) / 2;
@@ -1069,8 +1068,7 @@ void vrWriter::run() {
 			if (job->textX >= 0) {
 				static xSmallText* st = NULL;
 				if (!st) st = stxt_new();
-				uint32_t* px = (uint32_t*)job->pic.data();
-				st->redraw(px, px, vrW, job->textX, job->textY);
+				st->redraw((uint32_t*)job->pic.data(), vrW, job->textX, job->textY);
 			}
 			if (screenPic.isEmpty()) screenPic = screen_frame(QImage());
 			const QByteArray& pic = job->pic.isEmpty() ? screenPic : job->pic;

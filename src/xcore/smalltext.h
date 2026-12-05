@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <memory>
 #include <vector>
 
 #define STXT_FONTS	3
@@ -11,7 +12,7 @@
 typedef struct {
 	uint64_t key;			// FNV-1a 64 of the cell's 8 bytes, dots from bit 7, the gap column first
 	uint16_t rows[8];		// the twin: 2 * pitch half-dots a row from bit 15 down
-	uint8_t script;			// 1/2: votes Latin/Cyrillic; 3/4: drawn Latin/Cyrillic, the other twin in alts; 5: a mark; 6: a stop - its row not read
+	uint8_t script;			// 1/2: votes Latin/Cyrillic; 3/4: drawn both ways, other twin in alts; 5: a mark; 6: a stop
 	bool wide;			// a proportional font's wide letter, read whole where a cell cuts it
 } stxtGlyph;
 
@@ -25,8 +26,7 @@ typedef struct {
 	std::vector<stxtGlyph> repl;	// what the cell becomes, by its key; sorted
 } stxtRule;
 
-// a glyph one font reads as one letter and another as another (N of one, M of another): a twin for each,
-// taken where the screen shows the glyphs only those fonts have
+// one font's letter for a glyph fonts read as different letters, taken where that font's own glyphs show
 typedef struct {
 	uint16_t rows[8];
 	std::vector<uint64_t> witness;	// keys, sorted
@@ -40,26 +40,29 @@ typedef struct {
 typedef struct {
 	int pitch;			// 0: not loaded
 	std::vector<stxtGlyph> glyphs;	// sorted by key
+	std::vector<uint32_t> index;	// glyphs by key, open addressing: position + 1, 0 empty
 	std::vector<stxtRule> rules;
-	std::vector<stxtGlyph> alts;	// a glyph drawn both ways (Latin N, Cyrillic I): its other twin; sorted
+	std::vector<stxtGlyph> alts;	// a glyph drawn both ways: its other twin; sorted
 	std::vector<stxtShared> shared;	// sorted by key
 } stxtFont;
+
+struct xStxtWork;
 
 class xSmallText {
 	public:
 		xSmallText();
+		~xSmallText();
 		bool load(const unsigned char* data, size_t size);	// one res/smalltext/twinsN.bin
 		bool loaded() const;
-		// the 256x192 screen at x0,y0 of frame (RGBA words, 2 pixels a dot) redrawn into out, which
-		// holds a copy of frame (or is frame); the rows redrawn, 0 for a hi-res screen
-		int redraw(const uint32_t* frame, uint32_t* out, int stride, int x0, int y0);
+		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res
+		int redraw(uint32_t* pic, int stride, int x0, int y0);
 	private:
 		stxtFont fonts[STXT_FONTS];	// 4, 5 and 6 dots
+		std::unique_ptr<xStxtWork> work;	// a frame's buffers, kept for the next
 		std::vector<uint32_t> cur;	// the screen read, a colour a dot
 		std::vector<uint32_t> lastIn;	// the screen last redrawn, and what went out
 		std::vector<uint32_t> lastOut;
 		int lastRows;
-		std::vector<uint64_t> work;	// smalltext.cpp's Screen
 };
 
 // the program's own, from the resources (gui thread)
