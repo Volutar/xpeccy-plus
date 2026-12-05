@@ -175,10 +175,23 @@ static QComboBox* net_server_box() {
 	return box;
 }
 
+// the player's name, Options > Network's: changed here before a session, kept there too
+static QLineEdit* net_name_edit() {
+	QLineEdit* name = new QLineEdit(QString::fromStdString(conf.netplay.name));
+	name->setMaxLength(24);
+	name->setPlaceholderText("Player");
+	return name;
+}
+
+static void net_name_keep(QLineEdit* name) {
+	conf.netplay.name = name->text().trimmed().toStdString();
+}
+
 void net_host_dialog(QWidget* parent) {
 	QDialog dlg(parent);
 	dlg.setWindowTitle("Host a Session");
 	xOptSheet sheet;
+	QLineEdit* name = net_name_edit();
 	QLineEdit* session = new QLineEdit(QString::fromStdString(conf.netplay.session));
 	session->setMaxLength(40);
 	session->setPlaceholderText(net_machine());
@@ -191,10 +204,12 @@ void net_host_dialog(QWidget* parent) {
 	guestPause->setChecked(conf.netplay.guestPause);
 	guestPause->setObjectName("npGuestPause");
 	// names for the control port's tests
+	name->setObjectName("npName");
 	session->setObjectName("npSession");
 	pass->setObjectName("npPassword");
 	server->setObjectName("npServer");
 	relay->setObjectName("npRelay");
+	sheet.field("Your name", name);
 	sheet.field("Session", session, "Its name in the list");
 	sheet.field("Password", pass, "Optional: guests type it to join");
 	sheet.field("Server", server);
@@ -219,6 +234,7 @@ void net_host_dialog(QWidget* parent) {
 		dlg.accept();
 	});
 	if (dlg.exec() != QDialog::Accepted) return;
+	net_name_keep(name);
 	npHostConf c;
 	const QStringList servers = net_servers(net_url(server->currentText()));
 	c.server = servers[0].toStdString();
@@ -248,6 +264,7 @@ class xNetJoinWin : public QDialog {
 	private:
 		QComboBox* server;
 		QTreeWidget* list;
+		QLineEdit* name;
 		QLineEdit* pass;
 		QLabel* state;
 		QPushButton* joinBtn;
@@ -296,9 +313,12 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	list->setMinimumSize(520, 200);
 	lay->addWidget(list, 1);
 	xOptSheet sheet;
+	name = net_name_edit();
+	name->setObjectName("npJoinName");
 	pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);
 	pass->setEnabled(false);
+	sheet.field("Your name", name);
 	sheet.field("Password", pass);
 	role = new QComboBox;
 	role->addItems({"Player", "Watcher"});
@@ -408,6 +428,7 @@ void xNetJoinWin::join() {
 	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",
 			"Joining leaves the session you are in. Join?") != QMessageBox::Yes)) return;
 	attempt = now.attempt + 1;
+	net_name_keep(name);
 	npJoinConf c;
 	c.server = it->data(COL_HOST, Qt::UserRole).toString().toStdString();		// the lobby it is on
 	c.session = it->data(COL_NAME, Qt::UserRole).toString().toStdString();
