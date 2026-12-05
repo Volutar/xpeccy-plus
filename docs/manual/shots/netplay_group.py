@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 import manual_shots  # noqa: E402
 
-GUESTS = [("Bob", "play"), ("Chris", "nav"), ("Dana", "observe")]
+GUESTS = [("Bob", "player"), ("Chris", "navigator"), ("Dana", "observer")]
 PREFIX = "xpeccy-manual-netplay-"	# and the port: a run on another port is another's
 
 
