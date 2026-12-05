@@ -259,6 +259,7 @@ void publish() {
 	st.attempt = s.attempt;
 	st.sessionId = s.sid;
 	st.sessionName = (s.role == NP_ROLE_HOST) ? s.hc.session : std::string();
+	st.server = s.server;
 	st.open = s.hc.open;
 	st.why = s.why;
 	for (auto& p : s.peers) {
@@ -990,6 +991,14 @@ void host_announce(bool again) {
 	lobby_async("POST", "/v1/sessions", b, [gen, password, again](int code, const QJsonObject& r, const std::string& why) {
 		if (code != 201) {
 			post_for(gen, [why, again]() {
+				npSession& s = M().s;
+				// the first lobby did not take it: the second, once, before any guest
+				if (!again && !s.hc.fallback.empty() && (s.server != s.hc.fallback)) {
+					note("The server did not take the session (" + why + "); trying the second one");
+					s.server = s.hc.fallback;
+					host_announce(false);
+					return;
+				}
 				bool linked = false;
 				for (auto& p : M().s.peers) linked |= p->up;
 				// the guests in keep their links; only new ones cannot find the session

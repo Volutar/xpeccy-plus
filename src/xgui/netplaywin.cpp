@@ -18,6 +18,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMap>
 #include <QMessageBox>
 #include <QPointer>
 #include <QPushButton>
@@ -100,6 +101,15 @@ static QString net_url(const QString& text) {
 	return s;
 }
 
+// the lobbies an address stands for: the build's own is both of the build's (a host falls
+// back to the second, Join lists both); any other, itself
+static QStringList net_servers(const QString& url) {
+	QStringList out{url};
+	const QString second = net_url(QString(XP_NETPLAY_SERVER2));
+	if ((url == QString(XP_NETPLAY_SERVER)) && !second.isEmpty() && (second != url)) out << second;
+	return out;
+}
+
 // what goes in the config: empty while it is the build's own
 static void net_keep_server(const QString& url) {
 	conf.netplay.server = (url == QString(XP_NETPLAY_SERVER)) ? std::string() : url.toStdString();
@@ -118,6 +128,10 @@ static QLineEdit* net_server_edit() {
 	QLineEdit* ed = new QLineEdit(net_server());
 	ed->setPlaceholderText("https://...");
 	ed->setMinimumWidth(300);
+	const QStringList two = net_servers(QString(XP_NETPLAY_SERVER));
+	if (two.size() > 1)
+		ed->setToolTip(net_tip({"With a second server, " + QUrl(two[1]).host() + ":",
+			"Host falls back to it, Join lists both"}));
 	return ed;
 }
 
@@ -171,7 +185,9 @@ void net_host_dialog(QWidget* parent) {
 	});
 	if (dlg.exec() != QDialog::Accepted) return;
 	npHostConf c;
-	c.server = net_url(server->text()).toStdString();
+	const QStringList servers = net_servers(net_url(server->text()));
+	c.server = servers[0].toStdString();
+	if (servers.size() > 1) c.fallback = servers[1].toStdString();
 	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
 	c.session = session->text().trimmed().isEmpty() ? net_machine().toStdString() : session->text().trimmed().toStdString();
 	c.machine = net_machine().toStdString();
@@ -203,9 +219,15 @@ class xNetJoinWin : public QDialog {
 		QPushButton* joinBtn;
 		bool asking = false;		// a request of ours is under way
 		unsigned attempt = 0;		// its number in np_status(): what is older is not about it
+		// a refresh asks every lobby the address stands for (net_servers): the answers so
+		// far, by lobby, in the order asked
+		unsigned listing = 0;		// which refresh the answers are for
+		QStringList listed;
+		QMap<QString, std::vector<npSessionInfo>> found;
+		QMap<QString, QString> failed;
 		void pick();
 		void join();
-		void got(bool ok, const std::vector<npSessionInfo>& found, const QString& why);
+		void got(unsigned refresh, const QString& from, bool ok, const std::vector<npSessionInfo>& sessions, const QString& why);
 		void reject() override;
 };
 
@@ -283,24 +305,36 @@ void xNetJoinWin::refresh() {
 		return;
 	}
 	state->setText("Asking the server...");
+	const unsigned ask = ++listing;
+	listed = net_servers(url);
+	found.clear();
+	failed.clear();
 	QPointer<xNetJoinWin> me(this);
-	np_list(url.toStdString(), [me](bool ok, const std::vector<npSessionInfo>& found, const std::string& why) {
-		// the list comes on the lobby's thread
-		QMetaObject::invokeMethod(qApp, [me, ok, found, why]() {
-			if (me) me->got(ok, found, QString::fromStdString(why));
-		}, Qt::QueuedConnection);
-	});
+	for (const QString& from : listed) {
+		np_list(from.toStdString(), [me, ask, from](bool ok, const std::vector<npSessionInfo>& sessions, const std::string& why) {
+			// the list comes on the lobby's thread
+			QMetaObject::invokeMethod(qApp, [me, ask, from, ok, sessions, why]() {
+				if (me) me->got(ask, from, ok, sessions, QString::fromStdString(why));
+			}, Qt::QueuedConnection);
+		});
+	}
 }
 
-void xNetJoinWin::got(bool ok, const std::vector<npSessionInfo>& found, const QString& why) {
-	if (!ok) {
-		state->setText(why);
-		return;
-	}
-	const QString was = list->currentItem() ? list->currentItem()->data(COL_NAME, Qt::UserRole).toString() : QString();
+// one lobby's answer: the list is all those in so far, the first lobby's first
+void xNetJoinWin::got(unsigned refresh, const QString& from, bool ok, const std::vector<npSessionInfo>& sessions, const QString& why) {
+	if (refresh != listing) return;		// a refresh before the last
+	if (ok) found.insert(from, sessions);
+	else failed.insert(from, why);
+	QTreeWidgetItem* cur = list->currentItem();
+	const QString was = cur ? cur->data(COL_NAME, Qt::UserRole).toString() : QString();
+	const QString wasOn = cur ? cur->data(COL_HOST, Qt::UserRole).toString() : QString();
 	list->clear();
-	for (const npSessionInfo& s : found) {
+	bool any = false;
+	for (const QString& on : listed) for (const npSessionInfo& s : found.value(on)) {
+		any = true;
 		QTreeWidgetItem* it = new QTreeWidgetItem(list);
+		it->setData(COL_HOST, Qt::UserRole, on);		// the lobby to join it on
+		if ((QString::fromStdString(s.id) == was) && (on == wasOn)) list->setCurrentItem(it);
 		it->setText(COL_NAME, QString::fromStdString(s.name));
 		it->setText(COL_HOST, QString::fromStdString(s.host));
 		it->setText(COL_MACHINE, QString::fromStdString(s.machine));
@@ -309,12 +343,15 @@ void xNetJoinWin::got(bool ok, const std::vector<npSessionInfo>& found, const QS
 		it->setTextAlignment(COL_PLAYERS, Qt::AlignCenter);
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
-		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app)}));
+		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app), QUrl(on).host()}));
 		it->setToolTip(COL_HOST, it->text(COL_HOST));		// cut short in a narrow column
 		it->setToolTip(COL_MACHINE, it->text(COL_MACHINE));
-		if (QString::fromStdString(s.id) == was) list->setCurrentItem(it);
 	}
-	state->setText(found.empty() ? "No sessions on this server now" : QString());
+	// with no session to show: still asking, the first failure's why if none answered, or none
+	if (any) state->clear();
+	else if (found.size() + failed.size() < listed.size()) state->setText("Asking the server...");
+	else if (found.isEmpty()) state->setText(failed.value(listed[0], failed.first()));
+	else state->setText("No sessions on this server now");
 	pick();
 }
 
@@ -335,7 +372,7 @@ void xNetJoinWin::join() {
 			"Joining leaves the session you are in. Join?") != QMessageBox::Yes)) return;
 	attempt = now.attempt + 1;
 	npJoinConf c;
-	c.server = url.toStdString();
+	c.server = it->data(COL_HOST, Qt::UserRole).toString().toStdString();		// the lobby it is on
 	c.session = it->data(COL_NAME, Qt::UserRole).toString().toStdString();
 	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
 	c.app = net_app();

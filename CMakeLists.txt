@@ -508,6 +508,10 @@ add_dependencies(${PROJECT_NAME} version_header)
 # the netplay lobby a build offers first (tools/netplay-server); empty: the user types one
 set(NETPLAY_SERVER "https://netplay.xpeccy-plus.workers.dev" CACHE STRING "The netplay lobby's address, https://...")
 target_compile_definitions(${PROJECT_NAME} PRIVATE XP_NETPLAY_SERVER="${NETPLAY_SERVER}")
+# the second one, with the first: a host goes there when the first does not take its
+# session, and the Join list has both; empty: none
+set(NETPLAY_SERVER2 "https://opqa.space/netplay" CACHE STRING "The netplay lobby a host falls back to, https://...")
+target_compile_definitions(${PROJECT_NAME} PRIVATE XP_NETPLAY_SERVER2="${NETPLAY_SERVER2}")
 
 # netplay's console test tool (tools/netplay-probe/probe.cpp), not shipped
 option(NETPLAY_PROBE "Build netplay-probe, netplay's test tool" OFF)

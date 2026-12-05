@@ -67,6 +67,7 @@ struct npStatus {
 	unsigned attempt = 0;			// grows with each np_host() and np_join()
 	std::string sessionId;
 	std::string sessionName;
+	std::string server;			// the lobby the session is on
 	bool open = true;
 	std::string why;			// NP_ENDED: why, in words
 	std::vector<npPeerInfo> peers;		// host: its guests; guest: the host and the others
@@ -82,6 +83,7 @@ struct npStatus {
 
 struct npHostConf {
 	std::string server;		// the lobby, "https://..."
+	std::string fallback;		// empty, or the lobby to go to when the first does not take it
 	std::string session;		// the session's name in the list
 	std::string name;		// the host's own
 	std::string machine;
