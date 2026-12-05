@@ -97,15 +97,16 @@ centred. Its `type`:
 - `"image"` - a PNG `file` of `bezels/` in the configuration folder (a name, no folders),
   fitted into `x`, `y`, `w`, `h`: art of your own, a sticker.
 
-Any shape may have:
+Any shape may have `repeat` - `[n, dx, dy]`: drawn n times, each (dx, dy) on from the one
+before. A rect, ellipse, poly, text or path may have:
 
-- `relief` (not a grille) - raised that much, lit from the top left with a shadow to the
-  bottom right; below 0 it is pressed in;
-- `stroke` - an outline that wide instead of a fill;
+- `relief` - raised that much, lit from the top left with a shadow to the bottom right;
+  below 0 it is pressed in;
+- `stroke` - an outline that wide instead of a fill (then no relief, no glow);
 - `across: true` - its two colors run left to right, not down;
-- `glow` - a lamp: a halo that far round it, the brighter in a dark room;
-- `repeat` - `[n, dx, dy]`: drawn n times, each (dx, dy) on from the one before;
-- `inset` - `[left, right]`: as wide as the cabinet but for that much at its sides (its
-  `x` and `w` unused).
+- `glow` - a lamp: a halo that far round it, the brighter in a dark room.
+
+A rect, ellipse, grille or holes may have `inset` - `[left, right]`: as wide as the
+cabinet but for that much at its sides (its `x` and `w` unused).
 
 **Dark room** (the settings' tick) shows any cabinet in a dim warm light, its lamps glowing.

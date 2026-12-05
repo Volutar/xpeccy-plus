@@ -203,7 +203,9 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			s.dy = held(rep[2].toDouble(), -400, 400);
 		}
 		const QJsonArray ins = so.value("inset").toArray();
-		if (ins.size() == 2) {
+		const bool spans = (s.kind == xBezelShape::Rect) || (s.kind == xBezelShape::Ellipse) || (s.kind == xBezelShape::Grille)
+			|| (s.kind == xBezelShape::Holes);
+		if (spans && (ins.size() == 2)) {
 			s.span = true;
 			s.insetL = held(ins[0].toDouble(), 0, 400);
 			s.insetR = held(ins[1].toDouble(), 0, 400);
@@ -352,18 +354,34 @@ void svgArc(QPainterPath& path, const QPointF& from, double rx, double ry, doubl
 // SVG path data (M L H V C S Q T A Z; capitals absolute, small letters relative) as a path:
 // what a skin's "path" shape is drawn from. A part that does not read ends it there
 QPainterPath svgPath(const QString& d) {
-	static const QRegularExpression tok(QStringLiteral(R"(([MmLlHhVvCcSsQqTtAaZz])|([-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?))"));
+	static const QRegularExpression number(QStringLiteral(R"(\G[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?)"));
+	static const QString letters = QStringLiteral("MmLlHhVvCcSsQqTtAaZz");
 	QStringList cmds;
 	QVector<double> nums;
 	QVector<int> at;		// where each command's numbers start
-	QRegularExpressionMatchIterator it = tok.globalMatch(d);
-	while (it.hasNext()) {
-		const QRegularExpressionMatch m = it.next();
-		if (m.capturedLength(1)) {
-			cmds << m.captured(1);
+	int arg = 0;			// the number's place among its command's
+	for (int i = 0; i < d.size();) {
+		const QChar ch = d[i];
+		if (ch.isSpace() || (ch == ',')) {
+			i++;
+		} else if (letters.contains(ch)) {
+			cmds << QString(ch);
 			at << nums.size();
-		} else if (!cmds.isEmpty()) {
-			nums << m.captured(2).toDouble();
+			arg = 0;
+			i++;
+		} else if (cmds.isEmpty()) {
+			break;
+		} else if ((cmds.last()[0].toLower() == 'a') && ((arg % 7 == 3) || (arg % 7 == 4)) && ((ch == '0') || (ch == '1'))) {
+			// an arc's two flags are a figure each, at times written together ("a5 5 0 015 5")
+			nums << ((ch == '1') ? 1.0 : 0.0);
+			arg++;
+			i++;
+		} else {
+			const QRegularExpressionMatch m = number.match(d, i);
+			if (!m.hasMatch()) break;
+			nums << m.captured(0).toDouble();
+			arg++;
+			i += m.capturedLength(0);
 		}
 	}
 	at << nums.size();
@@ -586,7 +604,10 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			const double pitch = s.pitch * u;
 			const double dia = std::min(s.bar * u, pitch);
 			const QColor sheet = s.color2.isValid() ? s.color2 : skin.face2().isValid() ? skin.face2() : skin.face1();
-			if (pitch < 3.0) {
+			const int nx = std::max(1, int((rc.width() - dia) / pitch) + 1);
+			const int ny = std::max(1, int((rc.height() - dia) / pitch) + 1);
+			// (more holes than that are a long time to draw: the sheet as a whole then)
+			if ((pitch < 3.0) || (double(nx) * ny > 40000)) {
 				const double share = 0.785 * (dia * dia) / (pitch * pitch);
 				QColor mix;
 				mix.setRgbF(sheet.redF() + (s.color.redF() - sheet.redF()) * share, sheet.greenF() + (s.color.greenF() - sheet.greenF()) * share,
@@ -595,8 +616,6 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 				p.drawRect(rc);
 				continue;
 			}
-			const int nx = std::min(std::max(1, int((rc.width() - dia) / pitch) + 1), 200);
-			const int ny = std::min(std::max(1, int((rc.height() - dia) / pitch) + 1), 200);
 			const double x0 = rc.center().x() - ((nx - 1) * pitch) / 2;
 			const double y0 = rc.center().y() - ((ny - 1) * pitch) / 2;
 			const double wall = std::max(0.12 * dia, 0.6);
@@ -806,6 +825,16 @@ int defaultOf(int i) {
 	return def[i];
 }
 
+// a value within its slider's range (a skin's own or values.conf's, written by hand)
+int heldOf(int i, int v) {
+	const int lo[storeKeys] = {BEZEL_DEPTH_MIN, 0, 0, 0, 0, 0};
+	const int hi[storeKeys] = {BEZEL_DEPTH_MAX, BEZEL_RING_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, 100};
+	return std::min(std::max(v, lo[i]), hi[i]);
+}
+
+// the store's section for no cabinet: the look that was on without one ("none" names no skin)
+const QString noneKey = QStringLiteral("none");
+
 int* confOf(int i) {
 	int* val[storeKeys] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope,
 		&conf.vid.bezelCorner, &conf.vid.bezelReflect};
@@ -827,29 +856,28 @@ void storeKeep(const QString& name, const QString& key, const QString& val, bool
 	storeDirty = true;
 }
 
-// "[skin]" and "key = value" lines. No file yet (a configuration of before): the skin that
-// is on keeps the values it has, so nothing moves
+// "[skin]" and "key = value" lines. The skin that is on keeps the values the configuration
+// has (one of before, without the file, or one imported), so nothing moves
 void storeRead_() {
 	if (storeRead) return;
 	storeRead = true;
 	QFile file(storePath());
-	if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-		const QString cur = QString::fromStdString(conf.vid.bezel);
-		if (!cur.isEmpty()) {
-			for (int i = 0; i < storeKeys; i++) bezel_keep(cur, i, *confOf(i));
+	if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+		QString sect;
+		while (!file.atEnd()) {
+			const QString line = QString::fromUtf8(file.readLine()).trimmed();
+			if (line.isEmpty() || line.startsWith('#')) continue;
+			if (line.startsWith('[') && line.endsWith(']')) {
+				sect = line.mid(1, line.size() - 2);
+				continue;
+			}
+			const int eq = line.indexOf('=');
+			if ((eq > 0) && !sect.isEmpty()) store[sect][line.left(eq).trimmed()] = line.mid(eq + 1).trimmed();
 		}
-		return;
 	}
-	QString sect;
-	while (!file.atEnd()) {
-		const QString line = QString::fromUtf8(file.readLine()).trimmed();
-		if (line.isEmpty() || line.startsWith('#')) continue;
-		if (line.startsWith('[') && line.endsWith(']')) {
-			sect = line.mid(1, line.size() - 2);
-			continue;
-		}
-		const int eq = line.indexOf('=');
-		if ((eq > 0) && !sect.isEmpty()) store[sect][line.left(eq).trimmed()] = line.mid(eq + 1).trimmed();
+	const QString cur = QString::fromStdString(conf.vid.bezel);
+	if (!cur.isEmpty()) {
+		for (int i = 0; i < storeKeys; i++) bezel_keep(cur, i, *confOf(i));
 	}
 }
 
@@ -859,7 +887,7 @@ int bezel_own(const QString& name, int i) {
 	if ((i < 0) || (i >= storeKeys)) return 0;
 	const xBezelSuits& s = suits(name);
 	const int own[storeKeys] = {s.depth, s.ring, s.glass, s.slope, s.corner, s.reflect};
-	return (own[i] >= 0) ? own[i] : defaultOf(i);
+	return (own[i] >= 0) ? heldOf(i, own[i]) : defaultOf(i);
 }
 
 int bezel_value(const QString& name, int i) {
@@ -867,7 +895,7 @@ int bezel_value(const QString& name, int i) {
 	if ((i < 0) || (i >= storeKeys)) return 0;
 	bool ok = false;
 	const int val = store.value(name).value(storeKey[i]).toInt(&ok);
-	return ok ? val : bezel_own(name, i);
+	return ok ? heldOf(i, val) : bezel_own(name, i);
 }
 
 void bezel_keep(const QString& name, int i, int value) {
@@ -877,14 +905,16 @@ void bezel_keep(const QString& name, int i, int value) {
 }
 
 void bezel_keep_look(const QString& name, const QString& lookId, const QString& lookTitle) {
-	if (name.isEmpty()) return;
 	storeRead_();
-	const QString own = suits(name).look;
-	storeKeep(name, "look", lookId, !own.isEmpty() && ((own == lookTitle) || (own == lookId)));
+	// (no cabinet keeps its look too, for when the last one is taken away)
+	const QString key = name.isEmpty() ? noneKey : name;
+	const QString own = name.isEmpty() ? QString() : suits(name).look;
+	storeKeep(key, "look", lookId, !own.isEmpty() && ((own == lookTitle) || (own == lookId)));
 }
 
 QString bezel_look(const QString& name) {
 	storeRead_();
+	if (name.isEmpty()) return store.value(noneKey).value("look");
 	const QString kept = store.value(name).value("look");
 	return kept.isEmpty() ? suits(name).look : kept;
 }
@@ -892,10 +922,11 @@ QString bezel_look(const QString& name) {
 bool bezel_pick(const QString& name) {
 	const xLook was = look_current();
 	const QString left = QString::fromStdString(conf.vid.bezel);
-	if (!left.isEmpty() && (left != name)) bezel_keep_look(left, was.file + "#" + was.preset, was.title);
+	if (left != name) bezel_keep_look(left, was.file + "#" + was.preset, was.title);
 	conf.vid.bezel = name.toStdString();
-	if (name.isEmpty()) return false;
-	for (int i = 0; i < storeKeys; i++) *confOf(i) = bezel_value(name, i);
+	if (!name.isEmpty()) {
+		for (int i = 0; i < storeKeys; i++) *confOf(i) = bezel_value(name, i);
+	}
 	// a look kept is "file#preset", the one a skin names is a title of the Display list
 	const QString want = bezel_look(name);
 	if (want.isEmpty() || !conf.vid.shd_support) return false;

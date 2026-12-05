@@ -59,12 +59,16 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		emit s_change();
 	});
 	QPushButton* def = slider_defaults(lay, Count + 2, "bezelDefaults", rows, sld, Count);
-	// (after the rows' defaults: the cabinet's own over them)
+	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
+	QObject::disconnect(def, &QPushButton::released, nullptr, nullptr);
 	connect(def, &QPushButton::released, this, [this]() {
 		const QString name = QString::fromStdString(conf.vid.bezel);
-		for (int i = 0; i < Zoom; i++) sld[i]->setValue(bezel_own(name, i));
-		inside->setChecked(false);
-		dark->setChecked(false);
+		for (int i = 0; i < Count; i++) *value(i) = (i == Zoom) ? rows[i].def : bezel_own(name, i);
+		bezel_reset(name);
+		conf.vid.bezelInside = 0;
+		conf.vid.bezelDark = 0;
+		load();
+		emit s_change();
 	});
 	load();
 }

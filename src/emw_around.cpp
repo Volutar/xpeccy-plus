@@ -381,12 +381,11 @@ bool MainWin::bezelSync() {
 	} else {
 		// the rim, the slope, the face and a little of what is behind it, for its edge to
 		// show - none of that when the cabinet is as wide as the window
-		// (a slope wider on a side than Depth: that much more there; what stands under it: below)
-		const double in = (conf.vid.bezelRing + conf.vid.bezelDepth) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
-		const double* k = bezelSkin.slopeK;
-		const double kmin = std::min(std::min(k[0], k[1]), std::min(k[2], k[3]));
+		// (the slope as wide on each side as bezel_geom draws it; what stands under it: below)
+		// ((ring + depth) / 10 as before at k = 1: the same sum to the last bit)
 		double side[4];
-		for (int i = 0; i < 4; i++) side[i] = in + conf.vid.bezelDepth / 10.0 * (k[i] - kmin);
+		for (int i = 0; i < 4; i++)
+			side[i] = (conf.vid.bezelRing + conf.vid.bezelDepth * bezelSkin.slopeK[i]) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
 		vid_set_bezel_margins((side[0] + bezelSkin.faceLeft) / 100.0, (side[1] + bezelSkin.faceRight) / 100.0,
 			(side[2] + bezelSkin.faceTop) / 100.0, (side[3] + bezelSkin.faceBottom + bezelSkin.foot) / 100.0);
 	}
