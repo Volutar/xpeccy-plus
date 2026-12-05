@@ -47,6 +47,7 @@ typedef struct {
 	keyEntry ent;
 	int flags;			// NPK_RAW, NPK_GRAB as it went down: its release goes so
 	int fresh;			// its press is in the record not taken yet
+	int machine;			// the autostart's (np_in_machine), not the hands'
 } npHeldKey;
 
 typedef struct {
@@ -166,7 +167,7 @@ static void np_key_event(const keyEntry* ent, int down, int raw, int grab) {
 			n.later.erase(n.later.begin() + i);
 			return;
 		}
-		n.keys.push_back({*ent, flags, 1});
+		n.keys.push_back({*ent, flags, 1, npInMachine});
 		npr_key(&n.rec, ent, flags | NPK_DOWN);
 		return;
 	}
@@ -270,14 +271,15 @@ void np_in_nmi(int down) {
 
 // the keys only, as kbdReleaseAll() outside a session: the pads' contacts and the mouse
 // buttons are let go of by their own paths (syncJoy, x_mouse_release_all)
-void np_in_release_all() {
-	std::lock_guard<std::mutex> lk(npInMx);
-	npInSlot& n = npIn[npInTo];
+// hands: only theirs, the autostart's held on (under npInMx)
+static void np_in_release(npInSlot& n, bool hands) {
+	std::vector<npHeldKey> kept;
 	for (const npHeldKey& k : n.keys) {
-		if (k.fresh) n.later.push_back(k);
+		if (hands && k.machine) kept.push_back(k);
+		else if (k.fresh) n.later.push_back(k);
 		else npr_key(&n.rec, &k.ent, k.flags);
 	}
-	n.keys.clear();
+	n.keys.swap(kept);
 	for (int r = 0; r < 8; r++) {
 		for (int c = 0; c < 8; c++) {
 			if (!(n.rows[r] & (1 << c))) continue;
@@ -286,6 +288,11 @@ void np_in_release_all() {
 		}
 		n.rows[r] = 0;
 	}
+}
+
+void np_in_release_all() {
+	std::lock_guard<std::mutex> lk(npInMx);
+	np_in_release(npIn[npInTo], false);
 }
 
 // a slot's record of the frame that has just ended, the states put in last
@@ -2036,12 +2043,21 @@ bool np_sync_refuse() {
 
 void np_sync_hands(int on) {
 	if (!on == !!npHandsOff) return;
-	if (!on) np_in_release_all();		// the keys go up in the slot they went down in...
 	std::lock_guard<std::mutex> lk(npInMx);
-	if (!on) {				// ...and the pads and the mouse's buttons
+	if (!on) {
+		// what the hands hold goes up in the slot it went down in: keys, pads, the mouse's
+		// buttons; the autostart's keys stay down
 		npInSlot& n = npIn[npInTo];
+		np_in_release(n, true);
 		n.joy[0] = n.joy[1] = 0;
 		n.mbtn = 0;
+	} else {
+		// what they held meanwhile is no one's: held again, it goes down afresh
+		npInSlot& d = npIn[NP_SLOTS];
+		npRec rec = d.rec;
+		npr_clear(&rec);
+		d = npInSlot{};
+		d.rec = rec;
 	}
 	npHandsOff = !on;
 	npInTo = np_in_hands();

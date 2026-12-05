@@ -197,8 +197,9 @@ static void point_send(const QMap<int, int>& guests, const npwPut& o) {
 	}
 }
 
-// host: a participant points no more (it plays or observes now): its pointer goes, a stroke
-// in hand ends and fades as ever, here and at every guest
+// host: a participant points no more (it plays or observes now): its pointer and marks go
+// here at once, as at every guest when the roster says so; the pointer's end goes first, so
+// no guest keeps a stroke in hand
 void MainWin::netPtrGone(int owner) {
 	npwPut o;
 	point_body(o, owner, 0, QVector<QPoint>(), 0, 0);
@@ -210,15 +211,7 @@ void MainWin::netPtrGone(int owner) {
 		netPtrDirty = false;
 		netPtrOut.clear();
 	}
-	auto it = netMarkOf.find(owner);
-	if (it == netMarkOf.end()) return;
-	it->on = false;
-	if (it->pen) {
-		it->pen = false;
-		netStrokeEnd(*it);
-		it->drawnAt = mark_now();
-	}
-	netMarkWake();
+	netMarkOf.remove(owner);
 }
 
 // this side's pointer and pen, at most every PTR_SEND_MS; a stroke's start and end at once

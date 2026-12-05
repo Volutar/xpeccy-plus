@@ -638,7 +638,7 @@ void MainWin::socketRead() {
 		QComboBox* hit = NULL;
 		foreach(QWidget* w, QApplication::allWidgets()) {
 			QComboBox* cb = qobject_cast<QComboBox*>(w);
-			if (!cb || !cb->isVisible() || (cb->objectName() != prm.value(1))) continue;
+			if (!cb || !cb->isVisible() || !cb->isEnabled() || (cb->objectName() != prm.value(1))) continue;
 			if (!hit || cb->window()->isActiveWindow()) hit = cb;
 		}
 		const QString val = QString(arr).trimmed().mid(com.size()).trimmed().mid(prm.value(1).size()).trimmed();

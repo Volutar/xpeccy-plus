@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import manual_shots  # noqa: E402
 
 GUESTS = [("Bob", "play"), ("Chris", "nav"), ("Dana", "observe")]
-PREFIX = "xpeccy-manual-netplay-"
+PREFIX = "xpeccy-manual-netplay-"	# and the port: a run on another port is another's
 
 
 def job():
@@ -59,10 +59,11 @@ def sessions(url):
 
 def main(port):
     exe = manual_shots.find_exe()
-    # what the last run left (it is stopped, never ends on its own)
-    for old in Path(tempfile.gettempdir()).glob(PREFIX + "*"):
+    # what the last run on this port left (it is stopped, never ends on its own); one still
+    # running would hold the port, and the shot would not start
+    for old in Path(tempfile.gettempdir()).glob(f"{PREFIX}{port}-*"):
         shutil.rmtree(old, ignore_errors=True)
-    tmp = Path(tempfile.mkdtemp(prefix=PREFIX))
+    tmp = Path(tempfile.mkdtemp(prefix=f"{PREFIX}{port}-"))
     jb = job()
     lobby = tmp / "lobby"
     (lobby / "data").mkdir(parents=True)

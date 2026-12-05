@@ -826,20 +826,17 @@ void MainWin::netSetRole(int peer, int role) {
 			return;
 		}
 		it.value() = slot;
-		if (netNavigators.contains(peer)) netPtrGone(peer);
+		if (netNavigators.contains(peer)) netPtrGone(peer);	// a player draws nothing
 		netNavigators.remove(peer);
-		netMarkOf.remove(peer);			// a player draws nothing: what it drew goes
 		np_sync_role(peer, slot);
 	} else {
 		if (it.value() > 0) {
 			it.value() = -1;
 			np_sync_role(peer, -1);
 		}
-		if ((role == NPRO_OBSERVE) && netNavigators.contains(peer)) netPtrGone(peer);
+		if ((role == NPRO_OBSERVE) && netNavigators.contains(peer)) netPtrGone(peer);	// nor does an observer
 		if (role == NPRO_NAV) netNavigators.insert(peer);
 		else netNavigators.remove(peer);
-		// nor does an observer
-		if (role == NPRO_OBSERVE) netMarkOf.remove(peer);
 	}
 	netSendRoster();
 }
@@ -847,7 +844,7 @@ void MainWin::netSetRole(int peer, int role) {
 // host: its own role. Its machine leads as ever and slot 0 stays its: a navigator or an
 // observer only takes its hands off it
 void MainWin::netSetHostRole(int role) {
-	if ((np_status().role != NP_ROLE_HOST) || (role == netHostRole)) return;
+	if ((np_status().role != NP_ROLE_HOST) || (np_sync_status().state == NPS_OFF) || (role == netHostRole)) return;
 	if (netHostRole == NPRO_NAV) netPtrGone(NP_HOST_ID);
 	netHostRole = role;
 	np_sync_hands(role == NPRO_PLAY);
