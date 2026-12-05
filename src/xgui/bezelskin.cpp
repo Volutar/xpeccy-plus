@@ -1,5 +1,4 @@
 #include "bezelskin.h"
-#include "displaylook.h"
 
 #include "xcore/xcore.h"
 #include "xcore/vscalers.h"
@@ -176,7 +175,6 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	suits.slope = tenths("slope", BEZEL_CORNER_MAX);
 	suits.corner = tenths("corner", BEZEL_CORNER_MAX);
 	suits.reflect = st.value("reflect").isDouble() ? int(std::lround(held(st.value("reflect").toDouble(), 0, 100))) : -1;
-	suits.look = o.value("look").toString();
 	const QJsonArray arr = o.value("shapes").toArray();
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
@@ -940,9 +938,6 @@ int heldOf(int i, int v) {
 	return std::min(std::max(v, lo[i]), hi[i]);
 }
 
-// the store's section for no cabinet: the look that was on without one ("none" names no skin)
-const QString noneKey = QStringLiteral("none");
-
 int* confOf(int i) {
 	int* val[storeKeys] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope,
 		&conf.vid.bezelCorner, &conf.vid.bezelReflect};
@@ -1012,39 +1007,11 @@ void bezel_keep(const QString& name, int i, int value) {
 	storeKeep(name, storeKey[i], QString::number(value), value == bezel_own(name, i));
 }
 
-void bezel_keep_look(const QString& name, const QString& lookId, const QString& lookTitle) {
-	storeRead_();
-	// (no cabinet keeps its look too, for when the last one is taken away)
-	const QString key = name.isEmpty() ? noneKey : name;
-	const QString own = name.isEmpty() ? QString() : suits(name).look;
-	storeKeep(key, "look", lookId, !own.isEmpty() && ((own == lookTitle) || (own == lookId)));
-}
-
-QString bezel_look(const QString& name) {
-	storeRead_();
-	if (name.isEmpty()) return store.value(noneKey).value("look");
-	const QString kept = store.value(name).value("look");
-	return kept.isEmpty() ? suits(name).look : kept;
-}
-
-bool bezel_pick(const QString& name) {
-	const xLook was = look_current();
-	const QString left = QString::fromStdString(conf.vid.bezel);
-	if (left != name) bezel_keep_look(left, was.file + "#" + was.preset, was.title);
+void bezel_pick(const QString& name) {
 	conf.vid.bezel = name.toStdString();
 	if (!name.isEmpty()) {
 		for (int i = 0; i < storeKeys; i++) *confOf(i) = bezel_value(name, i);
 	}
-	// a look kept is "file#preset", the one a skin names is a title of the Display list
-	const QString want = bezel_look(name);
-	if (want.isEmpty() || !conf.vid.shd_support) return false;
-	for (const xLook& lk : look_list()) {
-		if ((lk.title != want) && (lk.file + "#" + lk.preset != want)) continue;
-		if (lk == was) return false;
-		look_choose(lk);
-		return true;
-	}
-	return false;
 }
 
 void bezel_reset(const QString& name) {

@@ -18,9 +18,9 @@ sharp at any size.
 - `serif-font.ttf` - the serif some makers' names are lettered in: Liberation Serif Bold
   2.1.5 (SIL Open Font License 1.1) cut down to ASCII and renamed, by `tools/bezel_font.py`.
 
-Each cabinet keeps its own settings: picked, it comes with the values and the Display look
-its skin says suit it (`settings`, `look`), and what the user changes while it is on is kept
-for it, over those, in `bezels/values.conf` of the configuration folder.
+Each cabinet keeps its own settings: picked, it comes with the values its skin says suit it
+(`settings`), and what the user changes while it is on is kept for it, over those, in
+`bezels/values.conf` of the configuration folder. The Display look stays the user's own.
 
 A file of the same name in `bezels/` of the configuration folder is read in place of the
 built-in one; any other `.json` there is one more cabinet in the list, by its `title`.
@@ -49,8 +49,7 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
   stands in for a built-in one keeps that one's place.
 - `settings` - the sliders' values that suit it, in units (Reflection in %): `depth`,
   `ring` (Black rim), `glass`, `slope` (Slope corners), `corner` (Cabinet corners),
-  `reflect`. Left out: the defaults. `look` - the title of the Display look that suits it
-  (View > Display), or `"file#preset"`.
+  `reflect`. Left out: the defaults.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
   times that color (the top one faces down and is the darkest). Its width and the radii of
   its corners are the user's: Depth, Glass corners and Slope corners. So is the black rim

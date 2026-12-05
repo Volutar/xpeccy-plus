@@ -1,7 +1,6 @@
 {
 	"title": "Philips TV",
 	"order": 8,
-	"look": "Home TV",
 	"settings": {
 		"depth": 2.4,
 		"ring": 0.2,

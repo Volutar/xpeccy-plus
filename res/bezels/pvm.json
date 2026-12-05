@@ -1,7 +1,6 @@
 {
 	"title": "Sony PVM",
 	"order": 5,
-	"look": "Sony PVM",
 	"settings": {
 		"depth": 5.0,
 		"ring": 0.6,

@@ -5084,11 +5084,8 @@ void SetupWin::makeBezelPopup() {
 		bezelPop->show();
 	});
 	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
-		// with its own settings and look
-		if (bezel_pick(ui.cbBezel->currentData().toString())) {
-			lookToUi();
-			emit s_look();
-		}
+		// with its own settings
+		bezel_pick(ui.cbBezel->currentData().toString());
 		bezelSheet->load();
 		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
 		emit s_fill();

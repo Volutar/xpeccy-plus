@@ -1,5 +1,4 @@
 #include "displaylook.h"
-#include "bezelskin.h"
 
 #include "../xcore/xcore.h"
 #include "../xcore/log.h"
@@ -291,9 +290,6 @@ xLook look_current() {
 void look_choose(const xLook& lk) {
 	conf.vid.shader = lk.file.toLocal8Bit().constData();
 	conf.vid.shdPreset = lk.preset.toUtf8().constData();	// a name the user typed: any letters
-	// the cabinet that is on keeps it as its own (look_current: the title as the list has it)
-	const xLook now = look_current();
-	bezel_keep_look(QString::fromStdString(conf.vid.bezel), now.file + "#" + now.preset, now.title);
 }
 
 bool look_has_knobs(const xLook& lk) {

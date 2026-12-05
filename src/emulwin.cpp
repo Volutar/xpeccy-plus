@@ -3966,8 +3966,8 @@ void MainWin::initMenuBar() {
 		act->setObjectName("bezelItem");
 		bezGrp->addAction(act);
 		connect(act, &QAction::triggered, this, [this, bnam]() {
-			// with its own settings and look
-			if (bezel_pick(bnam)) loadShader(false);
+			// with its own settings
+			bezel_pick(bnam);
 			fillPreview();
 			saveConfig();
 		});

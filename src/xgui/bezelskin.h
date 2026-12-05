@@ -62,8 +62,8 @@ struct xBezelShape {
 	QString file;			// Image: a PNG of the config's bezels/, fitted into x, y, w, h
 };
 
-// what a skin says suits it: the sliders' values (conf.vid.bezel*, in their tenths) and the
-// Display look (its title); -1, empty: not said - the defaults
+// what a skin says suits it: the sliders' values (conf.vid.bezel*, in their tenths); -1: not
+// said - the defaults
 struct xBezelSuits {
 	int depth = -1;
 	int ring = -1;
@@ -71,7 +71,6 @@ struct xBezelSuits {
 	int slope = -1;
 	int corner = -1;
 	int reflect = -1;
-	QString look;
 };
 
 struct xBezelSkin {
@@ -151,15 +150,12 @@ QString bezel_title(const QString& name);
 int bezel_value(const QString& name, int slider);
 // what it says itself, and the defaults where it says nothing
 int bezel_own(const QString& name, int slider);
-// a slider moved, or the look chosen, while that skin was on: kept for it, unless it is back at its own
+// a slider moved while that skin was on: kept for it, unless it is back at its own
 void bezel_keep(const QString& name, int slider, int value);
-void bezel_keep_look(const QString& name, const QString& lookId, const QString& lookTitle);
-// its look: the one chosen while it was on, or the one it names; empty: none of either
-QString bezel_look(const QString& name);
-void bezel_reset(const QString& name);		// the sliders back at its own (the look stays)
-// A skin picked (the Bezel menu, Options; empty: none): it goes on with its settings and its
-// look, and the one left keeps the look it had. true: the look changed - its chain is to be loaded
-bool bezel_pick(const QString& name);
+void bezel_reset(const QString& name);		// the sliders back at its own
+// A skin picked (the Bezel menu, Options; empty: none): it goes on with its settings. The
+// Display look is the user's own, whatever the cabinet
+void bezel_pick(const QString& name);
 // the kept values as a whole, for a window that can be cancelled
 typedef QMap<QString, QMap<QString, QString> > xBezelStore;
 xBezelStore bezel_store_take();
