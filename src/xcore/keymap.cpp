@@ -784,7 +784,7 @@ static const xCutDef cutClassic[] = {
 	{XCUT_FULLSCR, {QKeySequence(Qt::ALT | Qt::Key_Return)}},
 	{XCUT_RATIO, {QKeySequence(Qt::ALT | Qt::Key_R)}},
 	{XCUT_NOFLICK, {QKeySequence(Qt::ALT | Qt::Key_N)}},
-	{XCUT_SMALLTEXT, {QKeySequence(Qt::ALT | Qt::Key_X)}},
+	{XCUT_SMALLTEXT, {QKeySequence(Qt::ALT | Qt::Key_C)}},
 	{XCUT_NMI, {QKeySequence(Qt::Key_F10)}},
 	{XCUT_RESET, {QKeySequence(Qt::Key_F12)}},
 	{XCUT_TURBO, {QKeySequence(Qt::ALT | Qt::Key_T)}},
@@ -880,7 +880,7 @@ static const xCutDef cutModern[] = {
 	{XCUT_SIZEX6, {QKeySequence(HK_MOD | Qt::Key_6)}},
 	{XCUT_KEYBOARD, {QKeySequence(HK_MOD | Qt::Key_K)}},
 	{XCUT_NOFLICK, {QKeySequence(HK_MOD | Qt::Key_N)}},
-	{XCUT_SMALLTEXT, {QKeySequence(HK_MOD | Qt::Key_X)}},
+	{XCUT_SMALLTEXT, {QKeySequence(HK_MOD | Qt::Key_C)}},
 	{XCUT_MOUSE, {QKeySequence(Qt::ALT | Qt::Key_M)}},		// Cmd+M minimizes on a Mac
 	{XCUT_GRABKBD, {QKeySequence(Qt::Key_ScrollLock), QKeySequence(HK_MOD | Qt::Key_G)}},
 
