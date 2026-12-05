@@ -102,6 +102,13 @@ def test_basics():
     call("PATCH", "/v1/sessions/" + s["id"], {"open": True, "players": 4}, token=s["token"])
     st, r = guest(s["id"])
     check(st == 403 and r.get("error") == "full", "a full session refuses guests")
+    s9 = host(maxPlayers=9, players=8)
+    st, r = call("GET", "/v1/sessions", ip=fresh_ip())
+    nine = [x for x in r.get("sessions", []) if x["id"] == s9["id"]]
+    check(nine and nine[0]["maxPlayers"] == 9, "nine in a session: the host and eight guests")
+    st, r = guest(s9["id"])
+    check(st != 403, "the eighth guest may knock")
+    call("PATCH", "/v1/sessions/" + s9["id"], {"open": False}, token=s9["token"])
     call("PATCH", "/v1/sessions/" + s["id"], {"open": False, "players": 1}, token=s["token"])
     st, r = call("PATCH", "/v1/sessions/" + s["id"], {"open": True}, token="0" * 32)
     check(st == 401, "a wrong token is refused")
