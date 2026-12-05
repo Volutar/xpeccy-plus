@@ -1218,7 +1218,7 @@ int main(int ac,char** av) {
 			} else if (!strcmp(parg,"--password")) {
 				netCliPass = QString::fromLocal8Bit(av[i++]);
 			} else if (!strcmp(parg,"--player-name")) {
-				conf.netplay.name = QString::fromLocal8Bit(av[i++]).trimmed().left(24).toStdString();
+				conf.netplay.name = QString::fromLocal8Bit(av[i++]).trimmed().left(NET_NAME_MAX).toStdString();
 			} else if (!strcmp(parg,"--role")) {
 				const char* r = av[i++];
 				if (!strcmp(r, "play")) net_join_role = NPRO_PLAY;

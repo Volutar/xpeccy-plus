@@ -65,6 +65,11 @@ static std::mutex npInMx;
 static npInSlot npIn[NP_SLOTS + 1];	// the last: an observer's input, taken and dropped
 static int npInTo = 0;			// the slot np_in_* write to, under npInMx
 
+// this side's input's slot: its own, or with none the last, dropped
+static int np_in_own() {
+	return (npLocal < 0) ? NP_SLOTS : npLocal;
+}
+
 static void np_in_reset() {
 	std::lock_guard<std::mutex> lk(npInMx);
 	for (int i = 0; i <= NP_SLOTS; i++) {
@@ -73,7 +78,7 @@ static void np_in_reset() {
 		npIn[i] = npInSlot{};
 		npIn[i].rec = rec;
 	}
-	npInTo = (npLocal < 0) ? NP_SLOTS : npLocal;
+	npInTo = np_in_own();
 }
 
 static void np_in_slot(int slot) {
@@ -1488,7 +1493,7 @@ static void npl_boundary(Computer* comp) {
 	// this side's record of the frame: from the frame its slot plays from
 	static npRec made = {NULL, 0, 0};
 	if (np_frame_source) np_frame_source(comp, -1, cur);
-	np_take((npLocal < 0) ? NP_SLOTS : npLocal, &made);
+	np_take(np_in_own(), &made);
 	npl_delay(comp, !made.len);
 	if (npL.host && npl_table_take()) {	// the players' table: everyone's from this frame end
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the players' table changed at frame %i", cur);
@@ -1682,8 +1687,9 @@ void np_sync_table(npSlotRule* out) {
 }
 
 bool np_sync_mouse_mine() {
-	const int slot = np_sync_status().slot;
-	if (np_sync_status().state == NPS_OFF) return true;
+	const npSyncStatus st = np_sync_status();
+	if (st.state == NPS_OFF) return true;
+	const int slot = st.slot;
 	if (slot < 0) return false;
 	std::lock_guard<std::mutex> lk(npL.mx);
 	return npL.tableSeen[slot].mouse != 0;
@@ -2009,14 +2015,13 @@ bool np_sync_refuse() {
 	return true;
 }
 
-bool np_sync_guest_pause(int on) {
-	if (!np_sync_guest()) return false;
+void np_sync_guest_pause(int on) {
+	if (!np_sync_guest()) return;
 	if (on < 0) on = (npL.held != NPH_PAUSE);	// held by a pause: go on; else pause
 	npwPut o;
 	o.u8(NPW_PAUSE);
 	o.u8(on ? 1 : 0);
 	npl_send(npL.hostPeer, o.b, true);
-	return true;
 }
 
 void np_sync_end(Computer* comp) {

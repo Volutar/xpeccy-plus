@@ -21,9 +21,7 @@
 #include <QVector3D>
 #include <QPainter>
 #include <QStyledItemDelegate>
-#include <QTableWidget>
 #include <QListWidget>
-#include <QHeaderView>
 #include <QStylePainter>
 #include <QStyleOptionComboBox>
 #include <QLineEdit>
@@ -4528,32 +4526,33 @@ void SetupWin::buildNetwork() {
 		lab->setBuddy(ed);
 		lab->setToolTip(tip);
 		ed->setToolTip(tip);
-		ed->setFixedWidth(qobject_cast<QComboBox*>(ed) ? ed->sizeHint().width() : 260);
+		ed->setFixedWidth(qobject_cast<QComboBox*>(ed) ? ed->sizeHint().width() : NET_FIELD_W);
 		if (pic) grid->addWidget(icon(pic), row, 0);
 		grid->addWidget(lab, row, 1);
 		grid->addWidget(ed, row, 2, Qt::AlignLeft);
 		names.push_back(lab);
 	};
+	// a check or a short list, Saves' way, its name counted with the rest
+	auto row = [&names](QGridLayout* grid, QWidget* ctl, const QString& name, const QString& hint, const QString& tip) {
+		savesRow(grid, ctl, name, hint, tip);
+		names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+	};
 
 	QGridLayout* grid = savesGroup(lay, ":/images/netplay.png", tr("Netplay"));
 	grids.push_back(grid);
-	leNetName = new QLineEdit;
-	leNetName->setMaxLength(24);
-	leNetName->setPlaceholderText("Player");
+	leNetName = net_name_edit();
 	leNetName->setObjectName("optNetName");
 	field(grid, ":/images/profile.png", tr("Your name"), leNetName, tr("What the other players see"));
 	cbNetMarksShot = new QCheckBox;
 	cbNetMarksShot->setObjectName("optNetMarksShot");
-	savesRow(grid, cbNetMarksShot, tr("Marks in shots"), tr("Pointers and marks in screenshots and video"),
+	row(grid, cbNetMarksShot, tr("Marks in shots"), tr("Pointers and marks in screenshots and video"),
 		tr("Off: only the window shows them"));
-	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 	cbNetDelay = new QComboBox;
 	cbNetDelay->setObjectName("optNetDelay");
 	// the figures alone, so the list is as narrow as Saves' counters; the unit is in the note
-	for (int ms : {0, 20, 50, 100, 150, 200}) cbNetDelay->addItem(ms ? QString::number(ms) : tr("Off"), ms);
-	savesRow(grid, cbNetDelay, tr("Test delay"), tr("Milliseconds, as over a slow link; Off at each start"),
+	for (int ms : NET_TEST_DELAYS) cbNetDelay->addItem(ms ? QString::number(ms) : tr("Off"), ms);
+	row(grid, cbNetDelay, tr("Test delay"), tr("Milliseconds, as over a slow link; Off at each start"),
 		tr("For tests: your packets held back\nby this much"));
-	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 
 	grid = savesGroup(lay, ":/images/globe-network.png", tr("Hosting"));
 	grids.push_back(grid);
@@ -4564,21 +4563,18 @@ void SetupWin::buildNetwork() {
 	field(grid, ":/images/label.png", tr("Session name"), leNetSession, tr("Your session's name in the list"));
 	cbNetRelay = new QCheckBox;
 	cbNetRelay->setObjectName("optNetRelay");
-	savesRow(grid, cbNetRelay, tr("Relay only"), tr("Guests never see your address"), tr("Everything goes through the server's relay"));
-	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+	row(grid, cbNetRelay, tr("Relay only"), tr("Guests never see your address"), tr("Everything goes through the server's relay"));
 	cbNetGuestPause = net_guest_pause_box();
 	cbNetGuestPause->setObjectName("optNetGuestPause");
 	field(grid, ":/images/time-pause-16.png", tr("Guests' Pause"), cbNetGuestPause, tr("What a guest's Pause does"));
 	cbNetUnasked = new QCheckBox;
 	cbNetUnasked->setObjectName("optNetUnasked");
-	savesRow(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),
+	row(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),
 		tr("With no password: anyone who knocks"));
-	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 	cbNetHostStart = new QCheckBox;
 	cbNetHostStart->setObjectName("optNetHostStart");
-	savesRow(grid, cbNetHostStart, tr("Host at start"), tr("A session as set here, at each start"),
+	row(grid, cbNetHostStart, tr("Host at start"), tr("A session as set here, at each start"),
 		tr("With no password: --password gives one"));
-	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 
 	grid = savesGroup(lay, ":/images/servers.png", tr("Servers"));
 	grids.push_back(grid);

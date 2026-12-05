@@ -12,7 +12,6 @@
 #include "xcore/vidrec.h"
 
 #include <QPainter>
-#include <QPainterPath>
 #include <QDateTime>
 #include <QMutex>
 
@@ -63,30 +62,21 @@ template <class M> static void mark_trim(M& m) {
 void MainWin::netStrokeEnd(netMarks& m) {
 	if (m.strokes.isEmpty() || !stroke_click(m.strokes.last())) return;
 	const QVector<QPoint> s = m.strokes.takeLast();
-	m.gen = ++inkGen;
 	m.rings.push_back({s.isEmpty() ? m.at : s.first(), mark_now()});
 }
 
-// guest: its own row of the host's list
-static const netPlayer* own_row(const std::vector<netPlayer>& list) {
-	for (const netPlayer& p : list)
-		if (p.me) return &p;
-	return nullptr;
-}
-
 // a navigator, in a session: a player's mouse and hands are the game's, an observer only
-// watches
+// watches; the host plays
 bool MainWin::netMayPoint() {
-	if (np_sync_status().state == NPS_OFF) return false;
-	const std::vector<netPlayer> list = (np_status().role == NP_ROLE_HOST) ? netPlayers() : netRoster;
-	const netPlayer* me = own_row(list);
+	if (!np_sync_guest()) return false;
+	const netPlayer* me = net_me(netRoster);
 	return me && (me->role == NPRO_NAV);
 }
 
 // this side's marks' owner: the host 0, a guest as the host's list says (-1 not yet)
 int MainWin::netOwnId() {
 	if (np_status().role == NP_ROLE_HOST) return NP_HOST_ID;
-	const netPlayer* me = own_row(netRoster);
+	const netPlayer* me = net_me(netRoster);
 	return me ? me->id : -1;
 }
 
@@ -112,12 +102,7 @@ static QPointF win_at(QPoint f) {
 
 // the fading and sending go on while there is something to show or send
 void MainWin::netMarkWake() {
-	if (netMarkTimer.isActive()) return;
-	if (!netMarkTimerSet) {
-		netMarkTimerSet = true;
-		connect(&netMarkTimer, &QTimer::timeout, this, &MainWin::netMarksTick);
-	}
-	netMarkTimer.start(MARK_TICK_MS);
+	if (!netMarkTimer.isActive()) netMarkTimer.start(MARK_TICK_MS);
 }
 
 // the pointer moved over the window; off the picture, or the machine holding the mouse, it is off
@@ -472,22 +457,24 @@ static QRect lines_box(const QList<QVector<QPoint>>& lines, int from, const QVec
 	return QRectF(QPointF(x0 - m, y0 - m), QPointF(x1 + m, y1 + m)).toAlignedRect();
 }
 
-// lines at once onto a picture made once (a shot, a video's frame), through layers of their own
+// lines at once, through layers of their own: onto a picture made once (a shot, a video's
+// frame), or the window's line being drawn (clip: the picture's place)
 static void lines_paint(QPainter& pnt, const QList<QVector<QPoint>>& lines, const QVector<QPoint>& cur, const QColor& col,
-		qreal alpha, const markMap& map, double dot) {
-	const QRect box = lines_box(lines, 0, cur, map, dot);
+		qreal alpha, const markMap& map, double dot, qreal dpr = 1.0, const QRect& clip = QRect()) {
+	QRect box = lines_box(lines, 0, cur, map, dot);
+	if (!clip.isNull()) box &= clip;
 	if (box.isEmpty()) return;
-	QImage shade = layer(box.size(), 1.0);
-	QImage ink = layer(box.size(), 1.0);
+	QImage shade = layer(box.size(), dpr);
+	QImage ink = layer(box.size(), dpr);
 	layers_add(shade, ink, box.topLeft(), lines, 0, cur, col, map, dot);
 	layers_draw(pnt, box.topLeft(), shade, ink, alpha);
 }
 
-static QRectF ring_box(const netMarkView::ring& g, const markMap& map, double dot, double ax) {
-	const qreal r = g.r * dot;
-	const qreal m = mark_width(dot) / 2 + 3;
+// the window's: its dots as tall as wide
+static QRectF ring_box(const netMarkView::ring& g, const markMap& map, double dot) {
+	const qreal r = g.r * dot + mark_width(dot) / 2 + 3;
 	const QPointF at = map(g.at);
-	return QRectF(at.x() - r * ax - m, at.y() - r - m, 2 * (r * ax + m), 2 * (r + m));
+	return QRectF(at.x() - r, at.y() - r, 2 * r, 2 * r);
 }
 
 static void ring_paint(QPainter& pnt, const netMarkView::ring& g, QColor col, const markMap& map, double dot, double ax) {
@@ -647,17 +634,9 @@ void MainWin::drawNetMarks(QPainter& pnt) {
 			}
 			if (!k.box.isEmpty()) layers_draw(pnt, k.box.topLeft(), k.shade, k.ink, v.alpha);
 		}
-		if (!v.cur.isEmpty()) {
-			const QRect box = lines_box(QList<QVector<QPoint>>(), 0, v.cur, map, dot) & pic;
-			if (!box.isEmpty()) {
-				QImage shade = layer(box.size(), dpr);
-				QImage ink = layer(box.size(), dpr);
-				layers_add(shade, ink, box.topLeft(), QList<QVector<QPoint>>(), 0, v.cur, v.col, map, dot);
-				layers_draw(pnt, box.topLeft(), shade, ink, v.alpha);
-			}
-		}
+		if (!v.cur.isEmpty()) lines_paint(pnt, QList<QVector<QPoint>>(), v.cur, v.col, v.alpha, map, dot, dpr, pic);
 		for (const netMarkView::ring& g : v.rings) {
-			const QRect box = ring_box(g, map, dot, 1.0).toAlignedRect() & pic;
+			const QRect box = ring_box(g, map, dot).toAlignedRect() & pic;
 			if (!box.isEmpty())
 				pnt.drawImage(box.topLeft(), smooth(box, dpr, [&](QPainter& p) {ring_paint(p, g, v.col, map, dot, 1.0);}));
 		}
@@ -693,10 +672,14 @@ static QMutex markRecLock;
 static std::vector<netMarkView> markRec;
 
 static void marks_rec(QImage& img, double x0, double y0, double kx, double ky) {
-	QMutexLocker lock(&markRecLock);
-	if (markRec.empty()) return;
+	std::vector<netMarkView> views;
+	{
+		QMutexLocker lock(&markRecLock);
+		views = markRec;		// their lines shared, not copied
+	}
+	if (views.empty()) return;
 	QPainter pnt(&img);
-	marks_paint(pnt, markRec, [x0, y0, kx, ky](QPoint f) {return QPointF((f.x() / 4.0 - x0) * kx, (f.y() / 4.0 - y0) * ky);}, ky, kx / ky);
+	marks_paint(pnt, views, [x0, y0, kx, ky](QPoint f) {return QPointF((f.x() / 4.0 - x0) * kx, (f.y() / 4.0 - y0) * ky);}, ky, kx / ky);
 }
 
 void MainWin::netMarksPublish() {

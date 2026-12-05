@@ -869,9 +869,9 @@ void vrec_sample(sndPair lev) {
 	emSnd.push_back(lev);
 }
 
-// the shown part of the raster, centred on the canvas: fullscreen can widen it
 void (*vrec_overlay)(QImage& img, double x0, double y0, double kx, double ky) = nullptr;
 
+// the shown part of the raster, centred on the canvas: fullscreen can widen it
 static void grab_picture(Video* vid, QByteArray& out) {
 	out.resize(vrW * vrH * 4);
 	int sw = vid->vsze.x * 2;

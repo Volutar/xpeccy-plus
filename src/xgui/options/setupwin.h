@@ -181,7 +181,7 @@ class SetupWin : public QDialog {
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
 		// Network: the player's name, the user's lobbies, the test delay; hosting: the session's
-		// name, relay only, guests may pause
+		// name, relay only, Guests' Pause, without asking, host at start
 		QLineEdit* leNetName;
 		QLineEdit* leNetSession;
 		QCheckBox* cbNetRelay;

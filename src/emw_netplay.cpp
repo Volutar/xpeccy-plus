@@ -54,6 +54,14 @@ void MainWin::netSendHello() {
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
 
+// host: the first slot no guest has, 1 to 3 (the host's is 0); 0 if none
+static int net_free_slot(const QMap<int, int>& guests) {
+	const QList<int> taken = guests.values();
+	for (int s = 1; s < NPW_SLOTS; s++)
+		if (!taken.contains(s)) return s;
+	return 0;
+}
+
 // guest: the host's machine of that signature, its own one here when that is equal, else the
 // host's borrowed for the session; false when neither
 bool MainWin::netTakeMachine(const std::string& id, const std::string& sig) {
@@ -117,8 +125,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
 		int slot = watch ? -1 : netSyncGuests.value(peer, 0);
-		for (int s = 1; !slot && (s < NPW_SLOTS); s++)
-			if (!netSyncGuests.values().contains(s)) slot = s;
+		if (!slot) slot = net_free_slot(netSyncGuests);
 		if (!slot) {
 			net_refuse(peer, NPR_FULL, "Four play already; join as an observer");
 			return;
@@ -254,8 +261,8 @@ bool MainWin::netHostOnly() {
 int MainWin::netPauseMask(int msk, bool on) {
 	// a guest's Pause: a player's or a navigator's, when the host lets it
 	bool mine = np_sync_guest() && (netPauseRule != NPGP_OFF);
-	for (const netPlayer& p : netRoster)
-		if (p.me && (p.role == NPRO_OBSERVE)) mine = false;
+	const netPlayer* me = net_me(netRoster);
+	if (me && (me->role == NPRO_OBSERVE)) mine = false;
 	const bool host = (np_status().role == NP_ROLE_HOST);
 	if (!on) {
 		if ((msk & PR_PAUSE) && mine) np_sync_guest_pause(0);
@@ -370,8 +377,7 @@ void MainWin::netPauseShow() {
 		connect(give, &QPushButton::clicked, this, [this]() {netPauseGive();});
 		connect(no, &QPushButton::clicked, this, [this]() {netPauseRefuse(true);});
 		connect(&netPauseTimer, &QTimer::timeout, this, [this]() {
-			if (conf.netplay.guestPause != NPGP_ASK) netPauseRefuse(true);	// the rule changed
-			else netPauseRefuse(false);
+			netPauseRefuse(conf.netplay.guestPause != NPGP_ASK);	// at once if the rule changed
 		});
 	}
 	// the names are the guests' own words: escaped
@@ -412,6 +418,7 @@ void MainWin::netSetGuestPause(int rule) {
 
 void MainWin::initNetplay() {
 	np_refused = [this]() {setMessage(" The machine is the host's ");};
+	connect(&netMarkTimer, &QTimer::timeout, this, &MainWin::netMarksTick);
 	np_sync_install([this](int peer, const std::vector<uint8_t>& msg) {
 		// the netplay thread
 		QMetaObject::invokeMethod(this, [this, peer, msg]() {netSyncMessage(peer, msg);}, Qt::QueuedConnection);
@@ -798,9 +805,7 @@ void MainWin::netSetRole(int peer, int role) {
 	if (it == netSyncGuests.end()) return;
 	if (role == NPRO_PLAY) {
 		if (it.value() > 0) return;
-		int slot = 0;
-		for (int s = 1; !slot && (s < NPW_SLOTS); s++)
-			if (!netSyncGuests.values().contains(s)) slot = s;
+		const int slot = net_free_slot(netSyncGuests);
 		if (!slot) {
 			setMessage(" Netplay: four play already ");
 			netRosterSent.clear();		// the window's choice goes back
@@ -849,7 +854,7 @@ void MainWin::netContextMenu(const QPoint& at) {
 	mnu.addSeparator();
 	QMenu* delay = mnu.addMenu("Test Delay");
 	const int now = np_test_delay_ms();
-	for (int ms : {0, 20, 50, 100, 150, 200}) {
+	for (int ms : NET_TEST_DELAYS) {
 		QAction* act = delay->addAction(ms ? QString("+%0 ms").arg(ms) : QString("Off"), this, [ms]() {np_test_delay(ms, 0);});
 		act->setCheckable(true);
 		act->setChecked(ms == now);

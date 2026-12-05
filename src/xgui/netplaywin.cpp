@@ -140,8 +140,6 @@ QString net_lobby_url(const QString& text) {
 
 int net_join_role = NPRO_PLAY;
 
-#define NET_FIELD_W	260		// the Host window's fields: a lobby's address fits
-
 // this player's name in a session
 static std::string net_name() {
 	const QString n = QString::fromStdString(conf.netplay.name).trimmed();
@@ -157,7 +155,6 @@ static QString net_machine() {
 	return mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString();
 }
 
-// the lobby's address: the build's own and the one kept to pick from, any other typed in
 QString net_guest_pause_name(int rule) {
 	if (rule == NPGP_ALL) return "Pauses all";
 	if (rule == NPGP_ASK) return "Asks you";
@@ -179,6 +176,7 @@ QComboBox* net_guest_pause_box() {
 	return box;
 }
 
+// the lobby's address: the build's own and the one kept to pick from, any other typed in
 static QComboBox* net_server_box() {
 	QComboBox* box = new QComboBox;
 	box->setEditable(true);
@@ -198,15 +196,30 @@ static QComboBox* net_server_box() {
 }
 
 // the player's name, Options > Network's: changed here before a session, kept there too
-static QLineEdit* net_name_edit() {
+QLineEdit* net_name_edit() {
 	QLineEdit* name = new QLineEdit(QString::fromStdString(conf.netplay.name));
-	name->setMaxLength(24);
+	name->setMaxLength(NET_NAME_MAX);
 	name->setPlaceholderText("Player");
 	return name;
 }
 
 static void net_name_keep(QLineEdit* name) {
 	conf.netplay.name = name->text().trimmed().toStdString();
+}
+
+static QComboBox* net_role_box() {
+	QComboBox* box = new QComboBox;
+	box->addItem("Player", NPRO_PLAY);
+	box->addItem("Navigator", NPRO_NAV);
+	box->addItem("Observer", NPRO_OBSERVE);
+	box->setToolTip("Player: a slot of its own; Navigator: no slot,\npoints and draws; Observer: no slot, watches");
+	return box;
+}
+
+const netPlayer* net_me(const std::vector<netPlayer>& list) {
+	for (const netPlayer& p : list)
+		if (p.me) return &p;
+	return nullptr;
 }
 
 void net_host_dialog(QWidget* parent) {
@@ -269,24 +282,15 @@ void net_host_dialog(QWidget* parent) {
 		dlg.accept();
 	});
 	if (dlg.exec() != QDialog::Accepted) return;
+	// kept, then hosted from what is kept, as --host does
 	net_name_keep(name);
-	npHostConf c;
-	const QStringList servers = net_servers(net_url(server->currentText()));
-	c.server = servers[0].toStdString();
-	if (servers.size() > 1) c.fallback = servers[1].toStdString();
-	c.name = net_name();
-	c.session = session->text().trimmed().isEmpty() ? net_machine().toStdString() : session->text().trimmed().toStdString();
-	c.machine = net_machine().toStdString();
-	c.app = net_app();
-	c.password = pass->text().toStdString();
-	c.relayOnly = relay->isChecked();
 	conf.netplay.session = session->text().trimmed().toStdString();
-	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
+	conf.netplay.relayOnly = relay->isChecked() ? 1 : 0;
 	conf.netplay.admitAll = unasked->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = guestPause->currentData().toInt();
-	net_keep_server(QString::fromStdString(c.server));
+	net_keep_server(net_url(server->currentText()));
 	saveConfig();
-	np_host(c);
+	net_host_now(pass->text());
 }
 
 void net_host_now(const QString& password) {
@@ -438,10 +442,7 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);
 	pass->setEnabled(false);
-	role = new QComboBox;
-	role->addItem("Player", NPRO_PLAY);
-	role->addItem("Navigator", NPRO_NAV);
-	role->addItem("Observer", NPRO_OBSERVE);
+	role = net_role_box();
 	role->setObjectName("npJoinRole");
 	role->setCurrentIndex(qMax(0, role->findData(net_join_role)));		// the last pick, or --role's
 	for (QWidget* w : {(QWidget*)name, (QWidget*)role, (QWidget*)pass}) w->setFixedWidth(NET_FIELD_W);	// as in Host
@@ -628,15 +629,6 @@ class xNetPlayersWin : public QDialog {
 		void put(const row&);
 };
 
-static QComboBox* net_role_box() {
-	QComboBox* box = new QComboBox;
-	box->addItem("Player", NPRO_PLAY);
-	box->addItem("Navigator", NPRO_NAV);
-	box->addItem("Observer", NPRO_OBSERVE);
-	box->setToolTip("Player: a slot of its own; Navigator: no slot,\npoints and draws; Observer: no slot, watches");
-	return box;
-}
-
 // bright on the picture's colours, apart from each other
 QColor net_color(int i) {
 	static const QRgb pal[NET_COLORS] = {0xff8c1a, 0x22c8ff, 0x7ce83a, 0xff4fc8, 0xffe03a, 0xff4848, 0xa680ff, 0xf0f0f0};
@@ -763,9 +755,9 @@ void xNetPlayersWin::look() {
 			y++;
 			rows.push_back(r);
 			const int peer = p.peer;
-			connect(r.role, QOverload<int>::of(&QComboBox::activated), this, [this, peer](int i) {
-				for (const row& q : rows)
-					if ((q.who.peer == peer) && setRole) setRole(peer, q.role->itemData(i).toInt());
+			QComboBox* box = r.role;
+			connect(r.role, QOverload<int>::of(&QComboBox::activated), this, [this, peer, box](int i) {
+				if (setRole) setRole(peer, box->itemData(i).toInt());
 			});
 			auto changed = [this, slot]() {
 				for (const row& q : rows) if (q.who.slot == slot) put(q);

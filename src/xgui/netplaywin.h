@@ -14,6 +14,10 @@ struct npStatus;
 // session and starts it; Join lists the sessions on the server, asks the chosen
 // one's host and waits for the path, then closes.
 
+#define NET_FIELD_W	260		// the Host window's fields: a lobby's address fits
+#define NET_NAME_MAX	24		// a player's name, at most
+#define NET_TEST_DELAYS	{0, 20, 50, 100, 150, 200}	// Test Delay's picks, ms
+
 void net_host_dialog(QWidget* parent);
 // shown, not waited for; a second call brings the same window up
 void net_join_window(QWidget* parent);
@@ -62,3 +66,8 @@ void net_join_now(const QString& session, const QString& password, std::function
 QString net_guest_pause_name(int rule);
 class QComboBox;
 QComboBox* net_guest_pause_box();
+// the player's name, as Options > Network keeps it
+class QLineEdit;
+QLineEdit* net_name_edit();
+// this side's row of a list of players, null if not in it
+const netPlayer* net_me(const std::vector<netPlayer>& list);

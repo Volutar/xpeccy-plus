@@ -128,9 +128,9 @@ bool np_sync_wait(Computer*);
 void np_sync_phase(Computer*);
 int np_sync_held();			// host: holding, guest: held, as NPH_* (npwire.h); 0 not
 bool np_sync_guest();			// this side is a guest in a session
-// guest: Pause asks the host (on -1: the other way from how the session stands); false out of
-// a session
-bool np_sync_guest_pause(int on);
+// guest: Pause asks the host (on -1: the other way from how the session stands); nothing out
+// of a session
+void np_sync_guest_pause(int on);
 // a guest's change to the machine is the host's: true there, and np_refused says so
 bool np_sync_refuse();
 extern std::function<void()> np_refused;

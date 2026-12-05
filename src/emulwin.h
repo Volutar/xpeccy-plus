@@ -658,7 +658,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netStrokeEnd(netMarks&);
 		QMap<int, netMarks> netMarkOf;
 		QTimer netMarkTimer;			// fading, and this side's pointer sent
-		bool netMarkTimerSet = false;
 		void netMarkWake();
 		QVector<QPoint> netPtrOut;		// this side's pen points not sent yet
 		QPoint netPtrAt;
