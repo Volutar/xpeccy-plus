@@ -28,8 +28,8 @@ built-in one; any other `.json` there is one more cabinet in the list, by its `t
 ## A skin
 
 Plain JSON. Lengths are hundredths of the picture's height, so a cabinet grows with the
-picture; colors are `"#rrggbb"`, or two of them in an array - the first runs into the
-second downwards. The face's and the slope's color may be `"theme"`: the window's color
+picture; colors are `"#rrggbb"` (`"#aarrggbb"` with its opacity), or two of them in an
+array - the first runs into the second downwards; a shape's may have more, evenly apart. The face's and the slope's color may be `"theme"`: the window's color
 in the style chosen in Options > Appearance, the slope a good deal darker.
 
 ```
@@ -84,8 +84,9 @@ centred. Its `type`:
   corners are round.
 - `"text"` - `text`, with `x`, `y` the left end of its baseline, `h` the height of its
   capitals, `slant` (how far it leans right, of its height), `wide` (its letters that much
-  wider) and `spacing` between letters. The font is the keyboards' (`res/vkbd/keys-font.ttf`):
-  Latin letters, figures, signs; `"font": "serif"` - the serif above.
+  wider) and `spacing` between letters; `"align": "center"` - `x` is its middle. The font
+  is the keyboards' (`res/vkbd/keys-font.ttf`): Latin letters, figures, signs;
+  `"font": "serif"` - the serif above. `{version}` in it is the program's version.
 - `"grille"` - a lattice over a dark opening `x`, `y`, `w`, `h`: bars `bar` wide, `pitch`
   apart, across and then down over them; `color` is the opening's.
 - `"holes"` - a perforated sheet `x`, `y`, `w`, `h`: round holes `bar` wide, `pitch` apart,
@@ -103,7 +104,11 @@ before. A rect, ellipse, poly, text or path may have:
 - `relief` - raised that much, lit from the top left with a shadow to the bottom right;
   below 0 it is pressed in;
 - `stroke` - an outline that wide instead of a fill (then no relief, no glow);
-- `across: true` - its two colors run left to right, not down;
+- `across: true` - its colors run left to right, not down; `radial: true` - out from a point
+  up left of its middle, as on a dome;
+- `shine` - a gloss over its upper half, that strong (0 to 1);
+- `drop` - a soft shadow that far below it, on what is behind;
+- `knurl` (an ellipse) - that many grooves round its rim, as on a knob;
 - `glow` - a lamp: a halo that far round it, the brighter in a dark room.
 
 A rect, ellipse, grille or holes may have `inset` - `[left, right]`: as wide as the

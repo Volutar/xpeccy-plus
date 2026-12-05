@@ -30,6 +30,12 @@ struct xBezelShape {
 	double radius = 0;		// a polygon grows by it, its corners round
 	QColor color;
 	QColor color2;			// valid: color runs into it downwards
+	QVector<QColor> stops;		// three colors or more: color through them to color2, evenly
+	bool radial = false;		// the colors run from a point up left of the middle outwards
+	double shine = 0;		// a gloss over its upper half, that strong
+	double drop = 0;		// a soft shadow that far below it, on what is behind
+	int knurl = 0;			// Ellipse: that many grooves round its rim
+	bool center = false;		// Text: x is its middle, not its left end
 	QVector<QPointF> points;	// Poly: its corners, from the same corner of the cabinet
 	QString text;			// Text: x, y its baseline's left end, h its capitals' height
 	double slant = 0;		// ...leaning right by that much of its height
