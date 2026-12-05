@@ -415,7 +415,8 @@ void saveConfig() {
 	fprintf(cfile, "bezel.slope.corner = %i\n", conf.vid.bezelSlope);
 	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
-	fprintf(cfile, "bezel.zoom = %i\n", conf.vid.bezelZoom);
+	fprintf(cfile, "bezel.zoom.x = %i\n", conf.vid.bezelZoomX);
+	fprintf(cfile, "bezel.zoom.y = %i\n", conf.vid.bezelZoomY);
 	fprintf(cfile, "bezel.inside = %s\n", YESNO(conf.vid.bezelInside));
 	fprintf(cfile, "bezel.dark = %s\n", YESNO(conf.vid.bezelDark));
 	fprintf(cfile, "menubar = %s\n", YESNO(conf.win.menubar));
@@ -1062,7 +1063,8 @@ void loadConfig() {
 	conf.vid.bezelSlope = BEZEL_SLOPE_DEF;
 	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
-	conf.vid.bezelZoom = 0;
+	conf.vid.bezelZoomX = 0;
+	conf.vid.bezelZoomY = 0;
 	conf.vid.bezelInside = 0;
 	conf.vid.bezelDark = 0;
 	conf.vid.scale = 2;		// a config with no scale must not make a zero-size window
@@ -1465,7 +1467,10 @@ void loadConfig() {
 					if (pnam=="bezel.slope.corner") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
-					if (pnam=="bezel.zoom") conf.vid.bezelZoom = getRanged(arg.s, 0, 100);
+					// (one Zoom before: both ways)
+					if (pnam=="bezel.zoom") conf.vid.bezelZoomX = conf.vid.bezelZoomY = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel.zoom.x") conf.vid.bezelZoomX = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel.zoom.y") conf.vid.bezelZoomY = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.inside") conf.vid.bezelInside = arg.b;
 					if (pnam=="bezel.dark") conf.vid.bezelDark = arg.b;
 					if (pnam=="menubar") conf.win.menubar = arg.b;

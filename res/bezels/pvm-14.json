@@ -242,8 +242,8 @@
 			],
 			"y": -20.6,
 			"h": 19.0,
-			"pitch": 0.5,
-			"bar": 0.3,
+			"pitch": 0.68,
+			"bar": 0.40800000000000003,
 			"stagger": true,
 			"color": "#1a1a1a",
 			"color2": "#4a4a49"
@@ -1931,19 +1931,15 @@
 				465.0,
 				2080.0
 			],
-			"d": "M310.0 111.6 A198.4 198.4 0 0 0 111.6 310.0 L111.6 1770.0 A198.4 198.4 0 0 0 310.0 1968.4",
-			"stroke": 1.55,
+			"d": "M111.6 310.0 L111.6 1770.0",
+			"stroke": 0.806,
+			"tube": true,
 			"color": [
-				"#1cffffff",
-				"#15ffffff",
+				"#01ffffff",
+				"#03ffffff",
+				"#05ffffff",
 				"#07ffffff",
-				"#01ffffff",
-				"#00ffffff",
-				"#00ffffff",
-				"#00ffffff",
-				"#00ffffff",
-				"#01ffffff",
-				"#06ffffff"
+				"#0affffff"
 			]
 		},
 		{
@@ -1959,18 +1955,110 @@
 				465.0,
 				2080.0
 			],
-			"d": "M310.0 111.6 A198.4 198.4 0 0 0 111.6 310.0 L111.6 1770.0 A198.4 198.4 0 0 0 310.0 1968.4",
-			"stroke": 0.992,
+			"d": "M111.6 1708.0 L111.6 1770.0 A198.4 198.4 0 0 0 187.9 1926.3",
+			"stroke": 0.62,
+			"tube": true,
 			"color": [
-				"#26ffffff",
-				"#1cffffff",
-				"#09ffffff",
-				"#02ffffff",
-				"#01ffffff",
-				"#01ffffff",
 				"#01ffffff",
 				"#01ffffff",
 				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M111.6 1646.0 L111.6 1770.0 A198.4 198.4 0 0 0 187.9 1926.3",
+			"stroke": 0.62,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#01ffffff",
+				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M111.6 1584.0 L111.6 1770.0 A198.4 198.4 0 0 0 187.9 1926.3",
+			"stroke": 0.62,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#01ffffff",
+				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M111.6 1522.0 L111.6 1770.0 A198.4 198.4 0 0 0 187.9 1926.3",
+			"stroke": 0.62,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#01ffffff",
+				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 387.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
 				"#08ffffff"
 			]
 		},
@@ -1987,19 +2075,159 @@
 				465.0,
 				2080.0
 			],
-			"d": "M310.0 111.6 A198.4 198.4 0 0 0 111.6 310.0 L111.6 1770.0 A198.4 198.4 0 0 0 310.0 1968.4",
-			"stroke": 0.496,
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 465.0",
+			"stroke": 1.054,
+			"tube": true,
 			"color": [
-				"#40ffffff",
-				"#30ffffff",
-				"#10ffffff",
-				"#04ffffff",
-				"#02ffffff",
-				"#02ffffff",
-				"#02ffffff",
+				"#01ffffff",
 				"#02ffffff",
 				"#04ffffff",
-				"#0effffff"
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 542.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 620.0",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 697.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 775.0",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 852.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-left",
+			"x": 0.9,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M187.9 153.7 A198.4 198.4 0 0 0 111.6 310.0 L111.6 930.0",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
 			]
 		},
 		{
@@ -2047,19 +2275,15 @@
 				465.0,
 				2080.0
 			],
-			"d": "M155.0 111.6 A198.4 198.4 0 0 1 353.4 310.0 L353.4 1770.0 A198.4 198.4 0 0 1 155.0 1968.4",
-			"stroke": 1.55,
+			"d": "M353.4 310.0 L353.4 1770.0",
+			"stroke": 0.806,
+			"tube": true,
 			"color": [
-				"#1cffffff",
-				"#15ffffff",
+				"#01ffffff",
+				"#03ffffff",
+				"#05ffffff",
 				"#07ffffff",
-				"#01ffffff",
-				"#00ffffff",
-				"#00ffffff",
-				"#00ffffff",
-				"#00ffffff",
-				"#01ffffff",
-				"#06ffffff"
+				"#0affffff"
 			]
 		},
 		{
@@ -2075,18 +2299,110 @@
 				465.0,
 				2080.0
 			],
-			"d": "M155.0 111.6 A198.4 198.4 0 0 1 353.4 310.0 L353.4 1770.0 A198.4 198.4 0 0 1 155.0 1968.4",
-			"stroke": 0.992,
+			"d": "M353.4 1708.0 L353.4 1770.0 A198.4 198.4 0 0 1 277.1 1926.3",
+			"stroke": 0.62,
+			"tube": true,
 			"color": [
-				"#26ffffff",
-				"#1cffffff",
-				"#09ffffff",
-				"#02ffffff",
-				"#01ffffff",
-				"#01ffffff",
 				"#01ffffff",
 				"#01ffffff",
 				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M353.4 1646.0 L353.4 1770.0 A198.4 198.4 0 0 1 277.1 1926.3",
+			"stroke": 0.62,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#01ffffff",
+				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M353.4 1584.0 L353.4 1770.0 A198.4 198.4 0 0 1 277.1 1926.3",
+			"stroke": 0.62,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#01ffffff",
+				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M353.4 1522.0 L353.4 1770.0 A198.4 198.4 0 0 1 277.1 1926.3",
+			"stroke": 0.62,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#01ffffff",
+				"#02ffffff",
+				"#03ffffff",
+				"#05ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 387.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
 				"#08ffffff"
 			]
 		},
@@ -2103,19 +2419,159 @@
 				465.0,
 				2080.0
 			],
-			"d": "M155.0 111.6 A198.4 198.4 0 0 1 353.4 310.0 L353.4 1770.0 A198.4 198.4 0 0 1 155.0 1968.4",
-			"stroke": 0.496,
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 465.0",
+			"stroke": 1.054,
+			"tube": true,
 			"color": [
-				"#40ffffff",
-				"#30ffffff",
-				"#10ffffff",
-				"#04ffffff",
-				"#02ffffff",
-				"#02ffffff",
-				"#02ffffff",
+				"#01ffffff",
 				"#02ffffff",
 				"#04ffffff",
-				"#0effffff"
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 542.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 620.0",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 697.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 775.0",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 852.5",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
+			]
+		},
+		{
+			"type": "path",
+			"from": "bottom-right",
+			"x": -5.55,
+			"y": -21.6,
+			"w": 4.65,
+			"h": 20.8,
+			"view": [
+				0,
+				0,
+				465.0,
+				2080.0
+			],
+			"d": "M277.1 153.7 A198.4 198.4 0 0 1 353.4 310.0 L353.4 930.0",
+			"stroke": 1.054,
+			"tube": true,
+			"color": [
+				"#01ffffff",
+				"#02ffffff",
+				"#04ffffff",
+				"#06ffffff",
+				"#08ffffff"
 			]
 		}
 	]

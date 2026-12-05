@@ -19,14 +19,15 @@ const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
 	{"bezelCorner", "Cabinet corners", "How round the cabinet's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
 	{"bezelReflect", "Reflection", "How much the cabinet reflects the picture's light", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
-	{"bezelZoom", "Zoom", "Zooms in: the cabinet goes past the window's edges", 0, 100, 5, 10, 0},
+	{"bezelZoomX", "Zoom across", "Zooms in on the picture's middle:\nthe cabinet's sides go past the window", 0, 100, 5, 10, 0},
+	{"bezelZoomY", "Zoom down", "Zooms in on the picture's middle:\nits top and bottom go past the window", 0, 100, 5, 10, 0},
 };
 
 } // anonymous namespace
 
 int* xBezelSheet::value(int i) {
 	int* vals[Count] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope, &conf.vid.bezelCorner,
-		&conf.vid.bezelReflect, &conf.vid.bezelZoom};
+		&conf.vid.bezelReflect, &conf.vid.bezelZoomX, &conf.vid.bezelZoomY};
 	return vals[i];
 }
 
@@ -37,7 +38,7 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		connect(sld[i], &QSlider::valueChanged, this, [this, i](int val) {
 			*value(i) = val;
 			// the cabinet's own (Zoom is how it is looked at: one for all)
-			if (i != Zoom) bezel_keep(QString::fromStdString(conf.vid.bezel), i, val);
+			if (i < ZoomX) bezel_keep(QString::fromStdString(conf.vid.bezel), i, val);
 			emit s_change();
 		});
 	}
@@ -63,7 +64,7 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	QObject::disconnect(def, &QPushButton::released, nullptr, nullptr);
 	connect(def, &QPushButton::released, this, [this]() {
 		const QString name = QString::fromStdString(conf.vid.bezel);
-		for (int i = 0; i < Count; i++) *value(i) = (i == Zoom) ? rows[i].def : bezel_own(name, i);
+		for (int i = 0; i < Count; i++) *value(i) = (i >= ZoomX) ? rows[i].def : bezel_own(name, i);
 		bezel_reset(name);
 		conf.vid.bezelInside = 0;
 		conf.vid.bezelDark = 0;
