@@ -124,15 +124,22 @@ static QString net_machine() {
 	return mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString();
 }
 
-static QLineEdit* net_server_edit() {
-	QLineEdit* ed = new QLineEdit(net_server());
-	ed->setPlaceholderText("https://...");
-	ed->setMinimumWidth(300);
-	const QStringList two = net_servers(QString(XP_NETPLAY_SERVER));
-	if (two.size() > 1)
-		ed->setToolTip(net_tip({"With a second server, " + QUrl(two[1]).host() + ":",
-			"Host falls back to it, Join lists both"}));
-	return ed;
+// the lobby's address: the build's own lobbies and the one kept to pick from, any other
+// typed in (a lost address is picked again)
+static QComboBox* net_server_box() {
+	QComboBox* box = new QComboBox;
+	box->setEditable(true);
+	box->setInsertPolicy(QComboBox::NoInsert);
+	const QStringList own = net_servers(QString(XP_NETPLAY_SERVER));
+	for (const QString& s : own) box->addItem(s);
+	if (own.size() > 1)
+		box->setItemData(0, net_tip({"With the second server below:", "Host falls back to it, Join lists both"}), Qt::ToolTipRole);
+	const QString mine = net_server();
+	if (box->findText(mine) < 0) box->addItem(mine);
+	box->setCurrentText(mine);
+	box->lineEdit()->setPlaceholderText("https://...");
+	box->setMinimumWidth(300);
+	return box;
 }
 
 void net_host_dialog(QWidget* parent) {
@@ -147,7 +154,7 @@ void net_host_dialog(QWidget* parent) {
 	session->setPlaceholderText(net_machine());
 	QLineEdit* pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);
-	QLineEdit* server = net_server_edit();
+	QComboBox* server = net_server_box();
 	QCheckBox* relay = new QCheckBox;
 	relay->setChecked(conf.netplay.relayOnly);
 	QCheckBox* guestPause = new QCheckBox;
@@ -164,8 +171,8 @@ void net_host_dialog(QWidget* parent) {
 	sheet.field("Password", pass, "Optional: guests type it to join");
 	sheet.field("Server", server);
 	sheet.line();
-	sheet.check(relay, "Relay only", "Guests never see your address:\nall goes through the server's relay");
-	sheet.check(guestPause, "Guests may pause", "A guest's Pause holds everyone;\noff, Pause is yours alone");
+	sheet.check(relay, "Relay only", "Guests never see your address");
+	sheet.check(guestPause, "Guests may pause", "A guest's Pause holds everyone");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
 	lay->addWidget(sheet.body);
 	QDialogButtonBox* bbox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
@@ -176,7 +183,7 @@ void net_host_dialog(QWidget* parent) {
 	lay->addWidget(bbox);
 	QObject::connect(bbox, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
 	QObject::connect(bbox, &QDialogButtonBox::accepted, &dlg, [&]() {
-		if (net_url(server->text()).isEmpty()) {
+		if (net_url(server->currentText()).isEmpty()) {
 			QMessageBox::warning(&dlg, "Host a Session", "The server's address starts with https://");
 			server->setFocus();
 			return;
@@ -185,7 +192,7 @@ void net_host_dialog(QWidget* parent) {
 	});
 	if (dlg.exec() != QDialog::Accepted) return;
 	npHostConf c;
-	const QStringList servers = net_servers(net_url(server->text()));
+	const QStringList servers = net_servers(net_url(server->currentText()));
 	c.server = servers[0].toStdString();
 	if (servers.size() > 1) c.fallback = servers[1].toStdString();
 	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
@@ -211,7 +218,7 @@ class xNetJoinWin : public QDialog {
 		void refresh();
 		void look(const npStatus& st);
 	private:
-		QLineEdit* server;
+		QComboBox* server;
 		QTreeWidget* list;
 		QLineEdit* name;
 		QLineEdit* pass;
@@ -238,7 +245,7 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	setAttribute(Qt::WA_DeleteOnClose);
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	QHBoxLayout* top = new QHBoxLayout;
-	server = net_server_edit();
+	server = net_server_box();
 	QPushButton* again = new QPushButton(QIcon(":/images/refresh.png"), "Refresh");
 	top->addWidget(new QLabel("Server"));
 	top->addWidget(server, 1);
@@ -293,13 +300,15 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	connect(bbox, &QDialogButtonBox::rejected, this, &xNetJoinWin::reject);
 	connect(joinBtn, &QPushButton::clicked, this, &xNetJoinWin::join);
 	connect(again, &QPushButton::clicked, this, &xNetJoinWin::refresh);
-	connect(server, &QLineEdit::returnPressed, this, &xNetJoinWin::refresh);
+	connect(server->lineEdit(), &QLineEdit::returnPressed, this, &xNetJoinWin::refresh);
+	// a server picked from the list: its sessions at once
+	connect(server, QOverload<int>::of(&QComboBox::activated), this, [this](int) {refresh();});
 	connect(list, &QTreeWidget::itemSelectionChanged, this, &xNetJoinWin::pick);
 	connect(list, &QTreeWidget::itemDoubleClicked, this, &xNetJoinWin::join);
 }
 
 void xNetJoinWin::refresh() {
-	const QString url = net_url(server->text());
+	const QString url = net_url(server->currentText());
 	if (url.isEmpty()) {
 		state->setText("The server's address starts with https://");
 		return;
@@ -364,7 +373,7 @@ void xNetJoinWin::pick() {
 
 void xNetJoinWin::join() {
 	QTreeWidgetItem* it = list->currentItem();
-	const QString url = net_url(server->text());
+	const QString url = net_url(server->currentText());
 	if (!it || asking || url.isEmpty()) return;
 	// joining ends the session this copy is in: not without asking
 	const npStatus now = np_status();
