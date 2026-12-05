@@ -149,7 +149,11 @@ joining; the host clicks it to pick another. **Role** is what each one does:
 - **Observer** - only watches.
 
 A navigator's or an observer's machine runs only the frames whose presses are all in, so
-its picture never jumps back, and it comes a little later.
+its picture never jumps back; it keeps three frames in hand, so it goes as smoothly as the
+host's, 60 ms later.
+
+**Ping** is the way there and back to each one: the host sees every guest's, a guest the
+host's. When some of the last 20 pings went missing, it also says what share was lost.
 
 A guest joins in the role it chose in the **Join** window. The host
 changes anyone's role with one click; **Netplay: Everyone Observes**, a hotkey with no key
