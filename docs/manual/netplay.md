@@ -5,7 +5,7 @@
 
 **Tools > Netplay** lets players on different computers play on one machine together over
 the internet. One player hosts a session. The others find it in a list on a netplay server
-and ask to join, and the host lets each of them in. Up to four play, the host among them.
+and ask to join, and the host lets each of them in. Up to four play; one of the slots is the host's.
 Others can join as navigators, who point and draw over the picture, or as observers.
 Netplay is only in the development builds (nightly), not in releases.
 
@@ -162,10 +162,15 @@ host's, 60 ms later.
 host's. **Loss** is the share of the last 20 pings that went missing.
 
 A guest joins in the role it chose in the **Join** window. The host
-changes anyone's role with one click; **Netplay: Everyone Observes**, a hotkey with no key
-of its own at first (see [Hotkeys](hotkeys.md)), makes every guest an observer at once. A
-player becoming an observer, or the other way round, gets the machine again, as at the
-join.
+changes anyone's role with one click, its own too; **Netplay: Everyone Observes**, a hotkey
+with no key of its own at first (see [Hotkeys](hotkeys.md)), makes every guest an observer
+at once, and the host a player. A player becoming an observer, or the other way round, gets
+the machine again, as at the join.
+
+A host that navigates or observes still runs the session: its machine leads, and a tape or
+disk it opens starts as ever, but its keys, gamepad and mouse no longer reach the game. Its
+slot stays its own, so three guests can play beside it. Streaming a game played by others,
+say: **Relay only** on, and the host a navigator.
 
 For a player, **Keys** and **Mouse** are on or off. The host changes these, and a change
 reaches everyone at once; a guest only sees them. At the start, every player reaches the
@@ -247,7 +252,7 @@ When neither works, the window or the status bar says why:
 - **The host refused**, **The host did not answer** - the host clicked **Refuse**, or did
   not answer in two minutes.
 - **The session is full** - it has as many people in it as it takes.
-- **Four play already; join as an observer** - all four slots are taken.
+- **No slot is free; join as an observer** - all four slots are taken, the host's among them.
 - **The host runs build ...** - the guest's version of Xpeccy+ is another one.
 - **The host runs ... with other settings** - the host's machine is one of its own, which
   you do not have. Set it up as the host has it, then join again.
