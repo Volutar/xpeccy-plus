@@ -208,7 +208,8 @@ class xOptSheet {
 		QWidget* body;
 		xOptSheet();
 		QGroupBox* group(const QString&, int side = -1, const QString& icon = QString());
-		QLabel* field(const QString&, QWidget*, const QString& = QString());	// the name's label
+		// the name's label; icon: a 16 px picture where a check box would stand
+		QLabel* field(const QString&, QWidget*, const QString& = QString(), const QString& icon = QString());
 		QLabel* row(const QString&, QWidget*);
 		void wide(QWidget*);
 		void line();

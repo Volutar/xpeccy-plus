@@ -135,6 +135,8 @@ QString net_lobby_url(const QString& text) {
 
 bool net_observe = false;
 
+#define NET_FIELD_W	260		// the Host window's fields: a lobby's address fits
+
 // this player's name in a session
 static std::string net_name() {
 	const QString n = QString::fromStdString(conf.netplay.name).trimmed();
@@ -203,15 +205,19 @@ void net_host_dialog(QWidget* parent) {
 	pass->setObjectName("npPassword");
 	server->setObjectName("npServer");
 	relay->setObjectName("npRelay");
-	sheet.field("Your name", name);
 	// what each is: a tooltip on the name and the field both
 	auto tip = [](QLabel* lab, QWidget* w, const QString& t) {
 		lab->setToolTip(t);
 		w->setToolTip(t);
 	};
-	tip(sheet.field("Session name", session), session, "Its name in the list");
+	sheet.field("Your name", name, QString(), ":/images/profile.png");
+	tip(sheet.field("Session name", session, QString(), ":/images/label.png"), session, "Its name in the list");
 	tip(sheet.field("Password", pass), pass, "Optional: guests type it to join");
 	sheet.field("Server", server);
+	// one width for the four, as long as a lobby's address needs (after field(), which sets
+	// a list's least width)
+	for (QWidget* w : {(QWidget*)name, (QWidget*)session, (QWidget*)pass, (QWidget*)server})
+		w->setFixedWidth(NET_FIELD_W);
 	sheet.line();
 	sheet.check(relay, "Relay only", "Guests never see your address");
 	sheet.check(guestPause, "Guests may pause", "A guest's Pause holds everyone");

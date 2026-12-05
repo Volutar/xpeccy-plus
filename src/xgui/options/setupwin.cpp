@@ -4507,46 +4507,69 @@ void SetupWin::applySaves() {
 	conf.saves.dir = QDir::fromNativeSeparators(leSaveDir->text().trimmed());
 }
 
-// The Network page, after Saves: what every netplay session takes, then what hosting one
-// starts with - the Host window shows and changes the same settings. Compact: the page
-// does not grow
+// The Network page, after Saves, laid out as Saves: an icon or a control, its name, its value
+// or what it does. Netplay: what every session takes; Hosting: what the Host window starts
+// with (it changes the same settings); Servers: the lobbies Host and Join list
 void SetupWin::buildNetwork() {
 	QWidget* page = new QWidget;
 	QVBoxLayout* lay = new QVBoxLayout(page);
-	xIconGroup* box = new xIconGroup(":/images/netplay.png", tr("Netplay"));
-	QGridLayout* grid = new QGridLayout(box);
-	grid->setHorizontalSpacing(12);
-	grid->setVerticalSpacing(8);
-	grid->setColumnStretch(1, 1);
-	lay->addWidget(box);
-	xIconGroup* hostBox = new xIconGroup;
-	hostBox->setTitle(tr("Hosting"));
-	QGridLayout* hostGrid = new QGridLayout(hostBox);
-	hostGrid->setHorizontalSpacing(12);
-	hostGrid->setVerticalSpacing(8);
-	hostGrid->setColumnStretch(1, 1);
-	std::vector<QLabel*> names;		// both groups' names, one width
-	auto field = [&names](QGridLayout* g, const QString& name, QWidget* w, const QString& tip) {
-		const int row = g->rowCount();
+	std::vector<QLabel*> names;		// every group's names, one width...
+	std::vector<QGridLayout*> grids;	// ...after one first column
+	auto icon = [](const char* path) {
+		QLabel* pic = new QLabel;
+		pic->setPixmap(QIcon(path).pixmap(16, 16));
+		return pic;
+	};
+	// a line of text: its icon, its name, the field at one width; the tip on all three
+	auto field = [&names, icon](QGridLayout* grid, const char* pic, const QString& name, QLineEdit* ed, const QString& tip) {
+		const int row = grid->rowCount();
 		QLabel* lab = new QLabel(name);
-		lab->setBuddy(w);
+		lab->setBuddy(ed);
 		lab->setToolTip(tip);
-		w->setToolTip(tip);
-		g->addWidget(lab, row, 0);
-		g->addWidget(w, row, 1);
+		ed->setToolTip(tip);
+		ed->setFixedWidth(260);
+		if (pic) grid->addWidget(icon(pic), row, 0);
+		grid->addWidget(lab, row, 1);
+		grid->addWidget(ed, row, 2, Qt::AlignLeft);
 		names.push_back(lab);
-		return lab;
 	};
 
+	QGridLayout* grid = savesGroup(lay, ":/images/netplay.png", tr("Netplay"));
+	grids.push_back(grid);
 	leNetName = new QLineEdit;
 	leNetName->setMaxLength(24);
 	leNetName->setPlaceholderText("Player");
 	leNetName->setObjectName("optNetName");
-	field(grid, tr("Your name"), leNetName, tr("What the other players see"));
+	field(grid, ":/images/profile.png", tr("Your name"), leNetName, tr("What the other players see"));
+	cbNetDelay = new QComboBox;
+	cbNetDelay->setObjectName("optNetDelay");
+	for (int ms : {0, 20, 50, 100, 150, 200}) cbNetDelay->addItem(ms ? QString("+%0 ms").arg(ms) : tr("Off"), ms);
+	savesRow(grid, cbNetDelay, tr("Test delay"), tr("For tests: your packets held back; Off at each start"),
+		tr("Your packets held back by this much,\nas over a slow link"));
+	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 
+	grid = savesGroup(lay, "", tr("Hosting"));
+	grids.push_back(grid);
+	leNetSession = new QLineEdit;
+	leNetSession->setMaxLength(40);
+	leNetSession->setPlaceholderText(tr("The machine's name"));
+	leNetSession->setObjectName("optNetSession");
+	field(grid, ":/images/label.png", tr("Session name"), leNetSession, tr("Your session's name in the list"));
+	cbNetRelay = new QCheckBox;
+	cbNetRelay->setObjectName("optNetRelay");
+	savesRow(grid, cbNetRelay, tr("Relay only"), tr("Guests never see your address"), tr("Everything goes through the server's relay"));
+	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+	cbNetGuestPause = new QCheckBox;
+	cbNetGuestPause->setObjectName("optNetGuestPause");
+	savesRow(grid, cbNetGuestPause, tr("Guests may pause"), tr("A guest's Pause holds everyone"), tr("Off: only you pause the game"));
+	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+
+	grid = savesGroup(lay, "", tr("Servers"));
+	grids.push_back(grid);
 	lwNetLobby = new QListWidget;
 	lwNetLobby->setObjectName("optNetLobby");
 	lwNetLobby->setFixedHeight(lwNetLobby->fontMetrics().lineSpacing() * 4 + 2 * lwNetLobby->frameWidth() + 4);
+	lwNetLobby->setToolTip(tr("Host and Join list these; the first ones are built in"));
 	QToolButton* lobbyAdd = new QToolButton;
 	QToolButton* lobbyDel = new QToolButton;
 	lobbyAdd->setIcon(QIcon(":/images/add.png"));
@@ -4560,20 +4583,12 @@ void SetupWin::buildNetwork() {
 	QHBoxLayout* lobbies = new QHBoxLayout;
 	lobbies->addWidget(lwNetLobby, 1);
 	lobbies->addLayout(side);
-	int row = grid->rowCount();
-	QLabel* lab = new QLabel(tr("Servers"));
-	lab->setBuddy(lwNetLobby);
-	lab->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-	lab->setToolTip(tr("Host and Join list these; the first ones are built in"));
-	lwNetLobby->setToolTip(lab->toolTip());
-	grid->addWidget(lab, row, 0);
-	grid->addLayout(lobbies, row, 1);
-	names.push_back(lab);
+	grid->addLayout(lobbies, 0, 1, 1, 2);		// from the names' edge
 	// how to run one: the manual's part, which points on to the server's README
-	QLabel* own = new QLabel(QString("<a href=\"#\">%0</a>").arg(tr("How to run a server of your own")));
+	QLabel* own = new QLabel(QString("<a href=\"#\">%0</a>").arg(tr("Run your own server")));
 	own->setObjectName("optNetOwnServer");
 	connect(own, &QLabel::linkActivated, this, []() {QDesktopServices::openUrl(manual_url("netplay.html", "a-server-of-your-own"));});
-	grid->addWidget(own, row + 1, 1);
+	grid->addWidget(own, 1, 1, 1, 2);
 	connect(lobbyAdd, &QToolButton::clicked, this, [this]() {
 		QListWidgetItem* it = new QListWidgetItem("https://", lwNetLobby);
 		it->setFlags(it->flags() | Qt::ItemIsEditable);
@@ -4585,38 +4600,14 @@ void SetupWin::buildNetwork() {
 		if (it && (it->flags() & Qt::ItemIsEditable)) delete it;
 	});
 
-	cbNetDelay = new QComboBox;
-	cbNetDelay->setObjectName("optNetDelay");
-	for (int ms : {0, 20, 50, 100, 150, 200}) cbNetDelay->addItem(ms ? QString("+%0 ms").arg(ms) : tr("Off"), ms);
-	lab = new QLabel(tr("Test delay"));
-	lab->setBuddy(cbNetDelay);
-	row = grid->rowCount();
-	QHBoxLayout* delay = new QHBoxLayout;
-	delay->addWidget(cbNetDelay);
-	delay->addWidget(savesHint(tr("For tests: your packets held back; Off at each start")), 1);
-	grid->addWidget(lab, row, 0);
-	grid->addLayout(delay, row, 1);
-	names.push_back(lab);
-
-	// hosting: what the Host window starts with
-	leNetSession = new QLineEdit;
-	leNetSession->setMaxLength(40);
-	leNetSession->setPlaceholderText(tr("The machine's name"));
-	leNetSession->setObjectName("optNetSession");
-	field(hostGrid, tr("Session name"), leNetSession, tr("Your session's name in the list"));
-	cbNetRelay = new QCheckBox(tr("Relay only"));
-	cbNetRelay->setObjectName("optNetRelay");
-	cbNetRelay->setToolTip(tr("Guests never see your address"));
-	hostGrid->addWidget(cbNetRelay, hostGrid->rowCount(), 1);
-	cbNetGuestPause = new QCheckBox(tr("Guests may pause"));
-	cbNetGuestPause->setObjectName("optNetGuestPause");
-	cbNetGuestPause->setToolTip(tr("A guest's Pause holds everyone"));
-	hostGrid->addWidget(cbNetGuestPause, hostGrid->rowCount(), 1);
-	lay->addWidget(hostBox);
 	int nameW = 0;
-	for (QLabel* l : names) nameW = qMax(nameW, l->sizeHint().width());
-	grid->setColumnMinimumWidth(0, nameW);
-	hostGrid->setColumnMinimumWidth(0, nameW);
+	for (QLabel* l : names) if (l) nameW = qMax(nameW, l->sizeHint().width());
+	for (QLabel* l : names) if (l) l->setMinimumWidth(nameW);
+	int ctlW = 0;
+	for (QGridLayout* g : grids)
+		for (int r = 0; r < g->rowCount(); r++)
+			if (QLayoutItem* it = g->itemAtPosition(r, 0)) ctlW = qMax(ctlW, it->sizeHint().width());
+	for (QGridLayout* g : grids) g->setColumnMinimumWidth(0, ctlW);
 
 	lay->addStretch(1);
 	int at = ui.pages->indexOf(ui.tabEmulation) + 2;		// after Saves
