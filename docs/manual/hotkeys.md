@@ -103,7 +103,8 @@ down, alone or with Ctrl, Alt or Shift held. It also takes a left or right click
 these keys held. A plain left or right click is not offered: the left one belongs to the
 machine (it grabs the mouse and takes the pause off), and the right one opens the menu. On a
 Mac, Ctrl with the left button is the system's right click, so you cannot set Ctrl+Left
-Click. The mouse gestures of the two sets are in the tables below.
+Click. For a navigator in a [Netplay](netplay.md#pointing-and-drawing) session, the left
+button's gestures are off: it draws. The mouse gestures of the two sets are in the tables below.
 
 **Dot Address** (Alt+Left Click) shows the address of the dot under the pointer, and the
 address of its attribute, at the bottom of the picture. It keeps showing them while you

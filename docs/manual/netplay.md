@@ -164,7 +164,8 @@ its name beside it; at rest for a few seconds, it goes out. Your own is the usua
 To show something, draw on the picture with the left button held down, or click a place:
 a ring spreads out from it and fades. The others see the line as it is drawn. A drawing
 stays while you go on drawing, and fades out a little after your last line, all of it at
-once, so there is time to write a word or draw a way through a maze.
+once, so there is time to write a word or draw a way through a maze. Over the picture, a
+navigator's left button is only the pen: a double click there does not switch to full screen.
 
 Screenshots and videos have no pointers and marks in them, unless **Marks in shots** is
 on, on the [Network page](options-network.md).
