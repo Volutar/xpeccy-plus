@@ -59,7 +59,7 @@ picture as it is shown, including a bent screen and its round corners.
 
 ## Bezel
 
-```{index} Bezel, cabinet, Frame, Sony PVM, Commodore 1084S
+```{index} Bezel, cabinet, Frame, Sony PVM, Commodore 1084
 ```
 
 **Bezel** draws a monitor's cabinet around the picture: **None**; **Frame** - a slope
@@ -67,12 +67,12 @@ around the screen and a narrow dark frame; **Themed Frame** - the same in the wi
 color, in the style chosen on the **Appearance** page; **Dark Monitor** or **Beige
 Monitor** - a whole cabinet with a dark insert around the screen; **Sony PVM** - the studio
 monitor, with its deep tunnel around the screen; **Commodore
-1084S** - the beige monitor of home computers; **Philips TV** - a black TV of the 2000s. It
+1084** - the beige monitor of home computers; **Philips TV** - a black TV of the 2000s. It
 is the same choice as **View > Display > Bezel**. The slope shows the picture's reflection,
 and with a curved look its opening bends as the screen does.
 
 Each cabinet keeps its own settings. Picked for the first time, it comes with the settings
-and the look (**View > Display**) that suit it: a PVM with the Sony PVM look, the 1084S
+and the look (**View > Display**) that suit it: a PVM with the Sony PVM look, the 1084
 with its own. Whatever you change while it is on - a slider, the look - stays with it, and
 comes back when you pick it again. **Defaults** puts its sliders back to its own values.
 
