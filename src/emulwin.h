@@ -713,7 +713,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	public:
 		void netSetGuestPause(int rule);
 	private:
-		bool netHostOnly();
 		// tests (--np-host, --np-join): a session started, guests let in, no questions
 		int netTest = 0;		// NP_ROLE_*
 		QString netTestServer;
@@ -721,6 +720,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netTestStart(int role, const QString& server);
 		void netTestEvents(int ms, unsigned seed);
 		void netTestRoles(int ms, unsigned seed);
+		void netTestHostile(int frame);
 		void netTestOpen(int frame, const QString& path);
 		std::vector<netPlayer> netPlayers();
 	private:

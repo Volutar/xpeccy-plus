@@ -428,7 +428,7 @@ bool MainWin::saveChanged(bool tape) {
 }
 
 void MainWin::pause(bool p, int msk) {
-	if (np_sync_status().state != NPS_OFF) {
+	if (np_sync_on()) {
 		msk = netPauseMask(msk, p);
 		if (!msk) return;
 	}
@@ -1055,7 +1055,7 @@ static struct {
 void MainWin::slowHint() {
 	Computer* comp = conf.zx;
 	if (slowAsked || !comp || conf.vid.frameSkip || !conf.vid.skipHint) return;
-	if (np_sync_status().state != NPS_OFF) {	// a session's waits are the link's, not this computer's
+	if (np_sync_on()) {	// a session's waits are the link's, not this computer's
 		slowTicks = 0;
 		return;
 	}
@@ -1499,7 +1499,7 @@ void MainWin::menuHide() {
 // connection between tape window & tape state
 
 void MainWin::tapStateChanged(int wut, int val) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	switch(wut) {
 		case TW_STATE:
@@ -2703,7 +2703,7 @@ void MainWin::dropAsk(QString path) {
 // A tape or a disk put into the running machine goes in without holding it
 // (mountMedia); the machine is held only while a dialog can come up.
 void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinned, bool side, const QString& note) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	const QString from = side ? mediaIn(id, drv) : QString();
 	bool held = false;
@@ -4453,8 +4453,10 @@ void MainWin::initMachineMenus() {
 	// a menu of its own, filled with dskMenu's items: one QMenu under two different
 	// items in two menus re-pops on every mouse move under one of them
 	drvMenu = media->addMenu(QIcon(":/images/fdd.png"), "Floppy Drives");
-	QAction* fdcFastAct = media->addAction("Fast Disk Access", this, [](bool on) {
+	QAction* fdcFastAct = media->addAction("Fast Disk Access", this, [this](bool on) {
+		if (np_sync_refuse()) return;		// the menu shows it again as it is when it opens
 		setFlagBit(on, &fdcFlag, FDC_FAST);
+		np_event(NPV_MEDIA);
 		saveConfig();
 	});
 	fdcFastAct->setCheckable(true);
@@ -4794,6 +4796,8 @@ void MainWin::optApplied() {
 	mbSeen = conf.win.menubar;
 	optResize();
 	if (mbOff) mbGoneNote(false);
+	// Guests' Pause from the Network page: the guests learn it as from the menu
+	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
 }
 
 // Apply in the options dialog, with the dialog still open. The border size may
@@ -4833,7 +4837,7 @@ void MainWin::optApply() {
 }
 
 void MainWin::doDebug() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	viewEnd();
 	conf.emu.fast = 0;
 	pause(true, PR_DEBUG);
@@ -5278,7 +5282,7 @@ void MainWin::padWinModal() {
 }
 
 void MainWin::cheatWinShow() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	cheatWin->showWindow();
 }
 
@@ -5385,7 +5389,7 @@ void MainWin::watchTapeSet(Computer* comp) {
 	if (set) xlog(XLG_TAPE, XLL_INFO, "one of a set: next comes %s", next.toLocal8Bit().constData());
 	emu_lock();
 	// a session's tape has no set: the next one is a file of this host's, put in as a medium event
-	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active() && (np_sync_status().state == NPS_OFF);
+	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active() && (!np_sync_on());
 	emu_unlock();
 	spareTape(comp, set ? next : QString(), place);
 }
@@ -5427,7 +5431,7 @@ void MainWin::spareTape(Computer* comp, const QString& next, const QString& plac
 // whole and the deck is as it was, else read now. Not a user's open: no Recent, and the
 // game stays the one opened. Should it not open, this tape rewinds as a lone one does.
 void MainWin::tapeNext() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	Tape* tap = comp->tape;
 	const QString now = QString::fromLocal8Bit(tap->path ? tap->path : "");
@@ -5476,7 +5480,7 @@ void MainWin::setMachine(const std::string& id) {
 // Read here and now, one after another: a mount in the background would cancel the
 // one before it, and come in after the session's labels, over them
 void MainWin::openSession(const QString& machine, const QStringList& media) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	if (!machine.isEmpty()) {
 		std::string id = machine.toLocal8Bit().constData();
 		if (!xm_find(id)) {
@@ -5508,6 +5512,7 @@ void MainWin::openSession(const QString& machine, const QStringList& media) {
 }
 
 void MainWin::chooseMachine(const std::string& id) {
+	if (np_sync_refuse()) return;
 	setMachine(id);
 	if (conf.macId == id) conf.macBase = id;
 }
@@ -5556,7 +5561,7 @@ void MainWin::reset(QAction* act) {
 
 // off and on again: what a reset keeps (RAM, a divMMC's MAPRAM) goes too
 void MainWin::hardReset() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	emu_lock();
 	xm_power_cycle();
 	emu_unlock();
@@ -5576,7 +5581,7 @@ void MainWin::resetTo(int res) {
 // A reset from the running machine's window: one landing mid-opcode lets the opcode
 // finish on the new state, and a jump then takes the pc back from the reset.
 void MainWin::resetMachine(int res) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	emu_lock();		// reset re-inits the hardware
 	x_user_reset(conf.zx, res);
 	emu_unlock();
@@ -5584,7 +5589,7 @@ void MainWin::resetMachine(int res) {
 
 // the board's own turbo, one of the steps it declares
 void MainWin::setTurbo(int idx) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	if (comp->turboCount < 2) {
 		setMessage(" model has no Turbo ");

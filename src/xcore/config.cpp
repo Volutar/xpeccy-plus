@@ -17,6 +17,7 @@
 #include "vidrec.h"
 #include "serial.h"
 #include "update.h"
+#include "npsync.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -282,7 +283,18 @@ void saveConfig() {
 	if ((conf.fdlg.w > 0) && (conf.fdlg.h > 0)) fprintf(cfile, "filedialog.size = %dx%d\n", conf.fdlg.w, conf.fdlg.h);
 	if (conf.fdlg.side >= 0) fprintf(cfile, "filedialog.places = %d\n", conf.fdlg.side);
 	fprintf(cfile, "savepaths = %s\n", YESNO(conf.storePaths));
-	fprintf(cfile, "fdcturbo = %s\n", YESNO(fdcFlag & FDC_FAST));
+	// a guest's own, not the host's it has for the session
+	npOwnConf own;
+	if (!np_sync_own(&own)) {
+		own.autostart = conf.tape.autostart;
+		own.rewind = conf.tape.rewind;
+		own.setNext = conf.tape.setNext;
+		own.fast = conf.tape.fast;
+		own.flash = conf.tape.flash;
+		own.edge = conf.tape.edge;
+		own.fdcFast = (fdcFlag & FDC_FAST) ? 1 : 0;
+	}
+	fprintf(cfile, "fdcturbo = %s\n", YESNO(own.fdcFast));
 	fprintf(cfile, "folder.write = %s\n", YESNO(conf.fold.rw));
 	fprintf(cfile, "folder.trash = %s\n", YESNO(conf.fold.trash));
 	fprintf(cfile, "folder.asked = %s\n", YESNO(conf.fold.asked));
@@ -472,12 +484,12 @@ void saveConfig() {
 
 	fprintf(cfile, "\n[TAPE]\n\n");
 	fprintf(cfile, "speed = %i\n", conf.zx->tape->speed);
-	fprintf(cfile, "autoplay = %s\n", YESNO(conf.tape.autostart));
-	fprintf(cfile, "fast = %s\n", YESNO(conf.tape.fast));
-	fprintf(cfile, "flash = %s\n", YESNO(conf.tape.flash));
-	fprintf(cfile, "edge = %s\n", YESNO(conf.tape.edge));
-	fprintf(cfile, "rewind = %s\n", YESNO(conf.tape.rewind));
-	fprintf(cfile, "rewind.set = %s\n", YESNO(conf.tape.setNext));
+	fprintf(cfile, "autoplay = %s\n", YESNO(own.autostart));
+	fprintf(cfile, "fast = %s\n", YESNO(own.fast));
+	fprintf(cfile, "flash = %s\n", YESNO(own.flash));
+	fprintf(cfile, "edge = %s\n", YESNO(own.edge));
+	fprintf(cfile, "rewind = %s\n", YESNO(own.rewind));
+	fprintf(cfile, "rewind.set = %s\n", YESNO(own.setNext));
 	fprintf(cfile, "export.rate = %i\n", conf.tape.exp.rate);
 	fprintf(cfile, "export.bits = %i\n", conf.tape.exp.bits);
 	fprintf(cfile, "export.level = %i\n", conf.tape.exp.level);

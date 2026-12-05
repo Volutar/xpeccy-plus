@@ -1,6 +1,7 @@
 #include "emulwin.h"
 #include "filer.h"
 #include "libxpeccy/filetypes/filetypes.h"
+#include "xcore/npsync.h"
 
 #include <algorithm>
 #include <QApplication>
@@ -82,6 +83,15 @@ void MainWin::socketRead() {
 	bool f;
 	int adr, cnt, val;
 	Computer* comp = conf.zx;
+	// what changes the machine: a guest's is the host's, the host's goes to everyone
+	static const QStringList writes = {"step", "setreg", "load", "asm", "poke", "memwr", "pokew", "memwrw", "memfill", "memcopy"};
+	if (writes.contains(com)) {
+		if (np_sync_guest()) {
+			sock->write("netplay: the machine is the host's\r\n");
+			return;
+		}
+		np_event(NPV_POKE);
+	}
 	// and do something with this
 	if ((com == "debug") || (com == "dbg")) {
 		doDebug();

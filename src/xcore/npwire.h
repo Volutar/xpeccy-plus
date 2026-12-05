@@ -61,6 +61,7 @@ enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN};
 struct npwPut {
 	std::vector<uint8_t> b;
 	void u8(unsigned v) {b.push_back((uint8_t)v);}
+	void u16(unsigned v) {u8(v & 0xff); u8((v >> 8) & 0xff);}
 	void u32(uint32_t v) {for (int i = 0; i < 4; i++) b.push_back((uint8_t)(v >> (8 * i)));}
 	void u64(uint64_t v) {for (int i = 0; i < 8; i++) b.push_back((uint8_t)(v >> (8 * i)));}
 	void var(uint32_t v);
@@ -75,6 +76,7 @@ struct npwGet {
 	npwGet(const uint8_t* data, size_t size) : p(data), n(size) {}
 	bool have(size_t k) {if (bad || (n < k)) {bad = true; return false;} return true;}
 	unsigned u8() {if (!have(1)) return 0; n--; return *p++;}
+	unsigned u16() {unsigned lo = u8(); return lo | (u8() << 8);}
 	uint32_t u32();
 	uint64_t u64();
 	uint32_t var();

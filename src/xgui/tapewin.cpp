@@ -117,45 +117,37 @@ void TapeWin::updList(Tape* tape) {
 		ui.tapeList->selectRow(row);
 }
 
-// slots: a guest's tape is the host's; the host's change goes to everyone
-
-static bool tape_guest() {
-	return np_sync_refuse();
-}
-
-static void tape_changed() {
-	np_event(NPV_MEDIA);
-}
+// slots: a guest's tape is the host's (np_sync_refuse); the host's change goes to everyone
 
 void TapeWin::doPlay() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	Tape* tap = conf.zx->tape;
 	tapUserPlay(tap);
-	tape_changed();
+	np_event(NPV_MEDIA);
 	upd(tap);
 }
 
 void TapeWin::doStop() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	Tape* tap = conf.zx->tape;
 	tapUserStop(tap);
-	tape_changed();
+	np_event(NPV_MEDIA);
 	upd(tap);
 }
 
 void TapeWin::doRec() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	Tape* tap = conf.zx->tape;
 	tapRec(tap);
-	tape_changed();
+	np_event(NPV_MEDIA);
 	upd(tap);
 }
 
 void TapeWin::doRewind() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	Tape* tap = conf.zx->tape;
 	tapRewind(tap, 0);
-	tape_changed();
+	np_event(NPV_MEDIA);
 	upd(tap);
 }
 
@@ -231,35 +223,43 @@ void TapeWin::doExport() {
 // take effect where they are set - this window has no Apply
 
 void TapeWin::setOptions() {
+	if (np_sync_refuse()) {
+		ui.cbAuto->setChecked(conf.tape.autostart);
+		ui.cbFast->setChecked(conf.tape.fast);
+		ui.cbRewind->setChecked(conf.tape.rewind);
+		ui.tbAutoRev->setChecked(conf.tape.setNext);
+		return;
+	}
 	conf.tape.autostart = ui.cbAuto->isChecked() ? 1 : 0;
 	conf.tape.fast = ui.cbFast->isChecked() ? 1 : 0;
 	conf.tape.rewind = ui.cbRewind->isChecked() ? 1 : 0;
 	conf.tape.setNext = ui.tbAutoRev->isChecked() ? 1 : 0;
 	tape_apply_options(conf.zx->tape);
+	np_event(NPV_MEDIA);
 }
 
 void TapeWin::doBlkUp() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	ui.tapeList->blkMove(conf.zx->tape, -1);
-	tape_changed();
+	np_event(NPV_MEDIA);
 }
 
 void TapeWin::doBlkDn() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	ui.tapeList->blkMove(conf.zx->tape, 1);
-	tape_changed();
+	np_event(NPV_MEDIA);
 }
 
 void TapeWin::doBlkDel() {
-	if (tape_guest()) return;
+	if (np_sync_refuse()) return;
 	ui.tapeList->blkDel(conf.zx->tape);
-	tape_changed();
+	np_event(NPV_MEDIA);
 }
 
 void TapeWin::doToDisk(QAction* act) {
 	Computer* comp = conf.zx;
 	int row = ui.tapeList->current();
-	if ((row < 0) || !act || tape_guest()) return;
+	if ((row < 0) || !act || np_sync_refuse()) return;
 	int drv = act->data().toInt() & 3;
 	if (!tape_disk_ready(comp, drv)) return;
 	QString msg;
@@ -276,25 +276,25 @@ void TapeWin::doToDisk(QAction* act) {
 void TapeWin::doDClick(QModelIndex idx) {
 	int row = idx.row();
 	int col = idx.column();
-	if ((col == TCC_BRK) || tape_guest()) return;
+	if ((col == TCC_BRK) || np_sync_refuse()) return;
 	tapRewind(conf.zx->tape, row);
-	tape_changed();
+	np_event(NPV_MEDIA);
 	updList(conf.zx->tape);
 }
 
 void TapeWin::doClick(QModelIndex idx) {
 	int row = idx.row();
 	int col = idx.column();
-	if ((col != TCC_BRK) || tape_guest()) return;
+	if ((col != TCC_BRK) || np_sync_refuse()) return;
 	conf.zx->tape->blkData[row].breakPoint ^= 1;
-	tape_changed();
+	np_event(NPV_MEDIA);
 	updList(conf.zx->tape);
 }
 
 void TapeWin::setSpeed(int s) {
 	if (s < 95) return;
-	if ((s > 105) || tape_guest()) return;
+	if ((s > 105) || np_sync_refuse()) return;
 	tape_set_speed(conf.zx->tape, s);
-	tape_changed();
+	np_event(NPV_MEDIA);
 	ui.labSpeedVal->setText(QString("%0%").arg(s));
 }

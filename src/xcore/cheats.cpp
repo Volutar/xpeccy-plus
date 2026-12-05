@@ -112,7 +112,7 @@ static void ch_touched() {
 
 // a trainer's bytes back; none while an RZX plays, whose frames own the memory
 static bool ch_undo(Computer* comp, xTrainer* tr, int val) {
-	if (!comp || comp->rzx.play) return false;
+	if (!comp || comp->rzx.play || np_sync_guest()) return false;
 	pok_undo(comp, tr, val);
 	return true;
 }
@@ -313,6 +313,7 @@ int cheats_set(Computer* comp, int idx, bool on, bool force, QString* miss) {
 	if (!tr || (tr->why && on) || (st->on == on)) return POK_FITS;
 	if (on && tr->ask && (st->val < 0)) return POK_FITS;	// the window asks for the value first
 	if (comp->rzx.play) return CHT_RZX;
+	if (np_sync_guest()) return CHT_GUEST;
 	if (on) {
 		int res = ch_resolve(comp, tr, st, miss);
 		if (res != POK_FITS) return res;
@@ -348,6 +349,7 @@ void cheats_set_value(int idx, int val) {
 int cheats_hand_poke(Computer* comp, int adr, int val) {
 	chLock lock;
 	if (comp->rzx.play) return CHT_RZX;
+	if (np_sync_guest()) return CHT_GUEST;
 	if (!ch_hand_st.on && ch_hand.cnt) {
 		if (pok_apply(comp, &ch_hand, 0) != POK_FITS)
 			pok_trainer_free(&ch_hand);	// no place for them now: start over

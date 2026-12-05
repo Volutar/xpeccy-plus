@@ -12,6 +12,7 @@
 #include <QMessageBox>
 
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "filer.h"
 #include "xcore/arcpath.h"
 #include "xcore/vfat_scan.h"
@@ -177,7 +178,7 @@ bool MainWin::hasSides(int src) {
 
 // the next side into the deck or a drive, or why not
 void MainWin::sideStepIn(int src, int step) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	if (comp->rzx.play) {
 		setMessage(" not in RZX ");
@@ -234,7 +235,7 @@ void MainWin::sideMenu() {
 }
 
 void MainWin::sidePut(int src, const QString& path, const QString& place) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	sideSrc = src;
 	// its place in the set (media_next_side), "side B"
 	if (src == MEDIA_TAPE) {
@@ -428,7 +429,7 @@ void MainWin::addDivCards(QMenu* menu) {
 // it on and come back with their disks (comp_board_storage). The restart is
 // asked about first, unless the caller has asked already.
 void MainWin::divToggle(bool ask) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	if (!hw_takes_divmmc(comp->hw)) {
 		setMessage(" no divMMC on this machine ");
@@ -564,7 +565,7 @@ void MainWin::folderAsk() {
 // Asked for when the Next has nothing to start from, or from the SD Card menu; a card
 // chosen goes in at once, with the power off and on.
 void MainWin::nextCard(bool asked) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	static bool open = false;
 	if (open) return;
 	open = true;
@@ -600,7 +601,7 @@ void MainWin::folderNews() {
 
 // what a floppy drive's menu and the Disk manager's buttons do
 void MainWin::diskOp(int op, int drv) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	switch (op) {
 		case DW_OPEN:
 			// a disk put into a named drive, as the Tape Player's open: nothing starts
@@ -616,7 +617,7 @@ void MainWin::diskOp(int op, int drv) {
 
 // the question about a changed tape can still keep it in
 void MainWin::tapeEject() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	pause(true, PR_FILE);
 	int safe = saveChangedTape(conf.zx);
 	pause(false, PR_FILE);
@@ -628,7 +629,7 @@ void MainWin::tapeEject() {
 
 // a change under the running machine
 void MainWin::driveOp(std::function<void()> fn) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	pause(true, PR_FILE);
 	emu_lock();
 	fn();
@@ -638,7 +639,6 @@ void MainWin::driveOp(std::function<void()> fn) {
 }
 
 void MainWin::cardEject(int card) {
-	if (netHostOnly()) return;
 	driveOp([card]() {
 		if ((card < 0) && xm_next_launch_in()) {
 			xm_next_launch_end();		// a program's card out: the user's back in
@@ -723,7 +723,7 @@ void MainWin::folderRefreshAll() {
 }
 
 void MainWin::diskNew(int drv) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	pause(true, PR_FILE);
 	if (saveChangedDisk(comp, drv) == ERR_OK) {
@@ -755,7 +755,7 @@ void MainWin::diskSave(int drv, bool ask) {
 
 // the question about a changed disk can still keep it in the drive
 void MainWin::diskEject(int drv) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	pause(true, PR_FILE);
 	if (saveChangedDisk(comp, drv) == ERR_OK) {
@@ -768,7 +768,7 @@ void MainWin::diskEject(int drv) {
 }
 
 void MainWin::hddOpen(int dev, bool dir) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	pause(true, PR_FILE);
 	QString path = dir
 		? QFileDialog::getExistingDirectory(this, "Folder to use as the disk", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
@@ -778,7 +778,7 @@ void MainWin::hddOpen(int dev, bool dir) {
 }
 
 void MainWin::sdcOpen(int card, bool dir) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	pause(true, PR_FILE);
 	QString path = dir
 		? QFileDialog::getExistingDirectory(this, "Folder to use as the card", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
@@ -829,7 +829,7 @@ static QString esx_ask_release(QWidget* parent) {
 // EEPROM holds (both must be the same one), for the user to fill. Put in at
 // once, with the power off and on, so esxDOS finds it.
 void MainWin::sdcNewEsx(int card) {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	pause(true, PR_FILE);
 	QString rel = QString::fromStdString(div_esx_release_of(conf.zx->div->data));
 	if (rel.isEmpty()) rel = esx_ask_release(this);

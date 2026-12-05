@@ -528,8 +528,8 @@ void xNetJoinWin::got(unsigned refresh, const QString& from, bool ok, const std:
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
 		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app), QUrl(on).host()}));
-		it->setToolTip(COL_HOST, it->text(COL_HOST));		// cut short in a narrow column
-		it->setToolTip(COL_MACHINE, it->text(COL_MACHINE));
+		it->setToolTip(COL_HOST, net_tip({it->text(COL_HOST)}));		// cut short in a narrow column
+		it->setToolTip(COL_MACHINE, net_tip({it->text(COL_MACHINE)}));
 	}
 	// with no session to show: still asking, the first failure's why if none answered, or none
 	if (any) state->clear();

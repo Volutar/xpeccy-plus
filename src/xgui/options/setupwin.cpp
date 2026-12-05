@@ -2314,6 +2314,8 @@ void SetupWin::applyMachine() {
 // onto whichever machine is in now.
 void SetupWin::applyGlobal() {
 	Computer* comp = conf.zx;
+	// a guest's machine and the session's settings on it are the host's: left as they are
+	const bool guest = np_sync_guest();
 	for (int i = 0; i < 2; i++) {
 		QString txt = uartBox[i]->currentText().trimmed();
 		int k = uartBox[i]->findText(txt);
@@ -2417,7 +2419,7 @@ void SetupWin::applyGlobal() {
 	}
 
 	xm_snd_apply();		// Global under the machine's own picks
-	comp->gs->reset = gsrbox->isChecked() ? 1 : 0;
+	if (!guest) comp->gs->reset = gsrbox->isChecked() ? 1 : 0;
 // input
 	comp->mouse->swapButtons = cbSwapButtons->isChecked() ? 1 : 0;
 	comp->mouse->sensitivity = sldSensitivity->value() * 0.001f;
@@ -2430,41 +2432,32 @@ void SetupWin::applyGlobal() {
 	conf.gpctrl->gameOn = cbPadFiles->isChecked();
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now
 // flp
-	setFlagBit(bdtbox->isChecked(),&fdcFlag,FDC_FAST);
 	conf.boot = cbAddBoot->isChecked() ? 1 : 0;
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
 	conf.autorun = getRFIData(ui.cbAutorun);
 	ftbox->apply();
-	flp_set_interleave(getRFIData(cbFlpInterleave));
-
-	Floppy* flp = comp->dif->flp[0];
-	flp->trk80 = a80box->isChecked() ? 1 : 0;
-	flp->doubleSide = adsbox->isChecked() ? 1 : 0;
-
-	flp = comp->dif->flp[1];
-	flp->trk80 = b80box->isChecked() ? 1 : 0;
-	flp->doubleSide = bdsbox->isChecked() ? 1 : 0;
-
-	flp = comp->dif->flp[2];
-	flp->trk80 = c80box->isChecked() ? 1 : 0;
-	flp->doubleSide = cdsbox->isChecked() ? 1 : 0;
-
-	flp = comp->dif->flp[3];
-	flp->trk80 = d80box->isChecked() ? 1 : 0;
-	flp->doubleSide = ddsbox->isChecked() ? 1 : 0;
-
+	if (!guest) {
+		setFlagBit(bdtbox->isChecked(),&fdcFlag,FDC_FAST);
+		flp_set_interleave(getRFIData(cbFlpInterleave));
+		QCheckBox* trk80[4] = {a80box, b80box, c80box, d80box};
+		QCheckBox* ds[4] = {adsbox, bdsbox, cdsbox, ddsbox};
+		for (int i = 0; i < 4; i++) {
+			comp->dif->flp[i]->trk80 = trk80[i]->isChecked() ? 1 : 0;
+			comp->dif->flp[i]->doubleSide = ds[i]->isChecked() ? 1 : 0;
+		}
 // hdd
-	comp->ide->master->type = getRFIData(hm_type);
-	comp->ide->slave->type = getRFIData(hs_type);
+		comp->ide->master->type = getRFIData(hm_type);
+		comp->ide->slave->type = getRFIData(hs_type);
 // tape
-	conf.tape.autostart = cbTapeAuto->isChecked() ? 1 : 0;
-	conf.tape.fast = cbTapeFast->isChecked() ? 1 : 0;
-	conf.tape.flash = cbTapeFlash->isChecked() ? 1 : 0;
-	conf.tape.edge = cbTapeEdge->isChecked() ? 1 : 0;
-	conf.tape.rewind = cbTapeRewind->isChecked() ? 1 : 0;
-	conf.tape.setNext = cbTapeSet->isChecked() ? 1 : 0;
-	tape_set_speed(comp->tape, sldTapeSpeed->value());
-	tape_apply_options(comp->tape);
+		conf.tape.autostart = cbTapeAuto->isChecked() ? 1 : 0;
+		conf.tape.fast = cbTapeFast->isChecked() ? 1 : 0;
+		conf.tape.flash = cbTapeFlash->isChecked() ? 1 : 0;
+		conf.tape.edge = cbTapeEdge->isChecked() ? 1 : 0;
+		conf.tape.rewind = cbTapeRewind->isChecked() ? 1 : 0;
+		conf.tape.setNext = cbTapeSet->isChecked() ? 1 : 0;
+		tape_set_speed(comp->tape, sldTapeSpeed->value());
+		tape_apply_options(comp->tape);
+	}
 // tools
 	conf.port = ui.sbPort->value() & 0xffff;
 	conf.dezog.on = ui.cbDezog->isChecked() ? 1 : 0;

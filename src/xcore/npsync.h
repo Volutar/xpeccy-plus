@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "../libxpeccy/npinput.h"
@@ -22,7 +23,6 @@ void np_local_start(Computer*);
 // keep it off): slow motion and fast forward, rewind, the bench's loop skipping, which
 // goes by what this side has seen and a frame run again has not
 void np_guards_on();
-void np_stop(Computer*);	// no caller yet: netplay-sync ends a session with it
 
 // What this side's devices did, for the local slot's record. Any thread.
 void np_in_key(const keyEntry*, int down, int grab);
@@ -48,7 +48,7 @@ void np_frame_end(Computer*);
 
 // Session events: what changes the machine from outside the records. Each is one at
 // the frame end it comes at: no frame before it may be run again (a rollback would
-// undo it), and netplay-sync sends it to every side. Called from:
+// undo it), and the host sends it to every side. Called from:
 //   NPV_STATE  x_state_replaced(): a reset, the power, a snapshot or file loaded, another machine
 //   NPV_MEDIA  x_media_replaced(): a tape or disk put in or taken out
 //   NPV_SPEED  xspeed_set(), xm_turbo_step(): the CPU's clock
@@ -65,13 +65,13 @@ void np_event(int kind);
 //   a tape's SAVE trap and recording too); a frame on a guess that wants a write is run
 //   again once the input is in;
 // - the SAVE trap starting a recording (no flash): not in a session, the window would
-//   start it at its own time; the user's Rec, Play and Stop are netplay-sync's events;
+//   start it at its own time; the user's Rec, Play and Stop are session events;
 // - run-ahead: left on, it is this side's own and puts the machine back;
 // - flash loading and the tape traps: run in a frame run again as in a live one (they
 //   are the session's settings, the same on every side).
 // - the serial lines: to nothing (serial_frame), the ESP-01 (the Next's, ZiFi's) taken out
 //   and the host's ports closed; their far ends are this host's and are not run again;
-// For netplay-sync, where the join decides it: folder disks (their files are the host's),
+// Where the join decides it: folder disks (their files are the host's),
 // RZX play and recording; the Debugger's steps and anything else that runs the machine
 // outside emuCycle (no np_frame_end there): refused in a session.
 
@@ -94,6 +94,7 @@ struct npSyncStatus {
 	int resyncs = 0;		// host: the machines found apart; guest: the host's machine again
 };
 npSyncStatus np_sync_status();
+bool np_sync_on();			// a session is on on this side (its state, no more)
 // the session's table of who reaches what, NP_SLOTS rules (a copy)
 void np_sync_table(npSlotRule* out);
 // the machine's mouse is this side's to move: no session, or its slot has the mouse
@@ -119,14 +120,46 @@ void np_sync_part(int peer);
 // host: a guest's slot changed (-1 none, an observer): everyone has the machine again, each
 // its slot with it; a player plays its new slot as a join does
 void np_sync_role(int peer, int slot);
-// guest: a STATE's machine is in (np_szx_put, held): the session goes on from its frame end
-bool np_sync_state_in(Computer*, int peer, const std::vector<uint8_t>& msg);
-// a STATE's snapshot, for the window to put in first; false: broken
-bool np_sync_state_szx(const std::vector<uint8_t>& msg, size_t* at, size_t* len);
-// a STATE as it came, opened (inflated) for the calls above; false: broken
+// A STATE as it came, opened (inflated); false: broken. Then read: its parts point into
+// the message, which stays as long as they are used
 bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* msg);
+struct npSyncState {
+	int frame = 0;
+	int you = -1;			// the slot it gives this side, -1 none
+	int nslots = 0;
+	npSlotRule table[NP_SLOTS];
+	const uint8_t* rec[NP_SLOTS] = {};	// each slot's record of the frame
+	uint32_t recLen[NP_SLOTS] = {};
+	const uint8_t* hold = nullptr;
+	uint32_t holdLen = 0;
+	unsigned ldc = 0;
+	const uint8_t* head = nullptr;		// the next frame's first dots
+	uint32_t headLen = 0;
+	xSessionClock clock;
+	int flash = 0, edge = 0, tape = 0;	// the tape's settings (NPT_*)
+	double frqMul = 0, turboStep = 0;
+	int fdcFast = 0;
+	std::string id, sig;		// the machine: its id and xm_signature()
+	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
+	size_t szxLen = 0;
+	size_t size = 0;		// the message's bytes
+};
+bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState*);
+// a guest, before a STATE's machine goes in: the session's settings (the clock, the tape's,
+// the disks')
+bool np_sync_state_pre(Computer*, const npSyncState&);
+// guest: a STATE's machine is in (np_szx_put, held): the session goes on from its frame end
+bool np_sync_state_in(Computer*, int peer, const npSyncState&);
 // the session over on this side (out of the lock)
 void np_sync_end(Computer*);
+// a guest's own settings a session put the host's in place of, for the config file: false
+// with none kept (not a guest)
+struct npOwnConf {
+	int autostart = 0, rewind = 0, setNext = 0;
+	int fast = 0, flash = 0, edge = 0;
+	int fdcFast = 0;
+};
+bool np_sync_own(npOwnConf*);
 // between the emulation's cycles (held): true while the machine must wait for records
 bool np_sync_wait(Computer*);
 // host, each turn of the emulation's loop: a pause, autostart or fast loading holds the
@@ -140,10 +173,6 @@ void np_sync_guest_pause(int on);
 // a guest's change to the machine is the host's: true there, and np_refused says so
 bool np_sync_refuse();
 extern std::function<void()> np_refused;
-// the machine a STATE is of: its id and xm_signature()
-bool np_sync_state_machine(const std::vector<uint8_t>& msg, std::string* id, std::string* sig);
-// a guest, before a STATE's machine goes in: the session's settings (the clock, the tape's)
-bool np_sync_state_pre(Computer*, const std::vector<uint8_t>& msg);
 // tests: every final frame end's checksum and picture into this file, for the next session
 void np_sync_log(const char* path);
 // tests: a frame run again takes this many us more (a slower host), up to that frame end
@@ -151,6 +180,8 @@ void np_sync_log(const char* path);
 void np_sync_test_cost(int us, int frames);
 // tests: a guest changes a byte of its memory at that frame end (the host finds it and resyncs)
 void np_sync_test_spoil(int frame);
+// tests: a guest sends records far past the session for this many frame ends (the host lets it go)
+void np_sync_test_far(int frames);
 // tests (--np-keys, ethread.cpp): the bench's key script pressed at the session's frame ends;
 // it returns the frame end past its last key
 int np_test_keys(const char* spec);

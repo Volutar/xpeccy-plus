@@ -44,7 +44,7 @@ typedef struct {
 } npRec;
 
 void npr_clear(npRec*);
-void npr_free(npRec*);		// no caller yet: netplay-sync frees the records it keeps
+void npr_free(npRec*);
 void npr_append(npRec*, const unsigned char*, int len);
 
 // key flags
@@ -65,6 +65,22 @@ int np_apply(Computer*, npMach*, const npSlotRule* table, const unsigned char* c
 
 // whatever the slots hold let go of, in the machine too (a new session, a join)
 void np_mach_clear(Computer*, npMach*);
+
+// What one slot's records hold down, followed record by record in order: its keys, the
+// Next's rows, the joysticks, the mouse buttons, the NMI. A slot whose player is gone gets
+// npt_release's record, which every side applies: nothing it held stays down.
+#define NPT_KEYS	32
+typedef struct {
+	keyEntry key[NPT_KEYS];
+	int flags[NPT_KEYS];		// NPK_RAW, NPK_GRAB as it went down
+	int keys;
+	unsigned char rows[8];
+	unsigned char joy[2];
+	unsigned char mbtn;
+	unsigned char nmi;
+} npTrack;
+void npt_feed(npTrack*, const unsigned char* rec, int len);
+void npt_release(const npTrack*, npRec* out);
 
 // The input xstate leaves out, held beside it: the keyboard with its clocks, the
 // joysticks, the mouse's counters and buttons, the NMI button, npMach, and where the tape

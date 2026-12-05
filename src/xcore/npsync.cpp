@@ -35,14 +35,12 @@ npBenchCfg np_bench_cfg = {0, 0, 0, 0, 1, 0, NULL, 0};
 // the session: who drives what, and what the slots hold in the machine
 static npSlotRule npTable[NP_SLOTS];
 static npMach npM;
+static npTrack npTr[NP_SLOTS];		// what each slot's records hold down (npe_known)
 static int npLocal = 0;			// the slot this side owns, -1 none (an observer)
 
-// Each slot's input since the last frame end as this side makes it: the local slot's
-// from the window, every slot's from the bench's script. Keys go into the record as
-// they come; the joysticks, the mouse buttons and the moves are states and sums, put in
-// once at the frame end when they changed. What went down and up between two frame
-// ends is down for one frame: the release goes into the next frame's record (a state:
-// down in this one), else the machine would see it at no T at all.
+// Each slot's input since the last frame end. Keys go into the record as they come, pads,
+// buttons and moves once at the frame end; what went down and up within a frame is down for
+// that frame and up in the next, or the machine would never see it.
 typedef struct {
 	keyEntry ent;
 	int flags;			// NPK_RAW, NPK_GRAB as it went down: its release goes so
@@ -78,14 +76,18 @@ static int np_in_hands() {
 	return npHandsOff ? NP_SLOTS : np_in_own();
 }
 
+// nothing held, nothing written (under npInMx)
+static void np_in_clear(npInSlot& n) {
+	npRec rec = n.rec;		// its buffer kept
+	npr_clear(&rec);
+	n = npInSlot{};
+	n.rec = rec;
+}
+
 static void np_in_reset() {
 	std::lock_guard<std::mutex> lk(npInMx);
-	for (int i = 0; i <= NP_SLOTS; i++) {
-		npRec rec = npIn[i].rec;	// its buffer kept
-		npr_clear(&rec);
-		npIn[i] = npInSlot{};
-		npIn[i].rec = rec;
-	}
+	for (int i = 0; i <= NP_SLOTS; i++)
+		np_in_clear(npIn[i]);
 	npInTo = np_in_hands();
 }
 
@@ -136,15 +138,6 @@ void np_local_start(Computer* comp) {
 	emu_unlock();
 	npOn.store(1);
 	xlog(XLG_INPUT, XLL_INFO, "netplay: a session of one, the input latched at the frame end");
-}
-
-void np_stop(Computer* comp) {
-	npOn.store(0);
-	np_in_reset();
-	emu_lock();
-	np_mach_clear(comp, &npM);
-	xhost_session_end();
-	emu_unlock();
 }
 
 // the same key: by its host key, or by what it presses when it stands for none (a
@@ -361,11 +354,9 @@ void np_frame_end(Computer* comp) {
 
 // --- The session engine ---
 //
-// Every side runs the machine on every slot's records. A record not in yet is guessed
-// (the last input held); the machine is kept at each frame end, and a guess found wrong
-// sends it back there to run the frames again. A frame on a guess writes no medium
-// (x_media_spec): it waits for its records. A frame end with every record known is
-// final: its checksum and picture go into the log, which every side must share.
+// Every side runs the machine on every slot's records, guessing one not in yet (the last
+// input held) and running the frames again from a wrong guess. A frame on a guess writes no
+// medium (x_media_spec); a frame end with every record known is final, the same on all sides.
 // Where the records come from is the feed's: the bench's schedule, or the link.
 
 #define NPE_RING	64		// frame ends kept: more than the latest a record comes
@@ -444,6 +435,7 @@ static void npe_known(int s, int f, const unsigned char* data, int len) {
 	fr.rec[s].assign(data, data + len);
 	fr.known[s] = 1;
 	npE.knownTo[s] = f;
+	if (len) npt_feed(&npTr[s], data, len);
 	if ((fr.used[s] == NPE_GUESSED) && (len > 0) && (f < npE.wrong)) npE.wrong = f;
 }
 
@@ -597,7 +589,7 @@ static void npe_log_final() {
 		}
 		if (npE.log) fprintf(npE.log, "%i %016llx %016llx\n", c, k.sum, k.pic);
 		npE.hFrm = x_mix64(npE.hFrm, (const unsigned char*)&k.pic, 8);
-		if (npE.sumEvery && !(c % NPE_SUM_STEP) && !(c % npE.sumEvery)) {
+		if (npE.sumEvery && !(c % NPE_SUM_STEP)) {		// sumEvery is 1 or NPE_SUM_STEP
 			npE.finalSums.push_back({c, k.sum});
 			if (npE.finalSums.size() > 16) npE.finalSums.pop_front();
 		}
@@ -639,6 +631,7 @@ static void npe_start(Computer* comp, int nslots, int local, const char* log, in
 	npE.in.clear();
 	for (int s = 0; s < NP_SLOTS; s++)
 		npE.knownTo[s] = 0;
+	memset(npTr, 0, sizeof(npTr));
 	npE.wrong = INT_MAX;
 	npE.logged = 0;
 	npE.finalSums.clear();
@@ -880,6 +873,11 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_OBS_LAG	3		// a side with no slot stays this many frames behind the records it has...
 #define NPL_OBS_FAR	10		// ...this many behind, it runs frames at once back to the lag...
 #define NPL_OBS_PPM	10000		// ...and between, its clock runs at most this much faster or slower
+#define NPL_FAR_REC	(4 * NPL_GUESS)	// host: a guest's record this far past its frame end is none it made...
+#define NPL_FAR_DROP	50		// ...and a guest sending such in this many datagrams is let go
+#define NPL_FAR_HOST	6000		// guest: the host's records past this are taken when it is nearer
+#define NPL_SUM_DROP	3		// host: a guest's sums apart this many times running: let go
+#define NPL_STATE_MAX	(64u << 20)	// a STATE opened: its bytes at most
 
 typedef struct {
 	int slot = -1;			// the slot it plays, -1 none yet
@@ -895,6 +893,8 @@ typedef struct {
 	int sumSeen = 0;		// host: compared to this frame end
 	long long heard = 0;		// ns: its last datagram
 	int gone = 0;			// found silent: its link is being ended
+	int far = 0;			// host: its datagrams with records far past this side's frame
+	int apart = 0;			// host: its sums apart from this side's, running
 	npwOut out;			// what it has not acknowledged
 } nplPeer;
 
@@ -909,7 +909,8 @@ static struct {
 	std::vector<int> stateFor;	// host: the peers a STATE goes to at the next frame end
 	int stateAll;			// host: ...every peer, the machine changed (np_event)
 	std::atomic<int> stateWant;	// host: np_event from any thread, into stateAll at a frame end
-	int loading;			// a STATE's machine going in: not the host's own event
+	int release[NP_SLOTS];		// host: the slot's player is gone, what it held goes up...
+	int releaseAt[NP_SLOTS];	// ...in its first record no one made from this frame (INT_MAX: the next frame end)
 	long long lastSend;
 	long long seenRollbacks;
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
@@ -927,8 +928,9 @@ static struct {
 	long long replayNsSeen, replayedSeen;
 	int keptFast, keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
 	int keptTape;			// ...NPT_*
-	double keptFrq;			// ...and its overclock
-	int keptTurbo;			// ...the turbo switch's step
+	double keptFrq;			// ...its overclock
+	double keptTurbo;		// ...the turbo switch's step
+	int keptFdc;			// ...and Fast Disk Access
 	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
 	std::atomic<int> holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
 	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
@@ -975,10 +977,6 @@ static bool npl_must_wait() {
 	return npE.frame + 1 - npe_min_known() > allowed;
 }
 
-static long long npl_now() {
-	return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
 void np_sync_install(std::function<void(int, const std::vector<uint8_t>&)> window) {
 	{
 		std::lock_guard<std::mutex> lk(npL.mx);
@@ -1008,6 +1006,10 @@ void np_sync_install(std::function<void(int, const std::vector<uint8_t>&)> windo
 		}
 		if (fn) fn(peer, msg);
 	});
+}
+
+bool np_sync_on() {
+	return npL.state != NPS_OFF;
 }
 
 npSyncStatus np_sync_status() {
@@ -1047,7 +1049,7 @@ static void npl_send_input() {
 		std::vector<uint8_t> d = it.second.out.datagram(head);
 		npl_send(it.first, d, false);
 	}
-	npL.lastSend = npl_now();
+	npL.lastSend = npe_now();
 }
 
 // Host: every record it knows past what it passed on, to each peer that does not play
@@ -1065,15 +1067,38 @@ static void npl_forward() {
 	}
 }
 
+// Slot s's next record, which no one made: empty, or, the host's, past a player gone (from
+// releaseAt), once, what it held let go of
+static void npl_absent(int s) {
+	static const unsigned char none = 0;
+	const int g = npE.knownTo[s] + 1;
+	if (npL.host && npL.release[s] && (g >= npL.releaseAt[s])) {
+		npL.release[s] = 0;
+		static npRec r = {NULL, 0, 0};
+		npr_clear(&r);
+		npt_release(&npTr[s], &r);
+		if (r.len) {
+			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i lets go of what it held at frame %i (%i keys, pads %02x %02x)", s, g, npTr[s].keys, npTr[s].joy[0], npTr[s].joy[1]);			npe_known(s, g, r.data, r.len);
+			return;
+		}
+	}
+	npe_known(s, g, &none, 0);
+}
+
+// a slot's player is gone: what it held goes up at the next frame end
+static void npl_release(int s) {
+	npL.release[s] = 1;
+	npL.releaseAt[s] = INT_MAX;
+}
+
 // A slot's records to frame f, empty where it does not play: the host's for every slot, a
 // guest's for its own (the host passes the others on)
 static void npl_fill_absent(int f) {
-	static const unsigned char none = 0;
 	for (int s = 0; s < npE.nslots; s++) {
 		if (!npL.host && (s != npLocal)) continue;
 		int to = std::min(f, npL.from[s] - 1);
-		for (int g = npE.knownTo[s] + 1; g <= to; g++)
-			npe_known(s, g, &none, 0);
+		while (npE.knownTo[s] < to)
+			npl_absent(s);
 	}
 	npl_forward();
 }
@@ -1093,17 +1118,7 @@ static void npl_take_inbox() {
 		part.swap(npL.part);
 		roles.swap(npL.roles);
 	}
-	for (int id : part) {
-		auto it = npL.peers.find(id);
-		if (it == npL.peers.end()) continue;
-		const int s = it->second.slot;
-		if ((s >= 0) && (npL.from[s] != INT_MAX)) {
-			// empty from the first record not heard, on every side (npl_forward)
-			npL.from[s] = INT_MAX;
-			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i ends after frame %i (peer %i gone)", s, npE.knownTo[s], id);
-		}
-		npL.peers.erase(it);
-	}
+	// let in, then gone: one let in and gone at once leaves nothing behind
 	for (size_t i = 0; i < admit.size(); i++) {
 		nplPeer& p = npL.peers[admit[i]];
 		p.slot = admitSlot[i];
@@ -1111,12 +1126,25 @@ static void npl_take_inbox() {
 		p.out.clear();
 		npL.stateFor.push_back(admit[i]);
 	}
+	for (int id : part) {
+		auto it = npL.peers.find(id);
+		if (it == npL.peers.end()) continue;
+		const int s = it->second.slot;
+		if ((s >= 0) && (npL.from[s] != INT_MAX)) {
+			// empty from the first record not heard, on every side (npl_forward)
+			npL.from[s] = INT_MAX;
+			npl_release(s);
+			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i ends after frame %i (peer %i gone)", s, npE.knownTo[s], id);
+		}
+		npL.stateFor.erase(std::remove(npL.stateFor.begin(), npL.stateFor.end(), id), npL.stateFor.end());
+		npL.peers.erase(it);
+	}
 	for (auto& m : in) {
 		auto it = npL.peers.find(m.first);
 		if (it == npL.peers.end()) continue;
 		nplPeer& p = it->second;
 		p.frame = m.second.frame;
-		p.heard = npl_now();
+		p.heard = npe_now();
 		// where it stood as it sent, against where this side stands now: its lead and this
 		// side's differ by the time the datagrams take both ways
 		double l = (double)npE.frame - (double)m.second.frame;
@@ -1131,13 +1159,26 @@ static void npl_take_inbox() {
 		}
 		for (auto& a : m.second.acks)
 			p.out.ack(a.first, a.second);
-		// a guest speaks for its own slot only; the host for every slot but the guest's own
+		// a guest speaks for its own slot only; the host for every slot but the guest's own.
+		// A record far past this side's frame end is none a peer makes now: a guest's go no
+		// further than its guesses and both delays, the host's are taken when nearer
+		const long long far = (long long)npE.frame + (npL.host ? NPL_FAR_REC : NPL_FAR_HOST);
+		bool farIn = false;
 		for (const npwRecord& r : m.second.recs) {
 			const bool its = npL.host ? (r.slot == p.slot) : (m.first == npL.hostPeer);
 			if (!its || (r.slot < 0) || (r.slot >= npE.nslots) || (r.slot == npLocal)) continue;
+			if ((long long)r.frame > far) {
+				farIn = true;
+				continue;
+			}
 			if ((int)r.frame != npE.knownTo[r.slot] + 1) continue;
 			if (npL.host && ((int)r.frame < npL.from[r.slot])) continue;
 			npe_known(r.slot, r.frame, r.rec.data(), (int)r.rec.size());
+		}
+		if (farIn && npL.host && !p.gone && (++p.far >= NPL_FAR_DROP)) {
+			p.gone = 1;
+			xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i sends records far ahead of the session: let go", m.first);
+			np_drop(m.first);
 		}
 	}
 	npl_forward();
@@ -1146,8 +1187,10 @@ static void npl_take_inbox() {
 		if (it == npL.peers.end()) continue;
 		nplPeer& p = it->second;
 		if ((m.second[0] == NPW_PLAY) && npL.host && (p.slot >= 0) && (npL.from[p.slot] == INT_MAX)) {
-			// it plays from the first frame end not settled empty yet
+			// it plays from the first frame end not settled empty yet; what the last player of
+			// the slot held goes up the frame before
 			int g = std::max(npE.frame, npE.knownTo[p.slot]) + 1;
+			if (npL.release[p.slot]) npL.releaseAt[p.slot] = g++;
 			npL.from[p.slot] = g;
 			npwPut o;
 			o.u8(NPW_PLAYING);
@@ -1156,7 +1199,10 @@ static void npl_take_inbox() {
 			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i plays from frame %i", p.slot, g);
 		} else if ((m.second[0] == NPW_PLAYING) && !npL.host && (npLocal >= 0) && (m.second.size() >= 5)) {
 			npwGet g(m.second.data() + 1, m.second.size() - 1);
-			int from = (int)g.u32();
+			const uint32_t at = g.u32();
+			// a frame end past what this side keeps, or one a session of hours has not reached
+			if ((at < (uint32_t)std::max(1, npE.base)) || (at > (uint32_t)npE.frame + NPL_FAR_HOST)) continue;
+			const int from = (int)at;
 			npL.from[npLocal] = from;
 			// the frames already run from there: empty, as they went in
 			for (int f = from; f <= npE.knownTo[npLocal]; f++)
@@ -1184,6 +1230,7 @@ static void npl_take_inbox() {
 		const int old = it->second.slot;
 		if ((old >= 0) && (npL.from[old] != INT_MAX)) {
 			npL.from[old] = INT_MAX;
+			npl_release(old);
 			npL.roleJump = std::max(npL.roleJump, npE.knownTo[old] + 1);
 		}
 		it->second.slot = r.second;
@@ -1202,6 +1249,10 @@ static double npl_double(uint64_t u) {
 	double d;
 	memcpy(&d, &u, 8);
 	return d;
+}
+
+static int npl_tape_get() {
+	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
 }
 
 static void npl_tape_set(int t) {
@@ -1223,8 +1274,8 @@ static void npl_put_table(npwPut& o) {
 
 // STATE: [frame 4][your slot, 255 none][slots][table]{[record]}[hold][ldcReads 4][head]
 // [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][overclock 8]
-// [turbo step 8][machine id][its settings][szx], byte strings as [len varint][bytes], doubles
-// as their bits. On the wire all after the type is deflated: [size varint][deflated]
+// [turbo step 8][fast disk access][machine id][its settings][szx], byte strings as
+// [len varint][bytes], doubles as their bits. On the wire all after the type is deflated: [size varint][deflated]
 // (np_sync_state_open) - the picture so far and the tape and disks go whole
 static bool npl_state_make(Computer* comp, int cur, int you, std::vector<uint8_t>* msg) {
 	std::vector<unsigned char> szx;
@@ -1260,9 +1311,10 @@ static bool npl_state_make(Computer* comp, int cur, int you, std::vector<uint8_t
 	// guest's own fast loading is not the host's
 	o.u8(tape_flash());
 	o.u8(tape_edge());
-	o.u8((conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0));
+	o.u8(npl_tape_get());
 	o.u64(npl_bits(comp->frqMul));
 	o.u64(npl_bits(comp->turboStep));
+	o.u8((fdcFlag & FDC_FAST) ? 1 : 0);
 	o.str(conf.macId);
 	o.str(xm_signature());
 	o.var((uint32_t)szx.size());
@@ -1301,7 +1353,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		// from here on it hears this side's records; its own before it are lost. Those made
 		// for frames past this one (the delay) go to it again
 		p.admitted = 1;
-		p.heard = npl_now();
+		p.heard = npe_now();
 		p.out.clear();
 		for (int s = 0; s < npE.nslots; s++) {
 			if (s == p.slot) continue;
@@ -1316,13 +1368,11 @@ static void npl_after_keep(Computer* comp, int cur) {
 }
 
 // Before a STATE: every record to frame end cur known (what was not heard: empty, as it
-// was guessed), so nothing before it is run again
+// was guessed, so no frame runs again for it)
 static void npl_barrier(int cur) {
-	static const unsigned char none = 0;
 	for (int s = 0; s < npE.nslots; s++)
 		while (npE.knownTo[s] < cur)
-			npe_known(s, npE.knownTo[s] + 1, &none, 0);
-	npE.wrong = INT_MAX;
+			npl_absent(s);
 	npl_forward();
 	// the frames before it ran on guesses the records just made up need not match: none
 	// of them is final, none logged
@@ -1334,7 +1384,7 @@ static void npl_barrier(int cur) {
 static bool npl_silent(long long since);
 
 static void npl_wait(int f) {
-	long long t0 = npl_now();
+	long long t0 = npe_now();
 	while (npe_min_known() < f) {
 		{
 			std::unique_lock<std::mutex> lk(npL.mx);
@@ -1343,15 +1393,27 @@ static void npl_wait(int f) {
 		}
 		npl_take_inbox();
 		npl_fill_absent(npE.frame);
-		long long now = npl_now();
+		long long now = npe_now();
 		if (now - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
 		if ((now - t0 >= NPL_SILENT_NS) && npl_silent(t0)) {
 			npl_barrier(f);		// it is let go: the session is over for it
 			return;
 		}
 		if (now - t0 >= NPL_LOST_NS) {
+			// heard, but its records do not come: the host lets the guests holding it up go,
+			// a guest leaves (it cannot go on without the host's records)
 			xlog(XLG_INPUT, XLL_WARN, "netplay: no records for frame %i: the other side is gone", f);
-			npl_barrier(f);		// the session is over for it; the link says so soon
+			for (auto& it : npL.peers) {
+				nplPeer& p = it.second;
+				if (!npL.host) {
+					np_leave();
+					break;
+				}
+				if (p.gone || (p.slot < 0) || (npL.from[p.slot] == INT_MAX) || (npE.knownTo[p.slot] >= f)) continue;
+				p.gone = 1;
+				np_drop(it.first);
+			}
+			npl_barrier(f);
 			return;
 		}
 	}
@@ -1359,8 +1421,8 @@ static void npl_wait(int f) {
 
 // A guest catching up: the host's frames run at once, as long as more than leave are known
 static void npl_catch_up(Computer* comp, int leave) {
-	long long t0 = npl_now();
-	while (npl_now() - t0 < NPL_CATCH_NS) {
+	long long t0 = npe_now();
+	while (npe_now() - t0 < NPL_CATCH_NS) {
 		npl_fill_absent(npE.frame + 1);
 		if (npe_min_known() - npE.frame <= leave) break;
 		np_replay_frame(comp);
@@ -1373,9 +1435,8 @@ static void npl_catch_up(Computer* comp, int leave) {
 	}
 }
 
-// Time sync: how far this side runs ahead of the slowest peer that plays - half of its
-// lead less the peer's own, the time the datagrams take cancelled out. Ahead, it runs up
-// to 0.5 % slower (a frame's lead lost in 4 s); 3 frames ahead it also waits a frame.
+// Time sync: ahead of the slowest peer that plays (half of its lead less the peer's own), this
+// side runs up to 0.5 % slower, and NPL_WAIT_AHEAD frames ahead it waits a frame.
 static void npl_time_sync(Computer* comp) {
 	if (npL.state == NPS_OBSERVING) {
 		// no slot: no one waits for it. It keeps NPL_OBS_LAG frames in hand, so a record
@@ -1399,18 +1460,16 @@ static void npl_time_sync(Computer* comp) {
 	npL.ahead = ahead;
 	double slow = any ? std::min(1.0, std::max(0.0, (ahead - 0.25) / 2)) : 0;
 	pacing_np_scale(1.0 - slow * NPL_SLOW_PPM / 1e6);
-	if (any && (ahead >= NPL_WAIT_AHEAD) && (npl_now() >= npL.waitUntil)) {
-		npL.waitUntil = npl_now() + comp->vid->nsPerFrame;
+	if (any && (ahead >= NPL_WAIT_AHEAD) && (npe_now() >= npL.waitUntil)) {
+		npL.waitUntil = npe_now() + comp->vid->nsPerFrame;
 		npL.waits++;
 		xlog(XLG_INPUT, XLL_DEBUG, "netplay: %.1f frames ahead, a frame's wait", ahead);
 	}
 }
 
-// The fixed delay. What this side can afford: the frames it can run again, beside a frame
-// as it is shown (drawn, run-ahead), within 80 % of a frame's time. What it sets: D, so that
-// its records reach each peer that plays no more frames late than the peer can afford -
-// the peer's lead less D. Up at once; down a frame at a time after 5 s of less being
-// enough, and only on an empty record (a press is never lost or moved)
+// The delay D: this side's records reach each peer no later than it can run again in 80 % of
+// a frame. Up at once; down a frame at a time after 5 s, and only on an empty record, so no
+// press is lost or moved.
 static void npl_delay(Computer* comp, int empty) {
 	long long dNs = npE.replayNs - npL.replayNsSeen;
 	long long dFr = npE.replayed - npL.replayedSeen;
@@ -1438,7 +1497,7 @@ static void npl_delay(Computer* comp, int empty) {
 		npL.delayLow = 0;
 		xlog(XLG_INPUT, XLL_DEBUG, "netplay: delay %i", npL.delay);
 	} else if (want < npL.delay) {
-		long long now = npl_now();
+		long long now = npe_now();
 		if (!npL.delayLow) npL.delayLow = now;
 		if (empty && (now - npL.delayLow >= NPL_DELAY_DOWN_NS)) {
 			npL.delay--;
@@ -1478,7 +1537,14 @@ static void npl_compare() {
 		if (f <= p.stateAt) continue;
 		for (auto& s : npE.finalSums) {
 			if (s.first != f) continue;
-			if (s.second != p.sum) {
+			if (s.second == p.sum) {
+				p.apart = 0;
+			} else if (++p.apart >= NPL_SUM_DROP) {
+				// the machine sent again did not bring it back: it cannot keep up, or its sums lie
+				xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i apart %i times running: let go", it.first, p.apart);
+				p.gone = 1;
+				np_drop(it.first);
+			} else {
 				npL.resyncs++;
 				npL.stateAll = 1;
 				xlog(XLG_INPUT, XLL_WARN, "netplay: frame end %i differs on peer %i (%s): the machine goes again", f, it.first, conf.macId.c_str());
@@ -1494,6 +1560,25 @@ static int npl_spoilAt = 0;
 
 void np_sync_test_spoil(int frame) {
 	npl_spoilAt = frame;
+}
+
+// tests (np_sync_test_far): a guest sends records far past the session, a frame end at a time
+static int npl_farLeft = 0;
+
+void np_sync_test_far(int frames) {
+	npl_farLeft = frames;
+}
+
+static void npl_test_far(int cur) {
+	if ((npl_farLeft <= 0) || npL.host || (npLocal < 0)) return;
+	npl_farLeft--;
+	static const uint8_t none = 0;
+	npwOut far;
+	for (int i = 0; i < 4; i++)
+		far.add(npLocal, (uint32_t)cur + 100000u + i, &none, 0);
+	npwInput head;
+	head.frame = npE.frame;
+	npl_send(npL.hostPeer, far.datagram(head), false);
 }
 
 static bool npl_table_take();
@@ -1527,20 +1612,25 @@ static void npl_boundary(Computer* comp) {
 		for (auto& it : npL.peers)
 			if (it.second.admitted && !it.second.gone) npL.stateAll = 1;
 	int sent = (npLocal >= 0) ? npE.knownTo[npLocal] : 0;	// this side's records the others may have
+	const bool barrier = npL.host && (!npL.stateFor.empty() || npL.stateAll);
+	if (barrier) {
+		// what came late for frames run on a guess is put right before the STATE
+		npe_settle(comp, wait, cur);
+		wait = -1;
+	}
 	if (npL.host && npL.stateAll && (std::max(sent + 2, npL.roleJump) > cur)) {
 		// A STATE to all goes at a frame end no guest can have made final: one past the
 		// first that needs a record of this side's it has not had. The machine as it is
 		// now is that frame's end; the frames between are never run
 		npE.frame = cur = std::max(sent + 2, npL.roleJump);
 	}
+	for (int s = 0; s < npE.nslots; s++)
+		if (npL.release[s] && (npL.releaseAt[s] == INT_MAX)) npL.releaseAt[s] = cur;
 	npl_record(cur, &made);
 	// the host: a slot no one plays is empty as far ahead as its own records go (a guest
 	// starts past what is known), so a guest has it in time
 	npl_fill_absent(npL.host ? std::max(cur, npE.knownTo[npLocal]) : cur);
-	if (npL.host && (!npL.stateFor.empty() || npL.stateAll)) {
-		npl_barrier(cur);
-		wait = -1;
-	}
+	if (barrier) npl_barrier(cur);
 	npe_frame_end(comp, cur, wait, npl_after_keep);
 	if (npL.state == NPS_OBSERVING) {
 		// far behind (the join, a long hiccup): frames at once, back to the lag
@@ -1562,6 +1652,7 @@ static void npl_boundary(Computer* comp) {
 		}
 	}
 	if (npL.host) npl_compare();
+	npl_test_far(cur);
 	npl_send_input();
 	npl_time_sync(comp);
 	if (npE.log && !(cur % 500))		// tests: how the session went so far (np_cmp skips the line)
@@ -1581,7 +1672,7 @@ static void npl_boundary(Computer* comp) {
 // every frame, or every 15 ms while it waits): it is gone - a crash, a cable. Its link is
 // ended now, not when the link's own timeout says so, and the session with it
 static bool npl_silent(long long since) {
-	long long now = npl_now();
+	long long now = npe_now();
 	if (now - since < NPL_SILENT_NS) return false;
 	bool any = false;
 	for (auto& it : npL.peers) {
@@ -1599,7 +1690,7 @@ static bool npl_silent(long long since) {
 // this side stands (held, paused, a phase of the host's): the others hear it still, and its
 // silence rule runs
 static void npl_keep_alive() {
-	if (npl_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
+	if (npe_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
 }
 
 void np_sync_idle() {
@@ -1608,15 +1699,14 @@ void np_sync_idle() {
 	npl_keep_alive();
 }
 
-bool np_sync_wait(Computer* comp) {
-	(void)comp;
+bool np_sync_wait(Computer*) {
 	if (npL.state == NPS_OFF) return false;
+	npl_take_inbox();
 	if (npL.holding) {		// a host holding runs its machine alone
 		npl_keep_alive();
 		return false;
 	}
-	npl_take_inbox();
-	if (!npL.stallSince) npL.stallSince = npl_now();
+	if (!npL.stallSince) npL.stallSince = npe_now();
 	if (npL.held) {		// a guest held by the host: no frame until its STATE
 		conf.snd.need = 0;
 		npl_keep_alive();
@@ -1631,12 +1721,12 @@ bool np_sync_wait(Computer* comp) {
 		if (behind < 1) npL.obsRefill = 1;
 		else if (behind >= NPL_OBS_LAG) npL.obsRefill = 0;
 	}
-	if (!npl_must_wait() && !((npL.state == NPS_OBSERVING) && npL.obsRefill) && (npl_now() >= npL.waitUntil)) {
+	if (!npl_must_wait() && !((npL.state == NPS_OBSERVING) && npL.obsRefill) && (npe_now() >= npL.waitUntil)) {
 		npL.stallSince = 0;
 		return false;
 	}
 	npl_silent(npL.stallSince);
-	if (npl_now() - npL.lastSend >= NPL_RESEND_NS) npl_send_input();
+	npl_keep_alive();
 	conf.snd.need = 0;		// no sprint after the wait: the sound runs dry instead
 	return true;
 }
@@ -1652,13 +1742,14 @@ static void npl_reset() {
 	for (int s = 0; s < NP_SLOTS; s++) {
 		npL.from[s] = INT_MAX;
 		npL.fwdTo[s] = 0;
+		npL.release[s] = 0;
+		npL.releaseAt[s] = INT_MAX;
 	}
 	npL.askedPlay = 0;
 	npL.peers.clear();
 	npL.stateFor.clear();
 	npL.stateAll = 0;
 	npL.stateWant.store(0);
-	npL.loading = 0;
 	npL.lastSend = 0;
 	npL.seenRollbacks = 0;
 	npL.waitUntil = 0;
@@ -1774,123 +1865,93 @@ void np_sync_part(int peer) {
 	npL.cv.notify_all();
 }
 
-// the session's settings a STATE carries beside its machine
-typedef struct {
-	int tape;		// NPT_*
-	double frqMul;		// the overclock
-	double turboStep;	// the board's turbo a reset comes back to
-} nplSettings;
-
-static bool np_state_parts(const std::vector<uint8_t>& msg, size_t* at, size_t* len, std::string* id, std::string* sig, nplSettings* set = NULL) {
+bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	npwGet g(msg.data(), msg.size());
 	if (g.u8() != NPW_STATE) return false;
-	g.u32();
-	g.u8();
-	unsigned n = g.u8();
-	if (!n || (n > NP_SLOTS)) return false;
-	g.bytes(5 * n);
-	for (unsigned s = 0; s < n; s++)
-		g.bytes(g.var());
-	g.bytes(g.var());
-	g.u32();
-	g.bytes(g.var());
-	g.bytes(8 + 8 + 8 + 4 + 4 + 2);
-	nplSettings s;
-	s.tape = g.u8();
-	s.frqMul = npl_double(g.u64());
-	s.turboStep = npl_double(g.u64());
-	if (set) *set = s;
-	if (id) *id = g.str(); else g.str();
-	if (sig) *sig = g.str(); else g.str();
-	uint32_t k = g.var();
-	if (g.bad || (g.n != k)) return false;
-	*at = msg.size() - k;
-	*len = k;
-	return true;
-}
-
-bool np_sync_state_szx(const std::vector<uint8_t>& msg, size_t* at, size_t* len) {
-	return np_state_parts(msg, at, len, NULL, NULL);
+	const uint32_t f = g.u32();
+	const int you = g.u8();
+	const int n = g.u8();
+	// a frame end of a session hours long at most
+	if ((n < 1) || (n > NP_SLOTS) || (f < 1) || (f > (1u << 30)) || ((you != 255) && (you >= n))) return false;
+	st->frame = (int)f;
+	st->you = (you == 255) ? -1 : you;		// none: an observer
+	st->nslots = n;
+	memset(st->table, 0, sizeof(st->table));
+	for (int s = 0; s < n; s++) {
+		st->table[s].keys = g.u8();
+		st->table[s].joy[0] = g.u8();
+		st->table[s].joy[1] = g.u8();
+		st->table[s].mouse = g.u8();
+		st->table[s].nmi = g.u8();
+	}
+	for (int s = 0; s < n; s++) {
+		st->recLen[s] = g.var();
+		st->rec[s] = g.bytes(st->recLen[s]);
+	}
+	st->holdLen = g.var();
+	st->hold = g.bytes(st->holdLen);
+	st->ldc = g.u32();
+	st->headLen = g.var();
+	st->head = g.bytes(st->headLen);
+	st->clock.secs = (long long)g.u64();
+	st->clock.ns = (long long)g.u64();
+	st->clock.done = (long long)g.u64();
+	st->clock.seed = g.u32();
+	st->clock.power = g.u32();
+	st->flash = g.u8();
+	st->edge = g.u8();
+	st->tape = g.u8();
+	st->frqMul = npl_double(g.u64());
+	st->turboStep = npl_double(g.u64());
+	st->fdcFast = g.u8();
+	st->id = g.str();
+	st->sig = g.str();
+	st->szxLen = g.var();
+	st->szx = g.bytes(st->szxLen);
+	st->size = msg.size();
+	// a clock some hundred times the board's at most, as a turbo step goes
+	auto clock = [](double d) {return std::isfinite(d) && (d > 0) && (d <= 256);};
+	return !g.bad && st->hold && st->szx && !g.n && clock(st->frqMul) && clock(st->turboStep);
 }
 
 bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* msg) {
 	npwGet g(wire.data(), wire.size());
 	if (g.u8() != NPW_STATE) return false;
 	uint32_t raw = g.var();
-	if (g.bad || !raw || (raw > (256u << 20))) return false;
+	if (g.bad || !raw || (raw > NPL_STATE_MAX)) return false;
 	msg->assign(1 + (size_t)raw, 0);
 	(*msg)[0] = NPW_STATE;
 	uLongf out = raw;
 	return (uncompress(msg->data() + 1, &out, wire.data() + (wire.size() - g.n), (uLong)g.n) == Z_OK) && (out == raw);
 }
 
-bool np_sync_state_machine(const std::vector<uint8_t>& msg, std::string* id, std::string* sig) {
-	size_t at, len;
-	return np_state_parts(msg, &at, &len, id, sig);
-}
-
 // A guest, before a STATE's machine goes in: the session's settings in place of its own
 // (kept for the session's end). The clock first: a change after the load would drop the
 // debt the snapshot carries
-bool np_sync_state_pre(Computer* comp, const std::vector<uint8_t>& msg) {
-	size_t at, len;
-	nplSettings s;
-	if (!np_state_parts(msg, &at, &len, NULL, NULL, &s)) return false;
-	if (!(s.frqMul > 0) || !(s.turboStep > 0)) return false;
+bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 	if ((npL.state == NPS_OFF) && !npL.kept) {
-		npL.keptTape = (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
+		npL.keptTape = npl_tape_get();
 		npL.keptFrq = comp->frqMul;
 		npL.keptTurbo = comp->turboStep;
 		npL.keptFast = conf.tape.fast;
 		npL.keptFlash = conf.tape.flash;
 		npL.keptEdge = conf.tape.edge;
+		npL.keptFdc = fdcFlag & FDC_FAST;
 		npL.kept = 1;
 	}
-	npl_tape_set(s.tape);
-	compSetTurbo(comp, s.frqMul);
-	comp->turboStep = s.turboStep;
+	npl_tape_set(st.tape);
+	compSetTurbo(comp, st.frqMul);
+	comp->turboStep = st.turboStep;
+	setFlagBit(st.fdcFast, &fdcFlag, FDC_FAST);
 	return true;
 }
 
-bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg) {
-	npwGet g(msg.data(), msg.size());
-	if (g.u8() != NPW_STATE) return false;
-	int f = (int)g.u32();
-	int you = g.u8();
-	int n = g.u8();
-	if ((n < 1) || (n > NP_SLOTS) || (f < 1)) return false;
-	npSlotRule table[NP_SLOTS];
-	memset(table, 0, sizeof(table));
-	for (int s = 0; s < n; s++) {
-		table[s].keys = g.u8();
-		table[s].joy[0] = g.u8();
-		table[s].joy[1] = g.u8();
-		table[s].mouse = g.u8();
-		table[s].nmi = g.u8();
-	}
-	std::vector<uint8_t> recs[NP_SLOTS];
-	for (int s = 0; s < n; s++) {
-		uint32_t k = g.var();
-		const uint8_t* p = g.bytes(k);
-		if (p) recs[s].assign(p, p + k);
-	}
-	uint32_t hk = g.var();
-	const uint8_t* hold = g.bytes(hk);
-	unsigned ldc = g.u32();
-	uint32_t headLen = g.var();
-	const uint8_t* head = g.bytes(headLen);
-	xSessionClock c;
-	c.secs = (long long)g.u64();
-	c.ns = (long long)g.u64();
-	c.done = (long long)g.u64();
-	c.seed = g.u32();
-	c.power = g.u32();
-	int flash = g.u8();
-	int edge = g.u8();
-	if (g.bad || !hold) return false;
+bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
+	const int f = st.frame, you = st.you, n = st.nslots;
 	bool fresh = (npL.state == NPS_OFF);
-	if (you == 255) you = -1;		// none: an observer
-	if (you >= n) return false;
+	// a STATE past this side's frame end, or a few frames before it (the host behind): no
+	// further back than the frames kept to run again from
+	if (!fresh && ((f < npE.base) || (f < npE.frame - NPE_RING / 2))) return false;
 	// the host gave this side another slot, or none: its own records of the old one past
 	// the STATE are dropped (the host has none there), it plays the new one as a join does
 	const int dropped = (!fresh && (you != npLocal)) ? npLocal : -1;
@@ -1916,21 +1977,22 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 		npL.hostPeer = peer;
 		npL.peers[peer].slot = 0;
 		npL.peers[peer].admitted = 1;
-		npL.peers[peer].heard = npl_now();
+		npL.peers[peer].heard = npe_now();
 		npL.from[0] = 0;
 		npL.state = (you < 0) ? NPS_OBSERVING : NPS_CATCHING;
 	}
-	memcpy(npTable, table, sizeof(npTable));
+	memcpy(npTable, st.table, sizeof(npTable));
 	npl_table_seen();
-	conf.tape.flash = flash;
-	conf.tape.edge = edge;
-	if (flash || edge) conf.tape.fast = 1;		// the speed-up itself is off in a session (fastload.cpp)
+	conf.tape.flash = st.flash;
+	conf.tape.edge = st.edge;
+	if (st.flash || st.edge) conf.tape.fast = 1;		// the speed-up itself is off in a session (fastload.cpp)
 	tape_apply_options(comp->tape);		// the tape's own copies, which the machine reads
 	np_host_off(comp);
-	if (!np_hold_read(comp, &npM, hold, (int)hk)) return false;
-	ldcReads = ldc;
-	if (head && (comp->vid->ray.ptr - scrimg >= (ptrdiff_t)headLen))
-		memcpy(scrimg, head, headLen);
+	if (!np_hold_read(comp, &npM, st.hold, (int)st.holdLen)) return false;
+	ldcReads = st.ldc;
+	if (st.head && (comp->vid->ray.ptr - scrimg >= (ptrdiff_t)st.headLen))
+		memcpy(scrimg, st.head, st.headLen);
+	xSessionClock c = st.clock;
 	xhost_session_set(comp, &c);
 	// the machine stands at frame end f before its records: as the ring keeps one
 	int cur = npE.frame;
@@ -1961,7 +2023,7 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	if (npE.logged < f) npE.logged = f;
 	for (int s = 0; s < n; s++) {
 		npeFrame& fr = npe_in(f);
-		fr.rec[s] = recs[s];
+		fr.rec[s].assign(st.rec[s], st.rec[s] + st.recLen[s]);
 		fr.known[s] = 1;
 		fr.used[s] = NPE_NONE;
 		if ((npE.knownTo[s] < f) || (s == dropped)) npE.knownTo[s] = f;
@@ -1992,14 +2054,12 @@ bool np_sync_state_in(Computer* comp, int peer, const std::vector<uint8_t>& msg)
 	comp->sndSeed = 1;
 	x_input_bump();
 	npOn.store(1);
-	xlog(XLG_INPUT, XLL_INFO, "netplay: the host's machine at frame %i is in (%i bytes)", f, (int)msg.size());
+	xlog(XLG_INPUT, XLL_INFO, "netplay: the host's machine at frame %i is in (%i bytes)", f, (int)st.size);
 	return true;
 }
 
-// Host, each turn of the emulation's loop (under the lock): a pause, autostart, fast
-// loading or Fast mode is a phase of the host's own. The session holds - every guest is told and
-// waits - and the host's machine runs alone, its input straight in; when it is over, the
-// machine as it is then goes to everyone (a STATE) and the session goes on from it
+// Host, each turn of the emulation's loop (under the lock): a pause, autostart, fast loading
+// or Fast mode holds the session while the host's machine runs alone; then a STATE to all.
 void np_sync_phase(Computer* comp) {
 	if (!npL.host || (npL.state == NPS_OFF)) return;
 	int want = conf.emu.pause ? (pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
@@ -2018,11 +2078,29 @@ void np_sync_phase(Computer* comp) {
 			if (it.second.admitted) npl_send(it.first, o.b, true);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session holds (%i)", want);
 	} else {
-		np_in_reset();		// what was pressed meanwhile went in as it was
+		// what was pressed meanwhile went in as it was; the host's slot holds nothing from
+		// before the hold (its contacts are the machine's now), as its input starts afresh
+		np_in_reset();
+		if (npLocal >= 0) {
+			npM.joy[npLocal][0] = npM.joy[npLocal][1] = 0;
+			npM.mbtn[npLocal] = 0;
+		}
 		npL.stateAll = 1;
 		npOn.store(1);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session goes on");
 	}
+}
+
+bool np_sync_own(npOwnConf* own) {
+	if (!npL.kept) return false;
+	own->autostart = (npL.keptTape & NPT_AUTO) ? 1 : 0;
+	own->rewind = (npL.keptTape & NPT_REWIND) ? 1 : 0;
+	own->setNext = (npL.keptTape & NPT_NEXT) ? 1 : 0;
+	own->fast = npL.keptFast;
+	own->flash = npL.keptFlash;
+	own->edge = npL.keptEdge;
+	own->fdcFast = npL.keptFdc ? 1 : 0;
+	return true;
 }
 
 int np_sync_held() {
@@ -2052,12 +2130,7 @@ void np_sync_hands(int on) {
 		n.joy[0] = n.joy[1] = 0;
 		n.mbtn = 0;
 	} else {
-		// what they held meanwhile is no one's: held again, it goes down afresh
-		npInSlot& d = npIn[NP_SLOTS];
-		npRec rec = d.rec;
-		npr_clear(&rec);
-		d = npInSlot{};
-		d.rec = rec;
+		np_in_clear(npIn[NP_SLOTS]);	// what they held meanwhile is no one's: held again, it goes down afresh
 	}
 	npHandsOff = !on;
 	npInTo = np_in_hands();
@@ -2085,6 +2158,7 @@ void np_sync_end(Computer* comp) {
 		tape_apply_options(comp->tape);
 		compSetTurbo(comp, npL.keptFrq);
 		comp->turboStep = npL.keptTurbo;
+		setFlagBit(npL.keptFdc, &fdcFlag, FDC_FAST);
 		npL.kept = 0;
 	}
 	if (npL.state != NPS_OFF) {

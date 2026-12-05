@@ -174,6 +174,7 @@ void help() {
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
 	printf("--np-spoil F\t\ttests: a guest changes a byte of its memory at frame F\n");
+	printf("--np-hostile F\t\ttests: a guest greets again, points off the frame, sends records far ahead at F\n");
 	printf("--np-keys SPEC\t\ttests: as --bench-keys, at the session's frames; --np-noise after it\n");
 	printf("--np-open F:FILE\ttests: the host opens FILE at the session's frame F, a guest in\n");
 	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
@@ -1046,6 +1047,7 @@ int main(int ac,char** av) {
 	const char* npTestServer = NULL;
 	int npTestEvents = 0;		// --np-events: ms between the host's events, about
 	int npTestRoles = 0;		// --np-roles: ms between the host's role changes, about
+	int npTestHostile = 0;		// --np-hostile: the frame end a guest turns hostile at
 	const char* npTestKeys = NULL;	// --np-keys: the bench's key script at the session's frames
 	const char* npTestOpen = NULL;	// --np-open F:FILE
 	int npTestNoise = 0;		// --np-noise: joystick presses in 100 frames, this side's slot
@@ -1245,6 +1247,8 @@ int main(int ac,char** av) {
 				npTestOpen = av[i++];
 			} else if (!strcmp(parg,"--np-spoil")) {
 				np_sync_test_spoil(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-hostile")) {
+				npTestHostile = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-events")) {
 				npTestEvents = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-roles")) {
@@ -1453,6 +1457,7 @@ int main(int ac,char** av) {
 		net_join_now(netCliJoin, netCliPass, [&mwin](const QString& s) {mwin.setMessage(s, 4.0);});
 	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed);
 	if ((npTestRole == NP_ROLE_HOST) && npTestRoles) mwin.netTestRoles(npTestRoles, npTestSeed);
+	if ((npTestRole == NP_ROLE_GUEST) && npTestHostile) mwin.netTestHostile(npTestHostile);
 	if ((npTestRole == NP_ROLE_HOST) && npTestOpen) {
 		const char* c = strchr(npTestOpen, ':');
 		if (c) mwin.netTestOpen(atoi(npTestOpen), QString::fromLocal8Bit(c + 1));

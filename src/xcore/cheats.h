@@ -13,7 +13,8 @@
 
 enum {
 	CHT_RZX = 100,		// cheats_set: an RZX is playing, nothing goes in
-	CHT_NO_LABEL		// cheats_set, xCheatRow.mark: a label a poke names is not loaded
+	CHT_NO_LABEL,		// cheats_set, xCheatRow.mark: a label a poke names is not loaded
+	CHT_GUEST		// cheats_set: a netplay guest's machine is the host's
 };
 
 // A --poke address given as a label (+/- an offset): the place is looked up when the

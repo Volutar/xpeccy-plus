@@ -1763,7 +1763,11 @@ bool xm_borrow(const std::string& sig) {
 		const size_t dot = ln.find('.');
 		const size_t eq = ln.find('=');
 		if ((dot == std::string::npos) || (dot < 1) || (eq == std::string::npos) || (eq < dot)) return false;
-		lines << mac_line(ln.substr(0, dot).c_str(), ln.substr(dot + 1, eq - dot - 1).c_str(), ln.substr(eq + 1));
+		// a ROM by its name in this side's ROM folder only: a path is the host's to name, not
+		// a file here for it to have opened (its hash goes back in HELLO)
+		const std::string sect = ln.substr(0, dot), val = ln.substr(eq + 1);
+		if ((sect == "rom") && ((val.find_first_of("/\\") != std::string::npos) || (val.rfind("..", 0) == 0))) return false;
+		lines << mac_line(sect.c_str(), ln.substr(dot + 1, eq - dot - 1).c_str(), val);
 	}
 	xMachine mac = *base;
 	mac_apply(mac, lines);

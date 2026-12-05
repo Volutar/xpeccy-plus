@@ -1,8 +1,7 @@
-// Netplay's pointers and marks: each navigator shows its pointer over the others' pictures in its colour, with its name, until it rests a
-// while; a click sends out a ring, a held button draws a line. They are drawn by the window
-// over the picture, never in the machine. A participant's lines stay while it draws and a
-// while after, then fade together: a word written in several strokes stays whole until the
-// hand is done.
+// Netplay's pointers and marks, drawn by the window over the picture, never in the machine.
+// A participant's lines fade together once it stops drawing: strokes of one word stay whole.
+
+#include <atomic>
 
 #include "emulwin.h"
 #include "xcore/netplay.h"
@@ -68,7 +67,7 @@ void MainWin::netStrokeEnd(netMarks& m) {
 // a navigator, in a session: a player's mouse and hands are the game's, an observer only
 // watches
 bool MainWin::netMayPoint() {
-	if (np_sync_status().state == NPS_OFF) return false;
+	if (!np_sync_on()) return false;
 	if (!np_sync_guest()) return netHostRole == NPRO_NAV;
 	const netPlayer* me = net_me(netRoster);
 	return me && (me->role == NPRO_NAV);
@@ -180,10 +179,8 @@ static void point_body(npwPut& o, int owner, int flags, const QVector<QPoint>& p
 	o.u8(flags);
 	o.u8(n);
 	for (int i = from; i < from + n; i++) {
-		o.u8(pts[i].x() & 0xff);
-		o.u8(pts[i].x() >> 8);
-		o.u8(pts[i].y() & 0xff);
-		o.u8(pts[i].y() >> 8);
+		o.u16(pts[i].x());
+		o.u16(pts[i].y());
 	}
 }
 
@@ -252,11 +249,14 @@ void MainWin::netMarksIn(int peer, const uint8_t* data, size_t size) {
 	int owner = g.u8();
 	const int flags = g.u8();
 	const int n = g.u8();
+	// in the whole frame (quarter dots): a point past it would size the layers the marks
+	// are drawn on (shots, video) by it
+	const Video* vid = conf.zx->vid;
 	QVector<QPoint> pts;
 	for (int i = 0; i < n; i++) {
-		const int x = g.u8() | (g.u8() << 8);
-		const int y = g.u8() | (g.u8() << 8);
-		pts.push_back(QPoint(x, y));
+		const int x = g.u16();
+		const int y = g.u16();
+		pts.push_back(QPoint(qMin(x, 4 * vid->full.x), qMin(y, 4 * vid->full.y)));
 	}
 	if (g.bad) return;
 	const npStatus st = np_status();
@@ -688,8 +688,10 @@ void MainWin::netMarksOnto(QImage& img, std::function<QPointF(QPoint)> map, doub
 // emulation thread, which draws them on each picture it records
 static QMutex markRecLock;
 static std::vector<netMarkView> markRec;
+static std::atomic<bool> markRecAny(false);	// markRec has some: no lock taken a frame without
 
 static void marks_rec(QImage& img, double x0, double y0, double kx, double ky) {
+	if (!markRecAny.load(std::memory_order_relaxed)) return;
 	std::vector<netMarkView> views;
 	{
 		QMutexLocker lock(&markRecLock);
@@ -706,6 +708,7 @@ void MainWin::netMarksPublish() {
 	QMutexLocker lock(&markRecLock);
 	if (views.empty() && markRec.empty()) return;
 	markRec.swap(views);
+	markRecAny.store(!markRec.empty());
 }
 
 // the recorder's hook: set at the start, before its thread, and never again

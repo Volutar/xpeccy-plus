@@ -67,7 +67,7 @@ static int net_free_slot(const QMap<int, int>& guests) {
 bool MainWin::netTakeMachine(const std::string& id, const std::string& sig) {
 	if (sig == xm_signature()) return true;
 	// back to it if the join fails; a switch in the game ends as the session does
-	if (netOwnMac.empty() && (np_sync_status().state == NPS_OFF)) netOwnMac = conf.macId;
+	if (netOwnMac.empty() && (!np_sync_on())) netOwnMac = conf.macId;
 	if (((id != conf.macId) || xm_borrowed()) && xm_find(id)) setMachine(id);
 	if (sig != xm_signature()) {
 		emu_lock();
@@ -99,6 +99,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	npwGet g(msg.data(), msg.size());
 	const int type = g.u8();
 	if ((type == NPW_HELLO) && (st.role == NP_ROLE_HOST)) {
+		if (netSyncGuests.contains(peer)) return;		// let in once: another would send the machine to all
 		std::string build = g.str(), id = g.str(), sig = g.str();
 		unsigned long long roms = g.u64();
 		const unsigned hf = g.u8();
@@ -124,8 +125,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			return;
 		}
 		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
-		int slot = watch ? -1 : netSyncGuests.value(peer, 0);
-		if (!slot) slot = net_free_slot(netSyncGuests);
+		const int slot = watch ? -1 : net_free_slot(netSyncGuests);
 		if (!slot) {
 			net_refuse(peer, NPR_FULL, "No slot is free; join as an observer");
 			return;
@@ -140,7 +140,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			while ((c < NET_COLORS - 1) && netColors.values().contains(c)) c++;
 			netColors.insert(peer, c);
 		}
-		const bool fresh = (np_sync_status().state == NPS_OFF);
+		const bool fresh = (!np_sync_on());
 		np_sync_host_start(conf.zx);
 		np_sync_admit(peer, slot);
 		// --role's for the host: from the session's start, its own to change after
@@ -220,24 +220,24 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	}
 	if ((type == NPW_STATE) && (st.role == NP_ROLE_GUEST)) {
 		std::vector<uint8_t> state;		// the message opened
-		size_t at = 0, len = 0;
-		bool ok = np_sync_state_open(msg, &state) && np_sync_state_szx(state, &at, &len);
+		npSyncState st;
+		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
 		// the host switched machines: so does this side, if it has that one alike
-		std::string id, sig;
-		if (ok && np_sync_state_machine(state, &id, &sig) && ((id != conf.macId) || (sig != xm_signature()))
-				&& !netTakeMachine(id, sig)) {
+		if (ok && ((st.id != conf.macId) || (st.sig != xm_signature())) && !netTakeMachine(st.id, st.sig)) {
 			np_sync_end(conf.zx);
 			np_leave();
-			QMessageBox::warning(this, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(id)));
+			QMessageBox box(QMessageBox::Warning, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(st.id)), QMessageBox::Ok, this);
+			box.setTextFormat(Qt::PlainText);
+			box.exec();
 			return;
 		}
 		if (ok) {
 			np_guards_on();
 			emu_lock();
-			ok = np_sync_state_pre(conf.zx, state) && np_szx_put(conf.zx, state.data() + at, len);
+			ok = np_sync_state_pre(conf.zx, st) && np_szx_put(conf.zx, st.szx, st.szxLen);
 			if (ok) {
 				x_state_replaced();		// a guest's own: np_event leaves it
-				ok = np_sync_state_in(conf.zx, peer, state);
+				ok = np_sync_state_in(conf.zx, peer, st);
 			}
 			emu_unlock();
 		}
@@ -256,11 +256,6 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 // no one. The host's others hold the session (np_sync_phase); a guest's stop nothing - its
 // Pause asks the host, when the host lets guests pause (a toggle; off: go on). What is left of
 // the mask
-// A guest's change to the machine (Open, Reset, the tape's buttons...): the host's
-bool MainWin::netHostOnly() {
-	return np_sync_refuse();
-}
-
 int MainWin::netPauseMask(int msk, bool on) {
 	// a guest's Pause: a player's or a navigator's, when the host lets it
 	bool mine = np_sync_guest() && (netPauseRule != NPGP_OFF);
@@ -290,12 +285,20 @@ void MainWin::netPauseIn(int peer, int on) {
 		netPauseAnswer(peer, NPPA_HOSTS);
 		return;
 	}
+	const bool paused = (conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE;
 	if (rule == NPGP_ALL) {
-		pause(on != 0, PR_PAUSE);
-		if (on) setMessage(" Paused by a guest ");
+		// any of them pauses and goes on, but a pause of the host's own stays the host's
+		if (on && !paused) {
+			netPauseGiven.insert(peer);
+			pause(true, PR_PAUSE);
+			setMessage(" Paused by a guest ");
+		} else if (!on && paused && !netPauseGiven.isEmpty()) {
+			pause(false, PR_PAUSE);
+		} else if (!on) {
+			netPauseAnswer(peer, NPPA_HOSTS);
+		}
 		return;
 	}
-	const bool paused = (conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE;
 	if (!on) {
 		// only the one it was given to goes on
 		if (netPauseGiven.contains(peer) && paused) pause(false, PR_PAUSE);
@@ -466,13 +469,15 @@ void MainWin::netUpdate() {
 			netNavigators.remove(it.key());
 			netColors.remove(it.key());
 			netMarkOf.remove(it.key());
-			netPauseGiven.remove(it.key());
+			// a pause it had goes with it, when no one else has one
+			if (netPauseGiven.remove(it.key()) && netPauseGiven.isEmpty() && ((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE))
+				pause(false, PR_PAUSE);
 			if (netPauseAsk.remove(it.key())) netPauseShow();
 			it = netSyncGuests.erase(it);
 		}
 		netSendRoster();
 	}
-	if ((np_sync_status().state != NPS_OFF) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
+	if ((np_sync_on()) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
 			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
 		np_sync_end(conf.zx);
 		netHostRole = NPRO_PLAY;
@@ -505,7 +510,7 @@ void MainWin::netUpdate() {
 		netOwnMac.clear();
 		if ((back != conf.macId) || xm_borrowed()) setMachine(back);
 	}
-	if (!netBorrowSaid && (np_sync_status().state == NPS_OFF)) {
+	if (!netBorrowSaid && (!np_sync_on())) {
 		netBorrowSaid = true;
 		if (xm_borrowed()) statusBar->showMessage(" The host's machine settings stay until another machine is picked ", 10000);
 	}
@@ -713,6 +718,31 @@ void MainWin::netTestRoles(int ms, unsigned seed) {
 	next();
 }
 
+// Tests (--np-hostile): a guest, once it is in at that frame end, does what no guest of ours
+// does - greets again, points past the frame, sends records far ahead. The host lets it in once,
+// keeps the point in the frame, and lets it go
+void MainWin::netTestHostile(int frame) {
+	QTimer* t = new QTimer(this);
+	connect(t, &QTimer::timeout, this, [this, t, frame]() {
+		const npSyncStatus ss = np_sync_status();
+		if (!np_sync_guest() || (ss.state == NPS_CATCHING) || (ss.frame < frame)) return;
+		t->stop();
+		t->deleteLater();
+		xlog(XLG_INPUT, XLL_INFO, "netplay test: a hostile guest at frame %i", np_sync_status().frame);
+		netSendHello();
+		npwPut o;
+		o.u8(NPW_POINT);
+		o.u8(0);
+		o.u8(NPP_ON);
+		o.u8(1);
+		o.u16(0xffff);
+		o.u16(0xffff);
+		np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
+		np_sync_test_far(80);
+	});
+	t->start(20);
+}
+
 // Tests (--np-open): the host opens a file as a person would, once the session stands at
 // that frame end with a guest in
 void MainWin::netTestOpen(int frame, const QString& path) {
@@ -847,7 +877,7 @@ void MainWin::netSetRole(int peer, int role) {
 // host: its own role. Its machine leads as ever and slot 0 stays its: a navigator or an
 // observer only takes its hands off it
 void MainWin::netSetHostRole(int role) {
-	if ((np_status().role != NP_ROLE_HOST) || (np_sync_status().state == NPS_OFF) || (role == netHostRole)) return;
+	if ((np_status().role != NP_ROLE_HOST) || (!np_sync_on()) || (role == netHostRole)) return;
 	if (netHostRole == NPRO_NAV) netPtrGone(NP_HOST_ID);
 	netHostRole = role;
 	np_sync_hands(role == NPRO_PLAY);
@@ -867,7 +897,7 @@ void MainWin::netSetColor(int id, int color) {
 
 // host: every guest to observe, the slots back, the host's own in its hands
 void MainWin::netAllObserve() {
-	if ((np_status().role != NP_ROLE_HOST) || (np_sync_status().state == NPS_OFF)) return;
+	if ((np_status().role != NP_ROLE_HOST) || (!np_sync_on())) return;
 	for (int peer : netSyncGuests.keys())
 		netSetRole(peer, NPRO_OBSERVE);
 	netSetHostRole(NPRO_PLAY);
@@ -920,7 +950,7 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		}
 	}
 	mnu->addSeparator();
-	if (np_sync_status().state != NPS_OFF)
+	if (np_sync_on())
 		mnu->addAction("Players...", this, [this]() {
 			net_players_window(this, [this]() {return netPlayers();}, [this](int peer, int role) {netSetRole(peer, role);},
 				[this](int id, int color) {netSetColor(id, color);});

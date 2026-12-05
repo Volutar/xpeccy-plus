@@ -202,8 +202,8 @@ void xCheatWin::pokeByHand() {
 	int val = fieldValue(valDec, 0xff);
 	if ((adr < 0) || (val < 0)) return;
 	int res = cheats_hand_poke(conf.zx, adr, val);
-	if (res == CHT_RZX) {
-		note("An RZX is playing: no POKEs while it plays.");
+	if ((res == CHT_RZX) || (res == CHT_GUEST)) {
+		note((res == CHT_RZX) ? "An RZX is playing: no POKEs while it plays." : "In a netplay session, POKEs are the host's.");
 		return;
 	}
 	if (res != POK_FITS) {
@@ -276,6 +276,7 @@ void xCheatWin::onClick(QTreeWidgetItem* it, int col) {
 	}
 	switch (res) {
 		case CHT_RZX: note("An RZX is playing: no POKEs while it plays."); break;
+		case CHT_GUEST: note("In a netplay session, POKEs are the host's."); break;
 		case POK_NO_PAGE: note(QString("\"%0\" POKEs a 128K page this machine lacks.").arg(name)); break;
 		case POK_NO_RAM: note(QString("\"%0\" POKEs where the machine has no RAM now.").arg(name)); break;
 		case CHT_NO_LABEL:

@@ -7,6 +7,7 @@
 #include "diskwin.h"
 #include "xgui.h"
 #include "../xcore/xcore.h"
+#include "../xcore/npsync.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../filer.h"
 
@@ -106,8 +107,13 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 		int drv = drive();
 		if (drv >= 0) conf.zx->dif->flp[drv]->protect = on ? 1 : 0;
 	});
-	connect(fast, &QCheckBox::clicked, this, [](bool on) {
+	connect(fast, &QCheckBox::clicked, this, [this](bool on) {
+		if (np_sync_refuse()) {			// the session's, the host's
+			fast->setChecked(!on);
+			return;
+		}
 		setFlagBit(on, &fdcFlag, FDC_FAST);
+		np_event(NPV_MEDIA);
 		saveConfig();
 	});
 	connect(toTape, &QToolButton::released, this, [this]() {copyToTape();});

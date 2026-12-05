@@ -3,6 +3,7 @@
 // themselves are filer.cpp's.
 
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "filer.h"
 #include "xcore/xcore.h"
 #include "xcore/saves.h"
@@ -66,7 +67,7 @@ int MainWin::saveState(int kind) {
 
 // a save put back, on the machine it was taken on
 bool MainWin::loadState(const QString& path) {
-	if (netHostOnly()) return false;
+	if (np_sync_refuse()) return false;
 	viewEnd();
 	char id[256] = "";
 	szx_machine_of(path.toLocal8Bit().constData(), id, sizeof(id));
@@ -84,7 +85,7 @@ void MainWin::quickSave() {
 
 // the newest quick save of the game, else the one held in memory
 void MainWin::quickLoad() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	viewEnd();
 	QList<xSave> list = saves_list(saves_dir(false), SAVE_QUICK);
 	bool done = false;
@@ -98,7 +99,7 @@ void MainWin::quickLoad() {
 }
 
 void MainWin::quickUndo() {
-	if (netHostOnly()) return;
+	if (np_sync_refuse()) return;
 	std::string mac = quick_undo_machine();
 	bool done = false;
 	if (!mac.empty()) {

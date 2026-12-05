@@ -303,6 +303,77 @@ void np_mach_clear(Computer* comp, npMach* m) {
 	mouseReleaseAll(comp->mouse);
 }
 
+// the same key, as the side that pressed it tells: by its host key, else by what it presses
+static int npt_same(const keyEntry* a, const keyEntry* b) {
+	if (a->key != b->key) return 0;
+	if (a->key) return 1;
+	return !memcmp(a->zxKey, b->zxKey, sizeof(a->zxKey));
+}
+
+void npt_feed(npTrack* t, const unsigned char* rec, int len) {
+	npRd d = {rec, len, 0};
+	while ((d.pos < d.len) && !rd_broken(&d)) {
+		switch (get_byte(&d)) {
+			case NPE_KEY: {
+				keyEntry e;
+				int flags = get_uint(&d);
+				get_entry(&d, &e);
+				if (rd_broken(&d)) return;
+				if (flags & NPK_DOWN) {
+					if (t->keys < NPT_KEYS) {
+						t->key[t->keys] = e;
+						t->flags[t->keys++] = flags & ~NPK_DOWN;
+					}
+					break;
+				}
+				for (int i = 0; i < t->keys; i++) {
+					if (((t->flags[i] & NPK_RAW) != (flags & NPK_RAW)) || !npt_same(&t->key[i], &e)) continue;
+					t->keys--;
+					t->key[i] = t->key[t->keys];
+					t->flags[i] = t->flags[t->keys];
+					break;
+				}
+				break;
+			}
+			case NPE_NXROW: {
+				int row = get_byte(&d) & 7;
+				int col = get_byte(&d) & 7;
+				if (get_byte(&d)) t->rows[row] |= (1 << col);
+				else t->rows[row] &= ~(1 << col);
+				break;
+			}
+			case NPE_JOY: {
+				int which = get_byte(&d) & 1;
+				t->joy[which] = get_byte(&d);
+				break;
+			}
+			case NPE_MOUSE:
+				get_int(&d);
+				get_int(&d);
+				t->mbtn = get_byte(&d) & 7;
+				get_int(&d);
+				break;
+			case NPE_NMI:
+				t->nmi = get_byte(&d) ? 1 : 0;
+				break;
+			default:
+				return;
+		}
+	}
+}
+
+void npt_release(const npTrack* t, npRec* out) {
+	for (int i = 0; i < t->keys; i++)
+		npr_key(out, &t->key[i], t->flags[i]);
+	for (int r = 0; r < 8; r++)
+		for (int c = 0; c < 8; c++)
+			if (t->rows[r] & (1 << c)) npr_nxrow(out, r, c, 0);
+	for (int j = 0; j < 2; j++)
+		if (t->joy[j]) npr_joy(out, j, 0);
+	if (t->mbtn) npr_mouse(out, 0, 0, 0, 0);
+	if (t->nmi) npr_nmi(out, 0);
+}
+
 // The hold
 
 void np_hold_get(npHold* h, Computer* comp, const npMach* m) {
