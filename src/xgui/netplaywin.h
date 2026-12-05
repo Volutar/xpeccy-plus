@@ -52,6 +52,12 @@ QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
+// with no window: host a session as the Host window last set it (--host, Host at start);
+// password empty: none
+void net_host_now(const QString& password);
+// with no window (--join): the session of that name on the lobbies kept, any if empty,
+// joined once it is listed; say tells how it goes
+void net_join_now(const QString& session, const QString& password, std::function<void(const QString&)> say);
 // Guests' Pause (NPGP_*): its name, and a list of the three set to conf's
 QString net_guest_pause_name(int rule);
 class QComboBox;

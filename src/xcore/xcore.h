@@ -1142,6 +1142,8 @@ struct xConfig {
 		unsigned relayOnly:1;	// hosting: no one learns this side's address
 		unsigned guestPause:2;	// hosting: what a guest's Pause does, NPGP_* (npwire.h)
 		unsigned marksShot:1;	// the pointers and marks go into screenshots and video too
+		unsigned hostAtStart:1;	// a session hosted at start, as the Host window last set it
+		unsigned admitAll:1;	// hosting: a guest with the right password (any, with none) let in unasked
 		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
 	} netplay;
 	struct {

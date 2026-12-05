@@ -28,6 +28,7 @@
 #include <QStyle>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <memory>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -220,6 +221,9 @@ void net_host_dialog(QWidget* parent) {
 	QComboBox* server = net_server_box();
 	QCheckBox* relay = new QCheckBox;
 	relay->setChecked(conf.netplay.relayOnly);
+	QCheckBox* unasked = new QCheckBox;
+	unasked->setChecked(conf.netplay.admitAll);
+	unasked->setObjectName("npUnasked");
 	QComboBox* guestPause = net_guest_pause_box();
 	guestPause->setObjectName("npGuestPause");
 	guestPause->setFixedWidth(guestPause->sizeHint().width());
@@ -243,6 +247,7 @@ void net_host_dialog(QWidget* parent) {
 	sheet.field("Server", server, QString(), ":/images/server.png");
 	sheet.line();
 	sheet.check(relay, "Relay only", "Guests never see your address");
+	sheet.check(unasked, "Without asking", "Guests with the password come straight in");
 	tip(sheet.field("Guests' Pause", guestPause, QString(), ":/images/time-pause-16.png"), guestPause,
 		"What a guest's Pause does");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
@@ -276,10 +281,88 @@ void net_host_dialog(QWidget* parent) {
 	c.relayOnly = relay->isChecked();
 	conf.netplay.session = session->text().trimmed().toStdString();
 	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
+	conf.netplay.admitAll = unasked->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = guestPause->currentData().toInt();
 	net_keep_server(QString::fromStdString(c.server));
 	saveConfig();
 	np_host(c);
+}
+
+void net_host_now(const QString& password) {
+	const QString url = net_url(net_server());
+	if (url.isEmpty()) return;
+	const QStringList servers = net_servers(url);
+	npHostConf c;
+	c.server = servers[0].toStdString();
+	if (servers.size() > 1) c.fallback = servers[1].toStdString();
+	c.name = net_name();
+	const QString kept = QString::fromStdString(conf.netplay.session).trimmed();
+	c.session = kept.isEmpty() ? net_machine().toStdString() : kept.toStdString();
+	c.machine = net_machine().toStdString();
+	c.app = net_app();
+	c.password = password.toStdString();
+	c.relayOnly = conf.netplay.relayOnly;
+	np_host(c);
+}
+
+#define NET_JOIN_TRIES	120		// --join looks for its session once a second this many times
+
+struct netJoinHunt {
+	QString session, password;
+	std::function<void(const QString&)> say;
+	int left = NET_JOIN_TRIES;
+};
+
+// one round: every lobby kept asked; the first answer with the session joins it, and with
+// none in any, again a second later
+static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
+	if (np_status().role != NP_ROLE_OFF) return;		// in a session meanwhile: done
+	const QString url = net_url(net_server());
+	if (url.isEmpty()) {
+		h->say(" No server to look on ");
+		return;
+	}
+	const QStringList servers = net_servers(url);
+	auto answers = std::make_shared<int>(0);
+	auto done = std::make_shared<bool>(false);
+	for (const QString& from : servers) {
+		np_list(from.toStdString(), [h, from, answers, done, n = (int)servers.size()](bool ok, const std::vector<npSessionInfo>& sessions, const std::string&) {
+			// the list comes on the lobby's thread
+			QMetaObject::invokeMethod(qApp, [h, from, answers, done, n, ok, sessions]() {
+				if (*done) return;
+				(*answers)++;
+				for (const npSessionInfo& s : ok ? sessions : std::vector<npSessionInfo>()) {
+					if (!h->session.isEmpty() && QString::fromStdString(s.name).compare(h->session, Qt::CaseInsensitive)) continue;
+					*done = true;
+					if (np_status().role != NP_ROLE_OFF) return;
+					npJoinConf c;
+					c.server = from.toStdString();
+					c.session = s.id;
+					c.name = net_name();
+					c.app = net_app();
+					c.password = h->password.toStdString();
+					np_join(c);
+					return;
+				}
+				if (*answers < n) return;
+				*done = true;
+				if (--h->left <= 0) {
+					h->say(" No such session on the server ");
+					return;
+				}
+				QTimer::singleShot(1000, qApp, [h]() {net_join_hunt(h);});
+			}, Qt::QueuedConnection);
+		});
+	}
+}
+
+void net_join_now(const QString& session, const QString& password, std::function<void(const QString&)> say) {
+	auto h = std::make_shared<netJoinHunt>();
+	h->session = session.trimmed();
+	h->password = password;
+	h->say = say;
+	h->say(h->session.isEmpty() ? QString(" Looking for a session ") : QString(" Looking for %0 ").arg(h->session));
+	net_join_hunt(h);
 }
 
 // ------------------------------------------------------------ Join
@@ -359,6 +442,7 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	role->addItem("Navigator", NPRO_NAV);
 	role->addItem("Observer", NPRO_OBSERVE);
 	role->setObjectName("npJoinRole");
+	role->setCurrentIndex(qMax(0, role->findData(net_join_role)));		// the last pick, or --role's
 	for (QWidget* w : {(QWidget*)name, (QWidget*)role, (QWidget*)pass}) w->setFixedWidth(NET_FIELD_W);	// as in Host
 	sheet.field("Your name", name, QString(), ":/images/profile.png");
 	QLabel* roleName = sheet.field("Join as", role);

@@ -117,6 +117,12 @@ void help() {
 	printf("--poke LIST\t\ta trainer for the Cheats window, unticked: [NAME=]POKE[:POKE...],\n");
 	printf("\t\t\tPOKE = [PAGE/]ADR,VAL[,ORG], VAL may be ? (asked when ticked), ADR a label\n");
 	printf("\t\t\t(+N/-N), placed when ticked. Repeat for more\n");
+	printf("--host\t\t\thost a netplay session at start, as the Host window last set it\n");
+	printf("--join [NAME]\t\tjoin the netplay session of that name, or the first listed, once it is there\n");
+	printf("--session-name NAME\tyour session's name, kept in Options (Qt takes --session itself)\n");
+	printf("--password PASS\t\tthe session's password for --host or --join\n");
+	printf("--player-name NAME\tyour name in netplay sessions, kept in Options\n");
+	printf("--role ROLE\t\tfor --join and the Join window: play, nav (navigator) or observe\n");
 	printf("--log\t\t\twrite a log file to logs/<date>/ beside the binary\n");
 	printf("--no-log\t\tno log file, whatever the options say\n");
 	printf("--log-console\t\talso write the log to stderr\n");
@@ -1035,6 +1041,8 @@ int main(int ac,char** av) {
 	int bnSplit = 0;		// hash so that a run cut by a snapshot and one that is not compare
 	int npLocal = 0;		// --np-local
 	int npTestRole = 0;		// --np-host, --np-join: NP_ROLE_*
+	int netCli = 0;			// --host, --join: NP_ROLE_*
+	QString netCliJoin, netCliPass;	// --join's NAME; --password
 	const char* npTestServer = NULL;
 	int npTestEvents = 0;		// --np-events: ms between the host's events, about
 	int npTestRoles = 0;		// --np-roles: ms between the host's role changes, about
@@ -1085,6 +1093,11 @@ int main(int ac,char** av) {
 			bnSplit = 1;
 		} else if (!strcmp(parg,"--np-local")) {
 			npLocal = 1;
+		} else if (!strcmp(parg,"--host")) {
+			netCli = NP_ROLE_HOST;
+		} else if (!strcmp(parg,"--join")) {
+			netCli = NP_ROLE_GUEST;
+			if ((i < ac) && (av[i][0] != '-')) netCliJoin = QString::fromLocal8Bit(av[i++]);
 		} else if (!strcmp(parg,"--bench-rzx-rec-final")) {
 			ethread.benchRecFinal = 1;
 		} else if (!strcmp(parg,"--video-auto")) {
@@ -1198,6 +1211,18 @@ int main(int ac,char** av) {
 				np_bench_cfg.log = av[i++];
 			} else if (!strcmp(parg,"--bench-np-portable")) {
 				np_bench_cfg.portable = 1;
+			} else if (!strcmp(parg,"--session-name")) {
+				conf.netplay.session = QString::fromLocal8Bit(av[i++]).trimmed().toStdString();
+			} else if (!strcmp(parg,"--password")) {
+				netCliPass = QString::fromLocal8Bit(av[i++]);
+			} else if (!strcmp(parg,"--player-name")) {
+				conf.netplay.name = QString::fromLocal8Bit(av[i++]).trimmed().left(24).toStdString();
+			} else if (!strcmp(parg,"--role")) {
+				const char* r = av[i++];
+				if (!strcmp(r, "play")) net_join_role = NPRO_PLAY;
+				else if (!strcmp(r, "nav") || !strcmp(r, "navigator")) net_join_role = NPRO_NAV;
+				else if (!strcmp(r, "observe") || !strcmp(r, "observer")) net_join_role = NPRO_OBSERVE;
+				else cli_warn("--role is play, nav or observe");
 			} else if (!strcmp(parg,"--np-host")) {
 				npTestRole = NP_ROLE_HOST;
 				npTestServer = av[i++];
@@ -1418,6 +1443,10 @@ int main(int ac,char** av) {
 		np_frame_source = [](Computer* comp, int, int frame) {np_test_keys_step(comp, frame);};
 	}
 	if (npTestRole) mwin.netTestStart(npTestRole, QString::fromLocal8Bit(npTestServer));
+	else if (!hlp && ((netCli == NP_ROLE_HOST) || (!netCli && conf.netplay.hostAtStart)))
+		net_host_now(netCliPass);
+	else if (!hlp && (netCli == NP_ROLE_GUEST))
+		net_join_now(netCliJoin, netCliPass, [&mwin](const QString& s) {mwin.setMessage(s, 4.0);});
 	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed);
 	if ((npTestRole == NP_ROLE_HOST) && npTestRoles) mwin.netTestRoles(npTestRoles, npTestSeed);
 	if ((npTestRole == NP_ROLE_HOST) && npTestOpen) {

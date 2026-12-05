@@ -560,7 +560,8 @@ void MainWin::netUpdate() {
 		const QString join = QString::fromStdString(q.join);
 		waiting.insert(join);
 		if (netAsks.contains(join)) continue;
-		if (netTest == NP_ROLE_HOST) {
+		// the password was checked before the question: Without asking lets it in now
+		if ((netTest == NP_ROLE_HOST) || conf.netplay.admitAll) {
 			netAsks.insert(join, nullptr);
 			np_answer(q.join, true);
 			continue;
@@ -896,6 +897,12 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		QAction* open = mnu->addAction("Take New Guests", this, [](bool on) {np_set_open(on);});
 		open->setCheckable(true);
 		open->setChecked(st.open);
+		QAction* unasked = mnu->addAction("Let In Without Asking", this, [](bool on) {
+			conf.netplay.admitAll = on ? 1 : 0;
+			saveConfig();
+		});
+		unasked->setCheckable(true);
+		unasked->setChecked(conf.netplay.admitAll);
 		QMenu* gp = mnu->addMenu(QIcon(":/images/time-pause-16.png"), "Guests' Pause");
 		QActionGroup* grp = new QActionGroup(gp);
 		for (int r : {NPGP_ALL, NPGP_ASK, NPGP_OFF}) {

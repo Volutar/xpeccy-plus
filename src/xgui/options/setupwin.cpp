@@ -4569,6 +4569,16 @@ void SetupWin::buildNetwork() {
 	cbNetGuestPause = net_guest_pause_box();
 	cbNetGuestPause->setObjectName("optNetGuestPause");
 	field(grid, ":/images/time-pause-16.png", tr("Guests' Pause"), cbNetGuestPause, tr("What a guest's Pause does"));
+	cbNetUnasked = new QCheckBox;
+	cbNetUnasked->setObjectName("optNetUnasked");
+	savesRow(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),
+		tr("With no password: anyone who knocks"));
+	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+	cbNetHostStart = new QCheckBox;
+	cbNetHostStart->setObjectName("optNetHostStart");
+	savesRow(grid, cbNetHostStart, tr("Host at start"), tr("A session as set here, at each start"),
+		tr("With no password: --password gives one"));
+	names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
 
 	grid = savesGroup(lay, ":/images/servers.png", tr("Servers"));
 	grids.push_back(grid);
@@ -4629,6 +4639,8 @@ void SetupWin::fillNetwork() {
 	cbNetRelay->setChecked(conf.netplay.relayOnly);
 	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
 	cbNetMarksShot->setChecked(conf.netplay.marksShot);
+	cbNetUnasked->setChecked(conf.netplay.admitAll);
+	cbNetHostStart->setChecked(conf.netplay.hostAtStart);
 	lwNetLobby->clear();
 	for (const QString& s : net_build_servers()) {
 		QListWidgetItem* it = new QListWidgetItem(s, lwNetLobby);
@@ -4656,6 +4668,8 @@ void SetupWin::applyNetwork() {
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
 	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
+	conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;
+	conf.netplay.hostAtStart = cbNetHostStart->isChecked() ? 1 : 0;
 	// the user's lobbies, cleaned: one that is no address, or one twice, goes
 	const QStringList own = net_build_servers();
 	QStringList kept;
