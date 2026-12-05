@@ -20,10 +20,9 @@
 #define MARK_FADE_MS	700	// ...then fade out together
 #define PTR_SEND_MS	33	// this side's pointer goes this often at most
 #define MARK_TICK_MS	33
-#define RING_DOTS	8	// a click's ring grows to this radius (dots of the picture)...
-#define RING_GROW_MS	300
-#define RING_FADE_MS	300	// ...then on by half as much again, fading out
-#define RING_THICK	5.0	// its line at its widest, to the pen's: thicker as it widens
+#define RING_DOTS	12	// a click's ripple spreads to this radius (dots of the picture)...
+#define RING_MS		450	// ...in this long...
+#define RING_HOLD	0.33	// ...fading from this share of it on
 #define CLICK_DOTS	2	// a stroke no longer than this (dots) is a click: a ring
 #define MARK_STEP	4	// a stroke's points this far apart at least (quarter dots: a dot)
 #define MARK_POINTS	4000	// a participant's lines keep this many points at most: the oldest go
@@ -299,7 +298,7 @@ void MainWin::netMarksTick() {
 			m.strokes.clear();
 			m.gen = ++inkGen;
 		}
-		while (!m.rings.isEmpty() && (now - m.rings.first().t > RING_GROW_MS + RING_FADE_MS)) m.rings.removeFirst();
+		while (!m.rings.isEmpty() && (now - m.rings.first().t > RING_MS)) m.rings.removeFirst();
 		if (m.on && !m.pen && (now - m.movedAt > PTR_IDLE_MS + PTR_FADE_MS)) m.on = false;	// gone to rest
 		if (m.strokes.isEmpty() && m.rings.isEmpty() && !m.on && !m.pen) {
 			it = netMarkOf.erase(it);
@@ -338,7 +337,7 @@ struct netMarkView {
 	QList<QVector<QPoint>> strokes;	// the lines done...
 	QVector<QPoint> cur;		// ...and the one being drawn
 	qreal alpha = 1.0;		// the lines' fade
-	struct ring {QPoint at; qreal r; qreal a; qreal w;};	// r in dots; w the line to the pen's
+	struct ring {QPoint at; qreal r; qreal a;};	// r in dots
 	QList<ring> rings;
 };
 
@@ -376,18 +375,13 @@ std::vector<netMarkView> MainWin::netMarksView(bool own) {
 				if (!stroke_click(m.strokes.last())) v.cur = m.strokes.last();	// a click is a ring once it ends
 			}
 		}
-		// a click's ring: out to its size at once, then on a little as it fades
+		// a click's ripple: out fast, slowing, as a ring on water; it fades from a third on
 		for (const MainWin::netRing& r : m.rings) {
-			const double p = now - r.t;
-			if (p < RING_GROW_MS) {
-				const double x = qMax(0.0, p / RING_GROW_MS);
-				const double rad = RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x));
-				v.rings.push_back({r.at, rad, 1.0, 1.0 + (RING_THICK - 1.0) * rad / (RING_DOTS * 1.5)});
-			} else if (p < RING_GROW_MS + RING_FADE_MS) {
-				const double q = (p - RING_GROW_MS) / RING_FADE_MS;
-				const double rad = RING_DOTS * (1.0 + 0.5 * q);
-				v.rings.push_back({r.at, rad, 1.0 - q, 1.0 + (RING_THICK - 1.0) * rad / (RING_DOTS * 1.5)});
-			}
+			const double x = qBound(0.0, (now - r.t) / (double)RING_MS, 1.0);
+			if (x >= 1.0) continue;
+			const double rad = RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x) * (1.0 - x));
+			const double a = (x < RING_HOLD) ? 1.0 : 1.0 - (x - RING_HOLD) / (1.0 - RING_HOLD);
+			v.rings.push_back({r.at, rad, a});
 		}
 		const qint64 rest = now - m.movedAt;
 		if (!m.pen && (rest > PTR_IDLE_MS)) v.ptrAlpha = qMax(0.0, 1.0 - (rest - PTR_IDLE_MS) / (double)PTR_FADE_MS);
@@ -491,7 +485,7 @@ static void lines_paint(QPainter& pnt, const QList<QVector<QPoint>>& lines, cons
 
 static QRectF ring_box(const netMarkView::ring& g, const markMap& map, double dot, double ax) {
 	const qreal r = g.r * dot;
-	const qreal m = mark_width(dot) * g.w / 2 + 2;
+	const qreal m = mark_width(dot) / 2 + 3;
 	const QPointF at = map(g.at);
 	return QRectF(at.x() - r * ax - m, at.y() - r - m, 2 * (r * ax + m), 2 * (r + m));
 }
@@ -500,12 +494,30 @@ static void ring_paint(QPainter& pnt, const netMarkView::ring& g, QColor col, co
 	col.setAlphaF(g.a);
 	const QPointF at = map(g.at);
 	const qreal r = g.r * dot;
-	const qreal w = mark_width(dot) * g.w;
+	// a ripple: all but clear inside, thicker towards the edge, a line in the colour round
+	// it with a dark shade under, seen on a light picture and a dark one alike
+	if (r <= 0) return;
+	QRadialGradient fill(QPointF(0, 0), r);
+	QColor c0 = col, c1 = col, c2 = col;
+	c0.setAlphaF(0.10 * g.a);
+	c1.setAlphaF(0.25 * g.a);
+	c2.setAlphaF(0.55 * g.a);
+	fill.setColorAt(0.0, c0);
+	fill.setColorAt(0.6, c1);
+	fill.setColorAt(1.0, c2);
+	const qreal w = mark_width(dot);
+	pnt.save();
+	pnt.translate(at);
+	pnt.scale(ax, 1.0);
+	pnt.setPen(Qt::NoPen);
+	pnt.setBrush(fill);
+	pnt.drawEllipse(QPointF(0, 0), r, r);
 	pnt.setBrush(Qt::NoBrush);
 	pnt.setPen(QPen(QColor(0, 0, 0, int(140 * g.a)), w + 2));
-	pnt.drawEllipse(at, r * ax, r);
+	pnt.drawEllipse(QPointF(0, 0), r, r);
 	pnt.setPen(QPen(col, w));
-	pnt.drawEllipse(at, r * ax, r);
+	pnt.drawEllipse(QPointF(0, 0), r, r);
+	pnt.restore();
 }
 
 // the pointer: an arrow and the name beside it, from its tip; its box from there
