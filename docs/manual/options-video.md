@@ -72,9 +72,9 @@ is the same choice as **View > Display > Bezel**. The slope shows the picture's 
 and with a curved look its opening bends as the screen does.
 
 Each cabinet keeps its own settings. Picked for the first time, it comes with the settings
-and the look (**View > Display**) that suit it: a PVM with the Sony PVM look, the 1084
-with its own. Whatever you change while it is on - a slider, the look - stays with it, and
-comes back when you pick it again. **Defaults** puts its sliders back to its own values.
+that suit it; the look (**View > Display**) stays as you chose it. Whatever slider you
+change while it is on stays with it, and comes back when you pick it again. **Defaults**
+puts its sliders back to its own values.
 
 As soon as the bezel is on, the whole cabinet is in the window. A window at a scale's own
 size grows to make room for it. In fullscreen, or in a window of another size, the picture
