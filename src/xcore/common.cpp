@@ -673,10 +673,7 @@ double xspeed_mult(int pos) {
 
 void xspeed_set(int pos) {
 	pos = toLimits(pos, 0, xspeed_max());
-	if (conf.zx) {
-		np_event(NPV_SPEED);
-		compSetTurbo(conf.zx, xspeed_mult(pos));
-	}
+	if (conf.zx) np_change(NPV_SPEED, [pos]() {compSetTurbo(conf.zx, xspeed_mult(pos));});
 }
 
 static void xtime_set(int mode, double speed) {

@@ -56,6 +56,9 @@ void np_frame_end(Computer*);
 // The autostart reads the machine and presses Play: the bench waits on it frame by frame.
 enum {NPV_STATE = 1, NPV_MEDIA, NPV_SPEED, NPV_POKE};
 void np_event(int kind);
+// the host's change to the machine from the window, and its event, with no frame end between:
+// fn under the emulation's lock, the event after it
+void np_change(int kind, const std::function<void()>& fn);
 
 // What a session turns off or keeps to itself (the guards), and where:
 // - slow motion and fast forward: refused (xspeed_toggle), every side runs at one pace;
@@ -182,7 +185,7 @@ void np_sync_test_cost(int us, int frames);
 void np_sync_test_spoil(int frame);
 // tests: a guest sends records far past the session for this many frame ends (the host lets it go)
 void np_sync_test_far(int frames);
-// tests: from this frame end every frame wants a medium write (one on a guess waits for its records)
+// tests: from this frame end every frame wants a medium write (one on a guess runs again once final)
 void np_sync_test_writes(int frame);
 // tests (--np-keys, ethread.cpp): the bench's key script pressed at the session's frame ends;
 // it returns the frame end past its last key

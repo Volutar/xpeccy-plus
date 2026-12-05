@@ -1501,6 +1501,9 @@ void MainWin::menuHide() {
 void MainWin::tapStateChanged(int wut, int val) {
 	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
+	// the change and its event with no frame end between; opening a file says it itself
+	const bool opening = (wut == TW_STATE) && (val == TWS_OPEN);
+	if (!opening) emu_lock();
 	switch(wut) {
 		case TW_STATE:
 			switch(val) {
@@ -1533,7 +1536,9 @@ void MainWin::tapStateChanged(int wut, int val) {
 			emit s_tape_upd(comp->tape);
 			break;
 	}
+	if (opening) return;
 	np_event(NPV_MEDIA);		// the host's tape went another way: everyone's does
+	emu_unlock();
 }
 
 // the rzx player plays the file it shows again

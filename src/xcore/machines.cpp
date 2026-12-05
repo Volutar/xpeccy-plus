@@ -368,9 +368,10 @@ int xm_turbo_index(Computer* comp) {
 
 // put the board on one of them; a reset brings hwMul back from turboStep
 void xm_turbo_step(Computer* comp, int idx) {
-	np_event(NPV_SPEED);
-	comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
-	compSetHwTurbo(comp, comp->turboStep);
+	np_change(NPV_SPEED, [comp, idx]() {
+		comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
+		compSetHwTurbo(comp, comp->turboStep);
+	});
 }
 
 // a board that takes it, picked or on the board
@@ -1752,9 +1753,18 @@ bool xm_set(std::string id) {
 static bool rom_plain_name(const std::string& key, const std::string& val) {
 	std::vector<int> num;
 	const std::string name = ((key.compare(0, 3, "rom") == 0) && (key.size() > 3) && isdigit((unsigned char)key[3])) ? split_tail_nums(val, 2, num) : val;
-	if (name.empty() || (name == ".") || (name == "..")) return false;
+	if (name.empty()) return true;		// a bank emptied
+	if ((name == ".") || (name == "..")) return false;
 	for (char c : name)
 		if ((c == '/') || (c == '\\') || (c == ':') || ((unsigned char)c < 32)) return false;
+	// nor a Windows device (CON, NUL, COM1, CONIN$...), whatever follows its first dot
+	std::string stem = name.substr(0, name.find('.'));
+	while (!stem.empty() && (stem.back() == ' ')) stem.pop_back();
+	for (char& c : stem) c = (char)toupper((unsigned char)c);
+	static const char* const devices[] = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$", NULL};
+	for (int i = 0; devices[i]; i++)
+		if (stem == devices[i]) return false;
+	if ((stem.size() == 4) && ((stem.compare(0, 3, "COM") == 0) || (stem.compare(0, 3, "LPT") == 0)) && isdigit((unsigned char)stem[3])) return false;
 	return true;
 }
 

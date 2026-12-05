@@ -562,11 +562,7 @@ void on_bye(int id, const std::string& reason);
 
 // a link's agent, with the session's STUN and TURN; user: the peer's id. Null if
 // libjuice cannot make one (no socket)
-// each peer's np_queued, by id (any thread reads it)
-static std::atomic<uint32_t> peerQueued[256];
-
 npPeer* make_peer(int id, const std::string& name) {
-	peerQueued[id & 255].store(0);
 	npSession& s = M().s;
 	std::unique_ptr<npPeer> p(new npPeer);
 	p->id = id;
@@ -1223,7 +1219,6 @@ void tick() {
 		}
 		if (p->up) {
 			p->chan.tick(t);
-			peerQueued[p->id & 255].store((uint32_t)std::min<size_t>(p->chan.queued(), UINT32_MAX));
 			if (t - p->chan.lastHeard() > 10000000) ends.push_back({p->id, "The connection was lost"});
 			if (p->chan.pingMs() != p->pingShown) {
 				p->pingShown = p->chan.pingMs();
@@ -1443,10 +1438,6 @@ void np_list(const std::string& server,
 		}
 		reply(true, list, std::string());
 	});
-}
-
-size_t np_queued(int peer) {
-	return peerQueued[peer & 255].load();
 }
 
 bool np_send(int peer, int chan, const void* data, size_t size, bool reliable) {
