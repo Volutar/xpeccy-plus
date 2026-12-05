@@ -141,10 +141,13 @@ another role, the host makes the slot's next record let go of everything its rec
 
 A side trusts no peer: a guest's record more than 32 frames past the host's frame end is
 dropped (it comes again when acknowledged), and a guest that keeps sending such, whose
-checksums stay apart three times running, or whose records stop for 5 s while it is heard, is
-let go. A guest takes the host's records up to 6000 frames ahead, a STATE no further back than
-the frames it keeps (32), a clock of 256 times the board's at most, and an opened STATE of
-64 MB at most; it greets once, and a second HELLO from a guest let in is ignored.
+checksums stay apart three times running, or whose records stop for 5 s while it is heard (a
+STATE still on its way to it not counted, up to 30 s), is let go. A guest takes the host's
+records up to 6000 frames ahead, a STATE no further back than the records it still holds, a
+clock of 256 times the board's at most, and an opened STATE of 64 MB at most; it greets once,
+and a second HELLO from a guest let in is ignored. A guest whose write waits for the host's
+records stops waiting at a HOLD past that frame or a STATE: it makes them up and logs nothing
+final until the STATE is in. Without the host's records for 5 s it leaves.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
