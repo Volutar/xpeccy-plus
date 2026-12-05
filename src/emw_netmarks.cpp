@@ -1,5 +1,4 @@
-// Netplay's pointers and marks: each participant that may point (a player, a navigator)
-// shows its pointer over the others' pictures in its colour, with its name, until it rests a
+// Netplay's pointers and marks: each navigator shows its pointer over the others' pictures in its colour, with its name, until it rests a
 // while; a click sends out a ring, a held button draws a line. They are drawn by the window
 // over the picture, never in the machine. A participant's lines stay while it draws and a
 // while after, then fade together: a word written in several strokes stays whole until the
@@ -53,13 +52,13 @@ static const netPlayer* own_row(const std::vector<netPlayer>& list) {
 	return nullptr;
 }
 
-// a player or a navigator, in a session: an observer only watches
+// a navigator, in a session: a player's mouse and hands are the game's, an observer only
+// watches
 bool MainWin::netMayPoint() {
 	if (np_sync_status().state == NPS_OFF) return false;
-	if (np_status().role == NP_ROLE_HOST) return true;		// the host plays (slot 0)
-	const netPlayer* me = own_row(netRoster);
-	if (me) return me->role != NPRO_OBSERVE;
-	return np_sync_status().slot >= 0;
+	const std::vector<netPlayer> list = (np_status().role == NP_ROLE_HOST) ? netPlayers() : netRoster;
+	const netPlayer* me = own_row(list);
+	return me && (me->role == NPRO_NAV);
 }
 
 // this side's marks' owner: the host 0, a guest as the host's list says (-1 not yet)
@@ -227,9 +226,8 @@ void MainWin::netMarksIn(int peer, const uint8_t* data, size_t size) {
 	if (g.bad) return;
 	const npStatus st = np_status();
 	if (st.role == NP_ROLE_HOST) {
-		// a guest in the game and allowed to point; an observer's go nowhere
-		if (!netSyncGuests.contains(peer)) return;
-		if ((netSyncGuests.value(peer) < 0) && !netNavigators.contains(peer)) return;
+		// a navigator in the game; anyone else's go nowhere
+		if (!netSyncGuests.contains(peer) || !netNavigators.contains(peer)) return;
 		owner = peer;
 		npwPut o;
 		point_body(o, owner, flags, pts, 0, pts.size());
@@ -312,7 +310,7 @@ std::vector<netMarkView> MainWin::netMarksView(bool own) {
 	const int me = netOwnId();
 	const qint64 now = mark_now();
 	QMap<int, netMarks> all = netMarkOf;
-	if (own && netPtrOn && (me >= 0)) {
+	if (own && netPtrOn && (me >= 0) && netMayPoint()) {
 		all[me].on = true;
 		all[me].at = netPtrAt;
 		all[me].movedAt = netPtrMovedAt;

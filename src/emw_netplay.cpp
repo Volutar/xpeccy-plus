@@ -184,11 +184,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		if (!g.bad) {
 			netRoster = list;
-			// the marks of one gone go with it
+			// the marks of one gone, or no longer a navigator, go with it
 			for (int id : netMarkOf.keys()) {
-				bool here = false;
-				for (const netPlayer& p : list) if (p.id == id) here = true;
-				if (!here) netMarkOf.remove(id);
+				bool nav = false;
+				for (const netPlayer& p : list) if ((p.id == id) && (p.role == NPRO_NAV)) nav = true;
+				if (!nav) netMarkOf.remove(id);
 			}
 		}
 		return;
@@ -627,6 +627,7 @@ void MainWin::netSetRole(int peer, int role) {
 		}
 		it.value() = slot;
 		netNavigators.remove(peer);
+		netMarkOf.remove(peer);			// a player draws nothing: what it drew goes
 		np_sync_role(peer, slot);
 	} else {
 		if (it.value() > 0) {
@@ -635,7 +636,7 @@ void MainWin::netSetRole(int peer, int role) {
 		}
 		if (role == NPRO_NAV) netNavigators.insert(peer);
 		else netNavigators.remove(peer);
-		// an observer draws nothing: what it drew goes
+		// nor does an observer
 		if (role == NPRO_OBSERVE) netMarkOf.remove(peer);
 	}
 	netSendRoster();
