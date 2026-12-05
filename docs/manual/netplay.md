@@ -181,7 +181,7 @@ their mouse and hands are the game's. A navigator's pointer is an arrow in its c
 its name beside it; at rest for a few seconds, it goes out. Your own is the usual one.
 
 To show something, draw on the picture with the left button held down, or click a place:
-a ring spreads out from it and fades. The others see the line as it is drawn. A drawing
+a ripple spreads out from it and fades. The others see the line as it is drawn. A drawing
 stays while you go on drawing, and fades out a little after your last line, all of it at
 once, so there is time to write a word or draw a way through a maze. Over the picture, a
 navigator's left button is only the pen: a double click there does not switch to full screen.
