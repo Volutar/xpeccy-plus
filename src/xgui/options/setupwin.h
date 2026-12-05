@@ -95,6 +95,9 @@ class SetupWin : public QDialog {
 		void buildSaves();
 		void fillSaves();
 		void applySaves();
+		void buildNetwork();
+		void fillNetwork();
+		void applyNetwork();
 		void fillRecording();
 		void applyRecording();
 		void showFfmpeg();
@@ -177,6 +180,11 @@ class SetupWin : public QDialog {
 		QSpinBox* sbCleanDays;		// 0: never
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
+		// Network: the player's name, the user's lobbies and TURN servers, the test delay
+		QLineEdit* leNetName;
+		class QListWidget* lwNetLobby;
+		class QTableWidget* twNetTurn;
+		QComboBox* cbNetDelay;
 		QCheckBox* cbSnapEmbed;
 		QCheckBox* cbSnapLoad;
 		bool snapTouched = false;	// the box clicked: an answer, no more asking

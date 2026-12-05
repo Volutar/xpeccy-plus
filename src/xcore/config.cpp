@@ -297,6 +297,11 @@ void saveConfig() {
 	if (!conf.netplay.session.empty()) fprintf(cfile, "netplay.session = %s\n", conf.netplay.session.c_str());
 	fprintf(cfile, "netplay.relayonly = %s\n", YESNO(conf.netplay.relayOnly));
 	fprintf(cfile, "netplay.guestpause = %s\n", YESNO(conf.netplay.guestPause));
+	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
+	// percent-encoded, so a space in a password ends no field
+	for (const auto& t : conf.netplay.turn)
+		fprintf(cfile, "netplay.turn = %s %s %s\n", QUrl::toPercentEncoding(QString::fromStdString(t.url)).constData(),
+			QUrl::toPercentEncoding(QString::fromStdString(t.user)).constData(), QUrl::toPercentEncoding(QString::fromStdString(t.pass)).constData());
 	// unset: the build's default, which a later build may change
 	if (conf.upd.check != UPC_UNSET) fprintf(cfile, "update.check = %s\n", upd_check_name[conf.upd.check]);
 	if (conf.upd.channel >= 0) fprintf(cfile, "update.channel = %s\n", upd_channel_name[conf.upd.channel]);
@@ -915,6 +920,8 @@ void loadConfig() {
 	seedConfigDir(sysConfigDir());
 	// a config read again (import, reset) has its own look and knobs, or none
 	conf.vid.shdPreset.clear();
+	conf.netplay.servers.clear();		// a line each
+	conf.netplay.turn.clear();
 	look_store_reload();
 	std::ifstream file(conf.path.confFile);
 	char fname[FILENAME_MAX];
@@ -1610,6 +1617,12 @@ void loadConfig() {
 					if (pnam == "netplay.session") conf.netplay.session = pval;
 					if (pnam == "netplay.relayonly") conf.netplay.relayOnly = arg.b;
 					if (pnam == "netplay.guestpause") conf.netplay.guestPause = arg.b;
+					if ((pnam == "netplay.lobby") && !pval.empty()) conf.netplay.servers.push_back(pval);
+					if (pnam == "netplay.turn") {
+						const QStringList f = QString::fromStdString(pval).split(' ');
+						auto field = [&f](int i) {return (i < f.size()) ? QUrl::fromPercentEncoding(f[i].toLatin1()).toStdString() : std::string();};
+						if (!field(0).empty()) conf.netplay.turn.push_back({field(0), field(1), field(2)});
+					}
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);
 					if (pnam == "update.channel") conf.upd.channel = (pval == "nightly") ? UP_DEV : rec_id(upd_channel_name, pval, -1);	// nightly: before 2026.9
 					if (pnam == "update.last") conf.upd.last = strtoll(pval.c_str(), NULL, 10);

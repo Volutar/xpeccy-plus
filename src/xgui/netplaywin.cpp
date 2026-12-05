@@ -116,9 +116,32 @@ static QStringList net_servers(const QString& url) {
 	return out;
 }
 
-// what goes in the config: empty while it is the build's own
+// the lobby used last (empty while it is the build's own); a new one typed joins the list
 static void net_keep_server(const QString& url) {
 	conf.netplay.server = (url == net_own()) ? std::string() : url.toStdString();
+	if (net_build_servers().contains(url)) return;
+	for (const std::string& s : conf.netplay.servers) if (s == url.toStdString()) return;
+	conf.netplay.servers.push_back(url.toStdString());
+}
+
+QStringList net_build_servers() {
+	return net_own().isEmpty() ? QStringList() : net_servers(net_own());
+}
+
+QString net_lobby_url(const QString& text) {
+	return net_url(text);
+}
+
+// this player's name in a session, and the user's TURN servers
+static std::string net_name() {
+	const QString n = QString::fromStdString(conf.netplay.name).trimmed();
+	return n.isEmpty() ? std::string("Player") : n.toStdString();
+}
+
+static std::vector<npTurnConf> net_turn() {
+	std::vector<npTurnConf> out;
+	for (const auto& t : conf.netplay.turn) out.push_back({t.url, t.user, t.pass});
+	return out;
 }
 
 static std::string net_app() {
@@ -135,8 +158,10 @@ static QComboBox* net_server_box() {
 	QComboBox* box = new QComboBox;
 	box->setEditable(true);
 	box->setInsertPolicy(QComboBox::NoInsert);
-	const QStringList own = net_own().isEmpty() ? QStringList() : net_servers(net_own());
+	const QStringList own = net_build_servers();
 	for (const QString& s : own) box->addItem(s);
+	for (const std::string& s : conf.netplay.servers)
+		if (box->findText(QString::fromStdString(s)) < 0) box->addItem(QString::fromStdString(s));
 	if (own.size() > 1)
 		box->setItemData(0, net_tip({"With the second server below:", "Host falls back to it, Join lists both"}), Qt::ToolTipRole);
 	const QString mine = net_server();
@@ -151,9 +176,6 @@ void net_host_dialog(QWidget* parent) {
 	QDialog dlg(parent);
 	dlg.setWindowTitle("Host a Session");
 	xOptSheet sheet;
-	QLineEdit* name = new QLineEdit(QString::fromStdString(conf.netplay.name));
-	name->setMaxLength(24);
-	name->setPlaceholderText("Player");
 	QLineEdit* session = new QLineEdit(QString::fromStdString(conf.netplay.session));
 	session->setMaxLength(40);
 	session->setPlaceholderText(net_machine());
@@ -166,12 +188,10 @@ void net_host_dialog(QWidget* parent) {
 	guestPause->setChecked(conf.netplay.guestPause);
 	guestPause->setObjectName("npGuestPause");
 	// names for the control port's tests
-	name->setObjectName("npName");
 	session->setObjectName("npSession");
 	pass->setObjectName("npPassword");
 	server->setObjectName("npServer");
 	relay->setObjectName("npRelay");
-	sheet.field("Your name", name);
 	sheet.field("Session", session, "Its name in the list");
 	sheet.field("Password", pass, "Optional: guests type it to join");
 	sheet.field("Server", server);
@@ -200,13 +220,13 @@ void net_host_dialog(QWidget* parent) {
 	const QStringList servers = net_servers(net_url(server->currentText()));
 	c.server = servers[0].toStdString();
 	if (servers.size() > 1) c.fallback = servers[1].toStdString();
-	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
+	c.name = net_name();
 	c.session = session->text().trimmed().isEmpty() ? net_machine().toStdString() : session->text().trimmed().toStdString();
 	c.machine = net_machine().toStdString();
 	c.app = net_app();
 	c.password = pass->text().toStdString();
 	c.relayOnly = relay->isChecked();
-	conf.netplay.name = name->text().trimmed().toStdString();
+	c.turn = net_turn();
 	conf.netplay.session = session->text().trimmed().toStdString();
 	conf.netplay.relayOnly = c.relayOnly ? 1 : 0;
 	conf.netplay.guestPause = guestPause->isChecked() ? 1 : 0;
@@ -225,7 +245,6 @@ class xNetJoinWin : public QDialog {
 	private:
 		QComboBox* server;
 		QTreeWidget* list;
-		QLineEdit* name;
 		QLineEdit* pass;
 		QLabel* state;
 		QPushButton* joinBtn;
@@ -273,18 +292,13 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	list->setMinimumSize(520, 200);
 	lay->addWidget(list, 1);
 	xOptSheet sheet;
-	name = new QLineEdit(QString::fromStdString(conf.netplay.name));
-	name->setMaxLength(24);
-	name->setPlaceholderText("Player");
 	pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);
 	pass->setEnabled(false);
-	sheet.field("Your name", name);
 	sheet.field("Password", pass);
 	lay->addWidget(sheet.body);
 	server->setObjectName("npJoinServer");
 	list->setObjectName("npJoinList");
-	name->setObjectName("npJoinName");
 	pass->setObjectName("npJoinPass");
 	state = new QLabel;
 	state->setTextFormat(Qt::PlainText);		// the server's words
@@ -388,10 +402,10 @@ void xNetJoinWin::join() {
 	npJoinConf c;
 	c.server = it->data(COL_HOST, Qt::UserRole).toString().toStdString();		// the lobby it is on
 	c.session = it->data(COL_NAME, Qt::UserRole).toString().toStdString();
-	c.name = name->text().trimmed().isEmpty() ? std::string("Player") : name->text().trimmed().toStdString();
+	c.name = net_name();
 	c.app = net_app();
 	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
-	conf.netplay.name = name->text().trimmed().toStdString();
+	c.turn = net_turn();
 	net_keep_server(url);
 	saveConfig();
 	asking = true;

@@ -29,3 +29,7 @@ class QDialog* net_ask_window(QWidget* parent, const QString& name, const QStrin
 // of these lines, and a name for a menu (an & is no shortcut)
 QString net_tip(const QStringList& lines);
 QString net_menu_text(const std::string& text);
+
+// the build's own lobbies, as the Server lists show them; an address cleaned, empty if none
+QStringList net_build_servers();
+QString net_lobby_url(const QString& text);

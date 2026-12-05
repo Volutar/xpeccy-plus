@@ -149,6 +149,7 @@ struct npSession {
 	npIce ice;
 	npKey psk = {};
 	bool relayOnly = false;
+	std::vector<npTurnConf> ownTurn;	// the user's TURN servers, put before the lobby's
 	std::string why;
 	std::vector<std::unique_ptr<npPeer>> peers;
 	uint32_t serials = 0;
@@ -440,6 +441,23 @@ bool parse_url(const std::string& url, const char* scheme, std::string* host, in
 	*host = rest.substr(0, c);
 	*port = (c == std::string::npos) ? 3478 : std::atoi(rest.c_str() + c + 1);
 	return !host->empty() && *port > 0 && *port < 65536;
+}
+
+// the lobby's servers with the user's own TURN before its relay, up to 4 of them
+static npIce with_own(npIce ice, const std::vector<npTurnConf>& own) {
+	std::vector<npTurn> mine;
+	for (const npTurnConf& t : own) {
+		npTurn e;
+		const std::string url = (t.url.compare(0, 5, "turn:") == 0) ? t.url : "turn:" + t.url;
+		if (!parse_url(url, "turn", &e.host, &e.port) || (mine.size() >= 4)) continue;
+		e.user = t.user;
+		e.pass = t.pass;
+		mine.push_back(e);
+	}
+	if (mine.empty()) return ice;
+	ice.turn.insert(ice.turn.begin(), mine.begin(), mine.end());
+	ice.relayWhy.clear();
+	return ice;
 }
 
 npIce parse_ice(const QJsonObject& o) {
@@ -1009,7 +1027,7 @@ void host_announce(bool again) {
 			npSession& s = M().s;
 			s.sid = sid;
 			s.token = token;
-			s.ice = ice;
+			s.ice = with_own(ice, s.ownTurn);
 			s.psk = key;
 			s.state = NP_LISTED;
 			s.dirty = true;
@@ -1017,7 +1035,7 @@ void host_announce(bool again) {
 			s.knockSet = np_random(s.knockSecret.data(), s.knockSecret.size());
 			if (s.knockSet) patch(QJsonObject{{"knock", QString::fromStdString(knock_hello(key, s.knockSecret.data()))}});
 			xlog(XLG_NET, XLL_INFO, "netplay: hosting %s, STUN %s:%d, %d relay address(es)%s%s", sid.c_str(),
-				ice.stunHost.c_str(), ice.stunPort, (int)ice.turn.size(), ice.relayWhy.empty() ? "" : ": ", ice.relayWhy.c_str());
+				ice.stunHost.c_str(), ice.stunPort, (int)s.ice.turn.size(), s.ice.relayWhy.empty() ? "" : ": ", s.ice.relayWhy.c_str());
 			M().poller.post([g = s.gen, server = s.server, sid, token, cancel = s.cancel]() {
 				host_poll(g, server, sid, token, cancel);
 			});
@@ -1256,6 +1274,7 @@ void np_host(const npHostConf& conf) {
 		s.hc = conf;
 		s.server = conf.server;
 		s.relayOnly = conf.relayOnly;
+		s.ownTurn = conf.turn;
 		host_announce(false);
 	});
 }
@@ -1268,6 +1287,7 @@ void np_join(const npJoinConf& conf) {
 		s.hc = npHostConf();
 		s.server = conf.server;
 		s.relayOnly = conf.relayOnly;
+		s.ownTurn = conf.turn;
 		s.sid = conf.session;
 		const unsigned gen = s.gen;
 		const QJsonObject b{{"name", QString::fromStdString(conf.name)}, {"app", QString::fromStdString(conf.app)}};
@@ -1287,7 +1307,7 @@ void np_join(const npJoinConf& conf) {
 				s.joinId = join;
 				s.token = token;
 				s.knockLine = knock;
-				s.ice = ice;
+				s.ice = with_own(ice, s.ownTurn);
 				s.psk = key;
 				npPeer* p = make_peer(NP_HOST_ID, "Host");
 				if (!p || juice_gather_candidates(p->agent) < 0) {

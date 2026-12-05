@@ -367,6 +367,8 @@ void MainWin::netTestStart(int role, const QString& server) {
 		c.name = "host";
 		c.machine = conf.macId;
 		c.app = XPRODUCT " " XVERSION;
+		c.relayOnly = conf.netplay.relayOnly;
+		for (const auto& t : conf.netplay.turn) c.turn.push_back({t.url, t.user, t.pass});
 		np_host(c);
 		return;
 	}
@@ -382,6 +384,7 @@ void MainWin::netTestStart(int role, const QString& server) {
 			c.session = id;
 			c.name = conf.netplay.name.empty() ? std::string("guest") : conf.netplay.name;
 			c.app = XPRODUCT " " XVERSION;
+			for (const auto& t : conf.netplay.turn) c.turn.push_back({t.url, t.user, t.pass});
 			np_join(c);
 		}, Qt::QueuedConnection);
 	});
@@ -473,24 +476,12 @@ std::vector<std::pair<int, QString>> MainWin::netPlayers() {
 	return out;
 }
 
-// temporary (netplay-sync testing): this side's packets held back, so its ping grows by as much
-static void net_delay_menu(QMenu* mnu) {
-	QMenu* sub = mnu->addMenu("Test Delay");
-	const int cur = np_test_delay_ms();
-	for (int ms : {0, 20, 50, 100, 150, 200}) {
-		QAction* a = sub->addAction(ms ? QString("+%0 ms").arg(ms) : QString("Off"), [ms]() {np_test_delay(ms, 0);});
-		a->setCheckable(true);
-		a->setChecked(ms == cur);
-	}
-}
-
 void MainWin::fillNetMenu(QMenu* mnu) {
 	mnu->clear();
 	const npStatus st = np_status();
 	if (st.role == NP_ROLE_OFF) {
 		mnu->addAction("Host...", this, [this]() {net_host_dialog(this);});
 		mnu->addAction("Join...", this, [this]() {net_join_window(this);});
-		net_delay_menu(mnu);
 		return;
 	}
 	QString head;
@@ -523,6 +514,5 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		open->setCheckable(true);
 		open->setChecked(st.open);
 	}
-	net_delay_menu(mnu);
 	mnu->addAction("Leave", this, []() {np_leave();});
 }

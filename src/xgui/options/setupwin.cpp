@@ -21,6 +21,9 @@
 #include <QVector3D>
 #include <QPainter>
 #include <QStyledItemDelegate>
+#include <QTableWidget>
+#include <QListWidget>
+#include <QHeaderView>
 #include <QStylePainter>
 #include <QStyleOptionComboBox>
 #include <QLineEdit>
@@ -57,6 +60,8 @@
 #include "xcore/gamepad.h"
 #include "xcore/xcore.h"
 #include "xcore/npsync.h"
+#include "xcore/netplay.h"
+#include "xgui/netplaywin.h"
 #include "xcore/vscalers.h"
 #include "xgui/bezelskin.h"
 #include "xcore/sound.h"
@@ -1336,6 +1341,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	buildFolders();
 	buildPause();
 	buildSaves();
+	buildNetwork();
 	ui.vidViewGBox->setIcon(":/images/grp-picture.png");
 	ui.antiflickerGBox->setIcon(":/images/grp-antiflicker.png");
 	ui.groupBox->setIcon(":/images/grp-screenshot.png");
@@ -1706,6 +1712,7 @@ void SetupWin::fillPages() {
 	setRFIndex(cbFolderWrite, (int)conf.fold.rw);
 	setRFIndex(cbFolderTrash, (int)conf.fold.trash);
 	fillSaves();
+	fillNetwork();
 	ui.cbRewind->setChecked(conf.emu.rewind.on);
 	for (QWidget* w : {(QWidget*)ui.sbRewStep, (QWidget*)ui.labRewStep, (QWidget*)ui.sbRewSecs, (QWidget*)ui.labRewSecs})
 		w->setEnabled(conf.emu.rewind.on);
@@ -2094,6 +2101,7 @@ void SetupWin::apply() {
 	conf.fold.rw = foldRw;
 	conf.fold.trash = getRFIData(cbFolderTrash) ? 1 : 0;
 	applySaves();
+	applyNetwork();
 	int row = cbStart->currentIndex();
 	int ms = (row == 0) ? MS_LAST : (row == 1) ? MS_ASK : (row == 2) ? MS_RESUME : MS_THIS;
 	// unset shows as Last, and stays unset - the first start still asks - until changed
@@ -4494,6 +4502,175 @@ void SetupWin::applySaves() {
 	if (conf.saves.cleanOn) conf.saves.cleanDays = sbCleanDays->value();
 	conf.saves.keepOne = cbKeepOne->isChecked() ? 1 : 0;
 	conf.saves.dir = QDir::fromNativeSeparators(leSaveDir->text().trimmed());
+}
+
+// The Network page, after Saves: what every netplay session takes. Host and Join keep what
+// is the session's own (its name, password, relay only, the server picked).
+
+// a password column: dots, typed in as a password
+class xNetPassItem : public QStyledItemDelegate {
+	public:
+		using QStyledItemDelegate::QStyledItemDelegate;
+		QString displayText(const QVariant& v, const QLocale&) const override {
+			return QString(v.toString().size(), QChar(0x2022));
+		}
+		QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override {
+			QWidget* w = QStyledItemDelegate::createEditor(parent, opt, idx);
+			if (QLineEdit* e = qobject_cast<QLineEdit*>(w)) e->setEchoMode(QLineEdit::Password);
+			return w;
+		}
+};
+
+// a list with Add and Remove beside it, and a note under it
+static void netListRow(QGridLayout* grid, const QString& name, QWidget* list, QToolButton* add, QToolButton* del, const QString& note) {
+	const int row = grid->rowCount();
+	QLabel* lab = new QLabel(name);
+	lab->setBuddy(list);
+	lab->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+	add->setIcon(QIcon(":/images/add.png"));
+	del->setIcon(QIcon(":/images/cancel.png"));
+	QVBoxLayout* side = new QVBoxLayout;
+	side->addWidget(add);
+	side->addWidget(del);
+	side->addStretch(1);
+	QHBoxLayout* box = new QHBoxLayout;
+	box->addWidget(list, 1);
+	box->addLayout(side);
+	grid->addWidget(lab, row, 0);
+	grid->addLayout(box, row, 1);
+	grid->addWidget(savesHint(note), row + 1, 1);
+}
+
+void SetupWin::buildNetwork() {
+	QWidget* page = new QWidget;
+	QVBoxLayout* lay = new QVBoxLayout(page);
+	xIconGroup* box = new xIconGroup(":/images/netplay.png", tr("Netplay"));
+	QGridLayout* grid = new QGridLayout(box);
+	grid->setHorizontalSpacing(12);
+	grid->setVerticalSpacing(8);
+	grid->setColumnStretch(1, 1);
+	lay->addWidget(box);
+
+	leNetName = new QLineEdit;
+	leNetName->setMaxLength(24);
+	leNetName->setPlaceholderText("Player");
+	leNetName->setObjectName("optNetName");
+	QLabel* lab = new QLabel(tr("Your name"));
+	lab->setBuddy(leNetName);
+	grid->addWidget(lab, 0, 0);
+	grid->addWidget(leNetName, 0, 1);
+	grid->addWidget(savesHint(tr("What the other players see")), 1, 1);
+
+	lwNetLobby = new QListWidget;
+	lwNetLobby->setObjectName("optNetLobby");
+	lwNetLobby->setMinimumHeight(lwNetLobby->fontMetrics().height() * 5);
+	QToolButton* lobbyAdd = new QToolButton;
+	QToolButton* lobbyDel = new QToolButton;
+	lobbyAdd->setToolTip(tr("Add a server"));
+	lobbyDel->setToolTip(tr("Remove the server picked"));
+	netListRow(grid, tr("Servers"), lwNetLobby, lobbyAdd, lobbyDel, tr("Host and Join list these; the first ones are built in"));
+	connect(lobbyAdd, &QToolButton::clicked, this, [this]() {
+		QListWidgetItem* it = new QListWidgetItem("https://", lwNetLobby);
+		it->setFlags(it->flags() | Qt::ItemIsEditable);
+		lwNetLobby->setCurrentItem(it);
+		lwNetLobby->editItem(it);
+	});
+	connect(lobbyDel, &QToolButton::clicked, this, [this]() {
+		QListWidgetItem* it = lwNetLobby->currentItem();
+		if (it && (it->flags() & Qt::ItemIsEditable)) delete it;
+	});
+
+	twNetTurn = new QTableWidget(0, 3);
+	twNetTurn->setObjectName("optNetTurn");
+	twNetTurn->setHorizontalHeaderLabels({tr("Address"), tr("User"), tr("Password")});
+	twNetTurn->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+	twNetTurn->verticalHeader()->hide();
+	twNetTurn->setItemDelegateForColumn(2, new xNetPassItem(twNetTurn));
+	twNetTurn->setMinimumHeight(twNetTurn->fontMetrics().height() * 5);
+	QToolButton* turnAdd = new QToolButton;
+	QToolButton* turnDel = new QToolButton;
+	turnAdd->setToolTip(tr("Add a TURN server"));
+	turnDel->setToolTip(tr("Remove the one picked"));
+	netListRow(grid, tr("TURN servers"), twNetTurn, turnAdd, turnDel, tr("Your own relays, tried before the server's"));
+	twNetTurn->setToolTip(tr("Address: host:port (UDP, 3478 if none)"));
+	connect(turnAdd, &QToolButton::clicked, this, [this]() {
+		const int row = twNetTurn->rowCount();
+		twNetTurn->insertRow(row);
+		for (int c = 0; c < 3; c++) twNetTurn->setItem(row, c, new QTableWidgetItem);
+		twNetTurn->setCurrentCell(row, 0);
+		twNetTurn->editItem(twNetTurn->item(row, 0));
+	});
+	connect(turnDel, &QToolButton::clicked, this, [this]() {
+		if (twNetTurn->currentRow() >= 0) twNetTurn->removeRow(twNetTurn->currentRow());
+	});
+
+	cbNetDelay = new QComboBox;
+	cbNetDelay->setObjectName("optNetDelay");
+	for (int ms : {0, 20, 50, 100, 150, 200}) cbNetDelay->addItem(ms ? QString("+%0 ms").arg(ms) : tr("Off"), ms);
+	lab = new QLabel(tr("Test delay"));
+	lab->setBuddy(cbNetDelay);
+	const int row = grid->rowCount();
+	QHBoxLayout* delay = new QHBoxLayout;
+	delay->addWidget(cbNetDelay);
+	delay->addWidget(savesHint(tr("For tests: your packets held back; Off at each start")), 1);
+	grid->addWidget(lab, row, 0);
+	grid->addLayout(delay, row, 1);
+
+	lay->addStretch(1);
+	int at = ui.pages->indexOf(ui.tabEmulation) + 2;		// after Saves
+	ui.pages->insertWidget(at, page);
+	ui.pageList->insertItem(at, new QListWidgetItem(QIcon(":/images/netplay.png"), tr("Network")));
+}
+
+void SetupWin::fillNetwork() {
+	leNetName->setText(QString::fromStdString(conf.netplay.name));
+	lwNetLobby->clear();
+	for (const QString& s : net_build_servers()) {
+		QListWidgetItem* it = new QListWidgetItem(s, lwNetLobby);
+		it->setFlags(Qt::ItemIsEnabled);		// built in: neither edited nor removed
+		it->setForeground(palette().brush(QPalette::Disabled, QPalette::Text));
+		it->setToolTip(tr("Built in"));
+	}
+	for (const std::string& s : conf.netplay.servers) {
+		QListWidgetItem* it = new QListWidgetItem(QString::fromStdString(s), lwNetLobby);
+		it->setFlags(it->flags() | Qt::ItemIsEditable);
+	}
+	twNetTurn->setRowCount(0);
+	for (const auto& t : conf.netplay.turn) {
+		const int row = twNetTurn->rowCount();
+		twNetTurn->insertRow(row);
+		twNetTurn->setItem(row, 0, new QTableWidgetItem(QString::fromStdString(t.url)));
+		twNetTurn->setItem(row, 1, new QTableWidgetItem(QString::fromStdString(t.user)));
+		twNetTurn->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(t.pass)));
+	}
+	const int at = cbNetDelay->findData(np_test_delay_ms());
+	cbNetDelay->setCurrentIndex(at < 0 ? 0 : at);
+}
+
+void SetupWin::applyNetwork() {
+	conf.netplay.name = leNetName->text().trimmed().toStdString();
+	// the user's lobbies, cleaned: one that is no address, or one twice, goes
+	const QStringList own = net_build_servers();
+	QStringList kept;
+	for (int i = 0; i < lwNetLobby->count(); i++) {
+		if (!(lwNetLobby->item(i)->flags() & Qt::ItemIsEditable)) continue;
+		const QString url = net_lobby_url(lwNetLobby->item(i)->text());
+		if (!url.isEmpty() && !own.contains(url) && !kept.contains(url)) kept << url;
+	}
+	conf.netplay.servers.clear();
+	for (const QString& s : kept) conf.netplay.servers.push_back(s.toStdString());
+	// the one used last, removed here: the build's own again
+	if (!kept.contains(QString::fromStdString(conf.netplay.server))) conf.netplay.server.clear();
+	conf.netplay.turn.clear();
+	for (int r = 0; r < twNetTurn->rowCount(); r++) {
+		auto cell = [this, r](int c) {		// a password as typed, spaces and all
+			QTableWidgetItem* it = twNetTurn->item(r, c);
+			const QString t = it ? it->text() : QString();
+			return ((c < 2) ? t.trimmed() : t).toStdString();
+		};
+		if (!cell(0).empty()) conf.netplay.turn.push_back({cell(0), cell(1), cell(2)});
+	}
+	np_test_delay(cbNetDelay->currentData().toInt(), 0);
 }
 
 void SetupWin::buildRecording() {
