@@ -66,9 +66,10 @@ void MainWin::netStrokeEnd(netMarks& m) {
 }
 
 // a navigator, in a session: a player's mouse and hands are the game's, an observer only
-// watches; the host plays
+// watches
 bool MainWin::netMayPoint() {
-	if (!np_sync_guest()) return false;
+	if (np_sync_status().state == NPS_OFF) return false;
+	if (!np_sync_guest()) return netHostRole == NPRO_NAV;
 	const netPlayer* me = net_me(netRoster);
 	return me && (me->role == NPRO_NAV);
 }
@@ -194,6 +195,30 @@ static void point_send(const QMap<int, int>& guests, const npwPut& o) {
 	} else {
 		np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 	}
+}
+
+// host: a participant points no more (it plays or observes now): its pointer goes, a stroke
+// in hand ends and fades as ever, here and at every guest
+void MainWin::netPtrGone(int owner) {
+	npwPut o;
+	point_body(o, owner, 0, QVector<QPoint>(), 0, 0);
+	for (int peer : netSyncGuests.keys())
+		if (peer != owner) np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
+	if (owner == NP_HOST_ID) {
+		netPenDown = false;
+		netPtrOn = false;
+		netPtrDirty = false;
+		netPtrOut.clear();
+	}
+	auto it = netMarkOf.find(owner);
+	if (it == netMarkOf.end()) return;
+	it->on = false;
+	if (it->pen) {
+		it->pen = false;
+		netStrokeEnd(*it);
+		it->drawnAt = mark_now();
+	}
+	netMarkWake();
 }
 
 // this side's pointer and pen, at most every PTR_SEND_MS; a stroke's start and end at once

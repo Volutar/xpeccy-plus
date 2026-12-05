@@ -727,8 +727,7 @@ void xNetPlayersWin::look() {
 			r.name->setTextFormat(Qt::RichText);
 			r.role = net_role_box();
 			r.role->setCurrentIndex(r.role->findData(p.role));
-			// the host's own row stays a player's for now
-			r.role->setEnabled(host && (p.peer >= 0));
+			r.role->setEnabled(host);
 			const int id = p.id;
 			r.color = net_color_button(p.color, host && (id >= 0), [this, id](int c) {if (setColor) setColor(id, c);});
 			r.color->setObjectName(QString("npColor%0").arg(y));
@@ -768,7 +767,7 @@ void xNetPlayersWin::look() {
 		adjustSize();
 	}
 	// the pings change all the time: the labels, not the rows; a role the host picked and
-	// was refused (four play already) goes back to the one it has
+	// was refused (no slot free) goes back to the one it has
 	for (size_t i = 0; i < rows.size(); i++) {
 		const netPlayer& p = players[i];
 		QComboBox* rb = rows[i].role;

@@ -632,6 +632,22 @@ void MainWin::socketRead() {
 		} else {
 			sock->write("nothing\r\n");
 		}
+	} else if (com == "pick") {
+		// pick NAME TEXT: a list's item picked as the user picks it (its activated goes out,
+		// which set-value's change does not send), by object name - the window in front first
+		QComboBox* hit = NULL;
+		foreach(QWidget* w, QApplication::allWidgets()) {
+			QComboBox* cb = qobject_cast<QComboBox*>(w);
+			if (!cb || !cb->isVisible() || (cb->objectName() != prm.value(1))) continue;
+			if (!hit || cb->window()->isActiveWindow()) hit = cb;
+		}
+		const QString val = QString(arr).trimmed().mid(com.size()).trimmed().mid(prm.value(1).size()).trimmed();
+		const int idx = hit ? hit->findText(val) : -1;
+		if (idx >= 0) {
+			hit->setCurrentIndex(idx);
+			emit hit->activated(idx);
+		}
+		sock->write((idx >= 0) ? "ok\r\n" : "nothing\r\n");
 	} else if (com == "set-value") {
 		// set-value NAME VALUE: a field filled in, by object name - the one in the window
 		// in front first. A hex field takes hex, a spin box a number, a list the text of

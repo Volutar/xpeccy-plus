@@ -127,7 +127,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		int slot = watch ? -1 : netSyncGuests.value(peer, 0);
 		if (!slot) slot = net_free_slot(netSyncGuests);
 		if (!slot) {
-			net_refuse(peer, NPR_FULL, "Four play already; join as an observer");
+			net_refuse(peer, NPR_FULL, "No slot is free; join as an observer");
 			return;
 		}
 		netSyncGuests.insert(peer, slot);
@@ -472,6 +472,7 @@ void MainWin::netUpdate() {
 	if ((np_sync_status().state != NPS_OFF) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
 			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
 		np_sync_end(conf.zx);
+		netHostRole = NPRO_PLAY;
 		netSyncGuests.clear();
 		netNavigators.clear();
 		netColors.clear();
@@ -725,7 +726,8 @@ std::vector<netPlayer> MainWin::netPlayers() {
 	netPlayer p;
 	if (st.role == NP_ROLE_HOST) {
 		p.id = NP_HOST_ID;
-		p.slot = 0;
+		p.slot = (netHostRole == NPRO_PLAY) ? 0 : -1;	// its slot's, with its hands
+		p.role = netHostRole;
 		p.color = netColors.value(NP_HOST_ID, 0);
 		p.name = me + " (host)";
 		p.me = true;
@@ -801,18 +803,23 @@ void MainWin::netSendRoster() {
 
 // host: a guest plays (a free slot), points or observes; the slot goes at a frame end
 void MainWin::netSetRole(int peer, int role) {
+	if (peer < 0) {
+		netSetHostRole(role);
+		return;
+	}
 	auto it = netSyncGuests.find(peer);
 	if (it == netSyncGuests.end()) return;
 	if (role == NPRO_PLAY) {
 		if (it.value() > 0) return;
 		const int slot = net_free_slot(netSyncGuests);
 		if (!slot) {
-			setMessage(" Netplay: four play already ");
+			setMessage(" Netplay: no slot is free ");
 			netRosterSent.clear();		// the window's choice goes back
 			netSendRoster();
 			return;
 		}
 		it.value() = slot;
+		if (netNavigators.contains(peer)) netPtrGone(peer);
 		netNavigators.remove(peer);
 		netMarkOf.remove(peer);			// a player draws nothing: what it drew goes
 		np_sync_role(peer, slot);
@@ -821,11 +828,23 @@ void MainWin::netSetRole(int peer, int role) {
 			it.value() = -1;
 			np_sync_role(peer, -1);
 		}
+		if ((role == NPRO_OBSERVE) && netNavigators.contains(peer)) netPtrGone(peer);
 		if (role == NPRO_NAV) netNavigators.insert(peer);
 		else netNavigators.remove(peer);
 		// nor does an observer
 		if (role == NPRO_OBSERVE) netMarkOf.remove(peer);
 	}
+	netSendRoster();
+}
+
+// host: its own role. Its machine leads as ever and slot 0 stays its: a navigator or an
+// observer only takes its hands off it
+void MainWin::netSetHostRole(int role) {
+	if ((np_status().role != NP_ROLE_HOST) || (role == netHostRole)) return;
+	if (netHostRole == NPRO_NAV) netPtrGone(NP_HOST_ID);
+	netHostRole = role;
+	np_sync_hands(role == NPRO_PLAY);
+	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();
 	netSendRoster();
 }
 
@@ -839,11 +858,12 @@ void MainWin::netSetColor(int id, int color) {
 	netSendRoster();
 }
 
-// host: every guest to observe, the slots back
+// host: every guest to observe, the slots back, the host's own in its hands
 void MainWin::netAllObserve() {
 	if ((np_status().role != NP_ROLE_HOST) || (np_sync_status().state == NPS_OFF)) return;
 	for (int peer : netSyncGuests.keys())
 		netSetRole(peer, NPRO_OBSERVE);
+	netSetHostRole(NPRO_PLAY);
 	setMessage(" Netplay: everyone observes ");
 }
 

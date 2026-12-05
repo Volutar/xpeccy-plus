@@ -638,6 +638,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		std::vector<netPlayer> netRoster;	// guest: as the host said it
 		void netSendRoster();
 		void netSetRole(int peer, int role);
+		int netHostRole = 0;			// host: its own, NPRO_* (a player); slot 0 stays its
+		void netSetHostRole(int role);
+		void netPtrGone(int owner);
 		void netSetColor(int id, int color);
 		// pointers and marks over the picture (emw_netmarks.cpp), by owner id: the others' and
 		// this side's own strokes

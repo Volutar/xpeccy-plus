@@ -34,6 +34,7 @@
 
 #include "xcore.h"
 #include "autostart.h"
+#include "npsync.h"
 
 #define AS_SETTLE	150	// frames between the rom waking up and the first key
 #define AS_KEY_HOLD	4	// frames a key is held down
@@ -225,8 +226,11 @@ void autostart_key(Computer* comp, const char* keys, int press) {
 	x_key(comp, &ent, press);
 }
 
+// the autostart's own: in a session into the slot, whatever the host's hands do
 static void as_key(Computer* comp, const asKey* k, int press) {
+	np_in_machine(1);
 	autostart_key(comp, k->keys, press);
+	np_in_machine(0);
 }
 
 int autostart_busy() {

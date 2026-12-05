@@ -64,10 +64,17 @@ typedef struct {
 static std::mutex npInMx;
 static npInSlot npIn[NP_SLOTS + 1];	// the last: an observer's input, taken and dropped
 static int npInTo = 0;			// the slot np_in_* write to, under npInMx
+static int npHandsOff = 0;		// this side's hands reach no slot (a host that points or observes)
+static thread_local int npInMachine = 0;	// the autostart's keys on this thread: the slot's
 
 // this side's input's slot: its own, or with none the last, dropped
 static int np_in_own() {
 	return (npLocal < 0) ? NP_SLOTS : npLocal;
+}
+
+// where this side's hands go: its slot, or the last with none
+static int np_in_hands() {
+	return npHandsOff ? NP_SLOTS : np_in_own();
 }
 
 static void np_in_reset() {
@@ -78,7 +85,11 @@ static void np_in_reset() {
 		npIn[i] = npInSlot{};
 		npIn[i].rec = rec;
 	}
-	npInTo = np_in_own();
+	npInTo = np_in_hands();
+}
+
+void np_in_machine(int on) {
+	npInMachine = on;
 }
 
 static void np_in_slot(int slot) {
@@ -145,7 +156,7 @@ static bool np_same_key(const keyEntry* a, const keyEntry* b) {
 
 static void np_key_event(const keyEntry* ent, int down, int raw, int grab) {
 	std::lock_guard<std::mutex> lk(npInMx);
-	npInSlot& n = npIn[npInTo];
+	npInSlot& n = npIn[npInMachine ? np_in_own() : npInTo];
 	int flags = (raw ? NPK_RAW : 0) | (grab ? NPK_GRAB : 0);
 	if (down) {
 		// up and down again before the frame end: it stays down
@@ -1494,6 +1505,10 @@ static void npl_boundary(Computer* comp) {
 	static npRec made = {NULL, 0, 0};
 	if (np_frame_source) np_frame_source(comp, -1, cur);
 	np_take(np_in_own(), &made);
+	if (np_in_own() != NP_SLOTS) {		// hands that reach no slot: what they did goes
+		static npRec gone = {NULL, 0, 0};
+		np_take(NP_SLOTS, &gone);
+	}
 	npl_delay(comp, !made.len);
 	if (npL.host && npl_table_take()) {	// the players' table: everyone's from this frame end
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the players' table changed at frame %i", cur);
@@ -1620,6 +1635,10 @@ bool np_sync_wait(Computer* comp) {
 }
 
 static void npl_reset() {
+	{
+		std::lock_guard<std::mutex> lk(npInMx);
+		npHandsOff = 0;
+	}
 	npL.state = NPS_OFF;
 	npL.host = 0;
 	npL.hostPeer = -1;
@@ -1690,7 +1709,7 @@ bool np_sync_mouse_mine() {
 	const npSyncStatus st = np_sync_status();
 	if (st.state == NPS_OFF) return true;
 	const int slot = st.slot;
-	if (slot < 0) return false;
+	if ((slot < 0) || npHandsOff) return false;
 	std::lock_guard<std::mutex> lk(npL.mx);
 	return npL.tableSeen[slot].mouse != 0;
 }
@@ -2013,6 +2032,20 @@ bool np_sync_refuse() {
 	if (!np_sync_guest()) return false;
 	if (np_refused) np_refused();
 	return true;
+}
+
+void np_sync_hands(int on) {
+	if (!on == !!npHandsOff) return;
+	if (!on) np_in_release_all();		// the keys go up in the slot they went down in...
+	std::lock_guard<std::mutex> lk(npInMx);
+	if (!on) {				// ...and the pads and the mouse's buttons
+		npInSlot& n = npIn[npInTo];
+		n.joy[0] = n.joy[1] = 0;
+		n.mbtn = 0;
+	}
+	npHandsOff = !on;
+	npInTo = np_in_hands();
+	xlog(XLG_INPUT, XLL_INFO, "netplay: this side's hands %s its slot at frame %i", on ? "back on" : "off", npE.frame);
 }
 
 void np_sync_guest_pause(int on) {
