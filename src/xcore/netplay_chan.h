@@ -52,6 +52,9 @@ class npChan {
 		void tick(int64_t nowUs);
 
 		int pingMs() const {return srtt < 0 ? -1 : (int)((srtt + 500) / 1000);}
+		// the pings of the last NP_LOSS_PINGS seconds (from 2 s ago) never answered, in
+		// percent: a ping or its pong lost; -1 not enough of them yet
+		int lossPct() const;
 		int64_t lastHeard() const {return heard;}
 		size_t queued() const;		// bytes of the stream not yet acknowledged
 		// counters for tests
@@ -79,6 +82,7 @@ class npChan {
 		uint32_t pingId = 0;
 		int64_t pingAt = 0;
 		int64_t srtt = -1, rttvar = 0;		// microseconds
+		uint32_t pongs = 0;			// bit n: the ping n before the last answered
 		int64_t heard = 0;
 
 		int64_t rto() const;

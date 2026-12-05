@@ -29,6 +29,8 @@ struct netPlayer {
 	int color = 0;		// net_color()'s
 	QString name;
 	bool me = false;
+	int ping = -1;		// ms over this side's link to it, -1 none (itself, a guest's other guests)
+	int loss = -1;		// % of the link's pings lost lately, -1 not known
 };
 // role: the host's, to give a participant another (NPRO_*); color: to give one another colour
 void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role,

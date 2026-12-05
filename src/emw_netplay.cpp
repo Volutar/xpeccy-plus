@@ -731,15 +731,29 @@ std::vector<netPlayer> MainWin::netPlayers() {
 			p.role = (p.slot >= 0) ? NPRO_PLAY : netNavigators.contains(i.id) ? NPRO_NAV : NPRO_OBSERVE;
 			p.name = QString::fromStdString(i.name);
 			p.me = false;
+			p.ping = i.ping;
+			p.loss = i.loss;
 			out.push_back(p);
 		}
 	} else if (st.role == NP_ROLE_GUEST) {
-		if (!netRoster.empty()) return netRoster;
-		for (const npPeerInfo& i : st.peers) {		// before the host's list: the host and this side
+		// a guest's one link is the host's: its ping on the host's row
+		const npPeerInfo* host = st.peers.empty() ? nullptr : &st.peers.front();
+		if (!netRoster.empty()) {
+			out = netRoster;
+			for (netPlayer& r : out)
+				if (host && (r.id == NP_HOST_ID)) {
+					r.ping = host->ping;
+					r.loss = host->loss;
+				}
+			return out;
+		}
+		if (host) {		// before the host's list: the host and this side
 			p.slot = 0;
-			p.name = QString::fromStdString(i.name) + " (host)";
+			p.name = QString::fromStdString(host->name) + " (host)";
+			p.ping = host->ping;
+			p.loss = host->loss;
 			out.push_back(p);
-			break;
+			p.ping = p.loss = -1;
 		}
 		p.slot = np_sync_status().slot;
 		p.role = (p.slot >= 0) ? NPRO_PLAY : NPRO_OBSERVE;

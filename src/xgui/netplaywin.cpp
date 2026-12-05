@@ -529,6 +529,7 @@ class xNetPlayersWin : public QDialog {
 			QToolButton* color;
 			QCheckBox* keys;
 			QCheckBox* mouse;
+			QLabel* ping;
 		};
 		std::function<std::vector<netPlayer>()> who;
 		std::function<void(int, int)> setRole;
@@ -590,9 +591,10 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 	grid = new QGridLayout;
 	grid->setHorizontalSpacing(12);
 	// joysticks are not here: everyone's go to the machine's, as at one keyboard
-	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse"};
-	for (int c = 0; c < 5; c++) {
+	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse", "Ping"};
+	for (int c = 0; c < 6; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
+		if (c == 5) l->setToolTip("The way there and back on the link to it,\nand the share of the last 20 pings lost");
 		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
 	grid->setColumnStretch(0, 1);
@@ -634,6 +636,7 @@ void xNetPlayersWin::look() {
 			delete r.color;
 			delete r.keys;
 			delete r.mouse;
+			delete r.ping;
 		}
 		rows.clear();
 		int y = 1;
@@ -660,6 +663,9 @@ void xNetPlayersWin::look() {
 			grid->addWidget(r.role, y, 2);
 			grid->addWidget(r.keys, y, 3, Qt::AlignHCenter);
 			grid->addWidget(r.mouse, y, 4, Qt::AlignHCenter);
+			r.ping = new QLabel;
+			r.ping->setObjectName(QString("npPing%0").arg(y));
+			grid->addWidget(r.ping, y, 5, Qt::AlignRight);
 			// no slot: nothing of the machine to reach
 			r.keys->setVisible(slot >= 0);
 			r.mouse->setVisible(slot >= 0);
@@ -677,6 +683,13 @@ void xNetPlayersWin::look() {
 			connect(r.mouse, &QCheckBox::toggled, this, changed);
 		}
 		adjustSize();
+	}
+	// the pings change all the time: the labels, not the rows
+	for (size_t i = 0; i < rows.size(); i++) {
+		const netPlayer& p = players[i];
+		QString s = (p.ping >= 0) ? QString("%0 ms").arg(p.ping) : QString();
+		if (p.loss > 0) s += QString(", %0 % lost").arg(p.loss);
+		rows[i].ping->setText(s);
 	}
 	npSlotRule table[NP_SLOTS];
 	np_sync_table(table);

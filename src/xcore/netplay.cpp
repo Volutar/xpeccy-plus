@@ -266,6 +266,7 @@ void publish() {
 		pi.state = p->up ? NP_PEER_UP : NP_PEER_CONNECTING;
 		pi.path = p->path;
 		pi.ping = p->up ? p->chan.pingMs() : -1;
+		pi.loss = p->up ? p->chan.lossPct() : -1;
 		st.peers.push_back(pi);
 	}
 	for (auto& o : s.others) {
@@ -275,6 +276,7 @@ void publish() {
 		pi.state = NP_PEER_UP;
 		pi.path = NP_PATH_NONE;
 		pi.ping = -1;
+		pi.loss = -1;
 		st.peers.push_back(pi);
 	}
 	for (auto& q : s.requests) st.requests.push_back(q.info);

@@ -53,6 +53,7 @@ struct npPeerInfo {
 	int state;		// NP_PEER_
 	int path;		// NP_PATH_
 	int ping;		// ms, -1 not yet
+	int loss;		// % of the pings of the last 20 s, -1 not known
 };
 
 struct npRequestInfo {
