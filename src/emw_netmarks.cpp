@@ -20,10 +20,10 @@
 #define MARK_FADE_MS	700	// ...then fade out together
 #define PTR_SEND_MS	33	// this side's pointer goes this often at most
 #define MARK_TICK_MS	33
-#define RING_DOTS	14	// a click's ring grows to this radius (dots of the picture)...
+#define RING_DOTS	8	// a click's ring grows to this radius (dots of the picture)...
 #define RING_GROW_MS	300
 #define RING_FADE_MS	300	// ...then on by half as much again, fading out
-#define RING_THICK	2.5	// its line at the end, to the pen's: thicker all the way
+#define RING_THICK	3.0	// its line at its widest, to the pen's: thicker as it widens
 #define CLICK_DOTS	2	// a stroke no longer than this (dots) is a click: a ring
 #define MARK_STEP	4	// a stroke's points this far apart at least (quarter dots: a dot)
 #define MARK_POINTS	4000	// a participant's lines keep this many points at most: the oldest go
@@ -381,12 +381,12 @@ std::vector<netMarkView> MainWin::netMarksView(bool own) {
 			const double p = now - r.t;
 			if (p < RING_GROW_MS) {
 				const double x = qMax(0.0, p / RING_GROW_MS);
-				v.rings.push_back({r.at, RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x)), 1.0,
-					1.0 + (RING_THICK - 1.0) * p / (RING_GROW_MS + RING_FADE_MS)});
+				const double rad = RING_DOTS * (1.0 - (1.0 - x) * (1.0 - x));
+				v.rings.push_back({r.at, rad, 1.0, 1.0 + (RING_THICK - 1.0) * rad / (RING_DOTS * 1.5)});
 			} else if (p < RING_GROW_MS + RING_FADE_MS) {
 				const double q = (p - RING_GROW_MS) / RING_FADE_MS;
-				v.rings.push_back({r.at, RING_DOTS * (1.0 + 0.5 * q), 1.0 - q,
-					1.0 + (RING_THICK - 1.0) * p / (RING_GROW_MS + RING_FADE_MS)});
+				const double rad = RING_DOTS * (1.0 + 0.5 * q);
+				v.rings.push_back({r.at, rad, 1.0 - q, 1.0 + (RING_THICK - 1.0) * rad / (RING_DOTS * 1.5)});
 			}
 		}
 		const qint64 rest = now - m.movedAt;
