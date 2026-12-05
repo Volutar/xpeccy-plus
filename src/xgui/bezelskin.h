@@ -50,6 +50,7 @@ struct xBezelShape {
 	bool tube = false;		// ...a round bar along the outline: its colors from the rim in to the lit crest
 	bool across = false;		// the colors run left to right, not down
 	double glow = 0;		// a lamp: a halo that far round it, its light added
+	double lit = 0;			// lit from behind: in a dark room it keeps that much of its own light
 	bool span = false;		// as wide as the cabinet, but for insetL and insetR at its sides (x, w unused)
 	double insetL = 0;
 	double insetR = 0;

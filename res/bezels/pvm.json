@@ -97,7 +97,8 @@
 			"w": 16.2,
 			"h": 9.4,
 			"radius": 0.9,
-			"color": "#10ffd860"
+			"color": "#10ffd860",
+			"lit": 1.0
 		},
 		{
 			"type": "rect",
@@ -107,7 +108,8 @@
 			"w": 15.799999999999999,
 			"h": 9.0,
 			"radius": 0.7,
-			"color": "#18ffd860"
+			"color": "#18ffd860",
+			"lit": 1.0
 		},
 		{
 			"type": "rect",
@@ -117,7 +119,8 @@
 			"w": 15.459999999999999,
 			"h": 8.66,
 			"radius": 0.53,
-			"color": "#22ffd860"
+			"color": "#22ffd860",
+			"lit": 1.0
 		},
 		{
 			"type": "rect",
@@ -131,7 +134,8 @@
 				"#fff6d2",
 				"#f9e9b4",
 				"#efda98"
-			]
+			],
+			"lit": 0.45
 		},
 		{
 			"type": "text",
@@ -143,7 +147,8 @@
 			"wide": 0.92,
 			"spacing": 0.04,
 			"align": "center",
-			"color": "#1e1e1e"
+			"color": "#1e1e1e",
+			"lit": 1.0
 		},
 		{
 			"type": "rect",

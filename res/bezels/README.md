@@ -112,7 +112,9 @@ before. A rect, ellipse, poly, text or path may have:
 - `tube: true` (with `stroke`) - a round bar bent along its outline, its colors from the
   rim in to the lit crest, as a handle;
 - `knurl` (an ellipse) - that many grooves round its rim, as on a knob;
-- `glow` - a lamp: a halo that far round it, the brighter in a dark room.
+- `glow` - a lamp: a halo that far round it, the brighter in a dark room;
+- `lit` - lit from behind, as a label over a lamp: in a dark room it keeps that much of its
+  own light (0 to 1).
 
 A rect, ellipse, grille or holes may have `inset` - `[left, right]`: as wide as the
 cabinet but for that much at its sides (its `x` and `w` unused).

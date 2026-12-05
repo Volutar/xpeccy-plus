@@ -198,6 +198,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.across = so.value("across").toBool();
 		s.tube = so.value("tube").toBool();
 		s.glow = held(num(so, "glow", 0), 0, 50);
+		s.lit = held(num(so, "lit", 0), 0, 1);
 		// (a row of a hundred is a grille's work)
 		const QJsonArray rep = so.value("repeat").toArray();
 		if (rep.size() == 3) {
@@ -564,6 +565,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		p.drawRoundedRect(ins, rad, rad);
 	}
 	QVector<QPair<const xBezelShape*, QPainterPath> > lamps;	// lit in the end
+	QVector<QPair<const xBezelShape*, QPainterPath> > backlit;	// ...and before them, in a dark room
 	for (const xBezelShape& s : skin.shapes) {
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight) || (s.from == xBezelShape::Bottom);
@@ -799,6 +801,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			p.restore();
 		}
 		if (s.glow > 0) lamps.append(qMakePair(&s, path));
+		if ((s.lit > 0) && dark) backlit.append(qMakePair(&s, path));
 		}
 	}
 	// What lies over all the plastic, on what is drawn only: broad bands of light, the grain
@@ -836,8 +839,15 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		p.setBrush(gr);
 		p.drawRect(QRectF(0, 0, view.width(), view.height()));
 	}
-	// The lamps: lit over the dark, their light round them added - more of it in the dark
+	// What is lit from behind shows through the dark, in the order it was drawn
 	p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	for (const auto& b : backlit) {
+		p.setOpacity(b.first->lit);
+		p.setBrush(shapeBrush(*b.first, b.second.boundingRect()));
+		p.drawPath(b.second);
+	}
+	p.setOpacity(1.0);
+	// The lamps: lit over the dark, their light round them added - more of it in the dark
 	for (const auto& lamp : lamps) {
 		const xBezelShape& s = *lamp.first;
 		if (dark) {
