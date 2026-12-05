@@ -38,27 +38,27 @@
     },
     {
       "n": 2,
-      "widget": "optNetLobby"
-    },
-    {
-      "n": 3,
-      "widget": "optNetOwnServer"
-    },
-    {
-      "n": 4,
       "widget": "optNetDelay"
     },
     {
-      "n": 5,
+      "n": 3,
       "widget": "optNetSession"
     },
     {
-      "n": 6,
+      "n": 4,
       "widget": "optNetRelay"
     },
     {
-      "n": 7,
+      "n": 5,
       "widget": "optNetGuestPause"
+    },
+    {
+      "n": 6,
+      "widget": "optNetLobby"
+    },
+    {
+      "n": 7,
+      "widget": "optNetOwnServer"
     }
   ]
 }
