@@ -43,6 +43,7 @@ typedef struct {
 	unsigned spec:1;
 	unsigned sdhc:1;	// block addresses, CCS set in the OCR (spec cards: by size)
 	unsigned spimode:1;	// spec cards: a CMD0 with /CS low has put it in SPI mode
+	unsigned :0;		// the unit ends here on every compiler (szx_ext.c reads it raw)
 
 //	unsigned char mode;	// page 18 of SDCard specification 3.01
 	unsigned char state;	// current action

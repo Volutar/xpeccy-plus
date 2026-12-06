@@ -1,0 +1,14 @@
+{
+  "config": {"GENERAL": {"netplay.server": "http://127.0.0.1:18791", "netplay.name": "Alice"}},
+  "service": ["netplay_lobby.py", "18791"],
+  "steps": [
+    ["wait", 2500],
+    ["run", "menu-action Tools/Netplay/Host..."],
+    ["wait", 800],
+    ["run", "set-value npSession Manic Miner night"],
+    ["run", "click-widget npHostOk 5 5"],
+    ["wait", 2500],
+    ["run", "activate-window Netplay"],
+    ["wait", 500]
+  ]
+}

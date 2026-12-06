@@ -55,6 +55,7 @@
 #include "xcore/fastload.h"
 #include "xcore/rzxseek.h"
 #include "xcore/rzxrecord.h"
+#include "xcore/npsync.h"
 #include "emulwin.h"
 #include "keys_mac.h"
 #include "xcore/cheats.h"
@@ -428,6 +429,10 @@ bool MainWin::saveChanged(bool tape) {
 }
 
 void MainWin::pause(bool p, int msk) {
+	if (np_sync_on()) {
+		msk = netPauseMask(msk, p);
+		if (!msk) return;
+	}
 	// fast mode leaves most frames undrawn: a pause of the user's own waits for
 	// the machine to draw one whole (fast_picture_frame), the others stop it now
 	if (p && (msk & PR_PAUSE) && conf.emu.fast && !conf.emu.pause && fast_picture_busy()) {
@@ -744,6 +749,7 @@ MainWin::MainWin(QMainWindow* frm) {
 	initUserMenu();
 	initMenuBar();
 	initBars();
+	initNetplay();
 	setFocus();
 
 	frm_ns = 0;
@@ -886,13 +892,13 @@ void MainWin::mapRelease(Computer* comp, xJoyMapEntry ent) {
 			mapKeySeq(ent, false);
 			break;
 		case JMAP_JOY:
-			joyRelease(comp->joy, ent.dir);
+			x_joy(comp, comp->joy, ent.dir, 0);
 			break;
 		case JMAP_JOYB:
-			joyRelease(comp->joyb, ent.dir);
+			x_joy(comp, comp->joyb, ent.dir, 0);
 			break;
 		case JMAP_MOUSE:
-			mouseRelease(comp->mouse, ent.dir);	// the buttons: pad_mouse_frame() moves it
+			x_mouse_release(comp, ent.dir);	// the buttons: pad_mouse_frame() moves it
 			break;
 		case JMAP_CUT:
 			xcut_release(ent.dir);
@@ -918,14 +924,14 @@ void MainWin::mapPress(Computer* comp, xJoyMapEntry ent) {
 			mapKeySeq(ent, true);
 			break;
 		case JMAP_JOY:
-			joyPress(comp->joy, ent.dir);
+			x_joy(comp, comp->joy, ent.dir, 1);
 			break;
 		case JMAP_JOYB:
-			joyPress(comp->joyb, ent.dir);
+			x_joy(comp, comp->joyb, ent.dir, 1);
 			break;
 		case JMAP_MOUSE:
 			if (ent.dir >= XM_LMB)		// buttons and wheel
-				mousePress(comp->mouse, ent.dir, 0);	// the moves are pad_mouse_frame()'s
+				x_mouse_press(comp, ent.dir, 0);	// the moves are pad_mouse_frame()'s
 			break;
 		case JMAP_CUT:
 			xkey_press(ent.dir, true);
@@ -1050,6 +1056,10 @@ static struct {
 void MainWin::slowHint() {
 	Computer* comp = conf.zx;
 	if (slowAsked || !comp || conf.vid.frameSkip || !conf.vid.skipHint) return;
+	if (np_sync_on()) {	// a session's waits are the link's, not this computer's
+		slowTicks = 0;
+		return;
+	}
 	int calm = !conf.emu.pause && !conf.emu.fast && (conf.emu.tmode == XTM_NONE) && (conf.emu.speed == 1.0)
 		&& !comp->vid->debug && frame_skip_ok()
 		&& (fpsmem.size() >= FPS_WINDOW) && (comp->vid->nsPerFrame > 0);
@@ -1126,6 +1136,8 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 			updateWindow();
 		}
 		vsyncUpdate();
+		// a guest held by the host makes no frames: its sign and the host's word are painted here
+		if (np_sync_guest() && np_sync_held() && !conf.emu.pause) presentFrame();
 		slowHint();
 		lightLook();
 		updateStatus();
@@ -1169,9 +1181,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		bool mlive = padLive() && !conf.emu.pause;
 		pad_mouse_set(mlive ? mvx : 0, mlive ? mvy : 0);	// moved a frame at a time, by the emulation
 // process mouse auto move
-		if (comp->mouse->autox || comp->mouse->autoy) x_input_bump();
-		comp->mouse->xpos += comp->mouse->autox;
-		comp->mouse->ypos += comp->mouse->autoy;
+		x_mouse_move(comp, comp->mouse->autox, comp->mouse->autoy);
 // if computer sends a message, show it
 		if (comp->msg) {
 			setMessage(QString(comp->msg));
@@ -1232,7 +1242,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 // if window is not active release keys & buttons, release mouse
 void MainWin::focusOutEvent(QFocusEvent*) {
 	Computer* comp = conf.zx;
-	mouseReleaseAll(comp->mouse);
+	x_mouse_release_all(comp);
 	unsetCursor();
 	ptrHidden = false;
 	ptrIdle.stop();
@@ -1490,7 +1500,14 @@ void MainWin::menuHide() {
 // connection between tape window & tape state
 
 void MainWin::tapStateChanged(int wut, int val) {
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
+	// the change and its event with no frame end between; opening a file says it itself
+	const bool opening = (wut == TW_STATE) && (val == TWS_OPEN);
+	if (!opening) {
+		emu_lock();
+		np_settle_host();
+	}
 	switch(wut) {
 		case TW_STATE:
 			switch(val) {
@@ -1523,6 +1540,9 @@ void MainWin::tapStateChanged(int wut, int val) {
 			emit s_tape_upd(comp->tape);
 			break;
 	}
+	if (opening) return;
+	np_event(NPV_MEDIA);		// the host's tape went another way: everyone's does
+	emu_unlock();
 }
 
 // the rzx player plays the file it shows again
@@ -1780,10 +1800,29 @@ void MainWin::lateShown() {
 
 static char numbuf[32];
 
-void MainWin::drawText(QPainter* pnt, int x, int y, const char* buf) {
-	size_t len = strlen(buf);
-	for (size_t i = 0; i < len; i++) {
-		pnt->drawImage(x, y, alphabet, 0, (buf[i] - 32) * 12, 12, 12);
+void MainWin::drawText(QPainter* pnt, int x, int y, const QString& text) {
+	const int glyphs = alphabet.height() / 12;
+	for (char32_t c : text.toUcs4()) {
+		if ((c >= 32) && (c < 127) && ((int)c - 32 < glyphs)) {
+			pnt->drawImage(x, y, alphabet, 0, (c - 32) * 12, 12, 12);
+		} else {
+			// past the font's ASCII: a mono letter drawn twice a pixel apart, the font's 2x1 strokes
+			static QFont fnt = []() {
+				QFont f("DejaVu Sans Mono");
+				f.setPixelSize(14);
+				f.setStyleStrategy(QFont::NoAntialias);
+				return f;
+			}();
+			const QString ch = QString::fromUcs4(&c, 1);
+			pnt->save();
+			pnt->fillRect(x, y, 12, 12, QColor(0, 0, 0, 128));
+			pnt->setClipRect(x, y, 12, 12);
+			pnt->setFont(fnt);
+			pnt->setPen(Qt::white);
+			pnt->drawText(QRect(x - 1, y - 2, 13, 15), Qt::AlignCenter, ch);
+			pnt->drawText(QRect(x, y - 2, 13, 15), Qt::AlignCenter, ch);
+			pnt->restore();
+		}
 		x += 12;
 	}
 }
@@ -1808,6 +1847,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 			shotTick();
 			QPainter img(&plainKept);
 			paintPlain(img);
+			drawNetMarks(img);
 			drawInputOsd(img);
 			drawIcons(img);
 		}
@@ -1818,6 +1858,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 	shotTick();
 	QPainter pnt(this);
 	paintPlain(pnt);
+	drawNetMarks(pnt);
 	drawInputOsd(pnt);
 	drawIcons(pnt);
 }
@@ -2047,6 +2088,10 @@ void MainWin::paintGLView() {
 		grabPicture();
 	glFlush();
 	pnt.endNativePainting();
+	// netplay's marks go into a video of the window only with their setting on: else drawn
+	// once it is read
+	const bool marksAfter = vrec_wants_screen() && !conf.netplay.marksShot;
+	if (!marksAfter) drawNetMarks(pnt);
 	drawInputOsd(pnt);
 	drawIcons(pnt);
 	pnt.end();
@@ -2082,6 +2127,10 @@ void MainWin::paintGLView() {
 			drawSign(top, rec);
 		}
 		if (snow) snowFall->drawSign(top, snowSignAt());
+	}
+	if (marksAfter && !netMarkOf.isEmpty()) {
+		QPainter over(glw);
+		drawNetMarks(over);
 	}
 }
 
@@ -2229,6 +2278,7 @@ void MainWin::grabPicture() {
 	}
 	rc &= win;
 	if (rc.isEmpty()) return;
+	shotGrabRc = rc;
 	QImage img = readBack(rc);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
 	img = img.flipped(Qt::Vertical);
@@ -2380,6 +2430,8 @@ void MainWin::drawSign(QPainter& pnt, int sign) {
 // the speed mode, VCR style
 int MainWin::speedOsd() {
 	if (conf.emu.pause & ~PR_VIEW)	// the one place a pause shows; a screen viewed is not one
+		return osd_pause;
+	if (np_sync_guest() && np_sync_held())	// held by the host: this machine stands still
 		return osd_pause;
 	if (rewind_active())
 		return osd_rewind;
@@ -2571,7 +2623,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 		if (conf.led.message) {
 			if (conf.led.fade && (msgTimer < MSG_FADE_FRAMES))	// its last moments, fading
 				pnt.setOpacity(double(msgTimer) / MSG_FADE_FRAMES);
-			drawText(&pnt, 5, height() - 20, msg.toLocal8Bit().data());
+			drawText(&pnt, 5, height() - 20, msg);
 			pnt.setOpacity(1.0);
 		}
 		msgTimer--;
@@ -2726,6 +2778,7 @@ void MainWin::dropAsk(QString path) {
 // A tape or a disk put into the running machine goes in without holding it
 // (mountMedia); the machine is held only while a dialog can come up.
 void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinned, bool side, const QString& note) {
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	const QString from = side ? mediaIn(id, drv) : QString();
 	bool held = false;
@@ -2788,6 +2841,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		bool medium = file_is_medium(comp, fpath, id);
 		// the pause does not wait for the cycle, and a snapshot resets the machine
 		emu_lock();
+		np_settle_host();
 		if (medium)
 			x_media_replaced();		// a run resets the machine below, and that replaces it
 		else if (!screen)		// a poke (the Debugger's): the machine as it is
@@ -2984,7 +3038,8 @@ static bool shot_hires(const QImage& img) {
 
 // The shown frame at the size set. xN is N pixels a dot; a hi-res frame keeps
 // all its dots and doubles its lines, so its shape stays.
-static QImage shot_picture(Computer* comp) {
+// area: the frame's part in it (dots)
+static QImage shot_picture(Computer* comp, QRect* area = nullptr) {
 	Video* vid = comp->vid;
 	// the border size's frame, around the screen in its middle; not the window's
 	// crop, which a fitted window widens with its side fill
@@ -2992,6 +3047,7 @@ static QImage shot_picture(Computer* comp) {
 	int x = vid->bord.x - (sze.x - vid->scrn.x) / 2;
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
 	// small text redrawn as the window shows it: its half-dots make a hi-res shot
+	if (area) *area = QRect(x, y, sze.x, sze.y);
 	const xShownFrame f = shown_take(comp, NULL);
 	QImage img(f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
@@ -3002,6 +3058,35 @@ static QImage shot_picture(Computer* comp) {
 	if (shot_hires(img))
 		return img.scaled(img.width() * n, img.height() * 2 * n);
 	return img.scaled(img.width() / 2 * n, img.height() * n);
+}
+
+// the shot's picture: this paint's for Source: Screen, else the machine's frame; netplay's
+// pointers and marks over it with their setting on
+QImage MainWin::shotImage() {
+	Computer* comp = conf.zx;
+	Video* vid = comp->vid;
+	if (!shotGrab.isNull()) {
+		QImage img = shotGrab;
+		if ((vid->vsze.x > 0) && (vid->vsze.y > 0)) {
+			const qreal r = widgetDpr(this);
+			const double left = shotGrabRc.x();
+			const double top = devSize().height() - shotGrabRc.y() - shotGrabRc.height();
+			const double kx = drawW * r / vid->vsze.x;
+			const double ky = drawH * r / vid->vsze.y;
+			const double ox = drawX * r - left - vid->lcut.x * kx;
+			const double oy = drawY * r - top - vid->lcut.y * ky;
+			netMarksOnto(img, [=](QPoint f) {return QPointF(ox + f.x() / 4.0 * kx, oy + f.y() / 4.0 * ky);}, ky, kx / ky);
+		}
+		return img;
+	}
+	QRect area;
+	QImage img = shot_picture(comp, &area);
+	if (!img.isNull() && (area.width() > 0) && (area.height() > 0)) {
+		const double kx = img.width() / (double)area.width();
+		const double ky = img.height() / (double)area.height();
+		netMarksOnto(img, [=](QPoint f) {return QPointF((f.x() / 4.0 - area.x()) * kx, (f.y() / 4.0 - area.y()) * ky);}, ky, kx / ky);
+	}
+	return img;
 }
 
 // SCR and Hobeta are the ZX screen's memory: a mode that draws from anything
@@ -3016,7 +3101,7 @@ static bool shot_zx_screen(Computer* comp) {
 void MainWin::screenShot(bool clip) {
 	Computer* comp = conf.zx;
 	if (clip) {
-		QImage img = shotGrab.isNull() ? shot_picture(comp) : shotGrab;
+		QImage img = shotImage();
 		if (!img.isNull()) QGuiApplication::clipboard()->setImage(img);
 		setMessage(img.isNull() ? " can't copy screenshot " : " screenshot copied ");
 		return;
@@ -3054,7 +3139,7 @@ void MainWin::screenShot(bool clip) {
 			file.close();
 			break;
 		default: {
-			QImage img = shotGrab.isNull() ? shot_picture(comp) : shotGrab;
+			QImage img = shotImage();
 			saved = !img.isNull() && img.save(fnams, fext);
 			break;
 		}
@@ -3176,7 +3261,6 @@ class xMenu : public QMenu {
 		bool onPreview(QMouseEvent*, QMouseEvent**);
 };
 
-static QUrl manual_url(const QString& page = QString(), const QString& part = QString());
 
 // an item of a refilled menu that does what a hotkey does: the key after a tab, as
 // cutTexts() gives the others
@@ -4272,7 +4356,7 @@ void MainWin::openManual() {
 // The manual the package carries, in the system's language when it has that
 // one; a build without it (a plain dev build) opens the copy on the web.
 // A page and a part of it, or the contents.
-static QUrl manual_url(const QString& page, const QString& part) {
+QUrl manual_url(const QString& page, const QString& part) {
 #if defined(__APPLE__)
 	QString dir = QCoreApplication::applicationDirPath() + "/../Resources/doc/manual";
 #elif defined(__linux) || defined(__BSD)
@@ -4450,8 +4534,9 @@ void MainWin::initMachineMenus() {
 	// a menu of its own, filled with dskMenu's items: one QMenu under two different
 	// items in two menus re-pops on every mouse move under one of them
 	drvMenu = media->addMenu(QIcon(":/images/fdd.png"), "Floppy Drives");
-	QAction* fdcFastAct = media->addAction("Fast Disk Access", this, [](bool on) {
-		setFlagBit(on, &fdcFlag, FDC_FAST);
+	QAction* fdcFastAct = media->addAction("Fast Disk Access", this, [this](bool on) {
+		if (np_sync_refuse()) return;		// the menu shows it again as it is when it opens
+		np_change(NPV_MEDIA, [on]() {setFlagBit(on, &fdcFlag, FDC_FAST);});
 		saveConfig();
 	});
 	fdcFastAct->setCheckable(true);
@@ -4506,6 +4591,13 @@ void MainWin::initMachineMenus() {
 		m->addAction(cutById.value(XCUT_SCRWIN));
 		m->addAction(cutById.value(XCUT_SNDWIN));
 		m->addAction(cutById.value(XCUT_HEATWIN));
+#if !XRELEASE_BUILD
+		// not in a release until the link carries a machine; dev builds have it
+		m->addSeparator();
+		// a menu of its own under each Tools: one QMenu under two parents re-pops
+		QMenu* net = m->addMenu(QIcon(":/images/netplay.png"), "Netplay");
+		connect(net, &QMenu::aboutToShow, this, [this, net]() {fillNetMenu(net);});
+#endif
 	}
 	// Options at the menu bar's Tools foot, where people look for it; the right-click
 	// menu has its own item. On macOS it goes to the app menu as Settings, with Cmd+,
@@ -4784,6 +4876,8 @@ void MainWin::optApplied() {
 	mbSeen = conf.win.menubar;
 	optResize();
 	if (mbOff) mbGoneNote(false);
+	// Guests' Pause from the Network page: the guests learn it as from the menu
+	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
 }
 
 // Apply in the options dialog, with the dialog still open. The border size may
@@ -4823,10 +4917,14 @@ void MainWin::optApply() {
 }
 
 void MainWin::doDebug() {
+	if (np_sync_refuse()) return;
 	viewEnd();
 	conf.emu.fast = 0;
 	pause(true, PR_DEBUG);
+	emu_lock();		// between two cycles: never in a frame a netplay session still runs
+	np_settle_host();
 	conf.zx->flgDBG = 1;
+	emu_unlock();
 	emit s_debug();
 }
 
@@ -5267,6 +5365,7 @@ void MainWin::padWinModal() {
 }
 
 void MainWin::cheatWinShow() {
+	if (np_sync_refuse()) return;
 	cheatWin->showWindow();
 }
 
@@ -5372,7 +5471,8 @@ void MainWin::watchTapeSet(Computer* comp) {
 	const bool set = on && !next.isEmpty();
 	if (set) xlog(XLG_TAPE, XLL_INFO, "one of a set: next comes %s", next.toLocal8Bit().constData());
 	emu_lock();
-	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set;
+	// a session's tape has no set: the next one is a file of this host's, put in as a medium event
+	if (QByteArray(tap->path ? tap->path : "") == raw) tap->inSet = set && !np_active() && (!np_sync_on());
 	emu_unlock();
 	spareTape(comp, set ? next : QString(), place);
 }
@@ -5414,6 +5514,7 @@ void MainWin::spareTape(Computer* comp, const QString& next, const QString& plac
 // whole and the deck is as it was, else read now. Not a user's open: no Recent, and the
 // game stays the one opened. Should it not open, this tape rewinds as a lone one does.
 void MainWin::tapeNext() {
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	Tape* tap = comp->tape;
 	const QString now = QString::fromLocal8Bit(tap->path ? tap->path : "");
@@ -5451,6 +5552,7 @@ void MainWin::tapeNext() {
 
 void MainWin::setMachine(const std::string& id) {
 	emu_lock();		// onPrfChange resets the machine, keep it out of the emulation too
+	np_settle_host();
 	xm_set(id);
 	onPrfChange();
 	emu_unlock();
@@ -5462,6 +5564,7 @@ void MainWin::setMachine(const std::string& id) {
 // Read here and now, one after another: a mount in the background would cancel the
 // one before it, and come in after the session's labels, over them
 void MainWin::openSession(const QString& machine, const QStringList& media) {
+	if (np_sync_refuse()) return;
 	if (!machine.isEmpty()) {
 		std::string id = machine.toLocal8Bit().constData();
 		if (!xm_find(id)) {
@@ -5484,6 +5587,7 @@ void MainWin::openSession(const QString& machine, const QStringList& media) {
 		int d = (drv < 0) ? 0 : drv;
 		QByteArray loc = path.toLocal8Bit();
 		emu_lock();
+		np_settle_host();
 		x_media_replaced();
 		int err = load_file(comp, loc.data(), FG_ALL, d);
 		emu_unlock();
@@ -5493,6 +5597,7 @@ void MainWin::openSession(const QString& machine, const QStringList& media) {
 }
 
 void MainWin::chooseMachine(const std::string& id) {
+	if (np_sync_refuse()) return;
 	setMachine(id);
 	if (conf.macId == id) conf.macBase = id;
 }
@@ -5541,7 +5646,9 @@ void MainWin::reset(QAction* act) {
 
 // off and on again: what a reset keeps (RAM, a divMMC's MAPRAM) goes too
 void MainWin::hardReset() {
+	if (np_sync_refuse()) return;
 	emu_lock();
+	np_settle_host();
 	xm_power_cycle();
 	emu_unlock();
 }
@@ -5560,13 +5667,16 @@ void MainWin::resetTo(int res) {
 // A reset from the running machine's window: one landing mid-opcode lets the opcode
 // finish on the new state, and a jump then takes the pc back from the reset.
 void MainWin::resetMachine(int res) {
+	if (np_sync_refuse()) return;
 	emu_lock();		// reset re-inits the hardware
+	np_settle_host();
 	x_user_reset(conf.zx, res);
 	emu_unlock();
 }
 
 // the board's own turbo, one of the steps it declares
 void MainWin::setTurbo(int idx) {
+	if (np_sync_refuse()) return;
 	Computer* comp = conf.zx;
 	if (comp->turboCount < 2) {
 		setMessage(" model has no Turbo ");
@@ -5574,6 +5684,7 @@ void MainWin::setTurbo(int idx) {
 		setMessage(" not in RZX ");
 	} else {
 		emu_lock();		// the new clock re-inits the hardware
+		np_settle_host();
 		xm_turbo_step(comp, idx);
 		emu_unlock();
 		setMessage(QString(" %0 MHz (x%1) ").arg(xspeed_clock(), 0, 'g', 6)

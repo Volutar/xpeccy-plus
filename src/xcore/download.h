@@ -4,6 +4,7 @@
 #include <QString>
 #include <atomic>
 #include <mutex>
+#include <string>
 #include <thread>
 
 // Downloads over HTTPS with libcurl, one per object, on a thread of its own: the
@@ -47,3 +48,13 @@ class xDownload {
 
 // false when no libcurl can be had here; why says what to install
 bool dl_available(QString* why = nullptr);
+
+// One HTTP call (netplay's lobby): method, a JSON body (empty: none), a bearer token
+// (empty: none); HTTPS, or plain HTTP to this machine for tests. Blocks the caller;
+// stop ends it within a second. The HTTP status with the body in reply, or 0 with
+// error saying why there was no answer (empty when stop ended it).
+int dl_request(const std::string& method, const std::string& url, const std::string& body,
+	const std::string& token, int timeout, const std::atomic<bool>* stop,
+	std::string* reply, std::string* error);
+// true for plain "http://" to this machine, which dl_request() takes besides HTTPS
+bool dl_local_http(const std::string& url);

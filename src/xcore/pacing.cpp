@@ -50,6 +50,7 @@ static_assert(SND_LATENCY_MAX + PACE_MAX_BACKLOG_MS < SND_RING_SIZE * 250 / SND_
 
 static std::atomic<int> lockN{0};
 static std::atomic<double> lockSpeed{1.0};
+static std::atomic<double> npScale{1.0};	// a netplay session's: the side ahead runs a touch slower
 static std::atomic<long long> lockLastNs{-1};	// the last vblank
 static double lockOwedNs = 0;		// emulated time handed out, not yet a sample; vblank thread
 static double lockErr = 0;		// the ring's smoothed shortfall, bytes; vblank thread
@@ -132,7 +133,16 @@ void pacing_lock(int n, double speed) {
 	lockSpeed = speed;
 	lockN = n;
 	// at once, not on the next vblank: the frame made meanwhile is at the new speed
-	sndSetLockScale(n ? speed : 1.0);
+	sndSetLockScale((n ? speed : 1.0) * npScale);
+}
+
+// Each sample stands for that much less emulated time: on the clock the machine runs
+// slower while the card gets every sample it asks for; under the lock a vblank hands out
+// that much less of a frame (pacing_vblank)
+void pacing_np_scale(double s) {
+	if ((s <= 0.0) || (s == npScale)) return;
+	npScale = s;
+	if (!lockN) sndSetLockScale(s);
 }
 
 int pacing_locked() {
@@ -177,12 +187,12 @@ void pacing_vblank(long long ns) {
 			}
 			// running dry: each sample spans less emulated time, so more of them
 			// are made for the same frame
-			sndSetLockScale(speed * (1.0 - trim));
+			sndSetLockScale(speed * (1.0 - trim) * npScale);
 			// let go meanwhile (pacing_lock): its 1.0 is not to be lost under ours
-			if (!lockN) sndSetLockScale(1.0);
+			if (!lockN) sndSetLockScale(npScale);
 		}
 	}
-	lockOwedNs += (double)comp->vid->nsPerFrame / n;
+	lockOwedNs += (double)comp->vid->nsPerFrame / n * npScale;
 	double per = sndNsPerOutSample();
 	if (per <= 0) return;
 	int samples = (int)(lockOwedNs / per);

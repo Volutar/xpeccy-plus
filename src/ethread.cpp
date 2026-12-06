@@ -22,6 +22,8 @@
 #include "xcore/tapetrap.h"
 #include "xcore/vfilters.h"
 #include "xcore/serial.h"
+#include "xcore/npsync.h"
+#include "libxpeccy/xhash.h"
 #include "xcore/framelate.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/xstate.h"
@@ -255,7 +257,6 @@ xThread::xThread() {
 	benchHashEvery = 1;
 	benchCrop = 0;
 	benchDrawEvery = 0;
-	earBlock = -1;
 	conf.emu.fast = 0;
 	finish = 0;
 }
@@ -352,8 +353,8 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 	// the rest itself (Technician Ted) needs the block played, not handed over:
 	// the rom is left to read that part by ear.
 	if (atStart)
-		earBlock = (tap->blkData[blk].hasBytes && (tapGetBlockInfo(tap, blk).size > comp->cpu->regDE)) ? blk : -1;
-	if (tape_flash() && tap->blkData[blk].hasBytes && (blk != earBlock)
+		tap->earBlock = (tap->blkData[blk].hasBytes && (tapGetBlockInfo(tap, blk).size > comp->cpu->regDE)) ? blk : -1;
+	if (tape_flash() && tap->blkData[blk].hasBytes && (blk != tap->earBlock)
 			&& (atStart || tap_rom_caller(comp, base))) {
 		// A playing tape and a flash load get out of step: the rom reads the
 		// block by ear and moves on while the tape still stands on it, and the
@@ -361,6 +362,11 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 		// tape, so stop it; the rom's edge loop gives up within a few hundred
 		// T and comes back to LD_START, where the block is handed over.
 		if (!atStart || tap->on) {
+			// a recording stopped here is stored (tapStop): not in a frame run on a guess
+			if (tap->rec && tap->on) {
+				x_media_wanted += x_media_spec;
+				if (x_media_spec) return;
+			}
 			// a block the tape has already played out (to a loader of its
 			// own) is not the one the rom asks for now
 			if (tap->on && (tap_block_done(tap) || (atStart && tap_past_pilot(tap))))
@@ -371,7 +377,7 @@ void xThread::tap_catch_load(Computer* comp, int atStart, int base, int dir) {
 		tap_hand_over(comp, blk, base, dir);
 	// A block with no bytes (#15, #18, #19) cannot be handed over: under flash
 	// loading it is played for the rom to read, not waited on.
-	} else if ((conf.tape.autostart || (blk == earBlock)
+	} else if ((conf.tape.autostart || (blk == tap->earBlock)
 			|| (atStart && tape_flash() && !tap->blkData[blk].hasBytes)) && !tap->on) {
 		// 05E7 is LD-EDGE-1, which the rom calls for every edge, so this is
 		// reached thousands of times per block - hence the guard. The window
@@ -530,6 +536,8 @@ void xThread::tap_hand_over(Computer* comp, int blk, int base, int dir) {
 
 void xThread::tap_catch_save(Computer* comp) {
 	if (tape_flash()) {
+		x_media_wanted += x_media_spec;
+		if (x_media_spec) return;	// a frame run on a guess saves nothing: it runs again
 		unsigned short de = comp->cpu->regDE;	// len
 		unsigned short ix = comp->cpu->regIX;	// adr
 		unsigned char crc = comp->cpu->regA;	// block type
@@ -553,7 +561,7 @@ void xThread::tap_catch_save(Computer* comp) {
 		comp->cpu->regHL = 0x0000;
 		comp->cpu->regA = 0x00;
 		cpu_set_flag(comp->cpu, 0x51); // comp->cpu->f = 0x51;
-	} else if (conf.tape.autostart) {
+	} else if (conf.tape.autostart && !np_active()) {	// the window's own time: not a session's
 		emit tapeSignal(TW_STATE, TWS_REC);
 	}
 }
@@ -859,6 +867,50 @@ static int tape_hook_at(Computer* comp) {
 	return -1;
 }
 
+// A rollback's frame run again in the bench's netplay peer: the steps as emuCycle runs
+// them in fast mode, the tape's hooks and flash loading after each, and what its frame
+// end does to the machine
+int xThread::npReplayFrame(Computer* comp) {
+	int guard = 2000000, tm;
+	// what the frame end does after the session's part (np_frame_end), before the next
+	// frame: fastload_frame()'s and snow_frame()'s counts of a frame start again
+	comp->tape->portReads = 0;
+	comp->tape->loaderReads = 0;
+	comp->snowHits = 0;
+	// the steps as emuCycle()'s fast mode runs them, run on in one go between the
+	// places its tape hooks look at: keep the two alike, call for call
+	Tape* tap = comp->tape;
+	while (!comp->flgFRM && (guard-- > 0)) {
+		for (;;) {
+			if (comp->cpu->flgHALT) {
+				if (!comp_halt_skip(comp, &tm))
+					comp_exec_quiet(comp);
+			} else if (!comp_run_quiet(comp, &tm, tapeHookPc, TAPE_HOOKS)) {
+				comp_exec_quiet(comp);
+			}
+			if (comp->flgFRM || (tape_hook_at(comp) >= 0)) break;
+			if ((tap->ldBase >= 0) || (tape_flash() && (tap->portReads != ldcReads))) break;
+		}
+		int hook = tape_hook_at(comp);
+		if ((hook == TAPE_HOOK_LOAD) || (hook == TAPE_HOOK_EDGE))
+			tap_catch_load(comp, hook == TAPE_HOOK_LOAD);
+		else if (hook == TAPE_HOOK_SAVE)
+			tap_catch_save(comp);
+		if (tape_flash()) {
+			int start;
+			if (ldc_step(comp, &start))
+				tap_catch_load(comp, start, comp->tape->ldBase, comp->tape->ldDir);
+		} else if (comp->tape->ldBase >= 0) {
+			ldc_forget(comp);
+		}
+	}
+	comp->flgFRM = 0;
+	gsFlush(comp->gs);
+	comp->frmCount++;
+	ldc_frame();
+	return guard > 0;
+}
+
 // How far a HALT runs on in real time (comp_halt_skip_rt): to the next sample, or -
 // where the machine's mix takes its samples after their time (hwQuiet.sndLate) - to
 // the one that meets the pacer's need. A no is held for LATE_NO_HOLD T rather than
@@ -891,6 +943,7 @@ void xThread::emuCycle(Computer* comp) {
 	// remainder on every wake-up, and wake-ups come every 2ms.
 	conf.snd.fill = 1;
 	xreplay_hold = conf.emu.fast;	// no redraw snapshots of a machine run fast
+	xhost_session_frame_start(comp);	// a machine replaced in a session: the clock goes on
 	// a stop the redraw ran into (MainWin::renderFrame) is acted on now; its
 	// step's conditions were asked there
 	if (comp->flgBRK)
@@ -935,7 +988,8 @@ void xThread::emuCycle(Computer* comp) {
 				// every step, as below. A HALT is run on to the next event at once,
 				// but not under fast loading, which looks at every step of it.
 				// Between those, the steps run on in one go (comp_run_quiet) up to
-				// the rom's tape entry points the hooks below look for.
+				// the rom's tape entry points the hooks below look for. A netplay
+				// rollback runs them as npReplayFrame() does: keep the two alike.
 				Tape* tap = comp->tape;
 				for (;;) {
 					if (fastload_on) {
@@ -1038,11 +1092,10 @@ void xThread::emuCycle(Computer* comp) {
 			comp->frmCount++;
 			int mdx, mdy;
 			pad_mouse_frame(comp->vid->nsPerFrame, &mdx, &mdy);
-			if (mdx || mdy) x_input_bump();
-			comp->mouse->xpos += mdx;
-			comp->mouse->ypos += mdy;
+			x_mouse_move(comp, mdx, mdy);
 			ldc_frame();
 			autostart_frame(comp);
+			np_frame_end(comp);		// a netplay session's input, the frame's typing in it
 			fastload_frame(comp);
 			rzx_seek_frame(comp);
 			rzxr_frame(comp);
@@ -1133,18 +1186,25 @@ void xThread::rzx_begin(Computer* comp) {
 void xThread::run() {
 	Computer* comp;
 	conf.snd.need = 0;		// reset sound buffer
+	static xThread* self;
+	self = this;
+	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
 	do {
 #if !USEMUTEX
 		sleepy = 1;
 #endif
 		emu_lock();
 		comp = conf.zx;
+		bool npHeld = false;		// a netplay session holds the frames
 		if (comp) {
 			rzx_begin(comp);
-			if (!conf.emu.pause) {
+			np_sync_phase(comp);
+			if (!conf.emu.pause && !(npHeld = np_sync_wait(comp))) {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());
+			} else if (conf.emu.pause) {
+				np_sync_idle();
 			}
 		}
 		emu_unlock();
@@ -1153,6 +1213,7 @@ void xThread::run() {
 		// paused, fast mode is still set by whoever holds it: the next frame
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
+		if (npHeld && !idle && !finish) QThread::msleep(1);	// fast mode, held: no spin on the lock
 #if USEMUTEX
 		if (idle && !finish) {
 			emutex.lock();
@@ -1218,28 +1279,14 @@ static DWORD WINAPI bench_prof_thread(LPVOID p) {
 }
 #endif
 
-// 64-bit mix over a block: only there to tell two runs apart
-static unsigned long long bench_mix(unsigned long long h, const unsigned char* ptr, int len) {
-	while (len >= 8) {
-		unsigned long long v;
-		memcpy(&v, ptr, 8);
-		h = (h ^ v) * 0x100000001b3ULL;
-		h ^= h >> 29;
-		ptr += 8;
-		len -= 8;
-	}
-	while (len-- > 0)
-		h = (h ^ *ptr++) * 0x100000001b3ULL;
-	return h;
-}
-
 // --bench-keys "F:keys[/N],...": pressed at frame F counted from the start of
 // the bench, held N frames (4). keys are matrix names as autostart types them,
 // '_' for space; "joy:" or "joyb:" and joystick rows as a .pad names them (up,
 // fire2...) joined by '+' are the two joysticks, "nmi" is the NMI button, and
 // "pc:" and a keymap name (UP, F1) is a PC key, scancodes and all; "turbo" is the
 // board's turbo switch, one step on; "reset" is the plain reset (the Reset
-// button), "power" the Hard Reset.
+// button), "power" the Hard Reset. "sN:" first: slot N's in the netplay peer
+// (--bench-np), else slot 0's.
 enum {BK_KEYS = 0, BK_JOY, BK_JOYB, BK_NMI, BK_PC, BK_POWER, BK_RESET, BK_TURBO};
 
 typedef struct benchKey {
@@ -1249,6 +1296,7 @@ typedef struct benchKey {
 	int mask = 0;		// XJ_* for a joystick
 	int id = 0;		// the key id of a PC key
 	int state = 0;		// 0: waiting, 1: down, 2: done
+	int slot = 0;		// the netplay slot pressing it
 	std::string keys;
 } benchKey;
 
@@ -1268,6 +1316,10 @@ static void bench_keys_parse(const char* spec) {
 		benchKey k;
 		k.at = atoi(tok.c_str());
 		std::string key = tok.substr(col + 1);
+		if ((key.size() > 3) && (key[0] == 's') && isdigit((unsigned char)key[1]) && (key[2] == ':')) {
+			k.slot = key[1] - '0';
+			key = key.substr(3);
+		}
 		size_t sl = key.rfind('/');
 		if ((sl != std::string::npos) && (sl > 0)) {
 			k.hold = atoi(key.c_str() + sl + 1);
@@ -1306,21 +1358,23 @@ static void bench_key_set(Computer* comp, benchKey& k, int press) {
 		case BK_JOY:
 		case BK_JOYB: {
 			Joystick* joy = (k.kind == BK_JOYB) ? comp->joyb : comp->joy;
-			if (press) joyPress(joy, k.mask);
+			if (np_active()) x_joy(comp, joy, k.mask, press);
+			else if (press) joyPress(joy, k.mask);
 			else joyRelease(joy, k.mask);
 			break;
 		}
 		case BK_NMI:
-			comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
+			if (np_active()) np_in_nmi(press);
+			else comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
 			break;
-		case BK_POWER:
-			if (press) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
+		case BK_POWER:		// the machine's buttons are the host's in a session
+			if (press && !np_sync_guest()) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
 			break;
 		case BK_RESET:
-			if (press) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
+			if (press && !np_sync_guest()) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
 			break;
 		case BK_TURBO:
-			if (press && (comp->turboCount > 1))
+			if (press && (comp->turboCount > 1) && !np_sync_guest())
 				xm_turbo_step(comp, (xm_turbo_index(comp) + 1) % comp->turboCount);
 			break;
 		case BK_PC: {
@@ -1334,8 +1388,13 @@ static void bench_key_set(Computer* comp, benchKey& k, int press) {
 	}
 }
 
-static void bench_keys_step(Computer* comp, int frame) {
+// kinds: a mask of 1 << BK_*. In a netplay session the input goes in at the frame
+// end (np_frame_source), the resets and the turbo between the cycles as ever; slot:
+// only that slot's (the peer's), -1 all
+static void bench_keys_step(Computer* comp, int frame, int kinds = ~0, int slot = -1) {
 	for (benchKey& k : bkList) {
+		if (!(kinds & (1 << k.kind))) continue;
+		if ((slot >= 0) && (k.slot != slot)) continue;
 		if ((k.state == 0) && (frame >= k.at)) {
 			bench_key_set(comp, k, 1);
 			k.state = 1;
@@ -1347,6 +1406,20 @@ static void bench_keys_step(Computer* comp, int frame) {
 	}
 }
 
+// Tests (--np-keys): the bench's key script in a netplay session, its frames the session's
+// frame ends; the frame end past its last key
+int np_test_keys(const char* spec) {
+	bench_keys_parse(spec);
+	int last = 0;
+	for (benchKey& k : bkList)
+		last = std::max(last, k.at + k.hold);
+	return last;
+}
+
+void np_test_keys_step(Computer* comp, int frame) {
+	bench_keys_step(comp, frame, (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_PC));
+}
+
 // Between the bench's cycles: whoever waits for the machine (DeZog's server) gets
 // it, and while DeZog holds it stopped the bench waits, out of the lock. 1 = held
 static int bench_held() {
@@ -1355,6 +1428,36 @@ static int bench_held() {
 	if (!pause_has(PR_DEZOG)) return 0;
 	QThread::msleep(1);
 	return 1;
+}
+
+// the bench's line of hashes: the frames and the sound as the run made them, the RAM
+// and the CPU as they stand
+static void bench_print_hash(Computer* comp, unsigned long long hFrm, unsigned long long hSnd) {
+	CPU* cpu = comp->cpu;
+	unsigned long long hMem = x_mix64(0xcbf29ce484222325ULL, comp->mem->ramData, comp->mem->ramMask + 1);
+	int regs[] = {cpu->regPC, cpu->regSP, cpu->regAF, cpu->regBC, cpu->regDE, cpu->regHL,
+		cpu->regIX, cpu->regIY, cpu->regI, cpu->regR, comp->tickCount, comp->frmtCount};
+	unsigned long long hCpu = x_mix64(0xcbf29ce484222325ULL, (unsigned char*)regs, sizeof(regs));
+	fprintf(stdout, "hash: frames %016llx sound %016llx ram %016llx cpu %016llx pc %04X T %i\n",
+		hFrm, hSnd, hMem, hCpu, cpu->regPC & 0xffff, comp->frmtCount);
+}
+
+// the last finished frame, whole raster, as a binary ppm
+static void bench_write_shot(Computer* comp, const char* shot) {
+	FILE* file = shot ? fopen(shot, "wb") : NULL;
+	if (!file) return;
+	Video* vid = comp->vid;
+	fprintf(file, "P6\n%i %i\n255\n", vid->full.x * 2, vid->full.y);
+	for (int y = 0; y < vid->full.y; y++) {
+		unsigned char* ptr = bufimg + y * bytesPerLine;
+		for (int x = 0; x < vid->full.x * 2; x++) {
+			fputc(ptr[0], file);
+			fputc(ptr[1], file);
+			fputc(ptr[2], file);
+			ptr += 4;
+		}
+	}
+	fclose(file);
 }
 
 // --bench-frames: a line a frame, its number in the run and its host time in ns, and on
@@ -1515,13 +1618,26 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	int f0 = conf.vid.fcount;
 	int fk = f0;			// --bench-keys counts from here
 	bench_keys_parse(benchKeys);
+	// in a netplay session the input is pressed as a player's, in at the frame end
+	const int bkInput = (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_NMI) | (1 << BK_PC);
+	const int bkLoop = np_active() ? ~bkInput : ~0;
+	if (np_active())
+		np_frame_source = [fk, bkInput](Computer* c, int, int) {bench_keys_step(c, conf.vid.fcount - fk, bkInput);};
+	if (np_bench_cfg.nslots > 0) {
+		int done = benchNp(comp, skip + frames, bkInput, shot);
+		conf.emu.rewind.on = rwOn;
+		fflush(stdout);
+		fastload_hold(0);
+		fast_picture_hold(0);
+		return done;
+	}
 	benchStop = f0 + skip;		// and on a frame, so both builds start measuring on the same one
 	while ((conf.vid.fcount - f0 < skip) && !(conf.emu.pause & ~PR_DEZOG)) {
 		if (bench_held()) continue;
 		conf.snd.need = full ? 256 : 0;
 		emu_lock();
 		emuCycle(comp);
-		bench_keys_step(comp, conf.vid.fcount - fk);
+		bench_keys_step(comp, conf.vid.fcount - fk, bkLoop);
 		emu_unlock();
 		benchApplyStep(conf.vid.fcount - fk);
 	}
@@ -1596,7 +1712,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 			fprev = conf.vid.fctime;
 			fseen = conf.vid.fcount;
 		}
-		bench_keys_step(comp, conf.vid.fcount - fk);
+		bench_keys_step(comp, conf.vid.fcount - fk, bkLoop);
 		if ((benchDrawEvery > 1) && (conf.vid.fcount != fd)) {
 			fd = conf.vid.fcount;
 			vid_set_nodraw_next(comp->vid, (fd - f0 + 1) % every != 0);
@@ -1612,17 +1728,17 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 				Video* vid = comp->vid;
 				if (benchCrop) {
 					for (int y = vid->dlt.y; y < vid->drb.y; y++)
-						hFrm = bench_mix(hFrm, bufimg + y * bytesPerLine + vid->dlt.x * 8, (vid->drb.x - vid->dlt.x) * 8);
+						hFrm = x_mix64(hFrm, bufimg + y * bytesPerLine + vid->dlt.x * 8, (vid->drb.x - vid->dlt.x) * 8);
 				} else {
 					for (int y = 0; y < vid->full.y; y++)
-						hFrm = bench_mix(hFrm, bufimg + y * bytesPerLine, vid->full.x * 8);
+						hFrm = x_mix64(hFrm, bufimg + y * bytesPerLine, vid->full.x * 8);
 				}
 			}
 			snd_sync_wait();
 			int epos = snd_ring_fill_pos();
 			while (spos != epos) {
 				unsigned char b = snd_ring_byte(spos++);
-				hSnd = bench_mix(hSnd, &b, 1);
+				hSnd = x_mix64(hSnd, &b, 1);
 			}
 		}
 	}
@@ -1657,20 +1773,14 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	if (benchFrames)
 		bench_frames_report(benchFrames, ftimes, comp->vid->nsPerFrame);
 	if (hash) {
-		CPU* cpu = comp->cpu;
-		unsigned long long hMem = bench_mix(0xcbf29ce484222325ULL, comp->mem->ramData, comp->mem->ramMask + 1);
-		int regs[] = {cpu->regPC, cpu->regSP, cpu->regAF, cpu->regBC, cpu->regDE, cpu->regHL,
-			cpu->regIX, cpu->regIY, cpu->regI, cpu->regR, comp->tickCount, comp->frmtCount};
-		unsigned long long hCpu = bench_mix(0xcbf29ce484222325ULL, (unsigned char*)regs, sizeof(regs));
-		fprintf(stdout, "hash: frames %016llx sound %016llx ram %016llx cpu %016llx pc %04X T %i\n",
-			hFrm, hSnd, hMem, hCpu, cpu->regPC & 0xffff, comp->frmtCount);
+		bench_print_hash(comp, hFrm, hSnd);
 		if (heat) {
 			unsigned long long hHeat = 0xcbf29ce484222325ULL;
 			xHeatBank* banks[] = {&comp->heatRam, &comp->heatRom};
 			for (xHeatBank* bk : banks) {
 				unsigned int* cnt[] = {bk->rd, bk->wr, bk->ex};
 				for (unsigned int* c : cnt)
-					if (bk->size) hHeat = bench_mix(hHeat, (unsigned char*)c, bk->size * sizeof(unsigned int));
+					if (bk->size) hHeat = x_mix64(hHeat, (unsigned char*)c, bk->size * sizeof(unsigned int));
 			}
 			fprintf(stdout, "heat: %016llx\n", hHeat);
 			// divMMC's own memory apart, so RAM and ROM compare with builds that had no such bank
@@ -1679,37 +1789,82 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 				unsigned long long hDiv = 0xcbf29ce484222325ULL;
 				unsigned int* cnt[] = {div->rd, div->wr, div->ex};
 				for (unsigned int* c : cnt)
-					hDiv = bench_mix(hDiv, (unsigned char*)c, div->size * sizeof(unsigned int));
+					hDiv = x_mix64(hDiv, (unsigned char*)c, div->size * sizeof(unsigned int));
 				fprintf(stdout, "heat-div: %016llx\n", hDiv);
 			}
 		}
 	}
-	// the last finished frame, whole raster, as a binary ppm
-	if (shot) {
-		FILE* file = fopen(shot, "wb");
-		if (file) {
-			Video* vid = comp->vid;
-			fprintf(file, "P6\n%i %i\n255\n", vid->full.x * 2, vid->full.y);
-			for (int y = 0; y < vid->full.y; y++) {
-				unsigned char* ptr = bufimg + y * bytesPerLine;
-				for (int x = 0; x < vid->full.x * 2; x++) {
-					fputc(ptr[0], file);
-					fputc(ptr[1], file);
-					fputc(ptr[2], file);
-					ptr += 4;
-				}
-			}
-			fclose(file);
-		}
-	}
+	bench_write_shot(comp, shot);
 	if (rw > 1)
 		rewindCheck(comp, full);
 	else if (rw > 0)
 		fprintf(stdout, "rewind: %i snapshots, %u KB\n", rewind_count(), (unsigned)(rewind_bytes() >> 10));
 	conf.emu.rewind.on = rwOn;
+	np_frame_source = nullptr;
 	fflush(stdout);
 	fastload_hold(0);
 	fast_picture_hold(0);
+	return done;
+}
+
+// --bench-np: the whole run as one side of a netplay session (npsync.cpp), in fast mode.
+// Each slot presses its own --bench-keys ("sN:"); with --bench-np-noise every slot
+// presses its joystick at random as well, the same on every side. The resets,
+// the power and the turbo come between the cycles as ever, each a session event. Prints
+// what the plain bench does, the frames hash over the final frames only, and np's counts.
+int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
+	// each comes after the frame end it is at, the first one's at the earliest
+	std::vector<int> events;
+	for (benchKey& k : bkList)
+		if (!(bkInput & (1 << k.kind))) events.push_back(std::max(k.at, 1));
+	if (benchApplyAt >= 0) events.push_back(std::max(benchApplyAt, 1));
+	const int noise = np_bench_cfg.noise;
+	const unsigned seed = np_bench_cfg.seed;
+	np_frame_source = [bkInput, noise, seed](Computer* c, int slot, int frame) {
+		bench_keys_step(c, frame, bkInput, slot);
+		if (noise <= 0) return;
+		unsigned long long r = x_splitmix64(((unsigned long long)seed << 32) ^ ((unsigned long long)slot << 24) ^ (unsigned)frame);
+		if ((int)(r % 100) >= noise) return;
+		np_in_joy(0, 1 << ((r >> 8) % 5), (int)((r >> 16) & 1));
+	};
+	static xThread* self;
+	self = this;
+	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};
+	np_guards_on();
+	int still = vid_still_on;
+	vid_still_on = 0;		// a frame run again draws every dot, as the reference's does
+	conf.emu.fast = 1;
+	emu_lock();
+	np_bench_start(comp, events);
+	emu_unlock();
+	long long t0 = paceClockNs();
+	int tk0 = comp->tickCount;
+	while ((np_bench_frame() < total) && !(conf.emu.pause & ~PR_DEZOG)) {
+		if (bench_held()) continue;
+		conf.snd.need = 0;
+		emu_lock();
+		emuCycle(comp);
+		bench_keys_step(comp, np_bench_frame(), ~bkInput);
+		emu_unlock();
+		benchApplyStep(np_bench_frame());
+	}
+	emu_lock();
+	int done = np_bench_frame();
+	unsigned long long hFrm = np_bench_finish(comp);
+	emu_unlock();
+	long long t1 = paceClockNs();
+	np_frame_source = nullptr;
+	np_replay_frame = NULL;
+	vid_still_on = still;
+	double sec = (t1 - t0) / 1e9;
+	double fps = (sec > 0) ? done / sec : 0;
+	int ticks = comp->tickCount - tk0;
+	fprintf(stdout, "bench: machine %s, np, %i frames in %.3f s: %.1f fps, x%.2f real time, %.2f ns/T%s\n",
+		conf.macId.c_str(), done, sec, fps, fps / comp_fps(comp),
+		(t1 - t0) / (double)(ticks ? ticks : 1), conf.emu.pause ? " (stopped early)" : "");
+	// the sound: no samples in fast mode, so the hash's start value, as the plain bench prints
+	bench_print_hash(comp, hFrm, 0xcbf29ce484222325ULL);
+	bench_write_shot(comp, shot);
 	return done;
 }
 

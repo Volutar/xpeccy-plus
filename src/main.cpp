@@ -21,12 +21,17 @@
 #include "xcore/sound.h"
 #include "xcore/pacing.h"
 #include "xcore/dezog.h"
+#include "xcore/netplay.h"
+#include "xcore/npsync.h"
+#include "xcore/npwire.h"
+#include "libxpeccy/xhash.h"
 #include "xgui/dispsync.h"
 #include "xcore/autostart.h"
 #include "xcore/fastload.h"
 #include "xcore/vfat_scan.h"
 #include "xcore/serial.h"
 #include "xgui/xgui.h"
+#include "xgui/netplaywin.h"
 #include "libxpeccy/spectrum.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 
@@ -112,6 +117,12 @@ void help() {
 	printf("--poke LIST\t\ta trainer for the Cheats window, unticked: [NAME=]POKE[:POKE...],\n");
 	printf("\t\t\tPOKE = [PAGE/]ADR,VAL[,ORG], VAL may be ? (asked when ticked), ADR a label\n");
 	printf("\t\t\t(+N/-N), placed when ticked. Repeat for more\n");
+	printf("--host\t\t\thost a netplay session at start, as the Host window last set it\n");
+	printf("--join [NAME]\t\tjoin the netplay session of that name, or the first listed, once it is there\n");
+	printf("--session-name NAME\tyour session's name, kept in Options (Qt takes --session itself)\n");
+	printf("--password PASS\t\tthe session's password for --host or --join\n");
+	printf("--player-name NAME\tyour name in netplay sessions, kept in Options\n");
+	printf("--role ROLE\t\tplayer, navigator (nav) or observer (obs): guest or host\n");
 	printf("--log\t\t\twrite a log file to logs/<date>/ beside the binary\n");
 	printf("--no-log\t\tno log file, whatever the options say\n");
 	printf("--log-console\t\talso write the log to stderr\n");
@@ -150,6 +161,31 @@ void help() {
 	printf("Checks of the emulator itself:\n");
 	printf("--bench-split\t\thash so that a run cut by a snapshot compares with a whole one\n");
 	printf("--bench-rewind N\t1: report the rewind history, 2: check every snapshot in it\n");
+	printf("--np-local\t\ta netplay session of one: input applied at frame ends\n");
+	printf("--np-host URL\t\ttests: host a netplay session on that server, let every guest in\n");
+	printf("--np-join URL\t\ttests: join the first session that server lists\n");
+	printf("--np-observe\t\ttests: ...as an observer, with no slot\n");
+	printf("--np-roles MS\t\ttests: the host makes a guest an observer or a player every MS ms or so\n");
+	printf("--np-log FILE\t\ttests: every final frame end's checksum and picture of a session\n");
+	printf("--np-noise N\t\ttests: this side's joystick pressed at random, N times in 100 frames\n");
+	printf("--np-seed N\t\ttests: ...from this seed\n");
+	printf("--np-loss N\t\ttests: N %% of the link's packets lost\n");
+	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
+	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
+	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
+	printf("--np-files F1;F2\ttests: ...and opens these files, started (another machine, autostart)\n");
+	printf("--np-spoil F\t\ttests: a guest changes a byte of its memory at frame F\n");
+	printf("--np-writes F\t\ttests: every frame from F wants a medium write\n");
+	printf("--np-hostile F\t\ttests: a guest greets again, points off the frame, sends records far ahead at F\n");
+	printf("--np-keys SPEC\t\ttests: as --bench-keys, at the session's frames; --np-noise after it\n");
+	printf("--np-open F:FILE\ttests: the host opens FILE at the session's frame F, a guest in\n");
+	printf("--bench-np L/N\t\tthe bench as side L of a netplay session of N slots (fast mode);\n");
+	printf("\t\t\t--bench-keys \"F:sN:KEYS\" are slot N's (no sN: slot 0)\n");
+	printf("--bench-np-late A-B\tthe other slots' input A to B frames late (0)\n");
+	printf("--bench-np-seed N\tfor the lateness and the noise (1)\n");
+	printf("--bench-np-noise N\tevery slot presses joystick contacts at random, N in 100 frames (0-100)\n");
+	printf("--bench-np-log FILE\tevery final frame end: frame, checksum, picture hash\n");
+	printf("--bench-np-portable\trollbacks restore input from its serialized form\n");
 	printf("--bench-loops N\t\tskip loader loops: 1 exact, 2 edge detection, 3 exact, each skip checked\n");
 	printf("--bench-rzx N\t\tplay the RZX opened to its frame N\n");
 	printf("--bench-rzx-seek M\tthere, seek to frame M and play to N again\n");
@@ -1006,6 +1042,19 @@ int main(int ac,char** av) {
 	const char* bnSave = NULL;	// a snapshot of the machine at the end, by its extension
 	int bnSteps = 0;		// instructions run after the skip, to stop mid-frame
 	int bnSplit = 0;		// hash so that a run cut by a snapshot and one that is not compare
+	int npLocal = 0;		// --np-local
+	int npTestRole = 0;		// --np-host, --np-join: NP_ROLE_*
+	int netCli = 0;			// --host, --join: NP_ROLE_*
+	QString netCliJoin, netCliPass;	// --join's NAME; --password
+	const char* npTestServer = NULL;
+	int npTestEvents = 0;		// --np-events: ms between the host's events, about
+	QString npTestFiles;		// --np-files: files its events open, ';' between
+	int npTestRoles = 0;		// --np-roles: ms between the host's role changes, about
+	int npTestHostile = 0;		// --np-hostile: the frame end a guest turns hostile at
+	const char* npTestKeys = NULL;	// --np-keys: the bench's key script at the session's frames
+	const char* npTestOpen = NULL;	// --np-open F:FILE
+	int npTestNoise = 0;		// --np-noise: joystick presses in 100 frames, this side's slot
+	unsigned npTestSeed = 1;
 	const char* bnState = NULL;	// the raw machine state at the end, for a byte diff of two runs
 	int bnNodraw = 0;
 	int bnHeat = 0;
@@ -1047,6 +1096,15 @@ int main(int ac,char** av) {
 			bnHeat = 1;
 		} else if (!strcmp(parg,"--bench-split")) {
 			bnSplit = 1;
+		} else if (!strcmp(parg,"--np-local")) {
+			npLocal = 1;
+		} else if (!strcmp(parg,"--host")) {
+			netCli = NP_ROLE_HOST;
+		} else if (!strcmp(parg,"--join")) {
+			netCli = NP_ROLE_GUEST;
+			// a name, not a file to open (a file has no part in a guest's session, but say so)
+			if ((i < ac) && (av[i][0] != '-') && !QFileInfo::exists(QString::fromLocal8Bit(av[i])))
+				netCliJoin = QString::fromLocal8Bit(av[i++]);
 		} else if (!strcmp(parg,"--bench-rzx-rec-final")) {
 			ethread.benchRecFinal = 1;
 		} else if (!strcmp(parg,"--video-auto")) {
@@ -1135,6 +1193,87 @@ int main(int ac,char** av) {
 			} else if (!strcmp(parg,"--bench-draw-every")) {
 				ethread.benchDrawEvery = atoi(av[i++]);
 				ethread.benchHashEvery = ethread.benchDrawEvery;
+			} else if (!strcmp(parg,"--bench-np")) {
+				sscanf(av[i++], "%i/%i", &np_bench_cfg.local, &np_bench_cfg.nslots);
+				if ((np_bench_cfg.nslots < 1) || (np_bench_cfg.nslots > NP_SLOTS) || (np_bench_cfg.local < 0) || (np_bench_cfg.local >= np_bench_cfg.nslots)) {
+					printf("--bench-np: L/N, side L of N slots, N 1 to %i\n", NP_SLOTS);
+					return 1;
+				}
+			} else if (!strcmp(parg,"--bench-np-late")) {
+				if (sscanf(av[i++], "%i-%i", &np_bench_cfg.lateMin, &np_bench_cfg.lateMax) < 2)
+					np_bench_cfg.lateMax = np_bench_cfg.lateMin;
+				if ((np_bench_cfg.lateMin < 0) || (np_bench_cfg.lateMax < np_bench_cfg.lateMin) || (np_bench_cfg.lateMax > 32)) {
+					printf("--bench-np-late: MIN-MAX frames, 0 to 32\n");
+					return 1;
+				}
+			} else if (!strcmp(parg,"--bench-np-seed")) {
+				np_bench_cfg.seed = (unsigned)strtoul(av[i++], NULL, 0);
+			} else if (!strcmp(parg,"--bench-np-noise")) {
+				np_bench_cfg.noise = atoi(av[i++]);
+				if ((np_bench_cfg.noise < 0) || (np_bench_cfg.noise > 100)) {
+					printf("--bench-np-noise: 0 to 100 presses in 100 frames\n");
+					return 1;
+				}
+			} else if (!strcmp(parg,"--bench-np-log")) {
+				np_bench_cfg.log = av[i++];
+			} else if (!strcmp(parg,"--bench-np-portable")) {
+				np_bench_cfg.portable = 1;
+			} else if (!strcmp(parg,"--session-name")) {
+				conf.netplay.session = QString::fromLocal8Bit(av[i++]).trimmed().toStdString();
+			} else if (!strcmp(parg,"--password")) {
+				netCliPass = QString::fromLocal8Bit(av[i++]);
+			} else if (!strcmp(parg,"--player-name")) {
+				conf.netplay.name = QString::fromLocal8Bit(av[i++]).trimmed().left(NET_NAME_MAX).toStdString();
+			} else if (!strcmp(parg,"--role")) {
+				const char* r = av[i++];
+				// anything but a navigator or an observer plays, as with no --role
+				if (!strcmp(r, "navigator") || !strcmp(r, "nav")) net_join_role = NPRO_NAV;
+				else if (!strcmp(r, "observer") || !strcmp(r, "obs")) net_join_role = NPRO_OBSERVE;
+				else net_join_role = NPRO_PLAY;
+				if (net_join_role == NPRO_PLAY && strcmp(r, "player")) cli_warn("--role is player, navigator (nav) or observer (obs): player taken");
+				net_host_role = net_join_role;
+			} else if (!strcmp(parg,"--np-host")) {
+				npTestRole = NP_ROLE_HOST;
+				npTestServer = av[i++];
+			} else if (!strcmp(parg,"--np-join")) {
+				npTestRole = NP_ROLE_GUEST;
+				npTestServer = av[i++];
+			} else if (!strcmp(parg,"--np-nav")) {
+				net_join_role = NPRO_NAV;
+			} else if (!strcmp(parg,"--np-observe")) {
+				net_join_role = NPRO_OBSERVE;
+			} else if (!strcmp(parg,"--np-log")) {
+				np_sync_log(av[i++]);
+			} else if (!strcmp(parg,"--np-keys")) {
+				npTestKeys = av[i++];
+			} else if (!strcmp(parg,"--np-open")) {
+				npTestOpen = av[i++];
+			} else if (!strcmp(parg,"--np-spoil")) {
+				np_sync_test_spoil(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-writes")) {
+				np_sync_test_writes(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-hostile")) {
+				npTestHostile = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-events")) {
+				npTestEvents = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-files")) {
+				npTestFiles = QString::fromLocal8Bit(av[i++]);
+			} else if (!strcmp(parg,"--np-roles")) {
+				npTestRoles = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-noise")) {
+				npTestNoise = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-seed")) {
+				npTestSeed = (unsigned)strtoul(av[i++], NULL, 0);
+			} else if (!strcmp(parg,"--np-loss")) {
+				np_test_loss(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-cost")) {
+				int us = 0, frames = 0;
+				sscanf(av[i++], "%i/%i", &us, &frames);
+				np_sync_test_cost(us, frames);
+			} else if (!strcmp(parg,"--np-delay")) {
+				int ms = 0, jitter = 0;
+				sscanf(av[i++], "%i/%i", &ms, &jitter);
+				np_test_delay(ms, jitter);
 			} else if (!strcmp(parg,"--bench-keys")) {
 				ethread.benchKeys = av[i++];
 			} else if (!strcmp(parg,"--bench-frames")) {
@@ -1295,6 +1434,41 @@ int main(int ac,char** av) {
 	// a document macOS handed over before there was a window to open it through
 	if (!app.pendingFile.isEmpty()) given = true;
 	open_pending(app, mwin);
+	if (npLocal) np_local_start(conf.zx);
+	int npKeysEnd = npTestKeys ? np_test_keys(npTestKeys) : 0;
+	if (npTestNoise > 0) {
+		// half of the presses on the joystick, half on keys games take: the menus' digits,
+		// Q A O P M; past the key script
+		np_frame_source = [npTestNoise, npTestSeed, npKeysEnd](Computer* comp, int, int frame) {
+			if (npKeysEnd) np_test_keys_step(comp, frame);
+			if (frame < npKeysEnd) return;
+			static const char keys[] = "0123456789qaopm";
+			unsigned long long r = x_splitmix64(((unsigned long long)npTestSeed << 32) ^ (unsigned)frame);
+			if ((int)(r % 100) >= npTestNoise) return;
+			int down = (int)((r >> 16) & 1);
+			if ((r >> 17) & 1) {
+				np_in_joy(0, 1 << ((r >> 8) % 5), down);
+			} else {
+				keyEntry ent = {};
+				ent.zxKey[0] = keys[(r >> 24) % (sizeof(keys) - 1)];
+				np_in_key(&ent, down, 0);
+			}
+		};
+	} else if (npKeysEnd) {
+		np_frame_source = [](Computer* comp, int, int frame) {np_test_keys_step(comp, frame);};
+	}
+	if (npTestRole) mwin.netTestStart(npTestRole, QString::fromLocal8Bit(npTestServer));
+	else if (!hlp && ((netCli == NP_ROLE_HOST) || (!netCli && conf.netplay.hostAtStart)))
+		net_host_now(netCliPass);
+	else if (!hlp && (netCli == NP_ROLE_GUEST))
+		net_join_now(netCliJoin, netCliPass, [&mwin](const QString& s) {mwin.setMessage(s, 4.0);});
+	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed, npTestFiles);
+	if ((npTestRole == NP_ROLE_HOST) && npTestRoles) mwin.netTestRoles(npTestRoles, npTestSeed);
+	if ((npTestRole == NP_ROLE_GUEST) && npTestHostile) mwin.netTestHostile(npTestHostile);
+	if ((npTestRole == NP_ROLE_HOST) && npTestOpen) {
+		const char* c = strchr(npTestOpen, ':');
+		if (c) mwin.netTestOpen(atoi(npTestOpen), QString::fromLocal8Bit(c + 1));
+	}
 
 	place_window(&dbgw, QRect(conf.dbg.pos, conf.dbg.siz), conf.dbg.pos.isNull() ? 0 : PW_CLIENT);	// 0,0: never moved, the frame's corner
 	if (!hlp) dezog_apply();
@@ -1385,6 +1559,7 @@ int main(int ac,char** av) {
 		app.exec();
 		optw.stopProbe();
 		dezog_close();		// a machine DeZog holds is let go, or the thread never stops
+		np_close();		// a session's guests are told, its threads joined
 		ethread.stop();
 		ethread.wait();
 		dsync_stop();

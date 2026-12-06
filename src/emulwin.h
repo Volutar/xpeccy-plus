@@ -17,6 +17,7 @@
 
 struct xMount;
 
+#include <QPointer>
 #include <QTcpServer>
 #include <QTcpSocket>
 
@@ -34,6 +35,7 @@ struct xMount;
 #include "xgui/bezelskin.h"
 #include "xgui/bezelsheet.h"
 #include "xgui/snownotice.h"
+#include "xgui/netplaywin.h"
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -83,7 +85,7 @@ enum {
 enum {SB_TAPE_EMPTY = 0, SB_TAPE_IN, SB_TAPE_RD, SB_TAPE_WR, SB_TAPE_RD_HI, SB_TAPE_WR_HI,
 	SB_DISK_EMPTY, SB_DISK_IN, SB_DISK_RD, SB_DISK_WR, SB_DISK_OUT,
 	SB_CARD_EMPTY, SB_CARD_IN, SB_CARD_RD, SB_CARD_WR,
-	SB_JOY_IDLE, SB_JOY_READ, SB_MOUSE_IDLE, SB_MOUSE_READ, SB_COUNT};
+	SB_JOY_IDLE, SB_JOY_READ, SB_MOUSE_IDLE, SB_MOUSE_READ, SB_NET_IDLE, SB_NET_DIRECT, SB_NET_RELAY, SB_COUNT};
 
 // what the machine's speed is doing, shown in the top right corner
 enum {
@@ -488,7 +490,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QImage readBack(const QRect&);
 
 		QImage alphabet;
-		void drawText(QPainter*, int, int, const char*);
+		void drawText(QPainter*, int, int, const QString&);
 
 		QTcpServer srv;
 		QList<QTcpSocket*> clients;
@@ -618,6 +620,117 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QLabel* sbJoyIcon;
 		QLabel* sbMouseIcon;
 		QWidget* sbInputBox = nullptr;
+		// netplay (emw_netplay.cpp): its light, its menus, the guests asking in
+		QLabel* sbNet = nullptr;
+		QLabel* sbNetIcon = nullptr;
+		QWidget* sbNetBox = nullptr;
+		std::atomic<bool> netDue{false};	// an update is on its way to the GUI thread
+		unsigned netNotes = 0;			// the notes shown so far
+		unsigned netScreen = 0;			// the lines over the picture shown so far
+		unsigned netPassWarned = 0;		// the attempt whose wrong password was told
+		long long netReplaySeen = 0;		// the light: frames run again as of netReplayAt (ms)...
+		qint64 netReplayAt = 0;
+		int netReplayRate = 0;			// ...and a second
+		QMap<QString, QPointer<class QDialog>> netAsks;
+		void initNetplay();
+		// a netplay session (npsync.h): the HELLO said, the guests in it
+		unsigned netHelloFor = 0;		// the attempt the HELLO went for
+		QMap<int, int> netSyncGuests;		// host: the guests in the game, each with its slot (-1 none)
+		QSet<int> netNavigators;		// host: guests with no slot whose pointer is shown
+		QMap<int, int> netColors;		// host: each participant's colour, by its id (the host's 0)
+		QByteArray netRosterSent;		// host: the roster as it went last
+		std::vector<netPlayer> netRoster;	// guest: as the host said it
+		void netSendRoster();
+		void netSetRole(int peer, int role);
+		int netHostRole = 0;			// host: its own, NPRO_* (a player); slot 0 stays its
+		void netSetHostRole(int role);
+		void netPtrGone(int owner);
+		void netSetColor(int id, int color);
+		// pointers and marks over the picture (emw_netmarks.cpp), by owner id: the others' and
+		// this side's own strokes
+		struct netRing {
+			QPoint at;
+			qint64 t;			// the click (ms): a ring grows from it and fades
+		};
+		struct netMarks {
+			QPoint at;			// the pointer, quarter dots of the whole frame
+			bool on = false;		// over the picture
+			bool pen = false;		// drawing
+			qint64 movedAt = 0;		// the pointer's last move (ms): it goes out a while after
+			QList<QVector<QPoint>> strokes;
+			QList<netRing> rings;
+			qint64 drawnAt = 0;		// the last stroke's end (ms): the marks stay a while after it
+			quint64 gen = 0;		// changed as lines go: the window draws its picture of them again
+		};
+		void netStrokeEnd(netMarks&);
+		QMap<int, netMarks> netMarkOf;
+		QTimer netMarkTimer;			// fading, and this side's pointer sent
+		void netMarkWake();
+		QVector<QPoint> netPtrOut;		// this side's pen points not sent yet
+		QPoint netPtrAt;
+		bool netPtrOn = false;
+		bool netPenDown = false;
+		bool netPenFresh = false;		// the next points open a stroke
+		bool netPenMoved = false;		// the stroke is a drag, not a click
+		bool netPtrDirty = false;
+		QPoint netPenStart;			// where the stroke began
+		qint64 netPtrMovedAt = 0;		// this side's pointer's last move, for a shot
+		qint64 netPtrSentAt = 0;		// the last sent, and with the pen down or not
+		bool netPtrSentPen = false;
+		bool netMayPoint();
+		int netOwnId();
+		bool netFrameAt(QPointF w, QPoint* f);
+		void netPtrMove(QPointF w);
+		bool netPenPress(QPointF w);
+		bool netPenRelease();
+		void netPtrSend();
+		void netMarksIn(int peer, const uint8_t* data, size_t size);
+		void netMarksTick();
+		void netMarksClear();
+		void drawNetMarks(QPainter&);
+		std::vector<struct netMarkView> netMarksView(bool own);
+		void netMarksOnto(QImage& img, std::function<QPointF(QPoint)> map, double dot, double ax);
+		QImage shotImage();
+		void netMarksPublish();
+		QRect shotGrabRc;		// where shotGrab is in the window, device pixels from the bottom
+		void netAllObserve();
+		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
+		void netSendHello();
+		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
+		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
+		bool netTakeMachine(const std::string& id, const std::string& sig);
+		int netPauseMask(int msk, bool on);
+		// a guest's Pause (Guests' Pause, NPGP_*)
+		QMap<int, qint64> netPauseAsk;		// host: the guests asking for a pause, since when
+		QSet<int> netPauseGiven;		// host: those it was given to: they may go on
+		QMap<int, qint64> netPauseNo;		// host: when each was last turned down
+		QFrame* netPauseBar = nullptr;		// host: the request, over the picture
+		QLabel* netPauseText = nullptr;
+		QTimer netPauseTimer;			// host: a request goes unanswered
+		int netPauseRule = 0;			// guest: the host's Guests' Pause
+		void netPauseIn(int peer, int on);
+		void netPauseAnswer(int peer, int what, int secs = 0);
+		void netPauseGive();
+		void netPauseRefuse(bool all);
+		void netPauseShow();
+		void netPauseReset();
+	public:
+		void netSetGuestPause(int rule);
+	private:
+		// tests (--np-host, --np-join): a session started, guests let in, no questions
+		int netTest = 0;		// NP_ROLE_*
+		QString netTestServer;
+	public:
+		void netTestStart(int role, const QString& server);
+		void netTestEvents(int ms, unsigned seed, const QString& open);
+		void netTestRoles(int ms, unsigned seed);
+		void netTestHostile(int frame);
+		void netTestOpen(int frame, const QString& path);
+		std::vector<netPlayer> netPlayers();
+	private:
+		void netUpdate();
+		void fillNetMenu(QMenu*);
+		void netContextMenu(const QPoint& at);
 		QPixmap sbPix[SB_COUNT];
 		int sbTapeShown = -1;
 		int sbDiskShown[4] = {-1, -1, -1, -1};

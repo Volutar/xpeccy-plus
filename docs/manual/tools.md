@@ -17,6 +17,8 @@ settings. The right-click menu over the picture has the same windows under **Too
   windows of their own, described below.
 - {icon}`memory` **Heat Map** - the Debugger's heat map in a window of its own; see
   [Heat Map window](debugger-heatmap.md#heat-map-window).
+- **Netplay** - hosting a session over the internet, joining one, and who is in it; see
+  [Netplay](netplay.md).
 - {icon}`other` **Options...** - the settings; see [Options](options.md). On macOS it is
   **Settings...** in the application menu.
 
@@ -48,4 +50,5 @@ again at the next start.
 :maxdepth: 2
 
 cheats
+netplay
 ```

@@ -87,6 +87,9 @@ void vrec_screen(const QImage&);	// the window as painted, bottom row first
 
 // emulation thread
 void vrec_frame(Computer*);		// a picture has been made
+// drawn over each picture of the machine recorded, on the emulation thread: x0, y0 the frame's
+// point (dots) at the picture's top left, kx, ky its pixels a dot
+extern void (*vrec_overlay)(QImage& img, double x0, double y0, double kx, double ky);
 void vrec_sample(sndPair);		// a sample has gone to the output
 
 // Auto recording: the start is armed once per reset and fires on the pc (code

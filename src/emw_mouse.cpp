@@ -1,4 +1,5 @@
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "xcore/vscalers.h"
 #include "xcore/pacing.h"
 
@@ -25,6 +26,8 @@ static unsigned rawAbs = 0;
 // Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's
 bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
+	// a netplay navigator's left button is its pen: a double click is two dots, not fullscreen
+	if (((act == XMG_LCLICK) || (act == XMG_DBLCLICK)) && netMayPoint()) return false;
 	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, grabMice ? Qt::NoModifier : mods));
 	if (id < 0) return false;
 	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;
@@ -57,7 +60,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 		ev->ignore();
 	} else if (ev->button() == X_MidButton) {
 		// none given: the machine's button while grabbed
-		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), at) && grabMice) comp->mouse->mmb = 1;
+		if (!mouseGesture(XMG_MCLICK, ev->modifiers(), at) && grabMice) x_mouse_press(comp, XM_MMB, 0);
 	} else if (mouseGesture(mouse_button_act(ev->button()), ev->modifiers(), at)) {
 		return;
 	} else if ((grabMice ? ((ev->button() == Qt::LeftButton) || (ev->button() == Qt::RightButton))
@@ -68,11 +71,15 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
-				if (grabMice) comp->mouse->lmb = 1;
+				if (grabMice) {
+					x_mouse_press(comp, XM_LMB, 0);
+				} else {
+					netPenPress(at);		// netplay: a stroke, if this side may draw
+				}
 				break;
 			case Qt::RightButton:
 				if (grabMice) {
-					comp->mouse->rmb = 1;
+					x_mouse_press(comp, XM_RMB, 0);
 				} else {
 					// opened on the press, so the release of the same button
 					// lands in the menu - xRootMenu drops it (see emulwin.cpp)
@@ -98,6 +105,8 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 
 void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	dotHeld = false;
+	// netplay: a stroke ends; one drawn by a drag takes no mouse
+	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
 	if (clickResumed) {
 		clickResumed = false;
 		return;
@@ -110,19 +119,19 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 		switch (ev->button()) {
 			case Qt::LeftButton:
 				if (grabMice) {
-					comp->mouse->lmb = 0;
-				} else if (!(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
+					x_mouse_release(comp, XM_LMB);
+				} else if (!drew && !(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
 						&& (comp->mouse->used || (paceClockNs() - mouseReadAt < MOUSE_READ_NS))) {
 					mouseGrabOn();		// a click takes it only while a program reads it
 				}
 				break;
 			case Qt::RightButton:
 				if (grabMice) {
-					comp->mouse->rmb = 0;
+					x_mouse_release(comp, XM_RMB);
 				}
 				break;
 			case X_MidButton:
-				if (grabMice) comp->mouse->mmb = 0;
+				if (grabMice) x_mouse_release(comp, XM_MMB);
 				break;
 			default: break;
 		}
@@ -135,7 +144,7 @@ void MainWin::wheelEvent(QWheelEvent* ev) {
 		ev->ignore();
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
-			mousePress(comp->mouse, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
+			x_mouse_press(comp, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
 	} else if (!mouseGesture(mouse_wheel_act(ev->angleDelta()), ev->modifiers(), ev->position().toPoint())) {
 		ev->ignore();
 	}
@@ -191,7 +200,9 @@ bool MainWin::mouseHeld() {
 // A new grab starts the reading over. Not from a tool window: no focus out would end it
 void MainWin::mouseGrabOn() {
 	if (!isActiveWindow()) return;
+	if (!np_sync_mouse_mine()) return;		// another player's in a session: this side points
 	grabMice = 1;
+	netPtrMove(QPointF());		// netplay: the machine has the mouse, the pointer goes out
 	mbHintShow(false);
 	ptrIdle.stop();
 	ptrShow();		// the window's own pointer comes back with a release, so not a blank one
@@ -209,7 +220,7 @@ void MainWin::mouseGrabOn() {
 
 void MainWin::mouseGrabOff() {
 	grabMice = 0;
-	conf.zx->mouse->mmb = 0;	// (let go by its own button: never to be held after)
+	x_mouse_release(conf.zx, XM_MMB);	// (let go by its own button: never to be held after)
 	releaseMouse();
 	mouseClip(false);
 	rawMouse(false);
@@ -340,6 +351,7 @@ void MainWin::mouseClip(bool on) {
 }
 
 void MainWin::mouseMoveEvent(QMouseEvent *ev) {
+	netPtrMove(QPointF(ev->xEventX, ev->xEventY));		// netplay: this side's pointer for the others
 	if (!mouseHeld()) {
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {
@@ -425,15 +437,11 @@ void MainWin::mouseRead() {
 	}
 	double fx = dx * kx + mouseRemX;
 	double fy = dy * ky + mouseRemY;
-	// TODO: sensitivity is applied when the port is read - ps/2, which works
-	// with the delta, would need it here
-	comp->mouse->xdelta = (int)fx;
-	comp->mouse->ydelta = (int)fy;
-	mouseRemX = fx - comp->mouse->xdelta;
-	mouseRemY = fy - comp->mouse->ydelta;
-	if (comp->mouse->xdelta || comp->mouse->ydelta) x_input_bump();
-	comp->mouse->xpos += comp->mouse->xdelta;
-	comp->mouse->ypos -= comp->mouse->ydelta;	// axis is reverted
+	int ix = (int)fx;
+	int iy = (int)fy;
+	mouseRemX = fx - ix;
+	mouseRemY = fy - iy;
+	x_mouse_move(comp, ix, -iy);	// axis is reverted
 	// while one is pending, again only once on the edge or out: the moves in flight
 	// can put the pointer back over a recentering, a mouse by steps too
 	if (winFar(gpos) && (!warpTtl || !winInner(gpos)))

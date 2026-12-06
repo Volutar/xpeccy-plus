@@ -1,0 +1,71 @@
+{
+  "config": {
+    "GENERAL": {
+      "netplay.server": "https://lobby.example.org",
+      "netplay.name": "Alice",
+      "netplay.guestpause": "ask"
+    }
+  },
+  "steps": [
+    [
+      "wait",
+      2500
+    ],
+    [
+      "run",
+      "menu-action Tools/Netplay/Host..."
+    ],
+    [
+      "wait",
+      800
+    ],
+    [
+      "run",
+      "set-value npSession Manic Miner night"
+    ],
+    [
+      "run",
+      "set-value npPassword swordfish"
+    ],
+    [
+      "wait",
+      300
+    ]
+  ],
+  "frames": [
+    {
+      "n": 1,
+      "widget": "npName"
+    },
+    {
+      "n": 2,
+      "widget": "npSession"
+    },
+    {
+      "n": 3,
+      "widget": "npPassword"
+    },
+    {
+      "n": 4,
+      "widget": "npServer"
+    },
+    {
+      "n": 5,
+      "widgets": [
+        "npRelay",
+        "npRelayDesc"
+      ]
+    },
+    {
+      "n": 6,
+      "widgets": [
+        "npUnasked",
+        "npUnaskedDesc"
+      ]
+    },
+    {
+      "n": 7,
+      "widget": "npGuestPause"
+    }
+  ]
+}

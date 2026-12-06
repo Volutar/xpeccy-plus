@@ -21,8 +21,8 @@ else()
 	set(XENDIAN WORDS_LITTLE_ENDIAN)
 endif()
 
-# the app's own flags, so the core is compiled as it ships
-set(CMAKE_C_FLAGS "-std=gnu99 -Wall -O2 ${CMAKE_C_FLAGS}")
+# the app's own flags, so the core is compiled as it ships (no fused multiply-add too)
+set(CMAKE_C_FLAGS "-std=gnu99 -Wall -O2 -ffp-contract=off ${CMAKE_C_FLAGS}")
 set(CMAKE_CXX_FLAGS "-std=c++14 -Wall -O2 ${CMAKE_CXX_FLAGS}")
 
 set(THREADS_PREFER_PTHREAD_FLAG ON)

@@ -36,6 +36,9 @@ void pacing_lock(int n, double speed);
 int pacing_locked();		// n, 0 when not locked
 double pacing_lock_speed();	// the speed the lock runs the machine at, 1.0 when not locked
 void pacing_vblank(long long ns);	// on the vblank thread
+// a netplay session's time sync: the machine at s of its speed (1.0 none), on the clock
+// and under the lock alike
+void pacing_np_scale(double s);
 // the lock holds but its vblanks stopped coming (a window drag, a screen asleep):
 // the clock stands in until they are back
 bool pacing_lock_stalled();

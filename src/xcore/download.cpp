@@ -26,6 +26,8 @@ struct dlApi {
 	void (*easy_cleanup)(CURL*) = nullptr;
 	const char* (*easy_strerror)(CURLcode) = nullptr;
 	curl_version_info_data* (*version_info)(CURLversion) = nullptr;
+	curl_slist* (*slist_append)(curl_slist*, const char*) = nullptr;
+	void (*slist_free_all)(curl_slist*) = nullptr;
 	bool ok = false;
 	QString why;
 };
@@ -61,7 +63,9 @@ const dlApi& dl_api() {
 			&& dl_sym(lib, "curl_easy_getinfo", &api.easy_getinfo)
 			&& dl_sym(lib, "curl_easy_cleanup", &api.easy_cleanup)
 			&& dl_sym(lib, "curl_easy_strerror", &api.easy_strerror)
-			&& dl_sym(lib, "curl_version_info", &api.version_info);
+			&& dl_sym(lib, "curl_version_info", &api.version_info)
+			&& dl_sym(lib, "curl_slist_append", &api.slist_append)
+			&& dl_sym(lib, "curl_slist_free_all", &api.slist_free_all);
 		if (!all) {
 			api.why = "This libcurl lacks features needed to download";
 			return;
@@ -75,6 +79,8 @@ const dlApi& dl_api() {
 		api.easy_cleanup = curl_easy_cleanup;
 		api.easy_strerror = curl_easy_strerror;
 		api.version_info = curl_version_info;
+		api.slist_append = curl_slist_append;
+		api.slist_free_all = curl_slist_free_all;
 #endif
 		if (api.global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
 			api.why = "libcurl does not start";
@@ -87,18 +93,33 @@ const dlApi& dl_api() {
 	return api;
 }
 
-// HTTPS only, redirects too
-void dl_https_only(const dlApi& api, CURL* h) {
+// HTTPS only, redirects too; plain: HTTP only (to this machine, for tests)
+void dl_protocols(const dlApi& api, CURL* h, bool plain = false) {
 #if LIBCURL_VERSION_NUM >= 0x075500
-	if (api.easy_setopt(h, CURLOPT_PROTOCOLS_STR, "https") == CURLE_OK) {
-		api.easy_setopt(h, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+	const char* name = plain ? "http" : "https";
+	if (api.easy_setopt(h, CURLOPT_PROTOCOLS_STR, name) == CURLE_OK) {
+		api.easy_setopt(h, CURLOPT_REDIR_PROTOCOLS_STR, name);
 		return;
 	}
 #endif
 	// a libcurl before 7.85 has only the bitmask: by number, as newer headers deprecate
-	// the names (CURLOPT_PROTOCOLS, CURLOPT_REDIR_PROTOCOLS; 2 is CURLPROTO_HTTPS)
-	api.easy_setopt(h, (CURLoption)(CURLOPTTYPE_LONG + 181), 2L);
-	api.easy_setopt(h, (CURLoption)(CURLOPTTYPE_LONG + 182), 2L);
+	// the names (CURLOPT_PROTOCOLS, CURLOPT_REDIR_PROTOCOLS; 1 is CURLPROTO_HTTP, 2 HTTPS)
+	const long bits = plain ? 1L : 2L;
+	api.easy_setopt(h, (CURLoption)(CURLOPTTYPE_LONG + 181), bits);
+	api.easy_setopt(h, (CURLoption)(CURLOPTTYPE_LONG + 182), bits);
+}
+
+// what every transfer sets: no signals, our name, the error text, the timeouts
+void dl_common(const dlApi& api, CURL* h, char* detail, long connect, int timeout) {
+	api.easy_setopt(h, CURLOPT_NOSIGNAL, 1L);
+	api.easy_setopt(h, CURLOPT_USERAGENT, XPRODUCT "/" XVERSION);
+	api.easy_setopt(h, CURLOPT_ERRORBUFFER, detail);
+	api.easy_setopt(h, CURLOPT_CONNECTTIMEOUT, connect);
+	if (timeout > 0) api.easy_setopt(h, CURLOPT_TIMEOUT, (long)timeout);
+#ifdef _WIN32
+	// an OCSP or CRL server out of reach (a proxy, a closed network) is not a failure
+	api.easy_setopt(h, CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_REVOKE_BEST_EFFORT);
+#endif
 }
 
 QString dl_error(const dlApi& api, CURLcode res, long code, const QString& host, const QString& writeErr, const char* detail) {
@@ -296,22 +317,14 @@ void xDownload::run(QString url, QString part, int timeout, qint64 limit) {
 		char detail[CURL_ERROR_SIZE] = {0};
 		CURL* h = t.h;
 		api.easy_setopt(h, CURLOPT_URL, url8.constData());
-		dl_https_only(api, h);
+		dl_protocols(api, h);
+		dl_common(api, h, detail, 20L, timeout);
 		api.easy_setopt(h, CURLOPT_FOLLOWLOCATION, 1L);
 		api.easy_setopt(h, CURLOPT_MAXREDIRS, 10L);
-		api.easy_setopt(h, CURLOPT_NOSIGNAL, 1L);
 		api.easy_setopt(h, CURLOPT_FAILONERROR, 1L);
-		api.easy_setopt(h, CURLOPT_USERAGENT, XPRODUCT "/" XVERSION);
-		api.easy_setopt(h, CURLOPT_ERRORBUFFER, detail);
-		api.easy_setopt(h, CURLOPT_CONNECTTIMEOUT, 20L);
 		// a stall: under a byte a second for half a minute
 		api.easy_setopt(h, CURLOPT_LOW_SPEED_LIMIT, 1L);
 		api.easy_setopt(h, CURLOPT_LOW_SPEED_TIME, 30L);
-		if (timeout > 0) api.easy_setopt(h, CURLOPT_TIMEOUT, (long)timeout);
-#ifdef _WIN32
-		// an OCSP or CRL server out of reach (a proxy, a closed network) is not a failure
-		api.easy_setopt(h, CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_REVOKE_BEST_EFFORT);
-#endif
 		api.easy_setopt(h, CURLOPT_WRITEFUNCTION, &dlTransfer::write);
 		api.easy_setopt(h, CURLOPT_WRITEDATA, &t);
 		api.easy_setopt(h, CURLOPT_HEADERFUNCTION, &dlTransfer::header);
@@ -370,4 +383,88 @@ bool dl_available(QString* why) {
 	const dlApi& api = dl_api();
 	if (why) *why = api.why;
 	return api.ok;
+}
+
+// ------------------------------------------------------------------ one call
+
+namespace {
+
+struct dlCall {
+	std::string* reply;
+	const std::atomic<bool>* stop;
+
+	static size_t write(char* data, size_t size, size_t count, void* user) {
+		dlCall* c = static_cast<dlCall*>(user);
+		const size_t len = size * count;
+		if (c->reply->size() + len > (1 << 20)) return 0;	// a lobby's answer is small
+		c->reply->append(data, len);
+		return len;
+	}
+
+	static int info(void* user, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+		dlCall* c = static_cast<dlCall*>(user);
+		return (c->stop && *c->stop) ? 1 : 0;
+	}
+};
+
+}	// namespace
+
+bool dl_local_http(const std::string& url) {
+	const QUrl u(QString::fromStdString(url));
+	const QString host = u.host();
+	return (u.scheme() == "http") && ((host == "127.0.0.1") || (host == "localhost") || (host == "::1"));
+}
+
+int dl_request(const std::string& method, const std::string& url, const std::string& body,
+		const std::string& token, int timeout, const std::atomic<bool>* stop,
+		std::string* reply, std::string* error) {
+	reply->clear();
+	error->clear();
+	QString why;
+	if (!dl_available(&why)) {
+		*error = why.toStdString();
+		return 0;
+	}
+	const dlApi& api = dl_api();
+	const QString host = QUrl(QString::fromStdString(url)).host();
+	CURL* h = api.easy_init();
+	if (!h) {
+		*error = "libcurl does not start";
+		return 0;
+	}
+	dlCall c;
+	c.reply = reply;
+	c.stop = stop;
+	char detail[CURL_ERROR_SIZE] = {0};
+	curl_slist* hdr = nullptr;
+	if (!body.empty()) hdr = api.slist_append(hdr, "Content-Type: application/json");
+	if (!token.empty()) hdr = api.slist_append(hdr, ("Authorization: Bearer " + token).c_str());
+	api.easy_setopt(h, CURLOPT_URL, url.c_str());
+	dl_protocols(api, h, dl_local_http(url));
+	dl_common(api, h, detail, 15L, timeout);
+	api.easy_setopt(h, CURLOPT_CUSTOMREQUEST, method.c_str());
+	if (!body.empty()) {
+		api.easy_setopt(h, CURLOPT_POSTFIELDS, body.c_str());
+		api.easy_setopt(h, CURLOPT_POSTFIELDSIZE, (long)body.size());
+	}
+	if (hdr) api.easy_setopt(h, CURLOPT_HTTPHEADER, hdr);
+	api.easy_setopt(h, CURLOPT_WRITEFUNCTION, &dlCall::write);
+	api.easy_setopt(h, CURLOPT_WRITEDATA, &c);
+	api.easy_setopt(h, CURLOPT_NOPROGRESS, 0L);
+	api.easy_setopt(h, CURLOPT_XFERINFOFUNCTION, &dlCall::info);
+	api.easy_setopt(h, CURLOPT_XFERINFODATA, &c);
+	CURLcode res = api.easy_perform(h);
+	long code = 0;
+	api.easy_getinfo(h, CURLINFO_RESPONSE_CODE, &code);
+	api.easy_cleanup(h);
+	if (hdr) api.slist_free_all(hdr);
+	if (res != CURLE_OK) {
+		// the only write error is an answer over the cap
+		const QString longer = QString("%0 sent too long an answer").arg(host);
+		if (!(stop && *stop)) *error = dl_error(api, res, code, host, longer, detail).toStdString();
+		xlog(XLG_NET, XLL_DEBUG, "request: %s %s, %s%s%s", method.c_str(), url.c_str(),
+			api.easy_strerror(res), *detail ? ": " : "", detail);
+		return 0;
+	}
+	return (int)code;
 }

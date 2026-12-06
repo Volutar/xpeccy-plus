@@ -16,6 +16,7 @@
 #include "fastload.h"
 #include "cheats.h"
 #include "vidrec.h"
+#include "npsync.h"
 #include "framelate.h"
 #include "../filer.h"
 
@@ -55,19 +56,141 @@ std::atomic<int> xUserResets(0);
 
 // Every write to the machine's keyboard from the gui goes under the emulation's
 // lock: the emulation thread runs the ps/2 repeat and reads the scancode log
-// meanwhile, and run-ahead puts the whole keyboard back as it was.
-void x_key(Computer* comp, keyEntry* ent, int press) {
+// meanwhile, and run-ahead puts the whole keyboard back as it was. In a netplay
+// session none of it reaches the machine from here: it goes into this side's slot,
+// which the emulation thread applies at the frame end (npsync.h).
+void x_key_grab(Computer* comp, keyEntry* ent, int press, int grab) {
+	if (np_active()) {
+		np_in_key(ent, press, grab);
+		return;
+	}
 	cbHwKey cb = press ? comp->hw->keyp : comp->hw->keyr;
 	if (!cb) return;
 	x_input_bump();
 	emu_lock();
+	comp->keyb->grab = grab ? 1 : 0;
 	cb(comp, ent);
 	emu_unlock();
 }
 
+void x_key(Computer* comp, keyEntry* ent, int press) {
+	x_key_grab(comp, ent, press, comp->keyb->grab);
+}
+
 void x_kbd_release_all(Keyboard* kbd) {
+	if (np_active()) {
+		np_in_release_all();
+		return;
+	}
 	emu_lock();
 	kbdReleaseAll(kbd);
+	emu_unlock();
+}
+
+void x_kbd_raw(Keyboard* kbd, keyEntry* ent, int press) {
+	if (np_active()) {
+		np_in_key_raw(ent, press);
+		return;
+	}
+	emu_lock();
+	if (press) kbd_press(kbd, ent);
+	else kbd_release(kbd, ent);
+	emu_unlock();
+}
+
+void x_nxrow(Keyboard* kbd, int row, int col, int press) {
+	if (np_active()) {
+		np_in_nxrow(row, col, press);
+		return;
+	}
+	emu_lock();
+	if (press) kbd->nxKeys[row & 7] |= (1 << col);
+	else kbd->nxKeys[row & 7] &= ~(1 << col);
+	emu_unlock();
+}
+
+void x_joy(Computer* comp, Joystick* joy, int mask, int press) {
+	if (np_active()) {
+		np_in_joy((joy == comp->joyb) ? 1 : 0, mask, press);
+	} else if (press) {
+		joyPress(joy, mask);
+	} else {
+		joyRelease(joy, mask);
+	}
+}
+
+// the buttons and the wheel by netplay; the directions are the window's own, it
+// moves the counters by them (x_mouse_move)
+static int x_mouse_bit(int wut) {
+	switch (wut) {
+		case XM_LMB: return 1;
+		case XM_RMB: return 2;
+		case XM_MMB: return 4;
+	}
+	return 0;
+}
+
+void x_mouse_press(Computer* comp, int wut, int val) {
+	int bit = np_active() ? x_mouse_bit(wut) : 0;
+	if (bit) {
+		np_in_mouse_btn(bit, 1);
+	} else if (np_active() && ((wut == XM_WHEELUP) || (wut == XM_WHEELDN))) {
+		np_in_mouse_wheel((wut == XM_WHEELDN) ? 1 : -1);
+	} else {
+		mousePress(comp->mouse, wut, val);
+	}
+}
+
+void x_mouse_release(Computer* comp, int wut) {
+	if (np_active() && x_mouse_bit(wut)) np_in_mouse_btn(x_mouse_bit(wut), 0);
+	else mouseRelease(comp->mouse, wut);
+}
+
+// The host's moves (window, pads, auto move) scaled by its own sensitivity, the
+// fraction left carried to the next; the machine reads its counters as they are
+static double sensRemX = 0.0;
+static double sensRemY = 0.0;
+static QMutex sensMx;		// the window's moves and a pad's (the emulation thread's)
+
+void x_mouse_move(Computer* comp, int dx, int dy) {
+	if (!dx && !dy) return;
+	{
+		QMutexLocker lk(&sensMx);
+		double fx = dx * comp->mouse->sensitivity + sensRemX;
+		double fy = dy * comp->mouse->sensitivity + sensRemY;
+		dx = (int)fx;
+		dy = (int)fy;
+		sensRemX = fx - dx;
+		sensRemY = fy - dy;
+	}
+	if (!dx && !dy) return;
+	if (np_active()) {
+		np_in_mouse_move(dx, dy);
+		return;
+	}
+	x_input_bump();
+	comp->mouse->xpos += dx;
+	comp->mouse->ypos += dy;
+}
+
+void x_mouse_release_all(Computer* comp) {
+	if (np_active()) {
+		for (int b = 1; b <= 4; b <<= 1) np_in_mouse_btn(b, 0);
+		comp->mouse->autox = 0;		// the window's own
+		comp->mouse->autoy = 0;
+		return;
+	}
+	mouseReleaseAll(comp->mouse);
+}
+
+// the Next raises it on the CPU at once
+void x_nmi(Computer* comp, int press) {
+	if (np_active()) {
+		np_in_nmi(press);
+		return;
+	}
+	emu_lock();
+	comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
 	emu_unlock();
 }
 
@@ -77,11 +200,14 @@ void x_user_reset(Computer* comp, int res) {
 	compUserReset(comp, res);
 }
 
+static void x_state_forget();
+
 // A reset key of the Next's own keyboard (F1, F4, F9 with a digit) is the user resetting
-// too: the machine has reset itself, what the app kept for it goes as above
+// too: the machine has reset itself, what the app kept for it goes as above. In a netplay
+// session it is no session event: the machine did it, from its keys, on every side
 static void x_board_reset(Computer*) {
 	xUserResets.fetch_add(1);
-	x_state_replaced();
+	x_state_forget();
 }
 
 static struct boardHooks {
@@ -96,6 +222,11 @@ std::function<void(bool replaced)> x_view_end;
 // were on are gone with the memory they were in. autostart_arm()
 // resets through x_user_reset() too, before it arms, so it does not cancel itself.
 void x_state_replaced() {
+	np_event(NPV_STATE);
+	x_state_forget();
+}
+
+static void x_state_forget() {
 	x_input_bump();
 	flate_restart();	// the time it took is no late frame
 	snd_drop();		// the old machine's sound
@@ -113,6 +244,7 @@ void x_state_replaced() {
 // in the memory they are in. Run-ahead's frames were made with the old medium, and
 // autostart would go on typing at the old one's loader.
 void x_media_replaced() {
+	np_event(NPV_MEDIA);
 	x_input_bump();
 	flate_restart();
 	autostart_cancel();
@@ -541,8 +673,11 @@ double xspeed_mult(int pos) {
 
 void xspeed_set(int pos) {
 	pos = toLimits(pos, 0, xspeed_max());
-	if (conf.zx)
-		compSetTurbo(conf.zx, xspeed_mult(pos));
+	if (!conf.zx) return;
+	emu_lock();		// the change and its event with no frame end between
+	compSetTurbo(conf.zx, xspeed_mult(pos));
+	np_event(NPV_SPEED);
+	emu_unlock();
 }
 
 static void xtime_set(int mode, double speed) {
@@ -554,6 +689,7 @@ static void xtime_set(int mode, double speed) {
 // Slow motion and fast forward are emulated time run slower or faster than the
 // host's. The overclock is kept through them.
 void xspeed_toggle(int mode) {
+	if (np_active() && (conf.emu.tmode != mode)) return;	// a session runs every side at one pace
 	if (conf.emu.tmode == mode)
 		xtime_set(XTM_NONE, 1.0);
 	else

@@ -37,6 +37,7 @@ typedef struct {
 	unsigned lowRes:1;	// 3-bit env control;
 	unsigned extCLK:1;	// external frq control (8MHz)
 //	unsigned busy:1;
+	unsigned :0;		// the unit ends here on every compiler (szx_ext.c reads it raw)
 	unsigned char vol;
 	int form;
 	int period;
@@ -69,3 +70,4 @@ int saaWrite(saaChip*, int, int);
 void saaSync(saaChip*, int);
 // void saaFlush(saaChip*);
 sndPair saaVolume(saaChip*);
+void saa_settle(saaChip*);

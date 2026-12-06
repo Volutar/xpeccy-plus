@@ -106,7 +106,9 @@ typedef struct {
 	unsigned newBlock:1;
 	int levRec;	// signal to tape
 	unsigned oldRec:1;	// previous rec signal
+	unsigned :0;		// the unit ends here on every compiler (szx_ext.c reads it raw)
 	unsigned char speed;	// 95 to 105
+	unsigned :0;		// ...and the next starts on a unit of its own (MSVC's does after a char)
 
 	unsigned armed:1;	// play as soon as a loader outside the rom asks for the tape
 	unsigned tail:1;	// playing out the level change the last pulse ends on
@@ -140,6 +142,7 @@ typedef struct {
 	int ldBase;		// a copy of LD-BYTES in ram flash loading answers for, -1: none
 	int ldDir;		// its INC IX (+1) or DEC IX (-1)
 	int ldBlock;		// the block its edge routine was last checked on
+	int earBlock;		// the block a LD-BYTES asked for only part of, read by ear: -1 none
 	int inPc;		// the last IN from the tape port looked at (zx_in_use)
 	int inFrame;		// on which frame
 	int inUse;		// and what it was

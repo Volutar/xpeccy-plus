@@ -95,6 +95,9 @@ class SetupWin : public QDialog {
 		void buildSaves();
 		void fillSaves();
 		void applySaves();
+		void buildNetwork();
+		void fillNetwork();
+		void applyNetwork();
 		void fillRecording();
 		void applyRecording();
 		void showFfmpeg();
@@ -177,6 +180,18 @@ class SetupWin : public QDialog {
 		QSpinBox* sbCleanDays;		// 0: never
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
+		// Network: the player's name, the user's lobbies, the test delay; hosting: the session's
+		// name, relay only, Guests' Pause, without asking, host at start
+		QLineEdit* leNetName;
+		QLineEdit* leNetSession;
+		QCheckBox* cbNetRelay;
+		QComboBox* cbNetGuestPause;
+		QCheckBox* cbNetMarksShot;
+		QCheckBox* cbNetUnasked;
+		QCheckBox* cbNetHostStart;
+		class QListWidget* lwNetLobby;
+		QComboBox* cbNetDelay;
+		int netDelayShown = 0;		// the pick fillNetwork made, so Apply changes only a new one
 		QCheckBox* cbSnapEmbed;
 		QCheckBox* cbSnapLoad;
 		bool snapTouched = false;	// the box clicked: an answer, no more asking

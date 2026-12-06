@@ -1,0 +1,80 @@
+{
+  "config": {
+    "GENERAL": {
+      "netplay.name": "Alice",
+      "netplay.session": "Manic Miner night",
+      "netplay.lobby": "https://lobby.example.org",
+      "netplay.guestpause": "yes"
+    }
+  },
+  "steps": [
+    [
+      "wait",
+      3000
+    ],
+    [
+      "run",
+      "run-action key.options"
+    ],
+    [
+      "wait",
+      1200
+    ],
+    [
+      "click",
+      "pageList",
+      60,
+      240
+    ],
+    [
+      "wait",
+      800
+    ]
+  ],
+  "frames": [
+    {
+      "n": 1,
+      "widget": "optNetName"
+    },
+    {
+      "n": 2,
+      "widget": "optNetMarksShot"
+    },
+    {
+      "n": 3,
+      "widget": "optNetDelay"
+    },
+    {
+      "n": 4,
+      "widget": "optNetSession"
+    },
+    {
+      "n": 5,
+      "widget": "optNetRelay"
+    },
+    {
+      "n": 6,
+      "widget": "optNetGuestPause"
+    },
+    {
+      "n": 7,
+      "widget": "optNetUnasked"
+    },
+    {
+      "n": 8,
+      "widget": "optNetHostStart"
+    },
+    {
+      "n": 9,
+      "widgets": [
+        "optNetLobby",
+        "optNetLobbyAdd",
+        "optNetLobbyDel"
+      ]
+    },
+    {
+      "n": 10,
+      "widget": "optNetOwnServer"
+    }
+  ]
+}

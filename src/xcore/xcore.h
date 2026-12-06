@@ -437,9 +437,19 @@ struct EmuLock {
 	EmuLock() {emu_lock();}
 	~EmuLock() {emu_unlock();}
 };
-// a key to the machine, and all its keys let go, under that lock
+// a key to the machine, and all its keys let go, under that lock; in a netplay
+// session (npsync.h) these and the ones below go into this side's slot instead
 void x_key(Computer*, keyEntry*, int press);
+void x_key_grab(Computer*, keyEntry*, int press, int grab);	// with the host keyboard's grab, which a Profi reads
 void x_kbd_release_all(Keyboard*);
+void x_kbd_raw(Keyboard*, keyEntry*, int press);	// past the board, as the virtual keyboard presses
+void x_nxrow(Keyboard*, int row, int col, int press);	// a Next extended key on the membrane
+void x_joy(Computer*, Joystick*, int mask, int press);
+void x_mouse_press(Computer*, int wut, int val);	// as mousePress/mouseRelease (XM_*)
+void x_mouse_release(Computer*, int wut);
+void x_mouse_move(Computer*, int dx, int dy);		// counter steps, as Mouse.xpos/ypos take them
+void x_mouse_release_all(Computer*);
+void x_nmi(Computer*, int press);
 
 // the last finished picture, for the gui to read while the emulation draws on
 void frame_publish();
@@ -468,6 +478,8 @@ int xm_set_hardware(std::string);
 void xm_save_over();
 bool xm_pad_kempston();		// switch the Kempston on if a pad drives it; true if it did
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
+bool xm_borrow(const std::string& sig);	// netplay: run the host's machine of that signature, kept nowhere
+bool xm_borrowed();		// the running machine is a borrowed one, until the next switch
 void xm_reset_over();		// drop it and take the machine as it ships
 
 // a config written before schema 3 kept the same settings in [MACHINE.<id>]
@@ -669,6 +681,7 @@ enum {
 	XCUT_VOL_UP,
 	XCUT_VOL_DOWN,
 	XCUT_SMALLTEXT,
+	XCUT_NP_OBSERVE_ALL,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -1123,6 +1136,17 @@ struct xConfig {
 		unsigned on:1;		// DeZog's server listens (xcore/dezog.cpp), loopback only
 		unsigned short port;
 	} dezog;
+	struct {
+		std::string server;	// the lobby; empty: the build's own (XP_NETPLAY_SERVER)
+		std::string name;	// this player's, as others see it
+		std::string session;	// the name the last session hosted had
+		unsigned relayOnly:1;	// hosting: no one learns this side's address
+		unsigned guestPause:2;	// hosting: what a guest's Pause does, NPGP_* (npwire.h)
+		unsigned marksShot:1;	// the pointers and marks go into screenshots and video too
+		unsigned hostAtStart:1;	// a session hosted at start, as the Host window last set it
+		unsigned admitAll:1;	// hosting: a guest with the right password (any, with none) let in unasked
+		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
+	} netplay;
 	struct {
 		int check;		// UPC_*: how often to ask GitHub for a newer build
 		int channel;		// UP_RELEASES, UP_DEV (xcore/update.h); -1: the build's default

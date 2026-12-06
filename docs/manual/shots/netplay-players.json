@@ -1,0 +1,22 @@
+{
+  "config": {
+    "GENERAL": {
+      "netplay.server": "http://127.0.0.1:18792",
+      "netplay.name": "Alice",
+      "netplay.admitall": "yes"
+    }
+  },
+  "service": ["netplay_group.py", "18792"],
+  "steps": [
+    ["wait", 2500],
+    ["run", "menu-action Tools/Netplay/Host..."],
+    ["wait", 800],
+    ["run", "set-value npSession Manic Miner night"],
+    ["run", "click-widget npHostOk 5 5"],
+    ["wait", 22000],
+    ["run", "menu-action Tools/Netplay/Players..."],
+    ["wait", 1500],
+    ["run", "activate-window Players"],
+    ["wait", 500]
+  ]
+}

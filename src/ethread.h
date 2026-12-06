@@ -33,7 +33,6 @@ class xThread : public QThread {
 		const char* benchFrames;	// each measured frame's host time goes into this file, NULL: none
 		int benchApplyAt;	// Options' Ok pressed at this frame, counted as the keys are, -1: never
 		std::function<void()> benchApply;	// ...which is this, called with the machine let go
-		int earBlock;		// the block the rom reads only part of, -1: none
 	public slots:
 		void stop();
 	signals:
@@ -48,6 +47,8 @@ class xThread : public QThread {
 		void emuCycle(Computer*);
 		void rzx_begin(Computer*);
 		void rewindCheck(Computer*, int full);
+		int benchNp(Computer*, int total, int bkInput, const char* shot);
+		int npReplayFrame(Computer*);
 		int takeHits(Computer*, int* brkskip, bool conds = true);
 		// a fetch/IRQ hit that stopped nothing, to be stepped over at this
 		// tickTotal: a cycle can end between the hit and that step

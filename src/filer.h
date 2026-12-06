@@ -2,6 +2,7 @@
 
 #include <QWidget>
 #include <string>
+#include <vector>
 
 #include "libxpeccy/filetypes/filetypes.h"
 #include "libxpeccy/spectrum.h"
@@ -187,6 +188,10 @@ int quick_undo(Computer*);
 // a state of the machine taken in this process put back: the hits it left dropped, a
 // recording being made goes on (a join)
 int quick_xstate_load(struct xState*, Computer*);
+// A netplay session's machine: as SZX bytes carrying its tape and disks (held, any
+// thread), and put in from them as a quick load does, media and all (held, the window's)
+bool np_szx_take(Computer*, std::vector<unsigned char>* out);
+bool np_szx_put(Computer*, const unsigned char* data, size_t size);
 
 // a changed disk or tape asked about: ERR_OK when it is safe to lose
 int saveChangedDisk(Computer*,int);

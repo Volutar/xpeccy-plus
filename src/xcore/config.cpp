@@ -17,6 +17,7 @@
 #include "vidrec.h"
 #include "serial.h"
 #include "update.h"
+#include "npsync.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -94,6 +95,11 @@ void conf_init(char* confdir) {
 	conf.port = 30000;
 	conf.dezog.on = 0;
 	conf.dezog.port = 14000;		// DeZog's own default for a DZRP remote
+	conf.netplay.relayOnly = 0;
+	conf.netplay.guestPause = 0;
+	conf.netplay.marksShot = 0;
+	conf.netplay.hostAtStart = 0;
+	conf.netplay.admitAll = 0;
 #if defined(__linux) || defined(__APPLE__) || defined(__BSD)
 	if (confdir == NULL) {
 		// own directory, not the one upstream Xpeccy uses (~/.config/samstyle/xpeccy):
@@ -277,7 +283,18 @@ void saveConfig() {
 	if ((conf.fdlg.w > 0) && (conf.fdlg.h > 0)) fprintf(cfile, "filedialog.size = %dx%d\n", conf.fdlg.w, conf.fdlg.h);
 	if (conf.fdlg.side >= 0) fprintf(cfile, "filedialog.places = %d\n", conf.fdlg.side);
 	fprintf(cfile, "savepaths = %s\n", YESNO(conf.storePaths));
-	fprintf(cfile, "fdcturbo = %s\n", YESNO(fdcFlag & FDC_FAST));
+	// a guest's own, not the host's it has for the session
+	npOwnConf own;
+	if (!np_sync_own(&own)) {
+		own.autostart = conf.tape.autostart;
+		own.rewind = conf.tape.rewind;
+		own.setNext = conf.tape.setNext;
+		own.fast = conf.tape.fast;
+		own.flash = conf.tape.flash;
+		own.edge = conf.tape.edge;
+		own.fdcFast = (fdcFlag & FDC_FAST) ? 1 : 0;
+	}
+	fprintf(cfile, "fdcturbo = %s\n", YESNO(own.fdcFast));
 	fprintf(cfile, "folder.write = %s\n", YESNO(conf.fold.rw));
 	fprintf(cfile, "folder.trash = %s\n", YESNO(conf.fold.trash));
 	fprintf(cfile, "folder.asked = %s\n", YESNO(conf.fold.asked));
@@ -290,6 +307,16 @@ void saveConfig() {
 	fprintf(cfile, "port = %i\n", conf.port);
 	fprintf(cfile, "dezog = %s\n", YESNO(conf.dezog.on));
 	fprintf(cfile, "dezog.port = %i\n", conf.dezog.port);
+	if (!conf.netplay.server.empty()) fprintf(cfile, "netplay.server = %s\n", conf.netplay.server.c_str());
+	if (!conf.netplay.name.empty()) fprintf(cfile, "netplay.name = %s\n", conf.netplay.name.c_str());
+	if (!conf.netplay.session.empty()) fprintf(cfile, "netplay.session = %s\n", conf.netplay.session.c_str());
+	fprintf(cfile, "netplay.relayonly = %s\n", YESNO(conf.netplay.relayOnly));
+	// yes / no as before "ask" came
+	fprintf(cfile, "netplay.guestpause = %s\n", (conf.netplay.guestPause == 2) ? "ask" : YESNO(conf.netplay.guestPause));
+	fprintf(cfile, "netplay.marksshot = %s\n", YESNO(conf.netplay.marksShot));
+	fprintf(cfile, "netplay.hostatstart = %s\n", YESNO(conf.netplay.hostAtStart));
+	fprintf(cfile, "netplay.admitall = %s\n", YESNO(conf.netplay.admitAll));
+	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
 	// unset: the build's default, which a later build may change
 	if (conf.upd.check != UPC_UNSET) fprintf(cfile, "update.check = %s\n", upd_check_name[conf.upd.check]);
 	if (conf.upd.channel >= 0) fprintf(cfile, "update.channel = %s\n", upd_channel_name[conf.upd.channel]);
@@ -458,12 +485,12 @@ void saveConfig() {
 
 	fprintf(cfile, "\n[TAPE]\n\n");
 	fprintf(cfile, "speed = %i\n", conf.zx->tape->speed);
-	fprintf(cfile, "autoplay = %s\n", YESNO(conf.tape.autostart));
-	fprintf(cfile, "fast = %s\n", YESNO(conf.tape.fast));
-	fprintf(cfile, "flash = %s\n", YESNO(conf.tape.flash));
-	fprintf(cfile, "edge = %s\n", YESNO(conf.tape.edge));
-	fprintf(cfile, "rewind = %s\n", YESNO(conf.tape.rewind));
-	fprintf(cfile, "rewind.set = %s\n", YESNO(conf.tape.setNext));
+	fprintf(cfile, "autoplay = %s\n", YESNO(own.autostart));
+	fprintf(cfile, "fast = %s\n", YESNO(own.fast));
+	fprintf(cfile, "flash = %s\n", YESNO(own.flash));
+	fprintf(cfile, "edge = %s\n", YESNO(own.edge));
+	fprintf(cfile, "rewind = %s\n", YESNO(own.rewind));
+	fprintf(cfile, "rewind.set = %s\n", YESNO(own.setNext));
 	fprintf(cfile, "export.rate = %i\n", conf.tape.exp.rate);
 	fprintf(cfile, "export.bits = %i\n", conf.tape.exp.bits);
 	fprintf(cfile, "export.level = %i\n", conf.tape.exp.level);
@@ -909,6 +936,7 @@ void loadConfig() {
 	seedConfigDir(sysConfigDir());
 	// a config read again (import, reset) has its own look and knobs, or none
 	conf.vid.shdPreset.clear();
+	conf.netplay.servers.clear();		// a line each
 	look_store_reload();
 	std::ifstream file(conf.path.confFile);
 	char fname[FILENAME_MAX];
@@ -937,9 +965,9 @@ void loadConfig() {
 		// what the machine says it is when software asks (ZX Evo does)
 		int ymd = XBUILD_YMD;
 		if (xhost_time_fixed) {		// a frozen host clock freezes the build date the firmware shows
-			time_t t = (time_t)xhost_time_fixed;
-			struct tm* tm = gmtime(&t);
-			ymd = (tm->tm_year + 1900) * 10000 + (tm->tm_mon + 1) * 100 + tm->tm_mday;
+			struct tm tmv;
+			if (x_gmtime((time_t)xhost_time_fixed, &tmv))
+				ymd = (tmv.tm_year + 1900) * 10000 + (tmv.tm_mon + 1) * 100 + tmv.tm_mday;
 		}
 		comp_set_identity(conf.zx, XPRODUCT, ymd, XRELEASE_BUILD);
 		int vmaj = 0;
@@ -1601,6 +1629,15 @@ void loadConfig() {
 					if (pnam == "port") conf.port = arg.i & 0xffff;
 					if (pnam == "dezog") conf.dezog.on = arg.b;
 					if ((pnam == "dezog.port") && (arg.i > 0) && (arg.i < 0x10000)) conf.dezog.port = arg.i;
+					if (pnam == "netplay.server") conf.netplay.server = pval;
+					if (pnam == "netplay.name") conf.netplay.name = pval;
+					if (pnam == "netplay.session") conf.netplay.session = pval;
+					if (pnam == "netplay.relayonly") conf.netplay.relayOnly = arg.b;
+					if (pnam == "netplay.guestpause") conf.netplay.guestPause = (pval == "ask") ? 2 : arg.b ? 1 : 0;
+					if (pnam == "netplay.marksshot") conf.netplay.marksShot = arg.b;
+					if (pnam == "netplay.hostatstart") conf.netplay.hostAtStart = arg.b;
+					if (pnam == "netplay.admitall") conf.netplay.admitAll = arg.b;
+					if ((pnam == "netplay.lobby") && !pval.empty()) conf.netplay.servers.push_back(pval);
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);
 					if (pnam == "update.channel") conf.upd.channel = (pval == "nightly") ? UP_DEV : rec_id(upd_channel_name, pval, -1);	// nightly: before 2026.9
 					if (pnam == "update.last") conf.upd.last = strtoll(pval.c_str(), NULL, 10);

@@ -10,6 +10,11 @@ extern int x_runahead;
 // Bumped on every write to a medium those writers make. A snapshot taken
 // before a write cannot be put back after it: the medium stays written.
 extern unsigned x_media_writes;
+// Set while a netplay frame runs on another side's input still guessed at: a write
+// those writers would make is not made but counted, and the frame is run again once
+// the input is known (xcore/npsync.cpp)
+extern int x_media_spec;
+extern unsigned x_media_wanted;
 
 #include <stdint.h>
 #include <stdio.h>
@@ -143,3 +148,12 @@ typedef reg16(w,h,l) xreg16;
 // pattern) at this time_t, so two runs can be compared byte for byte.
 extern long long xhost_time_fixed;
 unsigned int xhost_seed(void);
+// The time the machine's clocks read (CMOS, DS1307, the ATM2's keyboard controller), as
+// localtime() gives it: a netplay session's (xhost_session_start), --bench's frozen
+// one, or the host's. Into out; NULL when the host cannot say.
+struct tm* xhost_tm(struct tm* out);
+// localtime() and gmtime() into the caller's tm, so two threads never share one
+struct tm* x_localtime(time_t, struct tm* out);
+struct tm* x_gmtime(time_t, struct tm* out);
+// days from 1970-01-01 of a civil date (H. Hinnant's algorithm; ds1307.c)
+long long days_from_civil(long long y, int m, int d);

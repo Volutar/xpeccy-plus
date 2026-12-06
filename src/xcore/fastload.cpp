@@ -49,6 +49,7 @@
 #include "../libxpeccy/cpu/Z80/z80.h"
 #include "../libxpeccy/hardware/hardware.h"
 #include "../libxpeccy/xstate.h"
+#include "npsync.h"
 
 // Frames run flat out with the tape armed - flash loading has handed over the
 // rom's blocks and the loader they started has not asked for the rest yet.
@@ -568,7 +569,7 @@ static void fl_frame(Computer* comp) {
 	fl_reads = 0;
 	// Insert pressed by hand is the user's own fast mode, and autostart runs one
 	// of its own until the load begins
-	int may = conf.tape.fast && !fl_hold && !tap->rec && !comp->flgDBG
+	int may = conf.tape.fast && !fl_hold && !tap->rec && !comp->flgDBG && !np_active()
 		&& !autostart_busy() && !rewind_active() && (fl_held || !conf.emu.fast);
 	if (!tap->armed)
 		fl_armed = 0;
@@ -672,7 +673,7 @@ static int fs_said = 0;			// the log said it skips
 
 int frame_skip_allowed(Computer* comp) {
 	return !conf.emu.runahead && (vrec_state() == VREC_IDLE) && !fp_watched(comp) && !autostart_busy()
-		&& !fastload_busy() && !rzx_seeking() && !rewind_active();
+		&& !fastload_busy() && !rzx_seeking() && !rewind_active() && !np_active();	// a session draws every frame
 }
 
 int frame_skipping() {
@@ -734,7 +735,7 @@ void fast_picture_frame(Computer* comp) {
 	// something may stop the machine mid-frame and look at the picture to the ray,
 	// or writes memory past the machine's own writes (the tape's loaders)
 	vid->stillOk = !fp_watched(comp) && !rewind_active() && !rzx_seeking() && !autostart_busy()
-		&& !fastload_busy() && !comp->tape->on;
+		&& !fastload_busy() && !comp->tape->on && !np_active();	// undrawn, the Next's picture state differs
 	int drawn = (bufSwaps != fp_swaps);	// the frame that just ended swapped a picture in
 	fp_swaps = bufSwaps;
 	fp_last = drawn;

@@ -16,6 +16,7 @@
 #include "sound.h"
 #include "../libxpeccy/xstate.h"
 #include "../libxpeccy/xlog.h"
+#include "npsync.h"
 
 // A snapshot is megabytes on the bigger machines (4.2M on a ZX Evo), and one
 // taken a few frames after another differs from it in a few pages. So the bytes
@@ -474,6 +475,7 @@ int rewind_play(Computer* comp, long long* phase) {
 }
 
 void rewind_want(int on) {
+	if (on && np_active()) return;		// a session's rollback is its own
 	rw_key = on;
 }
 

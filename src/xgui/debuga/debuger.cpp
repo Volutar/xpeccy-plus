@@ -1,4 +1,5 @@
 #include "xcore/xcore.h"
+#include "xcore/npsync.h"
 #include "xcore/dezog.h"
 #include "xcore/sound.h"
 #include "xcore/fastload.h"
@@ -1194,6 +1195,7 @@ void DebugWin::keyPressEvent(QKeyEvent* ev) {
 			break;
 		case XCUT_RESET:
 			rzxStop(comp);
+			np_settle_host();
 			x_user_reset(comp, RES_DEFAULT);
 			if (!fillAll()) {
 				ui_asm.dasmTable->setAdr(pc);

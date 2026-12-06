@@ -169,7 +169,8 @@ unsigned long long sdc_dir_print(SDCard* sdc) {
 // 0 when the sector was refused: a folder that would not take it
 int sdcWrSector(SDCard* sdc) {
 //	printf("SDC write sector %i\n",sdc->addr);
-	if (x_runahead) return 1;		// this frame is going to be rolled back
+	x_media_wanted += x_media_spec;
+	if (x_runahead || x_media_spec) return 1;	// this frame is going to be rolled back
 	sdc->writes++;
 	if (sdc->vfat) {
 		if ((sdc->addr >= sdc->maxlba) || !vfat_write(sdc->vfat, sdc->addr, sdc->buf.data + 1)) return 0;

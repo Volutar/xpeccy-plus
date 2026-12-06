@@ -21,6 +21,7 @@
 #include <QVector3D>
 #include <QPainter>
 #include <QStyledItemDelegate>
+#include <QListWidget>
 #include <QStylePainter>
 #include <QStyleOptionComboBox>
 #include <QLineEdit>
@@ -56,6 +57,9 @@
 #include "xgui/favorites.h"
 #include "xcore/gamepad.h"
 #include "xcore/xcore.h"
+#include "xcore/npsync.h"
+#include "xcore/netplay.h"
+#include "xgui/netplaywin.h"
 #include "xcore/vscalers.h"
 #include "xgui/bezelskin.h"
 #include "xcore/sound.h"
@@ -1335,6 +1339,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	buildFolders();
 	buildPause();
 	buildSaves();
+	buildNetwork();
 	ui.vidViewGBox->setIcon(":/images/grp-picture.png");
 	ui.antiflickerGBox->setIcon(":/images/grp-antiflicker.png");
 	ui.groupBox->setIcon(":/images/grp-screenshot.png");
@@ -1597,6 +1602,13 @@ static void fullscreenTip(QCheckBox* box) {
 // where it was last, this run or the one before; the first time over the main window
 void SetupWin::start() {
 	fillPages();
+	// a guest's machine is the host's: its page is not this side's to change
+	// as is one borrowed from a host after the session: nothing done to it would be kept
+	const bool guest = np_sync_guest();
+	const bool borrowed = !guest && xm_borrowed();
+	ui.tab1->setEnabled(!guest && !borrowed);
+	ui.pageList->item(ui.pages->indexOf(ui.tab1))->setToolTip(guest ? "The machine is the host's"
+		: borrowed ? "The host's settings: pick a machine to change it" : QString());
 	bool shown = isVisible();
 	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
 	const bool placed = conf.win.optPlaced;
@@ -1701,6 +1713,7 @@ void SetupWin::fillPages() {
 	setRFIndex(cbFolderWrite, (int)conf.fold.rw);
 	setRFIndex(cbFolderTrash, (int)conf.fold.trash);
 	fillSaves();
+	fillNetwork();
 	ui.cbRewind->setChecked(conf.emu.rewind.on);
 	for (QWidget* w : {(QWidget*)ui.sbRewStep, (QWidget*)ui.labRewStep, (QWidget*)ui.sbRewSecs, (QWidget*)ui.labRewSecs})
 		w->setEnabled(conf.emu.rewind.on);
@@ -2073,6 +2086,7 @@ void SetupWin::fitWidths() {
 
 void SetupWin::apply() {
 	ui.tvHotkeys->commit();
+	np_settle_host();		// a netplay host's machine changes below
 	x_input_bump();			// the machine changed from outside: frames run ahead go
 	// the rewind history holds the machine as it was: it goes only if the
 	// machine or the history's own settings change
@@ -2089,6 +2103,7 @@ void SetupWin::apply() {
 	conf.fold.rw = foldRw;
 	conf.fold.trash = getRFIData(cbFolderTrash) ? 1 : 0;
 	applySaves();
+	applyNetwork();
 	int row = cbStart->currentIndex();
 	int ms = (row == 0) ? MS_LAST : (row == 1) ? MS_ASK : (row == 2) ? MS_RESUME : MS_THIS;
 	// unset shows as Last, and stays unset - the first start still asks - until changed
@@ -2102,7 +2117,9 @@ void SetupWin::apply() {
 	// the NeoGS flash is every machine's, so it goes in before a switch builds the
 	// new machine; a NeoGS reads it when it is the card and the file is new to it
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
-	if (another) {
+	if (np_sync_guest()) {
+		another = false;	// the host's (start() leaves the page off)
+	} else if (another) {
 		xm_choose(mid);
 	} else {
 		applyMachine();
@@ -2298,6 +2315,8 @@ void SetupWin::applyMachine() {
 // onto whichever machine is in now.
 void SetupWin::applyGlobal() {
 	Computer* comp = conf.zx;
+	// a guest's machine and the session's settings on it are the host's: left as they are
+	const bool guest = np_sync_guest();
 	for (int i = 0; i < 2; i++) {
 		QString txt = uartBox[i]->currentText().trimmed();
 		int k = uartBox[i]->findText(txt);
@@ -2401,7 +2420,7 @@ void SetupWin::applyGlobal() {
 	}
 
 	xm_snd_apply();		// Global under the machine's own picks
-	comp->gs->reset = gsrbox->isChecked() ? 1 : 0;
+	if (!guest) comp->gs->reset = gsrbox->isChecked() ? 1 : 0;
 // input
 	comp->mouse->swapButtons = cbSwapButtons->isChecked() ? 1 : 0;
 	comp->mouse->sensitivity = sldSensitivity->value() * 0.001f;
@@ -2414,41 +2433,32 @@ void SetupWin::applyGlobal() {
 	conf.gpctrl->gameOn = cbPadFiles->isChecked();
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now
 // flp
-	setFlagBit(bdtbox->isChecked(),&fdcFlag,FDC_FAST);
 	conf.boot = cbAddBoot->isChecked() ? 1 : 0;
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
 	conf.autorun = getRFIData(ui.cbAutorun);
 	ftbox->apply();
-	flp_set_interleave(getRFIData(cbFlpInterleave));
-
-	Floppy* flp = comp->dif->flp[0];
-	flp->trk80 = a80box->isChecked() ? 1 : 0;
-	flp->doubleSide = adsbox->isChecked() ? 1 : 0;
-
-	flp = comp->dif->flp[1];
-	flp->trk80 = b80box->isChecked() ? 1 : 0;
-	flp->doubleSide = bdsbox->isChecked() ? 1 : 0;
-
-	flp = comp->dif->flp[2];
-	flp->trk80 = c80box->isChecked() ? 1 : 0;
-	flp->doubleSide = cdsbox->isChecked() ? 1 : 0;
-
-	flp = comp->dif->flp[3];
-	flp->trk80 = d80box->isChecked() ? 1 : 0;
-	flp->doubleSide = ddsbox->isChecked() ? 1 : 0;
-
+	if (!guest) {
+		setFlagBit(bdtbox->isChecked(),&fdcFlag,FDC_FAST);
+		flp_set_interleave(getRFIData(cbFlpInterleave));
+		QCheckBox* trk80[4] = {a80box, b80box, c80box, d80box};
+		QCheckBox* ds[4] = {adsbox, bdsbox, cdsbox, ddsbox};
+		for (int i = 0; i < 4; i++) {
+			comp->dif->flp[i]->trk80 = trk80[i]->isChecked() ? 1 : 0;
+			comp->dif->flp[i]->doubleSide = ds[i]->isChecked() ? 1 : 0;
+		}
 // hdd
-	comp->ide->master->type = getRFIData(hm_type);
-	comp->ide->slave->type = getRFIData(hs_type);
+		comp->ide->master->type = getRFIData(hm_type);
+		comp->ide->slave->type = getRFIData(hs_type);
 // tape
-	conf.tape.autostart = cbTapeAuto->isChecked() ? 1 : 0;
-	conf.tape.fast = cbTapeFast->isChecked() ? 1 : 0;
-	conf.tape.flash = cbTapeFlash->isChecked() ? 1 : 0;
-	conf.tape.edge = cbTapeEdge->isChecked() ? 1 : 0;
-	conf.tape.rewind = cbTapeRewind->isChecked() ? 1 : 0;
-	conf.tape.setNext = cbTapeSet->isChecked() ? 1 : 0;
-	tape_set_speed(comp->tape, sldTapeSpeed->value());
-	tape_apply_options(comp->tape);
+		conf.tape.autostart = cbTapeAuto->isChecked() ? 1 : 0;
+		conf.tape.fast = cbTapeFast->isChecked() ? 1 : 0;
+		conf.tape.flash = cbTapeFlash->isChecked() ? 1 : 0;
+		conf.tape.edge = cbTapeEdge->isChecked() ? 1 : 0;
+		conf.tape.rewind = cbTapeRewind->isChecked() ? 1 : 0;
+		conf.tape.setNext = cbTapeSet->isChecked() ? 1 : 0;
+		tape_set_speed(comp->tape, sldTapeSpeed->value());
+		tape_apply_options(comp->tape);
+	}
 // tools
 	conf.port = ui.sbPort->value() & 0xffff;
 	conf.dezog.on = ui.cbDezog->isChecked() ? 1 : 0;
@@ -4366,7 +4376,7 @@ static void savesRow(QGridLayout* grid, QWidget* ctl, const QString& name, const
 	lab->setBuddy(ctl);
 	ctl->setToolTip(tip);
 	lab->setToolTip(tip);
-	grid->addWidget(ctl, row, 0);
+	grid->addWidget(ctl, row, 0, Qt::AlignLeft);		// a check box as wide as it looks
 	grid->addWidget(lab, row, 1);
 	if (!hint.isEmpty()) grid->addWidget(savesHint(hint), row, 2);
 }
@@ -4487,6 +4497,184 @@ void SetupWin::applySaves() {
 	if (conf.saves.cleanOn) conf.saves.cleanDays = sbCleanDays->value();
 	conf.saves.keepOne = cbKeepOne->isChecked() ? 1 : 0;
 	conf.saves.dir = QDir::fromNativeSeparators(leSaveDir->text().trimmed());
+}
+
+// The Network page, after Saves, laid out as Saves: an icon or a control, its name, its value
+// or what it does. Netplay: what every session takes; Hosting: what the Host window starts
+// with (it changes the same settings); Servers: the lobbies Host and Join list
+void SetupWin::buildNetwork() {
+	QWidget* page = new QWidget;
+	QVBoxLayout* lay = new QVBoxLayout(page);
+	std::vector<QLabel*> names;		// every group's names, one width...
+	std::vector<QGridLayout*> grids;	// ...after one first column
+	auto icon = [](const char* path) {
+		QLabel* pic = new QLabel;
+		pic->setPixmap(QIcon(path).pixmap(16, 16));
+		return pic;
+	};
+	// a field: its icon, its name, the field - a line of text at one width, a list as wide as it
+	// needs; the tip on all three
+	auto field = [&names, icon](QGridLayout* grid, const char* pic, const QString& name, QWidget* ed, const QString& tip) {
+		const int row = grid->rowCount();
+		QLabel* lab = new QLabel(name);
+		lab->setBuddy(ed);
+		lab->setToolTip(tip);
+		ed->setToolTip(tip);
+		ed->setFixedWidth(qobject_cast<QComboBox*>(ed) ? ed->sizeHint().width() : NET_FIELD_W);
+		if (pic) grid->addWidget(icon(pic), row, 0);
+		grid->addWidget(lab, row, 1);
+		grid->addWidget(ed, row, 2, Qt::AlignLeft);
+		names.push_back(lab);
+	};
+	// a check or a short list, Saves' way, its name counted with the rest
+	auto row = [&names](QGridLayout* grid, QWidget* ctl, const QString& name, const QString& hint, const QString& tip) {
+		savesRow(grid, ctl, name, hint, tip);
+		names.push_back(qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 1)->widget()));
+	};
+
+	QGridLayout* grid = savesGroup(lay, ":/images/netplay.png", tr("Netplay"));
+	grids.push_back(grid);
+	leNetName = net_name_edit();
+	leNetName->setObjectName("optNetName");
+	field(grid, ":/images/profile.png", tr("Your name"), leNetName, tr("What the other players see"));
+	cbNetMarksShot = new QCheckBox;
+	cbNetMarksShot->setObjectName("optNetMarksShot");
+	row(grid, cbNetMarksShot, tr("Marks in shots"), tr("Pointers and marks in screenshots and video"),
+		tr("Off: only the window shows them"));
+	cbNetDelay = new QComboBox;
+	cbNetDelay->setObjectName("optNetDelay");
+	// the figures alone, so the list is as narrow as Saves' counters; the unit is in the note
+	for (int ms : NET_TEST_DELAYS) cbNetDelay->addItem(ms ? QString::number(ms) : tr("Off"), ms);
+	row(grid, cbNetDelay, tr("Test delay"), tr("Milliseconds, as over a slow link; Off at each start"),
+		tr("For tests: your packets held back\nby this much"));
+
+	grid = savesGroup(lay, ":/images/globe-network.png", tr("Hosting"));
+	grids.push_back(grid);
+	leNetSession = new QLineEdit;
+	leNetSession->setMaxLength(40);
+	leNetSession->setPlaceholderText(tr("The machine's name"));
+	leNetSession->setObjectName("optNetSession");
+	field(grid, ":/images/label.png", tr("Session name"), leNetSession, tr("Your session's name in the list"));
+	cbNetRelay = new QCheckBox;
+	cbNetRelay->setObjectName("optNetRelay");
+	row(grid, cbNetRelay, tr("Relay only"), tr("Guests never see your address"), tr("Everything goes through the server's relay"));
+	cbNetGuestPause = net_guest_pause_box();
+	cbNetGuestPause->setObjectName("optNetGuestPause");
+	field(grid, ":/images/time-pause-16.png", tr("Guests' Pause"), cbNetGuestPause, tr("What a guest's Pause does"));
+	cbNetUnasked = new QCheckBox;
+	cbNetUnasked->setObjectName("optNetUnasked");
+	row(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),
+		tr("With no password: anyone who knocks"));
+	cbNetHostStart = new QCheckBox;
+	cbNetHostStart->setObjectName("optNetHostStart");
+	row(grid, cbNetHostStart, tr("Host at start"), tr("A session as set here, at each start"),
+		tr("With no password: --password gives one"));
+
+	grid = savesGroup(lay, ":/images/servers.png", tr("Servers"));
+	grids.push_back(grid);
+	lwNetLobby = new QListWidget;
+	lwNetLobby->setObjectName("optNetLobby");
+	lwNetLobby->setFixedHeight(lwNetLobby->fontMetrics().lineSpacing() * 4 + 2 * lwNetLobby->frameWidth() + 4);
+	lwNetLobby->setToolTip(tr("Host and Join list these; the first ones are built in"));
+	QToolButton* lobbyAdd = new QToolButton;
+	QToolButton* lobbyDel = new QToolButton;
+	lobbyAdd->setObjectName("optNetLobbyAdd");		// the manual frames the list with its buttons
+	lobbyDel->setObjectName("optNetLobbyDel");
+	lobbyAdd->setIcon(QIcon(":/images/add.png"));
+	lobbyDel->setIcon(QIcon(":/images/cancel.png"));
+	lobbyAdd->setToolTip(tr("Add a server"));
+	lobbyDel->setToolTip(tr("Remove the server picked"));
+	QVBoxLayout* side = new QVBoxLayout;
+	side->addWidget(lobbyAdd);
+	side->addWidget(lobbyDel);
+	side->addStretch(1);
+	QHBoxLayout* lobbies = new QHBoxLayout;
+	lobbies->addWidget(lwNetLobby, 1);
+	lobbies->addLayout(side);
+	grid->addLayout(lobbies, 0, 1, 1, 2);		// from the names' edge
+	// how to run one: the manual's part, which points on to the server's README
+	QLabel* own = new QLabel(QString("<a href=\"#\">%0</a>").arg(tr("Run your own server")));
+	own->setObjectName("optNetOwnServer");
+	connect(own, &QLabel::linkActivated, this, []() {QDesktopServices::openUrl(manual_url("netplay.html", "a-server-of-your-own"));});
+	grid->addWidget(own, 1, 1, 1, 2);
+	connect(lobbyAdd, &QToolButton::clicked, this, [this]() {
+		QListWidgetItem* it = new QListWidgetItem("https://", lwNetLobby);
+		it->setFlags(it->flags() | Qt::ItemIsEditable);
+		lwNetLobby->setCurrentItem(it);
+		lwNetLobby->editItem(it);
+	});
+	connect(lobbyDel, &QToolButton::clicked, this, [this]() {
+		QListWidgetItem* it = lwNetLobby->currentItem();
+		if (it && (it->flags() & Qt::ItemIsEditable)) delete it;
+	});
+
+	int nameW = 0;
+	for (QLabel* l : names) if (l) nameW = qMax(nameW, l->sizeHint().width());
+	for (QLabel* l : names) if (l) l->setMinimumWidth(nameW);
+	int ctlW = 0;
+	for (QGridLayout* g : grids)
+		for (int r = 0; r < g->rowCount(); r++)
+			if (QLayoutItem* it = g->itemAtPosition(r, 0)) ctlW = qMax(ctlW, it->sizeHint().width());
+	for (QGridLayout* g : grids) g->setColumnMinimumWidth(0, ctlW);
+
+	lay->addStretch(1);
+	int at = ui.pages->indexOf(ui.tabEmulation) + 2;		// after Saves
+	ui.pages->insertWidget(at, page);
+	ui.pageList->insertItem(at, new QListWidgetItem(QIcon(":/images/netplay.png"), tr("Network")));
+}
+
+void SetupWin::fillNetwork() {
+	leNetName->setText(QString::fromStdString(conf.netplay.name));
+	leNetSession->setText(QString::fromStdString(conf.netplay.session));
+	cbNetRelay->setChecked(conf.netplay.relayOnly);
+	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
+	cbNetMarksShot->setChecked(conf.netplay.marksShot);
+	cbNetUnasked->setChecked(conf.netplay.admitAll);
+	cbNetHostStart->setChecked(conf.netplay.hostAtStart);
+	lwNetLobby->clear();
+	for (const QString& s : net_build_servers()) {
+		QListWidgetItem* it = new QListWidgetItem(s, lwNetLobby);
+		it->setFlags(Qt::ItemIsEnabled);		// built in: neither edited nor removed
+		it->setForeground(palette().brush(QPalette::Disabled, QPalette::Text));
+		it->setToolTip(tr("Built in"));
+	}
+	// an older config's one lobby (netplay.server) is the list's too
+	std::vector<std::string> mine = conf.netplay.servers;
+	const std::string last = conf.netplay.server;
+	if (!last.empty() && !net_build_servers().contains(QString::fromStdString(last))
+			&& (std::find(mine.begin(), mine.end(), last) == mine.end())) mine.push_back(last);
+	for (const std::string& s : mine) {
+		QListWidgetItem* it = new QListWidgetItem(QString::fromStdString(s), lwNetLobby);
+		it->setFlags(it->flags() | Qt::ItemIsEditable);
+	}
+	const int at = cbNetDelay->findData(np_test_delay_ms());
+	cbNetDelay->setCurrentIndex(at < 0 ? 0 : at);
+	netDelayShown = cbNetDelay->currentIndex();
+}
+
+void SetupWin::applyNetwork() {
+	conf.netplay.name = leNetName->text().trimmed().toStdString();
+	conf.netplay.session = leNetSession->text().trimmed().toStdString();
+	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
+	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
+	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
+	conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;
+	conf.netplay.hostAtStart = cbNetHostStart->isChecked() ? 1 : 0;
+	// the user's lobbies, cleaned: one that is no address, or one twice, goes
+	const QStringList own = net_build_servers();
+	QStringList kept;
+	for (int i = 0; i < lwNetLobby->count(); i++) {
+		if (!(lwNetLobby->item(i)->flags() & Qt::ItemIsEditable)) continue;
+		const QString url = net_lobby_url(lwNetLobby->item(i)->text());
+		if (!url.isEmpty() && !own.contains(url) && !kept.contains(url)) kept << url;
+	}
+	conf.netplay.servers.clear();
+	for (const QString& s : kept) conf.netplay.servers.push_back(s.toStdString());
+	// the one used last, removed here: the build's own again
+	const QString last = QString::fromStdString(conf.netplay.server);
+	if (!kept.contains(last) && !own.contains(last)) conf.netplay.server.clear();
+	// only a pick of the user's: a --np-delay with jitter stays as it was
+	if (cbNetDelay->currentIndex() != netDelayShown) np_test_delay(cbNetDelay->currentData().toInt(), 0);
 }
 
 void SetupWin::buildRecording() {

@@ -7,6 +7,7 @@
 #include "diskwin.h"
 #include "xgui.h"
 #include "../xcore/xcore.h"
+#include "../xcore/npsync.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../filer.h"
 
@@ -104,10 +105,19 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	connect(btnNext, &QToolButton::released, this, [this]() {if (side && (drive() >= 0)) side(drive(), 1);});
 	connect(protect, &QCheckBox::clicked, this, [this](bool on) {
 		int drv = drive();
-		if (drv >= 0) conf.zx->dif->flp[drv]->protect = on ? 1 : 0;
+		if (drv < 0) return;
+		if (np_sync_refuse()) {			// the session's, the host's
+			protect->setChecked(!on);
+			return;
+		}
+		np_change(NPV_MEDIA, [drv, on]() {conf.zx->dif->flp[drv]->protect = on ? 1 : 0;});
 	});
-	connect(fast, &QCheckBox::clicked, this, [](bool on) {
-		setFlagBit(on, &fdcFlag, FDC_FAST);
+	connect(fast, &QCheckBox::clicked, this, [this](bool on) {
+		if (np_sync_refuse()) {			// the session's, the host's
+			fast->setChecked(!on);
+			return;
+		}
+		np_change(NPV_MEDIA, [on]() {setFlagBit(on, &fdcFlag, FDC_FAST);});
 		saveConfig();
 	});
 	connect(toTape, &QToolButton::released, this, [this]() {copyToTape();});

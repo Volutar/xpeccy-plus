@@ -54,9 +54,6 @@ void mouseRelease(Mouse* mou, int wut) {
 	}
 }
 
-int mouseGetX(Mouse* mou) {return mou->xpos * mou->sensitivity;}
-int mouseGetY(Mouse* mou) {return mou->ypos * mou->sensitivity;}
-
 // the host's buttons down after Swap: left 1, right 2, middle 4
 int mouse_host_lrm(Mouse* mou) {
 	int l = mou->swapButtons ? mou->rmb : mou->lmb;
