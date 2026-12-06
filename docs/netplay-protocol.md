@@ -174,7 +174,9 @@ so as an error (none is known to).
   run again within 80 % of a frame's time; each side puts its own presses enough frames later
   (its delay) that they reach each peer no later than the peer affords. A guest's checksum is of
   its last final frame end of the 50th (0: none yet); the host compares it with its own of that
-  frame end, and another sends the machine to everyone again (a STATE).
+  frame end, and another sends the machine to everyone again (a STATE). What the machine never
+  reads is left out of the sum (the Z80's F, a copy of its flags; the Debugger's Step Out), so
+  a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8][flags]`; flags: 1 it
   joins to observe, 2 to navigate (neither takes a slot), none to play.
 - `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another

@@ -1152,6 +1152,14 @@ static const struct {
 	{XR_TAPE, "bits2", sum_tape_file, 0, 0},
 	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
+	// the Z80's F, a copy of flags[] made when someone reads AF (the Debugger, on one side)
+	{XR_CPU, "regs", NULL, offsetof(xreg32, l), 1},
+	{XR_GSCPU, "regs", NULL, offsetof(xreg32, l), 1},
+	// the Debugger's Step Out: a RET it counts down to stops the emulation, not the machine
+	{XR_CPU, "regs", NULL, 63 * sizeof(xreg32) + offsetof(xreg32, ih), sizeof(((xreg32*)0)->ih)},
+	{XR_CPU, "flags", NULL, 56, 1},
+	{XR_GSCPU, "regs", NULL, 63 * sizeof(xreg32) + offsetof(xreg32, ih), sizeof(((xreg32*)0)->ih)},
+	{XR_GSCPU, "flags", NULL, 56, 1},
 	{0, NULL, NULL, 0, 0}
 };
 
