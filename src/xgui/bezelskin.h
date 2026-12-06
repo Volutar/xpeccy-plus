@@ -53,6 +53,7 @@ struct xBezelShape {
 	bool tube = false;		// ...a round bar along the outline: its colors from the rim in to the lit crest
 	bool across = false;		// the colors run left to right, not down
 	bool clip = false;		// painted on the cabinet only, not past its outline (light, shade)
+	bool onAir = false;		// drawn only while a video recording runs (a tally lamp)
 	double glow = 0;		// a lamp: a halo that far round it, its light added
 	double lit = 0;			// lit from behind: in a dark room it keeps that much of its own light
 	bool span = false;		// as wide as the cabinet, but for insetL and insetR at its sides (x, w unused)
@@ -115,6 +116,7 @@ struct xBezelSkin {
 	QColor insertColor;
 	QColor insertColor2;
 	QVector<xBezelShape> shapes;
+	bool onAir = false;		// some of them are drawn only while a video recording runs
 	xBezelSuits suits;
 	// "theme" for the face's or the slope's color: the window's own, of the style chosen
 	// in Options > Appearance - the cabinet then goes with the window round it
@@ -157,8 +159,8 @@ struct xBezelGeom {
 // the slope's outer ones run with them
 xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int ring, int depth, int glassCorner, int slopeCorner);
 // the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet;
-// dark: as in a dark room - the plastic in a dim warm light, the lamps the brighter
-QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view, bool dark = false);
+// dark: as in a dark room - the plastic in a dim warm light, the lamps the brighter; onAir: a video recording runs
+QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view, bool dark = false, bool onAir = false);
 // how much of the light a dark room leaves the slope
 #define	BEZEL_DARK_LIGHT	0.3
 // carbon fiber in that color (its brightest), a tile of a twill weave, its cells that many
