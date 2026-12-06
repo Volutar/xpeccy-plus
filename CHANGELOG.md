@@ -17,8 +17,8 @@ before that point is upstream's history and is not repeated here.
   picture, or as observers. A session can have a password. Builds of different versions play
   together - one that emulates the machine differently with a warning - and each player's
   version is shown in words. A guest takes the host's machine as it is, its ROMs found by
-  their content. A lost connection pauses the game and says why, with Join Again; the host
-  can wait for lost players (Options > Network > Guest lost). A player can draw for a while
+  their content. A lost connection pauses the game and says why, with Rejoin; the host
+  can wait for players to rejoin (Options > Network > On disconnect). A player can draw for a while
   and keep its place (Tools > Netplay > Draw). The status bar shows the loss beside the ping.
 - **Stutter in the log**: when pictures reach the window late, the log says so at most once a second,
   and whether the emulation or the window held them up.
