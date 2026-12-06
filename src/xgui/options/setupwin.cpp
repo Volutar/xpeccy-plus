@@ -5113,10 +5113,12 @@ void SetupWin::bezelTake() {
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		bezelWasVal[i] = *xBezelSheet::value(i);
 	bezelKept = bezel_store_take();
+	bezel_backdrop_mark();		// a picture picked from here on is put back if cancelled
 }
 
 void SetupWin::bezelPut() {
 	bezel_store_put(bezelKept);
+	bezel_backdrop_undo();
 	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside)
 		&& ((conf.vid.bezelDark != 0) == bezelWasDark) && (conf.vid.bezelBackdrop == bezelWasBackdrop);
 	for (int i = 0; i < xBezelSheet::Count; i++)

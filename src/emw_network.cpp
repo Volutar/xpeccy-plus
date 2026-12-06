@@ -828,6 +828,19 @@ void MainWin::socketRead() {
 			}
 			sock->write(out.toUtf8());
 		}
+	} else if (com == "bezel-light") {
+		// bezel-light SECONDS|run: the hexagons' running light held at that time (shots that
+		// repeat), or running again
+		bool ok = (prm.size() > 1);
+		if (ok && (prm[1] == "run")) {
+			backHold = -1;
+		} else if (ok) {
+			const double t = prm[1].toDouble(&ok);
+			if (ok && (t >= 0)) backHold = t;
+			else ok = false;
+		}
+		if (ok) presentFrame();
+		sock->write(ok ? "ok\r\n" : "nothing\r\n");
 	} else if (com == "gpu-time") {
 		// gpu-time [on|off]: GPU time of each pass, the picture and the side fill, a
 		// mean of about 60 paints. Timed only while on

@@ -415,7 +415,11 @@ void saveConfig() {
 	fprintf(cfile, "bezel.slope.corner = %i\n", conf.vid.bezelSlope);
 	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
-	if (conf.vid.bezelBackdrop >= 0) fprintf(cfile, "bezel.backdrop = %s\n", YESNO(conf.vid.bezelBackdrop));
+	if (const char* behind = bezel_back_name(conf.vid.bezelBackdrop)) {
+		fprintf(cfile, "bezel.behind = %s\n", behind);
+		// (the old tick, for older builds; read only without bezel.behind)
+		fprintf(cfile, "bezel.backdrop = %s\n", YESNO(conf.vid.bezelBackdrop != BEZEL_BACK_NONE));
+	}
 	fprintf(cfile, "bezel.zoom.x = %i\n", conf.vid.bezelZoomX);
 	fprintf(cfile, "bezel.zoom.y = %i\n", conf.vid.bezelZoomY);
 	fprintf(cfile, "bezel.inside = %s\n", YESNO(conf.vid.bezelInside));
@@ -997,6 +1001,7 @@ void loadConfig() {
 	int schema = 1;
 	bool padNew[2] = {false, false};	// the player's table is in the file
 	bool bezelGlassRead = false;
+	bool bezelBehindRead = false;		// bezel.behind, over bezel.backdrop
 	int bezelOpenOld = -1;			// bezel.open, the key of before bezel.glass
 	conf.gpctrl->gpada->resetRows();
 	conf.gpctrl->gpadb->resetRows();
@@ -1469,7 +1474,12 @@ void loadConfig() {
 					if (pnam=="bezel.slope.corner") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
-					if (pnam=="bezel.backdrop") conf.vid.bezelBackdrop = arg.b ? 1 : 0;
+					if (pnam=="bezel.behind") {
+						conf.vid.bezelBackdrop = bezel_back_id(pval.c_str());
+						bezelBehindRead = true;
+					}
+					// (bezel.backdrop, the old tick: on is carbon or a picture, by the skin)
+					if ((pnam=="bezel.backdrop") && !bezelBehindRead) conf.vid.bezelBackdrop = arg.b ? BEZEL_BACK_TICK : BEZEL_BACK_NONE;
 					// (one Zoom before: both ways)
 					if (pnam=="bezel.zoom") conf.vid.bezelZoomX = conf.vid.bezelZoomY = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom.x") conf.vid.bezelZoomX = getRanged(arg.s, 0, 100);

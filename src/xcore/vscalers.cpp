@@ -75,6 +75,20 @@ int sfill_id(const char* nam) {
 	return SFILL_BLACK;
 }
 
+static const char* bezelBackTab[] = {"none", "carbon", "hexagons", "hexagons-lit", "picture", NULL};
+
+const char* bezel_back_name(int back) {
+	return ((back < 0) || (back >= BEZEL_BACK_COUNT)) ? nullptr : bezelBackTab[back];
+}
+
+int bezel_back_id(const char* nam) {
+	for (int i = 0; bezelBackTab[i]; i++) {
+		if (!strcmp(bezelBackTab[i], nam))
+			return i;
+	}
+	return -1;
+}
+
 const int sfillItems[SFILL_ITEMS] = {
 	SFILL_BORDER | SFILL_BLACK, SFILL_BORDER | SFILL_EDGES,
 	SFILL_BORDER | SFILL_MIRROR, SFILL_BORDER | SFILL_LETTERBOX,

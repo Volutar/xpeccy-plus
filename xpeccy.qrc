@@ -343,6 +343,8 @@
         <file>res/bezels/1084.json</file>
         <file>res/bezels/tv.json</file>
         <file>res/bezels/serif-font.ttf</file>
+        <file>res/bezels/hexagons.jpg</file>
+        <file>res/bezels/hexagons-glow.png</file>
         <file>res/vkbd/zx-black.json</file>
         <file>res/vkbd/zx-white.json</file>
         <file>res/vkbd/zx-128.json</file>

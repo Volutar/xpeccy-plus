@@ -64,6 +64,7 @@
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "xcore/saves.h"
 #include "watcher.h"
+#include "xgui/bezelskin.h"
 #include "xgui/favorites.h"
 #include "xgui/xgui.h"
 #include "xcore/framelate.h"
@@ -4845,7 +4846,10 @@ void MainWin::bezelSettings() {
 		bezelSheet = new xBezelSheet(bezelDlg);
 		lay->addWidget(bezelSheet);
 		connect(bezelSheet, &xBezelSheet::s_change, this, &MainWin::fillPreview);
-		connect(bezelDlg, &QDialog::finished, this, [this]() { saveConfig(); });
+		connect(bezelDlg, &QDialog::finished, this, [this]() {
+			bezel_backdrop_mark();		// (no Cancel here: a picture picked stays)
+			saveConfig();
+		});
 	}
 	bezelSheet->load();
 	bezelDlg->show();
