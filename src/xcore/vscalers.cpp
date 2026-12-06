@@ -246,14 +246,10 @@ bool vid_bezel_room() {
 // vid_fit() with the cabinet in use round the picture (vid_set_bezel_margins; Zoom and
 // Fill inside as conf has them): the room is the cabinet's too.
 // A cabinet stands around the picture whole: a fitted picture is made smaller by its
-// margins, a window of the zoom's own size grows by them. Zoom, horizontal and vertical,
-// takes the margins away again, up to the picture as without a cabinet - the cabinet then
-// runs past the window's edges. Of a pair the wider goes first, down to the other: so the
-// window closes in on the picture's middle, and the frame round the screen can be all
-// that shows.
-// A cabinet's glass has a shape of its own (vid_set_bezel_glass): a picture narrower than it
-// fills its width, as a monitor's picture is set to, and its top and bottom border goes under
-// the frame - never the screen itself. The border then does not grow past the glass either.
+// margins, a window of the zoom's own size grows by them. Zoom takes the margins
+// away again, up to the picture as without a cabinet - the cabinet then runs past
+// the window's edges; of horizontal and vertical the wider first.
+// A shaped glass (vid_set_bezel_glass): a narrower picture fills its width, its border under the frame.
 // glass: the cabinet's glass where it is not the picture's own place (else empty), device
 // pixels from the bottom left; unit: drawUnit where it is not the picture's own (else 0)
 vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,

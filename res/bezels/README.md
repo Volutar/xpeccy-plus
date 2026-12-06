@@ -45,7 +45,7 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 ```
 
 - `title` - the name in the lists; `order` - its place there: the lower the earlier
-  (the built-in eight have 1 to 8), left out - after them, by file name; a file that
+  (the built-in ones have 1 to 8), left out - after them, by file name; a file that
   stands in for a built-in one keeps that one's place.
 - `glassAspect` - the glass's shape, width by height: 4:3 if left out, as a tube's (the
   Commodore 1084's is 1.35, as measured); 0 - the picture's own. A narrower picture fills its
