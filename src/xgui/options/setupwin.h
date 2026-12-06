@@ -189,6 +189,7 @@ class SetupWin : public QDialog {
 		QComboBox* cbNetGuestPause;
 		QCheckBox* cbNetMarksShot;
 		QCheckBox* cbNetUnasked;
+		bool netUnaskedShown = false;	// as fillNetwork set it, so Apply keeps a change made elsewhere
 		QCheckBox* cbNetHostStart;
 		class QListWidget* lwNetLobby;
 		QComboBox* cbNetDelay;

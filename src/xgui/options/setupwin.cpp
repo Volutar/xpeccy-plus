@@ -4636,6 +4636,7 @@ void SetupWin::fillNetwork() {
 	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
 	cbNetMarksShot->setChecked(conf.netplay.marksShot);
 	cbNetUnasked->setChecked(conf.netplay.admitAll);
+	netUnaskedShown = cbNetUnasked->isChecked();
 	cbNetEnd->setCurrentIndex(conf.netplay.endOwn ? 1 : 0);
 	cbNetHostStart->setChecked(conf.netplay.hostAtStart);
 	lwNetLobby->clear();
@@ -4665,7 +4666,9 @@ void SetupWin::applyNetwork() {
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
 	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
-	conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;
+	// only a change made here: the Netplay menu or its key may have switched it since
+	if (cbNetUnasked->isChecked() != netUnaskedShown) conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;
+	netUnaskedShown = cbNetUnasked->isChecked();
 	conf.netplay.endOwn = cbNetEnd->currentData().toInt() ? 1 : 0;
 	conf.netplay.hostAtStart = cbNetHostStart->isChecked() ? 1 : 0;
 	// the user's lobbies, cleaned: one that is no address, or one twice, goes

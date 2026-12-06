@@ -520,11 +520,12 @@ void MainWin::netUpdate() {
 		netOwnMac.clear();
 		if ((back != conf.macId) || xm_borrowed()) setMachine(back);
 	}
-	// guest: after the game its own machine back, when the Network page asks for it
+	// guest: after the game its own machine back, when the Network page asks for it - started
+	// afresh even when it was alike: the game in it is the host's
 	if (!netHomeMac.empty() && ((st.role != NP_ROLE_GUEST) || (st.state == NP_ENDED))) {
 		const std::string home = netHomeMac;
 		netHomeMac.clear();
-		if (conf.netplay.endOwn && ((home != conf.macId) || xm_borrowed())) {
+		if (conf.netplay.endOwn) {
 			setMachine(home);
 			netBorrowSaid = true;
 		}
@@ -940,8 +941,7 @@ void MainWin::netAllObserve() {
 	setMessage(" Netplay: everyone observes ");
 }
 
-// A Netplay command, from its menu item or its key: what the menu offers now; a key
-// pressed when the menu would not offer it says why
+// A Netplay command, from its menu item or its key; one that cannot be done now says why
 void MainWin::netCommand(int id) {
 	const npStatus st = np_status();
 	const bool off = (st.role == NP_ROLE_OFF);
