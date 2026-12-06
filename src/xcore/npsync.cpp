@@ -399,6 +399,7 @@ static struct {
 	FILE* log;
 	unsigned long long hFrm;
 	long long rollbacks, replayed, stalls, barriers, sums, sumNs, broken, evCount;
+	long long seenRollbacks;	// npe_went_back: the rollbacks the sound was seeded after
 	long long replayNs;		// the time the frames run again took
 	int deepest;
 	int barrierAt;			// the last frame end every record was waited for at
@@ -653,6 +654,7 @@ static void npe_start(Computer* comp, int nslots, int local, const char* log, in
 	npE.liveSpec = 0;
 	npE.hFrm = 0xcbf29ce484222325ULL;
 	npE.rollbacks = npE.replayed = npE.stalls = npE.barriers = npE.sums = npE.sumNs = npE.broken = npE.evCount = npE.replayNs = 0;
+	npE.seenRollbacks = 0;
 	npE.barrierAt = -1;
 	npE.deepest = 0;
 	npE.sumEvery = 1;
@@ -693,6 +695,15 @@ static void npe_frame_end(Computer* comp, int cur, int wait, void (*kept)(Comput
 	x_media_spec = npE.liveSpec;
 	npE.wantedAt = x_media_wanted;
 	npe_log_final();
+}
+
+// A frame end after the machine went back: the sound thread's copy goes on from the
+// machine as it is now, run-ahead's frames are of another machine
+static void npe_went_back(Computer* comp) {
+	if (npE.rollbacks == npE.seenRollbacks) return;
+	npE.seenRollbacks = npE.rollbacks;
+	comp->sndSeed = 1;
+	x_input_bump();
 }
 
 // Every record in: the machine put right at the last frame end, the rest logged
@@ -853,6 +864,7 @@ static void npb_boundary(Computer* comp) {
 	}
 	npb_deliver(npB.tick);
 	npe_frame_end(comp, cur, wait);
+	npe_went_back(comp);		// as a session's frame end does (npl_boundary)
 }
 
 void np_bench_start(Computer* comp, const std::vector<int>& events) {
@@ -952,7 +964,6 @@ static struct {
 	int release[NP_SLOTS];		// host: the slot's player is gone, what it held goes up...
 	int releaseAt[NP_SLOTS];	// ...in its first record no one made from this frame (INT_MAX: the next frame end)
 	long long lastSend;
-	long long seenRollbacks;
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
 	long long stallSince;		// ns: np_sync_wait has held the machine since, 0 not
 	int settled;			// host: np_settle_host ran since the last frame end
@@ -1738,11 +1749,7 @@ static void npl_boundary(Computer* comp) {
 		fprintf(npE.log, "# frame %i: %lld rollbacks, %lld frames run again, deepest %i, %lld stalls, %lld broken; ahead %.2f, %i waits, %lld caught up; delay %i, affords %i (%.0f us a frame again, %.0f us shown)\n",
 			cur, npE.rollbacks, npE.replayed, npE.deepest, npE.stalls, npE.broken, npL.ahead, npL.waits, npL.caught,
 			npL.delay, npL.afford, npL.replayAvg / 1000, npL.busyAvg / 1000);
-	if (npE.rollbacks != npL.seenRollbacks) {
-		npL.seenRollbacks = npE.rollbacks;
-		comp->sndSeed = 1;		// the sound thread's copy goes on from the machine as it is now
-		x_input_bump();			// run-ahead's frames are of another machine
-	}
+	npe_went_back(comp);
 	// no more frames this cycle when the next would run past the guesses allowed
 	if (npl_must_wait()) conf.snd.fill = 0;
 }
@@ -1849,7 +1856,6 @@ static void npl_reset() {
 	npL.stateAll = 0;
 	npL.stateWant.store(0);
 	npL.lastSend = 0;
-	npL.seenRollbacks = 0;
 	npL.waitUntil = 0;
 	npL.stallSince = 0;
 	npL.holdAsked = 0;
