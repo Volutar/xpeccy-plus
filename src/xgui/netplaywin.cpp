@@ -355,6 +355,7 @@ struct netJoinHunt {
 	QString session, password;
 	std::function<void(const QString&)> say;
 	int left = NET_JOIN_TRIES;
+	QString cannot;		// a session found that this build cannot join: why
 };
 
 // one round: every lobby kept asked; the first answer with the session joins it, and with
@@ -377,6 +378,12 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 				(*answers)++;
 				for (const npSessionInfo& s : ok ? sessions : std::vector<npSessionInfo>()) {
 					if (!h->session.isEmpty() && QString::fromStdString(s.name).compare(h->session, Qt::CaseInsensitive)) continue;
+					QString why;
+					bool other;
+					if (!net_app_compatible(s.app, &why, &other)) {
+						if (h->cannot.isEmpty()) h->cannot = why;
+						continue;
+					}
 					*done = true;
 					if (np_status().role != NP_ROLE_OFF) return;
 					npJoinConf c;
@@ -392,7 +399,7 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 				if (*answers < n) return;
 				*done = true;
 				if (--h->left <= 0) {
-					h->say(" No such session on the server ");
+					h->say(h->cannot.isEmpty() ? QString(" No such session on the server ") : QString(" %0 ").arg(h->cannot));
 					return;
 				}
 				QTimer::singleShot(1000, qApp, [h]() {net_join_hunt(h);});
@@ -603,6 +610,7 @@ void xNetJoinWin::join() {
 	QTreeWidgetItem* it = list->currentItem();
 	const QString url = listed.isEmpty() ? QString() : listed[0];		// what was listed, not typed since
 	if (!it || asking || url.isEmpty()) return;
+	if (!it->data(COL_PLAYERS, Qt::UserRole).toBool()) return;		// grey: pick() says why
 	// joining ends the session this copy is in: not without asking
 	const npStatus now = np_status();
 	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",

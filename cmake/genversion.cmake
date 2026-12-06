@@ -45,6 +45,11 @@ file(GLOB_RECURSE core_files RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/libxpeccy/*.cpp ${SRC_DIR}/src/libxpeccy/*.hpp ${SRC_DIR}/src/libxpeccy/*.ipp
 	${SRC_DIR}/src/xcore/npsync.cpp ${SRC_DIR}/src/xcore/npsync.h
 	${SRC_DIR}/src/xcore/machines.cpp)
+# what xcore does to the machine in a session: tape traps, fast loading, the Next's card, the ESP
+file(GLOB core_more RELATIVE ${SRC_DIR}
+	${SRC_DIR}/src/xcore/tapetrap.* ${SRC_DIR}/src/xcore/fastload.*
+	${SRC_DIR}/src/xcore/sysnext*.* ${SRC_DIR}/src/xcore/esp*.*)
+list(APPEND core_files ${core_more})
 list(SORT core_files)
 set(core_sums "")
 foreach(f ${core_files})

@@ -1070,6 +1070,22 @@ static unsigned long long rom_hash(const void* data, size_t n) {
 	return x_mix64(0xcbf29ce484222325ULL, data, n);
 }
 
+// a ROM piece's slot by where it sits, in KB: "rom<bank>", or "rom<bank>.<KB into it>"
+// for one that starts inside a bank (a set of 8K pieces)
+static QString rom_slot_key(int roffset) {
+	return (roffset % 16) ? QString("rom%1.%2").arg(roffset / 16).arg(roffset % 16) : QString("rom%1").arg(roffset / 16);
+}
+
+// the offset in KB of a "rom..." slot, -1 if it names none
+static int rom_slot_offset(const QString& slot) {
+	static const QRegularExpression re("^rom(\\d{1,2})(?:\\.(\\d{1,2}))?$");
+	const QRegularExpressionMatch m = re.match(slot);
+	if (!m.hasMatch()) return -1;
+	const int bank = m.captured(1).toInt(), sub = m.captured(2).isEmpty() ? 0 : m.captured(2).toInt();
+	if ((bank >= MEM_512K / MEM_16K) || (sub >= 16)) return -1;
+	return bank * 16 + sub;
+}
+
 static void rom_piece(const QString& slot, const std::string& name, int foff, const void* data, int len) {
 	macRomPiece pc;
 	pc.name = name;
@@ -1188,7 +1204,7 @@ static void mac_load_rom(Computer* comp, const QList<xRomFile>& roms, const std:
 			if (fread(comp->mem->romData + roff, fsze, 1, file) != 1)
 				xlog(XLG_CONF, XLL_WARN, "short read from '%s'", fpath.c_str());
 			else
-				rom_piece(QString("rom%1").arg(xrf.roffset / 16), xrf.name, foff, comp->mem->romData + roff, fsze);
+				rom_piece(rom_slot_key(xrf.roffset), xrf.name, foff, comp->mem->romData + roff, fsze);
 		}
 		fclose(file);
 	}
@@ -1894,14 +1910,22 @@ static QList<QPair<std::string, std::string>> sig_lines(const std::string& sig) 
 static std::string rom_slot_words(const std::string& slot) {
 	if (slot == "gs") return "the General Sound ROM";
 	if (slot == "font") return "the font";
-	if ((slot.size() > 3) && (slot.compare(0, 3, "rom") == 0)) return "ROM " + slot.substr(3);
+	if (slot == "custom") return "the ROM a snapshot put in";
+	if ((slot.size() > 3) && (slot.compare(0, 3, "rom") == 0)) {
+		const size_t dot = slot.find('.');
+		if (dot == std::string::npos) return "ROM " + slot.substr(3);
+		return "ROM " + slot.substr(3, dot - 3) + " +" + slot.substr(dot + 1) + "K";
+	}
 	return slot;
 }
 
 // what differs between the host's machine and a guest's, in words for the guest: the
 // first three things, the host's value and the guest's
+static std::string sig_no_custom(const std::string& sig);
+
 std::string xm_sig_differs(const std::string& host, const std::string& guest) {
-	const auto a = sig_lines(host), b = sig_lines(guest);
+	const bool custom = host.find("\nrom.custom=") != std::string::npos;		// it comes with the STATE
+	const auto a = sig_lines(custom ? sig_no_custom(host) : host), b = sig_lines(custom ? sig_no_custom(guest) : guest);
 	if (a.value(0).second != b.value(0).second)		// another machine: its lines all differ
 		return "the machine is " + a.value(0).second + " (yours " + b.value(0).second + ")";
 	auto find = [](const QList<QPair<std::string, std::string>>& l, const std::string& k, bool* has) {
@@ -1932,18 +1956,24 @@ std::string xm_sig_differs(const std::string& host, const std::string& guest) {
 // The ROM folder's files, listed once for a borrow; the guest opens only what its own
 // listing gives, never a name a peer sent
 #define ROM_FIND_FILES	4096
-#define ROM_FIND_SIZE	(4 << 20)
+#define ROM_FIND_SIZE	(4 << 20)		// a file larger is no ROM
+#define ROM_FIND_TOTAL	(64 << 20)		// read in all, at most: a folder of anything is not read whole
 
 struct romSearch {
 	QString dir;
 	QStringList files;
 	QHash<QString, QByteArray> data;
+	qint64 read = 0;
 	bool listed = false;
 };
 
+// what a file must be to hold a piece: at least its length (somewhere in it), or just its
+// length (the whole file: a card's ROM or font read whole, a piece of no whole KB)
+enum {ROM_FIND_IN = 0, ROM_FIND_WHOLE};
+
 // a file of the folder with the piece's bytes: the one of its name first, at its offset
 // first; off is where. anyOffset off: only from the file's start (a card's ROM, the font)
-static bool rom_find(romSearch& rs, const macRomPiece& want, const QString& hintName, int hintOff, bool anyOffset, QString* rel, int* off) {
+static bool rom_find(romSearch& rs, const macRomPiece& want, const QString& hintName, int hintOff, bool anyOffset, int rule, QString* rel, int* off) {
 	if (!rs.listed) {
 		rs.listed = true;
 		QDirIterator it(rs.dir, QDir::Files, QDirIterator::Subdirectories);
@@ -1956,16 +1986,19 @@ static bool rom_find(romSearch& rs, const macRomPiece& want, const QString& hint
 	for (const QString& f : order) {
 		const qint64 size = QFileInfo(f).size();
 		if ((size < want.len) || (size > ROM_FIND_SIZE)) continue;
+		if ((rule == ROM_FIND_WHOLE) && (size != want.len)) continue;
 		if (!rs.data.contains(f)) {
+			if (rs.read + size > ROM_FIND_TOTAL) continue;
 			QFile file(f);
 			rs.data.insert(f, file.open(QFile::ReadOnly) ? file.readAll() : QByteArray());
+			rs.read += size;
 		}
 		const QByteArray& d = rs.data[f];
-		QList<int> offs;
-		if (anyOffset && (hintOff >= 0) && !(hintOff & 0x3ff)) offs << hintOff;
+		QList<qint64> offs;
+		if (anyOffset && (rule != ROM_FIND_WHOLE) && (hintOff > 0) && (hintOff < ROM_FIND_SIZE) && !(hintOff & 0x3ff)) offs << hintOff;
 		offs << 0;
-		if (anyOffset) for (int o = MEM_16K; o + want.len <= d.size(); o += MEM_16K) offs << o;
-		for (int o : offs) {
+		if (anyOffset && (rule != ROM_FIND_WHOLE)) for (qint64 o = MEM_16K; o + want.len <= d.size(); o += MEM_16K) offs << o;
+		for (qint64 o : offs) {
 			if (o + want.len > d.size()) continue;
 			if (rom_hash(d.constData() + o, want.len) != want.hash) continue;
 			*rel = QDir(rs.dir).relativeFilePath(f);
@@ -2001,6 +2034,14 @@ bool xm_borrow(const std::string& sig, const std::string& hints, std::string* wh
 		}
 		const std::string sect = ln.substr(0, dot), key = ln.substr(dot + 1, eq - dot - 1), val = ln.substr(eq + 1);
 		if ((sect == "rom") && (key != "banks")) {
+			if (key == "custom") continue;		// the host's STATE brings it
+			// a ROM of a bank (or inside one), the General Sound's or the font: none other,
+			// and no more than the banks of 512K in 8K pieces and the two cards
+			const QString slot = QString::fromStdString(key);
+			if (((slot != "gs") && (slot != "font") && (rom_slot_offset(slot) < 0)) || (want.size() >= MEM_512K / MEM_8K + 2)) {
+				if (why) *why = "the host sent its machine broken";
+				return false;
+			}
 			macRomPiece pc;
 			const size_t colon = val.find(':');
 			bool okHash = false, okLen = false;
@@ -2033,15 +2074,17 @@ bool xm_borrow(const std::string& sig, const std::string& hints, std::string* wh
 	rs.dir = QString::fromLocal8Bit(conf.path.romDir.c_str());
 	xRomset roms;
 	QMap<int, xRomFile> banks;		// in their banks' order, as mac_load_rom reads them
+	// files read, hashed: the machine runs on meanwhile (the lock is taken to switch)
 	for (const auto& w : want) {
 		const QString slot = w.first;
 		const bool card = (slot == "gs") || (slot == "font");
 		QString rel;
 		int off = 0;
 		const QPair<int, QString> hn = hint.value(slot, qMakePair(-1, QString()));
-		bool found = rom_find(rs, w.second, hn.second, hn.first, !card, &rel, &off);
-		// a piece of a length not in whole KB is a whole file, which only its size says
-		if (found && !card && (w.second.len & 0x3ff) && ((off != 0) || (QFileInfo(rs.dir + "/" + rel).size() != w.second.len))) found = false;
+		// a piece of a length not in whole KB is a whole file, as is the font; the General
+		// Sound's ROM is its file's first 32K at most
+		const bool whole = (slot == "font") || ((slot == "gs") && (w.second.len < GS_ROM_SIZE)) || (!card && (w.second.len & 0x3ff));
+		const bool found = rom_find(rs, w.second, hn.second, hn.first, !card, whole ? ROM_FIND_WHOLE : ROM_FIND_IN, &rel, &off);
 		if (!found) {
 			if (why) *why = rom_slot_words(slot.toStdString()) + (hn.second.isEmpty() ? std::string() : " (" + hn.second.toStdString() + ")")
 				+ " is not in your ROM folder";
@@ -2055,18 +2098,20 @@ bool xm_borrow(const std::string& sig, const std::string& hints, std::string* wh
 			rf.name = name;
 			rf.foffset = off / 1024;
 			rf.fsize = (w.second.len & 0x3ff) ? 0 : w.second.len / 1024;
-			rf.roffset = slot.mid(3).toInt() * 16;
+			rf.roffset = rom_slot_offset(slot);
 			banks.insert(rf.roffset, rf);
 		}
 	}
 	for (const xRomFile& rf : banks) roms.roms << rf;
 	mac.roms = roms;
+	emu_lock();
 	xm_save_over();				// the machine left behind, as xm_set
 	macBorrowed = mac;
 	macBorrowLines = lines;
 	macBorrow = true;
 	mac_switch(id, &macBorrowed);
 	macNvHost = true;
+	emu_unlock();
 	xlog(XLG_CONF, XLL_INFO, "machine: the host's %s for the session", id.c_str());
 	return true;
 }
@@ -2342,12 +2387,35 @@ std::string xm_signature() {
 	QList<xMacLine> changed;
 	mac_put_all(changed, mac, false);	// a sound or view pick neither ends a recording nor the rewind
 	lines += changed;
-	std::string res = conf.macId;
+	// each key's last value, by key: the same machine whether a change is saved in the
+	// user's file or not yet (mac_apply's keys do not depend on one another's order)
+	std::map<std::string, std::string> keys;
 	for (const xMacLine& ln : lines)
-		if (mac_sig_line(ln)) res += "\n" + ln.sect + "." + ln.name + "=" + ln.val;
+		if (mac_sig_line(ln)) keys[ln.sect + "." + ln.name] = ln.val;
+	std::string res = conf.macId;
+	for (const auto& kv : keys) res += "\n" + kv.first + "=" + kv.second;
 	for (auto it = romPieces.constBegin(); it != romPieces.constEnd(); ++it)
 		res += "\nrom." + it.key().toStdString() + "=" + rom_hex(it.value().hash) + ":" + std::to_string(it.value().len);
+	// a ROM a snapshot put in: no file's, it goes in the host's STATE (see xm_sig_same)
+	if (conf.zx->romCustom > 0)
+		res += "\nrom.custom=" + rom_hex(rom_hash(conf.zx->mem->romData, conf.zx->romCustom)) + ":" + std::to_string(conf.zx->romCustom);
 	return res;
+}
+
+// a signature without its custom ROM's line
+static std::string sig_no_custom(const std::string& sig) {
+	const size_t at = sig.find("\nrom.custom=");
+	if (at == std::string::npos) return sig;
+	const size_t end = sig.find('\n', at + 1);
+	return sig.substr(0, at) + ((end == std::string::npos) ? std::string() : sig.substr(end));
+}
+
+// The guest's machine is the host's: equal signatures; a ROM the host's snapshot put in
+// comes with its STATE whatever the guest has, while one in the guest's alone is a machine
+// apart, which the guest borrows the host's over (loading the machine's ROMs drops it)
+bool xm_sig_same(const std::string& host, const std::string& guest) {
+	if (host.find("\nrom.custom=") == std::string::npos) return host == guest;
+	return sig_no_custom(host) == sig_no_custom(guest);
 }
 
 // the running machine, written back into its own file

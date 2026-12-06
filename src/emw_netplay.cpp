@@ -82,19 +82,19 @@ static int net_free_slot(const QMap<int, int>& guests) {
 // guest: the host's machine of that signature, its own one here when that is equal, else the
 // host's borrowed for the session; false when neither
 bool MainWin::netTakeMachine(const std::string& id, const std::string& sig, const std::string& hints, std::string* why) {
-	if (sig == xm_signature()) return true;
+	if (xm_sig_same(sig, xm_signature())) return true;
 	// back to it if the join fails; a switch in the game ends as the session does
 	if (netOwnMac.empty() && (!np_sync_on())) netOwnMac = conf.macId;
 	if (((id != conf.macId) || xm_borrowed()) && xm_find(id)) setMachine(id);
-	if (sig != xm_signature()) {
+	if (!xm_sig_same(sig, xm_signature())) {
+		// the ROMs looked for with the machine running on, the lock taken to switch
+		if (!xm_borrow(sig, hints, why)) return false;
 		emu_lock();
-		const bool took = xm_borrow(sig, hints, why);
-		if (took) onPrfChange();
+		onPrfChange();
 		emu_unlock();
-		if (!took) return false;
 		emit s_machine();
 	}
-	if (sig != xm_signature()) {
+	if (!xm_sig_same(sig, xm_signature())) {
 		if (why) *why = "here it came out other: " + xm_sig_differs(sig, xm_signature());
 		return false;
 	}
@@ -152,8 +152,14 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		emu_lock();
 		const std::string own = xm_signature();
 		emu_unlock();
-		if (sig != own) {
+		if (!xm_sig_same(own, sig)) {
 			net_refuse(peer, NPR_MACHINE, QString("The host's machine differs: %0").arg(QString::fromStdString(xm_sig_differs(own, sig))));
+			return;
+		}
+		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
+		const int slot = watch ? -1 : net_free_slot(netSyncGuests);
+		if (!slot) {
+			net_refuse(peer, NPR_FULL, "No slot is free; join as an observer");
 			return;
 		}
 		// another core plays, said on both sides: a drift it makes is put right by a resync
@@ -170,12 +176,6 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		b.str(XVERSION);
 		b.str(xb_commit());
 		np_send(peer, NPW_CHAN, b.b.data(), b.b.size(), true);
-		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
-		const int slot = watch ? -1 : net_free_slot(netSyncGuests);
-		if (!slot) {
-			net_refuse(peer, NPR_FULL, "No slot is free; join as an observer");
-			return;
-		}
 		netSyncGuests.insert(peer, slot);
 		if (nav) netNavigators.insert(peer);
 		else netNavigators.remove(peer);
@@ -297,7 +297,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		// the frames on a guess put right on the machine they ran on, and no frame more before
 		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
 		// and no frame runs meanwhile
-		const bool other = ok && ((st.id != conf.macId) || (st.sig != xm_signature()));
+		const bool other = ok && ((st.id != conf.macId) || !xm_sig_same(st.sig, xm_signature()));
 		if (ok) {
 			emu_lock();
 			np_sync_state_settle(conf.zx, st.you);
