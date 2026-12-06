@@ -953,7 +953,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	fld_put(b, comp->ts, fld_ts);
 	sb_byte(b, ext_chip_index(comp->ts, comp->ts->curChip));
 	rec_end(b, mark);
-	ts_state_capture(comp->ts);
+	if (!ext_for_sum) ts_state_capture(comp->ts);	// a sum takes no fm blob
 	for (i = 0; i < 4; i++) {
 		aymChip* chip = ts_chip(comp->ts, i);
 		void* fm = NULL;
@@ -974,6 +974,15 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 			sb_dword(b, (unsigned)fmsize);
 			sb_put(b, fm, fmsize);
 			rec_end(b, mark);
+		} else if (ext_for_sum && (chip->type == SND_YM2203)) {
+			// a sum: what the machine reads of the fm, not its sound (the sound thread's)
+			const void* part = NULL;
+			fmsize = ym2203_sum_part(chip, &part);
+			if (fmsize > 0) {
+				rec_begin(b, XR_FM + ((unsigned)i << 24), &mark);
+				sb_put(b, part, fmsize);
+				rec_end(b, mark);
+			}
 		}
 	}
 	rec_fields(b, XR_BEEP, comp->beep, fld_beep);
@@ -1127,6 +1136,18 @@ static unsigned sum_tape_file(void) {
 	return mask;
 }
 
+// fm_stale: who made the fm (snd_fm_lite), not the machine - a guest's waiting seed has it 0
+static unsigned sum_chip_stale(void) {
+	static unsigned mask = 0;
+	if (!mask) {
+		aymChip c;
+		memset(&c, 0, sizeof(c));
+		c.fm_stale = 1;
+		memcpy(&mask, (const unsigned char*)&c, 4);
+	}
+	return mask;
+}
+
 // Fields of the records a netplay checksum leaves out, each with why: with a mask, only
 // those bits of the field's first word; else len bytes from off
 static const struct {
@@ -1150,6 +1171,10 @@ static const struct {
 	{XR_FLP + (2u << 24), "bits", sum_flp_file, 0, 0},
 	{XR_FLP + (3u << 24), "bits", sum_flp_file, 0, 0},
 	{XR_TAPE, "bits2", sum_tape_file, 0, 0},
+	{XR_CHIP + (0u << 24), "bits", sum_chip_stale, 0, 0},
+	{XR_CHIP + (1u << 24), "bits", sum_chip_stale, 0, 0},
+	{XR_CHIP + (2u << 24), "bits", sum_chip_stale, 0, 0},
+	{XR_CHIP + (3u << 24), "bits", sum_chip_stale, 0, 0},
 	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
 	// the Z80's F, a copy of flags[] made when someone reads AF (the Debugger, on one side)

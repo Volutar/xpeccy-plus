@@ -10,7 +10,9 @@ the last checksum - and log the same checksum and picture at every final frame e
 A side that never went back proves nothing: it is flagged.
 
 The cases are regress.py's suites (tests/suites, the corpus in XPECCY_CORPUS). Their
---bench-keys are slot 0's; --noise has every slot press its joystick at random.
+--bench-keys are slot 0's; --noise has every slot press its joystick at random. A case
+with --bench-full mixes its sound as real play does (the sound thread's copy, seeded again
+after a rollback); the rest run in fast mode.
 Each case also runs as a session of one (--np-local, no checksums), which the reference
 of one slot (a checksum every frame) has to equal: the peer's path is the session's, and
 taking a checksum leaves the machine as it was. --no-single leaves that out.

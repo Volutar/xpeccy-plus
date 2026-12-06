@@ -1624,7 +1624,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	if (np_active())
 		np_frame_source = [fk, bkInput](Computer* c, int, int) {bench_keys_step(c, conf.vid.fcount - fk, bkInput);};
 	if (np_bench_cfg.nslots > 0) {
-		int done = benchNp(comp, skip + frames, bkInput, shot);
+		int done = benchNp(comp, skip + frames, full, bkInput, shot);
 		conf.emu.rewind.on = rwOn;
 		fflush(stdout);
 		fastload_hold(0);
@@ -1812,7 +1812,8 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 // presses its joystick at random as well, the same on every side. The resets,
 // the power and the turbo come between the cycles as ever, each a session event. Prints
 // what the plain bench does, the frames hash over the final frames only, and np's counts.
-int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
+// full: sound mixed through the sound thread's copy, as a session's (a YM2203's fm lives there)
+int xThread::benchNp(Computer* comp, int total, int full, int bkInput, const char* shot) {
 	// each comes after the frame end it is at, the first one's at the earliest
 	std::vector<int> events;
 	for (benchKey& k : bkList)
@@ -1833,7 +1834,8 @@ int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
 	np_guards_on();
 	int still = vid_still_on;
 	vid_still_on = 0;		// a frame run again draws every dot, as the reference's does
-	conf.emu.fast = 1;
+	conf.emu.fast = full ? 0 : 1;
+	if (full) benchStop = 0;	// every cycle ends on a frame, as fast mode's do: the last one too
 	emu_lock();
 	np_bench_start(comp, events);
 	emu_unlock();
@@ -1841,13 +1843,14 @@ int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
 	int tk0 = comp->tickCount;
 	while ((np_bench_frame() < total) && !(conf.emu.pause & ~PR_DEZOG)) {
 		if (bench_held()) continue;
-		conf.snd.need = 0;
+		conf.snd.need = full ? 256 : 0;
 		emu_lock();
 		emuCycle(comp);
 		bench_keys_step(comp, np_bench_frame(), ~bkInput);
 		emu_unlock();
 		benchApplyStep(np_bench_frame());
 	}
+	benchStop = -1;
 	emu_lock();
 	int done = np_bench_frame();
 	unsigned long long hFrm = np_bench_finish(comp);
@@ -1862,7 +1865,7 @@ int xThread::benchNp(Computer* comp, int total, int bkInput, const char* shot) {
 	fprintf(stdout, "bench: machine %s, np, %i frames in %.3f s: %.1f fps, x%.2f real time, %.2f ns/T%s\n",
 		conf.macId.c_str(), done, sec, fps, fps / comp_fps(comp),
 		(t1 - t0) / (double)(ticks ? ticks : 1), conf.emu.pause ? " (stopped early)" : "");
-	// the sound: no samples in fast mode, so the hash's start value, as the plain bench prints
+	// the sound unhashed (fast mode's start value): a side's own, it heard its guesses
 	bench_print_hash(comp, hFrm, 0xcbf29ce484222325ULL);
 	bench_write_shot(comp, shot);
 	return done;
