@@ -71,6 +71,7 @@ struct xBezelSuits {
 	int slope = -1;
 	int corner = -1;
 	int reflect = -1;
+	int backdrop = -1;		// the backdrop behind it on (1) or off (0)
 };
 
 struct xBezelSkin {
@@ -112,6 +113,14 @@ struct xBezelSkin {
 	QColor face1() const;		// the face's color, and what it runs into (may be invalid)
 	QColor face2() const;
 	QColor slope() const;
+	// What lies behind the cabinet when the backdrop is on: a picture of the user's (the
+	// skin's `backdrop.image`, or bezels/backdrop.png or .jpg of the config), else carbon
+	// fiber of the skin's `backdrop.color` ("theme": the window's, darker)
+	QColor backdropColor = QColor(38, 38, 39);
+	bool backdropTheme = false;
+	QString backdropImage;
+	QColor backdrop() const;
+	QString backdropFile() const;		// the user's picture, a path; empty: the carbon
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
 };
@@ -140,13 +149,18 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, d
 QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view, bool dark = false);
 // how much of the light a dark room leaves the slope
 #define	BEZEL_DARK_LIGHT	0.3
+// carbon fiber in that color (its brightest), a tile of a twill weave, its cells that many
+// pixels across; rows from the top
+QImage bezel_carbon(const QColor& color, int cell);
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name
 QStringList bezel_names();
 QString bezel_title(const QString& name);
 
 // Each skin keeps its own settings: what it says suits it, with what the user changed while
 // it was on over that (bezels/values.conf of the config).
-// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has
+// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has,
+// then the backdrop's tick (BEZEL_BACKDROP)
+#define	BEZEL_BACKDROP	6
 int bezel_value(const QString& name, int slider);
 // what it says itself, and the defaults where it says nothing
 int bezel_own(const QString& name, int slider);

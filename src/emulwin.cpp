@@ -2069,7 +2069,7 @@ void MainWin::paintGLView() {
 		aroundPaint();
 	} else {
 		// (what the stage kept - textures the window's size - goes when it is not drawing)
-		if (seen.tex || faceTex) dropAround(false);
+		if (seen.tex || faceTex || backTex) dropAround(false);
 		chain.softRelease();
 		drawPicture(fillWide);
 		// after the picture: Mirror reads it back as it is shown, and the fill only

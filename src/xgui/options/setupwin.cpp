@@ -5109,6 +5109,7 @@ void SetupWin::bezelTake() {
 	bezelWas = conf.vid.bezel;
 	bezelWasInside = (conf.vid.bezelInside != 0);
 	bezelWasDark = (conf.vid.bezelDark != 0);
+	bezelWasBackdrop = conf.vid.bezelBackdrop;
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		bezelWasVal[i] = *xBezelSheet::value(i);
 	bezelKept = bezel_store_take();
@@ -5117,13 +5118,14 @@ void SetupWin::bezelTake() {
 void SetupWin::bezelPut() {
 	bezel_store_put(bezelKept);
 	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside)
-		&& ((conf.vid.bezelDark != 0) == bezelWasDark);
+		&& ((conf.vid.bezelDark != 0) == bezelWasDark) && (conf.vid.bezelBackdrop == bezelWasBackdrop);
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		same = same && (*xBezelSheet::value(i) == bezelWasVal[i]);
 	if (same) return;
 	conf.vid.bezel = bezelWas;
 	conf.vid.bezelInside = bezelWasInside ? 1 : 0;
 	conf.vid.bezelDark = bezelWasDark ? 1 : 0;
+	conf.vid.bezelBackdrop = bezelWasBackdrop;
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		*xBezelSheet::value(i) = bezelWasVal[i];
 	emit s_fill();

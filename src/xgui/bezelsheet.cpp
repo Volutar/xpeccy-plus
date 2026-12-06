@@ -49,6 +49,7 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	connect(inside, &QCheckBox::toggled, this, [this](bool on) {
 		conf.vid.bezelInside = on ? 1 : 0;
 		sld[Corner]->setEnabled(!on);		// as wide as the window: no corners of its own to round
+		backdrop->setEnabled(!on);
 		emit s_change();
 	});
 	dark = new QCheckBox(tr("Dark room"));
@@ -59,12 +60,22 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		conf.vid.bezelDark = on ? 1 : 0;
 		emit s_change();
 	});
-	QPushButton* def = slider_defaults(lay, Count + 2, "bezelDefaults", rows, sld, Count);
+	backdrop = new QCheckBox(tr("Backdrop"));
+	backdrop->setObjectName("bezelBackdrop");
+	backdrop->setToolTip(tr("Behind the cabinet: carbon fiber,\nor bezels/backdrop.png of the config"));
+	lay->addWidget(backdrop, Count + 2, 1);
+	connect(backdrop, &QCheckBox::toggled, this, [this](bool on) {
+		conf.vid.bezelBackdrop = on ? 1 : 0;
+		bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, conf.vid.bezelBackdrop);
+		emit s_change();
+	});
+	QPushButton* def = slider_defaults(lay, Count + 3, "bezelDefaults", rows, sld, Count);
 	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
 	QObject::disconnect(def, &QPushButton::released, nullptr, nullptr);
 	connect(def, &QPushButton::released, this, [this]() {
 		const QString name = QString::fromStdString(conf.vid.bezel);
 		for (int i = 0; i < Count; i++) *value(i) = (i >= ZoomX) ? rows[i].def : bezel_own(name, i);
+		conf.vid.bezelBackdrop = bezel_own(name, BEZEL_BACKDROP);
 		bezel_reset(name);
 		conf.vid.bezelInside = 0;
 		conf.vid.bezelDark = 0;
@@ -86,5 +97,10 @@ void xBezelSheet::load() {
 	dark->blockSignals(true);
 	dark->setChecked(conf.vid.bezelDark);
 	dark->blockSignals(false);
+	backdrop->blockSignals(true);
+	backdrop->setChecked(conf.vid.bezelBackdrop > 0);
+	backdrop->blockSignals(false);
+	// (a cabinet as wide as the window has nothing behind it)
+	backdrop->setEnabled(!conf.vid.bezelInside);
 	sld[Corner]->setEnabled(!conf.vid.bezelInside);
 }

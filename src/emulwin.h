@@ -968,11 +968,15 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xBezelGeom bezelGeom;		// where it stands this paint
 		GLuint faceTex = 0;		// its face, the window's size
 		QString faceKey;		// what the face was drawn for
+		GLuint backTex = 0;		// the backdrop behind it: a tile of carbon or the user's picture
+		QString backKey;		// what it was made for
+		QRectF backAt;			// where it lies, device pixels from the bottom left (a tile: its size)
 		QString bezelKey;		// the skin and depth the fit was told of
 		QString bezelName;		// the skin asked for last, read or not
 		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
 		bool bezelSync();
 		void bezelFace(const QRect& pic, const QSize& view);
+		void bezelBackdrop(const QSize& view);
 		QRect glassRect(const QRect& pic);
 };

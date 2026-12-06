@@ -103,6 +103,23 @@ QColor xBezelSkin::slope() const {
 	return slopeTheme ? themeColor().darker(200) : slopeColor;
 }
 
+// (the window's color, darker: the frame stands out of it)
+QColor xBezelSkin::backdrop() const {
+	return backdropTheme ? themeColor().darker(135) : backdropColor;
+}
+
+QString xBezelSkin::backdropFile() const {
+	if (!backdropImage.isEmpty()) {
+		const QString path = xres_path(BEZEL_KIND, backdropImage);
+		if (QFileInfo(path).isFile()) return path;
+	}
+	for (const char* ext : {"png", "jpg", "jpeg"}) {
+		const QString path = xres_dir(BEZEL_KIND) + "/backdrop." + ext;
+		if (QFileInfo(path).isFile()) return path;
+	}
+	return QString();
+}
+
 bool xBezelSkin::load(const QString& nam, QString* err) {
 	*this = xBezelSkin();
 	name = nam;
@@ -162,6 +179,11 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	insertGap = held(num(in, "gap", insertGap), 0, 5);
 	colors(in.value("color"), &insertColor, &insertColor2);
 	if (!insertColor.isValid()) insertWidth = 0;
+	const QJsonObject bd = o.value("backdrop").toObject();
+	QColor none2;
+	colors(bd.value("color"), &backdropColor, &none2);
+	backdropTheme = (bd.value("color").toString() == "theme");
+	backdropImage = bd.value("image").toString();
 	// what suits it: the sliders in units (hundredths of the picture's height), Reflection in %
 	const QJsonObject st = o.value("settings").toObject();
 	auto tenths = [&st](const char* key, int hi) {
@@ -175,6 +197,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	suits.slope = tenths("slope", BEZEL_CORNER_MAX);
 	suits.corner = tenths("corner", BEZEL_CORNER_MAX);
 	suits.reflect = st.value("reflect").isDouble() ? int(std::lround(held(st.value("reflect").toDouble(), 0, 100))) : -1;
+	suits.backdrop = st.value("backdrop").isBool() ? (st.value("backdrop").toBool() ? 1 : 0) : -1;
 	const QJsonArray arr = o.value("shapes").toArray();
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
@@ -904,8 +927,8 @@ namespace {
 #define	BEZEL_STORE	"values.conf"
 
 // the sliders' names in the store, by xBezelSheet's order
-const char* const storeKey[] = {"depth", "ring", "glass", "slope", "corner", "reflect"};
-const int storeKeys = 6;
+const char* const storeKey[] = {"depth", "ring", "glass", "slope", "corner", "reflect", "backdrop"};
+const int storeKeys = 7;
 
 xBezelStore store;
 bool storeRead = false;
@@ -927,20 +950,20 @@ const xBezelSuits& suits(const QString& name) {
 }
 
 int defaultOf(int i) {
-	const int def[storeKeys] = {BEZEL_DEPTH_DEF, BEZEL_RING_DEF, BEZEL_GLASS_DEF, BEZEL_SLOPE_DEF, BEZEL_CORNER_DEF, BEZEL_REFLECT_DEF};
+	const int def[storeKeys] = {BEZEL_DEPTH_DEF, BEZEL_RING_DEF, BEZEL_GLASS_DEF, BEZEL_SLOPE_DEF, BEZEL_CORNER_DEF, BEZEL_REFLECT_DEF, 0};
 	return def[i];
 }
 
 // a value within its slider's range (a skin's own or values.conf's, written by hand)
 int heldOf(int i, int v) {
-	const int lo[storeKeys] = {BEZEL_DEPTH_MIN, 0, 0, 0, 0, 0};
-	const int hi[storeKeys] = {BEZEL_DEPTH_MAX, BEZEL_RING_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, 100};
+	const int lo[storeKeys] = {BEZEL_DEPTH_MIN, 0, 0, 0, 0, 0, 0};
+	const int hi[storeKeys] = {BEZEL_DEPTH_MAX, BEZEL_RING_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, 100, 1};
 	return std::min(std::max(v, lo[i]), hi[i]);
 }
 
 int* confOf(int i) {
 	int* val[storeKeys] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope,
-		&conf.vid.bezelCorner, &conf.vid.bezelReflect};
+		&conf.vid.bezelCorner, &conf.vid.bezelReflect, &conf.vid.bezelBackdrop};
 	return val[i];
 }
 
@@ -980,7 +1003,11 @@ void storeRead_() {
 	}
 	const QString cur = QString::fromStdString(conf.vid.bezel);
 	if (!cur.isEmpty()) {
-		for (int i = 0; i < storeKeys; i++) bezel_keep(cur, i, *confOf(i));
+		// (a configuration of before the backdrop: the skin's own)
+		for (int i = 0; i < storeKeys; i++) {
+			if (*confOf(i) < 0) *confOf(i) = bezel_value(cur, i);
+			else bezel_keep(cur, i, *confOf(i));
+		}
 	}
 }
 
@@ -989,7 +1016,7 @@ void storeRead_() {
 int bezel_own(const QString& name, int i) {
 	if ((i < 0) || (i >= storeKeys)) return 0;
 	const xBezelSuits& s = suits(name);
-	const int own[storeKeys] = {s.depth, s.ring, s.glass, s.slope, s.corner, s.reflect};
+	const int own[storeKeys] = {s.depth, s.ring, s.glass, s.slope, s.corner, s.reflect, s.backdrop};
 	return (own[i] >= 0) ? heldOf(i, own[i]) : defaultOf(i);
 }
 
@@ -1055,4 +1082,53 @@ void bezel_store_reload() {
 	suitsOf.clear();
 	storeRead = false;
 	storeDirty = false;
+}
+
+// ---------------------------------------------------------------- the backdrop
+
+// A 2/2 twill: each tow floats over two cells and dives under two, the next row one cell
+// on, so the floats run in diagonals. A tow is a flat bundle: lit across its middle, dark
+// at its sides and where it dives; the ones across the light (weft) brighter than the
+// ones along it (warp). Worked out in light and sampled four by four in a pixel.
+QImage bezel_carbon(const QColor& color, int cell) {
+	cell = std::max(cell, 2);
+	const int size = cell * 4;
+	QImage img(size, size, QImage::Format_RGB32);
+	const double lr = std::pow(color.redF(), 2.2);
+	const double lg = std::pow(color.greenF(), 2.2);
+	const double lb = std::pow(color.blueF(), 2.2);
+	// (a light carbon in less contrast: else it reads as cloth)
+	const double lum = 0.2126 * color.redF() + 0.7152 * color.greenF() + 0.0722 * color.blueF();
+	const double contrast = 1.0 - 0.6 * lum;
+	const int ss = 4;
+	for (int y = 0; y < size; y++) {
+		QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+		for (int x = 0; x < size; x++) {
+			double sum = 0;
+			for (int sy = 0; sy < ss; sy++) for (int sx = 0; sx < ss; sx++) {
+				const double fx = x + (sx + 0.5) / ss;
+				const double fy = y + (sy + 0.5) / ss;
+				const int i = int(fx / cell);
+				const int j = int(fy / cell);
+				const double u = fx / cell - i;
+				const double v = fy / cell - j;
+				const int k = (i + j) & 3;
+				const bool weft = (k < 2);
+				// along the float 0..1, across the tow 0..1
+				const double along = weft ? (k + u) / 2 : (k - 2 + v) / 2;
+				const double across = weft ? v : u;
+				const double a = 1.0 - (2 * across - 1) * (2 * across - 1);
+				const double body = 0.25 + 0.75 * std::sqrt(a);
+				const double dive = std::min(1.0, std::min(along, 1.0 - along) / 0.16);
+				const double ends = 0.45 + 0.55 * dive * dive * (3 - 2 * dive);
+				// a sheen on the upper side of the weft
+				const double sheen = weft ? 0.35 * std::exp(-std::pow((across - 0.35) / 0.18, 2)) : 0.0;
+				sum += (body * ends) * (weft ? 0.78 : 0.42) + sheen * ends;
+			}
+			const double l = 1.0 - contrast * 0.95 * (1.0 - std::min(sum / (ss * ss), 1.0));
+			auto enc = [](double c) { return int(std::lround(255 * std::pow(std::min(c, 1.0), 1 / 2.2))); };
+			row[x] = qRgb(enc(lr * l), enc(lg * l), enc(lb * l));
+		}
+	}
+	return img;
 }

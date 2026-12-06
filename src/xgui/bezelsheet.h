@@ -22,4 +22,5 @@ class xBezelSheet : public QWidget {
 		xSlider* sld[Count];
 		QCheckBox* inside;
 		QCheckBox* dark;
+		QCheckBox* backdrop;
 };

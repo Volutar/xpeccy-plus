@@ -415,6 +415,7 @@ void saveConfig() {
 	fprintf(cfile, "bezel.slope.corner = %i\n", conf.vid.bezelSlope);
 	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
+	if (conf.vid.bezelBackdrop >= 0) fprintf(cfile, "bezel.backdrop = %s\n", YESNO(conf.vid.bezelBackdrop));
 	fprintf(cfile, "bezel.zoom.x = %i\n", conf.vid.bezelZoomX);
 	fprintf(cfile, "bezel.zoom.y = %i\n", conf.vid.bezelZoomY);
 	fprintf(cfile, "bezel.inside = %s\n", YESNO(conf.vid.bezelInside));
@@ -1063,6 +1064,7 @@ void loadConfig() {
 	conf.vid.bezelSlope = BEZEL_SLOPE_DEF;
 	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
+	conf.vid.bezelBackdrop = -1;
 	conf.vid.bezelZoomX = 0;
 	conf.vid.bezelZoomY = 0;
 	conf.vid.bezelInside = 0;
@@ -1467,6 +1469,7 @@ void loadConfig() {
 					if (pnam=="bezel.slope.corner") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel.backdrop") conf.vid.bezelBackdrop = arg.b ? 1 : 0;
 					// (one Zoom before: both ways)
 					if (pnam=="bezel.zoom") conf.vid.bezelZoomX = conf.vid.bezelZoomY = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom.x") conf.vid.bezelZoomX = getRanged(arg.s, 0, 100);

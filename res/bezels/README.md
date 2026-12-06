@@ -49,7 +49,11 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
   stands in for a built-in one keeps that one's place.
 - `settings` - the sliders' values that suit it, in units (Reflection in %): `depth`,
   `ring` (Black rim), `glass`, `slope` (Slope corners), `corner` (Cabinet corners),
-  `reflect`. Left out: the defaults.
+  `reflect`; `backdrop` - true or false, the Backdrop tick. Left out: the defaults (no
+  backdrop).
+- `backdrop` - what is behind the cabinet with Backdrop on: carbon fiber in its `color`
+  ("theme": the window's, darker), or the picture `image` (a file of the config's bezels/);
+  without one, bezels/backdrop.png or backdrop.jpg of the config if it is there.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
   times that color (the top one faces down and is the darkest). Its width and the radii of
   its corners are the user's: Depth, Glass corners and Slope corners. So is the black rim
