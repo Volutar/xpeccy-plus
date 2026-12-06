@@ -318,8 +318,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 ### Netplay
 
 The [Netplay](netplay.md) commands have no keys in either set: give them keys if you want.
-A key does what its menu item does; when the menu would not offer the command, the key
-says why over the picture.
+When a command cannot be done at the moment, its key says why over the picture.
 
 | Action | Modern | Classic |
 |---|---|---|
