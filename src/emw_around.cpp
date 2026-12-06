@@ -2,8 +2,8 @@
 #include "xcore/vscalers.h"
 #include "xcore/log.h"
 
-#include <QDateTime>
 #include <QFileInfo>
+#include <QImageReader>
 
 #include <algorithm>
 #include <cmath>
@@ -56,8 +56,7 @@ const char* aroundDrawBody() {
 		"uniform vec2 u_outerEdge;\n"
 		"uniform vec4 u_cham;\n"
 		"uniform vec3 u_slopeCol;\n"
-		"uniform vec3 u_shade;\n"
-		"uniform float u_shadeR;\n"
+		"uniform vec4 u_shade;\n"
 		"uniform float u_reflect;\n"
 		"uniform float u_edge;\n"
 		"uniform vec4 u_room;\n"
@@ -255,7 +254,7 @@ const char* aroundDrawBody() {
 		"    }\n"
 		"    float cs = inside(dOut);\n"
 		"    if (cs > 0.0) {\n"
-		"        float side = mix((pc.x > 0.0) ? u_shadeR : u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
+		"        float side = mix((pc.x > 0.0) ? u_shade.w : u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
 		"        vec3 base = u_slopeCol * side * grain;\n"
 		// the lip by the opening catches the most
 		"        float lip = 1.0 - smoothstep(0.0, 0.18, along);\n"
@@ -342,15 +341,13 @@ void MainWin::initAround() {
 // programToo: the window is closing; otherwise only the textures go (the stage is not drawing)
 void MainWin::dropAround(bool programToo) {
 	if (programToo) aroundDraw.destroy();
-	if (faceTex) glDeleteTextures(1, &faceTex);
-	if (backTex) glDeleteTextures(1, &backTex);
+	dropTex(faceTex, faceKey);
+	dropTex(backTex, backKey);
 	chain.softDrop(seen);
 	chain.softDrop(aroundSoft);
 	chain.softDrop(bezelSoft);
-	faceTex = 0;
-	faceKey.clear();
-	backTex = 0;
-	backKey.clear();
+	backFile.clear();
+	backPic = QImage();
 	aroundOk = false;
 	if (programToo) aroundState = 0;
 }
@@ -409,11 +406,7 @@ bool MainWin::bezelSync() {
 	if (!bezelOn) {
 		vid_set_bezel_margins(0, 0, 0, 0);
 	} else {
-		// the rim, the slope, the face and a little of what is behind it, for its edge to
-		// show - none of that when the cabinet is as wide as the window
-		// (the slope as wide on each side as bezel_geom draws it; what stands under it: below,
-		// but not when the cabinet runs to the window's bottom - nothing stands under it then)
-		// (k = 1: the old sum, bit for bit)
+		// rim, slope (as bezel_geom draws it), face, a little behind; its feet below - none of the last two with Fill inside
 		double side[4];
 		for (int i = 0; i < 4; i++)
 			side[i] = (conf.vid.bezelRing + conf.vid.bezelDepth * bezelSkin.slopeK[i]) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
@@ -458,69 +451,77 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 		+ bezelSkin.face1().name()		// (a face in the window's color follows the style)
 		+ (conf.vid.bezelDark ? "|dark" : "");
 	if (faceTex && (key == faceKey)) return;
-	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark);
-	if (!faceTex) glGenTextures(1, &faceTex);
-	glBindTexture(GL_TEXTURE_2D, faceTex);
+	putTex(faceTex, bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark), GL_CLAMP_TO_EDGE);
+	faceKey = key;
+}
+
+void MainWin::dropTex(GLuint& tex, QString& key) {
+	if (tex) glDeleteTextures(1, &tex);
+	tex = 0;
+	key.clear();
+}
+
+// an RGBA8888 picture into it, made if it is not there yet; its pixels as they are (nearest)
+void MainWin::putTex(GLuint& tex, const QImage& img, GLint wrap) {
+	if (!tex) glGenTextures(1, &tex);
+	glBindTexture(GL_TEXTURE_2D, tex);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, img.width(), img.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, img.constBits());
 	glBindTexture(GL_TEXTURE_2D, 0);
-	faceKey = key;
 }
 
 // Behind the cabinet: carbon in the skin's color (cells 1/135 of the height) or the user's picture.
 void MainWin::bezelBackdrop(const QSize& view) {
 	if ((conf.vid.bezelBackdrop <= 0) || conf.vid.bezelInside) {
-		if (backTex) glDeleteTextures(1, &backTex);
-		backTex = 0;
-		backKey.clear();
+		dropTex(backTex, backKey);
 		return;
 	}
 	const QColor color = bezelSkin.backdrop();
-	const QString key = QString("%1|%2x%3|%4").arg(bezelSkin.name).arg(view.width()).arg(view.height()).arg(color.name());
+	const int cell = std::max(3, int(std::lround(view.height() / 135.0)));
+	// (the user's file looked for again when the window or the skin changes, else a second on)
+	const QString want = QString("%1|%2|%3x%4").arg(bezelSkin.name, color.name()).arg(view.width()).arg(view.height());
+	if (backTex && (want == backWant) && !backLook.hasExpired(1000)) return;
+	backWant = want;
+	backLook.start();
+	const QString file = bezelSkin.backdropFile();
+	const QDateTime time = file.isEmpty() ? QDateTime() : QFileInfo(file).lastModified();
+	// a picture by the file and the window, the carbon by its cell
+	const QString key = file.isEmpty() ? QString("carbon|%1|%2").arg(color.name()).arg(cell)
+		: QString("%1|%2|%3x%4").arg(file, time.toString(Qt::ISODateWithMs)).arg(view.width()).arg(view.height());
 	if (backTex && (key == backKey)) return;
 	QImage img;
 	backSheen = false;
-	const QString file = bezelSkin.backdropFile();
 	if (!file.isEmpty()) {
-		// (read again only when the file changes, not on every size of a resize)
-		static QString picFile;
-		static QDateTime picTime;
-		static QImage picRead;
-		const QDateTime time = QFileInfo(file).lastModified();
-		if ((file != picFile) || (time != picTime)) {
-			picRead = QImage(file);
-			picFile = file;
-			picTime = time;
+		if ((file != backFile) || (time != backTime)) {
+			backFile = file;
+			backTime = time;
+			// (one too big to hold is not read)
+			QImageReader rd(file);
+			const QSize sz = rd.size();
+			backPic = (sz.isValid() && (double(sz.width()) * sz.height() <= 64e6)) ? rd.read() : QImage();
 		}
-		const QImage& pic = picRead;
-		if (pic.isNull()) {
+		if (backPic.isNull()) {
 			xlog(XLG_GL, XLL_WARN, "bezel: the backdrop %s does not read", file.toLocal8Bit().constData());
 		} else {
-			// as big as it takes to cover the window, cut to it
-			img = pic.scaled(view, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-			img = img.copy((img.width() - view.width()) / 2, (img.height() - view.height()) / 2, view.width(), view.height());
+			// its middle that covers the window, then scaled to it
+			const double k = std::max(view.width() / double(backPic.width()), view.height() / double(backPic.height()));
+			const int w = std::max(1, std::min(backPic.width(), int(std::lround(view.width() / k))));
+			const int h = std::max(1, std::min(backPic.height(), int(std::lround(view.height() / k))));
+			img = backPic.copy((backPic.width() - w) / 2, (backPic.height() - h) / 2, w, h)
+				.scaled(view, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 			backAt = QRectF(0, 0, view.width(), view.height());
 		}
 	}
 	if (img.isNull()) {
-		img = bezel_carbon(color, std::max(3, int(std::lround(view.height() / 135.0))));
+		img = bezel_carbon(color, cell);
 		backAt = QRectF(0, 0, img.width(), img.height());
 		backSheen = true;
 	}
-	img = img.convertToFormat(QImage::Format_RGBA8888);
-	if (!backTex) glGenTextures(1, &backTex);
-	glBindTexture(GL_TEXTURE_2D, backTex);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, img.width(), img.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, img.constBits());
-	glBindTexture(GL_TEXTURE_2D, 0);
+	putTex(backTex, img.convertToFormat(QImage::Format_RGBA8888), GL_REPEAT);
 	backKey = key;
 }
 
@@ -578,8 +579,8 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 		GLfloat(std::pow(sc.blueF(), 2.2) * lit));
 	// the slope wider than its narrowest side, by side: left, right, top, bottom
 	glUniform4f(aroundDraw.loc("u_sides"), GLfloat(g.extra[0]), GLfloat(g.extra[1]), GLfloat(g.extra[2]), GLfloat(g.extra[3]));
-	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
-	glUniform1f(aroundDraw.loc("u_shadeR"), GLfloat((bezelSkin.shadeRight >= 0) ? bezelSkin.shadeRight : bezelSkin.shadeSide));
+	glUniform4f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom),
+		GLfloat((bezelSkin.shadeRight >= 0) ? bezelSkin.shadeRight : bezelSkin.shadeSide));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
 	glUniform1i(aroundDraw.loc("u_backTex"), 4);
@@ -587,10 +588,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform4f(aroundDraw.loc("u_backAt"), GLfloat(backAt.x()), GLfloat(backAt.y()), GLfloat(backAt.width()), GLfloat(backAt.height()));
 	glUniform1f(aroundDraw.loc("u_backLit"), GLfloat(lit));
 	glUniform1f(aroundDraw.loc("u_backSheen"), backSheen ? 1.0f : 0.0f);
-	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
-	// the bundled looks have it - none while a dot is under two and a half pixels, all of
-	// it from three and a half. (Stretched Edges: the look draws its warp on past the
-	// picture, the opening bends over it as over any fill)
+	// a bent screen: the look's CURVE, CURVEX, CURVEY, eased in from 2.5 to 3.5 pixels a dot
 	float bx = 0.0f;
 	float by = 0.0f;
 	const float curve = chain.drawnParam("CURVE");
@@ -700,12 +698,8 @@ void MainWin::aroundPaint(const QRect* clip) {
 		if (!own) chain.softDrop(aroundSoft);
 		if (!bezel) {
 			chain.softDrop(bezelSoft);
-			if (faceTex) glDeleteTextures(1, &faceTex);
-			faceTex = 0;
-			faceKey.clear();
-			if (backTex) glDeleteTextures(1, &backTex);
-			backTex = 0;
-			backKey.clear();
+			dropTex(faceTex, faceKey);
+			dropTex(backTex, backKey);
 		}
 		glBindFramebuffer(GL_FRAMEBUFFER, seen.levels[0].fbo);
 		if (edges) aroundEdges(nullptr, true);

@@ -10,6 +10,8 @@
 #include <atomic>
 #include <QSet>
 #include <QTimer>
+#include <QDateTime>
+#include <QElapsedTimer>
 #include <QWidget>
 #include <QString>
 
@@ -972,6 +974,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString backKey;		// what it was made for
 		QRectF backAt;			// where it lies, device pixels from the bottom left (a tile: its size)
 		bool backSheen = false;		// ...carbon: a clear coat's sheen over it
+		QString backWant;		// the window and the skin it was looked for for...
+		QElapsedTimer backLook;		// ...and when: the user's file looked for again a second on
+		QString backFile;		// the user's picture read last, its time, and it whole
+		QDateTime backTime;
+		QImage backPic;
 		QString bezelKey;		// the skin and depth the fit was told of
 		QString bezelName;		// the skin asked for last, read or not
 		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
@@ -979,5 +986,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool bezelSync();
 		void bezelFace(const QRect& pic, const QSize& view);
 		void bezelBackdrop(const QSize& view);
+		void dropTex(GLuint& tex, QString& key);
+		void putTex(GLuint& tex, const QImage& img, GLint wrap);
 		QRect glassRect(const QRect& pic);
 };

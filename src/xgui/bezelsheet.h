@@ -23,4 +23,5 @@ class xBezelSheet : public QWidget {
 		QCheckBox* inside;
 		QCheckBox* dark;
 		QCheckBox* backdrop;
+		void byInside();
 };

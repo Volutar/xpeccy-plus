@@ -2,7 +2,7 @@
 
 // The cabinet drawn around the picture (Bezel). A skin is a small JSON file,
 // res/bezels/<name>.json or the config's bezels/<name>.json over it; its lengths are
-// hundredths of the picture's height, so the cabinet grows with the picture.
+// hundredths of the glass's height, so the cabinet grows with the picture.
 // By the glass - the black rim, the slope with the picture's reflection - the
 // window's own shader draws from the skin's numbers (emw_around.cpp); the face
 // with what stands on it is drawn here, by QPainter, at the window's pixels.
@@ -10,6 +10,7 @@
 #include <QColor>
 #include <QImage>
 #include <QMap>
+#include <QPainterPath>
 #include <QPointF>
 #include <QRect>
 #include <QRectF>
@@ -63,18 +64,21 @@ struct xBezelShape {
 	QString d;			// Path: SVG path data, in the box `view` fitted into x, y, w, h
 	QRectF view;			// ...invalid: its numbers are units, from x, y
 	QString file;			// Image: a PNG of the config's bezels/, fitted into x, y, w, h
+	// made once when the skin is read: Path's outline in its own numbers, Text's at 100 pixels
+	// (cap: its capitals' height there), Image's picture
+	QPainterPath outline;
+	double cap = 1;
+	QImage image;
 };
 
-// what a skin says suits it: the sliders' values (conf.vid.bezel*, in their tenths); -1: not
-// said - the defaults
+// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has,
+// then the backdrop's tick
+#define	BEZEL_BACKDROP	6
+#define	BEZEL_VALUES	7
+
+// what a skin says suits it, by the order above (the sliders in their tenths); -1: not said
 struct xBezelSuits {
-	int depth = -1;
-	int ring = -1;
-	int glass = -1;
-	int slope = -1;
-	int corner = -1;
-	int reflect = -1;
-	int backdrop = -1;		// the backdrop behind it on (1) or off (0)
+	int v[BEZEL_VALUES] = {-1, -1, -1, -1, -1, -1, -1};
 };
 
 struct xBezelSkin {
@@ -91,10 +95,7 @@ struct xBezelSkin {
 	double faceRight = 9;
 	double faceTop = 7;
 	double faceBottom = 17;
-	double chamferW = 0;		// its top corners cut off that far across and down; 0: round
-	double chamferH = 0;
-	double chamferBW = 0;		// ...and its bottom ones
-	double chamferBH = 0;
+	double chamfer[4] = {0, 0, 0, 0};	// its corners cut off: the top ones across and down, the bottom ones; 0: round
 	QColor faceColor = QColor(52, 51, 47);
 	QColor faceColor2;
 	double shadow = 5;		// how far its shadow lies on what is behind
@@ -123,9 +124,7 @@ struct xBezelSkin {
 	QColor face1() const;		// the face's color, and what it runs into (may be invalid)
 	QColor face2() const;
 	QColor slope() const;
-	// What lies behind the cabinet when the backdrop is on: a picture of the user's (the
-	// skin's `backdrop.image`, or bezels/backdrop.png or .jpg of the config), else carbon
-	// fiber of the skin's `backdrop.color` ("theme": the window's, darker)
+	// behind it with the backdrop on: the user's picture, else carbon in backdropColor
 	QColor backdropColor = QColor(38, 38, 39);
 	bool backdropTheme = false;
 	QString backdropImage;
@@ -133,6 +132,8 @@ struct xBezelSkin {
 	QString backdropFile() const;		// the user's picture, a path; empty: the carbon
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
+	// ...its name, title, order and suits only: what the lists need
+	bool loadInfo(const QString& name);
 };
 
 // where a skin's parts stand around a picture: device pixels, rows from the bottom as GL counts
@@ -151,7 +152,7 @@ struct xBezelGeom {
 	bool flush = false;		// it runs to the window's edges: no edge of its own is drawn
 };
 
-// glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
+// glass: what the cabinet's opening shows; unit: a hundredth of the glass's height, pixels;
 // glassRad: the radius the look cut the picture's corners with, pixels; the rest: conf.vid.bezel*.
 // The glass's own corners come out as glassRad; slopeCorner at their value makes
 // the slope's outer ones run with them
@@ -168,19 +169,13 @@ QImage bezel_carbon(const QColor& color, int cell);
 QStringList bezel_names();
 QString bezel_title(const QString& name);
 
-// Each skin keeps its own settings: what it says suits it, with what the user changed while
-// it was on over that (bezels/values.conf of the config).
-// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has,
-// then the backdrop's tick (BEZEL_BACKDROP)
-#define	BEZEL_BACKDROP	6
-int bezel_value(const QString& name, int slider);
+// Each skin keeps its own settings, the user's changes over what it says (bezels/values.conf).
 // what it says itself, and the defaults where it says nothing
 int bezel_own(const QString& name, int slider);
 // a slider moved while that skin was on: kept for it, unless it is back at its own
 void bezel_keep(const QString& name, int slider, int value);
 void bezel_reset(const QString& name);		// the sliders back at its own
-// A skin picked (the Bezel menu, Options; empty: none): it goes on with its settings. The
-// Display look is the user's own, whatever the cabinet
+// a skin picked (empty: none) goes on with its settings; the look stays the user's
 void bezel_pick(const QString& name);
 // the kept values as a whole, for a window that can be cancelled
 typedef QMap<QString, QMap<QString, QString> > xBezelStore;

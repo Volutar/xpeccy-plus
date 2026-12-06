@@ -903,11 +903,7 @@ fragment:
 		float dot_ = 1.0 / (spotSize.y * OutputSize.w);
 		float bend = CURVE * smoothstep(2.5, 3.5, dot_);
 		bool flat_ = (bend == 0.0);
-		// The curve is the screen's: the picture's own, or a cabinet's glass round it (Fill
-		// inside), the picture in its middle - drawn on past it (Side fill: Stretched Edges,
-		// Blur Off) the lines bend on with the glass. Past the screen's edges the
-		// coordinates run on straight
-		// (the picture's own screen: as it always was, to the bit)
+		// the curve is the screen's: the picture, or a cabinet's glass about its middle; straight past it
 		bool picOwn = all(equal(xpGlass, xpPicture)) || (xpGlass.z <= 0.0) || (xpPicture.z <= 0.0);
 		vec2 gs = picOwn ? vec2(1.0) : xpGlass.zw / xpPicture.zw;
 		vec2 g = (vTexCoord - 0.5) / gs + 0.5;

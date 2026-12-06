@@ -254,20 +254,18 @@ bool vid_bezel_room() {
 // pixels from the bottom left; unit: drawUnit where it is not the picture's own (else 0)
 vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
 	double xscale, double dpr, QRect* glassOut, double* unitOut) {
-	// (the margins are 0 with no cabinet drawn)
-	// the glass's height, picture heights (with Fill inside its glass is the room the margins
-	// leave, whatever its shape)
+	const vCoord crop = vid_crop_size(vid, mode);
+	// the glass's height in picture heights (Fill inside: the room the margins leave)
 	const bool shaped = conf.vid.gl && (bezelAspect > 0.0) && keepRatio && !conf.vid.bezelInside && vid_bezel_room();
 	double tall = 1.0;
 	if (shaped) {
-		const vCoord crop0 = vid_crop_size(vid, mode);
-		const double rows = std::max(crop0.y, 1);
-		tall = std::min(1.0, std::max(crop0.x * xscale / rows / bezelAspect, vid->scrn.y / rows));
+		const double rows = std::max(crop.y, 1);
+		tall = std::min(1.0, std::max(crop.x * xscale / rows / bezelAspect, vid->scrn.y / rows));
 		fillBorder = 0;
 	}
-	// the margins are the glass's heights: the picture's, and its top and bottom past the glass
-	// are under the cabinet already
+	// the margins in glass heights; the picture's top and bottom past the glass are under them already
 	const double past = (1.0 - tall) / 2.0;
+	// (the margins are 0 with no cabinet drawn)
 	const double capX = conf.vid.gl ? std::max(bezelM[0], bezelM[1]) * (100 - conf.vid.bezelZoomX) / 100.0 : 0.0;
 	const double capY = conf.vid.gl ? std::max(bezelM[2], bezelM[3]) * (100 - conf.vid.bezelZoomY) / 100.0 : 0.0;
 	const double ml = std::min(bezelM[0], capX) * tall;
@@ -283,7 +281,6 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	if (cab && !room.isEmpty()) {
 		// the picture's height that lets the cabinet in: by the room's height, and by
 		// its width at the picture's shape
-		const vCoord crop = vid_crop_size(vid, mode);
 		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
 		double h = room.height() / (1.0 + mt + mb);
 		if (keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
@@ -335,7 +332,8 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		f.x = (int)std::floor(f.px / dpr + 0.5);
 		f.y = (int)std::floor((f.devH - f.py - f.ph) / dpr + 0.5);
 	}
-	if (shaped && (tall < 1.0)) {
+	// (no cabinet drawn: the picture is its own screen)
+	if (shaped && cab && (tall < 1.0)) {
 		// the glass: the picture's width, its height cut evenly off the top and bottom
 		const int cut = (f.ph - int(f.ph * tall + 0.5)) / 2;
 		if (cut > 0) {

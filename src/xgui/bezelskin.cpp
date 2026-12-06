@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QFontMetricsF>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -59,18 +60,49 @@ void colors(const QJsonValue& v, QColor* a, QColor* b) {
 	}
 }
 
-// the bold sans the keyboards' skins are lettered in (res/vkbd), by its family's name
-QString faceFont() {
-	static QString family;
-	static bool tried = false;
-	if (!tried) {
-		tried = true;
-		const int id = QFontDatabase::addApplicationFont(":/res/vkbd/keys-font.ttf");
-		const QStringList fams = QFontDatabase::applicationFontFamilies(id);
-		if (!fams.isEmpty()) family = fams.first();
+// a font the build carries, by its family's name: the keyboards' sans (res/vkbd), the serif (res/bezels)
+QString appFamily(const char* res) {
+	static QMap<QString, QString> family;
+	auto it = family.find(res);
+	if (it == family.end()) {
+		const QStringList fams = QFontDatabase::applicationFontFamilies(QFontDatabase::addApplicationFont(res));
+		it = family.insert(res, fams.isEmpty() ? QString() : fams.first());
 	}
-	return family;
+	return it.value();
 }
+
+// a file of the config's bezels/ by its name only, no folders
+bool plainName(const QString& file) {
+	return !file.isEmpty() && !file.contains('/') && !file.contains('\\');
+}
+
+// what a skin keeps by xBezelSheet's order: its name (in a skin's settings and values.conf),
+// conf's field, the range and the default (tenths; Reflection in %, the backdrop a tick)
+struct ValueRow {
+	const char* key;
+	int* conf;
+	int lo;
+	int hi;
+	int def;
+};
+const ValueRow valueRows[BEZEL_VALUES] = {
+	{"depth", &conf.vid.bezelDepth, BEZEL_DEPTH_MIN, BEZEL_DEPTH_MAX, BEZEL_DEPTH_DEF},
+	{"ring", &conf.vid.bezelRing, 0, BEZEL_RING_MAX, BEZEL_RING_DEF},
+	{"glass", &conf.vid.bezelGlass, 0, BEZEL_CORNER_MAX, BEZEL_GLASS_DEF},
+	{"slope", &conf.vid.bezelSlope, 0, BEZEL_CORNER_MAX, BEZEL_SLOPE_DEF},
+	{"corner", &conf.vid.bezelCorner, 0, BEZEL_CORNER_MAX, BEZEL_CORNER_DEF},
+	{"reflect", &conf.vid.bezelReflect, 0, 100, BEZEL_REFLECT_DEF},
+	{"backdrop", &conf.vid.bezelBackdrop, 0, 1, 0},
+};
+const int kReflect = 5;
+
+// (a careless or hostile skin is drawn in bounded time: what it may hold)
+const int kShapesMost = 5000;		// shapes drawn, repeats counted
+const int kPointsMost = 1000;		// a polygon's corners
+const int kPathMost = 20000;		// a path's characters
+const double kHolesMost = 200000;	// holes over the whole face
+
+QPainterPath svgPath(const QString& d);
 
 // (a file is anyone's: its numbers are held to what can be drawn)
 double held(double val, double lo, double hi) {
@@ -109,7 +141,7 @@ QColor xBezelSkin::backdrop() const {
 }
 
 QString xBezelSkin::backdropFile() const {
-	if (!backdropImage.isEmpty()) {
+	if (plainName(backdropImage)) {
 		const QString path = xres_path(BEZEL_KIND, backdropImage);
 		if (QFileInfo(path).isFile()) return path;
 	}
@@ -120,10 +152,10 @@ QString xBezelSkin::backdropFile() const {
 	return QString();
 }
 
-bool xBezelSkin::load(const QString& nam, QString* err) {
-	*this = xBezelSkin();
-	name = nam;
-	title = nam;
+namespace {
+
+// the skin's file as JSON; false: none, or not a skin
+bool skinObject(const QString& nam, QJsonObject* o, QString* err) {
 	const QByteArray text = skinText(nam);
 	if (text.isEmpty()) {
 		if (err) *err = QString("no bezel skin '%1'").arg(nam);
@@ -135,10 +167,43 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		if (err) *err = QString("bezel skin '%1': %2").arg(nam, perr.errorString());
 		return false;
 	}
-	const QJsonObject o = doc.object();
-	title = o.value("title").toString(nam);
+	*o = doc.object();
+	return true;
+}
+
+// its title, place in the lists and what suits it
+void readInfo(xBezelSkin& sk, const QJsonObject& o) {
+	sk.title = o.value("title").toString(sk.name);
 	// (a file of the config's that says none, standing in for a built-in one, keeps that one's)
-	order = num(o, "order", builtinOrder(nam));
+	sk.order = o.contains("order") ? num(o, "order", 1000) : builtinOrder(sk.name);
+	// the sliders in units, Reflection in %; held to their ranges in bezel_own
+	const QJsonObject st = o.value("settings").toObject();
+	for (int i = 0; i < BEZEL_VALUES; i++) {
+		const QJsonValue v = st.value(QLatin1String(valueRows[i].key));
+		if (i == BEZEL_BACKDROP) sk.suits.v[i] = v.isBool() ? (v.toBool() ? 1 : 0) : -1;
+		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i == kReflect) ? 1 : 10), 0, 1e6)));
+	}
+}
+
+} // anonymous namespace
+
+bool xBezelSkin::loadInfo(const QString& nam) {
+	*this = xBezelSkin();
+	name = nam;
+	title = nam;
+	QJsonObject o;
+	if (!skinObject(nam, &o, nullptr)) return false;
+	readInfo(*this, o);
+	return true;
+}
+
+bool xBezelSkin::load(const QString& nam, QString* err) {
+	*this = xBezelSkin();
+	name = nam;
+	title = nam;
+	QJsonObject o;
+	if (!skinObject(nam, &o, err)) return false;
+	readInfo(*this, o);
 	const QJsonObject sl = o.value("slope").toObject();
 	QColor none;
 	colors(sl.value("color"), &slopeColor, &none);
@@ -165,12 +230,10 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	bevel = held(num(fc, "bevel", bevel), 0, 5);
 	edge = held(num(fc, "edge", edge), 0, 5);
 	foot = held(num(fc, "foot", foot), 0, 50);
+	// the top corners', and the bottom ones' (as the top ones if not said)
 	const QJsonArray cut = fc.value("chamfer").toArray();
 	if ((cut.size() == 2) || (cut.size() == 4)) {
-		chamferW = held(cut[0].toDouble(), 0, 30);
-		chamferH = held(cut[1].toDouble(), 0, 30);
-		chamferBW = (cut.size() == 4) ? held(cut[2].toDouble(), 0, 30) : chamferW;
-		chamferBH = (cut.size() == 4) ? held(cut[3].toDouble(), 0, 30) : chamferH;
+		for (int i = 0; i < 4; i++) chamfer[i] = held(cut[i % cut.size()].toDouble(), 0, 30);
 	}
 	grain = held(num(fc, "grain", grain), 0, 1);
 	grainSize = held(num(fc, "grainSize", grainSize), 0.01, 2);
@@ -190,25 +253,12 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	colors(in.value("color"), &insertColor, &insertColor2);
 	if (!insertColor.isValid()) insertWidth = 0;
 	const QJsonObject bd = o.value("backdrop").toObject();
-	QColor none2;
-	colors(bd.value("color"), &backdropColor, &none2);
+	colors(bd.value("color"), &backdropColor, &none);
 	backdropTheme = (bd.value("color").toString() == "theme");
 	backdropImage = bd.value("image").toString();
-	// what suits it: the sliders in units (hundredths of the picture's height), Reflection in %
-	const QJsonObject st = o.value("settings").toObject();
-	auto tenths = [&st](const char* key, int hi) {
-		const QJsonValue v = st.value(QLatin1String(key));
-		return v.isDouble() ? int(std::lround(held(v.toDouble(), 0, hi / 10.0) * 10)) : -1;
-	};
-	suits.depth = tenths("depth", BEZEL_DEPTH_MAX);
-	if (suits.depth >= 0) suits.depth = std::max(suits.depth, BEZEL_DEPTH_MIN);
-	suits.ring = tenths("ring", BEZEL_RING_MAX);
-	suits.glass = tenths("glass", BEZEL_CORNER_MAX);
-	suits.slope = tenths("slope", BEZEL_CORNER_MAX);
-	suits.corner = tenths("corner", BEZEL_CORNER_MAX);
-	suits.reflect = st.value("reflect").isDouble() ? int(std::lround(held(st.value("reflect").toDouble(), 0, 100))) : -1;
-	suits.backdrop = st.value("backdrop").isBool() ? (st.value("backdrop").toBool() ? 1 : 0) : -1;
+	if (!plainName(backdropImage)) backdropImage.clear();
 	const QJsonArray arr = o.value("shapes").toArray();
+	int drawn = 0;
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
 		xBezelShape s;
@@ -247,8 +297,11 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			s.insetR = held(ins[1].toDouble(), 0, 400);
 		}
 		s.d = so.value("d").toString();
+		if (s.d.size() > kPathMost) continue;
 		const QJsonArray vb = so.value("view").toArray();
-		if (vb.size() == 4) s.view = QRectF(vb[0].toDouble(), vb[1].toDouble(), vb[2].toDouble(), vb[3].toDouble());
+		if ((vb.size() == 4) && (vb[2].toDouble() > 0) && (vb[3].toDouble() > 0))
+			s.view = QRectF(held(vb[0].toDouble(), -1e6, 1e6), held(vb[1].toDouble(), -1e6, 1e6),
+				held(vb[2].toDouble(), 1e-3, 1e6), held(vb[3].toDouble(), 1e-3, 1e6));
 		s.file = so.value("file").toString();
 		// (a cabinet is a few picture heights at the most: nothing on it is further or bigger)
 		s.x = held(num(so, "x", 0), -400, 400);
@@ -277,7 +330,8 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		const QJsonArray pts = so.value("points").toArray();
 		for (const QJsonValue& pv : pts) {
 			const QJsonArray pt = pv.toArray();
-			if (pt.size() == 2) s.points.append(QPointF(pt[0].toDouble(), pt[1].toDouble()));
+			if (pt.size() == 2) s.points.append(QPointF(held(pt[0].toDouble(), -400, 400), held(pt[1].toDouble(), -400, 400)));
+			if (s.points.size() > kPointsMost) break;
 		}
 		colors(so.value("color"), &s.color, &s.color2);
 		const QJsonArray cols = so.value("color").toArray();
@@ -295,8 +349,25 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		} else if ((s.w <= 0) || ((s.h <= 0) && (s.downTo < 0))) {
 			continue;
 		}
-		// (a file of the config's folder, by its name only)
-		if ((s.kind == xBezelShape::Image) && (s.file.isEmpty() || s.file.contains('/') || s.file.contains('\\'))) continue;
+		if ((s.kind == xBezelShape::Image) && !plainName(s.file)) continue;
+		// (the rest of a skin past the most that is drawn is not)
+		drawn += s.count;
+		if (drawn > kShapesMost) break;
+		// what does not change with the size, made once
+		if (s.kind == xBezelShape::Path) {
+			s.outline = svgPath(s.d);
+		} else if (s.kind == xBezelShape::Text) {
+			QFont font(appFamily(s.serif ? ":/res/bezels/serif-font.ttf" : ":/res/vkbd/keys-font.ttf"));
+			font.setPixelSize(100);
+			s.cap = QFontMetricsF(font).capHeight();
+			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * s.cap / s.h);
+			s.outline.addText(0, 0, font, s.text);
+		} else if (s.kind == xBezelShape::Image) {
+			// (a picture of a sticker's size: one bigger is not read)
+			QImageReader rd(xres_path(BEZEL_KIND, s.file));
+			const QSize sz = rd.size();
+			if (double(sz.width()) * sz.height() <= 16e6) s.image = rd.read();
+		}
 		shapes.append(s);
 	}
 	return true;
@@ -330,11 +401,8 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 		pic.width() + 2 * in + e[0] + e[1] + (skin.faceLeft + skin.faceRight) * u,
 		pic.height() + 2 * in + e[2] + e[3] + (skin.faceTop + skin.faceBottom) * u);
 	g.outerRad = 0;		// the user's: conf.vid.bezelCorner, set by who draws
-	if ((skin.chamferW > 0) && (skin.chamferH > 0)) {
-		g.cham[0] = skin.chamferW * u;
-		g.cham[1] = skin.chamferH * u;
-		g.cham[2] = skin.chamferBW * u;
-		g.cham[3] = skin.chamferBH * u;
+	if ((skin.chamfer[0] > 0) && (skin.chamfer[1] > 0)) {
+		for (int i = 0; i < 4; i++) g.cham[i] = skin.chamfer[i] * u;
 	}
 	g.shadow = std::max(skin.shadow * u, 1.0);
 	g.edge = (skin.edge > 0) ? std::max(skin.edge * u, 1.0) : 0.0;
@@ -342,19 +410,6 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 }
 
 namespace {
-
-// the serif a maker's name may be lettered in (res/bezels, cut down from Liberation Serif Bold)
-QString serifFont() {
-	static QString family;
-	static bool tried = false;
-	if (!tried) {
-		tried = true;
-		const int id = QFontDatabase::addApplicationFont(":/res/bezels/serif-font.ttf");
-		const QStringList fams = QFontDatabase::applicationFontFamilies(id);
-		if (!fams.isEmpty()) family = fams.first();
-	}
-	return family;
-}
 
 const double kPi = 3.14159265358979323846;
 
@@ -441,7 +496,7 @@ QPainterPath svgPath(const QString& d) {
 		} else {
 			const QRegularExpressionMatch m = number.match(d, i);
 			if (!m.hasMatch()) break;
-			nums << m.captured(0).toDouble();
+			nums << held(m.captured(0).toDouble(), -1e6, 1e6);
 			arg++;
 			i += m.capturedLength(0);
 		}
@@ -656,6 +711,8 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 	};
 	QVector<QPair<const xBezelShape*, QPainterPath> > lamps;	// lit in the end
 	QVector<QPair<const xBezelShape*, QPainterPath> > backlit;	// ...and before them, in a dark room
+	const QPainterPath cabinet = outlineOf(outer, geom.outerRad);
+	double holesLeft = kHolesMost;
 	for (const xBezelShape& s : skin.shapes) {
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight) || (s.from == xBezelShape::Bottom);
@@ -670,243 +727,239 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		};
 		if (s.clip) {
 			p.save();
-			p.setClipPath(outlineOf(outer, geom.outerRad), Qt::IntersectClip);
+			p.setClipPath(cabinet, Qt::IntersectClip);
 		}
-		for (int rep = 0; rep < s.count; rep++) {
-		const QPointF org = org0 + QPointF(s.dx * rep, s.dy * rep) * u;
-		QPainterPath path;
+		// a polygon at the first place, moved to each next (its round corners made once)
+		QPainterPath poly0;
 		if (s.kind == xBezelShape::Poly) {
 			QPolygonF poly;
-			for (const QPointF& pt : s.points) poly << (org + pt * u);
-			path.addPolygon(poly);
-			path.closeSubpath();
+			for (const QPointF& pt : s.points) poly << (org0 + pt * u);
+			poly0.addPolygon(poly);
+			poly0.closeSubpath();
 			if (s.radius > 0) {
 				// a pen with round joins drawn along its outline, and the two as one shape
 				QPainterPathStroker pen;
 				pen.setWidth(2 * s.radius * u);
 				pen.setJoinStyle(Qt::RoundJoin);
-				path = path.united(pen.createStroke(path)).simplified();
+				poly0 = poly0.united(pen.createStroke(poly0)).simplified();
 			}
-		} else if (s.kind == xBezelShape::Text) {
-			// drawn as a shape, from a font the build carries: the same on every system
-			QFont font(s.serif ? serifFont() : faceFont());
-			font.setPixelSize(100);
-			const double cap = QFontMetricsF(font).capHeight();
-			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * cap / s.h);
-			QPainterPath text;
-			text.addText(0, 0, font, s.text);
-			const double k = s.h * u / std::max(cap, 1.0);
-			QTransform tr;
-			tr.translate(org.x() + s.x * u, org.y() + s.y * u);
-			tr.scale(k * s.wide, k);
-			tr.shear(-s.slant, 0);
-			path = tr.map(text);
-			if (s.center) path.translate(org.x() + s.x * u - path.boundingRect().center().x(), 0);
-		} else if (s.kind == xBezelShape::Path) {
-			// its own numbers in the box `view` fitted into x, y, w, h; with no box, units from x, y
-			QTransform tr;
-			tr.translate(org.x() + s.x * u, org.y() + s.y * u);
-			if (s.view.isValid()) {
-				tr.scale(s.w * u / s.view.width(), s.h * u / s.view.height());
-				tr.translate(-s.view.x(), -s.view.y());
-			} else {
-				tr.scale(u, u);
-			}
-			path = tr.map(svgPath(s.d));
-		} else if (s.kind == xBezelShape::Image) {
-			// the user's own picture, smoothly scaled into its place (not ours to make sharp)
-			const QImage pic(xres_path(BEZEL_KIND, s.file));
-			if (!pic.isNull()) {
-				p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-				p.drawImage(QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u), pic);
-				p.setRenderHint(QPainter::SmoothPixmapTransform, false);
-			}
-			continue;
-		} else if (s.kind == xBezelShape::Holes) {
-			// Round holes in a sheet, in rows, `pitch` apart: each dark, its wall away from
-			// the light lit. Too small to tell apart: the sheet as gray as the holes make it
-			const QRectF rc = place(org);
-			const double pitch = s.pitch * u;
-			const double dia = std::min(s.bar * u, pitch);
-			// (round corners: the sheet cut to them)
-			const bool cutOut = (s.radius > 0) || (s.radiusB > 0);
-			if (cutOut) {
-				p.save();
-				p.setClipPath(roundRect(rc, s.radius * u, ((s.radiusB >= 0) ? s.radiusB : s.radius) * u), Qt::IntersectClip);
-			}
-			// staggered rows sit closer: each hole as far from its six neighbours
-			const double row = s.stagger ? pitch * 0.866 : pitch;
-			const QColor sheet = s.color2.isValid() ? s.color2 : skin.face2().isValid() ? skin.face2() : skin.face1();
-			const int nx = std::max(1, int((rc.width() - dia - (s.stagger ? pitch / 2 : 0)) / pitch) + 1);
-			const int ny = std::max(1, int((rc.height() - dia) / row) + 1);
-			// (more holes than that are a long time to draw: the sheet as a whole then)
-			if ((pitch < 3.0) || (double(nx) * ny > 40000)) {
-				const double share = 0.785 * (dia * dia) / (pitch * row);
-				QColor mix;
-				mix.setRgbF(sheet.redF() + (s.color.redF() - sheet.redF()) * share, sheet.greenF() + (s.color.greenF() - sheet.greenF()) * share,
-					sheet.blueF() + (s.color.blueF() - sheet.blueF()) * share);
-				p.setBrush(mix);
-				p.drawRect(rc);
+		}
+		for (int rep = 0; rep < s.count; rep++) {
+			const QPointF org = org0 + QPointF(s.dx * rep, s.dy * rep) * u;
+			QPainterPath path;
+			if (s.kind == xBezelShape::Poly) {
+				path = (rep > 0) ? poly0.translated(org - org0) : poly0;
+			} else if (s.kind == xBezelShape::Text) {
+				// drawn as a shape, from a font the build carries: the same on every system
+				const double k = s.h * u / std::max(s.cap, 1.0);
+				QTransform tr;
+				tr.translate(org.x() + s.x * u, org.y() + s.y * u);
+				tr.scale(k * s.wide, k);
+				tr.shear(-s.slant, 0);
+				path = tr.map(s.outline);
+				if (s.center) path.translate(org.x() + s.x * u - path.boundingRect().center().x(), 0);
+			} else if (s.kind == xBezelShape::Path) {
+				// its own numbers in the box `view` fitted into x, y, w, h; with no box, units from x, y
+				QTransform tr;
+				tr.translate(org.x() + s.x * u, org.y() + s.y * u);
+				if (s.view.isValid()) {
+					tr.scale(s.w * u / s.view.width(), s.h * u / s.view.height());
+					tr.translate(-s.view.x(), -s.view.y());
+				} else {
+					tr.scale(u, u);
+				}
+				path = tr.map(s.outline);
+			} else if (s.kind == xBezelShape::Image) {
+				// the user's own picture, smoothly scaled into its place (not ours to make sharp)
+				if (!s.image.isNull()) {
+					p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+					p.drawImage(QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u), s.image);
+					p.setRenderHint(QPainter::SmoothPixmapTransform, false);
+				}
+				continue;
+			} else if (s.kind == xBezelShape::Holes) {
+				// round holes in rows, each dark, its wall lit; too small or too many: the sheet's mixed gray
+				const QRectF rc = place(org);
+				const double pitch = s.pitch * u;
+				const double dia = std::min(s.bar * u, pitch);
+				// (round corners: the sheet cut to them)
+				const bool cutOut = (s.radius > 0) || (s.radiusB > 0);
+				if (cutOut) {
+					p.save();
+					p.setClipPath(roundRect(rc, s.radius * u, ((s.radiusB >= 0) ? s.radiusB : s.radius) * u), Qt::IntersectClip);
+				}
+				// staggered rows sit closer: each hole as far from its six neighbours
+				const double row = s.stagger ? pitch * 0.866 : pitch;
+				const QColor sheet = s.color2.isValid() ? s.color2 : skin.face2().isValid() ? skin.face2() : skin.face1();
+				const int nx = std::max(1, int((rc.width() - dia - (s.stagger ? pitch / 2 : 0)) / pitch) + 1);
+				const int ny = std::max(1, int((rc.height() - dia) / row) + 1);
+				const double holes = double(nx) * ny;
+				if ((pitch < 3.0) || (holes > 40000) || (holes > holesLeft)) {
+					const double share = 0.785 * (dia * dia) / (pitch * row);
+					QColor mix;
+					mix.setRgbF(sheet.redF() + (s.color.redF() - sheet.redF()) * share, sheet.greenF() + (s.color.greenF() - sheet.greenF()) * share,
+						sheet.blueF() + (s.color.blueF() - sheet.blueF()) * share);
+					p.setBrush(mix);
+					p.drawRect(rc);
+					if (cutOut) p.restore();
+					continue;
+				}
+				holesLeft -= holes;
+				const double x0 = rc.center().x() - ((nx - 1) * pitch + (s.stagger ? pitch / 2 : 0)) / 2;
+				const double y0 = rc.center().y() - ((ny - 1) * row) / 2;
+				const double wall = std::max(0.12 * dia, 0.6);
+				for (int j = 0; j < ny; j++) {
+					const double shift = (s.stagger && (j & 1)) ? pitch / 2 : 0;
+					for (int i = 0; i < nx; i++) {
+						const QRectF h(x0 + shift + i * pitch - dia / 2, y0 + j * row - dia / 2, dia, dia);
+						p.setBrush(QColor(255, 255, 255, 60));
+						p.drawEllipse(h);
+						p.setBrush(s.color);
+						p.drawEllipse(h.translated(-wall, -wall).adjusted(wall, wall, 0, 0));
+					}
+				}
 				if (cutOut) p.restore();
 				continue;
-			}
-			const double x0 = rc.center().x() - ((nx - 1) * pitch + (s.stagger ? pitch / 2 : 0)) / 2;
-			const double y0 = rc.center().y() - ((ny - 1) * row) / 2;
-			const double wall = std::max(0.12 * dia, 0.6);
-			for (int j = 0; j < ny; j++) {
-				const double shift = (s.stagger && (j & 1)) ? pitch / 2 : 0;
+			} else if (s.kind == xBezelShape::Grille) {
+				// A lattice of the face's plastic over a dark opening: bars across, then bars
+				// down over them. The lower ones lie in the upper ones' shadow; the upper
+				// ones have a lit and a dark edge, so the ribs show on a dark cabinet too
+				const QRectF rc = place(org);
+				const double pitch = std::max(s.pitch * u, 3.0);
+				const double bar = std::min(std::max(s.bar * u, 1.0), pitch - 1.0);
+				const double line = std::max(0.07 * u, 0.6);
+				// (a lattice finer than that is a gray field, and a long time to draw)
+				const int nx = std::min(std::max(1, int((rc.width() + pitch - bar) / pitch)), 400);
+				const int ny = std::min(std::max(1, int((rc.height() + pitch - bar) / pitch)), 400);
+				// the holes whole: the lattice starts and ends with a bar
+				const QRectF in(rc.center().x() - ((nx - 1) * pitch + bar) / 2, rc.center().y() - ((ny - 1) * pitch + bar) / 2,
+					(nx - 1) * pitch + bar, (ny - 1) * pitch + bar);
+				p.setBrush(s.color);
+				p.drawRect(in);
+				const QColor upper = skin.face2().isValid() ? skin.face2() : skin.face1();
+				for (int j = 0; j < ny; j++) {
+					const QRectF b(in.left(), in.top() + j * pitch, in.width(), bar);
+					p.setBrush(upper.darker(150));
+					p.drawRect(b);
+					p.setBrush(QColor(255, 255, 255, 28));
+					p.drawRect(QRectF(b.left(), b.top(), b.width(), line));
+				}
 				for (int i = 0; i < nx; i++) {
-					const QRectF h(x0 + shift + i * pitch - dia / 2, y0 + j * row - dia / 2, dia, dia);
-					p.setBrush(QColor(255, 255, 255, 60));
-					p.drawEllipse(h);
-					p.setBrush(s.color);
-					p.drawEllipse(h.translated(-wall, -wall).adjusted(wall, wall, 0, 0));
+					const QRectF b(in.left() + i * pitch, in.top(), bar, in.height());
+					// its shadow on what lies under it, to the right
+					p.setBrush(QColor(0, 0, 0, 90));
+					p.drawRect(QRectF(b.right(), b.top(), line * 1.5, b.height()));
+					p.setBrush(upper);
+					p.drawRect(b);
+					p.setBrush(QColor(255, 255, 255, 75));
+					p.drawRect(QRectF(b.left(), b.top(), line, b.height()));
+					p.setBrush(QColor(0, 0, 0, 80));
+					p.drawRect(QRectF(b.right() - line, b.top(), line, b.height()));
 				}
+				// the opening's own edge: pressed into the face
+				edgeOf(in.adjusted(-line, -line, line, line), 0, line, false);
+				continue;
+			} else {
+				const QRectF rc = place(org);
+				if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
+				else if (s.radiusB >= 0) path = roundRect(rc, s.radius * u, s.radiusB * u);
+				else path.addRoundedRect(rc, s.radius * u, s.radius * u);
 			}
-			if (cutOut) p.restore();
-			continue;
-		} else if (s.kind == xBezelShape::Grille) {
-			// A lattice of the face's plastic over a dark opening: bars across, then bars
-			// down over them. The lower ones lie in the upper ones' shadow; the upper
-			// ones have a lit and a dark edge, so the ribs show on a dark cabinet too
-			const QRectF rc = place(org);
-			const double pitch = std::max(s.pitch * u, 3.0);
-			const double bar = std::min(std::max(s.bar * u, 1.0), pitch - 1.0);
-			const double line = std::max(0.07 * u, 0.6);
-			// (a lattice finer than that is a gray field, and a long time to draw)
-			const int nx = std::min(std::max(1, int((rc.width() + pitch - bar) / pitch)), 400);
-			const int ny = std::min(std::max(1, int((rc.height() + pitch - bar) / pitch)), 400);
-			// the holes whole: the lattice starts and ends with a bar
-			const QRectF in(rc.center().x() - ((nx - 1) * pitch + bar) / 2, rc.center().y() - ((ny - 1) * pitch + bar) / 2,
-				(nx - 1) * pitch + bar, (ny - 1) * pitch + bar);
-			p.setBrush(s.color);
-			p.drawRect(in);
-			const QColor upper = skin.face2().isValid() ? skin.face2() : skin.face1();
-			for (int j = 0; j < ny; j++) {
-				const QRectF b(in.left(), in.top() + j * pitch, in.width(), bar);
-				p.setBrush(upper.darker(150));
-				p.drawRect(b);
-				p.setBrush(QColor(255, 255, 255, 28));
-				p.drawRect(QRectF(b.left(), b.top(), b.width(), line));
-			}
-			for (int i = 0; i < nx; i++) {
-				const QRectF b(in.left() + i * pitch, in.top(), bar, in.height());
-				// its shadow on what lies under it, to the right
-				p.setBrush(QColor(0, 0, 0, 90));
-				p.drawRect(QRectF(b.right(), b.top(), line * 1.5, b.height()));
-				p.setBrush(upper);
-				p.drawRect(b);
-				p.setBrush(QColor(255, 255, 255, 75));
-				p.drawRect(QRectF(b.left(), b.top(), line, b.height()));
-				p.setBrush(QColor(0, 0, 0, 80));
-				p.drawRect(QRectF(b.right() - line, b.top(), line, b.height()));
-			}
-			// the opening's own edge: pressed into the face
-			edgeOf(in.adjusted(-line, -line, line, line), 0, line, false);
-			continue;
-		} else {
-			const QRectF rc = place(org);
-			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
-			else if (s.radiusB >= 0) path = roundRect(rc, s.radius * u, s.radiusB * u);
-			else path.addRoundedRect(rc, s.radius * u, s.radius * u);
-		}
-		if ((s.stroke > 0) && s.tube) {
-			// A round bar bent along the path: its shadow on what is behind, then narrower and
-			// narrower lines of its colors along the same middle - one crest the whole way, so
-			// the bends read as one part with the straight runs
-			const double w = std::max(s.stroke * u, 1.0);
-			const QVector<QColor> st = s.stops.isEmpty() ? (s.color2.isValid() ? QVector<QColor>{s.color, s.color2} : QVector<QColor>{s.color}) : s.stops;
-			p.setBrush(Qt::NoBrush);
-			if (s.drop > 0) {
-				const double d = s.drop * u;
-				for (int k = 2; k >= 0; k--) {
-					p.setPen(QPen(QColor(0, 0, 0, 40), w * (1.0 + 0.18 * k), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-					p.drawPath(path.translated(0.35 * d, 0.7 * d));
+			if ((s.stroke > 0) && s.tube) {
+				// a round bar along the path: its shadow, then its colors in narrower lines on one crest
+				const double w = std::max(s.stroke * u, 1.0);
+				const QVector<QColor> st = s.stops.isEmpty() ? (s.color2.isValid() ? QVector<QColor>{s.color, s.color2} : QVector<QColor>{s.color}) : s.stops;
+				p.setBrush(Qt::NoBrush);
+				if (s.drop > 0) {
+					const double d = s.drop * u;
+					for (int k = 2; k >= 0; k--) {
+						p.setPen(QPen(QColor(0, 0, 0, 40), w * (1.0 + 0.18 * k), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+						p.drawPath(path.translated(0.35 * d, 0.7 * d));
+					}
 				}
+				const int n = st.size();
+				for (int i = 0; i < n; i++) {
+					const double f = 1.0 - double(i) / n;
+					p.setPen(QPen(st[i], std::max(w * f, 0.5), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+					p.drawPath(path);
+				}
+				p.setPen(Qt::NoPen);
+				continue;
 			}
-			const int n = st.size();
-			for (int i = 0; i < n; i++) {
-				const double f = 1.0 - double(i) / n;
-				p.setPen(QPen(st[i], std::max(w * f, 0.5), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-				p.drawPath(path);
-			}
-			p.setPen(Qt::NoPen);
-			continue;
-		}
-		if (s.stroke > 0) {
-			// an outline: a line at least a pixel wide, a thinner one as much fainter
-			const double w = s.stroke * u;
-			QColor a = s.color;
-			QColor b = s.color2;
-			if (w < 1.0) {
-				a.setAlphaF(a.alphaF() * w);
-				if (b.isValid()) b.setAlphaF(b.alphaF() * w);
-			}
-			QPen pen(s.stops.isEmpty() ? brushOf(a, b, path.boundingRect(), s.across) : shapeBrush(s, path.boundingRect()), std::max(w, 1.0));
-			pen.setJoinStyle(Qt::RoundJoin);
-			p.setPen(pen);
-			p.setBrush(Qt::NoBrush);
-			p.drawPath(path);
-			p.setPen(Qt::NoPen);
-			continue;
-		}
-		if (s.drop > 0) {
-			// a soft shadow, down and a little to the right of the light: a few rings, fainter out
-			const double d = s.drop * u;
-			const QPainterPath sh = path.translated(0.35 * d, 0.7 * d);
-			p.setBrush(QColor(0, 0, 0, 40));
-			for (int k = 3; k >= 1; k--) {
-				QPen pen(QColor(0, 0, 0, 22), std::max(d * 0.55 * k, 1.0));
+			if (s.stroke > 0) {
+				// an outline: a line at least a pixel wide, a thinner one as much fainter
+				const double w = s.stroke * u;
+				QColor a = s.color;
+				QColor b = s.color2;
+				if (w < 1.0) {
+					a.setAlphaF(a.alphaF() * w);
+					if (b.isValid()) b.setAlphaF(b.alphaF() * w);
+				}
+				QPen pen(s.stops.isEmpty() ? brushOf(a, b, path.boundingRect(), s.across) : shapeBrush(s, path.boundingRect()), std::max(w, 1.0));
 				pen.setJoinStyle(Qt::RoundJoin);
 				p.setPen(pen);
-				p.drawPath(sh);
+				p.setBrush(Qt::NoBrush);
+				p.drawPath(path);
+				p.setPen(Qt::NoPen);
+				continue;
 			}
-			p.setPen(Qt::NoPen);
-		}
-		if (s.relief != 0) {
-			// pressed in: the light and the shadow change sides
-			const double d = std::max(std::fabs(s.relief) * u, 0.75) * ((s.relief < 0) ? -1.0 : 1.0);
-			p.setBrush(QColor(0, 0, 0, 120));
-			p.drawPath(path.translated(d, d));
-			p.setBrush(QColor(255, 255, 255, 80));
-			p.drawPath(path.translated(-d, -d));
-		}
-		p.setBrush(shapeBrush(s, path.boundingRect()));
-		p.drawPath(path);
-		if ((s.knurl > 0) && (s.kind == xBezelShape::Ellipse)) {
-			// grooves round the rim, dark, each with a lit edge towards the light
-			const QRectF bb = path.boundingRect();
-			const double r = 0.5 * std::min(bb.width(), bb.height());
-			const double w = std::max(kPi * r / s.knurl, 0.5);
-			for (int i = 0; i < s.knurl; i++) {
-				const double a = 2 * kPi * i / s.knurl;
-				const QPointF dir(std::cos(a), std::sin(a));
-				const double lit = -0.7071 * (dir.x() + dir.y());
-				p.setPen(QPen(QColor(0, 0, 0, 120), w, Qt::SolidLine, Qt::FlatCap));
-				p.drawLine(bb.center() + dir * r * 0.84, bb.center() + dir * r * 0.98);
-				if (lit > 0) {
-					p.setPen(QPen(QColor(255, 255, 255, int(50 * lit)), w * 0.5, Qt::SolidLine, Qt::FlatCap));
-					const QPointF side(-dir.y() * w * 0.6, dir.x() * w * 0.6);
-					p.drawLine(bb.center() + dir * r * 0.84 + side, bb.center() + dir * r * 0.98 + side);
+			if (s.drop > 0) {
+				// a soft shadow, down and a little to the right of the light: a few rings, fainter out
+				const double d = s.drop * u;
+				const QPainterPath sh = path.translated(0.35 * d, 0.7 * d);
+				p.setBrush(QColor(0, 0, 0, 40));
+				for (int k = 3; k >= 1; k--) {
+					QPen pen(QColor(0, 0, 0, 22), std::max(d * 0.55 * k, 1.0));
+					pen.setJoinStyle(Qt::RoundJoin);
+					p.setPen(pen);
+					p.drawPath(sh);
 				}
+				p.setPen(Qt::NoPen);
 			}
-			p.setPen(Qt::NoPen);
-		}
-		if (s.shine > 0) {
-			// a gloss: the upper half lit, strongest at the top
-			const QRectF bb = path.boundingRect();
-			QLinearGradient g(bb.topLeft(), bb.bottomLeft());
-			g.setColorAt(0.0, QColor(255, 255, 255, int(255 * s.shine)));
-			g.setColorAt(0.42, QColor(255, 255, 255, int(64 * s.shine)));
-			g.setColorAt(0.5, QColor(255, 255, 255, 0));
-			p.save();
-			p.setClipPath(path, Qt::IntersectClip);
-			p.setBrush(g);
-			p.drawRect(bb);
-			p.restore();
-		}
-		if (s.glow > 0) lamps.append(qMakePair(&s, path));
-		if ((s.lit > 0) && dark) backlit.append(qMakePair(&s, path));
+			if (s.relief != 0) {
+				// pressed in: the light and the shadow change sides
+				const double d = std::max(std::fabs(s.relief) * u, 0.75) * ((s.relief < 0) ? -1.0 : 1.0);
+				p.setBrush(QColor(0, 0, 0, 120));
+				p.drawPath(path.translated(d, d));
+				p.setBrush(QColor(255, 255, 255, 80));
+				p.drawPath(path.translated(-d, -d));
+			}
+			p.setBrush(shapeBrush(s, path.boundingRect()));
+			p.drawPath(path);
+			if ((s.knurl > 0) && (s.kind == xBezelShape::Ellipse)) {
+				// grooves round the rim, dark, each with a lit edge towards the light
+				const QRectF bb = path.boundingRect();
+				const double r = 0.5 * std::min(bb.width(), bb.height());
+				const double w = std::max(kPi * r / s.knurl, 0.5);
+				for (int i = 0; i < s.knurl; i++) {
+					const double a = 2 * kPi * i / s.knurl;
+					const QPointF dir(std::cos(a), std::sin(a));
+					const double lit = -0.7071 * (dir.x() + dir.y());
+					p.setPen(QPen(QColor(0, 0, 0, 120), w, Qt::SolidLine, Qt::FlatCap));
+					p.drawLine(bb.center() + dir * r * 0.84, bb.center() + dir * r * 0.98);
+					if (lit > 0) {
+						p.setPen(QPen(QColor(255, 255, 255, int(50 * lit)), w * 0.5, Qt::SolidLine, Qt::FlatCap));
+						const QPointF side(-dir.y() * w * 0.6, dir.x() * w * 0.6);
+						p.drawLine(bb.center() + dir * r * 0.84 + side, bb.center() + dir * r * 0.98 + side);
+					}
+				}
+				p.setPen(Qt::NoPen);
+			}
+			if (s.shine > 0) {
+				// a gloss: the upper half lit, strongest at the top
+				const QRectF bb = path.boundingRect();
+				QLinearGradient g(bb.topLeft(), bb.bottomLeft());
+				g.setColorAt(0.0, QColor(255, 255, 255, int(255 * s.shine)));
+				g.setColorAt(0.42, QColor(255, 255, 255, int(64 * s.shine)));
+				g.setColorAt(0.5, QColor(255, 255, 255, 0));
+				p.save();
+				p.setClipPath(path, Qt::IntersectClip);
+				p.setBrush(g);
+				p.drawRect(bb);
+				p.restore();
+			}
+			if (s.glow > 0) lamps.append(qMakePair(&s, path));
+			if ((s.lit > 0) && dark) backlit.append(qMakePair(&s, path));
 		}
 		if (s.clip) p.restore();
 	}
@@ -983,15 +1036,30 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 #endif
 }
 
+namespace {
+
+// each skin's title, order and suits, read once (till the configuration is read again)
+QMap<QString, xBezelSkin> infoOf;
+
+const xBezelSkin& info(const QString& name) {
+	auto it = infoOf.find(name);
+	if (it == infoOf.end()) {
+		xBezelSkin s;
+		s.loadInfo(name);
+		it = infoOf.insert(name, s);
+	}
+	return it.value();
+}
+
+} // anonymous namespace
+
 QStringList bezel_names() {
 	QList<QPair<double, QString> > rows;
 	// (by file name already)
 	for (const QString& file : xres_list(BEZEL_KIND, QStringList() << "*.json")) {
 		const QString name = QFileInfo(file).completeBaseName();
 		if (name == "none") continue;		// the config's word for no cabinet
-		xBezelSkin s;
-		s.load(name);
-		rows << qMakePair(s.order, name);
+		rows << qMakePair(info(name).order, name);
 	}
 	std::stable_sort(rows.begin(), rows.end(), [](const QPair<double, QString>& a, const QPair<double, QString>& b) {return a.first < b.first;});
 	QStringList out;
@@ -1000,9 +1068,7 @@ QStringList bezel_names() {
 }
 
 QString bezel_title(const QString& name) {
-	xBezelSkin s;
-	s.load(name);
-	return s.title;
+	return info(name).title;
 }
 
 // ---------------------------------------------------------------- each skin's settings
@@ -1011,45 +1077,17 @@ namespace {
 
 #define	BEZEL_STORE	"values.conf"
 
-// the sliders' names in the store, by xBezelSheet's order
-const char* const storeKey[] = {"depth", "ring", "glass", "slope", "corner", "reflect", "backdrop"};
-const int storeKeys = 7;
-
 xBezelStore store;
 bool storeRead = false;
 bool storeDirty = false;
-QMap<QString, xBezelSuits> suitsOf;		// what each skin says, read once
 
 QString storePath() {
 	return xres_dir(BEZEL_KIND) + "/" + BEZEL_STORE;
 }
 
-const xBezelSuits& suits(const QString& name) {
-	auto it = suitsOf.find(name);
-	if (it == suitsOf.end()) {
-		xBezelSkin s;
-		s.load(name);
-		it = suitsOf.insert(name, s.suits);
-	}
-	return it.value();
-}
-
-int defaultOf(int i) {
-	const int def[storeKeys] = {BEZEL_DEPTH_DEF, BEZEL_RING_DEF, BEZEL_GLASS_DEF, BEZEL_SLOPE_DEF, BEZEL_CORNER_DEF, BEZEL_REFLECT_DEF, 0};
-	return def[i];
-}
-
 // a value within its slider's range (a skin's own or values.conf's, written by hand)
 int heldOf(int i, int v) {
-	const int lo[storeKeys] = {BEZEL_DEPTH_MIN, 0, 0, 0, 0, 0, 0};
-	const int hi[storeKeys] = {BEZEL_DEPTH_MAX, BEZEL_RING_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, BEZEL_CORNER_MAX, 100, 1};
-	return std::min(std::max(v, lo[i]), hi[i]);
-}
-
-int* confOf(int i) {
-	int* val[storeKeys] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope,
-		&conf.vid.bezelCorner, &conf.vid.bezelReflect, &conf.vid.bezelBackdrop};
-	return val[i];
+	return std::min(std::max(v, valueRows[i].lo), valueRows[i].hi);
 }
 
 void storeKeep(const QString& name, const QString& key, const QString& val, bool own) {
@@ -1067,9 +1105,19 @@ void storeKeep(const QString& name, const QString& key, const QString& val, bool
 	storeDirty = true;
 }
 
+// the value a skin has: the user's, else its own
+int valueOf(const QString& name, int i) {
+	bezel_store_read();
+	bool ok = false;
+	const int val = store.value(name).value(valueRows[i].key).toInt(&ok);
+	return ok ? heldOf(i, val) : bezel_own(name, i);
+}
+
+} // anonymous namespace
+
 // "[skin]" and "key = value" lines. The skin that is on keeps the values the configuration
 // has (one of before, without the file, or one imported), so nothing moves
-void storeRead_() {
+void bezel_store_read() {
 	if (storeRead) return;
 	storeRead = true;
 	QFile file(storePath());
@@ -1089,55 +1137,45 @@ void storeRead_() {
 	const QString cur = QString::fromStdString(conf.vid.bezel);
 	if (!cur.isEmpty()) {
 		// (a configuration of before the backdrop: the skin's own)
-		for (int i = 0; i < storeKeys; i++) {
-			if (*confOf(i) < 0) *confOf(i) = bezel_value(cur, i);
-			else bezel_keep(cur, i, *confOf(i));
+		for (int i = 0; i < BEZEL_VALUES; i++) {
+			int* c = valueRows[i].conf;
+			if (*c < 0) *c = valueOf(cur, i);
+			else bezel_keep(cur, i, *c);
 		}
 	}
 }
 
-} // anonymous namespace
-
 int bezel_own(const QString& name, int i) {
-	if ((i < 0) || (i >= storeKeys)) return 0;
-	const xBezelSuits& s = suits(name);
-	const int own[storeKeys] = {s.depth, s.ring, s.glass, s.slope, s.corner, s.reflect, s.backdrop};
-	return (own[i] >= 0) ? heldOf(i, own[i]) : defaultOf(i);
-}
-
-int bezel_value(const QString& name, int i) {
-	storeRead_();
-	if ((i < 0) || (i >= storeKeys)) return 0;
-	bool ok = false;
-	const int val = store.value(name).value(storeKey[i]).toInt(&ok);
-	return ok ? heldOf(i, val) : bezel_own(name, i);
+	if ((i < 0) || (i >= BEZEL_VALUES)) return 0;
+	const int own = info(name).suits.v[i];
+	return (own >= 0) ? heldOf(i, own) : valueRows[i].def;
 }
 
 void bezel_keep(const QString& name, int i, int value) {
-	if (name.isEmpty() || (i < 0) || (i >= storeKeys)) return;
-	storeRead_();
-	storeKeep(name, storeKey[i], QString::number(value), value == bezel_own(name, i));
+	if (name.isEmpty() || (i < 0) || (i >= BEZEL_VALUES)) return;
+	bezel_store_read();
+	storeKeep(name, valueRows[i].key, QString::number(value), value == bezel_own(name, i));
 }
 
 void bezel_pick(const QString& name) {
 	conf.vid.bezel = name.toStdString();
 	if (!name.isEmpty()) {
-		for (int i = 0; i < storeKeys; i++) *confOf(i) = bezel_value(name, i);
+		for (int i = 0; i < BEZEL_VALUES; i++) *valueRows[i].conf = valueOf(name, i);
 	}
 }
 
 void bezel_reset(const QString& name) {
-	storeRead_();
-	for (int i = 0; i < storeKeys; i++) storeKeep(name, storeKey[i], QString(), true);
+	bezel_store_read();
+	for (int i = 0; i < BEZEL_VALUES; i++) storeKeep(name, valueRows[i].key, QString(), true);
 }
 
 xBezelStore bezel_store_take() {
-	storeRead_();
+	bezel_store_read();
 	return store;
 }
 
 void bezel_store_put(const xBezelStore& was) {
-	storeRead_();
+	bezel_store_read();
 	if (store == was) return;
 	store = was;
 	storeDirty = true;
@@ -1158,20 +1196,15 @@ void bezel_store_save() {
 	storeDirty = false;
 }
 
-void bezel_store_read() {
-	storeRead_();
-}
-
 void bezel_store_reload() {
 	store.clear();
-	suitsOf.clear();
+	infoOf.clear();
 	storeRead = false;
 	storeDirty = false;
 }
 
 // ---------------------------------------------------------------- the backdrop
 
-// A 2/2 twill of fiber tows, the weft lit, the warp dark; in light, 4x4 samples a pixel.
 namespace {
 double hash01(unsigned n) {
 	n = n * 374761393u + 668265263u;
@@ -1180,6 +1213,7 @@ double hash01(unsigned n) {
 }
 } // anonymous namespace
 
+// A 2/2 twill of fiber tows, the weft lit, the warp dark; in light, 4x4 samples a pixel.
 QImage bezel_carbon(const QColor& color, int cell) {
 	cell = std::max(cell, 2);
 	const int size = cell * 4;
@@ -1191,6 +1225,7 @@ QImage bezel_carbon(const QColor& color, int cell) {
 	const double lum = 0.2126 * color.redF() + 0.7152 * color.greenF() + 0.0722 * color.blueF();
 	const double contrast = 1.0 - 0.6 * lum;
 	auto smooth = [](double t) { t = std::min(std::max(t, 0.0), 1.0); return t * t * (3 - 2 * t); };
+	auto enc = [](double c) { return int(std::lround(255 * std::pow(std::min(c, 1.0), 1 / 2.2))); };
 	const int ss = 4;
 	for (int y = 0; y < size; y++) {
 		QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
@@ -1220,7 +1255,6 @@ QImage bezel_carbon(const QColor& color, int cell) {
 				sum += l;
 			}
 			const double l = 1.0 - contrast * 0.95 * (1.0 - std::min(sum / (ss * ss), 1.0));
-			auto enc = [](double c) { return int(std::lround(255 * std::pow(std::min(c, 1.0), 1 / 2.2))); };
 			row[x] = qRgb(enc(lr * l), enc(lg * l), enc(lb * l));
 		}
 	}
