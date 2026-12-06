@@ -330,6 +330,12 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 		pic.width() + 2 * in + e[0] + e[1] + (skin.faceLeft + skin.faceRight) * u,
 		pic.height() + 2 * in + e[2] + e[3] + (skin.faceTop + skin.faceBottom) * u);
 	g.outerRad = 0;		// the user's: conf.vid.bezelCorner, set by who draws
+	if ((skin.chamferW > 0) && (skin.chamferH > 0)) {
+		g.cham[0] = skin.chamferW * u;
+		g.cham[1] = skin.chamferH * u;
+		g.cham[2] = skin.chamferBW * u;
+		g.cham[3] = skin.chamferBH * u;
+	}
 	g.shadow = std::max(skin.shadow * u, 1.0);
 	g.edge = (skin.edge > 0) ? std::max(skin.edge * u, 1.0) : 0.0;
 	return g;
@@ -565,14 +571,15 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		return QBrush(*gr);
 	};
 	// the cabinet's outline: its corners round, or cut off (a skin's chamfer)
-	const bool cut = (skin.chamferW > 0) && (skin.chamferH > 0);
-	auto outlineOf = [&skin, u](const QRectF& rc, double rad) {
+	// (none on a cabinet as big as the window: nothing past it shows)
+	const bool cut = !geom.flush && (geom.cham[0] > 0);
+	auto outlineOf = [&geom, cut](const QRectF& rc, double rad) {
 		QPainterPath path;
-		if ((skin.chamferW > 0) && (skin.chamferH > 0)) {
-			const double cw = std::min(skin.chamferW * u, rc.width() / 2);
-			const double ch = std::min(skin.chamferH * u, rc.height() / 2);
-			const double bw = std::min(skin.chamferBW * u, rc.width() / 2);
-			const double bh = std::min(skin.chamferBH * u, rc.height() / 2);
+		if (cut) {
+			const double cw = std::min(geom.cham[0], rc.width() / 2);
+			const double ch = std::min(geom.cham[1], rc.height() / 2);
+			const double bw = std::min(geom.cham[2], rc.width() / 2);
+			const double bh = std::min(geom.cham[3], rc.height() / 2);
 			QPolygonF poly;
 			poly << QPointF(rc.left() + cw, rc.top()) << QPointF(rc.right() - cw, rc.top())
 				<< QPointF(rc.right(), rc.top() + ch) << QPointF(rc.right(), rc.bottom() - bh)
@@ -1164,11 +1171,7 @@ void bezel_store_reload() {
 
 // ---------------------------------------------------------------- the backdrop
 
-// A 2/2 twill: each tow floats over two cells and dives under two, the next row one cell
-// on, so the floats run in diagonals. A tow is a flat bundle of fibers, each a shade of its
-// own: lit across its middle, softer at its sides and where it dives, a thin gap round it;
-// the clear coat catches a float's near end. The ones across the light (weft) shine, the
-// ones along it (warp) are dark. Worked out in light and sampled four by four in a pixel.
+// A 2/2 twill of fiber tows, the weft lit, the warp dark; in light, 4x4 samples a pixel.
 namespace {
 double hash01(unsigned n) {
 	n = n * 374761393u + 668265263u;

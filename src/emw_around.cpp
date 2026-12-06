@@ -2,6 +2,9 @@
 #include "xcore/vscalers.h"
 #include "xcore/log.h"
 
+#include <QDateTime>
+#include <QFileInfo>
+
 #include <algorithm>
 #include <cmath>
 
@@ -51,6 +54,7 @@ const char* aroundDrawBody() {
 		"uniform vec4 u_sides;\n"
 		"uniform vec4 u_outer;\n"
 		"uniform vec2 u_outerEdge;\n"
+		"uniform vec4 u_cham;\n"
 		"uniform vec3 u_slopeCol;\n"
 		"uniform vec3 u_shade;\n"
 		"uniform float u_shadeR;\n"
@@ -176,7 +180,11 @@ const char* aroundDrawBody() {
 		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
 		// (a point about the glass's middle, as the picture's texture counts it)
 		"    vec2 toPic = u_glass.xy + hg - u_pic.xy;\n"
-		"    float sdc = box(gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw, 0.5 * u_outer.zw, u_outerEdge.x);\n"
+		"    vec2 po = gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw;\n"
+		"    float sdc = box(po, 0.5 * u_outer.zw, u_outerEdge.x);\n"
+		// (cut corners: past the cut's line too; the rows go up, the top ones first)
+		"    vec2 cut = (po.y > 0.0) ? u_cham.xy : u_cham.zw;\n"
+		"    if (cut.x > 0.0) sdc = max(sdc, dot(abs(po) - 0.5 * u_outer.zw + vec2(0.0, cut.y), normalize(cut.yx)));\n"
 		"    float sh = clamp(1.0 - sdc / u_outerEdge.y, 0.0, 1.0);\n"
 		"    col *= 1.0 - 0.65 * sh * sh;\n"
 		// The slope lies between two round-cornered edges, the opening's and its own outer
@@ -405,7 +413,7 @@ bool MainWin::bezelSync() {
 		// show - none of that when the cabinet is as wide as the window
 		// (the slope as wide on each side as bezel_geom draws it; what stands under it: below,
 		// but not when the cabinet runs to the window's bottom - nothing stands under it then)
-		// ((ring + depth) / 10 as before at k = 1: the same sum to the last bit)
+		// (k = 1: the old sum, bit for bit)
 		double side[4];
 		for (int i = 0; i < 4; i++)
 			side[i] = (conf.vid.bezelRing + conf.vid.bezelDepth * bezelSkin.slopeK[i]) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
@@ -463,10 +471,7 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	faceKey = key;
 }
 
-// What lies behind the cabinet with the backdrop on - none when the cabinet is as wide as
-// the window: a tile of carbon in the skin's color, its cells a 135th of the window's height,
-// or the user's picture over the whole window, its middle (looked for again when the
-// window, the skin or the tick changes); the carbon gets a clear coat's sheen over it
+// Behind the cabinet: carbon in the skin's color (cells 1/135 of the height) or the user's picture.
 void MainWin::bezelBackdrop(const QSize& view) {
 	if ((conf.vid.bezelBackdrop <= 0) || conf.vid.bezelInside) {
 		if (backTex) glDeleteTextures(1, &backTex);
@@ -481,7 +486,17 @@ void MainWin::bezelBackdrop(const QSize& view) {
 	backSheen = false;
 	const QString file = bezelSkin.backdropFile();
 	if (!file.isEmpty()) {
-		const QImage pic(file);
+		// (read again only when the file changes, not on every size of a resize)
+		static QString picFile;
+		static QDateTime picTime;
+		static QImage picRead;
+		const QDateTime time = QFileInfo(file).lastModified();
+		if ((file != picFile) || (time != picTime)) {
+			picRead = QImage(file);
+			picFile = file;
+			picTime = time;
+		}
+		const QImage& pic = picRead;
 		if (pic.isNull()) {
 			xlog(XLG_GL, XLL_WARN, "bezel: the backdrop %s does not read", file.toLocal8Bit().constData());
 		} else {
@@ -553,6 +568,8 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1f(aroundDraw.loc("u_glassR"), GLfloat(g.glassRad));
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
 	glUniform2f(aroundDraw.loc("u_outerEdge"), GLfloat(g.outerRad), GLfloat(g.shadow));
+	const double* cm = g.cham;
+	glUniform4f(aroundDraw.loc("u_cham"), GLfloat(g.flush ? 0 : cm[0]), GLfloat(cm[1]), GLfloat(cm[2]), GLfloat(cm[3]));
 	// the skin's colors are coded, the shader adds light
 	// (in a dark room the slope has as little of the room's light as the face)
 	const QColor sc = bezelSkin.slope();

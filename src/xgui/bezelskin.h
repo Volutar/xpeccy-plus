@@ -145,6 +145,7 @@ struct xBezelGeom {
 	double slopeRad = 0;
 	QRectF outer;			// the cabinet
 	double outerRad = 0;
+	double cham[4] = {0, 0, 0, 0};	// its cut corners, pixels: the top ones across and down, the bottom ones
 	double shadow = 0;
 	double edge = 0;		// the width the slope turns into the face over; 0: a sharp edge
 	bool flush = false;		// it runs to the window's edges: no edge of its own is drawn
