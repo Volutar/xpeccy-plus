@@ -3264,7 +3264,7 @@ class xMenu : public QMenu {
 
 // an item of a refilled menu that does what a hotkey does: the key after a tab, as
 // cutTexts() gives the others
-static QString key_text(const QString& name, int id) {
+QString MainWin::menuKeyText(const QString& name, int id) {
 #ifndef __APPLE__	// Cocoa would make a key equivalent of it, and take the key
 	QString key = shortcut_key(id);
 	if (!key.isEmpty()) return name + "\t" + key;
@@ -4591,13 +4591,10 @@ void MainWin::initMachineMenus() {
 		m->addAction(cutById.value(XCUT_SCRWIN));
 		m->addAction(cutById.value(XCUT_SNDWIN));
 		m->addAction(cutById.value(XCUT_HEATWIN));
-#if !XRELEASE_BUILD
-		// not in a release until the link carries a machine; dev builds have it
 		m->addSeparator();
 		// a menu of its own under each Tools: one QMenu under two parents re-pops
 		QMenu* net = m->addMenu(QIcon(":/images/netplay.png"), "Netplay");
 		connect(net, &QMenu::aboutToShow, this, [this, net]() {fillNetMenu(net);});
-#endif
 	}
 	// Options at the menu bar's Tools foot, where people look for it; the right-click
 	// menu has its own item. On macOS it goes to the app menu as Settings, with Cmd+,
@@ -4694,7 +4691,7 @@ void MainWin::fillUserMenu() {
 		act = resMenu->addAction(xm_reset_name(res));
 		act->setData(res);
 		if (comp && (res == comp_reset_bank(comp))) {
-			act->setText(key_text(act->text(), XCUT_RESET));	// the plain reset, as a click on Reset
+			act->setText(menuKeyText(act->text(), XCUT_RESET));	// the plain reset, as a click on Reset
 			QFont fnt = act->font();
 			fnt.setBold(true);
 			act->setFont(fnt);
@@ -4702,7 +4699,7 @@ void MainWin::fillUserMenu() {
 	}
 	// a machine that starts its own firmware has no ROM to pick: the plain reset only
 	if (starts.isEmpty()) {
-		act = resMenu->addAction(key_text("Soft Reset", XCUT_RESET));
+		act = resMenu->addAction(menuKeyText("Soft Reset", XCUT_RESET));
 		act->setData(RES_DEFAULT);
 	}
 	resMenu->addSeparator();
@@ -5291,7 +5288,7 @@ bool MainWin::padGameEdited() {
 // A second player is rare enough to be set up in the window.
 void MainWin::fillPadMenu() {
 	padMenu->clear();
-	padMenu->addAction(QIcon(":/images/gamepad.png"), key_text("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
+	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
 	xGamepad* gp = conf.gpctrl->gpada;
 	// what the list is for: the first player's device
 	QString dev = gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard()))

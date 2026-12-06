@@ -54,6 +54,7 @@ class SetupWin : public QDialog {
 			int mem = 0;
 		} shown;
 		void fillPages();
+		void machPageState();
 		void noteShown();
 		QDialog* popOut(QWidget*, const char*);
 		void cfgLoaded();
@@ -180,14 +181,18 @@ class SetupWin : public QDialog {
 		QSpinBox* sbCleanDays;		// 0: never
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
-		// Network: the player's name, the user's lobbies, the test delay; hosting: the session's
-		// name, relay only, Guests' Pause, without asking, host at start
+		// Network: the player's name, the machine at a session's end, the user's lobbies, the test
+		// delay; hosting: the session's name, relay only, Guests' Pause, without asking, host at start
 		QLineEdit* leNetName;
+		QComboBox* cbNetEnd;
 		QLineEdit* leNetSession;
 		QCheckBox* cbNetRelay;
 		QComboBox* cbNetGuestPause;
 		QCheckBox* cbNetMarksShot;
 		QCheckBox* cbNetUnasked;
+		std::string pagesMac;		// the machine fillPages filled the pages for, and if borrowed
+		bool pagesBorrowed = false;
+		bool netUnaskedShown = false;	// as fillNetwork set it, so Apply keeps a change made elsewhere
 		QCheckBox* cbNetHostStart;
 		class QListWidget* lwNetLobby;
 		QComboBox* cbNetDelay;

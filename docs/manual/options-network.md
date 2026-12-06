@@ -16,28 +16,31 @@ takes, what the **Host** window starts with, and the servers both windows list.
    into screenshots and videos too (see
    [Pointing and drawing](netplay.md#pointing-and-drawing)). Off, only the window shows
    them.
-3. **Test delay** - for testing a game over a slow link: your packets are held back by
+3. **On session end** - the machine you go on with after a session you joined:
+   **Host's machine** runs on with the game, its settings never saved; **My machine**
+   brings back the one you had before joining, and the game is gone (see
+   [When a player leaves](netplay.md#when-a-player-leaves)).
+4. **Test delay** - for testing a game over a slow link: your packets are held back by
    this many milliseconds, so the ping grows by as much. It is **Off** again at each start.
-   The menu of the netplay light in the status bar has it too.
 
 **Hosting** - what the **Host** window starts with; a change there is kept here. A
 session's password is set only in that window.
 
-4. **Session name** - your session's name in the list. Left empty, it is the machine's name.
-5. **Relay only** - your address is never sent to the guests (see
+5. **Session name** - your session's name in the list. Left empty, it is the machine's name.
+6. **Relay only** - your address is never sent to the guests (see
    [Hosting a session](netplay.md#hosting-a-session)).
-6. **Guests' Pause** - what a guest's **Pause** does: pauses the game for everyone, asks
+7. **Guests' Pause** - what a guest's **Pause** does: pauses the game for everyone, asks
    you, or nothing (see [Pausing together](netplay.md#pausing-together)).
-7. **Without asking** - a guest with the right password comes straight in, with no
+8. **Without asking** - a guest with the right password comes straight in, with no
    question to you; in a session with no password, anyone who asks does.
-8. **Host at start** - Xpeccy+ hosts a session as set here each time it starts, with no
+9. **Host at start** - Xpeccy+ hosts a session as set here each time it starts, with no
    password (`--password` gives one, see [Command line](command-line.md#netplay)).
 
 **Servers**:
 
-9. The netplay servers that the **Server** lists of **Host** and **Join** offer. The first
-   ones come with Xpeccy+ and cannot be changed. {icon}`add` adds a server of your own:
-   type its address, starting with `https://`. {icon}`cancel` removes the one picked. An
-   address typed in **Host** or **Join** is added here too.
-10. **Run your own server** - opens [A server of your own](netplay.md#a-server-of-your-own)
+10. The netplay servers that the **Server** lists of **Host** and **Join** offer. The first
+    ones come with Xpeccy+ and cannot be changed. {icon}`add` adds a server of your own:
+    type its address, starting with `https://`. {icon}`cancel` removes the one picked. An
+    address typed in **Host** or **Join** is added here too.
+11. **Run your own server** - opens [A server of your own](netplay.md#a-server-of-your-own)
     in this manual.

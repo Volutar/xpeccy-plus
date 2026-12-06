@@ -269,7 +269,8 @@ static bool view_keeps(int xkey) {
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN:
 			return true;
 	}
-	return false;
+	// Netplay's, as its menu items: none of them is the machine's
+	return (xkey >= XCUT_NP_OBSERVE_ALL) && (xkey <= XCUT_NP_UNASKED);
 }
 
 // cmd: a hotkey asked for from a menu, which a grabbed keyboard does not take;
@@ -451,7 +452,13 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				folderRefreshAll();
 				break;
 			case XCUT_NP_OBSERVE_ALL:
-				netAllObserve();
+			case XCUT_NP_HOST:
+			case XCUT_NP_JOIN:
+			case XCUT_NP_PLAYERS:
+			case XCUT_NP_LEAVE:
+			case XCUT_NP_OPEN:
+			case XCUT_NP_UNASKED:
+				netCommand(xkey);
 				break;
 			case XCUT_TAPE_START:
 				tapStateChanged(TW_REWIND, 0);

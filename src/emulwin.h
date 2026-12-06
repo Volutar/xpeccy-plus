@@ -694,9 +694,12 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netMarksPublish();
 		QRect shotGrabRc;		// where shotGrab is in the window, device pixels from the bottom
 		void netAllObserve();
+		void netCommand(int id);		// a Netplay menu item or its key (XCUT_NP_*)
+		static QString menuKeyText(const QString& name, int id);	// a refilled menu's item, its hotkey after a tab
 		void netSyncMessage(int peer, const std::vector<uint8_t>& msg);
 		void netSendHello();
 		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
+		std::string netHomeMac;			// guest: its machine before the game, till the session ends
 		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
 		bool netTakeMachine(const std::string& id, const std::string& sig);
 		int netPauseMask(int msk, bool on);

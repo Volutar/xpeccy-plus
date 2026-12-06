@@ -250,7 +250,10 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			emu_unlock();
 		}
 		if (ok) {
-			netOwnMac.clear();		// in the game: the machine stays the host's after it
+			// in the game: the machine it had before stays known for the session's end
+			if (netHomeMac.empty()) netHomeMac = netOwnMac.empty() ? conf.macId : netOwnMac;
+			netOwnMac.clear();
+			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
 		} else {
 			np_sync_end(conf.zx);
@@ -511,12 +514,27 @@ void MainWin::netUpdate() {
 		netNotes = st.noteSeq;
 		if (!st.notes.empty()) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
 	}
-	// guest: a join that failed before the game puts back the machine it switched from; after
-	// the game the host's settings run on, said once
-	if (!netOwnMac.empty() && ((st.role != NP_ROLE_GUEST) || (st.state == NP_ENDED))) {
-		const std::string back = netOwnMac;
-		netOwnMac.clear();
-		if ((back != conf.macId) || xm_borrowed()) setMachine(back);
+	// guest, out of the session: a join that failed before the game puts back the machine it
+	// switched from; after the game the host's settings run on, said once - or, when the
+	// Network page asks for it, its own machine comes back, started afresh even when it was
+	// alike: the game in it is the host's
+	if (st.role != NP_ROLE_GUEST) {
+		if (!netOwnMac.empty()) {
+			const std::string back = netOwnMac;
+			netOwnMac.clear();
+			if ((back != conf.macId) || xm_borrowed()) setMachine(back);
+		}
+		if (!netHomeMac.empty()) {
+			const std::string home = netHomeMac;
+			netHomeMac.clear();
+			if (conf.netplay.endOwn) {
+				setMachine(home);
+				netBorrowSaid = true;
+				if ((conf.macId != home) || xm_borrowed())
+					statusBar->showMessage(QString(" Your machine %0 is not here: the host's settings stay until another machine is picked ")
+						.arg(QString::fromStdString(home)), 10000);
+			}
+		}
 	}
 	if (!netBorrowSaid && (!np_sync_on())) {
 		netBorrowSaid = true;
@@ -929,27 +947,89 @@ void MainWin::netAllObserve() {
 	setMessage(" Netplay: everyone observes ");
 }
 
-// the light's menu: the Netplay menu's items, and the test delay (Options > Network's too)
+// A Netplay command, from its menu item or its key; one that cannot be done now says why
+void MainWin::netCommand(int id) {
+	const npStatus st = np_status();
+	const bool off = (st.role == NP_ROLE_OFF);
+	// the host's commands: why not, on any other side; empty on the host
+	const QString notHost = off ? "no session" : (st.role == NP_ROLE_HOST) ? "" : "the host's to change";
+	QString why;
+	switch (id) {
+		case XCUT_NP_HOST:
+			if (!off) {
+				why = "in a session already";
+			} else {
+				net_host_dialog(this);
+			}
+			break;
+		case XCUT_NP_JOIN:
+			if (!off) {
+				why = "in a session already";
+			} else {
+				net_join_window(this);
+			}
+			break;
+		case XCUT_NP_PLAYERS:
+			if (!np_sync_on()) {
+				why = off ? "no session" : "no game yet";
+			} else {
+				net_players_window(this, [this]() {return netPlayers();}, [this](int peer, int role) {netSetRole(peer, role);},
+					[this](int pid, int color) {netSetColor(pid, color);});
+			}
+			break;
+		case XCUT_NP_LEAVE:
+			if (off) {
+				why = "no session";
+			} else {
+				np_leave();
+			}
+			break;
+		case XCUT_NP_OPEN:
+			if (!notHost.isEmpty()) {
+				why = notHost;
+			} else {
+				np_set_open(!st.open);
+				setMessage(st.open ? " Netplay: no new guests " : " Netplay: new guests taken ");
+			}
+			break;
+		case XCUT_NP_UNASKED:
+			if (!notHost.isEmpty()) {
+				why = notHost;
+			} else {
+				conf.netplay.admitAll = conf.netplay.admitAll ? 0 : 1;
+				saveConfig();
+				setMessage(conf.netplay.admitAll ? " Netplay: guests let in without asking " : " Netplay: guests asked first ");
+			}
+			break;
+		case XCUT_NP_OBSERVE_ALL:
+			if (!notHost.isEmpty()) {
+				why = notHost;
+			} else if (!np_sync_on()) {
+				why = "no game yet";
+			} else {
+				netAllObserve();
+			}
+			break;
+	}
+	if (!why.isEmpty()) setMessage(" Netplay: " + why + " ");
+}
+
+// the light's menu: the Netplay menu's
 void MainWin::netContextMenu(const QPoint& at) {
 	QMenu mnu(this);
 	fillNetMenu(&mnu);
-	mnu.addSeparator();
-	QMenu* delay = mnu.addMenu("Test Delay");
-	const int now = np_test_delay_ms();
-	for (int ms : NET_TEST_DELAYS) {
-		QAction* act = delay->addAction(ms ? QString("+%0 ms").arg(ms) : QString("Off"), this, [ms]() {np_test_delay(ms, 0);});
-		act->setCheckable(true);
-		act->setChecked(ms == now);
-	}
 	mnu.exec(at);
 }
 
 void MainWin::fillNetMenu(QMenu* mnu) {
 	mnu->clear();
 	const npStatus st = np_status();
+	auto item = [this, mnu](const QString& name, int id) {
+		return mnu->addAction(menuKeyText(name, id), this, [this, id]() {netCommand(id);});
+	};
 	if (st.role == NP_ROLE_OFF) {
-		mnu->addAction("Host...", this, [this]() {net_host_dialog(this);});
-		mnu->addAction("Join...", this, [this]() {net_join_window(this);});
+		item("Host...", XCUT_NP_HOST);
+		item("Join...", XCUT_NP_JOIN);
 		return;
 	}
 	QString head;
@@ -975,19 +1055,12 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		}
 	}
 	mnu->addSeparator();
-	if (np_sync_on())
-		mnu->addAction("Players...", this, [this]() {
-			net_players_window(this, [this]() {return netPlayers();}, [this](int peer, int role) {netSetRole(peer, role);},
-				[this](int id, int color) {netSetColor(id, color);});
-		});
+	if (np_sync_on()) item("Players...", XCUT_NP_PLAYERS);
 	if (st.role == NP_ROLE_HOST) {
-		QAction* open = mnu->addAction("Take New Guests", this, [](bool on) {np_set_open(on);});
+		QAction* open = item("Take New Guests", XCUT_NP_OPEN);
 		open->setCheckable(true);
 		open->setChecked(st.open);
-		QAction* unasked = mnu->addAction("Let In Without Asking", this, [](bool on) {
-			conf.netplay.admitAll = on ? 1 : 0;
-			saveConfig();
-		});
+		QAction* unasked = item("Let In Without Asking", XCUT_NP_UNASKED);
 		unasked->setCheckable(true);
 		unasked->setChecked(conf.netplay.admitAll);
 		QMenu* gp = mnu->addMenu(QIcon(":/images/time-pause-16.png"), "Guests' Pause");
@@ -999,5 +1072,5 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 			grp->addAction(a);
 		}
 	}
-	mnu->addAction("Leave", this, []() {np_leave();});
+	item("Leave", XCUT_NP_LEAVE);
 }

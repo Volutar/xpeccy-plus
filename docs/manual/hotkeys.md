@@ -314,7 +314,21 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Dot Address | Alt+Left Click | Alt+Left Click |
 | Options | Alt+, | F1 |
 | Hotkey List | - | - |
-| Netplay: Everyone Observes | - | - |
+
+### Netplay
+
+The [Netplay](netplay.md) commands have no keys in either set: give them keys if you want.
+When a command cannot be done at the moment, its key says why over the picture.
+
+| Action | Modern | Classic |
+|---|---|---|
+| Host | - | - |
+| Join | - | - |
+| Players | - | - |
+| Everyone Observes | - | - |
+| Take New Guests | - | - |
+| Let In Without Asking | - | - |
+| Leave | - | - |
 
 ### Debugger keys
 

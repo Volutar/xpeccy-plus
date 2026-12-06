@@ -7,7 +7,7 @@
 the internet. One player hosts a session. The others find it in a list on a netplay server
 and ask to join, and the host lets each of them in. Up to four play; one of the slots is the host's.
 Others can join as navigators, who point and draw over the picture, or as observers.
-Netplay is only in the development builds (nightly), not in releases.
+Each command of the **Netplay** menu can have a key (see [Hotkeys](hotkeys.md#netplay)).
 
 ## Hosting a session
 
@@ -97,7 +97,8 @@ uses their own keyboard and joysticks, and the machine gets both players' presse
 To join, you need the same version of Xpeccy+ as the host and the host's ROMs. Xpeccy+
 switches to the host's machine. If the host changed its settings, say added a Kempston
 mouse, your machine takes the host's settings for the session. They are never saved: your
-own settings of that machine stay as they were. While the session lasts, the host's
+own settings of that machine stay as they were. Neither is what the session leaves in its
+CMOS or clock memory: yours is read again at the next switch of machine. While the session lasts, the host's
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
 
@@ -168,8 +169,8 @@ host's, 60 ms later.
 host's. **Loss** is the share of the last 20 pings that went missing.
 
 A guest joins in the role it chose in the **Join** window. The host
-changes anyone's role with one click, its own too; **Netplay: Everyone Observes**, a hotkey
-with no key of its own at first (see [Hotkeys](hotkeys.md)), makes every guest an observer
+changes anyone's role with one click, its own too; **Everyone Observes**, a hotkey
+with no key of its own at first (see [Hotkeys](hotkeys.md#netplay)), makes every guest an observer
 at once, and the host a player. A player becoming an observer, or the other way round, gets
 the machine again, as at the join.
 
@@ -214,7 +215,9 @@ on, on the [Network page](options-network.md).
 When a guest leaves, the others play on; the last one leaving leaves the host alone. When the host leaves or the link is lost,
 the guest's session ends: the machine runs on as the guest's own, and the guest's settings
 come back. A machine that took the host's settings keeps them until you pick a machine,
-the same one too. Until then its **Machine** page in **Options** is grayed out. A side waiting for the other's presses that hears nothing from it for three
+the same one too. Until then its **Machine** page in **Options** is grayed out. With
+**On session end** set to **My machine** on the [Network page](options-network.md), the
+machine you had before joining comes back at once instead, and the game is gone. A side waiting for the other's presses that hears nothing from it for three
 seconds takes it as gone.
 
 ## The light
@@ -234,8 +237,7 @@ number follow: the frames by which your presses reach the machine later, so that
 side gets them in time. Hold the mouse over the light to see everyone with its ping and
 path (a navigator or an observer marked so), and in a game the delay, the frames run again a second and **Resyncs**: how many
 times the machines were found apart and the host's went to the guest again. Right-click the
-light for the **Netplay** menu, with **Test Delay** in it (as on the
-[Network page](options-network.md)). A player joining
+light for the **Netplay** menu. A player joining
 or leaving shows briefly over the picture; other news of the session, at the left of the
 status bar.
 

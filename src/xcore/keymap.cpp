@@ -660,7 +660,13 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN, XCUT_RESUME, "key.resume", "Resume Last Session", {}},
 	{SCG_MAIN, XCUT_SAVEHIST, "key.save.history", "Save History", {}},
 	{SCG_MAIN, XCUT_TAPE_START, "key.tape.start", "Tape Rewind to Start", {}},
+	{SCG_MAIN, XCUT_NP_HOST, "key.netplay.host", "Netplay: Host", {}},
+	{SCG_MAIN, XCUT_NP_JOIN, "key.netplay.join", "Netplay: Join", {}},
+	{SCG_MAIN, XCUT_NP_PLAYERS, "key.netplay.players", "Netplay: Players", {}},
 	{SCG_MAIN, XCUT_NP_OBSERVE_ALL, "key.netplay.observeall", "Netplay: Everyone Observes", {}},
+	{SCG_MAIN, XCUT_NP_OPEN, "key.netplay.open", "Netplay: Take New Guests", {}},
+	{SCG_MAIN, XCUT_NP_UNASKED, "key.netplay.unasked", "Netplay: Let In Without Asking", {}},
+	{SCG_MAIN, XCUT_NP_LEAVE, "key.netplay.leave", "Netplay: Leave", {}},
 
 	{SCG_DEBUGA, XCUT_STEPIN, "key.dbg.stepin", "Debugger: Step in", {}},
 	{SCG_DEBUGA, XCUT_STEPOVER, "key.dbg.stepover", "Debugger: Step over", {}},
