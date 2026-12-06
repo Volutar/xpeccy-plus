@@ -103,6 +103,18 @@
 			]
 		},
 		{
+			"type": "text",
+			"from": "top",
+			"text": "{version}",
+			"x": 0,
+			"y": 7.546000000000001,
+			"h": 1.6600000000000001,
+			"wide": 0.92,
+			"spacing": 0.04,
+			"align": "center",
+			"color": "#2c2b29"
+		},
+		{
 			"type": "rect",
 			"from": "top",
 			"x": -8.1,
@@ -153,18 +165,6 @@
 			],
 			"lit": 1.0,
 			"when": "recording"
-		},
-		{
-			"type": "text",
-			"from": "top",
-			"text": "{version}",
-			"x": 0,
-			"y": 7.546000000000001,
-			"h": 1.6600000000000001,
-			"wide": 0.92,
-			"spacing": 0.04,
-			"align": "center",
-			"color": "#2c2b29"
 		},
 		{
 			"type": "text",

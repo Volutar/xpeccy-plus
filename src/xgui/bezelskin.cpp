@@ -298,9 +298,14 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.across = so.value("across").toBool();
 		s.clip = so.value("clip").toBool();
 		// (a state it does not know: never drawn)
-		const QString when = so.value("when").toString();
-		if (!when.isEmpty() && (when != "recording")) continue;
-		s.onAir = !when.isEmpty();
+		if (so.contains("when")) {
+			if (so.value("when").toString() != "recording") {
+				xlog(XLG_CONF, XLL_WARN, "bezel skin '%s': a shape's \"when\" is not \"recording\", the shape is not drawn",
+					nam.toLocal8Bit().constData());
+				continue;
+			}
+			s.onAir = true;
+		}
 		s.tube = so.value("tube").toBool();
 		s.glow = held(num(so, "glow", 0), 0, 50);
 		s.lit = held(num(so, "lit", 0), 0, 1);
