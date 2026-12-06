@@ -1,6 +1,7 @@
 {
 	"title": "Commodore 1084",
 	"order": 7,
+	"glassAspect": 1.3333,
 	"settings": {
 		"depth": 4.9,
 		"ring": 0.1,

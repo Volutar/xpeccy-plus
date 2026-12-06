@@ -93,6 +93,7 @@ struct xBezelSkin {
 	double bevel = 0;		// the cabinet's edge: a lit line along the top and left, a dark one opposite, that wide
 	double edge = 0.9;		// the edge the slope starts at is that round
 	double foot = 0;		// room under the cabinet, for what stands below it (feet)
+	double glassAspect = 0;		// the narrowest its glass is, width by height; 0: the picture's
 	double grain = 0;		// the plastic's grain: how strong...
 	double grainSize = 0.08;	// ...and how big a speck is, at least a pixel
 	double sheen = 0;		// broad bands of light across it, that strong

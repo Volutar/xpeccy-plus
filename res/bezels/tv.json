@@ -1,6 +1,7 @@
 {
 	"title": "Philips TV",
 	"order": 8,
+	"glassAspect": 1.3333,
 	"settings": {
 		"depth": 2.4,
 		"ring": 0.2,

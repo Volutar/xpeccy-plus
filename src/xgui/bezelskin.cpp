@@ -150,6 +150,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	if (sw.size() == 4) {
 		for (int i = 0; i < 4; i++) slopeK[i] = held(sw[i].toDouble(1), 0.5, 4);
 	}
+	glassAspect = held(num(o, "glassAspect", 0), 0, 3);
 	const QJsonObject fc = o.value("face").toObject();
 	// (the four of them at most as much as the picture again each way)
 	faceLeft = held(num(fc, "left", faceLeft), 0, 50);

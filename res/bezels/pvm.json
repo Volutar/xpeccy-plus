@@ -1,6 +1,7 @@
 {
 	"title": "Sony PVM",
 	"order": 5,
+	"glassAspect": 1.3333,
 	"settings": {
 		"depth": 5.0,
 		"ring": 0.6,
