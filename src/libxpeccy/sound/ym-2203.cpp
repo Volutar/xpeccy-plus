@@ -36,6 +36,20 @@ class xengine : public ymfm::fm_engine_base<ymfm::opn_registers> {
 public:
 	using fm_engine_base::fm_engine_base;
 	void count_clock() { m_total_clocks++; }
+
+	// What the cpu reads and the timers run on: the registers, status, prescale, irq,
+	// the timers' state and the count timer B starts from. The rest - the envelope
+	// clock, the channels, the operators - only makes the sound
+	void save_restore_machine(ymfm::ymfm_saved_state& ss) {
+		ss.save_restore(m_status);
+		ss.save_restore(m_clock_prescale);
+		ss.save_restore(m_irq_mask);
+		ss.save_restore(m_irq_state);
+		ss.save_restore(m_timer_running[0]);
+		ss.save_restore(m_timer_running[1]);
+		ss.save_restore(m_total_clocks);
+		m_regs.save_restore(ss);
+	}
 };
 
 class xfm : public ymfm::ymfm_interface {
@@ -201,6 +215,28 @@ public:
 
 	int out() const { return m_last; }
 
+	// The core's part the machine reads (ym2203_sum_part): the engine's (see
+	// save_restore_machine) and the clock, timers, busy, address latch here. Not the
+	// sound, nor what only a core that makes it moves (m_recheck)
+	int sum_part(const void** ptr) {
+		ymfm::ymfm_saved_state ss(m_sum, true);
+		m_fm.save_restore_machine(ss);
+		sr64(ss, m_clocks);
+		sr64(ss, m_frac);
+		sr64(ss, m_timer_at[0]);
+		sr64(ss, m_timer_at[1]);
+		sr64(ss, m_busy_end);
+		ss.save_restore(m_fmcnt);
+		ss.save_restore(m_timer_on[0]);
+		ss.save_restore(m_timer_on[1]);
+		ss.save_restore(m_adr);
+		ss.save_restore(m_key[0]);
+		ss.save_restore(m_key[1]);
+		ss.save_restore(m_key[2]);
+		*ptr = m_sum.data();
+		return (int)m_sum.size();
+	}
+
 	// --- the state, for run-ahead (see xstate.c)
 
 	int pack() {
@@ -301,6 +337,7 @@ private:
 	int32_t m_last;			// last fm sample, at the level it is mixed in
 
 	std::vector<uint8_t> m_state;
+	std::vector<uint8_t> m_sum;	// sum_part's
 };
 
 // the register slot an operator is written through: the OPN holds them
@@ -454,6 +491,13 @@ void ym2203_state_unpack(aymChip* chip) {
 
 void ym2203_state_load(aymChip* chip, const void* ptr, int size) {
 	fm_of(chip)->load(ptr, size);
+}
+
+// The part of the fm core the machine reads, as bytes (a netplay checksum's): the same
+// whether the core made the sound or only ran its timers (ym2203_lite). 0: no core
+int ym2203_sum_part(aymChip* chip, const void** ptr) {
+	if (!chip->fm) return 0;
+	return ((xfm*)chip->fm)->sum_part(ptr);
 }
 
 }	// extern "C"
