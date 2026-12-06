@@ -621,6 +621,11 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	if ((comp->hw->id == HW_ZXNEXT) && comp->next) nx_uart_run(comp, nx_now(comp));
 	if (comp->saa) saa_settle(comp->saa);
 	if (comp->gs) gsSettle(comp->gs);
+	// A register that is only a copy of others (the Z80's F, made from its flags when it is
+	// asked for) is as fresh as the last reader left it - the Debugger's after a switch, on
+	// one side only: made fresh here on every side, as xreplay does
+	cpuGetRegs(comp->cpu);
+	if (comp->gs && comp->gs->enable && comp->gs->cpu) cpuGetRegs(comp->gs->cpu);
 	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
 	if (comp->gs && comp->gs->enable && comp->gs->mem)
 		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
