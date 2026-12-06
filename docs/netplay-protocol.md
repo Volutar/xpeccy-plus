@@ -184,8 +184,8 @@ so as an error (none is known to).
 - `HELLO` (2), guest: `[compat][version][commit][machine id][machine][flags]`; compat is
   `xpnp/<protocol>/<core>`: the protocol a number raised by hand with any change to these
   messages (`NP_PROTO`, now 1), the core 12 hex digits of a hash of the sources that decide what
-  the machine does (`src/libxpeccy`, `npsync`, `machines.cpp`; line ends left out), made at
-  build time. Flags: 1 it joins to observe, 2 to navigate (neither takes a slot), none to play.
+  the machine does (`src/libxpeccy`, `npsync`, `machines.cpp`, the tape traps, fast loading,
+  the Next's card, the ESP; line ends left out), made at build time. Flags: 1 it joins to observe, 2 to navigate (neither takes a slot), none to play.
   Another protocol is refused; another core plays, both sides told (`BUILD`): a drift it makes
   is put right as any other, by a STATE. A build before the protocol number sent its commit
   first and let in only its own; it is refused with the host's version in words.
@@ -194,11 +194,14 @@ so as an error (none is known to).
   alike switches to it and says hello again; one that has not borrows the host's for the
   session), 4 no slot free, 5 a broken hello, 6 another protocol (3, other ROMs, is no longer
   sent). The words name what differs: both versions, or the machine's lines and ROMs.
-- The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then the lines its
-  definition is made of as the build put them together (inherited, shipped, the user's file),
-  then what the running machine changed on them, then `rom.<slot>=<hash>:<bytes>` for each ROM
-  file read, by its bytes, not its name. The user's sound and view picks are no part of it.
-  Equal text is the same machine, whatever each build ships. A guest borrows the host's: the
+- The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then each key's last
+  value, by key, of the lines its definition is made of as the build put them together
+  (inherited, shipped, the user's file) and what the running machine changed on them, then
+  `rom.<slot>=<hash>:<bytes>` for each ROM file read, by its bytes, not its name (slots `rom<bank>`,
+  `rom<bank>.<KB>` for one that starts inside a bank, `gs`, `font`), then `rom.custom=` for a ROM
+  a snapshot put in. The user's sound and view picks are no part of it. Equal text is the same
+  machine, whatever each build ships; a custom ROM of the host's is left out of the comparison,
+  as its STATE brings it, while one of the guest's alone is a machine apart. A guest borrows the host's: the
   lines over the code's defaults, each ROM found by its bytes among the files its own ROM folder
   lists (the one named as the host's first, any subfolder, any name). It never opens a name a
   peer sent; the ROMs' names (`<slot>=<offset>:<file name>`, no folders) only say where to look
