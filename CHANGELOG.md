@@ -29,6 +29,7 @@ before that point is upstream's history and is not repeated here.
   a curved look bends the whole glass, Stretched Edges too. Bezel settings: Backdrop puts
   carbon fiber, sci-fi hexagons with a dark red light running along their walls, or a picture
   of your own behind the cabinet; Frame starts with the hexagons, Themed Frame with carbon.
+  The Sony PVM's tally lamp is unlit, and lights red while a video of the picture records.
 
 ### Changed
 
