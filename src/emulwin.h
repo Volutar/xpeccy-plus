@@ -734,6 +734,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QFrame* netLostBar = nullptr;		// guest: its session ended, why and what to do
 		qint64 netGetSince = 0;			// guest: linked, the host's machine awaited since (ms)
 		unsigned netRejoinFor = 0;		// guest: the attempt Join Again started, its bar following it
+		QHash<QString, qint64> netLetIn;	// host: when a guest of that name was last let in
 		unsigned netLinkedFor = 0;		// guest: the attempt that was linked to the host, its end not said yet
 		bool netWaitHost = false;		// the wait is this host's own (else a guest shows the host's)
 		std::deque<std::pair<qint64, long long>> netStallLog;	// the light: the session's waits, a minute of them

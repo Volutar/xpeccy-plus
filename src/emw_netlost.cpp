@@ -16,6 +16,7 @@
 
 #define NET_WAIT_S	30	// the game waits this long before the host may go on without them
 #define NET_GET_S	20	// a guest linked with no machine from the host this long is told so
+#define NET_BACK_MS	12000	// a guest let in this soon before its old link is given up: back already
 #define NET_DRAW_MS	2000	// a guest's pen the host's list has not shown this long: the host has none
 
 static qint64 net_now() {
@@ -155,11 +156,18 @@ void MainWin::netLostTick(const npStatus& st) {
 	if (netRejoinFor && (st.attempt == netRejoinFor)) {
 		if (np_sync_on()) {
 			netRejoinFor = 0;		// the STATE took the bar and the pause
-		} else if (st.state == NP_ENDED) {
+		} else if ((st.state == NP_ENDED) || (st.role == NP_ROLE_OFF)) {
+			// ended with a why, or refused (the refusal's own window says why)
 			netRejoinFor = 0;
-			netLostShow(QString("<b>Not joined:</b> %0.").arg(QString::fromStdString(st.why).toHtmlEscaped()),
-				net_again_buttons(this, [this]() {netJoinAgain();}));
+			const QString txt = st.why.empty() ? QString("<b>Not joined.</b>")
+				: QString("<b>Not joined:</b> %0.").arg(QString::fromStdString(st.why).toHtmlEscaped());
+			netLostShow(txt, net_again_buttons(this, [this]() {netJoinAgain();}));
 		}
+	}
+	// hosting now: a lost link's pause and bar from before are not this session's
+	if ((st.role == NP_ROLE_HOST) && !netWaitHost && pause_has(PR_NETLOST)) {
+		pause(false, PR_NETLOST);
+		netLostHide();
 	}
 	// linked, the host's machine awaited: said after a while, the host may be waiting itself
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && !np_sync_on() && !netWaitUntil) {
@@ -190,6 +198,9 @@ void MainWin::netGoneIn(const npStatus& st) {
 	for (size_t i = st.gone.size() - fresh; i < st.gone.size(); i++) {
 		const npGoneInfo& g = st.gone[i];
 		if ((g.kind != NP_GONE_LOST) || !netSyncGuests.contains(g.id)) continue;
+		// joined again before its old link was given up (10 s of silence at most): not waited for
+		const QString name = QString::fromStdString(g.name);
+		if (netLetIn.contains(name) && (net_now() - netLetIn.value(name) < NET_BACK_MS)) continue;
 		const bool player = netSyncGuests.value(g.id) > 0;
 		if ((conf.netplay.lostWait == NPLW_GO) || ((conf.netplay.lostWait == NPLW_PLAYERS) && !player)) continue;
 		netWaiting.push_back({g.id, QString::fromStdString(g.name), QString::fromStdString(g.why)});
@@ -206,6 +217,7 @@ void MainWin::netGoneIn(const npStatus& st) {
 
 // host: one lost let in again (its HELLO), by name: crossed off; none left, the game goes on
 void MainWin::netWaitBack(int peer) {
+	netLetIn[net_guest_name(peer)] = net_now();
 	if (!netWaitHost) return;
 	if (netWaiting.isEmpty()) {
 		if (netWaitUntil) netWaitSend(peer);
@@ -240,8 +252,11 @@ void MainWin::netWaitSend(int peer) {
 		np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
 		return;
 	}
-	for (int g : netSyncGuests.keys())
-		np_send(g, NPW_CHAN, o.b.data(), o.b.size(), true);
+	for (int g : netSyncGuests.keys()) {
+		bool gone = false;
+		for (const netLost& l : netWaiting) gone |= (l.peer == g);
+		if (!gone) np_send(g, NPW_CHAN, o.b.data(), o.b.size(), true);
+	}
 }
 
 // host: the game goes on (all back, or its Go On); guest: the host said so. The window goes
@@ -349,8 +364,15 @@ void MainWin::netDrawToggle() {
 	o.u8(NPW_PEN);
 	if (!netDrawing) {
 		const netPlayer* me = net_me(netRoster);
+		if (me && (me->slot >= 0) && (me->role == NPRO_NAV)) {
+			// the host shows a pen this side gave up (shown past its time): taken back
+			o.u8(0);
+			np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
+			setMessage(" Netplay: playing again ");
+			return;
+		}
 		if (!me || (me->slot < 0) || (me->role != NPRO_PLAY)) {
-			setMessage((me && (me->role == NPRO_NAV)) ? " Netplay: you draw already " : " Netplay: you do not play ");
+			setMessage(" Netplay: you do not play ");
 			return;
 		}
 		netDrawing = true;
@@ -381,7 +403,14 @@ void MainWin::netDrawRoster() {
 	if (!netDrawSeen && (net_now() - netDrawAsked < NET_DRAW_MS)) return;
 	netDrawing = false;
 	np_sync_hands(1);
-	if (!netDrawSeen) setMessage(" Netplay: the host's Xpeccy+ does not let players draw ");
+	if (!netDrawSeen) {
+		// not shown in time: taken back, so one shown late does not stay
+		npwPut o;
+		o.u8(NPW_PEN);
+		o.u8(0);
+		np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
+		setMessage(" Netplay: the host's Xpeccy+ does not let players draw ");
+	}
 	else if (me && (me->slot >= 0)) setMessage(" Netplay: playing again ");
 }
 

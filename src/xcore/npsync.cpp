@@ -1239,7 +1239,7 @@ static void npl_take_inbox() {
 		if (farIn && npL.host && !p.gone && (++p.far >= NPL_FAR_DROP)) {
 			p.gone = 1;
 			xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i sends records far ahead of the session: let go", m.first);
-			np_drop(m.first, "Its records ran far ahead of the game", true);
+			np_drop(m.first, "Its records ran far ahead of the game");
 		}
 	}
 	npl_forward();
@@ -1570,7 +1570,7 @@ static void npl_compare() {
 				// the machine sent again did not bring it back: it cannot keep up, or its sums lie
 				xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i apart %i times running: let go", it.first, p.apart);
 				p.gone = 1;
-				np_drop(it.first, "Its machine kept going apart from the host's", true);
+				np_drop(it.first, "Its machine kept going apart from the host's");
 			} else {
 				npL.resyncs++;
 				npL.stateAll = 1;
