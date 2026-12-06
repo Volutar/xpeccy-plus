@@ -2237,7 +2237,9 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPick
 	std::string cpu = comp->cpu->core->name;
 	mac_put(out, "hw", comp->hw->name, mac->hw);
 	mac_put(out, "cpu", cpu, mac->cpu);
-	mac_put(out, "cpu.frq", int(comp->cpuFrq * 1e6), mac->cpufrq);
+	// rounded, not cut: Hz / 1e6 * 1e6 is a hair below on x87 (the 32-bit build), which
+	// would read a stock 3546900 as 3546899, save it as a change and lose 1 Hz a round
+	mac_put(out, "cpu.frq", (int)qRound64(comp->cpuFrq * 1e6), mac->cpufrq);
 	mac_put(out, "cpu.turbo", mac_turbo_str(comp->turboTab, comp->turboCount), mac->turboSteps);
 	mac_put(out, "memory", mac_ram_kb(macRam ? macRam : comp->mem->ramSize, comp->hw->mask), mac->memory);
 	mac_put(out, "reset", mac_word_name(resetTab, xm_own_reset()), mac_word_name(resetTab, mac->resbank));
