@@ -103,7 +103,11 @@ Settings...**, open its settings. The window shows every change at once.
   cabinet leaves, and the side fill goes inside the glass around the picture. It is off at
   first, so the cabinet fits the picture and the side fill is around the cabinet;
 - **Dark room** - the cabinet as in a dim room: its plastic in a faint warm light, its
-  lamps glowing. The picture stays as it is.
+  lamps glowing. The picture stays as it is;
+- **Backdrop** - what is behind the cabinet, where the side fill was: carbon fiber, or a
+  picture of your own named `backdrop.png` or `backdrop.jpg` in the `bezels` folder of the
+  configuration, which covers the whole window. **Frame** and **Themed Frame** have it on at
+  first. With **Fill inside** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either. Cabinets of your own are small text files: see `res/bezels/README.md`.
