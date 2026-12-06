@@ -54,9 +54,14 @@ percent, too little to see or hear. Three frames ahead, it also waits a whole fr
 
 Every 50 frames each guest sums its machine and sends the sum to the host. The host
 compares it with its own of the same frame. Different sums mean the machines went apart, for
-example through something the records do not carry. Then the host sends its machine to
-everyone again, and the session goes on from it. The light's tooltip counts these as
-**Resyncs**; in a healthy session the number stays at 0.
+example through something the records do not carry, or two builds that emulate the machine
+in other ways. Then the host sends its machine to everyone again, and the session goes on
+from it. The light's tooltip counts these as **Resyncs**; in a healthy session the number
+stays at 0.
+
+Which builds play together is decided by what they do, not by their version: each sends a
+number for its netplay and a hash of the code that runs the machine. Another netplay is
+refused; other machine code plays, with a warning on both sides.
 
 The host's machine also goes to everyone when the host changes it outside the game: opens a
 file, resets it, changes the clock, sets a poke. While the host pauses, has the Debugger
