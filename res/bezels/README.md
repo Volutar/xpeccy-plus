@@ -114,6 +114,7 @@ before. A rect, ellipse, poly, text or path may have:
 - `across: true` - its colors run left to right, not down; `radial: true` - out from a point
   up left of its middle, as on a dome;
 - `shine` - a gloss over its upper half, that strong (0 to 1);
+- `clip: true` - painted on the cabinet only, cut at its outline: light or shade laid over it;
 - `drop` - a soft shadow that far below it, on what is behind;
 - `tube: true` (with `stroke`) - a round bar bent along its outline, its colors from the
   rim in to the lit crest, as a handle;

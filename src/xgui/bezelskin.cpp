@@ -218,6 +218,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.serif = (so.value("font").toString() == "serif");
 		s.stroke = held(num(so, "stroke", 0), 0, 20);
 		s.across = so.value("across").toBool();
+		s.clip = so.value("clip").toBool();
 		s.tube = so.value("tube").toBool();
 		s.glow = held(num(so, "glow", 0), 0, 50);
 		s.lit = held(num(so, "lit", 0), 0, 1);
@@ -598,6 +599,12 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			return s.span ? QRectF(outer.left() + s.insetL * u, org.y() + s.y * u, outer.width() - (s.insetL + s.insetR) * u, s.h * u)
 				: QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
 		};
+		if (s.clip) {
+			p.save();
+			QPainterPath cab;
+			cab.addRoundedRect(outer, geom.outerRad, geom.outerRad);
+			p.setClipPath(cab, Qt::IntersectClip);
+		}
 		for (int rep = 0; rep < s.count; rep++) {
 		const QPointF org = org0 + QPointF(s.dx * rep, s.dy * rep) * u;
 		QPainterPath path;
@@ -825,6 +832,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		if (s.glow > 0) lamps.append(qMakePair(&s, path));
 		if ((s.lit > 0) && dark) backlit.append(qMakePair(&s, path));
 		}
+		if (s.clip) p.restore();
 	}
 	// What lies over all the plastic, on what is drawn only: broad bands of light, the grain
 	p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
