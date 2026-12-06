@@ -115,7 +115,8 @@ centred. Its `type`:
 Any shape may have `repeat` - `[n, dx, dy]`: drawn n times, each (dx, dy) on from the one
 before; `clip: true` - painted on the cabinet only, cut at its outline: light or shade
 laid over it; and `"when": "recording"` - drawn only while a video records, as a tally
-lamp. A rect, ellipse, poly, text or path may have:
+lamp (not when the recording's source is Screen; any other `when` hides the shape). A rect,
+ellipse, poly, text or path may have:
 
 - `relief` - raised that much, lit from the top left with a shadow to the bottom right;
   below 0 it is pressed in;
