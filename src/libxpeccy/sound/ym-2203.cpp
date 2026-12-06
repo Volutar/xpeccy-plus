@@ -50,6 +50,27 @@ public:
 		ss.save_restore(m_total_clocks);
 		m_regs.save_restore(ss);
 	}
+
+	// Another engine's sound, this one's part above kept: the whole state over, then
+	// that part back (ymfm's channels and operators save only as the engine's part)
+	void take_sound(xengine& src) {
+		std::vector<uint8_t> own, all;
+		{
+			ymfm::ymfm_saved_state ss(own, true);
+			save_restore_machine(ss);
+		}
+		{
+			ymfm::ymfm_saved_state ss(all, true);
+			src.save_restore(ss);
+		}
+		{
+			ymfm::ymfm_saved_state ss(all, false);
+			save_restore(ss);
+		}
+		ymfm::ymfm_saved_state ss(own, false);
+		save_restore_machine(ss);
+		invalidate_caches();
+	}
 };
 
 class xfm : public ymfm::ymfm_interface {
@@ -214,6 +235,12 @@ public:
 	}
 
 	int out() const { return m_last; }
+
+	// another core's sound into this one (ym2203_take_sound)
+	void take_sound(xfm& src) {
+		m_fm.take_sound(src.m_fm);
+		m_last = src.m_last;
+	}
 
 	// The core's part the machine reads (ym2203_sum_part): the engine's (see
 	// save_restore_machine) and the clock, timers, busy, address latch here. Not the
@@ -491,6 +518,14 @@ void ym2203_state_unpack(aymChip* chip) {
 
 void ym2203_state_load(aymChip* chip, const void* ptr, int size) {
 	fm_of(chip)->load(ptr, size);
+}
+
+// The fm's sound from another chip's core: the envelopes, the operators, the last sample.
+// This chip's clock, timers, busy, prescale, registers and status stay its own: what the
+// cpu reads, and what the SSG half counts its ticks from
+void ym2203_take_sound(aymChip* dst, aymChip* src) {
+	if (!src->fm) return;
+	fm_of(dst)->take_sound(*(xfm*)src->fm);
 }
 
 // The part of the fm core the machine reads, as bytes (a netplay checksum's): the same

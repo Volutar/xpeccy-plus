@@ -63,6 +63,7 @@ int ym2203_state_size(aymChip*, void**);	// its state as bytes: how many, where
 void ym2203_state_pack(aymChip*);	// the core into those bytes
 void ym2203_state_unpack(aymChip*);	// and back out of them
 void ym2203_state_load(aymChip*, const void*, int);	// a core made from bytes another chip packed
+void ym2203_take_sound(aymChip*, aymChip*);	// another chip's fm sound, the rest kept
 int ym2203_sum_part(aymChip*, const void**);	// what the machine reads of the fm core, as bytes
 // Set by the sound code: 1 when a copy of this chip makes its sound elsewhere, so the
 // core here need only keep the status byte (timers, busy) and the SSG half going

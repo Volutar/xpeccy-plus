@@ -400,10 +400,11 @@ void snd_q_call(void (*fn)(long long), long long arg) {
 //
 // The fm is made here only. The machine's core runs its timers and nothing else
 // (ym2203_lite: the status byte is all the cpu sees of it) and is marked stale; the
-// copy's is the chip's state. It is taken back (snd_fm_back) where something keeps
+// copy's sound is the chip's. It is taken back (snd_fm_back) where something keeps
 // the machine's: a save (xstate_fm_back), a seed of the same machine (options, a
-// mute). Rewind keeps the copy's beside each snapshot instead (snd_fm_capture), as a
-// wait at every one would put the two threads back in step.
+// mute, a netplay rollback). Only the sound: the clock, timers and registers stay the
+// machine's. Rewind keeps the copy's beside each snapshot instead (snd_fm_capture), as
+// a wait at every one would put the two threads back in step.
 
 // the copy to start from
 typedef struct {
@@ -519,10 +520,12 @@ static void snd_fm_load(aymChip* chip, const aymChip* was, const std::vector<uns
 	snd_chip_add_time(chip, extra);
 }
 
-// The copy's fm core (src, packed in fm) into the machine's chip, nothing else of the
+// The copy's fm sound (src, packed in fm) into the machine's chip, nothing else of the
 // copy's: what the gui sets on the machine's chip may not have reached the copy yet.
 // Carried on in a chip of its own by the time the copy was not handed (TSound.advNs),
-// the machine's counted up to the same point: different pieces, the same sum
+// the machine's counted up to the same point. The machine keeps its own clock, timers,
+// busy and registers - what the cpu reads and the SSG ticks from: the copy follows them
+// but is not them (after a netplay rollback it has heard frames run twice)
 static void snd_fm_adopt(Computer* comp, aymChip* dst, const aymChip* src, const std::vector<unsigned char>& fm) {
 	aymChip tmp = *src;
 	tmp.fm = NULL;
@@ -532,10 +535,8 @@ static void snd_fm_adopt(Computer* comp, aymChip* dst, const aymChip* src, const
 	snd_fm_load(&tmp, src, fm, comp->ts->advNs);
 	ay_flush(&tmp);
 	ay_flush(dst);
-	std::vector<unsigned char> now;
-	snd_fm_pack(&tmp, now);
+	ym2203_take_sound(dst, &tmp);
 	ym2203_free(&tmp);
-	ym2203_state_load(dst, now.data(), (int)now.size());
 	dst->fm_stale = 0;
 }
 
