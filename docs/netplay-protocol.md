@@ -57,10 +57,10 @@ that need a token send it as `Authorization: Bearer <token>`.
   `full`, `no relay`, `password`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
 - **Strings** lose control characters and are cut: `name` 40, `host` and guest `name` 24,
   `machine` 32, `app` 40.
-- **`app`** from Xpeccy+ is `Xpeccy+ <version> n<protocol>.<core>`, the core's first 6 hex
-  digits (see `HELLO`): a guest's list greys out a session it cannot join and says why, and
-  marks one of another core, before Join. One without the last word is a build before the
-  protocol number.
+- **`app`** from Xpeccy+ is `n<protocol>.<core> Xpeccy+ <version>`, the tag of `HELLO` with
+  the core's first 6 hex digits, first as the lobby cuts the rest: a guest's list greys out a
+  session it cannot join and says why, and marks one of another core, before Join. One with no
+  tag is a build before it.
 
 ## `ice`
 
@@ -181,36 +181,47 @@ so as an error (none is known to).
   frame end, and another sends the machine to everyone again (a STATE). What the machine never
   reads is left out of the sum (the Z80's F, a copy of its flags; the Debugger's Step Out), so
   a Debugger on one side moves no sum.
-- `HELLO` (2), guest: `[compat][version][commit][machine id][machine][flags]`; compat is
-  `xpnp/<protocol>/<core>`: the protocol a number raised by hand with any change to these
-  messages (`NP_PROTO`, now 1), the core 12 hex digits of a hash of the sources that decide what
-  the machine does (`src/libxpeccy`, `npsync`, `machines.cpp`, the tape traps, fast loading,
-  the Next's card, the ESP; line ends left out), made at build time. Flags: 1 it joins to observe, 2 to navigate (neither takes a slot), none to play.
-  Another protocol is refused; another core plays, both sides told (`BUILD`): a drift it makes
-  is put right as any other, by a STATE. A build before the protocol number sent its commit
-  first and let in only its own; it is refused with the host's version in words.
-- `REFUSE` (3), host: `[why][words][the host's machine id][its machine][its ROMs' names]`; why
-  is 1 a build before the protocol number, 2 another machine (a guest that has that machine
-  alike switches to it and says hello again; one that has not borrows the host's for the
-  session), 4 no slot free, 5 a broken hello, 6 another protocol (3, other ROMs, is no longer
-  sent). The words name what differs: both versions, or the machine's lines and ROMs.
+- `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
+  `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
+  (`NP_PROTO`, now 1), the core 12 hex digits of a hash, made at build time with line ends left
+  out, of the sources that decide what the machine does: `src/libxpeccy`, `src/ethread.cpp`
+  (the frame loop, the tape traps' catch), and in `src/xcore` `npsync`, `machines.cpp`,
+  `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and `serial` (the ESP and its
+  line) - the files the tree has, untracked ones too, as the build compiles them
+  (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither takes a
+  slot), none to play. Another protocol is refused; another core plays, both sides told (the
+  host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any
+  other, by a STATE. A build before the tag sent its commit first and let in only its own; it is
+  refused with the host's version in words. The host keeps a version and a commit to 40 bytes;
+  a machine over 64 KB is a broken hello.
+- `REFUSE` (3), host: `[why][words]`, and with why 2 `[the host's machine][its ROMs' names]`;
+  why is 1 a build before the tag, 2 another machine (a guest that has that machine alike
+  switches to it and says hello again; one that has not borrows the host's for the session -
+  once a join: refused again, the host has the last word), 4 no slot free, 5 a broken hello, 6
+  another protocol (3 is unused). The words name what differs: both versions, or the
+  machine's lines and ROMs.
 - The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then each key's last
   value, by key, of the lines its definition is made of as the build put them together
   (inherited, shipped, the user's file) and what the running machine changed on them, then
   `rom.<slot>=<hash>:<bytes>` for each ROM file read, by its bytes, not its name (slots `rom<bank>`,
-  `rom<bank>.<KB>` for one that starts inside a bank, `gs`, `font`), then `rom.custom=` for a ROM
-  a snapshot put in. The user's sound and view picks are no part of it. Equal text is the same
-  machine, whatever each build ships; a custom ROM of the host's is left out of the comparison,
-  as its STATE brings it, while one of the guest's alone is a machine apart. A guest borrows the host's: the
-  lines over the code's defaults, each ROM found by its bytes among the files its own ROM folder
-  lists (the one named as the host's first, any subfolder, any name). It never opens a name a
-  peer sent; the ROMs' names (`<slot>=<offset>:<file name>`, no folders) only say where to look
-  first and what is missing.
+  `rom<bank>.<KB>` for one that starts inside a bank, `gs`, `font`), `rom.image=<hash>:<bytes>`
+  of the whole ROM space they made, and `rom.custom=` for a ROM a snapshot put in. A key whose
+  meaning reads another's (the old `joy.buttons`, a `beeper` the build has no name for) is
+  put as the value it comes to, so the lines make one machine in any order. The user's sound
+  and view picks are no part of it. Equal text is the same machine, whatever each build ships;
+  a custom ROM of the host's is left out of the comparison, as its STATE brings it, while one
+  of the guest's alone is a machine apart. A guest borrows the host's: the lines over the
+  code's defaults, each ROM found by its bytes among the files its own ROM folder lists (the
+  one named as the host's first, any subfolder, any name), the whole compared after. The id
+  must be a plain file name (no folder, no device): it names the machine's NVRAM file; the
+  name opens nothing but a keymap of that plain name. The ROMs' names (`<slot>=<offset>:<file
+  name>`, the offset in bytes, no folders) are never opened: they say where to look first and
+  what is missing.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine id][its machine][its ROMs' names][SZX]` (flash and edge as they
+  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX]` (flash and edge as they
   work: 0 with fast loading off) - the records of that frame
   end beside it, and the SZX with its tape and disks in it. Every record before the frame is
   known from it on: nothing earlier is run again. The host's own change to the machine (a
@@ -232,7 +243,7 @@ so as an error (none is known to).
   or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the
   pause may go on.
 - `ROSTER` (9), host: `[rows][this guest's row][Guests' Pause]{[id][slot, 255 none][role]
-  [colour][name][version][commit][core]}` - who is in the session, the host's row first: id 0
+  [colour][name][tag][version][commit]}` - who is in the session, the host's row first: id 0
   the host, a guest's its link id on the host; role 0 a player, 1 a navigator, 2 an observer;
   colour a pick of 8 for its pointer and marks; its Xpeccy+ as its `HELLO` said (empty: not
   known). Sent to every guest when anything in it changes.
@@ -245,5 +256,3 @@ so as an error (none is known to).
 - `PAUSED` (11), host: `[answer][seconds]` - to a guest's `PAUSE`: 1 the request is shown, 2
   asked again too soon (the seconds to wait), 3 turned down, 4 given (this guest may go on), 5
   the pause is the host's.
-- `BUILD` (12), host: `[compat][version][commit]` - to a guest let in, before its STATE: a
-  guest on another core says so, and so does the host.
