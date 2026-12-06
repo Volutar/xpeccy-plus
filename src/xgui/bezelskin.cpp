@@ -76,8 +76,9 @@ bool plainName(const QString& file) {
 	return !file.isEmpty() && !file.contains('/') && !file.contains('\\');
 }
 
-// what a skin keeps by xBezelSheet's order: its name (in a skin's settings and values.conf),
-// conf's field, the range and the default (tenths; Reflection in %, the backdrop a tick)
+// what a skin keeps by xBezelSheet's order: its name in values.conf (and in a skin's settings,
+// but the backdrop's there: "backdrop"), conf's field, the range and the default (tenths;
+// Reflection in %, the backdrop BEZEL_BACK_*)
 struct ValueRow {
 	const char* key;
 	int* conf;
@@ -92,7 +93,7 @@ const ValueRow valueRows[BEZEL_VALUES] = {
 	{"slope", &conf.vid.bezelSlope, 0, BEZEL_CORNER_MAX, BEZEL_SLOPE_DEF},
 	{"corner", &conf.vid.bezelCorner, 0, BEZEL_CORNER_MAX, BEZEL_CORNER_DEF},
 	{"reflect", &conf.vid.bezelReflect, 0, 100, BEZEL_REFLECT_DEF},
-	{"backdrop", &conf.vid.bezelBackdrop, 0, 1, 0},
+	{"behind", &conf.vid.bezelBackdrop, 0, BEZEL_BACK_COUNT - 1, BEZEL_BACK_NONE},
 };
 const int kReflect = 5;
 
@@ -171,16 +172,24 @@ bool skinObject(const QString& nam, QJsonObject* o, QString* err) {
 	return true;
 }
 
-// its title, place in the lists and what suits it
+// settings.backdrop: a name of bezel_back_id, or the tick of before (true: carbon); -1: not said
+int backOf(const QJsonValue& v) {
+	if (v.isBool()) return v.toBool() ? BEZEL_BACK_CARBON : BEZEL_BACK_NONE;
+	return v.isString() ? bezel_back_id(v.toString().toUtf8().constData()) : -1;
+}
+
+// its title, place in the lists, what suits it and its own backdrop picture
 void readInfo(xBezelSkin& sk, const QJsonObject& o) {
 	sk.title = o.value("title").toString(sk.name);
 	// (a file of the config's that says none, standing in for a built-in one, keeps that one's)
 	sk.order = o.contains("order") ? num(o, "order", 1000) : builtinOrder(sk.name);
+	sk.backdropImage = o.value("backdrop").toObject().value("image").toString();
+	if (!plainName(sk.backdropImage)) sk.backdropImage.clear();
 	// the sliders in units, Reflection in %; held to their ranges in bezel_own
 	const QJsonObject st = o.value("settings").toObject();
 	for (int i = 0; i < BEZEL_VALUES; i++) {
 		const QJsonValue v = st.value(QLatin1String(valueRows[i].key));
-		if (i == BEZEL_BACKDROP) sk.suits.v[i] = v.isBool() ? (v.toBool() ? 1 : 0) : -1;
+		if (i == BEZEL_BACKDROP) sk.suits.v[i] = backOf(st.value("backdrop"));
 		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i == kReflect) ? 1 : 10), 0, 1e6)));
 	}
 }
@@ -255,8 +264,6 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	const QJsonObject bd = o.value("backdrop").toObject();
 	colors(bd.value("color"), &backdropColor, &none);
 	backdropTheme = (bd.value("color").toString() == "theme");
-	backdropImage = bd.value("image").toString();
-	if (!plainName(backdropImage)) backdropImage.clear();
 	const QJsonArray arr = o.value("shapes").toArray();
 	int drawn = 0;
 	for (const QJsonValue& v : arr) {
@@ -1105,6 +1112,12 @@ void storeKeep(const QString& name, const QString& key, const QString& val, bool
 	storeDirty = true;
 }
 
+// The Backdrop tick of before, on: the skin's or the user's picture if there is one, as it
+// showed then, else carbon
+int tickOn(const QString& name) {
+	return info(name).backdropFile().isEmpty() ? BEZEL_BACK_CARBON : BEZEL_BACK_PICTURE;
+}
+
 // the value a skin has: the user's, else its own
 int valueOf(const QString& name, int i) {
 	bezel_store_read();
@@ -1134,9 +1147,18 @@ void bezel_store_read() {
 			if ((eq > 0) && !sect.isEmpty()) store[sect][line.left(eq).trimmed()] = line.mid(eq + 1).trimmed();
 		}
 	}
+	// (a file of the Backdrop tick: "backdrop = 0|1" made "behind", once)
+	for (auto it = store.begin(); it != store.end(); ++it) {
+		if (!it->contains("backdrop")) continue;
+		const bool on = it->take("backdrop").toInt() != 0;
+		if (!it->contains(valueRows[BEZEL_BACKDROP].key))
+			(*it)[valueRows[BEZEL_BACKDROP].key] = QString::number(on ? tickOn(it.key()) : BEZEL_BACK_NONE);
+		storeDirty = true;
+	}
 	const QString cur = QString::fromStdString(conf.vid.bezel);
 	if (!cur.isEmpty()) {
 		// (a configuration of before the backdrop: the skin's own)
+		if (conf.vid.bezelBackdrop == BEZEL_BACK_TICK) conf.vid.bezelBackdrop = tickOn(cur);
 		for (int i = 0; i < BEZEL_VALUES; i++) {
 			int* c = valueRows[i].conf;
 			if (*c < 0) *c = valueOf(cur, i);
@@ -1257,6 +1279,29 @@ QImage bezel_carbon(const QColor& color, int cell) {
 			const double l = 1.0 - contrast * 0.95 * (1.0 - std::min(sum / (ss * ss), 1.0));
 			row[x] = qRgb(enc(lr * l), enc(lg * l), enc(lb * l));
 		}
+	}
+	return img;
+}
+
+// (built in only: the lattice is the one this code knows; the two scaled apart, as a
+// smooth scaling of RGBA would multiply the colors by their alpha)
+QImage bezel_hex_tile(int height) {
+	static QImage rgb;
+	static QImage glow;
+	if (rgb.isNull()) {
+		rgb = QImage(xres_root(BEZEL_KIND) + "/hexagons.jpg").convertToFormat(QImage::Format_RGB32);
+		glow = QImage(xres_root(BEZEL_KIND) + "/hexagons-glow.png").convertToFormat(QImage::Format_Grayscale8);
+		if (glow.size() != rgb.size()) rgb = QImage();
+	}
+	if (rgb.isNull()) return QImage();
+	const double k = height / 2160.0;
+	const QSize sz(std::max(8, int(std::lround(rgb.width() * k))), std::max(8, int(std::lround(rgb.height() * k))));
+	QImage img = rgb.scaled(sz, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_RGBA8888);
+	const QImage g = glow.scaled(sz, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_Grayscale8);
+	for (int y = 0; y < img.height(); y++) {
+		uchar* row = img.scanLine(y);
+		const uchar* a = g.constScanLine(y);
+		for (int x = 0; x < img.width(); x++) row[x * 4 + 3] = a[x];
 	}
 	return img;
 }

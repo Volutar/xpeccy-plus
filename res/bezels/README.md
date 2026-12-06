@@ -54,11 +54,13 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
   the glass, its corners near square however wide it is. Left out: round the glass's.
 - `settings` - the sliders' values that suit it, in units (Reflection in %): `depth`,
   `ring` (Black rim), `glass`, `slope` (Slope corners), `corner` (Cabinet corners),
-  `reflect`; `backdrop` - true or false, the Backdrop tick. Left out: the defaults (no
-  backdrop).
-- `backdrop` - what is behind the cabinet with Backdrop on: carbon fiber in its `color`
-  ("theme": the window's, darker), or the picture `image` (a file of the config's bezels/);
-  without one, bezels/backdrop.png or backdrop.jpg of the config if it is there.
+  `reflect`; `backdrop` - the Backdrop list: "none", "carbon", "hexagons", "hexagons-lit"
+  (with the running light) or "picture"; true is "carbon", false "none". Left out: the
+  defaults (no backdrop).
+- `backdrop` - what Backdrop draws behind the cabinet: Carbon fiber in its `color`
+  ("theme": the window's, darker); Your picture - its `image` (a file of the config's
+  bezels/), without one bezels/backdrop.png or backdrop.jpg of the config, without that the
+  carbon.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
   times that color (the top one faces down and is the darkest); `right` - the right side's,
   where it is not as the left (`side`). Its width and the radii of

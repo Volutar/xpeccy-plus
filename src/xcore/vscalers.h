@@ -60,6 +60,18 @@ bool sfill_sharp();
 #define BEZEL_GLASS_DEF		12
 #define BEZEL_SLOPE_DEF		12	// as the glass: the slope runs with it
 #define BEZEL_CORNER_DEF		12
+// what is behind it (conf.vid.bezelBackdrop), in the Bezel sheet's order
+enum {
+	BEZEL_BACK_NONE = 0,	// the side fill
+	BEZEL_BACK_CARBON,
+	BEZEL_BACK_HEX,
+	BEZEL_BACK_HEX_LIT,	// ...with a light running along the walls' channels
+	BEZEL_BACK_PICTURE,	// the user's (or the skin's) picture
+	BEZEL_BACK_COUNT,
+	BEZEL_BACK_TICK = 100	// a config of the Backdrop tick, on: made one of these when the skins are read
+};
+const char* bezel_back_name(int);
+int bezel_back_id(const char*);		// -1: no such
 // what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
 void vid_set_bezel_margins(double left, double right, double top, double bottom);
 // ...and its glass's shape, width by height (0: the picture's, whatever it is): a narrower

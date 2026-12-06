@@ -1,12 +1,13 @@
 #pragma once
 
-// The cabinet's settings (conf.vid.bezel*): sliders and a tick, each move written to conf
+// The cabinet's settings (conf.vid.bezel*): sliders, ticks and a list, each move written to conf
 // at once and told, so the window shows it. Stands in the pop-up of Options' Bezel row
 // and in the window the Display menu's Bezel > Settings opens.
 
 #include <QWidget>
 
 class QCheckBox;
+class QComboBox;
 class xSlider;
 
 class xBezelSheet : public QWidget {
@@ -22,6 +23,6 @@ class xBezelSheet : public QWidget {
 		xSlider* sld[Count];
 		QCheckBox* inside;
 		QCheckBox* dark;
-		QCheckBox* backdrop;
+		QComboBox* backdrop;
 		void byInside();
 };

@@ -973,10 +973,14 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xBezelGeom bezelGeom;		// where it stands this paint
 		GLuint faceTex = 0;		// its face, the window's size
 		QString faceKey;		// what the face was drawn for
-		GLuint backTex = 0;		// the backdrop behind it: a tile of carbon or the user's picture
+		GLuint backTex = 0;		// the backdrop behind it: a tile of carbon or hexagons, or the user's picture
 		QString backKey;		// what it was made for
 		QRectF backAt;			// where it lies, device pixels from the bottom left (a tile: its size)
 		bool backSheen = false;		// ...carbon: a clear coat's sheen over it
+		bool backHex = false;		// ...hexagons: the room's light over them
+		bool backRun = false;		// ...and a light running along their channels, by backClock
+		double backClock = 0;		// its seconds: on in each paint, by the time since the last one
+		QElapsedTimer backTick;		// (at most 0.1 s: paused or hidden, no paint, so it stands)
 		QString backWant;		// the window and the skin it was looked for for...
 		QElapsedTimer backLook;		// ...and when: the user's file looked for again a second on
 		QString backFile;		// the user's picture read last, its time, and it whole

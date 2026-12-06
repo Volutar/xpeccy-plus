@@ -1254,7 +1254,7 @@ struct xConfig {
 		int bezelSlope;		// ...of its slope's outer corners: at the glass's value they run with it (bezel_geom)
 		int bezelCorner;	// the radius of its outer corners, tenths of a hundredth of the picture's height
 		int bezelReflect;	// how much of the picture's light the slope gives back, %
-		int bezelBackdrop;	// a backdrop behind it (1) or the side fill (0); -1: the skin's own, not read yet
+		int bezelBackdrop;	// what is behind it: BEZEL_BACK_*; -1: the skin's own, not read yet
 		unsigned bezelInside:1;	// the cabinet as wide as the window, the side fill inside its glass
 		unsigned bezelDark:1;	// ...in a dark room: its plastic in a dim warm light, its lamps the brighter
 		int bezelZoomX;		// how close, horizontally: 0 the whole cabinet's width in the window, 100 the picture's, %

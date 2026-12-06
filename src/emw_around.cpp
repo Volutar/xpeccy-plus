@@ -68,7 +68,51 @@ const char* aroundDrawBody() {
 		"uniform vec4 u_backAt;\n"
 		"uniform float u_backLit;\n"
 		"uniform float u_backSheen;\n"
+		"uniform vec2 u_backHex;\n"
+		"uniform int u_backRun;\n"
+		"uniform float u_backTime;\n"
 		"out vec4 fragColor;\n"
+		// a hash of three integers, 0..1
+		"float hash3(int a, int b, int c) {\n"
+		"    uint n = uint(a) * 1664525u ^ uint(b) * 2246822519u ^ uint(c) * 3266489917u;\n"
+		"    n ^= n >> 15; n *= 2654435761u; n ^= n >> 13; n *= 2246822519u; n ^= n >> 16;\n"
+		"    return float(n & 0xffffffu) / 16777215.0;\n"
+		"}\n"
+		// The light running along the hexagons' channels at p (cells' radii, rows down), t
+		// seconds on: charges with a tail, sparse, each along a zigzag line of walls - the
+		// lines go three ways, each wall lies on two of them; a line has its own way, speed
+		// and spacing. From the point alone: its cell, the wall it is nearest, the lines.
+		"float hexRun(vec2 p, float t) {\n"
+		"    float q = (0.57735 * p.x - p.y / 3.0);\n"
+		"    float r = 0.66667 * p.y;\n"
+		"    vec3 c = vec3(q, -q - r, r);\n"
+		"    vec3 rc = floor(c + 0.5);\n"
+		"    vec3 dc = abs(rc - c);\n"
+		"    if ((dc.x > dc.y) && (dc.x > dc.z)) rc.x = -rc.y - rc.z;\n"
+		"    else if (dc.y <= dc.z) rc.z = -rc.x - rc.y;\n"
+		"    vec2 mid = vec2(1.73205 * (rc.x + 0.5 * rc.z), 1.5 * rc.z);\n"
+		"    vec2 d = p - mid;\n"
+		// (the wall by its normal, k * 60 degrees; its middle)
+		"    float k = mod(floor(atan(d.y, d.x) / 1.04720 + 0.5), 6.0);\n"
+		"    float a = k * 1.04720;\n"
+		"    vec2 wm = mid + 0.86603 * vec2(cos(a), sin(a));\n"
+		"    int way = int(k) - 3 * (int(k) / 3);\n"
+		"    float li = 0.0;\n"
+		"    for (int f = 0; f < 3; f++) {\n"
+		"        if (f == way) continue;\n"
+		"        float fa = float(f) * 1.04720;\n"
+		"        vec2 dir = vec2(cos(fa), sin(fa));\n"
+		"        int line = int(floor((dot(wm, vec2(-dir.y, dir.x)) / 0.75 - 1.0) * 0.5 + 0.5));\n"
+		"        float sg = (hash3(f, line, 3) < 0.5) ? 1.0 : -1.0;\n"
+		"        float v = 2.5 + 3.0 * hash3(f, line, 4);\n"
+		"        float gap = 9.0 + 14.0 * hash3(f, line, 5);\n"
+		"        float u = (dot(p, dir) * sg - v * t) / gap + hash3(f, line, 6);\n"
+		"        float n = floor(u);\n"
+		"        float behind = (1.0 - (u - n)) * gap;\n"
+		"        if ((hash3(f + 3, line, int(n) + 1) < 0.3) && (behind < gap - 0.06)) li += exp(-behind / 1.3);\n"
+		"    }\n"
+		"    return min(li, 1.5);\n"
+		"}\n"
 		// the distance to a rectangle of half size h with corners of radius r, about the origin
 		"float box(vec2 p, vec2 h, float r) {\n"
 		"    vec2 q = abs(p) - h + r;\n"
@@ -166,14 +210,23 @@ const char* aroundDrawBody() {
 		// The cabinet, from the back to the front, as light: its shadow on what is
 		// behind, the face, the slope with the picture in it, the black ring, the glass
 		"    vec3 col = lin(c);\n"
+		"    vec3 glow = vec3(0.0);\n"
 		// (a backdrop in the fill's place: it is behind the cabinet, rows from the top)
 		"    if (u_back != 0) {\n"
 		"        vec2 bq = (gl_FragCoord.xy - u_backAt.xy) / u_backAt.zw;\n"
-		"        col = lin(texture(u_backTex, vec2(bq.x, 1.0 - bq.y)).rgb) * u_backLit;\n"
+		"        vec4 bt = texture(u_backTex, vec2(bq.x, 1.0 - bq.y));\n"
+		"        col = lin(bt.rgb) * u_backLit;\n"
 		// (carbon under a clear coat: a broad band of light across it, from the top left)
 		"        vec2 sp = gl_FragCoord.xy / u_view;\n"
 		"        float st = sp.x * 0.8 + (1.0 - sp.y) * 0.6 - 0.55;\n"
 		"        col *= mix(1.0, 0.55 + 0.9 * exp(-st * st / 0.08), u_backSheen);\n"
+		// (the hexagons: the room brighter at the top left; where a channel is (alpha), the
+		// running light - its own, so no shadow and no dark room dims it)
+		"        if (u_backHex.x > 0.0) {\n"
+		"            col *= 0.75 + 0.5 * clamp(1.1 - (sp.x * 0.6 + (1.0 - sp.y) * 0.8), 0.0, 1.0);\n"
+		"            if ((u_backRun != 0) && (bt.a > 0.004))\n"
+		"                glow = vec3(1.0, 0.03, 0.015) * (0.5 * bt.a * hexRun(vec2(bq.x, 1.0 - bq.y) * u_backHex, u_backTime));\n"
+		"        }\n"
 		"    }\n"
 		"    vec2 hg = 0.5 * u_glass.zw;\n"
 		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
@@ -185,7 +238,7 @@ const char* aroundDrawBody() {
 		"    vec2 cut = (po.y > 0.0) ? u_cham.xy : u_cham.zw;\n"
 		"    if (cut.x > 0.0) sdc = max(sdc, dot(abs(po) - 0.5 * u_outer.zw + vec2(0.0, cut.y), normalize(cut.yx)));\n"
 		"    float sh = clamp(1.0 - sdc / u_outerEdge.y, 0.0, 1.0);\n"
-		"    col *= 1.0 - 0.65 * sh * sh;\n"
+		"    col = col * (1.0 - 0.65 * sh * sh) + glow;\n"
 		// The slope lies between two round-cornered edges, the opening's and its own outer
 		// one. Across it (along: 0 at the opening, 1 at the outer edge) the corner's
 		// centre moves from the one's to the other's (qn: this point from that centre):
@@ -474,27 +527,42 @@ void MainWin::putTex(GLuint& tex, const QImage& img, GLint wrap) {
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-// Behind the cabinet: carbon in the skin's color (cells 1/135 of the height) or the user's picture.
+// Behind the cabinet: carbon in the skin's color (cells 1/135 of the height), the hexagons
+// (scaled to the window's height) or the user's picture; carbon if those are not there.
 void MainWin::bezelBackdrop(const QSize& view) {
-	if ((conf.vid.bezelBackdrop <= 0) || conf.vid.bezelInside) {
+	const int back = conf.vid.bezelBackdrop;
+	if ((back <= BEZEL_BACK_NONE) || (back >= BEZEL_BACK_COUNT) || conf.vid.bezelInside) {
 		dropTex(backTex, backKey);
 		return;
 	}
+	const bool hex = (back == BEZEL_BACK_HEX) || (back == BEZEL_BACK_HEX_LIT);
+	backRun = (back == BEZEL_BACK_HEX_LIT);
 	const QColor color = bezelSkin.backdrop();
 	const int cell = std::max(3, int(std::lround(view.height() / 135.0)));
 	// (the user's file looked for again when the window or the skin changes, else a second on)
-	const QString want = QString("%1|%2|%3x%4").arg(bezelSkin.name, color.name()).arg(view.width()).arg(view.height());
+	const QString want = QString("%1|%2|%3x%4|%5").arg(bezelSkin.name, color.name()).arg(view.width()).arg(view.height()).arg(back);
 	if (backTex && (want == backWant) && !backLook.hasExpired(1000)) return;
 	backWant = want;
 	backLook.start();
-	const QString file = bezelSkin.backdropFile();
+	const QString file = (back == BEZEL_BACK_PICTURE) ? bezelSkin.backdropFile() : QString();
 	const QDateTime time = file.isEmpty() ? QDateTime() : QFileInfo(file).lastModified();
-	// a picture by the file and the window, the carbon by its cell
-	const QString key = file.isEmpty() ? QString("carbon|%1|%2").arg(color.name()).arg(cell)
+	// a picture by the file and the window, the hexagons by the height, the carbon by its cell
+	const QString key = hex ? QString("hex|%1").arg(view.height())
+		: file.isEmpty() ? QString("carbon|%1|%2").arg(color.name()).arg(cell)
 		: QString("%1|%2|%3x%4").arg(file, time.toString(Qt::ISODateWithMs)).arg(view.width()).arg(view.height());
 	if (backTex && (key == backKey)) return;
 	QImage img;
 	backSheen = false;
+	backHex = false;
+	if (hex) {
+		img = bezel_hex_tile(view.height());
+		if (img.isNull()) {
+			xlog(XLG_GL, XLL_WARN, "bezel: the hexagons backdrop is not there");
+		} else {
+			backAt = QRectF(0, 0, img.width(), img.height());
+			backHex = true;
+		}
+	}
 	if (!file.isEmpty()) {
 		if ((file != backFile) || (time != backTime)) {
 			backFile = file;
@@ -588,6 +656,11 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform4f(aroundDraw.loc("u_backAt"), GLfloat(backAt.x()), GLfloat(backAt.y()), GLfloat(backAt.width()), GLfloat(backAt.height()));
 	glUniform1f(aroundDraw.loc("u_backLit"), GLfloat(lit));
 	glUniform1f(aroundDraw.loc("u_backSheen"), backSheen ? 1.0f : 0.0f);
+	// the hexagons' lattice in a tile, in cells' radii (0: not hexagons); their light, its time
+	glUniform2f(aroundDraw.loc("u_backHex"), backHex ? GLfloat(BEZEL_HEX_CELLS * std::sqrt(3.0)) : 0.0f,
+		backHex ? GLfloat(3 * BEZEL_HEX_ROWS) : 0.0f);
+	glUniform1i(aroundDraw.loc("u_backRun"), (backHex && backRun) ? 1 : 0);
+	glUniform1f(aroundDraw.loc("u_backTime"), GLfloat(backClock));
 	// a bent screen: the look's CURVE, CURVEX, CURVEY, eased in from 2.5 to 3.5 pixels a dot
 	float bx = 0.0f;
 	float by = 0.0f;
@@ -729,6 +802,15 @@ void MainWin::aroundPaint(const QRect* clip) {
 			}
 			bezelFace(pic, view);
 			bezelBackdrop(view);
+		}
+		// the running light goes on by the time between paints while the machine runs, a hold
+		// not counted (wrapped, so a float still counts a frame's step: a jump every 68 minutes)
+		if (bezel && aroundOk && backTex && backHex && backRun && !conf.emu.pause && !conf.zx->flgDBG) {
+			const qint64 ms = backTick.isValid() ? backTick.restart() : 0;
+			if (!backTick.isValid()) backTick.start();
+			backClock = std::fmod(backClock + std::min<qint64>(ms, 100) / 1000.0, 4096.0);
+		} else {
+			backTick.invalidate();
 		}
 	}
 	if (!aroundOk) {

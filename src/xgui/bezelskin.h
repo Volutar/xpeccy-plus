@@ -165,6 +165,13 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 // carbon fiber in that color (its brightest), a tile of a twill weave, its cells that many
 // pixels across; rows from the top
 QImage bezel_carbon(const QColor& color, int cell);
+// The Hexagons tile (res/bezels/hexagons.jpg, the channels' light in hexagons-glow.png, both
+// by tools/make_hex_tile.py) for a window that tall: RGBA, the light in alpha, rows from the
+// top; null if not there. Its lattice fits it: that many cells across, double rows down
+// (pointy top, rows 1.5 radii apart).
+QImage bezel_hex_tile(int height);
+#define	BEZEL_HEX_CELLS	4
+#define	BEZEL_HEX_ROWS	2
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name
 QStringList bezel_names();
 QString bezel_title(const QString& name);

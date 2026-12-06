@@ -6,6 +6,7 @@
 #include "xcore/vscalers.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QGridLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -25,8 +26,9 @@ const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelZoomY", "Zoom vertical", "Zooms in on the picture's middle:\nits top and bottom go past the window", 0, 100, 5, 10, 0},
 };
 
-// (the skin's values are the sliders before Zoom, then the backdrop's tick)
+// (the skin's values are the sliders before Zoom, then the backdrop)
 static_assert(BEZEL_BACKDROP == xBezelSheet::ZoomX, "a skin's values end where Zoom starts");
+static_assert(BEZEL_BACK_COUNT == 5, "the Backdrop list has an item for each");
 
 } // anonymous namespace
 
@@ -63,11 +65,22 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		[this](int on) { conf.vid.bezelInside = on; byInside(); });
 	dark = tick(tr("Dark room"), "bezelDark", tr("The cabinet in a dim room:\nits lamps glow, the picture stays"), Count + 1,
 		[](int on) { conf.vid.bezelDark = on; });
-	backdrop = tick(tr("Backdrop"), "bezelBackdrop", tr("Behind the cabinet: carbon fiber,\nor bezels/backdrop.png of the config"), Count + 2,
-		[](int on) {
-			conf.vid.bezelBackdrop = on;
-			bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, on);
-		});
+	// what is behind it, by BEZEL_BACK_*
+	QLabel* lab = new QLabel(tr("Backdrop"));
+	lab->setToolTip(tr("Behind the cabinet; your picture:\nbezels/backdrop.png of the config"));
+	backdrop = new QComboBox;
+	backdrop->setObjectName("bezelBackdrop");
+	backdrop->setToolTip(lab->toolTip());
+	backdrop->addItems({tr("None"), tr("Carbon fiber"), tr("Hexagons"), tr("Hexagons with running light"), tr("Your picture")});
+	new xWheelGuard(backdrop);
+	lay->addWidget(lab, Count + 2, 0);
+	lay->addWidget(backdrop, Count + 2, 1);
+	label_for(lab, backdrop);
+	connect(backdrop, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int back) {
+		conf.vid.bezelBackdrop = back;
+		bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, back);
+		emit s_change();
+	});
 	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
 	QPushButton* def = slider_defaults(lay, Count + 3, "bezelDefaults", rows, sld, 0);
 	connect(def, &QPushButton::released, this, [this]() {
@@ -101,7 +114,7 @@ void xBezelSheet::load() {
 		const QSignalBlocker c(backdrop);
 		inside->setChecked(conf.vid.bezelInside);
 		dark->setChecked(conf.vid.bezelDark);
-		backdrop->setChecked(conf.vid.bezelBackdrop > 0);
+		backdrop->setCurrentIndex(qBound(0, conf.vid.bezelBackdrop, BEZEL_BACK_COUNT - 1));
 	}
 	byInside();
 }
