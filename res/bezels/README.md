@@ -55,8 +55,8 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 - `settings` - the sliders' values that suit it, in units (Reflection in %): `depth`,
   `ring` (Black rim), `glass`, `slope` (Slope corners), `corner` (Cabinet corners),
   `reflect`; `backdrop` - the Backdrop list: "none", "carbon", "hexagons", "hexagons-lit"
-  (with the running light) or "picture"; true is "carbon", false "none". Left out: the
-  defaults (no backdrop).
+  (with the running light) or "picture"; false is "none", true "picture" if there is one,
+  else "carbon". Left out: the defaults (no backdrop).
 - `backdrop` - what Backdrop draws behind the cabinet: Carbon fiber in its `color`
   ("theme": the window's, darker); Your picture - its `image` (a file of the config's
   bezels/), without one bezels/backdrop.png or backdrop.jpg of the config, without that the

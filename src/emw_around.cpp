@@ -72,9 +72,9 @@ const char* aroundDrawBody() {
 		"uniform int u_backRun;\n"
 		"uniform float u_backTime;\n"
 		"out vec4 fragColor;\n"
-		// a hash of three integers, 0..1
-		"float hash3(int a, int b, int c) {\n"
-		"    uint n = uint(a) * 1664525u ^ uint(b) * 2246822519u ^ uint(c) * 3266489917u;\n"
+		// a hash of three integers, 0..1 (32 bits: GLES has ints mediump unless told)
+		"float hash3(highp int a, highp int b, highp int c) {\n"
+		"    highp uint n = uint(a) * 1664525u ^ uint(b) * 2246822519u ^ uint(c) * 3266489917u;\n"
 		"    n ^= n >> 15; n *= 2654435761u; n ^= n >> 13; n *= 2246822519u; n ^= n >> 16;\n"
 		"    return float(n & 0xffffffu) / 16777215.0;\n"
 		"}\n"
@@ -102,7 +102,7 @@ const char* aroundDrawBody() {
 		"        if (f == way) continue;\n"
 		"        float fa = float(f) * 1.04720;\n"
 		"        vec2 dir = vec2(cos(fa), sin(fa));\n"
-		"        int line = int(floor((dot(wm, vec2(-dir.y, dir.x)) / 0.75 - 1.0) * 0.5 + 0.5));\n"
+		"        highp int line = int(floor((dot(wm, vec2(-dir.y, dir.x)) / 0.75 - 1.0) * 0.5 + 0.5));\n"
 		"        float sg = (hash3(f, line, 3) < 0.5) ? 1.0 : -1.0;\n"
 		"        float v = 2.5 + 3.0 * hash3(f, line, 4);\n"
 		"        float gap = 9.0 + 14.0 * hash3(f, line, 5);\n"

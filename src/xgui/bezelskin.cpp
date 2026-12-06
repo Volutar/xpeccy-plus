@@ -172,9 +172,10 @@ bool skinObject(const QString& nam, QJsonObject* o, QString* err) {
 	return true;
 }
 
-// settings.backdrop: a name of bezel_back_id, or the tick of before (true: carbon); -1: not said
-int backOf(const QJsonValue& v) {
-	if (v.isBool()) return v.toBool() ? BEZEL_BACK_CARBON : BEZEL_BACK_NONE;
+// settings.backdrop of a skin: a name of bezel_back_id, or the tick of before (true: its
+// picture if there is one, as it showed then, else carbon); -1: not said
+int backOf(const xBezelSkin& sk, const QJsonValue& v) {
+	if (v.isBool()) return !v.toBool() ? BEZEL_BACK_NONE : sk.backdropFile().isEmpty() ? BEZEL_BACK_CARBON : BEZEL_BACK_PICTURE;
 	return v.isString() ? bezel_back_id(v.toString().toUtf8().constData()) : -1;
 }
 
@@ -189,7 +190,7 @@ void readInfo(xBezelSkin& sk, const QJsonObject& o) {
 	const QJsonObject st = o.value("settings").toObject();
 	for (int i = 0; i < BEZEL_VALUES; i++) {
 		const QJsonValue v = st.value(QLatin1String(valueRows[i].key));
-		if (i == BEZEL_BACKDROP) sk.suits.v[i] = backOf(st.value("backdrop"));
+		if (i == BEZEL_BACKDROP) sk.suits.v[i] = backOf(sk, st.value("backdrop"));
 		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i == kReflect) ? 1 : 10), 0, 1e6)));
 	}
 }
@@ -1164,6 +1165,9 @@ void bezel_store_read() {
 			if (*c < 0) *c = valueOf(cur, i);
 			else bezel_keep(cur, i, *c);
 		}
+	} else if (conf.vid.bezelBackdrop == BEZEL_BACK_TICK) {
+		// (no cabinet: the one picked brings its own)
+		conf.vid.bezelBackdrop = -1;
 	}
 }
 
