@@ -60,7 +60,12 @@ QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app
 	QFont fnt = head->font();
 	fnt.setPointSizeF(fnt.pointSizeF() * 1.4);
 	head->setFont(fnt);
-	QLabel* prog = new QLabel(app);
+	// the guest's version in words, or why its build plays otherwise
+	QString why;
+	bool other;
+	if (net_app_compatible(app.toStdString(), &why, &other) && why.isEmpty())
+		why = XPRODUCT " " + QString::fromStdString(xb_version_words(app.section(' ', 1, 1).toStdString()));
+	QLabel* prog = new QLabel(why);
 	prog->setTextFormat(Qt::PlainText);		// one line, however long
 	QVBoxLayout* words = new QVBoxLayout;
 	words->setSpacing(side / 4);
