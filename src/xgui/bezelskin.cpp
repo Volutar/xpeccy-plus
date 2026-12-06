@@ -1087,9 +1087,18 @@ void bezel_store_reload() {
 // ---------------------------------------------------------------- the backdrop
 
 // A 2/2 twill: each tow floats over two cells and dives under two, the next row one cell
-// on, so the floats run in diagonals. A tow is a flat bundle: lit across its middle, dark
-// at its sides and where it dives; the ones across the light (weft) brighter than the
-// ones along it (warp). Worked out in light and sampled four by four in a pixel.
+// on, so the floats run in diagonals. A tow is a flat bundle of fibers, each a shade of its
+// own: lit across its middle, softer at its sides and where it dives, a thin gap round it;
+// the clear coat catches a float's near end. The ones across the light (weft) shine, the
+// ones along it (warp) are dark. Worked out in light and sampled four by four in a pixel.
+namespace {
+double hash01(unsigned n) {
+	n = n * 374761393u + 668265263u;
+	n = (n ^ (n >> 13)) * 1274126177u;
+	return (n & 0xffff) / 65535.0;
+}
+} // anonymous namespace
+
 QImage bezel_carbon(const QColor& color, int cell) {
 	cell = std::max(cell, 2);
 	const int size = cell * 4;
@@ -1100,6 +1109,7 @@ QImage bezel_carbon(const QColor& color, int cell) {
 	// (a light carbon in less contrast: else it reads as cloth)
 	const double lum = 0.2126 * color.redF() + 0.7152 * color.greenF() + 0.0722 * color.blueF();
 	const double contrast = 1.0 - 0.6 * lum;
+	auto smooth = [](double t) { t = std::min(std::max(t, 0.0), 1.0); return t * t * (3 - 2 * t); };
 	const int ss = 4;
 	for (int y = 0; y < size; y++) {
 		QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
@@ -1117,13 +1127,16 @@ QImage bezel_carbon(const QColor& color, int cell) {
 				// along the float 0..1, across the tow 0..1
 				const double along = weft ? (k + u) / 2 : (k - 2 + v) / 2;
 				const double across = weft ? v : u;
-				const double a = 1.0 - (2 * across - 1) * (2 * across - 1);
-				const double body = 0.25 + 0.75 * std::sqrt(a);
-				const double dive = std::min(1.0, std::min(along, 1.0 - along) / 0.16);
-				const double ends = 0.45 + 0.55 * dive * dive * (3 - 2 * dive);
-				// a sheen on the upper side of the weft
-				const double sheen = weft ? 0.35 * std::exp(-std::pow((across - 0.35) / 0.18, 2)) : 0.0;
-				sum += (body * ends) * (weft ? 0.78 : 0.42) + sheen * ends;
+				const double e = std::min(across, 1.0 - across);
+				const double side = smooth(e / 0.30);
+				const double gap = 0.75 + 0.25 * std::min(e / 0.04, 1.0);
+				const double dive = smooth(std::min(along, 1.0 - along) / 0.12);
+				const double grad = 1.0 - 0.5 * along;
+				const unsigned fiber = unsigned(int(across * 9)) + (weft ? unsigned(j) * 131u : unsigned(i) * 977u + 50000u);
+				const double fibs = 0.93 + 0.07 * hash01(fiber);
+				double l = (weft ? 1.0 : 0.30) * grad * (0.6 + 0.4 * side) * (0.55 + 0.45 * dive) * fibs * gap;
+				l += weft ? 0.25 * std::exp(-std::pow((across - 0.35) / 0.15, 2)) * dive * grad : 0.05 * side * dive;
+				sum += l;
 			}
 			const double l = 1.0 - contrast * 0.95 * (1.0 - std::min(sum / (ss * ss), 1.0));
 			auto enc = [](double c) { return int(std::lround(255 * std::pow(std::min(c, 1.0), 1 / 2.2))); };

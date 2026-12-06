@@ -62,6 +62,7 @@ const char* aroundDrawBody() {
 		"uniform int u_back;\n"
 		"uniform vec4 u_backAt;\n"
 		"uniform float u_backLit;\n"
+		"uniform float u_backSheen;\n"
 		"out vec4 fragColor;\n"
 		// the distance to a rectangle of half size h with corners of radius r, about the origin
 		"float box(vec2 p, vec2 h, float r) {\n"
@@ -164,6 +165,10 @@ const char* aroundDrawBody() {
 		"    if (u_back != 0) {\n"
 		"        vec2 bq = (gl_FragCoord.xy - u_backAt.xy) / u_backAt.zw;\n"
 		"        col = lin(texture(u_backTex, vec2(bq.x, 1.0 - bq.y)).rgb) * u_backLit;\n"
+		// (carbon under a clear coat: a broad band of light across it, from the top left)
+		"        vec2 sp = gl_FragCoord.xy / u_view;\n"
+		"        float st = sp.x * 0.8 + (1.0 - sp.y) * 0.6 - 0.55;\n"
+		"        col *= mix(1.0, 0.55 + 0.9 * exp(-st * st / 0.08), u_backSheen);\n"
 		"    }\n"
 		"    vec2 hg = 0.5 * u_glass.zw;\n"
 		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
@@ -454,9 +459,9 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 }
 
 // What lies behind the cabinet with the backdrop on - none when the cabinet is as wide as
-// the window: a tile of carbon in the skin's color, its cells a 216th of the window's height,
+// the window: a tile of carbon in the skin's color, its cells a 135th of the window's height,
 // or the user's picture over the whole window, its middle (looked for again when the
-// window, the skin or the tick changes)
+// window, the skin or the tick changes); the carbon gets a clear coat's sheen over it
 void MainWin::bezelBackdrop(const QSize& view) {
 	if ((conf.vid.bezelBackdrop <= 0) || conf.vid.bezelInside) {
 		if (backTex) glDeleteTextures(1, &backTex);
@@ -468,6 +473,7 @@ void MainWin::bezelBackdrop(const QSize& view) {
 	const QString key = QString("%1|%2x%3|%4").arg(bezelSkin.name).arg(view.width()).arg(view.height()).arg(color.name());
 	if (backTex && (key == backKey)) return;
 	QImage img;
+	backSheen = false;
 	const QString file = bezelSkin.backdropFile();
 	if (!file.isEmpty()) {
 		const QImage pic(file);
@@ -481,8 +487,9 @@ void MainWin::bezelBackdrop(const QSize& view) {
 		}
 	}
 	if (img.isNull()) {
-		img = bezel_carbon(color, std::max(3, int(std::lround(view.height() / 216.0))));
+		img = bezel_carbon(color, std::max(3, int(std::lround(view.height() / 135.0))));
 		backAt = QRectF(0, 0, img.width(), img.height());
+		backSheen = true;
 	}
 	img = img.convertToFormat(QImage::Format_RGBA8888);
 	if (!backTex) glGenTextures(1, &backTex);
@@ -555,6 +562,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1i(aroundDraw.loc("u_back"), (backTex && !inside) ? 1 : 0);
 	glUniform4f(aroundDraw.loc("u_backAt"), GLfloat(backAt.x()), GLfloat(backAt.y()), GLfloat(backAt.width()), GLfloat(backAt.height()));
 	glUniform1f(aroundDraw.loc("u_backLit"), GLfloat(lit));
+	glUniform1f(aroundDraw.loc("u_backSheen"), backSheen ? 1.0f : 0.0f);
 	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
 	// the bundled looks have it - none while a dot is under two and a half pixels, all of
 	// it from three and a half. (Stretched Edges: the look draws its warp on past the
