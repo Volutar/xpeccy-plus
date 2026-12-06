@@ -224,31 +224,31 @@ on, on the [Network page](options-network.md).
 
 ## When a player leaves
 
-```{index} Netplay; leaving, Netplay; connection lost, Netplay; Waiting for players, Netplay; Join Again
+```{index} Netplay; leaving, Netplay; connection lost, Netplay; Waiting for players, Netplay; Rejoin
 ```
 
 When a guest leaves, the others play on; the last one leaving leaves the host alone. When the host leaves or the link is lost,
 the guest's session ends: the machine pauses, and a bar over the picture says why, such as
-**The connection to Dmytro was lost. Not heard from for 3 seconds.** **Join Again** joins
-the same session again, **Go On** plays on alone. The machine runs on as the guest's own, and the guest's settings
-come back.
-
-When a guest's link is lost, the host's **Guest lost** on the [Network page](options-network.md)
-decides:
-
-- **Go on** - the others play on, as when a guest leaves.
-- **Wait for players** - a player lost pauses the game: everyone sees **Waiting for
-  players**, who is lost and why, and half a minute counting down. A guest joining again
-  in time ends the wait by itself. The host's **Go On** goes on at once; at zero the game goes
-  on by itself.
-- **Wait for anyone** - the same for a navigator or an observer lost too.
-
-A guest that gets no machine from the host for 20 seconds is told so, with **Wait** and
-**Leave**. A machine that took the host's settings keeps them until you pick a machine,
+**Dmytro is not responding**, **Lost connection to Dmytro** or **Dmytro left the game**.
+**Rejoin** joins the same session again, **Continue** plays on alone. The machine runs on as the guest's own, and the guest's settings
+come back. A machine that took the host's settings keeps them until you pick a machine,
 the same one too. Until then its **Machine** page in **Options** is grayed out. With
 **On session end** set to **My machine** on the [Network page](options-network.md), the
 machine you had before joining comes back at once instead, and the game is gone. A side waiting for the other's presses that hears nothing from it for three
 seconds takes it as gone.
+
+When a guest loses connection, the host's **On disconnect** on the
+[Network page](options-network.md) decides:
+
+- **Continue** - the others play on, as when a guest leaves.
+- **Wait for players** - a player who lost connection pauses the game: everyone sees
+  **Waiting for players**, who and why, and half a minute counting down. A guest that
+  rejoins in time ends the wait by itself. The host's **Continue** goes on at once; at zero
+  the game continues by itself.
+- **Wait for anyone** - the same for a navigator or an observer too.
+
+A guest that gets no machine from the host for 20 seconds sees **The host is not
+responding**, with **Wait** and **Leave**.
 
 ## The light
 
@@ -302,9 +302,9 @@ When neither works, the window or the status bar says why:
   is named, and what is missing here, say **ROM 0 (name) is not in your ROM folder**: copy
   that file into your ROM folder, then join again.
 - **The session is gone** - the host left, or the session was taken off the list.
-- **Not heard from for 10 seconds**, **Not heard from for 3 seconds** - the other side went
-  silent: its computer or network went down.
-- **The network path broke** - the path between the two computers stopped working.
+- **Not responding** - nothing came from the other side for a while (the log says how
+  long): its computer or network went down.
+- **Lost connection** - the path between the two computers stopped working.
 
 ## Privacy
 
