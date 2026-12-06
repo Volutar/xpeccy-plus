@@ -102,6 +102,7 @@ void conf_init(char* confdir) {
 	conf.netplay.hostAtStart = 0;
 	conf.netplay.admitAll = 0;
 	conf.netplay.endOwn = 0;
+	conf.netplay.lostWait = 1;		// NPLW_PLAYERS
 #if defined(__linux) || defined(__APPLE__) || defined(__BSD)
 	if (confdir == NULL) {
 		// own directory, not the one upstream Xpeccy uses (~/.config/samstyle/xpeccy):
@@ -319,6 +320,7 @@ void saveConfig() {
 	fprintf(cfile, "netplay.hostatstart = %s\n", YESNO(conf.netplay.hostAtStart));
 	fprintf(cfile, "netplay.admitall = %s\n", YESNO(conf.netplay.admitAll));
 	fprintf(cfile, "netplay.sessionend = %s\n", conf.netplay.endOwn ? "mine" : "host");
+	fprintf(cfile, "netplay.guestlost = %s\n", (conf.netplay.lostWait == 0) ? "go" : (conf.netplay.lostWait == 2) ? "anyone" : "players");
 	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
 	// unset: the build's default, which a later build may change
 	if (conf.upd.check != UPC_UNSET) fprintf(cfile, "update.check = %s\n", upd_check_name[conf.upd.check]);
@@ -1664,6 +1666,7 @@ void loadConfig() {
 					if (pnam == "netplay.hostatstart") conf.netplay.hostAtStart = arg.b;
 					if (pnam == "netplay.admitall") conf.netplay.admitAll = arg.b;
 					if (pnam == "netplay.sessionend") conf.netplay.endOwn = (pval == "mine") ? 1 : 0;
+					if (pnam == "netplay.guestlost") conf.netplay.lostWait = (pval == "go") ? 0 : (pval == "anyone") ? 2 : 1;
 					if ((pnam == "netplay.lobby") && !pval.empty()) conf.netplay.servers.push_back(pval);
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);
 					if (pnam == "update.channel") conf.upd.channel = (pval == "nightly") ? UP_DEV : rec_id(upd_channel_name, pval, -1);	// nightly: before 2026.9

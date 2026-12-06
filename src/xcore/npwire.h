@@ -35,9 +35,15 @@ enum {
 			// in quarter dots of the whole frame; a guest's go to the host, which puts its
 			// id in and passes them on to everyone else
 	NPW_PAUSED,	// host: [NPPA_*][seconds] its answer to a guest's PAUSE
+	NPW_PEN,	// guest: [on] a player draws for a while: its slot stays, its hands off it; the
+			// host shows it in ROSTER as its slot with role NPRO_NAV (a host before it ignores
+			// this, and the guest takes its hands back)
+	NPW_WAIT,	// host: [seconds left]{[name][why]} the game waits for the guests lost; none: no
+			// more (a guest before it ignores this and shows the hold)
 };
 
-enum {NPRO_PLAY = 0, NPRO_NAV, NPRO_OBSERVE};	// a slot; none, its pointer shown (navigator); none
+// a slot; none, its pointer shown (navigator); none. A navigator with a slot: a player drawing
+enum {NPRO_PLAY = 0, NPRO_NAV, NPRO_OBSERVE};
 // a guest's Pause (a player's or a navigator's): only the host's; everyone's; a request to the host
 enum {NPGP_OFF = 0, NPGP_ALL, NPGP_ASK};
 // PAUSED: the request shown; asked again too soon (seconds to wait); turned down; given, the guest
@@ -52,7 +58,10 @@ enum {NPPA_ASKED = 1, NPPA_WAIT, NPPA_NO, NPPA_YOURS, NPPA_HOSTS};
 #define NPHF_OBSERVE	1		// HELLO: it joins to observe, with no slot
 #define NPHF_NAV	2		// ...to navigate: no slot, its pointer shown
 
-enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST};
+// a hold's reason; a guest takes one past its own as NPH_OTHER
+enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};
+// the host, a guest's link lost: the game goes on; waits for a player (with a slot); waits for anyone
+enum {NPLW_GO = 0, NPLW_PLAYERS, NPLW_ANY};
 
 // STATE: the session's tape settings
 #define NPT_AUTO	1		// auto play / stop

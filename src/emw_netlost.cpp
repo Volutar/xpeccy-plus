@@ -1,0 +1,401 @@
+// Netplay when a link goes: the session's pause of its own (PR_NETLOST), a guest's bar
+// saying why its session ended and what it can do, the host's "Waiting for players" for
+// the guests lost; and a player drawing for a while, its slot kept (NPW_PEN)
+
+#include "emulwin.h"
+#include "xcore/netplay.h"
+#include "xcore/npsync.h"
+#include "xcore/npwire.h"
+#include "xcore/vscalers.h"
+
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+#define NET_WAIT_S	30	// the game waits this long before the host may go on without them
+#define NET_GET_S	20	// a guest linked with no machine from the host this long is told so
+#define NET_DRAW_MS	2000	// a guest's pen the host's list has not shown this long: the host has none
+
+static qint64 net_now() {
+	return QDateTime::currentMSecsSinceEpoch();
+}
+
+// a guest's name as its link has it
+static QString net_guest_name(int peer) {
+	for (const npPeerInfo& p : np_status().peers)
+		if (p.id == peer) return QString::fromStdString(p.name);
+	return "A guest";
+}
+
+// a frame over the picture; the keyboard stays the game's
+static QFrame* net_overlay(QWidget* parent, const char* name) {
+	QFrame* f = new QFrame(parent);
+	f->setObjectName(name);
+	f->setFrameShape(QFrame::StyledPanel);
+	f->setAutoFillBackground(true);
+	f->setFocusPolicy(Qt::NoFocus);
+	return f;
+}
+
+static QPushButton* net_button(const QString& text, const char* name) {
+	QPushButton* b = new QPushButton(text);
+	b->setObjectName(name);
+	b->setFocusPolicy(Qt::NoFocus);
+	return b;
+}
+
+// the frames over the picture where it stands now: the pause request's and the lost bar at
+// its top, the wait in its middle
+void MainWin::netOverlaysPlace() {
+	int y = drawY + 8;
+	for (QFrame* f : {netPauseBar, netLostBar}) {
+		if (!f || !f->isVisible()) continue;
+		f->adjustSize();
+		f->move(qMax(0, drawX + (drawW - f->width()) / 2), y);
+		f->raise();
+		y += f->height() + 6;
+	}
+	if (netWaitBox && netWaitBox->isVisible()) {
+		netWaitBox->adjustSize();
+		netWaitBox->move(qMax(0, drawX + (drawW - netWaitBox->width()) / 2), qMax(y, drawY + (drawH - netWaitBox->height()) / 2));
+		netWaitBox->raise();
+	}
+}
+
+// ------------------------------------------------------------ a guest's session ended
+
+// text: rich, the peers' words escaped; each button closes the bar and does its part
+void MainWin::netLostShow(const QString& text, const QList<QPair<QString, std::function<void()>>>& buttons) {
+	netLostHide();
+	netLostBar = net_overlay(this, "npLostBar");
+	QHBoxLayout* lay = new QHBoxLayout(netLostBar);
+	lay->setContentsMargins(10, 6, 6, 6);
+	QLabel* l = new QLabel(text);
+	l->setObjectName("npLostText");
+	l->setTextFormat(Qt::RichText);
+	lay->addWidget(l);
+	if (!buttons.isEmpty()) lay->addSpacing(8);
+	int n = 0;
+	for (const auto& b : buttons) {
+		QPushButton* btn = net_button(b.first, (n++ == 0) ? "npLostFirst" : "npLostSecond");
+		lay->addWidget(btn);
+		const std::function<void()> fn = b.second;
+		connect(btn, &QPushButton::clicked, this, [this, fn]() {
+			netLostHide();
+			if (fn) fn();
+		});
+	}
+	netLostBar->show();
+	netOverlaysPlace();
+}
+
+void MainWin::netLostHide() {
+	if (!netLostBar) return;
+	netLostBar->hide();
+	netLostBar->deleteLater();
+	netLostBar = nullptr;
+	netOverlaysPlace();
+}
+
+// a guest's game over by anything but its own Leave: the machine stops and the bar says why;
+// host: the host's name as the list had it
+void MainWin::netGuestEnded(const npStatus& st, const QString& host) {
+	const QString who = host.isEmpty() ? QString("the host") : host.toHtmlEscaped();
+	const QString why = QString::fromStdString(st.why).toHtmlEscaped();
+	QString text;
+	bool again = false;
+	if (st.endKind == NP_GONE_LOST) {
+		text = QString("<b>The connection to %0 was lost.</b> %1.").arg(who, why);
+		again = np_join_last(nullptr);
+	} else if (st.endKind == NP_GONE_DROPPED) {
+		text = QString("<b>%0 dropped you.</b>").arg(host.isEmpty() ? QString("The host") : who);
+	} else {
+		text = QString("<b>%0 ended the session.</b>").arg(host.isEmpty() ? QString("The host") : who);
+	}
+	xlog(XLG_NET, XLL_WARN, "netplay: the game ended here (%s), paused", st.why.c_str());
+	pause(true, PR_NETLOST);
+	QList<QPair<QString, std::function<void()>>> btn;
+	if (again) btn.push_back({"Join Again", [this]() {netJoinAgain();}});
+	btn.push_back({"Go On", [this]() {pause(false, PR_NETLOST);}});
+	netLostShow(text, btn);
+}
+
+// not joined again (cancelled, or refused): the choice as it was
+static QList<QPair<QString, std::function<void()>>> net_again_buttons(MainWin* w, std::function<void()> again) {
+	QList<QPair<QString, std::function<void()>>> btn;
+	btn.push_back({"Join Again", again});
+	btn.push_back({"Go On", [w]() {w->pause(false, PR_NETLOST);}});
+	return btn;
+}
+
+// the last join asked for again, as it was: the bar says how it goes (netUpdate)
+void MainWin::netJoinAgain() {
+	npJoinConf c;
+	if (!np_join_last(&c) || (np_status().role != NP_ROLE_OFF)) return;
+	netRejoinFor = np_status().attempt + 1;
+	np_join(c);
+	netLostShow("<b>Joining again...</b>", {{"Cancel", [this]() {
+		netRejoinFor = 0;
+		np_leave();
+		netLostShow("<b>Not joined.</b>", net_again_buttons(this, [this]() {netJoinAgain();}));
+	}}});
+}
+
+// the window's second look (netUpdate): a join again as it goes, a guest linked with no machine
+// from the host, a pen the host never showed
+void MainWin::netLostTick(const npStatus& st) {
+	// linked and over before the game began (the host's machine awaited): said all the same
+	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP)) netLinkedFor = st.attempt;
+	if (netLinkedFor && (st.attempt == netLinkedFor) && (st.role == NP_ROLE_OFF)) {
+		netLinkedFor = 0;
+		if ((st.state == NP_ENDED) && (netRejoinFor != st.attempt)) netGuestEnded(st, QString());
+	}
+	if (netRejoinFor && (st.attempt == netRejoinFor)) {
+		if (np_sync_on()) {
+			netRejoinFor = 0;		// the STATE took the bar and the pause
+		} else if (st.state == NP_ENDED) {
+			netRejoinFor = 0;
+			netLostShow(QString("<b>Not joined:</b> %0.").arg(QString::fromStdString(st.why).toHtmlEscaped()),
+				net_again_buttons(this, [this]() {netJoinAgain();}));
+		}
+	}
+	// linked, the host's machine awaited: said after a while, the host may be waiting itself
+	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && !np_sync_on() && !netWaitUntil) {
+		const qint64 now = net_now();
+		if (!netGetSince) {
+			netGetSince = now;
+		} else if ((now - netGetSince > NET_GET_S * 1000) && !netLostBar) {
+			netGetSince = now;		// Wait: said again as long again after
+			xlog(XLG_NET, XLL_WARN, "netplay: no machine from the host in %i s", NET_GET_S);
+			netLostShow(QString("<b>The host's machine has not come in %0 seconds.</b>").arg(NET_GET_S),
+				{{"Wait", nullptr}, {"Leave", []() {np_leave();}}});
+		}
+	} else {
+		netGetSince = 0;
+	}
+	netDrawRoster();
+}
+
+// ------------------------------------------------------------ the host waits for the lost
+
+// host: links ended since the last look; the lost ones the setting waits for stop the game
+void MainWin::netGoneIn(const npStatus& st) {
+	if (st.goneSeq == netGoneSeen) return;
+	const unsigned fresh = qMin<unsigned>(st.goneSeq - netGoneSeen, (unsigned)st.gone.size());
+	netGoneSeen = st.goneSeq;
+	if (st.role != NP_ROLE_HOST) return;
+	bool more = false;
+	for (size_t i = st.gone.size() - fresh; i < st.gone.size(); i++) {
+		const npGoneInfo& g = st.gone[i];
+		if ((g.kind != NP_GONE_LOST) || !netSyncGuests.contains(g.id)) continue;
+		const bool player = netSyncGuests.value(g.id) > 0;
+		if ((conf.netplay.lostWait == NPLW_GO) || ((conf.netplay.lostWait == NPLW_PLAYERS) && !player)) continue;
+		netWaiting.push_back({g.id, QString::fromStdString(g.name), QString::fromStdString(g.why)});
+		more = true;
+	}
+	if (!more) return;
+	netWaitHost = true;
+	xlog(XLG_NET, XLL_WARN, "netplay: the game waits for %i lost", (int)netWaiting.size());
+	netWaitUntil = net_now() + NET_WAIT_S * 1000;		// a new one lost: the time again
+	pause(true, PR_NETLOST);
+	netWaitShow();
+	netWaitSend();
+}
+
+// host: one lost let in again (its HELLO), by name: crossed off; none left, the game goes on
+void MainWin::netWaitBack(int peer) {
+	if (!netWaitHost) return;
+	if (netWaiting.isEmpty()) {
+		if (netWaitUntil) netWaitSend(peer);
+		return;
+	}
+	const QString name = net_guest_name(peer);
+	for (int i = 0; i < netWaiting.size(); i++) {
+		if (netWaiting[i].name != name) continue;
+		netWaiting.removeAt(i);
+		break;
+	}
+	if (netWaiting.isEmpty()) {
+		netWaitEnd();
+		return;
+	}
+	netWaitShow();
+	netWaitSend();
+}
+
+// host: the wait to the guests in the game (or to one let in meanwhile); none: it is over
+void MainWin::netWaitSend(int peer) {
+	if (np_status().role != NP_ROLE_HOST) return;
+	npwPut o;
+	o.u8(NPW_WAIT);
+	o.u8((unsigned)qBound(qint64(0), (netWaitUntil - net_now() + 999) / 1000, qint64(255)));
+	o.u8(netWaiting.size());
+	for (const netLost& l : netWaiting) {
+		o.str(l.name.toStdString());
+		o.str(l.why.toStdString());
+	}
+	if (peer >= 0) {
+		np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
+		return;
+	}
+	for (int g : netSyncGuests.keys())
+		np_send(g, NPW_CHAN, o.b.data(), o.b.size(), true);
+}
+
+// host: the game goes on (all back, or its Go On); guest: the host said so. The window goes
+void MainWin::netWaitEnd() {
+	const bool mine = netWaitHost;
+	const bool was = netWaitUntil != 0;
+	netWaiting.clear();
+	netWaitUntil = 0;
+	netWaitHost = false;
+	netWaitTimer.stop();
+	if (netWaitBox) netWaitBox->hide();
+	netOverlaysPlace();
+	if (!was || !mine) return;
+	netWaitSend();
+	xlog(XLG_NET, XLL_INFO, "netplay: the game goes on");
+	pause(false, PR_NETLOST);
+}
+
+// guest: the host's wait, [seconds left]{[name][why]}
+void MainWin::netWaitIn(const uint8_t* data, size_t size) {
+	npwGet g(data, size);
+	const int secs = g.u8();
+	const int n = g.u8();
+	QList<netLost> list;
+	for (int i = 0; i < n; i++) {
+		netLost l;
+		l.peer = -1;
+		l.name = QString::fromStdString(g.str().substr(0, 64));
+		l.why = QString::fromStdString(g.str().substr(0, 120));
+		list.push_back(l);
+	}
+	if (g.bad) return;
+	if (netWaitHost) return;		// a host's own wait is its own
+	if (list.isEmpty()) {
+		netWaitEnd();
+		return;
+	}
+	netWaiting = list;
+	netWaitUntil = net_now() + secs * 1000;
+	netWaitShow();
+}
+
+// "Waiting for players": who and why, the time to go; at zero the host's Go On
+void MainWin::netWaitShow() {
+	if (netWaiting.isEmpty() || !netWaitUntil) {
+		if (netWaitBox) netWaitBox->hide();
+		netWaitTimer.stop();
+		return;
+	}
+	const bool host = netWaitHost;
+	if (!netWaitBox) {
+		netWaitBox = net_overlay(this, "npWaitBox");
+		QVBoxLayout* lay = new QVBoxLayout(netWaitBox);
+		lay->setContentsMargins(16, 10, 16, 10);
+		QLabel* head = new QLabel("<b>Waiting for players</b>");
+		head->setAlignment(Qt::AlignCenter);
+		lay->addWidget(head);
+		netWaitText = new QLabel;
+		netWaitText->setObjectName("npWaitText");
+		netWaitText->setTextFormat(Qt::RichText);
+		netWaitText->setAlignment(Qt::AlignCenter);
+		lay->addWidget(netWaitText);
+		netWaitGo = net_button("Go On", "npWaitGo");
+		lay->addWidget(netWaitGo, 0, Qt::AlignCenter);
+		connect(netWaitGo, &QPushButton::clicked, this, [this]() {netWaitEnd();});
+		connect(&netWaitTimer, &QTimer::timeout, this, [this]() {netWaitShow();});
+	}
+	const qint64 left = qMax<qint64>(0, (netWaitUntil - net_now() + 999) / 1000);
+	QStringList lines;
+	for (const netLost& l : netWaiting)
+		lines << QString("%0 - %1").arg(l.name.toHtmlEscaped(), l.why.isEmpty() ? QString("lost") : l.why.toHtmlEscaped());
+	lines << "";
+	if (left) lines << QString("%0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
+	else lines << (host ? QString("Go on without them?") : QString("The host decides"));
+	netWaitText->setText(lines.join("<br>"));
+	netWaitGo->setVisible(host && !left);
+	netWaitBox->show();
+	netOverlaysPlace();
+	if (!netWaitTimer.isActive()) netWaitTimer.start(250);
+}
+
+// ------------------------------------------------------------ a player draws for a while
+
+// this side draws with its slot kept: a host as a navigator (its slot always stays), a guest
+// once the host's list says so
+bool MainWin::netDrawMine() {
+	if (!np_sync_on()) return false;
+	if (!np_sync_guest()) return (np_status().role == NP_ROLE_HOST) && (netHostRole == NPRO_NAV);
+	return netDrawing;
+}
+
+// Draw: a player takes the pen and back; its keys, pads and mouse off the game meanwhile
+void MainWin::netDrawToggle() {
+	if (!np_sync_guest()) {
+		if (netHostRole == NPRO_OBSERVE) {
+			setMessage(" Netplay: you observe ");
+			return;
+		}
+		const bool on = (netHostRole != NPRO_NAV);
+		netSetHostRole(on ? NPRO_NAV : NPRO_PLAY);
+		setMessage(on ? " Netplay: drawing, your hands off the game " : " Netplay: playing again ");
+		return;
+	}
+	npwPut o;
+	o.u8(NPW_PEN);
+	if (!netDrawing) {
+		const netPlayer* me = net_me(netRoster);
+		if (!me || (me->slot < 0) || (me->role != NPRO_PLAY)) {
+			setMessage((me && (me->role == NPRO_NAV)) ? " Netplay: you draw already " : " Netplay: you do not play ");
+			return;
+		}
+		netDrawing = true;
+		netDrawSeen = false;
+		netDrawAsked = net_now();
+		np_sync_hands(0);		// what it holds goes up in its slot, at the next frame end
+		if (grabMice) mouseGrabOff();
+		o.u8(1);
+		setMessage(" Netplay: drawing, your hands off the game ");
+	} else {
+		netDrawing = false;
+		np_sync_hands(1);
+		o.u8(0);
+		setMessage(" Netplay: playing again ");
+	}
+	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
+}
+
+// guest: the host's list against the pen asked for - shown (it draws), taken back by the host,
+// or never shown (a host before it): the hands back on
+void MainWin::netDrawRoster() {
+	if (!netDrawing) return;
+	const netPlayer* me = net_me(netRoster);
+	if (me && (me->role == NPRO_NAV) && (me->slot >= 0)) {
+		netDrawSeen = true;
+		return;
+	}
+	if (!netDrawSeen && (net_now() - netDrawAsked < NET_DRAW_MS)) return;
+	netDrawing = false;
+	np_sync_hands(1);
+	if (!netDrawSeen) setMessage(" Netplay: the host's Xpeccy+ does not let players draw ");
+	else if (me && (me->slot >= 0)) setMessage(" Netplay: playing again ");
+}
+
+// host: a player's pen on or off; its slot stays, its pointer and marks shown meanwhile
+void MainWin::netPenIn(int peer, int on) {
+	if (netSyncGuests.value(peer, -1) <= 0) return;		// a player only: a navigator draws anyway
+	if (!on == !netNavigators.contains(peer)) return;
+	if (on) {
+		netNavigators.insert(peer);
+	} else {
+		netPtrGone(peer);
+		netNavigators.remove(peer);
+	}
+	xlog(XLG_NET, XLL_INFO, "netplay: peer %i %s", peer, on ? "draws" : "plays again");
+	setMessage(QString(" %0 %1 ").arg(net_guest_name(peer), on ? "draws" : "plays again"), 3.0);
+	netSendRoster();
+}

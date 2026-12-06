@@ -21,6 +21,9 @@
 #define NP_FRAG 1100			// a fragment's payload: the whole packet stays under 1,200 bytes
 #define NP_WINDOW 64
 #define NP_MAX_MESSAGE (4 << 20)
+#define NP_PING_US	250000		// a ping this often: loss in steps of under 2 %
+#define NP_LOSS_PINGS	60		// loss: of the last this many pings (15 s)...
+#define NP_LOSS_SKIP	4		// ...from this many back (1 s), the later still on their way
 
 enum {
 	NP_PT_PING = 1,		// [id 4][time 8]
@@ -52,8 +55,8 @@ class npChan {
 		void tick(int64_t nowUs);
 
 		int pingMs() const {return srtt < 0 ? -1 : (int)((srtt + 500) / 1000);}
-		// the pings of the last NP_LOSS_PINGS seconds (from 2 s ago) never answered, in
-		// percent: a ping or its pong lost; -1 not enough of them yet
+		// the last NP_LOSS_PINGS pings (from NP_LOSS_SKIP back) never answered, in percent:
+		// a ping or its pong lost; -1 not enough of them yet
 		int lossPct() const;
 		int64_t lastHeard() const {return heard;}
 		size_t queued() const;		// bytes of the stream not yet acknowledged
@@ -82,7 +85,7 @@ class npChan {
 		uint32_t pingId = 0;
 		int64_t pingAt = 0;
 		int64_t srtt = -1, rttvar = 0;		// microseconds
-		uint32_t pongs = 0;			// bit n: the ping n before the last answered
+		uint64_t pongs = 0;			// bit n: the ping n before the last answered
 		int64_t heard = 0;
 
 		int64_t rto() const;

@@ -59,6 +59,7 @@
 #include "xcore/xcore.h"
 #include "xcore/npsync.h"
 #include "xcore/netplay.h"
+#include "xcore/npwire.h"
 #include "xgui/netplaywin.h"
 #include "xcore/vscalers.h"
 #include "xgui/bezelskin.h"
@@ -4579,6 +4580,13 @@ void SetupWin::buildNetwork() {
 	cbNetGuestPause = net_guest_pause_box();
 	cbNetGuestPause->setObjectName("optNetGuestPause");
 	field(grid, ":/images/time-pause-16.png", tr("Guests' Pause"), cbNetGuestPause, tr("What a guest's Pause does"));
+	cbNetLost = new QComboBox;
+	cbNetLost->setObjectName("optNetLost");
+	cbNetLost->addItem(tr("Go on"), NPLW_GO);
+	cbNetLost->addItem(tr("Wait for players"), NPLW_PLAYERS);
+	cbNetLost->addItem(tr("Wait for anyone"), NPLW_ANY);
+	field(grid, ":/images/clock.png", tr("Guest lost"), cbNetLost,
+		tr("A guest's link lost: the game goes on,\nor waits for it to join again"));
 	cbNetUnasked = new QCheckBox;
 	cbNetUnasked->setObjectName("optNetUnasked");
 	row(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),
@@ -4646,6 +4654,7 @@ void SetupWin::fillNetwork() {
 	leNetSession->setText(QString::fromStdString(conf.netplay.session));
 	cbNetRelay->setChecked(conf.netplay.relayOnly);
 	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
+	cbNetLost->setCurrentIndex(qMax(0, cbNetLost->findData((int)conf.netplay.lostWait)));
 	cbNetMarksShot->setChecked(conf.netplay.marksShot);
 	cbNetUnasked->setChecked(conf.netplay.admitAll);
 	netUnaskedShown = cbNetUnasked->isChecked();
@@ -4677,6 +4686,7 @@ void SetupWin::applyNetwork() {
 	conf.netplay.session = leNetSession->text().trimmed().toStdString();
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
+	conf.netplay.lostWait = cbNetLost->currentData().toInt();
 	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
 	// only a change made here: the Netplay menu or its key may have switched it since
 	if (cbNetUnasked->isChecked() != netUnaskedShown) conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;

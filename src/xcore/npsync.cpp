@@ -968,6 +968,8 @@ static struct {
 	int settled;			// host: np_settle_host ran since the last frame end
 	long long holdAsked;		// host: a hold wanted since, its frame end's records awaited (0: none)
 	int waits;
+	long long starved;		// the machine stopped for the others' records (each stop once): a stutter
+	int starving;			// ...it stands so now
 	int obsRefill;			// no slot: the frames in hand ran out, none until the lag is back
 	int obsCatch;			// no slot: running frames at once, down to the lag
 	double obsBehind;		// no slot: the frames in hand at a frame end (smoothed)
@@ -1079,6 +1081,7 @@ npSyncStatus np_sync_status() {
 	st.rollbacks = npE.rollbacks;
 	st.replayed = npE.replayed;
 	st.stalls = npE.stalls;
+	st.starved = npL.starved;
 	st.delay = npL.delay;
 	st.ahead = npL.ahead;
 	st.resyncs = npL.resyncs;
@@ -1236,7 +1239,7 @@ static void npl_take_inbox() {
 		if (farIn && npL.host && !p.gone && (++p.far >= NPL_FAR_DROP)) {
 			p.gone = 1;
 			xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i sends records far ahead of the session: let go", m.first);
-			np_drop(m.first);
+			np_drop(m.first, "Its records ran far ahead of the game", true);
 		}
 	}
 	npl_forward();
@@ -1404,7 +1407,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		if (!npl_send(it.first, msg, true)) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the machine (%i KB) is too big to send: peer %i let go", (int)(msg.size() >> 10), it.first);
 			p.gone = 1;
-			np_drop(it.first);
+			np_drop(it.first, "The machine is too big to send to it");
 			continue;
 		}
 		p.stateAt = cur;
@@ -1567,7 +1570,7 @@ static void npl_compare() {
 				// the machine sent again did not bring it back: it cannot keep up, or its sums lie
 				xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i apart %i times running: let go", it.first, p.apart);
 				p.gone = 1;
-				np_drop(it.first);
+				np_drop(it.first, "Its machine kept going apart from the host's", true);
 			} else {
 				npL.resyncs++;
 				npL.stateAll = 1;
@@ -1765,9 +1768,9 @@ static bool npl_silent(long long since) {
 		p.gone = 1;
 		any = true;
 		xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i silent for %lld ms: gone", it.first, (now - p.heard) / 1000000);
-		if (npL.host) np_drop(it.first);
+		if (npL.host) np_drop(it.first, "Not heard from for 3 seconds", true);
 		else {
-			np_leave();
+			np_leave("Not heard from for 3 seconds");
 			npL.over = 1;		// no frame more: the host's records are gone with it
 		}
 	}
@@ -1821,12 +1824,22 @@ bool np_sync_wait(Computer* comp) {
 		// no slot: the frames in hand ran out - none until the lag is back, so the
 		// picture goes on a frame at a time again rather than stop and go at every one
 		const int behind = npe_min_known() - npE.frame;
-		if (behind < 1) npL.obsRefill = 1;
-		else if (behind >= NPL_OBS_LAG) npL.obsRefill = 0;
+		if (behind < 1) {
+			if (!npL.obsRefill) npL.starved++;
+			npL.obsRefill = 1;
+		} else if (behind >= NPL_OBS_LAG) {
+			npL.obsRefill = 0;
+		}
 	}
-	if (!npl_must_wait() && !((npL.state == NPS_OBSERVING) && npL.obsRefill) && (npe_now() >= npL.waitUntil)) {
+	const bool must = npl_must_wait();
+	if (!must && !((npL.state == NPS_OBSERVING) && npL.obsRefill) && (npe_now() >= npL.waitUntil)) {
 		npL.stallSince = 0;
+		npL.starving = 0;
 		return false;
+	}
+	if (must && (npL.state != NPS_OBSERVING) && !npL.starving) {
+		npL.starving = 1;
+		npL.starved++;
 	}
 	npl_silent(npL.stallSince);
 	npl_keep_alive();
@@ -1858,6 +1871,8 @@ static void npl_reset() {
 	npL.stallSince = 0;
 	npL.holdAsked = 0;
 	npL.waits = 0;
+	npL.starved = 0;
+	npL.starving = 0;
 	npL.obsRefill = 0;
 	npL.obsCatch = 0;
 	npL.obsBehind = NPL_OBS_LAG;
@@ -2189,7 +2204,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 // or Fast mode holds the session while the host's machine runs alone; then a STATE to all.
 void np_sync_phase(Computer* comp) {
 	if (!npL.host || (npL.state == NPS_OFF)) return;
-	int want = conf.emu.pause ? (pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
+	int want = conf.emu.pause ? (pause_has(PR_NETLOST) ? NPH_LOST : pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
 		: (autostart_busy() || (conf.tape.fast && comp->tape->on && !comp->tape->rec)) ? NPH_LOADING
 		: conf.emu.fast ? NPH_FAST : 0;
 	if (want == npL.holding) {

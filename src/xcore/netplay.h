@@ -33,6 +33,9 @@ enum {
 };
 
 enum {NP_PEER_CONNECTING = 0, NP_PEER_UP};
+// how a link that was up ended: lost (the network, a crash, silence), the other side left or
+// ended the session, the host let it go
+enum {NP_GONE_LOST = 0, NP_GONE_LEFT, NP_GONE_DROPPED};
 enum {NP_PATH_NONE = 0, NP_PATH_DIRECT, NP_PATH_RELAY};
 
 struct npSessionInfo {
@@ -53,7 +56,16 @@ struct npPeerInfo {
 	int state;		// NP_PEER_
 	int path;		// NP_PATH_
 	int ping;		// ms, -1 not yet
-	int loss;		// % of the pings of the last 20 s, -1 not known
+	int loss;		// % of the last pings (netplay_chan.h), -1 not known
+	uint64_t resent = 0;	// stream fragments sent again
+};
+
+// host: a guest whose link was up and ended
+struct npGoneInfo {
+	int id;
+	std::string name;
+	std::string why;	// in words; empty when it left
+	int kind;		// NP_GONE_*
 };
 
 struct npRequestInfo {
@@ -71,8 +83,11 @@ struct npStatus {
 	std::string server;			// the lobby the session is on
 	bool open = true;
 	std::string why;			// NP_ENDED: why, in words
+	int endKind = NP_GONE_LEFT;		// NP_ENDED of a guest that was in: how its link ended
 	std::vector<npPeerInfo> peers;		// host: its guests; guest: the host and the others
 	std::vector<npRequestInfo> requests;	// host: guests waiting for an answer
+	unsigned goneSeq = 0;			// host: grows with each of these
+	std::vector<npGoneInfo> gone;		// host: the last few guests whose links ended
 	unsigned noteSeq = 0;			// grows with each note
 	std::vector<std::string> notes;		// the last few things that happened ("Bob left")
 	unsigned screenSeq = 0;			// grows with each of these
@@ -106,14 +121,16 @@ struct npJoinConf {
 
 void np_host(const npHostConf& conf);
 void np_join(const npJoinConf& conf);
+// the last join asked for, to ask again (a link lost); false: none yet
+bool np_join_last(npJoinConf* conf);
 // host: a guest waiting
 void np_answer(const std::string& join, bool accept);
 // host: take new guests or not
 void np_set_open(bool open);
-// host: end a guest's link
-void np_drop(int peer);
-// end the session (a host's guests are told)
-void np_leave();
+// host: end a guest's link; lost: the program found it gone (silent, broken), not the host's choice
+void np_drop(int peer, const std::string& why = "dropped by the host", bool lost = false);
+// end the session (a host's guests are told); why: not this side's choice, the link was lost
+void np_leave(const std::string& why = std::string());
 // at exit
 void np_close();
 
@@ -139,3 +156,5 @@ void np_test_loss(int percent);
 // tests: every sealed packet goes this many ms late, and up to jitter ms more (kept in order)
 void np_test_delay(int ms, int jitter);
 int np_test_delay_ms();
+// tests: s seconds after the first link is up, nothing more goes or comes on it (a cable pulled)
+void np_test_cut(int s);

@@ -1896,6 +1896,7 @@ void MainWin::paintPlain(QPainter& pnt) {
 void MainWin::resizeEvent(QResizeEvent*) {
 	if (glw) glw->setGeometry(rect());
 	fitWindow();
+	netOverlaysPlace();		// netplay's bars stay over the picture
 }
 
 // The size the window was left at by hand, given back at the start, as far as

@@ -186,12 +186,14 @@ class SetupWin : public QDialog {
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
 		// Network: the player's name, the machine at a session's end, the user's lobbies, the test
-		// delay; hosting: the session's name, relay only, Guests' Pause, without asking, host at start
+		// delay; hosting: the session's name, relay only, Guests' Pause, a guest lost, without
+		// asking, host at start
 		QLineEdit* leNetName;
 		QComboBox* cbNetEnd;
 		QLineEdit* leNetSession;
 		QCheckBox* cbNetRelay;
 		QComboBox* cbNetGuestPause;
+		QComboBox* cbNetLost;
 		QCheckBox* cbNetMarksShot;
 		QCheckBox* cbNetUnasked;
 		std::string pagesMac;		// the machine fillPages filled the pages for, and if borrowed

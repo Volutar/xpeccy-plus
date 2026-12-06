@@ -602,6 +602,10 @@ void MainWin::initBars() {
 	// netplay's: there while a session is (emw_netplay.cpp)
 	sbNet = new QLabel;
 	sbNetIcon = new QLabel;
+	// as wide as the most it says, so the bar keeps still as the figures change
+	sbNet->ensurePolished();
+	sbNet->setMinimumWidth(sbNet->fontMetrics().horizontalAdvance(">999 ms, loss 100%, D8 "));
+	sbNet->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 	sbNetBox = pair(sbNetIcon, sbNet);
 	sbNetBox->hide();
 	sbNetBox->setObjectName("sbNetBox");		// for the control port's tests

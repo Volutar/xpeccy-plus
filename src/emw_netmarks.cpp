@@ -64,13 +64,13 @@ void MainWin::netStrokeEnd(netMarks& m) {
 	m.rings.push_back({s.isEmpty() ? m.at : s.first(), mark_now()});
 }
 
-// a navigator, in a session: a player's mouse and hands are the game's, an observer only
-// watches
+// a navigator, or a player drawing for a while, in a session: a player's mouse and hands are
+// the game's, an observer only watches
 bool MainWin::netMayPoint() {
 	if (!np_sync_on()) return false;
 	if (!np_sync_guest()) return netHostRole == NPRO_NAV;
 	const netPlayer* me = net_me(netRoster);
-	return me && (me->role == NPRO_NAV);
+	return me && (me->role == NPRO_NAV) && ((me->slot < 0) || netDrawing);
 }
 
 // this side's marks' owner: the host 0, a guest as the host's list says (-1 not yet)

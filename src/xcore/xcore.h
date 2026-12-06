@@ -241,6 +241,7 @@ enum {
 #define	PR_TAPE		(1<<12)		// the machine waits for the gui to put in the next tape of a set
 #define	PR_DEZOG	(1<<13)		// stopped for DeZog, which runs it on (xcore/dezog.cpp)
 #define	PR_VIEW		(1<<14)		// a screen file shown over the machine (MainWin::viewOpen)
+#define	PR_NETLOST	(1<<15)		// netplay: a link was lost; the window says why (emw_netplay.cpp)
 
 // labels
 
@@ -695,6 +696,7 @@ enum {
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
 	XCUT_NP_PLAYERS,
+	XCUT_NP_DRAW,
 	XCUT_NP_LEAVE,
 	XCUT_NP_OPEN,
 	XCUT_NP_UNASKED,
@@ -1162,6 +1164,7 @@ struct xConfig {
 		unsigned hostAtStart:1;	// a session hosted at start, as the Host window last set it
 		unsigned admitAll:1;	// hosting: a guest with the right password (any, with none) let in unasked
 		unsigned endOwn:1;	// joined: the guest's own machine back when a session ends, else the host's runs on
+		unsigned lostWait:2;	// hosting: a guest's link lost - NPLW_* (npwire.h): go on, or wait for it
 		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
 	} netplay;
 	struct {

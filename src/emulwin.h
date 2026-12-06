@@ -15,6 +15,7 @@
 #include <QWidget>
 #include <QString>
 
+#include <deque>
 #include <memory>
 
 struct xMount;
@@ -38,6 +39,9 @@ struct xMount;
 #include "xgui/bezelsheet.h"
 #include "xgui/snownotice.h"
 #include "xgui/netplaywin.h"
+
+class QPushButton;
+struct npStatus;
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -725,6 +729,46 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	public:
 		void netSetGuestPause(int rule);
 	private:
+		// a link lost (emw_netlost.cpp): this side's own pause (PR_NETLOST), a bar that says why
+		// on a guest, the game waiting for the lost on the host
+		QFrame* netLostBar = nullptr;		// guest: its session ended, why and what to do
+		qint64 netGetSince = 0;			// guest: linked, the host's machine awaited since (ms)
+		unsigned netRejoinFor = 0;		// guest: the attempt Join Again started, its bar following it
+		unsigned netLinkedFor = 0;		// guest: the attempt that was linked to the host, its end not said yet
+		bool netWaitHost = false;		// the wait is this host's own (else a guest shows the host's)
+		std::deque<std::pair<qint64, long long>> netStallLog;	// the light: the session's waits, a minute of them
+		void netLostTick(const npStatus& st);
+		void netLostShow(const QString& text, const QList<QPair<QString, std::function<void()>>>& buttons);
+		void netLostHide();
+		void netGuestEnded(const npStatus& st, const QString& host);
+		void netJoinAgain();
+		struct netLost {
+			int peer;
+			QString name;
+			QString why;
+		};
+		QList<netLost> netWaiting;		// host: the guests the game waits for; guest: as the host says
+		qint64 netWaitUntil = 0;		// when Go On comes (ms)
+		QFrame* netWaitBox = nullptr;		// "Waiting for players", over the picture
+		QLabel* netWaitText = nullptr;
+		QPushButton* netWaitGo = nullptr;
+		QTimer netWaitTimer;
+		unsigned netGoneSeen = 0;		// host: the links ended taken so far (npStatus::goneSeq)
+		void netGoneIn(const npStatus& st);
+		void netWaitShow();
+		void netWaitSend(int peer = -1);
+		void netWaitEnd();
+		void netWaitIn(const uint8_t* data, size_t size);
+		void netWaitBack(int peer);
+		void netOverlaysPlace();
+		// a player drawing for a while (NPW_PEN): its slot stays, its hands off it
+		bool netDrawing = false;		// guest: asked to draw
+		qint64 netDrawAsked = 0;		// ...when (ms): a host that never says so takes no pen
+		bool netDrawSeen = false;		// ...and the host's list has said so
+		void netDrawToggle();
+		void netDrawRoster();
+		void netPenIn(int peer, int on);
+		bool netDrawMine();			// this side draws now, its slot kept
 		// tests (--np-host, --np-join): a session started, guests let in, no questions
 		int netTest = 0;		// NP_ROLE_*
 		QString netTestServer;

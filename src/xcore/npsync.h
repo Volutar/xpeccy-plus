@@ -102,6 +102,7 @@ struct npSyncStatus {
 	int frame = 0;			// the frame end the machine stands at
 	int guessed = 0;		// frames run on a guess
 	long long rollbacks = 0, replayed = 0, stalls = 0;
+	long long starved = 0;		// the machine stopped for the others' records: each a stutter
 	int delay = 0;			// D: this side's presses go in this many frames later
 	double ahead = 0;		// frames this side runs ahead of the slowest peer
 	int resyncs = 0;		// host: the machines found apart; guest: the host's machine again

@@ -165,6 +165,9 @@ struct npSession {
 	std::vector<std::string> notes;
 	unsigned screenSeq = 0;
 	std::vector<std::string> screen;
+	int endKind = NP_GONE_LEFT;	// guest: how its link to the host ended (NP_GONE_*)
+	unsigned goneSeq = 0;		// host: guests whose links ended
+	std::vector<npGoneInfo> gone;
 	bool dirty = false;
 };
 
@@ -259,6 +262,9 @@ void publish() {
 	st.server = s.server;
 	st.open = s.hc.open;
 	st.why = s.why;
+	st.endKind = s.endKind;
+	st.goneSeq = s.goneSeq;
+	st.gone = s.gone;
 	for (auto& p : s.peers) {
 		npPeerInfo pi;
 		pi.id = p->id;
@@ -268,6 +274,7 @@ void publish() {
 		pi.path = p->path;
 		pi.ping = p->up ? p->chan.pingMs() : -1;
 		pi.loss = p->up ? p->chan.lossPct() : -1;
+		pi.resent = p->chan.resent;
 		st.peers.push_back(pi);
 	}
 	for (auto& o : s.others) {
@@ -325,7 +332,7 @@ int lobby_call(const std::string& method, const std::string& url, const QJsonObj
 	return code;
 }
 
-void end_peer(int id, const std::string& why, const char* told);
+void end_peer(int id, const std::string& why, const char* told, int kind = NP_GONE_LOST);
 npPeer* find_peer_serial(uint32_t serial);
 
 typedef std::function<void(int code, const QJsonObject& reply, const std::string& why)> npReply;
@@ -509,6 +516,12 @@ bool has_candidate(const std::string& desc, const char* type) {
 
 std::atomic<int> testLoss{0};
 std::atomic<int> testDelayMs{0}, testJitterMs{0};
+std::atomic<int> testCutS{0};		// --np-cut: seconds...
+int64_t testCutAt = 0;			// ...the time the cut starts, set as the first link comes up...
+uint32_t testCutSerial = 0;		// ...on that link only (0 none, or ended): a join again is not cut
+static bool test_cut(const npPeer* p) {
+	return testCutSerial && (p->serial == testCutSerial) && (now_us() >= testCutAt);
+}
 
 // tests: packets held back before they go, in the order they were sealed
 struct npHeld {
@@ -529,6 +542,7 @@ static uint32_t test_rand() {
 void send_sealed(npPeer* p, const uint8_t* plain, size_t size) {
 	if (!p->agent || !p->crypt.ready()) return;
 	if (testLoss && ((int)(test_rand() % 100) < testLoss)) return;
+	if (test_cut(p)) return;
 	uint8_t pkt[NP_FRAG + 64];
 	if (size + NP_SEAL_OVERHEAD > sizeof(pkt)) return;
 	const size_t n = p->crypt.seal(plain, size, pkt);
@@ -618,7 +632,7 @@ npPeer* make_peer(int id, const std::string& name) {
 	return raw;
 }
 
-void end_session(const std::string& why);
+void end_session(const std::string& why, int kind = NP_GONE_LEFT);
 void send_peers();
 void patch_players();
 
@@ -629,8 +643,8 @@ void say_bye(npPeer* p, const char* why) {
 	p->chan.sendBye(why);
 }
 
-// a link ends; told: the other side is told why
-void end_peer(int id, const std::string& why, const char* told) {
+// a link ends; told: the other side is told why; kind: how (NP_GONE_*), for a link that was up
+void end_peer(int id, const std::string& why, const char* told, int kind) {
 	npSession& s = M().s;
 	for (size_t i = 0; i < s.peers.size(); i++) {
 		npPeer* p = s.peers[i].get();
@@ -638,12 +652,22 @@ void end_peer(int id, const std::string& why, const char* told) {
 		if (told) say_bye(p, told);
 		const bool wasUp = p->up;
 		const std::string name = p->name;
+		const uint32_t serial = p->serial;
 		if (p->agent) juice_destroy(p->agent);
 		s.peers.erase(s.peers.begin() + i);
 		s.dirty = true;
+		if (testCutSerial == serial) testCutSerial = 0;
 		if (s.role == NP_ROLE_HOST) {
-			note(name + (wasUp ? " left" : " did not connect") + (why.empty() ? "" : ": " + why),
-				wasUp ? "Player " + name + " left" : (why == NP_WHY_PASSWORD) ? "Player " + name + ": wrong password" : std::string());
+			if (wasUp) {
+				xlog(XLG_NET, XLL_WARN, "netplay: peer %d (%s) %s: %s", id, name.c_str(),
+					(kind == NP_GONE_LEFT) ? "left" : (kind == NP_GONE_DROPPED) ? "dropped" : "lost", why.empty() ? "-" : why.c_str());
+				s.gone.push_back({id, name, why, kind});
+				if (s.gone.size() > 8) s.gone.erase(s.gone.begin());
+				s.goneSeq++;
+			}
+			const char* went = (kind == NP_GONE_LOST) ? " was lost" : " left";
+			note(name + (wasUp ? went : " did not connect") + (why.empty() ? "" : ": " + why),
+				wasUp ? "Player " + name + went : (why == NP_WHY_PASSWORD) ? "Player " + name + ": wrong password" : std::string());
 			if (wasUp) {
 				send_peers();
 				patch_players();
@@ -651,7 +675,9 @@ void end_peer(int id, const std::string& why, const char* told) {
 			// off the server's list (announcing it again failed): with no guest left, it is over
 			if (s.unlisted && s.peers.empty()) end_session("The session is off the server's list");
 		} else {
-			end_session(why);
+			if (wasUp) xlog(XLG_NET, XLL_WARN, "netplay: the link to the host ended (%s): %s",
+				(kind == NP_GONE_LEFT) ? "left" : (kind == NP_GONE_DROPPED) ? "dropped" : "lost", why.c_str());
+			end_session(why, kind);
 		}
 		return;
 	}
@@ -680,7 +706,7 @@ void on_juice_state(juice_agent_t*, juice_state_t state, void* user) {
 			if (!p->connected && !has_candidate(p->localDesc, "srflx") && !has_candidate(p->localDesc, "relay")) {
 				why = "No UDP gets out of this network";
 			} else if (p->connected) {
-				why = "The connection was lost";
+				why = "The network path broke";
 			} else if (!relay) {
 				std::string rw = s.ice.relayWhy.empty() ? std::string("no relay") : s.ice.relayWhy;
 				rw[0] = (char)tolower((unsigned char)rw[0]);
@@ -764,6 +790,7 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 		}
 		uint8_t plain[NP_FRAG + 64];
 		if (pkt.size() > sizeof(plain) + NP_SEAL_OVERHEAD) return;
+		if (test_cut(p)) return;
 		const int n = p->crypt.open(pkt.data(), pkt.size(), plain);
 		if (n == -1) {
 			if (p->crypt.ready()) p->bad++;		// one before the hello is only early
@@ -784,6 +811,11 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 			p->path = (strstr(local, "typ relay") || strstr(remote, "typ relay")) ? NP_PATH_RELAY : NP_PATH_DIRECT;
 			p->chan.tick(t);	// the first ping now
 			s.dirty = true;
+			if (testCutS > 0) {
+				xlog(XLG_NET, XLL_INFO, "netplay test: link %d cut in %d s", id, testCutS.load());
+				testCutSerial = p->serial;
+				testCutAt = t + 1000000LL * testCutS.exchange(0);
+			}
 			if (s.role == NP_ROLE_HOST) {
 				note(p->name + " joined" + (p->path == NP_PATH_RELAY ? " (relay)" : ""), "Player " + p->name + " joined");
 				send_peers();
@@ -876,37 +908,45 @@ void on_bye(int id, const std::string& reason) {
 	npPeer* p = find_peer(id);
 	if (!p) return;
 	std::string why;
-	if (s.role == NP_ROLE_HOST) {
+	int kind = NP_GONE_LEFT;
+	if (reason == "lost") {
+		// it heard nothing from here for a while (one way of the link broken) and let go
+		why = (s.role == NP_ROLE_HOST) ? "It stopped hearing the host" : "The host stopped hearing this side";
+		kind = NP_GONE_LOST;
+	} else if (s.role == NP_ROLE_HOST) {
 		why = "";
 	} else if (reason == "dropped") {
 		why = "The host dropped this link";
+		kind = NP_GONE_DROPPED;
 	} else {
 		why = "The host ended the session";
 	}
-	end_peer(id, why, nullptr);
+	end_peer(id, why, nullptr, kind);
 }
 
 // ------------------------------------------------------------ the session
 
 void lobby_delete();
 
-// over: links ended, lobby calls stopped
-void end_session(const std::string& why) {
+// over: links ended, lobby calls stopped; kind: a guest's, how its link to the host ended
+// (NP_GONE_LOST with a why: this side found it gone, and says so)
+void end_session(const std::string& why, int kind) {
 	npSession& s = M().s;
 	if (s.role == NP_ROLE_OFF) return;
 	for (auto& p : s.peers) {
-		say_bye(p.get(), "left");
+		say_bye(p.get(), ((kind == NP_GONE_LOST) && !why.empty()) ? "lost" : "left");
 		if (p->agent) juice_destroy(p->agent);
 	}
 	s.peers.clear();
 	lobby_delete();			// by the role and state it had
 	if (s.cancel) *s.cancel = true;
-	// a guest that was in sees why it is out over the picture
-	const bool wasIn = (s.role == NP_ROLE_GUEST) && (s.state == NP_UP);
+	// a guest that was in sees why it is out on a bar of the window's: the status bar has it too
 	s.role = NP_ROLE_OFF;
 	s.state = why.empty() ? NP_OFF : NP_ENDED;
 	s.why = why;
-	if (!why.empty()) note(why, wasIn ? why : std::string());
+	s.endKind = kind;
+	testCutSerial = 0;
+	if (!why.empty()) note(why);
 	s.requests.clear();
 	s.others.clear();
 	s.othersKnown = false;
@@ -1219,7 +1259,7 @@ void tick() {
 		}
 		if (p->up) {
 			p->chan.tick(t);
-			if (t - p->chan.lastHeard() > 10000000) ends.push_back({p->id, "The connection was lost"});
+			if (t - p->chan.lastHeard() > 10000000) ends.push_back({p->id, "Not heard from for 10 seconds"});
 			if (p->chan.pingMs() != p->pingShown) {
 				p->pingShown = p->chan.pingMs();
 				s.dirty = true;
@@ -1264,8 +1304,23 @@ void np_host(const npHostConf& conf) {
 	});
 }
 
+static std::mutex lastJoinMx;
+static npJoinConf lastJoin;		// the password too: memory only
+static bool lastJoinSet = false;
+
+bool np_join_last(npJoinConf* conf) {
+	std::lock_guard<std::mutex> grd(lastJoinMx);
+	if (lastJoinSet && conf) *conf = lastJoin;
+	return lastJoinSet;
+}
+
 void np_join(const npJoinConf& conf) {
 	setup_once();
+	{
+		std::lock_guard<std::mutex> grd(lastJoinMx);
+		lastJoin = conf;
+		lastJoinSet = true;
+	}
 	post([conf]() {
 		npSession& s = M().s;
 		begin(NP_ROLE_GUEST);
@@ -1367,14 +1422,14 @@ void np_set_open(bool open) {
 	});
 }
 
-void np_drop(int peer) {
-	post([peer]() {
-		if (M().s.role == NP_ROLE_HOST) end_peer(peer, "dropped by the host", "dropped");
+void np_drop(int peer, const std::string& why, bool lost) {
+	post([peer, why, lost]() {
+		if (M().s.role == NP_ROLE_HOST) end_peer(peer, why, lost ? "lost" : "dropped", lost ? NP_GONE_LOST : NP_GONE_DROPPED);
 	});
 }
 
-void np_leave() {
-	post([]() {end_session(std::string());});
+void np_leave(const std::string& why) {
+	post([why]() {end_session(why, why.empty() ? NP_GONE_LEFT : NP_GONE_LOST);});
 }
 
 void np_close() {
@@ -1474,4 +1529,8 @@ void np_test_delay(int ms, int jitter) {
 
 int np_test_delay_ms() {
 	return testDelayMs;
+}
+
+void np_test_cut(int s) {
+	testCutS = s;
 }

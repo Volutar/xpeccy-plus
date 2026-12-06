@@ -171,6 +171,7 @@ void help() {
 	printf("--np-seed N\t\ttests: ...from this seed\n");
 	printf("--np-loss N\t\ttests: N %% of the link's packets lost\n");
 	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
+	printf("--np-cut S\t\ttests: the first link goes dead S s after it is up\n");
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
 	printf("--np-files F1;F2\ttests: ...and opens these files, started (another machine, autostart)\n");
@@ -1266,6 +1267,8 @@ int main(int ac,char** av) {
 				npTestSeed = (unsigned)strtoul(av[i++], NULL, 0);
 			} else if (!strcmp(parg,"--np-loss")) {
 				np_test_loss(atoi(av[i++]));
+			} else if (!strcmp(parg,"--np-cut")) {
+				np_test_cut(atoi(av[i++]));
 			} else if (!strcmp(parg,"--np-cost")) {
 				int us = 0, frames = 0;
 				sscanf(av[i++], "%i/%i", &us, &frames);
