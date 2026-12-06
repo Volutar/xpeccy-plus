@@ -110,8 +110,8 @@ Settings...**, open its settings. The window shows every change at once.
   along their walls; **Hexagons with running light** - the same, with red light running
   along the channels while the machine runs; **Your picture** - one named `backdrop.png` or
   `backdrop.jpg` in the `bezels` folder of the configuration, which covers the whole window
-  (carbon fiber while there is none). **Frame** and **Themed Frame** have carbon fiber at
-  first. With **Fill inside** nothing is behind the cabinet.
+  (carbon fiber while there is none). **Frame** and **Themed Frame** have your picture at
+  first, or carbon fiber without one. With **Fill inside** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either. Cabinets of your own are small text files: see `res/bezels/README.md`.
