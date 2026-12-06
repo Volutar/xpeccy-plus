@@ -376,9 +376,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QPoint fsHome;		// where the window goes back to from fullscreen, taken on the way in
 		QSize fsFree;		// and the size it goes back to, if it had one of its own (winFree)
 		QRect fsNormal;		// a maximized one: what Restore gives back afterwards
-		// the borderless window (conf.win.borderless): the picture only, moved by a drag on
-		// it, resized from its edges (emw_mouse.cpp)
+		// the borderless window: the picture only, moved and resized by the mouse (emw_mouse.cpp)
 		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
+		bool fsLast = false;		// the last updateWindow() was fullscreen's
 		QRect blHome;		// the framed window's client area it came from, none if maximized or unknown
 		bool blHomeFree = false;	// ...and whether that was a size of its own (winFree)
 		QPoint blPos;		// the framed window's place (winpos), kept from the moves on the way out
@@ -393,10 +393,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void blKeep();
 		QRect blPlace(const QRect& pic);
 		bool barsOver();
-		// the band along its edges that resizes it, a corner's length along each side, and
-		// how much of it a screen must show for its place to stand
+		// the edge band, a corner's length, and how much of the kept place a screen must show
 		enum {BL_EDGE = 6, BL_CORNER = 16, BL_SEEN = 64};
 		enum {BL_WAIT_MS = 250};	// the most the frame given back is waited for
+		enum {BL_SETTLE_MS = 300};	// a window that covers the screen is made a line taller after this
 		enum {BLD_NONE = 0, BLD_ARMED, BLD_MOVE, BLD_SIZE};
 		int blDrag = BLD_NONE;		// a press that may move it, or a move or resize done here
 		Qt::Edges blEdges;		// the edges a resize done here takes

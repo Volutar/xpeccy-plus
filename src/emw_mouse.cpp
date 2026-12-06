@@ -373,14 +373,12 @@ void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	mouseRead();
 }
 
-// The borderless window, by the mouse when it is not the machine's: moved by a drag on
-// the picture, resized from its edges. The system does both where Qt can ask it to
-// (Qt 5.15, not macOS's resize); else they are done here, from the moves.
+// The borderless window moved by a drag and resized from its edges: by the system where Qt 5.15 can, else here
 
 // the edges under the pointer, in a band along them; a corner takes both
 Qt::Edges MainWin::blEdgesAt(QPoint at) {
 	Qt::Edges e;
-	if (!conf.win.borderless || conf.vid.fullScreen || grabMice || frame->isMaximized()) return e;
+	if (!conf.win.borderless || conf.vid.fullScreen || grabMice || frame->isMaximized() || conf.zx->flgDBG) return e;
 	const int w = width();
 	const int h = height();
 	const bool l = at.x() < BL_EDGE;
@@ -442,10 +440,9 @@ void MainWin::blArm(QPoint gpos) {
 	blGeo = frame->geometry();
 }
 
-// The button held, the pointer moved: past the drag distance the window goes with it.
-// Says whether the move was the drag's.
+// Past the drag distance the window follows the pointer; true if the move was the drag's
 bool MainWin::blDragTo(QMouseEvent* ev) {
-	if (!(ev->buttons() & Qt::LeftButton) || grabMice) {
+	if (!(ev->buttons() & Qt::LeftButton) || grabMice || !conf.win.borderless || conf.vid.fullScreen || frame->isMaximized()) {
 		blDrag = BLD_NONE;
 		return false;
 	}

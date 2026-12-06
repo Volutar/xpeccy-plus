@@ -970,7 +970,11 @@ int hotkeys_mouse(const xHotkeySet& set, int id) {
 	if (set.preset == HKP_CUSTOM) {
 		auto it = set.mouse.find(id);
 		if (it != set.mouse.end()) return it->second;
-		return hotkeys_mouse_default(id);
+		// an action newer than the set: its default only if the set has not given that gesture away
+		const int g = hotkeys_mouse_default(id);
+		for (const auto& m : set.mouse)
+			if (g && (m.second == g)) return 0;
+		return g;
 	}
 	return hotkeys_mouse_default(id);
 }
