@@ -953,7 +953,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	fld_put(b, comp->ts, fld_ts);
 	sb_byte(b, ext_chip_index(comp->ts, comp->ts->curChip));
 	rec_end(b, mark);
-	ts_state_capture(comp->ts);
+	if (!ext_for_sum) ts_state_capture(comp->ts);	// a sum takes no fm blob
 	for (i = 0; i < 4; i++) {
 		aymChip* chip = ts_chip(comp->ts, i);
 		void* fm = NULL;

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "ymfm/ymfm_opn.h"	// instantiates the engine for us, at its end
+#include "ymfm/ymfm_fm.ipp"	// the channels' and operators' save_restore, for take_sound
 
 extern "C" {
 #include "ayym.h"
@@ -49,23 +50,23 @@ public:
 		m_regs.save_restore(ss);
 	}
 
-	// src's sound, the part above kept: all over, then that back (ymfm saves no less)
+	// the sound alone, named: a field ymfm adds stays the machine's
+	void save_restore_sound(ymfm::ymfm_saved_state& ss) {
+		ss.save_restore(m_env_counter);
+		for (uint32_t c = 0; c < CHANNELS; c++)
+			m_channel[c]->save_restore(ss);
+		for (uint32_t o = 0; o < OPERATORS; o++)
+			m_operator[o]->save_restore(ss);
+	}
+
 	void take_sound(xengine& src) {
-		std::vector<uint8_t> own, all;
+		std::vector<uint8_t> buf;
 		{
-			ymfm::ymfm_saved_state ss(own, true);
-			save_restore_machine(ss);
+			ymfm::ymfm_saved_state ss(buf, true);
+			src.save_restore_sound(ss);
 		}
-		{
-			ymfm::ymfm_saved_state ss(all, true);
-			src.save_restore(ss);
-		}
-		{
-			ymfm::ymfm_saved_state ss(all, false);
-			save_restore(ss);
-		}
-		ymfm::ymfm_saved_state ss(own, false);
-		save_restore_machine(ss);
+		ymfm::ymfm_saved_state ss(buf, false);
+		save_restore_sound(ss);
 		invalidate_caches();
 	}
 };
@@ -233,28 +234,19 @@ public:
 
 	int out() const { return m_last; }
 
-	// another core's sound into this one (ym2203_take_sound)
+	// another core's sound into this one (ym2203_take_sound); m_recheck as a whole load has it
 	void take_sound(xfm& src) {
 		m_fm.take_sound(src.m_fm);
 		m_last = src.m_last;
+		m_recheck = src.m_recheck;
 	}
 
 	// what the machine reads (ym2203_sum_part): not the sound, nor m_recheck (full cores only)
 	int sum_part(const void** ptr) {
 		ymfm::ymfm_saved_state ss(m_sum, true);
 		m_fm.save_restore_machine(ss);
-		sr64(ss, m_clocks);
-		sr64(ss, m_frac);
-		sr64(ss, m_timer_at[0]);
-		sr64(ss, m_timer_at[1]);
-		sr64(ss, m_busy_end);
-		ss.save_restore(m_fmcnt);
-		ss.save_restore(m_timer_on[0]);
-		ss.save_restore(m_timer_on[1]);
-		ss.save_restore(m_adr);
-		ss.save_restore(m_key[0]);
-		ss.save_restore(m_key[1]);
-		ss.save_restore(m_key[2]);
+		sr_clock(ss);
+		sr_latch(ss);
 		*ptr = m_sum.data();
 		return (int)m_sum.size();
 	}
@@ -294,6 +286,14 @@ private:
 	// one field list for both directions, ymfm's own idiom
 	void save_restore(ymfm::ymfm_saved_state& ss) {
 		m_fm.save_restore(ss);
+		sr_clock(ss);
+		ss.save_restore(m_recheck);
+		sr_latch(ss);
+		ss.save_restore(m_last);
+	}
+
+	// the clock, the timers and busy (save_restore, sum_part)
+	void sr_clock(ymfm::ymfm_saved_state& ss) {
 		sr64(ss, m_clocks);
 		sr64(ss, m_frac);
 		sr64(ss, m_timer_at[0]);
@@ -302,12 +302,14 @@ private:
 		ss.save_restore(m_fmcnt);
 		ss.save_restore(m_timer_on[0]);
 		ss.save_restore(m_timer_on[1]);
-		ss.save_restore(m_recheck);
+	}
+
+	// the address latch and the keys the debugger shows (save_restore, sum_part)
+	void sr_latch(ymfm::ymfm_saved_state& ss) {
 		ss.save_restore(m_adr);
 		ss.save_restore(m_key[0]);
 		ss.save_restore(m_key[1]);
 		ss.save_restore(m_key[2]);
-		ss.save_restore(m_last);
 	}
 
 	// ymfm's serialiser stops at 32 bits

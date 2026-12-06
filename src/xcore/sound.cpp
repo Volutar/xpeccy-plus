@@ -519,10 +519,7 @@ static void snd_fm_load(aymChip* chip, const aymChip* was, const std::vector<uns
 	snd_chip_add_time(chip, extra);
 }
 
-// The copy's fm sound (src, packed in fm) into the machine's chip, carried on in a chip
-// of its own by the time the copy was not handed (TSound.advNs). Only the sound: the
-// clock, timers and registers stay the machine's - the copy follows them, is not them
-// (a netplay rollback has it hear frames twice), and the gui's sets may lag in it
+// the copy's fm sound, carried on by TSound.advNs, into the machine's chip; the rest stays its
 static void snd_fm_adopt(Computer* comp, aymChip* dst, const aymChip* src, const std::vector<unsigned char>& fm) {
 	aymChip tmp = *src;
 	tmp.fm = NULL;
