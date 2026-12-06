@@ -56,6 +56,14 @@ QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
+// this program, as a lobby lists it: the version and what netplay compares
+std::string net_app();
+// the program the session joined last runs, as its lobby listed it ("Xpeccy+ 2026.12..."),
+// empty if not known: a host too old to say its version in its refusal
+extern std::string net_join_app;
+// a lobby's program text and this build: the session can be joined, and if not, why;
+// other: a build of another core (it plays, with a warning)
+bool net_app_compatible(const std::string& app, QString* why, bool* other);
 // --role's, for the host too: its own role from each session's start (NPRO_*), -1 a player
 extern int net_host_role;
 // with no window: host a session as the Host window last set it (--host, Host at start);

@@ -36,6 +36,25 @@ if (GIT_FOUND)
 		set(XCOMMIT "")
 	endif()
 endif()
+
+# the core: a hash of the sources that decide what the machine does in a netplay session,
+# so two builds of other commits that run it the same play together. Line ends left out:
+# a CRLF and an LF checkout of one commit are one core
+file(GLOB_RECURSE core_files RELATIVE ${SRC_DIR}
+	${SRC_DIR}/src/libxpeccy/*.c ${SRC_DIR}/src/libxpeccy/*.h
+	${SRC_DIR}/src/libxpeccy/*.cpp ${SRC_DIR}/src/libxpeccy/*.hpp ${SRC_DIR}/src/libxpeccy/*.ipp
+	${SRC_DIR}/src/xcore/npsync.cpp ${SRC_DIR}/src/xcore/npsync.h
+	${SRC_DIR}/src/xcore/machines.cpp)
+list(SORT core_files)
+set(core_sums "")
+foreach(f ${core_files})
+	file(READ ${SRC_DIR}/${f} text)
+	string(REPLACE "\r" "" text "${text}")
+	string(SHA256 sum "${text}")
+	string(APPEND core_sums "${f} ${sum}\n")
+endforeach()
+string(SHA256 XCORE "${core_sums}")
+string(SUBSTRING ${XCORE} 0 12 XCORE)
 configure_file(${ID_IN_FILE} ${ID_OUT_FILE}.tmp @ONLY)
 execute_process(COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ID_OUT_FILE}.tmp ${ID_OUT_FILE})
 file(REMOVE ${ID_OUT_FILE}.tmp)

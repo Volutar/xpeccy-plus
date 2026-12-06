@@ -8,6 +8,7 @@
 #include "../xcore/download.h"
 #include "../xcore/npsync.h"
 #include "version.h"
+#include "../xcore/buildinfo.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -147,8 +148,40 @@ static std::string net_name() {
 	return n.isEmpty() ? std::string("Player") : n.toStdString();
 }
 
-static std::string net_app() {
-	return XPRODUCT " " XVERSION;
+// The program, as a lobby lists it and a host is asked: the version, then "n<NP_PROTO>.<six
+// of the core's hash>" for the other side to tell before Join whether it plays (the
+// lobby keeps 40 characters of it)
+#define NET_CORE_CHARS	6
+
+std::string net_app() {
+	return std::string(XPRODUCT " " XVERSION " n") + std::to_string(NP_PROTO) + "." + xb_core().substr(0, NET_CORE_CHARS);
+}
+
+std::string net_join_app;
+
+bool net_app_compatible(const std::string& app, QString* why, bool* other) {
+	*other = false;
+	const QStringList w = QString::fromStdString(app).split(' ', X_SkipEmptyParts);
+	if ((w.size() < 2) || (w[0] != XPRODUCT)) {
+		*why = "Another program: " + QString::fromStdString(app);
+		return false;
+	}
+	const QString ver = QString::fromStdString(xb_version_words(w[1].toStdString()));
+	const QString tag = (w.size() > 2) ? w.last() : QString();
+	const int dot = tag.indexOf('.');
+	if (!tag.startsWith('n') || (dot < 2)) {
+		*why = QString("Xpeccy+ %0 plays only with its own build").arg(ver);
+		return false;
+	}
+	if (tag.mid(1, dot - 1).toInt() != NP_PROTO) {
+		*why = QString("Xpeccy+ %0 talks another netplay; take the same build").arg(ver);
+		return false;
+	}
+	if (tag.mid(dot + 1) != QString::fromStdString(xb_core().substr(0, NET_CORE_CHARS))) {
+		*why = QString("Xpeccy+ %0, another build: it plays, may jump back").arg(ver);
+		*other = true;
+	}
+	return true;
 }
 
 static QString net_machine() {
@@ -346,6 +379,7 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 					c.session = s.id;
 					c.name = net_name();
 					c.app = net_app();
+					net_join_app = s.app;
 					c.password = h->password.toStdString();
 					np_join(c);
 					return;
@@ -393,6 +427,7 @@ class xNetJoinWin : public QDialog {
 		QStringList listed;
 		QMap<QString, std::vector<npSessionInfo>> found;
 		QMap<QString, QString> failed;
+		QString shownWhy;		// the picked session's build, said in state
 		void pick();
 		void join();
 		void got(unsigned refresh, const QString& from, bool ok, const std::vector<npSessionInfo>& sessions, const QString& why);
@@ -527,7 +562,15 @@ void xNetJoinWin::got(unsigned refresh, const QString& from, bool ok, const std:
 		it->setTextAlignment(COL_PLAYERS, Qt::AlignCenter);
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
-		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app), QUrl(on).host()}));
+		// a build that cannot play here is grey and says why; one of another core plays
+		QString why;
+		bool other = false;
+		const bool can = net_app_compatible(s.app, &why, &other);
+		it->setData(COL_PLAYERS, Qt::UserRole, can);
+		it->setData(COL_MACHINE, Qt::UserRole, QString::fromStdString(s.app));
+		it->setData(COL_NAME, Qt::UserRole + 1, why);
+		if (!can) for (int c = COL_NAME; c <= COL_PASS; c++) it->setForeground(c, list->palette().color(QPalette::Disabled, QPalette::Text));
+		it->setToolTip(COL_NAME, net_tip({why.isEmpty() ? QString::fromStdString(s.app) : why, QUrl(on).host()}));
 		it->setToolTip(COL_HOST, net_tip({it->text(COL_HOST)}));		// cut short in a narrow column
 		it->setToolTip(COL_MACHINE, net_tip({it->text(COL_MACHINE)}));
 	}
@@ -544,7 +587,11 @@ void xNetJoinWin::pick() {
 	QTreeWidgetItem* it = list->currentItem();
 	const bool locked = it && it->data(COL_PASS, Qt::UserRole).toBool();
 	pass->setEnabled(locked);
-	joinBtn->setEnabled(it && !asking);
+	joinBtn->setEnabled(it && !asking && it->data(COL_PLAYERS, Qt::UserRole).toBool());
+	const QString why = it ? it->data(COL_NAME, Qt::UserRole + 1).toString() : QString();
+	if (!why.isEmpty() && !asking) state->setText(why);
+	else if (!shownWhy.isEmpty() && (state->text() == shownWhy)) state->clear();
+	shownWhy = asking ? QString() : why;
 }
 
 void xNetJoinWin::join() {
@@ -564,6 +611,7 @@ void xNetJoinWin::join() {
 	c.app = net_app();
 	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
 	net_join_role = role->currentData().toInt();
+	net_join_app = it->data(COL_MACHINE, Qt::UserRole).toString().toStdString();
 	net_keep_server(url);
 	saveConfig();
 	asking = true;

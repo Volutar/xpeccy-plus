@@ -703,7 +703,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		std::string netOwnMac;			// guest: its machine before a join switched it, till the game
 		std::string netHomeMac;			// guest: its machine before the game, till the session ends
 		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
-		bool netTakeMachine(const std::string& id, const std::string& sig);
+		bool netTakeMachine(const std::string& id, const std::string& sig, const std::string& hints, std::string* why);
+		// builds of another core in the session: host - the guests', by peer; guest - the
+		// host's (key 0). Its version in words; resyncs then say the builds may be why
+		QMap<int, QString> netOtherBuild;
+		int netResyncSeen = 0;
 		int netPauseMask(int msk, bool on);
 		// a guest's Pause (Guests' Pause, NPGP_*)
 		QMap<int, qint64> netPauseAsk;		// host: the guests asking for a pause, since when

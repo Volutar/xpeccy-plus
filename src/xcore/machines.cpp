@@ -24,6 +24,9 @@
 #include "vscalers.h"
 #include "sysnext.h"
 #include "npsync.h"
+#include "../libxpeccy/xhash.h"
+
+#include <QDirIterator>
 
 #include <fstream>
 #include <algorithm>
@@ -624,6 +627,39 @@ static xMachine mac_build(const QString& id, int depth, bool withUser) {
 	return mac;
 }
 
+// The lines mac_build applies, in its order over mac_defaults: what the machine is
+// whatever this build ships - netplay's signature. "inherit" is done with; a Next's
+// user lines go as mac_build drops them (next: the running core is one)
+static QList<xMacLine> mac_def_lines(const QString& id, int depth, bool withUser, bool next) {
+	const QList<xMacLine>& lines = macSrc.value(id).lines;
+	const QList<xMacLine>& mine = macUsr.value(id).lines;
+	QString parent;
+	foreach(const xMacLine& ln, lines)
+		if ((ln.sect == "machine") && (ln.name == "inherit")) parent = QString::fromLocal8Bit(ln.val.c_str());
+	foreach(const xMacLine& ln, mine)
+		if ((ln.sect == "machine") && (ln.name == "inherit")) parent = QString::fromLocal8Bit(ln.val.c_str());
+	QList<xMacLine> res;
+	if (!parent.isEmpty() && mac_known(parent) && (depth <= 8))
+		res = mac_def_lines(parent, depth + 1, false, next);
+	QList<xMacLine> own = lines;
+	if (withUser) own += next ? mac_next_drop(mine) : mine;
+	foreach(const xMacLine& ln, own)
+		if (!((ln.sect == "machine") && (ln.name == "inherit"))) res << ln;
+	return res;
+}
+
+// a machine of lines alone, as mac_build makes one with no parent (netplay: the host's)
+static xMachine mac_of_lines(const std::string& id, const QList<xMacLine>& lines) {
+	xMachine mac;
+	mac_defaults(mac);
+	mac.id = id;
+	mac_apply(mac, lines);
+	if (mac.snd.lay == mac.psgStereo) mac.snd.lay = LAY_MACHINE;
+	if (mac.snd.board == mac.beepType) mac.snd.board = BOARD_MACHINE;
+	if (mac.name.empty()) mac.name = mac.id;
+	return mac;
+}
+
 // load
 
 static void mac_scan_dir(const QString& dir, QMap<QString, xMacFile>& dst) {
@@ -697,6 +733,7 @@ const QList<xMachine>& xm_list() {
 
 // netplay: the host's machine on a guest, out of the list and never written (xm_borrow)
 static xMachine macBorrowed;
+static QList<xMacLine> macBorrowLines;	// the host's lines it was made of, its ROMs left out
 static bool macBorrow = false;
 
 bool xm_borrowed() {
@@ -997,9 +1034,10 @@ static void mac_rom_warn() {
 }
 
 // A card's ROM image into buf, #FF where the file does not reach; the path of a
-// file that is not there, empty when it was read or none was named
-static std::string mac_read_card_rom(const std::string& name, unsigned char* buf, size_t size) {
+// file that is not there, empty when it was read or none was named. got: the bytes read
+static std::string mac_read_card_rom(const std::string& name, unsigned char* buf, size_t size, size_t* got = NULL) {
 	memset(buf, 0xff, size);
+	if (got) *got = 0;
 	if (name.empty()) return std::string();
 	std::string fpath = xm_rom_path(name);
 	FILE* file = rom_open(fpath);
@@ -1007,10 +1045,38 @@ static std::string mac_read_card_rom(const std::string& name, unsigned char* buf
 		xlog(XLG_CONF, XLL_ERROR, "can't load ROM file '%s'", fpath.c_str());
 		return fpath;
 	}
-	if (fread(buf, 1, size, file) < size)
+	size_t n = fread(buf, 1, size, file);
+	if (n < size)
 		xlog(XLG_CONF, XLL_WARN, "short read from '%s'", fpath.c_str());
+	if (got) *got = n;
 	fclose(file);
 	return std::string();
+}
+
+// The ROM files the running machine was loaded from, as read: by slot ("rom0", "gs",
+// "font"), the file's name, where in it and how much, and a hash of those bytes. Netplay's
+// signature has the hashes, not the names: two sides with the same bytes in files of
+// other names run the same machine, and a guest finds the host's ROMs by them
+typedef struct {
+	std::string name;
+	int foff;		// bytes
+	int len;
+	unsigned long long hash;
+} macRomPiece;
+
+static QMap<QString, macRomPiece> romPieces;
+
+static unsigned long long rom_hash(const void* data, size_t n) {
+	return x_mix64(0xcbf29ce484222325ULL, data, n);
+}
+
+static void rom_piece(const QString& slot, const std::string& name, int foff, const void* data, int len) {
+	macRomPiece pc;
+	pc.name = name;
+	pc.foff = foff;
+	pc.len = len;
+	pc.hash = rom_hash(data, len);
+	romPieces.insert(slot, pc);
 }
 
 // the NeoGS flash that could not be read: told while the card is a NeoGS, as
@@ -1061,6 +1127,7 @@ int xm_gs_of(Computer* comp) {
 // the text mode font as the power leaves it (see xm_set_roms); a missing file is
 // told to the user at the machine's setup, not again at every Hard Reset
 static void mac_load_font(Computer* comp, const std::string& fntf, bool tell) {
+	romPieces.remove("font");
 	if (fntf.empty()) {
 		vid_fnt_del(comp->vid);
 		return;
@@ -1075,6 +1142,7 @@ static void mac_load_font(Computer* comp, const std::string& fntf, bool tell) {
 		if (data) {		// else the font stays as it was
 			comp->vid->font.data = data;
 			comp->vid->font.size = (int)fread(data, 1, size, file);
+			rom_piece("font", fntf, 0, data, comp->vid->font.size);
 		}
 		fclose(file);
 	} else {
@@ -1091,6 +1159,8 @@ static void mac_load_rom(Computer* comp, const QList<xRomFile>& roms, const std:
 	memset(comp->mem->romData, 0xff, MEM_512K);
 	comp->romCustom = 0;
 	romMissing.clear();
+	for (const QString& k : romPieces.keys())
+		if (k != "font") romPieces.remove(k);		// the font is loaded apart
 	foreach(xRomFile xrf, roms) {
 		int foff = xrf.foffset * 1024;
 		int roff = xrf.roffset * 1024;
@@ -1117,6 +1187,8 @@ static void mac_load_rom(Computer* comp, const QList<xRomFile>& roms, const std:
 			fseek(file, foff, SEEK_SET);
 			if (fread(comp->mem->romData + roff, fsze, 1, file) != 1)
 				xlog(XLG_CONF, XLL_WARN, "short read from '%s'", fpath.c_str());
+			else
+				rom_piece(QString("rom%1").arg(xrf.roffset / 16), xrf.name, foff, comp->mem->romData + roff, fsze);
 		}
 		fclose(file);
 	}
@@ -1124,8 +1196,10 @@ static void mac_load_rom(Computer* comp, const QList<xRomFile>& roms, const std:
 	if (romsz < MEM_16K) romsz = MEM_16K;
 	memSetSize(comp->mem, -1, romsz);
 	comp_heat_sync(comp);
-	fpath = mac_read_card_rom(gsf, comp->gs->romGS, GS_ROM_SIZE);
+	size_t gsGot = 0;
+	fpath = mac_read_card_rom(gsf, comp->gs->romGS, GS_ROM_SIZE, &gsGot);
 	if (!fpath.empty()) mac_rom_missing("General Sound", fpath);
+	if (gsGot) rom_piece("gs", gsf, 0, comp->gs->romGS, (int)gsGot);
 	gs_rom_refresh(comp->gs);		// the NeoGS image stays as xm_set_ngs_rom read it
 	mac_tell_ngs(comp);
 	if (withfnt)				// else leave the font the machine put there
@@ -1757,34 +1831,163 @@ bool xm_set(std::string id) {
 	return true;
 }
 
-// a peer's ROM: a plain file name (a bank's past its numbers), no folder, no drive (C:x is
-// the current folder of drive C), nothing to step out with
-static bool rom_plain_name(const std::string& key, const std::string& val) {
-	std::vector<int> num;
-	const std::string name = ((key.compare(0, 3, "rom") == 0) && (key.size() > 3) && isdigit((unsigned char)key[3])) ? split_tail_nums(val, 2, num) : val;
-	if (name.empty()) return true;		// a bank emptied
-	if ((name == ".") || (name == "..")) return false;
-	for (char c : name)
-		if ((c == '/') || (c == '\\') || (c == ':') || ((unsigned char)c < 32)) return false;
-	// nor a Windows device (CON, NUL, COM1, CONIN$...), whatever follows its first dot
-	std::string stem = name.substr(0, name.find('.'));
-	while (!stem.empty() && (stem.back() == ' ')) stem.pop_back();
-	for (char& c : stem) c = (char)toupper((unsigned char)c);
-	static const char* const devices[] = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$", NULL};
-	for (int i = 0; devices[i]; i++)
-		if (stem == devices[i]) return false;
-	if ((stem.size() == 4) && ((stem.compare(0, 3, "COM") == 0) || (stem.compare(0, 3, "LPT") == 0)) && isdigit((unsigned char)stem[3])) return false;
+// NETPLAY: THE MACHINE AS TEXT
+//
+// The signature is what the machine is, whatever build made it: the definition's lines
+// as mac_build applies them (inherited, shipped, the user's), what the running machine
+// changed on that, and a hash of each ROM file's bytes read - not its name. Equal means
+// the same machine. A guest builds the host's from those lines over the code's defaults
+// (xm_borrow), so a machine of the host's own and a definition one build ships otherwise
+// both come over. The user's sound and view picks are no part of it.
+
+static bool mac_sig_line(const xMacLine& ln) {
+	if (ln.sect == "rom") return ln.name == "banks";		// the files go by their hashes
+	if ((ln.sect == "sound") && ((ln.name == "psg.layout") || (ln.name == "board.filter"))) return false;
+	if ((ln.sect == "video") && (ln.name == "border.any")) return false;
 	return true;
 }
 
-// the host's machine for a netplay session: its shipped one with the signature's lines over
-// it, as a user file of them would make it
-bool xm_borrow(const std::string& sig) {
+static std::string rom_hex(unsigned long long v) {
+	return QString::number(v, 16).rightJustified(16, '0').toStdString();
+}
+
+// where a guest looks for the host's ROMs first: each slot's offset and the file's own
+// name, not its path (the host's folders are none of the guest's business)
+std::string xm_rom_hints() {
+	std::string res;
+	for (auto it = romPieces.constBegin(); it != romPieces.constEnd(); ++it) {
+		std::string name = it.value().name;
+		const size_t cut = name.find_last_of("/\\:");
+		if (cut != std::string::npos) name = name.substr(cut + 1);
+		res += it.key().toStdString() + "=" + std::to_string(it.value().foff) + ":" + name + "\n";
+	}
+	return res;
+}
+
+// a signature's lines as key -> value, the last of a key winning, the id under ""
+static QList<QPair<std::string, std::string>> sig_lines(const std::string& sig) {
+	QList<QPair<std::string, std::string>> res;
+	size_t at = 0;
+	bool first = true;
+	while (at <= sig.size()) {
+		size_t next = sig.find('\n', at);
+		if (next == std::string::npos) next = sig.size();
+		const std::string ln = sig.substr(at, next - at);
+		at = next + 1;
+		std::string key, val;
+		if (first) {
+			val = ln;
+			first = false;
+		} else {
+			const size_t eq = ln.find('=');
+			if (eq == std::string::npos) continue;
+			key = ln.substr(0, eq);
+			val = ln.substr(eq + 1);
+		}
+		bool set = false;
+		for (auto& kv : res) if (kv.first == key) {kv.second = val; set = true;}
+		if (!set) res << qMakePair(key, val);
+	}
+	return res;
+}
+
+static std::string rom_slot_words(const std::string& slot) {
+	if (slot == "gs") return "the General Sound ROM";
+	if (slot == "font") return "the font";
+	if ((slot.size() > 3) && (slot.compare(0, 3, "rom") == 0)) return "ROM " + slot.substr(3);
+	return slot;
+}
+
+// what differs between the host's machine and a guest's, in words for the guest: the
+// first three things, the host's value and the guest's
+std::string xm_sig_differs(const std::string& host, const std::string& guest) {
+	const auto a = sig_lines(host), b = sig_lines(guest);
+	if (a.value(0).second != b.value(0).second)		// another machine: its lines all differ
+		return "the machine is " + a.value(0).second + " (yours " + b.value(0).second + ")";
+	auto find = [](const QList<QPair<std::string, std::string>>& l, const std::string& k, bool* has) {
+		for (const auto& kv : l) if (kv.first == k) {*has = true; return kv.second;}
+		*has = false;
+		return std::string();
+	};
+	std::vector<std::string> keys;
+	for (const auto& kv : a) keys.push_back(kv.first);
+	for (const auto& kv : b) if (std::find(keys.begin(), keys.end(), kv.first) == keys.end()) keys.push_back(kv.first);
+	std::vector<std::string> said;
+	for (const std::string& k : keys) {
+		bool ha, hb;
+		const std::string va = find(a, k, &ha), vb = find(b, k, &hb);
+		if (ha && hb && (va == vb)) continue;
+		if (k.empty()) said.push_back("the machine is " + va + " (yours " + vb + ")");
+		else if (k.compare(0, 4, "rom.") == 0 && k != "rom.banks")
+			said.push_back(rom_slot_words(k.substr(4)) + (ha ? (hb ? " has other bytes" : ": you have none") : ": the host has none"));
+		else
+			said.push_back(k.substr(k.find('.') + 1) + " " + (ha ? va : "unset") + " (yours " + (hb ? vb : "unset") + ")");
+	}
+	std::string res;
+	for (size_t i = 0; (i < said.size()) && (i < 3); i++) res += (i ? ", " : "") + said[i];
+	if (said.size() > 3) res += " and " + std::to_string(said.size() - 3) + " more";
+	return res;
+}
+
+// The ROM folder's files, listed once for a borrow; the guest opens only what its own
+// listing gives, never a name a peer sent
+#define ROM_FIND_FILES	4096
+#define ROM_FIND_SIZE	(4 << 20)
+
+struct romSearch {
+	QString dir;
+	QStringList files;
+	QHash<QString, QByteArray> data;
+	bool listed = false;
+};
+
+// a file of the folder with the piece's bytes: the one of its name first, at its offset
+// first; off is where. anyOffset off: only from the file's start (a card's ROM, the font)
+static bool rom_find(romSearch& rs, const macRomPiece& want, const QString& hintName, int hintOff, bool anyOffset, QString* rel, int* off) {
+	if (!rs.listed) {
+		rs.listed = true;
+		QDirIterator it(rs.dir, QDir::Files, QDirIterator::Subdirectories);
+		while (it.hasNext() && (rs.files.size() < ROM_FIND_FILES)) rs.files << it.next();
+	}
+	QStringList order;
+	for (const QString& f : rs.files)
+		if (QFileInfo(f).fileName().compare(hintName, Qt::CaseInsensitive) == 0) order << f;
+	for (const QString& f : rs.files) if (!order.contains(f)) order << f;
+	for (const QString& f : order) {
+		const qint64 size = QFileInfo(f).size();
+		if ((size < want.len) || (size > ROM_FIND_SIZE)) continue;
+		if (!rs.data.contains(f)) {
+			QFile file(f);
+			rs.data.insert(f, file.open(QFile::ReadOnly) ? file.readAll() : QByteArray());
+		}
+		const QByteArray& d = rs.data[f];
+		QList<int> offs;
+		if (anyOffset && (hintOff >= 0) && !(hintOff & 0x3ff)) offs << hintOff;
+		offs << 0;
+		if (anyOffset) for (int o = MEM_16K; o + want.len <= d.size(); o += MEM_16K) offs << o;
+		for (int o : offs) {
+			if (o + want.len > d.size()) continue;
+			if (rom_hash(d.constData() + o, want.len) != want.hash) continue;
+			*rel = QDir(rs.dir).relativeFilePath(f);
+			*off = o;
+			return true;
+		}
+	}
+	return false;
+}
+
+// The host's machine for a netplay session, from its signature: its lines over the code's
+// defaults, its ROMs found by their bytes in this side's ROM folder. Kept nowhere; why
+// says what could not be had
+bool xm_borrow(const std::string& sig, const std::string& hints, std::string* why) {
 	const size_t eol = sig.find('\n');
 	const std::string id = sig.substr(0, eol);
-	const xMachine* base = xm_ships(id) ? xm_stock(id) : NULL;
-	if (!base) return false;
+	if (id.empty() || (id.size() > 64) || (id.find_first_of("/\\:") != std::string::npos)) {
+		if (why) *why = "the host's machine has no name to go by";
+		return false;
+	}
 	QList<xMacLine> lines;
+	QList<QPair<QString, macRomPiece>> want;
 	// split as bytes: a value is the host's file's, in whatever encoding it has
 	for (size_t at = eol; at != std::string::npos;) {
 		const size_t next = sig.find('\n', at + 1);
@@ -1792,17 +1995,75 @@ bool xm_borrow(const std::string& sig) {
 		at = next;
 		const size_t dot = ln.find('.');
 		const size_t eq = ln.find('=');
-		if ((dot == std::string::npos) || (dot < 1) || (eq == std::string::npos) || (eq < dot)) return false;
-		// a ROM by its name in this side's ROM folder only: a path is the host's to name, not
-		// a file here for it to have opened (its hash goes back in HELLO)
+		if ((dot == std::string::npos) || (dot < 1) || (eq == std::string::npos) || (eq < dot) || (lines.size() > 1024)) {
+			if (why) *why = "the host sent its machine broken";
+			return false;
+		}
 		const std::string sect = ln.substr(0, dot), key = ln.substr(dot + 1, eq - dot - 1), val = ln.substr(eq + 1);
-		if ((sect == "rom") && (key != "banks") && !rom_plain_name(key, val)) return false;
+		if ((sect == "rom") && (key != "banks")) {
+			macRomPiece pc;
+			const size_t colon = val.find(':');
+			bool okHash = false, okLen = false;
+			const unsigned long long h = QString::fromStdString(val.substr(0, colon)).toULongLong(&okHash, 16);
+			const int len = (colon == std::string::npos) ? 0 : QString::fromStdString(val.substr(colon + 1)).toInt(&okLen);
+			if (!okHash || !okLen || (len <= 0) || (len > MEM_512K)) {
+				if (why) *why = "the host sent its machine broken";
+				return false;
+			}
+			pc.hash = h;
+			pc.len = len;
+			pc.foff = 0;
+			want << qMakePair(QString::fromStdString(key), pc);
+			continue;
+		}
 		lines << mac_line(sect.c_str(), key.c_str(), val);
 	}
-	xMachine mac = *base;
-	mac_apply(mac, lines);
+	xMachine mac = mac_of_lines(id, lines);
+	if (!findHardware(mac.hw.c_str())) {
+		if (why) *why = "this build has no " + mac.hw + " core";
+		return false;
+	}
+	// each ROM: the host's offset and file name to look by first
+	QMap<QString, QPair<int, QString>> hint;
+	for (const QString& h : QString::fromStdString(hints).split('\n', X_SkipEmptyParts)) {
+		const int eq = h.indexOf('='), colon = h.indexOf(':', eq + 1);
+		if ((eq > 0) && (colon > eq)) hint.insert(h.left(eq), qMakePair(h.mid(eq + 1, colon - eq - 1).toInt(), h.mid(colon + 1)));
+	}
+	romSearch rs;
+	rs.dir = QString::fromLocal8Bit(conf.path.romDir.c_str());
+	xRomset roms;
+	QMap<int, xRomFile> banks;		// in their banks' order, as mac_load_rom reads them
+	for (const auto& w : want) {
+		const QString slot = w.first;
+		const bool card = (slot == "gs") || (slot == "font");
+		QString rel;
+		int off = 0;
+		const QPair<int, QString> hn = hint.value(slot, qMakePair(-1, QString()));
+		bool found = rom_find(rs, w.second, hn.second, hn.first, !card, &rel, &off);
+		// a piece of a length not in whole KB is a whole file, which only its size says
+		if (found && !card && (w.second.len & 0x3ff) && ((off != 0) || (QFileInfo(rs.dir + "/" + rel).size() != w.second.len))) found = false;
+		if (!found) {
+			if (why) *why = rom_slot_words(slot.toStdString()) + (hn.second.isEmpty() ? std::string() : " (" + hn.second.toStdString() + ")")
+				+ " is not in your ROM folder";
+			return false;
+		}
+		const std::string name = rel.toUtf8().constData();
+		if (slot == "gs") roms.gsFile = name;
+		else if (slot == "font") roms.fntFile = name;
+		else {
+			xRomFile rf;
+			rf.name = name;
+			rf.foffset = off / 1024;
+			rf.fsize = (w.second.len & 0x3ff) ? 0 : w.second.len / 1024;
+			rf.roffset = slot.mid(3).toInt() * 16;
+			banks.insert(rf.roffset, rf);
+		}
+	}
+	for (const xRomFile& rf : banks) roms.roms << rf;
+	mac.roms = roms;
 	xm_save_over();				// the machine left behind, as xm_set
 	macBorrowed = mac;
+	macBorrowLines = lines;
 	macBorrow = true;
 	mac_switch(id, &macBorrowed);
 	macNvHost = true;
@@ -2071,18 +2332,25 @@ bool xm_pad_kempston() {
 	return true;
 }
 
-// the running machine, written back into its own file
-
+// netplay's signature (see xm_borrow): the definition's lines, the running machine's
+// changes on it, the ROMs' hashes
 std::string xm_signature() {
-	const xMachine* base = xm_stock(conf.macId);
-	if (!macLive || !conf.zx || !base) return "";
-	QList<xMacLine> lines;
-	mac_put_all(lines, base, false);	// a sound or view pick neither ends a recording nor the rewind
+	const xMachine* mac = xm_find(conf.macId);
+	if (!macLive || !conf.zx || !mac) return "";
+	const bool next = conf.zx->hw && (conf.zx->hw->id == HW_ZXNEXT);
+	QList<xMacLine> lines = macBorrow ? macBorrowLines : mac_def_lines(QString::fromLocal8Bit(conf.macId.c_str()), 0, true, next);
+	QList<xMacLine> changed;
+	mac_put_all(changed, mac, false);	// a sound or view pick neither ends a recording nor the rewind
+	lines += changed;
 	std::string res = conf.macId;
 	for (const xMacLine& ln : lines)
-		res += "\n" + ln.sect + "." + ln.name + "=" + ln.val;
+		if (mac_sig_line(ln)) res += "\n" + ln.sect + "." + ln.name + "=" + ln.val;
+	for (auto it = romPieces.constBegin(); it != romPieces.constEnd(); ++it)
+		res += "\nrom." + it.key().toStdString() + "=" + rom_hex(it.value().hash) + ":" + std::to_string(it.value().len);
 	return res;
 }
+
+// the running machine, written back into its own file
 
 // a user file as these lines, removed with none; true if the disk changed
 static bool mac_write_or_remove(const std::string& id, const QList<xMacLine>& lines) {

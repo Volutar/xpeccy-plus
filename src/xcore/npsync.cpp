@@ -1365,6 +1365,7 @@ static bool npl_state_make(Computer* comp, int cur, int you, std::vector<uint8_t
 	o.u8((fdcFlag & FDC_FAST) ? 1 : 0);
 	o.str(conf.macId);
 	o.str(xm_signature());
+	o.str(xm_rom_hints());
 	o.var((uint32_t)szx.size());
 	o.bytes(szx.data(), szx.size());
 	uLong raw = (uLong)(o.b.size() - 1);
@@ -2007,6 +2008,7 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->fdcFast = g.u8();
 	st->id = g.str();
 	st->sig = g.str();
+	st->hints = g.str();
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
 	st->size = msg.size();

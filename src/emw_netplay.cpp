@@ -3,15 +3,14 @@
 
 #include "emulwin.h"
 #include "filer.h"
-#include "buildid.h"
 #include "version.h"
+#include "xcore/buildinfo.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
-#include "libxpeccy/xhash.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -31,24 +30,42 @@ static QString net_path(const npPeerInfo& p) {
 	return s;
 }
 
-// the ROMs the machine runs, as a number both sides compare
-static unsigned long long net_roms(Computer* comp) {
-	return x_mix64(0xcbf29ce484222325ULL, comp->mem->romData, comp->mem->romMask + 1);
+// what the two sides compare first: the messages' format and the core (npwire.h)
+static std::string net_compat() {
+	return NPW_COMPAT + std::to_string(NP_PROTO) + "/" + xb_core();
 }
 
-static std::string net_build() {
-	return XCOMMIT;
+// "xpnp/<proto>/<core>": false if it is not one
+static bool net_compat_read(const std::string& s, int* proto, std::string* core) {
+	if (s.compare(0, strlen(NPW_COMPAT), NPW_COMPAT) != 0) return false;
+	const size_t at = strlen(NPW_COMPAT), slash = s.find('/', at);
+	if (slash == std::string::npos) return false;
+	*proto = atoi(s.c_str() + at);
+	*core = s.substr(slash + 1);
+	return true;
+}
+
+static QString net_words(const std::string& version, const std::string& commit) {
+	return QString::fromStdString(xb_version_words(version, commit));
+}
+
+// a guest's name in the host's words
+static QString net_peer_name(int peer) {
+	for (const npPeerInfo& p : np_status().peers)
+		if (p.id == peer) return QString::fromStdString(p.name);
+	return "A guest";
 }
 
 // guest: who it is, for the host to check
 void MainWin::netSendHello() {
 	npwPut o;
 	o.u8(NPW_HELLO);
-	o.str(net_build());
+	o.str(net_compat());
+	o.str(XVERSION);
+	o.str(xb_commit());
 	o.str(conf.macId);
-	o.str(xm_signature());
 	emu_lock();
-	o.u64(net_roms(conf.zx));
+	o.str(xm_signature());
 	emu_unlock();
 	o.u8((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0);
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
@@ -64,31 +81,39 @@ static int net_free_slot(const QMap<int, int>& guests) {
 
 // guest: the host's machine of that signature, its own one here when that is equal, else the
 // host's borrowed for the session; false when neither
-bool MainWin::netTakeMachine(const std::string& id, const std::string& sig) {
+bool MainWin::netTakeMachine(const std::string& id, const std::string& sig, const std::string& hints, std::string* why) {
 	if (sig == xm_signature()) return true;
 	// back to it if the join fails; a switch in the game ends as the session does
 	if (netOwnMac.empty() && (!np_sync_on())) netOwnMac = conf.macId;
 	if (((id != conf.macId) || xm_borrowed()) && xm_find(id)) setMachine(id);
 	if (sig != xm_signature()) {
 		emu_lock();
-		xm_borrow(sig);
-		onPrfChange();
+		const bool took = xm_borrow(sig, hints, why);
+		if (took) onPrfChange();
 		emu_unlock();
+		if (!took) return false;
 		emit s_machine();
 	}
-	if (sig != xm_signature()) return false;
+	if (sig != xm_signature()) {
+		if (why) *why = "here it came out other: " + xm_sig_differs(sig, xm_signature());
+		return false;
+	}
 	setMessage(QString(xm_borrowed() ? " Netplay: %0 as the host has it " : " Netplay: switched to %0, the host's machine ")
 		.arg(QString::fromLocal8Bit(xm_find(conf.macId)->name.c_str())));
 	return true;
 }
 
 static void net_refuse(int peer, int why, const QString& words) {
+	xlog(XLG_NET, XLL_WARN, "netplay: peer %i turned away: %s", peer, words.simplified().toUtf8().constData());
 	npwPut o;
 	o.u8(NPW_REFUSE);
 	o.u8(why);
 	o.str(words.toStdString());
 	o.str(conf.macId);
+	emu_lock();
 	o.str(xm_signature());
+	o.str(xm_rom_hints());
+	emu_unlock();
 	np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
 
@@ -100,8 +125,17 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	const int type = g.u8();
 	if ((type == NPW_HELLO) && (st.role == NP_ROLE_HOST)) {
 		if (netSyncGuests.contains(peer)) return;		// let in once: another would send the machine to all
-		std::string build = g.str(), id = g.str(), sig = g.str();
-		unsigned long long roms = g.u64();
+		const QString mine = net_words(XVERSION, xb_commit());
+		const std::string compat = g.str();
+		int proto = 0;
+		std::string core;
+		if (!g.bad && !net_compat_read(compat, &proto, &core)) {
+			// a build before NP_PROTO: its HELLO is another, its refusal is all it reads
+			net_refuse(peer, NPR_BUILD, QString("The host runs Xpeccy+ %0, a newer netplay: take that build or a later one").arg(mine));
+			setMessage(QString(" %0 could not join: an older Xpeccy+ ").arg(net_peer_name(peer)));
+			return;
+		}
+		const std::string version = g.str(), commit = g.str(), id = g.str(), sig = g.str();
 		const unsigned hf = g.u8();
 		const bool nav = hf & NPHF_NAV;
 		const bool watch = (hf & NPHF_OBSERVE) || nav;
@@ -109,21 +143,33 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			net_refuse(peer, NPR_BROKEN, "It sent a broken greeting");
 			return;
 		}
-		if (build != net_build()) {
-			net_refuse(peer, NPR_BUILD, QString("The host runs build %0").arg(QString::fromStdString(net_build())));
-			return;
-		}
-		if (sig != xm_signature()) {
-			net_refuse(peer, NPR_MACHINE, QString("The host runs %0 with other settings").arg(QString::fromStdString(conf.macId)));
+		const QString theirs = net_words(version, commit);
+		if (proto != NP_PROTO) {
+			net_refuse(peer, NPR_PROTO, QString("The host runs Xpeccy+ %0, you %1: netplay changed between them. Take the same build").arg(mine, theirs));
+			setMessage(QString(" %0 could not join: Xpeccy+ %1 ").arg(net_peer_name(peer), theirs));
 			return;
 		}
 		emu_lock();
-		bool sameRoms = (roms == net_roms(conf.zx));
+		const std::string own = xm_signature();
 		emu_unlock();
-		if (!sameRoms) {
-			net_refuse(peer, NPR_ROMS, QString("The host's %0 has other ROMs").arg(QString::fromStdString(conf.macId)));
+		if (sig != own) {
+			net_refuse(peer, NPR_MACHINE, QString("The host's machine differs: %0").arg(QString::fromStdString(xm_sig_differs(own, sig))));
 			return;
 		}
+		// another core plays, said on both sides: a drift it makes is put right by a resync
+		if (core != xb_core()) {
+			xlog(XLG_NET, XLL_INFO, "netplay: peer %i plays on another build: %s", peer, theirs.toUtf8().constData());
+			netOtherBuild.insert(peer, theirs);
+			setMessage(QString(" %0 plays on another build: Xpeccy+ %1 ").arg(net_peer_name(peer), theirs));
+		} else {
+			netOtherBuild.remove(peer);
+		}
+		npwPut b;
+		b.u8(NPW_BUILD);
+		b.str(net_compat());
+		b.str(XVERSION);
+		b.str(xb_commit());
+		np_send(peer, NPW_CHAN, b.b.data(), b.b.size(), true);
 		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
 		const int slot = watch ? -1 : net_free_slot(netSyncGuests);
 		if (!slot) {
@@ -152,16 +198,42 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		int why = g.u8();
 		QString words = QString::fromStdString(g.str());
 		std::string id = g.str(), sig = g.str();
+		const bool bad = g.bad;
+		const std::string hints = g.n ? g.str() : std::string();		// a host before NP_PROTO sent none
 		// the host's machine, its own here or borrowed for the session: switched to, asked again
-		if ((why == NPR_MACHINE) && !g.bad && netTakeMachine(id, sig)) {
+		std::string lack;
+		if ((why == NPR_MACHINE) && !bad && netTakeMachine(id, sig, hints, &lack)) {
 			netSendHello();
 			return;
 		}
-		if (why == NPR_MACHINE) words += ". Pick the same machine and its settings, then join again";
+		if ((why == NPR_MACHINE) && !lack.empty()) words += QString(".\nIt could not be had here: %0").arg(QString::fromStdString(lack));
+		// a host before NP_PROTO names its commit: said in words, with the version its lobby listed
+		if (why == NPR_BUILD) {
+			const QStringList app = QString::fromStdString(net_join_app).split(' ', X_SkipEmptyParts);
+			const QString ver = (app.size() > 1) ? QString(" (%0)").arg(net_words(app[1].toStdString(), std::string())) : QString();
+			words = QString("The host runs an older Xpeccy+%0 that plays only with its own build: the host needs a newer one.\nYou run %1")
+				.arg(ver, net_words(XVERSION, xb_commit()));
+		}
+		xlog(XLG_NET, XLL_WARN, "netplay: refused: %s", words.simplified().toUtf8().constData());
 		QMessageBox box(QMessageBox::Warning, "Netplay", words, QMessageBox::Ok, this);
 		box.setTextFormat(Qt::PlainText);
 		np_leave();
 		box.exec();
+		return;
+	}
+	// the host's build: one of another core plays on, said here and in the light's tip
+	if ((type == NPW_BUILD) && (st.role == NP_ROLE_GUEST)) {
+		const std::string compat = g.str(), version = g.str(), commit = g.str();
+		int proto = 0;
+		std::string core;
+		if (g.bad || !net_compat_read(compat, &proto, &core)) return;
+		if (core != xb_core()) {
+			xlog(XLG_NET, XLL_INFO, "netplay: the host plays on another build: %s", net_words(version, commit).toUtf8().constData());
+			netOtherBuild.insert(0, net_words(version, commit));
+			setMessage(QString(" The host plays on another build: Xpeccy+ %0 ").arg(netOtherBuild[0]));
+		} else {
+			netOtherBuild.remove(0);
+		}
 		return;
 	}
 	if ((type == NPW_HOLD) && (st.role == NP_ROLE_GUEST)) {
@@ -235,10 +307,12 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			}
 		}
 		// the host switched machines: so does this side, if it has that one alike
-		if (other && !netTakeMachine(st.id, st.sig)) {
+		std::string lack;
+		if (other && !netTakeMachine(st.id, st.sig, st.hints, &lack)) {
 			np_sync_end(conf.zx);
 			np_leave();
-			QMessageBox box(QMessageBox::Warning, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(st.id)), QMessageBox::Ok, this);
+			QMessageBox box(QMessageBox::Warning, "Netplay", QString("The host switched to %0, not to be had here: %1")
+				.arg(QString::fromStdString(st.id), QString::fromStdString(lack)), QMessageBox::Ok, this);
 			box.setTextFormat(Qt::PlainText);
 			box.exec();
 			return;
@@ -555,6 +629,16 @@ void MainWin::netUpdate() {
 	}
 	// the light
 	const bool on = (st.role != NP_ROLE_OFF);
+	if (!on) {			// the builds of a session gone go with it
+		netOtherBuild.clear();
+		netResyncSeen = 0;
+	} else if (st.role == NP_ROLE_HOST) {
+		for (int peer : netOtherBuild.keys()) {
+			bool here = false;
+			for (const npPeerInfo& p : st.peers) if (p.id == peer) here = true;
+			if (!here) netOtherBuild.remove(peer);
+		}
+	}
 	if (sbNetBox) {
 		sbNetBox->setVisible(on);
 		if (on) {
@@ -601,6 +685,11 @@ void MainWin::netUpdate() {
 				tip << QString("Delay: %0 frames").arg(ss.delay)
 					<< QString("Replayed: %0 frames a second").arg(netReplayRate)
 					<< QString("Resyncs: %0").arg(ss.resyncs);
+				// a build of another core in the session: a resync may be its doing
+				for (const QString& b : netOtherBuild) tip << QString("Another build: Xpeccy+ %0").arg(b);
+				if (!netOtherBuild.isEmpty() && (ss.resyncs > netResyncSeen))
+					setMessage(" Back in step: the builds differ, the same one plays smoother ");
+				netResyncSeen = ss.resyncs;
 			}
 			sbNet->setText(text);
 			sbNetIcon->setPixmap(sbPix[!up ? SB_NET_IDLE : relay ? SB_NET_RELAY : SB_NET_DIRECT]);
@@ -650,13 +739,15 @@ void MainWin::netTestStart(int role, const QString& server) {
 		c.session = "test";
 		c.name = "host";
 		c.machine = conf.macId;
-		c.app = XPRODUCT " " XVERSION;
+		c.app = net_app();
 		np_host(c);
 		return;
 	}
 	np_list(server.toStdString(), [this](bool ok, const std::vector<npSessionInfo>& list, const std::string&) {
 		std::string id = (ok && !list.empty()) ? list.front().id : std::string();
-		QMetaObject::invokeMethod(this, [this, id]() {
+		std::string app = (ok && !list.empty()) ? list.front().app : std::string();
+		QMetaObject::invokeMethod(this, [this, id, app]() {
+			net_join_app = app;
 			if (id.empty()) {
 				QTimer::singleShot(500, this, [this]() {netTestStart(NP_ROLE_GUEST, netTestServer);});
 				return;
@@ -665,7 +756,7 @@ void MainWin::netTestStart(int role, const QString& server) {
 			c.server = netTestServer.toStdString();
 			c.session = id;
 			c.name = conf.netplay.name.empty() ? std::string("guest") : conf.netplay.name;
-			c.app = XPRODUCT " " XVERSION;
+			c.app = net_app();
 			np_join(c);
 		}, Qt::QueuedConnection);
 	});
