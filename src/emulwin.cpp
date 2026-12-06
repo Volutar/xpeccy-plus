@@ -671,17 +671,6 @@ MainWin::MainWin(QMainWindow* frm) {
 	setFocusPolicy(Qt::StrongFocus);
 	setMouseTracking(true);
 	ptrInit();
-	// the hexagons' running light while the machine stands: painted at 50 a second, not
-	// while the window is hidden; stops once the light is not drawn or the machine runs
-	backTimer.setInterval(20);
-	connect(&backTimer, &QTimer::timeout, this, [this]() {
-		const bool lit = backLive && bezelOn && (conf.vid.bezelBackdrop == BEZEL_BACK_HEX_LIT) && !conf.vid.bezelInside;
-		if (!lit || !(conf.emu.pause || conf.zx->flgDBG)) {
-			backTimer.stop();
-			return;
-		}
-		if (isVisible() && !window()->isMinimized()) presentFrame();
-	});
 	mbSeen = conf.win.menubar;
 	frame->setWindowIcon(QGuiApplication::windowIcon());
 	setAcceptDrops(true);

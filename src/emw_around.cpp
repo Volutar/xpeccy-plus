@@ -807,15 +807,13 @@ void MainWin::aroundPaint(const QRect* clip) {
 			bezelFace(pic, view);
 			bezelBackdrop(view);
 		}
-		// the running light goes on by the time between paints, a hold (hidden) not counted
+		// the running light goes on by the time between paints - paused too, the frame timer
+		// paints then - a hold (hidden) not counted
 		// (wrapped, so a float still counts a frame's step: a jump every 68 minutes)
-		backLive = bezel && aroundOk && backTex && backHex && backRun;
-		if (backLive) {
+		if (bezel && aroundOk && backTex && backHex && backRun) {
 			const qint64 ms = backTick.isValid() ? backTick.restart() : 0;
 			if (!backTick.isValid()) backTick.start();
 			backClock = std::fmod(backClock + std::min<qint64>(ms, 100) / 1000.0, 4096.0);
-			// the machine stands (paused, Options, the Debugger): no frame comes to paint it
-			if ((conf.emu.pause || conf.zx->flgDBG) && !backTimer.isActive()) backTimer.start();
 		} else {
 			backTick.invalidate();
 		}

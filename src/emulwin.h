@@ -981,8 +981,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool backRun = false;		// ...and a light running along their channels, by backClock
 		double backClock = 0;		// its seconds: on in each paint, by the time since the last one
 		QElapsedTimer backTick;		// (at most 0.1 s: hidden, no paint, so it stands)
-		bool backLive = false;		// the last paint drew it
-		QTimer backTimer;		// ...and paints it while the machine stands
 		QString backWant;		// the window and the skin it was looked for for...
 		QElapsedTimer backLook;		// ...and when: the user's file looked for again a second on
 		QString backFile;		// the user's picture read last, its time, and it whole

@@ -154,35 +154,6 @@ QString xBezelSkin::backdropFile() const {
 	return QString();
 }
 
-static int backdropSerial = 0;
-
-bool bezel_backdrop_take(const QString& file) {
-	const QString ext = QFileInfo(file).suffix().toLower();
-	if ((ext != "png") && (ext != "jpg") && (ext != "jpeg")) return false;
-	const QString dir = xres_dir(BEZEL_KIND);
-	const QString to = dir + "/backdrop." + ext;
-	if (QFileInfo(file).canonicalFilePath() != QFileInfo(to).canonicalFilePath()) {
-		QDir().mkpath(dir);
-		const QString was = to + ".was";
-		QFile::remove(was);
-		QFile::rename(to, was);
-		if (!QFile::copy(file, to)) {
-			QFile::rename(was, to);
-			return false;
-		}
-		QFile::remove(was);
-		// (the one picked is the one shown: no other of another kind before it)
-		for (const char* other : {"png", "jpg", "jpeg"}) {
-			if (ext != other) QFile::remove(dir + "/backdrop." + other);
-		}
-	}
-	backdropSerial++;
-	return true;
-}
-
-int bezel_backdrop_serial() {
-	return backdropSerial;
-}
 
 namespace {
 
@@ -1323,7 +1294,9 @@ QImage bezel_carbon(const QColor& color, int cell) {
 QImage bezel_hex_tile(int height) {
 	static QImage rgb;
 	static QImage glow;
-	if (rgb.isNull()) {
+	static bool read = false;
+	if (!read) {
+		read = true;
 		rgb = QImage(xres_root(BEZEL_KIND) + "/hexagons.jpg").convertToFormat(QImage::Format_RGB32);
 		glow = QImage(xres_root(BEZEL_KIND) + "/hexagons-glow.png").convertToFormat(QImage::Format_Grayscale8);
 		if (glow.size() != rgb.size()) rgb = QImage();
@@ -1339,4 +1312,78 @@ QImage bezel_hex_tile(int height) {
 		for (int x = 0; x < img.width(); x++) row[x * 4 + 3] = a[x];
 	}
 	return img;
+}
+
+// ---------------------------------------------------------------- the user's picture
+
+namespace {
+
+const char* const backdropExt[] = {"png", "jpg", "jpeg"};
+int backdropSerial = 0;
+// what the config's bezels/ held before the first pick since bezel_backdrop_mark, by extension
+QMap<QString, QByteArray> backdropWas;
+bool backdropSaved = false;
+
+QString backdropPath(const QString& ext) {
+	return xres_dir(BEZEL_KIND) + "/backdrop." + ext;
+}
+
+// (the skins' own values say "picture" by whether there is one)
+void backdropMoved() {
+	backdropSerial++;
+	infoOf.clear();
+}
+
+} // anonymous namespace
+
+bool bezel_backdrop_take(const QString& file) {
+	QString ext = QFileInfo(file).suffix().toLower();
+	if (ext == "jpeg") ext = "jpg";
+	if ((ext != "png") && (ext != "jpg")) return false;
+	if (!backdropSaved) {
+		backdropWas.clear();
+		for (const char* e : backdropExt) {
+			QFile f(backdropPath(e));
+			if (f.open(QIODevice::ReadOnly)) backdropWas[e] = f.readAll();
+		}
+		backdropSaved = true;
+	}
+	const QString to = backdropPath(ext);
+	if (QFileInfo(file).canonicalFilePath() != QFileInfo(to).canonicalFilePath()) {
+		QDir().mkpath(xres_dir(BEZEL_KIND));
+		const QString was = to + ".was";
+		QFile::remove(was);
+		QFile::rename(to, was);
+		if (!QFile::copy(file, to)) {
+			QFile::rename(was, to);
+			return false;
+		}
+		QFile::remove(was);
+	}
+	// (the one picked is the one shown: no other of another kind before it)
+	for (const char* e : backdropExt) {
+		if (ext != e) QFile::remove(backdropPath(e));
+	}
+	backdropMoved();
+	return true;
+}
+
+void bezel_backdrop_mark() {
+	backdropWas.clear();
+	backdropSaved = false;
+}
+
+void bezel_backdrop_undo() {
+	if (!backdropSaved) return;
+	for (const char* e : backdropExt) QFile::remove(backdropPath(e));
+	for (auto it = backdropWas.constBegin(); it != backdropWas.constEnd(); ++it) {
+		QFile f(backdropPath(it.key()));
+		if (f.open(QIODevice::WriteOnly)) f.write(it.value());
+	}
+	bezel_backdrop_mark();
+	backdropMoved();
+}
+
+int bezel_backdrop_serial() {
+	return backdropSerial;
 }
