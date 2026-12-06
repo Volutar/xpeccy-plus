@@ -67,8 +67,7 @@ void np_change(int kind, const std::function<void()>& fn);
 // A guest, a STATE in hand, before the host's machine comes in: the frames on a guess run again
 // on the records known, the writes they wanted made; the rest the STATE replaces
 void np_sync_state_settle(Computer* comp, int you);
-// ...and, the STATE of another machine, before the lock goes for the switch: no frame runs on the
-// new machine (nor goes back to a frame end of the old one) until the STATE is in
+// ...a STATE of another machine, before the lock goes for the switch: no frame until it is in
 void np_sync_switching();
 
 // What a session turns off or keeps to itself (the guards), and where:

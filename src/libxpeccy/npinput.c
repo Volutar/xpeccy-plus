@@ -621,10 +621,7 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	if ((comp->hw->id == HW_ZXNEXT) && comp->next) nx_uart_run(comp, nx_now(comp));
 	if (comp->saa) saa_settle(comp->saa);
 	if (comp->gs) gsSettle(comp->gs);
-	// A register that is only a copy of others (the Z80's F, made from its flags when it is
-	// asked for) is as fresh as the last reader left it - the Debugger's after a switch, on
-	// one side only: the sum takes it fresh, as xreplay's comparison does, and the machine
-	// keeps it as it was (a sum leaves the machine alone)
+	// F is a copy of the flags, as fresh as its last reader left it: summed fresh, kept as it was
 	CPU* gsCpu = (comp->gs && comp->gs->enable) ? comp->gs->cpu : NULL;
 	xreg32 regs[2][sizeof(comp->cpu->regs) / sizeof(comp->cpu->regs[0])];
 	memcpy(regs[0], comp->cpu->regs, sizeof(regs[0]));

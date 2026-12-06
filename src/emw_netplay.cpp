@@ -685,7 +685,7 @@ void MainWin::netTestEvents(int ms, unsigned seed, const QString& open) {
 			if (kind < 0) {
 				what = "machine";
 				const std::string partner = (first == "zx48") ? "zx128" : "zx48";
-				chooseMachine((conf.macId == first) ? partner : first);
+				setMachine((conf.macId == first) ? partner : first);
 			} else if (kind == 0) {
 				what = "reset";
 				resetMachine(RES_DEFAULT);
