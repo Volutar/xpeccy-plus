@@ -67,7 +67,7 @@ around the screen and a narrow dark frame; **Themed Frame** - the same in the wi
 color, in the style chosen on the **Appearance** page; **Dark Monitor** or **Beige
 Monitor** - a whole cabinet with a dark insert around the screen; **Sony PVM** - the studio
 monitor, with its deep tunnel around the screen and a tally lamp that lights red while a
-video records; **Commodore
+video of the picture records; **Commodore
 1084** - the beige monitor of home computers; **Philips TV** - a black TV of the 2000s. It
 is the same choice as **View > Display > Bezel**. The slope shows the picture's reflection,
 and with a curved look its opening bends as the screen does.
