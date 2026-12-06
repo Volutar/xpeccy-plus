@@ -975,8 +975,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 			sb_put(b, fm, fmsize);
 			rec_end(b, mark);
 		} else if (ext_for_sum && (chip->type == SND_YM2203)) {
-			// a sum: what the machine reads of the fm (the clock, the timers, busy, the
-			// registers), not its sound - the sound thread's copy makes that
+			// a sum: what the machine reads of the fm, not its sound (the sound thread's)
 			const void* part = NULL;
 			fmsize = ym2203_sum_part(chip, &part);
 			if (fmsize > 0) {
@@ -1137,8 +1136,7 @@ static unsigned sum_tape_file(void) {
 	return mask;
 }
 
-// fm_stale of a chip's bits: whether the sound thread made its fm (snd_fm_lite), the
-// host's bookkeeping - a guest's seed still waiting after a STATE has it run whole
+// fm_stale: who made the fm (snd_fm_lite), not the machine - a guest's waiting seed has it 0
 static unsigned sum_chip_stale(void) {
 	static unsigned mask = 0;
 	if (!mask) {

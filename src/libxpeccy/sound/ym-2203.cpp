@@ -37,9 +37,7 @@ public:
 	using fm_engine_base::fm_engine_base;
 	void count_clock() { m_total_clocks++; }
 
-	// What the cpu reads and the timers run on: the registers, status, prescale, irq,
-	// the timers' state and the count timer B starts from. The rest - the envelope
-	// clock, the channels, the operators - only makes the sound
+	// what the cpu reads and the timers run on; the env clock, channels, operators only sound
 	void save_restore_machine(ymfm::ymfm_saved_state& ss) {
 		ss.save_restore(m_status);
 		ss.save_restore(m_clock_prescale);
@@ -51,8 +49,7 @@ public:
 		m_regs.save_restore(ss);
 	}
 
-	// Another engine's sound, this one's part above kept: the whole state over, then
-	// that part back (ymfm's channels and operators save only as the engine's part)
+	// src's sound, the part above kept: all over, then that back (ymfm saves no less)
 	void take_sound(xengine& src) {
 		std::vector<uint8_t> own, all;
 		{
@@ -242,9 +239,7 @@ public:
 		m_last = src.m_last;
 	}
 
-	// The core's part the machine reads (ym2203_sum_part): the engine's (see
-	// save_restore_machine) and the clock, timers, busy, address latch here. Not the
-	// sound, nor what only a core that makes it moves (m_recheck)
+	// what the machine reads (ym2203_sum_part): not the sound, nor m_recheck (full cores only)
 	int sum_part(const void** ptr) {
 		ymfm::ymfm_saved_state ss(m_sum, true);
 		m_fm.save_restore_machine(ss);
@@ -520,16 +515,13 @@ void ym2203_state_load(aymChip* chip, const void* ptr, int size) {
 	fm_of(chip)->load(ptr, size);
 }
 
-// The fm's sound from another chip's core: the envelopes, the operators, the last sample.
-// This chip's clock, timers, busy, prescale, registers and status stay its own: what the
-// cpu reads, and what the SSG half counts its ticks from
+// src's fm sound into dst; dst's clock, timers, registers (what the cpu and SSG see) stay
 void ym2203_take_sound(aymChip* dst, aymChip* src) {
 	if (!src->fm) return;
 	fm_of(dst)->take_sound(*(xfm*)src->fm);
 }
 
-// The part of the fm core the machine reads, as bytes (a netplay checksum's): the same
-// whether the core made the sound or only ran its timers (ym2203_lite). 0: no core
+// the fm core's part the machine reads, as bytes, lite or not (ym2203_lite); 0: no core
 int ym2203_sum_part(aymChip* chip, const void** ptr) {
 	if (!chip->fm) return 0;
 	return ((xfm*)chip->fm)->sum_part(ptr);

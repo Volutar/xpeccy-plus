@@ -400,11 +400,10 @@ void snd_q_call(void (*fn)(long long), long long arg) {
 //
 // The fm is made here only. The machine's core runs its timers and nothing else
 // (ym2203_lite: the status byte is all the cpu sees of it) and is marked stale; the
-// copy's sound is the chip's. It is taken back (snd_fm_back) where something keeps
+// copy's sound is the chip's, taken back (snd_fm_back, sound only) where something keeps
 // the machine's: a save (xstate_fm_back), a seed of the same machine (options, a
-// mute, a netplay rollback). Only the sound: the clock, timers and registers stay the
-// machine's. Rewind keeps the copy's beside each snapshot instead (snd_fm_capture), as
-// a wait at every one would put the two threads back in step.
+// mute, a rollback). Rewind keeps the copy's beside each snapshot instead (snd_fm_capture),
+// as a wait at every one would put the two threads back in step.
 
 // the copy to start from
 typedef struct {
@@ -520,12 +519,10 @@ static void snd_fm_load(aymChip* chip, const aymChip* was, const std::vector<uns
 	snd_chip_add_time(chip, extra);
 }
 
-// The copy's fm sound (src, packed in fm) into the machine's chip, nothing else of the
-// copy's: what the gui sets on the machine's chip may not have reached the copy yet.
-// Carried on in a chip of its own by the time the copy was not handed (TSound.advNs),
-// the machine's counted up to the same point. The machine keeps its own clock, timers,
-// busy and registers - what the cpu reads and the SSG ticks from: the copy follows them
-// but is not them (after a netplay rollback it has heard frames run twice)
+// The copy's fm sound (src, packed in fm) into the machine's chip, carried on in a chip
+// of its own by the time the copy was not handed (TSound.advNs). Only the sound: the
+// clock, timers and registers stay the machine's - the copy follows them, is not them
+// (a netplay rollback has it hear frames twice), and the gui's sets may lag in it
 static void snd_fm_adopt(Computer* comp, aymChip* dst, const aymChip* src, const std::vector<unsigned char>& fm) {
 	aymChip tmp = *src;
 	tmp.fm = NULL;

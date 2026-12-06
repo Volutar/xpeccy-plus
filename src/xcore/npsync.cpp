@@ -697,8 +697,7 @@ static void npe_frame_end(Computer* comp, int cur, int wait, void (*kept)(Comput
 	npe_log_final();
 }
 
-// A frame end after the machine went back: the sound thread's copy goes on from the
-// machine as it is now, run-ahead's frames are of another machine
+// after a rollback: the sound copy and run-ahead go on from the machine as it is now
 static void npe_went_back(Computer* comp) {
 	if (npE.rollbacks == npE.seenRollbacks) return;
 	npE.seenRollbacks = npE.rollbacks;
@@ -1629,8 +1628,7 @@ static void npl_final_now(Computer* comp, bool makeUp) {
 	if (npE.rollbacks != rb) {
 		npe_apply(comp, npE.frame);
 		npE.wantedAt = x_media_wanted;
-		comp->sndSeed = 1;
-		x_input_bump();
+		npe_went_back(comp);
 	}
 	npE.liveSpec = !npe_final(npE.frame);
 	x_media_spec = npE.liveSpec;
