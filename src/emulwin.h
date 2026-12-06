@@ -707,6 +707,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// builds of another core in the session: host - the guests', by peer; guest - the
 		// host's (key 0). Its version in words; resyncs then say the builds may be why
 		QMap<int, QString> netOtherBuild;
+		QMap<int, netBuild> netPeerBuild;	// host: each guest's, from its HELLO, for the roster
 		int netResyncSeen = 0;
 		int netPauseMask(int msk, bool on);
 		// a guest's Pause (Guests' Pause, NPGP_*)

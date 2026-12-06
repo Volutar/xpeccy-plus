@@ -33,7 +33,7 @@ enum {
 	NPW_HOLD,	// host: [why: NPH_*][frame 4] the session holds; a STATE past that frame ends it
 	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on, as ROSTER's NPGP_* lets it
 	NPW_ROSTER,	// host: [n][this guest's row][guests' Pause: NPGP_*]{[id][slot, 255 none][role: NPRO_*]
-			// [colour][name]}, the host's first (id 0, a guest's its link id)
+			// [colour][name][version][commit][core]}, the host's first (id 0, a guest's its link id)
 	NPW_POINT,	// a pointer and its pen: [owner id, 255 the sender][flags: NPP_*][n]{[x 2][y 2]}
 			// in quarter dots of the whole frame; a guest's go to the host, which puts its
 			// id in and passes them on to everyone else

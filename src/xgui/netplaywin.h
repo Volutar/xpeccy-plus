@@ -25,6 +25,12 @@ void net_join_window(QWidget* parent);
 void net_join_update(const npStatus& st);
 // who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
 // one in the session, as the Players window lists it
+// a participant's Xpeccy+: XVERSION, its commit and core hash (buildinfo.h); empty: not known
+struct netBuild {
+	std::string version, commit, core;
+	bool operator==(const netBuild& o) const {return (version == o.version) && (commit == o.commit) && (core == o.core);}
+};
+
 struct netPlayer {
 	int peer = -1;		// the host's link to it; -1 the host itself, or not known (a guest's list)
 	int id = -1;		// its marks' owner: the host 0, a guest its link id on the host; -1 not known
@@ -35,6 +41,7 @@ struct netPlayer {
 	bool me = false;
 	int ping = -1;		// ms over this side's link to it, -1 none (itself, a guest's other guests)
 	int loss = -1;		// % of the link's pings lost lately, -1 not known
+	netBuild build;
 };
 // role: the host's, to give a participant another (NPRO_*); color: to give one another colour
 void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role,

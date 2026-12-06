@@ -679,6 +679,7 @@ class xNetPlayersWin : public QDialog {
 			QCheckBox* mouse;
 			QLabel* ping;
 			QLabel* loss;
+			QLabel* ver;
 		};
 		std::function<std::vector<netPlayer>()> who;
 		std::function<void(int, int)> setRole;
@@ -723,6 +724,29 @@ static QToolButton* net_color_button(int color, bool host, std::function<void(in
 	return btn;
 }
 
+// a participant's Xpeccy+: the version in words; the commit and the core in the tooltip,
+// and one of another core than this side's in italics, as it may jump back
+static QLabel* net_build_label(const netBuild& b) {
+	QLabel* l = new QLabel;
+	l->setTextFormat(Qt::PlainText);
+	if (b.version.empty()) {
+		l->setText("-");
+		return l;
+	}
+	l->setText(QString::fromStdString(xb_version_words(b.version)));
+	QStringList tip;
+	if (!b.commit.empty()) tip << QString("Commit %0").arg(QString::fromStdString(b.commit.substr(0, 7)));
+	if (!b.core.empty()) tip << QString("Core %0").arg(QString::fromStdString(b.core));
+	if (!b.core.empty() && (b.core != xb_core())) {
+		tip << "Another build: it plays, may jump back";
+		QFont f = l->font();
+		f.setItalic(true);
+		l->setFont(f);
+	}
+	l->setToolTip(net_tip(tip));
+	return l;
+}
+
 xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> w, std::function<void(int, int)> r,
 		std::function<void(int, int)> c) : QDialog(parent), who(w), setRole(r), setColor(c) {
 	setWindowTitle("Players");
@@ -731,12 +755,13 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 	grid = new QGridLayout;
 	grid->setHorizontalSpacing(12);
 	// joysticks are not here: everyone's go to the machine's, as at one keyboard
-	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse", "Ping", "Loss"};
-	for (int c = 0; c < 7; c++) {
+	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse", "Ping", "Loss", "Version"};
+	for (int c = 0; c < 8; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
 		if (c == 5) l->setToolTip("The way there and back on the link to it");
 		if (c == 6) l->setToolTip("The share of the last 20 pings lost");
-		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
+		if (c == 7) l->setToolTip("Its Xpeccy+; a version's tooltip has its commit and core");
+		grid->addWidget(l, 0, c, ((c == 0) || (c == 7)) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
 	grid->setColumnStretch(0, 1);
 	lay->addLayout(grid);
@@ -768,7 +793,7 @@ void xNetPlayersWin::look() {
 		const netPlayer& a = rows[i].who;
 		const netPlayer& b = players[i];
 		same = (a.peer == b.peer) && (a.id == b.id) && (a.slot == b.slot) && (a.role == b.role) && (a.color == b.color)
-			&& (a.name == b.name) && (a.me == b.me);
+			&& (a.name == b.name) && (a.me == b.me) && (a.build == b.build);
 	}
 	if (!same) {
 		for (row& r : rows) {
@@ -779,6 +804,7 @@ void xNetPlayersWin::look() {
 			delete r.mouse;
 			delete r.ping;
 			delete r.loss;
+			delete r.ver;
 		}
 		rows.clear();
 		int y = 1;
@@ -810,6 +836,9 @@ void xNetPlayersWin::look() {
 			r.loss = new QLabel;
 			r.loss->setObjectName(QString("npLoss%0").arg(y));
 			grid->addWidget(r.loss, y, 6, Qt::AlignRight);
+			r.ver = net_build_label(p.build);
+			r.ver->setObjectName(QString("npVersion%0").arg(y));
+			grid->addWidget(r.ver, y, 7, Qt::AlignLeft);
 			// no slot: nothing of the machine to reach
 			r.keys->setVisible(slot >= 0);
 			r.mouse->setVisible(slot >= 0);

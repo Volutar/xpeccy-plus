@@ -170,6 +170,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		} else {
 			netOtherBuild.remove(peer);
 		}
+		netBuild nb;
+		nb.version = version;
+		nb.commit = commit;
+		nb.core = core;
+		netPeerBuild.insert(peer, nb);
 		npwPut b;
 		b.u8(NPW_BUILD);
 		b.str(net_compat());
@@ -275,6 +280,10 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			p.role = g.u8();
 			p.color = g.u8();
 			p.name = QString::fromStdString(g.str());
+			// the host's words, shown as text: cut to a version's, a commit's and a core's length
+			p.build.version = g.str().substr(0, 40);
+			p.build.commit = g.str().substr(0, 40);
+			p.build.core = g.str().substr(0, 16);
 			p.me = (i == you);
 			list.push_back(p);
 		}
@@ -631,13 +640,15 @@ void MainWin::netUpdate() {
 	const bool on = (st.role != NP_ROLE_OFF);
 	if (!on) {			// the builds of a session gone go with it
 		netOtherBuild.clear();
+		netPeerBuild.clear();
 		netResyncSeen = 0;
 	} else if (st.role == NP_ROLE_HOST) {
-		for (int peer : netOtherBuild.keys()) {
-			bool here = false;
-			for (const npPeerInfo& p : st.peers) if (p.id == peer) here = true;
-			if (!here) netOtherBuild.remove(peer);
-		}
+		auto here = [&st](int peer) {
+			for (const npPeerInfo& p : st.peers) if (p.id == peer) return true;
+			return false;
+		};
+		for (int peer : netOtherBuild.keys()) if (!here(peer)) netOtherBuild.remove(peer);
+		for (int peer : netPeerBuild.keys()) if (!here(peer)) netPeerBuild.remove(peer);
 	}
 	if (sbNetBox) {
 		sbNetBox->setVisible(on);
@@ -918,6 +929,9 @@ std::vector<netPlayer> MainWin::netPlayers() {
 		p.color = netColors.value(NP_HOST_ID, 0);
 		p.name = me + " (host)";
 		p.me = true;
+		p.build.version = XVERSION;
+		p.build.commit = xb_commit();
+		p.build.core = xb_core();
 		out.push_back(p);
 		for (const npPeerInfo& i : st.peers) {
 			if (!netSyncGuests.contains(i.id)) continue;
@@ -930,6 +944,7 @@ std::vector<netPlayer> MainWin::netPlayers() {
 			p.me = false;
 			p.ping = i.ping;
 			p.loss = i.loss;
+			p.build = netPeerBuild.value(i.id);
 			out.push_back(p);
 		}
 	} else if (st.role == NP_ROLE_GUEST) {
@@ -973,6 +988,9 @@ void MainWin::netSendRoster() {
 		body.u8(p.role);
 		body.u8(p.color);
 		body.str(p.name.toStdString());
+		body.str(p.build.version);
+		body.str(p.build.commit);
+		body.str(p.build.core);
 	}
 	const QByteArray now((const char*)body.b.data(), (int)body.b.size());
 	if (now == netRosterSent) return;
