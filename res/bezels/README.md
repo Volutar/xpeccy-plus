@@ -27,7 +27,7 @@ built-in one; any other `.json` there is one more cabinet in the list, by its `t
 
 ## A skin
 
-Plain JSON. Lengths are hundredths of the picture's height, so a cabinet grows with the
+Plain JSON. Lengths are hundredths of the glass's height, so a cabinet grows with the
 picture; colors are `"#rrggbb"` (`"#aarrggbb"` with its opacity), or two of them in an
 array - the first runs into the second downwards; a shape's may have more, evenly apart. The face's and the slope's color may be `"theme"`: the window's color
 in the style chosen in Options > Appearance, the slope a good deal darker.
@@ -111,17 +111,16 @@ centred. Its `type`:
   fitted into `x`, `y`, `w`, `h`: art of your own, a sticker.
 
 Any shape may have `repeat` - `[n, dx, dy]`: drawn n times, each (dx, dy) on from the one
-before. A rect, ellipse, poly, text or path may have:
+before; and `clip: true` - painted on the cabinet only, cut at its outline: light or shade
+laid over it. A rect, ellipse, poly, text or path may have:
 
 - `relief` - raised that much, lit from the top left with a shadow to the bottom right;
   below 0 it is pressed in;
-- `stroke` - an outline that wide instead of a fill (then no relief, no glow);
+- `stroke` - an outline that wide instead of a fill (then no relief, shine, knurl, glow or
+  lit; a `drop` only with `tube`);
 - `across: true` - its colors run left to right, not down; `radial: true` - out from a point
   up left of its middle, as on a dome;
 - `shine` - a gloss over its upper half, that strong (0 to 1);
-- `clip: true` - painted on the cabinet only, cut at its outline: light or shade laid over it;
-- `downTo` (from a top corner) - its bottom that far above the cabinet's, however tall that
-  is (its `h` unused);
 - `drop` - a soft shadow that far below it, on what is behind;
 - `tube: true` (with `stroke`) - a round bar bent along its outline, its colors from the
   rim in to the lit crest, as a handle;
@@ -131,6 +130,7 @@ before. A rect, ellipse, poly, text or path may have:
   own light (0 to 1).
 
 A rect, ellipse, grille or holes may have `inset` - `[left, right]`: as wide as the
-cabinet but for that much at its sides (its `x` and `w` unused).
+cabinet but for that much at its sides (its `x` and `w` unused); and, from a top corner,
+`downTo` - its bottom that far above the cabinet's, however tall that is (its `h` unused).
 
 **Dark room** (the settings' tick) shows any cabinet in a dim warm light, its lamps glowing.
