@@ -483,8 +483,8 @@ QRect MainWin::glassRect(const QRect& pic) {
 // The cabinet's face as a texture the window's size, drawn again when the window, the
 // glass's place, the skin or its width changed.
 void MainWin::bezelFace(const QRect& pic, const QSize& view) {
-	// (a skin's tally lamp: lit while a video recording runs)
-	const bool onAir = bezelSkin.onAir && (vrec_state() == VREC_RUN);
+	// a skin's tally lamp lit while a video records; not when the window itself is recorded, as the signs
+	const bool onAir = bezelSkin.onAir && (vrec_state() == VREC_RUN) && !vrec_wants_screen();
 	const QRect glass = glassRect(pic);
 	// (the look's own round corners are the glass's while the glass is not wider than the picture)
 	const double rad = pic.contains(glass) ? glassRadius(pic) : 0.0;
