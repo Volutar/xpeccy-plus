@@ -25,4 +25,5 @@ class xBezelSheet : public QWidget {
 		QCheckBox* dark;
 		QComboBox* backdrop;
 		void byInside();
+		bool pickPicture();
 };

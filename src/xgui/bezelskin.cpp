@@ -141,16 +141,47 @@ QColor xBezelSkin::backdrop() const {
 	return backdropTheme ? themeColor().darker(135) : backdropColor;
 }
 
+// (the user's, picked in the Bezel sheet or put there, before the skin's own)
 QString xBezelSkin::backdropFile() const {
-	if (plainName(backdropImage)) {
-		const QString path = xres_path(BEZEL_KIND, backdropImage);
-		if (QFileInfo(path).isFile()) return path;
-	}
 	for (const char* ext : {"png", "jpg", "jpeg"}) {
 		const QString path = xres_dir(BEZEL_KIND) + "/backdrop." + ext;
 		if (QFileInfo(path).isFile()) return path;
 	}
+	if (plainName(backdropImage)) {
+		const QString path = xres_path(BEZEL_KIND, backdropImage);
+		if (QFileInfo(path).isFile()) return path;
+	}
 	return QString();
+}
+
+static int backdropSerial = 0;
+
+bool bezel_backdrop_take(const QString& file) {
+	const QString ext = QFileInfo(file).suffix().toLower();
+	if ((ext != "png") && (ext != "jpg") && (ext != "jpeg")) return false;
+	const QString dir = xres_dir(BEZEL_KIND);
+	const QString to = dir + "/backdrop." + ext;
+	if (QFileInfo(file).canonicalFilePath() != QFileInfo(to).canonicalFilePath()) {
+		QDir().mkpath(dir);
+		const QString was = to + ".was";
+		QFile::remove(was);
+		QFile::rename(to, was);
+		if (!QFile::copy(file, to)) {
+			QFile::rename(was, to);
+			return false;
+		}
+		QFile::remove(was);
+		// (the one picked is the one shown: no other of another kind before it)
+		for (const char* other : {"png", "jpg", "jpeg"}) {
+			if (ext != other) QFile::remove(dir + "/backdrop." + other);
+		}
+	}
+	backdropSerial++;
+	return true;
+}
+
+int bezel_backdrop_serial() {
+	return backdropSerial;
 }
 
 namespace {

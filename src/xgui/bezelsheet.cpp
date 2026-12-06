@@ -7,8 +7,11 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QGridLayout>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <functional>
@@ -67,16 +70,21 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		[](int on) { conf.vid.bezelDark = on; });
 	// what is behind it, by BEZEL_BACK_*
 	QLabel* lab = new QLabel(tr("Backdrop"));
-	lab->setToolTip(tr("Behind the cabinet; your picture:\nbezels/backdrop.png of the config"));
+	lab->setToolTip(tr("What is behind the cabinet"));
 	backdrop = new QComboBox;
 	backdrop->setObjectName("bezelBackdrop");
 	backdrop->setToolTip(lab->toolTip());
-	backdrop->addItems({tr("None"), tr("Carbon fiber"), tr("Hexagons"), tr("Hexagons with running light"), tr("Your picture")});
+	backdrop->addItems({tr("Side fill"), tr("Carbon fiber"), tr("Hexagons"), tr("Hexagons with running light"), tr("Your picture...")});
 	new xWheelGuard(backdrop);
 	lay->addWidget(lab, Count + 2, 0);
 	lay->addWidget(backdrop, Count + 2, 1);
 	label_for(lab, backdrop);
-	connect(backdrop, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int back) {
+	// (picked, not set: Your picture asks for one each time it is picked)
+	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this](int back) {
+		if ((back == BEZEL_BACK_PICTURE) && !pickPicture()) {
+			load();
+			return;
+		}
 		conf.vid.bezelBackdrop = back;
 		bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, back);
 		emit s_change();
@@ -95,6 +103,25 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		emit s_change();
 	});
 	load();
+}
+
+// Your picture: a PNG or JPEG asked for, copied into the config (bezels/backdrop.*). false:
+// none taken, and none was on before
+bool xBezelSheet::pickPicture() {
+	// (from the Options pop-up: it goes first, or it would hold the dialog's clicks)
+	QWidget* host = window();
+	if (host->windowFlags().testFlag(Qt::Popup)) {
+		host->hide();
+		if (host->parentWidget()) host = host->parentWidget()->window();
+	}
+	xBezelSkin sk;
+	const QString was = sk.backdropFile();
+	const QString file = QFileDialog::getOpenFileName(host, tr("Backdrop picture"), was.isEmpty() ? QString() : QFileInfo(was).path(),
+		tr("Pictures (*.png *.jpg *.jpeg)"), nullptr, QFileDialog::DontUseNativeDialog);
+	if (file.isEmpty()) return conf.vid.bezelBackdrop == BEZEL_BACK_PICTURE;
+	if (bezel_backdrop_take(file)) return true;
+	QMessageBox::warning(host, tr("Backdrop picture"), tr("The picture could not be copied into the configuration's folder"));
+	return conf.vid.bezelBackdrop == BEZEL_BACK_PICTURE;
 }
 
 // a cabinet as wide as the window has no corners of its own, nothing behind it

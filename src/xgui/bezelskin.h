@@ -170,6 +170,10 @@ QImage bezel_carbon(const QColor& color, int cell);
 // top; null if not there. Its lattice fits it: that many cells across, double rows down
 // (pointy top, rows 1.5 radii apart).
 QImage bezel_hex_tile(int height);
+// A picture picked for the backdrop: copied into the config's bezels/ as backdrop.<ext> (the
+// others gone); false: not a PNG or JPEG, or not copied. The serial counts the picks.
+bool bezel_backdrop_take(const QString& file);
+int bezel_backdrop_serial();
 #define	BEZEL_HEX_CELLS	4
 #define	BEZEL_HEX_ROWS	2
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name

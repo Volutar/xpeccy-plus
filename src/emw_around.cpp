@@ -540,7 +540,8 @@ void MainWin::bezelBackdrop(const QSize& view) {
 	const QColor color = bezelSkin.backdrop();
 	const int cell = std::max(3, int(std::lround(view.height() / 135.0)));
 	// (the user's file looked for again when the window or the skin changes, else a second on)
-	const QString want = QString("%1|%2|%3x%4|%5").arg(bezelSkin.name, color.name()).arg(view.width()).arg(view.height()).arg(back);
+	const QString want = QString("%1|%2|%3x%4|%5|%6").arg(bezelSkin.name, color.name()).arg(view.width()).arg(view.height()).arg(back)
+		.arg(bezel_backdrop_serial());
 	if (backTex && (want == backWant) && !backLook.hasExpired(1000)) return;
 	backWant = want;
 	backLook.start();
@@ -549,7 +550,8 @@ void MainWin::bezelBackdrop(const QSize& view) {
 	// a picture by the file and the window, the hexagons by the height, the carbon by its cell
 	const QString key = hex ? QString("hex|%1").arg(view.height())
 		: file.isEmpty() ? QString("carbon|%1|%2").arg(color.name()).arg(cell)
-		: QString("%1|%2|%3x%4").arg(file, time.toString(Qt::ISODateWithMs)).arg(view.width()).arg(view.height());
+		: QString("%1|%2|%3x%4|%5").arg(file, time.toString(Qt::ISODateWithMs)).arg(view.width()).arg(view.height())
+			.arg(bezel_backdrop_serial());
 	if (backTex && (key == backKey)) return;
 	QImage img;
 	backSheen = false;
@@ -564,9 +566,11 @@ void MainWin::bezelBackdrop(const QSize& view) {
 		}
 	}
 	if (!file.isEmpty()) {
-		if ((file != backFile) || (time != backTime)) {
+		// (a copy keeps its file's time: a pick is told by the serial)
+		if ((file != backFile) || (time != backTime) || (backSerial != bezel_backdrop_serial())) {
 			backFile = file;
 			backTime = time;
+			backSerial = bezel_backdrop_serial();
 			// (one too big to hold is not read)
 			QImageReader rd(file);
 			const QSize sz = rd.size();
@@ -803,12 +807,15 @@ void MainWin::aroundPaint(const QRect* clip) {
 			bezelFace(pic, view);
 			bezelBackdrop(view);
 		}
-		// the running light goes on by the time between paints while the machine runs, a hold
-		// not counted (wrapped, so a float still counts a frame's step: a jump every 68 minutes)
-		if (bezel && aroundOk && backTex && backHex && backRun && !conf.emu.pause && !conf.zx->flgDBG) {
+		// the running light goes on by the time between paints, a hold (hidden) not counted
+		// (wrapped, so a float still counts a frame's step: a jump every 68 minutes)
+		backLive = bezel && aroundOk && backTex && backHex && backRun;
+		if (backLive) {
 			const qint64 ms = backTick.isValid() ? backTick.restart() : 0;
 			if (!backTick.isValid()) backTick.start();
 			backClock = std::fmod(backClock + std::min<qint64>(ms, 100) / 1000.0, 4096.0);
+			// the machine stands (paused, Options, the Debugger): no frame comes to paint it
+			if ((conf.emu.pause || conf.zx->flgDBG) && !backTimer.isActive()) backTimer.start();
 		} else {
 			backTick.invalidate();
 		}
