@@ -264,7 +264,7 @@ so as an error (none is known to).
   ignores the message.
 - `WAIT` (13), host: `[seconds left][n]{[name][why]}` - the game waits for the guests lost
   (a `HOLD` with why 5 holds it), each by name with why in words, the seconds counting down
-  to when the host may go on without them; sent to every guest as it starts and as a guest
+  to when the game goes on without them (the host may go on sooner); sent to every guest as it starts and as a guest
   is crossed off. `[0][0]`: no more waiting. A guest older than
   it ignores the message and shows the hold.
 
