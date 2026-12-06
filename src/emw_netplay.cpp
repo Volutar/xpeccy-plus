@@ -665,6 +665,11 @@ void MainWin::netTestEvents(int ms, unsigned seed, const QString& open) {
 	r = seed ? seed : 1;
 	static int every = 1000;
 	every = qMax(100, ms);
+	// every sixth event switches machines, between the session's first one and a partner
+	static std::string first;
+	first = conf.macId;
+	static int count = 0;
+	count = 0;
 	static std::function<void()> next;
 	next = [this]() {
 		r = r * 1103515245u + 12345u;
@@ -675,9 +680,13 @@ void MainWin::netTestEvents(int ms, unsigned seed, const QString& open) {
 				return;
 			}
 			r = r * 1103515245u + 12345u;
-			int kind = (r >> 16) % 16;
+			int kind = (++count % 6) ? (int)((r >> 16) % 16) : -1;
 			const char* what = "";
-			if (kind == 0) {
+			if (kind < 0) {
+				what = "machine";
+				const std::string partner = (first == "zx48") ? "zx128" : "zx48";
+				chooseMachine((conf.macId == first) ? partner : first);
+			} else if (kind == 0) {
 				what = "reset";
 				resetMachine(RES_DEFAULT);
 			} else if (kind <= 3) {
