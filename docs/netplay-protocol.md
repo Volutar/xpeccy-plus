@@ -232,9 +232,10 @@ so as an error (none is known to).
   or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the
   pause may go on.
 - `ROSTER` (9), host: `[rows][this guest's row][Guests' Pause]{[id][slot, 255 none][role]
-  [colour][name]}` - who is in the session, the host's row first: id 0 the host, a guest's its
-  link id on the host; role 0 a player, 1 a navigator, 2 an observer; colour a pick of 8 for its
-  pointer and marks. Sent to every guest when anything in it changes.
+  [colour][name][version][commit][core]}` - who is in the session, the host's row first: id 0
+  the host, a guest's its link id on the host; role 0 a player, 1 a navigator, 2 an observer;
+  colour a pick of 8 for its pointer and marks; its Xpeccy+ as its `HELLO` said (empty: not
+  known). Sent to every guest when anything in it changes.
 - `POINT` (10): `[owner][flags][count]{[x 2][y 2]}` - a navigator's pointer and pen, in quarter
   dots of the whole frame (every side's border agrees), about 30 a second. Flags: 1 over the
   picture, 2 the button down (the points are a stroke's), 4 a new stroke from the first point.
