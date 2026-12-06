@@ -1836,6 +1836,7 @@ int xThread::benchNp(Computer* comp, int total, int full, int bkInput, const cha
 	int still = vid_still_on;
 	vid_still_on = 0;		// a frame run again draws every dot, as the reference's does
 	conf.emu.fast = full ? 0 : 1;
+	if (full) benchStop = 0;	// every cycle ends on a frame, as fast mode's do: the last one too
 	emu_lock();
 	np_bench_start(comp, events);
 	emu_unlock();
@@ -1850,6 +1851,7 @@ int xThread::benchNp(Computer* comp, int total, int full, int bkInput, const cha
 		emu_unlock();
 		benchApplyStep(np_bench_frame());
 	}
+	benchStop = -1;
 	emu_lock();
 	int done = np_bench_frame();
 	unsigned long long hFrm = np_bench_finish(comp);
