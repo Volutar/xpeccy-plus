@@ -23,7 +23,8 @@ before that point is upstream's history and is not repeated here.
 - **Bezel**: three new cabinets - a Sony PVM, a Commodore 1084 and a Philips TV. Each cabinet
   keeps its own settings, and Dark room shows it in a dim room. Zoom works
   horizontally and vertically apart and closes in on the picture's middle. With Fill inside
-  a curved look bends the whole glass, Stretched Edges too.
+  a curved look bends the whole glass, Stretched Edges too. Frame and Themed Frame get a carbon
+  backdrop behind them, or a picture of your own (Bezel settings: Backdrop).
 
 ### Changed
 
