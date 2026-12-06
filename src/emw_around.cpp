@@ -2,6 +2,10 @@
 #include "xcore/vscalers.h"
 #include "xcore/log.h"
 
+#include <QFileInfo>
+#include <QImageReader>
+
+#include <algorithm>
 #include <cmath>
 
 // -----------------------------------------------------------------------------
@@ -46,16 +50,24 @@ const char* aroundDrawBody() {
 		"uniform int u_fill;\n"
 		"uniform int u_bezel;\n"
 		"uniform vec4 u_bz;\n"
+		"uniform float u_glassR;\n"
+		"uniform vec4 u_sides;\n"
 		"uniform vec4 u_outer;\n"
 		"uniform vec2 u_outerEdge;\n"
+		"uniform vec4 u_cham;\n"
 		"uniform vec3 u_slopeCol;\n"
-		"uniform vec3 u_shade;\n"
+		"uniform vec4 u_shade;\n"
 		"uniform float u_reflect;\n"
 		"uniform float u_edge;\n"
 		"uniform vec4 u_room;\n"
 		"uniform vec4 u_glass;\n"
 		"uniform int u_inside;\n"
 		"uniform vec2 u_bend;\n"
+		"uniform highp sampler2D u_backTex;\n"
+		"uniform int u_back;\n"
+		"uniform vec4 u_backAt;\n"
+		"uniform float u_backLit;\n"
+		"uniform float u_backSheen;\n"
 		"out vec4 fragColor;\n"
 		// the distance to a rectangle of half size h with corners of radius r, about the origin
 		"float box(vec2 p, vec2 h, float r) {\n"
@@ -102,7 +114,7 @@ const char* aroundDrawBody() {
 		"    float glassIn = 1.0;\n"
 		"    if ((u_only == 0) && (u_bezel != 0)) {\n"
 		"        vec2 gh = 0.5 * u_glass.zw;\n"
-		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, u_bz.z - u_bz.x));\n"
+		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, u_glassR));\n"
 		"    }\n"
 		// (cover is in the picture's light already: the look's shader multiplied by it)
 		"    float shown = min(cover, glassIn);\n"
@@ -154,11 +166,24 @@ const char* aroundDrawBody() {
 		// The cabinet, from the back to the front, as light: its shadow on what is
 		// behind, the face, the slope with the picture in it, the black ring, the glass
 		"    vec3 col = lin(c);\n"
+		// (a backdrop in the fill's place: it is behind the cabinet, rows from the top)
+		"    if (u_back != 0) {\n"
+		"        vec2 bq = (gl_FragCoord.xy - u_backAt.xy) / u_backAt.zw;\n"
+		"        col = lin(texture(u_backTex, vec2(bq.x, 1.0 - bq.y)).rgb) * u_backLit;\n"
+		// (carbon under a clear coat: a broad band of light across it, from the top left)
+		"        vec2 sp = gl_FragCoord.xy / u_view;\n"
+		"        float st = sp.x * 0.8 + (1.0 - sp.y) * 0.6 - 0.55;\n"
+		"        col *= mix(1.0, 0.55 + 0.9 * exp(-st * st / 0.08), u_backSheen);\n"
+		"    }\n"
 		"    vec2 hg = 0.5 * u_glass.zw;\n"
 		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
 		// (a point about the glass's middle, as the picture's texture counts it)
 		"    vec2 toPic = u_glass.xy + hg - u_pic.xy;\n"
-		"    float sdc = box(gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw, 0.5 * u_outer.zw, u_outerEdge.x);\n"
+		"    vec2 po = gl_FragCoord.xy - u_outer.xy - 0.5 * u_outer.zw;\n"
+		"    float sdc = box(po, 0.5 * u_outer.zw, u_outerEdge.x);\n"
+		// (cut corners: past the cut's line too; the rows go up, the top ones first)
+		"    vec2 cut = (po.y > 0.0) ? u_cham.xy : u_cham.zw;\n"
+		"    if (cut.x > 0.0) sdc = max(sdc, dot(abs(po) - 0.5 * u_outer.zw + vec2(0.0, cut.y), normalize(cut.yx)));\n"
 		"    float sh = clamp(1.0 - sdc / u_outerEdge.y, 0.0, 1.0);\n"
 		"    col *= 1.0 - 0.65 * sh * sh;\n"
 		// The slope lies between two round-cornered edges, the opening's and its own outer
@@ -169,9 +194,12 @@ const char* aroundDrawBody() {
 		// (the opening bends with the glass, the slope's outer edge stays straight)
 		"    vec2 pcW = bend(pc, hg);\n"
 		"    float dIn = box(pcW, hg + u_bz.x, u_bz.z);\n"
-		"    float dOut = box(pc, hg + u_bz.x + u_bz.y, u_bz.w);\n"
+		// (a slope wider on some sides: its outer edge's box that much bigger, its middle moved)
+		"    vec2 oc = 0.5 * vec2(u_sides.y - u_sides.x, u_sides.z - u_sides.w);\n"
+		"    vec2 oh = hg + u_bz.x + u_bz.y + 0.5 * vec2(u_sides.x + u_sides.y, u_sides.z + u_sides.w);\n"
+		"    float dOut = box(pc - oc, oh, u_bz.w);\n"
 		"    float along = clamp(dIn / max(dIn - dOut, 0.001), 0.0, 1.0);\n"
-		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc) - (hg + u_bz.x + u_bz.y - u_bz.w), along);\n"
+		"    vec2 qn = mix(abs(pcW) - (hg + u_bz.x - u_bz.z), abs(pc - oc) - (oh - u_bz.w), along);\n"
 		// Each of the slope's four faces is a mirror of its own, set along its edge of the
 		// glass: a side face shows the picture across it at the same height, the top and
 		// the bottom one at the same place across - where the glass is bent, along the
@@ -226,7 +254,7 @@ const char* aroundDrawBody() {
 		"    }\n"
 		"    float cs = inside(dOut);\n"
 		"    if (cs > 0.0) {\n"
-		"        float side = mix(u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
+		"        float side = mix((pc.x > 0.0) ? u_shade.w : u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
 		"        vec3 base = u_slopeCol * side * grain;\n"
 		// the lip by the opening catches the most
 		"        float lip = 1.0 - smoothstep(0.0, 0.18, along);\n"
@@ -305,18 +333,21 @@ void MainWin::initAround() {
 	bezelSoft = xSoftTex();
 	faceTex = 0;
 	faceKey.clear();
+	backTex = 0;
+	backKey.clear();
 	aroundOk = false;
 }
 
 // programToo: the window is closing; otherwise only the textures go (the stage is not drawing)
 void MainWin::dropAround(bool programToo) {
 	if (programToo) aroundDraw.destroy();
-	if (faceTex) glDeleteTextures(1, &faceTex);
+	dropTex(faceTex, faceKey);
+	dropTex(backTex, backKey);
 	chain.softDrop(seen);
 	chain.softDrop(aroundSoft);
 	chain.softDrop(bezelSoft);
-	faceTex = 0;
-	faceKey.clear();
+	backFile.clear();
+	backPic = QImage();
 	aroundOk = false;
 	if (programToo) aroundState = 0;
 }
@@ -371,24 +402,29 @@ bool MainWin::bezelSync() {
 		faceKey.clear();
 	}
 	bezelOn = !bezelSkin.name.isEmpty();
+	vid_set_bezel_glass(bezelOn ? bezelSkin.glassAspect : 0.0);
 	if (!bezelOn) {
 		vid_set_bezel_margins(0, 0, 0, 0);
 	} else {
-		// the rim, the slope, the face and a little of what is behind it, for its edge to
-		// show - none of that when the cabinet is as wide as the window
-		const double in = (conf.vid.bezelRing + conf.vid.bezelDepth) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
-		vid_set_bezel_margins((in + bezelSkin.faceLeft) / 100.0, (in + bezelSkin.faceRight) / 100.0,
-			(in + bezelSkin.faceTop) / 100.0, (in + bezelSkin.faceBottom) / 100.0);
+		// rim, slope (as bezel_geom draws it), face, a little behind; its feet below - none of the last two with Fill inside
+		double side[4];
+		for (int i = 0; i < 4; i++)
+			side[i] = (conf.vid.bezelRing + conf.vid.bezelDepth * bezelSkin.slopeK[i]) / 10.0 + (conf.vid.bezelInside ? 0.0 : 1.5);
+		const double foot = conf.vid.bezelInside ? 0.0 : bezelSkin.foot;
+		vid_set_bezel_margins((side[0] + bezelSkin.faceLeft) / 100.0, (side[1] + bezelSkin.faceRight) / 100.0,
+			(side[2] + bezelSkin.faceTop) / 100.0, (side[3] + bezelSkin.faceBottom + foot) / 100.0);
 	}
 	return true;
 }
 
 // The cabinet's glass, device pixels from the bottom left: the picture's place, or what the
 // cabinet's margins leave of the window when the side fill goes inside it
-// (conf.vid.bezelInside) - wider than the picture, or a part of a dot short of it
+// (conf.vid.bezelInside) - wider than the picture, or a part of a dot short of it - or the
+// glass of a skin's shape, a picture's top and bottom past it (a skin's glassAspect)
 QRect MainWin::glassRect(const QRect& pic) {
-	if (!conf.vid.bezelInside || !bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
+	if (!bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
 	const QRect g(drawGX, drawGY, drawGW, drawGH);
+	if (!conf.vid.bezelInside) return ((drawGH < drawPH) && pic.contains(g)) ? g : pic;
 	// (the picture is over the glass by a dot and a logical pixel at the most: else it is not its glass)
 	const int over = int(std::ceil(pic.height() / double(std::max(conf.zx->vid->vsze.y, 1)) + drawDpr)) + 1;
 	return g.adjusted(-over, -over, over, over).contains(pic) ? g : pic;
@@ -412,19 +448,81 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const QString key = QString("%1|%2,%3,%4,%5|%6x%7|%8|%9|%10|%11").arg(bezelSkin.name).arg(glass.x()).arg(glass.y())
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
 		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3|%4").arg(conf.vid.bezelCorner).arg(conf.vid.bezelGlass).arg(conf.vid.bezelSlope).arg(conf.vid.bezelRing)
-		+ bezelSkin.face1().name();		// (a face in the window's color follows the style)
+		+ bezelSkin.face1().name()		// (a face in the window's color follows the style)
+		+ (conf.vid.bezelDark ? "|dark" : "");
 	if (faceTex && (key == faceKey)) return;
-	const QImage img = bezel_face(bezelSkin, bezelGeom, unit, view);
-	if (!faceTex) glGenTextures(1, &faceTex);
-	glBindTexture(GL_TEXTURE_2D, faceTex);
+	putTex(faceTex, bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark), GL_CLAMP_TO_EDGE);
+	faceKey = key;
+}
+
+void MainWin::dropTex(GLuint& tex, QString& key) {
+	if (tex) glDeleteTextures(1, &tex);
+	tex = 0;
+	key.clear();
+}
+
+// an RGBA8888 picture into it, made if it is not there yet; its pixels as they are (nearest)
+void MainWin::putTex(GLuint& tex, const QImage& img, GLint wrap) {
+	if (!tex) glGenTextures(1, &tex);
+	glBindTexture(GL_TEXTURE_2D, tex);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, img.width(), img.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, img.constBits());
 	glBindTexture(GL_TEXTURE_2D, 0);
-	faceKey = key;
+}
+
+// Behind the cabinet: carbon in the skin's color (cells 1/135 of the height) or the user's picture.
+void MainWin::bezelBackdrop(const QSize& view) {
+	if ((conf.vid.bezelBackdrop <= 0) || conf.vid.bezelInside) {
+		dropTex(backTex, backKey);
+		return;
+	}
+	const QColor color = bezelSkin.backdrop();
+	const int cell = std::max(3, int(std::lround(view.height() / 135.0)));
+	// (the user's file looked for again when the window or the skin changes, else a second on)
+	const QString want = QString("%1|%2|%3x%4").arg(bezelSkin.name, color.name()).arg(view.width()).arg(view.height());
+	if (backTex && (want == backWant) && !backLook.hasExpired(1000)) return;
+	backWant = want;
+	backLook.start();
+	const QString file = bezelSkin.backdropFile();
+	const QDateTime time = file.isEmpty() ? QDateTime() : QFileInfo(file).lastModified();
+	// a picture by the file and the window, the carbon by its cell
+	const QString key = file.isEmpty() ? QString("carbon|%1|%2").arg(color.name()).arg(cell)
+		: QString("%1|%2|%3x%4").arg(file, time.toString(Qt::ISODateWithMs)).arg(view.width()).arg(view.height());
+	if (backTex && (key == backKey)) return;
+	QImage img;
+	backSheen = false;
+	if (!file.isEmpty()) {
+		if ((file != backFile) || (time != backTime)) {
+			backFile = file;
+			backTime = time;
+			// (one too big to hold is not read)
+			QImageReader rd(file);
+			const QSize sz = rd.size();
+			backPic = (sz.isValid() && (double(sz.width()) * sz.height() <= 64e6)) ? rd.read() : QImage();
+		}
+		if (backPic.isNull()) {
+			xlog(XLG_GL, XLL_WARN, "bezel: the backdrop %s does not read", file.toLocal8Bit().constData());
+		} else {
+			// its middle that covers the window, then scaled to it
+			const double k = std::max(view.width() / double(backPic.width()), view.height() / double(backPic.height()));
+			const int w = std::max(1, std::min(backPic.width(), int(std::lround(view.width() / k))));
+			const int h = std::max(1, std::min(backPic.height(), int(std::lround(view.height() / k))));
+			img = backPic.copy((backPic.width() - w) / 2, (backPic.height() - h) / 2, w, h)
+				.scaled(view, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+			backAt = QRectF(0, 0, view.width(), view.height());
+		}
+	}
+	if (img.isNull()) {
+		img = bezel_carbon(color, cell);
+		backAt = QRectF(0, 0, img.width(), img.height());
+		backSheen = true;
+	}
+	putTex(backTex, img.convertToFormat(QImage::Format_RGBA8888), GL_REPEAT);
+	backKey = key;
 }
 
 // aroundDraw's uniforms; the program is in use.
@@ -468,20 +566,32 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	if (!bezel) return;
 	const xBezelGeom& g = bezelGeom;
 	glUniform4f(aroundDraw.loc("u_bz"), GLfloat(g.ring), GLfloat(g.slope), GLfloat(g.openRad), GLfloat(g.slopeRad));
+	glUniform1f(aroundDraw.loc("u_glassR"), GLfloat(g.glassRad));
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
 	glUniform2f(aroundDraw.loc("u_outerEdge"), GLfloat(g.outerRad), GLfloat(g.shadow));
+	const double* cm = g.cham;
+	glUniform4f(aroundDraw.loc("u_cham"), GLfloat(g.flush ? 0 : cm[0]), GLfloat(cm[1]), GLfloat(cm[2]), GLfloat(cm[3]));
 	// the skin's colors are coded, the shader adds light
+	// (in a dark room the slope has as little of the room's light as the face)
 	const QColor sc = bezelSkin.slope();
-	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2)), GLfloat(std::pow(sc.greenF(), 2.2)), GLfloat(std::pow(sc.blueF(), 2.2)));
-	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
+	const double lit = conf.vid.bezelDark ? BEZEL_DARK_LIGHT : 1.0;
+	glUniform3f(aroundDraw.loc("u_slopeCol"), GLfloat(std::pow(sc.redF(), 2.2) * lit), GLfloat(std::pow(sc.greenF(), 2.2) * lit),
+		GLfloat(std::pow(sc.blueF(), 2.2) * lit));
+	// the slope wider than its narrowest side, by side: left, right, top, bottom
+	glUniform4f(aroundDraw.loc("u_sides"), GLfloat(g.extra[0]), GLfloat(g.extra[1]), GLfloat(g.extra[2]), GLfloat(g.extra[3]));
+	glUniform4f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom),
+		GLfloat((bezelSkin.shadeRight >= 0) ? bezelSkin.shadeRight : bezelSkin.shadeSide));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
-	// A bent screen: a chain's parameters named CURVE, CURVEX and CURVEY are its warp's, as
-	// the bundled looks have it - none while a dot is under two and a half pixels, all of
-	// it from three and a half. Stretched Edges is drawn on past the picture: no bend
+	glUniform1i(aroundDraw.loc("u_backTex"), 4);
+	glUniform1i(aroundDraw.loc("u_back"), (backTex && !inside) ? 1 : 0);
+	glUniform4f(aroundDraw.loc("u_backAt"), GLfloat(backAt.x()), GLfloat(backAt.y()), GLfloat(backAt.width()), GLfloat(backAt.height()));
+	glUniform1f(aroundDraw.loc("u_backLit"), GLfloat(lit));
+	glUniform1f(aroundDraw.loc("u_backSheen"), backSheen ? 1.0f : 0.0f);
+	// a bent screen: the look's CURVE, CURVEX, CURVEY, eased in from 2.5 to 3.5 pixels a dot
 	float bx = 0.0f;
 	float by = 0.0f;
-	const float curve = (conf.vid.sideFill == SFILL_EDGES) ? 0.0f : chain.drawnParam("CURVE");
+	const float curve = chain.drawnParam("CURVE");
 	if ((curve > 0.0f) && (chainFrame.dots.height() > 0)) {
 		const double t = qBound(0.0, ph / double(chainFrame.dots.height()) - 2.5, 1.0);
 		const double k = curve * t * t * (3.0 - 2.0 * t);
@@ -571,7 +681,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 	if (edges && !bezel) {
 		// nothing lies over the screen and its bars: straight into the window
 		// (...and what another fill or a cabinet kept goes)
-		if (!clip && (seen.tex || faceTex)) dropAround(false);
+		if (!clip && (seen.tex || faceTex || backTex)) dropAround(false);
 		aroundEdges(clip, false);
 		aroundOk = true;
 		return;
@@ -588,9 +698,8 @@ void MainWin::aroundPaint(const QRect* clip) {
 		if (!own) chain.softDrop(aroundSoft);
 		if (!bezel) {
 			chain.softDrop(bezelSoft);
-			if (faceTex) glDeleteTextures(1, &faceTex);
-			faceTex = 0;
-			faceKey.clear();
+			dropTex(faceTex, faceKey);
+			dropTex(backTex, backKey);
 		}
 		glBindFramebuffer(GL_FRAMEBUFFER, seen.levels[0].fbo);
 		if (edges) aroundEdges(nullptr, true);
@@ -619,6 +728,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 				glBindTexture(GL_TEXTURE_2D, 0);
 			}
 			bezelFace(pic, view);
+			bezelBackdrop(view);
 		}
 	}
 	if (!aroundOk) {
@@ -632,6 +742,8 @@ void MainWin::aroundPaint(const QRect* clip) {
 	glUseProgram(aroundDraw.id());
 	aroundUniforms(pic, view, false, own ? 1 : (edges ? 2 : 0), bezel);
 	const GLuint tex[4] = {seen.tex, own ? aroundSoft.tex : seen.tex, bezel ? faceTex : seen.tex, bezel ? bezelSoft.tex : seen.tex};
+	glActiveTexture(GL_TEXTURE4);
+	glBindTexture(GL_TEXTURE_2D, (bezel && backTex) ? backTex : seen.tex);
 	for (int i = 3; i >= 0; i--) {
 		glActiveTexture(GL_TEXTURE0 + i);
 		glBindTexture(GL_TEXTURE_2D, tex[i]);
@@ -639,7 +751,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 	vao.bind();
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 	vao.release();
-	for (int i = 3; i >= 0; i--) {
+	for (int i = 4; i >= 0; i--) {
 		glActiveTexture(GL_TEXTURE0 + i);
 		glBindTexture(GL_TEXTURE_2D, 0);
 	}

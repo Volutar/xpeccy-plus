@@ -193,6 +193,7 @@ struct xChainFrame {
 	xFrameTex cur;
 	xFrameTex hist[XSHD_HISTORY_MAX + 1];	// [n]: n frames back, tex 0 = none; [0] unused
 	QRect pic;			// the picture in the window, device pixels from the bottom left
+	QRect glass;			// a cabinet's glass where it is not the picture's place (Fill inside, a shaped glass); empty: the picture's
 	QSize view;			// the window
 	QSize dots;			// the shown part in the machine's dots
 	int direction = 1;		// -1 while rewinding

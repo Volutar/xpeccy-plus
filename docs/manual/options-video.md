@@ -59,19 +59,27 @@ picture as it is shown, including a bent screen and its round corners.
 
 ## Bezel
 
-```{index} Bezel, cabinet, Frame
+```{index} Bezel, cabinet, Frame, Sony PVM, Commodore 1084
 ```
 
 **Bezel** draws a monitor's cabinet around the picture: **None**; **Frame** - a slope
 around the screen and a narrow dark frame; **Themed Frame** - the same in the window's own
 color, in the style chosen on the **Appearance** page; **Dark Monitor** or **Beige
-Monitor** - a whole cabinet with a dark insert around the screen. It is the same choice as
-**View > Display > Bezel**. The slope shows the picture's reflection, and with a curved look
-its opening bends as the screen does.
+Monitor** - a whole cabinet with a dark insert around the screen; **Sony PVM** - the studio
+monitor, with its deep tunnel around the screen; **Commodore
+1084** - the beige monitor of home computers; **Philips TV** - a black TV of the 2000s. It
+is the same choice as **View > Display > Bezel**. The slope shows the picture's reflection,
+and with a curved look its opening bends as the screen does.
+
+Each cabinet keeps its own settings. Picked for the first time, it comes with the settings
+that suit it; the look (**View > Display**) stays as you chose it. Whatever slider you
+change while it is on stays with it, and comes back when you pick it again. **Defaults**
+puts its sliders back to its own values.
 
 As soon as the bezel is on, the whole cabinet is in the window. A window at a scale's own
 size grows to make room for it. In fullscreen, or in a window of another size, the picture
-gets smaller.
+gets smaller. A cabinet's screen is a tube's shape, 4:3: a narrower picture
+fills its width, the top and bottom of its border under the frame.
 
 ![The bezel settings](images/options-video-bezel.png)
 
@@ -88,11 +96,19 @@ Settings...**, open its settings. The window shows every change at once.
   picture's corners are rounded with the glass's, whatever the look;
 - **Cabinet corners** - how round the cabinet's own corners are;
 - **Reflection** - how much of the picture's light the cabinet shows;
-- **Zoom** - brings you closer to the screen: the cabinet runs past the window's edges, up
-  to the point where the picture is as big as without a bezel;
+- **Zoom horizontal**, **Zoom vertical** - bring you closer to the screen: the cabinet runs past the
+  window's edges, the wider side first, so the picture comes to the window's middle and the
+  frame round the screen can be all you see. At 100 the picture is as big as without a
+  bezel. They are the same for every cabinet;
 - **Fill inside** - the cabinet is as wide as the window, its glass takes all the room the
   cabinet leaves, and the side fill goes inside the glass around the picture. It is off at
-  first, so the cabinet fits the picture and the side fill is around the cabinet.
+  first, so the cabinet fits the picture and the side fill is around the cabinet;
+- **Dark room** - the cabinet as in a dim room: its plastic in a faint warm light, its
+  lamps glowing. The picture stays as it is;
+- **Backdrop** - what is behind the cabinet, where the side fill was: carbon fiber, or a
+  picture of your own named `backdrop.png` or `backdrop.jpg` in the `bezels` folder of the
+  configuration, which covers the whole window. **Frame** and **Themed Frame** have it on at
+  first. With **Fill inside** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either. Cabinets of your own are small text files: see `res/bezels/README.md`.

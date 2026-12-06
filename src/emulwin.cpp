@@ -2069,7 +2069,7 @@ void MainWin::paintGLView() {
 		aroundPaint();
 	} else {
 		// (what the stage kept - textures the window's size - goes when it is not drawing)
-		if (seen.tex || faceTex) dropAround(false);
+		if (seen.tex || faceTex || backTex) dropAround(false);
 		chain.softRelease();
 		drawPicture(fillWide);
 		// after the picture: Mirror reads it back as it is shown, and the fill only
@@ -2140,6 +2140,9 @@ void MainWin::chainFrameSet() {
 	chainFrame = xChainFrame();
 	chainFrame.pic = picRect();
 	chainFrame.view = devSize();
+	// (a glass not the picture's place: the look bends the glass, the screen)
+	const QRect glass = glassRect(chainFrame.pic);
+	if (glass != chainFrame.pic) chainFrame.glass = glass;
 	chainFrame.direction = rewind_active() ? -1 : 1;
 	int at = -1;
 	for (int i = 0; (at < 0) && (i < XP_RING_MAX); i++)
@@ -3966,7 +3969,8 @@ void MainWin::initMenuBar() {
 		act->setObjectName("bezelItem");
 		bezGrp->addAction(act);
 		connect(act, &QAction::triggered, this, [this, bnam]() {
-			conf.vid.bezel = bnam.toStdString();
+			// with its own settings
+			bezel_pick(bnam);
 			fillPreview();
 			saveConfig();
 		});

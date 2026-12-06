@@ -897,15 +897,18 @@ fragment:
 	}
 
 	void main() {
-		// the curve is kept to the picture: drawn on past its edges (Side fill: Stretched
-		// Edges, Blur Off) the coordinates run on straight
 		vec2 inPic = clamp(vTexCoord, vec2(0.0), vec2(1.0));
 		// a small picture has no room for a curve: it comes in between two and a half
 		// and three and a half pixels a dot
 		float dot_ = 1.0 / (spotSize.y * OutputSize.w);
 		float bend = CURVE * smoothstep(2.5, 3.5, dot_);
 		bool flat_ = (bend == 0.0);
-		vec2 uv = flat_ ? vTexCoord : warp(inPic, bend) + (vTexCoord - inPic);
+		// the curve is the screen's: the picture, or a cabinet's glass about its middle; straight past it
+		bool picOwn = all(equal(xpGlass, xpPicture)) || (xpGlass.z <= 0.0) || (xpPicture.z <= 0.0);
+		vec2 gs = picOwn ? vec2(1.0) : xpGlass.zw / xpPicture.zw;
+		vec2 g = (vTexCoord - 0.5) / gs + 0.5;
+		vec2 inGlass = clamp(g, vec2(0.0), vec2(1.0));
+		vec2 uv = flat_ ? vTexCoord : picOwn ? warp(inPic, bend) + (vTexCoord - inPic) : (warp(inGlass, bend) + (g - inGlass) - 0.5) * gs + 0.5;
 
 		// a screen pixel's height in lines
 		float foot = flat_ ? spotSize.y * OutputSize.w : max(fwidth(uv.y) * spotSize.y, 0.0001);

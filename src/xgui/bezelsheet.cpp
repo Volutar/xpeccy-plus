@@ -1,4 +1,5 @@
 #include "bezelsheet.h"
+#include "bezelskin.h"
 
 #include "xgui.h"
 #include "xcore/xcore.h"
@@ -8,6 +9,8 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QSignalBlocker>
+#include <functional>
 
 namespace {
 
@@ -18,14 +21,18 @@ const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
 	{"bezelCorner", "Cabinet corners", "How round the cabinet's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
 	{"bezelReflect", "Reflection", "How much the cabinet reflects the picture's light", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
-	{"bezelZoom", "Zoom", "Zooms in: the cabinet goes past the window's edges", 0, 100, 5, 10, 0},
+	{"bezelZoomX", "Zoom horizontal", "Zooms in on the picture's middle:\nthe cabinet's sides go past the window", 0, 100, 5, 10, 0},
+	{"bezelZoomY", "Zoom vertical", "Zooms in on the picture's middle:\nits top and bottom go past the window", 0, 100, 5, 10, 0},
 };
+
+// (the skin's values are the sliders before Zoom, then the backdrop's tick)
+static_assert(BEZEL_BACKDROP == xBezelSheet::ZoomX, "a skin's values end where Zoom starts");
 
 } // anonymous namespace
 
 int* xBezelSheet::value(int i) {
 	int* vals[Count] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope, &conf.vid.bezelCorner,
-		&conf.vid.bezelReflect, &conf.vid.bezelZoom};
+		&conf.vid.bezelReflect, &conf.vid.bezelZoomX, &conf.vid.bezelZoomY};
 	return vals[i];
 }
 
@@ -35,33 +42,66 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		sld[i] = slider_row(lay, i, rows[i]);
 		connect(sld[i], &QSlider::valueChanged, this, [this, i](int val) {
 			*value(i) = val;
+			// the cabinet's own (Zoom is how it is looked at: one for all)
+			if (i < ZoomX) bezel_keep(QString::fromStdString(conf.vid.bezel), i, val);
 			emit s_change();
 		});
 	}
-	inside = new QCheckBox(tr("Fill inside"));
-	inside->setObjectName("bezelInside");
-	inside->setToolTip(tr("The cabinet as wide as the window,\nthe side fill inside its glass"));
-	lay->addWidget(inside, Count, 1);
-	connect(inside, &QCheckBox::toggled, this, [this](bool on) {
-		conf.vid.bezelInside = on ? 1 : 0;
-		sld[Corner]->setEnabled(!on);		// as wide as the window: no corners of its own to round
-		emit s_change();
-	});
-	QPushButton* def = slider_defaults(lay, Count + 1, "bezelDefaults", rows, sld, Count);
+	// a tick in a row of its own: set() takes it, then the change is told
+	auto tick = [this, lay](const QString& text, const char* id, const QString& tip, int row, std::function<void(int)> set) {
+		QCheckBox* box = new QCheckBox(text);
+		box->setObjectName(id);
+		box->setToolTip(tip);
+		lay->addWidget(box, row, 1);
+		connect(box, &QCheckBox::toggled, this, [this, set](bool on) {
+			set(on ? 1 : 0);
+			emit s_change();
+		});
+		return box;
+	};
+	inside = tick(tr("Fill inside"), "bezelInside", tr("The cabinet as wide as the window,\nthe side fill inside its glass"), Count,
+		[this](int on) { conf.vid.bezelInside = on; byInside(); });
+	dark = tick(tr("Dark room"), "bezelDark", tr("The cabinet in a dim room:\nits lamps glow, the picture stays"), Count + 1,
+		[](int on) { conf.vid.bezelDark = on; });
+	backdrop = tick(tr("Backdrop"), "bezelBackdrop", tr("Behind the cabinet: carbon fiber,\nor bezels/backdrop.png of the config"), Count + 2,
+		[](int on) {
+			conf.vid.bezelBackdrop = on;
+			bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, on);
+		});
+	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
+	QPushButton* def = slider_defaults(lay, Count + 3, "bezelDefaults", rows, sld, 0);
 	connect(def, &QPushButton::released, this, [this]() {
-		inside->setChecked(false);
+		const QString name = QString::fromStdString(conf.vid.bezel);
+		bezel_reset(name);
+		bezel_pick(name);
+		conf.vid.bezelZoomX = 0;
+		conf.vid.bezelZoomY = 0;
+		conf.vid.bezelInside = 0;
+		conf.vid.bezelDark = 0;
+		load();
+		emit s_change();
 	});
 	load();
 }
 
+// a cabinet as wide as the window has no corners of its own, nothing behind it
+void xBezelSheet::byInside() {
+	sld[Corner]->setEnabled(!conf.vid.bezelInside);
+	backdrop->setEnabled(!conf.vid.bezelInside);
+}
+
 void xBezelSheet::load() {
 	for (int i = 0; i < Count; i++) {
-		sld[i]->blockSignals(true);
+		const QSignalBlocker hold(sld[i]);
 		sld[i]->setValue(*value(i));
-		sld[i]->blockSignals(false);
 	}
-	inside->blockSignals(true);
-	inside->setChecked(conf.vid.bezelInside);
-	inside->blockSignals(false);
-	sld[Corner]->setEnabled(!conf.vid.bezelInside);
+	{
+		const QSignalBlocker a(inside);
+		const QSignalBlocker b(dark);
+		const QSignalBlocker c(backdrop);
+		inside->setChecked(conf.vid.bezelInside);
+		dark->setChecked(conf.vid.bezelDark);
+		backdrop->setChecked(conf.vid.bezelBackdrop > 0);
+	}
+	byInside();
 }
