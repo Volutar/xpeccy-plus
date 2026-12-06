@@ -530,6 +530,7 @@ struct npHeld {
 	std::vector<uint8_t> pkt;
 };
 std::deque<npHeld> testHeld;
+bool sendNow = false;		// a bye: past the test delay
 
 static uint32_t test_rand() {
 	static uint32_t x = 2463534242u;
@@ -546,7 +547,7 @@ void send_sealed(npPeer* p, const uint8_t* plain, size_t size) {
 	uint8_t pkt[NP_FRAG + 64];
 	if (size + NP_SEAL_OVERHEAD > sizeof(pkt)) return;
 	const size_t n = p->crypt.seal(plain, size, pkt);
-	if (testDelayMs || testJitterMs) {
+	if ((testDelayMs || testJitterMs) && !sendNow) {
 		int64_t due = now_us() + 1000LL * testDelayMs;
 		if (testJitterMs) due += 1000LL * (int64_t)(test_rand() % (unsigned)(testJitterMs + 1));
 		if (!testHeld.empty() && (due < testHeld.back().due)) due = testHeld.back().due;
@@ -638,9 +639,23 @@ void patch_players();
 
 // the other side is told why the link ends: twice, as a lone datagram may be lost
 void say_bye(npPeer* p, const char* why) {
+	xlog(XLG_NET, XLL_DEBUG, "netplay: bye (%s) to link %i%s", why, p->id, p->confirmed ? "" : ", not confirmed: none");
 	if (!p->confirmed) return;
+	// the link goes right after: what a test delay holds for it, and the bye, go at once
+	if (p->agent) {
+		for (auto it = testHeld.begin(); it != testHeld.end();) {
+			if (it->peer != p->id) {
+				++it;
+				continue;
+			}
+			juice_send(p->agent, (const char*)it->pkt.data(), it->pkt.size());
+			it = testHeld.erase(it);
+		}
+	}
+	sendNow = true;
 	p->chan.sendBye(why);
 	p->chan.sendBye(why);
+	sendNow = false;
 }
 
 // a link ends; told: the other side is told why; kind: how (NP_GONE_*), for a link that was up

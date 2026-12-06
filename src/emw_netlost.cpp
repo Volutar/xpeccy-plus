@@ -14,7 +14,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-#define NET_WAIT_S	30	// the game waits this long before the host may go on without them
+#define NET_WAIT_S	30	// the game waits this long, then goes on without them
 #define NET_GET_S	20	// a guest linked with no machine from the host this long is told so
 #define NET_BACK_MS	12000	// a guest let in this soon before its old link is given up: back already
 #define NET_DRAW_MS	2000	// a guest's pen the host's list has not shown this long: the host has none
@@ -299,11 +299,15 @@ void MainWin::netWaitIn(const uint8_t* data, size_t size) {
 	netWaitShow();
 }
 
-// "Waiting for players": who and why, the time to go; at zero the host's Go On
+// "Waiting for players": who and why, the time to go; the host's Go On all along
 void MainWin::netWaitShow() {
 	if (netWaiting.isEmpty() || !netWaitUntil) {
 		if (netWaitBox) netWaitBox->hide();
 		netWaitTimer.stop();
+		return;
+	}
+	if (netWaitHost && (net_now() >= netWaitUntil)) {
+		netWaitEnd();		// the time is up: the game goes on without them
 		return;
 	}
 	const bool host = netWaitHost;
@@ -329,10 +333,9 @@ void MainWin::netWaitShow() {
 	for (const netLost& l : netWaiting)
 		lines << QString("%0 - %1").arg(l.name.toHtmlEscaped(), l.why.isEmpty() ? QString("lost") : l.why.toHtmlEscaped());
 	lines << "";
-	if (left) lines << QString("%0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
-	else lines << (host ? QString("Go on without them?") : QString("The host decides"));
+	lines << QString("Going on in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
 	netWaitText->setText(lines.join("<br>"));
-	netWaitGo->setVisible(host && !left);
+	netWaitGo->setVisible(host);		// the host goes on at once if it wants; at zero by itself
 	netWaitBox->show();
 	netOverlaysPlace();
 	if (!netWaitTimer.isActive()) netWaitTimer.start(250);
