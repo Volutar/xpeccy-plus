@@ -78,9 +78,8 @@ puts its sliders back to its own values.
 
 As soon as the bezel is on, the whole cabinet is in the window. A window at a scale's own
 size grows to make room for it. In fullscreen, or in a window of another size, the picture
-gets smaller. The screen of **Sony PVM**, **Commodore 1084** and **Philips TV** is
-always at least 4:3, as a tube's: a narrower picture stands in its middle, with the side fill
-beside it.
+gets smaller. A cabinet's screen is a tube's shape, 4:3: a narrower picture
+fills its width, the top and bottom of its border under the frame.
 
 ![The bezel settings](images/options-video-bezel.png)
 
