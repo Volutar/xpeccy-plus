@@ -58,7 +58,7 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
   (with the running light) or "picture"; false is "none", true "picture" if there is one,
   else "carbon". Left out: the defaults (no backdrop).
 - `backdrop` - what Backdrop draws behind the cabinet: Carbon fiber in its `color`
-  ("theme": the window's, darker); Your picture - bezels/backdrop.png or backdrop.jpg of the
+  ("theme": the window's, darker); Your picture - bezels/backdrop.png, .jpg or .jpeg of the
   config (the one picked in the Bezel settings), without one its `image` (a file of the
   config's bezels/), without that the carbon.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
