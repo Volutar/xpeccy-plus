@@ -263,7 +263,7 @@ static bool view_keeps(int xkey) {
 		case XCUT_SCRSHOT: case XCUT_COMBOSHOT: case XCUT_SCRCOPY:
 		case XCUT_SIZEX1: case XCUT_SIZEX2: case XCUT_SIZEX3:
 		case XCUT_SIZEX4: case XCUT_SIZEX5: case XCUT_SIZEX6:
-		case XCUT_FULLSCR: case XCUT_RATIO: case XCUT_INTSCALE: case XCUT_SMALLTEXT: case XCUT_MENUBAR:
+		case XCUT_FULLSCR: case XCUT_BORDERLESS: case XCUT_RATIO: case XCUT_INTSCALE: case XCUT_SMALLTEXT: case XCUT_MENUBAR:
 		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_MUTE: case XCUT_OPTIONS:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN:
@@ -299,6 +299,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				setMessage(conf.vid.fullScreen ? " fullscreen on " : " fullscreen off ");
 				updateWindow();		// puts the window back in place on the way out
 				saveConfig();
+				break;
+			case XCUT_BORDERLESS:
+				blSet(!conf.win.borderless);
 				break;
 			case XCUT_SIZEX1: case XCUT_SIZEX2: case XCUT_SIZEX3:
 			case XCUT_SIZEX4: case XCUT_SIZEX5: case XCUT_SIZEX6:

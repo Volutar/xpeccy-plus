@@ -621,6 +621,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN, XCUT_SIZEX5, "key.size.x5", "Size x5", {}},
 	{SCG_MAIN, XCUT_SIZEX6, "key.size.x6", "Size x6", {}},
 	{SCG_MAIN, XCUT_FULLSCR, "key.fullscreen", "Fullscreen", {}},
+	{SCG_MAIN, XCUT_BORDERLESS, "key.borderless", "Borderless Window", {}},
 	{SCG_MAIN, XCUT_RATIO, "key.ratio", "Keep Aspect Ratio", {}},
 	{SCG_MAIN, XCUT_INTSCALE, "key.intscale", "Integer Scale", {}},
 	{SCG_MAIN, XCUT_SMALLTEXT, "key.smalltext", "Crisp Text", {}},
@@ -951,6 +952,7 @@ void hotkeys_default(int preset, int id, QKeySequence* out) {
 // A mouse gesture per action, the same in every preset
 static const struct {int id; int gesture;} mouseDefs[] = {
 	{XCUT_FULLSCR, XMG_DBLCLICK},
+	{XCUT_BORDERLESS, XMG_DBLCLICK | int(Qt::ShiftModifier)},
 	{XCUT_DOTADDR, XMG_LCLICK | int(Qt::AltModifier)},
 	{XCUT_MOUSE, XMG_MCLICK},
 	{XCUT_VOL_UP, XMG_WHEELUP | int(Qt::AltModifier)},	// a bare wheel is too easily turned

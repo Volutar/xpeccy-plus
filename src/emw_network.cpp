@@ -877,6 +877,14 @@ void MainWin::socketRead() {
 		out += QString("conf: fullScreen %0 keepRatio %1 scale %2 border %3 lowLatency %4 fsTall %5 pause %6\r\n")
 			.arg(conf.vid.fullScreen).arg(conf.vid.keepRatio).arg(conf.vid.scale).arg(conf.vid.border)
 			.arg(conf.vid.lowLatency).arg(fsTall).arg(conf.emu.pause, 0, 16);
+		// the client area on the screen, the frame's own flags and the places kept
+		const QRect cg = frame->geometry();
+		const QRect br = conf.win.blRect;
+		out += QString("window: borderless %0 frameless %1 maximized %2 client %3,%4 %5x%6 blRect %7,%8 %9x%10 winpos %11,%12 winsize %13x%14 cursor %15\r\n")
+			.arg(conf.win.borderless).arg(frame->windowFlags().testFlag(Qt::FramelessWindowHint) ? 1 : 0)
+			.arg(conf.vid.maximized).arg(cg.x()).arg(cg.y()).arg(cg.width()).arg(cg.height())
+			.arg(br.x()).arg(br.y()).arg(br.width()).arg(br.height())
+			.arg(conf.xpos).arg(conf.ypos).arg(conf.wsizeX).arg(conf.wsizeY).arg(int(cursor().shape()));
 		Video* vid = comp->vid;
 		out += QString("crop: vsze %0x%1 lcut %2,%3 rcut %4,%5 full %6x%7 brdmode %8\r\n")
 			.arg(vid->vsze.x).arg(vid->vsze.y).arg(vid->lcut.x).arg(vid->lcut.y)

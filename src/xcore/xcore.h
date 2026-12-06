@@ -695,6 +695,7 @@ enum {
 	XCUT_VOL_UP,
 	XCUT_VOL_DOWN,
 	XCUT_SMALLTEXT,
+	XCUT_BORDERLESS,
 	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
@@ -1285,10 +1286,12 @@ struct xConfig {
 		unsigned tbLocked:1;	// the toolbar's buttons are not dragged around
 		unsigned onTop:1;	// the main window stays over the others, out of fullscreen
 		unsigned ptrHide:1;	// the pointer hides itself, still for a while over the picture (MainWin::ptrArm)
+		unsigned borderless:1;	// no title bar, edges or bars: the window is the picture (MainWin::blSet)
 		int tbIcons;		// 16 or 24; 0 for what the window's width allows
 		std::string tbItems;	// the toolbar's buttons, ids and "|", comma-separated; "*" for the default ones
 		QPoint optPos;		// Options where it was last (geometry())...
 		bool optPlaced;		// ...if ever: else over the main window
+		QRect blRect;		// the borderless window's place and size; none before the first
 	} win;
 	struct {
 		unsigned enabled:1;

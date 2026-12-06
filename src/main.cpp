@@ -1520,10 +1520,11 @@ int main(int ac,char** av) {
 		// left maximized: so on the screen it was on (winpos), under fullscreen too,
 		// which leaves to it; laid out for it first, or the system maximizes a
 		// window of the fixed size
-		if (conf.vid.maximized) {
+		if (conf.vid.maximized && !conf.win.borderless) {
 			mframe.setWindowState(mframe.windowState() | Qt::WindowMaximized);
 			mwin.updateWindow();
 		}
+		mwin.blStart();
 		mframe.show();
 		mwin.updateWindow();
 		mwin.startSize();

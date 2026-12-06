@@ -329,6 +329,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void placeSaved();
 		void startSize();
 		void keepSize();
+		void blStart();
 	private slots:
 		void updateScreen(QScreen*);
 		void vsyncProbe();
@@ -375,6 +376,38 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QPoint fsHome;		// where the window goes back to from fullscreen, taken on the way in
 		QSize fsFree;		// and the size it goes back to, if it had one of its own (winFree)
 		QRect fsNormal;		// a maximized one: what Restore gives back afterwards
+		// the borderless window (conf.win.borderless): the picture only, moved by a drag on
+		// it, resized from its edges (emw_mouse.cpp)
+		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
+		QRect blHome;		// the framed window's client area it came from, none if maximized or unknown
+		bool blHomeFree = false;	// ...and whether that was a size of its own (winFree)
+		QPoint blPos;		// the framed window's place (winpos), kept from the moves on the way out
+		bool blWait = false;	// the frame is given back, Qt has not taken it yet (blBack)
+		QRect blHomeMax;	// the maximized window's restore rectangle (normalGeometry), for the way back
+		void blGotFrame();
+		QAction* blAct;
+		QAction* blBackAct = nullptr;	// the right-click menu's way out of it
+		void blSet(bool on);
+		void blFrame(bool on);
+		void blBack();
+		void blKeep();
+		QRect blPlace(const QRect& pic);
+		bool barsOver();
+		// the band along its edges that resizes it, a corner's length along each side, and
+		// how much of it a screen must show for its place to stand
+		enum {BL_EDGE = 6, BL_CORNER = 16, BL_SEEN = 64};
+		enum {BL_WAIT_MS = 250};	// the most the frame given back is waited for
+		enum {BLD_NONE = 0, BLD_ARMED, BLD_MOVE, BLD_SIZE};
+		int blDrag = BLD_NONE;		// a press that may move it, or a move or resize done here
+		Qt::Edges blEdges;		// the edges a resize done here takes
+		QPoint blFrom;		// where the press was, on the screen
+		QRect blGeo;		// ...and where the window was then
+		bool blCur = false;		// an edge's resize pointer is up
+		Qt::Edges blEdgesAt(QPoint at);
+		void blHover(QPoint at);
+		bool blEdgePress(QPoint at, QPoint gpos);
+		void blArm(QPoint gpos);
+		bool blDragTo(QMouseEvent* ev);
 		xSatFilter* satFilter = nullptr;	// passes the tool windows' hotkeys on to this one
 		friend class xBarFilter;
 		// the pointer hides itself, still over the picture (conf.win.ptrHide)
