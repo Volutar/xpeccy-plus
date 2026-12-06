@@ -239,7 +239,8 @@ decides:
 - **Go on** - the others play on, as when a guest leaves.
 - **Wait for players** - a player lost pauses the game: everyone sees **Waiting for
   players**, who is lost and why, and half a minute counting down. A guest joining again
-  in time ends the wait by itself. At zero the host gets **Go On**, and the game waits for it.
+  in time ends the wait by itself. The host's **Go On** goes on at once; at zero the game goes
+  on by itself.
 - **Wait for anyone** - the same for a navigator or an observer lost too.
 
 A guest that gets no machine from the host for 20 seconds is told so, with **Wait** and
