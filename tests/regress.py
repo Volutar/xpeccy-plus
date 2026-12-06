@@ -36,6 +36,8 @@ SUITES = Path(__file__).resolve().parent / "suites"
 EXE = "xpeccy-plus.exe" if os.name == "nt" else "xpeccy-plus"
 FIELDS = ("frames", "sound", "ram", "cpu", "pc", "T")
 HASH_RE = re.compile(r"^hash: frames (\w+) sound (\w+) ram (\w+) cpu (\w+) pc (\w+) T (-?\d+)", re.M)
+# a netplay side's last checksum (--bench-np): compared where the reference has one
+NP_SUM_RE = re.compile(r"^np: checksum (\w+)", re.M)
 
 
 HOWS = ("auto", "open", "boot")
@@ -230,7 +232,11 @@ def run_case(case, app, corpus, shots, timeout):
     if not m:
         tail = (out + p.stderr.decode("latin-1", "replace")).strip().splitlines()[-3:]
         return case, {"error": f"no hash line (exit {p.returncode}): {' | '.join(tail)}"}, dt
-    return case, dict(zip(FIELDS, m.groups())), dt
+    res = dict(zip(FIELDS, m.groups()))
+    m = NP_SUM_RE.search(out)
+    if m:
+        res["np"] = m.group(1)
+    return case, res, dt
 
 
 def golden_path(golden, suite):
@@ -289,6 +295,11 @@ def execute(args, cases):
     return results
 
 
+def fields_of(ref):
+    """The fields a reference is compared on: the hashes, and np where it was blessed with one"""
+    return FIELDS + (("np",) if "np" in ref else ())
+
+
 def compare(cases, results, ref_of):
     """A line for each case that fails or differs from ref_of(case) (None: no reference yet);
     the counts (same, changed, new, failed)"""
@@ -302,11 +313,11 @@ def compare(cases, results, ref_of):
         elif ref is None:
             new += 1
             print(f"NEW      {c.key:28} no reference yet")
-        elif all(r[f] == ref.get(f) for f in FIELDS):
+        elif all(r.get(f) == ref.get(f) for f in fields_of(ref)):
             same += 1
         else:
             changed += 1
-            which = ", ".join(f for f in FIELDS if r[f] != ref.get(f))
+            which = ", ".join(f for f in fields_of(ref) if r.get(f) != ref.get(f))
             print(f"DIFFERS  {c.key:28} {which}")
     return same, changed, new, failed
 

@@ -7,6 +7,8 @@
 np_techted_1of2    zx48           auto  16000  300     "tape/Technician Ted.tzx"             --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
 np_chasehq_3of4    zxplus3        auto  6000   300     "disk/plus3/Chase HQ.dsk"             --bench-np 3/4 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
 np_dwot_0of2       pent           auto  3000   300     disk/dwot.trd                         --bench-np 0/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
+# TSFM with its sound made on the sound thread (--bench-full): a rollback takes the fm sound back
+np_tsfm_1of2       pent           open  50     300     snap/tsfm_volume_test_pentagon128.sna mac:sound.psg.count=2 mac:sound.psg.type=ym2203 --bench-full --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
 np_gs_1of2         pent           auto  3000   300     disk/ATWP2_GS.TRD                     mac:sound.gs=yes --bench-np 1/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
 # the NMI button held through the frames run again
 np_loop_0of2       scorp          open  600    50      snap/scorp-295-loop.szx               keys:50:power,400:nmi --bench-np 0/2 --bench-np-late 1-8 --bench-np-seed 1 --bench-np-noise 10
