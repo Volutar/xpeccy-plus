@@ -4,33 +4,26 @@ Answers just enough of docs/netplay-protocol.md for the Join window to list thre
 sessions and for a host to be asked about one guest. Nothing connects through it.
 """
 
-import hashlib
 import json
+import os
 import re
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-
 
 def app_tag():
-    """' n<NP_PROTO>.<core>' as a build of this tree sends it, its core hashed as
-    cmake/genversion.cmake does: so the sessions are this build's, not grey"""
-    proto = re.search(r"#define\s+NP_PROTO\s+(\d+)", (ROOT / "src/xcore/npwire.h").read_text()).group(1)
-    files = [f for ext in ("c", "h", "cpp", "hpp", "ipp") for f in (ROOT / "src/libxpeccy").rglob("*." + ext)]
-    files += [ROOT / "src/xcore" / n for n in ("npsync.cpp", "npsync.h", "machines.cpp")]
-    for pat in ("tapetrap.*", "fastload.*", "sysnext*.*", "esp*.*"):
-        files += (ROOT / "src/xcore").glob(pat)
-    sums = ""
-    for rel in sorted(f.relative_to(ROOT).as_posix() for f in files):
-        data = (ROOT / rel).read_bytes().replace(b"\r", b"")
-        sums += f"{rel} {hashlib.sha256(data).hexdigest()}\n"
-    return f" n{proto}.{hashlib.sha256(sums.encode()).hexdigest()[:6]}"
+    """'n<NP_PROTO>.<core>' of the program pictured (XP_EXE), as it keeps it
+    (src/xcore/buildinfo.cpp): so the sessions are its own build's, not grey"""
+    exe = os.environ.get("XP_EXE")
+    found = re.search(rb"xpeccy-net-tag:(n\d+\.[0-9a-f]{6})", Path(exe).read_bytes()) if exe else None
+    if not found:
+        sys.exit("netplay_lobby.py: no netplay tag in XP_EXE")
+    return found.group(1).decode()
 
 
-APP = "Xpeccy+ 2026.12" + app_tag()
+APP = app_tag() + " Xpeccy+ 2026.12"
 
 SESSIONS = [
     {"id": "k7xa2mq9fd", "name": "Manic Miner night", "host": "Alice", "machine": "ZX Spectrum 48K",
