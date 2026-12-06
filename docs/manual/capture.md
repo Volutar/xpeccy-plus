@@ -169,3 +169,22 @@ A recording of the ZX Spectrum Next plays only in Xpeccy+. It holds what the Nex
 but not what comes in on its serial lines. If the ESP-01 answers, or a computer's serial
 port sends bytes, while you record, the message **UART input: this RZX will not replay it**
 warns you: from that point the recording will not play back the same.
+
+## Streaming with OBS
+
+```{index} OBS, streaming, Borderless Window; streaming
+```
+
+A capture of the Xpeccy+ window takes everything in it: the menu bar, the toolbar and the
+status bar too. To show only the picture, turn on
+[View > Borderless Window](view.md#borderless-window) (Shift with a double click on the
+picture) and capture that window:
+
+1. In OBS, add a **Window Capture** source and pick the Xpeccy+ window. On Windows, set
+   **Capture Method** to **Modern (WGC)**. A **Game Capture** source with
+   **Capture specific window** works too.
+2. In the source's **Edit Transform**, set **Bounds Type** to **Fit**: when you resize the
+   window, the source keeps its place and size in the scene.
+
+The same window stays captured in fullscreen and back. On Windows, the windows of other
+programs, such as a chat or an overlay, show over Xpeccy+ in fullscreen too.

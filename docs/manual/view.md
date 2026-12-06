@@ -132,6 +132,29 @@ OpenGL, you can pick only **Border + Black** and **Black**.
 Fullscreen is remembered: if you close Xpeccy+ in fullscreen, it starts in fullscreen
 next time.
 
+## Borderless Window
+
+```{index} Borderless Window, window; borderless
+```
+
+**View > Borderless Window** takes away the title bar, the window's edges, the menu bar,
+the toolbar and the status bar: the window is the picture alone, where the picture was.
+Shift with a double click on the picture does the same, and another one gives the frame
+back (see [Mouse](hotkeys.md#mouse)).
+
+- Drag the picture with the left button to move the window. A click without a drag still
+  belongs to the machine, and a grabbed mouse never moves the window.
+- Drag an edge or a corner to resize it. The picture is fitted to the new size as in a
+  resized window; **View > Size** gives it a scale's own size.
+- Push the pointer to the top edge and hold it there: the menu bar comes down, as in
+  fullscreen. The right-click menu has **Borderless Window** to give the frame back.
+
+The borderless window keeps its own place and size: turned on again, or at the next start,
+it comes back there. Turned off, the window gets back its frame, bars, place and size.
+Fullscreen from the borderless window goes back to it.
+
+This is the window to show in a stream: see [Streaming with OBS](capture.md#streaming-with-obs).
+
 ## Always on Top
 
 ```{index} Always on Top
