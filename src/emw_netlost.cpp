@@ -104,30 +104,31 @@ void MainWin::netLostHide() {
 // host: the host's name as the list had it
 void MainWin::netGuestEnded(const npStatus& st, const QString& host) {
 	const QString who = host.isEmpty() ? QString("the host") : host.toHtmlEscaped();
-	const QString why = QString::fromStdString(st.why).toHtmlEscaped();
 	QString text;
 	bool again = false;
+	const QString Who = host.isEmpty() ? QString("The host") : who;
 	if (st.endKind == NP_GONE_LOST) {
-		text = QString("<b>The connection to %0 was lost.</b> %1.").arg(who, why);
+		text = (st.why == NP_WHY_SILENT) ? QString("<b>%0 is not responding.</b>").arg(Who)
+			: QString("<b>Lost connection to %0.</b>").arg(who);
 		again = np_join_last(nullptr);
 	} else if (st.endKind == NP_GONE_DROPPED) {
-		text = QString("<b>%0 dropped you.</b>").arg(host.isEmpty() ? QString("The host") : who);
+		text = QString("<b>Dropped by %0.</b>").arg(who);
 	} else {
-		text = QString("<b>%0 ended the session.</b>").arg(host.isEmpty() ? QString("The host") : who);
+		text = QString("<b>%0 left the game.</b>").arg(Who);
 	}
 	xlog(XLG_NET, XLL_WARN, "netplay: the game ended here (%s), paused", st.why.c_str());
 	pause(true, PR_NETLOST);
 	QList<QPair<QString, std::function<void()>>> btn;
-	if (again) btn.push_back({"Join Again", [this]() {netJoinAgain();}});
-	btn.push_back({"Go On", [this]() {pause(false, PR_NETLOST);}});
+	if (again) btn.push_back({"Rejoin", [this]() {netJoinAgain();}});
+	btn.push_back({"Continue", [this]() {pause(false, PR_NETLOST);}});
 	netLostShow(text, btn);
 }
 
 // not joined again (cancelled, or refused): the choice as it was
 static QList<QPair<QString, std::function<void()>>> net_again_buttons(MainWin* w, std::function<void()> again) {
 	QList<QPair<QString, std::function<void()>>> btn;
-	btn.push_back({"Join Again", again});
-	btn.push_back({"Go On", [w]() {w->pause(false, PR_NETLOST);}});
+	btn.push_back({"Rejoin", again});
+	btn.push_back({"Continue", [w]() {w->pause(false, PR_NETLOST);}});
 	return btn;
 }
 
@@ -137,10 +138,10 @@ void MainWin::netJoinAgain() {
 	if (!np_join_last(&c) || (np_status().role != NP_ROLE_OFF)) return;
 	netRejoinFor = np_status().attempt + 1;
 	np_join(c);
-	netLostShow("<b>Joining again...</b>", {{"Cancel", [this]() {
+	netLostShow("<b>Rejoining...</b>", {{"Cancel", [this]() {
 		netRejoinFor = 0;
 		np_leave();
-		netLostShow("<b>Not joined.</b>", net_again_buttons(this, [this]() {netJoinAgain();}));
+		netLostShow("<b>Could not rejoin.</b>", net_again_buttons(this, [this]() {netJoinAgain();}));
 	}}});
 }
 
@@ -159,8 +160,8 @@ void MainWin::netLostTick(const npStatus& st) {
 		} else if ((st.state == NP_ENDED) || (st.role == NP_ROLE_OFF)) {
 			// ended with a why, or refused (the refusal's own window says why)
 			netRejoinFor = 0;
-			const QString txt = st.why.empty() ? QString("<b>Not joined.</b>")
-				: QString("<b>Not joined:</b> %0.").arg(QString::fromStdString(st.why).toHtmlEscaped());
+			const QString txt = st.why.empty() ? QString("<b>Could not rejoin.</b>")
+				: QString("<b>Could not rejoin:</b> %0.").arg(QString::fromStdString(st.why).toHtmlEscaped());
 			netLostShow(txt, net_again_buttons(this, [this]() {netJoinAgain();}));
 		}
 	}
@@ -177,7 +178,7 @@ void MainWin::netLostTick(const npStatus& st) {
 		} else if ((now - netGetSince > NET_GET_S * 1000) && !netLostBar) {
 			netGetSince = now;		// Wait: said again as long again after
 			xlog(XLG_NET, XLL_WARN, "netplay: no machine from the host in %i s", NET_GET_S);
-			netLostShow(QString("<b>The host's machine has not come in %0 seconds.</b>").arg(NET_GET_S),
+			netLostShow("<b>The host is not responding.</b>",
 				{{"Wait", nullptr}, {"Leave", []() {np_leave();}}});
 		}
 	} else {
@@ -323,7 +324,7 @@ void MainWin::netWaitShow() {
 		netWaitText->setTextFormat(Qt::RichText);
 		netWaitText->setAlignment(Qt::AlignCenter);
 		lay->addWidget(netWaitText);
-		netWaitGo = net_button("Go On", "npWaitGo");
+		netWaitGo = net_button("Continue", "npWaitGo");
 		lay->addWidget(netWaitGo, 0, Qt::AlignCenter);
 		connect(netWaitGo, &QPushButton::clicked, this, [this]() {netWaitEnd();});
 		connect(&netWaitTimer, &QTimer::timeout, this, [this]() {netWaitShow();});
@@ -331,9 +332,9 @@ void MainWin::netWaitShow() {
 	const qint64 left = qMax<qint64>(0, (netWaitUntil - net_now() + 999) / 1000);
 	QStringList lines;
 	for (const netLost& l : netWaiting)
-		lines << QString("%0 - %1").arg(l.name.toHtmlEscaped(), l.why.isEmpty() ? QString("lost") : l.why.toHtmlEscaped());
+		lines << QString("%0 - %1").arg(l.name.toHtmlEscaped(), l.why.isEmpty() ? QString(NP_WHY_LOST) : l.why.toHtmlEscaped());
 	lines << "";
-	lines << QString("Going on in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
+	lines << QString("Continuing in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
 	netWaitText->setText(lines.join("<br>"));
 	netWaitGo->setVisible(host);		// the host goes on at once if it wants; at zero by itself
 	netWaitBox->show();

@@ -680,7 +680,7 @@ void end_peer(int id, const std::string& why, const char* told, int kind) {
 				if (s.gone.size() > 8) s.gone.erase(s.gone.begin());
 				s.goneSeq++;
 			}
-			const char* went = (kind == NP_GONE_LOST) ? " was lost" : " left";
+			const char* went = (kind == NP_GONE_LOST) ? " lost connection" : " left";
 			note(name + (wasUp ? went : " did not connect") + (why.empty() ? "" : ": " + why),
 				wasUp ? "Player " + name + went : (why == NP_WHY_PASSWORD) ? "Player " + name + ": wrong password" : std::string());
 			if (wasUp) {
@@ -721,7 +721,8 @@ void on_juice_state(juice_agent_t*, juice_state_t state, void* user) {
 			if (!p->connected && !has_candidate(p->localDesc, "srflx") && !has_candidate(p->localDesc, "relay")) {
 				why = "No UDP gets out of this network";
 			} else if (p->connected) {
-				why = "The network path broke";
+				xlog(XLG_NET, XLL_WARN, "netplay: link %i: the network path broke", p->id);
+				why = NP_WHY_LOST;
 			} else if (!relay) {
 				std::string rw = s.ice.relayWhy.empty() ? std::string("no relay") : s.ice.relayWhy;
 				rw[0] = (char)tolower((unsigned char)rw[0]);
@@ -926,15 +927,16 @@ void on_bye(int id, const std::string& reason) {
 	int kind = NP_GONE_LEFT;
 	if (reason == "lost") {
 		// it heard nothing from here for a while (one way of the link broken) and let go
-		why = (s.role == NP_ROLE_HOST) ? "It stopped hearing the host" : "The host stopped hearing this side";
+		xlog(XLG_NET, XLL_INFO, "netplay: link %i: %s", id, (s.role == NP_ROLE_HOST) ? "it stopped hearing the host" : "the host stopped hearing this side");
+		why = NP_WHY_LOST;
 		kind = NP_GONE_LOST;
 	} else if (s.role == NP_ROLE_HOST) {
 		why = "";
 	} else if (reason == "dropped") {
-		why = "The host dropped this link";
+		why = "Dropped by the host";
 		kind = NP_GONE_DROPPED;
 	} else {
-		why = "The host ended the session";
+		why = "The host left the game";
 	}
 	end_peer(id, why, nullptr, kind);
 }
@@ -1274,7 +1276,10 @@ void tick() {
 		}
 		if (p->up) {
 			p->chan.tick(t);
-			if (t - p->chan.lastHeard() > 10000000) ends.push_back({p->id, "Not heard from for 10 seconds"});
+			if (t - p->chan.lastHeard() > 10000000) {
+				xlog(XLG_NET, XLL_WARN, "netplay: link %i not heard from for 10 s", p->id);
+				ends.push_back({p->id, NP_WHY_SILENT});
+			}
 			if (p->chan.pingMs() != p->pingShown) {
 				p->pingShown = p->chan.pingMs();
 				s.dirty = true;

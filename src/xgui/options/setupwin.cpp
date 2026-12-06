@@ -4582,11 +4582,11 @@ void SetupWin::buildNetwork() {
 	field(grid, ":/images/time-pause-16.png", tr("Guests' Pause"), cbNetGuestPause, tr("What a guest's Pause does"));
 	cbNetLost = new QComboBox;
 	cbNetLost->setObjectName("optNetLost");
-	cbNetLost->addItem(tr("Go on"), NPLW_GO);
+	cbNetLost->addItem(tr("Continue"), NPLW_GO);
 	cbNetLost->addItem(tr("Wait for players"), NPLW_PLAYERS);
 	cbNetLost->addItem(tr("Wait for anyone"), NPLW_ANY);
-	field(grid, ":/images/clock.png", tr("Guest lost"), cbNetLost,
-		tr("A guest's link lost: the game goes on,\nor waits for it to join again"));
+	field(grid, ":/images/clock.png", tr("On disconnect"), cbNetLost,
+		tr("A guest lost connection: the game\ncontinues, or waits for a rejoin"));
 	cbNetUnasked = new QCheckBox;
 	cbNetUnasked->setObjectName("optNetUnasked");
 	row(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),

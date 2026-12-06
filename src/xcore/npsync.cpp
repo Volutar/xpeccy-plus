@@ -1768,9 +1768,9 @@ static bool npl_silent(long long since) {
 		p.gone = 1;
 		any = true;
 		xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i silent for %lld ms: gone", it.first, (now - p.heard) / 1000000);
-		if (npL.host) np_drop(it.first, "Not heard from for 3 seconds", true);
+		if (npL.host) np_drop(it.first, NP_WHY_SILENT, true);
 		else {
-			np_leave("Not heard from for 3 seconds");
+			np_leave(NP_WHY_SILENT);
 			npL.over = 1;		// no frame more: the host's records are gone with it
 		}
 	}

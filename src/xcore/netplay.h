@@ -96,6 +96,9 @@ struct npStatus {
 
 // NP_ENDED's why when the two sides' passwords differ
 #define NP_WHY_PASSWORD "The password does not match"
+// a link ended: the other side silent (the log says how long), the path gone
+#define NP_WHY_SILENT "Not responding"
+#define NP_WHY_LOST "Lost connection"
 
 struct npHostConf {
 	std::string server;		// the lobby, "https://..."
