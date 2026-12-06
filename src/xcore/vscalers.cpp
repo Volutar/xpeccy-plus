@@ -78,8 +78,7 @@ int sfill_id(const char* nam) {
 static const char* bezelBackTab[] = {"none", "carbon", "hexagons", "hexagons-lit", "picture", NULL};
 
 const char* bezel_back_name(int back) {
-	if ((back < 0) || (back >= BEZEL_BACK_COUNT)) back = BEZEL_BACK_NONE;
-	return bezelBackTab[back];
+	return ((back < 0) || (back >= BEZEL_BACK_COUNT)) ? nullptr : bezelBackTab[back];
 }
 
 int bezel_back_id(const char* nam) {

@@ -71,8 +71,7 @@ struct xBezelShape {
 	QImage image;
 };
 
-// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has,
-// then the backdrop's tick
+// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Reflect) that a skin has, then Backdrop
 #define	BEZEL_BACKDROP	6
 #define	BEZEL_VALUES	7
 
@@ -124,12 +123,12 @@ struct xBezelSkin {
 	QColor face1() const;		// the face's color, and what it runs into (may be invalid)
 	QColor face2() const;
 	QColor slope() const;
-	// behind it with the backdrop on: the user's picture, else carbon in backdropColor
+	// carbon behind it is in backdropColor
 	QColor backdropColor = QColor(38, 38, 39);
 	bool backdropTheme = false;
 	QString backdropImage;
 	QColor backdrop() const;
-	QString backdropFile() const;		// the user's picture, a path; empty: the carbon
+	QString backdropFile() const;		// Your picture: the user's, else the skin's own; empty: none
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
 	// ...its name, title, order and suits only: what the lists need
@@ -165,20 +164,17 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 // carbon fiber in that color (its brightest), a tile of a twill weave, its cells that many
 // pixels across; rows from the top
 QImage bezel_carbon(const QColor& color, int cell);
-// The Hexagons tile (res/bezels/hexagons.jpg, the channels' light in hexagons-glow.png, both
-// by tools/make_hex_tile.py) for a window that tall: RGBA, the light in alpha, rows from the
-// top; null if not there. Its lattice fits it: that many cells across, double rows down
-// (pointy top, rows 1.5 radii apart).
+// the Hexagons tile (tools/make_hex_tile.py) for a window that tall: RGBA, the channels' light in alpha
 QImage bezel_hex_tile(int height);
-// A picture picked for the backdrop: copied into the config's bezels/ as backdrop.png or .jpg
-// (the others gone); false: not a PNG or JPEG, or not copied. What was there before the first
-// pick since the mark is kept: undo puts it back (Options cancelled). The serial counts changes.
-bool bezel_backdrop_take(const QString& file);
-void bezel_backdrop_mark();
-void bezel_backdrop_undo();
-int bezel_backdrop_serial();
-#define	BEZEL_HEX_CELLS	4
+#define	BEZEL_HEX_CELLS	4		// its lattice: cells across, double rows down (pointy top)
 #define	BEZEL_HEX_ROWS	2
+// a picture picked for the backdrop, copied in as bezels/backdrop.png or .jpg: BEZEL_PIC_*
+enum {BEZEL_PIC_OK = 0, BEZEL_PIC_KIND, BEZEL_PIC_BIG, BEZEL_PIC_COPY};
+#define	BEZEL_PIC_MOST	64e6		// pixels at most
+int bezel_backdrop_take(const QString& file);
+void bezel_backdrop_mark();		// the picks so far kept (Options applied, opened)
+void bezel_backdrop_undo();		// ...or the pictures of before put back (cancelled)
+int bezel_backdrop_serial();		// counts the changes
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name
 QStringList bezel_names();
 QString bezel_title(const QString& name);

@@ -70,7 +70,7 @@ enum {
 	BEZEL_BACK_COUNT,
 	BEZEL_BACK_TICK = 100	// a config of the Backdrop tick, on: made one of these when the skins are read
 };
-const char* bezel_back_name(int);
+const char* bezel_back_name(int);		// NULL: none of them (not read yet, the old tick)
 int bezel_back_id(const char*);		// -1: no such
 // what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
 void vid_set_bezel_margins(double left, double right, double top, double bottom);

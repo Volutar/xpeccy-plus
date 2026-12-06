@@ -10,6 +10,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
@@ -27,6 +28,18 @@ const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelReflect", "Reflection", "How much the cabinet reflects the picture's light", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
 	{"bezelZoomX", "Zoom horizontal", "Zooms in on the picture's middle:\nthe cabinet's sides go past the window", 0, 100, 5, 10, 0},
 	{"bezelZoomY", "Zoom vertical", "Zooms in on the picture's middle:\nits top and bottom go past the window", 0, 100, 5, 10, 0},
+};
+
+// a list that tells a change by a key, the list closed, from a pick in the open list
+class KeyedCombo : public QComboBox {
+public:
+	bool keyed = false;
+protected:
+	void keyPressEvent(QKeyEvent* e) override {
+		keyed = true;
+		QComboBox::keyPressEvent(e);
+		keyed = false;
+	}
 };
 
 // (the skin's values are the sliders before Zoom, then the backdrop)
@@ -71,7 +84,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	// what is behind it, by BEZEL_BACK_*
 	QLabel* lab = new QLabel(tr("Backdrop"));
 	lab->setToolTip(tr("What is behind the cabinet"));
-	backdrop = new QComboBox;
+	KeyedCombo* keyedBack = new KeyedCombo;
+	backdrop = keyedBack;
 	backdrop->setObjectName("bezelBackdrop");
 	backdrop->setToolTip(lab->toolTip());
 	backdrop->addItems({tr("Side fill"), tr("Carbon fiber"), tr("Hexagons"), tr("Hexagons with running light"), tr("Your picture...")});
@@ -79,9 +93,9 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	lay->addWidget(lab, Count + 2, 0);
 	lay->addWidget(backdrop, Count + 2, 1);
 	label_for(lab, backdrop);
-	// (picked, not set: Your picture asks for one each time it is picked)
-	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this](int back) {
-		if ((back == BEZEL_BACK_PICTURE) && !pickPicture()) {
+	// (Your picture asks for one each time it is picked from the list; arrowed to, it is what is there)
+	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this, keyedBack](int back) {
+		if ((back == BEZEL_BACK_PICTURE) && !keyedBack->keyed && !pickPicture()) {
 			load();
 			return;
 		}
@@ -105,12 +119,11 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	load();
 }
 
-// Your picture: a PNG or JPEG asked for, copied into the config (bezels/backdrop.*). false:
-// none taken, and none was on before
+// Your picture: one asked for and copied into the config; false: none taken, and none there before
 bool xBezelSheet::pickPicture() {
 	// (from the Options pop-up: it goes first, or it would hold the dialog's clicks)
 	QWidget* host = window();
-	if (host->windowFlags().testFlag(Qt::Popup)) {
+	if (host->windowType() == Qt::Popup) {
 		host->hide();
 		if (host->parentWidget()) host = host->parentWidget()->window();
 	}
@@ -118,10 +131,16 @@ bool xBezelSheet::pickPicture() {
 	const QString was = sk.backdropFile();
 	const QString file = QFileDialog::getOpenFileName(host, tr("Backdrop picture"), was.isEmpty() ? QString() : QFileInfo(was).path(),
 		tr("Pictures (*.png *.jpg *.jpeg)"), nullptr, QFileDialog::DontUseNativeDialog);
-	if (file.isEmpty()) return conf.vid.bezelBackdrop == BEZEL_BACK_PICTURE;
-	if (bezel_backdrop_take(file)) return true;
-	QMessageBox::warning(host, tr("Backdrop picture"), tr("The picture could not be copied into the configuration's folder"));
-	return conf.vid.bezelBackdrop == BEZEL_BACK_PICTURE;
+	const int got = file.isEmpty() ? -1 : bezel_backdrop_take(file);
+	if (got == BEZEL_PIC_OK) return true;
+	if (got > 0) {
+		QMessageBox::warning(host, tr("Backdrop picture"),
+			(got == BEZEL_PIC_KIND) ? tr("This is not a PNG or JPEG picture, or it is damaged")
+			: (got == BEZEL_PIC_BIG) ? tr("The picture is too large: 64 megapixels at most")
+			: tr("The picture could not be copied into the configuration's folder"));
+	}
+	// (none taken: one that is there stays on)
+	return !was.isEmpty() || (conf.vid.bezelBackdrop == BEZEL_BACK_PICTURE);
 }
 
 // a cabinet as wide as the window has no corners of its own, nothing behind it

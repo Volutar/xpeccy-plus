@@ -389,6 +389,7 @@ def shoot(src, name, exe):
             pid, handle = subprocess.Popen([str(c) for c in cmd], cwd=exe.parent), None
         try:
             port = Port(num)
+            port.run("bezel-light 0")     # the hexagons' running light held: the same shot each time
             for step in spec.get("steps", []):
                 if step[0] == "wait":
                     time.sleep(step[1] / 1000)

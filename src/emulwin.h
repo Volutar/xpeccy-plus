@@ -981,11 +981,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool backRun = false;		// ...and a light running along their channels, by backClock
 		double backClock = 0;		// its seconds: on in each paint, by the time since the last one
 		QElapsedTimer backTick;		// (at most 0.1 s: hidden, no paint, so it stands)
+		double backHold = -1;		// >= 0: held at that second (control port, for shots)
 		QString backWant;		// the window and the skin it was looked for for...
 		QElapsedTimer backLook;		// ...and when: the user's file looked for again a second on
-		QString backFile;		// the user's picture read last, its time, and it whole
-		QDateTime backTime;
-		int backSerial = 0;		// ...and the picks of a picture it was read after
+		QString backPicKey;		// the user's picture read last (file, time, picks), and it whole
 		QImage backPic;
 		QString bezelKey;		// the skin and depth the fit was told of
 		QString bezelName;		// the skin asked for last, read or not
