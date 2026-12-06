@@ -254,7 +254,14 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.y = held(num(so, "y", 0), -400, 400);
 		s.w = s.span ? 1.0 : held(num(so, "w", 0), 0, 400);		// (a span's width is the cabinet's)
 		s.h = held(num(so, "h", 0), 0, 400);
-		s.radius = held(num(so, "radius", 0), 0, 100);
+		s.downTo = held(num(so, "downTo", -1), -1, 400);
+		const QJsonArray ra = so.value("radius").toArray();
+		if (ra.size() == 2) {
+			s.radius = held(ra[0].toDouble(), 0, 100);
+			s.radiusB = held(ra[1].toDouble(), 0, 100);
+		} else {
+			s.radius = held(num(so, "radius", 0), 0, 100);
+		}
 		s.slant = num(so, "slant", 0);
 		s.wide = held(num(so, "wide", 1), 0.3, 3);
 		s.spacing = num(so, "spacing", 0);
@@ -284,7 +291,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			if (s.text.isEmpty() || (s.h <= 0)) continue;
 		} else if (s.kind == xBezelShape::Path) {
 			if (s.d.isEmpty() || (s.view.isValid() && ((s.w <= 0) || (s.h <= 0)))) continue;
-		} else if ((s.w <= 0) || (s.h <= 0)) {
+		} else if ((s.w <= 0) || ((s.h <= 0) && (s.downTo < 0))) {
 			continue;
 		}
 		// (a file of the config's folder, by its name only)
@@ -619,6 +626,24 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		p.setBrush(brushOf(skin.insertColor, skin.insertColor2, ins));
 		p.drawRoundedRect(ins, rad, rad);
 	}
+	// a rect's outline, its top corners that round, its bottom ones this
+	auto roundRect = [](const QRectF& r, double top, double bottom) {
+		QPainterPath pa;
+		const double most = std::min(r.width(), r.height()) / 2;
+		top = std::min(top, most);
+		bottom = std::min(bottom, most);
+		pa.moveTo(r.left() + top, r.top());
+		pa.lineTo(r.right() - top, r.top());
+		pa.arcTo(QRectF(r.right() - 2 * top, r.top(), 2 * top, 2 * top), 90, -90);
+		pa.lineTo(r.right(), r.bottom() - bottom);
+		pa.arcTo(QRectF(r.right() - 2 * bottom, r.bottom() - 2 * bottom, 2 * bottom, 2 * bottom), 0, -90);
+		pa.lineTo(r.left() + bottom, r.bottom());
+		pa.arcTo(QRectF(r.left(), r.bottom() - 2 * bottom, 2 * bottom, 2 * bottom), 270, -90);
+		pa.lineTo(r.left(), r.top() + top);
+		pa.arcTo(QRectF(r.left(), r.top(), 2 * top, 2 * top), 180, -90);
+		pa.closeSubpath();
+		return pa;
+	};
 	QVector<QPair<const xBezelShape*, QPainterPath> > lamps;	// lit in the end
 	QVector<QPair<const xBezelShape*, QPainterPath> > backlit;	// ...and before them, in a dark room
 	for (const xBezelShape& s : skin.shapes) {
@@ -628,8 +653,10 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		const QPointF org0(middle ? outer.center().x() : right ? outer.right() : outer.left(), bottom ? outer.bottom() : outer.top());
 		// its rectangle: x, y, w, h from that corner, or as wide as the cabinet but for its insets
 		auto place = [&](const QPointF& org) {
-			return s.span ? QRectF(outer.left() + s.insetL * u, org.y() + s.y * u, outer.width() - (s.insetL + s.insetR) * u, s.h * u)
-				: QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u);
+			const double top = org.y() + s.y * u;
+			const double h = ((s.downTo >= 0) && !bottom) ? std::max(outer.bottom() - s.downTo * u - top, 0.0) : s.h * u;
+			return s.span ? QRectF(outer.left() + s.insetL * u, top, outer.width() - (s.insetL + s.insetR) * u, h)
+				: QRectF(org.x() + s.x * u, top, s.w * u, h);
 		};
 		if (s.clip) {
 			p.save();
@@ -691,6 +718,12 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			const QRectF rc = place(org);
 			const double pitch = s.pitch * u;
 			const double dia = std::min(s.bar * u, pitch);
+			// (round corners: the sheet cut to them)
+			const bool cutOut = (s.radius > 0) || (s.radiusB > 0);
+			if (cutOut) {
+				p.save();
+				p.setClipPath(roundRect(rc, s.radius * u, ((s.radiusB >= 0) ? s.radiusB : s.radius) * u), Qt::IntersectClip);
+			}
 			// staggered rows sit closer: each hole as far from its six neighbours
 			const double row = s.stagger ? pitch * 0.866 : pitch;
 			const QColor sheet = s.color2.isValid() ? s.color2 : skin.face2().isValid() ? skin.face2() : skin.face1();
@@ -704,6 +737,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 					sheet.blueF() + (s.color.blueF() - sheet.blueF()) * share);
 				p.setBrush(mix);
 				p.drawRect(rc);
+				if (cutOut) p.restore();
 				continue;
 			}
 			const double x0 = rc.center().x() - ((nx - 1) * pitch + (s.stagger ? pitch / 2 : 0)) / 2;
@@ -719,6 +753,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 					p.drawEllipse(h.translated(-wall, -wall).adjusted(wall, wall, 0, 0));
 				}
 			}
+			if (cutOut) p.restore();
 			continue;
 		} else if (s.kind == xBezelShape::Grille) {
 			// A lattice of the face's plastic over a dark opening: bars across, then bars
@@ -762,6 +797,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		} else {
 			const QRectF rc = place(org);
 			if (s.kind == xBezelShape::Ellipse) path.addEllipse(rc);
+			else if (s.radiusB >= 0) path = roundRect(rc, s.radius * u, s.radiusB * u);
 			else path.addRoundedRect(rc, s.radius * u, s.radius * u);
 		}
 		if ((s.stroke > 0) && s.tube) {

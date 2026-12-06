@@ -28,6 +28,8 @@ struct xBezelShape {
 	double w = 0;
 	double h = 0;
 	double radius = 0;		// a polygon grows by it, its corners round
+	double downTo = -1;		// (from the top) its bottom that far above the cabinet's, h unused
+	double radiusB = -1;		// a rect's bottom corners' (or holes'), where not as its top ones (radius)
 	QColor color;
 	QColor color2;			// valid: color runs into it downwards
 	QVector<QColor> stops;		// three colors or more: color through them to color2, evenly
