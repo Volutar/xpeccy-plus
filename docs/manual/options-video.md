@@ -105,13 +105,15 @@ Settings...**, open its settings. The window shows every change at once.
   first, so the cabinet fits the picture and the side fill is around the cabinet;
 - **Dark room** - the cabinet as in a dim room: its plastic in a faint warm light, its
   lamps glowing. The picture stays as it is;
-- **Backdrop** - what is behind the cabinet, where the side fill was: **None** (the side
-  fill); **Carbon fiber**; **Hexagons** - a sci-fi wall of hex cells with a dark red channel
-  along their walls; **Hexagons with running light** - the same, with red light running
-  along the channels while the machine runs; **Your picture** - one named `backdrop.png` or
-  `backdrop.jpg` in the `bezels` folder of the configuration, which covers the whole window
-  (carbon fiber while there is none). **Frame** and **Themed Frame** have your picture at
-  first, or carbon fiber without one. With **Fill inside** nothing is behind the cabinet.
+- **Backdrop** - what is behind the cabinet: **Side fill** - the side fill chosen in
+  **Side fill**; **Carbon fiber**; **Hexagons** - a sci-fi wall of hex cells with a dark red
+  channel along their walls; **Hexagons with running light** - the same, with red light
+  running along the channels; **Your picture...** - asks for a PNG or JPEG picture, which
+  then covers the whole window. The picture is copied into the configuration's `bezels`
+  folder as `backdrop.png` or `backdrop.jpg`, so it stays when the file it came from is
+  moved; one put there by hand is taken too. **Frame** has the hexagons with running light at
+  first, **Themed Frame** carbon fiber (or your picture, if there is one), the monitors the
+  side fill. With **Fill inside** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either. Cabinets of your own are small text files: see `res/bezels/README.md`.
