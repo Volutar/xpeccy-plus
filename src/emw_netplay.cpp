@@ -688,7 +688,7 @@ void MainWin::netUpdate() {
 				// a build of another core in the session: a resync may be its doing
 				for (const QString& b : netOtherBuild) tip << QString("Another build: Xpeccy+ %0").arg(b);
 				if (!netOtherBuild.isEmpty() && (ss.resyncs > netResyncSeen))
-					setMessage(" Back in step: the builds differ, the same one plays smoother ");
+					setMessage(" Back in step: the builds differ, the same one plays smoother ", 4.0);
 				netResyncSeen = ss.resyncs;
 			}
 			sbNet->setText(text);
