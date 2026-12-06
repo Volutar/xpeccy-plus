@@ -297,6 +297,15 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.stroke = held(num(so, "stroke", 0), 0, 20);
 		s.across = so.value("across").toBool();
 		s.clip = so.value("clip").toBool();
+		// (a state it does not know: never drawn)
+		if (so.contains("when")) {
+			if (so.value("when").toString() != "recording") {
+				xlog(XLG_CONF, XLL_WARN, "bezel skin '%s': a shape's \"when\" is not \"recording\", the shape is not drawn",
+					nam.toLocal8Bit().constData());
+				continue;
+			}
+			s.onAir = true;
+		}
 		s.tube = so.value("tube").toBool();
 		s.glow = held(num(so, "glow", 0), 0, 50);
 		s.lit = held(num(so, "lit", 0), 0, 1);
@@ -387,6 +396,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			const QSize sz = rd.size();
 			if (double(sz.width()) * sz.height() <= 16e6) s.image = rd.read();
 		}
+		onAir = onAir || s.onAir;
 		shapes.append(s);
 	}
 	return true;
@@ -615,7 +625,7 @@ const QImage& grainTile() {
 
 } // anonymous namespace
 
-QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view, bool dark) {
+QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, const QSize& view, bool dark, bool onAir) {
 	QImage img(view, QImage::Format_RGBA8888_Premultiplied);
 	img.fill(Qt::transparent);
 	const double u = unit;
@@ -733,6 +743,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 	const QPainterPath cabinet = outlineOf(outer, geom.outerRad);
 	double holesLeft = kHolesMost;
 	for (const xBezelShape& s : skin.shapes) {
+		if (s.onAir && !onAir) continue;
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight) || (s.from == xBezelShape::Bottom);
 		const bool middle = (s.from == xBezelShape::Top) || (s.from == xBezelShape::Bottom);

@@ -1,6 +1,7 @@
 #include "emulwin.h"
 #include "xcore/vscalers.h"
 #include "xcore/log.h"
+#include "xcore/vidrec.h"
 
 #include <QFileInfo>
 #include <QImageReader>
@@ -482,6 +483,8 @@ QRect MainWin::glassRect(const QRect& pic) {
 // The cabinet's face as a texture the window's size, drawn again when the window, the
 // glass's place, the skin or its width changed.
 void MainWin::bezelFace(const QRect& pic, const QSize& view) {
+	// a skin's tally lamp lit while a video records; not when the window itself is recorded, as the signs
+	const bool onAir = bezelSkin.onAir && vrec_wants_frames();
 	const QRect glass = glassRect(pic);
 	// (the look's own round corners are the glass's while the glass is not wider than the picture)
 	const double rad = pic.contains(glass) ? glassRadius(pic) : 0.0;
@@ -498,9 +501,9 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height()).arg(conf.vid.bezelDepth).arg(rad).arg(unit)
 		.arg(conf.vid.bezelInside ? 1 : 0) + QString("|%1|%2|%3|%4").arg(conf.vid.bezelCorner).arg(conf.vid.bezelGlass).arg(conf.vid.bezelSlope).arg(conf.vid.bezelRing)
 		+ bezelSkin.face1().name()		// (a face in the window's color follows the style)
-		+ (conf.vid.bezelDark ? "|dark" : "");
+		+ (conf.vid.bezelDark ? "|dark" : "") + (onAir ? "|air" : "");
 	if (faceTex && (key == faceKey)) return;
-	putTex(faceTex, bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark), GL_CLAMP_TO_EDGE);
+	putTex(faceTex, bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark, onAir), GL_CLAMP_TO_EDGE);
 	faceKey = key;
 }
 
