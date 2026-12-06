@@ -83,11 +83,16 @@ struct xBezelSkin {
 	double shadeTop = 0.55;		// its light by side, times the color
 	double shadeSide = 1.0;
 	double shadeBottom = 1.6;
+	double shadeRight = -1;		// ...the right side's, where it is not the left's (side)
 	double slopeK[4] = {1, 1, 1, 1};	// its width by side - left, right, top, bottom - times Depth
 	double faceLeft = 9;		// the face past the slope
 	double faceRight = 9;
 	double faceTop = 7;
 	double faceBottom = 17;
+	double chamferW = 0;		// its top corners cut off that far across and down; 0: round
+	double chamferH = 0;
+	double chamferBW = 0;		// ...and its bottom ones
+	double chamferBH = 0;
 	QColor faceColor = QColor(52, 51, 47);
 	QColor faceColor2;
 	double shadow = 5;		// how far its shadow lies on what is behind

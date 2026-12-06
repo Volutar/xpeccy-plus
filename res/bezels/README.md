@@ -58,7 +58,8 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
   ("theme": the window's, darker), or the picture `image` (a file of the config's bezels/);
   without one, bezels/backdrop.png or backdrop.jpg of the config if it is there.
 - `slope` - its plastic's `color`, and how light its `top`, `side` and `bottom` faces are,
-  times that color (the top one faces down and is the darkest). Its width and the radii of
+  times that color (the top one faces down and is the darkest); `right` - the right side's,
+  where it is not as the left (`side`). Its width and the radii of
   its corners are the user's: Depth, Glass corners and Slope corners. So is the black rim
   between the picture and the slope: Black rim. `widths` - `[left, right, top, bottom]`,
   how wide it is on each side, times Depth (all 1 if left out; 0.5 to 4): Depth is the
@@ -69,7 +70,8 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
   user's too: Cabinet corners. `edge` - how round the edge is where the slope
   starts: over that width the slope turns into the face and catches light (0.9 if left
   out; 0: sharp). `foot` - room under the cabinet for what stands below it, as feet (shapes
-  with a positive `y` from a bottom corner). `grain` - how strong the plastic's speckle is
+  with a positive `y` from a bottom corner). `chamfer` - `[across, down]` (or four:
+  the bottom ones after): the cabinet's corners cut off that far, not round. `grain` - how strong the plastic's speckle is
   (0.03 to 0.06 is plenty), `grainSize` - how big a speck is (0.08 if left out, a pixel at
   the least); `sheen` - broad diagonal bands of light across it, that strong.
 - `face.insert` - a frame of another plastic round the slope, `width` wide (or

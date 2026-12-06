@@ -146,6 +146,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	shadeTop = num(sl, "top", shadeTop);
 	shadeSide = num(sl, "side", shadeSide);
 	shadeBottom = num(sl, "bottom", shadeBottom);
+	shadeRight = num(sl, "right", -1);
 	const QJsonArray sw = sl.value("widths").toArray();
 	if (sw.size() == 4) {
 		for (int i = 0; i < 4; i++) slopeK[i] = held(sw[i].toDouble(1), 0.5, 4);
@@ -163,6 +164,13 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	bevel = held(num(fc, "bevel", bevel), 0, 5);
 	edge = held(num(fc, "edge", edge), 0, 5);
 	foot = held(num(fc, "foot", foot), 0, 50);
+	const QJsonArray cut = fc.value("chamfer").toArray();
+	if ((cut.size() == 2) || (cut.size() == 4)) {
+		chamferW = held(cut[0].toDouble(), 0, 30);
+		chamferH = held(cut[1].toDouble(), 0, 30);
+		chamferBW = (cut.size() == 4) ? held(cut[2].toDouble(), 0, 30) : chamferW;
+		chamferBH = (cut.size() == 4) ? held(cut[3].toDouble(), 0, 30) : chamferH;
+	}
 	grain = held(num(fc, "grain", grain), 0, 1);
 	grainSize = held(num(fc, "grainSize", grainSize), 0.01, 2);
 	sheen = held(num(fc, "sheen", sheen), 0, 1);
@@ -546,10 +554,33 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		for (int i = 0; i < st.size(); i++) gr->setColorAt(double(i) / (st.size() - 1), st[i]);
 		return QBrush(*gr);
 	};
+	// the cabinet's outline: its corners round, or cut off (a skin's chamfer)
+	const bool cut = (skin.chamferW > 0) && (skin.chamferH > 0);
+	auto outlineOf = [&skin, u](const QRectF& rc, double rad) {
+		QPainterPath path;
+		if ((skin.chamferW > 0) && (skin.chamferH > 0)) {
+			const double cw = std::min(skin.chamferW * u, rc.width() / 2);
+			const double ch = std::min(skin.chamferH * u, rc.height() / 2);
+			const double bw = std::min(skin.chamferBW * u, rc.width() / 2);
+			const double bh = std::min(skin.chamferBH * u, rc.height() / 2);
+			QPolygonF poly;
+			poly << QPointF(rc.left() + cw, rc.top()) << QPointF(rc.right() - cw, rc.top())
+				<< QPointF(rc.right(), rc.top() + ch) << QPointF(rc.right(), rc.bottom() - bh)
+				<< QPointF(rc.right() - bw, rc.bottom()) << QPointF(rc.left() + bw, rc.bottom())
+				<< QPointF(rc.left(), rc.bottom() - bh) << QPointF(rc.left(), rc.top() + ch);
+			path.addPolygon(poly);
+			path.closeSubpath();
+		} else {
+			path.addRoundedRect(rc, rad, rad);
+		}
+		return path;
+	};
 	p.setBrush(brushOf(skin.face1(), skin.face2(), outer));
-	p.drawRoundedRect(outer, geom.outerRad, geom.outerRad);
-	// an edge that stands up: lit from the top left, dark to the bottom right
-	auto edgeOf = [&p](const QRectF& rc, double rad, double w, bool raised) {
+	if (cut) p.drawPath(outlineOf(outer, geom.outerRad));
+	else p.drawRoundedRect(outer, geom.outerRad, geom.outerRad);
+	// an edge that stands up: lit from the top left, dark to the bottom right (along the
+	// cabinet's own outline when cab)
+	auto edgeOf = [&p, &outlineOf, cut](const QRectF& rc, double rad, double w, bool raised, bool cab = false) {
 		if (w <= 0) return;
 		QLinearGradient gr(rc.topLeft(), rc.bottomRight());
 		const QColor lit(255, 255, 255, 70);
@@ -563,10 +594,11 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		p.setPen(pen);
 		p.setBrush(Qt::NoBrush);
 		const double in = w / 2;
-		p.drawRoundedRect(rc.adjusted(in, in, -in, -in), std::max(rad - in, 0.0), std::max(rad - in, 0.0));
+		if (cab && cut) p.drawPath(outlineOf(rc.adjusted(in, in, -in, -in), std::max(rad - in, 0.0)));
+		else p.drawRoundedRect(rc.adjusted(in, in, -in, -in), std::max(rad - in, 0.0), std::max(rad - in, 0.0));
 		p.setPen(Qt::NoPen);
 	};
-	if (!geom.flush) edgeOf(outer, geom.outerRad, skin.bevel * u, true);
+	if (!geom.flush) edgeOf(outer, geom.outerRad, skin.bevel * u, true, true);
 	// the slope's outer edge, and a frame standing round it
 	const QRectF well(outer.left() + skin.faceLeft * u, outer.top() + skin.faceTop * u,
 		outer.width() - (skin.faceLeft + skin.faceRight) * u, outer.height() - (skin.faceTop + skin.faceBottom) * u);
@@ -601,9 +633,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 		};
 		if (s.clip) {
 			p.save();
-			QPainterPath cab;
-			cab.addRoundedRect(outer, geom.outerRad, geom.outerRad);
-			p.setClipPath(cab, Qt::IntersectClip);
+			p.setClipPath(outlineOf(outer, geom.outerRad), Qt::IntersectClip);
 		}
 		for (int rep = 0; rep < s.count; rep++) {
 		const QPointF org = org0 + QPointF(s.dx * rep, s.dy * rep) * u;

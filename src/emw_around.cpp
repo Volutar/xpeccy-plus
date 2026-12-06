@@ -52,6 +52,7 @@ const char* aroundDrawBody() {
 		"uniform vec2 u_outerEdge;\n"
 		"uniform vec3 u_slopeCol;\n"
 		"uniform vec3 u_shade;\n"
+		"uniform float u_shadeR;\n"
 		"uniform float u_reflect;\n"
 		"uniform float u_edge;\n"
 		"uniform vec4 u_room;\n"
@@ -245,7 +246,7 @@ const char* aroundDrawBody() {
 		"    }\n"
 		"    float cs = inside(dOut);\n"
 		"    if (cs > 0.0) {\n"
-		"        float side = mix(u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
+		"        float side = mix((pc.x > 0.0) ? u_shadeR : u_shade.y, (pc.y > 0.0) ? u_shade.x : u_shade.z, 1.0 - sideFace);\n"
 		"        vec3 base = u_slopeCol * side * grain;\n"
 		// the lip by the opening catches the most
 		"        float lip = 1.0 - smoothstep(0.0, 0.18, along);\n"
@@ -559,6 +560,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	// the slope wider than its narrowest side, by side: left, right, top, bottom
 	glUniform4f(aroundDraw.loc("u_sides"), GLfloat(g.extra[0]), GLfloat(g.extra[1]), GLfloat(g.extra[2]), GLfloat(g.extra[3]));
 	glUniform3f(aroundDraw.loc("u_shade"), GLfloat(bezelSkin.shadeTop), GLfloat(bezelSkin.shadeSide), GLfloat(bezelSkin.shadeBottom));
+	glUniform1f(aroundDraw.loc("u_shadeR"), GLfloat((bezelSkin.shadeRight >= 0) ? bezelSkin.shadeRight : bezelSkin.shadeSide));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
 	glUniform1i(aroundDraw.loc("u_backTex"), 4);
