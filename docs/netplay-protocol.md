@@ -57,6 +57,10 @@ that need a token send it as `Authorization: Bearer <token>`.
   `full`, `no relay`, `password`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
 - **Strings** lose control characters and are cut: `name` 40, `host` and guest `name` 24,
   `machine` 32, `app` 40.
+- **`app`** from Xpeccy+ is `Xpeccy+ <version> n<protocol>.<core>`, the core's first 6 hex
+  digits (see `HELLO`): a guest's list greys out a session it cannot join and says why, and
+  marks one of another core, before Join. One without the last word is a build before the
+  protocol number.
 
 ## `ice`
 
@@ -177,17 +181,33 @@ so as an error (none is known to).
   frame end, and another sends the machine to everyone again (a STATE). What the machine never
   reads is left out of the sum (the Z80's F, a copy of its flags; the Debugger's Step Out), so
   a Debugger on one side moves no sum.
-- `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8][flags]`; flags: 1 it
-  joins to observe, 2 to navigate (neither takes a slot), none to play.
-- `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another
-  build, 2 another machine or settings (a guest that has that machine switches to it and says
-  hello again; one that has not borrows the host's for the session), 3 other ROMs, 4 no slot
-  free, 5 a broken hello.
+- `HELLO` (2), guest: `[compat][version][commit][machine id][machine][flags]`; compat is
+  `xpnp/<protocol>/<core>`: the protocol a number raised by hand with any change to these
+  messages (`NP_PROTO`, now 1), the core 12 hex digits of a hash of the sources that decide what
+  the machine does (`src/libxpeccy`, `npsync`, `machines.cpp`; line ends left out), made at
+  build time. Flags: 1 it joins to observe, 2 to navigate (neither takes a slot), none to play.
+  Another protocol is refused; another core plays, both sides told (`BUILD`): a drift it makes
+  is put right as any other, by a STATE. A build before the protocol number sent its commit
+  first and let in only its own; it is refused with the host's version in words.
+- `REFUSE` (3), host: `[why][words][the host's machine id][its machine][its ROMs' names]`; why
+  is 1 a build before the protocol number, 2 another machine (a guest that has that machine
+  alike switches to it and says hello again; one that has not borrows the host's for the
+  session), 4 no slot free, 5 a broken hello, 6 another protocol (3, other ROMs, is no longer
+  sent). The words name what differs: both versions, or the machine's lines and ROMs.
+- The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then the lines its
+  definition is made of as the build put them together (inherited, shipped, the user's file),
+  then what the running machine changed on them, then `rom.<slot>=<hash>:<bytes>` for each ROM
+  file read, by its bytes, not its name. The user's sound and view picks are no part of it.
+  Equal text is the same machine, whatever each build ships. A guest borrows the host's: the
+  lines over the code's defaults, each ROM found by its bytes among the files its own ROM folder
+  lists (the one named as the host's first, any subfolder, any name). It never opens a name a
+  peer sent; the ROMs' names (`<slot>=<offset>:<file name>`, no folders) only say where to look
+  first and what is missing.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine id][its settings][SZX]` (flash and edge as they
+  set][overclock 8][turbo step 8][fast disk access][machine id][its machine][its ROMs' names][SZX]` (flash and edge as they
   work: 0 with fast loading off) - the records of that frame
   end beside it, and the SZX with its tape and disks in it. Every record before the frame is
   known from it on: nothing earlier is run again. The host's own change to the machine (a
@@ -195,8 +215,8 @@ so as an error (none is known to).
   end none of them can have made final yet: two past the last record of the host's they may
   have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
-  the old slot past that frame end are dropped. A guest borrowing the host's machine takes a
-  ROM by its name in its own ROM folder only, never a path.
+  the old slot past that frame end are dropped. A guest borrows the host's machine as after
+  `REFUSE`.
 - `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
   only) and its slot may play.
 - `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
@@ -221,3 +241,5 @@ so as an error (none is known to).
 - `PAUSED` (11), host: `[answer][seconds]` - to a guest's `PAUSE`: 1 the request is shown, 2
   asked again too soon (the seconds to wait), 3 turned down, 4 given (this guest may go on), 5
   the pause is the host's.
+- `BUILD` (12), host: `[compat][version][commit]` - to a guest let in, before its STATE: a
+  guest on another core says so, and so does the host.
