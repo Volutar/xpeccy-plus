@@ -152,6 +152,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		for (int i = 0; i < 4; i++) slopeK[i] = held(sw[i].toDouble(1), 0.5, 4);
 	}
 	glassAspect = held(num(o, "glassAspect", 4.0 / 3.0), 0, 3);
+	ringCorner = held(num(o, "ringCorner", -1), -1, 50);
 	const QJsonObject fc = o.value("face").toObject();
 	// (the four of them at most as much as the picture again each way)
 	faceLeft = held(num(fc, "left", faceLeft), 0, 50);
@@ -312,7 +313,9 @@ xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& pic, double unit, dou
 	g.slope = std::max(depth / 10.0 * u * kmin, 2.0);
 	for (int i = 0; i < 4; i++) g.extra[i] = depth / 10.0 * u * (k[i] - kmin);
 	// (the rim's width out from the glass's corners, so the rim is even round them)
-	g.openRad = std::max(glassRad, glassCorner / 10.0 * u) + g.ring;
+	g.glassRad = std::max(glassRad, glassCorner / 10.0 * u);
+	g.openRad = g.glassRad + g.ring;
+	if (skin.ringCorner >= 0) g.openRad = std::min(g.openRad, skin.ringCorner * u);
 	const double in = g.ring + g.slope;
 	// At Glass corners' value the slope's outer corner is concentric with the glass as drawn;
 	// below it goes to square at 0 (over one step at least, so a square glass makes no jump)

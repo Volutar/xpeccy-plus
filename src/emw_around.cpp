@@ -47,6 +47,7 @@ const char* aroundDrawBody() {
 		"uniform int u_fill;\n"
 		"uniform int u_bezel;\n"
 		"uniform vec4 u_bz;\n"
+		"uniform float u_glassR;\n"
 		"uniform vec4 u_sides;\n"
 		"uniform vec4 u_outer;\n"
 		"uniform vec2 u_outerEdge;\n"
@@ -110,7 +111,7 @@ const char* aroundDrawBody() {
 		"    float glassIn = 1.0;\n"
 		"    if ((u_only == 0) && (u_bezel != 0)) {\n"
 		"        vec2 gh = 0.5 * u_glass.zw;\n"
-		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, u_bz.z - u_bz.x));\n"
+		"        glassIn = inside(box(bend(gl_FragCoord.xy - u_glass.xy - gh, gh), gh, u_glassR));\n"
 		"    }\n"
 		// (cover is in the picture's light already: the look's shader multiplied by it)
 		"    float shown = min(cover, glassIn);\n"
@@ -549,6 +550,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	if (!bezel) return;
 	const xBezelGeom& g = bezelGeom;
 	glUniform4f(aroundDraw.loc("u_bz"), GLfloat(g.ring), GLfloat(g.slope), GLfloat(g.openRad), GLfloat(g.slopeRad));
+	glUniform1f(aroundDraw.loc("u_glassR"), GLfloat(g.glassRad));
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
 	glUniform2f(aroundDraw.loc("u_outerEdge"), GLfloat(g.outerRad), GLfloat(g.shadow));
 	// the skin's colors are coded, the shader adds light

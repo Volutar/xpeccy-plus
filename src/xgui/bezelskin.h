@@ -102,6 +102,7 @@ struct xBezelSkin {
 	double edge = 0.9;		// the edge the slope starts at is that round
 	double foot = 0;		// room under the cabinet, for what stands below it (feet)
 	double glassAspect = 4.0 / 3.0;	// its glass's shape, width by height; 0: the picture's
+	double ringCorner = -1;		// the black rim's outer corners' radius; -1: round the glass's (as wide all round)
 	double grain = 0;		// the plastic's grain: how strong...
 	double grainSize = 0.08;	// ...and how big a speck is, at least a pixel
 	double sheen = 0;		// broad bands of light across it, that strong
@@ -139,7 +140,8 @@ struct xBezelGeom {
 	double ring = 0;
 	double slope = 0;		// the slope's width, its narrowest side's...
 	double extra[4] = {0, 0, 0, 0};	// ...and how much wider it is on each: left, right, top, bottom
-	double openRad = 0;
+	double glassRad = 0;		// the glass's own corners'
+	double openRad = 0;		// ...and the opening's: the rim's outer ones
 	double slopeRad = 0;
 	QRectF outer;			// the cabinet
 	double outerRad = 0;
@@ -150,7 +152,7 @@ struct xBezelGeom {
 
 // glass: what the cabinet's opening shows; unit: a hundredth of the picture's height, pixels;
 // glassRad: the radius the look cut the picture's corners with, pixels; the rest: conf.vid.bezel*.
-// The glass's own corners come out as openRad - ring; slopeCorner at their value makes
+// The glass's own corners come out as glassRad; slopeCorner at their value makes
 // the slope's outer ones run with them
 xBezelGeom bezel_geom(const xBezelSkin& skin, const QRect& glass, double unit, double glassRad, int ring, int depth, int glassCorner, int slopeCorner);
 // the face over a window of that size: premultiplied RGBA, rows from the bottom, clear past the cabinet;

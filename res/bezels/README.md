@@ -50,6 +50,8 @@ in the style chosen in Options > Appearance, the slope a good deal darker.
 - `glassAspect` - the glass's shape, width by height: 4:3 if left out, as a tube's (the
   Commodore 1084's is 1.35, as measured); 0 - the picture's own. A narrower picture fills its
   width, its top and bottom border under the frame - never the screen itself.
+- `ringCorner` - the radius of the black rim's outer corners, in units: a rim printed on
+  the glass, its corners near square however wide it is. Left out: round the glass's.
 - `settings` - the sliders' values that suit it, in units (Reflection in %): `depth`,
   `ring` (Black rim), `glass`, `slope` (Slope corners), `corner` (Cabinet corners),
   `reflect`; `backdrop` - true or false, the Backdrop tick. Left out: the defaults (no
