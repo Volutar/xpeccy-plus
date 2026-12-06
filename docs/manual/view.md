@@ -195,7 +195,7 @@ screen turns off.
 
 **View > Display > Bezel** draws a monitor's cabinet around the picture - **Frame**,
 **Themed Frame**, **Dark Monitor**, **Beige Monitor**, **Sony PVM**, **Commodore 1084**
-or **Philips TV**. Each comes with its own settings and look.
+or **Philips TV**. Each keeps its own settings; the look stays yours.
 **Settings...**, under them, lets you set it up while you watch the picture. See
 [Bezel](options-video.md#bezel).
 
