@@ -21,6 +21,8 @@ def app_tag():
     proto = re.search(r"#define\s+NP_PROTO\s+(\d+)", (ROOT / "src/xcore/npwire.h").read_text()).group(1)
     files = [f for ext in ("c", "h", "cpp", "hpp", "ipp") for f in (ROOT / "src/libxpeccy").rglob("*." + ext)]
     files += [ROOT / "src/xcore" / n for n in ("npsync.cpp", "npsync.h", "machines.cpp")]
+    for pat in ("tapetrap.*", "fastload.*", "sysnext*.*", "esp*.*"):
+        files += (ROOT / "src/xcore").glob(pat)
     sums = ""
     for rel in sorted(f.relative_to(ROOT).as_posix() for f in files):
         data = (ROOT / rel).read_bytes().replace(b"\r", b"")
