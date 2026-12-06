@@ -4541,6 +4541,12 @@ void SetupWin::buildNetwork() {
 	cbNetMarksShot->setObjectName("optNetMarksShot");
 	row(grid, cbNetMarksShot, tr("Marks in shots"), tr("Pointers and marks in screenshots and video"),
 		tr("Off: only the window shows them"));
+	cbNetEnd = new QComboBox;
+	cbNetEnd->setObjectName("optNetEnd");
+	cbNetEnd->addItem(tr("Host's machine"), 0);
+	cbNetEnd->addItem(tr("My machine"), 1);
+	field(grid, ":/images/model-zx48-16.png", tr("On session end"), cbNetEnd,
+		tr("When you joined: the host's machine runs on, unsaved,\nor yours comes back and the game is gone"));
 	cbNetDelay = new QComboBox;
 	cbNetDelay->setObjectName("optNetDelay");
 	// the figures alone, so the list is as narrow as Saves' counters; the unit is in the note
@@ -4630,6 +4636,7 @@ void SetupWin::fillNetwork() {
 	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
 	cbNetMarksShot->setChecked(conf.netplay.marksShot);
 	cbNetUnasked->setChecked(conf.netplay.admitAll);
+	cbNetEnd->setCurrentIndex(conf.netplay.endOwn ? 1 : 0);
 	cbNetHostStart->setChecked(conf.netplay.hostAtStart);
 	lwNetLobby->clear();
 	for (const QString& s : net_build_servers()) {
@@ -4659,6 +4666,7 @@ void SetupWin::applyNetwork() {
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
 	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
 	conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;
+	conf.netplay.endOwn = cbNetEnd->currentData().toInt() ? 1 : 0;
 	conf.netplay.hostAtStart = cbNetHostStart->isChecked() ? 1 : 0;
 	// the user's lobbies, cleaned: one that is no address, or one twice, goes
 	const QStringList own = net_build_servers();

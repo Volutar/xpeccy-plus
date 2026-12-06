@@ -40,12 +40,12 @@ static QString latinKeys(const QString& txt) {
 // model
 
 // The sections are mostly the menus', so a key is found where its command is, in
-// the menu's order; the RZX player sits with the RZX recording. The debugger's own
-// keys go by the part of it they work in.
-enum {HK_FILE = 0, HK_MACHINE, HK_TIME, HK_TAPE, HK_CAPTURE, HK_RZX, HK_VIEW, HK_INPUT, HK_TOOLS,
+// the menu's order; the RZX player sits with the RZX recording, Netplay's keys
+// together. The debugger's own keys go by the part of it they work in.
+enum {HK_FILE = 0, HK_MACHINE, HK_TIME, HK_TAPE, HK_CAPTURE, HK_RZX, HK_VIEW, HK_INPUT, HK_TOOLS, HK_NETPLAY,
 	HK_DEBUGGER, HK_DISASM, HK_DUMP, HK_OTHER, HK_COUNT};
 static const char* hk_names[HK_COUNT] = {"File", "Machine", "Time", "Tape", "Capture", "RZX", "View", "Input", "Tools",
-	"Debugger", "Disassembler", "Memory dump", "Other"};
+	"Netplay", "Debugger", "Disassembler", "Memory dump", "Other"};
 
 static const struct {int sec; int id;} hk_place[] = {
 	{HK_FILE, XCUT_LOAD}, {HK_FILE, XCUT_RECENT}, {HK_FILE, XCUT_RELOAD}, {HK_FILE, XCUT_SIDE_NEXT}, {HK_FILE, XCUT_SIDE_PREV},
@@ -67,6 +67,8 @@ static const struct {int sec; int id;} hk_place[] = {
 	{HK_TOOLS, XCUT_CHEATS}, {HK_TOOLS, XCUT_DEBUG}, {HK_TOOLS, XCUT_SCRWIN}, {HK_TOOLS, XCUT_SNDWIN},
 	{HK_TOOLS, XCUT_HEATWIN}, {HK_TOOLS, XCUT_DOTADDR},
 	{HK_TOOLS, XCUT_OPTIONS}, {HK_TOOLS, XCUT_HOTKEYS},
+	{HK_NETPLAY, XCUT_NP_HOST}, {HK_NETPLAY, XCUT_NP_JOIN}, {HK_NETPLAY, XCUT_NP_PLAYERS}, {HK_NETPLAY, XCUT_NP_OBSERVE_ALL},
+	{HK_NETPLAY, XCUT_NP_OPEN}, {HK_NETPLAY, XCUT_NP_UNASKED}, {HK_NETPLAY, XCUT_NP_LEAVE},
 };
 
 // a key nobody placed yet goes under Other: seen, not lost under View
@@ -83,11 +85,12 @@ xHotkeyModel::xHotkeyModel(const xHotkeySet* s, QObject* p):xTableModel(p) {
 	set = s;
 	QVector<xRow> sec[HK_COUNT];
 	xShortcut* tab = shortcut_tab();
-	// "Debugger: Step in" under Debugger is "Step in", "RZX: Record" under RZX is "Record"
+	// "Debugger: Step in" under Debugger is "Step in", "RZX: Record" under RZX is "Record",
+	// "Netplay: Leave" under Netplay is "Leave"
 	auto row = [tab](int i, int sc) {
 		QString txt(tab[i].text);
 		int col = txt.indexOf(": ");
-		if (((sc == HK_RZX) || !(tab[i].grp & SCG_MAIN)) && (col > 0)) txt = txt.mid(col + 2);
+		if (((sc == HK_RZX) || (sc == HK_NETPLAY) || !(tab[i].grp & SCG_MAIN)) && (col > 0)) txt = txt.mid(col + 2);
 		return xRow{i, txt};
 	};
 	QSet<int> placed;

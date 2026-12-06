@@ -180,9 +180,10 @@ class SetupWin : public QDialog {
 		QSpinBox* sbCleanDays;		// 0: never
 		QCheckBox* cbKeepOne;
 		QLineEdit* leSaveDir;
-		// Network: the player's name, the user's lobbies, the test delay; hosting: the session's
-		// name, relay only, Guests' Pause, without asking, host at start
+		// Network: the player's name, the machine at a session's end, the user's lobbies, the test
+		// delay; hosting: the session's name, relay only, Guests' Pause, without asking, host at start
 		QLineEdit* leNetName;
+		QComboBox* cbNetEnd;
 		QLineEdit* leNetSession;
 		QCheckBox* cbNetRelay;
 		QComboBox* cbNetGuestPause;

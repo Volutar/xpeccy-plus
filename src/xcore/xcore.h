@@ -682,6 +682,12 @@ enum {
 	XCUT_VOL_DOWN,
 	XCUT_SMALLTEXT,
 	XCUT_NP_OBSERVE_ALL,
+	XCUT_NP_HOST,
+	XCUT_NP_JOIN,
+	XCUT_NP_PLAYERS,
+	XCUT_NP_LEAVE,
+	XCUT_NP_OPEN,
+	XCUT_NP_UNASKED,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -1145,6 +1151,7 @@ struct xConfig {
 		unsigned marksShot:1;	// the pointers and marks go into screenshots and video too
 		unsigned hostAtStart:1;	// a session hosted at start, as the Host window last set it
 		unsigned admitAll:1;	// hosting: a guest with the right password (any, with none) let in unasked
+		unsigned endOwn:1;	// joined: the guest's own machine back when a session ends, else the host's runs on
 		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
 	} netplay;
 	struct {

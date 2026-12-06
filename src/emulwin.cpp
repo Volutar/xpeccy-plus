@@ -3264,7 +3264,7 @@ class xMenu : public QMenu {
 
 // an item of a refilled menu that does what a hotkey does: the key after a tab, as
 // cutTexts() gives the others
-static QString key_text(const QString& name, int id) {
+QString key_text(const QString& name, int id) {
 #ifndef __APPLE__	// Cocoa would make a key equivalent of it, and take the key
 	QString key = shortcut_key(id);
 	if (!key.isEmpty()) return name + "\t" + key;
@@ -4591,13 +4591,10 @@ void MainWin::initMachineMenus() {
 		m->addAction(cutById.value(XCUT_SCRWIN));
 		m->addAction(cutById.value(XCUT_SNDWIN));
 		m->addAction(cutById.value(XCUT_HEATWIN));
-#if !XRELEASE_BUILD
-		// not in a release until the link carries a machine; dev builds have it
 		m->addSeparator();
 		// a menu of its own under each Tools: one QMenu under two parents re-pops
 		QMenu* net = m->addMenu(QIcon(":/images/netplay.png"), "Netplay");
 		connect(net, &QMenu::aboutToShow, this, [this, net]() {fillNetMenu(net);});
-#endif
 	}
 	// Options at the menu bar's Tools foot, where people look for it; the right-click
 	// menu has its own item. On macOS it goes to the app menu as Settings, with Cmd+,

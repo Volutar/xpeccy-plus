@@ -451,7 +451,13 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				folderRefreshAll();
 				break;
 			case XCUT_NP_OBSERVE_ALL:
-				netAllObserve();
+			case XCUT_NP_HOST:
+			case XCUT_NP_JOIN:
+			case XCUT_NP_PLAYERS:
+			case XCUT_NP_LEAVE:
+			case XCUT_NP_OPEN:
+			case XCUT_NP_UNASKED:
+				netCommand(xkey);
 				break;
 			case XCUT_TAPE_START:
 				tapStateChanged(TW_REWIND, 0);
