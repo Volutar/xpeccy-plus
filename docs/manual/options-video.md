@@ -105,9 +105,12 @@ Settings...**, open its settings. The window shows every change at once.
   first, so the cabinet fits the picture and the side fill is around the cabinet;
 - **Dark room** - the cabinet as in a dim room: its plastic in a faint warm light, its
   lamps glowing. The picture stays as it is;
-- **Backdrop** - what is behind the cabinet, where the side fill was: carbon fiber, or a
-  picture of your own named `backdrop.png` or `backdrop.jpg` in the `bezels` folder of the
-  configuration, which covers the whole window. **Frame** and **Themed Frame** have it on at
+- **Backdrop** - what is behind the cabinet, where the side fill was: **None** (the side
+  fill); **Carbon fiber**; **Hexagons** - a sci-fi wall of hex cells with a dark red channel
+  along their walls; **Hexagons with running light** - the same, with red light running
+  along the channels while the machine runs; **Your picture** - one named `backdrop.png` or
+  `backdrop.jpg` in the `bezels` folder of the configuration, which covers the whole window
+  (carbon fiber while there is none). **Frame** and **Themed Frame** have carbon fiber at
   first. With **Fill inside** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
