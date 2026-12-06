@@ -4,8 +4,8 @@
 	"settings": {
 		"depth": 2.0,
 		"ring": 3.0,
-		"glass": 0.1,
-		"slope": 0.2,
+		"glass": 0.6,
+		"slope": 0.9,
 		"corner": 3.0,
 		"reflect": 8
 	},
@@ -13,14 +13,14 @@
 		"color": "#3a3a3c",
 		"top": 0.55,
 		"side": 0.75,
-		"bottom": 5.0,
+		"bottom": 2.6,
 		"widths": [
 			1.17,
 			1.17,
 			1.0,
 			1.2
 		],
-		"right": 2.6
+		"right": 1.5
 	},
 	"face": {
 		"left": 13.55,
