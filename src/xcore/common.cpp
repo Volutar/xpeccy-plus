@@ -673,10 +673,11 @@ double xspeed_mult(int pos) {
 
 void xspeed_set(int pos) {
 	pos = toLimits(pos, 0, xspeed_max());
-	if (conf.zx) {
-		np_event(NPV_SPEED);
-		compSetTurbo(conf.zx, xspeed_mult(pos));
-	}
+	if (!conf.zx) return;
+	emu_lock();		// the change and its event with no frame end between
+	compSetTurbo(conf.zx, xspeed_mult(pos));
+	np_event(NPV_SPEED);
+	emu_unlock();
 }
 
 static void xtime_set(int mode, double speed) {

@@ -1,6 +1,7 @@
 #include "emulwin.h"
 #include "filer.h"
 #include "libxpeccy/filetypes/filetypes.h"
+#include "xcore/npsync.h"
 
 #include <algorithm>
 #include <QApplication>
@@ -82,6 +83,27 @@ void MainWin::socketRead() {
 	bool f;
 	int adr, cnt, val;
 	Computer* comp = conf.zx;
+	// what changes the machine: a guest's is the host's, the host's goes to everyone
+	static const QStringList writes = {"step", "setreg", "load", "asm", "poke", "memwr", "pokew", "memwrw", "memfill", "memcopy"};
+	struct pokeEnd {
+		bool on = false;
+		~pokeEnd() {
+			if (!on) return;
+			np_event(NPV_POKE);
+			emu_unlock();
+		}
+	} poked;
+	if (writes.contains(com)) {
+		if (np_sync_guest()) {
+			sock->write("netplay: the machine is the host's\r\n");
+			return;
+		}
+		if (np_sync_on()) {		// the write, then its event, with no frame end between
+			emu_lock();
+			np_settle_host();
+			poked.on = true;
+		}
+	}
 	// and do something with this
 	if ((com == "debug") || (com == "dbg")) {
 		doDebug();
@@ -303,6 +325,8 @@ void MainWin::socketRead() {
 				snowFall->render(&pnt, scr.topLeft() + snowFall->pos(), QRegion(), QWidget::DrawChildren);
 			if (fsTool && fsTool->isVisible())
 				fsTool->render(&pnt, fsTool->pos());
+			if (netPauseBar && netPauseBar->isVisible())		// a guest asks for a pause
+				netPauseBar->render(&pnt, scr.topLeft() + netPauseBar->pos());
 			// the window's own, laid out over the picture when its arrow is open
 			if (toolBar->isVisible() && toolBar->geometry().intersects(scr))
 				toolBar->render(&pnt, toolBar->pos());
@@ -456,8 +480,9 @@ void MainWin::socketRead() {
 	} else if (com == "move") {
 		// move X Y: the pointer seen at a point of the window, buttons up
 		if (prm.size() > 2) {
-			QPoint gp = frame->mapToGlobal(QPoint(prm[1].toInt(), prm[2].toInt()));
-			QWidget* w = QApplication::widgetAt(gp);
+			const QPoint at(prm[1].toInt(), prm[2].toInt());
+			QPoint gp = frame->mapToGlobal(at);
+			QWidget* w = frame->childAt(at);		// this window's, as drag
 			if (w) {
 				QMouseEvent mev(QEvent::MouseMove, w->mapFromGlobal(gp), gp, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
 				QApplication::sendEvent(w, &mev);
@@ -465,6 +490,29 @@ void MainWin::socketRead() {
 			sock->write(w ? w->metaObject()->className() : "nothing");
 			sock->write("\r\n");
 		}
+	} else if (com == "drag") {
+		// drag X1 Y1 X2 Y2 ... [hold]: the left button down at the first point of the window,
+		// through the others, up at the last (hold: still down there)
+		const bool hold = (prm.last() == "hold");
+		const int n = (prm.size() - 1 - (hold ? 1 : 0)) / 2;
+		QPointer<QWidget> w;
+		QPoint gp;
+		for (int i = 0; i < n; i++) {
+			const QPoint at(prm[1 + 2 * i].toInt(), prm[2 + 2 * i].toInt());
+			gp = frame->mapToGlobal(at);
+			// this window's own widget there, whatever window is over it (copies side by side)
+			if (!i) w = frame->childAt(at);
+			if (!w) break;
+			QMouseEvent mev(i ? QEvent::MouseMove : QEvent::MouseButtonPress, w->mapFromGlobal(gp), gp,
+				i ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+			QApplication::sendEvent(w, &mev);
+		}
+		if (w && !hold) {
+			QMouseEvent rls(QEvent::MouseButtonRelease, w->mapFromGlobal(gp), gp, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+			QApplication::sendEvent(w, &rls);
+		}
+		sock->write(w ? w->metaObject()->className() : "nothing");
+		sock->write("\r\n");
 	} else if (com == "tip") {
 		// tip X Y TITLE: the tip a resting mouse gets at winshot's X Y (Qt sends it only
 		// to the active window, which a hidden desktop never has); answers it or nothing.
@@ -510,7 +558,7 @@ void MainWin::socketRead() {
 			sock->write("nothing\r\n");
 		}
 	} else if (com == "click") {
-		// click X Y [right]: at a point of the window, whatever is there
+		// click X Y [right|double]: at a point of the window, whatever is there
 		if (prm.size() > 2) {
 			QPoint gp = frame->mapToGlobal(QPoint(prm[1].toInt(), prm[2].toInt()));
 			Qt::MouseButton btn = ((prm.size() > 3) && (prm[3] == "right")) ? Qt::RightButton : Qt::LeftButton;
@@ -528,6 +576,14 @@ void MainWin::socketRead() {
 					if (w && (btn == Qt::RightButton)) {	// the window system makes this one of a real click
 						QContextMenuEvent cme(QContextMenuEvent::Mouse, w->mapFromGlobal(gp), gp);
 						QApplication::sendEvent(w, &cme);
+					}
+					if (w && (prm.size() > 3) && (prm[3] == "double")) {	// click X Y double: the second press as Qt gives it
+						QMouseEvent dbl(QEvent::MouseButtonDblClick, w->mapFromGlobal(gp), gp, btn, btn, Qt::NoModifier);
+						QApplication::sendEvent(w, &dbl);
+						if (w) {
+							QMouseEvent rls2(QEvent::MouseButtonRelease, w->mapFromGlobal(gp), gp, btn, Qt::NoButton, Qt::NoModifier);
+							QApplication::sendEvent(w, &rls2);
+						}
 					}
 				}
 			}
@@ -598,6 +654,22 @@ void MainWin::socketRead() {
 		} else {
 			sock->write("nothing\r\n");
 		}
+	} else if (com == "pick") {
+		// pick NAME TEXT: a list's item picked as the user picks it (its activated goes out,
+		// which set-value's change does not send), by object name - the window in front first
+		QComboBox* hit = NULL;
+		foreach(QWidget* w, QApplication::allWidgets()) {
+			QComboBox* cb = qobject_cast<QComboBox*>(w);
+			if (!cb || !cb->isVisible() || !cb->isEnabled() || (cb->objectName() != prm.value(1))) continue;
+			if (!hit || cb->window()->isActiveWindow()) hit = cb;
+		}
+		const QString val = QString(arr).trimmed().mid(com.size()).trimmed().mid(prm.value(1).size()).trimmed();
+		const int idx = hit ? hit->findText(val) : -1;
+		if (idx >= 0) {
+			hit->setCurrentIndex(idx);
+			emit hit->activated(idx);
+		}
+		sock->write((idx >= 0) ? "ok\r\n" : "nothing\r\n");
 	} else if (com == "set-value") {
 		// set-value NAME VALUE: a field filled in, by object name - the one in the window
 		// in front first. A hex field takes hex, a spin box a number, a list the text of
@@ -776,6 +848,7 @@ void MainWin::socketRead() {
 				.arg(w->isVisible() ? "" : " hidden").arg(w->isModal() ? " modal" : "");
 		};
 		QString out;
+		out += QString("fps: %0\r\n").arg(conf.vid.curfps, 0, 'f', 1);
 		out += QString("modal: %0\r\n").arg(wname(QApplication::activeModalWidget()));
 		out += QString("popup: %0\r\n").arg(wname(QApplication::activePopupWidget()));
 		out += QString("active: %0\r\n").arg(wname(QApplication::activeWindow()));

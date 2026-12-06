@@ -26,7 +26,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 SECRET = "test-secret"
 POLL = 2
-TURN_PER_DAY = 40
+TURN_PER_DAY = 48
 
 server = ""
 ip_counter = [0]
@@ -102,6 +102,13 @@ def test_basics():
     call("PATCH", "/v1/sessions/" + s["id"], {"open": True, "players": 4}, token=s["token"])
     st, r = guest(s["id"])
     check(st == 403 and r.get("error") == "full", "a full session refuses guests")
+    s9 = host(maxPlayers=9, players=8)
+    st, r = call("GET", "/v1/sessions", ip=fresh_ip())
+    nine = [x for x in r.get("sessions", []) if x["id"] == s9["id"]]
+    check(nine and nine[0]["maxPlayers"] == 9, "nine in a session: the host and eight guests")
+    st, r = guest(s9["id"])
+    check(st != 403, "the eighth guest may knock")
+    call("PATCH", "/v1/sessions/" + s9["id"], {"open": False}, token=s9["token"])
     call("PATCH", "/v1/sessions/" + s["id"], {"open": False, "players": 1}, token=s["token"])
     st, r = call("PATCH", "/v1/sessions/" + s["id"], {"open": True}, token="0" * 32)
     check(st == 401, "a wrong token is refused")
@@ -109,6 +116,18 @@ def test_basics():
     check(st == 400, "not JSON: 400")
     st, r = guest("nosuchid00")
     check(st == 404 and r.get("error") == "gone", "a session that does not exist is gone")
+    leave(s)
+    # the host's half of the password check goes to every join after it is set
+    s = host()
+    st, r = guest(s["id"])
+    check(st == 201 and "knock" not in r, "no knock before the host sets one")
+    call("PATCH", "/v1/sessions/" + s["id"], {"knock": "zz"}, token=s["token"])
+    st, r = guest(s["id"])
+    check(st == 201 and "knock" not in r, "a knock that is not 70 hex digits is not kept")
+    knock = "01" + "02" + "00" + "ab" * 32
+    call("PATCH", "/v1/sessions/" + s["id"], {"knock": knock}, token=s["token"])
+    st, r = guest(s["id"])
+    check(st == 201 and r.get("knock") == knock, "the knock handed to a join")
     leave(s)
 
 

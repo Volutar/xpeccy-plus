@@ -72,7 +72,9 @@ with the master volume at 0, as the hidden desktop hides the window but not the 
 The ZX Spectrum Next's `next-menu` and `dbg-next-regs` need a build with System/Next beside
 the program (`packaging\fetch-deps.ps1 -SysNext`, then `make-dist.ps1 -SysNext`);
 `next-sd-card` needs one without it, as a release is, so that its window opens: point
-`XP_EXE` at a copy with the `sysnext` folder taken out.
+`XP_EXE` at a copy with the `sysnext` folder taken out. `netplay-players` runs a session on
+this machine: `build/netplay/workerd/workerd.exe` for its lobby (see
+`tools/netplay-server/README.md`) and three guests of the same build (`shots/netplay_group.py`).
 
 **Icons.** A button the reader sees as an icon gets its icon before its name:
 {icon}`stop` **Breakpoints** shows `images/stop.png` of the repository, the file the program

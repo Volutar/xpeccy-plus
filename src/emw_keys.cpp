@@ -1,4 +1,5 @@
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "keys_mac.h"
 #include "filer.h"
 #include "xcore/xcore.h"
@@ -391,12 +392,12 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_SPEED_DOWN:
 				if (comp->rzx.play) {
 					setMessage(" not in RZX ");
-				} else {
+				} else if (!np_sync_refuse()) {
 					int pos = xspeed_get() + ((xkey == XCUT_SPEED_UP) ? 1 : -1);
 					if ((pos < 0) || (pos > xspeed_max())) {
 						setMessage(" limit reached ");
 					} else {
-						xspeed_set(pos);
+						np_change(-1, [pos]() {xspeed_set(pos);});
 						setMessage(QString(" %0 ").arg(xspeed_name(pos, true)));
 					}
 				}
@@ -449,6 +450,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_CARD_REFRESH:
 				folderRefreshAll();
 				break;
+			case XCUT_NP_OBSERVE_ALL:
+				netAllObserve();
+				break;
 			case XCUT_TAPE_START:
 				tapStateChanged(TW_REWIND, 0);
 				setMessage(" tape to start ");
@@ -491,6 +495,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_MOUSE:
 				if (grabMice) {
 					mouseGrabOff();
+				} else if (!np_sync_mouse_mine()) {
+					setMessage(" Netplay: the mouse is another player's ");
 				} else {
 					mouseGrabOn();
 				}
@@ -502,10 +508,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pause(!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE), PR_PAUSE);
 				break;
 			case XCUT_DEBUG:
-				conf.emu.fast = 0;
-				pause(true, PR_DEBUG);
-				// setUpdatesEnabled(true);
-				emit s_debug();
+				doDebug();		// a guest's machine is the host's: not here
 				break;
 			case XCUT_OPTIONS:
 				pause(true, PR_OPTS);
@@ -698,6 +701,7 @@ void MainWin::fast_key(bool down) {
 }
 
 void MainWin::fast_toggle() {
+	if (!conf.emu.fast && np_sync_refuse()) return;	// a guest's machine is the host's: the host's Fast holds the session
 	conf.emu.fast ^= 1;
 	updateHead();
 }

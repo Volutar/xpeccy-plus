@@ -53,6 +53,7 @@ struct npPeerInfo {
 	int state;		// NP_PEER_
 	int path;		// NP_PATH_
 	int ping;		// ms, -1 not yet
+	int loss;		// % of the pings of the last 20 s, -1 not known
 };
 
 struct npRequestInfo {
@@ -67,22 +68,29 @@ struct npStatus {
 	unsigned attempt = 0;			// grows with each np_host() and np_join()
 	std::string sessionId;
 	std::string sessionName;
+	std::string server;			// the lobby the session is on
 	bool open = true;
 	std::string why;			// NP_ENDED: why, in words
 	std::vector<npPeerInfo> peers;		// host: its guests; guest: the host and the others
 	std::vector<npRequestInfo> requests;	// host: guests waiting for an answer
 	unsigned noteSeq = 0;			// grows with each note
 	std::vector<std::string> notes;		// the last few things that happened ("Bob left")
+	unsigned screenSeq = 0;			// grows with each of these
+	std::vector<std::string> screen;	// the ones to show over the picture: players in and out
 };
+
+// NP_ENDED's why when the two sides' passwords differ
+#define NP_WHY_PASSWORD "The password does not match"
 
 struct npHostConf {
 	std::string server;		// the lobby, "https://..."
+	std::string fallback;		// empty, or the lobby to go to when the first does not take it
 	std::string session;		// the session's name in the list
 	std::string name;		// the host's own
 	std::string machine;
 	std::string app;
 	std::string password;		// empty: none
-	int maxPlayers = 4;
+	int maxPlayers = NP_MAX_PEERS + 1;	// everyone in it, observers too, the host counted
 	bool open = true;
 	bool relayOnly = false;		// no one learns this side's address
 };
@@ -128,3 +136,6 @@ void np_on_receive(std::function<void(int peer, int chan, const uint8_t* data, s
 
 // tests: this share of the sealed packets sent, in percent, is dropped
 void np_test_loss(int percent);
+// tests: every sealed packet goes this many ms late, and up to jitter ms more (kept in order)
+void np_test_delay(int ms, int jitter);
+int np_test_delay_ms();

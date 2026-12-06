@@ -478,6 +478,8 @@ int xm_set_hardware(std::string);
 void xm_save_over();
 bool xm_pad_kempston();		// switch the Kempston on if a pad drives it; true if it did
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
+bool xm_borrow(const std::string& sig);	// netplay: run the host's machine of that signature, kept nowhere
+bool xm_borrowed();		// the running machine is a borrowed one, until the next switch
 void xm_reset_over();		// drop it and take the machine as it ships
 
 // a config written before schema 3 kept the same settings in [MACHINE.<id>]
@@ -679,6 +681,7 @@ enum {
 	XCUT_VOL_UP,
 	XCUT_VOL_DOWN,
 	XCUT_SMALLTEXT,
+	XCUT_NP_OBSERVE_ALL,
 
 	XCUT_STEPIN,
 	XCUT_STEPOVER,
@@ -1138,6 +1141,11 @@ struct xConfig {
 		std::string name;	// this player's, as others see it
 		std::string session;	// the name the last session hosted had
 		unsigned relayOnly:1;	// hosting: no one learns this side's address
+		unsigned guestPause:2;	// hosting: what a guest's Pause does, NPGP_* (npwire.h)
+		unsigned marksShot:1;	// the pointers and marks go into screenshots and video too
+		unsigned hostAtStart:1;	// a session hosted at start, as the Host window last set it
+		unsigned admitAll:1;	// hosting: a guest with the right password (any, with none) let in unasked
+		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
 	} netplay;
 	struct {
 		int check;		// UPC_*: how often to ask GitHub for a newer build

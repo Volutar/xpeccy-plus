@@ -1186,18 +1186,25 @@ void xThread::rzx_begin(Computer* comp) {
 void xThread::run() {
 	Computer* comp;
 	conf.snd.need = 0;		// reset sound buffer
+	static xThread* self;
+	self = this;
+	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
 	do {
 #if !USEMUTEX
 		sleepy = 1;
 #endif
 		emu_lock();
 		comp = conf.zx;
+		bool npHeld = false;		// a netplay session holds the frames
 		if (comp) {
 			rzx_begin(comp);
-			if (!conf.emu.pause) {
+			np_sync_phase(comp);
+			if (!conf.emu.pause && !(npHeld = np_sync_wait(comp))) {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());
+			} else if (conf.emu.pause) {
+				np_sync_idle();
 			}
 		}
 		emu_unlock();
@@ -1206,6 +1213,7 @@ void xThread::run() {
 		// paused, fast mode is still set by whoever holds it: the next frame
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
+		if (npHeld && !idle && !finish) QThread::msleep(1);	// fast mode, held: no spin on the lock
 #if USEMUTEX
 		if (idle && !finish) {
 			emutex.lock();
@@ -1359,14 +1367,14 @@ static void bench_key_set(Computer* comp, benchKey& k, int press) {
 			if (np_active()) np_in_nmi(press);
 			else comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
 			break;
-		case BK_POWER:
-			if (press) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
+		case BK_POWER:		// the machine's buttons are the host's in a session
+			if (press && !np_sync_guest()) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
 			break;
 		case BK_RESET:
-			if (press) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
+			if (press && !np_sync_guest()) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
 			break;
 		case BK_TURBO:
-			if (press && (comp->turboCount > 1))
+			if (press && (comp->turboCount > 1) && !np_sync_guest())
 				xm_turbo_step(comp, (xm_turbo_index(comp) + 1) % comp->turboCount);
 			break;
 		case BK_PC: {
@@ -1396,6 +1404,20 @@ static void bench_keys_step(Computer* comp, int frame, int kinds = ~0, int slot 
 			k.state = 2;
 		}
 	}
+}
+
+// Tests (--np-keys): the bench's key script in a netplay session, its frames the session's
+// frame ends; the frame end past its last key
+int np_test_keys(const char* spec) {
+	bench_keys_parse(spec);
+	int last = 0;
+	for (benchKey& k : bkList)
+		last = std::max(last, k.at + k.hold);
+	return last;
+}
+
+void np_test_keys_step(Computer* comp, int frame) {
+	bench_keys_step(comp, frame, (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_PC));
 }
 
 // Between the bench's cycles: whoever waits for the machine (DeZog's server) gets

@@ -15,6 +15,7 @@
 #include "netplay.h"
 #include "netplay_chan.h"
 #include "netplay_crypt.h"
+#include "npwire.h"
 #include "download.h"
 #include "../../src/libxpeccy/xlog.h"
 
@@ -240,9 +241,92 @@ static void test_chan() {
 	check(!c.input(empty, sizeof(empty), 0) && !delivered, "an empty message breaks the rules");
 }
 
+// sync's records as datagrams: each frame end the ones not acknowledged, both ways lossy
+static void test_wire() {
+	say("sync records over a bad network (5%% lost, 1%% doubled, 0-3 frames late, 100 frames deaf)");
+	std::mt19937 rnd(4242);
+	struct inflight {int at; bool toB; std::vector<uint8_t> d;};
+	std::vector<inflight> net;
+	npwOut out;
+	std::vector<std::vector<uint8_t>> made(1), got(1);	// frame 0 unused
+	uint32_t knownTo = 0, ackSeen = 0;
+	bool broke = false, inOrder = true, fits = true;
+	const int frames = 3000;
+	for (int f = 1; f < frames + 400; f++) {
+		if (f <= frames) {
+			std::vector<uint8_t> r((rnd() % 4) ? rnd() % 6 : (rnd() % 10 ? rnd() % 40 : 300));
+			for (auto& x : r) x = (uint8_t)rnd();
+			made.push_back(r);
+			out.add(1, f, r.data(), r.size());
+		}
+		npwInput head;
+		head.frame = f;
+		head.acks.push_back({0, (uint32_t)f});
+		std::vector<uint8_t> d = out.datagram(head);
+		if (d.size() > NPW_DGRAM) fits = false;
+		const bool deaf = (f >= 1000) && (f < 1100);	// the other side hears nothing a while
+		auto send = [&](bool toB, const std::vector<uint8_t>& p) {
+			if (deaf || (rnd() % 100 < 5)) return;
+			const int copies = (rnd() % 100 == 0) ? 2 : 1;
+			for (int c = 0; c < copies; c++) net.push_back({f + (int)(rnd() % 4), toB, p});
+		};
+		send(true, d);
+		// B acknowledges what it knows
+		npwInput ack;
+		ack.frame = f;
+		ack.acks.push_back({1, knownTo});
+		npwOut none;
+		send(false, none.datagram(ack));
+		for (size_t i = 0; i < net.size();) {
+			if (net[i].at > f) {
+				i++;
+				continue;
+			}
+			npwInput in;
+			if (!npw_input_read(net[i].d.data(), net[i].d.size(), &in)) {
+				broke = true;
+			} else if (net[i].toB) {
+				for (const npwRecord& r : in.recs) {
+					if (r.slot != 1) broke = true;
+					if (r.frame != knownTo + 1) continue;	// had it, or past a gap
+					got.push_back(r.rec);
+					knownTo = r.frame;
+				}
+			} else {
+				for (auto& a : in.acks)
+					if ((a.first == 1) && (a.second > ackSeen)) ackSeen = a.second;
+				out.ack(1, ackSeen);
+			}
+			net.erase(net.begin() + i);
+		}
+	}
+	for (size_t i = 1; inOrder && (i < got.size()); i++) inOrder = (got[i] == made[i]);
+	check(!broke, "every datagram reads");
+	check(fits, "no datagram past 1,100 bytes");
+	check((got.size() == made.size()) && inOrder, "3,000 records arrived once, in order, whole");
+	check(!out.pending(1), "the sender holds none once all are acknowledged");
+	// broken bytes are refused, not half read
+	npwOut o;
+	const uint8_t rec[3] = {1, 2, 3};
+	o.add(2, 7, rec, 3);
+	npwInput h;
+	h.frame = 9;
+	std::vector<uint8_t> d = o.datagram(h);
+	npwInput in;
+	bool cut = false;
+	for (size_t n = 0; n < d.size(); n++) cut |= npw_input_read(d.data(), n, &in);
+	check(!cut, "a datagram cut short is refused");
+	d.push_back(0);
+	check(!npw_input_read(d.data(), d.size(), &in), "a byte too many is refused");
+	d.pop_back();
+	d[0] = 99;
+	check(!npw_input_read(d.data(), d.size(), &in), "another type is refused");
+}
+
 static int selftest() {
 	test_crypt();
 	test_chan();
+	test_wire();
 	say(failures ? "selftest: %d failed" : "selftest: all passed", failures);
 	return failures ? 1 : 0;
 }

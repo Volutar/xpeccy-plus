@@ -1,4 +1,5 @@
 #include "emulwin.h"
+#include "xcore/npsync.h"
 #include "xcore/vscalers.h"
 #include "xcore/pacing.h"
 
@@ -25,6 +26,8 @@ static unsigned rawAbs = 0;
 // Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's
 bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
+	// a netplay navigator's left button is its pen: a double click is two dots, not fullscreen
+	if (((act == XMG_LCLICK) || (act == XMG_DBLCLICK)) && netMayPoint()) return false;
 	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, grabMice ? Qt::NoModifier : mods));
 	if (id < 0) return false;
 	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;
@@ -68,7 +71,11 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
-				if (grabMice) x_mouse_press(comp, XM_LMB, 0);
+				if (grabMice) {
+					x_mouse_press(comp, XM_LMB, 0);
+				} else {
+					netPenPress(at);		// netplay: a stroke, if this side may draw
+				}
 				break;
 			case Qt::RightButton:
 				if (grabMice) {
@@ -98,6 +105,8 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 
 void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	dotHeld = false;
+	// netplay: a stroke ends; one drawn by a drag takes no mouse
+	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
 	if (clickResumed) {
 		clickResumed = false;
 		return;
@@ -111,7 +120,7 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 			case Qt::LeftButton:
 				if (grabMice) {
 					x_mouse_release(comp, XM_LMB);
-				} else if (!(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
+				} else if (!drew && !(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
 						&& (comp->mouse->used || (paceClockNs() - mouseReadAt < MOUSE_READ_NS))) {
 					mouseGrabOn();		// a click takes it only while a program reads it
 				}
@@ -191,7 +200,9 @@ bool MainWin::mouseHeld() {
 // A new grab starts the reading over. Not from a tool window: no focus out would end it
 void MainWin::mouseGrabOn() {
 	if (!isActiveWindow()) return;
+	if (!np_sync_mouse_mine()) return;		// another player's in a session: this side points
 	grabMice = 1;
+	netPtrMove(QPointF());		// netplay: the machine has the mouse, the pointer goes out
 	mbHintShow(false);
 	ptrIdle.stop();
 	ptrShow();		// the window's own pointer comes back with a release, so not a blank one
@@ -340,6 +351,7 @@ void MainWin::mouseClip(bool on) {
 }
 
 void MainWin::mouseMoveEvent(QMouseEvent *ev) {
+	netPtrMove(QPointF(ev->xEventX, ev->xEventY));		// netplay: this side's pointer for the others
 	if (!mouseHeld()) {
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {

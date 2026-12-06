@@ -296,6 +296,34 @@ code is in `%errorlevel%`.
 
 See [Capture menu](capture.md) for what each one does.
 
+## Netplay
+
+```{index} --host, --join, --session-name, --password, --player-name, --role, Netplay; command line
+```
+
+- `--host` - host a session as soon as Xpeccy+ starts, as the **Host** window last set
+  it (see [Netplay](netplay.md)).
+- `--join [NAME]` - join the session of that name, or with no name the first one listed.
+  It looks again every second until the session is there, for two minutes.
+- `--session-name NAME` - your session's name, kept as if typed on the
+  [Network page](options-network.md).
+- `--password PASS` - the session's password, for `--host` or `--join`.
+- `--player-name NAME` - your name in sessions, kept the same way.
+- `--role ROLE` - `player` (as with no `--role`), `navigator` (`nav`) or `observer` (`obs`):
+  for `--join`, and what the **Join** window starts with; with `--host`, the host's own role
+  from each session's start, for streaming a game others play, say.
+
+A pair of copies on one computer, each with its own settings folder (`--confdir`), can
+start a session from a batch file:
+
+```bat
+start xpeccy-plus.exe --confdir host --host --session-name test --password 1234 game.tap
+start xpeccy-plus.exe --confdir guest --join test --password 1234 --player-name Bob
+```
+
+With **Without asking** on the host's [Network page](options-network.md), the guest comes
+straight in.
+
 ## Logging
 
 ```{index} log, --log, --no-log, --log-dir, --log-level, --log-groups, --log-console, -c, --console

@@ -908,6 +908,13 @@ void xhost_session_end(void);
 void xhost_session_frame_end(Computer*);
 void xhost_session_replaced(void);
 void xhost_session_frame_start(Computer*);
+// the session as the next frame starts from it, for another process to go on with
+typedef struct {
+	long long secs, ns, done;
+	unsigned int seed, power;
+} xSessionClock;
+void xhost_session_get(Computer*, xSessionClock*);
+void xhost_session_set(Computer*, const xSessionClock*);
 void comp_board_storage(Computer*);	// disks, hard disks and a Z-Controller out while a divMMC is on
 void comp_power_on(Computer*);		// the power comes on: before the reset that follows
 int comp_get_frame_tick(Computer*);

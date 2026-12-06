@@ -368,9 +368,11 @@ int xm_turbo_index(Computer* comp) {
 
 // put the board on one of them; a reset brings hwMul back from turboStep
 void xm_turbo_step(Computer* comp, int idx) {
-	np_event(NPV_SPEED);
+	emu_lock();		// the change and its event with no frame end between
 	comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
 	compSetHwTurbo(comp, comp->turboStep);
+	np_event(NPV_SPEED);
+	emu_unlock();
 }
 
 // a board that takes it, picked or on the board
@@ -693,7 +695,16 @@ const QList<xMachine>& xm_list() {
 	return macList;
 }
 
+// netplay: the host's machine on a guest, out of the list and never written (xm_borrow)
+static xMachine macBorrowed;
+static bool macBorrow = false;
+
+bool xm_borrowed() {
+	return macBorrow;
+}
+
 const xMachine* xm_find(std::string id) {
+	if (macBorrow && (id == conf.macId)) return &macBorrowed;
 	for (int i = 0; i < macList.size(); i++) {
 		if (macList[i].id == id) return &macList[i];
 	}
@@ -1720,15 +1731,77 @@ bool xm_next_wants_card() {
 	return want;
 }
 
+static void mac_switch(const std::string& id, const xMachine* mac);
+
 bool xm_set(std::string id) {
 	// before anything: what the user has done to the machine that is running
 	// goes into its own file, so coming back finds it there
 	xm_save_over();
+	const bool was = macBorrow;
+	macBorrow = false;			// any switch ends a borrowed machine, to the same id too
 	const xMachine* mac = xm_find(id);
 	if (!mac) {
+		macBorrow = was;
 		xlog(XLG_CONF, XLL_ERROR, "no such machine: %s", id.c_str());
 		return false;
 	}
+	mac_switch(id, mac);
+	return true;
+}
+
+// a peer's ROM: a plain file name (a bank's past its numbers), no folder, no drive (C:x is
+// the current folder of drive C), nothing to step out with
+static bool rom_plain_name(const std::string& key, const std::string& val) {
+	std::vector<int> num;
+	const std::string name = ((key.compare(0, 3, "rom") == 0) && (key.size() > 3) && isdigit((unsigned char)key[3])) ? split_tail_nums(val, 2, num) : val;
+	if (name.empty()) return true;		// a bank emptied
+	if ((name == ".") || (name == "..")) return false;
+	for (char c : name)
+		if ((c == '/') || (c == '\\') || (c == ':') || ((unsigned char)c < 32)) return false;
+	// nor a Windows device (CON, NUL, COM1, CONIN$...), whatever follows its first dot
+	std::string stem = name.substr(0, name.find('.'));
+	while (!stem.empty() && (stem.back() == ' ')) stem.pop_back();
+	for (char& c : stem) c = (char)toupper((unsigned char)c);
+	static const char* const devices[] = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$", NULL};
+	for (int i = 0; devices[i]; i++)
+		if (stem == devices[i]) return false;
+	if ((stem.size() == 4) && ((stem.compare(0, 3, "COM") == 0) || (stem.compare(0, 3, "LPT") == 0)) && isdigit((unsigned char)stem[3])) return false;
+	return true;
+}
+
+// the host's machine for a netplay session: its shipped one with the signature's lines over
+// it, as a user file of them would make it
+bool xm_borrow(const std::string& sig) {
+	const size_t eol = sig.find('\n');
+	const std::string id = sig.substr(0, eol);
+	const xMachine* base = xm_ships(id) ? xm_stock(id) : NULL;
+	if (!base) return false;
+	QList<xMacLine> lines;
+	// split as bytes: a value is the host's file's, in whatever encoding it has
+	for (size_t at = eol; at != std::string::npos;) {
+		const size_t next = sig.find('\n', at + 1);
+		const std::string ln = sig.substr(at + 1, (next == std::string::npos) ? std::string::npos : next - at - 1);
+		at = next;
+		const size_t dot = ln.find('.');
+		const size_t eq = ln.find('=');
+		if ((dot == std::string::npos) || (dot < 1) || (eq == std::string::npos) || (eq < dot)) return false;
+		// a ROM by its name in this side's ROM folder only: a path is the host's to name, not
+		// a file here for it to have opened (its hash goes back in HELLO)
+		const std::string sect = ln.substr(0, dot), key = ln.substr(dot + 1, eq - dot - 1), val = ln.substr(eq + 1);
+		if ((sect == "rom") && (key != "banks") && !rom_plain_name(key, val)) return false;
+		lines << mac_line(sect.c_str(), key.c_str(), val);
+	}
+	xMachine mac = *base;
+	mac_apply(mac, lines);
+	xm_save_over();				// the machine left behind, as xm_set
+	macBorrowed = mac;
+	macBorrow = true;
+	mac_switch(id, &macBorrowed);
+	xlog(XLG_CONF, XLL_INFO, "machine: the host's %s for the session", id.c_str());
+	return true;
+}
+
+static void mac_switch(const std::string& id, const xMachine* mac) {
 	emu_lock();
 	pause_add(PR_EXTRA);
 	rzxr_stop(conf.zx);		// a recording is of one machine
@@ -1781,7 +1854,6 @@ bool xm_set(std::string id) {
 	emu_unlock();
 	macLive = true;
 	xlog(XLG_CONF, XLL_INFO, "machine: %s (%s)", conf.macId.c_str(), conf.zx->hw->name);
-	return true;
 }
 
 // A switch to a file's machine is for that file, so only a pick of the user's
@@ -2009,7 +2081,7 @@ static bool mac_write_or_remove(const std::string& id, const QList<xMacLine>& li
 }
 
 void xm_save_over() {
-	if (!macLive || !conf.zx) return;
+	if (!macLive || !conf.zx || macBorrow) return;		// the host's is not the user's to keep
 	const xMachine* mac = xm_find(conf.macId);
 	const xMachine* base = xm_stock(conf.macId);
 	if (!mac || !base) return;
@@ -2031,6 +2103,10 @@ void xm_save_over() {
 // to what it inherits.
 
 void xm_reset_over() {
+	if (macBorrow) {			// the host's settings go, the user's own stay
+		xm_set(conf.macId);
+		return;
+	}
 	const xMachine* mac = xm_find(conf.macId);
 	if (!mac) return;
 	std::string id = conf.macId;

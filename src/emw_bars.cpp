@@ -603,6 +603,9 @@ void MainWin::initBars() {
 	sbNetIcon = new QLabel;
 	sbNetBox = pair(sbNetIcon, sbNet);
 	sbNetBox->hide();
+	sbNetBox->setObjectName("sbNetBox");		// for the control port's tests
+	sbNetBox->setContextMenuPolicy(Qt::CustomContextMenu);	// the Netplay menu, Test Delay with it
+	connect(sbNetBox, &QWidget::customContextMenuRequested, this, [this](const QPoint& at) {netContextMenu(sbNetBox->mapToGlobal(at));});
 	// Crisp Text: its room kept while it is on, so the lights do not shift as Aa comes and goes
 	sbText = new QLabel;
 	sbText->ensurePolished();

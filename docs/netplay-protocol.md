@@ -20,11 +20,11 @@ that need a token send it as `Authorization: Bearer <token>`.
 | `GET /v1` | anyone | | `{server: "xpeccy-netplay", protocol: 1, poll, relay}` |
 | `GET /v1/sessions` | anyone | | `{sessions: [{id, name, host, machine, app, players, maxPlayers, password}]}` - open sessions only, newest first, at most 200 |
 | `POST /v1/sessions` | host | `{name, host, machine, app, players, maxPlayers, password, open}` | 201 `{id, token, ice, poll}` |
-| `PATCH /v1/sessions/<id>` | host | any of `{open, password, players, maxPlayers, name}` | `{}` |
+| `PATCH /v1/sessions/<id>` | host | any of `{open, password, players, maxPlayers, name, knock}` | `{}` |
 | `DELETE /v1/sessions/<id>` | host | | `{}` - the session ends, waiting guests are refused (`gone`) |
 | `GET /v1/sessions/<id>/wait?after=<seq>` | host | | `{events: [...]}` - long poll |
 | `POST /v1/sessions/<id>/answer` | host | `{join, accept: true, desc}` or `{join, accept: false, reason}` | `{}` |
-| `POST /v1/sessions/<id>/join` | guest | `{name, app}` | 201 `{join, token, ice, poll}` |
+| `POST /v1/sessions/<id>/join` | guest | `{name, app}` | 201 `{join, token, ice, poll, knock?}` |
 | `POST /v1/joins/<join>` | guest | `{desc}` | `{}` - once; only now does the host hear of the guest |
 | `GET /v1/joins/<join>` | guest | | `{state: "waiting"}`, `{state: "accepted", desc}` or `{state: "refused", reason}` - long poll |
 | `DELETE /v1/joins/<join>` | guest | | `{}` - the guest gives up |
@@ -51,8 +51,10 @@ that need a token send it as `Authorization: Bearer <token>`.
 - **`desc`** is opaque to the server, up to 8,192 characters: the ICE description the agent
   made (libjuice's SDP text) and what Xpeccy+ adds to it. The host's reaches the guest
   only after the host accepts it, so a guest learns the host's addresses only then.
+- **`knock`** is the host's half of the password check (see Security): 70 hex digits, kept
+  by the server as the host last set it and handed to every join after that.
 - **Refusal reasons:** the host's own word (up to 24 characters; Xpeccy+ sends `refused`,
-  `full`, `no relay`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
+  `full`, `no relay`, `password`), `timeout`, `late`, `busy`, `gone`, `cancelled`.
 - **Strings** lose control characters and are cut: `name` 40, `host` and guest `name` 24,
   `machine` 32, `app` 40.
 
@@ -81,7 +83,8 @@ waiting for that host), 503 `full` (the server holds as many sessions as it may)
 Counted per client address (the server's `IP_HEADER`, `CF-Connecting-IP` on Cloudflare):
 20 sessions an hour, 60 join requests an hour, 30 list reads a minute, 50 relay credentials a
 day; and in all: 500 sessions, 2,000 relay credentials a day. Each is a server variable of the
-same name (`tools/netplay-server/worker.js`, `DEFAULTS`).
+same name (`tools/netplay-server/worker.js`, `DEFAULTS`). A session's `players` and
+`maxPlayers` are 1 to 9: the host and the 8 links it holds.
 
 ## Security
 
@@ -101,3 +104,118 @@ hellos (`[1][version 2][role][32 bytes]`); the two keys, one per direction, are 
 ends up with another secret, so its packets never open; and as a hello fixes the one password
 it can be right for, neither the server nor a guest let in learns anything to test other
 passwords against offline - each guess takes a connection of its own.
+
+**The knock** checks the password before the host is asked, so a guest with a wrong one is
+turned away (`password`) without the question. It is the same CPace through the lobby, apart
+from the link's: once the server gives the host its session id (the password key's salt), the
+host makes a secret it keeps for that id and sets its hello, hex, as the session's `knock`. A
+guest makes its own hello for the hello it got with its join, and its description starts with
+the line `knock <its hello, hex> <packet, hex>\n`: a sealed packet (as on the link, counter 1)
+of `"xpn2-knock "` and the join id, under the key the guest's direction gets. The host takes the
+line off and opens the packet; one that does not open, or holds another join's id, is a wrong
+password. The server sees both hellos and the packet - nothing to test passwords against, as on
+the link - and each knock tries one password, at the join limit's rate. No `knock` with the
+join (a server older than it), or no line in the description: the host asks as before, and a
+wrong password shows on the link.
+
+## Sync
+
+Once linked, the sides run one machine together on channel 1 of the link
+(`src/xcore/npwire.h`, `src/xcore/npsync.cpp`). Every message starts with its type; numbers are
+little-endian, strings and byte strings are `[length varint][bytes]`.
+
+The host decides what the machine is; every side runs it. A session has up to 4 slots, the
+host's 0 and the guests' 1 to 3, and up to 9 sides: the host and 8 links. Each frame end, each
+side that plays latches what its player pressed as a record for its slot; the machine applies
+every slot's records at that frame end. A record not heard yet is guessed (nothing new
+pressed); when it comes in otherwise, the side goes back to that frame end and runs the frames
+again (at most 8 frames on a guess).
+
+Guests hear only the host: it passes each slot's records on to every other guest, empty ones
+too, so no guest makes up another's. A side with no slot (a navigator or an observer) runs only
+frame ends whose records are all in and never goes back; it sends acks and its checksum, and
+nobody waits for it. The host keeps slot 0 whatever its own role: navigating or observing, its
+records go on, empty but for what its autostart types. When a slot's player leaves or takes
+another role, the host makes the slot's next record let go of everything its records left held
+(keys, the Next's rows, pads, mouse buttons, NMI), so nothing stays down on any side.
+
+A side trusts no peer: a guest's record more than 32 frames past the host's frame end is
+dropped (it comes again when acknowledged), and a guest that keeps sending such, whose
+checksums stay apart three times running, is let go. A guest takes the host's records up to
+6000 frames ahead, a STATE no further back than the records it still holds (the frames it keeps,
+64, and its guesses: up to 72 frames run again as it comes in), a clock of 256 times the board's
+at most, and an opened STATE of 64 MB at most; it greets once, and a second HELLO from a guest
+let in is ignored.
+
+A frame on a guess writes no medium (a tape, a disk, a hard disk, an SD card, a folder): the
+write is marked, and the frame runs again, writing, once every record of it is in - nothing
+waits for them. A guest never makes up a record. The host makes up the records it has not heard,
+and so makes the writes it marked, before a STATE, as a hold begins (after up to a second for
+them to come), and before a change of its own from outside the records (a reset, a hard reset,
+a file, another machine, Options, a poke or a cheat, the tape's or the disk window's buttons,
+the clock); a side whose session ends makes them on what it knows. A guest makes the writes whose records are in before a STATE comes in and while it is
+held; the STATE drops the rest.
+
+A STATE carries no hard disk or SD card image, so a guest's can go apart from the host's for
+good where the two sides wrote differently: a write the STATE dropped; one the host made on
+records it made up, which a guest had made final on its own (a guest silent past the hold's
+second); or one in the frames past a hold's frame end that the host's records already reached
+(up to its delay, 8 frames at most), which guests run and the host never does. A change of the
+host's that does not settle first stands as it is, what is on a guess unwritten, and its log says
+so as an error (none is known to).
+
+- `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
+  to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
+  checksum of a final frame end, how far ahead of the peer it finds itself (1/16 frames, signed),
+  what it knows of each other slot, and its own records the peer has not acknowledged yet, oldest
+  first. A lost datagram costs nothing; the next has them too. Half of one side's lead less the
+  other's is how far apart they run, the time on the way cancelled out: the side ahead runs up
+  to 0.5 % slower, and 3 frames ahead waits a frame. Afford is how many frames the sender can
+  run again within 80 % of a frame's time; each side puts its own presses enough frames later
+  (its delay) that they reach each peer no later than the peer affords. A guest's checksum is of
+  its last final frame end of the 50th (0: none yet); the host compares it with its own of that
+  frame end, and another sends the machine to everyone again (a STATE).
+- `HELLO` (2), guest: `[build][machine id][machine settings][ROMs 8][flags]`; flags: 1 it
+  joins to observe, 2 to navigate (neither takes a slot), none to play.
+- `REFUSE` (3), host: `[why][words][the host's machine id][its settings]`; why is 1 another
+  build, 2 another machine or settings (a guest that has that machine switches to it and says
+  hello again; one that has not borrows the host's for the session), 3 other ROMs, 4 no slot
+  free, 5 a broken hello.
+- `STATE` (4), host: the machine at a frame end, before that frame end's records:
+  `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
+  a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
+  seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
+  set][overclock 8][turbo step 8][fast disk access][machine id][its settings][SZX]` (flash and edge as they
+  work: 0 with fast loading off) - the records of that frame
+  end beside it, and the SZX with its tape and disks in it. Every record before the frame is
+  known from it on: nothing earlier is run again. The host's own change to the machine (a
+  reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at a frame
+  end none of them can have made final yet: two past the last record of the host's they may
+  have. A guest on another machine switches to the host's if it has it alike. The host gives
+  a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
+  the old slot past that frame end are dropped. A guest borrowing the host's machine takes a
+  ROM by its name in its own ROM folder only, never a path.
+- `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
+  only) and its slot may play.
+- `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
+  before it are empty.
+- `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another, 4 Fast mode][frame 4]` - the
+  host's machine runs alone (a pause, autostart, fast loading, Fast mode, the Debugger,
+  Options) from that frame end; the guests wait, and the first STATE past that frame ends it.
+- `PAUSE` (8), guest: `[on]` - a player's or a navigator's Pause, as the host's Guests' Pause
+  says (the roster carries it: 0 the host's alone, 1 everyone's, 2 a request): the host pauses
+  or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the
+  pause may go on.
+- `ROSTER` (9), host: `[rows][this guest's row][Guests' Pause]{[id][slot, 255 none][role]
+  [colour][name]}` - who is in the session, the host's row first: id 0 the host, a guest's its
+  link id on the host; role 0 a player, 1 a navigator, 2 an observer; colour a pick of 8 for its
+  pointer and marks. Sent to every guest when anything in it changes.
+- `POINT` (10): `[owner][flags][count]{[x 2][y 2]}` - a navigator's pointer and pen, in quarter
+  dots of the whole frame (every side's border agrees), about 30 a second. Flags: 1 over the
+  picture, 2 the button down (the points are a stroke's), 4 a new stroke from the first point.
+  A guest sends owner 255 to the host, which puts the guest's id in and passes it on to every
+  other guest; anyone else's is dropped. A pointer with no flags is gone: its stroke in hand
+  ends.
+- `PAUSED` (11), host: `[answer][seconds]` - to a guest's `PAUSE`: 1 the request is shown, 2
+  asked again too soon (the seconds to wait), 3 turned down, 4 given (this guest may go on), 5
+  the pause is the host's.
