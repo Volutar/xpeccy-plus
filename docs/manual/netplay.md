@@ -97,7 +97,8 @@ uses their own keyboard and joysticks, and the machine gets both players' presse
 To join, you need the same version of Xpeccy+ as the host and the host's ROMs. Xpeccy+
 switches to the host's machine. If the host changed its settings, say added a Kempston
 mouse, your machine takes the host's settings for the session. They are never saved: your
-own settings of that machine stay as they were. While the session lasts, the host's
+own settings of that machine stay as they were. Neither is what the session leaves in its
+CMOS or clock memory: yours is read again at the next switch of machine. While the session lasts, the host's
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
 
