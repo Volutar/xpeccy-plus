@@ -113,8 +113,9 @@ centred. Its `type`:
   fitted into `x`, `y`, `w`, `h`: art of your own, a sticker.
 
 Any shape may have `repeat` - `[n, dx, dy]`: drawn n times, each (dx, dy) on from the one
-before; and `clip: true` - painted on the cabinet only, cut at its outline: light or shade
-laid over it. A rect, ellipse, poly, text or path may have:
+before; `clip: true` - painted on the cabinet only, cut at its outline: light or shade
+laid over it; and `"when": "recording"` - drawn only while a video records, as a tally
+lamp. A rect, ellipse, poly, text or path may have:
 
 - `relief` - raised that much, lit from the top left with a shadow to the bottom right;
   below 0 it is pressed in;
