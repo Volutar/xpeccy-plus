@@ -62,8 +62,8 @@ bool sfill_sharp();
 #define BEZEL_CORNER_DEF		12
 // what the cabinet in use takes beside the picture: left, right, top, bottom, in picture heights
 void vid_set_bezel_margins(double left, double right, double top, double bottom);
-// ...and the narrowest its glass is, width by height (0: the picture's, whatever it is): a
-// narrower picture stands in its middle, the side fill round it as with Fill inside
+// ...and its glass's shape, width by height (0: the picture's, whatever it is): a narrower
+// picture fills its width, its top and bottom border under the frame (never the screen)
 void vid_set_bezel_glass(double aspect);
 // a cabinet is in use: it has been given room (none for one that is named and not drawn)
 bool vid_bezel_room();

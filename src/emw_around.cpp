@@ -416,12 +416,12 @@ bool MainWin::bezelSync() {
 
 // The cabinet's glass, device pixels from the bottom left: the picture's place, or what the
 // cabinet's margins leave of the window when the side fill goes inside it
-// (conf.vid.bezelInside) - wider than the picture, or a part of a dot short of it - or a glass
-// wider than a narrow picture (a skin's glassAspect)
+// (conf.vid.bezelInside) - wider than the picture, or a part of a dot short of it - or the
+// glass of a skin's shape, a picture's top and bottom past it (a skin's glassAspect)
 QRect MainWin::glassRect(const QRect& pic) {
 	if (!bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
-	if (!conf.vid.bezelInside && (drawGW <= drawPW)) return pic;
 	const QRect g(drawGX, drawGY, drawGW, drawGH);
+	if (!conf.vid.bezelInside) return ((drawGH < drawPH) && pic.contains(g)) ? g : pic;
 	// (the picture is over the glass by a dot and a logical pixel at the most: else it is not its glass)
 	const int over = int(std::ceil(pic.height() / double(std::max(conf.zx->vid->vsze.y, 1)) + drawDpr)) + 1;
 	return g.adjusted(-over, -over, over, over).contains(pic) ? g : pic;
@@ -562,8 +562,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
 	glUniform1i(aroundDraw.loc("u_backTex"), 4);
-	// (past a cabinet that does not fill the window; a glass wider than the picture keeps its fill)
-	glUniform1i(aroundDraw.loc("u_back"), (backTex && !conf.vid.bezelInside) ? 1 : 0);
+	glUniform1i(aroundDraw.loc("u_back"), (backTex && !inside) ? 1 : 0);
 	glUniform4f(aroundDraw.loc("u_backAt"), GLfloat(backAt.x()), GLfloat(backAt.y()), GLfloat(backAt.width()), GLfloat(backAt.height()));
 	glUniform1f(aroundDraw.loc("u_backLit"), GLfloat(lit));
 	glUniform1f(aroundDraw.loc("u_backSheen"), backSheen ? 1.0f : 0.0f);
