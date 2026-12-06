@@ -10,3 +10,8 @@ std::string xb_version_words(const std::string& version, const std::string& comm
 std::string xb_own_words();		// this build's
 std::string xb_commit();		// 40 hex digits, empty without git
 std::string xb_core();			// the core's hash netplay compares (genversion.cmake)
+
+// netplay's tag of a build, "n<NP_PROTO>.<core>": 6 of the core's digits in a lobby, else 12
+std::string xb_tag(int proto, const std::string& core);
+std::string xb_own_tag(size_t coreChars);
+bool xb_tag_read(const std::string& tag, int* proto, std::string* core);	// false: not a tag

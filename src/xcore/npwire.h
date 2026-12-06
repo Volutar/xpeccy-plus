@@ -15,30 +15,26 @@
 #define NPW_SLOTS	4		// = NP_SLOTS (npinput.h)
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
-// The messages' format: raised by hand with any change to them, STATE's or INPUT's. Two
-// builds of one NP_PROTO talk; whether they run the machine the same is the core's hash
+// the messages' format, raised by hand with any change to them (the machine is the core's hash)
 #define NP_PROTO	1
-#define NPW_COMPAT	"xpnp/"		// HELLO's first string: "xpnp/<NP_PROTO>/<XCORE>"; a build
-					// before NP_PROTO sent its commit there
 
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known to 4]}
 			// [runs n]{[slot][first 4][count]{[len varint][record]}}
-	NPW_HELLO,	// guest: [compat][version][commit][machine id][machine][NPHF_*], strings as
-			// [len varint][bytes]
-	NPW_REFUSE,	// host: [why: NPR_*][words][the host's machine id][machine][its ROMs' names]
+	NPW_HELLO,	// guest: [tag][version][commit][machine][NPHF_*], strings as [len varint][bytes];
+			// the tag "n<NP_PROTO>.<core>" (buildinfo.h)
+	NPW_REFUSE,	// host: [why: NPR_*][words], NPR_MACHINE's [the host's machine][its ROMs' names]
 	NPW_STATE,	// host: the machine at a frame end, before its records (npsync.cpp)
 	NPW_PLAY,	// guest: caught up, its slot may play
 	NPW_PLAYING,	// host: [frame 4] the guest's slot plays from it
 	NPW_HOLD,	// host: [why: NPH_*][frame 4] the session holds; a STATE past that frame ends it
 	NPW_PAUSE,	// guest: [on] the host is asked to pause or go on, as ROSTER's NPGP_* lets it
 	NPW_ROSTER,	// host: [n][this guest's row][guests' Pause: NPGP_*]{[id][slot, 255 none][role: NPRO_*]
-			// [colour][name][version][commit][core]}, the host's first (id 0, a guest's its link id)
+			// [colour][name][tag][version][commit]}, the host's first (id 0, a guest's its link id)
 	NPW_POINT,	// a pointer and its pen: [owner id, 255 the sender][flags: NPP_*][n]{[x 2][y 2]}
 			// in quarter dots of the whole frame; a guest's go to the host, which puts its
 			// id in and passes them on to everyone else
 	NPW_PAUSED,	// host: [NPPA_*][seconds] its answer to a guest's PAUSE
-	NPW_BUILD,	// host: [compat][version][commit] to a guest let in, before its STATE
 };
 
 enum {NPRO_PLAY = 0, NPRO_NAV, NPRO_OBSERVE};	// a slot; none, its pointer shown (navigator); none
@@ -63,8 +59,7 @@ enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST};
 #define NPT_REWIND	2		// rewind at end
 #define NPT_NEXT	4		// ...or the next tape of a set
 
-// NPR_BUILD: a build before NP_PROTO (it compared commits); NPR_ROMS: no longer sent (the
-// ROMs are in the machine's signature); NPR_PROTO: another NP_PROTO
+// NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO
 enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO};
 
 // little-endian bytes in and out

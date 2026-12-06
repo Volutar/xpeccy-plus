@@ -75,9 +75,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "-g -DISDEBUG ${CMAKE_CXX_FLAGS_DEBUG}")
 include(CheckSymbolExists)
 check_symbol_exists(__aarch64__ "" XAARCH64)
 
-# 32-bit x86: floating point on SSE2, not the x87's 80 bits, so it rounds as x64 does and
-# a netplay session of a 32-bit and a 64-bit build stays one machine (a value cut to an
-# integer just below a whole one comes out 1 less on the x87). Needs a Pentium 4 or later
+# 32-bit x86: SSE2 rounds as x64 does, the x87 not (netplay: one machine); a Pentium 4 or later
 check_symbol_exists(__i386__ "" XI386)
 if(XI386)
 	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse2 -mfpmath=sse")

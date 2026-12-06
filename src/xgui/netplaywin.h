@@ -23,14 +23,14 @@ void net_host_dialog(QWidget* parent);
 void net_join_window(QWidget* parent);
 // the session's status changed: the Join window, if open, follows it
 void net_join_update(const npStatus& st);
-// who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
-// one in the session, as the Players window lists it
 // a participant's Xpeccy+: XVERSION, its commit and core hash (buildinfo.h); empty: not known
 struct netBuild {
 	std::string version, commit, core;
 	bool operator==(const netBuild& o) const {return (version == o.version) && (commit == o.commit) && (core == o.core);}
 };
 
+// who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
+// one in the session, as the Players window lists it
 struct netPlayer {
 	int peer = -1;		// the host's link to it; -1 the host itself, or not known (a guest's list)
 	int id = -1;		// its marks' owner: the host 0, a guest its link id on the host; -1 not known
@@ -63,14 +63,12 @@ QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
-// this program, as a lobby lists it: the version and what netplay compares
+// this program, as a lobby lists it: the tag netplay compares, then the version
 std::string net_app();
-// the program the session joined last runs, as its lobby listed it ("Xpeccy+ 2026.12..."),
-// empty if not known: a host too old to say its version in its refusal
-extern std::string net_join_app;
-// a lobby's program text and this build: the session can be joined, and if not, why;
-// other: a build of another core (it plays, with a warning)
-bool net_app_compatible(const std::string& app, QString* why, bool* other);
+// a lobby's program text against this build: it plays here, of another core it plays with a
+// warning, or not at all; words: its version, or why
+enum {NET_APP_NO = 0, NET_APP_OTHER, NET_APP_SAME};
+int net_app_compatible(const std::string& app, QString* words);
 // --role's, for the host too: its own role from each session's start (NPRO_*), -1 a player
 extern int net_host_role;
 // with no window: host a session as the Host window last set it (--host, Host at start);

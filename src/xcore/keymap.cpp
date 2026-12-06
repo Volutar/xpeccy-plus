@@ -273,7 +273,8 @@ QString keymap_for_machine(const std::string& id) {
 	const xMachine* mac = xm_find(id);
 	for (int depth = 0; mac && (depth < 16); depth++) {		// a loop in the files ends too
 		QString nam = QString::fromLocal8Bit(mac->name.c_str()) + ".map";	// as xm_list_name() reads it
-		if (QFile::exists(xres_path("keymaps", nam)))
+		// a netplay host's name is no path here
+		if (xm_plain_name(mac->name) && QFile::exists(xres_path("keymaps", nam)))
 			return kmap_old_128k(nam) ? QString() : nam;
 		mac = mac->parent.empty() ? NULL : xm_find(mac->parent);
 	}

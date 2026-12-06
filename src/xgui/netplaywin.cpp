@@ -61,11 +61,9 @@ QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app
 	fnt.setPointSizeF(fnt.pointSizeF() * 1.4);
 	head->setFont(fnt);
 	// the guest's version in words, or why its build plays otherwise
-	QString why;
-	bool other;
-	if (net_app_compatible(app.toStdString(), &why, &other) && why.isEmpty())
-		why = XPRODUCT " " + QString::fromStdString(xb_version_words(app.section(' ', 1, 1).toStdString()));
-	QLabel* prog = new QLabel(why);
+	QString said;
+	net_app_compatible(app.toStdString(), &said);
+	QLabel* prog = new QLabel(said);
 	prog->setTextFormat(Qt::PlainText);		// one line, however long
 	QVBoxLayout* words = new QVBoxLayout;
 	words->setSpacing(side / 4);
@@ -153,40 +151,37 @@ static std::string net_name() {
 	return n.isEmpty() ? std::string("Player") : n.toStdString();
 }
 
-// The program, as a lobby lists it and a host is asked: the version, then "n<NP_PROTO>.<six
-// of the core's hash>" for the other side to tell before Join whether it plays (the
-// lobby keeps 40 characters of it)
-#define NET_CORE_CHARS	6
-
+// The program, as a lobby lists it and a host is asked: the tag first (the lobby keeps 40
+// characters), for the other side to tell before Join whether it plays, then the version
 std::string net_app() {
-	return std::string(XPRODUCT " " XVERSION " n") + std::to_string(NP_PROTO) + "." + xb_core().substr(0, NET_CORE_CHARS);
+	return xb_own_tag(6) + " " XPRODUCT " " XVERSION;
 }
 
-std::string net_join_app;
-
-bool net_app_compatible(const std::string& app, QString* why, bool* other) {
-	*other = false;
+int net_app_compatible(const std::string& app, QString* words) {
 	const QStringList w = QString::fromStdString(app).split(' ', X_SkipEmptyParts);
-	if ((w.size() < 2) || (w[0] != XPRODUCT)) {
-		*why = "Another program: " + QString::fromStdString(app);
-		return false;
+	int proto = 0;
+	std::string core;
+	const bool tagged = !w.isEmpty() && xb_tag_read(w[0].toStdString(), &proto, &core);
+	const int at = tagged ? 1 : 0;		// "Xpeccy+ <version>" from here
+	if ((w.size() < at + 2) || (w[at] != XPRODUCT)) {
+		*words = "Another program: " + QString::fromStdString(app);
+		return NET_APP_NO;
 	}
-	const QString ver = QString::fromStdString(xb_version_words(w[1].toStdString()));
-	const QString tag = (w.size() > 2) ? w.last() : QString();
-	const int dot = tag.indexOf('.');
-	if (!tag.startsWith('n') || (dot < 2)) {
-		*why = QString("Xpeccy+ %0 plays only with its own build").arg(ver);
-		return false;
+	const QString ver = QString::fromStdString(xb_version_words(w[at + 1].toStdString()));
+	if (!tagged) {		// a build before the tag: it plays only with its own commit
+		*words = QString("Xpeccy+ %0 plays only with its own build").arg(ver);
+		return NET_APP_NO;
 	}
-	if (tag.mid(1, dot - 1).toInt() != NP_PROTO) {
-		*why = QString("Xpeccy+ %0 talks another netplay; take the same build").arg(ver);
-		return false;
+	if (proto != NP_PROTO) {
+		*words = QString("Xpeccy+ %0 talks another netplay; take the same build").arg(ver);
+		return NET_APP_NO;
 	}
-	if (tag.mid(dot + 1) != QString::fromStdString(xb_core().substr(0, NET_CORE_CHARS))) {
-		*why = QString("Xpeccy+ %0, another build: it plays, may jump back").arg(ver);
-		*other = true;
+	if (core != xb_core().substr(0, core.size())) {
+		*words = QString("Xpeccy+ %0, another build: it plays, may jump back").arg(ver);
+		return NET_APP_OTHER;
 	}
-	return true;
+	*words = XPRODUCT " " + ver;
+	return NET_APP_SAME;
 }
 
 static QString net_machine() {
@@ -379,8 +374,7 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 				for (const npSessionInfo& s : ok ? sessions : std::vector<npSessionInfo>()) {
 					if (!h->session.isEmpty() && QString::fromStdString(s.name).compare(h->session, Qt::CaseInsensitive)) continue;
 					QString why;
-					bool other;
-					if (!net_app_compatible(s.app, &why, &other)) {
+					if (net_app_compatible(s.app, &why) == NET_APP_NO) {
 						if (h->cannot.isEmpty()) h->cannot = why;
 						continue;
 					}
@@ -391,7 +385,6 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 					c.session = s.id;
 					c.name = net_name();
 					c.app = net_app();
-					net_join_app = s.app;
 					c.password = h->password.toStdString();
 					np_join(c);
 					return;
@@ -575,14 +568,12 @@ void xNetJoinWin::got(unsigned refresh, const QString& from, bool ok, const std:
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
 		// a build that cannot play here is grey and says why; one of another core plays
-		QString why;
-		bool other = false;
-		const bool can = net_app_compatible(s.app, &why, &other);
-		it->setData(COL_PLAYERS, Qt::UserRole, can);
-		it->setData(COL_MACHINE, Qt::UserRole, QString::fromStdString(s.app));
-		it->setData(COL_NAME, Qt::UserRole + 1, why);
-		if (!can) for (int c = COL_NAME; c <= COL_PASS; c++) it->setForeground(c, list->palette().color(QPalette::Disabled, QPalette::Text));
-		it->setToolTip(COL_NAME, net_tip({why.isEmpty() ? QString::fromStdString(s.app) : why, QUrl(on).host()}));
+		QString words;
+		const int fit = net_app_compatible(s.app, &words);
+		it->setData(COL_PLAYERS, Qt::UserRole, fit != NET_APP_NO);
+		it->setData(COL_NAME, Qt::UserRole + 1, (fit == NET_APP_SAME) ? QString() : words);	// said in state
+		if (fit == NET_APP_NO) for (int c = COL_NAME; c <= COL_PASS; c++) it->setForeground(c, list->palette().color(QPalette::Disabled, QPalette::Text));
+		it->setToolTip(COL_NAME, net_tip({words, QUrl(on).host()}));
 		it->setToolTip(COL_HOST, net_tip({it->text(COL_HOST)}));		// cut short in a narrow column
 		it->setToolTip(COL_MACHINE, net_tip({it->text(COL_MACHINE)}));
 	}
@@ -624,7 +615,6 @@ void xNetJoinWin::join() {
 	c.app = net_app();
 	c.password = pass->isEnabled() ? pass->text().toStdString() : std::string();
 	net_join_role = role->currentData().toInt();
-	net_join_app = it->data(COL_MACHINE, Qt::UserRole).toString().toStdString();
 	net_keep_server(url);
 	saveConfig();
 	asking = true;
@@ -724,8 +714,7 @@ static QToolButton* net_color_button(int color, bool host, std::function<void(in
 	return btn;
 }
 
-// a participant's Xpeccy+: the version in words; the commit and the core in the tooltip,
-// and one of another core than this side's in italics, as it may jump back
+// a participant's Xpeccy+ in words, its commit and core in the tooltip, another core in italics
 static QLabel* net_build_label(const netBuild& b) {
 	QLabel* l = new QLabel;
 	l->setTextFormat(Qt::PlainText);

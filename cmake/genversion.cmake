@@ -37,18 +37,15 @@ if (GIT_FOUND)
 	endif()
 endif()
 
-# the core: a hash of the sources that decide what the machine does in a netplay session,
-# so two builds of other commits that run it the same play together. Line ends left out:
-# a CRLF and an LF checkout of one commit are one core
+# the core: the sources that run the machine in a netplay session, untracked too (docs/netplay-protocol.md)
 file(GLOB_RECURSE core_files RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/libxpeccy/*.c ${SRC_DIR}/src/libxpeccy/*.h
 	${SRC_DIR}/src/libxpeccy/*.cpp ${SRC_DIR}/src/libxpeccy/*.hpp ${SRC_DIR}/src/libxpeccy/*.ipp
 	${SRC_DIR}/src/xcore/npsync.cpp ${SRC_DIR}/src/xcore/npsync.h
-	${SRC_DIR}/src/xcore/machines.cpp)
-# what xcore does to the machine in a session: tape traps, fast loading, the Next's card, the ESP
+	${SRC_DIR}/src/xcore/machines.cpp ${SRC_DIR}/src/ethread.cpp)
 file(GLOB core_more RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/xcore/tapetrap.* ${SRC_DIR}/src/xcore/fastload.*
-	${SRC_DIR}/src/xcore/sysnext*.* ${SRC_DIR}/src/xcore/esp*.*)
+	${SRC_DIR}/src/xcore/sysnext*.* ${SRC_DIR}/src/xcore/esp*.* ${SRC_DIR}/src/xcore/serial.*)
 list(APPEND core_files ${core_more})
 list(SORT core_files)
 set(core_sums "")

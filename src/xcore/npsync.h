@@ -152,7 +152,7 @@ struct npSyncState {
 	int flash = 0, edge = 0, tape = 0;	// the tape's settings (NPT_*)
 	double frqMul = 0, turboStep = 0;
 	int fdcFast = 0;
-	std::string id, sig, hints;	// the machine: its id, xm_signature(), xm_rom_hints()
+	std::string sig, hints;		// the machine: xm_signature() (its id first), xm_rom_hints()
 	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
 	size_t szxLen = 0;
 	size_t size = 0;		// the message's bytes
