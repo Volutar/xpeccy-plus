@@ -33,11 +33,7 @@ static std::atomic<int> ch_serial(0);
 
 class chLock {
 	public:
-		// user: a change of the user's, which a netplay host settles its frames for first
-		chLock(bool user = false) {
-			emu_lock();
-			if (user) np_settle_host();
-		}
+		chLock() {emu_lock();}
 		~chLock() {emu_unlock();}
 };
 
@@ -117,6 +113,7 @@ static void ch_touched() {
 // a trainer's bytes back; none while an RZX plays, whose frames own the memory
 static bool ch_undo(Computer* comp, xTrainer* tr, int val) {
 	if (!comp || comp->rzx.play || np_sync_guest()) return false;
+	np_settle_host();		// a netplay host's memory changes now
 	pok_undo(comp, tr, val);
 	return true;
 }
@@ -164,7 +161,7 @@ int cheats_open(const QString& path, bool picked) {
 	xPokFile pf;
 	int err = pok_parse(buf.constData(), buf.size(), &pf);
 	if (err != POK_OK) return err;
-	chLock lock(true);
+	chLock lock;
 	ch_drop_file(ch_comp);
 	ch_file = pf;
 	ch_state.assign(pf.cnt, chState{0, -1, 0});
@@ -301,7 +298,7 @@ bool cheats_cli() {
 }
 
 void cheats_clear() {
-	chLock lock(true);
+	chLock lock;
 	ch_drop_file(ch_comp);
 	if (ch_hand_st.on && ch_undo(ch_comp, &ch_hand, 0))
 		ch_touched();
@@ -311,7 +308,7 @@ void cheats_clear() {
 }
 
 int cheats_set(Computer* comp, int idx, bool on, bool force, QString* miss) {
-	chLock lock(true);
+	chLock lock;
 	chState* st;
 	xTrainer* tr = ch_trainer(idx, &st);
 	if (!tr || (tr->why && on) || (st->on == on)) return POK_FITS;
@@ -329,10 +326,12 @@ int cheats_set(Computer* comp, int idx, bool on, bool force, QString* miss) {
 		} else if (res != POK_FITS && res != POK_UNCHECKED) {
 			return res;
 		}
+		np_settle_host();		// a netplay host's memory changes now
 		res = pok_apply(comp, tr, st->val);
 		if (res != POK_FITS) return res;
 		ch_comp = comp;
 	} else {
+		np_settle_host();
 		pok_undo(comp, tr, st->val);
 	}
 	st->on = on;
@@ -351,9 +350,10 @@ void cheats_set_value(int idx, int val) {
 }
 
 int cheats_hand_poke(Computer* comp, int adr, int val) {
-	chLock lock(true);
+	chLock lock;
 	if (comp->rzx.play) return CHT_RZX;
 	if (np_sync_guest()) return CHT_GUEST;
+	np_settle_host();		// a netplay host's memory changes now
 	if (!ch_hand_st.on && ch_hand.cnt) {
 		if (pok_apply(comp, &ch_hand, 0) != POK_FITS)
 			pok_trainer_free(&ch_hand);	// no place for them now: start over
@@ -369,7 +369,7 @@ int cheats_hand_poke(Computer* comp, int adr, int val) {
 }
 
 void cheats_hand_clear(Computer* comp) {
-	chLock lock(true);
+	chLock lock;
 	if (ch_hand_st.on && ch_undo(comp, &ch_hand, 0))
 		ch_touched();
 	pok_trainer_free(&ch_hand);
@@ -446,6 +446,7 @@ static void ch_back(Computer* comp, xTrainer* tr, chState* st, const char* name)
 	switch (pok_where(comp, tr, st->val)) {
 		case POK_AT_ON: break;
 		case POK_AT_OFF:
+			np_settle_host();
 			pok_apply(comp, tr, st->val);
 			ch_touched();
 			xlog(XLG_CORE, XLL_INFO, "cheats: '%s' poked again after going back", name);

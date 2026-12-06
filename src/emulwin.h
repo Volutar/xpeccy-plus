@@ -718,7 +718,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString netTestServer;
 	public:
 		void netTestStart(int role, const QString& server);
-		void netTestEvents(int ms, unsigned seed);
+		void netTestEvents(int ms, unsigned seed, const QString& open);
 		void netTestRoles(int ms, unsigned seed);
 		void netTestHostile(int frame);
 		void netTestOpen(int frame, const QString& path);

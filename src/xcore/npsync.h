@@ -66,7 +66,7 @@ void np_settle_host();
 void np_change(int kind, const std::function<void()>& fn);
 // A guest, a STATE in hand, before the host's machine comes in: the frames on a guess run again
 // on the records known, the writes they wanted made; the rest the STATE replaces
-void np_sync_state_settle(Computer* comp);
+void np_sync_state_settle(Computer* comp, int you);
 
 // What a session turns off or keeps to itself (the guards), and where:
 // - slow motion and fast forward: refused (xspeed_toggle), every side runs at one pace;

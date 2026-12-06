@@ -2086,6 +2086,7 @@ void SetupWin::fitWidths() {
 
 void SetupWin::apply() {
 	ui.tvHotkeys->commit();
+	np_settle_host();		// a netplay host's machine changes below
 	x_input_bump();			// the machine changed from outside: frames run ahead go
 	// the rewind history holds the machine as it was: it goes only if the
 	// machine or the history's own settings change

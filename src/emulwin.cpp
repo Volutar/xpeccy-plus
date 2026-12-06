@@ -4850,6 +4850,7 @@ void MainWin::doDebug() {
 	conf.emu.fast = 0;
 	pause(true, PR_DEBUG);
 	emu_lock();		// between two cycles: never in a frame a netplay session still runs
+	np_settle_host();
 	conf.zx->flgDBG = 1;
 	emu_unlock();
 	emit s_debug();
@@ -5479,6 +5480,7 @@ void MainWin::tapeNext() {
 
 void MainWin::setMachine(const std::string& id) {
 	emu_lock();		// onPrfChange resets the machine, keep it out of the emulation too
+	np_settle_host();
 	xm_set(id);
 	onPrfChange();
 	emu_unlock();
@@ -5574,6 +5576,7 @@ void MainWin::reset(QAction* act) {
 void MainWin::hardReset() {
 	if (np_sync_refuse()) return;
 	emu_lock();
+	np_settle_host();
 	xm_power_cycle();
 	emu_unlock();
 }

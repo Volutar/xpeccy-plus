@@ -222,13 +222,16 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		std::vector<uint8_t> state;		// the message opened
 		npSyncState st;
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
-		if (ok) {		// on the machine its frames ran on, before it may be switched
+		// the frames on a guess put right on the machine they ran on, and no frame more before
+		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go)
+		const bool other = ok && ((st.id != conf.macId) || (st.sig != xm_signature()));
+		if (ok) {
 			emu_lock();
-			np_sync_state_settle(conf.zx);
-			emu_unlock();
+			np_sync_state_settle(conf.zx, st.you);
+			if (other) emu_unlock();
 		}
 		// the host switched machines: so does this side, if it has that one alike
-		if (ok && ((st.id != conf.macId) || (st.sig != xm_signature())) && !netTakeMachine(st.id, st.sig)) {
+		if (other && !netTakeMachine(st.id, st.sig)) {
 			np_sync_end(conf.zx);
 			np_leave();
 			QMessageBox box(QMessageBox::Warning, "Netplay", QString("The host switched to %0, not here with its settings").arg(QString::fromStdString(st.id)), QMessageBox::Ok, this);
@@ -238,7 +241,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		if (ok) {
 			np_guards_on();
-			emu_lock();
+			if (other) emu_lock();
 			ok = np_sync_state_pre(conf.zx, st) && np_szx_put(conf.zx, st.szx, st.szxLen);
 			if (ok) {
 				x_state_replaced();		// a guest's own: np_event leaves it
@@ -648,8 +651,12 @@ void MainWin::netTestStart(int role, const QString& server) {
 
 // Tests (--np-events): the host does what a person at it would, at random, every ms ms
 // or so while a guest plays - a reset, a poke, the CPU's clock, a pause, the Debugger in
-// and out, the tape's Play or Stop. Each is a STATE to everyone, or a hold and then one
-void MainWin::netTestEvents(int ms, unsigned seed) {
+// and out, the tape's Play or Stop, a hard reset, the cheats picked for the tape, a file of
+// open (started: its machine, autostart). Each is a STATE to everyone, or a hold and then one
+void MainWin::netTestEvents(int ms, unsigned seed, const QString& open) {
+	static QStringList files;
+	files = open.split(';', Qt::SkipEmptyParts);
+	if (!files.isEmpty()) media_autorun_headless(1);	// nothing asked: a machine the file names is taken
 	static unsigned r = 1;
 	r = seed ? seed : 1;
 	static int every = 1000;
@@ -664,7 +671,7 @@ void MainWin::netTestEvents(int ms, unsigned seed) {
 				return;
 			}
 			r = r * 1103515245u + 12345u;
-			int kind = (r >> 16) % 12;
+			int kind = (r >> 16) % 16;
 			const char* what = "";
 			if (kind == 0) {
 				what = "reset";
@@ -688,6 +695,17 @@ void MainWin::netTestEvents(int ms, unsigned seed) {
 				conf.zx->flgDBG = 1;
 				emu_unlock();
 				QTimer::singleShot(150 + (int)((r >> 3) % 400), this, [this]() {dbgReturn();});
+			} else if (kind == 12) {
+				what = "hard reset";
+				hardReset();
+			} else if (kind == 13) {
+				what = "cheats pick";
+				cheats_pick(QString::fromLocal8Bit(conf.zx->tape->path ? conf.zx->tape->path : ""));
+			} else if ((kind >= 14) && !files.isEmpty()) {
+				const QString f = files[(r >> 4) % files.size()];
+				what = "file";
+				xlog(XLG_INPUT, XLL_INFO, "netplay test: the host opens %s", f.toLocal8Bit().constData());
+				openMedia(f, FG_ALL, 0, AR_RUN, false, false, QString());
 			} else {
 				what = "tape";
 				tapStateChanged(TW_STATE, conf.zx->tape->on ? TWS_STOP : TWS_PLAY);

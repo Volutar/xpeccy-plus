@@ -632,6 +632,7 @@ void MainWin::driveOp(std::function<void()> fn) {
 	if (np_sync_refuse()) return;
 	pause(true, PR_FILE);
 	emu_lock();
+	np_settle_host();
 	fn();
 	emu_unlock();
 	pause(false, PR_FILE);

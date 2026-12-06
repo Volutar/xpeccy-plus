@@ -349,6 +349,7 @@ int autostart_arm(Computer* comp, int kind) {
 	// With the board on, the firmware is started from a power cycle: what it
 	// kept across a reset - esxDOS holds on to a tape attached in its browser,
 	// and LOAD "" would take that one - goes, and it boots as on a cold start.
+	np_settle_host();
 	if (as_board)
 		xm_power_cycle();
 	else
@@ -412,7 +413,10 @@ int autostart_arm_nex(Computer* comp, const char* dir, const char* name, int wel
 	int n = as_nex_build(dir, name, welcome, snx, 0);
 	if (n < 0) return 0;
 	as_nex[n] = {NULL, 0};
-	if (!powered) x_user_reset(comp, RES_DEFAULT);	// else the caller has just power-cycled it
+	if (!powered) {		// else the caller has just power-cycled it
+		np_settle_host();
+		x_user_reset(comp, RES_DEFAULT);
+	}
 	comp->keyb->scanmask = 0;
 	as_comp = comp;
 	as_kind = AS_NONE;

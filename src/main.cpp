@@ -173,6 +173,7 @@ void help() {
 	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
+	printf("--np-files F1;F2\ttests: ...and opens these files, started (another machine, autostart)\n");
 	printf("--np-spoil F\t\ttests: a guest changes a byte of its memory at frame F\n");
 	printf("--np-writes F\t\ttests: every frame from F wants a medium write\n");
 	printf("--np-hostile F\t\ttests: a guest greets again, points off the frame, sends records far ahead at F\n");
@@ -1047,6 +1048,7 @@ int main(int ac,char** av) {
 	QString netCliJoin, netCliPass;	// --join's NAME; --password
 	const char* npTestServer = NULL;
 	int npTestEvents = 0;		// --np-events: ms between the host's events, about
+	QString npTestFiles;		// --np-files: files its events open, ';' between
 	int npTestRoles = 0;		// --np-roles: ms between the host's role changes, about
 	int npTestHostile = 0;		// --np-hostile: the frame end a guest turns hostile at
 	const char* npTestKeys = NULL;	// --np-keys: the bench's key script at the session's frames
@@ -1254,6 +1256,8 @@ int main(int ac,char** av) {
 				npTestHostile = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-events")) {
 				npTestEvents = atoi(av[i++]);
+			} else if (!strcmp(parg,"--np-files")) {
+				npTestFiles = QString::fromLocal8Bit(av[i++]);
 			} else if (!strcmp(parg,"--np-roles")) {
 				npTestRoles = atoi(av[i++]);
 			} else if (!strcmp(parg,"--np-noise")) {
@@ -1458,7 +1462,7 @@ int main(int ac,char** av) {
 		net_host_now(netCliPass);
 	else if (!hlp && (netCli == NP_ROLE_GUEST))
 		net_join_now(netCliJoin, netCliPass, [&mwin](const QString& s) {mwin.setMessage(s, 4.0);});
-	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed);
+	if ((npTestRole == NP_ROLE_HOST) && npTestEvents) mwin.netTestEvents(npTestEvents, npTestSeed, npTestFiles);
 	if ((npTestRole == NP_ROLE_HOST) && npTestRoles) mwin.netTestRoles(npTestRoles, npTestSeed);
 	if ((npTestRole == NP_ROLE_GUEST) && npTestHostile) mwin.netTestHostile(npTestHostile);
 	if ((npTestRole == NP_ROLE_HOST) && npTestOpen) {

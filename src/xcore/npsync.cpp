@@ -731,6 +731,7 @@ static void npe_end() {
 
 static int npl_hosting();
 static void npl_changed();
+static void npl_check_settled(const char* what);
 
 static void npl_settle_host(Computer* comp);
 
@@ -755,6 +756,7 @@ void np_event(int kind) {
 	if (npl_active() && !npl_hosting()) return;	// a guest's machine changes by the host's STATE only
 	if (kind == NPV_STATE) xhost_session_replaced();
 	if (npl_hosting()) {
+		npl_check_settled(name[(kind >= 0) && (kind <= NPV_POKE) ? kind : 0]);
 		npl_changed();
 		return;
 	}
@@ -953,6 +955,7 @@ static struct {
 	long long seenRollbacks;
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
 	long long stallSince;		// ns: np_sync_wait has held the machine since, 0 not
+	int settled;			// host: np_settle_host ran since the last frame end
 	long long holdAsked;		// host: a hold wanted since, its frame end's records awaited (0: none)
 	int waits;
 	int obsRefill;			// no slot: the frames in hand ran out, none until the lag is back
@@ -1625,13 +1628,34 @@ static void npl_final_now(Computer* comp, bool makeUp) {
 // made up here are a guest's no more than at any barrier: they too go with a STATE
 static void npl_settle_host(Computer* comp) {
 	if (!npl_hosting() || (npL.state == NPS_OFF) || npL.holding) return;
+	npL.settled = 1;
+	if (npL.stateWant) {
+		// a change since the last frame end that settled nothing first: it stands (nothing runs
+		// again over it), what is on a guess unwritten (npl_as_is); the rest is final now
+		const int wait = (npE.liveSpec && (x_media_wanted != npE.wantedAt)) ? npE.frame : -1;
+		if (npe_min_known() < npE.frame) npl_barrier(npE.frame);
+		npl_as_is(wait);
+		npE.liveSpec = 0;
+		x_media_spec = 0;
+		npE.wantedAt = x_media_wanted;
+		return;
+	}
 	if (npe_min_known() < npE.frame) npl_changed();
 	npl_final_now(comp, true);
+}
+
+// Every change of the host's from outside the records settles first (np_settle_host), since
+// the last frame end: a change that did not is a site missed - the tests' logs say so
+static void npl_check_settled(const char* what) {
+	if (npL.settled || npL.holding || (npL.state == NPS_OFF)) return;
+	xlog(XLG_INPUT, XLL_ERROR, "netplay: the host's change (%s) at frame %i did not settle first", what, npE.frame);
+	if (npE.log) fprintf(npE.log, "# unsettled change at frame %i (%s)\n", npE.frame, what);
 }
 
 static void npl_boundary(Computer* comp) {
 	int wait;
 	int cur = npe_frame_begin(&wait);
+	npL.settled = 0;		// a change from here on settles again
 	npl_take_inbox();
 	const bool changed = npL.stateWant.exchange(0);
 	if (changed) npL.stateAll = 1;	// once a frame end, for its jump and its barrier
@@ -1998,8 +2022,11 @@ bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* 
 // A guest, before a STATE's machine goes in: the session's settings in place of its own
 // (kept for the session's end). The clock first: a change after the load would drop the
 // debt the snapshot carries
-void np_sync_state_settle(Computer* comp) {
+void np_sync_state_settle(Computer* comp, int you) {
 	if (npL.host || (npL.state == NPS_OFF)) return;
+	// the records that came before the STATE - but for a STATE that moves this side to
+	// another slot, after which the host's records are of the new one
+	if (you == npLocal) npl_take_inbox();
 	npl_final_now(comp, false);
 }
 
@@ -2260,6 +2287,15 @@ void np_sync_end(Computer* comp) {
 	// a first STATE that did not go in leaves the session off, its settings in
 	if ((npL.state == NPS_OFF) && !npL.kept) return;
 	emu_lock();
+	if ((npL.state != NPS_OFF) && !npE.wait) {
+		// the machine goes on alone: the frames on a guess run again first, with the session's
+		// settings still in, the records not heard taken as nothing new, the writes made
+		static const unsigned char none = 0;
+		for (int s = 0; s < npE.nslots; s++)
+			while (npE.knownTo[s] < npE.frame)
+				npe_known(s, npE.knownTo[s] + 1, &none, 0);
+		npl_final_now(comp, false);
+	}
 	if (npL.kept) {
 		conf.tape.fast = npL.keptFast;
 		conf.tape.flash = npL.keptFlash;
@@ -2272,15 +2308,6 @@ void np_sync_end(Computer* comp) {
 		npL.kept = 0;
 	}
 	if (npL.state != NPS_OFF) {
-		// the machine goes on alone: the frames on a guess run again first, the records not
-		// heard taken as nothing new, and the writes they wanted made
-		if (!npE.wait) {
-			static const unsigned char none = 0;
-			for (int s = 0; s < npE.nslots; s++)
-				while (npE.knownTo[s] < npE.frame)
-					npe_known(s, npE.knownTo[s] + 1, &none, 0);
-			npl_final_now(comp, false);
-		}
 		np_mach_clear(comp, &npM);
 		npe_end();
 		npl_reset();
