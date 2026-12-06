@@ -325,6 +325,7 @@ When a command cannot be done at the moment, its key says why over the picture.
 | Host | - | - |
 | Join | - | - |
 | Players | - | - |
+| Draw | - | - |
 | Everyone Observes | - | - |
 | Take New Guests | - | - |
 | Let In Without Asking | - | - |

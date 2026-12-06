@@ -167,6 +167,8 @@ joining; the host clicks it to pick another. **Role** is what each one does:
 - **Player** - with a slot of its own in the machine. Up to four play.
 - **Navigator** - no part in the game, but points and draws over the picture for the
   others: as a second pair of eyes, say, that knows the way through the game.
+- **Drawing** - a player drawing for a while (see
+  [Pointing and drawing](#pointing-and-drawing)); its slot stays its own.
 - **Observer** - only watches.
 
 A navigator's or an observer's machine runs only the frames whose presses are all in, so
@@ -174,7 +176,7 @@ its picture never jumps back; it keeps three frames in hand, so it goes as smoot
 host's, 60 ms later.
 
 **Ping** is the way there and back to each one: the host sees every guest's, a guest the
-host's. **Loss** is the share of the last 20 pings that went missing. **Version** is each
+host's. **Loss** is the share of pings lost in the last 15 seconds. **Version** is each
 one's Xpeccy+, its build's commit and core in the tooltip; a build that emulates the machine
 in another way than yours is in italics (see [Playing together](#playing-together)).
 
@@ -204,8 +206,11 @@ Kempston and the other the keys or a Sinclair joystick.
 ```{index} Netplay; pointers, Netplay; marks, Netplay; drawing over the picture, Marks in shots
 ```
 
-Navigators point and draw over the picture for everyone in the session. Players do not:
-their mouse and hands are the game's. A navigator's pointer is an arrow in its color, with
+Navigators point and draw over the picture for everyone in the session. A player draws
+too, for a while: **Tools > Netplay > Draw** takes its hands off the game, its slot kept,
+and gives it the pen; **Draw** again gives the hands back. The others see **Drawing** in
+its row of **Players**. A host with an older Xpeccy+ does not let players draw: the
+status bar says so. A navigator's pointer is an arrow in its color, with
 its name beside it; at rest for a few seconds, it goes out. Your own is the usual one.
 
 To show something, draw on the picture with the left button held down, or click a place:
@@ -219,12 +224,26 @@ on, on the [Network page](options-network.md).
 
 ## When a player leaves
 
-```{index} Netplay; leaving
+```{index} Netplay; leaving, Netplay; connection lost, Netplay; Waiting for players, Netplay; Join Again
 ```
 
 When a guest leaves, the others play on; the last one leaving leaves the host alone. When the host leaves or the link is lost,
-the guest's session ends: the machine runs on as the guest's own, and the guest's settings
-come back. A machine that took the host's settings keeps them until you pick a machine,
+the guest's session ends: the machine pauses, and a bar over the picture says why, such as
+**The connection to Dmytro was lost. Not heard from for 3 seconds.** **Join Again** joins
+the same session again, **Go On** plays on alone. The machine runs on as the guest's own, and the guest's settings
+come back.
+
+When a guest's link is lost, the host's **Guest lost** on the [Network page](options-network.md)
+decides:
+
+- **Go on** - the others play on, as when a guest leaves.
+- **Wait for players** - a player lost pauses the game: everyone sees **Waiting for
+  players**, who is lost and why, and half a minute counting down. A guest joining again
+  in time ends the wait by itself. At zero the host gets **Go On**, and the game waits for it.
+- **Wait for anyone** - the same for a navigator or an observer lost too.
+
+A guest that gets no machine from the host for 20 seconds is told so, with **Wait** and
+**Leave**. A machine that took the host's settings keeps them until you pick a machine,
 the same one too. Until then its **Machine** page in **Options** is grayed out. With
 **On session end** set to **My machine** on the [Network page](options-network.md), the
 machine you had before joining comes back at once instead, and the game is gone. A side waiting for the other's presses that hears nothing from it for three
@@ -241,11 +260,13 @@ While you host or join a session, the status bar has a netplay light:
 - green - linked, every link direct;
 - amber - linked, and at least one link goes through the relay.
 
-Beside it is the ping in milliseconds: the time a packet takes there and back. The host
-sees the largest ping of its guests, and **open** while nobody is in. In a game, **D** and a
+Beside it is the ping in milliseconds: the time a packet takes there and back, and the
+share of pings lost in the last 15 seconds, **loss --** until it is known. The host
+sees the largest ping and loss of its guests, and **open** while nobody is in. In a game, **D** and a
 number follow: the frames by which your presses reach the machine later, so that the other
 side gets them in time. Hold the mouse over the light to see everyone with its ping and
-path (a navigator or an observer marked so), and in a game the delay, the frames run again a second and **Resyncs**: how many
+path (a navigator or an observer marked so), and in a game the packets sent again, the delay, the frames run again a second, how
+often in the last minute the game waited for the others' presses, and **Resyncs**: how many
 times the machines were found apart and the host's went to the guest again. Right-click the
 light for the **Netplay** menu. A player joining
 or leaving shows briefly over the picture; other news of the session, at the left of the
@@ -280,7 +301,9 @@ When neither works, the window or the status bar says why:
   is named, and what is missing here, say **ROM 0 (name) is not in your ROM folder**: copy
   that file into your ROM folder, then join again.
 - **The session is gone** - the host left, or the session was taken off the list.
-- **The connection was lost** - the other side has not been heard from for ten seconds.
+- **Not heard from for 10 seconds**, **Not heard from for 3 seconds** - the other side went
+  silent: its computer or network went down.
+- **The network path broke** - the path between the two computers stopped working.
 
 ## Privacy
 

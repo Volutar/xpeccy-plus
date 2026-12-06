@@ -62,14 +62,18 @@
     },
     {
       "n": 8,
-      "widget": "optNetUnasked"
+      "widget": "optNetLost"
     },
     {
       "n": 9,
-      "widget": "optNetHostStart"
+      "widget": "optNetUnasked"
     },
     {
       "n": 10,
+      "widget": "optNetHostStart"
+    },
+    {
+      "n": 11,
       "widgets": [
         "optNetLobby",
         "optNetLobbyAdd",
@@ -77,7 +81,7 @@
       ]
     },
     {
-      "n": 11,
+      "n": 12,
       "widget": "optNetOwnServer"
     }
   ]
