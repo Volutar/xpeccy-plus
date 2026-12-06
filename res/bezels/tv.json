@@ -4,8 +4,8 @@
 	"settings": {
 		"depth": 2.0,
 		"ring": 3.0,
-		"glass": 0.8,
-		"slope": 0.3,
+		"glass": 0.1,
+		"slope": 0.1,
 		"corner": 3.0,
 		"reflect": 8
 	},
@@ -43,9 +43,9 @@
 				5.0,
 				5.0,
 				5.9,
-				10.2
+				12.0
 			],
-			"radius": 3.0,
+			"radius": 4.5,
 			"gap": 0.35,
 			"color": [
 				"#2c2c2e",
@@ -144,8 +144,8 @@
 				8.375
 			],
 			"y": 7.825,
-			"h": 300,
-			"radius": 3.175,
+			"downTo": 0.975,
+			"radius": 4.675,
 			"stroke": 0.35,
 			"clip": true,
 			"color": "#a0000000"
@@ -158,8 +158,8 @@
 				8.64
 			],
 			"y": 8.09,
-			"h": 300,
-			"radius": 2.91,
+			"downTo": 1.24,
+			"radius": 4.41,
 			"stroke": 0.18,
 			"clip": true,
 			"color": "#26ffffff"
@@ -239,12 +239,15 @@
 			"type": "rect",
 			"from": "bottom-left",
 			"inset": [
-				8.2,
-				8.2
+				8.55,
+				8.55
 			],
 			"y": -14.0,
-			"h": 14.0,
-			"radius": 0.3,
+			"h": 12.85,
+			"radius": [
+				0.3,
+				4.5
+			],
 			"color": "#1d1d20",
 			"relief": -0.06
 		},
@@ -252,15 +255,19 @@
 			"type": "holes",
 			"from": "bottom-left",
 			"inset": [
-				8.55,
-				8.55
+				8.85,
+				8.85
 			],
 			"y": -13.6,
-			"h": 12.2,
+			"h": 12.1,
 			"pitch": 0.5,
 			"bar": 0.3,
 			"color": "#060606",
-			"color2": "#2f2f32"
+			"color2": "#2f2f32",
+			"radius": [
+				0,
+				4.2
+			]
 		},
 		{
 			"type": "rect",
