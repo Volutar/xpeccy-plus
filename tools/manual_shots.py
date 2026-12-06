@@ -17,7 +17,8 @@ Each docs/manual/shots/<name>.json says how one picture is made:
                                                      to get into a game for a snapshot
       "service": ["netplay_lobby.py", "18791"]       a script of shots/ run with Python for as
                                                      long as the shot, as a server the picture
-                                                     needs; its arguments after its name
+                                                     needs; its arguments after its name, the
+                                                     program in XP_EXE
       "steps": [["wait", 3000], ["run", "run-action key.tapewin"]],
       "frames": [{"n": 1, "widget": "QMenuBar"}],    numbered frames around widgets
       "crop": {"widget": "QToolBar", "pad": 6}       or [x, y, w, h]; none = the whole window
@@ -380,7 +381,7 @@ def shoot(src, name, exe):
         if spec.get("service"):
             sv = spec["service"]
             svc = subprocess.Popen([sys.executable, "-I", str(src / "shots" / sv[0])] + [str(a) for a in sv[1:]],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, XP_EXE=str(exe)))
             time.sleep(1)
         if os.name == "nt" and not os.environ.get("XP_VISIBLE"):
             pid, handle = start_hidden(cmd, exe.parent)

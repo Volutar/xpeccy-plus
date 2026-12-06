@@ -23,6 +23,12 @@ void net_host_dialog(QWidget* parent);
 void net_join_window(QWidget* parent);
 // the session's status changed: the Join window, if open, follows it
 void net_join_update(const npStatus& st);
+// a participant's Xpeccy+: XVERSION, its commit and core hash (buildinfo.h); empty: not known
+struct netBuild {
+	std::string version, commit, core;
+	bool operator==(const netBuild& o) const {return (version == o.version) && (commit == o.commit) && (core == o.core);}
+};
+
 // who reaches what: the host's to set, a guest's to see; who: the slots and the players' names
 // one in the session, as the Players window lists it
 struct netPlayer {
@@ -35,6 +41,7 @@ struct netPlayer {
 	bool me = false;
 	int ping = -1;		// ms over this side's link to it, -1 none (itself, a guest's other guests)
 	int loss = -1;		// % of the link's pings lost lately, -1 not known
+	netBuild build;
 };
 // role: the host's, to give a participant another (NPRO_*); color: to give one another colour
 void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role,
@@ -56,6 +63,12 @@ QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
+// this program, as a lobby lists it: the tag netplay compares, then the version
+std::string net_app();
+// a lobby's program text against this build: it plays here, of another core it plays with a
+// warning, or not at all; words: its version, or why
+enum {NET_APP_NO = 0, NET_APP_OTHER, NET_APP_SAME};
+int net_app_compatible(const std::string& app, QString* words);
 // --role's, for the host too: its own role from each session's start (NPRO_*), -1 a player
 extern int net_host_role;
 // with no window: host a session as the Host window last set it (--host, Host at start);

@@ -8,6 +8,7 @@
 #include "../xcore/download.h"
 #include "../xcore/npsync.h"
 #include "version.h"
+#include "../xcore/buildinfo.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -59,7 +60,10 @@ QDialog* net_ask_window(QWidget* parent, const QString& name, const QString& app
 	QFont fnt = head->font();
 	fnt.setPointSizeF(fnt.pointSizeF() * 1.4);
 	head->setFont(fnt);
-	QLabel* prog = new QLabel(app);
+	// the guest's version in words, or why its build plays otherwise
+	QString said;
+	net_app_compatible(app.toStdString(), &said);
+	QLabel* prog = new QLabel(said);
 	prog->setTextFormat(Qt::PlainText);		// one line, however long
 	QVBoxLayout* words = new QVBoxLayout;
 	words->setSpacing(side / 4);
@@ -147,8 +151,37 @@ static std::string net_name() {
 	return n.isEmpty() ? std::string("Player") : n.toStdString();
 }
 
-static std::string net_app() {
-	return XPRODUCT " " XVERSION;
+// The program, as a lobby lists it and a host is asked: the tag first (the lobby keeps 40
+// characters), for the other side to tell before Join whether it plays, then the version
+std::string net_app() {
+	return xb_own_tag(6) + " " XPRODUCT " " XVERSION;
+}
+
+int net_app_compatible(const std::string& app, QString* words) {
+	const QStringList w = QString::fromStdString(app).split(' ', X_SkipEmptyParts);
+	int proto = 0;
+	std::string core;
+	const bool tagged = !w.isEmpty() && xb_tag_read(w[0].toStdString(), &proto, &core);
+	const int at = tagged ? 1 : 0;		// "Xpeccy+ <version>" from here
+	if ((w.size() < at + 2) || (w[at] != XPRODUCT)) {
+		*words = "Another program: " + QString::fromStdString(app);
+		return NET_APP_NO;
+	}
+	const QString ver = QString::fromStdString(xb_version_words(w[at + 1].toStdString()));
+	if (!tagged) {		// a build before the tag: it plays only with its own commit
+		*words = QString("Xpeccy+ %0 plays only with its own build").arg(ver);
+		return NET_APP_NO;
+	}
+	if (proto != NP_PROTO) {
+		*words = QString("Xpeccy+ %0 talks another netplay; take the same build").arg(ver);
+		return NET_APP_NO;
+	}
+	if (core != xb_core().substr(0, core.size())) {
+		*words = QString("Xpeccy+ %0, another build: it plays, may jump back").arg(ver);
+		return NET_APP_OTHER;
+	}
+	*words = XPRODUCT " " + ver;
+	return NET_APP_SAME;
 }
 
 static QString net_machine() {
@@ -317,6 +350,7 @@ struct netJoinHunt {
 	QString session, password;
 	std::function<void(const QString&)> say;
 	int left = NET_JOIN_TRIES;
+	QString cannot;		// a session found that this build cannot join: why
 };
 
 // one round: every lobby kept asked; the first answer with the session joins it, and with
@@ -339,6 +373,11 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 				(*answers)++;
 				for (const npSessionInfo& s : ok ? sessions : std::vector<npSessionInfo>()) {
 					if (!h->session.isEmpty() && QString::fromStdString(s.name).compare(h->session, Qt::CaseInsensitive)) continue;
+					QString why;
+					if (net_app_compatible(s.app, &why) == NET_APP_NO) {
+						if (h->cannot.isEmpty()) h->cannot = why;
+						continue;
+					}
 					*done = true;
 					if (np_status().role != NP_ROLE_OFF) return;
 					npJoinConf c;
@@ -353,7 +392,7 @@ static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 				if (*answers < n) return;
 				*done = true;
 				if (--h->left <= 0) {
-					h->say(" No such session on the server ");
+					h->say(h->cannot.isEmpty() ? QString(" No such session on the server ") : QString(" %0 ").arg(h->cannot));
 					return;
 				}
 				QTimer::singleShot(1000, qApp, [h]() {net_join_hunt(h);});
@@ -393,6 +432,7 @@ class xNetJoinWin : public QDialog {
 		QStringList listed;
 		QMap<QString, std::vector<npSessionInfo>> found;
 		QMap<QString, QString> failed;
+		QString shownWhy;		// the picked session's build, said in state
 		void pick();
 		void join();
 		void got(unsigned refresh, const QString& from, bool ok, const std::vector<npSessionInfo>& sessions, const QString& why);
@@ -527,7 +567,13 @@ void xNetJoinWin::got(unsigned refresh, const QString& from, bool ok, const std:
 		it->setTextAlignment(COL_PLAYERS, Qt::AlignCenter);
 		it->setData(COL_NAME, Qt::UserRole, QString::fromStdString(s.id));
 		it->setData(COL_PASS, Qt::UserRole, s.password);
-		it->setToolTip(COL_NAME, net_tip({QString::fromStdString(s.app), QUrl(on).host()}));
+		// a build that cannot play here is grey and says why; one of another core plays
+		QString words;
+		const int fit = net_app_compatible(s.app, &words);
+		it->setData(COL_PLAYERS, Qt::UserRole, fit != NET_APP_NO);
+		it->setData(COL_NAME, Qt::UserRole + 1, (fit == NET_APP_SAME) ? QString() : words);	// said in state
+		if (fit == NET_APP_NO) for (int c = COL_NAME; c <= COL_PASS; c++) it->setForeground(c, list->palette().color(QPalette::Disabled, QPalette::Text));
+		it->setToolTip(COL_NAME, net_tip({words, QUrl(on).host()}));
 		it->setToolTip(COL_HOST, net_tip({it->text(COL_HOST)}));		// cut short in a narrow column
 		it->setToolTip(COL_MACHINE, net_tip({it->text(COL_MACHINE)}));
 	}
@@ -544,13 +590,18 @@ void xNetJoinWin::pick() {
 	QTreeWidgetItem* it = list->currentItem();
 	const bool locked = it && it->data(COL_PASS, Qt::UserRole).toBool();
 	pass->setEnabled(locked);
-	joinBtn->setEnabled(it && !asking);
+	joinBtn->setEnabled(it && !asking && it->data(COL_PLAYERS, Qt::UserRole).toBool());
+	const QString why = it ? it->data(COL_NAME, Qt::UserRole + 1).toString() : QString();
+	if (!why.isEmpty() && !asking) state->setText(why);
+	else if (!shownWhy.isEmpty() && (state->text() == shownWhy)) state->clear();
+	shownWhy = asking ? QString() : why;
 }
 
 void xNetJoinWin::join() {
 	QTreeWidgetItem* it = list->currentItem();
 	const QString url = listed.isEmpty() ? QString() : listed[0];		// what was listed, not typed since
 	if (!it || asking || url.isEmpty()) return;
+	if (!it->data(COL_PLAYERS, Qt::UserRole).toBool()) return;		// grey: pick() says why
 	// joining ends the session this copy is in: not without asking
 	const npStatus now = np_status();
 	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",
@@ -618,6 +669,7 @@ class xNetPlayersWin : public QDialog {
 			QCheckBox* mouse;
 			QLabel* ping;
 			QLabel* loss;
+			QLabel* ver;
 		};
 		std::function<std::vector<netPlayer>()> who;
 		std::function<void(int, int)> setRole;
@@ -662,6 +714,28 @@ static QToolButton* net_color_button(int color, bool host, std::function<void(in
 	return btn;
 }
 
+// a participant's Xpeccy+ in words, its commit and core in the tooltip, another core in italics
+static QLabel* net_build_label(const netBuild& b) {
+	QLabel* l = new QLabel;
+	l->setTextFormat(Qt::PlainText);
+	if (b.version.empty()) {
+		l->setText("-");
+		return l;
+	}
+	l->setText(QString::fromStdString(xb_version_words(b.version)));
+	QStringList tip;
+	if (!b.commit.empty()) tip << QString("Commit %0").arg(QString::fromStdString(b.commit.substr(0, 7)));
+	if (!b.core.empty()) tip << QString("Core %0").arg(QString::fromStdString(b.core));
+	if (!b.core.empty() && (b.core != xb_core())) {
+		tip << "Another build: it plays, may jump back";
+		QFont f = l->font();
+		f.setItalic(true);
+		l->setFont(f);
+	}
+	l->setToolTip(net_tip(tip));
+	return l;
+}
+
 xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPlayer>()> w, std::function<void(int, int)> r,
 		std::function<void(int, int)> c) : QDialog(parent), who(w), setRole(r), setColor(c) {
 	setWindowTitle("Players");
@@ -670,12 +744,13 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 	grid = new QGridLayout;
 	grid->setHorizontalSpacing(12);
 	// joysticks are not here: everyone's go to the machine's, as at one keyboard
-	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse", "Ping", "Loss"};
-	for (int c = 0; c < 7; c++) {
+	const char* const head[] = {"Player", "Color", "Role", "Keys", "Mouse", "Ping", "Loss", "Version"};
+	for (int c = 0; c < 8; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
 		if (c == 5) l->setToolTip("The way there and back on the link to it");
 		if (c == 6) l->setToolTip("The share of the last 20 pings lost");
-		grid->addWidget(l, 0, c, (c == 0) ? Qt::AlignLeft : Qt::AlignHCenter);
+		if (c == 7) l->setToolTip("Its Xpeccy+; a version's tooltip has its commit and core");
+		grid->addWidget(l, 0, c, ((c == 0) || (c == 7)) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
 	grid->setColumnStretch(0, 1);
 	lay->addLayout(grid);
@@ -707,7 +782,7 @@ void xNetPlayersWin::look() {
 		const netPlayer& a = rows[i].who;
 		const netPlayer& b = players[i];
 		same = (a.peer == b.peer) && (a.id == b.id) && (a.slot == b.slot) && (a.role == b.role) && (a.color == b.color)
-			&& (a.name == b.name) && (a.me == b.me);
+			&& (a.name == b.name) && (a.me == b.me) && (a.build == b.build);
 	}
 	if (!same) {
 		for (row& r : rows) {
@@ -718,6 +793,7 @@ void xNetPlayersWin::look() {
 			delete r.mouse;
 			delete r.ping;
 			delete r.loss;
+			delete r.ver;
 		}
 		rows.clear();
 		int y = 1;
@@ -749,6 +825,9 @@ void xNetPlayersWin::look() {
 			r.loss = new QLabel;
 			r.loss->setObjectName(QString("npLoss%0").arg(y));
 			grid->addWidget(r.loss, y, 6, Qt::AlignRight);
+			r.ver = net_build_label(p.build);
+			r.ver->setObjectName(QString("npVersion%0").arg(y));
+			grid->addWidget(r.ver, y, 7, Qt::AlignLeft);
 			// no slot: nothing of the machine to reach
 			r.keys->setVisible(slot >= 0);
 			r.mouse->setVisible(slot >= 0);

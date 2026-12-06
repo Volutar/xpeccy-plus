@@ -70,7 +70,9 @@ in stay. **Leave** ends the session for everyone.
 1. **Server** - the netplay server. **Refresh** asks it for the list again.
 2. The sessions that take guests now: their names, hosts, machines and how many are in
    each, of 9 at most (players, navigators and observers, the host counted). **Password**
-   says **Yes** if the session has one.
+   says **Yes** if the session has one. A session you cannot join is grey; pick it, and the
+   window says why: the host runs an older Xpeccy+, or one whose netplay changed. Hold the
+   mouse over a session's name to see the host's version.
 3. **Your name** - as in the **Host** window.
 4. **Join as** - **Player**, to play; **Navigator**, to point and draw over the picture
    without a part in the game; **Observer**, to watch (see [Roles](#roles)).
@@ -94,10 +96,16 @@ in it, and its settings come over (the light's tooltip says **Getting the host's
 meanwhile). From then on both computers run the same machine, frame by frame. Each player
 uses their own keyboard and joysticks, and the machine gets both players' presses.
 
-To join, you need the same version of Xpeccy+ as the host and the host's ROMs. Xpeccy+
-switches to the host's machine. If the host changed its settings, say added a Kempston
-mouse, your machine takes the host's settings for the session. They are never saved: your
-own settings of that machine stay as they were. Neither is what the session leaves in its
+To join, you need an Xpeccy+ whose netplay is the host's (builds of a few days apart
+usually are) and the host's ROMs: the same files, under any name, in any folder of your ROM
+folder. Xpeccy+ switches to the host's machine. If the host changed its settings, say added
+a Kempston mouse, or runs a machine of its own, your machine takes the host's settings for
+the session. They are never saved: your own settings of that machine stay as they were.
+
+The same build on both sides plays best. A build that emulates the machine in another way,
+say one a day newer, can still join: both sides say **plays on another build** and its
+version, and so does the light's tooltip. The machines may then drift apart now and then;
+the host's goes to the guest again (a resync), and the status bar says the builds differ. Neither is what the session leaves in its
 CMOS or clock memory: yours is read again at the next switch of machine. While the session lasts, the host's
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
@@ -166,7 +174,9 @@ its picture never jumps back; it keeps three frames in hand, so it goes as smoot
 host's, 60 ms later.
 
 **Ping** is the way there and back to each one: the host sees every guest's, a guest the
-host's. **Loss** is the share of the last 20 pings that went missing.
+host's. **Loss** is the share of the last 20 pings that went missing. **Version** is each
+one's Xpeccy+, its build's commit and core in the tooltip; a build that emulates the machine
+in another way than yours is in italics (see [Playing together](#playing-together)).
 
 A guest joins in the role it chose in the **Join** window. The host
 changes anyone's role with one click, its own too; **Everyone Observes**, a hotkey
@@ -261,10 +271,14 @@ When neither works, the window or the status bar says why:
   not answer in two minutes.
 - **The session is full** - it has as many people in it as it takes.
 - **No slot is free; join as an observer** - all four slots are taken, the host's among them.
-- **The host runs build ...** - the guest's version of Xpeccy+ is another one.
-- **The host runs ... with other settings** - the host's machine is one of its own, which
-  you do not have. Set it up as the host has it, then join again.
-- **The host's ... has other ROMs** - the machine's ROMs differ from the host's.
+- **The host runs an older Xpeccy+ ...**, **The host runs Xpeccy+ ..., a newer netplay** -
+  one side's Xpeccy+ is from before netplay told builds apart by what they do; it plays only
+  with its own build. Update it.
+- **... netplay changed between them** - the two versions, both named, talk different
+  netplay. Take the same build.
+- **The host's machine differs: ...** with **It could not be had here: ...** - what differs
+  is named, and what is missing here, say **ROM 0 (name) is not in your ROM folder**: copy
+  that file into your ROM folder, then join again.
 - **The session is gone** - the host left, or the session was taken off the list.
 - **The connection was lost** - the other side has not been heard from for ten seconds.
 

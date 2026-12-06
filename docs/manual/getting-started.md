@@ -13,7 +13,7 @@ Pick the file for your system:
 | Windows 10 or 11 | `xpeccy-plus-<version>-win-x64.zip` | |
 | Windows 11 on ARM | `xpeccy-plus-<version>-win-arm64.zip` | Snapdragon and other ARM64 chips |
 | Windows 7 or 8.1 | `xpeccy-plus-<version>-win-x64-legacy.zip` | 64-bit |
-| | `xpeccy-plus-<version>-win-x86-legacy.zip` | 32-bit |
+| | `xpeccy-plus-<version>-win-x86-legacy.zip` | 32-bit, Pentium 4 or later |
 | Linux | `xpeccy-plus-<version>-linux-x86_64.AppImage` | |
 | macOS | `xpeccy-plus-<version>-macos-arm64.dmg` | Apple silicon |
 

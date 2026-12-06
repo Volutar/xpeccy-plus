@@ -75,6 +75,13 @@ set(CMAKE_CXX_FLAGS_DEBUG "-g -DISDEBUG ${CMAKE_CXX_FLAGS_DEBUG}")
 include(CheckSymbolExists)
 check_symbol_exists(__aarch64__ "" XAARCH64)
 
+# 32-bit x86: SSE2 rounds as x64 does, the x87 not (netplay: one machine); a Pentium 4 or later
+check_symbol_exists(__i386__ "" XI386)
+if(XI386)
+	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -msse2 -mfpmath=sse")
+	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -msse2 -mfpmath=sse")
+endif()
+
 # Functions and loops start on cache lines: the emulation's speed then holds from
 # build to build, where a change anywhere else could move it by up to 5 %.
 # Not on Windows ARM64: clang stops there with "Failed to evaluate function length

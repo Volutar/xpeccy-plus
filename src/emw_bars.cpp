@@ -530,6 +530,7 @@ void MainWin::initBars() {
 	vfat_scan_notify(folder_slow);
 	sb->setSizeGripEnabled(false);
 	sbMachine = new QLabel;
+	sbMachine->setTextFormat(Qt::PlainText);	// a netplay host's name is the host's text
 	sbClock = new QLabel;
 	sbFps = new QLabel;
 	// the name opens the Model menu; only the name, not the bar beside it

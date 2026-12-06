@@ -478,7 +478,16 @@ int xm_set_hardware(std::string);
 void xm_save_over();
 bool xm_pad_kempston();		// switch the Kempston on if a pad drives it; true if it did
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
-bool xm_borrow(const std::string& sig);	// netplay: run the host's machine of that signature, kept nowhere
+std::string xm_rom_hints();	// where its ROMs came from, by file name: a guest's search starts there
+#define XM_SIG_MAX	(64 << 10)	// a peer's signature or ROM hints, bytes at most
+// netplay: the host's machine of that signature, its ROMs found by their bytes in the ROM
+// folder (the machine runs on); why: what could not be had. Then xm_borrow_take runs it,
+// kept nowhere, under the caller's emu_lock
+bool xm_borrow_find(const std::string& sig, const std::string& hints, std::string* why);
+void xm_borrow_take();
+std::string xm_sig_differs(std::string host, std::string guest);	// in words, for the guest
+bool xm_sig_same(std::string host, std::string guest);	// the guest's machine is the host's
+bool xm_plain_name(const std::string& name);	// a file's name, no path or device: a peer's is checked
 bool xm_borrowed();		// the running machine is a borrowed one, until the next switch
 void xm_nv_hold();		// netplay: the running machine's NVRAM is a host's, not saved until the next switch
 void xm_reset_over();		// drop it and take the machine as it ships
