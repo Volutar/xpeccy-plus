@@ -1600,15 +1600,19 @@ static void fullscreenTip(QCheckBox* box) {
 }
 
 // where it was last, this run or the one before; the first time over the main window
-void SetupWin::start() {
-	fillPages();
-	// a guest's machine is the host's: its page is not this side's to change
-	// as is one borrowed from a host after the session: nothing done to it would be kept
+// a guest's machine is the host's: its page is not this side's to change
+// as is one borrowed from a host after the session: nothing done to it would be kept
+void SetupWin::machPageState() {
 	const bool guest = np_sync_guest();
 	const bool borrowed = !guest && xm_borrowed();
 	ui.tab1->setEnabled(!guest && !borrowed);
 	ui.pageList->item(ui.pages->indexOf(ui.tab1))->setToolTip(guest ? "The machine is the host's"
 		: borrowed ? "The host's settings: pick a machine to change it" : QString());
+}
+
+void SetupWin::start() {
+	fillPages();
+	machPageState();
 	bool shown = isVisible();
 	const QPoint was = conf.win.optPos;	// (show() moves it, and moveEvent keeps that)
 	const bool placed = conf.win.optPlaced;
@@ -1639,6 +1643,8 @@ void SetupWin::benchApply() {
 // the pages, from the machine and the settings as they stand
 void SetupWin::fillPages() {
 	Computer* comp = conf.zx;
+	pagesMac = conf.macId;
+	pagesBorrowed = xm_borrowed();
 	fillLogPage();
 	QStringList ports = serial_ports();
 	for (int i = 0; i < 2; i++) {
@@ -2117,8 +2123,13 @@ void SetupWin::apply() {
 	// the NeoGS flash is every machine's, so it goes in before a switch builds the
 	// new machine; a NeoGS reads it when it is the card and the file is new to it
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
+	// the machine switched under the open window (a netplay session's end): the page holds
+	// the old one's values, not this one's to take - unless a third machine was picked in it
+	const bool stale = (pagesMac != conf.macId) || (pagesBorrowed != xm_borrowed());
 	if (np_sync_guest()) {
 		another = false;	// the host's (start() leaves the page off)
+	} else if (stale && ((mid == pagesMac) || (mid == conf.macId))) {
+		another = true;		// left as it is, the pages filled again below
 	} else if (another) {
 		xm_choose(mid);
 	} else {
@@ -2129,6 +2140,7 @@ void SetupWin::apply() {
 		// the window as it was, or as big as the new machine's page needs
 		QSize was = size();
 		fillPages();		// the new machine's own values on the pages
+		machPageState();
 		QTimer::singleShot(0, this, [this, was]() {resize(was.expandedTo(minimumSizeHint()));});
 		emit s_prf_changed();
 	} else {

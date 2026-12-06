@@ -936,8 +936,16 @@ static void xm_load_nvram() {
 	div_map(conf.zx->div);
 }
 
+// netplay: the running machine's NVRAM came from a host (its CMOS in the STATE's snapshot, the
+// RTC and EEPROM its game wrote) - none of it goes into this side's files, until a switch
+static bool macNvHost = false;
+
+void xm_nv_hold() {
+	macNvHost = true;
+}
+
 void xm_save_nvram() {
-	if (conf.macId.empty()) return;
+	if (conf.macId.empty() || macNvHost) return;
 	mac_nv_write(mac_nv_path(".cmos"), conf.zx->cmos.data, 256);
 	if (ide_is_smuc(conf.zx->ide->cfg))		// kept while the board has it out
 		mac_nv_write(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE);
@@ -1797,6 +1805,7 @@ bool xm_borrow(const std::string& sig) {
 	macBorrowed = mac;
 	macBorrow = true;
 	mac_switch(id, &macBorrowed);
+	macNvHost = true;
 	xlog(XLG_CONF, XLL_INFO, "machine: the host's %s for the session", id.c_str());
 	return true;
 }
@@ -1819,6 +1828,7 @@ static void mac_switch(const std::string& id, const xMachine* mac) {
 		sdcCloseFile(conf.zx->div->card[1]);
 	}
 	conf.macId = id;
+	macNvHost = false;		// the new machine's own, read from its files below
 	mac_from_def(mac);
 	div_power_on(conf.zx->div);
 	xm_set_roms(mac->roms, true);

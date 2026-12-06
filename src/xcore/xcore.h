@@ -480,6 +480,7 @@ bool xm_pad_kempston();		// switch the Kempston on if a pad drives it; true if i
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
 bool xm_borrow(const std::string& sig);	// netplay: run the host's machine of that signature, kept nowhere
 bool xm_borrowed();		// the running machine is a borrowed one, until the next switch
+void xm_nv_hold();		// netplay: the running machine's NVRAM is a host's, not saved until the next switch
 void xm_reset_over();		// drop it and take the machine as it ships
 
 // a config written before schema 3 kept the same settings in [MACHINE.<id>]
@@ -681,7 +682,7 @@ enum {
 	XCUT_VOL_UP,
 	XCUT_VOL_DOWN,
 	XCUT_SMALLTEXT,
-	XCUT_NP_OBSERVE_ALL,
+	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
 	XCUT_NP_PLAYERS,

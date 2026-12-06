@@ -3264,7 +3264,7 @@ class xMenu : public QMenu {
 
 // an item of a refilled menu that does what a hotkey does: the key after a tab, as
 // cutTexts() gives the others
-QString key_text(const QString& name, int id) {
+QString MainWin::menuKeyText(const QString& name, int id) {
 #ifndef __APPLE__	// Cocoa would make a key equivalent of it, and take the key
 	QString key = shortcut_key(id);
 	if (!key.isEmpty()) return name + "\t" + key;
@@ -4691,7 +4691,7 @@ void MainWin::fillUserMenu() {
 		act = resMenu->addAction(xm_reset_name(res));
 		act->setData(res);
 		if (comp && (res == comp_reset_bank(comp))) {
-			act->setText(key_text(act->text(), XCUT_RESET));	// the plain reset, as a click on Reset
+			act->setText(menuKeyText(act->text(), XCUT_RESET));	// the plain reset, as a click on Reset
 			QFont fnt = act->font();
 			fnt.setBold(true);
 			act->setFont(fnt);
@@ -4699,7 +4699,7 @@ void MainWin::fillUserMenu() {
 	}
 	// a machine that starts its own firmware has no ROM to pick: the plain reset only
 	if (starts.isEmpty()) {
-		act = resMenu->addAction(key_text("Soft Reset", XCUT_RESET));
+		act = resMenu->addAction(menuKeyText("Soft Reset", XCUT_RESET));
 		act->setData(RES_DEFAULT);
 	}
 	resMenu->addSeparator();
@@ -5288,7 +5288,7 @@ bool MainWin::padGameEdited() {
 // A second player is rare enough to be set up in the window.
 void MainWin::fillPadMenu() {
 	padMenu->clear();
-	padMenu->addAction(QIcon(":/images/gamepad.png"), key_text("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
+	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
 	xGamepad* gp = conf.gpctrl->gpada;
 	// what the list is for: the first player's device
 	QString dev = gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard()))

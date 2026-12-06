@@ -267,10 +267,10 @@ static bool view_keeps(int xkey) {
 		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_MUTE: case XCUT_OPTIONS:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN:
-		case XCUT_NP_PLAYERS: case XCUT_NP_OPEN: case XCUT_NP_UNASKED:
 			return true;
 	}
-	return false;
+	// Netplay's, as its menu items: none of them is the machine's
+	return (xkey >= XCUT_NP_OBSERVE_ALL) && (xkey <= XCUT_NP_UNASKED);
 }
 
 // cmd: a hotkey asked for from a menu, which a grabbed keyboard does not take;

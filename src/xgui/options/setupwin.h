@@ -54,6 +54,7 @@ class SetupWin : public QDialog {
 			int mem = 0;
 		} shown;
 		void fillPages();
+		void machPageState();
 		void noteShown();
 		QDialog* popOut(QWidget*, const char*);
 		void cfgLoaded();
@@ -189,6 +190,8 @@ class SetupWin : public QDialog {
 		QComboBox* cbNetGuestPause;
 		QCheckBox* cbNetMarksShot;
 		QCheckBox* cbNetUnasked;
+		std::string pagesMac;		// the machine fillPages filled the pages for, and if borrowed
+		bool pagesBorrowed = false;
 		bool netUnaskedShown = false;	// as fillNetwork set it, so Apply keeps a change made elsewhere
 		QCheckBox* cbNetHostStart;
 		class QListWidget* lwNetLobby;

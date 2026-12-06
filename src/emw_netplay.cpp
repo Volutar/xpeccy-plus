@@ -253,6 +253,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			// in the game: the machine it had before stays known for the session's end
 			if (netHomeMac.empty()) netHomeMac = netOwnMac.empty() ? conf.macId : netOwnMac;
 			netOwnMac.clear();
+			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
 		} else {
 			np_sync_end(conf.zx);
@@ -513,21 +514,26 @@ void MainWin::netUpdate() {
 		netNotes = st.noteSeq;
 		if (!st.notes.empty()) statusBar->showMessage(" " + QString::fromStdString(st.notes.back()) + " ", 6000);
 	}
-	// guest: a join that failed before the game puts back the machine it switched from; after
-	// the game the host's settings run on, said once
-	if (!netOwnMac.empty() && ((st.role != NP_ROLE_GUEST) || (st.state == NP_ENDED))) {
-		const std::string back = netOwnMac;
-		netOwnMac.clear();
-		if ((back != conf.macId) || xm_borrowed()) setMachine(back);
-	}
-	// guest: after the game its own machine back, when the Network page asks for it - started
-	// afresh even when it was alike: the game in it is the host's
-	if (!netHomeMac.empty() && ((st.role != NP_ROLE_GUEST) || (st.state == NP_ENDED))) {
-		const std::string home = netHomeMac;
-		netHomeMac.clear();
-		if (conf.netplay.endOwn) {
-			setMachine(home);
-			netBorrowSaid = true;
+	// guest, out of the session: a join that failed before the game puts back the machine it
+	// switched from; after the game the host's settings run on, said once - or, when the
+	// Network page asks for it, its own machine comes back, started afresh even when it was
+	// alike: the game in it is the host's
+	if (st.role != NP_ROLE_GUEST) {
+		if (!netOwnMac.empty()) {
+			const std::string back = netOwnMac;
+			netOwnMac.clear();
+			if ((back != conf.macId) || xm_borrowed()) setMachine(back);
+		}
+		if (!netHomeMac.empty()) {
+			const std::string home = netHomeMac;
+			netHomeMac.clear();
+			if (conf.netplay.endOwn) {
+				setMachine(home);
+				netBorrowSaid = true;
+				if ((conf.macId != home) || xm_borrowed())
+					statusBar->showMessage(QString(" Your machine %0 is not here: the host's settings stay until another machine is picked ")
+						.arg(QString::fromStdString(home)), 10000);
+			}
 		}
 	}
 	if (!netBorrowSaid && (!np_sync_on())) {
@@ -945,15 +951,20 @@ void MainWin::netAllObserve() {
 void MainWin::netCommand(int id) {
 	const npStatus st = np_status();
 	const bool off = (st.role == NP_ROLE_OFF);
-	const bool host = (st.role == NP_ROLE_HOST);
+	// the host's commands: why not, on any other side; empty on the host
+	const QString notHost = off ? "no session" : (st.role == NP_ROLE_HOST) ? "" : "the host's to change";
 	QString why;
 	switch (id) {
 		case XCUT_NP_HOST:
+			if (!off) {
+				why = "in a session already";
+			} else {
+				net_host_dialog(this);
+			}
+			break;
 		case XCUT_NP_JOIN:
 			if (!off) {
 				why = "in a session already";
-			} else if (id == XCUT_NP_HOST) {
-				net_host_dialog(this);
 			} else {
 				net_join_window(this);
 			}
@@ -974,16 +985,16 @@ void MainWin::netCommand(int id) {
 			}
 			break;
 		case XCUT_NP_OPEN:
-			if (!host) {
-				why = off ? "no session" : "the host's to change";
+			if (!notHost.isEmpty()) {
+				why = notHost;
 			} else {
 				np_set_open(!st.open);
 				setMessage(st.open ? " Netplay: no new guests " : " Netplay: new guests taken ");
 			}
 			break;
 		case XCUT_NP_UNASKED:
-			if (!host) {
-				why = off ? "no session" : "the host's to change";
+			if (!notHost.isEmpty()) {
+				why = notHost;
 			} else {
 				conf.netplay.admitAll = conf.netplay.admitAll ? 0 : 1;
 				saveConfig();
@@ -991,8 +1002,8 @@ void MainWin::netCommand(int id) {
 			}
 			break;
 		case XCUT_NP_OBSERVE_ALL:
-			if (!host) {
-				why = off ? "no session" : "the host's to change";
+			if (!notHost.isEmpty()) {
+				why = notHost;
 			} else if (!np_sync_on()) {
 				why = "no game yet";
 			} else {
@@ -1014,7 +1025,7 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 	mnu->clear();
 	const npStatus st = np_status();
 	auto item = [this, mnu](const QString& name, int id) {
-		return mnu->addAction(key_text(name, id), this, [this, id]() {netCommand(id);});
+		return mnu->addAction(menuKeyText(name, id), this, [this, id]() {netCommand(id);});
 	};
 	if (st.role == NP_ROLE_OFF) {
 		item("Host...", XCUT_NP_HOST);
