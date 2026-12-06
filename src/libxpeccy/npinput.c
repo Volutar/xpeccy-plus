@@ -623,15 +623,24 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	if (comp->gs) gsSettle(comp->gs);
 	// A register that is only a copy of others (the Z80's F, made from its flags when it is
 	// asked for) is as fresh as the last reader left it - the Debugger's after a switch, on
-	// one side only: made fresh here on every side, as xreplay does
+	// one side only: the sum takes it fresh, as xreplay's comparison does, and the machine
+	// keeps it as it was (a sum leaves the machine alone)
+	CPU* gsCpu = (comp->gs && comp->gs->enable) ? comp->gs->cpu : NULL;
+	xreg32 regs[2][sizeof(comp->cpu->regs) / sizeof(comp->cpu->regs[0])];
+	memcpy(regs[0], comp->cpu->regs, sizeof(regs[0]));
 	cpuGetRegs(comp->cpu);
-	if (comp->gs && comp->gs->enable && comp->gs->cpu) cpuGetRegs(comp->gs->cpu);
+	if (gsCpu) {
+		memcpy(regs[1], gsCpu->regs, sizeof(regs[1]));
+		cpuGetRegs(gsCpu);
+	}
 	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
 	if (comp->gs && comp->gs->enable && comp->gs->mem)
 		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
 	if (comp->div && comp->div->model && comp->div->data)
 		h = np_mix(h, comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000);
 	h = szx_ext_sum(comp, h);
+	memcpy(comp->cpu->regs, regs[0], sizeof(regs[0]));
+	if (gsCpu) memcpy(gsCpu->regs, regs[1], sizeof(regs[1]));
 	npr_clear(&hold);
 	npr_hold(&hold, comp, m);
 	return np_mix(h, hold.data, hold.len);
