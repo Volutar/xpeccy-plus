@@ -979,6 +979,7 @@ static struct {
 	int heldAt;			// ...the host's frame end as it began
 	int stateIn;			// guest: the frame end of the last STATE in
 	std::atomic<int> over;		// guest: it left: no more frames
+	std::atomic<int> switching;	// guest: its machine switches for a STATE in hand: no frame until it is in
 	int resyncs;			// host: the machines found apart (npl_compare); guest: STATEs past its first
 	// from the netplay thread
 	std::mutex mx;
@@ -1797,6 +1798,11 @@ bool np_sync_wait(Computer* comp) {
 		conf.snd.need = 0;
 		return true;
 	}
+	if (npL.switching) {	// a guest's new machine waits for the host's STATE
+		conf.snd.need = 0;
+		npl_keep_alive();
+		return true;
+	}
 	if (npL.held) {		// a guest held by the host: no frame until its STATE
 		// ...but a write on a guess whose records are in now is made
 		if ((npE.writeAt != INT_MAX) && (npe_min_known() >= npE.writeAt)) npl_final_now(comp, false);
@@ -1857,6 +1863,7 @@ static void npl_reset() {
 	npL.heldAt = 0;
 	npL.stateIn = 0;
 	npL.over.store(0);
+	npL.switching.store(0);
 	npL.resyncs = 0;
 	npL.ahead = 0;
 	npL.delay = 0;
@@ -2030,6 +2037,10 @@ void np_sync_state_settle(Computer* comp, int you) {
 	npl_final_now(comp, false);
 }
 
+void np_sync_switching() {
+	if (!npL.host && (npL.state != NPS_OFF)) npL.switching.store(1);
+}
+
 bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 	if (npL.state != NPS_OFF) {
 		// what is still on a guess goes with the machine the STATE replaces (its writes made
@@ -2165,6 +2176,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	comp->sndSeed = 1;
 	x_input_bump();
 	npOn.store(1);
+	npL.switching.store(0);
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the host's machine at frame %i is in (%i bytes)", f, (int)st.size);
 	return true;
 }

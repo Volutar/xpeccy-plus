@@ -223,12 +223,16 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		npSyncState st;
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
 		// the frames on a guess put right on the machine they ran on, and no frame more before
-		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go)
+		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
+		// and no frame runs meanwhile
 		const bool other = ok && ((st.id != conf.macId) || (st.sig != xm_signature()));
 		if (ok) {
 			emu_lock();
 			np_sync_state_settle(conf.zx, st.you);
-			if (other) emu_unlock();
+			if (other) {
+				np_sync_switching();
+				emu_unlock();
+			}
 		}
 		// the host switched machines: so does this side, if it has that one alike
 		if (other && !netTakeMachine(st.id, st.sig)) {
