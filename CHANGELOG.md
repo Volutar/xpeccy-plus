@@ -27,7 +27,8 @@ before that point is upstream's history and is not repeated here.
   keeps its own settings, and Dark room shows it in a dim room. Zoom works
   horizontally and vertically apart and closes in on the picture's middle. With Fill inside
   a curved look bends the whole glass, Stretched Edges too. Frame and Themed Frame get a carbon
-  backdrop behind them, or a picture of your own (Bezel settings: Backdrop).
+  backdrop behind them; Bezel settings: Backdrop also has sci-fi hexagons, with a dark red light
+  running along their walls if you like, or a picture of your own.
 
 ### Changed
 
