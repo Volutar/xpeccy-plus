@@ -43,10 +43,10 @@
 				5.0,
 				5.0,
 				5.9,
-				0.3
+				10.2
 			],
 			"radius": 3.0,
-			"gap": 0.25,
+			"gap": 0.35,
 			"color": [
 				"#2c2c2e",
 				"#242426",
@@ -137,6 +137,34 @@
 			"color": "#22ffffff"
 		},
 		{
+			"type": "rect",
+			"from": "top-left",
+			"inset": [
+				8.375,
+				8.375
+			],
+			"y": 7.825,
+			"h": 300,
+			"radius": 3.175,
+			"stroke": 0.35,
+			"clip": true,
+			"color": "#a0000000"
+		},
+		{
+			"type": "rect",
+			"from": "top-left",
+			"inset": [
+				8.64,
+				8.64
+			],
+			"y": 8.09,
+			"h": 300,
+			"radius": 2.91,
+			"stroke": 0.18,
+			"clip": true,
+			"color": "#26ffffff"
+		},
+		{
 			"type": "ellipse",
 			"from": "top-right",
 			"x": -100,
@@ -211,11 +239,11 @@
 			"type": "rect",
 			"from": "bottom-left",
 			"inset": [
-				7.75,
-				7.75
+				8.2,
+				8.2
 			],
 			"y": -14.0,
-			"h": 13.0,
+			"h": 14.0,
 			"radius": 0.3,
 			"color": "#1d1d20",
 			"relief": -0.06
@@ -224,8 +252,8 @@
 			"type": "holes",
 			"from": "bottom-left",
 			"inset": [
-				8.1,
-				8.1
+				8.55,
+				8.55
 			],
 			"y": -13.6,
 			"h": 12.2,
