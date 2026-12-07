@@ -14,5 +14,6 @@ typedef struct {
 	int sec;			// the second the update flag was last raised for
 } CMOS;
 
+void cmos_clear(CMOS*);
 unsigned char cmos_rd(CMOS*, int);
 void cmos_wr(CMOS*, int, int);

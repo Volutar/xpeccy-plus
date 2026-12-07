@@ -1102,7 +1102,7 @@ Computer* compCreate() {
 	comp->turboCount = 1;
 	compSetHardware(comp, "Dummy");
 	gsReset(comp->gs);
-	comp->cmos.data[17] = 0xaa;	// 0a?
+	cmos_clear(&comp->cmos);
 	compSetBaseFrq(comp, 3.5);
 //	compReset(comp, RES_DEFAULT);		// Can't reset here, cuz comp->resbank not defined yet
 	return comp;

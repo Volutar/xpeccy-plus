@@ -525,6 +525,8 @@ void xm_next_launch_end();		// it taken out: the user's card back in
 std::string xm_next_card_kept();	// the card the user put in, whatever stands in for it ("" none)
 bool xm_next_wants_card();	// once: the Next has no card to start from, the window asks for one
 void xm_save_nvram();
+void xm_save_cmos();		// the clock's cells, also when it was just taken out
+void xm_save_smuc();		// SMUC's NVRAM, the same
 void xm_power_cycle(bool reread = true);	// off and on again: the caller holds emu_lock; reread: folders read again
 void xm_set_ram(int size);		// the RAM the machine file gives (a snapshot's own lasts the session)
 int xm_own_ram();			// ...and what that is now
