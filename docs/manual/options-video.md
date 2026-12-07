@@ -136,8 +136,8 @@ itself, and the **Place the Screen** window opens:
 The frame with handles is where the screen goes. Drag it to move it, drag a handle to size
 it, or move it with the arrow keys, ten pixels at a time with Shift. **X**, **Y**, **Width**
 and **Height** are its place in the picture's own pixels; **Reset** puts it back on the hole
-that was found; **Title** is the overlay's name in the Bezel list. The window shows each
-change at once. **Cancel** leaves the overlay as it was, and a new one is taken away again.
+that was found; **Title** is the overlay's name in the Bezel list. A picture with no hole has
+one cut where the screen is put. The window shows each change at once. **Cancel** leaves the overlay as it was, and a new one is taken away again.
 
 The overlay is fitted into the window whole, as a cabinet is, and the screen keeps its shape:
 in a hole wider than the picture, the top and bottom of the border go under the frame first,
