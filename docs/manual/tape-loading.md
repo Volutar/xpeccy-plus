@@ -36,7 +36,7 @@ before. Neither a keyboard scan nor any read from the ROM ever starts it: a disk
 checks the BREAK key through the ROM must not start the tape. When a tape starts afresh, it
 first gives the loader half a second of silence, as a deck does.
 
-**Stopping.** The tape stops at its end and at a stop mark in a TZX image. It also stops if,
+**Stopping.** The tape stops at its end and at a stop mark in a TZX or PZX image. It also stops if,
 for about a frame, no read looks like a loader's: then the program has finished loading and
 is scanning the keys. One odd read is not enough. Otherwise a key scan from an interrupt in
 the middle of a load would cut the tape mid-pulse. A loader that is busy between blocks -

@@ -11,7 +11,7 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 
 ## File formats
 
-```{index} file format, TAP, TZX, WAV, TRD, SCL, UDI, DSK, TD0, FDI, IMA, IMG, Hobeta, SCR, cartridge; file
+```{index} file format, TAP, TZX, PZX, WAV, TRD, SCL, UDI, DSK, TD0, FDI, IMA, IMG, Hobeta, SCR, cartridge; file
 ```
 
 | Kind | Files | Open | Save |
@@ -22,7 +22,7 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 | | `.spg` (ZX Evolution TSConf) | yes | no |
 | | `.nex`, `.snx` (ZX Spectrum Next) | yes | no |
 | Tape | `.tap` | yes | yes |
-| | `.tzx` | yes | no |
+| | `.tzx`, `.pzx` | yes | no |
 | | `.wav` | yes | yes |
 | Disk | `.trd`, `.scl`, `.udi`, `.dsk` | yes | yes |
 | | `.td0`, `.fdi`, `.ima`, `.img` | yes | no |
