@@ -35,6 +35,7 @@ before that point is upstream's history and is not repeated here.
 - **Borderless Window**: View > Borderless Window, or Shift with a double click on the picture,
   leaves only the picture - no title bar, edges or bars. Drag it to move it, resize it from its
   edges; it keeps its own place and size. A stream in OBS then shows the picture alone.
+  A drag on the picture moves the framed window too, while the mouse is not grabbed.
 
 ### Changed
 
