@@ -325,8 +325,9 @@ void MainWin::socketRead() {
 				snowFall->render(&pnt, scr.topLeft() + snowFall->pos(), QRegion(), QWidget::DrawChildren);
 			if (fsTool && fsTool->isVisible())
 				fsTool->render(&pnt, fsTool->pos());
-			if (netPauseBar && netPauseBar->isVisible())		// a guest asks for a pause
-				netPauseBar->render(&pnt, scr.topLeft() + netPauseBar->pos());
+			// netplay's over the picture: a guest asks for a pause, a link lost, the wait for one
+			for (QWidget* w : netOverlays())
+				if (w && w->isVisible()) w->render(&pnt, scr.topLeft() + w->pos());
 			// the window's own, laid out over the picture when its arrow is open
 			if (toolBar->isVisible() && toolBar->geometry().intersects(scr))
 				toolBar->render(&pnt, toolBar->pos());

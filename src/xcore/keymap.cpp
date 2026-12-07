@@ -664,6 +664,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN, XCUT_NP_HOST, "key.netplay.host", "Netplay: Host", {}},
 	{SCG_MAIN, XCUT_NP_JOIN, "key.netplay.join", "Netplay: Join", {}},
 	{SCG_MAIN, XCUT_NP_PLAYERS, "key.netplay.players", "Netplay: Players", {}},
+	{SCG_MAIN, XCUT_NP_DRAW, "key.netplay.draw", "Netplay: Draw", {}},
 	{SCG_MAIN, XCUT_NP_OBSERVE_ALL, "key.netplay.observeall", "Netplay: Everyone Observes", {}},
 	{SCG_MAIN, XCUT_NP_OPEN, "key.netplay.open", "Netplay: Take New Guests", {}},
 	{SCG_MAIN, XCUT_NP_UNASKED, "key.netplay.unasked", "Netplay: Let In Without Asking", {}},

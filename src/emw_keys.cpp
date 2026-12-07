@@ -455,6 +455,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_NP_HOST:
 			case XCUT_NP_JOIN:
 			case XCUT_NP_PLAYERS:
+			case XCUT_NP_DRAW:
 			case XCUT_NP_LEAVE:
 			case XCUT_NP_OPEN:
 			case XCUT_NP_UNASKED:

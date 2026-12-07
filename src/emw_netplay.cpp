@@ -63,7 +63,7 @@ static netBuild net_build_get(npwGet& g, int* proto) {
 }
 
 // a guest's name in the host's words
-static QString net_peer_name(int peer) {
+QString net_peer_name(int peer) {
 	for (const npPeerInfo& p : np_status().peers)
 		if (p.id == peer) return QString::fromStdString(p.name);
 	return "A guest";
@@ -196,6 +196,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		// --role's for the host: from the session's start, its own to change after
 		if (fresh && (net_host_role >= 0)) netSetHostRole(net_host_role);
 		netSendRoster();
+		netWaitBack(peer);		// one the game waits for, back
 		return;
 	}
 	if ((type == NPW_REFUSE) && (st.role == NP_ROLE_GUEST)) {
@@ -228,8 +229,8 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	}
 	if ((type == NPW_HOLD) && (st.role == NP_ROLE_GUEST)) {
 		int why = g.u8();
-		static const char* say[] = {"", "paused", "loading", "busy", "Fast mode"};
-		setMessage(QString(" Held by the host: %0 ").arg(say[((why >= NPH_PAUSE) && (why <= NPH_FAST)) ? why : NPH_OTHER]));
+		static const char* say[] = {"", "paused", "loading", "busy", "Fast mode", "waiting for players"};
+		setMessage(QString(" Held by the host: %0 ").arg(say[((why >= NPH_PAUSE) && (why <= NPH_LOST)) ? why : NPH_OTHER]));
 		return;
 	}
 	if ((type == NPW_PAUSE) && (st.role == NP_ROLE_HOST)) {
@@ -246,6 +247,15 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		else if (what == NPPA_NO) setMessage(" The host goes on ");
 		else if (what == NPPA_YOURS) setMessage(" Paused for you: your Pause goes on ");
 		else setMessage(" Pause is the host's ");
+		return;
+	}
+	if ((type == NPW_PEN) && (st.role == NP_ROLE_HOST)) {
+		const int on = g.u8();
+		if (!g.bad) netPenIn(peer, on);
+		return;
+	}
+	if ((type == NPW_WAIT) && (st.role == NP_ROLE_GUEST)) {
+		netWaitIn(msg.data() + 1, msg.size() - 1);
 		return;
 	}
 	if (type == NPW_POINT) {
@@ -285,6 +295,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				for (const netPlayer& p : list) if ((p.id == id) && (p.role == NPRO_NAV)) nav = true;
 				if (!nav) netMarkOf.remove(id);
 			}
+			netDrawRoster();
 		}
 		return;
 	}
@@ -331,6 +342,8 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netOwnMac.clear();
 			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
+			// in a game again: a link lost before it is over
+			netStateTaken();
 		} else {
 			np_sync_end(conf.zx);
 			np_leave();
@@ -444,29 +457,21 @@ void MainWin::netPauseShow() {
 	if (netPauseAsk.isEmpty()) {
 		if (netPauseBar) netPauseBar->hide();
 		netPauseTimer.stop();
+		netOverlaysPlace();
 		return;
 	}
 	if (!netPauseBar) {
-		netPauseBar = new QFrame(this);
-		netPauseBar->setObjectName("npPauseBar");
-		netPauseBar->setFrameShape(QFrame::StyledPanel);
-		netPauseBar->setAutoFillBackground(true);
-		netPauseBar->setFocusPolicy(Qt::NoFocus);
+		netPauseBar = net_overlay(this, "npPauseBar");
 		QHBoxLayout* lay = new QHBoxLayout(netPauseBar);
 		lay->setContentsMargins(10, 6, 6, 6);
 		netPauseText = new QLabel;
 		netPauseText->setTextFormat(Qt::RichText);
 		lay->addWidget(netPauseText);
 		lay->addSpacing(8);
-		QPushButton* give = new QPushButton(QIcon(":/images/time-pause-16.png"), "Pause");
-		give->setObjectName("npPauseGive");
-		QPushButton* no = new QPushButton(QIcon(":/images/cancel.png"), "Not now");
-		no->setObjectName("npPauseNo");
-		// the keyboard stays the game's
-		for (QPushButton* b : {give, no}) {
-			b->setFocusPolicy(Qt::NoFocus);
-			lay->addWidget(b);
-		}
+		QPushButton* give = net_button("Pause", "npPauseGive", ":/images/time-pause-16.png");
+		QPushButton* no = net_button("Not now", "npPauseNo", ":/images/cancel.png");
+		lay->addWidget(give);
+		lay->addWidget(no);
 		connect(give, &QPushButton::clicked, this, [this]() {netPauseGive();});
 		connect(no, &QPushButton::clicked, this, [this]() {netPauseRefuse(true);});
 		connect(&netPauseTimer, &QTimer::timeout, this, [this]() {
@@ -482,11 +487,8 @@ void MainWin::netPauseShow() {
 	QString who = names.isEmpty() ? QString("A guest") : names.last();
 	if (names.size() > 1) who = QStringList(names.mid(0, names.size() - 1)).join(", ") + " and " + names.last();
 	netPauseText->setText(QString("%0 %1 for a pause").arg(who, (names.size() > 1) ? "ask" : "asks"));
-	netPauseBar->adjustSize();
-	const int x = drawX + (drawW - netPauseBar->width()) / 2;
-	netPauseBar->move(qMax(0, x), drawY + 8);
 	netPauseBar->show();
-	netPauseBar->raise();
+	netOverlaysPlace();
 	if (!netPauseTimer.isActive()) netPauseTimer.start(500);
 }
 
@@ -535,6 +537,7 @@ void MainWin::initNetplay() {
 void MainWin::netUpdate() {
 	const npStatus st = np_status();
 	net_join_update(st);
+	netGoneIn(st);
 	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();	// the mouse went to another player
 	// the session: a guest says who it is once linked; it ends with the link, or for the
 	// host when the last guest has gone
@@ -567,7 +570,11 @@ void MainWin::netUpdate() {
 	}
 	if ((np_sync_on()) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
 			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
+		// a guest's game over: the bar says why
+		const bool guest = np_sync_guest();
 		np_sync_end(conf.zx);
+		netStallLog.clear();
+		netGuestOver(st, guest);
 		netHostRole = NPRO_PLAY;
 		netSyncGuests.clear();
 		netNavigators.clear();
@@ -580,6 +587,7 @@ void MainWin::netUpdate() {
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
 		watchTapeSet(conf.zx);
 	}
+	netLostTick(st);
 	// players in and out over the picture, the rest in the status bar
 	if (st.screenSeq != netScreen) {
 		const unsigned fresh = qMin<unsigned>(st.screenSeq - netScreen, (unsigned)st.screen.size());
@@ -633,30 +641,38 @@ void MainWin::netUpdate() {
 	if (sbNetBox) {
 		sbNetBox->setVisible(on);
 		if (on) {
-			int up = 0, relay = 0, ping = -1;
+			int up = 0, relay = 0, ping = -1, loss = -1;
+			uint64_t resent = 0;
 			QStringList tip;
 			tip << ((st.role == NP_ROLE_HOST) ? QString("Hosting %0").arg(QString::fromStdString(st.sessionName)) : QString("Netplay"));
 			tip << QString("Server: %0").arg(QUrl(QString::fromStdString(st.server)).host());
 			// who does not play says so: navigators and observers counted apart. Ids are the
 			// host's links: a guest knows the host's row by them, not the other guests'
 			const std::vector<netPlayer> players = netPlayers();
-			QMap<int, int> roles;
-			for (const netPlayer& w : players) roles.insert(w.id, w.role);
+			QMap<int, QString> roles;
+			for (const netPlayer& w : players)
+				roles.insert(w.id, net_drawing(w) ? " (drawing)" : (w.role == NPRO_NAV) ? " (navigator)" : (w.role == NPRO_OBSERVE) ? " (observer)" : "");
 			for (const npPeerInfo& p : st.peers) {
 				if (p.state == NP_PEER_UP) up++;
 				if (p.path == NP_PATH_RELAY) relay++;
 				if (p.ping > ping) ping = p.ping;
-				const int role = ((st.role == NP_ROLE_HOST) || (p.id == NP_HOST_ID)) ? roles.value(p.id, NPRO_PLAY) : NPRO_PLAY;
-				const QString who = QString::fromStdString(p.name)
-					+ ((role == NPRO_NAV) ? " (navigator)" : (role == NPRO_OBSERVE) ? " (observer)" : "");
-				tip << QString("%0: %1").arg(who, net_path(p));
+				if (p.loss > loss) loss = p.loss;
+				resent += p.resent;
+				const QString role = ((st.role == NP_ROLE_HOST) || (p.id == NP_HOST_ID)) ? roles.value(p.id) : QString();
+				QString line = QString("%0: %1").arg(QString::fromStdString(p.name) + role, net_path(p));
+				if ((p.state == NP_PEER_UP) && (p.path != NP_PATH_NONE)) line += (p.loss >= 0) ? QString(", loss %0%").arg(p.loss) : QString(", loss not known yet");
+				tip << line;
 			}
+			// ping and loss: the worst link's; the field keeps its width (emw_bars.cpp)
+			const QString figures = QString("%0 ms, loss %1").arg((ping > 999) ? QString(">999") : QString::number(qMax(0, ping)),
+				(loss >= 0) ? QString("%0%").arg(loss) : QString("--"));
 			QString text;
 			if (st.role == NP_ROLE_HOST) {
-				text = up ? QString("%0 ms").arg(ping < 0 ? 0 : ping) : QString("open");
+				text = up ? figures : QString("open");
 			} else {
-				text = (st.state == NP_UP && ping >= 0) ? QString("%0 ms").arg(ping) : QString("...");
+				text = (st.state == NP_UP && ping >= 0) ? figures : QString("...");
 			}
+			if (up) tip << QString("Sent again: %0 packets").arg((qulonglong)resent);
 			// the session: its delay by the ping, the frames run again a second, the resyncs
 			const npSyncStatus ss = np_sync_status();
 			const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -673,9 +689,14 @@ void MainWin::netUpdate() {
 					netReplaySeen = ss.replayed;
 					netReplayAt = now;
 				}
-				text += QString(" D%0").arg(ss.delay);
+				text += QString(", D%0").arg(ss.delay);
+				// the waits for the others' presses, the last minute's: each one a stutter. The count
+				// as it changed; the one a minute back the base
+				if (netStallLog.isEmpty() || (netStallLog.last().second != ss.starved)) netStallLog.push_back({now, ss.starved});
+				while ((netStallLog.size() > 1) && (now - netStallLog.at(1).first >= 60000)) netStallLog.removeFirst();
 				tip << QString("Delay: %0 frames").arg(ss.delay)
 					<< QString("Replayed: %0 frames a second").arg(netReplayRate)
+					<< QString("Waits for the others: %0 in the last minute").arg(ss.starved - netStallLog.front().second)
 					<< QString("Resyncs: %0").arg(ss.resyncs);
 				// a build of another core in the session: a resync may be its doing
 				bool other = false;
@@ -921,7 +942,8 @@ std::vector<netPlayer> MainWin::netPlayers() {
 			p.id = i.id;
 			p.color = netColors.value(i.id, 0);
 			p.slot = netSyncGuests.value(i.id);
-			p.role = (p.slot >= 0) ? NPRO_PLAY : netNavigators.contains(i.id) ? NPRO_NAV : NPRO_OBSERVE;
+			// a player drawing keeps its slot: a navigator with one
+			p.role = netNavigators.contains(i.id) ? NPRO_NAV : (p.slot >= 0) ? NPRO_PLAY : NPRO_OBSERVE;
 			p.name = QString::fromStdString(i.name);
 			p.me = false;
 			p.ping = i.ping;
@@ -995,7 +1017,15 @@ void MainWin::netSetRole(int peer, int role) {
 	auto it = netSyncGuests.find(peer);
 	if (it == netSyncGuests.end()) return;
 	if (role == NPRO_PLAY) {
-		if (it.value() > 0) return;
+		if (it.value() > 0) {
+			// a player drawing: back to playing, its slot as it was
+			if (netNavigators.contains(peer)) {
+				netPtrGone(peer);
+				netNavigators.remove(peer);
+				netSendRoster();
+			}
+			return;
+		}
 		const int slot = net_free_slot(netSyncGuests);
 		if (!slot) {
 			setMessage(" Netplay: no slot is free ");
@@ -1079,6 +1109,13 @@ void MainWin::netCommand(int id) {
 					[this](int pid, int color) {netSetColor(pid, color);});
 			}
 			break;
+		case XCUT_NP_DRAW:
+			if (!np_sync_on()) {
+				why = off ? "no session" : "no game yet";
+			} else {
+				netDrawToggle();
+			}
+			break;
 		case XCUT_NP_LEAVE:
 			if (off) {
 				why = "no session";
@@ -1147,17 +1184,18 @@ void MainWin::fillNetMenu(QMenu* mnu) {
 		if (st.role == NP_ROLE_HOST) {
 			// a guest can be let go
 			const int id = p.id;
-			mnu->addAction(line, this, [this, id, name]() {
-				QMessageBox box(QMessageBox::Question, "Netplay", QString("Drop %0?").arg(name), QMessageBox::Yes | QMessageBox::No, this);
-				box.setTextFormat(Qt::PlainText);
-				if (box.exec() == QMessageBox::Yes) np_drop(id);
-			});
+			mnu->addAction(line, this, [this, id, name]() {net_kick(this, id, name);});
 		} else {
 			mnu->addAction(line)->setEnabled(false);
 		}
 	}
 	mnu->addSeparator();
-	if (np_sync_on()) item("Players...", XCUT_NP_PLAYERS);
+	if (np_sync_on()) {
+		item("Players...", XCUT_NP_PLAYERS);
+		QAction* draw = item("Draw", XCUT_NP_DRAW);
+		draw->setCheckable(true);
+		draw->setChecked(netDrawMine());
+	}
 	if (st.role == NP_ROLE_HOST) {
 		QAction* open = item("Take New Guests", XCUT_NP_OPEN);
 		open->setCheckable(true);

@@ -18,6 +18,8 @@
 #include <memory>
 
 struct xMount;
+struct npStatus;
+class QPushButton;
 
 #include <QPointer>
 #include <QTcpServer>
@@ -158,6 +160,12 @@ bool gl_probe(QString* why);
 // gl_probe_drop() when the probe is not going to be asked (the thread is waited for)
 void gl_probe_begin();
 void gl_probe_drop();
+
+// netplay's frames over the picture and their buttons (emw_netlost.cpp); a guest's name as
+// the host's link has it (emw_netplay.cpp)
+QFrame* net_overlay(QWidget* parent, const char* name);
+QPushButton* net_button(const QString& text, const char* name, const char* icon = nullptr);
+QString net_peer_name(int peer);
 
 // The picture through OpenGL: a child that covers MainWin and only draws.
 // Keys and the mouse go past it to MainWin. Made only when gl_probe() says
@@ -633,6 +641,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		long long netReplaySeen = 0;		// the light: frames run again as of netReplayAt (ms)...
 		qint64 netReplayAt = 0;
 		int netReplayRate = 0;			// ...and a second
+		QList<QPair<qint64, long long>> netStallLog;	// the light: the waits for the others as they changed, a minute back
 		QMap<QString, QPointer<class QDialog>> netAsks;
 		void initNetplay();
 		// a netplay session (npsync.h): the HELLO said, the guests in it
@@ -725,6 +734,35 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	public:
 		void netSetGuestPause(int rule);
 	private:
+		// a link lost (PR_NETLOST, a guest's bar, the host's wait), a player drawing: emw_netlost.cpp
+		struct netLostState;
+		struct netLostFree {void operator()(netLostState* p) const;};
+		std::unique_ptr<netLostState, netLostFree> netLostSt;
+		netLostState& NL();
+		typedef QList<QPair<QString, std::function<void()>>> netButtons;	// a bar's: text, what it does
+		void netLostTick(const npStatus& st);
+		void netLostShow(const QString& text, const netButtons& buttons);
+		void netLostHide();
+		netButtons netRejoinButtons();
+		void netGuestEnded(const npStatus& st);
+		void netGuestOver(const npStatus& st, bool guest);	// a session's end, the bar's part
+		void netStateTaken();
+		void netJoinAgain();
+		void netGoneIn(const npStatus& st);
+		void netWaitShow();
+		void netWaitSend();
+		void netWaitEnd();
+		void netWaitIn(const uint8_t* data, size_t size);
+		void netWaitBack(int peer);
+		void netOverlaysPlace();
+		QList<QWidget*> netOverlays();		// over the picture, for winshot
+		void netDrawToggle();
+		void netDrawRoster();
+		void netPenIn(int peer, int on);
+		void netPenSend(bool on);
+		void netHandsBack(const char* msg);
+		bool netDrawMine();			// this side draws now, its slot kept
+		bool netDrawingNow();			// guest: the pen asked for
 		// tests (--np-host, --np-join): a session started, guests let in, no questions
 		int netTest = 0;		// NP_ROLE_*
 		QString netTestServer;

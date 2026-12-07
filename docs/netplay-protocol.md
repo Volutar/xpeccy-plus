@@ -235,9 +235,9 @@ so as an error (none is known to).
   only) and its slot may play.
 - `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
   before it are empty.
-- `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another, 4 Fast mode][frame 4]` - the
-  host's machine runs alone (a pause, autostart, fast loading, Fast mode, the Debugger,
-  Options) from that frame end; the guests wait, and the first STATE past that frame ends it.
+- `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another, 4 Fast mode, 5 waiting for
+  players][frame 4]` - the host's machine runs alone (a pause, autostart, fast loading, Fast
+  mode, the Debugger, Options, a wait for guests lost) from that frame end; the guests wait, and the first STATE past that frame ends it.
 - `PAUSE` (8), guest: `[on]` - a player's or a navigator's Pause, as the host's Guests' Pause
   says (the roster carries it: 0 the host's alone, 1 everyone's, 2 a request): the host pauses
   or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the
@@ -245,6 +245,7 @@ so as an error (none is known to).
 - `ROSTER` (9), host: `[rows][this guest's row][Guests' Pause]{[id][slot, 255 none][role]
   [colour][name][tag][version][commit]}` - who is in the session, the host's row first: id 0
   the host, a guest's its link id on the host; role 0 a player, 1 a navigator, 2 an observer;
+  a navigator with a slot is a player drawing for a while (see `PEN`);
   colour a pick of 8 for its pointer and marks; its Xpeccy+ as its `HELLO` said (empty: not
   known). Sent to every guest when anything in it changes.
 - `POINT` (10): `[owner][flags][count]{[x 2][y 2]}` - a navigator's pointer and pen, in quarter
@@ -256,3 +257,19 @@ so as an error (none is known to).
 - `PAUSED` (11), host: `[answer][seconds]` - to a guest's `PAUSE`: 1 the request is shown, 2
   asked again too soon (the seconds to wait), 3 turned down, 4 given (this guest may go on), 5
   the pause is the host's.
+- `PEN` (12), guest: `[on]` - a player draws for a while: it takes its hands off its slot (its
+  next record lets go of what it held) and the host shows it in `ROSTER` with its slot and role
+  1, which lets its `POINT`s through; `[0]` gives the hands back, role 0 again. A guest whose
+  host does not show it so within 2 seconds takes its hands back: the host is older and
+  ignores the message.
+- `WAIT` (13), host: `[seconds left][n]{[name][why]}` - the game waits for the guests lost
+  (a `HOLD` with why 5 holds it), each by name with why in words, the seconds counting down
+  to when the game goes on without them (the host may go on sooner); sent to every guest as it starts and as a guest
+  is crossed off. `[0][0]`: no more waiting. A guest older than
+  it ignores the message and shows the hold.
+
+Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
+answer (the 4 newest left out, still on their way) is its loss. A side that ends a link says
+why in its bye: `left` (it left, or the host ended the session), `dropped` (the host let the
+guest go), or `lost` (the sender stopped hearing the other side, or found the link broken).
+A build older than `lost` takes it as `left`.

@@ -71,6 +71,7 @@ static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	//
 static const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
 static const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEASES, UP_DEV
 static const char* upd_native_name[] = {"ask", "asked", "no", NULL};	// UPN_* order
+static const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
 
 // before Ask it was yes/no, and yes was the default, always written out: only no was chosen
 static int autorun_of(const std::string& val) {
@@ -102,6 +103,7 @@ void conf_init(char* confdir) {
 	conf.netplay.hostAtStart = 0;
 	conf.netplay.admitAll = 0;
 	conf.netplay.endOwn = 0;
+	conf.netplay.lostWait = NPLW_PLAYERS;
 #if defined(__linux) || defined(__APPLE__) || defined(__BSD)
 	if (confdir == NULL) {
 		// own directory, not the one upstream Xpeccy uses (~/.config/samstyle/xpeccy):
@@ -319,6 +321,7 @@ void saveConfig() {
 	fprintf(cfile, "netplay.hostatstart = %s\n", YESNO(conf.netplay.hostAtStart));
 	fprintf(cfile, "netplay.admitall = %s\n", YESNO(conf.netplay.admitAll));
 	fprintf(cfile, "netplay.sessionend = %s\n", conf.netplay.endOwn ? "mine" : "host");
+	fprintf(cfile, "netplay.guestlost = %s\n", lost_wait_name[conf.netplay.lostWait]);
 	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
 	// unset: the build's default, which a later build may change
 	if (conf.upd.check != UPC_UNSET) fprintf(cfile, "update.check = %s\n", upd_check_name[conf.upd.check]);
@@ -1664,6 +1667,7 @@ void loadConfig() {
 					if (pnam == "netplay.hostatstart") conf.netplay.hostAtStart = arg.b;
 					if (pnam == "netplay.admitall") conf.netplay.admitAll = arg.b;
 					if (pnam == "netplay.sessionend") conf.netplay.endOwn = (pval == "mine") ? 1 : 0;
+					if (pnam == "netplay.guestlost") conf.netplay.lostWait = rec_id(lost_wait_name, pval, NPLW_PLAYERS);
 					if ((pnam == "netplay.lobby") && !pval.empty()) conf.netplay.servers.push_back(pval);
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);
 					if (pnam == "update.channel") conf.upd.channel = (pval == "nightly") ? UP_DEV : rec_id(upd_channel_name, pval, -1);	// nightly: before 2026.9

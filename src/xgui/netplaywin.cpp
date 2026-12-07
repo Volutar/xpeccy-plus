@@ -250,6 +250,20 @@ static QComboBox* net_role_box() {
 	return box;
 }
 
+// a row's role as the window shows it: a navigator with a slot is a player drawing for a while
+#define NET_ROLE_DRAW	3
+static int net_role_shown(const netPlayer& p) {
+	return net_drawing(p) ? NET_ROLE_DRAW : p.role;
+}
+
+bool net_kick(QWidget* parent, int peer, const QString& name) {
+	QMessageBox box(QMessageBox::Question, "Netplay", QString("Kick %0 from the game?").arg(name), QMessageBox::Yes | QMessageBox::No, parent);
+	box.setTextFormat(Qt::PlainText);		// a guest's own words
+	if (box.exec() != QMessageBox::Yes) return false;
+	np_drop(peer, "Kicked by the host");
+	return true;
+}
+
 const netPlayer* net_me(const std::vector<netPlayer>& list) {
 	for (const netPlayer& p : list)
 		if (p.me) return &p;
@@ -670,6 +684,7 @@ class xNetPlayersWin : public QDialog {
 			QLabel* ping;
 			QLabel* loss;
 			QLabel* ver;
+			QToolButton* kick;		// the host's, on a guest's row
 		};
 		std::function<std::vector<netPlayer>()> who;
 		std::function<void(int, int)> setRole;
@@ -678,6 +693,7 @@ class xNetPlayersWin : public QDialog {
 		QLabel* note;
 		std::vector<row> rows;
 		bool host = false;
+		bool asking = false;		// a Kick's question open
 		void look();
 		void put(const row&);
 };
@@ -748,7 +764,7 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 	for (int c = 0; c < 8; c++) {
 		QLabel* l = new QLabel(QString("<b>%0</b>").arg(head[c]));
 		if (c == 5) l->setToolTip("The way there and back on the link to it");
-		if (c == 6) l->setToolTip("The share of the last 20 pings lost");
+		if (c == 6) l->setToolTip("Pings lost in the last 15 seconds");
 		if (c == 7) l->setToolTip("Its Xpeccy+; a version's tooltip has its commit and core");
 		grid->addWidget(l, 0, c, ((c == 0) || (c == 7)) ? Qt::AlignLeft : Qt::AlignHCenter);
 	}
@@ -769,6 +785,7 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 
 // the rows as the session stands: a player in or gone, the table as it came
 void xNetPlayersWin::look() {
+	if (asking) return;		// a Kick's question over its own row: the window waits, as it is
 	const npSyncStatus ss = np_sync_status();
 	if (ss.state == NPS_OFF) {
 		close();
@@ -794,6 +811,7 @@ void xNetPlayersWin::look() {
 			delete r.ping;
 			delete r.loss;
 			delete r.ver;
+			delete r.kick;
 		}
 		rows.clear();
 		int y = 1;
@@ -803,7 +821,9 @@ void xNetPlayersWin::look() {
 			r.name = new QLabel(p.me ? QString("<b>%0</b>").arg(p.name.toHtmlEscaped()) : p.name.toHtmlEscaped());
 			r.name->setTextFormat(Qt::RichText);
 			r.role = net_role_box();
-			r.role->setCurrentIndex(r.role->findData(p.role));
+			// drawing for a while: Player takes it back to the game
+			if (net_role_shown(p) == NET_ROLE_DRAW) r.role->insertItem(1, "Drawing", NET_ROLE_DRAW);
+			r.role->setCurrentIndex(r.role->findData(net_role_shown(p)));
 			r.role->setEnabled(host);
 			const int id = p.id;
 			r.color = net_color_button(p.color, host && (id >= 0), [this, id](int c) {if (setColor) setColor(id, c);});
@@ -828,6 +848,19 @@ void xNetPlayersWin::look() {
 			r.ver = net_build_label(p.build);
 			r.ver->setObjectName(QString("npVersion%0").arg(y));
 			grid->addWidget(r.ver, y, 7, Qt::AlignLeft);
+			r.kick = new QToolButton;
+			r.kick->setObjectName(QString("npKick%0").arg(y));
+			r.kick->setIcon(QIcon(":/images/cancel.png"));
+			r.kick->setAutoRaise(true);
+			r.kick->setToolTip("Kick from the game");
+			r.kick->setVisible(host && !p.me && (p.peer >= 0));
+			grid->addWidget(r.kick, y, 8, Qt::AlignHCenter);
+			connect(r.kick, &QToolButton::clicked, this, [this, peer = p.peer, name = p.name]() {
+				// the rows stay as they are meanwhile: this button among them
+				asking = true;
+				net_kick(this, peer, name);
+				asking = false;
+			});
 			// no slot: nothing of the machine to reach
 			r.keys->setVisible(slot >= 0);
 			r.mouse->setVisible(slot >= 0);
@@ -836,7 +869,8 @@ void xNetPlayersWin::look() {
 			const int peer = p.peer;
 			QComboBox* box = r.role;
 			connect(r.role, QOverload<int>::of(&QComboBox::activated), this, [this, peer, box](int i) {
-				if (setRole) setRole(peer, box->itemData(i).toInt());
+				const int role = box->itemData(i).toInt();
+				if (setRole && (role != NET_ROLE_DRAW)) setRole(peer, role);
 			});
 			auto changed = [this, slot]() {
 				for (const row& q : rows) if (q.who.slot == slot) put(q);
@@ -851,13 +885,13 @@ void xNetPlayersWin::look() {
 	for (size_t i = 0; i < rows.size(); i++) {
 		const netPlayer& p = players[i];
 		QComboBox* rb = rows[i].role;
-		if (!rb->view()->isVisible() && (rb->currentData().toInt() != p.role)) {
+		if (!rb->view()->isVisible() && (rb->currentData().toInt() != net_role_shown(p))) {
 			rb->blockSignals(true);
-			rb->setCurrentIndex(rb->findData(p.role));
+			rb->setCurrentIndex(rb->findData(net_role_shown(p)));
 			rb->blockSignals(false);
 		}
 		rows[i].ping->setText((p.ping >= 0) ? QString("%0 ms").arg(p.ping) : QString());
-		// from the first 20 pings on; a link with fewer shows a dash
+		// from the first pings counted on; a link with fewer shows a dash
 		rows[i].loss->setText((p.loss >= 0) ? QString("%0 %").arg(p.loss) : (p.ping >= 0) ? QString("-") : QString());
 	}
 	npSlotRule table[NP_SLOTS];

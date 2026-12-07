@@ -3,6 +3,7 @@
 #include "netplay_chan.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cstdlib>
 #include <cstring>
 
@@ -97,19 +98,19 @@ void npChan::sendAck() {
 	ackDue = false;
 }
 
-#define NP_LOSS_PINGS	20
-
 int npChan::lossPct() const {
-	// the last two may still be on their way
-	if (pingId < NP_LOSS_PINGS + 2) return -1;
-	int lost = 0;
-	for (int b = 2; b < NP_LOSS_PINGS + 2; b++)
-		if (!(pongs & (1u << b))) lost++;
-	return lost * 100 / NP_LOSS_PINGS;
+	// the pings of the last round trip and a ping more may still be on their way; the rest of
+	// the 64 kept, NP_LOSS_PINGS at most
+	const int skip = std::max<int>(NP_LOSS_SKIP, (srtt < 0) ? 0 : (int)(srtt / NP_PING_US) + 1);
+	const int span = std::min(NP_LOSS_PINGS, 64 - skip);
+	if ((span < 8) || (pingId < (uint32_t)(span + skip))) return -1;
+	const uint64_t mask = ((1ULL << span) - 1) << skip;
+	const int lost = span - (int)std::bitset<64>(pongs & mask).count();
+	return (lost * 100 + span / 2) / span;
 }
 
 void npChan::tick(int64_t nowUs) {
-	if (nowUs - pingAt >= 1000000) {
+	if (nowUs - pingAt >= NP_PING_US) {
 		uint8_t pkt[13];
 		pkt[0] = NP_PT_PING;
 		put32(pkt + 1, ++pingId);
@@ -222,7 +223,7 @@ bool npChan::input(const uint8_t* pkt, size_t size, int64_t nowUs) {
 				const int64_t sample = nowUs - (int64_t)get64(p + 4);
 				if (sample < 0) return true;
 				const uint32_t back = pingId - get32(p);
-				if (back < 32) pongs |= 1u << back;
+				if (back < 64) pongs |= 1ULL << back;
 				if (srtt < 0) {
 					srtt = sample;
 					rttvar = sample / 2;
