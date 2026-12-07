@@ -221,8 +221,7 @@ int hw_takes_gluk(const HardWare* hw) {
 	return hw && ((hw->id == HW_PENT) || (hw->id == HW_P1024) || (hw->id == HW_PHOENIX));
 }
 
-// the boards whose ports reach comp->cmos: ZX Evo, Profi v5, P1024 and the Gluk clock,
-// and SMUC's clock while the machine is set to have one (taken out, it is still its own)
+// whose ports reach comp->cmos; SMUC by ide->cfg, so a board taken out still counts
 int comp_has_cmos(Computer* comp) {
 	if (!comp || !comp->hw) return 0;
 	switch (comp->hw->id) {

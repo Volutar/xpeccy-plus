@@ -2177,6 +2177,7 @@ void SetupWin::applyMachine() {
 	Computer* comp = conf.zx;
 	// the Next sets these itself: what the hidden rows show is not put back on it
 	bool own = (comp->hw->id == HW_ZXNEXT);
+	bool cmos = comp_has_cmos(comp);
 // machine
 	emu_lock();		// roms and memory size are rebuilt below
 	xm_set_roms(roms);
@@ -2321,6 +2322,7 @@ void SetupWin::applyMachine() {
 	}
 	fillNextGroup();	// a power cycle above set the nextregs back
 	noteShown();		// for the next Apply with the window still open
+	if (cmos && !comp_has_cmos(comp)) xm_save_cmos();	// a clock taken out keeps what it was told
 }
 
 // The emulator's own settings, and the user's that live on the machine (mouse,
