@@ -12,6 +12,8 @@ Each docs/manual/shots/<name>.json says how one picture is made:
                                                      may not carry, as a game, downloaded once
                                                      into build/manual-files (from a .zip, the
                                                      file of that name in it, or "member")
+      "bezels": ["walnut.png", "walnut.json"]        files of {media} put into the config's
+                                                     bezels/ folder, as a skin of its own
       "prepare": ["{media}/GAME.TAP", "--bench", "2400", "--bench-save", "{media}/game.sna"]
                                                      a run with no window before the shot, as
                                                      to get into a game for a snapshot
@@ -369,6 +371,10 @@ def shoot(src, name, exe):
         make_media.main(media)
         for fname, fsrc in spec.get("files", {}).items():
             fetch(fname, fsrc, media)
+        # files of {media} that are the configuration's own skins (an overlay and its JSON)
+        for fname in spec.get("bezels", []):
+            (cfg / "bezels").mkdir(parents=True, exist_ok=True)
+            shutil.copy(media / fname, cfg / "bezels" / fname)
         prep = [a.replace("{media}", str(media)) for a in spec.get("prepare", [])]
         if prep:
             res = subprocess.run([str(c) for c in [exe, "--confdir", cfg, "--no-log"] + prep],

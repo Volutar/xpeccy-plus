@@ -62,6 +62,7 @@
 #include "xgui/netplaywin.h"
 #include "xcore/vscalers.h"
 #include "xgui/bezelskin.h"
+#include "xgui/overlayplacer.h"
 #include "xcore/sound.h"
 #include "xcore/log.h"
 #include "xcore/vfilters.h"
@@ -5067,12 +5068,32 @@ void SetupWin::fillPut() {
 	emit s_fill();
 }
 
+namespace {
+
+// tells a list's change made by a key or the wheel, the list closed, from a pick in the
+// open list
+class xKeyMark : public QObject {
+public:
+	bool keyed = false;
+	xKeyMark(QObject* par) : QObject(par) {}
+protected:
+	bool eventFilter(QObject*, QEvent* ev) override {
+		if ((ev->type() == QEvent::KeyPress) || (ev->type() == QEvent::Wheel)) {
+			keyed = true;
+			QTimer::singleShot(0, this, [this]() {keyed = false;});
+		}
+		return false;
+	}
+};
+
+} // anonymous namespace
+
 // The cabinet: a list of the skins and a pop-up of its sheet of sliders, shown in the
 // window at once as the side fill's are.
 void SetupWin::makeBezelPopup() {
-	ui.cbBezel->addItem(tr("None"), QString());
-	foreach(const QString& nam, bezel_names())
-		ui.cbBezel->addItem(bezel_title(nam), nam);
+	bezelList();
+	xKeyMark* keys = new xKeyMark(ui.cbBezel);
+	ui.cbBezel->installEventFilter(keys);
 	bezelPop = new QFrame(this, Qt::Popup);
 	bezelPop->setFrameShape(QFrame::StyledPanel);
 	bezelPop->setAutoFillBackground(true);
@@ -5092,23 +5113,47 @@ void SetupWin::makeBezelPopup() {
 		bezelPop->move(ui.tbBezel->mapToGlobal(QPoint(0, ui.tbBezel->height())));
 		bezelPop->show();
 	});
-	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
-		// with its own settings
-		bezel_pick(ui.cbBezel->currentData().toString());
+	// (an overlay removed or renamed: none may be on now)
+	connect(bezelSheet, &xBezelSheet::s_skins, this, [this]() {
+		bezelList();
+		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+	});
+	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, keys]() {
+		auto changed = [this]() {
+			emit s_fill();
+			showShotSize();
+			showRecSize();
+		};
+		if (ui.cbBezel->currentData().toString() == bezelAddItem) {
+			// Your overlay: one asked for, placed and on; none: the one of before stays
+			// (arrowed to: back on that one, no dialog)
+			if (!keys->keyed) overlay_add(this, changed);
+			bezelList();
+		} else {
+			// with its own settings
+			bezel_pick(ui.cbBezel->currentData().toString());
+		}
 		bezelSheet->load();
 		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
-		emit s_fill();
-		showShotSize();
-		showRecSize();
+		changed();
 	});
+}
+
+// the skins there are, Your overlay last; the one on picked
+void SetupWin::bezelList() {
+	const QSignalBlocker hold(ui.cbBezel);
+	ui.cbBezel->clear();
+	ui.cbBezel->addItem(tr("None"), QString());
+	foreach(const QString& nam, bezel_names())
+		ui.cbBezel->addItem(bezel_title(nam), nam);
+	ui.cbBezel->addItem(tr("Your overlay..."), bezelAddItem);
+	const int at = ui.cbBezel->findData(QString::fromStdString(conf.vid.bezel));
+	ui.cbBezel->setCurrentIndex((at < 0) ? 0 : at);
 }
 
 // the plain picture has no cabinet: the choice stays for a run with OpenGL
 void SetupWin::bezelToUi() {
-	ui.cbBezel->blockSignals(true);
-	const int at = ui.cbBezel->findData(QString::fromStdString(conf.vid.bezel));
-	ui.cbBezel->setCurrentIndex((at < 0) ? 0 : at);
-	ui.cbBezel->blockSignals(false);
+	bezelList();
 	ui.cbBezel->setEnabled(conf.vid.gl);
 	ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
 	bezelSheet->load();
@@ -5122,13 +5167,16 @@ void SetupWin::bezelTake() {
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		bezelWasVal[i] = *xBezelSheet::value(i);
 	bezelKept = bezel_store_take();
-	bezel_backdrop_mark();		// a picture picked from here on is put back if cancelled
+	bezel_files_mark();		// a picture picked from here on is put back if cancelled, an overlay added deleted
 }
 
 void SetupWin::bezelPut() {
 	bezel_store_put(bezelKept);
-	bezel_backdrop_undo();
-	bool same = (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside)
+	const bool files = bezel_files_undo();
+	// (an overlay removed is gone for good: none on)
+	if (!bezelWas.empty() && !bezel_names().contains(QString::fromStdString(bezelWas))) bezelWas.clear();
+	if (files) bezelList();
+	bool same = !files && (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside)
 		&& ((conf.vid.bezelDark != 0) == bezelWasDark) && (conf.vid.bezelBackdrop == bezelWasBackdrop);
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		same = same && (*xBezelSheet::value(i) == bezelWasVal[i]);

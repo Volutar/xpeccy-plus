@@ -641,6 +641,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fillBorderMenu();
 		QMenu* fillMenu;
 		QMenu* bezelMenu = nullptr;
+		QActionGroup* bezelGroup = nullptr;
+		void fillBezelMenu();
 		QDialog* bezelDlg = nullptr;	// Bezel > Settings...: the cabinet's sliders, by the window
 		xBezelSheet* bezelSheet = nullptr;
 		void bezelSettings();
@@ -1070,10 +1072,17 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QImage backPic;
 		QString bezelKey;		// the skin and depth the fit was told of
 		QString bezelName;		// the skin asked for last, read or not
+		int bezelSerial = -1;		// ...and the skins' files as they were then (bezel_skins_serial)
+		int bezelTried = -1;		// ...and an overlay's place tried on (bezel_overlay_try_serial)
+		QImage overlayScaled;		// the part of the overlay's PNG the window shows, at its size, rows up
+		QString overlayScaledKey;
 		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
+		// what is drawn is an overlay: its picture over the screen
+		bool overlayOn() const {return bezelOn && bezelSkin.overlay();}
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
 		bool bezelSync();
 		void bezelFace(const QRect& pic, const QSize& view);
+		void overlayFace(const QRect& glass, double rad, const QSize& view);
 		void bezelBackdrop(const QSize& view);
 		void dropTex(GLuint& tex, QString& key);
 		void putTex(GLuint& tex, const QImage& img, GLint wrap);

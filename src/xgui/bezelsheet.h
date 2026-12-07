@@ -8,6 +8,8 @@
 
 class QCheckBox;
 class QComboBox;
+class QGridLayout;
+class QPushButton;
 class xSlider;
 
 class xBezelSheet : public QWidget {
@@ -19,11 +21,17 @@ class xBezelSheet : public QWidget {
 		enum {Depth = 0, Ring, Glass, Slope, Corner, Reflect, ZoomX, ZoomY, Count};
 	signals:
 		void s_change();		// a setting moved: conf has it
+		void s_skins();			// the skins there are changed (an overlay removed, renamed)
 	private:
+		QGridLayout* grid;
 		xSlider* sld[Count];
 		QCheckBox* inside;
 		QCheckBox* dark;
 		QComboBox* backdrop;
+		QWidget* overlayRow;		// an overlay's own buttons: Place Screen, Remove
+		QPushButton* defaults;		// in the overlay's row while it shows
 		void byInside();
+		void byKind();
+		QWidget* dialogHost();
 		bool pickPicture();
 };

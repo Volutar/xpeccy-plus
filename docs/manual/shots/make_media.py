@@ -3,7 +3,8 @@
 Made here rather than taken from a real program, so a picture of the Tape Player or
 the Disk Manager shows nobody's work. demo.tap holds a BASIC program, a screen and a
 code block; demo.trd a TR-DOS disk with the same files and a label; demo.zip both tapes
-of a two-sided "game" and its disk, as an archive the open dialog lists.
+of a two-sided "game" and its disk, as an archive the open dialog lists; walnut.png and
+walnut.json a Bezel overlay of no make.
 """
 
 import struct
@@ -141,6 +142,47 @@ def main(out):
     (out / "exolon.lab").write_text(EXOLON_LAB, encoding="ascii")
     (out / "exolon.xbrk").write_text(EXOLON_XBRK, encoding="ascii")
     (out / "exolon.pok").write_bytes(EXOLON_POK.encode("ascii"))
+    make_overlay(out)
+
+
+def make_overlay(out):
+    # A frame of no make for the Bezel overlay's pictures: walnut round a rounded 4:3 hole
+    # with a lit edge and a shadow into it, and a brass plate below (Pillow, as the shots)
+    from PIL import Image, ImageDraw, ImageFilter
+    w, h = 1920, 1080
+    hole = (330, 90, 1260, 945)
+    img = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        t = y / (h - 1)
+        d.line([(0, y), (w, y)], fill=(int(92 - 40 * t), int(60 - 28 * t), int(38 - 18 * t), 255))
+    # the wood's grain: soft dark streaks across
+    grain = Image.new("L", (w, h), 0)
+    g = ImageDraw.Draw(grain)
+    for i in range(0, h, 7):
+        g.line([(0, i), (w, i + (i * 37) % 23 - 11)], fill=40 + (i * 53) % 50, width=2)
+    grain = grain.filter(ImageFilter.GaussianBlur(2))
+    img = Image.composite(Image.new("RGBA", (w, h), (30, 18, 10, 255)), img, grain)
+    d = ImageDraw.Draw(img)
+    x, y, hw, hh = hole
+    # a shadow round the hole, then the hole cut clear, then its lit edge
+    shade = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(shade).rounded_rectangle([x - 18, y - 18, x + hw + 18, y + hh + 18], radius=60, fill=170)
+    shade = shade.filter(ImageFilter.GaussianBlur(14))
+    img = Image.composite(Image.new("RGBA", (w, h), (8, 5, 3, 255)), img, shade)
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([x, y, x + hw - 1, y + hh - 1], radius=40, fill=255)
+    img.paste(Image.new("RGBA", (w, h), (0, 0, 0, 0)), (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([x - 4, y - 4, x + hw + 3, y + hh + 3], radius=44, outline=(150, 112, 70, 255), width=3)
+    # the plate, centred under the hole
+    px, py = w // 2 - 120, y + hh + 14
+    d.rounded_rectangle([px, py, px + 240, py + 26], radius=6, fill=(176, 141, 76, 255), outline=(110, 84, 40, 255), width=2)
+    for sx in (px + 12, px + 228):
+        d.ellipse([sx - 4, py + 9, sx + 4, py + 17], fill=(120, 92, 48, 255))
+    img.save(out / "walnut.png")
+    (out / "walnut.json").write_text('{\n\t"title": "Walnut Frame",\n\t"overlay": {"image": "walnut.png", "screen": [330, 90, 1260, 945]}\n}\n',
+        encoding="ascii")
 
 
 if __name__ == "__main__":

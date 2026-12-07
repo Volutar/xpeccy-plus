@@ -68,6 +68,17 @@ static char dasmbuf[256];
 extern int dasmrd(int adr, void* ptr);
 extern QString asm_labels(const QString&);
 
+// A widget the port names, by object name or else class name - the one in the window in front,
+// or in the modal one, first - in any window
+static QWidget* port_widget(const QString& name) {
+	QWidget* hit = NULL;
+	foreach(QWidget* w, QApplication::allWidgets()) {
+		if (!w->isVisible() || ((w->objectName() != name) && (name != w->metaObject()->className()))) continue;
+		if (!hit || w->window()->isActiveWindow() || (w->window() == QApplication::activeModalWidget())) hit = w;
+	}
+	return hit;
+}
+
 void MainWin::socketRead() {
 	// a dialog or a menu a command opens runs a nested loop, which may close the server
 	QPointer<QTcpSocket> sock = qobject_cast<QTcpSocket*>(sender());
@@ -492,18 +503,23 @@ void MainWin::socketRead() {
 			sock->write("\r\n");
 		}
 	} else if (com == "drag") {
-		// drag X1 Y1 X2 Y2 ... [hold]: the left button down at the first point of the window,
-		// through the others, up at the last (hold: still down there)
+		// drag [NAME] X1 Y1 X2 Y2 ... [hold]: the left button down at the first point of the
+		// window - or of a widget by NAME, in any window (click-widget's) - through the others,
+		// up at the last (hold: still down there)
 		const bool hold = (prm.last() == "hold");
-		const int n = (prm.size() - 1 - (hold ? 1 : 0)) / 2;
+		bool num = false;
+		prm.value(1).toInt(&num);
+		QPointer<QWidget> on = num ? NULL : port_widget(prm.value(1));
+		const int first = num ? 1 : 2;
+		const int n = (num || on) ? (prm.size() - first - (hold ? 1 : 0)) / 2 : 0;
 		QPointer<QWidget> w;
 		QPoint gp;
 		for (int i = 0; i < n; i++) {
-			const QPoint at(prm[1 + 2 * i].toInt(), prm[2 + 2 * i].toInt());
-			gp = frame->mapToGlobal(at);
+			const QPoint at(prm[first + 2 * i].toInt(), prm[first + 1 + 2 * i].toInt());
 			// this window's own widget there, whatever window is over it (copies side by side)
-			if (!i) w = frame->childAt(at);
+			if (!i) w = on ? on.data() : frame->childAt(at);
 			if (!w) break;
+			gp = on ? w->mapToGlobal(at) : frame->mapToGlobal(at);
 			QMouseEvent mev(i ? QEvent::MouseMove : QEvent::MouseButtonPress, w->mapFromGlobal(gp), gp,
 				i ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
 			QApplication::sendEvent(w, &mev);
@@ -621,13 +637,7 @@ void MainWin::socketRead() {
 		// click-widget NAME DX DY [right|shift]: at that point of a widget, by object name or
 		// else class name - the one in the window in front first - wherever the window is;
 		// shift: a left click with Shift held
-		QWidget* hit = NULL;
-		if (prm.size() > 3) {
-			foreach(QWidget* w, QApplication::allWidgets()) {
-				if (!w->isVisible() || ((w->objectName() != prm[1]) && (prm[1] != w->metaObject()->className()))) continue;
-				if (!hit || w->window()->isActiveWindow()) hit = w;
-			}
-		}
+		QWidget* hit = (prm.size() > 3) ? port_widget(prm[1]) : NULL;
 		if (hit) {
 			QPoint pos(prm[2].toInt(), prm[3].toInt());
 			QPoint gp = hit->mapToGlobal(pos);
@@ -676,11 +686,7 @@ void MainWin::socketRead() {
 		// in front first. A hex field takes hex, a spin box a number, a list the text of
 		// an item (an editable one any text), a tab bar the text of a tab, a box to tick 1 or 0,
 		// a slider its position, a line the rest of the command, spaces and all
-		QWidget* hit = NULL;
-		foreach(QWidget* w, QApplication::allWidgets()) {
-			if (!w->isVisible() || (w->objectName() != prm.value(1))) continue;
-			if (!hit || w->window()->isActiveWindow()) hit = w;
-		}
+		QWidget* hit = port_widget(prm.value(1));
 		QString val = QString(arr).trimmed().mid(com.size()).trimmed().mid(prm.value(1).size()).trimmed();
 		bool ok = (hit != NULL);
 		if (xHexSpin* hs = qobject_cast<xHexSpin*>(hit)) {
@@ -716,11 +722,7 @@ void MainWin::socketRead() {
 		// type NAME TEXT: keys typed into a widget, by object name or else class name - the
 		// one in the window in front first - as its own key events, so it reacts as to
 		// typing; \n is Enter
-		QWidget* hit = NULL;
-		foreach(QWidget* w, QApplication::allWidgets()) {
-			if (!w->isVisible() || ((w->objectName() != prm.value(1)) && (prm.value(1) != w->metaObject()->className()))) continue;
-			if (!hit || w->window()->isActiveWindow() || (w->window() == QApplication::activeModalWidget())) hit = w;
-		}
+		QWidget* hit = port_widget(prm.value(1));
 		QString txt = QString(arr).trimmed().mid(com.size()).trimmed().mid(prm.value(1).size()).trimmed();
 		txt.replace("\\n", "\n");
 		if (hit) {

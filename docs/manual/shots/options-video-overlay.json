@@ -1,0 +1,19 @@
+{
+  "config": {
+    "GENERAL": {
+      "machine": "zx128"
+    },
+    "VIDEO": {
+      "bezel": "walnut"
+    }
+  },
+  "bezels": ["walnut.png", "walnut.json"],
+  "steps": [
+    ["wait", 3000],
+    ["run", "menu-action View/Display/Bezel/Settings..."],
+    ["wait", 1000],
+    ["click-nowait", "bezelPlace", 8, 8],
+    ["wait", 1500]
+  ],
+  "frames": []
+}

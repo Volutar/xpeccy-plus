@@ -131,6 +131,17 @@ struct xBezelSkin {
 	QString backdropImage;
 	QColor backdrop() const;
 	QString backdropFile() const;		// Your picture: the user's, else the skin's own; empty: none
+	// An overlay: a picture of the user's own laid over the screen, which shows in a
+	// rectangle of it; the cabinet's numbers above do not apply to one
+	QString overlayFile;		// a PNG of the config's bezels/; empty: a cabinet
+	QRect overlayScreen;		// the screen's rectangle in the PNG's pixels
+	QImage overlayImage;		// the PNG, premultiplied, magenta made clear (load, not loadInfo)
+	bool overlayCut = false;	// its rectangle mostly opaque (a picture with no hole): cut clear
+	bool overlay() const {return !overlayFile.isEmpty();}
+	QString overlayPath() const;		// its PNG's whole path
+	// the screen's rectangle set, held inside the picture, its glass and cut with it; false:
+	// less than 8 pixels across or down there
+	bool placeScreen(const QRect& r);
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
 	// ...its name, title, order and suits only: what the lists need
@@ -171,15 +182,42 @@ QImage bezel_hex_tile(int height);
 #define	BEZEL_HEX_CELLS	4		// its lattice: cells across, double rows down (pointy top)
 #define	BEZEL_HEX_ROWS	2
 // a picture picked for the backdrop, copied in as bezels/backdrop.png or .jpg: BEZEL_PIC_*
-enum {BEZEL_PIC_OK = 0, BEZEL_PIC_KIND, BEZEL_PIC_BIG, BEZEL_PIC_COPY};
+enum {BEZEL_PIC_OK = 0, BEZEL_PIC_KIND, BEZEL_PIC_BIG, BEZEL_PIC_COPY, BEZEL_PIC_SMALL};
 #define	BEZEL_PIC_MOST	64e6		// pixels at most
+#define	BEZEL_PIC_LEAST	8		// ...and an overlay's least width and height
 int bezel_backdrop_take(const QString& file);
-void bezel_backdrop_mark();		// the picks so far kept (Options applied, opened)
-void bezel_backdrop_undo();		// ...or the pictures of before put back (cancelled)
+// The pictures' changes since the mark (Options opened, applied) undone (Options cancelled):
+// the backdrop picture of before back, overlays added deleted, ones placed put back; true:
+// an overlay's files changed
+void bezel_files_mark();
+bool bezel_files_undo();
 int bezel_backdrop_serial();		// counts the changes
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name
 QStringList bezel_names();
 QString bezel_title(const QString& name);
+bool bezel_is_overlay(const QString& name);
+int bezel_skins_serial();		// counts the changes to the skins' files (overlays added, placed, removed)
+
+// Overlays: a PNG copied into the config's bezels/ with a skin JSON beside it.
+// a PNG read for one: premultiplied, #ff00ff and what is near it made clear; null: not a PNG, too big
+// (the last one read is kept till forgotten: no overlay on)
+QImage bezel_overlay_image(const QString& file);
+void bezel_overlay_forget();
+// the screen's place in it found: the clear region round its middle (or the largest one), its
+// bounding box, 8 x 8 at the least; empty: none
+QRect bezel_overlay_hole(const QImage& img);
+QRect bezel_overlay_found(const QString& file);		// ...of that PNG, kept with it
+// a PNG taken in as a new overlay (its name in *name, its title the file's): BEZEL_PIC_*
+int bezel_overlay_take(const QString& file, QString* name);
+// the screen's rectangle tried on, over the one its JSON says, till cleared
+void bezel_overlay_try(const QString& name, const QRect& screen);
+void bezel_overlay_untry();
+int bezel_overlay_try_serial();		// counts the tries
+bool bezel_overlay_tried(const QString& name, QRect* screen);		// false: none for it
+// ...or written into its JSON; false: it could not be
+bool bezel_overlay_save(const QString& name, const QString& title, const QRect& screen);
+// its PNG and JSON deleted, its kept values forgotten
+void bezel_overlay_remove(const QString& name);
 
 // Each skin keeps its own settings, the user's changes over what it says (bezels/values.conf).
 // what it says itself, and the defaults where it says nothing

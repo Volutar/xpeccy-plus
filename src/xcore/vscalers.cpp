@@ -134,6 +134,22 @@ void vid_set_bezel_glass(double aspect) {
 	bezelAspect = aspect;
 }
 
+static bool bezelOverlay = false;
+
+void vid_set_bezel_overlay(bool on) {
+	bezelOverlay = on;
+}
+
+bool vid_bezel_inside() {
+	return conf.vid.bezelInside && !bezelOverlay;
+}
+
+static QSize bezelMost;
+
+void vid_set_bezel_most(const QSize& most) {
+	bezelMost = most;
+}
+
 void vid_set_dpr(double dpr) {
 	if (dpr > 0) fitDpr = dpr;
 }
@@ -270,7 +286,7 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	double xscale, double dpr, QRect* glassOut, double* unitOut) {
 	const vCoord crop = vid_crop_size(vid, mode);
 	// the glass's height in picture heights (Fill inside: the room the margins leave)
-	const bool shaped = conf.vid.gl && (bezelAspect > 0.0) && keepRatio && !conf.vid.bezelInside && vid_bezel_room();
+	const bool shaped = conf.vid.gl && (bezelAspect > 0.0) && keepRatio && !vid_bezel_inside() && vid_bezel_room();
 	double tall = 1.0;
 	if (shaped) {
 		const double rows = std::max(crop.y, 1);
@@ -298,7 +314,7 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
 		double h = room.height() / (1.0 + mt + mb);
 		if (keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
-		if (conf.vid.bezelInside) {
+		if (vid_bezel_inside()) {
 			// the margins go by h, not by the picture: a border shown first makes it taller
 			const double base = h * dpr;
 			glass = QRect(int(ml * base + 0.5), int(mb * base + 0.5), 0, 0);
@@ -315,10 +331,26 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	vidFit f = vid_fit(vid, mode, inner, zoom, keepRatio, intScale, fillBorder, xscale, dpr);
 	if (cab && room.isEmpty()) {
 		// the window is the cabinet's size
-		const int left = int(ml * f.h + 0.5);
-		const int top = int(mt * f.h + 0.5);
-		f.roomW = f.w + left + int(mr * f.h + 0.5);
-		f.roomH = f.h + top + int(mb * f.h + 0.5);
+		int left = int(ml * f.h + 0.5);
+		int right = int(mr * f.h + 0.5);
+		int top = int(mt * f.h + 0.5);
+		int bottom = int(mb * f.h + 0.5);
+		if (bezelOverlay && bezelMost.isValid()) {
+			// an overlay with a small hole is many pictures across: the window no bigger than the
+			// screen, the picture where it stands in it, the overlay past the edges as with Zoom
+			const int roomX = std::max(0, bezelMost.width() - f.w);
+			const int roomY = std::max(0, bezelMost.height() - f.h);
+			if (left + right > roomX) {
+				left = int(double(left) * roomX / (left + right));
+				right = roomX - left;
+			}
+			if (top + bottom > roomY) {
+				top = int(double(top) * roomY / (top + bottom));
+				bottom = roomY - top;
+			}
+		}
+		f.roomW = f.w + left + right;
+		f.roomH = f.h + top + bottom;
 		f.x = left;
 		f.y = top;
 		f.devW = int(f.roomW * dpr + 0.5);

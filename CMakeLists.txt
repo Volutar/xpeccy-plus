@@ -297,6 +297,7 @@ set(MOCFILES
 	./src/xgui/heatwin.h
 	./src/xgui/displaysheet.h
 	./src/xgui/bezelsheet.h
+	./src/xgui/overlayplacer.h
 	./src/xgui/debuga/dbg_sndchip.h
 	./src/xgui/evowin.h
 	./src/xgui/debuga/dbg_evo.h
