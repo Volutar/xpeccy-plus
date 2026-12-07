@@ -19,7 +19,7 @@ before that point is upstream's history and is not repeated here.
   version is shown in words. A guest takes the host's machine as it is, its ROMs found by
   their content. A lost connection pauses the game and says why, with Rejoin; the host
   can wait for players to rejoin (Options > Network > On disconnect). A player can draw for a while
-  and keep its place (Tools > Netplay > Draw). The status bar shows the loss beside the ping.
+  and keep its place (Tools > Netplay > Draw). The host can kick a guest from Players. The status bar shows the loss beside the ping.
 - **Stutter in the log**: when pictures reach the window late, the log says so at most once a second,
   and whether the emulation or the window held them up.
 - **Crisp Text**: View > Crisp Text (Alt+C) draws the small text of e-zines, newspapers and
