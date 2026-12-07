@@ -157,6 +157,7 @@ The picture is drawn over the screen, alpha blended; its clear parts, and magent
 (`#ff00ff`, and colors within 16 of it on each channel), are seen through. It is scaled so
 the rectangle is the glass, which has the rectangle's shape: a narrower picture fills its
 width, the top and bottom of its border under the picture - never the screen. A picture
-wider than the rectangle's shape fits its height, its sides under the picture. Of
+wider than the rectangle's shape fits its height, its sides under the picture. A rectangle
+more opaque than clear (a picture with no hole) is cut clear, so the screen shows. Of
 `settings` only `backdrop` applies; the cabinet's keys (`slope`, `face`, `shapes`...) are not
 read. `title` and `order` as for any skin.
