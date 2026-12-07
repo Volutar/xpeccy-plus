@@ -160,4 +160,5 @@ width, the top and bottom of its border under the picture - never the screen. A 
 wider than the rectangle's shape fits its height, its sides under the picture. A rectangle
 more opaque than clear (a picture with no hole) is cut clear, so the screen shows. Of
 `settings` only `backdrop` applies; the cabinet's keys (`slope`, `face`, `shapes`...) are not
-read. `title` and `order` as for any skin.
+read. Of the user's settings, Zoom, Dark room and Backdrop apply. `title` and `order` as for
+any skin.
