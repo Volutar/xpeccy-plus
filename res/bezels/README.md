@@ -138,3 +138,25 @@ cabinet but for that much at its sides (its `x` and `w` unused); and, from a top
 `downTo` - its bottom that far above the cabinet's, however tall that is (its `h` unused).
 
 **Dark room** (the settings' tick) shows any cabinet in a dim warm light, its lamps glowing.
+
+## An overlay
+
+A skin may be a picture of the user's own laid over the screen instead of a cabinet: a PNG
+of the config's `bezels/` and the screen's rectangle in its pixels, `[x, y, w, h]`.
+View > Display > Bezel > Add Overlay... writes one (the picture copied in beside it, the
+rectangle found as the clear region round its middle) and places it.
+
+```
+{
+	"title": "My Frame",
+	"overlay": {"image": "my-frame.png", "screen": [330, 90, 1260, 945]}
+}
+```
+
+The picture is drawn over the screen, alpha blended; its clear parts, and magenta
+(`#ff00ff`, and colors within 16 of it on each channel), are seen through. It is scaled so
+the rectangle is the glass, which has the rectangle's shape: a narrower picture fills its
+width, the top and bottom of its border under the picture - never the screen. A picture
+wider than the rectangle's shape fits its height, its sides under the picture. Of
+`settings` only `backdrop` applies; the cabinet's keys (`slope`, `face`, `shapes`...) are not
+read. `title` and `order` as for any skin.
