@@ -144,9 +144,9 @@ back (see [Mouse](hotkeys.md#mouse)).
 
 - Drag the picture with the left button to move the window. A click without a drag still
   belongs to the machine, and a grabbed mouse never moves the window.
-- Drag an edge or a corner to resize it. The picture is fitted to the new size as in a
-  resized window; **View > Size** gives it a scale's own size.
-- Push the pointer to the top edge and hold it there: the menu bar comes down, as in
+- Drag a side, the bottom edge or a corner to resize it; the picture is fitted to the new
+  size, and **View > Size** gives it a scale's own size.
+- Hold the pointer at the top edge, between its corners: the menu bar comes down, as in
   fullscreen. The right-click menu has **Borderless Window** to give the frame back.
 
 The borderless window keeps its own place and size: turned on again, or at the next start,
