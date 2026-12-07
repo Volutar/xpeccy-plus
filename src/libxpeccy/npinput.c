@@ -611,8 +611,8 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	unsigned long long h = 0xcbf29ce484222325ULL;
 	// The time the chips and the tape only counted, made into their ticks: when that is
 	// done is no part of the state - one count over a stretch comes out as the counts
-	// over its parts (ay_flush, tape_settle, the Next's UARTs run up to now, the GS's
-	// CPU run out of a skipped loop as a snapshot has it); and what the mixing works out
+	// over its parts (ay_flush, tape_settle, the Next's UARTs and the GS's CPU run up to
+	// now: a frame run live leaves the GS at its last sample); and what the mixing works out
 	// from the state before it reads it, worked out (saa_settle)
 	aymChip* chip[4] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC, comp->ts->chipD};
 	for (int i = 0; i < 4; i++)
@@ -620,7 +620,7 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	tape_settle(comp->tape);
 	if ((comp->hw->id == HW_ZXNEXT) && comp->next) nx_uart_run(comp, nx_now(comp));
 	if (comp->saa) saa_settle(comp->saa);
-	if (comp->gs) gsSettle(comp->gs);
+	if (comp->gs) gsFlush(comp->gs);
 	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
 	if (comp->gs && comp->gs->enable && comp->gs->mem)
 		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
