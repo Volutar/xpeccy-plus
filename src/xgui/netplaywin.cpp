@@ -676,6 +676,7 @@ class xNetPlayersWin : public QDialog {
 			QLabel* ping;
 			QLabel* loss;
 			QLabel* ver;
+			QToolButton* kick;		// the host's, on a guest's row
 		};
 		std::function<std::vector<netPlayer>()> who;
 		std::function<void(int, int)> setRole;
@@ -800,6 +801,7 @@ void xNetPlayersWin::look() {
 			delete r.ping;
 			delete r.loss;
 			delete r.ver;
+			delete r.kick;
 		}
 		rows.clear();
 		int y = 1;
@@ -836,6 +838,18 @@ void xNetPlayersWin::look() {
 			r.ver = net_build_label(p.build);
 			r.ver->setObjectName(QString("npVersion%0").arg(y));
 			grid->addWidget(r.ver, y, 7, Qt::AlignLeft);
+			r.kick = new QToolButton;
+			r.kick->setObjectName(QString("npKick%0").arg(y));
+			r.kick->setIcon(QIcon(":/images/cancel.png"));
+			r.kick->setAutoRaise(true);
+			r.kick->setToolTip("Kick from the game");
+			r.kick->setVisible(host && !p.me && (p.peer >= 0));
+			grid->addWidget(r.kick, y, 8, Qt::AlignHCenter);
+			const QString kname = p.name;
+			connect(r.kick, &QToolButton::clicked, this, [this, peer = p.peer, kname]() {
+				if (QMessageBox::question(this, "Players", QString("Kick %0 from the game?").arg(kname)) != QMessageBox::Yes) return;
+				np_drop(peer, "Kicked by the host");
+			});
 			// no slot: nothing of the machine to reach
 			r.keys->setVisible(slot >= 0);
 			r.mouse->setVisible(slot >= 0);

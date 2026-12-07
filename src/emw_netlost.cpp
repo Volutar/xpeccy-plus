@@ -42,6 +42,7 @@ static QFrame* net_overlay(QWidget* parent, const char* name) {
 
 static QPushButton* net_button(const QString& text, const char* name) {
 	QPushButton* b = new QPushButton(text);
+	if (text == "Continue") b->setIcon(QIcon(":/images/play-green.png"));		// as Start at the start
 	b->setObjectName(name);
 	b->setFocusPolicy(Qt::NoFocus);
 	return b;
@@ -334,7 +335,7 @@ void MainWin::netWaitShow() {
 	for (const netLost& l : netWaiting)
 		lines << QString("%0 - %1").arg(l.name.toHtmlEscaped(), l.why.isEmpty() ? QString(NP_WHY_LOST) : l.why.toHtmlEscaped());
 	lines << "";
-	lines << QString("Continuing in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
+	lines << QString("Resuming in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
 	netWaitText->setText(lines.join("<br>"));
 	netWaitGo->setVisible(host);		// the host goes on at once if it wants; at zero by itself
 	netWaitBox->show();
