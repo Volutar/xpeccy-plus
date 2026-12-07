@@ -84,6 +84,8 @@ page of **Options** to see the number in the top right corner of the picture.
 - Drop a file onto the picture to open it (see [Run a program](getting-started.md#run-a-program)).
 - Click with the middle button to grab the mouse for a program that uses one. Click
   again to let the mouse go.
+- Drag the picture with the left button to move the window, while the mouse is not
+  grabbed. In fullscreen, in a maximized window and in the Debugger the window stays put.
 - Hold Alt and turn the mouse wheel to change the volume.
 - If the pointer stays still over the picture for 2 seconds, it hides itself; move the
   mouse to bring it back. [View > Auto-Hide Pointer](view.md#auto-hide-pointer) turns this
