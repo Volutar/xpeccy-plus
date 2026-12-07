@@ -180,7 +180,9 @@ host's. **Loss** is the share of pings lost in the last 15 seconds. **Version** 
 one's Xpeccy+, its build's commit and core in the tooltip; a build that emulates the machine
 in another way than yours is in italics (see [Playing together](#playing-together)).
 
-A guest joins in the role it chose in the **Join** window. The host
+A guest joins in the role it chose in the **Join** window. The host's {icon}`cancel` at the
+end of a guest's row kicks it from the game, once the host says yes; the guest sees
+**Dropped by** and the host's name. The host
 changes anyone's role with one click, its own too; **Everyone Observes**, a hotkey
 with no key of its own at first (see [Hotkeys](hotkeys.md#netplay)), makes every guest an observer
 at once, and the host a player. A player becoming an observer, or the other way round, gets
