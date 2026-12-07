@@ -1,11 +1,12 @@
 # Tapes
 
-```{index} tape, TAP, TZX
+```{index} tape, TAP, TZX, PZX
 ```
 
 The machine has a tape recorder: it plays a tape image into the machine's EAR input, and
-records what the machine saves. Xpeccy+ reads `.tap`, `.tzx` and `.wav` tapes and
-saves `.tap` and `.wav`.
+records what the machine saves. Xpeccy+ reads `.tap`, `.tzx`, `.pzx` and `.wav` tapes and
+saves `.tap` and `.wav`. A `.pzx` gives the level of every pulse, high or low, as the tape
+had it: a loader that tells them apart loads from it as from the real tape.
 
 ## Putting a tape in
 
@@ -73,7 +74,7 @@ Each row is one block of the tape:
 | {icon}`clock` | how long the block plays |
 | **Size** | bytes in the block |
 | **Content** | the name in the header, in bold, or the kind of block in italics: *program*, *code*, *number array*, *character array*, *header*, *data*, or *custom* for a signal that is not bytes |
-| **Info** | what the header says, such as `PROGRAM LINE 10` or `CODE 32768,6912`, or the text a TZX gives the block |
+| **Info** | what the header says, such as `PROGRAM LINE 10` or `CODE 32768,6912`, or the text a TZX or PZX gives the block |
 
 The block the tape is at is marked, and the list keeps it in view as the tape plays.
 
@@ -188,10 +189,10 @@ its blocks go onto the tape at once.
 its own file. If the tape has no file yet, such as a tape you have just recorded, it asks
 for a file name.
 
-Xpeccy+ does not write TZX, and a `.wav` is a recording rather than a tape file. So for a
-tape opened from a `.tzx` or a `.wav`, it asks for a new name instead, to save the tape as
-`.tap`. Only a tape of standard blocks can become a `.tap`. Export any other tape as a WAV
-recording (see below).
+Xpeccy+ does not write TZX or PZX, and a `.wav` is a recording rather than a tape file. So
+for a tape opened from a `.tzx`, a `.pzx` or a `.wav`, it asks for a new name instead, to
+save the tape as `.tap`. Only a tape of standard blocks can become a `.tap`. Export any other
+tape as a WAV recording (see below).
 
 As with a disk, Xpeccy+ asks about a changed tape before you eject it or open another
 tape, and when the emulator closes: **Tape: game.tap has been changed. Do you

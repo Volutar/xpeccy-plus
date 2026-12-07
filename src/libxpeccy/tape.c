@@ -106,6 +106,7 @@ void blkClear(TapeBlock *blk) {
 // the label blocks read in from here on will carry. NULL clears it
 
 void tap_set_text(Tape* tap, const char* txt) {
+	tap->blkUtf8 = 0;
 	if (txt == NULL) {
 		tap->blkText[0] = 0;
 	} else {
@@ -221,6 +222,7 @@ TapeBlockInfo tapGetBlockInfo(Tape* tap, int blk) {
 	inf.type = TAPE_DATA;
 	if (tapGetBlockHeader(block, &inf)) inf.type = TAPE_HEAD;
 	strcpy(inf.text, block->text);
+	inf.textUtf8 = block->textUtf8;
 	inf.hasBytes = block->hasBytes;
 	inf.size = tapGetBlockSize(block);
 	inf.time = block->time;
@@ -1057,6 +1059,7 @@ void tap_add_block(Tape* tap, TapeBlock block) {
 	tap->changed = 1;		// a loader clears it again as it names the tape
 	TapeBlock blk = block;
 	strcpy(blk.text, tap->blkText);
+	blk.textUtf8 = tap->blkUtf8 ? 1 : 0;
 	blk.data = malloc(blk.sigCount * sizeof(TapeSignal));
 	memcpy(blk.data, block.data, blk.sigCount * sizeof(TapeSignal));
 

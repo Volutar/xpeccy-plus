@@ -734,6 +734,7 @@ static xFileTypeInfo ft_tab[] = {
 	{FL_SNX, 0, ".snx", "*.snx", load_snx, NULL, "SNX snapshot"},
 	{FL_TAP, 0, ".tap", "*.tap", loadTAP, saveTAP, "TAP tape image"},
 	{FL_TZX, 0, ".tzx", "*.tzx", loadTZX, NULL, "TZX tape image"},
+	{FL_PZX, 0, ".pzx", "*.pzx", loadPZX, NULL, "PZX tape image"},
 	{FL_WAV, 0, ".wav", "*.wav", loadWAV, save_wav, "WAV recording"},
 	{FL_SCL, 1, ".scl", "*.scl", loadSCL, saveSCL, "SCL disk image"},
 	{FL_TRD, 1, ".trd", "*.trd", loadTRD, saveTRD, "TRD disk image"},
@@ -767,7 +768,7 @@ static xFileTypeInfo ft_dum = {FL_NONE, 0, NULL, NULL, NULL, NULL, "Dummy entry"
 // 4 : tape (block count > 0)
 static xFileGroupInfo fg_tab[] = {
 	{FG_SNAPSHOT, ".szx", -1, "Snapshot", NULL, {FL_SZX, FL_SNA, FL_Z80, FL_SPG, FL_NEX, FL_SNX, 0}},
-	{FG_TAPE, ".tap", 4, "Tape", NULL, {FL_TAP, FL_TZX, FL_WAV, 0}},
+	{FG_TAPE, ".tap", 4, "Tape", NULL, {FL_TAP, FL_TZX, FL_PZX, FL_WAV, 0}},
 	// before the drives: a filter's group is the last name it starts with
 	{FG_DISKS, ".trd", 0, "Disk", NULL, {DISK_TYPES}},
 	{FG_DISK_A, ".trd", 0, "Disk A", NULL, {DISK_TYPES}},
@@ -1002,6 +1003,8 @@ static xFilerError err_tab[] = {
 	{ERR_RZX_REC, "This machine cannot be recorded"},
 	{ERR_TZX_SIGN, "Wrong TZX signature"},
 	{ERR_TZX_UNKNOWN, "Unknown TZX block"},
+	{ERR_PZX_SIGN, "Wrong PZX signature"},
+	{ERR_PZX_VERSION, "Unsupported PZX version"},
 	{ERR_TRD_LEN, "Incorrect TRD size"},
 	{ERR_TRD_SIGN, "Not a TR-DOS disk"},
 	{ERR_UDI_SIGN, "Wrong UDI signature"},
@@ -1171,6 +1174,7 @@ static int as_kind_of(int ftype) {
 	switch (ftype) {
 		case FL_TAP:
 		case FL_TZX:
+		case FL_PZX:
 		case FL_WAV:
 			return AS_TAPE;
 		case FL_SCL:
@@ -2167,6 +2171,7 @@ static xTapeReader mount_tape_reader(int ftype) {
 	switch (ftype) {
 		case FL_TAP: return tap_read;
 		case FL_TZX: return tzx_read;
+		case FL_PZX: return pzx_read;
 		case FL_WAV: return wav_read;
 	}
 	return nullptr;

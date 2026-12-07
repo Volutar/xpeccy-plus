@@ -41,6 +41,9 @@ before that point is upstream's history and is not repeated here.
   magenta is seen through too. The screen is placed by dragging it over the picture, as in
   OBS, and the window shows each change at once.
 
+- **PZX tapes**: `.pzx` images open like any other tape, each pulse high or low as the tape had
+  it, so a loader that needs the right polarity loads from them.
+
 ### Changed
 
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).

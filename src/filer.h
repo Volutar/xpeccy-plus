@@ -32,7 +32,8 @@ enum {
 	FL_POK,
 	FL_NEX,
 	FL_SNX,
-	FL_SCR		// a ZX screen: shown over the machine (MainWin::viewOpen)
+	FL_SCR,		// a ZX screen: shown over the machine (MainWin::viewOpen)
+	FL_PZX
 };
 
 enum {

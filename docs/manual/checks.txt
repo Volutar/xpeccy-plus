@@ -5,6 +5,7 @@ en snapshot
 en fullscreen
 en Options
 en TZX
+en PZX
 en turbo
 en gamepad
 en rewind
