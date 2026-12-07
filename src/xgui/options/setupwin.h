@@ -135,6 +135,9 @@ class SetupWin : public QDialog {
 		int fillWas[7];			// sideFill, the five, fillBorder, as applied
 		void makeFillPopup();
 		void makeBezelPopup();
+		void bezelList();
+		// the Bezel list's last item, Your overlay: no skin's name (a file name has no line break)
+		const QString bezelAddItem = QStringLiteral("\n+");
 		void bezelToUi();
 		void bezelTake();
 		void bezelPut();

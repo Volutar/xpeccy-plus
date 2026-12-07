@@ -5,6 +5,7 @@
 
 #include <QFileInfo>
 #include <QImageReader>
+#include <QPainter>
 
 #include <algorithm>
 #include <cmath>
@@ -50,6 +51,7 @@ const char* aroundDrawBody() {
 		"uniform float u_rad;\n"
 		"uniform int u_fill;\n"
 		"uniform int u_bezel;\n"
+		"uniform int u_overlay;\n"
 		"uniform vec4 u_bz;\n"
 		"uniform float u_glassR;\n"
 		"uniform vec4 u_sides;\n"
@@ -160,7 +162,7 @@ const char* aroundDrawBody() {
 		"    }\n"
 		// (cover is in the picture's light already: the look's shader multiplied by it)
 		"    float shown = min(cover, glassIn);\n"
-		"    if ((u_only == 0) && (shown > 0.999)) {\n"
+		"    if ((u_only == 0) && (shown > 0.999) && (u_overlay == 0)) {\n"
 		"        fragColor = vec4(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb, 1.0);\n"
 		"        return;\n"
 		"    }\n"
@@ -225,6 +227,15 @@ const char* aroundDrawBody() {
 		"            if ((u_backRun != 0) && (bt.a > 0.004) && (ft.a < 1.0))\n"
 		"                glow = vec3(1.0, 0.03, 0.015) * (0.5 * bt.a * hexRun(vec2(bq.x, 1.0 - bq.y) * u_backHex, u_backTime));\n"
 		"        }\n"
+		"    }\n"
+		// An overlay: what is behind it, the screen in its glass (black where the look cut its
+		// corners), and its picture over all of them, dimmed as the backdrop in a dark room
+		"    if (u_overlay != 0) {\n"
+		"        col = (col + glow) * (1.0 - glassIn);\n"
+		"        if (shown > 0.0) col += lin(texelFetch(u_seen, ivec2(gl_FragCoord.xy), 0).rgb) * (shown / cover);\n"
+		"        if (ft.a > 0.0) col = mix(col, lin(ft.rgb / ft.a) * u_backLit, ft.a);\n"
+		"        fragColor = vec4(enc(col), 1.0);\n"
+		"        return;\n"
 		"    }\n"
 		"    vec2 hg = 0.5 * u_glass.zw;\n"
 		"    vec2 pc = gl_FragCoord.xy - u_glass.xy - hg;\n"
@@ -438,11 +449,15 @@ bool MainWin::seenTarget(const QSize& view) {
 bool MainWin::bezelSync() {
 	const bool old = (!conf.vid.shader.empty() && chain.legacyFile()) || (aroundState < 0);
 	const QString name = old ? QString() : QString::fromStdString(conf.vid.bezel);
-	const QString key = QString("%1|%2|%3|%4").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelRing);
+	const int serial = bezel_skins_serial();
+	const QString key = QString("%1|%2|%3|%4|%5").arg(name).arg(conf.vid.bezelDepth).arg(conf.vid.bezelInside ? 1 : 0).arg(conf.vid.bezelRing)
+		.arg(serial);
 	if (key == bezelKey) return false;
 	bezelKey = key;
-	if (name != bezelName) {
+	// (an overlay added, placed or removed: read again)
+	if ((name != bezelName) || (serial != bezelSerial)) {
 		bezelName = name;
+		bezelSerial = serial;
 		bezelSkin = xBezelSkin();
 		QString err;
 		if (!name.isEmpty() && !bezelSkin.load(name, &err)) {
@@ -452,9 +467,18 @@ bool MainWin::bezelSync() {
 		faceKey.clear();
 	}
 	bezelOn = !bezelSkin.name.isEmpty();
+	bezelOverlay = bezelOn && bezelSkin.overlay();
+	vid_set_bezel_overlay(bezelOverlay);
 	vid_set_bezel_glass(bezelOn ? bezelSkin.glassAspect : 0.0);
 	if (!bezelOn) {
 		vid_set_bezel_margins(0, 0, 0, 0);
+	} else if (bezelOverlay) {
+		// its picture round the screen's rectangle, the glass of that rectangle's shape
+		const QRect& r = bezelSkin.overlayScreen;
+		const QSize sz = bezelSkin.overlayImage.size();
+		const double h = r.height();
+		vid_set_bezel_glass(r.width() / h);
+		vid_set_bezel_margins(r.x() / h, (sz.width() - r.x() - r.width()) / h, r.y() / h, (sz.height() - r.y() - r.height()) / h);
 	} else {
 		// rim, slope (as bezel_geom draws it), face, a little behind; its feet below - none of the last two with Fill inside
 		double side[4];
@@ -474,7 +498,7 @@ bool MainWin::bezelSync() {
 QRect MainWin::glassRect(const QRect& pic) {
 	if (!bezelOn || (std::fabs(widgetDpr(this) - drawDpr) > 1e-9)) return pic;
 	const QRect g(drawGX, drawGY, drawGW, drawGH);
-	if (!conf.vid.bezelInside) return ((drawGH < drawPH) && pic.contains(g)) ? g : pic;
+	if (!vid_bezel_inside()) return ((drawGH < drawPH) && pic.contains(g)) ? g : pic;
 	// (the picture is over the glass by a dot and a logical pixel at the most: else it is not its glass)
 	const int over = int(std::ceil(pic.height() / double(std::max(conf.zx->vid->vsze.y, 1)) + drawDpr)) + 1;
 	return g.adjusted(-over, -over, over, over).contains(pic) ? g : pic;
@@ -488,6 +512,10 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 	const QRect glass = glassRect(pic);
 	// (the look's own round corners are the glass's while the glass is not wider than the picture)
 	const double rad = pic.contains(glass) ? glassRadius(pic) : 0.0;
+	if (bezelOverlay) {
+		overlayFace(glass, rad, view);
+		return;
+	}
 	const double unit = ((std::fabs(widgetDpr(this) - drawDpr) < 1e-9) && (drawUnit > 0.0)) ? drawUnit : pic.height() / 100.0;
 	bezelGeom = bezel_geom(bezelSkin, glass, unit, rad, conf.vid.bezelRing, conf.vid.bezelDepth, conf.vid.bezelGlass, conf.vid.bezelSlope);
 	bezelGeom.outerRad = conf.vid.bezelCorner / 10.0 * unit;		// the user's, not the skin's
@@ -504,6 +532,43 @@ void MainWin::bezelFace(const QRect& pic, const QSize& view) {
 		+ (conf.vid.bezelDark ? "|dark" : "") + (onAir ? "|air" : "");
 	if (faceTex && (key == faceKey)) return;
 	putTex(faceTex, bezel_face(bezelSkin, bezelGeom, unit, view, conf.vid.bezelDark, onAir), GL_CLAMP_TO_EDGE);
+	faceKey = key;
+}
+
+// An overlay's picture as the face: scaled so its screen's rectangle is the glass, at whole
+// pixels - one resampling, the screen's edges on the glass's (a picture wider than the
+// rectangle's shape: by the height, the rectangle in the glass's middle)
+void MainWin::overlayFace(const QRect& glass, double rad, const QSize& view) {
+	bezelGeom = xBezelGeom();
+	bezelGeom.glassRad = rad;
+	const QString key = QString("overlay|%1|%2|%3,%4,%5,%6|%7x%8").arg(bezelSkin.name).arg(bezelSerial).arg(glass.x()).arg(glass.y())
+		.arg(glass.width()).arg(glass.height()).arg(view.width()).arg(view.height());
+	if (faceTex && (key == faceKey)) return;
+	const QImage& png = bezelSkin.overlayImage;
+	const QRect& r = bezelSkin.overlayScreen;
+	const double ky = glass.height() / double(r.height());
+	// (the glass is the rectangle's shape to a pixel's rounding: its width too)
+	const bool shape = std::fabs(glass.width() - r.width() * ky) <= 2.0;
+	const double kx = shape ? glass.width() / double(r.width()) : ky;
+	// made that size by averaging (a 4K picture in a small window), then where its rectangle
+	// lands on the glass, rounded; QPainter's rows go down
+	const QSize fit(std::max(1, int(std::lround(png.width() * kx))), std::max(1, int(std::lround(png.height() * ky))));
+	const double fx = fit.width() / double(png.width());
+	const double fy = fit.height() / double(png.height());
+	const double left = shape ? glass.x() : glass.x() + (glass.width() - r.width() * fx) / 2.0;
+	const QPoint at(int(std::lround(left - r.x() * fx)), int(std::lround(view.height() - glass.y() - glass.height() - r.y() * fy)));
+	QImage img(view, QImage::Format_RGBA8888_Premultiplied);
+	img.fill(Qt::transparent);
+	{
+		const QImage scaled = (fit == png.size()) ? png : png.scaled(fit, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+		QPainter p(&img);
+		p.drawImage(at, scaled);
+	}
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+	putTex(faceTex, img.flipped(Qt::Vertical), GL_CLAMP_TO_EDGE);
+#else
+	putTex(faceTex, img.mirrored(), GL_CLAMP_TO_EDGE);
+#endif
 	faceKey = key;
 }
 
@@ -529,7 +594,7 @@ void MainWin::putTex(GLuint& tex, const QImage& img, GLint wrap) {
 // behind the cabinet: carbon (cells 1/135 of the height), the hexagons or a picture; carbon if not there
 void MainWin::bezelBackdrop(const QSize& view) {
 	const int back = conf.vid.bezelBackdrop;
-	if ((back <= BEZEL_BACK_NONE) || (back >= BEZEL_BACK_COUNT) || conf.vid.bezelInside) {
+	if ((back <= BEZEL_BACK_NONE) || (back >= BEZEL_BACK_COUNT) || vid_bezel_inside()) {
 		dropTex(backTex, backKey);
 		return;
 	}
@@ -632,6 +697,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1f(aroundDraw.loc("u_rad"), GLfloat(only ? 0.0 : glassRadius(pic)));
 	glUniform1i(aroundDraw.loc("u_fill"), fill);
 	glUniform1i(aroundDraw.loc("u_bezel"), bezel ? 1 : 0);
+	glUniform1i(aroundDraw.loc("u_overlay"), (bezel && bezelOverlay) ? 1 : 0);
 	if (!bezel) return;
 	const xBezelGeom& g = bezelGeom;
 	glUniform4f(aroundDraw.loc("u_bz"), GLfloat(g.ring), GLfloat(g.slope), GLfloat(g.openRad), GLfloat(g.slopeRad));
@@ -790,11 +856,15 @@ void MainWin::aroundPaint(const QRect* clip) {
 			const GLint wrap = (conf.vid.sideFill == SFILL_MIRROR) ? GL_MIRRORED_REPEAT : GL_CLAMP_TO_EDGE;
 			aroundOk = chain.soften(aroundSoft, seen.tex, from, sz, GL_RGBA8, wrap, 2.2f, false);
 		}
+		// (an overlay reflects nothing)
+		if (bezelOverlay) chain.softDrop(bezelSoft);
 		if (bezel && aroundOk) {
-			// the reflection's own copy: the fill's follows the fill's Blur
-			const QSize sz((vid->vsze.x + 1) / 2, (vid->vsze.y + 1) / 2);
-			aroundOk = chain.soften(bezelSoft, seen.tex, from, sz, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, false);
-			if (aroundOk) {
+			if (!bezelOverlay) {
+				// the reflection's own copy: the fill's follows the fill's Blur
+				const QSize sz((vid->vsze.x + 1) / 2, (vid->vsze.y + 1) / 2);
+				aroundOk = chain.soften(bezelSoft, seen.tex, from, sz, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, false);
+			}
+			if (aroundOk && !bezelOverlay) {
 				// wider and wider copies of it, down to the whole picture's mean
 				glBindTexture(GL_TEXTURE_2D, bezelSoft.tex);
 				glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -825,7 +895,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 	glViewport(0, 0, view.width(), view.height());
 	glUseProgram(aroundDraw.id());
 	aroundUniforms(pic, view, false, own ? 1 : (edges ? 2 : 0), bezel);
-	const GLuint tex[4] = {seen.tex, own ? aroundSoft.tex : seen.tex, bezel ? faceTex : seen.tex, bezel ? bezelSoft.tex : seen.tex};
+	const GLuint tex[4] = {seen.tex, own ? aroundSoft.tex : seen.tex, bezel ? faceTex : seen.tex, (bezel && !bezelOverlay) ? bezelSoft.tex : seen.tex};
 	glActiveTexture(GL_TEXTURE4);
 	glBindTexture(GL_TEXTURE_2D, (bezel && backTex) ? backTex : seen.tex);
 	for (int i = 3; i >= 0; i--) {

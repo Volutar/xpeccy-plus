@@ -131,6 +131,12 @@ struct xBezelSkin {
 	QString backdropImage;
 	QColor backdrop() const;
 	QString backdropFile() const;		// Your picture: the user's, else the skin's own; empty: none
+	// An overlay: a picture of the user's own laid over the screen, which shows in a
+	// rectangle of it; the cabinet's numbers above do not apply to one
+	QString overlayFile;		// a PNG of the config's bezels/; empty: a cabinet
+	QRect overlayScreen;		// the screen's rectangle in the PNG's pixels
+	QImage overlayImage;		// the PNG, premultiplied, magenta made clear (load, not loadInfo)
+	bool overlay() const {return !overlayFile.isEmpty();}
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);
 	// ...its name, title, order and suits only: what the lists need
@@ -180,6 +186,28 @@ int bezel_backdrop_serial();		// counts the changes
 // the skins there are, by name: by their `order` (the built-in ones say theirs), then by file name
 QStringList bezel_names();
 QString bezel_title(const QString& name);
+bool bezel_is_overlay(const QString& name);
+int bezel_skins_serial();		// counts the changes to the skins' files (overlays added, placed, removed)
+
+// Overlays: a PNG copied into the config's bezels/ with a skin JSON beside it.
+// a PNG read for one: premultiplied, #ff00ff and what is near it made clear; null: not a PNG, too big
+QImage bezel_overlay_image(const QString& file);
+// the screen's place in it found: the clear region round its middle (or the largest one), its
+// bounding box; empty: none
+QRect bezel_overlay_hole(const QImage& img);
+// a PNG taken in as a new overlay (its name in *name, its title the file's): BEZEL_PIC_*
+int bezel_overlay_take(const QString& file, QString* name);
+// the screen's rectangle and the title tried on: what the skin of that name reads till cleared
+void bezel_overlay_try(const QString& name, const QString& title, const QRect& screen);
+void bezel_overlay_untry();
+// ...or written into its JSON; false: it could not be
+bool bezel_overlay_save(const QString& name, const QString& title, const QRect& screen);
+// its PNG and JSON deleted, its kept values forgotten
+void bezel_overlay_remove(const QString& name);
+// The changes since the mark (Options opened, applied) undone (Options cancelled): overlays
+// added deleted, ones placed put back; true: there were some
+void bezel_overlay_mark();
+bool bezel_overlay_undo();
 
 // Each skin keeps its own settings, the user's changes over what it says (bezels/values.conf).
 // what it says itself, and the defaults where it says nothing

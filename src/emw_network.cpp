@@ -655,6 +655,27 @@ void MainWin::socketRead() {
 		} else {
 			sock->write("nothing\r\n");
 		}
+	} else if (com == "drag-widget") {
+		// drag-widget NAME X1 Y1 X2 Y2 ...: drag as drag does, at those points of a widget, by
+		// object name or else class name - the one in the window in front first - in any window
+		QPointer<QWidget> hit;
+		foreach(QWidget* w, QApplication::allWidgets()) {
+			if (!w->isVisible() || ((w->objectName() != prm.value(1)) && (prm.value(1) != w->metaObject()->className()))) continue;
+			if (!hit || w->window()->isActiveWindow() || (w->window() == QApplication::activeModalWidget())) hit = w;
+		}
+		const int n = (prm.size() - 2) / 2;
+		QPoint pos;
+		for (int i = 0; hit && (i < n); i++) {
+			pos = QPoint(prm[2 + 2 * i].toInt(), prm[3 + 2 * i].toInt());
+			QMouseEvent mev(i ? QEvent::MouseMove : QEvent::MouseButtonPress, pos, hit->mapToGlobal(pos),
+				i ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+			QApplication::sendEvent(hit, &mev);
+		}
+		if (hit && (n > 0)) {
+			QMouseEvent rls(QEvent::MouseButtonRelease, pos, hit->mapToGlobal(pos), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+			QApplication::sendEvent(hit, &rls);
+		}
+		sock->write((hit && (n > 0)) ? "ok\r\n" : "nothing\r\n");
 	} else if (com == "pick") {
 		// pick NAME TEXT: a list's item picked as the user picks it (its activated goes out,
 		// which set-value's change does not send), by object name - the window in front first

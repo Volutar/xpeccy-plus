@@ -1,5 +1,6 @@
 #include "bezelsheet.h"
 #include "bezelskin.h"
+#include "overlayplacer.h"
 
 #include "xgui.h"
 #include "xcore/xcore.h"
@@ -10,6 +11,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMessageBox>
@@ -56,6 +58,7 @@ int* xBezelSheet::value(int i) {
 
 xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	QGridLayout* lay = new QGridLayout(this);
+	grid = lay;
 	for (int i = 0; i < Count; i++) {
 		sld[i] = slider_row(lay, i, rows[i]);
 		connect(sld[i], &QSlider::valueChanged, this, [this, i](int val) {
@@ -104,6 +107,39 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		emit s_change();
 	});
 	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
+	// an overlay's: its screen placed again, or it removed (with its picture)
+	overlayRow = new QWidget;
+	QHBoxLayout* orow = new QHBoxLayout(overlayRow);
+	orow->setContentsMargins(0, 0, 0, 0);
+	QPushButton* place = new QPushButton(tr("Place Screen..."));
+	place->setObjectName("bezelPlace");
+	place->setAutoDefault(false);
+	place->setToolTip(tr("Where the picture shows in the overlay"));
+	QPushButton* drop = new QPushButton(tr("Remove"));
+	drop->setObjectName("bezelRemove");
+	drop->setAutoDefault(false);
+	drop->setToolTip(tr("Removes the overlay and its picture"));
+	orow->addWidget(place);
+	orow->addWidget(drop);
+	lay->addWidget(overlayRow, Count + 3, 0, 1, 2, Qt::AlignLeft);
+	connect(place, &QPushButton::clicked, this, [this]() {
+		const QString name = QString::fromStdString(conf.vid.bezel);
+		if (!bezel_is_overlay(name)) return;
+		overlay_place(dialogHost(), name, [this]() {emit s_change();});
+		emit s_skins();
+	});
+	connect(drop, &QPushButton::clicked, this, [this]() {
+		const QString name = QString::fromStdString(conf.vid.bezel);
+		if (!bezel_is_overlay(name)) return;
+		QWidget* host = dialogHost();
+		if (QMessageBox::question(host, tr("Remove Overlay"), tr("Remove the overlay \"%1\" and its picture?").arg(bezel_title(name)))
+			!= QMessageBox::Yes) return;
+		bezel_overlay_remove(name);
+		bezel_pick(QString());
+		load();
+		emit s_skins();
+		emit s_change();
+	});
 	QPushButton* def = slider_defaults(lay, Count + 3, "bezelDefaults", rows, sld, 0);
 	connect(def, &QPushButton::released, this, [this]() {
 		const QString name = QString::fromStdString(conf.vid.bezel);
@@ -119,14 +155,20 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	load();
 }
 
-// Your picture: one asked for and copied into the config; false: none taken, and none there before
-bool xBezelSheet::pickPicture() {
-	// (from the Options pop-up: it goes first, or it would hold the dialog's clicks)
+// what a dialog of the sheet's stands over: its window
+// (from the Options pop-up: it goes first, or it would hold the dialog's clicks)
+QWidget* xBezelSheet::dialogHost() {
 	QWidget* host = window();
 	if (host->windowType() == Qt::Popup) {
 		host->hide();
 		if (host->parentWidget()) host = host->parentWidget()->window();
 	}
+	return host;
+}
+
+// Your picture: one asked for and copied into the config; false: none taken, and none there before
+bool xBezelSheet::pickPicture() {
+	QWidget* host = dialogHost();
 	xBezelSkin sk;
 	const QString was = sk.backdropFile();
 	const QString file = QFileDialog::getOpenFileName(host, tr("Backdrop picture"), was.isEmpty() ? QString() : QFileInfo(was).path(),
@@ -145,8 +187,24 @@ bool xBezelSheet::pickPicture() {
 
 // a cabinet as wide as the window has no corners of its own, nothing behind it
 void xBezelSheet::byInside() {
+	const bool over = bezel_is_overlay(QString::fromStdString(conf.vid.bezel));
 	sld[Corner]->setEnabled(!conf.vid.bezelInside);
-	backdrop->setEnabled(!conf.vid.bezelInside);
+	backdrop->setEnabled(over || !conf.vid.bezelInside);
+}
+
+// An overlay has none of a cabinet's own: no depth, rim, corners or reflection, and it is not
+// made as wide as the window. Their rows hidden, its own buttons shown
+void xBezelSheet::byKind() {
+	const bool over = bezel_is_overlay(QString::fromStdString(conf.vid.bezel));
+	for (int i = Depth; i <= Reflect; i++) {
+		for (int c = 0; c < 2; c++) {
+			if (QLayoutItem* it = grid->itemAtPosition(i, c)) {
+				if (it->widget()) it->widget()->setVisible(!over);
+			}
+		}
+	}
+	inside->setVisible(!over);
+	overlayRow->setVisible(over);
 }
 
 void xBezelSheet::load() {
@@ -162,5 +220,6 @@ void xBezelSheet::load() {
 		dark->setChecked(conf.vid.bezelDark);
 		backdrop->setCurrentIndex(qBound(0, conf.vid.bezelBackdrop, BEZEL_BACK_COUNT - 1));
 	}
+	byKind();
 	byInside();
 }

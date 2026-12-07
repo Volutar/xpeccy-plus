@@ -79,6 +79,10 @@ void vid_set_bezel_margins(double left, double right, double top, double bottom)
 void vid_set_bezel_glass(double aspect);
 // a cabinet is in use: it has been given room (none for one that is named and not drawn)
 bool vid_bezel_room();
+// an overlay is in use: its picture is not made as wide as the window (Fill inside does not apply)
+void vid_set_bezel_overlay(bool on);
+// Fill inside as it applies: conf.vid.bezelInside, not with an overlay
+bool vid_bezel_inside();
 
 // Where the frame goes inside the window, in window pixels. The picture is
 // always drawn at a whole multiple of the dot, so this is the window itself in

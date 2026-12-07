@@ -65,6 +65,7 @@
 #include "xcore/saves.h"
 #include "watcher.h"
 #include "xgui/bezelskin.h"
+#include "xgui/overlayplacer.h"
 #include "xgui/favorites.h"
 #include "xgui/xgui.h"
 #include "xcore/framelate.h"
@@ -4157,38 +4158,12 @@ void MainWin::initMenuBar() {
 	// a monitor's cabinet around the picture: none, or one of the skins. It stands in the
 	// Display menu, after the looks (fillUserMenu)
 	bezelMenu = new xMenu("Bezel", this);
-	QActionGroup* bezGrp = new QActionGroup(bezelMenu);
-	QStringList bnames = bezel_names();
-	bnames.prepend(QString());
-	foreach(const QString& bnam, bnames) {
-		act = bezelMenu->addAction(bnam.isEmpty() ? QString("None") : bezel_title(bnam));
-		act->setCheckable(true);
-		act->setData(bnam);
-		act->setObjectName("bezelItem");
-		bezGrp->addAction(act);
-		connect(act, &QAction::triggered, this, [this, bnam]() {
-			// with its own settings
-			bezel_pick(bnam);
-			fillPreview();
-			saveConfig();
-		});
-		if (bnam.isEmpty()) bezelMenu->addSeparator();
-	}
-	// its sliders, to set while the picture is looked at
-	bezelMenu->addSeparator();
-	act = bezelMenu->addAction(QIcon(":/images/settings.png"), "Settings...");
-	act->setObjectName("bezelSettings");
-	connect(act, &QAction::triggered, this, &MainWin::bezelSettings);
+	fillBezelMenu();
 	connect(shdMenu, &QMenu::aboutToShow, this, [this]() {
 		bezelMenu->setEnabled(conf.vid.gl);
 	});
-	connect(bezelMenu, &QMenu::aboutToShow, this, [this]() {
-		const QString cur = QString::fromStdString(conf.vid.bezel);
-		foreach(QAction* act, bezelMenu->actions()) {
-			if (act->objectName() == "bezelItem") act->setChecked(act->data().toString() == cur);
-			else if (act->objectName() == "bezelSettings") act->setEnabled(!cur.isEmpty());
-		}
-	});
+	// (made again each time: overlays come and go)
+	connect(bezelMenu, &QMenu::aboutToShow, this, &MainWin::fillBezelMenu);
 	ratioAct = cutAction(viewMenu, "Keep Aspect Ratio", XCUT_RATIO, "display");
 	ratioAct->setCheckable(true);
 	ratioAct->setIconVisibleInMenu(false);	// a setting: its tick, which an icon would take the place of
@@ -5049,6 +5024,45 @@ void MainWin::fillBorderMenu() {
 
 // Bezel > Settings...: the cabinet's sliders in a window of their own, beside the
 // picture they change; the config is written when it closes
+// The Bezel menu: None, the skins, Add Overlay, Settings
+void MainWin::fillBezelMenu() {
+	bezelMenu->clear();
+	delete bezelGroup;
+	bezelGroup = new QActionGroup(bezelMenu);
+	const QString cur = QString::fromStdString(conf.vid.bezel);
+	QStringList bnames = bezel_names();
+	bnames.prepend(QString());
+	foreach(const QString& bnam, bnames) {
+		QAction* act = bezelMenu->addAction(bnam.isEmpty() ? QString("None") : bezel_title(bnam));
+		act->setCheckable(true);
+		act->setChecked(bnam == cur);
+		act->setData(bnam);
+		act->setObjectName("bezelItem");
+		bezelGroup->addAction(act);
+		connect(act, &QAction::triggered, this, [this, bnam]() {
+			// with its own settings
+			bezel_pick(bnam);
+			fillPreview();
+			saveConfig();
+		});
+		if (bnam.isEmpty()) bezelMenu->addSeparator();
+	}
+	// a picture of the user's own over the screen
+	bezelMenu->addSeparator();
+	QAction* act = bezelMenu->addAction("Add Overlay...");
+	act->setObjectName("bezelAddOverlay");
+	connect(act, &QAction::triggered, this, [this]() {
+		overlay_add(this, [this]() {fillPreview();});
+		bezel_overlay_mark();		// (no Cancel past the placing window's)
+		saveConfig();
+	});
+	// its sliders, to set while the picture is looked at
+	act = bezelMenu->addAction(QIcon(":/images/settings.png"), "Settings...");
+	act->setObjectName("bezelSettings");
+	act->setEnabled(!cur.isEmpty());
+	connect(act, &QAction::triggered, this, &MainWin::bezelSettings);
+}
+
 void MainWin::bezelSettings() {
 	if (!bezelDlg) {
 		bezelDlg = new QDialog(this);
@@ -5060,7 +5074,8 @@ void MainWin::bezelSettings() {
 		lay->addWidget(bezelSheet);
 		connect(bezelSheet, &xBezelSheet::s_change, this, &MainWin::fillPreview);
 		connect(bezelDlg, &QDialog::finished, this, [this]() {
-			bezel_backdrop_mark();		// (no Cancel here: a picture picked stays)
+			bezel_backdrop_mark();		// (no Cancel here: a picture picked stays, an overlay placed too)
+			bezel_overlay_mark();
 			saveConfig();
 		});
 	}

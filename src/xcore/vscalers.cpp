@@ -134,6 +134,16 @@ void vid_set_bezel_glass(double aspect) {
 	bezelAspect = aspect;
 }
 
+static bool bezelOverlay = false;
+
+void vid_set_bezel_overlay(bool on) {
+	bezelOverlay = on;
+}
+
+bool vid_bezel_inside() {
+	return conf.vid.bezelInside && !bezelOverlay;
+}
+
 void vid_set_dpr(double dpr) {
 	if (dpr > 0) fitDpr = dpr;
 }
@@ -270,7 +280,7 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	double xscale, double dpr, QRect* glassOut, double* unitOut) {
 	const vCoord crop = vid_crop_size(vid, mode);
 	// the glass's height in picture heights (Fill inside: the room the margins leave)
-	const bool shaped = conf.vid.gl && (bezelAspect > 0.0) && keepRatio && !conf.vid.bezelInside && vid_bezel_room();
+	const bool shaped = conf.vid.gl && (bezelAspect > 0.0) && keepRatio && !vid_bezel_inside() && vid_bezel_room();
 	double tall = 1.0;
 	if (shaped) {
 		const double rows = std::max(crop.y, 1);
@@ -298,7 +308,7 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
 		double h = room.height() / (1.0 + mt + mb);
 		if (keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
-		if (conf.vid.bezelInside) {
+		if (vid_bezel_inside()) {
 			// the margins go by h, not by the picture: a border shown first makes it taller
 			const double base = h * dpr;
 			glass = QRect(int(ml * base + 0.5), int(mb * base + 0.5), 0, 0);
