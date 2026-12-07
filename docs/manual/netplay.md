@@ -55,7 +55,7 @@ Asking** in the **Netplay** menu turns it on or off while you host.
 
 While you host, the **Netplay** menu lists the guests, each with its ping and its path:
 **direct**, or **relay** for one that goes through the server's relay. Click a guest to
-drop it. Untick **Take New Guests** to take the session off the list; the guests who are
+kick it. Untick **Take New Guests** to take the session off the list; the guests who are
 in stay. **Leave** ends the session for everyone.
 
 ## Joining a session
@@ -249,8 +249,8 @@ When a guest loses connection, the host's **On disconnect** on the
   the game continues by itself.
 - **Wait for anyone** - the same for a navigator or an observer too.
 
-A guest that gets no machine from the host for 20 seconds sees **The host is not
-responding**, with **Wait** and **Leave**.
+A guest that gets no machine from the host for 20 seconds (a paused host sends none) sees
+**Waiting for the host**, with **Wait** and **Leave**.
 
 ## The light
 
