@@ -119,6 +119,33 @@ Settings...**, open its settings. The window shows every change at once.
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either. Cabinets of your own are small text files: see `res/bezels/README.md`.
 
+### Your own overlay
+
+```{index} overlay, Add Overlay, frame of your own
+```
+
+An overlay is a picture of your own laid over the screen - a frame, a TV, a room - with a
+clear hole where the screen shows, as frames for streams are made. **View > Display > Bezel >
+Add Overlay...**, or **Your overlay...** at the end of the **Bezel** list here, asks for a PNG
+picture. Its clear parts are seen through, and so is magenta (#FF00FF), which many frames use
+for it. The picture is copied into the configuration's `bezels` folder, the hole is found by
+itself, and the **Place the Screen** window opens:
+
+![Placing the screen in an overlay](images/options-video-overlay.png)
+
+The frame with handles is where the screen goes. Drag it to move it, drag a handle to size
+it, or move it with the arrow keys, ten pixels at a time with Shift. **X**, **Y**, **Width**
+and **Height** are its place in the picture's own pixels; **Reset** puts it back on the hole
+that was found; **Title** is the overlay's name in the Bezel list. The window shows each
+change at once. **Cancel** leaves the overlay as it was, and a new one is taken away again.
+
+The overlay is fitted into the window whole, as a cabinet is, and the screen keeps its shape:
+in a hole wider than the picture, the top and bottom of the border go under the frame first,
+never the screen itself. Its settings are **Zoom**, **Dark room** - the picture dimmed - and
+**Backdrop**, which shows through its clear parts and around it. **Place Screen...** opens
+the window again; **Remove** deletes the overlay and its picture. To share an overlay, give
+its PNG and the `.json` file of the same name from the `bezels` folder.
+
 ## VSync
 
 ```{index} VSync, tearing, refresh rate
