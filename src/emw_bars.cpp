@@ -824,7 +824,7 @@ void MainWin::tbMenu(const QPoint& pos, int idx) {
 
 // what the settings and the screen mode say is shown; updateWindow sizes the window after it
 void MainWin::showBars() {
-	bool full = conf.vid.fullScreen;
+	bool full = barsOver();
 	// hidden, not just covered: a widget off screen costs the frame nothing
 	bool native = frame->menuBar()->isNativeMenuBar();
 	if (!native)
@@ -833,7 +833,8 @@ void MainWin::showBars() {
 		mbShowAct->setVisible(!native);
 		mbShowAct->setChecked(conf.win.menubar);
 	}
-	if (mbBackAct) mbBackAct->setVisible(mbHidden());
+	if (mbBackAct) mbBackAct->setVisible(mbHidden() && !conf.win.borderless);
+	if (blBackAct) blBackAct->setVisible(conf.win.borderless && !conf.vid.fullScreen);
 	bool tb = conf.win.toolbar && !full && !mbHidden();	// a hidden menu bar takes it along
 	if (!tb) tbLetGo();		// hidden, its button lets go of the mode
 	toolBar->setVisible(tb);
@@ -1002,6 +1003,7 @@ void MainWin::syncActions() {
 	tip += QString(" - volume %0%").arg(conf.snd.vol.master);
 	if (muteAct->toolTip() != tip) muteAct->setToolTip(tip);	// a change repaints the button
 	fullAct->setChecked(conf.vid.fullScreen);
+	blAct->setChecked(conf.win.borderless);
 	topAct->setChecked(conf.win.onTop);
 	ptrAct->setChecked(conf.win.ptrHide);
 	ratioAct->setChecked(conf.vid.keepRatio);

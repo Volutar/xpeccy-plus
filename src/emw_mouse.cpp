@@ -46,11 +46,18 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	pressTaken = false;
 	clickResumed = false;		// (a release lost in a switch to fullscreen: not this press's)
 	dotHeld = false;
+	blDrag = BLD_NONE;
 	if (scrView.on && (ev->button() == Qt::LeftButton)) {
 		pressTaken = true;
 		viewEnd();
 		scrView.clickAt = ev->timestamp();
 		clickResumed = true;		// its release is not the machine's
+		return;
+	}
+	// the borderless window's edge: resized from it, the machine never sees the press
+	if ((ev->button() == Qt::LeftButton) && blEdgePress(at, QPoint(ev->xGlobalX, ev->xGlobalY))) {
+		pressTaken = true;
+		clickResumed = true;
 		return;
 	}
 	if (comp->flgDBG) {
@@ -75,6 +82,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 					x_mouse_press(comp, XM_LMB, 0);
 				} else {
 					netPenPress(at);		// netplay: a stroke, if this side may draw
+					blArm(QPoint(ev->xGlobalX, ev->xGlobalY));	// a drag from here moves the window
 				}
 				break;
 			case Qt::RightButton:
@@ -105,6 +113,7 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 
 void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	dotHeld = false;
+	if (ev->button() == Qt::LeftButton) blDrag = BLD_NONE;
 	// netplay: a stroke ends; one drawn by a drag takes no mouse
 	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
 	if (clickResumed) {
@@ -120,8 +129,7 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 			case Qt::LeftButton:
 				if (grabMice) {
 					x_mouse_release(comp, XM_LMB);
-				} else if (!drew && !(ev->modifiers() & Qt::AltModifier) && comp->mouse->enable
-						&& (comp->mouse->used || (paceClockNs() - mouseReadAt < MOUSE_READ_NS))) {
+				} else if (!drew && !(ev->modifiers() & Qt::AltModifier) && mouseWouldGrab()) {
 					mouseGrabOn();		// a click takes it only while a program reads it
 				}
 				break;
@@ -352,7 +360,9 @@ void MainWin::mouseClip(bool on) {
 
 void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	netPtrMove(QPointF(ev->xEventX, ev->xEventY));		// netplay: this side's pointer for the others
+	if (blDrag && blDragTo(ev)) return;
 	if (!mouseHeld()) {
+		if (!ev->buttons()) blHover(QPoint(ev->xEventX, ev->xEventY));
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {
 			calcCoords(QPoint(ev->xEventX, ev->xEventY), dotHeld || (conf.zx->flgDBG && (ev->modifiers() & Qt::AltModifier)));
@@ -360,6 +370,123 @@ void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 		return;
 	}
 	mouseRead();
+}
+
+// The window by the mouse when it is not the machine's: moved by a drag on the picture, the
+// borderless one resized from its edges too - by the system where Qt 5.15 can, else here
+bool MainWin::blMovable() {
+#if QT_VERSION < QT_VERSION_CHECK(5,15,0)
+	if (QGuiApplication::platformName().startsWith("wayland")) return false;	// no system move, and no move by hand
+#endif
+	return !conf.vid.fullScreen && !frame->isMaximized() && !grabMice && !conf.zx->flgDBG;
+}
+
+// The borderless window's edges under the pointer, in a band along them; a corner takes both.
+// The top edge between its corners is the bars' (fsReveal).
+Qt::Edges MainWin::blEdgesAt(QPoint at) {
+	Qt::Edges e;
+	if (!conf.win.borderless || !blMovable()) return e;
+	const int x = at.x();
+	const int y = at.y();
+	const bool across = (y < BL_EDGE) || (y >= height() - BL_EDGE);		// on the top or bottom band
+	const bool along = (x < BL_EDGE) || (x >= width() - BL_EDGE);		// on the left or right band
+	if ((x < BL_EDGE) || (across && (x < BL_CORNER))) e |= Qt::LeftEdge;
+	if ((x >= width() - BL_EDGE) || (across && (x >= width() - BL_CORNER))) e |= Qt::RightEdge;
+	if (((y < BL_EDGE) && e) || ((y < BL_CORNER) && along)) e |= Qt::TopEdge;
+	if ((y >= height() - BL_EDGE) || ((y >= height() - BL_CORNER) && along)) e |= Qt::BottomEdge;
+	return e;
+}
+
+void MainWin::blCursorOff() {
+	if (!blCur) return;
+	blCur = false;
+	if (!ptrHidden) unsetCursor();
+}
+
+// the pointer over an edge says it resizes
+void MainWin::blHover(QPoint at) {
+	const Qt::Edges e = blEdgesAt(at);
+	if (!e) {
+		blCursorOff();
+		return;
+	}
+	Qt::CursorShape shape = Qt::SizeVerCursor;
+	if ((e == (Qt::LeftEdge | Qt::TopEdge)) || (e == (Qt::RightEdge | Qt::BottomEdge))) {
+		shape = Qt::SizeFDiagCursor;
+	} else if ((e == (Qt::RightEdge | Qt::TopEdge)) || (e == (Qt::LeftEdge | Qt::BottomEdge))) {
+		shape = Qt::SizeBDiagCursor;
+	} else if (e & (Qt::LeftEdge | Qt::RightEdge)) {
+		shape = Qt::SizeHorCursor;
+	}
+	if (blCur && (cursor().shape() == shape)) return;
+	blCur = true;
+	setCursor(shape);
+}
+
+// a press on an edge: the resize starts at once
+bool MainWin::blEdgePress(QPoint at, QPoint gpos) {
+	const Qt::Edges e = blEdgesAt(at);
+	if (!e) return false;
+#if QT_VERSION >= QT_VERSION_CHECK(5,15,0)
+	if (frame->windowHandle() && frame->windowHandle()->startSystemResize(e)) return true;
+#endif
+	blDrag = BLD_SIZE;
+	blEdges = e;
+	blFrom = gpos;
+	blGeo = frame->geometry();
+	return true;
+}
+
+// a press on the picture with the mouse free and no pen in it: a drag from it moves the window
+void MainWin::blArm(QPoint gpos) {
+	if (!blMovable() || netMayPoint()) return;
+	blDrag = BLD_ARMED;
+	blFrom = gpos;
+	blFramePos = frame->pos();
+}
+
+// Past the drag distance the window follows the pointer; true if the move was the drag's.
+// Moved by its frame's place: a client rect set anew may come back a pixel off at 125-175 %.
+bool MainWin::blDragTo(QMouseEvent* ev) {
+	if (!(ev->buttons() & Qt::LeftButton) || !blMovable() || ((blDrag == BLD_SIZE) && !conf.win.borderless)) {
+		blDrag = BLD_NONE;
+		return false;
+	}
+	const QPoint gpos(ev->xGlobalX, ev->xGlobalY);
+	const QPoint d = gpos - blFrom;
+	if (blDrag == BLD_ARMED) {
+		// a click that would grab the mouse shakes a little: a move takes more
+		if (d.manhattanLength() < QApplication::startDragDistance() * (mouseWouldGrab() ? BL_GRAB_DRAG : 1)) return true;
+		blDrag = BLD_MOVE;
+		clickResumed = true;		// a drag, not a click: its release takes no mouse
+		ptrShow();
+		frame->move(blFramePos + d);
+#if QT_VERSION >= QT_VERSION_CHECK(5,15,0)
+		if (frame->windowHandle() && frame->windowHandle()->startSystemMove()) {	// it goes on from where the pointer is
+			blDrag = BLD_NONE;
+			return true;
+		}
+#endif
+		return true;
+	}
+	if (blDrag == BLD_MOVE) {
+		frame->move(blFramePos + d);
+		return true;
+	}
+	QRect r = blGeo;
+	const QSize least = minimumSize();
+	if (blEdges & Qt::LeftEdge) r.setLeft(std::min(r.left() + d.x(), r.right() + 1 - least.width()));
+	if (blEdges & Qt::RightEdge) r.setRight(std::max(r.right() + d.x(), r.left() - 1 + least.width()));
+	if (blEdges & Qt::TopEdge) r.setTop(std::min(r.top() + d.y(), r.bottom() + 1 - least.height()));
+	if (blEdges & Qt::BottomEdge) r.setBottom(std::max(r.bottom() + d.y(), r.top() - 1 + least.height()));
+	frame->setGeometry(r);
+	return true;
+}
+
+// a click's release takes the mouse: while a program reads it
+bool MainWin::mouseWouldGrab() {
+	Computer* comp = conf.zx;
+	return comp->mouse->enable && (comp->mouse->used || (paceClockNs() - mouseReadAt < MOUSE_READ_NS));
 }
 
 // Qt sends no moves over another program's window: one that got out is caught
@@ -536,7 +663,7 @@ void MainWin::ptrSync() {
 // Not over a bar, nor while a menu or a dialog is up; not with a button down,
 // a drag going on; not for a window in the background
 void MainWin::ptrIdleOut() {
-	if (ptrHidden || !conf.win.ptrHide || grabMice) return;
+	if (ptrHidden || !conf.win.ptrHide || grabMice || blCur) return;	// on an edge: about to resize it
 	if (!frame->isActiveWindow() || QApplication::activePopupWidget()
 			|| QApplication::activeModalWidget())
 		return;

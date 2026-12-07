@@ -439,6 +439,9 @@ void saveConfig() {
 	fprintf(cfile, "statusbar = %s\n", YESNO(conf.win.statusbar));
 	fprintf(cfile, "ontop = %s\n", YESNO(conf.win.onTop));
 	fprintf(cfile, "pointer.hide = %s\n", YESNO(conf.win.ptrHide));
+	fprintf(cfile, "borderless = %s\n", YESNO(conf.win.borderless));
+	fprintf(cfile, "borderless.rect = %i,%i,%i,%i\n", conf.win.blRect.x(), conf.win.blRect.y(),
+		conf.win.blRect.width(), conf.win.blRect.height());
 	if (conf.win.optPlaced) fprintf(cfile, "options.window = %i:%i\n", conf.win.optPos.x(), conf.win.optPos.y());
 	fprintf(cfile, "lowlatency = %s\n", YESNO(conf.vid.lowLatency));
 	fprintf(cfile, "vsync = %s\n", YESNO(conf.vid.vsync));
@@ -1085,6 +1088,8 @@ void loadConfig() {
 	conf.win.tbItems = "*";
 	conf.win.tbLocked = 1;
 	conf.win.onTop = 0;
+	conf.win.borderless = 0;
+	conf.win.blRect = QRect();
 	conf.win.ptrHide = 1;
 	conf.win.optPlaced = false;
 	conf.dbg.numfmt = CPU_NUM_HASH;
@@ -1496,6 +1501,13 @@ void loadConfig() {
 					if (pnam=="toolbar.locked") conf.win.tbLocked = arg.b;
 					if (pnam=="statusbar") conf.win.statusbar = arg.b;
 					if (pnam=="ontop") conf.win.onTop = arg.b;
+					if (pnam=="borderless") conf.win.borderless = arg.b;
+					if (pnam=="borderless.rect") {
+						vect = splitstr(pval, ",");
+						if (vect.size() > 3)
+							conf.win.blRect = QRect(atoi(vect[0].c_str()), atoi(vect[1].c_str()),
+								getRanged(vect[2].c_str(), 0, 32767), getRanged(vect[3].c_str(), 0, 32767));
+					}
 					if (pnam=="pointer.hide") conf.win.ptrHide = (pval != "never") && arg.b;	// once never/fullscreen/always
 					if (pnam=="options.window") {
 						vect = splitstr(pval, ":");
