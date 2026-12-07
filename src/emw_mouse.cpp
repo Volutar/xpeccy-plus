@@ -82,7 +82,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 					x_mouse_press(comp, XM_LMB, 0);
 				} else {
 					netPenPress(at);		// netplay: a stroke, if this side may draw
-					blArm(QPoint(ev->xGlobalX, ev->xGlobalY));	// a drag from here moves a borderless window
+					blArm(QPoint(ev->xGlobalX, ev->xGlobalY));	// a drag from here moves the window
 				}
 				break;
 			case Qt::RightButton:
@@ -432,9 +432,9 @@ bool MainWin::blEdgePress(QPoint at, QPoint gpos) {
 	return true;
 }
 
-// a press on the picture with the mouse free and no pen in it: a drag from it moves the window
+// a press on the picture with the mouse free and no pen in it: a drag from it moves the window, framed too
 void MainWin::blArm(QPoint gpos) {
-	if (!conf.win.borderless || conf.vid.fullScreen || frame->isMaximized() || conf.zx->flgDBG || netMayPoint()) return;
+	if (conf.vid.fullScreen || frame->isMaximized() || conf.zx->flgDBG || dotHeld || netMayPoint()) return;
 	blDrag = BLD_ARMED;
 	blFrom = gpos;
 	blGeo = frame->geometry();
@@ -442,7 +442,8 @@ void MainWin::blArm(QPoint gpos) {
 
 // Past the drag distance the window follows the pointer; true if the move was the drag's
 bool MainWin::blDragTo(QMouseEvent* ev) {
-	if (!(ev->buttons() & Qt::LeftButton) || grabMice || !conf.win.borderless || conf.vid.fullScreen || frame->isMaximized()) {
+	if (!(ev->buttons() & Qt::LeftButton) || grabMice || conf.vid.fullScreen || frame->isMaximized()
+			|| ((blDrag == BLD_SIZE) && !conf.win.borderless)) {
 		blDrag = BLD_NONE;
 		return false;
 	}
