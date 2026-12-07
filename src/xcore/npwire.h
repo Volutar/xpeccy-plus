@@ -60,8 +60,6 @@ enum {NPPA_ASKED = 1, NPPA_WAIT, NPPA_NO, NPPA_YOURS, NPPA_HOSTS};
 
 // a hold's reason; a guest takes one past its own as NPH_OTHER
 enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};
-// the host, a guest's link lost: the game goes on; waits for a player (with a slot); waits for anyone
-enum {NPLW_GO = 0, NPLW_PLAYERS, NPLW_ANY};
 
 // STATE: the session's tape settings
 #define NPT_AUTO	1		// auto play / stop

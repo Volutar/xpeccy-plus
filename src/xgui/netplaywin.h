@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "../xcore/npwire.h"
+
 struct npStatus;
 
 // Netplay's windows (xcore/netplay.h does the work): Host asks how to announce a
@@ -43,6 +45,10 @@ struct netPlayer {
 	int loss = -1;		// % of the link's pings lost lately, -1 not known
 	netBuild build;
 };
+// a player drawing for a while: a navigator that keeps its slot
+inline bool net_drawing(const netPlayer& p) {return (p.role == NPRO_NAV) && (p.slot >= 0);}
+// the host: asks, then kicks a guest from the game (np_drop); true if it did
+bool net_kick(QWidget* parent, int peer, const QString& name);
 // role: the host's, to give a participant another (NPRO_*); color: to give one another colour
 void net_players_window(QWidget* parent, std::function<std::vector<netPlayer>()> who, std::function<void(int peer, int role)> role,
 	std::function<void(int id, int color)> color);

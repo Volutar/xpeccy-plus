@@ -326,7 +326,7 @@ void MainWin::socketRead() {
 			if (fsTool && fsTool->isVisible())
 				fsTool->render(&pnt, fsTool->pos());
 			// netplay's over the picture: a guest asks for a pause, a link lost, the wait for one
-			for (QWidget* w : {(QWidget*)netPauseBar, (QWidget*)netLostBar, (QWidget*)netWaitBox})
+			for (QWidget* w : netOverlays())
 				if (w && w->isVisible()) w->render(&pnt, scr.topLeft() + w->pos());
 			// the window's own, laid out over the picture when its arrow is open
 			if (toolBar->isVisible() && toolBar->geometry().intersects(scr))

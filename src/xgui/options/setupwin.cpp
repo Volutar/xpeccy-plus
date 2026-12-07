@@ -59,7 +59,6 @@
 #include "xcore/xcore.h"
 #include "xcore/npsync.h"
 #include "xcore/netplay.h"
-#include "xcore/npwire.h"
 #include "xgui/netplaywin.h"
 #include "xcore/vscalers.h"
 #include "xgui/bezelskin.h"

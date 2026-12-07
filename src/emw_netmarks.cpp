@@ -70,7 +70,7 @@ bool MainWin::netMayPoint() {
 	if (!np_sync_on()) return false;
 	if (!np_sync_guest()) return netHostRole == NPRO_NAV;
 	const netPlayer* me = net_me(netRoster);
-	return me && (me->role == NPRO_NAV) && ((me->slot < 0) || netDrawing);
+	return me && (me->role == NPRO_NAV) && ((me->slot < 0) || netDrawingNow());
 }
 
 // this side's marks' owner: the host 0, a guest as the host's list says (-1 not yet)

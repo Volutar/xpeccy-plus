@@ -58,6 +58,7 @@ struct npPeerInfo {
 	int ping;		// ms, -1 not yet
 	int loss;		// % of the last pings (netplay_chan.h), -1 not known
 	uint64_t resent = 0;	// stream fragments sent again
+	int quiet = 0;		// ms it had not been heard from, as of this status
 };
 
 // host: a guest whose link was up and ended

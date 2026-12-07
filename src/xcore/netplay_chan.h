@@ -23,7 +23,7 @@
 #define NP_MAX_MESSAGE (4 << 20)
 #define NP_PING_US	250000		// a ping this often: loss in steps of under 2 %
 #define NP_LOSS_PINGS	60		// loss: of the last this many pings (15 s)...
-#define NP_LOSS_SKIP	4		// ...from this many back (1 s), the later still on their way
+#define NP_LOSS_SKIP	4		// ...from this many back (1 s) or a round trip, the later still on their way
 
 enum {
 	NP_PT_PING = 1,		// [id 4][time 8]

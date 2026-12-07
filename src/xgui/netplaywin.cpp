@@ -253,7 +253,15 @@ static QComboBox* net_role_box() {
 // a row's role as the window shows it: a navigator with a slot is a player drawing for a while
 #define NET_ROLE_DRAW	3
 static int net_role_shown(const netPlayer& p) {
-	return ((p.role == NPRO_NAV) && (p.slot >= 0)) ? NET_ROLE_DRAW : p.role;
+	return net_drawing(p) ? NET_ROLE_DRAW : p.role;
+}
+
+bool net_kick(QWidget* parent, int peer, const QString& name) {
+	QMessageBox box(QMessageBox::Question, "Netplay", QString("Kick %0 from the game?").arg(name), QMessageBox::Yes | QMessageBox::No, parent);
+	box.setTextFormat(Qt::PlainText);		// a guest's own words
+	if (box.exec() != QMessageBox::Yes) return false;
+	np_drop(peer, "Kicked by the host");
+	return true;
 }
 
 const netPlayer* net_me(const std::vector<netPlayer>& list) {
@@ -685,6 +693,7 @@ class xNetPlayersWin : public QDialog {
 		QLabel* note;
 		std::vector<row> rows;
 		bool host = false;
+		bool asking = false;		// a Kick's question open
 		void look();
 		void put(const row&);
 };
@@ -776,6 +785,7 @@ xNetPlayersWin::xNetPlayersWin(QWidget* parent, std::function<std::vector<netPla
 
 // the rows as the session stands: a player in or gone, the table as it came
 void xNetPlayersWin::look() {
+	if (asking) return;		// a Kick's question over its own row: the window waits, as it is
 	const npSyncStatus ss = np_sync_status();
 	if (ss.state == NPS_OFF) {
 		close();
@@ -845,10 +855,11 @@ void xNetPlayersWin::look() {
 			r.kick->setToolTip("Kick from the game");
 			r.kick->setVisible(host && !p.me && (p.peer >= 0));
 			grid->addWidget(r.kick, y, 8, Qt::AlignHCenter);
-			const QString kname = p.name;
-			connect(r.kick, &QToolButton::clicked, this, [this, peer = p.peer, kname]() {
-				if (QMessageBox::question(this, "Players", QString("Kick %0 from the game?").arg(kname)) != QMessageBox::Yes) return;
-				np_drop(peer, "Kicked by the host");
+			connect(r.kick, &QToolButton::clicked, this, [this, peer = p.peer, name = p.name]() {
+				// the rows stay as they are meanwhile: this button among them
+				asking = true;
+				net_kick(this, peer, name);
+				asking = false;
 			});
 			// no slot: nothing of the machine to reach
 			r.keys->setVisible(slot >= 0);

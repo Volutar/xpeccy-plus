@@ -265,6 +265,7 @@ void publish() {
 	st.endKind = s.endKind;
 	st.goneSeq = s.goneSeq;
 	st.gone = s.gone;
+	const int64_t now = now_us();
 	for (auto& p : s.peers) {
 		npPeerInfo pi;
 		pi.id = p->id;
@@ -275,6 +276,7 @@ void publish() {
 		pi.ping = p->up ? p->chan.pingMs() : -1;
 		pi.loss = p->up ? p->chan.lossPct() : -1;
 		pi.resent = p->chan.resent;
+		pi.quiet = p->up ? (int)std::max<int64_t>(0, (now - p->chan.lastHeard()) / 1000) : 0;
 		st.peers.push_back(pi);
 	}
 	for (auto& o : s.others) {
@@ -332,7 +334,7 @@ int lobby_call(const std::string& method, const std::string& url, const QJsonObj
 	return code;
 }
 
-void end_peer(int id, const std::string& why, const char* told, int kind = NP_GONE_LOST);
+void end_peer(int id, const std::string& why, const char* told, int kind = NP_GONE_DROPPED);
 npPeer* find_peer_serial(uint32_t serial);
 
 typedef std::function<void(int code, const QJsonObject& reply, const std::string& why)> npReply;
@@ -532,6 +534,19 @@ struct npHeld {
 std::deque<npHeld> testHeld;
 bool sendNow = false;		// a bye: past the test delay
 
+// what a test delay holds for a link about to end goes at once
+static void test_flush(npPeer* p) {
+	if (!p->agent) return;
+	for (auto it = testHeld.begin(); it != testHeld.end();) {
+		if (it->peer != p->id) {
+			++it;
+			continue;
+		}
+		juice_send(p->agent, (const char*)it->pkt.data(), it->pkt.size());
+		it = testHeld.erase(it);
+	}
+}
+
 static uint32_t test_rand() {
 	static uint32_t x = 2463534242u;
 	x ^= x << 13;
@@ -641,21 +656,15 @@ void patch_players();
 void say_bye(npPeer* p, const char* why) {
 	xlog(XLG_NET, XLL_DEBUG, "netplay: bye (%s) to link %i%s", why, p->id, p->confirmed ? "" : ", not confirmed: none");
 	if (!p->confirmed) return;
-	// the link goes right after: what a test delay holds for it, and the bye, go at once
-	if (p->agent) {
-		for (auto it = testHeld.begin(); it != testHeld.end();) {
-			if (it->peer != p->id) {
-				++it;
-				continue;
-			}
-			juice_send(p->agent, (const char*)it->pkt.data(), it->pkt.size());
-			it = testHeld.erase(it);
-		}
-	}
+	test_flush(p);		// the link goes right after: the bye past a test delay
 	sendNow = true;
 	p->chan.sendBye(why);
 	p->chan.sendBye(why);
 	sendNow = false;
+}
+
+static const char* gone_word(int kind) {
+	return (kind == NP_GONE_LEFT) ? "left" : (kind == NP_GONE_DROPPED) ? "dropped" : "lost";
 }
 
 // a link ends; told: the other side is told why; kind: how (NP_GONE_*), for a link that was up
@@ -674,8 +683,7 @@ void end_peer(int id, const std::string& why, const char* told, int kind) {
 		if (testCutSerial == serial) testCutSerial = 0;
 		if (s.role == NP_ROLE_HOST) {
 			if (wasUp) {
-				xlog(XLG_NET, XLL_WARN, "netplay: peer %d (%s) %s: %s", id, name.c_str(),
-					(kind == NP_GONE_LEFT) ? "left" : (kind == NP_GONE_DROPPED) ? "dropped" : "lost", why.empty() ? "-" : why.c_str());
+				xlog(XLG_NET, XLL_WARN, "netplay: peer %d (%s) %s: %s", id, name.c_str(), gone_word(kind), why.empty() ? "-" : why.c_str());
 				s.gone.push_back({id, name, why, kind});
 				if (s.gone.size() > 8) s.gone.erase(s.gone.begin());
 				s.goneSeq++;
@@ -690,8 +698,7 @@ void end_peer(int id, const std::string& why, const char* told, int kind) {
 			// off the server's list (announcing it again failed): with no guest left, it is over
 			if (s.unlisted && s.peers.empty()) end_session("The session is off the server's list");
 		} else {
-			if (wasUp) xlog(XLG_NET, XLL_WARN, "netplay: the link to the host ended (%s): %s",
-				(kind == NP_GONE_LEFT) ? "left" : (kind == NP_GONE_DROPPED) ? "dropped" : "lost", why.c_str());
+			if (wasUp) xlog(XLG_NET, XLL_WARN, "netplay: the link to the host ended (%s): %s", gone_word(kind), why.c_str());
 			end_session(why, kind);
 		}
 		return;
@@ -730,7 +737,7 @@ void on_juice_state(juice_agent_t*, juice_state_t state, void* user) {
 			} else {
 				why = "No path between the two networks, direct or through the relay";
 			}
-			end_peer(id, why, nullptr);
+			end_peer(id, why, nullptr, NP_GONE_LOST);
 		}
 	});
 }
@@ -932,7 +939,7 @@ void on_bye(int id, const std::string& reason) {
 		kind = NP_GONE_LOST;
 	} else if (s.role == NP_ROLE_HOST) {
 		why = "";
-	} else if (reason == "dropped") {
+	} else if ((reason == "dropped") || (reason == "protocol")) {
 		why = "Dropped by the host";
 		kind = NP_GONE_DROPPED;
 	} else {
@@ -1291,7 +1298,7 @@ void tick() {
 		npPeer* p = find_peer(r.first);
 		if (p && !p->gathered) desc_ready(p, r.second);
 	}
-	for (auto& e : ends) end_peer(e.first, e.second, nullptr);
+	for (auto& e : ends) end_peer(e.first, e.second, nullptr, (e.second == NP_WHY_SILENT) ? NP_GONE_LOST : NP_GONE_DROPPED);
 }
 
 void juice_log(juice_log_level_t level, const char* message) {

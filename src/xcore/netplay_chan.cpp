@@ -3,6 +3,7 @@
 #include "netplay_chan.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cstdlib>
 #include <cstring>
 
@@ -98,12 +99,14 @@ void npChan::sendAck() {
 }
 
 int npChan::lossPct() const {
-	// the last NP_LOSS_SKIP may still be on their way
-	if (pingId < NP_LOSS_PINGS + NP_LOSS_SKIP) return -1;
-	int lost = 0;
-	for (int b = NP_LOSS_SKIP; b < NP_LOSS_PINGS + NP_LOSS_SKIP; b++)
-		if (!(pongs & (1ULL << b))) lost++;
-	return (lost * 100 + NP_LOSS_PINGS / 2) / NP_LOSS_PINGS;
+	// the pings of the last round trip and a ping more may still be on their way; the rest of
+	// the 64 kept, NP_LOSS_PINGS at most
+	const int skip = std::max<int>(NP_LOSS_SKIP, (srtt < 0) ? 0 : (int)(srtt / NP_PING_US) + 1);
+	const int span = std::min(NP_LOSS_PINGS, 64 - skip);
+	if ((span < 8) || (pingId < (uint32_t)(span + skip))) return -1;
+	const uint64_t mask = ((1ULL << span) - 1) << skip;
+	const int lost = span - (int)std::bitset<64>(pongs & mask).count();
+	return (lost * 100 + span / 2) / span;
 }
 
 void npChan::tick(int64_t nowUs) {
