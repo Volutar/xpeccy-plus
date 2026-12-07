@@ -1355,6 +1355,9 @@ QString file_ask_open(Computer* comp, int* id, int* drv) {
 // the same bytes stays. Off, an image in its place is left in, so a disk
 // written to since is not thrown away.
 static bool szx_exact = false;
+// A netplay STATE: the media are exactly the host's - a tape or a disk this side has where
+// the host has none comes out, or the two machines part at once
+static bool szx_session = false;
 
 static void media_rename(Computer* comp, const QString& local, const QString& path);
 
@@ -1462,8 +1465,10 @@ static void szx_mount(Computer* comp, const QString& snap) {
 	}
 	int carried = 0;	// drives whose disk came out of the snapshot
 	int gone = 0;		// ...and has no file left under its name
+	int named = 0;		// drives the snapshot has a disk for (bit 4: the tape)
 	for (int i = 0; i < count; i++) {
 		const szxMedia* m = &med[i];
+		named |= (m->kind == SZX_MED_TAPE) ? 0x10 : (1 << (m->drive & 3));
 		QString path;		// the file read
 		QString name;		// the name it goes in under, when not that one
 		QString link = QDir::fromNativeSeparators(QString::fromLocal8Bit(m->path));
@@ -1504,20 +1509,28 @@ static void szx_mount(Computer* comp, const QString& snap) {
 				continue;
 			}
 		}
-		if (!arc_split(path)) path = QFileInfo(path).canonicalFilePath();
-		QString err;
-		QString local = arc_local(path, &err);	// the bytes, unpacked when in an archive
-		if (local.isEmpty()) {
-			xlog(XLG_FILE, XLL_WARN, "szx: %s: %s", path.toLocal8Bit().constData(), err.toLocal8Bit().constData());
-			continue;
+		// carried and in its place already, the same bytes (szx_holds): nothing to read - its
+		// file may be on the other side only (a netplay host's), and the drive still takes the
+		// rest below
+		const bool held = szx_exact && m->data && !fresh;
+		QString local;
+		xFileTypeInfo* inf = NULL;
+		if (!held) {
+			if (!arc_split(path)) path = QFileInfo(path).canonicalFilePath();
+			QString err;
+			local = arc_local(path, &err);	// the bytes, unpacked when in an archive
+			if (local.isEmpty()) {
+				xlog(XLG_FILE, XLL_WARN, "szx: %s: %s", path.toLocal8Bit().constData(), err.toLocal8Bit().constData());
+				continue;
+			}
+			inf = file_find_hw_ext(comp->hw->id, local);
+			int kind = inf ? as_kind_of(inf->id) : AS_NONE;
+			if ((m->kind == SZX_MED_TAPE) ? (kind != AS_TAPE) : ((kind != AS_DISK) && (kind != AS_DISK3))) {
+				xlog(XLG_FILE, XLL_WARN, "szx: %s is no image of the kind it is linked as", path.toLocal8Bit().constData());
+				continue;
+			}
 		}
 		QString as = name.isEmpty() ? path : name;	// what the drive is to say
-		xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, local);
-		int kind = inf ? as_kind_of(inf->id) : AS_NONE;
-		if ((m->kind == SZX_MED_TAPE) ? (kind != AS_TAPE) : ((kind != AS_DISK) && (kind != AS_DISK3))) {
-			xlog(XLG_FILE, XLL_WARN, "szx: %s is no image of the kind it is linked as", path.toLocal8Bit().constData());
-			continue;
-		}
 		QByteArray asRaw = as.toLocal8Bit();
 		if (m->kind == SZX_MED_TAPE) {
 			const char* now = comp->tape->path;
@@ -1562,6 +1575,19 @@ static void szx_mount(Computer* comp, const QString& snap) {
 		if (fresh && !name.isEmpty()) QFile::remove(path);	// read whole, and the drive has the name
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
 			asRaw.constData(), fresh ? " (carried)" : "");
+	}
+	if (szx_session) {
+		// before the drives' records go back: they are the host's empty drives
+		for (int drv = 0; drv < 4; drv++) {
+			Floppy* flp = comp->dif->flp[drv];
+			if ((named & (1 << drv)) || !flp->insert) continue;
+			xlog(XLG_FILE, XLL_INFO, "szx: disk %c out, the host has none", 'A' + drv);
+			flp_eject(flp);
+		}
+		if (!(named & 0x10) && (comp->tape->blkCount || comp->tape->path)) {
+			xlog(XLG_FILE, XLL_INFO, "szx: tape out, the host has none");
+			tapEject(comp->tape);
+		}
 	}
 	szx_ext_media(comp, carried, load);
 	for (int i = 0; i < 4; i++)
@@ -2676,7 +2702,9 @@ bool np_szx_put(Computer* comp, const unsigned char* data, size_t size) {
 	if (comp->rzx.play) rzxStop(comp);
 	if (loadSZX_buf(comp, data, size) != ERR_OK) return false;
 	szx_exact = true;
+	szx_session = true;
 	szx_mount(comp, QString());
+	szx_session = false;
 	szx_exact = false;
 	return true;
 }
