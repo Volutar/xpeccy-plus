@@ -93,7 +93,7 @@ other guests. **Leave** leaves the session.
 
 When the host lets you in, your machine becomes the host's: its memory, the tapes and disks
 in it, and its settings come over (the light's tooltip says **Getting the host's machine**
-meanwhile). From then on both computers run the same machine, frame by frame. Each player
+meanwhile). A tape or disk of yours where the host has none comes out. From then on both computers run the same machine, frame by frame. Each player
 uses their own keyboard and joysticks, and the machine gets both players' presses.
 
 To join, you need an Xpeccy+ whose netplay is the host's (builds of a few days apart
