@@ -54,6 +54,7 @@ typedef struct {
 	unsigned stopMark:1;		// the image asks for the tape to stop here
 	unsigned stop48:1;		// ...but only on a 48K
 	unsigned hasBytes:1;		// block holds bytes, not just a signal
+	unsigned textUtf8:1;		// text is UTF-8 (PZX), not 8-bit (TZX)
 
 	int type;			// TAPE_HEAD / TAPE_DATA
 	int htype;			// header: TAPE_HT_*
@@ -82,6 +83,7 @@ typedef struct {
 	unsigned ownLev:1;		// TZX reader: #15/#18/#19 levels in it, not to be set by the pause rule
 	unsigned levSet:1;		// TZX reader: a #2B set the level of its first pulse...
 	unsigned levAt:1;		// ... to this
+	unsigned textUtf8:1;		// text is UTF-8 (PZX), not 8-bit (TZX)
 
 	int plen;
 	int s1len;
@@ -156,6 +158,7 @@ typedef struct {
 	int sigLen;
 	char* path;
 	char blkText[TAPE_TEXT_LEN];	// label the next blocks read in will get
+	unsigned char blkUtf8;		// ...in UTF-8: tap_set_text() clears it, the PZX reader sets it
 	TapeBlock tmpBlock;
 	int blkCount;
 	TapeBlock* blkData;

@@ -54,3 +54,49 @@ stored: blocks 1 wait 1 rec
 back: blocks 0 wait 1 rec 100 101 102 103 104 0 200
 nothing since: blocks 0 wait 0 rec 100 101 102 103 104 0 200
 grown 65543
+== pzx_blocks
+blocks: 3
+ 0: sig=8371 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@8065 time=6 hdr=1 bytes=1 stop=0 stop48=0 size=17 head=3 'quicktest ' dlen=256 par1=32768 pulses=7F4EEF20
+    head: 2168x8063 667x1 735x1 855x28 1710x4 855x2 1710x6 855x6 ...
+ 1: sig=7355 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=4 hdr=0 bytes=1 stop=0 stop48=0 size=256 pulses=92E75F20
+    head: 2168x3223 667x1 735x1 1710x16 855x26 1710x6 855x8 1710x6 ...
+ 2: sig=4859 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=100 pulses=7687FCF0
+    head: 2168x3223 667x1 735x1 1710x16 855x24 1710x4 855x2 1710x2 ...
+== pzx_levels
+ 0: L H L H | sync H L data H | last Lp 3500000
+ 1: L H L H | sync H L data H | last Lp 3500000
+ 2: L H L H | sync H L data H | last Lp 3500000
+isData=1
+== pzx_bytes
+ 0: 19 bytes D9041F09 as written
+ 1: 258 bytes 8460D023 as written
+ 2: 102 bytes 170762D3 as written
+== pzx_replay
+ 0: 8371 edges: 1750000Tx1 2176Tx4032 2160Tx4031 672Tx1 736Tx1 848Tx121 864Tx87 1712Tx88 1696Tx8 944Tx1
+ 1: 7354 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx270 1712Tx1770 848Tx1160 864Tx928 944Tx1
+ 2: 4860 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx94 1712Tx734 848Tx462 864Tx342 944Tx1 3500000Tx1 350000Tx1
+== pzx2_blocks
+blocks: 4
+ 0: sig=2560 pilot=2000 s1=600 s2=700 l0=500 l1=1000 data@1502 time=1 hdr=0 bytes=1 stop=0 stop48=0 size=64 text='turbo Ñ�Ñ‚Ð¾Ñ€Ð¾Ð½Ð°' utf8 pulses=D16144A8
+    head: 2000x1500 600x1 700x1 1000x16 500x26 1000x2 500x2 1000x2 ...
+ 1: sig=22 pilot=0 s1=0 s2=0 l0=0 l1=0 data@-1 time=1 hdr=0 bytes=0 stop=0 stop48=1 size=0 text='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' utf8 pulses=DEBDF3E8
+    head: 3000x3 74565x1 40000x1 855x16 3500000x1
+ 2: sig=8369 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@8065 time=5 hdr=1 bytes=1 stop=1 stop48=0 size=17 head=0 'pzxtest   ' dlen=40 par1=10 text='second part' utf8 pulses=CBD5D089
+    head: 2168x8063 667x1 735x1 855x34 1710x6 855x10 1710x8 855x2 ...
+ 3: sig=3899 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=2 hdr=0 bytes=1 stop=0 stop48=0 size=40 text='second part' utf8 pulses=2A043D00
+    head: 2168x3223 667x1 735x1 1710x16 855x22 1710x2 855x4 1710x4 ...
+== pzx2_levels
+ 0: L H L H | sync L H data L | last Hp 1750000
+ 1: H H L H | last Lp 3500000
+ 2: L H L H | sync H L data H | last L 855
+ 3: L H L H | sync H L data H | last Lp 700000
+isData=0
+== pzx2_bytes
+ 0: 66 bytes DB238A93 as written
+ 2: 19 bytes 5773A469 as written
+ 3: 42 bytes 21850363 as written
+== pzx2_replay
+ 0: 2560 edges: 1750000Tx1 2000Tx1500 608Tx1 704Tx1 992Tx252 1008Tx252 496Tx414 512Tx138 944Tx1
+ 1: 15 edges: 1756000Tx1 3008Tx1 74560Tx1 40000Tx1 864Tx4 848Tx2 1696Tx1 1712Tx1 3408Tx1 3501712Tx1 350000Tx1
+ 2: 8368 edges: 1752176Tx1 2160Tx4031 2176Tx4031 672Tx1 736Tx1 848Tx124 864Tx95 1712Tx74 1696Tx10
+ 3: 3900 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx42 1712Tx298 848Tx188 864Tx144 944Tx1 700000Tx1 350000Tx1

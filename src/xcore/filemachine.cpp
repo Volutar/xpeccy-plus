@@ -20,6 +20,7 @@ static const xFileMac fm_tab[] = {
 	{FL_RZX, "rzx", "RZX playback", FMN_RZX, NULL, rzxGetHardware},
 	{FL_TAP, "tap", "TAP tape", FMN_ANY, NULL, NULL},
 	{FL_TZX, "tzx", "TZX tape", FMN_ANY, NULL, NULL},
+	{FL_PZX, "pzx", "PZX tape", FMN_ANY, NULL, NULL},
 	{FL_WAV, "wav", "WAV tape", FMN_ANY, NULL, NULL},
 	{FL_TRD, "trd", "TRD disk", FMN_TRDOS, "pent", NULL},
 	{FL_SCL, "scl", "SCL disk", FMN_TRDOS, "pent", NULL},

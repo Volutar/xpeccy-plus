@@ -1,7 +1,8 @@
 // Headless tape bench: reads the images mktape.py writes through libxpeccy's own
-// TAP and TZX readers and prints, a section each:
+// TAP, TZX and PZX readers and prints, a section each:
 //
 //	<img>_blocks	every block as built: pulse lengths, counts, a hash of all pulses
+//	<img>_levels	PZX: the level of each block's first pulse, its syncs and first bit
 //	<img>_bytes	the bytes decoded back from each block against what mktape wrote
 //	<img>_replay	the pulse lengths a loader polling every 16 T at 3.5 MHz measures
 //			through tapSync(), block by block
@@ -31,7 +32,8 @@ static Computer* load(const char* dir, const char* name) {
 	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	Computer* comp = compCreate();
 	const char* ext = strrchr(name, '.');
-	int err = (ext && !strcmp(ext, ".tzx")) ? loadTZX(comp, path, 0) : loadTAP(comp, path, 0);
+	int err = (ext && !strcmp(ext, ".tzx")) ? loadTZX(comp, path, 0)
+		: (ext && !strcmp(ext, ".pzx")) ? loadPZX(comp, path, 0) : loadTAP(comp, path, 0);
 	if (err != ERR_OK) {
 		printf("%s: load error %d\n", name, err);
 		return NULL;
@@ -55,7 +57,7 @@ static void print_blocks(Tape* tape) {
 			b->isHeader, b->hasBytes, b->stopMark, b->stop48, inf.size);
 		if (inf.type == TAPE_HEAD)
 			printf(" head=%d '%.10s' dlen=%d par1=%d", inf.htype, (const char*)inf.name, inf.dlen, inf.par1);
-		if (inf.text[0]) printf(" text='%s'", inf.text);
+		if (inf.text[0]) printf(" text='%s'%s", inf.text, inf.textUtf8 ? " utf8" : "");
 		printf(" pulses=%08X\n", h);
 		// run-length view of the first pulses
 		printf("    head:");
@@ -69,6 +71,23 @@ static void print_blocks(Tape* tape) {
 		}
 		printf("%s\n", (j < b->sigCount) ? " ..." : "");
 	}
+}
+
+// Levels as the image gives them, H or L: the first pulse, and in a data block the
+// two before its data (the syncs) and the first of its data. A rom block is L.. H L H.
+static void print_levels(Tape* tape) {
+	for (int i = 0; i < tape->blkCount; i++) {
+		TapeBlock* b = &tape->blkData[i];
+		printf("%2d:", i);
+		for (int j = 0; j < b->sigCount && j < 4; j++)
+			printf(" %c%s", TAP_VOL_LEV(b->data[j].vol) ? 'H' : 'L', TAP_VOL_PAUSE(b->data[j].vol) ? "p" : "");
+		if (b->dataPos >= 2)
+			printf(" | sync %c %c data %c", TAP_VOL_LEV(b->data[b->dataPos - 2].vol) ? 'H' : 'L',
+				TAP_VOL_LEV(b->data[b->dataPos - 1].vol) ? 'H' : 'L', TAP_VOL_LEV(b->data[b->dataPos].vol) ? 'H' : 'L');
+		TapeSignal* e = &b->data[b->sigCount - 1];
+		printf(" | last %c%s %d\n", TAP_VOL_LEV(e->vol) ? 'H' : 'L', TAP_VOL_PAUSE(e->vol) ? "p" : "", e->size);
+	}
+	printf("isData=%d\n", tape->isData);
 }
 
 // the blocks that carry bytes, in order, against "<len> <fnv>" lines of <img>.bytes
@@ -222,13 +241,18 @@ int main(int argc, char** argv) {
 		return 2;
 	}
 	const char* dir = argv[1];
-	static const struct {const char* file; const char* tag;} imgs[] = {{"test.tap", "tap"}, {"test.tzx", "tzx"}};
-	for (int i = 0; i < 2; i++) {
+	static const struct {const char* file; const char* tag;} imgs[] = {{"test.tap", "tap"}, {"test.tzx", "tzx"},
+		{"test.pzx", "pzx"}, {"test2.pzx", "pzx2"}};
+	for (int i = 0; i < 4; i++) {
 		Computer* comp = load(dir, imgs[i].file);
 		if (!comp) return 1;
 		const char* tag = imgs[i].tag;
 		printf("== %s_blocks\n", tag);
 		print_blocks(comp->tape);
+		if (i > 1) {
+			printf("== %s_levels\n", tag);
+			print_levels(comp->tape);
+		}
 		printf("== %s_bytes\n", tag);
 		check_bytes(comp->tape, dir, imgs[i].file);
 		printf("== %s_replay\n", tag);

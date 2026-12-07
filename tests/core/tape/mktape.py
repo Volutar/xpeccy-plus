@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Write the tape bench's images into a folder: test.tap, test.tzx, and for each
-of them a .bytes file listing the bytes every data block carries, in order, which
+"""Write the tape bench's images into a folder: test.tap, test.tzx, test.pzx (test.tap
+as PZX), test2.pzx (every PZX block type), and for each of them a .bytes file listing the bytes every data block carries, in order, which
 the bench checks the decoded blocks against.
 
   mktape.py <folder>
@@ -43,6 +43,36 @@ def write_tap(path, blocks):
 
 def tzx_block(bid, payload):
     return bytes([bid]) + payload
+
+
+def pzx_block(tag, payload):
+    return tag.encode("ascii") + struct.pack("<I", len(payload)) + payload
+
+
+def pzx_puls(*words):
+    """PULS from its words as stored: a count word has bit 15 set and is over #8000."""
+    return pzx_block("PULS", struct.pack("<%dH" % len(words), *words))
+
+
+def pzx_data(data, level, tail, s0, s1, bits=None):
+    bits = len(data) * 8 if bits is None else bits
+    head = struct.pack("<IHBB", bits | (level << 31), tail, len(s0), len(s1))
+    return pzx_block("DATA", head + struct.pack("<%dH" % len(s0), *s0) + struct.pack("<%dH" % len(s1), *s1) + data)
+
+
+def pzx_paus(ticks, level):
+    return pzx_block("PAUS", struct.pack("<I", ticks | (level << 31)))
+
+
+def pzx_head(major, minor, *strings):
+    return pzx_block("PZXT", bytes([major, minor]) + b"\0".join(s.encode("utf-8") for s in strings))
+
+
+def pzx_rom(body):
+    """A block as the rom saves it: pilot low first, syncs high and low, bits high first."""
+    pilot = 8063 if body[0] < 0x80 else 3223
+    return (pzx_puls(0x8000 + pilot, 2168, 667, 735)
+            + pzx_data(body, 1, 945, (855, 855), (1710, 1710)))
 
 
 def main():
@@ -88,7 +118,52 @@ def main():
         for b in blocks:
             f.write(b)
 
-    for name, datas in (("test.tap", tap), ("test.tzx", [std_hdr, std_data, turbo, pure, looped, looped, last])):
+    # test.tap as the rom would have saved it, a second of silence after each block
+    with open(out / "test.pzx", "wb") as f:
+        f.write(pzx_head(1, 0))
+        for b in tap:
+            f.write(pzx_rom(b) + pzx_paus(3500000, 0))
+
+    # every block type
+    p_hdr = tap_body(0x00, header(0, "pzxtest", 40, 10, 40))
+    p_prog = tap_body(0xff, pattern(40, 19))
+    # labels in UTF-8: Cyrillic "side", and a 2-byte character across the 63 bytes a label holds
+    side = "turbo " + "".join(chr(c) for c in (0x441, 0x442, 0x43e, 0x440, 0x43e, 0x43d, 0x430))
+    long_text = "x" * 62 + chr(0x416) + "tail"
+    blocks = [
+        pzx_head(1, 0, "pzx bench", "Author", "nobody"),
+        pzx_block("BRWS", side.encode("utf-8")),
+        # a turbo block, data starting low: a repeat count, then single pulses
+        pzx_puls(0x8000 + 1500, 2000, 600, 700),
+        pzx_data(turbo, 0, 945, (500, 500), (1000, 1000)),
+        pzx_paus(1750000, 1),
+        pzx_block("STOP", struct.pack("<H", 1)),
+        pzx_block("BRWS", long_text.encode("utf-8")),
+        # pulses only: a zero pulse turns the level (high), three turn it once, two
+        # never; 74565 T and 40000 T need the long form, with a count before them
+        pzx_puls(0, 3000, 0x8003, 0, 3000, 0x8002, 0, 3000, 0x8001, 0x8001, 0x2345, 0x8001, 0x8000, 0x9C40),
+        # direct-recording style bits: not a data block
+        pzx_data(bytes([0xA5, 0x3C]), 0, 0, (855, 0), (0, 855)),
+        pzx_paus(3500000, 0),
+        pzx_block("xpcy", b"own"),			# a custom block, passed over
+        pzx_block("STOP", struct.pack("<H", 0)),
+        # a second file put after the first: header and data with no pause between,
+        # the header with no tail
+        pzx_head(1, 0, "second part"),
+        pzx_puls(0x8000 + 8063, 2168, 667, 735),
+        pzx_data(p_hdr, 1, 0, (855, 855), (1710, 1710)),
+        pzx_rom(p_prog),
+        pzx_paus(700000, 0),
+        # a part of another major version ends the reading
+        pzx_head(2, 0, "future"),
+        pzx_rom(p_prog),
+    ]
+    with open(out / "test2.pzx", "wb") as f:
+        for b in blocks:
+            f.write(b)
+
+    for name, datas in (("test.tap", tap), ("test.tzx", [std_hdr, std_data, turbo, pure, looped, looped, last]),
+                        ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog])):
         lines = [f"{len(d)} {fnv(d):08X}" for d in datas]
         (out / (name + ".bytes")).write_text("\n".join(lines) + "\n", encoding="ascii")
     return 0

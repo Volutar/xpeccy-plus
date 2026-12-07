@@ -88,8 +88,13 @@ QString xTapeCatModel::blockInfo(int row) const {
 			case TAPE_HT_CODE: res = QString("CODE %0,%1").arg(inf[row].par1).arg(inf[row].dlen); break;
 		}
 	}
+	// the image's own text: a PZX's is UTF-8, unless a converter copied 8-bit text as it was
+	if (res.isEmpty() && inf[row].textUtf8) {
+		res = QString::fromUtf8(inf[row].text);
+		if (res.contains(QChar::ReplacementCharacter)) res.clear();
+	}
 	if (res.isEmpty())
-		res = sys_8bit(inf[row].text);		// the image's own text, as it always looked
+		res = sys_8bit(inf[row].text);		// a TZX's, as it always looked
 	// the image stops the tape here itself, always or on a 48K
 	QString stop = inf[row].stopMark ? "stop the tape" : inf[row].stop48 ? "stop the tape on a 48K" : "";
 	if (!stop.isEmpty())

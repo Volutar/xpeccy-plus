@@ -79,7 +79,9 @@ enum {
 	ERR_SNAP_NEXT,		// a snapshot of the Next in .sna or .z80: only .szx keeps its state
 	ERR_DSK_WIDE,		// a disk of more cylinders than a .dsk is written with
 	ERR_SCR_SIZE,		// a screen file of none of the sizes a ZX screen is
-	ERR_SCR_MODE		// a screen file while the machine shows no ZX screen
+	ERR_SCR_MODE,		// a screen file while the machine shows no ZX screen
+	ERR_PZX_SIGN,		// not a pzx: no PZXT block first
+	ERR_PZX_VERSION		// a pzx of a major version other than 1
 };
 
 // spg
@@ -374,6 +376,9 @@ TapeBlock tapDataToBlock(char*,int,int*);
 
 int loadTZX(Computer*,const char*, int);
 int tzx_read(Tape*, const char*);
+
+int loadPZX(Computer*,const char*, int);
+int pzx_read(Tape*, const char*);
 
 int loadWAV(Computer*, const char*, int);
 int wav_read(Tape*, const char*);
