@@ -929,7 +929,17 @@ static bool ts_bios_has_crc(const unsigned char* rom) {
 static void xm_load_nvram() {
 	std::string seed = std::string(":/res/nvram/") + conf.macId + ".cmos";
 	bool have = QFile::exists(QString::fromLocal8Bit(seed.c_str()));
-	mac_nv_read(mac_nv_path(".cmos"), conf.zx->cmos.data, 256, have ? seed.c_str() : NULL);
+	// a clean chip first: a machine with no file must not keep the last machine's cells.
+	// Read even with the clock out, so turning it on keeps the machine's own; the seed
+	// becomes a file only when the machine with a clock saves it
+	cmos_clear(&conf.zx->cmos);
+	std::string own = mac_nv_path(".cmos");
+	if (QFile::exists(QString::fromLocal8Bit(own.c_str()))) {
+		mac_nv_read(own, conf.zx->cmos.data, 256, NULL);
+	} else if (have) {
+		QByteArray img = esx_file(seed, 256);
+		memcpy(conf.zx->cmos.data, img.constData(), img.size());
+	}
 	// the ZX Evo's clock took 7 address bits until 2026.6, so a file from then keeps
 	// cells 80..EF in 00..6F and nothing above
 	int id = conf.zx->hw->id;
@@ -948,6 +958,7 @@ static void xm_load_nvram() {
 		if ((img.size() == 256) && ts_nv_crc_ok((const unsigned char*)img.constData()))
 			memcpy(nv + TS_NV_FIRST, img.constData() + TS_NV_FIRST, TS_NV_SIZE);
 	}
+	memset(conf.zx->ide->smuc.nv->mem, 0x00, NV_SIZE);	// nor the last machine's SMUC
 	mac_nv_read(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE, NULL);
 	// the Next's clock: what it was set to and its RAM; without a file it keeps the host's time
 	ds_init(conf.zx->rtc);
@@ -978,7 +989,8 @@ void xm_nv_hold() {
 
 void xm_save_nvram() {
 	if (conf.macId.empty() || macNvHost) return;
-	mac_nv_write(mac_nv_path(".cmos"), conf.zx->cmos.data, 256);
+	if (comp_has_cmos(conf.zx))		// kept while the clock is out, as SMUC's
+		mac_nv_write(mac_nv_path(".cmos"), conf.zx->cmos.data, 256);
 	if (ide_is_smuc(conf.zx->ide->cfg))		// kept while the board has it out
 		mac_nv_write(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE);
 	if (conf.zx->hw && (conf.zx->hw->id == HW_ZXNEXT)) {

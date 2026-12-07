@@ -78,6 +78,13 @@ int rtc_read(CMOS* cms) {
 	return res;
 }
 
+// the cells as a machine with no file of its own finds them; the address and
+// the Evo's mode are the reset's
+void cmos_clear(CMOS* cms) {
+	memset(cms->data, 0x00, sizeof(cms->data));
+	cms->data[17] = 0xaa;
+}
+
 unsigned char cmos_rd(CMOS* cms, int port) {
 	int res = -1;
 	if (port == CMOS_DATA) {
