@@ -1211,10 +1211,28 @@ static unsigned long long sum_field(unsigned long long h, unsigned id, const uns
 	return x_mix64(h, src, len);
 }
 
+#define SUM_PART_IDS	64
+
+// a record's letters as a name, its trailing blanks gone
+static void sum_part_name(unsigned id, char* out) {
+	int n = 0;
+	for (int i = 0; i < 4; i++) {
+		char c = (char)((id >> (i * 8)) & 0xff);
+		out[i] = ((c >= 0x20) && (c < 0x7f)) ? c : '?';
+		if (c != ' ') n = i + 1;
+	}
+	out[n] = 0;
+}
+
 // The records as a file has them, field by field into the hash, less the host's (see
-// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too.
-unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
+// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too. part: each field's
+// own sum too, as szx_ext_sum_parts gives them; h comes out the same
+static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
 	static szxBuf b = {NULL, 0, 0, 0};
+	unsigned seen[SUM_PART_IDS];		// the records' ids met so far, for the how-manyth
+	int seenCount[SUM_PART_IDS];
+	int seens = 0;
+	const unsigned long long seed = 0xcbf29ce484222325ULL;
 	b.len = 0;
 	b.fail = 0;
 	ext_for_sum = 1;
@@ -1229,6 +1247,19 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 		pos += 8 + n;
 		if (pos > b.len) break;
 		h = x_mix64(h, (const unsigned char*)&id, 4);
+		char rec[5] = "";
+		int nth = 0;
+		if (part) {
+			sum_part_name(id, rec);
+			int i = 0;
+			while ((i < seens) && (seen[i] != id)) i++;
+			if (i < seens) {
+				nth = ++seenCount[i];
+			} else if (seens < SUM_PART_IDS) {
+				seen[seens] = id;
+				seenCount[seens++] = 0;
+			}
+		}
 		// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
 		// walk as fields where they parse, the raw ones whole
 		size_t q = 0;
@@ -1243,6 +1274,7 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 		}
 		if (!fields || (q != n)) {
 			h = x_mix64(h, p, n);
+			if (part) part(user, rec, nth, "", x_mix64(seed, p, n));
 			continue;
 		}
 		for (q = 0; q < n;) {
@@ -1251,10 +1283,24 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 			const unsigned char* val = p + q + 1 + k + 2;
 			h = x_mix64(h, p + q, 1 + k + 2);
 			h = sum_field(h, id, p + q + 1, k, val, len);
+			if (part) {
+				char key[256];
+				memcpy(key, p + q + 1, k);
+				key[k] = 0;
+				part(user, rec, nth, key, sum_field(seed, id, p + q + 1, k, val, len));
+			}
 			q += 1 + k + 2 + len;
 		}
 	}
 	return h;
+}
+
+unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
+	return ext_sum_walk(comp, h, NULL, NULL);
+}
+
+void szx_ext_sum_parts(Computer* comp, szxSumPart part, void* user) {
+	ext_sum_walk(comp, 0xcbf29ce484222325ULL, part, user);
 }
 
 void (*szx_esp_save)(Computer*, szxBuf*) = NULL;

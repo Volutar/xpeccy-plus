@@ -109,6 +109,11 @@ typedef struct szxBuf szxBuf;
 void szx_ext_save(szxBuf*, Computer*);
 // the machine's own records hashed, for comparing two sides of a netplay session
 unsigned long long szx_ext_sum(Computer*, unsigned long long h);
+// The same walk, each field to part() with a sum of its own: the record's letters ("CPU",
+// "FLP0"), the how-manyth record of those letters (from 0), the field's name ("" for a record
+// of raw bytes). To name what differs where two sides' sums do
+typedef void (*szxSumPart)(void* user, const char* rec, int nth, const char* key, unsigned long long h);
+void szx_ext_sum_parts(Computer*, szxSumPart part, void* user);
 // the tape's state as the snapshot's record has it, from one Tape to another of the same image
 void szx_tape_copy(Tape* dst, const Tape* src);
 // The Next's ESP-01, which the program runs outside the machine (xcore/esp.cpp): save adds

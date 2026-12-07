@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -606,14 +607,12 @@ static unsigned long long np_mix(unsigned long long h, const unsigned char* p, s
 	return x_mix64(h, p, n);
 }
 
-unsigned long long np_checksum(Computer* comp, const npMach* m) {
-	static npRec hold = {NULL, 0, 0};
-	unsigned long long h = 0xcbf29ce484222325ULL;
-	// The time the chips and the tape only counted, made into their ticks: when that is
-	// done is no part of the state - one count over a stretch comes out as the counts
-	// over its parts (ay_flush, tape_settle, the Next's UARTs and the GS's CPU run up to
-	// now: a frame run live leaves the GS at its last sample); and what the mixing works out
-	// from the state before it reads it, worked out (saa_settle)
+// The time the chips and the tape only counted, made into their ticks: when that is
+// done is no part of the state - one count over a stretch comes out as the counts
+// over its parts (ay_flush, tape_settle, the Next's UARTs and the GS's CPU run up to
+// now: a frame run live leaves the GS at its last sample); and what the mixing works out
+// from the state before it reads it, worked out (saa_settle)
+static void np_sum_settle(Computer* comp) {
 	aymChip* chip[4] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC, comp->ts->chipD};
 	for (int i = 0; i < 4; i++)
 		if (chip[i] && (chip[i]->type != SND_NONE)) ay_flush(chip[i]);
@@ -621,6 +620,12 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	if ((comp->hw->id == HW_ZXNEXT) && comp->next) nx_uart_run(comp, nx_now(comp));
 	if (comp->saa) saa_settle(comp->saa);
 	if (comp->gs) gsFlush(comp->gs);
+}
+
+unsigned long long np_checksum(Computer* comp, const npMach* m) {
+	static npRec hold = {NULL, 0, 0};
+	unsigned long long h = 0xcbf29ce484222325ULL;
+	np_sum_settle(comp);
 	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
 	if (comp->gs && comp->gs->enable && comp->gs->mem)
 		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
@@ -630,4 +635,42 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	npr_clear(&hold);
 	npr_hold(&hold, comp, m);
 	return np_mix(h, hold.data, hold.len);
+}
+
+// memory by 16K pages, each a part: "RAM 5"
+static void np_sum_pages(const char* what, const unsigned char* data, size_t size, npSumPart part, void* user) {
+	char name[64];
+	for (size_t at = 0; at < size; at += 0x4000) {
+		size_t n = (size - at < 0x4000) ? (size - at) : 0x4000;
+		snprintf(name, sizeof(name), "%s %i", what, (int)(at / 0x4000));
+		part(user, name, x_mix64(0xcbf29ce484222325ULL, data + at, n));
+	}
+}
+
+typedef struct {
+	npSumPart part;
+	void* user;
+} npPartTo;
+
+static void np_sum_field(void* user, const char* rec, int nth, const char* key, unsigned long long h) {
+	const npPartTo* to = (const npPartTo*)user;
+	char name[300];
+	if (nth) snprintf(name, sizeof(name), "%s#%i%s%s", rec, nth, *key ? "." : "", key);
+	else snprintf(name, sizeof(name), "%s%s%s", rec, *key ? "." : "", key);
+	to->part(to->user, name, h);
+}
+
+void np_checksum_parts(Computer* comp, const npMach* m, npSumPart part, void* user) {
+	static npRec hold = {NULL, 0, 0};
+	np_sum_settle(comp);
+	np_sum_pages("RAM", comp->mem->ramData, mem_ram_extent(comp->mem), part, user);
+	if (comp->gs && comp->gs->enable && comp->gs->mem)
+		np_sum_pages("GS RAM", comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem), part, user);
+	if (comp->div && comp->div->model && comp->div->data)
+		part(user, "divMMC RAM", x_mix64(0xcbf29ce484222325ULL, comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000));
+	npPartTo to = {part, user};
+	szx_ext_sum_parts(comp, np_sum_field, &to);
+	npr_clear(&hold);
+	npr_hold(&hold, comp, m);
+	part(user, "hold", x_mix64(0xcbf29ce484222325ULL, hold.data, hold.len));
 }
