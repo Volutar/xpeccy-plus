@@ -31,9 +31,13 @@ static Computer* load(const char* dir, const char* name) {
 	char path[4096];
 	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	Computer* comp = compCreate();
+	static const struct {const char* ext; int (*read)(Computer*, const char*, int);} readers[] = {
+		{".tzx", loadTZX}, {".pzx", loadPZX}};
 	const char* ext = strrchr(name, '.');
-	int err = (ext && !strcmp(ext, ".tzx")) ? loadTZX(comp, path, 0)
-		: (ext && !strcmp(ext, ".pzx")) ? loadPZX(comp, path, 0) : loadTAP(comp, path, 0);
+	int (*read)(Computer*, const char*, int) = loadTAP;
+	for (size_t i = 0; ext && (i < sizeof(readers) / sizeof(readers[0])); i++)
+		if (!strcmp(ext, readers[i].ext)) read = readers[i].read;
+	int err = read(comp, path, 0);
 	if (err != ERR_OK) {
 		printf("%s: load error %d\n", name, err);
 		return NULL;
@@ -241,15 +245,15 @@ int main(int argc, char** argv) {
 		return 2;
 	}
 	const char* dir = argv[1];
-	static const struct {const char* file; const char* tag;} imgs[] = {{"test.tap", "tap"}, {"test.tzx", "tzx"},
-		{"test.pzx", "pzx"}, {"test2.pzx", "pzx2"}};
-	for (int i = 0; i < 4; i++) {
+	static const struct {const char* file; const char* tag; int levels;} imgs[] = {{"test.tap", "tap", 0},
+		{"test.tzx", "tzx", 0}, {"test.pzx", "pzx", 1}, {"test2.pzx", "pzx2", 1}, {"test3.pzx", "pzx3", 1}};
+	for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
 		Computer* comp = load(dir, imgs[i].file);
 		if (!comp) return 1;
 		const char* tag = imgs[i].tag;
 		printf("== %s_blocks\n", tag);
 		print_blocks(comp->tape);
-		if (i > 1) {
+		if (imgs[i].levels) {
 			printf("== %s_levels\n", tag);
 			print_levels(comp->tape);
 		}

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Write the tape bench's images into a folder: test.tap, test.tzx, test.pzx (test.tap
-as PZX), test2.pzx (every PZX block type), and for each of them a .bytes file listing the bytes every data block carries, in order, which
-the bench checks the decoded blocks against.
+as PZX), test2.pzx (every PZX block type), test3.pzx (a DATA of no pulses before a
+pilot), and for each of them a .bytes file listing the bytes every data block carries,
+in order, which the bench checks the decoded blocks against.
 
   mktape.py <folder>
 """
@@ -162,8 +163,16 @@ def main():
         for b in blocks:
             f.write(b)
 
+    # a DATA with no pulses (no bits, no tail) after a pause: the pilot after it still
+    # leads into the data block that follows
+    p_lone = tap_body(0xff, pattern(20, 23))
+    with open(out / "test3.pzx", "wb") as f:
+        f.write(pzx_head(1, 0) + pzx_paus(350000, 0)
+                + pzx_data(b"", 0, 0, (855, 855), (1710, 1710), bits=0)
+                + pzx_rom(p_lone) + pzx_paus(350000, 0))
+
     for name, datas in (("test.tap", tap), ("test.tzx", [std_hdr, std_data, turbo, pure, looped, looped, last]),
-                        ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog])):
+                        ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog]), ("test3.pzx", [p_lone])):
         lines = [f"{len(d)} {fnv(d):08X}" for d in datas]
         (out / (name + ".bytes")).write_text("\n".join(lines) + "\n", encoding="ascii")
     return 0
