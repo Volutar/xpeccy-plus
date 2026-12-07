@@ -2,19 +2,17 @@
 #include "../xlog.h"
 #include "filetypes.h"
 
-// PZX 1.0 (Patrik Rak): blocks of tag:4, size:4, data, little-endian. Every block
-// gives the level it starts at, and the level turns after each pulse, a pulse of
-// no length too - so the levels go in as the file has them, never set by the
-// rules the TZX reader follows.
+// PZX 1.0 (Patrik Rak): levels go in as the file gives them, never normalised as in TZX
 
-// longest signal: the tape counts what is left of one in an int
-#define PZX_SIG_MAX	(1 << 30)
+#define PZX_SIG_MAX	(1 << 30)	// longest signal: the tape counts what is left of one in an int
+#define PZX_SIGS_MAX	(1 << 26)	// signals a tape may take: a few KB of PULS can ask for GBs
 
 typedef struct {
 	Tape* tape;
 	TapeBlock* blk;		// the tape's tmpBlock: what is pending
 	int pulses;		// pulses pending, not just pauses leading into the next block
 	int data;		// ...and a DATA among them
+	int sigs;		// signals read so far, up to PZX_SIGS_MAX
 } pzxRead;
 
 static unsigned pzx_u16(const unsigned char* p) {
@@ -26,28 +24,27 @@ static unsigned pzx_u32(const unsigned char* p) {
 }
 
 // a signal of len ticks at vol; a long one as several at the same level
-static void pzx_signal(TapeBlock* blk, unsigned len, int vol) {
-	while (len > PZX_SIG_MAX) {
-		blkAddPulse(blk, PZX_SIG_MAX, vol);
-		len -= PZX_SIG_MAX;
+static void pzx_signal(pzxRead* rd, unsigned len, int vol) {
+	while ((len > 0) && (rd->sigs < PZX_SIGS_MAX)) {
+		unsigned part = (len > PZX_SIG_MAX) ? PZX_SIG_MAX : len;
+		blkAddPulse(rd->blk, part, vol);
+		rd->sigs++;
+		len -= part;
 	}
-	if (len > 0)
-		blkAddPulse(blk, len, vol);
 }
 
 // a pulse at lev; one of no length only turns the level, which the caller does
 static void pzx_pulse(pzxRead* rd, unsigned len, int lev) {
 	if (len == 0) return;
-	pzx_signal(rd->blk, len, lev ? 0xb0 : 0x50);
+	pzx_signal(rd, len, lev ? 0xb0 : 0x50);
 	rd->pulses = 1;
 }
 
-// What is pending becomes a block of the list. A block with pulses that is not
-// bytes is one a TAP cannot hold. all: pauses alone too (the end of the file).
-static void pzx_close(pzxRead* rd, int all) {
+// pending pulses become a block; pauses alone wait to lead into the next one
+static void pzx_close(pzxRead* rd) {
 	TapeBlock* blk = rd->blk;
-	if (!rd->pulses && !all) return;
-	if (rd->pulses && !blk->hasBytes)
+	if (!rd->pulses) return;
+	if (!blk->hasBytes)
 		rd->tape->isData = 0;
 	tap_add_block(rd->tape, *blk);
 	blkClear(blk);
@@ -75,11 +72,9 @@ static void pzx_text(Tape* tape, const unsigned char* p, unsigned n) {
 	tape->blkUtf8 = (i > 0);
 }
 
-// PULS: {[count:2] duration:2 [low:2]}. Low at the start. A count word over #8000
-// repeats the pulse after it; a duration word of #8000 and over is the top half
-// of a 31-bit one.
+// PULS: {[#8000+count:2] duration:2 [low:2]}, low at the start
 static void pzx_puls(pzxRead* rd, const unsigned char* p, unsigned n) {
-	if (rd->data) pzx_close(rd, 0);		// pulses after a DATA start a block
+	if (rd->data) pzx_close(rd);		// pulses after a DATA start a block
 	int lev = 0;
 	unsigned i = 0;
 	while (i + 2 <= n) {
@@ -101,18 +96,14 @@ static void pzx_puls(pzxRead* rd, const unsigned char* p, unsigned n) {
 			lev ^= cnt & 1;		// pulses of no length: an odd count turns the level
 			continue;
 		}
-		while (cnt-- > 0) {
+		while ((cnt-- > 0) && (rd->sigs < PZX_SIGS_MAX)) {
 			pzx_pulse(rd, len, lev);
 			lev ^= 1;
 		}
 	}
 }
 
-// DATA: <bits:4, top bit the level>,<tail:2>,<p0:1>,<p1:1>,{s0:2*p0},{s1:2*p1},{data}.
-// Each bit, most significant first, is the pulses of s0 or s1; then the tail. As a
-// TZX #14 is, it is a data block when every bit is two equal pulses, a 0 shorter
-// than a 1, in whole bytes (the spec's own test): the pulses pending are its pilot
-// and sync.
+// DATA: bytes (pending pulses its pilot and sync) when each bit is two equal pulses, 0 < 1
 static void pzx_data(pzxRead* rd, const unsigned char* p, unsigned n) {
 	if (n < 8) return;			// shorter than its header: skipped
 	unsigned cnt = pzx_u32(p);
@@ -124,14 +115,14 @@ static void pzx_data(pzxRead* rd, const unsigned char* p, unsigned n) {
 	unsigned head = 8 + 2 * (p0 + p1);
 	if (head > n) return;
 	if (bits > (long long)(n - head) * 8) bits = (long long)(n - head) * 8;	// what the block holds
-	if (rd->data) pzx_close(rd, 0);		// one DATA to a block
+	if (rd->data) pzx_close(rd);		// one DATA to a block
 	const unsigned char* s0 = p + 8;
 	const unsigned char* s1 = s0 + 2 * p0;
 	const unsigned char* dat = p + head;
 	TapeBlock* blk = rd->blk;
 	unsigned z = (p0 == 2) ? pzx_u16(s0) : 0;
 	unsigned o = (p1 == 2) ? pzx_u16(s1) : 0;
-	if (z && (z == pzx_u16(s0 + 2)) && (o == pzx_u16(s1 + 2)) && (z < o) && bits && !(bits & 7)) {
+	if (z && (z < o) && (z == pzx_u16(s0 + 2)) && (o == pzx_u16(s1 + 2)) && bits && !(bits & 7)) {
 		int pre = blk->sigCount;
 		int first = 0;
 		while ((first < pre) && TAP_VOL_PAUSE(blk->data[first].vol)) first++;
@@ -146,7 +137,7 @@ static void pzx_data(pzxRead* rd, const unsigned char* p, unsigned n) {
 		blk->hasBytes = 1;
 		blk->isHeader = !(dat[0] & 0x80);	// as tapDataToBlock has it
 	}
-	for (long long b = 0; b < bits; b++) {
+	for (long long b = 0; (b < bits) && (rd->sigs < PZX_SIGS_MAX); b++) {
 		int one = (dat[b >> 3] >> (7 - (b & 7))) & 1;
 		const unsigned char* seq = one ? s1 : s0;
 		int np = one ? p1 : p0;
@@ -159,20 +150,19 @@ static void pzx_data(pzxRead* rd, const unsigned char* p, unsigned n) {
 	rd->data = 1;
 }
 
-// PAUS: <length:4, top bit the level>. After pulses it ends their block; alone it
-// leads into the next one.
+// PAUS: <length:4, top bit the level>; ends the block of the pulses before it
 static void pzx_paus(pzxRead* rd, const unsigned char* p, unsigned n) {
 	if (n < 4) return;
 	unsigned v = pzx_u32(p);
 	unsigned len = v & 0x7fffffff;
 	if (len == 0) return;
-	pzx_signal(rd->blk, len, TAP_PAUSE_VOL((v >> 31) & 1));
-	pzx_close(rd, 0);
+	pzx_signal(rd, len, TAP_PAUSE_VOL((v >> 31) & 1));
+	pzx_close(rd);
 }
 
 // STOP: <flags:2>, 1 on a 48K only, anything else always. It marks the block after it.
 static void pzx_stop(pzxRead* rd, const unsigned char* p, unsigned n) {
-	pzx_close(rd, 0);
+	pzx_close(rd);
 	if ((n >= 2) && (pzx_u16(p) == 1)) {
 		rd->blk->stop48 = 1;
 	} else {
@@ -184,8 +174,12 @@ static void pzx_stop(pzxRead* rd, const unsigned char* p, unsigned n) {
 int pzx_read(Tape* tape, const char* name) {
 	FILE* file = fopen(name, "rb");
 	if (!file) return ERR_CANT_OPEN;
-	long fsize = (long)fgetSize(file);
-	unsigned char* buf = (unsigned char*)malloc(fsize > 0 ? fsize : 1);
+	long fsize = (long)fgetSize(file);	// -1: no size (over 2 GB, a pipe)
+	unsigned char* buf = (fsize > 0) ? (unsigned char*)malloc(fsize) : NULL;
+	if (!buf) {
+		fclose(file);
+		return ERR_CANT_OPEN;
+	}
 	fsize = (long)fread(buf, 1, fsize, file);
 	fclose(file);
 	if ((fsize < 10) || memcmp(buf, "PZXT", 4) || (pzx_u32(buf + 4) < 2)) {
@@ -199,9 +193,9 @@ int pzx_read(Tape* tape, const char* name) {
 
 	tapEject(tape);
 	tape->isData = 1;
-	pzxRead rd = {tape, &tape->tmpBlock, 0, 0};
+	pzxRead rd = {tape, &tape->tmpBlock, 0, 0, 0};
 	long pos = 0;
-	while (pos + 8 <= fsize) {
+	while ((pos + 8 <= fsize) && (rd.sigs < PZX_SIGS_MAX)) {
 		const unsigned char* tag = buf + pos;
 		unsigned long long size = pzx_u32(buf + pos + 4);
 		pos += 8;
@@ -218,23 +212,24 @@ int pzx_read(Tape* tape, const char* name) {
 		} else if (!memcmp(tag, "STOP", 4)) {
 			pzx_stop(&rd, p, n);
 		} else if (!memcmp(tag, "BRWS", 4)) {
-			pzx_close(&rd, 0);
+			pzx_close(&rd);
 			pzx_text(tape, p, n);
 		} else if (!memcmp(tag, "PZXT", 4)) {
-			// files put one after another: each part is checked, and its title
-			// labels its blocks
+			// files put one after another: each part's version checked, its title a label
 			if (n < 2) continue;
 			if (p[0] != 1) {
 				xlog(XLG_TAPE, XLL_WARN, "pzx: a part of version %i.%i, read up to it", p[0], p[1]);
 				break;
 			}
-			pzx_close(&rd, 0);
+			pzx_close(&rd);
 			pzx_text(tape, p + 2, n - 2);
 		}
 		// anything else, a custom block among them, is passed over
 	}
+	if (rd.sigs >= PZX_SIGS_MAX)
+		xlog(XLG_TAPE, XLL_WARN, "pzx: too many pulses, read up to %i", PZX_SIGS_MAX);
 	free(buf);
-	pzx_close(&rd, 1);
+	pzx_close(&rd);		// pauses alone at the end are dropped: silence after the last block
 	blkClear(&tape->tmpBlock);
 	tap_set_text(tape, NULL);
 	tape_set_path(tape, name);

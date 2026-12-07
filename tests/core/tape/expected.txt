@@ -77,7 +77,7 @@ isData=1
  2: 4860 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx94 1712Tx734 848Tx462 864Tx342 944Tx1 3500000Tx1 350000Tx1
 == pzx2_blocks
 blocks: 4
- 0: sig=2560 pilot=2000 s1=600 s2=700 l0=500 l1=1000 data@1502 time=1 hdr=0 bytes=1 stop=0 stop48=0 size=64 text='turbo Ñ�Ñ‚Ð¾Ñ€Ð¾Ð½Ð°' utf8 pulses=D16144A8
+ 0: sig=2560 pilot=2000 s1=600 s2=700 l0=500 l1=1000 data@1502 time=1 hdr=0 bytes=1 stop=0 stop48=0 size=64 text='turbo сторона' utf8 pulses=D16144A8
     head: 2000x1500 600x1 700x1 1000x16 500x26 1000x2 500x2 1000x2 ...
  1: sig=22 pilot=0 s1=0 s2=0 l0=0 l1=0 data@-1 time=1 hdr=0 bytes=0 stop=0 stop48=1 size=0 text='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' utf8 pulses=DEBDF3E8
     head: 3000x3 74565x1 40000x1 855x16 3500000x1

@@ -167,7 +167,7 @@ def run_sections(bench, args, rc=True, timeout=120, **kw):
 def bench_tape():
     with tempfile.TemporaryDirectory(prefix="xquick-") as tmp:
         subprocess.run([sys.executable, str(CORE / "tape" / "mktape.py"), tmp], check=True)
-        return run_sections("tape", [tmp])
+        return run_sections("tape", [tmp], encoding="utf-8")
 
 
 def bench_pok():
