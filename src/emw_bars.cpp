@@ -834,10 +834,7 @@ void MainWin::showBars() {
 		mbShowAct->setChecked(conf.win.menubar);
 	}
 	if (mbBackAct) mbBackAct->setVisible(mbHidden() && !conf.win.borderless);
-	if (blBackAct) {
-		blBackAct->setVisible(conf.win.borderless && !conf.vid.fullScreen);
-		blBackAct->setChecked(true);
-	}
+	if (blBackAct) blBackAct->setVisible(conf.win.borderless && !conf.vid.fullScreen);
 	bool tb = conf.win.toolbar && !full && !mbHidden();	// a hidden menu bar takes it along
 	if (!tb) tbLetGo();		// hidden, its button lets go of the mode
 	toolBar->setVisible(tb);
