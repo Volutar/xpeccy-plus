@@ -60,6 +60,9 @@ before that point is upstream's history and is not repeated here.
   every machine, as on a ZX Evolution board; before, a quarter of that. *(reported by djdron)*
 - **Pentagon at overscan**: switching to it from a ZX Spectrum 48K or a Next no longer crashes
   the emulator.
+- **Clock memory**: a machine with no clock chip, such as a ZX Spectrum 48K, no longer keeps a
+  CMOS file. A machine with a clock and no saved settings of its own, or a SMUC's memory, now
+  starts clean instead of with the machine used before it.
 
 ## 2026.11 - 2026-11-30
 
