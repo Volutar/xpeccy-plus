@@ -1355,9 +1355,7 @@ QString file_ask_open(Computer* comp, int* id, int* drv) {
 // the same bytes stays. Off, an image in its place is left in, so a disk
 // written to since is not thrown away.
 static bool szx_exact = false;
-// A netplay STATE: the media are exactly the host's - a tape or a disk this side has where
-// the host has none comes out, or the two machines part at once
-static bool szx_session = false;
+static bool szx_session = false;	// a netplay STATE: media the host has none of come out
 
 static void media_rename(Computer* comp, const QString& local, const QString& path);
 
@@ -1465,10 +1463,9 @@ static void szx_mount(Computer* comp, const QString& snap) {
 	}
 	int carried = 0;	// drives whose disk came out of the snapshot
 	int gone = 0;		// ...and has no file left under its name
-	int named = 0;		// drives the snapshot has a disk for (bit 4: the tape)
+	int named = 0;		// drives the snapshot's disk went into (bit 4: the tape)
 	for (int i = 0; i < count; i++) {
 		const szxMedia* m = &med[i];
-		named |= (m->kind == SZX_MED_TAPE) ? 0x10 : (1 << (m->drive & 3));
 		QString path;		// the file read
 		QString name;		// the name it goes in under, when not that one
 		QString link = QDir::fromNativeSeparators(QString::fromLocal8Bit(m->path));
@@ -1509,9 +1506,7 @@ static void szx_mount(Computer* comp, const QString& snap) {
 				continue;
 			}
 		}
-		// carried and in its place already, the same bytes (szx_holds): nothing to read - its
-		// file may be on the other side only (a netplay host's), and the drive still takes the
-		// rest below
+		// in place with the same bytes (szx_holds): not read, its file may be the host's only
 		const bool held = szx_exact && m->data && !fresh;
 		QString local;
 		xFileTypeInfo* inf = NULL;
@@ -1572,21 +1567,24 @@ static void szx_mount(Computer* comp, const QString& snap) {
 			flp->protect = m->protect ? 1 : 0;
 			flp->trk = (m->cylinder > 127) ? 127 : m->cylinder;	// 256 tracks: a damaged file stays in them
 		}
+		named |= (m->kind == SZX_MED_TAPE) ? 0x10 : (1 << (m->drive & 3));
 		if (fresh && !name.isEmpty()) QFile::remove(path);	// read whole, and the drive has the name
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
 			asRaw.constData(), fresh ? " (carried)" : "");
 	}
 	if (szx_session) {
-		// before the drives' records go back: they are the host's empty drives
+		// before the drives' records go back; unsaved writes go, as under a host's disk
 		for (int drv = 0; drv < 4; drv++) {
 			Floppy* flp = comp->dif->flp[drv];
 			if ((named & (1 << drv)) || !flp->insert) continue;
 			xlog(XLG_FILE, XLL_INFO, "szx: disk %c out, the host has none", 'A' + drv);
 			flp_eject(flp);
+			flp->changed = 0;
 		}
 		if (!(named & 0x10) && (comp->tape->blkCount || comp->tape->path)) {
 			xlog(XLG_FILE, XLL_INFO, "szx: tape out, the host has none");
 			tapEject(comp->tape);
+			comp->tape->changed = 0;
 		}
 	}
 	szx_ext_media(comp, carried, load);

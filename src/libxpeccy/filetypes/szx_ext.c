@@ -1225,13 +1225,13 @@ static void sum_part_name(unsigned id, char* out) {
 }
 
 // The records as a file has them, field by field into the hash, less the host's (see
-// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too. part: each field's
-// own sum too, as szx_ext_sum_parts gives them; h comes out the same
+// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too. part: h unchanged
 static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
 	static szxBuf b = {NULL, 0, 0, 0};
 	unsigned seen[SUM_PART_IDS];		// the records' ids met so far, for the how-manyth
 	int seenCount[SUM_PART_IDS];
 	int seens = 0;
+	int recs = 0;
 	const unsigned long long seed = 0xcbf29ce484222325ULL;
 	b.len = 0;
 	b.fail = 0;
@@ -1258,7 +1258,10 @@ static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szx
 			} else if (seens < SUM_PART_IDS) {
 				seen[seens] = id;
 				seenCount[seens++] = 0;
+			} else {
+				nth = SUM_PART_IDS + recs;	// past the table: unique by place
 			}
+			recs++;
 		}
 		// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
 		// walk as fields where they parse, the raw ones whole

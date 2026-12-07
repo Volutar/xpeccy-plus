@@ -2047,11 +2047,7 @@ bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* 
 	return (uncompress(msg->data() + 1, &out, wire.data() + (wire.size() - g.n), (uLong)g.n) == Z_OK) && (out == raw);
 }
 
-// A STATE past the first, on a guest: this side's own machine against the host's, part by
-// part, to name in the log what went apart (a STATE for a change the host made differs in what
-// it changed too). The machines are set side by side at the same frames run (frmCount), not at
-// the same frame end: the host's STATE goes at a frame end past the frames it ran
-// (npl_boundary). Only on a STATE: no cost in play, and nothing on the wire
+// A guest's log names the parts its own machine differs from a STATE's in, at the same frmCount
 #define NPL_PARTS_SAID	24		// parts named, the rest counted
 
 struct nplParts {
@@ -2062,8 +2058,7 @@ static void npl_part(void* user, const char* name, unsigned long long h) {
 	((nplParts*)user)->v.push_back({name, h});
 }
 
-// what this side has kept, as it stood before the STATE went in (the ring's machines stay
-// until the STATE's own is kept; the marks and the records do not)
+// the engine's marks, records and table before the STATE (its kept machines outlive it)
 static struct {
 	bool on;
 	int frame[NPE_RING];
@@ -2071,7 +2066,13 @@ static struct {
 	int base;
 	int minKnown;
 	std::deque<npeFrame> in;
+	npSlotRule table[NP_SLOTS];
 } npl_own;
+
+static void npl_parts_forget() {
+	npl_own.on = false;
+	npl_own.in.clear();
+}
 
 static void npl_parts_mark() {
 	npl_own.on = true;
@@ -2082,6 +2083,7 @@ static void npl_parts_mark() {
 	npl_own.base = npE.base;
 	npl_own.minKnown = npe_min_known();
 	npl_own.in = npE.in;
+	memcpy(npl_own.table, npTable, sizeof(npTable));
 }
 
 // a frame's records as they were, into the machine; the engine's marks left alone
@@ -2096,38 +2098,48 @@ static void npl_apply_as_was(Computer* comp, int g) {
 			len[s] = (int)fr.rec[s].size();
 		}
 	}
-	np_apply(comp, &npM, npTable, rec, len);
+	np_apply(comp, &npM, npl_own.table, rec, len);
 }
 
-// The host's machine in at frame end f, before it is kept: this side's own at the same
-// frames run - kept, or run on to from the last kept before, the records known used and
-// the rest guessed, as a rollback runs them - and the parts that differ. The host's machine
-// and hold as they were after
+// The host's machine just in at frame end f: this side's own, kept or run on as a rollback
+// runs, set against it; the host's machine, hold and picture put back after
 static void npl_parts_tell(Computer* comp, int f) {
 	if (!npl_own.on) return;
 	npl_own.on = false;
-	nplParts host;
-	np_checksum_parts(comp, &npM, npl_part, &host);
 	const int want = comp->frmCount;
 	int best = -1;
 	for (int i = 0; i < NPE_RING; i++)
 		if (npl_own.frame[i] && (npl_own.frm[i] <= want) && ((best < 0) || (npl_own.frm[i] > npl_own.frm[best]))) best = i;
-	if ((best < 0) || (want - npl_own.frm[best] > NPE_RING / 2) || ((npl_own.frm[best] < want) && !np_replay_frame)) {
-		npl_own.in.clear();
-		xlog(XLG_INPUT, XLL_INFO, "netplay: no machine of this side's to set against the host's at frame %i", f);
-		return;
-	}
+	const char* no = NULL;
+	if ((best < 0) || (want - npl_own.frm[best] > NPE_RING / 2) || ((npl_own.frm[best] < want) && !np_replay_frame))
+		no = "no machine of this side's";
+	else if (!xstate_safe_tape_aside(comp))
+		no = "a disk command runs";		// its track and sector list are not in xState
 	static xState* now = NULL;
 	static npHold* nowHold = NULL;
-	if (!now) {
+	static std::vector<unsigned char> pic;
+	if (!no && !now) {
 		now = xstate_create();
 		nowHold = new npHold;
 	}
+	if (!no && (!now || !xstate_save_as_is(now, comp))) no = "no memory";
+	if (no) {
+		npl_parts_forget();
+		xlog(XLG_INPUT, XLL_INFO, "netplay: the host's machine at frame %i not set against this side's: %s", f, no);
+		return;
+	}
+	nplParts host;
+	np_checksum_parts(comp, &npM, npl_part, &host);
 	const int seed = comp->sndSeed;
 	const int ldc = ldcReads;
 	const int spec = x_media_spec;
-	if (!now || !xstate_save_as_is(now, comp)) return;
+	const unsigned wanted = x_media_wanted;
 	np_hold_get(nowHold, comp, &npM);
+	vBufState bufs;
+	vid_buf_get(&bufs);
+	pic.resize(2 * (size_t)bufSize);
+	memcpy(pic.data(), bufs.scr, bufSize);
+	memcpy(pic.data() + bufSize, bufs.buf, bufSize);
 	npeKept& k = npE.ring[best];
 	nplParts own;
 	int g = npl_own.frame[best];
@@ -2142,12 +2154,19 @@ static void npl_parts_tell(Computer* comp, int f) {
 		}
 		np_checksum_parts(comp, &npM, npl_part, &own);
 	}
-	xstate_load(now, comp);
+	vid_buf_set(&bufs);
+	memcpy(bufs.scr, pic.data(), bufSize);
+	memcpy(bufs.buf, pic.data() + bufSize, bufSize);
+	if (!xstate_load(now, comp)) {		// the ray by its offset into scrimg, as it now is
+		npE.broken++;
+		xlog(XLG_INPUT, XLL_WARN, "netplay: the host's machine at frame %i does not load back", f);
+	}
 	np_hold_put(nowHold, comp, &npM);
 	comp->sndSeed = seed;
 	ldcReads = ldc;
 	x_media_spec = spec;
-	npl_own.in.clear();
+	x_media_wanted = wanted;
+	npl_parts_forget();
 	if (!ok) return;
 	std::map<std::string, unsigned long long> mine(own.v.begin(), own.v.end());
 	std::string list;
@@ -2192,9 +2211,8 @@ void np_sync_switching() {
 }
 
 bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
-	// what this side has kept, while it is still in (not across a switch of machines: the
-	// frames kept are the old one's)
-	npl_own.on = false;
+	// what this side kept, while still in (not across a machine switch: those are the old one's)
+	npl_parts_forget();
 	if ((npL.state != NPS_OFF) && !npL.switching.load() && (st.you == npLocal)) npl_parts_mark();
 	if (npL.state != NPS_OFF) {
 		// what is still on a guess goes with the machine the STATE replaces (its writes made
@@ -2451,6 +2469,7 @@ void np_sync_guest_pause(int on) {
 }
 
 void np_sync_end(Computer* comp) {
+	npl_parts_forget();
 	// a first STATE that did not go in leaves the session off, its settings in
 	if ((npL.state == NPS_OFF) && !npL.kept) return;
 	emu_lock();

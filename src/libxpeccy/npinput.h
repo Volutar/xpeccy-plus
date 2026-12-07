@@ -108,9 +108,7 @@ int np_hold_read(Computer*, npMach*, const unsigned char*, int len);
 // divMMC's), the records a snapshot writes (szx_ext_sum) and the hold's bytes. Not
 // xstate's bytes: those are full of this process's pointers.
 unsigned long long np_checksum(Computer*, const npMach*);
-// The same, part by part, each to part() with a sum of its own: the RAM by 16K pages ("RAM 5"),
-// the GS's ("GS RAM 0") and the divMMC's, each field of the records ("CPU.regs", "FLP0.bits",
-// "GSRX#1"), the hold ("hold"). To name what differs where two machines' sums do
+// part by part, each summed alone: "RAM 5", "GS RAM 0", "divMMC RAM", "CPU.regs", "hold"
 typedef void (*npSumPart)(void* user, const char* name, unsigned long long h);
 void np_checksum_parts(Computer*, const npMach*, npSumPart part, void* user);
 
