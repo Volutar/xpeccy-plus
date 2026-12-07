@@ -452,6 +452,11 @@ void MainWin::updateWindow() {
 	const QSize screenSize = fsRoom();
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(QSize());
+	if (QScreen* scr = frame->screen()) {
+		// (the window's bars and frame: what it has round this widget)
+		const QSize bars = (frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0));
+		vid_set_bezel_most(scr->availableGeometry().size() - bars);
+	}
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
 	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
@@ -5051,7 +5056,7 @@ void MainWin::fillBezelMenu() {
 	act->setObjectName("bezelAddOverlay");
 	connect(act, &QAction::triggered, this, [this]() {
 		overlay_add(this, [this]() {fillPreview();});
-		bezel_overlay_mark();		// (no Cancel past the placing window's)
+		bezel_files_mark();		// (no Cancel past the placing window's)
 		saveConfig();
 	});
 	// its sliders, to set while the picture is looked at
@@ -5074,8 +5079,7 @@ void MainWin::bezelSettings() {
 		lay->addWidget(bezelSheet);
 		connect(bezelSheet, &xBezelSheet::s_change, this, &MainWin::fillPreview);
 		connect(bezelDlg, &QDialog::finished, this, [this]() {
-			bezel_backdrop_mark();		// (no Cancel here: a picture picked stays, an overlay placed too)
-			bezel_overlay_mark();
+			bezel_files_mark();		// (no Cancel here: a picture picked stays, an overlay placed too)
 			saveConfig();
 		});
 	}

@@ -192,17 +192,16 @@ int backOf(const xBezelSkin& sk, const QJsonValue& v) {
 	return v.isString() ? bezel_back_id(v.toString().toUtf8().constData()) : -1;
 }
 
-// an overlay's screen and title tried on in the placing window, over its file's
+// an overlay's screen tried on in the placing window, over its file's
 QString triedName;
-QString triedTitle;
 QRect triedScreen;
+int trySerial = 0;
 
 // its title, place in the lists, what suits it and its own backdrop picture
 void readInfo(xBezelSkin& sk, const QJsonObject& o) {
 	sk.title = o.value("title").toString(sk.name);
 	sk.overlayFile = o.value("overlay").toObject().value("image").toString();
 	if (!plainName(sk.overlayFile)) sk.overlayFile.clear();
-	if (sk.overlay() && (sk.name == triedName) && !triedTitle.trimmed().isEmpty()) sk.title = triedTitle.trimmed();
 	// (a file of the config's that says none, standing in for a built-in one, keeps that one's)
 	sk.order = o.contains("order") ? num(o, "order", 1000) : builtinOrder(sk.name);
 	sk.backdropImage = o.value("backdrop").toObject().value("image").toString();
@@ -228,6 +227,30 @@ bool xBezelSkin::loadInfo(const QString& nam) {
 	return true;
 }
 
+QString xBezelSkin::overlayPath() const {
+	return xres_path(BEZEL_KIND, overlayFile);
+}
+
+bool xBezelSkin::placeScreen(const QRect& r) {
+	const QRect scr = r.intersected(overlayImage.rect());
+	if ((scr.width() < BEZEL_PIC_LEAST) || (scr.height() < BEZEL_PIC_LEAST)) return false;
+	overlayScreen = scr;
+	glassAspect = scr.width() / double(scr.height());
+	// (more opaque than clear: the mean of its alpha on a grid of 64 x 64 points or fewer)
+	const int sx = std::max(1, scr.width() / 64);
+	const int sy = std::max(1, scr.height() / 64);
+	qint64 sum = 0;
+	qint64 cnt = 0;
+	for (int y = scr.top(); y <= scr.bottom(); y += sy) {
+		for (int x = scr.left(); x <= scr.right(); x += sx) {
+			sum += qAlpha(overlayImage.pixel(x, y));
+			cnt++;
+		}
+	}
+	overlayCut = (sum > cnt * 128);
+	return true;
+}
+
 bool xBezelSkin::load(const QString& nam, QString* err) {
 	*this = xBezelSkin();
 	name = nam;
@@ -240,33 +263,18 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		return false;
 	}
 	if (overlay()) {
-		overlayImage = bezel_overlay_image(xres_path(BEZEL_KIND, overlayFile));
+		overlayImage = bezel_overlay_image(overlayPath());
 		if (overlayImage.isNull()) {
 			if (err) *err = QString("bezel skin '%1': its overlay %2 does not read").arg(nam, overlayFile);
 			return false;
 		}
 		const QJsonArray sc = o.value("overlay").toObject().value("screen").toArray();
-		QRect scr = (nam == triedName) ? triedScreen
-			: (sc.size() == 4) ? QRect(sc[0].toInt(), sc[1].toInt(), sc[2].toInt(), sc[3].toInt()) : QRect();
-		// (held inside the picture, a few pixels at the least)
-		scr = scr.intersected(overlayImage.rect());
-		if ((scr.width() < 8) || (scr.height() < 8)) {
+		QRect scr = (sc.size() == 4) ? QRect(sc[0].toInt(), sc[1].toInt(), sc[2].toInt(), sc[3].toInt()) : QRect();
+		bezel_overlay_tried(nam, &scr);
+		if (!placeScreen(scr)) {
 			if (err) *err = QString("bezel skin '%1': its overlay's screen is not in its picture").arg(nam);
 			return false;
 		}
-		overlayScreen = scr;
-		// (the mean of its alpha on a grid of 64 x 64 points or fewer)
-		const int sx = std::max(1, scr.width() / 64);
-		const int sy = std::max(1, scr.height() / 64);
-		qint64 sum = 0;
-		qint64 cnt = 0;
-		for (int y = scr.top(); y <= scr.bottom(); y += sy) {
-			for (int x = scr.left(); x <= scr.right(); x += sx) {
-				sum += qAlpha(overlayImage.pixel(x, y));
-				cnt++;
-			}
-		}
-		overlayCut = (sum > cnt * 128);
 		return true;
 	}
 	const QJsonObject sl = o.value("slope").toObject();
@@ -1168,21 +1176,55 @@ QString skinPath(const QString& name, const char* ext) {
 	return xres_dir(BEZEL_KIND) + "/" + name + "." + ext;
 }
 
-// (the last one read, kept: the placing window reads the skin again at every step)
+// (the last one read and its hole, kept: the skin is read again as it is placed)
 struct {
 	QString path;
 	QDateTime time;
+	qint64 size = 0;
 	QImage img;
+	QRect hole;
+	bool holeDone = false;
 } overlayCache;
 
 // what is near #ff00ff (each channel within this) is clear: art resized blurs its edge
 const int kMagentaNear = 16;
 
-bool writeJson(const QString& path, const QJsonObject& o) {
+bool writeBytes(const QString& path, const QByteArray& text) {
 	QFile file(path);
-	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
-	const QByteArray text = QJsonDocument(o).toJson(QJsonDocument::Indented);
-	return file.write(text) == text.size();
+	return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && (file.write(text) == text.size());
+}
+
+bool writeJson(const QString& path, const QJsonObject& o) {
+	return writeBytes(path, QJsonDocument(o).toJson(QJsonDocument::Indented));
+}
+
+// a picture's reader let take what BEZEL_PIC_MOST lets in (Qt 6 stops at 256 MB: a big
+// 16-bit PNG would read as damaged)
+void readerRoom(QImageReader& rd) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	rd.setAllocationLimit(int(BEZEL_PIC_MOST * 8 / (1024 * 1024)) + 1);
+#else
+	(void)rd;
+#endif
+}
+
+// what a picture is before it is taken in: BEZEL_PIC_*; its format in *fmt
+int picCheck(const QString& file, bool jpeg, QByteArray* fmt = nullptr) {
+	QImageReader rd(file);
+	const QByteArray f = rd.format();
+	if ((f != "png") && (!jpeg || (f != "jpeg"))) return BEZEL_PIC_KIND;
+	const QSize sz = rd.size();
+	if (!sz.isValid() || (double(sz.width()) * sz.height() > BEZEL_PIC_MOST)) return BEZEL_PIC_BIG;
+	if (fmt) *fmt = f;
+	return BEZEL_PIC_OK;
+}
+
+// a copy that can be deleted again (a read-only file's copy is read-only too)
+bool copyIn(const QString& from, const QString& to) {
+	if (!QFile::copy(from, to)) return false;
+	QFile file(to);
+	file.setPermissions(file.permissions() | QFileDevice::WriteOwner | QFileDevice::WriteUser);
+	return true;
 }
 
 // a JSON's text before its first change since the mark
@@ -1198,7 +1240,11 @@ QString freeName(const QString& file) {
 	for (QChar& c : base) {
 		if (!((c >= 'a') && (c <= 'z')) && !((c >= 'A') && (c <= 'Z')) && !((c >= '0') && (c <= '9')) && (c != '-') && (c != '_')) c = '-';
 	}
-	if (base.isEmpty() || (base.toLower() == "none") || (base.toLower() == "backdrop") || (base.toLower() == "values")) base = "overlay";
+	base = base.left(64);
+	// (a name of the skins' own, or one Windows keeps for a device)
+	static const QRegularExpression kept("^(none|backdrop|values|con|prn|aux|nul|com[1-9]|lpt[1-9])$",
+		QRegularExpression::CaseInsensitiveOption);
+	if (base.isEmpty() || kept.match(base).hasMatch()) base = "overlay";
 	const QStringList there = bezel_names();
 	auto taken = [&there](const QString& n) {
 		for (const QString& t : there) if (t.compare(n, Qt::CaseInsensitive) == 0) return true;
@@ -1216,11 +1262,13 @@ int bezel_skins_serial() {
 }
 
 QImage bezel_overlay_image(const QString& file) {
-	const QDateTime time = QFileInfo(file).lastModified();
-	if (!overlayCache.img.isNull() && (overlayCache.path == file) && (overlayCache.time == time)) return overlayCache.img;
+	const QFileInfo fi(file);
+	const QDateTime time = fi.lastModified();
+	if (!overlayCache.img.isNull() && (overlayCache.path == file) && (overlayCache.time == time) && (overlayCache.size == fi.size()))
+		return overlayCache.img;
+	if (picCheck(file, false) != BEZEL_PIC_OK) return QImage();
 	QImageReader rd(file);
-	const QSize sz = rd.size();
-	if ((rd.format() != "png") || !sz.isValid() || (double(sz.width()) * sz.height() > BEZEL_PIC_MOST)) return QImage();
+	readerRoom(rd);
 	QImage img = rd.read().convertToFormat(QImage::Format_ARGB32);
 	if (img.isNull()) return img;
 	for (int y = 0; y < img.height(); y++) {
@@ -1233,8 +1281,27 @@ QImage bezel_overlay_image(const QString& file) {
 	img = img.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
 	overlayCache.path = file;
 	overlayCache.time = time;
+	overlayCache.size = fi.size();
 	overlayCache.img = img;
+	overlayCache.hole = QRect();
+	overlayCache.holeDone = false;
 	return img;
+}
+
+void bezel_overlay_forget() {
+	overlayCache.path.clear();
+	overlayCache.img = QImage();
+	overlayCache.holeDone = false;
+}
+
+QRect bezel_overlay_found(const QString& file) {
+	const QImage img = bezel_overlay_image(file);
+	if (img.isNull()) return QRect();
+	if (!overlayCache.holeDone) {
+		overlayCache.hole = bezel_overlay_hole(img);
+		overlayCache.holeDone = true;
+	}
+	return overlayCache.hole;
 }
 
 QRect bezel_overlay_hole(const QImage& img) {
@@ -1262,6 +1329,8 @@ QRect bezel_overlay_hole(const QImage& img) {
 	QVector<int> todo;
 	for (int at = 0; at < w * h; at++) {
 		if (mark[at] != -1) continue;
+		// (as many as noise makes: no hole in it)
+		if (regs.size() >= 65536) return QRect();
 		const int id = regs.size() + 1;
 		int x0 = w, y0 = h, x1 = -1, y1 = -1;
 		qint64 size = 0;
@@ -1285,36 +1354,43 @@ QRect bezel_overlay_hole(const QImage& img) {
 		regs.append({QRect(QPoint(x0, y0), QPoint(x1, y1)), size, (x0 == 0) || (y0 == 0) || (x1 == w - 1) || (y1 == h - 1)});
 	}
 	// the one round the middle, unless it is the clear past the picture's edges; else the largest inside
+	// (a glint is no screen: 8 x 8 at the least)
+	auto screenLike = [](const Region& r) {
+		return !r.edge && (r.box.width() >= BEZEL_PIC_LEAST) && (r.box.height() >= BEZEL_PIC_LEAST);
+	};
 	const int mid = mark[(h / 2) * w + w / 2];
-	if ((mid > 0) && !regs[mid - 1].edge) return regs[mid - 1].box;
+	if ((mid > 0) && screenLike(regs[mid - 1])) return regs[mid - 1].box;
 	const Region* best = nullptr;
 	for (const Region& r : regs) {
-		if (!r.edge && (r.box.width() >= 8) && (r.box.height() >= 8) && (!best || (r.size > best->size))) best = &r;
+		if (screenLike(r) && (!best || (r.size > best->size))) best = &r;
 	}
 	// (one that runs out to the edges is no screen: a picture with none)
 	return best ? best->box : QRect();
 }
 
 int bezel_overlay_take(const QString& file, QString* name) {
-	QImageReader rd(file);
-	if (rd.format() != "png") return BEZEL_PIC_KIND;
-	const QSize sz = rd.size();
-	if (!sz.isValid() || (double(sz.width()) * sz.height() > BEZEL_PIC_MOST)) return BEZEL_PIC_BIG;
-	const QImage img = bezel_overlay_image(file);
-	if (img.isNull()) return BEZEL_PIC_KIND;
-	QRect scr = bezel_overlay_hole(img);
-	if ((scr.width() < 8) || (scr.height() < 8)) {
-		// (none: a 4:3 screen three quarters of its height, in its middle)
-		const int sh = std::max(8, std::min(img.height() * 3 / 4, img.width() * 9 / 16));
-		const int sw = std::max(8, sh * 4 / 3);
-		scr = QRect((img.width() - sw) / 2, (img.height() - sh) / 2, sw, sh);
-	}
+	const int fit = picCheck(file, false);
+	if (fit != BEZEL_PIC_OK) return fit;
+	// copied in first, then read: the copy's picture and hole are what is kept
 	QDir().mkpath(xres_dir(BEZEL_KIND));
 	const QString nam = freeName(file);
-	if (!QFile::copy(file, skinPath(nam, "png"))) return BEZEL_PIC_COPY;
-	// (a read-only picture's copy is read-only too: Remove could not delete it)
-	QFile png(skinPath(nam, "png"));
-	png.setPermissions(png.permissions() | QFileDevice::WriteOwner | QFileDevice::WriteUser);
+	const QString png = skinPath(nam, "png");
+	if (!copyIn(file, png)) return BEZEL_PIC_COPY;
+	const QImage img = bezel_overlay_image(png);
+	const int bad = img.isNull() ? BEZEL_PIC_KIND
+		: ((img.width() < BEZEL_PIC_LEAST) || (img.height() < BEZEL_PIC_LEAST)) ? BEZEL_PIC_SMALL : BEZEL_PIC_OK;
+	if (bad != BEZEL_PIC_OK) {
+		bezel_overlay_forget();
+		QFile::remove(png);
+		return bad;
+	}
+	QRect scr = bezel_overlay_found(png);
+	if (scr.isEmpty()) {
+		// (none: a 4:3 screen three quarters of its height, in its middle)
+		const int sh = std::max(BEZEL_PIC_LEAST, std::min(img.height() * 3 / 4, img.width() * 9 / 16));
+		const int sw = std::min(img.width(), std::max(BEZEL_PIC_LEAST, sh * 4 / 3));
+		scr = QRect((img.width() - sw) / 2, (img.height() - sh) / 2, sw, sh);
+	}
 	gone.remove(nam);
 	remember(nam);
 	QJsonObject o;
@@ -1324,7 +1400,8 @@ int bezel_overlay_take(const QString& file, QString* name) {
 	ov["screen"] = QJsonArray({scr.x(), scr.y(), scr.width(), scr.height()});
 	o["overlay"] = ov;
 	if (!writeJson(skinPath(nam, "json"), o)) {
-		QFile::remove(skinPath(nam, "png"));
+		bezel_overlay_forget();
+		QFile::remove(png);
 		QFile::remove(skinPath(nam, "json"));
 		overlayWas.remove(nam);
 		return BEZEL_PIC_COPY;
@@ -1334,17 +1411,26 @@ int bezel_overlay_take(const QString& file, QString* name) {
 	return BEZEL_PIC_OK;
 }
 
-void bezel_overlay_try(const QString& name, const QString& title, const QRect& screen) {
+void bezel_overlay_try(const QString& name, const QRect& screen) {
 	triedName = name;
-	triedTitle = title;
 	triedScreen = screen;
-	skinsMoved();
+	trySerial++;
 }
 
 void bezel_overlay_untry() {
 	if (triedName.isEmpty()) return;
 	triedName.clear();
-	skinsMoved();
+	trySerial++;
+}
+
+int bezel_overlay_try_serial() {
+	return trySerial;
+}
+
+bool bezel_overlay_tried(const QString& name, QRect* screen) {
+	if (name.isEmpty() || (name != triedName)) return false;
+	if (screen) *screen = triedScreen;
+	return true;
 }
 
 bool bezel_overlay_save(const QString& name, const QString& title, const QRect& screen) {
@@ -1363,33 +1449,35 @@ bool bezel_overlay_save(const QString& name, const QString& title, const QRect& 
 void bezel_overlay_remove(const QString& name) {
 	if (!bezel_is_overlay(name)) return;
 	const QString png = info(name).overlayFile;
+	// (its picture only if it is the one Add Overlay copied in - another file the JSON names
+	// may be anything of bezels/ - and no other skin shows it)
+	bool own = (png.compare(name + ".png", Qt::CaseInsensitive) == 0);
+	for (const QString& n : bezel_names()) own = own && ((n == name) || (info(n).overlayFile.compare(png, Qt::CaseInsensitive) != 0));
 	QFile::remove(skinPath(name, "json"));
-	// (its picture, unless another skin of the config's shows it too)
-	bool shared = false;
-	for (const QString& n : bezel_names()) shared = shared || ((n != name) && (info(n).overlayFile == png));
-	if (!shared) QFile::remove(xres_dir(BEZEL_KIND) + "/" + png);
+	if (own) {
+		if (overlayCache.path == skinPath(name, "png")) bezel_overlay_forget();
+		QFile::remove(skinPath(name, "png"));
+	}
 	overlayWas.remove(name);
 	bezel_reset(name);
 	gone.insert(name);
 	skinsMoved();
 }
 
-void bezel_overlay_mark() {
-	overlayWas.clear();
-}
+namespace {
 
-bool bezel_overlay_undo() {
+bool overlayUndo() {
 	if (overlayWas.isEmpty()) return false;
 	for (auto it = overlayWas.constBegin(); it != overlayWas.constEnd(); ++it) {
 		const QString json = skinPath(it.key(), "json");
 		if (it.value().isEmpty()) {
 			// (added since: its picture goes with it)
 			QFile::remove(json);
+			if (overlayCache.path == skinPath(it.key(), "png")) bezel_overlay_forget();
 			QFile::remove(skinPath(it.key(), "png"));
 			bezel_reset(it.key());
 		} else {
-			QFile file(json);
-			if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || (file.write(it.value()) != it.value().size()))
+			if (!writeBytes(json, it.value()))
 				xlog(XLG_CONF, XLL_WARN, "bezel: the overlay %s could not be put back", it.key().toLocal8Bit().constData());
 		}
 	}
@@ -1397,6 +1485,8 @@ bool bezel_overlay_undo() {
 	skinsMoved();
 	return true;
 }
+
+} // anonymous namespace
 
 // ---------------------------------------------------------------- each skin's settings
 
@@ -1662,11 +1752,11 @@ bool backdropBack() {
 
 int bezel_backdrop_take(const QString& file) {
 	// (by what it is, not its name: a .gif or a broken file is not copied)
+	QByteArray fmt;
+	const int fit = picCheck(file, true, &fmt);
+	if (fit != BEZEL_PIC_OK) return fit;
 	QImageReader rd(file);
-	const QByteArray fmt = rd.format();
-	if ((fmt != "png") && (fmt != "jpeg")) return BEZEL_PIC_KIND;
-	const QSize sz = rd.size();
-	if (!sz.isValid() || (double(sz.width()) * sz.height() > BEZEL_PIC_MOST)) return BEZEL_PIC_BIG;
+	readerRoom(rd);
 	if (rd.read().isNull()) return BEZEL_PIC_KIND;
 	// a copy beside the others first: the file may be one of them
 	const QString ext = (fmt == "png") ? "png" : "jpg";
@@ -1674,7 +1764,7 @@ int bezel_backdrop_take(const QString& file) {
 	const QString part = to + ".new";
 	QDir().mkpath(xres_dir(BEZEL_KIND));
 	QFile::remove(part);
-	if (!QFile::copy(file, part)) return BEZEL_PIC_COPY;
+	if (!copyIn(file, part)) return BEZEL_PIC_COPY;
 	// (the first pick since the mark puts the ones there aside, the others are picks: gone)
 	const bool first = !backdropAside;
 	for (const char* e : backdropExt) {
@@ -1701,16 +1791,19 @@ int bezel_backdrop_take(const QString& file) {
 	return ok ? BEZEL_PIC_OK : BEZEL_PIC_COPY;
 }
 
-void bezel_backdrop_mark() {
+void bezel_files_mark() {
 	for (const char* e : backdropExt) QFile::remove(backdropPath(e) + ".was");
 	backdropAside = false;
+	overlayWas.clear();
 }
 
-void bezel_backdrop_undo() {
-	if (!backdropAside) return;
-	for (const char* e : backdropExt) QFile::remove(backdropPath(e));
-	if (!backdropBack()) xlog(XLG_CONF, XLL_WARN, "bezel: the backdrop picture of before could not be put back");
-	backdropMoved();
+bool bezel_files_undo() {
+	if (backdropAside) {
+		for (const char* e : backdropExt) QFile::remove(backdropPath(e));
+		if (!backdropBack()) xlog(XLG_CONF, XLL_WARN, "bezel: the backdrop picture of before could not be put back");
+		backdropMoved();
+	}
+	return overlayUndo();
 }
 
 int bezel_backdrop_serial() {

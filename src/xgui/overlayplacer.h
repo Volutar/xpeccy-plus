@@ -23,6 +23,7 @@ class xOverlayCanvas : public QWidget {
 		xOverlayCanvas(const QImage& img, QWidget* parent = nullptr);
 		void setScreen(const QRect& r);
 		QRect screen() const {return scr;}
+		QRect inside(const QRect& r) const;	// that rectangle held inside the picture, 8 x 8 at the least
 		QSize sizeHint() const override;
 	signals:
 		void s_moved();			// the rectangle moved by the mouse or a key
@@ -35,7 +36,7 @@ class xOverlayCanvas : public QWidget {
 		void keyPressEvent(QKeyEvent*) override;
 	private:
 		QImage img;
-		QImage small;			// it at the size it is shown at
+		QImage small;			// it over a checker, at the size it is shown at
 		QRect scr;			// the screen, the picture's pixels
 		int held = -1;			// what is dragged: a handle (0 top left, clockwise), 8 all of it; -1 nothing
 		QPointF from;			// where the drag started, the picture's pixels
@@ -43,6 +44,7 @@ class xOverlayCanvas : public QWidget {
 		QRectF place() const;		// where the picture is drawn in the widget
 		QPointF toPic(const QPointF& at) const;
 		QPointF toView(const QPointF& at) const;
+		QRectF viewRect() const;	// the rectangle as it is shown
 		int hit(const QPointF& at) const;
 		void put(const QRect& r);
 };
@@ -56,7 +58,6 @@ class xOverlayPlacer : public QDialog {
 		void s_change();		// what is tried on changed: the window to show it
 	private:
 		QString name;
-		QImage img;
 		QRect found;			// the hole found in it; empty: none
 		xOverlayCanvas* canvas;
 		QLineEdit* title;

@@ -26,7 +26,7 @@
 
 namespace {
 
-const int kSmallest = 8;		// the screen's least width and height, the picture's pixels
+const int kSmallest = BEZEL_PIC_LEAST;		// the screen's least width and height, the picture's pixels
 const int kHandle = 4;			// a handle's half size, the widget's pixels
 const int kGrip = 7;			// ...and how near it a press takes it
 
@@ -81,6 +81,16 @@ void xOverlayCanvas::setScreen(const QRect& r) {
 	update();
 }
 
+QRect xOverlayCanvas::inside(const QRect& r) const {
+	const int w = std::max(kSmallest, std::min(r.width(), img.width()));
+	const int h = std::max(kSmallest, std::min(r.height(), img.height()));
+	return QRect(std::max(0, std::min(r.x(), img.width() - w)), std::max(0, std::min(r.y(), img.height() - h)), w, h);
+}
+
+QRectF xOverlayCanvas::viewRect() const {
+	return QRectF(toView(scr.topLeft()), toView(QPointF(scr.x() + scr.width(), scr.y() + scr.height())));
+}
+
 // the rectangle as it is shown: its corners and its edges' middles, clockwise from the top left
 static QVector<QPointF> handles(const QRectF& r) {
 	return {r.topLeft(), QPointF(r.center().x(), r.top()), r.topRight(), QPointF(r.right(), r.center().y()),
@@ -88,7 +98,7 @@ static QVector<QPointF> handles(const QRectF& r) {
 }
 
 int xOverlayCanvas::hit(const QPointF& at) const {
-	const QRectF r(toView(scr.topLeft()), toView(QPointF(scr.x() + scr.width(), scr.y() + scr.height())));
+	const QRectF r = viewRect();
 	const QVector<QPointF> hs = handles(r);
 	for (int i = 0; i < hs.size(); i++) {
 		if ((std::fabs(at.x() - hs[i].x()) <= kGrip) && (std::fabs(at.y() - hs[i].y()) <= kGrip)) return i;
@@ -105,23 +115,28 @@ void xOverlayCanvas::paintEvent(QPaintEvent*) {
 	p.fillRect(rect(), palette().window());
 	const QRectF pl = place();
 	if (pl.isEmpty()) return;
-	// a checker under the picture: what is clear in it shows as such
-	const int cell = 8;
-	p.save();
-	p.setClipRect(pl);
-	for (int y = int(pl.top()); y < pl.bottom(); y += cell) {
-		for (int x = int(pl.left()); x < pl.right(); x += cell) {
-			const bool dark = (((x - int(pl.left())) / cell + (y - int(pl.top())) / cell) & 1) != 0;
-			p.fillRect(x, y, cell, cell, dark ? QColor(150, 150, 150) : QColor(200, 200, 200));
+	// The picture over a checker, so what is clear in it shows as such: made once a size, in
+	// the screen's own pixels, smaller by averaging (no shimmer)
+	const double dpr = devicePixelRatioF();
+	const QSize want(std::max(1, int(std::lround(pl.width() * dpr))), std::max(1, int(std::lround(pl.height() * dpr))));
+	if (small.size() != want) {
+		small = QImage(want, QImage::Format_ARGB32_Premultiplied);
+		const int cell = std::max(1, int(std::lround(8 * dpr)));
+		QImage tile(2 * cell, 2 * cell, QImage::Format_ARGB32_Premultiplied);
+		tile.fill(QColor(200, 200, 200));
+		{
+			QPainter tp(&tile);
+			tp.fillRect(cell, 0, cell, cell, QColor(150, 150, 150));
+			tp.fillRect(0, cell, cell, cell, QColor(150, 150, 150));
 		}
+		QPainter sp(&small);
+		sp.fillRect(small.rect(), QBrush(tile));
+		sp.drawImage(0, 0, img.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+		small.setDevicePixelRatio(dpr);
 	}
-	p.restore();
-	// (made smaller by averaging once a size: no shimmer)
-	const QSize want(std::max(1, int(std::lround(pl.width()))), std::max(1, int(std::lround(pl.height()))));
-	if (small.size() != want) small = img.scaled(want, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 	p.drawImage(pl.topLeft(), small);
 	// the rest dimmed, the screen outlined, its handles
-	const QRectF r(toView(scr.topLeft()), toView(QPointF(scr.x() + scr.width(), scr.y() + scr.height())));
+	const QRectF r = viewRect();
 	QPainterPath out;
 	out.setFillRule(Qt::OddEvenFill);
 	out.addRect(pl);
@@ -140,8 +155,7 @@ void xOverlayCanvas::paintEvent(QPaintEvent*) {
 
 void xOverlayCanvas::put(const QRect& r) {
 	if (r == scr) return;
-	scr = r;
-	update();
+	setScreen(r);
 	emit s_moved();
 }
 
@@ -168,9 +182,7 @@ void xOverlayCanvas::mouseMoveEvent(QMouseEvent* e) {
 	const int ih = img.height();
 	if (held == 8) {
 		// the whole of it, kept inside the picture
-		const int x = std::max(0, std::min(was.x() + dx, iw - was.width()));
-		const int y = std::max(0, std::min(was.y() + dy, ih - was.height()));
-		put(QRect(x, y, was.width(), was.height()));
+		put(inside(was.translated(dx, dy)));
 		return;
 	}
 	// its edges by the handle: left 0, 6, 7; right 2, 3, 4; top 0, 1, 2; bottom 4, 5, 6
@@ -200,9 +212,7 @@ void xOverlayCanvas::keyPressEvent(QKeyEvent* e) {
 		case Qt::Key_Down: dy = step; break;
 		default: QWidget::keyPressEvent(e); return;
 	}
-	const int x = std::max(0, std::min(scr.x() + dx, img.width() - scr.width()));
-	const int y = std::max(0, std::min(scr.y() + dy, img.height() - scr.height()));
-	put(QRect(x, y, scr.width(), scr.height()));
+	put(inside(scr.translated(dx, dy)));
 }
 
 // ---------------------------------------------------------------- the window
@@ -211,10 +221,10 @@ xOverlayPlacer::xOverlayPlacer(const QString& nam, QWidget* parent) : QDialog(pa
 	setWindowTitle(tr("Place the Screen"));
 	xBezelSkin sk;
 	sk.load(name);
-	img = sk.overlayImage;
-	found = bezel_overlay_hole(img);
+	found = bezel_overlay_found(sk.overlayPath());
+	const QSize isz = sk.overlayImage.size();
 	QVBoxLayout* lay = new QVBoxLayout(this);
-	canvas = new xOverlayCanvas(img);
+	canvas = new xOverlayCanvas(sk.overlayImage);
 	canvas->setObjectName("overlayCanvas");
 	canvas->setScreen(sk.overlayScreen);
 	lay->addWidget(canvas, 1);
@@ -235,7 +245,7 @@ xOverlayPlacer::xOverlayPlacer(const QString& nam, QWidget* parent) : QDialog(pa
 		QLabel* lab = new QLabel(tr(names[i]));
 		num[i] = new QSpinBox;
 		num[i]->setObjectName(ids[i]);
-		num[i]->setRange((i < 2) ? 0 : kSmallest, (i & 1) ? img.height() : img.width());
+		num[i]->setRange((i < 2) ? 0 : kSmallest, (i & 1) ? isz.height() : isz.width());
 		num[i]->setToolTip(tr("The screen's place in the picture, in its pixels"));
 		if (i) row->addSpacing(12);
 		row->addWidget(lab);
@@ -266,14 +276,13 @@ xOverlayPlacer::xOverlayPlacer(const QString& nam, QWidget* parent) : QDialog(pa
 	tell->setSingleShot(true);
 	tell->setInterval(30);
 	connect(tell, &QTimer::timeout, this, [this]() {
-		bezel_overlay_try(name, title->text(), canvas->screen());
+		bezel_overlay_try(name, canvas->screen());
 		emit s_change();
 	});
 	connect(canvas, &xOverlayCanvas::s_moved, this, [this]() {
 		showRect(canvas->screen());
 		tryOn();
 	});
-	connect(title, &QLineEdit::textEdited, this, &xOverlayPlacer::tryOn);
 	connect(reset, &QPushButton::clicked, this, [this]() {
 		canvas->setScreen(found);
 		showRect(found);
@@ -293,14 +302,10 @@ void xOverlayPlacer::showRect(const QRect& r) {
 
 // a field typed in: the rectangle held inside the picture
 void xOverlayPlacer::byFields() {
-	const int w = std::min(num[2]->value(), img.width());
-	const int h = std::min(num[3]->value(), img.height());
-	const int x = std::min(num[0]->value(), img.width() - w);
-	const int y = std::min(num[1]->value(), img.height() - h);
-	const QRect r(x, y, w, h);
+	const QRect r = canvas->inside(QRect(num[0]->value(), num[1]->value(), num[2]->value(), num[3]->value()));
 	canvas->setScreen(r);
 	// (a field past the picture's edge is put back at once; the one typed in keeps its text)
-	const int v[4] = {x, y, w, h};
+	const int v[4] = {r.x(), r.y(), r.width(), r.height()};
 	for (int i = 0; i < 4; i++) {
 		if ((num[i] == sender()) || (num[i]->value() == v[i])) continue;
 		const QSignalBlocker hold(num[i]);
@@ -346,6 +351,7 @@ bool overlay_add(QWidget* host, const std::function<void()>& changed) {
 		QMessageBox::warning(host, QCoreApplication::translate("xOverlayPlacer", "Overlay picture"),
 			(got == BEZEL_PIC_KIND) ? QCoreApplication::translate("xOverlayPlacer", "This is not a PNG picture, or it is damaged")
 			: (got == BEZEL_PIC_BIG) ? QCoreApplication::translate("xOverlayPlacer", "The picture is too large: 64 megapixels at most")
+			: (got == BEZEL_PIC_SMALL) ? QCoreApplication::translate("xOverlayPlacer", "The picture is too small: 8 pixels across and down at least")
 			: QCoreApplication::translate("xOverlayPlacer", "The picture could not be copied into the configuration's folder"));
 		return false;
 	}

@@ -5167,14 +5167,12 @@ void SetupWin::bezelTake() {
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		bezelWasVal[i] = *xBezelSheet::value(i);
 	bezelKept = bezel_store_take();
-	bezel_backdrop_mark();		// a picture picked from here on is put back if cancelled
-	bezel_overlay_mark();		// ...an overlay added deleted, one placed put back
+	bezel_files_mark();		// a picture picked from here on is put back if cancelled, an overlay added deleted
 }
 
 void SetupWin::bezelPut() {
 	bezel_store_put(bezelKept);
-	bezel_backdrop_undo();
-	const bool files = bezel_overlay_undo();
+	const bool files = bezel_files_undo();
 	// (an overlay removed is gone for good: none on)
 	if (!bezelWas.empty() && !bezel_names().contains(QString::fromStdString(bezelWas))) bezelWas.clear();
 	if (files) bezelList();
