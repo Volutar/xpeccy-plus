@@ -468,6 +468,10 @@ bool MainWin::bezelSync() {
 	}
 	bezelOn = !bezelSkin.name.isEmpty();
 	bezelOverlay = bezelOn && bezelSkin.overlay();
+	if (!bezelOverlay) {
+		overlayScaled = QImage();
+		overlayScaledKey.clear();
+	}
 	vid_set_bezel_overlay(bezelOverlay);
 	vid_set_bezel_glass(bezelOn ? bezelSkin.glassAspect : 0.0);
 	if (!bezelOn) {
@@ -559,10 +563,19 @@ void MainWin::overlayFace(const QRect& glass, double rad, const QSize& view) {
 	const QPoint at(int(std::lround(left - r.x() * fx)), int(std::lround(view.height() - glass.y() - glass.height() - r.y() * fy)));
 	QImage img(view, QImage::Format_RGBA8888_Premultiplied);
 	img.fill(Qt::transparent);
+	const QString sized = QString("%1|%2x%3").arg(png.cacheKey()).arg(fit.width()).arg(fit.height());
+	if (sized != overlayScaledKey) {
+		overlayScaled = (fit == png.size()) ? png : png.scaled(fit, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+		overlayScaledKey = sized;
+	}
 	{
-		const QImage scaled = (fit == png.size()) ? png : png.scaled(fit, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 		QPainter p(&img);
-		p.drawImage(at, scaled);
+		p.drawImage(at, overlayScaled);
+		if (bezelSkin.overlayCut) {
+			// no hole in it there: the screen shows through all the same
+			p.setCompositionMode(QPainter::CompositionMode_Clear);
+			p.fillRect(QRectF(at.x() + r.x() * fx, at.y() + r.y() * fy, r.width() * fx, r.height() * fy), Qt::transparent);
+		}
 	}
 #if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
 	putTex(faceTex, img.flipped(Qt::Vertical), GL_CLAMP_TO_EDGE);

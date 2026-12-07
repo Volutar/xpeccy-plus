@@ -106,8 +106,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, back);
 		emit s_change();
 	});
-	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
-	// an overlay's: its screen placed again, or it removed (with its picture)
+	// an overlay's: its screen placed again, or it removed (with its picture); Defaults
+	// joins their row while it shows
 	overlayRow = new QWidget;
 	QHBoxLayout* orow = new QHBoxLayout(overlayRow);
 	orow->setContentsMargins(0, 0, 0, 0);
@@ -121,7 +121,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	drop->setToolTip(tr("Removes the overlay and its picture"));
 	orow->addWidget(place);
 	orow->addWidget(drop);
-	lay->addWidget(overlayRow, Count + 3, 0, 1, 2, Qt::AlignLeft);
+	orow->addStretch(1);
+	lay->addWidget(overlayRow, Count + 3, 0, 1, 2);
 	connect(place, &QPushButton::clicked, this, [this]() {
 		const QString name = QString::fromStdString(conf.vid.bezel);
 		if (!bezel_is_overlay(name)) return;
@@ -140,7 +141,9 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		emit s_skins();
 		emit s_change();
 	});
+	// the cabinet's own values, not the rows' defaults: set at once, the window redrawn once
 	QPushButton* def = slider_defaults(lay, Count + 3, "bezelDefaults", rows, sld, 0);
+	defaults = def;
 	connect(def, &QPushButton::released, this, [this]() {
 		const QString name = QString::fromStdString(conf.vid.bezel);
 		bezel_reset(name);
@@ -205,6 +208,16 @@ void xBezelSheet::byKind() {
 	}
 	inside->setVisible(!over);
 	overlayRow->setVisible(over);
+	QBoxLayout* orow = static_cast<QBoxLayout*>(overlayRow->layout());
+	const bool joined = (orow->indexOf(defaults) >= 0);
+	if (over && !joined) {
+		grid->removeWidget(defaults);
+		orow->addWidget(defaults);
+	} else if (!over && joined) {
+		orow->removeWidget(defaults);
+		grid->addWidget(defaults, Count + 3, 1, Qt::AlignRight);
+	}
+	defaults->show();
 }
 
 void xBezelSheet::load() {

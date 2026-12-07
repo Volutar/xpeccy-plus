@@ -9,6 +9,7 @@
 class QCheckBox;
 class QComboBox;
 class QGridLayout;
+class QPushButton;
 class xSlider;
 
 class xBezelSheet : public QWidget {
@@ -28,6 +29,7 @@ class xBezelSheet : public QWidget {
 		QCheckBox* dark;
 		QComboBox* backdrop;
 		QWidget* overlayRow;		// an overlay's own buttons: Place Screen, Remove
+		QPushButton* defaults;		// in the overlay's row while it shows
 		void byInside();
 		void byKind();
 		QWidget* dialogHost();

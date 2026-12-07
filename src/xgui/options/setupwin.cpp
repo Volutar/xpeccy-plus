@@ -5070,14 +5070,15 @@ void SetupWin::fillPut() {
 
 namespace {
 
-// tells a list's change made by a key, the list closed, from a pick in the open list
+// tells a list's change made by a key or the wheel, the list closed, from a pick in the
+// open list
 class xKeyMark : public QObject {
 public:
 	bool keyed = false;
 	xKeyMark(QObject* par) : QObject(par) {}
 protected:
 	bool eventFilter(QObject*, QEvent* ev) override {
-		if (ev->type() == QEvent::KeyPress) {
+		if ((ev->type() == QEvent::KeyPress) || (ev->type() == QEvent::Wheel)) {
 			keyed = true;
 			QTimer::singleShot(0, this, [this]() {keyed = false;});
 		}
@@ -5112,8 +5113,11 @@ void SetupWin::makeBezelPopup() {
 		bezelPop->move(ui.tbBezel->mapToGlobal(QPoint(0, ui.tbBezel->height())));
 		bezelPop->show();
 	});
-	// (an overlay removed or renamed)
-	connect(bezelSheet, &xBezelSheet::s_skins, this, &SetupWin::bezelList);
+	// (an overlay removed or renamed: none may be on now)
+	connect(bezelSheet, &xBezelSheet::s_skins, this, [this]() {
+		bezelList();
+		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+	});
 	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, keys]() {
 		auto changed = [this]() {
 			emit s_fill();

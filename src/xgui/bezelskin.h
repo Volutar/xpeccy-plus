@@ -136,6 +136,7 @@ struct xBezelSkin {
 	QString overlayFile;		// a PNG of the config's bezels/; empty: a cabinet
 	QRect overlayScreen;		// the screen's rectangle in the PNG's pixels
 	QImage overlayImage;		// the PNG, premultiplied, magenta made clear (load, not loadInfo)
+	bool overlayCut = false;	// its rectangle mostly opaque (a picture with no hole): cut clear
 	bool overlay() const {return !overlayFile.isEmpty();}
 	// false: no such skin, or not a skin (err says which); the skin is the default one then
 	bool load(const QString& name, QString* err = nullptr);

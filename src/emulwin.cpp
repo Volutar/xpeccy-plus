@@ -5022,8 +5022,6 @@ void MainWin::fillBorderMenu() {
 	}
 }
 
-// Bezel > Settings...: the cabinet's sliders in a window of their own, beside the
-// picture they change; the config is written when it closes
 // The Bezel menu: None, the skins, Add Overlay, Settings
 void MainWin::fillBezelMenu() {
 	bezelMenu->clear();
@@ -5063,6 +5061,8 @@ void MainWin::fillBezelMenu() {
 	connect(act, &QAction::triggered, this, &MainWin::bezelSettings);
 }
 
+// Bezel > Settings...: the cabinet's sliders in a window of their own, beside the
+// picture they change; the config is written when it closes
 void MainWin::bezelSettings() {
 	if (!bezelDlg) {
 		bezelDlg = new QDialog(this);

@@ -1073,6 +1073,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString bezelKey;		// the skin and depth the fit was told of
 		QString bezelName;		// the skin asked for last, read or not
 		int bezelSerial = -1;		// ...and the skins' files as they were then (bezel_skins_serial)
+		QImage overlayScaled;		// the overlay's PNG at the size last drawn: a move keeps it
+		QString overlayScaledKey;
 		bool bezelOverlay = false;	// what is drawn is an overlay: its picture over the screen
 		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
