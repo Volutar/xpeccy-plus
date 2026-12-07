@@ -420,7 +420,23 @@ void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
 typedef struct {
 	npRec* w;
 	npRd* d;
+	npSumPart part;		// writing: each marked stretch's bytes summed alone (np_checksum_parts)
+	void* user;
+	const char* name;
+	int from;
 } npIO;
+
+// the bytes written since the last mark as a part of the hold, named; NULL: the last one
+static void io_mark(npIO* io, const char* name) {
+	if (!io->part || !io->w) return;
+	if (io->name) {
+		char full[64];
+		snprintf(full, sizeof(full), "hold.%s", io->name);
+		io->part(io->user, full, x_mix64(0xcbf29ce484222325ULL, io->w->data + io->from, (size_t)(io->w->len - io->from)));
+	}
+	io->name = name;
+	io->from = io->w->len;
+}
 
 static void io_int(npIO* io, int* v) {
 	if (io->w) put_int(io->w, *v);
@@ -478,24 +494,32 @@ static void io_entry(npIO* io, keyEntry* e) {
 static void io_kbd(npIO* io, Keyboard* k) {
 	int bits[4] = {k->wcom, k->warg, k->grab, k->lock};
 	int i;
+	io_mark(io, "kbd.bits");
 	io_ints(io, bits, 4);
 	k->wcom = bits[0] ? 1 : 0;
 	k->warg = bits[1] ? 1 : 0;
 	k->grab = bits[2] ? 1 : 0;
 	k->lock = bits[3] ? 1 : 0;
 	// not port: the rows read for the window's light, put back by the window as it paints
+	io_mark(io, "kbd.scanmask");
 	io_u8(io, &k->scanmask);
+	io_mark(io, "kbd.com");
 	io_int(io, &k->com);
 	io_int(io, &k->arg);
+	io_mark(io, "kbd.keycode");
 	io_u8(io, &k->keycode);
 	io_u8(io, &k->lastkey);
 	io_u8(io, &k->flag1);
 	io_u8(io, &k->flag2);
+	io_mark(io, "kbd.matrix");
 	io_ints(io, &k->matrix[0][0], 16 * 16);
+	io_mark(io, "kbd.map");
 	io_ints(io, k->map, 8);
+	io_mark(io, "kbd.extkey");
 	io_int(io, &k->extkey);
 	io_int(io, &k->prfshift);
 	io_ints(io, k->prfsh, 8);
+	io_mark(io, "kbd.next");
 	io_bytes(io, k->nxKeys, 8);
 	io_u8(io, &k->nxCaps);
 	io_u8(io, &k->nxSym);
@@ -506,12 +530,14 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->nxNmiDown);
 	io_ll(io, &k->nxNmiAt);
 	io_int(io, &k->nxNmiCut);
+	io_mark(io, "kbd.combo");
 	io_int(io, &k->cbLead);
 	io_int(io, &k->cbLag);
 	io_int(io, &k->cbWait);
 	io_int(io, &k->cbRel);
 	io_bytes(io, k->cbKeys, KEYSEQ_MAXLEN);
 	io_bytes(io, k->cbThen, KEYSEQ_MAXLEN);
+	io_mark(io, "kbd.typing");
 	for (i = 0; i < KBD_TY_MODS; i++) {
 		io_int(io, &k->tyMod[i].key);
 		io_int(io, &k->tyMod[i].hid);
@@ -522,13 +548,18 @@ static void io_kbd(npIO* io, Keyboard* k) {
 		io_int(io, &k->tyKey[i].held);
 		io_bytes(io, k->tyKey[i].zx, KEYSEQ_MAXLEN);
 	}
+	io_mark(io, "kbd.pcmode");
 	io_int(io, &k->pcmode);
 	io_int(io, &k->pcmodeovr);
+	io_mark(io, "kbd.log");
 	io_bytes(io, k->log, 16);
 	io_u8(io, &k->logStart);
 	io_u8(io, &k->logEnd);
+	io_mark(io, "kbd.kent");
 	io_entry(io, &k->kent);
+	io_mark(io, "kbd.per");
 	io_int(io, &k->per);
+	io_mark(io, "kbd.kdel");
 	io_int(io, &k->kdel);
 	io_int(io, &k->kper);
 }
@@ -543,17 +574,22 @@ static void io_hold(npIO* io, npHold* h) {
 		return;
 	}
 	io_kbd(io, &h->kbd);
+	io_mark(io, "joy");
 	io_ints(io, h->joy, 2);
+	io_mark(io, "mouse");
 	io_int(io, &h->mx);
 	io_int(io, &h->my);
 	io_u8(io, &h->mwheel);
 	io_u8(io, &h->mbtn);
+	io_mark(io, "nmi");
 	io_int(io, &h->nmiKey);
 	io_int(io, &h->nmiUp);
+	io_mark(io, "slots");
 	for (int s = 0; s < NP_SLOTS; s++) {
 		io_bytes(io, h->mach.joy[s], 2);
 		io_u8(io, &h->mach.mbtn[s]);
 	}
+	io_mark(io, NULL);
 }
 
 void npr_hold(npRec* r, Computer* comp, const npMach* m) {
@@ -671,6 +707,10 @@ void np_checksum_parts(Computer* comp, const npMach* m, npSumPart part, void* us
 	npPartTo to = {part, user};
 	szx_ext_sum_parts(comp, np_sum_field, &to);
 	npr_clear(&hold);
-	npr_hold(&hold, comp, m);
-	part(user, "hold", x_mix64(0xcbf29ce484222325ULL, hold.data, hold.len));
+	npHold* h = (npHold*)malloc(sizeof(npHold));
+	if (!h) return;
+	np_hold_get(h, comp, m);
+	npIO io = {&hold, NULL, part, user, NULL, 0};
+	io_hold(&io, h);		// "hold.kbd.matrix", "hold.mouse"...
+	free(h);
 }
