@@ -42,7 +42,8 @@ file(GLOB_RECURSE core_files RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/libxpeccy/*.c ${SRC_DIR}/src/libxpeccy/*.h
 	${SRC_DIR}/src/libxpeccy/*.cpp ${SRC_DIR}/src/libxpeccy/*.hpp ${SRC_DIR}/src/libxpeccy/*.ipp
 	${SRC_DIR}/src/xcore/npsync.cpp ${SRC_DIR}/src/xcore/npsync.h
-	${SRC_DIR}/src/xcore/machines.cpp ${SRC_DIR}/src/ethread.cpp)
+	${SRC_DIR}/src/xcore/machines.cpp ${SRC_DIR}/src/ethread.cpp
+	${SRC_DIR}/src/filer.cpp)
 file(GLOB core_more RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/xcore/tapetrap.* ${SRC_DIR}/src/xcore/fastload.*
 	${SRC_DIR}/src/xcore/sysnext*.* ${SRC_DIR}/src/xcore/esp*.* ${SRC_DIR}/src/xcore/serial.*)

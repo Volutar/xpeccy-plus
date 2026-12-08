@@ -510,6 +510,24 @@ static void npe_keep(Computer* comp, int f) {
 	}
 }
 
+// a kept frame end's hold back on the machine just loaded from it
+static void npe_hold_back(Computer* comp, const npeKept& k, int f) {
+	np_hold_put(k.hold, comp, &npM);
+	if (npE.portable) {
+		// the input let go and off where it was, then the bytes: they alone put it back
+		// (the tape stays as put: it travels in the snapshot)
+		np_mach_clear(comp, &npM);
+		comp->mouse->xpos ^= 0x55;
+		comp->mouse->ypos ^= 0x33;
+		comp->nmiKey = 0;
+		comp->nmiUp = 0;
+		if (!np_hold_read(comp, &npM, k.holdRec.data(), (int)k.holdRec.size())) {
+			npE.broken++;
+			xlog(XLG_INPUT, XLL_WARN, "netplay: the hold of frame %i does not read back", f);
+		}
+	}
+}
+
 static int npe_load(Computer* comp, int f) {
 	npeKept& k = npE.ring[f % NPE_RING];
 	if (k.frame != f) return 0;
@@ -517,20 +535,7 @@ static int npe_load(Computer* comp, int f) {
 	int ok = xstate_load(k.st, comp);
 	comp->sndSeed = seed;
 	if (ok) {
-		np_hold_put(k.hold, comp, &npM);
-		if (npE.portable) {
-			// the input let go and off where it was, then the bytes: they alone put it back
-			// (the tape stays as put: it travels in the snapshot)
-			np_mach_clear(comp, &npM);
-			comp->mouse->xpos ^= 0x55;
-			comp->mouse->ypos ^= 0x33;
-			comp->nmiKey = 0;
-			comp->nmiUp = 0;
-			if (!np_hold_read(comp, &npM, k.holdRec.data(), (int)k.holdRec.size())) {
-				npE.broken++;
-				xlog(XLG_INPUT, XLL_WARN, "netplay: the hold of frame %i does not read back", f);
-			}
-		}
+		npe_hold_back(comp, k, f);
 		ldcReads = k.ldcReads;
 
 		if (!k.head.empty() && (comp->vid->ray.ptr - scrimg >= (ptrdiff_t)k.head.size()))
@@ -2137,15 +2142,16 @@ static void npl_parts_tell(Computer* comp, int f) {
 	np_hold_get(nowHold, comp, &npM);
 	vBufState bufs;
 	vid_buf_get(&bufs);
-	pic.resize(2 * (size_t)bufSize);
-	memcpy(pic.data(), bufs.scr, bufSize);
-	memcpy(pic.data() + bufSize, bufs.buf, bufSize);
+	const size_t picSize = (size_t)std::max(bufSize, vid_raster_bytes(comp->vid));	// as frame_publish has it
+	pic.resize(2 * picSize);
+	memcpy(pic.data(), bufs.scr, picSize);
+	memcpy(pic.data() + picSize, bufs.buf, picSize);
 	npeKept& k = npE.ring[best];
 	nplParts own;
 	int g = npl_own.frame[best];
 	const bool ok = xstate_load(k.st, comp);
 	if (ok) {
-		np_hold_put(k.hold, comp, &npM);
+		npe_hold_back(comp, k, npl_own.frame[best]);
 		ldcReads = k.ldcReads;
 		x_media_spec = 1;		// a write wanted on the way is none: the machine goes back
 		for (; comp->frmCount < want; g++) {
@@ -2155,8 +2161,8 @@ static void npl_parts_tell(Computer* comp, int f) {
 		np_checksum_parts(comp, &npM, npl_part, &own);
 	}
 	vid_buf_set(&bufs);
-	memcpy(bufs.scr, pic.data(), bufSize);
-	memcpy(bufs.buf, pic.data() + bufSize, bufSize);
+	memcpy(bufs.scr, pic.data(), picSize);
+	memcpy(bufs.buf, pic.data() + picSize, picSize);
 	if (!xstate_load(now, comp)) {		// the ray by its offset into scrimg, as it now is
 		npE.broken++;
 		xlog(XLG_INPUT, XLL_WARN, "netplay: the host's machine at frame %i does not load back", f);

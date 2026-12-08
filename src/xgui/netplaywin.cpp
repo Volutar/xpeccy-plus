@@ -9,6 +9,7 @@
 #include "../xcore/npsync.h"
 #include "version.h"
 #include "../xcore/buildinfo.h"
+#include "../filer.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -620,6 +621,7 @@ void xNetJoinWin::join() {
 	const npStatus now = np_status();
 	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",
 			"Joining leaves the session you are in. Join?") != QMessageBox::Yes)) return;
+	if (!saveChangedMedia(conf.zx)) return;		// the host's media take the place of this side's
 	attempt = now.attempt + 1;
 	net_name_keep(name);
 	npJoinConf c;

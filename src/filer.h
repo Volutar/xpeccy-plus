@@ -193,10 +193,14 @@ int quick_xstate_load(struct xState*, Computer*);
 // thread), and put in from them as a quick load does, media and all (held, the window's)
 bool np_szx_take(Computer*, std::vector<unsigned char>* out);
 bool np_szx_put(Computer*, const unsigned char* data, size_t size);
+// after np_szx_put: why the host's Next card is not to be had here ("" it is, or none)
+QString np_szx_card_why();
 
 // a changed disk or tape asked about: ERR_OK when it is safe to lose
 int saveChangedDisk(Computer*,int);
 int saveChangedTape(Computer*);
+// every changed disk and the tape asked about, as on exit: false when one is to stay
+bool saveChangedMedia(Computer*);
 // the Drives menu and the Disk manager name what is in a drive alike
 QString drive_media(const char* path, bool in);
 int drive_count(Computer*);

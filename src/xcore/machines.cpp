@@ -24,6 +24,7 @@
 #include "vscalers.h"
 #include "sysnext.h"
 #include "npsync.h"
+#include "netplay.h"
 #include "../libxpeccy/xhash.h"
 
 #include <QDirIterator>
@@ -1728,9 +1729,14 @@ bool xm_next_launch_in() {
 	return sdc_launch_in(conf.zx->sdc);
 }
 
+// A netplay guest's Next with no card, as the host's: the user's card set aside the same way
+static std::string noneAside;		// the card taken out ("" none)
+static bool nextNone = false;		// ...while the slot stays empty
+
 // the card the user put in: the one in the slot unless a card of the Next's stands in for it
 static std::string xm_next_user_card() {
 	Computer* comp = conf.zx;
+	if (nextNone && !comp->sdc->image) return noneAside;
 	if (xm_next_launch_in()) return launchAside;
 	if (xm_next_own_in()) return nextAside;
 	return comp->sdc->image ? comp->sdc->image : "";
@@ -1745,6 +1751,7 @@ bool xm_next_launch(const QString& what, const QString& base, const QString& sub
 	launchAside = user;
 	launchLock = lock;
 	launchWhat = what;
+	nextNone = false;
 	nextAside.clear();
 	nextIn.clear();
 	nextWants = false;		// it has a card to start from: nobody is asked for one
@@ -1771,6 +1778,14 @@ static QString xm_next_own() {
 // the card the user put in, the Next's own taken out again; not read: every caller puts
 // another in or leaves the machine next (a big folder takes seconds)
 static void xm_next_card_back() {
+	if (nextNone) {
+		nextNone = false;
+		if (!conf.zx->sdc->image) {
+			sdc_mount_later(conf.zx->sdc, QString::fromLocal8Bit(noneAside.c_str()));
+			noneAside.clear();
+			return;
+		}
+	}
 	if (xm_next_launch_in()) {
 		sdc_mount_later(conf.zx->sdc, QString::fromLocal8Bit(launchAside.c_str()));
 		sdcSetLock(conf.zx->sdc, launchLock);
@@ -1789,6 +1804,8 @@ void xm_next_card(bool force) {
 	Computer* comp = conf.zx;
 	nextWants = false;
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
+	// a netplay guest's card is the host's, which its STATE decides: nothing to ask
+	if (np_status().role == NP_ROLE_GUEST) return;
 	if (force) xm_next_card_back();
 	if (xm_next_own_in() || xm_next_launch_in()) return;
 	if (!force && comp->sdc->image && sdc_has_file(comp->sdc, "machines/next/enNextZX.rom")) return;
@@ -1830,6 +1847,18 @@ void xm_next_launch_end() {
 	xm_next_card_back();
 	if (sdc_unread(conf.zx->sdc)) sdc_remount(conf.zx->sdc);
 	xm_next_card();
+}
+
+void xm_next_card_none() {
+	Computer* comp = conf.zx;
+	if (!comp->hw || (comp->hw->id != HW_ZXNEXT) || !comp->sdc->image) return;
+	std::string user = xm_next_user_card();
+	sdc_mount(comp->sdc, QString());
+	launchAside.clear();
+	nextAside.clear();
+	nextIn.clear();
+	noneAside = user;
+	nextNone = true;
 }
 
 bool xm_next_wants_card() {

@@ -336,6 +336,19 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			}
 			emu_unlock();
 		}
+		const QString cardWhy = ok ? np_szx_card_why() : QString();
+		if (!cardWhy.isEmpty()) {
+			// plain np_leave: a reason would be "lost" and hold the host
+			np_sync_end(conf.zx);
+			np_leave();
+			xlog(XLG_NET, XLL_WARN, "netplay: %s", cardWhy.toUtf8().constData());
+			QMessageBox* box = new QMessageBox(QMessageBox::Warning, "Netplay", cardWhy, QMessageBox::Ok, this);
+			box->setTextFormat(Qt::PlainText);
+			box->setAttribute(Qt::WA_DeleteOnClose);
+			box->setWindowModality(Qt::NonModal);
+			box->show();
+			return;
+		}
 		if (ok) {
 			// in the game: the machine it had before stays known for the session's end
 			if (netHomeMac.empty()) netHomeMac = netOwnMac.empty() ? conf.macId : netOwnMac;

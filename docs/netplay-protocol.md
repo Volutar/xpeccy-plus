@@ -168,6 +168,11 @@ second); or one in the frames past a hold's frame end that the host's records al
 host's that does not settle first stands as it is, what is on a guess unwritten, and its log says
 so as an error (none is known to).
 
+A guest's media are the host's STATE's: a tape or disk of its own where the host has none comes
+out, and no path of the host's is taken for the Next's SD card. A guest of a host whose Next
+has no card takes its own out (back with its next machine); one whose host's Next runs on a
+card - its own, System/Next, a program from its files - leaves saying so.
+
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
   checksum of a final frame end, how far ahead of the peer it finds itself (1/16 frames, signed),
@@ -185,9 +190,9 @@ so as an error (none is known to).
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
   (`NP_PROTO`, now 1), the core 12 hex digits of a hash, made at build time with line ends left
   out, of the sources that decide what the machine does: `src/libxpeccy`, `src/ethread.cpp`
-  (the frame loop, the tape traps' catch), and in `src/xcore` `npsync`, `machines.cpp`,
-  `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and `serial` (the ESP and its
-  line) - the files the tree has, untracked ones too, as the build compiles them
+  (the frame loop, the tape traps' catch), `src/filer.cpp` (a STATE's media and card), and in
+  `src/xcore` `npsync`, `machines.cpp`, `tapetrap`, `fastload`, `sysnext*` (the Next's card),
+  `esp*` and `serial` (the ESP and its line) - the files the tree has, untracked ones too, as the build compiles them
   (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither takes a
   slot), none to play. Another protocol is refused; another core plays, both sides told (the
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any

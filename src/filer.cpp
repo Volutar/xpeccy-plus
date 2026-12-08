@@ -1382,12 +1382,36 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 // are - so on another card, or one written since, the program may read the wrong things.
 // Told on the screen, not refused and not in a box: the user may know better.
 static bool szxCardChanged = false;
+static QString npCardWhy;		// a netplay STATE: why the host's card is not to be had here
+
+QString np_szx_card_why() {
+	return npCardWhy;
+}
 
 static void szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	const szxCard* c = szx_card();
 	szxCardChanged = false;
-	if (!c->on || !comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
+	npCardWhy.clear();
+	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
 	QString path = QString::fromLocal8Bit(c->path);
+	if (szx_session) {
+		// a host's path names nothing of this side's: no card, as the host's, or none to be had
+		if (!c->on) {
+			if (load && comp->sdc->image) {
+				xlog(XLG_FILE, XLL_INFO, "szx: SD card out, the host has none");
+				xm_next_card_none();
+			}
+		} else if (c->pins) {
+			npCardWhy = "The host's Next runs a program from its own files, which netplay does not bring over yet";
+		} else if (c->own) {
+			npCardWhy = "The host's Next runs on its own System/Next, which netplay does not bring over yet";
+		} else {
+			npCardWhy = QString("The host's Next runs from its SD card %0, which netplay does not bring over yet")
+				.arg(QFileInfo(QDir::cleanPath(QString(path).replace('\\', '/'))).fileName().left(64));
+		}
+		return;
+	}
+	if (!c->on) return;
 	auto same = [comp, &path]() {
 		return comp->sdc->image && (QFileInfo(QString::fromLocal8Bit(comp->sdc->image)).canonicalFilePath() == QFileInfo(path).canonicalFilePath());
 	};
@@ -2919,6 +2943,12 @@ int saveChangedTape(Computer* comp) {
 	Tape* tape = comp->tape;
 	if (!tape_changed(tape)) return ERR_OK;
 	return ask_save_changed(comp, "Tape", tape->path, FG_TAPE, -1);
+}
+
+bool saveChangedMedia(Computer* comp) {
+	for (int i = 0; i < 4; i++)
+		if (saveChangedDisk(comp, i) != ERR_OK) return false;
+	return saveChangedTape(comp) == ERR_OK;
 }
 
 int testSlotOn(Computer* comp) {
