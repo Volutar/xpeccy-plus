@@ -337,10 +337,13 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		if (ok) {
 			np_guards_on();
 			if (other) emu_lock();
-			ok = np_sync_state_pre(conf.zx, st) && ((lack = np_szx_put(conf.zx, st.szx, st.szxLen)) == 0);
+			ok = np_sync_state_pre(conf.zx, st);
 			if (ok) {
+				// the machine replaced, in part too when a tape or disk of it did not go in: what
+				// was set on the old one goes before leaving as well
+				lack = np_szx_put(conf.zx, st.szx, st.szxLen);
 				x_state_replaced();		// a guest's own: np_event leaves it
-				ok = np_sync_state_in(conf.zx, peer, st);
+				ok = !lack && np_sync_state_in(conf.zx, peer, st);
 			}
 			emu_unlock();
 		}

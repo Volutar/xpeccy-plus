@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 #include <string.h>
 
@@ -124,14 +125,15 @@ static QString szx_carried_ext(const szxMedia* m) {
 }
 
 // a host's name as a carried image's file is named here: its last part without the
-// extension, in letters, digits, "-" and "_"
+// extension, in letters, digits, "-" and "_"; never a Windows device's (COM1.tap is the port)
 static QString szx_host_base(const QString& link) {
+	static const QRegularExpression device("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", QRegularExpression::CaseInsensitiveOption);
 	QString base = link.section('/', -1).section('\\', -1);
 	if (base.lastIndexOf('.') > 0) base.truncate(base.lastIndexOf('.'));
 	base.truncate(64);
 	for (QChar& ch : base)
 		if ((ch.unicode() > 127) || (!ch.isLetterOrNumber() && (ch != '-') && (ch != '_'))) ch = '_';
-	return base.isEmpty() ? QString("image") : base;
+	return (base.isEmpty() || device.match(base).hasMatch()) ? QString("image") : base;
 }
 
 // a file written for the drive, removed unless it is kept as the drive's own
