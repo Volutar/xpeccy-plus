@@ -3835,18 +3835,6 @@ void MainWin::initUserMenu() {
 	cheatWin = new xCheatWin(this);
 	addSatellite(cheatWin);
 	cutAction(userMenu, "Options...", XCUT_OPTIONS, "other");
-	// there while the menu bar is hidden (showBars): it has no View menu to carry the item
-	userMenu->addSeparator();
-	mbBackAct = userMenu->addAction("Show Menu Bar", this, [this]() {mbSet(true);});
-	mbBackAct->setVisible(false);
-	// ...and the borderless window, which has none either: its way back
-	blBackAct = userMenu->addAction("Borderless Window", this, [this]() {
-		blBackAct->setChecked(true);		// shown only while it is on
-		blSet(false);
-	});
-	blBackAct->setCheckable(true);
-	blBackAct->setChecked(true);
-	blBackAct->setVisible(false);
 
 	connect(profileMenu,SIGNAL(triggered(QAction*)),this,SLOT(profileSelected(QAction*)));
 	connect(resMenu,SIGNAL(triggered(QAction*)),this,SLOT(reset(QAction*)));
@@ -4185,6 +4173,11 @@ void MainWin::initMenuBar() {
 	mbShowAct = cutAction(viewMenu, "Menu Bar", XCUT_MENUBAR);
 	mbShowAct->setCheckable(true);
 #endif
+	// View's own window switches in the right-click menu too, after ZX Palette
+	QList<QAction*> winActs = {blAct, topAct};
+	if (mbShowAct) winActs.append(mbShowAct);
+	const QList<QAction*> userActs = userMenu->actions();
+	userMenu->insertActions(userActs.value(userActs.indexOf(palMenu->menuAction()) + 1), winActs);
 	tbShowAct = viewMenu->addAction("Toolbar", this, [this](bool on) {
 		conf.win.toolbar = on;
 		updateWindow();
@@ -4261,9 +4254,8 @@ void MainWin::initMenuBar() {
 	});
 	fsShow.setSingleShot(true);
 	connect(&fsShow, &QTimer::timeout, this, [this]() {
-		const bool full = barsOver();
-		if (!(full || mbHidden()) || grabMice) return;
-		if ((fsY > (full ? FS_EDGE : MB_EDGE)) || (fsY < 0) || blEdgesAt(QPoint(fsX, fsY))) return;	// only passing by
+		if (!(barsOver() || mbHidden()) || grabMice || QApplication::mouseButtons()) return;	// a drag from the edge
+		if ((fsY > barsEdge()) || (fsY < 0) || blEdgesAt(QPoint(fsX, fsY))) return;	// only passing by
 		mbHintShow(false);
 		fsCompose(true);	// before its menus are opened, which they then show over
 		fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
@@ -4286,19 +4278,18 @@ void MainWin::initMenuBar() {
 	});
 }
 
-// The bars over the top: in fullscreen, and in a window with its menu bar
-// hidden (View > Menu Bar), where the toolbar is hidden with it. They come
-// while the pointer stays at the top edge, and go FS_LINGER after it has
-// moved below them, with no menu of theirs open, or left the window.
-// y: in the window, -1 for gone.
+// The bars over the top: in fullscreen, the borderless window, and a window with
+// its menu bar hidden (View > Menu Bar), where the toolbar is hidden with it. They
+// come while the pointer stays at the top edge with no button held, and go
+// FS_LINGER after it has moved below them, with no menu of theirs open, or left
+// the window. y: in the window, -1 for gone.
 void MainWin::fsReveal(QPoint at) {
-	const bool full = barsOver();
-	if (!fsBar || !(full || mbHidden())) return;
+	if (!fsBar || !(barsOver() || mbHidden())) return;
 	const int y = at.y();
 	fsY = y;
 	fsX = at.x();
-	const bool band = (y >= 0) && (y <= (full ? FS_EDGE : MB_EDGE)) && !blEdgesAt(at);	// a top corner resizes
-	mbHintShow(band && !full && !grabMice && !fsBar->isVisible());
+	const bool band = (y >= 0) && (y <= barsEdge()) && !blEdgesAt(at) && !QApplication::mouseButtons();	// a top corner resizes
+	mbHintShow(band && !conf.vid.fullScreen && !grabMice && !fsBar->isVisible());
 	if (grabMice) return;
 	if (fsBar->isVisible()) {
 		if (fsGone(y) && !QApplication::activePopupWidget()) {
@@ -4329,7 +4320,12 @@ void MainWin::mbHintShow(bool on) {
 // y is off the bars, and off the few lines under them that still keep them
 bool MainWin::fsGone(int y) {
 	int bottom = fsBar->height() + (fsTool->isVisible() ? fsTool->height() : 0);
-	return (y < 0) || (y > bottom + (barsOver() ? FS_EDGE : MB_EDGE));
+	return (y < 0) || (y > bottom + barsEdge());
+}
+
+// The band at the top that brings the bars: the screen's edge stops the pointer in fullscreen
+int MainWin::barsEdge() {
+	return conf.vid.fullScreen ? FS_EDGE : MB_EDGE;
 }
 
 // The bars come over the picture from the top edge: fullscreen and the borderless window
@@ -4363,10 +4359,13 @@ void MainWin::mbSet(bool on) {
 	saveConfig();
 }
 
-// where a menu bar just taken off is found again
+// where a menu bar just taken off is found again; fullscreen and borderless have none of their own
 void MainWin::mbGoneNote(bool on) {
-	if (!on && mbHidden() && !conf.vid.fullScreen)	// fullscreen has it hidden anyway
+	if (barsOver()) {
+		if (fsBar && !frame->menuBar()->isNativeMenuBar()) setMessage(" menu bar: in a framed window ", 4.0);
+	} else if (!on && mbHidden()) {
 		setMessage(" menu bar: top edge or right-click ", 4.0);
+	}
 }
 
 // A window that covers the monitor exactly is scanned out on its own, past the
@@ -4472,6 +4471,7 @@ void MainWin::placeSaved() {
 
 void MainWin::popupUserMenu(const QPoint& pos) {
 	fillUserMenu();
+	syncActions();		// the window switches' ticks
 	auto show = [this, pos]() {
 		userMenu->popup(pos);
 		userMenu->setFocus();

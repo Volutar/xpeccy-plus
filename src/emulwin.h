@@ -388,7 +388,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QTimer blCover;		// a window covering the screen grows a line once it rests (Windows)
 		void blFrameEvent();
 		QAction* blAct;
-		QAction* blBackAct = nullptr;	// the right-click menu's way out of it
 		void blSet(bool on);
 		void blFrame(bool on);
 		void blBack();
@@ -396,6 +395,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void blKeep();
 		QRect blPlace(const QRect& pic);
 		bool barsOver();
+		int barsEdge();
 		enum {
 			BL_EDGE = 6, BL_CORNER = 16,	// the edge band, a corner's length along each side
 			BL_SEEN = 64,		// how much of the kept place a screen must show
@@ -840,7 +840,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void tapeMenu(const QPoint&);
 		QLabel* sbFps;
 		QAction* mbShowAct = nullptr;	// none on a mac: the menu bar is the system's
-		QAction* mbBackAct = nullptr;	// the right-click menu's way back to a hidden one
 		QAction* tbShowAct;
 		QAction* sbShowAct;
 		QAction* topAct;
