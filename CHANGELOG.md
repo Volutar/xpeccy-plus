@@ -34,7 +34,8 @@ before that point is upstream's history and is not repeated here.
   The Sony PVM's tally lamp is unlit, and lights red while a video of the picture records.
 - **Borderless Window**: View > Borderless Window, or Shift with a double click on the picture,
   leaves only the picture - no title bar, edges or bars. Drag it to move it, resize it from its
-  edges; it keeps its own place and size. A stream in OBS then shows the picture alone.
+  edges; turned off, the frame comes back round the picture where it is. A stream in OBS then
+  shows the picture alone.
   A drag on the picture moves the framed window too, while the mouse is not grabbed.
 - **Bezel overlays**: View > Display > Bezel > Add Overlay... lays a PNG of your own over the
   picture - a frame, a TV, a room - with the screen in its clear hole, found by itself;
