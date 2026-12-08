@@ -3110,6 +3110,8 @@ static int nx_halt_look(Computer* comp, int adr) {
 // hwQuiet.haltDone: the M1 record of the last steps, the byte the read leaves
 static void nx_halt_done(Computer* comp, int adr, long long t0, long long n, int t) {
 	int len = (NX.speed == 3) ? 3 : 2;
+	// the ring's head where n stepped ones leave it: a netplay checksum sums the ring as it lies
+	if (n > 8) NX.irq.m1Head = (int)((NX.irq.m1Head + n - 8) & 7);
 	for (long long k = (n > 8) ? n - 8 : 0; k < n; k++)
 		nx_int_m1(comp, t0 + k * t, len);
 	if (nxHaltV >= 0) {

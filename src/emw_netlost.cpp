@@ -1,6 +1,7 @@
 // Netplay when a link goes (PR_NETLOST, a guest's bar, the host's wait) and a player drawing (NPW_PEN)
 
 #include "emulwin.h"
+#include "filer.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
@@ -197,6 +198,10 @@ void MainWin::netJoinAgain() {
 	if (!np_join_last(&c) || (np_status().role != NP_ROLE_OFF)) {
 		// a join from the menu under way, or none to repeat: the choice stays
 		netLostShow("<b>Could not rejoin.</b>", netRejoinButtons());
+		return;
+	}
+	if (!saveChangedMedia(conf.zx, true, true)) {		// the host's media take the place of this side's own
+		netLostShow("<b>Not rejoined.</b>", netRejoinButtons());
 		return;
 	}
 	NL().rejoinFor = np_status().attempt + 1;

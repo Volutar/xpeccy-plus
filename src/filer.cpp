@@ -11,6 +11,7 @@
 #include "xcore/siblings.h"
 #include "xcore/sysnext.h"
 #include "xcore/npsync.h"
+#include "xcore/szxmount.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/xstate.h"
@@ -382,16 +383,6 @@ static QFileDialog* file_dialog() {
 
 typedef struct {
 	int id;
-	int ch;
-	const char* ext;
-	const char* filt;
-	int(*load)(Computer*, const char*, int);
-	int(*save)(Computer*, const char*, int);
-	const char* name;
-} xFileTypeInfo;
-
-typedef struct {
-	int id;
 	const char* defext;
 	int drv;
 	const char* name;
@@ -410,13 +401,6 @@ static int save_wav(Computer* comp, const char* name, int drv) {
 	return saveWAVopt(comp, name, &conf.tape.exp);
 }
 
-// An .szx links to the tape and the disks it was taken with, by their names on
-// this host, the way Spectaculator writes them.
-// a tape put in from a save: its bytes, as its file may not be there any more
-static QString carriedTapeName;
-static QString carriedTapeExt;
-static QByteArray carriedTape;
-
 // The tape's file as it is can be carried in a save: one recorded onto since is
 // not that file any more, and a wav of minutes is no thing to copy into every
 // save. local: the file to read, empty when the bytes are in memory already.
@@ -425,7 +409,7 @@ static bool tape_carriable(Computer* comp, QString* local) {
 	local->clear();
 	if (!tape->path || !tape->blkCount || tape->changed) return false;
 	QString path = QString::fromLocal8Bit(tape->path);
-	if (!carriedTape.isEmpty() && (path == carriedTapeName)) return true;
+	if (!szx_carried_tape(path).isEmpty()) return true;
 	QString err;
 	*local = arc_local(path, &err);
 	QFileInfo inf(*local);
@@ -435,10 +419,7 @@ static bool tape_carriable(Computer* comp, QString* local) {
 static QByteArray carry_tape(Computer* comp, QString* ext) {
 	QString local;
 	if (!tape_carriable(comp, &local)) return QByteArray();
-	if (local.isEmpty()) {
-		*ext = carriedTapeExt;
-		return carriedTape;
-	}
+	if (local.isEmpty()) return szx_carried_tape(QString::fromLocal8Bit(comp->tape->path), ext);
 	QFile file(local);
 	if (!file.open(QIODevice::ReadOnly)) return QByteArray();
 	QString entry;
@@ -622,6 +603,73 @@ static bool pin_put(Computer* comp, const QString& dir, const QString& name, con
 	if (!why.isEmpty()) what += ": " + why;
 	xlog(XLG_FILE, XLL_INFO, "next: %s", what.toUtf8().constData());
 	return true;
+}
+
+// The Next's SD card a snapshot ran from: in, as the file names it, with the folder of a
+// program from elsewhere put back on it under its name - a program's own card, System/Next
+// with that folder, made again as opening the program makes it; then whether the card still
+// reads as it did. NextZXOS keeps what it read of the card in memory - open files, where they
+// are - so on another card, or one written since, the program may read the wrong things.
+// Told on the screen, not refused and not in a box: the user may know better.
+bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap) {
+	if (!c->on) return false;
+	QString path = QString::fromLocal8Bit(c->path);
+	auto same = [comp, &path]() {
+		return comp->sdc->image && (QFileInfo(QString::fromLocal8Bit(comp->sdc->image)).canonicalFilePath() == QFileInfo(path).canonicalFilePath());
+	};
+	// a program's own card (said so since; before, a card with a folder put on in a release),
+	// made again with the user's set aside: with the folder, or - a program inside System/Next
+	// that ran on it with nothing put on - bare
+	bool own = c->own || (c->pins && sn_system_is(path));
+	bool sys = own && c->pins;
+	bool bare = own && !c->pins;
+	vFat* in = comp->sdc->vfat;
+	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home)) {
+		if (xm_next_launch(QFileInfo(snap).fileName(), path, QString(), QString()))
+			xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
+		else
+			xlog(XLG_FILE, XLL_WARN, "szx: the program's own card could not be made, System/Next from %s", c->path);
+	} else if (load && !same() && !sys) {
+		if (QFileInfo::exists(path)) {
+			xm_next_put_card(path);
+			xlog(XLG_FILE, XLL_INFO, "szx: SD card %s", c->path);
+		} else {
+			xlog(XLG_FILE, XLL_WARN, "szx: SD card %s not found", c->path);
+		}
+	}
+	// the folder a program from elsewhere ran in, put on the card again by the same rule
+	// (one at a time, as opening one does); one named by a file holds that file alone
+	if (load && c->pins && (sys || (same() && comp->sdc->vfat))) {
+		QFileInfo hinf(QString::fromUtf8(c->pin[0].host));
+		QString name = QString::fromUtf8(c->pin[0].name);
+		bool alone = hinf.isFile();
+		QString dir = alone ? hinf.absolutePath() : hinf.absoluteFilePath();
+		QString file = alone ? hinf.fileName() : QString();
+		vFat* vf = comp->sdc->vfat;
+		int node = (vf && same() && (!sys || xm_next_launch_in())) ? vf_child(vf, 0, c->pin[0].name) : -1;
+		bool there = (node >= 0) && vf->node[node].pinned && vf->node[node].hroot
+			&& (QFileInfo(QString::fromUtf8(vf->node[node].hroot)).canonicalFilePath() == QFileInfo(dir).canonicalFilePath());
+		// a folder is there as the rule put it, whole or empty; a file, with that file in it
+		if (there) {
+			int f = vfat_pin_file(vf, node);
+			there = alone ? ((f >= 0) && (file == QString::fromUtf8(vf->node[f].name)))
+				: (!vf->node[node].cut || (vf->node[node].child < 0));
+		}
+		bool gone = !there && !alone && !hinf.isDir();
+		if (gone) xlog(XLG_FILE, XLL_WARN, "szx: %s, the program's folder or file, not found", c->pin[0].host);
+		if (!there && (!gone || sys)) {
+			QString why = (!alone && !gone && pin_huge(dir)) ? QString("it holds over %0 entries").arg(PIN_MAX) : QString();
+			bool cut = alone || gone || !why.isEmpty();
+			// System/Next with nothing of the program's when it is gone: an empty folder in its place
+			bool ok = sys ? xm_next_launch(alone ? file : QFileInfo(dir).fileName(), path, dir, name, cut ? &file : NULL)
+				: pin_put(comp, dir, name, cut ? &file : NULL, why);
+			if (!ok) xlog(XLG_FILE, XLL_WARN, "szx: the program's folder %s could not go on the card", c->pin[0].host);
+			else if (sys) xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
+		}
+	}
+	bool changed = c->print && (sdc_dir_print(comp->sdc) != c->print);
+	if (changed) xlog(XLG_FILE, XLL_WARN, "szx: the SD card is not as it was when the snapshot was saved");
+	return changed;
 }
 
 static int load_next(Computer* comp, const char* name, int snx) {
@@ -1170,7 +1218,7 @@ void media_autorun(Computer* comp, int run) {
 		comp->msg = (kind == AS_TAPE) ? as_no_tape : as_no_disk;
 }
 
-static int as_kind_of(int ftype) {
+int as_kind_of(int ftype) {
 	switch (ftype) {
 		case FL_TAP:
 		case FL_TZX:
@@ -1190,7 +1238,7 @@ static int as_kind_of(int ftype) {
 }
 
 // ERR_OK once the disk or tape the file would replace is safe to lose
-static int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv) {
+int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv) {
 	if (inf->ch) return saveChangedDisk(comp, drv);
 	if (as_kind_of(inf->id) == AS_TAPE) return saveChangedTape(comp);
 	return ERR_OK;
@@ -1348,227 +1396,6 @@ QString file_ask_open(Computer* comp, int* id, int* drv) {
 		conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());
 	}
 	return path;
-}
-
-// A save of ours being put back: what it carries goes in as it was - a disk
-// the game wrote to since too, without asking - and an image already in with
-// the same bytes stays. Off, an image in its place is left in, so a disk
-// written to since is not thrown away.
-static bool szx_exact = false;
-
-static void media_rename(Computer* comp, const QString& local, const QString& path);
-
-// the drive already holds the carried image: the same name, the same bytes
-static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
-	QByteArray raw = link.toLocal8Bit();
-	if (m->kind == SZX_MED_TAPE)
-		return comp->tape->path && (raw == comp->tape->path) && !comp->tape->changed;
-	Floppy* flp = comp->dif->flp[m->drive & 3];
-	if (!flp->insert || !flp->path || (raw != flp->path)) return false;
-	int dsk = !strcmp(m->ext, "dsk") && (m->kind == SZX_MED_PLUS3);
-	if (strcmp(m->ext, "udi") && !dsk) return true;		// someone else's: by name only
-	size_t len = 0;
-	unsigned char* now = dsk ? dsk_build(flp, &len) : udi_build(flp, &len);
-	bool same = now && (len == m->size) && !memcmp(now, m->data, len);
-	free(now);
-	return same;
-}
-
-// The Next's SD card the snapshot ran from: in, as the file names it, with the folder of a
-// program from elsewhere put back on it under its name - a program's own card, System/Next
-// with that folder, made again as opening the program makes it; then whether the card still
-// reads as it did. NextZXOS keeps what it read of the card in memory - open files, where they
-// are - so on another card, or one written since, the program may read the wrong things.
-// Told on the screen, not refused and not in a box: the user may know better.
-static bool szxCardChanged = false;
-
-static void szx_card_mount(Computer* comp, bool load, const QString& snap) {
-	const szxCard* c = szx_card();
-	szxCardChanged = false;
-	if (!c->on || !comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
-	QString path = QString::fromLocal8Bit(c->path);
-	auto same = [comp, &path]() {
-		return comp->sdc->image && (QFileInfo(QString::fromLocal8Bit(comp->sdc->image)).canonicalFilePath() == QFileInfo(path).canonicalFilePath());
-	};
-	// a program's own card (said so since; before, a card with a folder put on in a release),
-	// made again with the user's set aside: with the folder, or - a program inside System/Next
-	// that ran on it with nothing put on - bare
-	bool own = c->own || (c->pins && sn_system_is(path));
-	bool sys = own && c->pins;
-	bool bare = own && !c->pins;
-	vFat* in = comp->sdc->vfat;
-	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home)) {
-		if (xm_next_launch(QFileInfo(snap).fileName(), path, QString(), QString()))
-			xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
-		else
-			xlog(XLG_FILE, XLL_WARN, "szx: the program's own card could not be made, System/Next from %s", c->path);
-	} else if (load && !same() && !sys) {
-		if (QFileInfo::exists(path)) {
-			xm_next_put_card(path);
-			xlog(XLG_FILE, XLL_INFO, "szx: SD card %s", c->path);
-		} else {
-			xlog(XLG_FILE, XLL_WARN, "szx: SD card %s not found", c->path);
-		}
-	}
-	// the folder a program from elsewhere ran in, put on the card again by the same rule
-	// (one at a time, as opening one does); one named by a file holds that file alone
-	if (load && c->pins && (sys || (same() && comp->sdc->vfat))) {
-		QFileInfo hinf(QString::fromUtf8(c->pin[0].host));
-		QString name = QString::fromUtf8(c->pin[0].name);
-		bool alone = hinf.isFile();
-		QString dir = alone ? hinf.absolutePath() : hinf.absoluteFilePath();
-		QString file = alone ? hinf.fileName() : QString();
-		vFat* vf = comp->sdc->vfat;
-		int node = (vf && same() && (!sys || xm_next_launch_in())) ? vf_child(vf, 0, c->pin[0].name) : -1;
-		bool there = (node >= 0) && vf->node[node].pinned && vf->node[node].hroot
-			&& (QFileInfo(QString::fromUtf8(vf->node[node].hroot)).canonicalFilePath() == QFileInfo(dir).canonicalFilePath());
-		// a folder is there as the rule put it, whole or empty; a file, with that file in it
-		if (there) {
-			int f = vfat_pin_file(vf, node);
-			there = alone ? ((f >= 0) && (file == QString::fromUtf8(vf->node[f].name)))
-				: (!vf->node[node].cut || (vf->node[node].child < 0));
-		}
-		bool gone = !there && !alone && !hinf.isDir();
-		if (gone) xlog(XLG_FILE, XLL_WARN, "szx: %s, the program's folder or file, not found", c->pin[0].host);
-		if (!there && (!gone || sys)) {
-			QString why = (!alone && !gone && pin_huge(dir)) ? QString("it holds over %0 entries").arg(PIN_MAX) : QString();
-			bool cut = alone || gone || !why.isEmpty();
-			// System/Next with nothing of the program's when it is gone: an empty folder in its place
-			bool ok = sys ? xm_next_launch(alone ? file : QFileInfo(dir).fileName(), path, dir, name, cut ? &file : NULL)
-				: pin_put(comp, dir, name, cut ? &file : NULL, why);
-			if (!ok) xlog(XLG_FILE, XLL_WARN, "szx: the program's folder %s could not go on the card", c->pin[0].host);
-			else if (sys) xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
-		}
-	}
-	szxCardChanged = c->print && (sdc_dir_print(comp->sdc) != c->print);
-	if (szxCardChanged) xlog(XLG_FILE, XLL_WARN, "szx: the SD card is not as it was when the snapshot was saved");
-}
-
-// The tape and the disks an .szx links to or carries. A link that does not
-// resolve is looked for beside the snapshot, as Spectaculator writes plain names
-// too; a carried image is written out to a temporary file first, and goes in
-// under the name it had when the file says it. See szx_exact for what is left in.
-// A carried disk is unsaved if it was when saved, or if its file is gone: the
-// question on exit is where it gets back to a file. Nothing is taken out for
-// what the snapshot did not have; the user can keep its media out altogether,
-// but for a quick load.
-static void szx_mount(Computer* comp, const QString& snap) {
-	const szxMedia* med;
-	bool load = szx_exact || conf.saves.snapLoad;
-	int count = szx_media(&med);
-	if (!load) {
-		if (count) xlog(XLG_FILE, XLL_INFO, "szx: the tape and the drives left as they are (Options)");
-		count = 0;
-	}
-	int carried = 0;	// drives whose disk came out of the snapshot
-	int gone = 0;		// ...and has no file left under its name
-	for (int i = 0; i < count; i++) {
-		const szxMedia* m = &med[i];
-		QString path;		// the file read
-		QString name;		// the name it goes in under, when not that one
-		QString link = QDir::fromNativeSeparators(QString::fromLocal8Bit(m->path));
-		if (m->data && !link.isEmpty()) {
-			const char* in = (m->kind == SZX_MED_TAPE) ? comp->tape->path : comp->dif->flp[m->drive & 3]->path;
-			bool there = in && *in && (arc_canonical(QString::fromLocal8Bit(in)) == arc_canonical(link));
-			if (szx_exact ? szx_holds(comp, m, link) : there) {
-				path = name = link;		// in its place already
-			} else {
-				QString err;
-				QString entry;
-				QString base = QFileInfo(arc_split(link, nullptr, &entry) ? entry : link).completeBaseName();
-				path = arc_temp_file(base + "." + QString::fromLocal8Bit(m->ext).toLower(), &err);
-				name = link;
-			}
-		} else if (m->data) {
-			QString base = QFileInfo(snap).completeBaseName();
-			if (m->kind != SZX_MED_TAPE) base += QString("-%1").arg(QChar('a' + m->drive));
-			path = QDir::temp().filePath(base + "." + QString::fromLocal8Bit(m->ext).toLower());
-		} else {
-			path = link;
-			if (!arc_exists(path))
-				path = QFileInfo(snap).dir().filePath(QFileInfo(link).fileName());
-			if (!arc_exists(path)) {
-				xlog(XLG_FILE, XLL_WARN, "szx: %s not found", m->path);
-				continue;
-			}
-		}
-		if (path.isEmpty()) {
-			xlog(XLG_FILE, XLL_WARN, "szx: no place for the carried image of %s", m->path);
-			continue;
-		}
-		bool fresh = m->data && (path != name);
-		if (fresh) {
-			QFile file(path);
-			if (!file.open(QIODevice::WriteOnly) || (file.write((const char*)m->data, m->size) != (qint64)m->size)) {
-				xlog(XLG_FILE, XLL_WARN, "szx: cannot write the carried image to %s", path.toLocal8Bit().constData());
-				continue;
-			}
-		}
-		if (!arc_split(path)) path = QFileInfo(path).canonicalFilePath();
-		QString err;
-		QString local = arc_local(path, &err);	// the bytes, unpacked when in an archive
-		if (local.isEmpty()) {
-			xlog(XLG_FILE, XLL_WARN, "szx: %s: %s", path.toLocal8Bit().constData(), err.toLocal8Bit().constData());
-			continue;
-		}
-		QString as = name.isEmpty() ? path : name;	// what the drive is to say
-		xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, local);
-		int kind = inf ? as_kind_of(inf->id) : AS_NONE;
-		if ((m->kind == SZX_MED_TAPE) ? (kind != AS_TAPE) : ((kind != AS_DISK) && (kind != AS_DISK3))) {
-			xlog(XLG_FILE, XLL_WARN, "szx: %s is no image of the kind it is linked as", path.toLocal8Bit().constData());
-			continue;
-		}
-		QByteArray asRaw = as.toLocal8Bit();
-		if (m->kind == SZX_MED_TAPE) {
-			const char* now = comp->tape->path;
-			if (fresh || !now || (arc_canonical(QString::fromLocal8Bit(now)) != arc_canonical(as))) {
-				if (!szx_exact && (replace_ok(comp, inf, 0) != ERR_OK)) continue;
-				if (inf->load(comp, local.toLocal8Bit().data(), 0) != ERR_OK) continue;
-				if (local != as) media_rename(comp, local, as);
-				if (fresh && !name.isEmpty()) {
-					carriedTapeName = as;
-					carriedTapeExt = QString::fromLocal8Bit(m->ext).toLower();
-					carriedTape = QByteArray((const char*)m->data, (int)m->size);
-				}
-			}
-			if (m->block < comp->tape->blkCount) {
-				tapRewind(comp->tape, m->block);
-			} else if ((m->block == comp->tape->blkCount) && (m->block > 0)) {
-				// taken with the tape run out: it stays run out, for
-				// "Rewind at end" to wind back to the block a load asks for
-				tapRewind(comp->tape, m->block - 1);
-				tapNextBlock(comp->tape);
-			}
-			// put where it was, not read: blkChange would name it in the title as a tape in use
-			comp->tape->blkChange = 0;
-			comp->tape->newBlock = 1;
-		} else {
-			int drv = m->drive & 3;
-			Floppy* flp = comp->dif->flp[drv];
-			if (!flp->fitted) continue;
-			if (fresh || !flp->insert || !flp->path || (arc_canonical(QString::fromLocal8Bit(flp->path)) != arc_canonical(as))) {
-				if (!szx_exact && (replace_ok(comp, inf, drv) != ERR_OK)) continue;
-				if (inf->load(comp, local.toLocal8Bit().data(), drv) != ERR_OK) continue;
-				if (local != as) media_rename(comp, local, as);
-				disk_boot(comp, drv, inf->id);		// as opening it does
-				if (fresh) {
-					carried |= 1 << drv;
-					if (!name.isEmpty() && !arc_exists(name)) gone |= 1 << drv;
-				}
-			}
-			flp->protect = m->protect ? 1 : 0;
-			flp->trk = (m->cylinder > 127) ? 127 : m->cylinder;	// 256 tracks: a damaged file stays in them
-		}
-		if (fresh && !name.isEmpty()) QFile::remove(path);	// read whole, and the drive has the name
-		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
-			asRaw.constData(), fresh ? " (carried)" : "");
-	}
-	szx_ext_media(comp, carried, load);
-	for (int i = 0; i < 4; i++)
-		if (gone & (1 << i)) comp->dif->flp[i]->changed = 1;
-	szx_card_mount(comp, load, snap);
-	if (szxCardChanged)
-		comp->msg = (char*)" the SD card has changed since this save ";
 }
 
 // What the snapshot was taken with and this machine does not have. Nothing of
@@ -2049,7 +1876,7 @@ QString media_from_archive(Computer* comp, const QString& archive, int id, int d
 }
 
 // what the loader named after the copy it read is named after the archive path
-static void media_rename(Computer* comp, const QString& local, const QString& path) {
+void media_rename(Computer* comp, const QString& local, const QString& path) {
 	QByteArray from = local.toLocal8Bit();
 	QByteArray to = path.toLocal8Bit();
 	if (comp->tape->path && (from == comp->tape->path)) {
@@ -2563,6 +2390,8 @@ static bool file_can_save(Computer* comp, const char* path) {
 // an image from an archive is offered beside the archive, under the entry's name;
 // one whose file is gone (moved since a snapshot brought it back) under its name
 int save_back(Computer* comp, const char* path, int id, int drv) {
+	if (media_session(comp, (id == FG_TAPE) ? 4 : (drv & 3)))		// the host's name: where it goes is the user's to say
+		return save_file(comp, "", id, drv, 0, QFileInfo(QString::fromLocal8Bit(path)).fileName());
 	if (file_can_save(comp, path)) {
 		QString file = QString::fromLocal8Bit(path);
 		if (QFileInfo(file).isFile()) return save_file(comp, path, id, drv);
@@ -2647,9 +2476,9 @@ static int quick_put(Computer* comp, quickKept* k) {
 		if (comp->rzx.play) rzxStop(comp);
 		res = (loadSZX_buf(comp, (const unsigned char*)k->szx.constData(), k->szx.size()) == ERR_OK);
 		if (res) {
-			szx_exact = true;
+			szx_set_exact(true);
 			szx_mount(comp, QString());
-			szx_exact = false;
+			szx_set_exact(false);
 			rzx_rec_touch();
 		}
 	} else if (k->st) {
@@ -2672,15 +2501,6 @@ bool np_szx_take(Computer* comp, std::vector<unsigned char>* out) {
 	return true;
 }
 
-bool np_szx_put(Computer* comp, const unsigned char* data, size_t size) {
-	if (comp->rzx.play) rzxStop(comp);
-	if (loadSZX_buf(comp, data, size) != ERR_OK) return false;
-	szx_exact = true;
-	szx_mount(comp, QString());
-	szx_exact = false;
-	return true;
-}
-
 // the machine as it is, for quick_undo: taken before a quick load switches
 // the machine, which resets it
 static quickKept redoKept = {QByteArray(), NULL, std::string(), xGame()};
@@ -2694,9 +2514,9 @@ void quick_keep_undo(Computer* comp) {
 int quick_load(Computer* comp, const QString& path) {
 	emu_lock();
 	game_set_save(path);
-	szx_exact = true;
+	szx_set_exact(true);
 	int res = (load_file(comp, path.toLocal8Bit().data(), FG_ALL, 0) == ERR_OK);
-	szx_exact = false;
+	szx_set_exact(false);
 	if (res) {
 		cheats_forget();
 		last_snapshot = game_image();	// the title names the game, not the save
@@ -2848,15 +2668,22 @@ void fitFileDialog(QWidget* w) {
 }
 
 // ERR_OK once the changed medium is safe to lose: saved, or the user said No
-static int ask_save_changed(Computer* comp, QString what, const char* path, int id, int drv) {
-	if (path && *path)
-		what += ": " + arc_name(QString::fromLocal8Bit(path));
+static int ask_save_changed(Computer* comp, QString what, const char* at, int id, int drv) {
+	// the question's loop runs on: a session's STATE may put other media in meanwhile
+	const QByteArray was(at ? at : "");
+	const int slot = (id == FG_TAPE) ? 4 : (drv & 3);
+	const unsigned gen = media_gen(comp, slot);
+	if (!was.isEmpty())
+		what += ": " + arc_name(QString::fromLocal8Bit(was));
 	QMessageBox mbox;
 	mbox.setText(QString("<b>%0 has been changed</b>").arg(what.toHtmlEscaped()));
 	mbox.setInformativeText("Do you want to save it?");
 	mbox.setStandardButtons(QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel);
 	mbox.setIcon(QMessageBox::Warning);
-	switch (mbox.exec()) {
+	const int ans = mbox.exec();
+	if ((ans != QMessageBox::Cancel) && (media_gen(comp, slot) != gen)) return ERR_CANCEL;
+	const char* path = was.isEmpty() ? NULL : was.constData();
+	switch (ans) {
 		case QMessageBox::Yes: {
 			// what is recorded so far goes into the save as a block, and back to the
 			// recording if there is no save: the tape stays and the block is not cut
@@ -2893,6 +2720,12 @@ int saveChangedTape(Computer* comp) {
 	Tape* tape = comp->tape;
 	if (!tape_changed(tape)) return ERR_OK;
 	return ask_save_changed(comp, "Tape", tape->path, FG_TAPE, -1);
+}
+
+bool saveChangedMedia(Computer* comp, bool tape, bool own) {
+	for (int i = 0; i < 4; i++)
+		if (!(own && media_session(comp, i)) && (saveChangedDisk(comp, i) != ERR_OK)) return false;
+	return !tape || (own && media_session(comp, 4)) || (saveChangedTape(comp) == ERR_OK);
 }
 
 int testSlotOn(Computer* comp) {

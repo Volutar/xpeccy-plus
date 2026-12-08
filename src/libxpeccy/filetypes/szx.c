@@ -863,6 +863,28 @@ int loadSZX(Computer* comp, const char* name, int drv) {
 	return res;
 }
 
+int szx_session_peek(const unsigned char* buf, size_t len) {
+	int res = 0;
+	size_t pos = 8;
+	while (pos + 8 <= len) {
+		unsigned id = rd_dword(buf + pos);
+		size_t n = rd_dword(buf + pos + 4);
+		const unsigned char* p = buf + pos + 8;
+		if (n > len - pos - 8) break;
+		// as szx_rd_bdsk, szx_rd_dsk and szx_rd_tape take a medium
+		if ((id == BID('B','D','S','K')) && (n >= 7) && !(rd_dword(p) & SZD_EMBEDDED)) res |= SZXP_LINK;
+		if ((id == BID('D','S','K',0)) && (n >= 7) && !(rd_word(p) & SZ3_EMBEDDED)) res |= SZXP_LINK;
+		if ((id == BID('T','A','P','E')) && (n >= 28) && !(rd_word(p + 2) & SZT_EMBEDDED)) res |= SZXP_LINK;
+		if ((id == BID('C','R','T','R')) && (n >= 36)) {
+			size_t extlen = 0;
+			const unsigned char* ext = szx_ext_find(p + 36, n - 36, &extlen);
+			if (ext && szx_ext_card_on(ext, extlen)) res |= SZXP_CARD;
+		}
+		pos += 8 + n;
+	}
+	return res;
+}
+
 // --- saving ---
 
 static const char* szx_creator = "Xpeccy+";

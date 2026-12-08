@@ -5,6 +5,8 @@
 
 #include "tape.h"
 
+static unsigned tape_gen = 0;		// the last Tape.gen given, of every machine's tape
+
 // NEW STUFF
 
 Tape* tape_create(cbirq cb, void* p) {
@@ -37,6 +39,7 @@ void tape_destroy(Tape* tap) {
 // so this is also where the tape stops counting as changed.
 void tape_set_path(Tape* tap, const char* path) {
 	tap->changed = 0;
+	tap->gen = ++tape_gen;
 	if (path != NULL) {
 		tap->path = realloc(tap->path, strlen(path) + 1);
 		strcpy(tap->path, path);

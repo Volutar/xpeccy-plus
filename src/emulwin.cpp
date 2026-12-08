@@ -673,13 +673,6 @@ void MainWin::updateWindow() {
 	emit s_keywin_snap();		// a docked keyboard follows the new size
 }
 
-// false when one of them is to stay: cancelled, or its save failed
-bool MainWin::saveChanged(bool tape) {
-	for (int i = 0; i < 4; i++)
-		if (saveChangedDisk(conf.zx, i) != ERR_OK) return false;
-	return !tape || (saveChangedTape(conf.zx) == ERR_OK);
-}
-
 void MainWin::pause(bool p, int msk) {
 	if (np_sync_on()) {
 		msk = netPauseMask(msk, p);
@@ -3237,7 +3230,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		}
 	}
 //	std::string fname;
-	if (saveChanged(true)) {
+	if (saveChangedMedia(conf.zx)) {
 		exitSave();			// the disks as the question left them
 		emu_lock();
 		int rzxErr = rzxr_stop(comp);		// the autosave is up to 30 s behind

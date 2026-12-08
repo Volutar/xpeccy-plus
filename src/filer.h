@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "libxpeccy/filetypes/filetypes.h"
+#include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/spectrum.h"
 
 enum {
@@ -189,14 +190,35 @@ int quick_undo(Computer*);
 // a state of the machine taken in this process put back: the hits it left dropped, a
 // recording being made goes on (a join)
 int quick_xstate_load(struct xState*, Computer*);
-// A netplay session's machine: as SZX bytes carrying its tape and disks (held, any
-// thread), and put in from them as a quick load does, media and all (held, the window's)
+// A netplay session's machine as SZX bytes carrying its tape and disks (held, any thread);
+// put in by np_szx_put (szxmount.h)
 bool np_szx_take(Computer*, std::vector<unsigned char>* out);
-bool np_szx_put(Computer*, const unsigned char* data, size_t size);
 
 // a changed disk or tape asked about: ERR_OK when it is safe to lose
 int saveChangedDisk(Computer*,int);
 int saveChangedTape(Computer*);
+// every changed disk and the tape asked about, as on exit: false when one is to stay.
+// own: only this side's own, not those a netplay session put in (before a join)
+bool saveChangedMedia(Computer*, bool tape = true, bool own = false);
+// filer.cpp's, for szxmount.cpp: a file type, and the one a machine opens a file as; a
+// disk started as opening it starts it; a medium read from a copy named as its file; ERR_OK
+// when what it replaces may go; a file's kind (AS_*); the Next's card a snapshot ran from
+// put in, true when it does not read as it did then
+typedef struct {
+	int id;
+	int ch;
+	const char* ext;
+	const char* filt;
+	int(*load)(Computer*, const char*, int);
+	int(*save)(Computer*, const char*, int);
+	const char* name;
+} xFileTypeInfo;
+xFileTypeInfo* file_find_hw_ext(int hw, QString path);
+void disk_boot(Computer* comp, int drv, int id);
+void media_rename(Computer* comp, const QString& local, const QString& path);
+int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv);
+int as_kind_of(int ftype);
+bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap);
 // the Drives menu and the Disk manager name what is in a drive alike
 QString drive_media(const char* path, bool in);
 int drive_count(Computer*);

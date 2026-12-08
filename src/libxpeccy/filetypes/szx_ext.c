@@ -867,8 +867,7 @@ static int ext_get_string(const unsigned char* p, size_t n, size_t* pos, char* d
 	return 1;
 }
 
-static void ext_card_load(const unsigned char* p, size_t n) {
-	szxCard* c = &szxCardLast;
+static void ext_card_load(szxCard* c, const unsigned char* p, size_t n) {
 	size_t pos = 9;
 	memset(c, 0, sizeof(*c));
 	if (n < 10) return;
@@ -1092,6 +1091,7 @@ static unsigned sum_vid_host(void) {
 		v.stillBreak = 1;
 		v.nodraw = 1;
 		v.debug = 1;
+		v.upd = 1;		// the window's to take, at its own pace
 		memcpy(&mask, (const unsigned char*)&v + fld_vid[0].off, 4);	// "bits1"
 	}
 	return mask;
@@ -1185,6 +1185,10 @@ static const struct {
 	{XR_CPU, "flags", NULL, 56, 1},
 	{XR_GSCPU, "regs", NULL, 63 * sizeof(xreg32) + offsetof(xreg32, ih), sizeof(((xreg32*)0)->ih)},
 	{XR_GSCPU, "flags", NULL, 56, 1},
+	// the DACs' queue as played and the copper run so far move with this side's sound rate
+	{XR_NEXT, "snd", NULL, offsetof(xNextState, snd.out) - offsetof(xNextState, snd),
+		sizeof(((xNextState*)0)->snd) - (offsetof(xNextState, snd.out) - offsetof(xNextState, snd))},
+	{XR_NEXT, "copT", NULL, 0, sizeof(((xNextState*)0)->copT)},
 	{0, NULL, NULL, 0, 0}
 };
 
@@ -1211,10 +1215,23 @@ static unsigned long long sum_field(unsigned long long h, unsigned id, const uns
 	return x_mix64(h, src, len);
 }
 
+// a record's letters as a name, its trailing blanks gone
+static void sum_part_name(unsigned id, char* out) {
+	int n = 0;
+	for (int i = 0; i < 4; i++) {
+		char c = (char)((id >> (i * 8)) & 0xff);
+		out[i] = ((c >= 0x20) && (c < 0x7f)) ? c : '?';
+		if (c != ' ') n = i + 1;
+	}
+	out[n] = 0;
+}
+
 // The records as a file has them, field by field into the hash, less the host's (see
-// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too.
-unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
+// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too
+unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
 	static szxBuf b = {NULL, 0, 0, 0};
+	int recs = 0;
+	const unsigned long long seed = X_MIX_SEED;
 	b.len = 0;
 	b.fail = 0;
 	ext_for_sum = 1;
@@ -1229,6 +1246,9 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 		pos += 8 + n;
 		if (pos > b.len) break;
 		h = x_mix64(h, (const unsigned char*)&id, 4);
+		char rec[5] = "";
+		const int at = recs++;
+		if (part) sum_part_name(id, rec);
 		// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
 		// walk as fields where they parse, the raw ones whole
 		size_t q = 0;
@@ -1243,6 +1263,7 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 		}
 		if (!fields || (q != n)) {
 			h = x_mix64(h, p, n);
+			if (part) part(user, at, rec, "", x_mix64(seed, p, n));
 			continue;
 		}
 		for (q = 0; q < n;) {
@@ -1251,6 +1272,12 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
 			const unsigned char* val = p + q + 1 + k + 2;
 			h = x_mix64(h, p + q, 1 + k + 2);
 			h = sum_field(h, id, p + q + 1, k, val, len);
+			if (part) {
+				char key[256];
+				memcpy(key, p + q + 1, k);
+				key[k] = 0;
+				part(user, at, rec, key, sum_field(seed, id, p + q + 1, k, val, len));
+			}
 			q += 1 + k + 2 + len;
 		}
 	}
@@ -1271,6 +1298,23 @@ static int ext_next(const unsigned char* ext, size_t len, size_t* pos, unsigned*
 	if (*n > len - *pos - 8) return 0;
 	*pos += 8 + *n;
 	return 1;
+}
+
+int szx_ext_card_on(const unsigned char* ext, size_t len) {
+	size_t pos = 0;
+	unsigned id;
+	const unsigned char* p;
+	size_t n;
+	int on = 0;
+	while (ext_next(ext, len, &pos, &id, &p, &n)) {
+		if (id != XR_SDCD) continue;
+		szxCard* c = (szxCard*)malloc(sizeof(szxCard));
+		if (!c) return 1;		// not read: taken as named
+		ext_card_load(c, p, n);
+		on = c->on;
+		free(c);
+	}
+	return on;
 }
 
 // the creator data of a file in memory, NULL when it is no file of ours. Only
@@ -1713,7 +1757,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			case XR_NCLK: fld_get(comp, fld_nclk, p, n); break;
 			case XR_RTC: if (ext_is_next(comp)) fld_get(comp->rtc, fld_rtc, p, n); break;
 			case XR_SDCD:
-				if (ext_is_next(comp)) ext_card_load(p, n);
+				if (ext_is_next(comp)) ext_card_load(&szxCardLast, p, n);
 				break;
 			case XR_ESP:
 				if ((ext_is_next(comp) || comp->zifi->on) && szx_esp_load) szx_esp_load(comp, p, n);

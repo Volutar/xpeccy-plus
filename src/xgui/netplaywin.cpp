@@ -9,6 +9,7 @@
 #include "../xcore/npsync.h"
 #include "version.h"
 #include "../xcore/buildinfo.h"
+#include "../filer.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -368,7 +369,8 @@ struct netJoinHunt {
 };
 
 // one round: every lobby kept asked; the first answer with the session joins it, and with
-// none in any, again a second later
+// none in any, again a second later. Nothing is asked about changed media (join() does):
+// --join is for tests, which start with none changed
 static void net_join_hunt(std::shared_ptr<netJoinHunt> h) {
 	if (np_status().role != NP_ROLE_OFF) return;		// in a session meanwhile: done
 	const QString url = net_url(net_server());
@@ -620,6 +622,7 @@ void xNetJoinWin::join() {
 	const npStatus now = np_status();
 	if ((now.role != NP_ROLE_OFF) && (QMessageBox::question(this, "Join a Session",
 			"Joining leaves the session you are in. Join?") != QMessageBox::Yes)) return;
+	if (!saveChangedMedia(conf.zx, true, true)) return;		// the host's media take the place of this side's own
 	attempt = now.attempt + 1;
 	net_name_keep(name);
 	npJoinConf c;

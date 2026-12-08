@@ -82,6 +82,7 @@ typedef struct {
 	int revs;		// revolutions seen: which read of a weak sector is under the head
 	int trklen;		// 12500 HD, 6250 DD
 	char* path;
+	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
 	// 256 tracks in an allocation of their own, past what xstate keeps of the
 	// drive: a disk read elsewhere goes in by this pointer

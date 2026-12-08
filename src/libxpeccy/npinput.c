@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -419,7 +420,23 @@ void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
 typedef struct {
 	npRec* w;
 	npRd* d;
+	npSumPart part;		// writing: each marked stretch's bytes summed alone (np_checksum_parts)
+	void* user;
+	const char* name;
+	int from;
 } npIO;
+
+// the bytes written since the last mark as a part of the hold, named; NULL: the last one
+static void io_mark(npIO* io, const char* name) {
+	if (!io->part || !io->w) return;
+	if (io->name) {
+		char full[64];
+		snprintf(full, sizeof(full), "hold.%s", io->name);
+		io->part(io->user, full, x_mix64(X_MIX_SEED, io->w->data + io->from, (size_t)(io->w->len - io->from)));
+	}
+	io->name = name;
+	io->from = io->w->len;
+}
 
 static void io_int(npIO* io, int* v) {
 	if (io->w) put_int(io->w, *v);
@@ -477,24 +494,32 @@ static void io_entry(npIO* io, keyEntry* e) {
 static void io_kbd(npIO* io, Keyboard* k) {
 	int bits[4] = {k->wcom, k->warg, k->grab, k->lock};
 	int i;
+	io_mark(io, "kbd.bits");
 	io_ints(io, bits, 4);
 	k->wcom = bits[0] ? 1 : 0;
 	k->warg = bits[1] ? 1 : 0;
 	k->grab = bits[2] ? 1 : 0;
 	k->lock = bits[3] ? 1 : 0;
 	// not port: the rows read for the window's light, put back by the window as it paints
+	io_mark(io, "kbd.scanmask");
 	io_u8(io, &k->scanmask);
+	io_mark(io, "kbd.com");
 	io_int(io, &k->com);
 	io_int(io, &k->arg);
+	io_mark(io, "kbd.keycode");
 	io_u8(io, &k->keycode);
 	io_u8(io, &k->lastkey);
 	io_u8(io, &k->flag1);
 	io_u8(io, &k->flag2);
+	io_mark(io, "kbd.matrix");
 	io_ints(io, &k->matrix[0][0], 16 * 16);
+	io_mark(io, "kbd.map");
 	io_ints(io, k->map, 8);
+	io_mark(io, "kbd.extkey");
 	io_int(io, &k->extkey);
 	io_int(io, &k->prfshift);
 	io_ints(io, k->prfsh, 8);
+	io_mark(io, "kbd.next");
 	io_bytes(io, k->nxKeys, 8);
 	io_u8(io, &k->nxCaps);
 	io_u8(io, &k->nxSym);
@@ -505,12 +530,14 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->nxNmiDown);
 	io_ll(io, &k->nxNmiAt);
 	io_int(io, &k->nxNmiCut);
+	io_mark(io, "kbd.combo");
 	io_int(io, &k->cbLead);
 	io_int(io, &k->cbLag);
 	io_int(io, &k->cbWait);
 	io_int(io, &k->cbRel);
 	io_bytes(io, k->cbKeys, KEYSEQ_MAXLEN);
 	io_bytes(io, k->cbThen, KEYSEQ_MAXLEN);
+	io_mark(io, "kbd.typing");
 	for (i = 0; i < KBD_TY_MODS; i++) {
 		io_int(io, &k->tyMod[i].key);
 		io_int(io, &k->tyMod[i].hid);
@@ -521,13 +548,18 @@ static void io_kbd(npIO* io, Keyboard* k) {
 		io_int(io, &k->tyKey[i].held);
 		io_bytes(io, k->tyKey[i].zx, KEYSEQ_MAXLEN);
 	}
+	io_mark(io, "kbd.pcmode");
 	io_int(io, &k->pcmode);
 	io_int(io, &k->pcmodeovr);
+	io_mark(io, "kbd.log");
 	io_bytes(io, k->log, 16);
 	io_u8(io, &k->logStart);
 	io_u8(io, &k->logEnd);
+	io_mark(io, "kbd.kent");
 	io_entry(io, &k->kent);
+	io_mark(io, "kbd.per");
 	io_int(io, &k->per);
+	io_mark(io, "kbd.kdel");
 	io_int(io, &k->kdel);
 	io_int(io, &k->kper);
 }
@@ -542,26 +574,36 @@ static void io_hold(npIO* io, npHold* h) {
 		return;
 	}
 	io_kbd(io, &h->kbd);
+	io_mark(io, "joy");
 	io_ints(io, h->joy, 2);
+	io_mark(io, "mouse");
 	io_int(io, &h->mx);
 	io_int(io, &h->my);
 	io_u8(io, &h->mwheel);
 	io_u8(io, &h->mbtn);
+	io_mark(io, "nmi");
 	io_int(io, &h->nmiKey);
 	io_int(io, &h->nmiUp);
+	io_mark(io, "slots");
 	for (int s = 0; s < NP_SLOTS; s++) {
 		io_bytes(io, h->mach.joy[s], 2);
 		io_u8(io, &h->mach.mbtn[s]);
 	}
+	io_mark(io, NULL);
 }
 
-void npr_hold(npRec* r, Computer* comp, const npMach* m) {
+// with part, each of its fields' own sum besides (np_sum_walk)
+static void npr_hold_parts(npRec* r, Computer* comp, const npMach* m, npSumPart part, void* user) {
 	npHold* h = (npHold*)malloc(sizeof(npHold));
 	if (!h) return;
 	np_hold_get(h, comp, m);
-	npIO io = {r, NULL};
+	npIO io = {r, NULL, part, user, NULL, 0};
 	io_hold(&io, h);
 	free(h);
+}
+
+void npr_hold(npRec* r, Computer* comp, const npMach* m) {
+	npr_hold_parts(r, comp, m, NULL, NULL);
 }
 
 int np_hold_read(Computer* comp, npMach* m, const unsigned char* p, int len) {
@@ -606,14 +648,12 @@ static unsigned long long np_mix(unsigned long long h, const unsigned char* p, s
 	return x_mix64(h, p, n);
 }
 
-unsigned long long np_checksum(Computer* comp, const npMach* m) {
-	static npRec hold = {NULL, 0, 0};
-	unsigned long long h = 0xcbf29ce484222325ULL;
-	// The time the chips and the tape only counted, made into their ticks: when that is
-	// done is no part of the state - one count over a stretch comes out as the counts
-	// over its parts (ay_flush, tape_settle, the Next's UARTs and the GS's CPU run up to
-	// now: a frame run live leaves the GS at its last sample); and what the mixing works out
-	// from the state before it reads it, worked out (saa_settle)
+// The time the chips and the tape only counted, made into their ticks: when that is
+// done is no part of the state - one count over a stretch comes out as the counts
+// over its parts (ay_flush, tape_settle, the Next's UARTs and the GS's CPU run up to
+// now: a frame run live leaves the GS at its last sample); and what the mixing works out
+// from the state before it reads it, worked out (saa_settle)
+static void np_sum_settle(Computer* comp) {
 	aymChip* chip[4] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC, comp->ts->chipD};
 	for (int i = 0; i < 4; i++)
 		if (chip[i] && (chip[i]->type != SND_NONE)) ay_flush(chip[i]);
@@ -621,13 +661,83 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 	if ((comp->hw->id == HW_ZXNEXT) && comp->next) nx_uart_run(comp, nx_now(comp));
 	if (comp->saa) saa_settle(comp->saa);
 	if (comp->gs) gsFlush(comp->gs);
-	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
+}
+
+// memory into the sum; with part, also by 16K pages, each a part: "RAM 5"
+static unsigned long long np_sum_mem(unsigned long long h, const char* what, const unsigned char* data, size_t size, npSumPart part, void* user) {
+	char name[64];
+	for (size_t at = 0; part && (at < size); at += 0x4000) {
+		size_t n = (size - at < 0x4000) ? (size - at) : 0x4000;
+		if (size > 0x4000) snprintf(name, sizeof(name), "%s %i", what, (int)(at / 0x4000));
+		else snprintf(name, sizeof(name), "%s", what);
+		part(user, name, x_mix64(X_MIX_SEED, data + at, n));
+	}
+	return np_mix(h, data, size);
+}
+
+#define NP_SUM_IDS	64		// the records' ids told apart by their how-manyth
+
+typedef struct {
+	npSumPart part;
+	void* user;
+	int at;				// the record being named, -1 none yet
+	int nth;			// ...its how-manyth of its id
+	char id[NP_SUM_IDS][5];		// the ids met so far
+	int count[NP_SUM_IDS];
+	int ids;
+} npPartTo;
+
+static void np_sum_field(void* user, int at, const char* rec, const char* key, unsigned long long h) {
+	npPartTo* to = (npPartTo*)user;
+	if (at != to->at) {
+		int i = 0;
+		to->at = at;
+		while ((i < to->ids) && strcmp(to->id[i], rec)) i++;
+		if (i < to->ids) {
+			to->nth = ++to->count[i];
+		} else if (i < NP_SUM_IDS) {
+			snprintf(to->id[i], sizeof(to->id[i]), "%s", rec);
+			to->count[i] = 0;
+			to->ids++;
+			to->nth = 0;
+		} else {
+			to->nth = NP_SUM_IDS + at;	// past the table: unique by place
+		}
+	}
+	const int nth = to->nth;
+	char name[300];
+	if (nth) snprintf(name, sizeof(name), "%s#%i%s%s", rec, nth, *key ? "." : "", key);
+	else snprintf(name, sizeof(name), "%s%s%s", rec, *key ? "." : "", key);
+	to->part(to->user, name, h);
+}
+
+// one walk: the sum, and with part each part's own sum besides ("RAM 5", "CPU.regs", "hold.mouse")
+static unsigned long long np_sum_walk(Computer* comp, const npMach* m, npSumPart part, void* user) {
+	static npRec hold = {NULL, 0, 0};
+	unsigned long long h = X_MIX_SEED;
+	np_sum_settle(comp);
+	h = np_sum_mem(h, "RAM", comp->mem->ramData, mem_ram_extent(comp->mem), part, user);
 	if (comp->gs && comp->gs->enable && comp->gs->mem)
-		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
+		h = np_sum_mem(h, "GS RAM", comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem), part, user);
 	if (comp->div && comp->div->model && comp->div->data)
-		h = np_mix(h, comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000);
-	h = szx_ext_sum(comp, h);
+		h = np_sum_mem(h, "divMMC RAM", comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000, part, user);
+	npPartTo* to = part ? (npPartTo*)calloc(1, sizeof(npPartTo)) : NULL;
+	if (to) {
+		to->part = part;
+		to->user = user;
+		to->at = -1;
+	}
+	h = szx_ext_sum(comp, h, to ? np_sum_field : NULL, to);
+	free(to);
 	npr_clear(&hold);
-	npr_hold(&hold, comp, m);
+	npr_hold_parts(&hold, comp, m, part, user);
 	return np_mix(h, hold.data, hold.len);
+}
+
+unsigned long long np_checksum(Computer* comp, const npMach* m) {
+	return np_sum_walk(comp, m, NULL, NULL);
+}
+
+void np_checksum_parts(Computer* comp, const npMach* m, npSumPart part, void* user) {
+	np_sum_walk(comp, m, part, user);
 }

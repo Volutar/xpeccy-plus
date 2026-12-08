@@ -168,6 +168,12 @@ second); or one in the frames past a hold's frame end that the host's records al
 host's that does not settle first stands as it is, what is on a guess unwritten, and its log says
 so as an error (none is known to).
 
+A guest's media are the host's STATE's: a tape or disk of its own where the host has none comes
+out, and nothing is opened by a path of the host's. A STATE that names a tape or disk without
+carrying it, or a card for the Next, is not put in, and one whose tape or disk does not go in is
+left: the guest leaves saying so. A guest of a host whose Next has no card takes its own out
+(back with its next machine). Media a STATE put in are not asked about before a join.
+
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
   checksum of a final frame end, how far ahead of the peer it finds itself (1/16 frames, signed),
@@ -183,13 +189,14 @@ so as an error (none is known to).
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  (`NP_PROTO`, now 1), the core 12 hex digits of a hash, made at build time with line ends left
-  out, of the sources that decide what the machine does: `src/libxpeccy`, `src/ethread.cpp`
-  (the frame loop, the tape traps' catch), and in `src/xcore` `npsync`, `machines.cpp`,
-  `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and `serial` (the ESP and its
-  line) - the files the tree has, untracked ones too, as the build compiles them
-  (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither takes a
-  slot), none to play. Another protocol is refused; another core plays, both sides told (the
+  or to the checksum's definition (`NP_PROTO`, now 2), the core 12 hex digits of a hash, made
+  at build time with line ends left out, of the sources that decide what the machine does:
+  `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
+  (the file types, the host's SZX), and in `src/xcore` `npsync`, `machines.cpp`, `szxmount` (a
+  STATE's media and card), `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and
+  `serial` (the ESP and its line) - the files the tree has, untracked ones too, as the build
+  compiles them (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither
+  takes a slot), none to play. Another protocol is refused; another core plays, both sides told (the
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any
   other, by a STATE. A build before the tag sent its commit first and let in only its own; it is
   refused with the host's version in words. The host keeps a version and a commit to 40 bytes;
@@ -221,13 +228,13 @@ so as an error (none is known to).
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX]` (flash and edge as they
-  work: 0 with fast loading off) - the records of that frame
-  end beside it, and the SZX with its tape and disks in it. Every record before the frame is
-  known from it on: nothing earlier is run again. The host's own change to the machine (a
-  reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at a frame
-  end none of them can have made final yet: two past the last record of the host's they may
-  have. A guest on another machine switches to the host's if it has it alike. The host gives
+  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift]`
+  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift) -
+  the records of that frame end beside it, and the SZX with its tape and disks in it. Every record
+  before the frame is known from it on: nothing earlier is run again. The host's own change to the
+  machine (a reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at
+  a frame end none of them can have made final yet: two past the last record of the host's they
+  may have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
   `REFUSE`.

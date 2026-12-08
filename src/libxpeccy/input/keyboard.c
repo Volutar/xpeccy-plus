@@ -109,9 +109,12 @@ static int kbd_is_shift(unsigned char ch) {
 	return (ch == 'C') || (ch == 'S');
 }
 
-// xk's shifts and its other keys; 0 when it is not both
+// xk's shifts and its other keys; 0 when it is not both. Zero-filled: cbKeys takes all of
+// rest, and a netplay checksum all of cbKeys - no stack bytes past the end
 static int kbd_combo_split(const unsigned char* xk, unsigned char* sh, unsigned char* rest) {
 	int ns = 0, nr = 0;
+	memset(sh, 0, KEYSEQ_MAXLEN);
+	memset(rest, 0, KEYSEQ_MAXLEN);
 	for (; *xk && (ns + nr < KEYSEQ_MAXLEN - 1); xk++) {
 		if (kbd_is_shift(*xk)) sh[ns++] = *xk;
 		else rest[nr++] = *xk;

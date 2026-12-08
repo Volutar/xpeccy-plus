@@ -54,6 +54,12 @@ typedef struct {
 	} pin[SZX_PINS];
 } szxCard;
 const szxCard* szx_card(void);
+// A netplay STATE's snapshot, read before any of it goes in: what of it this side would
+// have to take from files of its own by the host's names - a tape or a disk named and not
+// carried, the Next's SD card. SZXP_* bits, 0 none
+#define SZXP_LINK	1
+#define SZXP_CARD	2
+int szx_session_peek(const unsigned char* buf, size_t len);
 // a carried image's name as it was on the host, from our own record
 void szx_media_link(int kind, int drive, const unsigned char* src, size_t n);
 
@@ -79,6 +85,7 @@ int szx_ext_ram_size(const unsigned char* file, size_t len);	// a Robik's RAM, 0
 // 1 when it stood the machine where in the frame it was, exactly
 int szx_ext_load(Computer*, const unsigned char* ext, size_t len);
 void szx_ext_forget(void);	// the last file's card and media state dropped
+int szx_ext_card_on(const unsigned char* ext, size_t len);	// it names a card (szxCard.on)
 int szx_ext_can_save(Computer*);		// a machine the spec cannot name, but we can
 // what the tape and the drives were doing, once the program has put the media
 // of szx_media() back in; carried: a bit per drive whose disk came out of the
@@ -107,8 +114,11 @@ void szx_note(int);		// ...one more of them, as the load goes
 
 typedef struct szxBuf szxBuf;
 void szx_ext_save(szxBuf*, Computer*);
-// the machine's own records hashed, for comparing two sides of a netplay session
-unsigned long long szx_ext_sum(Computer*, unsigned long long h);
+// the machine's own records hashed, for comparing two sides of a netplay session; part (may
+// be NULL): each field summed alone besides - the record's place in the walk, its letters,
+// the field ("": raw)
+typedef void (*szxSumPart)(void* user, int at, const char* rec, const char* key, unsigned long long h);
+unsigned long long szx_ext_sum(Computer*, unsigned long long h, szxSumPart part, void* user);
 // the tape's state as the snapshot's record has it, from one Tape to another of the same image
 void szx_tape_copy(Tape* dst, const Tape* src);
 // The Next's ESP-01, which the program runs outside the machine (xcore/esp.cpp): save adds

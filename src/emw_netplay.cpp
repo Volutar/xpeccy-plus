@@ -3,6 +3,8 @@
 
 #include "emulwin.h"
 #include "filer.h"
+#include "xcore/szxmount.h"
+#include "libxpeccy/filetypes/szx.h"
 #include "version.h"
 #include "xcore/buildinfo.h"
 #include "xcore/netplay.h"
@@ -303,6 +305,16 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		std::vector<uint8_t> state;		// the message opened
 		npSyncState st;
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
+		// what only the host's own files hold is not opened here: out before any of it goes in
+		auto lacking = [this](int lack) {
+			netLeaveSaying((lack & SZXP_CARD) ? "Left the session: the host's Next runs on an SD card, which netplay cannot bring over yet"
+				: "Left the session: the host's tape or disk could not be sent over");
+		};
+		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
+		if (lack) {
+			lacking(lack);
+			return;
+		}
 		// the frames on a guess put right on the machine they ran on, and no frame more before
 		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
 		// and no frame runs meanwhile
@@ -316,23 +328,22 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			}
 		}
 		// the host switched machines: so does this side, if it has that one alike
-		std::string lack;
-		if (other && !netTakeMachine(st.sig, st.hints, &lack)) {
-			np_sync_end(conf.zx);
-			np_leave();
-			QMessageBox box(QMessageBox::Warning, "Netplay", QString("The host switched to %0, not to be had here: %1")
-				.arg(QString::fromStdString(st.sig.substr(0, st.sig.find('\n'))).left(64), QString::fromStdString(lack)), QMessageBox::Ok, this);
-			box.setTextFormat(Qt::PlainText);
-			box.exec();
+		std::string miss;
+		if (other && !netTakeMachine(st.sig, st.hints, &miss)) {
+			netLeaveSaying(QString("The host switched to %0, not to be had here: %1")
+				.arg(QString::fromStdString(st.sig.substr(0, st.sig.find('\n'))).left(64), QString::fromStdString(miss)));
 			return;
 		}
 		if (ok) {
 			np_guards_on();
 			if (other) emu_lock();
-			ok = np_sync_state_pre(conf.zx, st) && np_szx_put(conf.zx, st.szx, st.szxLen);
+			ok = np_sync_state_pre(conf.zx, st);
 			if (ok) {
+				// the machine replaced, in part too when a tape or disk of it did not go in: what
+				// was set on the old one goes before leaving as well
+				lack = np_szx_put(conf.zx, st.szx, st.szxLen);
 				x_state_replaced();		// a guest's own: np_event leaves it
-				ok = np_sync_state_in(conf.zx, peer, st);
+				ok = !lack && np_sync_state_in(conf.zx, peer, st);
 			}
 			emu_unlock();
 		}
@@ -344,12 +355,25 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netBorrowSaid = false;
 			// in a game again: a link lost before it is over
 			netStateTaken();
+		} else if (lack > 0) {
+			lacking(lack);		// a tape or disk of it that would not go in
 		} else {
-			np_sync_end(conf.zx);
-			np_leave();
-			QMessageBox::warning(this, "Netplay", "The host's machine did not come in whole");
+			netLeaveSaying("The host's machine did not come in whole");
 		}
 	}
+}
+
+// A guest out of the session on its own, told why (logged too) in a box that holds nothing up
+void MainWin::netLeaveSaying(const QString& text) {
+	// plain np_leave: a reason would be "lost" and hold the host
+	np_sync_end(conf.zx);
+	np_leave();
+	xlog(XLG_NET, XLL_WARN, "netplay: %s", text.toUtf8().constData());
+	QMessageBox* box = new QMessageBox(QMessageBox::Warning, "Netplay", text, QMessageBox::Ok, this);
+	box->setTextFormat(Qt::PlainText);
+	box->setAttribute(Qt::WA_DeleteOnClose);
+	box->setWindowModality(Qt::NonModal);
+	box->show();
 }
 
 // A pause in a session: one for the window's sake (a menu, the focus, Save History) stops

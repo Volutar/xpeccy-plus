@@ -560,7 +560,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString msgNext;	// what came meanwhile, shown after it
 		int msgNextTimer = 0;
 
-		bool saveChanged(bool tape);
 		void updateHead();
 		void screenShot(bool clip = false);
 		void videoRec();
@@ -764,6 +763,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		std::string netHomeMac;			// guest: its machine before the game, till the session ends
 		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
 		bool netTakeMachine(const std::string& sig, const std::string& hints, std::string* why);
+		void netLeaveSaying(const QString& text);
 		unsigned netBorrowFor = 0;		// the attempt a refusal's machine was taken for: once each
 		QMap<int, netBuild> netPeerBuild;	// host: each guest's, from its HELLO, for the roster
 		int netResyncSeen = 0;			// resyncs said: one with a build of another core says so

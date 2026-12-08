@@ -15,6 +15,7 @@
 #include "dezog.h"
 #include "rzxrecord.h"
 #include "../filer.h"
+#include "szxmount.h"
 #include "../xgui/xgui.h"
 #include "autostart.h"
 #include "rewind.h"
@@ -24,6 +25,7 @@
 #include "vscalers.h"
 #include "sysnext.h"
 #include "npsync.h"
+#include "netplay.h"
 #include "../libxpeccy/xhash.h"
 
 #include <QDirIterator>
@@ -1728,23 +1730,37 @@ bool xm_next_launch_in() {
 	return sdc_launch_in(conf.zx->sdc);
 }
 
+// A netplay guest's Next with no card, as the host's: the user's card set aside the same way
+static std::string noneAside;		// the card taken out ("" none)
+static int noneLock = 0;		// ...its lock switch
+static bool nextNone = false;		// ...while the slot stays empty
+
 // the card the user put in: the one in the slot unless a card of the Next's stands in for it
 static std::string xm_next_user_card() {
 	Computer* comp = conf.zx;
+	if (nextNone && !comp->sdc->image) return noneAside;
 	if (xm_next_launch_in()) return launchAside;
 	if (xm_next_own_in()) return nextAside;
 	return comp->sdc->image ? comp->sdc->image : "";
+}
+
+// ...and its lock switch
+static int xm_next_user_lock() {
+	Computer* comp = conf.zx;
+	if (nextNone && !comp->sdc->image) return noneLock;
+	return xm_next_launch_in() ? launchLock : comp->sdc->lock;
 }
 
 bool xm_next_launch(const QString& what, const QString& base, const QString& sub, const QString& subName, const QString* only, int* entries,
 		std::function<bool(vFat*)> ok) {
 	Computer* comp = conf.zx;
 	std::string user = xm_next_user_card();
-	int lock = xm_next_launch_in() ? launchLock : comp->sdc->lock;
+	int lock = xm_next_user_lock();
 	if (!sdc_mount_launch(comp->sdc, base, sub, subName, only, entries, ok)) return false;
 	launchAside = user;
 	launchLock = lock;
 	launchWhat = what;
+	nextNone = false;
 	nextAside.clear();
 	nextIn.clear();
 	nextWants = false;		// it has a card to start from: nobody is asked for one
@@ -1771,6 +1787,15 @@ static QString xm_next_own() {
 // the card the user put in, the Next's own taken out again; not read: every caller puts
 // another in or leaves the machine next (a big folder takes seconds)
 static void xm_next_card_back() {
+	if (nextNone) {
+		nextNone = false;
+		if (!conf.zx->sdc->image) {
+			sdc_mount_later(conf.zx->sdc, QString::fromLocal8Bit(noneAside.c_str()));
+			sdcSetLock(conf.zx->sdc, noneLock);
+			noneAside.clear();
+			return;
+		}
+	}
 	if (xm_next_launch_in()) {
 		sdc_mount_later(conf.zx->sdc, QString::fromLocal8Bit(launchAside.c_str()));
 		sdcSetLock(conf.zx->sdc, launchLock);
@@ -1789,6 +1814,8 @@ void xm_next_card(bool force) {
 	Computer* comp = conf.zx;
 	nextWants = false;
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
+	// a netplay guest's card is the host's, which its STATE decides: nothing to ask
+	if (np_status().role == NP_ROLE_GUEST) return;
 	if (force) xm_next_card_back();
 	if (xm_next_own_in() || xm_next_launch_in()) return;
 	if (!force && comp->sdc->image && sdc_has_file(comp->sdc, "machines/next/enNextZX.rom")) return;
@@ -1830,6 +1857,20 @@ void xm_next_launch_end() {
 	xm_next_card_back();
 	if (sdc_unread(conf.zx->sdc)) sdc_remount(conf.zx->sdc);
 	xm_next_card();
+}
+
+void xm_next_card_none() {
+	Computer* comp = conf.zx;
+	if (!comp->hw || (comp->hw->id != HW_ZXNEXT) || !comp->sdc->image) return;
+	std::string user = xm_next_user_card();
+	int lock = xm_next_user_lock();
+	sdc_mount(comp->sdc, QString());
+	noneLock = lock;
+	launchAside.clear();
+	nextAside.clear();
+	nextIn.clear();
+	noneAside = user;
+	nextNone = true;
 }
 
 bool xm_next_wants_card() {
@@ -2740,9 +2781,14 @@ void xm_finish_load() {
 void xm_save_media(FILE* file) {
 	Computer* comp = conf.zx;
 	fprintf(file, "\n[MEDIA]\n\n");
-	fprintf(file, "tape = %s\n", comp->tape->path ? comp->tape->path : "");
-	for (int i = 0; i < 4; i++)
-		fprintf(file, "disk.%c = %s\n", 'A' + i, getDiskString(comp->dif->flp[i]).c_str());
+	// a netplay host's names are not opened again at the next start
+	const char* tape = media_session(comp, 4) ? NULL : comp->tape->path;
+	fprintf(file, "tape = %s\n", tape ? tape : "");
+	for (int i = 0; i < 4; i++) {
+		std::string disk = getDiskString(comp->dif->flp[i]);
+		if (media_session(comp, i)) disk.resize(4);		// the drive, no disk
+		fprintf(file, "disk.%c = %s\n", 'A' + i, disk.c_str());
+	}
 	fprintf(file, "hdd.master.type = %i\n", comp->ide->master->type);
 	fprintf(file, "hdd.master.lba = %s\n", YESNO(comp->ide->master->hasLBA));
 	fprintf(file, "hdd.master = %s\n", comp->ide->master->image ? comp->ide->master->image : "");
@@ -2750,7 +2796,7 @@ void xm_save_media(FILE* file) {
 	fprintf(file, "hdd.slave.lba = %s\n", YESNO(comp->ide->slave->hasLBA));
 	fprintf(file, "hdd.slave = %s\n", comp->ide->slave->image ? comp->ide->slave->image : "");
 	fprintf(file, "sdcard = %s\n", xm_next_user_card().c_str());
-	fprintf(file, "sdcard.lock = %s\n", YESNO(xm_next_launch_in() ? launchLock : comp->sdc->lock));
+	fprintf(file, "sdcard.lock = %s\n", YESNO(xm_next_user_lock()));
 	fprintf(file, "next.card = %s\n", conf.next.card.c_str());
 	fprintf(file, "next.card.own = %s\n", YESNO(conf.next.own));
 	fprintf(file, "next.esp = %s\n", serial_conf(0).toLocal8Bit().constData());
