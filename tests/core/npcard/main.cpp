@@ -244,6 +244,10 @@ int main(int argc, char** argv) {
 	}
 	npc_guest_drop();
 	std::printf("  2000 broken: %i refused, %i read, %i out of bounds, %i made\n", refused, read, bad, made);
+	// closed, as at the emulator's exit: the card goes with its label, which names no file
+	sdcSetMemory(guest, "host", sdc_mem_create(SDC_PART), SDC_PART);
+	sdcCloseFile(guest);
+	std::printf("  closed in memory: %s\n", guest->image ? guest->image : "no card");
 	sdcDestroy(guest);
 	sdcDestroy(host);
 	return 0;

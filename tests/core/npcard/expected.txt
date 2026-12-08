@@ -18,3 +18,4 @@
   made: every sector alike (16384)
 == hostile
   2000 broken: 1465 refused, 535 read, 0 out of bounds, 163 made
+  closed in memory: no card

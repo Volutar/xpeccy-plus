@@ -479,8 +479,12 @@ void sdcCloseFile(SDCard* sdc) {
 	if (sdc->vfat)
 		vfat_free(sdc->vfat);
 	sdc->vfat = NULL;
-	sdc_mem_free(sdc->mem);
-	sdc->mem = NULL;
+	if (sdc->mem) {		// a card in memory goes whole: no name of it is left to read again
+		sdc_mem_free(sdc->mem);
+		sdc->mem = NULL;
+		free(sdc->image);
+		sdc->image = NULL;
+	}
 	sdc->gen++;
 }
 
