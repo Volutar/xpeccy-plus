@@ -148,8 +148,8 @@ dropped (it comes again when acknowledged), and a guest that keeps sending such,
 checksums stay apart three times running, is let go. A guest takes the host's records up to
 6000 frames ahead, a STATE no further back than the records it still holds (the frames it keeps,
 64, and its guesses: up to 72 frames run again as it comes in), a clock of 256 times the board's
-at most, and an opened STATE of 64 MB at most; it greets once, and a second HELLO from a guest
-let in is ignored.
+at most, an opened STATE of 64 MB at most, and the Next's card as `CARD` below bounds it; it
+greets once, and a second HELLO from a guest let in is ignored.
 
 A frame on a guess writes no medium (a tape, a disk, a hard disk, an SD card, a folder): the
 write is marked, and the frame runs again, writing, once every record of it is in - nothing
@@ -160,8 +160,8 @@ a file, another machine, Options, a poke or a cheat, the tape's or the disk wind
 the clock); a side whose session ends makes them on what it knows. A guest makes the writes whose records are in before a STATE comes in and while it is
 held; the STATE drops the rest.
 
-A STATE carries no hard disk or SD card image, so a guest's can go apart from the host's for
-good where the two sides wrote differently: a write the STATE dropped; one the host made on
+A STATE carries no hard disk image, nor the SD card of any machine but the Next, so a guest's can
+go apart from the host's for good where the two sides wrote differently: a write the STATE dropped; one the host made on
 records it made up, which a guest had made final on its own (a guest silent past the hold's
 second); or one in the frames past a hold's frame end that the host's records already reached
 (up to its delay, 8 frames at most), which guests run and the host never does. A change of the
@@ -170,9 +170,22 @@ so as an error (none is known to).
 
 A guest's media are the host's STATE's: a tape or disk of its own where the host has none comes
 out, and nothing is opened by a path of the host's. A STATE that names a tape or disk without
-carrying it, or a card for the Next, is not put in, and one whose tape or disk does not go in is
-left: the guest leaves saying so. A guest of a host whose Next has no card takes its own out
-(back with its next machine). Media a STATE put in are not asked about before a join.
+carrying it is not put in, and one whose tape or disk does not go in is left: the guest leaves
+saying so. A guest of a host whose Next has no card takes its own out (back with its next
+machine). Media a STATE put in are not asked about before a join.
+
+The Next's card goes as an image, in parts of 1 MB (2048 sectors), with every STATE: the card a
+`.nex` opened from a file made, System/Next alone, or an image file of the host's. Only parts
+that read other than a blank card's are sent (zeros, and FF past a short image file's end), 256
+of them at most; an image file over 4 GB, or a folder of the host's own as its card, is not
+sent, and the guest leaves saying why. The host hashes each part (BLAKE2b, 16 bytes), keeps the
+hashes until the machine writes to the part, and sends a guest only the parts whose hash differs
+from what it last sent it. The guest holds the card in memory under the host's name for it: its
+writes go there and are thrown away with the session. It makes the card from the parts that
+came, the parts of the card it holds now that hash alike, and those kept from a STATE it could
+not take; one that lacks parts asks for them (`CARDWANT`) and waits for the next STATE, three
+times running at most, then leaves saying the card did not come whole. Its own card is set
+aside for the session and goes back after it.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -189,10 +202,11 @@ left: the guest leaves saying so. A guest of a host whose Next has no card takes
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 2), the core 12 hex digits of a hash, made
+  or to the checksum's definition (`NP_PROTO`, now 3), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
-  (the file types, the host's SZX), and in `src/xcore` `npsync`, `machines.cpp`, `szxmount` (a
+  (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
+  parts), `machines.cpp`, `szxmount` (a
   STATE's media and card), `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and
   `serial` (the ESP and its line) - the files the tree has, untracked ones too, as the build
   compiles them (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither
@@ -228,7 +242,7 @@ left: the guest leaves saying so. A guest of a host whose Next has no card takes
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift]`
+  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][card]`
   (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift) -
   the records of that frame end beside it, and the SZX with its tape and disks in it. Every record
   before the frame is known from it on: nothing earlier is run again. The host's own change to the
@@ -237,7 +251,11 @@ left: the guest leaves saying so. A guest of a host whose Next has no card takes
   may have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
-  `REFUSE`.
+  `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own, 3 too big `[non-empty
+  parts varint]` (0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][n
+  varint]{[gap varint][hash 16]}` - its size and where it stops reading (FF past it), and each
+  part not blank: its number as the gap after the one before (-1 at first) and its hash; serial
+  is that of the `CARD` messages sent with it.
 - `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
   only) and its slot may play.
 - `PLAYING` (6), host: `[frame 4]` - the guest's slot plays from that frame end; its records
@@ -274,6 +292,13 @@ left: the guest leaves saying so. A guest of a host whose Next has no card takes
   to when the game goes on without them (the host may go on sooner); sent to every guest as it starts and as a guest
   is crossed off. `[0][0]`: no more waiting. A guest older than
   it ignores the message and shows the hold.
+- `CARD` (14), host: the Next's card, sent just before the STATE it goes with: a head `[0][serial
+  4][parts varint][deflated bytes varint]`, then each part `[1][serial 4][part varint][deflated]`,
+  the part deflated (zlib) to the message's end. A guest takes a head's 256 parts at most, a
+  part once, inflated to 1 MB at most in whole sectors; a part of another serial than the head's,
+  or a broken one, drops what came. The head's bytes show the guest how far it has come.
+- `CARDWANT` (15), guest: `[serial 4][n varint]{[part varint]}` - the parts the STATE of that
+  serial lacked: the host forgets that it sent them and sends the guest another STATE.
 
 Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
 answer (the 4 newest left out, still on their way) is its loss. A side that ends a link says

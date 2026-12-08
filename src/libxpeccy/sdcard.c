@@ -35,6 +35,8 @@
 #define	CMD58		0x3A	// + reads the OCR register
 #define	CMD59		0x3B	// + turn CRC
 
+void (*sdc_written)(SDCard*, unsigned int lba) = NULL;
+
 // A spec card is what a card of its size would be: up to 2 GB an SDSC one
 static void sdc_set_kind(SDCard* sdc) {
 	if (sdc->spec) sdc->sdhc = (sdc->maxlba > (0x80000000u >> 9));
@@ -88,6 +90,60 @@ void sdcSetImage(SDCard* sdc, const char* name) {
 	}
 }
 
+sdcMem* sdc_mem_create(unsigned int sectors) {
+	sdcMem* m = (sdcMem*)malloc(sizeof(sdcMem));
+	if (!m) return NULL;
+	m->parts = (sectors + SDC_PART - 1) / SDC_PART;
+	m->end = sectors;
+	m->part = (unsigned char**)calloc(m->parts ? m->parts : 1, sizeof(unsigned char*));
+	if (!m->part) {
+		free(m);
+		return NULL;
+	}
+	return m;
+}
+
+void sdc_mem_free(sdcMem* m) {
+	if (!m) return;
+	for (unsigned int i = 0; i < m->parts; i++)
+		free(m->part[i]);
+	free(m->part);
+	free(m);
+}
+
+// a sector of a card in memory: its bytes, NULL if its part was never written (zeros); make:
+// the part made (zeros) when it has none, NULL only when there is no memory for it
+static unsigned char* sdc_mem_sector(sdcMem* m, unsigned int lba, int make) {
+	unsigned int n = lba / SDC_PART;
+	if (n >= m->parts) return NULL;
+	if (!m->part[n] && make) m->part[n] = (unsigned char*)calloc(SDC_PART, 512);
+	return m->part[n] ? m->part[n] + (lba % SDC_PART) * 512 : NULL;
+}
+
+// the end moved past a write: the sectors between, FF so far, read as zeros now (the last
+// one is the write's own)
+static void sdc_mem_grow(sdcMem* m, unsigned int end) {
+	unsigned int lba = m->end;
+	while (lba < end - 1) {
+		unsigned int n = lba / SDC_PART;
+		unsigned int stop = (n + 1) * SDC_PART;
+		if (stop > end - 1) stop = end - 1;
+		if (m->part[n]) memset(m->part[n] + (lba % SDC_PART) * 512, 0x00, (size_t)(stop - lba) * 512);
+		lba = stop;
+	}
+	m->end = end;
+}
+
+void sdcSetMemory(SDCard* sdc, const char* label, sdcMem* mem, unsigned int sectors) {
+	sdcSetUnread(sdc, mem ? label : NULL);
+	if (!mem) return;
+	sdc->mem = mem;
+	sdc->maxlba = sectors;
+	sdc->capacity = sectors >> 11;
+	sdc_set_kind(sdc);
+	sdcSetLock(sdc, 0);
+}
+
 // mount a synthetic volume built from a host folder. The card takes ownership
 // of the volume; the folder path is kept in ->image, so everything checking for
 // an inserted card keeps working.
@@ -113,7 +169,7 @@ void sdcSetUnread(SDCard* sdc, const char* name) {
 }
 
 int sdc_unread(SDCard* sdc) {
-	return sdc->image && !sdc->vfat && !sdc->file;
+	return sdc->image && !sdc->vfat && !sdc->file && !sdc->mem;
 }
 
 // the card's lock switch, the user's; a folder that takes no writes is protected whatever it says
@@ -133,6 +189,8 @@ void sdcRdSector(SDCard* sdc) {
 	if (!x_runahead) sdc->reads++;
 	if ((sdc->addr < sdc->maxlba) && sdc->vfat) {
 		vfat_read(sdc->vfat, sdc->addr, sdc->buf.data + 1);
+	} else if ((sdc->addr < sdc->maxlba) && sdc->mem) {
+		sdc_read_lba(sdc, sdc->addr, sdc->buf.data + 1);
 	} else if ((sdc->addr < sdc->maxlba) && sdc->file) {
 		x_fseek(sdc->file, (long long)sdc->addr << 9, SEEK_SET);
 		if (fread(sdc->buf.data + 1, 512, 1, sdc->file) != 1)		// past the end of a rounded up image
@@ -146,6 +204,12 @@ int sdc_read_lba(SDCard* sdc, unsigned int lba, unsigned char* buf) {
 	if (lba >= sdc->maxlba) return 0;
 	if (sdc->vfat) {
 		vfat_read(sdc->vfat, lba, buf);
+		return 1;
+	}
+	if (sdc->mem) {
+		const unsigned char* s = (lba < sdc->mem->end) ? sdc_mem_sector(sdc->mem, lba, 0) : NULL;
+		if (s) memcpy(buf, s, 512);
+		else memset(buf, (lba < sdc->mem->end) ? 0x00 : 0xff, 512);
 		return 1;
 	}
 	if (!sdc->file) return 0;
@@ -175,12 +239,23 @@ int sdcWrSector(SDCard* sdc) {
 	if (sdc->vfat) {
 		if ((sdc->addr >= sdc->maxlba) || !vfat_write(sdc->vfat, sdc->addr, sdc->buf.data + 1)) return 0;
 		x_media_writes++;
+		if (sdc_written) sdc_written(sdc, sdc->addr);
+		return 1;
+	}
+	if (sdc->mem) {
+		unsigned char* s = (sdc->addr < sdc->maxlba) ? sdc_mem_sector(sdc->mem, sdc->addr, 1) : NULL;
+		if (!s) return 0;
+		memcpy(s, sdc->buf.data + 1, 512);
+		if (sdc->addr >= sdc->mem->end) sdc_mem_grow(sdc->mem, sdc->addr + 1);
+		x_media_writes++;
+		if (sdc_written) sdc_written(sdc, sdc->addr);
 		return 1;
 	}
 	if ((sdc->addr < sdc->maxlba) && sdc->file) {
 		x_fseek(sdc->file, (long long)sdc->addr << 9, SEEK_SET);
 		x_media_writes++;
 		fwrite(sdc->buf.data + 1,512,1,sdc->file);
+		if (sdc_written) sdc_written(sdc, sdc->addr);
 	}
 	return 1;
 }
@@ -403,6 +478,9 @@ void sdcCloseFile(SDCard* sdc) {
 	if (sdc->vfat)
 		vfat_free(sdc->vfat);
 	sdc->vfat = NULL;
+	sdc_mem_free(sdc->mem);
+	sdc->mem = NULL;
+	sdc->gen++;
 }
 
 // A card on an SPI bus, as the SD specification (physical layer, part 1, ch. 7)

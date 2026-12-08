@@ -578,7 +578,7 @@ void sdc_mount_later(SDCard* sdc, const QString& path) {
 }
 
 void sdc_remount(SDCard* sdc) {
-	if (!sdc || !sdc->image) return;
+	if (!sdc || !sdc->image || sdc->mem) return;		// a card in memory has nothing to read again
 	if (sdc_launch_in(sdc)) {		// a program's card is made again, not read as a plain folder
 		QString only = launch.only;
 		if (sdc_mount_launch(sdc, launch.base, launch.sub, launch.name, launch.cut ? &only : NULL, NULL)) return;

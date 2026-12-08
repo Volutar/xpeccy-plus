@@ -9,6 +9,7 @@
 #include "xcore/buildinfo.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
+#include "xcore/netplay_chan.h"
 #include "xcore/npwire.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
@@ -301,19 +302,59 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		return;
 	}
+	if ((type == NPW_CARD) && (st.role == NP_ROLE_GUEST)) {
+		netCardIn(msg);
+		return;
+	}
 	if ((type == NPW_STATE) && (st.role == NP_ROLE_GUEST)) {
 		std::vector<uint8_t> state;		// the message opened
 		npSyncState st;
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
 		// what only the host's own files hold is not opened here: out before any of it goes in
 		auto lacking = [this](int lack) {
-			netLeaveSaying((lack & SZXP_CARD) ? "Left the session: the host's Next runs on an SD card, which netplay cannot bring over yet"
+			netLeaveSaying((lack & SZXP_CARD) ? "Left the session: the host's Next runs on an SD card, which netplay cannot bring over"
 				: "Left the session: the host's tape or disk could not be sent over");
 		};
 		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
+		if (ok && (st.card == NPC_CARD)) lack &= ~SZXP_CARD;		// it came with the STATE
+		if (ok && (st.card == NPC_FOLDER)) {
+			netLeaveSaying("Left the session: the host's Next runs from a folder of its own as its SD card, which netplay does not bring over");
+			return;
+		}
+		if (ok && (st.card == NPC_BIG)) {
+			netLeaveSaying(st.cardParts ? QString("Left the session: the host's SD card holds %0 MB, more than netplay sends (%1 MB)")
+					.arg(st.cardParts).arg(NPC_PARTS_MAX)
+				: QString("Left the session: the host's SD card image is over %0 GB, more than netplay sends").arg(NPC_IMAGE_MAX >> 30));
+			return;
+		}
 		if (lack) {
 			lacking(lack);
 			return;
+		}
+		// the host's card, from the parts that came before it and the card in: one that lacks
+		// some asks for them, and this STATE does not go in (the host sends another)
+		std::unique_ptr<sdcMem, void(*)(sdcMem*)> card(nullptr, sdc_mem_free);
+		if (ok && (st.card == NPC_CARD)) {
+			sdcMem* made = nullptr;
+			std::vector<uint32_t> want;
+			emu_lock();
+			bool in = npc_guest_make(st.cardSerial, st.cardMap, conf.zx->sdc, &made, &want);
+			emu_unlock();
+			if (!in && want.empty()) {
+				netLeaveSaying("Left the session: no memory for the host's SD card");
+				return;
+			}
+			if (!in) {
+				if (++netCardWants > NPC_WANT_MAX) {
+					netLeaveSaying("Left the session: the host's SD card did not come whole");
+					return;
+				}
+				xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card lacking: asked again", (int)want.size());
+				np_sync_card_want(peer, st.cardSerial, want);
+				return;
+			}
+			netCardWants = 0;
+			card.reset(made);
 		}
 		// the frames on a guess put right on the machine they ran on, and no frame more before
 		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
@@ -338,6 +379,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			np_guards_on();
 			if (other) emu_lock();
 			ok = np_sync_state_pre(conf.zx, st);
+			if (ok && card) {
+				const uint32_t sectors = st.cardMap.sectors;
+				xm_next_card_session(card.release(), sectors);
+				xlog(XLG_FILE, XLL_INFO, "szx: the host's SD card, %u MB, %i parts held", sectors >> 11, (int)st.cardMap.parts.size());
+			}
 			if (ok) {
 				// the machine replaced, in part too when a tape or disk of it did not go in: what
 				// was set on the old one goes before leaving as well
@@ -361,6 +407,58 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netLeaveSaying("The host's machine did not come in whole");
 		}
 	}
+}
+
+// guest: a part of the host's SD card, or the head before them; the transfer shown as it goes
+// (four times a second), and the wait for the machine not taken for a host gone quiet
+void MainWin::netCardIn(const std::vector<uint8_t>& msg) {
+	npwGet g(msg.data() + 1, msg.size() - 1);
+	const int kind = npc_guest_in(g);
+	if (!kind) {
+		xlog(XLG_NET, XLL_WARN, "netplay: a broken part of the host's SD card dropped");
+		return;
+	}
+	uint32_t serial;
+	uint64_t got, total;
+	int parts, of;
+	npc_guest_progress(&serial, &got, &total, &parts, &of);
+	if (kind == 1) xlog(XLG_NET, XLL_INFO, "netplay: the host's SD card coming, %i parts, %i KB", of, (int)(total >> 10));
+	netMachineComing();
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	if ((parts < of) && (now - netCardSaidAt < 250)) return;
+	netCardSaidAt = now;
+	setMessage(QString(" Receiving the host's SD card: %0 of %1 MB ").arg(QString::number(got / 1048576.0, 'f', 1),
+		QString::number(total / 1048576.0, 'f', 1)), (parts < of) ? 30.0 : 2.0);
+}
+
+// host: a guest taking the card, in the status bar while it is on its way: what it was sent
+// less what the link still holds for it
+void MainWin::netCardOutShow(const npStatus& st) {
+	const std::map<int, npCardSent> sent = np_sync_card_sent();
+	for (const auto& s : sent) {
+		if (netCardOutSeen.value(s.first) == s.second.serial) continue;
+		netCardOutSeen[s.first] = s.second.serial;
+		netCardOut[s.first] = s.second;		// a new one: shown from now on
+	}
+	QStringList lines;
+	for (auto it = netCardOut.begin(); it != netCardOut.end();) {
+		const npPeerInfo* peer = nullptr;
+		for (const npPeerInfo& p : st.peers)
+			if (p.id == it.key()) peer = &p;
+		// the stream never empties (frames go on it all the time): what is left of a window's
+		// worth is sent
+		if (!peer || (peer->queued < NP_FRAG * NP_WINDOW)) {
+			it = netCardOut.erase(it);
+			continue;
+		}
+		// the STATE goes behind the parts: what the link holds past it is of the card
+		const npCardSent& c = it.value();
+		const uint64_t left = (peer->queued > c.after) ? std::min<uint64_t>(peer->queued - c.after, c.parts) : 0;
+		lines << QString("%0: %1 of %2 MB").arg(QString::fromStdString(peer->name), QString::number((c.parts - left) / 1048576.0, 'f', 1),
+			QString::number(c.parts / 1048576.0, 'f', 1));
+		++it;
+	}
+	if (!lines.isEmpty()) statusBar->showMessage(" Sending the SD card to " + lines.join(", ") + " ", 2000);
 }
 
 // A guest out of the session on its own, told why (logged too) in a box that holds nothing up
@@ -567,6 +665,8 @@ void MainWin::netUpdate() {
 	// host when the last guest has gone
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {
 		netHelloFor = st.attempt;
+		netCardWants = 0;
+		npc_guest_drop();		// parts of a link before this one
 		netSendHello();
 	}
 	if (st.role == NP_ROLE_HOST) {
@@ -591,6 +691,7 @@ void MainWin::netUpdate() {
 			it = netSyncGuests.erase(it);
 		}
 		netSendRoster();
+		netCardOutShow(st);
 	}
 	if ((np_sync_on()) && ((st.role == NP_ROLE_OFF) || ((st.role == NP_ROLE_GUEST) && (st.state != NP_UP))
 			|| ((st.role == NP_ROLE_HOST) && netSyncGuests.isEmpty()))) {
@@ -608,6 +709,9 @@ void MainWin::netUpdate() {
 		netRosterSent.clear();
 		netRoster.clear();
 		netPeerBuild.clear();
+		netCardWants = 0;
+		netCardOut.clear();
+		netCardOutSeen.clear();
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
 		watchTapeSet(conf.zx);
 	}

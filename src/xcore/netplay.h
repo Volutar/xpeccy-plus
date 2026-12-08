@@ -58,6 +58,7 @@ struct npPeerInfo {
 	int ping;		// ms, -1 not yet
 	int loss;		// % of the last pings (netplay_chan.h), -1 not known
 	uint64_t resent = 0;	// stream fragments sent again
+	uint64_t queued = 0;	// stream bytes not yet acknowledged
 	int quiet = 0;		// ms it had not been heard from, as of this status
 };
 

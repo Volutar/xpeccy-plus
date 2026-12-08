@@ -102,8 +102,8 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 }
 
 // The Next's card: a file's as szx_card_put puts it; in a session no name of the host's is
-// opened, and the card comes out when the host has none (one it has was refused before the
-// STATE went in, szx_session_peek). True when the card does not read as it did.
+// opened, and the card comes out when the host has none (one it has came with the STATE, in
+// memory, and is in by now: emw_netplay.cpp). True when the card does not read as it did.
 static bool szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return false;
 	const szxCard* c = szx_card();

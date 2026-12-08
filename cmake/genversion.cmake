@@ -46,7 +46,7 @@ file(GLOB_RECURSE core_files RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/filer.cpp ${SRC_DIR}/src/xcore/szxmount.cpp ${SRC_DIR}/src/xcore/szxmount.h)
 file(GLOB core_more RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/xcore/tapetrap.* ${SRC_DIR}/src/xcore/fastload.*
-	${SRC_DIR}/src/xcore/sysnext*.* ${SRC_DIR}/src/xcore/esp*.* ${SRC_DIR}/src/xcore/serial.*)
+	${SRC_DIR}/src/xcore/sysnext*.* ${SRC_DIR}/src/xcore/esp*.* ${SRC_DIR}/src/xcore/serial.* ${SRC_DIR}/src/xcore/npcard.*)
 list(APPEND core_files ${core_more})
 list(SORT core_files)
 set(core_sums "")
