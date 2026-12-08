@@ -379,9 +379,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// the borderless window: the picture only, moved and resized by the mouse (emw_mouse.cpp)
 		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
 		bool fsLast = false;		// the last updateWindow() was fullscreen's
-		QRect blHome;		// the framed window's client area it came from (a maximized one's normalGeometry), none if unknown
-		bool blHomeFree = false;	// ...and whether that was a size of its own (winFree)
-		QPoint blPos;		// the framed window's place (winpos), kept from the moves on the way out
 		bool blWait = false;	// the frame is given back, Qt has not taken it yet (blBack)
 		int blWaitGen = 0;		// that wait's own timeout, not an older one's
 		bool blBackDue = false;	// a blBack() is on its way: the frame and the way back are its
@@ -394,6 +391,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void blSync();
 		void blKeep();
 		QRect blPlace(const QRect& pic);
+		QRect blWrap(const QRect& pic);
 		bool barsOver();
 		int barsEdge();
 		enum {
