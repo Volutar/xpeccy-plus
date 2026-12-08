@@ -107,11 +107,10 @@ void szx_note(int);		// ...one more of them, as the load goes
 
 typedef struct szxBuf szxBuf;
 void szx_ext_save(szxBuf*, Computer*);
-// the machine's own records hashed, for comparing two sides of a netplay session
-unsigned long long szx_ext_sum(Computer*, unsigned long long h);
-// each field summed alone: record letters, its how-manyth from 0, field name ("": raw bytes)
+// the machine's own records hashed, for comparing two sides of a netplay session; part (may
+// be NULL): each field summed alone besides - record letters, its how-manyth from 0, field ("": raw)
 typedef void (*szxSumPart)(void* user, const char* rec, int nth, const char* key, unsigned long long h);
-void szx_ext_sum_parts(Computer*, szxSumPart part, void* user);
+unsigned long long szx_ext_sum(Computer*, unsigned long long h, szxSumPart part, void* user);
 // the tape's state as the snapshot's record has it, from one Tape to another of the same image
 void szx_tape_copy(Tape* dst, const Tape* src);
 // The Next's ESP-01, which the program runs outside the machine (xcore/esp.cpp): save adds

@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#define X_MIX_SEED	0xcbf29ce484222325ULL	// x_mix64's start (FNV's offset basis)
+
 // A 64-bit mix over a block (FNV's prime, folded every 8 bytes): only there to tell two
 // runs or two machines apart - the bench's hashes, netplay's checksum
 static inline unsigned long long x_mix64(unsigned long long h, const void* data, size_t n) {

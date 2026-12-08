@@ -1186,9 +1186,7 @@ static const struct {
 	{XR_CPU, "flags", NULL, 56, 1},
 	{XR_GSCPU, "regs", NULL, 63 * sizeof(xreg32) + offsetof(xreg32, ih), sizeof(((xreg32*)0)->ih)},
 	{XR_GSCPU, "flags", NULL, 56, 1},
-	// the Next's DACs as the mixer has played them, and how far the copper was run: both
-	// move as the sound takes its samples, at this side's rate (the DACs and the copper's
-	// moves themselves are summed)
+	// the DACs' queue as played and the copper run so far move with this side's sound rate
 	{XR_NEXT, "snd", NULL, offsetof(xNextState, snd.out) - offsetof(xNextState, snd),
 		sizeof(((xNextState*)0)->snd) - (offsetof(xNextState, snd.out) - offsetof(xNextState, snd))},
 	{XR_NEXT, "copT", NULL, 0, sizeof(((xNextState*)0)->copT)},
@@ -1232,14 +1230,14 @@ static void sum_part_name(unsigned id, char* out) {
 }
 
 // The records as a file has them, field by field into the hash, less the host's (see
-// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too. part: h unchanged
-static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
+// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too
+unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
 	static szxBuf b = {NULL, 0, 0, 0};
 	unsigned seen[SUM_PART_IDS];		// the records' ids met so far, for the how-manyth
 	int seenCount[SUM_PART_IDS];
 	int seens = 0;
 	int recs = 0;
-	const unsigned long long seed = 0xcbf29ce484222325ULL;
+	const unsigned long long seed = X_MIX_SEED;
 	b.len = 0;
 	b.fail = 0;
 	ext_for_sum = 1;
@@ -1303,14 +1301,6 @@ static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szx
 		}
 	}
 	return h;
-}
-
-unsigned long long szx_ext_sum(Computer* comp, unsigned long long h) {
-	return ext_sum_walk(comp, h, NULL, NULL);
-}
-
-void szx_ext_sum_parts(Computer* comp, szxSumPart part, void* user) {
-	ext_sum_walk(comp, 0xcbf29ce484222325ULL, part, user);
 }
 
 void (*szx_esp_save)(Computer*, szxBuf*) = NULL;

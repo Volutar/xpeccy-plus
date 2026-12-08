@@ -432,7 +432,7 @@ static void io_mark(npIO* io, const char* name) {
 	if (io->name) {
 		char full[64];
 		snprintf(full, sizeof(full), "hold.%s", io->name);
-		io->part(io->user, full, x_mix64(0xcbf29ce484222325ULL, io->w->data + io->from, (size_t)(io->w->len - io->from)));
+		io->part(io->user, full, x_mix64(X_MIX_SEED, io->w->data + io->from, (size_t)(io->w->len - io->from)));
 	}
 	io->name = name;
 	io->from = io->w->len;
@@ -658,29 +658,16 @@ static void np_sum_settle(Computer* comp) {
 	if (comp->gs) gsFlush(comp->gs);
 }
 
-unsigned long long np_checksum(Computer* comp, const npMach* m) {
-	static npRec hold = {NULL, 0, 0};
-	unsigned long long h = 0xcbf29ce484222325ULL;
-	np_sum_settle(comp);
-	h = np_mix(h, comp->mem->ramData, mem_ram_extent(comp->mem));
-	if (comp->gs && comp->gs->enable && comp->gs->mem)
-		h = np_mix(h, comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem));
-	if (comp->div && comp->div->model && comp->div->data)
-		h = np_mix(h, comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000);
-	h = szx_ext_sum(comp, h);
-	npr_clear(&hold);
-	npr_hold(&hold, comp, m);
-	return np_mix(h, hold.data, hold.len);
-}
-
-// memory by 16K pages, each a part: "RAM 5"
-static void np_sum_pages(const char* what, const unsigned char* data, size_t size, npSumPart part, void* user) {
+// memory into the sum; with part, also by 16K pages, each a part: "RAM 5"
+static unsigned long long np_sum_mem(unsigned long long h, const char* what, const unsigned char* data, size_t size, npSumPart part, void* user) {
 	char name[64];
-	for (size_t at = 0; at < size; at += 0x4000) {
+	for (size_t at = 0; part && (at < size); at += 0x4000) {
 		size_t n = (size - at < 0x4000) ? (size - at) : 0x4000;
-		snprintf(name, sizeof(name), "%s %i", what, (int)(at / 0x4000));
-		part(user, name, x_mix64(0xcbf29ce484222325ULL, data + at, n));
+		if (size > 0x4000) snprintf(name, sizeof(name), "%s %i", what, (int)(at / 0x4000));
+		else snprintf(name, sizeof(name), "%s", what);
+		part(user, name, x_mix64(X_MIX_SEED, data + at, n));
 	}
+	return np_mix(h, data, size);
 }
 
 typedef struct {
@@ -696,21 +683,33 @@ static void np_sum_field(void* user, const char* rec, int nth, const char* key, 
 	to->part(to->user, name, h);
 }
 
-void np_checksum_parts(Computer* comp, const npMach* m, npSumPart part, void* user) {
+// one walk: the sum, and with part each part's own sum besides ("RAM 5", "CPU.regs", "hold.mouse")
+static unsigned long long np_sum_walk(Computer* comp, const npMach* m, npSumPart part, void* user) {
 	static npRec hold = {NULL, 0, 0};
+	unsigned long long h = X_MIX_SEED;
 	np_sum_settle(comp);
-	np_sum_pages("RAM", comp->mem->ramData, mem_ram_extent(comp->mem), part, user);
+	h = np_sum_mem(h, "RAM", comp->mem->ramData, mem_ram_extent(comp->mem), part, user);
 	if (comp->gs && comp->gs->enable && comp->gs->mem)
-		np_sum_pages("GS RAM", comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem), part, user);
+		h = np_sum_mem(h, "GS RAM", comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem), part, user);
 	if (comp->div && comp->div->model && comp->div->data)
-		part(user, "divMMC RAM", x_mix64(0xcbf29ce484222325ULL, comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000));
+		h = np_sum_mem(h, "divMMC RAM", comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000, part, user);
 	npPartTo to = {part, user};
-	szx_ext_sum_parts(comp, np_sum_field, &to);
+	h = szx_ext_sum(comp, h, part ? np_sum_field : NULL, &to);
 	npr_clear(&hold);
-	npHold* h = (npHold*)malloc(sizeof(npHold));
-	if (!h) return;
-	np_hold_get(h, comp, m);
-	npIO io = {&hold, NULL, part, user, NULL, 0};
-	io_hold(&io, h);		// "hold.kbd.matrix", "hold.mouse"...
-	free(h);
+	npHold* hd = (npHold*)malloc(sizeof(npHold));
+	if (hd) {
+		np_hold_get(hd, comp, m);
+		npIO io = {&hold, NULL, part, user, NULL, 0};
+		io_hold(&io, hd);
+		free(hd);
+	}
+	return np_mix(h, hold.data, hold.len);
+}
+
+unsigned long long np_checksum(Computer* comp, const npMach* m) {
+	return np_sum_walk(comp, m, NULL, NULL);
+}
+
+void np_checksum_parts(Computer* comp, const npMach* m, npSumPart part, void* user) {
+	np_sum_walk(comp, m, part, user);
 }
