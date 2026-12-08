@@ -896,6 +896,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QTimer fsShow;
 		int fsY;		// where the pointer was last seen over the window, -1 for gone
 		int fsX = -1;		// ...and across it: a borderless window's top corners resize it
+		bool fsPress = false;	// ...with a mouse button down: a drag, which the bars do not cover
 		unsigned fsTall:1;	// a line taller than the screen, while a menu is up
 		unsigned winFit:1;	// the window is not the zoom's size: the picture is fitted to it
 		unsigned winFree:1;	// given another size by the user or the system, not maximized
@@ -916,7 +917,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void popupRecent();
 		void placeWindow();
 		QTimer fsLinger;	// the bars over the top, the pointer gone from them
-		void fsReveal(QPoint at);
+		void fsReveal(QPoint at, bool held = false);
 		bool fsGone(int y);
 		void fsHide();
 		bool mbHidden();

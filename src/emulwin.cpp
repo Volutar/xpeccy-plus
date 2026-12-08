@@ -3898,12 +3898,14 @@ class xBarFilter : public QObject {
 		xBarFilter(MainWin* m) : QObject(m), mw(m) {}
 	protected:
 		bool eventFilter(QObject* obj, QEvent* ev) override {
-			if (ev->type() == QEvent::MouseMove) {
+			const QEvent::Type t = ev->type();
+			// a press and a release too: the buttons the bars wait for to be let go
+			if ((t == QEvent::MouseMove) || (t == QEvent::MouseButtonPress) || (t == QEvent::MouseButtonRelease)) {
 				QWidget* w = qobject_cast<QWidget*>(obj);
 				if (w && (w->window() == mw->frame)) {
 					QMouseEvent* mev = static_cast<QMouseEvent*>(ev);
 					QPoint gp(int(mev->xGlobalX), int(mev->xGlobalY));
-					mw->fsReveal(mw->frame->mapFromGlobal(gp));
+					mw->fsReveal(mw->frame->mapFromGlobal(gp), mev->buttons() != Qt::NoButton);
 				}
 			} else if ((ev->type() == QEvent::Leave) && (obj == mw->frame)) {
 				mw->fsReveal(QPoint(-1, -1));
@@ -4222,6 +4224,7 @@ void MainWin::initMenuBar() {
 	connect(fileMenu, &QMenu::aboutToShow, this, &MainWin::fillRecent);
 	connect(fileMenu, &QMenu::aboutToShow, this, &MainWin::syncResume);
 	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::syncActions);
+	connect(userMenu, &QMenu::aboutToShow, this, &MainWin::syncActions);	// its window switches
 
 	// Fullscreen has no room for the menu bar, so the same menus come up over
 	// the picture when the pointer stays at the top edge. Over it and not in
@@ -4254,7 +4257,7 @@ void MainWin::initMenuBar() {
 	});
 	fsShow.setSingleShot(true);
 	connect(&fsShow, &QTimer::timeout, this, [this]() {
-		if (!(barsOver() || mbHidden()) || grabMice || QApplication::mouseButtons()) return;	// a drag from the edge
+		if (!(barsOver() || mbHidden()) || grabMice || fsPress) return;	// a drag from the edge
 		if ((fsY > barsEdge()) || (fsY < 0) || blEdgesAt(QPoint(fsX, fsY))) return;	// only passing by
 		mbHintShow(false);
 		fsCompose(true);	// before its menus are opened, which they then show over
@@ -4282,13 +4285,14 @@ void MainWin::initMenuBar() {
 // its menu bar hidden (View > Menu Bar), where the toolbar is hidden with it. They
 // come while the pointer stays at the top edge with no button held, and go
 // FS_LINGER after it has moved below them, with no menu of theirs open, or left
-// the window. y: in the window, -1 for gone.
-void MainWin::fsReveal(QPoint at) {
+// the window. y: in the window, -1 for gone. held: a mouse button is down.
+void MainWin::fsReveal(QPoint at, bool held) {
 	if (!fsBar || !(barsOver() || mbHidden())) return;
 	const int y = at.y();
 	fsY = y;
 	fsX = at.x();
-	const bool band = (y >= 0) && (y <= barsEdge()) && !blEdgesAt(at) && !QApplication::mouseButtons();	// a top corner resizes
+	fsPress = held;
+	const bool band = (y >= 0) && (y <= barsEdge()) && !blEdgesAt(at) && !held;	// a top corner resizes
 	mbHintShow(band && !conf.vid.fullScreen && !grabMice && !fsBar->isVisible());
 	if (grabMice) return;
 	if (fsBar->isVisible()) {
@@ -4471,7 +4475,6 @@ void MainWin::placeSaved() {
 
 void MainWin::popupUserMenu(const QPoint& pos) {
 	fillUserMenu();
-	syncActions();		// the window switches' ticks
 	auto show = [this, pos]() {
 		userMenu->popup(pos);
 		userMenu->setFocus();
