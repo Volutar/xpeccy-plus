@@ -221,6 +221,16 @@ int hw_takes_gluk(const HardWare* hw) {
 	return hw && ((hw->id == HW_PENT) || (hw->id == HW_P1024) || (hw->id == HW_PHOENIX));
 }
 
+// whose ports reach comp->cmos; SMUC by ide->cfg, so a board taken out still counts
+int comp_has_cmos(const Computer* comp) {
+	if (!comp || !comp->hw) return 0;
+	switch (comp->hw->id) {
+		case HW_PENTEVO: case HW_TSLAB: case HW_PROFI: case HW_P1024:
+			return 1;
+	}
+	return comp->flgGLUK || ide_is_smuc(comp->ide->cfg);
+}
+
 // KOE names KAY, Scorpion and Pentagon-1024SL for its slot (ZC.pdf); a Pentagon 128
 // has the same bus. The Phoenix has the SD port in a chip of its own (phoenix.c)
 int hw_takes_zc(const HardWare* hw) {

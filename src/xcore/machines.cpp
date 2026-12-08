@@ -807,16 +807,18 @@ static std::string div_nv_path() {
 	return conf.path.nvDir + SLASH + "divmmc.eeprom";
 }
 
-static void mac_nv_read(const std::string& path, unsigned char* dst, int size, const char* seed) {
+// true: there was a file to read
+static bool mac_nv_read(const std::string& path, unsigned char* dst, int size, const char* seed) {
 	FILE* file = fopen(path.c_str(), "rb");
 	if (!file && seed) {			// first run of this machine: give it its own
 		copyFile(seed, path.c_str());
 		file = fopen(path.c_str(), "rb");
 	}
-	if (!file) return;
+	if (!file) return false;
 	if (fread(dst, size, 1, file) != 1)
 		xlog(XLG_CONF, XLL_WARN, "short read from %s", path.c_str());
 	fclose(file);
+	return true;
 }
 
 static void mac_nv_write(const std::string& path, unsigned char* src, int size) {
@@ -928,12 +930,15 @@ static bool ts_bios_has_crc(const unsigned char* rom) {
 
 static void xm_load_nvram() {
 	std::string seed = std::string(":/res/nvram/") + conf.macId + ".cmos";
-	bool have = QFile::exists(QString::fromLocal8Bit(seed.c_str()));
-	mac_nv_read(mac_nv_path(".cmos"), conf.zx->cmos.data, 256, have ? seed.c_str() : NULL);
+	QByteArray seedImg = esx_file(seed, 256);
+	bool have = !seedImg.isEmpty();
+	cmos_clear(&conf.zx->cmos);		// not the last machine's cells
+	bool file = mac_nv_read(mac_nv_path(".cmos"), conf.zx->cmos.data, 256, NULL);
+	if (!file && have) memcpy(conf.zx->cmos.data, seedImg.constData(), seedImg.size());
 	// the ZX Evo's clock took 7 address bits until 2026.6, so a file from then keeps
 	// cells 80..EF in 00..6F and nothing above
 	int id = conf.zx->hw->id;
-	if ((id == HW_PENTEVO) || (id == HW_TSLAB)) {
+	if (file && ((id == HW_PENTEVO) || (id == HW_TSLAB))) {
 		unsigned char* nv = conf.zx->cmos.data;
 		int i = 0x80;
 		while ((i < 0x100) && !nv[i]) i++;
@@ -944,10 +949,10 @@ static void xm_load_nvram() {
 	// under a BIOS of the old layout (the user's own ROM), which reads them otherwise
 	unsigned char* nv = conf.zx->cmos.data;
 	if ((id == HW_TSLAB) && have && ts_bios_has_crc(conf.zx->mem->romData) && !ts_nv_crc_ok(nv) && ts_nv_old_seed(nv)) {
-		QByteArray img = esx_file(seed, 256);
-		if ((img.size() == 256) && ts_nv_crc_ok((const unsigned char*)img.constData()))
-			memcpy(nv + TS_NV_FIRST, img.constData() + TS_NV_FIRST, TS_NV_SIZE);
+		if ((seedImg.size() == 256) && ts_nv_crc_ok((const unsigned char*)seedImg.constData()))
+			memcpy(nv + TS_NV_FIRST, seedImg.constData() + TS_NV_FIRST, TS_NV_SIZE);
 	}
+	memset(conf.zx->ide->smuc.nv->mem, 0x00, NV_SIZE);	// nor the last machine's SMUC
 	mac_nv_read(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE, NULL);
 	// the Next's clock: what it was set to and its RAM; without a file it keeps the host's time
 	ds_init(conf.zx->rtc);
@@ -976,11 +981,20 @@ void xm_nv_hold() {
 	macNvHost = true;
 }
 
-void xm_save_nvram() {
+void xm_save_cmos() {
 	if (conf.macId.empty() || macNvHost) return;
 	mac_nv_write(mac_nv_path(".cmos"), conf.zx->cmos.data, 256);
-	if (ide_is_smuc(conf.zx->ide->cfg))		// kept while the board has it out
-		mac_nv_write(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE);
+}
+
+void xm_save_smuc() {
+	if (conf.macId.empty() || macNvHost) return;
+	mac_nv_write(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE);
+}
+
+void xm_save_nvram() {
+	if (conf.macId.empty() || macNvHost) return;
+	if (comp_has_cmos(conf.zx)) xm_save_cmos();		// with the clock out its file stays
+	if (ide_is_smuc(conf.zx->ide->cfg)) xm_save_smuc();	// kept while the board has it out
 	if (conf.zx->hw && (conf.zx->hw->id == HW_ZXNEXT)) {
 		unsigned char nv[DS_NV_SIZE];
 		ds_nv_get(conf.zx->rtc, nv);
