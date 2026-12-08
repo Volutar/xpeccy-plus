@@ -1092,6 +1092,7 @@ static unsigned sum_vid_host(void) {
 		v.stillBreak = 1;
 		v.nodraw = 1;
 		v.debug = 1;
+		v.upd = 1;		// the window's to take, at its own pace
 		memcpy(&mask, (const unsigned char*)&v + fld_vid[0].off, 4);	// "bits1"
 	}
 	return mask;
