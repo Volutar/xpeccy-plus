@@ -93,7 +93,7 @@ other guests. **Leave** leaves the session.
 
 When the host lets you in, your machine becomes the host's: its memory, the tapes and disks
 in it, and its settings come over (the light's tooltip says **Getting the host's machine**
-meanwhile). A tape or disk of yours where the host has none comes out. From then on both computers run the same machine, frame by frame. Each player
+meanwhile). A tape or disk of yours where the host has none comes out; one you changed is offered for saving before you join. From then on both computers run the same machine, frame by frame. Each player
 uses their own keyboard and joysticks, and the machine gets both players' presses.
 
 To join, you need an Xpeccy+ whose netplay is the host's (builds of a few days apart
@@ -111,7 +111,8 @@ settings for fast tape loading and the processor clock are used too; yours come 
 it ends.
 
 A hard disk or SD card image does not come over: start with the same image on every
-computer. A program that writes to one can leave the copies different.
+computer. A program that writes to one can leave the copies different. The Next's card is
+the exception for now: if the host's Next runs on one, you leave the session and are told why.
 
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with
