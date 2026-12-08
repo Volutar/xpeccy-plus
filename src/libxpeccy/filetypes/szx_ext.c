@@ -1186,6 +1186,12 @@ static const struct {
 	{XR_CPU, "flags", NULL, 56, 1},
 	{XR_GSCPU, "regs", NULL, 63 * sizeof(xreg32) + offsetof(xreg32, ih), sizeof(((xreg32*)0)->ih)},
 	{XR_GSCPU, "flags", NULL, 56, 1},
+	// the Next's DACs as the mixer has played them, and how far the copper was run: both
+	// move as the sound takes its samples, at this side's rate (the DACs and the copper's
+	// moves themselves are summed)
+	{XR_NEXT, "snd", NULL, offsetof(xNextState, snd.out) - offsetof(xNextState, snd),
+		sizeof(((xNextState*)0)->snd) - (offsetof(xNextState, snd.out) - offsetof(xNextState, snd))},
+	{XR_NEXT, "copT", NULL, 0, sizeof(((xNextState*)0)->copT)},
 	{0, NULL, NULL, 0, 0}
 };
 
