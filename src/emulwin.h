@@ -379,23 +379,29 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// the borderless window: the picture only, moved and resized by the mouse (emw_mouse.cpp)
 		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
 		bool fsLast = false;		// the last updateWindow() was fullscreen's
-		QRect blHome;		// the framed window's client area it came from (a maximized one's normalGeometry), none if unknown
-		bool blHomeFree = false;	// ...and whether that was a size of its own (winFree)
-		QPoint blPos;		// the framed window's place (winpos), kept from the moves on the way out
 		bool blWait = false;	// the frame is given back, Qt has not taken it yet (blBack)
 		int blWaitGen = 0;		// that wait's own timeout, not an older one's
 		bool blBackDue = false;	// a blBack() is on its way: the frame and the way back are its
 		QTimer blCover;		// a window covering the screen grows a line once it rests (Windows)
 		void blFrameEvent();
 		QAction* blAct;
-		QAction* blBackAct = nullptr;	// the right-click menu's way out of it
 		void blSet(bool on);
 		void blFrame(bool on);
 		void blBack();
 		void blSync();
 		void blKeep();
 		QRect blPlace(const QRect& pic);
+		QRect blWrap(const QRect& pic, bool* cut = nullptr);
+		void blPut(const QRect& r);
+		void blRetry(std::function<void()> put, bool max);
+		void blMaxKeep(const QRect& pic);
+		QRect blMaxRestore;		// a maximized framed window's Restore place, from before the borderless one
+		QRect blMaxPic;		// ...and the picture's rect the borderless one started at
+		bool blConf = false;		// the way back is to another config's place and size (blSync)
+		QPoint blConfPos;		// ...that place, kept from the moves on the way
+		void blConfBack();
 		bool barsOver();
+		int barsEdge();
 		enum {
 			BL_EDGE = 6, BL_CORNER = 16,	// the edge band, a corner's length along each side
 			BL_SEEN = 64,		// how much of the kept place a screen must show
@@ -840,7 +846,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void tapeMenu(const QPoint&);
 		QLabel* sbFps;
 		QAction* mbShowAct = nullptr;	// none on a mac: the menu bar is the system's
-		QAction* mbBackAct = nullptr;	// the right-click menu's way back to a hidden one
 		QAction* tbShowAct;
 		QAction* sbShowAct;
 		QAction* topAct;
@@ -897,6 +902,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QTimer fsShow;
 		int fsY;		// where the pointer was last seen over the window, -1 for gone
 		int fsX = -1;		// ...and across it: a borderless window's top corners resize it
+		bool fsPress = false;	// ...with a mouse button down: a drag, which the bars do not cover
 		unsigned fsTall:1;	// a line taller than the screen, while a menu is up
 		unsigned winFit:1;	// the window is not the zoom's size: the picture is fitted to it
 		unsigned winFree:1;	// given another size by the user or the system, not maximized
@@ -917,7 +923,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void popupRecent();
 		void placeWindow();
 		QTimer fsLinger;	// the bars over the top, the pointer gone from them
-		void fsReveal(QPoint at);
+		void fsReveal(QPoint at, bool held = false);
 		bool fsGone(int y);
 		void fsHide();
 		bool mbHidden();

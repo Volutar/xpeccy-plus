@@ -146,12 +146,13 @@ back (see [Mouse](hotkeys.md#mouse)).
   belongs to the machine, and a grabbed mouse never moves the window.
 - Drag a side, the bottom edge or a corner to resize it; the picture is fitted to the new
   size, and **View > Size** gives it a scale's own size.
-- Hold the pointer at the top edge, between its corners: the menu bar comes down, as in
-  fullscreen. The right-click menu has **Borderless Window** to give the frame back.
+- Hold the pointer at the top edge, between its corners: the menu bar comes down, as in a
+  window with its menu bar hidden. **View > Menu Bar** is for the framed window. The
+  right-click menu has **Borderless Window** to give the frame back.
 
-The borderless window keeps its own place and size: turned on again, or at the next start,
-it comes back there. Turned off, the window gets back its frame, bars, place and size.
-Fullscreen from the borderless window goes back to it.
+Turned off, the window gets back its frame and bars round the picture, where the borderless
+window had it and at its size; one maximized before is maximized again. At the next start the
+borderless window comes back where it was left. Fullscreen from it goes back to it.
 
 This is the window to show in a stream: see [Streaming with OBS](capture.md#streaming-with-obs).
 
@@ -436,10 +437,11 @@ picture keeps its size. The same switches are on the
 If you hide the menu bar, the toolbar is hidden with it, as in fullscreen, but both are
 still at hand. Hold the pointer at the top edge of the window. A thin see-through strip in
 the menu bar's color shows at once that the pointer is in the right place, and a moment
-later the menu bar comes down over the picture, with the toolbar under it. Both go away a
-moment after the pointer leaves them. The right-click menu of the picture has
-**Show Menu Bar** at its end. You can set the **Menu Bar** hotkey on the **Hotkeys** page
-of **Options**; it has no key by default.
+later the menu bar comes down over the picture, with the toolbar under it. Not while a
+mouse button is held: a drag from the edge moves the window. Both go away a moment after
+the pointer leaves them. **Menu Bar** is in the right-click menu of the picture too. You
+can set the **Menu Bar** hotkey on the **Hotkeys** page of **Options**; it has no key by
+default.
 
 On macOS the menu is in the system menu bar, and **View > Menu Bar** is not there.
 
