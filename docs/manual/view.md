@@ -151,7 +151,7 @@ back (see [Mouse](hotkeys.md#mouse)).
   right-click menu has **Borderless Window** to give the frame back.
 
 Turned off, the window gets back its frame and bars round the picture, where the borderless
-window had it and at its size; a maximized window is maximized again. At the next start the
+window had it and at its size; one maximized before is maximized again. At the next start the
 borderless window comes back where it was left. Fullscreen from it goes back to it.
 
 This is the window to show in a stream: see [Streaming with OBS](capture.md#streaming-with-obs).
