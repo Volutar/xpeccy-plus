@@ -833,6 +833,8 @@ void MainWin::showBars() {
 		mbShowAct->setVisible(!native);
 		mbShowAct->setChecked(conf.win.menubar);
 	}
+	blAct->setChecked(conf.win.borderless);
+	topAct->setChecked(conf.win.onTop);
 	bool tb = conf.win.toolbar && !full && !mbHidden();	// a hidden menu bar takes it along
 	if (!tb) tbLetGo();		// hidden, its button lets go of the mode
 	toolBar->setVisible(tb);
@@ -1001,8 +1003,6 @@ void MainWin::syncActions() {
 	tip += QString(" - volume %0%").arg(conf.snd.vol.master);
 	if (muteAct->toolTip() != tip) muteAct->setToolTip(tip);	// a change repaints the button
 	fullAct->setChecked(conf.vid.fullScreen);
-	blAct->setChecked(conf.win.borderless);
-	topAct->setChecked(conf.win.onTop);
 	ptrAct->setChecked(conf.win.ptrHide);
 	ratioAct->setChecked(conf.vid.keepRatio);
 	intAct->setChecked(conf.vid.intScale);

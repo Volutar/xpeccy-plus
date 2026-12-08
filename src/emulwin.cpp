@@ -358,11 +358,11 @@ void MainWin::blSet(bool on) {
 	saveConfig();
 }
 
-// The framed window back round the picture, where the borderless one had it: the frame,
-// then (once Qt has its margins) the size and the place; a maximized one maximized again
+// The framed window back round the borderless picture: the frame first, its place once Qt has its margins
 void MainWin::blBack() {
 	if (conf.win.borderless) {		// turned on again meanwhile
 		blBackDue = false;
+		blConf = false;
 		return;
 	}
 	if (frame->windowFlags().testFlag(Qt::FramelessWindowHint)) {
@@ -380,40 +380,39 @@ void MainWin::blBack() {
 		return;
 	}
 	blBackDue = false;
-	const bool max = conf.vid.maximized;		// updateWindow reads it off a window not maximized yet
 	if (blConf) {
 		blConf = false;
-		blConfBack(max);
+		blConfBack();
 		return;
 	}
+	const bool max = conf.vid.maximized;		// updateWindow reads it off a window not maximized yet
 	const QRect pic = blPlace(QRect());
 	winFree = 1;
 	updateWindow();		// the bars back, and the zoom's size as they leave it
-	const QRect r = blWrap(pic);
-	if ((r.size() == pic.size() + frame->size() - size()) && (pic.size() == QSize(drawRoomW, drawRoomH))) {
-		winFree = 0;		// the zoom's size: the window follows the zoom again
+	bool cut = false;
+	blWrap(pic, &cut);
+	if (!cut && (pic.size() == QSize(drawRoomW, drawRoomH))) {
+		winFree = 0;		// the zoom's size: laid out again for it, the window follows the zoom
 		updateWindow();
 	}
-	// a maximized one: what Restore gives back, and the screen it maximizes on - the
-	// window's own from before, if the borderless one was left where it came
-	const QRect home = (max && blMaxRestore.isValid() && (pic == blMaxPic)) ? blMaxRestore : QRect();
-	frame->setGeometry(home.isValid() ? home : r);
-	QTimer::singleShot(0, this, [this, pic, max, home]() {
-		if (conf.win.borderless || conf.vid.fullScreen) return;
-		// Qt read the window by its old margins when the frame came back: asked again
-		const QRect to = home.isValid() ? home : blWrap(pic);
-		if (frame->geometry() != to) frame->setGeometry(to);
-		QWindow* win = frame->windowHandle();
-		if (win && (win->geometry() != to)) win->setGeometry(to);
+	if (max) conf.vid.maximized = 1;
+	// by the margins as they are when asked; maximized, Restore's place is the window's own if the borderless one stayed
+	auto place = [this, pic, max]() {
+		if (!max || !blMaxRestore.isValid() || (pic != blMaxPic)) return blWrap(pic);
+		return QRect(blMaxRestore.topLeft() - (frame->geometry().topLeft() - frame->frameGeometry().topLeft()), blMaxRestore.size());
+	};
+	blPut(place());
+	blRetry([this, place, max]() {
+		blPut(place());
 		if (!max) return;
-		conf.vid.maximized = 1;
 		frame->setWindowState(frame->windowState() | Qt::WindowMaximized);
 		updateWindow();
-	});
+	}, max);
 }
 
 // The framed window as another config has it (blSync): its place and size, maximized too
-void MainWin::blConfBack(bool max) {
+void MainWin::blConfBack() {
+	const bool max = conf.vid.maximized;
 	const QPoint pos = blConfPos;
 	conf.xpos = pos.x();
 	conf.ypos = pos.y();
@@ -421,44 +420,56 @@ void MainWin::blConfBack(bool max) {
 	if (max) {
 		placeSaved();
 		frame->setWindowState(frame->windowState() | Qt::WindowMaximized);
-		updateWindow();
-		startSize();
-		return;
 	}
 	updateWindow();
 	startSize();
-	const QSize want = frame->size();	// as the widget has it: its native window may differ (below)
-	QTimer::singleShot(0, this, [this, pos, want]() {
-		if (conf.win.borderless || conf.vid.fullScreen || conf.vid.maximized) return;
-		// Qt read the window by its old margins when the frame came back: the size is asked again
+	if (max) return;
+	const QSize want = frame->size();	// as the widget has it: its native window may differ
+	blRetry([this, pos, want]() {
 		QWindow* win = frame->windowHandle();
 		if (win && (win->size() != want)) win->resize(want);
 		conf.xpos = pos.x();
 		conf.ypos = pos.y();
 		placeSaved();
+	}, false);
+}
+
+// Qt reads the window by its old margins when the frame comes back: placed again a tick later
+void MainWin::blRetry(std::function<void()> put, bool max) {
+	QTimer::singleShot(0, this, [this, put, max]() {
+		if (conf.win.borderless || conf.vid.fullScreen || (conf.vid.maximized && !max)) {
+			if (max) conf.vid.maximized = 1;		// not maximized yet: still wanted
+			return;
+		}
+		put();
 	});
 }
 
-// The framed window's client rect with its picture at pic, on the screen: the bars round it,
-// kept to the room its screen has, title bar and edges in it
-QRect MainWin::blWrap(const QRect& pic) {
-	frame->layout()->activate();
-	QRect r(pic.topLeft() - mapTo(frame, QPoint(0, 0)), pic.size() + frame->size() - size());
-	QScreen* scr = QGuiApplication::screenAt(pic.center());
-	if (!scr) scr = frame->screen();
-	if (!scr) return r;
-	const QRect fg = frame->frameGeometry();
-	const QRect cg = frame->geometry();
-	const QRect room = scr->availableGeometry().adjusted(cg.left() - fg.left(), cg.top() - fg.top(),
-		cg.right() - fg.right(), cg.bottom() - fg.bottom());
-	r.setSize(r.size().boundedTo(room.size()));
-	r.moveLeft(std::max(room.left(), std::min(r.left(), room.right() + 1 - r.width())));
-	r.moveTop(std::max(room.top(), std::min(r.top(), room.bottom() + 1 - r.height())));
-	return r;
+// r: the frame's corner and client size; moved by the corner, a client rect is a pixel off at 125-175 %
+void MainWin::blPut(const QRect& r) {
+	if (winFree && (frame->size() != r.size())) frame->resize(r.size());
+	if (frame->pos() != r.topLeft()) frame->move(r.topLeft());
 }
 
-// From a maximized framed window: its Restore place, and the picture's rect it left
-// for the borderless one - while that stays there, the way back has the same Restore
+// The framed window round a picture at pic: its corner and client size, on its screen (cut: made smaller)
+QRect MainWin::blWrap(const QRect& pic, bool* cut) {
+	frame->layout()->activate();
+	const QPoint lead = frame->geometry().topLeft() - frame->frameGeometry().topLeft();
+	const QSize deco = frame->frameGeometry().size() - frame->size();
+	const QSize client = pic.size() + frame->size() - size();
+	QRect fr(pic.topLeft() - mapTo(frame, QPoint(0, 0)) - lead, client + deco);
+	QScreen* scr = QGuiApplication::screenAt(pic.center());
+	if (!scr) scr = frame->screen();
+	if (scr) {
+		const QRect avail = scr->availableGeometry();
+		fr.setSize(fr.size().boundedTo(avail.size()));
+		fr.moveTopLeft(fit_frame(fr, avail));
+	}
+	if (cut) *cut = (fr.size() != client + deco);
+	return QRect(fr.topLeft(), fr.size() - deco);
+}
+
+// A maximized framed window's Restore place and the picture it leaves for the borderless one
 void MainWin::blMaxKeep(const QRect& pic) {
 	const bool max = frame->isMaximized();
 	blMaxRestore = max ? frame->normalGeometry() : QRect();
@@ -523,12 +534,14 @@ void MainWin::updateWindow() {
 	// out: resizeEvent fits it again once it has (fitWindow).
 	winFit = !conf.vid.fullScreen && (maxed || winFree);
 	// the config's state stands for a window not shown yet, and for the borderless one's way back
-	if (!conf.vid.fullScreen && !conf.win.borderless && !blWay && frame->isVisible()) conf.vid.maximized = maxed;
+	if (!conf.vid.fullScreen && !conf.win.borderless && !blWay && frame->isVisible()
+			&& !frame->windowFlags().testFlag(Qt::FramelessWindowHint))		// a config read while borderless: blSync's
+		conf.vid.maximized = maxed;
 	if (winFit) vid_set_fit(size());
 	// another look chosen (Options): its chain is loaded here
 	if (lookStale())
 		loadShader(false);
-	// into fullscreen from the framed window: its picture's place, for a borderless one asked for there
+	// into fullscreen from a framed window: its picture's place, for a borderless one; before showBars, bars still there
 	if (conf.vid.fullScreen && !fsLast && !conf.win.borderless && frame->isVisible()) {
 		conf.win.blRect = QRect(mapToGlobal(QPoint(0, 0)), size());
 		blMaxKeep(conf.win.blRect);
@@ -4226,7 +4239,7 @@ void MainWin::initMenuBar() {
 	mbShowAct = cutAction(viewMenu, "Menu Bar", XCUT_MENUBAR);
 	mbShowAct->setCheckable(true);
 #endif
-	// View's own window switches in the right-click menu too, after ZX Palette
+	// View's own window switches in the right-click menu too, after ZX Palette (initUserMenu put it there)
 	QList<QAction*> winActs = {blAct, topAct};
 	if (mbShowAct) winActs.append(mbShowAct);
 	const QList<QAction*> userActs = userMenu->actions();
@@ -4275,7 +4288,6 @@ void MainWin::initMenuBar() {
 	connect(fileMenu, &QMenu::aboutToShow, this, &MainWin::fillRecent);
 	connect(fileMenu, &QMenu::aboutToShow, this, &MainWin::syncResume);
 	connect(viewMenu, &QMenu::aboutToShow, this, &MainWin::syncActions);
-	connect(userMenu, &QMenu::aboutToShow, this, &MainWin::syncActions);	// its window switches
 
 	// Fullscreen has no room for the menu bar, so the same menus come up over
 	// the picture when the pointer stays at the top edge. Over it and not in
@@ -4332,11 +4344,7 @@ void MainWin::initMenuBar() {
 	});
 }
 
-// The bars over the top: in fullscreen, the borderless window, and a window with
-// its menu bar hidden (View > Menu Bar), where the toolbar is hidden with it. They
-// come while the pointer stays at the top edge with no button held, and go
-// FS_LINGER after it has moved below them, with no menu of theirs open, or left
-// the window. y: in the window, -1 for gone. held: a mouse button is down.
+// The bars come while the pointer rests at the top edge with no button held, go FS_LINGER after it leaves them; y -1: gone
 void MainWin::fsReveal(QPoint at, bool held) {
 	if (!fsBar || !(barsOver() || mbHidden())) return;
 	const int y = at.y();
