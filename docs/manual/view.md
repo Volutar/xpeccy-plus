@@ -150,9 +150,9 @@ back (see [Mouse](hotkeys.md#mouse)).
   window with its menu bar hidden. **View > Menu Bar** is for the framed window. The
   right-click menu has **Borderless Window** to give the frame back.
 
-The borderless window keeps its own place and size: turned on again, or at the next start,
-it comes back there. Turned off, the window gets back its frame, bars, place and size.
-Fullscreen from the borderless window goes back to it.
+Turned off, the window gets back its frame and bars round the picture, where the borderless
+window had it and at its size; a maximized window is maximized again. At the next start the
+borderless window comes back where it was left. Fullscreen from it goes back to it.
 
 This is the window to show in a stream: see [Streaming with OBS](capture.md#streaming-with-obs).
 
