@@ -32,9 +32,10 @@ before that point is upstream's history and is not repeated here.
   carbon fiber, sci-fi hexagons with a dark red light running along their walls, or a picture
   of your own behind the cabinet; Frame starts with the hexagons, Themed Frame with carbon.
   The Sony PVM's tally lamp is unlit, and lights red while a video of the picture records.
-- **Borderless Window**: View > Borderless Window, or Shift with a double click on the picture,
-  leaves only the picture - no title bar, edges or bars. Drag it to move it, resize it from its
-  edges; it keeps its own place and size. A stream in OBS then shows the picture alone.
+- **Borderless Window**: View > Borderless Window, also in the right-click menu, or Shift with
+  a double click on the picture, leaves only the picture - no title bar, edges or bars. Drag it
+  to move it, resize it from its edges. A stream in OBS then shows the picture alone. Turned
+  off, the frame comes back round the picture where it is.
   A drag on the picture moves the framed window too, while the mouse is not grabbed.
 - **Bezel overlays**: View > Display > Bezel > Add Overlay... lays a PNG of your own over the
   picture - a frame, a TV, a room - with the screen in its clear hole, found by itself;
@@ -51,6 +52,7 @@ before that point is upstream's history and is not repeated here.
   Sizes lets any border size be picked there, a smaller one too.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
+- **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
 
 ### Fixed
 
