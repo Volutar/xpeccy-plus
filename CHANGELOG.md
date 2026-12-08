@@ -51,6 +51,8 @@ before that point is upstream's history and is not repeated here.
   Sizes lets any border size be picked there, a smaller one too.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
+- **Right-click menu**: Borderless Window, Always on Top and Menu Bar are always there, under
+  ZX Palette, with their ticks.
 
 ### Fixed
 
