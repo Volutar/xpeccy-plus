@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "libxpeccy/filetypes/filetypes.h"
+#include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/spectrum.h"
 
 enum {
@@ -189,13 +190,9 @@ int quick_undo(Computer*);
 // a state of the machine taken in this process put back: the hits it left dropped, a
 // recording being made goes on (a join)
 int quick_xstate_load(struct xState*, Computer*);
-// A netplay session's machine: as SZX bytes carrying its tape and disks (held, any
-// thread), and put in from them as a quick load does, media and all (held, the window's)
+// A netplay session's machine as SZX bytes carrying its tape and disks (held, any thread);
+// put in by np_szx_put (szxmount.h)
 bool np_szx_take(Computer*, std::vector<unsigned char>* out);
-bool np_szx_put(Computer*, const unsigned char* data, size_t size);
-// before np_szx_put: what of it would be taken from this side's own files by the host's
-// names (SZXP_*: a medium only named, the Next's card), which a session never does; 0 none
-int np_szx_peek(const unsigned char* data, size_t size);
 
 // a changed disk or tape asked about: ERR_OK when it is safe to lose
 int saveChangedDisk(Computer*,int);
@@ -203,11 +200,10 @@ int saveChangedTape(Computer*);
 // every changed disk and the tape asked about, as on exit: false when one is to stay.
 // own: only this side's own, not those a netplay session put in (before a join)
 bool saveChangedMedia(Computer*, bool tape = true, bool own = false);
-// a name a netplay host gave a medium it sent: not this side's to write or keep (szxmount.cpp)
-bool media_host_named(const char* path);
 // filer.cpp's, for szxmount.cpp: a file type, and the one a machine opens a file as; a
-// medium read from a copy named as its file; ERR_OK when what it replaces may go; a file's
-// kind (AS_*); a disk started as opening it starts it; a folder put on the Next's card
+// disk started as opening it starts it; a medium read from a copy named as its file; ERR_OK
+// when what it replaces may go; a file's kind (AS_*); the Next's card a snapshot ran from
+// put in, true when it does not read as it did then
 typedef struct {
 	int id;
 	int ch;
@@ -222,10 +218,7 @@ void disk_boot(Computer* comp, int drv, int id);
 void media_rename(Computer* comp, const QString& local, const QString& path);
 int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv);
 int as_kind_of(int ftype);
-#define PIN_MAX		2000		// a folder put on a card holds this many entries at most
-bool pin_huge(const QString& dir);
-int vf_child(vFat* vf, int dir, const char* name);	// a folder card's node by name, -1 none
-bool pin_put(Computer* comp, const QString& dir, const QString& name, const QString* only, const QString& why);
+bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap);
 // the Drives menu and the Disk manager name what is in a drive alike
 QString drive_media(const char* path, bool in);
 int drive_count(Computer*);

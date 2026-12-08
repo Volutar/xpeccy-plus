@@ -2037,7 +2037,7 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->hints = g.str();
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
-	st->drift = g.u8();
+	st->drift = g.u8() != 0;
 	st->size = msg.size();
 	// a clock some hundred times the board's at most, as a turbo step goes
 	auto clock = [](double d) {return std::isfinite(d) && (d > 0) && (d <= 256);};

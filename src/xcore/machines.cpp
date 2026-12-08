@@ -15,6 +15,7 @@
 #include "dezog.h"
 #include "rzxrecord.h"
 #include "../filer.h"
+#include "szxmount.h"
 #include "../xgui/xgui.h"
 #include "autostart.h"
 #include "rewind.h"
@@ -2781,11 +2782,11 @@ void xm_save_media(FILE* file) {
 	Computer* comp = conf.zx;
 	fprintf(file, "\n[MEDIA]\n\n");
 	// a netplay host's names are not opened again at the next start
-	const char* tape = media_host_named(comp->tape->path) ? NULL : comp->tape->path;
+	const char* tape = media_session(comp, 4) ? NULL : comp->tape->path;
 	fprintf(file, "tape = %s\n", tape ? tape : "");
 	for (int i = 0; i < 4; i++) {
 		std::string disk = getDiskString(comp->dif->flp[i]);
-		if (media_host_named(comp->dif->flp[i]->path)) disk.resize(4);		// the drive, no disk
+		if (media_session(comp, i)) disk.resize(4);		// the drive, no disk
 		fprintf(file, "disk.%c = %s\n", 'A' + i, disk.c_str());
 	}
 	fprintf(file, "hdd.master.type = %i\n", comp->ide->master->type);

@@ -560,7 +560,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString msgNext;	// what came meanwhile, shown after it
 		int msgNextTimer = 0;
 
-		bool saveChanged(bool tape);
 		void updateHead();
 		void screenShot(bool clip = false);
 		void videoRec();

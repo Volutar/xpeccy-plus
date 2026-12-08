@@ -886,25 +886,6 @@ static void ext_card_load(szxCard* c, const unsigned char* p, size_t n) {
 	c->on = 1;
 }
 
-static int ext_next(const unsigned char* ext, size_t len, size_t* pos, unsigned* id, const unsigned char** p, size_t* n);
-
-int szx_ext_card_on(const unsigned char* ext, size_t len) {
-	size_t pos = 0;
-	unsigned id;
-	const unsigned char* p;
-	size_t n;
-	int on = 0;
-	while (ext_next(ext, len, &pos, &id, &p, &n)) {
-		if (id != XR_SDCD) continue;
-		szxCard* c = (szxCard*)malloc(sizeof(szxCard));
-		if (!c) return 1;		// not read: taken as named
-		ext_card_load(c, p, n);
-		on = c->on;
-		free(c);
-	}
-	return on;
-}
-
 static const char* szx_mac_id = "";
 
 void szx_set_machine(const char* id) {
@@ -1317,6 +1298,23 @@ static int ext_next(const unsigned char* ext, size_t len, size_t* pos, unsigned*
 	if (*n > len - *pos - 8) return 0;
 	*pos += 8 + *n;
 	return 1;
+}
+
+int szx_ext_card_on(const unsigned char* ext, size_t len) {
+	size_t pos = 0;
+	unsigned id;
+	const unsigned char* p;
+	size_t n;
+	int on = 0;
+	while (ext_next(ext, len, &pos, &id, &p, &n)) {
+		if (id != XR_SDCD) continue;
+		szxCard* c = (szxCard*)malloc(sizeof(szxCard));
+		if (!c) return 1;		// not read: taken as named
+		ext_card_load(c, p, n);
+		on = c->on;
+		free(c);
+	}
+	return on;
 }
 
 // the creator data of a file in memory, NULL when it is no file of ours. Only

@@ -3,6 +3,7 @@
 
 #include "emulwin.h"
 #include "filer.h"
+#include "xcore/szxmount.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "version.h"
 #include "xcore/buildinfo.h"
@@ -305,10 +306,13 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		npSyncState st;
 		bool ok = np_sync_state_open(msg, &state) && np_sync_state_read(state, &st);
 		// what only the host's own files hold is not opened here: out before any of it goes in
-		const int lack = ok ? np_szx_peek(st.szx, st.szxLen) : 0;
-		if (lack) {
+		auto lacking = [this](int lack) {
 			netLeaveSaying((lack & SZXP_CARD) ? "Left the session: the host's Next runs on an SD card, which netplay cannot bring over yet"
 				: "Left the session: the host's tape or disk could not be sent over");
+		};
+		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
+		if (lack) {
+			lacking(lack);
 			return;
 		}
 		// the frames on a guess put right on the machine they ran on, and no frame more before
@@ -333,7 +337,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		if (ok) {
 			np_guards_on();
 			if (other) emu_lock();
-			ok = np_sync_state_pre(conf.zx, st) && np_szx_put(conf.zx, st.szx, st.szxLen);
+			ok = np_sync_state_pre(conf.zx, st) && ((lack = np_szx_put(conf.zx, st.szx, st.szxLen)) == 0);
 			if (ok) {
 				x_state_replaced();		// a guest's own: np_event leaves it
 				ok = np_sync_state_in(conf.zx, peer, st);
@@ -348,6 +352,8 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netBorrowSaid = false;
 			// in a game again: a link lost before it is over
 			netStateTaken();
+		} else if (lack > 0) {
+			lacking(lack);		// a tape or disk of it that would not go in
 		} else {
 			netLeaveSaying("The host's machine did not come in whole");
 		}

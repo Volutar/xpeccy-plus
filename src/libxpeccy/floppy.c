@@ -4,6 +4,7 @@
 
 #include "floppy.h"
 
+static unsigned flp_gen = 0;		// the last Floppy.gen given, of every machine's drives
 static int interleave = 8;		// 1,9,2,10...: the order TR-DOS formats in
 
 Floppy* flpCreate(int id, cbflpirq cb, void* p) {
@@ -83,6 +84,7 @@ static unsigned char flp_byte(Floppy* flp, flpTrack* t) {
 }
 
 void flp_set_path(Floppy* flp, const char* path) {
+	flp->gen = ++flp_gen;
 	if (path) {
 		flp->path = realloc(flp->path, strlen(path) + 1);
 		strcpy(flp->path, path);
@@ -429,6 +431,7 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	char* path = flp->path;
 	flp->data = disk->data;
 	flp->path = disk->path;
+	flp->gen = ++flp_gen;
 	disk->data = data;
 	disk->path = path;
 	int cyls = flp->cyls;
