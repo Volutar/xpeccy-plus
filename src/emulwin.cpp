@@ -343,6 +343,7 @@ void MainWin::blSet(bool on) {
 	} else if (on) {
 		// the picture stays where it is on the screen: the window becomes its rectangle
 		const QRect to(mapToGlobal(QPoint(0, 0)), size());
+		blMaxKeep(to);
 		if (frame->isMaximized())
 			frame->setWindowState(frame->windowState() & ~Qt::WindowMaximized);
 		blFrame(true);
@@ -379,27 +380,89 @@ void MainWin::blBack() {
 		return;
 	}
 	blBackDue = false;
-	const QRect pic = blPlace(QRect());
 	const bool max = conf.vid.maximized;		// updateWindow reads it off a window not maximized yet
-	winFree = (pic.size() != QSize(drawRoomW, drawRoomH));		// the zoom's size: the window follows the zoom again
-	updateWindow();
-	frame->setGeometry(blWrap(pic));		// what Restore gives back, and the screen it maximizes on
-	if (max) conf.vid.maximized = 1;
-	QTimer::singleShot(0, this, [this, pic, max]() {
+	if (blConf) {
+		blConf = false;
+		blConfBack(max);
+		return;
+	}
+	const QRect pic = blPlace(QRect());
+	winFree = 1;
+	updateWindow();		// the bars back, and the zoom's size as they leave it
+	const QRect r = blWrap(pic);
+	if ((r.size() == pic.size() + frame->size() - size()) && (pic.size() == QSize(drawRoomW, drawRoomH))) {
+		winFree = 0;		// the zoom's size: the window follows the zoom again
+		updateWindow();
+	}
+	// a maximized one: what Restore gives back, and the screen it maximizes on - the
+	// window's own from before, if the borderless one was left where it came
+	const QRect home = (max && blMaxRestore.isValid() && (pic == blMaxPic)) ? blMaxRestore : QRect();
+	frame->setGeometry(home.isValid() ? home : r);
+	QTimer::singleShot(0, this, [this, pic, max, home]() {
 		if (conf.win.borderless || conf.vid.fullScreen) return;
 		// Qt read the window by its old margins when the frame came back: asked again
-		const QRect r = blWrap(pic);
-		if (frame->geometry() != r) frame->setGeometry(r);
+		const QRect to = home.isValid() ? home : blWrap(pic);
+		if (frame->geometry() != to) frame->setGeometry(to);
+		QWindow* win = frame->windowHandle();
+		if (win && (win->geometry() != to)) win->setGeometry(to);
 		if (!max) return;
+		conf.vid.maximized = 1;
 		frame->setWindowState(frame->windowState() | Qt::WindowMaximized);
 		updateWindow();
 	});
 }
 
-// The framed window's client rect with its picture at pic, on the screen: the bars round it
+// The framed window as another config has it (blSync): its place and size, maximized too
+void MainWin::blConfBack(bool max) {
+	const QPoint pos = blConfPos;
+	conf.xpos = pos.x();
+	conf.ypos = pos.y();
+	winFree = 0;
+	if (max) {
+		placeSaved();
+		frame->setWindowState(frame->windowState() | Qt::WindowMaximized);
+		updateWindow();
+		startSize();
+		return;
+	}
+	updateWindow();
+	startSize();
+	const QSize want = frame->size();	// as the widget has it: its native window may differ (below)
+	QTimer::singleShot(0, this, [this, pos, want]() {
+		if (conf.win.borderless || conf.vid.fullScreen || conf.vid.maximized) return;
+		// Qt read the window by its old margins when the frame came back: the size is asked again
+		QWindow* win = frame->windowHandle();
+		if (win && (win->size() != want)) win->resize(want);
+		conf.xpos = pos.x();
+		conf.ypos = pos.y();
+		placeSaved();
+	});
+}
+
+// The framed window's client rect with its picture at pic, on the screen: the bars round it,
+// kept to the room its screen has, title bar and edges in it
 QRect MainWin::blWrap(const QRect& pic) {
 	frame->layout()->activate();
-	return QRect(pic.topLeft() - mapTo(frame, QPoint(0, 0)), pic.size() + frame->size() - size());
+	QRect r(pic.topLeft() - mapTo(frame, QPoint(0, 0)), pic.size() + frame->size() - size());
+	QScreen* scr = QGuiApplication::screenAt(pic.center());
+	if (!scr) scr = frame->screen();
+	if (!scr) return r;
+	const QRect fg = frame->frameGeometry();
+	const QRect cg = frame->geometry();
+	const QRect room = scr->availableGeometry().adjusted(cg.left() - fg.left(), cg.top() - fg.top(),
+		cg.right() - fg.right(), cg.bottom() - fg.bottom());
+	r.setSize(r.size().boundedTo(room.size()));
+	r.moveLeft(std::max(room.left(), std::min(r.left(), room.right() + 1 - r.width())));
+	r.moveTop(std::max(room.top(), std::min(r.top(), room.bottom() + 1 - r.height())));
+	return r;
+}
+
+// From a maximized framed window: its Restore place, and the picture's rect it left
+// for the borderless one - while that stays there, the way back has the same Restore
+void MainWin::blMaxKeep(const QRect& pic) {
+	const bool max = frame->isMaximized();
+	blMaxRestore = max ? frame->normalGeometry() : QRect();
+	blMaxPic = max ? pic : QRect();
 }
 
 // At the start, before the window is shown: borderless where it was left
@@ -419,6 +482,8 @@ void MainWin::blSync() {
 		conf.win.borderless = 0;
 		blSet(true);
 	} else {
+		blConf = true;		// the config's place and size, not the borderless picture's
+		blConfPos = QPoint(conf.xpos, conf.ypos);	// the moves the frame makes on the way are not the user's
 		blBack();
 	}
 }
@@ -464,8 +529,10 @@ void MainWin::updateWindow() {
 	if (lookStale())
 		loadShader(false);
 	// into fullscreen from the framed window: its picture's place, for a borderless one asked for there
-	if (conf.vid.fullScreen && !fsLast && !conf.win.borderless && frame->isVisible())
+	if (conf.vid.fullScreen && !fsLast && !conf.win.borderless && frame->isVisible()) {
 		conf.win.blRect = QRect(mapToGlobal(QPoint(0, 0)), size());
+		blMaxKeep(conf.win.blRect);
+	}
 	blockSignals(true);
 	showBars();
 	if (conf.vid.fullScreen) {

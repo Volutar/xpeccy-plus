@@ -392,6 +392,12 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void blKeep();
 		QRect blPlace(const QRect& pic);
 		QRect blWrap(const QRect& pic);
+		void blMaxKeep(const QRect& pic);
+		QRect blMaxRestore;		// a maximized framed window's Restore place, from before the borderless one
+		QRect blMaxPic;		// ...and the picture's rect the borderless one started at
+		bool blConf = false;		// the way back is to another config's place and size (blSync)
+		QPoint blConfPos;		// ...that place, kept from the moves on the way
+		void blConfBack(bool max);
 		bool barsOver();
 		int barsEdge();
 		enum {
