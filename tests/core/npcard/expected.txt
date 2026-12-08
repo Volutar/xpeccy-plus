@@ -2,6 +2,7 @@
   manifest made: 16384 sectors, end 10247, 3 parts: 0 2 5
   sent 3 parts
   made: every sector alike (16384)
+  read only on the wire: 1
 == writes
   3 parts, 2 changed
   made from the guest's own, nothing sent: every sector alike (16384)
@@ -13,5 +14,7 @@
   past the end: every sector alike (16384)
   end now 12001, 3 parts
   made: every sector alike (16384)
+  end now 16001, 4 parts
+  made: every sector alike (16384)
 == hostile
-  2000 broken: 1454 refused, 546 read, 0 out of bounds, 163 made
+  2000 broken: 1465 refused, 535 read, 0 out of bounds, 163 made

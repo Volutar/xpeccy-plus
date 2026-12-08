@@ -955,6 +955,7 @@ typedef struct {
 	int apart = 0;			// host: its sums apart from this side's, running
 	npwOut out;			// what it has not acknowledged
 	std::map<uint32_t, npcHash> card;	// host: the SD card's parts it holds, as the last STATE left them
+	uint32_t cardSerial = 0;	// host: that STATE's card serial: a CARDWANT of an older one is late
 } nplPeer;
 
 static struct {
@@ -1284,9 +1285,10 @@ static void npl_take_inbox() {
 		} else if ((m.second[0] == NPW_CARDWANT) && npL.host && p.admitted) {
 			// the parts it found lacking go again, with the machine
 			npwGet g(m.second.data() + 1, m.second.size() - 1);
-			g.u32();
+			const uint32_t serial = g.u32();
 			uint32_t n = g.var();
 			if (g.bad || (n > NPC_PARTS_MAX)) continue;
+			if (serial != p.cardSerial) continue;		// a STATE since has answered it
 			for (uint32_t i = 0; (i < n) && !g.bad; i++) p.card.erase(g.var());
 			if (std::find(npL.stateFor.begin(), npL.stateFor.end(), m.first) == npL.stateFor.end()) npL.stateFor.push_back(m.first);
 			xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i lacks %u parts of the SD card: the machine again", m.first, n);
@@ -1530,6 +1532,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		// what it holds of the card from now on, as its machine takes the same writes
 		p.card.clear();
 		for (const auto& pp : card.m.parts) p.card[pp.first] = pp.second;
+		p.cardSerial = serial;
 		if (bytes) {
 			std::lock_guard<std::mutex> lk(npL.mx);
 			npL.cardSent[it.first] = {bytes, msg.size(), serial};

@@ -185,7 +185,7 @@ writes go there and are thrown away with the session. It makes the card from the
 came, the parts of the card it holds now that hash alike, and those kept from a STATE it could
 not take; one that lacks parts asks for them (`CARDWANT`) and waits for the next STATE, three
 times running at most, then leaves saying the card did not come whole. Its own card is set
-aside for the session and goes back after it.
+aside, back with its next machine; its Write Protect is the host's for the session.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -252,8 +252,9 @@ aside for the session and goes back after it.
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
   `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own, 3 too big `[non-empty
-  parts varint]` (0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][n
-  varint]{[gap varint][hash 16]}` - its size and where it stops reading (FF past it), and each
+  parts varint]` (0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
+  only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
+  it takes no writes whatever its lock switch (which the SZX carries), and each
   part not blank: its number as the gap after the one before (-1 at first) and its hash; serial
   is that of the `CARD` messages sent with it.
 - `PLAY` (5), guest: it has caught up (it ran the host's frames as they came, on known records
@@ -298,7 +299,8 @@ aside for the session and goes back after it.
   part once, inflated to 1 MB at most in whole sectors; a part of another serial than the head's,
   or a broken one, drops what came. The head's bytes show the guest how far it has come.
 - `CARDWANT` (15), guest: `[serial 4][n varint]{[part varint]}` - the parts the STATE of that
-  serial lacked: the host forgets that it sent them and sends the guest another STATE.
+  serial lacked: the host forgets that it sent them and sends the guest another STATE; a request
+  of an older STATE than the last it sent that guest is let be.
 
 Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
 answer (the 4 newest left out, still on their way) is its loss. A side that ends a link says

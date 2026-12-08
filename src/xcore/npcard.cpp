@@ -31,7 +31,7 @@ static uint32_t npc_parts_of(uint32_t sectors) {
 	return (uint32_t)(((uint64_t)sectors + SDC_PART - 1) / SDC_PART);
 }
 
-// STATE's card: [kind] and for NPC_CARD [serial 4][sectors 4][end 4][n varint]{[part: the gap
+// STATE's card: [kind] and for NPC_CARD [serial 4][sectors 4][end 4][read only][n varint]{[part: the gap
 // after the last, varint][hash 16]}, for NPC_BIG [non-empty parts varint, 0: an image file over
 // the limit]
 void npc_put(npwPut& o, int kind, const npcManifest& m, uint32_t serial, uint32_t parts) {
@@ -41,6 +41,7 @@ void npc_put(npwPut& o, int kind, const npcManifest& m, uint32_t serial, uint32_
 	o.u32(serial);
 	o.u32(m.sectors);
 	o.u32(m.end);
+	o.u8(m.ro);
 	o.var((uint32_t)m.parts.size());
 	int64_t last = -1;
 	for (const auto& p : m.parts) {
@@ -54,6 +55,7 @@ bool npc_get(npwGet& g, int* kind, npcManifest* m, uint32_t* serial, uint32_t* p
 	*kind = g.u8();
 	m->sectors = 0;
 	m->end = 0;
+	m->ro = 0;
 	m->parts.clear();
 	*serial = 0;
 	*parts = 0;
@@ -62,8 +64,9 @@ bool npc_get(npwGet& g, int* kind, npcManifest* m, uint32_t* serial, uint32_t* p
 	*serial = g.u32();
 	m->sectors = g.u32();
 	m->end = g.u32();
+	m->ro = g.u8();
 	uint32_t n = g.var();
-	if (g.bad || !m->sectors || (m->sectors > NPC_SECTORS_MAX) || (m->end > m->sectors) || (n > NPC_PARTS_MAX)) return false;
+	if (g.bad || !m->sectors || (m->sectors > NPC_SECTORS_MAX) || (m->end > m->sectors) || (m->ro > 1) || (n > NPC_PARTS_MAX)) return false;
 	const uint32_t of = npc_parts_of(m->sectors);
 	int64_t last = -1;
 	for (uint32_t i = 0; i < n; i++) {
@@ -147,6 +150,7 @@ static struct {
 static struct {
 	SDCard* sdc = nullptr;
 	unsigned gen = 0;
+	uint32_t end = 0;
 	std::vector<uint8_t> stale;
 	std::vector<npcHash> hash;
 } npcG;
@@ -171,6 +175,7 @@ void npc_host_forget() {
 bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
 	m->sectors = 0;
 	m->end = 0;
+	m->ro = 0;
 	m->parts.clear();
 	*parts = 0;
 	if (!sdc || !sdc->image || !(sdc->vfat || sdc->file || sdc->mem) || !sdc->maxlba || (sdc->maxlba > NPC_SECTORS_MAX)) return false;
@@ -213,6 +218,7 @@ bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
 	}
 	m->sectors = sdc->maxlba;
 	m->end = end;
+	m->ro = ((sdc->vfat && !sdc->vfat->writable) || (sdc->mem && sdc->mem->ro)) ? 1 : 0;
 	return true;
 }
 
@@ -348,8 +354,17 @@ static bool npc_guest_hash(SDCard* sdc, uint32_t part, npcHash* h) {
 	if ((sdc != npcG.sdc) || (sdc->gen != npcG.gen) || (npcG.stale.size() != of)) {
 		npcG.sdc = sdc;
 		npcG.gen = sdc->gen;
+		npcG.end = npc_end(sdc);
 		npcG.stale.assign(of, 1);
 		npcG.hash.assign(of, npcHash{});
+	}
+	// a write past the end moved it: the parts it crossed read zeros where they read FF
+	const uint32_t end = npc_end(sdc);
+	if (end != npcG.end) {
+		uint32_t a = std::min(end, npcG.end) / SDC_PART;
+		uint32_t b = std::min<uint32_t>(of - 1, std::max(end, npcG.end) / SDC_PART);
+		for (uint32_t i = a; i <= b; i++) npcG.stale[i] = 1;
+		npcG.end = end;
 	}
 	if (npcG.stale[part]) {
 		const uint32_t n = npc_part_sectors(sdc->maxlba, part);

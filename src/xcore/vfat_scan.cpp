@@ -639,7 +639,11 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 		}
 		res = vfat_refresh(vf, fresh, VFS_MAXDEPTH, r);
 		vfat_free(fresh);
-		if (r->added || r->removed || r->changed) x_media_writes++;	// rewind cannot go back past it
+		if (r->added || r->removed || r->changed) {
+			x_media_writes++;	// rewind cannot go back past it
+			// the Next's card reads otherwise all over: a netplay host hashes it afresh
+			if (conf.zx && conf.zx->sdc && (conf.zx->sdc->vfat == vf)) conf.zx->sdc->gen++;
+		}
 	}
 	switch (res) {
 		case VFR_OK:

@@ -88,7 +88,8 @@ static npcManifest wire(const npcManifest& m, uint32_t serial) {
 	int kind;
 	npcManifest back;
 	uint32_t s, parts;
-	if (!npc_get(g, &kind, &back, &s, &parts) || (kind != NPC_CARD) || (s != serial) || g.n) std::printf("  manifest broken on the wire\n");
+	if (!npc_get(g, &kind, &back, &s, &parts) || (kind != NPC_CARD) || (s != serial) || g.n || (back.ro != m.ro))
+		std::printf("  manifest broken on the wire\n");
 	return back;
 }
 
@@ -134,6 +135,9 @@ int main(int argc, char** argv) {
 	uint32_t serial = 1;
 	std::printf("  sent %i parts\n", send_parts(host, m, nullptr, serial));
 	if (make(guest, wire(m, serial), serial)) say("made", host, guest);
+	npcManifest ro = m;
+	ro.ro = 1;
+	std::printf("  read only on the wire: %i\n", wire(ro, serial).ro);
 
 	std::printf("== writes\n");
 	// the same writes on both: the next STATE sends what changed, the guest's own card has it
@@ -161,7 +165,7 @@ int main(int argc, char** argv) {
 	npcManifest w = wire(m, serial);
 	if (!make(guest, w, serial)) {
 		serial++;
-		std::printf("  sent %i parts\n", send_parts(host, m, &m, serial) + send_parts(host, npcManifest{m.sectors, m.end, {m.parts[0]}}, nullptr, serial));
+		std::printf("  sent %i parts\n", send_parts(host, m, &m, serial) + send_parts(host, npcManifest{m.sectors, m.end, m.ro, {m.parts[0]}}, nullptr, serial));
 		if (make(guest, wire(m, serial), serial)) say("made again", host, guest);
 	}
 
@@ -170,6 +174,13 @@ int main(int argc, char** argv) {
 	put_sector(host, 12000, 0x55);
 	put_sector(guest, 12000, 0x55);
 	say("past the end", host, guest);
+	npc_host_manifest(host, &m, &parts);
+	std::printf("  end now %u, %u parts\n", m.end, parts);
+	serial++;
+	if (make(guest, wire(m, serial), serial)) say("made", host, guest);
+	// farther: the parts the end crosses read zeros where they read FF, written or not, on both
+	put_sector(host, 16000, 0x66);
+	put_sector(guest, 16000, 0x66);
 	npc_host_manifest(host, &m, &parts);
 	std::printf("  end now %u, %u parts\n", m.end, parts);
 	serial++;

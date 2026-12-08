@@ -354,6 +354,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				return;
 			}
 			netCardWants = 0;
+			made->ro = st.cardMap.ro;	// the lock switch comes with the SZX
 			card.reset(made);
 		}
 		// the frames on a guess put right on the machine they ran on, and no frame more before

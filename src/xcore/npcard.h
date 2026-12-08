@@ -33,6 +33,7 @@ struct npcHash {
 struct npcManifest {
 	uint32_t sectors = 0;
 	uint32_t end = 0;		// sectors from here on read as FF (a short image file's end)
+	uint8_t ro = 0;			// 1: takes no writes whatever its lock switch (which the SZX carries)
 	std::vector<std::pair<uint32_t, npcHash>> parts;	// part index increasing
 };
 

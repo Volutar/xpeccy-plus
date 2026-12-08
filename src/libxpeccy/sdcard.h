@@ -42,6 +42,8 @@ typedef struct {
 	unsigned char** part;		// SDC_PART * 512 bytes each, NULL: zeros
 	unsigned int end;		// sectors from here on read as FF, as past a short image file's
 					// end; a write there moves it past (the file grows, its gap zeros)
+	int ro;				// takes no writes whatever the lock switch says (a netplay
+					// host's folder that takes none)
 } sdcMem;
 
 typedef struct {

@@ -822,6 +822,7 @@ static void ext_card_save(szxBuf* b, Computer* comp) {
 	size_t mark;
 	int i;
 	if (!sdc || !sdc->image) return;
+	if (sdc->mem) return;		// a netplay host's card held in memory: its name is no file
 	unsigned long long print = sdc_dir_print(sdc);
 	rec_begin(b, XR_SDCD, &mark);
 	sb_byte(b, (sdc->vfat ? 1 : 0) | SZX_CARD_CONTENT | ((sdc->vfat && sdc->vfat->own) ? SZX_CARD_OWN : 0));

@@ -95,6 +95,7 @@ sdcMem* sdc_mem_create(unsigned int sectors) {
 	if (!m) return NULL;
 	m->parts = (sectors + SDC_PART - 1) / SDC_PART;
 	m->end = sectors;
+	m->ro = 0;
 	m->part = (unsigned char**)calloc(m->parts ? m->parts : 1, sizeof(unsigned char*));
 	if (!m->part) {
 		free(m);
@@ -178,7 +179,7 @@ void sdcSetLock(SDCard* sdc, int lock) {
 }
 
 int sdc_protected(SDCard* sdc) {
-	return sdc->lock || (sdc->vfat && !sdc->vfat->writable);
+	return sdc->lock || (sdc->vfat && !sdc->vfat->writable) || (sdc->mem && sdc->mem->ro);
 }
 
 // file operation
@@ -243,7 +244,7 @@ int sdcWrSector(SDCard* sdc) {
 		return 1;
 	}
 	if (sdc->mem) {
-		unsigned char* s = (sdc->addr < sdc->maxlba) ? sdc_mem_sector(sdc->mem, sdc->addr, 1) : NULL;
+		unsigned char* s = ((sdc->addr < sdc->maxlba) && !sdc->mem->ro) ? sdc_mem_sector(sdc->mem, sdc->addr, 1) : NULL;
 		if (!s) return 0;
 		memcpy(s, sdc->buf.data + 1, 512);
 		if (sdc->addr >= sdc->mem->end) sdc_mem_grow(sdc->mem, sdc->addr + 1);
