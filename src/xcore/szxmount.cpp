@@ -102,13 +102,13 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 }
 
 // The Next's card: a file's as szx_card_put puts it; in a session no name of the host's is
-// opened, and the card comes out when the host has none (one it has was refused before the
-// STATE went in, szx_session_peek). True when the card does not read as it did.
+// opened, and a card of this side's own comes out - one in memory is the STATE's (no record
+// names it: emw_netplay.cpp put it in, or took a stale one out). True when it reads otherwise.
 static bool szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return false;
 	const szxCard* c = szx_card();
 	if (!szx_session) return szx_card_put(comp, c, load, snap);
-	if (!c->on && load && comp->sdc->image) {
+	if (!c->on && load && comp->sdc->image && !comp->sdc->mem) {
 		xlog(XLG_FILE, XLL_INFO, "szx: SD card out, the host has none");
 		xm_next_card_none();
 	}

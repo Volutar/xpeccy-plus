@@ -8,6 +8,8 @@
 
 #include "netplay.h"
 #include "netplay_chan.h"
+
+static_assert(NP_BACKLOG == NP_FRAG * NP_WINDOW, "netplay.h's NP_BACKLOG");
 #include "netplay_crypt.h"
 #include "download.h"
 #include "log.h"
@@ -120,6 +122,8 @@ struct npPeer {
 	int path = NP_PATH_NONE;
 	int bad = 0;			// sealed packets that did not open
 	int pingShown = -1;
+	size_t queuedShown = 0;		// its stream's unacknowledged bytes as last published
+	int64_t queuedAt = 0;		// ...when
 	int64_t created = 0;
 	int64_t connectedAt = 0;
 	int64_t helloAt = 0;
@@ -276,6 +280,7 @@ void publish() {
 		pi.ping = p->up ? p->chan.pingMs() : -1;
 		pi.loss = p->up ? p->chan.lossPct() : -1;
 		pi.resent = p->chan.resent;
+		pi.queued = p->chan.queued();
 		pi.quiet = p->up ? (int)std::max<int64_t>(0, (now - p->chan.lastHeard()) / 1000) : 0;
 		st.peers.push_back(pi);
 	}
@@ -1289,6 +1294,14 @@ void tick() {
 			}
 			if (p->chan.pingMs() != p->pingShown) {
 				p->pingShown = p->chan.pingMs();
+				s.dirty = true;
+			}
+			// a big message's progress: republished 4/s while over NP_BACKLOG, once as it drops below
+			const size_t q = p->chan.queued();
+			const int64_t at = now_us();
+			if ((q != p->queuedShown) && ((q >= NP_BACKLOG) || (p->queuedShown >= NP_BACKLOG)) && (at - p->queuedAt >= 250000)) {
+				p->queuedShown = q;
+				p->queuedAt = at;
 				s.dirty = true;
 			}
 		}

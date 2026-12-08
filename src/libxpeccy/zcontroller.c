@@ -76,7 +76,7 @@ int zc_in(ZCtrl* zc, int port, int* val, int dos) {
 			// b0 sdabsent and b1 readonly, the socket's switches; b7..b2 read 0
 			SDCard* sdc = zc->card;
 			int res = 0;
-			if (!sdc->file && !sdc->vfat) res |= 1;
+			if (!sdc->file && !sdc->vfat && !sdc->mem) res |= 1;
 			if (sdc_protected(sdc)) res |= 2;
 			*val = res;
 			return 1;

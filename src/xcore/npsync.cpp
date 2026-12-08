@@ -6,6 +6,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <random>
 #include <string.h>
 #include <vector>
 
@@ -954,6 +955,11 @@ typedef struct {
 	int far = 0;			// host: its datagrams with records far past this side's frame
 	int apart = 0;			// host: its sums apart from this side's, running
 	npwOut out;			// what it has not acknowledged
+	std::map<uint32_t, npcHash> card;	// host: the SD card's parts it holds, as the last STATE left them
+	uint32_t cardSerial = 0;	// host: that STATE's card serial: a CARDWANT of an older one is late
+	bool cardWant = false;		// host: it asked for parts, answered once its stream is through
+	bool cardAnswer = false;	// host: the next STATE to it answers that
+	int cardWants = 0;		// host: its asks answered in a row
 } nplPeer;
 
 static struct {
@@ -1013,6 +1019,8 @@ static struct {
 	std::vector<int> part;		// host: peers gone while others play: their slots end
 	std::vector<std::pair<int, int>> roles;	// host: peers given another slot (-1 none)
 	int roleJump;			// host: a slot ended by a role: the STATE goes past its last record
+	uint32_t cardSerial;		// host: the last STATE's card parts went as this
+	std::map<int, npCardSent> cardSent;	// host: each peer's last STATE that took the card's parts (mx)
 	std::function<void(int, const std::vector<uint8_t>&)> window;
 } npL;
 
@@ -1048,6 +1056,7 @@ void np_sync_install(std::function<void(int, const std::vector<uint8_t>&)> windo
 		std::lock_guard<std::mutex> lk(npL.mx);
 		npL.window = window;
 	}
+	npc_install();
 	np_on_receive([](int peer, int chan, const uint8_t* data, size_t size) {
 		if ((chan != NPW_CHAN) || !size) return;
 		if (data[0] == NPW_INPUT) {
@@ -1059,7 +1068,7 @@ void np_sync_install(std::function<void(int, const std::vector<uint8_t>&)> windo
 			return;
 		}
 		std::vector<uint8_t> msg(data, data + size);
-		if ((data[0] == NPW_PLAY) || (data[0] == NPW_PLAYING) || (data[0] == NPW_HOLD)) {
+		if ((data[0] == NPW_PLAY) || (data[0] == NPW_PLAYING) || (data[0] == NPW_HOLD) || (data[0] == NPW_CARDWANT)) {
 			std::lock_guard<std::mutex> lk(npL.mx);
 			npL.ctl.push_back({peer, msg});
 			npL.cv.notify_all();
@@ -1277,6 +1286,22 @@ static void npl_take_inbox() {
 				p.out.add(npLocal, f, NULL, 0);
 			npL.state = NPS_PLAYING;
 			xlog(XLG_INPUT, XLL_INFO, "netplay: this side plays from frame %i", from);
+		} else if ((m.second[0] == NPW_CARDWANT) && npL.host && p.admitted) {
+			// the parts it found lacking go again, with the machine
+			npwGet g(m.second.data() + 1, m.second.size() - 1);
+			const uint32_t serial = g.u32();
+			uint32_t n = g.var();
+			if (g.bad || (n > NPC_PARTS_MAX)) continue;
+			if ((serial != p.cardSerial) || p.cardWant) continue;		// late, or one in flight
+			if (++p.cardWants > NPC_WANT_MAX) {
+				xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i asks for the SD card's parts over and over: let go", m.first);
+				p.gone = 1;
+				np_drop(m.first, "It kept asking for the SD card");
+				continue;
+			}
+			for (uint32_t i = 0; (i < n) && !g.bad; i++) p.card.erase(g.var());
+			p.cardWant = true;
+			xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i lacks %u parts of the SD card: the machine again", m.first, n);
 		} else if ((m.second[0] == NPW_HOLD) && !npL.host && (m.first == npL.hostPeer) && (m.second.size() >= 6)) {
 			npwGet g(m.second.data() + 1, m.second.size() - 1);
 			int why = g.u8();
@@ -1304,6 +1329,22 @@ static void npl_take_inbox() {
 		it->second.slot = r.second;
 		if (it->second.admitted) npL.stateAll = 1;
 		xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i from slot %i to %i", r.first, old, r.second);
+	}
+	// an ask for parts is answered once what went to that peer before is through: one card at a time
+	bool asked = false;
+	for (auto& it : npL.peers) asked |= it.second.cardWant;
+	if (npL.host && asked) {
+		const npStatus st = np_status();
+		for (auto& it : npL.peers) {
+			nplPeer& p = it.second;
+			if (!p.cardWant || p.gone) continue;
+			bool busy = false;
+			for (const npPeerInfo& pi : st.peers) busy |= (pi.id == it.first) && (pi.queued >= NP_BACKLOG);
+			if (busy) continue;
+			p.cardWant = false;
+			p.cardAnswer = true;
+			if (std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) == npL.stateFor.end()) npL.stateFor.push_back(it.first);
+		}
 	}
 }
 
@@ -1343,10 +1384,17 @@ static void npl_put_table(npwPut& o) {
 // STATE: [frame 4][your slot, 255 none][slots][table]{[record]}[hold][ldcReads 4][head]
 // [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][overclock 8]
 // [turbo step 8][fast disk access][machine id][its settings][szx][drift: 1, sent for its sums
-// gone apart], byte strings as
+// gone apart][the Next's SD card: npc_put], byte strings as
 // [len varint][bytes], doubles as their bits. On the wire all after the type is deflated: [size varint][deflated]
 // (np_sync_state_open) - the picture so far and the tape and disks go whole
-static bool npl_state_make(Computer* comp, int cur, int you, bool drift, std::vector<uint8_t>* msg) {
+struct nplCard {
+	int kind = NPC_NONE;
+	npcManifest m;
+	uint32_t parts = 0;		// NPC_BIG: its non-empty parts
+	std::map<uint32_t, std::vector<uint8_t>> z;	// parts deflated for this frame end's STATEs
+};
+
+static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const nplCard& card, uint32_t serial, std::vector<uint8_t>* msg) {
 	std::vector<unsigned char> szx;
 	if (!np_szx_take(comp, &szx)) return false;
 	npwPut o;
@@ -1389,6 +1437,7 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, std::ve
 	o.var((uint32_t)szx.size());
 	o.bytes(szx.data(), szx.size());
 	o.u8(drift ? 1 : 0);
+	npc_put(o, card.kind, card.m, serial, card.parts);
 	uLong raw = (uLong)(o.b.size() - 1);
 	uLongf zlen = compressBound(raw);
 	std::vector<uint8_t> z(zlen);
@@ -1401,15 +1450,95 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, std::ve
 	return true;
 }
 
+// the Next's card at a STATE's frame end: a program's own card or a host's image within the limits
+static void npl_card_take(Computer* comp, nplCard* c) {
+	c->kind = NPC_NONE;
+	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
+	SDCard* sdc = comp->sdc;
+	if (!sdc->image || sdc_unread(sdc)) return;
+	if (sdc->vfat && !sdc->vfat->own && !xm_next_own_in()) {
+		c->kind = NPC_FOLDER;
+		return;
+	}
+	if (sdc->file) {
+		x_fseek(sdc->file, 0, SEEK_END);
+		if ((unsigned long long)x_ftell(sdc->file) > NPC_IMAGE_MAX) {
+			c->kind = NPC_BIG;
+			return;
+		}
+	}
+	const long long t0 = npe_now();
+	if (npc_host_manifest(sdc, &c->m, &c->parts)) {
+		c->kind = NPC_CARD;
+	} else if (c->parts) {
+		c->kind = NPC_BIG;
+	}
+	const long long ns = npe_now() - t0;
+	if (ns > 50000000LL) xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card read for a STATE in %lld ms", ns / 1000000);
+}
+
+// the parts a peer lacks, before its STATE, a head first; deflated once per frame end. *bytes: sent
+static bool npl_card_send(Computer* comp, int peer, nplPeer& p, nplCard& card, uint32_t serial, uint64_t* bytes) {
+	*bytes = 0;
+	if (card.kind != NPC_CARD) return true;
+	std::vector<uint32_t> send;
+	for (const auto& pp : card.m.parts) {
+		auto it = p.card.find(pp.first);
+		if ((it == p.card.end()) || (it->second != pp.second)) send.push_back(pp.first);
+	}
+	if (send.empty()) return true;
+	const long long t0 = npe_now();
+	std::vector<uint32_t> fresh;
+	for (uint32_t part : send)
+		if (!card.z.count(part)) fresh.push_back(part);
+	std::vector<std::vector<uint8_t>> z;
+	if (!npc_host_parts(comp->sdc, fresh, &z)) return false;
+	for (size_t i = 0; i < fresh.size(); i++) card.z[fresh[i]] = std::move(z[i]);
+	uint64_t total = 0;
+	for (uint32_t part : send) total += card.z[part].size();
+	npwPut h;
+	npc_head_put(h, serial, (uint32_t)send.size(), (uint32_t)std::min<uint64_t>(total, 0xffffffffu));
+	if (!npl_send(peer, h.b, true)) return false;
+	for (uint32_t part : send) {
+		npwPut o;
+		npc_part_put(o, serial, part, card.z[part]);
+		if (!npl_send(peer, o.b, true)) return false;
+	}
+	*bytes = total;
+	xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card to peer %i: %i parts, %i KB (deflated in %lld ms)", peer, (int)send.size(),
+		(int)(total >> 10), (npe_now() - t0) / 1000000);
+	return true;
+}
+
+// a STATE's card serial: random, so a peer cannot name the next one another gets
+static uint32_t npl_card_serial() {
+	static std::mt19937 gen{std::random_device{}()};
+	uint32_t s;
+	do s = gen(); while (!s || (s == npL.cardSerial));
+	npL.cardSerial = s;
+	return s;
+}
+
 // the host, as a frame end's machine is kept: a STATE to whoever wants one
 static void npl_after_keep(Computer* comp, int cur) {
 	if (npL.stateFor.empty() && !npL.stateAll) return;
+	nplCard card;
+	npl_card_take(comp, &card);
 	for (auto& it : npL.peers) {
 		nplPeer& p = it.second;
 		bool fresh = std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) != npL.stateFor.end();
 		if (!fresh && !(npL.stateAll && p.admitted)) continue;
+		// the card's parts it lacks first, on the same stream: they are in when the STATE is
+		const uint32_t serial = npl_card_serial();
+		uint64_t bytes = 0;
+		if (!npl_card_send(comp, it.first, p, card, serial, &bytes)) {
+			xlog(XLG_INPUT, XLL_WARN, "netplay: the SD card does not go to peer %i: let go", it.first);
+			p.gone = 1;
+			np_drop(it.first, "The SD card could not be sent to it");
+			continue;
+		}
 		std::vector<uint8_t> msg;
-		if (!npl_state_make(comp, cur, p.slot, p.apart > 0, &msg)) {
+		if (!npl_state_make(comp, cur, p.slot, p.apart > 0, card, serial, &msg)) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the machine does not go into a snapshot");
 			continue;
 		}
@@ -1431,6 +1560,17 @@ static void npl_after_keep(Computer* comp, int cur) {
 				if ((s != npLocal) || (g >= npL.from[npLocal])) p.out.add(s, g, npe_in(g).rec[s].data(), npe_in(g).rec[s].size());
 		}
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the machine at frame %i to peer %i (%i bytes)", cur, it.first, (int)msg.size());
+		// what it holds of the card from now on, as its machine takes the same writes
+		p.card.clear();
+		for (const auto& pp : card.m.parts) p.card[pp.first] = pp.second;
+		p.cardSerial = serial;
+		p.cardWant = false;		// this STATE brings what it lacked
+		if (!p.cardAnswer) p.cardWants = 0;		// a STATE for another reason ends a row of asks
+		p.cardAnswer = false;
+		if (bytes) {
+			std::lock_guard<std::mutex> lk(npL.mx);
+			npL.cardSent[it.first] = {bytes, msg.size(), serial};
+		}
 	}
 	npL.stateFor.clear();
 	npL.stateAll = 0;
@@ -2038,6 +2178,7 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
 	st->drift = g.u8() != 0;
+	if (!npc_get(g, &st->card, &st->cardMap, &st->cardSerial, &st->cardParts)) return false;
 	st->size = msg.size();
 	// a clock some hundred times the board's at most, as a turbo step goes
 	auto clock = [](double d) {return std::isfinite(d) && (d > 0) && (d <= 256);};
@@ -2477,8 +2618,27 @@ void np_sync_guest_pause(int on) {
 	npl_send(npL.hostPeer, o.b, true);
 }
 
+void np_sync_card_want(int peer, uint32_t serial, const std::vector<uint32_t>& parts) {
+	npwPut o;
+	o.u8(NPW_CARDWANT);
+	o.u32(serial);
+	o.var((uint32_t)parts.size());
+	for (uint32_t part : parts) o.var(part);
+	npl_send(peer, o.b, true);
+}
+
+std::map<int, npCardSent> np_sync_card_sent() {
+	std::lock_guard<std::mutex> lk(npL.mx);
+	return npL.cardSent;
+}
+
 void np_sync_end(Computer* comp) {
 	npl_parts_forget();
+	npc_guest_drop();
+	{
+		std::lock_guard<std::mutex> lk(npL.mx);
+		npL.cardSent.clear();
+	}
 	// a first STATE that did not go in leaves the session off, its settings in
 	if ((npL.state == NPS_OFF) && !npL.kept) return;
 	emu_lock();
@@ -2508,6 +2668,7 @@ void np_sync_end(Computer* comp) {
 		npl_reset();
 		pacing_np_scale(1.0);
 	}
+	npc_host_forget();
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the session is over on this side");
 }

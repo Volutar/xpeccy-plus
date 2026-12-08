@@ -86,6 +86,12 @@ endif()
 # sibling images: the side/part sets of file names, the app's own source
 add_executable(siblings-bench core/siblings/main.cpp ${XROOT}/src/xcore/siblings.cpp)
 
+# netplay's SD card from the host's to a guest's in memory: the app's own sources, Monocypher's hash
+set(MONO ${XROOT}/thirdparty/monocypher/src)
+add_executable(npcard-bench core/npcard/main.cpp ${XROOT}/src/xcore/npcard.cpp ${XROOT}/src/xcore/npwire.cpp ${MONO}/monocypher.c)
+target_include_directories(npcard-bench PRIVATE ${MONO})
+target_link_libraries(npcard-bench xpeccycore)
+
 # a folder volume taking writes, with FatFs (thirdparty/fatfs, ChaN's 1-clause BSD) as the guest
 set(FATFS ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/fatfs)
 add_executable(vfat-bench core/vfat/main.c ${FATFS}/ff.c ${FATFS}/ffunicode.c)
@@ -106,4 +112,5 @@ if(MINGW)
 	target_link_options(vfat-bench PRIVATE -static)
 	target_link_options(esp-bench PRIVATE -static)
 	target_link_options(siblings-bench PRIVATE -static)
+	target_link_options(npcard-bench PRIVATE -static)
 endif()

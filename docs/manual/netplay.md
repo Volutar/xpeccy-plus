@@ -112,9 +112,15 @@ CMOS or clock memory: yours is read again at the next switch of machine. While t
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
 
-A hard disk or SD card image does not come over: start with the same image on every
-computer. A program that writes to one can leave the copies different. A host whose Next
-runs on a card cannot be joined yet: you leave the session and are told why.
+The Next's SD card comes over: the card of a program the host opened, System/Next, or the
+host's own card image, up to 256 MB of files (the image itself up to 4 GB). Joining then
+takes longer: a message on the picture shows how much of the card has come, and the host's
+status bar shows it going out. What the machine writes to the card on your side is never
+saved, and your own card comes back with your next machine. A host whose card is a folder
+of its own cannot be joined: you leave the session and are told why.
+
+Other hard disk and SD card images do not come over: start with the same image on every
+computer. A program that writes to one can leave the copies different.
 
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with

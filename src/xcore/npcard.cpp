@@ -1,0 +1,470 @@
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <thread>
+#include <zlib.h>
+
+#include "npcard.h"
+#include "npwire.h"
+#include "monocypher.h"
+
+// NPW_CARD's two kinds
+enum {NPC_HEAD = 0, NPC_DATA};
+
+bool npcHash::operator==(const npcHash& o) const {
+	return !memcmp(b, o.b, sizeof(b));
+}
+
+npcHash npc_hash(const uint8_t* data, size_t n) {
+	npcHash h;
+	crypto_blake2b(h.b, sizeof(h.b), data, n);
+	return h;
+}
+
+uint32_t npc_part_sectors(uint32_t sectors, uint32_t part) {
+	uint64_t first = (uint64_t)part * SDC_PART;
+	if (first >= sectors) return 0;
+	return (uint32_t)std::min<uint64_t>(SDC_PART, sectors - first);
+}
+
+static uint32_t npc_parts_of(uint32_t sectors) {
+	return (uint32_t)(((uint64_t)sectors + SDC_PART - 1) / SDC_PART);
+}
+
+// STATE's card: [kind] and for NPC_CARD [serial 4][sectors 4][end 4][read only][n varint]{[part: the gap
+// after the last, varint][hash 16]}, for NPC_BIG [non-empty parts varint, 0: an image file over
+// the limit]
+void npc_put(npwPut& o, int kind, const npcManifest& m, uint32_t serial, uint32_t parts) {
+	o.u8(kind);
+	if (kind == NPC_BIG) o.var(parts);
+	if (kind != NPC_CARD) return;
+	o.u32(serial);
+	o.u32(m.sectors);
+	o.u32(m.end);
+	o.u8(m.ro);
+	o.var((uint32_t)m.parts.size());
+	int64_t last = -1;
+	for (const auto& p : m.parts) {
+		o.var((uint32_t)(p.first - last - 1));
+		o.bytes(p.second.b, sizeof(p.second.b));
+		last = p.first;
+	}
+}
+
+bool npc_get(npwGet& g, int* kind, npcManifest* m, uint32_t* serial, uint32_t* parts) {
+	*kind = g.u8();
+	m->sectors = 0;
+	m->end = 0;
+	m->ro = 0;
+	m->parts.clear();
+	*serial = 0;
+	*parts = 0;
+	if (*kind == NPC_BIG) *parts = g.var();
+	if (*kind != NPC_CARD) return !g.bad && (*kind <= NPC_BIG);
+	*serial = g.u32();
+	m->sectors = g.u32();
+	m->end = g.u32();
+	m->ro = g.u8();
+	uint32_t n = g.var();
+	if (g.bad || !m->sectors || (m->sectors > NPC_SECTORS_MAX) || (m->end > m->sectors) || (m->ro > 1) || (n > NPC_PARTS_MAX)) return false;
+	const uint32_t of = npc_parts_of(m->sectors);
+	int64_t last = -1;
+	for (uint32_t i = 0; i < n; i++) {
+		int64_t at = last + 1 + (int64_t)g.var();
+		const uint8_t* h = g.bytes(16);
+		if (g.bad || !h || (at >= of)) return false;
+		npcHash hh;
+		memcpy(hh.b, h, sizeof(hh.b));
+		m->parts.push_back({(uint32_t)at, hh});
+		last = at;
+	}
+	return true;
+}
+
+void npc_head_put(npwPut& o, uint32_t serial, uint32_t parts, uint32_t bytes) {
+	o.u8(NPW_CARD);
+	o.u8(NPC_HEAD);
+	o.u32(serial);
+	o.var(parts);
+	o.var(bytes);
+}
+
+void npc_part_put(npwPut& o, uint32_t serial, uint32_t part, const std::vector<uint8_t>& deflated) {
+	o.u8(NPW_CARD);
+	o.u8(NPC_DATA);
+	o.u32(serial);
+	o.var(part);
+	o.bytes(deflated.data(), deflated.size());
+}
+
+// a part as the machine reads it: a sector that does not read, FF (as sdcRdSector has it)
+static void npc_read_part(SDCard* sdc, uint32_t part, uint8_t* buf) {
+	const uint32_t n = npc_part_sectors(sdc->maxlba, part);
+	if (sdc->file && !sdc->vfat && !sdc->mem) {
+		// an image file in one read: whole sectors only, as sdcRdSector takes them
+		size_t k = 0;
+		if (!x_fseek(sdc->file, (long long)part * SDC_PART * 512, SEEK_SET)) k = fread(buf, 512, n, sdc->file);
+		if (k < n) memset(buf + k * 512, 0xff, (size_t)(n - k) * 512);
+		return;
+	}
+	for (uint32_t i = 0; i < n; i++) {
+		uint32_t lba = part * SDC_PART + i;
+		if (!sdc_read_lba(sdc, lba, buf + i * 512)) memset(buf + i * 512, 0xff, 512);
+	}
+}
+
+// what a blank card of that end reads in the part: zeros before it, FF from it on
+static bool npc_blank(const uint8_t* buf, uint32_t part, uint32_t n, uint32_t end) {
+	for (uint32_t i = 0; i < n; i++) {
+		const uint8_t want = (part * SDC_PART + i < end) ? 0x00 : 0xff;
+		const uint8_t* s = buf + i * 512;
+		if (s[0] != want) return false;
+		if (memcmp(s, s + 1, 511)) return false;
+	}
+	return true;
+}
+
+// where the card stops reading: past a short image file's end sectors read as FF
+static uint32_t npc_end(SDCard* sdc) {
+	if (sdc->mem) return std::min(sdc->mem->end, sdc->maxlba);
+	if (!sdc->file) return sdc->maxlba;
+	x_fseek(sdc->file, 0, SEEK_END);
+	long long size = x_ftell(sdc->file);
+	if (size < 0) return 0;
+	return (uint32_t)std::min<long long>(size >> 9, sdc->maxlba);
+}
+
+// --- host ---
+
+static struct {
+	SDCard* sdc = nullptr;
+	unsigned gen = 0;
+	uint32_t sectors = 0;
+	uint32_t end = 0;
+	std::vector<uint8_t> stale;	// a part to read again
+	std::vector<uint8_t> blank;	// reads as a blank card's
+	std::vector<npcHash> hash;
+} npcH;
+
+// the guest's own card in memory, hashed as it reads
+static struct {
+	SDCard* sdc = nullptr;
+	unsigned gen = 0;
+	uint32_t end = 0;
+	std::vector<uint8_t> stale;
+	std::vector<npcHash> hash;
+} npcG;
+
+static void npc_written(SDCard* sdc, unsigned int lba) {
+	const uint32_t n = lba / SDC_PART;
+	if ((sdc == npcH.sdc) && (n < npcH.stale.size())) npcH.stale[n] = 1;
+	if ((sdc == npcG.sdc) && (n < npcG.stale.size())) npcG.stale[n] = 1;
+}
+
+void npc_install() {
+	sdc_written = npc_written;
+}
+
+void npc_host_forget() {
+	npcH.sdc = nullptr;
+	npcH.stale.clear();
+	npcH.blank.clear();
+	npcH.hash.clear();
+}
+
+bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
+	m->sectors = 0;
+	m->end = 0;
+	m->ro = 0;
+	m->parts.clear();
+	*parts = 0;
+	if (!sdc || !sdc->image || !(sdc->vfat || sdc->file || sdc->mem) || !sdc->maxlba || (sdc->maxlba > NPC_SECTORS_MAX)) return false;
+	const uint32_t of = npc_parts_of(sdc->maxlba);
+	if ((sdc != npcH.sdc) || (sdc->gen != npcH.gen) || (sdc->maxlba != npcH.sectors)) {
+		npcH.sdc = sdc;
+		npcH.gen = sdc->gen;
+		npcH.sectors = sdc->maxlba;
+		npcH.end = npc_end(sdc);
+		npcH.stale.assign(of, 1);
+		npcH.blank.assign(of, 1);
+		npcH.hash.assign(of, npcHash{});
+	}
+	// a moved end: the parts it crossed read otherwise
+	const uint32_t end = npc_end(sdc);
+	if (end != npcH.end) {
+		uint32_t a = std::min(end, npcH.end) / SDC_PART;
+		uint32_t b = std::min<uint32_t>(of - 1, std::max(end, npcH.end) / SDC_PART);
+		for (uint32_t i = a; i <= b; i++) npcH.stale[i] = 1;
+		npcH.end = end;
+	}
+	std::vector<uint8_t> buf(NPC_PART_BYTES);
+	uint32_t count = 0;
+	for (uint32_t i = 0; i < of; i++) {
+		if (npcH.stale[i]) {
+			const uint32_t n = npc_part_sectors(sdc->maxlba, i);
+			npc_read_part(sdc, i, buf.data());
+			npcH.blank[i] = npc_blank(buf.data(), i, n, end) ? 1 : 0;
+			if (!npcH.blank[i]) npcH.hash[i] = npc_hash(buf.data(), (size_t)n * 512);
+			npcH.stale[i] = 0;
+		}
+		if (npcH.blank[i]) continue;
+		count++;
+		if (count <= NPC_PARTS_MAX) m->parts.push_back({i, npcH.hash[i]});
+	}
+	*parts = count;
+	if (count > NPC_PARTS_MAX) {
+		m->parts.clear();
+		return false;
+	}
+	m->sectors = sdc->maxlba;
+	m->end = end;
+	m->ro = ((sdc->vfat && !sdc->vfat->writable) || (sdc->mem && sdc->mem->ro)) ? 1 : 0;
+	return true;
+}
+
+static bool npc_deflate(const std::vector<uint8_t>& raw, std::vector<uint8_t>* out) {
+	uLongf zlen = compressBound((uLong)raw.size());
+	out->resize(zlen);
+	if (compress2(out->data(), &zlen, raw.data(), (uLong)raw.size(), 1) != Z_OK) return false;
+	out->resize(zlen);
+	return true;
+}
+
+bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<std::vector<uint8_t>>* out) {
+	out->assign(parts.size(), std::vector<uint8_t>());
+	const size_t lanes = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
+	std::vector<std::vector<uint8_t>> raw(lanes);
+	for (size_t at = 0; at < parts.size(); at += lanes) {
+		const size_t n = std::min(lanes, parts.size() - at);
+		for (size_t i = 0; i < n; i++) {
+			const uint32_t s = npc_part_sectors(sdc->maxlba, parts[at + i]);
+			if (!s) return false;
+			raw[i].resize((size_t)s * 512);
+			npc_read_part(sdc, parts[at + i], raw[i].data());
+		}
+		std::vector<std::thread> th;
+		std::vector<char> ok(n, 0);
+		for (size_t i = 0; i < n; i++)
+			th.emplace_back([&, i]() {ok[i] = npc_deflate(raw[i], &(*out)[at + i]) ? 1 : 0;});
+		for (auto& x : th) x.join();
+		for (size_t i = 0; i < n; i++)
+			if (!ok[i]) return false;
+	}
+	return true;
+}
+
+// --- guest ---
+
+static struct {
+	bool on = false;
+	uint32_t serial = 0;
+	int of = 0;			// parts the head said
+	uint64_t total = 0;		// their deflated bytes, as the head said
+	uint64_t got = 0;
+	std::map<uint32_t, std::pair<uint8_t*, uint32_t>> parts;	// part: its bytes (NPC_PART_BYTES), inflated length
+	// parts of a try that lacked others, their hashes checked: the next one takes them
+	std::map<uint32_t, std::pair<npcHash, uint8_t*>> kept;
+} npcIn;
+
+static void npc_guest_drop_parts() {
+	for (auto& p : npcIn.parts) free(p.second.first);
+	npcIn.parts.clear();
+}
+
+static void npc_guest_drop_kept() {
+	for (auto& p : npcIn.kept) free(p.second.second);
+	npcIn.kept.clear();
+}
+
+// a transfer that cannot go on: what came of it goes
+static bool npc_guest_fail() {
+	npc_guest_drop_parts();
+	npcIn.on = false;
+	return false;
+}
+
+size_t npc_guest_kept() {
+	return npcIn.kept.size();
+}
+
+void npc_guest_drop() {
+	npc_guest_drop_parts();
+	npc_guest_drop_kept();
+	npcIn.on = false;
+	npcIn.of = 0;
+	npcIn.total = 0;
+	npcIn.got = 0;
+}
+
+// [NPC_HEAD][serial 4][parts varint][deflated bytes varint]
+static bool npc_guest_head(npwGet& g) {
+	if (g.u8() != NPC_HEAD) return false;
+	const uint32_t serial = g.u32();
+	const uint32_t of = g.var();
+	const uint32_t total = g.var();
+	npc_guest_drop_parts();
+	npcIn.on = false;
+	npcIn.got = 0;
+	if (g.bad || g.n || (of > NPC_PARTS_MAX)) return false;
+	npcIn.on = true;
+	npcIn.serial = serial;
+	npcIn.of = (int)of;
+	npcIn.total = total;
+	return true;
+}
+
+// [NPC_DATA][serial 4][part varint][deflated]
+static bool npc_guest_part(npwGet& g) {
+	if (g.u8() != NPC_DATA) return false;
+	const uint32_t serial = g.u32();
+	const uint32_t part = g.var();
+	if (g.bad || !npcIn.on || (serial != npcIn.serial)) return false;
+	if ((part >= npc_parts_of(NPC_SECTORS_MAX)) || npcIn.parts.count(part) || ((int)npcIn.parts.size() >= npcIn.of))
+		return npc_guest_fail();
+	uint8_t* buf = (uint8_t*)calloc(1, NPC_PART_BYTES);
+	if (!buf) return npc_guest_fail();
+	uLongf len = NPC_PART_BYTES;
+	if ((uncompress(buf, &len, g.p, (uLong)g.n) != Z_OK) || !len || (len % 512)) {
+		free(buf);
+		return npc_guest_fail();
+	}
+	npcIn.got += g.n;
+	npcIn.parts[part] = {buf, (uint32_t)len};
+	return true;
+}
+
+int npc_guest_in(npwGet& g) {
+	if (!g.n) return 0;
+	if (g.p[0] == NPC_HEAD) return npc_guest_head(g) ? 1 : 0;
+	if (g.p[0] == NPC_DATA) return npc_guest_part(g) ? 2 : 0;
+	return 0;
+}
+
+void npc_guest_progress(uint32_t* serial, uint64_t* got, uint64_t* total, int* parts, int* of) {
+	*serial = npcIn.serial;
+	*got = npcIn.got;
+	*total = std::max(npcIn.total, npcIn.got);
+	*parts = (int)npcIn.parts.size();
+	*of = npcIn.on ? npcIn.of : 0;
+}
+
+// a part of the card in memory, as it reads, hashed (kept until the machine writes to it)
+static bool npc_guest_hash(SDCard* sdc, uint32_t part, npcHash* h) {
+	if (!sdc->mem) return false;
+	const uint32_t of = npc_parts_of(sdc->maxlba);
+	if (part >= of) return false;
+	if ((sdc != npcG.sdc) || (sdc->gen != npcG.gen) || (npcG.stale.size() != of)) {
+		npcG.sdc = sdc;
+		npcG.gen = sdc->gen;
+		npcG.end = npc_end(sdc);
+		npcG.stale.assign(of, 1);
+		npcG.hash.assign(of, npcHash{});
+	}
+	// a write past the end moved it: the parts it crossed read zeros where they read FF
+	const uint32_t end = npc_end(sdc);
+	if (end != npcG.end) {
+		uint32_t a = std::min(end, npcG.end) / SDC_PART;
+		uint32_t b = std::min<uint32_t>(of - 1, std::max(end, npcG.end) / SDC_PART);
+		for (uint32_t i = a; i <= b; i++) npcG.stale[i] = 1;
+		npcG.end = end;
+	}
+	if (npcG.stale[part]) {
+		const uint32_t n = npc_part_sectors(sdc->maxlba, part);
+		std::vector<uint8_t> buf((size_t)n * 512);
+		npc_read_part(sdc, part, buf.data());
+		npcG.hash[part] = npc_hash(buf.data(), buf.size());
+		npcG.stale[part] = 0;
+	}
+	*h = npcG.hash[part];
+	return true;
+}
+
+bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem** out, std::vector<uint32_t>* want) {
+	*out = nullptr;
+	want->clear();
+	const bool mine = npcIn.on && (npcIn.serial == serial);
+	// where each part comes from
+	enum {WANT = 0, CAME, HELD, KEPT};	// asked for; came, its hash checked; the card in; kept from a try before
+	std::vector<int> from(m.parts.size(), WANT);
+	for (size_t i = 0; i < m.parts.size(); i++) {
+		const uint32_t part = m.parts[i].first;
+		const uint32_t len = npc_part_sectors(m.sectors, part) * 512;
+		auto it = mine ? npcIn.parts.find(part) : npcIn.parts.end();
+		npcHash h;
+		if ((it != npcIn.parts.end()) && (it->second.second == len)) {
+			// what reads past the end is FF whatever the bytes are
+			for (uint32_t s = 0; s < len / 512; s++)
+				if (part * SDC_PART + s >= m.end) memset(it->second.first + s * 512, 0xff, 512);
+			if (npc_hash(it->second.first, len) == m.parts[i].second) {
+				from[i] = CAME;
+				continue;
+			}
+		}
+		auto k = npcIn.kept.find(part);
+		if ((k != npcIn.kept.end()) && (k->second.first == m.parts[i].second)) {
+			from[i] = KEPT;
+			continue;
+		}
+		if (sdc && sdc->mem && (sdc->maxlba == m.sectors) && (sdc->mem->end == m.end) && npc_guest_hash(sdc, part, &h) && (h == m.parts[i].second)) {
+			from[i] = HELD;
+			continue;
+		}
+		want->push_back(part);
+	}
+	if (!want->empty()) {
+		// kept: this card's parts alone, as they are in it - a host's parts of no card it has go
+		std::map<uint32_t, npcHash> in(m.parts.begin(), m.parts.end());
+		for (auto k = npcIn.kept.begin(); k != npcIn.kept.end();) {
+			auto f = in.find(k->first);
+			if ((f != in.end()) && (f->second == k->second.first)) {
+				++k;
+				continue;
+			}
+			free(k->second.second);
+			k = npcIn.kept.erase(k);
+		}
+		// what came and checked out waits for the next try, which brings only the rest
+		for (size_t i = 0; i < m.parts.size(); i++) {
+			if (from[i] != CAME) continue;
+			auto it = npcIn.parts.find(m.parts[i].first);
+			auto k = npcIn.kept.find(m.parts[i].first);
+			if (k != npcIn.kept.end()) free(k->second.second);
+			npcIn.kept[m.parts[i].first] = {m.parts[i].second, it->second.first};
+			npcIn.parts.erase(it);
+		}
+		return false;
+	}
+	sdcMem* card = sdc_mem_create(m.sectors);
+	if (!card) return false;
+	card->end = m.end;
+	card->held = (unsigned int)m.parts.size();
+	card->cap = std::min<unsigned int>(card->parts, NPC_HELD_MAX);
+	for (size_t i = 0; i < m.parts.size(); i++) {
+		const uint32_t part = m.parts[i].first;
+		if (from[i] == CAME) {
+			auto it = npcIn.parts.find(part);
+			card->part[part] = it->second.first;
+			npcIn.parts.erase(it);
+		} else if (from[i] == KEPT) {
+			auto k = npcIn.kept.find(part);
+			card->part[part] = k->second.second;
+			npcIn.kept.erase(k);
+		} else {
+			uint8_t* buf = (uint8_t*)malloc(NPC_PART_BYTES);
+			if (!buf) {
+				sdc_mem_free(card);
+				return false;
+			}
+			if (sdc->mem->part[part]) memcpy(buf, sdc->mem->part[part], NPC_PART_BYTES);
+			else memset(buf, 0x00, NPC_PART_BYTES);
+			card->part[part] = buf;
+		}
+		// past the end: zeros, as a write moving the end finds them (sdc_mem_grow)
+		const uint32_t n = npc_part_sectors(m.sectors, part);
+		for (uint32_t s = 0; s < SDC_PART; s++)
+			if ((s >= n) || (part * SDC_PART + s >= m.end)) memset(card->part[part] + s * 512, 0x00, 512);
+	}
+	npc_guest_drop();
+	*out = card;
+	return true;
+}

@@ -192,6 +192,10 @@ void MainWin::netStateTaken() {
 	NL().getSince = 0;
 }
 
+void MainWin::netMachineComing() {
+	NL().getSince = 0;
+}
+
 // the last join asked for again, as it was: the bar says how it goes (netUpdate)
 void MainWin::netJoinAgain() {
 	npJoinConf c;

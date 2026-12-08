@@ -7,10 +7,12 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
 #include "../libxpeccy/npinput.h"
+#include "npcard.h"
 
 // a session is on: input goes through the slots
 extern std::atomic<int> npOn;
@@ -157,6 +159,10 @@ struct npSyncState {
 	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
 	size_t szxLen = 0;
 	bool drift = false;		// sent for this side's sums gone apart: its own machine told against it
+	int card = 0;			// the Next's SD card: NPC_* (npcard.h)
+	npcManifest cardMap;		// ...NPC_CARD: its parts, which came before it as serial
+	uint32_t cardSerial = 0;
+	uint32_t cardParts = 0;		// ...NPC_BIG: its non-empty parts, 0 an image file over the limit
 	size_t size = 0;		// the message's bytes
 };
 bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState*);
@@ -167,6 +173,17 @@ bool np_sync_state_pre(Computer*, const npSyncState&);
 bool np_sync_state_in(Computer*, int peer, const npSyncState&);
 // the session over on this side (out of the lock)
 void np_sync_end(Computer*);
+// guest: the parts of the host's SD card a STATE of serial lacks (npc_guest_make): the host
+// sends it the machine again with them
+void np_sync_card_want(int peer, uint32_t serial, const std::vector<uint32_t>& parts);
+// host: the card's parts the last STATE to each peer that took some went with: their bytes,
+// the bytes of the STATE behind them, and which sending it was
+struct npCardSent {
+	uint64_t parts = 0;
+	uint64_t after = 0;
+	uint32_t serial = 0;
+};
+std::map<int, npCardSent> np_sync_card_sent();
 // a guest's own settings a session put the host's in place of, for the config file: false
 // with none kept (not a guest)
 struct npOwnConf {

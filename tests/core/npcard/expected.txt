@@ -1,0 +1,25 @@
+== image
+  manifest made: 16384 sectors, end 10247, 3 parts: 0 2 5
+  sent 3 parts
+  made: every sector alike (16384)
+  read only on the wire: 1
+== writes
+  3 parts, 2 changed
+  made from the guest's own, nothing sent: every sector alike (16384)
+== drift
+  wants 1 parts: 0
+  sent 1 parts
+  made again: every sector alike (16384)
+== end
+  past the end: every sector alike (16384)
+  end now 12001, 3 parts
+  made: every sector alike (16384)
+  end now 16001, 4 parts
+  made: every sector alike (16384)
+== hostile
+  2000 broken: 1465 refused, 535 read, 0 out of bounds, 163 made
+  wants 1 parts: 1
+  wants 1 parts: 2
+  kept from a try: 1, after another card's: 0
+  a sector a MB, 400 MB: 320 took, 320 parts held, full 1
+  closed in memory: no card

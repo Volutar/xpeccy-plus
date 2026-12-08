@@ -1730,15 +1730,23 @@ bool xm_next_launch_in() {
 	return sdc_launch_in(conf.zx->sdc);
 }
 
-// A netplay guest's Next with no card, as the host's: the user's card set aside the same way
+// A netplay guest's Next with no card, as the host's, or with the host's card held in memory:
+// the user's card set aside the same way
+static const char* const hostCard = "The host's SD card";	// the card in memory's label
 static std::string noneAside;		// the card taken out ("" none)
 static int noneLock = 0;		// ...its lock switch
-static bool nextNone = false;		// ...while the slot stays empty
+static bool nextNone = false;		// ...while the slot stays empty or holds the host's card
+
+// the slot as a session left it: empty, or the host's card in memory
+static bool xm_next_none_in() {
+	SDCard* sdc = conf.zx->sdc;
+	return nextNone && (!sdc->image || sdc->mem);
+}
 
 // the card the user put in: the one in the slot unless a card of the Next's stands in for it
 static std::string xm_next_user_card() {
 	Computer* comp = conf.zx;
-	if (nextNone && !comp->sdc->image) return noneAside;
+	if (xm_next_none_in()) return noneAside;
 	if (xm_next_launch_in()) return launchAside;
 	if (xm_next_own_in()) return nextAside;
 	return comp->sdc->image ? comp->sdc->image : "";
@@ -1747,7 +1755,7 @@ static std::string xm_next_user_card() {
 // ...and its lock switch
 static int xm_next_user_lock() {
 	Computer* comp = conf.zx;
-	if (nextNone && !comp->sdc->image) return noneLock;
+	if (xm_next_none_in()) return noneLock;
 	return xm_next_launch_in() ? launchLock : comp->sdc->lock;
 }
 
@@ -1788,8 +1796,9 @@ static QString xm_next_own() {
 // another in or leaves the machine next (a big folder takes seconds)
 static void xm_next_card_back() {
 	if (nextNone) {
+		const bool in = xm_next_none_in();
 		nextNone = false;
-		if (!conf.zx->sdc->image) {
+		if (in) {
 			sdc_mount_later(conf.zx->sdc, QString::fromLocal8Bit(noneAside.c_str()));
 			sdcSetLock(conf.zx->sdc, noneLock);
 			noneAside.clear();
@@ -1871,6 +1880,26 @@ void xm_next_card_none() {
 	nextIn.clear();
 	noneAside = user;
 	nextNone = true;
+}
+
+void xm_next_card_session(sdcMem* mem, unsigned int sectors) {
+	Computer* comp = conf.zx;
+	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) {
+		sdc_mem_free(mem);
+		return;
+	}
+	if (!xm_next_none_in()) {
+		std::string user = xm_next_user_card();
+		int lock = xm_next_user_lock();
+		sdc_mount(comp->sdc, QString());
+		noneLock = lock;
+		launchAside.clear();
+		nextAside.clear();
+		nextIn.clear();
+		noneAside = user;
+		nextNone = true;
+	}
+	sdcSetMemory(comp->sdc, hostCard, mem, sectors);
 }
 
 bool xm_next_wants_card() {

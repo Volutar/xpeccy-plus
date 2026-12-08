@@ -18,6 +18,7 @@
 
 #define NP_MAX_PEERS 8			// links a host holds
 #define NP_HOST_ID 0			// the host, as its guests see it
+#define NP_BACKLOG (1100 * 64)		// = NP_FRAG * NP_WINDOW: a stream with more queued is busy with a big message
 
 enum {NP_ROLE_OFF = 0, NP_ROLE_HOST, NP_ROLE_GUEST};
 
@@ -58,6 +59,7 @@ struct npPeerInfo {
 	int ping;		// ms, -1 not yet
 	int loss;		// % of the last pings (netplay_chan.h), -1 not known
 	uint64_t resent = 0;	// stream fragments sent again
+	uint64_t queued = 0;	// stream bytes not yet acknowledged
 	int quiet = 0;		// ms it had not been heard from, as of this status
 };
 

@@ -16,7 +16,7 @@
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
 // the messages' format, raised by hand with any change to them (the machine is the core's hash)
-#define NP_PROTO	2
+#define NP_PROTO	3
 
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known to 4]}
@@ -40,6 +40,10 @@ enum {
 			// this, and the guest takes its hands back)
 	NPW_WAIT,	// host: [seconds left]{[name][why]} the game waits for the guests lost; none: no
 			// more (a guest before it ignores this and shows the hold)
+	NPW_CARD,	// host: the Next's SD card, before the STATE it goes with (npcard.cpp): a head
+			// [0][serial 4][parts varint][deflated bytes varint], then each part
+			// [1][serial 4][part varint][deflated]
+	NPW_CARDWANT,	// guest: [serial 4][n varint]{[part varint]} the parts a STATE of serial lacks
 };
 
 // a slot; none, its pointer shown (navigator); none. A navigator with a slot: a player drawing

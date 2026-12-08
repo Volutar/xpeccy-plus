@@ -40,6 +40,7 @@ class QPushButton;
 #include "xgui/bezelsheet.h"
 #include "xgui/snownotice.h"
 #include "xgui/netplaywin.h"
+#include "xcore/npsync.h"
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -764,6 +765,14 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
 		bool netTakeMachine(const std::string& sig, const std::string& hints, std::string* why);
 		void netLeaveSaying(const QString& text);
+		// the host's SD card coming (guest) or going to each guest (host), as the bars show it
+		void netCardIn(const std::vector<uint8_t>& msg);
+		void netMachineComing();		// guest: the host's machine on its way, its wait counted from now
+		qint64 netCardSaidAt = 0;
+		int netCardWants = 0;
+		QMap<int, npCardSent> netCardOut;	// host: the card on its way to each guest
+		QMap<int, uint32_t> netCardOutSeen;	// ...by which sending, once shown
+		void netCardOutShow(const npStatus& st);
 		unsigned netBorrowFor = 0;		// the attempt a refusal's machine was taken for: once each
 		QMap<int, netBuild> netPeerBuild;	// host: each guest's, from its HELLO, for the roster
 		int netResyncSeen = 0;			// resyncs said: one with a build of another core says so

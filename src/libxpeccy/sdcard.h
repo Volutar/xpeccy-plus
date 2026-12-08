@@ -3,6 +3,11 @@
 #include <stdio.h>
 
 #include "vfat.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "defines.h"
 
 /*
@@ -28,6 +33,20 @@ enum {
 #define	R1_ERASE_SEQ	(1<<4)
 #define	R1_ADDRESS_ERR	(1<<5)
 #define	R1_PARAM_ERR	(1<<6)
+
+// A card held in memory (a netplay guest's copy of the host's): parts of SDC_PART sectors,
+// one that was never written reads as zeros
+#define SDC_PART	2048		// sectors in a part: 1 MB
+typedef struct {
+	unsigned int parts;		// the card's sectors / SDC_PART, rounded up
+	unsigned char** part;		// SDC_PART * 512 bytes each, NULL: zeros
+	unsigned int held;		// parts made
+	unsigned int cap;		// ...at most: a write that needs another fails and sets full
+	int full;
+	unsigned int end;		// FF from here on, as past a short image's end; a write moves it
+	int ro;				// takes no writes whatever the lock says
+} sdcMem;
+
 typedef struct {
 	unsigned on:1;
 	unsigned cs:1;
@@ -62,6 +81,8 @@ typedef struct {
 	char* image;		// image file name, or the mounted host folder
 	FILE* file;		// image file
 	vFat* vfat;		// synthetic volume, when a folder is mounted
+	sdcMem* mem;		// a card held in memory, nothing on the host (image: its label)
+	unsigned int gen;	// moves whenever the card is taken out, put in or read anew
 	struct {		// data buffer
 		int pos;
 		unsigned char data[515];	// data packet: token(1),data(512),crc(2)
@@ -90,6 +111,12 @@ SDCard* sdc_create_spec(void);
 void sdc_power_on(SDCard*);	// spec cards: the supply comes up, back in SD mode and idle
 
 void sdcSetImage(SDCard*,const char*);
+// a card that lives in memory: the card takes mem; label stands where a file's name would
+sdcMem* sdc_mem_create(unsigned int sectors);	// all zeros, NULL: no memory
+void sdc_mem_free(sdcMem*);
+void sdcSetMemory(SDCard*, const char* label, sdcMem* mem, unsigned int sectors);
+// a sector the machine wrote and the card took (its LBA), any kind of card; NULL: none told
+extern void (*sdc_written)(SDCard*, unsigned int lba);
 void sdcSetFolder(SDCard*,const char*,vFat*);
 void sdcSetUnread(SDCard*,const char*);	// a folder's path kept, nothing read: it reads as no card
 int sdc_unread(SDCard*);			// ...and is one such
@@ -101,3 +128,7 @@ unsigned long long sdc_dir_print(SDCard*);	// what it holds as the guest reads i
 
 void sdcOpenFile(SDCard*);
 void sdcCloseFile(SDCard*);
+
+#ifdef __cplusplus
+}
+#endif
