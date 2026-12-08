@@ -765,8 +765,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool netBorrowSaid = true;		// the borrowed settings said at the session's end
 		bool netTakeMachine(const std::string& sig, const std::string& hints, std::string* why);
 		void netLeaveSaying(const QString& text);
-		// the host's SD card: guest, its parts as they come and the STATEs that lacked some in a
-		// row; host, each guest's last card sent, its bytes, as the status bar shows it
+		// the host's SD card coming (guest) or going to each guest (host), as the bars show it
 		void netCardIn(const std::vector<uint8_t>& msg);
 		void netMachineComing();		// guest: the host's machine on its way, its wait counted from now
 		qint64 netCardSaidAt = 0;

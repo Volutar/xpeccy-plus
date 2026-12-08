@@ -6,6 +6,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <random>
 #include <string.h>
 #include <vector>
 
@@ -956,6 +957,9 @@ typedef struct {
 	npwOut out;			// what it has not acknowledged
 	std::map<uint32_t, npcHash> card;	// host: the SD card's parts it holds, as the last STATE left them
 	uint32_t cardSerial = 0;	// host: that STATE's card serial: a CARDWANT of an older one is late
+	bool cardWant = false;		// host: it asked for parts, answered once its stream is through
+	bool cardAnswer = false;	// host: the next STATE to it answers that
+	int cardWants = 0;		// host: its asks answered in a row
 } nplPeer;
 
 static struct {
@@ -1288,9 +1292,15 @@ static void npl_take_inbox() {
 			const uint32_t serial = g.u32();
 			uint32_t n = g.var();
 			if (g.bad || (n > NPC_PARTS_MAX)) continue;
-			if (serial != p.cardSerial) continue;		// a STATE since has answered it
+			if ((serial != p.cardSerial) || p.cardWant) continue;		// late, or one in flight
+			if (++p.cardWants > NPC_WANT_MAX) {
+				xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i asks for the SD card's parts over and over: let go", m.first);
+				p.gone = 1;
+				np_drop(m.first, "It kept asking for the SD card");
+				continue;
+			}
 			for (uint32_t i = 0; (i < n) && !g.bad; i++) p.card.erase(g.var());
-			if (std::find(npL.stateFor.begin(), npL.stateFor.end(), m.first) == npL.stateFor.end()) npL.stateFor.push_back(m.first);
+			p.cardWant = true;
 			xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i lacks %u parts of the SD card: the machine again", m.first, n);
 		} else if ((m.second[0] == NPW_HOLD) && !npL.host && (m.first == npL.hostPeer) && (m.second.size() >= 6)) {
 			npwGet g(m.second.data() + 1, m.second.size() - 1);
@@ -1319,6 +1329,22 @@ static void npl_take_inbox() {
 		it->second.slot = r.second;
 		if (it->second.admitted) npL.stateAll = 1;
 		xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i from slot %i to %i", r.first, old, r.second);
+	}
+	// an ask for parts is answered once what went to that peer before is through: one card at a time
+	bool asked = false;
+	for (auto& it : npL.peers) asked |= it.second.cardWant;
+	if (npL.host && asked) {
+		const npStatus st = np_status();
+		for (auto& it : npL.peers) {
+			nplPeer& p = it.second;
+			if (!p.cardWant || p.gone) continue;
+			bool busy = false;
+			for (const npPeerInfo& pi : st.peers) busy |= (pi.id == it.first) && (pi.queued >= NP_BACKLOG);
+			if (busy) continue;
+			p.cardWant = false;
+			p.cardAnswer = true;
+			if (std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) == npL.stateFor.end()) npL.stateFor.push_back(it.first);
+		}
 	}
 }
 
@@ -1424,9 +1450,7 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	return true;
 }
 
-// The Next's SD card as the machine sees it at a STATE's frame end (its writes made: the frame
-// is final): a program's own card (a launch card, System/Next) or an image file of the host's
-// within the limits; a folder of the host's is not sent
+// the Next's card at a STATE's frame end: a program's own card or a host's image within the limits
 static void npl_card_take(Computer* comp, nplCard* c) {
 	c->kind = NPC_NONE;
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return;
@@ -1453,9 +1477,7 @@ static void npl_card_take(Computer* comp, nplCard* c) {
 	if (ns > 50000000LL) xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card read for a STATE in %lld ms", ns / 1000000);
 }
 
-// a peer's parts of the card it lacks, before its STATE: a head with their count and size first
-// (the guest shows the transfer), deflated as they are needed and kept for this frame end's
-// other peers. *bytes: what went
+// the parts a peer lacks, before its STATE, a head first; deflated once per frame end. *bytes: sent
 static bool npl_card_send(Computer* comp, int peer, nplPeer& p, nplCard& card, uint32_t serial, uint64_t* bytes) {
 	*bytes = 0;
 	if (card.kind != NPC_CARD) return true;
@@ -1488,6 +1510,15 @@ static bool npl_card_send(Computer* comp, int peer, nplPeer& p, nplCard& card, u
 	return true;
 }
 
+// a STATE's card serial: random, so a peer cannot name the next one another gets
+static uint32_t npl_card_serial() {
+	static std::mt19937 gen{std::random_device{}()};
+	uint32_t s;
+	do s = gen(); while (!s || (s == npL.cardSerial));
+	npL.cardSerial = s;
+	return s;
+}
+
 // the host, as a frame end's machine is kept: a STATE to whoever wants one
 static void npl_after_keep(Computer* comp, int cur) {
 	if (npL.stateFor.empty() && !npL.stateAll) return;
@@ -1498,7 +1529,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		bool fresh = std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) != npL.stateFor.end();
 		if (!fresh && !(npL.stateAll && p.admitted)) continue;
 		// the card's parts it lacks first, on the same stream: they are in when the STATE is
-		const uint32_t serial = ++npL.cardSerial;
+		const uint32_t serial = npl_card_serial();
 		uint64_t bytes = 0;
 		if (!npl_card_send(comp, it.first, p, card, serial, &bytes)) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the SD card does not go to peer %i: let go", it.first);
@@ -1533,6 +1564,9 @@ static void npl_after_keep(Computer* comp, int cur) {
 		p.card.clear();
 		for (const auto& pp : card.m.parts) p.card[pp.first] = pp.second;
 		p.cardSerial = serial;
+		p.cardWant = false;		// this STATE brings what it lacked
+		if (!p.cardAnswer) p.cardWants = 0;		// a STATE for another reason ends a row of asks
+		p.cardAnswer = false;
 		if (bytes) {
 			std::lock_guard<std::mutex> lk(npL.mx);
 			npL.cardSent[it.first] = {bytes, msg.size(), serial};

@@ -244,6 +244,38 @@ int main(int argc, char** argv) {
 	}
 	npc_guest_drop();
 	std::printf("  2000 broken: %i refused, %i read, %i out of bounds, %i made\n", refused, read, bad, made);
+	// a try that lacked a part keeps what came; a try of a card without it lets it go
+	{
+		SDCard* fresh = sdcCreate();
+		const uint32_t of = (m.sectors + SDC_PART - 1) / SDC_PART;
+		npcHash none{};
+		none.b[0] = 1;
+		npcManifest one{m.sectors, m.end, 0, {m.parts[0], {(m.parts[0].first + 1) % of, none}}};
+		send_parts(host, one, nullptr, 31);
+		make(fresh, one, 31);
+		const size_t a = npc_guest_kept();
+		npcManifest other{m.sectors, m.end, 0, {{(m.parts[0].first + 2) % of, none}}};
+		make(fresh, other, 32);
+		std::printf("  kept from a try: %i, after another card's: %i\n", (int)a, (int)npc_guest_kept());
+		npc_guest_drop();
+		sdcDestroy(fresh);
+	}
+	// a card of the largest size, its machine writing a sector a MB: it holds NPC_HELD_MAX parts
+	{
+		SDCard* big = sdcCreate();
+		npcManifest huge{NPC_SECTORS_MAX, NPC_SECTORS_MAX, 0, {m.parts[0]}};
+		send_parts(host, huge, nullptr, 41);
+		if (make(big, huge, 41)) {
+			int took = 0;
+			for (unsigned i = 0; i < NPC_HELD_MAX + 80; i++) {
+				big->addr = i * SDC_PART;
+				memset(big->buf.data + 1, 0x5a, 512);
+				took += sdcWrSector(big);
+			}
+			std::printf("  a sector a MB, %u MB: %i took, %u parts held, full %i\n", NPC_HELD_MAX + 80, took, big->mem->held, big->mem->full);
+		}
+		sdcDestroy(big);
+	}
 	// closed, as at the emulator's exit: the card goes with its label, which names no file
 	sdcSetMemory(guest, "host", sdc_mem_create(SDC_PART), SDC_PART);
 	sdcCloseFile(guest);

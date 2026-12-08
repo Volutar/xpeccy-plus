@@ -8,6 +8,8 @@
 
 #include "netplay.h"
 #include "netplay_chan.h"
+
+static_assert(NP_BACKLOG == NP_FRAG * NP_WINDOW, "netplay.h's NP_BACKLOG");
 #include "netplay_crypt.h"
 #include "download.h"
 #include "log.h"
@@ -1294,13 +1296,10 @@ void tick() {
 				p->pingShown = p->chan.pingMs();
 				s.dirty = true;
 			}
-			// a big message on its way (the Next's card) shows how far it has come: the status
-			// again as the stream moves while more than a window waits (play keeps less queued),
-			// four times a second at most, and once as it drops below
+			// a big message's progress: republished 4/s while over NP_BACKLOG, once as it drops below
 			const size_t q = p->chan.queued();
-			const size_t big = (size_t)NP_FRAG * NP_WINDOW;
 			const int64_t at = now_us();
-			if ((q != p->queuedShown) && ((q >= big) || (p->queuedShown >= big)) && (at - p->queuedAt >= 250000)) {
+			if ((q != p->queuedShown) && ((q >= NP_BACKLOG) || (p->queuedShown >= NP_BACKLOG)) && (at - p->queuedAt >= 250000)) {
 				p->queuedShown = q;
 				p->queuedAt = at;
 				s.dirty = true;

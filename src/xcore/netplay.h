@@ -18,6 +18,7 @@
 
 #define NP_MAX_PEERS 8			// links a host holds
 #define NP_HOST_ID 0			// the host, as its guests see it
+#define NP_BACKLOG (1100 * 64)		// = NP_FRAG * NP_WINDOW: a stream with more queued is busy with a big message
 
 enum {NP_ROLE_OFF = 0, NP_ROLE_HOST, NP_ROLE_GUEST};
 

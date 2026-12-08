@@ -1732,6 +1732,7 @@ bool xm_next_launch_in() {
 
 // A netplay guest's Next with no card, as the host's, or with the host's card held in memory:
 // the user's card set aside the same way
+static const char* const hostCard = "The host's SD card";	// the card in memory's label
 static std::string noneAside;		// the card taken out ("" none)
 static int noneLock = 0;		// ...its lock switch
 static bool nextNone = false;		// ...while the slot stays empty or holds the host's card
@@ -1898,7 +1899,7 @@ void xm_next_card_session(sdcMem* mem, unsigned int sectors) {
 		noneAside = user;
 		nextNone = true;
 	}
-	sdcSetMemory(comp->sdc, XM_HOST_CARD, mem, sectors);
+	sdcSetMemory(comp->sdc, hostCard, mem, sectors);
 }
 
 bool xm_next_wants_card() {

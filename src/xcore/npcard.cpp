@@ -276,6 +276,17 @@ static void npc_guest_drop_kept() {
 	npcIn.kept.clear();
 }
 
+// a transfer that cannot go on: what came of it goes
+static bool npc_guest_fail() {
+	npc_guest_drop_parts();
+	npcIn.on = false;
+	return false;
+}
+
+size_t npc_guest_kept() {
+	return npcIn.kept.size();
+}
+
 void npc_guest_drop() {
 	npc_guest_drop_parts();
 	npc_guest_drop_kept();
@@ -308,23 +319,14 @@ static bool npc_guest_part(npwGet& g) {
 	const uint32_t serial = g.u32();
 	const uint32_t part = g.var();
 	if (g.bad || !npcIn.on || (serial != npcIn.serial)) return false;
-	if ((part >= npc_parts_of(NPC_SECTORS_MAX)) || npcIn.parts.count(part) || ((int)npcIn.parts.size() >= npcIn.of)) {
-		npc_guest_drop_parts();
-		npcIn.on = false;
-		return false;
-	}
+	if ((part >= npc_parts_of(NPC_SECTORS_MAX)) || npcIn.parts.count(part) || ((int)npcIn.parts.size() >= npcIn.of))
+		return npc_guest_fail();
 	uint8_t* buf = (uint8_t*)calloc(1, NPC_PART_BYTES);
-	if (!buf) {
-		npc_guest_drop_parts();
-		npcIn.on = false;
-		return false;
-	}
+	if (!buf) return npc_guest_fail();
 	uLongf len = NPC_PART_BYTES;
 	if ((uncompress(buf, &len, g.p, (uLong)g.n) != Z_OK) || !len || (len % 512)) {
 		free(buf);
-		npc_guest_drop_parts();
-		npcIn.on = false;
-		return false;
+		return npc_guest_fail();
 	}
 	npcIn.got += g.n;
 	npcIn.parts[part] = {buf, (uint32_t)len};
@@ -381,8 +383,9 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 	*out = nullptr;
 	want->clear();
 	const bool mine = npcIn.on && (npcIn.serial == serial);
-	// where each part comes from: what came (its hash checked), or the card in
-	std::vector<int> from(m.parts.size(), 0);	// 1 came, 2 the card in, 3 kept from a try before
+	// where each part comes from
+	enum {WANT = 0, CAME, HELD, KEPT};	// asked for; came, its hash checked; the card in; kept from a try before
+	std::vector<int> from(m.parts.size(), WANT);
 	for (size_t i = 0; i < m.parts.size(); i++) {
 		const uint32_t part = m.parts[i].first;
 		const uint32_t len = npc_part_sectors(m.sectors, part) * 512;
@@ -393,25 +396,36 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 			for (uint32_t s = 0; s < len / 512; s++)
 				if (part * SDC_PART + s >= m.end) memset(it->second.first + s * 512, 0xff, 512);
 			if (npc_hash(it->second.first, len) == m.parts[i].second) {
-				from[i] = 1;
+				from[i] = CAME;
 				continue;
 			}
 		}
 		auto k = npcIn.kept.find(part);
 		if ((k != npcIn.kept.end()) && (k->second.first == m.parts[i].second)) {
-			from[i] = 3;
+			from[i] = KEPT;
 			continue;
 		}
 		if (sdc && sdc->mem && (sdc->maxlba == m.sectors) && (sdc->mem->end == m.end) && npc_guest_hash(sdc, part, &h) && (h == m.parts[i].second)) {
-			from[i] = 2;
+			from[i] = HELD;
 			continue;
 		}
 		want->push_back(part);
 	}
 	if (!want->empty()) {
+		// kept: this card's parts alone, as they are in it - a host's parts of no card it has go
+		std::map<uint32_t, npcHash> in(m.parts.begin(), m.parts.end());
+		for (auto k = npcIn.kept.begin(); k != npcIn.kept.end();) {
+			auto f = in.find(k->first);
+			if ((f != in.end()) && (f->second == k->second.first)) {
+				++k;
+				continue;
+			}
+			free(k->second.second);
+			k = npcIn.kept.erase(k);
+		}
 		// what came and checked out waits for the next try, which brings only the rest
 		for (size_t i = 0; i < m.parts.size(); i++) {
-			if (from[i] != 1) continue;
+			if (from[i] != CAME) continue;
 			auto it = npcIn.parts.find(m.parts[i].first);
 			auto k = npcIn.kept.find(m.parts[i].first);
 			if (k != npcIn.kept.end()) free(k->second.second);
@@ -423,13 +437,15 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 	sdcMem* card = sdc_mem_create(m.sectors);
 	if (!card) return false;
 	card->end = m.end;
+	card->held = (unsigned int)m.parts.size();
+	card->cap = std::min<unsigned int>(card->parts, NPC_HELD_MAX);
 	for (size_t i = 0; i < m.parts.size(); i++) {
 		const uint32_t part = m.parts[i].first;
-		if (from[i] == 1) {
+		if (from[i] == CAME) {
 			auto it = npcIn.parts.find(part);
 			card->part[part] = it->second.first;
 			npcIn.parts.erase(it);
-		} else if (from[i] == 3) {
+		} else if (from[i] == KEPT) {
 			auto k = npcIn.kept.find(part);
 			card->part[part] = k->second.second;
 			npcIn.kept.erase(k);

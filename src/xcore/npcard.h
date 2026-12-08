@@ -21,6 +21,7 @@ struct npwGet;
 #define NPC_IMAGE_MAX	(4ull << 30)		// a host's own image file at most
 #define NPC_SECTORS_MAX	(64u << 20)		// the largest card: 32 GB
 #define NPC_PART_BYTES	(SDC_PART * 512)
+#define NPC_HELD_MAX	(NPC_PARTS_MAX + 64)	// a guest's parts at most, the machine's writes with them: 320 MB
 #define NPC_WANT_MAX	3			// a guest's asks for parts in a row before it gives up
 
 struct npcHash {
@@ -55,11 +56,9 @@ uint32_t npc_part_sectors(uint32_t sectors, uint32_t part);
 
 // --- host ---
 
-// the card as the machine sees it now; *parts: its non-empty parts. Parts not read since the
-// machine wrote to them (or since the card changed) are read again. False: no card, or more
-// than NPC_PARTS_MAX non-empty parts (*parts says how many, counted to NPC_PARTS_MAX + 1)
+// the card now, written parts read again; false: none, or over NPC_PARTS_MAX (*parts counted to it + 1)
 bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts);
-// parts as they read now, deflated (out: one each, in order); read here, deflated on threads
+// parts deflated, in order: read here, deflated on threads
 bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<std::vector<uint8_t>>* out);
 // the hashes forgotten: the card is read again whole next time
 void npc_host_forget();
@@ -69,14 +68,12 @@ void npc_install();
 
 // --- guest ---
 
-// an NPW_CARD as it comes (g past its type): 1 a head, 2 a part, 0 broken or out of bounds
-// (dropped, with what came of that serial)
+// an NPW_CARD (g past its type): 1 a head, 2 a part, 0 broken (what came of it dropped)
 int npc_guest_in(npwGet& g);
 // *got/*total: deflated bytes so far and in all
 void npc_guest_progress(uint32_t* serial, uint64_t* got, uint64_t* total, int* parts, int* of);
 void npc_guest_drop();		// ...and the parts kept from an earlier try
+size_t npc_guest_kept();		// those parts, counted
 
-// The card a STATE of serial says, from the parts that came (those of an earlier try too) and
-// the card in (sdc, a card in memory): *out the card made (the caller's), or the parts lacking
-// in *want. False with *want empty: no memory
+// a STATE's card from parts that came, kept and held: *out (the caller's), or *want; neither: no memory
 bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem** out, std::vector<uint32_t>* want);

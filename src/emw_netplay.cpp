@@ -9,7 +9,6 @@
 #include "xcore/buildinfo.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
-#include "xcore/netplay_chan.h"
 #include "xcore/npwire.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
@@ -384,6 +383,9 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				const uint32_t sectors = st.cardMap.sectors;
 				xm_next_card_session(card.release(), sectors);
 				xlog(XLG_FILE, XLL_INFO, "szx: the host's SD card, %u MB, %i parts held", sectors >> 11, (int)st.cardMap.parts.size());
+			} else if (ok && conf.zx->sdc->mem) {
+				xlog(XLG_FILE, XLL_INFO, "szx: SD card out, the host has none");	// a host's card of a session before
+				xm_next_card_none();
 			}
 			if (ok) {
 				// the machine replaced, in part too when a tape or disk of it did not go in: what
@@ -446,9 +448,8 @@ void MainWin::netCardOutShow(const npStatus& st) {
 		const npPeerInfo* peer = nullptr;
 		for (const npPeerInfo& p : st.peers)
 			if (p.id == it.key()) peer = &p;
-		// the stream never empties (frames go on it all the time): what is left of a window's
-		// worth is sent
-		if (!peer || (peer->queued < NP_FRAG * NP_WINDOW)) {
+		// the stream never empties (frames go on it all the time): under a window is sent
+		if (!peer || (peer->queued < NP_BACKLOG)) {
 			it = netCardOut.erase(it);
 			continue;
 		}
@@ -662,6 +663,10 @@ void MainWin::netUpdate() {
 	net_join_update(st);
 	netGoneIn(st);
 	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();	// the mouse went to another player
+	// parts of a card that came for a link now gone go too, with or without a STATE
+	if ((st.role != NP_ROLE_GUEST) || (st.state != NP_UP)) npc_guest_drop();
+	if (np_sync_guest() && conf.zx->sdc->mem && conf.zx->sdc->mem->full)
+		netLeaveSaying(QString("Left the session: the machine wrote more to the host's SD card than this side holds (%0 MB)").arg(NPC_HELD_MAX));
 	// the session: a guest says who it is once linked; it ends with the link, or for the
 	// host when the last guest has gone
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {

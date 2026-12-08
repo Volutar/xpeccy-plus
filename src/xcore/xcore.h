@@ -523,9 +523,7 @@ bool xm_next_launch_in();		// ...and it is the one in the slot
 QString xm_next_launch_what();		// the program it is for, by its file name; empty when it is not in
 void xm_next_launch_end();		// it taken out: the user's card back in
 void xm_next_card_none();		// a netplay guest's Next with no card, as the host's: the user's back with the next machine
-// a netplay guest's Next on the host's card, held in memory (taken: mem); the user's back as above
-#define XM_HOST_CARD	"The host's SD card"
-void xm_next_card_session(sdcMem* mem, unsigned int sectors);
+void xm_next_card_session(sdcMem* mem, unsigned int sectors);	// ...or the host's card in memory (taken)
 std::string xm_next_card_kept();	// the card the user put in, whatever stands in for it ("" none)
 bool xm_next_wants_card();	// once: the Next has no card to start from, the window asks for one
 void xm_save_nvram();

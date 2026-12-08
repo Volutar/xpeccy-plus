@@ -40,10 +40,11 @@ enum {
 typedef struct {
 	unsigned int parts;		// the card's sectors / SDC_PART, rounded up
 	unsigned char** part;		// SDC_PART * 512 bytes each, NULL: zeros
-	unsigned int end;		// sectors from here on read as FF, as past a short image file's
-					// end; a write there moves it past (the file grows, its gap zeros)
-	int ro;				// takes no writes whatever the lock switch says (a netplay
-					// host's folder that takes none)
+	unsigned int held;		// parts made
+	unsigned int cap;		// ...at most: a write that needs another fails and sets full
+	int full;
+	unsigned int end;		// FF from here on, as past a short image's end; a write moves it
+	int ro;				// takes no writes whatever the lock says
 } sdcMem;
 
 typedef struct {

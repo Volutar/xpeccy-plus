@@ -148,7 +148,7 @@ dropped (it comes again when acknowledged), and a guest that keeps sending such,
 checksums stay apart three times running, is let go. A guest takes the host's records up to
 6000 frames ahead, a STATE no further back than the records it still holds (the frames it keeps,
 64, and its guesses: up to 72 frames run again as it comes in), a clock of 256 times the board's
-at most, an opened STATE of 64 MB at most, and the Next's card as `CARD` below bounds it; it
+at most, an opened STATE of 64 MB at most, and the card within `CARD`'s bounds; it
 greets once, and a second HELLO from a guest let in is ignored.
 
 A frame on a guess writes no medium (a tape, a disk, a hard disk, an SD card, a folder): the
@@ -174,18 +174,19 @@ carrying it is not put in, and one whose tape or disk does not go in is left: th
 saying so. A guest of a host whose Next has no card takes its own out (back with its next
 machine). Media a STATE put in are not asked about before a join.
 
-The Next's card goes as an image, in parts of 1 MB (2048 sectors), with every STATE: the card a
-`.nex` opened from a file made, System/Next alone, or an image file of the host's. Only parts
-that read other than a blank card's are sent (zeros, and FF past a short image file's end), 256
-of them at most; an image file over 4 GB, or a folder of the host's own as its card, is not
-sent, and the guest leaves saying why. The host hashes each part (BLAKE2b, 16 bytes), keeps the
-hashes until the machine writes to the part, and sends a guest only the parts whose hash differs
-from what it last sent it. The guest holds the card in memory under the host's name for it: its
-writes go there and are thrown away with the session. It makes the card from the parts that
-came, the parts of the card it holds now that hash alike, and those kept from a STATE it could
-not take; one that lacks parts asks for them (`CARDWANT`) and waits for the next STATE, three
-times running at most, then leaves saying the card did not come whole. Its own card is set
-aside, back with its next machine; its Write Protect is the host's for the session.
+The Next's card goes as an image, in parts, with every STATE: the card a `.nex` opened from a
+file made, System/Next alone, or an image file of the host's. Only parts that read other than a
+blank card's are sent (zeros, and FF past a short image file's end); a card with too many, an
+image file too big, or a folder of the host's own as its card is not sent, and the guest leaves
+saying why. The host hashes each part, keeps the hashes until the machine writes to the part,
+and sends a guest only the parts whose hash differs from what it last sent it. The guest holds
+the card in memory: its writes go there and are thrown away with the session, and writes past
+what it holds at most (`CARD`) make it leave saying why. It makes the
+card from the parts that came, the parts of the card it holds now that hash alike, and those of
+this card kept from a STATE it could not take; one that lacks parts asks for them (`CARDWANT`)
+and waits for the next STATE, three times running at most, then leaves saying the card did not
+come whole. Its own card is set aside, back with its next machine; its Write Protect is the
+host's for the session.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -293,14 +294,18 @@ aside, back with its next machine; its Write Protect is the host's for the sessi
   to when the game goes on without them (the host may go on sooner); sent to every guest as it starts and as a guest
   is crossed off. `[0][0]`: no more waiting. A guest older than
   it ignores the message and shows the hold.
-- `CARD` (14), host: the Next's card, sent just before the STATE it goes with: a head `[0][serial
-  4][parts varint][deflated bytes varint]`, then each part `[1][serial 4][part varint][deflated]`,
-  the part deflated (zlib) to the message's end. A guest takes a head's 256 parts at most, a
+- `CARD` (14), host: the Next's card, sent just before the STATE it goes with, in parts of 1 MB
+  (2048 sectors), 256 non-empty at most, an image file of 4 GB at most, each hashed (BLAKE2b, 16
+  bytes), held by a guest in 320 MB at most with the machine's writes: a head `[0][serial 4][parts varint][deflated bytes varint]`, then each part `[1][serial
+  4][part varint][deflated]`, the part deflated (zlib) to the message's end. Serials are random.
+  A guest takes a head's 256 parts at most, a
   part once, inflated to 1 MB at most in whole sectors; a part of another serial than the head's,
   or a broken one, drops what came. The head's bytes show the guest how far it has come.
 - `CARDWANT` (15), guest: `[serial 4][n varint]{[part varint]}` - the parts the STATE of that
-  serial lacked: the host forgets that it sent them and sends the guest another STATE; a request
-  of an older STATE than the last it sent that guest is let be.
+  serial lacked: the host forgets that it sent them and sends the guest another STATE once what
+  it sent before is through; a request of an older STATE than the last it sent that guest, or
+  one while another is being answered, is let be, and a guest that asks more than three times
+  running is let go.
 
 Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
 answer (the 4 newest left out, still on their way) is its loss. A side that ends a link says

@@ -94,6 +94,9 @@ sdcMem* sdc_mem_create(unsigned int sectors) {
 	sdcMem* m = (sdcMem*)malloc(sizeof(sdcMem));
 	if (!m) return NULL;
 	m->parts = (sectors + SDC_PART - 1) / SDC_PART;
+	m->held = 0;
+	m->cap = m->parts;
+	m->full = 0;
 	m->end = sectors;
 	m->ro = 0;
 	m->part = (unsigned char**)calloc(m->parts ? m->parts : 1, sizeof(unsigned char*));
@@ -112,17 +115,19 @@ void sdc_mem_free(sdcMem* m) {
 	free(m);
 }
 
-// a sector of a card in memory: its bytes, NULL if its part was never written (zeros); make:
-// the part made (zeros) when it has none, NULL only when there is no memory for it
+// a sector's bytes, NULL for a part never written (zeros); make: such a part made, up to cap
 static unsigned char* sdc_mem_sector(sdcMem* m, unsigned int lba, int make) {
 	unsigned int n = lba / SDC_PART;
 	if (n >= m->parts) return NULL;
-	if (!m->part[n] && make) m->part[n] = (unsigned char*)calloc(SDC_PART, 512);
+	if (!m->part[n] && make) {
+		if (m->held < m->cap) m->part[n] = (unsigned char*)calloc(SDC_PART, 512);
+		if (m->part[n]) m->held++;
+		else m->full = 1;
+	}
 	return m->part[n] ? m->part[n] + (lba % SDC_PART) * 512 : NULL;
 }
 
-// the end moved past a write: the sectors between, FF so far, read as zeros now (the last
-// one is the write's own)
+// the end moved past a write: the sectors between, FF so far, read zeros (the last is the write's)
 static void sdc_mem_grow(sdcMem* m, unsigned int end) {
 	unsigned int lba = m->end;
 	while (lba < end - 1) {
