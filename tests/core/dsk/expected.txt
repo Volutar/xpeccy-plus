@@ -235,3 +235,14 @@
 == fdi/long-hd
   R17: status 08, 1024 bytes, as the image
   R18: status 10, 0 bytes, -
+== szx/peek
+  disk carried           none
+  disk named             link
+  +3 disk named          link
+  tape carried           none
+  tape named             link
+  card                   card
+  card broken            none
+  card and tape named    link card
+  cut short              none
+  tape too short         none

@@ -169,9 +169,11 @@ host's that does not settle first stands as it is, what is on a guess unwritten,
 so as an error (none is known to).
 
 A guest's media are the host's STATE's: a tape or disk of its own where the host has none comes
-out, and no path of the host's is taken for the Next's SD card. A guest of a host whose Next
-has no card takes its own out (back with its next machine); one whose host's Next runs on a
-card - its own, System/Next, a program from its files - leaves saying so.
+out, and nothing is opened by a path of the host's. A STATE that names a tape or disk without
+carrying it, or a card for the Next, is not put in: the guest leaves saying so. A guest of a
+host whose Next has no card takes its own out (back with its next machine). Media a STATE put
+in are never the guest's own: not asked about before a join, never saved under the host's
+name unasked, not kept in the machine's file.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -188,11 +190,12 @@ card - its own, System/Next, a program from its files - leaves saying so.
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  (`NP_PROTO`, now 1), the core 12 hex digits of a hash, made at build time with line ends left
-  out, of the sources that decide what the machine does: `src/libxpeccy`, `src/ethread.cpp`
-  (the frame loop, the tape traps' catch), `src/filer.cpp` (a STATE's media and card), and in
-  `src/xcore` `npsync`, `machines.cpp`, `tapetrap`, `fastload`, `sysnext*` (the Next's card),
-  `esp*` and `serial` (the ESP and its line) - the files the tree has, untracked ones too, as the build compiles them
+  or to the checksum's definition (`NP_PROTO`, now 2), the core 12 hex digits of a hash, made
+  at build time with line ends left out, of the sources that decide what the machine does:
+  `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), and in
+  `src/xcore` `npsync`, `machines.cpp`, `szxmount` (a STATE's media and card), `tapetrap`,
+  `fastload`, `sysnext*` (the Next's card), `esp*` and `serial` (the ESP and its line) - the
+  files the tree has, untracked ones too, as the build compiles them
   (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither takes a
   slot), none to play. Another protocol is refused; another core plays, both sides told (the
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any
@@ -226,8 +229,9 @@ card - its own, System/Next, a program from its files - leaves saying so.
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX]` (flash and edge as they
-  work: 0 with fast loading off) - the records of that frame
+  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift]`
+  (flash and edge as they work: 0 with fast loading off; drift 1 when sent for that guest's
+  sums gone apart, its log then naming the parts its own machine differs in) - the records of that frame
   end beside it, and the SZX with its tape and disks in it. Every record before the frame is
   known from it on: nothing earlier is run again. The host's own change to the machine (a
   reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at a frame

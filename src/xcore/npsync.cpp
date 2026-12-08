@@ -1342,10 +1342,11 @@ static void npl_put_table(npwPut& o) {
 
 // STATE: [frame 4][your slot, 255 none][slots][table]{[record]}[hold][ldcReads 4][head]
 // [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][overclock 8]
-// [turbo step 8][fast disk access][machine id][its settings][szx], byte strings as
+// [turbo step 8][fast disk access][machine id][its settings][szx][drift: 1, sent for its sums
+// gone apart], byte strings as
 // [len varint][bytes], doubles as their bits. On the wire all after the type is deflated: [size varint][deflated]
 // (np_sync_state_open) - the picture so far and the tape and disks go whole
-static bool npl_state_make(Computer* comp, int cur, int you, std::vector<uint8_t>* msg) {
+static bool npl_state_make(Computer* comp, int cur, int you, bool drift, std::vector<uint8_t>* msg) {
 	std::vector<unsigned char> szx;
 	if (!np_szx_take(comp, &szx)) return false;
 	npwPut o;
@@ -1387,6 +1388,7 @@ static bool npl_state_make(Computer* comp, int cur, int you, std::vector<uint8_t
 	o.str(xm_rom_hints());
 	o.var((uint32_t)szx.size());
 	o.bytes(szx.data(), szx.size());
+	o.u8(drift ? 1 : 0);
 	uLong raw = (uLong)(o.b.size() - 1);
 	uLongf zlen = compressBound(raw);
 	std::vector<uint8_t> z(zlen);
@@ -1407,7 +1409,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		bool fresh = std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) != npL.stateFor.end();
 		if (!fresh && !(npL.stateAll && p.admitted)) continue;
 		std::vector<uint8_t> msg;
-		if (!npl_state_make(comp, cur, p.slot, &msg)) {
+		if (!npl_state_make(comp, cur, p.slot, p.apart > 0, &msg)) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the machine does not go into a snapshot");
 			continue;
 		}
@@ -2035,6 +2037,7 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->hints = g.str();
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
+	st->drift = g.u8();
 	st->size = msg.size();
 	// a clock some hundred times the board's at most, as a turbo step goes
 	auto clock = [](double d) {return std::isfinite(d) && (d > 0) && (d <= 256);};
@@ -2191,7 +2194,7 @@ static void npl_parts_tell(Computer* comp, int f) {
 	}
 	for (auto& p : mine)
 		say(p.first + " (this side's only)");
-	// as npe_log_final has a frame end final
+	// final as npe_log_final counts it
 	const char* guess = (g - 1 > npl_own.minKnown) ? ", on a guess" : "";
 	if (!n) {
 		xlog(XLG_INPUT, XLL_INFO, "netplay: this side's machine (frame %i%s) is the host's at frame %i, part by part", g, guess, f);
@@ -2219,7 +2222,7 @@ void np_sync_switching() {
 bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 	// what this side kept, while still in (not across a machine switch: those are the old one's)
 	npl_parts_forget();
-	if ((npL.state != NPS_OFF) && !npL.switching.load() && (st.you == npLocal)) npl_parts_mark();
+	if (st.drift && (npL.state != NPS_OFF) && !npL.switching.load() && (st.you == npLocal)) npl_parts_mark();
 	if (npL.state != NPS_OFF) {
 		// what is still on a guess goes with the machine the STATE replaces (its writes made
 		// in np_sync_state_settle where the records allowed): nothing of it runs again

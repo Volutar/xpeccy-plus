@@ -156,6 +156,7 @@ struct npSyncState {
 	std::string sig, hints;		// the machine: xm_signature() (its id first), xm_rom_hints()
 	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
 	size_t szxLen = 0;
+	int drift = 0;			// sent for this side's sums gone apart: its own machine told against it
 	size_t size = 0;		// the message's bytes
 };
 bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState*);

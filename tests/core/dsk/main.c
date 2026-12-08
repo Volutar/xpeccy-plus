@@ -10,6 +10,8 @@
 //	fdi/*, td0/*	FDI and TD0 images of protected disks through the WD1793:
 //			IDs with no data, data with no ID, bad CRCs, long tracks
 //	wd/dam-window	a data mark at the end of the WD1793's window and one past it
+//	szx/peek	what a netplay STATE's snapshot would take from a guest's own files by
+//			the host's names (szx_session_peek): media named, not carried; the card
 //
 //	dsk-bench			the cases, on an image the bench writes
 //	dsk-bench -sweep file.dsk...	load + save for each file, one line a file
@@ -20,6 +22,7 @@
 
 #include "spectrum.h"
 #include "filetypes/filetypes.h"
+#include "filetypes/szx.h"
 
 // ---- the image
 
@@ -1255,6 +1258,122 @@ static void protected_images(const char* tmp) {
 	dam_window();
 }
 
+// ---- a netplay STATE's snapshot, read before it goes in
+
+typedef struct {
+	unsigned char b[512];
+	size_t n;
+} tSzx;
+
+static void sz_put(tSzx* s, const void* p, size_t n) {
+	memcpy(s->b + s->n, p, n);
+	s->n += n;
+}
+
+static void sz_dword(unsigned char* p, unsigned v) {
+	p[0] = v & 0xff;
+	p[1] = (v >> 8) & 0xff;
+	p[2] = (v >> 16) & 0xff;
+	p[3] = (v >> 24) & 0xff;
+}
+
+// a block: [id 4][size 4][data]; size past the data when cut
+static void sz_block(tSzx* s, const char* id, const unsigned char* p, size_t n, size_t say) {
+	unsigned char h[8];
+	memcpy(h, id, 4);
+	sz_dword(h + 4, (unsigned)say);
+	sz_put(s, h, 8);
+	sz_put(s, p, n);
+}
+
+static void sz_start(tSzx* s) {
+	static const unsigned char head[8] = {'Z', 'X', 'S', 'T', 1, 4, 0, 0};
+	s->n = 0;
+	sz_put(s, head, 8);
+}
+
+// the creator block with our records: a card record naming path ("" a broken one)
+static void sz_card(tSzx* s, const char* path) {
+	unsigned char p[128];
+	size_t n = 0;
+	memset(p, 0, sizeof(p));
+	memcpy(p, "Xpeccy+", 7);		// 32 bytes of name, the version, flags
+	n = 36;
+	memcpy(p + n, "Xpeccy+", 8);		// our tag
+	n += 8;
+	unsigned char* rec = p + n;
+	memcpy(rec, "SDCD", 4);
+	size_t len = 9;				// flags, the old print
+	if (*path) {
+		strcpy((char*)rec + 8 + len, path);
+		len += strlen(path) + 1;
+		rec[8 + len++] = 0;		// no folders put on
+	}
+	sz_dword(rec + 4, (unsigned)len);
+	n += 8 + len;
+	sz_block(s, "CRTR", p, n, n);
+}
+
+static void szx_peek_case(const char* name, const tSzx* s) {
+	int r = szx_session_peek(s->b, s->n);
+	const char* say = (r == (SZXP_LINK | SZXP_CARD)) ? "link card" : (r == SZXP_LINK) ? "link" : (r == SZXP_CARD) ? "card" : r ? "?" : "none";
+	printf("  %-22s %s\n", name, say);
+}
+
+static void szx_peek(void) {
+	tSzx s;
+	unsigned char d[64];
+	printf("== szx/peek\n");
+	// a Beta disk: flags 1 embedded, drive, cylinder, type, then the image or its name
+	memset(d, 0, sizeof(d));
+	sz_start(&s);
+	sz_dword(d, 1);
+	sz_block(&s, "BDSK", d, 16, 16);
+	szx_peek_case("disk carried", &s);
+	sz_start(&s);
+	sz_dword(d, 0);
+	strcpy((char*)d + 7, "\\\\host\\share\\a.trd");
+	sz_block(&s, "BDSK", d, 32, 32);
+	szx_peek_case("disk named", &s);
+	// a +3 disk: flags 2 embedded
+	memset(d, 0, sizeof(d));
+	sz_start(&s);
+	strcpy((char*)d + 7, "a.dsk");
+	sz_block(&s, "DSK\0", d, 16, 16);
+	szx_peek_case("+3 disk named", &s);
+	// a tape: block, flags 1 embedded, sizes, ext, then the file or its name
+	memset(d, 0, sizeof(d));
+	sz_start(&s);
+	d[2] = 1;
+	memcpy(d + 12, "/../../a.bat", 12);
+	sz_block(&s, "TAPE", d, 40, 40);
+	szx_peek_case("tape carried", &s);
+	memset(d, 0, sizeof(d));
+	sz_start(&s);
+	strcpy((char*)d + 28, "c:/users/a/config.conf");
+	sz_block(&s, "TAPE", d, 52, 52);
+	szx_peek_case("tape named", &s);
+	sz_start(&s);
+	sz_card(&s, "c:/zx/next.img");
+	szx_peek_case("card", &s);
+	sz_start(&s);
+	sz_card(&s, "");
+	szx_peek_case("card broken", &s);
+	sz_start(&s);
+	sz_card(&s, "c:/zx/next.img");
+	sz_block(&s, "TAPE", d, 52, 52);
+	szx_peek_case("card and tape named", &s);
+	// a block that says more than the file has: not read
+	memset(d, 0, sizeof(d));
+	sz_start(&s);
+	sz_block(&s, "TAPE", d, 30, 4000);
+	szx_peek_case("cut short", &s);
+	// one too short for a medium is none (as the load skips it)
+	sz_start(&s);
+	sz_block(&s, "TAPE", d, 20, 20);
+	szx_peek_case("tape too short", &s);
+}
+
 static int cases(const char* tmp) {
 	char tmp_b[1100];
 	snprintf(tmp_b, sizeof(tmp_b), "%s.b.dsk", tmp);
@@ -1305,6 +1424,7 @@ static int cases(const char* tmp) {
 	roundtrip(tmp, "bench");
 	trd_wide(tmp);
 	protected_images(tmp);
+	szx_peek();
 	remove(tmp);
 	remove(tmp_b);
 	return 0;

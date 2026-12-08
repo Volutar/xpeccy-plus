@@ -193,14 +193,39 @@ int quick_xstate_load(struct xState*, Computer*);
 // thread), and put in from them as a quick load does, media and all (held, the window's)
 bool np_szx_take(Computer*, std::vector<unsigned char>* out);
 bool np_szx_put(Computer*, const unsigned char* data, size_t size);
-// after np_szx_put: why the host's Next card is not to be had here ("" it is, or none)
-QString np_szx_card_why();
+// before np_szx_put: what of it would be taken from this side's own files by the host's
+// names (SZXP_*: a medium only named, the Next's card), which a session never does; 0 none
+int np_szx_peek(const unsigned char* data, size_t size);
 
 // a changed disk or tape asked about: ERR_OK when it is safe to lose
 int saveChangedDisk(Computer*,int);
 int saveChangedTape(Computer*);
-// every changed disk and the tape asked about, as on exit: false when one is to stay
-bool saveChangedMedia(Computer*);
+// every changed disk and the tape asked about, as on exit: false when one is to stay.
+// own: only this side's own, not those a netplay session put in (before a join)
+bool saveChangedMedia(Computer*, bool tape = true, bool own = false);
+// a name a netplay host gave a medium it sent: not this side's to write or keep (szxmount.cpp)
+bool media_host_named(const char* path);
+// filer.cpp's, for szxmount.cpp: a file type, and the one a machine opens a file as; a
+// medium read from a copy named as its file; ERR_OK when what it replaces may go; a file's
+// kind (AS_*); a disk started as opening it starts it; a folder put on the Next's card
+typedef struct {
+	int id;
+	int ch;
+	const char* ext;
+	const char* filt;
+	int(*load)(Computer*, const char*, int);
+	int(*save)(Computer*, const char*, int);
+	const char* name;
+} xFileTypeInfo;
+xFileTypeInfo* file_find_hw_ext(int hw, QString path);
+void disk_boot(Computer* comp, int drv, int id);
+void media_rename(Computer* comp, const QString& local, const QString& path);
+int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv);
+int as_kind_of(int ftype);
+#define PIN_MAX		2000		// a folder put on a card holds this many entries at most
+bool pin_huge(const QString& dir);
+int vf_child(vFat* vf, int dir, const char* name);	// a folder card's node by name, -1 none
+bool pin_put(Computer* comp, const QString& dir, const QString& name, const QString* only, const QString& why);
 // the Drives menu and the Disk manager name what is in a drive alike
 QString drive_media(const char* path, bool in);
 int drive_count(Computer*);

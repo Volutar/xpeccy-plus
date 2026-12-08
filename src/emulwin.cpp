@@ -675,10 +675,7 @@ void MainWin::updateWindow() {
 
 // false when one of them is to stay: cancelled, or its save failed
 bool MainWin::saveChanged(bool tape) {
-	if (tape) return saveChangedMedia(conf.zx);
-	for (int i = 0; i < 4; i++)
-		if (saveChangedDisk(conf.zx, i) != ERR_OK) return false;
-	return true;
+	return saveChangedMedia(conf.zx, tape);
 }
 
 void MainWin::pause(bool p, int msk) {

@@ -16,7 +16,7 @@
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
 // the messages' format, raised by hand with any change to them (the machine is the core's hash)
-#define NP_PROTO	1
+#define NP_PROTO	2
 
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known to 4]}

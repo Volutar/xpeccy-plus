@@ -200,7 +200,7 @@ void MainWin::netJoinAgain() {
 		netLostShow("<b>Could not rejoin.</b>", netRejoinButtons());
 		return;
 	}
-	if (!saveChangedMedia(conf.zx)) {		// the host's media take the place of this side's
+	if (!saveChangedMedia(conf.zx, true, true)) {		// the host's media take the place of this side's own
 		netLostShow("<b>Not rejoined.</b>", netRejoinButtons());
 		return;
 	}

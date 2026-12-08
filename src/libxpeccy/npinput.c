@@ -592,13 +592,18 @@ static void io_hold(npIO* io, npHold* h) {
 	io_mark(io, NULL);
 }
 
-void npr_hold(npRec* r, Computer* comp, const npMach* m) {
+// with part, each of its fields' own sum besides (np_sum_walk)
+static void npr_hold_parts(npRec* r, Computer* comp, const npMach* m, npSumPart part, void* user) {
 	npHold* h = (npHold*)malloc(sizeof(npHold));
 	if (!h) return;
 	np_hold_get(h, comp, m);
-	npIO io = {r, NULL};
+	npIO io = {r, NULL, part, user, NULL, 0};
 	io_hold(&io, h);
 	free(h);
+}
+
+void npr_hold(npRec* r, Computer* comp, const npMach* m) {
+	npr_hold_parts(r, comp, m, NULL, NULL);
 }
 
 int np_hold_read(Computer* comp, npMach* m, const unsigned char* p, int len) {
@@ -670,13 +675,36 @@ static unsigned long long np_sum_mem(unsigned long long h, const char* what, con
 	return np_mix(h, data, size);
 }
 
+#define NP_SUM_IDS	64		// the records' ids told apart by their how-manyth
+
 typedef struct {
 	npSumPart part;
 	void* user;
+	int at;				// the record being named, -1 none yet
+	int nth;			// ...its how-manyth of its id
+	char id[NP_SUM_IDS][5];		// the ids met so far
+	int count[NP_SUM_IDS];
+	int ids;
 } npPartTo;
 
-static void np_sum_field(void* user, const char* rec, int nth, const char* key, unsigned long long h) {
-	const npPartTo* to = (const npPartTo*)user;
+static void np_sum_field(void* user, int at, const char* rec, const char* key, unsigned long long h) {
+	npPartTo* to = (npPartTo*)user;
+	if (at != to->at) {
+		int i = 0;
+		to->at = at;
+		while ((i < to->ids) && strcmp(to->id[i], rec)) i++;
+		if (i < to->ids) {
+			to->nth = ++to->count[i];
+		} else if (i < NP_SUM_IDS) {
+			snprintf(to->id[i], sizeof(to->id[i]), "%s", rec);
+			to->count[i] = 0;
+			to->ids++;
+			to->nth = 0;
+		} else {
+			to->nth = NP_SUM_IDS + at;	// past the table: unique by place
+		}
+	}
+	const int nth = to->nth;
 	char name[300];
 	if (nth) snprintf(name, sizeof(name), "%s#%i%s%s", rec, nth, *key ? "." : "", key);
 	else snprintf(name, sizeof(name), "%s%s%s", rec, *key ? "." : "", key);
@@ -693,16 +721,16 @@ static unsigned long long np_sum_walk(Computer* comp, const npMach* m, npSumPart
 		h = np_sum_mem(h, "GS RAM", comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem), part, user);
 	if (comp->div && comp->div->model && comp->div->data)
 		h = np_sum_mem(h, "divMMC RAM", comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000, part, user);
-	npPartTo to = {part, user};
-	h = szx_ext_sum(comp, h, part ? np_sum_field : NULL, &to);
-	npr_clear(&hold);
-	npHold* hd = (npHold*)malloc(sizeof(npHold));
-	if (hd) {
-		np_hold_get(hd, comp, m);
-		npIO io = {&hold, NULL, part, user, NULL, 0};
-		io_hold(&io, hd);
-		free(hd);
+	npPartTo* to = part ? (npPartTo*)calloc(1, sizeof(npPartTo)) : NULL;
+	if (to) {
+		to->part = part;
+		to->user = user;
+		to->at = -1;
 	}
+	h = szx_ext_sum(comp, h, to ? np_sum_field : NULL, to);
+	free(to);
+	npr_clear(&hold);
+	npr_hold_parts(&hold, comp, m, part, user);
 	return np_mix(h, hold.data, hold.len);
 }
 
