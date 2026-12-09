@@ -522,6 +522,7 @@ bool has_candidate(const std::string& desc, const char* type) {
 
 std::atomic<int> testLoss{0};
 std::atomic<int> testDelayMs{0}, testJitterMs{0};
+static std::string testBind;		// the links' sockets on this address alone (an interface's: a VPN's)
 std::atomic<int> testRateKB{0}, testQueueMs{100};	// a line this side's packets share: KB a second, its queue
 int64_t testRateBusy = 0;		// ...busy until
 std::atomic<int> testCutS{0};		// --np-cut: seconds...
@@ -638,6 +639,7 @@ npPeer* make_peer(int id, const std::string& name) {
 	}
 	cfg.turn_servers = turn.empty() ? nullptr : turn.data();
 	cfg.turn_servers_count = (int)turn.size();
+	if (!testBind.empty()) cfg.bind_address = testBind.c_str();
 	cfg.cb_state_changed = on_juice_state;
 	cfg.cb_gathering_done = on_juice_gathered;
 	cfg.cb_recv = on_juice_recv;
@@ -1574,6 +1576,10 @@ void np_test_loss(int percent) {
 void np_test_delay(int ms, int jitter) {
 	testDelayMs = ms;
 	testJitterMs = jitter;
+}
+
+void np_test_bind(const char* addr) {
+	testBind = addr ? addr : "";
 }
 
 void np_test_rate(int kb, int queueMs) {

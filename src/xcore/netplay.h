@@ -164,5 +164,8 @@ void np_test_delay(int ms, int jitter);
 int np_test_delay_ms();
 // tests: this side's sealed packets share a line of kb KB a second, its queue spilling past queueMs
 void np_test_rate(int kb, int queueMs);
+// tests: the links' sockets bound to this local address alone, so no other interface's address
+// is offered (a VPN's: the direct path goes through it)
+void np_test_bind(const char* addr);
 // tests: s seconds after the first link is up, nothing more goes or comes on it (a cable pulled)
 void np_test_cut(int s);
