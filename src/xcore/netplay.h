@@ -18,7 +18,7 @@
 
 #define NP_MAX_PEERS 8			// links a host holds
 #define NP_HOST_ID 0			// the host, as its guests see it
-#define NP_BACKLOG (1100 * 64)		// = NP_FRAG * NP_WINDOW: a stream with more queued is busy with a big message
+#define NP_BACKLOG (1100 * 64)		// a stream with more queued is busy with a big message
 
 enum {NP_ROLE_OFF = 0, NP_ROLE_HOST, NP_ROLE_GUEST};
 
@@ -162,5 +162,7 @@ void np_test_loss(int percent);
 // tests: every sealed packet goes this many ms late, and up to jitter ms more (kept in order)
 void np_test_delay(int ms, int jitter);
 int np_test_delay_ms();
+// tests: this side's sealed packets share a line of kb KB a second, its queue spilling past queueMs
+void np_test_rate(int kb, int queueMs);
 // tests: s seconds after the first link is up, nothing more goes or comes on it (a cable pulled)
 void np_test_cut(int s);

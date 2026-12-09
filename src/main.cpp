@@ -171,6 +171,7 @@ void help() {
 	printf("--np-seed N\t\ttests: ...from this seed\n");
 	printf("--np-loss N\t\ttests: N %% of the link's packets lost\n");
 	printf("--np-delay MS[/J]\ttests: this side's packets go MS ms late, up to J ms more\n");
+	printf("--np-rate KB[/Q]\ttests: this side's packets share a line of KB KB/s, its queue Q ms (100)\n");
 	printf("--np-cut S\t\ttests: the first link goes dead S s after it is up\n");
 	printf("--np-cost US[/F]\ttests: a frame run again takes US us more, up to frame F\n");
 	printf("--np-events MS\t\ttests: the host resets, pokes, pauses... at random, every MS ms or so\n");
@@ -1277,6 +1278,10 @@ int main(int ac,char** av) {
 				int ms = 0, jitter = 0;
 				sscanf(av[i++], "%i/%i", &ms, &jitter);
 				np_test_delay(ms, jitter);
+			} else if (!strcmp(parg,"--np-rate")) {
+				int kb = 0, q = 0;
+				sscanf(av[i++], "%i/%i", &kb, &q);
+				np_test_rate(kb, q);
 			} else if (!strcmp(parg,"--bench-keys")) {
 				ethread.benchKeys = av[i++];
 			} else if (!strcmp(parg,"--bench-frames")) {

@@ -425,9 +425,16 @@ void MainWin::netCardIn(const std::vector<uint8_t>& msg) {
 	uint64_t got, total;
 	int parts, of;
 	npc_guest_progress(&serial, &got, &total, &parts, &of);
-	if (kind == 1) xlog(XLG_NET, XLL_INFO, "netplay: the host's SD card coming, %i parts, %i KB", of, (int)(total >> 10));
-	netMachineComing();
 	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	if (kind == 1) {
+		xlog(XLG_NET, XLL_INFO, "netplay: the host's SD card coming, %i parts, %i KB", of, (int)(total >> 10));
+		netCardHeadAt = now;
+	} else if ((parts == of) && netCardHeadAt) {
+		const double s = qMax<qint64>(1, now - netCardHeadAt) / 1000.0;
+		xlog(XLG_NET, XLL_INFO, "netplay: the host's SD card came, %i KB in %.1f s (%.2f MB/s)", (int)(got >> 10), s, got / 1e6 / s);
+		netCardHeadAt = 0;
+	}
+	netMachineComing();
 	if ((parts < of) && (now - netCardSaidAt < 250)) return;
 	netCardSaidAt = now;
 	setMessage(QString(" Receiving the host's SD card: %0 of %1 MB ").arg(QString::number(got / 1048576.0, 'f', 1),
@@ -442,6 +449,7 @@ void MainWin::netCardOutShow(const npStatus& st) {
 		if (netCardOutSeen.value(s.first) == s.second.serial) continue;
 		netCardOutSeen[s.first] = s.second.serial;
 		netCardOut[s.first] = s.second;		// a new one: shown from now on
+		netCardOutAt[s.first] = QDateTime::currentMSecsSinceEpoch();
 	}
 	QStringList lines;
 	for (auto it = netCardOut.begin(); it != netCardOut.end();) {
@@ -450,6 +458,12 @@ void MainWin::netCardOutShow(const npStatus& st) {
 			if (p.id == it.key()) peer = &p;
 		// the stream never empties (frames go on it all the time): under a window is sent
 		if (!peer || (peer->queued < NP_BACKLOG)) {
+			if (peer) {
+				const double s = qMax<qint64>(1, QDateTime::currentMSecsSinceEpoch() - netCardOutAt.value(it.key())) / 1000.0;
+				xlog(XLG_NET, XLL_INFO, "netplay: the SD card to %s through, %i KB in %.1f s (%.2f MB/s)", peer->name.c_str(),
+					(int)(it.value().parts >> 10), s, it.value().parts / 1e6 / s);
+			}
+			netCardOutAt.remove(it.key());
 			it = netCardOut.erase(it);
 			continue;
 		}
