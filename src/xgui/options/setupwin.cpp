@@ -4589,8 +4589,24 @@ void SetupWin::buildNetwork() {
 	cbNetLost->addItem(tr("Continue"), NPLW_GO);
 	cbNetLost->addItem(tr("Wait for players"), NPLW_PLAYERS);
 	cbNetLost->addItem(tr("Wait for anyone"), NPLW_ANY);
-	field(grid, ":/images/clock.png", tr("On disconnect"), cbNetLost,
+	// and how long, beside it
+	cbNetLostFor = new QComboBox;
+	cbNetLostFor->setObjectName("optNetLostFor");
+	for (int s : NPLW_SECONDS)
+		cbNetLostFor->addItem(!s ? tr("No limit") : (s < 60) ? tr("%0 s").arg(s) : tr("%0 min").arg(s / 60), s);
+	QWidget* lost = new QWidget;
+	QHBoxLayout* lostRow = new QHBoxLayout(lost);
+	lostRow->setContentsMargins(0, 0, 0, 0);
+	lostRow->addWidget(cbNetLost);
+	lostRow->addWidget(cbNetLostFor);
+	field(grid, ":/images/clock.png", tr("On disconnect"), lost,
 		tr("A guest lost connection: the game\ncontinues, or waits for a rejoin"));
+	lost->setFixedWidth(lost->sizeHint().width());
+	cbNetLost->setToolTip(lost->toolTip());
+	cbNetLostFor->setToolTip(tr("How long, then the game goes on\nwithout them; No limit: until Continue"));
+	connect(cbNetLost, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
+		cbNetLostFor->setEnabled(cbNetLost->currentData().toInt() != NPLW_GO);
+	});
 	cbNetUnasked = new QCheckBox;
 	cbNetUnasked->setObjectName("optNetUnasked");
 	row(grid, cbNetUnasked, tr("Without asking"), tr("Guests with the password come straight in"),
@@ -4659,6 +4675,8 @@ void SetupWin::fillNetwork() {
 	cbNetRelay->setChecked(conf.netplay.relayOnly);
 	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
 	cbNetLost->setCurrentIndex(qMax(0, cbNetLost->findData((int)conf.netplay.lostWait)));
+	cbNetLostFor->setCurrentIndex(qMax(0, cbNetLostFor->findData(conf.netplay.lostWaitS)));
+	cbNetLostFor->setEnabled(conf.netplay.lostWait != NPLW_GO);
 	cbNetMarksShot->setChecked(conf.netplay.marksShot);
 	cbNetUnasked->setChecked(conf.netplay.admitAll);
 	netUnaskedShown = cbNetUnasked->isChecked();
@@ -4691,6 +4709,7 @@ void SetupWin::applyNetwork() {
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
 	conf.netplay.lostWait = cbNetLost->currentData().toInt();
+	conf.netplay.lostWaitS = cbNetLostFor->currentData().toInt();
 	conf.netplay.marksShot = cbNetMarksShot->isChecked() ? 1 : 0;
 	// only a change made here: the Netplay menu or its key may have switched it since
 	if (cbNetUnasked->isChecked() != netUnaskedShown) conf.netplay.admitAll = cbNetUnasked->isChecked() ? 1 : 0;

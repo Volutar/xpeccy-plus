@@ -197,6 +197,7 @@ class SetupWin : public QDialog {
 		QCheckBox* cbNetRelay;
 		QComboBox* cbNetGuestPause;
 		QComboBox* cbNetLost;
+		QComboBox* cbNetLostFor;
 		QCheckBox* cbNetMarksShot;
 		QCheckBox* cbNetUnasked;
 		std::string pagesMac;		// the machine fillPages filled the pages for, and if borrowed
