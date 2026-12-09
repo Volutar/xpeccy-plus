@@ -136,14 +136,19 @@ static uint32_t npc_end(SDCard* sdc) {
 
 // --- host ---
 
+// a host's part: read and current, to read (again), being read by the worker
+enum {NPC_FRESH = 0, NPC_STALE, NPC_READING};
+
 static struct {
 	SDCard* sdc = nullptr;
 	unsigned gen = 0;
 	uint32_t sectors = 0;
 	uint32_t end = 0;
-	std::vector<uint8_t> stale;	// a part to read again
+	bool whole = false;		// every part read since the card came in
+	std::vector<uint8_t> state;	// NPC_*
 	std::vector<uint8_t> blank;	// reads as a blank card's
 	std::vector<npcHash> hash;
+	std::vector<npcPart> z;		// a fresh part deflated, once it was
 } npcH;
 
 // the guest's own card in memory, hashed as it reads
@@ -157,7 +162,10 @@ static struct {
 
 static void npc_written(SDCard* sdc, unsigned int lba) {
 	const uint32_t n = lba / SDC_PART;
-	if ((sdc == npcH.sdc) && (n < npcH.stale.size())) npcH.stale[n] = 1;
+	if ((sdc == npcH.sdc) && (n < npcH.state.size())) {
+		npcH.state[n] = NPC_STALE;
+		npcH.z[n].reset();
+	}
 	if ((sdc == npcG.sdc) && (n < npcG.stale.size())) npcG.stale[n] = 1;
 }
 
@@ -167,9 +175,43 @@ void npc_install() {
 
 void npc_host_forget() {
 	npcH.sdc = nullptr;
-	npcH.stale.clear();
+	npcH.whole = false;
+	npcH.state.clear();
 	npcH.blank.clear();
 	npcH.hash.clear();
+	npcH.z.clear();
+}
+
+static void npc_host_stale(uint32_t part) {
+	npcH.state[part] = NPC_STALE;
+	npcH.z[part].reset();
+}
+
+// the cache made this card's: anew for another; the parts a moved end crossed read otherwise
+static void npc_host_prepare(SDCard* sdc) {
+	const uint32_t of = npc_parts_of(sdc->maxlba);
+	if ((sdc != npcH.sdc) || (sdc->gen != npcH.gen) || (sdc->maxlba != npcH.sectors)) {
+		npcH.sdc = sdc;
+		npcH.gen = sdc->gen;
+		npcH.sectors = sdc->maxlba;
+		npcH.end = npc_end(sdc);
+		npcH.whole = false;
+		npcH.state.assign(of, NPC_STALE);
+		npcH.blank.assign(of, 1);
+		npcH.hash.assign(of, npcHash{});
+		npcH.z.assign(of, nullptr);
+	}
+	const uint32_t end = npc_end(sdc);
+	if (end != npcH.end) {
+		uint32_t a = std::min(end, npcH.end) / SDC_PART;
+		uint32_t b = std::min<uint32_t>(of - 1, std::max(end, npcH.end) / SDC_PART);
+		for (uint32_t i = a; i <= b; i++) npc_host_stale(i);
+		npcH.end = end;
+	}
+}
+
+static bool npc_host_card(SDCard* sdc) {
+	return sdc && sdc->image && (sdc->vfat || sdc->file || sdc->mem) && sdc->maxlba && (sdc->maxlba <= NPC_SECTORS_MAX);
 }
 
 bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
@@ -178,40 +220,28 @@ bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
 	m->ro = 0;
 	m->parts.clear();
 	*parts = 0;
-	if (!sdc || !sdc->image || !(sdc->vfat || sdc->file || sdc->mem) || !sdc->maxlba || (sdc->maxlba > NPC_SECTORS_MAX)) return false;
+	if (!npc_host_card(sdc)) return false;
 	const uint32_t of = npc_parts_of(sdc->maxlba);
-	if ((sdc != npcH.sdc) || (sdc->gen != npcH.gen) || (sdc->maxlba != npcH.sectors)) {
-		npcH.sdc = sdc;
-		npcH.gen = sdc->gen;
-		npcH.sectors = sdc->maxlba;
-		npcH.end = npc_end(sdc);
-		npcH.stale.assign(of, 1);
-		npcH.blank.assign(of, 1);
-		npcH.hash.assign(of, npcHash{});
-	}
-	// a moved end: the parts it crossed read otherwise
-	const uint32_t end = npc_end(sdc);
-	if (end != npcH.end) {
-		uint32_t a = std::min(end, npcH.end) / SDC_PART;
-		uint32_t b = std::min<uint32_t>(of - 1, std::max(end, npcH.end) / SDC_PART);
-		for (uint32_t i = a; i <= b; i++) npcH.stale[i] = 1;
-		npcH.end = end;
-	}
+	npc_host_prepare(sdc);
+	const uint32_t end = npcH.end;
 	std::vector<uint8_t> buf(NPC_PART_BYTES);
 	uint32_t count = 0;
 	for (uint32_t i = 0; i < of; i++) {
-		if (npcH.stale[i]) {
+		// one the worker is reading is read here too: its put finds it fresh and goes
+		if (npcH.state[i] != NPC_FRESH) {
 			const uint32_t n = npc_part_sectors(sdc->maxlba, i);
 			npc_read_part(sdc, i, buf.data());
 			npcH.blank[i] = npc_blank(buf.data(), i, n, end) ? 1 : 0;
 			if (!npcH.blank[i]) npcH.hash[i] = npc_hash(buf.data(), (size_t)n * 512);
-			npcH.stale[i] = 0;
+			npcH.state[i] = NPC_FRESH;
+			npcH.z[i].reset();
 		}
 		if (npcH.blank[i]) continue;
 		count++;
 		if (count <= NPC_PARTS_MAX) m->parts.push_back({i, npcH.hash[i]});
 	}
 	*parts = count;
+	npcH.whole = true;
 	if (count > NPC_PARTS_MAX) {
 		m->parts.clear();
 		return false;
@@ -230,27 +260,92 @@ static bool npc_deflate(const std::vector<uint8_t>& raw, std::vector<uint8_t>* o
 	return true;
 }
 
-bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<std::vector<uint8_t>>* out) {
-	out->assign(parts.size(), std::vector<uint8_t>());
+bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<npcPart>* out) {
+	out->assign(parts.size(), nullptr);
+	// a fresh part's deflated bytes are those of the card now: read since it was last written
+	const bool mine = (sdc == npcH.sdc) && (sdc->gen == npcH.gen) && (sdc->maxlba == npcH.sectors);
+	std::vector<size_t> make;
+	for (size_t k = 0; k < parts.size(); k++) {
+		const uint32_t p = parts[k];
+		if (mine && (p < npcH.z.size()) && (npcH.state[p] == NPC_FRESH) && npcH.z[p]) {
+			(*out)[k] = npcH.z[p];
+		} else {
+			make.push_back(k);
+		}
+	}
 	const size_t lanes = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-	std::vector<std::vector<uint8_t>> raw(lanes);
-	for (size_t at = 0; at < parts.size(); at += lanes) {
-		const size_t n = std::min(lanes, parts.size() - at);
+	std::vector<std::vector<uint8_t>> raw(lanes), z(lanes);
+	for (size_t at = 0; at < make.size(); at += lanes) {
+		const size_t n = std::min(lanes, make.size() - at);
 		for (size_t i = 0; i < n; i++) {
-			const uint32_t s = npc_part_sectors(sdc->maxlba, parts[at + i]);
+			const uint32_t s = npc_part_sectors(sdc->maxlba, parts[make[at + i]]);
 			if (!s) return false;
 			raw[i].resize((size_t)s * 512);
-			npc_read_part(sdc, parts[at + i], raw[i].data());
+			npc_read_part(sdc, parts[make[at + i]], raw[i].data());
 		}
 		std::vector<std::thread> th;
 		std::vector<char> ok(n, 0);
 		for (size_t i = 0; i < n; i++)
-			th.emplace_back([&, i]() {ok[i] = npc_deflate(raw[i], &(*out)[at + i]) ? 1 : 0;});
+			th.emplace_back([&, i]() {ok[i] = npc_deflate(raw[i], &z[i]) ? 1 : 0;});
 		for (auto& x : th) x.join();
-		for (size_t i = 0; i < n; i++)
+		for (size_t i = 0; i < n; i++) {
 			if (!ok[i]) return false;
+			const uint32_t p = parts[make[at + i]];
+			npcPart d = std::make_shared<const std::vector<uint8_t>>(std::move(z[i]));
+			(*out)[make[at + i]] = d;
+			if (mine && (p < npcH.z.size()) && (npcH.state[p] == NPC_FRESH)) npcH.z[p] = d;
+		}
 	}
 	return true;
+}
+
+bool npc_warm_take(SDCard* sdc, npcWarm* w) {
+	if (!npc_host_card(sdc)) return false;
+	npc_host_prepare(sdc);
+	bool reading = false;
+	for (uint32_t i = 0; i < npcH.state.size(); i++) {
+		if (npcH.state[i] == NPC_READING) reading = true;
+		if (npcH.state[i] != NPC_STALE) continue;
+		npcH.state[i] = NPC_READING;
+		w->sdc = sdc;
+		w->gen = sdc->gen;
+		w->part = i;
+		w->sectors = npc_part_sectors(sdc->maxlba, i);
+		w->end = npcH.end;
+		w->raw.resize((size_t)w->sectors * 512);
+		npc_read_part(sdc, i, w->raw.data());
+		w->z.reset();
+		return true;
+	}
+	if (!reading) npcH.whole = true;
+	return false;
+}
+
+void npc_warm_make(npcWarm* w) {
+	w->blank = npc_blank(w->raw.data(), w->part, w->sectors, w->end);
+	if (w->blank) return;
+	w->hash = npc_hash(w->raw.data(), w->raw.size());
+	std::vector<uint8_t> z;
+	if (npc_deflate(w->raw, &z)) w->z = std::make_shared<const std::vector<uint8_t>>(std::move(z));
+}
+
+void npc_warm_put(npcWarm* w) {
+	// another card by now: the cache was made anew for it and holds nothing of this
+	if ((w->sdc != npcH.sdc) || (w->gen != npcH.gen) || (w->part >= npcH.state.size())) return;
+	// written meanwhile (stale), or read at a STATE (fresh): what was made is not the card's
+	if (npcH.state[w->part] != NPC_READING) return;
+	if (w->end != npcH.end) {		// the end moved: it reads otherwise now
+		npc_host_stale(w->part);
+		return;
+	}
+	npcH.blank[w->part] = w->blank ? 1 : 0;
+	npcH.hash[w->part] = w->hash;
+	npcH.z[w->part] = w->z;
+	npcH.state[w->part] = NPC_FRESH;
+}
+
+bool npc_host_warm(SDCard* sdc) {
+	return sdc && (sdc == npcH.sdc) && (sdc->gen == npcH.gen) && (sdc->maxlba == npcH.sectors) && npcH.whole;
 }
 
 // --- guest ---

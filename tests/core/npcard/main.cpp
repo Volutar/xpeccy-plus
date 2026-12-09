@@ -14,6 +14,8 @@
 #include "../../../src/xcore/npwire.h"
 #include "xhash.h"
 
+#include <zlib.h>
+
 extern "C" int sdcWrSector(SDCard*);
 
 static unsigned long long rng = 1;
@@ -41,6 +43,29 @@ static void put_sector(SDCard* sdc, unsigned lba, unsigned char v) {
 	sdcWrSector(sdc);
 }
 
+// the manifests name the same parts with the same hashes
+static bool same_parts(const npcManifest& a, const npcManifest& b) {
+	if (a.parts.size() != b.parts.size()) return false;
+	for (size_t i = 0; i < a.parts.size(); i++)
+		if ((a.parts[i].first != b.parts[i].first) || (a.parts[i].second != b.parts[i].second)) return false;
+	return true;
+}
+
+// the deflated parts the host would send are the card's bytes now
+static bool parts_true(SDCard* sdc, const npcManifest& m) {
+	std::vector<uint32_t> want;
+	for (const auto& p : m.parts) want.push_back(p.first);
+	std::vector<npcPart> z;
+	if (!npc_host_parts(sdc, want, &z)) return false;
+	std::vector<uint8_t> raw(NPC_PART_BYTES);
+	for (size_t i = 0; i < want.size(); i++) {
+		uLongf len = NPC_PART_BYTES;
+		if (!z[i] || (uncompress(raw.data(), &len, z[i]->data(), (uLong)z[i]->size()) != Z_OK)) return false;
+		if (npc_hash(raw.data(), len) != m.parts[i].second) return false;
+	}
+	return true;
+}
+
 // every sector of both cards alike; the first that is not, -1 none
 static long long first_diff(SDCard* a, SDCard* b) {
 	if (a->maxlba != b->maxlba) return -2;
@@ -63,17 +88,17 @@ static int send_parts(SDCard* host, const npcManifest& m, const npcManifest* hel
 				if ((q.first == p.first) && (q.second == p.second)) have = true;
 		if (!have) send.push_back(p.first);
 	}
-	std::vector<std::vector<uint8_t>> z;
+	std::vector<npcPart> z;
 	if (!npc_host_parts(host, send, &z)) std::printf("  parts not read\n");
 	uint32_t total = 0;
-	for (const auto& x : z) total += (uint32_t)x.size();
+	for (const auto& x : z) total += (uint32_t)x->size();
 	npwPut h;
 	npc_head_put(h, serial, (uint32_t)send.size(), total);
 	npwGet g(h.b.data() + 1, h.b.size() - 1);
 	if (npc_guest_in(g) != 1) std::printf("  head refused\n");
 	for (size_t i = 0; i < send.size(); i++) {
 		npwPut o;
-		npc_part_put(o, serial, send[i], z[i]);
+		npc_part_put(o, serial, send[i], *z[i]);
 		npwGet gp(o.b.data() + 1, o.b.size() - 1);
 		if (npc_guest_in(gp) != 2) std::printf("  part %u refused\n", send[i]);
 	}
@@ -192,10 +217,10 @@ int main(int argc, char** argv) {
 	npc_put(good, NPC_CARD, m, 9, 0);
 	npwPut head;
 	npc_head_put(head, 9, 3, 1000);
-	std::vector<std::vector<uint8_t>> z;
+	std::vector<npcPart> z;
 	npc_host_parts(host, {m.parts[0].first}, &z);
 	npwPut part;
-	npc_part_put(part, 9, m.parts[0].first, z[0]);
+	npc_part_put(part, 9, m.parts[0].first, *z[0]);
 	int refused = 0, read = 0, bad = 0, made = 0;
 	for (int n = 0; n < 2000; n++) {
 		const std::vector<uint8_t>& src = (n % 3 == 0) ? good.b : (n % 3 == 1) ? head.b : part.b;
@@ -276,6 +301,68 @@ int main(int argc, char** argv) {
 		}
 		sdcDestroy(big);
 	}
+
+	std::printf("== warm\n");
+	// the card read ahead part by part, the machine writing into a part between its take and its
+	// put, and a STATE in the middle: what is kept and sent then is the card as a whole read has it
+	{
+		const std::string wimg = dir + "/warm.img";
+		make_image(wimg, 6ll << 20, {0, 5, 2048 + 9, 2048 * 3 + 1, 2048 * 5 + 100});
+		SDCard* c = sdcCreate();
+		sdcSetImage(c, wimg.c_str());
+		npcWarm w;
+		int taken = 0, written = 0, mid = 0;
+		bool wrote[8] = {};
+		bool whole0 = npc_host_warm(c);
+		while (npc_warm_take(c, &w)) {
+			taken++;
+			npc_warm_make(&w);
+			if (((w.part == 1) || (w.part == 3)) && !wrote[w.part]) {
+				put_sector(c, w.part * SDC_PART + 7, (unsigned char)(0x30 + w.part));
+				wrote[w.part] = true;
+				written++;
+			}
+			if ((w.part == 4) && !mid) {		// a STATE's frame end while it is made
+				npcManifest x;
+				uint32_t px;
+				npc_host_manifest(c, &x, &px);
+				mid = 1;
+			}
+			npc_warm_put(&w);
+		}
+		npcManifest a, b;
+		uint32_t pa, pb;
+		const bool whole = npc_host_warm(c);
+		npc_host_manifest(c, &a, &pa);
+		const bool sent = parts_true(c, a);
+		put_sector(c, 2 * SDC_PART + 3, 0x22);		// a write after: that part read and deflated anew
+		npc_host_manifest(c, &a, &pa);
+		const bool sent2 = parts_true(c, a);
+		npc_host_forget();
+		npc_host_manifest(c, &b, &pb);
+		std::printf("  %i taken, %i written meanwhile, whole %i -> %i\n", taken, written, whole0, whole);
+		std::printf("  kept against a whole read: %s; parts as the card: %s, after a write: %s\n", same_parts(a, b) ? "same" : "DIFFER",
+			sent ? "yes" : "NO", sent2 ? "yes" : "NO");
+		// another card in the slot while a part is made, written, the same part taken for it: the
+		// part made of the card before is not kept for it
+		put_sector(c, 5, 0x11);
+		const bool took = npc_warm_take(c, &w) && (w.part == 0);
+		sdcCloseFile(c);
+		sdcSetImage(c, wimg.c_str());
+		put_sector(c, 6, 0x12);
+		npcWarm w2;
+		const bool took2 = npc_warm_take(c, &w2) && (w2.part == 0);
+		npc_warm_make(&w);
+		npc_warm_put(&w);
+		npc_warm_make(&w2);
+		npc_warm_put(&w2);
+		npc_host_manifest(c, &a, &pa);
+		npc_host_forget();
+		npc_host_manifest(c, &b, &pb);
+		std::printf("  a part made of the card before: %s\n", !(took && took2) ? "NOT TAKEN" : same_parts(a, b) ? "not kept" : "KEPT");
+		sdcDestroy(c);
+	}
+
 	// closed, as at the emulator's exit: the card goes with its label, which names no file
 	sdcSetMemory(guest, "host", sdc_mem_create(SDC_PART), SDC_PART);
 	sdcCloseFile(guest);

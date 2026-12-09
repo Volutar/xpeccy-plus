@@ -173,6 +173,9 @@ bool np_sync_state_pre(Computer*, const npSyncState&);
 bool np_sync_state_in(Computer*, int peer, const npSyncState&);
 // the session over on this side (out of the lock)
 void np_sync_end(Computer*);
+// host: the Next's card read ahead while hosting, so a guest's STATE finds it read (out of the
+// lock; on again does nothing, off waits for the reader and forgets the card)
+void np_sync_card_ahead(bool on);
 // guest: the parts of the host's SD card a STATE of serial lacks (npc_guest_make): the host
 // sends it the machine again with them
 void np_sync_card_want(int peer, uint32_t serial, const std::vector<uint32_t>& parts);

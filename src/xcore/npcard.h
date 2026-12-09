@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,9 @@ bool npc_get(npwGet& g, int* kind, npcManifest* m, uint32_t* serial, uint32_t* p
 void npc_head_put(npwPut& o, uint32_t serial, uint32_t parts, uint32_t bytes);
 void npc_part_put(npwPut& o, uint32_t serial, uint32_t part, const std::vector<uint8_t>& deflated);
 
+// a part deflated, shared by the host's cache and the messages made of it
+typedef std::shared_ptr<const std::vector<uint8_t>> npcPart;
+
 // the bytes' hash
 npcHash npc_hash(const uint8_t* data, size_t n);
 // a part's sectors on a card this big (the last may be short)
@@ -56,12 +60,38 @@ uint32_t npc_part_sectors(uint32_t sectors, uint32_t part);
 
 // --- host ---
 
-// the card now, written parts read again; false: none, or over NPC_PARTS_MAX (*parts counted to it + 1)
+// The host keeps each part's hash and its deflated bytes, read again once the machine writes
+// into it. Everything here is under the caller's lock on the machine: the worker below takes it
+// for a part's read alone.
+
+// the card now, parts not read yet or written read here; false: none, or over NPC_PARTS_MAX
+// (*parts counted to it + 1)
 bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts);
-// parts deflated, in order: read here, deflated on threads
-bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<std::vector<uint8_t>>* out);
-// the hashes forgotten: the card is read again whole next time
+// parts deflated, in order: from the cache, or read here and deflated on threads
+bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<npcPart>* out);
+// the hashes and the parts forgotten: the card is read again whole next time
 void npc_host_forget();
+
+// The card read ahead, while the machine runs: a worker of the caller's takes the next part not
+// read (under the lock), makes it - hashed, deflated - outside it, and puts it under the lock
+// again, kept unless the machine wrote into it meanwhile
+struct npcWarm {
+	SDCard* sdc = nullptr;		// compared, never read: the card may be gone by the put
+	unsigned gen = 0;
+	uint32_t part = 0;
+	uint32_t sectors = 0;		// the part's
+	uint32_t end = 0;
+	std::vector<uint8_t> raw;
+	bool blank = false;
+	npcHash hash;
+	npcPart z;
+};
+// false: every part is read (or is being read)
+bool npc_warm_take(SDCard* sdc, npcWarm* w);
+void npc_warm_make(npcWarm* w);		// outside the lock
+void npc_warm_put(npcWarm* w);
+// every part of this card read since it came in (the machine's writes since are read at a STATE)
+bool npc_host_warm(SDCard* sdc);
 
 // the write hook (sdc_written): installed once
 void npc_install();

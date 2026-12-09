@@ -689,6 +689,7 @@ void MainWin::netUpdate() {
 		npc_guest_drop();		// parts of a link before this one
 		netSendHello();
 	}
+	np_sync_card_ahead(st.role == NP_ROLE_HOST);		// the card read for a guest before one comes
 	if (st.role == NP_ROLE_HOST) {
 		for (auto it = netSyncGuests.begin(); it != netSyncGuests.end();) {
 			bool here = false;

@@ -22,4 +22,8 @@
   wants 1 parts: 2
   kept from a try: 1, after another card's: 0
   a sector a MB, 400 MB: 320 took, 320 parts held, full 1
+== warm
+  7 taken, 2 written meanwhile, whole 0 -> 1
+  kept against a whole read: same; parts as the card: yes, after a write: yes
+  a part made of the card before: not kept
   closed in memory: no card
