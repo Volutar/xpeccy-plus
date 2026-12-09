@@ -1468,7 +1468,7 @@ static int npl_card_kind(Computer* comp) {
 	if (!sdc || !sdc->image || sdc_unread(sdc)) return NPC_NONE;
 	if (sdc->vfat && !sdc->vfat->own && !xm_next_own_in()) return NPC_FOLDER;
 	// nothing to read (an image that did not open), or past the largest: no card, as its manifest finds
-	if (!(sdc->vfat || sdc->file || sdc->mem) || !sdc->maxlba || (sdc->maxlba > NPC_SECTORS_MAX)) return NPC_NONE;
+	if (!npc_host_card(sdc)) return NPC_NONE;
 	if (sdc->file) {
 		x_fseek(sdc->file, 0, SEEK_END);
 		if ((unsigned long long)x_ftell(sdc->file) > NPC_IMAGE_MAX) return NPC_BIG;
@@ -1533,8 +1533,12 @@ static void npl_ahead_run() {
 				vfat_files(sdc->vfat, [](void* ctx, const char* path, unsigned size) {
 					((std::vector<std::pair<std::string, unsigned>>*)ctx)->push_back({path, size});
 				}, &list);
-				files = true;
-			} else {
+				// files of more than a guest is sent fill more parts than that: not read through
+				unsigned long long bytes = 0;
+				for (const auto& f : list) bytes += f.second;
+				files = (bytes <= (unsigned long long)NPC_PARTS_MAX * NPC_PART_BYTES);
+			}
+			if (!files) {
 				took = npc_warm_take(sdc, &w);
 				whole = !took && npc_host_warm(sdc);
 			}
@@ -1558,8 +1562,13 @@ static void npl_ahead_run() {
 			continue;
 		}
 		if (whole && start) {
-			xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card read ahead, %i parts in %.1f s (its files %.1f s), the machine held %lld ms at most",
-				parts, (npe_now() - start) / 1e9, filesNs / 1e9, longest / 1000000);
+			if (npc_host_big(sdc)) {
+				xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card holds more than %i MB, no guest gets it: read ahead no further (%i parts in %.1f s)",
+					NPC_PARTS_MAX, parts, (npe_now() - start) / 1e9);
+			} else {
+				xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card read ahead, %i parts in %.1f s (its files %.1f s), the machine held %lld ms at most",
+					parts, (npe_now() - start) / 1e9, filesNs / 1e9, longest / 1000000);
+			}
 			parts = 0;
 			start = longest = filesNs = 0;
 		}

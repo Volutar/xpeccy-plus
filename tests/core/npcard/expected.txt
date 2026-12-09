@@ -26,6 +26,7 @@
   7 taken, 2 written meanwhile, whole 0 -> 1
   kept against a whole read: same; parts as the card: yes, after a write: yes
   a part made of the card before: not kept
+  a card of 300 MB: 257 taken, big 1, warm 1, sent 0, 257 counted
 == cache
   first guest: every sector alike (16384)
   on disk: 4 of 4 parts

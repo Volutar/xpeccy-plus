@@ -366,6 +366,28 @@ int main(int argc, char** argv) {
 		std::printf("  a part made of the card before: %s\n", !(took && took2) ? "NOT TAKEN" : same_parts(a, b) ? "not kept" : "KEPT");
 		sdcDestroy(c);
 	}
+	// a card of more than a guest is sent: the read ahead stops at the first part over the limit,
+	// and a STATE finds it so at once
+	{
+		const unsigned n = NPC_PARTS_MAX + 44;
+		SDCard* c = sdcCreate();
+		sdcSetMemory(c, "big", sdc_mem_create(n * SDC_PART), n * SDC_PART);
+		for (unsigned i = 0; i < n; i++) put_sector(c, i * SDC_PART + 1, (unsigned char)i);
+		npcWarm w;
+		unsigned taken = 0;
+		while (npc_warm_take(c, &w)) {
+			taken++;
+			npc_warm_make(&w);
+			npc_warm_put(&w);
+		}
+		npcManifest x;
+		uint32_t px = 0;
+		const bool sent = npc_host_manifest(c, &x, &px);
+		std::printf("  a card of %u MB: %u taken, big %i, warm %i, sent %i, %u counted\n", n, taken,
+			(int)npc_host_big(c), (int)npc_host_warm(c), (int)sent, px);
+		npc_host_forget();
+		sdcDestroy(c);
+	}
 
 
 	std::printf("== cache\n");

@@ -52,8 +52,8 @@ static uint32_t npc_parts_of(uint32_t sectors) {
 }
 
 // STATE's card: [kind] and for NPC_CARD [serial 4][sectors 4][end 4][read only][n varint]{[part: the gap
-// after the last, varint][hash 16]}, for NPC_BIG [non-empty parts varint, 0: an image file over
-// the limit]
+// after the last, varint][hash 16]}, for NPC_BIG [non-empty parts varint, counted no further than
+// past NPC_PARTS_MAX; 0: an image file over the limit]
 void npc_put(npwPut& o, int kind, const npcManifest& m, uint32_t serial, uint32_t parts) {
 	o.u8(kind);
 	if (kind == NPC_BIG) o.var(parts);
@@ -165,6 +165,7 @@ static struct {
 	uint32_t sectors = 0;
 	uint32_t end = 0;
 	bool whole = false;		// every part read since the card came in
+	uint32_t full = 0;		// fresh parts not blank: past NPC_PARTS_MAX the card goes as none
 	std::vector<uint8_t> state;	// NPC_*
 	std::vector<uint8_t> blank;	// reads as a blank card's
 	std::vector<npcHash> hash;
@@ -180,12 +181,24 @@ static struct {
 	std::vector<npcHash> hash;
 } npcG;
 
+static void npc_host_stale(uint32_t part) {
+	if ((npcH.state[part] == NPC_FRESH) && !npcH.blank[part]) npcH.full--;
+	npcH.state[part] = NPC_STALE;
+	npcH.z[part].reset();
+}
+
+// a part read: once the card holds more than a guest is sent, nothing deflated is kept
+static void npc_host_fresh(uint32_t part, bool blank) {
+	npcH.blank[part] = blank ? 1 : 0;
+	npcH.state[part] = NPC_FRESH;
+	if (blank) return;
+	if (++npcH.full == NPC_PARTS_MAX + 1)
+		for (auto& z : npcH.z) z.reset();
+}
+
 static void npc_written(SDCard* sdc, unsigned int lba) {
 	const uint32_t n = lba / SDC_PART;
-	if ((sdc == npcH.sdc) && (n < npcH.state.size())) {
-		npcH.state[n] = NPC_STALE;
-		npcH.z[n].reset();
-	}
+	if ((sdc == npcH.sdc) && (n < npcH.state.size())) npc_host_stale(n);
 	if ((sdc == npcG.sdc) && (n < npcG.stale.size())) npcG.stale[n] = 1;
 }
 
@@ -196,15 +209,11 @@ void npc_install() {
 void npc_host_forget() {
 	npcH.sdc = nullptr;
 	npcH.whole = false;
+	npcH.full = 0;
 	npcH.state.clear();
 	npcH.blank.clear();
 	npcH.hash.clear();
 	npcH.z.clear();
-}
-
-static void npc_host_stale(uint32_t part) {
-	npcH.state[part] = NPC_STALE;
-	npcH.z[part].reset();
 }
 
 // the cache made this card's: anew for another; the parts a moved end crossed read otherwise
@@ -216,6 +225,7 @@ static void npc_host_prepare(SDCard* sdc) {
 		npcH.sectors = sdc->maxlba;
 		npcH.end = npc_end(sdc);
 		npcH.whole = false;
+		npcH.full = 0;
 		npcH.state.assign(of, NPC_STALE);
 		npcH.blank.assign(of, 1);
 		npcH.hash.assign(of, npcHash{});
@@ -230,7 +240,7 @@ static void npc_host_prepare(SDCard* sdc) {
 	}
 }
 
-static bool npc_host_card(SDCard* sdc) {
+bool npc_host_card(SDCard* sdc) {
 	return sdc && sdc->image && (sdc->vfat || sdc->file || sdc->mem) && sdc->maxlba && (sdc->maxlba <= NPC_SECTORS_MAX);
 }
 
@@ -244,6 +254,11 @@ bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
 	const uint32_t of = npc_parts_of(sdc->maxlba);
 	npc_host_prepare(sdc);
 	const uint32_t end = npcH.end;
+	// over the limit already (the read ahead found it): none of the rest is read under the lock
+	if (npcH.full > NPC_PARTS_MAX) {
+		*parts = npcH.full;
+		return false;
+	}
 	std::vector<uint8_t> buf(NPC_PART_BYTES);
 	uint32_t count = 0;
 	for (uint32_t i = 0; i < of; i++) {
@@ -251,21 +266,22 @@ bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
 		if (npcH.state[i] != NPC_FRESH) {
 			const uint32_t n = npc_part_sectors(sdc->maxlba, i);
 			npc_read_part(sdc, i, buf.data());
-			npcH.blank[i] = npc_blank(buf.data(), i, n, end) ? 1 : 0;
-			if (!npcH.blank[i]) npcH.hash[i] = npc_hash(buf.data(), (size_t)n * 512);
-			npcH.state[i] = NPC_FRESH;
+			const bool blank = npc_blank(buf.data(), i, n, end);
+			if (!blank) npcH.hash[i] = npc_hash(buf.data(), (size_t)n * 512);
 			npcH.z[i].reset();
+			npc_host_fresh(i, blank);
 		}
 		if (npcH.blank[i]) continue;
-		count++;
-		if (count <= NPC_PARTS_MAX) m->parts.push_back({i, npcH.hash[i]});
+		// past the limit the rest is not read: the count stops at the first over it
+		if (++count > NPC_PARTS_MAX) {
+			*parts = count;
+			m->parts.clear();
+			return false;
+		}
+		m->parts.push_back({i, npcH.hash[i]});
 	}
 	*parts = count;
 	npcH.whole = true;
-	if (count > NPC_PARTS_MAX) {
-		m->parts.clear();
-		return false;
-	}
 	m->sectors = sdc->maxlba;
 	m->end = end;
 	m->ro = ((sdc->vfat && !sdc->vfat->writable) || (sdc->mem && sdc->mem->ro)) ? 1 : 0;
@@ -322,6 +338,7 @@ bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector
 bool npc_warm_take(SDCard* sdc, npcWarm* w) {
 	if (!npc_host_card(sdc)) return false;
 	npc_host_prepare(sdc);
+	if (npcH.full > NPC_PARTS_MAX) return false;		// more than a guest is sent: read no further
 	bool reading = false;
 	for (uint32_t i = 0; i < npcH.state.size(); i++) {
 		if (npcH.state[i] == NPC_READING) reading = true;
@@ -358,14 +375,17 @@ void npc_warm_put(npcWarm* w) {
 		npc_host_stale(w->part);
 		return;
 	}
-	npcH.blank[w->part] = w->blank ? 1 : 0;
 	npcH.hash[w->part] = w->hash;
-	npcH.z[w->part] = w->z;
-	npcH.state[w->part] = NPC_FRESH;
+	npc_host_fresh(w->part, w->blank);
+	if (npcH.full <= NPC_PARTS_MAX) npcH.z[w->part] = w->z;
+}
+
+bool npc_host_big(SDCard* sdc) {
+	return sdc && (sdc == npcH.sdc) && (sdc->gen == npcH.gen) && (sdc->maxlba == npcH.sectors) && (npcH.full > NPC_PARTS_MAX);
 }
 
 bool npc_host_warm(SDCard* sdc) {
-	return sdc && (sdc == npcH.sdc) && (sdc->gen == npcH.gen) && (sdc->maxlba == npcH.sectors) && npcH.whole;
+	return sdc && (sdc == npcH.sdc) && (sdc->gen == npcH.gen) && (sdc->maxlba == npcH.sectors) && (npcH.whole || (npcH.full > NPC_PARTS_MAX));
 }
 
 // --- guest ---
@@ -680,7 +700,10 @@ static std::vector<std::string> npc_list(const std::string& dir) {
 }
 #endif
 
-static struct {
+// its writer starts at the first part put (or a flush): a run with no session has none; one
+// still going at the process's end is joined by the destructor, whatever way main() leaves
+static struct npcCache {
+	~npcCache();
 	std::string dir;		// UTF-8; empty: none
 	uint64_t cap = 0;
 	std::thread th;
@@ -797,9 +820,12 @@ static void npc_cache_run() {
 
 void npc_cache_open(const std::string& dir, uint64_t cap) {
 	npc_cache_close();
-	if (dir.empty()) return;
 	npcC.dir = dir;
 	npcC.cap = cap;
+}
+
+static void npc_cache_start() {
+	if (npcC.th.joinable() || npcC.dir.empty()) return;
 	npcC.stop = false;
 	npcC.busy = true;		// its trim first: a flush waits for that too
 	npcC.th = std::thread(npc_cache_run);
@@ -819,14 +845,20 @@ void npc_cache_close() {
 	npcC.dir.clear();
 }
 
+npcCache::~npcCache() {
+	npc_cache_close();
+}
+
 void npc_cache_flush() {
+	npc_cache_start();
 	std::unique_lock<std::mutex> lk(npcC.mx);
 	if (!npcC.th.joinable()) return;
 	npcC.idle.wait(lk, [] {return npcC.queue.empty() && !npcC.busy;});
 }
 
 static void npc_cache_put(const npcHash& h, std::vector<uint8_t>&& z) {
-	if (!npcC.th.joinable() || z.empty() || (z.size() > NPC_CACHE_FILE_MAX)) return;
+	if (npcC.dir.empty() || z.empty() || (z.size() > NPC_CACHE_FILE_MAX)) return;
+	npc_cache_start();
 	{
 		std::lock_guard<std::mutex> lk(npcC.mx);
 		npcC.queue.emplace_back(h, std::move(z));

@@ -321,8 +321,8 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			return;
 		}
 		if (ok && (st.card == NPC_BIG)) {
-			netLeaveSaying(st.cardParts ? QString("Left the session: the host's SD card holds %0 MB, more than netplay sends (%1 MB)")
-					.arg(st.cardParts).arg(NPC_PARTS_MAX)
+			netLeaveSaying(st.cardParts ? QString("Left the session: the host's SD card holds more than netplay sends (%0 MB)")
+					.arg(NPC_PARTS_MAX)
 				: QString("Left the session: the host's SD card image is over %0 GB, more than netplay sends").arg(NPC_IMAGE_MAX >> 30));
 			return;
 		}

@@ -64,8 +64,10 @@ uint32_t npc_part_sectors(uint32_t sectors, uint32_t part);
 // into it. Everything here is under the caller's lock on the machine: the worker below takes it
 // for a part's read alone.
 
+// a card a host can send: an image or a folder volume read, within NPC_SECTORS_MAX
+bool npc_host_card(SDCard* sdc);
 // the card now, parts not read yet or written read here; false: none, or over NPC_PARTS_MAX
-// (*parts counted to it + 1)
+// (*parts counted no further than past it)
 bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts);
 // parts deflated, in order: from the cache, or read here and deflated on threads
 bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<npcPart>* out);
@@ -86,12 +88,14 @@ struct npcWarm {
 	npcHash hash;
 	npcPart z;
 };
-// false: every part is read (or is being read)
+// false: every part is read (or is being read), or the card holds more than NPC_PARTS_MAX
 bool npc_warm_take(SDCard* sdc, npcWarm* w);
 void npc_warm_make(npcWarm* w);		// outside the lock
 void npc_warm_put(npcWarm* w);
-// every part of this card read since it came in (the machine's writes since are read at a STATE)
+// every part of this card read since it came in (the machine's writes since are read at a STATE),
+// or as many as tell it is over NPC_PARTS_MAX
 bool npc_host_warm(SDCard* sdc);
+bool npc_host_big(SDCard* sdc);		// read past NPC_PARTS_MAX: no guest gets it
 
 // the write hook (sdc_written): installed once
 void npc_install();
