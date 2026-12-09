@@ -265,7 +265,7 @@ parts the guest lacks.
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
   `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own, 3 too big `[non-empty
-  parts varint]` (0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
+  parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each
   part not blank: its number as the gap after the one before (-1 at first) and its hash; serial
