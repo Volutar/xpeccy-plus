@@ -2022,15 +2022,13 @@ void MainWin::d_frame() {
 		return;
 	}
 	if (conf.emu.fast) return;
-	// Faster than x1 the frames come quicker than the display shows them, and only
-	// one in as many as run for one is drawn (fast_picture_frame): a new picture is
-	// shown, no sooner than a refresh after the last paint. The next frame is soon
-	// there and brings the newest
+	const bool paints = conf.vid.lowLatency || pacing_locked();
+	// faster than x1: a new picture only, painted here at most once a display refresh
 	if (conf.emu.speed > 1.0) {
 		const int seq = frame_shown_seq();
 		const double hz = dsync_rate();
 		const long long refresh = (long long)(1e9 / ((hz > 1.0) ? hz : 60.0));
-		if ((seq == quickSeq) || (paceClockNs() - paintAt < refresh)) return;
+		if ((seq == quickSeq) || (paints && (paceClockNs() - paintAt < refresh))) return;
 		quickSeq = seq;
 	} else {
 		quickSeq = -1;
@@ -2049,7 +2047,7 @@ void MainWin::d_frame() {
 	newShown = 1;
 	// Low latency: show the frame now. Buffered: let the timer show it - unless
 	// VSync paces the frames, see frame_timer()
-	if (conf.vid.lowLatency || pacing_locked()) {
+	if (paints) {
 		presentFrame();
 		lateShown();
 	}
