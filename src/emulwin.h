@@ -459,6 +459,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int upSwaps;		// bufSwaps at the last upload the timer made, -1: upload
 		unsigned refit:1;	// geometry changed: re-read the frame before painting it
 		unsigned paintOwed:1;	// presentFrame asked, or resizeGL left an empty framebuffer
+		long long paintCount = 0;	// the picture's paints since start (presentFrame), for the control port
+		long long paintAt = 0;		// when the last one was, paceClockNs
+		long long paintGapMax = 0;	// the longest time between two since the control port last asked
 
 		std::string shdLoaded;	// the shader the chain was loaded from...
 		std::string shdPresetLoaded;	// ...and its preset

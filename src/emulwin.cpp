@@ -1948,6 +1948,10 @@ void MainWin::uploadOffPaint() {
 
 // Redraw now: the one place the picture is drawn (see paintEvent).
 void MainWin::presentFrame() {
+	const long long now = paceClockNs();
+	if (paintCount) paintGapMax = std::max(paintGapMax, now - paintAt);
+	paintAt = now;
+	paintCount++;
 	blockSignals(true);
 	paintOwed = 1;
 	if (glw) {
