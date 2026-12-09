@@ -245,6 +245,7 @@ enum {
 
 // conf.netplay.lostWait, a guest's link lost: the game goes on; waits for a player (with a slot); for anyone
 enum {NPLW_GO = 0, NPLW_PLAYERS, NPLW_ANY};
+#define NPLW_SECONDS {30, 60, 300, 0}		// conf.netplay.lostWaitS's choices, the first the default
 
 // labels
 
@@ -1174,6 +1175,7 @@ struct xConfig {
 		unsigned admitAll:1;	// hosting: a guest with the right password (any, with none) let in unasked
 		unsigned endOwn:1;	// joined: the guest's own machine back when a session ends, else the host's runs on
 		unsigned lostWait:2;	// hosting: a guest's link lost - NPLW_*: go on, or wait for it
+		int lostWaitS;		// ...this many seconds (NPLW_SECONDS), 0: until the host goes on
 		std::vector<std::string> servers;	// lobbies of the user's own, after the build's
 	} netplay;
 	struct {

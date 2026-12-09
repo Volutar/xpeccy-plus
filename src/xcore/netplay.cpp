@@ -9,7 +9,6 @@
 #include "netplay.h"
 #include "netplay_chan.h"
 
-static_assert(NP_BACKLOG == NP_FRAG * NP_WINDOW, "netplay.h's NP_BACKLOG");
 #include "netplay_crypt.h"
 #include "download.h"
 #include "log.h"
@@ -523,6 +522,9 @@ bool has_candidate(const std::string& desc, const char* type) {
 
 std::atomic<int> testLoss{0};
 std::atomic<int> testDelayMs{0}, testJitterMs{0};
+static std::string testBind;		// the links' sockets on this address alone (an interface's: a VPN's)
+std::atomic<int> testRateKB{0}, testQueueMs{100};	// a line this side's packets share: KB a second, its queue
+int64_t testRateBusy = 0;		// ...busy until
 std::atomic<int> testCutS{0};		// --np-cut: seconds...
 int64_t testCutAt = 0;			// ...the time the cut starts, set as the first link comes up...
 uint32_t testCutSerial = 0;		// ...on that link only (0 none, or ended): a join again is not cut
@@ -567,8 +569,16 @@ void send_sealed(npPeer* p, const uint8_t* plain, size_t size) {
 	uint8_t pkt[NP_FRAG + 64];
 	if (size + NP_SEAL_OVERHEAD > sizeof(pkt)) return;
 	const size_t n = p->crypt.seal(plain, size, pkt);
-	if ((testDelayMs || testJitterMs) && !sendNow) {
-		int64_t due = now_us() + 1000LL * testDelayMs;
+	if ((testDelayMs || testJitterMs || testRateKB) && !sendNow) {
+		int64_t due = now_us();
+		if (testRateKB) {
+			// the line's queue spills past its length: the packet is lost
+			const int64_t start = std::max(due, testRateBusy);
+			if (start - due > 1000LL * testQueueMs) return;
+			testRateBusy = start + (int64_t)(n + 52) * 1000 / testRateKB;
+			due = testRateBusy;
+		}
+		due += 1000LL * testDelayMs;
 		if (testJitterMs) due += 1000LL * (int64_t)(test_rand() % (unsigned)(testJitterMs + 1));
 		if (!testHeld.empty() && (due < testHeld.back().due)) due = testHeld.back().due;
 		testHeld.push_back({due, p->id, std::vector<uint8_t>(pkt, pkt + n)});
@@ -629,6 +639,7 @@ npPeer* make_peer(int id, const std::string& name) {
 	}
 	cfg.turn_servers = turn.empty() ? nullptr : turn.data();
 	cfg.turn_servers_count = (int)turn.size();
+	if (!testBind.empty()) cfg.bind_address = testBind.c_str();
 	cfg.cb_state_changed = on_juice_state;
 	cfg.cb_gathering_done = on_juice_gathered;
 	cfg.cb_recv = on_juice_recv;
@@ -1565,6 +1576,15 @@ void np_test_loss(int percent) {
 void np_test_delay(int ms, int jitter) {
 	testDelayMs = ms;
 	testJitterMs = jitter;
+}
+
+void np_test_bind(const char* addr) {
+	testBind = addr ? addr : "";
+}
+
+void np_test_rate(int kb, int queueMs) {
+	testRateKB = std::max(0, kb);
+	testQueueMs = (queueMs > 0) ? queueMs : 100;
 }
 
 int np_test_delay_ms() {

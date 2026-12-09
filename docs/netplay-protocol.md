@@ -179,14 +179,26 @@ file made, System/Next alone, or an image file of the host's. Only parts that re
 blank card's are sent (zeros, and FF past a short image file's end); a card with too many, an
 image file too big, or a folder of the host's own as its card is not sent, and the guest leaves
 saying why. The host hashes each part, keeps the hashes until the machine writes to the part,
-and sends a guest only the parts whose hash differs from what it last sent it. The guest holds
+and sends a guest only the parts whose hash differs from what it last sent it. While it hosts it
+reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
+bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
+STATE holds the game for no more than the parts written since. A guest's first STATE of a link
+names the parts and sends none: the guest takes what it has and asks (`CARDWANT`) for the
+rest, an ask not counted below. The guest holds
 the card in memory: its writes go there and are thrown away with the session, and writes past
 what it holds at most (`CARD`) make it leave saying why. It makes the
-card from the parts that came, the parts of the card it holds now that hash alike, and those of
-this card kept from a STATE it could not take; one that lacks parts asks for them (`CARDWANT`)
+card from the parts that came, the parts of the card it holds now that hash alike, those of
+this card kept from a STATE it could not take, and those in its cache; one that lacks parts asks for them (`CARDWANT`)
 and waits for the next STATE, three times running at most, then leaves saying the card did not
 come whole. Its own card is set aside, back with its next machine; its Write Protect is the
 host's for the session.
+
+The guest's cache is a folder `netplay-cards` in its configuration folder: a file a part,
+`<hash>.z` (32 hex digits), the part's bytes deflated as they came, written once the part
+checked out against a STATE's hash, the least recently used gone past 1 GB. A file is read only
+by the hash a STATE names, inflated to the part's length at most and hashed again; one that is
+not what its name says is deleted. Nothing of it is sent: the host learns only which of its
+parts the guest lacks.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -203,7 +215,7 @@ host's for the session.
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 3), the core 12 hex digits of a hash, made
+  or to the checksum's definition (`NP_PROTO`, now 4), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
@@ -253,7 +265,7 @@ host's for the session.
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
   `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own, 3 too big `[non-empty
-  parts varint]` (0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
+  parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each
   part not blank: its number as the gap after the one before (-1 at first) and its hash; serial
@@ -289,10 +301,11 @@ host's for the session.
   1, which lets its `POINT`s through; `[0]` gives the hands back, role 0 again. A guest whose
   host does not show it so within 2 seconds takes its hands back: the host is older and
   ignores the message.
-- `WAIT` (13), host: `[seconds left][n]{[name][why]}` - the game waits for the guests lost
+- `WAIT` (13), host: `[seconds left 2][n]{[name][why]}` - the game waits for the guests lost
   (a `HOLD` with why 5 holds it), each by name with why in words, the seconds counting down
-  to when the game goes on without them (the host may go on sooner); sent to every guest as it starts and as a guest
-  is crossed off. `[0][0]`: no more waiting. A guest older than
+  to when the game goes on without them (the host may go on sooner), 65535 for no limit: until
+  the host goes on; sent to every guest as it starts and as a guest
+  is crossed off. Seconds 0 with n 0: no more waiting. A guest older than
   it ignores the message and shows the hold.
 - `CARD` (14), host: the Next's card, sent just before the STATE it goes with, in parts of 1 MB
   (2048 sectors), 256 non-empty at most, an image file of 4 GB at most, each hashed (BLAKE2b, 16
@@ -308,7 +321,13 @@ host's for the session.
   running is let go.
 
 Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
-answer (the 4 newest left out, still on their way) is its loss. A side that ends a link says
+answer (the 4 newest left out, still on their way) is its loss. The stream goes in fragments of
+1,100 bytes, each numbered; the other side acknowledges the next it expects and, a bit each, which
+of the 2,048 after it it holds (8 bytes of bits at least, so a build of protocol 3 reads them),
+and takes none further ahead. How many go unacknowledged at once follows the line: 64 at first,
+16 to 2,048, more while the round trip stays within 20 ms of the path's own (the least of the
+last two minutes), fewer past it and when fragments are lost often; they go spread over the
+round trip, so a card on its way delays the game's datagrams on the same path by about 20 ms. A side that ends a link says
 why in its bye: `left` (it left, or the host ended the session), `dropped` (the host let the
 guest go), or `lost` (the sender stopped hearing the other side, or found the link broken).
 A build older than `lost` takes it as `left`.

@@ -60,10 +60,17 @@ static void sdc_idle(SDCard* sdc) {
 	sdc->idle = 1;
 }
 
+static unsigned sdc_gens = 0;		// the last SDCard.gen given, of every machine's cards
+
+void sdc_new_gen(SDCard* sdc) {
+	sdc->gen = ++sdc_gens;
+}
+
 SDCard* sdcCreate() {
 	SDCard* sdc = (SDCard*)malloc(sizeof(SDCard));
 	if (!sdc) return NULL;
 	memset(sdc,0x00,sizeof(SDCard));
+	sdc_new_gen(sdc);
 	sdc->argCnt = 6;
 	sdc->image = NULL;
 	sdc->blkSize = 512;
@@ -490,7 +497,7 @@ void sdcCloseFile(SDCard* sdc) {
 		free(sdc->image);
 		sdc->image = NULL;
 	}
-	sdc->gen++;
+	sdc_new_gen(sdc);
 }
 
 // A card on an SPI bus, as the SD specification (physical layer, part 1, ch. 7)

@@ -134,6 +134,9 @@ int vfat_add(vFat*, int parent, const char* name, unsigned int size, unsigned in
 int vfat_build(vFat*, unsigned int minsec);
 // fill one 512-byte sector; 0 if the LBA is outside the volume
 int vfat_read(vFat*, unsigned int lba, unsigned char* dst);
+// every file the volume reads from the host: fn with its path (UTF-8, as the volume's host.open
+// takes it) and its size
+void vfat_files(vFat*, void (*fn)(void* ctx, const char* path, unsigned int size), void* ctx);
 
 // take one 512-byte sector from the guest; 0 if refused (read only, outside)
 int vfat_write(vFat*, unsigned int lba, const unsigned char* src);

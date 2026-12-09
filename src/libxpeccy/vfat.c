@@ -758,6 +758,17 @@ void vf_gen_reserved(vFat* vf, unsigned int lba, unsigned char* dst) {
 	}
 }
 
+void vfat_files(vFat* vf, void (*fn)(void* ctx, const char* path, unsigned int size), void* ctx) {
+	char path[2048];
+	int i;
+	if (!vf || !fn) return;
+	for (i = 1; i < vf->nodes; i++) {
+		const vfNode* nod = &vf->node[i];
+		if (nod->isdir || nod->dead || !nod->size || !nod->hname) continue;
+		if (vf_path(vf, i, path, sizeof(path))) fn(ctx, path, nod->size);
+	}
+}
+
 int vfat_read(vFat* vf, unsigned int lba, unsigned char* dst) {
 	unsigned int rel, clu, sec;
 	int idx;

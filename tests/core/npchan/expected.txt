@@ -1,0 +1,36 @@
+== lan
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== dsl
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== fiber
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== far
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== slow
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== shallow
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== lossy
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== wifi
+messages: whole, in order
+the line taken: enough
+datagrams: on time
+== hostile
+past a gap, kept: the window at most
+acks of nothing sent, junk: taken
+window: in bounds

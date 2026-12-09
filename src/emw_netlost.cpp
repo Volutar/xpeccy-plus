@@ -13,7 +13,9 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-#define NET_WAIT_S	30	// the game waits this long, then goes on without them
+#include <limits>
+
+#define NET_WAIT_ENDLESS	0xffff	// WAIT's seconds: no limit, the host goes on when it will
 #define NET_GET_S	20	// a guest linked with no machine from the host this long is told so
 #define NET_QUIET_MS	2000	// a link of a guest's name this quiet as it is let in: the old one, given up later
 #define NET_DRAW_MS	2000	// a guest's pen the host's list has not shown this long: the host has none
@@ -37,7 +39,7 @@ struct MainWin::netLostState {
 	unsigned goneSeen = 0;			// host: the links ended taken so far (npStatus::goneSeq)
 	bool waitHost = false;			// the wait is this host's own
 	QList<netLost> waiting;
-	qint64 waitUntil = 0;			// when the game goes on by itself (ms)
+	qint64 waitUntil = 0;			// when the game goes on by itself (ms); NET_NEVER: it does not
 	QFrame* waitBox = nullptr;
 	QLabel* waitText = nullptr;
 	QPushButton* waitGo = nullptr;
@@ -59,6 +61,8 @@ MainWin::netLostState& MainWin::NL() {
 static qint64 net_now() {
 	return QDateTime::currentMSecsSinceEpoch();
 }
+
+static const qint64 NET_NEVER = std::numeric_limits<qint64>::max();
 
 // a peer's words cut to a length, never inside a character
 static QString net_cut(const std::string& s, size_t n) {
@@ -287,7 +291,8 @@ void MainWin::netGoneIn(const npStatus& st) {
 	if (!more) return;
 	s.waitHost = true;
 	xlog(XLG_NET, XLL_WARN, "netplay: the game waits for %i lost", (int)s.waiting.size());
-	s.waitUntil = net_now() + NET_WAIT_S * 1000;		// a new one lost: the time again
+	// a new one lost: the time again
+	s.waitUntil = conf.netplay.lostWaitS ? net_now() + conf.netplay.lostWaitS * 1000LL : NET_NEVER;
 	pause(true, PR_NETLOST);
 	netWaitShow();
 	netWaitSend();
@@ -322,7 +327,7 @@ void MainWin::netWaitSend() {
 	netLostState& s = NL();
 	npwPut o;
 	o.u8(NPW_WAIT);
-	o.u8((unsigned)qBound(qint64(0), (s.waitUntil - net_now() + 999) / 1000, qint64(255)));
+	o.u16((s.waitUntil == NET_NEVER) ? NET_WAIT_ENDLESS : (unsigned)qBound(qint64(0), (s.waitUntil - net_now() + 999) / 1000, qint64(NET_WAIT_ENDLESS - 1)));
 	o.u8(s.waiting.size());
 	for (const netLost& l : s.waiting) {
 		o.str(l.name.toStdString());
@@ -349,11 +354,11 @@ void MainWin::netWaitEnd() {
 	pause(false, PR_NETLOST);
 }
 
-// guest: the host's wait, [seconds left]{[name][why]}
+// guest: the host's wait, [seconds left 2, NET_WAIT_ENDLESS: no limit]{[name][why]}
 void MainWin::netWaitIn(const uint8_t* data, size_t size) {
 	netLostState& s = NL();
 	npwGet g(data, size);
-	const int secs = g.u8();
+	const int secs = g.u16();
 	const int n = g.u8();
 	QList<netLost> list;
 	for (int i = 0; i < n; i++) {
@@ -369,7 +374,7 @@ void MainWin::netWaitIn(const uint8_t* data, size_t size) {
 		return;
 	}
 	s.waiting = list;
-	s.waitUntil = net_now() + secs * 1000;
+	s.waitUntil = (secs == NET_WAIT_ENDLESS) ? NET_NEVER : net_now() + secs * 1000LL;
 	netWaitShow();
 }
 
@@ -402,12 +407,14 @@ void MainWin::netWaitShow() {
 		connect(s.waitGo, &QPushButton::clicked, this, [this]() {netWaitEnd();});
 		connect(&s.waitTimer, &QTimer::timeout, this, [this]() {netWaitShow();});
 	}
-	const qint64 left = qMax<qint64>(0, (s.waitUntil - net_now() + 999) / 1000);
 	QStringList lines;
 	for (const netLost& l : s.waiting)
 		lines << QString("%0 - %1").arg(l.name.toHtmlEscaped(), l.why.isEmpty() ? QString(NP_WHY_LOST) : l.why.toHtmlEscaped());
-	lines << "";
-	lines << QString("Resuming in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
+	if (s.waitUntil != NET_NEVER) {		// no limit: until the host's Continue, no time to tell
+		const qint64 left = qMax<qint64>(0, (s.waitUntil - net_now() + 999) / 1000);
+		lines << "";
+		lines << QString("Resuming in %0:%1").arg(left / 60).arg(left % 60, 2, 10, QChar('0'));
+	}
 	if (s.waitHost) lines << "&nbsp;";		// a line between it and the button
 	s.waitText->setText(lines.join("<br>"));
 	s.waitGo->setVisible(s.waitHost);

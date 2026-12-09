@@ -82,7 +82,7 @@ typedef struct {
 	FILE* file;		// image file
 	vFat* vfat;		// synthetic volume, when a folder is mounted
 	sdcMem* mem;		// a card held in memory, nothing on the host (image: its label)
-	unsigned int gen;	// moves whenever the card is taken out, put in or read anew
+	unsigned int gen;	// moves whenever the card is taken out, put in or read anew; no two cards share one
 	struct {		// data buffer
 		int pos;
 		unsigned char data[515];	// data packet: token(1),data(512),crc(2)
@@ -123,6 +123,7 @@ int sdc_unread(SDCard*);			// ...and is one such
 int sdc_protected(SDCard*);
 void sdcSetLock(SDCard*,int);
 int sdc_read_lba(SDCard*, unsigned int lba, unsigned char* buf);	// a sector outside any transfer: 1 if the card has it
+void sdc_new_gen(SDCard*);		// the card is another now: gen moves, to a value no card had
 int sdc_has_file(SDCard*, const char* path);	// a FAT volume on the card holds this file ("dir/name.ext")
 unsigned long long sdc_dir_print(SDCard*);	// what it holds as the guest reads it (fat_dir_print), 0 none
 

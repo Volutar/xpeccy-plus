@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,9 @@ bool npc_get(npwGet& g, int* kind, npcManifest* m, uint32_t* serial, uint32_t* p
 void npc_head_put(npwPut& o, uint32_t serial, uint32_t parts, uint32_t bytes);
 void npc_part_put(npwPut& o, uint32_t serial, uint32_t part, const std::vector<uint8_t>& deflated);
 
+// a part deflated, shared by the host's cache and the messages made of it
+typedef std::shared_ptr<const std::vector<uint8_t>> npcPart;
+
 // the bytes' hash
 npcHash npc_hash(const uint8_t* data, size_t n);
 // a part's sectors on a card this big (the last may be short)
@@ -56,12 +60,42 @@ uint32_t npc_part_sectors(uint32_t sectors, uint32_t part);
 
 // --- host ---
 
-// the card now, written parts read again; false: none, or over NPC_PARTS_MAX (*parts counted to it + 1)
+// The host keeps each part's hash and its deflated bytes, read again once the machine writes
+// into it. Everything here is under the caller's lock on the machine: the worker below takes it
+// for a part's read alone.
+
+// a card a host can send: an image or a folder volume read, within NPC_SECTORS_MAX
+bool npc_host_card(SDCard* sdc);
+// the card now, parts not read yet or written read here; false: none, or over NPC_PARTS_MAX
+// (*parts counted no further than past it)
 bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts);
-// parts deflated, in order: read here, deflated on threads
-bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<std::vector<uint8_t>>* out);
-// the hashes forgotten: the card is read again whole next time
+// parts deflated, in order: from the cache, or read here and deflated on threads
+bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector<npcPart>* out);
+// the hashes and the parts forgotten: the card is read again whole next time
 void npc_host_forget();
+
+// The card read ahead, while the machine runs: a worker of the caller's takes the next part not
+// read (under the lock), makes it - hashed, deflated - outside it, and puts it under the lock
+// again, kept unless the machine wrote into it meanwhile
+struct npcWarm {
+	SDCard* sdc = nullptr;		// compared, never read: the card may be gone by the put
+	unsigned gen = 0;
+	uint32_t part = 0;
+	uint32_t sectors = 0;		// the part's
+	uint32_t end = 0;
+	std::vector<uint8_t> raw;
+	bool blank = false;
+	npcHash hash;
+	npcPart z;
+};
+// false: every part is read (or is being read), or the card holds more than NPC_PARTS_MAX
+bool npc_warm_take(SDCard* sdc, npcWarm* w);
+void npc_warm_make(npcWarm* w);		// outside the lock
+void npc_warm_put(npcWarm* w);
+// every part of this card read since it came in (the machine's writes since are read at a STATE),
+// or as many as tell it is over NPC_PARTS_MAX
+bool npc_host_warm(SDCard* sdc);
+bool npc_host_big(SDCard* sdc);		// read past NPC_PARTS_MAX: no guest gets it
 
 // the write hook (sdc_written): installed once
 void npc_install();
@@ -77,3 +111,14 @@ size_t npc_guest_kept();		// those parts, counted
 
 // a STATE's card from parts that came, kept and held: *out (the caller's), or *want; neither: no memory
 bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem** out, std::vector<uint32_t>* want);
+
+// The guest's parts on disk, between links and sessions: <dir>/<32 hex>.z holds a part's deflated
+// bytes as they came, named by the hash of what they inflate to, written by a thread of its own
+// once the part checked out against a STATE; the least recently used go past the cap
+#define NPC_CACHE_MAX	(1ull << 30)	// gate 1
+void npc_cache_open(const std::string& dir, uint64_t cap);	// UTF-8
+void npc_cache_close();		// what is queued is written first
+void npc_cache_flush();		// tests: until the queue is written
+// the parts of m in want looked up there, outside the lock (disk reads): each that inflates to
+// its hash is kept for the next npc_guest_make, one that does not is deleted. How many found
+int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want);

@@ -773,9 +773,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netCardIn(const std::vector<uint8_t>& msg);
 		void netMachineComing();		// guest: the host's machine on its way, its wait counted from now
 		qint64 netCardSaidAt = 0;
+		qint64 netCardHeadAt = 0;		// guest: the card's head came (ms), 0 none on its way
 		int netCardWants = 0;
 		QMap<int, npCardSent> netCardOut;	// host: the card on its way to each guest
 		QMap<int, uint32_t> netCardOutSeen;	// ...by which sending, once shown
+		QMap<int, qint64> netCardOutAt;		// ...since when (ms)
 		void netCardOutShow(const npStatus& st);
 		unsigned netBorrowFor = 0;		// the attempt a refusal's machine was taken for: once each
 		QMap<int, netBuild> netPeerBuild;	// host: each guest's, from its HELLO, for the roster

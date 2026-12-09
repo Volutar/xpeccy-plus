@@ -642,7 +642,7 @@ QString fold_refresh(vFat* vf, vfRefresh* r) {
 		if (r->added || r->removed || r->changed) {
 			x_media_writes++;	// rewind cannot go back past it
 			// the Next's card reads otherwise all over: a netplay host hashes it afresh
-			if (conf.zx && conf.zx->sdc && (conf.zx->sdc->vfat == vf)) conf.zx->sdc->gen++;
+			if (conf.zx && conf.zx->sdc && (conf.zx->sdc->vfat == vf)) sdc_new_gen(conf.zx->sdc);
 		}
 	}
 	switch (res) {
