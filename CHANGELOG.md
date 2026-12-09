@@ -18,11 +18,12 @@ before that point is upstream's history and is not repeated here.
   together - one that emulates the machine differently with a warning - and each player's
   version is shown in words. A guest takes the host's machine as it is, its ROMs found by
   their content. A lost connection pauses the game and says why, with Rejoin; the host
-  can wait for players to rejoin (Options > Network > On disconnect). A player can draw for a while
+  can wait for players to rejoin, from 30 seconds to no limit (Options > Network > On disconnect). A player can draw for a while
   and keep its place (Tools > Netplay > Draw). The host can kick a guest from Players. The status bar shows the loss beside the ping.
   A guest's tapes and disks the host has none of come out on joining, changed ones offered for
-  saving first. The host's Next SD card comes over, up to 256 MB of files, the transfer shown
-  on both sides.
+  saving first. The host's Next SD card comes over, up to 256 MB of files, as fast as the
+  connection allows, the transfer shown on both sides and the host's game not held up; a
+  guest keeps the card for next time, so joining again with the same card is quick.
 - **Stutter in the log**: when pictures reach the window late, the log says so at most once a second,
   and whether the emulation or the window held them up.
 - **Crisp Text**: View > Crisp Text (Alt+C) draws the small text of e-zines, newspapers and
