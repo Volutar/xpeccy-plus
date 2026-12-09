@@ -56,6 +56,8 @@ before that point is upstream's history and is not repeated here.
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
 - **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
+- **Fast Forward**: the window shows at most one picture per display refresh: far less CPU and
+  GPU at x16.
 
 ### Fixed
 
