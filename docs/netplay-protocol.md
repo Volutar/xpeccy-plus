@@ -181,7 +181,7 @@ image file too big, or a folder of the host's own as its card is not sent, and t
 saying why. The host hashes each part, keeps the hashes until the machine writes to the part,
 and sends a guest only the parts whose hash differs from what it last sent it. While it hosts it
 reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
-bytes until the machine writes to it; a guest let in waits for that (30 s at most), so its
+bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
 STATE holds the game for no more than the parts written since. A guest's first STATE of a link
 names the parts and sends none: the guest takes what it has and asks (`CARDWANT`) for the
 rest, an ask not counted below. The guest holds
