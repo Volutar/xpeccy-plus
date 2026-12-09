@@ -1,12 +1,16 @@
 // npcard-bench: netplay's SD card (src/xcore/npcard.cpp) from the host's card to a guest's
 // in memory - the parts' manifest on the wire and back, the card made from the parts sent and
 // the card in, every sector read alike on both sides; writes on both, a guest's own drift and
-// its want, a short image's FF end and a write past it; then 2000 broken messages. Takes a
-// scratch folder for its image files.
+// its want, a short image's FF end and a write past it; then 2000 broken messages; the host's
+// card read ahead; the guest's cache on disk. Takes a scratch folder for its files.
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -361,6 +365,115 @@ int main(int argc, char** argv) {
 		npc_host_manifest(c, &b, &pb);
 		std::printf("  a part made of the card before: %s\n", !(took && took2) ? "NOT TAKEN" : same_parts(a, b) ? "not kept" : "KEPT");
 		sdcDestroy(c);
+	}
+
+
+	std::printf("== cache\n");
+	// a guest's parts on disk: written once they check out, taken from there by the next guest
+	// that lacks them; a file that is not what its name says goes, the oldest go past the cap
+	{
+		namespace fs = std::filesystem;
+		const fs::path cdir = fs::path(dir) / "cards";
+		std::error_code ec;
+		fs::remove_all(cdir, ec);
+		fs::create_directories(cdir, ec);
+		{
+			std::ofstream(cdir / "readme.txt") << "not the cache's";
+		}
+		auto files = [&]() {
+			std::vector<fs::path> v;
+			for (const auto& e : fs::directory_iterator(cdir))
+				if (e.path().extension() == ".z") v.push_back(e.path());
+			std::sort(v.begin(), v.end());
+			return v;
+		};
+		npc_cache_open(cdir.u8string(), NPC_CACHE_MAX);
+		const std::string cimg = dir + "/cache.img";
+		make_image(cimg, 6ll << 20, {0, 2048 * 2 + 1, 2048 * 4 + 3, 2048 * 5 + 9});
+		SDCard* h = sdcCreate();
+		sdcSetImage(h, cimg.c_str());
+		npcManifest cm;
+		uint32_t cp;
+		npc_host_forget();
+		npc_host_manifest(h, &cm, &cp);
+		// a first guest: every part sent, the card made, the parts on disk
+		SDCard* g1 = sdcCreate();
+		send_parts(h, cm, nullptr, 51);
+		if (make(g1, cm, 51)) say("first guest", h, g1);
+		npc_cache_flush();
+		std::printf("  on disk: %i of %i parts\n", (int)files().size(), (int)cm.parts.size());
+		// another guest, nothing sent: it lacks every part, the cache has them
+		SDCard* g2 = sdcCreate();
+		sdcMem* mem = nullptr;
+		std::vector<uint32_t> want;
+		bool in = npc_guest_make(52, cm, g2, &mem, &want);
+		const int lacked = (int)want.size();
+		const int found = npc_cache_fill(cm, want);
+		in = npc_guest_make(52, cm, g2, &mem, &want);
+		std::printf("  a guest with nothing: lacked %i, %i from the cache, made %i\n", lacked, found, in ? 1 : 0);
+		if (in) {
+			sdcSetMemory(g2, "host", mem, cm.sectors);
+			say("from the cache", h, g2);
+		}
+		// spoilt files: junk under a part's name, another part's bytes under it, one too big
+		std::vector<fs::path> f = files();
+		{
+			std::ofstream(f[0], std::ios::binary | std::ios::trunc) << "junk, not deflated";
+		}
+		{
+			std::ifstream i(f[2], std::ios::binary);
+			std::vector<char> other((std::istreambuf_iterator<char>(i)), std::istreambuf_iterator<char>());
+			std::ofstream(f[1], std::ios::binary | std::ios::trunc).write(other.data(), other.size());
+		}
+		{
+			std::ofstream o(f[3], std::ios::binary | std::ios::trunc);
+			std::vector<char> big(NPC_PART_BYTES + 70000, 1);
+			o.write(big.data(), big.size());
+		}
+		npc_guest_drop();
+		SDCard* g3 = sdcCreate();
+		in = npc_guest_make(53, cm, g3, &mem, &want);
+		const int found3 = npc_cache_fill(cm, want);
+		in = npc_guest_make(53, cm, g3, &mem, &want);
+		std::printf("  three spoilt: %i from the cache, %i still lacked, %i files left\n", found3, (int)want.size(), (int)files().size());
+		npc_guest_drop();
+		// the cap: the least recently used go first, the cache's own files alone
+		for (int i = 0; i < 3; i++) put_sector(h, 2048 * i + 100, (unsigned char)(0x60 + i));
+		npc_host_manifest(h, &cm, &cp);
+		send_parts(h, cm, nullptr, 54);
+		SDCard* g4 = sdcCreate();
+		make(g4, cm, 54);
+		npc_cache_flush();
+		f = files();
+		const auto now = fs::file_time_type::clock::now();
+		uint64_t newest2 = 0;
+		for (size_t i = 0; i < f.size(); i++) {
+			fs::last_write_time(f[i], now - std::chrono::minutes(f.size() - i), ec);
+			if (i + 2 >= f.size()) newest2 += fs::file_size(f[i]);
+		}
+		const fs::path stale = cdir / (f[0].stem().string() + ".123.tmp");
+		const fs::path young = cdir / (f[0].stem().string() + ".456.tmp");
+		{
+			std::ofstream(stale) << "cut short";
+			std::ofstream(young) << "being written";
+		}
+		fs::last_write_time(stale, now - std::chrono::minutes(5), ec);
+		const int before = (int)f.size();
+		npc_cache_close();
+		npc_cache_open(cdir.u8string(), newest2);
+		npc_cache_flush();
+		std::vector<fs::path> left = files();
+		const bool kept = (left.size() == 2) && (left[0].filename() == f[f.size() - 2].filename()) && (left[1].filename() == f[f.size() - 1].filename());
+		std::printf("  a cap of the two newest: %i -> %i, the newest kept %s; tmp: cut short %s, being written %s; readme %s\n", before, (int)left.size(),
+			kept ? "yes" : "NO", fs::exists(stale) ? "KEPT" : "gone", fs::exists(young) ? "kept" : "GONE", fs::exists(cdir / "readme.txt") ? "kept" : "GONE");
+		npc_cache_close();
+		npc_guest_drop();
+		sdcDestroy(g1);
+		sdcDestroy(g2);
+		sdcDestroy(g3);
+		sdcDestroy(g4);
+		sdcDestroy(h);
+		npc_host_forget();
 	}
 
 	// closed, as at the emulator's exit: the card goes with its label, which names no file

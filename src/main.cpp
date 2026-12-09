@@ -1570,6 +1570,7 @@ int main(int ac,char** av) {
 		dezog_close();		// a machine DeZog holds is let go, or the thread never stops
 		np_close();		// a session's guests are told, its threads joined
 		np_sync_card_ahead(false);
+		npc_cache_close();		// the guest's parts queued for the disk written
 		ethread.stop();
 		ethread.wait();
 		dsync_stop();

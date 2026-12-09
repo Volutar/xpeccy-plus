@@ -91,6 +91,7 @@ set(MONO ${XROOT}/thirdparty/monocypher/src)
 add_executable(npcard-bench core/npcard/main.cpp ${XROOT}/src/xcore/npcard.cpp ${XROOT}/src/xcore/npwire.cpp ${MONO}/monocypher.c)
 target_include_directories(npcard-bench PRIVATE ${MONO})
 target_link_libraries(npcard-bench xpeccycore)
+set_target_properties(npcard-bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)	# the guest's cache: std::filesystem
 
 # netplay's stream between two sides in virtual time over a simulated path: the app's own source
 add_executable(npchan-bench core/npchan/main.cpp ${XROOT}/src/xcore/netplay_chan.cpp)

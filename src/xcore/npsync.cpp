@@ -960,7 +960,7 @@ typedef struct {
 	uint32_t cardSerial = 0;	// host: that STATE's card serial: a CARDWANT of an older one is late
 	bool cardWant = false;		// host: it asked for parts, answered once its stream is through
 	bool cardAnswer = false;	// host: the next STATE to it answers that
-	int cardWants = 0;		// host: its asks answered in a row
+	int cardWants = 0;		// host: its asks answered in a row (-1: after its first STATE, not counted)
 } nplPeer;
 
 static struct {
@@ -1612,6 +1612,12 @@ static void npl_card_take(Computer* comp, nplCard* c) {
 static bool npl_card_send(Computer* comp, int peer, nplPeer& p, nplCard& card, uint32_t serial, uint64_t* bytes) {
 	*bytes = 0;
 	if (card.kind != NPC_CARD) return true;
+	// one let in has its first STATE with the card's list alone: it asks for what its own
+	// cache and card lack (none of the guest's own leaves it)
+	if (!p.admitted) {
+		xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card's list to peer %i, %i parts, none sent before it asks", peer, (int)card.m.parts.size());
+		return true;
+	}
 	std::vector<uint32_t> send;
 	for (const auto& pp : card.m.parts) {
 		auto it = p.card.find(pp.first);
@@ -1660,6 +1666,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		bool fresh = std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) != npL.stateFor.end();
 		if (!fresh && !(npL.stateAll && p.admitted)) continue;
 		// the card's parts it lacks first, on the same stream: they are in when the STATE is
+		const bool bare = !p.admitted && (card.kind == NPC_CARD);		// npl_card_send: its first
 		const uint32_t serial = npl_card_serial();
 		uint64_t bytes = 0;
 		if (!npl_card_send(comp, it.first, p, card, serial, &bytes)) {
@@ -1696,7 +1703,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 		for (const auto& pp : card.m.parts) p.card[pp.first] = pp.second;
 		p.cardSerial = serial;
 		p.cardWant = false;		// this STATE brings what it lacked
-		if (!p.cardAnswer) p.cardWants = 0;		// a STATE for another reason ends a row of asks
+		if (!p.cardAnswer) p.cardWants = bare ? -1 : 0;		// a STATE for another reason ends a row of asks
 		p.cardAnswer = false;
 		if (bytes) {
 			std::lock_guard<std::mutex> lk(npL.mx);

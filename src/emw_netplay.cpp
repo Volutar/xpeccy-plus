@@ -339,6 +339,19 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			emu_lock();
 			bool in = npc_guest_make(st.cardSerial, st.cardMap, conf.zx->sdc, &made, &want);
 			emu_unlock();
+			if (!in && !want.empty()) {
+				// what this side kept on disk of a session before, out of the lock
+				const qint64 t0 = QDateTime::currentMSecsSinceEpoch();
+				const int lacked = (int)want.size();
+				const int found = npc_cache_fill(st.cardMap, want);
+				if (found) {
+					xlog(XLG_NET, XLL_INFO, "netplay: %i of %i parts of the host's SD card from the cache (%lld ms)", found, lacked,
+						QDateTime::currentMSecsSinceEpoch() - t0);
+					emu_lock();
+					in = npc_guest_make(st.cardSerial, st.cardMap, conf.zx->sdc, &made, &want);
+					emu_unlock();
+				}
+			}
 			if (!in && want.empty()) {
 				netLeaveSaying("Left the session: no memory for the host's SD card");
 				return;
@@ -651,6 +664,7 @@ void MainWin::netSetGuestPause(int rule) {
 
 void MainWin::initNetplay() {
 	np_refused = [this]() {setMessage(" The machine is the host's ");};
+	npc_cache_open((QString::fromLocal8Bit(conf.path.confDir.c_str()) + "/netplay-cards").toUtf8().toStdString(), NPC_CACHE_MAX);
 	connect(&netMarkTimer, &QTimer::timeout, this, &MainWin::netMarksTick);
 	np_sync_install([this](int peer, const std::vector<uint8_t>& msg) {
 		// the netplay thread
@@ -685,7 +699,7 @@ void MainWin::netUpdate() {
 	// host when the last guest has gone
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {
 		netHelloFor = st.attempt;
-		netCardWants = 0;
+		netCardWants = -1;		// the first STATE has the card's list alone: its ask is not counted
 		npc_guest_drop();		// parts of a link before this one
 		netSendHello();
 	}

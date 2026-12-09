@@ -107,3 +107,14 @@ size_t npc_guest_kept();		// those parts, counted
 
 // a STATE's card from parts that came, kept and held: *out (the caller's), or *want; neither: no memory
 bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem** out, std::vector<uint32_t>* want);
+
+// The guest's parts on disk, between links and sessions: <dir>/<32 hex>.z holds a part's deflated
+// bytes as they came, named by the hash of what they inflate to, written by a thread of its own
+// once the part checked out against a STATE; the least recently used go past the cap
+#define NPC_CACHE_MAX	(1ull << 30)	// gate 1
+void npc_cache_open(const std::string& dir, uint64_t cap);	// UTF-8
+void npc_cache_close();		// what is queued is written first
+void npc_cache_flush();		// tests: until the queue is written
+// the parts of m in want looked up there, outside the lock (disk reads): each that inflates to
+// its hash is kept for the next npc_guest_make, one that does not is deleted. How many found
+int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want);
