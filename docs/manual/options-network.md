@@ -32,7 +32,8 @@ session's password is set only in that window.
 7. **Guests' Pause** - what a guest's **Pause** does: pauses the game for everyone, asks
    you, or nothing (see [Pausing together](netplay.md#pausing-together)).
 8. **On disconnect** - what a guest losing connection does: the game continues, or waits
-   for a player, or for anyone, to rejoin (see
+   for a player, or for anyone, to rejoin; beside it, how long: 30 s, 1 min, 5 min or
+   **No limit**, until you continue (see
    [When a player leaves](netplay.md#when-a-player-leaves)).
 9. **Without asking** - a guest with the right password comes straight in, with no
    question to you; in a session with no password, anyone who asks does.

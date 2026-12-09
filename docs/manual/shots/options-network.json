@@ -62,7 +62,10 @@
     },
     {
       "n": 8,
-      "widget": "optNetLost"
+      "widgets": [
+        "optNetLost",
+        "optNetLostFor"
+      ]
     },
     {
       "n": 9,

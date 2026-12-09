@@ -114,9 +114,12 @@ it ends.
 
 The Next's SD card comes over: the card of a program the host opened, System/Next, or the
 host's own card image, up to 256 MB of files (the image itself up to 4 GB). Joining then
-takes longer: a message on the picture shows how much of the card has come, and the host's
-status bar shows it going out. What the machine writes to the card on your side is never
-saved, and your own card comes back with your next machine. A host whose card is a folder
+takes longer, as long as the connection needs for the card: a message on the picture shows
+how much of it has come, and the host's status bar shows it going out. Your side keeps the
+card's parts it got, up to 1 GB in the `netplay-cards` folder of its settings, the oldest
+going first: joining again with the same card brings only what changed. What the machine
+writes to the card on your side is never saved, and your own card comes back with your next
+machine. A host whose card is a folder
 of its own cannot be joined: you leave the session and are told why.
 
 Other hard disk and SD card images do not come over: start with the same image on every
@@ -253,9 +256,10 @@ When a guest loses connection, the host's **On disconnect** on the
 
 - **Continue** - the others play on, as when a guest leaves.
 - **Wait for players** - a player who lost connection pauses the game: everyone sees
-  **Waiting for players**, who and why, and half a minute counting down. A guest that
-  rejoins in time ends the wait by itself. The host's **Continue** goes on at once; at zero
-  the game continues by itself.
+  **Waiting for players**, who and why, and the time left counting down: 30 seconds, or as
+  long as the list beside **On disconnect** says. A guest that rejoins in time ends the wait
+  by itself. The host's **Continue** goes on at once; at zero the game continues by itself.
+  With **No limit**, no time is shown and the game waits for the host's **Continue**.
 - **Wait for anyone** - the same for a navigator or an observer too.
 
 A guest that gets no machine from the host for 20 seconds (a paused host sends none) sees
