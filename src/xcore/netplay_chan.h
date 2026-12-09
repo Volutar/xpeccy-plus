@@ -103,6 +103,7 @@ class npChan {
 		int64_t cutAt = 0;		// the window last cut: once a round trip at most
 		double lossRate = 0;		// of the fragments lately, lost (an average)
 		int backoff = 0;		// timeouts in a row: each doubles the next one's wait
+		int64_t backoffAt = 0;		// us: when it last grew
 		int64_t baseMin[NP_BASE_SPANS];	// the least round trip of each span, -1 none
 		int64_t baseAt = -1;		// the newest span's start
 		int64_t recent[4];		// the least round trip of each of the last acks, -1 none

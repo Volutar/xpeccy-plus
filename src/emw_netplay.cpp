@@ -747,6 +747,7 @@ void MainWin::netUpdate() {
 		netCardWants = 0;
 		netCardOut.clear();
 		netCardOutSeen.clear();
+		netCardOutAt.clear();
 		setTape = nullptr;		// a tape of a set is one again (watchTapeSet)
 		watchTapeSet(conf.zx);
 	}

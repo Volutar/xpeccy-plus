@@ -960,7 +960,8 @@ typedef struct {
 	uint32_t cardSerial = 0;	// host: that STATE's card serial: a CARDWANT of an older one is late
 	bool cardWant = false;		// host: it asked for parts, answered once its stream is through
 	bool cardAnswer = false;	// host: the next STATE to it answers that
-	int cardWants = 0;		// host: its asks answered in a row (-1: after its first STATE, not counted)
+	int cardWants = -1;		// host: its asks answered in a row (-1: none yet on this link, the first not counted)
+	uint32_t bareSerial = 0;	// host: its first STATE's, the card's list alone: answered even after a STATE since
 } nplPeer;
 
 static struct {
@@ -1204,6 +1205,8 @@ static void npl_take_inbox() {
 		p.slot = admitSlot[i];
 		p.admitted = 0;
 		p.out.clear();
+		p.cardWants = -1;
+		p.bareSerial = 0;
 		if (npL.stateLater.empty()) npL.laterSince = npe_now();
 		npL.stateLater.push_back(admit[i]);
 	}
@@ -1297,7 +1300,9 @@ static void npl_take_inbox() {
 			const uint32_t serial = g.u32();
 			uint32_t n = g.var();
 			if (g.bad || (n > NPC_PARTS_MAX)) continue;
-			if ((serial != p.cardSerial) || p.cardWant) continue;		// late, or one in flight
+			// late, or one in flight; the ask of a first STATE (which sent nothing) is answered whatever came since
+			if (((serial != p.cardSerial) && (serial != p.bareSerial)) || p.cardWant) continue;
+			p.bareSerial = 0;
 			if (++p.cardWants > NPC_WANT_MAX) {
 				xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i asks for the SD card's parts over and over: let go", m.first);
 				p.gone = 1;
@@ -1462,6 +1467,8 @@ static int npl_card_kind(Computer* comp) {
 	SDCard* sdc = comp->sdc;
 	if (!sdc || !sdc->image || sdc_unread(sdc)) return NPC_NONE;
 	if (sdc->vfat && !sdc->vfat->own && !xm_next_own_in()) return NPC_FOLDER;
+	// nothing to read (an image that did not open), or past the largest: no card, as its manifest finds
+	if (!(sdc->vfat || sdc->file || sdc->mem) || !sdc->maxlba || (sdc->maxlba > NPC_SECTORS_MAX)) return NPC_NONE;
 	if (sdc->file) {
 		x_fseek(sdc->file, 0, SEEK_END);
 		if ((unsigned long long)x_ftell(sdc->file) > NPC_IMAGE_MAX) return NPC_BIG;
@@ -1479,9 +1486,10 @@ static struct {
 	std::condition_variable cv;
 	bool stop = false;
 	bool on = false;
+	std::atomic<bool> running{false};	// th started and not joined (read at frame ends)
 } npW;
 
-#define NPL_LATER_NS 30000000000LL	// a STATE waits for the card read ahead this long at most
+#define NPL_LATER_NS 15000000000LL	// a STATE waits for the card read ahead this long at most (a guest asks after 20 s)
 
 static void npl_ahead_files(const vfHost& host, const std::vector<std::pair<std::string, unsigned>>& files) {
 	std::vector<char> buf(1 << 18);
@@ -1567,6 +1575,7 @@ void np_sync_card_ahead(bool on) {
 	if (on) {
 		npW.stop = false;
 		npW.th = std::thread(npl_ahead_run);
+		npW.running = true;
 		return;
 	}
 	{
@@ -1574,6 +1583,7 @@ void np_sync_card_ahead(bool on) {
 		npW.stop = true;
 	}
 	npW.cv.notify_all();
+	npW.running = false;
 	if (npW.th.joinable()) npW.th.join();
 	emu_lock();
 	npc_host_forget();
@@ -1585,7 +1595,7 @@ void np_sync_card_ahead(bool on) {
 static void npl_later(Computer* comp) {
 	if (npL.stateLater.empty()) return;
 	const long long waited = npe_now() - npL.laterSince;
-	if (npW.th.joinable() && (npl_card_kind(comp) == NPC_CARD) && !npc_host_warm(comp->sdc) && (waited < NPL_LATER_NS)) return;
+	if (npW.running && (npl_card_kind(comp) == NPC_CARD) && !npc_host_warm(comp->sdc) && (waited < NPL_LATER_NS)) return;
 	if (waited > 50000000LL) xlog(XLG_INPUT, XLL_INFO, "netplay: a STATE waited %lld ms for the SD card read ahead", waited / 1000000);
 	for (int id : npL.stateLater)
 		if (std::find(npL.stateFor.begin(), npL.stateFor.end(), id) == npL.stateFor.end()) npL.stateFor.push_back(id);
@@ -1703,7 +1713,8 @@ static void npl_after_keep(Computer* comp, int cur) {
 		for (const auto& pp : card.m.parts) p.card[pp.first] = pp.second;
 		p.cardSerial = serial;
 		p.cardWant = false;		// this STATE brings what it lacked
-		if (!p.cardAnswer) p.cardWants = bare ? -1 : 0;		// a STATE for another reason ends a row of asks
+		if (bare) p.bareSerial = serial;
+		if (!p.cardAnswer && (p.cardWants > 0)) p.cardWants = 0;		// a STATE for another reason ends a row of asks
 		p.cardAnswer = false;
 		if (bytes) {
 			std::lock_guard<std::mutex> lk(npL.mx);

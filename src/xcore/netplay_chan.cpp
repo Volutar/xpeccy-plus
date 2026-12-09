@@ -226,10 +226,11 @@ void npChan::tick(int64_t nowUs) {
 	// what timed out goes again oldest first, as the pacing lets it (the first always): a
 	// stalled link's whole window does not leave in one burst
 	const int64_t limit = std::min<int64_t>(2000000, rto() << backoff);
-	bool late = false;
+	bool late = false, twice = false;
 	for (auto& f : flight) {
 		if (!f.acked && (nowUs - f.sent >= limit)) {
 			if (late && (credit < 1)) break;
+			twice |= f.again;
 			sendFrag(f, nowUs);
 			f.again = true;
 			resent++;
@@ -240,7 +241,12 @@ void npChan::tick(int64_t nowUs) {
 	}
 	if (late) {
 		cut(nowUs, true);
-		backoff = std::min(backoff + 1, 4);
+		// the timer doubles as a fragment sent again times out again, once a timeout: the ticks
+		// a stalled window's resends are spread over do not each double it
+		if (twice && (nowUs - backoffAt >= limit)) {
+			backoff = std::min(backoff + 1, 4);
+			backoffAt = nowUs;
+		}
 	}
 	// the window counts what is on the way: the fragments past a gap the other side holds do not,
 	// though they stay in the flight until the gap is filled - its span is the other's window

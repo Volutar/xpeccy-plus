@@ -1687,7 +1687,7 @@ void loadConfig() {
 						static const int secs[] = NPLW_SECONDS;
 						conf.netplay.lostWaitS = secs[0];
 						for (int s : secs)
-							if (atoi(pval.c_str()) == s) conf.netplay.lostWaitS = s;
+							if (pval == std::to_string(s)) conf.netplay.lostWaitS = s;
 					}
 					if ((pnam == "netplay.lobby") && !pval.empty()) conf.netplay.servers.push_back(pval);
 					if (pnam == "update.check") conf.upd.check = rec_id(upd_check_name, pval, UPC_UNSET);

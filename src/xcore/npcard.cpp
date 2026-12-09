@@ -1,10 +1,23 @@
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <direct.h>
+#include <sys/utime.h>
+#else
+#include <dirent.h>
+#include <utime.h>
+#endif
+#include <sys/stat.h>
+#include <sys/types.h>
+
 #include <algorithm>
 #include <condition_variable>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <deque>
-#include <filesystem>
-#include <fstream>
 #include <mutex>
 #include <random>
 #include <thread>
@@ -590,10 +603,85 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 
 // --- the guest's cache on disk ---
 
-namespace fs = std::filesystem;
+// files by UTF-8 path, on the platform's own calls: the core builds as C++14, no std::filesystem
+#ifdef _WIN32
+static std::wstring npc_w(const std::string& s) {
+	const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0);
+	std::wstring w(n > 0 ? n : 1, L'\0');
+	if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &w[0], n);
+	w.resize(wcslen(w.c_str()));
+	return w;
+}
+static FILE* npc_fopen(const std::string& path, const char* mode) {
+	return _wfopen(npc_w(path).c_str(), npc_w(mode).c_str());
+}
+static bool npc_stat(const std::string& path, uint64_t* size, int64_t* mtime) {
+	struct _stat64 st;
+	if (_wstat64(npc_w(path).c_str(), &st)) return false;
+	*size = (uint64_t)st.st_size;
+	*mtime = (int64_t)st.st_mtime;
+	return true;
+}
+static void npc_touch(const std::string& path) {
+	_wutime64(npc_w(path).c_str(), nullptr);
+}
+static bool npc_remove(const std::string& path) {
+	return !_wremove(npc_w(path).c_str());
+}
+static bool npc_replace(const std::string& from, const std::string& to) {
+	return MoveFileExW(npc_w(from).c_str(), npc_w(to).c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+}
+static void npc_mkdir(const std::string& path) {
+	_wmkdir(npc_w(path).c_str());
+}
+static std::vector<std::string> npc_list(const std::string& dir) {
+	std::vector<std::string> out;
+	WIN32_FIND_DATAW fd;
+	HANDLE h = FindFirstFileW(npc_w(dir + "/*").c_str(), &fd);
+	if (h == INVALID_HANDLE_VALUE) return out;
+	do {
+		if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+		char name[MAX_PATH * 3];
+		if (WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof(name), nullptr, nullptr) > 0) out.push_back(name);
+	} while (FindNextFileW(h, &fd));
+	FindClose(h);
+	return out;
+}
+#else
+static FILE* npc_fopen(const std::string& path, const char* mode) {
+	return fopen(path.c_str(), mode);
+}
+static bool npc_stat(const std::string& path, uint64_t* size, int64_t* mtime) {
+	struct stat st;
+	if (stat(path.c_str(), &st) || !S_ISREG(st.st_mode)) return false;
+	*size = (uint64_t)st.st_size;
+	*mtime = (int64_t)st.st_mtime;
+	return true;
+}
+static void npc_touch(const std::string& path) {
+	utime(path.c_str(), nullptr);
+}
+static bool npc_remove(const std::string& path) {
+	return !remove(path.c_str());
+}
+static bool npc_replace(const std::string& from, const std::string& to) {
+	return !rename(from.c_str(), to.c_str());
+}
+static void npc_mkdir(const std::string& path) {
+	mkdir(path.c_str(), 0777);
+}
+static std::vector<std::string> npc_list(const std::string& dir) {
+	std::vector<std::string> out;
+	DIR* d = opendir(dir.c_str());
+	if (!d) return out;
+	while (struct dirent* e = readdir(d)) out.push_back(e->d_name);
+	closedir(d);
+	return out;
+}
+#endif
 
 static struct {
-	fs::path dir;			// empty: none
+	std::string dir;		// UTF-8; empty: none
 	uint64_t cap = 0;
 	std::thread th;
 	std::mutex mx;
@@ -613,6 +701,10 @@ static std::string npc_hex(const npcHash& h) {
 		s += d[b & 15];
 	}
 	return s;
+}
+
+static std::string npc_cache_path(const npcHash& h) {
+	return npcC.dir + "/" + npc_hex(h) + ".z";
 }
 
 static bool npc_hexchar(char c) {
@@ -635,56 +727,46 @@ static bool npc_cache_name(const std::string& n, bool tmp) {
 // the least recently used out past the cap; a temporary file of a write cut short (older than
 // a minute: another copy of the program may be writing it) too
 static void npc_cache_trim() {
-	std::error_code ec;
-	std::vector<std::tuple<fs::file_time_type, uint64_t, fs::path>> files;
+	std::vector<std::tuple<int64_t, uint64_t, std::string>> files;
 	uint64_t total = 0;
-	const auto now = fs::file_time_type::clock::now();
-	for (fs::directory_iterator it(npcC.dir, ec), end; !ec && (it != end); it.increment(ec)) {
-		const std::string name = it->path().filename().string();
-		std::error_code e;
-		const auto t = it->last_write_time(e);
-		if (e) continue;
-		if (npc_cache_name(name, true)) {
-			if (now - t > std::chrono::minutes(1)) fs::remove(it->path(), e);
+	const int64_t now = (int64_t)time(nullptr);
+	for (const std::string& name : npc_list(npcC.dir)) {
+		const bool tmp = npc_cache_name(name, true);
+		if (!tmp && !npc_cache_name(name, false)) continue;
+		const std::string path = npcC.dir + "/" + name;
+		uint64_t size;
+		int64_t t;
+		if (!npc_stat(path, &size, &t)) continue;
+		if (tmp) {
+			if (now - t > 60) npc_remove(path);
 			continue;
 		}
-		if (!npc_cache_name(name, false)) continue;
-		const uint64_t size = it->file_size(e);
-		if (e) continue;
-		files.emplace_back(t, size, it->path());
+		files.emplace_back(t, size, path);
 		total += size;
 	}
 	if (total <= npcC.cap) return;
-	std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) {return std::get<0>(a) < std::get<0>(b);});
+	std::sort(files.begin(), files.end());
 	for (const auto& f : files) {
 		if (total <= npcC.cap) break;
-		std::error_code e;
-		if (fs::remove(std::get<2>(f), e)) total -= std::get<1>(f);
+		if (npc_remove(std::get<2>(f))) total -= std::get<1>(f);
 	}
 }
 
 static void npc_cache_write(const npcHash& h, const std::vector<uint8_t>& z) {
-	std::error_code ec;
-	const fs::path to = npcC.dir / (npc_hex(h) + ".z");
-	if (fs::exists(to, ec)) {
-		fs::last_write_time(to, fs::file_time_type::clock::now(), ec);
+	const std::string to = npc_cache_path(h);
+	uint64_t size;
+	int64_t t;
+	if (npc_stat(to, &size, &t)) {
+		npc_touch(to);
 		return;
 	}
-	fs::create_directories(npcC.dir, ec);
+	npc_mkdir(npcC.dir);
 	static std::mt19937 gen{std::random_device{}()};
-	const fs::path tmp = npcC.dir / (npc_hex(h) + "." + std::to_string(gen() % 1000000000u) + ".tmp");
-	{
-		std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-		if (!f) return;
-		f.write((const char*)z.data(), (std::streamsize)z.size());
-		f.close();
-		if (!f) {
-			fs::remove(tmp, ec);
-			return;
-		}
-	}
-	fs::rename(tmp, to, ec);
-	if (ec) fs::remove(tmp, ec);
+	const std::string tmp = npcC.dir + "/" + npc_hex(h) + "." + std::to_string(gen() % 1000000000u) + ".tmp";
+	FILE* f = npc_fopen(tmp, "wb");
+	if (!f) return;
+	const bool ok = (fwrite(z.data(), 1, z.size(), f) == z.size());
+	if ((fclose(f) != 0) || !ok || !npc_replace(tmp, to)) npc_remove(tmp);
 }
 
 static void npc_cache_run() {
@@ -716,11 +798,7 @@ static void npc_cache_run() {
 void npc_cache_open(const std::string& dir, uint64_t cap) {
 	npc_cache_close();
 	if (dir.empty()) return;
-#if defined(__cpp_char8_t)
-	npcC.dir = fs::path((const char8_t*)dir.c_str());
-#else
-	npcC.dir = fs::u8path(dir);
-#endif
+	npcC.dir = dir;
 	npcC.cap = cap;
 	npcC.stop = false;
 	npcC.busy = true;		// its trim first: a flush waits for that too
@@ -758,24 +836,25 @@ static void npc_cache_put(const npcHash& h, std::vector<uint8_t>&& z) {
 
 // a part's file read and inflated, if it is what its name says (len: the part's bytes); *bad:
 // it is not, and goes
-static uint8_t* npc_cache_read(const fs::path& path, const npcHash& h, uint32_t len, bool* bad) {
+static uint8_t* npc_cache_read(const std::string& path, const npcHash& h, uint32_t len, bool* bad) {
 	*bad = false;
-	std::error_code ec;
-	const uint64_t size = fs::file_size(path, ec);
-	if (ec) return nullptr;		// not there
+	uint64_t size;
+	int64_t t;
+	if (!npc_stat(path, &size, &t)) return nullptr;		// not there
 	if (!size || (size > NPC_CACHE_FILE_MAX)) {
 		*bad = true;
 		return nullptr;
 	}
 	std::vector<uint8_t> z((size_t)size);
-	{
-		std::ifstream f(path, std::ios::binary);
-		if (!f || !f.read((char*)z.data(), (std::streamsize)z.size())) return nullptr;	// not now: left as it is
-	}
+	FILE* f = npc_fopen(path, "rb");
+	if (!f) return nullptr;		// not now: left as it is
+	const size_t got = fread(z.data(), 1, z.size(), f);
+	fclose(f);
+	if (got != z.size()) return nullptr;
 	uint8_t* buf = (uint8_t*)calloc(1, NPC_PART_BYTES);
 	if (!buf) return nullptr;
-	uLongf got = NPC_PART_BYTES;
-	if ((uncompress(buf, &got, z.data(), (uLong)z.size()) != Z_OK) || (got != len) || (npc_hash(buf, len) != h)) {
+	uLongf n = NPC_PART_BYTES;
+	if ((uncompress(buf, &n, z.data(), (uLong)z.size()) != Z_OK) || (n != len) || (npc_hash(buf, len) != h)) {
 		free(buf);
 		*bad = true;
 		return nullptr;
@@ -789,7 +868,7 @@ int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want) {
 	struct job {
 		uint32_t part;
 		npcHash h;
-		fs::path path;
+		std::string path;
 		uint8_t* buf;
 		bool bad;
 	};
@@ -799,7 +878,7 @@ int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want) {
 		if (f == in.end()) continue;
 		auto k = npcIn.kept.find(part);
 		if ((k != npcIn.kept.end()) && (k->second.first == f->second)) continue;
-		jobs.push_back({part, f->second, npcC.dir / (npc_hex(f->second) + ".z"), nullptr, false});
+		jobs.push_back({part, f->second, npc_cache_path(f->second), nullptr, false});
 	}
 	// read and inflated on threads, a lane each
 	const size_t lanes = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
@@ -811,14 +890,13 @@ int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want) {
 		});
 	for (auto& x : th) x.join();
 	int found = 0;
-	std::error_code ec;
 	for (job& j : jobs) {
-		if (j.bad) fs::remove(j.path, ec);
+		if (j.bad) npc_remove(j.path);
 		if (!j.buf) continue;
 		auto k = npcIn.kept.find(j.part);
 		if (k != npcIn.kept.end()) free(k->second.second);
 		npcIn.kept[j.part] = {j.h, j.buf};
-		fs::last_write_time(j.path, fs::file_time_type::clock::now(), ec);		// used: the last to go
+		npc_touch(j.path);		// used: the last to go
 		found++;
 	}
 	return found;
