@@ -2022,6 +2022,19 @@ void MainWin::d_frame() {
 		return;
 	}
 	if (conf.emu.fast) return;
+	// Faster than x1 the frames come quicker than the display shows them, and only
+	// one in as many as run for one is drawn (fast_picture_frame): a new picture is
+	// shown, no sooner than a refresh after the last paint. The next frame is soon
+	// there and brings the newest
+	if (conf.emu.speed > 1.0) {
+		const int seq = frame_shown_seq();
+		const double hz = dsync_rate();
+		const long long refresh = (long long)(1e9 / ((hz > 1.0) ? hz : 60.0));
+		if ((seq == quickSeq) || (paceClockNs() - paintAt < refresh)) return;
+		quickSeq = seq;
+	} else {
+		quickSeq = -1;
+	}
 	upSwaps = -1;		// the texture the timer shows next is not this one
 	if (glw) {
 		queue.append(texids[curtex]);

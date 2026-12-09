@@ -109,6 +109,11 @@ void frame_publish() {
 	frame_nums(conf.zx, &shownNums);
 }
 
+int frame_shown_seq() {
+	QMutexLocker lock(&shownGuard);
+	return shownSwaps;
+}
+
 int frame_shown_input(InState* st) {
 	QMutexLocker lock(&shownGuard);
 	*st = shownInput;

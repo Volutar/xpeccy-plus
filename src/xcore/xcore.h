@@ -465,6 +465,7 @@ void frame_shown_unlock();
 struct xFrameNums;
 void frame_shown_nums(xFrameNums*);	// that picture's frame number and raster; between lock and unlock
 int frame_shown_input(InState*);	// the input overlay's state for that picture, 0: off
+int frame_shown_seq();		// that picture's bufSwaps: a new number, a new picture
 int snow_now();			// the game snows; out after 2 s of none, held while not watched
 void snow_watch_reset();		// a new image: watch from the start
 

@@ -462,6 +462,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		long long paintCount = 0;	// the picture's paints since start (presentFrame), for the control port
 		long long paintAt = 0;		// when the last one was, paceClockNs
 		long long paintGapMax = 0;	// the longest time between two since the control port last asked
+		int quickSeq = -1;		// faster than x1: the picture last shown (frame_shown_seq)
 
 		std::string shdLoaded;	// the shader the chain was loaded from...
 		std::string shdPresetLoaded;	// ...and its preset
