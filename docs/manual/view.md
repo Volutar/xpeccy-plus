@@ -222,7 +222,7 @@ screen turns off.
 or **Philips TV**. Each keeps its own settings; the look stays yours.
 **Add Overlay...** lays a picture of your own over the screen, a frame with a hole for it.
 **Settings...**, under them, lets you set it up while you watch the picture. Under a
-legacy shader the menu is grey. See
+legacy shader its items are grey. See
 [Bezel](options-video.md#bezel).
 
 The shader files that the tube looks replaced are still there, in **View > Display >
