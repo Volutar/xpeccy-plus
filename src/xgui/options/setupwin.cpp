@@ -2163,6 +2163,8 @@ void SetupWin::apply() {
 	}
 
 	fullscreenTip(ui.cbFullscreen);		// the Hotkeys page may have moved it
+	if (scaleMoved) emit s_scale();
+	scaleMoved = false;
 	emit s_apply();
 	fitWidths();		// a style just applied pads the buttons its own way
 
@@ -2364,6 +2366,7 @@ void SetupWin::applyGlobal() {
 	bezelTake();
 	conf.vid.vsync = ui.cbVSync->isChecked() ? 1 : 0;
 	conf.vid.frameSkip = ui.cbFrameSkip->isChecked() ? 1 : 0;
+	if (getRFIData(ui.cbScale) != conf.vid.scale) scaleMoved = true;
 	conf.vid.scale = getRFIData(ui.cbScale);
 	noflic = ui.sldNoflic->value();
 	noflicMode = ui.cbNoflicMode->currentIndex();

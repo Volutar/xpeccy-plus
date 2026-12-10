@@ -499,57 +499,102 @@ void MainWin::blSync() {
 	}
 }
 
-// a framed window of its own on the screen: not maximized, fullscreen or borderless, nor on its way out of fullscreen
-bool MainWin::cabShown() {
-	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && !conf.win.borderless && !frame->isMaximized()
-		&& !frame->isFullScreen() && !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
-}
-
-// The frame's corner in the screen's own pixels where the system gives them: at a scale of
-// 125 or 150 percent Qt's rounds, and a corner put back by it can land a pixel off
+// the frame's corner in the screen's own pixels where the system gives them: Qt's rounds at 125-175 %
 static QPoint frame_corner(QWidget* w) {
 #if defined(__WIN32)
 	RECT r;
-	if (GetWindowRect(reinterpret_cast<HWND>(w->winId()), &r)) return QPoint(r.left, r.top);
+	if (WId id = w->internalWinId())		// not one made for it: a window not shown yet is left to Qt
+		if (GetWindowRect(reinterpret_cast<HWND>(id), &r)) return QPoint(r.left, r.top);
 #endif
 	return w->pos();
 }
 
 static void frame_corner_put(QWidget* w, const QPoint& at) {
 #if defined(__WIN32)
-	SetWindowPos(reinterpret_cast<HWND>(w->winId()), nullptr, at.x(), at.y(), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-#else
+	if (WId id = w->internalWinId()) {
+		SetWindowPos(reinterpret_cast<HWND>(id), nullptr, at.x(), at.y(), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+		return;
+	}
+#endif
 	w->move(at);
+}
+
+// a shift in the screen's pixels as frame_corner counts, and one of frame_corner's in Qt's
+static QPoint dev_to_corner(const QPoint& d, qreal r) {
+#if defined(__WIN32)
+	(void)r;
+	return d;
+#else
+	return QPoint(qRound(d.x() / r), qRound(d.y() / r));
 #endif
 }
 
-// A cabinet on, off or another, the window laid out for it: one of the zoom's size grows or
-// shrinks round the picture, which stays where it is on the screen as far as the window stays
-// on it whole, title bar and all. Off, a window not moved since goes back to its place of before.
-// cornerWas: frame_corner() before the layout.
-void MainWin::cabPlace(const QString& cab, bool zoomWas, const QPoint& picWas, const QPoint& cornerWas) {
+static QPoint corner_to_qt(const QPoint& d, qreal r) {
+#if defined(__WIN32)
+	return QPoint(qRound(d.x() / r), qRound(d.y() / r));
+#else
+	(void)r;
+	return d;
+#endif
+}
+
+// a framed window of its own on the screen: not maximized, fullscreen or borderless, nor on its way out of fullscreen
+bool MainWin::cabShown() {
+	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && !conf.win.borderless && !frame->isMaximized()
+		&& !frame->isFullScreen() && !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
+}
+
+// picRect() from the widget's top, in the screen's pixels
+QRect MainWin::picTop() {
+	const QRect p = picRect();
+	return QRect(p.x(), devSize().height() - p.y() - p.height(), p.width(), p.height());
+}
+
+// the frame's corner to `to` (frame_corner's), kept whole on its screen with its title bar
+void MainWin::cabCornerFit(const QPoint& to) {
+	const QPoint now = frame_corner(frame);
+	const QPoint pos = frame->pos() + corner_to_qt(to - now, widgetDpr(this));
+	QScreen* scr = frame->screen();
+	const QPoint fit = scr ? fit_frame(QRect(pos, frame->frameGeometry().size()), scr->availableGeometry()) : pos;
+	if (fit != pos) {
+		frame->move(fit);		// cut to the screen: a pixel of Qt's rounding is nothing then
+	} else if (to != now) {
+		frame_corner_put(frame, to);
+	}
+}
+
+// a cabinet on, off or another: the picture stays where it is; off, the window goes back to its corner of before
+void MainWin::cabPlace(const QString& cab, bool zoomWas, const QPoint& cornerWas) {
 	const bool back = cab.isEmpty() && cabWin.had;
+	const bool fresh = !cab.isEmpty() && cabLaid.isEmpty() && !cabWin.had;
 	const bool put = cabShown() && !winFit && (zoomWas || back);
 	if (put) {
-		if (back && cabWin.put && (cornerWas == cabWin.at)) {
-			frame_corner_put(frame, cabWin.from);		// to the pixel it had, on the screen or not
+		if (back && cabWin.put) {
+			const QPoint to = cabWin.from + cornerWas - cabWin.at;
+			if (cornerWas == cabWin.at) {
+				frame_corner_put(frame, to);		// to the pixel it had, on the screen or not
+			} else {
+				cabCornerFit(to);
+			}
 		} else {
-			QPoint to = frame->pos() + picWas - mapToGlobal(QRect(drawX, drawY, drawW, drawH).center());
-			QScreen* scr = QGuiApplication::screenAt(picWas);
-			if (!scr) scr = frame->screen();
-			if (scr) to = fit_frame(QRect(to, frame->frameGeometry().size()), scr->availableGeometry());
-			if (to != frame->pos()) frame->move(to);
+			cabCornerFit(cornerWas + dev_to_corner(picLaid.center() - picTop().center(), widgetDpr(this)));
 		}
-		if (cabLaid.isEmpty()) cabWin.from = cornerWas;
+		if (fresh) cabWin.from = cornerWas;
 	}
-	cabWin.had = !cab.isEmpty() && (cabLaid.isEmpty() ? put : cabWin.had);
-	cabWin.put = cabWin.had && put;
-	cabWin.at = frame_corner(frame);
+	// off in a window not shown as its own (fullscreen, maximized): it goes back once it is
+	if (fresh) {
+		cabWin.had = put;
+	} else if (back && put) {
+		cabWin.had = false;
+	}
+	if (put || !back) {
+		cabWin.put = cabWin.had && put;
+		cabWin.at = frame_corner(frame);
+	}
 }
 
 // View > Size, or another scale in Options: a window maximized or resized is given the zoom's size
 void MainWin::zoomWindow() {
-	scaleSized = conf.vid.scale;
 	winFree = 0;
 	if (!conf.vid.fullScreen && frame->isMaximized())
 		frame->setWindowState(frame->windowState() & ~Qt::WindowMaximized);
@@ -559,12 +604,12 @@ void MainWin::updateWindow() {
 	block = 1;
 	// (as laid out last: the cabinet may have been read already, the window not yet sized for it)
 	const bool zoomWas = !winFit;
-	const QPoint picWas = mapToGlobal(picLaid.center());
-	const QPoint cornerWas = frame_corner(frame);
 	bezelSync();
 	const QString cab = bezelOn ? bezelName : QString();
+	const bool cabTurn = (cab != cabLaid) || (cab.isEmpty() && cabWin.had);
+	const QPoint cornerWas = cabTurn ? frame_corner(frame) : QPoint();
 	// the cabinet off in the window it came on in: the zoom's size back, if made free meanwhile
-	if (cab.isEmpty() && !cabLaid.isEmpty() && cabWin.had && cabShown()) winFree = 0;
+	if (cab.isEmpty() && cabWin.had && cabShown()) winFree = 0;
 	// the texture still holds the frame cut to the old bounds, and painting it
 	// into the resized window would stretch it until the next frame arrives
 	refit = 1;
@@ -573,11 +618,10 @@ void MainWin::updateWindow() {
 	const QSize screenSize = fsRoom();
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(QSize());
-	if (QScreen* scr = frame->screen()) {
-		// (the window's bars and frame: what it has round this widget)
-		const QSize bars = (frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0));
+	// (the window's bars and frame: what it has round this widget)
+	const QSize bars = (frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0));
+	if (QScreen* scr = frame->screen())
 		vid_set_bezel_most(scr->availableGeometry().size() - bars);
-	}
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
 	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
@@ -687,6 +731,7 @@ void MainWin::updateWindow() {
 			QTimer::singleShot(0, this, [this, free]() {
 				if (free.isValid()) frame->resize(free);
 				placeWindow();
+				if (cabWin.had && cabLaid.isEmpty()) updateWindow();	// a cabinet taken off in fullscreen: its corner back
 			});
 		}
 	}
@@ -710,10 +755,14 @@ void MainWin::updateWindow() {
 		setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
 		frame->layout()->activate();		// bars shown or hidden: the area they leave, now
 	}
-	if (cab != cabLaid) cabPlace(cab, zoomWas, picWas, cornerWas);
+	if (cabTurn) cabPlace(cab, zoomWas, cornerWas);
 	cabLaid = cab;
-	picLaid = QRect(drawX, drawY, drawW, drawH);
-	if (!scaleSized) scaleSized = conf.vid.scale;
+	picLaid = picTop();
+	// a cabinet held to the screen with bars measured before they showed (out of fullscreen, a bar on): once more
+	const bool barsMoved = bezelOn && !conf.vid.fullScreen
+		&& ((frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0)) != bars);
+	if (barsMoved && !barsAgain) QTimer::singleShot(0, this, &MainWin::updateWindow);
+	barsAgain = barsMoved && !barsAgain;
 	frameSeen = frame->size();
 	blockSignals(false);
 	// the buffer holds the whole raster, whatever part of it is shown
@@ -2295,7 +2344,7 @@ void MainWin::fitWindow() {
 void MainWin::refitPicture() {
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(size());
-	picLaid = QRect(drawX, drawY, drawW, drawH);
+	picLaid = picTop();
 	refit = 1;
 	if (lookStale())
 		loadShader(false);
@@ -5260,7 +5309,6 @@ void MainWin::optApplied() {
 	delete snowBox;
 	bool mbOff = mbSeen && !conf.win.menubar;
 	mbSeen = conf.win.menubar;
-	if (conf.vid.scale != scaleSized) zoomWindow();		// another scale: as View > Size gives it
 	optResize();
 	if (mbOff) mbGoneNote(false);
 	// Guests' Pause from the Network page: the guests learn it as from the menu
