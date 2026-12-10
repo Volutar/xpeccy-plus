@@ -78,9 +78,11 @@ change while it is on stays with it, and comes back when you pick it again. **De
 puts its sliders back to its own values.
 
 As soon as the bezel is on, the whole cabinet is in the window. A window at a scale's own
-size grows to make room for it. In fullscreen, or in a window of another size, the picture
-gets smaller. A cabinet's screen is a tube's shape, 4:3: a narrower picture
-fills its width, the top and bottom of its border under the frame.
+size grows around the picture, which stays where it is on the screen; turning the bezel off
+puts the window back. It is never bigger than the screen: where there is no room, the
+cabinet runs past the window's edges. In fullscreen, or in a window of another size, the
+picture gets smaller. A cabinet's screen is a tube's shape, 4:3: a narrower picture fills its
+width, the top and bottom of its border under the frame.
 
 ![The bezel settings](images/options-video-bezel.png)
 
@@ -117,7 +119,8 @@ Settings...**, open its settings. The window shows every change at once.
   side fill. With **Fill inside** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
-one either. Cabinets of your own are small text files: see `res/bezels/README.md`.
+one either: the **Bezel** list is grey then. Cabinets of your own are small text files: see
+`res/bezels/README.md`.
 
 ### Your own overlay
 

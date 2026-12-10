@@ -564,6 +564,7 @@ void MainWin::loadShader(bool tell) {
 	shdSettled = false;
 	shdTell = tell;
 	chain.load(xres_path("shaders", lk.file), look_values(lk));
+	look_set_old(!lk.file.isEmpty() && chain.legacyFile());
 	shaderSay();
 	if (dispSheet) dispSheet->setLook();
 	if (QAction* act = shdMenu->findChild<QAction*>("displaySettings"))

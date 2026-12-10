@@ -243,6 +243,7 @@ void SetupWin::makeDisplay() {
 		look_choose(list_look(ui.cbShader));
 		ui.tbDisplay->setEnabled(look_has_knobs(look_current()));
 		emit s_look();
+		bezelEnable();		// (loaded by now: an old one-pass look or not)
 	});
 	ui.cbFlatScreen->setToolTip(look_flat_tip());
 	connect(ui.cbFlatScreen, &QCheckBox::toggled, this, [this](bool on) {
@@ -2162,6 +2163,8 @@ void SetupWin::apply() {
 	}
 
 	fullscreenTip(ui.cbFullscreen);		// the Hotkeys page may have moved it
+	if (scaleMoved) emit s_scale();
+	scaleMoved = false;
 	emit s_apply();
 	fitWidths();		// a style just applied pads the buttons its own way
 
@@ -2363,6 +2366,7 @@ void SetupWin::applyGlobal() {
 	bezelTake();
 	conf.vid.vsync = ui.cbVSync->isChecked() ? 1 : 0;
 	conf.vid.frameSkip = ui.cbFrameSkip->isChecked() ? 1 : 0;
+	if (getRFIData(ui.cbScale) != conf.vid.scale) scaleMoved = true;
 	conf.vid.scale = getRFIData(ui.cbScale);
 	noflic = ui.sldNoflic->value();
 	noflicMode = ui.cbNoflicMode->currentIndex();
@@ -5114,6 +5118,7 @@ protected:
 // The cabinet: a list of the skins and a pop-up of its sheet of sliders, shown in the
 // window at once as the side fill's are.
 void SetupWin::makeBezelPopup() {
+	bezelTip = ui.cbBezel->toolTip();
 	bezelList();
 	xKeyMark* keys = new xKeyMark(ui.cbBezel);
 	ui.cbBezel->installEventFilter(keys);
@@ -5139,7 +5144,7 @@ void SetupWin::makeBezelPopup() {
 	// (an overlay removed or renamed: none may be on now)
 	connect(bezelSheet, &xBezelSheet::s_skins, this, [this]() {
 		bezelList();
-		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+		bezelEnable();
 	});
 	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, keys]() {
 		auto changed = [this]() {
@@ -5157,7 +5162,7 @@ void SetupWin::makeBezelPopup() {
 			bezel_pick(ui.cbBezel->currentData().toString());
 		}
 		bezelSheet->load();
-		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+		bezelEnable();
 		changed();
 	});
 }
@@ -5174,12 +5179,18 @@ void SetupWin::bezelList() {
 	ui.cbBezel->setCurrentIndex((at < 0) ? 0 : at);
 }
 
-// the plain picture has no cabinet: the choice stays for a run with OpenGL
 void SetupWin::bezelToUi() {
 	bezelList();
-	ui.cbBezel->setEnabled(conf.vid.gl);
-	ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+	bezelEnable();
 	bezelSheet->load();
+}
+
+// the plain picture has no cabinet, nor an old one-pass look: the choice stays for one that has
+void SetupWin::bezelEnable() {
+	const bool old = conf.vid.gl && look_old();
+	ui.cbBezel->setEnabled(conf.vid.gl && !old);
+	ui.cbBezel->setToolTip(old ? look_old_bezel() : bezelTip);
+	ui.tbBezel->setEnabled(conf.vid.gl && !old && !conf.vid.bezel.empty());
 }
 
 void SetupWin::bezelTake() {

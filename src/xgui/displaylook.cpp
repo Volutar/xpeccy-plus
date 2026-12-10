@@ -215,6 +215,20 @@ QString look_flat_tip() {
 	return QCoreApplication::translate("Display", "No curvature or rounded corners in any look. Changing either in a look turns this off");
 }
 
+static bool lookOld = false;
+
+void look_set_old(bool old) {
+	lookOld = old;
+}
+
+bool look_old() {
+	return lookOld;
+}
+
+QString look_old_bezel() {
+	return QCoreApplication::translate("Display", "Not with legacy shaders");
+}
+
 QList<xLook> look_list() {
 	QList<xLook> parts[LOOK_LEGACY + 1];
 	xLook none;

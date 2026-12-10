@@ -139,6 +139,9 @@ class SetupWin : public QDialog {
 		// the Bezel list's last item, Your overlay: no skin's name (a file name has no line break)
 		const QString bezelAddItem = QStringLiteral("\n+");
 		void bezelToUi();
+		bool scaleMoved = false;	// Scale changed on the page since the last s_scale
+		QString bezelTip;		// the list's own tip: an old one-pass look puts why it is off in its place
+		void bezelEnable();
 		void bezelTake();
 		void bezelPut();
 		void fillToUi();
@@ -345,6 +348,7 @@ class SetupWin : public QDialog {
 	signals:
 		void closed();
 		void s_apply();
+		void s_scale();		// another scale picked: the window gets its size, as View > Size gives it
 		void s_prf_changed();
 		void s_padwin();		// open the gamepads window
 		void s_fill();			// a side fill setting moved: the window shows it

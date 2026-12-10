@@ -335,9 +335,8 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 		int right = int(mr * f.h + 0.5);
 		int top = int(mt * f.h + 0.5);
 		int bottom = int(mb * f.h + 0.5);
-		if (bezelOverlay && bezelMost.isValid()) {
-			// an overlay with a small hole is many pictures across: the window no bigger than the
-			// screen, the picture where it stands in it, the overlay past the edges as with Zoom
+		if (bezelMost.isValid()) {
+			// the window no bigger than the screen, the cabinet past its edges as with Zoom
 			const int roomX = std::max(0, bezelMost.width() - f.w);
 			const int roomY = std::max(0, bezelMost.height() - f.h);
 			if (left + right > roomX) {

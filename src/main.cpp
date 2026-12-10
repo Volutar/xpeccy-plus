@@ -932,6 +932,7 @@ int main(int ac,char** av) {
 	app.connect(&mwin, SIGNAL(s_options()), &optw, SLOT(start()));
 	app.connect(&mwin, SIGNAL(s_hotkeys()), &optw, SLOT(startHotkeys()));
 	app.connect(&optw, SIGNAL(closed()), &mwin, SLOT(optApply()));
+	app.connect(&optw, &SetupWin::s_scale, &mwin, &MainWin::zoomWindow);		// before s_apply's layout
 	app.connect(&optw, SIGNAL(s_apply()), &mwin, SLOT(optApplied()));
 	app.connect(&optw, &SetupWin::s_fill, &mwin, &MainWin::fillPreview);
 	app.connect(&optw, &SetupWin::s_look, &mwin, &MainWin::lookPicked);
