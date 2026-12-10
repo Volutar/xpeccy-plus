@@ -71,6 +71,8 @@ before that point is upstream's history and is not repeated here.
 - **Clock memory**: a machine with a clock or a SMUC and no saved settings of its own starts
   clean, not with the previous machine's; one with no clock, such as a ZX Spectrum 48K, no
   longer saves a CMOS file.
+- **Docked keyboard**: when the emulator window is restored from the taskbar, the keyboard
+  under it no longer flashes a blurred top-left corner. *(reported by Volutar)*
 
 ## 2026.11 - 2026-11-30
 
