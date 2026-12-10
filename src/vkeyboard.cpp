@@ -383,6 +383,8 @@ void keyWindow::snap() {
 	// then put the keyboard off the screen entirely. Whatever is missed here
 	// comes back from showEvent and from every move of the emulator window.
 	if (!par || !par->isVisible()) return;
+	// minimized, it is a stub off the screen: the keyboard sized to it was drawn that small
+	if (par->isMinimized()) return;
 #if defined(_WIN32)
 	if (snapNative(par)) return;
 #endif
@@ -405,6 +407,8 @@ void keyWindow::snap() {
 // to it in the screen's own pixels, so it is exactly as wide at any scale
 bool keyWindow::snapNative(QWidget* par) {
 	HWND ph = (HWND)par->winId();
+	// iconic before Qt hears of it: Windows moves the window off the screen first
+	if (IsIconic(ph)) return true;
 	RECT vr;
 	if (DwmGetWindowAttribute(ph, DWMWA_EXTENDED_FRAME_BOUNDS, &vr, sizeof(vr)) != S_OK)
 		return false;
