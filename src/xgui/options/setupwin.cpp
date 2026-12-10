@@ -243,6 +243,7 @@ void SetupWin::makeDisplay() {
 		look_choose(list_look(ui.cbShader));
 		ui.tbDisplay->setEnabled(look_has_knobs(look_current()));
 		emit s_look();
+		bezelEnable();		// (loaded by now: an old one-pass look or not)
 	});
 	ui.cbFlatScreen->setToolTip(look_flat_tip());
 	connect(ui.cbFlatScreen, &QCheckBox::toggled, this, [this](bool on) {
@@ -5114,6 +5115,7 @@ protected:
 // The cabinet: a list of the skins and a pop-up of its sheet of sliders, shown in the
 // window at once as the side fill's are.
 void SetupWin::makeBezelPopup() {
+	bezelTip = ui.cbBezel->toolTip();
 	bezelList();
 	xKeyMark* keys = new xKeyMark(ui.cbBezel);
 	ui.cbBezel->installEventFilter(keys);
@@ -5139,7 +5141,7 @@ void SetupWin::makeBezelPopup() {
 	// (an overlay removed or renamed: none may be on now)
 	connect(bezelSheet, &xBezelSheet::s_skins, this, [this]() {
 		bezelList();
-		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+		bezelEnable();
 	});
 	connect(ui.cbBezel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, keys]() {
 		auto changed = [this]() {
@@ -5157,7 +5159,7 @@ void SetupWin::makeBezelPopup() {
 			bezel_pick(ui.cbBezel->currentData().toString());
 		}
 		bezelSheet->load();
-		ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+		bezelEnable();
 		changed();
 	});
 }
@@ -5174,12 +5176,18 @@ void SetupWin::bezelList() {
 	ui.cbBezel->setCurrentIndex((at < 0) ? 0 : at);
 }
 
-// the plain picture has no cabinet: the choice stays for a run with OpenGL
 void SetupWin::bezelToUi() {
 	bezelList();
-	ui.cbBezel->setEnabled(conf.vid.gl);
-	ui.tbBezel->setEnabled(conf.vid.gl && !conf.vid.bezel.empty());
+	bezelEnable();
 	bezelSheet->load();
+}
+
+// the plain picture has no cabinet, nor an old one-pass look: the choice stays for one that has
+void SetupWin::bezelEnable() {
+	const bool old = conf.vid.gl && look_old();
+	ui.cbBezel->setEnabled(conf.vid.gl && !old);
+	ui.cbBezel->setToolTip(old ? look_old_bezel() : bezelTip);
+	ui.tbBezel->setEnabled(conf.vid.gl && !old && !conf.vid.bezel.empty());
 }
 
 void SetupWin::bezelTake() {

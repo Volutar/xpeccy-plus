@@ -308,10 +308,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				x = xkey - XCUT_SIZEX1 + 1;
 				if ((x == conf.vid.scale) && !winFit) break;		// the size it already is
 				vid_set_zoom(x);
-				// a size is a window's: one maximized or resized is given it back
-				winFree = 0;
-				if (!conf.vid.fullScreen && frame->isMaximized())
-					frame->setWindowState(frame->windowState() & ~Qt::WindowMaximized);
+				zoomWindow();		// a size is a window's: one maximized or resized is given it back
 				updateWindow();
 				saveConfig();
 				setMessage(QString(" size x%0 ").arg(x));

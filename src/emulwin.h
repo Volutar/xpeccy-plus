@@ -926,6 +926,19 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QSize frameAsked;	// ...and the frame's around it, bars and all
 		QSize restoreFree;	// started maximized: the size the first Restore gives (startSize)
 		QSize frameSeen;	// the frame's size at the last look: did it change, or only the bars
+		// a cabinet on or off: the picture stays where it is on the screen (cabPlace)
+		QString cabLaid;	// the cabinet the window was last laid out with, empty for none
+		QRect picLaid;		// the picture's place in this widget then
+		struct {
+			bool had = false;	// the cabinet came on in a window of the zoom's size: it goes back
+			QPoint from;		// ...to its corner then, in the screen's pixels (frame_corner)
+			bool put = false;	// the corner it was put at with the cabinet on is known:
+			QPoint at;		// ...not moved from there, it goes back to the pixel
+		} cabWin;
+		int scaleSized = 0;	// the scale the window was last given its size for (zoomWindow)
+		bool cabShown();
+		void cabPlace(const QString& cab, bool zoomWas, const QPoint& picWas, const QPoint& cornerWas);
+		void zoomWindow();
 		bool maxWanted();
 		void fitWindow();
 		bool fsCompose(bool);

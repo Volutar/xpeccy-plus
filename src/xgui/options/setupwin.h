@@ -139,6 +139,8 @@ class SetupWin : public QDialog {
 		// the Bezel list's last item, Your overlay: no skin's name (a file name has no line break)
 		const QString bezelAddItem = QStringLiteral("\n+");
 		void bezelToUi();
+		QString bezelTip;		// the list's own tip: an old one-pass look puts why it is off in its place
+		void bezelEnable();
 		void bezelTake();
 		void bezelPut();
 		void fillToUi();

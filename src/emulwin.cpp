@@ -499,9 +499,72 @@ void MainWin::blSync() {
 	}
 }
 
+// a framed window of its own on the screen: not maximized, fullscreen or borderless, nor on its way out of fullscreen
+bool MainWin::cabShown() {
+	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && !conf.win.borderless && !frame->isMaximized()
+		&& !frame->isFullScreen() && !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
+}
+
+// The frame's corner in the screen's own pixels where the system gives them: at a scale of
+// 125 or 150 percent Qt's rounds, and a corner put back by it can land a pixel off
+static QPoint frame_corner(QWidget* w) {
+#if defined(__WIN32)
+	RECT r;
+	if (GetWindowRect(reinterpret_cast<HWND>(w->winId()), &r)) return QPoint(r.left, r.top);
+#endif
+	return w->pos();
+}
+
+static void frame_corner_put(QWidget* w, const QPoint& at) {
+#if defined(__WIN32)
+	SetWindowPos(reinterpret_cast<HWND>(w->winId()), nullptr, at.x(), at.y(), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+#else
+	w->move(at);
+#endif
+}
+
+// A cabinet on, off or another, the window laid out for it: one of the zoom's size grows or
+// shrinks round the picture, which stays where it is on the screen as far as the window stays
+// on it whole, title bar and all. Off, a window not moved since goes back to its place of before.
+// cornerWas: frame_corner() before the layout.
+void MainWin::cabPlace(const QString& cab, bool zoomWas, const QPoint& picWas, const QPoint& cornerWas) {
+	const bool back = cab.isEmpty() && cabWin.had;
+	const bool put = cabShown() && !winFit && (zoomWas || back);
+	if (put) {
+		if (back && cabWin.put && (cornerWas == cabWin.at)) {
+			frame_corner_put(frame, cabWin.from);		// to the pixel it had, on the screen or not
+		} else {
+			QPoint to = frame->pos() + picWas - mapToGlobal(QRect(drawX, drawY, drawW, drawH).center());
+			QScreen* scr = QGuiApplication::screenAt(picWas);
+			if (!scr) scr = frame->screen();
+			if (scr) to = fit_frame(QRect(to, frame->frameGeometry().size()), scr->availableGeometry());
+			if (to != frame->pos()) frame->move(to);
+		}
+		if (cabLaid.isEmpty()) cabWin.from = cornerWas;
+	}
+	cabWin.had = !cab.isEmpty() && (cabLaid.isEmpty() ? put : cabWin.had);
+	cabWin.put = cabWin.had && put;
+	cabWin.at = frame_corner(frame);
+}
+
+// View > Size, or another scale in Options: a window maximized or resized is given the zoom's size
+void MainWin::zoomWindow() {
+	scaleSized = conf.vid.scale;
+	winFree = 0;
+	if (!conf.vid.fullScreen && frame->isMaximized())
+		frame->setWindowState(frame->windowState() & ~Qt::WindowMaximized);
+}
+
 void MainWin::updateWindow() {
 	block = 1;
+	// (as laid out last: the cabinet may have been read already, the window not yet sized for it)
+	const bool zoomWas = !winFit;
+	const QPoint picWas = mapToGlobal(picLaid.center());
+	const QPoint cornerWas = frame_corner(frame);
 	bezelSync();
+	const QString cab = bezelOn ? bezelName : QString();
+	// the cabinet off in the window it came on in: the zoom's size back, if made free meanwhile
+	if (cab.isEmpty() && !cabLaid.isEmpty() && cabWin.had && cabShown()) winFree = 0;
 	// the texture still holds the frame cut to the old bounds, and painting it
 	// into the resized window would stretch it until the next frame arrives
 	refit = 1;
@@ -647,6 +710,10 @@ void MainWin::updateWindow() {
 		setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
 		frame->layout()->activate();		// bars shown or hidden: the area they leave, now
 	}
+	if (cab != cabLaid) cabPlace(cab, zoomWas, picWas, cornerWas);
+	cabLaid = cab;
+	picLaid = QRect(drawX, drawY, drawW, drawH);
+	if (!scaleSized) scaleSized = conf.vid.scale;
 	frameSeen = frame->size();
 	blockSignals(false);
 	// the buffer holds the whole raster, whatever part of it is shown
@@ -2228,6 +2295,7 @@ void MainWin::fitWindow() {
 void MainWin::refitPicture() {
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(size());
+	picLaid = QRect(drawX, drawY, drawW, drawH);
 	refit = 1;
 	if (lookStale())
 		loadShader(false);
@@ -5103,12 +5171,21 @@ void MainWin::fillBezelMenu() {
 	delete bezelGroup;
 	bezelGroup = new QActionGroup(bezelMenu);
 	const QString cur = QString::fromStdString(conf.vid.bezel);
+	// an old one-pass look draws none: the choice stays for a look that does
+	const bool old = look_old();
+	if (old) {
+		QAction* note = bezelMenu->addAction(look_old_bezel());
+		note->setObjectName("bezelOld");
+		note->setEnabled(false);
+		bezelMenu->addSeparator();
+	}
 	QStringList bnames = bezel_names();
 	bnames.prepend(QString());
 	foreach(const QString& bnam, bnames) {
 		QAction* act = bezelMenu->addAction(bnam.isEmpty() ? QString("None") : bezel_title(bnam));
 		act->setCheckable(true);
 		act->setChecked(bnam == cur);
+		act->setEnabled(!old);
 		act->setData(bnam);
 		act->setObjectName("bezelItem");
 		bezelGroup->addAction(act);
@@ -5124,6 +5201,7 @@ void MainWin::fillBezelMenu() {
 	bezelMenu->addSeparator();
 	QAction* act = bezelMenu->addAction("Add Overlay...");
 	act->setObjectName("bezelAddOverlay");
+	act->setEnabled(!old);
 	connect(act, &QAction::triggered, this, [this]() {
 		overlay_add(this, [this]() {fillPreview();});
 		bezel_files_mark();		// (no Cancel past the placing window's)
@@ -5132,7 +5210,7 @@ void MainWin::fillBezelMenu() {
 	// its sliders, to set while the picture is looked at
 	act = bezelMenu->addAction(QIcon(":/images/settings.png"), "Settings...");
 	act->setObjectName("bezelSettings");
-	act->setEnabled(!cur.isEmpty());
+	act->setEnabled(!old && !cur.isEmpty());
 	connect(act, &QAction::triggered, this, &MainWin::bezelSettings);
 }
 
@@ -5182,6 +5260,7 @@ void MainWin::optApplied() {
 	delete snowBox;
 	bool mbOff = mbSeen && !conf.win.menubar;
 	mbSeen = conf.win.menubar;
+	if (conf.vid.scale != scaleSized) zoomWindow();		// another scale: as View > Size gives it
 	optResize();
 	if (mbOff) mbGoneNote(false);
 	// Guests' Pause from the Network page: the guests learn it as from the menu

@@ -34,6 +34,10 @@ QString look_flat_tip();				// ...and Flat screen
 xLook look_current();
 void look_choose(const xLook&);
 bool look_has_knobs(const xLook&);		// its file has parameters
+// the look loaded is an old one-pass file, with which no cabinet is drawn (set as the chain loads)
+void look_set_old(bool);
+bool look_old();
+QString look_old_bezel();				// what the Bezel items say then
 
 // the file's parameters and presets, read once and again when the file changes;
 // NULL: no such file, or one that cannot be read

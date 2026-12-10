@@ -83,8 +83,8 @@ bool vid_bezel_room();
 void vid_set_bezel_overlay(bool on);
 // Fill inside as it applies: conf.vid.bezelInside, not with an overlay
 bool vid_bezel_inside();
-// the most a window of the zoom's own size may take for the picture, an overlay's margins and
-// all (the screen's room less the window's bars); past it an overlay runs past the edges
+// the most a window of the zoom's own size may take for the picture, a cabinet's margins and
+// all (the screen's room less the window's bars); past it the cabinet runs past the edges
 void vid_set_bezel_most(const QSize& most);
 
 // Where the frame goes inside the window, in window pixels. The picture is
