@@ -1716,6 +1716,8 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 				}
 				break;
 			case QEvent::WindowStateChange:
+				// a docked keyboard left alone while minimized is put back once the state settles
+				QTimer::singleShot(0, this, [this]() {emit s_keywin_snap();});
 				// Maximize or Restore from the system: the button, a double click
 				// on the title, Win+Up / Win+Down. Laid out once the size of the new
 				// state has come too, or a restore would read as a resize (fitWindow).
