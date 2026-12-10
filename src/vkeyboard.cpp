@@ -386,6 +386,8 @@ void keyWindow::snap() {
 #if defined(_WIN32)
 	if (snapNative(par)) return;
 #endif
+	// minimized, it is a stub off the screen: the keyboard sized to it was drawn that small
+	if (par->isMinimized()) return;
 	QRect rc = par->frameGeometry();
 	int wid = rc.width();
 	int hig = higFor(wid);
@@ -405,6 +407,9 @@ void keyWindow::snap() {
 // to it in the screen's own pixels, so it is exactly as wide at any scale
 bool keyWindow::snapNative(QWidget* par) {
 	HWND ph = (HWND)par->winId();
+	// iconic, it is a stub off the screen: the keyboard sized to it was drawn that small.
+	// Not Qt's isMinimized(): that lags behind the moves both ways
+	if (IsIconic(ph)) return true;
 	RECT vr;
 	if (DwmGetWindowAttribute(ph, DWMWA_EXTENDED_FRAME_BOUNDS, &vr, sizeof(vr)) != S_OK)
 		return false;
