@@ -40,9 +40,9 @@ the name means the disk has been changed and not saved yet. Each submenu has:
 - **Save As...** - write the disk to a new file. You pick the name and the format.
 - **Eject** - take the disk out.
 - {icon}`fdd-door` **Door Open** - on a Beta Disk machine, open the drive's door and leave the
-  disk in. The machine sees an empty drive until you choose it again, which shuts the door.
-  Some programs ask you to open and shut the door. The key **Disk: Open or Shut the Door**
-  does it for the drive the machine is using; it has none until you give it one on the
+  disk in. The machine cannot read the disk until you pick Door Open again, which shuts it.
+  Some programs ask you to open and shut the door. **Disk: Open or Shut the Door** does it
+  for the drive the machine is using; it has no key until you set one on the
   [Hotkeys page](hotkeys.md).
 - **Write Protect** - the machine cannot write to this disk, as with the tab on a real one.
 
