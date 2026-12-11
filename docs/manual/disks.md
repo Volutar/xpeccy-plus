@@ -84,7 +84,8 @@ into several parts.
 Most TR-DOS disks start with a file named `boot`, which the machine runs when it boots from
 the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ adds one when you open the disk,
 so the disk starts by itself and shows a menu of its files. Adding this file does not count
-as a change to the disk, and the image file is not touched unless you save the disk.
+as a change to the disk, and the image file is not touched unless you save the disk. An
+`.hfe` gets no `boot`: it is kept as it was recorded.
 
 To stop this, open the **Machine** page of **Options**, click the {icon}`settings` gear in
 the **Floppy disk** row and clear **Add boot loader**. The file added is `boot.$B` in the
