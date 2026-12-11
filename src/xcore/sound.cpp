@@ -1746,7 +1746,7 @@ void sndInit() {
 	sndOutput = NULL;
 	conf.snd.wavout = 0;
 	conf.snd.wavfile = NULL;
-	conf.snd.drive.on = 1;
+	conf.snd.drive.on = 0;		// off at first, as Fast Disk Access is on
 	conf.snd.drive.vol = 100;
 	conf.snd.drive.inCase = 1;
 	conf.snd.drive.pack = "fdd525";
