@@ -369,6 +369,7 @@ xlog(XLG_FILE, XLL_DEBUG, ".z80 version 1");
 		}
 	}
 	comp_set_frame_tick(comp, z80_frame_tick(comp, (err == ERR_OK) ? tlow : -1, thi));
+	if ((err == ERR_OK) && comp->dif) bdi_snap_settle(comp->dif);
 	return err;
 }
 

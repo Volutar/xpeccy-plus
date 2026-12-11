@@ -132,6 +132,8 @@ static void test_pack(Engine* e) {
 		n += p->size();
 	}
 	printf("%lli samples, hash %016llx\n", n, h);
+	printf("the door: open %zu samples, shut %zu, hash %016llx\n", pk.doorOpen.size(), pk.doorShut.size(),
+		fnv(fnv(0xcbf29ce484222325ULL, pk.doorOpen), pk.doorShut));
 	bool heads = true;
 	for (int s = 0; s < 2; s++)
 		for (int k = 0; k < pk.tracks; k++)
@@ -250,6 +252,8 @@ static void test_output(Engine* e) {
 				if (i == rate * 3) e->step(1, -1, 1);
 				if (i == rate * 4) e->motor(0, false);
 				if (i == rate * 5) e->disk(0, false);
+				if (i == rate * 6) e->door(1, true);
+				if (i == rate * 7) e->door(1, false);
 				float v = e->next();
 				if (!std::isfinite(v)) finite = false;
 				peak = std::max(peak, fabsf(v));
@@ -356,6 +360,24 @@ static void test_guards(Engine* e) {
 		delete x;
 	}
 	printf("numbers out of range, inf and nan refused: %s\n", ok(refused));
+	// a pack with no door sounds (the last of a key counts): it loads, and the door is not heard
+	FileReader noDoor = [&](const std::string& name, std::vector<unsigned char>& data) {
+		if (!read_file(name, data)) return false;
+		if (name == "pack.conf") {
+			const char* none = "\ndoor.open =\ndoor.shut =\n";
+			data.insert(data.end(), none, none + strlen(none));
+		}
+		return true;
+	};
+	Engine* nd = Engine::load(noDoor, err);
+	bool quiet = nd && nd->pack().doorOpen.empty();
+	if (nd) {
+		nd->door(0, true);
+		for (int i = 0; i < 4096; i++)
+			if (nd->next() != 0) quiet = false;
+	}
+	delete nd;
+	printf("no door in the pack: loads, the door silent: %s\n", ok(quiet));
 	// skip() against next(): the same events, then the same samples
 	int rate = 48000;
 	std::string err2;

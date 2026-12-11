@@ -844,6 +844,7 @@ int loadSZX_buf(Computer* comp, const unsigned char* buf, size_t len) {
 	xOutFE(comp, 0xfe, ld.fe);
 	comp->vid->brdcol = ld.fe & 7;
 	comp->vid->nextbrd = ld.fe & 7;
+	if ((SNAP_HW_OF(snap) < SNAP_HW_CORE) && comp->dif) bdi_snap_settle(comp->dif);	// a file of ours brings it
 
 	if (!ext || !szx_ext_load(comp, ext, extlen))
 		comp_set_frame_tick(comp, ld.tick);

@@ -56,6 +56,7 @@ struct Pack {
 	std::vector<int> lead[2];	// the zero samples a head starts with
 	Pcm motorStart, motorLoop, motorEnd;
 	Pcm diskIn, diskOut;
+	Pcm doorOpen, doorShut;		// the door alone, the disk left in; may be empty
 	int lat = 0;			// samples from a step to its mid: the longest head fits before it
 	int chainIv = 0;		// steps this close chain their mids, as the recorded seek did
 	int lagCap = 0;			// steps due further back than this are let go
@@ -155,6 +156,7 @@ public:
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
 	void motor(int drv, bool on);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
+	void door(int drv, bool open);			// the door alone, the disk staying in
 	void place(int drv, int trk);			// the head is there, nothing heard of it
 	void silence();					// whatever plays stops now
 
@@ -168,6 +170,7 @@ public:
 private:
 	Engine() {}
 	float src();					// one sample at the pack's rate
+	void one_shot(int drv, const Pcm* pcm);		// a disk's or a door's sound on a drive
 	Pack pk;
 	struct Drive {
 		HeadLayer head;

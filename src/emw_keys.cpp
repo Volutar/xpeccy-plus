@@ -451,6 +451,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_CARD_REFRESH:
 				folderRefreshAll();
 				break;
+			case XCUT_DISK_DOOR:		// the drive the machine has selected
+				diskDoor(conf.zx->dif->fdc->flp->id);
+				break;
 			case XCUT_NP_OBSERVE_ALL:
 			case XCUT_NP_HOST:
 			case XCUT_NP_JOIN:

@@ -74,7 +74,7 @@ struct FDC {
 	unsigned drq:1;		// 1:data request
 	unsigned dir:1;		// drq dir: 0 - cpu->fdc; 1 - fdc->cpu
 	unsigned mr:1;		// master reset
-	unsigned block:1;
+	unsigned block:1;	// Beta: #FF bit 3 - the WD's HLT, and /IP held low while 0
 	unsigned side:1;
 	unsigned step:1;	// step dir
 	unsigned mfm:1;
@@ -107,7 +107,7 @@ struct FDC {
 	int wait;		// pause (ns)
 	int tns;
 	int hold;		// wd1793 turbo: ns left in this command to wait for the cpu to take a byte
-	int drdy;		// time (ns) to replace fdc->insert signal by 0 (time between opening and closing a flp gate)
+	int xcnt;		// WD1793: ns left to see an index pulse #FF bit 3 made; uPD765: ns until the head unloads
 
 	fdcCall* plan;		// current task
 	int pos;		// pos in plan
@@ -186,13 +186,17 @@ void upd_plan_v0(FDC*);
 // The WD1793's, 1 since RESTORE waits its start before #FF goes into the track register
 #define VG_PLANS	1
 void vg_plan_v0(FDC*);
+void vg_hld(FDC*, int);		// the Beta's HLD: every drive's motor
 // A Format in progress as a snapshot keeps it: the IDs it has taken (0 for any other
 // command), and one of them put back as the chip holds it
 int upd_format_ids(FDC*);
 void upd_form_id(FDC*, int i, const unsigned char* chrn);
 int dif_quiet(DiskIF*);		// its time may come in any pieces
+void bdi_snap_settle(DiskIF*);	// the WD after a snapshot with no Beta state of its own
 void dif_align_flps(DiskIF*, FDC*, int, int, int, int);
 
 void add_crc_16(FDC*, unsigned char);
-int seekADR(FDC*);	// wd1793.c: wait for an ID mark and read the ID into buf; 2: the index came
+// wd1793.c, for the uPD765: wait for an ID mark and read the ID into buf; 2: the index came,
+// the disk's own (the WD's /IP is seek_adr(fdc, 1)'s)
+int seekADR(FDC*);
 void rdFCRC(FDC*);	// wd1793.c: the two CRC bytes off the track into fcrc

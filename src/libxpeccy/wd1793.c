@@ -18,7 +18,61 @@ static int vg_step_time(FDC* fdc) {
 	return fdc_turbo(fdc) ? VG_TURBO_STEP : pauses[fdc->com & 3];
 }
 
+// A disk turning under the head: in, the door shut, the motor (HLD on the Beta) on.
+// Else the WD gets no bytes and no index pulses of the disk's
+static int vg_turns(FDC* fdc) {
+	return fdc->flp->insert && fdc->flp->door && fdc->flp->motor;
+}
+
+// An index pulse #FF bit 3 made, not yet seen by the command (bdiOut, bdiSync)
+static int vg_forced_index(FDC* fdc) {
+	if (fdc->xcnt <= 0) return 0;
+	fdc->xcnt = 0;
+	return 1;
+}
+
+// The disk on a byte, and whether /IP pulsed: the disk's index hole or #FF bit 3
+static int vg_index(FDC* fdc) {
+	int disk = vg_turns(fdc) ? flpNext(fdc->flp, fdc->side) : 0;
+	return vg_forced_index(fdc) || disk;
+}
+
+// A data byte off the disk, and on to the next: with no disk turning no flux comes, and the
+// separator's free-running clock still makes bytes - zeros - for the command to count
+static int vg_rd(FDC* fdc) {
+	if (!vg_turns(fdc)) return 0x00;
+	int v = flpRd(fdc->flp, fdc->side);
+	flpNext(fdc->flp, fdc->side);
+	return v;
+}
+
+// A byte written: onto no disk while none turns under the head
+static void vg_wr(FDC* fdc, int v) {
+	if (!vg_turns(fdc)) return;
+	flpWr(fdc->flp, fdc->side, v);
+	flpNext(fdc->flp, fdc->side);
+}
+
 // WD1793 (KR1818VG93 on the Soviet clones)
+
+// HLD is one line on the Beta boards: every drive's motor, and READY (Evo, Profi,
+// Pentagon sheets)
+void vg_hld(FDC* fdc, int on) {
+	for (int i = 0; i < 4; i++)
+		if (fdc->flop[i]) fdc->flop[i]->motor = on ? 1 : 0;
+}
+
+// An index pulse, the disk's or #FF bit 3's: idle, the 15th unloads the head (FD179X)
+void vg_index_pulse(FDC* fdc) {
+	if (!fdc->idle) {
+		fdc->xcnt = fdc->bytedelay;	// a command's: the step that waits for one sees it
+		return;
+	}
+	if (!fdc->flp->motor) return;
+	if (--fdc->cnt > 0) return;
+	vg_hld(fdc, 0);
+	fdc->plan = NULL;
+}
 
 // add byte to CRC
 void add_crc_16(FDC* fdc, unsigned char val) {
@@ -41,25 +95,23 @@ void rdFCRC(FDC* fdc) {
 
 // save CRC to disk (hi-low)
 void wrCRC(FDC* fdc) {
-	flpWr(fdc->flp, fdc->side, (fdc->crc >> 8) & 0xff);
-	flpNext(fdc->flp, fdc->side);
-	flpWr(fdc->flp, fdc->side, fdc->crc & 0xff);
-	flpNext(fdc->flp, fdc->side);
+	vg_wr(fdc, (fdc->crc >> 8) & 0xff);
+	vg_wr(fdc, fdc->crc & 0xff);
 }
 
-// wait ADR
+// wait ADR; wd: the WD's /IP (vg_index), no ID with no disk turning; else the disk's index
 // return: 0 : not ADR, 1 : ADR, 2 : IDX
-int waitADR(FDC* fdc) {
+static int wait_adr(FDC* fdc, int wd) {
 	fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	if (flpNext(fdc->flp, fdc->side)) return 2;	// 2:IDX
-	if (fdc->flp->field != 1) return 0;		// 0:not ADR
+	if (wd ? vg_index(fdc) : flpNext(fdc->flp, fdc->side)) return 2;	// 2:IDX
+	if ((wd && !vg_turns(fdc)) || (fdc->flp->field != 1)) return 0;	// 0:not ADR
 	return 1;
 }
 
 // wait ADR mark & read to BUF[4] and FCRC
 // return: 0 : not ADR, 1 : ADR readed in buf + fcrc, 2 : IDX
-int seekADR(FDC* fdc) {
-	int res = waitADR(fdc);
+static int seek_adr(FDC* fdc, int wd) {
+	int res = wait_adr(fdc, wd);
 	if (res != 1) return res;
 	fdc->crc = 0xcdb4;
 	add_crc_16(fdc,0xfe);
@@ -73,6 +125,10 @@ int seekADR(FDC* fdc) {
 	return 1;					// 1:ADR
 }
 
+int seekADR(FDC* fdc) {
+	return seek_adr(fdc, 0);
+}
+
 // send byte FDC->Floppy (wr commands)
 int vgSendByte(FDC* fdc) {
 	int res = 0;
@@ -81,15 +137,13 @@ int vgSendByte(FDC* fdc) {
 			if (fdc->tns > fdc->bytedelay) {	// not loaded: a zero written, Lost Data
 				fdc->state |= 0x04;
 				add_crc_16(fdc, 0x00);
-				flpWr(fdc->flp, fdc->side, 0x00);
-				flpNext(fdc->flp, fdc->side);
+				vg_wr(fdc, 0x00);
 				fdc->tns = 0;
 				res = 1;
 			}
 		} else {
 			add_crc_16(fdc, fdc->data);
-			flpWr(fdc->flp, fdc->side, fdc->data);
-			flpNext(fdc->flp, fdc->side);
+			vg_wr(fdc, fdc->data);
 			fdc->drq = 1;
 			fdc->tns = 1;
 			res = 1;
@@ -102,8 +156,7 @@ int vgSendByte(FDC* fdc) {
 			v = 0x00;
 		}
 		add_crc_16(fdc, v);
-		flpWr(fdc->flp, fdc->side, v);
-		flpNext(fdc->flp, fdc->side);
+		vg_wr(fdc, v);
 		fdc->drq = 1;
 		fdc->wait += fdc->bytedelay;
 		fdc->tns = 0;
@@ -115,11 +168,7 @@ int vgSendByte(FDC* fdc) {
 // get byte Floppy->FDC (rd commands)
 int vgGetByte(FDC* fdc) {
 	int res = 0;
-	if (!fdc->flp->insert || !fdc->flp->door || !fdc->flp->motor) {		// is flp ready?
-		// fdc->state |= 0x04;		// data lost (TODO:check)
-		fdc->data = 0x00;
-		res = 2;
-	} else if (fdc_turbo(fdc)) {
+	if (fdc_turbo(fdc) && vg_turns(fdc)) {
 		// The disk spins far faster than a loader expects, so one that comes for the
 		// data after playing its music would miss every byte: a byte waits for the cpu,
 		// out of a budget of one real revolution per command (Unreal's fast mode does
@@ -128,8 +177,7 @@ int vgGetByte(FDC* fdc) {
 			if (fdc->tns > fdc->bytedelay + fdc->hold) {
 				fdc->hold = 0;
 				fdc->state |= 0x04;
-				fdc->data = flpRd(fdc->flp, fdc->side);		// the next byte overwrites it, and goes into the CRC
-				flpNext(fdc->flp, fdc->side);
+				fdc->data = vg_rd(fdc);		// the next byte overwrites it, and goes into the CRC
 				fdc->tns = 0;
 				res = 1;
 			}
@@ -138,8 +186,7 @@ int vgGetByte(FDC* fdc) {
 				fdc->hold -= fdc->tns - fdc->bytedelay;
 				if (fdc->hold < 0) fdc->hold = 0;
 			}
-			fdc->data = flpRd(fdc->flp, fdc->side);
-			flpNext(fdc->flp, fdc->side);
+			fdc->data = vg_rd(fdc);
 			fdc->drq = 1;
 			fdc->tns = 0;
 			res = 1;
@@ -149,8 +196,7 @@ int vgGetByte(FDC* fdc) {
 		if (fdc->drq) {
 			fdc->state |= 0x04;		// data lost - time to read next byte, but previous is not transfered
 		}
-		fdc->data = flpRd(fdc->flp, fdc->side);
-		flpNext(fdc->flp, fdc->side);
+		fdc->data = vg_rd(fdc);		// no disk turning: zeros, at the real pace
 		fdc->drq = 1;
 		fdc->wait += fdc->bytedelay;
 		fdc->tns = 0;
@@ -159,7 +205,7 @@ int vgGetByte(FDC* fdc) {
 	return res;
 }
 
-// idle : wait 15 IDX pulses & stop motor
+// idle: the head unloads after 15 index pulses, the disk's or #FF bit 3's
 
 void vgstp00(FDC* fdc) {
 //	printf("stop\n");
@@ -167,26 +213,42 @@ void vgstp00(FDC* fdc) {
 	if ((fdc->com & 0xf0) != 0xd0) fdc->irq = 1;
 	if (((fdc->com & 0xe0) == 0xa0) || ((fdc->com & 0xf0) == 0xf0)) fdc->drq = 0;	// a write's end: no byte asked for
 	fdc->idle = 1;
-	if (!fdc->flp->motor || !(fdc->flp->insert && fdc->flp->door)) {
-		fdc->plan = NULL;
+	fdc->xcnt = 0;			// a pulse of #FF bit 3 the command did not wait for
+	if (fdc->flp->motor) fdc->cnt = 15;	// the head loaded: 15 pulses to unload it
+	if (vg_turns(fdc)) {
+		fdc->pos++;		// the disk turns, giving its pulses
 	} else {
-		fdc->cnt = 15;
-		fdc->pos++;
+		fdc->plan = NULL;	// pulses only from #FF bit 3 (bdiOut)
 	}
 }
 
+// at the real speed, fast disk access too: the head unloads 15 revolutions on, as READY
+// (HLD) drops with it
 void vgstp01(FDC* fdc) {
-	fdc->wait = fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	if (flpNext(fdc->flp, fdc->side)) {	// turn floppy to next byte, check IDX
-		fdc->cnt--;
-		if (fdc->cnt < 1) {		// check 15 IDX pulses
-			fdc->flp->motor = 0;	// and off
-			fdc->plan = NULL;
-		}
+	if (!vg_turns(fdc)) {		// taken out, the door opened: pulses only from #FF bit 3
+		fdc->plan = NULL;
+		return;
 	}
+	fdc->wait += fdc->bytedelay;	// the disk's own pace: summed time (dif_quiet) the same
+	if (flpNext(fdc->flp, fdc->side))	// turn floppy to next byte, check IDX
+		vg_index_pulse(fdc);
 }
 
 static fdcCall vgStop[] = {&vgstp00, &vgstp01, NULL};
+
+// idle, the disk turning to unload the head: its time may come in any pieces (dif_quiet)
+int vg_idle_spin(FDC* fdc) {
+	return fdc->idle && (fdc->plan == vgStop) && (fdc->pos == 1);
+}
+
+// The head loaded and idle with no disk turning under it: the drive selected since, a disk
+// put in or a door shut gives the pulses again
+void vg_idle_turn(FDC* fdc) {
+	if (fdc->plan || !fdc->idle || !vg_turns(fdc)) return;
+	fdc->plan = vgStop;
+	fdc->pos = 1;
+	fdc->wait = 0;
+}
 
 void vgstp(FDC* fdc) {
 	fdc->plan = vgStop;
@@ -196,12 +258,10 @@ void vgstp(FDC* fdc) {
 // ================================
 // check head pos (h=1, v=1, motor)
 
-// prepare : check if check is on, if disk inserted, set IDX count to 9
+// prepare : check if check is on, set IDX count to 9; with no disk turning it waits for
+// an ID or index pulses that do not come (FD179X, Type I verify)
 void vgchk00(FDC* fdc) {
 	if ((fdc->com & 0x0c) != 0x0c) {	// if (h=0 || v=0), stops
-		vgstp(fdc);
-	} else if (!(fdc->flp->insert && fdc->flp->door)) {		// if no disk, seek error, stop
-		fdc->state |= 0x10;
 		vgstp(fdc);
 	} else {
 		fdc->cnt = 9;		// try seek ADR in 9 spins
@@ -210,11 +270,12 @@ void vgchk00(FDC* fdc) {
 	}
 }
 
-// read ADR mark in cnt spins, change side every IDX, read ADR to buf
+// read ADR mark in cnt spins, read ADR to buf. The side stays: the 1793 has no side
+// output, and the 1795/7's SSO is not affected by Type I commands (FD179X, p.3, p.9);
+// on the Beta it is #FF bit 4's
 void vgchk01(FDC* fdc) {
-	int res = seekADR(fdc);
+	int res = seek_adr(fdc, 1);
 	if (res == 2) {
-		fdc->side ^= 1;
 		fdc->cnt--;
 		if (fdc->cnt < 1) {
 			fdc->state |= 0x10;		// SEEK error
@@ -272,7 +333,9 @@ static fdcCall vgRest[] = {&vgseek00, &vgres00, &vgres01, &vgchk};
 void vgseek00(FDC* fdc) {
 	fdc->fmode = 0;
 	if (fdc->com & 8)
-		fdc->flp->motor = 1;
+		vg_hld(fdc, 1);
+	else if (!(fdc->com & 4))	// h=0, V=0 unloads the head (FD179X)
+		vg_hld(fdc, 0);
 	fdc->wait += VG_START;
 	fdc->pos++;
 }
@@ -330,10 +393,10 @@ void vgrds00(FDC* fdc) {
 //	if ((fdc->com & 0xe1) == 0x80) printf("RDSec(%.2X)...T:%.2X S:%.2X H:%i (FT:%.2X)\n",fdc->com, fdc->trk, fdc->sec, fdc->side, fdc->flp->trk);
 	//printf("fdc com %.2X\n",fdc->com);
 	fdc->fmode = 1;
-	if (!(fdc->flp->insert && fdc->flp->door)) {
+	if (!fdc->flp->motor) {		// READY is HLD on the Beta, asked before HLD is set (FD179X)
 		vgstp(fdc);
 	} else {
-		fdc->flp->motor = 1;
+		vg_hld(fdc, 1);
 		if (fdc->com & 4) fdc->wait += VG_SETTLE;	// e=1, turbo too: loaders use the time
 		fdc->cnt = 5;				// seek sector in 5 spins
 		fdc->pos++;
@@ -341,27 +404,25 @@ void vgrds00(FDC* fdc) {
 }
 
 // seek right sector ADR
+// with no disk turning no ID comes, and only #FF bit 3 gives index pulses: the command
+// waits, as for a door open
 void vgrds01(FDC* fdc) {
-	if (!(fdc->flp->insert && fdc->flp->door)) {
-		vgstp(fdc);
-	} else {
-		int res = seekADR(fdc);
-		if (res == 2) {
-			fdc->cnt--;
-			if (fdc->cnt < 1) {
-				fdc->state |= 0x10;							// sector not found
-				vgstp(fdc);
-			}
-		} else if (res == 1) {
-			if ((fdc->buf[0] == fdc->trk) && (fdc->buf[2] == fdc->sec)) {			// check TRK,SEC
-				if ((~fdc->com & 2) || (fdc->buf[1] == ((fdc->com & 8) ? 1 : 0))) {	// check HEAD (s, if c=1)
-					if (fdc->crc != fdc->fcrc) {					// check CRC
-						fdc->state |= 0x08;					// ADR crc error
-						vgstp(fdc);
-					} else {
-						fdc->cnt = WD_DAM_WINDOW;				// the data mark must come within these bytes
-						fdc->pos++;						// ADR found, next step
-					}
+	int res = seek_adr(fdc, 1);
+	if (res == 2) {
+		fdc->cnt--;
+		if (fdc->cnt < 1) {
+			fdc->state |= 0x10;							// sector not found
+			vgstp(fdc);
+		}
+	} else if (res == 1) {
+		if ((fdc->buf[0] == fdc->trk) && (fdc->buf[2] == fdc->sec)) {			// check TRK,SEC
+			if ((~fdc->com & 2) || (fdc->buf[1] == ((fdc->com & 8) ? 1 : 0))) {	// check HEAD (s, if c=1)
+				if (fdc->crc != fdc->fcrc) {					// check CRC
+					fdc->state |= 0x08;					// ADR crc error
+					vgstp(fdc);
+				} else {
+					fdc->cnt = WD_DAM_WINDOW;				// the data mark must come within these bytes
+					fdc->pos++;						// ADR found, next step
 				}
 			}
 		}
@@ -371,10 +432,10 @@ void vgrds01(FDC* fdc) {
 // seek sector DATA in next CNT bytes, else - array not found
 void vgrds02(FDC* fdc) {
 	if (fdc->cnt > 0) {
-		fdc->tmp = flpRd(fdc->flp, fdc->side);
-		flpNext(fdc->flp, fdc->side);
+		int turns = vg_turns(fdc);	// the door opened under it: no mark comes in the window
+		fdc->tmp = vg_rd(fdc);
 		fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-		if ((fdc->flp->field == 2) || (fdc->flp->field == 3)) {
+		if (turns && ((fdc->flp->field == 2) || (fdc->flp->field == 3))) {
 			fdc->buf[4] = fdc->tmp;
 			fdc->pos++;
 			fdc->wait = 0;
@@ -413,7 +474,8 @@ void vgrds04(FDC* fdc) {
 
 // end: read, compare CRC, check multisector, stop
 void vgrds05(FDC* fdc) {
-	rdFCRC(fdc);
+	fdc->fcrc = vg_rd(fdc) << 8;	// not rdFCRC: the door may have opened in the data
+	fdc->fcrc |= vg_rd(fdc);
 	fdc->wait += fdc_turbo(fdc) ? 1 : (2 * fdc->bytedelay);
 	if (fdc->crc != fdc->fcrc) {
 		// printf("crc error\n");
@@ -458,12 +520,11 @@ void vgwrs01(FDC* fdc) {
 		vgstp(fdc);
 		return;
 	}
-	flpPrev(fdc->flp, fdc->side);		// back to DATA mark
+	if (vg_turns(fdc)) flpPrev(fdc->flp, fdc->side);	// back to DATA mark
 	fdc->crc = 0xcdb4;
 	fdc->tmp = (fdc->com & 1) ? 0xf8 : 0xfb;
 	add_crc_16(fdc, fdc->tmp);
-	flpWr(fdc->flp, fdc->side, fdc->tmp);
-	flpNext(fdc->flp, fdc->side);
+	vg_wr(fdc, fdc->tmp);
 	fdc->cnt = 0x80 << (fdc->buf[3] & 3);	// sector size
 	fdc->wait = fdc->bytedelay;
 	fdc->tns = 0;
@@ -500,7 +561,7 @@ static fdcCall vgWrSec[] = {&vgrds00,&vgwrs00,&vgrds01,&vgrds02,&vgwrs01,&vgwrs0
 // read address
 
 void vgrda00(FDC* fdc) {
-	int res = waitADR(fdc);
+	int res = wait_adr(fdc, 1);
 	if (res == 2) {
 		fdc->cnt--;
 		if (fdc->cnt < 1) {
@@ -545,7 +606,7 @@ static fdcCall vgRdAdr[] = {&vgrds00,&vgrda00,&vgrda01,&vgchk02,&vgstp};
 // wait IDX
 void vgrdt00(FDC* fdc) {
 	fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	if (flpNext(fdc->flp, fdc->side)) {
+	if (vg_index(fdc)) {
 		fdc->drq = 0;
 		fdc->dir = 1;
 		fdc->pos++;
@@ -553,6 +614,10 @@ void vgrdt00(FDC* fdc) {
 }
 
 void vgrdt01(FDC* fdc) {
+	if (vg_forced_index(fdc)) {			// the next index ends it, the disk's or #FF's
+		fdc->pos++;
+		return;
+	}
 	if (!vgGetByte(fdc)) return;
 	if (fdc->flp->pos == 0) fdc->pos++;		// end of trk (same as IDX)
 }
@@ -564,7 +629,7 @@ static fdcCall vgRdTrk[] = {&vgrds00,&vgrdt00,&vgrdt01,&vgstp};
 void vgwrt00(FDC* fdc) {
 	fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
 	if (fdc_turbo(fdc) && fdc->drq) fdc->hold -= VG_TURBO_BYTE;	// fast access: a real revolution's time
-	if (flpNext(fdc->flp, fdc->side)) {
+	if (vg_index(fdc)) {
 		if (fdc->drq) {				// no first byte by the index: Lost Data, nothing written (FD179X)
 			if (fdc_turbo(fdc) && (fdc->hold > 0)) return;	// the next index
 			fdc->state |= 0x04;
@@ -578,7 +643,7 @@ void vgwrt00(FDC* fdc) {
 
 void vgwrt01(FDC* fdc) {
 	if (!vgSendByte(fdc)) return;
-	if (fdc->flp->pos == 0) {
+	if ((fdc->flp->pos == 0) || vg_forced_index(fdc)) {
 		fdc->drq = 0;
 		fdc->pos++;
 	}
@@ -641,6 +706,7 @@ void vgExec(FDC* fdc, unsigned char com) {
 				fdc->idle = 0;
 				fdc->state = 0;
 				fdc->irq = 0;
+				fdc->drq = 0;		// every command's start (FD179X flowcharts)
 				fdc->hold = fdc->bytedelay * fdc->flp->trklen;	// one revolution
 				break;
 			}
@@ -674,14 +740,17 @@ unsigned char vgRead(FDC* fdc, int adr) {
 		case FDC_COM:
 			//fdc->state &= ~0x08;		// debug: reset crc error
 			fdc->state &= 0x7e;
-			if (!(fdc->flp->insert && fdc->flp->door)) fdc->state |= 0x80;
+			// NOT READY: READY is HLD on the Beta, not the drive's; 0 while MR is low (FD179X)
+			if (fdc->mr && !fdc->flp->motor) fdc->state |= 0x80;
 			if (!fdc->idle) fdc->state |= 0x01;
 			if (fdc->fmode == 0) {
 				fdc->state &= 0x99;
 				if (fdc->flp->protect) fdc->state |= 0x40;
-				if (fdc->flp->motor) fdc->state |= 0x20;
+				if (fdc->flp->motor && fdc->block) fdc->state |= 0x20;	// HLD and HLT
 				if (flp_trk0(fdc->flp)) fdc->state |= 0x04;
-				if (fdc->flp->insert && fdc->flp->door && fdc->flp->motor && fdc->flp->index) fdc->state |= 0x02;
+				// /IP: the disk's index, held low by #FF bit 3 low
+				if ((vg_turns(fdc) && fdc->flp->index) || !fdc->block)
+					fdc->state |= 0x02;
 			} else if (fdc->fmode == 1) {
 				fdc->state &= 0xfd;
 				if (fdc->drq) fdc->state |= 0x02;
@@ -721,11 +790,21 @@ void vgReset(FDC* fdc) {
 	fdc->wait = -1;
 }
 
+// MR low resets the chip: the command stopped, #03 in the command register, and (a reset)
+// the head unloaded. Its RESTORE runs when MR goes high, READY or not, and the sector
+// register gets 1 (FD179X, pin 19)
 void vgSetMR(FDC* fdc, int z) {
+	int was = fdc->mr;
 	fdc->mr = z;
-	if (z == 0) {
+	if (!z) {
+		fdc->plan = NULL;
 		fdc->idle = 1;
-		vgExec(fdc,0x03);	// restore
+		fdc->drq = 0;
+		fdc->xcnt = 0;
+		fdc->com = 0x03;
+		vg_hld(fdc, 0);
+	} else if (!was) {
+		vgExec(fdc, 0x03);
 		fdc->sec = 1;
 	}
 }

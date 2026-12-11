@@ -54,7 +54,7 @@ void ds_bench_hold() {
 
 // --- the emulation thread's: what the drives do
 
-enum {DS_STEP, DS_MOTOR, DS_DISK, DS_PLACE};
+enum {DS_STEP, DS_MOTOR, DS_DISK, DS_DOOR, DS_PLACE};
 
 static struct {
 	Computer* comp;		// the machine the drives below are of; NULL: take them anew
@@ -62,6 +62,7 @@ static struct {
 		int trk;
 		int motor;
 		int insert;
+		int open;	// the door, opened by hand on the disk in
 		unsigned gen;
 	} d[dsnd::DSND_DRIVES];
 } dp = {NULL, {}};
@@ -74,20 +75,6 @@ static void ds_send(int kind, int drv, int val) {
 
 void ds_retake() {
 	dp.comp = NULL;
-}
-
-// The motor as heard: with a disk while on, empty only while a command runs on it (the
-// WD1793 core never stops an empty drive's motor; the +3's drive B shares A's line)
-static int ds_motor_heard(DiskIF* dif, Floppy* f) {
-	if (!f->motor) return 0;
-	FDC* fdc = dif->fdc;
-	bool sel = (fdc->flp == f);
-	if (dif->type == DIF_P3DOS)			// one motor line for all; the uPD765 busy while not idle
-		return f->insert || (sel && !fdc->idle);
-	// the WD1793 counts its 15 revolutions down on the selected drive alone: one left
-	// for another keeps its motor flag, and the drive select stops it
-	if (!sel) return 0;
-	return f->insert || (fdc->plan != NULL);
 }
 
 void ds_poll(Computer* comp) {
@@ -103,8 +90,9 @@ void ds_poll(Computer* comp) {
 		Floppy* f = dif->flp[i];
 		bool there = (dif->type != DIF_NONE) && f && f->fitted;
 		int trk = f ? f->trk : 0;
-		int motor = there ? ds_motor_heard(dif, f) : 0;
+		int motor = there ? f->motor : 0;	// one line for every drive, with a disk or not
 		int insert = there ? f->insert : 0;
+		int open = there ? flp_door_open(f) : 0;
 		unsigned gen = f ? f->gen : 0;
 		auto& was = dp.d[i];
 		if (anew) {
@@ -113,16 +101,20 @@ void ds_poll(Computer* comp) {
 		} else {
 			if (there && (trk != was.trk)) ds_send(DS_STEP, i, trk - was.trk);
 			if (motor != was.motor) ds_send(DS_MOTOR, i, motor);
-			// another disk: gen is new and the door open (a save or a rename only renames)
-			bool swap = insert && (gen != was.gen) && !f->door;
+			// another disk: gen is new and the door not yet shut on it (a save or a rename
+			// only renames)
+			bool swap = insert && (gen != was.gen) && (f->dwait > 0);
 			if (there && ((insert != was.insert) || swap)) {
 				if (was.insert) ds_send(DS_DISK, i, 0);		// the door opened, the disk out
 				if (insert) ds_send(DS_DISK, i, 1);		// a disk in, the door shut
+			} else if (there && (open != was.open)) {
+				ds_send(DS_DOOR, i, open);			// the door alone
 			}
 		}
 		was.trk = trk;
 		was.motor = motor;
 		was.insert = insert;
+		was.open = open;
 		was.gen = gen;
 	}
 }
@@ -149,6 +141,7 @@ static void ds_event(long long arg) {
 		case DS_STEP: dsEng->step(drv, (val > 0) ? 1 : -1, abs(val)); break;
 		case DS_MOTOR: dsEng->motor(drv, val != 0); break;
 		case DS_DISK: dsEng->disk(drv, val != 0); break;
+		case DS_DOOR: dsEng->door(drv, val != 0); break;
 		case DS_PLACE: dsEng->place(drv, val); break;
 	}
 }

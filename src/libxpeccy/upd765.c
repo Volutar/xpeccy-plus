@@ -118,16 +118,32 @@ void uTerm(FDC* fdc) {
 // 00000011 [SRT:4.HUT:4, HLT:7.ND:1]
 // specify
 
+// SRT F = 1 ms ... 0 = 16 ms at 8 MHz (uPD765A sheet), doubled on the +3's 4 MHz:
+// +3DOS's 12 ms is SRT #A
+#define UPD_SRT_NS(n)	((16 - ((n) & 0x0f)) * 2000000)
+// HUT 01 = 16 ms ... 0F = 240 ms, HLT 01 = 2 ms ... 7F = 254 ms, doubled the same way; the
+// sheet leaves 00 out: taken as the counter's whole turn
+#define UPD_HUT_NS(n)	(((n) ? (n) : 16) * 16 * 2000000)
+#define UPD_HLT_NS(n)	(((n) ? (n) : 128) * 2 * 2000000)
+
 void uspcf00(FDC* fdc) {
-	fdc->srt = (((fdc->comBuf[0] >> 4) & 0x0f) + 1) * 1000;
-	fdc->hut = (((fdc->comBuf[0] & 0x0f) + 1) << 4) * 1000;
-	fdc->hlt = ((fdc->comBuf[1] & 0xfe) + 2) * 1000;
+	fdc->srt = UPD_SRT_NS(fdc->comBuf[0] >> 4);
+	fdc->hut = UPD_HUT_NS(fdc->comBuf[0] & 0x0f);	// +3DOS's #AF #03: 480 ms
+	fdc->hlt = UPD_HLT_NS(fdc->comBuf[1] >> 1);	// and 4 ms
 	fdc->dma = (fdc->comBuf[1] & 1) ? 0 : 1;
 	fdc->resCnt = 0;			// no answer
 	fdc->pos++;
 }
 
 static fdcCall uSpecify[] = {&uwargs, &uspcf00, &uTerm};
+
+// A read or a write loads the head, HLT first if it was up; it stays loaded until HUT
+// after the command (pdosSync), so the next one comes without the wait (uPD765A sheet,
+// Read Data and SPECIFY)
+static void u_head_load(FDC* fdc) {
+	if (fdc->xcnt <= 0) fdc->wait += fdc_turbo(fdc) ? UPD_TURBO_BYTE : fdc->hlt;
+	fdc->xcnt = fdc->hut;
+}
 
 typedef struct {
 	int mask;
@@ -257,6 +273,7 @@ void urda00(FDC* fdc) {
 		urdaRS(fdc);
 		uTerm(fdc);
 	} else {
+		u_head_load(fdc);
 		fdc->cnt = 2;
 		fdc->pos++;
 	}
@@ -502,7 +519,7 @@ void uread00(FDC* fdc) {
 	} else {
 		fdc->sr1 = F_SR1_MA | F_SR1_ND;	// until an ID mark, and the sector, turn up
 		fdc->cnt = 2;
-		fdc->wait += fdc_turbo(fdc) ? UPD_TURBO_BYTE : fdc->hlt;	// load head
+		u_head_load(fdc);
 		fdc->pos++;
 	}
 }
@@ -533,6 +550,7 @@ void urdtrk00(FDC* fdc) {
 		fdc->sr1 = F_SR1_MA | F_SR1_ND;
 		fdc->pos++;
 		fdc->wait = 0;
+		u_head_load(fdc);
 	}
 }
 
@@ -684,6 +702,7 @@ void uwrdat00(FDC* fdc) {
 		ureadRS(fdc);
 		uTerm(fdc);
 	} else {
+		u_head_load(fdc);
 		fdc->cnt = 2;
 		fdc->pos++;
 		fdc->drq = 1;
@@ -810,6 +829,7 @@ void utrkfrm00(FDC* fdc) {
 		ureadRS(fdc);
 		uTerm(fdc);
 	} else {
+		u_head_load(fdc);
 		fdc->pos++;
 	}
 }
@@ -1063,9 +1083,10 @@ void uReset(FDC* fdc) {
 	fdc->sec = 0;
 	fdc->data = 0;
 	fdc->state = 0;
-	fdc->srt = 1000;
+	fdc->srt = UPD_SRT_NS(0x0a);	// what +3DOS specifies; the chip's own is not documented
 	fdc->hlt = 0;
 	fdc->hut = 0;
+	fdc->xcnt = 0;		// the head up
 	fdc->resCnt = 0;
 	fdc->resPos = 0;
 	// TODO:check this

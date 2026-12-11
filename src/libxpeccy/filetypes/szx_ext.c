@@ -241,7 +241,7 @@ static const szxField fld_fdc[] = {
 	FLD(FDC, wait),
 	FLD(FDC, tns),
 	FLD(FDC, hold),
-	FLD(FDC, drdy),
+	FLDRAW("drdy", offsetof(FDC, xcnt), sizeof(int)),	// the key of the field it was
 	FLD(FDC, pos),
 	FLDRAW("bits2", offsetof(FDC, hlt) - 4, 4),	// dma, intr
 	FLD(FDC, hlt),
@@ -1587,7 +1587,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->wait = t->wait;
 	fdc->tns = t->tns;
 	fdc->hold = t->hold;
-	fdc->drdy = t->drdy;
+	fdc->xcnt = t->xcnt;
 	fdc->pos = t->pos;
 	fdc->hlt = t->hlt;
 	fdc->hut = t->hut;
@@ -1872,6 +1872,9 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 		}
 	}
+	// the Beta's HLD is every drive's motor: an older file kept the selected one's alone
+	if (same && comp->dif && (comp->dif->type == DIF_BDI))
+		vg_hld(comp->dif->fdc, comp->dif->fdc->flp->motor);
 	// an Evo's file without its ZiFi: the AVR as it starts, and no interrupt of its asked for
 	if (same && !zifi && hw_takes_zifi(comp->hw)) zifi_absent(comp);
 	// a file with no ESP record: none was fitted, or the file is older than the record

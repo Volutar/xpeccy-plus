@@ -1,5 +1,5 @@
 == read/id-t0
-  result 00 00 00 - 00 00 01 02
+  result 00 00 00 - 00 00 09 02
 == read/eot
   cmd 46: C00 H00 R01 N02 EOT01 DTLFF
   result 40 80 00 00 00 01 02
@@ -63,9 +63,9 @@
   result 40 80 00 01 00 08 01
   data 256: T1R8
 == read/weak
+  result 40 20 20, read 0
   result 40 20 20, read 1
   result 40 20 20, read 2
-  result 40 20 20, read 0
   all three differ: yes
 == read/long
   cmd 46: C02 H00 R01 N06 EOT01 DTLFF
@@ -256,7 +256,7 @@
   image B saved again, from its bytes: the same file
   as DSK from the HFE: a DSK
 == read/hfe-id-t0
-  result 00 00 00 - 00 00 01 02
+  result 00 00 00 - 00 00 09 02
 == read/hfe-multi
   cmd 46: C00 H00 R01 N02 EOT03 DTLFF
   result 40 80 00 00 00 03 02
@@ -361,3 +361,34 @@
   read back: the sector as written: yes
 == hfe/r0
   read back: sector 0 mapped: yes, its data: yes
+== beta-hld
+  no disk, restore #08: motor A 1 C 1, head loaded 1
+  3 s later: motor A 1 C 1, head loaded 1
+  bit 3 low: index 1
+  bit 3 high: index 0
+  14 pulses: motor A 1 C 1, head loaded 1
+  15 pulses: motor A 0 C 0, head loaded 0
+  #08 then #00: motor A 0 C 0, head loaded 0
+  a disk: unloaded after 15 revolutions idle
+  restore on C, then A selected: unloaded after 15 revolutions
+  restore on empty C, a disk put in: unloaded after 15 revolutions
+== p3-head
+  a read: result 40, the head loaded 1
+  470 ms on: loaded 1
+  490 ms on: loaded 0
+== p3-step-AF
+  seek 0 -> 40: 480 ms
+== p3-step-DF
+  seek 0 -> 40: 240 ms
+== beta-door
+  open: not ready 0, disk in 1, open 1
+  open, read address 2 s on: busy 1, INTRQ 0
+  shut: it ends, status 06, track in the sector register 0
+  open, read sector, 5 pulses of bit 3: busy 0, RNF 1
+  opened at byte 10 of a read: 512 bytes, 502 zeros after, CRC error 1, busy 0
+  loaded on empty C 1, the interface switched: motors A 0 C 0
+== beta-reset
+  reset: head at 20, motor 0
+  MR let go, #D0: head at 20, motor 0
+  #08: head at 0, 20 steps, the motor on at each: 1
+  verify past the tracks: status 32, head at 84, disk in 1, side 0

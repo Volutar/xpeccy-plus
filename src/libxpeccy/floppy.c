@@ -138,7 +138,7 @@ unsigned char flpRd(Floppy* flp, int hd) {
 void flp_sync(Floppy* flp, int ns) {
 	if (flp->dwait > 0) {
 		flp->dwait -= ns;
-		if (flp->dwait < 0) {
+		if (flp->dwait <= 0) {		// to exactly 0 too: it would wait for good
 			flp->dwait = 0;
 			if (flp->door != flp->insert) {
 				flp->xirq(IRQ_FDD_RDY, flp->xptr);
@@ -455,6 +455,22 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	flp->door = 0;
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = disk->changed;
+}
+
+// The door opened or shut by hand on the disk in, which stays: open, the drive is as
+// one with no disk to the controller (no index, nothing read). An insert's own shut,
+// still to come, is called off by either.
+void flp_door(Floppy* flp, int open) {
+	if (!flp->insert) return;
+	flp->dwait = 0;
+	if (flp->door == !open) return;
+	flp->door = !open;
+	flp->xirq(IRQ_FDD_RDY, flp->xptr);
+}
+
+// open by hand: not an insert's door still to shut
+int flp_door_open(Floppy* flp) {
+	return flp->insert && !flp->door && (flp->dwait <= 0);
 }
 
 // A drive that is not there has no sensor either: a restore steps out until

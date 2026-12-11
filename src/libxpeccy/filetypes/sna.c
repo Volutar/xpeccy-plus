@@ -103,6 +103,7 @@ int loadSNA_f(Computer* comp, FILE* file, size_t fileSize) {
 		}
 		memPutData(comp->mem, MEM_RAM, tmp & 7, MEM_16K, tmpgBuf);
 	}
+	if (comp->dif) bdi_snap_settle(comp->dif);
 	return ERR_OK;
 }
 

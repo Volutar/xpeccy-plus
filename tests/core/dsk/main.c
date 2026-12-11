@@ -147,12 +147,12 @@ static DiskIF* dif;
 
 static void dummy_irq(int id, void* p) {(void)id; (void)p;}
 
-// in steps of an odd length, as the CPU's are: a door's delay run down to
-// exactly 0 would never close it (flp_sync waits for below 0)
+// The time in steps, given to the interface as a machine gives it (zx_devs_sync_in):
+// while a plan runs or a door closes
 static void run(int ns) {
 	while (ns > 0) {
 		int n = (ns > 3999) ? 3999 : ns;
-		difSync(dif, n);
+		if (dif->fdc->plan || dif->doors) difSync(dif, n);
 		ns -= n;
 	}
 }
@@ -482,11 +482,18 @@ static void format(const char* name, int cyl, int n, int sc, int fill, int fits)
 	}
 }
 
-// a Beta disk machine with fast access on, drive A out of reset, side 0
+// a Beta disk machine with fast access on, drive A out of reset, side 0; the RESTORE
+// the release of MR runs, done (FD179X)
 static void beta_on(void) {
 	difSetHW(dif, DIF_BDI);
 	fdcFlag = FDC_FAST;
 	difOut(dif, 0xff, 0x3c, 1);
+	for (long ns = 0; ns < 2000000000L; ns += 9999) {
+		int st = 0xff;
+		difIn(dif, 0x1f, &st, 1);
+		if (!(st & 0x01)) break;
+		run(9999);
+	}
 }
 
 // back to the +3, reset as a machine switch resets it
@@ -534,13 +541,27 @@ static int beta_irq(void) {
 	return (v & 0x80) ? 1 : 0;
 }
 
-// a command, and for one that is not a Force Interrupt its end awaited on #FF
+// a command's end awaited on #FF, 2 s at most
+static void beta_wait_irq(void) {
+	for (long ns = 0; (ns < 2000000000L) && !beta_irq(); ns += 9999)
+		run(9999);
+}
+
+// a command, and for one that is not a Force Interrupt its end awaited
 static void beta_com(int com) {
 	difOut(dif, 0x1f, com, 1);
 	run(1000000);
-	if ((com & 0xf0) == 0xd0) return;
-	for (long ns = 0; (ns < 2000000000L) && !beta_irq(); ns += 9999)
-		run(9999);
+	if ((com & 0xf0) != 0xd0) beta_wait_irq();
+}
+
+// n index pulses of #FF bit 3 (low, then high again), the drive and side of sel
+static void beta_ip_pulses(int n, int sel) {
+	for (int i = 0; i < n; i++) {
+		difOut(dif, 0xff, sel & ~0x08, 1);	// bit 3 low: /IP low
+		run(5900000);
+		difOut(dif, 0xff, sel, 1);
+		run(5900000);
+	}
 }
 
 // INTRQ: none after #D0, held by #D8; #D8 then #D0 is checked only after a status
@@ -614,6 +635,214 @@ static void beta_restore_d0(void) {
 	}
 	printf("  same-track seek: INTRQ after %ld us\n", ns / 1000);
 	back_to_p3();
+}
+
+// The head load (FD179X p.6-7): HLD, one line for every drive's motor on the Beta
+// boards, stays up until 15 index pulses come while idle, or a type I command with
+// h=0, V=0. With no disk the pulses come only from #FF bit 3 (/IP held low while
+// it is 0), as TR-DOS makes them at #02B9: 5.9 ms low, 5.9 ms high
+static void beta_hld_print(const char* what) {
+	int st = 0;
+	difIn(dif, 0x1f, &st, 1);
+	printf("  %s: motor A %d C %d, head loaded %d\n", what, dif->flp[0]->motor, dif->flp[2]->motor,
+		(st & 0x20) ? 1 : 0);
+}
+
+static void beta_hld(void) {
+	int st = 0;
+	printf("== beta-hld\n");
+	beta_on();
+	fdcFlag = 0;
+	difOut(dif, 0xff, 0x3e, 1);		// drive C: no disk
+	beta_com(0x08);				// restore, h=1
+	beta_hld_print("no disk, restore #08");
+	for (int i = 0; i < 6; i++) run(500000000);
+	beta_hld_print("3 s later");
+	difOut(dif, 0xff, 0x36, 1);		// bit 3 low: /IP low
+	difIn(dif, 0x1f, &st, 1);
+	printf("  bit 3 low: index %d\n", (st & 0x02) ? 1 : 0);
+	run(5900000);
+	difOut(dif, 0xff, 0x3e, 1);
+	run(5900000);
+	difIn(dif, 0x1f, &st, 1);
+	printf("  bit 3 high: index %d\n", (st & 0x02) ? 1 : 0);
+	beta_ip_pulses(13, 0x3e);
+	beta_hld_print("14 pulses");
+	beta_ip_pulses(1, 0x3e);
+	beta_hld_print("15 pulses");
+	beta_com(0x08);
+	beta_com(0x00);				// restore, h=0 V=0
+	beta_hld_print("#08 then #00");
+	difOut(dif, 0xff, 0x3c, 1);		// drive A: a disk
+	beta_com(0x08);
+	int revs = dif->flp[0]->revs;
+	for (int i = 0; (i < 600) && dif->flp[0]->motor; i++)
+		run(10000000);
+	printf("  a disk: unloaded after %d revolutions idle\n", dif->flp[0]->revs - revs);
+	difOut(dif, 0xff, 0x3e, 1);		// drive C: no disk
+	beta_com(0x08);
+	difOut(dif, 0xff, 0x3c, 1);		// A selected after it: A's disk gives the pulses
+	revs = dif->flp[0]->revs;
+	for (int i = 0; (i < 600) && dif->flp[0]->motor; i++)
+		run(10000000);
+	printf("  restore on C, then A selected: unloaded after %d revolutions\n", dif->flp[0]->revs - revs);
+	difOut(dif, 0xff, 0x3e, 1);		// loaded on C with no disk, then one put in
+	beta_com(0x08);
+	flp_insert(dif->flp[2], NULL);
+	revs = dif->flp[2]->revs;
+	for (int i = 0; (i < 600) && dif->flp[2]->motor; i++)
+		run(10000000);
+	printf("  restore on empty C, a disk put in: unloaded after %d revolutions\n", dif->flp[2]->revs - revs);
+	flp_eject(dif->flp[2]);
+	run(600000000);
+	back_to_p3();
+}
+
+// SPECIFY's step rate: (16 - SRT) ms at 8 MHz, doubled at the +3's 4 MHz (uPD765A);
+// +3DOS's #AF is its "12 ms"
+static void p3_step(int b1) {
+	unsigned char spec[] = {0x03, b1, 0x03};
+	unsigned char c[] = {0x0f, 0x00, 40};
+	unsigned char s[] = {0x08};
+	unsigned char res[16];
+	printf("== p3-step-%.2X\n", b1);
+	send(spec, 3);
+	seek(0);
+	send(c, 3);
+	long ns = 0;
+	while ((dif->flp[0]->trk != 40) && (ns < 2000000000L)) {
+		run(99999);
+		ns += 99999;
+	}
+	send(s, 1);
+	result(res);
+	printf("  seek 0 -> 40: %ld ms\n", (ns + 500000) / 1000000);
+	unsigned char back[] = {0x03, 0xaf, 0x03};
+	send(back, 3);
+	unsigned char z[] = {0x0f, 0x00, 0};
+	send(z, 3);
+	run(1000000000);
+	send(s, 1);
+	result(res);
+}
+
+// The door opened by hand on the disk in: the disk stops, so no ID and no index pulse
+// comes. READY is HLD on the Beta, so the drive is still ready, and a Read Address
+// waits - shut, it reads on. With the door open, #FF bit 3's pulses end a search: RNF
+static void beta_door(void) {
+	int st = 0;
+	int sec = 0;
+	Floppy* f = dif->flp[0];
+	printf("== beta-door\n");
+	beta_on();
+	beta_com(0x08);
+	flp_door(f, 1);
+	difIn(dif, 0x1f, &st, 1);
+	printf("  open: not ready %d, disk in %d, open %d\n", (st & 0x80) ? 1 : 0, f->insert, flp_door_open(f));
+	difOut(dif, 0x1f, 0xc0, 1);
+	run(2000000000);
+	difIn(dif, 0x1f, &st, 1);
+	printf("  open, read address 2 s on: busy %d, INTRQ %d\n", st & 0x01, beta_irq());
+	flp_door(f, 0);
+	beta_wait_irq();
+	difIn(dif, 0x1f, &st, 1);
+	difIn(dif, 0x5f, &sec, 1);
+	printf("  shut: it ends, status %.2X, track in the sector register %d\n", st & 0xff, sec & 0xff);
+	flp_door(f, 1);
+	difOut(dif, 0x5f, 1, 1);
+	difOut(dif, 0x1f, 0x80, 1);
+	run(1000000);
+	beta_ip_pulses(5, 0x3c);
+	difIn(dif, 0x1f, &st, 1);
+	printf("  open, read sector, 5 pulses of bit 3: busy %d, RNF %d\n", st & 0x01, (st & 0x10) ? 1 : 0);
+	flp_door(f, 0);
+	// opened in the data field: the separator's clock still makes bytes, zeros, to the CRC
+	beta_com(0x08);
+	difOut(dif, 0x5f, 1, 1);
+	difOut(dif, 0x1f, 0x80, 1);
+	int n = 0, zeros = 0;
+	for (long ns = 0; ns < 2000000000L; ns += 999) {
+		int v = 0xff;
+		difIn(dif, 0xff, &v, 1);
+		if (v & 0x40) {
+			difIn(dif, 0x7f, &v, 1);
+			if ((n >= 10) && !(v & 0xff)) zeros++;
+			if (++n == 10) flp_door(f, 1);
+		}
+		if (v & 0x80) break;
+		run(999);
+	}
+	difIn(dif, 0x1f, &st, 1);
+	printf("  opened at byte 10 of a read: %d bytes, %d zeros after, CRC error %d, busy %d\n", n, zeros, (st & 0x08) ? 1 : 0, st & 0x01);
+	flp_door(f, 0);
+	// the head loaded on an empty drive C, then the Beta gone: its HLD with it
+	difOut(dif, 0xff, 0x3e, 1);
+	beta_com(0x08);
+	int hld = dif->flp[2]->motor;
+	difSetHW(dif, DIF_P3DOS);
+	printf("  loaded on empty C %d, the interface switched: motors A %d C %d\n", hld, dif->flp[0]->motor, dif->flp[2]->motor);
+	back_to_p3();
+}
+
+// A machine reset with the head on track 20: the Beta's #FF is not cleared by it (the
+// Pentagon 48 sheet: the 555TM9's /CLR at +5 V); ours writes 0, MR low, and nothing moves.
+// TR-DOS then lets MR go: its RESTORE (#03, h=0) starts, unloaded, and #D0 ends it; its #08
+// takes the head to track 0 loaded, the motor on
+static void beta_reset(void) {
+	Floppy* f = dif->flp[0];
+	printf("== beta-reset\n");
+	beta_on();
+	fdcFlag = 0;				// real steps, each one seen
+	difOut(dif, 0x7f, 20, 1);
+	beta_com(0x18);
+	difReset(dif);
+	run(100000000);
+	printf("  reset: head at %d, motor %d\n", f->trk, f->motor);
+	difOut(dif, 0xff, 0x00, 1);
+	difOut(dif, 0xff, 0x3c, 1);		// MR high: the RESTORE
+	run(5000);
+	difOut(dif, 0x1f, 0xd0, 1);
+	run(100000000);
+	printf("  MR let go, #D0: head at %d, motor %d\n", f->trk, f->motor);
+	difOut(dif, 0x1f, 0x08, 1);
+	int steps = 0, motor = 1;
+	for (long ns = 0; (ns < 2000000000L) && !beta_irq(); ns += 99999) {
+		int trk = f->trk;
+		run(99999);
+		if (f->trk != trk) {
+			steps++;
+			if (!f->motor) motor = 0;
+		}
+	}
+	printf("  #08: head at %d, %d steps, the motor on at each: %d\n", f->trk, steps, motor);
+	// a verify past the disk's tracks: no ID, the index pulses pass, a seek error. The side
+	// is #FF bit 4's all through: no WD1793 Type I command changes it (FD179X p.3, p.9)
+	fdcFlag = FDC_FAST;
+	difOut(dif, 0x7f, 84, 1);
+	beta_com(0x1c);
+	int st = 0;
+	difIn(dif, 0x1f, &st, 1);
+	printf("  verify past the tracks: status %.2X, head at %d, disk in %d, side %d\n", st & 0xff, f->trk, f->insert, dif->fdc->side);
+	back_to_p3();
+}
+
+// HUT and HLT in ms, doubled at the +3's 4 MHz (uPD765A sheet): after +3DOS's #AF #03 a
+// read leaves the head loaded 480 ms, then it unloads
+static void p3_head(void) {
+	unsigned char spec[] = {0x03, 0xaf, 0x03};
+	unsigned char b[9] = {0x46, 0x00, 0, 0, 1, 2, 1, 0x2a, 0xff};
+	unsigned char res[16];
+	printf("== p3-head\n");
+	send(spec, 3);
+	seek(0);
+	send(b, 9);
+	take(data, 512, 10000);
+	result(res);
+	printf("  a read: result %.2X, the head loaded %d\n", res[0], dif->fdc->xcnt > 0);
+	run(470000000);
+	printf("  470 ms on: loaded %d\n", dif->fdc->xcnt > 0);
+	run(20000000);
+	printf("  490 ms on: loaded %d\n", dif->fdc->xcnt > 0);
 }
 
 static int (*start_read)(Floppy*, const char*) = dsk_read;	// the drives' images: DSK, or HFE
@@ -723,7 +952,6 @@ static int beta_sector(int com, int side, int sec, unsigned char* buf, int* move
 static Floppy* beta_drive(void) {
 	dif = difCreate(DIF_BDI, dummy_irq, NULL);
 	difReset(dif);
-	dif->flp[0]->motor = 1;
 	return dif->flp[0];
 }
 
@@ -2143,6 +2371,12 @@ static int cases(const char* tmp) {
 	beta_after_p3();
 	beta_intrq();
 	beta_restore_d0();
+	beta_hld();
+	beta_door();
+	beta_reset();
+	p3_head();
+	p3_step(0xaf);
+	p3_step(0xdf);
 	format("sc11", 3, 2, 11, 0x5a, 10);
 	format("sc255", 3, 0, 255, 0xa5, 29);
 	format("n-ff", 3, 0xff, 64, 0x33, 0);	// N past 23 counts as 0 bytes, yet 1K each is written
