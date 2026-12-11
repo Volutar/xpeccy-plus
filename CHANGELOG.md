@@ -74,6 +74,8 @@ before that point is upstream's history and is not repeated here.
 
 - **+3 disk head speed**: the head steps from track to track at the speed +3DOS sets, 12 ms a
   track, instead of far too fast.
+- **Beta disk side**: a read after a seek with verify no longer comes from the disk's other
+  side.
 - **32-bit build and the CPU clock**: it no longer writes a clock 1 Hz lower into a machine's
   file each time it saves the machine. *(reported by Volutar)*
 - **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
