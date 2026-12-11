@@ -206,12 +206,13 @@ joined the way his own engine joins them. Every machine with floppy drives plays
 
 The list last under **Volumes** sets how you hear it, and the slider beside it how loud:
 
-- **Drives off** - not heard.
+- **Drives off**, the default - not heard.
 - **Bare drive** - the drive as it was recorded, out of any case.
-- **Inside a case**, the default - as through a computer's case: duller and quieter, the
-  head the most, the motor less, the door the least.
+- **Inside a case** - as through a computer's case: duller and quieter, the head the most,
+  the motor less, the door the least.
 
-**Media > Drive Sound** switches it off and back on as it was.
+**Media > Drive Sound** switches it on and off; switched on there the first time, the drives
+are heard **Inside a case**.
 
 The drive sound is in what you hear and in what you record (WAV and video), but it is not
 the machine's sound: the Debugger's scope and a rewind do not play it. With
