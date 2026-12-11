@@ -96,8 +96,8 @@ has no order to show, and neither has the ZX Next.
 | **General Sound** | the General Sound card |
 | **SAA1099** | the SAA1099 chip |
 
-Under another line, apart from the machine's own sound, is **Floppy drives**: the sound of
-the drives themselves (see [Drive sound](#drive-sound) below).
+Under another line, apart from the machine's own sound, is the sound of the floppy drives
+themselves (see [Drive sound](#drive-sound) below).
 
 The rest of the **Sound** page is the same for every machine.
 
@@ -195,7 +195,7 @@ the beeper sound, a tenth as loud, as a machine with a ULA does (see
 
 ## Drive sound
 
-```{index} Drive sound, floppy drives; sound, Floppy drives
+```{index} Drive sound, floppy drives; sound, Bare drive, Inside a case
 ```
 
 The floppy drives can be heard as the machine works them: the head stepping from track to
@@ -204,13 +204,12 @@ taken out. The sound is made from recordings of a real 5.25" drive, made by Volu
 joined the way his own engine joins them. Every machine with floppy drives plays it, the
 +3 too.
 
-**Floppy drives**, last under **Volumes**, sets how you hear it, and the slider beside it
-how loud:
+The list last under **Volumes** sets how you hear it, and the slider beside it how loud:
 
-- **Off** - not heard.
-- **In a case**, the default - as through a computer's case: duller and quieter, the head
-  the most, the motor less, the door the least.
-- **Open** - the drive as it was recorded, out of any case.
+- **Drives off** - not heard.
+- **Bare drive** - the drive as it was recorded, out of any case.
+- **Inside a case**, the default - as through a computer's case: duller and quieter, the
+  head the most, the motor less, the door the least.
 
 **Media > Drive Sound** switches it off and back on as it was.
 
