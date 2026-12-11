@@ -4928,6 +4928,14 @@ void MainWin::initMachineMenus() {
 		saveConfig();
 	});
 	fdcFastAct->setCheckable(true);
+	// the drives heard: the Sound page's switch
+	QAction* driveSndAct = media->addAction("Drive Sound", this, [this](bool on) {
+		conf.snd.drive.on = on ? 1 : 0;
+		ds_apply();
+		setMessage(QString(" drive sound: %0 ").arg(on ? "on" : "off"));
+		saveConfig();
+	});
+	driveSndAct->setCheckable(true);
 	media->addSeparator();
 	// the tape or the disk in use, stepped through its set; named as the menu opens (sideMenu)
 	cutAction(media, "Next Tape", XCUT_SIDE_NEXT);
@@ -5004,10 +5012,12 @@ void MainWin::initMachineMenus() {
 	}
 	// the switches only these menus have
 	connect(mac, &QMenu::aboutToShow, this, [rewOnAct]() {rewOnAct->setChecked(conf.emu.rewind.on);});
-	connect(media, &QMenu::aboutToShow, this, [this, fdcFastAct]() {
+	connect(media, &QMenu::aboutToShow, this, [this, fdcFastAct, driveSndAct]() {
 		bool drives = !dskMenu->isEmpty();
 		fdcFastAct->setVisible(drives);
 		fdcFastAct->setChecked(fdcFlag & FDC_FAST);
+		driveSndAct->setVisible(drives);
+		driveSndAct->setChecked(conf.snd.drive.on);
 	});
 }
 

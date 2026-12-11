@@ -96,6 +96,9 @@ has no order to show, and neither has the ZX Next.
 | **General Sound** | the General Sound card |
 | **SAA1099** | the SAA1099 chip |
 
+Under **Mechanics**, apart from the machine's own sound, is the sound of the floppy drives
+themselves (see [Drive sound](#drive-sound) below).
+
 The rest of the **Sound** page is the same for every machine.
 
 ## A machine's own
@@ -189,6 +192,33 @@ The beeper is the machine's own speaker, and every machine has it. You set its v
 **Machine: Advanced Settings**, also mixes the signal the machine sends to the tape into
 the beeper sound, a tenth as loud, as a machine with a ULA does (see
 [Advanced settings](options-machine.md#advanced-settings)).
+
+## Drive sound
+
+```{index} Drive sound, floppy drives; sound, Bare drive, Inside a case
+```
+
+The floppy drives can be heard as the machine works them: the head stepping from track to
+track and seeking across the disk, the motor starting and running down, a disk put in and
+taken out. The sound is made from recordings of a real 5.25" drive, made by Volutar, and
+joined the way his own engine joins them. Every machine with floppy drives plays it, the
++3 too.
+
+The list under **Mechanics** sets how you hear it, and the slider beside it how loud:
+
+- **Drives off**, the default - not heard.
+- **Bare drive** - the drive as it was recorded, out of any case.
+- **Inside a case** - as through a computer's case: duller and quieter, the head the most,
+  the motor less, the door the least.
+
+**Media > Drive Sound** switches it on and off; switched on there the first time, the drives
+are heard **Inside a case**.
+
+The drive sound is in what you hear and in what you record (WAV and video), but it is not
+the machine's sound: the Debugger's scope and a rewind do not play it. With
+**Fast Disk Access** the head gets to its track at once, and you hear only the start of a
+long seek. A Beta disk drive with no disk in it is heard only while the disk controller
+runs a command.
 
 ## Recording the sound
 

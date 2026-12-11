@@ -1501,6 +1501,7 @@ void xThread::benchApplyStep(int frame) {
 // hash folds every finished frame and every sample into one number, so two
 // builds can be shown to run the machine identically.
 int xThread::bench(int frames, int skip, int full, int hash, const char* prof, const char* shot, int nodraw, int heat, int rw, int steps, int split) {
+	ds_bench_hold();		// the drives' sound is no part of what a bench measures or hashes
 	Computer* comp = conf.zx;
 	if (!comp) return 0;
 	blockSignals(true);

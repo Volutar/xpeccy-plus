@@ -1886,6 +1886,9 @@ void SetupWin::fillPages() {
 	ui.sbGSVol->setValue(conf.snd.vol.gs);
 	ui.sbSdrvVol->setValue(conf.snd.vol.sdrv);
 	ui.sbSAAVol->setValue(conf.snd.vol.saa);
+	cbDriveSnd->setCurrentIndex(!conf.snd.drive.on ? 0 : conf.snd.drive.inCase ? 2 : 1);
+	driveVolEnable();		// the index may not have changed
+	sbDriveVol->setValue(conf.snd.drive.vol);
 
 	int psg = (comp->ts->type == TS_ZXNEXT) ? PSG_NEXT : (comp->ts->type == TS_NEDOPC) ? PSG_TS : PSG_ONE;
 	if (comp->ts->chipA->type == SND_YM2203) psg = PSG_TSFM;
@@ -2417,6 +2420,11 @@ void SetupWin::applyGlobal() {
 	conf.snd.vol.gs = ui.sbGSVol->value();
 	conf.snd.vol.sdrv = ui.sbSdrvVol->value();
 	conf.snd.vol.saa = ui.sbSAAVol->value();
+	// Off keeps the case as it was, for Media > Drive Sound to bring back
+	conf.snd.drive.on = (cbDriveSnd->currentIndex() > 0) ? 1 : 0;
+	if (conf.snd.drive.on) conf.snd.drive.inCase = (cbDriveSnd->currentIndex() == 2) ? 1 : 0;
+	conf.snd.drive.vol = sbDriveVol->value();
+	ds_apply();
 
 	std::string nname = getRFText(ui.outbox);
 	// 0 is the Auto item. The rate it finds goes into conf.snd.rate like any
@@ -3391,6 +3399,13 @@ void SetupWin::fillNextGroup() {
 
 // The volumes, named the way the devices are, with the master set apart.
 
+// the drives' volume, there to set while they are heard
+void SetupWin::driveVolEnable() {
+	bool on = (cbDriveSnd->currentIndex() > 0);	// 0 off, 1 bare, 2 in a case
+	sldDriveVol->setEnabled(on);
+	sbDriveVol->setEnabled(on);
+}
+
 void SetupWin::tidySoundPage() {
 	QGridLayout* grid = ui.gridLayout_14;
 	while (grid->count() > 0) {
@@ -3430,6 +3445,31 @@ void SetupWin::tidySoundPage() {
 			grid->addWidget(frm, row++, 0, 1, 3);
 		}
 	}
+	// the drives last, apart: not the machine's sound but the mechanisms' own; the list
+	// (off, bare, in a case) where a name stands
+	cbDriveSnd = new QComboBox;
+	cbDriveSnd->addItem(tr("Drives off"));
+	cbDriveSnd->addItem(tr("Bare drive"));
+	cbDriveSnd->addItem(tr("Inside a case"));
+	cbDriveSnd->setToolTip(tr("The drives' head, motor and disk sounds"));
+	sldDriveVol = new QSlider(Qt::Horizontal);
+	sldDriveVol->setMaximum(100);
+	sbDriveVol = new QSpinBox;
+	sbDriveVol->setFrame(false);
+	sbDriveVol->setMaximum(100);
+	connect(sldDriveVol, &QSlider::valueChanged, sbDriveVol, &QSpinBox::setValue);
+	connect(sbDriveVol, QOverload<int>::of(&QSpinBox::valueChanged), sldDriveVol, &QSlider::setValue);
+	connect(cbDriveSnd, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::driveVolEnable);
+	QFrame* drvLine = new QFrame;
+	drvLine->setFrameShape(QFrame::HLine);
+	drvLine->setFrameShadow(QFrame::Sunken);
+	QHBoxLayout* drvHead = new QHBoxLayout;
+	drvHead->addWidget(new QLabel(tr("Mechanics")));
+	drvHead->addWidget(drvLine, 1);
+	grid->addLayout(drvHead, row++, 0, 1, 3);
+	grid->addWidget(cbDriveSnd, row, 0, Qt::AlignRight);
+	grid->addWidget(sldDriveVol, row, 1);
+	grid->addWidget(sbDriveVol, row, 2);
 	grid->setColumnStretch(1, 1);
 	// the gaps that stood above GS reset and under the output rows
 	foreach(QLayout* lay, QList<QLayout*>() << ui.gridLayout_5) {

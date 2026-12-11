@@ -14,6 +14,10 @@ before that point is upstream's history and is not repeated here.
 - **HFE disk images**: `.hfe` files of HxC and Gotek (FlashFloppy) drive emulators open in
   any drive and save back as HFE, every track as recorded, protections and weak sectors too.
   A TR-DOS disk opens on the Pentagon, a +3 one on the +3.
+- **Drive sound**: the floppy drives are heard - the head stepping and seeking, the motor, a disk
+  put in and taken out - from recordings of a real 5.25" drive. Options > Sound sets its volume and
+  whether the drives sound bare or inside a computer's case; Media > Drive Sound switches it
+  on and off. Off by default. *(recordings, and the way the pieces join, by Volutar)*
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
   over the internet - one hosts, the others join from a list on the netplay server, with no
   ports to open. Up to four play; more can join as navigators, who point and draw over the

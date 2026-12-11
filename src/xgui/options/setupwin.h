@@ -79,6 +79,7 @@ class SetupWin : public QDialog {
 		void fillNextGroup();
 		void showDriveRows();
 		void tidySoundPage();
+		void driveVolEnable();
 		void fillGsRom(const QStringList&);
 		void fillDosRom();
 		void addRomSlot(int, QString, int, const QStringList&, bool, int, QRadioButton* = NULL);
@@ -233,6 +234,10 @@ class SetupWin : public QDialog {
 		QComboBox *cbBoard, *cbPsgLay;
 		QCheckBox *chkLowCut, *chkHighCut;	// the Sound page's Filters
 		QCheckBox* chkSndOn;	// Emulate sound, over the page's groups
+		// the floppy drives' sound under Volumes: off, bare or in a case, and its volume
+		QComboBox* cbDriveSnd;
+		QSlider* sldDriveVol;
+		QSpinBox* sbDriveVol;
 		xSlider* sldSep;
 		QLabel* labSep;
 		// after each one's list (SND_GRP_*): how many machines override it, hidden with none
