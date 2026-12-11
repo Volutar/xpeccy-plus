@@ -229,7 +229,7 @@ void vgstp01(FDC* fdc) {
 		fdc->plan = NULL;
 		return;
 	}
-	fdc->wait = fdc->bytedelay;
+	fdc->wait += fdc->bytedelay;	// the disk's own pace: summed time (dif_quiet) the same
 	if (flpNext(fdc->flp, fdc->side))	// turn floppy to next byte, check IDX
 		vg_index_pulse(fdc);
 }
