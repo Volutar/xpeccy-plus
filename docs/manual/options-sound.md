@@ -80,9 +80,6 @@ has no order to show, and neither has the ZX Next.
 - **High cut (anti-alias)** - takes out the frequencies too high for the output rate.
   Without it, they come back as false notes, which you hear most in beeper music as a
   harsh crunch. On by default. It costs a little CPU time.
-- **Drives in a case** - the floppy drives' sound as heard through a computer's case:
-  duller and quieter, the head the most, the motor less, the door the least. Off, you hear
-  the drive open, as it was recorded. On by default. See [Drive sound](#drive-sound).
 
 ```{index} Volumes, Master
 ```
@@ -98,7 +95,9 @@ has no order to show, and neither has the ZX Next.
 | **DAC** | Covox and Soundrive |
 | **General Sound** | the General Sound card |
 | **SAA1099** | the SAA1099 chip |
-| **Floppy drives** | the floppy drives' sound; its tick box switches it off and on (see [Drive sound](#drive-sound)) |
+
+Under another line, apart from the machine's own sound, is **Floppy drives**: the sound of
+the drives themselves (see [Drive sound](#drive-sound) below).
 
 The rest of the **Sound** page is the same for every machine.
 
@@ -196,7 +195,7 @@ the beeper sound, a tenth as loud, as a machine with a ULA does (see
 
 ## Drive sound
 
-```{index} Drive sound, floppy drives; sound, Floppy drives, Drives in a case
+```{index} Drive sound, floppy drives; sound, Floppy drives
 ```
 
 The floppy drives can be heard as the machine works them: the head stepping from track to
@@ -205,9 +204,15 @@ taken out. The sound is made from recordings of a real 5.25" drive, made by Volu
 joined the way his own engine joins them. Every machine with floppy drives plays it, the
 +3 too.
 
-It is on at first. The tick box of **Floppy drives** under **Volumes** switches it off and
-on, and so does **Media > Drive Sound**; the slider beside it sets how loud it is.
-**Drives in a case** in **Filters** muffles it.
+**Floppy drives**, last under **Volumes**, sets how you hear it, and the slider beside it
+how loud:
+
+- **Off** - not heard.
+- **In a case**, the default - as through a computer's case: duller and quieter, the head
+  the most, the motor less, the door the least.
+- **Open** - the drive as it was recorded, out of any case.
+
+**Media > Drive Sound** switches it off and back on as it was.
 
 The drive sound is in what you hear and in what you record (WAV and video), but it is not
 the machine's sound: the Debugger's scope and a rewind do not play it. With
