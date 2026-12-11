@@ -353,7 +353,7 @@ int dsk_read(Floppy* flp, const char* name) {
 				dsk_form(flp, tr, secs, sc, gap3);
 			}
 			if (ext && (tr < 256) && (pos + rtlen <= len) && !cut)	// saved back as it came, until written
-				flp_keep_raw(flp, tr, buf + pos, (int)rtlen);
+				flp_keep_raw(flp, tr, buf + pos, (int)rtlen, FLP_RAW_DSK);
 			tr += (sidcnt == 1) ? 2 : 1;
 			pos += rtlen;
 		} else {
@@ -417,7 +417,7 @@ static int dsk_crc_bad(flpTrack* t, int st, int len, int tlen) {
 static size_t dsk_save_track(Floppy* flp, int trk, int side, dskBuf* b) {
 	int rtrk = (trk << 1) | (side & 1);
 	flpTrack* t = &flp->data[rtrk];
-	if (t->raw) {
+	if (t->raw && (t->rawfmt == FLP_RAW_DSK)) {
 		db_put(b, t->raw, t->rawlen);
 		return t->rawlen;
 	}

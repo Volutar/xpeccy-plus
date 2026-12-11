@@ -45,13 +45,15 @@ void flp_track_written(Floppy* flp, int tr) {
 	free(t->raw);
 	t->raw = NULL;
 	t->rawlen = 0;
+	t->rawfmt = 0;
 }
 
-void flp_keep_raw(Floppy* flp, int tr, const unsigned char* data, int len) {
+void flp_keep_raw(Floppy* flp, int tr, const unsigned char* data, int len, int fmt) {
 	flpTrack* t = &flp->data[tr & 0xff];
 	free(t->raw);
 	t->raw = (len > 0) ? (unsigned char*)malloc(len) : NULL;
 	t->rawlen = t->raw ? len : 0;
+	t->rawfmt = t->raw ? fmt : 0;
 	if (t->raw) memcpy(t->raw, data, len);
 }
 
@@ -419,6 +421,8 @@ void flp_insert(Floppy* flp, const char* path) {
 	flp->door = 0;
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = 0;
+	flp->hfe = 0;		// an HFE reader says so after this
+	flp->hfeSides = 0;
 	if (!path) flpClearDisk(flp);
 	flp_set_path(flp, path);
 }
@@ -437,6 +441,12 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	int cyls = flp->cyls;
 	flp->cyls = disk->cyls;
 	disk->cyls = cyls;
+	int hfe = flp->hfe;
+	flp->hfe = disk->hfe;
+	disk->hfe = hfe;
+	hfe = flp->hfeSides;
+	flp->hfeSides = disk->hfeSides;
+	disk->hfeSides = hfe;
 	flp->trklen = disk->trklen;
 	flp->protect = disk->protect;
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
@@ -455,6 +465,8 @@ int flp_trk0(Floppy* flp) {
 void flp_eject(Floppy* flp) {
 	flp_set_path(flp, NULL);
 	flp->cyls = 0;
+	flp->hfe = 0;
+	flp->hfeSides = 0;
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
 	flp->door = 0;
 	flp->insert = 0;

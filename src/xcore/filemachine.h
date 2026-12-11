@@ -23,7 +23,8 @@ enum {
 	FMN_PLUS3DOS,		// to start a +3 disk
 	FMN_SNAPSHOT,		// what the file was taken on, see probe
 	FMN_RZX,		// the same, but it has to be that machine exactly
-	FMN_EXACT		// the same, and a machine that is another model's stands in for none
+	FMN_EXACT,		// the same, and a machine that is another model's stands in for none
+	FMN_DISK		// FMN_TRDOS or FMN_PLUS3DOS, as the disk's track 0 says
 };
 
 typedef struct {

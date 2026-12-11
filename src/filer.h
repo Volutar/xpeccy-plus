@@ -34,7 +34,8 @@ enum {
 	FL_NEX,
 	FL_SNX,
 	FL_SCR,		// a ZX screen: shown over the machine (MainWin::viewOpen)
-	FL_PZX
+	FL_PZX,
+	FL_HFE		// TR-DOS and +3 disks alike: which one, its track 0 says
 };
 
 enum {

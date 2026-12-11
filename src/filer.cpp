@@ -790,6 +790,7 @@ static xFileTypeInfo ft_tab[] = {
 	{FL_FDI, 1, ".fdi", "*.fdi", loadFDI, NULL, "FDI disk image"},
 	{FL_UDI, 1, ".udi", "*.udi", loadUDI, saveUDI, "UDI disk image"},
 	{FL_DSK, 1, ".dsk", "*.dsk", loadDSK, saveDSK, "DSK disk image"},
+	{FL_HFE, 1, ".hfe", "*.hfe", loadHFE, saveHFE, "HFE disk image"},
 	{FL_HOBETA, 0, ".$", "*.$?", loadHobeta, NULL, "Hobeta file"},
 	{FL_SLT_ROM, 0, ".rom", "*.rom", loadSlot, NULL, "Cartridge image"},
 	{FL_SLT_BIN, 0, ".bin", "*.bin", loadSlot, NULL, "Cartridge image"},
@@ -808,7 +809,7 @@ static xFileTypeInfo ft_raw = {FL_RAW, 0, NULL, NULL, loadRaw, NULL, "RAW file t
 static xFileTypeInfo ft_scr = {FL_SCR, 0, NULL, NULL, loadSCR, NULL, "ZX screen"};
 static xFileTypeInfo ft_dum = {FL_NONE, 0, NULL, NULL, NULL, NULL, "Dummy entry"};
 
-#define DISK_TYPES FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_DSK, FL_IMA, FL_PCIMG, FL_HOBETA, 0
+#define DISK_TYPES FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_DSK, FL_HFE, FL_IMA, FL_PCIMG, FL_HOBETA, 0
 
 // 3rd parameter
 // < 0 : allways on
@@ -1064,6 +1065,7 @@ static xFilerError err_tab[] = {
 	{ERR_RAW_LONG, "File is too big"},
 	{ERR_DSK_SIGN, "Wrong DSK signature"},
 	{ERR_DSK_WIDE, "DSK holds 86 cylinders at most: save this disk as TRD or UDI"},
+	{ERR_HFE_SIGN, "Wrong HFE signature"},
 	{ERR_TD0_SIGN, "Wrong TD0 signature"},
 	{ERR_TD0_TYPE, "Unsupported TD0"},
 	{ERR_TD0_VERSION, "Unsupported TD0 version"},
@@ -1105,7 +1107,7 @@ void file_errors(int err) {
 }
 
 static int disk_id[] = {FG_DISK_A, FG_DISK_B, FG_DISK_C, FG_DISK_D};
-static int boot_ft[] = {FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_HOBETA, 0};
+static int boot_ft[] = {FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_HFE, FL_HOBETA, 0};	// boot_read takes TR-DOS disks only
 
 // what the last loaded file would need to start on its own, and the drive it
 // went to. The caller decides whether to act on it
@@ -1230,11 +1232,20 @@ int as_kind_of(int ftype) {
 		case FL_TD0:
 		case FL_FDI:
 		case FL_UDI:
+		case FL_HFE:		// or a +3 one: media_kind() asks the machine it went into
 			return AS_DISK;
 		case FL_DSK:
 			return AS_DISK3;
 	}
 	return AS_NONE;
+}
+
+// What a file loaded into that machine would need to start: an HFE holds either
+// disk, and the machine it went into was picked by its track 0
+static int media_kind(Computer* comp, int ftype) {
+	if ((ftype == FL_HFE) && comp && comp->dif && (comp->dif->type == DIF_P3DOS))
+		return AS_DISK3;
+	return as_kind_of(ftype);
 }
 
 // ERR_OK once the disk or tape the file would replace is safe to lose
@@ -1333,7 +1344,7 @@ bool media_to_drive(Computer* comp, const QString& path, int id) {
 	xFileTypeInfo* inf = file_type_of(comp, id, path);
 	if (!inf) return false;
 	switch (inf->id) {
-		case FL_SCL: case FL_TRD: case FL_TD0: case FL_FDI: case FL_UDI: case FL_DSK:
+		case FL_SCL: case FL_TRD: case FL_TD0: case FL_FDI: case FL_UDI: case FL_DSK: case FL_HFE:
 		case FL_IMA: case FL_PCIMG: case FL_HOBETA: case FL_RAW:
 			return true;
 	}
@@ -1933,7 +1944,7 @@ int load_file(Computer* comp, const char* name, int id, int drv) {
 			}
 			disk_boot(comp, drv, inf->id);
 			if (err == ERR_OK) {
-				last_as_kind = as_kind_of(inf->id);
+				last_as_kind = media_kind(comp, inf->id);
 				last_as_drv = drv;
 				switch (inf->id) {
 					case FL_SNA: case FL_Z80: case FL_SZX: case FL_SPG: case FL_NEX: case FL_SNX:
@@ -2013,6 +2024,7 @@ static xDiskReader mount_disk_reader(int ftype) {
 		case FL_UDI: return udi_read;
 		case FL_TD0: return td0_read;
 		case FL_DSK: return dsk_read;
+		case FL_HFE: return hfe_read;
 		case FL_IMA: case FL_PCIMG: return ima_read;
 	}
 	return nullptr;
@@ -2147,7 +2159,7 @@ int media_mount_end(xMount* m) {
 
 void media_mount_note(xMount* m) {
 	QByteArray name = m->path.toLocal8Bit();
-	last_as_kind = as_kind_of(m->ftype);
+	last_as_kind = media_kind(m->comp, m->ftype);
 	last_as_drv = m->drv;
 	last_loaded = m->path;
 	xFileTypeInfo* inf = file_find_type(m->ftype);

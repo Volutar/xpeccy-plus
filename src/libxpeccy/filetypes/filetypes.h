@@ -81,7 +81,8 @@ enum {
 	ERR_SCR_SIZE,		// a screen file of none of the sizes a ZX screen is
 	ERR_SCR_MODE,		// a screen file while the machine shows no ZX screen
 	ERR_PZX_SIGN,		// not a pzx: no PZXT block first
-	ERR_PZX_VERSION		// a pzx of a major version other than 1
+	ERR_PZX_VERSION,	// a pzx of a major version other than 1
+	ERR_HFE_SIGN		// not an hfe, or a version or layout not read here
 };
 
 // spg
@@ -442,6 +443,14 @@ unsigned char* dsk_build(Floppy*, size_t* len);	// the .dsk file in memory, mall
 
 int loadTD0(Computer*,const char*,int);
 int td0_read(Floppy*, const char*);
+
+int loadHFE(Computer*,const char*,int);
+int hfe_read(Floppy*, const char*);
+int saveHFE(Computer*,const char*,int);
+// the disk as an HFE file in memory (malloc): the version it was read from, v3 with weak sectors
+unsigned char* hfe_build(Floppy*, size_t* len);
+// track 0's sector size code (1 TR-DOS, 2 +3), -1 not an HFE or no sectors
+int hfe_sector_size(const char*);
 
 // cartridge
 

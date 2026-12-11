@@ -10,11 +10,19 @@
 //	fdi/*, td0/*	FDI and TD0 images of protected disks through the WD1793:
 //			IDs with no data, data with no ID, bad CRCs, long tracks
 //	wd/dam-window	a data mark at the end of the WD1793's window and one past it
+//	hfe/*		disks saved as HFE and read back: every track's bytes, its weak
+//			bytes as v3 random cells; cells shifted at a write splice, a v3
+//			track of random cells, the header's flags, a track longer than a
+//			revolution, a sector inside another's data
 //	szx/peek	what a netplay STATE's snapshot would take from a guest's own files by
 //			the host's names (szx_session_peek): media named, not carried; the card
 //
 //	dsk-bench			the cases, on an image the bench writes
 //	dsk-bench -sweep file.dsk...	load + save for each file, one line a file
+//	dsk-bench -hfe file...		any disk image to HFE and back, every track compared;
+//					an .hfe: its sectors, its track 0's size code, saved again
+//	dsk-bench -pair a b		two images of one disk: every sector's data alike
+//	dsk-bench -tohfe in out.hfe	any disk image saved as HFE
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -366,7 +374,7 @@ static void cleared(const char* path) {
 	Floppy* flp = flpCreate(0, dummy_irq, NULL);
 	unsigned char raw[16] = {0};
 	memset(flp->data[200].byte, 0x55, flp->trklen);
-	flp_keep_raw(flp, 200, raw, sizeof(raw));
+	flp_keep_raw(flp, 200, raw, sizeof(raw), FLP_RAW_DSK);
 	dsk_read(flp, path);
 	printf("== cleared\n  track 200 after a 5-track disk: byte %.2X, raw %d\n", flp->data[200].byte[0], flp->data[200].rawlen);
 	flpDestroy(flp);
@@ -409,7 +417,7 @@ static int write_image_b(const char* path) {
 	return ok;
 }
 
-static void weak_made(void) {
+static void weak_made(const char* name) {
 	unsigned char sk[] = {0x0f, 0x01, 0};
 	unsigned char si[] = {0x08};
 	unsigned char b[9] = {0x46, 0x01, 0, 0, 2, 2, 2, 0x2a, 0xff};
@@ -419,7 +427,7 @@ static void weak_made(void) {
 	run(200000000);
 	send(si, 1);
 	result(res);
-	printf("== read/weak-made\n");
+	printf("== read/%s\n", name);
 	for (int i = 0; i < 3; i++) {
 		send(b, 9);
 		take(got[i], 512, 10000);
@@ -609,14 +617,16 @@ static void beta_restore_d0(void) {
 	back_to_p3();
 }
 
+static int (*start_read)(Floppy*, const char*) = dsk_read;	// the drives' images: DSK, or HFE
+
 static void start(const char* path, const char* path_b) {
 	fdcFlag = 0;
 	dif = difCreate(DIF_P3DOS, dummy_irq, NULL);
 	difReset(dif);
 	for (int i = 0; i < 4; i++) dif->flp[i]->motor = 1;
-	int err = dsk_read(dif->flp[0], path);
+	int err = start_read(dif->flp[0], path);
 	if (err) printf("dsk_read: %d\n", err);
-	err = dsk_read(dif->flp[1], path_b);
+	err = start_read(dif->flp[1], path_b);
 	if (err) printf("dsk_read B: %d\n", err);
 	run(600000000);			// the door closes
 	unsigned char spec[] = {0x03, 0xaf, 0x03};	// as +3DOS: non-DMA
@@ -1374,6 +1384,683 @@ static void szx_peek(void) {
 	szx_peek_case("tape too short", &s);
 }
 
+// ---- HFE: a disk saved as HFE and read back
+
+// the bytes of a track whose weak reads differ
+static void hfe_varies(Floppy* flp, int tr, unsigned char* v) {
+	flpTrack* t = &flp->data[tr];
+	memset(v, 0, TRKLEN_HD);
+	for (int i = 0; i < t->nweak; i++) {
+		flpWeak* w = &t->weak[i];
+		for (int off = 0; off < w->len; off++)
+			for (int k = 1; k < w->copies; k++)
+				if (w->data[k * w->len + off] != w->data[off]) v[w->pos + off] = 1;
+	}
+}
+
+// the field an FDC sees at byte i: the start of an ID or data field, after its
+// mark; past its start a field is read 128 << N bytes whatever is marked
+static int hfe_fdc_field(flpTrack* t, int i) {
+	int f = t->field[i];
+	if ((f >= 1) && (f <= 3) && i && ((t->field[i - 1] & 0x0f) == 0x0f)) return f;
+	return 0;
+}
+
+// The first ntr tracks of a and b alike: the bytes, the fields an FDC looks at,
+// and the bytes that read differently each time; out says where they first differ
+static int hfe_same(Floppy* a, Floppy* b, int ntr, char* out, size_t osz) {
+	static unsigned char va[TRKLEN_HD], vb[TRKLEN_HD];
+	for (int tr = 0; tr < ntr; tr++) {
+		hfe_varies(a, tr, va);
+		hfe_varies(b, tr, vb);
+		for (int i = 0; i < a->trklen; i++) {
+			const char* what = NULL;
+			if (va[i] != vb[i]) what = "weak";
+			else if (!va[i] && (a->data[tr].byte[i] != b->data[tr].byte[i])) what = "byte";
+			else if (hfe_fdc_field(&a->data[tr], i) != hfe_fdc_field(&b->data[tr], i)) what = "field";
+			if (what) {
+				snprintf(out, osz, "%s at track %d byte %d", what, tr, i);
+				return 0;
+			}
+		}
+	}
+	snprintf(out, osz, "yes");
+	return 1;
+}
+
+static int hfe_weak_runs(Floppy* flp) {
+	int n = 0;
+	for (int tr = 0; tr < 256; tr++) n += flp->data[tr].nweak;
+	return n;
+}
+
+// flp saved as an HFE file at path; the file in memory too, when file
+static int hfe_save(Floppy* flp, const char* path, unsigned char** file, size_t* len) {
+	size_t n = 0;
+	unsigned char* img = hfe_build(flp, &n);
+	if (!img) return 0;
+	int ok = write_file(path, img, n);
+	if (file) {
+		*file = img;
+		*len = n;
+	} else {
+		free(img);
+	}
+	return ok;
+}
+
+static const char* hfe_sign(const unsigned char* img) {
+	static char s[16];
+	snprintf(s, sizeof(s), "%.8s rev %d", (const char*)img, img[8]);
+	return s;
+}
+
+// a disk as HFE and back: the file's version, every track, and the file saved
+// again from what was read - with the cells kept, then made anew from the bytes
+static void hfe_trip(Floppy* a, const char* hfe, const char* name) {
+	unsigned char* f1 = NULL;
+	unsigned char* f2 = NULL;
+	size_t l1 = 0, l2 = 0;
+	char why[128];
+	hfe_save(a, hfe, &f1, &l1);
+	Floppy* b = flpCreate(0, dummy_irq, NULL);
+	int err = hfe_read(b, hfe);
+	hfe_same(a, b, f1 ? f1[9] * 2 : 0, why, sizeof(why));
+	printf("  %s: %s, %d bytes, read: err %d, every track as it was: %s, weak runs %d/%d\n", name,
+	       f1 ? hfe_sign(f1) : "-", (int)l1, err, why, hfe_weak_runs(a), hfe_weak_runs(b));
+	for (int k = 0; k < 2; k++) {
+		if (k) {
+			for (int tr = 0; tr < 256; tr++) {
+				free(b->data[tr].raw);
+				b->data[tr].raw = NULL;
+				b->data[tr].rawlen = 0;
+			}
+		}
+		hfe_save(b, hfe, &f2, &l2);
+		printf("  %s saved again, %s: %s\n", name, k ? "from its bytes" : "its cells kept",
+		       (f1 && f2 && (l1 == l2) && !memcmp(f1, f2, l1)) ? "the same file" : "another file");
+		free(f2);
+		f2 = NULL;
+	}
+	flpDestroy(b);
+	free(f1);
+}
+
+// the cell n of a side of a cylinder in an HFE file in memory
+static unsigned char* hfe_cell_byte(unsigned char* img, int cyl, int side, int n) {
+	int toff = (img[0x200 + cyl * 4] | (img[0x201 + cyl * 4] << 8)) * 0x200;
+	int i = n >> 3;
+	return img + toff + (i >> 8) * 0x200 + side * 0x100 + (i & 0xff);
+}
+
+static int hfe_cell(unsigned char* img, int cyl, int side, int n) {
+	return (*hfe_cell_byte(img, cyl, side, n) >> (n & 7)) & 1;
+}
+
+static void hfe_set_cell(unsigned char* img, int cyl, int side, int n, int v) {
+	unsigned char* p = hfe_cell_byte(img, cyl, side, n);
+	*p = v ? (*p | (1 << (n & 7))) : (*p & ~(1 << (n & 7)));
+}
+
+// TR-DOS's 16 sectors of side-track tr as the TRD has them at its side-track src
+static int hfe_trd_at(Floppy* flp, int tr, const unsigned char* img, int src) {
+	unsigned char buf[256];
+	for (int s = 0; s < 16; s++) {
+		if (!diskGetSectorData(flp, tr, s + 1, buf, 256) || memcmp(buf, img + (src * 16 + s) * 256, 256))
+			return 0;
+	}
+	return 1;
+}
+
+static int hfe_trd_track(Floppy* flp, int tr, const unsigned char* img) {
+	return hfe_trd_at(flp, tr, img, tr);
+}
+
+static void hfe_cases(const char* tmp, const char* tmp_b) {
+	char hfe[1100], trd[1100], back[1100], fdi[1100];
+	snprintf(hfe, sizeof(hfe), "%s.hfe", tmp);
+	snprintf(trd, sizeof(trd), "%s.trd", tmp);
+	snprintf(back, sizeof(back), "%s.back.trd", tmp);
+	snprintf(fdi, sizeof(fdi), "%s.fdi", tmp);
+	unsigned char* img = malloc(0x100000);
+	unsigned char* f = NULL;
+	size_t len = 0;
+	long flen = 0;
+	Floppy* flp;
+	int err;
+
+	// the bench's +3 images: CRC errors, deleted marks, a sector to the index, an
+	// unformatted track, weak sectors of three reads and of one
+	printf("== hfe/dsk\n");
+	const char* dsk[2] = {tmp, tmp_b};
+	for (int i = 0; i < 2; i++) {
+		flp = flpCreate(0, dummy_irq, NULL);
+		dsk_read(flp, dsk[i]);
+		hfe_trip(flp, hfe, i ? "image B" : "image A");
+		// a DSK saved from the HFE: what DSK keeps as it came is not an HFE's cells
+		Floppy* b = flpCreate(0, dummy_irq, NULL);
+		hfe_read(b, hfe);
+		size_t dl = 0;
+		unsigned char* d = dsk_build(b, &dl);
+		printf("  as DSK from the HFE: %s\n", (d && !memcmp(d, "EXTENDED", 8)) ? "a DSK" : "not a DSK");
+		free(d);
+		flpDestroy(b);
+		flpDestroy(flp);
+	}
+
+	// the uPD765 on images A and B through HFE: as on the DSKs (read/*), but for the
+	// weak sector of three reads, which HFE keeps as random cells
+	{
+		char ha[1100], hb[1100];
+		snprintf(ha, sizeof(ha), "%s.a.hfe", tmp);
+		snprintf(hb, sizeof(hb), "%s.b.hfe", tmp);
+		for (int i = 0; i < 2; i++) {
+			flp = flpCreate(0, dummy_irq, NULL);
+			dsk_read(flp, dsk[i]);
+			hfe_save(flp, i ? hb : ha, NULL, NULL);
+			flpDestroy(flp);
+		}
+		start_read = hfe_read;
+		start(ha, hb);
+		read_id("hfe-id-t0", 0);
+		cmd("hfe-multi", 0x46, 0, 0, 0, 1, 2, 3, 0xff, 0x10000);
+		cmd("hfe-deleted", 0x46, 1, 1, 0, 2, 2, 9, 0xff, 0x10000);
+		cmd("hfe-data-crc", 0x46, 1, 1, 0, 3, 2, 9, 0xff, 0x10000);
+		cmd("hfe-bad-cyl", 0x46, 1, 1, 0, 5, 2, 5, 0xff, 0x10000);
+		cmd("hfe-id-crc", 0x46, 1, 1, 0, 6, 2, 6, 0xff, 0x10000);
+		cmd("hfe-no-data-mark", 0x46, 1, 1, 0, 7, 2, 7, 0xff, 0x10000);
+		cmd("hfe-n-differs", 0x46, 1, 1, 0, 8, 2, 8, 0xff, 0x10000);
+		cmd("hfe-long", 0x46, 2, 2, 0, 1, 6, 1, 0xff, 0x10000);
+		read_id("hfe-id-unformatted", 3);
+		cmd("hfe-dtl", 0x46, 4, 4, 0, 1, 0, 1, 0x40, 0x10000);
+		cmd("hfe-track-t1", 0x42, 1, 1, 0, 1, 2, 9, 0xff, 0x10000);
+		weak_made("hfe-weak-made");
+		difDestroy(dif);
+		start_read = dsk_read;
+		remove(ha);
+		remove(hb);
+	}
+
+	// a TR-DOS disk: TRD -> HFE -> TRD
+	printf("== hfe/trd\n");
+	trd_wide_image(img, 160);
+	img[8 * 256 + 0xe2] = 100;
+	write_file(trd, img, 0xa0000);
+	flp = flpCreate(0, dummy_irq, NULL);
+	trd_read(flp, trd);
+	hfe_trip(flp, hfe, "640K");
+	flpDestroy(flp);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	trd_write(flp, back);
+	int n = saved_as(back, img, 0xa0000, &flen);
+	printf("  TRD -> HFE -> TRD: err %d, %ld bytes, the same: %s\n", err, flen, n ? "yes" : "no");
+	printf("  track 0's size code: %d\n", hfe_sector_size(hfe));
+	flpDestroy(flp);
+	flp = flpCreate(0, dummy_irq, NULL);
+	dsk_read(flp, tmp);
+	hfe_save(flp, hfe, NULL, NULL);
+	printf("  a +3 disk's: %d\n", hfe_sector_size(hfe));
+	flpDestroy(flp);
+
+	// protected TR-DOS disks: IDs with no data, CRC flags, long sectors
+	printf("== hfe/fdi\n");
+	{
+		static fTrk ft[4];
+		memset(ft, 0, sizeof(ft));
+		for (int i = 0; i < 16; i++) {
+			int r = (i + 15) % 16 + 1;
+			fadd(&ft[0], 0, 64 + r, 1, 0x40);
+			fadd(&ft[0], 0, r, 1, 0x02);
+		}
+		fadd(&ft[1], 1, 1, 1, 0x02);
+		fadd(&ft[1], 1, 2, 1, 0x00);
+		fadd(&ft[1], 1, 3, 1, 0x04);
+		fadd(&ft[1], 1, 4, 1, 0x82);
+		fadd(&ft[2], 2, 110, 2, 0x04);
+		for (int r = 1; r <= 10; r++) fadd(&ft[2], 2, r, 2, 0x04);
+		static const int r3[6] = {105, 9, 161, 178, 195, 212};
+		for (int i = 0; i < 6; i++) fadd(&ft[3], 3, r3[i], 3, 0x08);
+		write_fdi(fdi, ft, 4);
+		flp = flpCreate(0, dummy_irq, NULL);
+		fdi_read(flp, fdi);
+		hfe_trip(flp, hfe, "fdi");
+		flpDestroy(flp);
+	}
+
+	// A write splice: k cells more on track 0, ten bytes before sector 2's ID. The
+	// separator locks on its marks again, every sector reads
+	printf("== hfe/splice\n");
+	trd_wide_image(img, 160);
+	img[8 * 256 + 0xe2] = 100;
+	write_file(trd, img, 0xa0000);
+	flp = flpCreate(0, dummy_irq, NULL);
+	trd_read(flp, trd);
+	hfe_save(flp, hfe, &f, &len);
+	flpDestroy(flp);
+	int cells = (f[0x202] | (f[0x203] << 8)) / 2 * 8;
+	int at = -1, marks = 0;
+	unsigned w = 0;
+	for (int i = 0; (i < cells) && (at < 0); i++) {
+		w = ((w << 1) | hfe_cell(f, 0, 0, i)) & 0xffff;
+		if ((w == 0x4489) && (++marks == 7)) at = i - 15 - 16 * 10;	// sector 2's first A1
+	}
+	unsigned char* g = malloc(len);
+	for (int k = 1; k < 16; k++) {
+		memcpy(g, f, len);
+		for (int i = cells - 1; i >= at + k; i--) hfe_set_cell(g, 0, 0, i, hfe_cell(f, 0, 0, i - k));
+		for (int i = at; i < at + k; i++) hfe_set_cell(g, 0, 0, i, 0);
+		write_file(hfe, g, len);
+		flp = flpCreate(0, dummy_irq, NULL);
+		hfe_read(flp, hfe);
+		printf("  %2d cells at %d: track 0's sectors as the TRD: %s\n", k, at, hfe_trd_track(flp, 0, img) ? "yes" : "no");
+		flpDestroy(flp);
+	}
+
+	// v3: ten bytes of sector 1's data on track 0 random cells (RAND opcodes)
+	printf("== hfe/v3-rand\n");
+	flp = flpCreate(0, dummy_irq, NULL);
+	printf("  a TRD as HFE: err %d\n", hfe_read(flp, trd));
+	memcpy(g, f, len);
+	memcpy(g, "HXCHFEV3", 8);
+	write_file(hfe, g, len);
+	err = hfe_read(flp, hfe);
+	int dpos = flp->data[0].map[1];
+	flpDestroy(flp);
+	for (int i = dpos + 10; i < dpos + 20; i++) {
+		*hfe_cell_byte(g, 0, 0, i * 16) = 0x2f;
+		*hfe_cell_byte(g, 0, 0, i * 16 + 8) = 0x2f;
+	}
+	write_file(hfe, g, len);
+	for (int k = 0; k < 2; k++) {
+		flp = flpCreate(0, dummy_irq, NULL);
+		err = hfe_read(flp, hfe);
+		flpTrack* t = &flp->data[0];
+		printf("  %s: err %d, v%d, weak runs %d", k ? "saved and read again" : "read", err, flp->hfe, t->nweak);
+		if (t->nweak) printf(", at data + %d, %d bytes, %d reads", t->weak[0].pos - dpos, t->weak[0].len, t->weak[0].copies);
+		unsigned char buf[256];
+		diskGetSectorData(flp, 0, 1, buf, 256);
+		int same = 1;
+		for (int i = 0; i < 256; i++)
+			if (((i < 10) || (i >= 20)) && (buf[i] != img[i])) same = 0;
+		printf(", the other bytes as the TRD: %s\n", same ? "yes" : "no");
+		unsigned char* h = NULL;
+		size_t hl = 0;
+		hfe_save(flp, back, &h, &hl);
+		printf("  saved: %s\n", h ? hfe_sign(h) : "-");
+		free(h);
+		flpDestroy(flp);
+		if (!k) {
+			// the same disk once its weak track is written: v3 still, as it was read
+			flp = flpCreate(0, dummy_irq, NULL);
+			hfe_read(flp, hfe);
+			diskPutSectorData(flp, 0, 1, img, 256);
+			hfe_save(flp, fdi, &h, &hl);
+			printf("  weak track written, saved: %s\n", h ? hfe_sign(h) : "-");
+			free(h);
+			flpDestroy(flp);
+		}
+		remove(hfe);
+		rename(back, hfe);
+	}
+
+	// the header's flags
+	printf("== hfe/header\n");
+	memcpy(g, f, len);
+	g[9] = 40;			// 40 cylinders, double step: a Gotek gives cylinder n for 2n and 2n+1
+	g[0x15] = 0x00;
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	printf("  double step: err %d, %d cylinders, cylinder 1 at 2 and 3: %s %s, cylinder 2 at 4: %s\n", err, flp->cyls,
+	       hfe_trd_at(flp, 4, img, 2) ? "yes" : "no", hfe_trd_at(flp, 6, img, 2) ? "yes" : "no",
+	       hfe_trd_at(flp, 8, img, 4) ? "yes" : "no");
+	flpDestroy(flp);
+	memcpy(g, f, len);
+	g[9] = 40;			// 40 cylinders: saved as 40, and as 46 once cylinder 45 is formatted
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	unsigned char* h40 = NULL;
+	size_t l40 = 0;
+	hfe_save(flp, back, &h40, &l40);
+	printf("  40 cylinders: err %d, saved with %d", err, h40 ? h40[9] : -1);
+	free(h40);
+	diskFormTRDTrack(flp, 90, img);
+	hfe_save(flp, back, &h40, &l40);
+	printf(", cylinder 45 formatted: %d\n", h40 ? h40[9] : -1);
+	free(h40);
+	flpDestroy(flp);
+	memcpy(g, f, len);
+	g[0x14] = 0x00;			// write protected
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	unsigned char* h = NULL;
+	size_t hl = 0;
+	hfe_save(flp, back, &h, &hl);
+	printf("  write protected: err %d, protect %d, saved with %.2X\n", err, flp->protect, h ? h[0x14] : 0);
+	free(h);
+	flpDestroy(flp);
+	memcpy(g, f, len);
+	g[8] = 1;			// v2: read as v1, saved as v2
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	printf("  v2: err %d, v%d, track 0 as the TRD: %s, saved: %s\n", err, flp->hfe, hfe_trd_track(flp, 0, img) ? "yes" : "no", h ? hfe_sign(h) : "-");
+	free(h);
+	flpDestroy(flp);
+	memcpy(g, f, len);
+	g[10] = 1;			// one side: saved with one, with two once side 1 is formatted
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	printf("  one side: err %d, saved with %d", err, h ? h[10] : -1);
+	free(h);
+	diskFormTRDTrack(flp, 3, img);
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	printf(", side 1 formatted: %d\n", h ? h[10] : -1);
+	free(h);
+	flpDestroy(flp);
+	static const struct {int at; int val; const char* what;} bad[] = {
+		{8, 2, "v1 rev 2"}, {0, 'X', "another signature"}, {9, 0, "no tracks"}, {10, 3, "3 sides"}, {12, 0, "bitrate 0"}
+	};
+	for (int i = 0; i < 5; i++) {
+		memcpy(g, f, len);
+		g[bad[i].at] = bad[i].val;
+		if (bad[i].at == 12) g[13] = 0;
+		write_file(hfe, g, len);
+		flp = flpCreate(0, dummy_irq, NULL);
+		printf("  %s: err %d\n", bad[i].what, hfe_read(flp, hfe));
+		flpDestroy(flp);
+	}
+	// cut short in the middle of cylinder 40: what is there goes in
+	write_file(hfe, f, (f[0x200 + 40 * 4] | (f[0x201 + 40 * 4] << 8)) * 0x200 + 0x1000);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	printf("  cut at cylinder 40: err %d, %d cylinders, cylinder 39 as the TRD: %s\n", err, flp->cyls, hfe_trd_track(flp, 78, img) ? "yes" : "no");
+	flpDestroy(flp);
+
+	// A track longer than the drive's, as HxC writes some: 20 bytes more of gap
+	// after each sector of cylinder 0, side 0. Its gaps are cut short, every
+	// sector stays; saved untouched it is the same file
+	printf("== hfe/long\n");
+	{
+		flp = flpCreate(0, dummy_irq, NULL);
+		write_file(hfe, f, len);
+		hfe_read(flp, hfe);
+		int side = (f[0x202] | (f[0x203] << 8)) / 2;
+		int more = 16 * 20 * 2;			// cells' bytes added
+		int nside = side + more;
+		int whole = (nside + 0xff) & ~0xff;
+		unsigned char* s0 = malloc(whole);
+		unsigned char* s1 = malloc(whole);
+		int o = 0;
+		for (int i = 0; i < side; i += 2) {
+			int b = i / 2;			// the track byte these cells are
+			s0[o++] = *hfe_cell_byte(f, 0, 0, i * 8);
+			s0[o++] = *hfe_cell_byte(f, 0, 0, i * 8 + 8);
+			for (int s = 1; s <= 16; s++) {
+				if (b == flp->data[0].map[s] + 256 + 4)		// in the gap after it: that 4E 20 times more
+					for (int k = 0; k < 20; k++) {
+						s0[o++] = *hfe_cell_byte(f, 0, 0, i * 8);
+						s0[o++] = *hfe_cell_byte(f, 0, 0, i * 8 + 8);
+					}
+			}
+		}
+		for (int i = 0; i < nside; i++) s1[i] = (i < side) ? *hfe_cell_byte(f, 0, 1, i * 8) : 0x55;
+		for (int i = nside; i < whole; i++) {		// the block's tail as HxC fills it
+			s0[i] = s0[nside - 2 + ((i - nside) & 1)];
+			s1[i] = s1[nside - 2 + ((i - nside) & 1)];
+		}
+		flpDestroy(flp);
+		// cylinder 0 moved to the file's end, longer
+		size_t nl = len + (whole / 0x100) * 0x200;
+		unsigned char* g2 = calloc(1, nl);
+		memcpy(g2, f, len);
+		int blk = (int)(len / 0x200);
+		g2[0x200] = blk & 0xff;
+		g2[0x201] = blk >> 8;
+		g2[0x202] = (nside * 2) & 0xff;
+		g2[0x203] = (nside * 2) >> 8;
+		for (int i = 0; i < whole; i++) {
+			g2[len + (i >> 8) * 0x200 + (i & 0xff)] = s0[i];
+			g2[len + (i >> 8) * 0x200 + 0x100 + (i & 0xff)] = s1[i];
+		}
+		write_file(hfe, g2, nl);
+		flp = flpCreate(0, dummy_irq, NULL);
+		err = hfe_read(flp, hfe);
+		printf("  %d bytes a revolution: err %d, track 0's sectors as the TRD: %s, track 1's: %s\n", nside / 2, err,
+		       hfe_trd_track(flp, 0, img) ? "yes" : "no", hfe_trd_track(flp, 1, img) ? "yes" : "no");
+		h = NULL;
+		hfe_save(flp, back, &h, &hl);
+		int cs = h && (h[0x202] == g2[0x202]) && (h[0x203] == g2[0x203]);
+		for (int i = 0; cs && (i < whole * 8); i += 8)
+			cs = (*hfe_cell_byte(h, 0, 0, i) == *hfe_cell_byte(g2, 0, 0, i)) && (*hfe_cell_byte(h, 0, 1, i) == *hfe_cell_byte(g2, 0, 1, i));
+		printf("  saved untouched: cylinder 0 %s\n", cs ? "the same cells" : "other cells");
+		free(h);
+		flpDestroy(flp);
+		free(g2);
+		free(s0);
+		free(s1);
+	}
+
+	// A sector inside another's data, as Driller's tracks have them: its marks
+	// written as marks, its ID found where it is
+	printf("== hfe/inside\n");
+	{
+		flp = flpCreate(0, dummy_irq, NULL);
+		unsigned char tb[TRKLEN_DD];
+		memset(tb, 0x4e, sizeof(tb));
+		int p = 100;
+		memset(tb + p, 0, 12);
+		p += 12;
+		int outer = p;
+		static const unsigned char id1[] = {0xa1, 0xa1, 0xa1, 0xfe, 0, 0, 1, 6};
+		memcpy(tb + p, id1, 8);
+		p += 8;
+		unsigned short crc = getCrc(tb + outer, 8);
+		tb[p++] = crc >> 8;
+		tb[p++] = crc & 0xff;
+		p += 22;
+		memset(tb + p - 12, 0, 12);
+		memcpy(tb + p, "\xa1\xa1\xa1\xfb", 4);
+		int data1 = p + 4;
+		p = data1 + 200;			// inside sector 1's data: sector 2, whole
+		memset(tb + p, 0, 12);
+		p += 12;
+		int in = p;
+		static const unsigned char id2[] = {0xa1, 0xa1, 0xa1, 0xfe, 0, 0, 2, 1};
+		memcpy(tb + p, id2, 8);
+		p += 8;
+		crc = getCrc(tb + in, 8);
+		tb[p++] = crc >> 8;
+		tb[p++] = crc & 0xff;
+		p += 22;
+		memset(tb + p - 12, 0, 12);
+		int dm = p;
+		memcpy(tb + p, "\xa1\xa1\xa1\xfb", 4);
+		p += 4;
+		for (int i = 0; i < 256; i++) tb[p + i] = i ^ 0x3c;
+		crc = getCrc(tb + dm, 260);
+		tb[p + 256] = crc >> 8;
+		tb[p + 257] = crc & 0xff;
+		flpPutTrack(flp, 0, tb, TRKLEN_DD);
+		// the inner marks as a DSK's stream track has them
+		for (int m = 0; m < 2; m++) {
+			int at = m ? dm : in;
+			flp->data[0].field[at] = 0x80;
+			flp->data[0].field[at + 1] = flp->data[0].field[at + 2] = flp->data[0].field[at + 3] = 0x0f;
+		}
+		printf("  the fields worked out from the bytes: sector 2 %s\n", flp->data[0].map[2] ? "found" : "not found");
+		hfe_save(flp, hfe, NULL, NULL);
+		flpDestroy(flp);
+		flp = flpCreate(0, dummy_irq, NULL);
+		err = hfe_read(flp, hfe);
+		unsigned char buf[256];
+		int ok = diskGetSectorData(flp, 0, 2, buf, 256);
+		for (int i = 0; ok && (i < 256); i++) ok = (buf[i] == (i ^ 0x3c));
+		printf("  read: err %d, sector 1 at %d, sector 2 at %d (inside it), as written: %s\n", err,
+		       flp->data[0].map[1] - data1, flp->data[0].map[2] - data1, ok ? "yes" : "no");
+		flpDestroy(flp);
+	}
+
+	// one sector written: only its cylinder's cells change
+	printf("== hfe/written\n");
+	write_file(hfe, f, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	hfe_read(flp, hfe);
+	unsigned char sec[256];
+	for (int i = 0; i < 256; i++) sec[i] = i ^ 0xa5;
+	diskPutSectorData(flp, 11, 5, sec, 256);	// cylinder 5, side 1
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	int first = -1, last = -1;
+	for (size_t i = 0; h && (i < hl) && (i < len); i++) {
+		if (h[i] != f[i]) {
+			if (first < 0) first = (int)i;
+			last = (int)i;
+		}
+	}
+	int c5 = (f[0x200 + 5 * 4] | (f[0x201 + 5 * 4] << 8)) * 0x200;
+	int c6 = (f[0x200 + 6 * 4] | (f[0x201 + 6 * 4] << 8)) * 0x200;
+	printf("  %d bytes, the same length: %s, changed only inside cylinder 5: %s\n", (int)hl, (hl == len) ? "yes" : "no",
+	       ((first >= c5) && (last < c6)) ? "yes" : "no");
+	flpDestroy(flp);
+	flp = flpCreate(0, dummy_irq, NULL);
+	hfe_read(flp, back);
+	diskGetSectorData(flp, 11, 5, img, 256);
+	printf("  read back: the sector as written: %s\n", !memcmp(img, sec, 256) ? "yes" : "no");
+	flpDestroy(flp);
+
+	free(g);
+	free(f);
+	free(img);
+	remove(hfe);
+	remove(trd);
+	remove(back);
+	remove(fdi);
+}
+
+// an image of any kind into flp, by its extension
+static int hfe_any_read(Floppy* flp, const char* p) {
+	const char* ext = strrchr(p, '.');
+	ext = ext ? ext + 1 : "";
+	if (!strcasecmp(ext, "hfe")) return hfe_read(flp, p);
+	if (!strcasecmp(ext, "trd")) return trd_read(flp, p);
+	if (!strcasecmp(ext, "scl")) return scl_read(flp, p);
+	if (!strcasecmp(ext, "fdi")) return fdi_read(flp, p);
+	if (!strcasecmp(ext, "udi")) return udi_read(flp, p);
+	if (!strcasecmp(ext, "td0")) return td0_read(flp, p);
+	return dsk_read(flp, p);
+}
+
+// -pair a b: two images of one disk, sector by sector - every ID's data field as
+// the drive reads it, in track order, 128 << N bytes and its CRC
+static int hfe_pair(const char* pa, const char* pb) {
+	Floppy* f[2];
+	int err[2];
+	f[0] = flpCreate(0, dummy_irq, NULL);
+	f[1] = flpCreate(1, dummy_irq, NULL);
+	err[0] = hfe_any_read(f[0], pa);
+	err[1] = hfe_any_read(f[1], pb);
+	int same = 0, differ = 0, only[2] = {0, 0}, first = -1;
+	for (int tr = 0; tr < 256; tr++) {
+		for (int k = 0; k < 2; k++) {
+			flpTrack* t = &f[k]->data[tr];
+			flpTrack* o = &f[k ^ 1]->data[tr];
+			for (int r = 1; r < 256; r++) {
+				if (!t->map[r]) continue;
+				if (!o->map[r]) {
+					only[k]++;
+					if (first < 0) first = tr;
+					continue;
+				}
+				if (k) continue;		// counted from a's side
+				int pos = t->map[r];
+				int len = 0;
+				// the size the ID before it says
+				for (int i = pos - 1; i >= 7; i--) {
+					if ((t->field[i] == 1) && (t->field[i - 1] != 1)) {	// the ID's C
+						len = 128 << (t->byte[i + 3] & 3);
+						break;
+					}
+				}
+				if (!len) len = 256;
+				int ok = 1;
+				for (int i = 0; (i < len + 2) && ok; i++)
+					ok = (t->byte[(pos + i) % f[0]->trklen] == o->byte[(o->map[r] + i) % f[1]->trklen]);
+				if (ok) same++;
+				else {
+					differ++;
+					if (first < 0) first = tr;
+				}
+			}
+		}
+	}
+	printf("%s | %s\terr %d/%d, sectors alike %d, differ %d, only in the first %d, only in the second %d%s",
+	       pa, pb, err[0], err[1], same, differ, only[0], only[1], (first >= 0) ? "" : "\n");
+	if (first >= 0) printf(", first at side-track %d\n", first);
+	flpDestroy(f[0]);
+	flpDestroy(f[1]);
+	return 0;
+}
+
+// -hfe: an image of any kind to HFE and back; an .hfe read, its sectors listed
+static int hfe_sweep(int ac, char** av, const char* tmp) {
+	char hfe[1100];
+	snprintf(hfe, sizeof(hfe), "%s.sweep.hfe", tmp);
+	for (int i = 0; i < ac; i++) {
+		const char* p = av[i];
+		const char* ext = strrchr(p, '.');
+		ext = ext ? ext + 1 : "";
+		Floppy* flp = flpCreate(0, dummy_irq, NULL);
+		int err;
+		if (!strcasecmp(ext, "hfe")) {
+			err = hfe_read(flp, p);
+			int secs = 0, n1;
+			for (int tr = 0; tr < 256; tr++)
+				for (int s = 0; s < 256; s++)
+					if (flp->data[tr].map[s]) secs++;
+			n1 = hfe_sector_size(p);
+			printf("%s\terr %d, v%d, %d cylinders, %d sectors mapped, track 0 size code %d, protect %d\n", p, err, flp->hfe, flp->cyls, secs, n1, flp->protect);
+			if (!err) {
+				// the file saved again untouched: the same cells
+				long fl = 0;
+				unsigned char* fb = read_all(p, &fl);
+				size_t hl = 0;
+				unsigned char* h = hfe_build(flp, &hl);
+				long same = 0;
+				long m = ((long)hl < fl) ? (long)hl : fl;
+				for (long k = 0x200; k < m; k++) if (h[k] == fb[k]) same++;
+				printf("\tsaved again: %ld bytes against %ld, %ld of the track bytes past the header alike\n", (long)hl, fl, same);
+				free(h);
+				free(fb);
+			}
+		} else {
+			err = hfe_any_read(flp, p);
+			char why[128] = "-";
+			int back = -1;
+			if (!err) {
+				hfe_save(flp, hfe, NULL, NULL);
+				Floppy* b = flpCreate(0, dummy_irq, NULL);
+				back = hfe_read(b, hfe);
+				hfe_same(flp, b, (flp->cyls > 80 ? flp->cyls : 80) * 2, why, sizeof(why));
+				flpDestroy(b);
+			}
+			printf("%s\terr %d, HFE read: err %d, every track as it was: %s\n", p, err, back, why);
+		}
+		flpDestroy(flp);
+	}
+	remove(hfe);
+	return 0;
+}
+
 static int cases(const char* tmp) {
 	char tmp_b[1100];
 	snprintf(tmp_b, sizeof(tmp_b), "%s.b.dsk", tmp);
@@ -1402,7 +2089,7 @@ static int cases(const char* tmp) {
 	cmd("n-differs", 0x46, 1, 1, 0, 8, 2, 8, 0xff, 0x10000);
 	cmd("n-1", 0x46, 1, 1, 0, 8, 1, 8, 0xff, 0x10000);
 	weak();
-	weak_made();
+	weak_made("weak-made");
 	cmd("long", 0x46, 2, 2, 0, 1, 6, 1, 0xff, 0x10000);
 	read_id("id-unformatted", 3);
 	cmd("unformatted", 0x46, 3, 3, 0, 1, 2, 1, 0xff, 0x10000);
@@ -1425,6 +2112,7 @@ static int cases(const char* tmp) {
 	trd_wide(tmp);
 	protected_images(tmp);
 	szx_peek();
+	hfe_cases(tmp, tmp_b);
 	remove(tmp);
 	remove(tmp_b);
 	return 0;
@@ -1436,6 +2124,19 @@ int main(int ac, char** av) {
 	if (!tdir) tdir = "/tmp";
 	char tmp[1024];
 	snprintf(tmp, sizeof(tmp), "%s/dsk-bench-%d.dsk", tdir, (int)(sizeof(void*)));
+	if ((ac > 3) && !strcmp(av[1], "-pair"))
+		return hfe_pair(av[2], av[3]);
+	if ((ac > 3) && !strcmp(av[1], "-tohfe")) {
+		Floppy* flp = flpCreate(0, dummy_irq, NULL);
+		int err = hfe_any_read(flp, av[2]);
+		if (!err) err = !hfe_save(flp, av[3], NULL, NULL);
+		flpDestroy(flp);
+		return err;
+	}
+	if ((ac > 1) && !strcmp(av[1], "-hfe")) {
+		make_image();
+		return hfe_sweep(ac - 2, av + 2, tmp);
+	}
 	if ((ac > 1) && !strcmp(av[1], "-sweep")) {
 		for (int i = 2; i < ac; i++)
 			roundtrip(av[i], NULL);
