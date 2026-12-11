@@ -96,7 +96,7 @@ has no order to show, and neither has the ZX Next.
 | **General Sound** | the General Sound card |
 | **SAA1099** | the SAA1099 chip |
 
-Under another line, apart from the machine's own sound, is the sound of the floppy drives
+Under **Mechanics**, apart from the machine's own sound, is the sound of the floppy drives
 themselves (see [Drive sound](#drive-sound) below).
 
 The rest of the **Sound** page is the same for every machine.
