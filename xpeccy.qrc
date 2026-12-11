@@ -335,6 +335,20 @@
         <file>images/exclamation-16.png</file>
         <file>images/arrow-circle-double.png</file>
         <file>images/arrow-circle-double-16.png</file>
+        <file>res/drives/fdd525/cue_table_0_83.txt</file>
+        <file>res/drives/fdd525/cue_table_83_0.txt</file>
+        <file>res/drives/fdd525/fdd5_full_isolated_0_83.flac</file>
+        <file>res/drives/fdd525/fdd5_full_isolated_83_0.flac</file>
+        <file>res/drives/fdd525/fdd5_insert_shut.flac</file>
+        <file>res/drives/fdd525/fdd5_motor_end.flac</file>
+        <file>res/drives/fdd525/fdd5_motor_loop.flac</file>
+        <file>res/drives/fdd525/fdd5_motor_start.flac</file>
+        <file>res/drives/fdd525/fdd5_open_extract.flac</file>
+        <file>res/drives/fdd525/fdd5_out_0_83.flac</file>
+        <file>res/drives/fdd525/fdd5_out_0_83_cue.txt</file>
+        <file>res/drives/fdd525/fdd5_out_83_0.flac</file>
+        <file>res/drives/fdd525/fdd5_out_83_0_cue.txt</file>
+        <file>res/drives/fdd525/pack.conf</file>
         <file>res/bezels/frame.json</file>
         <file>res/bezels/frame-theme.json</file>
         <file>res/bezels/dark.json</file>

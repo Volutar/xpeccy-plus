@@ -263,6 +263,11 @@ Images packed in a .7z archive are opened with the 7z reader of the LZMA SDK 26.
 Pavlov, which is in the public domain - see [`LICENSE_LZMA`](LICENSE_LZMA). Its sources are in
 `thirdparty/lzma/`.
 
+The floppy drive's sound is Volutar's: his recordings of a 5.25" drive, joined by the rules
+of his own engine. The recordings are decoded with [dr_flac](https://github.com/mackron/dr_libs)
+0.13.4 by David Reid, which is in the public domain - see [`LICENSE_DRFLAC`](LICENSE_DRFLAC).
+Its source is in `thirdparty/dr_flac/`.
+
 Netplay finds its way between two copies of Xpeccy+ with [libjuice](https://github.com/paullouisageneau/libjuice)
 1.7.6 by Paul-Louis Ageneau, under the Mozilla Public License 2.0 - see
 [`LICENSE_LIBJUICE`](LICENSE_LIBJUICE), and seals its packets with
