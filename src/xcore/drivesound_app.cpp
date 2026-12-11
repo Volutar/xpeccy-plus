@@ -82,13 +82,16 @@ void ds_retake() {
 	dp.comp = NULL;
 }
 
-// The motor as it is heard. The WD1793's core keeps an empty drive's motor on for good -
-// no disk, no index pulses to count down its 15 revolutions - so there it is heard while a
-// command runs on the drive; the +3's motor line is the port's own bit
+// The motor as it is heard: a drive with a disk while its motor is on; an empty one only
+// while a command runs on it. The WD1793's core keeps an empty drive's motor on for good -
+// no disk, no index pulses to count down its 15 revolutions - and the +3's one motor line
+// would have its empty drive B double drive A's motor all the time
 static int ds_motor_heard(DiskIF* dif, Floppy* f) {
 	if (!f->motor) return 0;
-	if (f->insert || (dif->type == DIF_P3DOS)) return 1;
-	return (dif->fdc->plan != NULL) && (dif->fdc->flp == f);
+	if (f->insert) return 1;
+	if (dif->fdc->flp != f) return 0;
+	if (dif->type == DIF_P3DOS) return !dif->fdc->idle;	// the uPD765: busy while not idle
+	return dif->fdc->plan != NULL;
 }
 
 void ds_poll(Computer* comp) {
