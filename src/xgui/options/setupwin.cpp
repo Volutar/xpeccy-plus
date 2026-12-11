@@ -3457,11 +3457,14 @@ void SetupWin::tidySoundPage() {
 			grid->addWidget(frm, row++, 0, 1, 3);
 		}
 	}
-	// the drives last, apart: not the machine's sound but the drives' own
+	// the drives last, apart: not the machine's sound but the mechanisms' own
 	QFrame* drvLine = new QFrame;
 	drvLine->setFrameShape(QFrame::HLine);
 	drvLine->setFrameShadow(QFrame::Sunken);
-	grid->addWidget(drvLine, row++, 0, 1, 3);
+	QHBoxLayout* drvHead = new QHBoxLayout;
+	drvHead->addWidget(new QLabel(tr("Mechanics")));
+	drvHead->addWidget(drvLine, 1);
+	grid->addLayout(drvHead, row++, 0, 1, 3);
 	grid->addWidget(cbDriveSnd, row, 0, Qt::AlignRight);
 	grid->addWidget(sldDriveVol, row, 1);
 	grid->addWidget(sbDriveVol, row, 2);
