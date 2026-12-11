@@ -80,6 +80,9 @@ has no order to show, and neither has the ZX Next.
 - **High cut (anti-alias)** - takes out the frequencies too high for the output rate.
   Without it, they come back as false notes, which you hear most in beeper music as a
   harsh crunch. On by default. It costs a little CPU time.
+- **Drives in a case** - the floppy drives' sound as heard through a computer's case:
+  duller and quieter, the head the most, the motor less, the door the least. Off, you hear
+  the drive open, as it was recorded. On by default. See [Drive sound](#drive-sound).
 
 ```{index} Volumes, Master
 ```
@@ -95,6 +98,7 @@ has no order to show, and neither has the ZX Next.
 | **DAC** | Covox and Soundrive |
 | **General Sound** | the General Sound card |
 | **SAA1099** | the SAA1099 chip |
+| **Floppy drives** | the floppy drives' sound; its tick box switches it off and on (see [Drive sound](#drive-sound)) |
 
 The rest of the **Sound** page is the same for every machine.
 
@@ -189,6 +193,27 @@ The beeper is the machine's own speaker, and every machine has it. You set its v
 **Machine: Advanced Settings**, also mixes the signal the machine sends to the tape into
 the beeper sound, a tenth as loud, as a machine with a ULA does (see
 [Advanced settings](options-machine.md#advanced-settings)).
+
+## Drive sound
+
+```{index} Drive sound, floppy drives; sound, Floppy drives, Drives in a case
+```
+
+The floppy drives can be heard as the machine works them: the head stepping from track to
+track and seeking across the disk, the motor starting and running down, a disk put in and
+taken out. The sound is made from recordings of a real 5.25" drive, made by Volutar, and
+joined the way his own engine joins them. Every machine with floppy drives plays it, the
++3 too.
+
+It is on at first. The tick box of **Floppy drives** under **Volumes** switches it off and
+on, and so does **Media > Drive Sound**; the slider beside it sets how loud it is.
+**Drives in a case** in **Filters** muffles it.
+
+The drive sound is in what you hear and in what you record (WAV and video), but it is not
+the machine's sound: the Debugger's scope and a rewind do not play it. With
+**Fast Disk Access** the head gets to its track at once, and you hear only the start of a
+long seek. A Beta disk drive with no disk in it is heard only while the disk controller
+runs a command.
 
 ## Recording the sound
 
