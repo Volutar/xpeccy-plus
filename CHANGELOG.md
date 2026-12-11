@@ -16,7 +16,7 @@ before that point is upstream's history and is not repeated here.
   A TR-DOS disk opens on the Pentagon, a +3 one on the +3.
 - **Drive sound**: the floppy drives are heard - the head stepping and seeking, the motor, a disk
   put in and taken out - from recordings of a real 5.25" drive. Options > Sound sets its volume and
-  whether the drives sound open or inside a computer's case; Media > Drive Sound switches it
+  whether the drives sound bare or inside a computer's case; Media > Drive Sound switches it
   off and on. *(recordings, and the way the pieces join, by Volutar)*
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
   over the internet - one hosts, the others join from a list on the netplay server, with no
