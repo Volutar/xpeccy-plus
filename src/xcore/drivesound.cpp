@@ -392,6 +392,10 @@ int HeadLayer::front_lead() const {
 }
 
 void HeadLayer::take_mid() {
+	if (q.empty()) {			// its step was let go (place): the head just ends
+		state = IDLE;
+		return;
+	}
 	Step s = q.front();
 	q.pop_front();
 	frontBegun = false;
@@ -611,6 +615,7 @@ void Engine::place(int drv, int trk) {
 	HeadLayer& h = drv_[drv].head;
 	h.q.clear();
 	h.frontBegun = false;
+	if (h.state == HeadLayer::HEAD) h.state = HeadLayer::TAIL;	// a head sounding plays out, its step gone
 	h.track = std::max(0, trk);
 }
 

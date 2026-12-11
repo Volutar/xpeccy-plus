@@ -268,6 +268,26 @@ static void test_output(Engine* e) {
 	e->set_rate(e->pack().rate);
 }
 
+// the drives taken anew (a reset, a rewind) while a step's head sounds: its step is gone,
+// the head plays out and the layer comes to rest
+static void test_place(Engine* e) {
+	printf("== place\n");
+	e->silence();
+	e->set_rate(e->pack().rate);
+	e->step(0, 1, 1);
+	HeadLayer& h = e->head(0);
+	bool inHead = false, finite = true;
+	for (int i = 0; (i < e->pack().rate) && !inHead; i++) {
+		if (!std::isfinite(e->next())) finite = false;
+		inHead = (h.state == HeadLayer::HEAD);
+	}
+	e->place(0, 10);
+	for (int i = 0; i < e->pack().rate; i++)
+		if (!std::isfinite(e->next())) finite = false;
+	printf("taken anew in a head: it plays out and rests: %s\n",
+		ok(inHead && finite && h.q.empty() && (h.state == HeadLayer::IDLE) && (h.track == 10)));
+}
+
 static void time_it(Engine* e) {
 	e->silence();
 	e->set_rate(48000);
@@ -305,6 +325,7 @@ int main(int argc, char** argv) {
 	test_joins(e);
 	test_motor(e);
 	test_output(e);
+	test_place(e);
 	time_it(e);
 	delete e;
 	return 0;

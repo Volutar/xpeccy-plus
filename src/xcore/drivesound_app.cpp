@@ -88,10 +88,14 @@ void ds_retake() {
 // would have its empty drive B double drive A's motor all the time
 static int ds_motor_heard(DiskIF* dif, Floppy* f) {
 	if (!f->motor) return 0;
-	if (f->insert) return 1;
-	if (dif->fdc->flp != f) return 0;
-	if (dif->type == DIF_P3DOS) return !dif->fdc->idle;	// the uPD765: busy while not idle
-	return dif->fdc->plan != NULL;
+	FDC* fdc = dif->fdc;
+	bool sel = (fdc->flp == f);
+	if (dif->type == DIF_P3DOS)			// one motor line for all; the uPD765 busy while not idle
+		return f->insert || (sel && !fdc->idle);
+	// the WD1793 counts its 15 revolutions down on the selected drive alone: one left
+	// for another keeps its motor flag, and the drive select stops it
+	if (!sel) return 0;
+	return f->insert || (fdc->plan != NULL);
 }
 
 void ds_poll(Computer* comp) {
@@ -117,7 +121,9 @@ void ds_poll(Computer* comp) {
 		} else {
 			if (there && (trk != was.trk)) ds_send(DS_STEP, i, trk - was.trk);
 			if (motor != was.motor) ds_send(DS_MOTOR, i, motor);
-			if (there && ((insert != was.insert) || (insert && (gen != was.gen)))) {
+			// another disk: gen is new and the door open (a save or a rename only renames)
+			bool swap = insert && (gen != was.gen) && !f->door;
+			if (there && ((insert != was.insert) || swap)) {
 				if (was.insert) ds_send(DS_DISK, i, 0);		// the door opened, the disk out
 				if (insert) ds_send(DS_DISK, i, 1);		// a disk in, the door shut
 			}

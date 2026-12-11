@@ -29,3 +29,5 @@ it runs down and stops: ok
 48000, in a case: 384000 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
 44100, open: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
 44100, in a case: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+== place
+taken anew in a head: it plays out and rests: ok
