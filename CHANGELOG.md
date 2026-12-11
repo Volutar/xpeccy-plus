@@ -11,6 +11,9 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
+- **HFE disk images**: `.hfe` files of HxC and Gotek (FlashFloppy) drive emulators open in
+  any drive and save back as HFE, every track as recorded, protections and weak sectors too.
+  A TR-DOS disk opens on the Pentagon, a +3 one on the +3.
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
   over the internet - one hosts, the others join from a list on the netplay server, with no
   ports to open. Up to four play; more can join as navigators, who point and draw over the
