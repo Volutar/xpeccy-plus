@@ -406,13 +406,14 @@ void keyWindow::snap() {
 // narrower than the window. DWM knows the visible frame, and the keyboard is put
 // to it in the screen's own pixels, so it is exactly as wide at any scale
 bool keyWindow::snapNative(QWidget* par) {
-	// Not made yet: placed once shown (showEvent). A winId() here would make every
-	// child of MainWin native, the GL view too, which then takes the mouse moves
-	if (!internalWinId()) return true;
 	HWND ph = (HWND)par->winId();
 	// iconic, it is a stub off the screen: the keyboard sized to it was drawn that small.
 	// Not Qt's isMinimized(): that lags behind the moves both ways
 	if (IsIconic(ph)) return true;
+	// Not made yet: Qt's place for now, the exact one once shown (showEvent). A winId()
+	// here would make every child of MainWin native, the GL view too, which then takes
+	// the mouse moves
+	if (!internalWinId()) return false;
 	RECT vr;
 	if (DwmGetWindowAttribute(ph, DWMWA_EXTENDED_FRAME_BOUNDS, &vr, sizeof(vr)) != S_OK)
 		return false;
