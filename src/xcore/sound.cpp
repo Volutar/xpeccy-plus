@@ -346,6 +346,7 @@ static void snd_tok(int kind, sndPair lev = sndPair(), long long val = 0, void (
 // Fast mode asks for a drop on every step: one already queued at this point, with
 // nothing put into the ring after it, says it all
 void snd_drop() {
+	ds_retake();		// the drives as they stand now, not a jump to hear
 	if ((sp.dropAt == sp.put) && !sp.quiet) return;
 	snd_tok(SND_T_DROP);
 	sp.dropAt = sp.put;
@@ -1003,6 +1004,14 @@ static void snd_sub(const sndSub* q) {
 		lev.left = sumL / DISCRATE;
 		lev.right = sumR / DISCRATE;
 	}
+	// the drives' sound, after the machine's: the scope and rewind's history never have it
+	int drv = ds_out_sample();
+	if (drv) {
+		drv = drv * conf.snd.vol.master / 100;
+		lev.left += drv;
+		lev.right += drv;
+		lev = snd_clip16(lev);
+	}
 	if (!conf.snd.enabled) {
 		lev.left = 0;
 		lev.right = 0;
@@ -1038,6 +1047,7 @@ static void snd_quiet_play(long long n) {
 	long long count = (n >= first) ? 1 + (n - first) / DISCRATE : 0;
 	sb_pos = (int)(pos + (unsigned)n);
 	sbSame = 0;
+	ds_out_skip(count);		// the drives' time goes on too
 	for (long long k = 0; k < count; k++) {
 		if (conf.snd.wavout)
 			snd_wav_write(none);
@@ -1223,8 +1233,10 @@ int sndSync(Computer* comp) {
 				snd_q_push(lev.left, lev.right);
 			}
 			sp.subPos++;
-			if (((sp.subPos % DISCRATE) == 0) && (conf.snd.need > 0))
-				conf.snd.need--;
+			if ((sp.subPos % DISCRATE) == 0) {
+				if (conf.snd.need > 0) conf.snd.need--;
+				ds_poll(comp);		// what the drives did, in its place among the sub-samples
+			}
 			sp.smpCount++;
 		} else if (conf.emu.fast) {
 			snd_drop();		// the GS's flush is all fast mode runs here
@@ -1734,6 +1746,10 @@ void sndInit() {
 	sndOutput = NULL;
 	conf.snd.wavout = 0;
 	conf.snd.wavfile = NULL;
+	conf.snd.drive.on = 1;
+	conf.snd.drive.vol = 100;
+	conf.snd.drive.inCase = 1;
+	conf.snd.drive.pack = "fdd525";
 	initNoise();
 	snd_init_filter();
 	snd_thread_start();

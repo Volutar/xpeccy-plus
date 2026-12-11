@@ -493,6 +493,10 @@ void saveConfig() {
 	fprintf(cfile, "volume.gs = %i\n", conf.snd.vol.gs);
 	fprintf(cfile, "volume.sdrv = %i\n", conf.snd.vol.sdrv);
 	fprintf(cfile, "volume.saa = %i\n", conf.snd.vol.saa);
+	fprintf(cfile, "drive.on = %s\n", YESNO(conf.snd.drive.on));
+	fprintf(cfile, "drive.volume = %i\n", conf.snd.drive.vol);
+	fprintf(cfile, "drive.case = %s\n", YESNO(conf.snd.drive.inCase));
+	fprintf(cfile, "drive.pack = %s\n", conf.snd.drive.pack.c_str());
 
 	// psg.frq and psg.stereo belong to the machine now and are not written here
 	// any more; an older config still sets them, the once
@@ -1632,6 +1636,10 @@ void loadConfig() {
 					if (pnam=="volume.gs") conf.snd.vol.gs = getRanged(arg.s, 0, 100);
 					if (pnam=="volume.sdrv") conf.snd.vol.sdrv = getRanged(arg.s, 0, 100);
 					if (pnam=="volume.saa") conf.snd.vol.saa = getRanged(arg.s, 0, 100);
+					if (pnam=="drive.on") conf.snd.drive.on = arg.b;
+					if (pnam=="drive.volume") conf.snd.drive.vol = getRanged(arg.s, 0, 100);
+					if (pnam=="drive.case") conf.snd.drive.inCase = arg.b;
+					if ((pnam=="drive.pack") && !pval.empty()) conf.snd.drive.pack = pval;
 					if (pnam=="gs.neogs.rom") conf.ngsFile = pval;	// every machine's, read before one is built
 					// psg.frq and psg.stereo are read no more: an old global value
 					// would land on whatever machine is up and stay there as its own
@@ -1790,6 +1798,7 @@ void loadConfig() {
 	foreach(xRomset rs, rsListist) addRomset(rs);
 //	prfLoadAll();
 	setOutput(soutnam.c_str());
+	ds_apply();
 	if (schema < 4) conf.tape.flash = 1;	// "fast" was the rom trap alone until it was named flash
 	if (schema < 3) xm_over_migrate();	// a config from before the machine files
 	bool ok = false;

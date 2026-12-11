@@ -292,7 +292,10 @@ int main(int argc, char** argv) {
 	}
 	packDir = argv[1];
 	std::string err;
+	auto t0 = std::chrono::steady_clock::now();
 	Engine* e = Engine::load(read_file, err);
+	fprintf(stderr, "the pack read and decoded in %.1f ms\n",
+		std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() * 1000);
 	if (!e) {
 		printf("== pack\nnot loaded: %s\n", err.c_str());
 		return 1;

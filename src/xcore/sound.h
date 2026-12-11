@@ -142,3 +142,13 @@ void snd_wav_write(sndPair);
 
 std::string sndGetName();
 void sndDebug();
+
+// The floppy drives' sound (drivesound_app.cpp, the engine in drivesound.cpp): what the
+// drives do, read at every output sample and played on the sound thread, mixed after the
+// machine's sound - heard and recorded, never part of the machine or its rewind.
+void ds_apply();		// the settings as they stand: the pack loaded when it is on. GUI thread
+void ds_bench_hold();		// a bench runs: never heard, so its sound hash is the machine's
+void ds_poll(Computer*);	// emulation thread, at every output sample
+void ds_retake();		// the machine's time jumped (snd_drop): the drives taken as they are, unheard
+int ds_out_sample();		// sound thread: the next sample, its volume in, int16 scale
+void ds_out_skip(long long n);	// ...n of them, unheard

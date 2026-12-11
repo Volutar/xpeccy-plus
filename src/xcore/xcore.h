@@ -1320,6 +1320,12 @@ struct xConfig {
 		xSndPicks own;		// the running machine's own, what its file keeps
 		int sep;		// the stereo separation, 0..100, one for every machine
 		FILE* wavfile;
+		struct {		// the floppy drives' sound (drivesound_app.cpp)
+			int on;
+			int vol;		// 0..100
+			int inCase;		// muffled as by a case around the drives; else open, as recorded
+			std::string pack;	// one built in (its folder under res/drives), or a folder of one
+		} drive;
 	} snd;
 	struct {
 		unsigned autostart:1;
