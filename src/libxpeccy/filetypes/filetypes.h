@@ -81,7 +81,8 @@ enum {
 	ERR_SCR_SIZE,		// a screen file of none of the sizes a ZX screen is
 	ERR_SCR_MODE,		// a screen file while the machine shows no ZX screen
 	ERR_PZX_SIGN,		// not a pzx: no PZXT block first
-	ERR_PZX_VERSION		// a pzx of a major version other than 1
+	ERR_PZX_VERSION,	// a pzx of a major version other than 1
+	ERR_HFE_SIGN		// not an hfe, or a version or layout not read here
 };
 
 // spg
@@ -220,6 +221,8 @@ void fputi(int, FILE*);
 void fputw(unsigned short, FILE*);
 
 size_t fgetSize(FILE*);
+unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len);
+int disk_save_img(Floppy*, const char* name, unsigned char* img, size_t len);
 FILE* fopen_tmp(void);
 unsigned int freadLen(FILE*,int);
 void fputwLE(FILE*, unsigned short);
@@ -439,9 +442,18 @@ int loadDSK(Computer*,const char*,int);
 int dsk_read(Floppy*, const char*);
 int saveDSK(Computer*,const char*,int);
 unsigned char* dsk_build(Floppy*, size_t* len);	// the .dsk file in memory, malloc'd
+int dsk_is_mark(const unsigned char* p, int fe);	// A1 A1 A1 and FE (fe), or a data mark F8..FB
 
 int loadTD0(Computer*,const char*,int);
 int td0_read(Floppy*, const char*);
+
+int loadHFE(Computer*,const char*,int);
+int hfe_read(Floppy*, const char*);
+int saveHFE(Computer*,const char*,int);
+// the disk as an HFE file in memory (malloc): the version it was read from, v3 with weak sectors
+unsigned char* hfe_build(Floppy*, size_t* len);
+// track 0's sector size code (1 TR-DOS, 2 +3), -1 not an HFE or no sectors
+int hfe_sector_size(const char*);
 
 // cartridge
 

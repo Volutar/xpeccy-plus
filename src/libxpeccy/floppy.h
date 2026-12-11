@@ -54,7 +54,16 @@ typedef struct {
 	int nweak;
 	unsigned char* raw;
 	int rawlen;
+	int rawfmt;		// FLP_RAW_*: the format raw is in
 } flpTrack;
+
+// what a track's raw block is: only the format it came from writes it back
+enum {
+	FLP_RAW_DSK = 1,	// a DSK track block, its Track-Info included
+	FLP_RAW_HFE1,		// a side's bit cells from an HFE v1, v2, v3
+	FLP_RAW_HFE2,
+	FLP_RAW_HFE3
+};
 
 typedef struct {
 	unsigned trk80:1;	// fdd is 80T
@@ -84,6 +93,8 @@ typedef struct {
 	char* path;
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
+	int hfe;		// the HFE version (1-3) the disk was read from, 0 another image
+	unsigned char hfeHead[0x1a];	// and that file's header: sides, rate, RPM, encodings
 	// 256 tracks in an allocation of their own, past what xstate keeps of the
 	// drive: a disk read elsewhere goes in by this pointer
 	flpTrack* data;
@@ -125,7 +136,7 @@ void flpClearTrack(Floppy*,int);
 void flpClearDisk(Floppy*);
 void flp_track_written(Floppy*, int);	// what the image said beyond the track's bytes is gone
 void flp_add_weak(Floppy*, int tr, int pos, int len, int copies, const unsigned char* data, int made);
-void flp_keep_raw(Floppy*, int tr, const unsigned char* data, int len);
+void flp_keep_raw(Floppy*, int tr, const unsigned char* data, int len, int fmt);
 
 unsigned short getCrc(unsigned char*, int);
 

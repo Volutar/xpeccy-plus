@@ -45,7 +45,7 @@ A right-click on a drive's {icon}`diskGreen` light in the status bar opens the s
 
 ## Disk formats
 
-```{index} TRD, SCL, UDI, DSK, TD0, FDI, IMA, Hobeta, RAW file to disk
+```{index} TRD, SCL, UDI, DSK, HFE, TD0, FDI, IMA, Hobeta, RAW file to disk
 ```
 
 | Format | Opens | Saves | What it is |
@@ -54,6 +54,7 @@ A right-click on a drive's {icon}`diskGreen` light in the status bar opens the s
 | `.scl` | yes | yes | TR-DOS files packed together without the empty space |
 | `.udi` | yes | yes | the whole disk track by track, as the drive reads it |
 | `.dsk` | yes | yes | +3 disk (extended DSK too) |
+| `.hfe` | yes | yes | HxC and Gotek (FlashFloppy) image: TR-DOS or +3, every track as recorded |
 | `.td0` | yes | - | Teledisk image |
 | `.fdi` | yes | - | FDI image |
 | `.ima`, `.img` | yes | - | 1.44 MB PC floppy |
@@ -61,8 +62,11 @@ A right-click on a drive's {icon}`diskGreen` light in the status bar opens the s
 
 A TR-DOS disk can be up to 1 MB: 128 cylinders, the most TR-DOS can count. A real drive
 stops at about 86 cylinders. With a larger image in it, the drive goes as far as the image
-does. Such a disk is saved whole as `.trd`, `.scl` or `.udi`. A `.dsk` holds 86 cylinders,
-so such a disk cannot be saved as `.dsk`.
+does. Such a disk is saved whole as `.trd`, `.scl`, `.udi` or `.hfe`. A `.dsk` holds 86
+cylinders, so such a disk cannot be saved as `.dsk`.
+
+An `.hfe` is saved in the version it was opened in; a disk with weak sectors is saved as
+HFE v3, which can hold them. Tracks recorded in FM (single density) read as unformatted.
 
 A **Hobeta** file is not a disk but a single TR-DOS file. Opening it into a drive adds the
 file to the disk that is there. If the drive is empty, it gets a new TR-DOS disk with the
@@ -80,7 +84,8 @@ into several parts.
 Most TR-DOS disks start with a file named `boot`, which the machine runs when it boots from
 the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ adds one when you open the disk,
 so the disk starts by itself and shows a menu of its files. Adding this file does not count
-as a change to the disk, and the image file is not touched unless you save the disk.
+as a change to the disk, and the image file is not touched unless you save the disk. An
+`.hfe` gets no `boot`: it is kept as it was recorded.
 
 To stop this, open the **Machine** page of **Options**, click the {icon}`settings` gear in
 the **Floppy disk** row and clear **Add boot loader**. The file added is `boot.$B` in the

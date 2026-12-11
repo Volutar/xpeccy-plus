@@ -28,6 +28,7 @@ static const xFileMac fm_tab[] = {
 	{FL_TD0, "td0", "TD0 disk", FMN_TRDOS, "pent", NULL},
 	{FL_UDI, "udi", "UDI disk", FMN_TRDOS, "pent", NULL},
 	{FL_DSK, "dsk", "DSK disk", FMN_PLUS3DOS, "zxplus3", NULL},
+	{FL_HFE, "hfe", "HFE disk", FMN_DISK, "pent", NULL},
 	{0, NULL, NULL, 0, NULL, NULL}
 };
 
@@ -58,7 +59,7 @@ std::string fm_snap_target(int snap) {
 
 static const char* fm_need_tab[] = {
 	"any machine", "TSConf", "ZX Spectrum Next", "Beta Disk (TR-DOS)", "+3 disk drive", "read from the file",
-	"the machine it was recorded on", "the machine it was made on"
+	"the machine it was recorded on", "the machine it was made on", "Beta Disk or +3 drive"
 };
 
 static std::map<std::string, std::string> fm_pref_map;
@@ -75,7 +76,7 @@ static const xFileMac* fm_row(int ftype) {
 }
 
 const char* fm_need_text(int need) {
-	if ((need < FMN_ANY) || (need > FMN_EXACT)) return "";
+	if ((need < FMN_ANY) || (need > FMN_DISK)) return "";
 	return fm_need_tab[need];
 }
 
@@ -90,6 +91,7 @@ static bool fm_takes(int hwid, int model, int ram, int dif, int need, int snap) 
 		case FMN_SNAPSHOT: return snapHwRuns(snap, hwid, model, ram);
 		case FMN_RZX:
 		case FMN_EXACT: return snapHwIs(snap, hwid);
+		case FMN_DISK: return autostart_can(hwid, dif, AS_DISK) || autostart_can(hwid, dif, AS_DISK3);
 	}
 	return true;
 }
@@ -207,6 +209,15 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 	if (pref == FM_KEEP) return pick;
 	int snap = SNAP_HW_UNKNOWN;
 	std::string target = row->target ? row->target : "";
+	int need = row->need;
+	if (need == FMN_DISK) {			// an HFE: 256-byte sectors are TR-DOS's, 512 the +3's
+		int n = hfe_sector_size(path);
+		if (n == 1) need = FMN_TRDOS;
+		if (n == 2) {
+			need = FMN_PLUS3DOS;
+			target = "zxplus3";
+		}
+	}
 	if (row->probe) {
 		snap = row->probe(path);
 		if ((ftype == FL_SNA) && (snap & SNAP_IN_ROM))
@@ -220,17 +231,17 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 		}
 	}
 	// one machine for the whole format, unless it cannot take this very file
-	if ((pref != FM_AUTO) && (pref != FM_ASK) && fm_runs(pref, row->need, snap)) {
+	if ((pref != FM_AUTO) && (pref != FM_ASK) && fm_runs(pref, need, snap)) {
 		if (pref != conf.macId) pick.target = pref;
 		return pick;
 	}
 	// a model only guessed at is never switched to unasked
 	pick.unsure = (snap & SNAP_UNSURE) != 0;
 	if (pick.unsure) pref = FM_ASK;
-	bool exact = (row->need == FMN_EXACT);
+	bool exact = (need == FMN_EXACT);
 	// model: the machine has to be the model the file names, too
 	auto fits = [&](const std::string& id, bool model) {
-		return fm_runs(id, row->need, snap) && (!model || fm_is_model(id, ftype, snap, target));
+		return fm_runs(id, need, snap) && (!model || fm_is_model(id, ftype, snap, target));
 	};
 	// the machines but the running one that can take the file, in this order
 	std::vector<std::string> can;
