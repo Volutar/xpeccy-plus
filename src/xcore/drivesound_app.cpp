@@ -1,11 +1,5 @@
-// The floppy drives' sound in the app: the drives read on the emulation thread, the engine
-// (drivesound.cpp) run on the sound thread, the pack loaded on the GUI thread.
-//
-// Nothing of the machine is touched: at every output sample the emulation thread looks at
-// each drive (its track, its motor as heard, the disk in it) and hands what changed to the
-// sound thread with snd_q_call(), which lands it at its place among the sub-samples. The
-// sound is mixed after the machine's (snd_sub), so the scope, rewind's history and the
-// bench's hashes never have it; what is heard, the wav and the video do.
+// The drives' sound in the app: read on the emulation thread, handed to the engine on the
+// sound thread with snd_q_call(); the machine itself is never touched.
 
 #include <QDir>
 #include <QFile>
@@ -69,7 +63,7 @@ static struct {
 		int motor;
 		int insert;
 		unsigned gen;
-	} d[DSND_DRIVES];
+	} d[dsnd::DSND_DRIVES];
 } dp = {NULL, {}};
 
 static void ds_event(long long arg);
@@ -82,10 +76,8 @@ void ds_retake() {
 	dp.comp = NULL;
 }
 
-// The motor as it is heard: a drive with a disk while its motor is on; an empty one only
-// while a command runs on it. The WD1793's core keeps an empty drive's motor on for good -
-// no disk, no index pulses to count down its 15 revolutions - and the +3's one motor line
-// would have its empty drive B double drive A's motor all the time
+// The motor as heard: with a disk while on, empty only while a command runs on it (the
+// WD1793 core never stops an empty drive's motor; the +3's drive B shares A's line)
 static int ds_motor_heard(DiskIF* dif, Floppy* f) {
 	if (!f->motor) return 0;
 	FDC* fdc = dif->fdc;
@@ -107,7 +99,7 @@ void ds_poll(Computer* comp) {
 	DiskIF* dif = comp->dif;
 	bool anew = (dp.comp != comp);
 	dp.comp = comp;
-	for (int i = 0; i < DSND_DRIVES; i++) {
+	for (int i = 0; i < dsnd::DSND_DRIVES; i++) {
 		Floppy* f = dif->flp[i];
 		bool there = (dif->type != DIF_NONE) && f && f->fitted;
 		int trk = f ? f->trk : 0;
@@ -176,9 +168,8 @@ static bool ds_ready() {
 	return true;
 }
 
-int ds_out_sample() {
-	if (!ds_ready()) return 0;
-	return (int)(dsEng->next() * conf.snd.drive.vol / 100);
+float ds_out_sample() {
+	return ds_ready() ? dsEng->next() : 0.0f;
 }
 
 void ds_out_skip(long long n) {

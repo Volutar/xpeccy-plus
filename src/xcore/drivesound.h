@@ -1,12 +1,7 @@
 #pragma once
 
-// The floppy drives' sound: Volutar's recordings of a 5.25" drive, joined by the rules of
-// his own engine (engine3), driven by what the drives do. Free of Qt and of the machine:
-// sound.cpp feeds it the drives' events and takes its samples on the sound thread;
-// tests/core/drivesound runs it on its own.
-//
-// A pack is a folder: pack.conf says which recording is what and how loud it plays
-// (res/drives/fdd525/pack.conf tells the keys).
+// The floppy drives' sound: a pack's recordings joined by engine3's rules, free of Qt and
+// of the machine. A pack is a folder; res/drives/fdd525/pack.conf tells its keys.
 
 #include <cstdint>
 #include <deque>
@@ -25,7 +20,7 @@ typedef std::function<bool(const std::string& name, std::vector<unsigned char>& 
 enum {PART_HEAD, PART_MOTOR, PART_DISK, PARTS};
 enum {DIR_IN, DIR_OUT};		// a recording's set: towards the centre (track up), back out
 
-#define DSND_DRIVES	4
+enum {DSND_DRIVES = 4};
 
 struct Biquad {
 	double b0, b1, b2, a1, a2;
@@ -45,7 +40,7 @@ struct Chain {
 	std::vector<Echo> echo;
 	float gain = 1.0f;
 	std::vector<float> hist;	// what came out of the filters, for the echoes
-	int pos = 0;
+	unsigned pos = 0;		// in hist, wrapping
 	float run(float x);
 	void clear();
 	bool parse(const std::string& spec, int rate, std::string& err);
@@ -76,12 +71,17 @@ struct Seg {
 	int pos = 0;
 	int end = 0;
 	bool live() const {return p && (pos < end);}
+	static Seg whole(const Pcm* p, int from = 0) {
+		Seg s;
+		s.p = p;
+		s.pos = from;
+		s.end = (int)p->size();
+		return s;
+	}
 };
 
-// The head: each step's sound at its time. A step's mid is due lat samples after it; a step
-// within chainIv of the one before follows its mid at once (the recorded seek); a later one
-// starts its own head, and what the step before is still playing - the rest of its mid, then
-// its tail - rings on under it until the new mid cuts it short.
+// The head: a step's mid lat samples after it; one within chainIv follows the mid before
+// (the recorded seek), a later one has its own head, the step before ringing under it.
 struct HeadLayer {
 	const Pack* pk = nullptr;
 	int track = 0;			// where the sound has the head
@@ -98,7 +98,7 @@ struct HeadLayer {
 	// for tests: every join's two samples (null: not kept), and what became of the steps
 	std::vector<std::pair<int, int>>* joins = nullptr;
 	int prevLast = 0x7fffffff;
-	int played = 0, dropped = 0, chained = 0, separate = 0;
+	struct Stats {int played = 0, dropped = 0, chained = 0, separate = 0;} stats;
 
 	int sidx(int t, int dir) const;
 	void step(long long t, int dir);
@@ -112,6 +112,7 @@ private:
 	void take_mid();
 	void after_mid(long long now);
 	void maybe_head(long long now);
+	void step_track(int dir);
 };
 
 // The motor: start, its loop, end. A change cuts what plays at its next zero crossing
@@ -123,9 +124,7 @@ struct MotorLayer {
 	Seg cur;
 	const Pcm* after = nullptr;
 	int afterState = OFF;
-	// a motor switched on with another one running (the +3's one motor line): its start
-	// waits this long and its first loop goes in at about loopFrom, so that two drives
-	// are heard and not one twice as loud
+	// switched on with another running (the +3's one line): a late start, another loop point
 	int late = 0;
 	int loopFrom = 0;
 	void clear();
@@ -162,15 +161,13 @@ public:
 	void set_rate(int rate);			// the output's
 	int rate() const {return outRate;}
 	void set_case(bool on);
-	bool in_case() const {return caseOn;}
 	float next();					// one output sample, int16 scale
 	void skip(long long n);				// n of them, not heard
 
-	// the parts, for tests
-	HeadLayer& head(int drv) {return drv_[drv].head;}
-	float src();					// one sample at the pack's rate
+	HeadLayer& head(int drv) {return drv_[drv].head;}	// for tests
 private:
 	Engine() {}
+	float src();					// one sample at the pack's rate
 	Pack pk;
 	struct Drive {
 		HeadLayer head;

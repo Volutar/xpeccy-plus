@@ -194,10 +194,10 @@ static void test_joins(Engine* e) {
 		for (auto& j : joins)
 			if (!((j.first < 0) && (j.second >= 0))) bad++;
 		int steps = (int)ev.size();
-		bool all = (h.played + h.dropped == steps) && h.q.empty();
-		bool lag = (rate >= 3.0) ? (h.dropped == 0) : (h.dropped > 0);
+		bool all = (h.stats.played + h.stats.dropped == steps) && h.q.empty();
+		bool lag = (rate >= 3.0) ? (h.stats.dropped == 0) : (h.stats.dropped > 0);
 		printf("%g ms: %i steps, %i joins, on a rising crossing: %s; played or let go: %s; let go only past the lag: %s; chained %i, own head %i\n",
-			rate, steps, (int)joins.size(), ok(!bad), ok(all), ok(lag), h.chained, h.separate);
+			rate, steps, (int)joins.size(), ok(!bad), ok(all), ok(lag), h.stats.chained, h.stats.separate);
 	}
 }
 
@@ -322,6 +322,65 @@ static void test_two(Engine* e) {
 	e->set_case(false);
 }
 
+// a pack's text read with care: a cue line of no whole number skipped, numbers out of their
+// range or not finite refused; skip() leaves the engine as next() would
+static bool loads_with(const std::string& file, const std::string& extra, std::string& err) {
+	FileReader rd = [&](const std::string& name, std::vector<unsigned char>& data) {
+		if (!read_file(name, data)) return false;
+		if (name == file) data.insert(data.begin(), extra.begin(), extra.end());
+		return true;
+	};
+	Engine* e = Engine::load(rd, err);
+	delete e;
+	return e != nullptr;
+}
+
+static void test_guards(Engine* e) {
+	printf("== guards\n");
+	std::string err;
+	printf("a cue line starting 1.5 skipped: %s\n", ok(loads_with("fdd5_out_0_83_cue.txt", "1.5 2 3 4\n", err)));
+	bool refused = true;
+	for (const char* bad : {"rate = nan\n", "level = inf\n", "gain.head = 1e300\n", "seek.ms = 0\n",
+			"case.head = peak 900 1e300 4\n", "case.disk = echo 0.7 nan\n", "case.motor = gain 1e9\n"}) {
+		// the last of a key counts: the bad line after the file's own
+		FileReader rd = [&](const std::string& name, std::vector<unsigned char>& data) {
+			if (!read_file(name, data)) return false;
+			if (name == "pack.conf") {
+				data.push_back('\n');
+				data.insert(data.end(), bad, bad + strlen(bad));
+			}
+			return true;
+		};
+		Engine* x = Engine::load(rd, err);
+		if (x) refused = false;
+		delete x;
+	}
+	printf("numbers out of range, inf and nan refused: %s\n", ok(refused));
+	// skip() against next(): the same events, then the same samples
+	int rate = 48000;
+	std::string err2;
+	Engine* a = Engine::load(read_file, err2);
+	Engine* b = Engine::load(read_file, err2);
+	bool same = a && b;
+	if (same) {
+		for (Engine* x : {a, b}) {
+			x->set_rate(rate);
+			x->set_case(true);
+			x->disk(0, true);
+			x->motor(0, true);
+			x->step(0, 1, 30);
+		}
+		for (int i = 0; i < rate / 3; i++) a->next();
+		b->skip(rate / 3);
+		for (int i = 0; i < rate / 10; i++)
+			if (fabsf(a->next() - b->next()) > 0.01f) same = false;
+	}
+	delete a;
+	delete b;
+	printf("skip() as next() would: %s\n", ok(same));
+	(void)e;
+}
+
 static void time_it(Engine* e) {
 	e->silence();
 	e->set_rate(48000);
@@ -361,6 +420,7 @@ int main(int argc, char** argv) {
 	test_output(e);
 	test_place(e);
 	test_two(e);
+	test_guards(e);
 	time_it(e);
 	delete e;
 	return 0;

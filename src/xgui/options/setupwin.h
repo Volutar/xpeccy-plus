@@ -79,6 +79,7 @@ class SetupWin : public QDialog {
 		void fillNextGroup();
 		void showDriveRows();
 		void tidySoundPage();
+		void driveVolEnable();
 		void fillGsRom(const QStringList&);
 		void fillDosRom();
 		void addRomSlot(int, QString, int, const QStringList&, bool, int, QRadioButton* = NULL);

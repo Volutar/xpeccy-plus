@@ -49,53 +49,35 @@ static bool to_num(const std::string& s, double* v) {
 	if (s.empty()) return false;
 	char* e;
 	*v = strtod(s.c_str(), &e);
-	return *e == 0;
+	return (*e == 0) && std::isfinite(*v);
+}
+
+static bool in(double v, double lo, double hi) {
+	return (v >= lo) && (v <= hi);
+}
+
+static int set_of(int dir) {
+	return (dir > 0) ? DIR_IN : DIR_OUT;
 }
 
 static float db(double v) {
 	return (float)pow(10.0, v / 20.0);
 }
 
-// 16-bit mono PCM in a RIFF WAVE, or FLAC
+// mono FLAC at the pack's rate
 static bool decode(const std::string& name, const std::vector<unsigned char>& d, int rate, Pcm& out, std::string& err) {
-	if ((d.size() >= 4) && !memcmp(d.data(), "fLaC", 4)) {
-		unsigned ch = 0, sr = 0;
-		drflac_uint64 n = 0;
-		drflac_int16* s = drflac_open_memory_and_read_pcm_frames_s16(d.data(), d.size(), &ch, &sr, &n, NULL);
-		if (!s) {
-			err = name + ": not a FLAC it can read";
-			return false;
-		}
-		bool ok = (ch == 1) && ((int)sr == rate);
-		if (ok) out.assign(s, s + n);
-		drflac_free(s, NULL);
-		if (!ok) err = name + ": not mono at " + std::to_string(rate) + " Hz";
-		return ok;
-	}
-	if ((d.size() >= 12) && !memcmp(d.data(), "RIFF", 4) && !memcmp(d.data() + 8, "WAVE", 4)) {
-		bool fmtOk = false;
-		for (size_t i = 12; i + 8 <= d.size();) {
-			uint32_t len = d[i+4] | (d[i+5] << 8) | (d[i+6] << 16) | ((uint32_t)d[i+7] << 24);
-			const unsigned char* c = &d[i+8];
-			if (!memcmp(&d[i], "fmt ", 4) && (len >= 16) && (i + 8 + 16 <= d.size())) {
-				int fmt = c[0] | (c[1] << 8), ch = c[2] | (c[3] << 8), bits = c[14] | (c[15] << 8);
-				int sr = c[4] | (c[5] << 8) | (c[6] << 16) | (c[7] << 24);
-				fmtOk = (fmt == 1) && (ch == 1) && (bits == 16) && (sr == rate);
-			} else if (!memcmp(&d[i], "data", 4)) {
-				if (!fmtOk) break;
-				len = (uint32_t)std::min<size_t>(len, d.size() - i - 8);
-				out.resize(len / 2);
-				for (size_t k = 0; k < out.size(); k++)
-					out[k] = (int16_t)(c[k * 2] | (c[k * 2 + 1] << 8));
-				return true;
-			}
-			i += 8 + len + (len & 1);
-		}
-		err = name + ": not 16-bit mono PCM at " + std::to_string(rate) + " Hz";
+	unsigned ch = 0, sr = 0;
+	drflac_uint64 n = 0;
+	drflac_int16* s = drflac_open_memory_and_read_pcm_frames_s16(d.data(), d.size(), &ch, &sr, &n, NULL);
+	if (!s) {
+		err = name + ": not a FLAC it can read";
 		return false;
 	}
-	err = name + ": neither FLAC nor WAV";
-	return false;
+	bool ok = (ch == 1) && ((int)sr == rate);
+	if (ok) out.assign(s, s + n);
+	drflac_free(s, NULL);
+	if (!ok) err = name + ": not mono at " + std::to_string(rate) + " Hz";
+	return ok;
 }
 
 static bool read_audio(const FileReader& rd, const std::string& name, int rate, Pcm& out, std::string& err) {
@@ -125,7 +107,7 @@ static bool read_rows(const FileReader& rd, const std::string& name, std::vector
 			else if (w == "-") row.push_back(0);
 			else break;
 		}
-		rows.push_back(row);
+		if (!row.empty()) rows.push_back(row);		// "1.5 ...": no whole number, no row
 	}
 	return true;
 }
@@ -145,12 +127,14 @@ static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, 
 		err = w[1] + ": no steps";
 		return false;
 	}
-	long base = rows[0][0];
 	for (const std::vector<long>& r : rows) {
 		if (r.size() < 4) {
 			err = w[1] + ": a line short of four numbers";
 			return false;
 		}
+	}
+	long base = rows[0][0];
+	for (const std::vector<long>& r : rows) {
 		long a = r[0] - base, e = r[1] - base, b = r[2] - base, c = r[3] - base;
 		if ((a < 0) || (a > b) || (b > c) || (c > e) || (e > (long)o.size())) {
 			err = w[1] + ": a step outside " + w[0];
@@ -212,12 +196,12 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 		if ((it == kv.end()) && err.empty()) err = std::string("pack.conf: no ") + key;
 		return (it == kv.end()) ? std::string() : it->second;
 	};
-	auto num = [&](const char* key, double def) -> double {
+	auto num = [&](const char* key, double def, double lo, double hi) -> double {
 		auto it = kv.find(key);
 		double v;
 		if (it == kv.end()) return def;
-		if (!to_num(it->second, &v)) {
-			if (err.empty()) err = std::string("pack.conf: ") + key + " is no number";
+		if (!to_num(it->second, &v) || !in(v, lo, hi)) {
+			if (err.empty()) err = std::string("pack.conf: ") + key + " is no number in its range";
 			return def;
 		}
 		return v;
@@ -225,16 +209,15 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	err.clear();
 	name = kv["name"];
 	author = kv["author"];
-	rate = (int)num("rate", 44100);
-	if ((rate < 8000) || (rate > 192000)) err = "pack.conf: rate";
+	rate = (int)num("rate", 44100, 8000, 192000);
 	std::string sIn = need("steps.in"), sOut = need("steps.out"), mIn = need("seek.in"), mOut = need("seek.out");
 	std::string ms = need("motor.start"), ml = need("motor.loop"), me = need("motor.end");
 	std::string di = need("disk.in"), dout = need("disk.out");
-	double seekMs = num("seek.ms", 6);
-	gain[PART_HEAD] = db(num("gain.head", 0));
-	gain[PART_MOTOR] = db(num("gain.motor", 0));
-	gain[PART_DISK] = db(num("gain.disk", 0));
-	level = db(num("level", 0));
+	double seekMs = num("seek.ms", 6, 1, 100);
+	gain[PART_HEAD] = db(num("gain.head", 0, -60, 24));
+	gain[PART_MOTOR] = db(num("gain.motor", 0, -60, 24));
+	gain[PART_DISK] = db(num("gain.disk", 0, -60, 24));
+	level = db(num("level", 0, -60, 24));
 	if (!err.empty()) return false;
 	if (!read_steps(rd, sIn, *this, DIR_IN, err) || !read_steps(rd, sOut, *this, DIR_OUT, err)
 			|| !read_seek(rd, mIn, *this, DIR_IN, err) || !read_seek(rd, mOut, *this, DIR_OUT, err)
@@ -310,13 +293,14 @@ bool Chain::parse(const std::string& spec, int rate, std::string& err) {
 				bq.push_back(bq_lowpass(v[0], rate, 0.54));
 				bq.push_back(bq_lowpass(v[0], rate, 1.31));
 			}
-		} else if ((w[0] == "peak") && (v.size() == 3) && (v[0] > 0) && (v[0] < rate / 2) && (v[2] > 0)) {
+		} else if ((w[0] == "peak") && (v.size() == 3) && (v[0] > 0) && (v[0] < rate / 2) && in(v[1], -60, 24)
+				&& in(v[2], 0.01, 100)) {
 			bq.push_back(bq_peak(v[0], rate, v[1], v[2]));
-		} else if ((w[0] == "echo") && (v.size() == 2) && (v[0] > 0) && (v[0] < 50)) {
+		} else if ((w[0] == "echo") && (v.size() == 2) && (v[0] > 0) && (v[0] < 50) && in(v[1], -1, 1)) {
 			Echo e = {std::max(1, (int)lround(v[0] * rate / 1000)), (float)v[1]};
 			most = std::max(most, e.delay);
 			echo.push_back(e);
-		} else if ((w[0] == "gain") && (v.size() == 1)) {
+		} else if ((w[0] == "gain") && (v.size() == 1) && in(v[0], -60, 24)) {
 			gain = db(v[0]);
 		} else {
 			err = "'" + item + "'";
@@ -338,11 +322,11 @@ void Chain::clear() {
 float Chain::run(float x) {
 	for (Biquad& b : bq) x = b.run(x);
 	if (!echo.empty()) {
-		int m = (int)hist.size() - 1;
-		hist[pos & m] = x;
+		unsigned m = (unsigned)hist.size() - 1;
+		hist[pos] = x;
 		float y = x;
-		for (const Echo& e : echo) y += e.gain * hist[(pos - e.delay) & m];
-		pos++;
+		for (const Echo& e : echo) y += e.gain * hist[(pos - (unsigned)e.delay) & m];
+		pos = (pos + 1) & m;
 		x = y;
 	}
 	return x * gain;
@@ -375,20 +359,22 @@ void HeadLayer::clear() {
 void HeadLayer::start(const Pcm* p, int from, int kind) {
 	if (joins && (prevLast != 0x7fffffff) && (from < (int)p->size()))
 		joins->push_back({prevLast, (*p)[from]});
-	cur.p = p;
-	cur.pos = from;
-	cur.end = (int)p->size();
+	cur = Seg::whole(p, from);
 	state = (decltype(state))kind;
 }
 
 const Pcm& HeadLayer::front_head() const {
 	int dir = q.front().dir;
-	return pk->head[(dir > 0) ? DIR_IN : DIR_OUT][sidx(track, dir)];
+	return pk->head[set_of(dir)][sidx(track, dir)];
 }
 
 int HeadLayer::front_lead() const {
 	int dir = q.front().dir;
-	return pk->lead[(dir > 0) ? DIR_IN : DIR_OUT][sidx(track, dir)];
+	return pk->lead[set_of(dir)][sidx(track, dir)];
+}
+
+void HeadLayer::step_track(int dir) {
+	track = std::max(0, track + dir);
 }
 
 void HeadLayer::take_mid() {
@@ -399,27 +385,25 @@ void HeadLayer::take_mid() {
 	Step s = q.front();
 	q.pop_front();
 	frontBegun = false;
-	int k = sidx(track, s.dir), set = (s.dir > 0) ? DIR_IN : DIR_OUT;
-	track += s.dir;
-	if (track < 0) track = 0;
+	int k = sidx(track, s.dir), set = set_of(s.dir);
+	step_track(s.dir);
 	lastSet = set;
 	lastK = k;
 	if (ring.live() && (ringFade < 0)) ringFade = RING_CUT;	// a mid cuts the ring short
 	ringThen = nullptr;
 	start(&pk->mid[set][k], 0, MID);
-	played++;
+	stats.played++;
 }
 
 void HeadLayer::after_mid(long long now) {
 	// steps too far behind (faster than the seek, a turbo's burst) are let go, all but one
 	while ((q.size() > 1) && !frontBegun && (q.front().t + pk->lat < now - pk->lagCap)) {
-		track += q.front().dir;
-		if (track < 0) track = 0;
+		step_track(q.front().dir);
 		q.pop_front();
-		dropped++;
+		stats.dropped++;
 	}
 	if (!q.empty() && !frontBegun && ((q.front().iv <= pk->chainIv) || (q.front().t + pk->lat <= now))) {
-		chained++;
+		stats.chained++;
 		take_mid();
 		return;
 	}
@@ -439,7 +423,7 @@ void HeadLayer::maybe_head(long long now) {
 		ring = cur;
 		ringFade = -1;
 		ringThen = (state == MID) ? &pk->tail[lastSet][lastK] : nullptr;
-		separate++;
+		stats.separate++;
 	}
 	frontBegun = true;
 	prevLast = 0x7fffffff;				// a head over a ring: summed, no join
@@ -464,9 +448,7 @@ float HeadLayer::next(long long now) {
 	float v = 0;
 	if (cur.live()) v += (*cur.p)[cur.pos++];
 	if (!ring.live() && ringThen && (ringFade < 0)) {	// a ringing mid goes on into its tail
-		ring.p = ringThen;
-		ring.pos = 0;
-		ring.end = (int)ringThen->size();
+		ring = Seg::whole(ringThen);
 		ringThen = nullptr;
 	}
 	if (ring.live()) {
@@ -538,9 +520,7 @@ int MotorLayer::cut_from(const Pcm& s, int i) const {
 
 void MotorLayer::splice(const Pcm* to, int st) {
 	if (!cur.live()) {
-		cur.p = to;
-		cur.pos = 0;
-		cur.end = (int)to->size();
+		cur = Seg::whole(to);
 		state = (decltype(state))st;
 		after = nullptr;
 		return;
@@ -561,16 +541,12 @@ float MotorLayer::next() {
 			late--;
 			return 0;
 		}
-		cur.p = &pk->motorStart;
-		cur.pos = 0;
-		cur.end = (int)pk->motorStart.size();
+		cur = Seg::whole(&pk->motorStart);
 		state = START;
 	}
 	while (!cur.live()) {
 		if (after) {
-			cur.p = after;
-			cur.pos = 0;
-			cur.end = (int)after->size();
+			cur = Seg::whole(after);
 			after = nullptr;
 			continue;
 		}
@@ -579,9 +555,7 @@ float MotorLayer::next() {
 				state = OFF;
 				return 0;
 			}
-			cur.p = &pk->motorLoop;
-			cur.pos = (state == START) ? loopFrom : 0;	// the first pass, after the start
-			cur.end = (int)pk->motorLoop.size();
+			cur = Seg::whole(&pk->motorLoop, (state == START) ? loopFrom : 0);	// the first pass after the start
 			state = RUN;
 			continue;
 		}
@@ -595,10 +569,7 @@ float MotorLayer::next() {
 // --- the disk
 
 void OneShots::add(const Pcm* p) {
-	Seg s;
-	s.p = p;
-	s.end = (int)p->size();
-	q.push_back(s);
+	q.push_back(Seg::whole(p));
 }
 
 float OneShots::next() {
@@ -634,15 +605,11 @@ void Engine::motor(int drv, bool on) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
 	MotorLayer& m = drv_[drv].motor;
 	if (on && !m.on) {
-		// others already on: this one is heard as a drive of its own, its start a little
-		// late and its loop at another point - the same recording on the same sample
-		// would be one drive twice as loud
+		// others already on: heard as a drive of its own, not the same recording twice as loud
 		int others = 0;
 		for (int i = 0; i < DSND_DRIVES; i++)
 			if ((i != drv) && drv_[i].motor.on) others++;
-		// 52.5 ms puts the second's hum (about 80 Hz in fdd525's loop) out of step with
-		// the first's, neither with it nor against it: two drives sum to +3 dB, as two
-		// real ones; 55 ms, against it, gave +1 dB in a case and 50 ms, with it, +4.4
+		// 52.5 ms: two hums (fdd525's, about 80 Hz) out of phase sum to +3 dB, as two drives
 		static const int lateTenthMs[DSND_DRIVES] = {0, 525, 900, 1250};
 		static const double loopAt[DSND_DRIVES] = {0, 0.5, 0.25, 0.75};
 		m.late = others ? pk.rate * lateTenthMs[others] / 10000 : 0;
@@ -766,8 +733,17 @@ float Engine::next() {
 }
 
 void Engine::skip(long long n) {
-	for (long long i = 0; i < n; i++)
-		next();
+	if (!resample) {
+		for (long long i = 0; i < n; i++) src();
+		return;
+	}
+	// the source runs on and fills the window; no output sample is worked out
+	pos += n * stepSrc;
+	long long last = (long long)pos + TAPS / 2;
+	while (have <= last) {
+		hist[have & (HIST - 1)] = src();
+		have++;
+	}
 }
 
 }

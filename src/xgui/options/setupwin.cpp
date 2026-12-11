@@ -687,24 +687,6 @@ void SetupWin::makeSoundGroup() {
 	}
 	fg->setColumnStretch(2, 1);
 	fg->setRowStretch(3, 1);
-	// the drives' sound, made outside the machine: a row of its own under Volumes
-	// (tidySoundPage), the list where a name stands, then its volume
-	cbDriveSnd = new QComboBox;
-	cbDriveSnd->addItem(tr("Drives off"));
-	cbDriveSnd->addItem(tr("Bare drive"));
-	cbDriveSnd->addItem(tr("Inside a case"));
-	cbDriveSnd->setToolTip(tr("The drives' head, motor and disk sounds"));
-	sldDriveVol = new QSlider(Qt::Horizontal);
-	sldDriveVol->setMaximum(100);
-	sbDriveVol = new QSpinBox;
-	sbDriveVol->setFrame(false);
-	sbDriveVol->setMaximum(100);
-	connect(sldDriveVol, &QSlider::valueChanged, sbDriveVol, &QSpinBox::setValue);
-	connect(sbDriveVol, QOverload<int>::of(&QSpinBox::valueChanged), sldDriveVol, &QSlider::setValue);
-	connect(cbDriveSnd, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
-		sldDriveVol->setEnabled(idx > 0);	// 0 off, 1 bare, 2 in a case
-		sbDriveVol->setEnabled(idx > 0);
-	});
 	QHBoxLayout* row = new QHBoxLayout;
 	row->addWidget(stereo, 1);
 	row->addWidget(filters, 1);
@@ -1905,8 +1887,7 @@ void SetupWin::fillPages() {
 	ui.sbSdrvVol->setValue(conf.snd.vol.sdrv);
 	ui.sbSAAVol->setValue(conf.snd.vol.saa);
 	cbDriveSnd->setCurrentIndex(!conf.snd.drive.on ? 0 : conf.snd.drive.inCase ? 2 : 1);
-	sldDriveVol->setEnabled(conf.snd.drive.on);
-	sbDriveVol->setEnabled(conf.snd.drive.on);
+	driveVolEnable();		// the index may not have changed
 	sbDriveVol->setValue(conf.snd.drive.vol);
 
 	int psg = (comp->ts->type == TS_ZXNEXT) ? PSG_NEXT : (comp->ts->type == TS_NEDOPC) ? PSG_TS : PSG_ONE;
@@ -3418,6 +3399,13 @@ void SetupWin::fillNextGroup() {
 
 // The volumes, named the way the devices are, with the master set apart.
 
+// the drives' volume, there to set while they are heard
+void SetupWin::driveVolEnable() {
+	bool on = (cbDriveSnd->currentIndex() > 0);	// 0 off, 1 bare, 2 in a case
+	sldDriveVol->setEnabled(on);
+	sbDriveVol->setEnabled(on);
+}
+
 void SetupWin::tidySoundPage() {
 	QGridLayout* grid = ui.gridLayout_14;
 	while (grid->count() > 0) {
@@ -3457,7 +3445,21 @@ void SetupWin::tidySoundPage() {
 			grid->addWidget(frm, row++, 0, 1, 3);
 		}
 	}
-	// the drives last, apart: not the machine's sound but the mechanisms' own
+	// the drives last, apart: not the machine's sound but the mechanisms' own; the list
+	// (off, bare, in a case) where a name stands
+	cbDriveSnd = new QComboBox;
+	cbDriveSnd->addItem(tr("Drives off"));
+	cbDriveSnd->addItem(tr("Bare drive"));
+	cbDriveSnd->addItem(tr("Inside a case"));
+	cbDriveSnd->setToolTip(tr("The drives' head, motor and disk sounds"));
+	sldDriveVol = new QSlider(Qt::Horizontal);
+	sldDriveVol->setMaximum(100);
+	sbDriveVol = new QSpinBox;
+	sbDriveVol->setFrame(false);
+	sbDriveVol->setMaximum(100);
+	connect(sldDriveVol, &QSlider::valueChanged, sbDriveVol, &QSpinBox::setValue);
+	connect(sbDriveVol, QOverload<int>::of(&QSpinBox::valueChanged), sldDriveVol, &QSlider::setValue);
+	connect(cbDriveSnd, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::driveVolEnable);
 	QFrame* drvLine = new QFrame;
 	drvLine->setFrameShape(QFrame::HLine);
 	drvLine->setFrameShadow(QFrame::Sunken);

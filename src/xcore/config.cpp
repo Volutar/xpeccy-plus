@@ -1168,6 +1168,10 @@ void loadConfig() {
 	conf.snd.vol.gs = 80;
 	conf.snd.vol.sdrv = 80;
 	conf.snd.vol.saa = 80;
+	conf.snd.drive.on = 0;		// off at first, as Fast Disk Access is on
+	conf.snd.drive.vol = 100;
+	conf.snd.drive.inCase = 1;
+	conf.snd.drive.pack = "fdd525";
 	conf.ngsFile = "neogs111.rom";		// the NeoGS flash, every machine's
 // init palette
 	dbgPaletteDefaults();

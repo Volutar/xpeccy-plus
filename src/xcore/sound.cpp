@@ -1005,9 +1005,10 @@ static void snd_sub(const sndSub* q) {
 		lev.right = sumR / DISCRATE;
 	}
 	// the drives' sound, after the machine's: the scope and rewind's history never have it
-	int drv = ds_out_sample();
-	if (drv) {
-		drv = drv * conf.snd.vol.master / 100;
+	float dsv = ds_out_sample();
+	if (dsv != 0.0f) {
+		dsv *= conf.snd.drive.vol * conf.snd.vol.master / 10000.0f;
+		int drv = (dsv != dsv) ? 0 : (dsv > 65535.0f) ? 65535 : (dsv < -65535.0f) ? -65535 : (int)dsv;
 		lev.left += drv;
 		lev.right += drv;
 		lev = snd_clip16(lev);
@@ -1746,10 +1747,6 @@ void sndInit() {
 	sndOutput = NULL;
 	conf.snd.wavout = 0;
 	conf.snd.wavfile = NULL;
-	conf.snd.drive.on = 0;		// off at first, as Fast Disk Access is on
-	conf.snd.drive.vol = 100;
-	conf.snd.drive.inCase = 1;
-	conf.snd.drive.pack = "fdd525";
 	initNoise();
 	snd_init_filter();
 	snd_thread_start();

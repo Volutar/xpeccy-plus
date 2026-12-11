@@ -34,3 +34,7 @@ taken anew in a head: it plays out and rests: ok
 == two
 open: two motors on together about 3 dB over one: ok
 in a case: two motors on together about 3 dB over one: ok
+== guards
+a cue line starting 1.5 skipped: ok
+numbers out of range, inf and nan refused: ok
+skip() as next() would: ok
