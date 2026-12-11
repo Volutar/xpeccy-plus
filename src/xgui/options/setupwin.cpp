@@ -688,16 +688,12 @@ void SetupWin::makeSoundGroup() {
 	fg->setColumnStretch(2, 1);
 	fg->setRowStretch(3, 1);
 	// the drives' sound, made outside the machine: a row of its own under Volumes
-	// (tidySoundPage), off, in a case or open, then its volume
-	labDriveSnd = new QLabel(tr("Floppy drives"));
+	// (tidySoundPage), the list where a name stands, then its volume
 	cbDriveSnd = new QComboBox;
-	cbDriveSnd->addItem(tr("Off"));
-	cbDriveSnd->addItem(tr("In a case"));
-	cbDriveSnd->addItem(tr("Open"));
-	QString driveTip = tr("The drives' head steps, motor and disk changes, recorded by Volutar. In a case: muffled, as through a computer's case");
-	labDriveSnd->setToolTip(driveTip);
-	cbDriveSnd->setToolTip(driveTip);
-	label_for(labDriveSnd, cbDriveSnd);
+	cbDriveSnd->addItem(tr("Drives off"));
+	cbDriveSnd->addItem(tr("Bare drive"));
+	cbDriveSnd->addItem(tr("Inside a case"));
+	cbDriveSnd->setToolTip(tr("The drives' head, motor and disk sounds"));
 	sldDriveVol = new QSlider(Qt::Horizontal);
 	sldDriveVol->setMaximum(100);
 	sbDriveVol = new QSpinBox;
@@ -706,7 +702,7 @@ void SetupWin::makeSoundGroup() {
 	connect(sldDriveVol, &QSlider::valueChanged, sbDriveVol, &QSpinBox::setValue);
 	connect(sbDriveVol, QOverload<int>::of(&QSpinBox::valueChanged), sldDriveVol, &QSlider::setValue);
 	connect(cbDriveSnd, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
-		sldDriveVol->setEnabled(idx > 0);
+		sldDriveVol->setEnabled(idx > 0);	// 0 off, 1 bare, 2 in a case
 		sbDriveVol->setEnabled(idx > 0);
 	});
 	QHBoxLayout* row = new QHBoxLayout;
@@ -1908,7 +1904,7 @@ void SetupWin::fillPages() {
 	ui.sbGSVol->setValue(conf.snd.vol.gs);
 	ui.sbSdrvVol->setValue(conf.snd.vol.sdrv);
 	ui.sbSAAVol->setValue(conf.snd.vol.saa);
-	cbDriveSnd->setCurrentIndex(!conf.snd.drive.on ? 0 : conf.snd.drive.inCase ? 1 : 2);
+	cbDriveSnd->setCurrentIndex(!conf.snd.drive.on ? 0 : conf.snd.drive.inCase ? 2 : 1);
 	sldDriveVol->setEnabled(conf.snd.drive.on);
 	sbDriveVol->setEnabled(conf.snd.drive.on);
 	sbDriveVol->setValue(conf.snd.drive.vol);
@@ -2445,7 +2441,7 @@ void SetupWin::applyGlobal() {
 	conf.snd.vol.saa = ui.sbSAAVol->value();
 	// Off keeps the case as it was, for Media > Drive Sound to bring back
 	conf.snd.drive.on = (cbDriveSnd->currentIndex() > 0) ? 1 : 0;
-	if (conf.snd.drive.on) conf.snd.drive.inCase = (cbDriveSnd->currentIndex() == 1) ? 1 : 0;
+	if (conf.snd.drive.on) conf.snd.drive.inCase = (cbDriveSnd->currentIndex() == 2) ? 1 : 0;
 	conf.snd.drive.vol = sbDriveVol->value();
 	ds_apply();
 
@@ -3466,12 +3462,8 @@ void SetupWin::tidySoundPage() {
 	drvLine->setFrameShape(QFrame::HLine);
 	drvLine->setFrameShadow(QFrame::Sunken);
 	grid->addWidget(drvLine, row++, 0, 1, 3);
-	labDriveSnd->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-	QHBoxLayout* drvRow = new QHBoxLayout;
-	drvRow->addWidget(cbDriveSnd);
-	drvRow->addWidget(sldDriveVol, 1);
-	grid->addWidget(labDriveSnd, row, 0);
-	grid->addLayout(drvRow, row, 1);
+	grid->addWidget(cbDriveSnd, row, 0, Qt::AlignRight);
+	grid->addWidget(sldDriveVol, row, 1);
 	grid->addWidget(sbDriveVol, row, 2);
 	grid->setColumnStretch(1, 1);
 	// the gaps that stood above GS reset and under the output rows
