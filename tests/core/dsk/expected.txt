@@ -371,6 +371,7 @@
   #08 then #00: motor A 0 C 0, head loaded 0
   a disk: unloaded after 15 revolutions idle
   restore on C, then A selected: unloaded after 15 revolutions
+  restore on empty C, a disk put in: unloaded after 15 revolutions
 == p3-head
   a read: result 40, the head loaded 1
   470 ms on: loaded 1

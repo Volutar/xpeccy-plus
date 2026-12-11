@@ -452,7 +452,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				folderRefreshAll();
 				break;
 			case XCUT_DISK_DOOR:		// the drive the machine has selected
-				if (conf.zx->dif->type == DIF_BDI) diskDoor(conf.zx->dif->sys & 3);
+				diskDoor(conf.zx->dif->fdc->flp->id);
 				break;
 			case XCUT_NP_OBSERVE_ALL:
 			case XCUT_NP_HOST:

@@ -1872,6 +1872,9 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 		}
 	}
+	// the Beta's HLD is every drive's motor: an older file kept the selected one's alone
+	if (same && comp->dif && (comp->dif->type == DIF_BDI))
+		vg_hld(comp->dif->fdc, comp->dif->fdc->flp->motor);
 	// an Evo's file without its ZiFi: the AVR as it starts, and no interrupt of its asked for
 	if (same && !zifi && hw_takes_zifi(comp->hw)) zifi_absent(comp);
 	// a file with no ESP record: none was fitted, or the file is older than the record

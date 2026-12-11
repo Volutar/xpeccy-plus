@@ -62,10 +62,7 @@ void vg_hld(FDC* fdc, int on) {
 		if (fdc->flop[i]) fdc->flop[i]->motor = on ? 1 : 0;
 }
 
-// An index pulse: idle with the head loaded, the 15th unloads it (FD179X); in a command,
-// the step that waits for one sees it. The disk gives them as it turns, and #FF bit 3 low
-// holds /IP low on the Beta boards - TR-DOS pulses it after each command line (#02B9) to
-// stop a drive with no disk.
+// An index pulse, the disk's or #FF bit 3's: idle, the 15th unloads the head (FD179X)
 void vg_index_pulse(FDC* fdc) {
 	if (!fdc->idle) {
 		fdc->xcnt = fdc->bytedelay;	// a command's: the step that waits for one sees it
@@ -102,8 +99,7 @@ void wrCRC(FDC* fdc) {
 	vg_wr(fdc, fdc->crc & 0xff);
 }
 
-// wait ADR; wd: the WD's /IP and nothing with no disk turning (vg_index), else the
-// uPD765's, the disk's index alone
+// wait ADR; wd: the WD's /IP (vg_index), no ID with no disk turning; else the disk's index
 // return: 0 : not ADR, 1 : ADR, 2 : IDX
 static int wait_adr(FDC* fdc, int wd) {
 	fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
@@ -217,6 +213,7 @@ void vgstp00(FDC* fdc) {
 	if ((fdc->com & 0xf0) != 0xd0) fdc->irq = 1;
 	if (((fdc->com & 0xe0) == 0xa0) || ((fdc->com & 0xf0) == 0xf0)) fdc->drq = 0;	// a write's end: no byte asked for
 	fdc->idle = 1;
+	fdc->xcnt = 0;			// a pulse of #FF bit 3 the command did not wait for
 	if (fdc->flp->motor) fdc->cnt = 15;	// the head loaded: 15 pulses to unload it
 	if (vg_turns(fdc)) {
 		fdc->pos++;		// the disk turns, giving its pulses
@@ -228,12 +225,21 @@ void vgstp00(FDC* fdc) {
 // at the real speed, fast disk access too: the head unloads 15 revolutions on, as READY
 // (HLD) drops with it
 void vgstp01(FDC* fdc) {
+	if (!vg_turns(fdc)) {		// taken out, the door opened: pulses only from #FF bit 3
+		fdc->plan = NULL;
+		return;
+	}
 	fdc->wait = fdc->bytedelay;
 	if (flpNext(fdc->flp, fdc->side))	// turn floppy to next byte, check IDX
 		vg_index_pulse(fdc);
 }
 
 static fdcCall vgStop[] = {&vgstp00, &vgstp01, NULL};
+
+// idle, the disk turning to unload the head: its time may come in any pieces (dif_quiet)
+int vg_idle_spin(FDC* fdc) {
+	return fdc->idle && (fdc->plan == vgStop) && (fdc->pos == 1);
+}
 
 // The head loaded and idle with no disk turning under it: the drive selected since, a disk
 // put in or a door shut gives the pulses again
@@ -399,7 +405,7 @@ void vgrds00(FDC* fdc) {
 
 // seek right sector ADR
 // with no disk turning no ID comes, and only #FF bit 3 gives index pulses: the command
-// waits, as for a door open, and the loaders that pause on one rely on it
+// waits, as for a door open
 void vgrds01(FDC* fdc) {
 	int res = seek_adr(fdc, 1);
 	if (res == 2) {
@@ -468,7 +474,7 @@ void vgrds04(FDC* fdc) {
 
 // end: read, compare CRC, check multisector, stop
 void vgrds05(FDC* fdc) {
-	fdc->fcrc = vg_rd(fdc) << 8;
+	fdc->fcrc = vg_rd(fdc) << 8;	// not rdFCRC: the door may have opened in the data
 	fdc->fcrc |= vg_rd(fdc);
 	fdc->wait += fdc_turbo(fdc) ? 1 : (2 * fdc->bytedelay);
 	if (fdc->crc != fdc->fcrc) {
@@ -794,6 +800,7 @@ void vgSetMR(FDC* fdc, int z) {
 		fdc->plan = NULL;
 		fdc->idle = 1;
 		fdc->drq = 0;
+		fdc->xcnt = 0;
 		fdc->com = 0x03;
 		vg_hld(fdc, 0);
 	} else if (!was) {

@@ -360,19 +360,12 @@ static void test_guards(Engine* e) {
 		delete x;
 	}
 	printf("numbers out of range, inf and nan refused: %s\n", ok(refused));
-	// a pack with no door.* keys: it loads, and the door is not heard
+	// a pack with no door sounds (the last of a key counts): it loads, and the door is not heard
 	FileReader noDoor = [&](const std::string& name, std::vector<unsigned char>& data) {
 		if (!read_file(name, data)) return false;
 		if (name == "pack.conf") {
-			std::string s(data.begin(), data.end()), out;
-			for (size_t at = 0; at < s.size();) {
-				size_t e = s.find('\n', at);
-				if (e == std::string::npos) e = s.size() - 1;
-				std::string line = s.substr(at, e + 1 - at);
-				if (line.compare(0, 5, "door.") != 0) out += line;
-				at = e + 1;
-			}
-			data.assign(out.begin(), out.end());
+			const char* none = "\ndoor.open =\ndoor.shut =\n";
+			data.insert(data.end(), none, none + strlen(none));
 		}
 		return true;
 	};

@@ -31,12 +31,14 @@ void dhwSync(DiskIF* dif, int ns) {
 	fdcSync(dif->fdc, ns);
 }
 
-static void bdiSync(DiskIF* dif, int ns) {
-	FDC* fdc = dif->fdc;
-	vg_idle_turn(fdc);
-	fdcSync(fdc, ns);
-	// an index pulse of #FF bit 3 no step waited for is gone
+// xcnt counted down to 0 (the WD's index pulse of #FF bit 3, the uPD765's head load)
+static void xcnt_down(FDC* fdc, int ns) {
 	if (fdc->xcnt > 0) fdc->xcnt = (fdc->xcnt > ns) ? (fdc->xcnt - ns) : 0;
+}
+
+static void bdiSync(DiskIF* dif, int ns) {
+	fdcSync(dif->fdc, ns);
+	xcnt_down(dif->fdc, ns);	// an index pulse of #FF bit 3 no step waited for is gone
 }
 
 void dhw_irq(int id, void* p) {
@@ -59,9 +61,9 @@ void vgReset(FDC*);
 unsigned char vgRead(FDC*, int);
 void vgWrite(FDC*, int, unsigned char);
 void vgSetMR(FDC*, int);
-void vg_hld(FDC*, int);
 void vg_index_pulse(FDC*);
 void vg_idle_turn(FDC*);
+int vg_idle_spin(FDC*);
 
 int bdiGetPort(int port) {
 	int res = 0;
@@ -106,6 +108,7 @@ int bdiOut(DiskIF* dif, int port, int val, int dos) {
 		dif->fdc->block = hlt;
 		dif->fdc->side = (val & 0x10) ? 0 : 1;		// side
 		dif->fdc->mfm = (val & 0x40) ? 1 : 0;
+		vg_idle_turn(dif->fdc);				// another drive's disk under the head
 	} else {
 		vgWrite(dif->fdc, port, val);
 	}
@@ -155,8 +158,7 @@ void pdosReset(DiskIF* dif) {
 void pdosSync(DiskIF* dif, int ns) {
 	FDC* fdc = dif->fdc;
 	// the head unloads HUT after a command (u_head_load)
-	if ((fdc->xcnt > 0) && (!fdc->plan || uParked(fdc)))
-		fdc->xcnt = (fdc->xcnt > ns) ? (fdc->xcnt - ns) : 0;
+	if (!fdc->plan || uParked(fdc)) xcnt_down(fdc, ns);
 	dhwSync(dif, ns);
 }
 
@@ -192,13 +194,14 @@ static void dif_apply(DiskIF* dif) {
 	if (!dif->hw)
 		dif->hw = findDHW(DIF_NONE);
 	dif->type = dif->hw->id;
-	if (dif->type != was) {
-		dif->fdc->slow = 0;	// the +3's real time is not the next controller's
-		dif->fdc->xcnt = 0;	// the WD's index pulse, the uPD765's head: neither the other's
-		if (was == DIF_BDI)
-			vg_hld(dif->fdc, 0);	// the Beta's HLD line, the drives' motor, gone with it
-	}
-	if ((dif->type != was) && (dif->type != DIF_BDI)) {	// no door to shut there: shut now
+	if (dif->type == was) return;
+	dif->fdc->slow = 0;	// the +3's real time is not the next controller's
+	dif->fdc->xcnt = 0;	// the WD's index pulse, the uPD765's head: neither the other's
+	// the Beta's HLD line, the drives' motor: gone with it, and down as it comes (the
+	// +3's motor line is not its)
+	if ((was == DIF_BDI) || (dif->type == DIF_BDI))
+		vg_hld(dif->fdc, 0);
+	if (dif->type != DIF_BDI) {	// no door to shut there: shut now
 		for (int i = 0; i < 4; i++)
 			if (flp_door_open(dif->flp[i])) flp_door(dif->flp[i], 0);
 	}
@@ -306,14 +309,28 @@ void dif_plan_set(DiskIF* dif, int id) {
 	dif->fdc->plan = (id > 0) && tab[i] ? tab[i] : NULL;
 }
 
-int uParked(FDC*);		// upd765.c
-
 // The controller takes its time in any pieces alike, so a run of steps can hand
-// it over at once: no command and no door closing, or the upd765 parked
+// it over at once: no command and no door closing, the upd765 parked, or the WD idle
+// with its disk turning
 int dif_quiet(DiskIF* dif) {
 	if (dif->doors) return 0;
 	if (!dif->fdc->plan) return 1;
+	if (dif->type == DIF_BDI) return vg_idle_spin(dif->fdc);
 	return (dif->type == DIF_P3DOS) && uParked(dif->fdc);
+}
+
+// A snapshot with no Beta state of its own (Fuse's SZX, .sna, .z80): the WD as a machine
+// that has just read leaves it - out of reset with no RESTORE to come, idle, the head
+// loaded and 15 index pulses to unload it (READY being HLD, a loader's next read reads)
+void bdi_snap_settle(DiskIF* dif) {
+	FDC* fdc = dif->fdc;
+	if ((dif->type != DIF_BDI) || fdc->plan) return;
+	dif->sys |= 0x04;
+	fdc->mr = 1;
+	fdc->idle = 1;
+	fdc->cnt = 15;
+	vg_hld(fdc, 1);
+	vg_idle_turn(fdc);
 }
 
 void difDestroy(DiskIF* dif) {
@@ -341,6 +358,7 @@ void difSync(DiskIF* dif, int ns) {
 		wait |= (dif->flp[i]->dwait > 0);
 	}
 	dif->doors = wait;
+	if (dif->type == DIF_BDI) vg_idle_turn(dif->fdc);	// a door shut on a loaded head
 }
 
 int difOut(DiskIF* dif, int port, int val, int dos) {

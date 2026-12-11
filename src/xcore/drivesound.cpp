@@ -622,16 +622,18 @@ void Engine::motor(int drv, bool on) {
 	quiet = 0;
 }
 
-void Engine::disk(int drv, bool in) {
+void Engine::one_shot(int drv, const Pcm* pcm) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
-	drv_[drv].disk.add(in ? &pk.diskIn : &pk.diskOut);
+	drv_[drv].disk.add(pcm);
 	quiet = 0;
 }
 
+void Engine::disk(int drv, bool in) {
+	one_shot(drv, in ? &pk.diskIn : &pk.diskOut);
+}
+
 void Engine::door(int drv, bool open) {
-	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
-	drv_[drv].disk.add(open ? &pk.doorOpen : &pk.doorShut);
-	quiet = 0;
+	one_shot(drv, open ? &pk.doorOpen : &pk.doorShut);
 }
 
 void Engine::place(int drv, int trk) {

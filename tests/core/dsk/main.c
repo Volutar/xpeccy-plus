@@ -147,12 +147,12 @@ static DiskIF* dif;
 
 static void dummy_irq(int id, void* p) {(void)id; (void)p;}
 
-// in steps of an odd length, as the CPU's are: a door's delay run down to
-// exactly 0 would never close it (flp_sync waits for below 0)
+// The time in steps, given to the interface as a machine gives it (zx_devs_sync_in):
+// while a plan runs or a door closes
 static void run(int ns) {
 	while (ns > 0) {
 		int n = (ns > 3999) ? 3999 : ns;
-		difSync(dif, n);
+		if (dif->fdc->plan || dif->doors) difSync(dif, n);
 		ns -= n;
 	}
 }
@@ -541,13 +541,27 @@ static int beta_irq(void) {
 	return (v & 0x80) ? 1 : 0;
 }
 
-// a command, and for one that is not a Force Interrupt its end awaited on #FF
+// a command's end awaited on #FF, 2 s at most
+static void beta_wait_irq(void) {
+	for (long ns = 0; (ns < 2000000000L) && !beta_irq(); ns += 9999)
+		run(9999);
+}
+
+// a command, and for one that is not a Force Interrupt its end awaited
 static void beta_com(int com) {
 	difOut(dif, 0x1f, com, 1);
 	run(1000000);
-	if ((com & 0xf0) == 0xd0) return;
-	for (long ns = 0; (ns < 2000000000L) && !beta_irq(); ns += 9999)
-		run(9999);
+	if ((com & 0xf0) != 0xd0) beta_wait_irq();
+}
+
+// n index pulses of #FF bit 3 (low, then high again), the drive and side of sel
+static void beta_ip_pulses(int n, int sel) {
+	for (int i = 0; i < n; i++) {
+		difOut(dif, 0xff, sel & ~0x08, 1);	// bit 3 low: /IP low
+		run(5900000);
+		difOut(dif, 0xff, sel, 1);
+		run(5900000);
+	}
 }
 
 // INTRQ: none after #D0, held by #D8; #D8 then #D0 is checked only after a status
@@ -644,21 +658,17 @@ static void beta_hld(void) {
 	beta_hld_print("no disk, restore #08");
 	for (int i = 0; i < 6; i++) run(500000000);
 	beta_hld_print("3 s later");
-	for (int i = 1; i <= 15; i++) {
-		difOut(dif, 0xff, 0x36, 1);	// bit 3 low: /IP low
-		if (i == 1) {
-			difIn(dif, 0x1f, &st, 1);
-			printf("  bit 3 low: index %d\n", (st & 0x02) ? 1 : 0);
-		}
-		run(5900000);
-		difOut(dif, 0xff, 0x3e, 1);
-		run(5900000);
-		if (i == 1) {
-			difIn(dif, 0x1f, &st, 1);
-			printf("  bit 3 high: index %d\n", (st & 0x02) ? 1 : 0);
-		}
-		if (i == 14) beta_hld_print("14 pulses");
-	}
+	difOut(dif, 0xff, 0x36, 1);		// bit 3 low: /IP low
+	difIn(dif, 0x1f, &st, 1);
+	printf("  bit 3 low: index %d\n", (st & 0x02) ? 1 : 0);
+	run(5900000);
+	difOut(dif, 0xff, 0x3e, 1);
+	run(5900000);
+	difIn(dif, 0x1f, &st, 1);
+	printf("  bit 3 high: index %d\n", (st & 0x02) ? 1 : 0);
+	beta_ip_pulses(13, 0x3e);
+	beta_hld_print("14 pulses");
+	beta_ip_pulses(1, 0x3e);
 	beta_hld_print("15 pulses");
 	beta_com(0x08);
 	beta_com(0x00);				// restore, h=0 V=0
@@ -676,6 +686,15 @@ static void beta_hld(void) {
 	for (int i = 0; (i < 600) && dif->flp[0]->motor; i++)
 		run(10000000);
 	printf("  restore on C, then A selected: unloaded after %d revolutions\n", dif->flp[0]->revs - revs);
+	difOut(dif, 0xff, 0x3e, 1);		// loaded on C with no disk, then one put in
+	beta_com(0x08);
+	flp_insert(dif->flp[2], NULL);
+	revs = dif->flp[2]->revs;
+	for (int i = 0; (i < 600) && dif->flp[2]->motor; i++)
+		run(10000000);
+	printf("  restore on empty C, a disk put in: unloaded after %d revolutions\n", dif->flp[2]->revs - revs);
+	flp_eject(dif->flp[2]);
+	run(600000000);
 	back_to_p3();
 }
 
@@ -725,8 +744,7 @@ static void beta_door(void) {
 	difIn(dif, 0x1f, &st, 1);
 	printf("  open, read address 2 s on: busy %d, INTRQ %d\n", st & 0x01, beta_irq());
 	flp_door(f, 0);
-	for (long ns = 0; (ns < 2000000000L) && !beta_irq(); ns += 9999)
-		run(9999);
+	beta_wait_irq();
 	difIn(dif, 0x1f, &st, 1);
 	difIn(dif, 0x5f, &sec, 1);
 	printf("  shut: it ends, status %.2X, track in the sector register %d\n", st & 0xff, sec & 0xff);
@@ -734,12 +752,7 @@ static void beta_door(void) {
 	difOut(dif, 0x5f, 1, 1);
 	difOut(dif, 0x1f, 0x80, 1);
 	run(1000000);
-	for (int i = 0; i < 5; i++) {
-		difOut(dif, 0xff, 0x34, 1);	// bit 3 low: /IP low
-		run(5900000);
-		difOut(dif, 0xff, 0x3c, 1);
-		run(5900000);
-	}
+	beta_ip_pulses(5, 0x3c);
 	difIn(dif, 0x1f, &st, 1);
 	printf("  open, read sector, 5 pulses of bit 3: busy %d, RNF %d\n", st & 0x01, (st & 0x10) ? 1 : 0);
 	flp_door(f, 0);

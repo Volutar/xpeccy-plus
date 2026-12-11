@@ -186,13 +186,17 @@ void upd_plan_v0(FDC*);
 // The WD1793's, 1 since RESTORE waits its start before #FF goes into the track register
 #define VG_PLANS	1
 void vg_plan_v0(FDC*);
+void vg_hld(FDC*, int);		// the Beta's HLD: every drive's motor
 // A Format in progress as a snapshot keeps it: the IDs it has taken (0 for any other
 // command), and one of them put back as the chip holds it
 int upd_format_ids(FDC*);
 void upd_form_id(FDC*, int i, const unsigned char* chrn);
 int dif_quiet(DiskIF*);		// its time may come in any pieces
+void bdi_snap_settle(DiskIF*);	// the WD after a snapshot with no Beta state of its own
 void dif_align_flps(DiskIF*, FDC*, int, int, int, int);
 
 void add_crc_16(FDC*, unsigned char);
-int seekADR(FDC*);	// wd1793.c: wait for an ID mark and read the ID into buf; 2: the index came
+// wd1793.c, for the uPD765: wait for an ID mark and read the ID into buf; 2: the index came,
+// the disk's own (the WD's /IP is seek_adr(fdc, 1)'s)
+int seekADR(FDC*);
 void rdFCRC(FDC*);	// wd1793.c: the two CRC bytes off the track into fcrc

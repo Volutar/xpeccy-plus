@@ -170,6 +170,7 @@ public:
 private:
 	Engine() {}
 	float src();					// one sample at the pack's rate
+	void one_shot(int drv, const Pcm* pcm);		// a disk's or a door's sound on a drive
 	Pack pk;
 	struct Drive {
 		HeadLayer head;
