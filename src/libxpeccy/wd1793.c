@@ -37,6 +37,22 @@ static int vg_index(FDC* fdc) {
 	return vg_forced_index(fdc) || disk;
 }
 
+// A data byte off the disk, and on to the next: with no disk turning no flux comes, and the
+// separator's free-running clock still makes bytes - zeros - for the command to count
+static int vg_rd(FDC* fdc) {
+	if (!vg_turns(fdc)) return 0x00;
+	int v = flpRd(fdc->flp, fdc->side);
+	flpNext(fdc->flp, fdc->side);
+	return v;
+}
+
+// A byte written: onto no disk while none turns under the head
+static void vg_wr(FDC* fdc, int v) {
+	if (!vg_turns(fdc)) return;
+	flpWr(fdc->flp, fdc->side, v);
+	flpNext(fdc->flp, fdc->side);
+}
+
 // WD1793 (KR1818VG93 on the Soviet clones)
 
 // HLD is one line on the Beta boards: every drive's motor, and READY (Evo, Profi,
@@ -82,10 +98,8 @@ void rdFCRC(FDC* fdc) {
 
 // save CRC to disk (hi-low)
 void wrCRC(FDC* fdc) {
-	flpWr(fdc->flp, fdc->side, (fdc->crc >> 8) & 0xff);
-	flpNext(fdc->flp, fdc->side);
-	flpWr(fdc->flp, fdc->side, fdc->crc & 0xff);
-	flpNext(fdc->flp, fdc->side);
+	vg_wr(fdc, (fdc->crc >> 8) & 0xff);
+	vg_wr(fdc, fdc->crc & 0xff);
 }
 
 // wait ADR; wd: the WD's /IP and nothing with no disk turning (vg_index), else the
@@ -127,15 +141,13 @@ int vgSendByte(FDC* fdc) {
 			if (fdc->tns > fdc->bytedelay) {	// not loaded: a zero written, Lost Data
 				fdc->state |= 0x04;
 				add_crc_16(fdc, 0x00);
-				flpWr(fdc->flp, fdc->side, 0x00);
-				flpNext(fdc->flp, fdc->side);
+				vg_wr(fdc, 0x00);
 				fdc->tns = 0;
 				res = 1;
 			}
 		} else {
 			add_crc_16(fdc, fdc->data);
-			flpWr(fdc->flp, fdc->side, fdc->data);
-			flpNext(fdc->flp, fdc->side);
+			vg_wr(fdc, fdc->data);
 			fdc->drq = 1;
 			fdc->tns = 1;
 			res = 1;
@@ -148,8 +160,7 @@ int vgSendByte(FDC* fdc) {
 			v = 0x00;
 		}
 		add_crc_16(fdc, v);
-		flpWr(fdc->flp, fdc->side, v);
-		flpNext(fdc->flp, fdc->side);
+		vg_wr(fdc, v);
 		fdc->drq = 1;
 		fdc->wait += fdc->bytedelay;
 		fdc->tns = 0;
@@ -161,9 +172,7 @@ int vgSendByte(FDC* fdc) {
 // get byte Floppy->FDC (rd commands)
 int vgGetByte(FDC* fdc) {
 	int res = 0;
-	if (!vg_turns(fdc)) {			// no disk turning: no byte comes
-		fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	} else if (fdc_turbo(fdc)) {
+	if (fdc_turbo(fdc) && vg_turns(fdc)) {
 		// The disk spins far faster than a loader expects, so one that comes for the
 		// data after playing its music would miss every byte: a byte waits for the cpu,
 		// out of a budget of one real revolution per command (Unreal's fast mode does
@@ -172,8 +181,7 @@ int vgGetByte(FDC* fdc) {
 			if (fdc->tns > fdc->bytedelay + fdc->hold) {
 				fdc->hold = 0;
 				fdc->state |= 0x04;
-				fdc->data = flpRd(fdc->flp, fdc->side);		// the next byte overwrites it, and goes into the CRC
-				flpNext(fdc->flp, fdc->side);
+				fdc->data = vg_rd(fdc);		// the next byte overwrites it, and goes into the CRC
 				fdc->tns = 0;
 				res = 1;
 			}
@@ -182,8 +190,7 @@ int vgGetByte(FDC* fdc) {
 				fdc->hold -= fdc->tns - fdc->bytedelay;
 				if (fdc->hold < 0) fdc->hold = 0;
 			}
-			fdc->data = flpRd(fdc->flp, fdc->side);
-			flpNext(fdc->flp, fdc->side);
+			fdc->data = vg_rd(fdc);
 			fdc->drq = 1;
 			fdc->tns = 0;
 			res = 1;
@@ -193,8 +200,7 @@ int vgGetByte(FDC* fdc) {
 		if (fdc->drq) {
 			fdc->state |= 0x04;		// data lost - time to read next byte, but previous is not transfered
 		}
-		fdc->data = flpRd(fdc->flp, fdc->side);
-		flpNext(fdc->flp, fdc->side);
+		fdc->data = vg_rd(fdc);		// no disk turning: zeros, at the real pace
 		fdc->drq = 1;
 		fdc->wait += fdc->bytedelay;
 		fdc->tns = 0;
@@ -419,13 +425,11 @@ void vgrds01(FDC* fdc) {
 
 // seek sector DATA in next CNT bytes, else - array not found
 void vgrds02(FDC* fdc) {
-	if (!vg_turns(fdc)) {			// the door opened under it: nothing comes
+	if (fdc->cnt > 0) {
+		int turns = vg_turns(fdc);	// the door opened under it: no mark comes in the window
+		fdc->tmp = vg_rd(fdc);
 		fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	} else if (fdc->cnt > 0) {
-		fdc->tmp = flpRd(fdc->flp, fdc->side);
-		flpNext(fdc->flp, fdc->side);
-		fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-		if ((fdc->flp->field == 2) || (fdc->flp->field == 3)) {
+		if (turns && ((fdc->flp->field == 2) || (fdc->flp->field == 3))) {
 			fdc->buf[4] = fdc->tmp;
 			fdc->pos++;
 			fdc->wait = 0;
@@ -464,7 +468,8 @@ void vgrds04(FDC* fdc) {
 
 // end: read, compare CRC, check multisector, stop
 void vgrds05(FDC* fdc) {
-	rdFCRC(fdc);
+	fdc->fcrc = vg_rd(fdc) << 8;
+	fdc->fcrc |= vg_rd(fdc);
 	fdc->wait += fdc_turbo(fdc) ? 1 : (2 * fdc->bytedelay);
 	if (fdc->crc != fdc->fcrc) {
 		// printf("crc error\n");
@@ -509,12 +514,11 @@ void vgwrs01(FDC* fdc) {
 		vgstp(fdc);
 		return;
 	}
-	flpPrev(fdc->flp, fdc->side);		// back to DATA mark
+	if (vg_turns(fdc)) flpPrev(fdc->flp, fdc->side);	// back to DATA mark
 	fdc->crc = 0xcdb4;
 	fdc->tmp = (fdc->com & 1) ? 0xf8 : 0xfb;
 	add_crc_16(fdc, fdc->tmp);
-	flpWr(fdc->flp, fdc->side, fdc->tmp);
-	flpNext(fdc->flp, fdc->side);
+	vg_wr(fdc, fdc->tmp);
 	fdc->cnt = 0x80 << (fdc->buf[3] & 3);	// sector size
 	fdc->wait = fdc->bytedelay;
 	fdc->tns = 0;

@@ -195,6 +195,8 @@ static void dif_apply(DiskIF* dif) {
 	if (dif->type != was) {
 		dif->fdc->slow = 0;	// the +3's real time is not the next controller's
 		dif->fdc->xcnt = 0;	// the WD's index pulse, the uPD765's head: neither the other's
+		if (was == DIF_BDI)
+			vg_hld(dif->fdc, 0);	// the Beta's HLD line, the drives' motor, gone with it
 	}
 	if ((dif->type != was) && (dif->type != DIF_BDI)) {	// no door to shut there: shut now
 		for (int i = 0; i < 4; i++)

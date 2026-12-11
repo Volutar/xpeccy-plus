@@ -743,6 +743,31 @@ static void beta_door(void) {
 	difIn(dif, 0x1f, &st, 1);
 	printf("  open, read sector, 5 pulses of bit 3: busy %d, RNF %d\n", st & 0x01, (st & 0x10) ? 1 : 0);
 	flp_door(f, 0);
+	// opened in the data field: the separator's clock still makes bytes, zeros, to the CRC
+	beta_com(0x08);
+	difOut(dif, 0x5f, 1, 1);
+	difOut(dif, 0x1f, 0x80, 1);
+	int n = 0, zeros = 0;
+	for (long ns = 0; ns < 2000000000L; ns += 999) {
+		int v = 0xff;
+		difIn(dif, 0xff, &v, 1);
+		if (v & 0x40) {
+			difIn(dif, 0x7f, &v, 1);
+			if ((n >= 10) && !(v & 0xff)) zeros++;
+			if (++n == 10) flp_door(f, 1);
+		}
+		if (v & 0x80) break;
+		run(999);
+	}
+	difIn(dif, 0x1f, &st, 1);
+	printf("  opened at byte 10 of a read: %d bytes, %d zeros after, CRC error %d, busy %d\n", n, zeros, (st & 0x08) ? 1 : 0, st & 0x01);
+	flp_door(f, 0);
+	// the head loaded on an empty drive C, then the Beta gone: its HLD with it
+	difOut(dif, 0xff, 0x3e, 1);
+	beta_com(0x08);
+	int hld = dif->flp[2]->motor;
+	difSetHW(dif, DIF_P3DOS);
+	printf("  loaded on empty C %d, the interface switched: motors A %d C %d\n", hld, dif->flp[0]->motor, dif->flp[2]->motor);
 	back_to_p3();
 }
 

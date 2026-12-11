@@ -384,6 +384,8 @@
   open, read address 2 s on: busy 1, INTRQ 0
   shut: it ends, status 06, track in the sector register 0
   open, read sector, 5 pulses of bit 3: busy 0, RNF 1
+  opened at byte 10 of a read: 512 bytes, 502 zeros after, CRC error 1, busy 0
+  loaded on empty C 1, the interface switched: motors A 0 C 0
 == beta-reset
   reset: head at 20, motor 0
   MR let go, #D0: head at 20, motor 0
