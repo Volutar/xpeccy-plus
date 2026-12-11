@@ -31,6 +31,11 @@ void dhwSync(DiskIF* dif, int ns) {
 	fdcSync(dif->fdc, ns);
 }
 
+static void bdiSync(DiskIF* dif, int ns) {
+	vg_idle_turn(dif->fdc);
+	fdcSync(dif->fdc, ns);
+}
+
 void dhw_irq(int id, void* p) {
 	DiskIF* dif = p; // (DiskIF*)p;
 	if (id == IRQ_FDD_RDY) dif->doors = 1;	// a disk went in or out
@@ -53,6 +58,7 @@ void vgWrite(FDC*, int, unsigned char);
 void vgSetMR(FDC*, int);
 void vg_hld(FDC*, int);
 void vg_idle_index(FDC*);
+void vg_idle_turn(FDC*);
 
 int bdiGetPort(int port) {
 	int res = 0;
@@ -151,7 +157,7 @@ void pdosSync(DiskIF* dif, int ns) {
 
 static DiskHW dhwTab[] = {
 	{DIF_NONE,dumReset,dumIn,dumOut,dumSync},
-	{DIF_BDI,bdiReset,bdiIn,bdiOut,dhwSync},
+	{DIF_BDI,bdiReset,bdiIn,bdiOut,bdiSync},
 	{DIF_P3DOS,pdosReset,pdosIn,pdosOut,pdosSync},		// upd765 (+3dos)
 	{DIF_END,NULL,NULL,NULL,NULL}
 };
@@ -179,6 +185,10 @@ static void dif_apply(DiskIF* dif) {
 		dif->hw = findDHW(DIF_NONE);
 	dif->type = dif->hw->id;
 	if (dif->type != was) dif->fdc->slow = 0;	// the +3's real time is not the next controller's
+	if ((dif->type != was) && (dif->type != DIF_BDI)) {	// no door to shut there: shut now
+		for (int i = 0; i < 4; i++)
+			if (flp_door_open(dif->flp[i])) flp_door(dif->flp[i], 0);
+	}
 }
 
 // A command no time will finish (its interface gone, or out) ends as the chip ends one.

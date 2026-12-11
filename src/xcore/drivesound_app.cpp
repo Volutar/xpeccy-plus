@@ -101,8 +101,9 @@ void ds_poll(Computer* comp) {
 		} else {
 			if (there && (trk != was.trk)) ds_send(DS_STEP, i, trk - was.trk);
 			if (motor != was.motor) ds_send(DS_MOTOR, i, motor);
-			// another disk: gen is new and the door open (a save or a rename only renames)
-			bool swap = insert && (gen != was.gen) && !f->door;
+			// another disk: gen is new and the door not yet shut on it (a save or a rename
+			// only renames)
+			bool swap = insert && (gen != was.gen) && (f->dwait > 0);
 			if (there && ((insert != was.insert) || swap)) {
 				if (was.insert) ds_send(DS_DISK, i, 0);		// the door opened, the disk out
 				if (insert) ds_send(DS_DISK, i, 1);		// a disk in, the door shut

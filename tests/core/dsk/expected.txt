@@ -370,6 +370,7 @@
   15 pulses: motor A 0 C 0, head loaded 0
   #08 then #00: motor A 0 C 0, head loaded 0
   a disk: unloaded after 15 revolutions idle
+  restore on C, then A selected: unloaded after 15 revolutions
 == p3-step-AF
   seek 0 -> 40: 480 ms
 == p3-step-DF

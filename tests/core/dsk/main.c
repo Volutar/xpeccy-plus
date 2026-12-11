@@ -662,6 +662,13 @@ static void beta_hld(void) {
 	for (int i = 0; (i < 600) && dif->flp[0]->motor; i++)
 		run(10000000);
 	printf("  a disk: unloaded after %d revolutions idle\n", dif->flp[0]->revs - revs);
+	difOut(dif, 0xff, 0x3e, 1);		// drive C: no disk
+	beta_com(0x08);
+	difOut(dif, 0xff, 0x3c, 1);		// A selected after it: A's disk gives the pulses
+	revs = dif->flp[0]->revs;
+	for (int i = 0; (i < 600) && dif->flp[0]->motor; i++)
+		run(10000000);
+	printf("  restore on C, then A selected: unloaded after %d revolutions\n", dif->flp[0]->revs - revs);
 	back_to_p3();
 }
 

@@ -184,7 +184,7 @@ void vgstp00(FDC* fdc) {
 	if ((fdc->com & 0xf0) != 0xd0) fdc->irq = 1;
 	if (((fdc->com & 0xe0) == 0xa0) || ((fdc->com & 0xf0) == 0xf0)) fdc->drq = 0;	// a write's end: no byte asked for
 	fdc->idle = 1;
-	fdc->cnt = 15;
+	if (fdc->flp->motor) fdc->cnt = 15;	// the head loaded: 15 pulses to unload it
 	if (fdc->flp->motor && fdc->flp->insert && fdc->flp->door) {
 		fdc->pos++;		// the disk turns, giving its pulses
 	} else {
@@ -199,6 +199,15 @@ void vgstp01(FDC* fdc) {
 }
 
 static fdcCall vgStop[] = {&vgstp00, &vgstp01, NULL};
+
+// The head loaded and idle with no disk turning under it: the drive selected since, a disk
+// put in or a door shut gives the pulses again
+void vg_idle_turn(FDC* fdc) {
+	if (fdc->plan || !fdc->idle || !fdc->flp->motor || !fdc->flp->insert || !fdc->flp->door) return;
+	fdc->plan = vgStop;
+	fdc->pos = 1;
+	fdc->wait = 0;
+}
 
 void vgstp(FDC* fdc) {
 	fdc->plan = vgStop;
