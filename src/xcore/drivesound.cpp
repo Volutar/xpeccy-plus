@@ -487,6 +487,34 @@ void MotorLayer::clear() {
 	state = OFF;
 	cur = Seg();
 	after = nullptr;
+	late = 0;
+	loopFrom = 0;
+}
+
+// where in the loop the start's end goes on best, near a point: the last samples of the
+// start against those before each place, the closest
+int MotorLayer::loop_entry(int near) const {
+	const Pcm& st = pk->motorStart;
+	const Pcm& lp = pk->motorLoop;
+	enum {CTX = 24, SPAN = 2000};
+	int n = (int)lp.size();
+	if ((n < 2 * SPAN) || ((int)st.size() < CTX)) return 0;
+	int best = 0;
+	double bestErr = -1;
+	for (int p = near - SPAN; p < near + SPAN; p++) {
+		int at = ((p % n) + n) % n;
+		if (at < CTX) continue;
+		double e = 0;
+		for (int k = 1; k <= CTX; k++) {
+			double d = (double)st[st.size() - k] - lp[at - k];
+			e += d * d;
+		}
+		if ((bestErr < 0) || (e < bestErr)) {
+			bestErr = e;
+			best = at;
+		}
+	}
+	return best;
 }
 
 // engine3's cut: the first sign change from i, then the quietest sample within 50 of it
@@ -529,6 +557,10 @@ float MotorLayer::next() {
 	} else if ((state == END) && on && !after) {
 		splice(&pk->motorStart, START);
 	} else if ((state == OFF) && on) {
+		if (late > 0) {			// a second drive spins up a little after the first
+			late--;
+			return 0;
+		}
 		cur.p = &pk->motorStart;
 		cur.pos = 0;
 		cur.end = (int)pk->motorStart.size();
@@ -548,7 +580,7 @@ float MotorLayer::next() {
 				return 0;
 			}
 			cur.p = &pk->motorLoop;
-			cur.pos = 0;
+			cur.pos = (state == START) ? loopFrom : 0;	// the first pass, after the start
 			cur.end = (int)pk->motorLoop.size();
 			state = RUN;
 			continue;
@@ -600,7 +632,23 @@ void Engine::step(int drv, int dir, int count) {
 
 void Engine::motor(int drv, bool on) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
-	drv_[drv].motor.on = on;
+	MotorLayer& m = drv_[drv].motor;
+	if (on && !m.on) {
+		// others already on: this one is heard as a drive of its own, its start a little
+		// late and its loop at another point - the same recording on the same sample
+		// would be one drive twice as loud
+		int others = 0;
+		for (int i = 0; i < DSND_DRIVES; i++)
+			if ((i != drv) && drv_[i].motor.on) others++;
+		// 52.5 ms puts the second's hum (about 80 Hz in fdd525's loop) out of step with
+		// the first's, neither with it nor against it: two drives sum to +3 dB, as two
+		// real ones; 55 ms, against it, gave +1 dB in a case and 50 ms, with it, +4.4
+		static const int lateTenthMs[DSND_DRIVES] = {0, 525, 900, 1250};
+		static const double loopAt[DSND_DRIVES] = {0, 0.5, 0.25, 0.75};
+		m.late = others ? pk.rate * lateTenthMs[others] / 10000 : 0;
+		m.loopFrom = others ? m.loop_entry((int)(pk.motorLoop.size() * loopAt[others])) : 0;
+	}
+	m.on = on;
 	quiet = 0;
 }
 

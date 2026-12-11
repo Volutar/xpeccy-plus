@@ -288,6 +288,40 @@ static void test_place(Engine* e) {
 		ok(inHead && finite && h.q.empty() && (h.state == HeadLayer::IDLE) && (h.track == 10)));
 }
 
+// two motors switched on together (the +3's one line): heard as two drives, about +3 dB
+// over one, not the same recording on the same sample, +6 dB
+static double motors_rms(Engine* e, int count) {
+	int rate = e->pack().rate;
+	e->silence();
+	for (int d = 0; d < DSND_DRIVES; d++) e->motor(d, false);
+	for (int i = 0; i < rate; i++) e->next();		// the run-down over
+	e->silence();
+	for (int d = 0; d < count; d++) e->motor(d, true);
+	double s2 = 0;
+	long long n = 0;
+	for (long long i = 0; i < 6LL * rate; i++) {
+		float v = e->next();
+		if (i >= rate) {
+			s2 += (double)v * v;
+			n++;
+		}
+	}
+	for (int d = 0; d < count; d++) e->motor(d, false);
+	return sqrt(s2 / n);
+}
+
+static void test_two(Engine* e) {
+	printf("== two\n");
+	e->set_rate(e->pack().rate);
+	for (int inCase = 0; inCase < 2; inCase++) {
+		e->set_case(inCase != 0);
+		double db = 20 * log10(motors_rms(e, 2) / motors_rms(e, 1));
+		printf("%s: two motors on together about 3 dB over one: %s\n", inCase ? "in a case" : "open",
+			ok((db > 2.5) && (db < 3.5)));
+	}
+	e->set_case(false);
+}
+
 static void time_it(Engine* e) {
 	e->silence();
 	e->set_rate(48000);
@@ -326,6 +360,7 @@ int main(int argc, char** argv) {
 	test_motor(e);
 	test_output(e);
 	test_place(e);
+	test_two(e);
 	time_it(e);
 	delete e;
 	return 0;

@@ -31,3 +31,6 @@ it runs down and stops: ok
 44100, in a case: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
 == place
 taken anew in a head: it plays out and rests: ok
+== two
+open: two motors on together about 3 dB over one: ok
+in a case: two motors on together about 3 dB over one: ok

@@ -123,9 +123,15 @@ struct MotorLayer {
 	Seg cur;
 	const Pcm* after = nullptr;
 	int afterState = OFF;
+	// a motor switched on with another one running (the +3's one motor line): its start
+	// waits this long and its first loop goes in at about loopFrom, so that two drives
+	// are heard and not one twice as loud
+	int late = 0;
+	int loopFrom = 0;
 	void clear();
 	float next();
 	bool idle() const {return (state == OFF) && !on;}
+	int loop_entry(int near) const;
 private:
 	int cut_from(const Pcm& s, int i) const;
 	void splice(const Pcm* to, int st);
