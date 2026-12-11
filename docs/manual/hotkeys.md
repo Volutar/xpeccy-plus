@@ -204,6 +204,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Previous Tape or Disk | - | - |
 | SD Card: Eject | - | - |
 | SD Card: Refresh | - | - |
+| Disk: Open or Shut the Door | - | - |
 | Add to Favorites | - | - |
 | Save | F2 | F2 |
 | Save Changed Disks | - | F9 |

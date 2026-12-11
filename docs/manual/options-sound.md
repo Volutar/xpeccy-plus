@@ -200,9 +200,9 @@ the beeper sound, a tenth as loud, as a machine with a ULA does (see
 
 The floppy drives can be heard as the machine works them: the head stepping from track to
 track and seeking across the disk, the motor starting and running down, a disk put in and
-taken out. The sound is made from recordings of a real 5.25" drive, made by Volutar, and
-joined the way his own engine joins them. Every machine with floppy drives plays it, the
-+3 too.
+taken out, a door opened and shut on it. The sound is made from recordings of a real 5.25"
+drive, made by Volutar, and joined the way his own engine joins them. Every machine with
+floppy drives plays it, the +3 too.
 
 The list under **Mechanics** sets how you hear it, and the slider beside it how loud:
 
@@ -217,8 +217,9 @@ are heard **Inside a case**.
 The drive sound is in what you hear and in what you record (WAV and video), but it is not
 the machine's sound: the Debugger's scope and a rewind do not play it. With
 **Fast Disk Access** the head gets to its track at once, and you hear only the start of a
-long seek. A Beta disk drive with no disk in it is heard only while the disk controller
-runs a command.
+long seek. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
+Disk machine all the drives run together, and TR-DOS stops them when it is done with the
+disk.
 
 ## Recording the sound
 

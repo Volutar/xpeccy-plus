@@ -39,6 +39,11 @@ the name means the disk has been changed and not saved yet. Each submenu has:
 - **Save** - write the disk back to the file it came from.
 - **Save As...** - write the disk to a new file. You pick the name and the format.
 - **Eject** - take the disk out.
+- {icon}`fdd-door` **Door Open** - on a Beta Disk machine, open the drive's door and leave the
+  disk in. The machine sees an empty drive until you choose it again, which shuts the door.
+  Some programs ask you to open and shut the door. The key **Disk: Open or Shut the Door**
+  does it for the drive the machine is using; it has none until you give it one on the
+  [Hotkeys page](hotkeys.md).
 - **Write Protect** - the machine cannot write to this disk, as with the tab on a real one.
 
 A right-click on a drive's {icon}`diskGreen` light in the status bar opens the same menu.
@@ -143,7 +148,8 @@ status bar, which opens that drive's tab. In the picture, drive A holds Fire 'n 
 - **The line under the tabs** - the file in the drive (its arrow lists the other disks of
   its set), then buttons to {icon}`fileopen` open a disk image, {icon}`doc-new` insert a
   new disk, {icon}`floppy` save the changes to the disk's own file, {icon}`save-as` save the
-  disk to a new file, and {icon}`tape-eject` eject it, then {icon}`tape-prev` the previous
+  disk to a new file, {icon}`tape-eject` eject it, and on a Beta Disk machine
+  {icon}`fdd-door` open or shut its door, then {icon}`tape-prev` the previous
   and {icon}`tape-next` the next disk of the set (gray if the disk has none), and the
   **Write protect** box. They do what the **Floppy Drives** menu does.
 - **The catalog** - the files on a TR-DOS disk: **Name**, **Ext**, **Start**, **Length**,
