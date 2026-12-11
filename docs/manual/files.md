@@ -11,7 +11,7 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 
 ## File formats
 
-```{index} file format, TAP, TZX, PZX, WAV, TRD, SCL, UDI, DSK, TD0, FDI, IMA, IMG, Hobeta, SCR, cartridge; file
+```{index} file format, TAP, TZX, PZX, WAV, TRD, SCL, UDI, DSK, HFE, TD0, FDI, IMA, IMG, Hobeta, SCR, cartridge; file
 ```
 
 | Kind | Files | Open | Save |
@@ -24,7 +24,7 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 | Tape | `.tap` | yes | yes |
 | | `.tzx`, `.pzx` | yes | no |
 | | `.wav` | yes | yes |
-| Disk | `.trd`, `.scl`, `.udi`, `.dsk` | yes | yes |
+| Disk | `.trd`, `.scl`, `.udi`, `.dsk`, `.hfe` | yes | yes |
 | | `.td0`, `.fdi`, `.ima`, `.img` | yes | no |
 | TR-DOS file | Hobeta (`.$B`, `.$C` and so on) | yes, onto a disk | no |
 | Any file | **RAW file to disk** | yes, onto disk A | no |
