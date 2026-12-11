@@ -340,6 +340,8 @@
   write protected: err 0, protect 1, saved with 00
   v2: err 0, v2, track 0 as the TRD: yes, saved: HXCPICFE rev 1
   one side: err 0, saved with 1, side 1 formatted: 2
+  HxC's header: err 0, saved with RPM 0, interface 6, a track formatted: RPM 0, interface 6
+  500 kbit/s: err 0, saved at 250 kbit/s, read back: err 0, track 0 as the TRD: yes
   v1 rev 2: err 47
   another signature: err 47
   no tracks: err 47

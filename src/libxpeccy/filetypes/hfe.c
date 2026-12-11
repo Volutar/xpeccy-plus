@@ -28,6 +28,7 @@
 #define HFE_SYNC_A1	0x4489		// A1 with a clock missing: no MFM data holds it, at any phase
 #define HFE_SYNC_C2	0x5224		// C2 with a clock missing (the index mark's)
 #define HFE_MAX_BYTES	0x3fff		// a track's bytes a side holds: its cells in 15 bits of length
+#define HFE_RATE_MID	375		// kbit/s: above it an HD disk's rate (500), below a DD one's (250)
 #define HFE_LONG	0x4800		// the bytes a side's cells decode to at most, and an HD track
 
 static int hfe_le16(const unsigned char* p) {
@@ -445,11 +446,13 @@ int hfe_read(Floppy* flp, const char* name) {
 		}
 	}
 	free(side);
-	free(buf);
 	flp->cyls = cyls;
 	flp_insert(flp, name);
 	flp->hfe = ver;
-	flp->hfeSides = nsid;
+	memcpy(flp->hfeHead, buf, sizeof(flp->hfeHead));
+	if ((hfe_le16(buf + 12) > HFE_RATE_MID) != (flp->trklen > TRKLEN_DD))
+		xlog(XLG_FILE, XLL_WARN, "HFE: %i kbit/s on a drive of the other density", hfe_le16(buf + 12));
+	free(buf);
 	flp->protect = protect;
 	return ERR_OK;
 }
@@ -605,10 +608,14 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 		}
 	}
 	if (cyls > 128) cyls = 128;
+	int hd = (flp->trklen > TRKLEN_DD);
+	// an HFE's cells and header go back as they came, at its density; at the
+	// other one every track is written anew from its bytes
+	int keep = flp->hfe && ((hfe_le16(flp->hfeHead + 12) > HFE_RATE_MID) == hd);
 	int sides = flp->doubleSide ? 2 : 1;
 	if (flp->hfe) {
 		// an HFE's own sides; one more if something was written on side 1
-		sides = flp->hfeSides;
+		sides = flp->hfeHead[10];
 		for (int i = 0; (sides < 2) && (i < cyls); i++) {
 			flpTrack* t = &flp->data[(i << 1) | 1];
 			if (t->raw && (t->rawfmt >= FLP_RAW_HFE1)) continue;	// as read in
@@ -619,7 +626,6 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	}
 	int ver = flp->hfe ? flp->hfe : 1;
 	if (hfe_has_weak(flp, cyls)) ver = 3;
-	int hd = (flp->trklen > TRKLEN_DD);
 	int elen = (flp->trklen > HFE_MAX_BYTES) ? HFE_MAX_BYTES : flp->trklen;	// an HD buffer is longer than a track
 	int lutblk = (cyls * 4 + 0x1ff) / 0x200;
 	// a side: its raw cells, or the encoding of trklen bytes
@@ -632,7 +638,7 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 		int most = 0;
 		for (int s = 0; s < sides; s++) {
 			flpTrack* t = &flp->data[(i << 1) | s];
-			int n = (t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1)) ? t->rawlen : elen * 2;
+			int n = (keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1)) ? t->rawlen : elen * 2;
 			if (n > most) most = n;
 		}
 		toff[i] = (int)(total / 0x200);
@@ -662,6 +668,10 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	img[0x12] = 1;				// the track list at block 1
 	img[0x13] = 0;
 	img[0x14] = flp->protect ? 0x00 : 0xff;
+	if (keep) {
+		memcpy(img + 0x0b, flp->hfeHead + 0x0b, 7);		// encoding, rate, RPM, interface, 0x11
+		memcpy(img + 0x16, flp->hfeHead + 0x16, 4);		// track 0's own encodings
+	}
 	for (int i = 0; i < cyls; i++) {
 		img[0x200 + i * 4] = toff[i] & 0xff;
 		img[0x200 + i * 4 + 1] = (toff[i] >> 8) & 0xff;
@@ -673,7 +683,7 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 			flpTrack* t = &flp->data[tr];
 			if (s >= sides) {
 				clen[s] = 0;
-			} else if (t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1)) {
+			} else if (keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1)) {
 				memcpy(cells[s], t->raw, t->rawlen);
 				clen[s] = t->rawlen;
 			} else {

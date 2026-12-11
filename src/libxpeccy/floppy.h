@@ -94,7 +94,7 @@ typedef struct {
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
 	int hfe;		// the HFE version (1-3) the disk was read from, 0 another image
-	int hfeSides;		// and the sides that file had
+	unsigned char hfeHead[0x1a];	// and that file's header: sides, rate, RPM, encodings
 	// 256 tracks in an allocation of their own, past what xstate keeps of the
 	// drive: a disk read elsewhere goes in by this pointer
 	flpTrack* data;

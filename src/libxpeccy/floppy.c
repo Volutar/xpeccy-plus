@@ -422,7 +422,7 @@ void flp_insert(Floppy* flp, const char* path) {
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = 0;
 	flp->hfe = 0;		// an HFE reader says so after this
-	flp->hfeSides = 0;
+	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	if (!path) flpClearDisk(flp);
 	flp_set_path(flp, path);
 }
@@ -444,9 +444,10 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	int hfe = flp->hfe;
 	flp->hfe = disk->hfe;
 	disk->hfe = hfe;
-	hfe = flp->hfeSides;
-	flp->hfeSides = disk->hfeSides;
-	disk->hfeSides = hfe;
+	unsigned char head[sizeof(flp->hfeHead)];
+	memcpy(head, flp->hfeHead, sizeof(head));
+	memcpy(flp->hfeHead, disk->hfeHead, sizeof(head));
+	memcpy(disk->hfeHead, head, sizeof(head));
 	flp->trklen = disk->trklen;
 	flp->protect = disk->protect;
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
@@ -466,7 +467,7 @@ void flp_eject(Floppy* flp) {
 	flp_set_path(flp, NULL);
 	flp->cyls = 0;
 	flp->hfe = 0;
-	flp->hfeSides = 0;
+	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
 	flp->door = 0;
 	flp->insert = 0;

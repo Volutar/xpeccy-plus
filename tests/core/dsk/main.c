@@ -1767,6 +1767,37 @@ static void hfe_cases(const char* tmp, const char* tmp_b) {
 	printf(", side 1 formatted: %d\n", h ? h[10] : -1);
 	free(h);
 	flpDestroy(flp);
+	memcpy(g, f, len);
+	g[0x0e] = g[0x0f] = 0;		// HxC's RPM 0 and interface mode 6: kept, untouched or not
+	g[0x10] = 6;
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	printf("  HxC's header: err %d, saved with RPM %d, interface %d", err, h ? h[0x0e] | (h[0x0f] << 8) : -1, h ? h[0x10] : -1);
+	free(h);
+	diskFormTRDTrack(flp, 3, img);
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	printf(", a track formatted: RPM %d, interface %d\n", h ? h[0x0e] | (h[0x0f] << 8) : -1, h ? h[0x10] : -1);
+	free(h);
+	flpDestroy(flp);
+	memcpy(g, f, len);
+	g[0x0c] = 500 & 0xff;		// 500 kbit/s on a DD drive: every track written anew, at 250
+	g[0x0d] = 500 >> 8;
+	write_file(hfe, g, len);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, hfe);
+	h = NULL;
+	hfe_save(flp, back, &h, &hl);
+	printf("  500 kbit/s: err %d, saved at %d kbit/s", err, h ? h[0x0c] | (h[0x0d] << 8) : -1);
+	free(h);
+	flpDestroy(flp);
+	flp = flpCreate(0, dummy_irq, NULL);
+	err = hfe_read(flp, back);
+	printf(", read back: err %d, track 0 as the TRD: %s\n", err, hfe_trd_track(flp, 0, img) ? "yes" : "no");
+	flpDestroy(flp);
 	static const struct {int at; int val; const char* what;} bad[] = {
 		{8, 2, "v1 rev 2"}, {0, 'X', "another signature"}, {9, 0, "no tracks"}, {10, 3, "3 sides"}, {12, 0, "bitrate 0"}
 	};

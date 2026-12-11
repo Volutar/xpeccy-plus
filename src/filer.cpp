@@ -1107,7 +1107,9 @@ void file_errors(int err) {
 }
 
 static int disk_id[] = {FG_DISK_A, FG_DISK_B, FG_DISK_C, FG_DISK_D};
-static int boot_ft[] = {FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_HFE, FL_HOBETA, 0};	// boot_read takes TR-DOS disks only
+// boot_read takes TR-DOS disks only; an HFE is kept as recorded, and adding a
+// boot rewrites every track
+static int boot_ft[] = {FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_HOBETA, 0};
 
 // what the last loaded file would need to start on its own, and the drive it
 // went to. The caller decides whether to act on it
