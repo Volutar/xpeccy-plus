@@ -32,8 +32,11 @@ void dhwSync(DiskIF* dif, int ns) {
 }
 
 static void bdiSync(DiskIF* dif, int ns) {
-	vg_idle_turn(dif->fdc);
-	fdcSync(dif->fdc, ns);
+	FDC* fdc = dif->fdc;
+	vg_idle_turn(fdc);
+	fdcSync(fdc, ns);
+	// an index pulse of #FF bit 3 no step waited for is gone
+	if (fdc->xcnt > 0) fdc->xcnt = (fdc->xcnt > ns) ? (fdc->xcnt - ns) : 0;
 }
 
 void dhw_irq(int id, void* p) {
@@ -57,7 +60,7 @@ unsigned char vgRead(FDC*, int);
 void vgWrite(FDC*, int, unsigned char);
 void vgSetMR(FDC*, int);
 void vg_hld(FDC*, int);
-void vg_idle_index(FDC*);
+void vg_index_pulse(FDC*);
 void vg_idle_turn(FDC*);
 
 int bdiGetPort(int port) {
@@ -99,7 +102,7 @@ int bdiOut(DiskIF* dif, int port, int val, int dos) {
 		dif->fdc->flp = dif->fdc->flop[val & 3];	// select floppy
 		vgSetMR(dif->fdc,(val & 0x04) ? 1 : 0);		// master reset
 		int hlt = (val & 0x08) ? 1 : 0;			// HLT, and /IP held low while 0
-		if (dif->fdc->block && !hlt) vg_idle_index(dif->fdc);
+		if (dif->fdc->block && !hlt) vg_index_pulse(dif->fdc);
 		dif->fdc->block = hlt;
 		dif->fdc->side = (val & 0x10) ? 0 : 1;		// side
 		dif->fdc->mfm = (val & 0x40) ? 1 : 0;
@@ -117,6 +120,7 @@ void bdiReset(DiskIF* dif) {
 // +3DOS (uPD765)
 
 void uReset(FDC*);
+int uParked(FDC*);
 unsigned char uRead(FDC*, int);
 void uWrite(FDC*, int, unsigned char);
 
@@ -149,6 +153,10 @@ void pdosReset(DiskIF* dif) {
 
 // TODO: interrupt on flp ready signal changed (on a disk change)
 void pdosSync(DiskIF* dif, int ns) {
+	FDC* fdc = dif->fdc;
+	// the head unloads HUT after a command (u_head_load)
+	if ((fdc->xcnt > 0) && (!fdc->plan || uParked(fdc)))
+		fdc->xcnt = (fdc->xcnt > ns) ? (fdc->xcnt - ns) : 0;
 	dhwSync(dif, ns);
 }
 
@@ -184,7 +192,10 @@ static void dif_apply(DiskIF* dif) {
 	if (!dif->hw)
 		dif->hw = findDHW(DIF_NONE);
 	dif->type = dif->hw->id;
-	if (dif->type != was) dif->fdc->slow = 0;	// the +3's real time is not the next controller's
+	if (dif->type != was) {
+		dif->fdc->slow = 0;	// the +3's real time is not the next controller's
+		dif->fdc->xcnt = 0;	// the WD's index pulse, the uPD765's head: neither the other's
+	}
 	if ((dif->type != was) && (dif->type != DIF_BDI)) {	// no door to shut there: shut now
 		for (int i = 0; i < 4; i++)
 			if (flp_door_open(dif->flp[i])) flp_door(dif->flp[i], 0);

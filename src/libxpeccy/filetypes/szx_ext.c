@@ -241,7 +241,7 @@ static const szxField fld_fdc[] = {
 	FLD(FDC, wait),
 	FLD(FDC, tns),
 	FLD(FDC, hold),
-	FLD(FDC, drdy),
+	FLDRAW("drdy", offsetof(FDC, xcnt), sizeof(int)),	// the key of the field it was
 	FLD(FDC, pos),
 	FLDRAW("bits2", offsetof(FDC, hlt) - 4, 4),	// dma, intr
 	FLD(FDC, hlt),
@@ -1587,7 +1587,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->wait = t->wait;
 	fdc->tns = t->tns;
 	fdc->hold = t->hold;
-	fdc->drdy = t->drdy;
+	fdc->xcnt = t->xcnt;
 	fdc->pos = t->pos;
 	fdc->hlt = t->hlt;
 	fdc->hut = t->hut;

@@ -371,12 +371,21 @@
   #08 then #00: motor A 0 C 0, head loaded 0
   a disk: unloaded after 15 revolutions idle
   restore on C, then A selected: unloaded after 15 revolutions
+== p3-head
+  a read: result 40, the head loaded 1
+  470 ms on: loaded 1
+  490 ms on: loaded 0
 == p3-step-AF
   seek 0 -> 40: 480 ms
 == p3-step-DF
   seek 0 -> 40: 240 ms
 == beta-door
-  open: not ready 1, disk in 1, open 1
-  open, read address: status 82
-  shut: not ready 0, open 0
-  shut, read address: RNF 0, track in the sector register 0
+  open: not ready 0, disk in 1, open 1
+  open, read address 2 s on: busy 1, INTRQ 0
+  shut: it ends, status 06, track in the sector register 0
+  open, read sector, 5 pulses of bit 3: busy 0, RNF 1
+== beta-reset
+  reset: head at 20, motor 0
+  MR let go, #D0: head at 20, motor 0
+  #08: head at 0, 20 steps, the motor on at each: 1
+  verify past the tracks: status 32, head at 84, disk in 1, side 0

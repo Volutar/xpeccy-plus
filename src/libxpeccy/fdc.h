@@ -107,7 +107,7 @@ struct FDC {
 	int wait;		// pause (ns)
 	int tns;
 	int hold;		// wd1793 turbo: ns left in this command to wait for the cpu to take a byte
-	int drdy;		// time (ns) to replace fdc->insert signal by 0 (time between opening and closing a flp gate)
+	int xcnt;		// WD1793: ns left to see an index pulse #FF bit 3 made; uPD765: ns until the head unloads
 
 	fdcCall* plan;		// current task
 	int pos;		// pos in plan
