@@ -204,7 +204,7 @@ taken out. The sound is made from recordings of a real 5.25" drive, made by Volu
 joined the way his own engine joins them. Every machine with floppy drives plays it, the
 +3 too.
 
-The list last under **Volumes** sets how you hear it, and the slider beside it how loud:
+The list under **Mechanics** sets how you hear it, and the slider beside it how loud:
 
 - **Drives off**, the default - not heard.
 - **Bare drive** - the drive as it was recorded, out of any case.
