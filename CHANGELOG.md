@@ -73,6 +73,8 @@ before that point is upstream's history and is not repeated here.
   longer saves a CMOS file.
 - **Docked keyboard**: when the emulator window is restored from the taskbar, the keyboard
   under it no longer flashes a blurred top-left corner. *(reported by Volutar)*
+- **Fullscreen after the taskbar**: minimized and restored, the picture no longer stands
+  still.
 
 ## 2026.11 - 2026-11-30
 
