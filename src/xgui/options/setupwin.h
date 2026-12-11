@@ -233,8 +233,9 @@ class SetupWin : public QDialog {
 		QComboBox *cbBoard, *cbPsgLay;
 		QCheckBox *chkLowCut, *chkHighCut;	// the Sound page's Filters
 		QCheckBox* chkSndOn;	// Emulate sound, over the page's groups
-		// the floppy drives' sound: its switch and volume under Volumes, in a case under Filters
-		QCheckBox *chkDriveSnd, *chkDriveCase;
+		// the floppy drives' sound under Volumes: off, in a case or open, and its volume
+		QLabel* labDriveSnd;
+		QComboBox* cbDriveSnd;
 		QSlider* sldDriveVol;
 		QSpinBox* sbDriveVol;
 		xSlider* sldSep;

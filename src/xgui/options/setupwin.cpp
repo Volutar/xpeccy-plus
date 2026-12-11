@@ -685,21 +685,19 @@ void SetupWin::makeSoundGroup() {
 		fg->addWidget(*chk[i], i + 1, 0, Qt::AlignCenter);
 		fg->addWidget(lab, i + 1, 1, 1, 2);
 	}
-	// the drives' sound muffled as by a case; a box as wide as the cuts'
-	chkDriveCase = new QCheckBox;
-	QLabel* caseLab = new QLabel(tr("Drives in a case"));
-	QString caseTip = tr("The floppy drives heard through a computer's case; off: open, as recorded");
-	chkDriveCase->setToolTip(caseTip);
-	caseLab->setToolTip(caseTip);
-	label_for(caseLab, chkDriveCase);
-	chkDriveCase->setFixedWidth(chkHighCut->maximumWidth());
-	fg->addWidget(chkDriveCase, 3, 0, Qt::AlignCenter);
-	fg->addWidget(caseLab, 3, 1, 1, 2);
 	fg->setColumnStretch(2, 1);
-	fg->setRowStretch(4, 1);
-	// the drives' volume, a row of Volumes (tidySoundPage) with its switch for a name
-	chkDriveSnd = new QCheckBox(tr("Floppy drives"));
-	chkDriveSnd->setToolTip(tr("The drives' head steps, motor and disk changes, heard. Recorded by Volutar"));
+	fg->setRowStretch(3, 1);
+	// the drives' sound, made outside the machine: a row of its own under Volumes
+	// (tidySoundPage), off, in a case or open, then its volume
+	labDriveSnd = new QLabel(tr("Floppy drives"));
+	cbDriveSnd = new QComboBox;
+	cbDriveSnd->addItem(tr("Off"));
+	cbDriveSnd->addItem(tr("In a case"));
+	cbDriveSnd->addItem(tr("Open"));
+	QString driveTip = tr("The drives' head steps, motor and disk changes, recorded by Volutar. In a case: muffled, as through a computer's case");
+	labDriveSnd->setToolTip(driveTip);
+	cbDriveSnd->setToolTip(driveTip);
+	label_for(labDriveSnd, cbDriveSnd);
 	sldDriveVol = new QSlider(Qt::Horizontal);
 	sldDriveVol->setMaximum(100);
 	sbDriveVol = new QSpinBox;
@@ -707,9 +705,9 @@ void SetupWin::makeSoundGroup() {
 	sbDriveVol->setMaximum(100);
 	connect(sldDriveVol, &QSlider::valueChanged, sbDriveVol, &QSpinBox::setValue);
 	connect(sbDriveVol, QOverload<int>::of(&QSpinBox::valueChanged), sldDriveVol, &QSlider::setValue);
-	connect(chkDriveSnd, &QCheckBox::toggled, this, [this](bool on) {
-		sldDriveVol->setEnabled(on);
-		sbDriveVol->setEnabled(on);
+	connect(cbDriveSnd, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+		sldDriveVol->setEnabled(idx > 0);
+		sbDriveVol->setEnabled(idx > 0);
 	});
 	QHBoxLayout* row = new QHBoxLayout;
 	row->addWidget(stereo, 1);
@@ -1910,11 +1908,10 @@ void SetupWin::fillPages() {
 	ui.sbGSVol->setValue(conf.snd.vol.gs);
 	ui.sbSdrvVol->setValue(conf.snd.vol.sdrv);
 	ui.sbSAAVol->setValue(conf.snd.vol.saa);
-	chkDriveSnd->setChecked(conf.snd.drive.on);
+	cbDriveSnd->setCurrentIndex(!conf.snd.drive.on ? 0 : conf.snd.drive.inCase ? 1 : 2);
 	sldDriveVol->setEnabled(conf.snd.drive.on);
 	sbDriveVol->setEnabled(conf.snd.drive.on);
 	sbDriveVol->setValue(conf.snd.drive.vol);
-	chkDriveCase->setChecked(conf.snd.drive.inCase);
 
 	int psg = (comp->ts->type == TS_ZXNEXT) ? PSG_NEXT : (comp->ts->type == TS_NEDOPC) ? PSG_TS : PSG_ONE;
 	if (comp->ts->chipA->type == SND_YM2203) psg = PSG_TSFM;
@@ -2446,9 +2443,10 @@ void SetupWin::applyGlobal() {
 	conf.snd.vol.gs = ui.sbGSVol->value();
 	conf.snd.vol.sdrv = ui.sbSdrvVol->value();
 	conf.snd.vol.saa = ui.sbSAAVol->value();
-	conf.snd.drive.on = chkDriveSnd->isChecked() ? 1 : 0;
+	// Off keeps the case as it was, for Media > Drive Sound to bring back
+	conf.snd.drive.on = (cbDriveSnd->currentIndex() > 0) ? 1 : 0;
+	if (conf.snd.drive.on) conf.snd.drive.inCase = (cbDriveSnd->currentIndex() == 1) ? 1 : 0;
 	conf.snd.drive.vol = sbDriveVol->value();
-	conf.snd.drive.inCase = chkDriveCase->isChecked() ? 1 : 0;
 	ds_apply();
 
 	std::string nname = getRFText(ui.outbox);
@@ -3463,9 +3461,17 @@ void SetupWin::tidySoundPage() {
 			grid->addWidget(frm, row++, 0, 1, 3);
 		}
 	}
-	// the drives last, their switch for a name
-	grid->addWidget(chkDriveSnd, row, 0, Qt::AlignRight);
-	grid->addWidget(sldDriveVol, row, 1);
+	// the drives last, apart: not the machine's sound but the drives' own
+	QFrame* drvLine = new QFrame;
+	drvLine->setFrameShape(QFrame::HLine);
+	drvLine->setFrameShadow(QFrame::Sunken);
+	grid->addWidget(drvLine, row++, 0, 1, 3);
+	labDriveSnd->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+	QHBoxLayout* drvRow = new QHBoxLayout;
+	drvRow->addWidget(cbDriveSnd);
+	drvRow->addWidget(sldDriveVol, 1);
+	grid->addWidget(labDriveSnd, row, 0);
+	grid->addLayout(drvRow, row, 1);
 	grid->addWidget(sbDriveVol, row, 2);
 	grid->setColumnStretch(1, 1);
 	// the gaps that stood above GS reset and under the output rows
