@@ -342,6 +342,8 @@
   one side: err 0, saved with 1, side 1 formatted: 2
   HxC's header: err 0, saved with RPM 0, interface 6, a track formatted: RPM 0, interface 6
   500 kbit/s: err 0, saved at 250 kbit/s, read back: err 0, track 0 as the TRD: yes
+  FM: err 0, track 0 as the TRD: no, saved with encoding 2, a track formatted: 0, track 0 its own 00 02, read back: err 0, track 3 as the TRD: yes
+  track 0 FM: err 0, saved with its own 00 02, track 0 formatted: FF FF, encoding 0, read back: err 0, track 0 as the TRD: yes
   v1 rev 2: err 47
   another signature: err 47
   no tracks: err 47
@@ -357,3 +359,5 @@
 == hfe/written
   2008064 bytes, the same length: yes, changed only inside cylinder 5: yes
   read back: the sector as written: yes
+== hfe/r0
+  read back: sector 0 mapped: yes, its data: yes

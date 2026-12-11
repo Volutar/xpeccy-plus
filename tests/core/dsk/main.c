@@ -22,7 +22,6 @@
 //	dsk-bench -hfe file...		any disk image to HFE and back, every track compared;
 //					an .hfe: its sectors, its track 0's size code, saved again
 //	dsk-bench -pair a b		two images of one disk: every sector's data alike
-//	dsk-bench -tohfe in out.hfe	any disk image saved as HFE
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1512,10 +1511,6 @@ static int hfe_trd_at(Floppy* flp, int tr, const unsigned char* img, int src) {
 	return 1;
 }
 
-static int hfe_trd_track(Floppy* flp, int tr, const unsigned char* img) {
-	return hfe_trd_at(flp, tr, img, tr);
-}
-
 static void hfe_cases(const char* tmp, const char* tmp_b) {
 	char hfe[1100], trd[1100], back[1100], fdi[1100];
 	snprintf(hfe, sizeof(hfe), "%s.hfe", tmp);
@@ -1653,7 +1648,7 @@ static void hfe_cases(const char* tmp, const char* tmp_b) {
 		write_file(hfe, g, len);
 		flp = flpCreate(0, dummy_irq, NULL);
 		hfe_read(flp, hfe);
-		printf("  %2d cells at %d: track 0's sectors as the TRD: %s\n", k, at, hfe_trd_track(flp, 0, img) ? "yes" : "no");
+		printf("  %2d cells at %d: track 0's sectors as the TRD: %s\n", k, at, hfe_trd_at(flp, 0, img, 0) ? "yes" : "no");
 		flpDestroy(flp);
 	}
 
@@ -1704,100 +1699,89 @@ static void hfe_cases(const char* tmp, const char* tmp_b) {
 		rename(back, hfe);
 	}
 
-	// the header's flags
+	// the header's flags: the file with some of its bytes set, read in, saved,
+	// and saved again once a side-track is formatted
 	printf("== hfe/header\n");
-	memcpy(g, f, len);
-	g[9] = 40;			// 40 cylinders, double step: a Gotek gives cylinder n for 2n and 2n+1
-	g[0x15] = 0x00;
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
-	printf("  double step: err %d, %d cylinders, cylinder 1 at 2 and 3: %s %s, cylinder 2 at 4: %s\n", err, flp->cyls,
-	       hfe_trd_at(flp, 4, img, 2) ? "yes" : "no", hfe_trd_at(flp, 6, img, 2) ? "yes" : "no",
-	       hfe_trd_at(flp, 8, img, 4) ? "yes" : "no");
-	flpDestroy(flp);
-	memcpy(g, f, len);
-	g[9] = 40;			// 40 cylinders: saved as 40, and as 46 once cylinder 45 is formatted
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
-	unsigned char* h40 = NULL;
-	size_t l40 = 0;
-	hfe_save(flp, back, &h40, &l40);
-	printf("  40 cylinders: err %d, saved with %d", err, h40 ? h40[9] : -1);
-	free(h40);
-	diskFormTRDTrack(flp, 90, img);
-	hfe_save(flp, back, &h40, &l40);
-	printf(", cylinder 45 formatted: %d\n", h40 ? h40[9] : -1);
-	free(h40);
-	flpDestroy(flp);
-	memcpy(g, f, len);
-	g[0x14] = 0x00;			// write protected
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
+	static const struct {
+		const char* what;
+		int at[3];		// header bytes set, at 0 the list ends
+		int val[3];
+		int touch;		// the side-track formatted, -1 none
+	} hdr[] = {
+		{"double step", {9, 0x15}, {40, 0x00}, -1},	// a Gotek gives cylinder n for 2n and 2n+1
+		{"40 cylinders", {9}, {40}, 90},		// saved as 40, as 46 once cylinder 45 is formatted
+		{"write protected", {0x14}, {0x00}, -1},
+		{"v2", {8}, {1}, -1},				// read as v1, saved as v2
+		{"one side", {10}, {1}, 3},			// two once side 1 is formatted
+		{"HxC's header", {0x0e, 0x0f, 0x10}, {0, 0, 6}, 3},	// RPM 0, interface 6: kept
+		{"500 kbit/s", {0x0c, 0x0d}, {500 & 0xff, 500 >> 8}, -1},	// on a DD drive: written anew, at 250
+		{"FM", {0x0b}, {2}, 3},				// reads blank; a formatted track makes it MFM
+		{"track 0 FM", {0x16, 0x17}, {0x00, 2}, 0},	// track 0's own encoding
+	};
 	unsigned char* h = NULL;
 	size_t hl = 0;
-	hfe_save(flp, back, &h, &hl);
-	printf("  write protected: err %d, protect %d, saved with %.2X\n", err, flp->protect, h ? h[0x14] : 0);
-	free(h);
-	flpDestroy(flp);
-	memcpy(g, f, len);
-	g[8] = 1;			// v2: read as v1, saved as v2
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
-	h = NULL;
-	hfe_save(flp, back, &h, &hl);
-	printf("  v2: err %d, v%d, track 0 as the TRD: %s, saved: %s\n", err, flp->hfe, hfe_trd_track(flp, 0, img) ? "yes" : "no", h ? hfe_sign(h) : "-");
-	free(h);
-	flpDestroy(flp);
-	memcpy(g, f, len);
-	g[10] = 1;			// one side: saved with one, with two once side 1 is formatted
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
-	h = NULL;
-	hfe_save(flp, back, &h, &hl);
-	printf("  one side: err %d, saved with %d", err, h ? h[10] : -1);
-	free(h);
-	diskFormTRDTrack(flp, 3, img);
-	h = NULL;
-	hfe_save(flp, back, &h, &hl);
-	printf(", side 1 formatted: %d\n", h ? h[10] : -1);
-	free(h);
-	flpDestroy(flp);
-	memcpy(g, f, len);
-	g[0x0e] = g[0x0f] = 0;		// HxC's RPM 0 and interface mode 6: kept, untouched or not
-	g[0x10] = 6;
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
-	h = NULL;
-	hfe_save(flp, back, &h, &hl);
-	printf("  HxC's header: err %d, saved with RPM %d, interface %d", err, h ? h[0x0e] | (h[0x0f] << 8) : -1, h ? h[0x10] : -1);
-	free(h);
-	diskFormTRDTrack(flp, 3, img);
-	h = NULL;
-	hfe_save(flp, back, &h, &hl);
-	printf(", a track formatted: RPM %d, interface %d\n", h ? h[0x0e] | (h[0x0f] << 8) : -1, h ? h[0x10] : -1);
-	free(h);
-	flpDestroy(flp);
-	memcpy(g, f, len);
-	g[0x0c] = 500 & 0xff;		// 500 kbit/s on a DD drive: every track written anew, at 250
-	g[0x0d] = 500 >> 8;
-	write_file(hfe, g, len);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, hfe);
-	h = NULL;
-	hfe_save(flp, back, &h, &hl);
-	printf("  500 kbit/s: err %d, saved at %d kbit/s", err, h ? h[0x0c] | (h[0x0d] << 8) : -1);
-	free(h);
-	flpDestroy(flp);
-	flp = flpCreate(0, dummy_irq, NULL);
-	err = hfe_read(flp, back);
-	printf(", read back: err %d, track 0 as the TRD: %s\n", err, hfe_trd_track(flp, 0, img) ? "yes" : "no");
-	flpDestroy(flp);
+	for (int i = 0; i < (int)(sizeof(hdr) / sizeof(hdr[0])); i++) {
+		memcpy(g, f, len);
+		for (int k = 0; (k < 3) && hdr[i].at[k]; k++)
+			g[hdr[i].at[k]] = hdr[i].val[k];
+		write_file(hfe, g, len);
+		flp = flpCreate(0, dummy_irq, NULL);
+		err = hfe_read(flp, hfe);
+		unsigned char* h2 = NULL;
+		h = NULL;
+		hfe_save(flp, back, &h, &hl);
+		if (hdr[i].touch >= 0) {
+			diskFormTRDTrack(flp, hdr[i].touch, img + hdr[i].touch * 4096);
+			hfe_save(flp, back, &h2, &hl);
+		}
+		printf("  %s: err %d", hdr[i].what, err);
+		switch (i) {
+			case 0:
+				printf(", %d cylinders, cylinder 1 at 2 and 3: %s %s, cylinder 2 at 4: %s\n", flp->cyls,
+				       hfe_trd_at(flp, 4, img, 2) ? "yes" : "no", hfe_trd_at(flp, 6, img, 2) ? "yes" : "no",
+				       hfe_trd_at(flp, 8, img, 4) ? "yes" : "no");
+				break;
+			case 1:
+				printf(", saved with %d, cylinder 45 formatted: %d\n", h ? h[9] : -1, h2 ? h2[9] : -1);
+				break;
+			case 2:
+				printf(", protect %d, saved with %.2X\n", flp->protect, h ? h[0x14] : 0);
+				break;
+			case 3:
+				printf(", v%d, track 0 as the TRD: %s, saved: %s\n", flp->hfe, hfe_trd_at(flp, 0, img, 0) ? "yes" : "no", h ? hfe_sign(h) : "-");
+				break;
+			case 4:
+				printf(", saved with %d, side 1 formatted: %d\n", h ? h[10] : -1, h2 ? h2[10] : -1);
+				break;
+			case 5:
+				printf(", saved with RPM %d, interface %d, a track formatted: RPM %d, interface %d\n",
+				       h ? h[0x0e] | (h[0x0f] << 8) : -1, h ? h[0x10] : -1, h2 ? h2[0x0e] | (h2[0x0f] << 8) : -1, h2 ? h2[0x10] : -1);
+				break;
+			case 6:
+				printf(", saved at %d kbit/s", h ? h[0x0c] | (h[0x0d] << 8) : -1);
+				break;
+			case 7:
+				printf(", track 0 as the TRD: %s, saved with encoding %d, a track formatted: %d, track 0 its own %.2X %.2X",
+				       hfe_trd_at(flp, 0, img, 0) ? "yes" : "no", h ? h[0x0b] : -1, h2 ? h2[0x0b] : -1, h2 ? h2[0x16] : 0, h2 ? h2[0x17] : 0);
+				break;
+			case 8:
+				printf(", saved with its own %.2X %.2X, track 0 formatted: %.2X %.2X, encoding %d",
+				       h ? h[0x16] : 0, h ? h[0x17] : 0, h2 ? h2[0x16] : 0, h2 ? h2[0x17] : 0, h2 ? h2[0x0b] : -1);
+				break;
+		}
+		free(h);
+		free(h2);
+		h = NULL;
+		flpDestroy(flp);
+		if (i >= 6) {
+			// read back: the track as it was (500 kbit/s) or as formatted (FM)
+			int t = (hdr[i].touch >= 0) ? hdr[i].touch : 0;
+			flp = flpCreate(0, dummy_irq, NULL);
+			err = hfe_read(flp, back);
+			printf(", read back: err %d, track %d as the TRD: %s\n", err, t, hfe_trd_at(flp, t, img, t) ? "yes" : "no");
+			flpDestroy(flp);
+		}
+	}
 	static const struct {int at; int val; const char* what;} bad[] = {
 		{8, 2, "v1 rev 2"}, {0, 'X', "another signature"}, {9, 0, "no tracks"}, {10, 3, "3 sides"}, {12, 0, "bitrate 0"}
 	};
@@ -1814,7 +1798,7 @@ static void hfe_cases(const char* tmp, const char* tmp_b) {
 	write_file(hfe, f, (f[0x200 + 40 * 4] | (f[0x201 + 40 * 4] << 8)) * 0x200 + 0x1000);
 	flp = flpCreate(0, dummy_irq, NULL);
 	err = hfe_read(flp, hfe);
-	printf("  cut at cylinder 40: err %d, %d cylinders, cylinder 39 as the TRD: %s\n", err, flp->cyls, hfe_trd_track(flp, 78, img) ? "yes" : "no");
+	printf("  cut at cylinder 40: err %d, %d cylinders, cylinder 39 as the TRD: %s\n", err, flp->cyls, hfe_trd_at(flp, 78, img, 78) ? "yes" : "no");
 	flpDestroy(flp);
 
 	// A track longer than the drive's, as HxC writes some: 20 bytes more of gap
@@ -1867,7 +1851,7 @@ static void hfe_cases(const char* tmp, const char* tmp_b) {
 		flp = flpCreate(0, dummy_irq, NULL);
 		err = hfe_read(flp, hfe);
 		printf("  %d bytes a revolution: err %d, track 0's sectors as the TRD: %s, track 1's: %s\n", nside / 2, err,
-		       hfe_trd_track(flp, 0, img) ? "yes" : "no", hfe_trd_track(flp, 1, img) ? "yes" : "no");
+		       hfe_trd_at(flp, 0, img, 0) ? "yes" : "no", hfe_trd_at(flp, 1, img, 1) ? "yes" : "no");
 		h = NULL;
 		hfe_save(flp, back, &h, &hl);
 		int cs = h && (h[0x202] == g2[0x202]) && (h[0x203] == g2[0x203]);
@@ -1967,6 +1951,31 @@ static void hfe_cases(const char* tmp, const char* tmp_b) {
 	hfe_read(flp, back);
 	diskGetSectorData(flp, 11, 5, img, 256);
 	printf("  read back: the sector as written: %s\n", !memcmp(img, sec, 256) ? "yes" : "no");
+	flpDestroy(flp);
+
+	// a sector numbered 0, as protections have: mapped, read by its number
+	printf("== hfe/r0\n");
+	flp = flpCreate(0, dummy_irq, NULL);
+	hfe_read(flp, hfe);
+	static Sector rs[4];
+	for (int k = 0; k < 4; k++) {
+		memset(&rs[k], 0, sizeof(Sector));
+		rs[k].trk = 2;
+		rs[k].head = 1;
+		rs[k].sec = k;
+		rs[k].sz = 1;
+		rs[k].type = 0xfb;
+		rs[k].crc = -1;
+		for (int i = 0; i < 256; i++) rs[k].data[i] = (i + k * 37) & 0xff;
+	}
+	diskFormTrack(flp, 5, rs, 4);
+	hfe_save(flp, back, NULL, NULL);
+	flpDestroy(flp);
+	flp = flpCreate(0, dummy_irq, NULL);
+	hfe_read(flp, back);
+	int r0 = diskGetSectorData(flp, 5, 0, sec, 256);
+	printf("  read back: sector 0 mapped: %s, its data: %s\n", flp->data[5].map[0] ? "yes" : "no",
+	       (r0 && !memcmp(sec, rs[0].data, 256)) ? "yes" : "no");
 	flpDestroy(flp);
 
 	free(g);
@@ -2157,13 +2166,6 @@ int main(int ac, char** av) {
 	snprintf(tmp, sizeof(tmp), "%s/dsk-bench-%d.dsk", tdir, (int)(sizeof(void*)));
 	if ((ac > 3) && !strcmp(av[1], "-pair"))
 		return hfe_pair(av[2], av[3]);
-	if ((ac > 3) && !strcmp(av[1], "-tohfe")) {
-		Floppy* flp = flpCreate(0, dummy_irq, NULL);
-		int err = hfe_any_read(flp, av[2]);
-		if (!err) err = !hfe_save(flp, av[3], NULL, NULL);
-		flpDestroy(flp);
-		return err;
-	}
 	if ((ac > 1) && !strcmp(av[1], "-hfe")) {
 		make_image();
 		return hfe_sweep(ac - 2, av + 2, tmp);

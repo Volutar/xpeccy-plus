@@ -111,8 +111,7 @@ static unsigned hfe_rand(unsigned* s) {
 // The MFM data separator: bytes from the cells, the byte phase locked on every
 // A1 mark; before the first one the phase is that mark's, and a shift at a mark
 // drops the partial byte. mark[]: 1 for an A1 that is a mark (may be NULL).
-// seed: a read of the random cells (0: they read as 0). The bytes past max are
-// counted, not stored.
+// seed: a read of the random cells (0: they read as 0). At most max bytes.
 static int hfe_mfm_decode(const hfeCells* c, unsigned char* dst, unsigned char* mark, int max, unsigned seed) {
 	int n = c->len;
 	if (n < 16) return 0;
@@ -145,7 +144,7 @@ static int hfe_mfm_decode(const hfeCells* c, unsigned char* dst, unsigned char* 
 	int pos = ns ? (sync[0] & 15) : 0;
 	int k = 0;		// the next mark
 	int cnt = 0;
-	while (pos + 16 <= n) {
+	while ((pos + 16 <= n) && (cnt < max)) {
 		int at = 0;
 		while ((k < ns) && (sync[k] < pos)) k++;
 		if ((k < ns) && (sync[k] < pos + 16)) {
@@ -156,10 +155,8 @@ static int hfe_mfm_decode(const hfeCells* c, unsigned char* dst, unsigned char* 
 		unsigned char b = 0;
 		for (int j = 1; j < 16; j += 2)
 			b = (b << 1) | CELL(pos + j);
-		if (cnt < max) {
-			dst[cnt] = b;
-			if (mark) mark[cnt] = at;
-		}
+		dst[cnt] = b;
+		if (mark) mark[cnt] = at;
 		cnt++;
 		pos += 16;
 	}
@@ -172,17 +169,16 @@ static int hfe_mfm_decode(const hfeCells* c, unsigned char* dst, unsigned char* 
 // A track longer than the drive's (HxC writes some that way, at the same bit
 // rate): keep[] says which bytes stay. The marks, the IDs and the data fields
 // stay whole; runs of one byte out in the gaps give up their ends, the longest
-// first, down to 4. What that cannot take off goes off the end.
-static void hfe_fit(const unsigned char* b, const unsigned char* mark, int n, int tlen, unsigned char* keep) {
+// first, down to 4. What that cannot take off goes off the end. 0: no memory.
+static int hfe_fit(const unsigned char* b, const unsigned char* mark, int n, int tlen, unsigned char* keep) {
 	unsigned char* fixed = (unsigned char*)calloc(n, 1);
 	int* rst = (int*)malloc(sizeof(int) * (n / 5 + 1));
 	int* rlen = (int*)malloc(sizeof(int) * (n / 5 + 1));
-	memset(keep, 1, n);
 	if (!fixed || !rst || !rlen) {
 		free(fixed);
 		free(rst);
 		free(rlen);
-		return;
+		return 0;
 	}
 	int size = 2;		// the last ID's N
 	for (int i = 0; i < n; i++) {
@@ -239,6 +235,7 @@ static void hfe_fit(const unsigned char* b, const unsigned char* mark, int n, in
 	free(fixed);
 	free(rst);
 	free(rlen);
+	return 1;
 }
 
 // the bytes keep[] holds, at most max of them
@@ -275,15 +272,16 @@ static void hfe_mark_fields(flpTrack* t, const unsigned char* mark, int len) {
 			end = (end < len) ? end - 12 : len;	// up to the next mark's sync zeros
 			for (int k = j + 1; k < end; k++)
 				t->field[k] = ((b[j] & 0xfe) == 0xfa) ? 2 : 3;
-			if ((r > 0) && !t->map[r]) t->map[r] = j + 1;
+			if ((r >= 0) && !t->map[r]) t->map[r] = j + 1;
 			r = -1;
 		}
 		i = j;
 	}
 }
 
-// One side into drive track tr: its bytes and fields, its weak runs, its cells kept
-static void hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, int ver, int fm) {
+// One side into drive track tr: its bytes and fields, its weak runs, its cells
+// kept. 0: no memory.
+static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, int ver, int fm) {
 	int tlen = flp->trklen;
 	unsigned char* trk = (unsigned char*)malloc(HFE_LONG);
 	unsigned char* mark = (unsigned char*)calloc(HFE_LONG, 1);
@@ -295,8 +293,10 @@ static void hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, i
 		free(mark);
 		free(keep);
 		hfe_cells_free(&c);
-		return;
+		return 0;
 	}
+	int ok = 1;
+	memset(keep, 1, HFE_LONG);		// a weak read may decode longer than the first
 	if (fm || (c.len < 16)) {
 		// no cells, or FM: the FDCs here are MFM only, and an FM track reads as
 		// unformatted, as it does on a drive in MFM mode
@@ -306,10 +306,9 @@ static void hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, i
 	} else {
 		memset(trk, 0x4e, HFE_LONG);
 		int got = hfe_mfm_decode(&c, trk, mark, HFE_LONG, c.anyrnd ? 1 : 0);
-		if (got > HFE_LONG) got = HFE_LONG;
 		int fit = (got > tlen);
 		if (fit) {
-			hfe_fit(trk, mark, got, tlen, keep);
+			ok = hfe_fit(trk, mark, got, tlen, keep);
 			hfe_squeeze(mark, keep, got, tlen);
 			int left = hfe_squeeze(trk, keep, got, HFE_LONG);
 			xlog(XLG_FILE, XLL_INFO, "HFE: TRK %i is %i bytes: %i kept, its gaps cut short", tr, got, (left < tlen) ? left : tlen);
@@ -317,16 +316,16 @@ static void hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, i
 		flpPutTrack(flp, tr, trk, tlen);
 		memset(mark + tlen, 0, HFE_LONG - tlen);
 		hfe_mark_fields(&flp->data[tr], mark, tlen);
-		if (c.anyrnd) {
+		if (ok && c.anyrnd) {
 			// random cells: reads made up of it, where they differ a weak run
 			unsigned char* rd = (unsigned char*)malloc((size_t)HFE_LONG * HFE_WEAK_READS);
+			ok = (rd != NULL);
 			if (rd) {
 				memcpy(rd, trk, tlen);
 				for (int k = 1; k < HFE_WEAK_READS; k++) {
 					unsigned char* p = rd + k * tlen;
 					memset(trk, 0x4e, HFE_LONG);
 					int g = hfe_mfm_decode(&c, trk, NULL, HFE_LONG, 0x9e3779b9u * (unsigned)(tr * HFE_WEAK_READS + k + 1));
-					if (g > HFE_LONG) g = HFE_LONG;
 					if (fit) hfe_squeeze(trk, keep, g, HFE_LONG);
 					memcpy(p, trk, tlen);
 				}
@@ -356,6 +355,8 @@ static void hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, i
 							memcpy(w + k * len, rd + k * tlen + st, len);
 						flp_add_weak(flp, tr, st, len, HFE_WEAK_READS, w, 1);
 						free(w);
+					} else {
+						ok = 0;
 					}
 					i = end;
 				}
@@ -364,27 +365,12 @@ static void hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, i
 		}
 	}
 	flp_keep_raw(flp, tr, src, n, FLP_RAW_HFE1 + ver - 1);
+	if ((n > 0) && !flp->data[tr].raw) ok = 0;
 	hfe_cells_free(&c);
 	free(trk);
 	free(mark);
 	free(keep);
-}
-
-static unsigned char* hfe_file(const char* name, long* len) {
-	FILE* file = fopen(name, "rb");
-	if (!file) return NULL;
-	unsigned char* buf = NULL;
-	size_t sz = fgetSize(file);
-	if ((sz >= 0x200) && (sz <= HFE_MAX_FILE) && (buf = (unsigned char*)malloc(sz))) {
-		if (fread(buf, 1, sz, file) == sz) {
-			*len = (long)sz;
-		} else {
-			free(buf);
-			buf = NULL;
-		}
-	}
-	fclose(file);
-	return buf;
+	return ok;
 }
 
 // 1-3, the version of an HFE header; 0 none
@@ -412,7 +398,7 @@ static int hfe_side(const unsigned char* buf, long len, long toff, int side, uns
 
 int hfe_read(Floppy* flp, const char* name) {
 	long len = 0;
-	unsigned char* buf = hfe_file(name, &len);
+	unsigned char* buf = file_load(name, 0x200, HFE_MAX_FILE, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ver = hfe_version(buf);
 	int ntrk = buf[9];
@@ -428,7 +414,8 @@ int hfe_read(Floppy* flp, const char* name) {
 	diskClear(flp);
 	unsigned char* side = (unsigned char*)malloc(0x8000);
 	int cyls = 0;
-	for (int i = 0; side && (i < ntrk) && (lut + i * 4 + 4 <= len); i++) {
+	int ok = (side != NULL);
+	for (int i = 0; ok && (i < ntrk) && (lut + i * 4 + 4 <= len); i++) {
 		long toff = (long)hfe_le16(buf + lut + i * 4) * 0x200;
 		int n = hfe_le16(buf + lut + i * 4 + 2) / 2;		// a side: half, exactly
 		for (int s = 0; s < nsid; s++) {
@@ -440,12 +427,19 @@ int hfe_read(Floppy* flp, const char* name) {
 			for (int d = 0; d < (dstep ? 2 : 1); d++) {
 				int cyl = dstep ? (i * 2 + d) : i;
 				if (cyl > 127) continue;
-				hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM));
+				if (!hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM)))
+					ok = 0;
 				if (cyl + 1 > cyls) cyls = cyl + 1;
 			}
 		}
 	}
 	free(side);
+	if (!ok) {
+		// no memory: no half-read disk (saved back, its empty tracks would go in)
+		diskClear(flp);
+		free(buf);
+		return ERR_CANT_OPEN;
+	}
 	flp->cyls = cyls;
 	flp_insert(flp, name);
 	flp->hfe = ver;
@@ -465,7 +459,7 @@ int loadHFE(Computer* comp, const char* name, int drv) {
 // TR-DOS disk, 2 a +3 one. -1: not an HFE, or no IDs there.
 int hfe_sector_size(const char* name) {
 	long len = 0;
-	unsigned char* buf = hfe_file(name, &len);
+	unsigned char* buf = file_load(name, 0x200, HFE_MAX_FILE, &len);
 	if (!buf) return -1;
 	int res = -1;
 	int ver = hfe_version(buf);
@@ -479,11 +473,9 @@ int hfe_sector_size(const char* name) {
 		memset(&c, 0, sizeof(c));
 		if (side && trk && hfe_cells(&c, side, hfe_side(buf, len, toff, 0, side, n), ver == 3)) {
 			int got = hfe_mfm_decode(&c, trk, NULL, HFE_LONG, 0);
-			if (got > HFE_LONG) got = HFE_LONG;
 			int cnt[4] = {0, 0, 0, 0};
 			for (int i = 0; i + 8 <= got; i++) {
-				if ((trk[i] == 0xa1) && (trk[i + 1] == 0xa1) && (trk[i + 2] == 0xa1) && (trk[i + 3] == 0xfe))
-					cnt[trk[i + 7] & 3]++;
+				if (dsk_is_mark(trk + i, 1)) cnt[trk[i + 7] & 3]++;
 			}
 			for (int k = 0; k < 4; k++) {
 				if (cnt[k] && ((res < 0) || (cnt[k] > cnt[res]))) res = k;
@@ -589,6 +581,23 @@ static void hfe_pad(unsigned char* s, int len, int size, int v3) {
 		s[i] = v3 ? HFE3_NOP : (len >= 2) ? s[len - 2 + ((i - len) & 1)] : 0x55;
 }
 
+// nothing on the track: every byte 0, as a blank one reads in
+static int trk_blank(Floppy* flp, int tr) {
+	for (int i = 0; i < flp->trklen; i++) {
+		if (flp->data[tr].byte[i]) return 0;
+	}
+	return 1;
+}
+
+// a track that goes back as the file's cells: read in from it, not written on
+static int hfe_kept(const flpTrack* t, int keep, int ver) {
+	return keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1);
+}
+
+static int hfe_enc_fm(int e) {
+	return (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM);
+}
+
 // The disk as an HFE file in memory: the version it was read from, v3 when it has
 // weak sectors, v1 when it came from another image. NULL if there is no room; free() it.
 unsigned char* hfe_build(Floppy* flp, size_t* len) {
@@ -599,9 +608,7 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	if (flp->hfe && flp->cyls) {
 		cyls = flp->cyls;
 		for (int tr = 255; tr >= cyls * 2; tr--) {
-			int i = 0;
-			while ((i < flp->trklen) && !flp->data[tr].byte[i]) i++;
-			if (i < flp->trklen) {
+			if (!trk_blank(flp, tr)) {
 				cyls = (tr >> 1) + 1;
 				break;
 			}
@@ -619,9 +626,7 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 		for (int i = 0; (sides < 2) && (i < cyls); i++) {
 			flpTrack* t = &flp->data[(i << 1) | 1];
 			if (t->raw && (t->rawfmt >= FLP_RAW_HFE1)) continue;	// as read in
-			for (int k = 0; (k < flp->trklen) && (sides < 2); k++) {
-				if (t->byte[k]) sides = 2;
-			}
+			if (!trk_blank(flp, (i << 1) | 1)) sides = 2;
 		}
 	}
 	int ver = flp->hfe ? flp->hfe : 1;
@@ -634,11 +639,14 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	int toff[256];
 	int tsize[256];
 	size_t total = 0x200 * (1 + lutblk);
+	int made = 0;		// sides made anew: MFM
 	for (int i = 0; i < cyls; i++) {
 		int most = 0;
 		for (int s = 0; s < sides; s++) {
 			flpTrack* t = &flp->data[(i << 1) | s];
-			int n = (keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1)) ? t->rawlen : elen * 2;
+			int kept = hfe_kept(t, keep, ver);
+			int n = kept ? t->rawlen : elen * 2;
+			if (!kept) made = 1;
 			if (n > most) most = n;
 		}
 		toff[i] = (int)(total / 0x200);
@@ -671,6 +679,18 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	if (keep) {
 		memcpy(img + 0x0b, flp->hfeHead + 0x0b, 7);		// encoding, rate, RPM, interface, 0x11
 		memcpy(img + 0x16, flp->hfeHead + 0x16, 4);		// track 0's own encodings
+		// a side made anew is MFM: under an FM encoding it would read back blank.
+		// The file's FM becomes MFM then, and a side of track 0 keeps what it is.
+		if (made && hfe_enc_fm(img[0x0b])) img[0x0b] = 0x00;
+		for (int s = 0; s < sides; s++) {
+			unsigned char* a = img + 0x16 + s * 2;		// 0x00: its own encoding, a[1]
+			int was = (a[0] == 0x00) ? a[1] : flp->hfeHead[0x0b];
+			int want = hfe_kept(&flp->data[s], keep, ver) ? was : 0x00;
+			if (hfe_enc_fm((a[0] == 0x00) ? a[1] : img[0x0b]) == hfe_enc_fm(want)) continue;
+			int own = (hfe_enc_fm(want) != hfe_enc_fm(img[0x0b]));
+			a[0] = own ? 0x00 : 0xff;
+			a[1] = own ? want : 0xff;
+		}
 	}
 	for (int i = 0; i < cyls; i++) {
 		img[0x200 + i * 4] = toff[i] & 0xff;
@@ -683,7 +703,7 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 			flpTrack* t = &flp->data[tr];
 			if (s >= sides) {
 				clen[s] = 0;
-			} else if (keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1)) {
+			} else if (hfe_kept(t, keep, ver)) {
 				memcpy(cells[s], t->raw, t->rawlen);
 				clen[s] = t->rawlen;
 			} else {
@@ -706,17 +726,5 @@ int saveHFE(Computer* comp, const char* name, int drv) {
 	size_t len = 0;
 	unsigned char* img = hfe_build(flp, &len);
 	if (!img) return ERR_CANT_OPEN;
-	FILE* file = fopen(name, "wb");
-	int err = ERR_CANT_OPEN;
-	if (file) {
-		if (fwrite(img, 1, len, file) == len)
-			err = ERR_OK;
-		fclose(file);
-	}
-	free(img);
-	if (err == ERR_OK) {
-		flp_set_path(flp, name);
-		flp->changed = 0;
-	}
-	return err;
+	return disk_save_img(flp, name, img, len);
 }

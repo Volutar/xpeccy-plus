@@ -221,6 +221,8 @@ void fputi(int, FILE*);
 void fputw(unsigned short, FILE*);
 
 size_t fgetSize(FILE*);
+unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len);
+int disk_save_img(Floppy*, const char* name, unsigned char* img, size_t len);
 FILE* fopen_tmp(void);
 unsigned int freadLen(FILE*,int);
 void fputwLE(FILE*, unsigned short);
@@ -440,6 +442,7 @@ int loadDSK(Computer*,const char*,int);
 int dsk_read(Floppy*, const char*);
 int saveDSK(Computer*,const char*,int);
 unsigned char* dsk_build(Floppy*, size_t* len);	// the .dsk file in memory, malloc'd
+int dsk_is_mark(const unsigned char* p, int fe);	// A1 A1 A1 and FE (fe), or a data mark F8..FB
 
 int loadTD0(Computer*,const char*,int);
 int td0_read(Floppy*, const char*);

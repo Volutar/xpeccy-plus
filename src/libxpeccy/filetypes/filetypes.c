@@ -41,6 +41,42 @@ size_t fgetSize(FILE* file) {
 	return res;
 }
 
+// A whole file in memory (malloc), if its size is lo..hi; NULL otherwise
+unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len) {
+	FILE* file = fopen(name, "rb");
+	if (!file) return NULL;
+	unsigned char* buf = NULL;
+	size_t sz = fgetSize(file);
+	if ((sz >= lo) && (sz <= hi) && (buf = (unsigned char*)malloc(sz))) {
+		if (fread(buf, 1, sz, file) == sz) {
+			*len = (long)sz;
+		} else {
+			free(buf);
+			buf = NULL;
+		}
+	}
+	fclose(file);
+	return buf;
+}
+
+// A disk image made in memory written out as name (img freed): the drive then
+// holds that file, unchanged
+int disk_save_img(Floppy* flp, const char* name, unsigned char* img, size_t len) {
+	FILE* file = fopen(name, "wb");
+	int err = ERR_CANT_OPEN;
+	if (file) {
+		if (fwrite(img, 1, len, file) == len)
+			err = ERR_OK;
+		fclose(file);
+	}
+	free(img);
+	if (err == ERR_OK) {
+		flp_set_path(flp, name);
+		flp->changed = 0;
+	}
+	return err;
+}
+
 // A scratch file to unpack into. Not tmpfile(): on Windows that asks for its
 // file in the root of the current drive, which an ordinary user cannot write
 // to, so it always failed and took the caller with it. This makes one in the

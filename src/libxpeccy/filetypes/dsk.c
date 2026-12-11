@@ -155,7 +155,7 @@ static void dsk_form(Floppy* flp, int tr, dskSec* s, int n, int gap3) {
 	}
 }
 
-static int dsk_is_mark(const unsigned char* p, int fe) {
+int dsk_is_mark(const unsigned char* p, int fe) {
 	return (p[0] == 0xa1) && (p[1] == 0xa1) && (p[2] == 0xa1)
 		&& (fe ? (p[3] == 0xfe) : ((p[3] & 0xfc) == 0xf8));	// F8..FB: a data mark
 }
@@ -239,26 +239,9 @@ static const unsigned char* dsk_weak_reads(unsigned char* dst, const unsigned ch
 	return dst;
 }
 
-static unsigned char* dsk_file(const char* name, long* len) {
-	FILE* file = fopen(name, "rb");
-	if (!file) return NULL;
-	unsigned char* buf = NULL;
-	size_t sz = fgetSize(file);
-	if ((sz > 0) && (sz < 0x4000000) && (buf = (unsigned char*)malloc(sz))) {
-		if (fread(buf, 1, sz, file) == sz) {
-			*len = (long)sz;
-		} else {
-			free(buf);
-			buf = NULL;
-		}
-	}
-	fclose(file);
-	return buf;
-}
-
 int dsk_read(Floppy* flp, const char* name) {
 	long len = 0;
-	unsigned char* buf = dsk_file(name, &len);
+	unsigned char* buf = file_load(name, 1, 0x3ffffff, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ext = -1;
 	if (len < 0x100) {
@@ -550,18 +533,5 @@ int saveDSK(Computer* comp, const char* name, int drv) {
 	size_t len = 0;
 	unsigned char* img = dsk_build(flp, &len);
 	if (!img) return flp_wide(flp) ? ERR_DSK_WIDE : ERR_CANT_OPEN;
-	FILE* file = fopen(name, "wb");
-	int err = ERR_CANT_OPEN;
-	if (file) {
-		if (fwrite(img, 1, len, file) == len)
-			err = ERR_OK;
-		fclose(file);
-	}
-	free(img);
-	if (err == ERR_OK) {
-		// update name
-		flp_set_path(flp, name);
-		flp->changed = 0;
-	}
-	return err;
+	return disk_save_img(flp, name, img, len);
 }
