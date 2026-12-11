@@ -1,0 +1,31 @@
+== pack
+5.25" drive, by Volutar, 44100 Hz
+tracks 83; a step's mid 1302 samples after it, chained within 273, let go 11025 behind
+1616423 samples, hash 6f75cbcf57a0a030
+every head's lead inside it: ok
+every case chain read: ok
+== seek
+0 to 40: 15982 samples, the same: ok; heard 24.8 ms after the step
+40 to 0: 16574 samples, the same: ok; heard 22.4 ms after the step
+0 to 83: 27513 samples, the same: ok; heard 24.8 ms after the step
+83 to 0: 27895 samples, the same: ok; heard 23.8 ms after the step
+10 to 11: 5907 samples, the same: ok; heard 23.4 ms after the step
+50 to 49: 6250 samples, the same: ok; heard 21.3 ms after the step
+5 to 80: 25336 samples, the same: ok; heard 25.0 ms after the step
+80 to 3: 26217 samples, the same: ok; heard 25.1 ms after the step
+20 to 60: 16113 samples, the same: ok; heard 23.9 ms after the step
+== joins
+3 ms: 192 steps, 198 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 186, own head 0
+6 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
+12 ms: 192 steps, 280 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 2, own head 184
+20 ms: 192 steps, 382 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
+30 ms: 192 steps, 384 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
+0.02 ms: 192 steps, 166 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 154, own head 0
+== motor
+on, off, on in its run-down, off: no jump past the recordings' own or the loop's: ok
+it runs down and stops: ok
+== output
+48000, open: 384000 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+48000, in a case: 384000 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+44100, open: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+44100, in a case: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok

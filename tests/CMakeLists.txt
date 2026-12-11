@@ -93,6 +93,11 @@ target_include_directories(npcard-bench PRIVATE ${MONO})
 target_link_libraries(npcard-bench xpeccycore)
 set_target_properties(npcard-bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)	# the guest's cache: std::filesystem
 
+# the floppy drives' sound from the pack the app ships: the app's own source, dr_flac (public domain)
+set(DRFLAC ${XROOT}/thirdparty/dr_flac)
+add_executable(drivesound-bench core/drivesound/main.cpp ${XROOT}/src/xcore/drivesound.cpp ${DRFLAC}/dr_flac.c)
+target_include_directories(drivesound-bench PRIVATE ${XROOT}/src/xcore ${DRFLAC})
+
 # netplay's stream between two sides in virtual time over a simulated path: the app's own source
 add_executable(npchan-bench core/npchan/main.cpp ${XROOT}/src/xcore/netplay_chan.cpp)
 
@@ -118,4 +123,5 @@ if(MINGW)
 	target_link_options(siblings-bench PRIVATE -static)
 	target_link_options(npcard-bench PRIVATE -static)
 	target_link_options(npchan-bench PRIVATE -static)
+	target_link_options(drivesound-bench PRIVATE -static)
 endif()
