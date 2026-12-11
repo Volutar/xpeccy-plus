@@ -46,6 +46,8 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	btnSave = diskButton(":/images/floppy.png", "Save the changes to the disk's own file");
 	btnSaveAs = diskButton(":/images/save-as.png", "Save the disk to a new file");
 	btnEject = diskButton(":/images/tape-eject.png", "Eject");
+	btnDoor = diskButton(":/images/fdd-door.png", "Door open: the disk stays in, the drive reads nothing");
+	btnDoor->setCheckable(true);
 	btnPrev = diskButton(":/images/tape-prev.png", "Previous disk of the set");
 	btnNext = diskButton(":/images/tape-next.png", "Next disk of the set");
 	btnPrev->setObjectName("diskPrev");
@@ -58,6 +60,7 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	top->addWidget(btnSave);
 	top->addWidget(btnSaveAs);
 	top->addWidget(btnEject);
+	top->addWidget(btnDoor);
 	top->addSpacing(6);
 	top->addWidget(btnPrev);
 	top->addWidget(btnNext);
@@ -101,6 +104,7 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	connect(btnSave, &QToolButton::released, this, [this]() {doOp(DW_SAVE);});
 	connect(btnSaveAs, &QToolButton::released, this, [this]() {doOp(DW_SAVE_AS);});
 	connect(btnEject, &QToolButton::released, this, [this]() {doOp(DW_EJECT);});
+	connect(btnDoor, &QToolButton::clicked, this, [this]() {doOp(DW_DOOR);});
 	connect(btnPrev, &QToolButton::released, this, [this]() {if (side && (drive() >= 0)) side(drive(), -1);});
 	connect(btnNext, &QToolButton::released, this, [this]() {if (side && (drive() >= 0)) side(drive(), 1);});
 	connect(protect, &QCheckBox::clicked, this, [this](bool on) {
@@ -186,7 +190,7 @@ static QString trd_label(const unsigned char* sys) {
 QByteArray xDiskWin::driveState(int drv) {
 	Floppy* flp = conf.zx->dif->flp[drv];
 	QByteArray res;
-	res.append(char(flp->insert | (flp->changed << 1) | (flp->protect << 2)));
+	res.append(char(flp->insert | (flp->changed << 1) | (flp->protect << 2) | (flp_door_open(flp) << 3)));
 	if (flp->path) res.append(flp->path);
 	unsigned char buf[256];
 	p3Disk dsk;
@@ -307,6 +311,9 @@ void xDiskWin::fillDrive(Floppy* flp) {
 	btnSave->setEnabled(file);
 	btnSaveAs->setEnabled(in);
 	btnEject->setEnabled(in);
+	btnDoor->setVisible(conf.zx->dif->type == DIF_BDI);	// the Beta's 5.25" drives have a lever
+	btnDoor->setEnabled(in);
+	btnDoor->setChecked(in && flp_door_open(flp));
 	fillSides();
 	protect->setEnabled(fit);
 	protect->setChecked(flp && flp->protect);

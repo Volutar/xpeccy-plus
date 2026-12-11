@@ -333,6 +333,12 @@ void MainWin::fillDrivesMenu() {
 		act->setEnabled(flp->insert);
 		act = m->addAction(QIcon(":/images/tape-eject.png"), "Eject", this, [this, i]() {diskOp(DW_EJECT, i);});
 		act->setEnabled(flp->insert);
+		if (dif == DIF_BDI) {		// a 5.25" drive's lever; software there asks for it
+			act = m->addAction(QIcon(":/images/fdd-door.png"), "Door Open", this, [this, i]() {diskOp(DW_DOOR, i);});
+			act->setCheckable(true);
+			act->setChecked(flp_door_open(flp));
+			act->setEnabled(flp->insert);
+		}
 		m->addSeparator();
 		act = m->addAction("Write Protect");
 		act->setCheckable(true);
@@ -615,7 +621,27 @@ void MainWin::diskOp(int op, int drv) {
 		case DW_SAVE: diskSave(drv, false); break;
 		case DW_SAVE_AS: diskSave(drv, true); break;
 		case DW_EJECT: diskEject(drv); break;
+		case DW_DOOR: diskDoor(drv); break;
 	}
+}
+
+// A Beta drive's door opened or shut on the disk in, which stays: the machine sees no
+// disk while it is open
+void MainWin::diskDoor(int drv) {
+	Computer* comp = conf.zx;
+	if ((drv < 0) || (drv > 3) || (comp->dif->type != DIF_BDI)) return;
+	Floppy* flp = comp->dif->flp[drv];
+	if (!flp->fitted || !flp->insert || np_sync_refuse()) {
+		if (diskWin->isVisible()) diskWin->refresh();	// a button pressed to no end comes back up
+		return;
+	}
+	bool open = !flp_door_open(flp);
+	np_change(-1, [flp, open]() {
+		flp_door(flp, open ? 1 : 0);
+		x_media_replaced();
+	});
+	setMessage(QString(" drive %0: door %1 ").arg(QChar('A' + drv)).arg(open ? "open" : "shut"));
+	if (diskWin->isVisible()) diskWin->refresh();
 }
 
 // the question about a changed tape can still keep it in

@@ -5859,8 +5859,10 @@ void MainWin::watchMedia() {
 		}
 	}
 	int seen = comp->tape->on ? (1 << MEDIA_TAPE) : 0;
+	// the motor line is every drive's: a drive's light is on while it is the one selected
 	for (int i = 0; i < 4; i++) {
-		if (comp->dif->flp[i]->motor && comp->dif->flp[i]->insert)
+		Floppy* flp = comp->dif->flp[i];
+		if (flp->motor && flp->insert && (comp->dif->fdc->flp == flp))
 			seen |= 1 << i;
 	}
 	// a card has no motor: a block read since the last look is it turning

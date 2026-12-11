@@ -213,6 +213,7 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	std::string sIn = need("steps.in"), sOut = need("steps.out"), mIn = need("seek.in"), mOut = need("seek.out");
 	std::string ms = need("motor.start"), ml = need("motor.loop"), me = need("motor.end");
 	std::string di = need("disk.in"), dout = need("disk.out");
+	std::string dro = kv["door.open"], drs = kv["door.shut"];	// none: the door is not heard
 	double seekMs = num("seek.ms", 6, 1, 100);
 	gain[PART_HEAD] = db(num("gain.head", 0, -60, 24));
 	gain[PART_MOTOR] = db(num("gain.motor", 0, -60, 24));
@@ -223,7 +224,9 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 			|| !read_seek(rd, mIn, *this, DIR_IN, err) || !read_seek(rd, mOut, *this, DIR_OUT, err)
 			|| !read_audio(rd, ms, rate, motorStart, err) || !read_audio(rd, ml, rate, motorLoop, err)
 			|| !read_audio(rd, me, rate, motorEnd, err)
-			|| !read_audio(rd, di, rate, diskIn, err) || !read_audio(rd, dout, rate, diskOut, err))
+			|| !read_audio(rd, di, rate, diskIn, err) || !read_audio(rd, dout, rate, diskOut, err)
+			|| (!dro.empty() && !read_audio(rd, dro, rate, doorOpen, err))
+			|| (!drs.empty() && !read_audio(rd, drs, rate, doorShut, err)))
 		return false;
 	tracks = (int)head[DIR_IN].size();
 	if ((tracks < 1) || ((int)head[DIR_OUT].size() != tracks) || ((int)mid[DIR_IN].size() != tracks)
@@ -622,6 +625,12 @@ void Engine::motor(int drv, bool on) {
 void Engine::disk(int drv, bool in) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
 	drv_[drv].disk.add(in ? &pk.diskIn : &pk.diskOut);
+	quiet = 0;
+}
+
+void Engine::door(int drv, bool open) {
+	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
+	drv_[drv].disk.add(open ? &pk.doorOpen : &pk.doorShut);
 	quiet = 0;
 }
 

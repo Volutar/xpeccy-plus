@@ -21,7 +21,8 @@ enum {
 	DW_NEW,
 	DW_SAVE,
 	DW_SAVE_AS,
-	DW_EJECT
+	DW_EJECT,
+	DW_DOOR		// a Beta drive's door opened or shut, the disk left in
 };
 
 enum {
@@ -49,6 +50,7 @@ class xDiskWin : public QDialog {
 		QToolButton* btnSave;
 		QToolButton* btnSaveAs;
 		QToolButton* btnEject;
+		QToolButton* btnDoor;
 		QToolButton* btnPrev;
 		QToolButton* btnNext;
 		QByteArray sidesKey;	// the machine, its drives and what they held when the set was looked for

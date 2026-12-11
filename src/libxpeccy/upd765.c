@@ -118,8 +118,12 @@ void uTerm(FDC* fdc) {
 // 00000011 [SRT:4.HUT:4, HLT:7.ND:1]
 // specify
 
+// SRT F = 1 ms ... 0 = 16 ms at 8 MHz (uPD765A sheet), doubled on the +3's 4 MHz:
+// +3DOS's 12 ms is SRT #A
+#define UPD_SRT_NS(n)	((16 - ((n) & 0x0f)) * 2000000)
+
 void uspcf00(FDC* fdc) {
-	fdc->srt = (((fdc->comBuf[0] >> 4) & 0x0f) + 1) * 1000;
+	fdc->srt = UPD_SRT_NS(fdc->comBuf[0] >> 4);
 	fdc->hut = (((fdc->comBuf[0] & 0x0f) + 1) << 4) * 1000;
 	fdc->hlt = ((fdc->comBuf[1] & 0xfe) + 2) * 1000;
 	fdc->dma = (fdc->comBuf[1] & 1) ? 0 : 1;
@@ -1063,7 +1067,7 @@ void uReset(FDC* fdc) {
 	fdc->sec = 0;
 	fdc->data = 0;
 	fdc->state = 0;
-	fdc->srt = 1000;
+	fdc->srt = UPD_SRT_NS(0x0a);	// what +3DOS specifies; the chip's own is not documented
 	fdc->hlt = 0;
 	fdc->hut = 0;
 	fdc->resCnt = 0;

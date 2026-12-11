@@ -459,6 +459,23 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 
 // A drive that is not there has no sensor either: a restore steps out until
 // the controller gives up, which is how software finds a drive missing.
+// The door opened or shut by hand on the disk in, which stays: open, the drive is as
+// one with no disk to the controller (no index, nothing read, not ready). An insert's
+// own shut, still to come, is called off by either.
+void flp_door(Floppy* flp, int open) {
+	if (!flp->insert) return;
+	flp->dwait = 0;
+	int door = open ? 0 : 1;
+	if (flp->door == door) return;
+	flp->door = door;
+	flp->xirq(IRQ_FDD_RDY, flp->xptr);
+}
+
+// open by hand: not an insert's door still to shut
+int flp_door_open(Floppy* flp) {
+	return flp->insert && !flp->door && (flp->dwait <= 0);
+}
+
 int flp_trk0(Floppy* flp) {
 	return flp->fitted && (flp->trk == 0);
 }

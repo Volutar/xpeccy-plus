@@ -20,6 +20,23 @@ static int vg_step_time(FDC* fdc) {
 
 // WD1793 (KR1818VG93 on the Soviet clones)
 
+// HLD is one line on the Beta boards: every drive's motor, and READY (Evo, Profi,
+// Pentagon sheets)
+void vg_hld(FDC* fdc, int on) {
+	for (int i = 0; i < 4; i++)
+		if (fdc->flop[i]) fdc->flop[i]->motor = on ? 1 : 0;
+}
+
+// An index pulse while idle with the head loaded: the 15th unloads it (FD179X). The
+// disk gives them as it turns, and #FF bit 3 low holds /IP low on the Beta boards -
+// TR-DOS pulses it after each command line (#02B9) to stop a drive with no disk.
+void vg_idle_index(FDC* fdc) {
+	if (!fdc->idle || !fdc->flp->motor) return;
+	if (--fdc->cnt > 0) return;
+	vg_hld(fdc, 0);
+	fdc->plan = NULL;
+}
+
 // add byte to CRC
 void add_crc_16(FDC* fdc, unsigned char val) {
 	unsigned int tkk = fdc->crc;
@@ -159,7 +176,7 @@ int vgGetByte(FDC* fdc) {
 	return res;
 }
 
-// idle : wait 15 IDX pulses & stop motor
+// idle: the head unloads after 15 index pulses, the disk's or #FF bit 3's
 
 void vgstp00(FDC* fdc) {
 //	printf("stop\n");
@@ -167,23 +184,18 @@ void vgstp00(FDC* fdc) {
 	if ((fdc->com & 0xf0) != 0xd0) fdc->irq = 1;
 	if (((fdc->com & 0xe0) == 0xa0) || ((fdc->com & 0xf0) == 0xf0)) fdc->drq = 0;	// a write's end: no byte asked for
 	fdc->idle = 1;
-	if (!fdc->flp->motor || !(fdc->flp->insert && fdc->flp->door)) {
-		fdc->plan = NULL;
+	fdc->cnt = 15;
+	if (fdc->flp->motor && fdc->flp->insert && fdc->flp->door) {
+		fdc->pos++;		// the disk turns, giving its pulses
 	} else {
-		fdc->cnt = 15;
-		fdc->pos++;
+		fdc->plan = NULL;	// pulses only from #FF bit 3 (bdiOut)
 	}
 }
 
 void vgstp01(FDC* fdc) {
 	fdc->wait = fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	if (flpNext(fdc->flp, fdc->side)) {	// turn floppy to next byte, check IDX
-		fdc->cnt--;
-		if (fdc->cnt < 1) {		// check 15 IDX pulses
-			fdc->flp->motor = 0;	// and off
-			fdc->plan = NULL;
-		}
-	}
+	if (flpNext(fdc->flp, fdc->side))	// turn floppy to next byte, check IDX
+		vg_idle_index(fdc);
 }
 
 static fdcCall vgStop[] = {&vgstp00, &vgstp01, NULL};
@@ -272,7 +284,9 @@ static fdcCall vgRest[] = {&vgseek00, &vgres00, &vgres01, &vgchk};
 void vgseek00(FDC* fdc) {
 	fdc->fmode = 0;
 	if (fdc->com & 8)
-		fdc->flp->motor = 1;
+		vg_hld(fdc, 1);
+	else if (!(fdc->com & 4))	// h=0, V=0 unloads the head (FD179X)
+		vg_hld(fdc, 0);
 	fdc->wait += VG_START;
 	fdc->pos++;
 }
@@ -333,7 +347,7 @@ void vgrds00(FDC* fdc) {
 	if (!(fdc->flp->insert && fdc->flp->door)) {
 		vgstp(fdc);
 	} else {
-		fdc->flp->motor = 1;
+		vg_hld(fdc, 1);
 		if (fdc->com & 4) fdc->wait += VG_SETTLE;	// e=1, turbo too: loaders use the time
 		fdc->cnt = 5;				// seek sector in 5 spins
 		fdc->pos++;
@@ -679,9 +693,11 @@ unsigned char vgRead(FDC* fdc, int adr) {
 			if (fdc->fmode == 0) {
 				fdc->state &= 0x99;
 				if (fdc->flp->protect) fdc->state |= 0x40;
-				if (fdc->flp->motor) fdc->state |= 0x20;
+				if (fdc->flp->motor && fdc->block) fdc->state |= 0x20;	// HLD and HLT
 				if (flp_trk0(fdc->flp)) fdc->state |= 0x04;
-				if (fdc->flp->insert && fdc->flp->door && fdc->flp->motor && fdc->flp->index) fdc->state |= 0x02;
+				// /IP: the disk's index, held low by #FF bit 3 low
+				if ((fdc->flp->insert && fdc->flp->door && fdc->flp->motor && fdc->flp->index) || !fdc->block)
+					fdc->state |= 0x02;
 			} else if (fdc->fmode == 1) {
 				fdc->state &= 0xfd;
 				if (fdc->drq) fdc->state |= 0x02;

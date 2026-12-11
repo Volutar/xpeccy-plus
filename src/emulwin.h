@@ -240,6 +240,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void diskNew(int);
 		void diskSave(int, bool);
 		void diskEject(int);
+		void diskDoor(int);
 		void tapeEject();
 		void hddOpen(int, bool);
 		void hddProps(int);

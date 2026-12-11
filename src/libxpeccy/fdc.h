@@ -74,7 +74,7 @@ struct FDC {
 	unsigned drq:1;		// 1:data request
 	unsigned dir:1;		// drq dir: 0 - cpu->fdc; 1 - fdc->cpu
 	unsigned mr:1;		// master reset
-	unsigned block:1;
+	unsigned block:1;	// Beta: #FF bit 3 - the WD's HLT, and /IP held low while 0
 	unsigned side:1;
 	unsigned step:1;	// step dir
 	unsigned mfm:1;

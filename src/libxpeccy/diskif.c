@@ -51,6 +51,8 @@ void vgReset(FDC*);
 unsigned char vgRead(FDC*, int);
 void vgWrite(FDC*, int, unsigned char);
 void vgSetMR(FDC*, int);
+void vg_hld(FDC*, int);
+void vg_idle_index(FDC*);
 
 int bdiGetPort(int port) {
 	int res = 0;
@@ -90,7 +92,9 @@ int bdiOut(DiskIF* dif, int port, int val, int dos) {
 		dif->sys = val & 0xff;
 		dif->fdc->flp = dif->fdc->flop[val & 3];	// select floppy
 		vgSetMR(dif->fdc,(val & 0x04) ? 1 : 0);		// master reset
-		dif->fdc->block = (val & 0x08) ? 1 : 0;
+		int hlt = (val & 0x08) ? 1 : 0;			// HLT, and /IP held low while 0
+		if (dif->fdc->block && !hlt) vg_idle_index(dif->fdc);
+		dif->fdc->block = hlt;
 		dif->fdc->side = (val & 0x10) ? 0 : 1;		// side
 		dif->fdc->mfm = (val & 0x40) ? 1 : 0;
 	} else {
@@ -189,7 +193,7 @@ static void dif_end_command(DiskIF* dif, int chip) {
 		fdc->idle = 1;
 		fdc->irq = 1;
 		fdc->drq = 0;
-		fdc->flp->motor = 0;
+		vg_hld(fdc, 0);
 	}
 }
 

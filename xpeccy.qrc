@@ -158,6 +158,7 @@
         <file>images/tape-stop.png</file>
         <file>images/rzx-bookmark.png</file>
         <file>images/tape-eject.png</file>
+        <file>images/fdd-door.png</file>
         <file>images/tape-prev.png</file>
         <file>images/tape-next.png</file>
         <file>images/tape-autorev.png</file>
@@ -338,6 +339,8 @@
         <file>res/drives/fdd525/cue_table_0_83.txt</file>
         <file>res/drives/fdd525/cue_table_83_0.txt</file>
         <file>res/drives/fdd525/fdd5_full_isolated_0_83.flac</file>
+        <file>res/drives/fdd525/fdd5_door_open.flac</file>
+        <file>res/drives/fdd525/fdd5_door_shut.flac</file>
         <file>res/drives/fdd525/fdd5_full_isolated_83_0.flac</file>
         <file>res/drives/fdd525/fdd5_insert_shut.flac</file>
         <file>res/drives/fdd525/fdd5_motor_end.flac</file>
