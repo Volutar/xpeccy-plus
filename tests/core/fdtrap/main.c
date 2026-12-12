@@ -11,6 +11,9 @@
 //		breakpoint armed (no trap at all)
 //	plus3	a +3, +3DOS ROM 2: the ms delay #201C, the motor's #2140, a Read Data's bytes
 //		through #21C3
+//	wait	the WD's byte budget under fast disk access: a Read Address and a Read Track
+//		after half a second of the head loaded and idle, their first byte taken 100 ms
+//		late - inside the revolution the CPU has, so no Lost Data
 //
 //	fdtrap-bench ROMDIR TMPDIR
 
@@ -341,6 +344,37 @@ static void trdos(void) {
 	compDestroy(comp);
 }
 
+// ---- the byte budget
+
+// a command's first byte waits for the CPU for a revolution (fdc->hold); the time before
+// the command - the head idle, the ID searched - is none of it
+static void wd_late(const char* name, int com, int first) {
+	Computer* comp = pent();
+	beta_track(comp, 5);
+	run_frames(comp, 25);			// half a second idle, the disk turning
+	beta(comp, 0x1f, com);
+	FDC* fdc = comp->dif->fdc;
+	for (int i = 0; (i < 3500000) && !fdc->drq && !fdc->idle; i++) compExec(comp);
+	long long t0 = comp->tickTotal;
+	while (comp->tickTotal - t0 < 350000) compExec(comp);	// 100 ms, half a revolution
+	int v = beta_in(comp, 0x7f);
+	for (int n = 1; n < 6; n++) {		// the rest at once
+		for (int i = 0; (i < 100000) && !fdc->drq && !fdc->idle; i++) compExec(comp);
+		beta_in(comp, 0x7f);
+	}
+	int lost = fdc->state & 0x04;
+	printf("%s: first byte #%02X, %s\n", name, v, lost ? "Lost Data" : "no Lost Data");
+	check("  the first byte", v == first);
+	check("  no Lost Data", !lost);
+	compDestroy(comp);
+}
+
+static void wait(void) {
+	printf("== wait\n");
+	wd_late("Read Address, the first byte 100 ms late", 0xc0, 5);	// the ID's track
+	wd_late("Read Track, the first byte 100 ms late", 0xe0, 0x4e);	// the gap after the index
+}
+
 // ---- +3DOS
 
 static Computer* p3(void) {
@@ -434,6 +468,7 @@ int main(int argc, char** argv) {
 	make_trd(trd);
 	trdos();
 	plus3();
+	wait();
 	remove(trd);
 	return failures ? 1 : 0;
 }

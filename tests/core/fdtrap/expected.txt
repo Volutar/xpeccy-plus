@@ -57,3 +57,10 @@ Read Data #21C3: as it is 73648 T, trapped 6328 T
   memory: ok
   controller: ok
   3..6 in memory: ok
+== wait
+Read Address, the first byte 100 ms late: first byte #05, no Lost Data
+  the first byte: ok
+  no Lost Data: ok
+Read Track, the first byte 100 ms late: first byte #4E, no Lost Data
+  the first byte: ok
+  no Lost Data: ok
