@@ -319,6 +319,16 @@ int dif_quiet(DiskIF* dif) {
 	return (dif->type == DIF_P3DOS) && uParked(dif->fdc);
 }
 
+int vg_trap_more(FDC*, int);
+int u_trap_more(FDC*);
+
+// ROM traps (disktrap.c): a sector's byte for the CPU, or wanted, and more of it to follow
+int dif_trap_more(DiskIF* dif, int wr) {
+	if (dif->type == DIF_BDI) return vg_trap_more(dif->fdc, wr);
+	if ((dif->type == DIF_P3DOS) && !wr) return u_trap_more(dif->fdc);
+	return 0;
+}
+
 // A snapshot with no Beta state of its own (Fuse's SZX, .sna, .z80): the WD as a machine
 // that has just read leaves it - out of reset with no RESTORE to come, idle, the head
 // loaded and 15 index pulses to unload it (READY being HLD, a loader's next read reads)

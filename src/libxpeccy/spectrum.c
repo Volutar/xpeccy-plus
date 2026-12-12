@@ -10,6 +10,7 @@
 #include "hardware/zx_step.h"
 #include "input/inview.h"
 #include "xreplay.h"
+#include "disktrap.h"
 
 static int nsTime;
 static int res2;
@@ -517,8 +518,10 @@ static long long comp_board_ns(void* ptr) {
 int memrd(int adr, int m1, void* ptr) {
 	Computer* comp = (Computer*)ptr;
 	adr &= comp->cpu->busmask;
-	if (m1 && comp->div->model)
-		comp_div_fetch(comp, adr);
+	if (m1) {
+		if (comp->div->model) comp_div_fetch(comp, adr);
+		if (comp->mem->m1trap[(adr >> 8) & 0xff] & M1T_DISK) dtrap_fetch(comp, adr);
+	}
 	// nothing watches the read and nothing spoils it: stdMRd() without the
 	// calls, unless the fetch pages TR-DOS
 	if (!comp_mem_watched(comp) && !comp->snowBad
@@ -1717,6 +1720,7 @@ static void comp_boot(Computer* comp) {
 
 int compExec(Computer* comp) {
 	if (comp->flgBOOT) comp_boot(comp);
+	dtrap_sync(comp);
 	comp->flgBRKPRE = 0;
 // breakpoints. A run-ahead frame is thrown away, so a break there would fire
 // twice: leave it to the pass that keeps its result. An interrupt taken runs no
@@ -1909,6 +1913,7 @@ static inline void comp_mem_direct(Computer* comp) {
 // no debugger, no recording playing or being made (the caller makes sure)
 int comp_exec_quiet(Computer* comp) {
 	if (comp->flgBOOT) comp_boot(comp);
+	dtrap_sync(comp);
 	comp->flgBRKPRE = 0;
 	res4 = 0;
 	comp_mem_direct(comp);
@@ -1955,6 +1960,7 @@ int comp_run_quiet(Computer* comp, int* ns, const int* stops, int nstops) {
 	if (cpu->flgHALT || (cpu->intrq & cpu->inten) || comp->flgBOOT) return 0;
 	const hwQuiet* q = comp_quiet_ok(comp);
 	if (!q) return 0;
+	dtrap_sync(comp);
 	// the machine's own part of a step end, done after every step but the last,
 	// whose step end is the real one (hwQuiet.step)
 	void (*step)(Computer*) = q->step;

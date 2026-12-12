@@ -38,7 +38,7 @@ void div_set_model(DivMMC* div, int model, int pages) {
 	div->model = model;
 	div->pages = (pages > 16) ? DIV_PAGES_MAX : 16;
 	for (int i = 0; i < 0x40; i++)
-		if (div_trap_page(i)) mem_set_m1trap(div->mem, i, model != DIV_NONE);
+		if (div_trap_page(i)) mem_set_m1trap(div->mem, i, M1T_DIV, model != DIV_NONE);
 	div_map(div);
 }
 

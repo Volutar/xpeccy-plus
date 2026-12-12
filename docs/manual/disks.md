@@ -102,13 +102,15 @@ Hobeta file there under the same name.
 ```{index} Fast Disk Access
 ```
 
-Real drives spend time moving the head and waiting for the sector to come around.
-**Media > Fast Disk Access** skips those waits, so disks load much faster. The same switch
-is in the **Disk Manager** and in **Machine: Floppy Disk**.
+Real drives spend time moving the head and waiting for the sector to come around, and the
+disk system waits too - for the motor to spin up and the head to settle. **Media > Fast
+Disk Access** skips all those waits, and TR-DOS and +3DOS take in a sector at once, so
+disks load several times faster. The same switch is in the **Disk Manager** and in
+**Machine: Floppy Disk**.
 
-On the +3 it speeds up what +3DOS reads and writes. A program that drives the disk with a
-loader of its own - most copy-protected games do - gets the drive's real timing even with
-the switch on, because such loaders count on it.
+A game that loads through TR-DOS's routines loads fast too. A +3 program that drives the
+disk with a loader of its own - most copy-protected games do - gets the drive's real timing
+even with the switch on, because such loaders count on it.
 
 ## Changed disks
 
