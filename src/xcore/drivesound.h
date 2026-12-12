@@ -150,8 +150,8 @@ public:
 
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	// The motor line (the Beta's HLD, the +3's motor): the drives turning a disk on it, one
-	// recording for them all, 10 log10 n dB up - separate motors' hums do not add in phase
+	// The motor line (the Beta's HLD, the +3's motor): the drives it turns, one recording for
+	// them all, 10 log10 n dB up - separate motors' hums do not add in phase
 	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
 	void door(int drv, bool open);			// the door alone, the disk staying in

@@ -33,8 +33,8 @@ it runs down and stops: ok
 == place
 taken anew in a head: it plays out and rests: ok
 == two
-open: two drives with a disk about 3 dB over one: ok
-in a case: two drives with a disk about 3 dB over one: ok
+open: two drives about 3 dB over one: ok
+in a case: two drives about 3 dB over one: ok
 == door
 the shut follows at once: ok
 a disk swapped: out, then in: ok

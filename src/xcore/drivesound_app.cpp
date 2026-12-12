@@ -73,7 +73,7 @@ enum {DS_STEP, DS_MOTOR, DS_DISK, DS_DOOR, DS_PLACE};
 
 static struct {
 	Computer* comp;		// the machine the drives below are of; NULL: take them anew
-	int motors;		// the drives turning a disk on the motor line
+	int motors;		// the drives the motor line turns
 	struct {
 		int trk;
 		int insert;
@@ -108,8 +108,8 @@ void ds_poll(Computer* comp) {
 		int trk = f ? f->trk : 0;
 		int insert = there ? f->insert : 0;
 		int open = there ? flp_door_open(f) : 0;
-		// the line turns every drive; an empty one, or one with its door open, is not heard
-		if (there && f->motor && insert && !open) motors++;
+		// the line turns every drive fitted, with a disk or not: one motor heard, louder for each
+		if (there && f->motor) motors++;
 		unsigned gen = f ? f->gen : 0;
 		auto& was = dp.d[i];
 		if (anew) {

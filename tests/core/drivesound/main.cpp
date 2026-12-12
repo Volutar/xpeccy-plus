@@ -7,7 +7,7 @@
 //             before on a rising zero crossing; the steps all played, or let go past the lag
 //   motor     on, off, on again in its run-down: the joins at zero crossings, it stops
 //   output    48000 and 44100, open and in a case: the rate, no sample past int16
-//   two       two drives with a disk on the motor line: one recording, +3 dB
+//   two       two drives on the motor line: one recording, +3 dB
 //   door      a door shut while it opens cuts the opening
 // The time it takes goes to stderr, out of the comparison.
 //
@@ -294,7 +294,7 @@ static void test_place(Engine* e) {
 		ok(inHead && finite && h.q.empty() && (h.state == HeadLayer::IDLE) && (h.track == 10)));
 }
 
-// two drives turning a disk on the motor line: one recording, about +3 dB over one (two
+// two drives on the motor line: one recording, about +3 dB over one (two
 // motors' hums do not add in phase), not +6 dB, and no second copy beating against it
 static double motors_rms(Engine* e, int count) {
 	int rate = e->pack().rate;
@@ -322,7 +322,7 @@ static void test_two(Engine* e) {
 	for (int inCase = 0; inCase < 2; inCase++) {
 		e->set_case(inCase != 0);
 		double db = 20 * log10(motors_rms(e, 2) / motors_rms(e, 1));
-		printf("%s: two drives with a disk about 3 dB over one: %s\n", inCase ? "in a case" : "open",
+		printf("%s: two drives about 3 dB over one: %s\n", inCase ? "in a case" : "open",
 			ok((db > 2.5) && (db < 3.5)));
 	}
 	e->set_case(false);
