@@ -208,8 +208,8 @@ The list under **Mechanics** sets how you hear it, and the slider beside it how 
 
 - **Drives off**, the default - not heard.
 - **Bare drive** - the drive as it was recorded, out of any case.
-- **Inside a case** - as through a computer's case: duller and quieter, the head the most,
-  the motor less, the door the least.
+- **Inside a case** - as through a computer's case: duller, the head the most, the motor
+  less, the door the least.
 
 **Media > Drive Sound** switches it on and off; switched on there the first time, the drives
 are heard **Inside a case**.
@@ -217,9 +217,16 @@ are heard **Inside a case**.
 The drive sound is in what you hear and in what you record (WAV and video), but it is not
 the machine's sound: the Debugger's scope and a rewind do not play it. With
 **Fast Disk Access** the head gets to its track at once, and you hear only the start of a
-long seek. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
-Disk machine all the drives run together, and TR-DOS stops them when it is done with the
-disk.
+long seek. The motor is heard from a drive with a disk in and its door shut. On a Beta Disk
+machine and the +3 all the drives run together, heard as one motor, a little louder for each
+disk; TR-DOS stops them when it is done with the disk.
+
+To set the levels yourself, copy the folder
+[res/drives/fdd525](https://github.com/dotkoval/xpeccy-plus/tree/main/res/drives/fdd525) of
+the source to your disk and, with the emulator closed, set `drive.pack` under `[SOUND]` in
+`config.conf` to that folder.
+Its `pack.conf` has each part's level in dB (`gain.head`, `gain.motor`, `gain.disk`, `level`);
+an edit is heard once Options are applied.
 
 ## Recording the sound
 
