@@ -125,19 +125,15 @@ struct MotorLayer {
 	Seg cur;
 	const Pcm* after = nullptr;
 	int afterState = OFF;
-	// switched on with another running (the +3's one line): a late start, another loop point
-	int late = 0;
-	int loopFrom = 0;
 	void clear();
 	float next();
 	bool idle() const {return (state == OFF) && !on;}
-	int loop_entry(int near) const;
 private:
 	int cut_from(const Pcm& s, int i) const;
 	void splice(const Pcm* to, int st);
 };
 
-// the disk and the door: whole recordings, one after another
+// the disk and the door: a new one cuts the one playing at its next zero crossing
 struct OneShots {
 	std::deque<Seg> q;
 	void add(const Pcm* p);
@@ -154,7 +150,9 @@ public:
 
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	void motor(int drv, bool on);
+	// The motor line (the Beta's HLD, the +3's motor): the drives turning a disk on it, one
+	// recording for them all, 10 log10 n dB up - separate motors' hums do not add in phase
+	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
 	void door(int drv, bool open);			// the door alone, the disk staying in
 	void place(int drv, int trk);			// the head is there, nothing heard of it
@@ -174,9 +172,11 @@ private:
 	Pack pk;
 	struct Drive {
 		HeadLayer head;
-		MotorLayer motor;
 		OneShots disk;
 	} drv_[DSND_DRIVES];
+	MotorLayer motor_;
+	float motorAmp = 1.0f;		// the motor's level now, and where it is going
+	float motorTo = 1.0f;
 	long long now = 0;		// samples made at the pack's rate
 	bool caseOn = false;
 	int quiet = 0;			// samples in a row with every part silent

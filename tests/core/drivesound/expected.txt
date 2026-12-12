@@ -33,8 +33,10 @@ it runs down and stops: ok
 == place
 taken anew in a head: it plays out and rests: ok
 == two
-open: two motors on together about 3 dB over one: ok
-in a case: two motors on together about 3 dB over one: ok
+open: two drives with a disk about 3 dB over one: ok
+in a case: two drives with a disk about 3 dB over one: ok
+== door
+the shut follows at once: ok
 == guards
 a cue line starting 1.5 skipped: ok
 numbers out of range, inf and nan refused: ok
