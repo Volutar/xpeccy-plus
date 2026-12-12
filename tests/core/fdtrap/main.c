@@ -3,12 +3,16 @@
 // it is (dtrap_off), once trapped - and what it leaves must be the same: every register
 // but R, the memory, the controller's registers and the disk. Only the time differs.
 //
-//	trdos	a Pentagon, TR-DOS 5.04T: the delays #3DFD and #3EA0, a sector read through
-//		#3FD5, eight read by one multi-sector command, a sector written through #3FBA
+//	trdos	a Pentagon, TR-DOS 5.04T: the delays #3DFD and #3EA0, the first also with
+//		interrupts on (TR-DOS's IM1 is EI/RET: fewer taken, the bytes under SP
+//		aside all the same), a sector read through #3FD5, eight read by one
+//		multi-sector command, a read through another port than #7F (its byte loop
+//		left to the CPU), a sector written through #3FBA, a read with a port
+//		breakpoint armed (no trap at all)
 //	plus3	a +3, +3DOS ROM 2: the ms delay #201C, the motor's #2140, a Read Data's bytes
 //		through #21C3
 //
-//	fdtrap-bench ROMDIR
+//	fdtrap-bench ROMDIR TMPDIR
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -140,6 +144,7 @@ typedef struct {
 	unsigned char* ram;
 	int fdc[8];
 	long long t;
+	int ints;		// interrupts taken
 } tEnd;
 
 static void take(Computer* comp, tEnd* e, long long t) {
@@ -150,6 +155,7 @@ static void take(Computer* comp, tEnd* e, long long t) {
 	int k[8] = {fdc->trk, fdc->sec, fdc->data, fdc->state, fdc->idle, fdc->irq, fdc->drq, fdc->flp->trk};
 	memcpy(e->fdc, k, sizeof(k));
 	e->t = t;
+	e->ints = comp->intTaken;
 }
 
 // A, F, BC DE HL and their pairs, IX IY SP PC WZ, AF', I, IM, IFF: all but R
@@ -162,12 +168,19 @@ static int same_regs(CPU* a, CPU* b) {
 		&& (a->regIM == b->regIM) && (a->flgIFF1 == b->flgIFF1) && (a->flgIFF2 == b->flgIFF2);
 }
 
+// what the trapped run has to show against the run as it is
+enum {
+	SHORTER,	// less time, the same end
+	INTS,		// less time, fewer interrupts, the same end but the bytes under SP they pushed
+};
+
 // The same routine set up by set(), run to stop with the trap off and on
-static void compare(const char* name, Computer* (*set)(int), int stop) {
+static void compare(const char* name, Computer* (*set)(void), int stop, int mode) {
 	tEnd e[2];
 	for (int k = 0; k < 2; k++) {
 		dtrap_off = 1;			// the machine up to the routine the same both times
-		Computer* comp = set(k);
+		Computer* comp = set();
+		comp->intTaken = 0;
 		dtrap_off = !k;
 		long long t = run_to(comp, stop);
 		take(comp, &e[k], t);
@@ -175,12 +188,19 @@ static void compare(const char* name, Computer* (*set)(int), int stop) {
 	}
 	dtrap_off = 0;
 	int regs = same_regs(&e[0].cpu, &e[1].cpu);
-	int ram = !memcmp(e[0].ram, e[1].ram, MEM_128K);
+	int sp = e[0].cpu.regSP;
+	int ram = 1;
+	for (int i = 0; ram && (i < MEM_128K); i++)		// SP in #8000-#BFFF: bank 2, at its own offset
+		ram = (e[0].ram[i] == e[1].ram[i]) || ((mode == INTS) && (i >= sp - 32) && (i < sp));
 	int fdc = !memcmp(e[0].fdc, e[1].fdc, sizeof(e[0].fdc));
 	printf("%s: as it is %lld T, trapped %lld T\n", name, e[0].t, e[1].t);
 	check("  trapped shorter", (e[0].t > 0) && (e[1].t > 0) && (e[1].t < e[0].t));
+	if (mode == INTS) {
+		printf("  interrupts: as it is %d, trapped %d\n", e[0].ints, e[1].ints);
+		check("  fewer interrupts", e[1].ints < e[0].ints);
+	}
 	check("  registers", regs);
-	check("  memory", ram);
+	check(mode == INTS ? "  memory but under SP" : "  memory", ram);
 	check("  controller", fdc);
 	free(e[0].ram);
 	free(e[1].ram);
@@ -201,7 +221,7 @@ static void call_dos(Computer* comp, int adr) {
 	comp->cpu->regPC = 0x3d2f;
 }
 
-static Computer* tr_delay(int k) {
+static Computer* tr_delay(void) {
 	Computer* comp = pent();
 	comp->cpu->regBC = 0x1234;
 	comp->cpu->regAF = 0x5641;
@@ -209,7 +229,14 @@ static Computer* tr_delay(int k) {
 	return comp;
 }
 
-static Computer* tr_ready(int k) {
+static Computer* tr_delay_ei(void) {
+	Computer* comp = tr_delay();
+	comp->cpu->regIM = 1;
+	comp->cpu->flgIFF1 = comp->cpu->flgIFF2 = 1;
+	return comp;
+}
+
+static Computer* tr_ready(void) {
 	Computer* comp = pent();
 	comp->cpu->regAF = 0x00c3;
 	call_dos(comp, 0x3ea0);
@@ -236,28 +263,32 @@ static void beta_track(Computer* comp, int trk) {
 	beta_in(comp, 0x1f);
 }
 
-static Computer* tr_read(int k, int com, int sec) {
+static Computer* tr_read(int com, int sec, int port) {
 	Computer* comp = pent();
 	beta_track(comp, 5);
 	beta(comp, 0x5f, sec);
 	beta(comp, 0x1f, com);
 	CPU* cpu = comp->cpu;
 	cpu->regHL = BUF;
-	cpu->regC = 0x7f;
+	cpu->regC = port;
 	cpu->regDE = 0;
 	call_dos(comp, 0x3fd5);
 	return comp;
 }
 
-static Computer* tr_read1(int k) {
-	return tr_read(k, 0x80, 3);
+static Computer* tr_read1(void) {
+	return tr_read(0x80, 3, 0x7f);
 }
 
-static Computer* tr_read8(int k) {
-	return tr_read(k, 0x90, 9);		// m=1: 9 to 16, then RNF
+static Computer* tr_read_5f(void) {
+	return tr_read(0x80, 3, 0x5f);		// INI from the sector register: never the data
 }
 
-static Computer* tr_write(int k) {
+static Computer* tr_read8(void) {
+	return tr_read(0x90, 9, 0x7f);		// m=1: 9 to 16, then RNF
+}
+
+static Computer* tr_write(void) {
 	Computer* comp = pent();
 	beta_track(comp, 7);
 	for (int i = 0; i < 256; i++) memWr(comp->mem, BUF + i, (i * 3) ^ 0xa5);
@@ -273,20 +304,35 @@ static Computer* tr_write(int k) {
 
 static void trdos(void) {
 	printf("== trdos\n");
-	compare("delay #3DFD", tr_delay, BACK);
-	compare("ready #3EA0", tr_ready, BACK);
-	compare("read a sector #3FD5", tr_read1, BACK);
-	compare("read 9..16, one command", tr_read8, BACK);
-	compare("write a sector #3FBA", tr_write, BACK);
+	compare("delay #3DFD", tr_delay, BACK, SHORTER);
+	compare("delay #3DFD, interrupts on", tr_delay_ei, BACK, INTS);
+	compare("ready #3EA0", tr_ready, BACK, SHORTER);
+	compare("read a sector #3FD5", tr_read1, BACK, SHORTER);
+	compare("read 9..16, one command", tr_read8, BACK, SHORTER);
+	compare("read through #5F, not #7F (the retries' delays trapped)", tr_read_5f, BACK, SHORTER);
+	compare("write a sector #3FBA", tr_write, BACK, SHORTER);
+	// the Debugger watching (a port breakpoint may be set): no trap, the ROM's own time
+	long long tw[2];
+	for (int k = 0; k < 2; k++) {
+		dtrap_off = 1;
+		Computer* c = tr_read1();
+		c->flgBRKIO = 1;
+		dtrap_off = !k;
+		tw[k] = run_to(c, BACK);
+		compDestroy(c);
+	}
+	dtrap_off = 0;
+	printf("read a sector, a port breakpoint armed: as it is %lld T, trapped %lld T\n", tw[0], tw[1]);
+	check("  the ROM's own time", (tw[0] > 0) && (tw[1] == tw[0]));
 	// what the write left on the disk, and the read got
-	Computer* comp = tr_write(1);
+	Computer* comp = tr_write();
 	run_to(comp, BACK);
 	unsigned char buf[256];
 	int ok = diskGetSectorData(comp->dif->flp[0], 14, 4, buf, 256);
 	for (int i = 0; ok && (i < 256); i++) ok = (buf[i] == (((i * 3) ^ 0xa5) & 0xff));
 	check("  the sector on the disk", ok);
 	compDestroy(comp);
-	comp = tr_read8(1);
+	comp = tr_read8();
 	run_to(comp, BACK);
 	ok = 1;
 	for (int i = 0; ok && (i < 8 * 256); i++)
@@ -304,7 +350,7 @@ static Computer* p3(void) {
 	return comp;
 }
 
-static Computer* p3_msdelay(int k) {
+static Computer* p3_msdelay(void) {
 	Computer* comp = p3();
 	comp->cpu->regAF = 0x1401;		// 20 ms
 	comp->cpu->regHL = 0x7777;
@@ -313,7 +359,7 @@ static Computer* p3_msdelay(int k) {
 	return comp;
 }
 
-static Computer* p3_spinup(int k) {
+static Computer* p3_spinup(void) {
 	Computer* comp = p3();
 	push(comp, BACK);
 	push(comp, 0x1357);			// BC and AF of #212B
@@ -345,7 +391,7 @@ static void u_results(Computer* comp, int n) {
 	}
 }
 
-static Computer* p3_rddata(int k) {
+static Computer* p3_rddata(void) {
 	Computer* comp = p3();
 	static const unsigned char seek[] = {0x0f, 0x00, 5};
 	static const unsigned char sense[] = {0x08};
@@ -366,10 +412,10 @@ static Computer* p3_rddata(int k) {
 
 static void plus3(void) {
 	printf("== plus3\n");
-	compare("ms delay #201C", p3_msdelay, BACK);
-	compare("motor #2140", p3_spinup, BACK);
-	compare("Read Data #21C3", p3_rddata, 0x21d2);
-	Computer* comp = p3_rddata(1);
+	compare("ms delay #201C", p3_msdelay, BACK, SHORTER);
+	compare("motor #2140", p3_spinup, BACK, SHORTER);
+	compare("Read Data #21C3", p3_rddata, 0x21d2, SHORTER);
+	Computer* comp = p3_rddata();
 	run_to(comp, 0x21d2);
 	int ok = 1;
 	for (int i = 0; ok && (i < 4 * 256); i++)

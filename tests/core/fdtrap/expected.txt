@@ -4,6 +4,13 @@ delay #3DFD: as it is 327866 T, trapped 60 T
   registers: ok
   memory: ok
   controller: ok
+delay #3DFD, interrupts on: as it is 328001 T, trapped 60 T
+  trapped shorter: ok
+  interrupts: as it is 5, trapped 0
+  fewer interrupts: ok
+  registers: ok
+  memory but under SP: ok
+  controller: ok
 ready #3EA0: as it is 3135122 T, trapped 254 T
   trapped shorter: ok
   registers: ok
@@ -19,11 +26,18 @@ read 9..16, one command: as it is 180260 T, trapped 62180 T
   registers: ok
   memory: ok
   controller: ok
+read through #5F, not #7F (the retries' delays trapped): as it is 1108123 T, trapped 780155 T
+  trapped shorter: ok
+  registers: ok
+  memory: ok
+  controller: ok
 write a sector #3FBA: as it is 18085 T, trapped 3353 T
   trapped shorter: ok
   registers: ok
   memory: ok
   controller: ok
+read a sector, a port breakpoint armed: as it is 16852 T, trapped 16852 T
+  the ROM's own time: ok
   the sector on the disk: ok
   9..16 in memory: ok
 == plus3

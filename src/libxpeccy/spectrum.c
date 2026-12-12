@@ -518,10 +518,10 @@ static long long comp_board_ns(void* ptr) {
 int memrd(int adr, int m1, void* ptr) {
 	Computer* comp = (Computer*)ptr;
 	adr &= comp->cpu->busmask;
-	if (m1 && comp->div->model)
-		comp_div_fetch(comp, adr);
-	if (m1 && (comp->mem->m1trap[(adr >> 8) & 0xff] & M1T_DISK))
-		dtrap_fetch(comp, adr);
+	if (m1) {
+		if (comp->div->model) comp_div_fetch(comp, adr);
+		if (comp->mem->m1trap[(adr >> 8) & 0xff] & M1T_DISK) dtrap_fetch(comp, adr);
+	}
 	// nothing watches the read and nothing spoils it: stdMRd() without the
 	// calls, unless the fetch pages TR-DOS
 	if (!comp_mem_watched(comp) && !comp->snowBad
@@ -1685,15 +1685,6 @@ int compSetHardware(Computer* comp, const char* name) {
 
 // exec 1 opcode, sync devices, return eated ns
 
-// A frame drawn to its end: flagged for the caller; fast disk access's trap pages
-// follow the interface (dtrap_arm) before the redraw keeps the state the next frame starts from
-static void comp_frame_end(Computer* comp) {
-	comp->vid->newFrame = 0;
-	comp->flgFRM = 1;
-	dtrap_arm(comp);
-	if (xreplay_on) xreplay_frame(comp);
-}
-
 // The end of a step: the video is synced over the T not synced yet, the counters
 // take all of them, the devices follow and a new frame is flagged. Returns the ns
 // the step took.
@@ -1710,7 +1701,11 @@ static int comp_step_end(Computer* comp, int unsynced, int t) {
 		zx_sync_in(comp, nsTime);
 	else if (sync)
 		sync(comp, nsTime);
-	if (comp->vid->newFrame) comp_frame_end(comp);
+	if (comp->vid->newFrame) {
+		comp->vid->newFrame = 0;
+		comp->flgFRM = 1;
+		if (xreplay_on) xreplay_frame(comp);
+	}
 	return nsTime;
 }
 
@@ -1725,6 +1720,7 @@ static void comp_boot(Computer* comp) {
 
 int compExec(Computer* comp) {
 	if (comp->flgBOOT) comp_boot(comp);
+	dtrap_sync(comp);
 	comp->flgBRKPRE = 0;
 // breakpoints. A run-ahead frame is thrown away, so a break there would fire
 // twice: leave it to the pass that keeps its result. An interrupt taken runs no
@@ -1917,6 +1913,7 @@ static inline void comp_mem_direct(Computer* comp) {
 // no debugger, no recording playing or being made (the caller makes sure)
 int comp_exec_quiet(Computer* comp) {
 	if (comp->flgBOOT) comp_boot(comp);
+	dtrap_sync(comp);
 	comp->flgBRKPRE = 0;
 	res4 = 0;
 	comp_mem_direct(comp);
@@ -1963,6 +1960,7 @@ int comp_run_quiet(Computer* comp, int* ns, const int* stops, int nstops) {
 	if (cpu->flgHALT || (cpu->intrq & cpu->inten) || comp->flgBOOT) return 0;
 	const hwQuiet* q = comp_quiet_ok(comp);
 	if (!q) return 0;
+	dtrap_sync(comp);
 	// the machine's own part of a step end, done after every step but the last,
 	// whose step end is the real one (hwQuiet.step)
 	void (*step)(Computer*) = q->step;
@@ -2006,7 +2004,11 @@ int comp_run_quiet(Computer* comp, int* ns, const int* stops, int nstops) {
 		zx_sync_in(comp, last);
 	else
 		sync(comp, last);
-	if (vid->newFrame) comp_frame_end(comp);
+	if (vid->newFrame) {
+		vid->newFrame = 0;
+		comp->flgFRM = 1;
+		if (xreplay_on) xreplay_frame(comp);
+	}
 	*ns = comp->runNs + last;
 	return 1;
 }

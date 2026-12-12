@@ -1,11 +1,20 @@
 #pragma once
 
-// Fast disk access's ROM traps: TR-DOS's and +3DOS's own delays end at once, and a
-// sector's bytes go to memory in one go (disktrap.c)
+// Fast disk access's ROM traps (disktrap.c)
 
 #include "spectrum.h"
+#include "fdc.h"
 
-extern int dtrap_off;			// tests: the controller fast, the ROM's code run as it is
+extern int dtrap_off;			// tests: the ROM's code run as it is
 
-void dtrap_arm(Computer* comp);		// the trap pages marked or not, as the switch says
+void dtrap_arm(Computer* comp);			// the trap pages marked as the switch and the interface say
 void dtrap_fetch(Computer* comp, int adr);	// an opcode fetch on a marked page
+
+// Before a step: the trap pages as the switch and the interface want them now, whatever
+// state, machine or switch came in since
+static inline void dtrap_sync(Computer* comp) {
+	int type = (fdcFlag & FDC_FAST) ? comp->dif->type : DIF_NONE;
+	const unsigned char* t = comp->mem->m1trap;
+	if ((!(t[0x3e] & M1T_DISK) != (type != DIF_BDI)) || (!(t[0x20] & M1T_DISK) != (type != DIF_P3DOS)))
+		dtrap_arm(comp);
+}
