@@ -542,6 +542,7 @@ float MotorLayer::next() {
 // the one playing ends at its next zero crossing (a hard cut if none comes soon), those not
 // begun go: a door shut while it opens is heard shutting now, not after
 void OneShots::add(const Pcm* p) {
+	if (p->empty()) return;		// a pack with no door sounds: the door cuts nothing
 	while (q.size() > 1) q.pop_back();
 	if (!q.empty() && q.front().live()) {
 		Seg& f = q.front();
@@ -590,7 +591,7 @@ void Engine::motor(int count) {
 	count = std::max(0, std::min(count, (int)DSND_DRIVES));
 	if (count) {
 		motorTo = sqrtf((float)count);
-		if (!motor_.on) motorAmp = motorTo;	// a start comes in at its level
+		if (motor_.state == MotorLayer::OFF) motorAmp = motorTo;	// a start comes in at its level
 	}
 	motor_.on = (count > 0);
 	quiet = 0;
@@ -676,7 +677,7 @@ float Engine::src() {
 		}
 	}
 	if (!motor_.idle()) {
-		// a drive more or fewer: the level glides there in about 20 ms, no step heard
+		// a drive more or fewer: the level glides there, 1.0 in 20 ms, no step heard
 		float glide = 1.0f / (0.02f * pk.rate);
 		if (motorAmp < motorTo) motorAmp = std::min(motorTo, motorAmp + glide);
 		else if (motorAmp > motorTo) motorAmp = std::max(motorTo, motorAmp - glide);
