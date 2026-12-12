@@ -369,7 +369,7 @@ static void wd_late(const char* name, int com, int first) {
 	compDestroy(comp);
 }
 
-static void wait(void) {
+static void wd_budget(void) {
 	printf("== wait\n");
 	wd_late("Read Address, the first byte 100 ms late", 0xc0, 5);	// the ID's track
 	wd_late("Read Track, the first byte 100 ms late", 0xe0, 0x4e);	// the gap after the index
@@ -468,7 +468,7 @@ int main(int argc, char** argv) {
 	make_trd(trd);
 	trdos();
 	plus3();
-	wait();
+	wd_budget();
 	remove(trd);
 	return failures ? 1 : 0;
 }
