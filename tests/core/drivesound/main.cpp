@@ -347,6 +347,16 @@ static void test_door(Engine* e) {
 	// what sounded after the shut: about the shut's own length, not the opening's rest too
 	long long shut = (long long)pk.doorShut.size();
 	printf("the shut follows at once: %s\n", ok((left >= shut) && (left < shut + 2100)));
+	// a disk swapped for another: out and in at the same sample, both heard, one after the other
+	e->silence();
+	e->disk(0, false);
+	e->disk(0, true);
+	long long last = 0;
+	for (long long i = 0; i < 4LL * rate; i++) {
+		if (e->next() != 0) last = i + 1;
+	}
+	long long both = (long long)(pk.diskOut.size() + pk.diskIn.size());
+	printf("a disk swapped: out, then in: %s\n", ok((last > both - 2100) && (last <= both)));
 }
 
 // a pack's text read with care: a cue line of no whole number skipped, numbers out of their

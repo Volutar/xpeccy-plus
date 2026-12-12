@@ -37,6 +37,7 @@ open: two drives with a disk about 3 dB over one: ok
 in a case: two drives with a disk about 3 dB over one: ok
 == door
 the shut follows at once: ok
+a disk swapped: out, then in: ok
 == guards
 a cue line starting 1.5 skipped: ok
 numbers out of range, inf and nan refused: ok

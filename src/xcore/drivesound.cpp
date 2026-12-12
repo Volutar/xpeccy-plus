@@ -539,12 +539,13 @@ float MotorLayer::next() {
 
 // --- the disk
 
-// the one playing ends at its next zero crossing (a hard cut if none comes soon), those not
-// begun go: a door shut while it opens is heard shutting now, not after
+// the one playing ends at its next zero crossing (a hard cut if none comes soon), those
+// waiting behind it go: a door shut while it opens is heard shutting now, not after. One not
+// begun yet stays: a disk swapped for another is heard going out, then in
 void OneShots::add(const Pcm* p) {
 	if (p->empty()) return;		// a pack with no door sounds: the door cuts nothing
 	while (q.size() > 1) q.pop_back();
-	if (!q.empty() && q.front().live()) {
+	if (!q.empty() && q.front().live() && (q.front().pos > 0)) {
 		Seg& f = q.front();
 		const Pcm& s = *f.p;
 		int end = f.pos;
