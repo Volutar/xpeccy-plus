@@ -217,9 +217,9 @@ are heard **Inside a case**.
 The drive sound is in what you hear and in what you record (WAV and video), but it is not
 the machine's sound: the Debugger's scope and a rewind do not play it. With
 **Fast Disk Access** the head gets to its track at once, and you hear only the start of a
-long seek. The motor is heard from a drive with a disk in and its door shut. On a Beta Disk
-machine and the +3 all the drives run together, heard as one motor, a little louder for each
-disk; TR-DOS stops them when it is done with the disk.
+long seek. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
+Disk machine and the +3 all the drives run together, heard as one motor, a little louder for
+each drive; TR-DOS stops them when it is done with the disk.
 
 To set the levels yourself, copy the folder
 [res/drives/fdd525](https://github.com/dotkoval/xpeccy-plus/tree/main/res/drives/fdd525) of
