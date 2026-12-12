@@ -23,12 +23,15 @@ static bool ds_on() {
 	return conf.snd.drive.on && !dsBench.load(std::memory_order_relaxed);
 }
 
+// A folder of the user's is read again each time (Options applied, Drive Sound switched on):
+// an edited pack.conf is heard without a restart
 void ds_apply() {
-	if (!conf.snd.drive.on || dsBench.load() || (conf.snd.drive.pack == dsLoaded)) return;
+	if (!conf.snd.drive.on || dsBench.load()) return;
 	// a name is one built in; anything with a separator, a folder of the user's
 	QString name = QString::fromStdString(conf.snd.drive.pack);
-	QString dir = (name.contains('/') || name.contains('\\')) ? QDir::fromNativeSeparators(name)
-		: QString(":/res/drives/") + name;
+	bool folder = name.contains('/') || name.contains('\\');
+	if (!folder && (conf.snd.drive.pack == dsLoaded)) return;
+	QString dir = folder ? QDir::fromNativeSeparators(name) : QString(":/res/drives/") + name;
 	dsnd::FileReader rd = [dir](const std::string& file, std::vector<unsigned char>& data) {
 		QFile f(dir + "/" + QString::fromStdString(file));
 		if (!f.open(QIODevice::ReadOnly)) return false;
@@ -38,7 +41,7 @@ void ds_apply() {
 	};
 	std::string err;
 	dsnd::Engine* e = dsnd::Engine::load(rd, err);
-	dsLoaded = conf.snd.drive.pack;		// a pack that will not load is not tried again and again
+	dsLoaded = conf.snd.drive.pack;		// a built-in pack that will not load is not tried again and again
 	if (!e) {
 		xlog(XLG_SOUND, XLL_WARN, "drive sound %s: %s", conf.snd.drive.pack.c_str(), err.c_str());
 		return;
