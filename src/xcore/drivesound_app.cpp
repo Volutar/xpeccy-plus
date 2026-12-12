@@ -1,6 +1,7 @@
 // The drives' sound in the app: read on the emulation thread, handed to the engine on the
 // sound thread with snd_q_call(); the machine itself is never touched.
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -15,6 +16,7 @@
 // --- the GUI thread's: the pack
 
 static std::string dsLoaded;			// the pack in the engine handed over, "" for none
+static QString dsStamp;				// ...and, for a folder, its files as they were then
 static std::atomic<dsnd::Engine*> dsPending(nullptr);	// ...waiting for the sound thread
 static std::atomic<int> dsBench(0);
 static std::atomic<int> dsWantRetake(1);
@@ -23,15 +25,24 @@ static bool ds_on() {
 	return conf.snd.drive.on && !dsBench.load(std::memory_order_relaxed);
 }
 
-// A folder of the user's is read again each time (Options applied, Drive Sound switched on):
-// an edited pack.conf is heard without a restart
+// a folder's files: names, sizes and times, to tell an edit
+static QString ds_stamp(const QString& dir) {
+	QString st;
+	for (const QFileInfo& fi : QDir(dir).entryInfoList(QDir::Files, QDir::Name))
+		st += QString("%1 %2 %3\n").arg(fi.fileName()).arg(fi.size()).arg(fi.lastModified().toMSecsSinceEpoch());
+	return st;
+}
+
+// A folder of the user's is read again when its files changed (Options applied, Drive Sound
+// switched on): an edited pack.conf is heard without a restart
 void ds_apply() {
 	if (!conf.snd.drive.on || dsBench.load()) return;
 	// a name is one built in; anything with a separator, a folder of the user's
 	QString name = QString::fromStdString(conf.snd.drive.pack);
 	bool folder = name.contains('/') || name.contains('\\');
-	if (!folder && (conf.snd.drive.pack == dsLoaded)) return;
 	QString dir = folder ? QDir::fromNativeSeparators(name) : QString(":/res/drives/") + name;
+	QString stamp = folder ? ds_stamp(dir) : QString();
+	if ((conf.snd.drive.pack == dsLoaded) && (stamp == dsStamp)) return;
 	dsnd::FileReader rd = [dir](const std::string& file, std::vector<unsigned char>& data) {
 		QFile f(dir + "/" + QString::fromStdString(file));
 		if (!f.open(QIODevice::ReadOnly)) return false;
@@ -41,7 +52,8 @@ void ds_apply() {
 	};
 	std::string err;
 	dsnd::Engine* e = dsnd::Engine::load(rd, err);
-	dsLoaded = conf.snd.drive.pack;		// a built-in pack that will not load is not tried again and again
+	dsLoaded = conf.snd.drive.pack;		// a pack that will not load is tried again once it changes
+	dsStamp = stamp;
 	if (!e) {
 		xlog(XLG_SOUND, XLL_WARN, "drive sound %s: %s", conf.snd.drive.pack.c_str(), err.c_str());
 		return;
