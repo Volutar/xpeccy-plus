@@ -20,8 +20,8 @@ before that point is upstream's history and is not repeated here.
 - **Drive sound**: the floppy drives are heard - the head stepping and seeking, the motor, a disk
   put in and taken out, the door opened and shut - from recordings of a real 5.25" drive.
   Options > Sound sets its volume and whether the drives sound bare or inside a computer's
-  case; Media > Drive Sound switches it on and off. Off by default. *(recordings, and the way
-  the pieces join, by Volutar)*
+  case; Media > Drive Sound switches it on and off; a pack of your own sets the levels. Off by
+  default. *(recordings, and the way the pieces join, by Volutar)*
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
   over the internet - one hosts, the others join from a list on the netplay server, with no
   ports to open. Up to four play; more can join as navigators, who point and draw over the
@@ -77,6 +77,9 @@ before that point is upstream's history and is not repeated here.
   track, instead of far too fast.
 - **Beta disk side**: a read after a seek with verify no longer comes from the disk's other
   side.
+- **Beta disk motor stops**: a program that stops the drive's motor between loads, as many
+  demos do, goes on reading where the head was instead of running it to track 0 and back,
+  and so does a game resumed from a save made at such a moment.
 - **32-bit build and the CPU clock**: it no longer writes a clock 1 Hz lower into a machine's
   file each time it saves the machine. *(reported by Volutar)*
 - **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
