@@ -487,10 +487,10 @@ void saveConfig() {
 	fprintf(cfile, "filter = %s\n", YESNO(conf.snd.filter));
 	fprintf(cfile, "volume.master = %i\n", conf.snd.vol.master);
 	fprintf(cfile, "mute = %s\n", YESNO(conf.snd.mute));
-	for (int i = 0; i < SND_CH_COUNT; i++)
+	for (int i = 0; i < SND_CH_COUNT; i++) {	// mute: the box off, the device out of the mix
 		fprintf(cfile, "volume.%s = %i\n", snd_ch_key(i), conf.snd.lev[i]);
-	for (int i = 0; i < SND_CH_COUNT; i++)		// a box off: the device out of the mix
 		fprintf(cfile, "mute.%s = %s\n", snd_ch_key(i), YESNO(!conf.snd.heard[i]));
+	}
 	fprintf(cfile, "drive.on = %s\n", YESNO(conf.snd.drive.on));
 	fprintf(cfile, "drive.volume = %i\n", conf.snd.drive.vol);
 	fprintf(cfile, "drive.case = %s\n", YESNO(conf.snd.drive.inCase));
@@ -1161,12 +1161,11 @@ void loadConfig() {
 	conf.snd.own.lay = conf.snd.own.board = SND_GLOBAL;
 	conf.snd.vol.master = 100;
 	for (int i = 0; i < SND_CH_COUNT; i++) {
-		conf.snd.lev[i] = 80;
+		conf.snd.lev[i] = SND_VOL_DEF;
 		conf.snd.heard[i] = 1;
 	}
-	snd_vol_heard();
 	conf.snd.drive.on = 0;		// off at first, as Fast Disk Access is on
-	conf.snd.drive.vol = 100;
+	conf.snd.drive.vol = SND_VOL_DRIVE_DEF;
 	conf.snd.drive.inCase = 1;
 	conf.snd.drive.pack = "fdd525";
 	conf.ngsFile = "neogs111.rom";		// the NeoGS flash, every machine's

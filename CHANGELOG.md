@@ -22,6 +22,10 @@ before that point is upstream's history and is not repeated here.
   Options > Sound sets its volume and whether the drives sound bare or inside a computer's
   case; Media > Drive Sound switches it on and off; a pack of your own sets the levels. Off by
   default. *(recordings, and the way the pieces join, by Volutar)*
+- **Volumes as a mixer**: Options > Sound > Volumes has a box for each device that takes it out
+  of the sound and recordings, and its volume in percent. A device can go up to 200%: the slider
+  turns yellow past 100% and red past 150%. A clip is written to the log, and Master's percent
+  is red if one happened just before Options opened.
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
   over the internet - one hosts, the others join from a list on the netplay server, with no
   ports to open. Up to four play; more can join as navigators, who point and draw over the

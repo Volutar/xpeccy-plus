@@ -87,8 +87,7 @@ void snd_pipe_reset();
 void snd_scope_step(Computer*, int);	// carry the capture over ns of a held machine
 
 void sndInit();
-// the devices' levels into the mix (conf.snd.vol) from what is set and heard (conf.snd.lev,
-// conf.snd.heard): after the config is read and after Options' Apply
+// conf.snd.lev and heard into conf.snd.vol, the mix's: after the config is read and on Apply
 void snd_vol_heard();
 const char* snd_ch_key(int ch);		// SND_CH_*: its name in the config, "beep" for volume.beep
 // ms since the output last clipped (after Master, the filter or the drives); -1: never

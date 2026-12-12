@@ -698,7 +698,6 @@ void xSlider::paintEvent(QPaintEvent* ev) {
 
 xMixSlider::xMixSlider(int max, int def, QWidget* p):QSlider(Qt::Horizontal, p) {
 	this->def = def;
-	marked = false;
 	setRange(0, max);
 	setPageStep(5);
 	setValue(def);
@@ -721,8 +720,6 @@ void xMixSlider::showValue() {
 
 // red over the theme's own colour, which a style sheet would keep from a palette
 void xMixSlider::mark(bool on) {
-	if (on == marked) return;
-	marked = on;
 	lab->setStyleSheet(on ? "color: #e03c31;" : QString());
 }
 
@@ -731,8 +728,7 @@ int xMixSlider::travel(int val) {
 	QStyleOptionSlider opt;
 	initStyleOption(&opt);
 	QRect hnd = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle, this);
-	int w = hnd.width() > 0 ? hnd.width() : 10;
-	return QStyle::sliderPositionFromValue(minimum(), maximum(), val, width() - w) + w / 2;
+	return QStyle::sliderPositionFromValue(minimum(), maximum(), val, width() - hnd.width()) + hnd.width() / 2;
 }
 
 // the groove by the style, the filled part by zone over it, the handle by the style, the ticks
@@ -760,7 +756,7 @@ void xMixSlider::paintEvent(QPaintEvent*) {
 		} else {
 			// green to the norm, yellow by 125, red from 150, wherever the range ends
 			QLinearGradient grad(travel(0), 0, travel(maximum()), 0);
-			int top = qMax(1, maximum());
+			int top = maximum();
 			auto at = [top](int val) {return qMin(1.0, (double)val / top);};
 			grad.setColorAt(0, QColor::fromHsv(130, s, v));
 			grad.setColorAt(at(SND_VOL_NORM), QColor::fromHsv(130, s, v));
@@ -805,13 +801,17 @@ void xMixSlider::mouseDoubleClickEvent(QMouseEvent* ev) {
 		QSlider::mouseDoubleClickEvent(ev);
 		return;
 	}
-	setValue(def);
+	toDefault();
 	ev->accept();
+}
+
+void xMixSlider::toDefault() {
+	setValue(def);
 }
 
 bool xMixSlider::eventFilter(QObject* obj, QEvent* ev) {
 	if ((obj == lab) && (ev->type() == QEvent::MouseButtonDblClick) && isEnabled()) {
-		setValue(def);
+		toDefault();
 		return true;
 	}
 	return QSlider::eventFilter(obj, ev);
@@ -1165,11 +1165,15 @@ QLabel* xOptSheet::field(const QString& name, QWidget* wid, const QString& desc,
 	return nam;
 }
 
-void xOptSheet::line() {
+QFrame* hline() {
 	QFrame* frm = new QFrame;
 	frm->setFrameShape(QFrame::HLine);
 	frm->setFrameShadow(QFrame::Sunken);
-	grid->addWidget(frm, grid->rowCount(), 0, 1, 3);
+	return frm;
+}
+
+void xOptSheet::line() {
+	grid->addWidget(hline(), grid->rowCount(), 0, 1, 3);
 }
 
 // every option here is the machine's own unless it says otherwise

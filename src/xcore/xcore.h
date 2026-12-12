@@ -943,10 +943,11 @@ typedef struct {
 	int board;		// BOARD_MACHINE or BEEP_*
 } xSndPicks;
 
-// The devices' volumes on the Sound page, in percent. Over SND_VOL_NORM is past the norm:
-// the sum can clip (the hard clip after Master). Master stays 0..SND_VOL_NORM
+// The devices' volumes in percent: past SND_VOL_NORM the sum can clip; Master stays 0..NORM
 #define SND_VOL_NORM	100
 #define SND_VOL_MAX	200
+#define SND_VOL_DEF	80	// where a device starts
+#define SND_VOL_DRIVE_DEF	100	// ...and the drives
 enum {SND_CH_BEEP = 0, SND_CH_TAPE, SND_CH_AY, SND_CH_GS, SND_CH_SDRV, SND_CH_SAA, SND_CH_COUNT};
 
 typedef struct {

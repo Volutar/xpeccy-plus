@@ -126,10 +126,7 @@ class xSlider : public QSlider {
 		void paintEvent(QPaintEvent*);
 };
 
-// A volume in percent, 0..max: the filled part of the groove green up to 100, then yellow
-// and red past 150 (the shades from the palette), ticks at 80, 100, 125 and 150, a detent at
-// 100 while dragged, a double click on it or its label puts back def. The label, after it,
-// shows the value; mark() reddens it
+// A volume in percent: green-yellow-red zones, ticks, a detent at 100, a double click to def; label() after it
 class xMixSlider : public QSlider {
 	public:
 		xMixSlider(int max, int def, QWidget* p = NULL);
@@ -143,8 +140,8 @@ class xMixSlider : public QSlider {
 		void changeEvent(QEvent*);
 	private:
 		int def;
-		bool marked;
 		QLabel* lab;
+		void toDefault();
 		int travel(int val);
 		void showValue();
 };
@@ -255,6 +252,7 @@ void label_rows(QWidget*);
 
 // a control and what goes after it, as one field of a sheet
 QWidget* fieldPair(QWidget*, QWidget*, bool);
+QFrame* hline();		// a sunken rule across, between rows
 
 // the machines, parted by family (options/setupwin.cpp)
 void fill_machine_list(QComboBox*);

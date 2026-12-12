@@ -879,8 +879,9 @@ static void snd_start_playback() {
 // the low one wraps to the top of the range on the way into the ring
 static long long rwNs = 0;		// the time a sub-sample stands for, as rewind takes it
 
-// A clip is taken by the sample it lands in (snd_clip_sample): the Sound page shows how long
-// ago the last one was, the log tells where a run of them starts and ends
+// A clip by the sample it lands in (snd_clip_sample): the Sound page's age, the log's runs
+#define SND_CLIP_QUIET_S	10	// a run of clips ends after this long with none: drums a second apart are one run
+#define SND_CLIP_STAMP_DIV	10	// ...and its time is stamped every 1/10 s of it, not at every clip
 static int clipSub = 0;		// a sub-sample of this sample clipped
 static std::atomic<long long> clipLast(0);	// steady clock ms of the last clipped sample, 0: none
 static struct {
@@ -888,10 +889,14 @@ static struct {
 	long long cut;		// ...samples cut in it
 	long long len;		// ...its samples so far
 	long long quiet;	// ...since the last cut
-} clipRun = {0, 0, 0, 0};
+	long long stamp;	// ...len at the last time stamp
+} clipRun = {0, 0, 0, 0, 0};
 
-static inline int snd_clipped(sndPair lev) {
-	return (lev.left < -0x8000) || (lev.left > 0x7fff) || (lev.right < -0x8000) || (lev.right > 0x7fff);
+// the clip to 16 bits, a sample past it marked for snd_clip_sample
+static inline sndPair snd_clip_mark(sndPair lev) {
+	if ((lev.left < -0x8000) || (lev.left > 0x7fff) || (lev.right < -0x8000) || (lev.right > 0x7fff))
+		clipSub = 1;
+	return snd_clip16(lev);
 }
 
 static long long snd_clip_now_ms() {
@@ -933,16 +938,19 @@ static std::string snd_over_norm() {
 	return res.empty() ? std::string("none") : res;
 }
 
-// one output sample, clipped or not: a run starts at the first clip and ends after a
-// second with none, a log line at each end
+// a sample, clipped or not: a run lasts to SND_CLIP_QUIET_S with no clip, logged at both ends
 static void snd_clip_sample(int clipped) {
 	if (clipped) {
-		clipLast.store(snd_clip_now_ms(), std::memory_order_relaxed);
 		if (!clipRun.on) {
 			clipRun.on = 1;
 			clipRun.cut = clipRun.len = 0;
+			clipRun.stamp = -conf.snd.rate;		// stamped now
 			xlog(XLG_SOUND, XLL_WARN, "output clipping: master %i%%, over %i%%: %s",
 				conf.snd.vol.master, SND_VOL_NORM, snd_over_norm().c_str());
+		}
+		if (clipRun.len - clipRun.stamp >= conf.snd.rate / SND_CLIP_STAMP_DIV) {
+			clipRun.stamp = clipRun.len;
+			clipLast.store(snd_clip_now_ms(), std::memory_order_relaxed);
 		}
 		clipRun.cut++;
 		clipRun.quiet = 0;
@@ -951,7 +959,7 @@ static void snd_clip_sample(int clipped) {
 	}
 	if (!clipRun.on) return;
 	clipRun.len++;
-	if (clipRun.quiet < conf.snd.rate) return;
+	if (clipRun.quiet < (long long)conf.snd.rate * SND_CLIP_QUIET_S) return;
 	clipRun.on = 0;
 	long long len = clipRun.len - clipRun.quiet;
 	xlog(XLG_SOUND, XLL_INFO, "output clipping over: %lld samples cut in %.1f s",
@@ -961,8 +969,7 @@ static void snd_clip_sample(int clipped) {
 static inline sndPair snd_master(sndPair lev) {
 	lev.left = lev.left * conf.snd.vol.master / 100;
 	lev.right = lev.right * conf.snd.vol.master / 100;
-	if (snd_clipped(lev)) clipSub = 1;
-	return snd_clip16(lev);
+	return snd_clip_mark(lev);
 }
 
 // The mirror's mix at rest: a step that left its sndMix as it found it gives the same level
@@ -1053,8 +1060,7 @@ static void snd_sub(const sndSub* q) {
 		if (conf.snd.filter) {
 			lev.left = (int)(((long long)(lev.left + lev.left) * firSum) >> SND_FIR_SHIFT);
 			lev.right = (int)(((long long)(lev.right + lev.right) * firSum) >> SND_FIR_SHIFT);
-			if (snd_clipped(lev)) clipSub = 1;
-			lev = snd_clip16(lev);
+			lev = snd_clip_mark(lev);
 		}
 	} else if (conf.snd.filter) {
 		// The window ends at the newest sample, so it starts SND_FIR_TAPS
@@ -1073,8 +1079,7 @@ static void snd_sub(const sndSub* q) {
 		// come out past what went in
 		lev.left = (int)(accL >> SND_FIR_SHIFT);
 		lev.right = (int)(accR >> SND_FIR_SHIFT);
-		if (snd_clipped(lev)) clipSub = 1;
-		lev = snd_clip16(lev);
+		lev = snd_clip_mark(lev);
 	} else {
 		int sumL = 0;
 		int sumR = 0;
@@ -1094,8 +1099,7 @@ static void snd_sub(const sndSub* q) {
 		int drv = (dsv != dsv) ? 0 : (dsv > 65535.0f) ? 65535 : (dsv < -65535.0f) ? -65535 : (int)dsv;
 		lev.left += drv;
 		lev.right += drv;
-		if (snd_clipped(lev)) clipSub = 1;
-		lev = snd_clip16(lev);
+		lev = snd_clip_mark(lev);
 	}
 	snd_clip_sample(clipSub && conf.snd.enabled);
 	clipSub = 0;

@@ -3179,9 +3179,7 @@ void SetupWin::buildDevices() {
 	nxCore = new QLabel;
 	QLabel* whose = new QLabel(tr("(the gray ones are set by NextZXOS)"));
 	whose->setToolTip(tr("NextZXOS sets these in its NMI menu\n(Settings). Changes apply when the\nmenu closes"));
-	QFrame* rule = new QFrame;
-	rule->setFrameShape(QFrame::HLine);
-	rule->setFrameShadow(QFrame::Sunken);
+	QFrame* rule = hline();
 	head->addWidget(logo);
 	head->addWidget(title);
 	head->addWidget(nxCore);
@@ -3405,12 +3403,9 @@ void SetupWin::sndClipShow() {
 // Volumes: a row a channel - its box, named, a slider of one length, the percent
 void SetupWin::tidySoundPage() {
 	QGridLayout* grid = ui.gridLayout_14;
-	while (grid->count() > 0) delete grid->takeAt(0);
 	int row = 0;
 	auto line = [grid, &row](const QString& name) {
-		QFrame* frm = new QFrame;
-		frm->setFrameShape(QFrame::HLine);
-		frm->setFrameShadow(QFrame::Sunken);
+		QFrame* frm = hline();
 		if (name.isEmpty()) {
 			grid->addWidget(frm, row++, 0, 1, 3);
 			return;
@@ -3437,7 +3432,7 @@ void SetupWin::tidySoundPage() {
 	static const int order[SND_CH_COUNT] = {SND_CH_BEEP, SND_CH_TAPE, SND_CH_AY, SND_CH_SDRV, SND_CH_GS, SND_CH_SAA};
 	for (int ch : order) {
 		chkChOn[ch] = new QCheckBox(names[ch]);
-		sldChVol[ch] = new xMixSlider(SND_VOL_MAX, 80);
+		sldChVol[ch] = new xMixSlider(SND_VOL_MAX, SND_VOL_DEF);
 		connect(chkChOn[ch], &QCheckBox::toggled, sldChVol[ch], &QWidget::setEnabled);
 		add(chkChOn[ch], sldChVol[ch]);
 	}
@@ -3450,7 +3445,7 @@ void SetupWin::tidySoundPage() {
 	cbDriveSnd->addItem(tr("Bare drive"));
 	cbDriveSnd->addItem(tr("Inside a case"));
 	cbDriveSnd->setToolTip(chkDriveOn->toolTip());
-	sldDriveVol = new xMixSlider(SND_VOL_MAX, 100);
+	sldDriveVol = new xMixSlider(SND_VOL_MAX, SND_VOL_DRIVE_DEF);
 	connect(chkDriveOn, &QCheckBox::toggled, this, &SetupWin::driveVolEnable);
 	QWidget* drv = new QWidget;
 	QHBoxLayout* dl = new QHBoxLayout(drv);

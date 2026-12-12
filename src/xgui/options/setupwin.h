@@ -234,8 +234,7 @@ class SetupWin : public QDialog {
 		QComboBox *cbBoard, *cbPsgLay;
 		QCheckBox *chkLowCut, *chkHighCut;	// the Sound page's Filters
 		QCheckBox* chkSndOn;	// Emulate sound, over the page's groups
-		// Volumes: Master (its box the toolbar's Mute), the devices (SND_CH_*) and, under
-		// Mechanics, the floppy drives (the box on or off, the list bare or in a case)
+		// Volumes: Master (its box Mute), the devices (SND_CH_*), the drives (box on, list bare or in a case)
 		xMixSlider* sldMasterVol;
 		QCheckBox* chkMasterOn;
 		xMixSlider* sldChVol[SND_CH_COUNT];
