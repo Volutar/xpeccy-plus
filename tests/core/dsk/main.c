@@ -830,11 +830,11 @@ static void beta_reset(void) {
 // OUT #FF,0 through #1FF3, then #3C): TR-DOS's #3EB2 reads TR and seeks there 0.3 ms on,
 // which takes the place of the RESTORE before its first step. Left alone, the RESTORE
 // goes to track 0 at 30 ms a step (r = 3)
-static void beta_mr_pulse(void) {
+static void beta_mr_pulse(int fast) {
 	Floppy* f = dif->flp[0];
-	printf("== beta-mr-pulse\n");
+	printf("== beta-mr-pulse%s\n", fast ? "-fast" : "");
 	beta_on();
-	fdcFlag = 0;
+	fdcFlag = fast ? FDC_FAST : 0;
 	difOut(dif, 0x7f, 5, 1);
 	beta_com(0x18);
 	difOut(dif, 0xff, 0x00, 1);
@@ -868,6 +868,7 @@ static void beta_mr_pulse(void) {
 	difOut(dif, 0x7f, 5, 1);
 	beta_com(0x18);
 	beta_trk("a seek to 5 then");
+	fdcFlag = 0;
 	back_to_p3();
 }
 
@@ -2419,7 +2420,8 @@ static int cases(const char* tmp) {
 	beta_hld();
 	beta_door();
 	beta_reset();
-	beta_mr_pulse();
+	beta_mr_pulse(0);
+	beta_mr_pulse(1);	// Fast Disk Access, the default: the wait before the first step is still real
 	p3_head();
 	p3_step(0xaf);
 	p3_step(0xdf);

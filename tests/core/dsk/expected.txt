@@ -380,6 +380,14 @@
   INTRQ after 180 ms
   75 ms on: TR 3, head 3
   a seek to 5 then: track register 5, head at 5
+== beta-mr-pulse-fast
+  MR low: motor 0
+  let go, TR-DOS's seek: track register 5, head at 5
+  motor 1
+  let go, nothing written: track register 0, head at 0
+  INTRQ after 30 ms
+  75 ms on: TR 0, head 0
+  a seek to 5 then: track register 5, head at 5
 == p3-head
   a read: result 40, the head loaded 1
   470 ms on: loaded 1

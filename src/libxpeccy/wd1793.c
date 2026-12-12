@@ -327,14 +327,11 @@ void vgres01(FDC* fdc) {
 
 static fdcCall vgRest[] = {&vgseek00, &vgres00, &vgres01, &vgchk};
 
-// The RESTORE MR's release starts: off track 0 it waits a step time before its first step,
-// TR stays till then and from there follows the head, and a command written meanwhile takes
-// its place (vgExec) and finds TR where the head is.
-// So TR-DOS, writing #FF and its seek at once, goes on where it was: the motor stops and
-// starts, the head stays (Volutar's machine; MAME's wd_fdc does the same)
+// MR's RESTORE: a real step time (Fast Disk Access too) before the first step, then TR follows
+// the head; a command written meanwhile takes its place (vgExec)
 void vgmr00(FDC* fdc) {
 	fdc->cnt = 255;			// steps before it gives up (seek error)
-	fdc->wait += flp_trk0(fdc->flp) ? 0 : vg_step_time(fdc);
+	fdc->wait += flp_trk0(fdc->flp) ? 0 : pauses[fdc->com & 3];
 	fdc->pos++;
 }
 
@@ -819,7 +816,7 @@ void vgReset(FDC* fdc) {
 
 // MR low resets the chip: the command stopped, #03 in the command register, and (a reset)
 // the head unloaded. Its RESTORE runs when MR goes high, READY or not, and the sector
-// register gets 1 (FD179X, pin 19) - as vgMrRest has it
+// register gets 1 (FD179X, pin 19)
 void vgSetMR(FDC* fdc, int z) {
 	int was = fdc->mr;
 	fdc->mr = z;
@@ -832,7 +829,7 @@ void vgSetMR(FDC* fdc, int z) {
 		vg_hld(fdc, 0);
 	} else if (!was) {
 		vgExec(fdc, 0x03);
-		fdc->plan = vgMrRest;
+		if (fdc->plan == vgRest) fdc->plan = vgMrRest;
 		fdc->sec = 1;
 	}
 }
