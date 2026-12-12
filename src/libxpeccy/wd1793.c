@@ -236,7 +236,8 @@ void vgstp01(FDC* fdc) {
 
 static fdcCall vgStop[] = {&vgstp00, &vgstp01, NULL};
 
-// idle, the disk turning to unload the head: its time may come in any pieces (dif_quiet)
+// idle, the disk turning to unload the head: its time may come in any pieces (dif_quiet),
+// the unload too (fdcSync)
 int vg_idle_spin(FDC* fdc) {
 	return fdc->idle && (fdc->plan == vgStop) && (fdc->pos == 1);
 }
@@ -600,6 +601,7 @@ void vgrda00(FDC* fdc) {
 		fdc->drq = 0;
 		fdc->dir = 1;
 		fdc->wait = fdc->bytedelay;
+		fdc->tns = 0;					// the first byte's wait for the cpu starts here, as vgrds03's
 		fdc->pos++;
 	}
 }
@@ -633,6 +635,7 @@ void vgrdt00(FDC* fdc) {
 	if (vg_index(fdc)) {
 		fdc->drq = 0;
 		fdc->dir = 1;
+		fdc->tns = 0;		// the first byte's wait for the cpu starts here, as vgrds03's
 		fdc->pos++;
 	}
 }

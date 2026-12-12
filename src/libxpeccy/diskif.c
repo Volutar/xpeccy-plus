@@ -14,15 +14,24 @@ void dumSync(DiskIF* dif, int ns) {}
 
 // overall
 
+// The time comes in pieces of any size (dif_quiet: a WD's idle spin takes a HALT's in one
+// go), and a step runs `late` ns into the piece it falls in. The step that ends the plan
+// stops the clock there: what came after it is given back, so wait and tns end the same
+// however the time was cut - a netplay rollback cuts it otherwise than the live frame
 void fdcSync(FDC* fdc, int ns) {
 	if (fdc->plan == NULL) return;	// fdc does nothing
 	fdc->wait -= ns;
 	fdc->tns += ns;
 	while ((fdc->wait < 0) && (fdc->plan != NULL)) {
+		int late = -fdc->wait;
 		if (fdc->plan[fdc->pos] != NULL) {
 			fdc->plan[fdc->pos](fdc);
 		} else {
 			fdc->plan = NULL;
+		}
+		if (fdc->plan == NULL) {
+			fdc->wait += late;
+			fdc->tns -= late;
 		}
 	}
 }
