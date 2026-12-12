@@ -234,10 +234,15 @@ class SetupWin : public QDialog {
 		QComboBox *cbBoard, *cbPsgLay;
 		QCheckBox *chkLowCut, *chkHighCut;	// the Sound page's Filters
 		QCheckBox* chkSndOn;	// Emulate sound, over the page's groups
-		// the floppy drives' sound under Volumes: off, bare or in a case, and its volume
+		// Volumes: Master (its box Mute), the devices (SND_CH_*), the drives (box on, list bare or in a case)
+		xMixSlider* sldMasterVol;
+		QCheckBox* chkMasterOn;
+		xMixSlider* sldChVol[SND_CH_COUNT];
+		QCheckBox* chkChOn[SND_CH_COUNT];
 		QComboBox* cbDriveSnd;
-		QSlider* sldDriveVol;
-		QSpinBox* sbDriveVol;
+		QCheckBox* chkDriveOn;
+		xMixSlider* sldDriveVol;
+		void sndClipShow();		// Master's percent red if the output clipped just before
 		xSlider* sldSep;
 		QLabel* labSep;
 		// after each one's list (SND_GRP_*): how many machines override it, hidden with none

@@ -126,6 +126,26 @@ class xSlider : public QSlider {
 		void paintEvent(QPaintEvent*);
 };
 
+// A volume in percent: green-yellow-red zones, ticks, a detent at 100, a double click to def; label() after it
+class xMixSlider : public QSlider {
+	public:
+		xMixSlider(int max, int def, QWidget* p = NULL);
+		QLabel* label() const {return lab;}
+		void mark(bool on);
+	protected:
+		void paintEvent(QPaintEvent*);
+		void mouseMoveEvent(QMouseEvent*);
+		void mouseDoubleClickEvent(QMouseEvent*);
+		bool eventFilter(QObject*, QEvent*);
+		void changeEvent(QEvent*);
+	private:
+		int def;
+		QLabel* lab;
+		void toDefault();
+		int travel(int val);
+		void showValue();
+};
+
 // A row of a sheet of settings: a name and a ticked slider. id: the slider's object name
 // (may be null); step and tick: a key's step, and a page's and the ticks' distance
 struct xSliderRow {const char* id; const char* name; const char* tip; int min; int max; int step; int tick; int def;};
@@ -232,6 +252,7 @@ void label_rows(QWidget*);
 
 // a control and what goes after it, as one field of a sheet
 QWidget* fieldPair(QWidget*, QWidget*, bool);
+QFrame* hline();		// a sunken rule across, between rows
 
 // the machines, parted by family (options/setupwin.cpp)
 void fill_machine_list(QComboBox*);

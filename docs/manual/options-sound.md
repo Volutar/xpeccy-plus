@@ -84,17 +84,37 @@ has no order to show, and neither has the ZX Next.
 ```{index} Volumes, Master
 ```
 
-**Volumes** - one slider for each device, from 0 to 100:
+**Volumes** - one row for each device: a check box with its name, a slider, and the volume
+in percent:
 
 | Volume | What it sets |
 |---|---|
-| **Master** | everything together; the same as the toolbar's volume |
+| **Master** | everything together, 0 to 100%; the same as the toolbar's volume |
 | **Beeper** | the machine's own speaker |
 | **Tape** | the tape, while it plays or records |
 | **PSG** | the AY or YM sound chips |
 | **DAC** | Covox and Soundrive |
 | **General Sound** | the General Sound card |
 | **SAA1099** | the SAA1099 chip |
+
+```{index} Volumes; over 100%, clipping
+```
+
+Clear a device's box to take it out of the sound, from what you hear and from what you
+record. **Master**'s box is the toolbar's **Mute**: it silences the speakers, and a
+recording still has the sound.
+
+A device can go from 0 to 200%. Up to 100% is the norm, and the slider is green there.
+Above that, the sound of all the devices together can go past what the output holds, and it
+is cut off (clipped), which you hear as a harsh crackle. The slider turns yellow and, past
+150%, red. Over 100% is for a device heard too quietly beside the others, on a machine that
+has few of them. The marks under the slider are at 80, 100, 125 and 150%. A slider stops at
+100% as you drag it past, and a double click on it or on its percent puts it back to where
+it starts (80%, **Master** and the drives 100%).
+
+If the sound clipped in the 10 seconds before you opened **Options**, **Master**'s percent is
+red, and its tooltip says how long ago. Every clip is in the [log](options-application.md),
+too: a warning when it starts, with the volumes set over 100%, and a line when it is over.
 
 Under **Mechanics**, apart from the machine's own sound, is the sound of the floppy drives
 themselves (see [Drive sound](#drive-sound) below).
@@ -204,9 +224,9 @@ taken out, a door opened and shut on it. The sound is made from recordings of a 
 drive, made by Volutar, and joined the way his own engine joins them. Every machine with
 floppy drives plays it, the +3 too.
 
-The list under **Mechanics** sets how you hear it, and the slider beside it how loud:
+The box under **Mechanics** turns it on, off by default. The list beside the box sets how
+you hear it, and the slider how loud:
 
-- **Drives off**, the default - not heard.
 - **Bare drive** - the drive as it was recorded, out of any case.
 - **Inside a case** - as through a computer's case: duller, the head the most, the motor
   less, the door the least.

@@ -1408,22 +1408,6 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	connect(layUi.sbScrW,SIGNAL(valueChanged(int)),this,SLOT(layEditorChanged()));
 	connect(layUi.okButton,SIGNAL(released()),this,SLOT(layEditorOK()));
 	connect(layUi.cnButton,SIGNAL(released()),layeditor,SLOT(hide()));
-// sound
-	connect(ui.sldMasterVol,SIGNAL(valueChanged(int)),ui.sbMasterVol,SLOT(setValue(int)));
-	connect(ui.sldBeepVol,SIGNAL(valueChanged(int)),ui.sbBeepVol,SLOT(setValue(int)));
-	connect(ui.sldTapeVol,SIGNAL(valueChanged(int)),ui.sbTapeVol,SLOT(setValue(int)));
-	connect(ui.sldAYVol,SIGNAL(valueChanged(int)),ui.sbAYVol,SLOT(setValue(int)));
-	connect(ui.sldGSVol,SIGNAL(valueChanged(int)),ui.sbGSVol,SLOT(setValue(int)));
-	connect(ui.sldSdrvVol,SIGNAL(valueChanged(int)),ui.sbSdrvVol,SLOT(setValue(int)));
-	connect(ui.sldSAAVol,SIGNAL(valueChanged(int)),ui.sbSAAVol,SLOT(setValue(int)));
-
-	connect(ui.sbMasterVol,SIGNAL(valueChanged(int)),ui.sldMasterVol,SLOT(setValue(int)));
-	connect(ui.sbBeepVol,SIGNAL(valueChanged(int)),ui.sldBeepVol,SLOT(setValue(int)));
-	connect(ui.sbTapeVol,SIGNAL(valueChanged(int)),ui.sldTapeVol,SLOT(setValue(int)));
-	connect(ui.sbAYVol,SIGNAL(valueChanged(int)),ui.sldAYVol,SLOT(setValue(int)));
-	connect(ui.sbGSVol,SIGNAL(valueChanged(int)),ui.sldGSVol,SLOT(setValue(int)));
-	connect(ui.sbSdrvVol,SIGNAL(valueChanged(int)),ui.sldSdrvVol,SLOT(setValue(int)));
-	connect(ui.sbSAAVol,SIGNAL(valueChanged(int)),ui.sldSAAVol,SLOT(setValue(int)));
 // tape
 	// flash loading and edge detection only refine fast loading
 	connect(cbTapeFast, &QCheckBox::toggled, cbTapeFlash, &QWidget::setEnabled);
@@ -1879,16 +1863,19 @@ void SetupWin::fillPages() {
 	chkHighCut->setChecked(conf.snd.filter);
 	chasndlat();
 
-	ui.sbMasterVol->setValue(conf.snd.vol.master);
-	ui.sbBeepVol->setValue(conf.snd.vol.beep);
-	ui.sbTapeVol->setValue(conf.snd.vol.tape);
-	ui.sbAYVol->setValue(conf.snd.vol.ay);
-	ui.sbGSVol->setValue(conf.snd.vol.gs);
-	ui.sbSdrvVol->setValue(conf.snd.vol.sdrv);
-	ui.sbSAAVol->setValue(conf.snd.vol.saa);
-	cbDriveSnd->setCurrentIndex(!conf.snd.drive.on ? 0 : conf.snd.drive.inCase ? 2 : 1);
-	driveVolEnable();		// the index may not have changed
-	sbDriveVol->setValue(conf.snd.drive.vol);
+	sldMasterVol->setValue(conf.snd.vol.master);
+	chkMasterOn->setChecked(!conf.snd.mute);
+	sldMasterVol->setEnabled(!conf.snd.mute);	// a box that did not change gives no toggled
+	for (int i = 0; i < SND_CH_COUNT; i++) {
+		sldChVol[i]->setValue(conf.snd.lev[i]);
+		chkChOn[i]->setChecked(conf.snd.heard[i]);
+		sldChVol[i]->setEnabled(conf.snd.heard[i]);
+	}
+	cbDriveSnd->setCurrentIndex(conf.snd.drive.inCase ? 1 : 0);
+	chkDriveOn->setChecked(conf.snd.drive.on);
+	driveVolEnable();
+	sldDriveVol->setValue(conf.snd.drive.vol);
+	sndClipShow();
 
 	int psg = (comp->ts->type == TS_ZXNEXT) ? PSG_NEXT : (comp->ts->type == TS_NEDOPC) ? PSG_TS : PSG_ONE;
 	if (comp->ts->chipA->type == SND_YM2203) psg = PSG_TSFM;
@@ -2413,17 +2400,16 @@ void SetupWin::applyGlobal() {
 	conf.snd.all.lay = getRFIData(cbPsgLay);
 	conf.snd.sep = sldSep->value();
 
-	conf.snd.vol.master = ui.sbMasterVol->value();
-	conf.snd.vol.beep = ui.sbBeepVol->value();
-	conf.snd.vol.tape = ui.sbTapeVol->value();
-	conf.snd.vol.ay = ui.sbAYVol->value();
-	conf.snd.vol.gs = ui.sbGSVol->value();
-	conf.snd.vol.sdrv = ui.sbSdrvVol->value();
-	conf.snd.vol.saa = ui.sbSAAVol->value();
-	// Off keeps the case as it was, for Media > Drive Sound to bring back
-	conf.snd.drive.on = (cbDriveSnd->currentIndex() > 0) ? 1 : 0;
-	if (conf.snd.drive.on) conf.snd.drive.inCase = (cbDriveSnd->currentIndex() == 2) ? 1 : 0;
-	conf.snd.drive.vol = sbDriveVol->value();
+	conf.snd.vol.master = sldMasterVol->value();
+	conf.snd.mute = chkMasterOn->isChecked() ? 0 : 1;
+	for (int i = 0; i < SND_CH_COUNT; i++) {
+		conf.snd.lev[i] = sldChVol[i]->value();
+		conf.snd.heard[i] = chkChOn[i]->isChecked() ? 1 : 0;
+	}
+	snd_vol_heard();
+	conf.snd.drive.on = chkDriveOn->isChecked() ? 1 : 0;
+	conf.snd.drive.inCase = cbDriveSnd->currentIndex();	// 0 bare, 1 in a case
+	conf.snd.drive.vol = sldDriveVol->value();
 	ds_apply();
 
 	std::string nname = getRFText(ui.outbox);
@@ -3193,9 +3179,7 @@ void SetupWin::buildDevices() {
 	nxCore = new QLabel;
 	QLabel* whose = new QLabel(tr("(the gray ones are set by NextZXOS)"));
 	whose->setToolTip(tr("NextZXOS sets these in its NMI menu\n(Settings). Changes apply when the\nmenu closes"));
-	QFrame* rule = new QFrame;
-	rule->setFrameShape(QFrame::HLine);
-	rule->setFrameShadow(QFrame::Sunken);
+	QFrame* rule = hline();
 	head->addWidget(logo);
 	head->addWidget(title);
 	head->addWidget(nxCore);
@@ -3399,77 +3383,76 @@ void SetupWin::fillNextGroup() {
 
 // The volumes, named the way the devices are, with the master set apart.
 
-// the drives' volume, there to set while they are heard
+// the drives' list and volume, there to set while they are heard
 void SetupWin::driveVolEnable() {
-	bool on = (cbDriveSnd->currentIndex() > 0);	// 0 off, 1 bare, 2 in a case
+	bool on = chkDriveOn->isChecked();
+	cbDriveSnd->setEnabled(on);
 	sldDriveVol->setEnabled(on);
-	sbDriveVol->setEnabled(on);
 }
 
+// Master's percent red if the output clipped in the seconds before Options opened (it
+// pauses the machine, so nothing clips while it is up)
+#define SND_CLIP_RECENT_MS	10000
+void SetupWin::sndClipShow() {
+	long long age = snd_clip_age_ms();
+	bool recent = (age >= 0) && (age < SND_CLIP_RECENT_MS);
+	sldMasterVol->mark(recent);
+	sldMasterVol->label()->setToolTip(recent ? tr("Clipped %0 s ago: the sum went past full scale").arg((age + 999) / 1000) : QString());
+}
+
+// Volumes: a row a channel - its box, named, a slider of one length, the percent
 void SetupWin::tidySoundPage() {
 	QGridLayout* grid = ui.gridLayout_14;
-	while (grid->count() > 0) {
-		QLayoutItem* itm = grid->takeAt(0);
-		if (itm->widget()) itm->widget()->hide();
-		delete itm;
-	}
-	struct {
-		QLabel* lab;
-		QString name;
-		QSlider* sld;
-		QSpinBox* spin;
-	} vols[] = {
-		{ui.label_14, tr("Master"), ui.sldMasterVol, ui.sbMasterVol},
-		{ui.label_9, tr("Beeper"), ui.sldBeepVol, ui.sbBeepVol},
-		{ui.label_10, tr("Tape"), ui.sldTapeVol, ui.sbTapeVol},
-		{ui.label_11, tr("PSG"), ui.sldAYVol, ui.sbAYVol},
-		{ui.label_30, tr("DAC"), ui.sldSdrvVol, ui.sbSdrvVol},
-		{new QLabel, tr("General Sound"), ui.sldGSVol, ui.sbGSVol},
-		{new QLabel, tr("SAA1099"), ui.sldSAAVol, ui.sbSAAVol}
-	};
 	int row = 0;
-	for (size_t i = 0; i < sizeof(vols) / sizeof(vols[0]); i++) {
-		vols[i].lab->setText(vols[i].name);
-		vols[i].lab->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		grid->addWidget(vols[i].lab, row, 0);
-		grid->addWidget(vols[i].sld, row, 1);
-		grid->addWidget(vols[i].spin, row, 2);
-		vols[i].lab->show();
-		vols[i].sld->show();
-		vols[i].spin->show();
-		row++;
-		if (i == 0) {
-			QFrame* frm = new QFrame;
-			frm->setFrameShape(QFrame::HLine);
-			frm->setFrameShadow(QFrame::Sunken);
+	auto line = [grid, &row](const QString& name) {
+		QFrame* frm = hline();
+		if (name.isEmpty()) {
 			grid->addWidget(frm, row++, 0, 1, 3);
+			return;
 		}
+		QHBoxLayout* head = new QHBoxLayout;
+		head->addWidget(new QLabel(name));
+		head->addWidget(frm, 1);
+		grid->addLayout(head, row++, 0, 1, 3);
+	};
+	auto add = [grid, &row](QWidget* name, xMixSlider* sld) {
+		grid->addWidget(name, row, 0);
+		grid->addWidget(sld, row, 1);
+		grid->addWidget(sld->label(), row, 2);
+		row++;
+	};
+	// Master: the box is the toolbar's Mute, the speakers' alone
+	chkMasterOn = new QCheckBox(tr("Master"));
+	sldMasterVol = new xMixSlider(SND_VOL_NORM, SND_VOL_NORM);
+	connect(chkMasterOn, &QCheckBox::toggled, sldMasterVol, &QWidget::setEnabled);
+	add(chkMasterOn, sldMasterVol);
+	line(QString());
+	// the devices, in SND_CH_* order: unticked, out of the mix, recordings too
+	QString names[SND_CH_COUNT] = {tr("Beeper"), tr("Tape"), tr("PSG"), tr("General Sound"), tr("DAC"), tr("SAA1099")};
+	static const int order[SND_CH_COUNT] = {SND_CH_BEEP, SND_CH_TAPE, SND_CH_AY, SND_CH_SDRV, SND_CH_GS, SND_CH_SAA};
+	for (int ch : order) {
+		chkChOn[ch] = new QCheckBox(names[ch]);
+		sldChVol[ch] = new xMixSlider(SND_VOL_MAX, SND_VOL_DEF);
+		connect(chkChOn[ch], &QCheckBox::toggled, sldChVol[ch], &QWidget::setEnabled);
+		add(chkChOn[ch], sldChVol[ch]);
 	}
-	// the drives last, apart: not the machine's sound but the mechanisms' own; the list
-	// (off, bare, in a case) where a name stands
+	// the drives last, apart: not the machine's sound but the mechanisms' own; the box and
+	// the list (bare or in a case) where a name stands
+	line(tr("Mechanics"));
+	chkDriveOn = new QCheckBox;
+	chkDriveOn->setToolTip(tr("The drives' head, motor and disk sounds"));
 	cbDriveSnd = new QComboBox;
-	cbDriveSnd->addItem(tr("Drives off"));
 	cbDriveSnd->addItem(tr("Bare drive"));
 	cbDriveSnd->addItem(tr("Inside a case"));
-	cbDriveSnd->setToolTip(tr("The drives' head, motor and disk sounds"));
-	sldDriveVol = new QSlider(Qt::Horizontal);
-	sldDriveVol->setMaximum(100);
-	sbDriveVol = new QSpinBox;
-	sbDriveVol->setFrame(false);
-	sbDriveVol->setMaximum(100);
-	connect(sldDriveVol, &QSlider::valueChanged, sbDriveVol, &QSpinBox::setValue);
-	connect(sbDriveVol, QOverload<int>::of(&QSpinBox::valueChanged), sldDriveVol, &QSlider::setValue);
-	connect(cbDriveSnd, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::driveVolEnable);
-	QFrame* drvLine = new QFrame;
-	drvLine->setFrameShape(QFrame::HLine);
-	drvLine->setFrameShadow(QFrame::Sunken);
-	QHBoxLayout* drvHead = new QHBoxLayout;
-	drvHead->addWidget(new QLabel(tr("Mechanics")));
-	drvHead->addWidget(drvLine, 1);
-	grid->addLayout(drvHead, row++, 0, 1, 3);
-	grid->addWidget(cbDriveSnd, row, 0, Qt::AlignRight);
-	grid->addWidget(sldDriveVol, row, 1);
-	grid->addWidget(sbDriveVol, row, 2);
+	cbDriveSnd->setToolTip(chkDriveOn->toolTip());
+	sldDriveVol = new xMixSlider(SND_VOL_MAX, SND_VOL_DRIVE_DEF);
+	connect(chkDriveOn, &QCheckBox::toggled, this, &SetupWin::driveVolEnable);
+	QWidget* drv = new QWidget;
+	QHBoxLayout* dl = new QHBoxLayout(drv);
+	dl->setContentsMargins(0, 0, 0, 0);
+	dl->addWidget(chkDriveOn);
+	dl->addWidget(cbDriveSnd, 1);
+	add(drv, sldDriveVol);
 	grid->setColumnStretch(1, 1);
 	// the gaps that stood above GS reset and under the output rows
 	foreach(QLayout* lay, QList<QLayout*>() << ui.gridLayout_5) {

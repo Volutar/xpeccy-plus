@@ -10,6 +10,7 @@
 #include "../libxpeccy/xstate.h"
 
 #include <atomic>
+#include <chrono>
 #include <climits>
 #include <condition_variable>
 #include <iostream>
@@ -878,10 +879,97 @@ static void snd_start_playback() {
 // the low one wraps to the top of the range on the way into the ring
 static long long rwNs = 0;		// the time a sub-sample stands for, as rewind takes it
 
+// A clip by the sample it lands in (snd_clip_sample): the Sound page's age, the log's runs
+#define SND_CLIP_QUIET_S	10	// a run of clips ends after this long with none: drums a second apart are one run
+#define SND_CLIP_STAMP_DIV	10	// ...and its time is stamped every 1/10 s of it, not at every clip
+static int clipSub = 0;		// a sub-sample of this sample clipped
+static std::atomic<long long> clipLast(0);	// steady clock ms of the last clipped sample, 0: none
+static struct {
+	int on;			// in a run of clips
+	long long cut;		// ...samples cut in it
+	long long len;		// ...its samples so far
+	long long quiet;	// ...since the last cut
+	long long stamp;	// ...len at the last time stamp
+} clipRun = {0, 0, 0, 0, 0};
+
+// the clip to 16 bits, a sample past it marked for snd_clip_sample
+static inline sndPair snd_clip_mark(sndPair lev) {
+	if ((lev.left < -0x8000) || (lev.left > 0x7fff) || (lev.right < -0x8000) || (lev.right > 0x7fff))
+		clipSub = 1;
+	return snd_clip16(lev);
+}
+
+static long long snd_clip_now_ms() {
+	return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+long long snd_clip_age_ms() {
+	long long at = clipLast.load(std::memory_order_relaxed);
+	return at ? snd_clip_now_ms() - at : -1;
+}
+
+static const char* const sndChKeys[SND_CH_COUNT] = {"beep", "tape", "ay", "gs", "sdrv", "saa"};
+static const char* const sndChNames[SND_CH_COUNT] = {"Beeper", "Tape", "PSG", "GS", "DAC", "SAA"};
+
+const char* snd_ch_key(int ch) {
+	return ((ch >= 0) && (ch < SND_CH_COUNT)) ? sndChKeys[ch] : "";
+}
+
+void snd_vol_heard() {
+	int* dst[SND_CH_COUNT] = {&conf.snd.vol.beep, &conf.snd.vol.tape, &conf.snd.vol.ay, &conf.snd.vol.gs,
+		&conf.snd.vol.sdrv, &conf.snd.vol.saa};
+	for (int i = 0; i < SND_CH_COUNT; i++)
+		*dst[i] = conf.snd.heard[i] ? conf.snd.lev[i] : 0;
+}
+
+// what is set past the norm, for the log: "PSG 150%, drives 120%", or "none"
+static std::string snd_over_norm() {
+	std::string res;
+	char buf[48];
+	for (int i = 0; i < SND_CH_COUNT; i++) {
+		if (!conf.snd.heard[i] || (conf.snd.lev[i] <= SND_VOL_NORM)) continue;
+		snprintf(buf, sizeof(buf), "%s%s %i%%", res.empty() ? "" : ", ", sndChNames[i], conf.snd.lev[i]);
+		res += buf;
+	}
+	if (conf.snd.drive.on && (conf.snd.drive.vol > SND_VOL_NORM)) {
+		snprintf(buf, sizeof(buf), "%sdrives %i%%", res.empty() ? "" : ", ", conf.snd.drive.vol);
+		res += buf;
+	}
+	return res.empty() ? std::string("none") : res;
+}
+
+// a sample, clipped or not: a run lasts to SND_CLIP_QUIET_S with no clip, logged at both ends
+static void snd_clip_sample(int clipped) {
+	if (clipped) {
+		if (!clipRun.on) {
+			clipRun.on = 1;
+			clipRun.cut = clipRun.len = 0;
+			clipRun.stamp = -conf.snd.rate;		// stamped now
+			xlog(XLG_SOUND, XLL_WARN, "output clipping: master %i%%, over %i%%: %s",
+				conf.snd.vol.master, SND_VOL_NORM, snd_over_norm().c_str());
+		}
+		if (clipRun.len - clipRun.stamp >= conf.snd.rate / SND_CLIP_STAMP_DIV) {
+			clipRun.stamp = clipRun.len;
+			clipLast.store(snd_clip_now_ms(), std::memory_order_relaxed);
+		}
+		clipRun.cut++;
+		clipRun.quiet = 0;
+	} else if (clipRun.on) {
+		clipRun.quiet++;
+	}
+	if (!clipRun.on) return;
+	clipRun.len++;
+	if (clipRun.quiet < (long long)conf.snd.rate * SND_CLIP_QUIET_S) return;
+	clipRun.on = 0;
+	long long len = clipRun.len - clipRun.quiet;
+	xlog(XLG_SOUND, XLL_INFO, "output clipping over: %lld samples cut in %.1f s",
+		clipRun.cut, (double)len / (conf.snd.rate ? conf.snd.rate : 1));
+}
+
 static inline sndPair snd_master(sndPair lev) {
 	lev.left = lev.left * conf.snd.vol.master / 100;
 	lev.right = lev.right * conf.snd.vol.master / 100;
-	return snd_clip16(lev);
+	return snd_clip_mark(lev);
 }
 
 // The mirror's mix at rest: a step that left its sndMix as it found it gives the same level
@@ -972,7 +1060,7 @@ static void snd_sub(const sndSub* q) {
 		if (conf.snd.filter) {
 			lev.left = (int)(((long long)(lev.left + lev.left) * firSum) >> SND_FIR_SHIFT);
 			lev.right = (int)(((long long)(lev.right + lev.right) * firSum) >> SND_FIR_SHIFT);
-			lev = snd_clip16(lev);
+			lev = snd_clip_mark(lev);
 		}
 	} else if (conf.snd.filter) {
 		// The window ends at the newest sample, so it starts SND_FIR_TAPS
@@ -991,7 +1079,7 @@ static void snd_sub(const sndSub* q) {
 		// come out past what went in
 		lev.left = (int)(accL >> SND_FIR_SHIFT);
 		lev.right = (int)(accR >> SND_FIR_SHIFT);
-		lev = snd_clip16(lev);
+		lev = snd_clip_mark(lev);
 	} else {
 		int sumL = 0;
 		int sumR = 0;
@@ -1011,8 +1099,10 @@ static void snd_sub(const sndSub* q) {
 		int drv = (dsv != dsv) ? 0 : (dsv > 65535.0f) ? 65535 : (dsv < -65535.0f) ? -65535 : (int)dsv;
 		lev.left += drv;
 		lev.right += drv;
-		lev = snd_clip16(lev);
+		lev = snd_clip_mark(lev);
 	}
+	snd_clip_sample(clipSub && conf.snd.enabled);
+	clipSub = 0;
 	if (!conf.snd.enabled) {
 		lev.left = 0;
 		lev.right = 0;

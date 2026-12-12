@@ -943,6 +943,13 @@ typedef struct {
 	int board;		// BOARD_MACHINE or BEEP_*
 } xSndPicks;
 
+// The devices' volumes in percent: past SND_VOL_NORM the sum can clip; Master stays 0..NORM
+#define SND_VOL_NORM	100
+#define SND_VOL_MAX	200
+#define SND_VOL_DEF	80	// where a device starts
+#define SND_VOL_DRIVE_DEF	100	// ...and the drives
+enum {SND_CH_BEEP = 0, SND_CH_TAPE, SND_CH_AY, SND_CH_GS, SND_CH_SDRV, SND_CH_SAA, SND_CH_COUNT};
+
 typedef struct {
 	std::string id;
 	std::string name;
@@ -1316,14 +1323,17 @@ struct xConfig {
 		int latency;		// ms of sound kept in the ring buffer (see sound.h)
 		int latauto;		// let the emulator find that number by itself
 		int filter;		// filter down to the output rate, else just average
-		sndVolume vol;		// what is mixed: its board and psgLay those heard (xm_snd_apply)
+		sndVolume vol;		// what is mixed: its board and psgLay those heard (xm_snd_apply),
+					// the devices' levels from lev and heard (snd_vol_heard)
+		int lev[SND_CH_COUNT];	// the devices' volumes as set, 0..SND_VOL_MAX
+		int heard[SND_CH_COUNT];	// ...and their boxes: 0 puts the device out of the mix
 		xSndPicks all;		// Global, the Sound page's, what config.conf keeps
 		xSndPicks own;		// the running machine's own, what its file keeps
 		int sep;		// the stereo separation, 0..100, one for every machine
 		FILE* wavfile;
 		struct {		// the floppy drives' sound (drivesound_app.cpp)
 			int on;
-			int vol;		// 0..100
+			int vol;		// 0..SND_VOL_MAX
 			int inCase;		// muffled as by a case around the drives; else open, as recorded
 			std::string pack;	// one built in (its folder under res/drives), or a folder of one
 		} drive;
