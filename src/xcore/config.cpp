@@ -487,12 +487,10 @@ void saveConfig() {
 	fprintf(cfile, "filter = %s\n", YESNO(conf.snd.filter));
 	fprintf(cfile, "volume.master = %i\n", conf.snd.vol.master);
 	fprintf(cfile, "mute = %s\n", YESNO(conf.snd.mute));
-	fprintf(cfile, "volume.beep = %i\n", conf.snd.vol.beep);
-	fprintf(cfile, "volume.tape = %i\n", conf.snd.vol.tape);
-	fprintf(cfile, "volume.ay = %i\n", conf.snd.vol.ay);
-	fprintf(cfile, "volume.gs = %i\n", conf.snd.vol.gs);
-	fprintf(cfile, "volume.sdrv = %i\n", conf.snd.vol.sdrv);
-	fprintf(cfile, "volume.saa = %i\n", conf.snd.vol.saa);
+	for (int i = 0; i < SND_CH_COUNT; i++)
+		fprintf(cfile, "volume.%s = %i\n", snd_ch_key(i), conf.snd.lev[i]);
+	for (int i = 0; i < SND_CH_COUNT; i++)		// a box off: the device out of the mix
+		fprintf(cfile, "mute.%s = %s\n", snd_ch_key(i), YESNO(!conf.snd.heard[i]));
 	fprintf(cfile, "drive.on = %s\n", YESNO(conf.snd.drive.on));
 	fprintf(cfile, "drive.volume = %i\n", conf.snd.drive.vol);
 	fprintf(cfile, "drive.case = %s\n", YESNO(conf.snd.drive.inCase));
@@ -1162,12 +1160,11 @@ void loadConfig() {
 	conf.snd.sep = 75;
 	conf.snd.own.lay = conf.snd.own.board = SND_GLOBAL;
 	conf.snd.vol.master = 100;
-	conf.snd.vol.beep = 80;
-	conf.snd.vol.tape = 80;
-	conf.snd.vol.ay = 80;
-	conf.snd.vol.gs = 80;
-	conf.snd.vol.sdrv = 80;
-	conf.snd.vol.saa = 80;
+	for (int i = 0; i < SND_CH_COUNT; i++) {
+		conf.snd.lev[i] = 80;
+		conf.snd.heard[i] = 1;
+	}
+	snd_vol_heard();
 	conf.snd.drive.on = 0;		// off at first, as Fast Disk Access is on
 	conf.snd.drive.vol = 100;
 	conf.snd.drive.inCase = 1;
@@ -1634,14 +1631,13 @@ void loadConfig() {
 					if (pnam=="filter") conf.snd.filter = arg.b;
 					if (pnam=="volume.master") conf.snd.vol.master = getRanged(arg.s, 0, 100);
 					if (pnam=="mute") conf.snd.mute = arg.b;
-					if (pnam=="volume.beep") conf.snd.vol.beep = getRanged(arg.s, 0, 100);
-					if (pnam=="volume.tape") conf.snd.vol.tape = getRanged(arg.s, 0, 100);
-					if (pnam=="volume.ay") conf.snd.vol.ay = getRanged(arg.s, 0, 100);
-					if (pnam=="volume.gs") conf.snd.vol.gs = getRanged(arg.s, 0, 100);
-					if (pnam=="volume.sdrv") conf.snd.vol.sdrv = getRanged(arg.s, 0, 100);
-					if (pnam=="volume.saa") conf.snd.vol.saa = getRanged(arg.s, 0, 100);
+					for (int i = 0; i < SND_CH_COUNT; i++) {
+						std::string key = snd_ch_key(i);
+						if (pnam == "volume." + key) conf.snd.lev[i] = getRanged(arg.s, 0, SND_VOL_MAX);
+						if (pnam == "mute." + key) conf.snd.heard[i] = !arg.b;
+					}
 					if (pnam=="drive.on") conf.snd.drive.on = arg.b;
-					if (pnam=="drive.volume") conf.snd.drive.vol = getRanged(arg.s, 0, 100);
+					if (pnam=="drive.volume") conf.snd.drive.vol = getRanged(arg.s, 0, SND_VOL_MAX);
 					if (pnam=="drive.case") conf.snd.drive.inCase = arg.b;
 					if ((pnam=="drive.pack") && !pval.empty()) conf.snd.drive.pack = pval;
 					if (pnam=="gs.neogs.rom") conf.ngsFile = pval;	// every machine's, read before one is built
@@ -1802,6 +1798,7 @@ void loadConfig() {
 	foreach(xRomset rs, rsListist) addRomset(rs);
 //	prfLoadAll();
 	setOutput(soutnam.c_str());
+	snd_vol_heard();
 	ds_apply();
 	if (schema < 4) conf.tape.flash = 1;	// "fast" was the rom trap alone until it was named flash
 	if (schema < 3) xm_over_migrate();	// a config from before the machine files

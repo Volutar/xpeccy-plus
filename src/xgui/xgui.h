@@ -126,6 +126,29 @@ class xSlider : public QSlider {
 		void paintEvent(QPaintEvent*);
 };
 
+// A volume in percent, 0..max: the filled part of the groove green up to 100, then yellow
+// and red past 150 (the shades from the palette), ticks at 80, 100, 125 and 150, a detent at
+// 100 while dragged, a double click on it or its label puts back def. The label, after it,
+// shows the value; mark() reddens it
+class xMixSlider : public QSlider {
+	public:
+		xMixSlider(int max, int def, QWidget* p = NULL);
+		QLabel* label() const {return lab;}
+		void mark(bool on);
+	protected:
+		void paintEvent(QPaintEvent*);
+		void mouseMoveEvent(QMouseEvent*);
+		void mouseDoubleClickEvent(QMouseEvent*);
+		bool eventFilter(QObject*, QEvent*);
+		void changeEvent(QEvent*);
+	private:
+		int def;
+		bool marked;
+		QLabel* lab;
+		int travel(int val);
+		void showValue();
+};
+
 // A row of a sheet of settings: a name and a ticked slider. id: the slider's object name
 // (may be null); step and tick: a key's step, and a page's and the ticks' distance
 struct xSliderRow {const char* id; const char* name; const char* tip; int min; int max; int step; int tick; int def;};

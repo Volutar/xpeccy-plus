@@ -691,6 +691,138 @@ void xSlider::paintEvent(QPaintEvent* ev) {
 	}
 }
 
+// xMixSlider
+
+#define VOL_TICK_H	4	// the ticks' room under the slider
+#define VOL_DETENT	4	// px either side of 100 that a drag lands on it
+
+xMixSlider::xMixSlider(int max, int def, QWidget* p):QSlider(Qt::Horizontal, p) {
+	this->def = def;
+	marked = false;
+	setRange(0, max);
+	setPageStep(5);
+	setValue(def);
+	setMinimumHeight(sizeHint().height() + VOL_TICK_H);
+	// A theme paints the slider's background at each part it is asked for, and its own fill
+	// with the handle: both would cover the zones, so neither here
+	setStyleSheet("QSlider {background: transparent;}"
+		" QSlider::sub-page:horizontal {background: transparent; border: none;}");
+	lab = new QLabel;
+	lab->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+	lab->setMinimumWidth(lab->fontMetrics().horizontalAdvance(QString("%0%").arg(SND_VOL_MAX)) + 2);
+	lab->installEventFilter(this);
+	connect(this, &QSlider::valueChanged, this, &xMixSlider::showValue);
+	showValue();
+}
+
+void xMixSlider::showValue() {
+	lab->setText(QString("%0%").arg(value()));
+}
+
+// red over the theme's own colour, which a style sheet would keep from a palette
+void xMixSlider::mark(bool on) {
+	if (on == marked) return;
+	marked = on;
+	lab->setStyleSheet(on ? "color: #e03c31;" : QString());
+}
+
+// the x of a value's handle middle, as the style lays the handle out
+int xMixSlider::travel(int val) {
+	QStyleOptionSlider opt;
+	initStyleOption(&opt);
+	QRect hnd = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderHandle, this);
+	int w = hnd.width() > 0 ? hnd.width() : 10;
+	return QStyle::sliderPositionFromValue(minimum(), maximum(), val, width() - w) + w / 2;
+}
+
+// the groove by the style, the filled part by zone over it, the handle by the style, the ticks
+void xMixSlider::paintEvent(QPaintEvent*) {
+	QPainter pnt(this);
+	QStyleOptionSlider opt;
+	initStyleOption(&opt);
+	opt.rect.setHeight(height() - VOL_TICK_H);
+	// a style sheet's drawing leaves the painter clipped: each part on a painter of its own
+	opt.subControls = QStyle::SC_SliderGroove;
+	pnt.save();
+	style()->drawComplexControl(QStyle::CC_Slider, &opt, &pnt, this);
+	pnt.restore();
+	QRect grv = style()->subControlRect(QStyle::CC_Slider, &opt, QStyle::SC_SliderGroove, this);
+	int x0 = travel(minimum());
+	int x1 = travel(value());
+	if (x1 > x0) {
+		QRect band(x0, grv.center().y() - 1, x1 - x0, 4);
+		QColor hl = palette().color(QPalette::Highlight);
+		int s = qBound(140, hl.hsvSaturation(), 210);
+		int v = qBound(170, hl.value(), 225);
+		QBrush brush;
+		if (!isEnabled()) {
+			brush = palette().color(QPalette::Disabled, QPalette::Mid);
+		} else {
+			// green to the norm, yellow by 125, red from 150, wherever the range ends
+			QLinearGradient grad(travel(0), 0, travel(maximum()), 0);
+			int top = qMax(1, maximum());
+			auto at = [top](int val) {return qMin(1.0, (double)val / top);};
+			grad.setColorAt(0, QColor::fromHsv(130, s, v));
+			grad.setColorAt(at(SND_VOL_NORM), QColor::fromHsv(130, s, v));
+			if (top > SND_VOL_NORM) {
+				grad.setColorAt(at(125), QColor::fromHsv(45, s, qMin(255, v + 20)));
+				grad.setColorAt(at(150), QColor::fromHsv(3, s, v));
+				grad.setColorAt(1, QColor::fromHsv(3, s, v));
+			}
+			brush = grad;
+		}
+		pnt.setRenderHint(QPainter::Antialiasing);
+		pnt.setPen(Qt::NoPen);
+		pnt.setBrush(brush);
+		pnt.drawRoundedRect(band, 2, 2);
+		pnt.setRenderHint(QPainter::Antialiasing, false);
+	}
+	opt.subControls = QStyle::SC_SliderHandle;
+	pnt.save();
+	style()->drawComplexControl(QStyle::CC_Slider, &opt, &pnt, this);
+	pnt.restore();
+	QColor col = palette().color(QPalette::WindowText);
+	col.setAlpha(0x80);
+	pnt.setPen(col);
+	static const int ticks[] = {80, SND_VOL_NORM, 125, 150};
+	for (int t : ticks) {
+		if (t > maximum()) continue;
+		int x = travel(t);
+		pnt.drawLine(x, height() - ((t == SND_VOL_NORM) ? VOL_TICK_H + 2 : VOL_TICK_H), x, height() - 1);
+	}
+}
+
+// a drag that comes within a few px of the norm lands on it
+void xMixSlider::mouseMoveEvent(QMouseEvent* ev) {
+	QSlider::mouseMoveEvent(ev);
+	if (!isSliderDown() || (maximum() <= SND_VOL_NORM)) return;
+	if ((sliderPosition() != SND_VOL_NORM) && (qAbs(travel(sliderPosition()) - travel(SND_VOL_NORM)) <= VOL_DETENT))
+		setSliderPosition(SND_VOL_NORM);
+}
+
+void xMixSlider::mouseDoubleClickEvent(QMouseEvent* ev) {
+	if (ev->button() != Qt::LeftButton) {
+		QSlider::mouseDoubleClickEvent(ev);
+		return;
+	}
+	setValue(def);
+	ev->accept();
+}
+
+bool xMixSlider::eventFilter(QObject* obj, QEvent* ev) {
+	if ((obj == lab) && (ev->type() == QEvent::MouseButtonDblClick) && isEnabled()) {
+		setValue(def);
+		return true;
+	}
+	return QSlider::eventFilter(obj, ev);
+}
+
+// the label greys with the slider
+void xMixSlider::changeEvent(QEvent* ev) {
+	if (ev->type() == QEvent::EnabledChange) lab->setEnabled(isEnabled());
+	QSlider::changeEvent(ev);
+}
+
 // xWheelGuard
 
 xWheelGuard::xWheelGuard(QObject* par) : QObject(par) {
