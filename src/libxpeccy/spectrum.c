@@ -1686,12 +1686,12 @@ int compSetHardware(Computer* comp, const char* name) {
 // exec 1 opcode, sync devices, return eated ns
 
 // A frame drawn to its end: flagged for the caller; fast disk access's trap pages
-// follow the switch (dtrap_arm)
+// follow the interface (dtrap_arm) before the redraw keeps the state the next frame starts from
 static void comp_frame_end(Computer* comp) {
 	comp->vid->newFrame = 0;
 	comp->flgFRM = 1;
-	if (xreplay_on) xreplay_frame(comp);
 	dtrap_arm(comp);
+	if (xreplay_on) xreplay_frame(comp);
 }
 
 // The end of a step: the video is synced over the T not synced yet, the counters

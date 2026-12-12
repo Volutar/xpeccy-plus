@@ -30,12 +30,14 @@ static int dtrap_page(int type, int page) {
 	return 0;
 }
 
-// Called at every frame's end: the switch, the interface or the machine may have changed
+// Called at every frame's end, before its state is kept: the interface or the machine may
+// have changed. The pages follow the interface only - the switch is read at the fetch, so
+// a state taken or loaded holds the same pages whatever the switch did meanwhile
 void dtrap_arm(Computer* comp) {
 	static const int pages[] = {0x20, 0x21, 0x3e, 0x3f};
 	Memory* mem = comp->mem;
 	if (mem->pgshift != 8) return;
-	int type = (fdcFlag & FDC_FAST) ? comp->dif->type : DIF_NONE;
+	int type = comp->dif->type;
 	for (int i = 0; i < 4; i++) {
 		int on = dtrap_page(type, pages[i]);
 		if (!!(mem->m1trap[pages[i]] & M1T_DISK) != on)
