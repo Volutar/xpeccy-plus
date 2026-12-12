@@ -328,7 +328,8 @@ void vgres01(FDC* fdc) {
 static fdcCall vgRest[] = {&vgseek00, &vgres00, &vgres01, &vgchk};
 
 // The RESTORE MR's release starts: off track 0 it waits a step time before its first step,
-// TR stays until track 0 is found, and a command written meanwhile takes its place (vgExec).
+// TR stays till then and from there follows the head, and a command written meanwhile takes
+// its place (vgExec) and finds TR where the head is.
 // So TR-DOS, writing #FF and its seek at once, goes on where it was: the motor stops and
 // starts, the head stays (Volutar's machine; MAME's wd_fdc does the same)
 void vgmr00(FDC* fdc) {
@@ -346,6 +347,7 @@ void vgmr01(FDC* fdc) {
 		fdc->pos++;
 	} else {
 		flpStep(fdc->flp, FLP_BACK);
+		if (fdc->trk > 0) fdc->trk--;
 		fdc->wait += vg_step_time(fdc);
 	}
 }

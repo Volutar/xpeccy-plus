@@ -856,6 +856,18 @@ static void beta_mr_pulse(void) {
 		run(99999);
 	beta_trk("let go, nothing written");
 	printf("  INTRQ after %ld ms\n", ns / 1000000);
+	// a seek written after the RESTORE has stepped twice: TR followed the head, it gets there
+	difOut(dif, 0x7f, 5, 1);
+	beta_com(0x18);
+	difOut(dif, 0xff, 0x00, 1);
+	run(700000);
+	difOut(dif, 0xff, 0x3c, 1);
+	run(75000000);
+	difIn(dif, 0x3f, &tr, 1);
+	printf("  75 ms on: TR %d, head %d\n", tr, f->trk);
+	difOut(dif, 0x7f, 5, 1);
+	beta_com(0x18);
+	beta_trk("a seek to 5 then");
 	back_to_p3();
 }
 
