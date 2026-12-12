@@ -80,7 +80,7 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 	mid->addLayout(btns);
 	// all the drives', so beside their tabs and not under them
 	fast = new QCheckBox("Fast disk access");
-	fast->setToolTip("No head-seek and rotation delays");
+	fast->setToolTip("No drive or DOS delays");
 	QHBoxLayout* row = new QHBoxLayout;
 	row->addWidget(tabs, 1);
 	row->addWidget(fast);

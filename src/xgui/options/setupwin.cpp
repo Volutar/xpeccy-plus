@@ -2945,7 +2945,7 @@ void SetupWin::buildDevices() {
 		connect(cb, &QCheckBox::toggled, this, &SetupWin::fillDevSummary);
 
 	xOptSheet disk;
-	disk.check(bdtbox, tr("Fast disk access"), tr("No head-seek and rotation delays"), true);
+	disk.check(bdtbox, tr("Fast disk access"), tr("No drive or DOS delays"), true);
 	disk.check(cbAddBoot, tr("Add boot loader"), tr("Write a boot file into TR-DOS images that have none"), true);
 	disk.line();
 	dosRomBox = new QComboBox;
