@@ -539,14 +539,12 @@ float MotorLayer::next() {
 
 // --- the disk
 
-// the one playing ends at its next zero crossing (a hard cut if none comes soon), those
-// waiting behind it go: a door shut while it opens is heard shutting now, not after. One not
-// begun yet stays: a disk swapped for another is heard going out, then in
-void OneShots::add(const Pcm* p) {
+// those of the same sample stay: a disk swapped is heard going out, then in
+void OneShots::add(const Pcm* p, long long now) {
 	if (p->empty()) return;		// a pack with no door sounds: the door cuts nothing
-	while (q.size() > 1) q.pop_back();
-	if (!q.empty() && q.front().live() && (q.front().pos > 0)) {
-		Seg& f = q.front();
+	while ((q.size() > 1) && (q.back().at < now)) q.pop_back();
+	if (!q.empty() && (q.front().at < now) && q.front().s.live()) {
+		Seg& f = q.front().s;
 		const Pcm& s = *f.p;
 		int end = f.pos;
 		for (int i = f.pos; (i + 1 < f.end) && (i < f.pos + 2000); i++) {
@@ -557,13 +555,14 @@ void OneShots::add(const Pcm* p) {
 		}
 		f.end = end;
 	}
-	q.push_back(Seg::whole(p));
+	q.push_back({Seg::whole(p), now});
 }
 
 float OneShots::next() {
-	while (!q.empty() && !q.front().live()) q.pop_front();
+	while (!q.empty() && !q.front().s.live()) q.pop_front();
 	if (q.empty()) return 0;
-	return (*q.front().p)[q.front().pos++];
+	Seg& f = q.front().s;
+	return (*f.p)[f.pos++];
 }
 
 // --- the engine
@@ -577,6 +576,7 @@ Engine* Engine::load(const FileReader& rd, std::string& err) {
 	for (Drive& d : e->drv_)
 		d.head.pk = &e->pk;
 	e->motor_.pk = &e->pk;
+	e->glide = 1.0f / (0.02f * e->pk.rate);
 	e->set_rate(e->pk.rate);
 	return e;
 }
@@ -600,7 +600,7 @@ void Engine::motor(int count) {
 
 void Engine::one_shot(int drv, const Pcm* pcm) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
-	drv_[drv].disk.add(pcm);
+	drv_[drv].disk.add(pcm, now);
 	quiet = 0;
 }
 
@@ -678,8 +678,7 @@ float Engine::src() {
 		}
 	}
 	if (!motor_.idle()) {
-		// a drive more or fewer: the level glides there, 1.0 in 20 ms, no step heard
-		float glide = 1.0f / (0.02f * pk.rate);
+		// a drive more or fewer: the level glides there, no step heard
 		if (motorAmp < motorTo) motorAmp = std::min(motorTo, motorAmp + glide);
 		else if (motorAmp > motorTo) motorAmp = std::max(motorTo, motorAmp - glide);
 		part[PART_MOTOR] = motor_.next() * motorAmp;

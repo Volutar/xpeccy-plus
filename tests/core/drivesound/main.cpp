@@ -8,7 +8,8 @@
 //   motor     on, off, on again in its run-down: the joins at zero crossings, it stops
 //   output    48000 and 44100, open and in a case: the rate, no sample past int16
 //   two       two drives on the motor line: one recording, +3 dB
-//   door      a door shut while it opens cuts the opening
+//   door      a door shut while it opens cuts the opening; a disk swapped, at rest or while
+//             a sound plays, is heard going out and then in
 // The time it takes goes to stderr, out of the comparison.
 //
 //   drivesound-bench <pack folder>
@@ -357,6 +358,17 @@ static void test_door(Engine* e) {
 	}
 	long long both = (long long)(pk.diskOut.size() + pk.diskIn.size());
 	printf("a disk swapped: out, then in: %s\n", ok((last > both - 2100) && (last <= both)));
+	// ...and again while the disk put in before still sounds: that one cut, out and in follow
+	e->silence();
+	e->disk(0, true);
+	for (int i = 0; i < rate / 10; i++) e->next();
+	e->disk(0, false);
+	e->disk(0, true);
+	last = 0;
+	for (long long i = 0; i < 4LL * rate; i++) {
+		if (e->next() != 0) last = i + 1;
+	}
+	printf("a disk swapped while one sounds: out, then in: %s\n", ok((last > both - 2100) && (last < both + 2100)));
 }
 
 // a pack's text read with care: a cue line of no whole number skipped, numbers out of their
