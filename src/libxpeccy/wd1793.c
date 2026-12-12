@@ -327,6 +327,30 @@ void vgres01(FDC* fdc) {
 
 static fdcCall vgRest[] = {&vgseek00, &vgres00, &vgres01, &vgchk};
 
+// MR's RESTORE: a real step time (Fast Disk Access too) before the first step, then TR follows
+// the head; a command written meanwhile takes its place (vgExec)
+void vgmr00(FDC* fdc) {
+	fdc->cnt = 255;			// steps before it gives up (seek error)
+	fdc->wait += flp_trk0(fdc->flp) ? 0 : pauses[fdc->com & 3];
+	fdc->pos++;
+}
+
+void vgmr01(FDC* fdc) {
+	if (flp_trk0(fdc->flp)) {
+		fdc->trk = 0;
+		fdc->pos++;
+	} else if (--fdc->cnt < 0) {
+		fdc->state |= 0x10;
+		fdc->pos++;
+	} else {
+		flpStep(fdc->flp, FLP_BACK);
+		if (fdc->trk > 0) fdc->trk--;
+		fdc->wait += vg_step_time(fdc);
+	}
+}
+
+static fdcCall vgMrRest[] = {&vgseek00, &vgmr00, &vgmr01, &vgchk};
+
 // ====
 // seek
 
@@ -679,7 +703,7 @@ static vgComItem vgComTab[] = {
 // Every plan a command can run, so a snapshot can name the one in progress
 // (dif_plan_id())
 fdcCall* const vgPlans[] = {vgStop, vgCheck, vgRest, vgSeek, vgStepF, vgStepB, vgStep,
-	vgRdSec, vgWrSec, vgRdAdr, vgRdTrk, vgWrTrk, NULL};
+	vgRdSec, vgWrSec, vgRdAdr, vgRdTrk, vgWrTrk, vgMrRest, NULL};
 
 // Layout 0 had no start step at the head of RESTORE
 void vg_plan_v0(FDC* fdc) {
@@ -695,7 +719,7 @@ void vgExec(FDC* fdc, unsigned char com) {
 		fdc->com = com;		// vgRead: I3 holds INTRQ past a status read
 		fdc->irq = (com & 0x0f) ? 1 : 0;	// the write resets INTRQ, a condition raises it (I0-I2 not modelled: at once, as I3)
 		vgstp(fdc);
-	} else if (fdc->idle) {		// if FDC is idle
+	} else if (fdc->idle || (fdc->plan == vgMrRest)) {	// idle, or MR's RESTORE, which gives way
 		fdc->com = com;
 		idx = 0;
 		while (1) {		// vgComTab[idx].mask != 0
@@ -805,6 +829,7 @@ void vgSetMR(FDC* fdc, int z) {
 		vg_hld(fdc, 0);
 	} else if (!was) {
 		vgExec(fdc, 0x03);
+		if (fdc->plan == vgRest) fdc->plan = vgMrRest;
 		fdc->sec = 1;
 	}
 }

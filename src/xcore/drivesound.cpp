@@ -472,34 +472,6 @@ void MotorLayer::clear() {
 	state = OFF;
 	cur = Seg();
 	after = nullptr;
-	late = 0;
-	loopFrom = 0;
-}
-
-// where in the loop the start's end goes on best, near a point: the last samples of the
-// start against those before each place, the closest
-int MotorLayer::loop_entry(int near) const {
-	const Pcm& st = pk->motorStart;
-	const Pcm& lp = pk->motorLoop;
-	enum {CTX = 24, SPAN = 2000};
-	int n = (int)lp.size();
-	if ((n < 2 * SPAN) || ((int)st.size() < CTX)) return 0;
-	int best = 0;
-	double bestErr = -1;
-	for (int p = near - SPAN; p < near + SPAN; p++) {
-		int at = ((p % n) + n) % n;
-		if (at < CTX) continue;
-		double e = 0;
-		for (int k = 1; k <= CTX; k++) {
-			double d = (double)st[st.size() - k] - lp[at - k];
-			e += d * d;
-		}
-		if ((bestErr < 0) || (e < bestErr)) {
-			bestErr = e;
-			best = at;
-		}
-	}
-	return best;
 }
 
 // engine3's cut: the first sign change from i, then the quietest sample within 50 of it
@@ -540,10 +512,6 @@ float MotorLayer::next() {
 	} else if ((state == END) && on && !after) {
 		splice(&pk->motorStart, START);
 	} else if ((state == OFF) && on) {
-		if (late > 0) {			// a second drive spins up a little after the first
-			late--;
-			return 0;
-		}
 		cur = Seg::whole(&pk->motorStart);
 		state = START;
 	}
@@ -558,7 +526,7 @@ float MotorLayer::next() {
 				state = OFF;
 				return 0;
 			}
-			cur = Seg::whole(&pk->motorLoop, (state == START) ? loopFrom : 0);	// the first pass after the start
+			cur = Seg::whole(&pk->motorLoop);
 			state = RUN;
 			continue;
 		}
@@ -571,14 +539,30 @@ float MotorLayer::next() {
 
 // --- the disk
 
-void OneShots::add(const Pcm* p) {
-	q.push_back(Seg::whole(p));
+// those of the same sample stay: a disk swapped is heard going out, then in
+void OneShots::add(const Pcm* p, long long now) {
+	if (p->empty()) return;		// a pack with no door sounds: the door cuts nothing
+	while ((q.size() > 1) && (q.back().at < now)) q.pop_back();
+	if (!q.empty() && (q.front().at < now) && q.front().s.live()) {
+		Seg& f = q.front().s;
+		const Pcm& s = *f.p;
+		int end = f.pos;
+		for (int i = f.pos; (i + 1 < f.end) && (i < f.pos + 2000); i++) {
+			if ((s[i] == 0) || ((s[i] < 0) != (s[i + 1] < 0))) {
+				end = i + 1;
+				break;
+			}
+		}
+		f.end = end;
+	}
+	q.push_back({Seg::whole(p), now});
 }
 
 float OneShots::next() {
-	while (!q.empty() && !q.front().live()) q.pop_front();
+	while (!q.empty() && !q.front().s.live()) q.pop_front();
 	if (q.empty()) return 0;
-	return (*q.front().p)[q.front().pos++];
+	Seg& f = q.front().s;
+	return (*f.p)[f.pos++];
 }
 
 // --- the engine
@@ -589,10 +573,10 @@ Engine* Engine::load(const FileReader& rd, std::string& err) {
 		delete e;
 		return nullptr;
 	}
-	for (Drive& d : e->drv_) {
+	for (Drive& d : e->drv_)
 		d.head.pk = &e->pk;
-		d.motor.pk = &e->pk;
-	}
+	e->motor_.pk = &e->pk;
+	e->glide = 1.0f / (0.02f * e->pk.rate);
 	e->set_rate(e->pk.rate);
 	return e;
 }
@@ -604,27 +588,19 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
-void Engine::motor(int drv, bool on) {
-	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
-	MotorLayer& m = drv_[drv].motor;
-	if (on && !m.on) {
-		// others already on: heard as a drive of its own, not the same recording twice as loud
-		int others = 0;
-		for (int i = 0; i < DSND_DRIVES; i++)
-			if ((i != drv) && drv_[i].motor.on) others++;
-		// 52.5 ms: two hums (fdd525's, about 80 Hz) out of phase sum to +3 dB, as two drives
-		static const int lateTenthMs[DSND_DRIVES] = {0, 525, 900, 1250};
-		static const double loopAt[DSND_DRIVES] = {0, 0.5, 0.25, 0.75};
-		m.late = others ? pk.rate * lateTenthMs[others] / 10000 : 0;
-		m.loopFrom = others ? m.loop_entry((int)(pk.motorLoop.size() * loopAt[others])) : 0;
+void Engine::motor(int count) {
+	count = std::max(0, std::min(count, (int)DSND_DRIVES));
+	if (count) {
+		motorTo = sqrtf((float)count);
+		if (motor_.state == MotorLayer::OFF) motorAmp = motorTo;	// a start comes in at its level
 	}
-	m.on = on;
+	motor_.on = (count > 0);
 	quiet = 0;
 }
 
 void Engine::one_shot(int drv, const Pcm* pcm) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
-	drv_[drv].disk.add(pcm);
+	drv_[drv].disk.add(pcm, now);
 	quiet = 0;
 }
 
@@ -648,11 +624,12 @@ void Engine::place(int drv, int trk) {
 void Engine::silence() {
 	for (Drive& d : drv_) {
 		d.head.clear();
-		bool on = d.motor.on;
-		d.motor.clear();
-		d.motor.on = on;	// what the drive does stays: heard again from its start
 		d.disk.clear();
 	}
+	bool on = motor_.on;
+	motor_.clear();
+	motor_.on = on;		// what the drives do stays: heard again from its start
+	motorAmp = motorTo;
 	for (Chain& c : pk.chain) c.clear();
 	memset(hist, 0, sizeof(hist));
 	quiet = QUIET_AFTER + 1;
@@ -695,14 +672,17 @@ float Engine::src() {
 			part[PART_HEAD] += d.head.next(now);
 			any = true;
 		}
-		if (!d.motor.idle()) {
-			part[PART_MOTOR] += d.motor.next();
-			any = true;
-		}
 		if (!d.disk.idle()) {
 			part[PART_DISK] += d.disk.next();
 			any = true;
 		}
+	}
+	if (!motor_.idle()) {
+		// a drive more or fewer: the level glides there, no step heard
+		if (motorAmp < motorTo) motorAmp = std::min(motorTo, motorAmp + glide);
+		else if (motorAmp > motorTo) motorAmp = std::max(motorTo, motorAmp - glide);
+		part[PART_MOTOR] = motor_.next() * motorAmp;
+		any = true;
 	}
 	now++;
 	if (!any) {

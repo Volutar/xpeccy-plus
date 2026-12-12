@@ -7,6 +7,9 @@
 //             before on a rising zero crossing; the steps all played, or let go past the lag
 //   motor     on, off, on again in its run-down: the joins at zero crossings, it stops
 //   output    48000 and 44100, open and in a case: the rate, no sample past int16
+//   two       two drives on the motor line: one recording, +3 dB
+//   door      a door shut while it opens cuts the opening; a disk swapped, at rest or while
+//             a sound plays, is heard going out and then in
 // The time it takes goes to stderr, out of the comparison.
 //
 //   drivesound-bench <pack folder>
@@ -242,7 +245,7 @@ static void test_output(Engine* e) {
 			e->set_rate(rate);
 			e->set_case(inCase != 0);
 			e->disk(0, true);
-			e->motor(0, true);
+			e->motor(1);
 			long long n = 8LL * rate, made = 0;
 			float peak = 0;
 			bool finite = true;
@@ -250,7 +253,7 @@ static void test_output(Engine* e) {
 			for (long long i = 0; i < n; i++) {
 				if (i == rate * 2) e->step(0, 1, 40);
 				if (i == rate * 3) e->step(1, -1, 1);
-				if (i == rate * 4) e->motor(0, false);
+				if (i == rate * 4) e->motor(0);
 				if (i == rate * 5) e->disk(0, false);
 				if (i == rate * 6) e->door(1, true);
 				if (i == rate * 7) e->door(1, false);
@@ -292,15 +295,15 @@ static void test_place(Engine* e) {
 		ok(inHead && finite && h.q.empty() && (h.state == HeadLayer::IDLE) && (h.track == 10)));
 }
 
-// two motors switched on together (the +3's one line): heard as two drives, about +3 dB
-// over one, not the same recording on the same sample, +6 dB
+// two drives on the motor line: one recording, about +3 dB over one (two
+// motors' hums do not add in phase), not +6 dB, and no second copy beating against it
 static double motors_rms(Engine* e, int count) {
 	int rate = e->pack().rate;
 	e->silence();
-	for (int d = 0; d < DSND_DRIVES; d++) e->motor(d, false);
+	e->motor(0);
 	for (int i = 0; i < rate; i++) e->next();		// the run-down over
 	e->silence();
-	for (int d = 0; d < count; d++) e->motor(d, true);
+	e->motor(count);
 	double s2 = 0;
 	long long n = 0;
 	for (long long i = 0; i < 6LL * rate; i++) {
@@ -310,7 +313,7 @@ static double motors_rms(Engine* e, int count) {
 			n++;
 		}
 	}
-	for (int d = 0; d < count; d++) e->motor(d, false);
+	e->motor(0);
 	return sqrt(s2 / n);
 }
 
@@ -320,10 +323,52 @@ static void test_two(Engine* e) {
 	for (int inCase = 0; inCase < 2; inCase++) {
 		e->set_case(inCase != 0);
 		double db = 20 * log10(motors_rms(e, 2) / motors_rms(e, 1));
-		printf("%s: two motors on together about 3 dB over one: %s\n", inCase ? "in a case" : "open",
+		printf("%s: two drives about 3 dB over one: %s\n", inCase ? "in a case" : "open",
 			ok((db > 2.5) && (db < 3.5)));
 	}
 	e->set_case(false);
+}
+
+// the door shut 50 ms after it began to open: the shut heard at once, not after the whole
+// opening; the opening cut at a zero crossing
+static void test_door(Engine* e) {
+	printf("== door\n");
+	const Pack& pk = e->pack();
+	int rate = pk.rate;
+	e->silence();
+	e->set_case(false);
+	e->set_rate(rate);
+	e->door(0, true);
+	for (int i = 0; i < rate / 20; i++) e->next();
+	e->door(0, false);
+	long long left = 0;
+	for (long long i = 0; i < 4LL * rate; i++) {
+		if (e->next() != 0) left = i + 1;
+	}
+	// what sounded after the shut: about the shut's own length, not the opening's rest too
+	long long shut = (long long)pk.doorShut.size();
+	printf("the shut follows at once: %s\n", ok((left >= shut) && (left < shut + 2100)));
+	// a disk swapped for another: out and in at the same sample, both heard, one after the other
+	e->silence();
+	e->disk(0, false);
+	e->disk(0, true);
+	long long last = 0;
+	for (long long i = 0; i < 4LL * rate; i++) {
+		if (e->next() != 0) last = i + 1;
+	}
+	long long both = (long long)(pk.diskOut.size() + pk.diskIn.size());
+	printf("a disk swapped: out, then in: %s\n", ok((last > both - 2100) && (last <= both)));
+	// ...and again while the disk put in before still sounds: that one cut, out and in follow
+	e->silence();
+	e->disk(0, true);
+	for (int i = 0; i < rate / 10; i++) e->next();
+	e->disk(0, false);
+	e->disk(0, true);
+	last = 0;
+	for (long long i = 0; i < 4LL * rate; i++) {
+		if (e->next() != 0) last = i + 1;
+	}
+	printf("a disk swapped while one sounds: out, then in: %s\n", ok((last > both - 2100) && (last < both + 2100)));
 }
 
 // a pack's text read with care: a cue line of no whole number skipped, numbers out of their
@@ -389,7 +434,7 @@ static void test_guards(Engine* e) {
 			x->set_rate(rate);
 			x->set_case(true);
 			x->disk(0, true);
-			x->motor(0, true);
+			x->motor(1);
 			x->step(0, 1, 30);
 		}
 		for (int i = 0; i < rate / 3; i++) a->next();
@@ -407,7 +452,7 @@ static void time_it(Engine* e) {
 	e->silence();
 	e->set_rate(48000);
 	e->set_case(true);
-	for (int d = 0; d < 2; d++) e->motor(d, true);
+	e->motor(2);
 	auto t0 = std::chrono::steady_clock::now();
 	long long n = 60LL * 48000;
 	float sink = 0;
@@ -442,6 +487,7 @@ int main(int argc, char** argv) {
 	test_output(e);
 	test_place(e);
 	test_two(e);
+	test_door(e);
 	test_guards(e);
 	time_it(e);
 	delete e;

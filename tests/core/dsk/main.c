@@ -826,6 +826,52 @@ static void beta_reset(void) {
 	back_to_p3();
 }
 
+// MR pulled low and let go on track 5, as a demo stops the motor between blocks (SPACE:
+// OUT #FF,0 through #1FF3, then #3C): TR-DOS's #3EB2 reads TR and seeks there 0.3 ms on,
+// which takes the place of the RESTORE before its first step. Left alone, the RESTORE
+// goes to track 0 at 30 ms a step (r = 3)
+static void beta_mr_pulse(int fast) {
+	Floppy* f = dif->flp[0];
+	printf("== beta-mr-pulse%s\n", fast ? "-fast" : "");
+	beta_on();
+	fdcFlag = fast ? FDC_FAST : 0;
+	difOut(dif, 0x7f, 5, 1);
+	beta_com(0x18);
+	difOut(dif, 0xff, 0x00, 1);
+	run(700000);
+	printf("  MR low: motor %d\n", f->motor);
+	difOut(dif, 0xff, 0x3c, 1);
+	run(300000);
+	int tr = 0;
+	difIn(dif, 0x3f, &tr, 1);
+	difOut(dif, 0x7f, tr, 1);
+	beta_com(0x18);
+	beta_trk("let go, TR-DOS's seek");
+	printf("  motor %d\n", f->motor);
+	difOut(dif, 0xff, 0x00, 1);
+	run(700000);
+	difOut(dif, 0xff, 0x3c, 1);
+	long ns = 0;
+	for (; (ns < 2000000000L) && !beta_irq(); ns += 99999)
+		run(99999);
+	beta_trk("let go, nothing written");
+	printf("  INTRQ after %ld ms\n", ns / 1000000);
+	// a seek written after the RESTORE has stepped twice: TR followed the head, it gets there
+	difOut(dif, 0x7f, 5, 1);
+	beta_com(0x18);
+	difOut(dif, 0xff, 0x00, 1);
+	run(700000);
+	difOut(dif, 0xff, 0x3c, 1);
+	run(75000000);
+	difIn(dif, 0x3f, &tr, 1);
+	printf("  75 ms on: TR %d, head %d\n", tr, f->trk);
+	difOut(dif, 0x7f, 5, 1);
+	beta_com(0x18);
+	beta_trk("a seek to 5 then");
+	fdcFlag = 0;
+	back_to_p3();
+}
+
 // HUT and HLT in ms, doubled at the +3's 4 MHz (uPD765A sheet): after +3DOS's #AF #03 a
 // read leaves the head loaded 480 ms, then it unloads
 static void p3_head(void) {
@@ -2374,6 +2420,8 @@ static int cases(const char* tmp) {
 	beta_hld();
 	beta_door();
 	beta_reset();
+	beta_mr_pulse(0);
+	beta_mr_pulse(1);	// Fast Disk Access, the default: the wait before the first step is still real
 	p3_head();
 	p3_step(0xaf);
 	p3_step(0xdf);
