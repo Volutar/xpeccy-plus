@@ -9,6 +9,8 @@ chordout_pent   pent      auto  3000  300     disk/CHORDOUT.trd
 anamorig_pent   pent      auto  4000  300     disk/ANAMORIG.fdi                     keys:1500:E mac:sound.gs=yes
 # its loader stops the drive with RESTORE, then #D0 21 us later; space skips part 1
 satisf_pent     pent      auto  3000  300     disk/SATISFAC.SCL                     keys:1500:_/10
+# Battle Command: its own loader takes multi-sector reads through TR-DOS's byte loop
+batt_pent       pent      auto  3000  300     disk/batt.trd
 tsfm_pent       pent      open  50    300     snap/tsfm_volume_test_pentagon128.sna mac:sound.psg.count=2 mac:sound.psg.type=ym2203 --bench-full
 saa_pent        pent      auto  2500  300     tape/testsaa.tap                      mac:sound.saa=yes --bench-full
 gs_pent         pent      auto  3000  300     disk/ATWP2_GS.TRD                     mac:sound.gs=yes --bench-full
