@@ -680,6 +680,14 @@ void vgwrt02(FDC* fdc) {
 
 static fdcCall vgWrTrk[] = {&vgrds00,&vgwrs00,&vgwrt00,&vgwrt01,&vgwrt02,&vgstp};
 
+// Fast disk access's ROM traps (dif_trap_more): a Read Sector's byte in the data register
+// with more of the sector to come, or a Write Sector asking for one that is not its last
+int vg_trap_more(FDC* fdc, int wr) {
+	if (!fdc->plan || !fdc->drq || !fdc_turbo(fdc) || !vg_turns(fdc)) return 0;
+	if (wr) return (fdc->plan == vgWrSec) && (fdc->plan[fdc->pos] == vgwrs02) && (fdc->cnt > 1);
+	return (fdc->plan == vgRdSec) && (fdc->plan[fdc->pos] == vgrds04) && (fdc->cnt > 0);
+}
+
 typedef struct {
 	int mask;
 	int val;

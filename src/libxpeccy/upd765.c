@@ -508,6 +508,13 @@ void uread05(FDC* fdc) {
 
 static fdcCall uReadD01[] = {&uread01,&uread02,&uread03,&uread04,&uread04c,&uread05,&ureadRS,&uTerm};
 
+// Fast disk access's ROM traps (dif_trap_more): a Read Data's byte for the CPU, with more
+// of the sector to hand over
+int u_trap_more(FDC* fdc) {
+	return fdc_turbo(fdc) && !fdc->dma && !fdc->mr && fdc->irq && fdc->drq && fdc->dir
+		&& (fdc->plan == uReadD01) && (fdc->plan[fdc->pos] == uread04) && (fdc->xfer > 0);
+}
+
 void uread00(FDC* fdc) {
 	uSetDrive(fdc);
 // NOTE: multitrack means select hd1 after hd0 is done, not to read hd0 from start

@@ -319,6 +319,23 @@ int dif_quiet(DiskIF* dif) {
 	return (dif->type == DIF_P3DOS) && uParked(dif->fdc);
 }
 
+int vg_trap_more(FDC*, int);
+int u_trap_more(FDC*);
+
+// Fast disk access's ROM traps (disktrap.c): the controller has a byte of a sector for
+// the CPU, or wants one, and more of the sector follow
+int dif_trap_more(DiskIF* dif, int wr) {
+	if (dif->type == DIF_BDI) return vg_trap_more(dif->fdc, wr);
+	if ((dif->type == DIF_P3DOS) && !wr) return u_trap_more(dif->fdc);
+	return 0;
+}
+
+// The byte taken or given: the controller on to the next, which fast access hands over
+// in next to no time (vgGetByte, vgSendByte, uGetByte)
+void dif_trap_turn(DiskIF* dif) {
+	difSync(dif, 2);
+}
+
 // A snapshot with no Beta state of its own (Fuse's SZX, .sna, .z80): the WD as a machine
 // that has just read leaves it - out of reset with no RESTORE to come, idle, the head
 // loaded and 15 index pulses to unload it (READY being HLD, a loader's next read reads)

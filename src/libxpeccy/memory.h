@@ -75,7 +75,7 @@ typedef struct {
 	// pages, and mem_ovl_clear() puts its page back.
 	unsigned char ovl[256];
 	MemPage under[256];
-	// pages whose opcode fetches a device has to see (divMMC's automapper): no m1p there
+	// pages whose opcode fetches something has to see, a bit each (M1T_*): no m1p there
 	unsigned char m1trap[256];
 } Memory;
 
@@ -135,7 +135,9 @@ void memSetBank(Memory* mem, int page, int type, int bank, int siz, extmrd rd, e
 // a device's page over the machine's: plain bytes at data, read only without wr
 void mem_ovl_set(Memory* mem, int page, int type, int num, unsigned char* data, extmrd rd, extmwr wr);
 void mem_ovl_clear(Memory* mem, int page);
-void mem_set_m1trap(Memory* mem, int page, int on);
+#define M1T_DIV		1	// divMMC's automapper
+#define M1T_DISK	2	// fast disk access's ROM traps (disktrap.c)
+void mem_set_m1trap(Memory* mem, int page, int bit, int on);
 void mem_set_cont(Memory*, int bit);	// the address bit of a contended page, 0: none
 void mem_derive(Memory*);		// rdp..slow and cont again, after map[] was written behind memSetBank()
 

@@ -10,6 +10,7 @@
 #include "hardware/zx_step.h"
 #include "input/inview.h"
 #include "xreplay.h"
+#include "disktrap.h"
 
 static int nsTime;
 static int res2;
@@ -519,6 +520,8 @@ int memrd(int adr, int m1, void* ptr) {
 	adr &= comp->cpu->busmask;
 	if (m1 && comp->div->model)
 		comp_div_fetch(comp, adr);
+	if (m1 && (comp->mem->m1trap[(adr >> 8) & 0xff] & M1T_DISK))
+		dtrap_fetch(comp, adr);
 	// nothing watches the read and nothing spoils it: stdMRd() without the
 	// calls, unless the fetch pages TR-DOS
 	if (!comp_mem_watched(comp) && !comp->snowBad
@@ -1682,6 +1685,15 @@ int compSetHardware(Computer* comp, const char* name) {
 
 // exec 1 opcode, sync devices, return eated ns
 
+// A frame drawn to its end: flagged for the caller; fast disk access's trap pages
+// follow the switch (dtrap_arm)
+static void comp_frame_end(Computer* comp) {
+	comp->vid->newFrame = 0;
+	comp->flgFRM = 1;
+	if (xreplay_on) xreplay_frame(comp);
+	dtrap_arm(comp);
+}
+
 // The end of a step: the video is synced over the T not synced yet, the counters
 // take all of them, the devices follow and a new frame is flagged. Returns the ns
 // the step took.
@@ -1698,11 +1710,7 @@ static int comp_step_end(Computer* comp, int unsynced, int t) {
 		zx_sync_in(comp, nsTime);
 	else if (sync)
 		sync(comp, nsTime);
-	if (comp->vid->newFrame) {
-		comp->vid->newFrame = 0;
-		comp->flgFRM = 1;
-		if (xreplay_on) xreplay_frame(comp);
-	}
+	if (comp->vid->newFrame) comp_frame_end(comp);
 	return nsTime;
 }
 
@@ -1998,11 +2006,7 @@ int comp_run_quiet(Computer* comp, int* ns, const int* stops, int nstops) {
 		zx_sync_in(comp, last);
 	else
 		sync(comp, last);
-	if (vid->newFrame) {
-		vid->newFrame = 0;
-		comp->flgFRM = 1;
-		if (xreplay_on) xreplay_frame(comp);
-	}
+	if (vid->newFrame) comp_frame_end(comp);
 	*ns = comp->runNs + last;
 	return 1;
 }

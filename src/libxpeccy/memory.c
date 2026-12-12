@@ -263,9 +263,9 @@ void mem_ovl_clear(Memory* mem, int page) {
 	mem_derive_page(mem, page);
 }
 
-void mem_set_m1trap(Memory* mem, int page, int on) {
+void mem_set_m1trap(Memory* mem, int page, int bit, int on) {
 	page &= 0xff;
-	mem->m1trap[page] = on ? 1 : 0;
+	mem->m1trap[page] = on ? (mem->m1trap[page] | bit) : (mem->m1trap[page] & ~bit);
 	mem_derive_page(mem, page);
 }
 
