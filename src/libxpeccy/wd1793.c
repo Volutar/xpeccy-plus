@@ -601,6 +601,7 @@ void vgrda00(FDC* fdc) {
 		fdc->drq = 0;
 		fdc->dir = 1;
 		fdc->wait = fdc->bytedelay;
+		fdc->tns = 0;					// the first byte's wait for the cpu starts here, as vgrds03's
 		fdc->pos++;
 	}
 }
@@ -634,6 +635,7 @@ void vgrdt00(FDC* fdc) {
 	if (vg_index(fdc)) {
 		fdc->drq = 0;
 		fdc->dir = 1;
+		fdc->tns = 0;		// the first byte's wait for the cpu starts here, as vgrds03's
 		fdc->pos++;
 	}
 }
