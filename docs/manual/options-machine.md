@@ -158,7 +158,7 @@ You set the tape's loudness with **Tape** in the **Volumes** group of the **Soun
 The {icon}`settings` gear in the **Floppy disk** row of the **Machine** page opens
 **Machine: Floppy Disk**:
 
-- **Fast disk access** - no waiting for the head to move or the disk to turn; see
+- **Fast disk access** - no waiting for the drive or the disk system; see
   [Fast Disk Access](disks.md#fast-disk-access).
 - **Add boot loader** - see [The boot file](disks.md#the-boot-file).
 - **TR-DOS ROM** - which ROM image the Beta Disk runs.
