@@ -236,7 +236,8 @@ void vgstp01(FDC* fdc) {
 
 static fdcCall vgStop[] = {&vgstp00, &vgstp01, NULL};
 
-// idle, the disk turning to unload the head: its time may come in any pieces (dif_quiet)
+// idle, the disk turning to unload the head: its time may come in any pieces (dif_quiet),
+// the unload too (fdcSync)
 int vg_idle_spin(FDC* fdc) {
 	return fdc->idle && (fdc->plan == vgStop) && (fdc->pos == 1);
 }
