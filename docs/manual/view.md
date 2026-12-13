@@ -253,7 +253,8 @@ part that you can switch off, and then it costs nothing:
   **Noise**. Under **All settings**: **Color carrier**, the encoder the picture comes
   through, whatever the machine - a **128K**'s, whose color pattern stands still (programs
   that paint with it, such as Chromatrons Attack, need this one), or a **48K**'s, whose
-  pattern crawls; **Phase**, one of the eight ways a 128K's pattern can fall (the machine
+  pattern crawls; **Crawl**, how many times a second a 48K's colors turn at fine detail -
+  each real 48K has a speed of its own, set by its two crystals; **Phase**, one of the eight ways a 128K's pattern can fall (the machine
   picks one at power-on), numbered P1 - P8 as a phase test program on a real +2 numbers
   them; **Field order**, the other thing the machine picks at power-on: which of two frames
   starts the switch of the color's sign from line to line. Only a picture that changes
