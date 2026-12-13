@@ -83,8 +83,11 @@ struct Seg {
 
 // The head: a step's mid lat samples after it; one within chainIv follows the mid before
 // (the recorded seek), a later one has its own head, the step before ringing under it.
+// Past the last track T (outwards also back over T-3..T) a chained mid alternates two edge pieces.
 struct HeadLayer {
+	static constexpr int OUT_START = 4;	// fdd525's outward start: the knock, its run-up
 	const Pack* pk = nullptr;
+	bool edge = true;		// the edge pieces past the pack; false: clamped (tests)
 	int track = 0;			// where the sound has the head
 	struct Step {long long t; int dir; long long iv;};
 	std::deque<Step> q;		// steps heard of, not played yet
@@ -96,21 +99,29 @@ struct HeadLayer {
 	const Pcm* ringThen = nullptr;	// ...and its tail, to ring after its mid
 	int ringFade = -1;
 	int lastSet = 0, lastK = 0;	// the mid last taken: its tail follows
-	// for tests: every join's two samples (null: not kept), and what became of the steps
+	int lastM = -1;			// ...the piece it played
+	int upNext = 0;			// after a knock, the run-up's next piece; 0: none
+	bool lastPast = false;		// the last mid was past the pack or an edge piece
+	// for tests: every join's two samples (null: not kept), every mid's set and piece, and
+	// what became of the steps
 	std::vector<std::pair<int, int>>* joins = nullptr;
+	std::vector<std::pair<int, int>>* mids = nullptr;
+	std::vector<char>* midChained = nullptr;	// ...and whether it followed the mid before
 	int prevLast = 0x7fffffff;
 	struct Stats {int played = 0, dropped = 0, chained = 0, separate = 0;} stats;
 
 	int sidx(int t, int dir) const;
 	void step(long long t, int dir);
 	void clear();
+	void reset_edge();
 	float next(long long now);
 	bool idle() const {return !cur.p && !ring.live() && !ringThen && q.empty();}
 private:
 	void start(const Pcm* p, int from, int kind);
 	const Pcm& front_head() const;
 	int front_lead() const;
-	void take_mid();
+	int mid_idx(int t, int dir, int k, bool chained);
+	void take_mid(bool chained);
 	void after_mid(long long now);
 	void maybe_head(long long now);
 	void step_track(int dir);
