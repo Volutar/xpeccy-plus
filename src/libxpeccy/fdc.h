@@ -193,7 +193,7 @@ int upd_format_ids(FDC*);
 void upd_form_id(FDC*, int i, const unsigned char* chrn);
 int dif_quiet(DiskIF*);		// its time may come in any pieces
 int dif_trap_more(DiskIF*, int wr);	// ROM traps: a byte for the CPU (or wanted), not its sector's last
-void bdi_snap_settle(DiskIF*);	// the WD after a snapshot with no Beta state of its own
+void bdi_snap_settle(DiskIF*, int dos);	// the WD after a snapshot with no Beta state of its own; dos: taken in TR-DOS
 void dif_align_flps(DiskIF*, FDC*, int, int, int, int);
 
 void add_crc_16(FDC*, unsigned char);
