@@ -35,10 +35,10 @@ group "Signal"
 #pragma parameter INPUT "Input" 0 0 3 1
 list INPUT = RGB, Composite, RF, SECAM
 tip INPUT = A monitor's cable, a PAL set's video or aerial input, or a SECAM set
-#pragma parameter CARRIER "Color carrier" 0 0 1 1
-list CARRIER = 128K: locked, 48K: free
+#pragma parameter CARRIER "Color carrier" -1 -1 1 1
+list CARRIER = By machine, 128K: locked, 48K: free
 tip CARRIER = A PAL encoder's: a 128K's pattern stands still, a 48K's crawls
-#pragma parameter CRAWL "Crawl" 3.0 -25.0 25.0 0.1
+#pragma parameter CRAWL "Crawl" 3.0 -10.0 10.0 0.1
 tip CRAWL = How many times a second the color pattern of a 48K turns
 #pragma parameter COLOR "Color" 1.0 0.0 2.0 0.05
 tip COLOR = How strong the colors of a composite or RF picture are
@@ -235,14 +235,17 @@ fragment:
 	const float PI2 = 6.28318530718;
 	const int TAPS = 10;
 
+	// By machine: locked on the machines whose encoder runs from the dots' crystal
+	bool locked() { return (CARRIER < -0.5) ? (xpCarrier.y > 0.5) : (CARRIER < 0.5); }
+
 	// the carrier, cycles a dot: 4.43361875 MHz against a 128K's 7.0938 MHz and a 48K's 7
-	float cycles() { return (CARRIER < 0.5) ? 0.625 : 0.63337411; }
+	float cycles() { return locked() ? 0.625 : 0.63337411; }
 
 	// the carrier's turn, radians, at a texel column of a line of the whole raster
 	float turnAt(float tx, float line) {
 		float dot_ = xpRaster.z + tx * 0.5;
 		// the +2's phases as a phase test numbers them: P1 - P8 step the other way, 7.4 degrees off our dots (measured)
-		if (CARRIER < 0.5) return PI2 * (fract(0.625 * dot_) + (1.835 - PHASE) * 0.125);
+		if (locked()) return PI2 * (fract(0.625 * dot_) + (1.835 - PHASE) * 0.125);
 		// CRAWL / 50 cycle further each frame: the two crystals do not keep step. The nominal
 		// 0.4992 needs both exact; a few ppm moves it anywhere, and a real 48K's colors turn
 		// a few times a second (2.2 and 4.9 Hz measured, one machine warming). 500 frames
@@ -253,7 +256,7 @@ fragment:
 
 	// the V switch's sense on a line
 	float sense(float line) {
-		float turned = (CARRIER < 0.5) ? float((xpFrame + int(FIELD + 0.5)) & 1) : 0.0;
+		float turned = locked() ? float((xpFrame + int(FIELD + 0.5)) & 1) : 0.0;
 		return (mod(line + turned, 2.0) < 0.5) ? 1.0 : -1.0;
 	}
 
@@ -423,7 +426,7 @@ fragment:
 		// two lines of a pattern that an "average with the line above" would cancel
 		// give the colors they gave. The line's length is the encoder's own here, as
 		// its carrier is, whatever machine the picture comes from.
-		float delay = (CARRIER < 0.5) ? 4.8 : 0.79;
+		float delay = locked() ? 4.8 : 0.79;
 		float u = 0.0, v = 0.0, uUp = 0.0, vUp = 0.0, y = 0.0, trap = 0.0;
 		float wcSum = 0.0, wySum = 0.0, wnSum = 0.0;
 		for (int k = -TAPS; k <= TAPS; k++) {
