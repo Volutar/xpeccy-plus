@@ -1743,11 +1743,7 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 				// has asked for it, so a docked keyboard is told again from here
 				emit s_keywin_snap();
 				blFrameEvent();
-				// the bars over the picture follow: the toolbar's Fullscreen button changes the width under them
-				if (fsBar && fsBar->isVisible()) {
-					fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
-					if (fsToolBox->isVisible()) fsToolPlace();
-				}
+				if (fsBar && fsBar->isVisible()) fsReplace.start();	// not from here: a toolbar laid out under it finishes with the old width
 #if defined(__linux__)
 				// fullscreen given another size by the WM: one refit per burst
 				if (!block && !fsRefit && conf.vid.fullScreen && (fsRoom() != size())) {
@@ -4456,16 +4452,20 @@ void MainWin::initMenuBar() {
 		if ((fsY > barsEdge()) || (fsY < 0) || blEdgesAt(QPoint(fsX, fsY))) return;	// only passing by
 		mbHintShow(false);
 		fsCompose(true);	// before its menus are opened, which they then show over
-		fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
+		fsPlace();
 		fsBar->raise();
 		fsBar->show();
 		// the toolbar comes with it, if there is one in a window - there, under the bar,
 		// in place of the one the bar now covers
-		if (fsTool && conf.win.toolbar) {
-			fsToolPlace();
+		if (fsToolBox && conf.win.toolbar) {
 			fsToolBox->raise();
 			fsToolBox->show();
 		}
+	});
+	fsReplace.setSingleShot(true);
+	fsReplace.setInterval(0);
+	connect(&fsReplace, &QTimer::timeout, this, [this]() {
+		if (fsBar->isVisible()) fsPlace();
 	});
 	fsLinger.setSingleShot(true);
 	fsLinger.setInterval(FS_LINGER);
@@ -4527,8 +4527,9 @@ bool MainWin::barsOver() {
 	return conf.vid.fullScreen || conf.win.borderless;
 }
 
-// under fsBar, as wide as the window
-void MainWin::fsToolPlace() {
+// the bars over the picture as wide as the window, the toolbar under the menu bar
+void MainWin::fsPlace() {
+	fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
 	tbSize(fsTool, frame->width());
 	fsToolBox->setGeometry(0, fsBar->height(), frame->width(), fsTool->sizeHint().height());
 }

@@ -667,7 +667,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fillQuickSaves();
 		// the toolbar and the status bar (emw_bars.cpp)
 		QToolBar* toolBar;
-		QToolBar* fsTool = nullptr;	// the same buttons over the picture in fullscreen, under fsBar
+		QToolBar* fsTool = nullptr;	// the same buttons over the picture in fullscreen and the borderless window, under fsBar
 		QWidget* fsToolBox = nullptr;	// what holds fsTool: placed, shown and hidden in its stead
 		QStatusBar* statusBar;
 		QLabel* sbMachine = nullptr;
@@ -914,10 +914,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void cutText(const xCutAct& cut);
 		void initMenuBar();
 		// the menu over the picture in fullscreen, while the pointer is at the top
-		QMenuBar* fsBar;
+		QMenuBar* fsBar = nullptr;
 		QWidget* mbHint = nullptr;	// the strip at the top while the pointer is in a window's band
 		void mbHintShow(bool);
 		QTimer fsShow;
+		QTimer fsReplace;	// the bars over the picture placed again once the window has its new width
 		int fsY;		// where the pointer was last seen over the window, -1 for gone
 		int fsX = -1;		// ...and across it: a borderless window's top corners resize it
 		bool fsPress = false;	// ...with a mouse button down: a drag, which the bars do not cover
@@ -958,7 +959,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fsReveal(QPoint at, bool held = false);
 		bool fsGone(int y);
 		void fsHide();
-		void fsToolPlace();
+		void fsPlace();
 		bool mbHidden();
 		void mbSet(bool);
 		void mbGoneNote(bool);
