@@ -1743,6 +1743,8 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 				// has asked for it, so a docked keyboard is told again from here
 				emit s_keywin_snap();
 				blFrameEvent();
+				// the bar over the picture follows: its own Fullscreen button changes the width under it
+				if (fsToolBox && fsToolBox->isVisible()) fsToolPlace();
 #if defined(__linux__)
 				// fullscreen given another size by the WM: one refit per burst
 				if (!block && !fsRefit && conf.vid.fullScreen && (fsRoom() != size())) {
@@ -4457,10 +4459,9 @@ void MainWin::initMenuBar() {
 		// the toolbar comes with it, if there is one in a window - there, under the bar,
 		// in place of the one the bar now covers
 		if (fsTool && conf.win.toolbar) {
-			tbSize(fsTool, frame->width());
-			fsTool->setGeometry(0, fsBar->height(), frame->width(), fsTool->sizeHint().height());
-			fsTool->raise();
-			fsTool->show();
+			fsToolPlace();
+			fsToolBox->raise();
+			fsToolBox->show();
 		}
 	});
 	fsLinger.setSingleShot(true);
@@ -4509,7 +4510,7 @@ void MainWin::mbHintShow(bool on) {
 
 // y is off the bars, and off the few lines under them that still keep them
 bool MainWin::fsGone(int y) {
-	int bottom = fsBar->height() + (fsTool->isVisible() ? fsTool->height() : 0);
+	int bottom = fsBar->height() + (fsToolBox->isVisible() ? fsToolBox->height() : 0);
 	return (y < 0) || (y > bottom + barsEdge());
 }
 
@@ -4523,6 +4524,12 @@ bool MainWin::barsOver() {
 	return conf.vid.fullScreen || conf.win.borderless;
 }
 
+// under fsBar, as wide as the window
+void MainWin::fsToolPlace() {
+	tbSize(fsTool, frame->width());
+	fsToolBox->setGeometry(0, fsBar->height(), frame->width(), fsTool->sizeHint().height());
+}
+
 void MainWin::fsHide() {
 	fsShow.stop();
 	fsLinger.stop();
@@ -4530,7 +4537,7 @@ void MainWin::fsHide() {
 	if (fsBar && fsBar->isVisible()) {
 		tbLetGo();		// hidden, its button lets go of the mode
 		fsBar->hide();
-		fsTool->hide();
+		fsToolBox->hide();
 		setFocus();
 	}
 	fsCompose(false);

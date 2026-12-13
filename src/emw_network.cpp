@@ -335,7 +335,7 @@ void MainWin::socketRead() {
 			if (snowFall->isVisible())
 				snowFall->render(&pnt, scr.topLeft() + snowFall->pos(), QRegion(), QWidget::DrawChildren);
 			if (fsTool && fsTool->isVisible())
-				fsTool->render(&pnt, fsTool->pos());
+				fsTool->render(&pnt, fsTool->mapTo(frame, QPoint(0, 0)));
 			// netplay's over the picture: a guest asks for a pause, a link lost, the wait for one
 			for (QWidget* w : netOverlays())
 				if (w && w->isVisible()) w->render(&pnt, scr.topLeft() + w->pos());

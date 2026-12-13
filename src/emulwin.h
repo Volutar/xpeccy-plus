@@ -668,6 +668,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// the toolbar and the status bar (emw_bars.cpp)
 		QToolBar* toolBar;
 		QToolBar* fsTool = nullptr;	// the same buttons over the picture in fullscreen, under fsBar
+		QWidget* fsToolBox = nullptr;	// what holds fsTool: placed, shown and hidden in its stead
 		QStatusBar* statusBar;
 		QLabel* sbMachine = nullptr;
 		QLabel* sbClock;
@@ -957,6 +958,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fsReveal(QPoint at, bool held = false);
 		bool fsGone(int y);
 		void fsHide();
+		void fsToolPlace();
 		bool mbHidden();
 		void mbSet(bool);
 		void mbGoneNote(bool);

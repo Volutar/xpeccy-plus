@@ -364,8 +364,8 @@ class xVolBox : public QFrame {
 
 void MainWin::initBars() {
 	frame->setContextMenuPolicy(Qt::PreventContextMenu);	// its own one lists the bars
-	auto makeBar = [this]() {
-		xToolBar* tb = new xToolBar(frame);
+	auto makeBar = [this](QWidget* parent) {
+		xToolBar* tb = new xToolBar(parent);
 		tb->setObjectName("toolbar");
 		tb->setMovable(false);
 		tb->setFloatable(false);
@@ -379,13 +379,20 @@ void MainWin::initBars() {
 	tbRestyled.setSingleShot(true);
 	tbRestyled.setInterval(0);
 	connect(&tbRestyled, &QTimer::timeout, this, &MainWin::tbAuto);
-	toolBar = makeBar();
+	toolBar = makeBar(frame);
 	frame->addToolBar(Qt::TopToolBarArea, toolBar);
-	// fullscreen's own, out of the layout like fsBar, so the picture keeps its place
+	// fullscreen's own, out of the layout like fsBar, so the picture keeps its place. Not
+	// the main window's child: there Qt's arrow expands the bar through the window's layout,
+	// which does not hold this one - the bar never lays its buttons out again. In a box of
+	// its own its arrow lists the buttons left out.
 	if (fsBar) {
-		xToolBar* tb = makeBar();
-		fsTool = tb;
-		fsTool->hide();
+		fsToolBox = new QWidget(frame);
+		QVBoxLayout* lay = new QVBoxLayout(fsToolBox);
+		lay->setContentsMargins(0, 0, 0, 0);
+		lay->setSpacing(0);
+		fsTool = makeBar(fsToolBox);
+		lay->addWidget(fsTool);
+		fsToolBox->hide();
 	}
 
 	// the catalog: everything a button can be, in the groups the Add menu shows
