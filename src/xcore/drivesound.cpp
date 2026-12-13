@@ -2,6 +2,7 @@
 #include "drivesound.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -343,6 +344,32 @@ int HeadLayer::sidx(int t, int dir) const {
 	return std::max(0, std::min(pk->tracks - 1, k));
 }
 
+// the piece for a step from t (k: clamped); chained past the pack, an edge pair by parity
+int HeadLayer::mid_idx(int t, int dir, int k, bool chained) {
+	int T = pk->tracks, s = OUT_START;
+	bool past = (dir > 0) ? (t >= T) : (t > T);
+	bool back = (dir < 0) && (T - t < s) && lastPast;	// outwards over T-3..T, from past it
+	bool armed = edge && (T >= s + 4);			// a pack too short plays the clamped pieces
+	bool again = chained && (set_of(dir) == lastSet);
+	if (!armed || !chained || !(past || back)) {
+		int m = k;
+		if (armed && again && lastPast && (k == lastM)) m = (k + 2 < T) ? k + 2 : k - 1;	// a step let go
+		lastPast = past || (m != k);		// out there, or moved: guard the next
+		upNext = ((dir < 0) && !k) ? 1 : 0;	// the knock: its run-up next
+		return m;
+	}
+	int m;
+	if ((dir < 0) && upNext && (upNext < s)) {
+		m = upNext++;				// the run-up as recorded
+	} else {
+		upNext = 0;
+		m = (dir > 0) ? T - 2 + ((t - T) & 1) : s + 1 - ((T - s + 1 - t) & 1);
+		if (again && (m == lastM)) m = (dir > 0) ? 2 * T - 3 - m : 2 * s + 1 - m;	// a step let go
+	}
+	lastPast = true;
+	return m;
+}
+
 void HeadLayer::step(long long t, int dir) {
 	q.push_back({t, dir, t - lastT});
 	lastT = t;
@@ -357,6 +384,13 @@ void HeadLayer::clear() {
 	ringThen = nullptr;
 	ringFade = -1;
 	prevLast = 0x7fffffff;
+	reset_edge();
+}
+
+void HeadLayer::reset_edge() {
+	lastM = -1;
+	upNext = 0;
+	lastPast = false;
 }
 
 // the first piece of a join; its first sample against the piece before, for the tests
@@ -381,7 +415,7 @@ void HeadLayer::step_track(int dir) {
 	track = std::max(0, track + dir);
 }
 
-void HeadLayer::take_mid() {
+void HeadLayer::take_mid(bool chained) {
 	if (q.empty()) {			// its step was let go (place): the head just ends
 		state = IDLE;
 		return;
@@ -389,13 +423,17 @@ void HeadLayer::take_mid() {
 	Step s = q.front();
 	q.pop_front();
 	frontBegun = false;
-	int k = sidx(track, s.dir), set = set_of(s.dir);
+	int k = sidx(track, s.dir), set = set_of(s.dir), m = mid_idx(track, s.dir, k, chained);
 	step_track(s.dir);
 	lastSet = set;
 	lastK = k;
+	lastM = m;
 	if (ring.live() && (ringFade < 0)) ringFade = RING_CUT;	// a mid cuts the ring short
 	ringThen = nullptr;
-	start(&pk->mid[set][k], 0, MID);
+	if (mids) mids->push_back({set, m});
+	if (midChained) midChained->push_back(chained);
+	assert((m >= 0) && (m < pk->tracks));
+	start(&pk->mid[set][m], 0, MID);
 	stats.played++;
 }
 
@@ -408,7 +446,7 @@ void HeadLayer::after_mid(long long now) {
 	}
 	if (!q.empty() && !frontBegun && ((q.front().iv <= pk->chainIv) || (q.front().t + pk->lat <= now))) {
 		stats.chained++;
-		take_mid();
+		take_mid(true);
 		return;
 	}
 	start(&pk->tail[lastSet][lastK], 0, TAIL);
@@ -441,7 +479,7 @@ float HeadLayer::next(long long now) {
 		int was = state;
 		cur.p = nullptr;
 		if (was == HEAD) {
-			take_mid();
+			take_mid(false);
 		} else if (was == MID) {
 			after_mid(now);
 		} else {
@@ -676,6 +714,7 @@ void Engine::place(int drv, int trk) {
 	h.frontBegun = false;
 	if (h.state == HeadLayer::HEAD) h.state = HeadLayer::TAIL;	// a head sounding plays out, its step gone
 	h.track = std::max(0, trk);
+	h.reset_edge();			// put there: no seek came from past the pack
 }
 
 void Engine::silence() {

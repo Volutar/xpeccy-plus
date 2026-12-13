@@ -61,3 +61,32 @@ a 1-sample start, a 10-sample end, five quick stops and starts: finite, inside i
 no start, five quick stops and starts: finite, inside int16: ok; every stop heard: ok; it stops: ok
 no end, five quick stops and starts: finite, inside int16: ok; every stop heard: n/a (an end under 100 ms); it stops: ok
 neither, five quick stops and starts: finite, inside int16: ok; every stop heard: n/a (an end under 100 ms); it stops: ok
+== past
+0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 46 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+0 to 127 to 0 at 3 ms: 169 pieces, none twice in a row: ok; on a rising crossing: ok; 61 joins not recorded, the largest jump 9511 (inside 9804): ok; the largest level change 4.6 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 2.6 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 2.6 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 19 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+120 to 0 at 3 ms: 101 pieces, none twice in a row: ok; on a rising crossing: ok; 36 joins not recorded, the largest jump 4096 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+127 to 0 at 3 ms: 105 pieces, none twice in a row: ok; on a rising crossing: ok; 39 joins not recorded, the largest jump 5252 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 5 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 5 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+82 to 84 to 82 to 84 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+82 to 84 to 82 to 84 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+84 to 0 at 6 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+84 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+85 to 0 at 6 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+85 to 0 at 3 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+86 to 63 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 4.6 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+86 to 63 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 4.6 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
+84 to 127 at 6 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+84 to 127 at 3 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
+a single step in at track 100: the clamped step's own: ok
+a single step out at track 100: the clamped step's own: ok
+the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3489 steps let go, 1033 with the head at 78 or past after them; none twice in a row: ok
+a pack of 1 tracks, 300 random seeks round its end: 39382 pieces, all in the pack: ok; 37024 chained twice in a row (the clamped ones, as main)
+a pack of 2 tracks, 300 random seeks round its end: 40414 pieces, all in the pack: ok; 37404 chained twice in a row (the clamped ones, as main)
+a pack of 5 tracks, 300 random seeks round its end: 39573 pieces, all in the pack: ok; 35277 chained twice in a row (the clamped ones, as main)
+this pack, 300 random seeks round its end: 40521 pieces, all in the pack: ok; none chained twice in a row: ok
+inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as with the clamped pieces: ok

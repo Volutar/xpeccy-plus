@@ -5,6 +5,9 @@
 //             engine3 plays it: the step's head, the seek's pieces, the last step's tail
 //   joins     at 3/6/12/20/30 ms a step and a turbo burst: every piece joins the one
 //             before on a rising zero crossing; the steps all played, or let go past the lag
+//   past      seeks out past the pack's last track (to 127, from 120, a reversal there): no
+//             piece twice in a row, the joins and the level as inside, the outward start
+//             only where a seek starts; a single step there and every seek inside as before
 //   motor     on, off, on again in its run-down: the joins at zero crossings, it stops
 //   resume    a stop cut by a start and a start by a stop: the other piece comes in at the
 //             same speed, as loud, and a start is at its own level by its loop; runs of
@@ -16,10 +19,15 @@
 // The time it takes goes to stderr, out of the comparison.
 //
 //   drivesound-bench <pack folder>
+//   drivesound-bench <pack folder> --wav <out.wav> [--ms 6] [--clamped] [--case] <from> <to|pN> ...
+//             seeks for listening, the head alone; pN a pause, --clamped the pieces as before
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <string>
@@ -97,7 +105,8 @@ static Pcm trimmed(const Pcm& p) {
 
 // steps at their times, ms from the start, through the head as the engine runs it; samples
 // at the pack's rate
-static Pcm render_steps(HeadLayer& h, const std::vector<std::pair<double, int>>& steps, double lenMs, int from) {
+static Pcm render_steps(HeadLayer& h, const std::vector<std::pair<double, int>>& steps, double lenMs, int from,
+		std::vector<int>* letGo = nullptr) {
 	h.clear();
 	h.track = from;
 	int rate = h.pk->rate;
@@ -109,7 +118,10 @@ static Pcm render_steps(HeadLayer& h, const std::vector<std::pair<double, int>>&
 			h.step(t, steps[si].second);
 			si++;
 		}
+		int was = h.stats.dropped;
 		float v = h.next(t);
+		if (letGo)		// where the steps let go left the head
+			for (int i = was; i < h.stats.dropped; i++) letGo->push_back(h.track);
 		out.push_back((int16_t)std::max(-32768.0f, std::min(32767.0f, v)));
 	}
 	return out;
@@ -118,6 +130,14 @@ static Pcm render_steps(HeadLayer& h, const std::vector<std::pair<double, int>>&
 static void seek_steps(std::vector<std::pair<double, int>>& ev, double at, int from, int to, double rate) {
 	int d = (to > from) ? 1 : -1;
 	for (int i = 0; i < abs(to - from); i++) ev.push_back({at + i * rate, d});
+}
+
+// a seek from at to to, its steps after t; at moves there, the time after it is returned
+static double seek_on(std::vector<std::pair<double, int>>& ev, double t, int& at, int to, double rate) {
+	seek_steps(ev, t, at, to, rate);
+	t += abs(to - at) * rate;
+	at = to;
+	return t;
 }
 
 static void test_pack(Engine* e) {
@@ -286,6 +306,189 @@ static bool silent_after(const MotorRun& r, const Pack& pk, double secs) {
 	for (size_t i = r.out.size() - (size_t)(secs * pk.rate); i < r.out.size(); i++)
 		if (r.out[i] != 0) return false;
 	return true;
+}
+
+// --- past the pack's last track
+
+static double piece_db(const Pcm& p) {
+	return 20 * log10(std::max(1e-4, rms_of(p, 0, (long long)p.size())));
+}
+
+struct PastRun {
+	std::vector<std::pair<int, int>> mids, joins;
+	std::vector<int> letGo;
+	Pcm out;
+};
+
+// seeks through the head alone, each straight after the one before, ms a step
+static PastRun past_run(const Pack& pk, int from, const std::vector<int>& to, double ms, bool edge = true) {
+	PastRun r;
+	HeadLayer h;
+	h.pk = &pk;
+	h.edge = edge;
+	h.mids = &r.mids;
+	h.joins = &r.joins;
+	std::vector<std::pair<double, int>> ev;
+	double t = 10;
+	int at = from;
+	for (int x : to) t = seek_on(ev, t, at, x, ms);
+	r.out = render_steps(h, ev, t + 1000, from, &r.letGo);
+	return r;
+}
+
+static int twice_in_a_row(const PastRun& r) {
+	int n = 0;
+	for (size_t i = 1; i < r.mids.size(); i++)
+		if (r.mids[i] == r.mids[i - 1]) n++;
+	return n;
+}
+
+// from one seek's piece to the next: the step at the join, the level's change
+static int piece_jump(const Pack& pk, std::pair<int, int> a, std::pair<int, int> b) {
+	const Pcm& x = pk.mid[a.first][a.second];
+	const Pcm& y = pk.mid[b.first][b.second];
+	return (x.empty() || y.empty()) ? 0 : abs(y.front() - x.back());
+}
+
+static double piece_change(const Pack& pk, std::pair<int, int> a, std::pair<int, int> b) {
+	return fabs(piece_db(pk.mid[b.first][b.second]) - piece_db(pk.mid[a.first][a.second]));
+}
+
+static void test_past(Engine* e) {
+	printf("== past\n");
+	const Pack& pk = e->pack();
+	int T = pk.tracks, s = HeadLayer::OUT_START;
+	// what inside gives, piece to piece as recorded: the step at the join, the level's change
+	// (the outward start left out: it is heard only where a seek starts, as recorded)
+	int jumpIn = 0;
+	double levelIn = 0;
+	for (int set = 0; set < 2; set++)
+		for (int k = (set == DIR_OUT) ? s : 0; k + 1 < T; k++) {
+			jumpIn = std::max(jumpIn, piece_jump(pk, {set, k}, {set, k + 1}));
+			levelIn = std::max(levelIn, piece_change(pk, {set, k}, {set, k + 1}));
+		}
+	struct {int from; std::vector<int> to;} runs[] = {{0, {127, 0}}, {50, {127}}, {120, {0}}, {127, {0}},
+		{80, {86, 80}}, {T - 1, {T + 1, T - 1, T + 1}}, {T + 1, {0}}, {T + 2, {0}}, {T + 3, {T - 20}},
+		{T + 1, {127}}};
+	for (auto& rn : runs) {
+		for (double ms : {6.0, 3.0}) {
+			PastRun r = past_run(pk, rn.from, rn.to, ms);
+			// the outward start (the knock and its run-up) only where a seek starts out from the
+			// pack's last track or past it: there, first and in order; nowhere else
+			bool startsOut = (rn.from >= T) && (rn.to[0] < rn.from);
+			int twice = twice_in_a_row(r), knocks = 0, jump = 0, spliced = 0;
+			bool start = true;
+			double level = 0;
+			for (size_t i = 0; i < r.mids.size(); i++) {
+				bool inStart = (r.mids[i].first == DIR_OUT) && (r.mids[i].second < s);
+				if (inStart && !r.mids[i].second) knocks++;
+				if (inStart != (startsOut && ((int)i < s))) start = false;
+				if (inStart && (r.mids[i].second != (int)i)) start = false;
+				if (!i) continue;
+				// one set to the next (the head turned back) and the recorded start aside
+				bool fromStart = (r.mids[i - 1].first == DIR_OUT) && (r.mids[i - 1].second < s);
+				if ((r.mids[i].first == r.mids[i - 1].first) && !fromStart) {
+					if (r.mids[i].second != r.mids[i - 1].second + 1) {	// a join not recorded
+						jump = std::max(jump, piece_jump(pk, r.mids[i - 1], r.mids[i]));
+						spliced++;
+					}
+					level = std::max(level, piece_change(pk, r.mids[i - 1], r.mids[i]));
+				}
+			}
+			bool rising = true;
+			for (auto& j : r.joins)
+				if (!((j.first < 0) && (j.second >= 0))) rising = false;
+			std::string path = std::to_string(rn.from);
+			for (int x : rn.to) path += " to " + std::to_string(x);
+			printf("%s at %g ms: %zu pieces, none twice in a row: %s; on a rising crossing: %s; %i joins not recorded, the largest jump %i (inside %i): %s; the largest level change %.1f dB (inside %.1f): %s; the knock %i, the start only where it starts: %s\n",
+				path.c_str(), ms, r.mids.size(), ok(!twice), ok(rising), spliced, jump, jumpIn, ok(jump <= jumpIn), level, levelIn,
+				ok(level <= levelIn + 1e-9), knocks, ok(start));
+		}
+	}
+	// a single step out there is main's: its head, the clamped piece, its tail
+	for (int dir : {1, -1}) {
+		HeadLayer h;
+		h.pk = &pk;
+		Pcm got = render_steps(h, {{10, dir}}, 1000, 100);
+		int set = (dir > 0) ? DIR_IN : DIR_OUT, k = h.sidx(100, dir);
+		Pcm want = pk.head[set][k];
+		want.insert(want.end(), pk.mid[set][k].begin(), pk.mid[set][k].end());
+		want.insert(want.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
+		printf("a single step %s at track 100: the clamped step's own: %s\n", (dir > 0) ? "in" : "out",
+			ok(trimmed(got) == trimmed(want)));
+	}
+	// steps let go at the edge (a seek faster than the recorded one, a turbo's burst): no piece
+	// twice in a row either
+	std::vector<double> fast = {0.02};
+	for (int r10 = 20; r10 < 60; r10++) fast.push_back(r10 / 10.0);
+	int played = 0, letGo = 0, atEdge = 0, twice = 0;
+	for (auto& rn : runs)
+		for (double ms : fast) {
+			PastRun r = past_run(pk, rn.from, rn.to, ms);
+			played++;
+			letGo += (int)r.letGo.size();
+			for (int x : r.letGo) atEdge += (x >= T - s - 1);
+			twice += twice_in_a_row(r);
+		}
+	printf("the same at 2.0-5.9 ms a step and a turbo, %i runs: %i steps let go, %i with the head at %i or past after them; none twice in a row: %s\n",
+		played, letGo, atEdge, T - s - 1, ok(!twice));
+	// random seeks round the pack's end, turns, pauses and bursts among them (steps let go
+	// either way), on packs too short for the edge pieces (1, 2, 5 tracks) and this one: every
+	// piece one the pack holds; on this one, no chained piece the one before (a step with its
+	// own head plays the clamped one, as main)
+	for (int n : {1, 2, 5, T}) {
+		Pack sp = pk;
+		for (int set = 0; set < 2; set++) {
+			sp.head[set].resize(n);
+			sp.mid[set].resize(n);
+			sp.tail[set].resize(n);
+			sp.lead[set].resize(n);
+		}
+		sp.tracks = n;
+		unsigned rs = 7;
+		auto rnd = [&rs](int m) {rs = rs * 1103515245u + 12345u; return (int)((rs >> 8) % (unsigned)m);};
+		const double rates[] = {6.0, 3.0, 1.0, 0.02};
+		int pieces = 0, outside = 0, again = 0;
+		for (int run = 0; run < 300; run++) {
+			HeadLayer h;
+			h.pk = &sp;
+			std::vector<std::pair<int, int>> mids;
+			std::vector<char> chained;
+			h.mids = &mids;
+			h.midChained = &chained;
+			std::vector<std::pair<double, int>> ev;
+			int from = std::max(0, n - 8 + rnd(52)), at = from;
+			double t = 10;
+			for (int seg = 0; seg < 12; seg++) {
+				t = seek_on(ev, t, at, std::max(0, n - 8 + rnd(52)), rates[rnd(4)]);
+				if (!rnd(4)) t += rnd(40);
+			}
+			render_steps(h, ev, t + 1000, from);
+			pieces += (int)mids.size();
+			for (size_t i = 0; i < mids.size(); i++) {
+				if ((mids[i].second < 0) || (mids[i].second >= n)) outside++;
+				if (i && chained[i] && (mids[i] == mids[i - 1])) again++;
+			}
+		}
+		if (n < T)
+			printf("a pack of %i tracks, 300 random seeks round its end: %i pieces, all in the pack: %s; %i chained twice in a row (the clamped ones, as main)\n",
+				n, pieces, ok(!outside), again);
+		else
+			printf("this pack, 300 random seeks round its end: %i pieces, all in the pack: %s; none chained twice in a row: %s\n",
+				pieces, ok(!outside), ok(!again));
+	}
+	// inside the pack nothing moved: the same renders as main's (the hash) and as the clamped pieces
+	unsigned long long hs = 0xcbf29ce484222325ULL;
+	bool same = true;
+	for (double ms : {6.0, 3.0, 12.0, 0.02}) {
+		for (const std::vector<int>& to : {std::vector<int>{T, 0, 40, 5, 80, 20, T, 0}, std::vector<int>{T - 1, T, 0}}) {
+			int from = (to.size() > 3) ? 0 : T;
+			Pcm got = past_run(pk, from, to, ms).out;
+			if (got != past_run(pk, from, to, ms, false).out) same = false;
+			hs = fnv(hs, got);
+		}
+	}
+	printf("inside the pack, seeks at 6, 3, 12 ms and a turbo: hash %016llx; as with the clamped pieces: %s\n", hs, ok(same));
 }
 
 static void test_motor(Engine* e) {
@@ -672,9 +875,88 @@ static void time_it(Engine* e) {
 		s * 1000, (double)(sink != 0));
 }
 
+static void put32(FILE* f, unsigned v) {
+	unsigned char b[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24)};
+	fwrite(b, 1, 4, f);
+}
+
+static void put16(FILE* f, unsigned v) {
+	unsigned char b[2] = {(unsigned char)v, (unsigned char)(v >> 8)};
+	fwrite(b, 1, 2, f);
+}
+
+// --wav: seeks played for listening, the head alone at the pack's rate, into a mono WAV
+static int render_wav(Engine* e, int argc, char** argv) {
+	std::string out;
+	double ms = 6;
+	bool clamped = false;
+	bool inCase = false;
+	std::vector<std::string> path;
+	for (int i = 2; i < argc; i++) {
+		std::string a = argv[i];
+		if ((a == "--wav") && (i + 1 < argc)) out = argv[++i];
+		else if ((a == "--ms") && (i + 1 < argc)) ms = atof(argv[++i]);
+		else if (a == "--clamped") clamped = true;
+		else if (a == "--case") inCase = true;
+		else path.push_back(a);
+	}
+	if (out.empty() || (path.size() < 2) || !isdigit((unsigned char)path[0][0]) || (ms <= 0)) {
+		fprintf(stderr, "usage: drivesound-bench <pack folder> --wav <out.wav> [--ms 6] [--clamped] [--case] <from> <to|pN> ...\n"
+			"  pN: a pause of N ms; --clamped: the clamped pieces past the pack, as before\n");
+		return 2;
+	}
+	const Pack& pk = e->pack();
+	e->set_rate(pk.rate);
+	e->set_case(inCase);
+	e->head(0).edge = !clamped;
+	int at = atoi(path[0].c_str());
+	e->place(0, at);
+	std::vector<std::pair<double, int>> ev;
+	double t = 100;
+	for (size_t i = 1; i < path.size(); i++) {
+		if (path[i][0] == 'p') {
+			t += atof(path[i].c_str() + 1);
+			continue;
+		}
+		t = seek_on(ev, t, at, atoi(path[i].c_str()), ms);
+	}
+	long long n = (long long)((t + 1500) * pk.rate / 1000);
+	std::vector<int16_t> pcm;
+	size_t si = 0;
+	for (long long i = 0; i < n; i++) {
+		while ((si < ev.size()) && ((long long)(ev[si].first * pk.rate / 1000) <= i)) {
+			e->step(0, ev[si].second, 1);
+			si++;
+		}
+		pcm.push_back((int16_t)std::max(-32768.0f, std::min(32767.0f, e->next())));
+	}
+	FILE* f = fopen(out.c_str(), "wb");
+	if (!f) {
+		fprintf(stderr, "%s: not written\n", out.c_str());
+		return 1;
+	}
+	unsigned bytes = (unsigned)pcm.size() * 2;
+	fwrite("RIFF", 1, 4, f);
+	put32(f, 36 + bytes);
+	fwrite("WAVEfmt ", 1, 8, f);
+	put32(f, 16);
+	put16(f, 1);
+	put16(f, 1);
+	put32(f, pk.rate);
+	put32(f, pk.rate * 2);
+	put16(f, 2);
+	put16(f, 16);
+	fwrite("data", 1, 4, f);
+	put32(f, bytes);
+	fwrite(pcm.data(), 2, pcm.size(), f);
+	fclose(f);
+	fprintf(stderr, "%s: %.2f s\n", out.c_str(), pcm.size() / (double)pk.rate);
+	return 0;
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
-		fprintf(stderr, "usage: drivesound-bench <pack folder>\n");
+		fprintf(stderr, "usage: drivesound-bench <pack folder> [--wav ...]\n");
 		return 2;
 	}
 	packDir = argv[1];
@@ -687,9 +969,15 @@ int main(int argc, char** argv) {
 		printf("== pack\nnot loaded: %s\n", err.c_str());
 		return 1;
 	}
+	if (argc > 2) {
+		int rc = render_wav(e, argc, argv);
+		delete e;
+		return rc;
+	}
 	test_pack(e);
 	test_seek(e);
 	test_joins(e);
+	test_past(e);
 	test_motor(e);
 	test_resume(e);
 	test_output(e);
