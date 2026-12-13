@@ -154,6 +154,7 @@ jobs:
             Preset = '${{ matrix.preset }}'
             Zip = $true
             Manual = $true
+            Strip = $true
             Jobs = $env:NUMBER_OF_PROCESSORS
             QtDir = $env:QT_DIR
             MinGW = $env:MINGW_DIR
@@ -204,6 +205,16 @@ jobs:
           path: ${{ env.ZIP }}
           archive: false
           retention-days: 30
+          if-no-files-found: error
+
+      # the exe as built, symbol table and all: a crash report's offset is named in
+      # it. Kept 90 days, a release's too; never published (nightly.yml)
+      - name: Upload the symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ env.ZIP_NAME }}
+          path: build/symbols/${{ env.ZIP_NAME }}
+          retention-days: 90
           if-no-files-found: error
 
   # win-arm64, built on GitHub's ARM64 machine with MSYS2's clang, Qt and SDL2:
@@ -298,6 +309,7 @@ jobs:
             Preset = 'qt6-arm64'
             Zip = $true
             Manual = $true
+            Strip = $true
             Jobs = $env:NUMBER_OF_PROCESSORS
           }
           if ($env:RELEASE) { $opts.Release = $true }
@@ -342,6 +354,16 @@ jobs:
           path: ${{ env.ZIP }}
           archive: false
           retention-days: 30
+          if-no-files-found: error
+
+      # the exe as built, symbol table and all: a crash report's offset is named in
+      # it. Kept 90 days, a release's too; never published (nightly.yml)
+      - name: Upload the symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ env.ZIP_NAME }}
+          path: build/symbols/${{ env.ZIP_NAME }}
+          retention-days: 90
           if-no-files-found: error
 
   # The ARM64 build and the x64 one of the same commit, side by side on the ARM64
