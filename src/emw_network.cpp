@@ -334,8 +334,8 @@ void MainWin::socketRead() {
 				mbHint->render(&pnt, mbHint->pos(), QRegion(), QWidget::DrawChildren);	// see-through: no background
 			if (snowFall->isVisible())
 				snowFall->render(&pnt, scr.topLeft() + snowFall->pos(), QRegion(), QWidget::DrawChildren);
-			if (fsTool && fsTool->isVisible())
-				fsTool->render(&pnt, fsTool->pos());
+			if (fsToolBox && fsToolBox->isVisible())
+				fsTool->render(&pnt, fsTool->mapTo(frame, QPoint(0, 0)));
 			// netplay's over the picture: a guest asks for a pause, a link lost, the wait for one
 			for (QWidget* w : netOverlays())
 				if (w && w->isVisible()) w->render(&pnt, scr.topLeft() + w->pos());
@@ -898,7 +898,7 @@ void MainWin::socketRead() {
 			.arg(drawDpr).arg(conf.vid.intScale);
 		out += QString("pointer: hidden %0 shape %1 idle %2 mode %3\r\n").arg(ptrHidden ? 1 : 0)
 			.arg(int(cursor().shape())).arg(ptrIdle.isActive() ? 1 : 0).arg(conf.win.ptrHide ? 1 : 0);
-		out += QString("fsbar: %0 fstool: %1\r\n").arg(fsBar && fsBar->isVisible() ? 1 : 0).arg(fsTool && fsTool->isVisible() ? 1 : 0);
+		out += QString("fsbar: %0 fstool: %1\r\n").arg(fsBar && fsBar->isVisible() ? 1 : 0).arg(fsToolBox && fsToolBox->isVisible() ? 1 : 0);
 		// the size the icons are drawn at, and the one set (0 = Auto)
 		out += QString("toolbar: icons %0 set %1 fstool %2\r\n").arg(toolBar->iconSize().width()).arg(conf.win.tbIcons)
 			.arg(fsTool ? fsTool->iconSize().width() : 0);

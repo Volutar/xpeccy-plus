@@ -360,12 +360,32 @@ class xVolBox : public QFrame {
 		void figure() {lab->setText(QString("%0%").arg(conf.snd.vol.master));}
 };
 
+// Qt refills the arrow's menu on every layout of its bar, open or not
+class xRefillFilter : public QObject {
+	public:
+		xRefillFilter(QObject* p, std::function<void()> f) : QObject(p), fn(f) {}
+	protected:
+		bool eventFilter(QObject*, QEvent* ev) override {
+			if ((ev->type() == QEvent::ActionAdded) && !queued) {
+				queued = true;
+				QTimer::singleShot(0, this, [this]() {
+					queued = false;
+					fn();
+				});
+			}
+			return false;
+		}
+	private:
+		std::function<void()> fn;
+		bool queued = false;
+};
+
 // MainWin
 
 void MainWin::initBars() {
 	frame->setContextMenuPolicy(Qt::PreventContextMenu);	// its own one lists the bars
-	auto makeBar = [this]() {
-		xToolBar* tb = new xToolBar(frame);
+	auto makeBar = [this](QWidget* parent) {
+		xToolBar* tb = new xToolBar(parent);
 		tb->setObjectName("toolbar");
 		tb->setMovable(false);
 		tb->setFloatable(false);
@@ -379,13 +399,17 @@ void MainWin::initBars() {
 	tbRestyled.setSingleShot(true);
 	tbRestyled.setInterval(0);
 	connect(&tbRestyled, &QTimer::timeout, this, &MainWin::tbAuto);
-	toolBar = makeBar();
+	toolBar = makeBar(frame);
 	frame->addToolBar(Qt::TopToolBarArea, toolBar);
-	// fullscreen's own, out of the layout like fsBar, so the picture keeps its place
+	// the bar over the picture, in a box: a main window's child out of its layout never lays out again after its arrow
 	if (fsBar) {
-		xToolBar* tb = makeBar();
-		fsTool = tb;
-		fsTool->hide();
+		fsToolBox = new QWidget(frame);
+		QVBoxLayout* lay = new QVBoxLayout(fsToolBox);
+		lay->setContentsMargins(0, 0, 0, 0);
+		lay->setSpacing(0);
+		fsTool = makeBar(fsToolBox);
+		lay->addWidget(fsTool);
+		fsToolBox->hide();
 	}
 
 	// the catalog: everything a button can be, in the groups the Add menu shows
@@ -518,6 +542,28 @@ void MainWin::initBars() {
 			// the volume is set by ear: the machine plays on under it
 			if (it.act != muteAct) menuWatch(list);
 		}
+	}
+	// the arrow's menu over the picture holds bare actions: Favorites gets its list, Rewind (held only) goes
+	QToolButton* ext = fsTool ? fsTool->findChild<QToolButton*>("qt_toolbar_ext_button") : nullptr;
+	if (QMenu* rest = ext ? ext->menu() : nullptr) {
+		menuWatch(rest);
+		QAction* favList = new QAction(favAct->icon(), favAct->text(), this);	// not the menu's: its clear() would delete it
+		QAction* own = bookmarkMenu->menuAction();
+		auto fixUp = [this, rest, favAct, favList]() {
+			if (rest->actions().contains(favAct)) {
+				rest->insertAction(favAct, favList);
+				rest->removeAction(favAct);
+			}
+			rest->removeAction(rewAct);
+		};
+		rest->installEventFilter(new xRefillFilter(rest, fixUp));
+		// the list's menuAction() is favList only while this menu is open (see initMenuBar)
+		connect(rest, &QMenu::aboutToShow, this, [this, favList, fixUp]() {
+			fillUserMenu();
+			favList->setMenu(bookmarkMenu);
+			fixUp();
+		});
+		connect(rest, &QMenu::aboutToHide, this, [this, own]() {own->setMenu(bookmarkMenu);});
 	}
 
 	tbList = QString::fromStdString((conf.win.tbItems == "*") ? std::string(tbDefault) : conf.win.tbItems).split(',', X_SkipEmptyParts);
@@ -701,8 +747,9 @@ void MainWin::tbFill(QToolBar* bar) {
 	}
 	bar->setAcceptDrops(!conf.win.tbLocked);
 	static_cast<xToolBar*>(bar)->watch();
-	// what there is to fit is known now; fullscreen's bar is as wide as the screen
-	tbSize(bar, (bar == fsTool) ? frame->width() : drawRoomW);
+	// what there is to fit is known now; the bar over the picture is as wide as the window
+	if ((bar == fsTool) && fsToolBox->isVisible()) fsPlace();	// its box follows the new height
+	else tbSize(bar, (bar == fsTool) ? frame->width() : drawRoomW);
 }
 
 // The user's size, or Auto: 24 while every button fits the width at 24, else 16. The
@@ -727,7 +774,7 @@ void MainWin::tbSize(QToolBar* bar, int width) {
 void MainWin::tbAuto() {
 	int was = toolBar->iconSize().width();
 	tbSize(toolBar, drawRoomW);
-	if (fsTool && fsTool->isVisible()) tbSize(fsTool, frame->width());
+	if (fsToolBox && fsToolBox->isVisible()) fsPlace();
 	if ((toolBar->iconSize().width() != was) && !conf.vid.fullScreen)
 		updateWindow();
 }

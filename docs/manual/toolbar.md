@@ -26,6 +26,10 @@ Right-click the toolbar to change it:
 
 To move a button, untick **Lock Toolbar** and drag the button.
 
+If the buttons do not fit the window, click » at the right end of the toolbar. In a window
+it shows the toolbar in more rows. In fullscreen and in a borderless window it lists the
+other buttons in a menu.
+
 ```{index} Mute, volume
 ```
 

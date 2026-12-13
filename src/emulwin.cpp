@@ -1743,6 +1743,7 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 				// has asked for it, so a docked keyboard is told again from here
 				emit s_keywin_snap();
 				blFrameEvent();
+				if (fsBar && fsBar->isVisible()) fsReplace.start();	// not from here: a toolbar laid out under it finishes with the old width
 #if defined(__linux__)
 				// fullscreen given another size by the WM: one refit per burst
 				if (!block && !fsRefit && conf.vid.fullScreen && (fsRoom() != size())) {
@@ -4451,17 +4452,20 @@ void MainWin::initMenuBar() {
 		if ((fsY > barsEdge()) || (fsY < 0) || blEdgesAt(QPoint(fsX, fsY))) return;	// only passing by
 		mbHintShow(false);
 		fsCompose(true);	// before its menus are opened, which they then show over
-		fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
+		fsPlace();
 		fsBar->raise();
 		fsBar->show();
 		// the toolbar comes with it, if there is one in a window - there, under the bar,
 		// in place of the one the bar now covers
-		if (fsTool && conf.win.toolbar) {
-			tbSize(fsTool, frame->width());
-			fsTool->setGeometry(0, fsBar->height(), frame->width(), fsTool->sizeHint().height());
-			fsTool->raise();
-			fsTool->show();
+		if (fsToolBox && conf.win.toolbar) {
+			fsToolBox->raise();
+			fsToolBox->show();
 		}
+	});
+	fsReplace.setSingleShot(true);
+	fsReplace.setInterval(0);
+	connect(&fsReplace, &QTimer::timeout, this, [this]() {
+		if (fsBar->isVisible()) fsPlace();
 	});
 	fsLinger.setSingleShot(true);
 	fsLinger.setInterval(FS_LINGER);
@@ -4509,7 +4513,7 @@ void MainWin::mbHintShow(bool on) {
 
 // y is off the bars, and off the few lines under them that still keep them
 bool MainWin::fsGone(int y) {
-	int bottom = fsBar->height() + (fsTool->isVisible() ? fsTool->height() : 0);
+	int bottom = fsBar->height() + (fsToolBox->isVisible() ? fsToolBox->height() : 0);
 	return (y < 0) || (y > bottom + barsEdge());
 }
 
@@ -4523,6 +4527,13 @@ bool MainWin::barsOver() {
 	return conf.vid.fullScreen || conf.win.borderless;
 }
 
+// the bars over the picture as wide as the window, the toolbar under the menu bar
+void MainWin::fsPlace() {
+	fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
+	tbSize(fsTool, frame->width());
+	fsToolBox->setGeometry(0, fsBar->height(), frame->width(), fsTool->sizeHint().height());
+}
+
 void MainWin::fsHide() {
 	fsShow.stop();
 	fsLinger.stop();
@@ -4530,7 +4541,7 @@ void MainWin::fsHide() {
 	if (fsBar && fsBar->isVisible()) {
 		tbLetGo();		// hidden, its button lets go of the mode
 		fsBar->hide();
-		fsTool->hide();
+		fsToolBox->hide();
 		setFocus();
 	}
 	fsCompose(false);
