@@ -251,9 +251,9 @@ part that you can switch off, and then it costs nothing:
   or **SECAM**, a set of that system, on which a fine pattern turns one flat warm color;
   **Color**, how strong they are; **Ghost**, a faint second picture beside the first;
   **Noise**. Under **All settings**: **Color carrier**, the encoder the picture comes
-  through - **By machine**, a 128K's on a 128K, +2, +2A or +3 and a 48K's on the others,
-  or always a **128K**'s, whose color pattern stands still (programs that paint with it,
-  such as Chromatrons Attack, need this one), or always a **48K**'s, whose pattern crawls;
+  through - **By machine**, a 48K's on a 48K and a 128K's on the others, or always a
+  **128K**'s, whose color pattern stands still (programs that paint with it, such as
+  Chromatrons Attack, need this one), or always a **48K**'s, whose pattern crawls;
   **Crawl**, how many times a second a 48K's colors turn at fine detail - each real 48K
   has a speed of its own, set by its two crystals; **Phase**, one of the eight ways a
   128K's pattern can fall (the machine picks one at power-on), numbered P1 - P8 as a
