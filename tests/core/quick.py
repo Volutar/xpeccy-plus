@@ -36,6 +36,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             the sound card, the divMMC, the registers and the palettes; the NVRAM keeps
   fdtrap    fdtrap-bench: fast disk access's ROM traps - TR-DOS's and +3DOS's delays and byte loops
             run as they are and trapped leave the same registers, memory, controller and disk
+  snapbeta  snapbeta-bench: the Beta disk's WD after a .sna, .z80 or Fuse SZX - the head loaded
+            only by one taken in TR-DOS, down after any other, drive empty or not
   drivesound drivesound-bench: the floppy drives' sound from res/drives/fdd525 - a 6 ms seek as
             Volutar's engine3 plays it, sample for sample; every join on a rising zero crossing
 
@@ -56,7 +58,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent
 ROOT = CORE.parent.parent
 BUILD = ROOT / "build" / "out" / "tests"
-BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap")
+BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "snapbeta")
 EXE = ".exe" if os.name == "nt" else ""
 # the qt6-x64 toolchain of packaging/make-dist.ps1, used when nothing else is given
 WIN_MINGW = Path(r"C:\Qt\Tools\mingw1120_64")
@@ -220,6 +222,11 @@ def bench_fdtrap():
         return run_sections("fdtrap", [str(ROOT / "config" / "roms"), tmp])
 
 
+def bench_snapbeta():
+    with tempfile.TemporaryDirectory(prefix="xquick-") as tmp:
+        return run_sections("snapbeta", [str(ROOT / "config" / "roms"), tmp])
+
+
 def bench_power():
     return run_sections("power", [], rc=False)
 
@@ -298,7 +305,7 @@ def run(args, matches):
         got = {"tape": bench_tape, "pok": bench_pok, "vfat": bench_vfat, "zxnext": bench_zxnext,
                "siblings": bench_siblings, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
                "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
-               "fdtrap": bench_fdtrap}.get(bench, lambda: bench_prog(bench, args.jobs))()
+               "fdtrap": bench_fdtrap, "snapbeta": bench_snapbeta}.get(bench, lambda: bench_prog(bench, args.jobs))()
         got = {k: v for k, v in got.items() if matches(k, f"{bench}/{k}", args.k)}
         exp_path = CORE / bench / "expected.txt"
         exp = read_sections(exp_path.read_text(encoding="utf-8")) if exp_path.exists() else {}

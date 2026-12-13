@@ -1,0 +1,31 @@
+== outside
+48K .sna, a disk in, real speed: HLD after the load 0, 4 s on 0: ok
+48K .sna, drive empty, real speed: HLD after the load 0, 4 s on 0: ok
+128K .sna, a disk in, real speed: HLD after the load 0, 4 s on 0: ok
+128K .sna, drive empty, real speed: HLD after the load 0, 4 s on 0: ok
+.z80, a disk in, real speed: HLD after the load 0, 4 s on 0: ok
+.z80, drive empty, real speed: HLD after the load 0, 4 s on 0: ok
+Fuse SZX, a disk in, real speed: HLD after the load 0, 4 s on 0: ok
+Fuse SZX, drive empty, real speed: HLD after the load 0, 4 s on 0: ok
+48K .sna, a disk in, fast disk access: HLD after the load 0, 4 s on 0: ok
+48K .sna, drive empty, fast disk access: HLD after the load 0, 4 s on 0: ok
+128K .sna, a disk in, fast disk access: HLD after the load 0, 4 s on 0: ok
+128K .sna, drive empty, fast disk access: HLD after the load 0, 4 s on 0: ok
+.z80, a disk in, fast disk access: HLD after the load 0, 4 s on 0: ok
+.z80, drive empty, fast disk access: HLD after the load 0, 4 s on 0: ok
+Fuse SZX, a disk in, fast disk access: HLD after the load 0, 4 s on 0: ok
+Fuse SZX, drive empty, fast disk access: HLD after the load 0, 4 s on 0: ok
+== inside
+128K .sna, a disk in, real speed: HLD after the load 1, unloaded at 3.0 s: ok
+128K .sna, drive empty, real speed: HLD after the load 1, 8 s on 1: ok
+Fuse SZX, a disk in, real speed: HLD after the load 1, unloaded at 2.9 s: ok
+Fuse SZX, drive empty, real speed: HLD after the load 1, 8 s on 1: ok
+128K .sna, a disk in, fast disk access: HLD after the load 1, unloaded at 3.0 s: ok
+128K .sna, drive empty, fast disk access: HLD after the load 1, 8 s on 1: ok
+Fuse SZX, a disk in, fast disk access: HLD after the load 1, unloaded at 2.9 s: ok
+Fuse SZX, drive empty, fast disk access: HLD after the load 1, 8 s on 1: ok
+== midload
+128K .sna in TR-DOS, real speed: the read reads, status 00: ok
+128K .sna outside TR-DOS, real speed: the read does not, status 80: ok
+128K .sna in TR-DOS, fast disk access: the read reads, status 00: ok
+128K .sna outside TR-DOS, fast disk access: the read does not, status 80: ok
