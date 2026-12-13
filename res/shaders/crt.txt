@@ -38,6 +38,8 @@ tip INPUT = A monitor's cable, a PAL set's video or aerial input, or a SECAM set
 #pragma parameter CARRIER "Color carrier" 0 0 1 1
 list CARRIER = 128K: locked, 48K: free
 tip CARRIER = A PAL encoder's: a 128K's pattern stands still, a 48K's crawls
+#pragma parameter CRAWL "Crawl" 3.0 -25.0 25.0 0.1
+tip CRAWL = How many times a second the color pattern of a 48K turns
 #pragma parameter COLOR "Color" 1.0 0.0 2.0 0.05
 tip COLOR = How strong the colors of a composite or RF picture are
 #pragma parameter SHARP "Sharpness" 0.5 0.0 1.0 0.05
@@ -57,7 +59,7 @@ tip GHOSTX = Per cent of the picture's width
 #pragma parameter WIGGLE "Interference" 0.0 0.0 1.0 0.05
 tip WIGGLE = Lines pushed aside by a wave that runs down
 #pragma parameter NOISE "Noise" 0.0 0.0 1.0 0.05
-more CARRIER SHARP PHASE FIELD SHIMMER GHOSTX WIGGLE
+more CARRIER CRAWL SHARP PHASE FIELD SHIMMER GHOSTX WIGGLE
 
 # Composite and RF take each frame as the machine made it and mix after decoding
 frames raw when INPUT
@@ -184,8 +186,9 @@ common:
 // own, and what stood between it and the set was anybody's): a 128K's - 5/8 cycle a dot
 // from the dots' own crystal, whole cycles a line, so the pattern stands; 311 lines, so
 // the V switch, which turns every line, comes to a line the other way round each frame -
-// or a 48K's - a crystal of its own, 283.7516 cycles a line, half a cycle on each frame,
-// so the pattern crawls; 312 lines, the V switch the same each frame. Decoding: color by
+// or a 48K's - a crystal of its own, 283.7516 cycles a line, and a frame's step as far off
+// the nominal half cycle as the two crystals are apart (CRAWL), so the pattern crawls; 312
+// lines, the V switch the same each frame. Decoding: color by
 // the carrier, low-passed and combined with what the set's delay line holds of the line
 // before, luma less a band around the carrier.
 // Fine black and white detail comes out colored and color edges crawl, as they did.
@@ -240,8 +243,11 @@ fragment:
 		float dot_ = xpRaster.z + tx * 0.5;
 		// the +2's phases as a phase test numbers them: P1 - P8 step the other way, 7.4 degrees off our dots (measured)
 		if (CARRIER < 0.5) return PI2 * (fract(0.625 * dot_) + (1.835 - PHASE) * 0.125);
-		// 0.4992 cycle further each frame: the two crystals do not keep step
-		float frame = fract(float(xpFrame % 1250) * 0.4992);
+		// CRAWL / 50 cycle further each frame: the two crystals do not keep step. The nominal
+		// 0.4992 needs both exact; a few ppm moves it anywhere, and a real 48K's colors turn
+		// a few times a second (2.2 and 4.9 Hz measured, one machine warming). 500 frames
+		// meet themselves on CRAWL's 0.1 steps
+		float frame = fract(float(xpFrame % 500) * CRAWL / 50.0);
 		return PI2 * (fract(0.63337411 * dot_) + fract(0.7516 * line) + frame);
 	}
 
