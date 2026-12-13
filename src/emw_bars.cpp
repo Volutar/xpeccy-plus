@@ -526,6 +526,23 @@ void MainWin::initBars() {
 			if (it.act != muteAct) menuWatch(list);
 		}
 	}
+	// the arrow's menu over the picture: Qt puts the buttons left out in it as bare
+	// actions. Counted as a menu, its lists filled, Favorites as its list, and Rewind,
+	// held only, left out
+	QToolButton* ext = fsTool ? fsTool->findChild<QToolButton*>("qt_toolbar_ext_button") : nullptr;
+	if (QMenu* rest = ext ? ext->menu() : nullptr) {
+		menuWatch(rest);
+		QAction* favList = new QAction(favAct->icon(), favAct->text(), this);	// not the menu's: its clear() would delete it
+		favList->setMenu(bookmarkMenu);
+		connect(rest, &QMenu::aboutToShow, this, [this, rest, favAct, favList]() {
+			fillUserMenu();
+			if (rest->actions().contains(favAct)) {
+				rest->insertAction(favAct, favList);
+				rest->removeAction(favAct);
+			}
+			rest->removeAction(rewAct);
+		});
+	}
 
 	tbList = QString::fromStdString((conf.win.tbItems == "*") ? std::string(tbDefault) : conf.win.tbItems).split(',', X_SkipEmptyParts);
 	tbBuild();

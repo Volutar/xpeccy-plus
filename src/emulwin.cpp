@@ -1743,8 +1743,11 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 				// has asked for it, so a docked keyboard is told again from here
 				emit s_keywin_snap();
 				blFrameEvent();
-				// the bar over the picture follows: its own Fullscreen button changes the width under it
-				if (fsToolBox && fsToolBox->isVisible()) fsToolPlace();
+				// the bars over the picture follow: the toolbar's Fullscreen button changes the width under them
+				if (fsBar && fsBar->isVisible()) {
+					fsBar->setGeometry(0, 0, frame->width(), fsBar->sizeHint().height());
+					if (fsToolBox->isVisible()) fsToolPlace();
+				}
 #if defined(__linux__)
 				// fullscreen given another size by the WM: one refit per burst
 				if (!block && !fsRefit && conf.vid.fullScreen && (fsRoom() != size())) {
