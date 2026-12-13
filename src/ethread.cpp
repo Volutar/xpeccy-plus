@@ -71,6 +71,11 @@ static long long shownNs = 0;
 static InState shownInput;
 static int shownInputOn = 0;
 static xFrameNums shownNums;
+// The copy before it: a held machine shows the two in turn to a look that mixes antiflicker
+// itself. Valid while it is the frame just before and nothing has redrawn the held picture
+static std::vector<unsigned char> prevImg;
+static xFrameNums prevNums;
+static bool prevOk = false;
 // antiflicker left to the look, for the frame being finished: see the mixing
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
@@ -98,8 +103,12 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // fast mode and fast forward make frames far quicker than anyone looks at them
 #define SHOWN_FAST_NS 10000000LL
 
-void frame_publish() {
-	QMutexLocker lock(&shownGuard);
+// made: a frame the machine has finished, the copy before kept (swapped, not copied)
+static void publish(bool made) {
+	if (made) {
+		std::swap(shownImg, prevImg);
+		prevNums = shownNums;
+	}
 	const int size = std::max(bufSize, vid_raster_bytes(conf.zx->vid));	// bufSize: the window's, maybe the last machine's
 	shownImg.resize(size);
 	memcpy(shownImg.data(), bufimg, size);
@@ -107,6 +116,16 @@ void frame_publish() {
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
 	frame_nums(conf.zx, &shownNums);
+	prevOk = made && (prevNums.frame == shownNums.frame - 1) && (prevNums.fullX == shownNums.fullX)
+		&& (prevNums.fullY == shownNums.fullY) && (prevImg.size() == shownImg.size());
+}
+
+// keepPrev: the held picture is put back as it was after (a screen viewed over it)
+void frame_publish(bool keepPrev) {
+	QMutexLocker lock(&shownGuard);
+	const bool kept = prevOk;
+	publish(false);
+	if (keepPrev) prevOk = kept;
 }
 
 int frame_shown_seq() {
@@ -205,8 +224,10 @@ static void snow_frame(Computer* comp) {
 // watched: a frame at the machine's own rate, for the log's late frames
 static int frame_hand_over(bool watched) {
 	bool quick = conf.emu.fast || (conf.emu.speed > 1.0);
-	if ((shownSwaps != bufSwaps) && (!quick || (paceClockNs() - shownNs >= SHOWN_FAST_NS)))
-		frame_publish();
+	if ((shownSwaps != bufSwaps) && (!quick || (paceClockNs() - shownNs >= SHOWN_FAST_NS))) {
+		QMutexLocker lock(&shownGuard);
+		publish(true);
+	}
 	bool fresh = !frameOwed.exchange(1);
 	flate_handed(paceClockNs(), watched, fresh);
 	return fresh;
@@ -227,6 +248,15 @@ const unsigned char* frame_shown_lock() {
 
 void frame_shown_unlock() {
 	shownGuard.unlock();
+}
+
+// Paused, the frame before the shown one, for a look that mixes antiflicker itself; locked
+// as frame_shown_lock() locks. Null and not locked: none to show
+const unsigned char* frame_prev_lock() {
+	shownGuard.lock();
+	if (conf.emu.pause && prevOk && (shownNums.blend > 0) && frame_copy_fits()) return prevImg.data();
+	shownGuard.unlock();
+	return nullptr;
 }
 
 // the numbers of the picture frame_shown_lock() gave

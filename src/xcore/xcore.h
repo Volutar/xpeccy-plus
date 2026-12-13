@@ -456,13 +456,15 @@ void x_mouse_move(Computer*, int dx, int dy);		// counter steps, as Mouse.xpos/y
 void x_mouse_release_all(Computer*);
 void x_nmi(Computer*, int press);
 
-// the last finished picture, for the gui to read while the emulation draws on
-void frame_publish();
+// the last finished picture, for the gui to read while the emulation draws on;
+// keepPrev: the frame before stays (frame_prev_lock), the held picture put back after
+void frame_publish(bool keepPrev = false);
 // paused: the next frame into bufimg, the machine put back; prep changes it first
 int emu_draw_ahead(Computer*, void (*prep)(Computer*, void*) = nullptr, void* arg = nullptr);
 void frame_taken();		// the gui has the frame signal: the next one may be sent
 const unsigned char* frame_shown_lock();
 void frame_shown_unlock();
+const unsigned char* frame_prev_lock();	// paused: the frame before, for a look that mixes antiflicker; null: none, not locked
 struct xFrameNums;
 void frame_shown_nums(xFrameNums*);	// that picture's frame number and raster; between lock and unlock
 int frame_shown_input(InState*);	// the input overlay's state for that picture, 0: off

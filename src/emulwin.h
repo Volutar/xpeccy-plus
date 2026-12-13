@@ -500,7 +500,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool viewDraw();
 		void viewStart();
 		bool drawAhead(void (*prep)(Computer*, void*), void* arg);
-		void publishHeld();
+		void publishHeld(bool keepPrev = false);
 		QString mountPath;		// ...the image it reads while it does, empty after
 		int mountSrc = -1;		// ...and where it goes: a drive, or MEDIA_TAPE
 		double hwMulSeen = 1.0;	// the board's turbo as last reported
@@ -585,8 +585,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void drawInputOsd(QPainter&);
 		void presentFrame();
 		void lateShown();
-		void uploadFrame();
-		void uploadOffPaint();
+		void uploadFrame(bool prev = false);
+		void uploadOffPaint(bool prev = false);
 		void renderFrame();
 
 #if USE_QT_GAMEPAD
@@ -1027,6 +1027,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int curtex = 0;
 		int ringSize = 4;
 		int ringCount = 0;
+		// While the machine is held, each paint a frame of its own: added to the held
+		// picture's frame number, so a look's time goes on. 0 again at the machine's next frame
+		int heldShift = 0;
 		GLuint texids[XP_RING_MAX];
 		xFrameTex ringInfo[XP_RING_MAX];
 		int ringSeq[XP_RING_MAX];
