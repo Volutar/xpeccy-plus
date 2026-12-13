@@ -459,6 +459,7 @@ void x_nmi(Computer*, int press);
 // the last finished picture, for the gui to read while the emulation draws on;
 // keepPrev: the frame before stays (frame_prev_lock), the held picture put back after
 void frame_publish(bool keepPrev = false);
+void frame_prev_drop();		// the held picture is not the machine's last frame any more
 // paused: the next frame into bufimg, the machine put back; prep changes it first
 int emu_draw_ahead(Computer*, void (*prep)(Computer*, void*) = nullptr, void* arg = nullptr);
 void frame_taken();		// the gui has the frame signal: the next one may be sent

@@ -103,6 +103,11 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // fast mode and fast forward make frames far quicker than anyone looks at them
 #define SHOWN_FAST_NS 10000000LL
 
+// the copy before has the shown one's shape
+static bool prev_fits() {
+	return (prevNums.fullX == shownNums.fullX) && (prevNums.fullY == shownNums.fullY) && (prevImg.size() == shownImg.size());
+}
+
 // made: a frame the machine has finished, the copy before kept (swapped, not copied)
 static void publish(bool made) {
 	if (made) {
@@ -116,8 +121,7 @@ static void publish(bool made) {
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
 	frame_nums(conf.zx, &shownNums);
-	prevOk = made && (prevNums.frame == shownNums.frame - 1) && (prevNums.fullX == shownNums.fullX)
-		&& (prevNums.fullY == shownNums.fullY) && (prevImg.size() == shownImg.size());
+	prevOk = made && (prevNums.frame == shownNums.frame - 1) && prev_fits();
 }
 
 // keepPrev: the held picture is put back as it was after (a screen viewed over it)
@@ -125,7 +129,13 @@ void frame_publish(bool keepPrev) {
 	QMutexLocker lock(&shownGuard);
 	const bool kept = prevOk;
 	publish(false);
-	if (keepPrev) prevOk = kept;
+	if (keepPrev) prevOk = kept && prev_fits();
+}
+
+// the held picture is not the machine's last frame any more
+void frame_prev_drop() {
+	QMutexLocker lock(&shownGuard);
+	prevOk = false;
 }
 
 int frame_shown_seq() {

@@ -5418,6 +5418,7 @@ void MainWin::addFavorite(const QString& path) {
 void MainWin::renderFrame() {
 	Computer* comp = conf.zx;
 	vid_clear_image();			// whatever is in there was not drawn by this machine
+	frame_prev_drop();
 	// the debugger owns the machine, or DeZog holds it: don't step it
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG)) return;
 	// a frame is some 20000 opcodes. The count is only here to stop a machine
@@ -5601,6 +5602,7 @@ void MainWin::viewEnd() {
 		emu_unlock();
 		presentFrame();
 	} else {
+		frame_prev_drop();	// what is held is the screen until a frame is drawn over it
 		redrawHeld();
 	}
 	scrView.under.clear();
