@@ -338,15 +338,17 @@ int dif_trap_more(DiskIF* dif, int wr) {
 	return 0;
 }
 
-// A snapshot with no Beta state of its own (Fuse's SZX, .sna, .z80): the WD as a machine
-// that has just read leaves it - out of reset with no RESTORE to come, idle, the head
-// loaded and 15 index pulses to unload it (READY being HLD, a loader's next read reads)
-void bdi_snap_settle(DiskIF* dif) {
+// A snapshot with no Beta state of its own (Fuse's SZX, .sna, .z80): the WD out of reset
+// with no RESTORE to come, idle. One taken in TR-DOS (dos) as a machine that has just read
+// leaves it: the head loaded and 15 index pulses to unload it (READY being HLD, a loader's
+// next read reads). Any other: HLD down, no drive turning.
+void bdi_snap_settle(DiskIF* dif, int dos) {
 	FDC* fdc = dif->fdc;
 	if ((dif->type != DIF_BDI) || fdc->plan) return;
 	dif->sys |= 0x04;
 	fdc->mr = 1;
 	fdc->idle = 1;
+	if (!dos) return;
 	fdc->cnt = 15;
 	vg_hld(fdc, 1);
 	vg_idle_turn(fdc);
