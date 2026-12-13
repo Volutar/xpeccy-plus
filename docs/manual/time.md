@@ -16,7 +16,8 @@ too, are at the right end of the toolbar. Their settings are on the
 
 **Machine > Pause** stops the machine, and choosing it again lets the machine continue. The
 status bar says **paused**, and a pause sign shows in the top right corner of the
-picture. The key is Pause in both presets.
+picture. The key is Pause in both presets. The picture stands, but a shader's motion goes
+on over it, such as noise or the crawl of a 48K's color pattern.
 
 The machine also waits while **Options**, a file dialog or the **Debugger** is open, and
 continues when that window closes.
