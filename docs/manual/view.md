@@ -251,11 +251,13 @@ part that you can switch off, and then it costs nothing:
   or **SECAM**, a set of that system, on which a fine pattern turns one flat warm color;
   **Color**, how strong they are; **Ghost**, a faint second picture beside the first;
   **Noise**. Under **All settings**: **Color carrier**, the encoder the picture comes
-  through, whatever the machine - a **128K**'s, whose color pattern stands still (programs
-  that paint with it, such as Chromatrons Attack, need this one), or a **48K**'s, whose
-  pattern crawls; **Crawl**, how many times a second a 48K's colors turn at fine detail -
-  each real 48K has a speed of its own, set by its two crystals; **Phase**, one of the eight ways a 128K's pattern can fall (the machine
-  picks one at power-on), numbered P1 - P8 as a phase test program on a real +2 numbers
+  through - **By machine**, a 128K's on a 128K, +2, +2A or +3 and a 48K's on the others,
+  or always a **128K**'s, whose color pattern stands still (programs that paint with it,
+  such as Chromatrons Attack, need this one), or always a **48K**'s, whose pattern crawls;
+  **Crawl**, how many times a second a 48K's colors turn at fine detail - each real 48K
+  has a speed of its own, set by its two crystals; **Phase**, one of the eight ways a
+  128K's pattern can fall (the machine picks one at power-on), numbered P1 - P8 as a
+  phase test program on a real +2 numbers
   them; **Field order**, the other thing the machine picks at power-on: which of two frames
   starts the switch of the color's sign from line to line. Only a picture that changes
   every frame shows it, such as the rainbow tests: with the other order, their colors come
