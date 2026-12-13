@@ -78,6 +78,7 @@ jobs:
         env:
           BUILD_DIR: ${{ runner.temp }}/build
           MANUAL: 1
+          STRIP: 1
         run: |
           if [ -d build/pgo-set/sysnext ]; then
             export PGO_SET="$PWD/build/pgo-set"
@@ -92,6 +93,7 @@ jobs:
           echo "APPIMAGE=$img" >> "$GITHUB_ENV"
           echo "APPIMAGE_NAME=$(basename "$img" .AppImage)" >> "$GITHUB_ENV"
           echo "APPDIR=$BUILD_DIR/AppDir" >> "$GITHUB_ENV"
+          echo "SYMBOLS=$BUILD_DIR/symbols/$(basename "$img" .AppImage)" >> "$GITHUB_ENV"
 
       # the AppImage is what a user gets, so test that and not the staged copy
       - name: Smoke test
@@ -135,4 +137,14 @@ jobs:
           path: ${{ env.APPIMAGE }}
           archive: false
           retention-days: 30
+          if-no-files-found: error
+
+      # the binary as built, symbol table and all: a crash's address is named in it.
+      # Kept 90 days, a release's too; never published (nightly.yml)
+      - name: Upload the symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ env.APPIMAGE_NAME }}
+          path: ${{ env.SYMBOLS }}
+          retention-days: 90
           if-no-files-found: error

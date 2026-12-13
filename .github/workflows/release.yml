@@ -71,9 +71,11 @@ jobs:
     steps:
       # skip-decompress: every artifact here was uploaded with archive: false,
       # so what is stored is the finished file - unpacking it would give the
-      # contents of a zip that is itself the thing being released
+      # contents of a zip that is itself the thing being released. The packages
+      # only: the build jobs' symbols-* stay artifacts, never released
       - uses: actions/download-artifact@v8
         with:
+          pattern: xpeccy-plus-*
           path: dist
           merge-multiple: true
           skip-decompress: true

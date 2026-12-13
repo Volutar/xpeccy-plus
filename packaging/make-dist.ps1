@@ -10,6 +10,8 @@
 #   .\make-dist.ps1 -Pgo -PgoExtra D:\nex   # ...the .nex programs under D:\nex trained on too
 #   .\make-dist.ps1 -Pgo -PgoCard D:\card   # ...on that card, not the System/Next of build\deps
 #   .\make-dist.ps1 -Pgo -PgoTsConf D:\ts   # ...the .spg/.trd under D:\ts on the TSConf too
+#   .\make-dist.ps1 -Strip              # no symbol tables in the folder; the exe as built
+#                                       # kept in build\symbols\<folder name>
 #
 # What goes into the folder is defined by the install() rules in CMakeLists.txt and
 # cmake/windeploy.cmake.in; this script only picks a toolchain and drives cmake.
@@ -33,6 +35,7 @@ param(
 	[string[]]$PgoExtra = @(),	# folders whose .nex programs the training runs too
 	[string[]]$PgoTsConf = @(),	# folders whose .spg/.trd the training runs on the TSConf
 	[string]$PgoCard,	# the card the training boots the Next from (default: System/Next of build\deps)
+	[switch]$Strip,		# strip every unsigned exe and dll staged, ours and the runtime's
 	[int]$Jobs = 16,
 	# a build agent installs Qt and MinGW wherever it likes, and has cmake in
 	# PATH already; locally the table below is right and none of this is needed
@@ -283,6 +286,30 @@ if (Test-Path $distDir) { Remove-Item $distDir -Recurse -Force }
 
 & cmake --install $buildDir --prefix $distDir
 if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+
+# The symbol tables (names only: a Release build has no -g) are of no use in the folder:
+# a crash report gives an offset, looked up in the exe as built. Stripped after the
+# install, not at link time: windeployqt tells debug from release by the flag strip
+# sets, and the manifest below must hash the files as shipped.
+if ($Strip) {
+	$stripExe = @('strip.exe', 'llvm-strip.exe') | ForEach-Object { Join-Path $tc.MinGW "bin\$_" } |
+		Where-Object { Test-Path $_ } | Select-Object -First 1
+	if (-not $stripExe) { throw "strip: none in $($tc.MinGW)\bin" }
+	$symDir = Join-Path $buildRoot "symbols\$distName"
+	if (Test-Path $symDir) { Remove-Item $symDir -Recurse -Force }
+	New-Item -ItemType Directory $symDir | Out-Null
+	Copy-Item (Join-Path $distDir 'xpeccy-plus.exe') $symDir
+	# ours and the runtime's. A signed file is left as it came - strip would drop the
+	# signature (qt.io's Qt is signed by The Qt Company) - and so is System/Next (-SysNext)
+	$bins = @(Get-ChildItem $distDir -Recurse -File -Include '*.exe', '*.dll' |
+		Where-Object { -not $_.FullName.StartsWith((Join-Path $distDir 'sysnext\'), 'OrdinalIgnoreCase') } |
+		Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -eq 'NotSigned' })
+	foreach ($b in $bins) {
+		& $stripExe --strip-all $b.FullName
+		if ($LASTEXITCODE -ne 0) { throw "strip failed: $($b.FullName)" }
+	}
+	Write-Host "strip: $($bins.Count) files, the exe as built in $symDir"
+}
 
 # The sha256 of every file shipped, as sha256sum prints them: an update tells a config
 # file the user left as shipped from one they changed by it (src/xcore/update_apply.cpp)

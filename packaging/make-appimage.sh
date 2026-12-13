@@ -7,6 +7,8 @@
 #   MANUAL=1 ./make-appimage.sh     # with the user manual (docs/manual/README.md)
 #   PGO_SET=<dir> ./make-appimage.sh    # profile-guided, trained on that checkout
 #                                       # of the training set (dotkoval/xpeccy-pgo)
+#   STRIP=1 ./make-appimage.sh      # no symbol table in the binary; the binary as
+#                                   # built kept in $BUILD_DIR/symbols/<image name>
 #
 # What goes into the AppDir is defined by the install() rules in CMakeLists.txt;
 # this script only drives cmake and linuxdeploy. Run packaging/linux-setup.sh
@@ -114,6 +116,18 @@ cmake --build "$BUILD_DIR" -j "$JOBS"
 # cmake --install only adds files, so start from an empty AppDir
 rm -rf "$APPDIR"
 DESTDIR="$APPDIR" cmake --install "$BUILD_DIR"
+
+# Its symbol table (names only: no -g) is of no use in the image; a crash gives an
+# address, looked up in the binary as built. linuxdeploy strips the libraries it
+# brings, never this one. .dynsym stays: the GLIBCXX check in linux.yml reads that
+if [ -n "$STRIP" ]; then
+	SYM_DIR="$BUILD_DIR/symbols/$(basename "$OUT" .AppImage)"
+	rm -rf "$SYM_DIR"
+	mkdir -p "$SYM_DIR"
+	cp "$APPDIR/usr/bin/$NAME" "$SYM_DIR/"
+	strip --strip-all "$APPDIR/usr/bin/$NAME"
+	echo "strip: the binary as built in $SYM_DIR"
+fi
 
 rm -f "$OUT" "$BUILD_DIR/$NAME"*.AppImage
 
