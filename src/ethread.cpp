@@ -84,8 +84,8 @@ static bool frameBlendAdaptive = false;
 // grey +2, the same board) makes both from one 17.734475 MHz crystal: 5/8 cycle a dot,
 // 285 a line, the pattern standing still. A +2A / +3 has 35.469 MHz = 8 carriers =
 // 5 dots, 5/8 too - by arithmetic, its divider not read from the schematic yet. A 48K
-// has a crystal for each, and a machine with no encoder gets an outside one on its
-// own crystal: the carrier runs free of the dots.
+// has a crystal for each: the carrier runs free of the dots. The clones are taken as
+// locked, as a 128K: only a 48K's pattern crawls
 static void frame_nums(Computer* comp, xFrameNums* n) {
 	Video* vid = comp->vid;
 	n->frame = comp->frmCount - 1;		// the frame that has ended: it is counted by now
@@ -94,7 +94,7 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 	n->cutX = vid->lcut.x;
 	n->cutY = vid->lcut.y;
 	const int id = comp->hw ? comp->hw->id : HW_NULL;
-	n->locked = (id == HW_ZX128) || (id == HW_PLUS2A) || (id == HW_PLUS3);
+	n->locked = (id != HW_ZX48);
 	n->carrier = n->locked ? 0.625 : 4433618.75 * vid->nsPerDotExact * 1e-9;
 	n->blend = frameBlend;
 	n->blendAdaptive = frameBlendAdaptive;

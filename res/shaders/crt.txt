@@ -235,7 +235,7 @@ fragment:
 	const float PI2 = 6.28318530718;
 	const int TAPS = 10;
 
-	// By machine: locked on the machines whose encoder runs from the dots' crystal
+	// By machine: free on a 48K, locked on the rest
 	bool locked() { return (CARRIER < -0.5) ? (xpCarrier.y > 0.5) : (CARRIER < 0.5); }
 
 	// the carrier, cycles a dot: 4.43361875 MHz against a 128K's 7.0938 MHz and a 48K's 7
