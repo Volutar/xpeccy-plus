@@ -768,9 +768,7 @@ static double rms_of(const std::vector<float>& o, double fromS, double toS, int 
 	return (b > a) ? sqrt(s2 / (b - a)) : 0;
 }
 
-// The motor line pulsed shorter than 10 ms is not heard, either way: work 005.TRD's
-// program raises HLD for 0.15 ms every frame (a RESTORE with h=1, then MR low), which once
-// played the start's first kick and the end's last samples 50 times a second
+// the motor line on or off for less than 10 ms is not heard, either way
 static void test_pulse(Engine* e) {
 	printf("== pulse\n");
 	e->set_case(false);
@@ -800,7 +798,8 @@ static void test_pulse(Engine* e) {
 	for (double ms : {9.0, 11.0, 15.0, 22.0}) {
 		std::vector<float> r = run_line(e, rate, {{0, 1}, {ms, 0}}, 2);
 		bool heard = rms_of(r, 0, 0.5, rate) > 0;
-		printf("on %g ms: %s, silent after: %s\n", ms, heard ? "heard" : "not heard", ok(zero(r, 1.0, 2.0, rate)));
+		printf("on %g ms: %s: %s, silent after: %s\n", ms, heard ? "heard" : "not heard", ok(heard == (ms > 10)),
+			ok(zero(r, 1.0, 2.0, rate)));
 	}
 	// a line mostly on is heard, one mostly off is not: on 9 ms, off 1, for 1 s, and the other way
 	for (int mostly = 1; mostly >= 0; mostly--) {
@@ -811,7 +810,8 @@ static void test_pulse(Engine* e) {
 		}
 		pv.push_back({1000, 0});
 		std::vector<float> r = run_line(e, rate, pv, 2.5);
-		printf("on %i ms of every 10: %s\n", mostly ? 9 : 1, (rms_of(r, 0, 1, rate) > 0) ? "heard" : "not heard");
+		bool heard = rms_of(r, 0, 1, rate) > 0;
+		printf("on %i ms of every 10: %s: %s\n", mostly ? 9 : 1, heard ? "heard" : "not heard", ok(heard == (mostly != 0)));
 	}
 	// Drive Sound switched off while the motor runs, on again once it has stopped: the drives
 	// taken anew, nothing heard

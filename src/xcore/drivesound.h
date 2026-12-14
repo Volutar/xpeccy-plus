@@ -169,8 +169,8 @@ public:
 
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	// the drives the motor line turns: one recording, 10 log10 n dB up; a change heard once it
-	// has held 10 ms (a program pulsing HLD for 0.15 ms a frame turns no motor)
+	// the drives the motor line turns: one recording, 10 log10 n dB up; a change of the line
+	// is heard once it has stood 10 ms more than it stood back
 	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
 	void door(int drv, bool open);			// the door alone, the disk staying in

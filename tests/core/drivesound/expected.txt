@@ -94,10 +94,10 @@ inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as wit
 a load, then 0.15 ms of every 20 ms: the run heard, nothing after its run-down: ok
 a gap of 1 ms in a run is not heard: ok
 the start heard 10 ms after the line: ok
-on 9 ms: not heard, silent after: ok
-on 11 ms: heard, silent after: ok
-on 15 ms: heard, silent after: ok
-on 22 ms: heard, silent after: ok
-on 9 ms of every 10: heard
-on 1 ms of every 10: not heard
+on 9 ms: not heard: ok, silent after: ok
+on 11 ms: heard: ok, silent after: ok
+on 15 ms: heard: ok, silent after: ok
+on 22 ms: heard: ok, silent after: ok
+on 9 ms of every 10: heard: ok
+on 1 ms of every 10: not heard: ok
 silenced running, taken anew stopped: nothing heard: ok

@@ -684,9 +684,7 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
-// A change is heard once the line has stood apart from what is heard for 10 ms more than it
-// stood back (src): a pulse on or a gap in a run is never heard, a line mostly on is. The
-// first count after the engine is made or silenced is the drives as they stand: at once.
+// the first count after the engine is made or silenced: the drives as they stand, at once
 void Engine::motor(int count) {
 	motorAsked = std::max(0, std::min(count, (int)DSND_DRIVES));
 	if (motorAnew) take_motor();
@@ -738,7 +736,9 @@ void Engine::silence() {
 	motor_.clear();
 	motor_.on = on;		// what the drives do stays: heard again from its start
 	motorAmp = motorTo;
-	motorAnew = true;	// ...or as the drives are taken anew, at once
+	motorAsked = motorHeard;	// a change pending is dropped...
+	motorAway = 0;
+	motorAnew = true;	// ...and the drives taken anew come in at once
 	for (Chain& c : pk.chain) c.clear();
 	memset(hist, 0, sizeof(hist));
 	quiet = QUIET_AFTER + 1;
