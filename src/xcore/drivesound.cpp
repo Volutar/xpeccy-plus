@@ -672,6 +672,7 @@ Engine* Engine::load(const FileReader& rd, std::string& err) {
 		d.head.pk = &e->pk;
 	e->motor_.pk = &e->pk;
 	e->glide = 1.0f / (0.02f * e->pk.rate);
+	e->motorHold = e->pk.rate / 100;
 	e->set_rate(e->pk.rate);
 	return e;
 }
@@ -683,13 +684,22 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
+// the first count after the engine is made or silenced: the drives as they stand, at once
 void Engine::motor(int count) {
-	count = std::max(0, std::min(count, (int)DSND_DRIVES));
+	motorAsked = std::max(0, std::min(count, (int)DSND_DRIVES));
+	if (motorAnew) take_motor();
+}
+
+void Engine::take_motor() {
+	int count = motorAsked;
 	if (count) {
 		motorTo = sqrtf((float)count);
 		if (motor_.state == MotorLayer::OFF) motorAmp = motorTo;	// a start comes in at its level
 	}
 	motor_.on = (count > 0);
+	motorHeard = count;
+	motorAway = 0;
+	motorAnew = false;
 	quiet = 0;
 }
 
@@ -726,6 +736,9 @@ void Engine::silence() {
 	motor_.clear();
 	motor_.on = on;		// what the drives do stays: heard again from its start
 	motorAmp = motorTo;
+	motorAsked = motorHeard;	// a change pending is dropped...
+	motorAway = 0;
+	motorAnew = true;	// ...and the drives taken anew come in at once
 	for (Chain& c : pk.chain) c.clear();
 	memset(hist, 0, sizeof(hist));
 	quiet = QUIET_AFTER + 1;
@@ -763,6 +776,11 @@ void Engine::set_rate(int rate) {
 float Engine::src() {
 	float part[PARTS] = {0, 0, 0};
 	bool any = false;
+	if (motorAsked != motorHeard) {
+		if (++motorAway > motorHold) take_motor();
+	} else if (motorAway > 0) {
+		motorAway--;
+	}
 	for (Drive& d : drv_) {
 		if (!d.head.idle()) {
 			part[PART_HEAD] += d.head.next(now);

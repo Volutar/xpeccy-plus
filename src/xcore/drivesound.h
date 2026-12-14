@@ -169,7 +169,9 @@ public:
 
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	void motor(int count);	// the drives the motor line turns: one recording, 10 log10 n dB up
+	// the drives the motor line turns: one recording, 10 log10 n dB up; a change of the line
+	// is heard once it has stood 10 ms more than it stood back
+	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
 	void door(int drv, bool open);			// the door alone, the disk staying in
 	void place(int drv, int trk);			// the head is there, nothing heard of it
@@ -186,6 +188,7 @@ private:
 	Engine() {}
 	float src();					// one sample at the pack's rate
 	void one_shot(int drv, const Pcm* pcm);		// a disk's or a door's sound on a drive
+	void take_motor();				// the count asked, now heard
 	Pack pk;
 	struct Drive {
 		HeadLayer head;
@@ -195,6 +198,10 @@ private:
 	float motorAmp = 1.0f;		// the motor's level now, and where it is going
 	float motorTo = 1.0f;
 	float glide = 0;		// its step a sample: 1.0 in 20 ms
+	int motorAsked = 0, motorHeard = 0;	// the drives the line turns, and those heard
+	int motorAway = 0;		// samples the line stood apart from what is heard, less those back
+	int motorHold = 0;		// ...at which it is heard: 10 ms
+	bool motorAnew = true;		// the next count is taken at once
 	long long now = 0;		// samples made at the pack's rate
 	bool caseOn = false;
 	int quiet = 0;			// samples in a row with every part silent
