@@ -1141,6 +1141,14 @@ void MainWin::lightLook() {
 			diskLight[i] = flp->insert ? SB_DISK_IN : SB_DISK_EMPTY;
 		}
 	}
+	// over the picture one drive: lit, fitted, the selected one if two are - by the look, not
+	// by each frame, as a program may select a drive that is not there for a moment
+	diskOsd = -1;
+	for (int i = 0; i < 4; i++) {
+		Floppy* flp = comp->dif->flp[i];
+		if (!flp->fitted || !sb_disk_lit(diskLight[i])) continue;
+		if ((diskOsd < 0) || (flp == comp->dif->fdc->flp)) diskOsd = i;
+	}
 	// the SD light: the divMMC's cards, or the slot's on a machine with one; lit for a look
 	// after a block went either way
 	int card = 0;
@@ -1164,7 +1172,7 @@ void MainWin::lightLook() {
 // a drive's light carries its head's cylinder: lit, or gray with a disk in where the head stopped
 const QPixmap& MainWin::diskLightPix(int drv) {
 	int st = diskLight[drv];
-	bool num = (st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN) || (st == SB_DISK_IN);
+	bool num = sb_disk_lit(st) || (st == SB_DISK_IN);
 	int key = (st << 8) | (num ? diskTrk[drv] : 0);
 	if (key != diskPixKey[drv]) {
 		diskPix[drv] = num ? sb_number(sbPix[st], diskTrk[drv]) : sbPix[st];

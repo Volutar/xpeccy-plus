@@ -89,6 +89,7 @@ enum {SB_TAPE_EMPTY = 0, SB_TAPE_IN, SB_TAPE_RD, SB_TAPE_WR, SB_TAPE_RD_HI, SB_T
 	SB_DISK_EMPTY, SB_DISK_IN, SB_DISK_RD, SB_DISK_WR, SB_DISK_RUN, SB_DISK_OUT,
 	SB_CARD_EMPTY, SB_CARD_IN, SB_CARD_RD, SB_CARD_WR,
 	SB_JOY_IDLE, SB_JOY_READ, SB_MOUSE_IDLE, SB_MOUSE_READ, SB_NET_IDLE, SB_NET_DIRECT, SB_NET_RELAY, SB_COUNT};
+static inline bool sb_disk_lit(int st) {return (st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN);}
 
 // what the machine's speed is doing, shown in the top right corner
 enum {
@@ -855,6 +856,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int tapeLight = SB_TAPE_EMPTY;	// SB_* as the last look found them
 		int diskLight[4] = {SB_DISK_EMPTY, SB_DISK_EMPTY, SB_DISK_EMPTY, SB_DISK_EMPTY};
 		int diskTrk[4] = {0, 0, 0, 0};	// the head's cylinder at the last look
+		int diskOsd = -1;		// the drive lit over the picture, as the last look chose it
 		QPixmap diskPix[4];		// each drive's light with its number, made when either changes
 		int diskPixKey[4] = {-1, -1, -1, -1};
 		const QPixmap& diskLightPix(int drv);

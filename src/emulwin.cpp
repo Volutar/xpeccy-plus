@@ -2938,13 +2938,8 @@ void MainWin::drawIcons(QPainter& pnt) {
 		if ((tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI))
 			pnt.drawPixmap(3, 70, sbPix[tapeLight]);
 	}
-	if (conf.led.disk && osd) {
-		for (int i = 0; i < 4; i++) {
-			if (comp->dif->flp[i] != comp->dif->fdc->flp) continue;		// the drive the controller has
-			int st = diskLight[i];
-			if ((st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN)) pnt.drawPixmap(3, 90, diskLightPix(i));
-		}
-	}
+	if (conf.led.disk && osd && (diskOsd >= 0))
+		pnt.drawPixmap(3, 90, diskLightPix(diskOsd));
 	// kept for the next look at the lights; the motor only of the drive the controller has (the
 	// Beta's HLD turns every drive's)
 	for (int i = 0; i < 4; i++) {
