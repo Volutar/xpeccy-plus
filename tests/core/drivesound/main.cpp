@@ -68,6 +68,7 @@ struct Press {
 	int track = 0, target = 0, dir = 1;
 	enum {IDLE, HEAD, MID, TAIL} state = IDLE;
 	int lastK = 0, lastSet = 0;
+	bool fresh = false;		// the mid after a head: with whole steps, the step's own window
 	explicit Press(const Pack& p) : pk(p) {}
 	int sidx(int t, int d) const {return (d > 0) ? t : pk.tracks - t;}
 	const Pcm* fetch() {
@@ -79,9 +80,11 @@ struct Press {
 				int k = sidx(track, dir);
 				seg = &pk.head[set][k];
 				state = MID;
+				fresh = true;
 			} else if (state == MID) {
 				int k = sidx(track, dir);
-				seg = &pk.mid[set][k];
+				seg = (pk.whole && fresh) ? &pk.win[set][k] : &pk.mid[set][k];
+				fresh = false;
 				track += dir;
 				lastK = k;
 				lastSet = set;
@@ -95,6 +98,32 @@ struct Press {
 		}
 	}
 };
+
+// the motor's recordings: the starts, the first start, the loops, the ends
+static std::vector<const Pcm*> motor_pieces(const Pack& pk) {
+	std::vector<const Pcm*> v;
+	for (const Pcm& p : pk.motorStart) v.push_back(&p);
+	if (!pk.motorFirst.empty()) v.push_back(&pk.motorFirst);
+	for (const Pcm& p : pk.motorLoop) v.push_back(&p);
+	for (const Pcm& p : pk.motorEnd) v.push_back(&p);
+	return v;
+}
+
+// every start (the first too) or every end of a pack's copy, changed alike
+template <typename F> static void each_start(Pack& p, F f) {
+	for (Pcm& s : p.motorStart) f(s);
+	if (!p.motorFirst.empty()) f(p.motorFirst);
+}
+
+template <typename F> static void each_end(Pack& p, F f) {
+	for (Pcm& s : p.motorEnd) f(s);
+}
+
+static size_t shortest(const std::vector<Pcm>& v) {
+	size_t n = v.empty() ? 0 : v[0].size();
+	for (const Pcm& p : v) n = std::min(n, p.size());
+	return n;
+}
 
 static Pcm trimmed(const Pcm& p) {
 	size_t a = 0, b = p.size();
@@ -153,7 +182,11 @@ static void test_pack(Engine* e) {
 			h = fnv(fnv(fnv(h, pk.head[s][k]), pk.mid[s][k]), pk.tail[s][k]);
 			n += pk.head[s][k].size() + pk.mid[s][k].size() + pk.tail[s][k].size();
 		}
-	for (const Pcm* p : {&pk.motorStart, &pk.motorLoop, &pk.motorEnd, &pk.diskIn, &pk.diskOut}) {
+	for (const Pcm* p : motor_pieces(pk)) {
+		h = fnv(h, *p);
+		n += p->size();
+	}
+	for (const Pcm* p : {&pk.diskIn, &pk.diskOut}) {
 		h = fnv(h, *p);
 		n += p->size();
 	}
@@ -268,12 +301,13 @@ static MotorRun run_motor(const Pack& pk, const std::vector<std::pair<double, bo
 		const Pcm* p = m.cur.p;
 		if (p && (p != was)) {
 			int at = m.cur.pos - 1;
-			if ((p == &pk.motorStart) && !at) r.fromRest++;
-			if ((p == &pk.motorEnd) && !at) r.fromFull++;
+			int kp = pk.piece_kind(p), kw = pk.piece_kind(was);
+			if ((kp == PIECE_START) && !at) r.fromRest++;
+			if ((kp == PIECE_END) && !at) r.fromFull++;
 			MotorRun::Join j = {was, wasPos, p, at, r.out.size() - 1, wasGain};
-			bool ends = (was == &pk.motorStart) || (was == &pk.motorEnd);
-			if (ends && ((p == &pk.motorStart) || (p == &pk.motorEnd))) r.joins.push_back(j);
-			if ((was == &pk.motorStart) && (p == &pk.motorLoop)) r.loops.push_back(j);
+			bool ends = (kw == PIECE_START) || (kw == PIECE_END);
+			if (ends && ((kp == PIECE_START) || (kp == PIECE_END))) r.joins.push_back(j);
+			if ((kw == PIECE_START) && (kp == PIECE_LOOP)) r.loops.push_back(j);
 		}
 		if (p) {
 			was = p;
@@ -289,9 +323,10 @@ static MotorRun run_motor(const Pack& pk, const std::vector<std::pair<double, bo
 // the largest step from a sample to the next in the recordings, or round the loop
 static int own_step(const Pack& pk) {
 	int own = 0;
-	for (const Pcm* p : {&pk.motorStart, &pk.motorLoop, &pk.motorEnd})
+	for (const Pcm* p : motor_pieces(pk))
 		for (size_t i = 1; i < p->size(); i++) own = std::max(own, abs((*p)[i] - (*p)[i - 1]));
-	if (!pk.motorLoop.empty()) own = std::max(own, abs(pk.motorLoop.front() - pk.motorLoop.back()));
+	for (const Pcm& l : pk.motorLoop)
+		if (!l.empty()) own = std::max(own, abs(l.front() - l.back()));
 	return own;
 }
 
@@ -412,7 +447,8 @@ static void test_past(Engine* e) {
 		Pcm got = render_steps(h, {{10, dir}}, 1000, 100);
 		int set = (dir > 0) ? DIR_IN : DIR_OUT, k = h.sidx(100, dir);
 		Pcm want = pk.head[set][k];
-		want.insert(want.end(), pk.mid[set][k].begin(), pk.mid[set][k].end());
+		const Pcm& m = pk.whole ? pk.win[set][k] : pk.mid[set][k];
+		want.insert(want.end(), m.begin(), m.end());
 		want.insert(want.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
 		printf("a single step %s at track 100: the clamped step's own: %s\n", (dir > 0) ? "in" : "out",
 			ok(trimmed(got) == trimmed(want)));
@@ -535,7 +571,7 @@ static void test_resume(Engine* e) {
 	for (double c : {50.0, 150.0, 245.0, 400.0}) {
 		MotorRun r = run_motor(pk, {{0, true}, {1500, false}, {1500 + c, true}, {3000, false}}, 4);
 		Verdict v = judge_joins(pk, r);
-		bool in = (r.joins.size() == 1) && (r.joins[0].to == &pk.motorStart) && (r.joins[0].at > 0);
+		bool in = (r.joins.size() == 1) && (pk.piece_kind(r.joins[0].to) == PIECE_START) && (r.joins[0].at > 0);
 		printf("a stop cut by a start at %g ms: the start entered at %.0f ms: %s; the same speed: %s; no step: %s; as loud: %s; into the loop at its own level, no step: %s\n",
 			c, in ? r.joins[0].at * 1000.0 / pk.rate : -1.0, ok(in), ok(v.speed), ok(v.step), ok(v.level),
 			ok(v.loop && (r.loops.size() == 2)));
@@ -543,7 +579,7 @@ static void test_resume(Engine* e) {
 	for (double c : {30.0, 60.0, 90.0}) {
 		MotorRun r = run_motor(pk, {{0, true}, {c, false}}, 1.5);
 		Verdict v = judge_joins(pk, r);
-		bool in = (r.joins.size() == 1) && (r.joins[0].to == &pk.motorEnd) && (r.joins[0].at > 0);
+		bool in = (r.joins.size() == 1) && (pk.piece_kind(r.joins[0].to) == PIECE_END) && (r.joins[0].at > 0);
 		printf("a start cut by a stop at %g ms: the end entered at %.0f ms: %s; the same speed: %s; no step: %s; as loud: %s; it stops: %s\n",
 			c, in ? r.joins[0].at * 1000.0 / pk.rate : -1.0, ok(in), ok(v.speed), ok(v.step), ok(v.level), ok(silent_after(r, pk, 0.5)));
 	}
@@ -567,16 +603,16 @@ static void test_resume(Engine* e) {
 	{
 		Pack p = pk;
 		long long a = (long long)(0.050 * pk.rate), b = (long long)(0.075 * pk.rate);
-		std::fill(p.motorStart.begin() + a, p.motorStart.begin() + b, (int16_t)0);
+		each_start(p, [&](Pcm& x) {std::fill(x.begin() + a, x.begin() + b, (int16_t)0);});
 		MotorRun r = run_motor(p, {{0, true}, {1500, false}, {1745, true}, {3000, false}}, 4);
-		bool under = (r.joins.size() == 1) && (r.joins[0].to == &p.motorStart);
+		bool under = (r.joins.size() == 1) && (p.piece_kind(r.joins[0].to) == PIECE_START);
 		if (under) {
 			const MotorRun::Join& j = r.joins[0];
 			size_t k = j.i;
 			while ((k < r.out.size()) && (r.out[k] == 0)) k++;
 			int w = pk.rate / 100, at = j.at + (int)(k - j.i);
 			double heard = rms_of(r.out, (long long)k, (long long)k + w);
-			under = (j.at >= a) && (j.at < b) && (heard < 0.5 * rms_of(p.motorStart, at, at + w));
+			under = (j.at >= a) && (j.at < b) && (heard < 0.5 * rms_of(*j.to, at, at + w));
 		}
 		printf("a start silent where it is entered: under its own level after it: %s\n", ok(under));
 	}
@@ -584,12 +620,14 @@ static void test_resume(Engine* e) {
 	// its last sample
 	{
 		Pack p = pk;
-		int lo = 0;
-		for (int16_t x : p.motorEnd) lo = std::min(lo, (int)x);
-		for (int16_t& x : p.motorEnd) x = (int16_t)std::min(32767, x - lo + 100);
+		each_end(p, [&](Pcm& e) {
+			int lo = 0;
+			for (int16_t x : e) lo = std::min(lo, (int)x);
+			for (int16_t& x : e) x = (int16_t)std::min(32767, x - lo + 100);
+		});
 		MotorRun r = run_motor(p, {{0, true}, {60, false}}, 1.5);
 		Verdict v = judge_joins(p, r);
-		bool in = (r.joins.size() == 1) && (r.joins[0].to == &p.motorEnd);
+		bool in = (r.joins.size() == 1) && (p.piece_kind(r.joins[0].to) == PIECE_END);
 		printf("an end with an offset, cut into at 60 ms: entered at %.0f ms; the same speed: %s\n",
 			in ? r.joins[0].at * 1000.0 / pk.rate : -1.0, ok(in && v.speed));
 	}
@@ -597,14 +635,19 @@ static void test_resume(Engine* e) {
 	// 25 s, and is at its own level by the loop (a float's gain there: -0.6 dB)
 	{
 		Pack p = pk;
-		Pcm s, d;
-		while (s.size() < 30u * pk.rate) s.insert(s.end(), pk.motorStart.begin(), pk.motorStart.end());
-		while (d.size() < 30u * pk.rate) for (int16_t x : pk.motorEnd) d.push_back((int16_t)(x / 2));
-		p.motorStart = s;
-		p.motorEnd = d;
+		each_start(p, [&](Pcm& x) {
+			Pcm s;
+			while (s.size() < 30u * pk.rate) s.insert(s.end(), x.begin(), x.end());
+			x = s;
+		});
+		each_end(p, [&](Pcm& x) {
+			Pcm d;
+			while (d.size() < 30u * pk.rate) for (int16_t y : x) d.push_back((int16_t)(y / 2));
+			x = d;
+		});
 		MotorRun r = run_motor(p, {{0, true}, {31000, false}, {56000, true}, {82000, false}}, 83);
 		Verdict v = judge_joins(p, r);
-		bool in = (r.joins.size() == 1) && (r.joins[0].to == &p.motorStart) && (r.loops.size() == 2);
+		bool in = (r.joins.size() == 1) && (p.piece_kind(r.joins[0].to) == PIECE_START) && (r.loops.size() == 2);
 		printf("a 30 s start, entered 5 s in: %s; as loud: %s; into the loop at its own level, no step: %s\n",
 			ok(in), ok(v.level), ok(v.loop));
 	}
@@ -613,8 +656,8 @@ static void test_resume(Engine* e) {
 		{"no start", 0, -1}, {"no end", -1, 0}, {"neither", 0, 0}};
 	for (auto& o : odd) {
 		Pack p = pk;
-		if (o.start >= 0) p.motorStart.resize(o.start);
-		if (o.end >= 0) p.motorEnd.resize(o.end);
+		if (o.start >= 0) each_start(p, [&](Pcm& x) {x.resize(o.start);});
+		if (o.end >= 0) each_end(p, [&](Pcm& x) {x.resize(o.end);});
 		// and a start that a stop catches before the run-down it cuts has got to its crossing
 		std::vector<std::pair<double, bool>> ev = {{0, true}, {500, false}, {530, true}, {530.03, false}};
 		double t = 1000;
@@ -630,7 +673,7 @@ static void test_resume(Engine* e) {
 			if (!std::isfinite(v) || (fabsf(v) > 32767)) fine = false;
 		// with an end of 100 ms or more, every stop is heard running down 20..60 ms after it
 		const char* heard = "n/a (an end under 100 ms)";
-		if ((int)p.motorEnd.size() >= p.rate / 10) {
+		if ((int)shortest(p.motorEnd) >= p.rate / 10) {
 			bool all = true;
 			for (const auto& x : ev) {
 				if (x.second) continue;

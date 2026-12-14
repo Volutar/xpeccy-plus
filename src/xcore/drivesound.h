@@ -19,8 +19,11 @@ typedef std::function<bool(const std::string& name, std::vector<unsigned char>& 
 
 enum {PART_HEAD, PART_MOTOR, PART_DISK, PARTS};
 enum {DIR_IN, DIR_OUT};		// a recording's set: towards the centre (track up), back out
+enum {PIECE_NONE = -1, PIECE_START, PIECE_LOOP, PIECE_END};	// a motor's recording
 
 enum {DSND_DRIVES = 4};
+enum {DSND_PACKS = 2};			// the packs an engine holds, a drive heard as one of them
+enum {DSND_GROUPS = DSND_PACKS * 2};	// a pack open and in a case: a motor and filters each
 
 struct Biquad {
 	double b0, b1, b2, a1, a2;
@@ -51,10 +54,16 @@ struct Pack {
 	std::string author;
 	int rate = 44100;
 	int tracks = 0;			// steps a set holds
-	// one per track of each set: a step's head and tail, and the seek's piece for it (the mid)
-	std::vector<Pcm> head[2], mid[2], tail[2];
+	// one per track of each set: a step's head and tail, and the seek's piece for it (the mid);
+	// win, the step's own recording between them
+	std::vector<Pcm> head[2], mid[2], tail[2], win[2];
 	std::vector<int> lead[2];	// the zero samples a head starts with
-	Pcm motorStart, motorLoop, motorEnd;
+	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
+	// the motor's recordings, one of each picked for a run; first, the start after a disk is
+	// put in (empty: one of the starts)
+	std::vector<Pcm> motorStart, motorLoop, motorEnd;
+	Pcm motorFirst;
+	int piece_kind(const Pcm* p) const;	// PIECE_*
 	Pcm diskIn, diskOut;
 	Pcm doorOpen, doorShut;		// the door alone, the disk left in; may be empty
 	int lat = 0;			// samples from a step to its mid: the longest head fits before it
@@ -130,17 +139,25 @@ private:
 // The motor: start, its loop, end. A change cuts what plays at its next zero crossing
 // (the quietest sample near it) and the other piece follows on, entered where the motor's
 // speed is the same (the share of a start played, of an end left) at the level the cut one
-// had, rising to its own by its end in even dB.
+// had, rising to its own by its end in even dB. Switched on, it picks a start and a loop
+// (the first start after a disk put in), switched off an end, each at random among the pack's.
 struct MotorLayer {
 	const Pack* pk = nullptr;
 	bool on = false;
 	enum {OFF, START, RUN, END} state = OFF;
 	Seg cur;
+	int curKind = PIECE_NONE;
 	double gain = 1.0;		// cur's level against its recording's, and its factor a sample
 	double gainStep = 1.0;		// (doubles: a float's step drifts over a long recording)
 	const Pcm* after = nullptr;	// the piece to follow cur, entered at that sample, at that level
 	int afterFrom = 0;
 	float afterGain = 1.0f;
+	int afterKind = PIECE_NONE;
+	const Pcm* pStart = nullptr;	// this run's pieces
+	const Pcm* pLoop = nullptr;
+	const Pcm* pEnd = nullptr;
+	bool first = true;		// the next start is the one after a disk put in
+	unsigned rng = 1;		// xorshift, never 0
 	void clear();
 	float next();
 	bool idle() const {return (state == OFF) && !on;}
@@ -148,7 +165,10 @@ struct MotorLayer {
 private:
 	int cut_from(const Pcm& s, int i, int reach = 0x7fffffff) const;	// -1: no crossing within reach
 	void splice(const Pcm* to, int st);
-	void play(const Pcm* p, int from = 0, float g = 1.0f);
+	void play(const Pcm* p, int kind, int from = 0, float g = 1.0f);
+	const Pcm* pick(const std::vector<Pcm>& v);
+	void pick_on();
+	void pick_off();
 };
 
 // the disk and the door: a new one cuts what plays or waits from before it (a zero crossing)
@@ -163,13 +183,22 @@ struct OneShots {
 
 class Engine {
 public:
-	// the pack read and checked; null and why when it will not do
+	// the pack read and checked (pack 0, every drive's); null and why when it will not do
 	static Engine* load(const FileReader& rd, std::string& err);
-	const Pack& pack() const {return pk;}
+	// another pack, the next number, at the first one's rate; false and why when it will not do
+	bool add(const FileReader& rd, std::string& err);
+	~Engine();
+	int packs() const {return (int)pks.size();}
+	const Pack& pack(int i = 0) const {return *pks[i];}
+	void seed(unsigned s);				// the motor's picks
 
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
+	void set_drive(int drv, int pack, bool inCase);	// heard as that pack (none: 0), open or in a case
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	void motor(int count);	// the drives the motor line turns: one recording, 10 log10 n dB up
+	// the drives the motor line turns (bit n, drive n): one recording a pack and case, 10 log10 n
+	// dB up; motor(count), the first count drives
+	void motors(unsigned mask);
+	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
 	void door(int drv, bool open);			// the door alone, the disk staying in
 	void place(int drv, int trk);			// the head is there, nothing heard of it
@@ -177,26 +206,39 @@ public:
 
 	void set_rate(int rate);			// the output's
 	int rate() const {return outRate;}
-	void set_case(bool on);
+	void set_case(bool on);				// every drive's
 	float next();					// one output sample, int16 scale
 	void skip(long long n);				// n of them, not heard
 
 	HeadLayer& head(int drv) {return drv_[drv].head;}	// for tests
+	MotorLayer& motor_of(int drv) {return grp[drv_[drv].g].motor;}
 private:
 	Engine() {}
+	Engine(const Engine&) = delete;
+	Engine& operator=(const Engine&) = delete;
 	float src();					// one sample at the pack's rate
 	void one_shot(int drv, const Pcm* pcm);		// a disk's or a door's sound on a drive
-	Pack pk;
+	void set_group(int g, const Pack* p);
+	void motors_heard();				// the motor line's drives, counted a group
+	std::vector<Pack*> pks;
+	// a pack open or in a case: the drives heard so share a motor and the filters
+	struct Group {
+		const Pack* pk = nullptr;
+		bool inCase = false;
+		MotorLayer motor;
+		float motorAmp = 1.0f;		// the motor's level now, and where it is going
+		float motorTo = 1.0f;
+		Chain chain[PARTS];		// "in a case", as the pack describes it
+	} grp[DSND_GROUPS];
 	struct Drive {
 		HeadLayer head;
 		OneShots disk;
+		int g = 0;			// its group: pack * 2 + in a case
 	} drv_[DSND_DRIVES];
-	MotorLayer motor_;
-	float motorAmp = 1.0f;		// the motor's level now, and where it is going
-	float motorTo = 1.0f;
-	float glide = 0;		// its step a sample: 1.0 in 20 ms
+	unsigned motorMask = 0;
+	unsigned seedV = 1;
+	float glide = 0;		// the motor's level step a sample: 1.0 in 20 ms
 	long long now = 0;		// samples made at the pack's rate
-	bool caseOn = false;
 	int quiet = 0;			// samples in a row with every part silent
 	enum {QUIET_AFTER = 8192};	// ...past which the filters have rung out
 	// to the output's rate: a windowed sinc
