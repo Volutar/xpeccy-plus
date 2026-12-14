@@ -21,8 +21,9 @@ before that point is upstream's history and is not repeated here.
   put in and taken out, the door opened and shut - from recordings of real 5.25" and 3.5"
   drives. Machine: Floppy Disk sets how each drive sounds: 5.25" or 3.5", bare or inside a
   computer's case (the ZX Evolution, Phoenix and +3 come with 3.5" ones). Options > Sound sets
-  its volume; Media > Drive Sound switches it on and off; a pack of your own sets the levels.
-  Off by default. *(recordings, and the way the pieces join, by Volutar)*
+  its volume; Media > Drive Sound switches it on and off, and offers to turn Fast Disk Access
+  off; a pack of your own sets the levels. Off by default. *(recordings, and the way the pieces
+  join, by Volutar)*
 - **Volumes as a mixer**: Options > Sound > Volumes has a box for each device that takes it out
   of the sound and recordings, and its volume in percent. A device can go up to 200%: the slider
   turns yellow past 100% and red past 150%. A clip is written to the log, and Master's percent
