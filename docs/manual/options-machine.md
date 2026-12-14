@@ -158,6 +158,8 @@ You set the tape's loudness with **Tape** in the **Volumes** group of the **Soun
 The {icon}`settings` gear in the **Floppy disk** row of the **Machine** page opens
 **Machine: Floppy Disk**:
 
+![Machine: Floppy Disk](images/options-machine-floppy.png)
+
 - **Fast disk access** - no waiting for the drive or the disk system; see
   [Fast Disk Access](disks.md#fast-disk-access).
 - **Add boot loader** - see [The boot file](disks.md#the-boot-file).
@@ -166,7 +168,9 @@ The {icon}`settings` gear in the **Floppy disk** row of the **Machine** page ope
   the image is opened. TR-DOS formats its own disks as 1, 9, 2, 10...
 - **Number of drives** - from one (A) to four (A to D). A +3 has two at most. A drive left
   out is not there at all, and programs find it missing.
-- **Drives** - for each drive, **80 cylinders** and **Double side**.
+- **Drives** - for each drive, **80 cylinders**, **Double side** and **Sound**: how it
+  sounds with Drive sound on, a 5.25" or a 3.5" drive, bare or in a case (see
+  [Drive sound](options-sound.md#drive-sound)).
 
 ## Sound devices
 

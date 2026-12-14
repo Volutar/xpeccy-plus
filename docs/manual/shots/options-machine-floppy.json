@@ -1,0 +1,20 @@
+{
+  "config": {
+    "GENERAL": {
+      "machine": "pent"
+    }
+  },
+  "steps": [
+    ["wait", 3000],
+    ["run", "run-action key.options"],
+    ["wait", 1200],
+    ["click", "pageList", 60, 16],
+    ["wait", 800],
+    ["click", "SetupWin", 429, 246],
+    ["wait", 800],
+    ["run", "activate-window Machine: Floppy Disk"],
+    ["wait", 500]
+  ],
+  "frames": [],
+  "note": "The Pentagon's Floppy Disk sheet as it comes: two drives, each heard as a 5.25\" one in a case"
+}
