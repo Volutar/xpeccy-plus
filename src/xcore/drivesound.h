@@ -203,6 +203,7 @@ public:
 	void motors(unsigned mask);
 	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
+	void fresh(int drv);				// a disk there unheard (a snapshot): as if put in, silent
 	void door(int drv, bool open);			// the door alone, the disk staying in
 	void place(int drv, int trk);			// the head is there, nothing heard of it
 	void silence();					// whatever plays stops now

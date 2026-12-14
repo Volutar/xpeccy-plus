@@ -30,6 +30,8 @@ bool fdaTurnOff(QWidget* parent) {
 	QPushButton* off = box.addButton("Turn Off Fast Disk Access", QMessageBox::AcceptRole);
 	box.addButton("Ignore", QMessageBox::RejectRole);
 	box.setDefaultButton(off);
+	foreach(QAbstractButton* bt, box.buttons())
+		bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32 + bt->iconSize().width());
 	box.exec();
 	return box.clickedButton() == off;
 }

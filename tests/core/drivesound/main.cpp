@@ -1246,6 +1246,23 @@ static void test_picks(Engine* e) {
 	printf("the loops at each disk %s, every one picked: %s; kept until the next disk: %s\n", list(nLoop).c_str(),
 		ok(every(nLoop)), ok(loopKept));
 	printf("every run down to rest: %s\n", ok(rests == runs));
+	// a disk there unheard (a snapshot): the next start the first, the loop picked for it
+	{
+		const Pcm* loopWas = m.pLoop;
+		bool anyNew = false, firstEach = true;
+		for (int k = 0; k < 8; k++) {
+			e->fresh(0);
+			e->motor(1);
+			for (int i = 0; i < rate / 2; i++) e->next();
+			if ((m.pStart != &pk.motorFirst) && !pk.motorFirst.empty()) firstEach = false;
+			if (m.pLoop != loopWas) anyNew = true;
+			loopWas = m.pLoop;
+			e->motor(0);
+			for (int i = 0; i < rate; i++) e->next();
+		}
+		printf("a disk there unheard, 8 times: the first start each time: %s; the loop picked anew: %s\n",
+			ok(firstEach), ok(anyNew));
+	}
 	// the same seed, the same picks: a run over again
 	unsigned long long h[2];
 	for (int k = 0; k < 2; k++) {

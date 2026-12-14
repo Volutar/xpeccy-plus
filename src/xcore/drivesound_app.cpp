@@ -129,7 +129,7 @@ void ds_bench_hold() {
 
 // --- the emulation thread's: what the drives do
 
-enum {DS_STEP, DS_MOTOR, DS_DISK, DS_DOOR, DS_PLACE, DS_KIND};
+enum {DS_STEP, DS_MOTOR, DS_DISK, DS_DOOR, DS_PLACE, DS_KIND, DS_FRESH};
 
 static struct {
 	Computer* comp;		// the machine the drives below are of; NULL: take them anew
@@ -179,6 +179,8 @@ void ds_poll(Computer* comp) {
 		was.kind = kind;
 		if (anew) {
 			ds_send(DS_PLACE, i, trk);
+			// another disk than the one last seen (a snapshot, another machine): its own loop
+			if (insert && (gen != was.gen)) ds_send(DS_FRESH, i, 0);
 		} else {
 			if (there && (trk != was.trk)) ds_send(DS_STEP, i, trk - was.trk);
 			// another disk: gen is new and the door not yet shut on it (a save or a rename
@@ -225,6 +227,7 @@ static void ds_event(long long arg) {
 		case DS_DOOR: dsEng->door(drv, val != 0); break;
 		case DS_PLACE: dsEng->place(drv, val); break;
 		case DS_KIND: dsEng->set_drive(drv, val >> 1, (val & 1) != 0); break;
+		case DS_FRESH: dsEng->fresh(drv); break;
 	}
 }
 

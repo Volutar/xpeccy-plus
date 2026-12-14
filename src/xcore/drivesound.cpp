@@ -872,8 +872,14 @@ void Engine::one_shot(int drv, const Pcm* pcm) {
 void Engine::disk(int drv, bool in) {
 	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
 	const Pack& p = *drv_[drv].head.pk;
-	if (in) grp[drv_[drv].g].motor.first = true;		// its motor's next start, the first one
+	if (in) fresh(drv);
 	one_shot(drv, in ? &p.diskIn : &p.diskOut);
+}
+
+// its motor's next start, the first one, and a loop picked for this disk
+void Engine::fresh(int drv) {
+	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
+	grp[drv_[drv].g].motor.first = true;
 }
 
 void Engine::door(int drv, bool open) {
