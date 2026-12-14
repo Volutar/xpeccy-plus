@@ -370,16 +370,16 @@ video by hand, auto recording does not start one again until the next reset.
 The **?** button lists the command-line switches for recording:
 
 - `--video-out <file>` - record from the start into this file. `.mp4` or `.mkv` picks the
-  container. With **Autostart at** on, the automatic video goes to this file instead, and the
-  next ones of the run beside it: for `demo.mp4`, `demo 2.mp4`, `demo 3.mp4`...
+  container. With **Autostart at** on, the automatic video goes to this file instead, and
+  the next ones of the run beside it, as `demo 2.mp4`, `demo 3.mp4`...
 - `--video-auto`, `--no-video-auto` - turn auto recording on or off for this run, with the
   conditions set in Options.
 - `--video-autostart <at>`, `--video-autostop <at>` - the conditions for this run: `ram`,
-  `reset`, or an address such as `==#6000` or `">=#8000"`; `#6000` alone means `==#6000`.
-  Each one turns on only its own end, `--video-auto` turns on both.
+  `reset`, or an address such as `==#6000` or `">=#8000"`. `#6000` alone means `==#6000`.
+  Each one turns on only its own end, and `--video-auto` turns on both.
 - `--video-duration <t>` - every video stops after this long: `5:00`, `300` (seconds) or
   `15000f` (frames).
-- `--video-fade in|out|both[:t]` - fades from and to black, sound too, 2 seconds or `t`
-  (`both:3`); out needs a duration.
+- `--video-fade in|out|both[:t]` - fades from and to black, sound too, over 2 seconds or `t`
+  (`both:3`). A fade-out needs a duration.
 
 They apply to that run only. See [Command line](command-line.md).

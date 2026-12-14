@@ -289,20 +289,20 @@ code is in `%errorlevel%`.
 
 - `--wav-out FILE` - record the sound to a WAV file from the start.
 - `--video-out FILE` - record a video from the start, `.mp4` or `.mkv`. With the automatic
-  start on, the video it starts goes to this file instead, and each later one beside it: for
-  `game.mp4`, `game 2.mp4`, `game 3.mp4`...
+  start on, the video it starts goes to this file instead, and each later one beside it, as
+  `game 2.mp4`, `game 3.mp4`...
 - `--video-auto`, `--no-video-auto` - turn on or off the automatic start and stop of
   video recording, whatever **Options** says.
 - `--video-autostart AT`, `--video-autostop AT` - when the automatic recording starts and
-  stops. Each one turns on only its own end; `--video-auto` turns on both. An address with no
-  operator means `==`. `"<=#3FFF"` or any address below `#4000` stops almost at once: every
-  interrupt and every call into ROM runs there.
+  stops. Each one turns on only its own end, and `--video-auto` turns on both. An address
+  with no operator means `==`. `"<=#3FFF"` or any address below `#4000` stops almost at
+  once, because every interrupt and every call into ROM runs there.
 - `--video-duration T` - every video of the run stops after this much: `5:00`, `1:02:30`,
   `300` (seconds) or `15000f` (frames, 50 a second on most machines). It counts the video's
   own time, so fast loading in it does not cut it short.
 - `--video-fade in|out|both[:T]` - the video fades in from black and out to black, the
   sound with it, over 2 seconds, or over T written as for `--video-duration`: `both:3`,
-  `in:1.5`, `out:75f`. A fade out needs `--video-duration`: it has to know where the end is.
+  `in:1.5`, `out:75f`. A fade-out needs `--video-duration` to know where the video ends.
 
 For example, from the moment the loaded program reaches `#8000` to the next reset, into one
 file:
