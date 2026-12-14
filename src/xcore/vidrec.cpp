@@ -775,38 +775,49 @@ static double vdSecs = 0;	// --video-duration in seconds, or
 static long long vdFrames = 0;	// ...in frames; both 0: none
 static bool vdFadeIn = false;
 static bool vdFadeOut = false;
+static double vdFadeSecs = VR_FADE_SECS;	// a fade's length in seconds, or
+static long long vdFadeFrames = 0;		// ...in frames
 
-bool vrec_cli_duration(const QString& str) {
+// A length: 15000f in frames, else h:mm:ss, m:ss or seconds (300, 300s, 1.5),
+// each part a number. Above 0, or false
+static bool vd_time(const QString& str, double* secs, long long* frames) {
 	QString txt = str.trimmed().toLower();
 	bool ok = false;
 	if (txt.endsWith('f')) {
 		long long n = txt.chopped(1).toLongLong(&ok);
 		if (!ok || (n < 1)) return false;
-		vdFrames = n;
-		vdSecs = 0;
+		*frames = n;
+		*secs = 0;
 		return true;
 	}
 	if (txt.endsWith('s')) txt.chop(1);
-	// h:mm:ss, m:ss or seconds, each part a number
-	double secs = 0;
+	double sum = 0;
 	QStringList parts = txt.split(':');
 	if (parts.size() > 3) return false;
 	for (int i = 0; i < parts.size(); i++) {
 		double v = parts[i].toDouble(&ok);
 		if (!ok || (v < 0)) return false;
-		secs = secs * 60 + v;
+		sum = sum * 60 + v;
 	}
-	if (secs <= 0) return false;
-	vdSecs = secs;
-	vdFrames = 0;
+	if (sum <= 0) return false;
+	*secs = sum;
+	*frames = 0;
 	return true;
 }
 
+bool vrec_cli_duration(const QString& str) {
+	return vd_time(str, &vdSecs, &vdFrames);
+}
+
+// in|out|both, and after a colon its length: both:3, in:1.5, out:75f
 bool vrec_cli_fade(const QString& str) {
 	QString txt = str.trimmed().toLower();
-	if ((txt != "in") && (txt != "out") && (txt != "both")) return false;
-	vdFadeIn = (txt != "out");
-	vdFadeOut = (txt != "in");
+	QString mode = txt.section(':', 0, 0);
+	if ((mode != "in") && (mode != "out") && (mode != "both")) return false;
+	if (txt.contains(':') && !vd_time(txt.section(':', 1), &vdFadeSecs, &vdFadeFrames))
+		return false;
+	vdFadeIn = (mode != "out");
+	vdFadeOut = (mode != "in");
 	return true;
 }
 
@@ -872,7 +883,7 @@ bool vrec_start(Computer* comp, const QString& image, int scrW, int scrH, QStrin
 	int nominal = vrec_fps_of(rec.fps, (int)llround(emFrame0));
 	double fps = nominal ? nominal : 1e9 / emFrame0;
 	wr->limit = vd_limit(fps);
-	long long fade = llround(VR_FADE_SECS * fps);
+	long long fade = (vdFadeFrames > 0) ? vdFadeFrames : qMax(1LL, llround(vdFadeSecs * fps));
 	if (wr->limit > 0) fade = qMin(fade, wr->limit / 2);	// a short one: half of it each
 	wr->fadeIn = vdFadeIn ? fade : 0;
 	wr->fadeOut = (vdFadeOut && (wr->limit > 0)) ? fade : 0;

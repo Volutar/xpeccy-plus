@@ -111,7 +111,7 @@ void help() {
 	printf("--video-autostop AT\tstop at a reset, or the PC against an address: reset | ==#0000\n");
 	printf("\t\t\tturns on the stop only; \"<=\" below #4000 stops at once: interrupts and ROM calls run there\n");
 	printf("--video-duration T\tevery video at most this long: 5:00 | 1:02:30 | 300 (seconds) | 15000f (frames)\n");
-	printf("--video-fade in|out|both\n\t\t\t2 s from and to black, picture and sound; out needs --video-duration\n");
+	printf("--video-fade in|out|both[:T]\n\t\t\tfrom and to black, picture and sound, over T (2 s): both:3 | in:75f;\n\t\t\tout needs --video-duration\n");
 	printf("--style\t\t\tMacOSX only: use native qt style, else 'fusion' will be forced\n");
 	printf("--no-gl\t\t\tdraw the picture without OpenGL, and so with no shader\n");
 	printf("--no-update-check\tdo not look for a newer version this run\n");
@@ -1134,7 +1134,7 @@ int main(int ac,char** av) {
 			i++;
 		} else if (!strcmp(parg,"--video-fade")) {
 			if ((i >= ac) || !vrec_cli_fade(QString::fromLocal8Bit(av[i])))
-				cli_warn("--video-fade needs in, out or both");
+				cli_warn("--video-fade needs in, out or both, and a length after a colon: both:3");
 			i++;
 		} else if (!strcmp(parg,"--panic")) {
 			compflags |= CFLG_PANIC;

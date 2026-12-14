@@ -115,6 +115,6 @@ QString vrec_auto_out_file();		// the next auto video's file, empty: the setting
 void vrec_auto_out_used();		// ...it was started
 // --video-duration T: 5:00, 1:02:30, 300 or 300s, 15000f; every recording of the run
 bool vrec_cli_duration(const QString&);
-// --video-fade in|out|both
+// --video-fade in|out|both[:T], T as the duration, 2 s if not given
 bool vrec_cli_fade(const QString&);
 bool vrec_fade_out_alone();		// a fade-out asked for with no duration to end it
