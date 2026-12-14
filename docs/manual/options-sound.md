@@ -227,8 +227,8 @@ Every machine with floppy drives plays it.
 The box under **Mechanics** turns it on, off by default, and the slider sets how loud.
 **Media > Drive Sound** switches it on and off too.
 
-How each drive sounds is the machine's: the **Sound** list of the drive on
-[Machine: Floppy Disk](options-machine.md#machine-floppy-disk).
+Each drive's sound is set in its **Sound** list on
+[Machine: Floppy Disk](options-machine.md#machine-floppy-disk), and every machine keeps its own.
 
 - **5.25" bare**, **3.5" bare** - the drive as it was recorded, out of any case.
 - **5.25" in a case**, **3.5" in a case** - as through a computer's case: duller, the head
