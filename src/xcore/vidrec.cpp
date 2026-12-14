@@ -1188,6 +1188,8 @@ void vrWriter::run() {
 			long long want = llround(expect) - written;
 			if (want < 0) want = 0;
 			long long n = (long long)job->snd.size();
+			// cut short by the duration: the sound of the frames kept, not all of it squeezed in
+			if (copies < job->copies) n = n * copies / job->copies;
 			abuf.clear();
 			if ((n > 0) && (std::llabs(n - want) <= 2 + want / 100)) {
 				for (long long i = 0; i < n; i++) wav_put(abuf, job->snd[i]);
