@@ -71,16 +71,15 @@ static long long shownNs = 0;
 static InState shownInput;
 static int shownInputOn = 0;
 static xFrameNums shownNums;
+// the copy before it: a held machine shows the two in turn to a look that mixes antiflicker
+static std::vector<unsigned char> prevImg;
+static xFrameNums prevNums;
+static bool prevOk = false;
 // antiflicker left to the look, for the frame being finished: see the mixing
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
 
-// PAL's color carrier, 4.43361875 MHz, against the machine's dots. A 128K (and the
-// grey +2, the same board) makes both from one 17.734475 MHz crystal: 5/8 cycle a dot,
-// 285 a line, the pattern standing still. A +2A / +3 has 35.469 MHz = 8 carriers =
-// 5 dots, 5/8 too - by arithmetic, its divider not read from the schematic yet. A 48K
-// has a crystal for each, and a machine with no encoder gets an outside one on its
-// own crystal: the carrier runs free of the dots.
+// PAL's carrier against the dots: locked (5/8 cycle a dot) on all but a 48K, whose crystals run free
 static void frame_nums(Computer* comp, xFrameNums* n) {
 	Video* vid = comp->vid;
 	n->frame = comp->frmCount - 1;		// the frame that has ended: it is counted by now
@@ -89,7 +88,7 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 	n->cutX = vid->lcut.x;
 	n->cutY = vid->lcut.y;
 	const int id = comp->hw ? comp->hw->id : HW_NULL;
-	n->locked = (id == HW_ZX128) || (id == HW_PLUS2A) || (id == HW_PLUS3);
+	n->locked = (id != HW_ZX48);
 	n->carrier = n->locked ? 0.625 : 4433618.75 * vid->nsPerDotExact * 1e-9;
 	n->blend = frameBlend;
 	n->blendAdaptive = frameBlendAdaptive;
@@ -98,8 +97,19 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // fast mode and fast forward make frames far quicker than anyone looks at them
 #define SHOWN_FAST_NS 10000000LL
 
-void frame_publish() {
-	QMutexLocker lock(&shownGuard);
+// the copy before has the shown one's shape
+static bool prev_fits() {
+	return (prevNums.fullX == shownNums.fullX) && (prevNums.fullY == shownNums.fullY) && (prevImg.size() == shownImg.size());
+}
+
+// made: a frame the machine has finished, the copy before kept (swapped, not copied);
+// keepPrev: the held picture put back as it was, the copy before still its own
+static void publish(bool made, bool keepPrev = false) {
+	const bool kept = prevOk;
+	if (made) {
+		std::swap(shownImg, prevImg);
+		prevNums = shownNums;
+	}
 	const int size = std::max(bufSize, vid_raster_bytes(conf.zx->vid));	// bufSize: the window's, maybe the last machine's
 	shownImg.resize(size);
 	memcpy(shownImg.data(), bufimg, size);
@@ -107,6 +117,19 @@ void frame_publish() {
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
 	frame_nums(conf.zx, &shownNums);
+	prevOk = (made ? (prevNums.frame == shownNums.frame - 1) : (keepPrev && kept)) && prev_fits();
+}
+
+// keepPrev: the held picture is put back as it was after (a screen viewed over it)
+void frame_publish(bool keepPrev) {
+	QMutexLocker lock(&shownGuard);
+	publish(false, keepPrev);
+}
+
+// the held picture is not the machine's last frame any more
+void frame_prev_drop() {
+	QMutexLocker lock(&shownGuard);
+	prevOk = false;
 }
 
 int frame_shown_seq() {
@@ -205,8 +228,10 @@ static void snow_frame(Computer* comp) {
 // watched: a frame at the machine's own rate, for the log's late frames
 static int frame_hand_over(bool watched) {
 	bool quick = conf.emu.fast || (conf.emu.speed > 1.0);
-	if ((shownSwaps != bufSwaps) && (!quick || (paceClockNs() - shownNs >= SHOWN_FAST_NS)))
-		frame_publish();
+	if ((shownSwaps != bufSwaps) && (!quick || (paceClockNs() - shownNs >= SHOWN_FAST_NS))) {
+		QMutexLocker lock(&shownGuard);
+		publish(true);
+	}
 	bool fresh = !frameOwed.exchange(1);
 	flate_handed(paceClockNs(), watched, fresh);
 	return fresh;
@@ -227,6 +252,16 @@ const unsigned char* frame_shown_lock() {
 
 void frame_shown_unlock() {
 	shownGuard.unlock();
+}
+
+// Paused: the frame before the held one, while a look mixes antiflicker itself; null: none, not locked
+const unsigned char* frame_prev_lock() {
+	shownGuard.lock();
+	// the copy is of the held bufimg, and the look in use mixes now, not only at the last frame
+	const bool mixes = conf.vid.shdRaw && (noflic > 0) && (shownNums.blend > 0);
+	if (prevOk && mixes && (shownSwaps == bufSwaps) && frame_copy_fits()) return prevImg.data();
+	shownGuard.unlock();
+	return nullptr;
 }
 
 // the numbers of the picture frame_shown_lock() gave

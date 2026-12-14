@@ -74,6 +74,9 @@ before that point is upstream's history and is not repeated here.
 - **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
 - **Fast Forward**: the window shows at most one picture per display refresh: far less CPU and
   GPU at x16.
+- **Composite and RF**: Color carrier follows the machine by default, so only a 48K's color
+  pattern crawls, at the speed Crawl sets. A screen file now shows under them, and a look's
+  motion goes on while the machine is paused.
 
 ### Fixed
 

@@ -1990,11 +1990,13 @@ struct xShownFrame {
 
 static std::vector<uint32_t> stxtCopy;		// gui thread only
 
-static xShownFrame shown_take(Computer* comp, xFrameNums* nums) {
+// prev: the frame before the shown one, where there is one (frame_prev_lock)
+static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = false) {
 	if (conf.vid.smallText) stxt_shared();		// its library read before the lock, not under it
 	Video* vid = comp->vid;
 	xShownFrame f;
-	f.img = frame_shown_lock();
+	f.img = prev ? frame_prev_lock() : nullptr;
+	if (!f.img) f.img = frame_shown_lock();
 	if (nums) frame_shown_nums(nums);
 	f.held = true;
 	f.rows = 0;
@@ -2030,13 +2032,14 @@ void MainWin::smallTextSet(bool on) {
 // skipped by the unpack settings, so the frame stays whole in memory and can be
 // read out again with new bounds - that is what makes a border change take
 // effect at once, even while the machine is paused.
-void MainWin::uploadFrame() {
+void MainWin::uploadFrame(bool prev) {
 	if (!glw) return;
 	Computer* comp = conf.zx;
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
-	const xShownFrame f = shown_take(comp, &slot.nums);
+	const xShownFrame f = shown_take(comp, &slot.nums, prev);
+	slot.nums.frame += heldShift;
 	slot.size = f.cut.size();
 	ringSeq[curtex] = ringCount;
 	stxtRows = f.rows;
@@ -2057,12 +2060,19 @@ void MainWin::uploadFrame() {
 // Same upload, but from a timer or the emulation thread's frame signal rather
 // than from paintEvent, so the context has to be taken first - calling GL
 // without it is undefined and crashes some drivers.
-void MainWin::uploadOffPaint() {
+void MainWin::uploadOffPaint(bool prev) {
 	if (!glw) return;
 	glw->makeCurrent();
 	glBindTexture(GL_TEXTURE_2D, texids[curtex]);
-	uploadFrame();
+	uploadFrame(prev);
 	glw->doneCurrent();
+}
+
+// the picture into the ring's current texture, then the next one is current
+void MainWin::ringPush(bool prev) {
+	uploadOffPaint(prev);
+	curtex = (curtex + 1) % ringSize;
+	ringCount++;
 }
 
 // Redraw now: the one place the picture is drawn (see paintEvent).
@@ -2111,12 +2121,19 @@ void MainWin::frame_timer() {
 	// Locked to the display, a frame comes in step with the vblanks: shown as it
 	// comes (d_frame), as a timer of its own would beat with them.
 	if ((conf.vid.lowLatency || pacing_locked()) && !conf.emu.fast && !conf.emu.pause) return;
-	if (glw && (conf.emu.fast || conf.emu.pause)) {
+	if (glw && conf.emu.pause) {
+		// held, each paint a new frame (a look's time goes on), the last two in turn to a look that mixes antiflicker
+		heldShift++;
+		upSwaps = bufSwaps;
+		queue.clear();
+		queue.append(texids[curtex]);
+		ringPush((heldShift & 1) && !scrView.on && !comp->flgDBG);
+	} else if (glw && conf.emu.fast) {
 		// fast loading finishes a picture 30 times a second at most, and one
 		// upload of it is enough however often the window is painted
-		if (conf.emu.pause || (upSwaps != bufSwaps)) {
+		if (upSwaps != bufSwaps) {
 			// at full speed the pictures shown are far apart: none is the frame before another
-			if (!conf.emu.pause) ringCount += XP_RING_MAX;
+			ringCount += XP_RING_MAX;
 			upSwaps = bufSwaps;
 			uploadOffPaint();
 		}
@@ -2140,6 +2157,11 @@ void MainWin::d_frame() {
 		viewDraw();
 		return;
 	}
+	// the machine's own frame, with its own number; the held paints are no frames before it
+	if (heldShift) {
+		heldShift = 0;
+		ringCount += XP_RING_MAX;
+	}
 	if (conf.emu.fast) return;
 	const bool paints = conf.vid.lowLatency || pacing_locked();
 	// faster than x1: a new picture only, painted here at most once a display refresh
@@ -2159,9 +2181,7 @@ void MainWin::d_frame() {
 		// smooth jitter (see paintGLView).
 		if (queue.size() > (conf.vid.lowLatency ? 1 : 2))
 			queue.takeFirst();
-		uploadOffPaint();
-		curtex = (curtex + 1) % ringSize;
-		ringCount++;
+		ringPush();
 	}
 	newShown = 1;
 	// Low latency: show the frame now. Buffered: let the timer show it - unless
@@ -5413,6 +5433,7 @@ void MainWin::addFavorite(const QString& path) {
 void MainWin::renderFrame() {
 	Computer* comp = conf.zx;
 	vid_clear_image();			// whatever is in there was not drawn by this machine
+	frame_prev_drop();
 	// the debugger owns the machine, or DeZog holds it: don't step it
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG)) return;
 	// a frame is some 20000 opcodes. The count is only here to stop a machine
@@ -5465,14 +5486,15 @@ bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 	Computer* comp = conf.zx;
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG) || rewind_active()) return false;
 	if (!emu_draw_ahead(comp, prep, arg)) return false;
-	publishHeld();
+	publishHeld(scrView.on);
 	return true;
 }
 
-// bufimg as the paused window shows it (under the lock)
-void MainWin::publishHeld() {
+// bufimg as the paused window shows it (under the lock); keepPrev: a screen viewed over the
+// machine's picture, which comes back as it was
+void MainWin::publishHeld(bool keepPrev) {
 	memcpy(scrimg, bufimg, bufSize);
-	frame_publish();
+	frame_publish(keepPrev);
 }
 
 // Paused, new colors: the frame drawn again through them
@@ -5591,10 +5613,11 @@ void MainWin::viewEnd() {
 	if (scrView.under.size() == bufSize) {
 		emu_lock();
 		memcpy(bufimg, scrView.under.constData(), bufSize);
-		publishHeld();
+		publishHeld(true);
 		emu_unlock();
 		presentFrame();
 	} else {
+		frame_prev_drop();	// what is held is the screen until a frame is drawn over it
 		redrawHeld();
 	}
 	scrView.under.clear();

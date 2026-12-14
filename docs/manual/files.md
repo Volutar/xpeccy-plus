@@ -54,7 +54,8 @@ For screenshots, video and sound files, see [Capture menu](capture.md).
 
 A screen file is shown over the machine, and the machine stops while it is shown. The
 picture is drawn the way the machine draws its own screen: with its border, through the
-shader, at the size and border size that are set. Press any key that is not a hotkey, or
+shader, at the size and border size that are set. A shader's motion goes on over it, such
+as noise or the crawl of a 48K's color pattern. Press any key that is not a hotkey, or
 click the picture, and the machine goes on from where it stopped, with its memory, colors
 and border as they were.
 

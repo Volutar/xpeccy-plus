@@ -35,9 +35,11 @@ group "Signal"
 #pragma parameter INPUT "Input" 0 0 3 1
 list INPUT = RGB, Composite, RF, SECAM
 tip INPUT = A monitor's cable, a PAL set's video or aerial input, or a SECAM set
-#pragma parameter CARRIER "Color carrier" 0 0 1 1
-list CARRIER = 128K: locked, 48K: free
-tip CARRIER = A PAL encoder's: a 128K's pattern stands still, a 48K's crawls
+#pragma parameter CARRIER "Color carrier" -1 -1 1 1
+list CARRIER = By machine, 128K: locked, 48K: free
+tip CARRIER = The PAL encoder to model. By machine, only a 48K's pattern crawls
+#pragma parameter CRAWL "Crawl" 3.0 -10.0 10.0 0.1
+tip CRAWL = How many times a second a 48K's color pattern turns. A 128K's stands still
 #pragma parameter COLOR "Color" 1.0 0.0 2.0 0.05
 tip COLOR = How strong the colors of a composite or RF picture are
 #pragma parameter SHARP "Sharpness" 0.5 0.0 1.0 0.05
@@ -57,7 +59,7 @@ tip GHOSTX = Per cent of the picture's width
 #pragma parameter WIGGLE "Interference" 0.0 0.0 1.0 0.05
 tip WIGGLE = Lines pushed aside by a wave that runs down
 #pragma parameter NOISE "Noise" 0.0 0.0 1.0 0.05
-more CARRIER SHARP PHASE FIELD SHIMMER GHOSTX WIGGLE
+more CARRIER CRAWL SHARP PHASE FIELD SHIMMER GHOSTX WIGGLE
 
 # Composite and RF take each frame as the machine made it and mix after decoding
 frames raw when INPUT
@@ -180,13 +182,12 @@ common:
 
 // The picture as a PAL set gets it over a composite or an aerial cable: each line made
 // into luma with the color on a carrier, and taken apart again as a set does it. The
-// encoder is the look's own choice, the same for every machine (a clone had none of its
-// own, and what stood between it and the set was anybody's): a 128K's - 5/8 cycle a dot
-// from the dots' own crystal, whole cycles a line, so the pattern stands; 311 lines, so
-// the V switch, which turns every line, comes to a line the other way round each frame -
-// or a 48K's - a crystal of its own, 283.7516 cycles a line, half a cycle on each frame,
-// so the pattern crawls; 312 lines, the V switch the same each frame. Decoding: color by
-// the carrier, low-passed and combined with what the set's delay line holds of the line
+// encoder is the machine's by default (xpCarrier: a clone, which had none of its own, is
+// given a 128K's) or the look's choice: a 128K's - 5/8 cycle a dot from the dots' own
+// crystal, whole cycles a line, so the pattern stands; 311 lines, so the V switch, which
+// turns every line, comes to a line the other way round each frame - or a 48K's - a
+// crystal of its own, 283.7516 cycles a line, so the pattern crawls (CRAWL turns a
+// second); 312 lines, the V switch the same each frame. Decoding: color by the carrier, low-passed and combined with what the set's delay line holds of the line
 // before, luma less a band around the carrier.
 // Fine black and white detail comes out colored and color edges crawl, as they did.
 // Two texels a dot.
@@ -232,22 +233,25 @@ fragment:
 	const float PI2 = 6.28318530718;
 	const int TAPS = 10;
 
+	// By machine: free on a 48K, locked on the rest
+	bool locked() { return (CARRIER < -0.5) ? (xpCarrier.y > 0.5) : (CARRIER < 0.5); }
+
 	// the carrier, cycles a dot: 4.43361875 MHz against a 128K's 7.0938 MHz and a 48K's 7
-	float cycles() { return (CARRIER < 0.5) ? 0.625 : 0.63337411; }
+	float cycles() { return locked() ? 0.625 : 0.63337411; }
 
 	// the carrier's turn, radians, at a texel column of a line of the whole raster
 	float turnAt(float tx, float line) {
 		float dot_ = xpRaster.z + tx * 0.5;
 		// the +2's phases as a phase test numbers them: P1 - P8 step the other way, 7.4 degrees off our dots (measured)
-		if (CARRIER < 0.5) return PI2 * (fract(0.625 * dot_) + (1.835 - PHASE) * 0.125);
-		// 0.4992 cycle further each frame: the two crystals do not keep step
-		float frame = fract(float(xpFrame % 1250) * 0.4992);
+		if (locked()) return PI2 * (fract(0.625 * dot_) + (1.835 - PHASE) * 0.125);
+		// CRAWL / 50 cycle a frame, the half cycle left out (a set never shows it); % 500 wraps seamlessly at 0.1 steps
+		float frame = fract(float(xpFrame % 500) * CRAWL / 50.0);
 		return PI2 * (fract(0.63337411 * dot_) + fract(0.7516 * line) + frame);
 	}
 
 	// the V switch's sense on a line
 	float sense(float line) {
-		float turned = (CARRIER < 0.5) ? float((xpFrame + int(FIELD + 0.5)) & 1) : 0.0;
+		float turned = locked() ? float((xpFrame + int(FIELD + 0.5)) & 1) : 0.0;
 		return (mod(line + turned, 2.0) < 0.5) ? 1.0 : -1.0;
 	}
 
@@ -417,7 +421,7 @@ fragment:
 		// two lines of a pattern that an "average with the line above" would cancel
 		// give the colors they gave. The line's length is the encoder's own here, as
 		// its carrier is, whatever machine the picture comes from.
-		float delay = (CARRIER < 0.5) ? 4.8 : 0.79;
+		float delay = locked() ? 4.8 : 0.79;
 		float u = 0.0, v = 0.0, uUp = 0.0, vUp = 0.0, y = 0.0, trap = 0.0;
 		float wcSum = 0.0, wySum = 0.0, wnSum = 0.0;
 		for (int k = -TAPS; k <= TAPS; k++) {
@@ -454,16 +458,15 @@ fragment:
 	}
 
 // The decoded frame with the one before, in linear light. The carrier's pattern turns
-// over from one frame to the next - the V switch of a 128K, half a cycle of a 48K - and
-// on a set the eye takes the two as one; on a screen that shows each frame whole, and
+// over from one frame to the next - the V switch of a 128K, a 48K's crawl - and on a set the eye takes the two as one; on a screen that shows each frame whole, and
 // not at the machine's own rate, they beat. So where the picture itself stands still
 // the two frames are averaged, but for the part Shimmer leaves. Where it moves there is
 // nothing to average, and antiflicker, left to the look while the frames come unmixed,
 // has its own say: all of the picture, or - an adaptive mode - only where a texel
 // is what it was two frames ago and not what it was one frame ago, which is a flicker
 // and not a thing that moves.
-// The same frame painted twice (the machine paused, a window redrawn) has no frame
-// before it here: it is shown as it was shown.
+// The same frame painted twice (a window redrawn) has no frame before it here: it is shown
+// as it was shown. A held machine's paints are new frames, each with its own number.
 pass seen:
 	when INPUT
 	filter nearest

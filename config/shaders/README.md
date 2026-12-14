@@ -250,8 +250,8 @@ The machine's own numbers, for a shader that models the signal:
 | `xpPicture` (`vec4`) | the picture in the window: x, y, width, height in pixels from the bottom left |
 | `xpWindow` (`vec2`) | the window's size in pixels |
 | `xpRaster` (`vec4`) | dots a line, lines a frame, the first shown dot, the first shown line |
-| `xpCarrier` (`vec4`) | PAL color carrier: cycles a dot; 1 if it is locked to the dots; its phase at the frame's first dot, in cycles; the V switch's sense on the frame's first line |
-| `xpFrame` (`int`) | the machine's number of the frame shown |
+| `xpCarrier` (`vec4`) | PAL color carrier: cycles a dot; 1 if it is locked to the dots - on every machine but a 48K, whose carrier runs free (the clones are given a 128K's); its phase at the frame's first dot, in cycles; the V switch's sense on the frame's first line |
+| `xpFrame` (`int`) | the machine's number of the frame shown; while it is paused, counted on at each paint |
 | `xpBlend` (`vec2`) | Anti-flicker left to the shader (`frames raw`): the frame before's part in the mix, 0 .. 0.5, else 0; 1 if only what flickers is to be mixed (the adaptive modes) |
 
 `tests/shaders/chain.txt` in the source tree uses all of it.
