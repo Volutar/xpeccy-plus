@@ -2130,7 +2130,7 @@ void SetupWin::apply() {
 	} else {
 		applyMachine();
 	}
-	applyGlobal();
+	applyGlobal(!another && !stale);
 	if (another) {
 		// the window as it was, or as big as the new machine's page needs
 		QSize was = size();
@@ -2326,7 +2326,8 @@ void SetupWin::applyMachine() {
 // The emulator's own settings, and the user's that live on the machine (mouse,
 // PSG separation, GS reset, drives' 80/DS, HDD types, tape speed): these go
 // onto whichever machine is in now.
-void SetupWin::applyGlobal() {
+// pagesOwn: the pages hold this machine's values, not those of one switched away from
+void SetupWin::applyGlobal(bool pagesOwn) {
 	Computer* comp = conf.zx;
 	// a guest's machine and the session's settings on it are the host's: left as they are
 	const bool guest = np_sync_guest();
@@ -2454,7 +2455,9 @@ void SetupWin::applyGlobal() {
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
 	conf.autorun = getRFIData(ui.cbAutorun);
 	ftbox->apply();
-	for (int i = 0; i < 4; i++) {		// how the drives sound, no part of what the machine does
+	// how the drives sound: no part of what the machine does, so a guest sets it too; but
+	// the machine's, so not taken over onto another one
+	for (int i = 0; pagesOwn && (i < 4); i++) {
 		int k = getRFIData(cbDrvSnd[i]);
 		conf.snd.drive.drv[i].kind = k >> 1;
 		conf.snd.drive.drv[i].inCase = k & 1;

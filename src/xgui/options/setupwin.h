@@ -90,7 +90,7 @@ class SetupWin : public QDialog {
 		void fillLogPage();
 		void applyLogPage();
 		void applyMachine();
-		void applyGlobal();
+		void applyGlobal(bool pagesOwn);
 		// video recording
 		void buildRecording();
 		void buildFolders();
