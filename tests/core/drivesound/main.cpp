@@ -14,6 +14,8 @@
 //             five; a 30 s start; a pack's recordings of other lengths
 //   output    48000 and 44100, open and in a case: the rate, no sample past int16
 //   two       two drives on the motor line: one recording, +3 dB
+//   pulse     the motor line on or off for less than 10 ms is not heard: a program pulsing
+//             HLD every frame is silent after the run-down; the start 10 ms after the line
 //   door      a door shut while it opens cuts the opening; a disk swapped, at rest or while
 //             a sound plays, is heard going out and then in
 // The time it takes goes to stderr, out of the comparison.
@@ -739,6 +741,70 @@ static void test_two(Engine* e) {
 	e->set_case(false);
 }
 
+// the motor line on (count) or off at these times (ms), the engine at rate: what came out
+static std::vector<float> run_line(Engine* e, int rate, const std::vector<std::pair<double, int>>& ev, double secs) {
+	e->set_rate(rate);
+	e->motor(0);
+	for (int i = 0; i < 2 * rate; i++) e->next();	// a run-down before over
+	e->silence();
+	std::vector<float> out;
+	size_t ei = 0;
+	for (long long i = 0; i < (long long)(secs * rate); i++) {
+		while ((ei < ev.size()) && ((long long)(ev[ei].first * rate / 1000) <= i)) e->motor(ev[ei++].second);
+		out.push_back(e->next());
+	}
+	return out;
+}
+
+static bool zero(const std::vector<float>& o, double fromS, double toS, int rate) {
+	for (size_t i = (size_t)(fromS * rate); (i < (size_t)(toS * rate)) && (i < o.size()); i++)
+		if (o[i] != 0) return false;
+	return true;
+}
+
+static double rms_of(const std::vector<float>& o, double fromS, double toS, int rate) {
+	double s2 = 0;
+	size_t a = (size_t)(fromS * rate), b = std::min(o.size(), (size_t)(toS * rate));
+	for (size_t i = a; i < b; i++) s2 += (double)o[i] * o[i];
+	return (b > a) ? sqrt(s2 / (b - a)) : 0;
+}
+
+// The motor line pulsed shorter than 10 ms is not heard, either way: work 005.TRD's
+// program raises HLD for 0.15 ms every frame (a RESTORE with h=1, then MR low), which once
+// played the start's first kick and the end's last samples 50 times a second
+static void test_pulse(Engine* e) {
+	printf("== pulse\n");
+	e->set_case(false);
+	// on 1 s, off; from 2 s on 7 of every 976 samples at 48000 for 3 s, two drives
+	int rate = 48000;
+	std::vector<std::pair<double, int>> ev = {{0, 2}, {1000, 0}};
+	for (int k = 0; k < 3 * rate / 976; k++) {
+		double t = 2000 + k * 976 * 1000.0 / rate;
+		ev.push_back({t, 2});
+		ev.push_back({t + 7 * 1000.0 / rate, 0});
+	}
+	std::vector<float> o = run_line(e, rate, ev, 5.5);
+	printf("a load, then 0.15 ms of every 20 ms: the run heard, nothing after its run-down: %s\n",
+		ok((rms_of(o, 0.2, 0.9, rate) > 30) && zero(o, 1.5, 5.5, rate)));
+	// a gap of 1 ms in a run (SPACE.SCL with Fast Disk Access on): as if there were none
+	rate = e->pack().rate;
+	std::vector<float> gap = run_line(e, rate, {{0, 1}, {2000, 0}, {2001, 1}, {4000, 0}}, 5);
+	std::vector<float> none = run_line(e, rate, {{0, 1}, {4000, 0}}, 5);
+	printf("a gap of 1 ms in a run is not heard: %s\n", ok(gap == none));
+	// the start heard 10 ms on: its first sounding sample, against the recording's
+	size_t first = 0, own = 0;
+	while ((first < none.size()) && (none[first] == 0)) first++;
+	const Pcm& st = e->pack().motorStart;
+	while ((own < st.size()) && (st[own] == 0)) own++;
+	printf("the start heard 10 ms after the line: %s\n", ok(first == (size_t)(rate / 100) + own));
+	// short runs: 9 ms is not heard, 11, 15 and 22 ms (SPACE's shortest) are, and run down
+	for (double ms : {9.0, 11.0, 15.0, 22.0}) {
+		std::vector<float> r = run_line(e, rate, {{0, 1}, {ms, 0}}, 2);
+		bool heard = rms_of(r, 0, 0.5, rate) > 0;
+		printf("on %g ms: %s, silent after: %s\n", ms, heard ? "heard" : "not heard", ok(zero(r, 1.0, 2.0, rate)));
+	}
+}
+
 // the door shut 50 ms after it began to open: the shut heard at once, not after the whole
 // opening; the opening cut at a zero crossing
 static void test_door(Engine* e) {
@@ -983,6 +1049,7 @@ int main(int argc, char** argv) {
 	test_output(e);
 	test_place(e);
 	test_two(e);
+	test_pulse(e);
 	test_door(e);
 	test_guards(e);
 	time_it(e);

@@ -672,6 +672,7 @@ Engine* Engine::load(const FileReader& rd, std::string& err) {
 		d.head.pk = &e->pk;
 	e->motor_.pk = &e->pk;
 	e->glide = 1.0f / (0.02f * e->pk.rate);
+	e->motorHold = e->pk.rate / 100;
 	e->set_rate(e->pk.rate);
 	return e;
 }
@@ -683,13 +684,21 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
+// a change back to what is heard before it has held is never heard: both ways, a pulse on
+// and a gap in a run
 void Engine::motor(int count) {
-	count = std::max(0, std::min(count, (int)DSND_DRIVES));
+	motorAsked = std::max(0, std::min(count, (int)DSND_DRIVES));
+	motorAt = now;
+}
+
+void Engine::take_motor() {
+	int count = motorAsked;
 	if (count) {
 		motorTo = sqrtf((float)count);
 		if (motor_.state == MotorLayer::OFF) motorAmp = motorTo;	// a start comes in at its level
 	}
 	motor_.on = (count > 0);
+	motorHeard = count;
 	quiet = 0;
 }
 
@@ -763,6 +772,7 @@ void Engine::set_rate(int rate) {
 float Engine::src() {
 	float part[PARTS] = {0, 0, 0};
 	bool any = false;
+	if ((motorAsked != motorHeard) && (now - motorAt >= motorHold)) take_motor();
 	for (Drive& d : drv_) {
 		if (!d.head.idle()) {
 			part[PART_HEAD] += d.head.next(now);

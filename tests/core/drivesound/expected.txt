@@ -90,3 +90,11 @@ a pack of 2 tracks, 300 random seeks round its end: 40414 pieces, all in the pac
 a pack of 5 tracks, 300 random seeks round its end: 39573 pieces, all in the pack: ok; 35277 chained twice in a row (the clamped ones, as main)
 this pack, 300 random seeks round its end: 40521 pieces, all in the pack: ok; none chained twice in a row: ok
 inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as with the clamped pieces: ok
+== pulse
+a load, then 0.15 ms of every 20 ms: the run heard, nothing after its run-down: ok
+a gap of 1 ms in a run is not heard: ok
+the start heard 10 ms after the line: ok
+on 9 ms: not heard, silent after: ok
+on 11 ms: heard, silent after: ok
+on 15 ms: heard, silent after: ok
+on 22 ms: heard, silent after: ok
