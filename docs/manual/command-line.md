@@ -288,11 +288,22 @@ code is in `%errorlevel%`.
 ```
 
 - `--wav-out FILE` - record the sound to a WAV file from the start.
-- `--video-out FILE` - record a video from the start, `.mp4` or `.mkv`.
+- `--video-out FILE` - record a video from the start, `.mp4` or `.mkv`. With the automatic
+  start on, the video it starts goes to this file instead, and each later one beside it: for
+  `game.mp4`, `game 2.mp4`, `game 3.mp4`...
 - `--video-auto`, `--no-video-auto` - turn on or off the automatic start and stop of
   video recording, whatever **Options** says.
 - `--video-autostart AT`, `--video-autostop AT` - when the automatic recording starts and
-  stops.
+  stops. Each one turns on only its own end; `--video-auto` turns on both. An address with no
+  operator means `==`. `"<=#3FFF"` or any address below `#4000` stops almost at once: every
+  interrupt and every call into ROM runs there.
+
+For example, from the moment the loaded program reaches `#8000` to the next reset, into one
+file:
+
+```
+xpeccy-plus --video-autostart 0x8000 --video-autostop reset --video-out game.mp4 game.tap
+```
 
 See [Capture menu](capture.md) for what each one does.
 
