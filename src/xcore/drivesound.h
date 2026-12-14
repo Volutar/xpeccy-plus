@@ -169,8 +169,8 @@ public:
 
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	// the drives the motor line turns: one recording, 10 log10 n dB up; heard once it has held
-	// 10 ms (a program pulsing HLD for 0.15 ms a frame turns no motor)
+	// the drives the motor line turns: one recording, 10 log10 n dB up; a change heard once it
+	// has held 10 ms (a program pulsing HLD for 0.15 ms a frame turns no motor)
 	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
 	void door(int drv, bool open);			// the door alone, the disk staying in
@@ -199,8 +199,9 @@ private:
 	float motorTo = 1.0f;
 	float glide = 0;		// its step a sample: 1.0 in 20 ms
 	int motorAsked = 0, motorHeard = 0;	// the drives the line turns, and those heard
-	long long motorAt = 0;		// the sample motorAsked came at
-	int motorHold = 0;		// samples it stands before it is heard: 10 ms
+	int motorAway = 0;		// samples the line stood apart from what is heard, less those back
+	int motorHold = 0;		// ...at which it is heard: 10 ms
+	bool motorAnew = true;		// the next count is taken at once
 	long long now = 0;		// samples made at the pack's rate
 	bool caseOn = false;
 	int quiet = 0;			// samples in a row with every part silent

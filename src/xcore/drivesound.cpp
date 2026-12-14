@@ -684,11 +684,12 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
-// a change back to what is heard before it has held is never heard: both ways, a pulse on
-// and a gap in a run
+// A change is heard once the line has stood apart from what is heard for 10 ms more than it
+// stood back (src): a pulse on or a gap in a run is never heard, a line mostly on is. The
+// first count after the engine is made or silenced is the drives as they stand: at once.
 void Engine::motor(int count) {
 	motorAsked = std::max(0, std::min(count, (int)DSND_DRIVES));
-	motorAt = now;
+	if (motorAnew) take_motor();
 }
 
 void Engine::take_motor() {
@@ -699,6 +700,8 @@ void Engine::take_motor() {
 	}
 	motor_.on = (count > 0);
 	motorHeard = count;
+	motorAway = 0;
+	motorAnew = false;
 	quiet = 0;
 }
 
@@ -735,6 +738,7 @@ void Engine::silence() {
 	motor_.clear();
 	motor_.on = on;		// what the drives do stays: heard again from its start
 	motorAmp = motorTo;
+	motorAnew = true;	// ...or as the drives are taken anew, at once
 	for (Chain& c : pk.chain) c.clear();
 	memset(hist, 0, sizeof(hist));
 	quiet = QUIET_AFTER + 1;
@@ -772,7 +776,11 @@ void Engine::set_rate(int rate) {
 float Engine::src() {
 	float part[PARTS] = {0, 0, 0};
 	bool any = false;
-	if ((motorAsked != motorHeard) && (now - motorAt >= motorHold)) take_motor();
+	if (motorAsked != motorHeard) {
+		if (++motorAway > motorHold) take_motor();
+	} else if (motorAway > 0) {
+		motorAway--;
+	}
 	for (Drive& d : drv_) {
 		if (!d.head.idle()) {
 			part[PART_HEAD] += d.head.next(now);

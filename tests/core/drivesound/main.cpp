@@ -744,9 +744,8 @@ static void test_two(Engine* e) {
 // the motor line on (count) or off at these times (ms), the engine at rate: what came out
 static std::vector<float> run_line(Engine* e, int rate, const std::vector<std::pair<double, int>>& ev, double secs) {
 	e->set_rate(rate);
-	e->motor(0);
-	for (int i = 0; i < 2 * rate; i++) e->next();	// a run-down before over
 	e->silence();
+	e->motor(0);		// the drives taken anew, stopped
 	std::vector<float> out;
 	size_t ei = 0;
 	for (long long i = 0; i < (long long)(secs * rate); i++) {
@@ -803,6 +802,26 @@ static void test_pulse(Engine* e) {
 		bool heard = rms_of(r, 0, 0.5, rate) > 0;
 		printf("on %g ms: %s, silent after: %s\n", ms, heard ? "heard" : "not heard", ok(zero(r, 1.0, 2.0, rate)));
 	}
+	// a line mostly on is heard, one mostly off is not: on 9 ms, off 1, for 1 s, and the other way
+	for (int mostly = 1; mostly >= 0; mostly--) {
+		std::vector<std::pair<double, int>> pv;
+		for (int k = 0; k < 100; k++) {
+			pv.push_back({k * 10.0, 1});
+			pv.push_back({k * 10.0 + (mostly ? 9 : 1), 0});
+		}
+		pv.push_back({1000, 0});
+		std::vector<float> r = run_line(e, rate, pv, 2.5);
+		printf("on %i ms of every 10: %s\n", mostly ? 9 : 1, (rms_of(r, 0, 1, rate) > 0) ? "heard" : "not heard");
+	}
+	// Drive Sound switched off while the motor runs, on again once it has stopped: the drives
+	// taken anew, nothing heard
+	run_line(e, rate, {{0, 1}}, 1);
+	e->silence();
+	e->motor(0);
+	bool quietOn = true;
+	for (int i = 0; i < rate; i++)
+		if (e->next() != 0) quietOn = false;
+	printf("silenced running, taken anew stopped: nothing heard: %s\n", ok(quietOn));
 }
 
 // the door shut 50 ms after it began to open: the shut heard at once, not after the whole
