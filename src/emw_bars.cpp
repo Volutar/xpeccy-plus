@@ -1161,13 +1161,13 @@ void MainWin::lightLook() {
 	cardLight = (card & 2) ? SB_CARD_WR : (card & 1) ? SB_CARD_RD : any ? SB_CARD_IN : SB_CARD_EMPTY;
 }
 
-// a lit drive's light carries its head's cylinder
+// a drive's light carries its head's cylinder: lit, or gray with a disk in where the head stopped
 const QPixmap& MainWin::diskLightPix(int drv) {
 	int st = diskLight[drv];
-	bool lit = (st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN);
-	int key = (st << 8) | (lit ? diskTrk[drv] : 0);
+	bool num = (st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN) || (st == SB_DISK_IN);
+	int key = (st << 8) | (num ? diskTrk[drv] : 0);
 	if (key != diskPixKey[drv]) {
-		diskPix[drv] = lit ? sb_number(sbPix[st], diskTrk[drv]) : sbPix[st];
+		diskPix[drv] = num ? sb_number(sbPix[st], diskTrk[drv]) : sbPix[st];
 		diskPixKey[drv] = key;
 	}
 	return diskPix[drv];
