@@ -140,8 +140,9 @@ private:
 // The motor: start, its loop, end. A change cuts what plays at its next zero crossing
 // (the quietest sample near it) and the other piece follows on, entered where the motor's
 // speed is the same (the share of a start played, of an end left) at the level the cut one
-// had, rising to its own by its end in even dB. Switched on, it picks a start and a loop
-// (the first start after a disk put in), switched off an end, each at random among the pack's.
+// had, rising to its own by its end in even dB. Switched on, it picks a start (the first start
+// after a disk put in), switched off an end, each at random among the pack's; the loop is picked
+// at the first start after a disk is put in and kept, as the disk's own.
 struct MotorLayer {
 	const Pack* pk = nullptr;
 	bool on = false;

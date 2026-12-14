@@ -93,7 +93,7 @@ inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as wit
 == fdd35 pack
 3.5" drive, by Volutar, 44100 Hz
 tracks 83; a step's mid 1488 samples after it, chained within 273, let go 11025 behind
-1683481 samples, hash a5cc41959928a667
+1683481 samples, hash c43d38e9a009af21
 the door: open 14194 samples, shut 21034, hash 3f35e4c1363b36e2
 every head's lead inside it: ok
 every case chain read: ok
@@ -180,8 +180,9 @@ a single step from every track, in and out: 166 of 166 its recorded step: ok
 30 to 40 at 6 ms: the first step's window, the seek's pieces after it: ok
 three steps 300 ms apart: each its recorded step: ok
 == fdd35 picks
-30 switch-ons, a disk put in before 3: the first start 3 times, after each disk: ok
-the other starts 15 12, every one picked: ok; the loops 16 14: ok; the ends 12 5 13: ok
+30 switch-ons, a disk put in before 6: the first start 6 times, after each disk: ok
+the other starts 16 8, every one picked: ok; the ends 10 8 12: ok
+the loops at each disk 2 4, every one picked: ok; kept until the next disk: ok
 every run down to rest: ok
 the same seed, the same sound: ok
 == fdd35 guards

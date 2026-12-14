@@ -1197,14 +1197,15 @@ static void test_picks(Engine* e) {
 	MotorLayer& m = e->motor_of(0);
 	std::vector<int> nStart(pk.motorStart.size()), nLoop(pk.motorLoop.size()), nEnd(pk.motorEnd.size());
 	int firsts = 0, firstAfterDisk = 0, disks = 0, rests = 0, runs = 0;
-	bool firstOnlyAfter = true;
+	bool firstOnlyAfter = true, loopKept = true;
+	const Pcm* lastLoop = nullptr;
 	auto index = [](const std::vector<Pcm>& v, const Pcm* p) {
 		for (size_t i = 0; i < v.size(); i++)
 			if (&v[i] == p) return (int)i;
 		return -1;
 	};
 	for (int run = 0; run < 30; run++) {
-		bool disk = (run == 0) || (run == 7) || (run == 19);
+		bool disk = (run % 5) == 0;
 		if (disk) {
 			e->disk(0, true);
 			disks++;
@@ -1217,7 +1218,10 @@ static void test_picks(Engine* e) {
 		if (isFirst != (disk && !pk.motorFirst.empty())) firstOnlyAfter = false;
 		int s = index(pk.motorStart, m.pStart), l = index(pk.motorLoop, m.pLoop);
 		if (s >= 0) nStart[s]++;
-		if (l >= 0) nLoop[l]++;
+		// the loop is the disk's: picked after it is put in, the same until the next one
+		if (disk && (l >= 0)) nLoop[l]++;
+		if (!disk && (m.pLoop != lastLoop)) loopKept = false;
+		lastLoop = m.pLoop;
 		e->motor(0);
 		for (int i = 0; i < rate; i++) e->next();		// its end and a rest
 		int x = index(pk.motorEnd, m.pEnd);
@@ -1237,8 +1241,10 @@ static void test_picks(Engine* e) {
 	};
 	printf("%i switch-ons, a disk put in before %i: the first start %i times, after each disk: %s\n", runs, disks,
 		firsts, ok(firstOnlyAfter && (firstAfterDisk == (pk.motorFirst.empty() ? 0 : disks))));
-	printf("the other starts %s, every one picked: %s; the loops %s: %s; the ends %s: %s\n", list(nStart).c_str(),
-		ok(every(nStart)), list(nLoop).c_str(), ok(every(nLoop)), list(nEnd).c_str(), ok(every(nEnd)));
+	printf("the other starts %s, every one picked: %s; the ends %s: %s\n", list(nStart).c_str(),
+		ok(every(nStart)), list(nEnd).c_str(), ok(every(nEnd)));
+	printf("the loops at each disk %s, every one picked: %s; kept until the next disk: %s\n", list(nLoop).c_str(),
+		ok(every(nLoop)), ok(loopKept));
 	printf("every run down to rest: %s\n", ok(rests == runs));
 	// the same seed, the same picks: a run over again
 	unsigned long long h[2];

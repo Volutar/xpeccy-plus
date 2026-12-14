@@ -572,8 +572,9 @@ const Pcm* MotorLayer::pick(const std::vector<Pcm>& v) {
 
 void MotorLayer::pick_on() {
 	pStart = (first && !pk->motorFirst.empty()) ? &pk->motorFirst : pick(pk->motorStart);
+	// the loop is the disk's own sound: picked again only after a disk is put in
+	if (first || !pLoop) pLoop = pick(pk->motorLoop);
 	first = false;
-	pLoop = pick(pk->motorLoop);
 }
 
 void MotorLayer::pick_off() {
@@ -744,6 +745,7 @@ void Engine::set_group(int g, const Pack* p) {
 	G.pk = p;
 	G.inCase = (g & 1) != 0;
 	G.motor.pk = p;
+	G.motor.pLoop = nullptr;		// one of the pack before: picked anew
 	for (int i = 0; i < PARTS; i++) G.chain[i] = p->chain[i];
 }
 
