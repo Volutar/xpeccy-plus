@@ -254,6 +254,7 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	std::string di = need("disk.in"), dout = need("disk.out");
 	std::string dro = kv["door.open"], drs = kv["door.shut"];	// none: the door is not heard
 	double seekMs = num("seek.ms", 6, 1, 100);
+	knock = (int)num("seek.knock", 4, 0, 100);
 	std::string wh = kv["steps.whole"];
 	if ((wh != "") && (wh != "yes") && (wh != "no") && err.empty()) err = "pack.conf: steps.whole is yes or no";
 	whole = (wh == "yes");
@@ -390,7 +391,7 @@ int HeadLayer::sidx(int t, int dir) const {
 
 // the piece for a step from t (k: clamped); chained past the pack, an edge pair by parity
 int HeadLayer::mid_idx(int t, int dir, int k, bool chained) {
-	int T = pk->tracks, s = OUT_START;
+	int T = pk->tracks, s = pk->knock;
 	bool past = (dir > 0) ? (t >= T) : (t > T);
 	bool back = (dir < 0) && (T - t < s) && lastPast;	// outwards over T-3..T, from past it
 	bool armed = edge && (T >= s + 4);			// a pack too short plays the clamped pieces
@@ -790,7 +791,8 @@ bool Engine::add(const FileReader& rd, std::string& err) {
 void Engine::seed(unsigned s) {
 	seedV = s;
 	for (int g = 0; g < DSND_GROUPS; g++) {
-		unsigned r = (s + 0x9e3779b9u * (unsigned)(g + 1)) * 2654435761u;
+		// by open or in a case, not by pack: a pack picks alike as the first or the second
+		unsigned r = (s + 0x9e3779b9u * (unsigned)((g & 1) + 1)) * 2654435761u;
 		grp[g].motor.rng = r ? r : 1;
 	}
 }

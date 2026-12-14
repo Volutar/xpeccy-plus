@@ -59,6 +59,7 @@ struct Pack {
 	std::vector<Pcm> head[2], mid[2], tail[2], win[2];
 	std::vector<int> lead[2];	// the zero samples a head starts with
 	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
+	int knock = 4;			// the outward seek's first pieces, its knock and run-up: only where a seek starts
 	// the motor's recordings, one of each picked for a run; first, the start after a disk is
 	// put in (empty: one of the starts)
 	std::vector<Pcm> motorStart, motorLoop, motorEnd;
@@ -92,9 +93,9 @@ struct Seg {
 
 // The head: a step's mid lat samples after it; one within chainIv follows the mid before
 // (the recorded seek), a later one has its own head, the step before ringing under it.
-// Past the last track T (outwards also back over T-3..T) a chained mid alternates two edge pieces.
+// Past the last track T (outwards also back over T-3..T) a chained mid alternates two edge pieces
+// (outwards the two after the knock).
 struct HeadLayer {
-	static constexpr int OUT_START = 4;	// fdd525's outward start: the knock, its run-up
 	const Pack* pk = nullptr;
 	bool edge = true;		// the edge pieces past the pack; false: clamped (tests)
 	int track = 0;			// where the sound has the head

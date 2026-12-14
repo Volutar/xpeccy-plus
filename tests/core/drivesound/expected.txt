@@ -90,3 +90,108 @@ a pack of 2 tracks, 300 random seeks round its end: 40414 pieces, all in the pac
 a pack of 5 tracks, 300 random seeks round its end: 39573 pieces, all in the pack: ok; 35277 chained twice in a row (the clamped ones, as main)
 this pack, 300 random seeks round its end: 40521 pieces, all in the pack: ok; none chained twice in a row: ok
 inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as with the clamped pieces: ok
+== fdd35 pack
+3.5" drive, by Volutar, 44100 Hz
+tracks 83; a step's mid 1488 samples after it, chained within 273, let go 11025 behind
+1683481 samples, hash a5cc41959928a667
+the door: open 14194 samples, shut 21034, hash 3f35e4c1363b36e2
+every head's lead inside it: ok
+every case chain read: ok
+the motor: 2 starts and the first, 2 loops, 3 ends; a single step whole: yes; the outward knock 0 pieces
+== fdd35 seek
+0 to 40: 17528 samples, the same: ok; heard 16.3 ms after the step
+40 to 0: 17389 samples, the same: ok; heard 7.1 ms after the step
+0 to 83: 28711 samples, the same: ok; heard 16.3 ms after the step
+83 to 0: 28793 samples, the same: ok; heard 6.3 ms after the step
+10 to 11: 7489 samples, the same: ok; heard 7.9 ms after the step
+50 to 49: 7488 samples, the same: ok; heard 8.1 ms after the step
+5 to 80: 27325 samples, the same: ok; heard 4.1 ms after the step
+80 to 3: 27663 samples, the same: ok; heard 6.1 ms after the step
+20 to 60: 17568 samples, the same: ok; heard 7.9 ms after the step
+== fdd35 joins
+3 ms: 192 steps, 198 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 186, own head 0
+6 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
+12 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 131, own head 55
+20 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 64, own head 122
+30 ms: 192 steps, 202 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
+0.02 ms: 192 steps, 166 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 154, own head 0
+== fdd35 past
+0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 44 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 5.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+0 to 127 to 0 at 3 ms: 170 pieces, none twice in a row: ok; on a rising crossing: ok; 60 joins not recorded, the largest jump 798 (inside 834): ok; the largest level change 5.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 1.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 1.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 20 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+120 to 0 at 3 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 38 joins not recorded, the largest jump 601 (inside 834): ok; the largest level change 1.4 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+127 to 0 at 3 ms: 105 pieces, none twice in a row: ok; on a rising crossing: ok; 43 joins not recorded, the largest jump 601 (inside 834): ok; the largest level change 1.4 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 4 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 4 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+82 to 84 to 82 to 84 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+82 to 84 to 82 to 84 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+84 to 0 at 6 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 279 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+84 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 279 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+85 to 0 at 6 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+85 to 0 at 3 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+86 to 63 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.3 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+86 to 63 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.3 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+84 to 127 at 6 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 0.7 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+84 to 127 at 3 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 0.7 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
+a single step in at track 100: the clamped step's own: ok
+a single step out at track 100: the clamped step's own: ok
+the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3484 steps let go, 1067 with the head at 82 or past after them; none twice in a row: ok
+a pack of 1 tracks, 300 random seeks round its end: 40913 pieces, all in the pack: ok; 38557 chained twice in a row (the clamped ones, as main)
+a pack of 2 tracks, 300 random seeks round its end: 37974 pieces, all in the pack: ok; 35026 chained twice in a row (the clamped ones, as main)
+a pack of 5 tracks, 300 random seeks round its end: 40800 pieces, all in the pack: ok; 0 chained twice in a row (the clamped ones, as main)
+this pack, 300 random seeks round its end: 40563 pieces, all in the pack: ok; none chained twice in a row: ok
+inside the pack, seeks at 6, 3, 12 ms and a turbo: hash d550bd249f0af4df; as with the clamped pieces: ok
+== fdd35 motor
+on, off, on in its run-down, off: no jump past the recordings' own or the loop's: ok
+it runs down and stops: ok
+== fdd35 resume
+a stop cut by a start at 16 ms: the start entered at 159 ms: ok; the same speed: ok; no step: ok; as loud: ok; into the loop at its own level, no step: ok
+a stop cut by a start at 40 ms: the start entered at 98 ms: ok; the same speed: ok; no step: ok; as loud: ok; into the loop at its own level, no step: ok
+a stop cut by a start at 64 ms: the start entered at 40 ms: ok; the same speed: ok; no step: ok; as loud: ok; into the loop at its own level, no step: ok
+a start cut by a stop at 30 ms: the end entered at 73 ms: ok; the same speed: ok; no step: ok; as loud: ok; it stops: ok
+a start cut by a stop at 60 ms: the end entered at 65 ms: ok; the same speed: ok; no step: ok; as loud: ok; it stops: ok
+a start cut by a stop at 90 ms: the end entered at 57 ms: ok; the same speed: ok; no step: ok; as loud: ok; it stops: ok
+five times on 90 ms, off 550 ms: 5 joins; from rest 6, from full speed 1; the same speed: ok; no step: ok; as loud: ok; into the loop: ok; it stops: ok
+five times on 60 ms, off 245 ms: 5 joins; from rest 6, from full speed 1; the same speed: ok; no step: ok; as loud: ok; into the loop: ok; it stops: ok
+== fdd35 output
+48000, open: 384000 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+48000, in a case: 384000 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+44100, open: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+44100, in a case: 352800 samples, finite: ok, inside int16: ok, heard: ok, silent after: ok
+== fdd35 place
+taken anew in a head: it plays out and rests: ok
+== fdd35 two
+open: two drives about 3 dB over one: ok
+in a case: two drives about 3 dB over one: ok
+== fdd35 door
+the shut follows at once: ok
+a disk swapped: out, then in: ok
+a disk swapped while one sounds: out, then in: ok
+== fdd35 whole
+the steps read from the recordings: 83 in, 83 out, as the pack's tracks: ok
+a single step from every track, in and out: 166 of 166 its recorded step: ok
+10 to 12 at 6 ms: the first step's window, the seek's pieces after it: ok
+50 to 48 at 6 ms: the first step's window, the seek's pieces after it: ok
+0 to 2 at 6 ms: the first step's window, the seek's pieces after it: ok
+83 to 81 at 6 ms: the first step's window, the seek's pieces after it: ok
+30 to 40 at 6 ms: the first step's window, the seek's pieces after it: ok
+three steps 300 ms apart: each its recorded step: ok
+== fdd35 picks
+30 switch-ons, a disk put in before 3: the first start 3 times, after each disk: ok
+the other starts 15 12, every one picked: ok; the loops 16 14: ok; the ends 12 5 13: ok
+every run down to rest: ok
+the same seed, the same sound: ok
+== fdd35 guards
+lines out of the cue, a motor's list naming nothing or no file, steps.whole not yes or no: refused: ok
+the cue's every line, its click too: refused, the steps and the seek's pieces apart: ok
+== fdd35 mixed
+two packs in one engine: ok
+one at the rate of the other: ok
+open: A as the first pack alone: ok; B as the second alone: ok; each its own pack's head: ok
+in a case: A as the first pack alone: ok; B as the second alone: ok; each its own pack's head: ok
+both on the motor line: two motors, each of its pack: ok
+B moved to the first pack mid-seek: silent there, its track kept: ok
+a pack not there: the first: ok
