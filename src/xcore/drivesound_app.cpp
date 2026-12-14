@@ -13,10 +13,52 @@
 #include "sound.h"
 #include "xcore.h"
 
-// --- the GUI thread's: the pack
+// --- what a drive is heard as
 
-static std::string dsLoaded;			// the pack in the engine handed over, "" for none
-static QString dsStamp;				// ...and, for a folder, its files as they were then
+static const char* const dsKindName[DS_KINDS] = {"5.25", "3.5"};
+
+std::string ds_kind_word(const xDriveSnd& d) {
+	return std::string(dsKindName[d.kind]) + (d.inCase ? "-case" : "");
+}
+
+// a word that is none of the four: the drive as the one before it
+void ds_kinds_read(const std::string& text, xDriveSnd* drv) {
+	xDriveSnd cur = {DS_KIND_525, 1};
+	int n = 0;
+	std::string w;
+	for (size_t i = 0; i <= text.size(); i++) {
+		char c = (i < text.size()) ? text[i] : ' ';
+		if ((c != ' ') && (c != '\t') && (c != ',')) {
+			w += c;
+			continue;
+		}
+		if (w.empty()) continue;
+		bool inCase = (w.size() > 5) && (w.compare(w.size() - 5, 5, "-case") == 0);
+		std::string k = inCase ? w.substr(0, w.size() - 5) : w;
+		for (int j = 0; j < DS_KINDS; j++) {
+			if (k == dsKindName[j]) {
+				cur.kind = j;
+				cur.inCase = inCase;
+			}
+		}
+		if (n < 4) drv[n++] = cur;
+		w.clear();
+	}
+	for (; n < 4; n++) drv[n] = cur;
+}
+
+std::string ds_kinds_text(const xDriveSnd* drv) {
+	int n = 4;
+	while ((n > 1) && (drv[n - 1].kind == drv[n - 2].kind) && (drv[n - 1].inCase == drv[n - 2].inCase)) n--;
+	std::string res;
+	for (int i = 0; i < n; i++) res += (i ? " " : "") + ds_kind_word(drv[i]);
+	return res;
+}
+
+// --- the GUI thread's: the packs
+
+static std::string dsLoaded;			// the packs in the engine handed over, "" for none
+static QString dsStamp;				// ...and, for folders, their files as they were then
 static std::atomic<dsnd::Engine*> dsPending(nullptr);	// ...waiting for the sound thread
 static std::atomic<int> dsBench(0);
 static std::atomic<int> dsWantRetake(1);
@@ -33,32 +75,50 @@ static QString ds_stamp(const QString& dir) {
 	return st;
 }
 
-// A folder of the user's is read again when its files changed (Options applied, Drive Sound
-// switched on): an edited pack.conf is heard without a restart
-void ds_apply() {
-	if (!conf.snd.drive.on || dsBench.load()) return;
-	// a name is one built in; anything with a separator, a folder of the user's
-	QString name = QString::fromStdString(conf.snd.drive.pack);
+// a pack's folder: a name is one built in; anything with a separator, a folder of the user's
+static QString ds_dir(const std::string& pack) {
+	QString name = QString::fromStdString(pack);
 	bool folder = name.contains('/') || name.contains('\\');
-	QString dir = folder ? QDir::fromNativeSeparators(name) : QString(":/res/drives/") + name;
-	QString stamp = folder ? ds_stamp(dir) : QString();
-	if ((conf.snd.drive.pack == dsLoaded) && (stamp == dsStamp)) return;
-	dsnd::FileReader rd = [dir](const std::string& file, std::vector<unsigned char>& data) {
+	return folder ? QDir::fromNativeSeparators(name) : QString(":/res/drives/") + name;
+}
+
+static dsnd::FileReader ds_reader(const QString& dir) {
+	return [dir](const std::string& file, std::vector<unsigned char>& data) {
 		QFile f(dir + "/" + QString::fromStdString(file));
 		if (!f.open(QIODevice::ReadOnly)) return false;
 		QByteArray b = f.readAll();
 		data.assign(b.begin(), b.end());
 		return true;
 	};
-	std::string err;
-	dsnd::Engine* e = dsnd::Engine::load(rd, err);
-	dsLoaded = conf.snd.drive.pack;		// a pack that will not load is tried again once it changes
+}
+
+// A folder of the user's is read again when its files changed (Options applied, Drive Sound
+// switched on): an edited pack.conf is heard without a restart. The 5.25" pack is pack 0; a
+// 3.5" one that will not load leaves its drives heard as the 5.25"
+void ds_apply() {
+	if (!conf.snd.drive.on || dsBench.load()) return;
+	std::string names;
+	QString stamp;
+	for (int k = 0; k < DS_KINDS; k++) {
+		const std::string& p = conf.snd.drive.pack[k];
+		names += p + "\n";
+		QString dir = ds_dir(p);
+		if (!dir.startsWith(':')) stamp += ds_stamp(dir) + "\n";
+	}
+	if ((names == dsLoaded) && (stamp == dsStamp)) return;
+	dsLoaded = names;		// packs that will not load are tried again once they change
 	dsStamp = stamp;
+	std::string err;
+	dsnd::Engine* e = dsnd::Engine::load(ds_reader(ds_dir(conf.snd.drive.pack[DS_KIND_525])), err);
 	if (!e) {
-		xlog(XLG_SOUND, XLL_WARN, "drive sound %s: %s", conf.snd.drive.pack.c_str(), err.c_str());
+		xlog(XLG_SOUND, XLL_WARN, "drive sound %s: %s", conf.snd.drive.pack[DS_KIND_525].c_str(), err.c_str());
 		return;
 	}
-	xlog(XLG_SOUND, XLL_INFO, "drive sound: %s by %s", e->pack().name.c_str(), e->pack().author.c_str());
+	if (!e->add(ds_reader(ds_dir(conf.snd.drive.pack[DS_KIND_35])), err))
+		xlog(XLG_SOUND, XLL_WARN, "drive sound %s: %s", conf.snd.drive.pack[DS_KIND_35].c_str(), err.c_str());
+	e->seed((unsigned)QDateTime::currentMSecsSinceEpoch());
+	for (int i = 0; i < e->packs(); i++)
+		xlog(XLG_SOUND, XLL_INFO, "drive sound: %s by %s", e->pack(i).name.c_str(), e->pack(i).author.c_str());
 	delete dsPending.exchange(e);		// one the sound thread has not taken yet goes
 	dsWantRetake.store(1);			// the new engine knows nothing of the drives
 }
@@ -69,16 +129,17 @@ void ds_bench_hold() {
 
 // --- the emulation thread's: what the drives do
 
-enum {DS_STEP, DS_MOTOR, DS_DISK, DS_DOOR, DS_PLACE};
+enum {DS_STEP, DS_MOTOR, DS_DISK, DS_DOOR, DS_PLACE, DS_KIND};
 
 static struct {
 	Computer* comp;		// the machine the drives below are of; NULL: take them anew
-	int motors;		// the drives the motor line turns
+	unsigned motors;	// the drives the motor line turns, bit n drive n
 	struct {
 		int trk;
 		int insert;
 		int open;	// the door, opened by hand on the disk in
 		unsigned gen;
+		int kind;	// heard as: pack * 2 + in a case
 	} d[dsnd::DSND_DRIVES];
 } dp = {NULL, 0, {}};
 
@@ -101,17 +162,21 @@ void ds_poll(Computer* comp) {
 	DiskIF* dif = comp->dif;
 	bool anew = (dp.comp != comp);
 	dp.comp = comp;
-	int motors = 0;
+	unsigned motors = 0;
 	for (int i = 0; i < dsnd::DSND_DRIVES; i++) {
 		Floppy* f = dif->flp[i];
 		bool there = (dif->type != DIF_NONE) && f && f->fitted;
 		int trk = f ? f->trk : 0;
 		int insert = there ? f->insert : 0;
 		int open = there ? flp_door_open(f) : 0;
-		// the line turns every drive fitted, with a disk or not: one motor heard, louder for each
-		if (there && f->motor) motors++;
+		// the line turns every drive fitted, with a disk or not: one motor heard a kind, louder for each
+		if (there && f->motor) motors |= 1u << i;
 		unsigned gen = f ? f->gen : 0;
+		const xDriveSnd& ks = conf.snd.drive.drv[i];
+		int kind = ks.kind * 2 + (ks.inCase ? 1 : 0);
 		auto& was = dp.d[i];
+		if (anew || (kind != was.kind)) ds_send(DS_KIND, i, kind);	// before the drive is placed
+		was.kind = kind;
 		if (anew) {
 			ds_send(DS_PLACE, i, trk);
 		} else {
@@ -155,10 +220,11 @@ static void ds_event(long long arg) {
 	int kind = (int)(arg >> 40), drv = (int)((arg >> 32) & 0xff), val = (int)(unsigned)arg;
 	switch (kind) {
 		case DS_STEP: dsEng->step(drv, (val > 0) ? 1 : -1, abs(val)); break;
-		case DS_MOTOR: dsEng->motor(val); break;
+		case DS_MOTOR: dsEng->motors((unsigned)val); break;
 		case DS_DISK: dsEng->disk(drv, val != 0); break;
 		case DS_DOOR: dsEng->door(drv, val != 0); break;
 		case DS_PLACE: dsEng->place(drv, val); break;
+		case DS_KIND: dsEng->set_drive(drv, val >> 1, (val & 1) != 0); break;
 	}
 }
 
@@ -173,7 +239,6 @@ static bool ds_ready() {
 	}
 	dsSilent = false;
 	if (dsEng->rate() != conf.snd.rate) dsEng->set_rate(conf.snd.rate);
-	dsEng->set_case(conf.snd.drive.inCase != 0);
 	return true;
 }
 

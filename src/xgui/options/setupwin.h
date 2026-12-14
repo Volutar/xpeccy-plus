@@ -239,7 +239,6 @@ class SetupWin : public QDialog {
 		QCheckBox* chkMasterOn;
 		xMixSlider* sldChVol[SND_CH_COUNT];
 		QCheckBox* chkChOn[SND_CH_COUNT];
-		QComboBox* cbDriveSnd;
 		QCheckBox* chkDriveOn;
 		xMixSlider* sldDriveVol;
 		void sndClipShow();		// Master's percent red if the output clipped just before
@@ -298,6 +297,7 @@ class SetupWin : public QDialog {
 		QLabel* nxTapeSum;
 		QCheckBox* nxMouseOn;		// the Next's mouse row: this computer's mouse in use, or not
 		QList<QWidget*> drvRow[4];
+		QComboBox* cbDrvSnd[4];		// what each drive sounds like: DS_KIND_* * 2 + in a case
 		QComboBox* drvCountBox;
 		// screenshots
 		QString shdErrLog;		// the last shader load's errors, as the button beside the list shows them

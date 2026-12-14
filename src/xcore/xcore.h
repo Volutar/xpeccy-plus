@@ -953,6 +953,18 @@ typedef struct {
 #define SND_VOL_DRIVE_DEF	100	// ...and the drives
 enum {SND_CH_BEEP = 0, SND_CH_TAPE, SND_CH_AY, SND_CH_GS, SND_CH_SDRV, SND_CH_SAA, SND_CH_COUNT};
 
+// A floppy drive heard as one of the drive sound's packs, open or in a case (drivesound_app.cpp)
+enum {DS_KIND_525 = 0, DS_KIND_35, DS_KINDS};
+typedef struct {
+	int kind;		// DS_KIND_*
+	int inCase;
+} xDriveSnd;
+#define DS_DRIVES_DEF	"5.25-case"	// a machine's when its file says nothing
+// "5.25", "5.25-case", "3.5", "3.5-case" a drive from A, the last word for the drives after it
+void ds_kinds_read(const std::string& text, xDriveSnd* drv);
+std::string ds_kinds_text(const xDriveSnd* drv);	// ...the shortest that reads back the same
+std::string ds_kind_word(const xDriveSnd& d);
+
 typedef struct {
 	std::string id;
 	std::string name;
@@ -998,6 +1010,7 @@ typedef struct {
 	int disk;			// DIF_*
 	int ide;			// IDE_*
 	int drives;			// floppy drives on the cable, 1..4 from A
+	std::string drvSound;		// what they are heard as (ds_kinds_read), the shortest way of saying it
 	int divmmc;			// DIV_*: a divMMC on the edge connector
 	int divmmcRam;			// its SRAM, KB: 128 or 512
 	unsigned divmmcWr:1;		// its EEPROM jumper open: the EEPROM takes writes
@@ -1337,8 +1350,9 @@ struct xConfig {
 		struct {		// the floppy drives' sound (drivesound_app.cpp)
 			int on;
 			int vol;		// 0..SND_VOL_MAX
-			int inCase;		// muffled as by a case around the drives; else open, as recorded
-			std::string pack;	// one built in (its folder under res/drives), or a folder of one
+			// a pack a kind (DS_KIND_*): one built in (its folder under res/drives), or a folder of one
+			std::string pack[DS_KINDS];
+			xDriveSnd drv[4];	// what the running machine's drives are heard as (its drive.sound)
 		} drive;
 	} snd;
 	struct {

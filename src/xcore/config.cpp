@@ -493,8 +493,9 @@ void saveConfig() {
 	}
 	fprintf(cfile, "drive.on = %s\n", YESNO(conf.snd.drive.on));
 	fprintf(cfile, "drive.volume = %i\n", conf.snd.drive.vol);
-	fprintf(cfile, "drive.case = %s\n", YESNO(conf.snd.drive.inCase));
-	fprintf(cfile, "drive.pack = %s\n", conf.snd.drive.pack.c_str());
+	// a drive is open or in a case by its machine's drive.sound
+	fprintf(cfile, "drive.pack.5.25 = %s\n", conf.snd.drive.pack[DS_KIND_525].c_str());
+	fprintf(cfile, "drive.pack.3.5 = %s\n", conf.snd.drive.pack[DS_KIND_35].c_str());
 
 	// psg.frq and psg.stereo belong to the machine now and are not written here
 	// any more; an older config still sets them, the once
@@ -1166,8 +1167,9 @@ void loadConfig() {
 	}
 	conf.snd.drive.on = 0;		// off at first, as Fast Disk Access is on
 	conf.snd.drive.vol = SND_VOL_DRIVE_DEF;
-	conf.snd.drive.inCase = 1;
-	conf.snd.drive.pack = "fdd525";
+	conf.snd.drive.pack[DS_KIND_525] = "fdd525";
+	conf.snd.drive.pack[DS_KIND_35] = "fdd35";
+	ds_kinds_read(DS_DRIVES_DEF, conf.snd.drive.drv);
 	conf.ngsFile = "neogs111.rom";		// the NeoGS flash, every machine's
 // init palette
 	dbgPaletteDefaults();
@@ -1637,8 +1639,9 @@ void loadConfig() {
 					}
 					if (pnam=="drive.on") conf.snd.drive.on = arg.b;
 					if (pnam=="drive.volume") conf.snd.drive.vol = getRanged(arg.s, 0, SND_VOL_MAX);
-					if (pnam=="drive.case") conf.snd.drive.inCase = arg.b;
-					if ((pnam=="drive.pack") && !pval.empty()) conf.snd.drive.pack = pval;
+					// drive.pack: the 5.25" one, as before there was a 3.5" pack
+					if (((pnam=="drive.pack") || (pnam=="drive.pack.5.25")) && !pval.empty()) conf.snd.drive.pack[DS_KIND_525] = pval;
+					if ((pnam=="drive.pack.3.5") && !pval.empty()) conf.snd.drive.pack[DS_KIND_35] = pval;
 					if (pnam=="gs.neogs.rom") conf.ngsFile = pval;	// every machine's, read before one is built
 					// psg.frq and psg.stereo are read no more: an old global value
 					// would land on whatever machine is up and stay there as its own
