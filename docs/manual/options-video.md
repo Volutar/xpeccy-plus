@@ -379,7 +379,7 @@ The **?** button lists the command-line switches for recording:
   Each one turns on only its own end, `--video-auto` turns on both.
 - `--video-duration <t>` - every video stops after this long: `5:00`, `300` (seconds) or
   `15000f` (frames).
-- `--video-fade in|out|both` - 2-second fades from and to black, sound too; out needs a
-  duration.
+- `--video-fade in|out|both[:t]` - fades from and to black, sound too, 2 seconds or `t`
+  (`both:3`); out needs a duration.
 
 They apply to that run only. See [Command line](command-line.md).

@@ -300,9 +300,9 @@ code is in `%errorlevel%`.
 - `--video-duration T` - every video of the run stops after this much: `5:00`, `1:02:30`,
   `300` (seconds) or `15000f` (frames, 50 a second on most machines). It counts the video's
   own time, so fast loading in it does not cut it short.
-- `--video-fade in|out|both` - the video fades in from black and out to black, the sound
-  with it, over 2 seconds. A fade out needs `--video-duration`: it has to know where the end
-  is.
+- `--video-fade in|out|both[:T]` - the video fades in from black and out to black, the
+  sound with it, over 2 seconds, or over T written as for `--video-duration`: `both:3`,
+  `in:1.5`, `out:75f`. A fade out needs `--video-duration`: it has to know where the end is.
 
 For example, from the moment the loaded program reaches `#8000` to the next reset, into one
 file:
