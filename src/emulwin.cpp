@@ -1083,8 +1083,6 @@ MainWin::MainWin(QMainWindow* frm) {
 	leds[led_kbd].load(":/images/scanled.png");
 	leds[led_joy].load(":/images/joystick.png");
 	leds[led_mouse].load(":/images/mouse.png");
-	leds[led_disk_green].load(":/images/diskGreen.png");
-	leds[led_disk_red].load(":/images/diskRed.png");
 	leds[led_wav].load(":/images/wav.png");
 	osdImg[osd_fast].load(":/images/osd-time-fast.png");
 	osdImg[osd_rewind].load(":/images/osd-time-rewind.png");
@@ -2943,14 +2941,16 @@ void MainWin::drawIcons(QPainter& pnt) {
 	if (conf.led.disk && osd) {
 		for (int i = 0; i < 4; i++) {
 			if (comp->dif->flp[i] != comp->dif->fdc->flp) continue;		// the drive the controller has
-			if (diskLight[i] == SB_DISK_RD) pnt.drawImage(3, 90, leds[led_disk_green]);
-			if (diskLight[i] == SB_DISK_WR) pnt.drawImage(3, 90, leds[led_disk_red]);
+			int st = diskLight[i];
+			if ((st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN)) pnt.drawPixmap(3, 90, diskLightPix(i));
 		}
 	}
-	// kept for the next look at the lights
+	// kept for the next look at the lights; the motor only of the drive the controller has (the
+	// Beta's HLD turns every drive's)
 	for (int i = 0; i < 4; i++) {
 		Floppy* flp = comp->dif->flp[i];
-		flpSeen[i] |= (flp->rd ? 1 : 0) | (flp->wr ? 2 : 0) | ((flp->trk != flpTrk[i]) ? 4 : 0);
+		flpSeen[i] |= (flp->rd ? 1 : 0) | (flp->wr ? 2 : 0) | ((flp->trk != flpTrk[i]) ? 4 : 0)
+			| ((flp->motor && (flp == comp->dif->fdc->flp)) ? 8 : 0);
 		flpTrk[i] = flp->trk;
 		flp->rd = 0;
 		flp->wr = 0;
