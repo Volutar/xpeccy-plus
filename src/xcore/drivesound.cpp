@@ -761,6 +761,7 @@ Engine* Engine::load(const FileReader& rd, std::string& err) {
 		d.head.pk = p;
 	e->seed(1);
 	e->glide = 1.0f / (0.02f * p->rate);
+	e->motorHold = p->rate / 100;
 	e->set_rate(p->rate);
 	return e;
 }
@@ -826,10 +827,11 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
+// the drives the line turns, counted a group: heard
 void Engine::motors_heard() {
 	int n[DSND_GROUPS] = {0};
 	for (int i = 0; i < DSND_DRIVES; i++)
-		if (motorMask & (1u << i)) n[drv_[i].g]++;
+		if (motorHeard & (1u << i)) n[drv_[i].g]++;
 	for (int g = 0; g < DSND_GROUPS; g++) {
 		Group& G = grp[g];
 		if (n[g]) {
@@ -841,14 +843,22 @@ void Engine::motors_heard() {
 	quiet = 0;
 }
 
+// the first mask after the engine is made or silenced: the drives as they stand, at once
 void Engine::motors(unsigned mask) {
-	motorMask = mask & ((1u << DSND_DRIVES) - 1);
-	motors_heard();
+	motorAsked = mask & ((1u << DSND_DRIVES) - 1);
+	if (motorAnew) take_motor();
 }
 
 void Engine::motor(int count) {
 	count = std::max(0, std::min(count, (int)DSND_DRIVES));
 	motors((1u << count) - 1);
+}
+
+void Engine::take_motor() {
+	motorHeard = motorAsked;
+	motorAway = 0;
+	motorAnew = false;
+	motors_heard();
 }
 
 void Engine::one_shot(int drv, const Pcm* pcm) {
@@ -892,6 +902,9 @@ void Engine::silence() {
 		G.motorAmp = G.motorTo;
 		for (Chain& c : G.chain) c.clear();
 	}
+	motorAsked = motorHeard;	// a change pending is dropped...
+	motorAway = 0;
+	motorAnew = true;	// ...and the drives taken anew come in at once
 	memset(hist, 0, sizeof(hist));
 	quiet = QUIET_AFTER + 1;
 }
@@ -929,6 +942,11 @@ float Engine::src() {
 	float part[DSND_GROUPS][PARTS] = {};
 	bool live[DSND_GROUPS] = {false};	// a drive heard there, or its motor running down
 	bool any = false;
+	if (motorAsked != motorHeard) {
+		if (++motorAway > motorHold) take_motor();
+	} else if (motorAway > 0) {
+		motorAway--;
+	}
 	for (Drive& d : drv_) {
 		live[d.g] = true;
 		if (!d.head.idle()) {

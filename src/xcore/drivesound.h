@@ -197,7 +197,8 @@ public:
 	void set_drive(int drv, int pack, bool inCase);	// heard as that pack (none: 0), open or in a case
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
 	// the drives the motor line turns (bit n, drive n): one recording a pack and case, 10 log10 n
-	// dB up; motor(count), the first count drives
+	// dB up; motor(count), the first count drives. A change of the line is heard once it has
+	// stood 10 ms more than it stood back
 	void motors(unsigned mask);
 	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
@@ -220,6 +221,7 @@ private:
 	float src();					// one sample at the pack's rate
 	void one_shot(int drv, const Pcm* pcm);		// a disk's or a door's sound on a drive
 	void set_group(int g, const Pack* p);
+	void take_motor();				// the drives asked, now heard
 	void motors_heard();				// the motor line's drives, counted a group
 	std::vector<Pack*> pks;
 	// a pack open or in a case: the drives heard so share a motor and the filters
@@ -236,7 +238,10 @@ private:
 		OneShots disk;
 		int g = 0;			// its group: pack * 2 + in a case
 	} drv_[DSND_DRIVES];
-	unsigned motorMask = 0;
+	unsigned motorAsked = 0, motorHeard = 0;	// the drives the line turns, and those heard
+	int motorAway = 0;		// samples the line stood apart from what is heard, less those back
+	int motorHold = 0;		// ...at which it is heard: 10 ms
+	bool motorAnew = true;		// the next mask is taken at once
 	unsigned seedV = 1;
 	float glide = 0;		// the motor's level step a sample: 1.0 in 20 ms
 	long long now = 0;		// samples made at the pack's rate
