@@ -67,6 +67,7 @@ typedef struct {
 	QString tmpVideo;
 	QString tmpAudio;
 	int wavRate;		// what the wav's header says
+	double fps;		// the pictures handed over a second
 } vrecCmd;
 
 vrecCmd vrec_command(const xRecord&, int w, int h, int ns, int rate, double lock, const QString& path, bool quiet = true);

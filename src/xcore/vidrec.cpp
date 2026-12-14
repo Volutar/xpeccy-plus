@@ -91,7 +91,7 @@ static QImage vrScreen;
 static std::atomic<int> vrState(VREC_IDLE);
 static std::atomic<int> vrOn(0);	// pictures are wanted
 static std::atomic<int> vrGen(0);	// one per recording
-static std::atomic<int> vdReached(0);	// the writer had all the frames it takes: 1, the window was told: 2
+static std::atomic<bool> vdReached(false);	// the writer had all the frames it takes
 static vrWriter* vrThread = NULL;
 
 // set before vrOn, read by the emulation thread
@@ -441,6 +441,7 @@ vrecCmd vrec_command(const xRecord& rec, int w, int h, int ns, int rate, double 
 	// the encoder: raw pictures in, video alone out
 	int nominal = vrec_fps_of(rec.fps, ns);
 	QString fps = nominal ? QString::number(nominal) : QString("1000000000/%0").arg(ns);
+	cmd.fps = nominal ? nominal : (ns > 0) ? 1e9 / ns : 50.0;
 	int ow = w;
 	int oh = h;
 	if (rec.source == VREC_SRC_PICTURE) {
@@ -702,8 +703,7 @@ static void va_began() {
 
 int vrec_auto_tick() {
 	// --video-duration: the writer has had all of it
-	int full = 1;
-	if (vdReached.compare_exchange_strong(full, 2) && (vrState.load() == VREC_RUN))
+	if (vdReached.exchange(false) && (vrState.load() == VREC_RUN))
 		return VREC_AUTO_STOP;
 	int resets = xUserResets.load();
 	if (resets != vaResets) {
@@ -744,8 +744,7 @@ bool vrec_auto_starts() {
 	return vaEff[VA_START].on > 0;
 }
 
-// --video-out with an auto start: its first video goes to this file, the next
-// ones of the run beside it, "name 2.mp4", "name 3.mp4"...
+// --video-out with an auto start: the file, then "name 2.mp4", "name 3.mp4"...
 static QString vaOut;
 static int vaOutCount = 0;
 
@@ -758,7 +757,7 @@ void vrec_auto_out(const QString& file) {
 QString vrec_auto_out_file() {
 	if (vaOut.isEmpty() || (vaOutCount == 0)) return vaOut;
 	QFileInfo fi(vaOut);
-	QString name = QString("%0 %1").arg(fi.completeBaseName()).arg(vaOutCount + 1);
+	QString name = fi.completeBaseName() + " " + QString::number(vaOutCount + 1);
 	if (!fi.suffix().isEmpty()) name += "." + fi.suffix();
 	return fi.dir().filePath(name);
 }
@@ -769,25 +768,27 @@ void vrec_auto_out_used() {
 
 // DURATION AND FADES
 
-#define VR_FADE_SECS	2.0
+#define VD_SECS_MAX	1e7		// a length beyond this is a typo
 
-static double vdSecs = 0;	// --video-duration in seconds, or
-static long long vdFrames = 0;	// ...in frames; both 0: none
+// a length in seconds or in frames; both 0: none
+typedef struct {
+	double secs;
+	long long frames;
+} vdLen;
+
+static vdLen vdDuration = {0, 0};
+static vdLen vdFade = {2.0, 0};
 static bool vdFadeIn = false;
 static bool vdFadeOut = false;
-static double vdFadeSecs = VR_FADE_SECS;	// a fade's length in seconds, or
-static long long vdFadeFrames = 0;		// ...in frames
 
-// A length: 15000f in frames, else h:mm:ss, m:ss or seconds (300, 300s, 1.5),
-// each part a number. Above 0, or false
-static bool vd_time(const QString& str, double* secs, long long* frames) {
+// 15000f, or h:mm:ss, m:ss, seconds: 300, 300s, 1.5
+static bool vd_time(const QString& str, vdLen* len) {
 	QString txt = str.trimmed().toLower();
 	bool ok = false;
 	if (txt.endsWith('f')) {
 		long long n = txt.chopped(1).toLongLong(&ok);
-		if (!ok || (n < 1)) return false;
-		*frames = n;
-		*secs = 0;
+		if (!ok || (n < 1) || (n > VD_SECS_MAX)) return false;
+		*len = {0, n};
 		return true;
 	}
 	if (txt.endsWith('s')) txt.chop(1);
@@ -796,25 +797,31 @@ static bool vd_time(const QString& str, double* secs, long long* frames) {
 	if (parts.size() > 3) return false;
 	for (int i = 0; i < parts.size(); i++) {
 		double v = parts[i].toDouble(&ok);
-		if (!ok || (v < 0)) return false;
+		if (!ok || !qIsFinite(v) || (v < 0)) return false;
 		sum = sum * 60 + v;
 	}
-	if (sum <= 0) return false;
-	*secs = sum;
-	*frames = 0;
+	if ((sum <= 0) || (sum > VD_SECS_MAX)) return false;
+	*len = {sum, 0};
 	return true;
 }
 
-bool vrec_cli_duration(const QString& str) {
-	return vd_time(str, &vdSecs, &vdFrames);
+// frames at the encoder's input rate, 0: none
+static long long vd_frames(const vdLen& len, double fps) {
+	if (len.frames > 0) return len.frames;
+	if (len.secs > 0) return qMax(1LL, llround(len.secs * fps));
+	return 0;
 }
 
-// in|out|both, and after a colon its length: both:3, in:1.5, out:75f
+bool vrec_cli_duration(const QString& str) {
+	return vd_time(str, &vdDuration);
+}
+
+// in|out|both[:length]: both, both:3, in:1.5, out:75f
 bool vrec_cli_fade(const QString& str) {
 	QString txt = str.trimmed().toLower();
 	QString mode = txt.section(':', 0, 0);
 	if ((mode != "in") && (mode != "out") && (mode != "both")) return false;
-	if (txt.contains(':') && !vd_time(txt.section(':', 1), &vdFadeSecs, &vdFadeFrames))
+	if (txt.contains(':') && !vd_time(txt.section(':', 1), &vdFade))
 		return false;
 	vdFadeIn = (mode != "out");
 	vdFadeOut = (mode != "in");
@@ -822,14 +829,7 @@ bool vrec_cli_fade(const QString& str) {
 }
 
 bool vrec_fade_out_alone() {
-	return vdFadeOut && (vdSecs <= 0) && (vdFrames <= 0);
-}
-
-// The frames of video a recording takes, 0: no end set; fps: the encoder's input rate
-static long long vd_limit(double fps) {
-	if (vdFrames > 0) return vdFrames;
-	if (vdSecs > 0) return qMax(1LL, llround(vdSecs * fps));
-	return 0;
+	return vdFadeOut && !vd_frames(vdDuration, 1.0);
 }
 
 // START / STOP
@@ -879,15 +879,13 @@ bool vrec_start(Computer* comp, const QString& image, int scrW, int scrH, QStrin
 	vrWriter* wr = new vrWriter;
 	wr->prog = prog;
 	wr->cmd = cmd;
-	// the encoder's input rate, which the duration and the fades count in
-	int nominal = vrec_fps_of(rec.fps, (int)llround(emFrame0));
-	double fps = nominal ? nominal : 1e9 / emFrame0;
-	wr->limit = vd_limit(fps);
-	long long fade = (vdFadeFrames > 0) ? vdFadeFrames : qMax(1LL, llround(vdFadeSecs * fps));
-	if (wr->limit > 0) fade = qMin(fade, wr->limit / 2);	// a short one: half of it each
+	wr->limit = vd_frames(vdDuration, cmd.fps);
+	long long fade = vd_frames(vdFade, cmd.fps);
+	// no longer than the video, each of two half of it
+	if (wr->limit > 0) fade = qMin(fade, (vdFadeIn && vdFadeOut) ? wr->limit / 2 : wr->limit);
 	wr->fadeIn = vdFadeIn ? fade : 0;
 	wr->fadeOut = (vdFadeOut && (wr->limit > 0)) ? fade : 0;
-	vdReached.store(0);
+	vdReached.store(false);
 
 	{
 		QMutexLocker lock(&vrMutex);
@@ -913,8 +911,8 @@ bool vrec_start(Computer* comp, const QString& image, int scrW, int scrH, QStrin
 	xlog(XLG_VIDEO, XLL_INFO, "recording to %s", cmd.out.toLocal8Bit().data());
 	xlog(XLG_VIDEO, XLL_DEBUG, "%s", vrec_command_line(cmd.enc).toLocal8Bit().data());
 	if (wr->limit || wr->fadeIn || wr->fadeOut)
-		xlog(XLG_VIDEO, XLL_INFO, "recording: %lld frames at most, fades %lld in, %lld out",
-			wr->limit, wr->fadeIn, wr->fadeOut);
+		xlog(XLG_VIDEO, XLL_INFO, "recording: %d frames at most, fades %d in, %d out",
+			(int)wr->limit, (int)wr->fadeIn, (int)wr->fadeOut);
 	wr->start();
 	return true;
 }
@@ -1089,8 +1087,7 @@ static void wav_put(std::vector<short>& buf, sndPair lev) {
 	buf.push_back((short)qBound(-32768, lev.right, 32767));
 }
 
-// A fade's gain at t frames of video from the start: up from 0 over the first
-// fadeIn, down to 0 over the last fadeOut before the limit
+// a fade's gain t frames in: 0 to 1 over fadeIn, 1 to 0 over the fadeOut before limit
 static double vd_gain(double t, long long fadeIn, long long fadeOut, long long limit) {
 	double g = 1.0;
 	if (fadeIn > 0) g = qMin(g, t / fadeIn);
@@ -1180,16 +1177,20 @@ void vrWriter::run() {
 			continue;
 		}
 		if (ok) {
-			// frames it stands for, short of the duration
 			int copies = job->copies;
-			if ((limit > 0) && (frames + copies > limit)) copies = (int)(limit - frames);
+			double smp = job->smp;
+			long long n = (long long)job->snd.size();
+			// cut short by the duration, the sound with the frames kept
+			if ((limit > 0) && (frames + copies > limit)) {
+				int keep = (int)(limit - frames);
+				smp = smp * keep / copies;
+				n = n * keep / copies;
+				copies = keep;
+			}
 			// the sound, fitted to the time the pictures stand for
-			expect += (copies == job->copies) ? job->smp : job->smp * copies / job->copies;
+			expect += smp;
 			long long want = llround(expect) - written;
 			if (want < 0) want = 0;
-			long long n = (long long)job->snd.size();
-			// cut short by the duration: the sound of the frames kept, not all of it squeezed in
-			if (copies < job->copies) n = n * copies / job->copies;
 			abuf.clear();
 			if ((n > 0) && (std::llabs(n - want) <= 2 + want / 100)) {
 				for (long long i = 0; i < n; i++) wav_put(abuf, job->snd[i]);
@@ -1231,7 +1232,7 @@ void vrWriter::run() {
 			if (screenPic.isEmpty()) screenPic = screen_frame(QImage());
 			const QByteArray& pic = job->pic.isEmpty() ? screenPic : job->pic;
 			for (int i = 0; ok && (i < copies); i++) {
-				// a picture shows from frame i to i + 1: in from black, out to black
+				// a picture shows from frames to frames + 1: in from black, out to black
 				double g = fading ? vd_gain(frames, fadeIn, 0, limit) * vd_gain(frames + 1, 0, fadeOut, limit) : 1.0;
 				enc.write((g < 1.0) ? vd_dim(pic, g) : pic);
 				while (ok && (enc.bytesToWrite() > 0)) {
@@ -1239,8 +1240,10 @@ void vrWriter::run() {
 				}
 				frames++;
 			}
-			if ((limit > 0) && (frames >= limit) && !vdReached.exchange(1))
-				xlog(XLG_VIDEO, XLL_INFO, "recording: duration reached, %lld frames", frames);
+			if ((limit > 0) && (frames >= limit)) {
+				vdReached.store(true);
+				xlog(XLG_VIDEO, XLL_INFO, "recording: duration reached, %d frames", (int)frames);
+			}
 			tail = (tail + enc.readAllStandardError()).right(VR_TAIL);
 			if (!ok || (enc.state() != QProcess::Running)) {
 				ok = false;
