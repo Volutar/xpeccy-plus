@@ -254,17 +254,16 @@ part that you can switch off, and then it costs nothing:
   through - **By machine**, a 48K's on a 48K and a 128K's on the others, or always a
   **128K**'s, whose color pattern stands still (programs that paint with it, such as
   Chromatrons Attack, need this one), or always a **48K**'s, whose pattern crawls;
-  **Crawl**, how many times a second a 48K's colors turn at fine detail - each real 48K
-  has a speed of its own, set by its two crystals; **Phase**, one of the eight ways a
-  128K's pattern can fall (the machine picks one at power-on), numbered P1 - P8 as a
-  phase test program on a real +2 numbers
-  them; **Field order**, the other thing the machine picks at power-on: which of two frames
-  starts the switch of the color's sign from line to line. Only a picture that changes
-  every frame shows it, such as the rainbow tests: with the other order, their colors come
-  in the reverse order. A snapshot opens the same way each time, but a program loaded from
-  tape may start on either frame and need the other order; **Shimmer**, how much of the
-  pattern's flicker from frame to frame shows; **Interference**, a wave that pushes the
-  lines aside;
+  **Crawl**, how many times a second a 48K's colors turn at fine detail (its two crystals
+  set the speed, so each real 48K has its own); **Phase**, one of the eight ways a 128K's
+  pattern can fall (the machine picks one at power-on), numbered P1 - P8 as a phase test
+  program on a real +2 numbers them; **Field order**, the other thing the machine picks at
+  power-on: which of two frames starts the switch of the color's sign from line to line.
+  Only a picture that changes every frame shows it, such as the rainbow tests: with the
+  other order, their colors come in the reverse order. A snapshot opens the same way each
+  time, but a program loaded from tape may start on either frame and need the other order;
+  **Shimmer**, how much of the pattern's flicker from frame to frame shows;
+  **Interference**, a wave that pushes the lines aside;
 - **Mask** - **Aperture grille**, **Slot mask** or **Shadow mask**, its **Strength** and
   **Fineness**: how many triads of the mask a dot of the picture has. The mask is drawn in
   whole screen pixels, so in a small window it is coarser than the number says. **Size**
