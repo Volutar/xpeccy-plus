@@ -113,3 +113,8 @@ bool vrec_auto_starts();		// the auto start is on, the command line over the set
 void vrec_auto_out(const QString&);	// --video-out with an auto start: the file it records into
 QString vrec_auto_out_file();		// the next auto video's file, empty: the settings' name
 void vrec_auto_out_used();		// ...it was started
+// --video-duration T: 5:00, 1:02:30, 300 or 300s, 15000f; every recording of the run
+bool vrec_cli_duration(const QString&);
+// --video-fade in|out|both
+bool vrec_cli_fade(const QString&);
+bool vrec_fade_out_alone();		// a fade-out asked for with no duration to end it

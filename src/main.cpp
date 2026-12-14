@@ -110,6 +110,8 @@ void help() {
 	printf("\t\t\t(#6000 alone is ==#6000); turns on the start only, --video-auto both\n");
 	printf("--video-autostop AT\tstop at a reset, or the PC against an address: reset | ==#0000\n");
 	printf("\t\t\tturns on the stop only; \"<=\" below #4000 stops at once: interrupts and ROM calls run there\n");
+	printf("--video-duration T\tevery video at most this long: 5:00 | 1:02:30 | 300 (seconds) | 15000f (frames)\n");
+	printf("--video-fade in|out|both\n\t\t\t2 s from and to black, picture and sound; out needs --video-duration\n");
 	printf("--style\t\t\tMacOSX only: use native qt style, else 'fusion' will be forced\n");
 	printf("--no-gl\t\t\tdraw the picture without OpenGL, and so with no shader\n");
 	printf("--no-update-check\tdo not look for a newer version this run\n");
@@ -1126,6 +1128,14 @@ int main(int ac,char** av) {
 			if ((i >= ac) || !vrec_auto_cli_stop(QString::fromLocal8Bit(av[i])))
 				cli_warn("--video-autostop needs reset or an address, as ==#0000");
 			i++;
+		} else if (!strcmp(parg,"--video-duration")) {
+			if ((i >= ac) || !vrec_cli_duration(QString::fromLocal8Bit(av[i])))
+				cli_warn("--video-duration needs a time or frames, as 5:00, 300 or 15000f");
+			i++;
+		} else if (!strcmp(parg,"--video-fade")) {
+			if ((i >= ac) || !vrec_cli_fade(QString::fromLocal8Bit(av[i])))
+				cli_warn("--video-fade needs in, out or both");
+			i++;
 		} else if (!strcmp(parg,"--panic")) {
 			compflags |= CFLG_PANIC;
 		} else if (!strcmp(parg,"--dezog")) {
@@ -1400,6 +1410,8 @@ int main(int ac,char** av) {
 	media_autorun(conf.zx, astart);
 	game_restamp();		// its reset starts the game, not ends it
 	vrec_auto_apply();
+	if (vrec_fade_out_alone())
+		cli_warn("--video-fade: a fade-out needs --video-duration, only a known end can fade");
 	// with an auto start --video-out names its file, else it records from the start
 	if (!vidOut.isEmpty() && vrec_auto_starts()) {
 		vrec_auto_out(vidOut);
