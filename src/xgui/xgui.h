@@ -8,6 +8,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QGroupBox>
 #include <QGridLayout>
@@ -34,6 +35,8 @@ void shitHappens(const char*);
 // a page of the manual (the package's copy, else the web's) and a part of it
 QUrl manual_url(const QString& page = QString(), const QString& part = QString());
 bool areSure(const char*);
+void boxFitButtons(QMessageBox& box);	// as wide as their text under a style sheet
+bool fdaTurnOff(QWidget* parent);
 void showInfo(const char*);
 
 int getRFIData(QComboBox*);

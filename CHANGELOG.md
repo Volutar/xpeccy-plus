@@ -18,10 +18,10 @@ before that point is upstream's history and is not repeated here.
   in, for programs that ask for it - in the drive's menu, in the Disk Manager, or by a key you
   assign.
 - **Drive sound**: the floppy drives are heard - the head stepping and seeking, the motor, a disk
-  put in and taken out, the door opened and shut - from recordings of a real 5.25" drive.
-  Options > Sound sets its volume and whether the drives sound bare or inside a computer's
-  case; Media > Drive Sound switches it on and off; a pack of your own sets the levels. Off by
-  default. *(recordings, and the way the pieces join, by Volutar)*
+  put in and taken out, the door opened and shut - from recordings of real 5.25" and 3.5"
+  drives, bare or in a case, set for each drive on Machine: Floppy Disk. Media > Drive Sound
+  switches it on and offers to turn Fast Disk Access off; a pack of your own sets the levels.
+  Off by default. *(recordings, and the way the pieces join, by Volutar)*
 - **Volumes as a mixer**: Options > Sound > Volumes has a box for each device that takes it out
   of the sound and recordings, and its volume in percent. A device can go up to 200%: the slider
   turns yellow past 100% and red past 150%. A clip is written to the log, and Master's percent

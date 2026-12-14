@@ -108,6 +108,7 @@ is skipped without a word.
 | `disk` | `none` `trdos` `plus3` | disk interface |
 | `ide` | `none` `nemo` `nemo-a8` `nemo-evo` `smuc` `smuc2` `atm` `profi` | `smuc` the original, its ports only while TR-DOS is paged; `smuc2` a home-made SMUC 2.x, the same ports in any ROM |
 | `drives` | 1..4 | floppy drives on the cable, from A; 2 if absent. A drive left out is not there at all: no disk goes in, and a restore finds no track 0 |
+| `drive.sound` | `5.25` `5.25-case` `3.5` `3.5-case`, a word a drive from A | what each drive sounds like with Drive Sound on, open or in a case; the last word for the drives after it; `5.25-case` if absent. Not part of the machine: it never moves netplay's signature |
 
 ### `[input]`
 

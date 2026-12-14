@@ -282,7 +282,7 @@ static const struct {
 	{"psg.stereo", "sound"}, {"gs", "sound"},
 	{"saa", "sound"}, {"soundrive", "sound"}, {"beeper", "sound"}, {"beeper.mic", "sound"},
 	{"psg.layout", "sound"}, {"board.filter", "sound"},
-	{"disk", "storage"}, {"ide", "storage"}, {"drives", "storage"},
+	{"disk", "storage"}, {"ide", "storage"}, {"drives", "storage"}, {"drive.sound", "storage"},
 	{"divmmc", "storage"}, {"divmmc.ram", "storage"}, {"divmmc.eeprom", "storage"},
 	{"zcontroller", "storage"},
 	{"mouse", "input"}, {"mouse.wheel", "input"}, {"joy", "input"}, {"joy.buttons", "input"},
@@ -435,6 +435,7 @@ static void mac_defaults(xMachine& mac) {
 	mac.disk = DIF_NONE;
 	mac.ide = IDE_NONE;
 	mac.drives = 2;		// more is rare enough to be asked for
+	mac.drvSound = DS_DRIVES_DEF;
 	mac.divmmc = DIV_NONE;
 	mac.divmmcRam = 128;
 	mac.divmmcWr = 0;
@@ -526,6 +527,11 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			if (nam == "disk") mac.disk = mac_word(diskTab, val, DIF_NONE, id);
 			else if (nam == "ide") mac.ide = mac_word(ideTab, val, IDE_NONE, id);
 			else if (nam == "drives") mac.drives = toLimits(arg.i, 1, 4);
+			else if (nam == "drive.sound") {
+				xDriveSnd d[4];
+				ds_kinds_read(val, d);
+				mac.drvSound = ds_kinds_text(d);
+			}
 			else if (nam == "divmmc") mac.divmmc = mac_word(divTab, val, DIV_NONE, id);
 			else if (nam == "divmmc.ram") mac.divmmcRam = (arg.i > 128) ? 512 : 128;
 			else if (nam == "divmmc.eeprom") mac.divmmcWr = (val == "writable") ? 1 : 0;
@@ -571,7 +577,7 @@ static const char* const nextOwnKeys[] = {
 	"geometry", "contPattern", "earlyTiming", "4t-border", "snow", "snow.crash", "floatbus", "ULAplus", "DDpal",
 	"psg.count", "psg.type", "psg.frq", "psg.stereo", "gs", "saa", "soundrive", "beeper", "beeper.mic",
 	"psg.layout", "board.filter",		// it follows Global: its stereo is its software's
-	"disk", "drives", "ide", "mouse.wheel", "joy", "joy.buttons", NULL
+	"disk", "drives", "drive.sound", "ide", "mouse.wheel", "joy", "joy.buttons", NULL
 };
 
 static bool mac_next_owns_key(const std::string& name) {
@@ -1685,6 +1691,7 @@ static void mac_from_def(const xMachine* mac) {
 	comp->keyb->pcmode = mac->scantab;
 	conf.layName = mac->geometry;
 	conf.snd.own = mac->snd;
+	ds_kinds_read(mac->drvSound, conf.snd.drive.drv);
 	xm_snd_apply();
 }
 
@@ -1936,6 +1943,7 @@ static bool mac_sig_line(const xMacLine& ln) {
 	if (ln.sect == "rom") return ln.name == "banks";		// the files go by their hashes
 	if ((ln.sect == "sound") && ((ln.name == "psg.layout") || (ln.name == "board.filter"))) return false;
 	if ((ln.sect == "video") && (ln.name == "border.any")) return false;
+	if ((ln.sect == "storage") && (ln.name == "drive.sound")) return false;
 	return true;
 }
 
@@ -2198,6 +2206,11 @@ bool xm_borrow_find(const std::string& sig, const std::string& hints, std::strin
 		if (why) *why = "this build has no " + mac.hw + " core";
 		return false;
 	}
+	// the drives as this player hears them (no part of the signature): its own machine of that
+	// name, else the first of that core
+	const xMachine* own = xm_find(id);
+	if (!own) own = xm_find_by_core(mac.hw);
+	if (own) mac.drvSound = own->drvSound;
 	// each ROM: the host's offset and file name to look by first; names only compared
 	if (hints.size() <= XM_SIG_MAX) {
 		for (const QString& h : QString::fromStdString(hints).split('\n', X_SkipEmptyParts)) {
@@ -2431,6 +2444,8 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPick
 	int drives = 0;
 	while ((drives < 4) && comp->dif->flp[drives]->fitted) drives++;
 	mac_put(out, "drives", drives, mac->drives);
+	if (withPicks)		// how the drives sound is not what the machine does
+		mac_put(out, "drive.sound", ds_kinds_text(conf.snd.drive.drv), mac->drvSound);
 	mac_put(out, "ide", mac_word_name(ideTab, comp->ide->cfg), mac_word_name(ideTab, mac->ide));
 	if (hw_takes_divmmc(comp->hw)) {	// elsewhere the board is off whatever the file says
 		mac_put(out, "divmmc", mac_word_name(divTab, comp->div->model), mac_word_name(divTab, mac->divmmc));

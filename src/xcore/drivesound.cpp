@@ -116,10 +116,11 @@ static bool read_rows(const FileReader& rd, const std::string& name, std::vector
 
 // a step's file and its cue: "step_start step_end window_start window_end" a line, the head
 // played up to the window and the tail after it
+// "first-last": the lines taken (from 0), the others no steps
 static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, int set, std::string& err) {
 	std::vector<std::string> w = words(spec);
-	if (w.size() != 2) {
-		err = "steps: a recording and its cue";
+	if ((w.size() != 2) && (w.size() != 3)) {
+		err = "steps: a recording, its cue and the lines taken";
 		return false;
 	}
 	Pcm o;
@@ -135,8 +136,18 @@ static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, 
 			return false;
 		}
 	}
-	long base = rows[0][0];
-	for (const std::vector<long>& r : rows) {
+	long base = rows[0][0];		// where the recording starts: the first line, taken or not
+	long lo = 0, hi = (long)rows.size() - 1;
+	if (w.size() == 3) {
+		size_t dash = w[2].find('-');
+		if ((dash == std::string::npos) || !to_int(w[2].substr(0, dash), &lo) || !to_int(w[2].substr(dash + 1), &hi)
+				|| (lo < 0) || (lo > hi) || (hi >= (long)rows.size())) {
+			err = w[1] + ": no lines " + w[2];
+			return false;
+		}
+	}
+	for (long i = lo; i <= hi; i++) {
+		const std::vector<long>& r = rows[i];
 		long a = r[0] - base, e = r[1] - base, b = r[2] - base, c = r[3] - base;
 		if ((a < 0) || (a > b) || (b > c) || (c > e) || (e > (long)o.size())) {
 			err = w[1] + ": a step outside " + w[0];
@@ -147,9 +158,39 @@ static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, 
 		while ((z < (int)h.size()) && (h[z] == 0)) z++;
 		pk.lead[set].push_back(z);
 		pk.head[set].push_back(h);
+		pk.win[set].push_back(Pcm(o.begin() + b, o.begin() + c));
 		pk.tail[set].push_back(Pcm(o.begin() + c, o.begin() + e));
 	}
 	return true;
+}
+
+// a motor's recordings, one or more
+static bool read_list(const FileReader& rd, const std::string& key, const std::string& spec, int rate,
+		std::vector<Pcm>& out, std::string& err) {
+	out.clear();
+	std::vector<std::string> names = words(spec);
+	if (names.size() > DSND_PIECES) {
+		err = "pack.conf: " + key + " names more than " + std::to_string((int)DSND_PIECES) + " recordings";
+		return false;
+	}
+	for (const std::string& name : names) {
+		out.push_back(Pcm());
+		if (!read_audio(rd, name, rate, out.back(), err)) return false;
+	}
+	if (out.empty()) {
+		err = "pack.conf: " + key + " names no recording";
+		return false;
+	}
+	return true;
+}
+
+int Pack::piece_kind(const Pcm* p) const {
+	if (!p) return PIECE_NONE;
+	if (p == &motorFirst) return PIECE_START;
+	const std::vector<Pcm>* v[3] = {&motorStart, &motorLoop, &motorEnd};
+	for (int k = 0; k < 3; k++)
+		if (!v[k]->empty() && (p >= v[k]->data()) && (p < v[k]->data() + v[k]->size())) return k;
+	return PIECE_NONE;
 }
 
 // the seek and its cue table: a line a piece boundary, the third number where it was found
@@ -214,9 +255,14 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	rate = (int)num("rate", 44100, 8000, 192000);
 	std::string sIn = need("steps.in"), sOut = need("steps.out"), mIn = need("seek.in"), mOut = need("seek.out");
 	std::string ms = need("motor.start"), ml = need("motor.loop"), me = need("motor.end");
+	std::string mf = kv["motor.start.first"];
 	std::string di = need("disk.in"), dout = need("disk.out");
 	std::string dro = kv["door.open"], drs = kv["door.shut"];	// none: the door is not heard
 	double seekMs = num("seek.ms", 6, 1, 100);
+	knock = (int)num("seek.knock", 4, 0, 100);
+	std::string wh = kv["steps.whole"];
+	if ((wh != "") && (wh != "yes") && (wh != "no") && err.empty()) err = "pack.conf: steps.whole is yes or no";
+	whole = (wh == "yes");
 	gain[PART_HEAD] = db(num("gain.head", 0, -60, 24));
 	gain[PART_MOTOR] = db(num("gain.motor", 0, -60, 24));
 	gain[PART_DISK] = db(num("gain.disk", 0, -60, 24));
@@ -224,8 +270,10 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	if (!err.empty()) return false;
 	if (!read_steps(rd, sIn, *this, DIR_IN, err) || !read_steps(rd, sOut, *this, DIR_OUT, err)
 			|| !read_seek(rd, mIn, *this, DIR_IN, err) || !read_seek(rd, mOut, *this, DIR_OUT, err)
-			|| !read_audio(rd, ms, rate, motorStart, err) || !read_audio(rd, ml, rate, motorLoop, err)
-			|| !read_audio(rd, me, rate, motorEnd, err)
+			|| !read_list(rd, "motor.start", ms, rate, motorStart, err)
+			|| !read_list(rd, "motor.loop", ml, rate, motorLoop, err)
+			|| !read_list(rd, "motor.end", me, rate, motorEnd, err)
+			|| (!mf.empty() && !read_audio(rd, mf, rate, motorFirst, err))
 			|| !read_audio(rd, di, rate, diskIn, err) || !read_audio(rd, dout, rate, diskOut, err)
 			|| (!dro.empty() && !read_audio(rd, dro, rate, doorOpen, err))
 			|| (!drs.empty() && !read_audio(rd, drs, rate, doorShut, err)))
@@ -236,9 +284,11 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 		err = "the steps and the seek's pieces do not count the same tracks";
 		return false;
 	}
-	if (motorLoop.empty()) {
-		err = ml + ": empty";
-		return false;
+	for (const Pcm& p : motorLoop) {
+		if (p.empty()) {
+			err = "pack.conf: motor.loop has an empty recording";
+			return false;
+		}
 	}
 	lat = 0;
 	for (int s = 0; s < 2; s++)
@@ -346,7 +396,7 @@ int HeadLayer::sidx(int t, int dir) const {
 
 // the piece for a step from t (k: clamped); chained past the pack, an edge pair by parity
 int HeadLayer::mid_idx(int t, int dir, int k, bool chained) {
-	int T = pk->tracks, s = OUT_START;
+	int T = pk->tracks, s = pk->knock;
 	bool past = (dir > 0) ? (t >= T) : (t > T);
 	bool back = (dir < 0) && (T - t < s) && lastPast;	// outwards over T-3..T, from past it
 	bool armed = edge && (T >= s + 4);			// a pack too short plays the clamped pieces
@@ -433,7 +483,8 @@ void HeadLayer::take_mid(bool chained) {
 	if (mids) mids->push_back({set, m});
 	if (midChained) midChained->push_back(chained);
 	assert((m >= 0) && (m < pk->tracks));
-	start(&pk->mid[set][m], 0, MID);
+	// a step after its own head: its recorded window, with its head and tail the step as recorded
+	start((pk->whole && !chained) ? &pk->win[set][k] : &pk->mid[set][m], 0, MID);
 	stats.played++;
 }
 
@@ -510,9 +561,29 @@ void MotorLayer::clear() {
 	on = false;
 	state = OFF;
 	cur = Seg();
+	curKind = PIECE_NONE;
 	gain = 1.0;
 	gainStep = 1.0;
 	after = nullptr;
+}
+
+const Pcm* MotorLayer::pick(const std::vector<Pcm>& v) {
+	if (v.size() < 2) return v.empty() ? nullptr : &v[0];
+	rng ^= rng << 13;
+	rng ^= rng >> 17;
+	rng ^= rng << 5;
+	return &v[rng % v.size()];
+}
+
+void MotorLayer::pick_on() {
+	pStart = (first && !pk->motorFirst.empty()) ? &pk->motorFirst : pick(pk->motorStart);
+	// the loop is the disk's own sound: picked again only after a disk is put in
+	if (first || !pLoop) pLoop = pick(pk->motorLoop);
+	first = false;
+}
+
+void MotorLayer::pick_off() {
+	pEnd = pick(pk->motorEnd);
 }
 
 // the RMS of s[a, b), clipped to it; 0 for nothing
@@ -528,15 +599,17 @@ static float rms(const Pcm& s, int a, int b) {
 // how fast the motor turns at sample at of p: the share of a start played, of an end left;
 // a start of nothing is full speed, an end of nothing rest
 float MotorLayer::speed(const Pcm* p, int at) const {
-	if (p != &pk->motorStart && p != &pk->motorEnd) return 1.0f;
+	int kind = pk->piece_kind(p);
+	if ((kind != PIECE_START) && (kind != PIECE_END)) return 1.0f;
 	int n = (int)p->size();
 	float f = n ? std::max(0, std::min(at, n)) / (float)n : 1.0f;
-	return (p == &pk->motorStart) ? f : 1.0f - f;
+	return (kind == PIECE_START) ? f : 1.0f - f;
 }
 
 // p from sample from, at level g, rising to 1 by its end, the same dB each sample
-void MotorLayer::play(const Pcm* p, int from, float g) {
+void MotorLayer::play(const Pcm* p, int kind, int from, float g) {
 	cur = Seg::whole(p, from);
+	curKind = kind;
 	gain = std::max(GAIN_FLOOR, (double)g);
 	gainStep = (cur.end > cur.pos) ? pow(1.0 / gain, 1.0 / (cur.end - cur.pos)) : 1.0;
 }
@@ -563,8 +636,9 @@ int MotorLayer::cut_from(const Pcm& s, int i, int reach) const {
 }
 
 void MotorLayer::splice(const Pcm* to, int st) {
+	int kind = (st == START) ? PIECE_START : PIECE_END;
 	if (!cur.live()) {
-		play(to);
+		play(to, kind);
 		state = (decltype(state))st;
 		after = nullptr;
 		return;
@@ -574,9 +648,9 @@ void MotorLayer::splice(const Pcm* to, int st) {
 	// a start cut short, or an end: the other comes in at the same speed, at its crossing
 	int n = (int)to->size(), from = 0;
 	float g = 1.0f;
-	if (cur.p != &pk->motorLoop) {
+	if (curKind != PIECE_LOOP) {
 		float sp = speed(cur.p, cur.end);
-		from = std::min(n, (int)(((to == &pk->motorStart) ? sp : 1.0f - sp) * n));
+		from = std::min(n, (int)(((kind == PIECE_START) ? sp : 1.0f - sp) * n));
 		// ...as loud as the piece cut, never louder than recorded: 10 ms either side; with no
 		// crossing within 10 ms (an offset) it comes in where it is, the level's rise covering it
 		int w = std::max(1, pk->rate / 100);
@@ -592,31 +666,36 @@ void MotorLayer::splice(const Pcm* to, int st) {
 	after = to;
 	afterFrom = from;
 	afterGain = g;
+	afterKind = kind;
 	state = (decltype(state))st;
 }
 
 float MotorLayer::next() {
 	if (((state == START) || (state == RUN)) && !on && !after) {
-		splice(&pk->motorEnd, END);
+		pick_off();
+		splice(pEnd, END);
 	} else if ((state == END) && on && !after) {
-		splice(&pk->motorStart, START);
+		pick_on();
+		splice(pStart, START);
 	} else if ((state == OFF) && on) {
-		play(&pk->motorStart);
+		pick_on();
+		play(pStart, PIECE_START);
 		state = START;
 	}
 	while (!cur.live()) {
 		if (after) {
-			play(after, afterFrom, afterGain);
+			play(after, afterKind, afterFrom, afterGain);
 			after = nullptr;
 			continue;
 		}
 		if ((state == START) || (state == RUN)) {
 			if (!on) {			// a start over (or none) and the motor off: it runs down
-				play(&pk->motorEnd);
+				pick_off();
+				play(pEnd, PIECE_END);
 				state = END;
 				continue;
 			}
-			play(&pk->motorLoop);
+			play(pLoop, PIECE_LOOP);
 			state = RUN;
 			continue;
 		}
@@ -662,19 +741,83 @@ float OneShots::next() {
 
 // --- the engine
 
+Engine::~Engine() = default;
+
+void Engine::set_group(int g, const Pack* p) {
+	Group& G = grp[g];
+	G.pk = p;
+	G.inCase = (g & 1) != 0;
+	G.motor.pk = p;
+	G.motor.pLoop = nullptr;		// one of the pack before: picked anew
+	for (int i = 0; i < PARTS; i++) G.chain[i] = p->chain[i];
+}
+
 Engine* Engine::load(const FileReader& rd, std::string& err) {
+	std::unique_ptr<Pack> own(new Pack);
+	if (!own->load(rd, err)) return nullptr;
+	const Pack* p = own.get();
 	Engine* e = new Engine;
-	if (!e->pk.load(rd, err)) {
-		delete e;
-		return nullptr;
-	}
+	e->pks.push_back(std::move(own));
+	for (int g = 0; g < DSND_GROUPS; g++)
+		e->set_group(g, p);		// a pack not there: heard as this one
 	for (Drive& d : e->drv_)
-		d.head.pk = &e->pk;
-	e->motor_.pk = &e->pk;
-	e->glide = 1.0f / (0.02f * e->pk.rate);
-	e->motorHold = e->pk.rate / 100;
-	e->set_rate(e->pk.rate);
+		d.head.pk = p;
+	e->seed(1);
+	e->glide = 1.0f / (0.02f * p->rate);
+	e->motorHold = p->rate / 100;
+	e->set_rate(p->rate);
 	return e;
+}
+
+bool Engine::add(const FileReader& rd, std::string& err) {
+	if ((int)pks.size() >= DSND_PACKS) {
+		err = "no room for another pack";
+		return false;
+	}
+	std::unique_ptr<Pack> own(new Pack);
+	if (!own->load(rd, err)) return false;
+	if (own->rate != pks[0]->rate) {
+		err = "not at " + std::to_string(pks[0]->rate) + " Hz, the first pack's rate";
+		return false;
+	}
+	const Pack* p = own.get();
+	int n = (int)pks.size();
+	pks.push_back(std::move(own));
+	set_group(n * 2, p);
+	set_group(n * 2 + 1, p);
+	seed(seedV);
+	return true;
+}
+
+void Engine::seed(unsigned s) {
+	seedV = s;
+	for (int g = 0; g < DSND_GROUPS; g++) {
+		// by open or in a case, not by pack: a pack picks alike as the first or the second
+		unsigned r = (s + 0x9e3779b9u * (unsigned)((g & 1) + 1)) * 2654435761u;
+		grp[g].motor.rng = r ? r : 1;
+	}
+}
+
+void Engine::set_drive(int drv, int pack, bool inCase) {
+	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
+	if ((pack < 0) || (pack >= (int)pks.size())) pack = 0;
+	int g = pack * 2 + (inCase ? 1 : 0);
+	Drive& d = drv_[drv];
+	if (g == d.g) return;
+	bool used = false;		// heard there before: its filters ring on
+	for (int i = 0; i < DSND_DRIVES; i++)
+		if ((i != drv) && (drv_[i].g == g)) used = true;
+	if (!used && grp[g].motor.idle())
+		for (Chain& c : grp[g].chain) c.clear();
+	if (pks[pack].get() != d.head.pk) {		// another drive: what this one played stops
+		int trk = d.head.track;
+		d.head.clear();
+		d.head.pk = pks[pack].get();
+		d.head.track = trk;
+		d.disk.clear();
+	}
+	d.g = g;
+	motors_heard();
 }
 
 void Engine::step(int drv, int dir, int count) {
@@ -684,23 +827,38 @@ void Engine::step(int drv, int dir, int count) {
 	quiet = 0;
 }
 
-// the first count after the engine is made or silenced: the drives as they stand, at once
-void Engine::motor(int count) {
-	motorAsked = std::max(0, std::min(count, (int)DSND_DRIVES));
+// the drives the line turns, counted a group: heard
+void Engine::motors_heard() {
+	int n[DSND_GROUPS] = {0};
+	for (int i = 0; i < DSND_DRIVES; i++)
+		if (motorHeard & (1u << i)) n[drv_[i].g]++;
+	for (int g = 0; g < DSND_GROUPS; g++) {
+		Group& G = grp[g];
+		if (n[g]) {
+			G.motorTo = sqrtf((float)n[g]);
+			if (G.motor.state == MotorLayer::OFF) G.motorAmp = G.motorTo;	// a start comes in at its level
+		}
+		G.motor.on = (n[g] > 0);
+	}
+	quiet = 0;
+}
+
+// the first mask after the engine is made or silenced: the drives as they stand, at once
+void Engine::motors(unsigned mask) {
+	motorAsked = mask & ((1u << DSND_DRIVES) - 1);
 	if (motorAnew) take_motor();
 }
 
+void Engine::motor(int count) {
+	count = std::max(0, std::min(count, (int)DSND_DRIVES));
+	motors((1u << count) - 1);
+}
+
 void Engine::take_motor() {
-	int count = motorAsked;
-	if (count) {
-		motorTo = sqrtf((float)count);
-		if (motor_.state == MotorLayer::OFF) motorAmp = motorTo;	// a start comes in at its level
-	}
-	motor_.on = (count > 0);
-	motorHeard = count;
+	motorHeard = motorAsked;
 	motorAway = 0;
 	motorAnew = false;
-	quiet = 0;
+	motors_heard();
 }
 
 void Engine::one_shot(int drv, const Pcm* pcm) {
@@ -710,11 +868,22 @@ void Engine::one_shot(int drv, const Pcm* pcm) {
 }
 
 void Engine::disk(int drv, bool in) {
-	one_shot(drv, in ? &pk.diskIn : &pk.diskOut);
+	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
+	const Pack& p = *drv_[drv].head.pk;
+	if (in) fresh(drv);
+	one_shot(drv, in ? &p.diskIn : &p.diskOut);
+}
+
+// its motor's next start, the first one, and a loop picked for this disk
+void Engine::fresh(int drv) {
+	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
+	grp[drv_[drv].g].motor.first = true;
 }
 
 void Engine::door(int drv, bool open) {
-	one_shot(drv, open ? &pk.doorOpen : &pk.doorShut);
+	if ((drv < 0) || (drv >= DSND_DRIVES)) return;
+	const Pack& p = *drv_[drv].head.pk;
+	one_shot(drv, open ? &p.doorOpen : &p.doorShut);
 }
 
 void Engine::place(int drv, int trk) {
@@ -732,25 +901,27 @@ void Engine::silence() {
 		d.head.clear();
 		d.disk.clear();
 	}
-	bool on = motor_.on;
-	motor_.clear();
-	motor_.on = on;		// what the drives do stays: heard again from its start
-	motorAmp = motorTo;
+	for (Group& G : grp) {
+		bool on = G.motor.on;
+		G.motor.clear();
+		G.motor.on = on;	// what the drives do stays: heard again from its start
+		G.motorAmp = G.motorTo;
+		for (Chain& c : G.chain) c.clear();
+	}
 	motorAsked = motorHeard;	// a change pending is dropped...
 	motorAway = 0;
 	motorAnew = true;	// ...and the drives taken anew come in at once
-	for (Chain& c : pk.chain) c.clear();
 	memset(hist, 0, sizeof(hist));
 	quiet = QUIET_AFTER + 1;
 }
 
 void Engine::set_case(bool on) {
-	if (on == caseOn) return;
-	caseOn = on;
-	for (Chain& c : pk.chain) c.clear();
+	for (int i = 0; i < DSND_DRIVES; i++)
+		set_drive(i, drv_[i].g >> 1, on);
 }
 
 void Engine::set_rate(int rate) {
+	const Pack& pk = *pks[0];
 	if (rate == outRate) return;
 	outRate = rate;
 	resample = (rate != pk.rate);
@@ -774,7 +945,8 @@ void Engine::set_rate(int rate) {
 }
 
 float Engine::src() {
-	float part[PARTS] = {0, 0, 0};
+	float part[DSND_GROUPS][PARTS] = {};
+	bool live[DSND_GROUPS] = {false};	// a drive heard there, or its motor running down
 	bool any = false;
 	if (motorAsked != motorHeard) {
 		if (++motorAway > motorHold) take_motor();
@@ -782,20 +954,24 @@ float Engine::src() {
 		motorAway--;
 	}
 	for (Drive& d : drv_) {
+		live[d.g] = true;
 		if (!d.head.idle()) {
-			part[PART_HEAD] += d.head.next(now);
+			part[d.g][PART_HEAD] += d.head.next(now);
 			any = true;
 		}
 		if (!d.disk.idle()) {
-			part[PART_DISK] += d.disk.next();
+			part[d.g][PART_DISK] += d.disk.next();
 			any = true;
 		}
 	}
-	if (!motor_.idle()) {
+	for (int g = 0; g < DSND_GROUPS; g++) {
+		Group& G = grp[g];
+		if (G.motor.idle()) continue;
 		// a drive more or fewer: the level glides there, no step heard
-		if (motorAmp < motorTo) motorAmp = std::min(motorTo, motorAmp + glide);
-		else if (motorAmp > motorTo) motorAmp = std::max(motorTo, motorAmp - glide);
-		part[PART_MOTOR] = motor_.next() * motorAmp;
+		if (G.motorAmp < G.motorTo) G.motorAmp = std::min(G.motorTo, G.motorAmp + glide);
+		else if (G.motorAmp > G.motorTo) G.motorAmp = std::max(G.motorTo, G.motorAmp - glide);
+		part[g][PART_MOTOR] = G.motor.next() * G.motorAmp;
+		live[g] = true;
 		any = true;
 	}
 	now++;
@@ -803,17 +979,24 @@ float Engine::src() {
 		// the filters ring out, then rest: nothing to make until something sounds again
 		if (quiet < (1 << 30)) quiet++;
 		if (quiet == QUIET_AFTER + 1)
-			for (Chain& c : pk.chain) c.clear();
+			for (Group& G : grp)
+				for (Chain& c : G.chain) c.clear();
 		if (quiet > QUIET_AFTER) return 0;
 	} else {
 		quiet = 0;
 	}
 	float v = 0;
-	for (int i = 0; i < PARTS; i++) {
-		float x = part[i] * pk.gain[i];
-		v += caseOn ? pk.chain[i].run(x) : x;
+	for (int g = 0; g < DSND_GROUPS; g++) {
+		if (!live[g]) continue;
+		Group& G = grp[g];
+		float vg = 0;
+		for (int i = 0; i < PARTS; i++) {
+			float x = part[g][i] * G.pk->gain[i];
+			vg += G.inCase ? G.chain[i].run(x) : x;
+		}
+		v += vg * G.pk->level;
 	}
-	return v * pk.level;
+	return v;
 }
 
 float Engine::next() {

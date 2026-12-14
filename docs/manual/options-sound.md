@@ -215,36 +215,44 @@ the beeper sound, a tenth as loud, as a machine with a ULA does (see
 
 ## Drive sound
 
-```{index} Drive sound, floppy drives; sound, Bare drive, Inside a case
+```{index} Drive sound, floppy drives; sound
 ```
 
 The floppy drives can be heard as the machine works them: the head stepping from track to
 track and seeking across the disk, the motor starting and running down, a disk put in and
 taken out, a door opened and shut on it. The sound is made from recordings of a real 5.25"
-drive, made by Volutar, and joined the way his own engine joins them. Every machine with
-floppy drives plays it, the +3 too.
+drive and a real 3.5" one, made by Volutar, and joined the way his own engine joins them.
+Every machine with floppy drives plays it.
 
-The box under **Mechanics** turns it on, off by default. The list beside the box sets how
-you hear it, and the slider how loud:
+The box under **Mechanics** turns it on, off by default, and the slider sets how loud.
+**Media > Drive Sound** switches it on and off too.
 
-- **Bare drive** - the drive as it was recorded, out of any case.
-- **Inside a case** - as through a computer's case: duller, the head the most, the motor
-  less, the door the least.
+Each drive's sound is set in its **Sound** list on
+[Machine: Floppy Disk](options-machine.md#machine-floppy-disk), and every machine keeps its own.
 
-**Media > Drive Sound** switches it on and off; switched on there the first time, the drives
-are heard **Inside a case**.
+- **5.25" bare**, **3.5" bare** - the drive as it was recorded, out of any case.
+- **5.25" in a case**, **3.5" in a case** - as through a computer's case: duller, the head
+  the most, the motor less, the door the least.
+
+The ZX Evolution, the Phoenix and the +3 come with 3.5" drives in a case (no 3" drive was
+recorded, and the 3.5" is the nearest), the other machines with 5.25" drives in a case. A
+3.5" drive is quieter, as a real one is, and its motor starts and stops a little differently
+each time.
 
 The drive sound is in what you hear and in what you record (WAV and video), but it is not
 the machine's sound: the Debugger's scope and a rewind do not play it. With
 **Fast Disk Access** the head gets to its track at once, and you hear only the start of a
-long seek. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
-Disk machine and the +3 all the drives run together, heard as one motor, a little louder for
-each drive; TR-DOS stops them when it is done with the disk.
+long seek, and a loader may turn the motor on for an instant at a time, each heard as a start.
+So when you switch the drive sound on with **Fast Disk Access** on, you are asked whether to
+turn it off. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
+Disk machine and the +3 all the drives run together; drives that sound alike are heard as one
+motor, a little louder for each drive. TR-DOS stops them when it is done with the disk.
 
 To set the levels yourself, copy the folder
-[res/drives/fdd525](https://github.com/dotkoval/xpeccy-plus/tree/main/res/drives/fdd525) of
-the source to your disk and, with the emulator closed, set `drive.pack` under `[SOUND]` in
-`config.conf` to that folder.
+[res/drives/fdd525](https://github.com/dotkoval/xpeccy-plus/tree/main/res/drives/fdd525) or
+[res/drives/fdd35](https://github.com/dotkoval/xpeccy-plus/tree/main/res/drives/fdd35) of
+the source to your disk and, with the emulator closed, set `drive.pack.5.25` or
+`drive.pack.3.5` under `[SOUND]` in `config.conf` to that folder.
 Its `pack.conf` has each part's level in dB (`gain.head`, `gain.motor`, `gain.disk`, `level`);
 an edit is heard once Options are applied.
 

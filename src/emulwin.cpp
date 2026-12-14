@@ -4963,6 +4963,9 @@ void MainWin::initMachineMenus() {
 	fdcFastAct->setCheckable(true);
 	// the drives heard: the Sound page's switch
 	QAction* driveSndAct = media->addAction("Drive Sound", this, [this](bool on) {
+		// a guest cannot change Fast Disk Access: no question then
+		if (on && (fdcFlag & FDC_FAST) && !np_sync_guest() && fdaTurnOff(this))
+			np_change(NPV_MEDIA, []() {setFlagBit(0, &fdcFlag, FDC_FAST);});
 		conf.snd.drive.on = on ? 1 : 0;
 		ds_apply();
 		setMessage(QString(" drive sound: %0 ").arg(on ? "on" : "off"));
@@ -5742,10 +5745,7 @@ bool MainWin::padGameEdited() {
 		btNo->setIcon(QIcon(":/images/cancel.png"));
 		box.setDefaultButton(btFile);
 		box.setEscapeButton(btNo);
-		// a style sheet's padding is not in a message box button's width
-		foreach(QAbstractButton* bt, box.buttons())
-			bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32
-				+ (bt->icon().isNull() ? 0 : bt->iconSize().width()));
+		boxFitButtons(box);
 		box.exec();
 		if (box.clickedButton() == btAll) {
 			c->gameKeep();		// the table is the player's own from now on

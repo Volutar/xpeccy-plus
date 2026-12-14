@@ -90,7 +90,7 @@ class SetupWin : public QDialog {
 		void fillLogPage();
 		void applyLogPage();
 		void applyMachine();
-		void applyGlobal();
+		void applyGlobal(bool pagesOwn);
 		// video recording
 		void buildRecording();
 		void buildFolders();
@@ -239,8 +239,8 @@ class SetupWin : public QDialog {
 		QCheckBox* chkMasterOn;
 		xMixSlider* sldChVol[SND_CH_COUNT];
 		QCheckBox* chkChOn[SND_CH_COUNT];
-		QComboBox* cbDriveSnd;
 		QCheckBox* chkDriveOn;
+		bool fdaTakenOff = false;	// Fast Disk Access unticked by the question: back if Drive Sound is
 		xMixSlider* sldDriveVol;
 		void sndClipShow();		// Master's percent red if the output clipped just before
 		xSlider* sldSep;
@@ -298,6 +298,7 @@ class SetupWin : public QDialog {
 		QLabel* nxTapeSum;
 		QCheckBox* nxMouseOn;		// the Next's mouse row: this computer's mouse in use, or not
 		QList<QWidget*> drvRow[4];
+		QComboBox* cbDrvSnd[4];		// what each drive sounds like: DS_KIND_* * 2 + in a case
 		QComboBox* drvCountBox;
 		// screenshots
 		QString shdErrLog;		// the last shader load's errors, as the button beside the list shows them

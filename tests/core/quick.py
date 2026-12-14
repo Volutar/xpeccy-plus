@@ -38,8 +38,9 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             run as they are and trapped leave the same registers, memory, controller and disk
   snapbeta  snapbeta-bench: the Beta disk's WD after a .sna, .z80 or Fuse SZX - the head loaded
             only by one taken in TR-DOS, down after any other, drive empty or not
-  drivesound drivesound-bench: the floppy drives' sound from res/drives/fdd525 - a 6 ms seek as
-            Volutar's engine3 plays it, sample for sample; every join on a rising zero crossing
+  drivesound drivesound-bench: the floppy drives' sound from res/drives/fdd525 and fdd35 - a 6 ms
+            seek as Volutar's engine3 plays it, sample for sample; every join on a rising zero
+            crossing; a 3.5" single step as recorded, its motor's picks, the two packs at once
 
 The programs are committed assembled; core/mkbins.py rebuilds them with sjasmplus.
 """
@@ -232,7 +233,7 @@ def bench_power():
 
 
 def bench_drivesound():
-    return run_sections("drivesound", [str(ROOT / "res" / "drives" / "fdd525")])
+    return run_sections("drivesound", [str(ROOT / "res" / "drives" / "fdd525"), str(ROOT / "res" / "drives" / "fdd35")])
 
 
 def bench_npcard():
