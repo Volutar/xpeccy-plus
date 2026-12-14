@@ -732,6 +732,33 @@ void vrec_manual() {
 	vrecWatch.fetch_and(~VREC_WATCH_START);
 }
 
+bool vrec_auto_starts() {
+	return vaEff[VA_START].on > 0;
+}
+
+// --video-out with an auto start: its first video goes to this file, the next
+// ones of the run beside it, "name 2.mp4", "name 3.mp4"...
+static QString vaOut;
+static int vaOutCount = 0;
+
+void vrec_auto_out(const QString& file) {
+	vaOut = file;
+	vaOutCount = 0;
+	xlog(XLG_VIDEO, XLL_INFO, "auto recording: into %s", file.toLocal8Bit().data());
+}
+
+QString vrec_auto_out_file() {
+	if (vaOut.isEmpty() || (vaOutCount == 0)) return vaOut;
+	QFileInfo fi(vaOut);
+	QString name = QString("%0 %1").arg(fi.completeBaseName()).arg(vaOutCount + 1);
+	if (!fi.suffix().isEmpty()) name += "." + fi.suffix();
+	return fi.dir().filePath(name);
+}
+
+void vrec_auto_out_used() {
+	if (!vaOut.isEmpty()) vaOutCount++;
+}
+
 // START / STOP
 
 bool vrec_start(Computer* comp, const QString& image, int scrW, int scrH, QString* err, const QString& file) {

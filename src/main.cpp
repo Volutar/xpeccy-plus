@@ -102,11 +102,14 @@ void help() {
 	printf("\t\t\tESP-01, - for none; this run only\n");
 	printf("--uart-pi PORT\t\tthe same for the Pi UART\n");
 	printf("--wav-out FILE\t\trecord the sound to a WAV file from the start\n");
-	printf("--video-out FILE\trecord a video from the start (.mp4 or .mkv)\n");
+	printf("--video-out FILE\trecord a video from the start (.mp4 or .mkv); with an auto start on,\n");
+	printf("\t\t\tthe file it records into; the next ones beside it, \"demo 2.mp4\" for demo.mp4\n");
 	printf("--video-auto\t\tauto start and stop, as the options set them, whatever they say about being on\n");
 	printf("--no-video-auto\t\tno auto start or stop, whatever the options say\n");
 	printf("--video-autostart AT\tstart at code in ram, or the PC against an address: ram | ==#6000 | \">=#8000\"\n");
+	printf("\t\t\t(#6000 alone is ==#6000); turns on the start only, --video-auto both\n");
 	printf("--video-autostop AT\tstop at a reset, or the PC against an address: reset | ==#0000\n");
+	printf("\t\t\tturns on the stop only; \"<=\" below #4000 stops at once: interrupts and ROM calls run there\n");
 	printf("--style\t\t\tMacOSX only: use native qt style, else 'fusion' will be forced\n");
 	printf("--no-gl\t\t\tdraw the picture without OpenGL, and so with no shader\n");
 	printf("--no-update-check\tdo not look for a newer version this run\n");
@@ -1397,6 +1400,11 @@ int main(int ac,char** av) {
 	media_autorun(conf.zx, astart);
 	game_restamp();		// its reset starts the game, not ends it
 	vrec_auto_apply();
+	// with an auto start --video-out names its file, else it records from the start
+	if (!vidOut.isEmpty() && vrec_auto_starts()) {
+		vrec_auto_out(vidOut);
+		vidOut.clear();
+	}
 	// labels named on the command line win over an image's own
 	if (!conf.labpath.isEmpty())
 		setLabelSet(QFileInfo(conf.labpath).fileName());

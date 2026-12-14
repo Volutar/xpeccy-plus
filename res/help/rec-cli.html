@@ -6,11 +6,11 @@
 <h3>Command line (CLI) options</h3>
 <p>each holds for this run only and is not written to the settings</p>
 <table cellpadding="0" cellspacing="0">
-<tr><td><tt>&nbsp;--video-out FILE&nbsp;</tt></td><td><b>record</b> from the start into FILE; <tt>.mp4</tt> or <tt>.mkv</tt> picks the container</td></tr>
+<tr><td><tt>&nbsp;--video-out FILE&nbsp;</tt></td><td><b>record</b> into FILE, <tt>.mp4</tt> or <tt>.mkv</tt>: from the start, or with the autostart on from its start; later ones into <tt>demo&nbsp;2.mp4</tt>...</td></tr>
 <tr><td><tt>&nbsp;--video-auto&nbsp;</tt></td><td>switch the <b>autostart</b> and the <b>autostop</b> on, with the conditions set in the options</td></tr>
 <tr><td><tt>&nbsp;--no-video-auto&nbsp;</tt></td><td>switch both <b>off</b></td></tr>
-<tr><td><tt>&nbsp;--video-autostart AT&nbsp;</tt></td><td><b>start</b> when AT is met, once after each reset</td></tr>
-<tr><td><tt>&nbsp;--video-autostop AT&nbsp;</tt></td><td><b>stop</b> any recording when AT is met</td></tr>
+<tr><td><tt>&nbsp;--video-autostart AT&nbsp;</tt></td><td><b>start</b> when AT is met, once after each reset; switches on the autostart only</td></tr>
+<tr><td><tt>&nbsp;--video-autostop AT&nbsp;</tt></td><td><b>stop</b> any recording when AT is met; switches on the autostop only</td></tr>
 </table>
 
 <h3>AT</h3>
@@ -19,7 +19,7 @@
 <tr><td><tt>&nbsp;reset&nbsp;</tt></td><td>stop: a <b>reset</b> - F12, the menu, the debugger, a file started</td></tr>
 <tr><td><tt>&nbsp;==ADR&nbsp;</tt></td><td>the PC <b>equals</b> ADR; the same as ADR alone</td></tr>
 <tr><td><tt>&nbsp;&gt;=ADR&nbsp;</tt></td><td>the PC is ADR <b>or above</b></td></tr>
-<tr><td><tt>&nbsp;&lt;=ADR&nbsp;</tt></td><td>the PC is ADR <b>or below</b></td></tr>
+<tr><td><tt>&nbsp;&lt;=ADR&nbsp;</tt></td><td>the PC is ADR <b>or below</b>; below #4000 almost at once, as every interrupt runs ROM</td></tr>
 </table>
 
 <h3>ADR</h3>
@@ -32,7 +32,7 @@
 <table cellpadding="0" cellspacing="0">
 <tr><td><tt>&nbsp;--video-auto demo.sna&nbsp;</tt></td><td>as the options say</td></tr>
 <tr><td><tt>&nbsp;--video-autostart ram --video-autostop reset&nbsp;</tt></td><td>from the program's first code to a reset</td></tr>
-<tr><td><tt>&nbsp;--video-autostart 0x8000 --video-autostop "&lt;=#3FFF"&nbsp;</tt></td><td>from #8000 to the first call into ROM</td></tr>
+<tr><td><tt>&nbsp;--video-autostart 0x8000 --video-out demo.mp4&nbsp;</tt></td><td>from #8000 on, into demo.mp4</td></tr>
 <tr><td><tt>&nbsp;--video-out C:\videos\demo.mkv&nbsp;</tt></td><td>all of it, into that file</td></tr>
 </table>
 <p>put <tt>&lt;</tt>, <tt>&gt;</tt> and a leading <tt>#</tt> in quotes: a shell reads them as redirections and a comment</p>

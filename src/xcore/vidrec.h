@@ -109,3 +109,7 @@ void vrec_auto_apply();			// at the start: the start armed at once
 void vrec_auto_settings();		// the settings changed
 int vrec_auto_tick();			// the window, now and then: what to do
 void vrec_manual();			// started or stopped by hand: the start disarmed until a reset
+bool vrec_auto_starts();		// the auto start is on, the command line over the settings
+void vrec_auto_out(const QString&);	// --video-out with an auto start: the file it records into
+QString vrec_auto_out_file();		// the next auto video's file, empty: the settings' name
+void vrec_auto_out_used();		// ...it was started
