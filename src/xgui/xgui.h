@@ -34,6 +34,7 @@ void shitHappens(const char*);
 // a page of the manual (the package's copy, else the web's) and a part of it
 QUrl manual_url(const QString& page = QString(), const QString& part = QString());
 bool areSure(const char*);
+bool fdaTurnOff(QWidget* parent);
 void showInfo(const char*);
 
 int getRFIData(QComboBox*);

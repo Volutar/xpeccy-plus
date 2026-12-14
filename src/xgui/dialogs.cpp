@@ -2,6 +2,7 @@
 #include "../xcore/xcore.h"
 #include <QMessageBox>
 #include <QAbstractButton>
+#include <QPushButton>
 
 void shitHappens(const char* msg) {
 	if (!conf.running) return;
@@ -19,6 +20,18 @@ bool areSure(const char* msg) {
 		bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32 + bt->iconSize().width());
 	int res = mbx.exec();
 	return (res == QMessageBox::Yes);
+}
+
+// Drive Sound switched on with Fast Disk Access on: true to turn Fast Disk Access off
+bool fdaTurnOff(QWidget* parent) {
+	QMessageBox box(QMessageBox::Warning, "Fast Disk Access is on",
+		"Fast Disk Access skips the drive delays,\nso the drives will not sound like real ones.",
+		QMessageBox::NoButton, parent);
+	QPushButton* off = box.addButton("Turn Off Fast Disk Access", QMessageBox::AcceptRole);
+	box.addButton("Ignore", QMessageBox::RejectRole);
+	box.setDefaultButton(off);
+	box.exec();
+	return box.clickedButton() == off;
 }
 
 void showInfo(const char* msg) {

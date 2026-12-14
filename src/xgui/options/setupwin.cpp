@@ -3462,6 +3462,10 @@ void SetupWin::tidySoundPage() {
 	chkDriveOn->setToolTip(tr("The drives' head, motor and disk sounds"));
 	sldDriveVol = new xMixSlider(SND_VOL_MAX, SND_VOL_DRIVE_DEF);
 	connect(chkDriveOn, &QCheckBox::toggled, this, &SetupWin::driveVolEnable);
+	// ticked with Fast Disk Access on: turn it off on the Floppy disk sheet, applied with OK
+	connect(chkDriveOn, &QCheckBox::clicked, this, [this](bool on) {
+		if (on && bdtbox->isChecked() && !np_sync_guest() && fdaTurnOff(this)) bdtbox->setChecked(false);
+	});
 	add(chkDriveOn, sldDriveVol);
 	grid->setColumnStretch(1, 1);
 	// the gaps that stood above GS reset and under the output rows

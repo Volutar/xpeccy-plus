@@ -4961,6 +4961,9 @@ void MainWin::initMachineMenus() {
 	fdcFastAct->setCheckable(true);
 	// the drives heard: the Sound page's switch
 	QAction* driveSndAct = media->addAction("Drive Sound", this, [this](bool on) {
+		// a guest cannot change Fast Disk Access: no question then
+		if (on && (fdcFlag & FDC_FAST) && !np_sync_guest() && fdaTurnOff(this))
+			np_change(NPV_MEDIA, []() {setFlagBit(0, &fdcFlag, FDC_FAST);});
 		conf.snd.drive.on = on ? 1 : 0;
 		ds_apply();
 		setMessage(QString(" drive sound: %0 ").arg(on ? "on" : "off"));
