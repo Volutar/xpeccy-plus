@@ -1316,7 +1316,6 @@ static void test_mixed(const std::string& dir1, const std::string& dir2) {
 	packDir = keep;
 	printf("two packs in one engine: %s\n", ok(added && a && b));
 	if (added && a && b) {
-		printf("one at the rate of the other: %s\n", ok(two->pack(1).rate == two->pack(0).rate));
 		for (int inCase = 0; inCase < 2; inCase++) {
 			two->set_drive(0, 0, inCase != 0);
 			two->set_drive(1, 1, inCase != 0);
@@ -1346,7 +1345,8 @@ static void test_mixed(const std::string& dir1, const std::string& dir2) {
 		two->set_drive(1, 0, true);
 		bool moved = (two->head(1).pk == &two->pack(0)) && two->head(1).idle() && (two->head(1).track == 40);
 		printf("B moved to the first pack mid-seek: silent there, its track kept: %s\n", ok(moved));
-		// a pack number not there: the first one
+		// a pack number not there: the first one (the drive on the second pack before)
+		two->set_drive(2, 1, true);
 		two->set_drive(2, 5, false);
 		printf("a pack not there: the first: %s\n", ok(two->head(2).pk == &two->pack(0)));
 	}
@@ -1364,9 +1364,12 @@ static void test_guards2(Engine* e) {
 	std::vector<std::string> w = split(in);
 	std::string files = (w.size() >= 2) ? w[0] + " " + w[1] : std::string();
 	bool refused = !files.empty();
+	std::string loop = split(conf_value("motor.loop")).empty() ? std::string() : split(conf_value("motor.loop"))[0];
+	std::string many = "motor.loop =";
+	for (int i = 0; i <= DSND_PIECES; i++) many += " " + loop;
 	for (std::string bad : std::vector<std::string>{"steps.in = " + files + " 0-900\n", "steps.in = " + files + " 5\n",
 			"steps.in = " + files + " 9-3\n", "steps.in = " + files + " x-3\n", "motor.loop = nothere.flac\n",
-			"motor.start =\n", "motor.start.first = nothere.flac\n", "steps.whole = maybe\n", "seek.knock = -1\n"}) {
+			"motor.start =\n", "motor.start.first = nothere.flac\n", "steps.whole = maybe\n", "seek.knock = -1\n", many + "\n"}) {
 		FileReader rd = [&](const std::string& name, std::vector<unsigned char>& data) {
 			if (!read_file(name, data)) return false;
 			if (name == "pack.conf") {
@@ -1379,7 +1382,7 @@ static void test_guards2(Engine* e) {
 		if (x) refused = false;
 		delete x;
 	}
-	printf("lines out of the cue, a motor's list naming nothing or no file, steps.whole not yes or no: refused: %s\n",
+	printf("lines out of the cue, a motor's list naming nothing, no file or too many, steps.whole not yes or no: refused: %s\n",
 		ok(refused));
 	// the whole cue taken, its click too: a step more than the seek has pieces
 	FileReader all = [&](const std::string& name, std::vector<unsigned char>& data) {

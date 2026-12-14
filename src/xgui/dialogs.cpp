@@ -11,13 +11,18 @@ void shitHappens(const char* msg) {
 }
 
 // Yes and No as OK and Cancel look elsewhere
+// a style sheet's padding is not in a message box button's width
+void boxFitButtons(QMessageBox& box) {
+	foreach(QAbstractButton* bt, box.buttons())
+		bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32
+			+ (bt->icon().isNull() ? 0 : bt->iconSize().width()));
+}
+
 bool areSure(const char* msg) {
 	QMessageBox mbx(QMessageBox::Question,"Yes? No? What?",msg,QMessageBox::Yes | QMessageBox::No);
 	mbx.button(QMessageBox::Yes)->setIcon(QIcon(":/images/ok-apply.png"));
 	mbx.button(QMessageBox::No)->setIcon(QIcon(":/images/cancel.png"));
-	// a style sheet's padding is not in a message box button's width
-	foreach(QAbstractButton* bt, mbx.buttons())
-		bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32 + bt->iconSize().width());
+	boxFitButtons(mbx);
 	int res = mbx.exec();
 	return (res == QMessageBox::Yes);
 }
@@ -30,8 +35,7 @@ bool fdaTurnOff(QWidget* parent) {
 	QPushButton* off = box.addButton("Turn Off Fast Disk Access", QMessageBox::AcceptRole);
 	box.addButton("Ignore", QMessageBox::RejectRole);
 	box.setDefaultButton(off);
-	foreach(QAbstractButton* bt, box.buttons())
-		bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32 + bt->iconSize().width());
+	boxFitButtons(box);
 	box.exec();
 	return box.clickedButton() == off;
 }

@@ -240,6 +240,7 @@ class SetupWin : public QDialog {
 		xMixSlider* sldChVol[SND_CH_COUNT];
 		QCheckBox* chkChOn[SND_CH_COUNT];
 		QCheckBox* chkDriveOn;
+		bool fdaTakenOff = false;	// Fast Disk Access unticked by the question: back if Drive Sound is
 		xMixSlider* sldDriveVol;
 		void sndClipShow();		// Master's percent red if the output clipped just before
 		xSlider* sldSep;

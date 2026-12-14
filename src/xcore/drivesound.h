@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@ enum {DIR_IN, DIR_OUT};		// a recording's set: towards the centre (track up), ba
 enum {PIECE_NONE = -1, PIECE_START, PIECE_LOOP, PIECE_END};	// a motor's recording
 
 enum {DSND_DRIVES = 4};
+enum {DSND_PIECES = 16};			// the most recordings in a motor's list
 enum {DSND_PACKS = 2};			// the packs an engine holds, a drive heard as one of them
 enum {DSND_GROUPS = DSND_PACKS * 2};	// a pack open and in a case: a motor and filters each
 
@@ -140,9 +142,8 @@ private:
 // The motor: start, its loop, end. A change cuts what plays at its next zero crossing
 // (the quietest sample near it) and the other piece follows on, entered where the motor's
 // speed is the same (the share of a start played, of an end left) at the level the cut one
-// had, rising to its own by its end in even dB. Switched on, it picks a start (the first start
-// after a disk put in), switched off an end, each at random among the pack's; the loop is picked
-// at the first start after a disk is put in and kept, as the disk's own.
+// had, rising to its own by its end in even dB.
+// Starts and ends picked at random; the loop at the first start after a disk is put in, kept.
 struct MotorLayer {
 	const Pack* pk = nullptr;
 	bool on = false;
@@ -197,9 +198,9 @@ public:
 	// What the drives do (drv 0..3), from the sound thread in order with the samples
 	void set_drive(int drv, int pack, bool inCase);	// heard as that pack (none: 0), open or in a case
 	void step(int drv, int dir, int count);		// dir: +1 a track in, -1 out
-	// the drives the motor line turns (bit n, drive n): one recording a pack and case, 10 log10 n
-	// dB up; motor(count), the first count drives. A change of the line is heard once it has
-	// stood 10 ms more than it stood back
+	// the drives the motor line turns: one recording, 10 log10 n dB up; a change of the line
+	// is heard once it has stood 10 ms more than it stood back
+	// mask: bit n, drive n, a recording a group; motor(count), the first count drives
 	void motors(unsigned mask);
 	void motor(int count);
 	void disk(int drv, bool in);			// put in (door shut) or taken out (door opened)
@@ -225,7 +226,7 @@ private:
 	void set_group(int g, const Pack* p);
 	void take_motor();				// the drives asked, now heard
 	void motors_heard();				// the motor line's drives, counted a group
-	std::vector<Pack*> pks;
+	std::vector<std::unique_ptr<Pack>> pks;
 	// a pack open or in a case: the drives heard so share a motor and the filters
 	struct Group {
 		const Pack* pk = nullptr;

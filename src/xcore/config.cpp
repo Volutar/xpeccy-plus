@@ -493,7 +493,6 @@ void saveConfig() {
 	}
 	fprintf(cfile, "drive.on = %s\n", YESNO(conf.snd.drive.on));
 	fprintf(cfile, "drive.volume = %i\n", conf.snd.drive.vol);
-	// a drive is open or in a case by its machine's drive.sound
 	fprintf(cfile, "drive.pack.5.25 = %s\n", conf.snd.drive.pack[DS_KIND_525].c_str());
 	fprintf(cfile, "drive.pack.3.5 = %s\n", conf.snd.drive.pack[DS_KIND_35].c_str());
 

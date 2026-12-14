@@ -2206,6 +2206,11 @@ bool xm_borrow_find(const std::string& sig, const std::string& hints, std::strin
 		if (why) *why = "this build has no " + mac.hw + " core";
 		return false;
 	}
+	// the drives as this player hears them (no part of the signature): its own machine of that
+	// name, else the first of that core
+	const xMachine* own = xm_find(id);
+	if (!own) own = xm_find_by_core(mac.hw);
+	if (own) mac.drvSound = own->drvSound;
 	// each ROM: the host's offset and file name to look by first; names only compared
 	if (hints.size() <= XM_SIG_MAX) {
 		for (const QString& h : QString::fromStdString(hints).split('\n', X_SkipEmptyParts)) {

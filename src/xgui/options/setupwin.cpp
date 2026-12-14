@@ -1872,6 +1872,7 @@ void SetupWin::fillPages() {
 		sldChVol[i]->setEnabled(conf.snd.heard[i]);
 	}
 	chkDriveOn->setChecked(conf.snd.drive.on);
+	fdaTakenOff = false;
 	driveVolEnable();
 	sldDriveVol->setValue(conf.snd.drive.vol);
 	sndClipShow();
@@ -1929,10 +1930,8 @@ void SetupWin::fillPages() {
 	flp = comp->dif->flp[3];
 		d80box->setChecked(flp->trk80);
 		ddsbox->setChecked(flp->doubleSide);
-	for (int i = 0; i < 4; i++) {
-		const xDriveSnd& d = conf.snd.drive.drv[i];
-		setRFIndex(cbDrvSnd[i], d.kind * 2 + (d.inCase ? 1 : 0));
-	}
+	for (int i = 0; i < 4; i++)
+		setRFIndex(cbDrvSnd[i], ds_code(conf.snd.drive.drv[i]));
 // hdd
 	hiface->setCurrentIndex(hiface->findData(comp->ide->cfg));
 
@@ -2457,10 +2456,10 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	ftbox->apply();
 	// how the drives sound: no part of what the machine does, so a guest sets it too; but
 	// the machine's, so not taken over onto another one
-	for (int i = 0; pagesOwn && (i < 4); i++) {
-		int k = getRFIData(cbDrvSnd[i]);
-		conf.snd.drive.drv[i].kind = k >> 1;
-		conf.snd.drive.drv[i].inCase = k & 1;
+	if (pagesOwn) {
+		emu_lock();		// the emulation thread reads them (ds_poll)
+		for (int i = 0; i < 4; i++) conf.snd.drive.drv[i] = ds_of_code(getRFIData(cbDrvSnd[i]));
+		emu_unlock();
 	}
 	if (!guest) {
 		setFlagBit(bdtbox->isChecked(),&fdcFlag,FDC_FAST);
@@ -2999,7 +2998,7 @@ void SetupWin::buildDevices() {
 	dgrid->addWidget(new QLabel(tr("80 cylinders")), 0, 1);
 	dgrid->addWidget(new QLabel(tr("Double side")), 0, 2);
 	QLabel* sndHead = new QLabel(tr("Sound"));
-	sndHead->setToolTip(tr("What the drive sounds like with Drive Sound on"));
+	sndHead->setToolTip(tr("Sets how the drive sounds with Drive Sound on"));
 	dgrid->addWidget(sndHead, 0, 3);
 	QCheckBox* cyl[4] = {a80box, b80box, c80box, d80box};
 	QCheckBox* dsd[4] = {adsbox, bdsbox, cdsbox, ddsbox};
@@ -3011,10 +3010,10 @@ void SetupWin::buildDevices() {
 		dsd[i]->setText(QString());
 		cbDrvSnd[i] = new QComboBox;
 		cbDrvSnd[i]->setObjectName(QString("cbDrvSnd%0").arg(QChar('A' + i)));
-		cbDrvSnd[i]->addItem(tr("5.25\" bare"), DS_KIND_525 * 2);
-		cbDrvSnd[i]->addItem(tr("5.25\" in a case"), DS_KIND_525 * 2 + 1);
-		cbDrvSnd[i]->addItem(tr("3.5\" bare"), DS_KIND_35 * 2);
-		cbDrvSnd[i]->addItem(tr("3.5\" in a case"), DS_KIND_35 * 2 + 1);
+		cbDrvSnd[i]->addItem(tr("5.25\" bare"), ds_code({DS_KIND_525, 0}));
+		cbDrvSnd[i]->addItem(tr("5.25\" in a case"), ds_code({DS_KIND_525, 1}));
+		cbDrvSnd[i]->addItem(tr("3.5\" bare"), ds_code({DS_KIND_35, 0}));
+		cbDrvSnd[i]->addItem(tr("3.5\" in a case"), ds_code({DS_KIND_35, 1}));
 		cbDrvSnd[i]->setToolTip(sndHead->toolTip());
 		dgrid->addWidget(lab, i + 1, 0);
 		dgrid->addWidget(cyl[i], i + 1, 1, Qt::AlignHCenter);
@@ -3464,8 +3463,15 @@ void SetupWin::tidySoundPage() {
 	connect(chkDriveOn, &QCheckBox::toggled, this, &SetupWin::driveVolEnable);
 	// ticked with Fast Disk Access on: turn it off on the Floppy disk sheet, applied with OK
 	connect(chkDriveOn, &QCheckBox::clicked, this, [this](bool on) {
-		if (on && bdtbox->isChecked() && !np_sync_guest() && fdaTurnOff(this)) bdtbox->setChecked(false);
+		if (on && bdtbox->isChecked() && !np_sync_guest() && fdaTurnOff(this)) {
+			bdtbox->setChecked(false);
+			fdaTakenOff = true;
+		} else if (!on && fdaTakenOff) {
+			bdtbox->setChecked(true);
+			fdaTakenOff = false;
+		}
 	});
+	connect(bdtbox, &QCheckBox::clicked, this, [this]() {fdaTakenOff = false;});	// the player's own
 	add(chkDriveOn, sldDriveVol);
 	grid->setColumnStretch(1, 1);
 	// the gaps that stood above GS reset and under the output rows

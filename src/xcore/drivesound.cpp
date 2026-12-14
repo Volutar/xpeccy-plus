@@ -115,8 +115,8 @@ static bool read_rows(const FileReader& rd, const std::string& name, std::vector
 }
 
 // a step's file and its cue: "step_start step_end window_start window_end" a line, the head
-// played up to the window and the tail after it; "first-last", the lines taken (from 0), the
-// others a recording's that are no steps
+// played up to the window and the tail after it
+// "first-last": the lines taken (from 0), the others no steps
 static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, int set, std::string& err) {
 	std::vector<std::string> w = words(spec);
 	if ((w.size() != 2) && (w.size() != 3)) {
@@ -168,7 +168,12 @@ static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, 
 static bool read_list(const FileReader& rd, const std::string& key, const std::string& spec, int rate,
 		std::vector<Pcm>& out, std::string& err) {
 	out.clear();
-	for (const std::string& name : words(spec)) {
+	std::vector<std::string> names = words(spec);
+	if (names.size() > DSND_PIECES) {
+		err = "pack.conf: " + key + " names more than " + std::to_string((int)DSND_PIECES) + " recordings";
+		return false;
+	}
+	for (const std::string& name : names) {
 		out.push_back(Pcm());
 		if (!read_audio(rd, name, rate, out.back(), err)) return false;
 	}
@@ -281,7 +286,7 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	}
 	for (const Pcm& p : motorLoop) {
 		if (p.empty()) {
-			err = ml + ": empty";
+			err = "pack.conf: motor.loop has an empty recording";
 			return false;
 		}
 	}
@@ -734,11 +739,9 @@ float OneShots::next() {
 	return (*f.p)[f.pos++];
 }
 
-/// --- the engine
+// --- the engine
 
-Engine::~Engine() {
-	for (Pack* p : pks) delete p;
-}
+Engine::~Engine() = default;
 
 void Engine::set_group(int g, const Pack* p) {
 	Group& G = grp[g];
@@ -750,13 +753,11 @@ void Engine::set_group(int g, const Pack* p) {
 }
 
 Engine* Engine::load(const FileReader& rd, std::string& err) {
-	Pack* p = new Pack;
-	if (!p->load(rd, err)) {
-		delete p;
-		return nullptr;
-	}
+	std::unique_ptr<Pack> own(new Pack);
+	if (!own->load(rd, err)) return nullptr;
+	const Pack* p = own.get();
 	Engine* e = new Engine;
-	e->pks.push_back(p);
+	e->pks.push_back(std::move(own));
 	for (int g = 0; g < DSND_GROUPS; g++)
 		e->set_group(g, p);		// a pack not there: heard as this one
 	for (Drive& d : e->drv_)
@@ -773,18 +774,15 @@ bool Engine::add(const FileReader& rd, std::string& err) {
 		err = "no room for another pack";
 		return false;
 	}
-	Pack* p = new Pack;
-	if (!p->load(rd, err)) {
-		delete p;
-		return false;
-	}
-	if (p->rate != pks[0]->rate) {
+	std::unique_ptr<Pack> own(new Pack);
+	if (!own->load(rd, err)) return false;
+	if (own->rate != pks[0]->rate) {
 		err = "not at " + std::to_string(pks[0]->rate) + " Hz, the first pack's rate";
-		delete p;
 		return false;
 	}
+	const Pack* p = own.get();
 	int n = (int)pks.size();
-	pks.push_back(p);
+	pks.push_back(std::move(own));
 	set_group(n * 2, p);
 	set_group(n * 2 + 1, p);
 	seed(seedV);
@@ -811,10 +809,10 @@ void Engine::set_drive(int drv, int pack, bool inCase) {
 		if ((i != drv) && (drv_[i].g == g)) used = true;
 	if (!used && grp[g].motor.idle())
 		for (Chain& c : grp[g].chain) c.clear();
-	if (pks[pack] != d.head.pk) {		// another drive: what this one played stops
+	if (pks[pack].get() != d.head.pk) {		// another drive: what this one played stops
 		int trk = d.head.track;
 		d.head.clear();
-		d.head.pk = pks[pack];
+		d.head.pk = pks[pack].get();
 		d.head.track = trk;
 		d.disk.clear();
 	}

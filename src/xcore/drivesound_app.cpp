@@ -17,7 +17,7 @@
 
 static const char* const dsKindName[DS_KINDS] = {"5.25", "3.5"};
 
-std::string ds_kind_word(const xDriveSnd& d) {
+static std::string ds_kind_word(const xDriveSnd& d) {
 	return std::string(dsKindName[d.kind]) + (d.inCase ? "-case" : "");
 }
 
@@ -28,7 +28,7 @@ void ds_kinds_read(const std::string& text, xDriveSnd* drv) {
 	std::string w;
 	for (size_t i = 0; i <= text.size(); i++) {
 		char c = (i < text.size()) ? text[i] : ' ';
-		if ((c != ' ') && (c != '\t') && (c != ',')) {
+		if ((c != ' ') && (c != '\t')) {
 			w += c;
 			continue;
 		}
@@ -93,8 +93,8 @@ static dsnd::FileReader ds_reader(const QString& dir) {
 }
 
 // A folder of the user's is read again when its files changed (Options applied, Drive Sound
-// switched on): an edited pack.conf is heard without a restart. The 5.25" pack is pack 0; a
-// 3.5" one that will not load leaves its drives heard as the 5.25"
+// switched on): an edited pack.conf is heard without a restart
+// pack 0 the 5.25"; a 3.5" that will not load leaves its drives heard as the 5.25"
 void ds_apply() {
 	if (!conf.snd.drive.on || dsBench.load()) return;
 	std::string names;
@@ -169,20 +169,22 @@ void ds_poll(Computer* comp) {
 		int trk = f ? f->trk : 0;
 		int insert = there ? f->insert : 0;
 		int open = there ? flp_door_open(f) : 0;
-		// the line turns every drive fitted, with a disk or not: one motor heard a kind, louder for each
+		// the line turns every drive fitted, with a disk or not: one motor heard a group, louder for each
 		if (there && f->motor) motors |= 1u << i;
 		unsigned gen = f ? f->gen : 0;
-		const xDriveSnd& ks = conf.snd.drive.drv[i];
-		int kind = ks.kind * 2 + (ks.inCase ? 1 : 0);
+		int kind = ds_code(conf.snd.drive.drv[i]);
 		auto& was = dp.d[i];
-		if (anew || (kind != was.kind)) ds_send(DS_KIND, i, kind);	// before the drive is placed
+		// before the drive is placed; another pack drops the steps it played: placed anew
+		bool packMoved = !anew && (ds_of_code(kind).kind != ds_of_code(was.kind).kind);
+		if (anew || (kind != was.kind)) ds_send(DS_KIND, i, kind);
+		if (packMoved) ds_send(DS_PLACE, i, trk);
 		was.kind = kind;
 		if (anew) {
 			ds_send(DS_PLACE, i, trk);
 			// another disk than the one last seen (a snapshot, another machine): its own loop
 			if (insert && (gen != was.gen)) ds_send(DS_FRESH, i, 0);
 		} else {
-			if (there && (trk != was.trk)) ds_send(DS_STEP, i, trk - was.trk);
+			if (there && !packMoved && (trk != was.trk)) ds_send(DS_STEP, i, trk - was.trk);
 			// another disk: gen is new and the door not yet shut on it (a save or a rename
 			// only renames)
 			bool swap = insert && (gen != was.gen) && (f->dwait > 0);
@@ -226,7 +228,11 @@ static void ds_event(long long arg) {
 		case DS_DISK: dsEng->disk(drv, val != 0); break;
 		case DS_DOOR: dsEng->door(drv, val != 0); break;
 		case DS_PLACE: dsEng->place(drv, val); break;
-		case DS_KIND: dsEng->set_drive(drv, val >> 1, (val & 1) != 0); break;
+		case DS_KIND: {
+			const xDriveSnd k = ds_of_code(val);
+			dsEng->set_drive(drv, k.kind, k.inCase != 0);
+			break;
+		}
 		case DS_FRESH: dsEng->fresh(drv); break;
 	}
 }

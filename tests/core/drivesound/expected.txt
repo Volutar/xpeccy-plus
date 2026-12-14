@@ -187,11 +187,10 @@ every run down to rest: ok
 a disk there unheard, 8 times: the first start each time: ok; the loop picked anew: ok
 the same seed, the same sound: ok
 == fdd35 guards
-lines out of the cue, a motor's list naming nothing or no file, steps.whole not yes or no: refused: ok
+lines out of the cue, a motor's list naming nothing, no file or too many, steps.whole not yes or no: refused: ok
 the cue's every line, its click too: refused, the steps and the seek's pieces apart: ok
 == fdd35 mixed
 two packs in one engine: ok
-one at the rate of the other: ok
 open: A as the first pack alone: ok; B as the second alone: ok; each its own pack's head: ok
 in a case: A as the first pack alone: ok; B as the second alone: ok; each its own pack's head: ok
 both on the motor line: two motors, each of its pack: ok

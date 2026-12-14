@@ -5743,10 +5743,7 @@ bool MainWin::padGameEdited() {
 		btNo->setIcon(QIcon(":/images/cancel.png"));
 		box.setDefaultButton(btFile);
 		box.setEscapeButton(btNo);
-		// a style sheet's padding is not in a message box button's width
-		foreach(QAbstractButton* bt, box.buttons())
-			bt->setMinimumWidth(bt->fontMetrics().horizontalAdvance(bt->text()) + 32
-				+ (bt->icon().isNull() ? 0 : bt->iconSize().width()));
+		boxFitButtons(box);
 		box.exec();
 		if (box.clickedButton() == btAll) {
 			c->gameKeep();		// the table is the player's own from now on

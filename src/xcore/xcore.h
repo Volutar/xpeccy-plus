@@ -963,7 +963,9 @@ typedef struct {
 // "5.25", "5.25-case", "3.5", "3.5-case" a drive from A, the last word for the drives after it
 void ds_kinds_read(const std::string& text, xDriveSnd* drv);
 std::string ds_kinds_text(const xDriveSnd* drv);	// ...the shortest that reads back the same
-std::string ds_kind_word(const xDriveSnd& d);
+// one number for a drive's sound (a list's item, an event): the kind * 2 + in a case
+inline int ds_code(const xDriveSnd& d) {return d.kind * 2 + (d.inCase ? 1 : 0);}
+inline xDriveSnd ds_of_code(int c) {return {c >> 1, c & 1};}
 
 typedef struct {
 	std::string id;
