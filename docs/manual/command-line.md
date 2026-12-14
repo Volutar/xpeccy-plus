@@ -284,7 +284,7 @@ code is in `%errorlevel%`.
 
 ## Recording
 
-```{index} --wav-out, --video-out, --video-auto, --no-video-auto, --video-autostart, --video-autostop
+```{index} --wav-out, --video-out, --video-auto, --no-video-auto, --video-autostart, --video-autostop, --video-duration, --video-fade
 ```
 
 - `--wav-out FILE` - record the sound to a WAV file from the start.
@@ -297,12 +297,24 @@ code is in `%errorlevel%`.
   stops. Each one turns on only its own end; `--video-auto` turns on both. An address with no
   operator means `==`. `"<=#3FFF"` or any address below `#4000` stops almost at once: every
   interrupt and every call into ROM runs there.
+- `--video-duration T` - every video of the run stops after this much: `5:00`, `1:02:30`,
+  `300` (seconds) or `15000f` (frames, 50 a second on most machines). It counts the video's
+  own time, so fast loading in it does not cut it short.
+- `--video-fade in|out|both` - the video fades in from black and out to black, the sound
+  with it, over 2 seconds. A fade out needs `--video-duration`: it has to know where the end
+  is.
 
 For example, from the moment the loaded program reaches `#8000` to the next reset, into one
 file:
 
 ```
 xpeccy-plus --video-autostart 0x8000 --video-autostop reset --video-out game.mp4 game.tap
+```
+
+Or a five-minute demo from its start, with fades:
+
+```
+xpeccy-plus --video-duration 5:00 --video-fade both --video-out demo.mp4 demo.sna
 ```
 
 See [Capture menu](capture.md) for what each one does.

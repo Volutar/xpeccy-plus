@@ -377,5 +377,9 @@ The **?** button lists the command-line switches for recording:
 - `--video-autostart <at>`, `--video-autostop <at>` - the conditions for this run: `ram`,
   `reset`, or an address such as `==#6000` or `">=#8000"`; `#6000` alone means `==#6000`.
   Each one turns on only its own end, `--video-auto` turns on both.
+- `--video-duration <t>` - every video stops after this long: `5:00`, `300` (seconds) or
+  `15000f` (frames).
+- `--video-fade in|out|both` - 2-second fades from and to black, sound too; out needs a
+  duration.
 
 They apply to that run only. See [Command line](command-line.md).
