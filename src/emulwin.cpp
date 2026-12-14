@@ -2067,6 +2067,13 @@ void MainWin::uploadOffPaint(bool prev) {
 	glw->doneCurrent();
 }
 
+// the picture into the ring's current texture, then the next one is current
+void MainWin::ringPush(bool prev) {
+	uploadOffPaint(prev);
+	curtex = (curtex + 1) % ringSize;
+	ringCount++;
+}
+
 // Redraw now: the one place the picture is drawn (see paintEvent).
 void MainWin::presentFrame() {
 	const long long now = paceClockNs();
@@ -2114,17 +2121,12 @@ void MainWin::frame_timer() {
 	// comes (d_frame), as a timer of its own would beat with them.
 	if ((conf.vid.lowLatency || pacing_locked()) && !conf.emu.fast && !conf.emu.pause) return;
 	if (glw && conf.emu.pause) {
-		// Held: each paint is a frame of its own, as the machine still sends its picture to
-		// the set - a look's time goes on (the carrier's crawl, noise), and a picture drawn
-		// anew (a screen viewed, new colors) is a new frame to it, not the last one again.
-		// A look that mixes antiflicker itself gets the last two frames in turn
+		// held, each paint a new frame (a look's time goes on), the last two in turn to a look that mixes antiflicker
 		heldShift++;
 		upSwaps = bufSwaps;
-		uploadOffPaint((heldShift & 1) && !scrView.on && comp && !comp->flgDBG);
 		queue.clear();
 		queue.append(texids[curtex]);
-		curtex = (curtex + 1) % ringSize;
-		ringCount++;
+		ringPush((heldShift & 1) && !scrView.on && !comp->flgDBG);
 	} else if (glw && conf.emu.fast) {
 		// fast loading finishes a picture 30 times a second at most, and one
 		// upload of it is enough however often the window is painted
@@ -2154,7 +2156,11 @@ void MainWin::d_frame() {
 		viewDraw();
 		return;
 	}
-	heldShift = 0;		// the machine's own frame, with its own number
+	// the machine's own frame, with its own number; the held paints are no frames before it
+	if (heldShift) {
+		heldShift = 0;
+		ringCount += XP_RING_MAX;
+	}
 	if (conf.emu.fast) return;
 	const bool paints = conf.vid.lowLatency || pacing_locked();
 	// faster than x1: a new picture only, painted here at most once a display refresh
@@ -2174,9 +2180,7 @@ void MainWin::d_frame() {
 		// smooth jitter (see paintGLView).
 		if (queue.size() > (conf.vid.lowLatency ? 1 : 2))
 			queue.takeFirst();
-		uploadOffPaint();
-		curtex = (curtex + 1) % ringSize;
-		ringCount++;
+		ringPush();
 	}
 	newShown = 1;
 	// Low latency: show the frame now. Buffered: let the timer show it - unless

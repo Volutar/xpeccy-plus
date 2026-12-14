@@ -587,6 +587,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void lateShown();
 		void uploadFrame(bool prev = false);
 		void uploadOffPaint(bool prev = false);
+		void ringPush(bool prev = false);
 		void renderFrame();
 
 #if USE_QT_GAMEPAD
@@ -1027,9 +1028,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int curtex = 0;
 		int ringSize = 4;
 		int ringCount = 0;
-		// While the machine is held, each paint a frame of its own: added to the held
-		// picture's frame number, so a look's time goes on. 0 again at the machine's next frame
-		int heldShift = 0;
+		int heldShift = 0;		// held paints since the machine's last frame, added to its number
 		GLuint texids[XP_RING_MAX];
 		xFrameTex ringInfo[XP_RING_MAX];
 		int ringSeq[XP_RING_MAX];
