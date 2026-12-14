@@ -64,6 +64,9 @@ before that point is upstream's history and is not repeated here.
 - **PZX tapes**: `.pzx` images open like any other tape, each pulse high or low as the tape had
   it, so a loader that needs the right polarity loads from them.
 
+- **Video length and fades**: `--video-duration 5:00` (or `15000f` frames) stops each video
+  there, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), sound too.
+
 ### Changed
 
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).
@@ -77,6 +80,9 @@ before that point is upstream's history and is not repeated here.
 - **Composite and RF**: Color carrier follows the machine by default, so only a 48K's color
   pattern crawls, at the speed Crawl sets. A screen file now shows under them, and a look's
   motion goes on while the machine is paused.
+
+- **`--video-out` with the automatic start on** (on the command line or in Options) names the
+  file that recording goes into, and no longer records from launch. Later ones go beside it.
 
 ### Fixed
 

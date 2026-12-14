@@ -1571,7 +1571,9 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		}
 		switch (vrec_auto_tick()) {
 			case VREC_AUTO_STOP: vrec_stop(); break;
-			case VREC_AUTO_START: recStart(); break;
+			case VREC_AUTO_START:
+				if (recStart(vrec_auto_out_file())) vrec_auto_out_used();
+				break;
 		}
 // satelites
 		updateSatellites();

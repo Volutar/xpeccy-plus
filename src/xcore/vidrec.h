@@ -67,6 +67,7 @@ typedef struct {
 	QString tmpVideo;
 	QString tmpAudio;
 	int wavRate;		// what the wav's header says
+	double fps;		// the pictures handed over a second
 } vrecCmd;
 
 vrecCmd vrec_command(const xRecord&, int w, int h, int ns, int rate, double lock, const QString& path, bool quiet = true);
@@ -109,3 +110,12 @@ void vrec_auto_apply();			// at the start: the start armed at once
 void vrec_auto_settings();		// the settings changed
 int vrec_auto_tick();			// the window, now and then: what to do
 void vrec_manual();			// started or stopped by hand: the start disarmed until a reset
+bool vrec_auto_starts();		// the auto start is on, the command line over the settings
+void vrec_auto_out(const QString&);	// --video-out with an auto start: the file it records into
+QString vrec_auto_out_file();		// the next auto video's file, empty: the settings' name
+void vrec_auto_out_used();		// ...it was started
+// --video-duration T: 5:00, 1:02:30, 300 or 300s, 15000f; every recording of the run
+bool vrec_cli_duration(const QString&);
+// --video-fade in|out|both[:T], T as the duration, 2 s if not given
+bool vrec_cli_fade(const QString&);
+bool vrec_fade_out_alone();		// a fade-out asked for with no duration to end it
