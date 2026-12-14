@@ -93,7 +93,7 @@ inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as wit
 == fdd35 pack
 3.5" drive, by Volutar, 44100 Hz
 tracks 83; a step's mid 1488 samples after it, chained within 273, let go 11025 behind
-1683481 samples, hash c43d38e9a009af21
+1683481 samples, hash 1fa80a5f27fbcb6a
 the door: open 14194 samples, shut 21034, hash 3f35e4c1363b36e2
 every head's lead inside it: ok
 every case chain read: ok
