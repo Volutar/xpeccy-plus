@@ -144,3 +144,21 @@ names as written: 48K, 128K.
 | blanking; burst; prescaler; offset | borrado; ráfaga; preescalador; desplazamiento | |
 | checker (transparent dots) | damero | |
 | a machine's own settings | ajustes propios de una máquina | |
+| netplay (in prose); netplay server; netplay light | juego en red; servidor de juego en red; indicador de juego en red | **Netplay** stays as the menu name and in headings that are only that name. |
+| session; host (noun); to host; guest | sesión; anfitrión; crear una sesión, «mientras eres el anfitrión»; invitado | |
+| player; navigator; observer (roles); slot (of a player) | jugador; navegante; espectador; plaza | **Player**, **Navigator**, **Observer** stay as names. Not «observador» (too close to the Debugger's watch, «punto de vigilancia»). |
+| join; let in; kick (a guest) | unirse; admitir; echar | Not «expulsar»: that is to eject a tape or disk. |
+| link; direct path; relay | conexión; ruta directa; retransmisor | |
+| ping; loss (of pings) | ping; pérdida | |
+| record (of a frame's presses); final frame; guess | resumen (de pulsaciones); fotograma definitivo; suposición | Not «registro»: that is a register. |
+| running frames again (rollback) | volver a ejecutar fotogramas; reejecución de fotogramas | Not «retroceder»: that is **Rewind**; not «vuelta atrás»: that is RZX. |
+| delay (the **D** of netplay) | retardo de pulsaciones | Not «retardo de entrada»: that is input lag. |
+| resync; machines going apart | resincronización; divergir, divergencia | |
+| pointer; marks (netplay); pen | puntero; señales; lápiz | Not «marcas»: «marca» is the sign of a hex number. |
+| streaming; stream | retransmitir; retransmisión | |
+| overlay (bezel) | overlay (m.) | An overlay of another application (chat): superposición. |
+| tally lamp (Sony PVM) | piloto | |
+| clipping (sound) | saturación; «se recorta» in prose | |
+| half-dots (Crisp Text); e-zine; twin (letter) | medios puntos; revista electrónica; gemela | |
+| drive sound | sonido de las disqueteras | **Drive Sound** stays as the menu item. 5.25", 3.5" in prose: «de 5,25"», «de 3,5"»; bare / in a case: suelta / dentro de una caja (not «carcasa»: that is the bezel). |
+| the processor clock | la frecuencia de CPU | |

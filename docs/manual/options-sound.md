@@ -244,7 +244,7 @@ the machine's sound: the Debugger's scope and a rewind do not play it. With
 **Fast Disk Access** the head gets to its track at once, and you hear only the start of a
 long seek, and a loader may turn the motor on for an instant at a time, each heard as a start.
 So when you switch the drive sound on with **Fast Disk Access** on, you are asked whether to
-turn it off. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
+turn **Fast Disk Access** off. A drive's motor runs when the machine runs it, with a disk in or not. On a Beta
 Disk machine and the +3 all the drives run together; drives that sound alike are heard as one
 motor, a little louder for each drive. TR-DOS stops them when it is done with the disk.
 

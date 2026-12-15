@@ -39,8 +39,8 @@ rows of text again.
 The tape and drive lights work the same way: dim - nothing is in, gray - a tape or a disk
 is in, green - reading, red - writing. The tape light blinks between its color and a
 brighter one all the time the tape moves. The selected drive's light is yellow while its
-motor turns or its head steps. The number on a drive light is the head's track, gray where
-it stopped.
+motor turns or its head steps. The number on a drive light is the head's track; a gray light
+shows the track where the head stopped.
 
 Hold the mouse over the tape or a drive to see which file is in it. Click it to open the
 **Tape Player**, or the **Disk Manager** on that drive's page. Right-click it for a short

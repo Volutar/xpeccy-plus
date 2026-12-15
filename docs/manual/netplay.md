@@ -70,7 +70,7 @@ in stay. **Leave** ends the session for everyone.
 1. **Server** - the netplay server. **Refresh** asks it for the list again.
 2. The sessions that take guests now: their names, hosts, machines and how many are in
    each, of 9 at most (players, navigators and observers, the host counted). **Password**
-   says **Yes** if the session has one. A session you cannot join is grey; pick it, and the
+   says **Yes** if the session has one. A session you cannot join is gray; pick it, and the
    window says why: the host runs an older Xpeccy+, or one whose netplay changed. Hold the
    mouse over a session's name to see the host's version.
 3. **Your name** - as in the **Host** window.
@@ -103,12 +103,13 @@ usually are) and the host's ROMs: the same files, under any name, in any folder 
 folder. Xpeccy+ switches to the host's machine. If the host changed its settings, say added
 a Kempston mouse, or runs a machine of its own, your machine takes the host's settings for
 the session. They are never saved: your own settings of that machine stay as they were.
+Neither is what the session leaves in its CMOS or clock memory: yours is read again at the
+next switch of machine.
 
 The same build on both sides plays best. A build that emulates the machine in another way,
 say one a day newer, can still join: both sides say **runs a different build** and its
 version, and the light's tooltip says **Another build**. The machines may then drift apart now and then;
-the host's goes to the guest again (a resync), and the status bar says **Back in sync**. Neither is what the session leaves in its
-CMOS or clock memory: yours is read again at the next switch of machine. While the session lasts, the host's
+the host's goes to the guest again (a resync), and the status bar says **Back in sync**. While the session lasts, the host's
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
 
@@ -138,7 +139,7 @@ explained in [How netplay keeps machines together](netplay-inside.md).
 Only the host controls the machine. On a guest, opening a file, a reset, the tape's buttons, pokes,
 **Fast** and the Debugger are refused with **Only the host can do that** in the status bar,
 and the **Machine** page of Options is grayed out. What the host does reaches everyone: when
-the host opens a file, resets or changes the clock, the machine goes to the guests again.
+the host opens a file, resets or changes the processor clock, the machine goes to the guests again.
 
 While the host pauses, has the Debugger, Options or a file window open, or runs at full
 speed (**Fast**, a tape loading fast), the guests are held: their machine stands still with
@@ -244,8 +245,8 @@ on, on the [Network page](options-network.md).
 When a guest leaves, the others play on; the last one leaving leaves the host alone. When the host leaves or the link is lost,
 the guest's session ends: the machine pauses, and a bar over the picture says why, such as
 **Dmytro is not responding**, **Lost connection to Dmytro** or **Dmytro left the game**.
-**Rejoin** joins the same session again, **Continue** plays on alone. The machine runs on as the guest's own, and the guest's settings
-come back. A machine that took the host's settings keeps them until you pick a machine,
+**Rejoin** joins the same session again, **Continue** plays on alone. The machine runs on as the guest's own.
+A machine that took the host's settings keeps them until you pick a machine,
 the same one too. Until then its **Machine** page in **Options** is grayed out. With
 **On session end** set to **My machine** on the [Network page](options-network.md), the
 machine you had before joining comes back at once instead, and the game is gone. A side waiting for the other's presses that hears nothing from it for three
@@ -347,7 +348,7 @@ the server.
 
 The **Server** field in both windows sets which server to use. It starts with the Xpeccy+
 server, and its list holds both Xpeccy+ servers and those on the
-[Network page](options-network.md), so an address typed over is picked again from there.
+[Network page](options-network.md), so an address you typed over can be picked from there again.
 Another one typed there is added to the page. With the first Xpeccy+ server, a host goes
 to the second when the first does not answer, and **Join** lists the sessions of both.
 Anyone can run a server of their own (see below).

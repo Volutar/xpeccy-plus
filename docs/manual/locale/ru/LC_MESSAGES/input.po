@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 16:30+0100\n"
+"POT-Creation-Date: 2026-12-15 01:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ru\n"
@@ -739,8 +739,8 @@ msgstr "клавиши Q, A, O, P, а огонь — Пробел или M, на
 msgid "**Custom**"
 msgstr "**Custom**"
 
-msgid "Spectrum keys of your own; it starts as QAOP and Space"
-msgstr "собственные клавиши Spectrum; сначала это QAOP и Пробел"
+msgid "Spectrum keys you choose; it starts as QAOP and Space"
+msgstr "клавиши Spectrum на ваш выбор; сначала это QAOP и Пробел"
 
 msgid ""
 "Picking **Kempston** switches the machine's Kempston joystick on if it is"
@@ -871,10 +871,10 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
-"**Turbo: repeats while held** is the same as the row's **Turbo** box. "
+"**Turbo (repeats while held)** is the same as the row's **Turbo** box. "
 "{icon}`ok-apply` **OK** keeps the changes."
 msgstr ""
-"**Turbo: repeats while held** — то же самое, что флажок **Turbo** у "
+"**Turbo (repeats while held)** — то же самое, что флажок **Turbo** у "
 "строки. {icon}`ok-apply` **OK** сохраняет изменения."
 
 msgid "Saving the bindings"
