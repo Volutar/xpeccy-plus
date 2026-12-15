@@ -58,21 +58,25 @@ On top of upstream build `20260807`:
   archive, and what you change is kept for that machine. macOS builds included. A newer
   version is announced, and on Windows and with the AppImage it puts itself in place.
 - **A window like any desktop program's.** A menu bar with every command and its key, a
-  toolbar of your choosing and a status bar. Hotkeys come in Modern and Classic layouts that
-  leave the machine its own keys, with your changes kept on top, and symbol keys type what is
-  printed on them.
+  toolbar of your choosing and a status bar, or only the picture for a stream. Hotkeys come in
+  Modern and Classic layouts that leave the machine its own keys, with your changes kept on
+  top, and symbol keys type what is printed on them.
 - **Media that starts itself.** A tape or disk opens and runs, or asks first, from the menu, a
   drop or the command line, on a machine that can run it, straight from a zip, gz or 7z;
   the other sides of a set are found by their names. A Disk manager lists and copies
   what is on a TR-DOS or +3DOS disk, and a host folder can stand in for an SD card or a hard
   disk, keeping what the machine saves there.
-- **Tapes.** Fast loading that works whatever the loader, every TZX block, a WAV read back
-  as the tape it records and a tape written out as one, and a player laid out like a deck.
+- **Disk drives.** HFE images from floppy emulators, read and saved as recorded, a drive door
+  for the programs that ask for it, and the drives heard, from recordings of real ones.
+- **Tapes.** Fast loading whatever the loader, every TZX block, PZX, a WAV read back as the
+  tape it records and a tape written out as one, and a player laid out like a deck.
 - **Speed.** Up to three times faster with nothing emulated differently - fast forward at
   x18 to x30 on most machines. The whole machine steps from 1/8 to x16, and the CPU alone
   can be overclocked up to x8.
 - **Rewind.** Hold a key to go back through the last half minute, picture and sound, and
   keys for slow motion and fast forward.
+- **Netplay.** Play one machine together over the internet with no ports to open: up to
+  four players, more pointing at the picture or watching.
 - **Gamepads.** A pad plays at once as any joystick interface, its buttons bind to keys,
   Kempston or emulator actions, and the keyboard can be a player too.
 - **Video recording** to MP4 or MKV through FFmpeg, which the emulator offers to get, RZX
@@ -90,11 +94,11 @@ On top of upstream build `20260807`:
   where it was saved, with the tape and disks inside if you like; `.z80` and `.sna` as well.
   Quick saves are kept for each game, twenty deep, and Resume Last Session picks up where
   you left off.
-- **Looks.** CRT looks from a home TV to a Sony PVM, through composite or RF if you like,
-  with knobs to set them and a monitor's cabinet around the picture. Eight interface styles,
-  six border sizes, integer scaling, a window that maximizes and resizes with the sides
-  filled from the picture's edges, VSync for even motion, and an optional antiflicker that
-  leaves moving pictures alone.
+- **Looks.** CRT looks from a home TV to a Sony PVM, through composite or RF if you like, with
+  knobs to set them, a monitor's or a TV's cabinet around the picture or a PNG of your own,
+  and the small text of e-zines drawn crisp. Eight interface styles, six border sizes, integer
+  scaling, a window that maximizes and resizes with the sides filled from the picture's edges,
+  VSync for even motion, and an optional antiflicker that leaves moving pictures alone.
 - **Machines built from their own sources.** ZX Evo, BaseConf and TSConf alike, follows its
   FPGA sources, and TSConf has Wi-Fi through ZiFi; Scorpion ZS 256 and Profi, two boards
   each, and the ZXM-Phoenix follow their schematics. The Robik is there with its own keyboard.
