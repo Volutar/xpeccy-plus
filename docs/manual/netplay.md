@@ -70,7 +70,7 @@ in stay. **Leave** ends the session for everyone.
 1. **Server** - the netplay server. **Refresh** asks it for the list again.
 2. The sessions that take guests now: their names, hosts, machines and how many are in
    each, of 9 at most (players, navigators and observers, the host counted). **Password**
-   says **Yes** if the session has one. A session you cannot join is grey; pick it, and the
+   says **Yes** if the session has one. A session you cannot join is gray; pick it, and the
    window says why: the host runs an older Xpeccy+, or one whose netplay changed. Hold the
    mouse over a session's name to see the host's version.
 3. **Your name** - as in the **Host** window.

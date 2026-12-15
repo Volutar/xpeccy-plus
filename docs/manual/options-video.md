@@ -119,7 +119,7 @@ Settings...**, open its settings. The window shows every change at once.
   side fill. With **Full width** nothing is behind the cabinet.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
-one either: the **Bezel** list is grey then. Cabinets of your own are small text files: see
+one either: the **Bezel** list is gray then. Cabinets of your own are small text files: see
 `res/bezels/README.md`.
 
 ### Your own overlay
