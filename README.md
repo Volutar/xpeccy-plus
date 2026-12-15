@@ -7,6 +7,10 @@ emulation code comes from that project. This fork does not claim authorship of i
 
 Current version: **2026.11**. Forked from upstream build `20260807`.
 
+Download it from the [releases page](https://github.com/dotkoval/xpeccy-plus/releases/latest) or
+[itch.io](https://dotkoval.itch.io/xpeccy-plus). The [user manual](https://dotkoval.github.io/xpeccy-plus/)
+is in English, Spanish, Ukrainian and Russian.
+
 Windows (x64, ARM64 for Windows 11 on ARM, and legacy x64 and x86 builds for Windows 7 and
 8.1), Linux and macOS are built by CI on every nightly and off every release tag. The macOS
 build is arm64 only, runs on macOS 13 and later and carries no developer signature, so a
