@@ -294,7 +294,7 @@ code is in `%errorlevel%`.
 - `--video-auto`, `--no-video-auto` - turn on or off the automatic start and stop of
   video recording, whatever **Options** says.
 - `--video-autostart AT`, `--video-autostop AT` - when the automatic recording starts and
-  stops. Each one turns on only its own end, and `--video-auto` turns on both. An address
+  stops. Each one turns on only the start or only the stop, and `--video-auto` turns on both. An address
   with no operator means `==`. `"<=#3FFF"` or any address below `#4000` stops almost at
   once, because every interrupt and every call into ROM runs there.
 - `--video-duration T` - every video of the run stops after this much: `5:00`, `1:02:30`,
