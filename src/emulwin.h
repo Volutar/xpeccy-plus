@@ -79,8 +79,6 @@ enum {
 	led_kbd = 0,
 	led_joy,
 	led_mouse,
-	led_disk_green,
-	led_disk_red,
 	led_wav,
 	leds_count
 };
@@ -88,9 +86,10 @@ enum {
 // The lights of the tape, the drives and the inputs, in the status bar and over the picture.
 // Each READ right after its IDLE.
 enum {SB_TAPE_EMPTY = 0, SB_TAPE_IN, SB_TAPE_RD, SB_TAPE_WR, SB_TAPE_RD_HI, SB_TAPE_WR_HI,
-	SB_DISK_EMPTY, SB_DISK_IN, SB_DISK_RD, SB_DISK_WR, SB_DISK_OUT,
+	SB_DISK_EMPTY, SB_DISK_IN, SB_DISK_RD, SB_DISK_WR, SB_DISK_RUN, SB_DISK_OUT,
 	SB_CARD_EMPTY, SB_CARD_IN, SB_CARD_RD, SB_CARD_WR,
 	SB_JOY_IDLE, SB_JOY_READ, SB_MOUSE_IDLE, SB_MOUSE_READ, SB_NET_IDLE, SB_NET_DIRECT, SB_NET_RELAY, SB_COUNT};
+static inline bool sb_disk_lit(int st) {return (st == SB_DISK_RD) || (st == SB_DISK_WR) || (st == SB_DISK_RUN);}
 
 // what the machine's speed is doing, shown in the top right corner
 enum {
@@ -852,11 +851,15 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int sbDiskShown[4] = {-1, -1, -1, -1};
 		int sbJoyShown = -1;
 		int sbMouseShown = -1;
-		int flpSeen[4] = {0, 0, 0, 0};	// bit 0 read, bit 1 written, bit 2 the head stepped, since the last look
+		int flpSeen[4] = {0, 0, 0, 0};	// since the last look: bit 0 read, 1 written, 2 the head stepped, 3 the motor turned (the selected drive)
 		int flpTrk[4] = {0, 0, 0, 0};	// the track the head was on the frame before
 		int tapeLight = SB_TAPE_EMPTY;	// SB_* as the last look found them
 		int diskLight[4] = {SB_DISK_EMPTY, SB_DISK_EMPTY, SB_DISK_EMPTY, SB_DISK_EMPTY};
-		bool diskDark[4] = {false, false, false, false};	// put out for a step at the last look
+		int diskTrk[4] = {0, 0, 0, 0};	// the head's cylinder at the last look
+		int diskOsd = -1;		// the drive lit over the picture, as the last look chose it
+		QPixmap diskPix[4];		// each drive's light with its number, made when either changes
+		int diskPixKey[4] = {-1, -1, -1, -1};
+		const QPixmap& diskLightPix(int drv);
 		int lightPhase = 0;
 		void lightLook();
 		bool joySeen = false;		// read since the status bar last looked

@@ -69,6 +69,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
+- **Drive lights**: the selected drive's light is yellow while its motor turns or its head steps,
+  in the status bar and over the picture, and shows the track the head is on, also where it stopped.
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
   Sizes lets any border size be picked there, a smaller one too.

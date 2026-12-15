@@ -79,6 +79,37 @@ static QPixmap sb_strike(QPixmap pix) {
 	return pix;
 }
 
+// A drive's light with its head's cylinder on the label, in a 3x5 pixel font; a "1" is one
+// pixel wide, so 127 fits. The label is widened to 12x7 and filled with its own dark color,
+// the digits in the face's bright one.
+static QPixmap sb_number(const QPixmap& pix, int num) {
+	static const char* const glyphs[10][5] = {
+		{"###", "#.#", "#.#", "#.#", "###"}, {"#", "#", "#", "#", "#"},
+		{"###", "..#", "###", "#..", "###"}, {"###", "..#", ".##", "..#", "###"},
+		{"#.#", "#.#", "###", "..#", "..#"}, {"###", "#..", "###", "..#", "###"},
+		{"###", "#..", "###", "#.#", "###"}, {"###", "..#", "..#", "..#", "..#"},
+		{"###", "#.#", "###", "#.#", "###"}, {"###", "#.#", "###", "..#", "###"}};
+	QImage img = pix.toImage().convertToFormat(QImage::Format_ARGB32);
+	QRgb dark = img.pixel(6, 9);
+	QRgb lit = img.pixel(6, 6);
+	for (int y = 7; y <= 13; y++)
+		for (int x = 2; x <= 13; x++)
+			if (!((x == 2 || x == 13) && (y == 7 || y == 13))) img.setPixel(x, y, dark);
+	QByteArray txt = QByteArray::number(num);
+	int wid = txt.size() - 1;
+	for (char c : txt) wid += int(qstrlen(glyphs[c - '0'][0]));
+	int x = 2 + (13 - wid) / 2;
+	for (char c : txt) {
+		const char* const* g = glyphs[c - '0'];
+		int w = int(qstrlen(g[0]));
+		for (int r = 0; r < 5; r++)
+			for (int k = 0; k < w; k++)
+				if (g[r][k] == '#') img.setPixel(x + k, 8 + r, lit);
+		x += w + 1;
+	}
+	return QPixmap::fromImage(img);
+}
+
 // the divMMC's card light, out of the 32 px card picture
 static QPixmap sb_card(QColor col, double alpha = 1.0) {
 	return sb_tint(":/images/sdcard.png", col, alpha).scaled(16, 16, Qt::KeepAspectRatio, Qt::SmoothTransformation);
@@ -584,7 +615,8 @@ void MainWin::initBars() {
 	sbMachine->installEventFilter(this);
 	sb->addWidget(sbMachine);
 	sb->addWidget(new QWidget, 1);
-	// tape and drives in one set: dim with nothing in, gray with something, green reading, red writing
+	// tape and drives in one set: dim with nothing in, gray with something, green reading, red
+	// writing, a drive's motor or head yellow
 	sbPix[SB_TAPE_EMPTY] = sb_tint(":/images/tapeGreen.png", QColor(170, 170, 170), 0.45);
 	sbPix[SB_TAPE_IN] = sb_tint(":/images/tapeGreen.png", QColor(200, 200, 200), 1.0);
 	sbPix[SB_TAPE_RD] = QPixmap(":/images/tapeGreen.png");
@@ -595,6 +627,7 @@ void MainWin::initBars() {
 	sbPix[SB_DISK_IN] = sb_tint(":/images/diskGreen.png", QColor(200, 200, 200), 1.0);
 	sbPix[SB_DISK_RD] = QPixmap(":/images/diskGreen.png");
 	sbPix[SB_DISK_WR] = QPixmap(":/images/diskRed.png");
+	sbPix[SB_DISK_RUN] = sb_tint(":/images/diskGreen.png", QColor(255, 205, 45), 1.0);
 	sbPix[SB_DISK_OUT] = sb_strike(sbPix[SB_DISK_EMPTY]);	// out under the divMMC
 	// the divMMC's cards, one light for both: dim with none in, its own blue with one,
 	// green read, red written
@@ -1079,8 +1112,8 @@ void MainWin::tapeMenu(const QPoint& pos) {
 
 // Five times a second, for the status bar and the lights over the picture alike. Something
 // going on blinks: a moving tape between its color and a brighter one every other look, never
-// gray while it works; a drive reading or writing is lit, and out for one look after its head
-// stepped - never two looks running, so a seek does not put it out.
+// gray while it works. A drive reading or writing is lit green or red; the drive the controller
+// has is yellow while its motor turns or its head steps, with a disk in or none.
 void MainWin::lightLook() {
 	Computer* comp = conf.zx;
 	Tape* tape = comp->tape;
@@ -1095,19 +1128,26 @@ void MainWin::lightLook() {
 		Floppy* flp = comp->dif->flp[i];
 		int seen = flpSeen[i];
 		flpSeen[i] = 0;
-		bool busy = (seen & 3);
-		bool dark = busy && (seen & 4) && !diskDark[i];
-		diskDark[i] = dark;
+		diskTrk[i] = flp->trk;
 		if (comp->dif->out) {
 			diskLight[i] = SB_DISK_OUT;
-		} else if (!flp->insert) {
-			diskLight[i] = SB_DISK_EMPTY;
-		} else if (!busy || dark) {
-			diskLight[i] = SB_DISK_IN;
+		} else if (flp->insert && (seen & 2)) {
+			diskLight[i] = SB_DISK_WR;	// a write reads the sector headers on the way, so it wins over a read
+		} else if (flp->insert && (seen & 1)) {
+			diskLight[i] = SB_DISK_RD;
+		} else if (seen & 12) {
+			diskLight[i] = SB_DISK_RUN;
 		} else {
-			// a write reads the sector headers on the way, so it wins over a read
-			diskLight[i] = (seen & 2) ? SB_DISK_WR : SB_DISK_RD;
+			diskLight[i] = flp->insert ? SB_DISK_IN : SB_DISK_EMPTY;
 		}
+	}
+	// over the picture one drive: lit, fitted, the selected one if two are - by the look, not
+	// by each frame, as a program may select a drive that is not there for a moment
+	diskOsd = -1;
+	for (int i = 0; i < 4; i++) {
+		Floppy* flp = comp->dif->flp[i];
+		if (!flp->fitted || !sb_disk_lit(diskLight[i])) continue;
+		if ((diskOsd < 0) || (flp == comp->dif->fdc->flp)) diskOsd = i;
 	}
 	// the SD light: the divMMC's cards, or the slot's on a machine with one; lit for a look
 	// after a block went either way
@@ -1127,6 +1167,18 @@ void MainWin::lightLook() {
 		cardLook[i][1] = sdc->writes;
 	}
 	cardLight = (card & 2) ? SB_CARD_WR : (card & 1) ? SB_CARD_RD : any ? SB_CARD_IN : SB_CARD_EMPTY;
+}
+
+// a drive's light carries its head's cylinder: lit, or gray with a disk in where the head stopped
+const QPixmap& MainWin::diskLightPix(int drv) {
+	int st = diskLight[drv];
+	bool num = sb_disk_lit(st) || (st == SB_DISK_IN);
+	int key = (st << 8) | (num ? diskTrk[drv] : 0);
+	if (key != diskPixKey[drv]) {
+		diskPix[drv] = num ? sb_number(sbPix[st], diskTrk[drv]) : sbPix[st];
+		diskPixKey[drv] = key;
+	}
+	return diskPix[drv];
 }
 
 // a few times a second: QLabel leaves the text alone when it has not changed
@@ -1170,10 +1222,10 @@ void MainWin::updateStatus() {
 		Floppy* flp = comp->dif->flp[i];
 		sbDiskBox[i]->setVisible(flp->fitted && (comp->dif->cfg != DIF_NONE));
 		sbDisk[i]->setEnabled(!out);
-		int st = diskLight[i];
-		if (st != sbDiskShown[i]) {
-			sbDiskIcon[i]->setPixmap(sbPix[st]);
-			sbDiskShown[i] = st;
+		const QPixmap& pix = diskLightPix(i);
+		if (diskPixKey[i] != sbDiskShown[i]) {
+			sbDiskIcon[i]->setPixmap(pix);
+			sbDiskShown[i] = diskPixKey[i];
 		}
 		QString tip = out ? QString("Unavailable while divMMC is enabled")
 			: flp->insert ? QString::fromLocal8Bit(flp->path ? flp->path : "") : QString("empty");

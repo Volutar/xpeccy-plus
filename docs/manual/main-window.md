@@ -37,9 +37,10 @@ The menus are described in [Menu bar](menu-bar.md), and the buttons in
 rows of text again.
 
 The tape and drive lights work the same way: dim - nothing is in, gray - a tape or a disk
-is in, green - reading, red - writing. While reading or writing, a light blinks. The tape
-light blinks between its color and a brighter one all the time the tape moves. A drive
-light blinks each time the drive's head steps to another track.
+is in, green - reading, red - writing. The tape light blinks between its color and a
+brighter one all the time the tape moves. The selected drive's light is yellow while its
+motor turns or its head steps. The number on a drive light is the head's track, gray where
+it stopped.
 
 Hold the mouse over the tape or a drive to see which file is in it. Click it to open the
 **Tape Player**, or the **Disk Manager** on that drive's page. Right-click it for a short
