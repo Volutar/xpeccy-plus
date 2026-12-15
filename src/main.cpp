@@ -983,7 +983,8 @@ int main(int ac,char** av) {
 	app.connect(&dbgw, SIGNAL(s_scr_upd()), &scrw, SLOT(upd()));
 	app.connect(&mwin, SIGNAL(s_scr_show()), &dbgw, SLOT(scrToggle()));
 	app.connect(&optw, SIGNAL(s_apply()), &scrw, SLOT(updateStyle()));
-	dbgw.scrSetDetached(conf.dbg.scrdetach);
+	// --bench shows no window: a panel left in one stays so, shown at the next start
+	if (!bench) dbgw.scrSetDetached(conf.dbg.scrdetach);
 
 	app.connect(&dbgw, SIGNAL(wannaSndWin(bool)), &sndw, SLOT(setDetached(bool)));
 	app.connect(&sndw, SIGNAL(s_detach(bool)), &dbgw, SLOT(sndSetDetached(bool)));
@@ -991,7 +992,7 @@ int main(int ac,char** av) {
 	app.connect(&dbgw, SIGNAL(s_snd_upd()), &sndw, SLOT(upd()));
 	app.connect(&mwin, SIGNAL(s_snd_show()), &dbgw, SLOT(sndToggle()));
 	app.connect(&optw, SIGNAL(s_apply()), &sndw, SLOT(updateStyle()));
-	dbgw.sndSetDetached(conf.dbg.snddetach);
+	if (!bench) dbgw.sndSetDetached(conf.dbg.snddetach);
 
 	app.connect(&dbgw, SIGNAL(wannaHeatWin(bool)), &heatw, SLOT(setDetached(bool)));
 	app.connect(&heatw, SIGNAL(s_detach(bool)), &dbgw, SLOT(heatSetDetached(bool)));
@@ -999,7 +1000,7 @@ int main(int ac,char** av) {
 	app.connect(&dbgw, SIGNAL(s_heat_upd()), &heatw, SLOT(upd()));
 	app.connect(&mwin, SIGNAL(s_heat_show()), &dbgw, SLOT(heatToggle()));
 	app.connect(&optw, SIGNAL(s_apply()), &heatw, SLOT(updateStyle()));
-	dbgw.heatSetDetached(conf.dbg.heatdetach);
+	if (!bench) dbgw.heatSetDetached(conf.dbg.heatdetach);
 
 	app.connect(&dbgw, SIGNAL(wannaEvoWin(bool)), &evow, SLOT(setDetached(bool)));
 	app.connect(&evow, SIGNAL(s_detach(bool)), &dbgw, SLOT(evoSetDetached(bool)));
@@ -1007,14 +1008,14 @@ int main(int ac,char** av) {
 	app.connect(&app, SIGNAL(s_frame()), &evow, SLOT(upd()));
 	app.connect(&dbgw, SIGNAL(s_evo_upd()), &evow, SLOT(upd()));
 	app.connect(&optw, SIGNAL(s_apply()), &evow, SLOT(updateStyle()));
-	dbgw.evoSetDetached(conf.dbg.evodetach);
+	if (!bench) dbgw.evoSetDetached(conf.dbg.evodetach);
 
 	app.connect(&dbgw, SIGNAL(wannaNextWin(bool)), &nextw, SLOT(setDetached(bool)));
 	app.connect(&nextw, SIGNAL(s_detach(bool)), &dbgw, SLOT(nextSetDetached(bool)));
 	app.connect(&app, SIGNAL(s_frame()), &nextw, SLOT(upd()));
 	app.connect(&dbgw, SIGNAL(s_evo_upd()), &nextw, SLOT(upd()));
 	app.connect(&optw, SIGNAL(s_apply()), &nextw, SLOT(updateStyle()));
-	dbgw.nextSetDetached(conf.dbg.nxdetach);
+	if (!bench) dbgw.nextSetDetached(conf.dbg.nxdetach);
 
 	app.connect(&mwin, SIGNAL(s_keywin_shide()), &keyw, SLOT(switcher()));
 	app.connect(&mwin, SIGNAL(s_keywin_upd(Keyboard*)), &keyw, SLOT(upd(Keyboard*)));
