@@ -424,7 +424,7 @@ Crisp Text finds the text only by how it looks, so mistakes are quite possible: 
 picture can be drawn as letters, or a letter as another font's. They are more likely in
 games, where the picture changes all the time. Turn Crisp Text on to read, and off to play.
 How it finds the text and where its letters come from is explained in
-[Crisp Text under the hood](crisp-text.md).
+[Crisp Text](crisp-text.md) in Under the Hood.
 
 ## Menu Bar, Toolbar and Status Bar
 
