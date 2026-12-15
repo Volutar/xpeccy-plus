@@ -100,8 +100,8 @@ Settings...**, open its settings. The window shows every change at once.
 - **Cabinet corners** - how round the cabinet's own corners are;
 - **Reflection** - how much of the picture's light the cabinet shows;
 - **Zoom horizontal**, **Zoom vertical** - bring you closer to the screen: the cabinet runs past the
-  window's edges, the wider side first, so the picture comes to the window's middle and the
-  frame round the screen can be all you see. At 100 the picture is as big as without a
+  window's edges, the wider side first, so the picture comes to the window's middle and all you
+  may see of the cabinet is the frame round the screen. At 100 the picture is as big as without a
   bezel. They are the same for every cabinet;
 - **Full width** - the cabinet is as wide as the window, its glass takes all the room the
   cabinet leaves, and the side fill goes inside the glass around the picture. It is off at

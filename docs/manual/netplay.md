@@ -103,12 +103,13 @@ usually are) and the host's ROMs: the same files, under any name, in any folder 
 folder. Xpeccy+ switches to the host's machine. If the host changed its settings, say added
 a Kempston mouse, or runs a machine of its own, your machine takes the host's settings for
 the session. They are never saved: your own settings of that machine stay as they were.
+Neither is what the session leaves in its CMOS or clock memory: yours is read again at the
+next switch of machine.
 
 The same build on both sides plays best. A build that emulates the machine in another way,
 say one a day newer, can still join: both sides say **runs a different build** and its
 version, and the light's tooltip says **Another build**. The machines may then drift apart now and then;
-the host's goes to the guest again (a resync), and the status bar says **Back in sync**. Neither is what the session leaves in its
-CMOS or clock memory: yours is read again at the next switch of machine. While the session lasts, the host's
+the host's goes to the guest again (a resync), and the status bar says **Back in sync**. While the session lasts, the host's
 settings for fast tape loading and the processor clock are used too; yours come back when
 it ends.
 
@@ -347,7 +348,7 @@ the server.
 
 The **Server** field in both windows sets which server to use. It starts with the Xpeccy+
 server, and its list holds both Xpeccy+ servers and those on the
-[Network page](options-network.md), so an address typed over is picked again from there.
+[Network page](options-network.md), so an address you typed over can be picked from there again.
 Another one typed there is added to the page. With the first Xpeccy+ server, a host goes
 to the second when the first does not answer, and **Join** lists the sessions of both.
 Anyone can run a server of their own (see below).
