@@ -124,6 +124,8 @@ before that point is upstream's history and is not repeated here.
   the emulator.
 - **32-bit build and the CPU clock**: it no longer writes a clock 1 Hz lower into a machine's
   file each time it saves the machine. *(reported by Volutar)*
+- **`--bench` and the Debugger**: a `--bench` run no longer shows the Debugger's Screen, Sound
+  Chips and other panels left in windows of their own. *(reported by Alexey Boldyrev)*
 
 ## 2026.11 - 2026-11-30
 
