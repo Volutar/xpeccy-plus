@@ -64,7 +64,7 @@ number for its netplay and a hash of the code that runs the machine. Another net
 refused; other machine code plays, with a warning on both sides.
 
 The host's machine also goes to everyone when the host changes it outside the game: opens a
-file, resets it, changes the clock, sets a poke. While the host pauses, has the Debugger
+file, resets it, changes the processor clock, sets a poke. While the host pauses, has the Debugger
 open or loads a tape at full speed, the session holds: the host's machine runs alone, and
 the guests wait for it to come over when that is done.
 

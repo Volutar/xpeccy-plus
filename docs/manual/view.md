@@ -408,7 +408,7 @@ font by font, from the text of real e-zines, newspapers and the intros of cracke
 Xpeccy+ finds the text by the letters themselves. A row of text is drawn again only when
 it knows the letters in it - all but a few side by side, such as those under a mouse
 pointer - so pictures, and text in a font it does not know yet, stay as the machine draws
-them, while text beside a picture is drawn again. So do the lines of frames and tables,
+them, while text beside a picture is drawn again. The lines of frames and tables stay too,
 so that they still meet the rows above and below. The letters keep the colors of the screen. While rows are
 drawn again, **Aa** shows in the [status bar](main-window.md#status-bar), and its tooltip
 says how many.

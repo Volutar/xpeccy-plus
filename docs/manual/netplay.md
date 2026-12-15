@@ -139,7 +139,7 @@ explained in [How netplay keeps machines together](netplay-inside.md).
 Only the host controls the machine. On a guest, opening a file, a reset, the tape's buttons, pokes,
 **Fast** and the Debugger are refused with **Only the host can do that** in the status bar,
 and the **Machine** page of Options is grayed out. What the host does reaches everyone: when
-the host opens a file, resets or changes the clock, the machine goes to the guests again.
+the host opens a file, resets or changes the processor clock, the machine goes to the guests again.
 
 While the host pauses, has the Debugger, Options or a file window open, or runs at full
 speed (**Fast**, a tape loading fast), the guests are held: their machine stands still with
