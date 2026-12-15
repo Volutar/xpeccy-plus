@@ -142,3 +142,18 @@ or ":" becomes two sentences. No «является», «данный». Markup 
 | palette; sprite; tile; layer | палитра; спрайт; тайл; слой | |
 | pixel; dot (timing); multicolor | пиксель; точка; мультиколор | |
 | sign (of a hex number: `#`, `$`, `0x`, `h`) | признак; «число без признака — десятичное» | Not «знак»: «без знака» is unsigned. |
+| netplay (in prose); netplay server; netplay light | сетевая игра; сервер сетевой игры; индикатор сетевой игры | **Netplay** stays as the menu name and in headings that are only that name. |
+| session; host (noun); to host; guest | сессия; хост; создать (проводить) сессию; гость | |
+| player; navigator; observer (roles) | игрок; штурман; зритель | **Player**, **Navigator**, **Observer** stay as names. Not «наблюдатель» (a watch is «наблюдение»). |
+| join; let in; kick (a guest) | подключиться; впустить; исключить | |
+| link; direct path; relay | соединение; прямой путь, прямое соединение; ретранслятор | |
+| ping; loss (of pings) | пинг; потери | |
+| record (of a frame's presses); final frame; guess | сводка нажатий; окончательный кадр; догадка | Not «запись»: that is a recording. |
+| running frames again (rollback) | повторный прогон кадров | Not «откат»: that is the **Rewind** feature. |
+| delay (the **D** of netplay) | задержка нажатий | Not «задержка ввода»: that is input lag. |
+| resync; machines going apart | ресинхронизация; расхождение | |
+| pointer; marks (netplay) | указатель; пометки | |
+| overlay (bezel) | оверлей | |
+| half-dots (Crisp Text) | полуточки | |
+| clipping (sound) | клиппинг; «обрезается» in prose | |
+| streaming; stream | трансляция; транслировать | Not «стрим». |

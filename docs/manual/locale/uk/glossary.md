@@ -146,3 +146,19 @@ the English, nothing added.
 | another program on the computer; release of a game | застосунок; версія гри | «реліз» is a release of Xpeccy+. |
 | timing (index term) | відлік часу | |
 | Command Prompt (Windows) | «Командний рядок» | As Windows names it in Ukrainian. |
+| netplay (in prose); netplay server; netplay light | мережева гра; сервер мережевої гри; індикатор мережевої гри | **Netplay** stays as the menu name and in headings that are only that name. |
+| session (netplay); host (noun); to host; guest | сесія; хост; створити сесію, «поки ви хост»; гість | «сеанс» is the Debugger's (.xdbg, DeZog). |
+| player; navigator; observer (roles); slot (of a player) | гравець; штурман; глядач; слот | **Player**, **Navigator**, **Observer** stay as names. Not «спостерігач»: that is the watchpoint. |
+| join; let in; kick (a guest) | приєднатися; впустити; виключити | |
+| link; direct path; relay | з'єднання; прямий шлях; ретранслятор | |
+| ping; loss (of pings) | пінг; втрати | |
+| record (of a frame's presses); final frame; guess | зведення (натискань); остаточний кадр; здогад | Not «запис»: that is a recording. |
+| running frames again (rollback) | повторний прогін кадрів; «заново проганяє кадри» | Not «відкат»: that is **Rewind**. |
+| delay (the **D** of netplay) | затримка натискань | Not «затримка введення»: that is input lag. |
+| resync; machines going apart | ресинхронізація; розходження, «машини розійшлися» | |
+| pointer; marks (netplay) | вказівник; позначки | |
+| streaming; stream | трансляція; транслювати | Not «стрім». |
+| overlay (bezel) | оверлей | |
+| half-dots (Crisp Text); e-zine | напівточки; електронний журнал | |
+| clipping (sound) | кліпінг; «обрізається» in prose | |
+| 5.25", 3.5" drive (in prose) | 5,25-дюймовий, 3,5-дюймовий дисковод | UI names (**5.25" bare**) stay. |

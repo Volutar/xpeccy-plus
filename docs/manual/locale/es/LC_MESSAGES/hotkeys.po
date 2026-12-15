@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 16:30+0100\n"
+"POT-Creation-Date: 2026-12-15 01:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -229,8 +229,10 @@ msgid ""
 " held. A plain left or right click is not offered: the left one belongs "
 "to the machine (it grabs the mouse and takes the pause off), and the "
 "right one opens the menu. On a Mac, Ctrl with the left button is the "
-"system's right click, so you cannot set Ctrl+Left Click. The mouse "
-"gestures of the two sets are in the tables below."
+"system's right click, so you cannot set Ctrl+Left Click. For a navigator "
+"in a [Netplay](netplay.md#pointing-and-drawing) session, the left "
+"button's gestures are off: it draws. The mouse gestures of the two sets "
+"are in the tables below."
 msgstr ""
 "Las acciones de la ventana principal también se pueden ejecutar con el "
 "ratón sobre la imagen; se configura en la columna **Mouse**. Sirven el "
@@ -240,8 +242,10 @@ msgstr ""
 " izquierdo o derecho sin más no se ofrece: el izquierdo es de la máquina "
 "(captura el ratón y quita la pausa) y el derecho abre el menú. En un Mac,"
 " Ctrl con el botón izquierdo es el clic derecho del sistema, así que no "
-"se puede asignar Ctrl+Left Click. Los gestos de ratón de los dos juegos "
-"están en las tablas de más abajo."
+"se puede asignar Ctrl+Left Click. Para un navegante en una sesión de "
+"[Netplay](netplay.md#pointing-and-drawing), los gestos del botón "
+"izquierdo no funcionan: con él se dibuja. Los gestos de ratón de los dos "
+"juegos de atajos están en las tablas de más abajo."
 
 msgid ""
 "**Dot Address** (Alt+Left Click) shows the address of the dot under the "
@@ -476,6 +480,9 @@ msgstr "SD Card: Eject"
 
 msgid "SD Card: Refresh"
 msgstr "SD Card: Refresh"
+
+msgid "Disk: Open or Shut the Door"
+msgstr "Disk: Open or Shut the Door"
 
 msgid "Add to Favorites"
 msgstr "Add to Favorites"
@@ -789,6 +796,12 @@ msgstr "Alt+Return, F11; Double Click"
 msgid "Alt+Return; Double Click"
 msgstr "Alt+Return; Double Click"
 
+msgid "Borderless Window"
+msgstr "Borderless Window"
+
+msgid "Shift+Double Click"
+msgstr "Shift+Double Click"
+
 msgid "Keep Aspect Ratio"
 msgstr "Keep Aspect Ratio"
 
@@ -797,6 +810,12 @@ msgstr "Alt+R"
 
 msgid "Integer Scale"
 msgstr "Integer Scale"
+
+msgid "Crisp Text"
+msgstr "Crisp Text"
+
+msgid "Alt+C"
+msgstr "Alt+C"
 
 msgid "Anti-flicker"
 msgstr "Anti-flicker"
@@ -884,6 +903,43 @@ msgstr "F1"
 
 msgid "Hotkey List"
 msgstr "Hotkey List"
+
+msgid "Netplay"
+msgstr "Netplay"
+
+msgid ""
+"The [Netplay](netplay.md) commands have no keys in either set: give them "
+"keys if you want. When a command cannot be done at the moment, its key "
+"says why over the picture."
+msgstr ""
+"Los comandos de [Netplay](netplay.md) no tienen teclas en ninguno de los "
+"dos juegos de atajos: asígnales teclas si quieres. Cuando un comando no "
+"se puede ejecutar en ese momento, al pulsar su tecla aparece el motivo "
+"sobre la imagen."
+
+msgid "Host"
+msgstr "Host"
+
+msgid "Join"
+msgstr "Join"
+
+msgid "Players"
+msgstr "Players"
+
+msgid "Draw"
+msgstr "Draw"
+
+msgid "Everyone Observes"
+msgstr "Everyone Observes"
+
+msgid "Take New Guests"
+msgstr "Take New Guests"
+
+msgid "Let In Without Asking"
+msgstr "Let In Without Asking"
+
+msgid "Leave"
+msgstr "Leave"
 
 msgid "Debugger keys"
 msgstr "Teclas del depurador"

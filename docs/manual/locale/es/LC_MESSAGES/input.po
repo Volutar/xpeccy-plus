@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 16:30+0100\n"
+"POT-Creation-Date: 2026-12-15 01:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -745,7 +745,7 @@ msgstr "teclas Q, A, O, P, y Space o M para disparar, según la lista de al lado
 msgid "**Custom**"
 msgstr "**Custom**"
 
-msgid "Spectrum keys of your own; it starts as QAOP and Space"
+msgid "Spectrum keys you choose; it starts as QAOP and Space"
 msgstr "las teclas del Spectrum que elijas; al principio, QAOP y Space"
 
 msgid ""
@@ -877,11 +877,11 @@ msgstr "**Action** — ejecutar cualquier comando del emulador, igual que su ata
 
 #, python-brace-format
 msgid ""
-"**Turbo: repeats while held** is the same as the row's **Turbo** box. "
+"**Turbo (repeats while held)** is the same as the row's **Turbo** box. "
 "{icon}`ok-apply` **OK** keeps the changes."
 msgstr ""
-"**Turbo: repeats while held** es lo mismo que la casilla **Turbo** de la "
-"fila. {icon}`ok-apply` **OK** guarda los cambios."
+"**Turbo (repeats while held)** es lo mismo que la casilla **Turbo** de la"
+" fila. {icon}`ok-apply` **OK** guarda los cambios."
 
 msgid "Saving the bindings"
 msgstr "Guardar las asignaciones"

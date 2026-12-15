@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 16:30+0100\n"
+"POT-Creation-Date: 2026-12-15 01:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -735,7 +735,7 @@ msgstr "клавіші Q, A, O, P, а для вогню — Space або M, на
 msgid "**Custom**"
 msgstr "**Custom**"
 
-msgid "Spectrum keys of your own; it starts as QAOP and Space"
+msgid "Spectrum keys you choose; it starts as QAOP and Space"
 msgstr "ваші власні клавіші Spectrum; спочатку це QAOP і Space"
 
 msgid ""
@@ -865,11 +865,11 @@ msgstr ""
 
 #, python-brace-format
 msgid ""
-"**Turbo: repeats while held** is the same as the row's **Turbo** box. "
+"**Turbo (repeats while held)** is the same as the row's **Turbo** box. "
 "{icon}`ok-apply` **OK** keeps the changes."
 msgstr ""
-"**Turbo: repeats while held** — те саме, що прапорець **Turbo** у рядку. "
-"{icon}`ok-apply` **OK** зберігає зміни."
+"**Turbo (repeats while held)** — те саме, що прапорець **Turbo** у рядку."
+" {icon}`ok-apply` **OK** зберігає зміни."
 
 msgid "Saving the bindings"
 msgstr "Збереження призначень"
