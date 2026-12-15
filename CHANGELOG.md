@@ -49,7 +49,7 @@ before that point is upstream's history and is not repeated here.
   keeps its own settings, and Dark room shows it in a dim room. The Sony PVM's tally lamp is
   unlit, and lights red while a video of the picture records.
   - Zoom works horizontally and vertically apart and closes in on the picture's middle. With
-    Fill inside a curved look bends the whole glass, Stretched Edges too.
+    Full width a curved look bends the whole glass, Stretched Edges too.
   - Bezel settings: Backdrop puts carbon fiber, sci-fi hexagons with a dark red light running
     along their walls, or a picture of your own behind the cabinet; Frame starts with the
     hexagons, Themed Frame with carbon.
@@ -65,13 +65,12 @@ before that point is upstream's history and is not repeated here.
 - **Crisp Text**: View > Crisp Text (Alt+C) draws the small text of e-zines, newspapers and
   programs, 4 to 6 dots a letter, again with sharper letters drawn by hand for each font,
   NextZXOS's too. Meant for reading, not for games; off by default.
-- **Video from the command line**: `--video-duration 5:00` (or `15000f` frames) stops each
-  video there, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), sound too.
-  `--video-out` with the automatic start on (on the command line or in Options) names the file
-  that recording goes into, and no longer records from launch; later ones go beside it.
+- **Video length and fades**: `--video-duration 5:00` (or `15000f` frames) stops each video
+  there, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), sound too; the
+  fade-out needs `--video-duration`.
 - **Stutter in the log**: when pictures reach the window late, the log says so at most once a
-  second, and whether the emulation or the window held them up. `--bench-frames FILE` writes
-  how long each frame took, and prints the slowest.
+  second, and whether the emulation or the window held them up. With `--bench`,
+  `--bench-frames FILE` writes how long each frame took and prints the slowest.
 
 ### Changed
 
@@ -89,7 +88,9 @@ before that point is upstream's history and is not repeated here.
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
   Sizes lets any border size be picked there, a smaller one too.
 - **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
-- **Smaller downloads**: the packages no longer carry debugging symbols.
+- **`--video-out` with the automatic start on** (on the command line or in Options) names the
+  file that recording goes into, and no longer records from launch. Later ones go beside it.
+- **Smaller downloads**: the Windows and Linux packages no longer carry debugging symbols.
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
   byte. *(reported by Liniya)*
@@ -97,8 +98,9 @@ before that point is upstream's history and is not repeated here.
 ### Fixed
 
 - **Disks**:
-  - **+3 head speed**: the head steps from track to track at the speed +3DOS sets, 12 ms a
-    track, instead of far too fast.
+  - **+3 head speed**: with Fast Disk Access off, or under a program's own loader, the head
+    steps from track to track at the speed +3DOS sets, 12 ms a track, instead of far too
+    fast.
   - **Beta disk side**: a read after a seek with verify no longer comes from the disk's other
     side.
   - **Beta disk motor stops**: a program that stops the drive's motor between loads, as many
@@ -107,9 +109,8 @@ before that point is upstream's history and is not repeated here.
 - **Window**:
   - **Bezel off**: taking a bezel off puts the window back as it was, and View > Size and
     Options' Scale act every time after it. *(reported by ZXLion)*
-  - **Toolbar in fullscreen**: its arrow shows only when the buttons do not fit and lists the
-    rest, and a click on it no longer leaves the bar empty; the menu bar over the picture fits
-    the window too. *(reported by Volutar)*
+  - **Toolbar in fullscreen**: a click on its arrow no longer freezes the bar or leaves it
+    empty, and the arrow lists the buttons that do not fit. *(reported by Volutar)*
   - **Docked keyboard**: when the emulator window is restored from the taskbar, the keyboard
     under it no longer flashes a blurred top-left corner. *(reported by Volutar)*
   - **Fullscreen after the taskbar**: minimized and restored, the picture no longer stands
