@@ -245,8 +245,8 @@ on, on the [Network page](options-network.md).
 When a guest leaves, the others play on; the last one leaving leaves the host alone. When the host leaves or the link is lost,
 the guest's session ends: the machine pauses, and a bar over the picture says why, such as
 **Dmytro is not responding**, **Lost connection to Dmytro** or **Dmytro left the game**.
-**Rejoin** joins the same session again, **Continue** plays on alone. The machine runs on as the guest's own, and the guest's settings
-come back. A machine that took the host's settings keeps them until you pick a machine,
+**Rejoin** joins the same session again, **Continue** plays on alone. The machine runs on as the guest's own.
+A machine that took the host's settings keeps them until you pick a machine,
 the same one too. Until then its **Machine** page in **Options** is grayed out. With
 **On session end** set to **My machine** on the [Network page](options-network.md), the
 machine you had before joining comes back at once instead, and the game is gone. A side waiting for the other's presses that hears nothing from it for three
