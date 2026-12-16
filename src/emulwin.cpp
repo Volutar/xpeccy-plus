@@ -2933,7 +2933,9 @@ void MainWin::drawIcons(QPainter& pnt) {
 		if (conf.led.mouse && osd) pnt.drawImage(3, 50, leds[led_mouse]);
 		comp->mouse->used = 0;
 	}
-// tape and disc: as the last look at the lights found them (lightLook), blinking the same way
+	diskTrkFrame();
+// tape and disc: as the last look at the lights found them (lightLook), blinking the same way;
+// a drive's number as it is now
 	if (conf.led.tape && osd) {
 		if ((tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI))
 			pnt.drawPixmap(3, 70, sbPix[tapeLight]);

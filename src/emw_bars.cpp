@@ -1169,6 +1169,18 @@ void MainWin::lightLook() {
 	cardLight = (card & 2) ? SB_CARD_WR : (card & 1) ? SB_CARD_RD : any ? SB_CARD_IN : SB_CARD_EMPTY;
 }
 
+// Each frame: the head's cylinder, so the number follows a seek (the light's color stays the
+// look's); the status bar's icon only when its number moved
+void MainWin::diskTrkFrame() {
+	Computer* comp = conf.zx;
+	for (int i = 0; i < 4; i++) {
+		int trk = comp->dif->flp[i]->trk;
+		if (trk == diskTrk[i]) continue;
+		diskTrk[i] = trk;
+		if (statusBar->isVisible()) diskIconShow(i);
+	}
+}
+
 // a drive's light carries its head's cylinder: lit, or gray with a disk in where the head stopped
 const QPixmap& MainWin::diskLightPix(int drv) {
 	int st = diskLight[drv];
@@ -1179,6 +1191,14 @@ const QPixmap& MainWin::diskLightPix(int drv) {
 		diskPixKey[drv] = key;
 	}
 	return diskPix[drv];
+}
+
+// the status bar's light of a drive, set again only when it changed
+void MainWin::diskIconShow(int drv) {
+	const QPixmap& pix = diskLightPix(drv);
+	if (diskPixKey[drv] == sbDiskShown[drv]) return;
+	sbDiskIcon[drv]->setPixmap(pix);
+	sbDiskShown[drv] = diskPixKey[drv];
 }
 
 // a few times a second: QLabel leaves the text alone when it has not changed
@@ -1222,11 +1242,7 @@ void MainWin::updateStatus() {
 		Floppy* flp = comp->dif->flp[i];
 		sbDiskBox[i]->setVisible(flp->fitted && (comp->dif->cfg != DIF_NONE));
 		sbDisk[i]->setEnabled(!out);
-		const QPixmap& pix = diskLightPix(i);
-		if (diskPixKey[i] != sbDiskShown[i]) {
-			sbDiskIcon[i]->setPixmap(pix);
-			sbDiskShown[i] = diskPixKey[i];
-		}
+		diskIconShow(i);
 		QString tip = out ? QString("Unavailable while divMMC is enabled")
 			: flp->insert ? QString::fromLocal8Bit(flp->path ? flp->path : "") : QString("empty");
 		if (sbDiskBox[i]->toolTip() != tip) sbDiskBox[i]->setToolTip(tip);
