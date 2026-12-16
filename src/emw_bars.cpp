@@ -1169,8 +1169,8 @@ void MainWin::lightLook() {
 	cardLight = (card & 2) ? SB_CARD_WR : (card & 1) ? SB_CARD_RD : any ? SB_CARD_IN : SB_CARD_EMPTY;
 }
 
-// Each frame: the head's cylinder, so the number follows a seek (the light's color stays the
-// look's); the status bar's icon only when its number moved
+// Each frame shown: the head's cylinder, so the number follows a seek (the light's color stays
+// the look's); the status bar's icon only when its number moved
 void MainWin::diskTrkFrame() {
 	Computer* comp = conf.zx;
 	for (int i = 0; i < 4; i++) {
