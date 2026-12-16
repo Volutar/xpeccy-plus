@@ -94,8 +94,9 @@ struct Press {
 	bool fresh = false;		// the mid after a head: with whole steps, the step's own window
 	explicit Press(const Pack& p) : pk(p) {}
 	// the step's index and the seek's piece's, clamped as the engine does
-	int sidx(int t, int d) const {return std::max(0, std::min(pk.tracks - 1, (d > 0) ? t : pk.tracks - t));}
-	int pidx(int t, int d) const {return std::max(0, std::min(pk.seekTracks - 1, (d > 0) ? t : pk.seekTracks - t));}
+	static int clamp_idx(int t, int d, int n) {return std::max(0, std::min(n - 1, (d > 0) ? t : n - t));}
+	int sidx(int t, int d) const {return clamp_idx(t, d, pk.tracks);}
+	int pidx(int t, int d) const {return clamp_idx(t, d, pk.seekTracks);}
 	const Pcm* fetch() {
 		for (;;) {
 			const Pcm* seg;
@@ -205,12 +206,9 @@ static void test_pack(Engine* e) {
 	const Pack& pk = e->pack();
 	section("pack");
 	printf("%s, by %s, %i Hz\n", pk.name.c_str(), pk.author.c_str(), pk.rate);
-	if (pk.seekTracks == pk.tracks)
-		printf("tracks %i; a step's mid %i samples after it, chained within %i, let go %i behind\n",
-			pk.tracks, pk.lat, pk.chainIv, pk.lagCap);
-	else
-		printf("tracks %i, the seek %i; a step's mid %i samples after it, chained within %i, let go %i behind\n",
-			pk.tracks, pk.seekTracks, pk.lat, pk.chainIv, pk.lagCap);
+	std::string seek = (pk.seekTracks == pk.tracks) ? "" : ", the seek " + std::to_string(pk.seekTracks);
+	printf("tracks %i%s; a step's mid %i samples after it, chained within %i, let go %i behind\n",
+		pk.tracks, seek.c_str(), pk.lat, pk.chainIv, pk.lagCap);
 	unsigned long long h = 0xcbf29ce484222325ULL;
 	long long n = 0;
 	for (int s = 0; s < 2; s++) {
@@ -437,29 +435,27 @@ static double piece_change(const Pack& pk, std::pair<int, int> a, std::pair<int,
 	return fabs(piece_db(pk.mid[b.first][b.second]) - piece_db(pk.mid[a.first][a.second]));
 }
 
-// seeks round the end of pk's seek, as drive-sound-tracks has them; label: said before each
-// line. judged: the joins and the level against inside's - a pack's own edge; a pack cut short
-// has its edge pieces wherever the cut fell, its numbers only shown
+// seeks round the end of pk's seek, label before each line; judged: joins and level held to inside's
 static void past_runs(const Pack& pk, const std::string& label, bool judged) {
-	int T = pk.seekTracks, s = pk.knock;
+	int S = pk.seekTracks, s = pk.knock;
 	// what inside gives, piece to piece as recorded: the step at the join, the level's change
 	// (the outward start left out: it is heard only where a seek starts, as recorded)
 	int jumpIn = 0;
 	double levelIn = 0;
 	for (int set = 0; set < 2; set++)
-		for (int k = (set == DIR_OUT) ? s : 0; k + 1 < T; k++) {
+		for (int k = (set == DIR_OUT) ? s : 0; k + 1 < S; k++) {
 			jumpIn = std::max(jumpIn, piece_jump(pk, {set, k}, {set, k + 1}));
 			levelIn = std::max(levelIn, piece_change(pk, {set, k}, {set, k + 1}));
 		}
 	struct {int from; std::vector<int> to;} runs[] = {{0, {127, 0}}, {50, {127}}, {120, {0}}, {127, {0}},
-		{80, {86, 80}}, {T - 1, {T + 1, T - 1, T + 1}}, {T + 1, {0}}, {T + 2, {0}}, {T + 3, {T - 20}},
-		{T + 1, {127}}};
+		{80, {86, 80}}, {S - 1, {S + 1, S - 1, S + 1}}, {S + 1, {0}}, {S + 2, {0}}, {S + 3, {S - 20}},
+		{S + 1, {127}}};
 	for (auto& rn : runs) {
 		for (double ms : {6.0, 3.0}) {
 			PastRun r = past_run(pk, rn.from, rn.to, ms);
 			// the outward start (the knock and its run-up) only where a seek starts out from the
 			// seek's last track or past it: there, first and in order; nowhere else
-			bool startsOut = (rn.from >= T) && (rn.to[0] < rn.from);
+			bool startsOut = (rn.from >= S) && (rn.to[0] < rn.from);
 			int twice = twice_in_a_row(r), knocks = 0, jump = 0, spliced = 0;
 			bool start = true;
 			double level = 0;
@@ -501,11 +497,11 @@ static void past_runs(const Pack& pk, const std::string& label, bool judged) {
 			PastRun r = past_run(pk, rn.from, rn.to, ms);
 			played++;
 			letGo += (int)r.letGo.size();
-			for (int x : r.letGo) atEdge += (x >= T - s - 1);
+			for (int x : r.letGo) atEdge += (x >= S - s - 1);
 			twice += twice_in_a_row(r);
 		}
 	printf("%sthe same at 2.0-5.9 ms a step and a turbo, %i runs: %i steps let go, %i with the head at %i or past after them; none twice in a row: %s\n",
-		label.c_str(), played, letGo, atEdge, T - s - 1, ok(!twice));
+		label.c_str(), played, letGo, atEdge, S - s - 1, ok(!twice));
 }
 
 // pk with its seek cut to its first n pieces a set (and its steps, if fewer)
@@ -598,15 +594,12 @@ static void test_past(Engine* e) {
 				if (i && chained[i] && (mids[i] == mids[i - 1])) again++;
 			}
 		}
-		if (n < T)
-			printf("a pack of %i tracks, 300 random seeks round its end: %i pieces, all in the pack: %s; %i chained twice in a row (the clamped ones, as main)\n",
-				n, pieces, ok(!outside), again);
-		else if (n == T)
-			printf("this pack, 300 random seeks round its end: %i pieces, all in the pack: %s; none chained twice in a row: %s\n",
-				pieces, ok(!outside), ok(!again));
-		else
-			printf("its seek of %i, 300 random seeks round its end: %i pieces, all in the pack: %s; none chained twice in a row: %s\n",
-				n, pieces, ok(!outside), ok(!again));
+		std::string what = (n < T) ? "a pack of " + std::to_string(n) + " tracks"
+			: (n == T) ? std::string("this pack") : "its seek of " + std::to_string(n);
+		std::string twice = (n < T) ? std::to_string(again) + " chained twice in a row (the clamped ones, as main)"
+			: std::string("none chained twice in a row: ") + ok(!again);
+		printf("%s, 300 random seeks round its end: %i pieces, all in the pack: %s; %s\n", what.c_str(), pieces,
+			ok(!outside), twice.c_str());
 	}
 	// inside the pack nothing moved: the same renders as main's (the hash) and as the clamped pieces
 	unsigned long long hs = 0xcbf29ce484222325ULL;

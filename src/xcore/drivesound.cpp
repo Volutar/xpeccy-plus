@@ -397,28 +397,31 @@ float Chain::run(float x) {
 
 // --- the head
 
-// a step's head, window and tail for a step from t, clamped to the steps
+// a step from t in a set of n: inwards t, outwards n - t, clamped to the set
+static int clamp_idx(int t, int dir, int n) {
+	return std::max(0, std::min(n - 1, (dir > 0) ? t : n - t));
+}
+
+// a step's head, window and tail, clamped to the steps
 int HeadLayer::sidx(int t, int dir) const {
-	int k = (dir > 0) ? t : pk->tracks - t;
-	return std::max(0, std::min(pk->tracks - 1, k));
+	return clamp_idx(t, dir, pk->tracks);
 }
 
 // ...and its seek's piece, clamped to the seek
 int HeadLayer::pidx(int t, int dir) const {
-	int k = (dir > 0) ? t : pk->seekTracks - t;
-	return std::max(0, std::min(pk->seekTracks - 1, k));
+	return clamp_idx(t, dir, pk->seekTracks);
 }
 
 // the piece for a step from t; chained past the seek, an edge pair by parity
 int HeadLayer::mid_idx(int t, int dir, bool chained) {
-	int T = pk->seekTracks, s = pk->knock, p = pidx(t, dir);
-	bool past = (dir > 0) ? (t >= T) : (t > T);
-	bool back = (dir < 0) && (T - t < s) && lastPast;	// outwards over T-3..T, from past it
-	bool armed = edge && (T >= s + 4);			// a pack too short plays the clamped pieces
+	int S = pk->seekTracks, s = pk->knock, p = pidx(t, dir);
+	bool past = (dir > 0) ? (t >= S) : (t > S);
+	bool back = (dir < 0) && (S - t < s) && lastPast;	// outwards over S-3..S, from past it
+	bool armed = edge && (S >= s + 4);			// a pack too short plays the clamped pieces
 	bool again = chained && (set_of(dir) == lastSet);
 	if (!armed || !chained || !(past || back)) {
 		int m = p;
-		if (armed && again && lastPast && (p == lastM)) m = (p + 2 < T) ? p + 2 : p - 1;	// a step let go
+		if (armed && again && lastPast && (p == lastM)) m = (p + 2 < S) ? p + 2 : p - 1;	// a step let go
 		lastPast = past || (m != p);		// out there, or moved: guard the next
 		upNext = ((dir < 0) && !p) ? 1 : 0;	// the knock: its run-up next
 		return m;
@@ -428,8 +431,8 @@ int HeadLayer::mid_idx(int t, int dir, bool chained) {
 		m = upNext++;				// the run-up as recorded
 	} else {
 		upNext = 0;
-		m = (dir > 0) ? T - 2 + ((t - T) & 1) : s + 1 - ((T - s + 1 - t) & 1);
-		if (again && (m == lastM)) m = (dir > 0) ? 2 * T - 3 - m : 2 * s + 1 - m;	// a step let go
+		m = (dir > 0) ? S - 2 + ((t - S) & 1) : s + 1 - ((S - s + 1 - t) & 1);
+		if (again && (m == lastM)) m = (dir > 0) ? 2 * S - 3 - m : 2 * s + 1 - m;	// a step let go
 	}
 	lastPast = true;
 	return m;

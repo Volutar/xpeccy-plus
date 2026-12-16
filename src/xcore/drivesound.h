@@ -58,8 +58,7 @@ struct Pack {
 	int tracks = 0;			// steps a set holds
 	int seekTracks = 0;		// the seek's pieces a set holds: as many as the steps or more
 	// one per track of each set: a step's head and tail, and the seek's piece for it (the mid);
-	// win, the step's own recording between them. mid may go on past the steps: a step beyond
-	// them takes the last one's head and tail, and its own track's piece
+	// win, the step's own recording between them. mid may go on past the steps (seekTracks)
 	std::vector<Pcm> head[2], mid[2], tail[2], win[2];
 	std::vector<int> lead[2];	// the zero samples a head starts with
 	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
