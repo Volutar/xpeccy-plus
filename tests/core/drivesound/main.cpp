@@ -5,9 +5,12 @@
 //             engine3 plays it: the step's head, the seek's pieces, the last step's tail
 //   joins     at 3/6/12/20/30 ms a step and a turbo burst: every piece joins the one
 //             before on a rising zero crossing; the steps all played, or let go past the lag
-//   past      seeks out past the pack's last track (to 127, from 120, a reversal there): no
-//             piece twice in a row, the joins and the level as inside, the outward start
-//             only where a seek starts; a single step there and every seek inside as before
+//   past      a seek across the whole seek recording and back: each piece once a way, in
+//             order. Seeks past the seek's last track (to 127, from 120, a reversal there), on
+//             the pack cut to as many pieces as steps and to 100 when its seek is longer: no
+//             piece twice in a row, the joins and the level as inside (on a pack's own end),
+//             the outward start only where a seek starts; a single step there (its track's
+//             piece) and every seek inside as before
 //   motor     on, off, on again in its run-down: the joins at zero crossings, it stops
 //   resume    a stop cut by a start and a start by a stop: the other piece comes in at the
 //             same speed, as loud, and a start is at its own level by its loop; runs of
@@ -90,7 +93,9 @@ struct Press {
 	int lastK = 0, lastSet = 0;
 	bool fresh = false;		// the mid after a head: with whole steps, the step's own window
 	explicit Press(const Pack& p) : pk(p) {}
-	int sidx(int t, int d) const {return (d > 0) ? t : pk.tracks - t;}
+	// the step's index and the seek's piece's, clamped as the engine does
+	int sidx(int t, int d) const {return std::max(0, std::min(pk.tracks - 1, (d > 0) ? t : pk.tracks - t));}
+	int pidx(int t, int d) const {return std::max(0, std::min(pk.seekTracks - 1, (d > 0) ? t : pk.seekTracks - t));}
 	const Pcm* fetch() {
 		for (;;) {
 			const Pcm* seg;
@@ -103,7 +108,7 @@ struct Press {
 				fresh = true;
 			} else if (state == MID) {
 				int k = sidx(track, dir);
-				seg = (pk.whole && fresh) ? &pk.win[set][k] : &pk.mid[set][k];
+				seg = (pk.whole && fresh) ? &pk.win[set][k] : &pk.mid[set][pidx(track, dir)];
 				fresh = false;
 				track += dir;
 				lastK = k;
@@ -200,15 +205,24 @@ static void test_pack(Engine* e) {
 	const Pack& pk = e->pack();
 	section("pack");
 	printf("%s, by %s, %i Hz\n", pk.name.c_str(), pk.author.c_str(), pk.rate);
-	printf("tracks %i; a step's mid %i samples after it, chained within %i, let go %i behind\n",
-		pk.tracks, pk.lat, pk.chainIv, pk.lagCap);
+	if (pk.seekTracks == pk.tracks)
+		printf("tracks %i; a step's mid %i samples after it, chained within %i, let go %i behind\n",
+			pk.tracks, pk.lat, pk.chainIv, pk.lagCap);
+	else
+		printf("tracks %i, the seek %i; a step's mid %i samples after it, chained within %i, let go %i behind\n",
+			pk.tracks, pk.seekTracks, pk.lat, pk.chainIv, pk.lagCap);
 	unsigned long long h = 0xcbf29ce484222325ULL;
 	long long n = 0;
-	for (int s = 0; s < 2; s++)
+	for (int s = 0; s < 2; s++) {
 		for (int k = 0; k < pk.tracks; k++) {
 			h = fnv(fnv(fnv(h, pk.head[s][k]), pk.mid[s][k]), pk.tail[s][k]);
 			n += pk.head[s][k].size() + pk.mid[s][k].size() + pk.tail[s][k].size();
 		}
+		for (int k = pk.tracks; k < pk.seekTracks; k++) {	// an equal pack's hash as before
+			h = fnv(h, pk.mid[s][k]);
+			n += pk.mid[s][k].size();
+		}
+	}
 	for (const Pcm* p : motor_pieces(pk)) {
 		h = fnv(h, *p);
 		n += p->size();
@@ -236,8 +250,10 @@ static void test_pack(Engine* e) {
 
 static void test_seek(Engine* e) {
 	section("seek");
-	int pairs[][2] = {{0, 40}, {40, 0}, {0, 83}, {83, 0}, {10, 11}, {50, 49}, {5, 80}, {80, 3}, {20, 60}};
+	int pairs[][2] = {{0, 40}, {40, 0}, {0, 83}, {83, 0}, {10, 11}, {50, 49}, {5, 80}, {80, 3}, {20, 60},
+		{0, 127}, {127, 0}, {100, 30}};
 	for (auto& p : pairs) {
+		if (std::max(p[0], p[1]) > e->pack().seekTracks) continue;	// engine3 knows no end of the seek
 		Press ref(e->pack());
 		ref.track = p[0];
 		ref.target = p[1];
@@ -421,10 +437,11 @@ static double piece_change(const Pack& pk, std::pair<int, int> a, std::pair<int,
 	return fabs(piece_db(pk.mid[b.first][b.second]) - piece_db(pk.mid[a.first][a.second]));
 }
 
-static void test_past(Engine* e) {
-	section("past");
-	const Pack& pk = e->pack();
-	int T = pk.tracks, s = pk.knock;
+// seeks round the end of pk's seek, as drive-sound-tracks has them; label: said before each
+// line. judged: the joins and the level against inside's - a pack's own edge; a pack cut short
+// has its edge pieces wherever the cut fell, its numbers only shown
+static void past_runs(const Pack& pk, const std::string& label, bool judged) {
+	int T = pk.seekTracks, s = pk.knock;
 	// what inside gives, piece to piece as recorded: the step at the join, the level's change
 	// (the outward start left out: it is heard only where a seek starts, as recorded)
 	int jumpIn = 0;
@@ -441,7 +458,7 @@ static void test_past(Engine* e) {
 		for (double ms : {6.0, 3.0}) {
 			PastRun r = past_run(pk, rn.from, rn.to, ms);
 			// the outward start (the knock and its run-up) only where a seek starts out from the
-			// pack's last track or past it: there, first and in order; nowhere else
+			// seek's last track or past it: there, first and in order; nowhere else
 			bool startsOut = (rn.from >= T) && (rn.to[0] < rn.from);
 			int twice = twice_in_a_row(r), knocks = 0, jump = 0, spliced = 0;
 			bool start = true;
@@ -467,23 +484,12 @@ static void test_past(Engine* e) {
 				if (!((j.first < 0) && (j.second >= 0))) rising = false;
 			std::string path = std::to_string(rn.from);
 			for (int x : rn.to) path += " to " + std::to_string(x);
-			printf("%s at %g ms: %zu pieces, none twice in a row: %s; on a rising crossing: %s; %i joins not recorded, the largest jump %i (inside %i): %s; the largest level change %.1f dB (inside %.1f): %s; the knock %i, the start only where it starts: %s\n",
-				path.c_str(), ms, r.mids.size(), ok(!twice), ok(rising), spliced, jump, jumpIn, ok(jump <= jumpIn), level, levelIn,
-				ok(level <= levelIn + 1e-9), knocks, ok(start));
+			std::string vj = judged ? std::string(": ") + ok(jump <= jumpIn) : "";
+			std::string vl = judged ? std::string(": ") + ok(level <= levelIn + 1e-9) : "";
+			printf("%s%s at %g ms: %zu pieces, none twice in a row: %s; on a rising crossing: %s; %i joins not recorded, the largest jump %i (inside %i)%s; the largest level change %.1f dB (inside %.1f)%s; the knock %i, the start only where it starts: %s\n",
+				label.c_str(), path.c_str(), ms, r.mids.size(), ok(!twice), ok(rising), spliced, jump, jumpIn, vj.c_str(),
+				level, levelIn, vl.c_str(), knocks, ok(start));
 		}
-	}
-	// a single step out there is main's: its head, the clamped piece, its tail
-	for (int dir : {1, -1}) {
-		HeadLayer h;
-		h.pk = &pk;
-		Pcm got = render_steps(h, {{10, dir}}, 1000, 100);
-		int set = (dir > 0) ? DIR_IN : DIR_OUT, k = h.sidx(100, dir);
-		Pcm want = pk.head[set][k];
-		const Pcm& m = pk.whole ? pk.win[set][k] : pk.mid[set][k];
-		want.insert(want.end(), m.begin(), m.end());
-		want.insert(want.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
-		printf("a single step %s at track 100: the clamped step's own: %s\n", (dir > 0) ? "in" : "out",
-			ok(trimmed(got) == trimmed(want)));
 	}
 	// steps let go at the edge (a seek faster than the recorded one, a turbo's burst): no piece
 	// twice in a row either
@@ -498,21 +504,75 @@ static void test_past(Engine* e) {
 			for (int x : r.letGo) atEdge += (x >= T - s - 1);
 			twice += twice_in_a_row(r);
 		}
-	printf("the same at 2.0-5.9 ms a step and a turbo, %i runs: %i steps let go, %i with the head at %i or past after them; none twice in a row: %s\n",
-		played, letGo, atEdge, T - s - 1, ok(!twice));
-	// random seeks round the pack's end, turns, pauses and bursts among them (steps let go
-	// either way), on packs too short for the edge pieces (1, 2, 5 tracks) and this one: every
-	// piece one the pack holds; on this one, no chained piece the one before (a step with its
-	// own head plays the clamped one, as main)
-	for (int n : {1, 2, 5, T}) {
-		Pack sp = pk;
-		for (int set = 0; set < 2; set++) {
+	printf("%sthe same at 2.0-5.9 ms a step and a turbo, %i runs: %i steps let go, %i with the head at %i or past after them; none twice in a row: %s\n",
+		label.c_str(), played, letGo, atEdge, T - s - 1, ok(!twice));
+}
+
+// pk with its seek cut to its first n pieces a set (and its steps, if fewer)
+static Pack cut_pack(const Pack& pk, int n) {
+	Pack sp = pk;
+	for (int set = 0; set < 2; set++) {
+		sp.mid[set].resize(n);
+		if (n < pk.tracks) {
 			sp.head[set].resize(n);
-			sp.mid[set].resize(n);
 			sp.tail[set].resize(n);
 			sp.lead[set].resize(n);
+			sp.win[set].resize(n);
 		}
-		sp.tracks = n;
+	}
+	sp.tracks = std::min(n, pk.tracks);
+	sp.seekTracks = n;
+	return sp;
+}
+
+static void test_past(Engine* e) {
+	section("past");
+	const Pack& pk = e->pack();
+	int T = pk.tracks, S = pk.seekTracks;
+	// across the whole seek and straight back (a disk of 128 cylinders): every piece recorded,
+	// once each way, in order
+	{
+		PastRun r = past_run(pk, 0, {S, 0}, 6.0);
+		bool order = ((int)r.mids.size() == 2 * S);
+		for (int i = 0; order && (i < 2 * S); i++)
+			if (r.mids[i] != std::make_pair((i < S) ? (int)DIR_IN : (int)DIR_OUT, i % S)) order = false;
+		bool rising = true;
+		for (auto& j : r.joins)
+			if (!((j.first < 0) && (j.second >= 0))) rising = false;
+		printf("0 to %i to 0 at 6 ms: %zu pieces, each recorded one once a way, in order: %s; on a rising crossing: %s\n",
+			S, r.mids.size(), ok(order), ok(rising));
+	}
+	// the rules past a seek's end: on this pack if it ends there, else on it cut to as many
+	// pieces as steps (as the packs before) and to 100 (between the steps' end and 127)
+	if (S == T) {
+		past_runs(pk, "", true);
+	} else {
+		past_runs(cut_pack(pk, T), "a seek of " + std::to_string(T) + ": ", false);
+		past_runs(cut_pack(pk, 100), "a seek of 100: ", false);
+	}
+	// a single step out there: its head, its track's piece, its tail - the last step's head and
+	// tail past the steps, the piece past the seek the last one (the step whole with steps.whole)
+	for (int at : {100, 127})
+		for (int dir : {1, -1}) {
+			HeadLayer h;
+			h.pk = &pk;
+			Pcm got = render_steps(h, {{10, dir}}, 1000, at);
+			int set = (dir > 0) ? DIR_IN : DIR_OUT, k = h.sidx(at, dir);
+			Pcm want = pk.head[set][k];
+			const Pcm& m = pk.whole ? pk.win[set][k] : pk.mid[set][h.pidx(at, dir)];
+			want.insert(want.end(), m.begin(), m.end());
+			want.insert(want.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
+			printf("a single step %s at track %i: the last step's head and tail, %s: %s\n", (dir > 0) ? "in" : "out", at,
+				pk.whole ? "its window" : "the track's piece", ok(trimmed(got) == trimmed(want)));
+		}
+	// random seeks round the seek's end, turns, pauses and bursts among them (steps let go
+	// either way), on packs too short for the edge pieces (1, 2, 5 tracks), on one of as many
+	// pieces as steps and on this one: every piece one the pack holds; on the last two, no
+	// chained piece the one before (a step with its own head plays its track's, as main)
+	std::vector<int> sizes = {1, 2, 5, T};
+	if (S > T) sizes.push_back(S);
+	for (int n : sizes) {
+		Pack sp = cut_pack(pk, n);
 		unsigned rs = 7;
 		auto rnd = [&rs](int m) {rs = rs * 1103515245u + 12345u; return (int)((rs >> 8) % (unsigned)m);};
 		const double rates[] = {6.0, 3.0, 1.0, 0.02};
@@ -541,9 +601,12 @@ static void test_past(Engine* e) {
 		if (n < T)
 			printf("a pack of %i tracks, 300 random seeks round its end: %i pieces, all in the pack: %s; %i chained twice in a row (the clamped ones, as main)\n",
 				n, pieces, ok(!outside), again);
-		else
+		else if (n == T)
 			printf("this pack, 300 random seeks round its end: %i pieces, all in the pack: %s; none chained twice in a row: %s\n",
 				pieces, ok(!outside), ok(!again));
+		else
+			printf("its seek of %i, 300 random seeks round its end: %i pieces, all in the pack: %s; none chained twice in a row: %s\n",
+				n, pieces, ok(!outside), ok(!again));
 	}
 	// inside the pack nothing moved: the same renders as main's (the hash) and as the clamped pieces
 	unsigned long long hs = 0xcbf29ce484222325ULL;
@@ -1154,8 +1217,8 @@ static void test_whole(Engine* e) {
 		want.insert(want.end(), pk.win[set][k0].begin(), pk.win[set][k0].end());
 		int t = r.from + dir, kl = k0;
 		while (t != r.to) {
-			int k = h.sidx(t, dir);
-			want.insert(want.end(), pk.mid[set][k].begin(), pk.mid[set][k].end());
+			int k = h.sidx(t, dir), m = h.pidx(t, dir);
+			want.insert(want.end(), pk.mid[set][m].begin(), pk.mid[set][m].end());
 			kl = k;
 			t += dir;
 		}

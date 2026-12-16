@@ -56,8 +56,10 @@ struct Pack {
 	std::string author;
 	int rate = 44100;
 	int tracks = 0;			// steps a set holds
+	int seekTracks = 0;		// the seek's pieces a set holds: as many as the steps or more
 	// one per track of each set: a step's head and tail, and the seek's piece for it (the mid);
-	// win, the step's own recording between them
+	// win, the step's own recording between them. mid may go on past the steps: a step beyond
+	// them takes the last one's head and tail, and its own track's piece
 	std::vector<Pcm> head[2], mid[2], tail[2], win[2];
 	std::vector<int> lead[2];	// the zero samples a head starts with
 	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
@@ -95,8 +97,8 @@ struct Seg {
 
 // The head: a step's mid lat samples after it; one within chainIv follows the mid before
 // (the recorded seek), a later one has its own head, the step before ringing under it.
-// Past the last track T (outwards also back over T-3..T) a chained mid alternates two edge pieces
-// (outwards the two after the knock).
+// Past the seek's last track S (outwards also back over S-3..S) a chained mid alternates two
+// edge pieces (outwards the two after the knock).
 struct HeadLayer {
 	const Pack* pk = nullptr;
 	bool edge = true;		// the edge pieces past the pack; false: clamped (tests)
@@ -123,6 +125,7 @@ struct HeadLayer {
 	struct Stats {int played = 0, dropped = 0, chained = 0, separate = 0;} stats;
 
 	int sidx(int t, int dir) const;
+	int pidx(int t, int dir) const;
 	void step(long long t, int dir);
 	void clear();
 	void reset_edge();
@@ -132,7 +135,7 @@ private:
 	void start(const Pcm* p, int from, int kind);
 	const Pcm& front_head() const;
 	int front_lead() const;
-	int mid_idx(int t, int dir, int k, bool chained);
+	int mid_idx(int t, int dir, bool chained);
 	void take_mid(bool chained);
 	void after_mid(long long now);
 	void maybe_head(long long now);
