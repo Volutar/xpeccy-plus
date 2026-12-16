@@ -27,11 +27,12 @@ before that point is upstream's history and is not repeated here.
     for saving first. The host's Next SD card comes over, up to 256 MB of files, as fast as the
     connection allows, the transfer shown on both sides and the host's game not held up; a
     guest keeps the card for next time, so joining again with the same card is quick.
-- **Drive sound**: the floppy drives are heard - the head stepping and seeking, the motor, a disk
-  put in and taken out, the door opened and shut - from recordings of real 5.25" and 3.5"
-  drives, bare or in a case, set for each drive on Machine: Floppy Disk. Media > Drive Sound
-  switches it on and offers to turn Fast Disk Access off; a pack of your own sets the levels.
-  Off by default. *(recordings, and the way the pieces join, by Volutar)*
+- **Drive sound**: the floppy drives are heard - the head stepping and seeking (all 128 cylinders
+  of a 1 MB disk too), the motor, a disk put in and taken out, the door opened and shut - from
+  recordings of real 5.25" and 3.5" drives, bare or in a case, set for each drive on Machine:
+  Floppy Disk. Media > Drive Sound switches it on and offers to turn Fast Disk Access off; a pack
+  of your own sets the levels. Off by default. *(recordings, and the way the pieces join, by
+  Volutar)*
 - **Volumes as a mixer**: Options > Sound > Volumes has a box for each device that takes it out
   of the sound and recordings, and its volume in percent. A device can go up to 200%: the slider
   turns yellow past 100% and red past 150%. A clip is written to the log, and Master's percent
