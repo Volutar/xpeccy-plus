@@ -855,11 +855,13 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int flpTrk[4] = {0, 0, 0, 0};	// the track the head was on the frame before
 		int tapeLight = SB_TAPE_EMPTY;	// SB_* as the last look found them
 		int diskLight[4] = {SB_DISK_EMPTY, SB_DISK_EMPTY, SB_DISK_EMPTY, SB_DISK_EMPTY};
-		int diskTrk[4] = {0, 0, 0, 0};	// the head's cylinder at the last look
+		int diskTrk[4] = {0, 0, 0, 0};	// the head's cylinder, read each frame and at each look
 		int diskOsd = -1;		// the drive lit over the picture, as the last look chose it
 		QPixmap diskPix[4];		// each drive's light with its number, made when either changes
 		int diskPixKey[4] = {-1, -1, -1, -1};
 		const QPixmap& diskLightPix(int drv);
+		void diskIconShow(int drv);
+		void diskTrkFrame();
 		int lightPhase = 0;
 		void lightLook();
 		bool joySeen = false;		// read since the status bar last looked

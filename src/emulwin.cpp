@@ -2081,6 +2081,7 @@ void MainWin::presentFrame() {
 	if (paintCount) paintGapMax = std::max(paintGapMax, now - paintAt);
 	paintAt = now;
 	paintCount++;
+	diskTrkFrame();		// before the paint: the status bar's icon is not set from inside it
 	blockSignals(true);
 	paintOwed = 1;
 	if (glw) {
@@ -2933,7 +2934,8 @@ void MainWin::drawIcons(QPainter& pnt) {
 		if (conf.led.mouse && osd) pnt.drawImage(3, 50, leds[led_mouse]);
 		comp->mouse->used = 0;
 	}
-// tape and disc: as the last look at the lights found them (lightLook), blinking the same way
+// tape and disc: as the last look at the lights found them (lightLook), blinking the same way;
+// a drive's number as presentFrame() read it
 	if (conf.led.tape && osd) {
 		if ((tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI))
 			pnt.drawPixmap(3, 70, sbPix[tapeLight]);
