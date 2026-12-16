@@ -2,7 +2,7 @@
 # 84 hits on a strict 200.000 ms grid (8820 samples per slot); file 740880 samples
 # step_start  step_end  window_start  window_end   -- absolute samples in fdd3_out_0_83.wav
 # head  = step_start .. window_start   (played)
-# mid   = window_start .. window_end   (replaced by fdd3_full_isolated_0_83.wav / cue_table_0_83.txt)
+# mid   = window_start .. window_end   (replaced by fdd3_full_isolated_0_127.flac / fdd3_cue_table_0_127.txt)
 # tail  = window_end .. step_end       (played; engine3 pads/trims it so head+mid+tail = 8820)
 # every window_start and window_end is a rising zero crossing: s[i-1] < 0 <= s[i], s[i+1] > s[i]
 # movement rows: 0..82

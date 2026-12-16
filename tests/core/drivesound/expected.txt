@@ -1,24 +1,27 @@
 == pack
 5.25" drive, by Volutar, 44100 Hz
-tracks 83; a step's mid 1302 samples after it, chained within 273, let go 11025 behind
-1616423 samples, hash 6f75cbcf57a0a030
+tracks 83, the seek 127; a step's mid 1302 samples after it, chained within 273, let go 11025 behind
+1639749 samples, hash 14ea964a814112db
 the door: open 22847 samples, shut 20741, hash fedb1db1bf30f999
 every head's lead inside it: ok
 every case chain read: ok
 == seek
 0 to 40: 15982 samples, the same: ok; heard 24.8 ms after the step
-40 to 0: 16574 samples, the same: ok; heard 22.4 ms after the step
-0 to 83: 27513 samples, the same: ok; heard 24.8 ms after the step
-83 to 0: 27895 samples, the same: ok; heard 23.8 ms after the step
+40 to 0: 16591 samples, the same: ok; heard 22.4 ms after the step
+0 to 83: 27514 samples, the same: ok; heard 24.8 ms after the step
+83 to 0: 27927 samples, the same: ok; heard 23.8 ms after the step
 10 to 11: 5907 samples, the same: ok; heard 23.4 ms after the step
-50 to 49: 6250 samples, the same: ok; heard 21.3 ms after the step
-5 to 80: 25336 samples, the same: ok; heard 25.0 ms after the step
-80 to 3: 26217 samples, the same: ok; heard 25.1 ms after the step
-20 to 60: 16113 samples, the same: ok; heard 23.9 ms after the step
+50 to 49: 6262 samples, the same: ok; heard 21.3 ms after the step
+5 to 80: 25351 samples, the same: ok; heard 25.0 ms after the step
+80 to 3: 26268 samples, the same: ok; heard 25.1 ms after the step
+20 to 60: 16123 samples, the same: ok; heard 23.9 ms after the step
+0 to 127: 39143 samples, the same: ok; heard 24.8 ms after the step
+127 to 0: 39591 samples, the same: ok; heard 23.8 ms after the step
+100 to 30: 24300 samples, the same: ok; heard 23.8 ms after the step
 == joins
 3 ms: 192 steps, 198 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 186, own head 0
 6 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
-12 ms: 192 steps, 280 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 2, own head 184
+12 ms: 192 steps, 278 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 2, own head 184
 20 ms: 192 steps, 382 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
 30 ms: 192 steps, 384 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
 0.02 ms: 192 steps, 166 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 154, own head 0
@@ -62,88 +65,141 @@ no start, five quick stops and starts: finite, inside int16: ok; every stop hear
 no end, five quick stops and starts: finite, inside int16: ok; every stop heard: n/a (an end under 100 ms); it stops: ok
 neither, five quick stops and starts: finite, inside int16: ok; every stop heard: n/a (an end under 100 ms); it stops: ok
 == past
-0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 46 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-0 to 127 to 0 at 3 ms: 169 pieces, none twice in a row: ok; on a rising crossing: ok; 61 joins not recorded, the largest jump 9511 (inside 9804): ok; the largest level change 4.6 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 2.6 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 2.6 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 19 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-120 to 0 at 3 ms: 101 pieces, none twice in a row: ok; on a rising crossing: ok; 36 joins not recorded, the largest jump 4096 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-127 to 0 at 3 ms: 105 pieces, none twice in a row: ok; on a rising crossing: ok; 39 joins not recorded, the largest jump 5252 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 5 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 5 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-82 to 84 to 82 to 84 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-82 to 84 to 82 to 84 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-84 to 0 at 6 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-84 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-85 to 0 at 6 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-85 to 0 at 3 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 5.2 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-86 to 63 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 4.6 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-86 to 63 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 1453 (inside 9804): ok; the largest level change 4.6 dB (inside 5.2): ok; the knock 1, the start only where it starts: ok
-84 to 127 at 6 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-84 to 127 at 3 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 2749 (inside 9804): ok; the largest level change 0.8 dB (inside 5.2): ok; the knock 0, the start only where it starts: ok
-a single step in at track 100: the clamped step's own: ok
-a single step out at track 100: the clamped step's own: ok
-the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3489 steps let go, 1033 with the head at 78 or past after them; none twice in a row: ok
-a pack of 1 tracks, 300 random seeks round its end: 39382 pieces, all in the pack: ok; 37024 chained twice in a row (the clamped ones, as main)
-a pack of 2 tracks, 300 random seeks round its end: 40414 pieces, all in the pack: ok; 37404 chained twice in a row (the clamped ones, as main)
-a pack of 5 tracks, 300 random seeks round its end: 39573 pieces, all in the pack: ok; 35277 chained twice in a row (the clamped ones, as main)
-this pack, 300 random seeks round its end: 40521 pieces, all in the pack: ok; none chained twice in a row: ok
-inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 46b5670c74b737f2; as with the clamped pieces: ok
+0 to 127 to 0 at 6 ms: 254 pieces, each recorded one once a way, in order: ok; on a rising crossing: ok
+a seek of 83: 0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 46 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 0 to 127 to 0 at 3 ms: 169 pieces, none twice in a row: ok; on a rising crossing: ok; 61 joins not recorded, the largest jump 7396 (inside 6657); the largest level change 5.7 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 387 (inside 6657); the largest level change 1.8 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 387 (inside 6657); the largest level change 1.8 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 19 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 120 to 0 at 3 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 37 joins not recorded, the largest jump 4326 (inside 6657); the largest level change 5.7 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 127 to 0 at 3 ms: 106 pieces, none twice in a row: ok; on a rising crossing: ok; 43 joins not recorded, the largest jump 7415 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 5 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 2.0 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 5 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 2.0 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 82 to 84 to 82 to 84 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 2.0 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 82 to 84 to 82 to 84 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 2.0 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 84 to 0 at 6 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 84 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 85 to 0 at 6 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 85 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 4326 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 86 to 63 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 86 to 63 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 83: 84 to 127 at 6 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 387 (inside 6657); the largest level change 0.1 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: 84 to 127 at 3 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 387 (inside 6657); the largest level change 0.1 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 83: the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3462 steps let go, 1020 with the head at 78 or past after them; none twice in a row: ok
+a seek of 100: 0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 30 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 0 to 127 to 0 at 3 ms: 169 pieces, none twice in a row: ok; on a rising crossing: ok; 70 joins not recorded, the largest jump 7415 (inside 6657); the largest level change 4.2 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 14 joins not recorded, the largest jump 662 (inside 6657); the largest level change 3.4 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 14 joins not recorded, the largest jump 662 (inside 6657); the largest level change 3.4 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 10 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 120 to 0 at 3 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 28 joins not recorded, the largest jump 3688 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 14 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 127 to 0 at 3 ms: 106 pieces, none twice in a row: ok; on a rising crossing: ok; 35 joins not recorded, the largest jump 4326 (inside 6657); the largest level change 5.7 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 0 joins not recorded, the largest jump 0 (inside 6657); the largest level change 3.4 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 0 joins not recorded, the largest jump 0 (inside 6657); the largest level change 3.4 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 99 to 101 to 99 to 101 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 2.0 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 99 to 101 to 99 to 101 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 2.0 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 101 to 0 at 6 ms: 101 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 101 to 0 at 3 ms: 92 pieces, none twice in a row: ok; on a rising crossing: ok; 9 joins not recorded, the largest jump 3355 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 102 to 0 at 6 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 102 to 0 at 3 ms: 93 pieces, none twice in a row: ok; on a rising crossing: ok; 9 joins not recorded, the largest jump 4326 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 103 to 80 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 103 to 80 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 3083 (inside 6657); the largest level change 4.9 dB (inside 4.9); the knock 1, the start only where it starts: ok
+a seek of 100: 101 to 127 at 6 ms: 26 pieces, none twice in a row: ok; on a rising crossing: ok; 13 joins not recorded, the largest jump 662 (inside 6657); the largest level change 1.6 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: 101 to 127 at 3 ms: 26 pieces, none twice in a row: ok; on a rising crossing: ok; 13 joins not recorded, the largest jump 662 (inside 6657); the largest level change 1.6 dB (inside 4.9); the knock 0, the start only where it starts: ok
+a seek of 100: the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3764 steps let go, 723 with the head at 95 or past after them; none twice in a row: ok
+a single step in at track 100: the last step's head and tail, the track's piece: ok
+a single step out at track 100: the last step's head and tail, the track's piece: ok
+a single step in at track 127: the last step's head and tail, the track's piece: ok
+a single step out at track 127: the last step's head and tail, the track's piece: ok
+a pack of 1 tracks, 300 random seeks round its end: 39054 pieces, all in the pack: ok; 36712 chained twice in a row (the clamped ones, as main)
+a pack of 2 tracks, 300 random seeks round its end: 40071 pieces, all in the pack: ok; 37090 chained twice in a row (the clamped ones, as main)
+a pack of 5 tracks, 300 random seeks round its end: 40081 pieces, all in the pack: ok; 35803 chained twice in a row (the clamped ones, as main)
+this pack, 300 random seeks round its end: 40817 pieces, all in the pack: ok; none chained twice in a row: ok
+its seek of 127, 300 random seeks round its end: 41375 pieces, all in the pack: ok; none chained twice in a row: ok
+inside the pack, seeks at 6, 3, 12 ms and a turbo: hash c058dc94ccf9a955; as with the clamped pieces: ok
 == fdd35 pack
 3.5" drive, by Volutar, 44100 Hz
-tracks 83; a step's mid 1488 samples after it, chained within 273, let go 11025 behind
-1683143 samples, hash 41cd8940ad8b8af4
+tracks 83, the seek 127; a step's mid 1488 samples after it, chained within 273, let go 11025 behind
+1706567 samples, hash 9f9af3a4a001bf91
 the door: open 14194 samples, shut 21034, hash 3f35e4c1363b36e2
 every head's lead inside it: ok
 every case chain read: ok
 the motor: 2 starts and the first, 2 loops, 3 ends; a single step whole: yes; the outward knock 0 pieces
 == fdd35 seek
-0 to 40: 17528 samples, the same: ok; heard 16.3 ms after the step
-40 to 0: 17389 samples, the same: ok; heard 7.1 ms after the step
-0 to 83: 28711 samples, the same: ok; heard 16.3 ms after the step
-83 to 0: 28793 samples, the same: ok; heard 6.3 ms after the step
+0 to 40: 17464 samples, the same: ok; heard 16.3 ms after the step
+40 to 0: 17461 samples, the same: ok; heard 7.1 ms after the step
+0 to 83: 28706 samples, the same: ok; heard 16.3 ms after the step
+83 to 0: 28856 samples, the same: ok; heard 6.3 ms after the step
 10 to 11: 7489 samples, the same: ok; heard 7.9 ms after the step
 50 to 49: 7488 samples, the same: ok; heard 8.1 ms after the step
-5 to 80: 27325 samples, the same: ok; heard 4.1 ms after the step
-80 to 3: 27663 samples, the same: ok; heard 6.1 ms after the step
-20 to 60: 17568 samples, the same: ok; heard 7.9 ms after the step
+5 to 80: 27334 samples, the same: ok; heard 4.1 ms after the step
+80 to 3: 27658 samples, the same: ok; heard 6.1 ms after the step
+20 to 60: 17519 samples, the same: ok; heard 7.9 ms after the step
+0 to 127: 40422 samples, the same: ok; heard 16.3 ms after the step
+127 to 0: 40504 samples, the same: ok; heard 6.3 ms after the step
+100 to 30: 26086 samples, the same: ok; heard 6.3 ms after the step
 == fdd35 joins
 3 ms: 192 steps, 198 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 186, own head 0
 6 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
-12 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 131, own head 55
+12 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 132, own head 54
 20 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 64, own head 122
 30 ms: 192 steps, 202 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
 0.02 ms: 192 steps, 166 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 154, own head 0
 == fdd35 past
-0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 44 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 5.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-0 to 127 to 0 at 3 ms: 170 pieces, none twice in a row: ok; on a rising crossing: ok; 60 joins not recorded, the largest jump 798 (inside 834): ok; the largest level change 5.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 1.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 1.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 20 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-120 to 0 at 3 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 38 joins not recorded, the largest jump 601 (inside 834): ok; the largest level change 1.4 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-127 to 0 at 3 ms: 105 pieces, none twice in a row: ok; on a rising crossing: ok; 43 joins not recorded, the largest jump 601 (inside 834): ok; the largest level change 1.4 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 4 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 4 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-82 to 84 to 82 to 84 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-82 to 84 to 82 to 84 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 0.9 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-84 to 0 at 6 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 279 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-84 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 279 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-85 to 0 at 6 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-85 to 0 at 3 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.8 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-86 to 63 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.3 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-86 to 63 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 522 (inside 834): ok; the largest level change 1.3 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-84 to 127 at 6 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 0.7 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-84 to 127 at 3 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 322 (inside 834): ok; the largest level change 0.7 dB (inside 5.9): ok; the knock 0, the start only where it starts: ok
-a single step in at track 100: the clamped step's own: ok
-a single step out at track 100: the clamped step's own: ok
-the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3484 steps let go, 1067 with the head at 82 or past after them; none twice in a row: ok
-a pack of 1 tracks, 300 random seeks round its end: 40913 pieces, all in the pack: ok; 38557 chained twice in a row (the clamped ones, as main)
-a pack of 2 tracks, 300 random seeks round its end: 37974 pieces, all in the pack: ok; 35026 chained twice in a row (the clamped ones, as main)
-a pack of 5 tracks, 300 random seeks round its end: 40800 pieces, all in the pack: ok; 0 chained twice in a row (the clamped ones, as main)
-this pack, 300 random seeks round its end: 40563 pieces, all in the pack: ok; none chained twice in a row: ok
-inside the pack, seeks at 6, 3, 12 ms and a turbo: hash d550bd249f0af4df; as with the clamped pieces: ok
+0 to 127 to 0 at 6 ms: 254 pieces, each recorded one once a way, in order: ok; on a rising crossing: ok
+a seek of 83: 0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 44 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 0 to 127 to 0 at 3 ms: 171 pieces, none twice in a row: ok; on a rising crossing: ok; 62 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 76 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 76 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 20 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 120 to 0 at 3 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 36 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 22 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 127 to 0 at 3 ms: 105 pieces, none twice in a row: ok; on a rising crossing: ok; 43 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.2 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 4 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 4 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 82 to 84 to 82 to 84 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 0.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 82 to 84 to 82 to 84 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 0.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 84 to 0 at 6 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 455 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 84 to 0 at 3 ms: 84 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 455 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 85 to 0 at 6 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 85 to 0 at 3 ms: 85 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 86 to 63 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 86 to 63 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 84 to 127 at 6 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 76 (inside 722); the largest level change 0.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: 84 to 127 at 3 ms: 43 pieces, none twice in a row: ok; on a rising crossing: ok; 21 joins not recorded, the largest jump 76 (inside 722); the largest level change 0.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 83: the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3385 steps let go, 951 with the head at 82 or past after them; none twice in a row: ok
+a seek of 100: 0 to 127 to 0 at 6 ms: 254 pieces, none twice in a row: ok; on a rising crossing: ok; 28 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 0 to 127 to 0 at 3 ms: 169 pieces, none twice in a row: ok; on a rising crossing: ok; 69 joins not recorded, the largest jump 1129 (inside 722); the largest level change 3.3 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 50 to 127 at 6 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 14 joins not recorded, the largest jump 279 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 50 to 127 at 3 ms: 77 pieces, none twice in a row: ok; on a rising crossing: ok; 14 joins not recorded, the largest jump 279 (inside 722); the largest level change 2.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 120 to 0 at 6 ms: 120 pieces, none twice in a row: ok; on a rising crossing: ok; 10 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 120 to 0 at 3 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 28 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 127 to 0 at 6 ms: 127 pieces, none twice in a row: ok; on a rising crossing: ok; 15 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 127 to 0 at 3 ms: 106 pieces, none twice in a row: ok; on a rising crossing: ok; 36 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 80 to 86 to 80 at 6 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 0 joins not recorded, the largest jump 0 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 80 to 86 to 80 at 3 ms: 12 pieces, none twice in a row: ok; on a rising crossing: ok; 0 joins not recorded, the largest jump 0 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 99 to 101 to 99 to 101 at 6 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 99 to 101 to 99 to 101 at 3 ms: 6 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 101 to 0 at 6 ms: 101 pieces, none twice in a row: ok; on a rising crossing: ok; 2 joins not recorded, the largest jump 455 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 101 to 0 at 3 ms: 93 pieces, none twice in a row: ok; on a rising crossing: ok; 10 joins not recorded, the largest jump 546 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 102 to 0 at 6 ms: 102 pieces, none twice in a row: ok; on a rising crossing: ok; 1 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 102 to 0 at 3 ms: 93 pieces, none twice in a row: ok; on a rising crossing: ok; 10 joins not recorded, the largest jump 1007 (inside 722); the largest level change 2.0 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 103 to 80 at 6 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 103 to 80 at 3 ms: 23 pieces, none twice in a row: ok; on a rising crossing: ok; 3 joins not recorded, the largest jump 1007 (inside 722); the largest level change 1.7 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 101 to 127 at 6 ms: 26 pieces, none twice in a row: ok; on a rising crossing: ok; 13 joins not recorded, the largest jump 279 (inside 722); the largest level change 1.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: 101 to 127 at 3 ms: 26 pieces, none twice in a row: ok; on a rising crossing: ok; 13 joins not recorded, the largest jump 279 (inside 722); the largest level change 1.1 dB (inside 2.7); the knock 0, the start only where it starts: ok
+a seek of 100: the same at 2.0-5.9 ms a step and a turbo, 410 runs: 3800 steps let go, 724 with the head at 99 or past after them; none twice in a row: ok
+a single step in at track 100: the last step's head and tail, its window: ok
+a single step out at track 100: the last step's head and tail, its window: ok
+a single step in at track 127: the last step's head and tail, its window: ok
+a single step out at track 127: the last step's head and tail, its window: ok
+a pack of 1 tracks, 300 random seeks round its end: 40778 pieces, all in the pack: ok; 38412 chained twice in a row (the clamped ones, as main)
+a pack of 2 tracks, 300 random seeks round its end: 37840 pieces, all in the pack: ok; 34922 chained twice in a row (the clamped ones, as main)
+a pack of 5 tracks, 300 random seeks round its end: 39924 pieces, all in the pack: ok; 0 chained twice in a row (the clamped ones, as main)
+this pack, 300 random seeks round its end: 41939 pieces, all in the pack: ok; none chained twice in a row: ok
+its seek of 127, 300 random seeks round its end: 40554 pieces, all in the pack: ok; none chained twice in a row: ok
+inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 7682ff182159e5c9; as with the clamped pieces: ok
 == fdd35 motor
 on, off, on in its run-down, off: no jump past the recordings' own or the loop's: ok
 it runs down and stops: ok

@@ -279,9 +279,17 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 			|| (!drs.empty() && !read_audio(rd, drs, rate, doorShut, err)))
 		return false;
 	tracks = (int)head[DIR_IN].size();
-	if ((tracks < 1) || ((int)head[DIR_OUT].size() != tracks) || ((int)mid[DIR_IN].size() != tracks)
-			|| ((int)mid[DIR_OUT].size() != tracks)) {
-		err = "the steps and the seek's pieces do not count the same tracks";
+	seekTracks = (int)mid[DIR_IN].size();
+	if ((tracks < 1) || ((int)head[DIR_OUT].size() != tracks)) {
+		err = "the two sets of steps do not count the same tracks";
+		return false;
+	}
+	if ((int)mid[DIR_OUT].size() != seekTracks) {
+		err = "the two seeks do not count the same tracks";
+		return false;
+	}
+	if (seekTracks < tracks) {
+		err = "the seeks count fewer tracks than the steps";
 		return false;
 	}
 	for (const Pcm& p : motorLoop) {
@@ -389,23 +397,33 @@ float Chain::run(float x) {
 
 // --- the head
 
-int HeadLayer::sidx(int t, int dir) const {
-	int k = (dir > 0) ? t : pk->tracks - t;
-	return std::max(0, std::min(pk->tracks - 1, k));
+// a step from t in a set of n: inwards t, outwards n - t, clamped to the set
+static int clamp_idx(int t, int dir, int n) {
+	return std::max(0, std::min(n - 1, (dir > 0) ? t : n - t));
 }
 
-// the piece for a step from t (k: clamped); chained past the pack, an edge pair by parity
-int HeadLayer::mid_idx(int t, int dir, int k, bool chained) {
-	int T = pk->tracks, s = pk->knock;
-	bool past = (dir > 0) ? (t >= T) : (t > T);
-	bool back = (dir < 0) && (T - t < s) && lastPast;	// outwards over T-3..T, from past it
-	bool armed = edge && (T >= s + 4);			// a pack too short plays the clamped pieces
+// a step's head, window and tail, clamped to the steps
+int HeadLayer::sidx(int t, int dir) const {
+	return clamp_idx(t, dir, pk->tracks);
+}
+
+// ...and its seek's piece, clamped to the seek
+int HeadLayer::pidx(int t, int dir) const {
+	return clamp_idx(t, dir, pk->seekTracks);
+}
+
+// the piece for a step from t; chained past the seek, an edge pair by parity
+int HeadLayer::mid_idx(int t, int dir, bool chained) {
+	int S = pk->seekTracks, s = pk->knock, p = pidx(t, dir);
+	bool past = (dir > 0) ? (t >= S) : (t > S);
+	bool back = (dir < 0) && (S - t < s) && lastPast;	// outwards over S-3..S, from past it
+	bool armed = edge && (S >= s + 4);			// a pack too short plays the clamped pieces
 	bool again = chained && (set_of(dir) == lastSet);
 	if (!armed || !chained || !(past || back)) {
-		int m = k;
-		if (armed && again && lastPast && (k == lastM)) m = (k + 2 < T) ? k + 2 : k - 1;	// a step let go
-		lastPast = past || (m != k);		// out there, or moved: guard the next
-		upNext = ((dir < 0) && !k) ? 1 : 0;	// the knock: its run-up next
+		int m = p;
+		if (armed && again && lastPast && (p == lastM)) m = (p + 2 < S) ? p + 2 : p - 1;	// a step let go
+		lastPast = past || (m != p);		// out there, or moved: guard the next
+		upNext = ((dir < 0) && !p) ? 1 : 0;	// the knock: its run-up next
 		return m;
 	}
 	int m;
@@ -413,8 +431,8 @@ int HeadLayer::mid_idx(int t, int dir, int k, bool chained) {
 		m = upNext++;				// the run-up as recorded
 	} else {
 		upNext = 0;
-		m = (dir > 0) ? T - 2 + ((t - T) & 1) : s + 1 - ((T - s + 1 - t) & 1);
-		if (again && (m == lastM)) m = (dir > 0) ? 2 * T - 3 - m : 2 * s + 1 - m;	// a step let go
+		m = (dir > 0) ? S - 2 + ((t - S) & 1) : s + 1 - ((S - s + 1 - t) & 1);
+		if (again && (m == lastM)) m = (dir > 0) ? 2 * S - 3 - m : 2 * s + 1 - m;	// a step let go
 	}
 	lastPast = true;
 	return m;
@@ -473,7 +491,7 @@ void HeadLayer::take_mid(bool chained) {
 	Step s = q.front();
 	q.pop_front();
 	frontBegun = false;
-	int k = sidx(track, s.dir), set = set_of(s.dir), m = mid_idx(track, s.dir, k, chained);
+	int k = sidx(track, s.dir), set = set_of(s.dir), m = mid_idx(track, s.dir, chained);
 	step_track(s.dir);
 	lastSet = set;
 	lastK = k;
@@ -482,7 +500,7 @@ void HeadLayer::take_mid(bool chained) {
 	ringThen = nullptr;
 	if (mids) mids->push_back({set, m});
 	if (midChained) midChained->push_back(chained);
-	assert((m >= 0) && (m < pk->tracks));
+	assert((m >= 0) && (m < pk->seekTracks));
 	// a step after its own head: its recorded window, with its head and tail the step as recorded
 	start((pk->whole && !chained) ? &pk->win[set][k] : &pk->mid[set][m], 0, MID);
 	stats.played++;
