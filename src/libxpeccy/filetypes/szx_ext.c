@@ -1834,6 +1834,8 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				int whole = (comp->nsPerTickFixed > 0) && !(comp->nsPerTickFixed % vid->nsPerDotFixed);
 				fld_get(vid, fld_vclk, p, n);
 				if (!whole) vid->tickWhole = 0;	// the file's only where it holds here too
+				// the dot short of whole: one far below 0 gave every step 0 ns (a hung frame)
+				if ((vid->clkFixed < 0) || (vid->clkFixed >= vid->nsPerDotFixed * 64)) vid->clkFixed = 0;
 				break;
 			}
 			case XR_TS:
