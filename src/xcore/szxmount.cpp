@@ -156,6 +156,15 @@ static bool szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	return false;
 }
 
+// the file's type by its name, when it is one of the machine's tape types for a tape, of its
+// disk types for a disk; NULL for any other
+static xFileTypeInfo* szx_type_of(Computer* comp, const szxMedia* m, const QString& file) {
+	xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, file);
+	int kind = inf ? as_kind_of(inf->id) : AS_NONE;
+	bool fits = (m->kind == SZX_MED_TAPE) ? (kind == AS_TAPE) : ((kind == AS_DISK) || (kind == AS_DISK3));
+	return fits ? inf : NULL;
+}
+
 // a carried image's type as a file's extension: one of the machine's tape types for a tape,
 // of its disk types for a disk, "" for any other (a file is named by it before it is read)
 static QString szx_carried_ext(Computer* comp, const szxMedia* m) {
@@ -163,10 +172,7 @@ static QString szx_carried_ext(Computer* comp, const szxMedia* m) {
 	if (ext.isEmpty() || (ext.size() > 8)) return QString();
 	for (QChar ch : ext)
 		if (!((ch >= 'a') && (ch <= 'z')) && !((ch >= '0') && (ch <= '9'))) return QString();
-	xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, "image." + ext);
-	int kind = inf ? as_kind_of(inf->id) : AS_NONE;
-	bool fits = (m->kind == SZX_MED_TAPE) ? (kind == AS_TAPE) : ((kind == AS_DISK) || (kind == AS_DISK3));
-	return fits ? ext : QString();
+	return szx_type_of(comp, m, "image." + ext) ? ext : QString();
 }
 
 // a name as a carried image's file is named here: its last part without the extension,
@@ -279,11 +285,9 @@ int szx_mount(Computer* comp, const QString& snap) {
 				xlog(XLG_FILE, XLL_WARN, "szx: %s: %s", path.toLocal8Bit().constData(), err.toLocal8Bit().constData());
 				continue;
 			}
-			inf = file_find_hw_ext(comp->hw->id, local);
-			int kind = inf ? as_kind_of(inf->id) : AS_NONE;
-			if ((m->kind == SZX_MED_TAPE) ? (kind != AS_TAPE) : ((kind != AS_DISK) && (kind != AS_DISK3))) {
+			inf = szx_type_of(comp, m, local);
+			if (!inf) {
 				xlog(XLG_FILE, XLL_WARN, "szx: %s is no image of the kind it is linked as", path.toLocal8Bit().constData());
-				if (fresh) temp.path = path;	// written here for nothing
 				continue;
 			}
 		}
