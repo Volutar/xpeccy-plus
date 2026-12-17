@@ -1631,8 +1631,9 @@ static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) 
 	flp->dwait = t->dwait;
 	flp->trk = (t->trk > 127) ? 127 : t->trk;	// 256 tracks: a damaged file stays in them
 	flp->field = t->field;
-	flp->pos = t->pos;
-	flp->revs = t->revs;
+	// the head over the track and the turns it made, as an index into the track and its weak copies
+	flp->pos = ((t->pos >= 0) && (t->pos < flp->trklen)) ? t->pos : 0;
+	flp->revs = (t->revs >= 0) ? t->revs : 0;
 	free(t);
 }
 
