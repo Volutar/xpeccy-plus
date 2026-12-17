@@ -2229,13 +2229,16 @@ int nxv_snap_ok(Computer* comp) {
 		if (V.hBrd.v[i] > 7) return 0;
 	if ((V.wrHead < 0) || (V.wrHead >= NXV_WRQ) || (V.sprKeepNew > 1)) return 0;
 	if ((V.dv.upal > 7) || (V.dv.spal > 7) || (V.dv.tmpal > 7) || (V.dv.l2pal > 7) || (V.dv.fb9 > 0x1ff)) return 0;
-	// the dots drawn, once in step, and the one the drawing is taken up from, drawn or not:
-	// near where the frame starts (each is drawn in a loop to now)
-	long long w = (long long)nx_tim(comp)->L * 4096;
-	if ((V.upAt != -1) && ((V.upAt < NX.frameBase - w) || (V.upAt > NX.frameBase + w))) return 0;
+	// the dots drawn, once in step, and the one the drawing is taken up from: near where the
+	// frame starts (each is drawn in a loop to now). A still frame's stand where it stopped:
+	// far behind, on by whole frames
+	long long w = (long long)nx_tim(comp)->L * NX_SNAP_LINES;
+	if ((V.upAt != -1) && nx_far(V.upAt, NX.frameBase, w)) return 0;
 	if (!V.live) return 1;
-	if ((V.cur < NX.frameBase - w) || (V.cur > NX.frameBase + w)) return 0;
-	if ((V.lastDot < NX.frameBase - w) || (V.lastDot > NX.frameBase + w)) return 0;
+	unsigned long long on = nx_frames_on(V.lastDot, NX.frameBase, w, nx_frame_edges(comp) / 4);
+	V.cur = nx_on(V.cur, on);
+	V.lastDot = nx_on(V.lastDot, on);
+	if (nx_far(V.cur, NX.frameBase, w) || nx_far(V.lastDot, NX.frameBase, w)) return 0;
 	if ((V.rx < 0) || (V.rx > nx_tim(comp)->L) || (V.ry < 0) || (V.ry > 1024)) return 0;
 	return 1;
 }

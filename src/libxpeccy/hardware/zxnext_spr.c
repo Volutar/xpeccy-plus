@@ -421,7 +421,7 @@ int nxs_mirror(Computer* comp) {
 
 // A snapshot's sprites: the indexes ports and NRs keep masked, the buffers the pass and the
 // display take, a state the pass ends; and the pass's line near now (it runs state by state
-// from there up to now), else it starts again at the last swap
+// from there up to now): far behind, on by whole frames, else it starts again at the last swap
 void nxs_snap_check(Computer* comp, long long now, long long w) {
 	SP.idx &= 0x7f;
 	SP.patIdx &= 0x3fff;
@@ -432,8 +432,15 @@ void nxs_snap_check(Computer* comp, long long now, long long w) {
 	if ((SP.st > NXS_PROCESS) || ((SP.st == NXS_PROCESS) && (wd != 1) && (wd != 2) && (wd != 4) && (wd != 8)))
 		SP.st = NXS_IDLE;
 	long long L4 = (long long)nx_tim(comp)->L * 4;
-	if ((SP.swGeo != -1) && ((SP.swVal < now - w) || (SP.swVal > now + w))) SP.swGeo = -1;	// worked out again
-	if ((SP.passSw < now - w) || (SP.passSw > now + w) || (SP.passR < now - w) || (SP.passR > now + w) || (SP.k < 0) || (SP.k > L4)) {
+	unsigned long long on = nx_frames_on(SP.passSw, now, w, nx_frame_edges(comp));
+	if (on) {
+		SP.passSw = nx_on(SP.passSw, on);
+		SP.passR = nx_on(SP.passR, on);
+		SP.swGeo = -1;
+	}
+	if ((SP.swGeo != -1) && nx_far(SP.swVal, now, w)) SP.swGeo = -1;	// worked out again
+	if (on || nx_far(SP.idleTo, nx_on(0, 2ULL * (unsigned long long)now), 2 * w)) SP.idleTo = 0;	// (half-CLK_28 time)
+	if (nx_far(SP.passSw, now, w) || nx_far(SP.passR, now, w) || (SP.k < 0) || (SP.k > L4)) {
 		SP.passSw = nxs_swap_after(comp, now - L4);
 		SP.passR = SP.passSw - 2;
 		SP.k = 1;

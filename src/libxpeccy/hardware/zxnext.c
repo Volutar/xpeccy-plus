@@ -3131,8 +3131,8 @@ static const hwQuiet nx_quiet = {HWQ_ACK_NEXT, NULL, NULL, zx_devs_sync, NULL, 0
 void next_snap_loaded(Computer* comp, int vmode) {
 	int i;
 	// A file's values the board keeps in range itself: indexes into its tables, queue
-	// counts, the CPU speed (8 >> speed divides). Times near the frame's start, a few
-	// thousand lines either way: each is run edge by edge up to now
+	// counts, the CPU speed (8 >> speed divides). Times near the frame's start, NX_SNAP_LINES
+	// either way: each is run edge by edge up to now
 	NX.speed &= 3;
 	if ((NX.copN < 0) || (NX.copN > 4)) NX.copN = 0;
 	NX.copPc &= 0x3ff;
@@ -3147,11 +3147,12 @@ void next_snap_loaded(Computer* comp, int vmode) {
 		NX.pulseE = -1;
 		NX.pulseN = 0;
 	}
-	long long now = NX.frameBase * 4;
-	long long w = (long long)nx_tim(comp)->L * 4 * 4096;
-	if ((NX.copT < now - w) || (NX.copT > now + w)) NX.copT = now;
-	if (NX.lineChk > now + w) NX.lineChk = 0;
-	if ((NX.ctc.t != -1) && ((NX.ctc.t < now - w) || (NX.ctc.t > now + w))) NX.ctc.t = -1;
+	long long now = nx_on(0, (unsigned long long)NX.frameBase * 4);
+	long long w = nx_snap_window(comp);
+	NX.copT = nx_on(NX.copT, nx_frames_on(NX.copT, now, w, nx_frame_edges(comp)));
+	if (nx_far(NX.copT, now, w)) NX.copT = now;
+	if ((NX.lineChk > now) && nx_far(NX.lineChk, now, w)) NX.lineChk = 0;
+	if ((NX.ctc.t != -1) && nx_far(NX.ctc.t, now, w)) NX.ctc.t = -1;
 	nx_uart_snap_check(comp, now, w);
 	nxs_snap_check(comp, now, w);
 	if (!nxv_snap_ok(comp)) NX.v.live = NXV_LIVE_ANEW;

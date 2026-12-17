@@ -304,7 +304,7 @@ void nx_uart_snap_check(Computer* comp, long long now, long long w) {
 		if ((u->hqHead < 0) || (u->hqHead >= (int)sizeof(u->hq)) || (u->hqN < 0) || (u->hqN > (int)sizeof(u->hq)))
 			u->hqHead = u->hqN = 0;
 		if ((u->len < 0) || (u->len >= (int)sizeof(u->line))) u->len = 0;
-		if ((u->rt != -1) && ((u->rt < now - w) || (u->rt > now + w))) u->rt = -1;
+		if ((u->rt != -1) && nx_far(u->rt, now, w)) u->rt = -1;
 	}
 }
 

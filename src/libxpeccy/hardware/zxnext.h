@@ -32,6 +32,41 @@ static inline int nx_lines(Computer* comp) {
 	return (NX.hz60 && (NX.timing != NXT_PENT)) ? t->F60 : t->F50;
 }
 
+// A snapshot's times (next_snap_loaded), in CLK_28 edges: the machine runs each of them edge
+// by edge up to now, so one this many lines or more from where the frame starts is a file's
+#define NX_SNAP_LINES	65536
+#define NX_SNAP_DMA_EDGES	(1LL << 26)	// a DMA at work runs with the cpu, never far behind
+
+static inline long long nx_snap_window(Computer* comp) {
+	return (long long)nx_tim(comp)->L * 4 * NX_SNAP_LINES;
+}
+
+// a frame in CLK_28 edges
+static inline long long nx_frame_edges(Computer* comp) {
+	return (long long)nx_lines(comp) * nx_tim(comp)->L * 4;
+}
+
+// t further than w from at, either way
+static inline int nx_far(long long t, long long at, long long w) {
+	return (t < at) ? ((unsigned long long)at - (unsigned long long)t > (unsigned long long)w)
+		: ((unsigned long long)t - (unsigned long long)at > (unsigned long long)w);
+}
+
+// How far, in whole frames of f, a time further than w behind now moves on: to two or three
+// frames back. The picture, the sprite pass and the copper run only while the picture is
+// drawn, so they fall behind by any number of frames over a still frame or frames not drawn,
+// with what they read as it was (a write runs them up to itself first): each frame went as
+// the last, and its place in the frame is what counts. 0 for a time within w, or ahead
+static inline unsigned long long nx_frames_on(long long t, long long now, long long w, long long f) {
+	if ((t >= now) || !nx_far(t, now, w)) return 0;
+	return (((unsigned long long)now - (unsigned long long)t) / (unsigned long long)f - 2) * (unsigned long long)f;
+}
+
+// t moved on by n, as the machine's times wrap
+static inline long long nx_on(long long t, unsigned long long n) {
+	return (long long)((unsigned long long)t + n);
+}
+
 static inline int nx_vact(Computer* comp) {
 	const nxTiming* t = nx_tim(comp);
 	return (NX.hz60 && (NX.timing != NXT_PENT)) ? t->vact60 : t->vact50;
