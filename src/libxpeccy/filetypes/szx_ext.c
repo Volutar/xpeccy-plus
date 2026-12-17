@@ -1425,6 +1425,21 @@ static void ext_cpu_into(CPU* cpu, const unsigned char* p, size_t n) {
 	cpu->inten = tmp_.inten;
 }
 
+// TSConf's DMA in progress: a device of the ones it runs (the tables of 16 it indexes) and
+// its counts as a port sets them, or none; its banked time no more than a run keeps
+static void ext_ts_dma_check(Computer* comp) {
+	static const int len_max = 256;
+#define d (&comp->tsconf.dma)
+	if (d->act && ((d->dev > 15) || !((0x3e5e >> d->dev) & 1) || (d->len < 1) || (d->len > len_max)
+			|| (d->bursts < 0) || (d->bursts > len_max) || (d->word < 0) || (d->word >= d->len)))
+		d->act = 0;		// a start sets them all again (tsOut27AF)
+	if ((d->free < 0) || (d->free > 448LL * 448)) d->free = 0;
+	if ((d->time < 0) || (d->time > 0x10000)) d->time = 0;
+	if ((d->frac < 0) || (d->frac >= comp->vid->nsPerDotFixed)) d->frac = 0;
+	if ((comp->tsconf.cpuDram < 0) || (comp->tsconf.cpuDram > 0x10000)) comp->tsconf.cpuDram = 0;
+#undef d
+}
+
 static void ext_comp(Computer* comp, const unsigned char* p, size_t n) {
 	bool sys[32];
 	int i;
@@ -1438,12 +1453,21 @@ static void ext_comp(Computer* comp, const unsigned char* p, size_t n) {
 		while ((comp_state_flags[k] >= 0) && (comp_state_flags[k] != i)) k++;
 		if (comp_state_flags[k] < 0) comp->sysflag[i] = sys[i];
 	}
-	// the board's own turbo, set from its port, through what works out the timings
+	// a file's bools: 0 or 1, as a flag picks a register by its value (pentevo.c's ROM bit)
+	unsigned char* fb = (unsigned char*)comp->flag;
+	for (i = 0; i < (int)sizeof(comp->flag); i++) fb[i] = !!fb[i];
+	fb = (unsigned char*)comp->sysflag;
+	for (i = 0; i < (int)sizeof(comp->sysflag); i++) fb[i] = !!fb[i];
+	// the frames since reset, which run-ahead takes % its keep by: not negative
+	if (comp->frmCount < 0) comp->frmCount = 0;
+	if (comp->hw->id == HW_TSLAB) ext_ts_dma_check(comp);
+	// the board's own turbo, set from its port, through what works out the timings: one a
+	// board's port sets (1, 2, 4 or 8), as a tiny one made the tick endless (a hung frame)
 	double was = comp->hwMul;
 	int debt = comp->waitDebt;
 	int paid = comp->waitPaid;
 	comp->hwMul = mul;
-	if (was > 0) compSetHwTurbo(comp, was);
+	if ((was == 1) || (was == 2) || (was == 4) || (was == 8)) compSetHwTurbo(comp, was);
 	// a turbo change runs the core's init, which drops the debt the snapshot carries
 	comp->waitDebt = debt;
 	comp->waitPaid = paid;
