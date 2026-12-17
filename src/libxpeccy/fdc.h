@@ -5,6 +5,9 @@
 
 #define FDC_FAST	1
 
+// tns stops here (1 s): what reads it wants no more than a revolution past bytedelay
+#define FDC_TNS_MOST	1000000000
+
 enum {
 	DIF_NONE = 0,
 	DIF_BDI,

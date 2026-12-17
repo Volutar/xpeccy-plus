@@ -1610,7 +1610,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->fmode = t->fmode;
 	fdc->cnt = t->cnt;
 	fdc->wait = t->wait;
-	fdc->tns = t->tns;
+	fdc->tns = (t->tns > FDC_TNS_MOST) ? FDC_TNS_MOST : t->tns;
 	fdc->hold = t->hold;
 	fdc->xcnt = t->xcnt;
 	fdc->pos = t->pos;
