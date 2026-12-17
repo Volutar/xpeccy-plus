@@ -1841,7 +1841,10 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				if (comp->ide && (comp->ide->type != IDE_NONE)) fld_get(comp->ide, fld_ide, p, n);
 				break;
 			case XR_SMNV:
-				if (comp->ide && comp->ide->smuc.nv) fld_get(comp->ide->smuc.nv, fld_nv, p, n);
+				if (comp->ide && comp->ide->smuc.nv) {
+					fld_get(comp->ide->smuc.nv, fld_nv, p, n);
+					comp->ide->smuc.nv->adr &= NV_SIZE - 1;	// inside its 2 KB, as the chip wraps it
+				}
 				break;
 			case XR_SDC:
 				if (comp->sdc) {
