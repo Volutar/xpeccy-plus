@@ -288,7 +288,9 @@ carries inside it go back in under their old names.
 A disk carried in a snapshot goes back to its file only when you save it. If it had unsaved
 changes when the snapshot was taken, or its file is no longer there, it counts as changed.
 Xpeccy+ then asks to save it when you close the emulator, eject the disk or put another
-one in. If the file is gone, the answer **Yes** opens the Save dialog with the old name.
+one in. A snapshot from elsewhere can name any file on your computer, so saving its disk
+or tape opens the Save dialog with the old name, and you choose where it goes. So does a
+disk whose file is gone. Only your own quick saves and autosaves save straight back.
 
 An SZX opens on exactly the model it names. If that model is not one of the built-in
 machines, it opens on the nearest one. If the snapshot was taken with something the
