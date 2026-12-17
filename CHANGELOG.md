@@ -95,6 +95,9 @@ before that point is upstream's history and is not repeated here.
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
   Sizes lets any border size be picked there, a smaller one too.
 - **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
+- **Next snapshots and the SD card**: a snapshot that names an SD card or a folder other than
+  the ones in the machine now asks before it puts them in, since the program in it can change
+  the files there. Your own quick saves and autosaves load without asking.
 - **`--video-out` with the automatic start on** (on the command line or in Options) names the
   file that recording goes into, and no longer records from launch. Later ones go beside it.
 - **Smaller downloads**: the Windows and Linux packages no longer carry debugging symbols.
@@ -104,6 +107,9 @@ before that point is upstream's history and is not repeated here.
 
 ### Fixed
 
+- **Files from elsewhere**: a broken or malicious snapshot, tape, archive, label file, bezel or
+  keyboard skin or drive sound pack, or a netplay player's data, can no longer crash or hang
+  the program.
 - **Disks**:
   - **+3 head speed**: with Fast Disk Access off, or under a program's own loader, the head
     steps from track to track at the speed +3DOS sets, 12 ms a track, instead of far too
