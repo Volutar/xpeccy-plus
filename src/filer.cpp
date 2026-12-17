@@ -67,6 +67,9 @@
 static QFileDialog* fileDlg = nullptr;
 static QWidget* fileDlgParent = nullptr;
 
+// a run with no window (--bench) has nowhere to put a question or a notice
+static int as_headless = 0;
+
 // A drive the model made from a path has the info of "X:", its current folder: asked about as "X:/", it is a drive
 static QFileInfo drive_root(const QFileInfo& fi) {
 #ifdef _WIN32
@@ -605,6 +608,33 @@ static bool pin_put(Computer* comp, const QString& dir, const QString& name, con
 	return true;
 }
 
+// A card or a folder the snapshot names goes on only if the user says so: a file from
+// elsewhere may name any file or folder of theirs, and the program in it writes to the card.
+// Asked once a load (asked: -1 not yet), of the card, the folder, or both; a run with no
+// window puts them on as before
+static bool card_ask(int* asked, const QString& card, const QString& folder) {
+	if (*asked < 0) {
+		if (as_headless) {
+			*asked = 1;
+		} else {
+			QString c = QDir::toNativeSeparators(card);
+			QString f = QDir::toNativeSeparators(folder);
+			QString text = card.isEmpty() ? QString("This snapshot puts the folder %0 on the SD card.").arg(f)
+				: folder.isEmpty() ? QString("This snapshot uses the SD card %0.").arg(c)
+				: QString("This snapshot uses the SD card %0 with the folder %1.").arg(c, f);
+			text += "\nInsert it? The program in the snapshot can change the files on it.";
+			int held = pause_has(PR_FILE);
+			pause_add(PR_FILE);
+			QMessageBox box(QMessageBox::Question, "SZX snapshot", text, QMessageBox::Yes | QMessageBox::No, fileDlgParent);
+			box.setDefaultButton(QMessageBox::No);
+			*asked = (box.exec() == QMessageBox::Yes) ? 1 : 0;
+			if (!held) pause_del(PR_FILE);
+		}
+		if (!*asked) xlog(XLG_FILE, XLL_INFO, "szx: the snapshot's card %s left out, the user said no", (card.isEmpty() ? folder : card).toUtf8().constData());
+	}
+	return *asked == 1;
+}
+
 // The Next's SD card a snapshot ran from: in, as the file names it, with the folder of a
 // program from elsewhere put back on it under its name - a program's own card, System/Next
 // with that folder, made again as opening the program makes it; then whether the card still
@@ -617,6 +647,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 	auto same = [comp, &path]() {
 		return comp->sdc->image && (QFileInfo(QString::fromLocal8Bit(comp->sdc->image)).canonicalFilePath() == QFileInfo(path).canonicalFilePath());
 	};
+	int asked = -1;		// card_ask's answer
 	// a program's own card (said so since; before, a card with a folder put on in a release),
 	// made again with the user's set aside: with the folder, or - a program inside System/Next
 	// that ran on it with nothing put on - bare
@@ -624,15 +655,17 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 	bool sys = own && c->pins;
 	bool bare = own && !c->pins;
 	vFat* in = comp->sdc->vfat;
-	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home)) {
+	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home) && card_ask(&asked, path, QString())) {
 		if (xm_next_launch(QFileInfo(snap).fileName(), path, QString(), QString()))
 			xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
 		else
 			xlog(XLG_FILE, XLL_WARN, "szx: the program's own card could not be made, System/Next from %s", c->path);
 	} else if (load && !same() && !sys) {
 		if (QFileInfo::exists(path)) {
-			xm_next_put_card(path);
-			xlog(XLG_FILE, XLL_INFO, "szx: SD card %s", c->path);
+			if (card_ask(&asked, path, QString())) {
+				xm_next_put_card(path);
+				xlog(XLG_FILE, XLL_INFO, "szx: SD card %s", c->path);
+			}
 		} else {
 			xlog(XLG_FILE, XLL_WARN, "szx: SD card %s not found", c->path);
 		}
@@ -657,7 +690,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		}
 		bool gone = !there && !alone && !hinf.isDir();
 		if (gone) xlog(XLG_FILE, XLL_WARN, "szx: %s, the program's folder or file, not found", c->pin[0].host);
-		if (!there && (!gone || sys)) {
+		if (!there && (!gone || sys) && card_ask(&asked, sys ? path : QString(), dir)) {
 			QString why = (!alone && !gone && pin_huge(dir)) ? QString("it holds over %0 entries").arg(PIN_MAX) : QString();
 			bool cut = alone || gone || !why.isEmpty();
 			// System/Next with nothing of the program's when it is gone: an empty folder in its place
@@ -1164,9 +1197,6 @@ void media_autorun_forget() {
 static char as_no_tape[] = "This machine cannot start a tape";
 static char as_no_disk[] = "This machine cannot start that disk";
 static char as_not_a[] = "Only drive A can be started";
-
-// a run with no window (--bench) has nowhere to put a question or a notice
-static int as_headless = 0;
 
 void media_autorun_headless(int on) {
 	as_headless = on;
