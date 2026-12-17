@@ -47,7 +47,7 @@ static const int kKeysMost = 512;	// keys with their parts
 static const int kOutlineMost = 64;	// an outline's corners
 static const int kLabelsMost = 2048;	// labels of all the keys
 static const int kLabelMost = 64;	// a label's characters
-static const int kIconPointsMost = 1024;	// an icon's points
+static const int kIconPointsMost = 1024;	// an icon's points, a shape at least one
 static const int kBudgetPictures = 16;	// a picture's masks and layers: so many pictures' pixels
 
 static int fr(double v) {
@@ -461,8 +461,8 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 			ic.polys.append(points(g.value("pts")));
 		}
 		int pts = ic.cuts.size();
-		for (const QVector<QPointF>& c : ic.polys) pts += c.size();
-		for (const QVector<QPointF>& c : ic.cutPolys) pts += c.size();
+		for (const QVector<QPointF>& c : ic.polys) pts += std::max(1, (int)c.size());	// an empty one is a mask too
+		for (const QVector<QPointF>& c : ic.cutPolys) pts += std::max(1, (int)c.size());
 		if (pts > kIconPointsMost) {
 			if (err) *err = QString("icon %0: more than %1 points").arg(k).arg(kIconPointsMost);
 			rows.clear();
