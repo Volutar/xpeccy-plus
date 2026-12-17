@@ -287,9 +287,6 @@ static void tx_run(Computer* comp, int i, long long e) {
 
 // == both ==
 
-// the reset every reset takes (zxnext.vhd's reset into the module): the select, both
-// FIFOs, the transmitters, the receivers to PAUSE; the frame and the prescaler only come
-// with the core's load. The line stays what the host drives.
 // A snapshot's UARTs: each queue's place and count inside its queue, and the receiver's time
 // near now (it runs edge by edge up to now) or none yet
 void nx_uart_snap_check(Computer* comp, long long now, long long w) {
@@ -308,6 +305,9 @@ void nx_uart_snap_check(Computer* comp, long long now, long long w) {
 	}
 }
 
+// the reset every reset takes (zxnext.vhd's reset into the module): the select, both
+// FIFOs, the transmitters, the receivers to PAUSE; the frame and the prescaler only come
+// with the core's load. The line stays what the host drives.
 void nx_uart_reset(Computer* comp) {
 	NX.uartSel = 0;
 	for (int i = 0; i < 2; i++) {
