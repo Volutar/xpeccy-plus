@@ -817,7 +817,9 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 		if (pkt[0] == NP_PKT_HELLO) {
 			const bool before = p->crypt.ready();
 			if (!p->crypt.agree(pkt.data(), pkt.size())) return;
-			if (!before) {
+			// before this side's ICE is connected nothing can be sent: the hellos that start
+			// at connecting carry ours and the first sealed packet then
+			if (!before && p->connected) {
 				// ours again, in case the first was lost, and the first sealed packet
 				uint8_t h[NP_HELLO_SIZE];
 				p->crypt.hello(h);
@@ -1326,8 +1328,11 @@ void tick() {
 }
 
 void juice_log(juice_log_level_t level, const char* message) {
-	const int lev = (level >= JUICE_LOG_LEVEL_ERROR) ? XLL_ERROR : (level == JUICE_LOG_LEVEL_WARN) ? XLL_WARN
+	int lev = (level >= JUICE_LOG_LEVEL_ERROR) ? XLL_ERROR : (level == JUICE_LOG_LEVEL_WARN) ? XLL_WARN
 		: (level == JUICE_LOG_LEVEL_INFO) ? XLL_DEBUG : XLL_TRACE;
+	// 403 Forbidden: the relay's policy refuses that peer address (a guest's local one): that
+	// pair is not tried through the relay, the others are - nothing wrong with the link
+	if (strstr(message, "CreatePermission error response, code=403")) lev = XLL_DEBUG;
 	xlog(XLG_NET, lev, "libjuice: %s", message);
 }
 
