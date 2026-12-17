@@ -1557,10 +1557,10 @@ static void ext_chip_load(Computer* comp, int n, const unsigned char* p, size_t 
 	for (i = 0; i < 5; i++) {
 		unsigned mute = dst[i]->mute;
 		int peak = dst[i]->levpk;
-		// the counter's period the registers give when the file's is none (a divide by 0)
-		// and its place inside the period
+		// the counter's period the registers give when the file's is none (a divide by 0);
+		// a place past the period is the chip's own (a period cut short wraps on the next tick)
 		if (src[i]->per < 1) src[i]->per = dst[i]->per;
-		if ((src[i]->cnt < 0) || (src[i]->cnt >= src[i]->per)) src[i]->cnt = 0;
+		if (src[i]->cnt < 0) src[i]->cnt = 0;
 		*dst[i] = *src[i];
 		dst[i]->mute = mute;
 		dst[i]->levpk = peak;
