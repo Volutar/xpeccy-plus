@@ -65,6 +65,13 @@ typedef struct {
 
 typedef struct FDC FDC;
 typedef void(*fdcCall)(FDC*);
+// A plan a command can run, with its steps: a plan ends in a step that goes on to another,
+// not in NULL, so a snapshot's step is checked against len (dif_plan_steps)
+typedef struct {
+	fdcCall* plan;
+	int len;
+} fdcPlan;
+#define FDC_PLAN(p) {p, (int)(sizeof(p) / sizeof((p)[0]))}
 
 struct FDC {
 	const int id;
