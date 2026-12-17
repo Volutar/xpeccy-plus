@@ -1161,7 +1161,8 @@ static bool spin_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* la
 		}
 		int adr = m.captured(1).toInt(nullptr, 16);
 		QString kind = m.captured(2).toUpper();
-		int count = m.captured(3).isEmpty() ? 0 : m.captured(3).toInt();
+		// a count of CPU addresses: no more than the 64K (the text format's own cap is 16M)
+		int count = m.captured(3).isEmpty() ? 0 : qMin(m.captured(3).toInt(), 0x10000);
 		labels_add_here(isNext, adr, m.captured(4));
 		taken++;
 		if (kind == "B") {
