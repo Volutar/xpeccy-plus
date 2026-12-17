@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -892,6 +893,7 @@ static int write_full(vFat* vf, vfScan* sc, vfEnt* e) {
 // room for item n of an array that holds n: doubled at each power of two (NULL: no memory)
 static void* grow_for(void* p, int n, size_t size) {
 	if (n & (n - 1)) return p;
+	if ((size_t)n > SIZE_MAX / 2 / size) return NULL;
 	return realloc(p, (n ? 2 * (size_t)n : 1) * size);
 }
 
