@@ -1501,6 +1501,9 @@ static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	// past the 4 MB was read by a screenshot and a set past the two cleared on the next line
 	long long dot = vid->nsPerDotFixed;
 	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * 64)) tmp_.nsDrawFixed = 0;
+	// saved walked (vid_unlazy): the calm a dot at most, the fraction owed under a ns
+	if (tmp_.nsCalmFixed > dot) tmp_.nsCalmFixed = dot;
+	if ((tmp_.nsOwedFixed < 0) || (tmp_.nsOwedFixed >= NS_TO_FIXED(1))) tmp_.nsOwedFixed = 0;
 	tmp_.vidPage &= 0xff;
 	tmp_.tsconf.layNext &= 1;
 	vid->intLINE = tmp_.intLINE;
