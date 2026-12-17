@@ -194,11 +194,23 @@ static void szx_device(int slave, int old) {
 			if (!memcmp(b.data + i, "\x05slave", 6)) b.data[i + 5] = 'X';
 	}
 	const int want = slave && !old;
-	comp->ide->curDev = want ? comp->ide->master : comp->ide->slave;	// the other one before the load
 	err = err || b.fail || loadSZX_buf(comp, b.data, b.len);
+	int whole = !err && (comp->ide->curDev == (want ? comp->ide->slave : comp->ide->master));
+	// A load resets the machine, which picks the master: our records read again with the other
+	// device picked, so the record sets the master too, not only leaves it
+	comp->ide->curDev = want ? comp->ide->master : comp->ide->slave;
+	const unsigned char* ext = NULL;
+	size_t extlen = 0;
+	for (size_t i = 8; !err && !ext && (i + 8 <= b.len); ) {
+		size_t n = b.data[i + 4] | (b.data[i + 5] << 8) | (b.data[i + 6] << 16) | ((size_t)b.data[i + 7] << 24);
+		if (!memcmp(b.data + i, "CRTR", 4) && (n > 36) && (i + 8 + n <= b.len))
+			ext = szx_ext_find(b.data + i + 8 + 36, n - 36, &extlen);	// after the creator's own 36 bytes
+		i += 8 + n;
+	}
+	if (ext) szx_ext_load(comp, ext, extlen);
 	snprintf(buf, sizeof(buf), "%s selected, %s: the %s after a load", slave ? "slave" : "master",
 		old ? "no field" : "saved", want ? "slave" : "master");
-	check(buf, !err && (comp->ide->curDev == (want ? comp->ide->slave : comp->ide->master)));
+	check(buf, whole && ext && (comp->ide->curDev == (want ? comp->ide->slave : comp->ide->master)));
 	free(b.data);
 	compDestroy(comp);
 }
