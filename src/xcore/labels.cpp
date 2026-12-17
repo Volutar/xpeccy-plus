@@ -1000,6 +1000,10 @@ typedef struct {
 	QList<QPair<int, int> > stmts;	// its statements' lengths and repeats, the last one repeating
 } ctlSub;
 
+// A label file's work on the 64K: the cells it marks, the sub-blocks its loops copy - 16 times
+// the 64K at most; past that the rest is left out
+static const long long kFileCellsMost = 16 * 0x10000;
+
 // A SkoolKit control file (skoolkit.ca, Control files): a CPU's 64K, no pages.
 // Labels from @label=, data views from its blocks and sub-blocks with their
 // statement lengths, loops unrolled; comments and the rest are left. false: none
@@ -1075,12 +1079,20 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 	for (auto it = subs.begin(); it != subs.end(); ++it)
 		if (it->ctl == ' ') it->ctl = sub_type(block_of(it->start));
 	// loops: the sub-blocks in [start, start + length) again, count - 1 times more
+	long long copied = 0;
+	bool cut = false;
 	foreach(const QList<int>& lp, loops) {
 		QList<ctlSub> body;
-		foreach(const ctlSub& s, subs)
-			if ((s.start >= lp.at(0)) && (s.start < lp.at(0) + lp.at(1))) body.append(s);
+		for (auto it = subs.lowerBound(lp.at(0)); (it != subs.end()) && (it.key() < lp.at(0) + lp.at(1)); ++it)
+			body.append(it.value());
 		// up to the end of the 64K, where every copy after would land past it
 		for (int k = 1; (k < lp.at(2)) && ((long long)lp.at(0) + (long long)k * lp.at(1) < 0x10000); k++) {
+			copied += body.size();
+			if (copied > kFileCellsMost) {
+				if (!cut) xlog(XLG_FILE, XLL_WARN, "labels: loops copy more than 16 times the 64K, the rest left out");
+				cut = true;
+				break;
+			}
 			foreach(ctlSub s, body) {
 				int shift = k * lp.at(1);
 				s.start += shift;
@@ -1153,7 +1165,8 @@ static bool spin_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* la
 	static const QRegularExpression re("^\\$([0-9A-Fa-f]{1,4})(?:,([A-Za-z]+[0-9A-Fa-f]*)(?:,(\\d+))?)?\\s+(\\S+)(?:\\s+;\\s?(.*))?$");
 	int num = 0;
 	int taken = 0;
-	long long cells = 0;	// marked so far: each of the 64K once in a file of its own, 16 times here
+	long long cells = 0;	// marked so far
+	bool cut = false;
 	while (!file.atEnd()) {
 		QString line = QString::fromUtf8(file.readLine()).trimmed();
 		num++;
@@ -1171,9 +1184,9 @@ static bool spin_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* la
 		taken++;
 		int marks = ((kind == "B") || (kind == "W") || kind.startsWith("T")) ? qMax(count, 1) : 0;
 		cells += marks;
-		if (marks && (cells > 16 * 0x10000)) {
-			if (cells - marks <= 16 * 0x10000)
-				xlog(XLG_FILE, XLL_WARN, "labels: line %i on: more data than 16 times the 64K, names only", num);
+		if (marks && (cells > kFileCellsMost)) {
+			if (!cut) xlog(XLG_FILE, XLL_WARN, "labels: line %i on: more data than 16 times the 64K, names only", num);
+			cut = true;
 			kind.clear();
 		}
 		if (kind == "B") {
