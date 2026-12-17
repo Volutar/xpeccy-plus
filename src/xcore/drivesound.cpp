@@ -66,19 +66,31 @@ static float db(double v) {
 	return (float)pow(10.0, v / 20.0);
 }
 
-// mono FLAC at the pack's rate
+// mono FLAC at the pack's rate, two minutes at most (a drive's recordings are seconds)
 static bool decode(const std::string& name, const std::vector<unsigned char>& d, int rate, Pcm& out, std::string& err) {
-	unsigned ch = 0, sr = 0;
-	drflac_uint64 n = 0;
-	drflac_int16* s = drflac_open_memory_and_read_pcm_frames_s16(d.data(), d.size(), &ch, &sr, &n, NULL);
-	if (!s) {
+	drflac* f = drflac_open_memory(d.data(), d.size(), NULL);
+	if (!f) {
 		err = name + ": not a FLAC it can read";
 		return false;
 	}
-	bool ok = (ch == 1) && ((int)sr == rate);
-	if (ok) out.assign(s, s + n);
-	drflac_free(s, NULL);
+	bool ok = (f->channels == 1) && ((int)f->sampleRate == rate);
 	if (!ok) err = name + ": not mono at " + std::to_string(rate) + " Hz";
+	const drflac_uint64 most = (drflac_uint64)rate * 120;
+	if (ok && (f->totalPCMFrameCount > most)) {
+		err = name + ": longer than two minutes";
+		ok = false;
+	}
+	if (ok) {
+		// the length the stream gives, one more to see it ends there; unknown: the most
+		const drflac_uint64 want = ((f->totalPCMFrameCount > 0) ? f->totalPCMFrameCount : most) + 1;
+		out.resize(want);
+		out.resize(drflac_read_pcm_frames_s16(f, want, out.data()));
+		if (out.size() > most) {
+			err = name + ": longer than two minutes";
+			ok = false;
+		}
+	}
+	drflac_close(f);
 	return ok;
 }
 
