@@ -997,7 +997,7 @@ typedef struct {
 	QChar ctl;		// B C S T W (upper: a sub-block's type)
 	int start;
 	int end;		// -1: to the next sub-block
-	QList<int> stmts;	// its statements' lengths, the last one repeating
+	QList<QPair<int, int> > stmts;	// its statements' lengths and repeats, the last one repeating
 } ctlSub;
 
 // A SkoolKit control file (skoolkit.ca, Control files): a CPU's 64K, no pages.
@@ -1057,8 +1057,7 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 			QString n = p.at(i).section('*', 0, 0);
 			int times = p.at(i).contains('*') ? ctl_int(p.at(i).section('*', 1), &ok) : 1;
 			int s = ctl_statement(n, first.toUpper(), &ok);
-			// no more statements than the 64K a block can hold
-			for (int t = 0; ok && (t < times) && (sub.stmts.size() < 0x10000); t++) sub.stmts.append(s);
+			if (ok && (times > 0)) sub.stmts.append(qMakePair(s, times));	// unrolled as far as it fits
 		}
 		subs[start] = sub;
 	}
@@ -1128,8 +1127,12 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 			// its statements, the last length again as long as it fits; none: one
 			QList<int> lens;
 			int adr = s;
-			for (int k = 0; (adr < e) && !sub.stmts.isEmpty(); k++) {
-				int n = sub.stmts.at(qMin(k, sub.stmts.size() - 1));
+			for (int k = 0, t = 0; (adr < e) && !sub.stmts.isEmpty(); t++) {
+				if ((t >= sub.stmts.at(k).second) && (k + 1 < sub.stmts.size())) {
+					k++;
+					t = 0;
+				}
+				int n = sub.stmts.at(k).first;
 				if (n <= 0) break;
 				n = qMin(n, e - adr);
 				lens.append(n);
@@ -1150,6 +1153,7 @@ static bool spin_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* la
 	static const QRegularExpression re("^\\$([0-9A-Fa-f]{1,4})(?:,([A-Za-z]+[0-9A-Fa-f]*)(?:,(\\d+))?)?\\s+(\\S+)(?:\\s+;\\s?(.*))?$");
 	int num = 0;
 	int taken = 0;
+	long long cells = 0;	// marked so far: each of the 64K once in a file of its own, 16 times here
 	while (!file.atEnd()) {
 		QString line = QString::fromUtf8(file.readLine()).trimmed();
 		num++;
@@ -1165,6 +1169,13 @@ static bool spin_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* la
 		int count = m.captured(3).isEmpty() ? 0 : qMin(m.captured(3).toInt(), 0x10000);
 		labels_add_here(isNext, adr, m.captured(4));
 		taken++;
+		int marks = ((kind == "B") || (kind == "W") || kind.startsWith("T")) ? qMax(count, 1) : 0;
+		cells += marks;
+		if (marks && (cells > 16 * 0x10000)) {
+			if (cells - marks <= 16 * 0x10000)
+				xlog(XLG_FILE, XLL_WARN, "labels: line %i on: more data than 16 times the 64K, names only", num);
+			kind.clear();
+		}
 		if (kind == "B") {
 			later->append(qMakePair(num, data_record(cpu_place(adr), DBG_VIEW_BYTE, 1, count ? count : 1, 1)));
 		} else if (kind == "W") {
