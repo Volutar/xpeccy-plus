@@ -197,7 +197,9 @@ If you pick the other size there, it becomes the machine's own.
 
 The SD card is not in the snapshot - it is far too big - but NextZXOS keeps in memory what it
 read from the card. So the snapshot names the card, and the folder of a program opened from
-elsewhere, and loading the snapshot puts them back. If the files on the card have changed
+elsewhere, and loading the snapshot puts them back. If that is not the card in now, Xpeccy+
+asks first: a snapshot from someone else can name any file or folder on your computer, and
+the program in it can change the files there. If the files on the card have changed
 since the save - added, removed, renamed or written - a line on the screen says so, because
 what the program had open on the card may read wrong. A card moved or copied with its files'
 dates kept counts as the same card. A snapshot that names no card - from another program, or
