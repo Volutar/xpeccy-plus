@@ -196,6 +196,9 @@ int szx_inflate(const unsigned char* src, size_t n, unsigned char* dst, size_t l
 
 // the same, for a stream whose size is only known from the header beside it
 static unsigned char* szx_inflate_new(const unsigned char* src, size_t n, size_t len) {
+	// deflate packs no more than 1032 to 1: a header asking for more is no stream's, and
+	// was allocated whole (4 GB from 5 bytes) before zlib could say so
+	if (len / 1032 > n) return NULL;
 	unsigned char* dst = (unsigned char*)malloc(len ? len : 1);
 	if (dst && !szx_inflate(src, n, dst, len)) {
 		free(dst);
