@@ -193,11 +193,12 @@ static void szx_device(int slave, int old) {
 		for (size_t i = 0; i + 6 <= b.len; i++)
 			if (!memcmp(b.data + i, "\x05slave", 6)) b.data[i + 5] = 'X';
 	}
-	comp->ide->curDev = slave ? comp->ide->master : comp->ide->slave;	// the other one before the load
+	const int want = slave && !old;
+	comp->ide->curDev = want ? comp->ide->master : comp->ide->slave;	// the other one before the load
 	err = err || b.fail || loadSZX_buf(comp, b.data, b.len);
 	snprintf(buf, sizeof(buf), "%s selected, %s: the %s after a load", slave ? "slave" : "master",
-		old ? "no field" : "saved", (old || !slave) ? "master" : "slave");
-	check(buf, !err && (comp->ide->curDev == ((slave && !old) ? comp->ide->slave : comp->ide->master)));
+		old ? "no field" : "saved", want ? "slave" : "master");
+	check(buf, !err && (comp->ide->curDev == (want ? comp->ide->slave : comp->ide->master)));
 	free(b.data);
 	compDestroy(comp);
 }

@@ -292,13 +292,9 @@ static const szxField fld_ide[] = {
 	FLDEND
 };
 
-// the device the last write of the head register picked; a file with none has the master
-typedef struct {
-	unsigned char slave;
-} extIdeSel;
-
+// the selected device (curDev), a pointer, as a flag: 1 the slave; a file with none has the master
 static const szxField fld_ide_sel[] = {
-	FLD(extIdeSel, slave),
+	FLDRAW("slave", 0, 1),
 	FLDEND
 };
 
@@ -1032,10 +1028,10 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 				rec_fields(b, XR_FLP + ((unsigned)i << 24), comp->dif->flp[i], fld_flp);
 	}
 	if (comp->ide && (comp->ide->type != IDE_NONE)) {
-		extIdeSel sel = {(unsigned char)(comp->ide->curDev == comp->ide->slave)};
+		unsigned char slave = (comp->ide->curDev == comp->ide->slave);
 		rec_begin(b, XR_IDE, &mark);
 		fld_put(b, comp->ide, fld_ide);
-		fld_put(b, &sel, fld_ide_sel);
+		fld_put(b, &slave, fld_ide_sel);
 		rec_end(b, mark);
 		rec_fields(b, XR_ATA, comp->ide->master, fld_ata);
 		rec_fields(b, XR_ATA + (1u << 24), comp->ide->slave, fld_ata);
@@ -1898,10 +1894,10 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 			case XR_IDE:
 				if (comp->ide && (comp->ide->type != IDE_NONE)) {
-					extIdeSel sel = {0};
+					unsigned char slave = 0;
 					fld_get(comp->ide, fld_ide, p, n);
-					fld_get(&sel, fld_ide_sel, p, n);
-					comp->ide->curDev = sel.slave ? comp->ide->slave : comp->ide->master;
+					fld_get(&slave, fld_ide_sel, p, n);
+					comp->ide->curDev = slave ? comp->ide->slave : comp->ide->master;
 				}
 				break;
 			case XR_SMNV:
