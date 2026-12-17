@@ -1496,6 +1496,13 @@ static void ext_map(Computer* comp, const unsigned char* p, size_t n) {
 static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	Video* vid = comp->vid;
 	EXT_TAKE(Video, vid, fld_vid, p, n)
+	// The times the ray steps by, the screen page and TSConf's line set: in the ranges the
+	// drawing keeps them in, as a time far below 0 never walked a dot (a hung frame), a page
+	// past the 4 MB was read by a screenshot and a set past the two cleared on the next line
+	long long dot = vid->nsPerDotFixed;
+	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * 64)) tmp_.nsDrawFixed = 0;
+	tmp_.vidPage &= 0xff;
+	tmp_.tsconf.layNext &= 1;
 	vid->intLINE = tmp_.intLINE;
 	vid->intDMA = tmp_.intDMA;
 	vid->intFRAME = tmp_.intFRAME;
