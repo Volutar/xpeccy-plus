@@ -3149,7 +3149,11 @@ void next_snap_loaded(Computer* comp, int vmode) {
 	}
 	long long now = nx_on(0, (unsigned long long)NX.frameBase * 4);
 	long long w = nx_snap_window(comp);
-	NX.copT = nx_on(NX.copT, nx_frames_on(NX.copT, now, nx_frame_edges(comp)));
+	// the copper on by whole frames only where each frame goes as the last: stopped, or started
+	// again every frame (11), the mode as it ran and no write waiting; 01 and 10 run on as they are
+	int cm = NX.nr[0x62] >> 6;
+	if (((cm == 0) || (cm == 3)) && (cm == NX.copLast) && !NX.copN)
+		NX.copT = nx_on(NX.copT, nx_frames_on(NX.copT, now, nx_frame_edges(comp)));
 	if (nx_far(NX.copT, now, w)) NX.copT = now;
 	if ((NX.lineChk > now) && nx_far(NX.lineChk, now, w)) NX.lineChk = 0;
 	if ((NX.ctc.t != -1) && nx_far(NX.ctc.t, now, w)) NX.ctc.t = -1;
