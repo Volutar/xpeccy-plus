@@ -360,6 +360,8 @@ typedef struct {
 	int latVconf, latVpage, latGx, latGy, latPal, latT0x, latT1x, latT0g, latT1g;
 } tsRegs;
 void ts_get_regs(Computer*, tsRegs*);
+// a snapshot's DMA state, as the DMA runs it (filetypes/szx_ext.c)
+void ts_dma_snap_check(Computer*);
 
 // What a cpu write to adr lands in besides memory: the FMAPS window of FMAddr (zmaps.v)
 enum {TS_FM_NONE = 0, TS_FM_CRAM, TS_FM_SFILE, TS_FM_REGS};

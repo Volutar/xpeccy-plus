@@ -711,7 +711,7 @@ typedef struct Computer {
 		unsigned char cacheConf;	// CacheConfig: b0..3 cache windows 0..3
 		unsigned short cache[256];	// tags of the 256-word cache: b15 valid, {page, A13..A9}
 		int cpuDram;			// DRAM cycles the cpu took since the last sync
-		struct {			// a DMA transfer in progress
+		struct tsDma {			// a DMA transfer in progress
 			unsigned char act, dev, asz, sat;
 			int len, bursts, word, data;
 			tsDmaAdr s, d;
