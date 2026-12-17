@@ -42,10 +42,13 @@
 
 // ---------------------------------------------------------------- helpers
 
-// a layout's most: keys with their parts, and an outline's corners (a keyboard has some 60
-// keys of a few corners; past these a load and each picture would take minutes)
-static const int kKeysMost = 512;
-static const int kOutlineMost = 64;
+// a layout's most (a keyboard has some 60 keys of a few corners, some 200 labels)
+static const int kKeysMost = 512;	// keys with their parts
+static const int kOutlineMost = 64;	// an outline's corners
+static const int kLabelsMost = 2048;	// labels of all the keys
+static const int kLabelMost = 64;	// a label's characters
+static const int kIconPointsMost = 1024;	// an icon's points
+static const int kBudgetPictures = 16;	// a picture's masks and layers: so many pictures' pixels
 
 static int fr(double v) {
 	return (int)std::floor(v + 0.5);
@@ -457,10 +460,19 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 		} else {
 			ic.polys.append(points(g.value("pts")));
 		}
+		int pts = ic.cuts.size();
+		for (const QVector<QPointF>& c : ic.polys) pts += c.size();
+		for (const QVector<QPointF>& c : ic.cutPolys) pts += c.size();
+		if (pts > kIconPointsMost) {
+			if (err) *err = QString("icon %0: more than %1 points").arg(k).arg(kIconPointsMost);
+			rows.clear();
+			return false;
+		}
 		icons[k] = ic;
 	}
 	rows.clear();
 	int keysMade = 0;
+	int labelsMade = 0;
 	foreach(QJsonValue rv, cfg.value("rows").toArray()) {
 		QJsonObject ro = rv.toObject();
 		Row row;
@@ -618,10 +630,11 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				}
 			}
 			foreach(QJsonValue lv, ko.value("labels").toArray()) {
+				if (++labelsMade > kLabelsMost) return fail(QString("more than %0 labels").arg(kLabelsMost));
 				QJsonObject lo = lv.toObject();
 				Label lab;
 				lab.icon = field(lo, "i", "icon").toString();
-				lab.text = lo.value("t").toVariant().toString().left(64);	// a key's words, not a page
+				lab.text = lo.value("t").toVariant().toString().left(kLabelMost);
 				QString col = field(lo, "col", "color").toString("white");
 				lab.col = colors.contains(col) ? colors[col] : QColor(col);
 				if (!lab.col.isValid()) lab.col = Qt::white;
@@ -1007,17 +1020,21 @@ static void blurGray(QImage& img, int r) {
 }
 
 // the pixels a picture's masks and layers may take: each no bigger than the picture, all of
-// them 16 pictures' worth; past that a label or a shade is left out (a skin's numbers could
-// ask for gigabytes, or a size past an int). Taken from the threads that make them
+// them kBudgetPictures' worth; past that a label or a shade is left out. Taken from the
+// threads that make them
 struct PixelBudget {
 	double one = 0;
 	std::atomic<long long> left{0};
 	void set(int w, int h) {
 		one = double(w) * h;
-		left = 16 * (long long)w * h;
+		left = kBudgetPictures * (long long)w * h;
+	}
+	// w x h would fit now
+	bool fits(double w, double h) const {
+		return (w > 0) && (h > 0) && (w * h <= one) && (w * h <= (double)left);
 	}
 	bool take(double w, double h) {
-		if (!(w > 0) || !(h > 0) || !(w * h <= one)) return false;
+		if (!fits(w, h)) return false;
 		return (left -= (long long)(w * h)) >= 0;
 	}
 };
@@ -1064,6 +1081,7 @@ static Mask iconMask(PixelBudget& b, const QPainterPath& path, double sw, bool s
 	QPen pen(Qt::black, sw, Qt::SolidLine, flatCap ? Qt::FlatCap : Qt::SquareCap, Qt::MiterJoin);
 	pen.setMiterLimit(4);		// SVG's default
 	QPainterPathStroker sk(pen);
+	if (!b.fits(1, 1)) return m;			// spent: no outline worked out
 	QRectF br = stroke ? sk.createStroke(path).boundingRect() : path.boundingRect();
 	if (!b.take(br.width() + 3, br.height() + 3)) return m;
 	QRect box = br.toAlignedRect().adjusted(-1, -1, 1, 1);
@@ -1104,6 +1122,7 @@ static Mask strokeMask(PixelBudget& b, const QPainterPath& path, double sw, doub
 	Mask m;
 	const int k = ((inner > 0) && (sw - inner < 4)) ? 4 : 1;
 	QPen pen(Qt::black, sw, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+	if (!b.fits(1, 1)) return m;
 	const QRectF br = QPainterPathStroker(pen).createStroke(path).boundingRect();
 	if (!b.take((br.width() + 3) * k, (br.height() + 3) * k)) return m;
 	QRect box = br.toAlignedRect().adjusted(-1, -1, 1, 1);
@@ -1910,11 +1929,10 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 		int base = fr(y);		// the baseline on a whole pixel, always
 		double ppx = lab.sz * s * kx;	// pixels per em, each way
 		double ppy = lab.sz * s * ky;
-		// a glyph's box, thickened and turned, within the picture's size (FreeType's own bitmap
-		// is made before the budget sees it)
+		// a glyph's box, thickened and turned: what is left must hold it before FreeType draws it
 		const double gbw = 2 * (std::fabs(ppx) + std::fabs(lab.ebx * s)) + 2;
 		const double gbh = 2 * (std::fabs(ppy) + std::fabs(lab.eby * s)) + 2;
-		if (!(ppx > 0) || !(ppy > 0) || !(gbw * gbh <= w.budget.one)) return;
+		if (!(ppx > 0) || !(ppy > 0) || !w.budget.fits(gbw, gbh)) return;
 		FT_Set_Char_Size(face, (FT_F26Dot6)std::lround(ppx * 64), (FT_F26Dot6)std::lround(ppy * 64), 72, 72);
 		// every glyph rendered at its own subpixel x, then laid into one mask
 		struct Glyph {int x, y, w, h; std::vector<uchar> c;};
@@ -1928,6 +1946,7 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 				gy = q.y();
 			}
 			if (!(std::fabs(gx) < 1e8) || !(std::fabs(gy) < 1e8)) continue;
+			if (!w.budget.fits(gbw, gbh)) break;
 			int ix = (int)std::floor(gx);
 			int iy = (int)std::floor(gy);
 			FT_Vector delta = {(FT_Pos)std::lround((gx - ix) * 64), (FT_Pos)std::lround(-(gy - iy) * 64)};
