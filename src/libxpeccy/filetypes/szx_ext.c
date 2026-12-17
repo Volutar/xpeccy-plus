@@ -751,7 +751,7 @@ static void ext_div(Computer* comp, const unsigned char* p, size_t n) {
 	ext_div_times(&r, ext_ns(comp));
 	div->conmem = r.conmem;
 	div->mapram = r.mapram;
-	div->bank = r.bank;
+	div->bank = r.bank & 0x3f;	// six bits, as port #E3 takes them: a negative one mapped before the RAM
 	div->mapcond = r.mapcond;
 	div->automap = r.automap;
 	div->cs = r.cs;
@@ -763,6 +763,9 @@ static void ext_div(Computer* comp, const unsigned char* p, size_t n) {
 	div->nmiLine = r.nmiLine;
 	div->eeWrite = r.eeWrite;
 	div->ee = r.ee;
+	// the EEPROM's command step and its bytes latched, as the chip counts them
+	if ((div->ee.seq < 0) || (div->ee.seq > 5)) div->ee.seq = 0;
+	if ((div->ee.n < 0) || (div->ee.n > 64)) div->ee.n = 0;
 	div_map(div);
 }
 static void ext_gs_ram(GSound*, const unsigned char*, size_t);
