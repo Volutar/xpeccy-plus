@@ -327,7 +327,9 @@ int szx_mount(Computer* comp, const QString& snap) {
 		// as the host's machine has it, never this side's to save to its name
 		if (szx_session && fresh)
 			sessionMedia[slot] = {true, media_gen(comp, slot), QByteArray((const char*)m->data, (int)m->size)};
-		if (foreign && fresh && !name.isEmpty()) foreignMedia[slot] = {true, media_gen(comp, slot)};
+		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
+		if ((foreign && fresh && !name.isEmpty()) || (m->foreign && !szx_session))
+			foreignMedia[slot] = {true, media_gen(comp, slot)};
 		// read whole, and the drive has the name; with none it is the drive's file
 		if (name.isEmpty()) temp.path.clear();
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",

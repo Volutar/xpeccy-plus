@@ -478,12 +478,17 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false) {
 			strcpy(dc[i].ext, plus3 ? "dsk" : "udi");
 		}
 	}
+	int foreign = 0;	// names a file from elsewhere gave: so they stay after a load of this one
+	for (int slot = 0; slot < 5; slot++)
+		if (media_foreign(comp, slot)) foreign |= 1 << slot;
 	szx_set_carry(&tc, dc);
 	szx_set_links(tape.isEmpty() ? NULL : tape.constData(), dptr);
+	szx_set_foreign(foreign);
 	szx_set_machine(conf.macId.c_str());
 	int res = szx_build(comp, b);
 	szx_set_links(NULL, NULL);
 	szx_set_carry(NULL, NULL);
+	szx_set_foreign(0);
 	for (int i = 0; i < 4; i++)
 		free((void*)dc[i].data);
 	return res;
