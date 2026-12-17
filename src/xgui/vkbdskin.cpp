@@ -621,7 +621,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				QJsonObject lo = lv.toObject();
 				Label lab;
 				lab.icon = field(lo, "i", "icon").toString();
-				lab.text = lo.value("t").toVariant().toString();
+				lab.text = lo.value("t").toVariant().toString().left(64);	// a key's words, not a page
 				QString col = field(lo, "col", "color").toString("white");
 				lab.col = colors.contains(col) ? colors[col] : QColor(col);
 				if (!lab.col.isValid()) lab.col = Qt::white;
@@ -1006,6 +1006,22 @@ static void blurGray(QImage& img, int r) {
 	}
 }
 
+// the pixels a picture's masks and layers may take: each no bigger than the picture, all of
+// them 16 pictures' worth; past that a label or a shade is left out (a skin's numbers could
+// ask for gigabytes, or a size past an int). Taken from the threads that make them
+struct PixelBudget {
+	double one = 0;
+	std::atomic<long long> left{0};
+	void set(int w, int h) {
+		one = double(w) * h;
+		left = 16 * (long long)w * h;
+	}
+	bool take(double w, double h) {
+		if (!(w > 0) || !(h > 0) || !(w * h <= one)) return false;
+		return (left -= (long long)(w * h)) >= 0;
+	}
+};
+
 // a label's coverage, one byte per channel (R, G, B) - all three the same for gray
 struct Mask {
 	int x = 0, y = 0, w = 0, h = 0;
@@ -1043,12 +1059,13 @@ static void composite(QImage& img, const Mask& m, const QColor& col) {
 }
 
 // an icon is drawn as a shape into a mask of its own, then laid down like text
-static Mask iconMask(const QPainterPath& path, double sw, bool stroke, bool flatCap) {
+static Mask iconMask(PixelBudget& b, const QPainterPath& path, double sw, bool stroke, bool flatCap) {
 	Mask m;
 	QPen pen(Qt::black, sw, Qt::SolidLine, flatCap ? Qt::FlatCap : Qt::SquareCap, Qt::MiterJoin);
 	pen.setMiterLimit(4);		// SVG's default
 	QPainterPathStroker sk(pen);
 	QRectF br = stroke ? sk.createStroke(path).boundingRect() : path.boundingRect();
+	if (!b.take(br.width() + 3, br.height() + 3)) return m;
 	QRect box = br.toAlignedRect().adjusted(-1, -1, 1, 1);
 	if (box.isEmpty()) return m;
 	QImage msk(box.size(), QImage::Format_Alpha8);
@@ -1083,11 +1100,13 @@ static Mask iconMask(const QPainterPath& path, double sw, bool stroke, bool flat
 // taken out again, its outline left (an engraved letter). Walls under two pixels drawn four
 // times larger and averaged down: they stay even, where drawn at their size a slanting one
 // came out in broken pieces
-static Mask strokeMask(const QPainterPath& path, double sw, double inner) {
+static Mask strokeMask(PixelBudget& b, const QPainterPath& path, double sw, double inner) {
 	Mask m;
 	const int k = ((inner > 0) && (sw - inner < 4)) ? 4 : 1;
 	QPen pen(Qt::black, sw, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-	QRect box = QPainterPathStroker(pen).createStroke(path).boundingRect().toAlignedRect().adjusted(-1, -1, 1, 1);
+	const QRectF br = QPainterPathStroker(pen).createStroke(path).boundingRect();
+	if (!b.take((br.width() + 3) * k, (br.height() + 3) * k)) return m;
+	QRect box = br.toAlignedRect().adjusted(-1, -1, 1, 1);
 	if (box.isEmpty()) return m;
 	QImage msk(box.size() * k, QImage::Format_Alpha8);
 	msk.fill(0);
@@ -1355,6 +1374,7 @@ struct VkSkin::Work {
 	std::map<const Key*, Cap> caps;
 	std::vector<QImage> sideImg;
 	std::vector<std::pair<QColor, std::vector<Mask>>> masks;	// each label's, in the layout's order
+	PixelBudget budget;
 };
 
 // f(0..n-1) on up to 8 threads, two cores left to the emulation and sound; own() on this one
@@ -1692,6 +1712,7 @@ static QImage softLayer(const QPainterPath& path, const QPainterPath& dp, const 
 // the caps' shapes, then their layers and the icons' masks on threads; text on this one (one FT_Face)
 void VkSkin::prepare(double s, bool lcd, Work& w) const {
 	w.prepared = true;
+	w.budget.set(std::max(1, fr(cw * s)), std::max(1, fr(ch * s)));
 	std::vector<std::function<void()>> jobs;
 	// a cap's outline and its dome's shapes, as drawn
 	std::map<std::vector<double>, int> looks;	// blended sides by size and look: one each
@@ -1747,7 +1768,8 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 				const Side* sp = &sd;
 				int n = c.side;
 				jobs.push_back([&w, body, wa, sp, n]() {
-					w.sideImg[n] = blendedSides(body, wa.data(), sp->shade, sp->blend);
+					if (w.budget.take(body.width() + 1, body.height() + 1))
+						w.sideImg[n] = blendedSides(body, wa.data(), sp->shade, sp->blend);
 				});
 			}
 		}
@@ -1768,8 +1790,11 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 		if (dm.soft > 0) {
 			int r = std::max(1, fr(dm.soft * s / 2));
 			Work::Cap* cp = &c;
-			jobs.push_back([cp, r]() {
-				cp->soft = softLayer(cp->path, cp->dp, cp->brush, r, cp->softAt);
+			jobs.push_back([&w, cp, r]() {
+				// (two pictures of the cap's size)
+				const QRectF br = cp->path.boundingRect();
+				if (w.budget.take(br.width() + 1, br.height() + 1) && w.budget.take(br.width() + 1, br.height() + 1))
+					cp->soft = softLayer(cp->path, cp->dp, cp->brush, r, cp->softAt);
 			});
 		}
 	};
@@ -1809,14 +1834,14 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 		if (ic.isLine) {
 			path.moveTo(ic.p1);
 			path.lineTo(ic.p2);
-			out.push_back(iconMask(place(tr.map(path)), (ic.sw > 0 ? ic.sw : 1) * s, true, true));
+			out.push_back(iconMask(w.budget, place(tr.map(path)), (ic.sw > 0 ? ic.sw : 1) * s, true, true));
 		} else if (ic.isBox) {
 			path.addRect(ic.box);
 			foreach(QRectF c, ic.cuts)
 				path.addRect(c);
 			foreach(const QVector<QPointF>& c, ic.cutPolys)
 				path.addPolygon(QPolygonF(c)), path.closeSubpath();
-			out.push_back(iconMask(place(tr.map(path)), 0, false, false));
+			out.push_back(iconMask(w.budget, place(tr.map(path)), 0, false, false));
 		} else if (ic.open) {
 			foreach(const QVector<QPointF>& c, ic.polys) {
 				if (c.isEmpty()) continue;
@@ -1827,18 +1852,18 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 			// the walls as thin as they are, however small: strokeMask keeps a
 			// wall under a pixel even, it only comes out lighter
 			double inner = (ic.hollow > 0) ? std::max(0.0, ic.sw - 2 * ic.hollow) * s : 0;
-			out.push_back(strokeMask(place(tr.map(path)), ic.sw * s, inner));
+			out.push_back(strokeMask(w.budget, place(tr.map(path)), ic.sw * s, inner));
 		} else if (ic.oneShape) {
 			foreach(const QVector<QPointF>& c, ic.polys)
 				path.addPolygon(QPolygonF(c)), path.closeSubpath();
-			out.push_back(iconMask(place(tr.map(path)), ic.sw * s, ic.sw > 0, false));
+			out.push_back(iconMask(w.budget, place(tr.map(path)), ic.sw * s, ic.sw > 0, false));
 		} else {
 			foreach(const QVector<QPointF>& c, ic.polys) {
 				QPainterPath pp;
 				pp.setFillRule(Qt::OddEvenFill);
 				pp.addPolygon(QPolygonF(c));
 				pp.closeSubpath();
-				out.push_back(iconMask(place(tr.map(pp)), ic.sw * s, ic.sw > 0, false));
+				out.push_back(iconMask(w.budget, place(tr.map(pp)), ic.sw * s, ic.sw > 0, false));
 			}
 		}
 	};
@@ -1885,6 +1910,11 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 		int base = fr(y);		// the baseline on a whole pixel, always
 		double ppx = lab.sz * s * kx;	// pixels per em, each way
 		double ppy = lab.sz * s * ky;
+		// a glyph's box, thickened and turned, within the picture's size (FreeType's own bitmap
+		// is made before the budget sees it)
+		const double gbw = 2 * (std::fabs(ppx) + std::fabs(lab.ebx * s)) + 2;
+		const double gbh = 2 * (std::fabs(ppy) + std::fabs(lab.eby * s)) + 2;
+		if (!(ppx > 0) || !(ppy > 0) || !(gbw * gbh <= w.budget.one)) return;
 		FT_Set_Char_Size(face, (FT_F26Dot6)std::lround(ppx * 64), (FT_F26Dot6)std::lround(ppy * 64), 72, 72);
 		// every glyph rendered at its own subpixel x, then laid into one mask
 		struct Glyph {int x, y, w, h; std::vector<uchar> c;};
@@ -1897,6 +1927,7 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 				gx = q.x();
 				gy = q.y();
 			}
+			if (!(std::fabs(gx) < 1e8) || !(std::fabs(gy) < 1e8)) continue;
 			int ix = (int)std::floor(gx);
 			int iy = (int)std::floor(gy);
 			FT_Vector delta = {(FT_Pos)std::lround((gx - ix) * 64), (FT_Pos)std::lround(-(gy - iy) * 64)};
@@ -1908,6 +1939,7 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 			if (FT_Render_Glyph(face->glyph, klcd ? FT_RENDER_MODE_LCD : FT_RENDER_MODE_NORMAL)) continue;
 			const FT_Bitmap& bm = face->glyph->bitmap;
 			if (!bm.width || !bm.rows) continue;
+			if (!w.budget.take(bm.width, bm.rows)) continue;
 			Glyph g;
 			g.w = klcd ? bm.width / 3 : bm.width;
 			g.h = bm.rows;
@@ -1934,6 +1966,7 @@ void VkSkin::prepare(double s, bool lcd, Work& w) const {
 		QRect box(gl[0].x, gl[0].y, gl[0].w, gl[0].h);
 		foreach(const Glyph& g, gl)
 			box |= QRect(g.x, g.y, g.w, g.h);
+		if (!w.budget.take(box.width(), box.height())) return;
 		Mask m;
 		m.x = box.x();
 		m.y = box.y();
