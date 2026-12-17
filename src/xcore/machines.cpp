@@ -1533,8 +1533,7 @@ static void mac_set_cpu(Computer* comp, const std::string& val) {
 // `ram.noise` is how many bytes in a thousand come up wrong in that pattern:
 // what a board shows depends on its own ram, so it is a number per machine.
 static void mac_cold_ram(Computer* comp, const std::string& pat, int noise) {
-	// no more than the RAM there is: past it nothing is read, and a netplay host's
-	// signature asked for 3 GB (ff*1000000000 three times)
+	// no more than the RAM there is: past it nothing is read
 	const int most = (int)sizeof(comp->mem->ramData);
 	QByteArray bytes;
 	foreach(QString grp, QString::fromLatin1(pat.c_str()).split(' ', X_SkipEmptyParts)) {

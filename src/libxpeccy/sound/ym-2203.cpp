@@ -270,8 +270,7 @@ public:
 		if (m_state.empty()) return;
 		ymfm::ymfm_saved_state ss(m_state, false);
 		save_restore(ss);
-		// bytes from a file: a state no chip is in (a prescale of 0 never ran a clock out, an
-		// envelope state past the rate table's) starts the chip over, as one of another size does
+		// a state no chip is in (no prescale, an envelope state past the rate table's) starts it over
 		if (!sane()) {
 			reset();
 			pack();

@@ -1447,7 +1447,7 @@ static void ext_comp(Computer* comp, const unsigned char* p, size_t n) {
 	if (comp->frmCount < 0) comp->frmCount = 0;
 	if (comp->hw->id == HW_TSLAB) ts_dma_snap_check(comp);
 	// the board's own turbo, set from its port or a turbo step, through what works out the
-	// timings: one of the range the steps take (0.1..8), as a tiny one made the tick endless
+	// timings: one of the range the steps take (0.1..8)
 	double was = comp->hwMul;
 	int debt = comp->waitDebt;
 	int paid = comp->waitPaid;
@@ -1481,9 +1481,7 @@ static void ext_map(Computer* comp, const unsigned char* p, size_t n) {
 static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	Video* vid = comp->vid;
 	EXT_TAKE(Video, vid, fld_vid, p, n)
-	// The times the ray steps by, the screen page and TSConf's line set: in the ranges the
-	// drawing keeps them in, as a time far below 0 never walked a dot (a hung frame), a page
-	// past the 4 MB was read by a screenshot and a set past the two cleared on the next line
+	// the times the ray steps by, the screen page and TSConf's line set, as the drawing keeps them
 	long long dot = vid->nsPerDotFixed;
 	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * 64)) tmp_.nsDrawFixed = 0;
 	// saved walked (vid_unlazy): the calm a dot at most, the fraction owed under a ns
@@ -1545,8 +1543,7 @@ static void ext_chip_load(Computer* comp, int n, const unsigned char* p, size_t 
 	for (i = 0; i < 5; i++) {
 		unsigned mute = dst[i]->mute;
 		int peak = dst[i]->levpk;
-		// the counter's period the registers give when the file's is none (a divide by 0);
-		// a place past the period is the chip's own (a period cut short wraps on the next tick)
+		// a period to divide by (the registers' when the file's is none); a place past it wraps
 		if (src[i]->per < 1) src[i]->per = dst[i]->per;
 		if (src[i]->cnt < 0) src[i]->cnt = 0;
 		*dst[i] = *src[i];
@@ -1639,8 +1636,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	if ((fdc->resPos < 0) || (fdc->resPos > (int)sizeof(fdc->resBuf))) fdc->resPos = 0;
 	if (fdc->resCnt < 0) fdc->resCnt = 0;
 	if (fdc->resCnt > (int)sizeof(fdc->resBuf) - fdc->resPos) fdc->resCnt = (int)sizeof(fdc->resBuf) - fdc->resPos;
-	// the bytes left of a sector or a track: what a command sets them to (a count of 2^31
-	// ran that many bytes through a ROM trap at once)
+	// the bytes left of a sector: no more than the longest a command sets
 	if ((fdc->cnt < -1) || (fdc->cnt > 0x4000)) fdc->cnt = 0;
 	if ((fdc->xfer < -1) || (fdc->xfer > 0x4000)) fdc->xfer = 0;
 	// the selected drive, out of the system register
@@ -1832,7 +1828,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				int whole = (comp->nsPerTickFixed > 0) && !(comp->nsPerTickFixed % vid->nsPerDotFixed);
 				fld_get(vid, fld_vclk, p, n);
 				if (!whole) vid->tickWhole = 0;	// the file's only where it holds here too
-				// the dot short of whole: one far below 0 gave every step 0 ns (a hung frame)
+				// the dot short of whole, in the range VID's is kept in
 				if ((vid->clkFixed < 0) || (vid->clkFixed >= vid->nsPerDotFixed * 64)) vid->clkFixed = 0;
 				break;
 			}
@@ -1947,8 +1943,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 	}
 	// the Next's DMA, once NCLK has put its clock back
 	if (same && ext_is_next(comp)) nx_dma_snap_check(comp);
-	// the step FDC and FDCP left, one of the plan's: a step past it was called through any
-	// pointer; out of it, or in a plan of no table, the command ends
+	// the step FDC and FDCP left, one of the plan's; out of it, or in no table's plan, the command ends
 	if (same && comp->dif && comp->dif->fdc->plan) {
 		FDC* fdc = comp->dif->fdc;
 		int steps = dif_plan_steps(comp->dif);

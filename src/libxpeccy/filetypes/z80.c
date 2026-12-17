@@ -74,7 +74,7 @@ static int z80readblock(FILE* file, char* buf) {
 		if (fread(buf, 0x4000, 1, file) != 1) return -1;
 	} else {
 		long pos = ftell(file);
-		z80uncompress(file, buf, 0x4000, len);	// a block of 3 bytes no longer reads 16K on
+		z80uncompress(file, buf, 0x4000, len);	// no further than the block's length
 		fseek(file, pos + len, SEEK_SET);
 	}
 	return pg;

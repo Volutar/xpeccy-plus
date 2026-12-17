@@ -534,7 +534,7 @@ static void esp_main_snap(espSnap& s) {
 	s.v("ioOut", E.ioOut);
 	s.v("ioLevel", E.ioLevel);
 	if (!s.loading) return;
-	// what the module keeps in range itself: a place in "ready" (rst[9]), a rate esp_actual
+	// what the module keeps in range itself: a place in "AT+RST\r\n" (rst[9]), a rate esp_actual
 	// gives (none divided by zero), and the bytes waiting as the messages hold them
 	if (E.rstAt > 7) E.rstAt = 0;
 	E.outBytes = 0;

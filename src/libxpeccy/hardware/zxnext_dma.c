@@ -157,8 +157,8 @@ static void dma_edge(Computer* comp, int busak) {
 	}
 }
 
-// after a snapshot, its clock in: an engine at work runs edge by edge from D.edge, so one
-// far from the clock (a file's) ran for ever; it takes up from now
+// after a snapshot, its clock in: an engine at work runs edge by edge from D.edge, which
+// stands near now
 void nx_dma_snap_check(Computer* comp) {
 	if ((D.seq == NXD_IDLE) && !D.busrq && !D.busrqOld) return;
 	long long now = nx_edge(comp);

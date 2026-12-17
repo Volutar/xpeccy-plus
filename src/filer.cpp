@@ -611,7 +611,7 @@ static bool pin_put(Computer* comp, const QString& dir, const QString& name, con
 // A card or a folder the snapshot names goes on only if the user says so: a file from
 // elsewhere may name any file or folder of theirs, and the program in it writes to the card.
 // Asked once a load (asked: -1 not yet), of the card, the folder, or both; a run with no
-// window, and a load not to ask of (ask), put them on as before
+// window, and a load not to ask of (ask), put them on
 static bool card_ask(int* asked, bool ask, const QString& card, const QString& folder) {
 	if (*asked < 0) {
 		if (as_headless || !ask) {

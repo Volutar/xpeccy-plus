@@ -24,8 +24,7 @@ void xEspLine::snap(espSnap& s) {
 	s.v("line.t0", t0);
 	s.v("line.hunt", hunt);
 	if (!s.loading) return;
-	// times far below 2^53, as put() makes them: past it a double tells no two edges apart and
-	// take() found the same edge for ever (the frame never ended). Out of it, the line is idle
+	// times far below 2^53, where a double tells edges apart, as put() makes them; else idle
 	const long long far = 1LL << 52;
 	bool ok = (known > -far) && (known < far) && (hunt > -far) && (hunt < far) && (t0 > -(double)far) && (t0 < (double)far);
 	for (size_t i = 0; i < tr.size(); i++) {
