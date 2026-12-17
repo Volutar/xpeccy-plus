@@ -292,12 +292,11 @@ static void nxv_push(Computer* comp, long long t, int f, int x, int v) {
 	}
 	if (t < V.cur * 2) V.late++;
 	if (V.evN == NXV_EVQ) {
+		if (!V.evHead) nxv_apply(comp, V.ev[0].t);	// full: the oldest goes in early
 		if (V.evHead) {
 			memmove(V.ev, V.ev + V.evHead, (V.evN - V.evHead) * sizeof(nxvEvent));
 			V.evN -= V.evHead;
 			V.evHead = 0;
-		} else {
-			nxv_apply(comp, V.ev[0].t);	// full: the oldest goes in early
 		}
 	}
 	int i = V.evN++;
