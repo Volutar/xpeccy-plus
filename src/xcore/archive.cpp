@@ -441,8 +441,10 @@ static SRes sz_seek(ISeekInStreamPtr pp, Int64* pos, ESzSeek origin) {
 	return SZ_OK;
 }
 
+// every buffer of the SDK: an encoded header, a BCJ2 coder's, PPMd's model are as large as
+// the archive says, before anything is decoded - no more than an entry may unpack to
 static void* sz_alloc(ISzAllocPtr, size_t size) {
-	return size ? malloc(size) : nullptr;
+	return (size && (size <= (size_t)ARC_MAX_SIZE)) ? malloc(size) : nullptr;
 }
 
 static void sz_free(ISzAllocPtr, void* address) {
