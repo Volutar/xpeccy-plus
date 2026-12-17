@@ -29,9 +29,13 @@ float knob_step(const xShdParam& p) {
 	return (p.step > 0) ? p.step : (p.max - p.min) / KNOB_STEPS;
 }
 
+// a preset's range and step make the count: a million positions at most (a slider's)
 int knob_count(const xShdParam& p) {
-	const float step = knob_step(p);
-	return (step > 0) ? qMax(1, qRound((p.max - p.min) / step)) : 1;
+	const double step = knob_step(p);
+	if (!(step > 0)) return 1;
+	const double n = (p.max - p.min) / step;
+	if (!(n >= 1)) return 1;
+	return (n >= 1e6) ? 1000000 : (int)qRound(n);
 }
 
 // where a value stands on the knob
@@ -331,9 +335,11 @@ QWidget* xDisplaySheet::knob(const xShdParam& p) {
 	row->setContentsMargins(0, 0, 0, 0);
 	if (!p.names.isEmpty()) {
 		QComboBox* box = new QComboBox;
-		for (int i = 0; i <= count; i++)
+		// a list of the names, and of the values past them up to a thousand items
+		const int items = qMin(count, qMax((int)p.names.size() - 1, 999));
+		for (int i = 0; i <= items; i++)
 			box->addItem((i < p.names.size()) ? p.names[i] : knob_text(p, min + i * step));
-		box->setCurrentIndex(pos);
+		box->setCurrentIndex(qMin(pos, items));
 		box->setToolTip(p.tip);
 		box->setObjectName("knob_" + name);
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, name, min, max, step, back](int idx) {
