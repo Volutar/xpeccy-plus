@@ -619,10 +619,10 @@ static bool card_ask(int* asked, const QString& card, const QString& folder) {
 		} else {
 			QString c = QDir::toNativeSeparators(card);
 			QString f = QDir::toNativeSeparators(folder);
-			QString text = card.isEmpty() ? QString("This snapshot puts the folder %0 on the SD card.").arg(f)
-				: folder.isEmpty() ? QString("This snapshot uses the SD card %0.").arg(c)
-				: QString("This snapshot uses the SD card %0 with the folder %1.").arg(c, f);
-			text += "\nInsert it? The program in the snapshot can change the files on it.";
+			QString text = card.isEmpty() ? QString("This snapshot adds the folder \"%0\" to the card.").arg(f)
+				: folder.isEmpty() ? QString("This snapshot uses the card \"%0\".").arg(c)
+				: QString("This snapshot uses the card \"%0\" and the folder \"%1\".").arg(c, f);
+			text += "\nAllow it? The program in the snapshot can change the files there.";
 			int held = pause_has(PR_FILE);
 			pause_add(PR_FILE);
 			QMessageBox box(QMessageBox::Question, "SZX snapshot", text, QMessageBox::Yes | QMessageBox::No, fileDlgParent);
@@ -630,7 +630,10 @@ static bool card_ask(int* asked, const QString& card, const QString& folder) {
 			*asked = (box.exec() == QMessageBox::Yes) ? 1 : 0;
 			if (!held) pause_del(PR_FILE);
 		}
-		if (!*asked) xlog(XLG_FILE, XLL_INFO, "szx: the snapshot's card %s left out, the user said no", (card.isEmpty() ? folder : card).toUtf8().constData());
+		if (!*asked) {
+			QString what = card.isEmpty() ? "folder " + folder : folder.isEmpty() ? "card " + card : "card " + card + " and folder " + folder;
+			xlog(XLG_FILE, XLL_INFO, "szx: the snapshot's %s left out, the user said no", what.toUtf8().constData());
+		}
 	}
 	return *asked == 1;
 }
@@ -662,7 +665,13 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 			xlog(XLG_FILE, XLL_WARN, "szx: the program's own card could not be made, System/Next from %s", c->path);
 	} else if (load && !same() && !sys) {
 		if (QFileInfo::exists(path)) {
-			if (card_ask(&asked, path, QString())) {
+			// a folder card's program folder goes on with it (below): one question for both
+			QString pin;
+			if (c->pins && QFileInfo(path).isDir()) {
+				QFileInfo hinf(QString::fromUtf8(c->pin[0].host));
+				pin = hinf.isFile() ? hinf.absolutePath() : hinf.absoluteFilePath();
+			}
+			if (card_ask(&asked, path, pin)) {
 				xm_next_put_card(path);
 				xlog(XLG_FILE, XLL_INFO, "szx: SD card %s", c->path);
 			}
