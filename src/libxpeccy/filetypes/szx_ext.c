@@ -1683,7 +1683,9 @@ static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) 
 // response, the data packet (-1 waiting for its token, up to its 515th byte) and what goes
 // out (pos up to len, inside the buffer); out of them the card is idle
 static void ext_sdc_check(SDCard* c) {
+	// an argument byte goes to arg[6 - argCnt]: while one is awaited, 1..6 of them are left
 	if (c->argCnt > sizeof(c->arg)) c->argCnt = 0;
+	if ((c->state == SDC_WAIT) && (c->argCnt < 1)) c->state = SDC_FREE;
 	if ((c->respPos > sizeof(c->resp)) || (c->respCnt > sizeof(c->resp) - c->respPos)) c->respPos = c->respCnt = 0;
 	if ((c->buf.pos < -1) || (c->buf.pos >= (int)sizeof(c->buf.data))) c->buf.pos = -1;
 	if ((c->out.len < 0) || (c->out.len > (int)sizeof(c->out.data)) || (c->out.pos < 0) || (c->out.pos > c->out.len))
