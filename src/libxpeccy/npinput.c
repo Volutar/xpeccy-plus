@@ -375,6 +375,18 @@ void npt_release(const npTrack* t, npRec* out) {
 	if (t->nmi) npr_nmi(out, 0);
 }
 
+void npt_hold(const npTrack* t, npRec* out) {
+	for (int i = 0; i < t->keys; i++)
+		npr_key(out, &t->key[i], t->flags[i] | NPK_DOWN);
+	for (int r = 0; r < 8; r++)
+		for (int c = 0; c < 8; c++)
+			if (t->rows[r] & (1 << c)) npr_nxrow(out, r, c, 1);
+	for (int j = 0; j < 2; j++)
+		if (t->joy[j]) npr_joy(out, j, t->joy[j]);
+	if (t->mbtn) npr_mouse(out, 0, 0, t->mbtn, 0);
+	if (t->nmi) npr_nmi(out, 1);
+}
+
 // The hold
 
 void np_hold_get(npHold* h, Computer* comp, const npMach* m) {

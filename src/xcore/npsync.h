@@ -159,6 +159,9 @@ struct npSyncState {
 	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
 	size_t szxLen = 0;
 	bool drift = false;		// sent for this side's sums gone apart: its own machine told against it
+	const uint8_t* held = nullptr;	// what this side's slot holds in the session (npt_hold), its
+	uint32_t heldLen = 0;		// records to heldTo in (a guest's last ones may come after)
+	int heldTo = 0;
 	int card = 0;			// the Next's SD card: NPC_* (npcard.h)
 	npcManifest cardMap;		// ...NPC_CARD: its parts, which came before it as serial
 	uint32_t cardSerial = 0;

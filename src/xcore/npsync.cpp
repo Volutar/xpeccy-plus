@@ -290,6 +290,64 @@ void np_in_release_all() {
 	np_in_release(npIn[npInTo], false);
 }
 
+// A STATE says what the slot holds in the session (on its records to then, and the record
+// not taken yet on top): what the hands hold now and it does not goes down in that record,
+// what it holds and they do not goes up. Pads and mouse buttons go as they stand at the next
+// frame end where they differ. Returns how many things it put right.
+static int np_in_put_right(int slot, const npTrack* held) {
+	std::lock_guard<std::mutex> lk(npInMx);
+	npInSlot& n = npIn[slot];
+	npTrack t = *held;
+	npt_feed(&t, n.rec.data, n.rec.len);
+	// down for the hands: held, or up in the frame it went down in (let go of next frame)
+	std::vector<npHeldKey> hands = n.keys;
+	hands.insert(hands.end(), n.later.begin(), n.later.end());
+	auto same = [](const keyEntry* a, int fa, const keyEntry* b, int fb) {
+		return ((fa & NPK_RAW) == (fb & NPK_RAW)) && np_same_key(a, b);
+	};
+	// one for one: a key the session has down twice (pressed again, its release lost
+	// between) is let go of once more than the hands do
+	int fixed = 0;
+	std::vector<bool> met(hands.size(), false);
+	for (int i = 0; i < t.keys; i++) {
+		bool down = false;
+		for (size_t h = 0; !down && (h < hands.size()); h++) {
+			if (met[h] || !same(&hands[h].ent, hands[h].flags, &t.key[i], t.flags[i])) continue;
+			met[h] = true;
+			down = true;
+		}
+		if (down) continue;
+		npr_key(&n.rec, &t.key[i], t.flags[i]);
+		fixed++;
+	}
+	for (size_t h = 0; h < hands.size(); h++) {
+		if (met[h]) continue;
+		npr_key(&n.rec, &hands[h].ent, hands[h].flags | NPK_DOWN);
+		fixed++;
+	}
+	for (int r = 0; r < 8; r++) {
+		const unsigned char want = n.rows[r] | n.rowsLater[r];
+		for (int c = 0; c < 8; c++) {
+			const int bit = 1 << c;
+			if ((want & bit) == (t.rows[r] & bit)) continue;
+			npr_nxrow(&n.rec, r, c, (want & bit) ? 1 : 0);
+			fixed++;
+		}
+	}
+	const int nmi = (n.nmi || n.nmiLater) ? 1 : 0;
+	if (nmi != t.nmi) {
+		npr_nmi(&n.rec, nmi);
+		fixed++;
+	}
+	for (int j = 0; j < 2; j++) {
+		if (n.joySent[j] != t.joy[j]) fixed++;
+		n.joySent[j] = t.joy[j];
+	}
+	if (n.mbtnSent != t.mbtn) fixed++;
+	n.mbtnSent = t.mbtn;
+	return fixed;
+}
+
 // a slot's record of the frame that has just ended, the states put in last
 static void np_take(int slot, npRec* out) {
 	std::lock_guard<std::mutex> lk(npInMx);
@@ -1447,6 +1505,14 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	o.var((uint32_t)szx.size());
 	o.bytes(szx.data(), szx.size());
 	o.u8(drift ? 1 : 0);
+	// what the slot holds on the records known to here: those the barrier made up are
+	// dropped when the guest's own come, and the guest puts its input right against this
+	static npRec held = {NULL, 0, 0};
+	npr_clear(&held);
+	if (you >= 0) npt_hold(&npTr[you], &held);
+	o.u32((you >= 0) ? (uint32_t)npE.knownTo[you] : 0);
+	o.var(held.len);
+	o.bytes(held.data, held.len);
 	npc_put(o, card.kind, card.m, serial, card.parts);
 	uLong raw = (uLong)(o.b.size() - 1);
 	uLongf zlen = compressBound(raw);
@@ -2338,6 +2404,9 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
 	st->drift = g.u8() != 0;
+	st->heldTo = (int)g.u32();
+	st->heldLen = g.var();
+	st->held = g.bytes(st->heldLen);
 	if (!npc_get(g, &st->card, &st->cardMap, &st->cardSerial, &st->cardParts)) return false;
 	st->size = msg.size();
 	// a clock some hundred times the board's at most, as a turbo step goes
@@ -2549,6 +2618,23 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 	return true;
 }
 
+// A guest that plays, after a STATE: the host made up its records it had not heard to the
+// STATE's frame end, and the real ones are dropped on both sides - a key let go of in one
+// stays down in the session for good. Its slot's track is the host's to heldTo and its own
+// records after; its hands are set against that
+static void npl_put_right(const npSyncState& st) {
+	npTrack t;
+	memset(&t, 0, sizeof(t));
+	npt_feed(&t, st.held, (int)st.heldLen);
+	for (int g = std::max(st.heldTo + 1, npE.base); g <= npE.knownTo[npLocal]; g++) {
+		const std::vector<unsigned char>& r = npe_in(g).rec[npLocal];
+		if (!r.empty()) npt_feed(&t, r.data(), (int)r.size());
+	}
+	npTr[npLocal] = t;
+	const int fixed = np_in_put_right(npLocal, &t);
+	if (fixed) xlog(XLG_INPUT, XLL_INFO, "netplay: %i of this side's input put right after the STATE at frame %i", fixed, st.frame);
+}
+
 bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	const int f = st.frame, you = st.you, n = st.nslots;
 	bool fresh = (npL.state == NPS_OFF);
@@ -2658,6 +2744,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	comp->snowHits = 0;
 	comp->sndSeed = 1;
 	x_input_bump();
+	if (!fresh && (dropped < 0) && (npLocal >= 0) && (npL.state == NPS_PLAYING)) npl_put_right(st);
 	npOn.store(1);
 	npL.switching.store(0);
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the host's machine at frame %i is in (%i bytes)", f, (int)st.size);

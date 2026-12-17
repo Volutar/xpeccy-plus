@@ -158,7 +158,9 @@ and so makes the writes it marked, before a STATE, as a hold begins (after up to
 them to come), and before a change of its own from outside the records (a reset, a hard reset,
 a file, another machine, Options, a poke or a cheat, the tape's or the disk window's buttons,
 the clock); a side whose session ends makes them on what it knows. A guest makes the writes whose records are in before a STATE comes in and while it is
-held; the STATE drops the rest.
+held; the STATE drops the rest. Its records the host made up are dropped too, a key let go of in
+one with them: the STATE says what the guest's slot holds, and the guest's next record lets go
+of, or presses, what its player's hands do not hold, or do.
 
 A STATE carries no hard disk image, nor the SD card of any machine but the Next, so a guest's can
 go apart from the host's for good where the two sides wrote differently: a write the STATE dropped; one the host made on
@@ -215,7 +217,7 @@ parts the guest lacks.
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 4), the core 12 hex digits of a hash, made
+  or to the checksum's definition (`NP_PROTO`, now 5), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
@@ -255,8 +257,10 @@ parts the guest lacks.
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][card]`
-  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift) -
+  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][your
+  slot's records known to 4][what they hold: a record][card]`
+  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
+  what the slot holds as one record pressing all of it, on its records to that frame end) -
   the records of that frame end beside it, and the SZX with its tape and disks in it. Every record
   before the frame is known from it on: nothing earlier is run again. The host's own change to the
   machine (a reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at
