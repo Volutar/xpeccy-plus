@@ -95,9 +95,11 @@ before that point is upstream's history and is not repeated here.
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
   Sizes lets any border size be picked there, a smaller one too.
 - **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
-- **Next snapshots and the SD card**: a snapshot that names an SD card or a folder other than
-  the ones in the machine now asks before it puts them in, since the program in it can change
-  the files there. Your own quick saves and autosaves load without asking.
+- **Snapshots from someone else**: a disk or tape one carries is saved through the Save
+  dialog, under its old name, since such a snapshot can name any file on your computer. A Next
+  snapshot that names an SD card or a folder other than the ones in the machine asks before it
+  puts them in, since the program in it can change the files there. Your own quick saves and
+  autosaves load without asking and save straight back.
 - **`--video-out` with the automatic start on** (on the command line or in Options) names the
   file that recording goes into, and no longer records from launch. Later ones go beside it.
 - **Smaller downloads**: the Windows and Linux packages no longer carry debugging symbols.
@@ -119,6 +121,10 @@ before that point is upstream's history and is not repeated here.
   - **Beta disk motor stops**: a program that stops the drive's motor between loads, as many
     demos do, goes on reading where the head was instead of running it to track 0 and back,
     and so does a game resumed from a save made at such a moment.
+  - **Disk controller at rest**: about 2 s after a command, with the drive parked, a +3's or a
+    Beta's disk controller no longer overflows its timer.
+- **IDE in snapshots**: an .szx keeps which IDE device, master or slave, the program had
+  picked; before, it always came back on the master.
 - **Window**:
   - **Bezel off**: taking a bezel off puts the window back as it was, and View > Size and
     Options' Scale act every time after it. *(reported by ZXLion)*
