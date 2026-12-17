@@ -555,6 +555,12 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_bytes(io, k->log, 16);
 	io_u8(io, &k->logStart);
 	io_u8(io, &k->logEnd);
+	// a host's indexes: each one of the 16 bytes, or FF (logStart cleared, logEnd overflowed);
+	// one past the log read and wrote beyond it on the next key. Out of them, the log is cleared
+	if (((k->logStart > 15) && (k->logStart != 0xff)) || ((k->logEnd > 15) && (k->logEnd != 0xff))) {
+		k->logStart = 0xff;
+		k->logEnd = 0;
+	}
 	io_mark(io, "kbd.kent");
 	io_entry(io, &k->kent);
 	io_mark(io, "kbd.per");
