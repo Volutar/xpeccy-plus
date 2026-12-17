@@ -817,7 +817,8 @@ void on_juice_recv(juice_agent_t*, const char* data, size_t size, void* user) {
 		if (pkt[0] == NP_PKT_HELLO) {
 			const bool before = p->crypt.ready();
 			if (!p->crypt.agree(pkt.data(), pkt.size())) return;
-			if (!before) {
+			// libjuice cannot send before this side's ICE is connected; tick()'s hellos carry ours then
+			if (!before && p->connected) {
 				// ours again, in case the first was lost, and the first sealed packet
 				uint8_t h[NP_HELLO_SIZE];
 				p->crypt.hello(h);
@@ -1328,7 +1329,9 @@ void tick() {
 void juice_log(juice_log_level_t level, const char* message) {
 	const int lev = (level >= JUICE_LOG_LEVEL_ERROR) ? XLL_ERROR : (level == JUICE_LOG_LEVEL_WARN) ? XLL_WARN
 		: (level == JUICE_LOG_LEVEL_INFO) ? XLL_DEBUG : XLL_TRACE;
-	xlog(XLG_NET, lev, "libjuice: %s", message);
+	// libjuice's own text: a relay's 403 for one peer address (a guest's local one) drops only that pair
+	const bool perm403 = (level == JUICE_LOG_LEVEL_WARN) && strstr(message, "CreatePermission error response, code=403");
+	xlog(XLG_NET, perm403 ? XLL_DEBUG : lev, "libjuice: %s", message);
 }
 
 void setup_once() {

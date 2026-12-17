@@ -89,9 +89,6 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 		ed->setFixedWidth(w);
 	tie(adrDec, adrHex, 0xffff, 4);
 	tie(valDec, valHex, 0xff, 2);
-	setTabOrder(adrDec, valDec);
-	setTabOrder(valDec, adrHex);
-	setTabOrder(adrHex, valHex);
 	btnPoke = new QPushButton("POKE");
 	btnPoke->setObjectName("cheatPoke");
 	btnPoke->setAutoDefault(false);
@@ -149,6 +146,10 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	lay->addWidget(labNote);
 	lay->addWidget(box);
 	lay->addLayout(bottom);
+	// once the fields are in this window: Qt ignores a tab order across windows
+	setTabOrder(adrDec, valDec);
+	setTabOrder(valDec, adrHex);
+	setTabOrder(adrHex, valHex);
 }
 
 // the two fields of a number in step: the one typed in rewrites the other
