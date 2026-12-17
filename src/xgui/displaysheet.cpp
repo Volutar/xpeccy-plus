@@ -22,6 +22,8 @@
 
 #define	KNOB_WIDTH	200		// a slider, as wide as a list
 #define	KNOB_STEPS	100		// of a parameter that names no step
+#define	KNOB_POS_MOST	1000000		// a slider's positions
+#define	KNOB_ITEMS_MOST	1000		// a list's items past its names
 
 namespace {
 
@@ -29,13 +31,18 @@ float knob_step(const xShdParam& p) {
 	return (p.step > 0) ? p.step : (p.max - p.min) / KNOB_STEPS;
 }
 
-// a preset's range and step make the count: a million positions at most (a slider's)
+// a preset's range and step make the count, KNOB_POS_MOST at most
 int knob_count(const xShdParam& p) {
 	const double step = knob_step(p);
 	if (!(step > 0)) return 1;
 	const double n = (p.max - p.min) / step;
 	if (!(n >= 1)) return 1;
-	return (n >= 1e6) ? 1000000 : (int)qRound(n);
+	return (n >= KNOB_POS_MOST) ? KNOB_POS_MOST : (int)qRound(n);
+}
+
+// a list's last item: its names, and values past them up to KNOB_ITEMS_MOST
+int knob_items(const xShdParam& p) {
+	return qMin(knob_count(p), qMax((int)p.names.size() - 1, KNOB_ITEMS_MOST - 1));
 }
 
 // where a value stands on the knob
@@ -189,7 +196,7 @@ void xDisplaySheet::refresh() {
 		}
 		if (QComboBox* box = body->findChild<QComboBox*>("knob_" + name)) {
 			box->blockSignals(true);
-			box->setCurrentIndex(pos);
+			box->setCurrentIndex(qMin(pos, knob_items(p)));
 			box->blockSignals(false);
 		}
 		if (QLabel* fig = body->findChild<QLabel*>("fig_" + name)) fig->setText(knob_text(p, val));
@@ -335,8 +342,7 @@ QWidget* xDisplaySheet::knob(const xShdParam& p) {
 	row->setContentsMargins(0, 0, 0, 0);
 	if (!p.names.isEmpty()) {
 		QComboBox* box = new QComboBox;
-		// a list of the names, and of the values past them up to a thousand items
-		const int items = qMin(count, qMax((int)p.names.size() - 1, 999));
+		const int items = knob_items(p);
 		for (int i = 0; i <= items; i++)
 			box->addItem((i < p.names.size()) ? p.names[i] : knob_text(p, min + i * step));
 		box->setCurrentIndex(qMin(pos, items));
