@@ -6,6 +6,7 @@
 #include "arcpath.h"
 #include "sysnext.h"
 #include "autostart.h"
+#include "saves.h"
 #include "../filer.h"
 #include "../libxpeccy/filetypes/szx.h"
 
@@ -34,6 +35,20 @@ static bool szx_exact = false;
 
 void szx_set_exact(bool on) {
 	szx_exact = on;
+}
+
+static bool szx_trusted = false;
+
+void szx_set_trusted(bool on) {
+	szx_trusted = on;
+}
+
+// a file in the folder of the program's own saves (quick saves, autosaves)
+static bool szx_own_save(const QString& snap) {
+	if (snap.isEmpty()) return false;
+	const QString dir = QFileInfo(saves_dir(false)).canonicalFilePath();
+	const QString in = QFileInfo(snap).canonicalPath();
+	return !dir.isEmpty() && ((in == dir) || in.startsWith(dir + "/"));
 }
 
 // A netplay STATE: media the host has none of come out, and no name of the host's is
@@ -107,7 +122,8 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 static bool szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return false;
 	const szxCard* c = szx_card();
-	if (!szx_session) return szx_card_put(comp, c, load, snap);
+	// asked of a file from elsewhere: not of a save of ours, nor of the control port's load
+	if (!szx_session) return szx_card_put(comp, c, load, snap, !szx_exact && !szx_trusted && !szx_own_save(snap));
 	if (!c->on && load && comp->sdc->image && !comp->sdc->mem) {
 		xlog(XLG_FILE, XLL_INFO, "szx: SD card out, the host has none");
 		xm_next_card_none();

@@ -611,10 +611,10 @@ static bool pin_put(Computer* comp, const QString& dir, const QString& name, con
 // A card or a folder the snapshot names goes on only if the user says so: a file from
 // elsewhere may name any file or folder of theirs, and the program in it writes to the card.
 // Asked once a load (asked: -1 not yet), of the card, the folder, or both; a run with no
-// window puts them on as before
-static bool card_ask(int* asked, const QString& card, const QString& folder) {
+// window, and a load not to ask of (ask), put them on as before
+static bool card_ask(int* asked, bool ask, const QString& card, const QString& folder) {
 	if (*asked < 0) {
-		if (as_headless) {
+		if (as_headless || !ask) {
 			*asked = 1;
 		} else {
 			QString c = QDir::toNativeSeparators(card);
@@ -644,7 +644,7 @@ static bool card_ask(int* asked, const QString& card, const QString& folder) {
 // reads as it did. NextZXOS keeps what it read of the card in memory - open files, where they
 // are - so on another card, or one written since, the program may read the wrong things.
 // Told on the screen, not refused and not in a box: the user may know better.
-bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap) {
+bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap, bool ask) {
 	if (!c->on) return false;
 	QString path = QString::fromLocal8Bit(c->path);
 	auto same = [comp, &path]() {
@@ -658,7 +658,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 	bool sys = own && c->pins;
 	bool bare = own && !c->pins;
 	vFat* in = comp->sdc->vfat;
-	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home) && card_ask(&asked, path, QString())) {
+	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home) && card_ask(&asked, ask, path, QString())) {
 		if (xm_next_launch(QFileInfo(snap).fileName(), path, QString(), QString()))
 			xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
 		else
@@ -671,7 +671,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 				QFileInfo hinf(QString::fromUtf8(c->pin[0].host));
 				pin = hinf.isFile() ? hinf.absolutePath() : hinf.absoluteFilePath();
 			}
-			if (card_ask(&asked, path, pin)) {
+			if (card_ask(&asked, ask, path, pin)) {
 				xm_next_put_card(path);
 				xlog(XLG_FILE, XLL_INFO, "szx: SD card %s", c->path);
 			}
@@ -699,7 +699,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		}
 		bool gone = !there && !alone && !hinf.isDir();
 		if (gone) xlog(XLG_FILE, XLL_WARN, "szx: %s, the program's folder or file, not found", c->pin[0].host);
-		if (!there && (!gone || sys) && card_ask(&asked, sys ? path : QString(), dir)) {
+		if (!there && (!gone || sys) && card_ask(&asked, ask, sys ? path : QString(), dir)) {
 			QString why = (!alone && !gone && pin_huge(dir)) ? QString("it holds over %0 entries").arg(PIN_MAX) : QString();
 			bool cut = alone || gone || !why.isEmpty();
 			// System/Next with nothing of the program's when it is gone: an empty folder in its place

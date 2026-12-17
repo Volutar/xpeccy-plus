@@ -11,6 +11,8 @@
 int szx_mount(Computer*, const QString& snap);
 // on: the loads till it is off put a save of ours back as it was (quick saves)
 void szx_set_exact(bool on);
+// on: the loads till it is off put the Next's card in without asking (the control port's)
+void szx_set_trusted(bool on);
 // the bytes a tape of that name went in with from a save (its file may be gone), and their
 // type; empty for any other tape
 QByteArray szx_carried_tape(const QString& path, QString* ext = nullptr);
