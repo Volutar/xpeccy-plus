@@ -170,14 +170,16 @@ static QString szx_carried_ext(Computer* comp, const szxMedia* m) {
 }
 
 // a name as a carried image's file is named here: its last part without the extension,
-// in letters, digits, "-" and "_"; never a Windows device's (COM1.tap is the port)
+// in letters and digits of any script, "-" and "_"; never a Windows device's (COM1.tap is
+// the port, and so is COM with a superscript digit)
 static QString szx_host_base(const QString& link) {
-	static const QRegularExpression device("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", QRegularExpression::CaseInsensitiveOption);
+	static const QRegularExpression device("^(con|prn|aux|nul|com[0-9\\x{00b9}\\x{00b2}\\x{00b3}]|lpt[0-9\\x{00b9}\\x{00b2}\\x{00b3}])$",
+		QRegularExpression::CaseInsensitiveOption);
 	QString base = link.section('/', -1).section('\\', -1);
 	if (base.lastIndexOf('.') > 0) base.truncate(base.lastIndexOf('.'));
 	base.truncate(64);
 	for (QChar& ch : base)
-		if ((ch.unicode() > 127) || (!ch.isLetterOrNumber() && (ch != '-') && (ch != '_'))) ch = '_';
+		if (!ch.isLetterOrNumber() && (ch != '-') && (ch != '_')) ch = '_';
 	return (base.isEmpty() || device.match(base).hasMatch()) ? QString("image") : base;
 }
 
