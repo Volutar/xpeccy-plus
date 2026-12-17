@@ -158,11 +158,17 @@ static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, 
 			return false;
 		}
 	}
+	long taken = 0;		// the samples the steps copy: about the recording's once, as one take
 	for (long i = lo; i <= hi; i++) {
 		const std::vector<long>& r = rows[i];
 		long a = r[0] - base, e = r[1] - base, b = r[2] - base, c = r[3] - base;
 		if ((a < 0) || (a > b) || (b > c) || (c > e) || (e > (long)o.size())) {
 			err = w[1] + ": a step outside " + w[0];
+			return false;
+		}
+		taken += e - a;
+		if (taken > 2 * (long)o.size()) {
+			err = w[1] + ": steps over each other";
 			return false;
 		}
 		Pcm h(o.begin() + a, o.begin() + b);
