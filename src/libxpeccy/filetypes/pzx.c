@@ -5,7 +5,9 @@
 // PZX 1.0 (Patrik Rak): levels go in as the file gives them, never normalized as in TZX
 
 #define PZX_SIG_MAX	(1 << 30)	// longest signal: the tape counts what is left of one in an int
-#define PZX_SIGS_MAX	(1 << 26)	// signals a tape may take: a few KB of PULS can ask for GBs
+// signals a tape may take: a few KB of PULS can ask for GBs. A whole side of a real
+// tape is 1-1.5M; 16M (128 MB, twice over while the block is built) is a C90's side.
+#define PZX_SIGS_MAX	(1 << 24)
 
 typedef struct {
 	Tape* tape;
