@@ -1637,6 +1637,17 @@ static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) 
 	free(t);
 }
 
+// a card's places in its buffers, as the card itself keeps them: a command's bytes, the
+// response, the data packet (-1 waiting for its token, up to its 515th byte) and what goes
+// out (pos up to len, inside the buffer); out of them the card is idle
+static void ext_sdc_check(SDCard* c) {
+	if (c->argCnt > sizeof(c->arg)) c->argCnt = 0;
+	if ((c->respPos > sizeof(c->resp)) || (c->respCnt > sizeof(c->resp) - c->respPos)) c->respPos = c->respCnt = 0;
+	if ((c->buf.pos < -1) || (c->buf.pos >= (int)sizeof(c->buf.data))) c->buf.pos = -1;
+	if ((c->out.len < 0) || (c->out.len > (int)sizeof(c->out.data)) || (c->out.pos < 0) || (c->out.pos > c->out.len))
+		c->out.pos = c->out.len = 0;
+}
+
 static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
 	if (!ata) return;
 	EXT_TAKE(ATADev, ata, fld_ata, p, n)
@@ -1828,7 +1839,10 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				if (comp->ide && comp->ide->smuc.nv) fld_get(comp->ide->smuc.nv, fld_nv, p, n);
 				break;
 			case XR_SDC:
-				if (comp->sdc) fld_get(comp->sdc, fld_sdc, p, n);
+				if (comp->sdc) {
+					fld_get(comp->sdc, fld_sdc, p, n);
+					ext_sdc_check(comp->sdc);
+				}
 				break;
 			case XR_DIV: ext_div(comp, p, n); break;
 			case XR_ZC: ext_zc(comp, p, n); break;
@@ -1870,6 +1884,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 						card->lock = keep.lock;
 						card->sdhc = keep.sdhc;
 						card->spec = 1;
+						ext_sdc_check(card);
 					}
 				} else if ((idx = xr_slot(id, XR_ATA, 2)) >= 0) {
 					if (comp->ide && (comp->ide->type != IDE_NONE))
