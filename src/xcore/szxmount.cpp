@@ -43,6 +43,10 @@ void szx_set_trusted(bool on) {
 	szx_trusted = on;
 }
 
+// A netplay STATE: media the host has none of come out, and no name of the host's is
+// looked up or opened here - its names are only what the drives say
+static bool szx_session = false;
+
 // one of the program's own saves (quick saves, autosaves): a file in a machine's or a game's
 // folder of the saves folder (not an archive's entry, not the saves folder itself - the user
 // may have picked any)
@@ -53,9 +57,12 @@ static bool szx_own_save(const QString& snap) {
 	return !file.isEmpty() && saves_own_dir(QFileInfo(file).path());
 }
 
-// A netplay STATE: media the host has none of come out, and no name of the host's is
-// looked up or opened here - its names are only what the drives say
-static bool szx_session = false;
+// A file from elsewhere: no session's STATE, no save of ours (szx_exact puts one back). The
+// control port's load is one too (szx_trusted): its card is not asked about, but its disks
+// are saved as any other's
+static bool szx_foreign(const QString& snap) {
+	return !szx_session && !szx_exact && !szx_own_save(snap);
+}
 
 // what a session's STATE put in, by slot: that medium (its gen) and the bytes it came with
 static struct {
@@ -76,6 +83,16 @@ unsigned media_gen(Computer* comp, int slot) {
 
 bool media_session(Computer* comp, int slot) {
 	return sessionMedia[slot].on && (sessionMedia[slot].gen == media_gen(comp, slot));
+}
+
+// what a file from elsewhere put in under its names, by slot (a save renames it: a new gen)
+static struct {
+	bool on;
+	unsigned gen;
+} foreignMedia[5];
+
+bool media_foreign(Computer* comp, int slot) {
+	return foreignMedia[slot].on && (foreignMedia[slot].gen == media_gen(comp, slot));
 }
 
 static int media_slot(const szxMedia* m) {
@@ -124,8 +141,8 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 static bool szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	if (!comp->hw || (comp->hw->id != HW_ZXNEXT)) return false;
 	const szxCard* c = szx_card();
-	// asked of a file from elsewhere: not of a save of ours, nor of the control port's load
-	if (!szx_session) return szx_card_put(comp, c, load, snap, !szx_exact && !szx_trusted && !szx_own_save(snap));
+	// asked of a file from elsewhere, but not of the control port's load: a script cannot answer
+	if (!szx_session) return szx_card_put(comp, c, load, snap, szx_foreign(snap) && !szx_trusted);
 	if (!c->on && load && comp->sdc->image && !comp->sdc->mem) {
 		xlog(XLG_FILE, XLL_INFO, "szx: SD card out, the host has none");
 		xm_next_card_none();
@@ -133,17 +150,21 @@ static bool szx_card_mount(Computer* comp, bool load, const QString& snap) {
 	return false;
 }
 
-// a carried image's type as a file's extension: letters and digits, "" for none such
-static QString szx_carried_ext(const szxMedia* m) {
+// a carried image's type as a file's extension: one of the machine's tape types for a tape,
+// of its disk types for a disk, "" for any other (a file is named by it before it is read)
+static QString szx_carried_ext(Computer* comp, const szxMedia* m) {
 	QString ext = QString::fromLatin1(m->ext).toLower();
 	if (ext.isEmpty() || (ext.size() > 8)) return QString();
 	for (QChar ch : ext)
 		if (!((ch >= 'a') && (ch <= 'z')) && !((ch >= '0') && (ch <= '9'))) return QString();
-	return ext;
+	xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, "image." + ext);
+	int kind = inf ? as_kind_of(inf->id) : AS_NONE;
+	bool fits = (m->kind == SZX_MED_TAPE) ? (kind == AS_TAPE) : ((kind == AS_DISK) || (kind == AS_DISK3));
+	return fits ? ext : QString();
 }
 
-// a host's name as a carried image's file is named here: its last part without the
-// extension, in letters, digits, "-" and "_"; never a Windows device's (COM1.tap is the port)
+// a name as a carried image's file is named here: its last part without the extension,
+// in letters, digits, "-" and "_"; never a Windows device's (COM1.tap is the port)
 static QString szx_host_base(const QString& link) {
 	static const QRegularExpression device("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", QRegularExpression::CaseInsensitiveOption);
 	QString base = link.section('/', -1).section('\\', -1);
@@ -163,10 +184,10 @@ struct szxTemp {
 // The tape and the disks an .szx links to or carries, then its Next's card. A link that does
 // not resolve is looked for beside the snapshot, as Spectaculator writes plain names too; a
 // carried image is written out to a file first, and goes in under the name it had when the
-// file says it and is a save of ours (as the card question goes); from elsewhere, under the
-// snapshot's name, so a save never writes to a place the file named. See szx_exact for what
-// is left in. A carried disk is unsaved if it was when saved, or if its file is gone: the
-// question on exit is where it gets back to a file.
+// file says it. A file from elsewhere may say any name here: its images are saved through the
+// Save dialog (media_foreign). See szx_exact for what is left in. A carried disk is unsaved if
+// it was when saved, or if its file is gone: the question on exit is where it gets back to a
+// file.
 // Nothing is taken out for what the snapshot did not have, but in a session.
 int szx_mount(Computer* comp, const QString& snap) {
 	const szxMedia* med;
@@ -180,8 +201,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 	int gone = 0;		// ...and has no file left under its name
 	int named = 0;		// drives the snapshot's disk went into (bit 4: the tape)
 	int put = 0;		// media in
-	// a carried image goes in under its own name (a session's only says it, media_session)
-	const bool ownNames = count && (szx_session || szx_exact || szx_own_save(snap));
+	const bool foreign = count && szx_foreign(snap);
 	for (int i = 0; i < count; i++) {
 		const szxMedia* m = &med[i];
 		const int slot = media_slot(m);
@@ -193,37 +213,29 @@ int szx_mount(Computer* comp, const QString& snap) {
 			xlog(XLG_FILE, XLL_WARN, "szx: %s not carried, not opened", m->path);
 			continue;
 		}
-		const QString ext = szx_carried_ext(m);
+		const QString ext = szx_carried_ext(comp, m);
 		if (m->data && ext.isEmpty()) {
-			xlog(XLG_FILE, XLL_WARN, "szx: the carried image of %s is of no type a file can say", m->path);
+			xlog(XLG_FILE, XLL_WARN, "szx: a carried %s of type \"%.15s\", not one this machine reads", (m->kind == SZX_MED_TAPE) ? "tape" : "disk", m->ext);
 			continue;
 		}
-		bool ours = false;	// a file of our temporary folder's
-		bool inPlace = false;
-		if (m->data && !link.isEmpty()) {
-			const char* in = media_path(comp, slot);
-			inPlace = szx_exact ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link));
-			if (!inPlace && !ownNames)
-				xlog(XLG_FILE, XLL_INFO, "szx: the carried image of %s goes in under the snapshot's name", m->path);
-		}
+		const bool linked = m->data && !link.isEmpty();
+		const char* in = media_path(comp, slot);
+		const bool inPlace = linked
+			&& (szx_exact ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link)));
 		if (inPlace) {
 			path = name = link;		// in its place already
-		} else if (m->data && !link.isEmpty() && ownNames) {
+		} else if (linked) {
 			QString err;
-			QString entry;
-			QString base = szx_session ? szx_host_base(link)
-				: QFileInfo(arc_split(link, nullptr, &entry) ? entry : link).completeBaseName();
-			path = arc_temp_file(base + "." + ext, &err);
+			path = arc_temp_file(szx_host_base(link) + "." + ext, &err);
 			name = link;
-			ours = true;
+			if (foreign)
+				xlog(XLG_FILE, XLL_INFO, "szx: %s is a name from elsewhere: saved through the Save dialog", m->path);
 		} else if (m->data) {
-			QString base = QFileInfo(snap).completeBaseName();
-			if (base.isEmpty()) base = (m->kind == SZX_MED_TAPE) ? "tape" : "disk";
+			QString base = snap.isEmpty() ? QString((m->kind == SZX_MED_TAPE) ? "tape" : "disk") : szx_host_base(snap);
 			if (m->kind != SZX_MED_TAPE) base += QString("-%1").arg(QChar('a' + m->drive));
 			// a file's own stays, as the drive's file a save goes to; a session's goes at exit
 			QString err;
 			path = szx_session ? arc_temp_file(base + "." + ext, &err) : QDir::temp().filePath(base + "." + ext);
-			ours = szx_session;
 		} else {
 			path = link;
 			if (!arc_exists(path))
@@ -240,7 +252,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		bool fresh = m->data && (path != name);
 		szxTemp temp;
 		if (fresh) {
-			if (ours) temp.path = path;
+			if (szx_session || !name.isEmpty()) temp.path = path;	// a file of our temporary folder's
 			QFile file(path);
 			if (!file.open(QIODevice::WriteOnly) || (file.write((const char*)m->data, m->size) != (qint64)m->size)) {
 				xlog(XLG_FILE, XLL_WARN, "szx: cannot write the carried image to %s", path.toLocal8Bit().constData());
@@ -263,6 +275,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 			int kind = inf ? as_kind_of(inf->id) : AS_NONE;
 			if ((m->kind == SZX_MED_TAPE) ? (kind != AS_TAPE) : ((kind != AS_DISK) && (kind != AS_DISK3))) {
 				xlog(XLG_FILE, XLL_WARN, "szx: %s is no image of the kind it is linked as", path.toLocal8Bit().constData());
+				if (fresh) temp.path = path;	// written here for nothing
 				continue;
 			}
 		}
@@ -314,6 +327,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		// as the host's machine has it, never this side's to save to its name
 		if (szx_session && fresh)
 			sessionMedia[slot] = {true, media_gen(comp, slot), QByteArray((const char*)m->data, (int)m->size)};
+		if (foreign && fresh && !name.isEmpty()) foreignMedia[slot] = {true, media_gen(comp, slot)};
 		// read whole, and the drive has the name; with none it is the drive's file
 		if (name.isEmpty()) temp.path.clear();
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
