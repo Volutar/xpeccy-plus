@@ -1578,7 +1578,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->tmp = t->tmp;
 	fdc->wdata = t->wdata;
 	fdc->tdata = t->tdata;
-	fdc->bytedelay = t->bytedelay;
+	// bytedelay is the HD bit's (fdc_set_hd), not the file's: none or a negative one hung fdcSync
 	fdc->crc = t->crc;
 	fdc->fcrc = t->fcrc;
 	memcpy(fdc->buf, t->buf, sizeof(fdc->buf));
@@ -1606,6 +1606,13 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->sr2 = t->sr2;
 	fdc->sr3 = t->sr3;
 	free(t);
+	// a buffer's place and what is left of it, inside its 8 bytes
+	if ((fdc->comPos < 0) || (fdc->comPos > (int)sizeof(fdc->comBuf))) fdc->comPos = 0;
+	if (fdc->comCnt < 0) fdc->comCnt = 0;
+	if (fdc->comCnt > (int)sizeof(fdc->comBuf) - fdc->comPos) fdc->comCnt = (int)sizeof(fdc->comBuf) - fdc->comPos;
+	if ((fdc->resPos < 0) || (fdc->resPos > (int)sizeof(fdc->resBuf))) fdc->resPos = 0;
+	if (fdc->resCnt < 0) fdc->resCnt = 0;
+	if (fdc->resCnt > (int)sizeof(fdc->resBuf) - fdc->resPos) fdc->resCnt = (int)sizeof(fdc->resBuf) - fdc->resPos;
 	// the selected drive, out of the system register
 	if (comp->dif->type == DIF_BDI)
 		fdc->flp = fdc->flop[comp->dif->sys & 3];
@@ -1870,6 +1877,16 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 					xlog(XLG_FILE, XLL_DEBUG, "szx: record %.4s of a newer build skipped", (const char*)&id);
 				}
 				break;
+		}
+	}
+	// the step of the plan FDC and FDCP left, inside the plan: one past it ends the command
+	if (same && comp->dif && comp->dif->fdc->plan) {
+		FDC* fdc = comp->dif->fdc;
+		int steps = 0;
+		while (fdc->plan[steps]) steps++;
+		if ((fdc->pos < 0) || (fdc->pos > steps)) {
+			fdc->plan = NULL;
+			fdc->pos = 0;
 		}
 	}
 	// the Beta's HLD is every drive's motor: an older file kept the selected one's alone
