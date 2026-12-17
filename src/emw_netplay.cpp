@@ -273,7 +273,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netPlayer p;
 			p.id = g.u8();
 			const int slot = g.u8();
-			p.slot = (slot == 255) ? -1 : slot;
+			p.slot = (slot < NP_SLOTS) ? slot : -1;	// 255 none; past the slots too (a table's index)
 			p.role = g.u8();
 			p.color = g.u8();
 			p.name = QString::fromStdString(g.str());

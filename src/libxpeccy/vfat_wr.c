@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -889,6 +890,13 @@ static int write_full(vFat* vf, vfScan* sc, vfEnt* e) {
 	return 1;
 }
 
+// room for item n of an array that holds n: doubled at each power of two (NULL: no memory)
+static void* grow_for(void* p, int n, size_t size) {
+	if (n & (n - 1)) return p;
+	if ((size_t)n > SIZE_MAX / 2 / size) return NULL;
+	return realloc(p, (n ? 2 * (size_t)n : 1) * size);
+}
+
 // the sectors of a patch the guest did not write, read while the old files stand
 static int keep_stale(vFat* vf, vfScan* sc, vfEnt* e, unsigned int oldClusters) {
 	unsigned char buf[VF_SECSIZE];
@@ -903,7 +911,7 @@ static int keep_stale(vFat* vf, vfScan* sc, vfEnt* e, unsigned int oldClusters) 
 		vfw_read(vf, clu_lba(vf, clu, s), buf);
 		for (k = 0; (k < VF_SECSIZE) && !buf[k]; k++);
 		if (k == VF_SECSIZE) continue;			// the host's truncate gives zeros too
-		st = (vfStale*)realloc(e->stale, (e->nstale + 1) * sizeof(vfStale));
+		st = (vfStale*)grow_for(e->stale, e->nstale, sizeof(vfStale));
 		if (!st) return 0;
 		e->stale = st;
 		st[e->nstale].off = (unsigned int)off;
@@ -1348,7 +1356,7 @@ int vfat_sync(vFat* vf, int force) {
 				for (s = 0; s < vf->spc; s++) {
 					vfSnap* sn;
 					if (sec_in_ovl(vf, c, s)) continue;
-					sn = (vfSnap*)realloc(snap, (nsnap + 1) * sizeof(vfSnap));
+					sn = (vfSnap*)grow_for(snap, nsnap, sizeof(vfSnap));
 					if (!sn) goto out;
 					snap = sn;
 					snap[nsnap].lba = clu_lba(vf, c, s);
@@ -1365,11 +1373,14 @@ int vfat_sync(vFat* vf, int force) {
 			c = sc.pool[e->chain + k];
 			moved = (e->node < 0) || (w->own[c] != e->node) || (w->oidx[c] != k);
 			if (!moved && (e->isdir || (e->act == VFA_NONE) || ((k + 1) * cbytes <= fl))) continue;
+			// a file's cluster no node held: what the guest did not write there reads as zeros,
+			// and so does the host file made from it
+			if (moved && !e->isdir && (w->own[c] == VFW_FREE)) continue;
 			for (s = 0; s < vf->spc; s++) {
 				vfSnap* sn;
 				if (!moved && (k * cbytes + s * VF_SECSIZE < fl)) continue;	// the host keeps it
 				if (sec_in_ovl(vf, c, s)) continue;
-				sn = (vfSnap*)realloc(snap, (nsnap + 1) * sizeof(vfSnap));
+				sn = (vfSnap*)grow_for(snap, nsnap, sizeof(vfSnap));
 				if (!sn) goto out;
 				snap = sn;
 				snap[nsnap].lba = clu_lba(vf, c, s);

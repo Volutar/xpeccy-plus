@@ -712,8 +712,9 @@ static vgComItem vgComTab[] = {
 
 // Every plan a command can run, so a snapshot can name the one in progress
 // (dif_plan_id())
-fdcCall* const vgPlans[] = {vgStop, vgCheck, vgRest, vgSeek, vgStepF, vgStepB, vgStep,
-	vgRdSec, vgWrSec, vgRdAdr, vgRdTrk, vgWrTrk, vgMrRest, NULL};
+const fdcPlan vgPlans[] = {FDC_PLAN(vgStop), FDC_PLAN(vgCheck), FDC_PLAN(vgRest), FDC_PLAN(vgSeek),
+	FDC_PLAN(vgStepF), FDC_PLAN(vgStepB), FDC_PLAN(vgStep), FDC_PLAN(vgRdSec), FDC_PLAN(vgWrSec),
+	FDC_PLAN(vgRdAdr), FDC_PLAN(vgRdTrk), FDC_PLAN(vgWrTrk), FDC_PLAN(vgMrRest), {NULL, 0}};
 
 // Layout 0 had no start step at the head of RESTORE
 void vg_plan_v0(FDC* fdc) {

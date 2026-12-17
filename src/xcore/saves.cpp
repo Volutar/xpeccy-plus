@@ -314,6 +314,18 @@ QString saves_dir(bool make) {
 	return dir;
 }
 
+// a folder saves_dir makes, right under the saves folder: a machine's ("machine - ..."), or a
+// game's (named after the hash in its game.json). Only read
+bool saves_own_dir(const QString& dir) {
+	const QString root = QFileInfo(saves_root()).canonicalFilePath();
+	const QFileInfo fi(QFileInfo(dir).canonicalFilePath());
+	if (root.isEmpty() || fi.filePath().isEmpty() || !fi.isDir() || (fi.path() != root)) return false;
+	const QJsonObject obj = saves_json(fi.filePath());
+	if (fi.fileName().startsWith("machine - ")) return obj.contains("machine");
+	const QString hash = obj.value("hash").toString();
+	return !hash.isEmpty() && fi.fileName().endsWith(" - " + hash.left(8));
+}
+
 QString saves_session_path() {
 	return QDir(saves_root()).filePath("last-session.szx");
 }

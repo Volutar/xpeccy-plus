@@ -197,12 +197,15 @@ If you pick the other size there, it becomes the machine's own.
 
 The SD card is not in the snapshot - it is far too big - but NextZXOS keeps in memory what it
 read from the card. So the snapshot names the card, and the folder of a program opened from
-elsewhere, and loading the snapshot puts them back. If the files on the card have changed
-since the save - added, removed, renamed or written - a line on the screen says so, because
-what the program had open on the card may read wrong. A card moved or copied with its files'
-dates kept counts as the same card. A snapshot that names no card - from another program, or
-of another machine - leaves the card in as it is. The ESP-01's network connections are not
-in the snapshot either: after loading, the program finds them closed.
+elsewhere, and loading the snapshot puts them back. If that card is not the one in the machine
+now, Xpeccy+ asks first, because a snapshot from someone else can name any file or folder on
+your computer, and the program in it can change the files there. Your own quick saves and
+autosaves load without asking. If the files on the card have
+changed since the save - added, removed, renamed or written - a line on the screen says so,
+because what the program had open on the card may read wrong. A card moved or copied with its
+files' dates kept counts as the same card. A snapshot that names no card - from another
+program, or of another machine - leaves the card in as it is. The ESP-01's network connections
+are not in the snapshot either: after loading, the program finds them closed.
 
 ## Keyboard and joysticks
 

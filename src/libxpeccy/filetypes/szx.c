@@ -194,8 +194,13 @@ int szx_inflate(const unsigned char* src, size_t n, unsigned char* dst, size_t l
 	return out == len;
 }
 
+// deflate packs no more than this to 1
+#define DEFLATE_MAX_RATIO	1032
+
 // the same, for a stream whose size is only known from the header beside it
 static unsigned char* szx_inflate_new(const unsigned char* src, size_t n, size_t len) {
+	// a header asking for more than deflate packs is no stream's
+	if (len / DEFLATE_MAX_RATIO > n) return NULL;
 	unsigned char* dst = (unsigned char*)malloc(len ? len : 1);
 	if (dst && !szx_inflate(src, n, dst, len)) {
 		free(dst);

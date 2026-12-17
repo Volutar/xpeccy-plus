@@ -510,6 +510,7 @@ static void vfat_hddboot(vFat* vf) {
 
 int vfat_build(vFat* vf, unsigned int minsec) {
 	unsigned int volume, cbytes, need;
+	unsigned long long total;	// (sparse files of 4 GB each sum past 32 bits)
 	int i;
 	if (!vf || (vf->nodes < 1)) return 0;
 	volume = VF_MINVOL;
@@ -518,14 +519,14 @@ int vfat_build(vFat* vf, unsigned int minsec) {
 	cbytes = vf->spc * VF_SECSIZE;
 	while (1) {
 		vfat_geometry(vf, volume);
-		need = 0;
+		total = 0;
 		for (i = 0; i < vf->nodes; i++) {
 			if (vf->node[i].isdir)
-				need += divup(dir_bytes(vf, i), cbytes);
+				total += divup(dir_bytes(vf, i), cbytes);
 			else
-				need += divup(vf->node[i].size, cbytes);
+				total += divup(vf->node[i].size, cbytes);
 		}
-		if (need <= vf->clusters) break;
+		if (total <= vf->clusters) break;
 		if (volume >= VF_MAXVOL) return 0;	// doesn't fit even on the largest card
 		volume <<= 1;
 	}

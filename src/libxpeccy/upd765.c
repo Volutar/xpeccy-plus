@@ -1062,8 +1062,10 @@ unsigned char uRead(FDC* fdc, int adr) {
 
 // Every plan a command can run, so a snapshot can name the one in progress
 // (dif_plan_id())
-fdcCall* const uPlans[] = {utermTab, uSpecify, uDrvStat, uCalib, uSeek, uReadID, uReadD01,
-	uRdData, uRdTrk, uScan, uWrData, uFormat, uInvalid, uSenseInt, NULL};
+const fdcPlan uPlans[] = {FDC_PLAN(utermTab), FDC_PLAN(uSpecify), FDC_PLAN(uDrvStat), FDC_PLAN(uCalib),
+	FDC_PLAN(uSeek), FDC_PLAN(uReadID), FDC_PLAN(uReadD01), FDC_PLAN(uRdData), FDC_PLAN(uRdTrk),
+	FDC_PLAN(uScan), FDC_PLAN(uWrData), FDC_PLAN(uFormat), FDC_PLAN(uInvalid), FDC_PLAN(uSenseInt),
+	{NULL, 0}};
 
 // Layout 0 had no uread04c, and its Read Track went from the data to the next
 // sector at once, counting the sectors in sec

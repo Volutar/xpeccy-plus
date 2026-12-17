@@ -2,6 +2,7 @@
 #include "filer.h"
 #include "libxpeccy/filetypes/filetypes.h"
 #include "xcore/npsync.h"
+#include "xcore/szxmount.h"
 
 #include <algorithm>
 #include <QApplication>
@@ -186,7 +187,9 @@ void MainWin::socketRead() {
 	} else if (com == "load") {
 		if (prm.size() > 1) {
 			emu_lock();
+			szx_set_trusted(true);		// a script's file: no box to wait on
 			load_file(comp, prm[1].toLocal8Bit().data(), FG_ALL, 0);
+			szx_set_trusted(false);
 			emu_unlock();
 		}
 	} else if (com == "asm") {

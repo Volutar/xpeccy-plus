@@ -1516,6 +1516,14 @@ void esp_tcp_snap(Computer* comp, espSnap& s) {
 	s.v("t.unixAt", T.unixAt);
 	s.v("t.hostAt", T.hostAt);
 	if (!s.loading) return;
+	// indexes and counts as the commands keep them: a link (T.link[5]), a place in
+	// "AT+RST\r\n" (rst[9]), the "+++" so far, an NTP server (ntp[3], counted up); an escape
+	// only after a byte
+	if ((T.sendLink < 0) || (T.sendLink >= TCP_LINKS)) T.sendLink = 0;
+	if (T.rstAt > 7) T.rstAt = 0;
+	if ((T.plus < 0) || (T.plus > 3)) T.plus = 0;
+	if ((T.ntpSrv < 0) || (T.ntpSrv > 0x10000)) T.ntpSrv = 0;
+	if (T.sendBuf.empty()) T.sendEsc = false;
 	T.ntpBusy = false;			// its socket is gone: the next try asks again
 	T.ntpSent = false;
 	if (T.server && !T.listen.open(T.serverPort, esp_lan())) {

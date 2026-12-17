@@ -232,6 +232,7 @@ void next_counters_at(Computer*, long long clk28, int* hc, int* vc, int* cvc);	/
 int next_vsync_frame_at(Computer*, long long clk28);
 void next_audio(Computer*, int* l, int* r, int* env);	// the mixer's pcm_L/R (13 bits), psg0's env_vol
 void next_snap_loaded(Computer*, int vmode);	// a snapshot put the board back; vmode: NR 11's before
+void nx_dma_snap_check(Computer*);	// after the clock is in: a DMA at work takes up from now
 int next_mmu_get(Computer*, int);
 void next_mmu_set(Computer*, int, int);
 void next_ram_size(Computer*, int size);	// the SRAM fitted, MEM_1M or MEM_2M; the map is the caller's
@@ -359,6 +360,8 @@ typedef struct {
 	int latVconf, latVpage, latGx, latGy, latPal, latT0x, latT1x, latT0g, latT1g;
 } tsRegs;
 void ts_get_regs(Computer*, tsRegs*);
+// a snapshot's DMA state, as the DMA runs it (filetypes/szx_ext.c)
+void ts_dma_snap_check(Computer*);
 
 // What a cpu write to adr lands in besides memory: the FMAPS window of FMAddr (zmaps.v)
 enum {TS_FM_NONE = 0, TS_FM_CRAM, TS_FM_SFILE, TS_FM_REGS};

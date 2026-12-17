@@ -287,6 +287,24 @@ static void tx_run(Computer* comp, int i, long long e) {
 
 // == both ==
 
+// A snapshot's UARTs: each queue's place and count inside its queue, and the receiver's time
+// near now (it runs edge by edge up to now) or none yet
+void nx_uart_snap_check(Computer* comp, long long now, long long w) {
+	int i;
+	for (i = 0; i < 2; i++) {
+		nxUart* u = &UART[i];
+		u->txHead &= UART_TXF - 1;
+		u->rxRd &= UART_RXF - 1;
+		u->rxWr &= UART_RXF - 1;
+		if ((u->schHead < 0) || (u->schHead >= UART_SCH) || (u->schN < 0) || (u->schN > UART_SCH))
+			u->schHead = u->schN = 0;
+		if ((u->hqHead < 0) || (u->hqHead >= (int)sizeof(u->hq)) || (u->hqN < 0) || (u->hqN > (int)sizeof(u->hq)))
+			u->hqHead = u->hqN = 0;
+		if ((u->len < 0) || (u->len >= (int)sizeof(u->line))) u->len = 0;
+		if ((u->rt != -1) && nx_far(u->rt, now, w)) u->rt = -1;
+	}
+}
+
 // the reset every reset takes (zxnext.vhd's reset into the module): the select, both
 // FIFOs, the transmitters, the receivers to PAUSE; the frame and the prescaler only come
 // with the core's load. The line stays what the host drives.

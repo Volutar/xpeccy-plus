@@ -24,6 +24,8 @@ enum {PIECE_NONE = -1, PIECE_START, PIECE_LOOP, PIECE_END};	// a motor's recordi
 
 enum {DSND_DRIVES = 4};
 enum {DSND_PIECES = 16};			// the most recordings in a motor's list
+enum {DSND_SECONDS = 120};			// the longest recording (a drive's are seconds)
+enum {DSND_PACK_SECONDS = 600};		// a pack's recordings together
 enum {DSND_PACKS = 2};			// the packs an engine holds, a drive heard as one of them
 enum {DSND_GROUPS = DSND_PACKS * 2};	// a pack open and in a case: a motor and filters each
 

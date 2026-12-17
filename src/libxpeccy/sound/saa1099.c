@@ -19,6 +19,20 @@ static unsigned char saaEnvForms[8][33] = {
 	{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,15, 255},		// 111 : up repeat
 };
 
+// A snapshot's envelopes: each form one of the eight, the place in it before its end mark
+// (a step reads the next one), and no time owed that the chip would take a second to run
+void saa_snap_check(saaChip* saa) {
+	int i, k;
+	for (i = 0; i < 2; i++) {
+		saaEnv* env = &saa->env[i];
+		env->form &= 7;
+		env->buf.form &= 7;
+		for (k = 0; (saaEnvForms[env->form][k] != 253) && (saaEnvForms[env->form][k] != 255); k++);
+		if ((env->pos < 0) || (env->pos >= k)) env->pos = 0;
+	}
+	if (saa->time > 0) saa->time = 0;
+}
+
 saaChip* saaCreate() {
 	saaChip* saa = (saaChip*)malloc(sizeof(saaChip));
 	memset(saa, 0x00, sizeof(saaChip));

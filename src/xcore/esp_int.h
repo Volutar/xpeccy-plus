@@ -25,6 +25,7 @@ class espSnap {
 		void raw(const std::string& key, void* p, size_t n);
 		void v(const std::string& key, std::string& s);
 		template <class T> void v(const std::string& key, T& x) {raw(key, &x, sizeof(T));}
+		size_t keys() const {return got.size();}	// read: no list holds more entries than this
 	private:
 		std::map<std::string, std::string> got;	// read, by key; written: the keys so far
 };

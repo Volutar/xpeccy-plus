@@ -32,6 +32,43 @@ static inline int nx_lines(Computer* comp) {
 	return (NX.hz60 && (NX.timing != NXT_PENT)) ? t->F60 : t->F50;
 }
 
+// A snapshot's times (next_snap_loaded), in CLK_28 edges: the machine runs each of them edge
+// by edge up to now, so one this many lines or more from where the frame starts is a file's
+#define NX_SNAP_LINES	65536
+#define NX_SNAP_DMA_EDGES	(1LL << 26)	// a DMA at work runs with the cpu, never far behind
+
+static inline long long nx_snap_window(Computer* comp) {
+	return (long long)nx_tim(comp)->L * 4 * NX_SNAP_LINES;
+}
+
+// a frame in CLK_28 edges
+static inline long long nx_frame_edges(Computer* comp) {
+	return (long long)nx_lines(comp) * nx_tim(comp)->L * 4;
+}
+
+// t further than w from at, either way
+static inline int nx_far(long long t, long long at, long long w) {
+	return (t < at) ? ((unsigned long long)at - (unsigned long long)t > (unsigned long long)w)
+		: ((unsigned long long)t - (unsigned long long)at > (unsigned long long)w);
+}
+
+// The picture, the sprite pass and the copper fall behind over frames not drawn, each frame
+// as the last. A time that far behind now moves on by whole periods (the flash's, a multiple
+// of the sprite buffers' two) to NX_SNAP_BACK.. frames back, which a load runs again; how far,
+// in frames of f, 0 for a time nearer or ahead
+#define NX_SNAP_PERIOD	32
+#define NX_SNAP_BACK	2
+static inline unsigned long long nx_frames_on(long long t, long long now, long long f) {
+	unsigned long long k = ((unsigned long long)now - (unsigned long long)t) / (unsigned long long)f;
+	if ((t >= now) || (k < NX_SNAP_PERIOD + NX_SNAP_BACK)) return 0;
+	return ((k - NX_SNAP_BACK) & ~(NX_SNAP_PERIOD - 1ULL)) * (unsigned long long)f;
+}
+
+// t moved on by n, as the machine's times wrap
+static inline long long nx_on(long long t, unsigned long long n) {
+	return (long long)((unsigned long long)t + n);
+}
+
 static inline int nx_vact(Computer* comp) {
 	const nxTiming* t = nx_tim(comp);
 	return (NX.hz60 && (NX.timing != NXT_PENT)) ? t->vact60 : t->vact50;
@@ -62,6 +99,7 @@ static inline int nx_cop_asleep(Computer* comp, long long ts, int margin) {
 
 // the picture (zxnext_vid.c)
 void nxv_reset(Computer*);
+int nxv_snap_ok(Computer*);		// a snapshot's nxVideo holds nothing past its tables (else made anew)
 void nxv_regs(Computer*, long long);
 void nxv_pal(Computer*, int, int, long long);
 void nxv_memw(Computer*, int, int, long long);
@@ -161,6 +199,7 @@ long long nx_ctc_quiet_until(Computer*);
 // the UARTs (zxnext_uart.c)
 void nx_uart_power(Computer*);
 void nx_uart_reset(Computer*);
+void nx_uart_snap_check(Computer*, long long now, long long w);	// a snapshot's places and times in range
 void nx_uart_run(Computer*, long long);
 long long nx_uart_quiet_until(Computer*, int);
 void nx_uart_out(Computer*, int, int, long long);
@@ -188,5 +227,6 @@ void nxs_out(Computer*, int, int, long long);
 int nxs_status(Computer*, long long);
 int nxs_mirror(Computer*);
 void nxs_reset(Computer*);
+void nxs_snap_check(Computer*, long long now, long long w);	// likewise for the sprites
 
 #endif

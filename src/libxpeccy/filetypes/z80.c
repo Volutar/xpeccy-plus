@@ -23,21 +23,25 @@ void fputwLE(FILE* file, unsigned short wrd) {
 	fputc((wrd & 0xff00) >> 8, file);
 }
 
-void z80uncompress(FILE* file, char* buf, int maxlen) {
+// inlen: the block's packed bytes, read no further (< 0: to the end of the file); a byte
+// past them reads as a byte past the end of the file does
+#define Z80_GET() ((inlen < 0) ? fgetc(file) : (inlen > 0) ? (inlen--, fgetc(file)) : EOF)
+
+static void z80uncompress(FILE* file, char* buf, int maxlen, long inlen) {
 	char *ptr = buf;
 	unsigned char tmp,tmp2;
 	unsigned char lst = 0xed;
 	int btm = 1;
 	do {
-		tmp = fgetc(file);
+		tmp = Z80_GET();
 		if (tmp == 0xed) {
-			tmp = fgetc(file);
+			tmp = Z80_GET();
 			if (tmp == 0xed) {
-				tmp2 = fgetc(file);
+				tmp2 = Z80_GET();
 				if ((lst == 0x00) && (tmp2 == 0x00)) {
 					btm = 0;	// stop @ 00 ed ed 00
 				} else {
-					tmp = fgetc(file);
+					tmp = Z80_GET();
 					do {
 						*(ptr++) = tmp;
 						tmp2--;
@@ -52,8 +56,10 @@ void z80uncompress(FILE* file, char* buf, int maxlen) {
 			*(ptr++) = tmp;
 			lst = tmp;
 		}
-	} while (btm && !feof(file) && (ptr - buf < maxlen));
+	} while (btm && !feof(file) && (ptr - buf < maxlen) && inlen);
 }
+
+#undef Z80_GET
 
 // One block: compressed size, page number, data. Returns the page number, or
 // -1 at the end of the file. The block is left exactly at its end whatever the
@@ -68,7 +74,7 @@ static int z80readblock(FILE* file, char* buf) {
 		if (fread(buf, 0x4000, 1, file) != 1) return -1;
 	} else {
 		long pos = ftell(file);
-		z80uncompress(file, buf, 0x4000);
+		z80uncompress(file, buf, 0x4000, len);	// no further than the block's length
 		fseek(file, pos + len, SEEK_SET);
 	}
 	return pg;
@@ -356,7 +362,7 @@ xlog(XLG_FILE, XLL_DEBUG, ".z80 version 1");
 		comp->hw->out(comp, 0x7ffd, 0x10);	// a 48K snapshot: the 48 rom in
 		if (hd.flag12 & 0x20) {
 			xlog(XLG_FILE, XLL_DEBUG, "data is compressed");
-			z80uncompress(file,pageBuf,0xc000);
+			z80uncompress(file,pageBuf,0xc000,-1);
 			memPutData(comp->mem,MEM_RAM,5,MEM_16K,pageBuf);
 			memPutData(comp->mem,MEM_RAM,2,MEM_16K,pageBuf + MEM_16K);
 			memPutData(comp->mem,MEM_RAM,0,MEM_16K,pageBuf + MEM_32K);

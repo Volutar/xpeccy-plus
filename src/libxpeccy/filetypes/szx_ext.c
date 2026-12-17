@@ -751,7 +751,7 @@ static void ext_div(Computer* comp, const unsigned char* p, size_t n) {
 	ext_div_times(&r, ext_ns(comp));
 	div->conmem = r.conmem;
 	div->mapram = r.mapram;
-	div->bank = r.bank;
+	div->bank = r.bank & 0x3f;	// six bits, as port #E3 takes them: a negative one mapped before the RAM
 	div->mapcond = r.mapcond;
 	div->automap = r.automap;
 	div->cs = r.cs;
@@ -763,6 +763,9 @@ static void ext_div(Computer* comp, const unsigned char* p, size_t n) {
 	div->nmiLine = r.nmiLine;
 	div->eeWrite = r.eeWrite;
 	div->ee = r.ee;
+	// the EEPROM's command step and its bytes latched, as the chip counts them
+	if ((div->ee.seq < 0) || (div->ee.seq > 5)) div->ee.seq = 0;
+	if ((div->ee.n < 0) || (div->ee.n > 64)) div->ee.n = 0;
 	div_map(div);
 }
 static void ext_gs_ram(GSound*, const unsigned char*, size_t);
@@ -1435,12 +1438,21 @@ static void ext_comp(Computer* comp, const unsigned char* p, size_t n) {
 		while ((comp_state_flags[k] >= 0) && (comp_state_flags[k] != i)) k++;
 		if (comp_state_flags[k] < 0) comp->sysflag[i] = sys[i];
 	}
-	// the board's own turbo, set from its port, through what works out the timings
+	// a file's bools: 0 or 1, as a flag picks a register by its value (pentevo.c's ROM bit)
+	unsigned char* fb = (unsigned char*)comp->flag;
+	for (i = 0; i < (int)sizeof(comp->flag); i++) fb[i] = !!fb[i];
+	fb = (unsigned char*)comp->sysflag;
+	for (i = 0; i < (int)sizeof(comp->sysflag); i++) fb[i] = !!fb[i];
+	// the frames since reset, which run-ahead takes % its keep by: not negative
+	if (comp->frmCount < 0) comp->frmCount = 0;
+	if (comp->hw->id == HW_TSLAB) ts_dma_snap_check(comp);
+	// the board's own turbo, set from its port or a turbo step, through what works out the
+	// timings: one of the range the steps take (0.1..8)
 	double was = comp->hwMul;
 	int debt = comp->waitDebt;
 	int paid = comp->waitPaid;
 	comp->hwMul = mul;
-	if (was > 0) compSetHwTurbo(comp, was);
+	if ((was >= 0.1) && (was <= 8)) compSetHwTurbo(comp, was);
 	// a turbo change runs the core's init, which drops the debt the snapshot carries
 	comp->waitDebt = debt;
 	comp->waitPaid = paid;
@@ -1466,9 +1478,19 @@ static void ext_map(Computer* comp, const unsigned char* p, size_t n) {
 	}
 }
 
+// the dots a saved draw time may hold: under one settled, a slow tick's few at most
+#define SZX_DOTS_HELD	64
 static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	Video* vid = comp->vid;
 	EXT_TAKE(Video, vid, fld_vid, p, n)
+	// the times the ray steps by, the screen page and TSConf's line set, as the drawing keeps them
+	long long dot = vid->nsPerDotFixed;
+	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * SZX_DOTS_HELD)) tmp_.nsDrawFixed = 0;
+	// saved walked (vid_unlazy): the calm a dot at most, the fraction owed under a ns
+	if (tmp_.nsCalmFixed > dot) tmp_.nsCalmFixed = dot;
+	if ((tmp_.nsOwedFixed < 0) || (tmp_.nsOwedFixed >= NS_TO_FIXED(1))) tmp_.nsOwedFixed = 0;
+	tmp_.vidPage &= 0xff;
+	tmp_.tsconf.layNext &= 1;
 	vid->intLINE = tmp_.intLINE;
 	vid->intDMA = tmp_.intDMA;
 	vid->intFRAME = tmp_.intFRAME;
@@ -1523,6 +1545,9 @@ static void ext_chip_load(Computer* comp, int n, const unsigned char* p, size_t 
 	for (i = 0; i < 5; i++) {
 		unsigned mute = dst[i]->mute;
 		int peak = dst[i]->levpk;
+		// a period to divide by (the registers' when the file's is none); a place past it wraps
+		if (src[i]->per < 1) src[i]->per = dst[i]->per;
+		if (src[i]->cnt < 0) src[i]->cnt = 0;
 		*dst[i] = *src[i];
 		dst[i]->mute = mute;
 		dst[i]->levpk = peak;
@@ -1578,7 +1603,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->tmp = t->tmp;
 	fdc->wdata = t->wdata;
 	fdc->tdata = t->tdata;
-	fdc->bytedelay = t->bytedelay;
+	// bytedelay is the HD bit's (fdc_set_hd), not the file's
 	fdc->crc = t->crc;
 	fdc->fcrc = t->fcrc;
 	memcpy(fdc->buf, t->buf, sizeof(fdc->buf));
@@ -1606,6 +1631,16 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->sr2 = t->sr2;
 	fdc->sr3 = t->sr3;
 	free(t);
+	// a buffer's place and what is left of it, inside its 8 bytes
+	if ((fdc->comPos < 0) || (fdc->comPos > (int)sizeof(fdc->comBuf))) fdc->comPos = 0;
+	if (fdc->comCnt < 0) fdc->comCnt = 0;
+	if (fdc->comCnt > (int)sizeof(fdc->comBuf) - fdc->comPos) fdc->comCnt = (int)sizeof(fdc->comBuf) - fdc->comPos;
+	if ((fdc->resPos < 0) || (fdc->resPos > (int)sizeof(fdc->resBuf))) fdc->resPos = 0;
+	if (fdc->resCnt < 0) fdc->resCnt = 0;
+	if (fdc->resCnt > (int)sizeof(fdc->resBuf) - fdc->resPos) fdc->resCnt = (int)sizeof(fdc->resBuf) - fdc->resPos;
+	// the bytes left of a sector: no more than the longest a command sets
+	if ((fdc->cnt < -1) || (fdc->cnt > flp_seclen(8))) fdc->cnt = 0;
+	if ((fdc->xfer < -1) || (fdc->xfer > flp_seclen(8))) fdc->xfer = 0;
 	// the selected drive, out of the system register
 	if (comp->dif->type == DIF_BDI)
 		fdc->flp = fdc->flop[comp->dif->sys & 3];
@@ -1624,9 +1659,23 @@ static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) 
 	flp->dwait = t->dwait;
 	flp->trk = (t->trk > 127) ? 127 : t->trk;	// 256 tracks: a damaged file stays in them
 	flp->field = t->field;
-	flp->pos = t->pos;
-	flp->revs = t->revs;
+	// the head over the track and the turns it made, as an index into the track and its weak copies
+	flp->pos = ((t->pos >= 0) && (t->pos < flp->trklen)) ? t->pos : 0;
+	flp->revs = (t->revs >= 0) ? t->revs : 0;
 	free(t);
+}
+
+// a card's places in its buffers, as the card itself keeps them: a command's bytes, the
+// response, the data packet (-1 waiting for its token, up to its 515th byte) and what goes
+// out (pos up to len, inside the buffer); out of them the card is idle
+static void ext_sdc_check(SDCard* c) {
+	// an argument byte goes to arg[6 - argCnt]: while one is awaited, 1..6 of them are left
+	if (c->argCnt > sizeof(c->arg)) c->argCnt = 0;
+	if ((c->state == SDC_WAIT) && (c->argCnt < 1)) c->state = SDC_FREE;
+	if ((c->respPos > sizeof(c->resp)) || (c->respCnt > sizeof(c->resp) - c->respPos)) c->respPos = c->respCnt = 0;
+	if ((c->buf.pos < -1) || (c->buf.pos >= (int)sizeof(c->buf.data))) c->buf.pos = -1;
+	if ((c->out.len < 0) || (c->out.len > (int)sizeof(c->out.data)) || (c->out.pos < 0) || (c->out.pos > c->out.len))
+		c->out.pos = c->out.len = 0;
 }
 
 static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
@@ -1640,6 +1689,8 @@ static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
 	ata->intrq = tmp_.intrq;
 	ata->lba = tmp_.lba;
 	memcpy(&ata->buf, &tmp_.buf, sizeof(ata->buf));
+	// a word's place in the sector buffer: it moves two bytes at a time from 0
+	if ((ata->buf.pos >= HDD_BUFSIZE) || (ata->buf.pos & 1)) ata->buf.pos = 0;
 	memcpy(&ata->reg, &tmp_.reg, sizeof(ata->reg));
 }
 
@@ -1651,6 +1702,7 @@ static void ext_saa(saaChip* saa, const unsigned char* p, size_t n) {
 	memcpy(saa->chan, tmp_.chan, sizeof(saa->chan));
 	memcpy(saa->noiz, tmp_.noiz, sizeof(saa->noiz));
 	memcpy(saa->env, tmp_.env, sizeof(saa->env));
+	saa_snap_check(saa);
 }
 
 // set when the card in the file is the other model: its CPU and RAM are not taken
@@ -1756,7 +1808,12 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 			// after NEXT: a change of its video timing sets the clock's rate anew
 			case XR_NCLK: fld_get(comp, fld_nclk, p, n); break;
-			case XR_RTC: if (ext_is_next(comp)) fld_get(comp->rtc, fld_rtc, p, n); break;
+			case XR_RTC:
+				if (ext_is_next(comp)) {
+					fld_get(comp->rtc, fld_rtc, p, n);
+					comp->rtc->ptr &= 0x3f;		// one of its 64 registers, as the chip wraps it
+				}
+				break;
 			case XR_SDCD:
 				if (ext_is_next(comp)) ext_card_load(&szxCardLast, p, n);
 				break;
@@ -1773,6 +1830,8 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				int whole = (comp->nsPerTickFixed > 0) && !(comp->nsPerTickFixed % vid->nsPerDotFixed);
 				fld_get(vid, fld_vclk, p, n);
 				if (!whole) vid->tickWhole = 0;	// the file's only where it holds here too
+				// the dot short of whole, in the range VID's is kept in
+				if ((vid->clkFixed < 0) || (vid->clkFixed >= vid->nsPerDotFixed * SZX_DOTS_HELD)) vid->clkFixed = 0;
 				break;
 			}
 			case XR_TS:
@@ -1785,7 +1844,12 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 					if (cur) comp->ts->curChip = cur;
 				}
 				break;
-			case XR_BEEP: fld_get(comp->beep, fld_beep, p, n); break;
+			case XR_BEEP:
+				fld_get(comp->beep, fld_beep, p, n);
+				// the wave the beeper makes of itself is never on (bcReset), whatever the file says
+				comp->beep->perH = comp->beep->perL = 0;
+				comp->beep->pcount = 0;
+				break;
 			case XR_SAA:
 				if (comp->saa && comp->saa->enabled) ext_saa(comp->saa, p, n);
 				break;
@@ -1817,10 +1881,16 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				if (comp->ide && (comp->ide->type != IDE_NONE)) fld_get(comp->ide, fld_ide, p, n);
 				break;
 			case XR_SMNV:
-				if (comp->ide && comp->ide->smuc.nv) fld_get(comp->ide->smuc.nv, fld_nv, p, n);
+				if (comp->ide && comp->ide->smuc.nv) {
+					fld_get(comp->ide->smuc.nv, fld_nv, p, n);
+					comp->ide->smuc.nv->adr &= NV_SIZE - 1;	// inside its 2 KB, as the chip wraps it
+				}
 				break;
 			case XR_SDC:
-				if (comp->sdc) fld_get(comp->sdc, fld_sdc, p, n);
+				if (comp->sdc) {
+					fld_get(comp->sdc, fld_sdc, p, n);
+					ext_sdc_check(comp->sdc);
+				}
 				break;
 			case XR_DIV: ext_div(comp, p, n); break;
 			case XR_ZC: ext_zc(comp, p, n); break;
@@ -1862,6 +1932,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 						card->lock = keep.lock;
 						card->sdhc = keep.sdhc;
 						card->spec = 1;
+						ext_sdc_check(card);
 					}
 				} else if ((idx = xr_slot(id, XR_ATA, 2)) >= 0) {
 					if (comp->ide && (comp->ide->type != IDE_NONE))
@@ -1870,6 +1941,17 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 					xlog(XLG_FILE, XLL_DEBUG, "szx: record %.4s of a newer build skipped", (const char*)&id);
 				}
 				break;
+		}
+	}
+	// the Next's DMA, once NCLK has put its clock back
+	if (same && ext_is_next(comp)) nx_dma_snap_check(comp);
+	// the step FDC and FDCP left, one of the plan's; out of it, or in no table's plan, the command ends
+	if (same && comp->dif && comp->dif->fdc->plan) {
+		FDC* fdc = comp->dif->fdc;
+		int steps = dif_plan_steps(comp->dif);
+		if ((fdc->pos < 0) || (fdc->pos >= steps)) {
+			fdc->plan = NULL;
+			fdc->pos = 0;
 		}
 	}
 	// the Beta's HLD is every drive's motor: an older file kept the selected one's alone
@@ -1910,7 +1992,8 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 		if ((id == XR_TAPE) && tape_too && comp->tape->blkCount) {
 			Tape* tape = comp->tape;
 			EXT_TAKE(Tape, tape, fld_tape, p, n)
-			if (tmp_.block > tape->blkCount) continue;	// == : run out, as tapNextBlock leaves it
+			// == : run out, as tapNextBlock leaves it
+			if ((tmp_.block < 0) || (tmp_.block > tape->blkCount)) continue;
 			tape->on = tmp_.on;
 			tape->rec = tmp_.rec;
 			tape->isData = tmp_.isData;
@@ -1941,7 +2024,11 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 			tape->nsCalm = tmp_.nsCalm;
 			tape->volPlay = tmp_.volPlay;
 			tape->block = tmp_.block;
-			tape->pos = tmp_.pos;
+			// a signal of the block, or the place just past its last; a run-out tape plays no
+			// block (one recording past its end goes into a block of its own)
+			int sigs = (tmp_.block < tape->blkCount) ? (int)tape->blkData[tmp_.block].sigCount : 0;
+			tape->pos = ((tmp_.pos >= 0) && (tmp_.pos <= sigs)) ? tmp_.pos : 0;
+			if ((tmp_.block == tape->blkCount) && !tmp_.rec) tape->on = 0;
 			tape->sigLen = tmp_.sigLen;
 		} else if ((id == XR_DIF) && comp->dif && (comp->dif->type != DIF_NONE)) {
 			// putting a disk in starts its door closing; the snapshot's had closed

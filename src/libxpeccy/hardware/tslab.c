@@ -590,6 +590,8 @@ static int ts_blit(int src, int dst, int add, int sat, int asz) {
 // The transfer runs on the DRAM cycles nobody else wants (arbiter.v: video, cpu, tiles and
 // sprites come first), and on the device's own time for SPI and IDE: DRAM cycles a word takes,
 // and dots the device takes, per W/R:DDEV
+// W/R:DDEV that exist: ram, spi, ide, fill, add-blit, blit, and back, cram, sfile
+#define TS_DMA_DEVS	0x3e5e
 static const unsigned char tsDmaDram[16] = {0,2,1,1,1,0,3,0, 0,3,1,1,1,1,0,0};
 static const unsigned char tsDmaDots[16] = {0,0,8,2,0,0,0,0, 0,0,8,2,0,0,0,0};
 
@@ -720,6 +722,19 @@ static void ts_dma_run(Computer* comp, int ns) {
 	if (comp->tsconf.dma.time > devc) comp->tsconf.dma.time = devc;
 }
 
+// A transfer in progress: a device it runs and counts as the ports set them (DMALen, DMANum
+// + 1), or none - a start sets them all again; its banked time what a run leaves
+void ts_dma_snap_check(Computer* comp) {
+	struct tsDma* d = &comp->tsconf.dma;
+	if (d->act && ((d->dev > 15) || !((TS_DMA_DEVS >> d->dev) & 1) || (d->len < 1) || (d->len > 0xff + 1)
+			|| (d->bursts < 0) || (d->bursts > 0xff + 1) || (d->word < 0) || (d->word >= d->len)))
+		d->act = 0;
+	if (d->act && ((d->free < 0) || (d->free > tsDmaDram[d->dev] * 448))) d->free = 0;
+	if (d->act && ((d->time < 0) || (d->time > tsDmaDots[d->dev]))) d->time = 0;
+	if ((d->frac < 0) || (d->frac >= comp->vid->nsPerDotFixed)) d->frac = 0;
+	if ((comp->tsconf.cpuDram < 0) || (comp->tsconf.cpuDram > 0x10000)) comp->tsconf.cpuDram = 0;
+}
+
 void ts_sync(Computer* comp, int ns) {
 	zx_sync_in(comp, ns);
 	if (comp->zifi->on && zifi_irq_live(comp->zifi, comp->vid->inten)) zifi_step(comp);
@@ -732,8 +747,7 @@ void ts_sync(Computer* comp, int ns) {
 void tsOut27AF(Computer* comp, int port, int val) {
 	int asz = (val & 0x08) ? 1 : 0;
 	int dev = ((val & 0x80) >> 4) | (val & 0x07);
-	// W/R:DDEV that exist: ram, spi, ide, fill, add-blit, blit, and back, cram, sfile
-	if (!((0x3e5e >> dev) & 1)) {
+	if (!((TS_DMA_DEVS >> dev) & 1)) {
 		xlog(XLG_HW, XLL_DEBUG, "0x27AF: unsupported src-dst: %.2X", val & 0x87);
 		return;
 	}

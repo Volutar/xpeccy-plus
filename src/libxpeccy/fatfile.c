@@ -15,6 +15,9 @@ typedef struct {
 	unsigned int dataStart;		// cluster 2
 	unsigned int clusters;
 	int fat32;
+	// where the last walk down a chain got to: its first cluster, the k-th cluster of it
+	// and that cluster, so a directory read sector by sector walks its chain once
+	unsigned int walkFrom, walkK, walkClust;
 } fatVol;
 
 typedef struct {
@@ -84,11 +87,21 @@ static unsigned int fat_next(fatVol* v, unsigned int c, unsigned char* s) {
 // the n-th sector of a directory or file starting at clust; 0 past its end
 static unsigned int fat_sector(fatVol* v, unsigned int clust, unsigned int n, unsigned char* s) {
 	if (!clust) return (n < v->rootSecs) ? v->base + v->rootStart + n : 0;
-	for (unsigned int k = n / v->spc; k; k--) {
-		clust = fat_next(v, clust, s);
-		if (!clust) return 0;
+	unsigned int k = n / v->spc;
+	unsigned int at = 0;
+	unsigned int c = clust;
+	if (v->walkClust && (v->walkFrom == clust) && (v->walkK <= k)) {
+		at = v->walkK;
+		c = v->walkClust;
 	}
-	return v->base + v->dataStart + (clust - 2) * v->spc + n % v->spc;
+	for (; at < k; at++) {
+		c = fat_next(v, c, s);
+		if (!c) return 0;
+	}
+	v->walkFrom = clust;
+	v->walkK = k;
+	v->walkClust = c;
+	return v->base + v->dataStart + (c - 2) * v->spc + n % v->spc;
 }
 
 static int name_eq(const char* a, int alen, const char* b) {
@@ -280,7 +293,8 @@ int fat_read_file(fatSector rd, void* ctx, const char* path, unsigned char* buf,
 		if (!e.isdir || !fat_find(&v, e.clust, path, len, &e, s)) return -1;
 		path += len;
 	}
-	if (e.isdir) return -1;
+	// no file of a card's firmware is 2 GB; past that the length is no int
+	if (e.isdir || (e.size > 0x7fffffffu)) return -1;
 	int got = 0;
 	unsigned int clust = e.clust;
 	while ((got < max) && ((unsigned int)got < e.size) && (clust >= 2)) {

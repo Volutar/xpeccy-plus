@@ -66,19 +66,33 @@ static float db(double v) {
 	return (float)pow(10.0, v / 20.0);
 }
 
-// mono FLAC at the pack's rate
+// what is left of the pack being read, in samples (DSND_PACK_SECONDS)
+static thread_local long long packLeft = 0;
+
+// mono FLAC at the pack's rate, DSND_SECONDS at most and what is left of the pack
 static bool decode(const std::string& name, const std::vector<unsigned char>& d, int rate, Pcm& out, std::string& err) {
-	unsigned ch = 0, sr = 0;
-	drflac_uint64 n = 0;
-	drflac_int16* s = drflac_open_memory_and_read_pcm_frames_s16(d.data(), d.size(), &ch, &sr, &n, NULL);
-	if (!s) {
+	drflac* f = drflac_open_memory(d.data(), d.size(), NULL);
+	if (!f) {
 		err = name + ": not a FLAC it can read";
 		return false;
 	}
-	bool ok = (ch == 1) && ((int)sr == rate);
-	if (ok) out.assign(s, s + n);
-	drflac_free(s, NULL);
+	bool ok = (f->channels == 1) && ((int)f->sampleRate == rate);
 	if (!ok) err = name + ": not mono at " + std::to_string(rate) + " Hz";
+	const drflac_uint64 most = std::min((drflac_uint64)rate * DSND_SECONDS, (drflac_uint64)std::max(packLeft, 0LL));
+	if (ok && (f->totalPCMFrameCount <= most)) {
+		// the length the stream gives, one more to see it ends there; unknown: the most
+		const drflac_uint64 want = ((f->totalPCMFrameCount > 0) ? f->totalPCMFrameCount : most) + 1;
+		out.resize(want);
+		out.resize(drflac_read_pcm_frames_s16(f, want, out.data()));
+		out.shrink_to_fit();
+	}
+	if (ok && ((f->totalPCMFrameCount > most) || (out.size() > most))) {
+		err = name + ": too long (" + std::to_string((int)DSND_SECONDS / 60) + " minutes a recording, "
+			+ std::to_string((int)DSND_PACK_SECONDS / 60) + " a pack)";
+		ok = false;
+	}
+	if (ok) packLeft -= (long long)out.size();
+	drflac_close(f);
 	return ok;
 }
 
@@ -146,11 +160,17 @@ static bool read_steps(const FileReader& rd, const std::string& spec, Pack& pk, 
 			return false;
 		}
 	}
+	long taken = 0;		// the samples the steps copy: a take's about once, twice at most
 	for (long i = lo; i <= hi; i++) {
 		const std::vector<long>& r = rows[i];
 		long a = r[0] - base, e = r[1] - base, b = r[2] - base, c = r[3] - base;
 		if ((a < 0) || (a > b) || (b > c) || (c > e) || (e > (long)o.size())) {
 			err = w[1] + ": a step outside " + w[0];
+			return false;
+		}
+		taken += e - a;
+		if (taken > 2 * (long)o.size()) {
+			err = w[1] + ": steps over each other";
 			return false;
 		}
 		Pcm h(o.begin() + a, o.begin() + b);
@@ -268,6 +288,7 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	gain[PART_DISK] = db(num("gain.disk", 0, -60, 24));
 	level = db(num("level", 0, -60, 24));
 	if (!err.empty()) return false;
+	packLeft = (long long)rate * DSND_PACK_SECONDS;
 	if (!read_steps(rd, sIn, *this, DIR_IN, err) || !read_steps(rd, sOut, *this, DIR_OUT, err)
 			|| !read_seek(rd, mIn, *this, DIR_IN, err) || !read_seek(rd, mOut, *this, DIR_OUT, err)
 			|| !read_list(rd, "motor.start", ms, rate, motorStart, err)

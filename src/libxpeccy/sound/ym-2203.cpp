@@ -270,7 +270,22 @@ public:
 		if (m_state.empty()) return;
 		ymfm::ymfm_saved_state ss(m_state, false);
 		save_restore(ss);
+		// a state no chip is in (no prescale, an envelope state past the rate table's) starts it over
+		if (!sane()) {
+			reset();
+			pack();
+			return;
+		}
 		set_period();			// follows the prescale, which the engine holds
+	}
+
+	bool sane() const {
+		uint32_t pre = m_fm.clock_prescale();
+		if ((pre != 2) && (pre != 3) && (pre != 6)) return false;
+		if (m_frac > 0xffffffffULL) return false;
+		for (uint32_t o = 0; o < engine::OPERATORS; o++)
+			if ((int)m_fm.debug_operator(o)->debug_eg_state() > (int)ymfm::EG_RELEASE) return false;
+		return true;
 	}
 
 	// the field list is fixed, so every pack writes the same number of bytes:

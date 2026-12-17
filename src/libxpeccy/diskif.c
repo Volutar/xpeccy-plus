@@ -288,10 +288,10 @@ DiskIF* difCreate(int type, cbirq cb, void* p) {
 	return dif;
 }
 
-extern fdcCall* const vgPlans[];	// wd1793.c
-extern fdcCall* const uPlans[];		// upd765.c
+extern const fdcPlan vgPlans[];		// wd1793.c
+extern const fdcPlan uPlans[];		// upd765.c
 
-static fdcCall* const* dif_plans(DiskIF* dif) {
+static const fdcPlan* dif_plans(DiskIF* dif) {
 	switch (dif->type) {
 		case DIF_BDI: return vgPlans;
 		case DIF_P3DOS: return uPlans;
@@ -302,20 +302,26 @@ static fdcCall* const* dif_plans(DiskIF* dif) {
 // The controller's command in progress, as a number a snapshot can keep: 0 is
 // none, n the plan at n - 1 in the controller's table, -1 one not in it
 int dif_plan_id(DiskIF* dif) {
-	fdcCall* const* tab = dif_plans(dif);
+	const fdcPlan* tab = dif_plans(dif);
 	int i;
 	if (!tab || !dif->fdc->plan) return 0;
-	for (i = 0; tab[i]; i++)
-		if (dif->fdc->plan == tab[i]) return i + 1;
+	for (i = 0; tab[i].plan; i++)
+		if (dif->fdc->plan == tab[i].plan) return i + 1;
 	return -1;
 }
 
+// the steps of the command in progress, -1 for a plan not in the controller's table
+int dif_plan_steps(DiskIF* dif) {
+	int id = dif_plan_id(dif);
+	return (id > 0) ? dif_plans(dif)[id - 1].len : -1;
+}
+
 void dif_plan_set(DiskIF* dif, int id) {
-	fdcCall* const* tab = dif_plans(dif);
+	const fdcPlan* tab = dif_plans(dif);
 	int i;
 	if (!tab) return;
-	for (i = 0; tab[i] && (i + 1 < id); i++);
-	dif->fdc->plan = (id > 0) && tab[i] ? tab[i] : NULL;
+	for (i = 0; tab[i].plan && (i + 1 < id); i++);
+	dif->fdc->plan = (id > 0) ? tab[i].plan : NULL;
 }
 
 // The controller takes its time in any pieces alike, so a run of steps can hand

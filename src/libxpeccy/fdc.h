@@ -65,6 +65,13 @@ typedef struct {
 
 typedef struct FDC FDC;
 typedef void(*fdcCall)(FDC*);
+// A plan a command can run, with its steps: a plan ends in a step that goes on to another,
+// not in NULL, so a snapshot's step is checked against len (dif_plan_steps)
+typedef struct {
+	fdcCall* plan;
+	int len;
+} fdcPlan;
+#define FDC_PLAN(p) {p, (int)(sizeof(p) / sizeof((p)[0]))}
 
 struct FDC {
 	const int id;
@@ -178,6 +185,7 @@ void difSetDrives(DiskIF*, int);	// how many drives are on the cable, from A
 // the plan in progress as a number a snapshot can keep, -1: one not known
 int dif_plan_id(DiskIF*);
 void dif_plan_set(DiskIF*, int);
+int dif_plan_steps(DiskIF*);
 // The uPD765 plans' layout a snapshot keeps with the step: 1 since Read Data and
 // Read Track check the data CRC in a step of their own. upd_plan_v0() moves a step
 // of layout 0 (2026.9) to where it is now.

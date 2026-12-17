@@ -11,6 +11,7 @@ void xEspLine::reset() {
 void xEspLine::snap(espSnap& s) {
 	size_t n = tr.size();
 	s.v("line.n", n);
+	if (s.loading && (n > s.keys() / 2)) n = 0;	// two keys an edge: no more edges than that
 	if (s.loading) tr.assign(n, Edge{0, 1});
 	for (size_t i = 0; i < tr.size(); i++) {
 		s.v("line.edge" + std::to_string(i), tr[i].t);
@@ -22,6 +23,15 @@ void xEspLine::snap(espSnap& s) {
 	s.v("line.inFrame", inFrame);
 	s.v("line.t0", t0);
 	s.v("line.hunt", hunt);
+	if (!s.loading) return;
+	// times far below 2^53, where a double tells edges apart, as put() makes them; else idle
+	const long long far = 1LL << 52;
+	bool ok = (known > -far) && (known < far) && (hunt > -far) && (hunt < far) && (t0 > -(double)far) && (t0 < (double)far);
+	for (size_t i = 0; i < tr.size(); i++) {
+		ok = ok && (tr[i].t > -far) && (tr[i].t < far);
+		tr[i].lv &= 1;
+	}
+	if (!ok) reset();
 }
 
 void xEspLine::setRate(double bitEdges, int fr) {

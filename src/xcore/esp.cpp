@@ -517,6 +517,7 @@ static void esp_main_snap(espSnap& s) {
 	if (s.loading) E.hook = esp_tcp_hook_of(hook);
 	size_t n = E.out.size();
 	s.v("out", n);
+	if (s.loading && (n > s.keys() / 4)) n = 0;	// four keys a message: no more messages than that
 	if (s.loading) E.out.assign(n, espMsg());
 	for (size_t i = 0; i < E.out.size(); i++) {
 		std::string k = "out" + std::to_string(i) + ".";
@@ -532,6 +533,15 @@ static void esp_main_snap(espSnap& s) {
 	s.v("rst0", E.rst0);
 	s.v("ioOut", E.ioOut);
 	s.v("ioLevel", E.ioLevel);
+	if (!s.loading) return;
+	// what the module keeps in range itself: a place in "AT+RST\r\n" (rst[9]), a rate esp_actual
+	// gives (none divided by zero), and the bytes waiting as the messages hold them
+	if (E.rstAt > 7) E.rstAt = 0;
+	E.outBytes = 0;
+	for (espMsg& m : E.out) {
+		if (!((m.baud >= 1.0) && (m.baud <= 80e6))) m.baud = esp_actual(E.baud);
+		E.outBytes += m.b.size();
+	}
 }
 
 // A load before the module is plugged in (the program's start, a machine switched to the
