@@ -12,6 +12,8 @@
 #include <string.h>
 
 #include "spectrum.h"
+#include "filetypes/filetypes.h"
+#include "filetypes/szx.h"
 
 static int failures;
 
@@ -178,6 +180,28 @@ static void zx48_nemo(void) {
 	compDestroy(comp);
 }
 
+// an .szx brings back the device the head register picked; a file of an older build,
+// with no such field, the master
+static void szx_device(int slave, int old) {
+	Computer* comp = machine("Pentagon", MEM_128K, IDE_NEMO);
+	char buf[128];
+	szxBuf b;
+	comp->ide->curDev = slave ? comp->ide->slave : comp->ide->master;
+	int err = szx_build(comp, &b);
+	if (old) {
+		// the key renamed: a field this build does not know, as an older build's file
+		for (size_t i = 0; i + 6 <= b.len; i++)
+			if (!memcmp(b.data + i, "\x05slave", 6)) b.data[i + 5] = 'X';
+	}
+	comp->ide->curDev = slave ? comp->ide->master : comp->ide->slave;	// the other one before the load
+	err = err || b.fail || loadSZX_buf(comp, b.data, b.len);
+	snprintf(buf, sizeof(buf), "%s selected, %s: the %s after a load", slave ? "slave" : "master",
+		old ? "no field" : "saved", (old || !slave) ? "master" : "slave");
+	check(buf, !err && (comp->ide->curDev == ((slave && !old) ? comp->ide->slave : comp->ide->master)));
+	free(b.data);
+	compDestroy(comp);
+}
+
 int main(void) {
 	printf("== decode\n");
 	board("ScorpionTP", MEM_256K, IDE_SMUC, "Scorpion Turbo+, SMUC");
@@ -189,5 +213,9 @@ int main(void) {
 	bus_line("Plus3", MEM_128K, IDE_SMUC2, 0xffba, 0, "+3, SMUC 2.x #FFBA");
 	zx128_nemo();
 	zx48_nemo();
+	printf("== snapshot\n");
+	szx_device(0, 0);
+	szx_device(1, 0);
+	szx_device(1, 1);
 	return failures ? 1 : 0;
 }
