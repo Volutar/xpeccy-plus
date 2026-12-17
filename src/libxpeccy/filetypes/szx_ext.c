@@ -1461,13 +1461,13 @@ static void ext_comp(Computer* comp, const unsigned char* p, size_t n) {
 	// the frames since reset, which run-ahead takes % its keep by: not negative
 	if (comp->frmCount < 0) comp->frmCount = 0;
 	if (comp->hw->id == HW_TSLAB) ext_ts_dma_check(comp);
-	// the board's own turbo, set from its port, through what works out the timings: one a
-	// board's port sets (1, 2, 4 or 8), as a tiny one made the tick endless (a hung frame)
+	// the board's own turbo, set from its port or a turbo step, through what works out the
+	// timings: one of the range the steps take (0.1..8), as a tiny one made the tick endless
 	double was = comp->hwMul;
 	int debt = comp->waitDebt;
 	int paid = comp->waitPaid;
 	comp->hwMul = mul;
-	if ((was == 1) || (was == 2) || (was == 4) || (was == 8)) compSetHwTurbo(comp, was);
+	if ((was >= 0.1) && (was <= 8)) compSetHwTurbo(comp, was);
 	// a turbo change runs the core's init, which drops the debt the snapshot carries
 	comp->waitDebt = debt;
 	comp->waitPaid = paid;
