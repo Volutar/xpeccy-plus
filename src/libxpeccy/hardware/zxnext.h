@@ -52,14 +52,16 @@ static inline int nx_far(long long t, long long at, long long w) {
 		: ((unsigned long long)t - (unsigned long long)at > (unsigned long long)w);
 }
 
-// How far, in whole frames of f, a time further than w behind now moves on: to two or three
-// frames back. The picture, the sprite pass and the copper run only while the picture is
+// How far, in frames of f, a time 34 frames or more behind now moves on: by 32 frames at a
+// time - the flash's period, and the sprite buffers' two - to 2..33 frames back, which a load
+// runs again. The picture, the sprite pass and the copper run only while the picture is
 // drawn, so they fall behind by any number of frames over a still frame or frames not drawn,
 // with what they read as it was (a write runs them up to itself first): each frame went as
-// the last, and its place in the frame is what counts. 0 for a time within w, or ahead
-static inline unsigned long long nx_frames_on(long long t, long long now, long long w, long long f) {
-	if ((t >= now) || !nx_far(t, now, w)) return 0;
-	return (((unsigned long long)now - (unsigned long long)t) / (unsigned long long)f - 2) * (unsigned long long)f;
+// the last. 0 for a time nearer, or ahead
+static inline unsigned long long nx_frames_on(long long t, long long now, long long f) {
+	unsigned long long k = ((unsigned long long)now - (unsigned long long)t) / (unsigned long long)f;
+	if ((t >= now) || (k < 34)) return 0;
+	return ((k - 2) & ~31ULL) * (unsigned long long)f;
 }
 
 // t moved on by n, as the machine's times wrap

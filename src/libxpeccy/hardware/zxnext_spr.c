@@ -432,7 +432,7 @@ void nxs_snap_check(Computer* comp, long long now, long long w) {
 	if ((SP.st > NXS_PROCESS) || ((SP.st == NXS_PROCESS) && (wd != 1) && (wd != 2) && (wd != 4) && (wd != 8)))
 		SP.st = NXS_IDLE;
 	long long L4 = (long long)nx_tim(comp)->L * 4;
-	unsigned long long on = nx_frames_on(SP.passSw, now, w, nx_frame_edges(comp));
+	unsigned long long on = nx_frames_on(SP.passSw, now, nx_frame_edges(comp));
 	if (on) {
 		SP.passSw = nx_on(SP.passSw, on);
 		SP.passR = nx_on(SP.passR, on);

@@ -3149,7 +3149,7 @@ void next_snap_loaded(Computer* comp, int vmode) {
 	}
 	long long now = nx_on(0, (unsigned long long)NX.frameBase * 4);
 	long long w = nx_snap_window(comp);
-	NX.copT = nx_on(NX.copT, nx_frames_on(NX.copT, now, w, nx_frame_edges(comp)));
+	NX.copT = nx_on(NX.copT, nx_frames_on(NX.copT, now, nx_frame_edges(comp)));
 	if (nx_far(NX.copT, now, w)) NX.copT = now;
 	if ((NX.lineChk > now) && nx_far(NX.lineChk, now, w)) NX.lineChk = 0;
 	if ((NX.ctc.t != -1) && nx_far(NX.ctc.t, now, w)) NX.ctc.t = -1;

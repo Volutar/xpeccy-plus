@@ -2235,7 +2235,7 @@ int nxv_snap_ok(Computer* comp) {
 	long long w = (long long)nx_tim(comp)->L * NX_SNAP_LINES;
 	if ((V.upAt != -1) && nx_far(V.upAt, NX.frameBase, w)) return 0;
 	if (!V.live) return 1;
-	unsigned long long on = nx_frames_on(V.lastDot, NX.frameBase, w, nx_frame_edges(comp) / 4);
+	unsigned long long on = nx_frames_on(V.lastDot, NX.frameBase, nx_frame_edges(comp) / 4);
 	V.cur = nx_on(V.cur, on);
 	V.lastDot = nx_on(V.lastDot, on);
 	if (nx_far(V.cur, NX.frameBase, w) || nx_far(V.lastDot, NX.frameBase, w)) return 0;
