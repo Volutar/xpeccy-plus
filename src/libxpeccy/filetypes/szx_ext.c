@@ -1659,6 +1659,8 @@ static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
 	ata->intrq = tmp_.intrq;
 	ata->lba = tmp_.lba;
 	memcpy(&ata->buf, &tmp_.buf, sizeof(ata->buf));
+	// a word's place in the sector buffer: it moves two bytes at a time from 0
+	if ((ata->buf.pos >= HDD_BUFSIZE) || (ata->buf.pos & 1)) ata->buf.pos = 0;
 	memcpy(&ata->reg, &tmp_.reg, sizeof(ata->reg));
 }
 
