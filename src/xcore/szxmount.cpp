@@ -340,7 +340,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		if (szx_session && fresh)
 			sessionMedia[slot] = {true, media_gen(comp, slot), QByteArray((const char*)m->data, (int)m->size)};
 		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
-		if ((foreign && fresh && !name.isEmpty()) || (m->foreign && !szx_session))
+		if ((foreign && fresh && !name.isEmpty()) || (m->foreign && fresh && !szx_session))
 			foreignMedia[slot] = {true, media_gen(comp, slot)};
 		// read whole, and the drive has the name; with none it is the drive's file
 		if (name.isEmpty()) temp.path.clear();

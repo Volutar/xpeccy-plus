@@ -1630,8 +1630,8 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->fmode = t->fmode;
 	fdc->cnt = t->cnt;
 	// Kept as the file has them within a revolution, as a rollback's STATE must: a step's
-	// lateness leaves wait and tns a piece below 0 (fdcSync), a write's hold runs below 0 up to
-	// the index. Past it hold would outlast tns's cap, and a byte would wait for good
+	// lateness leaves wait and tns a piece below 0 (fdcSync), a write's hold stops within a step
+	// below 0. Past it hold would outlast tns's cap, and a byte would wait for good
 	fdc->wait = (t->wait < -FDC_TURN_MOST) ? -FDC_TURN_MOST : t->wait;
 	fdc->tns = (t->tns < -FDC_TURN_MOST) ? -FDC_TURN_MOST
 		: (t->tns > FDC_TNS_MOST) ? FDC_TNS_MOST : t->tns;	// as fdcSync leaves it
