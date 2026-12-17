@@ -99,9 +99,15 @@ static int media_slot(const szxMedia* m) {
 	return (m->kind == SZX_MED_TAPE) ? 4 : (m->drive & 3);
 }
 
-// two names of one file; in a session, of one string
+// two names of one file; in a session, of one string. A file not there has no canonical
+// name ("" for any): two such are one only as the same name
 static bool szx_same_file(const QString& a, const QString& b) {
-	return szx_session ? (a == b) : (arc_canonical(a) == arc_canonical(b));
+	if (szx_session) return a == b;
+	const QString ca = arc_canonical(a);
+	const QString cb = arc_canonical(b);
+	if (ca.isEmpty() || cb.isEmpty())
+		return QDir::cleanPath(QDir::fromNativeSeparators(a)) == QDir::cleanPath(QDir::fromNativeSeparators(b));
+	return ca == cb;
 }
 
 // The slot already holds the carried image: the same name, the same bytes. One a STATE put
