@@ -163,8 +163,10 @@ struct szxTemp {
 // The tape and the disks an .szx links to or carries, then its Next's card. A link that does
 // not resolve is looked for beside the snapshot, as Spectaculator writes plain names too; a
 // carried image is written out to a file first, and goes in under the name it had when the
-// file says it. See szx_exact for what is left in. A carried disk is unsaved if it was when
-// saved, or if its file is gone: the question on exit is where it gets back to a file.
+// file says it and is a save of ours (as the card question goes); from elsewhere, under the
+// snapshot's name, so a save never writes to a place the file named. See szx_exact for what
+// is left in. A carried disk is unsaved if it was when saved, or if its file is gone: the
+// question on exit is where it gets back to a file.
 // Nothing is taken out for what the snapshot did not have, but in a session.
 int szx_mount(Computer* comp, const QString& snap) {
 	const szxMedia* med;
@@ -178,6 +180,8 @@ int szx_mount(Computer* comp, const QString& snap) {
 	int gone = 0;		// ...and has no file left under its name
 	int named = 0;		// drives the snapshot's disk went into (bit 4: the tape)
 	int put = 0;		// media in
+	// a carried image goes in under its own name (a session's only says it, media_session)
+	const bool ownNames = count && (szx_session || szx_exact || szx_own_save(snap));
 	for (int i = 0; i < count; i++) {
 		const szxMedia* m = &med[i];
 		const int slot = media_slot(m);
@@ -195,19 +199,23 @@ int szx_mount(Computer* comp, const QString& snap) {
 			continue;
 		}
 		bool ours = false;	// a file of our temporary folder's
+		bool inPlace = false;
 		if (m->data && !link.isEmpty()) {
 			const char* in = media_path(comp, slot);
-			if (szx_exact ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link))) {
-				path = name = link;		// in its place already
-			} else {
-				QString err;
-				QString entry;
-				QString base = szx_session ? szx_host_base(link)
-					: QFileInfo(arc_split(link, nullptr, &entry) ? entry : link).completeBaseName();
-				path = arc_temp_file(base + "." + ext, &err);
-				name = link;
-				ours = true;
-			}
+			inPlace = szx_exact ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link));
+			if (!inPlace && !ownNames)
+				xlog(XLG_FILE, XLL_INFO, "szx: the carried image of %s goes in under the snapshot's name", m->path);
+		}
+		if (inPlace) {
+			path = name = link;		// in its place already
+		} else if (m->data && !link.isEmpty() && ownNames) {
+			QString err;
+			QString entry;
+			QString base = szx_session ? szx_host_base(link)
+				: QFileInfo(arc_split(link, nullptr, &entry) ? entry : link).completeBaseName();
+			path = arc_temp_file(base + "." + ext, &err);
+			name = link;
+			ours = true;
 		} else if (m->data) {
 			QString base = QFileInfo(snap).completeBaseName();
 			if (base.isEmpty()) base = (m->kind == SZX_MED_TAPE) ? "tape" : "disk";
