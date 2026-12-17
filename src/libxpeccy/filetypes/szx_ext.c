@@ -1651,6 +1651,10 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	if ((fdc->resPos < 0) || (fdc->resPos > (int)sizeof(fdc->resBuf))) fdc->resPos = 0;
 	if (fdc->resCnt < 0) fdc->resCnt = 0;
 	if (fdc->resCnt > (int)sizeof(fdc->resBuf) - fdc->resPos) fdc->resCnt = (int)sizeof(fdc->resBuf) - fdc->resPos;
+	// the bytes left of a sector or a track: what a command sets them to (a count of 2^31
+	// ran that many bytes through a ROM trap at once)
+	if ((fdc->cnt < -1) || (fdc->cnt > 0x4000)) fdc->cnt = 0;
+	if ((fdc->xfer < -1) || (fdc->xfer > 0x4000)) fdc->xfer = 0;
 	// the selected drive, out of the system register
 	if (comp->dif->type == DIF_BDI)
 		fdc->flp = fdc->flop[comp->dif->sys & 3];
