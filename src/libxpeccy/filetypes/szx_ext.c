@@ -1775,7 +1775,12 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 			// after NEXT: a change of its video timing sets the clock's rate anew
 			case XR_NCLK: fld_get(comp, fld_nclk, p, n); break;
-			case XR_RTC: if (ext_is_next(comp)) fld_get(comp->rtc, fld_rtc, p, n); break;
+			case XR_RTC:
+				if (ext_is_next(comp)) {
+					fld_get(comp->rtc, fld_rtc, p, n);
+					comp->rtc->ptr &= 0x3f;		// one of its 64 registers, as the chip wraps it
+				}
+				break;
 			case XR_SDCD:
 				if (ext_is_next(comp)) ext_card_load(&szxCardLast, p, n);
 				break;
