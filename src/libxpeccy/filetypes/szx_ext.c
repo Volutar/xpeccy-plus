@@ -1928,7 +1928,8 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 		if ((id == XR_TAPE) && tape_too && comp->tape->blkCount) {
 			Tape* tape = comp->tape;
 			EXT_TAKE(Tape, tape, fld_tape, p, n)
-			if (tmp_.block > tape->blkCount) continue;	// == : run out, as tapNextBlock leaves it
+			// == : run out, as tapNextBlock leaves it
+			if ((tmp_.block < 0) || (tmp_.block > tape->blkCount)) continue;
 			tape->on = tmp_.on;
 			tape->rec = tmp_.rec;
 			tape->isData = tmp_.isData;
@@ -1959,7 +1960,10 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 			tape->nsCalm = tmp_.nsCalm;
 			tape->volPlay = tmp_.volPlay;
 			tape->block = tmp_.block;
-			tape->pos = tmp_.pos;
+			// a signal of the block, or the place just past its last; a run-out tape plays no block
+			int sigs = (tmp_.block < tape->blkCount) ? (int)tape->blkData[tmp_.block].sigCount : 0;
+			tape->pos = ((tmp_.pos >= 0) && (tmp_.pos <= sigs)) ? tmp_.pos : 0;
+			if (tmp_.block == tape->blkCount) tape->on = 0;
 			tape->sigLen = tmp_.sigLen;
 		} else if ((id == XR_DIF) && comp->dif && (comp->dif->type != DIF_NONE)) {
 			// putting a disk in starts its door closing; the snapshot's had closed
