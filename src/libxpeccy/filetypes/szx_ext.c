@@ -1672,6 +1672,7 @@ static void ext_saa(saaChip* saa, const unsigned char* p, size_t n) {
 	memcpy(saa->chan, tmp_.chan, sizeof(saa->chan));
 	memcpy(saa->noiz, tmp_.noiz, sizeof(saa->noiz));
 	memcpy(saa->env, tmp_.env, sizeof(saa->env));
+	saa_check(saa);
 }
 
 // set when the card in the file is the other model: its CPU and RAM are not taken
