@@ -2231,7 +2231,7 @@ int nxv_snap_ok(Computer* comp) {
 	// the dots drawn, once in step, and the one the drawing is taken up from: near where the
 	// frame starts (each is drawn in a loop to now). A still frame's stand where it stopped:
 	// far behind, on by whole frames
-	long long w = (long long)nx_tim(comp)->L * NX_SNAP_LINES;
+	const long long w = nx_snap_window(comp) / 4;	// in dots
 	if ((V.upAt != -1) && nx_far(V.upAt, NX.frameBase, w)) return 0;
 	if (!V.live) return 1;
 	unsigned long long on = nx_frames_on(V.lastDot, NX.frameBase, nx_frame_edges(comp) / 4);
