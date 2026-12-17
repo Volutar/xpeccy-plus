@@ -35,6 +35,7 @@ QString palette_own_file(const QString& file) {
 
 QList<QColor> loadColors(std::string fname) {
 	QList<QColor> list;
+	if (fname.empty()) return list;		// no preset: no file to open
 	QColor col;
 	QFile file(xres_path("palettes", QString::fromLocal8Bit(fname.c_str())));
 	int i = 0;
