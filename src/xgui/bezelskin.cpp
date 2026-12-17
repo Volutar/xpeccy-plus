@@ -115,7 +115,10 @@ const int kTextMost = 256;		// a text's characters
 const int kStopsMost = 16;		// a gradient's colors
 const int kImagePixelsMost = 64000000;	// all of a skin's pictures together
 const double kPaintMost = 200;		// faces' worth of pixels the shapes paint, passes counted
-const int kRoundMost = 4000;		// corners of the rounded polygons, all together (each made anew per size)
+// rounded polygons' corners: one's, and all together (each rounded anew per size, and slowly)
+const int kRoundOneMost = 32;
+const int kRoundMost = 512;
+const int kCornersMost = 20000;		// all polygons' corners: past it the rest are not drawn
 
 QPainterPath svgPath(const QString& d);
 
@@ -338,7 +341,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	int drawn = 0;
 	QHash<QString, QImage> images;		// the pictures read, by file
 	double pixels = 0;
-	int rounded = 0;
+	int rounded = 0, corners = 0;
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
 		xBezelShape s;
@@ -434,9 +437,11 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		if (!s.color.isValid() && (s.kind != xBezelShape::Image)) continue;
 		if (s.kind == xBezelShape::Poly) {
 			if (s.points.size() < 3) continue;
+			corners += s.points.size();
+			if (corners > kCornersMost) continue;
 			if (s.radius > 0) {
 				rounded += s.points.size();
-				if (rounded > kRoundMost) s.radius = 0;	// sharp corners past the most
+				if ((s.points.size() > kRoundOneMost) || (rounded > kRoundMost)) s.radius = 0;	// sharp corners past the most
 			}
 		} else if (s.kind == xBezelShape::Text) {
 			if (s.text.isEmpty() || (s.h <= 0)) continue;
