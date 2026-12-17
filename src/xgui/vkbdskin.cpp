@@ -42,6 +42,11 @@
 
 // ---------------------------------------------------------------- helpers
 
+// a layout's most: keys with their parts, and an outline's corners (a keyboard has some 60
+// keys of a few corners; past these a load and each picture would take minutes)
+static const int kKeysMost = 512;
+static const int kOutlineMost = 64;
+
 static int fr(double v) {
 	return (int)std::floor(v + 0.5);
 }
@@ -455,6 +460,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 		icons[k] = ic;
 	}
 	rows.clear();
+	int keysMade = 0;
 	foreach(QJsonValue rv, cfg.value("rows").toArray()) {
 		QJsonObject ro = rv.toObject();
 		Row row;
@@ -469,6 +475,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				rows.clear();
 				return false;
 			};
+			if (++keysMade > kKeysMost) return fail(QString("more than %0 keys").arg(kKeysMost));
 			key.x = num(ko, "x", 0);
 			key.w = num(ko, "w", 0);
 			key.y = num(ko, "y", row.y);		// a key of its own height, off its row
@@ -524,6 +531,8 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 			}
 			// a polygon of right angles instead of the box; the box is its bounds
 			if (ko.contains("outline")) {
+				if (ko.value("outline").toArray().size() > kOutlineMost)
+					return fail(QString("an outline of more than %0 corners").arg(kOutlineMost));
 				key.outline = cleanPoly(points(ko.value("outline")));
 				if (!isRectilinear(key.outline))
 					return fail("the outline must have right angles only");
@@ -551,6 +560,7 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 			foreach(QJsonValue pv, ko.value("parts").toArray()) {
 				QJsonObject po = pv.toObject();
 				QString pw = QString("part %0: ").arg(key.parts.size());
+				if (++keysMade > kKeysMost) return fail(pw + QString("more than %0 keys").arg(kKeysMost));
 				Key part = key;
 				part.outline.clear();
 				part.x = num(po, "x", key.x);
@@ -558,6 +568,8 @@ bool VkSkin::load(const QByteArray& json, QString* err, BaseFile base) {
 				part.y = num(po, "y", key.y);
 				part.h = num(po, "h", key.h);
 				if (po.contains("outline")) {
+					if (po.value("outline").toArray().size() > kOutlineMost)
+						return fail(pw + QString("an outline of more than %0 corners").arg(kOutlineMost));
 					part.outline = cleanPoly(points(po.value("outline")));
 					if (!isRectilinear(part.outline))
 						return fail(pw + "the outline must have right angles only");
