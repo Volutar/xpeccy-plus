@@ -1909,6 +1909,8 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 		}
 	}
+	// the Next's DMA, once NCLK has put its clock back
+	if (same && ext_is_next(comp)) nx_dma_snap_check(comp);
 	// the step FDC and FDCP left, one of the plan's: a step past it was called through any
 	// pointer; out of it, or in a plan of no table, the command ends
 	if (same && comp->dif && comp->dif->fdc->plan) {

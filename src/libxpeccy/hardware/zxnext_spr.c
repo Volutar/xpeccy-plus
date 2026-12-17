@@ -419,6 +419,31 @@ int nxs_mirror(Computer* comp) {
 	return SP.mirror & 0x7f;
 }
 
+// A snapshot's sprites: the indexes ports and NRs keep masked, the buffers the pass and the
+// display take, a state the pass ends; and the pass's line near now (it runs state by state
+// from there up to now), else it starts again at the last swap
+void nxs_snap_check(Computer* comp, long long now, long long w) {
+	SP.idx &= 0x7f;
+	SP.patIdx &= 0x3fff;
+	SP.passBuf &= 1;
+	SP.dispOld &= 1;
+	SP.dispNew &= 1;
+	int wd = SP.wdelta;
+	if ((SP.st > NXS_PROCESS) || ((SP.st == NXS_PROCESS) && (wd != 1) && (wd != 2) && (wd != 4) && (wd != 8)))
+		SP.st = NXS_IDLE;
+	long long L4 = (long long)nx_tim(comp)->L * 4;
+	if ((SP.swGeo != -1) && ((SP.swVal < now - w) || (SP.swVal > now + w))) SP.swGeo = -1;	// worked out again
+	if ((SP.passSw < now - w) || (SP.passSw > now + w) || (SP.passR < now - w) || (SP.passR > now + w) || (SP.k < 0) || (SP.k > L4)) {
+		SP.passSw = nxs_swap_after(comp, now - L4);
+		SP.passR = SP.passSw - 2;
+		SP.k = 1;
+		SP.lastK = 0;
+		SP.st = NXS_IDLE;
+		SP.idleTo = 0;
+		SP.swGeo = -1;
+	}
+}
+
 void nxs_reset(Computer* comp) {
 	SP.attrIdx = 0;
 	SP.patIdx = 0;

@@ -2198,6 +2198,47 @@ void nxv_retime(Computer* comp, long long d0, int after) {
 	nxv_step(comp, &V.rx, &V.ry, 0);
 }
 
+// A snapshot's picture state: its queues' places, the fields and palettes it indexes by and
+// the dots it is at, as the drawing keeps them. 0 when one is not: nxv_reset makes it anew
+static int nxv_field_ok(int f, int v) {
+	if (f == NXF_LOOFS) return v < 16;	// LoRes' palette offset
+	if (f == NXF_FB) return v < 256;	// the fallback colour
+	return 1;
+}
+
+int nxv_snap_ok(Computer* comp) {
+	nxvHist* hs[] = {&V.hBrd, &V.hPff, &V.hShadow, &V.hSx, &V.hSy, &V.hFine,
+		&V.hTmSx, &V.hTmSy, &V.hTmMap, &V.hTmTile, &V.hTmCtl, &V.hTmAttr};
+	int i;
+	if (V.live == NXV_LIVE_ANEW) return 1;		// the file's did not fit: made anew anyway
+	if ((V.evHead < 0) || (V.evHead > V.evN) || (V.evN > NXV_EVQ)) return 0;
+	for (i = V.evHead; i < V.evN; i++) {
+		const nxvEvent* e = &V.ev[i];
+		if (e->f == NXF_PAL) {
+			if ((e->x >> 8) >= 8) return 0;
+		} else if ((e->f >= NXV_FIELDS) || !nxv_field_ok(e->f, e->v)) {
+			return 0;
+		}
+	}
+	for (i = 0; i < NXV_FIELDS; i++)
+		if (!nxv_field_ok(i, V.f[i]) || !nxv_field_ok(i, V.q[i])) return 0;
+	for (i = 0; i < (int)(sizeof(hs) / sizeof(hs[0])); i++)
+		if ((hs[i]->head >= NXV_HIST) || (hs[i]->n > NXV_HIST)) return 0;
+	if (V.hBrd.v0 > 7) return 0;
+	for (i = 0; i < NXV_HIST; i++)
+		if (V.hBrd.v[i] > 7) return 0;
+	if ((V.wrHead < 0) || (V.wrHead >= NXV_WRQ) || (V.sprKeepNew > 1)) return 0;
+	if ((V.dv.upal > 7) || (V.dv.spal > 7) || (V.dv.tmpal > 7) || (V.dv.l2pal > 7) || (V.dv.fb9 > 0x1ff)) return 0;
+	// the dots drawn, once in step: near where the frame starts (each is drawn in a loop to now)
+	if (!V.live) return 1;
+	long long w = (long long)nx_tim(comp)->L * 4096;
+	if ((V.cur < NX.frameBase - w) || (V.cur > NX.frameBase + w)) return 0;
+	if ((V.lastDot < NX.frameBase - w) || (V.lastDot > NX.frameBase + w)) return 0;
+	if ((V.upAt != -1) && ((V.upAt < NX.frameBase - w) || (V.upAt > NX.frameBase + w))) return 0;
+	if ((V.rx < 0) || (V.rx > nx_tim(comp)->L) || (V.ry < 0) || (V.ry > 1024)) return 0;
+	return 1;
+}
+
 // at a reset: what the picture reads, as the registers hold it now
 void nxv_reset(Computer* comp) {
 	nxv_col_init();

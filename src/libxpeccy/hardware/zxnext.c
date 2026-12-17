@@ -3129,6 +3129,32 @@ static const hwQuiet nx_quiet = {HWQ_ACK_NEXT, NULL, NULL, zx_devs_sync, NULL, 0
 // An SZX has put xNextState back over a machine reset for it (filetypes/szx_ext.c):
 // what is worked out of the state, again. The clock comes back after this.
 void next_snap_loaded(Computer* comp, int vmode) {
+	int i;
+	// A file's values the board keeps in range itself: indexes into its tables, queue
+	// counts, the CPU speed (8 >> speed divides). Times near the frame's start, a few
+	// thousand lines either way: each is run edge by edge up to now
+	NX.speed &= 3;
+	if ((NX.copN < 0) || (NX.copN > 4)) NX.copN = 0;
+	NX.copPc &= 0x3ff;
+	NX.coppAdr &= 0x7ff;
+	NX.copLogHead &= 7;
+	for (i = 0; i < 4; i++) NX.clipIdx[i] &= 3;
+	NX.snd.qHead &= NX_DACQ - 1;
+	if ((NX.snd.qN < 0) || (NX.snd.qN > NX_DACQ)) NX.snd.qN = 0;
+	NX.inp.adr &= 0x1ff;
+	NX.uartSel &= 1;
+	if ((NX.pulseN < 0) || (NX.pulseN > 64)) {
+		NX.pulseE = -1;
+		NX.pulseN = 0;
+	}
+	long long now = NX.frameBase * 4;
+	long long w = (long long)nx_tim(comp)->L * 4 * 4096;
+	if ((NX.copT < now - w) || (NX.copT > now + w)) NX.copT = now;
+	if (NX.lineChk > now + w) NX.lineChk = 0;
+	if ((NX.ctc.t != -1) && ((NX.ctc.t < now - w) || (NX.ctc.t > now + w))) NX.ctc.t = -1;
+	nx_uart_snap_check(comp, now, w);
+	nxs_snap_check(comp, now, w);
+	if (!nxv_snap_ok(comp)) NX.v.live = NXV_LIVE_ANEW;
 	if (NX.vmode != vmode) comp_update_timings(comp);	// the board's CLK_28 (NR 11)
 	if (NX.v.live == NXV_LIVE_ANEW) nxv_reset(comp);		// the picture's state, from the registers loaded
 	long long idle = NX.spr.idleTo;

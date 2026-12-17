@@ -62,6 +62,7 @@ static inline int nx_cop_asleep(Computer* comp, long long ts, int margin) {
 
 // the picture (zxnext_vid.c)
 void nxv_reset(Computer*);
+int nxv_snap_ok(Computer*);		// a snapshot's nxVideo holds nothing past its tables (else made anew)
 void nxv_regs(Computer*, long long);
 void nxv_pal(Computer*, int, int, long long);
 void nxv_memw(Computer*, int, int, long long);
@@ -161,6 +162,7 @@ long long nx_ctc_quiet_until(Computer*);
 // the UARTs (zxnext_uart.c)
 void nx_uart_power(Computer*);
 void nx_uart_reset(Computer*);
+void nx_uart_snap_check(Computer*, long long now, long long w);	// a snapshot's places and times in range
 void nx_uart_run(Computer*, long long);
 long long nx_uart_quiet_until(Computer*, int);
 void nx_uart_out(Computer*, int, int, long long);
@@ -188,5 +190,6 @@ void nxs_out(Computer*, int, int, long long);
 int nxs_status(Computer*, long long);
 int nxs_mirror(Computer*);
 void nxs_reset(Computer*);
+void nxs_snap_check(Computer*, long long now, long long w);	// likewise for the sprites
 
 #endif

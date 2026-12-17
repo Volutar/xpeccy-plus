@@ -232,6 +232,7 @@ void next_counters_at(Computer*, long long clk28, int* hc, int* vc, int* cvc);	/
 int next_vsync_frame_at(Computer*, long long clk28);
 void next_audio(Computer*, int* l, int* r, int* env);	// the mixer's pcm_L/R (13 bits), psg0's env_vol
 void next_snap_loaded(Computer*, int vmode);	// a snapshot put the board back; vmode: NR 11's before
+void nx_dma_snap_check(Computer*);	// after the clock is in: a DMA at work takes up from now
 int next_mmu_get(Computer*, int);
 void next_mmu_set(Computer*, int, int);
 void next_ram_size(Computer*, int size);	// the SRAM fitted, MEM_1M or MEM_2M; the map is the caller's
