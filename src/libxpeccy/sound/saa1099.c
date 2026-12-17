@@ -21,7 +21,7 @@ static unsigned char saaEnvForms[8][33] = {
 
 // A snapshot's envelopes: each form one of the eight, the place in it before its end mark
 // (a step reads the next one), and no time owed that the chip would take a second to run
-void saa_check(saaChip* saa) {
+void saa_snap_check(saaChip* saa) {
 	int i, k;
 	for (i = 0; i < 2; i++) {
 		saaEnv* env = &saa->env[i];

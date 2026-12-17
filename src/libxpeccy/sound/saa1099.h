@@ -71,4 +71,4 @@ void saaSync(saaChip*, int);
 // void saaFlush(saaChip*);
 sndPair saaVolume(saaChip*);
 void saa_settle(saaChip*);
-void saa_check(saaChip*);	// a snapshot's state made one the chip can be in
+void saa_snap_check(saaChip*);	// a snapshot's state made one the chip can be in

@@ -1478,12 +1478,14 @@ static void ext_map(Computer* comp, const unsigned char* p, size_t n) {
 	}
 }
 
+// the dots a saved draw time may hold: under one settled, a slow tick's few at most
+#define SZX_DOTS_HELD	64
 static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	Video* vid = comp->vid;
 	EXT_TAKE(Video, vid, fld_vid, p, n)
 	// the times the ray steps by, the screen page and TSConf's line set, as the drawing keeps them
 	long long dot = vid->nsPerDotFixed;
-	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * 64)) tmp_.nsDrawFixed = 0;
+	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * SZX_DOTS_HELD)) tmp_.nsDrawFixed = 0;
 	// saved walked (vid_unlazy): the calm a dot at most, the fraction owed under a ns
 	if (tmp_.nsCalmFixed > dot) tmp_.nsCalmFixed = dot;
 	if ((tmp_.nsOwedFixed < 0) || (tmp_.nsOwedFixed >= NS_TO_FIXED(1))) tmp_.nsOwedFixed = 0;
@@ -1637,8 +1639,8 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	if (fdc->resCnt < 0) fdc->resCnt = 0;
 	if (fdc->resCnt > (int)sizeof(fdc->resBuf) - fdc->resPos) fdc->resCnt = (int)sizeof(fdc->resBuf) - fdc->resPos;
 	// the bytes left of a sector: no more than the longest a command sets
-	if ((fdc->cnt < -1) || (fdc->cnt > 0x4000)) fdc->cnt = 0;
-	if ((fdc->xfer < -1) || (fdc->xfer > 0x4000)) fdc->xfer = 0;
+	if ((fdc->cnt < -1) || (fdc->cnt > flp_seclen(8))) fdc->cnt = 0;
+	if ((fdc->xfer < -1) || (fdc->xfer > flp_seclen(8))) fdc->xfer = 0;
 	// the selected drive, out of the system register
 	if (comp->dif->type == DIF_BDI)
 		fdc->flp = fdc->flop[comp->dif->sys & 3];
@@ -1700,7 +1702,7 @@ static void ext_saa(saaChip* saa, const unsigned char* p, size_t n) {
 	memcpy(saa->chan, tmp_.chan, sizeof(saa->chan));
 	memcpy(saa->noiz, tmp_.noiz, sizeof(saa->noiz));
 	memcpy(saa->env, tmp_.env, sizeof(saa->env));
-	saa_check(saa);
+	saa_snap_check(saa);
 }
 
 // set when the card in the file is the other model: its CPU and RAM are not taken
@@ -1829,7 +1831,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				fld_get(vid, fld_vclk, p, n);
 				if (!whole) vid->tickWhole = 0;	// the file's only where it holds here too
 				// the dot short of whole, in the range VID's is kept in
-				if ((vid->clkFixed < 0) || (vid->clkFixed >= vid->nsPerDotFixed * 64)) vid->clkFixed = 0;
+				if ((vid->clkFixed < 0) || (vid->clkFixed >= vid->nsPerDotFixed * SZX_DOTS_HELD)) vid->clkFixed = 0;
 				break;
 			}
 			case XR_TS:
