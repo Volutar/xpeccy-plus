@@ -619,9 +619,9 @@ static bool card_ask(int* asked, bool ask, const QString& card, const QString& f
 		} else {
 			QString c = QDir::toNativeSeparators(card);
 			QString f = QDir::toNativeSeparators(folder);
-			QString text = card.isEmpty() ? QString("This snapshot adds the folder \"%0\" to the card.").arg(f)
-				: folder.isEmpty() ? QString("This snapshot uses the card \"%0\".").arg(c)
-				: QString("This snapshot uses the card \"%0\" and the folder \"%1\".").arg(c, f);
+			QString text = card.isEmpty() ? QString("This snapshot adds the folder \"%0\" to the SD card.").arg(f)
+				: folder.isEmpty() ? QString("This snapshot uses the SD card \"%0\".").arg(c)
+				: QString("This snapshot uses the SD card \"%0\" and the folder \"%1\".").arg(c, f);
 			text += "\nAllow it? The program in the snapshot can change the files there.";
 			int held = pause_has(PR_FILE);
 			pause_add(PR_FILE);
