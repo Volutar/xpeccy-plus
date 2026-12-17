@@ -34,6 +34,8 @@ void fdcSync(FDC* fdc, int ns) {
 			fdc->tns -= late;
 		}
 	}
+	// a parked uPD765 counts on for good; capped once the piece is in, the same however cut
+	if (fdc->tns > FDC_TNS_MOST) fdc->tns = FDC_TNS_MOST;
 }
 
 void dhwSync(DiskIF* dif, int ns) {

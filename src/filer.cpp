@@ -478,12 +478,17 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false) {
 			strcpy(dc[i].ext, plus3 ? "dsk" : "udi");
 		}
 	}
+	int foreign = 0;	// names a file from elsewhere gave: so they stay after a load of this one
+	for (int slot = 0; slot < 5; slot++)
+		if (media_foreign(comp, slot)) foreign |= 1 << slot;
 	szx_set_carry(&tc, dc);
 	szx_set_links(tape.isEmpty() ? NULL : tape.constData(), dptr);
+	szx_set_foreign(foreign);
 	szx_set_machine(conf.macId.c_str());
 	int res = szx_build(comp, b);
 	szx_set_links(NULL, NULL);
 	szx_set_carry(NULL, NULL);
+	szx_set_foreign(0);
 	for (int i = 0; i < 4; i++)
 		free((void*)dc[i].data);
 	return res;
@@ -2440,13 +2445,15 @@ static bool file_can_save(Computer* comp, const char* path) {
 }
 
 // an image from an archive is offered beside the archive, under the entry's name;
-// one whose file is gone (moved since a snapshot brought it back) under its name
+// one whose file is gone (moved since a snapshot brought it back) or that a snapshot from
+// elsewhere named (media_foreign) under its name
 int save_back(Computer* comp, const char* path, int id, int drv) {
-	if (media_session(comp, (id == FG_TAPE) ? 4 : (drv & 3)))		// the host's name: where it goes is the user's to say
+	const int slot = (id == FG_TAPE) ? 4 : (drv & 3);
+	if (media_session(comp, slot))		// the host's name: where it goes is the user's to say
 		return save_file(comp, "", id, drv, 0, QFileInfo(QString::fromLocal8Bit(path)).fileName());
 	if (file_can_save(comp, path)) {
 		QString file = QString::fromLocal8Bit(path);
-		if (QFileInfo(file).isFile()) return save_file(comp, path, id, drv);
+		if (QFileInfo(file).isFile() && !media_foreign(comp, slot)) return save_file(comp, path, id, drv);
 		return save_file(comp, "", id, drv, 0, file);
 	}
 	QString img = path ? QString::fromLocal8Bit(path) : QString();

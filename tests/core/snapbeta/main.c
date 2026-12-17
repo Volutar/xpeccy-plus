@@ -16,8 +16,13 @@
 //		the track register put back (as a loader holding its track does): after a
 //		snapshot in TR-DOS it reads, after one outside it is not ready
 //
+//	bounds	a read with fast disk access, DRQ up, saved as our .szx and its FDC record made
+//		another file's: a byte's budget (hold) of 2e9 ns, a pause (wait) of INT_MIN; the
+//		read loaded from it ends, with no one taking the bytes
+//
 //	snapbeta-bench ROMDIR TMPDIR
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -382,6 +387,54 @@ static void midload(void) {
 	fdcFlag &= ~FDC_FAST;
 }
 
+// the int field key of our FDC record set to v; 0 with no such field
+static int fdc_field(szxBuf* b, const char* key, int v) {
+	size_t k = strlen(key);
+	for (size_t i = 0; i + 8 <= b->len; i++) {
+		if (memcmp(b->data + i, "FDC ", 4)) continue;
+		size_t end = i + 8 + get32(b->data + i + 4);
+		for (size_t j = i + 8; (j + 1 + k + 6 <= end) && (end <= b->len); j++) {
+			unsigned char* f = b->data + j;
+			if ((f[0] != k) || memcmp(f + 1, key, k) || (f[1 + k] != 4) || f[2 + k]) continue;
+			put32(f + 3 + k, (unsigned)v);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static void bounds_one(const char* key, int v, int frames) {
+	Computer* src = machine(1);
+	beta_seek(src, 5, 1);
+	beta(src, 0xff, 0x3c);
+	beta(src, 0x5f, 4);
+	beta(src, 0x1f, 0x80);		// Read Sector, the track register on 5 already
+	for (int i = 0; (i < 50) && !src->dif->fdc->drq; i++) run_frames(src, 1);
+	szxBuf b;
+	int err = (szx_build(src, &b) != ERR_OK) || b.fail || !fdc_field(&b, key, v);
+	Computer* comp = machine(1);
+	err = err || (loadSZX_buf(comp, b.data, b.len) != ERR_OK);
+	if (!err) szx_ext_media(comp, 0, 1);	// the drives as the program puts them back
+	int turns = !err && hld(comp);		// the fast path's: a disk turning under a loaded head
+	if (!err) run_frames(comp, frames);
+	int status = beta_in(comp, 0x1f);
+	char name[128];
+	snprintf(name, sizeof(name), "a read with DRQ up, the file's %s %d: %d ms on, %s, status %02X", key, v, frames * 20,
+		turns ? "turning" : "still", status);
+	check(name, turns && !(status & 0x01) && (status & 0x04));	// over, with Lost Data
+	free(b.data);
+	compDestroy(comp);
+	compDestroy(src);
+}
+
+static void bounds(void) {
+	printf("== bounds\n");
+	fdcFlag |= FDC_FAST;
+	bounds_one("hold", 2000000000, 150);
+	bounds_one("wait", INT_MIN, 50);
+	fdcFlag &= ~FDC_FAST;
+}
+
 int main(int argc, char** argv) {
 	if (argc < 3) {
 		fprintf(stderr, "snapbeta-bench ROMDIR TMPDIR\n");
@@ -394,6 +447,7 @@ int main(int argc, char** argv) {
 	outside();
 	inside();
 	midload();
+	bounds();
 	remove(trd);
 	return failures ? 1 : 0;
 }

@@ -108,7 +108,10 @@ What the spec leaves open, and how it is read here:
 - **Carried media**: an image written into the file (the tape as its file is, a Beta disk as
   a UDI, a +3 disk as a `.dsk`) still goes back in under its old name, which our `LINK`
   record keeps. A disk that was unsaved when the file was written, or whose file is gone,
-  comes back unsaved, so Xpeccy+ asks you to save it.
+  comes back unsaved, so Xpeccy+ asks you to save it. A file from someone else can name any
+  file on your computer, so saving an image it carried opens the Save dialog with that name.
+  Only images from your own quick saves and autosaves are saved straight back under their
+  old names.
 - **Empty drives**: if the file has no `BDSK` or `DSK` block for a drive, or no `TAPE`
   block, the drive or the tape keeps what is in it on loading, because the file says nothing
   about it. The user can keep the file's media out altogether (**Load media** on the Saves
@@ -198,6 +201,7 @@ video mean something different there.
 | `GSX `, `GSCP`, `GSRX` | General Sound beyond `GS`/`GSRP`: its ports, its CPU's hidden state, RAM past the spec's pages |
 | `TAPE` | the tape's position inside the block, the level, the pause |
 | `LINK` | a carried image's old name: `byte kind` (1 tape, 2 Beta disk, 3 +3 disk), `byte drive`, the name to the end |
+| `FRGN` | a tape or disk whose name came from a file from someone else: `byte kind`, `byte drive`, as in `LINK`; saving it opens the Save dialog |
 | `NEXT`, `NCLK`, `RTC `, `VCLK` | the ZX Spectrum Next: see below |
 | `SDCD` | the Next's SD card, named, not carried: see below |
 | `ESP ` | the Next's ESP-01 module: see below; a ZX Evolution's with ZiFi fitted too |

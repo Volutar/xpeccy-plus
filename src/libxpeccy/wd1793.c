@@ -655,7 +655,7 @@ static fdcCall vgRdTrk[] = {&vgrds00,&vgrdt00,&vgrdt01,&vgstp};
 
 void vgwrt00(FDC* fdc) {
 	fdc->wait += fdc_turbo(fdc) ? VG_TURBO_BYTE : fdc->bytedelay;
-	if (fdc_turbo(fdc) && fdc->drq) fdc->hold -= VG_TURBO_BYTE;	// fast access: a real revolution's time
+	if (fdc_turbo(fdc) && fdc->drq && (fdc->hold > 0)) fdc->hold -= VG_TURBO_BYTE;	// fast access: a real revolution's time, while any is left
 	if (vg_index(fdc)) {
 		if (fdc->drq) {				// no first byte by the index: Lost Data, nothing written (FD179X)
 			if (fdc_turbo(fdc) && (fdc->hold > 0)) return;	// the next index

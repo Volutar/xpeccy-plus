@@ -12,6 +12,8 @@
 #include <string.h>
 
 #include "spectrum.h"
+#include "filetypes/filetypes.h"
+#include "filetypes/szx.h"
 
 static int failures;
 
@@ -178,6 +180,41 @@ static void zx48_nemo(void) {
 	compDestroy(comp);
 }
 
+// an .szx brings back the device the head register picked; a file of an older build,
+// with no such field, the master
+static void szx_device(int slave, int old) {
+	Computer* comp = machine("Pentagon", MEM_128K, IDE_NEMO);
+	char buf[128];
+	szxBuf b;
+	comp->ide->curDev = slave ? comp->ide->slave : comp->ide->master;
+	int err = szx_build(comp, &b);
+	if (old) {
+		// the key renamed: a field this build does not know, as an older build's file
+		for (size_t i = 0; i + 6 <= b.len; i++)
+			if (!memcmp(b.data + i, "\x05slave", 6)) b.data[i + 5] = 'X';
+	}
+	const int want = slave && !old;
+	err = err || b.fail || loadSZX_buf(comp, b.data, b.len);
+	int whole = !err && (comp->ide->curDev == (want ? comp->ide->slave : comp->ide->master));
+	// A load resets the machine, which picks the master: our records read again with the other
+	// device picked, so the record sets the master too, not only leaves it
+	comp->ide->curDev = want ? comp->ide->master : comp->ide->slave;
+	const unsigned char* ext = NULL;
+	size_t extlen = 0;
+	for (size_t i = 8; !err && !ext && (i + 8 <= b.len); ) {
+		size_t n = b.data[i + 4] | (b.data[i + 5] << 8) | (b.data[i + 6] << 16) | ((size_t)b.data[i + 7] << 24);
+		if (!memcmp(b.data + i, "CRTR", 4) && (n > 36) && (i + 8 + n <= b.len))
+			ext = szx_ext_find(b.data + i + 8 + 36, n - 36, &extlen);	// after the creator's own 36 bytes
+		i += 8 + n;
+	}
+	if (ext) szx_ext_load(comp, ext, extlen);
+	snprintf(buf, sizeof(buf), "%s selected, %s: the %s after a load", slave ? "slave" : "master",
+		old ? "no field" : "saved", want ? "slave" : "master");
+	check(buf, whole && ext && (comp->ide->curDev == (want ? comp->ide->slave : comp->ide->master)));
+	free(b.data);
+	compDestroy(comp);
+}
+
 int main(void) {
 	printf("== decode\n");
 	board("ScorpionTP", MEM_256K, IDE_SMUC, "Scorpion Turbo+, SMUC");
@@ -189,5 +226,9 @@ int main(void) {
 	bus_line("Plus3", MEM_128K, IDE_SMUC2, 0xffba, 0, "+3, SMUC 2.x #FFBA");
 	zx128_nemo();
 	zx48_nemo();
+	printf("== snapshot\n");
+	szx_device(0, 0);
+	szx_device(1, 0);
+	szx_device(1, 1);
 	return failures ? 1 : 0;
 }
