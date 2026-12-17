@@ -1082,14 +1082,21 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 	long long copied = 0;
 	bool cut = false;
 	foreach(const QList<int>& lp, loops) {
+		if (cut) break;
+		if (lp.at(2) < 2) continue;
 		QList<ctlSub> body;
-		for (auto it = subs.lowerBound(lp.at(0)); (it != subs.end()) && (it.key() < lp.at(0) + lp.at(1)); ++it)
+		for (auto it = subs.lowerBound(lp.at(0)); (it != subs.end()) && (it.key() < lp.at(0) + lp.at(1)); ++it) {
+			if (++copied > kFileCellsMost) {
+				cut = true;
+				break;
+			}
 			body.append(it.value());
+		}
+		if (cut || body.isEmpty()) continue;
 		// up to the end of the 64K, where every copy after would land past it
 		for (int k = 1; (k < lp.at(2)) && ((long long)lp.at(0) + (long long)k * lp.at(1) < 0x10000); k++) {
 			copied += body.size();
 			if (copied > kFileCellsMost) {
-				if (!cut) xlog(XLG_FILE, XLL_WARN, "labels: loops copy more than 16 times the 64K, the rest left out");
 				cut = true;
 				break;
 			}
@@ -1101,6 +1108,7 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 			}
 		}
 	}
+	if (cut) xlog(XLG_FILE, XLL_WARN, "labels: loops copy more than 16 times the 64K, the rest left out");
 	// what a sub-block with a length leaves to the next one is its block's again
 	foreach(const ctlSub& s, subs.values()) {
 		if ((s.end >= 0) && (s.end < 0x10000) && !subs.contains(s.end) && !blocks.contains(s.end)) {
