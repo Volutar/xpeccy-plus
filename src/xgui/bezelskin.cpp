@@ -8,6 +8,7 @@
 
 #include <QDateTime>
 #include <QSet>
+#include <QHash>
 #include <QDir>
 #include <QApplication>
 #include <QFile>
@@ -110,6 +111,11 @@ const int kShapesMost = 5000;		// shapes drawn, repeats counted
 const int kPointsMost = 1000;		// a polygon's corners
 const int kPathMost = 20000;		// a path's characters
 const double kHolesMost = 200000;	// holes over the whole face
+const int kTextMost = 256;		// a text's characters
+const int kStopsMost = 16;		// a gradient's colors
+const int kImagePixelsMost = 64000000;	// all of a skin's pictures together
+const double kPaintMost = 200;		// faces' worth of pixels the shapes paint, passes counted
+const int kRoundMost = 4000;		// corners of the rounded polygons, all together (each made anew per size)
 
 QPainterPath svgPath(const QString& d);
 
@@ -330,6 +336,9 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 	backdropTheme = (bd.value("color").toString() == "theme");
 	const QJsonArray arr = o.value("shapes").toArray();
 	int drawn = 0;
+	QHash<QString, QImage> images;		// the pictures read, by file
+	double pixels = 0;
+	int rounded = 0;
 	for (const QJsonValue& v : arr) {
 		const QJsonObject so = v.toObject();
 		xBezelShape s;
@@ -401,7 +410,7 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		s.spacing = num(so, "spacing", 0);
 		s.relief = num(so, "relief", 0);
 		// "{version}": the program's, without its build date ("2026.12-dev")
-		s.text = so.value("text").toString().replace(QStringLiteral("{version}"), QString(XVERSION).section('+', 0, 0));
+		s.text = so.value("text").toString().replace(QStringLiteral("{version}"), QString(XVERSION).section('+', 0, 0)).left(kTextMost);
 		s.center = (so.value("align").toString() == "center");
 		s.radial = so.value("radial").toBool();
 		s.shine = held(num(so, "shine", 0), 0, 1);
@@ -416,12 +425,19 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 		colors(so.value("color"), &s.color, &s.color2);
 		const QJsonArray cols = so.value("color").toArray();
 		if (cols.size() > 2) {
-			for (const QJsonValue& c : cols) s.stops << QColor(c.toString());
+			for (const QJsonValue& c : cols) {
+				if (s.stops.size() >= kStopsMost) break;
+				s.stops << QColor(c.toString());
+			}
 			s.color2 = s.stops.last();
 		}
 		if (!s.color.isValid() && (s.kind != xBezelShape::Image)) continue;
 		if (s.kind == xBezelShape::Poly) {
 			if (s.points.size() < 3) continue;
+			if (s.radius > 0) {
+				rounded += s.points.size();
+				if (rounded > kRoundMost) s.radius = 0;	// sharp corners past the most
+			}
 		} else if (s.kind == xBezelShape::Text) {
 			if (s.text.isEmpty() || (s.h <= 0)) continue;
 		} else if (s.kind == xBezelShape::Path) {
@@ -443,10 +459,20 @@ bool xBezelSkin::load(const QString& nam, QString* err) {
 			font.setLetterSpacing(QFont::AbsoluteSpacing, s.spacing * s.cap / s.h);
 			s.outline.addText(0, 0, font, s.text);
 		} else if (s.kind == xBezelShape::Image) {
-			// (a picture of a sticker's size: one bigger is not read)
-			QImageReader rd(xres_path(BEZEL_KIND, s.file));
-			const QSize sz = rd.size();
-			if (double(sz.width()) * sz.height() <= 16e6) s.image = rd.read();
+			// (a picture of a sticker's size: one bigger is not read; each file read once, and
+			// all of them up to kImagePixelsMost)
+			if (images.contains(s.file)) {
+				s.image = images.value(s.file);
+			} else {
+				QImageReader rd(xres_path(BEZEL_KIND, s.file));
+				const QSize sz = rd.size();
+				const double px = double(sz.width()) * sz.height();
+				if ((px <= 16e6) && (pixels + px <= kImagePixelsMost)) {
+					s.image = rd.read();
+					pixels += px;
+				}
+				images.insert(s.file, s.image);
+			}
 		}
 		onAir = onAir || s.onAir;
 		shapes.append(s);
@@ -794,7 +820,16 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 	QVector<QPair<const xBezelShape*, QPainterPath> > backlit;	// ...and before them, in a dark room
 	const QPainterPath cabinet = outlineOf(outer, geom.outerRad);
 	double holesLeft = kHolesMost;
+	// the pixels the shapes may paint, each pass counted, on the face: past them the rest is not
+	double paintLeft = kPaintMost * view.width() * view.height();
+	const QRectF faceRect(0, 0, view.width(), view.height());
+	auto spend = [&](const QRectF& r, double passes) {
+		const QRectF c = r & faceRect;
+		paintLeft -= c.width() * c.height() * passes;
+		return paintLeft > 0;
+	};
 	for (const xBezelShape& s : skin.shapes) {
+		if (paintLeft <= 0) break;
 		if (s.onAir && !onAir) continue;
 		const bool right = (s.from == xBezelShape::TopRight) || (s.from == xBezelShape::BottomRight);
 		const bool bottom = (s.from == xBezelShape::BottomLeft) || (s.from == xBezelShape::BottomRight) || (s.from == xBezelShape::Bottom);
@@ -854,6 +889,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			} else if (s.kind == xBezelShape::Image) {
 				// the user's own picture, smoothly scaled into its place (not ours to make sharp)
 				if (!s.image.isNull()) {
+					if (!spend(QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u), 1)) break;
 					p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 					p.drawImage(QRectF(org.x() + s.x * u, org.y() + s.y * u, s.w * u, s.h * u), s.image);
 					p.setRenderHint(QPainter::SmoothPixmapTransform, false);
@@ -862,6 +898,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 			} else if (s.kind == xBezelShape::Holes) {
 				// round holes in rows, each dark, its wall lit; too small or too many: the sheet's mixed gray
 				const QRectF rc = place(org);
+				if (!spend(rc, 2)) break;
 				const double pitch = s.pitch * u;
 				const double dia = std::min(s.bar * u, pitch);
 				// (round corners: the sheet cut to them)
@@ -907,6 +944,7 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 				// down over them. The lower ones lie in the upper ones' shadow; the upper
 				// ones have a lit and a dark edge, so the ribs show on a dark cabinet too
 				const QRectF rc = place(org);
+				if (!spend(rc, 6)) break;
 				const double pitch = std::max(s.pitch * u, 3.0);
 				const double bar = std::min(std::max(s.bar * u, 1.0), pitch - 1.0);
 				const double line = std::max(0.07 * u, 0.6);
@@ -947,6 +985,8 @@ QImage bezel_face(const xBezelSkin& skin, const xBezelGeom& geom, double unit, c
 				else if (s.radiusB >= 0) path = roundRect(rc, s.radius * u, s.radiusB * u);
 				else path.addRoundedRect(rc, s.radius * u, s.radius * u);
 			}
+			// a fill, its relief and drop, its shine: six passes over its box at the most
+			if (!spend(path.boundingRect(), 6)) break;
 			if ((s.stroke > 0) && s.tube) {
 				// a round bar along the path: its shadow, then its colors in narrower lines on one crest
 				const double w = std::max(s.stroke * u, 1.0);
