@@ -1057,7 +1057,8 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 			QString n = p.at(i).section('*', 0, 0);
 			int times = p.at(i).contains('*') ? ctl_int(p.at(i).section('*', 1), &ok) : 1;
 			int s = ctl_statement(n, first.toUpper(), &ok);
-			for (int t = 0; ok && (t < times); t++) sub.stmts.append(s);
+			// no more statements than the 64K a block can hold
+			for (int t = 0; ok && (t < times) && (sub.stmts.size() < 0x10000); t++) sub.stmts.append(s);
 		}
 		subs[start] = sub;
 	}
@@ -1079,7 +1080,8 @@ static bool ctl_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 		QList<ctlSub> body;
 		foreach(const ctlSub& s, subs)
 			if ((s.start >= lp.at(0)) && (s.start < lp.at(0) + lp.at(1))) body.append(s);
-		for (int k = 1; k < lp.at(2); k++) {
+		// up to the end of the 64K, where every copy after would land past it
+		for (int k = 1; (k < lp.at(2)) && ((long long)lp.at(0) + (long long)k * lp.at(1) < 0x10000); k++) {
 			foreach(ctlSub s, body) {
 				int shift = k * lp.at(1);
 				s.start += shift;
