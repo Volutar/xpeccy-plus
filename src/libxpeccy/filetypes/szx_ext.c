@@ -1852,7 +1852,12 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 					if (cur) comp->ts->curChip = cur;
 				}
 				break;
-			case XR_BEEP: fld_get(comp->beep, fld_beep, p, n); break;
+			case XR_BEEP:
+				fld_get(comp->beep, fld_beep, p, n);
+				// the wave the beeper makes of itself is never on (bcReset): a file's ran 2^31 turns
+				comp->beep->perH = comp->beep->perL = 0;
+				comp->beep->pcount = 0;
+				break;
 			case XR_SAA:
 				if (comp->saa && comp->saa->enabled) ext_saa(comp->saa, p, n);
 				break;
