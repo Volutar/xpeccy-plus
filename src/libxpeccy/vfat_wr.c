@@ -1374,7 +1374,7 @@ int vfat_sync(vFat* vf, int force) {
 			moved = (e->node < 0) || (w->own[c] != e->node) || (w->oidx[c] != k);
 			if (!moved && (e->isdir || (e->act == VFA_NONE) || ((k + 1) * cbytes <= fl))) continue;
 			// a file's cluster no node held: what the guest did not write there reads as zeros,
-			// and so does the host file made from it (the guest picks how many: a volume's worth)
+			// and so does the host file made from it
 			if (moved && !e->isdir && (w->own[c] == VFW_FREE)) continue;
 			for (s = 0; s < vf->spc; s++) {
 				vfSnap* sn;

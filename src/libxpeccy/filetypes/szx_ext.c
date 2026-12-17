@@ -1603,7 +1603,7 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	fdc->tmp = t->tmp;
 	fdc->wdata = t->wdata;
 	fdc->tdata = t->tdata;
-	// bytedelay is the HD bit's (fdc_set_hd), not the file's: none or a negative one hung fdcSync
+	// bytedelay is the HD bit's (fdc_set_hd), not the file's
 	fdc->crc = t->crc;
 	fdc->fcrc = t->fcrc;
 	memcpy(fdc->buf, t->buf, sizeof(fdc->buf));
@@ -1846,7 +1846,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 			case XR_BEEP:
 				fld_get(comp->beep, fld_beep, p, n);
-				// the wave the beeper makes of itself is never on (bcReset): a file's ran 2^31 turns
+				// the wave the beeper makes of itself is never on (bcReset), whatever the file says
 				comp->beep->perH = comp->beep->perL = 0;
 				comp->beep->pcount = 0;
 				break;

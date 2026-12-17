@@ -517,7 +517,7 @@ static void esp_main_snap(espSnap& s) {
 	if (s.loading) E.hook = esp_tcp_hook_of(hook);
 	size_t n = E.out.size();
 	s.v("out", n);
-	if (s.loading && (n > s.keys() / 4)) n = 0;	// four keys a message: a count past them asked for any size
+	if (s.loading && (n > s.keys() / 4)) n = 0;	// four keys a message: no more messages than that
 	if (s.loading) E.out.assign(n, espMsg());
 	for (size_t i = 0; i < E.out.size(); i++) {
 		std::string k = "out" + std::to_string(i) + ".";

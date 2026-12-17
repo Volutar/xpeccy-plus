@@ -11,7 +11,7 @@ void xEspLine::reset() {
 void xEspLine::snap(espSnap& s) {
 	size_t n = tr.size();
 	s.v("line.n", n);
-	if (s.loading && (n > s.keys() / 2)) n = 0;	// two keys an edge: a count past them asked for any size
+	if (s.loading && (n > s.keys() / 2)) n = 0;	// two keys an edge: no more edges than that
 	if (s.loading) tr.assign(n, Edge{0, 1});
 	for (size_t i = 0; i < tr.size(); i++) {
 		s.v("line.edge" + std::to_string(i), tr[i].t);
