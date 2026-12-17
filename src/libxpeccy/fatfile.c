@@ -280,7 +280,8 @@ int fat_read_file(fatSector rd, void* ctx, const char* path, unsigned char* buf,
 		if (!e.isdir || !fat_find(&v, e.clust, path, len, &e, s)) return -1;
 		path += len;
 	}
-	if (e.isdir) return -1;
+	// no file of a card's firmware is 2 GB; past that the length is no int
+	if (e.isdir || (e.size > 0x7fffffffu)) return -1;
 	int got = 0;
 	unsigned int clust = e.clust;
 	while ((got < max) && ((unsigned int)got < e.size) && (clust >= 2)) {
