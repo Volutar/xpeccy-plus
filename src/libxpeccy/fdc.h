@@ -178,6 +178,7 @@ void difSetDrives(DiskIF*, int);	// how many drives are on the cable, from A
 // the plan in progress as a number a snapshot can keep, -1: one not known
 int dif_plan_id(DiskIF*);
 void dif_plan_set(DiskIF*, int);
+int dif_plan_steps(DiskIF*);
 // The uPD765 plans' layout a snapshot keeps with the step: 1 since Read Data and
 // Read Track check the data CRC in a step of their own. upd_plan_v0() moves a step
 // of layout 0 (2026.9) to where it is now.

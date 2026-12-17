@@ -714,6 +714,12 @@ static vgComItem vgComTab[] = {
 // (dif_plan_id())
 fdcCall* const vgPlans[] = {vgStop, vgCheck, vgRest, vgSeek, vgStepF, vgStepB, vgStep,
 	vgRdSec, vgWrSec, vgRdAdr, vgRdTrk, vgWrTrk, vgMrRest, NULL};
+// each plan's steps, in vgPlans' order: a plan ends in a step that goes on to another,
+// not in NULL, so a snapshot's step is checked against these (dif_plan_steps)
+#define VG_LEN(p) ((int)(sizeof(p) / sizeof((p)[0])))
+const int vgPlanLen[] = {VG_LEN(vgStop), VG_LEN(vgCheck), VG_LEN(vgRest), VG_LEN(vgSeek),
+	VG_LEN(vgStepF), VG_LEN(vgStepB), VG_LEN(vgStep), VG_LEN(vgRdSec), VG_LEN(vgWrSec),
+	VG_LEN(vgRdAdr), VG_LEN(vgRdTrk), VG_LEN(vgWrTrk), VG_LEN(vgMrRest)};
 
 // Layout 0 had no start step at the head of RESTORE
 void vg_plan_v0(FDC* fdc) {

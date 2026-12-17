@@ -290,6 +290,8 @@ DiskIF* difCreate(int type, cbirq cb, void* p) {
 
 extern fdcCall* const vgPlans[];	// wd1793.c
 extern fdcCall* const uPlans[];		// upd765.c
+extern const int vgPlanLen[];
+extern const int uPlanLen[];
 
 static fdcCall* const* dif_plans(DiskIF* dif) {
 	switch (dif->type) {
@@ -307,6 +309,17 @@ int dif_plan_id(DiskIF* dif) {
 	if (!tab || !dif->fdc->plan) return 0;
 	for (i = 0; tab[i]; i++)
 		if (dif->fdc->plan == tab[i]) return i + 1;
+	return -1;
+}
+
+// the steps of the command in progress, -1 for a plan not in the controller's table
+int dif_plan_steps(DiskIF* dif) {
+	fdcCall* const* tab = dif_plans(dif);
+	const int* len = (dif->type == DIF_BDI) ? vgPlanLen : uPlanLen;
+	int i;
+	if (!tab || !dif->fdc->plan) return -1;
+	for (i = 0; tab[i]; i++)
+		if (dif->fdc->plan == tab[i]) return len[i];
 	return -1;
 }
 

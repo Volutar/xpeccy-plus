@@ -1879,12 +1879,12 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 		}
 	}
-	// the step of the plan FDC and FDCP left, inside the plan: one past it ends the command
+	// the step FDC and FDCP left, one of the plan's: a step past it was called through any
+	// pointer; out of it, or in a plan of no table, the command ends
 	if (same && comp->dif && comp->dif->fdc->plan) {
 		FDC* fdc = comp->dif->fdc;
-		int steps = 0;
-		while (fdc->plan[steps]) steps++;
-		if ((fdc->pos < 0) || (fdc->pos > steps)) {
+		int steps = dif_plan_steps(comp->dif);
+		if ((fdc->pos < 0) || (fdc->pos >= steps)) {
 			fdc->plan = NULL;
 			fdc->pos = 0;
 		}

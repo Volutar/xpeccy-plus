@@ -1064,6 +1064,11 @@ unsigned char uRead(FDC* fdc, int adr) {
 // (dif_plan_id())
 fdcCall* const uPlans[] = {utermTab, uSpecify, uDrvStat, uCalib, uSeek, uReadID, uReadD01,
 	uRdData, uRdTrk, uScan, uWrData, uFormat, uInvalid, uSenseInt, NULL};
+// each plan's steps, in uPlans' order (dif_plan_steps)
+#define U_LEN(p) ((int)(sizeof(p) / sizeof((p)[0])))
+const int uPlanLen[] = {U_LEN(utermTab), U_LEN(uSpecify), U_LEN(uDrvStat), U_LEN(uCalib),
+	U_LEN(uSeek), U_LEN(uReadID), U_LEN(uReadD01), U_LEN(uRdData), U_LEN(uRdTrk), U_LEN(uScan),
+	U_LEN(uWrData), U_LEN(uFormat), U_LEN(uInvalid), U_LEN(uSenseInt)};
 
 // Layout 0 had no uread04c, and its Read Track went from the data to the next
 // sector at once, counting the sectors in sec
