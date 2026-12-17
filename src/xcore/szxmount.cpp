@@ -43,15 +43,14 @@ void szx_set_trusted(bool on) {
 	szx_trusted = on;
 }
 
-// one of the program's own saves (quick saves, autosaves): in a machine's or a game's folder
-// of the saves folder, or its last session (the saves folder itself may be any the user picked)
+// one of the program's own saves (quick saves, autosaves): a file in a machine's or a game's
+// folder of the saves folder (not an archive's entry, not the saves folder itself - the user
+// may have picked any)
 static bool szx_own_save(const QString& snap) {
-	if (snap.isEmpty()) return false;
-	const QString dir = QFileInfo(saves_root()).canonicalFilePath();
 	const QFileInfo fi(snap);
-	if (dir.isEmpty()) return false;
-	if (fi.canonicalFilePath() == QFileInfo(saves_session_path()).canonicalFilePath()) return true;
-	return QFileInfo(fi.canonicalPath()).canonicalPath() == dir;
+	if (snap.isEmpty() || !fi.isFile()) return false;
+	const QString file = fi.canonicalFilePath();
+	return !file.isEmpty() && saves_own_dir(QFileInfo(file).path());
 }
 
 // A netplay STATE: media the host has none of come out, and no name of the host's is

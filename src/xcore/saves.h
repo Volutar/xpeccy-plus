@@ -80,6 +80,8 @@ QString saves_root();
 QString saves_dir(bool make);
 // the game's own folder, empty when it has none yet (no save taken)
 QString saves_game_dir();
+// a machine's or a game's folder of the saves folder, as saves_dir makes them
+bool saves_own_dir(const QString& dir);
 // the common last-session file older versions wrote: still listed and loaded
 QString saves_session_path();
 // the newest autosave (on exit or timed) of any folder, empty when none
