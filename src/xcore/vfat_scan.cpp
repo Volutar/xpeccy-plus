@@ -22,6 +22,7 @@
 #include "vfat_scan.h"
 #include "xcore.h"
 #include "pacing.h"
+#include "npsync.h"
 #include "../libxpeccy/xlog.h"
 
 // Host folder -> synthetic FAT32 volume. The scan and the host side of the guest's
@@ -588,11 +589,11 @@ void sdc_remount(SDCard* sdc) {
 		return;
 	}
 	QString path = QString::fromLocal8Bit(sdc->image);	// own the path: mounting frees it
-	const char* frozen = sdc->vfat ? sdc->vfat->frozen : NULL;
+	const bool kept = sdc->vfat && (sdc->vfat->frozen == vfatWhyNetplay) && np_sync_on();
 	sdc_mount(sdc, path);
-	if (frozen && sdc->vfat) {		// read again, not mounted anew: made read-only as it was
+	if (kept && sdc->vfat) {		// the session's guests have it: read-only as it was
 		sdc->vfat->hold = 0;
-		sdc->vfat->frozen = frozen;
+		sdc->vfat->frozen = vfatWhyNetplay;
 	}
 }
 

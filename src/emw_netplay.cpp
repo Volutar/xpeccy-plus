@@ -66,16 +66,17 @@ static netBuild net_build_get(npwGet& g, int* proto) {
 }
 
 // a guest's name in the host's words
-static bool net_peer_up(int peer) {
-	for (const npPeerInfo& p : np_status().peers)
-		if (p.id == peer) return p.state == NP_PEER_UP;
-	return false;
-}
-
 QString net_peer_name(int peer) {
 	for (const npPeerInfo& p : np_status().peers)
 		if (p.id == peer) return QString::fromStdString(p.name);
 	return "A guest";
+}
+
+// host: the guest's link is still up
+static bool net_peer_up(int peer) {
+	for (const npPeerInfo& p : np_status().peers)
+		if (p.id == peer) return p.state == NP_PEER_UP;
+	return false;
 }
 
 // guest: who it is, for the host to check
@@ -128,28 +129,6 @@ bool MainWin::netTakeMachine(const std::string& sig, const std::string& hints, s
 }
 
 // sig: the host's (xm_signature), sent with NPR_MACHINE for the guest to take it
-// Host: the Next's folder card goes to a guest once it takes no more writes, if the host says so
-bool MainWin::netFolderSend(int peer) {
-	if (netTest == NP_ROLE_HOST) {
-		np_sync_card_keep(conf.zx);
-		return true;
-	}
-	const QString dir = QDir::toNativeSeparators(QString::fromLocal8Bit(conf.zx->sdc->image));
-	QMessageBox box(QMessageBox::Question, "Netplay", QString("%0 asks to join. Your Next's SD card is the folder\n%1\n\n"
-		"To send it, the folder stops taking what the machine writes. From now on that stays in memory "
-		"only, and is lost when you reload the folder or close the emulator.").arg(net_peer_name(peer), dir),
-		QMessageBox::NoButton, this);
-	box.setTextFormat(Qt::PlainText);
-	QPushButton* yes = box.addButton("Send the Card", QMessageBox::AcceptRole);
-	box.addButton("Refuse", QMessageBox::RejectRole);
-	netFolderAsking = true;
-	box.exec();
-	netFolderAsking = false;
-	if (box.clickedButton() != yes) return false;
-	np_sync_card_keep(conf.zx);
-	return true;
-}
-
 static void net_refuse(int peer, int why, const QString& words, const std::string& sig = std::string()) {
 	xlog(XLG_NET, XLL_WARN, "netplay: peer %i turned away: %s", peer, words.simplified().toUtf8().constData());
 	npwPut o;
@@ -161,6 +140,31 @@ static void net_refuse(int peer, int why, const QString& words, const std::strin
 		o.str(xm_rom_hints());
 	}
 	np_send(peer, NPW_CHAN, o.b.data(), o.b.size(), true);
+}
+
+// host: the Next's folder card goes to a guest once it takes no more writes, if the host says so
+// and the guest is still there
+bool MainWin::netFolderSend(int peer) {
+	bool yes = (netTest == NP_ROLE_HOST);
+	if (!yes) {
+		const QString dir = QDir::toNativeSeparators(QString::fromLocal8Bit(conf.zx->sdc->image));
+		QMessageBox box(QMessageBox::Question, "Netplay", QString("%0 asks to join. Your Next's SD card is the folder\n%1\n\n"
+			"Sending it makes the folder read-only. What the machine writes from then on stays in memory "
+			"and is lost at a Hard Reset or when Xpeccy+ closes.").arg(net_peer_name(peer), dir),
+			QMessageBox::NoButton, this);
+		box.setTextFormat(Qt::PlainText);
+		QPushButton* send = box.addButton("Send the Card", QMessageBox::AcceptRole);
+		QPushButton* refuse = box.addButton("Refuse", QMessageBox::RejectRole);
+		box.setDefaultButton(refuse);		// the host is playing: Enter or Space is no yes
+		box.setEscapeButton(refuse);
+		netFolderAsking = true;
+		box.exec();
+		netFolderAsking = false;
+		yes = (box.clickedButton() == send);
+	}
+	if (!yes || !net_peer_up(peer)) return false;
+	np_sync_card_keep(conf.zx);
+	return true;
 }
 
 // A sync message the window answers: the host checks a HELLO and lets the guest have the
@@ -209,8 +213,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		// lets it take no more, asked about one guest at a time
 		const int folder = np_sync_card_folder(conf.zx);
 		if (folder == NPC_BIG) {
-			net_refuse(peer, NPR_CARD, QString("The host's Next uses a folder as its SD card, with more files than netplay sends (%0 MB)")
-				.arg(NPC_PARTS_MAX));
+			net_refuse(peer, NPR_CARD, QString("The host's SD card folder holds more than netplay sends (%0 MB)").arg(NPC_PARTS_MAX));
 			return;
 		}
 		if (folder == NPC_FOLDER) {
@@ -219,11 +222,10 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				return;
 			}
 			if (!netFolderSend(peer)) {
-				net_refuse(peer, NPR_CARD, "The host's Next uses a folder as its SD card and did not send it");
+				if (net_peer_up(peer)) net_refuse(peer, NPR_CARD, "The host did not send the folder its Next uses as an SD card");
 				return;
 			}
-			// gone, or in by another hello, while the host was asked
-			if (netSyncGuests.contains(peer) || !net_peer_up(peer)) return;
+			if (netSyncGuests.contains(peer)) return;		// in by another hello while the host was asked
 		}
 		// another core plays, said on both sides: a drift it makes is put right by a resync
 		if (nb.core != xb_core()) {
@@ -366,7 +368,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
 		if (ok && (st.card == NPC_CARD)) lack &= ~SZXP_CARD;		// it came with the STATE
 		if (ok && (st.card == NPC_FOLDER)) {
-			netLeaveSaying("Left the session. The host's Next uses a folder as its SD card that the host did not send");
+			netLeaveSaying("Left the session. The host did not send the folder its Next uses as an SD card");
 			return;
 		}
 		if (ok && (st.card == NPC_BIG)) {

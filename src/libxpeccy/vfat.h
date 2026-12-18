@@ -166,6 +166,8 @@ void vfat_release(vFat*);
 // read-only from now on, the volume in use: the folder stays as it is, and what the guest
 // writes stays in memory, so its DOS goes on as it was. why: for the log
 void vfat_read_only(vFat*, const char* why);
+// why, for a folder card a netplay host sent: a read again keeps it read-only (sdc_remount)
+extern const char vfatWhyNetplay[];
 
 // what vfat_refresh did, or why it did nothing
 enum {
