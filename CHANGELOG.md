@@ -67,7 +67,9 @@ before that point is upstream's history and is not repeated here.
   framed window too, while the mouse is not grabbed.
 - **Crisp Text**: View > Crisp Text (Alt+C) draws the small text of e-zines, newspapers and
   programs, 4 to 6 dots a letter, again with sharper letters drawn by hand for each font,
-  NextZXOS's too. Meant for reading, not for games; off by default.
+  NextZXOS's too. On the Next it reads only the ULA screen and the tilemap, and on TSConf it
+  leaves the tiles and sprites alone, so game graphics are not redrawn as letters. Meant for
+  reading, not for games; off by default.
 - **Video length and fades**: `--video-duration 5:00` (or `15000f` frames) stops each video
   there, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), sound too; the
   fade-out needs `--video-duration`.
