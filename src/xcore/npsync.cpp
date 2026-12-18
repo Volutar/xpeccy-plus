@@ -2753,6 +2753,9 @@ static void npl_untaken(Computer* comp, const npSyncState& st) {
 	auto say = [&](const std::string& name) {
 		if (n++ < NPL_PARTS_SAID) list += (list.empty() ? "" : ", ") + name;
 	};
+	// ZiFi's clock is read, not kept: the load puts its offset back to a few ns (ext_zifi)
+	host.v.erase("ZIFI.clk");
+	own.v.erase("ZIFI.clk");
 	for (auto& p : host.v) {
 		auto it = own.v.find(p.first);
 		if (it == own.v.end()) say(p.first + " (none here)");
