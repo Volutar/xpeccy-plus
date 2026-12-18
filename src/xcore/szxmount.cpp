@@ -372,7 +372,10 @@ int szx_mount(Computer* comp, const QString& snap) {
 
 int np_szx_put(Computer* comp, const unsigned char* data, size_t size) {
 	if (comp->rzx.play) rzxStop(comp);
-	if (loadSZX_buf(comp, data, size) != ERR_OK) return -1;
+	szx_ext_session = 1;
+	const int got = loadSZX_buf(comp, data, size);
+	szx_ext_session = 0;
+	if (got != ERR_OK) return -1;
 	szx_exact = true;
 	szx_session = true;
 	const int left = szx_mount(comp, QString());

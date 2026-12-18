@@ -728,6 +728,16 @@ static void np_sum_field(void* user, int at, const char* rec, const char* key, u
 	to->part(to->user, name, h);
 }
 
+static npPartTo* np_part_to(npSumPart part, void* user) {
+	npPartTo* to = part ? (npPartTo*)calloc(1, sizeof(npPartTo)) : NULL;
+	if (to) {
+		to->part = part;
+		to->user = user;
+		to->at = -1;
+	}
+	return to;
+}
+
 // one walk: the sum, and with part each part's own sum besides ("RAM 5", "CPU.regs", "hold.mouse")
 static unsigned long long np_sum_walk(Computer* comp, const npMach* m, npSumPart part, void* user) {
 	static npRec hold = {NULL, 0, 0};
@@ -738,12 +748,7 @@ static unsigned long long np_sum_walk(Computer* comp, const npMach* m, npSumPart
 		h = np_sum_mem(h, "GS RAM", comp->gs->mem->ramData, mem_ram_extent(comp->gs->mem), part, user);
 	if (comp->div && comp->div->model && comp->div->data)
 		h = np_sum_mem(h, "divMMC RAM", comp->div->data, DIV_EE_SIZE + (size_t)comp->div->pages * 0x2000, part, user);
-	npPartTo* to = part ? (npPartTo*)calloc(1, sizeof(npPartTo)) : NULL;
-	if (to) {
-		to->part = part;
-		to->user = user;
-		to->at = -1;
-	}
+	npPartTo* to = np_part_to(part, user);
 	h = szx_ext_sum(comp, h, to ? np_sum_field : NULL, to);
 	free(to);
 	npr_clear(&hold);
@@ -757,4 +762,12 @@ unsigned long long np_checksum(Computer* comp, const npMach* m) {
 
 void np_checksum_parts(Computer* comp, const npMach* m, npSumPart part, void* user) {
 	np_sum_walk(comp, m, part, user);
+}
+
+void np_ext_parts(Computer* comp, const unsigned char* file, size_t len, npSumPart part, void* user) {
+	npPartTo* to = np_part_to(part, user);
+	if (!to) return;
+	if (file) szx_ext_sum_file(comp, file, len, np_sum_field, to);
+	else szx_ext_sum_own(comp, np_sum_field, to);
+	free(to);
 }

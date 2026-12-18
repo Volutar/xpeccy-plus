@@ -113,6 +113,9 @@ unsigned long long np_checksum(Computer*, const npMach*);
 // part by part, each summed alone: "RAM 5", "GS RAM 0", "divMMC RAM", "CPU.regs", "hold"
 typedef void (*npSumPart)(void* user, const char* name, unsigned long long h);
 void np_checksum_parts(Computer*, const npMach*, npSumPart part, void* user);
+// the records' fields alone, named the same: of a file of ours (a STATE), or with file NULL
+// of the machine; the records the two make otherwise left out (szx_ext_sum_file)
+void np_ext_parts(Computer*, const unsigned char* file, size_t len, npSumPart part, void* user);
 
 #ifdef __cplusplus
 }
