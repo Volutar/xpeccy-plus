@@ -24,6 +24,24 @@ static int curbuf = 0;
 int bufSwaps = 0;
 int bufSize = 3;
 
+// the layer masks of bufa and bufb (video.h)
+static unsigned char maska[SCRBUF_SIZE / 4];
+static unsigned char maskb[SCRBUF_SIZE / 4];
+int vidLayerMask = 0;
+
+unsigned char* vid_mask_of(const unsigned char* img) {
+	return (img == bufa) ? maska : maskb;
+}
+
+// turned on: what was drawn without it is not known to be readable
+void vid_layer_mask(int on) {
+	if (on && !vidLayerMask) {
+		memset(maska, VID_MASK_OTHER, sizeof(maska));
+		memset(maskb, VID_MASK_OTHER, sizeof(maskb));
+	}
+	vidLayerMask = on ? 1 : 0;
+}
+
 void vid_buf_get(vBufState* s) {
 	s->scr = scrimg;
 	s->buf = bufimg;

@@ -466,6 +466,7 @@ void frame_taken();		// the gui has the frame signal: the next one may be sent
 const unsigned char* frame_shown_lock();
 void frame_shown_unlock();
 const unsigned char* frame_prev_lock();	// paused: the frame before, for a look that mixes antiflicker; null: none, not locked
+const unsigned char* frame_shown_mask();	// Crisp Text's layer mask of the locked picture (video.h), null: none
 struct xFrameNums;
 void frame_shown_nums(xFrameNums*);	// that picture's frame number and raster; between lock and unlock
 int frame_shown_input(InState*);	// the input overlay's state for that picture, 0: off
@@ -1544,6 +1545,9 @@ extern xConfig conf;
 
 // View > Crisp Text on, and the machine shows a 256x192 ZX screen (smalltext.cpp)
 bool stxt_screen(Video* vid);
+bool stxt_layered(Video* vid);
+bool stxt_mask_hw(Computer* comp);
+void stxt_mask_cut(std::vector<uint8_t>& to, const unsigned char* mask, int stride, int x0, int y0);
 
 // A pause reason (PR_*) on or off. The gui, the emulation's thread and DeZog's
 // server all change the mask: a bit set by one is not lost to another's write

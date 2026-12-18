@@ -854,9 +854,18 @@ static int nxv_tm_pixel(Computer* comp, long long D, int whc, int wvc, int h) {
 
 // == the mixer ==
 
+// Bit 9 of a mixed colour: a layer Crisp Text leaves alone (video.h); the runs take it as a
+// constant tag, 0 in the copy drawn while the mask is off
+#define NXV_OTHER	0x200
+
+// the mask byte of the pixel at ptr in scrimg, NULL while the mask is off
+static inline unsigned char* nxv_mk(const unsigned int* ptr) {
+	return vidLayerMask ? vid_mask_at((const unsigned char*)ptr) : NULL;
+}
+
 // the mixer (zxnext.vhd 7100-7356): the layers in their order, or blended
 static inline __attribute__((always_inline)) int nxv_mixo(int order, int blend, int l2, int l2_t, int l2p, int s, int s_t,
-		int fin, int fin_t, int umix, int umix_t, int u, int u_t, int tm, int tm_t, int below, int bad, int fb9) {
+		int fin, int fin_t, int umix, int umix_t, int u, int u_t, int tm, int tm_t, int below, int bad, int fb9, const int tag) {
 	int mix, mix_t, top, top_t, bot, bot_t;
 	switch (blend) {
 		case 0:
@@ -935,7 +944,7 @@ static inline __attribute__((always_inline)) int nxv_mixo(int order, int blend, 
 				}
 				ch[k] = sum & 7;
 			}
-			int bl = (ch[0] << 6) | (ch[1] << 3) | ch[2];
+			int bl = (ch[0] << 6) | (ch[1] << 3) | ch[2] | tag;
 			if (l2p) out = bl;
 			else if (!top_t) out = top;
 			else if (!s_t) out = s;
@@ -1154,12 +1163,12 @@ NXV_INL int nxv_unext_paper(int fmt, int attr) {
 }
 
 // the sprite pixel of the dot, in the span's window: 0 and its colour in *s, else 1
-NXV_INL int nxv_span_spr(Computer* comp, const nxvSpan* sp, long long D, int whc, int wvc, int* s) {
+NXV_INL int nxv_span_spr(Computer* comp, const nxvSpan* sp, long long D, int whc, int wvc, int* s, const int tag) {
 	*s = 0;
 	if (sp->sprOn && (whc < 320) && (wvc < 256)) {
 		int sb = nxs_line(comp, D)[whc];
 		if ((sb & 0x100) && (whc >= sp->sxs) && (whc <= sp->sxe) && (wvc >= sp->sys) && (wvc <= sp->sye) && (sp->sover || (wvc < 224))) {
-			*s = sp->spal[sb & 0xff] & 0x1ff;
+			*s = (sp->spal[sb & 0xff] & 0x1ff) | tag;
 			return 0;
 		}
 	}
@@ -1168,7 +1177,7 @@ NXV_INL int nxv_span_spr(Computer* comp, const nxvSpan* sp, long long D, int whc
 
 // layer 2's colour of half h from the dot's byte (-1: none): 0 and the colour and its
 // priority bit, else 1
-NXV_INL int nxv_span_l2pix(const nxvSpan* sp, int l2byte, int h, int* l2, int* l2p) {
+NXV_INL int nxv_span_l2pix(const nxvSpan* sp, int l2byte, int h, int* l2, int* l2p, const int tag) {
 	*l2 = 0;
 	*l2p = 0;
 	if (l2byte < 0) return 1;
@@ -1177,16 +1186,16 @@ NXV_INL int nxv_span_l2pix(const nxvSpan* sp, int l2byte, int h, int* l2, int* l
 	int w = sp->lpal[li];
 	int rgb = w & 0x1ff;
 	if ((rgb >> 1) == sp->tr) return 1;
-	*l2 = rgb;
+	*l2 = rgb | tag;
 	*l2p = (w >> 10) & 1;
 	return 0;
 }
 
 // one dot on the plain path: the ULA, layer 2 and the sprite pixel, mixed in the order
 NXV_INL void nxv_plain_dot(Computer* comp, const nxvSpan* sp, const int order,
-		long long D, int phc, int vc, int wvc, int bad, int whc, unsigned int* ptr) {
+		long long D, int phc, int vc, int wvc, int bad, int whc, unsigned int* ptr, const int tag, unsigned char* mk) {
 	int s;
-	int s_t = nxv_span_spr(comp, sp, D, whc, wvc, &s);
+	int s_t = nxv_span_spr(comp, sp, D, whc, wvc, &s, tag);
 	int l2byte = sp->l2On ? nxv_span_l2(comp, sp, phc, vc, wvc, D) : -1;
 	int ui = (int)(D & (NXV_ULA - 1));
 	int bits = V.ula[ui].bits;
@@ -1215,17 +1224,23 @@ NXV_INL void nxv_plain_dot(Computer* comp, const nxvSpan* sp, const int order,
 		int u_t = ((urgb >> 1) == sp->tr) || clip;
 		int u = u_t ? 0 : urgb;
 		int l2, l2p;
-		int l2_t = nxv_span_l2pix(sp, l2byte, h, &l2, &l2p);
-		ptr[h] = nxv_col[nxv_mix6(order, l2, l2_t, l2p, s, s_t, u, u_t, bx, sp->fb9) & 0x1ff];
+		int l2_t = nxv_span_l2pix(sp, l2byte, h, &l2, &l2p, tag);
+		int out = nxv_mix6(order, l2, l2_t, l2p, s, s_t, u, u_t, bx, sp->fb9);
+		ptr[h] = nxv_col[out & 0x1ff];
+		if (tag) mk[h] = (unsigned char)(out >> 9);
 	}
-	if (one) ptr[1] = ptr[0];
+	if (one) {
+		ptr[1] = ptr[0];
+		if (tag) mk[1] = mk[0];
+	}
 }
 
 // nxv_plain_dot for one dot, kept out of nxv_draw_dot (inlined there it slows the other paths)
 static __attribute__((noinline)) void nxv_plain_one(Computer* comp, long long D, int phc, int vc, int wvc, int bad, int whc, unsigned int* ptr) {
 	nxvSpan sp;
 	nxv_span_set(comp, &sp, D);
-	nxv_plain_dot(comp, &sp, V.f[NXF_ORDER], D, phc, vc, wvc, bad, whc, ptr);
+	unsigned char* mk = nxv_mk(ptr);
+	nxv_plain_dot(comp, &sp, V.f[NXF_ORDER], D, phc, vc, wvc, bad, whc, ptr, mk ? NXV_OTHER : 0, mk);
 }
 
 // nxv_tm_load's answer kept over the dots of a run (nxv_gen_dot); blk LLONG_MIN: none
@@ -1238,9 +1253,9 @@ typedef struct {
 // with the fields taken from the span. Memory reads as nxv_mem makes them: straight
 // from memory when the span saw no write after its first read.
 static inline __attribute__((always_inline)) void nxv_gen_dot(Computer* comp, const nxvSpan* sp, const int order,
-		long long D, int phc, int vc, int wvc, int bad, int whc, unsigned int* ptr, nxvTmKept* tk) {
+		long long D, int phc, int vc, int wvc, int bad, int whc, unsigned int* ptr, const int tag, unsigned char* mk, nxvTmKept* tk) {
 	int s;
-	int s_t = nxv_span_spr(comp, sp, D, whc, wvc, &s);
+	int s_t = nxv_span_spr(comp, sp, D, whc, wvc, &s, tag);
 	int l2byte = sp->l2On ? nxv_span_l2(comp, sp, phc, vc, wvc, D) : -1;
 	int ui = (int)(D & (NXV_ULA - 1));
 	int bits = V.ula[ui].bits;
@@ -1314,9 +1329,9 @@ static inline __attribute__((always_inline)) void nxv_gen_dot(Computer* comp, co
 		}
 		int urgb = (lpen ? sp->upal[lidx] : bg ? sp->fb9 : sp->upal[idx]) & 0x1ff;
 		int umix_t = ((urgb >> 1) == sp->tr) || uclip;
-		int umix = umix_t ? 0 : urgb;
+		int umix = umix_t ? 0 : (urgb | (lpen ? tag : 0));
 		int u_t = umix_t || !sp->ulaen;
-		int u = u_t ? 0 : urgb;
+		int u = u_t ? 0 : (urgb | (lpen ? tag : 0));
 		// the tilemap, in the span's window
 		int tp = (tmw80 >= 0) ? nxv_tm_pickw(comp, tmw80, whc, h, tmwin, sp->tmtr) : 0;
 		int tm = sp->tpal[tp & 0xff] & 0x1ff;
@@ -1326,16 +1341,21 @@ static inline __attribute__((always_inline)) void nxv_gen_dot(Computer* comp, co
 		int fin, fin_t;
 		if (sp->stencil) {
 			fin_t = u_t || tm_t;
-			fin = fin_t ? 0 : (u & tm);
+			fin = fin_t ? 0 : ((u & tm) | (u & tag));		// LoRes keeps its tag
 		} else {
 			fin_t = u_t && tm_t;
 			fin = (!tm_t && (!below || u_t)) ? tm : u;
 		}
 		int l2, l2p;
-		int l2_t = nxv_span_l2pix(sp, l2byte, h, &l2, &l2p);
-		ptr[h] = nxv_col[nxv_mixo(order, sp->blend, l2, l2_t, l2p, s, s_t, fin, fin_t, umix, umix_t, u, u_t, tm, tm_t, below, bad, sp->fb9) & 0x1ff];
+		int l2_t = nxv_span_l2pix(sp, l2byte, h, &l2, &l2p, tag);
+		int out = nxv_mixo(order, sp->blend, l2, l2_t, l2p, s, s_t, fin, fin_t, umix, umix_t, u, u_t, tm, tm_t, below, bad, sp->fb9, tag);
+		ptr[h] = nxv_col[out & 0x1ff];
+		if (tag) mk[h] = (unsigned char)(out >> 9);
 	}
-	if (one) ptr[1] = ptr[0];
+	if (one) {
+		ptr[1] = ptr[0];
+		if (tag) mk[1] = mk[0];
+	}
 }
 
 // nxv_gen_dot for one dot, kept out of nxv_draw_dot
@@ -1343,7 +1363,8 @@ static __attribute__((noinline)) void nxv_gen_one(Computer* comp, long long D, i
 	nxvSpan sp;
 	nxvTmKept tk = {LLONG_MIN, 0};
 	nxv_span_set(comp, &sp, D);
-	nxv_gen_dot(comp, &sp, V.f[NXF_ORDER], D, phc, vc, wvc, bad, whc, ptr, &tk);
+	unsigned char* mk = nxv_mk(ptr);
+	nxv_gen_dot(comp, &sp, V.f[NXF_ORDER], D, phc, vc, wvc, bad, whc, ptr, mk ? NXV_OTHER : 0, mk, &tk);
 }
 
 // One dot drawn on its own where no field moves between its two half-pixels (the dot of
@@ -1484,6 +1505,7 @@ static void nxv_draw(Computer* comp, const nxTiming* t, int L, int F, int vact, 
 		nxv_draw_dot(comp, ptr, D, phc, vc, wvc, whc, bad);
 		return;
 	}
+	unsigned char* mk = nxv_mk(ptr);
 	for (int h = 0; h < 2; h++) {
 		nxv_apply(comp, A + h);
 		unsigned short* f = V.f;
@@ -1557,9 +1579,9 @@ static void nxv_draw(Computer* comp, const nxTiming* t, int L, int F, int vact, 
 		int tr = f[NXF_TR];
 		int uclip = !(inwin || bad) && !lpen;
 		int umix_t = ((urgb >> 1) == tr) || uclip;
-		int umix = umix_t ? 0 : urgb;
+		int umix = umix_t ? 0 : (urgb | (lpen ? NXV_OTHER : 0));
 		int u_t = umix_t || !f[NXF_ULAEN];
-		int u = u_t ? 0 : urgb;
+		int u = u_t ? 0 : (urgb | (lpen ? NXV_OTHER : 0));
 		// -- the tilemap --
 		int tp = (f[NXF_TMEN] || f[NXF_TMENB]) ? nxv_tm_pixel(comp, D, whc, wvc, h) : 0;
 		int tm = V.pal[f[NXF_TMPAL] ? 7 : 3][tp & 0xff] & 0x1ff;
@@ -1587,14 +1609,14 @@ static void nxv_draw(Computer* comp, const nxTiming* t, int L, int F, int vact, 
 				ye = f[NXF_SCY2] + 32;
 			}
 			if ((whc >= xs) && (whc <= xe) && (wvc >= ys) && (wvc <= ye) && (f[NXF_SOVER] || (wvc < 224))) {
-				s = V.pal[(f[NXF_SEL43] & 4) ? 6 : 2][sb & 0xff] & 0x1ff;
+				s = (V.pal[(f[NXF_SEL43] & 4) ? 6 : 2][sb & 0xff] & 0x1ff) | NXV_OTHER;
 				s_t = 0;
 			}
 		}
 		int fin, fin_t;
 		if (f[NXF_STENCIL] && f[NXF_ULAEN] && f[NXF_TMEN]) {
 			fin_t = u_t || tm_t;
-			fin = fin_t ? 0 : (u & tm);
+			fin = fin_t ? 0 : ((u & tm) | (u & NXV_OTHER));		// LoRes keeps its tag
 		} else {
 			fin_t = u_t && tm_t;
 			fin = (!tm_t && (!below || u_t)) ? tm : u;
@@ -1624,15 +1646,16 @@ static void nxv_draw(Computer* comp, const nxTiming* t, int L, int F, int vact, 
 					int w = V.pal[(f[NXF_SEL43] & 2) ? 5 : 1][li];
 					int rgb = w & 0x1ff;
 					if ((rgb >> 1) != tr) {
-						l2 = rgb;
+						l2 = rgb | NXV_OTHER;
 						l2_t = 0;
 						l2p = (w >> 10) & 1;
 					}
 				}
 			}
 		}
-		int out = nxv_mixo(f[NXF_ORDER], f[NXF_BLEND], l2, l2_t, l2p, s, s_t, fin, fin_t, umix, umix_t, u, u_t, tm, tm_t, below, bad, fb9);
+		int out = nxv_mixo(f[NXF_ORDER], f[NXF_BLEND], l2, l2_t, l2p, s, s_t, fin, fin_t, umix, umix_t, u, u_t, tm, tm_t, below, bad, fb9, NXV_OTHER);
 		ptr[h] = nxv_col[out & 0x1ff];
+		if (mk) mk[h] = (unsigned char)(out >> 9);
 	}
 }
 
@@ -1640,16 +1663,17 @@ static void nxv_draw(Computer* comp, const nxTiming* t, int L, int F, int vact, 
 // path: what holds over the run is taken once, and the path and the layer order are
 // constants of each copy of the loop
 static inline __attribute__((always_inline)) void nxv_span_run(Computer* comp, const nxvSpan* sp, const int gen, const int order,
-		const nxTiming* t, int L, const nxvLine* ln, int rx, int rxe, long long D, unsigned int* ptr) {
+		const int tag, const nxTiming* t, int L, const nxvLine* ln, int rx, int rxe, long long D, unsigned int* ptr, unsigned char* mk) {
 	nxvTmKept tk = {LLONG_MIN, 0};
 	for (; rx < rxe; rx++, D++, ptr += 2) {
 		int phc, vc, wvc;
 		nxv_rx_ctr(t, L, ln, rx, &phc, &vc, &wvc);
 		int bad = (phc & 0x100) || nxv_vbord(vc);
 		if (gen)
-			nxv_gen_dot(comp, sp, order, D, phc, vc, wvc, bad, (phc + 32) & 0x1ff, ptr, &tk);
+			nxv_gen_dot(comp, sp, order, D, phc, vc, wvc, bad, (phc + 32) & 0x1ff, ptr, tag, mk, &tk);
 		else
-			nxv_plain_dot(comp, sp, order, D, phc, vc, wvc, bad, (phc + 32) & 0x1ff, ptr);
+			nxv_plain_dot(comp, sp, order, D, phc, vc, wvc, bad, (phc + 32) & 0x1ff, ptr, tag, mk);
+		if (tag) mk += 2;
 	}
 }
 
@@ -1660,31 +1684,41 @@ static inline int nxv_bad_at(const nxTiming* t, int L, const nxvLine* ln, int rx
 	return (phc & 0x100) || nxv_vbord(vc);
 }
 
+// a path and an order, with the mask or without it (nxv_span_run's constants)
+#define NXV_RUN(gen, order) \
+	do { \
+		if (mk) nxv_span_run(comp, &sp, gen, order, NXV_OTHER, t, L, ln, rx, rxe, D, ptr, mk); \
+		else nxv_span_run(comp, &sp, gen, order, 0, t, L, ln, rx, rxe, D, ptr, NULL); \
+	} while (0)
+
 static void nxv_span_draw(Computer* comp, const nxTiming* t, int L, const nxvLine* ln, int rx, int rxe, long long D, unsigned int* ptr) {
 	nxvSpan sp;
 	nxv_span_set(comp, &sp, D);
+	unsigned char* mk = nxv_mk(ptr);
 	if (V.dv.plain) {
 		switch (V.f[NXF_ORDER]) {
-			case 0: nxv_span_run(comp, &sp, 0, 0, t, L, ln, rx, rxe, D, ptr); break;
-			case 1: nxv_span_run(comp, &sp, 0, 1, t, L, ln, rx, rxe, D, ptr); break;
-			case 2: nxv_span_run(comp, &sp, 0, 2, t, L, ln, rx, rxe, D, ptr); break;
-			case 3: nxv_span_run(comp, &sp, 0, 3, t, L, ln, rx, rxe, D, ptr); break;
-			case 4: nxv_span_run(comp, &sp, 0, 4, t, L, ln, rx, rxe, D, ptr); break;
-			default: nxv_span_run(comp, &sp, 0, 5, t, L, ln, rx, rxe, D, ptr); break;
+			case 0: NXV_RUN(0, 0); break;
+			case 1: NXV_RUN(0, 1); break;
+			case 2: NXV_RUN(0, 2); break;
+			case 3: NXV_RUN(0, 3); break;
+			case 4: NXV_RUN(0, 4); break;
+			default: NXV_RUN(0, 5); break;
 		}
 		return;
 	}
 	switch (V.f[NXF_ORDER]) {
-		case 0: nxv_span_run(comp, &sp, 1, 0, t, L, ln, rx, rxe, D, ptr); break;
-		case 1: nxv_span_run(comp, &sp, 1, 1, t, L, ln, rx, rxe, D, ptr); break;
-		case 2: nxv_span_run(comp, &sp, 1, 2, t, L, ln, rx, rxe, D, ptr); break;
-		case 3: nxv_span_run(comp, &sp, 1, 3, t, L, ln, rx, rxe, D, ptr); break;
-		case 4: nxv_span_run(comp, &sp, 1, 4, t, L, ln, rx, rxe, D, ptr); break;
-		case 5: nxv_span_run(comp, &sp, 1, 5, t, L, ln, rx, rxe, D, ptr); break;
-		case 6: nxv_span_run(comp, &sp, 1, 6, t, L, ln, rx, rxe, D, ptr); break;
-		default: nxv_span_run(comp, &sp, 1, 7, t, L, ln, rx, rxe, D, ptr); break;
+		case 0: NXV_RUN(1, 0); break;
+		case 1: NXV_RUN(1, 1); break;
+		case 2: NXV_RUN(1, 2); break;
+		case 3: NXV_RUN(1, 3); break;
+		case 4: NXV_RUN(1, 4); break;
+		case 5: NXV_RUN(1, 5); break;
+		case 6: NXV_RUN(1, 6); break;
+		default: NXV_RUN(1, 7); break;
 	}
 }
+
+#undef NXV_RUN
 
 // Nothing pushes an event while the mixer draws, so the dots of a line before the next
 // one is due need no apply: an undrawn stretch is passed over whole, a drawn one goes to
@@ -1746,6 +1780,7 @@ static void nxv_render(Computer* comp, long long end) {
 				int fb9 = g->fb9;
 				int off = !V.f[NXF_ULAEN];
 				int fl = g->flashOn;
+				if (vidLayerMask && (rx < rxe)) memset(nxv_mk(ptr), 0, 2 * (rxe - rx));
 				for (; rx < rxe; rx++, D++, ptr += 2) {
 					int phc, vc, wvc;
 					nxv_rx_ctr(t, L, &ln, rx, &phc, &vc, &wvc);
@@ -1923,8 +1958,10 @@ void nxv_frm(Video* vid) {
 		const nxTiming* t = nx_tim(comp);
 		int rows = nx_lines(comp) - t->vblank;
 		int len = (t->L - t->hblank) * 8;
-		for (int y = 0; y < rows; y++)
+		for (int y = 0; y < rows; y++) {
 			memcpy(scrimg + y * bytesPerLine, bufimg + y * bytesPerLine, len);
+			if (vidLayerMask) memcpy(vid_mask_at(scrimg + y * bytesPerLine), vid_mask_of(bufimg) + y * bytesPerLine / 4, len / 4);
+		}
 		vid->still = 1;
 		// the drawing stops at lastDot: whatever ends the still (nxv_wake, or a state or
 		// snapshot loaded with still off) takes it up at the ray, not from there

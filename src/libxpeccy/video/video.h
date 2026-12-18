@@ -77,6 +77,16 @@ typedef struct {
 } vBufState;
 void vid_buf_get(vBufState*);
 void vid_buf_set(const vBufState*);
+
+// Crisp Text's layer mask: a byte per pixel beside each image buffer, OTHER on a layer it
+// leaves alone; the Next's and TSConf's renderers write it while vidLayerMask is on
+#define VID_MASK_OTHER	1
+extern int vidLayerMask;
+unsigned char* vid_mask_of(const unsigned char* img);
+void vid_layer_mask(int on);		// the emulation thread's, between frames
+static inline unsigned char* vid_mask_at(const unsigned char* p) {		// of a pixel in scrimg
+	return vid_mask_of(scrimg) + (p - scrimg) / 4;
+}
 extern unsigned char pscr[];
 
 void vid_dot_full(Video*, unsigned char);

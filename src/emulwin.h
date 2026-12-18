@@ -496,9 +496,12 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		quint64 spareGen = 0;
 		quint64 mountGen = 0;		// the last mount started (mountMedia)
 		xScrView scrView;
+		bool viewShown() const { return scrView.on && !scrView.waiting; }	// the picture is the view's
 		bool viewDraw();
 		void viewStart();
 		bool drawAhead(void (*prep)(Computer*, void*), void* arg);
+		bool redrawHeldBy(void (*prep)(Computer*, void*));	// redrawHeld, prep as drawAhead's; false: not drawn
+		void stxtMaskOn();
 		void publishHeld(bool keepPrev = false);
 		QString mountPath;		// ...the image it reads while it does, empty after
 		int mountSrc = -1;		// ...and where it goes: a drive, or MEDIA_TAPE

@@ -57,6 +57,7 @@ struct vrJob {
 	std::vector<sndPair> snd;
 	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
 	int textY = -1;
+	std::vector<uint8_t> textMask;		// its cells under layers left alone (Next, TSConf); empty: none
 };
 
 class vrWriter : public QThread {
@@ -1007,13 +1008,16 @@ static void grab_picture(Video* vid, vrJob* job) {
 		dst += vrW * 4;
 	}
 	// Crisp Text: redrawn by the writer, off the emulation's time, where the whole screen was copied
-	if (stxt_screen(vid)) {
+	// layers over the screen: read through the mask, none (drawn before Crisp Text was on) left alone
+	const bool layered = stxt_layered(vid);
+	if (stxt_screen(vid) && (!layered || vidLayerMask)) {
 		const int x0 = (vid->bord.x - vid->lcut.x) * 2 - sx + dx;
 		const int y0 = (vid->bord.y - vid->lcut.y) - (sh - ch) / 2 + (vrH - ch) / 2;
 		const int top = (vrH - ch) / 2;
 		if ((x0 >= dx) && (y0 >= top) && (x0 + 512 <= dx + cw) && (y0 + 192 <= top + ch)) {
 			job->textX = x0;
 			job->textY = y0;
+			if (layered) stxt_mask_cut(job->textMask, vid_mask_of(bufimg), bytesPerLine / 4, vid->bord.x * 2, vid->bord.y);
 		}
 	}
 	if (vrec_overlay) {
@@ -1208,7 +1212,7 @@ void vrWriter::run() {
 			if (job->textX >= 0) {
 				static xSmallText* st = NULL;
 				if (!st) st = stxt_new();
-				st->redraw((uint32_t*)job->pic.data(), vrW, job->textX, job->textY);
+				st->redraw((uint32_t*)job->pic.data(), vrW, job->textX, job->textY, job->textMask.empty() ? NULL : job->textMask.data());
 			}
 			if (screenPic.isEmpty()) screenPic = screen_frame(QImage());
 			const QByteArray& pic = job->pic.isEmpty() ? screenPic : job->pic;

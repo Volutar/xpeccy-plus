@@ -84,6 +84,9 @@ Pictures, the stripes of logos and text in fonts Xpeccy+ does not know stay as t
 draws them. So do the lines of frames and tables, so that they still meet the rows above
 and below. Every letter keeps the colors of its place on the screen.
 
+On the ZX Spectrum Next, only the ULA screen and the tilemap are read: layer 2, LoRes and
+sprites are left alone. On TSConf, so are its tiles and sprites.
+
 ## Mistakes
 
 ```{index} Crisp Text; mistakes

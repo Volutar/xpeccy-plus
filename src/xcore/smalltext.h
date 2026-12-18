@@ -54,13 +54,15 @@ class xSmallText {
 		~xSmallText();
 		bool load(const unsigned char* data, size_t size);	// one res/smalltext/twinsN.bin
 		bool loaded() const;
-		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res
-		int redraw(uint32_t* pic, int stride, int x0, int y0);
+		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res.
+		// under: 32x24 bytes, non-zero on a cell holding a layer left alone (stxt_mask_cut); null: none
+		int redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under = NULL);
 	private:
 		stxtFont fonts[STXT_FONTS];	// 4, 5 and 6 dots
 		std::unique_ptr<xStxtWork> work;	// a frame's buffers, kept for the next
 		std::vector<uint32_t> cur;	// the screen read, a colour a dot
 		std::vector<uint32_t> lastIn;	// the screen last redrawn, and what went out
+		std::vector<uint8_t> curOther, lastOther;	// redraw's cells, of cur and of lastIn
 		std::vector<uint32_t> lastOut;
 		int lastRows;
 };

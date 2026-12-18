@@ -75,6 +75,10 @@ static xFrameNums shownNums;
 static std::vector<unsigned char> prevImg;
 static xFrameNums prevNums;
 static bool prevOk = false;
+// Crisp Text's layer masks of the two copies (video.h), empty when it was off
+static std::vector<unsigned char> shownMask;
+static std::vector<unsigned char> prevMask;
+static const unsigned char* lockedMask = nullptr;		// of the picture the lock gave
 // antiflicker left to the look, for the frame being finished: see the mixing
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
@@ -108,11 +112,14 @@ static void publish(bool made, bool keepPrev = false) {
 	const bool kept = prevOk;
 	if (made) {
 		std::swap(shownImg, prevImg);
+		std::swap(shownMask, prevMask);
 		prevNums = shownNums;
 	}
 	const int size = std::max(bufSize, vid_raster_bytes(conf.zx->vid));	// bufSize: the window's, maybe the last machine's
 	shownImg.resize(size);
 	memcpy(shownImg.data(), bufimg, size);
+	shownMask.resize(vidLayerMask ? size / 4 : 0);
+	if (vidLayerMask) memcpy(shownMask.data(), vid_mask_of(bufimg), size / 4);
 	shownSwaps = bufSwaps;
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
@@ -246,8 +253,16 @@ static bool frame_copy_fits() {
 // A paused machine is only drawn by the gui thread itself, so bufimg is safe then.
 const unsigned char* frame_shown_lock() {
 	shownGuard.lock();
-	if (conf.emu.pause || !frame_copy_fits()) return bufimg;
+	if (conf.emu.pause || !frame_copy_fits()) {
+		lockedMask = vidLayerMask ? vid_mask_of(bufimg) : nullptr;
+		return bufimg;
+	}
+	lockedMask = shownMask.empty() ? nullptr : shownMask.data();
 	return shownImg.data();
+}
+
+const unsigned char* frame_shown_mask() {
+	return lockedMask;
 }
 
 void frame_shown_unlock() {
@@ -259,7 +274,10 @@ const unsigned char* frame_prev_lock() {
 	shownGuard.lock();
 	// the copy is of the held bufimg, and the look in use mixes now, not only at the last frame
 	const bool mixes = conf.vid.shdRaw && (noflic > 0) && (shownNums.blend > 0);
-	if (prevOk && mixes && (shownSwaps == bufSwaps) && frame_copy_fits()) return prevImg.data();
+	if (prevOk && mixes && (shownSwaps == bufSwaps) && frame_copy_fits()) {
+		lockedMask = prevMask.empty() ? nullptr : prevMask.data();
+		return prevImg.data();
+	}
 	shownGuard.unlock();
 	return nullptr;
 }
@@ -779,17 +797,34 @@ static unsigned long long ra_print(Computer* comp) {
 	return h;
 }
 
+// the raster, and Crisp Text's layer mask after it while that is on
 static void ra_raster_get(std::vector<unsigned char>& to, Video* vid) {
 	size_t row = vid->full.x * 8;
-	to.resize(row * vid->full.y);
+	size_t pic = row * vid->full.y;
+	to.resize(vidLayerMask ? pic + pic / 4 : pic);
 	for (int y = 0; y < vid->full.y; y++)
 		memcpy(to.data() + y * row, bufimg + y * bytesPerLine, row);
+	if (vidLayerMask) {
+		for (int y = 0; y < vid->full.y; y++)
+			memcpy(to.data() + pic + y * row / 4, vid_mask_of(bufimg) + y * bytesPerLine / 4, row / 4);
+	}
 }
 
 static void ra_raster_put(const std::vector<unsigned char>& from, Video* vid) {
 	size_t row = vid->full.x * 8;
+	size_t pic = row * vid->full.y;
 	for (int y = 0; y < vid->full.y; y++)
 		memcpy(bufimg + y * bytesPerLine, from.data() + y * row, row);
+	if (vidLayerMask) {
+		const bool kept = (from.size() == pic + pic / 4);		// else drawn before it was on
+		for (int y = 0; y < vid->full.y; y++) {
+			unsigned char* dst = vid_mask_of(bufimg) + y * bytesPerLine / 4;
+			if (kept)
+				memcpy(dst, from.data() + pic + y * row / 4, row / 4);
+			else
+				memset(dst, VID_MASK_OTHER, row / 4);
+		}
+	}
 }
 
 static void ra_kept_drop() {
@@ -1132,6 +1167,11 @@ void xThread::emuCycle(Computer* comp) {
 			conf.vid.fctime = paceClockNs();	// for the fps readout
 			conf.vid.fcount++;
 			comp->frmCount++;
+			// Crisp Text's layer mask, where a renderer writes it: turned on, a still frame (the
+			// Next's) is drawn again with it
+			const int mask = conf.vid.smallText && stxt_mask_hw(comp);
+			if (mask && !vidLayerMask) vid_still_break(comp->vid);
+			vid_layer_mask(mask);
 			int mdx, mdy;
 			pad_mouse_frame(comp->vid->nsPerFrame, &mdx, &mdy);
 			x_mouse_move(comp, mdx, mdy);

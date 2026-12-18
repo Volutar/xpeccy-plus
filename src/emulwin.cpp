@@ -1989,9 +1989,11 @@ struct xShownFrame {
 };
 
 static std::vector<uint32_t> stxtCopy;		// gui thread only
+static std::vector<uint8_t> stxtMask;		// its cells under layers left alone, on the Next and TSConf
 
-// prev: the frame before the shown one, where there is one (frame_prev_lock)
-static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = false) {
+// prev: the frame before the shown one, where there is one (frame_prev_lock); view: the
+// picture is a screen viewed (xScrView), drawn as a plain ZX one whatever the machine
+static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool prev = false) {
 	if (conf.vid.smallText) stxt_shared();		// its library read before the lock, not under it
 	Video* vid = comp->vid;
 	xShownFrame f;
@@ -2006,14 +2008,19 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = fals
 	f.cut = QRect(vid->lcut.x * 2, vid->lcut.y, vid->vsze.x * 2, vid->vsze.y);
 	xStxtAt at;
 	if (!stxt_on(comp, &at)) return f;
+	// layers over the screen and no mask of them (drawn before Crisp Text was on): left alone
+	const bool layered = stxt_layered(vid) && !view;
+	const unsigned char* mask = frame_shown_mask();
+	if (layered && !mask) return f;
 	stxtCopy.resize(at.bytes / 4);
 	memcpy(stxtCopy.data(), f.img, (size_t)at.bytes);
+	if (layered) stxt_mask_cut(stxtMask, mask, at.stride, at.x0, at.y0);
 	frame_shown_unlock();
 	f.held = false;
 	f.img = (const unsigned char*)stxtCopy.data();
 	f.lineBytes = at.stride * 4;
 	f.lines = at.bytes / f.lineBytes;
-	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0);
+	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, layered ? stxtMask.data() : nullptr);
 	return f;
 }
 
@@ -2021,11 +2028,33 @@ static void shown_done(const xShownFrame& f) {
 	if (f.held) frame_shown_unlock();
 }
 
+// a frame drawn ahead whole, not as a still frame (the Next's), as view_prep has it
+static void stxt_wake(Computer* comp, void*) {
+	comp->vid->still = 0;
+	comp->vid->stillOk = 0;
+}
+
 // the next picture uploaded shows it: the frame timer uploads one while paused too
 void MainWin::smallTextSet(bool on) {
 	conf.vid.smallText = on;
 	syncActions();
 	saveConfig();
+	stxtMaskOn();
+}
+
+// Crisp Text on over a paused Next or TSConf frame drawn without the layer mask (running, the
+// frame end turns it on): the frame drawn again with it, or, where none can be drawn now
+// (DeZog, rewind), a still frame drawn again once the machine runs
+void MainWin::stxtMaskOn() {
+	Computer* comp = conf.zx;
+	if (!conf.vid.smallText || vidLayerMask || !conf.emu.pause || !comp || !stxt_mask_hw(comp) || scrView.on) return;
+	emu_lock();
+	vid_layer_mask(1);
+	emu_unlock();
+	if (redrawHeldBy(stxt_wake)) return;
+	emu_lock();
+	vid_still_break(comp->vid);
+	emu_unlock();
 }
 
 // Hand the shown part of the raster to the texture. The rest of the buffer is
@@ -2038,7 +2067,7 @@ void MainWin::uploadFrame(bool prev) {
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
-	const xShownFrame f = shown_take(comp, &slot.nums, prev);
+	const xShownFrame f = shown_take(comp, &slot.nums, viewShown(), prev);
 	slot.nums.frame += heldShift;
 	slot.size = f.cut.size();
 	ringSeq[curtex] = ringCount;
@@ -2284,7 +2313,7 @@ void MainWin::paintPlain(QPainter& pnt) {
 		pnt.fillRect(rc, Qt::black);
 	Computer* comp = conf.zx;
 	// cut out under the lock and scaled after it: the emulation waits on it
-	const xShownFrame f = shown_take(comp, NULL);
+	const xShownFrame f = shown_take(comp, NULL, viewShown());
 	stxtRows = f.rows;
 	QImage img = QImage(comp->flgDBG ? scrimg : f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888)
 		.copy(f.cut);
@@ -3447,7 +3476,7 @@ static bool shot_hires(const QImage& img) {
 // The shown frame at the size set. xN is N pixels a dot; a hi-res frame keeps
 // all its dots and doubles its lines, so its shape stays.
 // area: the frame's part in it (dots)
-static QImage shot_picture(Computer* comp, QRect* area = nullptr) {
+static QImage shot_picture(Computer* comp, bool view, QRect* area = nullptr) {
 	Video* vid = comp->vid;
 	// the border size's frame, around the screen in its middle; not the window's
 	// crop, which a fitted window widens with its side fill
@@ -3456,7 +3485,7 @@ static QImage shot_picture(Computer* comp, QRect* area = nullptr) {
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
 	// small text redrawn as the window shows it: its half-dots make a hi-res shot
 	if (area) *area = QRect(x, y, sze.x, sze.y);
-	const xShownFrame f = shown_take(comp, NULL);
+	const xShownFrame f = shown_take(comp, NULL, view);
 	QImage img(f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
 	shown_done(f);
@@ -3488,7 +3517,7 @@ QImage MainWin::shotImage() {
 		return img;
 	}
 	QRect area;
-	QImage img = shot_picture(comp, &area);
+	QImage img = shot_picture(comp, viewShown(), &area);
 	if (!img.isNull() && (area.width() > 0) && (area.height() > 0)) {
 		const double kx = img.width() / (double)area.width();
 		const double ky = img.height() / (double)area.height();
@@ -5358,6 +5387,7 @@ void MainWin::optApplied() {
 	if (mbOff) mbGoneNote(false);
 	// Guests' Pause from the Network page: the guests learn it as from the menu
 	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
+	stxtMaskOn();		// Crisp Text turned on by a config imported or reset
 }
 
 // Apply in the options dialog, with the dialog still open. The border size may
@@ -5496,22 +5526,27 @@ bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 // machine's picture, which comes back as it was
 void MainWin::publishHeld(bool keepPrev) {
 	memcpy(scrimg, bufimg, bufSize);
+	if (vidLayerMask) memcpy(vid_mask_of(scrimg), vid_mask_of(bufimg), bufSize / 4);	// Crisp Text's, as the picture
 	frame_publish(keepPrev);
 }
 
 // Paused, new colors: the frame drawn again through them
 void MainWin::redrawHeld() {
+	redrawHeldBy(nullptr);
+}
+
+bool MainWin::redrawHeldBy(void (*prep)(Computer*, void*)) {
 	Computer* comp = conf.zx;
 	if (scrView.on) {
 		scrView.under.clear();	// in the old colors: drawn anew at the end
-		viewDraw();
-		return;
+		return viewDraw();
 	}
-	if (!hasPicture || !comp || !conf.emu.pause) return;
+	if (!hasPicture || !comp || !conf.emu.pause) return false;
 	emu_lock();
-	const bool done = !comp->vid->nodraw && (comp->vid->nodrawNext < 1) && drawAhead(nullptr, nullptr);
+	const bool done = !comp->vid->nodraw && (comp->vid->nodrawNext < 1) && drawAhead(prep, nullptr);
 	emu_unlock();
 	if (done) presentFrame();
+	return done;
 }
 
 // The view's frames: a plain ZX picture whatever the machine shows - its modes, layers and
@@ -5624,6 +5659,7 @@ void MainWin::viewEnd() {
 	}
 	scrView.under.clear();
 	pause(false, PR_VIEW);
+	stxtMaskOn();		// turned on during the view, and still paused
 }
 
 void MainWin::onPrfChange() {
