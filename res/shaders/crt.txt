@@ -17,10 +17,12 @@
 #              the mask through which it lands, the screen's curve, its corners and
 #              vignette
 # Light is linear inside and stored gamma-encoded between the passes, so an 8-bit target
-# holds it as well as a float one. What the scanlines and the mask take is given back,
-# as far as a pixel can give: a line too bright for that loses light, or with Bloom is
-# drawn the plainer and keeps it. Keep brightness turned down gives back less: a darker
-# picture with deep gaps on bright things too.
+# holds it as well as a float one. Only a 48K's dots over composite or RF drive past
+# black and white: signal, seen and afterglow keep them with black at 64 and
+# white at 191. What the scanlines and the mask take is given back, as far as a pixel
+# can give: a line too bright for that loses light, or with Bloom is drawn the plainer
+# and keeps it. Keep brightness turned down gives back less: a darker picture with deep
+# gaps on bright things too.
 #
 # The two-pass beam follows Hyllian's CRT (MIT), the mask layouts Timothy Lottes's and
 # hunterk's (public domain). The beams' parting towards the screen's edges is Volutar's.
@@ -38,8 +40,8 @@ tip INPUT = A monitor's cable, a PAL set's video or aerial input, or a SECAM set
 #pragma parameter CARRIER "Color carrier" -1 -1 1 1
 list CARRIER = By machine, 128K: locked, 48K: free
 tip CARRIER = The PAL encoder to model. By machine, only a 48K's pattern crawls
-#pragma parameter CRAWL "Crawl" 3.0 -10.0 10.0 0.1
-tip CRAWL = How many times a second a 48K's color pattern turns. A 128K's stands still
+#pragma parameter CRAWL "Crawl" 2.2 -10.0 10.0 0.1
+tip CRAWL = A 48K's pattern crawls right this many times a second, or left below 0
 #pragma parameter COLOR "Color" 1.0 0.0 2.0 0.05
 tip COLOR = How strong the colors of a composite or RF picture are
 #pragma parameter SHARP "Sharpness" 0.5 0.0 1.0 0.05
@@ -174,6 +176,27 @@ common:
 		return DIVERGE * -most * mix((DIVMID + (1.0 - DIVMID) * length(d)) * d, vec2(1.0), DIVFIX);
 	}
 
+	// The PAL carrier by machine: free on a 48K, locked on the rest
+	bool locked() { return (CARRIER < -0.5) ? (xpCarrier.y > 0.5) : (CARRIER < 0.5); }
+
+	// A free carrier's dots: what a PAL set's comb leaves of it. A flat color's dots swing
+	// past black and white - up to half the range on either side - and are cut only after
+	// the beam has rounded them, as a cathode cuts them off. A pass keeps them in 8 bits
+	// with black at 64 and white at 191, so -0.5 .. 1.5 in 127ths; anything else keeps
+	// 0 .. 1 as an 8-bit target holds it
+	bool dots() { return (INPUT > 0.5) && (INPUT < 2.5) && !locked(); }
+	vec3 level(vec3 c) { return dots() ? clamp(c * 127.0 + 64.0, 0.0, 255.0) / 255.0 : clamp(c, 0.0, 1.0); }
+	vec3 read(vec3 c) { return dots() ? (c * 255.0 - 64.0) / 127.0 : c; }
+
+	// A 48K's crawl so far, cycles, in 65025ths: the high byte in the seen pass's texel
+	// (0, 0) alpha, the low in (2, 0)'s
+	float crawlFrom(float high, float low) { return (floor(high * 255.0 + 0.5) * 255.0 + floor(low * 255.0 + 0.5)) / 65025.0; }
+	float crawlByte(float p, bool high) {
+		float q = mod(floor(p * 65025.0 + 0.5), 65025.0);
+		float h = floor((q + 0.5) / 255.0);
+		return (high ? h : q - h * 255.0) / 255.0;
+	}
+
 	// What moves with time: a turn (0 .. 2 pi) that goes round k times in 1000 frames
 	// and so meets itself when the count of frames starts again
 	float turn(uint frames, uint k) {
@@ -186,10 +209,15 @@ common:
 // given a 128K's) or the look's choice: a 128K's - 5/8 cycle a dot from the dots' own
 // crystal, whole cycles a line, so the pattern stands; 311 lines, so the V switch, which
 // turns every line, comes to a line the other way round each frame - or a 48K's - a
-// crystal of its own, 283.7516 cycles a line, so the pattern crawls (CRAWL turns a
-// second); 312 lines, the V switch the same each frame. Decoding: color by the carrier, low-passed and combined with what the set's delay line holds of the line
-// before, luma less a band around the carrier.
-// Fine black and white detail comes out colored and color edges crawl, as they did.
+// crystal of its own, 283.81 cycles a line, so the pattern crawls (CRAWL turns a second,
+// left to right, slower the more of the picture is white); 312 lines, the V switch the
+// same each frame. Decoding a locked carrier: color by the carrier, low-passed and combined
+// with what the set's delay line holds of the line before, luma less a band around the
+// carrier - fine black and white detail comes out colored. A free one, as a real 48K
+// recorded over composite shows it: a comb - the color is what differs from the lines two
+// above and two below, where a broadcast's carrier is half a cycle on and a 48K's 0.62 -
+// so fine black and white detail stays sharp, with faint slanting stripes, and flat colors
+// keep some of their carrier as fine dots, U's and V's slanting apart.
 // Two texels a dot.
 //
 // First the encoder's own part: luma as it is, the two color differences low-passed -
@@ -233,20 +261,23 @@ fragment:
 	const float PI2 = 6.28318530718;
 	const int TAPS = 10;
 
-	// By machine: free on a 48K, locked on the rest
-	bool locked() { return (CARRIER < -0.5) ? (xpCarrier.y > 0.5) : (CARRIER < 0.5); }
-
 	// the carrier, cycles a dot: 4.43361875 MHz against a 128K's 7.0938 MHz and a 48K's 7
-	float cycles() { return locked() ? 0.625 : 0.63337411; }
+	const float DOT128 = 0.625;
+	const float DOT48 = 0.63337411;
+
+	// A 48K's carrier, cycles a line past whole ones: 0.81 on a real 48K recorded (the
+	// crystals' own 0.7516 and a trimmer's 200 ppm), so its U and V slant as they did
+	const float LINE48 = 0.81;
+
+	// a 48K's crawl so far, cycles: kept by the pass seen, a frame behind
+	float crawled = 0.0;
 
 	// the carrier's turn, radians, at a texel column of a line of the whole raster
 	float turnAt(float tx, float line) {
 		float dot_ = xpRaster.z + tx * 0.5;
 		// the +2's phases as a phase test numbers them: P1 - P8 step the other way, 7.4 degrees off our dots (measured)
-		if (locked()) return PI2 * (fract(0.625 * dot_) + (1.835 - PHASE) * 0.125);
-		// CRAWL / 50 cycle a frame, the half cycle left out (a set never shows it); % 500 wraps seamlessly at 0.1 steps
-		float frame = fract(float(xpFrame % 500) * CRAWL / 50.0);
-		return PI2 * (fract(0.63337411 * dot_) + fract(0.7516 * line) + frame);
+		if (locked()) return PI2 * (fract(DOT128 * dot_) + (1.835 - PHASE) * 0.125);
+		return PI2 * (fract(DOT48 * dot_) + fract(LINE48 * line) + crawled);
 	}
 
 	// the V switch's sense on a line
@@ -334,10 +365,10 @@ fragment:
 			wySum += wy;
 			wnSum += wn;
 		}
-		float read = S_FC + atan(zb.y * za.x - zb.x * za.y, zb.x * za.x + zb.y * za.y) / PI2;
+		float freq = S_FC + atan(zb.y * za.x - zb.x * za.y, zb.x * za.x + zb.y * za.y) / PI2;
 		// A discriminator is a tuned circuit: true inside the range the standard uses,
 		// and past it the further off the frequency, the less it gives (as 1 / distance)
-		float d = red ? (read - S_FR) / S_DR : (read - S_FB) / S_DB;
+		float d = red ? (freq - S_FR) / S_DR : (freq - S_FB) / S_DB;
 		float lo = red ? -1.807 : -1.522;
 		float hi = red ? 1.25 : 2.2;
 		if (d < lo) d = lo * lo / d;
@@ -401,7 +432,7 @@ fragment:
 			float r = mine.y - COLOR * dR / 1.902;
 			float b = mine.y + COLOR * dB / 1.505;
 			float g = (mine.y - 0.299 * r - 0.114 * b) / 0.587;
-			FragColor = vec4(clamp(vec3(r, g, b), 0.0, 1.0), float(xpFrame % 250) / 255.0);
+			FragColor = vec4(level(vec3(r, g, b)), float(xpFrame % 250) / 255.0);
 			return;
 		}
 		float sw = sense(line);
@@ -413,15 +444,81 @@ fragment:
 		float sy = 1.9 - 1.2 * SHARP + (rf ? 0.8 : 0.0);
 		const float sn = 3.0;
 		const float late = 1.0;		// the color arrives a texel after its luma
+		if (dots()) {
+			crawled = crawlFrom(texelFetch(seenFeedback, ivec2(0, 0), 0).a, texelFetch(seenFeedback, ivec2(2, 0), 0).a);
+			// The comb: the color is what this line has that the lines two above and two
+			// below have not ((2 s2 - s0 - s4) / 4), so luma alike on the three - fine black
+			// and white detail - gives none. The luma, a wide band, is the signal less that
+			// color put back on the carrier. On the lines two away a 48K's carrier is
+			// 2 x LINE48 cycles on, not a broadcast's 1.5: the comb finds only part of a
+			// color (set right by `found`), and the luma keeps the rest as dots. The real
+			// 48K's recording kept 5 - 10 % of a flat color's carrier as dots and three
+			// quarters of the swing of dot-on dot-off lines; this keep and this band give
+			// 6 - 11 % and 76 %
+			const float keep = 0.25;
+			// Some color passes the comb by: each line's own, taken over five lines
+			// (1 4 6 4 1), as the set's narrow vertical color band takes it. What turns
+			// over from line to line cancels, what turns slowly stays: faint slanting
+			// stripes on fine detail, U where the lines are alike (1-dot lines), V where
+			// they alternate (a checkerboard), as on the recording
+			const float leak = 0.3;
+			float syc = max(1.1 * (1.0 - SHARP) + (rf ? 0.8 : 0.0), 0.05);
+			int lastRow = int(SourceSize.y) - 1;
+			int row0 = max(at.y - 2, 0), row1 = max(at.y - 1, 0);
+			int row3 = min(at.y + 1, lastRow), row4 = min(at.y + 2, lastRow);
+			float swDown = sense(line + 1.0);
+			float cu = 0.0, cv = 0.0, cy = 0.0, ys = 0.0, yc = 0.0, wc0 = 0.0, wy0 = 0.0;
+			float du = 0.0, dv = 0.0;
+			for (int k = -TAPS; k <= TAPS; k++) {
+				float kf = float(k);
+				float wc = exp(-0.5 * (kf + late) * (kf + late) / (sc * sc));
+				float wy = exp(-0.5 * kf * kf / (syc * syc));
+				float col = float(at.x + k);
+				float s0 = sent(at.x + k, row0, line - 2.0, sw);
+				float s1 = sent(at.x + k, row1, line - 1.0, swUp);
+				float s2 = sent(at.x + k, at.y, line, sw);
+				float s3 = sent(at.x + k, row3, line + 1.0, swDown);
+				float s4 = sent(at.x + k, row4, line + 2.0, sw);
+				float th0 = turnAt(col, line - 2.0), th1 = turnAt(col, line - 1.0);
+				float th2 = turnAt(col, line);
+				float th3 = turnAt(col, line + 1.0), th4 = turnAt(col, line + 2.0);
+				float c = 0.25 * (2.0 * s2 - s0 - s4);
+				cu += wc * c * 2.0 * sin(th2);
+				cv += wc * c * 2.0 * cos(th2);
+				cy += wy * s2;
+				ys += wy * sin(th2);
+				yc += wy * cos(th2);
+				// (2 for the carrier's half, / 16 for 1 4 6 4 1)
+				du += wc * 0.125 * (s0 * sin(th0) + 4.0 * s1 * sin(th1) + 6.0 * s2 * sin(th2)
+					+ 4.0 * s3 * sin(th3) + s4 * sin(th4));
+				dv += wc * 0.125 * (sw * s0 * cos(th0) + 4.0 * swUp * s1 * cos(th1)
+					+ 6.0 * sw * s2 * cos(th2) + 4.0 * swDown * s3 * cos(th3) + sw * s4 * cos(th4));
+				wc0 += wc;
+				wy0 += wy;
+			}
+			// what the comb finds of a color: (1 - cos 2 x LINE48 turns) / 2
+			float found = 0.5 - 0.5 * cos(2.0 * PI2 * LINE48);
+			float u0 = cu / wc0 / found;
+			float v0 = sw * cv / wc0 / found;
+			float y0 = (cy - (1.0 - keep) * (u0 * ys + sw * v0 * yc)) / wy0;
+			// (on a flat color the two are the same: only fine detail moves)
+			u0 = COLOR * mix(u0, du / wc0, leak);
+			v0 = COLOR * mix(v0, dv / wc0, leak);
+			float r0 = y0 + v0 / 0.877;
+			float b0 = y0 + u0 / 0.492;
+			float g0 = (y0 - 0.299 * r0 - 0.114 * b0) / 0.587;
+			FragColor = vec4(level(vec3(r0, g0, b0)), float(xpFrame % 250) / 255.0);
+			return;
+		}
 		// The set's delay line holds the signal for 283.5 cycles of the carrier, 63.943
 		// microseconds - a line of a broadcast, less a bit. A Spectrum's line is not a
 		// broadcast's: a 128K's is 285 cycles long, so what comes out of the delay line
-		// is the line above 4.8 texels to the right of here (a 48K's, 283.75 cycles:
-		// 0.8). It is taken there, and by the carrier as it stands now - which is how
-		// two lines of a pattern that an "average with the line above" would cancel
-		// give the colors they gave. The line's length is the encoder's own here, as
-		// its carrier is, whatever machine the picture comes from.
-		float delay = locked() ? 4.8 : 0.79;
+		// is the line above 4.8 texels to the right of here. It is taken there, and by
+		// the carrier as it stands now - which is how two lines of a pattern that an
+		// "average with the line above" would cancel give the colors they gave. The
+		// line's length is the encoder's own here, as its carrier is, whatever machine
+		// the picture comes from.
+		const float delay = 4.8;
 		float u = 0.0, v = 0.0, uUp = 0.0, vUp = 0.0, y = 0.0, trap = 0.0;
 		float wcSum = 0.0, wySum = 0.0, wnSum = 0.0;
 		for (int k = -TAPS; k <= TAPS; k++) {
@@ -432,7 +529,7 @@ fragment:
 			float wn = exp(-0.5 * kf * kf / (sn * sn));
 			float s = sent(at.x + k, at.y, line, sw);
 			y += wy * s;
-			trap += wn * 2.0 * cos(PI2 * cycles() * 0.5 * kf) * s;
+			trap += wn * 2.0 * cos(PI2 * DOT128 * 0.5 * kf) * s;
 			float th = turnAt(float(at.x + k), line);
 			u += wc * s * 2.0 * sin(th);
 			v += wc * s * 2.0 * cos(th);
@@ -444,7 +541,7 @@ fragment:
 			wnSum += wn;
 		}
 		// the trap takes out what the low-pass has left of the carrier, no more
-		float fc = cycles() * 0.5;
+		float fc = DOT128 * 0.5;
 		y = y / wySum - exp(-19.7392 * sy * sy * fc * fc) * trap / wnSum;
 		// the delayed line's carrier is half a cycle on, and its V the other way round:
 		// the difference of the two is U, their sum V
@@ -454,7 +551,7 @@ fragment:
 		float b = y + u / 0.492;
 		float g = (y - 0.299 * r - 0.114 * b) / 0.587;
 		// alpha: which frame this is, for the pass that mixes frames
-		FragColor = vec4(clamp(vec3(r, g, b), 0.0, 1.0), float(xpFrame % 250) / 255.0);
+		FragColor = vec4(level(vec3(r, g, b)), float(xpFrame % 250) / 255.0);
 	}
 
 // The decoded frame with the one before, in linear light. The carrier's pattern turns
@@ -474,14 +571,45 @@ fragment:
 	in vec2 vTexCoord;
 	layout(location = 0) out vec4 FragColor;
 
+	// The alpha keeps a 48K's crawl so far in texels (0, 0) and (2, 0), and the frame it was
+	// counted at in texel (1, 0) (as the signal pass keeps it: of 250, in 255ths); 1
+	// elsewhere. On a new frame the crawl goes on by CRAWL a second, slowed by white in the
+	// picture but never turned back: a real 48K's crawl went 1.5 a second slower with its
+	// border white than with it yellow, and nearly stood. White is the least of a texel's
+	// three colors, over the picture: a white border is about 0.4 of it, so 1.5 / 0.4, 3.8
+	// a second for an all-white picture
+	float crawl(ivec2 px) {
+		if ((px.y != 0) || (px.x > 2)) return 1.0;
+		float frame = float(xpFrame % 250);
+		if (px.x == 1) return frame / 255.0;
+		float last = floor(texelFetch(seenFeedback, ivec2(1, 0), 0).a * 255.0 + 0.5);
+		float since = mod(frame - last + 250.0, 250.0);
+		// (a jump - a snapshot, a reset - counts as one frame)
+		if (since > 50.0) since = 1.0;
+		float white = 0.0;
+		for (int j = 0; j < 12; j++) {
+			for (int i = 0; i < 16; i++) {
+				vec3 c = texelFetch(Original, ivec2((vec2(i, j) + 0.5) * OriginalSize.xy / vec2(16.0, 12.0)), 0).rgb;
+				white += min(c.r, min(c.g, c.b));
+			}
+		}
+		white /= 192.0;
+		float rate = sign(CRAWL) * max(abs(CRAWL) - 3.8 * white, 0.0);
+		float was = crawlFrom(texelFetch(seenFeedback, ivec2(0, 0), 0).a, texelFetch(seenFeedback, ivec2(2, 0), 0).a);
+		return crawlByte(fract(was - since * rate / 50.0), px.x == 0);
+	}
+
 	void main() {
 		vec4 before = texture(signalFeedback, vTexCoord);
 		if (abs(before.a - texture(Source, vTexCoord).a) < 0.002) {
 			FragColor = texture(seenFeedback, vTexCoord);
 			return;
 		}
-		vec3 now = pow(texture(Source, vTexCoord).rgb, vec3(2.2));
-		vec3 was = pow(before.rgb, vec3(2.2));
+		// (a drive past black is kept signed)
+		vec3 now = read(texture(Source, vTexCoord).rgb);
+		now = sign(now) * pow(abs(now), vec3(2.2));
+		vec3 was = read(before.rgb);
+		was = sign(was) * pow(abs(was), vec3(2.2));
 		// the frame's own texels here, as far as the decoder's filters reach that
 		// matters, and on the line above: against a frame ago, and against two
 		ivec2 at = ivec2(vTexCoord * OriginalSize.xy);
@@ -502,7 +630,8 @@ fragment:
 		float even = still ? 0.5 * (1.0 - SHIMMER) : 0.0;
 		bool flicker = !still && (back < 0.004);
 		float mixed = ((xpBlend.y < 0.5) || flicker) ? xpBlend.x : 0.0;
-		FragColor = vec4(pow(mix(now, was, max(mixed, even)), vec3(1.0 / 2.2)), 1.0);
+		vec3 seen = mix(now, was, max(mixed, even));
+		FragColor = vec4(level(sign(seen) * pow(abs(seen), vec3(1.0 / 2.2))), crawl(ivec2(gl_FragCoord.xy)));
 	}
 
 pass afterglow:
@@ -512,12 +641,13 @@ fragment:
 	layout(location = 0) out vec4 FragColor;
 
 	void main() {
-		vec3 now = texture(Source, vTexCoord).rgb;
-		vec3 was = texture(afterglowFeedback, vTexCoord).rgb;
-		// fades in linear light, is kept encoded; a step of 8 bits less each frame, or the
-		// last of it would stay for good
-		vec3 left = was * pow(AFTER * vec3(AFTERR, AFTERG, AFTERB), vec3(1.0 / 2.2)) - 1.0 / 255.0;
-		FragColor = vec4(max(now, left), 1.0);
+		vec3 now = read(texture(Source, vTexCoord).rgb);
+		vec3 was = read(texture(afterglowFeedback, vTexCoord).rgb);
+		// fades in linear light, is kept encoded; one step of its target less each frame (a
+		// 127th for a 48K's dots), or the last of it would stay for good
+		vec3 left = was * pow(AFTER * vec3(AFTERR, AFTERG, AFTERB), vec3(1.0 / 2.2)) - (dots() ? 1.0 / 127.0 : 1.0 / 255.0);
+		// (only light glows on: a drive past black is left as it is)
+		FragColor = vec4(level(mix(now, max(now, left), greaterThanEqual(left, vec3(0.0)))), 1.0);
 	}
 
 pass line:
@@ -565,11 +695,11 @@ fragment:
 			vec3 right = spread(to - float(first + n + 1), r) - spread(from - float(first + n + 1), r);
 			vec3 w = max((left - right) / foot - 0.0005, vec3(0.0));
 			left = right;
-			vec3 c = texelFetch(Source, ivec2(clamp(first + n, 0, last), row), 0).rgb;
+			vec3 c = read(texelFetch(Source, ivec2(clamp(first + n, 0, last), row), 0).rgb);
 			sum += c * w;
 			all += w;
 		}
-		return pow(sum / max(all, vec3(0.0001)), vec3(2.2));
+		return pow(max(sum / max(all, vec3(0.0001)), 0.0), vec3(2.2));
 	}
 
 	void main() {

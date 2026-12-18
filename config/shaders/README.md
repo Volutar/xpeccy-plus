@@ -81,20 +81,21 @@ rounded there: the glass is lit to its rim.
 With Input at Composite or RF each line is coded as a PAL encoder does it - luma with
 the color on a carrier - and decoded as a set does: the color low-passed and combined
 with what its delay line holds of the line before, the luma less a band around the
-carrier. So fine black and white
-patterns take on color and color edges crawl. Color carrier picks the encoder, for any
-machine alike: a 128K's is locked to its dots and its patterns stand, a 48K's runs free
-and they move. Phase picks one of the 8 ways a 128K's can lock at power-on, P1 - P8 as a
-phase test on a +2 numbers them, and Field order which frame starts the V switch - seen
-only on a picture that changes every frame; at P1 and order 1, the defaults, a snapshot
-of the rainbow tests shows them as photos of a +2 do. Programs that
+carrier. Color carrier picks the encoder, for any machine alike. A 128K's is locked to
+its dots: fine black and white patterns take on color and stand. A 48K's runs free and
+is decoded as a comb filter does it, as a recording of a real 48K shows: fine black and
+white detail stays sharp, with faint slanting stripes, and flat colors keep fine
+slanting dots that crawl. Phase picks one of the 8 ways a 128K's can lock at power-on,
+P1 - P8 as a phase test on a +2 numbers them, and Field order which frame starts the V
+switch - seen only on a picture that changes every frame; at P1 and order 1, the
+defaults, a snapshot of the rainbow tests shows them as photos of a +2 do. Programs that
 draw with the carrier are written for the 128K's. With Input at SECAM a line carries one
 color difference as the frequency of a carrier and the set reads that frequency alone
 (ITU-R BT.470's numbers): a pattern of a dot on, a dot off - 3.5 MHz, beside the
 carrier's band - pulls the reading its way and takes on one flat warm color, the same
-for a checkerboard and for stripes, with no crawl. Such a look takes the frames
-before Anti-flicker mixes them and mixes them itself, after decoding. Every preset but
-Home TV (composite) comes on RGB: Input is turned by hand.
+for a checkerboard and for stripes, with no crawl. Such a look takes the frames before
+Anti-flicker mixes them and mixes them itself, after decoding. Every preset but Home TV
+(composite) comes on RGB: Input is turned by hand.
 
 | Preset | Look |
 | --- | --- |
