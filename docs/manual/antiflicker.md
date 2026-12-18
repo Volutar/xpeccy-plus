@@ -92,7 +92,8 @@ time. Anything else is treated as two-frame flicker or left alone.
 recognized. With look ahead, the next two frames are run in the background, the way
 [Run ahead](input-lag.md#run-ahead) runs them, so the pattern is seen on both sides of the
 frame shown. The picture is not held back for this, so look ahead adds no input lag. It is
-not used on the ZX Spectrum Next, where running frames twice costs too much.
+not used on the ZX Spectrum Next, where running frames twice costs too much, or in a netplay
+session.
 
 The history starts again after a gap - Fast Mode, a rewind, anti-flicker turned off - or
 after a change of the picture's size. The first frame after that is shown as it is.

@@ -16,7 +16,7 @@
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
 // the messages' format, raised by hand with any change to them (the machine is the core's hash)
-#define NP_PROTO	4
+#define NP_PROTO	5
 
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known to 4]}
@@ -70,8 +70,9 @@ enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};
 #define NPT_REWIND	2		// rewind at end
 #define NPT_NEXT	4		// ...or the next tape of a set
 
-// NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO
-enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO};
+// NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO;
+// NPR_CARD: the host's Next card is a folder it did not send
+enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO, NPR_CARD};
 
 // little-endian bytes in and out
 struct npwPut {

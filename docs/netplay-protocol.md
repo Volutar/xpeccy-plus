@@ -158,7 +158,10 @@ and so makes the writes it marked, before a STATE, as a hold begins (after up to
 them to come), and before a change of its own from outside the records (a reset, a hard reset,
 a file, another machine, Options, a poke or a cheat, the tape's or the disk window's buttons,
 the clock); a side whose session ends makes them on what it knows. A guest makes the writes whose records are in before a STATE comes in and while it is
-held; the STATE drops the rest.
+held; the STATE drops the rest. Its records the host made up are dropped too, and no side runs
+the records of the frames a STATE to all jumps over. The STATE says what the guest's slot holds
+on the records the machine took, and the guest's next record lets go of, or presses, what its
+player's hands do not hold, or do; after a jump the host puts its own hands right the same way.
 
 A STATE carries no hard disk image, nor the SD card of any machine but the Next, so a guest's can
 go apart from the host's for good where the two sides wrote differently: a write the STATE dropped; one the host made on
@@ -177,8 +180,15 @@ machine). Media a STATE put in are not asked about before a join.
 The Next's card goes as an image, in parts, with every STATE: the card a `.nex` opened from a
 file made, System/Next alone, or an image file of the host's. Only parts that read other than a
 blank card's are sent (zeros, and FF past a short image file's end); a card with too many, an
-image file too big, or a folder of the host's own as its card is not sent, and the guest leaves
-saying why. The host hashes each part, keeps the hashes until the machine writes to the part,
+image file too big, or a folder of the host's own that takes the machine's writes is not sent,
+and the guest leaves saying why.
+
+The host is asked about such a folder when a guest says hello. If the host agrees, the folder
+becomes read-only for the rest of the session, a folder read again or put in during it too: what
+the machine writes stays in memory, and the card goes as any card. If the host refuses, or the
+folder's files are more than a card sends, the guest is turned away (`REFUSE` 7).
+
+The host hashes each part, keeps the hashes until the machine writes to the part,
 and sends a guest only the parts whose hash differs from what it last sent it. While it hosts it
 reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
 bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
@@ -215,7 +225,7 @@ parts the guest lacks.
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 4), the core 12 hex digits of a hash, made
+  or to the checksum's definition (`NP_PROTO`, now 5), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
@@ -232,7 +242,7 @@ parts the guest lacks.
   why is 1 a build before the tag, 2 another machine (a guest that has that machine alike
   switches to it and says hello again; one that has not borrows the host's for the session -
   once a join: refused again, the host has the last word), 4 no slot free, 5 a broken hello, 6
-  another protocol (3 is unused). The words name what differs: both versions, or the
+  another protocol, 7 the host's Next card is a folder it did not send (3 is unused). The words name what differs: both versions, or the
   machine's lines and ROMs.
 - The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then each key's last
   value, by key, of the lines its definition is made of as the build put them together
@@ -255,8 +265,10 @@ parts the guest lacks.
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][card]`
-  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift) -
+  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][your
+  slot's records known to 4][what they hold: a record][card]`
+  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
+  what the slot holds as one record pressing all of it, on its records to that frame end) -
   the records of that frame end beside it, and the SZX with its tape and disks in it. Every record
   before the frame is known from it on: nothing earlier is run again. The host's own change to the
   machine (a reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at
@@ -264,7 +276,7 @@ parts the guest lacks.
   may have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
-  `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own, 3 too big `[non-empty
+  `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
   parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each

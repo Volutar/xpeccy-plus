@@ -81,6 +81,8 @@ typedef struct {
 } npTrack;
 void npt_feed(npTrack*, const unsigned char* rec, int len);
 void npt_release(const npTrack*, npRec* out);
+// ...and the record that holds down all it holds, as from nothing (a STATE tells a guest so)
+void npt_hold(const npTrack*, npRec* out);
 
 // The input xstate leaves out, held beside it: the keyboard with its clocks, the
 // joysticks, the mouse's counters and buttons, the NMI button, npMach, and where the tape

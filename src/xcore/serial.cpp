@@ -430,8 +430,10 @@ void serial_frame(Computer* comp) {
 	}
 	bool next = comp && comp->hw && (comp->hw->id == HW_ZXNEXT);
 	// In a netplay session the lines go nowhere, on every side alike: the ESP's network
-	// and a port's device are this host's, and a frame run again would not hear them again
-	if (np_active()) {
+	// and a port's device are this host's, and a frame run again would not hear them again.
+	// Held too (a pause, an autostart): what the module said meanwhile would go to the
+	// guests in the host's machine, and on in their own module from the snapshot
+	if (np_active() || np_sync_on()) {
 		if (serEsp) {
 			esp_detach(comp);
 			serEsp = SER_ESP_NONE;

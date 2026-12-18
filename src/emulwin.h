@@ -823,6 +823,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void netWaitEnd();
 		void netWaitIn(const uint8_t* data, size_t size);
 		void netWaitBack(int peer);
+		bool netFolderSend(int peer);
+		bool netFolderAsking = false;	// the host is asked about its folder card
 		void netOverlaysPlace();
 		QList<QWidget*> netOverlays();		// over the picture, for winshot
 		void netDrawToggle();

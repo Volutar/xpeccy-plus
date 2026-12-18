@@ -40,7 +40,8 @@
 #define AS_KEY_HOLD	4	// frames a key is held down
 #define AS_KEY_GAP	8	// frames between two keys
 #define AS_MENU_GAP	100	// after a menu pick: the rom has an editor to set up
-#define AS_GIVEUP	1500	// frames to wait for a rom that never scans the keyboard
+#define AS_GIVEUP	1500	// frames to wait for a rom that never scans the keyboard (the
+				// typing is not counted: a long name takes as long as it does)
 #define AS_LOAD_WAIT	500	// after the last key: frames to wait for the rom to use the tape
 
 // The keys are named the way the zx keyboard itself sees them, not as host
@@ -249,6 +250,8 @@ static void as_start_media(Computer* comp) {
 }
 
 static void autostart_stop() {
+	// a key it gave up on half way stays down otherwise, the machine's or the session's
+	if (as_seq && as_down && as_comp) as_key(as_comp, &as_seq[as_step], 0);
 	as_seq = NULL;
 	as_kind = AS_NONE;
 	as_step = 0;
@@ -434,7 +437,8 @@ void autostart_frame(Computer* comp) {
 	conf.emu.fast = 1;
 	vid_set_nodraw(comp->vid, 1);
 	as_held = 1;
-	if (--as_life < 0) {		// a rom that never got to its keyboard, or the tape
+	// a rom that never got to its keyboard, or the tape
+	if (((as_wait < 0) || (as_block >= 0)) && (--as_life < 0)) {
 		autostart_stop();
 		return;
 	}

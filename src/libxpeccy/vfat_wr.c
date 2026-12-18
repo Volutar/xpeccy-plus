@@ -342,6 +342,8 @@ void vfat_release(vFat* vf) {
 	if (vf) vf->hold = 0;
 }
 
+const char vfatWhyNetplay[] = "it went to a netplay session";
+
 void vfat_read_only(vFat* vf, const char* why) {
 	if (!vf || !vf->writable) return;
 	vfat_flush(vf);		// what was written under R/W reaches the folder first; on hold, nothing does

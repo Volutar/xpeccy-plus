@@ -673,6 +673,12 @@ static const szxField fld_zifi_clk[] = {
 	FLDEND
 };
 
+// ...and how far that is from the machine's own ns, which NCLK puts back exactly
+static const szxField fld_zifi_off[] = {
+	FLDRAW("off", 0, sizeof(long long)),
+	FLDEND
+};
+
 static const szxField fld_zifi[] = {
 	FLD(xZifi, sel),
 	FLD(xZifi, imr),
@@ -720,12 +726,16 @@ static const szxField fld_zifi[] = {
 
 static int ext_zifi(Computer* comp, const unsigned char* p, size_t n) {
 	xZifi* z = comp->zifi;
-	long long clk;
+	long long clk, off;
 	// not fitted here, or no clock to read its times by: as a file without it
 	if (!z->on || !fld_get(&clk, fld_zifi_clk, p, n)) return 0;
 	fld_get(z, fld_zifi, p, n);
 	zifi_loaded(comp);
-	z->off += clk - zifi_now(comp);
+	// the offset as saved, if it is the one clk gives to a few ns (worked out again it may
+	// land a ns off); else as near as the machine's clock gives
+	const long long calc = clk - (zifi_now(comp) - z->off);
+	if (fld_get(&off, fld_zifi_off, p, n) && (off >= calc - 4) && (off <= calc + 4)) z->off = off;
+	else z->off = calc;
 	return 1;
 }
 
@@ -1092,6 +1102,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		long long clk = zifi_now(comp);
 		rec_begin(b, XR_ZIFI, &mark);
 		fld_put(b, &clk, fld_zifi_clk);
+		fld_put(b, &comp->zifi->off, fld_zifi_off);
 		fld_put(b, comp->zifi, fld_zifi);
 		rec_end(b, mark);
 	}

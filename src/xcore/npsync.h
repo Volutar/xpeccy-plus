@@ -131,6 +131,13 @@ void np_sync_host_start(Computer*);
 // host: a guest whose HELLO was right: the machine goes to it at the next frame end, and
 // slot `slot` once it has caught up
 void np_sync_admit(int peer, int slot);
+// host: the Next's card is a folder of the user's whose files take the machine's writes: it
+// goes to guests once it takes no more (np_sync_card_keep), which the host is asked first.
+// NPC_FOLDER: ask; NPC_BIG: its files are more than a card sends; NPC_NONE: nothing to ask
+int np_sync_card_folder(Computer*);
+// host: the folder takes no more writes, they stay in memory; for the rest of the session a
+// folder card read again or put in goes the same way
+void np_sync_card_keep(Computer*);
 // host: a guest gone while others play: its slot is empty from the first record not heard
 void np_sync_part(int peer);
 // host: a guest's slot changed (-1 none, an observer): everyone has the machine again, each
@@ -159,6 +166,9 @@ struct npSyncState {
 	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
 	size_t szxLen = 0;
 	bool drift = false;		// sent for this side's sums gone apart: its own machine told against it
+	const uint8_t* held = nullptr;	// what this side's slot holds in the session (npt_hold), its
+	uint32_t heldLen = 0;		// records to heldTo in (a guest's last ones may come after)
+	int heldTo = 0;
 	int card = 0;			// the Next's SD card: NPC_* (npcard.h)
 	npcManifest cardMap;		// ...NPC_CARD: its parts, which came before it as serial
 	uint32_t cardSerial = 0;

@@ -723,6 +723,8 @@ static int ra_run_frame(Computer* comp) {
 static int ra_frames(Computer* comp, int* shown, bool raw) {
 	// a recording takes no input to win time on, and fast forward shows a frame in so many
 	if (conf.emu.tmode == XTM_FFWD) return *shown = 0;
+	// a netplay session runs its frames again itself: frames ahead would move the tape's counts
+	if (np_sync_on()) return *shown = 0;
 	int r = comp->rzx.play ? 0 : conf.emu.runahead;
 	int l = 0;
 	if (!conf.emu.fast && (noflic > 0) && noflicAhead && !frame_skipping() && !raw
