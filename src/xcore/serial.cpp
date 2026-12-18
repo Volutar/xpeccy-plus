@@ -435,7 +435,9 @@ void serial_frame(Computer* comp) {
 	// guests in the host's machine, and on in their own module from the snapshot
 	if (np_active() || np_sync_on()) {
 		if (serEsp) {
-			esp_detach(comp);
+			// the machine left as it is: its far end's rate is the session's (a host's STATE
+			// may be made before this), not this side's to set
+			esp_detach(NULL);
 			serEsp = SER_ESP_NONE;
 		}
 		for (int i = 0; i < 2; i++) ser_drop(next ? comp : NULL, i, "a netplay session");
