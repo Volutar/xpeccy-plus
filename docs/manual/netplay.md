@@ -120,9 +120,10 @@ how much of it has come, and the host's status bar shows it going out. Your side
 card's parts it got, up to 1 GB in the `netplay-cards` folder of its settings, the oldest
 going first: joining again with the same card brings only what changed. What the machine
 writes to the card on your side is never saved, and your own card comes back with your next
-machine. When the host's card is a folder, the host is asked before it goes to the first
-guest: the folder then stops taking writes, and what the machine writes stays in memory
-until the folder is reloaded. A host who says no turns the guest away.
+machine. When the host's card is a folder, Xpeccy+ asks the host before the first guest
+gets it. If the host agrees, the folder becomes read-only: what the machine writes from then
+on stays in memory until a Hard Reset or until Xpeccy+ closes. If the host refuses, the guest
+is turned away. After the session, a Hard Reset makes the folder writable again.
 
 Other hard disk and SD card images do not come over: start with the same image on every
 computer. A program that writes to one can leave the copies different.
