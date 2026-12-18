@@ -731,11 +731,11 @@ static int ext_zifi(Computer* comp, const unsigned char* p, size_t n) {
 	if (!z->on || !fld_get(&clk, fld_zifi_clk, p, n)) return 0;
 	fld_get(z, fld_zifi, p, n);
 	zifi_loaded(comp);
-	// the offset as it was: worked out again from clk it may land a ns off the file's (a
-	// netplay guest's ZiFi then differs from the host's at every frame end); a file without
-	// it, as near as the machine's clock gives
-	if (fld_get(&off, fld_zifi_off, p, n)) z->off = off;
-	else z->off += clk - zifi_now(comp);
+	// the offset as saved, if it is the one clk gives to a few ns (worked out again it may
+	// land a ns off); else as near as the machine's clock gives
+	const long long near = z->off + clk - zifi_now(comp);
+	if (fld_get(&off, fld_zifi_off, p, n) && (off >= near - 4) && (off <= near + 4)) z->off = off;
+	else z->off = near;
 	return 1;
 }
 
