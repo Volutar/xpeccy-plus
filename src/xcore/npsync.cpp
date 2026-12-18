@@ -1075,7 +1075,7 @@ static struct {
 	double keptFrq;			// ...its overclock
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
-	int keptLba[2], keptDma[2];	// ...and its IDE drives' (master, slave), the STATE's ATA records' then
+	int keptLba[2], keptDma[2];	// ...and its IDE drives' LBA and DMA (master, slave): a STATE sets the host's (DMA: no setting puts it back)
 	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
 	std::atomic<int> holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
 	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
@@ -2570,13 +2570,44 @@ bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* 
 
 // A guest's log names the parts its own machine differs from a STATE's in, at the same frmCount
 #define NPL_PARTS_SAID	24		// parts named, the rest counted
+#define NPL_PARTS_MAX	16384		// parts taken at most: a machine has a few hundred, a STATE may lie
 
 struct nplParts {
 	std::vector<std::pair<std::string, unsigned long long>> v;
+	const char* skip = NULL;	// a part left out
+	bool over = false;		// more than NPL_PARTS_MAX: the rest dropped
 };
 
 static void npl_part(void* user, const char* name, unsigned long long h) {
-	((nplParts*)user)->v.push_back({name, h});
+	nplParts* p = (nplParts*)user;
+	if (p->skip && !strcmp(name, p->skip)) return;
+	if (p->v.size() >= NPL_PARTS_MAX) {
+		p->over = true;
+		return;
+	}
+	p->v.push_back({name, h});
+}
+
+// the parts two walks differ in, into list: NPL_PARTS_SAID named, the rest counted; how many
+static int npl_parts_differ(const nplParts& host, const nplParts& own, std::string* list) {
+	std::map<std::string, unsigned long long> mine(own.v.begin(), own.v.end());
+	int n = 0;
+	auto say = [&](const std::string& name) {
+		if (n++ < NPL_PARTS_SAID) *list += (list->empty() ? "" : ", ") + name;
+	};
+	for (auto& p : host.v) {
+		auto it = mine.find(p.first);
+		if (it == mine.end()) {
+			say(p.first + " (the host's only)");
+			continue;
+		}
+		if (it->second != p.second) say(p.first);
+		mine.erase(it);
+	}
+	for (auto& p : mine)
+		say(p.first + " (this side's only)");
+	if (n > NPL_PARTS_SAID) *list += ", " + std::to_string(n - NPL_PARTS_SAID) + " more";
+	return n;
 }
 
 // the engine's marks, records and table before the STATE (its kept machines outlive it)
@@ -2690,81 +2721,32 @@ static void npl_parts_tell(Computer* comp, int f) {
 	x_media_wanted = wanted;
 	npl_parts_forget();
 	if (!ok) return;
-	std::map<std::string, unsigned long long> mine(own.v.begin(), own.v.end());
 	std::string list;
-	int n = 0;
-	auto say = [&](const std::string& name) {
-		if (n++ < NPL_PARTS_SAID) list += (list.empty() ? "" : ", ") + name;
-	};
-	for (auto& p : host.v) {
-		auto it = mine.find(p.first);
-		if (it == mine.end()) {
-			say(p.first + " (the host's only)");
-			continue;
-		}
-		if (it->second != p.second) say(p.first);
-		mine.erase(it);
-	}
-	for (auto& p : mine)
-		say(p.first + " (this side's only)");
+	const int n = npl_parts_differ(host, own, &list);
 	// final as npe_log_final counts it
 	const char* guess = (g - 1 > npl_own.minKnown) ? ", on a guess" : "";
 	if (!n) {
 		xlog(XLG_INPUT, XLL_INFO, "netplay: this side's machine (frame %i%s) is the host's at frame %i, part by part", g, guess, f);
 	} else {
-		if (n > NPL_PARTS_SAID) list += ", " + std::to_string(n - NPL_PARTS_SAID) + " more";
 		xlog(XLG_INPUT, XLL_WARN, "netplay: this side's machine (frame %i%s) differs from the host's at frame %i in %s", g, guess, f, list.c_str());
 	}
 }
 
-// a walk's parts by name, as np_checksum_parts names them ("ATA1.bits", "CHP0#1.lev")
-struct nplNamed {
-	std::map<std::string, unsigned long long> v;
-	std::map<std::string, int> count;
-	int at = -1;
-	int nth = 0;
-};
-
-static void npl_named(void* user, int at, const char* rec, const char* key, unsigned long long h) {
-	nplNamed* n = (nplNamed*)user;
-	if (at != n->at) {
-		n->at = at;
-		auto it = n->count.find(rec);
-		n->nth = (it == n->count.end()) ? 0 : it->second + 1;
-		n->count[rec] = n->nth;
-	}
-	std::string name = rec;
-	if (n->nth) name += "#" + std::to_string(n->nth);
-	if (*key) name += std::string(".") + key;
-	n->v[name] = h;
-}
-
-// A guest, the STATE's machine just in: its records set against the machine's own, field by
-// field as the sum takes them. One that differs the load did not take (a setting of this
-// side's, a part this machine has not): the sums part on it, and npl_parts_tell cannot
-// tell, as both its sides are this machine
+// A guest, the STATE just in: its records against the machine's, field by field as the sum
+// takes them. A field that differs the load did not take; npl_parts_tell cannot see it, as
+// both its sides are this machine
 static void npl_untaken(Computer* comp, const npSyncState& st) {
 	if (!st.szx || !st.szxLen) return;
-	nplNamed host, own;
-	szx_ext_sum_file(comp, st.szx, st.szxLen, npl_named, &host);
-	szx_ext_sum_parts(comp, npl_named, &own);
-	std::string list;
-	int n = 0;
-	auto say = [&](const std::string& name) {
-		if (n++ < NPL_PARTS_SAID) list += (list.empty() ? "" : ", ") + name;
-	};
-	// ZiFi's clock is read, not kept: the load puts its offset back to a few ns (ext_zifi)
-	host.v.erase("ZIFI.clk");
-	own.v.erase("ZIFI.clk");
-	for (auto& p : host.v) {
-		auto it = own.v.find(p.first);
-		if (it == own.v.end()) say(p.first + " (none here)");
-		else if (it->second != p.second) say(p.first);
+	nplParts host, own;
+	host.skip = own.skip = "ZIFI.clk";	// read, not kept: the load puts its offset back to a few ns (ext_zifi)
+	np_ext_parts(comp, st.szx, st.szxLen, npl_part, &host);
+	if (host.over) {
+		xlog(XLG_INPUT, XLL_WARN, "netplay: the host's machine at frame %i has more parts than a machine", st.frame);
+		return;
 	}
-	for (auto& p : own.v)
-		if (!host.v.count(p.first)) say(p.first + " (this side's only)");
-	if (!n) return;
-	if (n > NPL_PARTS_SAID) list += ", " + std::to_string(n - NPL_PARTS_SAID) + " more";
+	np_ext_parts(comp, NULL, 0, npl_part, &own);
+	std::string list;
+	if (!npl_parts_differ(host, own, &list)) return;
 	xlog(XLG_INPUT, XLL_WARN, "netplay: the host's machine at frame %i not taken here in %s", st.frame, list.c_str());
 }
 
@@ -2882,7 +2864,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 		memcpy(scrimg, st.head, st.headLen);
 	xSessionClock c = st.clock;
 	xhost_session_set(comp, &c);
-	npl_untaken(comp, st);		// the tape and the clock as the STATE says them, as the host's are
+	npl_untaken(comp, st);		// after the tape and the clock are set as the host's
 	// the machine stands at frame end f before its records: as the ring keeps one
 	int cur = npE.frame;
 	for (npeKept& k : npE.ring)
@@ -3112,8 +3094,8 @@ void np_sync_end(Computer* comp) {
 		setFlagBit(npL.keptFdc, &fdcFlag, FDC_FAST);
 		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
 		for (int i = 0; i < 2; i++) {
-			ata[i]->hasLBA = npL.keptLba[i] ? 1 : 0;
-			ata[i]->hasDMA = npL.keptDma[i] ? 1 : 0;
+			ata[i]->hasLBA = npL.keptLba[i];
+			ata[i]->hasDMA = npL.keptDma[i];
 		}
 		npL.kept = 0;
 	}

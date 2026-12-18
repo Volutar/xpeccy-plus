@@ -914,7 +914,8 @@ void szx_set_machine(const char* id) {
 }
 
 // set while szx_ext_sum() has the records written: nothing that names the host, and
-// nothing taken from the sound thread
+// nothing taken from the sound thread. A record made otherwise under it goes into
+// ext_rec_unlike(), or a guest's npl_untaken names it at every STATE
 static int ext_for_sum = 0;
 
 // a sum's tape: the host's left out (the window's list and set, its saves, fast loading's quiet)
@@ -1253,18 +1254,22 @@ static unsigned long long sum_field(unsigned long long h, unsigned id, const uns
 	return x_mix64(h, src, len);
 }
 
+// a name's letter for a log: printable, or '?'
+static char sum_part_char(unsigned char c) {
+	return ((c >= 0x20) && (c < 0x7f)) ? (char)c : '?';
+}
+
 // a record's letters as a name, its trailing blanks gone
 static void sum_part_name(unsigned id, char* out) {
 	int n = 0;
 	for (int i = 0; i < 4; i++) {
-		char c = (char)((id >> (i * 8)) & 0xff);
-		out[i] = ((c >= 0x20) && (c < 0x7f)) ? c : '?';
+		const unsigned char c = (id >> (i * 8)) & 0xff;
+		out[i] = sum_part_char(c);
 		if (c != ' ') n = i + 1;
 	}
 	out[n] = 0;
 }
 
-// a record's fields (or its raw bytes) into the hash, each into part besides
 static int ext_next(const unsigned char* ext, size_t len, size_t* pos, unsigned* id, const unsigned char** p, size_t* n);
 static const unsigned char* ext_of_file(const unsigned char* file, size_t len, size_t* extlen);
 
@@ -1299,7 +1304,8 @@ static unsigned long long ext_sum_rec(unsigned long long h, int at, unsigned id,
 		h = sum_field(h, id, p + q + 1, k, val, len);
 		if (part) {
 			char key[256];
-			memcpy(key, p + q + 1, k);
+			for (size_t i = 0; i < k; i++)
+				key[i] = sum_part_char(p[q + 1 + i]);
 			key[k] = 0;
 			part(user, at, rec, key, sum_field(seed, id, p + q + 1, k, val, len));
 		}
@@ -1315,8 +1321,8 @@ static int ext_rec_unlike(unsigned id) {
 		|| (id == XR_GSRAM) || (xr_slot(id, XR_FM, 4) >= 0);
 }
 
-// the machine's records as a sum makes them, walked; like: those a file makes otherwise left out
-static unsigned long long ext_sum_own(Computer* comp, unsigned long long h, szxSumPart part, void* user, int like) {
+// the machine's records as a sum makes them, walked; fileLike: those a file makes otherwise left out
+static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szxSumPart part, void* user, int fileLike) {
 	static szxBuf b = {NULL, 0, 0, 0};
 	int recs = 0;
 	b.len = 0;
@@ -1330,18 +1336,18 @@ static unsigned long long ext_sum_own(Computer* comp, unsigned long long h, szxS
 	const unsigned char* p;
 	size_t n;
 	while (ext_next(b.data, b.len, &pos, &id, &p, &n))
-		if (!like || !ext_rec_unlike(id)) h = ext_sum_rec(h, recs++, id, p, n, part, user);
+		if (!fileLike || !ext_rec_unlike(id)) h = ext_sum_rec(h, recs++, id, p, n, part, user);
 	return h;
 }
 
 // The records as a file has them, field by field into the hash, less the host's (see
 // ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too
 unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
-	return ext_sum_own(comp, h, part, user, 0);
+	return ext_sum_walk(comp, h, part, user, 0);
 }
 
-void szx_ext_sum_parts(Computer* comp, szxSumPart part, void* user) {
-	ext_sum_own(comp, 0, part, user, 1);
+void szx_ext_sum_own(Computer* comp, szxSumPart part, void* user) {
+	ext_sum_walk(comp, 0, part, user, 1);
 }
 
 void szx_ext_sum_file(Computer* comp, const unsigned char* file, size_t len, szxSumPart part, void* user) {
@@ -1771,7 +1777,7 @@ int szx_ext_session = 0;
 static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
 	if (!ata) return;
 	EXT_TAKE(ATADev, ata, fld_ata, p, n)
-	if (szx_ext_session) {		// a session's: the host's drive's, which the sum takes too
+	if (szx_ext_session) {		// a session's STATE: the host's, as the sum takes them
 		ata->hasLBA = tmp_.hasLBA;
 		ata->hasDMA = tmp_.hasDMA;
 	}

@@ -91,8 +91,7 @@ int szx_ext_hardware(const unsigned char* file, size_t len);	// SNAP_HW_* of a f
 int szx_ext_ram_size(const unsigned char* file, size_t len);	// a Robik's RAM, 0: not said
 // 1 when it stood the machine where in the frame it was, exactly
 int szx_ext_load(Computer*, const unsigned char* ext, size_t len);
-// set while a netplay STATE loads: the host's settings the machine reads come with it too
-// (an IDE drive's LBA and DMA), not only its state
+// set while a netplay STATE loads: an IDE drive's LBA and DMA are taken too
 extern int szx_ext_session;
 void szx_ext_forget(void);	// the last file's card and media state dropped
 int szx_ext_card_on(const unsigned char* ext, size_t len);	// it names a card (szxCard.on)
@@ -129,11 +128,10 @@ void szx_ext_save(szxBuf*, Computer*);
 // the field ("": raw)
 typedef void (*szxSumPart)(void* user, int at, const char* rec, const char* key, unsigned long long h);
 unsigned long long szx_ext_sum(Computer*, unsigned long long h, szxSumPart part, void* user);
-// The same fields, each into part alone, of a file of ours (a netplay STATE, its tape as a
-// sum has it) and of the machine: the records a file and a sum make otherwise left out of
-// both, so that what differs between the two is what a load did not take
+// the same fields into part, of a file of ours (a netplay STATE) or of the machine, less the
+// records the two make otherwise: what differs, a load did not take
 void szx_ext_sum_file(Computer*, const unsigned char* file, size_t len, szxSumPart part, void* user);
-void szx_ext_sum_parts(Computer*, szxSumPart part, void* user);
+void szx_ext_sum_own(Computer*, szxSumPart part, void* user);
 // the tape's state as the snapshot's record has it, from one Tape to another of the same image
 void szx_tape_copy(Tape* dst, const Tape* src);
 // The Next's ESP-01, which the program runs outside the machine (xcore/esp.cpp): save adds
