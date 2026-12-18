@@ -60,8 +60,8 @@ static serPort ser[2];
 static std::mutex serLock;		// want[] and cli[]: the gui writes them, the emulation reads
 static std::string serWant[2] = {"esp", ""};	// a Next Plus has its ESP-01 fitted
 enum {SER_ESP_NONE = 0, SER_ESP_NEXT, SER_ESP_ZIFI};
-static int serEsp = SER_ESP_NONE;
-static bool serEspRested = false;		// a session took the ESP off and left the machine's line its rate		// the emulated ESP is on: the Next's UART 0, the Evo's ZiFi
+static int serEsp = SER_ESP_NONE;		// the emulated ESP is on: the Next's UART 0, the Evo's ZiFi
+static bool serEspRested = false;	// a session left the machine's line the session's ESP rate
 static std::string serCli[2];
 static int serCliSet[2] = {0, 0};
 
@@ -440,16 +440,22 @@ void serial_frame(Computer* comp) {
 			// may be made before this), not this side's to set
 			esp_detach(NULL);
 			serEsp = SER_ESP_NONE;
-			serEspRested = true;
 		}
+		serEspRested = true;		// a STATE's line has the host's module's rate
 		for (int i = 0; i < 2; i++) ser_drop(next ? comp : NULL, i, "a netplay session");
 		esp_forget_snapshot();
 		return;
 	}
-	if (serEspRested) {		// the session is over: no module on the line until one is put on again
-		serEspRested = false;
+	// the session is over: the line's rate is no module's, once what it still carries is
+	// through; a module put on again sets its own
+	if (serEspRested) {
 		const xEspHost* h = esp_host_of(comp);
-		if (h) h->rx_rate(comp, 0, 0);
+		if (!h || serEsp) {
+			serEspRested = false;
+		} else if (!h->rx_left(comp)) {
+			h->rx_rate(comp, 0, 0);
+			serEspRested = false;
+		}
 	}
 	if (hw_zifi_on(comp)) {
 		ser_esp_on(comp, SER_ESP_ZIFI, "esp01-zifi.conf");
