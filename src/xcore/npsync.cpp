@@ -3097,6 +3097,7 @@ void np_sync_end(Computer* comp) {
 			ata[i]->hasLBA = npL.keptLba[i];
 			ata[i]->hasDMA = npL.keptDma[i];
 		}
+		rewind_clear();		// its states are the session's machine, the host's drives' LBA too
 		npL.kept = 0;
 	}
 	if (npL.state != NPS_OFF) {
