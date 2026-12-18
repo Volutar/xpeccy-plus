@@ -35,6 +35,7 @@
 #include "xcore.h"
 #include "pacing.h"
 #include "sound.h"
+#include "vrecfit.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "rewind.h"
 #include "smalltext.h"
@@ -52,6 +53,7 @@ struct vrJob {
 	QByteArray pic;		// RGB0 at the canvas size; empty: the window as last painted
 	int copies;		// frames of video it stands for
 	double smp;		// samples of sound those frames last
+	bool hostTimed = false;	// ...by the host's clock (fast mode, rewind), not emulated time
 	std::vector<sndPair> snd;
 	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
 	int textY = -1;
@@ -64,6 +66,7 @@ class vrWriter : public QThread {
 		long long limit = 0;	// frames it takes, 0: no end set
 		long long fadeIn = 0;	// frames of each fade, 0: none
 		long long fadeOut = 0;
+		double frameSmp = 0;	// samples of sound a frame of video stands for
 	protected:
 		void run();
 };
@@ -879,6 +882,7 @@ bool vrec_start(Computer* comp, const QString& image, int scrW, int scrH, QStrin
 	vrWriter* wr = new vrWriter;
 	wr->prog = prog;
 	wr->cmd = cmd;
+	wr->frameSmp = emFrame0 / 1e9 * conf.snd.rate / emLock;	// as vrec_frame's smp counts a frame
 	wr->limit = vd_frames(vdDuration, cmd.fps);
 	long long fade = vd_frames(vdFade, cmd.fps);
 	// no longer than the video, each of two half of it
@@ -1055,7 +1059,8 @@ void vrec_frame(Computer* comp) {
 	emUndrawnNs = 0;
 	long long now = paceClockNs();
 	double span;
-	if (conf.emu.fast || rewind_active()) {
+	const bool hostTimed = conf.emu.fast || rewind_active();
+	if (hostTimed) {
 		span = double(now - emHost) / emFrame0;
 		if (span > VR_GAP_MAX) span = VR_GAP_MAX;
 	} else {
@@ -1069,6 +1074,7 @@ void vrec_frame(Computer* comp) {
 	emSlots -= copies;
 	vrJob* job = new vrJob;
 	job->copies = copies;
+	job->hostTimed = hostTimed;
 	// the sound of the time run, not of the frames shown: a dropped or doubled picture must not bend the pitch
 	job->smp = emSpan * emFrame0 / 1e9 * conf.snd.rate / emLock;
 	emSpan = 0;
@@ -1081,11 +1087,6 @@ void vrec_frame(Computer* comp) {
 
 // THE WRITER
 
-
-static void wav_put(std::vector<short>& buf, sndPair lev) {
-	buf.push_back((short)qBound(-32768, lev.left, 32767));
-	buf.push_back((short)qBound(-32768, lev.right, 32767));
-}
 
 // a fade's gain t frames in: 0 to 1 over fadeIn, 1 to 0 over the fadeOut before limit
 static double vd_gain(double t, long long fadeIn, long long fadeOut, long long limit) {
@@ -1147,8 +1148,8 @@ void vrWriter::run() {
 	}
 	unsigned int wavBytes = 0;
 	long long frames = 0;
-	long long written = 0;
-	double expect = 0;
+	vrecFit fit;
+	fit.frame = frameSmp;
 	std::vector<short> abuf;
 	QByteArray screenPic;		// black until the window is first painted
 	qint64 screenKey = -1;
@@ -1188,27 +1189,7 @@ void vrWriter::run() {
 				copies = keep;
 			}
 			// the sound, fitted to the time the pictures stand for
-			expect += smp;
-			long long want = llround(expect) - written;
-			if (want < 0) want = 0;
-			abuf.clear();
-			if ((n > 0) && (std::llabs(n - want) <= 2 + want / 100)) {
-				for (long long i = 0; i < n; i++) wav_put(abuf, job->snd[i]);
-			} else if (n > 0) {
-				for (long long i = 0; i < want; i++) {
-					double pos = (want > 1) ? (double)i * (n - 1) / (want - 1) : 0;
-					long long a = (long long)pos;
-					long long b = qMin(a + 1, n - 1);
-					double f = pos - a;
-					sndPair lev;
-					lev.left = (int)(job->snd[a].left * (1 - f) + job->snd[b].left * f);
-					lev.right = (int)(job->snd[a].right * (1 - f) + job->snd[b].right * f);
-					wav_put(abuf, lev);
-				}
-			} else {
-				abuf.assign(want * 2, 0);
-			}
-			written += abuf.size() / 2;
+			vrec_fit(&fit, job->snd.data(), n, smp, job->hostTimed, abuf);
 			// the fades: the sound's gain moves over the frames these samples last
 			const bool fading = (fadeIn > 0) || (fadeOut > 0);
 			if (fading && !abuf.empty()) {
