@@ -1534,11 +1534,23 @@ static bool npl_folder_writes(Computer* comp) {
 	return vf && comp->sdc->image && !vf->own && !xm_next_own_in() && vf->writable && !vf->frozen;
 }
 
-bool np_sync_card_folder(Computer* comp) {
-	return npl_folder_writes(comp);
+// the host let its folder card go in this session: one read again or put in later goes too,
+// kept at its STATE (npl_card_take)
+static std::atomic<bool> npFolderSent{false};
+
+int np_sync_card_folder(Computer* comp) {
+	EmuLock lk;
+	if (npFolderSent || !npl_folder_writes(comp)) return NPC_NONE;
+	// files past what a card sends would leave it NPC_BIG: kept for nothing
+	const vFat* vf = comp->sdc->vfat;
+	unsigned long long bytes = 0;
+	for (int i = 0; i < vf->nodes; i++)
+		if (!vf->node[i].isdir && !vf->node[i].dead) bytes += vf->node[i].size;
+	return (bytes > (unsigned long long)NPC_PARTS_MAX * NPC_PART_BYTES) ? NPC_BIG : NPC_FOLDER;
 }
 
 void np_sync_card_keep(Computer* comp) {
+	npFolderSent = true;
 	if (!npl_folder_writes(comp)) return;
 	emu_lock();
 	vfat_read_only(comp->sdc->vfat, "it went to a netplay session");	// what was written before goes in first
@@ -1552,7 +1564,7 @@ static int npl_card_kind(Computer* comp) {
 	if (!comp || !comp->hw || (comp->hw->id != HW_ZXNEXT)) return NPC_NONE;
 	SDCard* sdc = comp->sdc;
 	if (!sdc || !sdc->image || sdc_unread(sdc)) return NPC_NONE;
-	if (npl_folder_writes(comp)) return NPC_FOLDER;
+	if (npl_folder_writes(comp) && !npFolderSent) return NPC_FOLDER;
 	// nothing to read (an image that did not open), or past the largest: no card, as its manifest finds
 	if (!npc_host_card(sdc)) return NPC_NONE;
 	if (sdc->file) {
@@ -1699,6 +1711,7 @@ static void npl_later(Computer* comp) {
 
 // the Next's card at a STATE's frame end: a program's own card or a host's image within the limits
 static void npl_card_take(Computer* comp, nplCard* c) {
+	if (npFolderSent) np_sync_card_keep(comp);
 	c->kind = npl_card_kind(comp);
 	if (c->kind != NPC_CARD) return;
 	SDCard* sdc = comp->sdc;
@@ -2900,6 +2913,7 @@ std::map<int, npCardSent> np_sync_card_sent() {
 }
 
 void np_sync_end(Computer* comp) {
+	npFolderSent = false;
 	npl_parts_forget();
 	npc_guest_drop();
 	{

@@ -132,9 +132,11 @@ void np_sync_host_start(Computer*);
 // slot `slot` once it has caught up
 void np_sync_admit(int peer, int slot);
 // host: the Next's card is a folder of the user's whose files take the machine's writes: it
-// goes to guests once it takes no more (np_sync_card_keep), which the host is asked first
-bool np_sync_card_folder(Computer*);
-// ...and so it is: what the machine writes stays in memory, the folder as it is
+// goes to guests once it takes no more (np_sync_card_keep), which the host is asked first.
+// NPC_FOLDER: ask; NPC_BIG: its files are more than a card sends; NPC_NONE: nothing to ask
+int np_sync_card_folder(Computer*);
+// ...and so it is: what the machine writes stays in memory, the folder as it is; for the rest of
+// the session a folder card read again or put in goes the same way
 void np_sync_card_keep(Computer*);
 // host: a guest gone while others play: its slot is empty from the first record not heard
 void np_sync_part(int peer);

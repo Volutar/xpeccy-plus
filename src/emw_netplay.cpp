@@ -207,7 +207,13 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		// a Next on a folder of the user's that takes the machine's writes: sent once the host
 		// lets it take no more, asked about one guest at a time
-		if (np_sync_card_folder(conf.zx)) {
+		const int folder = np_sync_card_folder(conf.zx);
+		if (folder == NPC_BIG) {
+			net_refuse(peer, NPR_CARD, QString("The host's Next uses a folder as its SD card, with more files than netplay sends (%0 MB)")
+				.arg(NPC_PARTS_MAX));
+			return;
+		}
+		if (folder == NPC_FOLDER) {
 			if (netFolderAsking) {
 				net_refuse(peer, NPR_CARD, "The host is answering another player. Join again in a moment");
 				return;
@@ -360,7 +366,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
 		if (ok && (st.card == NPC_CARD)) lack &= ~SZXP_CARD;		// it came with the STATE
 		if (ok && (st.card == NPC_FOLDER)) {
-			netLeaveSaying("Left the session. The host's Next uses a folder as its SD card, and netplay cannot send a folder");
+			netLeaveSaying("Left the session. The host's Next uses a folder as its SD card that the host did not send");
 			return;
 		}
 		if (ok && (st.card == NPC_BIG)) {

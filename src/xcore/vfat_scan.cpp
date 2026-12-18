@@ -588,7 +588,12 @@ void sdc_remount(SDCard* sdc) {
 		return;
 	}
 	QString path = QString::fromLocal8Bit(sdc->image);	// own the path: mounting frees it
+	const char* frozen = sdc->vfat ? sdc->vfat->frozen : NULL;
 	sdc_mount(sdc, path);
+	if (frozen && sdc->vfat) {		// read again, not mounted anew: made read-only as it was
+		sdc->vfat->hold = 0;
+		sdc->vfat->frozen = frozen;
+	}
 }
 
 bool sdc_mount_over(SDCard* sdc, const QString& sub, const QString& subName, const QString* only, int* entries) {
