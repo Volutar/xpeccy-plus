@@ -2077,6 +2077,17 @@ int vid_clock_slow(Video* vid, long long nsFixed) {
 	return (int)whole;
 }
 
+// the step's time so far through the same count, its whole ns left owed for the step's end
+void vid_step_fold(Video* vid) {
+	long long f = vid->clkFixed + vid->stepFixed;
+	if (!vid->stepFixed || (f < 0)) return;
+	long long left;
+	vid_count_dots(f, vid->nsPerDotFixed, &left);
+	vid->nsOwedFixed += f - left;
+	vid->clkFixed = left;
+	vid->stepFixed = 0;
+}
+
 // The same, out of line: the copy inlined in vid_sync_lazy_slow() is the hot one
 __attribute__((noinline)) static void vid_take(Video* vid) {
 	vid_take_dots(vid);

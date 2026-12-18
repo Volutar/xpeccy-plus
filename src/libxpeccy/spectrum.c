@@ -1476,6 +1476,9 @@ long long comp_ns(Computer* comp) {
 }
 
 void comp_update_timings(Computer* comp) {
+	// the step's time so far into dots at the old periods (a quiet run ends here, as at an i/o access)
+	comp_run_io(comp);
+	vid_step_fold(comp->vid);
 	// the time so far at the old rate, before the new one is set
 	comp->nsBase = comp_ns(comp);
 	comp->nsBaseTick = comp->tickTotal + (comp->cpu ? comp->cpu->t : 0);
