@@ -212,9 +212,6 @@ static void test_compare() {
 	CHECK(!up_same_day(night, dev("2026.9", 20261026, OTHER_SHA)));
 	CHECK(!up_same_day(night, dev("2026.9", 20261027, NIGHTLY_SHA)));
 	CHECK(!up_same_day(latest, rel("2026.8.1")));
-
-	CHECK(up_default_channel(rel("2026.8.2")) == UP_RELEASES);
-	CHECK(up_default_channel(night) == UP_DEV);
 }
 
 static void test_pick() {
@@ -236,6 +233,33 @@ static void test_pick() {
 	half << upRelease() << answer(dev("2026.10", 20261108, NIGHTLY_SHA));
 	CHECK(up_pick(half, rel("2026.9")) == 1);
 	CHECK(up_pick(QList<upRelease>(), rel("2026.9")) == -1);
+}
+
+static void test_channel() {
+	upBuild night = dev("2026.12", 20261218, OTHER_SHA);
+	// nothing saved: a dev build keeps Development, a release stays on its default
+	CHECK(up_pinned_channel(-1, night) == UP_DEV);
+	CHECK(up_pinned_channel(-1, rel("2026.12")) == -1);
+	CHECK(up_channel(-1, rel("2026.12")) == UP_RELEASES);
+	CHECK(up_channel(-1, night) == UP_DEV);
+	// a choice of the user's is kept by either
+	CHECK(up_pinned_channel(UP_RELEASES, night) == UP_RELEASES);
+	CHECK(up_pinned_channel(UP_DEV, rel("2026.12")) == UP_DEV);
+	CHECK(up_channel(UP_RELEASES, night) == UP_RELEASES);
+
+	// the release day: the nightly user is offered the release...
+	int saved = up_pinned_channel(-1, night);
+	CHECK(up_channel(saved, night) == UP_DEV);
+	QList<upRelease> day;
+	day << answer(rel("2026.12")) << answer(dev("2026.12", 20261217, NIGHTLY_SHA));
+	CHECK(up_pick(day, night) == 0);
+	// ...and, updated to it, still checks the nightly and takes the next one
+	upBuild updated = rel("2026.12");
+	saved = up_pinned_channel(saved, updated);
+	CHECK(up_channel(saved, updated) == UP_DEV);
+	QList<upRelease> next;
+	next << answer(rel("2026.12")) << answer(dev("2026.13", 20261219, NIGHTLY_SHA));
+	CHECK(up_pick(next, updated) == 1);
 }
 
 static const char* LOG_NEW =
@@ -561,6 +585,7 @@ int main(int argc, char** argv) {
 	test_renamed(argv[1]);
 	test_compare();
 	test_pick();
+	test_channel();
 	test_whats_new(argv[2]);
 	test_apply();
 	test_native(argv[1]);

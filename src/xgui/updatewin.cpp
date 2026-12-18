@@ -118,7 +118,27 @@ int upd_period() {
 }
 
 int upd_channel() {
-	return (conf.upd.channel >= 0) ? conf.upd.channel : up_default_channel(upd_self());
+	return up_channel(conf.upd.channel, upd_self());
+}
+
+// saveConfig() throws once it has said the file cannot be written; the caller must go on
+static bool upd_save() {
+	try {
+		saveConfig();
+	} catch (...) {
+		return false;
+	}
+	return true;
+}
+
+// saved at once: the new build may start before this one's exit save. Only when an update is
+// taken: on a config a release shares (Linux, macOS) a nightly merely started must not move it
+static void upd_pin_channel() {
+	if (QString(XPACKAGE).isEmpty()) return;
+	int pin = up_pinned_channel(conf.upd.channel, upd_self());
+	if (pin == conf.upd.channel) return;
+	conf.upd.channel = pin;
+	if (upd_save()) xlog(XLG_NET, XLL_INFO, "update: development channel saved for the new build");
 }
 
 // this build's own CHANGELOG.md, where the install put it
@@ -443,7 +463,12 @@ xUpdateWin::xUpdateWin(QWidget* p, const upRelease& r, const QString& news, bool
 	if (!link.isEmpty() && !same) {
 		QLabel* more = new QLabel(QString("<a href=\"%0\">%1</a>").arg(link.toHtmlEscaped(),
 			rel.nightly ? tr("All changes since your build") : tr("The release page")));
-		more->setOpenExternalLinks(true);
+		// the release page leads to the release as Open Release Page does: the channel pinned first
+		bool pin = !rel.nightly;
+		connect(more, &QLabel::linkActivated, this, [pin](const QString& url) {
+			if (pin) upd_pin_channel();
+			QDesktopServices::openUrl(QUrl(url));
+		});
 		lay->addWidget(more);
 	}
 
@@ -464,9 +489,13 @@ xUpdateWin::xUpdateWin(QWidget* p, const upRelease& r, const QString& news, bool
 	connect(cbCheck, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [](int idx) {
 		conf.upd.check = idx;
 	});
-	// another channel may have another answer: asked again
-	connect(cbChannel, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+	// a pick is saved even when it is the channel shown; another channel may have another
+	// answer: asked again
+	connect(cbChannel, QOverload<int>::of(&QComboBox::activated), this, [this](int idx) {
+		bool changed = (idx != upd_channel());
 		conf.upd.channel = idx;
+		upd_save();
+		if (!changed) return;
 		QWidget* main = parentWidget();
 		close();
 		upd_check(main);
@@ -502,6 +531,7 @@ xUpdateWin::xUpdateWin(QWidget* p, const upRelease& r, const QString& news, bool
 	btnGet->setObjectName("updGo");
 	btnGet->setDefault(true);
 	connect(box, &QDialogButtonBox::accepted, this, [this, own]() {
+		upd_pin_channel();
 		if (own) {
 			upd_run(parentWidget(), rel, QString());
 		} else {

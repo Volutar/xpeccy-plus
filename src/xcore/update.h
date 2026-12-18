@@ -73,8 +73,10 @@ int up_pick(const QList<upRelease>& list, const upBuild& self);
 // of the answers, one that is this very build, with the native file: a switch to the
 // native package at the same version; -1 for none
 int up_pick_same(const QList<upRelease>& list, const upBuild& self);
-// the default channel of a build
-int up_default_channel(const upBuild& self);
+// the channel in use: the saved one (UP_RELEASES, UP_DEV), or with -1 the build's default
+int up_channel(int saved, const upBuild& self);
+// what to save when an update is taken: UP_DEV for a dev build with none saved, else saved as is
+int up_pinned_channel(int saved, const upBuild& self);
 
 // --- putting a new build in place of this one (update_apply.cpp) ---
 //
