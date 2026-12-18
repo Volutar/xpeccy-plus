@@ -89,7 +89,8 @@ nothing to gain:
 - while the disk controller is busy with a command;
 - while an RZX recording plays - its input is fixed, so there are no keys to answer;
 - in Fast Mode and Fast Forward, while the machine is paused or rewound, while the
-  **Debugger** is open, and while Xpeccy+ types a file's start command.
+  **Debugger** is open, and while Xpeccy+ types a file's start command;
+- in a netplay session - the session runs frames again on its own.
 
 ## The least lag, step by step
 
