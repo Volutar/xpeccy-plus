@@ -45,8 +45,14 @@ bool up_compare_ahead(const QByteArray& json) {
 	return doc.isObject() && (doc.object().value("status").toString() == "ahead");
 }
 
-int up_default_channel(const upBuild& self) {
+int up_channel(int saved, const upBuild& self) {
+	if (saved >= 0) return saved;
 	return self.release ? UP_RELEASES : UP_DEV;
+}
+
+int up_pinned_channel(int saved, const upBuild& self) {
+	if (saved >= 0) return saved;
+	return self.release ? -1 : UP_DEV;
 }
 
 // the name without its extension: ".zip", ".dmg", ".AppImage"

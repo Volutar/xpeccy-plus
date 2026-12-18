@@ -125,7 +125,8 @@ The window also has two settings, which are saved as soon as you change them:
 - **Update channel** - **Releases**: only new releases. **Development**: also the
   development build, which is made each night from the newest code; a release newer than
   the last development build is offered too. A release is set to **Releases** at first, a
-  development build to **Development**.
+  development build to **Development**. After a development build updates to a release,
+  the channel stays **Development**.
 
 Both settings are also on the [Application page](options-application.md).
 **Help > Check for Updates...** checks right now.
