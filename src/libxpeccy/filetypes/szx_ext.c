@@ -917,6 +917,15 @@ void szx_set_machine(const char* id) {
 // nothing taken from the sound thread
 static int ext_for_sum = 0;
 
+// a sum's tape: the host's left out (the window's list and set, its saves, fast loading's quiet)
+static void ext_tape_for_sum(Tape* t) {
+	t->newBlock = 0;
+	t->inSet = 0;
+	t->wantNext = 0;
+	t->changed = 0;
+	t->mute = 0;
+}
+
 void szx_ext_save(szxBuf* b, Computer* comp) {
 	size_t mark;
 	int i;
@@ -1069,13 +1078,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	if (comp->tape && comp->tape->blkCount) {
 		Tape tape = *comp->tape;
 		tape.blkChange = 0;		// the window's to clear, not the tape's
-		if (ext_for_sum) {		// the host's: the window's list and set, its saves, fast loading's quiet
-			tape.newBlock = 0;
-			tape.inSet = 0;
-			tape.wantNext = 0;
-			tape.changed = 0;
-			tape.mute = 0;
-		}
+		if (ext_for_sum) ext_tape_for_sum(&tape);
 		rec_fields(b, XR_TAPE, &tape, fld_tape);
 	}
 	// what the carried images were called, for putting them back under their names
@@ -1261,12 +1264,61 @@ static void sum_part_name(unsigned id, char* out) {
 	out[n] = 0;
 }
 
-// The records as a file has them, field by field into the hash, less the host's (see
-// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too
-unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
+// a record's fields (or its raw bytes) into the hash, each into part besides
+static int ext_next(const unsigned char* ext, size_t len, size_t* pos, unsigned* id, const unsigned char** p, size_t* n);
+static const unsigned char* ext_of_file(const unsigned char* file, size_t len, size_t* extlen);
+
+// a record's fields (or its raw bytes) into the hash, each into part besides
+static unsigned long long ext_sum_rec(unsigned long long h, int at, unsigned id, const unsigned char* p, size_t n, szxSumPart part, void* user) {
+	const unsigned long long seed = X_MIX_SEED;
+	char rec[5] = "";
+	h = x_mix64(h, (const unsigned char*)&id, 4);
+	if (part) sum_part_name(id, rec);
+	// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
+	// walk as fields where they parse, the raw ones whole
+	size_t q = 0;
+	int fields = 1;
+	while (q < n) {
+		size_t k = p[q];
+		if ((q + 1 + k + 2 > n) || (q + 1 + k + 2 + rd_word(p + q + 1 + k) > n)) {
+			fields = 0;
+			break;
+		}
+		q += 1 + k + 2 + rd_word(p + q + 1 + k);
+	}
+	if (!fields || (q != n)) {
+		h = x_mix64(h, p, n);
+		if (part) part(user, at, rec, "", x_mix64(seed, p, n));
+		return h;
+	}
+	for (q = 0; q < n;) {
+		size_t k = p[q];
+		size_t len = rd_word(p + q + 1 + k);
+		const unsigned char* val = p + q + 1 + k + 2;
+		h = x_mix64(h, p + q, 1 + k + 2);
+		h = sum_field(h, id, p + q + 1, k, val, len);
+		if (part) {
+			char key[256];
+			memcpy(key, p + q + 1, k);
+			key[k] = 0;
+			part(user, at, rec, key, sum_field(seed, id, p + q + 1, k, val, len));
+		}
+		q += 1 + k + 2 + len;
+	}
+	return h;
+}
+
+// a record a file and a sum make otherwise: the machine's name, the card, the ESP, the fm
+// (a blob or the sum's part of it), carried names, the GS's RAM past 512K
+static int ext_rec_unlike(unsigned id) {
+	return (id == XR_MACH) || (id == XR_SDCD) || (id == XR_ESP) || (id == XR_LINK) || (id == XR_FRGN)
+		|| (id == XR_GSRAM) || (xr_slot(id, XR_FM, 4) >= 0);
+}
+
+// the machine's records as a sum makes them, walked; like: those a file makes otherwise left out
+static unsigned long long ext_sum_own(Computer* comp, unsigned long long h, szxSumPart part, void* user, int like) {
 	static szxBuf b = {NULL, 0, 0, 0};
 	int recs = 0;
-	const unsigned long long seed = X_MIX_SEED;
 	b.len = 0;
 	b.fail = 0;
 	ext_for_sum = 1;
@@ -1274,49 +1326,49 @@ unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart 
 	ext_for_sum = 0;
 	if (b.fail) return h ^ 0xfa11;
 	size_t pos = sizeof(szx_ext_tag);
-	while (pos + 8 <= b.len) {
-		unsigned id = b.data[pos] | (b.data[pos + 1] << 8) | (b.data[pos + 2] << 16) | ((unsigned)b.data[pos + 3] << 24);
-		size_t n = rd_dword(b.data + pos + 4);
-		const unsigned char* p = b.data + pos + 8;
-		pos += 8 + n;
-		if (pos > b.len) break;
-		h = x_mix64(h, (const unsigned char*)&id, 4);
-		char rec[5] = "";
-		const int at = recs++;
-		if (part) sum_part_name(id, rec);
-		// a record of fields, or of raw bytes (MAP, RAY, TS's chip index, FDCP...): both
-		// walk as fields where they parse, the raw ones whole
-		size_t q = 0;
-		int fields = 1;
-		while (q < n) {
-			size_t k = p[q];
-			if ((q + 1 + k + 2 > n) || (q + 1 + k + 2 + rd_word(p + q + 1 + k) > n)) {
-				fields = 0;
-				break;
-			}
-			q += 1 + k + 2 + rd_word(p + q + 1 + k);
-		}
-		if (!fields || (q != n)) {
-			h = x_mix64(h, p, n);
-			if (part) part(user, at, rec, "", x_mix64(seed, p, n));
-			continue;
-		}
-		for (q = 0; q < n;) {
-			size_t k = p[q];
-			size_t len = rd_word(p + q + 1 + k);
-			const unsigned char* val = p + q + 1 + k + 2;
-			h = x_mix64(h, p + q, 1 + k + 2);
-			h = sum_field(h, id, p + q + 1, k, val, len);
-			if (part) {
-				char key[256];
-				memcpy(key, p + q + 1, k);
-				key[k] = 0;
-				part(user, at, rec, key, sum_field(seed, id, p + q + 1, k, val, len));
-			}
-			q += 1 + k + 2 + len;
-		}
-	}
+	unsigned id;
+	const unsigned char* p;
+	size_t n;
+	while (ext_next(b.data, b.len, &pos, &id, &p, &n))
+		if (!like || !ext_rec_unlike(id)) h = ext_sum_rec(h, recs++, id, p, n, part, user);
 	return h;
+}
+
+// The records as a file has them, field by field into the hash, less the host's (see
+// ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too
+unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
+	return ext_sum_own(comp, h, part, user, 0);
+}
+
+void szx_ext_sum_parts(Computer* comp, szxSumPart part, void* user) {
+	ext_sum_own(comp, 0, part, user, 1);
+}
+
+void szx_ext_sum_file(Computer* comp, const unsigned char* file, size_t len, szxSumPart part, void* user) {
+	size_t extlen;
+	const unsigned char* ext = ext_of_file(file, len, &extlen);
+	if (!ext) return;
+	static szxBuf b = {NULL, 0, 0, 0};
+	size_t pos = 0;
+	unsigned id;
+	const unsigned char* p;
+	size_t n;
+	int recs = 0;
+	while (ext_next(ext, extlen, &pos, &id, &p, &n)) {
+		if (ext_rec_unlike(id)) continue;
+		if (id == XR_TAPE) {		// as a sum makes it
+			Tape tape = *comp->tape;
+			fld_get(&tape, fld_tape, p, n);
+			ext_tape_for_sum(&tape);
+			b.len = 0;
+			b.fail = 0;
+			rec_fields(&b, XR_TAPE, &tape, fld_tape);
+			if (b.fail || (b.len < 8)) continue;
+			p = b.data + 8;
+			n = b.len - 8;
+		}
+		ext_sum_rec(0, recs++, id, p, n, part, user);
+	}
 }
 
 void (*szx_esp_save)(Computer*, szxBuf*) = NULL;

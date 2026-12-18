@@ -2717,6 +2717,54 @@ static void npl_parts_tell(Computer* comp, int f) {
 	}
 }
 
+// a walk's parts by name, as np_checksum_parts names them ("ATA1.bits", "CHP0#1.lev")
+struct nplNamed {
+	std::map<std::string, unsigned long long> v;
+	std::map<std::string, int> count;
+	int at = -1;
+	int nth = 0;
+};
+
+static void npl_named(void* user, int at, const char* rec, const char* key, unsigned long long h) {
+	nplNamed* n = (nplNamed*)user;
+	if (at != n->at) {
+		n->at = at;
+		auto it = n->count.find(rec);
+		n->nth = (it == n->count.end()) ? 0 : it->second + 1;
+		n->count[rec] = n->nth;
+	}
+	std::string name = rec;
+	if (n->nth) name += "#" + std::to_string(n->nth);
+	if (*key) name += std::string(".") + key;
+	n->v[name] = h;
+}
+
+// A guest, the STATE's machine just in: its records set against the machine's own, field by
+// field as the sum takes them. One that differs the load did not take (a setting of this
+// side's, a part this machine has not): the sums part on it, and npl_parts_tell cannot
+// tell, as both its sides are this machine
+static void npl_untaken(Computer* comp, const npSyncState& st) {
+	if (!st.szx || !st.szxLen) return;
+	nplNamed host, own;
+	szx_ext_sum_file(comp, st.szx, st.szxLen, npl_named, &host);
+	szx_ext_sum_parts(comp, npl_named, &own);
+	std::string list;
+	int n = 0;
+	auto say = [&](const std::string& name) {
+		if (n++ < NPL_PARTS_SAID) list += (list.empty() ? "" : ", ") + name;
+	};
+	for (auto& p : host.v) {
+		auto it = own.v.find(p.first);
+		if (it == own.v.end()) say(p.first + " (none here)");
+		else if (it->second != p.second) say(p.first);
+	}
+	for (auto& p : own.v)
+		if (!host.v.count(p.first)) say(p.first + " (this side's only)");
+	if (!n) return;
+	if (n > NPL_PARTS_SAID) list += ", " + std::to_string(n - NPL_PARTS_SAID) + " more";
+	xlog(XLG_INPUT, XLL_WARN, "netplay: the host's machine at frame %i not taken here in %s", st.frame, list.c_str());
+}
+
 // A guest, before a STATE's machine goes in: the session's settings in place of its own
 // (kept for the session's end). The clock first: a change after the load would drop the
 // debt the snapshot carries
@@ -2831,6 +2879,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 		memcpy(scrimg, st.head, st.headLen);
 	xSessionClock c = st.clock;
 	xhost_session_set(comp, &c);
+	npl_untaken(comp, st);		// the tape and the clock as the STATE says them, as the host's are
 	// the machine stands at frame end f before its records: as the ring keeps one
 	int cur = npE.frame;
 	for (npeKept& k : npE.ring)
