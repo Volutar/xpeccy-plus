@@ -1989,10 +1989,10 @@ struct xShownFrame {
 };
 
 static std::vector<uint32_t> stxtCopy;		// gui thread only
-static std::vector<uint8_t> stxtMask;		// its layer mask's screen, on the Next and TSConf
+static std::vector<uint8_t> stxtMask;		// its cells under layers left alone, on the Next and TSConf
 
-// prev: the frame before the shown one, where there is one (frame_prev_lock); view: a
-// screen viewed (scrView), drawn as a plain ZX one whatever the machine
+// prev: the frame before the shown one, where there is one (frame_prev_lock); view: the
+// picture is a screen viewed (xScrView), drawn as a plain ZX one whatever the machine
 static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool prev = false) {
 	if (conf.vid.smallText) stxt_shared();		// its library read before the lock, not under it
 	Video* vid = comp->vid;
@@ -2039,15 +2039,22 @@ void MainWin::smallTextSet(bool on) {
 	conf.vid.smallText = on;
 	syncActions();
 	saveConfig();
-	// paused where layers cover the screen: the frame drawn again, with the layer mask
+	stxtMaskOn();
+}
+
+// Crisp Text on over a paused Next or TSConf frame drawn without the layer mask (running, the
+// frame end turns it on): the frame drawn again with it, or, where none can be drawn now
+// (DeZog, rewind), a still frame drawn again once the machine runs
+void MainWin::stxtMaskOn() {
 	Computer* comp = conf.zx;
-	if (on && conf.emu.pause && comp && stxt_layered(comp->vid) && !vidLayerMask && hasPicture && !scrView.on) {
-		emu_lock();
-		vid_layer_mask(1);
-		const bool done = !comp->vid->nodraw && (comp->vid->nodrawNext < 1) && drawAhead(stxt_wake, nullptr);
-		emu_unlock();
-		if (done) presentFrame();
-	}
+	if (!conf.vid.smallText || vidLayerMask || !conf.emu.pause || !comp || !stxt_mask_hw(comp) || scrView.on) return;
+	emu_lock();
+	vid_layer_mask(1);
+	emu_unlock();
+	if (redrawHeldBy(stxt_wake)) return;
+	emu_lock();
+	vid_still_break(comp->vid);
+	emu_unlock();
 }
 
 // Hand the shown part of the raster to the texture. The rest of the buffer is
@@ -2060,7 +2067,7 @@ void MainWin::uploadFrame(bool prev) {
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
-	const xShownFrame f = shown_take(comp, &slot.nums, scrView.on, prev);
+	const xShownFrame f = shown_take(comp, &slot.nums, viewShown(), prev);
 	slot.nums.frame += heldShift;
 	slot.size = f.cut.size();
 	ringSeq[curtex] = ringCount;
@@ -2306,7 +2313,7 @@ void MainWin::paintPlain(QPainter& pnt) {
 		pnt.fillRect(rc, Qt::black);
 	Computer* comp = conf.zx;
 	// cut out under the lock and scaled after it: the emulation waits on it
-	const xShownFrame f = shown_take(comp, NULL, scrView.on);
+	const xShownFrame f = shown_take(comp, NULL, viewShown());
 	stxtRows = f.rows;
 	QImage img = QImage(comp->flgDBG ? scrimg : f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888)
 		.copy(f.cut);
@@ -3510,7 +3517,7 @@ QImage MainWin::shotImage() {
 		return img;
 	}
 	QRect area;
-	QImage img = shot_picture(comp, scrView.on, &area);
+	QImage img = shot_picture(comp, viewShown(), &area);
 	if (!img.isNull() && (area.width() > 0) && (area.height() > 0)) {
 		const double kx = img.width() / (double)area.width();
 		const double ky = img.height() / (double)area.height();
@@ -5380,6 +5387,7 @@ void MainWin::optApplied() {
 	if (mbOff) mbGoneNote(false);
 	// Guests' Pause from the Network page: the guests learn it as from the menu
 	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
+	stxtMaskOn();		// Crisp Text turned on by a config imported or reset
 }
 
 // Apply in the options dialog, with the dialog still open. The border size may
@@ -5524,17 +5532,21 @@ void MainWin::publishHeld(bool keepPrev) {
 
 // Paused, new colors: the frame drawn again through them
 void MainWin::redrawHeld() {
+	redrawHeldBy(nullptr);
+}
+
+bool MainWin::redrawHeldBy(void (*prep)(Computer*, void*)) {
 	Computer* comp = conf.zx;
 	if (scrView.on) {
 		scrView.under.clear();	// in the old colors: drawn anew at the end
-		viewDraw();
-		return;
+		return viewDraw();
 	}
-	if (!hasPicture || !comp || !conf.emu.pause) return;
+	if (!hasPicture || !comp || !conf.emu.pause) return false;
 	emu_lock();
-	const bool done = !comp->vid->nodraw && (comp->vid->nodrawNext < 1) && drawAhead(nullptr, nullptr);
+	const bool done = !comp->vid->nodraw && (comp->vid->nodrawNext < 1) && drawAhead(prep, nullptr);
 	emu_unlock();
 	if (done) presentFrame();
+	return done;
 }
 
 // The view's frames: a plain ZX picture whatever the machine shows - its modes, layers and
@@ -5647,6 +5659,7 @@ void MainWin::viewEnd() {
 	}
 	scrView.under.clear();
 	pause(false, PR_VIEW);
+	stxtMaskOn();		// turned on during the view, and still paused
 }
 
 void MainWin::onPrfChange() {

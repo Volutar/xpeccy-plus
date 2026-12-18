@@ -57,7 +57,7 @@ struct vrJob {
 	std::vector<sndPair> snd;
 	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
 	int textY = -1;
-	std::vector<uint8_t> textMask;		// its layer mask (Next, TSConf); empty: none
+	std::vector<uint8_t> textMask;		// its cells under layers left alone (Next, TSConf); empty: none
 };
 
 class vrWriter : public QThread {

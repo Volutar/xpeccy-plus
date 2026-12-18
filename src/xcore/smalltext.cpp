@@ -774,8 +774,7 @@ bool band_cut(const Screen& s, int y, const std::vector<Cell>& cells, int p) {
 }
 
 // ink and paper of each 8x8 cell of row cy: the paper the row's majority colour, else the cell's
-// other: a byte a dot, non-zero for a layer left alone; null: none
-void read_colours(Screen& s, const uint32_t* in, const uint8_t* other, int cy) {
+void read_colours(Screen& s, const uint32_t* in, int cy) {
 	uint32_t col2[STXT_COLS][2];
 	int cnt2[STXT_COLS][2];
 	int got2[STXT_COLS];
@@ -788,11 +787,7 @@ void read_colours(Screen& s, const uint32_t* in, const uint8_t* other, int cy) {
 		int got = 0;
 		cnt[0] = cnt[1] = 0;
 		col[0] = col[1] = 0;
-		bool mine = true;
-		for (int y = cy * 8; other && mine && (y < cy * 8 + 8); y++)
-			for (int x = cx * 8; x < cx * 8 + 8; x++) mine = mine && !other[y * STXT_W + x];
-		s.other[cy][cx] = !mine;
-		if (!mine) {
+		if (s.other[cy][cx]) {
 			got2[cx] = 0;
 			continue;
 		}
@@ -877,19 +872,18 @@ xSmallText::xSmallText() {
 xSmallText::~xSmallText() {
 }
 
-int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* mask) {
+int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under) {
 	if (!loaded()) return 0;
 	cur.resize(STXT_W * STXT_H);
-	curOther.assign(mask ? STXT_W * STXT_H : 0, 0);
+	if (under)
+		curOther.assign(under, under + STXT_ROWS * STXT_COLS);
+	else
+		curOther.clear();
 	for (int y = 0; y < STXT_H; y++) {
 		const uint32_t* src = pic + (size_t)(y0 + y) * stride + x0;
 		for (int x = 0; x < STXT_W; x++) {
 			if (src[2 * x] != src[2 * x + 1]) return 0;		// hi-res
 			cur[y * STXT_W + x] = src[2 * x];
-		}
-		if (mask) {
-			const uint8_t* m = mask + (size_t)y * STXT_W * 2;
-			for (int x = 0; x < STXT_W; x++) curOther[y * STXT_W + x] = m[2 * x] | m[2 * x + 1];
 		}
 	}
 	if ((cur == lastIn) && (curOther == lastOther)) {
@@ -900,8 +894,10 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 	if (!work) work.reset(new xStxtWork());		// zeroed: no lookup valid yet
 	xStxtWork& w = *work;
 	Screen& s = w.s;
-	for (int cy = 0; cy < STXT_ROWS; cy++)
-		read_colours(s, cur.data(), mask ? curOther.data() : NULL, cy);
+	for (int cy = 0; cy < STXT_ROWS; cy++) {
+		for (int cx = 0; cx < STXT_COLS; cx++) s.other[cy][cx] = under && under[cy * STXT_COLS + cx];
+		read_colours(s, cur.data(), cy);
+	}
 	read_bits(s);
 	for (int fi = 0; fi < STXT_FONTS; fi++)
 		for (int y = 0; y < STXT_BANDS; y++)
@@ -1120,11 +1116,20 @@ bool stxt_layered(Video* vid) {
 	return (vid->vmode == VID_NEXT) || (vid->vmode == VID_TSL_NORMAL);
 }
 
-// the mask's 512x192 bytes of the screen at x0 (pixels), y0 of a raster stride pixels wide
+// Next or TSConf: its renderer writes the layer mask (video.h)
+bool stxt_mask_hw(Computer* comp) {
+	return comp->hw && ((comp->hw->id == HW_ZXNEXT) || (comp->hw->id == HW_TSLAB));
+}
+
+// the 8x8 cells of the screen at x0 (pixels), y0 of a raster stride pixels wide that hold a
+// pixel of the mask (redraw's under)
 void stxt_mask_cut(std::vector<uint8_t>& to, const unsigned char* mask, int stride, int x0, int y0) {
-	to.resize(STXT_W * 2 * STXT_H);
-	for (int y = 0; y < STXT_H; y++)
-		memcpy(&to[y * STXT_W * 2], mask + (size_t)(y0 + y) * stride + x0, STXT_W * 2);
+	to.assign(STXT_ROWS * STXT_COLS, 0);
+	for (int y = 0; y < STXT_H; y++) {
+		const unsigned char* m = mask + (size_t)(y0 + y) * stride + x0;
+		uint8_t* c = &to[(y / 8) * STXT_COLS];
+		for (int x = 0; x < STXT_W * 2; x++) c[x / 16] |= m[x];
+	}
 }
 
 #endif

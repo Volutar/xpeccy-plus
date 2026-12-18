@@ -1546,6 +1546,7 @@ extern xConfig conf;
 // View > Crisp Text on, and the machine shows a 256x192 ZX screen (smalltext.cpp)
 bool stxt_screen(Video* vid);
 bool stxt_layered(Video* vid);
+bool stxt_mask_hw(Computer* comp);
 void stxt_mask_cut(std::vector<uint8_t>& to, const unsigned char* mask, int stride, int x0, int y0);
 
 // A pause reason (PR_*) on or off. The gui, the emulation's thread and DeZog's

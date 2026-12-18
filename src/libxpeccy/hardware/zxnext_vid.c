@@ -854,15 +854,13 @@ static int nxv_tm_pixel(Computer* comp, long long D, int whc, int wvc, int h) {
 
 // == the mixer ==
 
-// Crisp Text's layer mask (video.h): bit 9 of a colour the mixer takes marks a layer it
-// leaves alone (layer 2, sprites, LoRes, blend); nxv_col takes the low 9 bits as ever. The
-// paths of a run take it as a constant, tag: 0 while the mask is off, so that copy of the
-// loop is the one without it
+// Bit 9 of a mixed colour: a layer Crisp Text leaves alone (video.h); the runs take it as a
+// constant tag, 0 in the copy drawn while the mask is off
 #define NXV_OTHER	0x200
 
 // the mask byte of the pixel at ptr in scrimg, NULL while the mask is off
 static inline unsigned char* nxv_mk(const unsigned int* ptr) {
-	return vidLayerMask ? vid_mask_of(scrimg) + ((const unsigned char*)ptr - scrimg) / 4 : NULL;
+	return vidLayerMask ? vid_mask_at((const unsigned char*)ptr) : NULL;
 }
 
 // the mixer (zxnext.vhd 7100-7356): the layers in their order, or blended
@@ -1343,7 +1341,7 @@ static inline __attribute__((always_inline)) void nxv_gen_dot(Computer* comp, co
 		int fin, fin_t;
 		if (sp->stencil) {
 			fin_t = u_t || tm_t;
-			fin = fin_t ? 0 : (u & tm);
+			fin = fin_t ? 0 : ((u & tm) | (u & tag));		// LoRes keeps its tag
 		} else {
 			fin_t = u_t && tm_t;
 			fin = (!tm_t && (!below || u_t)) ? tm : u;
@@ -1618,7 +1616,7 @@ static void nxv_draw(Computer* comp, const nxTiming* t, int L, int F, int vact, 
 		int fin, fin_t;
 		if (f[NXF_STENCIL] && f[NXF_ULAEN] && f[NXF_TMEN]) {
 			fin_t = u_t || tm_t;
-			fin = fin_t ? 0 : (u & tm);
+			fin = fin_t ? 0 : ((u & tm) | (u & NXV_OTHER));		// LoRes keeps its tag
 		} else {
 			fin_t = u_t && tm_t;
 			fin = (!tm_t && (!below || u_t)) ? tm : u;
@@ -1960,11 +1958,9 @@ void nxv_frm(Video* vid) {
 		const nxTiming* t = nx_tim(comp);
 		int rows = nx_lines(comp) - t->vblank;
 		int len = (t->L - t->hblank) * 8;
-		for (int y = 0; y < rows; y++)
+		for (int y = 0; y < rows; y++) {
 			memcpy(scrimg + y * bytesPerLine, bufimg + y * bytesPerLine, len);
-		if (vidLayerMask) {
-			for (int y = 0; y < rows; y++)
-				memcpy(vid_mask_of(scrimg) + y * bytesPerLine / 4, vid_mask_of(bufimg) + y * bytesPerLine / 4, len / 4);
+			if (vidLayerMask) memcpy(vid_mask_at(scrimg + y * bytesPerLine), vid_mask_of(bufimg) + y * bytesPerLine / 4, len / 4);
 		}
 		vid->still = 1;
 		// the drawing stops at lastDot: whatever ends the still (nxv_wake, or a state or

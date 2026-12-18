@@ -1167,9 +1167,11 @@ void xThread::emuCycle(Computer* comp) {
 			conf.vid.fctime = paceClockNs();	// for the fps readout
 			conf.vid.fcount++;
 			comp->frmCount++;
-			// Crisp Text's layer mask: turned on, a still frame (the Next's) is drawn again with it
-			if (conf.vid.smallText && !vidLayerMask) vid_still_break(comp->vid);
-			vid_layer_mask(conf.vid.smallText);
+			// Crisp Text's layer mask, where a renderer writes it: turned on, a still frame (the
+			// Next's) is drawn again with it
+			const int mask = conf.vid.smallText && stxt_mask_hw(comp);
+			if (mask && !vidLayerMask) vid_still_break(comp->vid);
+			vid_layer_mask(mask);
 			int mdx, mdy;
 			pad_mouse_frame(comp->vid->nsPerFrame, &mdx, &mdy);
 			x_mouse_move(comp, mdx, mdy);
