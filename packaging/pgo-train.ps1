@@ -11,7 +11,8 @@
 # adds every .nex found under the folders given (programs of one's own, run on the same
 # card with the folder of each put onto it, so the files beside a program are where it
 # looks); a <name>.pgo beside one says where to train it (keys to press, frames to skip
-# and to run). The card is copied first: a run may write to it. -TsConf: every .spg and .trd
+# and to run). The card and the folders of -Extra and -TsConf are copied first: a run may
+# write to them (a program saves beside itself). -TsConf: every .spg and .trd
 # under the folders, on the TSConf, each in a fresh config. The runs go one after
 # another: the counts of each are added to the same files at its exit.
 
@@ -34,7 +35,20 @@ if (Test-Path $App -PathType Container) {
 if (-not $exe -or -not (Test-Path $exe -PathType Leaf)) { throw "Not found: the program in $App" }
 $work = Join-Path ([IO.Path]::GetTempPath()) "xpeccy-pgo-$PID"
 $cfg = Join-Path $work 'config'
+# one left by a run killed before its end, under a PID used again
+if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory -Force $cfg | Out-Null
+
+# returns set-N holding the copy under its own name: the card names a program's folder by it
+$sets = 0
+function Copy-Set([string]$d) {
+	if (-not (Test-Path -LiteralPath $d)) { throw "Not found: $d" }
+	$script:sets++
+	$to = Join-Path $work "set-$script:sets"
+	New-Item -ItemType Directory -Force $to | Out-Null
+	try { Copy-Item -Recurse -LiteralPath $d $to } catch { throw 'pgo: a set could not be copied' }
+	$to
+}
 
 try {
 	# own: a program of -Extra or -TsConf, named nowhere (a CI log is public);
@@ -44,7 +58,7 @@ try {
 		$cases.Add(@{ a = "-m $m --bench-skip 300"; own = $false })
 	}
 	foreach ($d in $TsConf) {
-		if (-not (Test-Path $d)) { throw "Not found: $d" }
+		$d = Copy-Set $d
 		foreach ($f in (Get-ChildItem $d -Recurse -File -Include '*.spg', '*.trd' | Sort-Object FullName)) {
 			# a disk loads for some 950 frames before its program starts
 			$skip = if ($f.Extension -eq '.trd') { 1500 } else { 300 }
@@ -66,7 +80,7 @@ try {
 			if (Test-Path $f) { $cases.Add(@{ a = "$next `"$f`" --bench-skip 1500"; own = $false }) }
 		}
 		foreach ($d in $Extra) {
-			if (-not (Test-Path $d)) { throw "Not found: $d" }
+			$d = Copy-Set $d
 			foreach ($f in (Get-ChildItem $d -Recurse -File -Include '*.nex' | ForEach-Object FullName)) {
 				# <name>.pgo beside it: "skip|frames|keys = value" a line, as --bench-skip/--bench/--bench-keys
 				$o = @{ skip = 1500; frames = $Frames; keys = '' }
