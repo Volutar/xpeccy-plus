@@ -5,6 +5,11 @@
 
 #define FDC_FAST	1
 
+// tns stops here (1 s): what reads it wants no more than a revolution past bytedelay
+#define FDC_TNS_MOST	1000000000
+// no revolution is longer (bytedelay * trklen): the slowest byte over the longest track
+#define FDC_TURN_MOST	(32000 * TRKLEN_HD)
+
 enum {
 	DIF_NONE = 0,
 	DIF_BDI,

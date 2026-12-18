@@ -29,3 +29,6 @@ Fuse SZX, drive empty, fast disk access: HLD after the load 1, 8 s on 1: ok
 128K .sna outside TR-DOS, real speed: the read does not, status 80: ok
 128K .sna in TR-DOS, fast disk access: the read reads, status 00: ok
 128K .sna outside TR-DOS, fast disk access: the read does not, status 80: ok
+== bounds
+a read with DRQ up, the file's hold 2000000000: 3000 ms on, turning, status 06: ok
+a read with DRQ up, the file's wait -2147483648: 1000 ms on, turning, status 06: ok

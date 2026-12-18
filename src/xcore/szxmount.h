@@ -28,3 +28,6 @@ unsigned media_gen(Computer*, int slot);
 // ...one a netplay STATE put in, in since: named by the host, so never written to that name
 // unasked nor kept in the machine's file, and not asked about before a join
 bool media_session(Computer*, int slot);
+// ...one an .szx from elsewhere carried, under the name that file gave it, in since: that
+// name may be any file here, so a save of it goes through the Save dialog
+bool media_foreign(Computer*, int slot);

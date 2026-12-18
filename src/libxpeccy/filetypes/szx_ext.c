@@ -292,6 +292,12 @@ static const szxField fld_ide[] = {
 	FLDEND
 };
 
+// the selected device (curDev), a pointer, as a flag: 1 the slave; a file with none has the master
+static const szxField fld_ide_sel[] = {
+	FLDRAW("slave", 0, 1),
+	FLDEND
+};
+
 static const szxField fld_ata[] = {
 	FLDRAW("bits", 0, 4),		// idle, standby, sleep, dma, inten, intrq
 	FLD(ATADev, lba),
@@ -611,6 +617,7 @@ static const szxField fld_rtc[] = {
 #define XR_GSCPU	BID('G','S','C','P')
 #define XR_GSRAM	BID('G','S','R','X')	// a 32K page past what the GS block holds
 #define XR_LINK	BID('L','I','N','K')	// a carried image's name: kind, drive, the name
+#define XR_FRGN	BID('F','R','G','N')	// a medium's name came with a file from elsewhere: kind, drive
 #define XR_NEXT	BID('N','E','X','T')	// the ZX Spectrum Next's board
 #define XR_NCLK	BID('N','C','L','K')	// ...the clock its times count by
 #define XR_RTC	BID('R','T','C',' ')	// ...and its clock chip
@@ -1032,7 +1039,11 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 				rec_fields(b, XR_FLP + ((unsigned)i << 24), comp->dif->flp[i], fld_flp);
 	}
 	if (comp->ide && (comp->ide->type != IDE_NONE)) {
-		rec_fields(b, XR_IDE, comp->ide, fld_ide);
+		unsigned char slave = (comp->ide->curDev == comp->ide->slave);
+		rec_begin(b, XR_IDE, &mark);
+		fld_put(b, comp->ide, fld_ide);
+		fld_put(b, &slave, fld_ide_sel);
+		rec_end(b, mark);
 		rec_fields(b, XR_ATA, comp->ide->master, fld_ata);
 		rec_fields(b, XR_ATA + (1u << 24), comp->ide->slave, fld_ata);
 		if (comp->ide->smuc.nv)
@@ -1076,6 +1087,15 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		sb_byte(b, kind);
 		sb_byte(b, i ? i - 1 : 0);
 		sb_put(b, link, strlen(link));
+		rec_end(b, mark);
+	}
+	// ...and those a file from elsewhere named: saved through the Save dialog after a load too
+	for (i = 0; !ext_for_sum && (i < 5); i++) {
+		int kind = !i ? SZX_MED_TAPE : (comp->dif && (comp->dif->type == DIF_P3DOS)) ? SZX_MED_PLUS3 : SZX_MED_BETA;
+		if (!szx_foreign_of(kind, i - 1)) continue;
+		rec_begin(b, XR_FRGN, &mark);
+		sb_byte(b, kind);
+		sb_byte(b, i ? i - 1 : 0);
 		rec_end(b, mark);
 	}
 	if (comp->zifi->on) {
@@ -1620,9 +1640,14 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 	memcpy(fdc->buf, t->buf, sizeof(fdc->buf));
 	fdc->fmode = t->fmode;
 	fdc->cnt = t->cnt;
-	fdc->wait = t->wait;
-	fdc->tns = t->tns;
-	fdc->hold = t->hold;
+	// Kept as the file has them within a revolution, as a rollback's STATE must: a step's
+	// lateness leaves wait and tns a piece below 0 (fdcSync), a write's hold stops within a step
+	// below 0. Past it hold would outlast tns's cap, and a byte would wait for good
+	fdc->wait = (t->wait < -FDC_TURN_MOST) ? -FDC_TURN_MOST : t->wait;
+	fdc->tns = (t->tns < -FDC_TURN_MOST) ? -FDC_TURN_MOST
+		: (t->tns > FDC_TNS_MOST) ? FDC_TNS_MOST : t->tns;	// as fdcSync leaves it
+	fdc->hold = (t->hold < -FDC_TURN_MOST) ? -FDC_TURN_MOST
+		: (t->hold > FDC_TURN_MOST) ? FDC_TURN_MOST : t->hold;
 	fdc->xcnt = t->xcnt;
 	fdc->pos = t->pos;
 	fdc->hlt = t->hlt;
@@ -1798,6 +1823,10 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			szx_media_link(p[0], p[1], p + 2, n - 2);	// any machine's: a name is a name
 			continue;
 		}
+		if ((id == XR_FRGN) && (n >= 2)) {
+			szx_media_foreign(p[0], p[1]);
+			continue;
+		}
 		if (!same && (xr_slot(id, XR_CHIP, 4) < 0) && (xr_slot(id, XR_FM, 4) < 0) && (id != XR_TS))
 			continue;
 		switch (id) {
@@ -1889,7 +1918,12 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				}
 				break;
 			case XR_IDE:
-				if (comp->ide && (comp->ide->type != IDE_NONE)) fld_get(comp->ide, fld_ide, p, n);
+				if (comp->ide && (comp->ide->type != IDE_NONE)) {
+					unsigned char slave = 0;
+					fld_get(comp->ide, fld_ide, p, n);
+					fld_get(&slave, fld_ide_sel, p, n);
+					comp->ide->curDev = slave ? comp->ide->slave : comp->ide->master;
+				}
 				break;
 			case XR_SMNV:
 				if (comp->ide && comp->ide->smuc.nv) {

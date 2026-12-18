@@ -392,6 +392,7 @@
   a read: result 40, the head loaded 1
   470 ms on: loaded 1
   490 ms on: loaded 0
+  2.5 s on: parked 1, tns 1000000000
 == p3-step-AF
   seek 0 -> 40: 480 ms
 == p3-step-DF

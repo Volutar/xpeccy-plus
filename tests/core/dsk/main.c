@@ -31,6 +31,8 @@
 #include "filetypes/filetypes.h"
 #include "filetypes/szx.h"
 
+int uParked(FDC*);		// upd765.c: after a command, nothing but the spin
+
 // ---- the image
 
 typedef struct {
@@ -889,6 +891,9 @@ static void p3_head(void) {
 	printf("  470 ms on: loaded %d\n", dif->fdc->xcnt > 0);
 	run(20000000);
 	printf("  490 ms on: loaded %d\n", dif->fdc->xcnt > 0);
+	// parked, its time since the last byte goes on past an int's 2.1 s: it stops at 1 s
+	run(2000000000);
+	printf("  2.5 s on: parked %d, tns %d\n", uParked(dif->fdc), dif->fdc->tns);
 }
 
 static int (*start_read)(Floppy*, const char*) = dsk_read;	// the drives' images: DSK, or HFE
