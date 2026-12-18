@@ -733,9 +733,9 @@ static int ext_zifi(Computer* comp, const unsigned char* p, size_t n) {
 	zifi_loaded(comp);
 	// the offset as saved, if it is the one clk gives to a few ns (worked out again it may
 	// land a ns off); else as near as the machine's clock gives
-	const long long near = z->off + clk - zifi_now(comp);
-	if (fld_get(&off, fld_zifi_off, p, n) && (off >= near - 4) && (off <= near + 4)) z->off = off;
-	else z->off = near;
+	const long long calc = clk - (zifi_now(comp) - z->off);
+	if (fld_get(&off, fld_zifi_off, p, n) && (off >= calc - 4) && (off <= calc + 4)) z->off = off;
+	else z->off = calc;
 	return 1;
 }
 

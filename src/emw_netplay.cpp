@@ -155,7 +155,7 @@ bool MainWin::netFolderSend(int peer) {
 		box.setTextFormat(Qt::PlainText);
 		QPushButton* send = box.addButton("Send the Card", QMessageBox::AcceptRole);
 		QPushButton* refuse = box.addButton("Refuse", QMessageBox::RejectRole);
-		box.setDefaultButton(refuse);		// the host is playing: Enter or Space is no yes
+		box.setDefaultButton(refuse);		// the host may be pressing keys in play: Enter or Space must not send it
 		box.setEscapeButton(refuse);
 		netFolderAsking = true;
 		box.exec();

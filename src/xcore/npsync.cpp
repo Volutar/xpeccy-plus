@@ -1958,8 +1958,6 @@ static void npl_delay(Computer* comp, int empty) {
 	}
 }
 
-// this side's record, made at frame end cur, for frame end cur + D; the frames a rise of D
-// skips over are empty; one a fall makes twice is the empty one dropped
 // host: the lagging tracks on to frame end to, as far as the records are known
 static void npl_lag_to(int to) {
 	for (int s = 0; s < npE.nslots; s++) {
@@ -1994,13 +1992,15 @@ static void npl_jump_tracks(int cur, int to) {
 	}
 }
 
-// ...as a guest's are after a STATE
+// host: its own hands put right after a jump, as a guest's are after a STATE
 static void npl_jump_hands(int cur, int to) {
 	if (npLocal < 0) return;
 	const int fixed = np_in_put_right(npLocal, &npTr[npLocal]);
 	if (fixed) xlog(XLG_INPUT, XLL_INFO, "netplay: %i of this side's input put right over frames %i to %i, not run", fixed, cur, to - 1);
 }
 
+// this side's record, made at frame end cur, for frame end cur + D; the frames a rise of D
+// skips over are empty; one a fall makes twice is the empty one dropped
 static void npl_record(int cur, const npRec* made) {
 	static const unsigned char none = 0;
 	int to = cur + npL.delay;
@@ -2721,7 +2721,7 @@ static void npl_put_right(const npSyncState& st) {
 	npTrack t;
 	memset(&t, 0, sizeof(t));
 	npt_feed(&t, st.held, (int)st.heldLen);
-	// the records from the STATE's frame end on go in after it: before it, none count
+	// heldTo from the wire: records before the STATE's frame end never count, and + 1 must not wrap
 	const int heldTo = std::min(std::max(st.heldTo, st.frame - 1), npE.knownTo[npLocal]);
 	for (int g = std::max(heldTo + 1, npE.base); g <= npE.knownTo[npLocal]; g++) {
 		const std::vector<unsigned char>& r = npe_in(g).rec[npLocal];
