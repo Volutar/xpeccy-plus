@@ -28,7 +28,9 @@ before that point is upstream's history and is not repeated here.
     for saving first. The host's Next SD card comes over, up to 256 MB of files, as fast as the
     connection allows, the transfer shown on both sides and the host's game not held up; a
     folder card comes over too, once the host agrees, and the folder is then read-only for the
-    session. A guest keeps the card for next time, so joining again with the same card is quick.
+    session. A Next program opened from a folder of over 128 MB, such as a busy Downloads, goes
+    on its card alone, so guests can join it too. A guest keeps the card for next time, so
+    joining again with the same card is quick.
 - **Drive sound**: the floppy drives are heard - the head stepping and seeking (all 128 cylinders
   of a 1 MB disk too), the motor, a disk put in and taken out, the door opened and shut - from
   recordings of real 5.25" and 3.5" drives, bare or in a case, set for each drive on Machine:
