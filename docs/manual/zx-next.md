@@ -164,7 +164,7 @@ or not - a program starts on a card of its own:
   in memory.
 - **The program's folder**, in the card's root, with everything in it, for the files that a
   program reads from beside itself. What the program saves there goes into that folder on
-  your disk. If the folder has over 2000 files and folders, or is a collection, or the
+  your disk. If the folder has over 2000 files and folders or holds over 128 MB, or the
   program is a `.sna` or `.z80`, only the program's file is put there, and what it writes
   stays in memory. A program that comes with System/Next, of any release in `next-system`,
   starts where it is on that release, and what it writes stays in memory too.
