@@ -511,8 +511,7 @@ static int save_szx(Computer* comp, const char* name, int drv) {
 // card the user has in, image or folder, there or not, it starts on a card of its own:
 // System/Next as its release has it (sn_system_dir), never written, with the program's
 // folder put in its root - what the program saves there goes beside it on the host. A
-// snapshot or a file out of a collection (PIN_MAX, PIN_BYTES) goes alone, all of it in
-// memory.
+// snapshot or a file out of a collection (PIN_MAX, PIN_BYTES) goes alone, all of it in memory.
 // a node of a folder card by its name, without case as the guest sees it; -1 if none
 static int vf_child(vFat* vf, int dir, const char* name) {
 	for (int i = (dir >= 0) ? vf->node[dir].child : -1; i >= 0; i = vf->node[i].next) {
@@ -588,21 +587,24 @@ static QString nex_system_above(const QString& folder, const QString& sys) {
 }
 
 // The folder goes with the program for what it reads beside it (res/, data/ and the like),
-// but not a collection: one of more entries or bytes than these puts the program's file on
-// alone. The bytes keep the card, System/Next with it, within netplay's 256 MB (NPC_PARTS_MAX)
+// but not a collection: one of more entries than PIN_MAX puts the program's file on alone, and
+// on opening one of more bytes than PIN_BYTES, which leaves room for System/Next (about 100 MB)
+// in the 256 MB netplay sends (NPC_PARTS_MAX). A snapshot's whole folder stays whole
 #define PIN_MAX		2000
 #define PIN_BYTES	(128LL << 20)
 
-// why the folder's tree is too big to go whole, said of who; empty if it is not. The count
-// stops at a limit
-static QString pin_huge(const QString& dir, const char* who) {
+// why dir's tree is too big to go whole, for the log; empty if it is not. The walk stops at
+// the first limit passed
+static QString pin_huge(const QString& dir, bool bytesToo) {
 	QDirIterator it(dir, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::System, QDirIterator::Subdirectories);
 	qint64 bytes = 0;
 	for (int n = 0; it.hasNext(); n++) {
 		it.next();
-		if (n >= PIN_MAX) return QString("%0 holds over %1 entries").arg(who).arg(PIN_MAX);
-		if (it.fileInfo().isFile()) bytes += it.fileInfo().size();
-		if (bytes > PIN_BYTES) return QString("%0 holds over %1 MB").arg(who).arg(PIN_BYTES >> 20);
+		if (n >= PIN_MAX) return QString("the folder holds over %0 entries").arg(PIN_MAX);
+		const QFileInfo inf = it.fileInfo();
+		if (!bytesToo || !inf.isFile()) continue;
+		bytes += inf.size();
+		if (bytes > PIN_BYTES) return QString("the folder holds over %0 MB").arg(PIN_BYTES >> 20);
 	}
 	return QString();
 }
@@ -712,7 +714,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		bool gone = !there && !alone && !hinf.isDir();
 		if (gone) xlog(XLG_FILE, XLL_WARN, "szx: %s, the program's folder or file, not found", c->pin[0].host);
 		if (!there && (!gone || sys) && card_ask(&asked, ask, sys ? path : QString(), dir)) {
-			QString why = (!alone && !gone) ? pin_huge(dir, "it") : QString();
+			QString why = (!alone && !gone) ? pin_huge(dir, false) : QString();
 			bool cut = alone || gone || !why.isEmpty();
 			// System/Next with nothing of the program's when it is gone: an empty folder in its place
 			bool ok = sys ? xm_next_launch(alone ? file : QFileInfo(dir).fileName(), path, dir, name, cut ? &file : NULL)
@@ -794,7 +796,7 @@ static int load_next(Computer* comp, const char* name, int snx) {
 	QString ext = inf.suffix().toLower();
 	QString file = inf.fileName();
 	QString why = ((ext == "sna") || (ext == "z80")) ? QString("a snapshot reads nothing beside it")
-		: pin_huge(inf.absolutePath(), "its folder");
+		: pin_huge(inf.absolutePath(), true);
 	int n = 0;
 	if (!xm_next_launch(file, sys, inf.absolutePath(), dir, why.isEmpty() ? NULL : &file, &n, names(dir, false))) {
 		if (res != ERR_OK) return refused();
