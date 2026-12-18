@@ -195,8 +195,8 @@ was there before. The list has up to four parts:
   soft dot, one for each line of the picture, about as bright as **None**;
 - the looks of a tube: **Home TV** - a small set with a coarse mask, a soft beam and a
   bulging screen; **Home TV (composite)** - the same set on its video input, with the
-  colors a PAL set makes of fine patterns and at color edges; **RGB monitor** - the
-  Commodore 1084S, its mask as fine as the tube's own; **Commodore 1084S** - the same
+  colors a PAL set makes at color edges and of a 128K's fine patterns; **RGB monitor** -
+  the Commodore 1084S, its mask as fine as the tube's own; **Commodore 1084S** - the same
   monitor with its slot mask as it looks close up, its slots standing apart like bricks,
   three screen pixels per triad at any scale; **Sony PVM** - a studio monitor, sharp,
   curved a little like a cylinder, the look a new installation starts with; **Tridot** - a
@@ -246,18 +246,21 @@ Beside a setting you changed is {icon}`refresh`, which puts that one setting bac
 A tube's settings are in frames, one for each part of the tube. A frame with a tick is a
 part that you can switch off, and then it costs nothing:
 
-- **Signal** - **Input**, the cable: **RGB** as a monitor gets it, **Composite** or **RF** as
-  a PAL TV set does, with the colors a real set made of fine patterns and at color edges,
-  or **SECAM**, a set of that system, on which a fine pattern turns one flat warm color;
-  **Color**, how strong they are; **Ghost**, a faint second picture beside the first;
-  **Noise**. Under **All settings**: **Color carrier**, the encoder the picture comes
-  through - **By machine**, a 48K's on a 48K and a 128K's on the others, or always a
-  **128K**'s, whose color pattern stands still (programs that paint with it, such as
-  Chromatrons Attack, need this one), or always a **48K**'s, whose pattern crawls;
-  **Crawl**, how many times a second a 48K's colors turn at fine detail (its two crystals
-  set the speed, so each real 48K has its own); **Phase**, one of the eight ways a 128K's
-  pattern can fall (the machine picks one at power-on), numbered P1 - P8 as a phase test
-  program on a real +2 numbers them; **Field order**, the other thing the machine picks at
+- **Signal** - **Input**, the cable: **RGB** as a monitor gets it, **Composite** or
+  **RF** as a PAL TV set does, with the colors a real set made at color edges and of a
+  128K's fine patterns, or **SECAM**, a set of that system, on which a fine pattern
+  turns one flat warm color; **Color**, how strong they are; **Ghost**, a faint second
+  picture beside the first; **Noise**. Under **All settings**: **Color carrier**, the
+  encoder the picture comes through - **By machine**, a 48K's on a 48K and a 128K's on
+  the others, or always a **128K**'s, whose color pattern stands still (programs that
+  paint with it, such as Chromatrons Attack, need this one), or always a **48K**'s: fine
+  black and white detail stays sharp, with faint slanting colored stripes, and flat
+  colors carry fine slanting dots that crawl; **Crawl**, how many times a second a 48K's
+  pattern crawls to the right, and a negative number makes it crawl to the left. Its two
+  crystals set the speed, so each real 48K has its own. The more white the picture has,
+  the slower the pattern crawls; **Phase**, one of the eight ways a 128K's pattern can
+  fall (the machine picks one at power-on), numbered P1 - P8 as a phase test program on
+  a real +2 numbers them; **Field order**, the other thing the machine picks at
   power-on: which of two frames starts the switch of the color's sign from line to line.
   Only a picture that changes every frame shows it, such as the rainbow tests: with the
   other order, their colors come in the reverse order. A snapshot opens the same way each
