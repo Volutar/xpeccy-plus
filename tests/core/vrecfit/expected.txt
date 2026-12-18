@@ -1,0 +1,33 @@
+== uneven
+verbatim: yes
+frames stretched: 0
+sound off the pictures: 36 samples at most
+== late by a frame
+verbatim: yes
+== drift ahead
+frames stretched: 1.5 % at most
+sound off the pictures: a ms at most
+== drift behind
+frames stretched: 1.5 % at most
+sound off the pictures: a ms at most
+== drift with late ends
+frames stretched: 1.5 % at most
+sound off the pictures: a frame at most
+== host timed
+frames stretched: 200 of 200
+sound off the pictures: a sample at most
+== off its time
+sound off the pictures: a frame at most
+frames squeezed: by a quarter at most
+== back from a frame off
+off by a frame: yes
+at the end: 2 ms at most
+== long and short pictures
+sound off the pictures: a frame at most
+pictures squeezed: to half at most
+== a lead within the slack
+verbatim: yes
+== starts within a frame
+silence, then the stream as it came: yes
+== silent
+samples: 178688 for 178688, silent: yes
