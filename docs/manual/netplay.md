@@ -114,14 +114,15 @@ settings for fast tape loading and the processor clock are used too; yours come 
 it ends.
 
 The Next's SD card comes over: the card of a program the host opened, System/Next, or the
-host's own card image, up to 256 MB of files (the image itself up to 4 GB). Joining then
+host's own card, an image or a folder, up to 256 MB of files (the image itself up to 4 GB). Joining then
 takes longer, as long as the connection needs for the card: a message on the picture shows
 how much of it has come, and the host's status bar shows it going out. Your side keeps the
 card's parts it got, up to 1 GB in the `netplay-cards` folder of its settings, the oldest
 going first: joining again with the same card brings only what changed. What the machine
 writes to the card on your side is never saved, and your own card comes back with your next
-machine. A host whose card is a folder
-of its own cannot be joined: you leave the session and are told why.
+machine. When the host's card is a folder, the host is asked before it goes to the first
+guest: the folder then stops taking writes, and what the machine writes stays in memory
+until the folder is reloaded. A host who says no turns the guest away.
 
 Other hard disk and SD card images do not come over: start with the same image on every
 computer. A program that writes to one can leave the copies different.
