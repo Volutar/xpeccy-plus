@@ -257,7 +257,7 @@ msgstr ""
 "пока открыт **Debugger** и пока Xpeccy+ набирает команду запуска файла;"
 
 msgid "in a netplay session - the session runs frames again on its own."
-msgstr "в сетевой сессии — сессия сама выполняет кадры повторно."
+msgstr "в сессии сетевой игры — сессия сама выполняет кадры повторно."
 
 msgid "The least lag, step by step"
 msgstr "Наименьшая задержка шаг за шагом"

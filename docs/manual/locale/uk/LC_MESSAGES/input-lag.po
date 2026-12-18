@@ -258,7 +258,7 @@ msgstr ""
 "запуску файлу;"
 
 msgid "in a netplay session - the session runs frames again on its own."
-msgstr "у мережевій сесії — сесія сама виконує кадри повторно."
+msgstr "у сесії мережевої гри — сесія сама виконує кадри повторно."
 
 msgid "The least lag, step by step"
 msgstr "Найменша затримка крок за кроком"

@@ -122,8 +122,8 @@ going first: joining again with the same card brings only what changed. What the
 writes to the card on your side is never saved, and your own card comes back with your next
 machine. When the host's card is a folder, Xpeccy+ asks the host before the first guest
 gets it. If the host agrees, the folder becomes read-only: what the machine writes from then
-on stays in memory until a Hard Reset or until Xpeccy+ closes. If the host refuses, the guest
-is turned away. After the session, a Hard Reset makes the folder writable again.
+on stays in memory and is lost at a Hard Reset or when Xpeccy+ closes. If the host refuses,
+the guest is turned away. After the session, a Hard Reset makes the folder writable again.
 
 Other hard disk and SD card images do not come over: start with the same image on every
 computer. A program that writes to one can leave the copies different.
