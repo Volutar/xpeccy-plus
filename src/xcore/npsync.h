@@ -131,6 +131,11 @@ void np_sync_host_start(Computer*);
 // host: a guest whose HELLO was right: the machine goes to it at the next frame end, and
 // slot `slot` once it has caught up
 void np_sync_admit(int peer, int slot);
+// host: the Next's card is a folder of the user's whose files take the machine's writes: it
+// goes to guests once it takes no more (np_sync_card_keep), which the host is asked first
+bool np_sync_card_folder(Computer*);
+// ...and so it is: what the machine writes stays in memory, the folder as it is
+void np_sync_card_keep(Computer*);
 // host: a guest gone while others play: its slot is empty from the first record not heard
 void np_sync_part(int peer);
 // host: a guest's slot changed (-1 none, an observer): everyone has the machine again, each

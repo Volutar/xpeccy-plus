@@ -1526,13 +1526,33 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	return true;
 }
 
+// a folder the user put in as the Next's card, its files written as the machine writes; one
+// that takes no writes, or no more (made read-only, or kept for a session), goes as any card
+static bool npl_folder_writes(Computer* comp) {
+	if (!comp || !comp->hw || (comp->hw->id != HW_ZXNEXT) || !comp->sdc) return false;
+	const vFat* vf = comp->sdc->vfat;
+	return vf && comp->sdc->image && !vf->own && !xm_next_own_in() && vf->writable && !vf->frozen;
+}
+
+bool np_sync_card_folder(Computer* comp) {
+	return npl_folder_writes(comp);
+}
+
+void np_sync_card_keep(Computer* comp) {
+	if (!npl_folder_writes(comp)) return;
+	emu_lock();
+	vfat_read_only(comp->sdc->vfat, "it went to a netplay session");	// what was written before goes in first
+	emu_unlock();
+	xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card folder %s takes no more writes, to go to guests", comp->sdc->image);
+}
+
 // what a STATE does with the Next's card: NPC_NONE, NPC_FOLDER and NPC_BIG send none; NPC_CARD
 // reads it (and may find it NPC_BIG yet)
 static int npl_card_kind(Computer* comp) {
 	if (!comp || !comp->hw || (comp->hw->id != HW_ZXNEXT)) return NPC_NONE;
 	SDCard* sdc = comp->sdc;
 	if (!sdc || !sdc->image || sdc_unread(sdc)) return NPC_NONE;
-	if (sdc->vfat && !sdc->vfat->own && !xm_next_own_in()) return NPC_FOLDER;
+	if (npl_folder_writes(comp)) return NPC_FOLDER;
 	// nothing to read (an image that did not open), or past the largest: no card, as its manifest finds
 	if (!npc_host_card(sdc)) return NPC_NONE;
 	if (sdc->file) {

@@ -179,8 +179,10 @@ machine). Media a STATE put in are not asked about before a join.
 The Next's card goes as an image, in parts, with every STATE: the card a `.nex` opened from a
 file made, System/Next alone, or an image file of the host's. Only parts that read other than a
 blank card's are sent (zeros, and FF past a short image file's end); a card with too many, an
-image file too big, or a folder of the host's own as its card is not sent, and the guest leaves
-saying why. The host hashes each part, keeps the hashes until the machine writes to the part,
+image file too big, or a folder of the host's own that takes the machine's writes is not sent,
+and the guest leaves saying why. Such a folder goes once the host says so, asked as a guest says
+hello (or turned away, `REFUSE` 7): it takes no more writes, what the machine writes stays in
+memory, and it goes as any card. The host hashes each part, keeps the hashes until the machine writes to the part,
 and sends a guest only the parts whose hash differs from what it last sent it. While it hosts it
 reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
 bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
@@ -234,7 +236,7 @@ parts the guest lacks.
   why is 1 a build before the tag, 2 another machine (a guest that has that machine alike
   switches to it and says hello again; one that has not borrows the host's for the session -
   once a join: refused again, the host has the last word), 4 no slot free, 5 a broken hello, 6
-  another protocol (3 is unused). The words name what differs: both versions, or the
+  another protocol, 7 the host's Next card is a folder it did not send (3 is unused). The words name what differs: both versions, or the
   machine's lines and ROMs.
 - The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then each key's last
   value, by key, of the lines its definition is made of as the build put them together
@@ -268,7 +270,7 @@ parts the guest lacks.
   may have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
-  `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own, 3 too big `[non-empty
+  `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
   parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each

@@ -14,6 +14,7 @@
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
 
+#include <QDir>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -65,6 +66,12 @@ static netBuild net_build_get(npwGet& g, int* proto) {
 }
 
 // a guest's name in the host's words
+static bool net_peer_up(int peer) {
+	for (const npPeerInfo& p : np_status().peers)
+		if (p.id == peer) return p.state == NP_PEER_UP;
+	return false;
+}
+
 QString net_peer_name(int peer) {
 	for (const npPeerInfo& p : np_status().peers)
 		if (p.id == peer) return QString::fromStdString(p.name);
@@ -121,6 +128,28 @@ bool MainWin::netTakeMachine(const std::string& sig, const std::string& hints, s
 }
 
 // sig: the host's (xm_signature), sent with NPR_MACHINE for the guest to take it
+// Host: the Next's folder card goes to a guest once it takes no more writes, if the host says so
+bool MainWin::netFolderSend(int peer) {
+	if (netTest == NP_ROLE_HOST) {
+		np_sync_card_keep(conf.zx);
+		return true;
+	}
+	const QString dir = QDir::toNativeSeparators(QString::fromLocal8Bit(conf.zx->sdc->image));
+	QMessageBox box(QMessageBox::Question, "Netplay", QString("%0 asks to join. Your Next's SD card is the folder\n%1\n\n"
+		"To send it, the folder stops taking what the machine writes. From now on that stays in memory "
+		"only, and is lost when you reload the folder or close the emulator.").arg(net_peer_name(peer), dir),
+		QMessageBox::NoButton, this);
+	box.setTextFormat(Qt::PlainText);
+	QPushButton* yes = box.addButton("Send the Card", QMessageBox::AcceptRole);
+	box.addButton("Refuse", QMessageBox::RejectRole);
+	netFolderAsking = true;
+	box.exec();
+	netFolderAsking = false;
+	if (box.clickedButton() != yes) return false;
+	np_sync_card_keep(conf.zx);
+	return true;
+}
+
 static void net_refuse(int peer, int why, const QString& words, const std::string& sig = std::string()) {
 	xlog(XLG_NET, XLL_WARN, "netplay: peer %i turned away: %s", peer, words.simplified().toUtf8().constData());
 	npwPut o;
@@ -175,6 +204,20 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		if (!slot) {
 			net_refuse(peer, NPR_FULL, "No slot is free. Join as an observer");
 			return;
+		}
+		// a Next on a folder of the user's that takes the machine's writes: sent once the host
+		// lets it take no more, asked about one guest at a time
+		if (np_sync_card_folder(conf.zx)) {
+			if (netFolderAsking) {
+				net_refuse(peer, NPR_CARD, "The host is answering another player. Join again in a moment");
+				return;
+			}
+			if (!netFolderSend(peer)) {
+				net_refuse(peer, NPR_CARD, "The host's Next uses a folder as its SD card and did not send it");
+				return;
+			}
+			// gone, or in by another hello, while the host was asked
+			if (netSyncGuests.contains(peer) || !net_peer_up(peer)) return;
 		}
 		// another core plays, said on both sides: a drift it makes is put right by a resync
 		if (nb.core != xb_core()) {

@@ -70,8 +70,9 @@ enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};
 #define NPT_REWIND	2		// rewind at end
 #define NPT_NEXT	4		// ...or the next tape of a set
 
-// NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO
-enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO};
+// NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO;
+// NPR_CARD: the host's Next card is a folder it did not send
+enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO, NPR_CARD};
 
 // little-endian bytes in and out
 struct npwPut {
