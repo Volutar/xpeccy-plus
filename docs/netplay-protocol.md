@@ -155,21 +155,25 @@ A frame on a guess writes no medium (a tape, a disk, a hard disk, an SD card, a 
 write is marked, and the frame runs again, writing, once every record of it is in - nothing
 waits for them. A guest never makes up a record. The host makes up the records it has not heard,
 and so makes the writes it marked, before a STATE, as a hold begins (after up to a second for
-them to come), and before a change of its own from outside the records (a reset, a hard reset,
-a file, another machine, Options, a poke or a cheat, the tape's or the disk window's buttons,
-the clock); a side whose session ends makes them on what it knows. A guest makes the writes whose records are in before a STATE comes in and while it is
-held; the STATE drops the rest. Its records the host made up are dropped too, and no side runs
-the records of the frames a STATE to all jumps over. The STATE says what the guest's slot holds
-on the records the machine took, and the guest's next record lets go of, or presses, what its
-player's hands do not hold, or do; after a jump the host puts its own hands right the same way.
+them to come), and before a change of its own from outside the records (a reset, a hard reset, a
+file, another machine, Options, a poke or a cheat, the tape's or the disk window's buttons, the
+clock); a side whose session ends makes them on what it knows. A guest makes the writes whose
+records are in before a STATE comes in and while it is held; the STATE drops the rest. Its
+records the host made up are dropped too, and no side runs the records of the frames a STATE to
+all jumps over. The STATE says what the guest's slot holds on the records the machine took, and
+the guest's next record lets go of, or presses, what its player's hands do not hold, or do;
+after a jump the host puts its own hands right the same way. When the record that lets go for a
+player who left would fall in the frames jumped over, the host lets go in its machine first, so
+the STATE carries it.
 
-A STATE carries no hard disk image, nor the SD card of any machine but the Next, so a guest's can
-go apart from the host's for good where the two sides wrote differently: a write the STATE dropped; one the host made on
-records it made up, which a guest had made final on its own (a guest silent past the hold's
-second); or one in the frames past a hold's frame end that the host's records already reached
-(up to its delay, 8 frames at most), which guests run and the host never does. A change of the
-host's that does not settle first stands as it is, what is on a guess unwritten, and its log says
-so as an error (none is known to).
+A STATE carries no hard disk image, nor the SD card of any machine but the Next, so a guest's
+can go apart from the host's for good where the two sides wrote differently: a write the STATE
+dropped; one the host made on records it made up, which a guest had made final on its own (a
+guest silent past the hold's second); or one in the frames past a hold's frame end that the
+host's records already reached (up to its delay, 8 frames at most), which guests run and the
+host never does. A change of the host's that does not settle first stands as it is, what is on a
+guess unwritten and the late records for those frames not taken, and its log says so as an error
+(none is known to).
 
 A guest's media are the host's STATE's: a tape or disk of its own where the host has none comes
 out, and nothing is opened by a path of the host's. A STATE that names a tape or disk without

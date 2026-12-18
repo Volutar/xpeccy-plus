@@ -1051,6 +1051,7 @@ static struct {
 	std::atomic<int> stateWant;	// host: np_event from any thread, into stateAll at a frame end
 	int release[NP_SLOTS];		// host: the slot's player is gone, what it held goes up...
 	int releaseAt[NP_SLOTS];	// ...in its first record no one made from this frame (INT_MAX: the next frame end)
+	int releasedAt[NP_SLOTS];	// ...and the frame end that record went to (-1 none)
 	long long lastSend;
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
 	long long stallSince;		// ns: np_sync_wait has held the machine since, 0 not
@@ -1224,8 +1225,10 @@ static void npl_forward() {
 static void npl_absent(int s) {
 	static const unsigned char none = 0;
 	const int g = npE.knownTo[s] + 1;
-	if (npL.host && npL.release[s] && (g >= npL.releaseAt[s])) {
+	// (not in a frame jumped over: no side runs it)
+	if (npL.host && npL.release[s] && (g >= npL.releaseAt[s]) && !npe_skipped(g)) {
 		npL.release[s] = 0;
+		npL.releasedAt[s] = g;
 		static npRec r = {NULL, 0, 0};
 		npr_clear(&r);
 		npt_release(&npTr[s], &r);
@@ -1958,8 +1961,10 @@ static void npl_delay(Computer* comp, int empty) {
 	}
 }
 
-// host: the lagging tracks on to frame end to, as far as the records are known
+// host: the lagging tracks on to frame end to, as far as the records are known - and not
+// past a wrong guess: a record from there is taken once its frame runs again (or never, npl_as_is)
 static void npl_lag_to(int to) {
+	if (npE.wrong != INT_MAX) to = std::min(to, npE.wrong - 1);
 	for (int s = 0; s < npE.nslots; s++) {
 		const int upto = std::min(to, npE.knownTo[s]);
 		for (int g = npTrLagTo[s] + 1; g <= upto; g++) {
@@ -1972,23 +1977,48 @@ static void npl_lag_to(int to) {
 	}
 }
 
+// host: npTr[s] made again from the lagging track and the known records past it, frames jumped over left out
+static void npl_track_again(int s) {
+	npTrack t = npTrLag[s];
+	for (int g = std::max(npTrLagTo[s] + 1, npE.base); g <= npE.knownTo[s]; g++) {
+		if (npe_skipped(g)) continue;
+		const std::vector<unsigned char>& r = npe_in(g).rec[s];
+		if (!r.empty()) npt_feed(&t, r.data(), (int)r.size());
+	}
+	npTr[s] = t;
+}
+
 // host: the machine goes from frame end cur to to, the records of the frames between never
 // applied. Each slot holds what the machine had to cur - 1 and its records from to on (the
-// host's own hands are put right against that once its record is in, npl_jump_hands)
-static void npl_jump_tracks(int cur, int to) {
+// host's own hands are put right against that once its record is in, npl_jump_hands). A gone
+// player with no records from to on whose letting go falls in those frames lets go in the
+// machine now, for the STATE to carry: a new player of the slot may play from to, with no
+// frame before it for the record
+static void npl_jump_tracks(Computer* comp, int cur, int to) {
 	npl_lag_to(cur - 1);
 	npSkip.erase(std::remove_if(npSkip.begin(), npSkip.end(),
 		[](const std::pair<int, int>& r) {return r.second < npE.base;}), npSkip.end());
 	npSkip.push_back({cur, to - 1});
 	for (int s = 0; s < npE.nslots; s++) {
-		if (npTrLagTo[s] != cur - 1) continue;		// known to before cur only: none of theirs taken
-		npTrack t = npTrLag[s];
-		for (int g = std::max(to, npE.base); g <= npE.knownTo[s]; g++) {
-			const std::vector<unsigned char>& r = npe_in(g).rec[s];
-			if (!r.empty()) npt_feed(&t, r.data(), (int)r.size());
+		if (npTrLagTo[s] == cur - 1) npTrLagTo[s] = to - 1;
+		// (one whose records go on past to lets go after them, at knownTo + 1, as with no jump)
+		const bool pending = npL.release[s] && (npL.releaseAt[s] < to) && (npE.knownTo[s] < to);
+		if (pending) npL.release[s] = 0;
+		if (pending || ((npL.releasedAt[s] >= cur) && (npL.releasedAt[s] < to))) {
+			static npRec r = {NULL, 0, 0};
+			npr_clear(&r);
+			npt_release(&npTrLag[s], &r);
+			if (r.len) {
+				const unsigned char* rec[NP_SLOTS] = {NULL};
+				int len[NP_SLOTS] = {0};
+				rec[s] = r.data;
+				len[s] = r.len;
+				np_apply(comp, &npM, npTable, rec, len);
+				npt_feed(&npTrLag[s], r.data, r.len);
+				xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i lets go of what it held in the machine, before the jump to frame %i", s, to);
+			}
 		}
-		npTr[s] = t;
-		npTrLagTo[s] = to - 1;
+		npl_track_again(s);
 	}
 }
 
@@ -2079,8 +2109,22 @@ static bool npl_table_take();
 static void npl_as_is(int wait) {
 	const int from = std::min(std::min(npE.wrong, npE.writeAt), (wait >= 0) ? wait : INT_MAX);
 	if (from != INT_MAX) xlog(XLG_INPUT, XLL_INFO, "netplay: the host's change stands: frames on a guess from %i are not run again", from);
+	// late records for those frames are dropped, so no slot holds what the machine never took
+	int dropped = 0;
+	for (int g = std::max(from, npE.base); (from != INT_MAX) && (g <= npE.frame); g++) {
+		npeFrame& fr = npe_in(g);
+		for (int s = 0; s < npE.nslots; s++) {
+			if (!fr.known[s] || (fr.used[s] != NPE_GUESSED) || fr.rec[s].empty()) continue;
+			fr.rec[s].clear();
+			dropped++;
+		}
+	}
 	npE.wrong = INT_MAX;
 	npE.writeAt = INT_MAX;
+	if (dropped && npL.host) {
+		for (int s = 0; s < npE.nslots; s++) npl_track_again(s);
+		xlog(XLG_INPUT, XLL_INFO, "netplay: %i late records for frames on a guess from %i are not taken", dropped, from);
+	}
 }
 
 // Between two frame ends: the frames that ran on a guess run again now where the records
@@ -2181,7 +2225,7 @@ static void npl_boundary(Computer* comp) {
 		// now is that frame's end; the frames between are never run, nor their records
 		jumpFrom = cur;
 		const int to = std::max(sent + 2, npL.roleJump);
-		npl_jump_tracks(cur, to);
+		npl_jump_tracks(comp, cur, to);
 		npE.frame = cur = to;
 	}
 	if (npL.host) npl_lag_to(cur - 1);
@@ -2331,6 +2375,7 @@ static void npl_reset() {
 		npL.fwdTo[s] = 0;
 		npL.release[s] = 0;
 		npL.releaseAt[s] = INT_MAX;
+		npL.releasedAt[s] = -1;
 	}
 	npL.askedPlay = 0;
 	npL.peers.clear();

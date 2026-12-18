@@ -382,6 +382,9 @@ static inline int vid_clock_count(const Video* vid, long long nsFixed, long long
 	}
 	return hi;
 }
+// The step's time so far made into dots at the periods it ran at: call before either
+// period changes, or the step's end counts it by the new ones
+void vid_step_fold(Video*);
 // the step's ns, and the next step starts from nothing; vid->time keeps them for
 // the snapshot, which has always had the field
 static inline int vid_step_ns(Video* vid) {
