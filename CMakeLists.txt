@@ -67,6 +67,11 @@ set(CMAKE_C_FLAGS "-std=gnu99 -Wall -O2 -ffp-contract=off ${CMAKE_C_FLAGS}")
 set(CMAKE_C_FLAGS_RELEASE "-DNDEBUG ${CMAKE_C_FLAGS_RELEASE}")
 set(CMAKE_C_FLAGS_DEBUG "-g -DISDEBUG ${CMAKE_C_FLAGS_DEBUG}")
 
+# MinGW GCC prints through msvcrt unless asked: 8.1 leaves a cut string unterminated
+if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+	add_definitions(-D__USE_MINGW_ANSI_STDIO=1)
+endif()
+
 # c++14 is ymfm's floor (sound/ymfm/), and Qt 6 raises it to 17 on its own
 set(CMAKE_CXX_FLAGS "-std=c++14 -Wall -O2 ${CMAKE_CXX_FLAGS}")
 set(CMAKE_CXX_FLAGS_RELEASE "-DNDEBUG ${CMAKE_CXX_FLAGS_RELEASE}")
