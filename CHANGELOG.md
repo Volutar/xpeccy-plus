@@ -103,6 +103,8 @@ before that point is upstream's history and is not repeated here.
   autosaves load without asking and save straight back.
 - **`--video-out` with the automatic start on** (on the command line or in Options) names the
   file that recording goes into, and no longer records from launch. Later ones go beside it.
+- **Updates**: a development build that updates to a release stays on the Development channel
+  and goes on getting the nightly builds.
 - **Smaller downloads**: the Windows and Linux packages no longer carry debugging symbols.
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
