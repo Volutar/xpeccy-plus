@@ -25,6 +25,11 @@ endif()
 set(CMAKE_C_FLAGS "-std=gnu99 -Wall -O2 -ffp-contract=off ${CMAKE_C_FLAGS}")
 set(CMAKE_CXX_FLAGS "-std=c++14 -Wall -O2 ${CMAKE_CXX_FLAGS}")
 
+# MinGW GCC prints through msvcrt unless asked: 8.1 leaves a cut string unterminated
+if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+	add_definitions(-D__USE_MINGW_ANSI_STDIO=1)
+endif()
+
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 find_package(ZLIB REQUIRED)

@@ -46,7 +46,10 @@ extern unsigned char xlog_lev[XLG_COUNT];
 
 #define xlog_on(grp, lev)	((unsigned)(lev) <= (unsigned)xlog_lev[grp])
 
-#if defined(__GNUC__)
+#if defined(__MINGW32__) && !defined(__clang__)
+// MinGW GCC checks printf as msvcrt's (no %lld); CMakeLists.txt makes it C99
+void xlog_put(int grp, int lev, const char* fmt, ...) __attribute__((format(gnu_printf, 3, 4)));
+#elif defined(__GNUC__)
 void xlog_put(int grp, int lev, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
 #else
 void xlog_put(int grp, int lev, const char* fmt, ...);
