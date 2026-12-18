@@ -181,8 +181,9 @@ file made, System/Next alone, or an image file of the host's. Only parts that re
 blank card's are sent (zeros, and FF past a short image file's end); a card with too many, an
 image file too big, or a folder of the host's own that takes the machine's writes is not sent,
 and the guest leaves saying why. Such a folder goes once the host says so, asked as a guest says
-hello (or turned away, `REFUSE` 7): it takes no more writes, what the machine writes stays in
-memory, and it goes as any card. The host hashes each part, keeps the hashes until the machine writes to the part,
+hello (or turned away, `REFUSE` 7, unasked when its files are more than a card sends): it takes
+no more writes, what the machine writes stays in memory, and it goes as any card - for the
+rest of the session a folder card read again or put in goes the same way. The host hashes each part, keeps the hashes until the machine writes to the part,
 and sends a guest only the parts whose hash differs from what it last sent it. While it hosts it
 reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
 bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
