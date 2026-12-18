@@ -1991,8 +1991,9 @@ struct xShownFrame {
 static std::vector<uint32_t> stxtCopy;		// gui thread only
 static std::vector<uint8_t> stxtMask;		// its layer mask's screen, on the Next and TSConf
 
-// prev: the frame before the shown one, where there is one (frame_prev_lock)
-static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = false) {
+// prev: the frame before the shown one, where there is one (frame_prev_lock); view: a
+// screen viewed (scrView), drawn as a plain ZX one whatever the machine
+static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool prev = false) {
 	if (conf.vid.smallText) stxt_shared();		// its library read before the lock, not under it
 	Video* vid = comp->vid;
 	xShownFrame f;
@@ -2008,7 +2009,7 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = fals
 	xStxtAt at;
 	if (!stxt_on(comp, &at)) return f;
 	// layers over the screen and no mask of them (drawn before Crisp Text was on): left alone
-	const bool layered = stxt_layered(vid);
+	const bool layered = stxt_layered(vid) && !view;
 	const unsigned char* mask = frame_shown_mask();
 	if (layered && !mask) return f;
 	stxtCopy.resize(at.bytes / 4);
@@ -2059,7 +2060,7 @@ void MainWin::uploadFrame(bool prev) {
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
-	const xShownFrame f = shown_take(comp, &slot.nums, prev);
+	const xShownFrame f = shown_take(comp, &slot.nums, scrView.on, prev);
 	slot.nums.frame += heldShift;
 	slot.size = f.cut.size();
 	ringSeq[curtex] = ringCount;
@@ -2305,7 +2306,7 @@ void MainWin::paintPlain(QPainter& pnt) {
 		pnt.fillRect(rc, Qt::black);
 	Computer* comp = conf.zx;
 	// cut out under the lock and scaled after it: the emulation waits on it
-	const xShownFrame f = shown_take(comp, NULL);
+	const xShownFrame f = shown_take(comp, NULL, scrView.on);
 	stxtRows = f.rows;
 	QImage img = QImage(comp->flgDBG ? scrimg : f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888)
 		.copy(f.cut);
@@ -3468,7 +3469,7 @@ static bool shot_hires(const QImage& img) {
 // The shown frame at the size set. xN is N pixels a dot; a hi-res frame keeps
 // all its dots and doubles its lines, so its shape stays.
 // area: the frame's part in it (dots)
-static QImage shot_picture(Computer* comp, QRect* area = nullptr) {
+static QImage shot_picture(Computer* comp, bool view, QRect* area = nullptr) {
 	Video* vid = comp->vid;
 	// the border size's frame, around the screen in its middle; not the window's
 	// crop, which a fitted window widens with its side fill
@@ -3477,7 +3478,7 @@ static QImage shot_picture(Computer* comp, QRect* area = nullptr) {
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
 	// small text redrawn as the window shows it: its half-dots make a hi-res shot
 	if (area) *area = QRect(x, y, sze.x, sze.y);
-	const xShownFrame f = shown_take(comp, NULL);
+	const xShownFrame f = shown_take(comp, NULL, view);
 	QImage img(f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
 	shown_done(f);
@@ -3509,7 +3510,7 @@ QImage MainWin::shotImage() {
 		return img;
 	}
 	QRect area;
-	QImage img = shot_picture(comp, &area);
+	QImage img = shot_picture(comp, scrView.on, &area);
 	if (!img.isNull() && (area.width() > 0) && (area.height() > 0)) {
 		const double kx = img.width() / (double)area.width();
 		const double ky = img.height() / (double)area.height();
@@ -5517,6 +5518,7 @@ bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 // machine's picture, which comes back as it was
 void MainWin::publishHeld(bool keepPrev) {
 	memcpy(scrimg, bufimg, bufSize);
+	if (vidLayerMask) memcpy(vid_mask_of(scrimg), vid_mask_of(bufimg), bufSize / 4);	// Crisp Text's, as the picture
 	frame_publish(keepPrev);
 }
 
