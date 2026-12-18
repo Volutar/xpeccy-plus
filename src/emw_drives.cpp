@@ -894,6 +894,7 @@ void MainWin::sdcNewEsx(int card) {
 // What the image in a hard disk is. The geometry comes from the image and is
 // only shown; LBA is the drive's to take or not.
 void MainWin::hddProps(int id) {
+	if (np_sync_refuse()) return;		// a guest's drives are the host's
 	IDE* ide = conf.zx->ide;
 	ATADev* dev = (id == IDE_SLAVE) ? ide->slave : ide->master;
 	if (!dev->image) return;
@@ -919,7 +920,7 @@ void MainWin::hddProps(int id) {
 	pause(true, PR_FILE);
 	dlg.exec();
 	pause(false, PR_FILE);
-	emu_lock();
-	dev->hasLBA = lba->isChecked() ? 1 : 0;
-	emu_unlock();
+	const int on = lba->isChecked() ? 1 : 0;
+	if ((on == dev->hasLBA) || np_sync_refuse()) return;
+	np_change(NPV_MEDIA, [dev, on]() {dev->hasLBA = on;});		// a host's guests take it
 }
