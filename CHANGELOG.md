@@ -18,8 +18,8 @@ before that point is upstream's history and is not repeated here.
     observers. A session can have a password.
   - Builds of different versions play together - one that emulates the machine differently
     with a warning - and each player's version is shown in words. A guest takes the host's
-    machine as it is, its ROMs found by their content, and stays in step with it, also when a
-    Next changes its CPU speed.
+    machine as it is, its ROMs found by their content, and stays in step with it, also on a
+    ZX Evolution or another machine with an IDE drive, and when a Next changes its CPU speed.
   - A lost connection pauses the game and says why, with Rejoin; the host can wait for players
     to rejoin, from 30 seconds to no limit (Options > Network > On disconnect), and can kick a
     guest from Players. A player can draw for a while and keep its place
