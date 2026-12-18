@@ -1075,6 +1075,7 @@ static struct {
 	double keptFrq;			// ...its overclock
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
+	int keptLba[2], keptDma[2];	// ...and its IDE drives' (master, slave), the STATE's ATA records' then
 	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
 	std::atomic<int> holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
 	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
@@ -2751,6 +2752,11 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		npL.keptFlash = conf.tape.flash;
 		npL.keptEdge = conf.tape.edge;
 		npL.keptFdc = fdcFlag & FDC_FAST;
+		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
+		for (int i = 0; i < 2; i++) {
+			npL.keptLba[i] = ata[i]->hasLBA;
+			npL.keptDma[i] = ata[i]->hasDMA;
+		}
 		npL.kept = 1;
 	}
 	npl_tape_set(st.tape);
@@ -2961,6 +2967,8 @@ bool np_sync_own(npOwnConf* own) {
 	own->flash = npL.keptFlash;
 	own->edge = npL.keptEdge;
 	own->fdcFast = npL.keptFdc ? 1 : 0;
+	own->lba[0] = npL.keptLba[0];
+	own->lba[1] = npL.keptLba[1];
 	return true;
 }
 
@@ -3050,6 +3058,11 @@ void np_sync_end(Computer* comp) {
 		compSetTurbo(comp, npL.keptFrq);
 		comp->turboStep = npL.keptTurbo;
 		setFlagBit(npL.keptFdc, &fdcFlag, FDC_FAST);
+		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
+		for (int i = 0; i < 2; i++) {
+			ata[i]->hasLBA = npL.keptLba[i] ? 1 : 0;
+			ata[i]->hasDMA = npL.keptDma[i] ? 1 : 0;
+		}
 		npL.kept = 0;
 	}
 	if (npL.state != NPS_OFF) {

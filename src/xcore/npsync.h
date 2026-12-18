@@ -203,6 +203,7 @@ struct npOwnConf {
 	int autostart = 0, rewind = 0, setNext = 0;
 	int fast = 0, flash = 0, edge = 0;
 	int fdcFast = 0;
+	int lba[2] = {0, 0};		// the IDE master's and slave's
 };
 bool np_sync_own(npOwnConf*);
 // between the emulation's cycles (held): true while the machine must wait for records

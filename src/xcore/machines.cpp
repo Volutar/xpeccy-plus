@@ -2839,11 +2839,17 @@ void xm_save_media(FILE* file) {
 		if (media_session(comp, i)) disk.resize(4);		// the drive, no disk
 		fprintf(file, "disk.%c = %s\n", 'A' + i, disk.c_str());
 	}
+	// a guest's own LBA, not the host's it has for the session
+	npOwnConf own;
+	if (!np_sync_own(&own)) {
+		own.lba[0] = comp->ide->master->hasLBA;
+		own.lba[1] = comp->ide->slave->hasLBA;
+	}
 	fprintf(file, "hdd.master.type = %i\n", comp->ide->master->type);
-	fprintf(file, "hdd.master.lba = %s\n", YESNO(comp->ide->master->hasLBA));
+	fprintf(file, "hdd.master.lba = %s\n", YESNO(own.lba[0]));
 	fprintf(file, "hdd.master = %s\n", comp->ide->master->image ? comp->ide->master->image : "");
 	fprintf(file, "hdd.slave.type = %i\n", comp->ide->slave->type);
-	fprintf(file, "hdd.slave.lba = %s\n", YESNO(comp->ide->slave->hasLBA));
+	fprintf(file, "hdd.slave.lba = %s\n", YESNO(own.lba[1]));
 	fprintf(file, "hdd.slave = %s\n", comp->ide->slave->image ? comp->ide->slave->image : "");
 	fprintf(file, "sdcard = %s\n", xm_next_user_card().c_str());
 	fprintf(file, "sdcard.lock = %s\n", YESNO(xm_next_user_lock()));

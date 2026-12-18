@@ -1714,9 +1714,15 @@ static void ext_sdc_check(SDCard* c) {
 		c->out.pos = c->out.len = 0;
 }
 
+int szx_ext_session = 0;
+
 static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
 	if (!ata) return;
 	EXT_TAKE(ATADev, ata, fld_ata, p, n)
+	if (szx_ext_session) {		// a session's: the host's drive's, which the sum takes too
+		ata->hasLBA = tmp_.hasLBA;
+		ata->hasDMA = tmp_.hasDMA;
+	}
 	ata->idle = tmp_.idle;
 	ata->standby = tmp_.standby;
 	ata->sleep = tmp_.sleep;

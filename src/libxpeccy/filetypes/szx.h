@@ -91,6 +91,9 @@ int szx_ext_hardware(const unsigned char* file, size_t len);	// SNAP_HW_* of a f
 int szx_ext_ram_size(const unsigned char* file, size_t len);	// a Robik's RAM, 0: not said
 // 1 when it stood the machine where in the frame it was, exactly
 int szx_ext_load(Computer*, const unsigned char* ext, size_t len);
+// set while a netplay STATE loads: the host's settings the machine reads come with it too
+// (an IDE drive's LBA and DMA), not only its state
+extern int szx_ext_session;
 void szx_ext_forget(void);	// the last file's card and media state dropped
 int szx_ext_card_on(const unsigned char* ext, size_t len);	// it names a card (szxCard.on)
 int szx_ext_can_save(Computer*);		// a machine the spec cannot name, but we can
