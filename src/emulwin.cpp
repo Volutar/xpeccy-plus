@@ -1989,6 +1989,7 @@ struct xShownFrame {
 };
 
 static std::vector<uint32_t> stxtCopy;		// gui thread only
+static std::vector<uint8_t> stxtMask;		// its layer mask's screen, on the Next and TSConf
 
 // prev: the frame before the shown one, where there is one (frame_prev_lock)
 static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = false) {
@@ -2006,14 +2007,19 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool prev = fals
 	f.cut = QRect(vid->lcut.x * 2, vid->lcut.y, vid->vsze.x * 2, vid->vsze.y);
 	xStxtAt at;
 	if (!stxt_on(comp, &at)) return f;
+	// layers over the screen and no mask of them (drawn before Crisp Text was on): left alone
+	const bool layered = stxt_layered(vid);
+	const unsigned char* mask = frame_shown_mask();
+	if (layered && !mask) return f;
 	stxtCopy.resize(at.bytes / 4);
 	memcpy(stxtCopy.data(), f.img, (size_t)at.bytes);
+	if (layered) stxt_mask_cut(stxtMask, mask, at.stride, at.x0, at.y0);
 	frame_shown_unlock();
 	f.held = false;
 	f.img = (const unsigned char*)stxtCopy.data();
 	f.lineBytes = at.stride * 4;
 	f.lines = at.bytes / f.lineBytes;
-	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0);
+	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, layered ? stxtMask.data() : nullptr);
 	return f;
 }
 
@@ -2021,11 +2027,26 @@ static void shown_done(const xShownFrame& f) {
 	if (f.held) frame_shown_unlock();
 }
 
+// a frame drawn ahead whole, not as a still frame (the Next's), as view_prep has it
+static void stxt_wake(Computer* comp, void*) {
+	comp->vid->still = 0;
+	comp->vid->stillOk = 0;
+}
+
 // the next picture uploaded shows it: the frame timer uploads one while paused too
 void MainWin::smallTextSet(bool on) {
 	conf.vid.smallText = on;
 	syncActions();
 	saveConfig();
+	// paused where layers cover the screen: the frame drawn again, with the layer mask
+	Computer* comp = conf.zx;
+	if (on && conf.emu.pause && comp && stxt_layered(comp->vid) && !vidLayerMask && hasPicture && !scrView.on) {
+		emu_lock();
+		vid_layer_mask(1);
+		const bool done = !comp->vid->nodraw && (comp->vid->nodrawNext < 1) && drawAhead(stxt_wake, nullptr);
+		emu_unlock();
+		if (done) presentFrame();
+	}
 }
 
 // Hand the shown part of the raster to the texture. The rest of the buffer is

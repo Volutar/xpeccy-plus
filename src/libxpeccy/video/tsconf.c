@@ -574,6 +574,9 @@ void vts_frame(Video* vid) {
 // What a dot shows (video_render.v). gfx is the bitmap's colour, or -1 outside its window;
 // vis says it is not a hole, which is what GFXOVR (VConfig b3) puts it over the tiles on.
 // Only the tile/sprite layer is transparent without it: bitmap colour 0 is a colour.
+// tsMixTs: the dot is the tile/sprite line's (Crisp Text's layer mask).
+static int tsMixTs;
+
 static int ts_mix(Video* vid, int gfx, int vis) {
 	if (vid->tsconf.hide & TSL_HIDE_GFX) gfx = -1;		// as outside its window
 	int tx = vid->ray.x - vid->tsconf.tsXPos;
@@ -583,8 +586,13 @@ static int ts_mix(Video* vid, int gfx, int vis) {
 			&& (vid->line[tx] & 0x0f))		// NOTSU is VConfig b4
 		ts = vid->line[tx];
 	int under = (ts < 0) ? vid->brdcol : ts;		// what shows through the bitmap
+	tsMixTs = (ts >= 0);
 	if (gfx < 0) return under;
-	if (vid->tsconf.p00af & 0x08) return (vis && !vid->nogfx) ? gfx : under;
+	if (vid->tsconf.p00af & 0x08) {
+		if (!vis || vid->nogfx) return under;
+		tsMixTs = 0;
+		return gfx;
+	}
 	return (ts >= 0) ? ts : (vid->nogfx ? vid->brdcol : gfx);
 }
 
@@ -614,7 +622,12 @@ void vidDrawTSLNormal(Video* vid) {
 			scrbyte <<= 1;
 		}
 	}
-	vid_dot_full(vid, ts_mix(vid, gfx, vis));
+	int col = ts_mix(vid, gfx, vis);
+	if (vidLayerMask && !vid->nodraw) {
+		unsigned char* mk = vid_mask_of(scrimg) + (vid->ray.ptr - scrimg) / 4;
+		mk[0] = mk[1] = tsMixTs ? VID_MASK_OTHER : 0;
+	}
+	vid_dot_full(vid, col);
 }
 
 // tsconf extend mode (out pre-rendered bitmap/TSU layers)

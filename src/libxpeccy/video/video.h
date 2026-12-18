@@ -77,6 +77,15 @@ typedef struct {
 } vBufState;
 void vid_buf_get(vBufState*);
 void vid_buf_set(const vBufState*);
+
+// Crisp Text's layer mask: a byte per half-dot beside each image buffer, at the
+// offset / 4 of the pixel. VID_MASK_OTHER marks a pixel of a layer it leaves alone
+// (the Next's layer 2, sprites, LoRes, blend; TSConf's tiles and sprites).
+// Written by those machines' renderers while vidLayerMask is on.
+#define VID_MASK_OTHER	1
+extern int vidLayerMask;
+unsigned char* vid_mask_of(const unsigned char* img);
+void vid_layer_mask(int on);		// the emulation thread's, between frames
 extern unsigned char pscr[];
 
 void vid_dot_full(Video*, unsigned char);
