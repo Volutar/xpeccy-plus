@@ -9,6 +9,8 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+## 2026.12 - 2026-12-19
+
 ### Added
 
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
@@ -18,7 +20,8 @@ before that point is upstream's history and is not repeated here.
     observers. A session can have a password.
   - Builds of different versions play together - one that emulates the machine differently
     with a warning - and each player's version is shown in words. A guest takes the host's
-    machine as it is, its ROMs found by their content.
+    machine as it is, its ROMs found by their content, and stays in step with it, also on a
+    ZX Evolution or another machine with an IDE drive, and when a Next changes its CPU speed.
   - A lost connection pauses the game and says why, with Rejoin; the host can wait for players
     to rejoin, from 30 seconds to no limit (Options > Network > On disconnect), and can kick a
     guest from Players. A player can draw for a while and keep its place
@@ -26,7 +29,10 @@ before that point is upstream's history and is not repeated here.
   - A guest's tapes and disks the host has none of come out on joining, changed ones offered
     for saving first. The host's Next SD card comes over, up to 256 MB of files, as fast as the
     connection allows, the transfer shown on both sides and the host's game not held up; a
-    guest keeps the card for next time, so joining again with the same card is quick.
+    folder card comes over too, once the host agrees, and the folder is then read-only for the
+    session. A Next program opened from a folder of over 128 MB, such as a busy Downloads, goes
+    on its card alone, so guests can join it too. A guest keeps the card for next time, so
+    joining again with the same card is quick.
 - **Drive sound**: the floppy drives are heard - the head stepping and seeking (all 128 cylinders
   of a 1 MB disk too), the motor, a disk put in and taken out, the door opened and shut - from
   recordings of real 5.25" and 3.5" drives, bare or in a case, set for each drive on Machine:
@@ -65,7 +71,9 @@ before that point is upstream's history and is not repeated here.
   framed window too, while the mouse is not grabbed.
 - **Crisp Text**: View > Crisp Text (Alt+C) draws the small text of e-zines, newspapers and
   programs, 4 to 6 dots a letter, again with sharper letters drawn by hand for each font,
-  NextZXOS's too. Meant for reading, not for games; off by default.
+  NextZXOS's too. On the Next it reads only the ULA screen and the tilemap, and on TSConf it
+  leaves the tiles and sprites alone, so game graphics are not redrawn as letters. Meant for
+  reading, not for games; off by default.
 - **Video length and fades**: `--video-duration 5:00` (or `15000f` frames) stops each video
   there, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), sound too; the
   fade-out needs `--video-duration`.
@@ -95,8 +103,15 @@ before that point is upstream's history and is not repeated here.
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
   Sizes lets any border size be picked there, a smaller one too.
 - **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
+- **Snapshots from someone else**: a disk or tape one carries is saved through the Save
+  dialog, under its old name, since such a snapshot can name any file on your computer. A Next
+  snapshot that names an SD card or a folder other than the ones in the machine asks before it
+  puts them in, since the program in it can change the files there. Your own quick saves and
+  autosaves load without asking and save straight back.
 - **`--video-out` with the automatic start on** (on the command line or in Options) names the
   file that recording goes into, and no longer records from launch. Later ones go beside it.
+- **Updates**: a development build that updates to a release stays on the Development channel
+  and goes on getting the nightly builds.
 - **Smaller downloads**: the Windows and Linux packages no longer carry debugging symbols.
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).
 - **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
@@ -104,6 +119,9 @@ before that point is upstream's history and is not repeated here.
 
 ### Fixed
 
+- **Files from elsewhere**: a broken or malicious snapshot, tape, archive, label file, bezel or
+  keyboard skin or drive sound pack, or a netplay player's data, can no longer crash or hang
+  the program.
 - **Disks**:
   - **+3 head speed**: with Fast Disk Access off, or under a program's own loader, the head
     steps from track to track at the speed +3DOS sets, 12 ms a track, instead of far too
@@ -113,6 +131,12 @@ before that point is upstream's history and is not repeated here.
   - **Beta disk motor stops**: a program that stops the drive's motor between loads, as many
     demos do, goes on reading where the head was instead of running it to track 0 and back,
     and so does a game resumed from a save made at such a moment.
+  - **Disk controller at rest**: about 2 s after a command, with the drive parked, a +3's or a
+    Beta's disk controller no longer overflows its timer.
+- **IDE in snapshots**: an .szx keeps which IDE device, master or slave, the program had
+  picked; before, it always came back on the master.
+- **Next programs with a long name** start when opened: typing the start command no longer runs
+  out of time and leaves a key down.
 - **Window**:
   - **Bezel off**: taking a bezel off puts the window back as it was, and View > Size and
     Options' Scale act every time after it. *(reported by ZXLion)*
