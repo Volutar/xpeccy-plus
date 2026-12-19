@@ -4023,10 +4023,6 @@ void MainWin::initUserMenu() {
 			a->setCheckable(true);
 			grp->addAction(a);
 		}
-		connect(ghostMenu, &QMenu::triggered, this, [](QAction* a) {
-			xm_ghost_pick(a->data().toInt());
-			saveConfig();
-		});
 	}
 	sndMenu = userMenu->addMenu(QIcon(":/images/speaker.png"), "Sound");
 	shdMenu = userMenu->addMenu(QIcon(":/images/crt.png"), "Display");
@@ -6232,7 +6228,11 @@ void MainWin::setTurbo(int idx) {
 
 
 void MainWin::keySelected(QAction* act) {
-	if (act->objectName() == "ghost") return;		// the submenu's own (ghostMenu)
+	if (act->objectName() == "ghost") {		// Ghosting's submenu
+		xm_ghost_pick(act->data().toInt());
+		saveConfig();
+		return;
+	}
 	if (act->objectName() == "typing") {
 		conf.kbdTyping = act->isChecked() ? 1 : 0;
 		saveConfig();

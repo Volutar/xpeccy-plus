@@ -123,6 +123,13 @@ static int typed(Computer* comp, int presses) {
 	return 0;
 }
 
+// the machine run on for ns
+static void run_ns(Computer* comp, long long ns) {
+	long long t = 0;
+	while (t < ns)
+		t += compExec(comp);
+}
+
 // a PRESS/RELEASE entry: [j:|b:]keys[#code]
 static void ghost_entry(const char* s, keyEntry* e) {
 	memset(e, 0, sizeof(keyEntry));
@@ -163,23 +170,20 @@ static int ghost(Computer* comp) {
 	int wiring = !strcmp(w, "plus3") ? KBD_GW_PLUS3 : !strcmp(w, "none") ? KBD_GW_NONE : KBD_GW_MATRIX;
 	int joy = getenv("JOY") && atoi(getenv("JOY"));
 	int on = !getenv("GHOST") || atoi(getenv("GHOST"));
-	kbd_set_ghost(comp->keyb, wiring, joy, on);
+	kbd_set_wiring(comp->keyb, wiring, joy);
+	kbd_set_ghost(comp->keyb, on);
 	comp->keyb->grab = getenv("GRAB") && atoi(getenv("GRAB"));
 	keyEntry prs[16], rel[16];
 	int np = ghost_list(getenv("PRESS"), prs, 16);
 	int nr = ghost_list(getenv("RELEASE"), rel, 16);
 	for (int i = 0; i < np; i++)
 		comp->hw->keyp(comp, &prs[i]);
-	long long t = 0;
-	while (t < 20000000LL)		// a frame: the Next's ps/2 path takes its time
-		t += compExec(comp);
+	run_ns(comp, 20000000LL);		// a frame: the Next's ps/2 path takes its time
 	ghost_read(comp, "held");
 	if (nr) {
 		for (int i = 0; i < nr; i++)
 			comp->hw->keyr(comp, &rel[i]);
-		t = 0;
-		while (t < 20000000LL)
-			t += compExec(comp);
+		run_ns(comp, 20000000LL);
 		ghost_read(comp, "after");
 	}
 	return 0;
@@ -230,9 +234,7 @@ int main(int argc, char** argv) {
 		memset(&key, 0, sizeof(key));
 		key.atCode = (int)strtol(getenv("ATCODE") ? getenv("ATCODE") : "0", NULL, 0);
 		comp->hw->keyp(comp, &key);
-		long long t = 0;
-		while (t < 100000000LL)		// 100 ms held
-			t += compExec(comp);
+		run_ns(comp, 100000000LL);		// 100 ms held
 		printf("bffe %02X\n7ffe %02X\n", comp->hw->mrd(comp, 0x9000, 0) & 0x1f, comp->hw->mrd(comp, 0x9001, 0) & 0x1f);
 		comp->hw->keyr(comp, &key);
 		compDestroy(comp);

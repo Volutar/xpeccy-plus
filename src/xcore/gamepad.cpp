@@ -893,12 +893,13 @@ static int vjoyStick(int scm) {
 void xGamepad::rebuild() {
 	QList<xJoyMapEntry> old;
 	old.swap(map);
+	const int stick = vjoyStick(scm);
 	for (int i = 0; i < rows.size(); i++) {
 		if (!rowShown(i)) continue;
 		QList<xJoyMapEntry> tgt;
 		foreach(xJoyMapEntry t, rowTargets(i)) {
 			if (t.dev != JMAP_VJOY) {
-				if (i < PR_JOY) t.stick = vjoyStick(scm);
+				if (i < PR_JOY) t.stick = stick;
 				tgt.append(t);
 				continue;
 			}
@@ -906,7 +907,7 @@ void xGamepad::rebuild() {
 			if (r < PR_JOY) {
 				foreach(xJoyMapEntry v, rowTargets(r)) {
 					if (v.dev == JMAP_VJOY) continue;
-					v.stick = vjoyStick(scm);
+					v.stick = stick;
 					tgt.append(v);
 				}
 			}

@@ -1250,7 +1250,8 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	{
 		QLabel* kmNote = new QLabel;
 		QLabel* tyNote = new QLabel;
-		for (QLabel* lab : {kmNote, tyNote}) {
+		QLabel* ghNote = new QLabel;
+		for (QLabel* lab : {kmNote, tyNote, ghNote}) {
 			QFont fnt = lab->font();
 			fnt.setItalic(true);
 			lab->setFont(fnt);
@@ -1259,12 +1260,8 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		ui.gridLayout_21->addWidget(tyNote, 2, 2);
 		// Ghosting, below them: the note says what the machine picked on the Machine page does
 		cbGhost = new QComboBox;
-		cbGhost->setToolTip(tr("Whether held keys can make another key read as pressed"));
+		cbGhost->setToolTip(tr("Sets whether held keys can make\nanother key read as pressed"));
 		cbGhost->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-		QLabel* ghNote = new QLabel;
-		QFont ghFont = ghNote->font();
-		ghFont.setItalic(true);
-		ghNote->setFont(ghFont);
 		ui.gridLayout_21->addWidget(new QLabel(tr("Ghosting")), 3, 0);
 		ui.gridLayout_21->addWidget(cbGhost, 3, 1);
 		ui.gridLayout_21->addWidget(ghNote, 3, 2);
@@ -1273,8 +1270,8 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 			std::string mid = getRFSData(ui.machbox).toLocal8Bit().data();
 			ghNote->setText((v == KBG_OFF) ? tr("Each key reads as pressed only when it is")
 				: (xm_ghost_wiring(mid) == KBD_GW_NONE) ? tr("This machine's keyboard never ghosts")
-				: (v == KBG_SOLO) ? tr("Three held keys can add a fourth, not in netplay")
-				: tr("Three held keys can add a fourth, as on hardware"));
+				: (v == KBG_SOLO) ? tr("Three held keys can add a fourth, except in netplay")
+				: tr("Three held keys can add a fourth, as on the real machine"));
 		};
 		connect(cbGhost, QOverload<int>::of(&QComboBox::currentIndexChanged), ghNote, ghShow);
 		connect(ui.machbox, QOverload<int>::of(&QComboBox::currentIndexChanged), ghNote, ghShow);

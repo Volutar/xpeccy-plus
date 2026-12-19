@@ -549,14 +549,14 @@ int xm_power_count();		// power cycles so far: something to notice one by
 void xm_snow_set(Computer*, int on);
 int xm_snow_user();
 void xm_snow_hold(Computer*, int off);
+int xm_snow_held();
+void xm_snow_keep(Computer*);		// a state loaded back carries its own flag: put the session's back
 // the keyboard's ghosting as the machine's wiring and conf.kbdGhost say, session: in netplay
 void xm_ghost_set(Computer*, int session);
 // the user's pick of conf.kbdGhost (KBG_*): a host's guests take it with a STATE
 void xm_ghost_pick(int);
 // how the machine id's key matrix is wired, KBD_GW_*
 int xm_ghost_wiring(const std::string& id);
-int xm_snow_held();
-void xm_snow_keep(Computer*);		// a state loaded back carries its own flag: put the session's back
 // the machine's border minimum (border.min), and sizes under it allowed or not
 void xm_border_any_set(Computer*, int on);
 int xm_border_any();
@@ -1031,7 +1031,7 @@ typedef struct {
 	unsigned mouseWheel:1;
 	int joy;			// JOY_*
 	int scantab;			// KBD_*, 0 = the keyboard core's own type
-	int kbdGhost;			// KBD_GW_*: how its key matrix is wired, for ghosting
+	int kbdWiring;			// KBD_GW_*: how its key matrix is wired, for ghosting
 	int joyMatrix;			// its Sinclair joystick sockets are in the key matrix
 	int gs;				// MAC_GS_*: none, the General Sound, the NeoGS
 	unsigned saa:1;

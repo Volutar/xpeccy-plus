@@ -112,7 +112,7 @@ static void robik_flip(Computer* comp) {
 static int robik_in_fe(Computer* comp, int port) {
 	int res = xInFE(comp, port);
 	int ext = 0xff;
-	const int* map = kbd_rows(comp->keyb);		// its own keys ghost with the rest (Приложение 2: V2..V9)
+	const int* map = kbd_rows(comp->keyb);		// its own keys ghost with the rest (Robik manual, appendix 2: V2..V9)
 	for (int i = 0; i < 8; i++) {
 		if (!(port & (0x8000 >> i)))
 			ext &= map[i];

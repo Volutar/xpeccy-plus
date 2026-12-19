@@ -566,10 +566,9 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	}
 	io_mark(io, "kbd.ghost");
 	io_int(io, &k->gWiring);
-	io_int(io, &k->gJoy);
+	io_int(io, &k->joyMatrix);
 	io_int(io, &k->ghost);		// the host's says: a guest's own setting waits for the session's end
-	io_bytes(io, &k->jcMat[0][0], 64);
-	io_bytes(io, &k->jcBus[0][0], 64);
+	io_bytes(io, &k->jc[0][0][0], sizeof(k->jc));
 	io_bytes(io, k->p3Down, 16);
 	if (!io->w) k->gGen++;		// gMap is the host's no longer
 	io_mark(io, "kbd.pcmode");

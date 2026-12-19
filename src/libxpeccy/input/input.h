@@ -128,15 +128,11 @@ typedef struct {
 	int stick;		// KBD_STICK_*: a gamepad's joystick pressing zxKey, not a finger
 } keyEntry;
 
-// what pressed a key: a finger, a Sinclair joystick (its socket is the machine's: in the
-// key matrix or on the bus, as gJoy says), an interface that reads its stick into the
-// keys' bits on the bus (Cursor/Protek/AGF)
+// what pressed a key: a finger, a Sinclair joystick (in the matrix if joyMatrix), an
+// interface on the bus (Cursor)
 enum {KBD_STICK_NONE = 0, KBD_STICK_SINCLAIR, KBD_STICK_BUS};
 
-// how a machine's keyboard is wired, for ghosting (kbd_ghost_*): no matrix (a program
-// builds it), the 8x5 matrix with a diode or an open collector per half-row and none per
-// key, or the +2A/+3's: the 8 half-rows, 4 wires on two half-rows, the joysticks' COM
-// wires, and 12 keys the gate array decodes
+// the key matrix's wiring for ghosting: none (a controller), the 8x5 one, the +2A/+3's
 enum {KBD_GW_NONE = 0, KBD_GW_MATRIX, KBD_GW_PLUS3};
 
 #define KBD_TY_MODS	4	// the host's Shift and Ctrl keys
@@ -199,11 +195,10 @@ struct Keyboard {
 	// ghosting: the machine's wiring, whether reads see the phantoms, and what in matrix[][]
 	// is not a finger's key - a joystick's contact or a +2A/+3 key of one switch (kbd_ghost_*)
 	int gWiring;			// KBD_GW_*
-	int gJoy;			// the Sinclair sockets are in the key matrix (+2A/+3, Pentagon 1024 SL)
+	int joyMatrix;			// the Sinclair sockets are in the key matrix (+2A/+3, Pentagon 1024 SL)
 	int ghost;			// reads go through the wiring
-	unsigned char jcMat[8][8];	// a Sinclair joystick's contacts in the matrix, per matrix[][]
-	unsigned char jcBus[8][8];	// ...and a joystick's read on the bus
-	unsigned char p3Down[16];	// the +2A/+3's one-switch keys held (kbdP3Keys)
+	unsigned char jc[2][8][8];	// joysticks' contacts per matrix[][]: [0] in the matrix, [1] on the bus
+	unsigned char p3Down[16];	// the +2A/+3's one-switch keys held (p3Keys)
 	unsigned gGen;			// bumped at every change of the above or the matrix
 	unsigned gAt;			// the gGen gMap was made at
 	int gMap[8];			// map as the wiring reads it
@@ -251,7 +246,8 @@ void kbd_set_combo(Keyboard*, int, int);
 // CS/SS of its pair, 20.7 to 23.6 ms by the timer's phase; both go up at once (zx.c)
 #define KBD_EVO_LEAD	22135417
 void kbd_set_repeat(Keyboard*, int);
-void kbd_set_ghost(Keyboard*, int wiring, int joy, int on);
+void kbd_set_wiring(Keyboard*, int wiring, int joyMatrix);	// KBD_GW_*; contacts noted go
+void kbd_set_ghost(Keyboard*, int on);
 const int* kbd_rows(Keyboard*);		// map as a read sees it, ghosts and all
 int kbd_rd(Keyboard*, int);
 int xt_read(Keyboard*);
