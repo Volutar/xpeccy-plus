@@ -243,7 +243,7 @@ enum {
 #define	PR_VIEW		(1<<14)		// a screen file shown over the machine (MainWin::viewOpen)
 #define	PR_NETLOST	(1<<15)		// netplay: a link was lost; the window says why (emw_netlost.cpp)
 
-// conf.kbdGhost, Options > Input > Keyboard: Disabled, Off in netplay, By machine
+// conf.kbdGhost, Options > Input > Keyboard: Disabled, Off in Netplay, By machine
 enum {KBG_OFF = 0, KBG_SOLO, KBG_MACHINE};
 
 // conf.netplay.lostWait, a guest's link lost: the game goes on; waits for a player (with a slot); for anyone

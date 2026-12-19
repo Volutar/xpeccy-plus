@@ -1638,7 +1638,7 @@ static int xm_np_session() {
 	return (np_active() || np_sync_on()) ? 1 : 0;
 }
 
-// Disabled, Off in netplay, By machine: a guest's is the host's, the STATE's (io_kbd)
+// Disabled, Off in Netplay, By machine: a guest's is the host's, the STATE's (io_kbd)
 void xm_ghost_set(Computer* comp, int session) {
 	Keyboard* kbd = comp->keyb;
 	int on = (conf.kbdGhost == KBG_MACHINE) || ((conf.kbdGhost == KBG_SOLO) && !session);

@@ -1279,7 +1279,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		connect(cbGhost, QOverload<int>::of(&QComboBox::currentIndexChanged), ghNote, ghShow);
 		connect(ui.machbox, QOverload<int>::of(&QComboBox::currentIndexChanged), ghNote, ghShow);
 		cbGhost->addItem(tr("Disabled"), KBG_OFF);
-		cbGhost->addItem(tr("Off in netplay"), KBG_SOLO);
+		cbGhost->addItem(tr("Off in Netplay"), KBG_SOLO);
 		cbGhost->addItem(tr("By machine"), KBG_MACHINE);
 		ui.gridLayout_21->setColumnStretch(1, 0);
 		ui.gridLayout_21->setColumnStretch(2, 1);

@@ -2482,7 +2482,7 @@ void np_sync_host_start(Computer* comp) {
 	npL.host = 1;
 	npL.from[0] = 0;
 	npL.state = NPS_HOST;
-	xm_ghost_set(comp, 1);		// before the first STATE: Off in netplay goes with it
+	xm_ghost_set(comp, 1);		// before the first STATE: Off in Netplay goes with it
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: hosting, the input latched at frame ends");
 }
@@ -3109,7 +3109,7 @@ void np_sync_end(Computer* comp) {
 		pacing_np_scale(1.0);
 	}
 	if (!npW.on) npc_host_forget();		// hosting on: the card read ahead stays for the next guest
-	xm_ghost_set(comp, 0);		// a guest's own back, Off in netplay on again
+	xm_ghost_set(comp, 0);		// a guest's own back, Off in Netplay on again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the session is over on this side");
 }

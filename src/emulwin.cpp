@@ -4015,7 +4015,7 @@ void MainWin::initUserMenu() {
 	ghostMenu = new QMenu("Ghosting", this);
 	{
 		QActionGroup* grp = new QActionGroup(ghostMenu);
-		static const char* names[3] = {"Disabled", "Off in netplay", "By machine"};
+		static const char* names[3] = {"Disabled", "Off in Netplay", "By machine"};
 		for (int i = KBG_OFF; i <= KBG_MACHINE; i++) {
 			QAction* a = ghostMenu->addAction(names[i]);
 			a->setObjectName("ghost");
