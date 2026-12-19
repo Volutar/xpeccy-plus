@@ -232,7 +232,7 @@ some games react to it.
 **Options**, sets whether the keyboard does this:
 
 - **Disabled** - a key reads as pressed only when it is;
-- **Off in netplay**, the default - the keyboard ghosts as the machine's does, except in a
+- **Off in Netplay**, the default - the keyboard ghosts as the machine's does, except in a
   netplay session;
 - **By machine** - the keyboard always ghosts as the machine's does.
 
