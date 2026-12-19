@@ -868,7 +868,8 @@ QString xGamepad::rowName(int i) {
 
 // The same binding: the same way on the same input, pressing the same thing.
 static bool padSameBinding(const xJoyMapEntry& a, const xJoyMapEntry& b) {
-	return padSameInput(a, b) && padSameTarget(a, b);
+	// a joystick's key and a finger's are other presses: the release has to say which (ghosting)
+	return padSameInput(a, b) && padSameTarget(a, b) && (a.stick == b.stick);
 }
 
 // Every input of every shown row, times every target of it.
@@ -880,21 +881,34 @@ static int vjoyRole(int xj) {
 	return PR_JOY;
 }
 
+// A joystick row's key under a joystick's scheme is that joystick's, not a finger's: a
+// Sinclair one plugs into a socket (in the key matrix on the +2A/+3, on the bus through
+// Interface 2), Cursor's interface reads it onto the bus - which ghosting minds
+static int vjoyStick(int scm) {
+	if ((scm == GPS_SINCLAIR1) || (scm == GPS_SINCLAIR2)) return KBD_STICK_SINCLAIR;
+	if (scm == GPS_CURSOR) return KBD_STICK_BUS;
+	return KBD_STICK_NONE;
+}
+
 void xGamepad::rebuild() {
 	QList<xJoyMapEntry> old;
 	old.swap(map);
+	const int stick = vjoyStick(scm);
 	for (int i = 0; i < rows.size(); i++) {
 		if (!rowShown(i)) continue;
 		QList<xJoyMapEntry> tgt;
-		foreach(const xJoyMapEntry& t, rowTargets(i)) {
+		foreach(xJoyMapEntry t, rowTargets(i)) {
 			if (t.dev != JMAP_VJOY) {
+				if (i < PR_JOY) t.stick = stick;
 				tgt.append(t);
 				continue;
 			}
 			int r = vjoyRole(t.dir);
 			if (r < PR_JOY) {
-				foreach(const xJoyMapEntry& v, rowTargets(r)) {
-					if (v.dev != JMAP_VJOY) tgt.append(v);
+				foreach(xJoyMapEntry v, rowTargets(r)) {
+					if (v.dev == JMAP_VJOY) continue;
+					v.stick = stick;
+					tgt.append(v);
 				}
 			}
 		}

@@ -243,6 +243,9 @@ enum {
 #define	PR_VIEW		(1<<14)		// a screen file shown over the machine (MainWin::viewOpen)
 #define	PR_NETLOST	(1<<15)		// netplay: a link was lost; the window says why (emw_netlost.cpp)
 
+// conf.kbdGhost, Options > Input > Keyboard: Disabled, Off in Netplay, By machine
+enum {KBG_OFF = 0, KBG_SOLO, KBG_MACHINE};
+
 // conf.netplay.lostWait, a guest's link lost: the game goes on; waits for a player (with a slot); for anyone
 enum {NPLW_GO = 0, NPLW_PLAYERS, NPLW_ANY};
 #define NPLW_SECONDS {30, 60, 300, 0}		// conf.netplay.lostWaitS's choices, the first the default
@@ -548,6 +551,12 @@ int xm_snow_user();
 void xm_snow_hold(Computer*, int off);
 int xm_snow_held();
 void xm_snow_keep(Computer*);		// a state loaded back carries its own flag: put the session's back
+// the keyboard's ghosting as the machine's wiring and conf.kbdGhost say, session: in netplay
+void xm_ghost_set(Computer*, int session);
+// the user's pick of conf.kbdGhost (KBG_*): a host's guests take it with a STATE
+void xm_ghost_pick(int);
+// how the machine id's key matrix is wired, KBD_GW_*
+int xm_ghost_wiring(const std::string& id);
 // the machine's border minimum (border.min), and sizes under it allowed or not
 void xm_border_any_set(Computer*, int on);
 int xm_border_any();
@@ -1022,6 +1031,8 @@ typedef struct {
 	unsigned mouseWheel:1;
 	int joy;			// JOY_*
 	int scantab;			// KBD_*, 0 = the keyboard core's own type
+	int kbdWiring;			// KBD_GW_*: how its key matrix is wired, for ghosting
+	int joyMatrix;			// its Sinclair joystick sockets are in the key matrix
 	int gs;				// MAC_GS_*: none, the General Sound, the NeoGS
 	unsigned saa:1;
 	unsigned ulaplus:1;
@@ -1149,6 +1160,7 @@ struct xConfig {
 	std::string kmapName;		// keyboard layout picked, empty for the built-in one (KMAP_BUILTIN)
 	unsigned kmapBymac:1;		// the layout goes by the machine (keymap_for_machine), not kmapName
 	unsigned kbdTyping:1;		// a key types the symbol it prints (keyTyped), else goes by position
+	int kbdGhost;			// KBG_*: phantom keys as the machine's matrix wires them
 	std::string jmapNameA;		// the .pad an old config names, brought into the table once
 	std::string jmapNameB;
 	std::string lastDir;

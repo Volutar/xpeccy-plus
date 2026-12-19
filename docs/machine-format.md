@@ -118,6 +118,8 @@ is skipped without a word.
 | `mouse.wheel` | yes/no | |
 | `joy` | `none` `kempston` `kempston8` | what answers on `#1F`: nothing (the port reads the floating bus), a Kempston joystick, or one with the extra buttons on d5..d7. The older `joy.buttons = yes` still reads as `kempston8` |
 | `kbd.scantab` | `none` `xt` `at` `ps2` | which PC keys the machine's keys sit on; `none` leaves the keyboard core's own type |
+| `kbd.ghost` | `no` `yes` `plus3` | how the key matrix is wired, for ghosting (Options > Input > Keyboard), `no` if absent: `no` for a keyboard behind a controller, which reads each key alone; `yes` for the 8x5 matrix with no diode per key; `plus3` for the +2A/+3's, with the wires that join two half-rows and the joystick sockets' COM wires |
+| `joy.sinclair` | `bus` `matrix` | where the Sinclair joysticks of a gamepad press their keys, `bus` if absent: `bus` as Interface 2 does, beside the matrix, so they never ghost; `matrix` into it, as the +2A/+3's sockets and the Pentagon 1024 SL's do |
 
 ### `[rom]`
 

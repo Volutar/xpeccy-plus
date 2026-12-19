@@ -616,6 +616,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QMenu* turboMenu;
 		QMenu* shdMenu;
 		QMenu* keyMenu;
+		QMenu* ghostMenu;		// Keymap > Ghosting, after Type PC Symbols
 		QMenu* sndMenu;		// the right-click menu's Sound: Mute and the Board filter
 		QActionGroup* boardGrp;	// the Board filter's picks, there and in the mute button's list
 		QAction* boardMacAct = nullptr;	// By machine of them
@@ -1011,7 +1012,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool padLive();
 		void mapOut(Computer*, const xJoyMapEntry&);
 		long long padTurboNs = 0;	// when turbo was last stepped
-		void mapZxKey(Computer*, int, bool);
+		void mapZxKey(Computer*, int, bool, int stick = 0);
 		void machineKey(Computer*, keyEntry*, bool);
 		void mapKeySeq(const xJoyMapEntry&, bool);
 

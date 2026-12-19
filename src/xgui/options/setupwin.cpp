@@ -1250,13 +1250,34 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	{
 		QLabel* kmNote = new QLabel;
 		QLabel* tyNote = new QLabel;
-		for (QLabel* lab : {kmNote, tyNote}) {
+		QLabel* ghNote = new QLabel;
+		for (QLabel* lab : {kmNote, tyNote, ghNote}) {
 			QFont fnt = lab->font();
 			fnt.setItalic(true);
 			lab->setFont(fnt);
 		}
 		ui.gridLayout_21->addWidget(kmNote, 1, 2);
 		ui.gridLayout_21->addWidget(tyNote, 2, 2);
+		// Ghosting, below them: the note says what the machine picked on the Machine page does
+		cbGhost = new QComboBox;
+		cbGhost->setToolTip(tr("Sets whether keys held together can make another\nkey read as pressed"));
+		cbGhost->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+		ui.gridLayout_21->addWidget(new QLabel(tr("Ghosting")), 3, 0);
+		ui.gridLayout_21->addWidget(cbGhost, 3, 1);
+		ui.gridLayout_21->addWidget(ghNote, 3, 2);
+		auto ghShow = [this, ghNote]() {
+			int v = cbGhost->currentData().toInt();
+			std::string mid = getRFSData(ui.machbox).toLocal8Bit().data();
+			ghNote->setText((v == KBG_OFF) ? tr("Each key reads as pressed only when it is")
+				: (xm_ghost_wiring(mid) == KBD_GW_NONE) ? tr("This machine's keyboard never ghosts")
+				: (v == KBG_SOLO) ? tr("Three held keys add a fourth, except in netplay")
+				: tr("Three held keys add a fourth, as on real machines"));
+		};
+		connect(cbGhost, QOverload<int>::of(&QComboBox::currentIndexChanged), ghNote, ghShow);
+		connect(ui.machbox, QOverload<int>::of(&QComboBox::currentIndexChanged), ghNote, ghShow);
+		cbGhost->addItem(tr("Disabled"), KBG_OFF);
+		cbGhost->addItem(tr("Off in Netplay"), KBG_SOLO);
+		cbGhost->addItem(tr("By machine"), KBG_MACHINE);
 		ui.gridLayout_21->setColumnStretch(1, 0);
 		ui.gridLayout_21->setColumnStretch(2, 1);
 		ui.gridLayout_21->setHorizontalSpacing(12);
@@ -1899,6 +1920,7 @@ void SetupWin::fillPages() {
 	buildkeylist();
 	setRFIndex(cbScanTab, comp->keyb->pcmode);
 	setRFIndex(ui.typingBox, conf.kbdTyping ? 1 : 0);
+	setRFIndex(cbGhost, conf.kbdGhost);
 	mouseBox->setCurrentIndex(comp->mouse->enable ? 1 : 0);
 	nxMouseOn->setChecked(comp->mouse->enable);
 	ratWheel->setChecked(comp->mouse->hasWheel);
@@ -2446,6 +2468,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	if (!conf.kmapBymac)
 		conf.kmapName = kmap.toUtf8().constData();	// none: the built-in one
 	conf.kbdTyping = getRFIData(ui.typingBox) ? 1 : 0;
+	xm_ghost_pick(getRFIData(cbGhost));
 	loadKeys();
 	conf.gpctrl->gameOn = cbPadFiles->isChecked();
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now

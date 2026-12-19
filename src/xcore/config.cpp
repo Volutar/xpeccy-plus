@@ -72,6 +72,7 @@ static const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* o
 static const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEASES, UP_DEV
 static const char* upd_native_name[] = {"ask", "asked", "no", NULL};	// UPN_* order
 static const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
+static const char* ghost_name[] = {"off", "solo", "machine", NULL};	// KBG_* order
 
 // before Ask it was yes/no, and yes was the default, always written out: only no was chosen
 static int autorun_of(const std::string& val) {
@@ -202,6 +203,7 @@ void conf_init(char* confdir) {
 	conf.fdlg.side = -1;
 	conf.vid.skipHint = 1;
 	conf.kbdTyping = 1;
+	conf.kbdGhost = KBG_SOLO;
 	conf.kmapBymac = 1;
 	conf.saves.perGame = 1;
 	conf.saves.carry = 1;
@@ -544,6 +546,7 @@ void saveConfig() {
 	fprintf(cfile, "keymap = %s\n", conf.kmapBymac ? KMAP_MACHINE
 		: conf.kmapName.empty() ? KMAP_BUILTIN : conf.kmapName.c_str());
 	fprintf(cfile, "keyboard.typing = %s\n", YESNO(conf.kbdTyping));
+	fprintf(cfile, "keyboard.ghosting = %s\n", ghost_name[conf.kbdGhost]);
 	fprintf(cfile, "gamepad.seen = %s\n", conf.gpctrl->seen.join(",").toUtf8().data());
 	// What each slot remembers, whether or not that pad is plugged in now.
 	// A sleeping wireless pad must read the same here as an awake one.
@@ -1381,6 +1384,7 @@ void loadConfig() {
 						conf.kmapBymac = (pval == KMAP_MACHINE) || ((pval != KMAP_BUILTIN) && conf.kmapName.empty());
 					}
 					if (pnam=="keyboard.typing") conf.kbdTyping = arg.b;
+					if (pnam=="keyboard.ghosting") conf.kbdGhost = rec_id(ghost_name, pval, KBG_SOLO);
 					// gamepad.map is from before the table; the rest is the table
 					if (pnam=="gamepad.map") {
 						conf.jmapNameA = pval;

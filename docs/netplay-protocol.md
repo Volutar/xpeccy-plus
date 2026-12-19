@@ -229,7 +229,7 @@ parts the guest lacks.
   a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 5), the core 12 hex digits of a hash, made
+  or to the checksum's definition (`NP_PROTO`, now 6), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
@@ -280,7 +280,8 @@ parts the guest lacks.
   may have. A guest on another machine switches to the host's if it has it alike. The host gives
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
-  `REFUSE`. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
+  `REFUSE`. The held input carries whether the keyboard ghosts: the host's setting rules the
+  session, and the host's change to it is a STATE like the rest. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
   parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each
