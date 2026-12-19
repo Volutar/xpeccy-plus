@@ -29,7 +29,7 @@ where it was, with the same letters on a line.
 For every letter of every font it knows, Xpeccy+ has a twin: the same letter drawn by hand
 at twice the width. A twin keeps the look of its font: its weight, its height and its
 quirks. A bold font stays bold, and a handwritten one stays handwritten. So far that is
-about 14,700 letters: some 6,000 of 4 dot fonts, 1,400 of 5 dot fonts and 7,300 of 6 dot
+about 14,900 letters: some 6,200 of 4 dot fonts, 1,400 of 5 dot fonts and 7,300 of 6 dot
 fonts.
 
 The fonts were collected from the screens of real programs, more than 250 of them:
