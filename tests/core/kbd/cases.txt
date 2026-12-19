@@ -55,6 +55,8 @@ run  ghost-com-p3       poll.bin  0   MACHINE=Plus3 KEYS=ghost WIRING=plus3 JOY=
 run  ghost-com-matrix   poll.bin  0   MACHINE=Pentagon KEYS=ghost JOY=1 PRESS=1,j:2,q
 run  ghost-stick-bus    poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=a,s,j:z
 run  ghost-cursor       poll.bin  0   MACHINE=Pentagon KEYS=ghost JOY=1 PRESS=a,s,b:z
+# a joystick's key let go as a finger's (the pad's scheme changed while held): no contact left
+run  ghost-stale        poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=a,s,b:z RELEASE=z
 run  ghost-profi        poll.bin  0   MACHINE=Profi KEYS=ghost PRESS=a,s,z
 run  ghost-profi-grab   poll.bin  0   MACHINE=Profi KEYS=ghost GRAB=1 PRESS=a,s,z
 run  ghost-next-mem     poll.bin  0   MACHINE=ZXNext KEYS=ghost PRESS=a,s,z

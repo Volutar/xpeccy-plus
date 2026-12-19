@@ -252,6 +252,14 @@ static void kbd_ghost_make(Keyboard* kbd) {
 		for (i = 0; i < 16; i++) {
 			if (!kbd->p3Down[i]) continue;
 			unsigned char two[2] = {p3Keys[i].a, p3Keys[i].b};
+			// a press noted that the matrix no longer holds (a release told otherwise) is none
+			int held = 1;
+			for (int k = 0; k < 2; k++) {
+				keyScan key = findKey(keyTab, two[k]);
+				for (b = 0; b < 8; b++)
+					if ((key.mask & (1 << b)) && !kbd->matrix[key.row & 7][b]) held = 0;
+			}
+			if (!held) continue;
 			for (int k = 0; k < 2; k++) {
 				keyScan key = findKey(keyTab, two[k]);
 				for (b = 0; b < 8; b++)
@@ -272,10 +280,13 @@ static void kbd_ghost_make(Keyboard* kbd) {
 	for (i = 0; i < 8; i++) {
 		h = 7 - i;
 		for (b = 0; b < 8; b++) {
-			int n = kbd->matrix[i][b] - kbd->jcBus[i][b] - p3c[i][b] - (p3 ? kbd->jcMat[i][b] : 0);
+			int m = kbd->matrix[i][b];		// what is noted counts while the matrix holds it
+			int jb = (kbd->jcBus[i][b] < m) ? kbd->jcBus[i][b] : m;
+			int jm = (kbd->jcMat[i][b] < m) ? kbd->jcMat[i][b] : m;
+			int n = m - jb - p3c[i][b] - (p3 ? jm : 0);
 			if (n > 0) col[h] |= 1 << b;
-			if (kbd->jcBus[i][b]) eff[h] |= 1 << b;
-			if (kbd->jcMat[i][b]) col[(!p3) ? h : (h == 3) ? GW_P3COM2 : (h == 4) ? GW_P3COM1 : h] |= 1 << b;
+			if (jb) eff[h] |= 1 << b;
+			if (jm) col[(!p3) ? h : (h == 3) ? GW_P3COM2 : (h == 4) ? GW_P3COM1 : h] |= 1 << b;
 		}
 	}
 	kbd_ghost_close(col);

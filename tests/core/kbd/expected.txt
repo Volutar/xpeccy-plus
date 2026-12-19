@@ -217,3 +217,6 @@ held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
 held 1C 1C 1F 1F 1F 1F 1F 1F 1C 1C
 == ghost-next-ps2
 held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-stale
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+after 1F 1C 1F 1F 1F 1F 1F 1F 1C 1F

@@ -1633,6 +1633,11 @@ void xm_snow_set(Computer* comp, int on) {
 int xm_snow_user() {return snowUser;}
 int xm_snow_held() {return snowHeld;}
 
+// a session on, held too: a hold (a pause, Options open) clears np_active() alone
+static int xm_np_session() {
+	return (np_active() || np_sync_on()) ? 1 : 0;
+}
+
 // Disabled, Off in netplay, By machine: a guest's is the host's, the STATE's (io_kbd)
 void xm_ghost_set(Computer* comp, int session) {
 	Keyboard* kbd = comp->keyb;
@@ -1645,7 +1650,7 @@ void xm_ghost_pick(int v) {
 	if (v == conf.kbdGhost) return;
 	conf.kbdGhost = v;
 	if (np_sync_guest()) return;
-	np_change(NPV_MEDIA, []() {xm_ghost_set(conf.zx, np_active());});
+	np_change(NPV_MEDIA, []() {xm_ghost_set(conf.zx, xm_np_session());});
 }
 
 int xm_ghost_wiring(const std::string& id) {
@@ -1729,7 +1734,7 @@ static void mac_from_def(const xMachine* mac) {
 	comp->joy->extbuttons = ((mac->joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
 	comp->keyb->pcmode = mac->scantab;
 	kbd_set_ghost(comp->keyb, mac->kbdGhost, mac->joyMatrix, 0);
-	xm_ghost_set(comp, np_active());
+	xm_ghost_set(comp, xm_np_session());
 	conf.layName = mac->geometry;
 	conf.snd.own = mac->snd;
 	ds_kinds_read(mac->drvSound, conf.snd.drive.drv);

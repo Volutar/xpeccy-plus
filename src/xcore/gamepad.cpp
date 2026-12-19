@@ -868,7 +868,8 @@ QString xGamepad::rowName(int i) {
 
 // The same binding: the same way on the same input, pressing the same thing.
 static bool padSameBinding(const xJoyMapEntry& a, const xJoyMapEntry& b) {
-	return padSameInput(a, b) && padSameTarget(a, b);
+	// a joystick's key and a finger's are other presses: the release has to say which (ghosting)
+	return padSameInput(a, b) && padSameTarget(a, b) && (a.stick == b.stick);
 }
 
 // Every input of every shown row, times every target of it.
