@@ -32,6 +32,7 @@
 #include <QWaitCondition>
 
 #include "vidrec.h"
+#include "procpipes.h"
 #include "xcore.h"
 #include "pacing.h"
 #include "sound.h"
@@ -377,6 +378,7 @@ void vrec_probe_keep(const QString& prog, const vrecProbe& res) {
 // the program's output, empty if it does not finish in time
 static QString vr_run(const QString& prog, const QStringList& args, int ms, bool* ok = NULL) {
 	QProcess prc;
+	proc_pipes_only(&prc);
 	prc.start(prog, args);
 	bool done = prc.waitForFinished(ms);
 	if (ok) *ok = done && (prc.exitStatus() == QProcess::NormalExit) && (prc.exitCode() == 0);
@@ -1137,6 +1139,7 @@ static void vr_fail(const QString& msg) {
 void vrWriter::run() {
 	QByteArray tail;
 	QProcess enc;
+	proc_pipes_only(&enc);
 	enc.setStandardOutputFile(QProcess::nullDevice());
 	enc.start(prog, cmd.enc);
 	bool ok = enc.waitForStarted(10000);
@@ -1265,6 +1268,7 @@ void vrWriter::run() {
 			}
 		}
 		QProcess mux;
+		proc_pipes_only(&mux);
 		mux.setStandardOutputFile(QProcess::nullDevice());
 		xlog(XLG_VIDEO, XLL_DEBUG, "ffmpeg %s", cmd.mux.join(' ').toLocal8Bit().data());
 		mux.start(prog, cmd.mux);

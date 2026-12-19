@@ -120,6 +120,8 @@ before that point is upstream's history and is not repeated here.
     still.
 - **Sound in video recordings**: it no longer distorts in busy scenes of some Next games; a
   recording has the sound just as it was heard. *(reported by Alfest)*
+- **Saves while recording a video**: on Windows, a game saving into a folder card or disk
+  updates its file during a recording. *(reported by Alfest)*
 - **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
   every machine, as on a ZX Evolution board; before, a quarter of that. *(reported by djdron)*
 - **Clock memory**: a machine with a clock or a SMUC and no saved settings of its own starts
