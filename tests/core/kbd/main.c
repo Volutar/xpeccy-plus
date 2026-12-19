@@ -23,6 +23,16 @@
 // machine's ports answer: #FADF, #FBDF, #FFDF, #7B5F (X too: the interface decodes A5, A8,
 // A9 and A10 only) and #F8DF (A9 low, not the mouse). MOUSE=0 has the mouse off, SWAP=1
 // its buttons swapped.
+//
+//	kbd-bench <poll.bin> 0	MACHINE=... KEYS=ghost WIRING=none|matrix|plus3 [JOY=1] [GHOST=0]
+//				PRESS=keys,keys,... [RELEASE=keys,...] [GRAB=1]
+//
+// Ghosting: each of PRESS a key as zxKey holds it ('_' a space; a prefix j: a Sinclair
+// joystick's, b: one on the bus; a suffix #nn its set 2 code, which takes the Next's
+// ps/2 path), then what #FE answers for each half-row (A8 first), for all of them, and
+// for A8 and A15 together - and again after RELEASE lets go of its keys. JOY=1 has the
+// Sinclair joysticks in the matrix, GHOST=0 the wiring set but ghosting off, GRAB=1 the
+// Profi's host keyboard grabbed.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -113,6 +123,68 @@ static int typed(Computer* comp, int presses) {
 	return 0;
 }
 
+// a PRESS/RELEASE entry: [j:|b:]keys[#code]
+static void ghost_entry(const char* s, keyEntry* e) {
+	memset(e, 0, sizeof(keyEntry));
+	if ((s[0] == 'j') && (s[1] == ':')) {
+		e->stick = KBD_STICK_SINCLAIR;
+		s += 2;
+	} else if ((s[0] == 'b') && (s[1] == ':')) {
+		e->stick = KBD_STICK_BUS;
+		s += 2;
+	}
+	int n = 0;
+	while (*s && (*s != '#') && (n < KEYSEQ_MAXLEN - 1)) {
+		e->zxKey[n++] = (*s == '_') ? ' ' : *s;
+		s++;
+	}
+	if (*s == '#') e->atCode = (int)strtol(s + 1, NULL, 16);
+}
+
+static int ghost_list(const char* lst, keyEntry* out, int max) {
+	char buf[256];
+	int n = 0;
+	snprintf(buf, sizeof(buf), "%s", lst ? lst : "");
+	for (char* t = strtok(buf, ","); t && (n < max); t = strtok(NULL, ","))
+		ghost_entry(t, &out[n++]);
+	return n;
+}
+
+static void ghost_read(Computer* comp, const char* when) {
+	static const int port[10] = {0xfefe, 0xfdfe, 0xfbfe, 0xf7fe, 0xeffe, 0xdffe, 0xbffe, 0x7ffe, 0x00fe, 0x7efe};
+	printf("%s", when);
+	for (int i = 0; i < 10; i++)
+		printf(" %02X", comp->hw->in(comp, port[i]) & 0x1f);
+	printf("\n");
+}
+
+static int ghost(Computer* comp) {
+	const char* w = getenv("WIRING") ? getenv("WIRING") : "matrix";
+	int wiring = !strcmp(w, "plus3") ? KBD_GW_PLUS3 : !strcmp(w, "none") ? KBD_GW_NONE : KBD_GW_MATRIX;
+	int joy = getenv("JOY") && atoi(getenv("JOY"));
+	int on = !getenv("GHOST") || atoi(getenv("GHOST"));
+	kbd_set_ghost(comp->keyb, wiring, joy, on);
+	comp->keyb->grab = getenv("GRAB") && atoi(getenv("GRAB"));
+	keyEntry prs[16], rel[16];
+	int np = ghost_list(getenv("PRESS"), prs, 16);
+	int nr = ghost_list(getenv("RELEASE"), rel, 16);
+	for (int i = 0; i < np; i++)
+		comp->hw->keyp(comp, &prs[i]);
+	long long t = 0;
+	while (t < 20000000LL)		// a frame: the Next's ps/2 path takes its time
+		t += compExec(comp);
+	ghost_read(comp, "held");
+	if (nr) {
+		for (int i = 0; i < nr; i++)
+			comp->hw->keyr(comp, &rel[i]);
+		t = 0;
+		while (t < 20000000LL)
+			t += compExec(comp);
+		ghost_read(comp, "after");
+	}
+	return 0;
+}
+
 int main(int argc, char** argv) {
 	if (argc < 3) {
 		fprintf(stderr, "usage: kbd-bench poll.bin presses\n");
@@ -182,6 +254,12 @@ int main(int argc, char** argv) {
 
 	if (getenv("KEYS") && !strcmp(getenv("KEYS"), "typed")) {
 		int rc = typed(comp, presses);
+		compDestroy(comp);
+		return rc;
+	}
+
+	if (getenv("KEYS") && !strcmp(getenv("KEYS"), "ghost")) {
+		int rc = ghost(comp);
 		compDestroy(comp);
 		return rc;
 	}

@@ -51,6 +51,7 @@ typedef struct xJoyMapEntry {
 	int key;		// key XKEY_* for keyboard
 #endif
 	int dir = 0;		// XJ_* for kempston
+	int stick = 0;		// KBD_STICK_*: a joystick scheme's key, which a socket or an interface presses
 	int rps = 0;		// pressed now: the output, which turbo flips
 	int held = 0;		// the input is down
 	int rpt = 0;		// turbo, presses a second (0 = none)

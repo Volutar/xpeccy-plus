@@ -1263,16 +1263,17 @@ void MainWin::mapRelease(Computer* comp, xJoyMapEntry ent) {
 			xcut_release(ent.dir);
 			break;
 		case JMAP_ZX:
-			mapZxKey(comp, ent.dir, false);
+			mapZxKey(comp, ent.dir, false, ent.stick);
 			break;
 	}
 }
 
 // a Spectrum key straight into the machine, past the PC layout
-void MainWin::mapZxKey(Computer* comp, int ch, bool down) {
+void MainWin::mapZxKey(Computer* comp, int ch, bool down, int stick) {
 	keyEntry kent = getKeyEntry(ENDKEY);		// the blank one
 	memset(kent.zxKey, 0, sizeof(kent.zxKey));
 	kent.zxKey[0] = ch;
+	kent.stick = stick;
 	machineKey(comp, &kent, down);
 	emit s_keywin_upd(comp->keyb);
 }
@@ -1296,7 +1297,7 @@ void MainWin::mapPress(Computer* comp, xJoyMapEntry ent) {
 			xkey_press(ent.dir, true);
 			break;
 		case JMAP_ZX:
-			mapZxKey(comp, ent.dir, true);
+			mapZxKey(comp, ent.dir, true, ent.stick);
 			break;
 	}
 }
@@ -4010,6 +4011,23 @@ void MainWin::initUserMenu() {
 	// Keymap left for Input and the toolbar: Sound has its place, filled in initBars after Mute
 	keyMenu = new QMenu("Keymap", this);
 	keyMenu->setIcon(QIcon(":/images/vkeys.png"));
+	// the three of Options > Input > Keyboard, filled into Keymap after Type PC Symbols
+	ghostMenu = new QMenu("Ghosting", this);
+	{
+		QActionGroup* grp = new QActionGroup(ghostMenu);
+		static const char* names[3] = {"Disabled", "Off in netplay", "By machine"};
+		for (int i = KBG_OFF; i <= KBG_MACHINE; i++) {
+			QAction* a = ghostMenu->addAction(names[i]);
+			a->setObjectName("ghost");
+			a->setData(i);
+			a->setCheckable(true);
+			grp->addAction(a);
+		}
+		connect(ghostMenu, &QMenu::triggered, this, [](QAction* a) {
+			xm_ghost_pick(a->data().toInt());
+			saveConfig();
+		});
+	}
 	sndMenu = userMenu->addMenu(QIcon(":/images/speaker.png"), "Sound");
 	shdMenu = userMenu->addMenu(QIcon(":/images/crt.png"), "Display");
 	palMenu = userMenu->addMenu(QIcon(":/images/palette.png"), "ZX Palette");
@@ -5255,6 +5273,8 @@ void MainWin::fillUserMenu() {
 	act->setObjectName("typing");
 	act->setCheckable(true);
 	act->setChecked(conf.kbdTyping);
+	keyMenu->addMenu(ghostMenu);
+	foreach(QAction* a, ghostMenu->actions()) a->setChecked(a->data().toInt() == conf.kbdGhost);
 }
 
 // SLOTS
@@ -6212,6 +6232,7 @@ void MainWin::setTurbo(int idx) {
 
 
 void MainWin::keySelected(QAction* act) {
+	if (act->objectName() == "ghost") return;		// the submenu's own (ghostMenu)
 	if (act->objectName() == "typing") {
 		conf.kbdTyping = act->isChecked() ? 1 : 0;
 		saveConfig();

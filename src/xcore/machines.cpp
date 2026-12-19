@@ -143,6 +143,15 @@ static xMacWord scanTab[] = {
 	{"none", 0}, {"xt", KBD_XT}, {"at", KBD_AT}, {"ps2", KBD_PS2}, {NULL, 0}
 };
 
+// how its key matrix is wired: what ghosting has to go by (kbd_ghost_make)
+static xMacWord ghostTab[] = {
+	{"no", KBD_GW_NONE}, {"yes", KBD_GW_MATRIX}, {"plus3", KBD_GW_PLUS3}, {NULL, 0}
+};
+
+static xMacWord joySinTab[] = {
+	{"bus", 0}, {"matrix", 1}, {NULL, 0}
+};
+
 static xMacWord clockTab[] = {
 	{"none", MAC_CLOCK_NONE}, {"gluk", MAC_CLOCK_GLUK}, {NULL, 0}
 };
@@ -286,7 +295,7 @@ static const struct {
 	{"divmmc", "storage"}, {"divmmc.ram", "storage"}, {"divmmc.eeprom", "storage"},
 	{"zcontroller", "storage"},
 	{"mouse", "input"}, {"mouse.wheel", "input"}, {"joy", "input"}, {"joy.buttons", "input"},
-	{"kbd.scantab", "input"},
+	{"kbd.scantab", "input"}, {"kbd.ghost", "input"}, {"joy.sinclair", "input"},
 	{NULL, NULL}
 };
 
@@ -444,6 +453,8 @@ static void mac_defaults(xMachine& mac) {
 	mac.mouseWheel = 0;
 	mac.joy = MAC_JOY_KEMPSTON;
 	mac.scantab = 0;
+	mac.kbdGhost = KBD_GW_NONE;
+	mac.joyMatrix = 0;
 	mac.gs = 0;
 	mac.saa = 0;
 	mac.beepmic = 0;
@@ -543,6 +554,8 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			// the key before joy was; it only ever meant the buttons
 			else if ((nam == "joy.buttons") && (mac.joy != MAC_JOY_NONE)) mac.joy = arg.b ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
 			else if (nam == "kbd.scantab") mac.scantab = mac_word(scanTab, val, 0, id);
+			else if (nam == "kbd.ghost") mac.kbdGhost = mac_word(ghostTab, val, KBD_GW_NONE, id);
+			else if (nam == "joy.sinclair") mac.joyMatrix = mac_word(joySinTab, val, 0, id);
 		} else if (ln.sect == "rom") {
 			if (nam == "banks") mac.romBanks = toLimits(arg.i, 1, ROM_ROLE_BANKS);
 			else if (nam == "gs") mac.roms.gsFile = val;
@@ -1620,6 +1633,26 @@ void xm_snow_set(Computer* comp, int on) {
 int xm_snow_user() {return snowUser;}
 int xm_snow_held() {return snowHeld;}
 
+// Disabled, Off in netplay, By machine: a guest's is the host's, the STATE's (io_kbd)
+void xm_ghost_set(Computer* comp, int session) {
+	Keyboard* kbd = comp->keyb;
+	int on = (conf.kbdGhost == KBG_MACHINE) || ((conf.kbdGhost == KBG_SOLO) && !session);
+	kbd_set_ghost(kbd, kbd->gWiring, kbd->gJoy, on);
+}
+
+// A guest's is the host's while it plays; the pick takes over at the session's end
+void xm_ghost_pick(int v) {
+	if (v == conf.kbdGhost) return;
+	conf.kbdGhost = v;
+	if (np_sync_guest()) return;
+	np_change(NPV_MEDIA, []() {xm_ghost_set(conf.zx, np_active());});
+}
+
+int xm_ghost_wiring(const std::string& id) {
+	const xMachine* mac = xm_find(id);
+	return mac ? mac->kbdGhost : KBD_GW_NONE;
+}
+
 void xm_snow_hold(Computer* comp, int off) {
 	snowHeld = off ? 1 : 0;
 	comp_set_snow(comp, snowUser && !snowHeld);
@@ -1695,6 +1728,8 @@ static void mac_from_def(const xMachine* mac) {
 	comp->joy->type = (mac->joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
 	comp->joy->extbuttons = ((mac->joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
 	comp->keyb->pcmode = mac->scantab;
+	kbd_set_ghost(comp->keyb, mac->kbdGhost, mac->joyMatrix, 0);
+	xm_ghost_set(comp, np_active());
 	conf.layName = mac->geometry;
 	conf.snd.own = mac->snd;
 	ds_kinds_read(mac->drvSound, conf.snd.drive.drv);

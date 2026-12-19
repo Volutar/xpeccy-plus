@@ -178,3 +178,42 @@ fbdf 12
 ffdf 34
 7b5f FF
 f8df FF
+== ghost-rect
+held 1C 1C 1F 1F 1F 1F 1F 1F 1C 1C
+after 1D 1E 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-off
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-none
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-chain
+held 18 18 18 1F 1F 1F 1F 1F 18 18
+== ghost-del-48k
+held 1C 1F 1F 1F 1C 1F 1F 1F 1C 1C
+== ghost-del-p3
+held 1C 1F 1F 1F 1E 1F 1F 1F 1C 1C
+== ghost-edit-48k
+held 1C 1F 1F 1C 1F 1F 1F 1F 1C 1C
+== ghost-edit-p3
+held 1C 1F 1F 1E 1F 1F 1F 1F 1C 1C
+== ghost-semi-p3
+held 1F 1F 1F 1F 1F 19 1B 1D 19 1D
+== ghost-caps-48k
+held 1C 1F 1F 1C 1F 1F 1F 1F 1C 1C
+== ghost-caps-p3
+held 1C 1F 1F 1D 1F 1F 1F 1F 1C 1C
+== ghost-com-p3
+held 1F 1F 1E 1C 1F 1F 1F 1F 1C 1F
+== ghost-com-matrix
+held 1F 1F 1C 1C 1F 1F 1F 1F 1C 1F
+== ghost-stick-bus
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-cursor
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-profi
+held 1C 1C 1F 1F 1F 1F 1F 1F 1C 1C
+== ghost-profi-grab
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D
+== ghost-next-mem
+held 1C 1C 1F 1F 1F 1F 1F 1F 1C 1C
+== ghost-next-ps2
+held 1D 1C 1F 1F 1F 1F 1F 1F 1C 1D

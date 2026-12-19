@@ -36,3 +36,26 @@ run  p3-mouse-swap      poll.bin  0   MACHINE=Plus3 KEYS=mouse SWAP=1
 run  evo-mouse          poll.bin  0   MACHINE=Baseconf KEYS=mouse
 run  ts-mouse           poll.bin  0   MACHINE=TSConf KEYS=mouse
 run  ts-mouse-swap      poll.bin  0   MACHINE=TSConf KEYS=mouse SWAP=1
+# Ghosting (KEYS=ghost): three keys at a rectangle's corners read the fourth, as the 8x5
+# matrix with no diode per key gives it; on the +2A/+3 the wires of two half-rows, the
+# keys of one switch and the joystick sockets' COM wires as Z70830 has them. A line:
+# what #FE answers for A8..A15 alone, all of them, A8 with A15
+run  ghost-rect         poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=a,s,z RELEASE=s
+run  ghost-off          poll.bin  0   MACHINE=ZX48 KEYS=ghost GHOST=0 PRESS=a,s,z
+run  ghost-none         poll.bin  0   MACHINE=Baseconf KEYS=ghost WIRING=none PRESS=a,s,z
+run  ghost-chain        poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=q,w,s,d,x
+run  ghost-del-48k      poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=C0,z
+run  ghost-del-p3       poll.bin  0   MACHINE=Plus3 KEYS=ghost WIRING=plus3 PRESS=C0,z
+run  ghost-edit-48k     poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=C1,z
+run  ghost-edit-p3      poll.bin  0   MACHINE=Plus3 KEYS=ghost WIRING=plus3 PRESS=C1,z
+run  ghost-semi-p3      poll.bin  0   MACHINE=Plus3 KEYS=ghost WIRING=plus3 PRESS=So,i,k
+run  ghost-caps-48k     poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=C2,z
+run  ghost-caps-p3      poll.bin  0   MACHINE=Plus3 KEYS=ghost WIRING=plus3 PRESS=C2,z
+run  ghost-com-p3       poll.bin  0   MACHINE=Plus3 KEYS=ghost WIRING=plus3 JOY=1 PRESS=1,j:2,q
+run  ghost-com-matrix   poll.bin  0   MACHINE=Pentagon KEYS=ghost JOY=1 PRESS=1,j:2,q
+run  ghost-stick-bus    poll.bin  0   MACHINE=ZX48 KEYS=ghost PRESS=a,s,j:z
+run  ghost-cursor       poll.bin  0   MACHINE=Pentagon KEYS=ghost JOY=1 PRESS=a,s,b:z
+run  ghost-profi        poll.bin  0   MACHINE=Profi KEYS=ghost PRESS=a,s,z
+run  ghost-profi-grab   poll.bin  0   MACHINE=Profi KEYS=ghost GRAB=1 PRESS=a,s,z
+run  ghost-next-mem     poll.bin  0   MACHINE=ZXNext KEYS=ghost PRESS=a,s,z
+run  ghost-next-ps2     poll.bin  0   MACHINE=ZXNext KEYS=ghost PRESS=a#1c,s#1b,z#1a

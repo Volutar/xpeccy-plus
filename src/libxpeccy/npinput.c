@@ -23,7 +23,7 @@ enum {
 // the keyEntry fields a key carries, when they are not empty
 enum {
 	NPF_KEY = 1, NPF_ZX = 2, NPF_EXT = 4, NPF_EXTSH = 8, NPF_CH = 16, NPF_CHHELD = 32,
-	NPF_ATM = 64, NPF_PS = 128, NPF_AT = 256, NPF_XT = 512
+	NPF_ATM = 64, NPF_PS = 128, NPF_AT = 256, NPF_XT = 512, NPF_STICK = 1024
 };
 
 void npr_clear(npRec* r) {
@@ -82,6 +82,7 @@ static void put_entry(npRec* r, const keyEntry* e) {
 	if (e->psCode) mask |= NPF_PS;
 	if (e->atCode) mask |= NPF_AT;
 	if (e->xtCode) mask |= NPF_XT;
+	if (e->stick) mask |= NPF_STICK;
 	put_uint(r, mask);
 	if (mask & NPF_KEY) put_int(r, e->key);
 	if (mask & NPF_ZX) put_seq(r, e->zxKey);
@@ -96,6 +97,7 @@ static void put_entry(npRec* r, const keyEntry* e) {
 	if (mask & NPF_PS) put_int(r, e->psCode);
 	if (mask & NPF_AT) put_int(r, e->atCode);
 	if (mask & NPF_XT) put_int(r, e->xtCode);
+	if (mask & NPF_STICK) put_byte(r, e->stick);
 }
 
 void npr_key(npRec* r, const keyEntry* e, int flags) {
@@ -192,6 +194,7 @@ static void get_entry(npRd* d, keyEntry* e) {
 	if (mask & NPF_PS) e->psCode = get_int(d);
 	if (mask & NPF_AT) e->atCode = get_int(d);
 	if (mask & NPF_XT) e->xtCode = get_int(d);
+	if (mask & NPF_STICK) e->stick = get_byte(d) & 3;
 }
 
 // the joysticks and the mouse buttons as the slots on them hold them
@@ -412,6 +415,7 @@ void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
 	kbd->core = core;
 	kbd->xirq = xirq;
 	kbd->xptr = xptr;
+	kbd->gAt = kbd->gGen - 1;		// the ghosted rows read again from the matrix put back
 	comp->joy->state = h->joy[0];
 	comp->joyb->state = h->joy[1];
 	comp->mouse->xpos = h->mx;
@@ -560,6 +564,14 @@ static void io_kbd(npIO* io, Keyboard* k) {
 		io_int(io, &k->tyKey[i].held);
 		io_bytes(io, k->tyKey[i].zx, KEYSEQ_MAXLEN);
 	}
+	io_mark(io, "kbd.ghost");
+	io_int(io, &k->gWiring);
+	io_int(io, &k->gJoy);
+	io_int(io, &k->ghost);		// the host's says: a guest's own setting waits for the session's end
+	io_bytes(io, &k->jcMat[0][0], 64);
+	io_bytes(io, &k->jcBus[0][0], 64);
+	io_bytes(io, k->p3Down, 16);
+	if (!io->w) k->gGen++;		// gMap is the host's no longer
 	io_mark(io, "kbd.pcmode");
 	io_int(io, &k->pcmode);
 	io_int(io, &k->pcmodeovr);
@@ -581,7 +593,7 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->kper);
 }
 
-#define NP_HOLD_VER	3
+#define NP_HOLD_VER	4
 
 static void io_hold(npIO* io, npHold* h) {
 	int ver = NP_HOLD_VER;

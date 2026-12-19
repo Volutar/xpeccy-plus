@@ -20,6 +20,7 @@ void key_press(Keyboard* kbd, keyScan* tab, int* mtrx, unsigned char ch) {
 	keyScan key = findKey(tab, ch & 0x7f);
 	key.row &= 0x0f;
 	mtrx[key.row] &= ~key.mask;
+	kbd->gGen++;
 	// if (key.mask) printf("row %i : %X\n",key.row, mtrx[key.row]);
 	if (ch & 0x80)			// profi EXT, see kbdScanProfi
 		kbd->extkey++;
@@ -41,6 +42,7 @@ void key_release(Keyboard* kbd, keyScan* tab, int* mtrx, unsigned char ch) {
 //	if (ch) printf("kbd_release_key %c\n", ch);
 	keyScan key = findKey(tab, ch & 0x7f);
 	key.row &= 0x0f;
+	kbd->gGen++;
 	if ((ch & 0x80) && (kbd->extkey > 0))
 		kbd->extkey--;
 	for (int i = 0; i < 16; i++) {
@@ -64,6 +66,7 @@ void key_release_seq(Keyboard* kbd, keyScan* tab, int* mtrx, unsigned char* xk) 
 void key_trigger(Keyboard* kbd, keyScan* tab, int* mtrx, unsigned char ch) {
 	keyScan key = findKey(tab, ch & 0x7f);
 	mtrx[key.row] ^= key.mask;
+	kbd->gGen++;
 	for (int i = 0; i < 16; i++) {
 		if (key.mask & (1 << i)) {
 			if (!(mtrx[key.row] & (1 << i))) {	// 0 = pressed now
@@ -151,8 +154,161 @@ void kbd_set_combo(Keyboard* kbd, int lead, int lag) {
 	kbd->cbLag = lag;
 }
 
+// == ghosting ==
+// No key has a diode of its own, and a half-row's line can only be pulled to its active
+// level (a diode, an open collector), so a line not selected floats: a column reads
+// pressed when held keys connect it, through any other lines and columns, to a line
+// selected. Three keys at three corners of a rectangle read the fourth. The wires are
+// half-rows by A8+h; on the +2A/+3 four more sit on two half-rows each, and its joysticks
+// have a COM wire each (Z70830: KBX11 = MA0|MA3, KBX12 = MA0|MA4, KBX13 = MA0|MA7,
+// KBX9 = MA5|MA7, JOY2 COM MA3, JOY1 COM MA4; MAn the select of A8+n).
+
+#define GW_WIRES	14
+#define GW_P3COM2	12		// JOY2's COM, keys 1-5
+#define GW_P3COM1	13		// JOY1's COM, keys 6-0
+static const unsigned char gwSel[GW_WIRES] = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80,
+	0x09, 0x11, 0x81, 0xa0, 0x08, 0x10};
+
+// The +2A/+3's keys of one switch, by the pair a host key or a typed symbol presses for
+// them: EDIT, DELETE, BREAK and ; on a wire of two half-rows at their shared bit (wire
+// 8..11, the bit); the other twelve sit on K5..K10, which the gate array folds into D0..D4
+// by a rule no document gives, so they are read as their pair, out of the wiring
+static const struct {unsigned char a, b; signed char wire; unsigned char bit;} p3Keys[16] = {
+	{'C', '1', 8, 1}, {'C', '0', 9, 1}, {'C', ' ', 10, 1}, {'S', 'o', 11, 2},
+	{'C', '2', -1, 0}, {'C', '3', -1, 0}, {'C', '4', -1, 0}, {'C', '5', -1, 0},
+	{'C', '6', -1, 0}, {'C', '7', -1, 0}, {'C', '8', -1, 0}, {'C', '9', -1, 0},
+	{'C', 'S', -1, 0}, {'S', 'p', -1, 0}, {'S', 'n', -1, 0}, {'S', 'm', -1, 0}
+};
+
+// the one-switch key xk is on the +2A/+3, -1 if none: exactly two keys, either order
+static int kbd_p3_key(const unsigned char* xk) {
+	if (!xk[0] || !xk[1] || xk[2]) return -1;
+	for (int i = 0; i < 16; i++) {
+		if (((xk[0] == p3Keys[i].a) && (xk[1] == p3Keys[i].b)) || ((xk[0] == p3Keys[i].b) && (xk[1] == p3Keys[i].a)))
+			return i;
+	}
+	return -1;
+}
+
+// What pressed xk, kept beside the matrix it goes into as always: a joystick's contacts,
+// a +2A/+3 key of one switch. Kept on every machine of those wirings, ghosting on or off,
+// so turning it on mid-press finds them; a read with it off never looks.
+static void kbd_ghost_note(Keyboard* kbd, keyEntry* ent, unsigned char* xk, int d) {
+	if (kbd->gWiring == KBD_GW_NONE) return;
+	if (ent->stick) {
+		unsigned char (*jc)[8] = ((ent->stick == KBD_STICK_SINCLAIR) && kbd->gJoy) ? kbd->jcMat : kbd->jcBus;
+		for (unsigned char* k = xk; *k; k++) {
+			keyScan key = findKey(keyTab, *k & 0x7f);
+			if (key.row > 7) continue;
+			for (int b = 0; b < 8; b++) {
+				if (!(key.mask & (1 << b))) continue;
+				unsigned char* c = &jc[key.row & 7][b];
+				if (d > 0) (*c)++;
+				else if (*c) (*c)--;
+			}
+		}
+		kbd->gGen++;
+		return;
+	}
+	if (kbd->gWiring != KBD_GW_PLUS3) return;
+	int p = kbd_p3_key(xk);
+	if (p < 0) return;
+	if (d > 0) kbd->p3Down[p]++;
+	else if (kbd->p3Down[p]) kbd->p3Down[p]--;
+	kbd->gGen++;
+}
+
+// a key's place: its half-row (A8+h) and bit
+static void kbd_ghost_cell(unsigned char ch, int* h, int* bits) {
+	keyScan key = findKey(keyTab, ch);
+	*h = 7 - (key.row & 7);
+	*bits = key.mask & 0xff;
+}
+
+// every wire whose columns meet another's takes them all: what each reaches
+static void kbd_ghost_close(int* col) {
+	int more = 1;
+	while (more) {
+		more = 0;
+		for (int i = 0; i < GW_WIRES; i++) {
+			if (!col[i]) continue;
+			for (int j = i + 1; j < GW_WIRES; j++) {
+				if (!(col[i] & col[j]) || (col[i] == col[j])) continue;
+				col[i] = col[j] = col[i] | col[j];
+				more = 1;
+			}
+		}
+	}
+}
+
+static void kbd_ghost_make(Keyboard* kbd) {
+	int col[GW_WIRES] = {0};
+	int eff[8] = {0};		// by half-row A8+h, 1 pressed
+	int h, bits, i, b;
+	int p3 = (kbd->gWiring == KBD_GW_PLUS3);
+	// the cells the +3's one-switch keys hold, not a finger's
+	unsigned char p3c[8][8] = {{0}};
+	if (p3) {
+		for (i = 0; i < 16; i++) {
+			if (!kbd->p3Down[i]) continue;
+			unsigned char two[2] = {p3Keys[i].a, p3Keys[i].b};
+			for (int k = 0; k < 2; k++) {
+				keyScan key = findKey(keyTab, two[k]);
+				for (b = 0; b < 8; b++)
+					if (key.mask & (1 << b)) p3c[key.row & 7][b] += kbd->p3Down[i];
+			}
+			if (p3Keys[i].wire >= 0) {
+				col[(int)p3Keys[i].wire] |= p3Keys[i].bit;
+			} else {
+				for (int k = 0; k < 2; k++) {
+					kbd_ghost_cell(two[k], &h, &bits);
+					eff[h] |= bits;
+				}
+			}
+		}
+	}
+	// a finger's keys: what the matrix holds past the joysticks and the one-switch keys; a
+	// Sinclair joystick in an 8x5 matrix is wired as its keys are (Pentagon 1024 SL)
+	for (i = 0; i < 8; i++) {
+		h = 7 - i;
+		for (b = 0; b < 8; b++) {
+			int n = kbd->matrix[i][b] - kbd->jcBus[i][b] - p3c[i][b] - (p3 ? kbd->jcMat[i][b] : 0);
+			if (n > 0) col[h] |= 1 << b;
+			if (kbd->jcBus[i][b]) eff[h] |= 1 << b;
+			if (kbd->jcMat[i][b]) col[(!p3) ? h : (h == 3) ? GW_P3COM2 : (h == 4) ? GW_P3COM1 : h] |= 1 << b;
+		}
+	}
+	kbd_ghost_close(col);
+	for (i = 0; i < GW_WIRES; i++)
+		for (h = 0; h < 8; h++)
+			if (gwSel[i] & (1 << h)) eff[h] |= col[i];
+	for (i = 0; i < 8; i++)
+		kbd->gMap[i] = ~eff[7 - i];
+	kbd->gAt = kbd->gGen;
+}
+
+const int* kbd_rows(Keyboard* kbd) {
+	if (!kbd->ghost || (kbd->gWiring == KBD_GW_NONE)) return kbd->map;
+	if (kbd->gAt != kbd->gGen) kbd_ghost_make(kbd);
+	return kbd->gMap;
+}
+
+// the machine's wiring and whether reads go through it; the contacts noted stay
+void kbd_set_ghost(Keyboard* kbd, int wiring, int joy, int on) {
+	if ((kbd->gWiring != wiring) || (kbd->gJoy != (joy ? 1 : 0))) {
+		memset(kbd->jcMat, 0, sizeof(kbd->jcMat));
+		memset(kbd->jcBus, 0, sizeof(kbd->jcBus));
+		memset(kbd->p3Down, 0, sizeof(kbd->p3Down));
+	}
+	kbd->gWiring = wiring;
+	kbd->gJoy = joy ? 1 : 0;
+	kbd->ghost = on ? 1 : 0;
+	kbd->gGen++;
+}
+
 static void kbd_seq_press(Keyboard* kbd, keyEntry* ent, unsigned char* xk) {
 	unsigned char sh[KEYSEQ_MAXLEN], rest[KEYSEQ_MAXLEN];
+	kbd_ghost_note(kbd, ent, xk, 1);
 	if (ent->atCode && (kbd->cbLead > 0) && kbd_combo_split(xk, sh, rest)) {
 		key_press_seq(kbd, keyTab, kbd->map, sh);
 		memcpy(kbd->cbKeys, rest, sizeof(kbd->cbKeys));
@@ -165,6 +321,7 @@ static void kbd_seq_press(Keyboard* kbd, keyEntry* ent, unsigned char* xk) {
 
 static void kbd_seq_release(Keyboard* kbd, keyEntry* ent, unsigned char* xk) {
 	unsigned char sh[KEYSEQ_MAXLEN], rest[KEYSEQ_MAXLEN];
+	kbd_ghost_note(kbd, ent, xk, -1);
 	if (ent->atCode && (kbd->cbLag > 0) && kbd_combo_split(xk, sh, rest)) {
 		key_release_seq(kbd, keyTab, kbd->map, rest);
 		memcpy(kbd->cbKeys, sh, sizeof(kbd->cbKeys));
@@ -290,15 +447,19 @@ static void kbd_note_scan(Keyboard* kbd, int port) {
 		kbd->scanmask |= row;
 }
 
-int kbdScanZX(Keyboard* kbd, int port) {
+static int kbd_scan(Keyboard* kbd, int port, const int* map) {
 	int res = 0x3f;
 	kbd_note_scan(kbd, port);
 	for (int i = 0; i < 8; i++) {
 		if (!(port & 0x8000))
-			res &= kbd->map[i];
+			res &= map[i];
 		port <<= 1;
 	}
 	return res | 0x20;		// D5 is a board's own: the Robik's keys, the Profi's EXT
+}
+
+int kbdScanZX(Keyboard* kbd, int port) {
+	return kbd_scan(kbd, port, kbd_rows(kbd));
 }
 
 // profi: a zx keyboard, and with the host keyboard grabbed the layout of its own
@@ -343,8 +504,10 @@ void kbd_prf_release(Keyboard* kbd, keyEntry* ent) {
 	kbd_seq_release(kbd, ent, prf_keys(kbd, ent));
 }
 
+// grabbed, the host keyboard is the xt one: its controller answers from the row images
+// it keeps, a program with no wiring to ghost
 int kbdScanProfi(Keyboard* kbd, int port) {
-	int res = kbdScanZX(kbd, port);
+	int res = kbd_scan(kbd, port, kbd->grab ? kbd->map : kbd_rows(kbd));
 	if (kbd->extkey && (~port & 0xff00))
 		res &= ~0x20;
 	return res;
@@ -517,6 +680,10 @@ void kbdReleaseAll(Keyboard* kbd) {
 	for (i = 0; i < 16 * 8; i++) {
 		kbd->matrix[(i >> 3) & 15][i & 7] = 0;
 	}
+	memset(kbd->jcMat, 0, sizeof(kbd->jcMat));
+	memset(kbd->jcBus, 0, sizeof(kbd->jcBus));
+	memset(kbd->p3Down, 0, sizeof(kbd->p3Down));
+	kbd->gGen++;
 	kbd->extkey = 0;
 	kbd->prfshift = 0;
 	memset(kbd->prfsh, 0, sizeof(kbd->prfsh));
