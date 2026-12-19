@@ -72,6 +72,10 @@ before that point is upstream's history and is not repeated here.
 - **Stutter in the log**: when pictures reach the window late, the log says so at most once a
   second, and whether the emulation or the window held them up. With `--bench`,
   `--bench-frames FILE` writes how long each frame took and prints the slowest.
+- **Keyboard ghosting**: as on a real Spectrum, three keys held at three corners of a
+  rectangle in the key matrix make the fourth read as pressed, on each machine as its
+  keyboard is wired. Options > Input > Keyboard > Ghosting turns it off, or off only in
+  netplay, which is the default.
 
 ### Changed
 
