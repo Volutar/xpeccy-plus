@@ -236,20 +236,22 @@ some games react to it.
   netplay session;
 - **By machine** - the keyboard always ghosts as the machine's does.
 
-The ZX Spectrum 48K, 128K and +2, the Pentagons, the Scorpions, the ATM Turbo 2+, the Robik
-and the Profi ghost (the Profi not while the keyboard is grabbed). The +2A and +3 ghost too,
-but there DELETE, EDIT, CAPS LOCK, BREAK and the cursor keys are single keys, not Caps
-Shift and another key, so they make fewer ghosts. The ZX Evolution, the ZXM-Phoenix and the ALF never ghost:
-their keyboards are read key by key. The ZX Spectrum Next gets the PC keyboard as its PS/2
-keyboard, which does not ghost either.
+The ZX Spectrum 48K, 128K and +2, the Pentagons, the Scorpions, the ATM Turbo 2+, the Robik and
+the Profi ghost (the Profi not while the keyboard is grabbed). The +2A and +3 ghost too, but
+there DELETE, EDIT, CAPS LOCK, BREAK, the cursor keys, EXTEND MODE, GRAPH, TRUE VIDEO, INV.
+VIDEO and some symbol keys are single keys, not Caps Shift or Symbol Shift and another key, so
+they make fewer ghosts. The ZX Evolution, the ZXM-Phoenix and the ALF never ghost: their
+keyboards are read key by key. The ZX Spectrum Next gets the PC keyboard as its PS/2 keyboard,
+which does not ghost either.
 
 In netplay, everyone plays with the host's setting. When the host changes it, the guests
 take the change at once.
 
-Two players at one keyboard can make ghosts for each other. Keys that never do: Q, 2, 3, 4
-and 5 for one player, A, 0, P, Enter and Space for the other. The Sinclair joysticks of two
-gamepads (keys 6-0 and 1-5) make no ghosts on most machines, as with Interface 2, but they
-do on the +2A, +3 and Pentagon 1024 SL, whose joystick ports are wired into the keyboard.
+Two players at one keyboard can make ghosts for each other. These keys never make ghosts for
+each other: Q, 2, 3, 4 and 5 for one player, A, 0, P, Enter and Space for the other. The
+Sinclair joysticks of two gamepads (keys 6-0 and 1-5) make no ghosts on most machines, as with
+Interface 2, but they do on the +2A, +3 and Pentagon 1024 SL, whose joystick ports are wired
+into the keyboard.
 
 ## Joysticks
 
