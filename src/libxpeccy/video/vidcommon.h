@@ -35,4 +35,4 @@ typedef struct {
 	int intSize;
 } vLayout;
 
-#define MADR(_bnk,_adr)	((_bnk) << 14) + ((_adr) & 0x3fff)
+#define MADR(_bnk,_adr)	(((_bnk) << 14) + ((_adr) & 0x3fff))
