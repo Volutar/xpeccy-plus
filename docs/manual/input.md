@@ -218,6 +218,39 @@ in the **PC keyboard** row in the **Input** group of the **Machine** page of **O
 **As the machine has it**, **Scanset 1 (XT)**, **Scanset 2 (AT)** or
 **Scanset 3 (PS/2)**. Leave it as the machine has it unless a program asks for another set.
 
+## Ghosting
+
+```{index} ghosting, keyboard; ghosting, phantom keys
+```
+
+On a real Spectrum, three keys held at three corners of a rectangle make the machine see
+the fourth one pressed too. Hold A, S and Z, and it sees Caps Shift as well: A and S share a
+row of keys, and Z shares the other with Caps Shift. Keyboard test programs show this, and
+some games react to it.
+
+**Ghosting** in **Input > Keymap**, or in the **Keyboard** group of the **Input** page of
+**Options**, sets whether the keyboard does this:
+
+- **Disabled** - a key reads as pressed only when it is;
+- **Off in netplay**, the default - the keyboard ghosts as the machine's does, except in a
+  netplay session;
+- **By machine** - the keyboard always ghosts as the machine's does.
+
+The ZX Spectrum 48K, 128K and +2, the Pentagons, the Scorpions, the ATM Turbo 2+, the Robik
+and the Profi ghost (the Profi not while the keyboard is grabbed). The +2A and +3 ghost too,
+but there DELETE, EDIT, CAPS LOCK, BREAK and the cursor keys are single keys, not Caps
+Shift and another key, so they make fewer ghosts. The ZX Evolution, the ZXM-Phoenix and the ALF never ghost:
+their keyboards are read key by key. The ZX Spectrum Next gets the PC keyboard as its PS/2
+keyboard, which does not ghost either.
+
+In netplay, everyone plays with the host's setting. When the host changes it, the guests
+take the change at once.
+
+Two players at one keyboard can make ghosts for each other. Keys that never do: Q, 2, 3, 4
+and 5 for one player, A, 0, P, Enter and Space for the other. The Sinclair joysticks of two
+gamepads (keys 6-0 and 1-5) make no ghosts on most machines, as with Interface 2, but they
+do on the +2A, +3 and Pentagon 1024 SL, whose joystick ports are wired into the keyboard.
+
 ## Joysticks
 
 ```{index} joystick, joystick; Kempston, Kempston joystick, ALF TV Game; joysticks
