@@ -9,158 +9,154 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
-## 2026.12 - 2026-12-19
+## 2026.12 - 2026-12-20
 
 ### Added
 
 - **Netplay**: Tools > Netplay lets players on different computers play one machine together
-  over the internet - one hosts, the others join from a list on the netplay server, with no
-  ports to open.
-  - Up to four play; more can join as navigators, who point and draw over the picture, or as
+  over the internet. One player hosts, the others join from a list on the netplay server; no
+  ports need to be opened.
+  - Up to four players; more can join as navigators, who point and draw over the picture, or as
     observers. A session can have a password.
-  - Builds of different versions play together - one that emulates the machine differently
-    with a warning - and each player's version is shown in words. A guest takes the host's
-    machine as it is, its ROMs found by their content, and stays in step with it, also on a
-    ZX Evolution or another machine with an IDE drive, and when a Next changes its CPU speed.
-  - A lost connection pauses the game and says why, with Rejoin; the host can wait for players
-    to rejoin, from 30 seconds to no limit (Options > Network > On disconnect), and can kick a
-    guest from Players. A player can draw for a while and keep its place
-    (Tools > Netplay > Draw). The status bar shows the loss beside the ping.
-  - A guest's tapes and disks the host has none of come out on joining, changed ones offered
-    for saving first. The host's Next SD card comes over, up to 256 MB of files, as fast as the
-    connection allows, the transfer shown on both sides and the host's game not held up; a
-    folder card comes over too, once the host agrees, and the folder is then read-only for the
-    session. A Next program opened from a folder of over 128 MB, such as a busy Downloads, goes
-    on its card alone, so guests can join it too. A guest keeps the card for next time, so
-    joining again with the same card is quick.
-- **Drive sound**: the floppy drives are heard - the head stepping and seeking (all 128 cylinders
-  of a 1 MB disk too), the motor, a disk put in and taken out, the door opened and shut - from
-  recordings of real 5.25" and 3.5" drives, bare or in a case, set for each drive on Machine:
-  Floppy Disk. Media > Drive Sound switches it on and offers to turn Fast Disk Access off; a pack
-  of your own sets the levels. Off by default. *(recordings, and the way the pieces join, by
-  Volutar)*
-- **Volumes as a mixer**: Options > Sound > Volumes has a box for each device that takes it out
-  of the sound and recordings, and its volume in percent. A device can go up to 200%: the slider
-  turns yellow past 100% and red past 150%. A clip is written to the log, and Master's percent
-  is red if one happened just before Options opened.
+  - Builds of different versions can play together, with a warning if they emulate the machine
+    differently; each player's version is shown. A guest gets the host's machine as is, with
+    ROMs matched by content, and stays in sync, also on a ZX Evolution or another machine with
+    an IDE drive and when a Next changes its CPU speed.
+  - A lost connection pauses the game and shows the reason, with Rejoin. The host can wait for
+    players to rejoin, from 30 seconds to no limit (Options > Network > On disconnect), and can
+    kick a guest from Players. A player can switch to drawing for a while and keep their place
+    (Tools > Netplay > Draw). The status bar shows packet loss next to the ping.
+  - On joining, a guest's tapes and disks that the host does not have are ejected; changed ones
+    are offered for saving first. The host's Next SD card is sent to the guests, up to 256 MB of
+    files, at the connection's speed, with progress shown on both sides and without slowing the
+    host's game. A folder card is sent too once the host agrees, and the folder is read-only for
+    the session. A Next program opened from a folder over 128 MB, such as a busy Downloads, is
+    put on the card without the folder, so guests can join. Guests keep the card, so rejoining
+    with the same card is quick.
+- **Drive sound**: emulated floppy drive sounds - head steps and seeks (all 128 cylinders of a
+  1 MB disk too), motor, disk insert and eject, door - recorded from real 5.25" and 3.5" drives,
+  bare or in a case, chosen per drive on Machine: Floppy Disk. Media > Drive Sound turns it on
+  and offers to turn Fast Disk Access off; a custom pack sets its own levels. Off by default.
+  *(recordings, and how they are joined, by Volutar)*
+- **Volumes as a mixer**: Options > Sound > Volumes has a checkbox for each device that removes
+  it from the sound and recordings, and a volume in percent, up to 200%. The slider turns yellow
+  above 100% and red above 150%. Clipping is written to the log, and Master's percent is red if
+  the sound clipped just before Options opened.
 - **Disks and tapes**:
-  - **HFE disk images**: `.hfe` files of HxC and Gotek (FlashFloppy) drive emulators open in
-    any drive and save back as HFE, every track as recorded, protections and weak sectors too.
-    A TR-DOS disk opens on the Pentagon, a +3 one on the +3.
-  - **Disk drive door**: on Beta Disk machines a drive's door opens and shuts with the disk
-    left in, for programs that ask for it - in the drive's menu, in the Disk Manager, or by a
-    key you assign.
-  - **PZX tapes**: `.pzx` images open like any other tape, each pulse high or low as the tape
-    had it, so a loader that needs the right polarity loads from them.
-- **Bezel**: three new cabinets - a Sony PVM, a Commodore 1084 and a Philips TV. Each cabinet
-  keeps its own settings, and Dark room shows it in a dim room. The Sony PVM's tally lamp is
-  unlit, and lights red while a video of the picture records.
-  - Zoom works horizontally and vertically apart and closes in on the picture's middle. With
-    Full width a curved look bends the whole glass, Stretched Edges too.
-  - Bezel settings: Backdrop puts carbon fiber, sci-fi hexagons with a dark red light running
-    along their walls, or a picture of your own behind the cabinet; Frame starts with the
-    hexagons, Themed Frame with carbon.
-  - **Overlays**: View > Display > Bezel > Add Overlay... lays a PNG of your own over the
-    picture - a frame, a TV, a room - with the screen in its clear hole, found by itself;
-    magenta is seen through too. The screen is placed by dragging it over the picture, as in
-    OBS, and the window shows each change at once.
-- **Borderless Window**: View > Borderless Window, also in the right-click menu, or Shift with
-  a double click on the picture, leaves only the picture - no title bar, edges or bars. Drag it
-  to move it, resize it from its edges. A stream in OBS then shows the picture alone. Turned
-  off, the frame comes back round the picture where it is. A drag on the picture moves the
-  framed window too, while the mouse is not grabbed.
-- **Crisp Text**: View > Crisp Text (Alt+C) draws the small text of e-zines, newspapers and
-  programs, 4 to 6 dots a letter, again with sharper letters drawn by hand for each font,
-  NextZXOS's too. On the Next it reads only the ULA screen and the tilemap, and on TSConf it
-  leaves the tiles and sprites alone, so game graphics are not redrawn as letters. Meant for
-  reading, not for games; off by default.
-- **Video length and fades**: `--video-duration 5:00` (or `15000f` frames) stops each video
-  there, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), sound too; the
-  fade-out needs `--video-duration`.
-- **Stutter in the log**: when pictures reach the window late, the log says so at most once a
-  second, and whether the emulation or the window held them up. With `--bench`,
-  `--bench-frames FILE` writes how long each frame took and prints the slowest.
-- **Keyboard ghosting**: as on a real Spectrum, three keys held at three corners of a
-  rectangle in the key matrix make the fourth read as pressed, on each machine as its
-  keyboard is wired. Options > Input > Keyboard > Ghosting turns it off, or off only in
-  netplay, which is the default.
+  - **HFE disk images**: `.hfe` files from HxC and Gotek (FlashFloppy) drive emulators open in
+    any drive and save back as HFE with every track as recorded, including protections and weak
+    sectors. A TR-DOS disk opens on the Pentagon, a +3 disk on the +3.
+  - **Disk drive door**: on Beta Disk machines, a drive's door can be opened and closed with the
+    disk inside, for programs that check it - from the drive's menu, the Disk Manager or an
+    assigned key.
+  - **PZX tapes**: `.pzx` images open like any other tape. Pulse polarity is kept, so loaders
+    that depend on it work.
+- **Bezel**: three new cabinets - Sony PVM, Commodore 1084 and Philips TV. Each cabinet keeps
+  its own settings, and Dark room shows it in a dim room. The Sony PVM's tally lamp lights red
+  while a video is recording.
+  - Zoom works separately horizontally and vertically and zooms toward the center. With Full
+    width, a curved look bends the whole glass, Stretched Edges too.
+  - Bezel settings: Backdrop puts carbon fiber, sci-fi hexagons with a moving red light, or your
+    own picture behind the cabinet; Frame starts with the hexagons, Themed Frame with carbon.
+  - **Overlays**: View > Display > Bezel > Add Overlay... places your own PNG over the picture -
+    a frame, a TV, a room - and finds its transparent screen area automatically; magenta counts
+    as transparent too. Position the screen by dragging it over the picture, as in OBS; the
+    window updates immediately.
+- **Borderless Window**: View > Borderless Window (also in the right-click menu, or
+  Shift+double-click on the picture) shows only the picture, with no title bar, edges or bars,
+  for capture in OBS. Drag the picture to move the window, drag its edges to resize it. Turned
+  off, the frame returns around the picture in place. Dragging the picture also moves the framed
+  window while the mouse is not grabbed.
+- **Crisp Text**: View > Crisp Text (Alt+C) redraws the small text of e-zines, newspapers and
+  programs (letters 4 to 6 pixels wide) with sharper hand-drawn letters for each font,
+  NextZXOS's included. On the Next it reads only the ULA screen and the tilemap, and on TSConf
+  it skips tiles and sprites, so game graphics are not replaced by letters. For reading, not for
+  games; off by default.
+- **Video length and fades**: `--video-duration 5:00` (or `15000f` frames) limits each video to
+  that length, and `--video-fade both` fades it in and out over 2 s (`both:3`: 3 s), including
+  the sound; the fade-out needs `--video-duration`.
+- **Stutter in the log**: when frames reach the window late, the log reports it at most once a
+  second, and whether the emulation or the window caused it. With `--bench`,
+  `--bench-frames FILE` writes each frame's time and prints the slowest.
+- **Keyboard ghosting**: as on a real Spectrum, holding three keys at three corners of a
+  rectangle in the key matrix makes the fourth read as pressed, following each machine's
+  keyboard wiring. Options > Input > Keyboard > Ghosting turns it off, or off only in netplay
+  (the default).
 
 ### Changed
 
-- **Disks load faster**: with Fast Disk Access on, as it is by default, TR-DOS's and +3DOS's
-  own waits around a seek and the motor's spin-up are cut short and a sector is taken in at
-  once, so disks load several times faster.
-- **Drive lights**: the selected drive's light is yellow while its motor turns or its head
-  steps, in the status bar and over the picture, and shows the track the head is on, also where
-  it stopped.
-- **Fast Forward**: the window shows at most one picture per display refresh: far less CPU and
-  GPU at x16.
+- **Disks load faster**: with Fast Disk Access on (the default), TR-DOS and +3DOS waits for
+  seeks and motor spin-up are shortened and sectors are read at once, so disks load several
+  times faster.
+- **Drive lights**: the selected drive's light is yellow while its motor runs or its head steps,
+  in the status bar and on the picture, and shows the current track, also after the head stops.
+- **Fast Forward**: the window shows at most one frame per display refresh, using far less CPU
+  and GPU at x16.
 - **Composite and RF**: Color carrier follows the machine by default, so only a 48K's color
-  pattern crawls. A 48K's picture now looks like a real one's: fine black and white detail
-  stays sharp, and flat colors carry fine slanting dots that crawl right at the speed Crawl
-  sets, slower on a white picture. A screen file now shows under Composite and RF too, and a
-  look's motion goes on while the machine is paused.
+  pattern crawls. A 48K picture now looks like a real one: fine black and white detail stays
+  sharp, and flat colors get fine diagonal dots that crawl right at the Crawl speed, slower on
+  white. Screen files now show under Composite and RF too, and a look's animation continues
+  while the machine is paused.
 - **Border**: on a ZX Spectrum Next, ZX Evolution or ATM Turbo 2+, View > Border > Allow Smaller
-  Sizes lets any border size be picked there, a smaller one too.
-- **Right-click menu**: Always on Top and Menu Bar are always there, with their ticks.
-- **Snapshots from someone else**: a disk or tape one carries is saved through the Save
-  dialog, under its old name, since such a snapshot can name any file on your computer. A Next
-  snapshot that names an SD card or a folder other than the ones in the machine asks before it
-  puts them in, since the program in it can change the files there. Your own quick saves and
-  autosaves load without asking and save straight back.
-- **`--video-out` with the automatic start on** (on the command line or in Options) names the
-  file that recording goes into, and no longer records from launch. Later ones go beside it.
+  Sizes allows any border size, including smaller ones.
+- **Right-click menu**: Always on Top and Menu Bar are always shown, with their checkmarks.
+- **Snapshots from someone else**: a disk or tape inside such a snapshot is saved through the
+  Save dialog with its old name, since the snapshot can name any file on your computer. A Next
+  snapshot that names an SD card or a folder other than the machine's asks before inserting
+  them, since its program can change those files. Your own quick saves and autosaves load
+  without asking and save in place.
+- **`--video-out` with automatic start on** (command line or Options) sets the file the
+  recording goes to, and no longer starts recording at launch. Later recordings go next to it.
 - **Updates**: a development build that updates to a release stays on the Development channel
-  and goes on getting the nightly builds.
-- **Smaller downloads**: the Windows and Linux packages no longer carry debugging symbols.
+  and keeps getting the nightly builds.
+- **Smaller downloads**: the Windows and Linux packages no longer include debugging symbols.
 - **32-bit Windows build**: needs a Pentium 4 or later (SSE2).
-- **The Debugger**: in the DUMP, two hex digits typed into a byte write it and go on to the next
-  byte. *(reported by Liniya)*
+- **The Debugger**: in the DUMP, typing two hex digits into a byte writes it and moves to the
+  next byte. *(reported by Liniya)*
 
 ### Fixed
 
-- **Files from elsewhere**: a broken or malicious snapshot, tape, archive, label file, bezel or
-  keyboard skin or drive sound pack, or a netplay player's data, can no longer crash or hang
-  the program.
+- **Broken or malicious files**: a bad snapshot, tape, archive, label file, bezel or keyboard
+  skin, drive sound pack, or data from a netplay player no longer crashes or hangs the program.
 - **Disks**:
   - **+3 head speed**: with Fast Disk Access off, or under a program's own loader, the head
-    steps from track to track at the speed +3DOS sets, 12 ms a track, instead of far too
-    fast.
-  - **Beta disk side**: a read after a seek with verify no longer comes from the disk's other
-    side.
-  - **Beta disk motor stops**: a program that stops the drive's motor between loads, as many
-    demos do, goes on reading where the head was instead of running it to track 0 and back,
-    and so does a game resumed from a save made at such a moment.
-  - **Disk controller at rest**: about 2 s after a command, with the drive parked, a +3's or a
-    Beta's disk controller no longer overflows its timer.
-- **IDE in snapshots**: an .szx keeps which IDE device, master or slave, the program had
-  picked; before, it always came back on the master.
-- **Next programs with a long name** start when opened: typing the start command no longer runs
-  out of time and leaves a key down.
+    steps at the rate +3DOS sets, 12 ms per track, instead of far too fast.
+  - **Beta disk side**: a read after a seek with verify no longer returns data from the other
+    side of the disk.
+  - **Beta disk motor stops**: when a program stops the motor between loads, as many demos do,
+    reading continues where the head was instead of seeking to track 0 and back; the same for a
+    game resumed from a save made at that moment.
+  - **Disk controller timer**: the +3 and Beta disk controllers' timer no longer overflows about
+    2 s after a command while the drive is idle.
+- **IDE in snapshots**: an .szx keeps the selected IDE device, master or slave; before, it
+  always loaded as the master.
+- **Next programs with long names** start when opened: typing the start command no longer times
+  out and leaves a key held.
 - **Window**:
-  - **Bezel off**: taking a bezel off puts the window back as it was, and View > Size and
-    Options' Scale act every time after it. *(reported by ZXLion)*
-  - **Toolbar in fullscreen**: a click on its arrow no longer freezes the bar or leaves it
+  - **Bezel off**: removing a bezel restores the window, and View > Size and Options' Scale work
+    every time after it. *(reported by ZXLion)*
+  - **Toolbar in fullscreen**: clicking its arrow no longer freezes the toolbar or leaves it
     empty, and the arrow lists the buttons that do not fit. *(reported by Volutar)*
-  - **Docked keyboard**: when the emulator window is restored from the taskbar, the keyboard
-    under it no longer flashes a blurred top-left corner. *(reported by Volutar)*
-  - **Fullscreen after the taskbar**: minimized and restored, the picture no longer stands
-    still.
-- **Sound in video recordings**: it no longer distorts in busy scenes of some Next games; a
-  recording has the sound just as it was heard. *(reported by Alfest)*
-- **Saves while recording a video**: on Windows, a game saving into a folder card or disk
-  updates its file during a recording. *(reported by Alfest)*
-- **Covox and Soundrive louder**: at full scale they are as loud as the AY's full output on
-  every machine, as on a ZX Evolution board; before, a quarter of that. *(reported by djdron)*
+  - **Docked keyboard**: when the window is restored from the taskbar, the keyboard under it no
+    longer flashes a blurred top-left corner. *(reported by Volutar)*
+  - **Fullscreen after minimizing**: after minimizing and restoring, the picture no longer
+    freezes.
+- **Sound in video recordings**: no longer distorted in busy scenes of some Next games; the
+  recording has the same sound as was played. *(reported by Alfest)*
+- **Saves while recording a video**: on Windows, a game saving to a folder card or disk updates
+  its file during recording. *(reported by Alfest)*
+- **Covox and Soundrive louder**: at full scale they now match the AY's full output on every
+  machine, as on a ZX Evolution board; before, they were a quarter of that. *(reported by
+  djdron)*
 - **Clock memory**: a machine with a clock or a SMUC and no saved settings of its own starts
-  clean, not with the previous machine's; one with no clock, such as a ZX Spectrum 48K, no
-  longer saves a CMOS file.
+  with empty clock memory, not the previous machine's; a machine without a clock, such as the ZX
+  Spectrum 48K, no longer saves a CMOS file.
 - **Pentagon at overscan**: switching to it from a ZX Spectrum 48K or a Next no longer crashes
   the emulator.
-- **32-bit build and the CPU clock**: it no longer writes a clock 1 Hz lower into a machine's
-  file each time it saves the machine. *(reported by Volutar)*
+- **32-bit build and the CPU clock**: it no longer saves the CPU clock 1 Hz lower each time it
+  saves a machine.
 - **`--bench` and the Debugger**: a `--bench` run no longer shows the Debugger's Screen, Sound
-  Chips and other panels left in windows of their own. *(reported by Alexey Boldyrev)*
+  Chips and other detached panels.
 
 ## 2026.11 - 2026-11-30
 
