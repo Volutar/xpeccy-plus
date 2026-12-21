@@ -4,8 +4,8 @@
 in a form a window shot can prove. It is not a look. `grid.png` is its texture.
 
 To run it, copy both files into `shaders/` of a config directory, start the emulator with
-that `--confdir` and pick **chain** in View > Display. Over the control port (`port` in
-`config.conf`):
+that `--confdir` and pick **chain** in View > Display. Over the control port (`control = yes`
+and `port` in `config.conf`, or `--control-port N`):
 
 - `shader-info` - the chain as built: every pass, its target's size and format, whether its
   program came from the cache or was compiled and in how many milliseconds, the parameters,

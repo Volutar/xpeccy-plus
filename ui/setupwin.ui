@@ -4259,21 +4259,21 @@ Right-click resets to the style color</string>
                 <item>
                  <layout class="QGridLayout" name="gridLayout_6">
                   <item row="1" column="0">
-                   <widget class="QLabel" name="label_24">
+                   <widget class="QCheckBox" name="cbControl">
                     <property name="toolTip">
-                     <string>TCP port the emulator listens on
-(experimental network support)</string>
+                     <string>Lets programs on this computer
+control the emulator</string>
                     </property>
                     <property name="text">
-                     <string>Listen port</string>
+                     <string>Control port</string>
                     </property>
                    </widget>
                   </item>
                   <item row="1" column="1">
                    <widget class="QSpinBox" name="sbPort">
                     <property name="toolTip">
-                     <string>TCP port the emulator listens on
-(experimental network support)</string>
+                     <string>Lets programs on this computer
+control the emulator</string>
                     </property>
                     <property name="minimumSize">
                      <size>

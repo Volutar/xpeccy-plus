@@ -60,8 +60,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 def free_port():
     # one nothing listens on, so no other copy of the program - another session's,
-    # or one of yours - takes the commands; a shot can set its own
-    # ("config": {"GENERAL": {"port": ...}})
+    # or one of yours - takes the commands
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
@@ -83,11 +82,10 @@ def find_exe():
 
 def write_config(cfg, extra):
     # The settings a first start writes (res/fallback/config.conf), with a few
-    # keys changed: no first-start question, a port of its own, and the paths a
-    # page shows - someone's own home folder must not end up in the manual. No sound
-    # out: a game playing on a hidden desktop is heard all the same.
-    port = str(extra.get("GENERAL", {}).get("port") or free_port())
-    sets = {"GENERAL": {"start": "last", "port": port},
+    # keys changed: no first-start question, and the paths a page shows - someone's
+    # own home folder must not end up in the manual. No sound out: a game playing on
+    # a hidden desktop is heard all the same.
+    sets = {"GENERAL": {"start": "last"},
         "SOUND": {"volume.master": "0"},
         "VIDEO": {"scrDir": NEUTRAL_HOME + "Pictures", "rec.dir": NEUTRAL_HOME + "Videos",
             "rec.ffmpeg": NEUTRAL_HOME + "FFmpeg" + SEP + "ffmpeg" + (".exe" if os.name == "nt" else "")}}
@@ -114,7 +112,6 @@ def write_config(cfg, extra):
     for sec_name, keys in sets.items():
         out += ["", f"[{sec_name}]", ""] + [f"{k} = {v}" for k, v in keys.items()]
     (cfg / "config.conf").write_text("\n".join(out) + "\n", encoding="utf-8")
-    return int(port)
 
 
 def start_hidden(cmd, cwd):
@@ -359,13 +356,8 @@ def shoot(src, name, exe):
             media = Path(os.environ.get("PUBLIC", "C:\\Users\\Public")) / "Documents" / "Xpeccy+ manual"
         else:
             media = Path("/tmp/xpeccy-manual")
-        num = write_config(cfg, {sec: {k: str(v).replace("{media}", str(media)) for k, v in keys.items()}
+        write_config(cfg, {sec: {k: str(v).replace("{media}", str(media)) for k, v in keys.items()}
             for sec, keys in spec.get("config", {}).items()})
-        # taken already: the program would move to the next one, and the
-        # commands would go to whatever holds this one
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", num)) == 0:
-                sys.exit(f"port {num} is in use by another program")
         sys.path.insert(0, str(src / "shots"))
         import make_media
         make_media.main(media)
@@ -382,7 +374,9 @@ def shoot(src, name, exe):
             if res.returncode:
                 sys.exit(f"prepare: exit code {res.returncode}")
         args = [a.replace("{media}", str(media)) for a in spec.get("args", [])]
-        cmd = [exe, "--confdir", cfg, "--no-log"] + args
+        # on the command line, so that Options shows the port as a first start has it
+        num = free_port()
+        cmd = [exe, "--confdir", cfg, "--no-log", "--control-port", num] + args
         svc = None
         if spec.get("service"):
             sv = spec["service"]

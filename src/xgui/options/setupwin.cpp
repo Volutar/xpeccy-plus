@@ -1161,7 +1161,8 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	// the rewind's own settings mean nothing while it is off
 	for (QWidget* w : {(QWidget*)ui.sbRewStep, (QWidget*)ui.labRewStep, (QWidget*)ui.sbRewSecs, (QWidget*)ui.labRewSecs})
 		connect(ui.cbRewind, &QCheckBox::toggled, w, &QWidget::setEnabled);
-	// the port means nothing while DeZog's server is off
+	// a port means nothing while its server is off
+	connect(ui.cbControl, &QCheckBox::toggled, ui.sbPort, &QWidget::setEnabled);
 	connect(ui.cbDezog, &QCheckBox::toggled, ui.sbDezogPort, &QWidget::setEnabled);
 // sound
 	i = 0;
@@ -1973,7 +1974,9 @@ void SetupWin::fillPages() {
 	sldTapeSpeed->setValue(comp->tape->speed);	// the readout follows in the slot
 	showDevRows();
 // tools
-	ui.sbPort->setValue(conf.port);
+	ui.cbControl->setChecked(conf.control.on);
+	ui.sbPort->setValue(conf.control.port);
+	ui.sbPort->setEnabled(conf.control.on);
 	ui.cbDezog->setChecked(conf.dezog.on);
 	ui.sbDezogPort->setValue(conf.dezog.port);
 	ui.sbDezogPort->setEnabled(conf.dezog.on);
@@ -2507,7 +2510,8 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 		tape_apply_options(comp->tape);
 	}
 // tools
-	conf.port = ui.sbPort->value() & 0xffff;
+	conf.control.on = ui.cbControl->isChecked() ? 1 : 0;
+	conf.control.port = ui.sbPort->value() & 0xffff;
 	conf.dezog.on = ui.cbDezog->isChecked() ? 1 : 0;
 	conf.dezog.port = ui.sbDezogPort->value() & 0xffff;
 	// a build's default stays unset until changed, so a later build may change it

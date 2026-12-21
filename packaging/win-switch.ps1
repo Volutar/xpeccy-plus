@@ -72,7 +72,7 @@ $ok = $true
 $mine = [System.Collections.Generic.List[int]]::new()
 try {
 	# 1. a start's check, due (the last one long ago), on this machine as it is
-	"[GENERAL]`nport = $Port`nupdate.last = 1`n" | Set-Content (Join-Path $cfg 'config.conf')
+	"[GENERAL]`ncontrol = yes`nport = $Port`nupdate.last = 1`n" | Set-Content (Join-Path $cfg 'config.conf')
 	if ($Self) { $env:XPECCY_UPDATE_SELF = $Self }
 	$p = Start-Process $exe -ArgumentList $base -PassThru
 	$mine.Add($p.Id)
@@ -98,7 +98,7 @@ try {
 	}
 
 	# 2. the switch: the zip put in place, Restart Now
-	"[GENERAL]`nport = $Port`n" | Set-Content (Join-Path $cfg 'config.conf')
+	"[GENERAL]`ncontrol = yes`nport = $Port`n" | Set-Content (Join-Path $cfg 'config.conf')
 	Remove-Item $logs -Recurse -Force -ErrorAction SilentlyContinue
 	$p = Start-Process $exe -ArgumentList ($base + @('--no-update-check', '--update-from', "`"$Zip`"")) -PassThru
 	$mine.Add($p.Id)

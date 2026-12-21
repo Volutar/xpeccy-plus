@@ -1200,7 +1200,10 @@ struct xConfig {
 	QMap<QString, QColor> pal;
 	QString labpath;
 	std::string style;
-	unsigned short port;		// port to listen
+	struct {
+		unsigned on:1;		// the control port listens (emw_network.cpp), loopback only
+		unsigned short port;
+	} control;
 	struct {
 		unsigned on:1;		// DeZog's server listens (xcore/dezog.cpp), loopback only
 		unsigned short port;
