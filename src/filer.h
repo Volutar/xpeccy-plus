@@ -222,6 +222,7 @@ int as_kind_of(int ftype);
 bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap, bool ask);
 // whether a snapshot from elsewhere may open an image under a network name: the user's to say
 bool szx_net_ask(const QString& path);
+bool session_net_ask(const QString& path);	// ...a Debugger session
 // the same for the outside snapshots an .rzx names, before the file is looked into for its
 // machine; true for any other file. A Yes holds until the program closes
 bool rzx_net_ask(const QString& path);

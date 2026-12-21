@@ -257,6 +257,17 @@ static bool szx_net_name(const QString& path) {
 	return false;
 }
 
+// a Windows shortcut, or a name through one: Qt follows it by itself, even when only asked
+// where it leads. Windows drops the dots and spaces a part of a name ends in
+bool szx_shortcut(const QString& path) {
+#ifdef _WIN32
+	static const QRegularExpression link("\\.lnk[. ]*([:/\\\\]|$)", QRegularExpression::CaseInsensitiveOption);
+	return link.match(path).hasMatch();
+#else
+	return false;
+#endif
+}
+
 // "//server/share" of a network name, "" for any other; one that does not say it plainly
 // (a device's, a redirector's ";...", one with "..") stands for itself alone
 QString szx_net_share(const QString& path) {
@@ -288,6 +299,13 @@ static bool szx_net_known(const QString& path, const QString& snap) {
 
 bool szx_net_strange(const QString& path, const QString& snap) {
 	return szx_net_name(path) && !szx_net_known(path, snap);
+}
+
+bool szx_net_allowed(const QString& path, const QString& from, QMap<QString, bool>* asked, bool (*ask)(const QString&)) {
+	if (!szx_net_strange(path, from)) return true;
+	const QString share = szx_net_share(path);
+	if (!asked->contains(share)) (*asked)[share] = ask(path);
+	return asked->value(share);
 }
 
 // a name as a carried image's file is named here: its last part without the extension,
@@ -342,9 +360,10 @@ int szx_mount(Computer* comp, const QString& snap) {
 			continue;
 		}
 		const bool theirs = !szx_session && (foreign || m->foreign);
+		const bool shortcut = theirs && szx_shortcut(link);
 		const bool strange = theirs && szx_net_strange(link, snap);
 		// (a "<": tooltips show a name as it is, and would take it for formatting)
-		if (m->data && !link.isEmpty() && (szx_session || strange || (theirs && link.contains('<'))))
+		if (m->data && !link.isEmpty() && (szx_session || shortcut || strange || (theirs && link.contains('<'))))
 			link = elsewhere_name(slot, link);
 		const QString ext = szx_carried_ext(comp, m);
 		if (m->data && ext.isEmpty()) {
@@ -370,17 +389,22 @@ int szx_mount(Computer* comp, const QString& snap) {
 			// a file's own stays, as the drive's file a save goes to; a session's goes at exit
 			QString err;
 			path = szx_session ? arc_temp_file(base + "." + ext, &err) : QDir::temp().filePath(base + "." + ext);
+		} else if (shortcut) {
+			xlog(XLG_FILE, XLL_WARN, "szx: %s is a shortcut, not opened", m->path);
+			continue;
 		} else {
-			path = link;
-			// beside the snapshot first when the name would go to a server the user may not know
-			const QString beside = QFileInfo(snap).dir().filePath(szx_last_part(link));
-			if (strange && !szx_trusted) {
-				const QString share = szx_net_share(link);
-				if (!arc_exists(beside) && !netAsked.contains(share)) netAsked[share] = szx_net_ask(link);
-				if (arc_exists(beside) || !netAsked.value(share)) path = beside;
+			// a name on a server the user may not know: beside the snapshot first, and the
+			// name itself looked at only after a Yes
+			const bool ask = strange && !szx_trusted;
+			QStringList places = {link, QFileInfo(snap).dir().filePath(szx_last_part(link))};
+			if (ask) places.move(0, 1);
+			for (const QString& place : places) {
+				if (ask && !szx_net_allowed(place, snap, &netAsked, szx_net_ask)) continue;
+				if (!arc_exists(place)) continue;
+				path = place;
+				break;
 			}
-			if (!arc_exists(path)) path = beside;
-			if (!arc_exists(path)) {
+			if (path.isEmpty()) {
 				xlog(XLG_FILE, XLL_WARN, "szx: %s not found", m->path);
 				continue;
 			}

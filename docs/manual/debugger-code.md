@@ -639,6 +639,9 @@ it. Loading a session switches to its machine and puts its tape and disks in, wi
 starting anything. Then its marks, comments and breakpoints replace the Debugger's, and its
 labels become the set in effect. If a tape or disk is beside the session, or in a folder
 under it, the session keeps its path from there, so you can move the folder as a whole.
+If a tape or disk is on another computer, Xpeccy+ asks before opening it. You are not asked
+about a shared folder that holds the session itself, an image in use or one in Recent. A
+Windows shortcut (`.lnk`) in a session is not opened.
 
 A session is a labels file too (see [Label files](#label-files)), with one item on each
 line, so you can read it, edit it and join it with other files. **Load labels** reads a
