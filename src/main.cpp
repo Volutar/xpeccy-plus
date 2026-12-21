@@ -92,6 +92,8 @@ void help() {
 	printf("--brk FILE\t\tload breakpoints list (*.xbrk), addresses may be labels (see -l key)\n");
 	printf("--brk-log FILE\t\twhere the hits of logging breakpoints go, - for stdout;\n");
 	printf("\t\t\tby default a file beside the log, in logs/<date>/\n");
+	printf("--control\t\tlet scripts control the emulator, on the port Options set; this run only\n");
+	printf("--control-port N\tthe same, on port N\n");
 	printf("--dezog\t\t\tlet DeZog (VS Code) debug the machine, on the port Options set; this run only\n");
 	printf("--dezog-port N\t\tthe same, on port N\n");
 	printf("--disk X\t\tselect drive to loading file (0..3 | a..d | A..D)\n");
@@ -783,6 +785,7 @@ int main(int ac,char** av) {
 	bool noUpd = false;		// --no-update-check
 	QString updFrom;		// --update-from ZIP: an update from that file, for tests
 	bool bench = false;		// --bench...: no window, nothing to probe GL for
+	bool help1 = false;		// -h: no control port
 	for (int n = 1; n < ac; ) {
 		const char* earg = av[n++];
 		if (!strcmp(earg, "--confdir")) {
@@ -795,6 +798,13 @@ int main(int ac,char** av) {
 			noGl = true;
 		} else if (!strcmp(earg, "--no-update-check")) {
 			noUpd = true;
+		} else if (!strcmp(earg, "-h") || !strcmp(earg, "--help")) {
+			help1 = true;
+		} else if (!strcmp(earg, "--control")) {
+			MainWin::portCli(0);	// it opens with the window, before the files below, which may ask something
+		} else if (!strcmp(earg, "--control-port")) {
+			int port = (n < ac) ? atoi(av[n++]) : 0;
+			if ((port > 0) && (port < 0x10000)) MainWin::portCli(port);
 		} else if (!strcmp(earg, "--update-from")) {
 			if (n < ac) updFrom = QString::fromLocal8Bit(av[n++]);
 		} else if (!strncmp(earg, "--bench", 7)) {
@@ -809,6 +819,7 @@ int main(int ac,char** av) {
 			log_arg(earg, n, ac, av);
 		}
 	}
+	if (help1) MainWin::portCli(-1);
 #ifdef __WIN32
 	// before log_apply, or the header goes to a console that does not exist yet
 	for (int n = 1; n < ac; n++) {
@@ -1145,7 +1156,8 @@ int main(int ac,char** av) {
 		} else if (!strcmp(parg,"--dezog")) {
 			dezog_cli(0);
 		} else if (!strcmp(parg,"--autostart") || !strcmp(parg,"--no-autostart")
-				|| !strcmp(parg,"--no-gl") || !strcmp(parg,"--no-update-check")) {
+				|| !strcmp(parg,"--no-gl") || !strcmp(parg,"--no-update-check")
+				|| !strcmp(parg,"--control")) {
 			// read in the early walk
 #ifdef __WIN32
 		} else if (!strcmp(parg,"-c") || !strcmp(parg,"--console")) {
@@ -1335,6 +1347,9 @@ int main(int ac,char** av) {
 				cliPokes.append(QString::fromLocal8Bit(av[i++]));
 			} else if (!strcmp(parg,"--brk-log")) {
 				brk_trace_to(QString::fromLocal8Bit(av[i++]));
+			} else if (!strcmp(parg,"--control-port")) {
+				tmpi = atoi(av[i++]);		// taken in the early walk
+				if ((tmpi <= 0) || (tmpi >= 0x10000)) cli_warn("--control-port needs a port, 1..65535");
 			} else if (!strcmp(parg,"--dezog-port")) {
 				tmpi = atoi(av[i++]);
 				if ((tmpi > 0) && (tmpi < 0x10000)) {

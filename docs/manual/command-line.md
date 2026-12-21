@@ -147,7 +147,7 @@ These are for this run only:
 
 ## Debugging
 
-```{index} command line; debugging, -d, --debug, -l, --labels, -a, --adr, -f, --file, -b, --bank, --pc, --sp, --bp, --brk, --brk-log, --xmap, --dezog, --dezog-port
+```{index} command line; debugging, -d, --debug, -l, --labels, -a, --adr, -f, --file, -b, --bank, --pc, --sp, --bp, --brk, --brk-log, --xmap, --control, --control-port, --dezog, --dezog-port
 ```
 
 - `-d`, `--debug` - open the Debugger right away.
@@ -171,6 +171,9 @@ These are for this run only:
 - `--brk-log FILE` - where the [breakpoint log](debugger-breakpoints.md#the-breakpoint-log)
   goes. With `-`, the log goes to the standard output.
 - `--xmap FILE` - load a memory map saved by earlier versions of the Debugger (`.xmap`).
+- `--control` - for this run, let scripts and tools control Xpeccy+, on the port set in
+  **Options > Application > Control port**.
+- `--control-port N` - the same, on port N.
 - `--dezog` - for this run, let [DeZog](debugger-dezog.md) debug the machine from VS Code,
   on the port set in **Options > Application > DeZog port**.
 - `--dezog-port N` - the same, on port N.

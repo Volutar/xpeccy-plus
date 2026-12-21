@@ -9,6 +9,12 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Changed
+
+- **Control port**: the network port for scripts that control Xpeccy+ is now off unless you turn
+  it on: Options > Application > Control port, or `--control` and `--control-port N` on the
+  command line.
+
 ### Fixed
 
 - **Netplay**:

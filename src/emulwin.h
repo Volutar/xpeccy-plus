@@ -188,6 +188,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 	public:
 		MainWin(QMainWindow*);
 		~MainWin();
+		static void portCli(int port);		// --control, --control-port
 //		Computer* comp;
 		void rzxWatch();		// the RZX player told of a recording opened or closed
 		void addSatellite(QWidget*, bool allKeys = false);
@@ -562,6 +563,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void drawText(QPainter*, int, int, const QString&);
 
 		QTcpServer srv;
+		int portAsked = 0;		// the control port asked for, 0: off
 		QList<QTcpSocket*> clients;
 
 		int msgTimer;
@@ -599,7 +601,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void mapJoystick(xGamepad*, Computer*, int, int, int);
 		void mapPress(Computer*, xJoyMapEntry);
 		void mapRelease(Computer*, xJoyMapEntry);
-		void openServer();
+		void portApply();
+		void openServer(int port);
 		void closeServer();
 		QMenu* userMenu;
 		QMenu* bookmarkMenu;

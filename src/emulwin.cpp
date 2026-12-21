@@ -1162,7 +1162,7 @@ MainWin::MainWin(QMainWindow* frm) {
 	connect(quitAct, &QAction::triggered, this, &QWidget::close);
 #endif
 
-	openServer();
+	portApply();
 	connect(&srv, SIGNAL(newConnection()),this, SLOT(connected()));
 
 	if (conf.vid.gl) {
@@ -1185,6 +1185,7 @@ MainWin::~MainWin() {
 	mouseClip(false);
 	rawMouse(false);
 	delete snowBox;		// its end stops the snow: while this window is whole
+	closeServer();		// a bench ends with no closeEvent
 	cleanupGL();
 }
 
@@ -5414,6 +5415,7 @@ void MainWin::optApplied() {
 	bool mbOff = mbSeen && !conf.win.menubar;
 	mbSeen = conf.win.menubar;
 	optResize();
+	portApply();
 	if (mbOff) mbGoneNote(false);
 	// Guests' Pause from the Network page: the guests learn it as from the menu
 	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
@@ -5446,11 +5448,6 @@ void MainWin::optApply() {
 	fillUserMenu();
 	cutTexts();		// Options may have moved a hotkey
 	updateWindow();		// no palette here: Apply loads a new one, and one the machine set stays
-	if (srv.serverPort() != conf.port) {
-		closeServer();
-		openServer();
-
-	}
 	dezog_apply();
 	emit s_tape_upd(comp->tape);
 	pause(false, PR_OPTS);

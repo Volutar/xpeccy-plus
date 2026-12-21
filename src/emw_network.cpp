@@ -28,24 +28,67 @@
 
 // socket
 
-void MainWin::openServer() {
+static bool portCliOn = false;
+static int portCliNum = 0;
+
+// the command line's word for this run: on, on that port (0: the config's); -1: off
+void MainWin::portCli(int port) {
+	portCliOn = true;
+	if (port) portCliNum = port;
+}
+
+// listen as conf.control and the command line say, or stop listening
+void MainWin::portApply() {
+	int port = portCliNum ? portCliNum : conf.control.port;
+	if ((port < 0) || (!portCliOn && !conf.control.on)) port = 0;
+	if (port == portAsked) return;		// asked, not taken: that may be the next free one
+	closeServer();
+	portAsked = port;
+	if (port) openServer(port);
+}
+
+void MainWin::openServer(int port) {
 	int i = 0;
-	while (!srv.listen(QHostAddress::LocalHost, (conf.port + i) & 0xffff) && (i < 0x10000)) {
+	while (!srv.listen(QHostAddress::LocalHost, (port + i) & 0xffff) && (i < 0x10000)) {
 		i++;
 	}
 	if (!srv.isListening()) {
 		shitHappens("Could not start the local server");
 	} else {
-		xlog(XLG_NET, XLL_INFO, "listening on port %i", (conf.port + i) & 0xffff);
+		xlog(XLG_NET, XLL_INFO, "listening on port %i", (port + i) & 0xffff);
 	}
+}
+
+// a client's socket goes when no command of its is running: one that opened a dialog is still
+// inside the socket's own code
+static void port_drop(QTcpSocket* sock) {
+	if (sock->property("busy").toBool()) {
+		sock->setProperty("gone", true);
+	} else {
+		sock->deleteLater();
+	}
+}
+
+namespace {
+struct xPortBusy {
+	QPointer<QTcpSocket> sock;
+	explicit xPortBusy(QTcpSocket* s): sock(s) {s->setProperty("busy", true);}
+	~xPortBusy() {
+		if (!sock) return;
+		sock->setProperty("busy", false);
+		if (sock->property("gone").toBool()) sock->deleteLater();
+	}
+};
 }
 
 void MainWin::closeServer() {
 	if (srv.isListening()) {
 		foreach(QTcpSocket* sock, clients) {
+			sock->disconnect(this);
 			sock->close();
-			sock->deleteLater();
+			port_drop(sock);
 		}
+		clients.clear();
 		srv.close();
 	}
 }
@@ -54,15 +97,14 @@ void MainWin::connected() {
 	QTcpSocket* sock = srv.nextPendingConnection();
 	clients.append(sock);
 	sock->write("Who's there?\n> ");
-	connect(sock,SIGNAL(destroyed()),this,SLOT(disconnected()));
+	connect(sock,SIGNAL(disconnected()),this,SLOT(disconnected()));
 	connect(sock,SIGNAL(readyRead()),this,SLOT(socketRead()));
 }
 
 void MainWin::disconnected() {
 	QTcpSocket* sock = (QTcpSocket*)sender();
-	disconnect(sock);
 	clients.removeAll(sock);
-	sock->deleteLater();
+	port_drop(sock);
 }
 
 static char dasmbuf[256];
@@ -84,8 +126,19 @@ void MainWin::socketRead() {
 	// a dialog or a menu a command opens runs a nested loop, which may close the server
 	QPointer<QTcpSocket> sock = qobject_cast<QTcpSocket*>(sender());
 	if (!sock) return;
+	xPortBusy busy(sock);
+	const bool known = sock->property("known").toBool();
+	if (!known && !sock->canReadLine()) {		// who it is shows in its first line, whole
+		if (sock->bytesAvailable() > 0x1000) sock->abort();
+		return;
+	}
 	QByteArray arr = sock->readAll();
-	QString com(arr);
+	if (!known && arr.contains(" HTTP/")) {		// an HTTP request line, whatever its method
+		xlog(XLG_NET, XLL_WARN, "control port: an HTTP request, closed");
+		sock->abort();
+		return;
+	}
+	QString com = QString::fromUtf8(arr.constData(), arr.size());		// by size: Qt 5 stops at a zero byte
 	com = com.remove("\n");
 	com = com.remove("\r");
 	QStringList prm = com.split(" ",X_SkipEmptyParts);
@@ -110,11 +163,9 @@ void MainWin::socketRead() {
 			sock->write("netplay: the machine is the host's\r\n");
 			return;
 		}
-		if (np_sync_on()) {		// the write, then its event, with no frame end between
-			emu_lock();
-			np_settle_host();
-			poked.on = true;
-		}
+		emu_lock();		// between two cycles; the write, then its event, with no frame end between
+		np_settle_host();
+		poked.on = true;
 	}
 	// and do something with this
 	if ((com == "debug") || (com == "dbg")) {
@@ -308,7 +359,7 @@ void MainWin::socketRead() {
 		// The picture is read from the framebuffer, where the last frame left
 		// it, and the window rendered around it: rendering the picture widget
 		// itself would clear its framebuffer.
-		if (!w && glw) {
+		if (!w && glw && glw->isValid()) {	// not before the window is first shown
 			const qreal r = widgetDpr(this);
 			QImage img(devSize(), QImage::Format_RGBA8888);
 			glw->makeCurrent();
@@ -910,10 +961,17 @@ void MainWin::socketRead() {
 			out += QString("top: %0 type %1\r\n").arg(wname(w)).arg(int(w->windowType()), 0, 16);
 		}
 		sock->write(out.toUtf8());
+	} else if (!known) {
+		// the first thing it sent is no command: not a client of this port, nothing more is read
+		xlog(XLG_NET, XLL_WARN, "control port: a connection that does not start with a command, closed");
+		sock->abort();
+		return;
 	} else {
 		sock->write("Unrecognized command\r\n");
 	}
-	if (sock && sock->isOpen())
+	if (!sock) return;
+	sock->setProperty("known", true);
+	if (sock->isOpen())
 		sock->write("> ");
 }
 

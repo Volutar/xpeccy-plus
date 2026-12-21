@@ -95,7 +95,8 @@ static QString sysNextDir() {
 
 void conf_init(char* confdir) {
 	conf.scrShot.dir = QDir::toNativeSeparators(QDir::homePath()).toStdString();	// with its drive
-	conf.port = 30000;
+	conf.control.on = 0;
+	conf.control.port = 30000;
 	conf.dezog.on = 0;
 	conf.dezog.port = 14000;		// DeZog's own default for a DZRP remote
 	conf.netplay.relayOnly = 0;
@@ -311,7 +312,8 @@ void saveConfig() {
 	fprintf(cfile, "pause.inactive = %s\n", YESNO(conf.pauseInactive));
 	fprintf(cfile, "pause.menu = %s\n", YESNO(conf.pauseMenu));
 	fprintf(cfile, "pause.resume = %s\n", YESNO(conf.pauseResume));
-	fprintf(cfile, "port = %i\n", conf.port);
+	fprintf(cfile, "control = %s\n", YESNO(conf.control.on));
+	fprintf(cfile, "port = %i\n", conf.control.port);
 	fprintf(cfile, "dezog = %s\n", YESNO(conf.dezog.on));
 	fprintf(cfile, "dezog.port = %i\n", conf.dezog.port);
 	if (!conf.netplay.server.empty()) fprintf(cfile, "netplay.server = %s\n", conf.netplay.server.c_str());
@@ -961,6 +963,7 @@ void loadConfig() {
 	// a config read again (import, reset) has its own look and knobs, or none
 	conf.vid.shdPreset.clear();
 	conf.netplay.servers.clear();		// a line each
+	conf.control.on = 0;		// a config from before the key: off, whatever its port
 	look_store_reload();
 	bezel_store_reload();
 	std::ifstream file(conf.path.confFile);
@@ -1682,7 +1685,8 @@ void loadConfig() {
 					if (pnam == "folder.write") conf.fold.rw = arg.b;
 					if (pnam == "folder.trash") conf.fold.trash = arg.b;
 					if (pnam == "folder.asked") conf.fold.asked = arg.b;
-					if (pnam == "port") conf.port = arg.i & 0xffff;
+					if (pnam == "control") conf.control.on = arg.b;
+					if ((pnam == "port") && (arg.i > 0) && (arg.i < 0x10000)) conf.control.port = arg.i;
 					if (pnam == "dezog") conf.dezog.on = arg.b;
 					if ((pnam == "dezog.port") && (arg.i > 0) && (arg.i < 0x10000)) conf.dezog.port = arg.i;
 					if (pnam == "netplay.server") conf.netplay.server = pval;

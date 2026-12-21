@@ -40,7 +40,7 @@ foreach ($style in $Styles) {
 	if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 	$cfg = Join-Path $work 'config'
 	Copy-Item -Recurse (Join-Path $App 'config') $cfg
-	"[GENERAL]`nport = $Port`nstyle = $style`n" | Set-Content (Join-Path $cfg 'config.conf')
+	"[GENERAL]`ncontrol = yes`nport = $Port`nstyle = $style`n" | Set-Content (Join-Path $cfg 'config.conf')
 	$p = Start-Process (Join-Path $App 'xpeccy-plus.exe') -ArgumentList '--confdir', "`"$cfg`"", '--no-update-check', '-m', 'zx48' -PassThru
 	try {
 		$up = $false
