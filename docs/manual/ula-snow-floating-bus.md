@@ -78,7 +78,8 @@ it, the disk in drive A, a snapshot - and again when another one is opened or th
 reset.
 
 - **Turn Off for Now** - no snow until a reset or another image. Nothing is saved, and the
-  machine keeps its setting.
+  machine keeps its setting. In [netplay](netplay.md) it clears the snow from your picture only:
+  each player chooses for their own screen.
 - **Continue** (or Esc) - the snow stays. The real machine shows it too, and the game's
   author may want to know. The snowflake stays too. It blinks while the game snows, goes out
   when the snow stops (in a menu without snow, for example), and comes back with the snow.
