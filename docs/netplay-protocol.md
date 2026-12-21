@@ -273,7 +273,8 @@ parts the guest lacks.
   slot's records known to 4][what they hold: a record][card]`
   (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
   what the slot holds as one record pressing all of it, on its records to that frame end) -
-  the records of that frame end beside it, and the SZX with its tape and disks in it. Every record
+  the records of that frame end beside it, and the SZX with its tape and disks in it and every
+  RAM page the checksum takes, past the model's own too (a 128K snapshot on a 48K fills some). Every record
   before the frame is known from it on: nothing earlier is run again. The host's own change to the
   machine (a reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at
   a frame end none of them can have made final yet: two past the last record of the host's they

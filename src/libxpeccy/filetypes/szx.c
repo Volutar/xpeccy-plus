@@ -1136,6 +1136,12 @@ int szxCanSave(Computer* comp) {
 	return (szx_mid_of(comp) >= 0) || szx_ext_can_save(comp);
 }
 
+static int szx_all_ram = 0;
+
+void szx_set_all_ram(int on) {
+	szx_all_ram = on;
+}
+
 int szx_build(Computer* comp, szxBuf* out) {
 	int mid = szx_mid_of(comp);
 	memset(out, 0, sizeof(szxBuf));
@@ -1168,9 +1174,9 @@ int szx_build(Computer* comp, szxBuf* out) {
 		sb_block(&b, BID('A','M','X','M'), &d);
 	}
 	// a machine of our own keeps all its ram: the creator data says how much
-	int pages = (mid < 0) ? (int)(mem_ram_extent(comp->mem) >> 14) : szx_pages_of(mid);
+	int pages = ((mid < 0) || szx_all_ram) ? (int)(mem_ram_extent(comp->mem) >> 14) : szx_pages_of(mid);
 	for (i = 0; i < pages; i++) {
-		int page = (mid == SZM_16K) ? 5 : szx_is48(mid) ? ((i == 0) ? 5 : (i == 1) ? 2 : 0) : i;
+		int page = szx_all_ram ? i : (mid == SZM_16K) ? 5 : szx_is48(mid) ? ((i == 0) ? 5 : (i == 1) ? 2 : 0) : i;
 		szx_wr_ramp(&b, &d, comp, page);
 	}
 	if (comp->romCustom > 0) {

@@ -37,7 +37,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   fdtrap    fdtrap-bench: fast disk access's ROM traps - TR-DOS's and +3DOS's delays and byte loops
             run as they are and trapped leave the same registers, memory, controller and disk
   snapbeta  snapbeta-bench: the Beta disk's WD after a .sna, .z80 or Fuse SZX - the head loaded
-            only by one taken in TR-DOS, down after any other, drive empty or not
+            only by one taken in TR-DOS, down after any other, drive empty or not; a 48K's RAM
+            in a netplay STATE, all of it
   snow      snow-bench: ULA snow left out of the picture alone (netplay's Turn Off for Now) - the
             picture of a machine without snow, the machine as with it
   vrecfit   vrecfit-bench: the video recorder's sound fitted to the pictures - a stream cut unevenly

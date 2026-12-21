@@ -2564,7 +2564,10 @@ static int quick_put(Computer* comp, quickKept* k) {
 
 bool np_szx_take(Computer* comp, std::vector<unsigned char>* out) {
 	szxBuf b;
-	if (build_szx(comp, &b, true) != ERR_OK) return false;
+	szx_set_all_ram(1);
+	int res = build_szx(comp, &b, true);
+	szx_set_all_ram(0);
+	if (res != ERR_OK) return false;
 	out->assign(b.data, b.data + b.len);
 	sb_free(&b);
 	return true;
