@@ -1050,6 +1050,7 @@ static struct {
 	long long laterSince;		// ...since
 	int stateAll;			// host: ...every peer, the machine changed (np_event)
 	std::atomic<int> stateWant;	// host: np_event from any thread, into stateAll at a frame end
+	int again;			// host: an AGAIN goes behind the next STATE to all
 	int release[NP_SLOTS];		// host: the slot's player is gone, what it held goes up...
 	int releaseAt[NP_SLOTS];	// ...in its first record no one made from this frame (INT_MAX: the next frame end)
 	int releasedAt[NP_SLOTS];	// ...and the frame end that record went to (-1 none)
@@ -1796,6 +1797,25 @@ static uint32_t npl_card_serial() {
 	return s;
 }
 
+static void npl_again_send() {
+	npL.again = 0;
+	npwPut o;
+	o.u8(NPW_AGAIN);
+	for (auto& it : npL.peers)
+		if (it.second.admitted && !it.second.gone) npl_send(it.first, o.b, true);
+}
+
+// host: a game starts from here. Told behind the STATE that brings it: before it, a guest
+// would start over on the old one
+void np_sync_again() {
+	emu_lock();
+	if (npL.host && (npL.state != NPS_OFF)) {
+		if (npL.stateWant || npL.stateAll || npL.holding) npL.again = 1;
+		else npl_again_send();
+	}
+	emu_unlock();
+}
+
 // the host, as a frame end's machine is kept: a STATE to whoever wants one
 static void npl_after_keep(Computer* comp, int cur) {
 	if (npL.stateFor.empty() && !npL.stateAll) return;
@@ -1851,6 +1871,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 			npL.cardSent[it.first] = {bytes, msg.size(), serial};
 		}
 	}
+	if (npL.again && npL.stateAll) npl_again_send();
 	npL.stateFor.clear();
 	npL.stateAll = 0;
 	npL.roleJump = 0;
@@ -2385,6 +2406,7 @@ static void npl_reset() {
 	npL.stateLater.clear();
 	npL.stateAll = 0;
 	npL.stateWant.store(0);
+	npL.again = 0;
 	npL.lastSend = 0;
 	npL.waitUntil = 0;
 	npL.stallSince = 0;

@@ -4850,7 +4850,10 @@ void MainWin::snowImageIs(const QString& path, int src) {
 	if ((src != MEDIA_SNAP) && (src != MEDIA_TAPE) && (src != 0)) return;
 	if (path.isEmpty() || same_image(path, snowImage)) return;
 	snowImage = path;
-	snowRestart();
+	bool joined = false;
+	for (const QString& in : snowJoined) joined |= same_image(path, in);
+	snowJoined.clear();		// the next is another
+	if (!joined) snowRestart();
 }
 
 // a user reset, another machine or another image: the game starts again
@@ -4858,6 +4861,7 @@ void MainWin::snowRestart() {
 	snowNoted = false;
 	snow_watch_reset();
 	snowBoxEnd();		// it spoke of the run before
+	np_sync_again();
 	if (xm_snow_held()) {
 		EmuLock lock;
 		xm_snow_hold(conf.zx, 0);

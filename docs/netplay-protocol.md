@@ -337,6 +337,9 @@ parts the guest lacks.
   it sent before is through; a request of an older STATE than the last it sent that guest, or
   one while another is being answered, is let be, and a guest that asks more than three times
   running is let go.
+- `AGAIN` (16), host: a new game starts (a reset, another image or machine), sent behind the
+  `STATE` that brings it. Each guest's ULA snow message starts again and its Turn Off for Now
+  ends. An older guest ignores the message.
 
 Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
 answer (the 4 newest left out, still on their way) is its loss. The stream goes in fragments of

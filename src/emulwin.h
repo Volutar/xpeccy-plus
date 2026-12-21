@@ -526,6 +526,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xSnowFall* snowFall;
 		QPointer<QMessageBox> snowBox;
 		QString snowImage;		// the image it goes by, the one the title names
+		QStringList snowJoined;		// netplay guest: the images the game joined had in, not new ones when they run
 		bool snowNoted = false;	// ...and it was shown for it
 		int snowResets = 0;		// xUserResets it last saw: a reset starts the game again
 		std::string snowMac;		// ...and the machine: another one is another run
