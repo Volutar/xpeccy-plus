@@ -438,6 +438,7 @@ QString brk_text_line(const xBrkPoint&);	// a point as a brk record, empty if it
 
 // hold the emulation thread while the machine is rebuilt (defined in ethread.cpp)
 void emu_lock();
+bool emu_try_lock();		// false: another thread has it
 void emu_unlock();
 // emu_lock for a scope: the breakpoint lists are edited from the gui and from DeZog's
 // thread, and walked by the emulation's

@@ -57,6 +57,10 @@ void emu_lock() {
 	emuWaiters.fetch_sub(1);
 }
 
+bool emu_try_lock() {
+	return emuGuard.tryLock();
+}
+
 void emu_unlock() {
 	emuGuard.unlock();
 }

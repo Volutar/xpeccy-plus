@@ -442,6 +442,7 @@ static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 		path = media_from_archive(conf.zx, path, FG_ALL, drv, false);
 		if (path.isEmpty()) return;
 	}
+	if (!rzx_net_ask(path)) return;
 	std::string mac;
 	if (!pinned && !media_machine(conf.zx, path, FG_ALL, drv, run, &mac))
 		return;

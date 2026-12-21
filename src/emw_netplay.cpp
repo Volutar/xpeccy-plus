@@ -747,6 +747,9 @@ void MainWin::initNetplay() {
 		if (np_status().role != NP_ROLE_OFF) netUpdate();
 	});
 	t->start(1000);
+	t = new QTimer(this);
+	connect(t, &QTimer::timeout, this, []() {np_sync_alive();});
+	t->start(100);
 }
 
 void MainWin::netUpdate() {

@@ -3264,6 +3264,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		if (comp->dif->out) hold();
 		if (!drivesBack()) fpath.clear();
 	}
+	if (!fpath.isEmpty() && !rzx_net_ask(fpath)) fpath.clear();
 	std::string mac;
 	// the machine the file wants may be asked
 	if (!fpath.isEmpty() && !pinned && !media_machine_known(comp, fpath, id, drv, run)) hold();

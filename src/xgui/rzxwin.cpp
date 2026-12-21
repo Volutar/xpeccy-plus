@@ -192,6 +192,7 @@ QVariant xRzxModel::data(const QModelIndex& idx, int role) const {
 
 RZXWin::RZXWin(QWidget *par):QDialog(par) {
 	ui.setupUi(this);
+	ui.labCreator->setTextFormat(Qt::PlainText);	// the file's own words
 	setWindowFlags(Qt::Tool);
 	setProperty("xCenterOnce", true);
 	state = RWS_STOP;

@@ -95,6 +95,8 @@ int szx_ext_ram_size(const unsigned char* file, size_t len);	// a Robik's RAM, 0
 int szx_ext_load(Computer*, const unsigned char* ext, size_t len);
 // set while a netplay STATE loads: an IDE drive's LBA and DMA are taken too
 extern int szx_ext_session;
+// on: a Next's card is saved by its file's name alone, without this side's folders (a STATE)
+void szx_set_plain_card(int on);
 void szx_ext_forget(void);	// the last file's card and media state dropped
 int szx_ext_card_on(const unsigned char* ext, size_t len);	// it names a card (szxCard.on)
 int szx_ext_can_save(Computer*);		// a machine the spec cannot name, but we can

@@ -13,6 +13,7 @@ int szx_mount(Computer*, const QString& snap);
 void szx_set_exact(bool on);
 // on: the loads till it is off put the Next's card in without asking (the control port's)
 void szx_set_trusted(bool on);
+bool szx_is_trusted();
 // the bytes a tape of that name went in with from a save (its file may be gone), and their
 // type; empty for any other tape
 QByteArray szx_carried_tape(const QString& path, QString* ext = nullptr);
@@ -31,3 +32,19 @@ bool media_session(Computer*, int slot);
 // ...one an .szx from elsewhere carried, under the name that file gave it, in since: that
 // name may be any file here, so a save of it goes through the Save dialog
 bool media_foreign(Computer*, int slot);
+
+// A name another machine gave a medium becomes one of this side's: its file name alone, in a
+// folder of the configuration's that is never made, so that whatever looks the name up finds
+// nothing and asks no other machine. True for such a name
+bool media_elsewhere(const QString& path);
+// ...a medium's name as it is shown: such a one's file name, any other whole
+QString media_shown(const QString& path);
+// the slot's medium is a STATE's, or has such a name: no file of this side's
+bool media_not_ours(Computer*, int slot);
+// the bytes a STATE's medium in now under that name came with; empty for any other
+QByteArray media_session_bytes(const QString& path);
+// a network name, on a share the user is not known to use (the snapshot's own, one of an
+// image in now or in Recent): asked about before it is opened
+bool szx_net_strange(const QString& path, const QString& snap);
+QString szx_net_share(const QString& path);	// "//server/share" of such a name: what an answer is for
+QString szx_last_part(const QString& path);	// the file name of any system's path

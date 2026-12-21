@@ -837,6 +837,22 @@ const szxCard* szx_card(void) {
 	return &szxCardLast;
 }
 
+static int ext_card_plain = 0;
+
+void szx_set_plain_card(int on) {
+	ext_card_plain = on;
+}
+
+// a host path of the card's; only its last part when szx_set_plain_card() says so
+static void ext_put_host(szxBuf* d, const char* path) {
+	if (ext_card_plain) {
+		const char* p;
+		for (p = path; *p; p++)
+			if ((*p == '/') || (*p == '\\')) path = p + 1;
+	}
+	ext_put_string(d, path);
+}
+
 static void ext_card_save(szxBuf* b, Computer* comp) {
 	SDCard* sdc = comp->sdc;
 	size_t mark;
@@ -848,7 +864,7 @@ static void ext_card_save(szxBuf* b, Computer* comp) {
 	sb_byte(b, (sdc->vfat ? 1 : 0) | SZX_CARD_CONTENT | ((sdc->vfat && sdc->vfat->own) ? SZX_CARD_OWN : 0));
 	sb_dword(b, 0);			// the old print's place: 0, which a build of before compares with nothing
 	sb_dword(b, 0);
-	ext_put_string(b, sdc->image);
+	ext_put_host(b, sdc->image);
 	int pins = 0;
 	vFat* vf = sdc->vfat;
 	for (i = vf ? vf->node[0].child : -1; i >= 0; i = vf->node[i].next)
@@ -864,13 +880,13 @@ static void ext_card_save(szxBuf* b, Computer* comp) {
 			char* host = (char*)malloc(len);
 			if (host) {
 				snprintf(host, len, "%s/%s", vf->node[i].hroot, vf->node[f].hname);
-				ext_put_string(b, host);
+				ext_put_host(b, host);
 				free(host);
 			} else {
-				ext_put_string(b, vf->node[i].hroot);
+				ext_put_host(b, vf->node[i].hroot);
 			}
 		} else {
-			ext_put_string(b, vf->node[i].hroot);
+			ext_put_host(b, vf->node[i].hroot);
 		}
 		pins--;
 	}

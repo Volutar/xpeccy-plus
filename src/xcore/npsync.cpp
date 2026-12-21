@@ -997,6 +997,7 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_GUESS	8		// frames run on a guess at most
 #define NPL_CATCH_NS	10000000LL	// a frame end runs a replica's frames this long at most
 #define NPL_RESEND_NS	15000000LL	// waiting, the records go again this often
+#define NPL_ALIVE_NS	200000000LL	// nothing sent this long: the emulation's thread stands (np_sync_alive)
 #define NPL_SILENT_NS	3000000000LL	// a peer not heard this long while this side waits for it: gone
 #define NPL_HOLD_WAIT_NS	1000000000LL	// a hold waits for its frame end's records this long at most
 #define NPL_LEAD_AVG	32		// a peer's lead is smoothed over about this many datagrams
@@ -2325,6 +2326,12 @@ void np_sync_idle() {
 	if (npL.state == NPS_OFF) return;
 	npl_take_inbox();
 	npl_keep_alive();
+}
+
+void np_sync_alive() {
+	if (!np_sync_on() || !emu_try_lock()) return;
+	if ((npL.state != NPS_OFF) && (npe_now() - npL.lastSend >= NPL_ALIVE_NS)) np_sync_idle();
+	emu_unlock();
 }
 
 bool np_sync_wait(Computer* comp) {

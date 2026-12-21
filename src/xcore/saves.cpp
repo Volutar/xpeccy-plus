@@ -1,5 +1,6 @@
 #include "saves.h"
 #include "arcpath.h"
+#include "szxmount.h"
 #include "xcore.h"
 #include "../libxpeccy/xlog.h"
 
@@ -99,6 +100,9 @@ void game_hash_ahead(const QString& image) {
 }
 
 static QString game_hash(const QString& image) {
+	// a netplay host's: no file here has that name
+	const QByteArray came = media_session_bytes(image);
+	if (!came.isEmpty()) return QString::fromLatin1(QCryptographicHash::hash(came, QCryptographicHash::Sha1).toHex());
 	qint64 size;
 	QDateTime time;
 	game_file_stamp(image, &size, &time);
@@ -187,6 +191,19 @@ void game_set_save(const QString& save) {
 	game.name = obj.value("name").toString();
 	game.src = GSRC_LOOK;
 	game_stamp();
+}
+
+void game_save_media(const QString& save, Computer* comp) {
+	if (game.image.isEmpty()) return;
+	const QJsonArray paths = saves_game_json(save).value("images").toArray();
+	for (int slot : {4, 0}) {
+		const char* raw = media_path(comp, slot);
+		const QString in = QDir::fromNativeSeparators(QString::fromLocal8Bit(raw ? raw : ""));
+		if (!media_elsewhere(in) || !paths.contains(QJsonValue(in))) continue;
+		game.image = in;
+		game.src = GSRC_LOOK;
+		return;
+	}
 }
 
 xGame game_now() {
@@ -303,7 +320,11 @@ QString saves_dir(bool make) {
 		for (int i = paths.size() - 1; i >= 0; i--) {
 			if (paths.at(i).toString() == img) paths.removeAt(i);
 		}
-		paths.prepend(img);			// the last one first
+		// the last one first; a name from elsewhere is no file to open the game from, so it
+		// goes after the user's own
+		int at = 0;
+		while (media_elsewhere(img) && (at < paths.size()) && !media_elsewhere(paths.at(at).toString())) at++;
+		paths.insert(at, img);
 		while (paths.size() > 8) paths.removeLast();
 		obj.insert("name", game.name);
 		obj.insert("hash", game.hash);

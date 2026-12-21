@@ -368,10 +368,16 @@ int rzxGetHardware(const char* name) {
 	return res;
 }
 
-// The snapshot a recording names instead of carrying: as written, else beside
-// the recording, the way the two are kept together.
+static int (*rzx_name_check)(const char*, const char*) = NULL;
+
+void rzx_set_name_check(int (*fn)(const char*, const char*)) {
+	rzx_name_check = fn;
+}
+
+// The snapshot a recording names instead of carrying: as written, if it may be,
+// else beside the recording, the way the two are kept together.
 static FILE* rzx_open_beside(const char* rzx, const char* snap) {
-	FILE* file = fopen(snap, "rb");
+	FILE* file = (!rzx_name_check || rzx_name_check(rzx, snap)) ? fopen(snap, "rb") : NULL;
 	if (file) return file;
 	const char* base = snap;
 	const char* p;

@@ -4,6 +4,7 @@
 #include "xcore/xcore.h"
 #include "../filer.h"
 #include "xcore/npsync.h"
+#include "xcore/szxmount.h"
 #include "ui_tapeexp.h"
 
 TapeWin::TapeWin(QWidget *par):QDialog(par) {
@@ -81,7 +82,7 @@ void TapeWin::upd(Tape* tape) {
 	const char* path = tape->path ? tape->path : "";
 	if (tapeRaw != path) {
 		tapeRaw = path;
-		ui.tpath->setPath(QString::fromLocal8Bit(path));
+		ui.tpath->setPath(media_shown(QString::fromLocal8Bit(path)));
 	}
 	if (tapeChanged != tape->changed) {
 		tapeChanged = tape->changed;
