@@ -853,6 +853,9 @@ static int ula_burst_adr(Video* vid, int adr) {
 	return MADR(vid->snowBank, (adr & ~0x7f) | vid->snowLow);
 }
 
+// The snow left out of the picture on this side alone: the machine has it all the same
+int vid_snow_hide = 0;
+
 // Returns 1 if the ULA's memory cycle was taken over, which is also the
 // refresh cycle the ram did not get.
 int vid_snow(Video* vid, int r, int bank) {
@@ -861,11 +864,11 @@ int vid_snow(Video* vid, int r, int bank) {
 	// what the snow leaves is for the dots drawn: an undrawn frame walks none
 	switch ((ula_fetch_x(vid, vid->ray.x + vid_lazy_dots(vid), 0) & 15) >> 1) {
 		case ULA_SNOW_PH:
-			vid->snowLow = r & 0x7f;
+			if (!vid_snow_hide) vid->snowLow = r & 0x7f;
 			vid->snowBank = bank;
 			return 1;
 		case ULA_DUP_PH:
-			vid->snowDup = 1;
+			if (!vid_snow_hide) vid->snowDup = 1;
 			return 1;
 	}
 	return 0;

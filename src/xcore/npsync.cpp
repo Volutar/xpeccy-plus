@@ -2483,6 +2483,7 @@ void np_sync_host_start(Computer* comp) {
 	npL.from[0] = 0;
 	npL.state = NPS_HOST;
 	xm_ghost_set(comp, 1);		// before the first STATE: Off in Netplay goes with it
+	xm_snow_keep(comp);		// snow switched off for now is on again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: hosting, the input latched at frame ends");
 }
@@ -2852,6 +2853,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 		npL.peers[peer].heard = npe_now();
 		npL.from[0] = 0;
 		npL.state = (you < 0) ? NPS_OBSERVING : NPS_CATCHING;
+		xm_snow_keep(comp);		// switched off for now here: the machine snows as the host's
 	}
 	memcpy(npTable, st.table, sizeof(npTable));
 	npl_table_seen();
@@ -3110,6 +3112,7 @@ void np_sync_end(Computer* comp) {
 	}
 	if (!npW.on) npc_host_forget();		// hosting on: the card read ahead stays for the next guest
 	xm_ghost_set(comp, 0);		// a guest's own back, Off in Netplay on again
+	xm_snow_keep(comp);		// switched off for now: off in the machine again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the session is over on this side");
 }

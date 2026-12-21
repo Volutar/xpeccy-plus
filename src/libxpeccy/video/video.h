@@ -509,6 +509,7 @@ static inline int vid_cont_hit(Video* vid, int adr, int mreq) {
 	return vid_cont_internal(vid, mreq) && (adr & vid_cont_bit(vid));
 }
 int vid_snow(Video*, int, int);			// cpu refresh cycle: disturb the ULA if it is fetching now
+extern int vid_snow_hide;			// the picture drawn without the snow, the machine as with it
 int vid_float_bus(Video*, int*);		// the byte the ULA has on the bus now, -1 if none
 int vid_atrbyte(Video*);			// the attribute the ULA last fetched, 0xff on the border
 int vid_fntbyte(Video*);			// the font byte text mode last fetched
