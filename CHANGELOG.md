@@ -9,6 +9,11 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Fixed
+
+- **Netplay**: Turn Off for Now in the ULA snow message no longer disconnects a guest; it clears
+  the snow from your own picture only.
+
 ## 2026.12 - 2026-12-20
 
 ### Added
