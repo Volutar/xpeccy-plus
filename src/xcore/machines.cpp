@@ -1619,15 +1619,25 @@ void xm_power_cycle(bool reread) {
 	comp_power_phase(comp);
 }
 
+// a session on, held too: a hold (a pause, Options open) clears np_active() alone
+static int xm_np_session() {
+	return (np_active() || np_sync_on()) ? 1 : 0;
+}
+
 // The machine snows as the user set it unless the snow notice switched it off
 // for the image in use. Only the user's setting is written back (mac_put_all),
-// and Options shows it.
+// and Options shows it. In a netplay session the machine is the same on every
+// side, so a switch-off leaves the snow out of this side's picture only.
 static int snowUser = 0;
 static int snowHeld = 0;
 
+static int snow_wanted() {
+	return snowUser && (!snowHeld || xm_np_session());
+}
+
 void xm_snow_set(Computer* comp, int on) {
 	snowUser = on ? 1 : 0;
-	comp_set_snow(comp, snowUser && !snowHeld);
+	comp_set_snow(comp, snow_wanted());
 }
 
 int xm_snow_user() {return snowUser;}
@@ -1635,17 +1645,13 @@ int xm_snow_held() {return snowHeld;}
 
 void xm_snow_hold(Computer* comp, int off) {
 	snowHeld = off ? 1 : 0;
-	comp_set_snow(comp, snowUser && !snowHeld);
+	vid_snow_hide = snowHeld;
+	comp_set_snow(comp, snow_wanted());
 }
 
 void xm_snow_keep(Computer* comp) {
-	if (comp->flgSNOW != (snowUser && !snowHeld))
-		comp_set_snow(comp, snowUser && !snowHeld);
-}
-
-// a session on, held too: a hold (a pause, Options open) clears np_active() alone
-static int xm_np_session() {
-	return (np_active() || np_sync_on()) ? 1 : 0;
+	int on = snow_wanted();
+	if (comp->flgSNOW != on) comp_set_snow(comp, on);
 }
 
 // a guest takes the host's setting with the held input (io_kbd)

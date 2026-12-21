@@ -1050,6 +1050,7 @@ static struct {
 	long long laterSince;		// ...since
 	int stateAll;			// host: ...every peer, the machine changed (np_event)
 	std::atomic<int> stateWant;	// host: np_event from any thread, into stateAll at a frame end
+	int again;			// host: an AGAIN goes behind the next STATE to all
 	int release[NP_SLOTS];		// host: the slot's player is gone, what it held goes up...
 	int releaseAt[NP_SLOTS];	// ...in its first record no one made from this frame (INT_MAX: the next frame end)
 	int releasedAt[NP_SLOTS];	// ...and the frame end that record went to (-1 none)
@@ -1796,6 +1797,25 @@ static uint32_t npl_card_serial() {
 	return s;
 }
 
+static void npl_again_send() {
+	npL.again = 0;
+	npwPut o;
+	o.u8(NPW_AGAIN);
+	for (auto& it : npL.peers)
+		if (it.second.admitted && !it.second.gone) npl_send(it.first, o.b, true);
+}
+
+// host: a game starts from here. Told behind the STATE that brings it: before it, a guest
+// would start over on the old one
+void np_sync_again() {
+	emu_lock();
+	if (npL.host && (npL.state != NPS_OFF)) {
+		if (npL.stateWant || npL.stateAll || npL.holding) npL.again = 1;
+		else npl_again_send();
+	}
+	emu_unlock();
+}
+
 // the host, as a frame end's machine is kept: a STATE to whoever wants one
 static void npl_after_keep(Computer* comp, int cur) {
 	if (npL.stateFor.empty() && !npL.stateAll) return;
@@ -1851,6 +1871,7 @@ static void npl_after_keep(Computer* comp, int cur) {
 			npL.cardSent[it.first] = {bytes, msg.size(), serial};
 		}
 	}
+	if (npL.again && npL.stateAll) npl_again_send();
 	npL.stateFor.clear();
 	npL.stateAll = 0;
 	npL.roleJump = 0;
@@ -2385,6 +2406,7 @@ static void npl_reset() {
 	npL.stateLater.clear();
 	npL.stateAll = 0;
 	npL.stateWant.store(0);
+	npL.again = 0;
 	npL.lastSend = 0;
 	npL.waitUntil = 0;
 	npL.stallSince = 0;
@@ -2483,6 +2505,7 @@ void np_sync_host_start(Computer* comp) {
 	npL.from[0] = 0;
 	npL.state = NPS_HOST;
 	xm_ghost_set(comp, 1);		// before the first STATE: Off in Netplay goes with it
+	xm_snow_keep(comp);		// snow switched off for now is on again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: hosting, the input latched at frame ends");
 }
@@ -2852,6 +2875,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 		npL.peers[peer].heard = npe_now();
 		npL.from[0] = 0;
 		npL.state = (you < 0) ? NPS_OBSERVING : NPS_CATCHING;
+		xm_snow_keep(comp);		// switched off for now here: the machine snows as the host's
 	}
 	memcpy(npTable, st.table, sizeof(npTable));
 	npl_table_seen();
@@ -3110,6 +3134,7 @@ void np_sync_end(Computer* comp) {
 	}
 	if (!npW.on) npc_host_forget();		// hosting on: the card read ahead stays for the next guest
 	xm_ghost_set(comp, 0);		// a guest's own back, Off in Netplay on again
+	xm_snow_keep(comp);		// switched off for now: off in the machine again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: the session is over on this side");
 }

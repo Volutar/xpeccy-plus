@@ -44,6 +44,7 @@ enum {
 			// [0][serial 4][parts varint][deflated bytes varint], then each part
 			// [1][serial 4][part varint][deflated]
 	NPW_CARDWANT,	// guest: [serial 4][n varint]{[part varint]} the parts a STATE of serial lacks
+	NPW_AGAIN,	// host: a new game starts, behind its STATE: a guest's snow notice starts again
 };
 
 // a slot; none, its pointer shown (navigator); none. A navigator with a slot: a player drawing

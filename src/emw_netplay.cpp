@@ -307,6 +307,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		if (!g.bad) netPenIn(peer, on);
 		return;
 	}
+	if ((type == NPW_AGAIN) && (st.role == NP_ROLE_GUEST)) {
+		xlog(XLG_NET, XLL_INFO, "netplay: a game starts on the host: the snow notice again");
+		snowRestart();
+		return;
+	}
 	if ((type == NPW_WAIT) && (st.role == NP_ROLE_GUEST)) {
 		netWaitIn(msg.data() + 1, msg.size() - 1);
 		return;
@@ -462,7 +467,14 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		if (ok) {
 			// in the game: the machine it had before stays known for the session's end
-			if (netHomeMac.empty()) netHomeMac = netOwnMac.empty() ? conf.macId : netOwnMac;
+			if (netHomeMac.empty()) {
+				netHomeMac = netOwnMac.empty() ? conf.macId : netOwnMac;
+				snowRestart();		// the host's game now, not its own
+				const Computer* comp = conf.zx;
+				snowJoined.clear();
+				if (comp->tape->path) snowJoined << QString::fromLocal8Bit(comp->tape->path);
+				if (comp->dif->flp[0]->path) snowJoined << QString::fromLocal8Bit(comp->dif->flp[0]->path);
+			}
 			netOwnMac.clear();
 			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
@@ -830,6 +842,8 @@ void MainWin::netUpdate() {
 			netHomeMac.clear();
 			if (conf.netplay.endOwn) {
 				setMachine(home);
+				snowJoined.clear();
+				snowRestart();
 				netBorrowSaid = true;
 				if ((conf.macId != home) || xm_borrowed())
 					statusBar->showMessage(QString(" Your machine %0 is missing. The host's settings stay until you pick another machine ")

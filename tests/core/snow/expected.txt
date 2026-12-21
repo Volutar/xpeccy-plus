@@ -1,0 +1,13 @@
+== hide
+ZX48, early ULA: it snows, and shows: ok
+ZX48, early ULA: hidden: the picture of a machine without snow: ok
+ZX48, early ULA: hidden: the machine as with the snow: ok
+ZX48, late ULA: it snows, and shows: ok
+ZX48, late ULA: hidden: the picture of a machine without snow: ok
+ZX48, late ULA: hidden: the machine as with the snow: ok
+ZX128, early ULA: it snows, and shows: ok
+ZX128, early ULA: hidden: the picture of a machine without snow: ok
+ZX128, early ULA: hidden: the machine as with the snow: ok
+ZX128, late ULA: it snows, and shows: ok
+ZX128, late ULA: hidden: the picture of a machine without snow: ok
+ZX128, late ULA: hidden: the machine as with the snow: ok

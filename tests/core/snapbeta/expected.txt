@@ -32,3 +32,6 @@ Fuse SZX, drive empty, fast disk access: HLD after the load 1, 8 s on 1: ok
 == bounds
 a read with DRQ up, the file's hold 2000000000: 3000 ms on, turning, status 06: ok
 a read with DRQ up, the file's wait -2147483648: 1000 ms on, turning, status 06: ok
+== allram
+a 48K as a file: 3 pages, the RAM its own pages only: ok
+a 48K as a STATE: 8 pages, the RAM all there: ok

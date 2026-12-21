@@ -183,6 +183,8 @@ bool np_sync_state_pre(Computer*, const npSyncState&);
 bool np_sync_state_in(Computer*, int peer, const npSyncState&);
 // the session over on this side (out of the lock)
 void np_sync_end(Computer*);
+// host: a game starts from here (a reset, another image): the guests' snow notices start again
+void np_sync_again();
 // host: the Next's card read ahead while hosting, so a guest's STATE finds it read (out of the
 // lock; on again does nothing, off waits for the reader and forgets the card)
 void np_sync_card_ahead(bool on);

@@ -20,6 +20,9 @@
 //		another file's: a byte's budget (hold) of 2e9 ns, a pause (wait) of INT_MIN; the
 //		read loaded from it ends, with no one taking the bytes
 //
+//	allram	a 48K with something in every page: as a file its .szx has the 48K's three pages,
+//		as a netplay STATE (szx_set_all_ram) it brings all the RAM a checksum takes
+//
 //	snapbeta-bench ROMDIR TMPDIR
 
 #include <limits.h>
@@ -435,6 +438,41 @@ static void bounds(void) {
 	fdcFlag &= ~FDC_FAST;
 }
 
+static Computer* machine48(int fill) {
+	Computer* comp = compCreate();
+	compSetHardware(comp, "ZX48");
+	memSetSize(comp->mem, MEM_64K, MEM_16K);	// as the machine file's 48
+	compReset(comp, RES_48);
+	size_t n = mem_ram_extent(comp->mem);
+	for (size_t i = 0; i < n; i++)
+		comp->mem->ramData[i] = fill ? (unsigned char)(i * 7 + (i >> 14) * 31 + 1) : 0;
+	return comp;
+}
+
+static void allram(void) {
+	printf("== allram\n");
+	for (int all = 0; all < 2; all++) {
+		Computer* src = machine48(1);
+		Computer* comp = machine48(0);
+		szxBuf b;
+		szx_set_all_ram(all);
+		int err = (szx_build(src, &b) != ERR_OK) || b.fail;
+		szx_set_all_ram(0);
+		int pages = 0;
+		for (size_t i = 8; !err && (i + 8 <= b.len); i += 8 + get32(b.data + i + 4))
+			if (!memcmp(b.data + i, "RAMP", 4)) pages++;
+		err = err || (loadSZX_buf(comp, b.data, b.len) != ERR_OK);
+		int same = !err && !memcmp(comp->mem->ramData, src->mem->ramData, mem_ram_extent(src->mem));
+		char name[128];
+		snprintf(name, sizeof(name), "a 48K as a %s: %d pages, the RAM %s", all ? "STATE" : "file", pages,
+			same ? "all there" : "its own pages only");
+		check(name, !err && (all ? same : (pages == 3)));
+		free(b.data);
+		compDestroy(comp);
+		compDestroy(src);
+	}
+}
+
 int main(int argc, char** argv) {
 	if (argc < 3) {
 		fprintf(stderr, "snapbeta-bench ROMDIR TMPDIR\n");
@@ -448,6 +486,7 @@ int main(int argc, char** argv) {
 	inside();
 	midload();
 	bounds();
+	allram();
 	remove(trd);
 	return failures ? 1 : 0;
 }

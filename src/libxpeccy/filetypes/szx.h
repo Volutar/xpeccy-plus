@@ -83,6 +83,8 @@ void szx_set_foreign(int mask);
 int szx_foreign_of(int kind, int drive);
 // ...as the last file says, from that record (szx_ext.c)
 void szx_media_foreign(int kind, int drive);
+// for a netplay STATE: every RAM page the checksum takes, past the model's own too
+void szx_set_all_ram(int on);
 
 // Our own data, in the creator block (szx_ext.c). find: where it starts in a
 // creator block's own data, NULL when the block is someone else's.

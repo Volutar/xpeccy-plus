@@ -546,11 +546,12 @@ int xm_own_reset();			// ...and what that is now, whatever a snapshot set for th
 int xm_power_count();		// power cycles so far: something to notice one by
 // ULA snow as the user set it (machine file, Options), and a switch-off for the
 // image in use that is never written anywhere: the snow notice's "for now"
+// (in a netplay session, in this side's picture only)
 void xm_snow_set(Computer*, int on);
 int xm_snow_user();
 void xm_snow_hold(Computer*, int off);
 int xm_snow_held();
-void xm_snow_keep(Computer*);		// a state loaded back carries its own flag: put the session's back
+void xm_snow_keep(Computer*);		// the flag as it should be now: after a state loaded back, a netplay session's start and end
 // the keyboard's ghosting as the machine's wiring and conf.kbdGhost say, session: in netplay
 void xm_ghost_set(Computer*, int session);
 // the user's pick of conf.kbdGhost (KBG_*): a host's guests take it with a STATE

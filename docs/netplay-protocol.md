@@ -273,7 +273,8 @@ parts the guest lacks.
   slot's records known to 4][what they hold: a record][card]`
   (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
   what the slot holds as one record pressing all of it, on its records to that frame end) -
-  the records of that frame end beside it, and the SZX with its tape and disks in it. Every record
+  the records of that frame end beside it, and the SZX with its tape and disks in it and every
+  RAM page the checksum takes, past the model's own too (a 128K snapshot on a 48K fills some). Every record
   before the frame is known from it on: nothing earlier is run again. The host's own change to the
   machine (a reset, a file, a poke, the clock, the tape's buttons) is a STATE to every guest, at
   a frame end none of them can have made final yet: two past the last record of the host's they
@@ -336,6 +337,9 @@ parts the guest lacks.
   it sent before is through; a request of an older STATE than the last it sent that guest, or
   one while another is being answered, is let be, and a guest that asks more than three times
   running is let go.
+- `AGAIN` (16), host: a new game starts (a reset, another image or machine), sent behind the
+  `STATE` that brings it. Each guest's ULA snow message starts again and its Turn Off for Now
+  ends. An older guest ignores the message.
 
 Under these messages, the link pings every 250 ms; the share of the last 60 pings with no
 answer (the 4 newest left out, still on their way) is its loss. The stream goes in fragments of
