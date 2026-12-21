@@ -32,6 +32,7 @@
 #include "xcore/pacing.h"
 #include "xcore/vscalers.h"
 #include "xcore/vfat_scan.h"
+#include "xcore/szxmount.h"
 
 #define TB_MIME "application/x-xpeccy-toolbar-item"
 
@@ -1234,7 +1235,7 @@ void MainWin::updateStatus() {
 	} else {
 		sbTapeBar->setValue(0);		// past the last block, or recording
 	}
-	QString tip = got ? QString::fromLocal8Bit(tape->path ? tape->path : "") : QString("empty");
+	QString tip = got ? media_shown(QString::fromLocal8Bit(tape->path)) : QString("empty");
 	if (sbTapeBox->toolTip() != tip) sbTapeBox->setToolTip(tip);	// a change is an event
 	// the drives the machine is set to have; out under the divMMC, dim and struck through
 	bool out = comp->dif->out;
@@ -1244,7 +1245,7 @@ void MainWin::updateStatus() {
 		sbDisk[i]->setEnabled(!out);
 		diskIconShow(i);
 		QString tip = out ? QString("Unavailable while divMMC is enabled")
-			: flp->insert ? QString::fromLocal8Bit(flp->path ? flp->path : "") : QString("empty");
+			: flp->insert ? media_shown(QString::fromLocal8Bit(flp->path)) : QString("empty");
 		if (sbDiskBox[i]->toolTip() != tip) sbDiskBox[i]->setToolTip(tip);
 	}
 	bool slot = comp_has_sd(comp);

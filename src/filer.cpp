@@ -38,6 +38,7 @@
 #include <QMutex>
 #include <QPointer>
 #include <QPushButton>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QScreen>
 #include <QScrollBar>
@@ -444,18 +445,34 @@ static QString carry_words(Computer* comp) {
 	return tape ? QString("tape") : disks ? d : QString();
 }
 
+// A medium's name as the guests of a session get it: "<number>/<file name>", the folders are
+// this side's business. Each path has a number of its own, so two files of one name differ;
+// the first is random, so those of another run or host differ too
+static QByteArray link_plain(const QString& path) {
+	static const int first = QRandomGenerator::global()->bounded(1, 1000000000);
+	static QMap<QString, int> seen;
+	const QString name = QDir::fromNativeSeparators(path);
+	if (!seen.contains(name)) seen.insert(name, first + seen.size());
+	return QString("%1/%2").arg(seen.value(name)).arg(name.section('/', -1)).toLocal8Bit();
+}
+
 // the file in memory, with the images the machine has in linked by name; carry:
-// the tape and the disks inside it too, the disks as the drives hold them
-static int build_szx(Computer* comp, szxBuf* b, bool carry = false) {
+// the tape and the disks inside it too, the disks as the drives hold them; plain: no
+// folder of this side's named
+static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain = false) {
 	QByteArray tape;
 	QByteArray disk[4];
 	const char* dptr[4];
+	auto link = [plain](const char* raw) {
+		const QString path = QString::fromLocal8Bit(raw);
+		return (plain && !path.isEmpty()) ? link_plain(path) : QDir::toNativeSeparators(path).toLocal8Bit();
+	};
 	if (comp->tape->path && comp->tape->blkCount)
-		tape = QDir::toNativeSeparators(QString::fromLocal8Bit(comp->tape->path)).toLocal8Bit();
+		tape = link(comp->tape->path);
 	for (int i = 0; i < 4; i++) {
 		Floppy* flp = comp->dif->flp[i];
 		if (flp->insert && flp->path)
-			disk[i] = QDir::toNativeSeparators(QString::fromLocal8Bit(flp->path)).toLocal8Bit();
+			disk[i] = link(flp->path);
 		dptr[i] = disk[i].isEmpty() ? NULL : disk[i].constData();
 	}
 	QByteArray tbytes;
@@ -485,7 +502,9 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false) {
 	szx_set_links(tape.isEmpty() ? NULL : tape.constData(), dptr);
 	szx_set_foreign(foreign);
 	szx_set_machine(conf.macId.c_str());
+	szx_set_plain_card(plain);
 	int res = szx_build(comp, b);
+	szx_set_plain_card(0);
 	szx_set_links(NULL, NULL);
 	szx_set_carry(NULL, NULL);
 	szx_set_foreign(0);
@@ -622,6 +641,18 @@ static bool pin_put(Computer* comp, const QString& dir, const QString& name, con
 	return true;
 }
 
+// a Yes or No about what a file being opened names, No unless said otherwise
+static bool file_ask(const char* title, const QString& text) {
+	int held = pause_has(PR_FILE);
+	pause_add(PR_FILE);
+	QMessageBox box(QMessageBox::Question, title, text, QMessageBox::Yes | QMessageBox::No, fileDlgParent);
+	box.setTextFormat(Qt::PlainText);	// the names in it are the file's own
+	box.setDefaultButton(QMessageBox::No);
+	const bool yes = (box.exec() == QMessageBox::Yes);
+	if (!held) pause_del(PR_FILE);
+	return yes;
+}
+
 // A card or a folder the snapshot names goes on only if the user says so: a file from
 // elsewhere may name any file or folder of theirs, and the program in it writes to the card.
 // Asked once a load (asked: -1 not yet), of the card, the folder, or both; a run with no
@@ -637,12 +668,7 @@ static bool card_ask(int* asked, bool ask, const QString& card, const QString& f
 				: folder.isEmpty() ? QString("This snapshot uses the SD card \"%0\".").arg(c)
 				: QString("This snapshot uses the SD card \"%0\" and the folder \"%1\".").arg(c, f);
 			text += "\nAllow it? The program in the snapshot can change the files there.";
-			int held = pause_has(PR_FILE);
-			pause_add(PR_FILE);
-			QMessageBox box(QMessageBox::Question, "SZX snapshot", text, QMessageBox::Yes | QMessageBox::No, fileDlgParent);
-			box.setDefaultButton(QMessageBox::No);
-			*asked = (box.exec() == QMessageBox::Yes) ? 1 : 0;
-			if (!held) pause_del(PR_FILE);
+			*asked = file_ask("SZX snapshot", text) ? 1 : 0;
 		}
 		if (!*asked) {
 			QString what = card.isEmpty() ? "folder " + folder : folder.isEmpty() ? "card " + card : "card " + card + " and folder " + folder;
@@ -650,6 +676,55 @@ static bool card_ask(int* asked, bool ask, const QString& card, const QString& f
 		}
 	}
 	return *asked == 1;
+}
+
+static bool net_ask(const char* title, const char* what, const QString& path) {
+	if (as_headless) return true;
+	const QString name = QDir::toNativeSeparators(path);
+	const bool yes = file_ask(title, QString("%0:\n%1\n\nOpen it? Choose Yes only if you know that computer.").arg(what, name));
+	if (!yes) xlog(XLG_FILE, XLL_INFO, "%s: %s not opened, the user said no", title, name.toUtf8().constData());
+	return yes;
+}
+
+bool szx_net_ask(const QString& path) {
+	return net_ask("SZX snapshot", "This snapshot uses an image on another computer", path);
+}
+
+static QSet<QString> rzxNetYes;		// the shares the user let recordings open snapshots from
+
+static int rzx_name_ok(const char* rzx, const char* snap) {
+	const QString name = QString::fromLocal8Bit(snap);
+	return as_headless || szx_is_trusted() || !szx_net_strange(name, QString::fromLocal8Bit(rzx)) || rzxNetYes.contains(szx_net_share(name));
+}
+
+static const bool rzxNameCheck = (rzx_set_name_check(rzx_name_ok), true);
+
+bool rzx_net_ask(const QString& path) {
+	if (!path.endsWith(".rzx", Qt::CaseInsensitive)) return true;
+	QString err;
+	const QString local = arc_local(path, &err);
+	const QByteArray raw = local.toLocal8Bit();
+	rzxInfo inf;
+	bool ok = true;
+	if (!local.isEmpty() && (rzx_info(raw.constData(), &inf, 0) == ERR_OK)) {
+		for (int i = 0; (i < inf.count) && ok; i++) {
+			const rzxBlock* blk = &inf.blk[i];
+			if ((blk->id != 0x30) || !(blk->flags & 1) || rzx_name_ok(raw.constData(), blk->text)) continue;
+			const QString name = QString::fromLocal8Bit(blk->text);
+			if (QFileInfo::exists(QFileInfo(local).dir().filePath(szx_last_part(name)))) continue;
+			ok = net_ask("RZX recording", "This recording uses a snapshot on another computer", name);
+			if (ok) rzxNetYes.insert(szx_net_share(name));
+		}
+		rzx_info_free(&inf);
+	}
+	return ok;
+}
+
+// the card is not what it was when the snapshot was saved
+static bool card_changed(Computer* comp, const szxCard* c) {
+	bool changed = c->print && (sdc_dir_print(comp->sdc) != c->print);
+	if (changed) xlog(XLG_FILE, XLL_WARN, "szx: the SD card is not as it was when the snapshot was saved");
+	return changed;
 }
 
 // The Next's SD card a snapshot ran from: in, as the file names it, with the folder of a
@@ -665,6 +740,10 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		return comp->sdc->image && (QFileInfo(QString::fromLocal8Bit(comp->sdc->image)).canonicalFilePath() == QFileInfo(path).canonicalFilePath());
 	};
 	int asked = -1;		// card_ask's answer
+	// a network name is not even looked at before the user says so
+	const QString pinned = c->pins ? QString::fromUtf8(c->pin[0].host) : QString();
+	if (ask && (szx_net_strange(path, snap) || szx_net_strange(pinned, snap)) && !(load && card_ask(&asked, ask, path, pinned)))
+		return card_changed(comp, c);
 	// a program's own card (said so since; before, a card with a folder put on in a release),
 	// made again with the user's set aside: with the folder, or - a program inside System/Next
 	// that ran on it with nothing put on - bare
@@ -723,9 +802,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 			else if (sys) xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
 		}
 	}
-	bool changed = c->print && (sdc_dir_print(comp->sdc) != c->print);
-	if (changed) xlog(XLG_FILE, XLL_WARN, "szx: the SD card is not as it was when the snapshot was saved");
-	return changed;
+	return card_changed(comp, c);
 }
 
 static int load_next(Computer* comp, const char* name, int snx) {
@@ -1983,7 +2060,7 @@ int load_file(Computer* comp, const char* name, int id, int drv) {
 	if (inf && inf->ch && !comp->dif->flp[drv & 3]->fitted) {
 		err = ERR_NO_DRIVE;
 	} else if (inf && inf->load) {
-		if (replace_ok(comp, inf, drv) != ERR_OK) {		// a failed save has been shown
+		if (((inf->id == FL_RZX) && !rzx_net_ask(path)) || (replace_ok(comp, inf, drv) != ERR_OK)) {	// a failed save has been shown
 			err = ERR_CANCEL;
 		} else {
 			if (inf->id == FL_RZX)
@@ -2259,10 +2336,10 @@ xMediaOpen media_last_open() {
 }
 
 // Reload after a save is put back: the game the title names, on the save's machine; a
-// machine's save names none, and Reload keeps to the file it had
+// machine's save names none, and Reload keeps to the file it had, as with a name from elsewhere
 static void media_follow_game() {
 	const QString img = game_image();
-	if (img.isEmpty()) return;
+	if (img.isEmpty() || media_elsewhere(img)) return;
 	if (!media_last.path.isEmpty() && same_image(img, media_last.path)) {
 		media_last.pinned = true;	// opened before: into the same drive, run or not
 		return;
@@ -2458,7 +2535,8 @@ static bool file_can_save(Computer* comp, const char* path) {
 // elsewhere named (media_foreign) under its name
 int save_back(Computer* comp, const char* path, int id, int drv) {
 	const int slot = (id == FG_TAPE) ? 4 : (drv & 3);
-	if (media_session(comp, slot))		// the host's name: where it goes is the user's to say
+	// another machine's name: where it goes is the user's to say
+	if (media_not_ours(comp, slot))
 		return save_file(comp, "", id, drv, 0, QFileInfo(QString::fromLocal8Bit(path)).fileName());
 	if (file_can_save(comp, path)) {
 		QString file = QString::fromLocal8Bit(path);
@@ -2565,7 +2643,7 @@ static int quick_put(Computer* comp, quickKept* k) {
 bool np_szx_take(Computer* comp, std::vector<unsigned char>* out) {
 	szxBuf b;
 	szx_set_all_ram(1);
-	int res = build_szx(comp, &b, true);
+	int res = build_szx(comp, &b, true, true);
 	szx_set_all_ram(0);
 	if (res != ERR_OK) return false;
 	out->assign(b.data, b.data + b.len);
@@ -2591,8 +2669,9 @@ int quick_load(Computer* comp, const QString& path) {
 	szx_set_exact(false);
 	if (res) {
 		cheats_forget();
+		media_follow_game();		// the user's own copy, before the game takes the drive's name
+		game_save_media(path, comp);
 		last_snapshot = game_image();	// the title names the game, not the save
-		media_follow_game();
 	}
 	emu_unlock();
 	return res;
@@ -2643,7 +2722,8 @@ QString file_ask_save(const char* title, const char* filter, const char* ext, co
 	if (suggest.isEmpty()) {
 		filer->setDirectory(conf.lastDir.c_str());
 	} else {
-		filer->setDirectory(QFileInfo(suggest).absolutePath());
+		const QString dir = QFileInfo(suggest).absolutePath();
+		filer->setDirectory(QDir(dir).exists() ? dir : QString(conf.lastDir.c_str()));
 		filer->selectFile(QFileInfo(suggest).fileName());
 	}
 	filer->setHistory(QStringList());

@@ -220,6 +220,11 @@ void media_rename(Computer* comp, const QString& local, const QString& path);
 int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv);
 int as_kind_of(int ftype);
 bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap, bool ask);
+// whether a snapshot from elsewhere may open an image under a network name: the user's to say
+bool szx_net_ask(const QString& path);
+// the same for the outside snapshots an .rzx names, before the file is looked into for its
+// machine; true for any other file. A Yes holds until the program closes
+bool rzx_net_ask(const QString& path);
 // the Drives menu and the Disk manager name what is in a drive alike
 QString drive_media(const char* path, bool in);
 int drive_count(Computer*);

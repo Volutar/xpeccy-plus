@@ -120,6 +120,9 @@ bool np_sync_mouse_mine();
 void np_sync_hands(int on);
 // paused here: what came is taken and the others hear this side (its silence rule runs)
 void np_sync_idle();
+// ...by the gui's timer: while a dialog of a load has the machine locked, the emulation's
+// thread, which does the above, stands, and the others would end the session in 3 s
+void np_sync_alive();
 // host: a slot's rule, everyone's from the next frame end (the machine goes to all again)
 void np_sync_set_rule(int slot, const npSlotRule& rule);
 

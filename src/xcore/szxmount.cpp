@@ -10,9 +10,11 @@
 #include "../filer.h"
 #include "../libxpeccy/filetypes/szx.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QMap>
 #include <QRegularExpression>
 
 #include <string.h>
@@ -43,8 +45,12 @@ void szx_set_trusted(bool on) {
 	szx_trusted = on;
 }
 
+bool szx_is_trusted() {
+	return szx_trusted;
+}
+
 // A netplay STATE: media the host has none of come out, and no name of the host's is
-// looked up or opened here - its names are only what the drives say
+// looked up or opened here - the drives get names of this side's for them (elsewhere_name)
 static bool szx_session = false;
 
 // one of the program's own saves (quick saves, autosaves): a file in a machine's or a game's
@@ -93,6 +99,34 @@ static struct {
 
 bool media_foreign(Computer* comp, int slot) {
 	return foreignMedia[slot].on && (foreignMedia[slot].gen == media_gen(comp, slot));
+}
+
+static QString elsewhere_root() {
+	return QDir::cleanPath(QDir(QString::fromLocal8Bit(conf.path.confDir.c_str())).absoluteFilePath("not-here")) + "/";
+}
+
+bool media_elsewhere(const QString& path) {
+	// by its form: a save may come from before the configuration's folder was moved
+	static const QRegularExpression form("/not-here/[0-4]-[0-9a-f]{8}/[^/]+$");
+	return form.match(QDir::fromNativeSeparators(path)).hasMatch();
+}
+
+bool media_not_ours(Computer* comp, int slot) {
+	const char* path = media_path(comp, slot);
+	return media_session(comp, slot) || (path && media_elsewhere(QString::fromLocal8Bit(path)));
+}
+
+QString media_shown(const QString& path) {
+	return media_elsewhere(path) ? path.section('/', -1) : path;
+}
+
+QByteArray media_session_bytes(const QString& path) {
+	const QByteArray raw = path.toLocal8Bit();
+	for (int slot = 0; slot < 5; slot++) {
+		const char* in = media_path(conf.zx, slot);
+		if (in && (raw == in) && media_session(conf.zx, slot)) return sessionMedia[slot].bytes;
+	}
+	return QByteArray();
 }
 
 static int media_slot(const szxMedia* m) {
@@ -175,18 +209,96 @@ static QString szx_carried_ext(Computer* comp, const szxMedia* m) {
 	return szx_type_of(comp, m, "image." + ext) ? ext : QString();
 }
 
-// a name as a carried image's file is named here: its last part without the extension,
-// in letters and digits of any script, "-" and "_"; never a Windows device's (COM1.tap is
-// the port, and so is COM with a superscript digit)
-static QString szx_host_base(const QString& link) {
-	static const QRegularExpression device("^(con|prn|aux|nul|com[0-9\\x{00b9}\\x{00b2}\\x{00b3}]|lpt[0-9\\x{00b9}\\x{00b2}\\x{00b3}])$",
+// a Windows device's name, whatever follows its first dot: COM1.tap is the port, and so is
+// COM with a superscript digit
+static bool szx_device_name(const QString& name) {
+	static const QRegularExpression device("^(con|prn|aux|nul|conin\\$|conout\\$|com[0-9\\x{00b9}\\x{00b2}\\x{00b3}]|lpt[0-9\\x{00b9}\\x{00b2}\\x{00b3}])$",
 		QRegularExpression::CaseInsensitiveOption);
-	QString base = link.section('/', -1).section('\\', -1);
+	return device.match(name.section('.', 0, 0).trimmed()).hasMatch();
+}
+
+// the file's name of another machine's path, whichever separators that one has
+QString szx_last_part(const QString& link) {
+	return link.section('/', -1).section('\\', -1);
+}
+
+// The name of this side's for a medium another machine named (see media_elsewhere()):
+// <configuration>/not-here/<slot>-<hash of that name>/<its file name>. The same name always
+// gives the same one, so the next STATE's medium is known as the one in; the hash keeps
+// apart two that have one file name
+static QString elsewhere_name(int slot, const QString& link) {
+	QString file = szx_last_part(link);
+	for (QChar& ch : file)
+		if ((!ch.isPrint() && !ch.isSurrogate()) || QString("<>:\"|?*").contains(ch)) ch = '_';
+	if (file.size() > 100) file = file.left(80) + file.right(20);
+	while (file.endsWith('.') || file.endsWith(' ')) file.chop(1);
+	if (file.isEmpty()) file = "image";
+	if (szx_device_name(file)) file.prepend('_');
+	const QByteArray tag = QCryptographicHash::hash(link.toUtf8(), QCryptographicHash::Sha1).toHex().left(8);
+	return elsewhere_root() + QString("%1-%2/%3").arg(slot).arg(QString::fromLatin1(tag), file);
+}
+
+// with "/" alone; Qt's own call takes a \\?\ off too, and fopen() is given the name whole
+static QString szx_slashes(QString path) {
+#ifdef _WIN32
+	path.replace('\\', '/');
+#endif
+	return path;
+}
+
+// a name Windows would take to another machine or a device: //server/share, //?/UNC/... or the
+// NT form of one ("\?" there: "??/" is a trigraph). A plain //?/C:/... is this computer's
+static bool szx_net_name(const QString& path) {
+	static const QRegularExpression local("^//\\?/[a-z]:/", QRegularExpression::CaseInsensitiveOption);
+	const QString name = szx_slashes(path);
+	if (local.match(name).hasMatch() && !name.split('/').contains("..")) return false;
+	for (const QString& one : {name, QDir::cleanPath(name)})
+		if (one.startsWith("//") || one.startsWith("/?\?/")) return true;
+	return false;
+}
+
+// "//server/share" of a network name, "" for any other; one that does not say it plainly
+// (a device's, a redirector's ";...", one with "..") stands for itself alone
+QString szx_net_share(const QString& path) {
+	static const QRegularExpression unc("^/[/?][?.]/+unc/+", QRegularExpression::CaseInsensitiveOption);
+	QString name = szx_slashes(path).toLower();
+	if (!szx_net_name(name)) return QString();
+	name.replace(unc, "//");
+	const QStringList part = name.split('/');
+	const bool plain = name.startsWith("//") && (part.size() > 4) && !part.contains("..")
+		&& !QStringList({"", ".", "?"}).contains(part[2]) && !QStringList({"", "."}).contains(part[3])
+		&& !part[2].startsWith(';') && !part[3].startsWith(';');
+	return plain ? "//" + part[2] + "/" + part[3] : name;
+}
+
+// a share the user goes to anyway: the snapshot is on it, or an image in now or in Recent
+static bool szx_net_known(const QString& path, const QString& snap) {
+	const QString share = szx_net_share(path);
+	if (szx_net_share(snap) == share) return true;
+	const char* card = conf.zx->sdc ? conf.zx->sdc->image : NULL;
+	if (card && (szx_net_share(QString::fromLocal8Bit(card)) == share)) return true;
+	for (int slot = 0; slot < 5; slot++) {
+		const char* in = media_path(conf.zx, slot);
+		if (in && (szx_net_share(QString::fromLocal8Bit(in)) == share)) return true;
+	}
+	for (const QString& one : conf.recentList)
+		if (szx_net_share(one) == share) return true;
+	return false;
+}
+
+bool szx_net_strange(const QString& path, const QString& snap) {
+	return szx_net_name(path) && !szx_net_known(path, snap);
+}
+
+// a name as a carried image's file is named here: its last part without the extension,
+// in letters and digits of any script, "-" and "_"; never a Windows device's
+static QString szx_host_base(const QString& link) {
+	QString base = szx_last_part(link);
 	if (base.lastIndexOf('.') > 0) base.truncate(base.lastIndexOf('.'));
 	base.truncate(64);
 	for (QChar& ch : base)
 		if (!ch.isLetterOrNumber() && (ch != '-') && (ch != '_')) ch = '_';
-	return (base.isEmpty() || device.match(base).hasMatch()) ? QString("image") : base;
+	return (base.isEmpty() || szx_device_name(base)) ? QString("image") : base;
 }
 
 // a file written for the drive, removed unless it is kept as the drive's own
@@ -199,7 +311,8 @@ struct szxTemp {
 // not resolve is looked for beside the snapshot, as Spectaculator writes plain names too; a
 // carried image is written out to a file first, and goes in under the name it had when the
 // file says it. A file from elsewhere may say any name here: its images are saved through the
-// Save dialog (media_foreign). See szx_exact for what is left in. A carried disk is unsaved if
+// Save dialog (media_foreign), and a network name in it is followed only if the user says so
+// (szx_net_ask). See szx_exact for what is left in. A carried disk is unsaved if
 // it was when saved, or if its file is gone: the question on exit is where it gets back to a
 // file.
 // Nothing is taken out for what the snapshot did not have, but in a session.
@@ -216,6 +329,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 	int named = 0;		// drives the snapshot's disk went into (bit 4: the tape)
 	int put = 0;		// media in
 	const bool foreign = count && szx_foreign(snap);
+	QMap<QString, bool> netAsked;		// the user's answers, by share
 	for (int i = 0; i < count; i++) {
 		const szxMedia* m = &med[i];
 		const int slot = media_slot(m);
@@ -227,6 +341,11 @@ int szx_mount(Computer* comp, const QString& snap) {
 			xlog(XLG_FILE, XLL_WARN, "szx: %s not carried, not opened", m->path);
 			continue;
 		}
+		const bool theirs = !szx_session && (foreign || m->foreign);
+		const bool strange = theirs && szx_net_strange(link, snap);
+		// (a "<": tooltips show a name as it is, and would take it for formatting)
+		if (m->data && !link.isEmpty() && (szx_session || strange || (theirs && link.contains('<'))))
+			link = elsewhere_name(slot, link);
 		const QString ext = szx_carried_ext(comp, m);
 		if (m->data && ext.isEmpty()) {
 			xlog(XLG_FILE, XLL_WARN, "szx: a carried %s of type \"%.15s\", not one this machine reads", (m->kind == SZX_MED_TAPE) ? "tape" : "disk", m->ext);
@@ -234,8 +353,9 @@ int szx_mount(Computer* comp, const QString& snap) {
 		}
 		const bool linked = m->data && !link.isEmpty();
 		const char* in = media_path(comp, slot);
+		const bool byBytes = szx_exact || media_elsewhere(link);	// such a name has no file
 		const bool inPlace = linked
-			&& (szx_exact ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link)));
+			&& (byBytes ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link)));
 		if (inPlace) {
 			path = name = link;		// in its place already
 		} else if (linked) {
@@ -252,8 +372,14 @@ int szx_mount(Computer* comp, const QString& snap) {
 			path = szx_session ? arc_temp_file(base + "." + ext, &err) : QDir::temp().filePath(base + "." + ext);
 		} else {
 			path = link;
-			if (!arc_exists(path))
-				path = QFileInfo(snap).dir().filePath(QFileInfo(link).fileName());
+			// beside the snapshot first when the name would go to a server the user may not know
+			const QString beside = QFileInfo(snap).dir().filePath(szx_last_part(link));
+			if (strange && !szx_trusted) {
+				const QString share = szx_net_share(link);
+				if (!arc_exists(beside) && !netAsked.contains(share)) netAsked[share] = szx_net_ask(link);
+				if (arc_exists(beside) || !netAsked.value(share)) path = beside;
+			}
+			if (!arc_exists(path)) path = beside;
 			if (!arc_exists(path)) {
 				xlog(XLG_FILE, XLL_WARN, "szx: %s not found", m->path);
 				continue;
@@ -274,7 +400,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 			}
 		}
 		// in place with the same bytes (szx_holds): not read, its file may be the host's only
-		const bool held = szx_exact && m->data && !fresh;
+		const bool held = byBytes && m->data && !fresh;
 		QString local;
 		xFileTypeInfo* inf = NULL;
 		if (!held) {

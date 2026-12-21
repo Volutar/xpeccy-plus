@@ -239,6 +239,9 @@ unsigned int swap32(unsigned int);
 
 int loadRZX(Computer*, const char*, int);
 int rzxGetHardware(const char*);
+// whether an outside snapshot a recording names may be opened by that name (0: only beside
+// the recording); none set, it may
+void rzx_set_name_check(int (*fn)(const char* rzx, const char* snap));
 void rzxGetFrame(Computer*);
 void rzx_frame_end(Computer*);		// the frame played ends: the next one in
 void rzx_play_step(Computer*, int t);	// after an exec, a Next recording: its own frame ends

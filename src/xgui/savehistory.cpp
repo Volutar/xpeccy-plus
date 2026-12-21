@@ -2,6 +2,7 @@
 #include "xcore/xcore.h"
 #include "xcore/saves.h"
 #include "libxpeccy/filetypes/filetypes.h"
+#include "xcore/szxmount.h"
 
 #include <QCheckBox>
 #include <QDesktopServices>
@@ -219,7 +220,7 @@ QString save_history(QWidget* parent, const QString& current) {
 			QString name = f.machine ? f.name + " (no game)" : f.name;
 			QTreeWidgetItem* it = new QTreeWidgetItem({name, saves_time_text(f.saves.first().time),
 				QString::number(quick), QString::number(f.saves.size() - quick), mb_text(f.size), QString(), QString()});
-			it->setToolTip(0, name + "\n" + QDir::toNativeSeparators(f.images.isEmpty() ? f.dir : f.images.first()));
+			it->setToolTip(0, name + "\n" + QDir::toNativeSeparators(f.images.isEmpty() ? f.dir : media_shown(f.images.first())));
 			sh_right(it, 2);
 			games->addTopLevelItem(it);
 			if (f.dir == keep) cur = it;

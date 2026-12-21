@@ -15,6 +15,13 @@ before that point is upstream's history and is not repeated here.
   - Turn Off for Now in the ULA snow message no longer disconnects a guest; it clears the snow
     from your own picture only.
   - A host on a 48K that opens a 128K `.z80` snapshot no longer loses its guests.
+  - A guest's computer no longer looks for files or servers under the names of the host's tapes
+    and disks, and the host no longer sends the folders they are in. Update if you join sessions
+    of people you do not know.
+  - A message or question shown on the host's side while a file opens, such as the one about
+    hardware a snapshot needs, no longer disconnects the guests.
+- **SZX snapshots and RZX recordings**: Xpeccy+ asks before it opens a file on another computer
+  that a snapshot or recording from someone else uses.
 
 ## 2026.12 - 2026-12-20
 

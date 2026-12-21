@@ -176,10 +176,16 @@ guess unwritten and the late records for those frames not taken, and its log say
 (none is known to).
 
 A guest's media are the host's STATE's: a tape or disk of its own where the host has none comes
-out, and nothing is opened by a path of the host's. A STATE that names a tape or disk without
-carrying it is not put in, and one whose tape or disk does not go in is left: the guest leaves
-saying so. A guest of a host whose Next has no card takes its own out (back with its next
-machine). Media a STATE put in are not asked about before a join.
+out, and nothing is opened by a path of the host's. A STATE names a tape or disk by a number and
+its file name (`4711/game.tap`). The number is the file's own while the host's program runs, so two
+files of one name are told apart; the first one is picked at random in each run, so files of
+another run or host differ too. The Next's card is named by its file name alone, with no number.
+Builds up to 2026.12 send the host's whole paths. A guest must not look any of these up on its own
+computer: it keeps the file name to show and gives the medium a name of its own.
+
+A STATE that names a tape or disk without carrying it is not put in, and one whose tape or disk
+does not go in is left: the guest leaves saying so. A guest of a host whose Next has no card takes
+its own out (back with its next machine). Media a STATE put in are not asked about before a join.
 
 The Next's card goes as an image, in parts, with every STATE: the card a `.nex` opened from a
 file made, System/Next alone, or an image file of the host's. Only parts that read other than a

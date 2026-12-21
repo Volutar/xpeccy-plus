@@ -46,6 +46,9 @@ bool same_image(const QString&, const QString&);	// one file, however its path w
 // the game of a save, as its folder's json has it (or the json beside it):
 // that save is going in
 void game_set_save(const QString& save);
+// ...and is in: a medium under a name from elsewhere (media_elsewhere) that its folder knows
+// is the game's image, not the user's own copy the folder names first
+void game_save_media(const QString& save, Computer* comp);
 void game_forget();
 // as it is, to put back (undoing a quick load)
 typedef struct {

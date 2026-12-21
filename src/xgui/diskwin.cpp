@@ -8,6 +8,7 @@
 #include "xgui.h"
 #include "../xcore/xcore.h"
 #include "../xcore/npsync.h"
+#include "../xcore/szxmount.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../filer.h"
 
@@ -305,7 +306,7 @@ void xDiskWin::fillDrive(Floppy* flp) {
 	bool fit = flp && flp->fitted;	// a drive left out takes nothing
 	bool in = flp && flp->insert;
 	bool file = in && flp->path && *flp->path;
-	path->setPath(!in ? QString() : file ? QString::fromLocal8Bit(flp->path) : QString("(new disk)"));
+	path->setPath(!in ? QString() : file ? media_shown(QString::fromLocal8Bit(flp->path)) : QString("(new disk)"));
 	btnOpen->setEnabled(fit);
 	btnNew->setEnabled(fit);
 	btnSave->setEnabled(file);
