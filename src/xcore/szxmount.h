@@ -2,6 +2,7 @@
 // The media and the Next's card an .szx names or carries, into the machine (szxmount.cpp)
 
 #include <QByteArray>
+#include <QMap>
 #include <QString>
 
 #include "../libxpeccy/spectrum.h"
@@ -43,8 +44,12 @@ QString media_shown(const QString& path);
 bool media_not_ours(Computer*, int slot);
 // the bytes a STATE's medium in now under that name came with; empty for any other
 QByteArray media_session_bytes(const QString& path);
-// a network name, on a share the user is not known to use (the snapshot's own, one of an
-// image in now or in Recent): asked about before it is opened
+// a network name, on a share the user is not known to use (the file's own, one of an
+// image in now or in Recent): asked about before it is looked at
 bool szx_net_strange(const QString& path, const QString& snap);
 QString szx_net_share(const QString& path);	// "//server/share" of such a name: what an answer is for
+// whether an image that the file from names may be looked at: a strange share is asked about,
+// once (asked: the answers so far, by share)
+bool szx_net_allowed(const QString& path, const QString& from, QMap<QString, bool>* asked, bool (*ask)(const QString&));
+bool szx_shortcut(const QString& path);	// a Windows shortcut: not followed for a file from elsewhere
 QString szx_last_part(const QString& path);	// the file name of any system's path

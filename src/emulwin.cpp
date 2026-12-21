@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMap>
 #include <QSet>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -63,6 +64,7 @@
 #include "xcore/arcpath.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "xcore/saves.h"
+#include "xcore/szxmount.h"
 #include "watcher.h"
 #include "xgui/bezelskin.h"
 #include "xgui/overlayplacer.h"
@@ -6108,9 +6110,21 @@ void MainWin::setMachine(const std::string& id) {
 // The machine a session names, if it is another one and there is such a machine,
 // then its tape and disks, put in as an image opened here with nothing started.
 // Read here and now, one after another: a mount in the background would cancel the
-// one before it, and come in after the session's labels, over them
-void MainWin::openSession(const QString& machine, const QStringList& media) {
+// one before it, and come in after the session's labels, over them. A session may come from
+// elsewhere: an image on another computer is asked about before its name is looked at
+void MainWin::openSession(const QString& session, const QString& machine, const QStringList& media) {
 	if (np_sync_refuse()) return;
+	QList<QPair<int, QString>> images;	// the drive, the path
+	QMap<QString, bool> netAsked;		// the user's answers, by share
+	// all asked about first: the machine's switch and each image put in change what is in use
+	foreach(const QString& item, media) {
+		// as load_file() gets it: up to a NUL, and the system's code page may change some letters
+		const QString path = QString::fromLocal8Bit(item.section('\t', 1).toLocal8Bit().constData());
+		if (szx_shortcut(path))
+			xlog(XLG_FILE, XLL_WARN, "session: %s is a shortcut, not opened", path.toLocal8Bit().constData());
+		else if (szx_net_allowed(path, session, &netAsked, session_net_ask))
+			images.append(qMakePair(item.section('\t', 0, 0).toInt(), path));
+	}
 	if (!machine.isEmpty()) {
 		std::string id = machine.toLocal8Bit().constData();
 		if (!xm_find(id)) {
@@ -6120,17 +6134,15 @@ void MainWin::openSession(const QString& machine, const QStringList& media) {
 			setMachine(id);
 		}
 	}
-	foreach(const QString& item, media) {
-		int tab = item.indexOf('\t');
-		int drv = item.left(tab).toInt();
-		QString path = item.mid(tab + 1);
+	for (const QPair<int, QString>& image : images) {
+		const QString& path = image.second;
 		// an image in an archive (game.zip/game.tap) or a folder as a disk is one too
 		if (!QFileInfo::exists(path) && !arc_exists(path)) {
 			xlog(XLG_FILE, XLL_WARN, "session: no %s", path.toLocal8Bit().constData());
 			continue;
 		}
 		Computer* comp = conf.zx;
-		int d = (drv < 0) ? 0 : drv;
+		int d = qMax(image.first, 0);
 		QByteArray loc = path.toLocal8Bit();
 		emu_lock();
 		np_settle_host();
@@ -6139,7 +6151,7 @@ void MainWin::openSession(const QString& machine, const QStringList& media) {
 		emu_unlock();
 		if (err == ERR_OK) mediaOpened(path, FG_ALL, d, AR_MOUNT, true, QString(), media_to_drive(comp, path, FG_ALL));
 	}
-	if (!media.isEmpty()) emit s_tape_upd(conf.zx->tape);
+	if (!images.isEmpty()) emit s_tape_upd(conf.zx->tape);
 }
 
 void MainWin::chooseMachine(const std::string& id) {

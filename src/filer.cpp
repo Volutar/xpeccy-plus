@@ -690,6 +690,10 @@ bool szx_net_ask(const QString& path) {
 	return net_ask("SZX snapshot", "This snapshot uses an image on another computer", path);
 }
 
+bool session_net_ask(const QString& path) {
+	return net_ask("Debugger session", "This session uses an image on another computer", path);
+}
+
 static QSet<QString> rzxNetYes;		// the shares the user let recordings open snapshots from
 
 static int rzx_name_ok(const char* rzx, const char* snap) {
@@ -711,7 +715,8 @@ bool rzx_net_ask(const QString& path) {
 			const rzxBlock* blk = &inf.blk[i];
 			if ((blk->id != 0x30) || !(blk->flags & 1) || rzx_name_ok(raw.constData(), blk->text)) continue;
 			const QString name = QString::fromLocal8Bit(blk->text);
-			if (QFileInfo::exists(QFileInfo(local).dir().filePath(szx_last_part(name)))) continue;
+			const QString beside = QFileInfo(local).dir().filePath(szx_last_part(name));
+			if (!szx_shortcut(beside) && QFileInfo::exists(beside)) continue;
 			ok = net_ask("RZX recording", "This recording uses a snapshot on another computer", name);
 			if (ok) rzxNetYes.insert(szx_net_share(name));
 		}
@@ -740,8 +745,12 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		return comp->sdc->image && (QFileInfo(QString::fromLocal8Bit(comp->sdc->image)).canonicalFilePath() == QFileInfo(path).canonicalFilePath());
 	};
 	int asked = -1;		// card_ask's answer
-	// a network name is not even looked at before the user says so
 	const QString pinned = c->pins ? QString::fromUtf8(c->pin[0].host) : QString();
+	if (ask && (szx_shortcut(path) || szx_shortcut(pinned))) {
+		xlog(XLG_FILE, XLL_WARN, "szx: the SD card or its folder is a shortcut, not put in");
+		return card_changed(comp, c);
+	}
+	// a network name is not even looked at before the user says so
 	if (ask && (szx_net_strange(path, snap) || szx_net_strange(pinned, snap)) && !(load && card_ask(&asked, ask, path, pinned)))
 		return card_changed(comp, c);
 	// a program's own card (said so since; before, a card with a folder put on in a release),

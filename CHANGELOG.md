@@ -22,8 +22,9 @@ before that point is upstream's history and is not repeated here.
     hardware a snapshot needs, no longer disconnects the guests.
 - **Bezel**: a window whose bezel does not fit the screen keeps its size and zoom after a
   restart, and None gives the usual size back.
-- **SZX snapshots and RZX recordings**: Xpeccy+ asks before it opens a file on another computer
-  that a snapshot or recording from someone else uses.
+- **SZX snapshots, RZX recordings and Debugger sessions**: Xpeccy+ asks before it opens a file
+  on another computer that a snapshot, recording or session from someone else uses, and no longer
+  opens Windows shortcuts (`.lnk`) named in a snapshot or session.
 
 ## 2026.12 - 2026-12-20
 

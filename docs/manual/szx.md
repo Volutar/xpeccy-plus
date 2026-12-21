@@ -97,7 +97,8 @@ What the spec leaves open, and how it is read here:
   file name. An image already in the drive is left there, so a disk written to since then is
   not lost. In a snapshot from someone else, a link to another computer is opened only if you
   agree: the image beside the snapshot is used first, without asking. You are not asked about
-  a shared folder that holds the snapshot itself, an image in use or one in Recent.
+  a shared folder that holds the snapshot itself, an image in use or one in Recent. A link to
+  a Windows shortcut (`.lnk`) is not opened.
 - **An embedded `DSK`**: the spec names `ZXSTDSKF_EMBEDDED` and `ZXSTDSKF_COMPRESSED` but
   marks them not implemented, and says only that `chData` is a file name. Xpeccy+ reads them
   the way `TAPE` uses them. With `EMBEDDED` set, `chData` is the `.dsk` file's own bytes and
