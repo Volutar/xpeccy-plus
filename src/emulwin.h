@@ -943,6 +943,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QSize frameAsked;	// ...and the frame's around it, bars and all
 		QSize restoreFree;	// started maximized: the size the first Restore gives (startSize)
 		QSize frameSeen;	// the frame's size at the last look: did it change, or only the bars
+		bool laidShown = false;	// the last layout was of a shown window (updateWindow)
 		// a cabinet on or off: the picture stays where it is on the screen (cabPlace)
 		QString cabLaid;	// the cabinet the window was last laid out with, empty for none
 		QRect picLaid;		// the picture's place in this widget then, its pixels from the top (picTop)

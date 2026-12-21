@@ -764,6 +764,7 @@ void MainWin::updateWindow() {
 	if (barsMoved && !barsAgain) QTimer::singleShot(0, this, &MainWin::updateWindow);
 	barsAgain = barsMoved && !barsAgain;
 	frameSeen = frame->size();
+	laidShown = frame->isVisible();
 	blockSignals(false);
 	// the buffer holds the whole raster, whatever part of it is shown
 	bytesPerLine = comp->vid->full.x * 8;
@@ -2379,7 +2380,8 @@ bool MainWin::maxWanted() {
 void MainWin::fitWindow() {
 	if (block || stateMoving || conf.vid.fullScreen || frame->isFullScreen() || size().isEmpty()) return;
 	bool maxed = maxWanted();
-	if (!maxed && (frame->size() != frameSeen))
+	// (not the system's cut, on the first show, of a cabinet's window laid out before its bars were known)
+	if (!maxed && (laidShown || !bezelOn) && (frame->size() != frameSeen))
 		winFree = (size() != wszAsked);
 	if (size() == wszAsked) winFree = 0;		// back at the zoom's size: whole pixels again
 	frameSeen = frame->size();

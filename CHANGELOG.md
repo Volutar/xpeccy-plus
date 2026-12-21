@@ -15,6 +15,8 @@ before that point is upstream's history and is not repeated here.
   - Turn Off for Now in the ULA snow message no longer disconnects a guest; it clears the snow
     from your own picture only.
   - A host on a 48K that opens a 128K `.z80` snapshot no longer loses its guests.
+- **Bezel**: a window whose bezel does not fit the screen keeps its size and zoom after a
+  restart, and None gives the usual size back.
 
 ## 2026.12 - 2026-12-20
 
