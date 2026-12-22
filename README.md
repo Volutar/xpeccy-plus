@@ -5,7 +5,7 @@ A ZX Spectrum emulator with a built-in debugger.
 Xpeccy+ is a fork of [Xpeccy](https://github.com/samstyle/Xpeccy) by SAM style. All the
 emulation code comes from that project. This fork does not claim authorship of it.
 
-Current version: **2026.12**. Forked from upstream build `20260807`.
+Current version: **2026.12.1**. Forked from upstream build `20260807`.
 
 Download it from the [releases page](https://github.com/dotkoval/xpeccy-plus/releases/latest) or
 [itch.io](https://dotkoval.itch.io/xpeccy-plus). The [user manual](https://dotkoval.github.io/xpeccy-plus/)

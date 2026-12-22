@@ -9,6 +9,8 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+## 2026.12.1 - 2026-12-22
+
 ### Changed
 
 - **Control port**: the network port for scripts that control Xpeccy+ is now off unless you turn
