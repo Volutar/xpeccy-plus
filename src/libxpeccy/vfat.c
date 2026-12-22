@@ -797,10 +797,12 @@ int vf_is_bad(vFat* vf, unsigned int lba) {
 void vf_bad(vFat* vf, unsigned int lba, int bad) {
 	int i;
 	if (vf_is_bad(vf, lba) == !!bad) return;
+	if (!bad && ((i = vf_bad_owner(vf, lba)) >= 0)) vf->node[i].unread = 0;		// its next refusal is news
 	if (!vf->bad) vf->bad = (unsigned char*)calloc((vf->volume >> 3) + 1, 1);
 	if (!vf->bad) return;
 	vf->bad[lba >> 3] ^= 1 << (lba & 7);
 	vf->nbad += bad ? 1 : -1;
+	// a file may have lost its marked sectors to another before their marks went
 	for (i = 0; !vf->nbad && (i < vf->nodes); i++) vf->node[i].unread = 0;
 }
 

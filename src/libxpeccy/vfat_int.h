@@ -35,6 +35,7 @@ int vf_clust_node(vFat*, unsigned int clu);
 // a sector the guest could not read, till it does
 int vf_is_bad(vFat*, unsigned int lba);
 void vf_bad(vFat*, unsigned int lba, int bad);
+int vf_bad_owner(vFat*, unsigned int lba);
 
 // directory entries as the build makes them
 #define VF_SN_LFN	1	// the 8.3 form is another name: a long name is needed

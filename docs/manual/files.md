@@ -34,8 +34,9 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 | Cheats | `.pok` | yes, into the [Cheats](cheats.md) window | no |
 | Archive | `.zip`, `.gz`, `.7z` | yes, an image in it: see [Images in archives](#images-in-archives) | no |
 
-On Windows, the open and save dialogs do not show a shortcut (`.lnk`) to another computer,
-unless it leads to a shared folder that holds an image in use or one in **Recent**.
+On Windows, the open and save dialogs do not show a shortcut (`.lnk`) or a link to a file on
+another computer, unless it leads to a shared folder that holds an image in use or one in
+**Recent**. A shortcut that cannot be read or does not say where it leads is not shown either.
 
 A Hobeta file opens as a TR-DOS file on a disk, in drive A or in the drive you pick among
 the file types of the open dialog. If that drive has no disk, it first gets a new, formatted

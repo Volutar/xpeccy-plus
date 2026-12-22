@@ -1117,13 +1117,17 @@ xFileTypeInfo* file_detect_type(QString flt) {
 	return inf;
 }
 
+// a type's file by the name's end; a Hobeta's is "$" and the type of its own
+static bool ft_fits(const xFileTypeInfo* inf, const QString& path) {
+	if (inf->id == FL_HOBETA) return QFileInfo(path).suffix().startsWith('$');
+	return inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive);
+}
+
 int file_image_group(const QString& path) {
 	for (int id : {FG_TAPE, FG_DISKS}) {
 		const xFileGroupInfo* grp = file_find_group(id);
-		for (int i = 0; grp->child[i] != 0; i++) {
-			const xFileTypeInfo* inf = file_find_type(grp->child[i]);
-			if (inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive)) return id;
-		}
+		for (int i = 0; grp->child[i] != 0; i++)
+			if (ft_fits(file_find_type(grp->child[i]), path)) return id;
 	}
 	return 0;
 }
@@ -1133,7 +1137,6 @@ xFileTypeInfo* file_find_hw_ext(int hw, QString path) {
 	xFileHWInfo* hwinf;
 	xFileGroupInfo* fginf;
 	xFileTypeInfo* ftinf;
-	QString ext = path.split(".").last();
 	int ig;
 	int iz;
 	hw = detect_hw_id(hw);
@@ -1145,16 +1148,7 @@ xFileTypeInfo* file_find_hw_ext(int hw, QString path) {
 			iz = 0;
 			while ((fginf->child[iz] != 0) && (inf == NULL)) {
 				ftinf = file_find_type(fginf->child[iz]);
-				if (ftinf->id != 0) {
-					if (ftinf->id == FL_HOBETA) {
-						if (ext.startsWith("$"))
-							inf = ftinf;
-					} else if (ftinf->ext == NULL) {
-
-					} else if (path.endsWith(ftinf->ext, Qt::CaseInsensitive)) {
-						inf = ftinf;
-					}
-				}
+				if (ft_fits(ftinf, path)) inf = ftinf;
 				iz++;
 			}
 			ig++;

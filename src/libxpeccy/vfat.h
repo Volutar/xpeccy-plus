@@ -52,7 +52,7 @@ typedef struct {
 	unsigned cut:1;			// a pinned folder holding only the program's file of its folder, or nothing
 	unsigned refused:1;		// the last sync could not carry over what the guest did to it
 	unsigned shut:1;		// its host file did not open in this sync: not tried again till the next
-	unsigned unread:1;		// VFN_UNREAD told of it: not again while any sector is marked
+	unsigned unread:1;		// VFN_UNREAD told of it: not again until a mark of it goes
 	char* name;			// name shown to the guest, UTF-8
 	char* hname;			// name in the host folder, UTF-8 (NULL for the root)
 	char* hroot;			// a pinned folder's own host path, UTF-8
