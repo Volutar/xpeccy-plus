@@ -107,6 +107,7 @@ or ":" becomes two sentences. No «является», «данный». Markup 
 | sample rate; sample | частота дискретизации; отсчёт; сэмпл | «отсчёт» in the sound stream, «сэмпл» for digitized sound (DAC, General Sound). |
 | keyboard; key; Space (key) | клавиатура; клавиша; Пробел | |
 | keymap; keyboard layout | карта клавиш; раскладка | Keymap: the program's table of which PC key presses which Spectrum key. «раскладка» only for the system's (Cyrillic, US) or a machine's own layout. |
+| ghosting; to ghost; phantom keys | фантомные нажатия; «фантомные нажатия возникают (бывают)»; фантомные клавиши | **Ghosting** stays as the name and the heading. |
 | lock keys; PC mouse | клавиши Lock; мышь компьютера | |
 | hotkey | горячая клавиша; сочетание клавиш | The second for a combination. |
 | preset (Modern, Classic) | набор | |
@@ -157,3 +158,5 @@ or ":" becomes two sentences. No «является», «данный». Markup 
 | half-dots (Crisp Text) | полуточки | |
 | clipping (sound) | клиппинг; «обрезается» in prose | |
 | streaming; stream | трансляция; транслировать | Not «стрим». |
+| scripts and tools (control port) | скрипты и утилиты | |
+| shared folder (network); Windows shortcut | общая папка; ярлык Windows | |

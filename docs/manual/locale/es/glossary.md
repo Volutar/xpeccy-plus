@@ -162,3 +162,6 @@ names as written: 48K, 128K.
 | half-dots (Crisp Text); e-zine; twin (letter) | medios puntos; revista electrónica; gemela | |
 | drive sound | sonido de las disqueteras | **Drive Sound** stays as the menu item. 5.25", 3.5" in prose: «de 5,25"», «de 3,5"»; bare / in a case: suelta / dentro de una caja (not «carcasa»: that is the bezel). |
 | the processor clock | la frecuencia de CPU | |
+| ghosting; to ghost; phantom keys | pulsaciones fantasma; «aparecen pulsaciones fantasma», «tiene pulsaciones fantasma»; teclas fantasma | **Ghosting** stays as the option's name and the heading. |
+| scripts and tools (control port) | scripts y herramientas | **Control port** stays as the name. |
+| shared folder (network); Windows shortcut (`.lnk`) | carpeta compartida; acceso directo de Windows | |

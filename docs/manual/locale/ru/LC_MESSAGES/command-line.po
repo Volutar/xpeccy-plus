@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 02:16+0100\n"
+"POT-Creation-Date: 2026-12-22 03:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ru\n"
@@ -411,6 +411,16 @@ msgid ""
 msgstr ""
 "`--xmap FILE` — загрузить карту памяти (`.xmap`), сохранённую прежними "
 "версиями Debugger."
+
+msgid ""
+"`--control` - for this run, let scripts and tools control Xpeccy+, on the"
+" port set in **Options > Application > Control port**."
+msgstr ""
+"`--control` — на этот запуск разрешить скриптам и утилитам управлять "
+"Xpeccy+ через порт, заданный в **Options > Application > Control port**."
+
+msgid "`--control-port N` - the same, on port N."
+msgstr "`--control-port N` — то же самое, но через порт N."
 
 msgid ""
 "`--dezog` - for this run, let [DeZog](debugger-dezog.md) debug the "
@@ -986,6 +996,12 @@ msgstr "--brk-log"
 msgid "--xmap"
 msgstr "--xmap"
 
+msgid "--control"
+msgstr "--control"
+
+msgid "--control-port"
+msgstr "--control-port"
+
 msgid "--dezog"
 msgstr "--dezog"
 
@@ -1111,4 +1127,3 @@ msgstr "-c"
 
 msgid "--console"
 msgstr "--console"
-

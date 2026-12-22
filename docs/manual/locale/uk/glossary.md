@@ -162,3 +162,6 @@ the English, nothing added.
 | half-dots (Crisp Text); e-zine | напівточки; електронний журнал | |
 | clipping (sound) | кліпінг; «обрізається» in prose | |
 | 5.25", 3.5" drive (in prose) | 5,25-дюймовий, 3,5-дюймовий дисковод | UI names (**5.25" bare**) stay. |
+| ghosting; phantom keys (index) | фантомні натискання; фантомні клавіші | **Ghosting** stays as the option's name, the heading too. A machine ghosts: «у неї бувають фантомні натискання». |
+| control port (in prose); scripts and tools | порт керування; скрипти та інструменти | **Control port** stays as the name. |
+| shared folder (network) | спільна мережева папка | |
