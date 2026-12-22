@@ -29,6 +29,7 @@ typedef struct {
 	char path[1024];	// the file linked to, empty for one carried
 	char ext[16];		// a carried image's type, by extension
 	int foreign;		// its name came with a file from elsewhere (our FRGN record)
+	int nameless;		// ...which gave it none: this one was made up here
 	unsigned char* data;	// ...and the image
 	size_t size;
 } szxMedia;
@@ -78,11 +79,13 @@ void szx_set_carry(const szxCarry* tape, const szxCarry* disks);	// disks: 4 or 
 // the link of a medium being carried, NULL when it is only linked or not there
 const char* szx_carried_link(int kind, int drive);
 // The media of the file being saved whose names a file from elsewhere gave (bit 0-3 the
-// drives, 4 the tape), said so in our FRGN record; kept until the next call
-void szx_set_foreign(int mask);
+// drives, 4 the tape), said so in our FRGN record, and the same mask of those it gave no
+// name; kept until the next call
+void szx_set_foreign(int mask, int nameless);
 int szx_foreign_of(int kind, int drive);
+int szx_nameless_of(int kind, int drive);
 // ...as the last file says, from that record (szx_ext.c)
-void szx_media_foreign(int kind, int drive);
+void szx_media_foreign(int kind, int drive, int nameless);
 // for a netplay STATE: every RAM page the checksum takes, past the model's own too
 void szx_set_all_ram(int on);
 

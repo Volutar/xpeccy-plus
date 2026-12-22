@@ -70,11 +70,14 @@ int loadTAP(Computer* comp, const char* name, int drv) {
 int saveTAP(Computer* comp, const char* name, int drv) {
 	Tape* tape = comp->tape;
 	if (!tape->isData) return ERR_TAP_DATA;
+	for (int i = 0; i < tape->blkCount; i++) {		// a block's length is 16 bits
+		if (tapGetBlockInfo(tape, i).size + 2 > 0xffff) return ERR_TAP_DATA;
+	}
 	FILE* file = fopen(name, "wb");
 	if (!file) return ERR_CANT_OPEN;
 
 	TapeBlockInfo inf;
-	unsigned char blockData[0x100000];
+	unsigned char blockData[0x10000];
 
 	for (int i = 0; i < tape->blkCount; i++) {
 		inf = tapGetBlockInfo(tape, i);

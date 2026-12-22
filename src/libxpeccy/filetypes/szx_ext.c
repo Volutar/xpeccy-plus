@@ -617,7 +617,7 @@ static const szxField fld_rtc[] = {
 #define XR_GSCPU	BID('G','S','C','P')
 #define XR_GSRAM	BID('G','S','R','X')	// a 32K page past what the GS block holds
 #define XR_LINK	BID('L','I','N','K')	// a carried image's name: kind, drive, the name
-#define XR_FRGN	BID('F','R','G','N')	// a medium's name came with a file from elsewhere: kind, drive
+#define XR_FRGN	BID('F','R','G','N')	// a medium's name came with a file from elsewhere: kind, drive, 1 when that gave none
 #define XR_NEXT	BID('N','E','X','T')	// the ZX Spectrum Next's board
 #define XR_NCLK	BID('N','C','L','K')	// ...the clock its times count by
 #define XR_RTC	BID('R','T','C',' ')	// ...and its clock chip
@@ -1116,6 +1116,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		rec_begin(b, XR_FRGN, &mark);
 		sb_byte(b, kind);
 		sb_byte(b, i ? i - 1 : 0);
+		if (szx_nameless_of(kind, i - 1)) sb_byte(b, 1);
 		rec_end(b, mark);
 	}
 	if (comp->zifi->on) {
@@ -1904,7 +1905,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			continue;
 		}
 		if ((id == XR_FRGN) && (n >= 2)) {
-			szx_media_foreign(p[0], p[1]);
+			szx_media_foreign(p[0], p[1], (n > 2) && (p[2] & 1));
 			continue;
 		}
 		if (!same && (xr_slot(id, XR_CHIP, 4) < 0) && (xr_slot(id, XR_FM, 4) < 0) && (id != XR_TS))

@@ -726,17 +726,33 @@ void vf_gen_file(vFat* vf, int idx, unsigned int sec, unsigned char* dst) {
 	char path[2048];
 	size_t rd;
 	if (off >= vf->node[idx].size) return;
+	if (vf->node[idx].shut) {
+		vf->noread = 1;
+		return;
+	}
 	if (vf->cnode != idx) {				// keep the last file open: sectors come in runs
 		vf_close_cached(vf);
-		if (vf_path(vf, idx, path, sizeof(path)))
+		if (vf_path(vf, idx, path, sizeof(path))) {
 			vf->cfile = vf_open(vf, path, "rb");
+			if (!vf->cfile && vf->host.kind && (vf->host.kind(vf->host.ctx, path) == 1)) {
+				vf->noread = 1;
+				vf->node[idx].shut = vf->syncing ? 1 : 0;
+			}
+		}
 		vf->cnode = vf->cfile ? idx : -1;
 	}
 	if (!vf->cfile) return;
-	if (x_fseek(vf->cfile, off, SEEK_SET)) return;
+	if (x_fseek(vf->cfile, off, SEEK_SET)) {
+		vf->noread = 1;
+		return;
+	}
 	rd = vf->node[idx].size - off;
 	if (rd > VF_SECSIZE) rd = VF_SECSIZE;
 	rd = fread(dst, 1, rd, vf->cfile);		// a short read leaves the tail zeroed
+	if (ferror(vf->cfile)) {
+		vf->noread = 1;
+		clearerr(vf->cfile);
+	}
 }
 
 // a sector before the FATs, dst zeroed

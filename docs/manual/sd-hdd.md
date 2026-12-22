@@ -146,10 +146,11 @@ It asks only once: your answer becomes the **Folders** setting. Both settings ar
 **Write Protect** in a card's menu makes that one folder read only, whatever **Folders**
 says.
 
-What the machine wrote is never lost on the way. If something cannot be carried over - a
-file another program has open, a name your system refuses - a message says so once and
-names the files. If a file's content could not be put in its place, it is kept in the
-folder's top level with **(recovered)** in its name. If you change a file on your computer
+If something the machine wrote cannot be carried over - a file another program has open, for
+example - a message names the files, and Xpeccy+ tries again until it can. Meanwhile the
+file's content is kept in the folder's top level with **(recovered)** in its name. If even
+that is not possible, the content is in memory only, and is lost if it still cannot be saved
+when you eject the folder; a message says so. If you change a file on your computer
 while the machine has the folder, your change is kept: the machine's version is saved
 beside it as **name (2)**, and if the machine deletes the file, it stays where it is.
 

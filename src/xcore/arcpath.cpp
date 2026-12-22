@@ -6,7 +6,11 @@
 #include <QFileInfo>
 #include <QLockFile>
 #include <QMap>
+#include <QThread>
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <memory>
 #include <mutex>
 
@@ -84,14 +88,20 @@ static std::recursive_mutex arc_mtx;
 
 void arc_start() {
 	QDir temp(QDir::tempPath());
-	const QStringList found = temp.entryList({QString(arc_prefix) + "*"}, QDir::Dirs | QDir::NoDotAndDotDot);
-	for (const QString& name : found) {
-		const QString dir = temp.filePath(name);
+	const QFileInfoList found = temp.entryInfoList({QString(arc_prefix) + "*"}, QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+	for (const QFileInfo& one : found) {
+		const QString dir = temp.filePath(one.fileName());
 		if (dir == arc_root()) continue;
+#ifndef _WIN32
+		if (one.ownerId() != getuid()) continue;	// a temporary folder all users share
+#endif
 		QLockFile lock(QDir(dir).filePath("lock"));
 		if (!lock.tryLock(0)) continue;		// a program running now
+		// emptied under the lock, then only an empty one goes: a program starting now may take it
+		const QStringList subs = QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+		for (const QString& sub : subs) QDir(QDir(dir).filePath(sub)).removeRecursively();
 		lock.unlock();
-		QDir(dir).removeRecursively();
+		temp.rmdir(one.fileName());
 	}
 }
 
@@ -110,14 +120,18 @@ static bool arc_fail(QString* err, const QString& message) {
 
 static bool arc_own_root(QString* err) {
 	if (arc_lock) return true;
-	if (!QDir().mkpath(arc_root()))
-		return arc_fail(err, "Cannot make the folder for unpacked images in " + QDir::toNativeSeparators(QDir::tempPath()));
-	arc_lock.reset(new QLockFile(QDir(arc_root()).filePath("lock")));
-	if (!arc_lock->tryLock(0)) {
-		arc_lock.reset();
-		return arc_fail(err, "The folder for unpacked images is in use");
+	// another copy's arc_start() may hold a folder with no owner yet for a moment, or remove it
+	for (int i = 0; i < 20; i++) {
+		if (i) QThread::msleep(50);
+		if (!QDir().mkpath(arc_root())) continue;
+		std::unique_ptr<QLockFile> lock(new QLockFile(QDir(arc_root()).filePath("lock")));
+		if (!lock->tryLock(0)) continue;
+		arc_lock = std::move(lock);
+		return true;
 	}
-	return true;
+	if (!QFileInfo(arc_root()).isDir())
+		return arc_fail(err, "Cannot make the folder for unpacked images in " + QDir::toNativeSeparators(QDir::tempPath()));
+	return arc_fail(err, "The folder for unpacked images is in use");
 }
 
 // a file name any system takes, its extension kept

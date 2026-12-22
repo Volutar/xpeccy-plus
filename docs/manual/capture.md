@@ -50,7 +50,9 @@ on the **Video** page. There you can also have a video start and stop by itself
 ([Auto recording](options-video.md#auto-recording)).
 
 The video has the picture and the sound together, in an MP4 file by default. It is made by
-FFmpeg, a free program that is not part of Xpeccy+.
+FFmpeg, a free program that is not part of Xpeccy+. If FFmpeg fails, what was recorded stays
+in the videos folder as two files, the picture (`.part.mp4`) and the sound (`.part.wav`), and
+the message says so. An unfinished MP4 may not play; an MKV does.
 
 ### Getting FFmpeg
 

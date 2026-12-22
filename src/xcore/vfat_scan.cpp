@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <objbase.h>
 #else
+#include <chrono>
 #include <stdio.h>
 #endif
 
@@ -45,14 +46,6 @@ void vfat_scan_notify(void (*hook)(const QString& path, bool on)) {
 
 static QString vfh_str(const char* path) {
 	return QString::fromUtf8(path);
-}
-
-static FILE* vfh_open(void*, const char* path, const char* mode) {
-#ifdef _WIN32
-	return _wfopen(vfh_str(path).toStdWString().c_str(), QString(mode).toStdWString().c_str());
-#else
-	return fopen(QFile::encodeName(vfh_str(path)).constData(), mode);
-#endif
 }
 
 static int vfh_mkdir(void*, const char* path) {
@@ -93,6 +86,14 @@ static bool vfs_lnk_file(const QFileInfo& inf, long long* size, long long* mtime
 }
 #endif
 
+static FILE* vfh_open(void*, const char* path, const char* mode) {
+#ifdef _WIN32
+	return _wfopen(vfh_wide(vfh_str(path)).c_str(), QString(mode).toStdWString().c_str());
+#else
+	return fopen(QFile::encodeName(vfh_str(path)).constData(), mode);
+#endif
+}
+
 static int vfh_kind(void*, const char* path) {
 #ifdef _WIN32
 	WIN32_FILE_ATTRIBUTE_DATA d;
@@ -116,8 +117,7 @@ static int vfh_rename(void* ctx, const char* from, const char* to) {
 
 static int vfh_replace(void*, const char* from, const char* to) {
 #ifdef _WIN32
-	return MoveFileExW(vfh_str(from).toStdWString().c_str(), vfh_str(to).toStdWString().c_str(),
-		MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
+	return MoveFileExW(vfh_wide(vfh_str(from)).c_str(), vfh_wide(vfh_str(to)).c_str(), MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
 #else
 	return ::rename(QFile::encodeName(vfh_str(from)).constData(), QFile::encodeName(vfh_str(to)).constData());
 #endif
@@ -125,7 +125,7 @@ static int vfh_replace(void*, const char* from, const char* to) {
 
 static int vfh_remove(void*, const char* path, int isdir) {
 	QString p = vfh_str(path);
-	if (conf.fold.trash) {
+	if (conf.fold.trash && !p.section('/', -1).startsWith(VF_TMPMARK)) {	// a temporary file of ours is not the user's
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
 #ifdef _WIN32
 		// the trash is a shell operation, which wants COM on the thread asking
@@ -192,9 +192,14 @@ static int vfh_exact(void* ctx, const char* path) {
 #endif
 }
 
+static unsigned int vfh_clock(void*) {
+	using namespace std::chrono;
+	return (unsigned int)duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
 static const vfHost vfs_host = {
 	NULL, vfh_open, vfh_mkdir, vfh_rename, vfh_replace, vfh_remove, vfh_truncate, vfh_kind, vfh_empty, vfh_settime, vfh_stat,
-	vfh_exact
+	vfh_exact, vfh_clock
 };
 
 // == the scan ==
@@ -456,13 +461,17 @@ static struct {
 bool sdc_mount_launch(SDCard* sdc, const QString& base, const QString& sub, const QString& subName, const QString* only, int* entries,
 		std::function<bool(vFat*)> ok) {
 	if (!sdc) return false;
-	vfat_flush(sdc->vfat);
+	vfat_leave(sdc->vfat);
 	char* msg = conf.zx ? conf.zx->msg : NULL;
 	vFat* vf = vfat_scan_launch(base, sub, subName, only);
-	if (!vf) return false;
+	if (!vf) {
+		vfat_stay(sdc->vfat);
+		return false;
+	}
 	if (ok && !ok(vf)) {		// refused as made: the card in stays as it is, its notice unsaid
 		if (conf.zx) conf.zx->msg = msg;
 		vfat_free(vf);
+		vfat_stay(sdc->vfat);
 		return false;
 	}
 	if (entries) *entries = vfat_pin_entries(vf, vfat_pin_node(vf, subName.toUtf8().constData()));
@@ -505,13 +514,47 @@ vFat* fold_waiting(Computer* comp) {
 	return NULL;
 }
 
+// again: the volume is still there to try once more
+static QString fold_failed(const QString& root, const QString& names, int what, bool again) {
+	QStringList says;
+	if (what & VFN_COPY) says << "What could not be saved in place is in the top level, with (recovered) in its name.";
+	if (what & VFN_MOVED) says << "What could not be moved is in the top level.";
+	if (what & VFN_MEMORY) says << "What could not be saved is still in memory.";
+	if (what & VFN_LOST) says << "What could not be saved is lost.";
+	if (what & VFN_BESIDE) says << "The machine's version of a file also changed on the computer is beside it.";
+	if (what & VFN_KEPT) says << "What could not be deleted is still there.";
+	if (again && (what & (VFN_COPY | VFN_MEMORY | VFN_MOVED))) says << "Xpeccy+ will try again.";
+	return QString("Not everything the machine wrote got into the folder\n%0\n\n%1\n\n%2").arg(root, names, says.join('\n'));
+}
+
+// what volumes that went had to tell: they may go on the emulation's thread
+static QMutex goneLock;
+static QStringList goneNews;
+
+static void fold_gone(const char* folder, const char* names, int what) {
+	const QString msg = fold_failed(QDir::toNativeSeparators(QString::fromUtf8(folder ? folder : "")), QString::fromUtf8(names), what, false);
+	QMutexLocker lock(&goneLock);
+	goneNews << msg;
+}
+
+static const bool goneTold = (vfat_set_last(fold_gone), true);
+
 QString fold_news(Computer* comp) {
+	{
+		QMutexLocker lock(&goneLock);
+		if (!goneNews.isEmpty()) return goneNews.takeFirst();
+	}
 	vFat* vf[5];
 	fold_volumes(comp, vf);
 	for (int i = 0; i < 5; i++) {
 		const char* why = "";
-		int errors = 0;
-		int k = vfat_news(vf[i], &why, &errors);
+		int what = 0;
+		// a sync may be on its way: the names are its own till it ends
+		if (!vfat_unheard(vf[i])) continue;
+		emu_lock();		// waits: fast mode gives a mere try no turn
+		int k = vfat_news(vf[i], &why, &what);
+		const QString names = QString::fromUtf8(why);
+		emu_unlock();
 		if (!k) continue;
 		// a program's card follows its home alone: that is the folder the news are of
 		const char* top = vf[i]->home ? vf[i]->node[vf[i]->home].hroot : vf[i]->root;
@@ -521,9 +564,8 @@ QString fold_news(Computer* comp) {
 				"%0\n"
 				"is no longer written to: %1.\n\n"
 				"What the machine writes now stays in memory only. It is lost when you reload the folder "
-				"or close the emulator.").arg(root).arg(why);
-		return QString("Not everything the machine wrote got into the folder\n%0\n\n%1\n\n"
-			"What could not be saved in place is in the top level, with (recovered) in its name.").arg(root).arg(QString::fromUtf8(why));
+				"or close the emulator.").arg(root).arg(names);
+		return fold_failed(root, names, what, !vfat_detached(vf[i]));
 	}
 	return QString();
 }
@@ -552,7 +594,7 @@ void fold_read_only(Computer* comp, const char* why) {
 void sdc_mount(SDCard* sdc, const QString& path) {
 	if (!sdc) return;
 	if (launch.sdc == sdc) launch.sdc = NULL;
-	vfat_flush(sdc->vfat);
+	vfat_leave(sdc->vfat);
 	if (path.isEmpty()) {
 		sdcSetImage(sdc, "");
 	} else if (QFileInfo(path).isDir()) {
@@ -574,7 +616,7 @@ void sdc_mount_later(SDCard* sdc, const QString& path) {
 		sdc_mount(sdc, path);
 		return;
 	}
-	vfat_flush(sdc->vfat);
+	vfat_leave(sdc->vfat);
 	sdcSetUnread(sdc, path.toLocal8Bit().constData());
 }
 
@@ -600,8 +642,12 @@ void sdc_remount(SDCard* sdc) {
 bool sdc_mount_over(SDCard* sdc, const QString& sub, const QString& subName, const QString* only, int* entries) {
 	if (!sdc || !sdc->image || !sdc->vfat) return false;
 	QString path = QString::fromLocal8Bit(sdc->image);
+	vfat_leave(sdc->vfat);
 	vFat* vf = vfat_scan(path, sdc->vfat->writable, sub, subName, only);
-	if (!vf) return false;
+	if (!vf) {
+		vfat_stay(sdc->vfat);
+		return false;
+	}
 	if (entries) *entries = vfat_pin_entries(vf, vfat_pin_node(vf, subName.toUtf8().constData()));
 	vf->hold = sdc->vfat->hold;		// read again, not mounted anew: asked or not, as it was
 	vf->frozen = sdc->vfat->frozen;		// and made read-only or not
@@ -611,7 +657,7 @@ bool sdc_mount_over(SDCard* sdc, const QString& sub, const QString& subName, con
 
 void ide_mount(IDE* ide, int dev, const QString& path) {
 	if (!ide) return;
-	vfat_flush((dev == IDE_MASTER) ? ide->master->vfat : ide->slave->vfat);
+	vfat_leave((dev == IDE_MASTER) ? ide->master->vfat : ide->slave->vfat);
 	if (path.isEmpty()) {
 		ideSetImage(ide, dev, "");
 	} else if (QFileInfo(path).isDir()) {
@@ -687,7 +733,7 @@ void ide_mount_later(IDE* ide, int dev, const QString& path) {
 		ide_mount(ide, dev, path);
 		return;
 	}
-	vfat_flush((dev == IDE_MASTER) ? ide->master->vfat : ide->slave->vfat);
+	vfat_leave((dev == IDE_MASTER) ? ide->master->vfat : ide->slave->vfat);
 	ideSetUnread(ide, dev, path.toLocal8Bit().constData());
 }
 

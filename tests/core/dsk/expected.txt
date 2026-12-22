@@ -409,3 +409,20 @@
   MR let go, #D0: head at 20, motor 0
   #08: head at 0, 20 steps, the motor on at each: 1
   verify past the tracks: status 32, head at 84, disk in 1, side 0
+== host-names
+  ABCDEFGH.C
+  boot.B
+  .._up.C
+  .._up.C
+  a_b_c.$
+  q_______.C
+  _AUX.C
+  _com1.C
+  _.C
+  dots__
+  GAME.BAS
+  a.___
+  raw: err 0, there
+  hobeta: err 0, there
+  raw: err 0, there
+  hobeta: err 0, there

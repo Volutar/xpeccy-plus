@@ -111,3 +111,8 @@ isData=1
  0: 22 bytes 72B1E03F as written
 == pzx3_replay
  0: 3581 edges: 1750000Tx1 352176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx19 1712Tx157 848Tx102 864Tx74 944Tx1 350000Tx2
+== tap_long
+65535 bytes: saved, the file 65558 bytes, as it was
+65536 bytes: refused, the file 3 bytes
+70000 bytes: refused, the file 3 bytes
+1100000 bytes: refused, the file 3 bytes

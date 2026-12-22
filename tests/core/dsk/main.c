@@ -14,6 +14,7 @@
 //			bytes as v3 random cells; cells shifted at a write splice, a v3
 //			track of random cells, the header's flags, a track longer than a
 //			revolution, a sector inside another's data
+//	host-names	a disk's files saved to the host: names it cannot take
 //	szx/peek	what a netplay STATE's snapshot would take from a guest's own files by
 //			the host's names (szx_session_peek): media named, not carried; the card
 //
@@ -2380,6 +2381,46 @@ static int hfe_sweep(int ac, char** av, const char* tmp) {
 	return 0;
 }
 
+// a TR-DOS and a +3 file saved to the host: the name it gets there, and the bytes under it
+static void host_names(const char* tmp) {
+	static const struct {const char* name; const char* ext;} nm[] = {
+		{"ABCDEFGH", "C"}, {"boot    ", "B"}, {"..\\up   ", "C"}, {"../up   ", "C"}, {"a/b:c   ", "$"}, {"q?*<>|\"\1", "C"},
+		{"AUX     ", "C"}, {"com1    ", "C"}, {"        ", "C"}, {"dots..  ", " "}, {"GAME    ", "BAS"}, {"a       ", "/.."}};
+	static const char* mode[] = {"raw", "hobeta"};
+	unsigned char buf[0x100], back[0x200];
+	char dir[1024];
+	snprintf(dir, sizeof(dir), "%s", tmp);
+	char* cut = strrchr(dir, SLASH[0]);
+	if (!cut) cut = strrchr(dir, '/');
+	if (cut) *cut = 0;
+	printf("== host-names\n");
+	for (size_t i = 0; i < sizeof(nm) / sizeof(nm[0]); i++) {
+		char* path = disk_host_path(dir, nm[i].name, nm[i].ext);
+		printf("  %s\n", path ? path + strlen(dir) + 1 : "none");
+		free(path);
+	}
+	Floppy* flp = beta_drive();
+	flp_insert(flp, NULL);
+	trd_format(flp);
+	for (int i = 0; i < 0x100; i++) buf[i] = i * 3 + 1;
+	diskCreateFile(flp, diskMakeDescriptor("ABCDEFGH", 'C', 0x8000, 0x100), buf, 0x100);
+	diskCreateFile(flp, diskMakeDescriptor("..\\x/y  ", 'C', 0x8000, 0x100), buf, 0x100);
+	for (int f = 0; f < 2; f++) {
+		for (int hob = 0; hob < 2; hob++) {
+			int err = hob ? saveHobetaFile(flp, f, dir) : saveRawFile(flp, f, dir);
+			char* path = disk_host_path(dir, f ? "..\\x/y  " : "ABCDEFGH", hob ? "$C" : "C");
+			FILE* fl = path ? fopen(path, "rb") : NULL;
+			size_t n = fl ? fread(back, 1, sizeof(back), fl) : 0;
+			if (fl) fclose(fl);
+			if (path) remove(path);
+			int head = hob ? 17 : 0;
+			printf("  %s: err %d, %s\n", mode[hob], err, ((n == (size_t)(0x100 + head)) && !memcmp(back + head, buf, 0x100)) ? "there" : "NOT THERE");
+			free(path);
+		}
+	}
+	difDestroy(dif);
+}
+
 static int cases(const char* tmp) {
 	char tmp_b[1100];
 	snprintf(tmp_b, sizeof(tmp_b), "%s.b.dsk", tmp);
@@ -2442,6 +2483,7 @@ static int cases(const char* tmp) {
 	hfe_cases(tmp, tmp_b);
 	remove(tmp);
 	remove(tmp_b);
+	host_names(tmp);
 	return 0;
 }
 

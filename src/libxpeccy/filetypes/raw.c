@@ -1,15 +1,26 @@
 #include <string.h>
 #include "../xlog.h"
+#include "../vfat.h"
 #include "filetypes.h"
 
-void cutSpaces(char* name) {
-	for (int i = 7; i > 0; i--) {		// cut last spaces from 8-char name
-		if (name[i] == ' ') {
-			name[i] = 0x00;
-		} else {
-			i = 0;
-		}
+char* disk_host_path(const char* dir, const char* name, const char* ext) {
+	char full[16];
+	int n = (int)strnlen(name, 8);
+	int e = (int)strnlen(ext, 3);
+	while ((n > 0) && (name[n - 1] == ' ')) n--;
+	while ((e > 0) && (ext[e - 1] == ' ')) e--;
+	if (!n) {
+		name = "_";
+		n = 1;
 	}
+	snprintf(full, sizeof(full), "%.*s%s%.*s", n, name, e ? "." : "", e, ext);
+	char* host = vfat_host_name(full);
+	if (!host) return NULL;
+	size_t len = strlen(dir) + strlen(host) + 2;
+	char* path = (char*)malloc(len);
+	if (path) snprintf(path, len, "%s%s%s", dir, SLASH, host);
+	free(host);
+	return path;
 }
 
 static char hexnum[16] = "0123456789ABCDEF";
@@ -86,17 +97,9 @@ int saveRawFile(Floppy* flp, int num, const char* dir) {
 	if (dsc.name[0] == 0x00) return ERR_TRD_SNF;
 	unsigned char buf[0x10000];
 	if (!diskGetSectorsData(flp,dsc.trk, dsc.sec+1, buf, dsc.slen)) return ERR_TRD_SNF;
-	char name[9];
-	memset(name, 0x00, 9);
-	strncpy(name, (char*)dsc.name, 8);
-	cutSpaces(name);
-	char* path = (char*)malloc(strlen(dir) + strlen(name) + 4);
-	strcpy(path, dir);		// dir/name.e
-	strcat(path, SLASH);
-	strcat(path, name);
-	strcat(path, ".");
-	strncat(path, (char*)&dsc.ext, 1);
-	FILE* file = fopen(path, "wb");
+	const char ext[2] = {(char)dsc.ext, 0};
+	char* path = disk_host_path(dir, (const char*)dsc.name, ext);
+	FILE* file = path ? fopen(path, "wb") : NULL;
 	free(path);
 	if (!file) return ERR_CANT_OPEN;
 	int len = trd_file_len(&dsc, buf, NULL);
