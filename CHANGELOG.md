@@ -52,6 +52,7 @@ before that point is upstream's history and is not repeated here.
 - **Video recording**: changing the sound rate while recording no longer puts the sound out of step,
   recordings longer than 6 hours keep all of their sound, and if FFmpeg fails, what was recorded
   is kept.
+- **Settings**: a very long line in the settings file no longer stops Xpeccy+ from starting.
 
 ## 2026.12 - 2026-12-20
 
