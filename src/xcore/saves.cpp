@@ -1,7 +1,9 @@
 #include "saves.h"
 #include "arcpath.h"
+#include "siblings.h"
 #include "szxmount.h"
 #include "xcore.h"
+#include "../filer.h"
 #include "../libxpeccy/xlog.h"
 
 #include <QCryptographicHash>
@@ -196,12 +198,49 @@ void game_set_save(const QString& save) {
 	game_stamp();
 }
 
+// a name inside an archive, by its text alone
+static bool arc_entry_name(const QString& path) {
+	const QString name = QDir::fromNativeSeparators(path);
+	for (int at = name.indexOf('/'); at >= 0; at = name.indexOf('/', at + 1))
+		if (arc_type(name.left(at)) != ARC_NONE) return true;
+	return false;
+}
+
+// Two programs of one archive: two tapes or two disks that are no set by name. A tape and a
+// disk may be parts of one program
+static bool arc_other_program(const QString& a, const QString& b) {
+	QString arcA, arcB, inA, inB;
+	if (!arc_entry_name(a) || !arc_entry_name(b)) return false;
+	if (szx_net_strange(a, QString()) || szx_net_strange(b, QString())) return false;
+	if (!arc_split(a, &arcA, &inA) || !arc_split(b, &arcB, &inB)) return false;
+	const int group = file_image_group(inA);
+	if ((inA == inB) || !group || (group != file_image_group(inB))) return false;
+	if ((arcA != arcB) && !same_image(arcA, arcB)) return false;
+	return sib_group({inA.toUtf8().constData(), inB.toUtf8().constData()}, 0).empty();
+}
+
+// An image of an archive in the folder of another program of it (2026.12 made such): its next
+// saves go to a folder of its own
+static bool saves_wants_own(const QString& in, const QJsonArray& paths) {
+	if (in.isEmpty() || !paths.contains(QJsonValue(in))) return false;
+	for (const QJsonValue& one : paths) {
+		const QString path = one.toString();
+		if (arc_other_program(path, in) && (game_hash(path) == game.hash))
+			return game_hash(in) != game.hash;
+	}
+	return false;
+}
+
 void game_save_media(const QString& save, Computer* comp) {
 	if (game.image.isEmpty()) return;
 	const QJsonArray paths = saves_game_json(save).value("images").toArray();
 	for (int slot : {4, 0}) {
 		const char* raw = media_path(comp, slot);
 		const QString in = QDir::fromNativeSeparators(QString::fromLocal8Bit(raw ? raw : ""));
+		if (saves_wants_own(in, paths)) {
+			game_set(in);
+			return;
+		}
 		if (!media_elsewhere(in)) continue;
 		// ...or knows by the name the medium had before (szx_mount)
 		bool known = false;
@@ -239,7 +278,7 @@ void game_tape_next(const QString& from, const QString& to) {
 
 // the path as the drive or the deck has it, which game_check compares by its bytes
 bool game_side_next(const QString& from, const QString& to, bool disk) {
-	if (game.image.isEmpty() || from.isEmpty() || !same_image(from, game.image)) return false;
+	if (game.image.isEmpty() || from.isEmpty() || !same_image(from, game.image) || arc_other_program(from, to)) return false;
 	const QString canon = arc_canonical(to);
 	game.image = canon.isEmpty() ? to : canon;
 	game.src = disk ? GSRC_DISK : GSRC_TAPE;
@@ -503,13 +542,20 @@ QString saves_folder_of(const QString& image) {
 	const QString img = QDir::fromNativeSeparators(image);
 	QDir root(saves_root());
 	const QStringList dirs = root.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+	QString shared;		// one it was in with other programs of its archive (saves_wants_own): its own goes first
 	for (const QString& name : dirs) {
-		QJsonArray paths = saves_json(root.filePath(name)).value("images").toArray();
-		for (const QJsonValue& v : paths) {
-			if (v.toString().compare(img, Qt::CaseInsensitive) == 0) return root.filePath(name);
-		}
+		const QJsonArray paths = saves_json(root.filePath(name)).value("images").toArray();
+		bool has = false;
+		for (const QJsonValue& v : paths)
+			has |= (v.toString().compare(img, Qt::CaseInsensitive) == 0);
+		if (!has) continue;
+		bool others = false;
+		for (const QJsonValue& v : paths)
+			if ((others = arc_other_program(v.toString(), img))) break;
+		if (!others) return root.filePath(name);
+		if (shared.isEmpty()) shared = root.filePath(name);
 	}
-	return QString();
+	return shared;
 }
 
 void saves_drop_empty(const QString& dir) {

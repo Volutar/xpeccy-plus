@@ -9,6 +9,25 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Changed
+
+- **File dialogs** on Windows no longer show shortcuts to computers you have not opened files
+  from.
+
+### Fixed
+
+- **Netplay**:
+  - A tape the host records on or edits now changes for the guests too. Before, they were
+    disconnected.
+  - A disk or tape the host changes from the Debugger, the Tape Player or the Disk Manager now
+    changes for the guests too.
+- **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read
+  error. Before, it got zeros and could write them back over the file.
+- **Quick saves**: each program of an archive now has its own saves. Saves made before still
+  load.
+- **SZX snapshots, RZX recordings and Debugger sessions** on Windows: Xpeccy+ now also asks before
+  it opens a file on another computer through a link in a folder.
+
 ## 2026.12.1 - 2026-12-22
 
 ### Changed

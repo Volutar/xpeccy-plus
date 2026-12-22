@@ -313,22 +313,18 @@ static TRFile tape_head_info(Tape* tape, int blk) {
 	return res;
 }
 
-// The drive has to hold a TR-DOS disk before anything can be written to it.
-// Anything destructive is asked about first. !0 when it is ready.
-// (SetupWin::newdisk does the same three calls, but it is a member and ends by
-// relabelling its own page)
-int tape_disk_ready(Computer* comp, int drive) {
+// What tape_disk_make() must do before a file can be written to the drive's disk (TDSK_*);
+// asks before formatting one that is no TR-DOS disk
+int tape_disk_ask(Computer* comp, int drive) {
 	Floppy* flp = comp->dif->flp[drive & 3];
-	if (!flp->insert) {
-		if (saveChangedDisk(comp, drive & 3) != ERR_OK) return 0;
-		flp_insert(flp, NULL);
-		flp->changed = 1;
-		trd_format(flp);
-	} else if (diskGetType(flp) != DISK_TYPE_TRD) {
-		if (!areSure("Not a TR-DOS disk. Format?\nAll data will be lost")) return 0;
-		trd_format(flp);
-	}
-	return 1;
+	if (!flp->insert) return TDSK_NEW;
+	if (diskGetType(flp) == DISK_TYPE_TRD) return TDSK_READY;
+	return areSure("Not a TR-DOS disk. Format?\nAll data will be lost") ? TDSK_FORMAT : TDSK_NO;
+}
+
+void tape_disk_make(Floppy* flp, int what) {
+	if (what == TDSK_NEW) disk_new(flp, 1);
+	else if (what == TDSK_FORMAT) trd_format(flp);
 }
 
 // Copies one tape block to the disk as a TR-DOS file: a header block is taken

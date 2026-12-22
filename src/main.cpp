@@ -31,6 +31,7 @@
 #include "xcore/vfat_scan.h"
 #include "xcore/serial.h"
 #include "xgui/xgui.h"
+#include "xgui/dlglinks.h"
 #include "xgui/netplaywin.h"
 #include "libxpeccy/spectrum.h"
 #include "libxpeccy/cpu/Z80/z80.h"
@@ -864,6 +865,7 @@ int main(int ac,char** av) {
 	conf_cli_machine(cliMac);
 	loadConfig();
 	log_apply();
+	dialog_filter_shortcuts();
 
 	// The style sheet goes on before the windows are built: applying it after
 	// makes Qt walk every widget a second time, and the debugger alone is half

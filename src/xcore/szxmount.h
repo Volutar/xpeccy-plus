@@ -46,9 +46,18 @@ bool media_not_ours(Computer*, int slot);
 bool media_nameless(Computer*, int slot);	// an .szx carried it with no name: the one it has here is no file's
 // the bytes a STATE's medium in now under that name came with; empty for any other
 QByteArray media_session_bytes(const QString& path);
-// a network name, on a share the user is not known to use (the file's own, one of an
-// image in now or in Recent): asked about before it is looked at
-bool szx_net_strange(const QString& path, const QString& snap);
+// Names on other computers. One the user goes to is known: of the share the file that names it
+// is on, an image in now, the card or a file in Recent. A strange one is asked about before
+// it is looked at.
+int szx_net_lead(const QString& path, QString* where);	// path_leads(), a network name PLK_NET itself
+enum {
+	NETV_OPEN = 0,		// on this computer, or on a share that is known
+	NETV_ASK,		// leads to a strange one: where
+	NETV_BROKEN,		// goes through a link that cannot be read: not to be opened
+};
+int szx_net_verdict(const QString& path, const QString& snap, QString* where);
+bool szx_net_strange(const QString& path, const QString& snap);	// ...not NETV_OPEN
+QStringList szx_net_shares();		// the known ones
 QString szx_net_share(const QString& path);	// "//server/share" of such a name: what an answer is for
 // whether an image that the file from names may be looked at: a strange share is asked about,
 // once (asked: the answers so far, by share)

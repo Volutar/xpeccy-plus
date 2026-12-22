@@ -136,6 +136,7 @@ typedef struct {
 
 void diskClear(Floppy*);
 void trd_format(Floppy*);
+void disk_new(Floppy*, int trd);		// a disk no file holds yet, formatted for TR-DOS or not at all
 void diskFormTrack(Floppy*,int,Sector*,int);
 int diskFormFits(Floppy*, Sector*, int);	// 1 if diskFormTrack lays all of them down
 void diskFormImageTrack(Floppy*, int, Sector*, int);	// an image's track: never dropped for want of room

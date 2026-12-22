@@ -154,6 +154,12 @@ when you eject the folder; a message says so. If you change a file on your compu
 while the machine has the folder, your change is kept: the machine's version is saved
 beside it as **name (2)**, and if the machine deletes the file, it stays where it is.
 
+If your computer cannot read a file in the folder, the machine gets a read error for it, as
+from a bad card or disk. If the machine then writes to the part it could not read, the write
+is refused, a message names the file, and your file stays as it was. Once your computer can
+read the file again, the machine can write to that part after it reads it, or after a
+**Refresh**.
+
 Keep a copy of anything you cannot afford to lose. If the machine formats the card or disk,
 or deletes most of the folder at once, your files are not touched. From then on the folder
 is left alone, what the machine writes stays in memory, and a message says so.

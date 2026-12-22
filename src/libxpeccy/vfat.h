@@ -52,6 +52,7 @@ typedef struct {
 	unsigned cut:1;			// a pinned folder holding only the program's file of its folder, or nothing
 	unsigned refused:1;		// the last sync could not carry over what the guest did to it
 	unsigned shut:1;		// its host file did not open in this sync: not tried again till the next
+	unsigned unread:1;		// VFN_UNREAD told of it: not again while any sector is marked
 	char* name;			// name shown to the guest, UTF-8
 	char* hname;			// name in the host folder, UTF-8 (NULL for the root)
 	char* hroot;			// a pinned folder's own host path, UTF-8
@@ -106,7 +107,11 @@ typedef struct {
 	int cnode;			// cached open file
 	FILE* cfile;
 	int noread;			// a file that is there could not be read since this was cleared
+	int readFailed;			// ...or its file is not there: the sector asked for last is a read error
+	unsigned char* bad;		// a bit a sector: the guest got one for it and has not read it since; NULL none yet
+	unsigned int nbad;
 	int syncing;
+	int guestsHold;			// netplay guests have a copy, where such a sector is zeros: no error for it here either
 
 	int writable;			// the guest's writes are taken
 	int hold;			// and kept in memory: the folder waits for the user's word before it changes
@@ -140,8 +145,10 @@ int vfat_pin_file(vFat*, int pin);
 int vfat_add(vFat*, int parent, const char* name, unsigned int size, unsigned int mtime, int isdir);
 // lay the tree out on a volume of at least minsec sectors; 0 on failure
 int vfat_build(vFat*, unsigned int minsec);
-// fill one 512-byte sector; 0 if the LBA is outside the volume
+// fill one 512-byte sector; 0 if the LBA is outside the volume, or its file could not be read
 int vfat_read(vFat*, unsigned int lba, unsigned char* dst);
+// ...not for the guest: a look at the volume, which marks nothing
+int vfat_peek(vFat*, unsigned int lba, unsigned char* dst);
 // every file the volume reads from the host: fn with its path (UTF-8, as the volume's host.open
 // takes it) and its size
 void vfat_files(vFat*, void (*fn)(void* ctx, const char* path, unsigned int size), void* ctx);
@@ -170,7 +177,9 @@ enum {
 	VFN_MOVED = 4,		// the file is in the top level, not where it was moved to
 	VFN_BESIDE = 8,		// changed on the host too: the guest's version is beside it
 	VFN_KEPT = 16,		// deleted by the guest, still on the host
-	VFN_LOST = 32		// the volume is going, or no longer followed
+	VFN_LOST = 32,		// the volume is going, or no longer followed
+	VFN_UNREAD = 256,	// not written to: the guest could not read it first
+	VFN_LASTING = VFN_BESIDE | VFN_KEPT | VFN_UNREAD	// true past the sync that said so
 };
 // what the user is to hear of, once each: 1 the folder stopped following (*why says why),
 // 2 the folder did not take something (*what: VFN_*, *why names the first few); 0 nothing new

@@ -502,7 +502,7 @@ void xThread::tap_hand_over(Computer* comp, int blk, int base, int dir) {
 		// that A with the flags of XOR and RRA to the end. Every edge CPLs C,
 		// so its bit 5 is the ear level then, the one the first data pulse
 		// starts on.
-		if (tb->dataPos >= 0) {
+		if (bytes > 0) {
 			int idx = tb->dataPos + 16;
 			int lev = (idx < tb->sigCount) ? TAP_VOL_LEV(tb->data[idx].vol) : !TAP_VOL_LEV(tb->data[idx - 1].vol);
 			unsigned char c = cpu->regC ^ tap_peek((base + LDC_SYNC_XOR) & 0xffff, comp);

@@ -390,7 +390,7 @@ static FILE* rzx_open_beside(const char* rzx, const char* snap) {
 	if (!path) return NULL;
 	memcpy(path, rzx, dir);
 	strcpy(path + dir, base);
-	file = x_open_plain(path);
+	file = (!rzx_name_check || rzx_name_check(rzx, path)) ? x_open_plain(path) : NULL;
 	free(path);
 	return file;
 }

@@ -21,6 +21,7 @@
 #endif
 
 #include "vfat_scan.h"
+#include "pathlinks.h"
 #include "xcore.h"
 #include "pacing.h"
 #include "npsync.h"
@@ -55,16 +56,8 @@ static int vfh_mkdir(void*, const char* path) {
 #ifdef _WIN32
 // Qt takes any path ending in ".lnk" for a shell shortcut and answers for its target, even with
 // no file there: whether a file exists, its size and time, and renames are asked of Windows.
-// The \\?\ form keeps paths past MAX_PATH working, as Qt has them.
-static std::wstring vfh_wide(const QString& path) {
-	QString p = QDir::toNativeSeparators(QDir::cleanPath(path));
-	if (p.startsWith("\\\\") && !p.startsWith("\\\\?\\")) p = "\\\\?\\UNC\\" + p.mid(2);
-	else if ((p.size() > 2) && (p[1] == ':') && (p[2] == '\\')) p = "\\\\?\\" + p;
-	return p.toStdWString();
-}
-
 static bool vfh_attr(const QString& path, WIN32_FILE_ATTRIBUTE_DATA* d) {
-	return GetFileAttributesExW(vfh_wide(path).c_str(), GetFileExInfoStandard, d) != 0;
+	return GetFileAttributesExW(path_wide(path).c_str(), GetFileExInfoStandard, d) != 0;
 }
 
 // in seconds, cut as QFileInfo::lastModified() gives them: a host file's time is compared
@@ -88,7 +81,7 @@ static bool vfs_lnk_file(const QFileInfo& inf, long long* size, long long* mtime
 
 static FILE* vfh_open(void*, const char* path, const char* mode) {
 #ifdef _WIN32
-	return _wfopen(vfh_wide(vfh_str(path)).c_str(), QString(mode).toStdWString().c_str());
+	return _wfopen(path_wide(vfh_str(path)).c_str(), QString(mode).toStdWString().c_str());
 #else
 	return fopen(QFile::encodeName(vfh_str(path)).constData(), mode);
 #endif
@@ -109,7 +102,7 @@ static int vfh_kind(void*, const char* path) {
 static int vfh_rename(void* ctx, const char* from, const char* to) {
 	if (vfh_kind(ctx, to)) return -1;		// a plain rename() would take its place
 #ifdef _WIN32
-	return MoveFileW(vfh_wide(vfh_str(from)).c_str(), vfh_wide(vfh_str(to)).c_str()) ? 0 : -1;
+	return MoveFileW(path_wide(vfh_str(from)).c_str(), path_wide(vfh_str(to)).c_str()) ? 0 : -1;
 #else
 	return QDir().rename(vfh_str(from), vfh_str(to)) ? 0 : -1;
 #endif
@@ -117,7 +110,7 @@ static int vfh_rename(void* ctx, const char* from, const char* to) {
 
 static int vfh_replace(void*, const char* from, const char* to) {
 #ifdef _WIN32
-	return MoveFileExW(vfh_wide(vfh_str(from)).c_str(), vfh_wide(vfh_str(to)).c_str(), MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
+	return MoveFileExW(path_wide(vfh_str(from)).c_str(), path_wide(vfh_str(to)).c_str(), MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
 #else
 	return ::rename(QFile::encodeName(vfh_str(from)).constData(), QFile::encodeName(vfh_str(to)).constData());
 #endif
@@ -183,7 +176,7 @@ static int vfh_exact(void* ctx, const char* path) {
 	QString name = QFileInfo(p).fileName();
 #ifdef _WIN32
 	WIN32_FIND_DATAW fd;
-	HANDLE h = FindFirstFileW(vfh_wide(p).c_str(), &fd);
+	HANDLE h = FindFirstFileW(path_wide(p).c_str(), &fd);
 	if (h == INVALID_HANDLE_VALUE) return 0;
 	FindClose(h);
 	return (QString::fromWCharArray(fd.cFileName) == name) ? 1 : 0;
@@ -523,6 +516,7 @@ static QString fold_failed(const QString& root, const QString& names, int what, 
 	if (what & VFN_LOST) says << "What could not be saved is lost.";
 	if (what & VFN_BESIDE) says << "The machine's version of a file also changed on the computer is beside it.";
 	if (what & VFN_KEPT) says << "What could not be deleted is still there.";
+	if (what & VFN_UNREAD) says << "Xpeccy+ did not write to a file the computer could not read.";
 	if (again && (what & (VFN_COPY | VFN_MEMORY | VFN_MOVED))) says << "Xpeccy+ will try again.";
 	return QString("Not everything the machine wrote got into the folder\n%0\n\n%1\n\n%2").arg(root, names, says.join('\n'));
 }
@@ -620,8 +614,7 @@ void sdc_mount_later(SDCard* sdc, const QString& path) {
 	sdcSetUnread(sdc, path.toLocal8Bit().constData());
 }
 
-void sdc_remount(SDCard* sdc) {
-	if (!sdc || !sdc->image || sdc->mem) return;		// a card in memory has nothing to read again
+static void sdc_mount_again(SDCard* sdc) {
 	if (sdc_launch_in(sdc)) {		// a program's card is made again, not read as a plain folder
 		QString only = launch.only;
 		if (sdc_mount_launch(sdc, launch.base, launch.sub, launch.name, launch.cut ? &only : NULL, NULL)) return;
@@ -633,10 +626,17 @@ void sdc_remount(SDCard* sdc) {
 	QString path = QString::fromLocal8Bit(sdc->image);	// own the path: mounting frees it
 	const bool kept = sdc->vfat && (sdc->vfat->frozen == vfatWhyNetplay) && np_sync_on();
 	sdc_mount(sdc, path);
-	if (kept && sdc->vfat) {		// the session's guests have it: read-only as it was
+	if (kept && sdc->vfat) {		// read-only as it was
 		sdc->vfat->hold = 0;
 		sdc->vfat->frozen = vfatWhyNetplay;
 	}
+}
+
+void sdc_remount(SDCard* sdc) {
+	if (!sdc || !sdc->image || sdc->mem) return;		// a card in memory has nothing to read again
+	const int held = sdc->vfat ? sdc->vfat->guestsHold : 0;
+	sdc_mount_again(sdc);
+	if (sdc->vfat) sdc->vfat->guestsHold = held;
 }
 
 bool sdc_mount_over(SDCard* sdc, const QString& sub, const QString& subName, const QString* only, int* entries) {

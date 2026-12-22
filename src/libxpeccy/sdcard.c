@@ -35,6 +35,9 @@
 #define	CMD58		0x3A	// + reads the OCR register
 #define	CMD59		0x3B	// + turn CRC
 
+// the data error token a read that failed answers instead of a block (7.3.3.3): card ECC failed
+#define	SDC_ERR_ECC	0x04
+
 void (*sdc_written)(SDCard*, unsigned int lba) = NULL;
 
 // A spec card is what a card of its size would be: up to 2 GB an SDSC one
@@ -198,10 +201,11 @@ int sdc_protected(SDCard* sdc) {
 
 // a block the machine reads, by either engine; each block of a CMD18 run counts, not
 // in a frame that is going to be rolled back
-void sdcRdSector(SDCard* sdc) {
+// 0: a folder's file did not give it
+static int sdcRdSector(SDCard* sdc) {
 	if (!x_runahead) sdc->reads++;
 	if ((sdc->addr < sdc->maxlba) && sdc->vfat) {
-		vfat_read(sdc->vfat, sdc->addr, sdc->buf.data + 1);
+		return vfat_read(sdc->vfat, sdc->addr, sdc->buf.data + 1);
 	} else if ((sdc->addr < sdc->maxlba) && sdc->mem) {
 		sdc_read_lba(sdc, sdc->addr, sdc->buf.data + 1);
 	} else if ((sdc->addr < sdc->maxlba) && sdc->file) {
@@ -211,13 +215,13 @@ void sdcRdSector(SDCard* sdc) {
 	} else {
 		memset((void*)&sdc->buf.data[1],0xff,512);
 	}
+	return 1;
 }
 
 int sdc_read_lba(SDCard* sdc, unsigned int lba, unsigned char* buf) {
 	if (lba >= sdc->maxlba) return 0;
 	if (sdc->vfat) {
-		vfat_read(sdc->vfat, lba, buf);
-		return 1;
+		return vfat_peek(sdc->vfat, lba, buf);
 	}
 	if (sdc->mem) {
 		const unsigned char* s = (lba < sdc->mem->end) ? sdc_mem_sector(sdc->mem, lba, 0) : NULL;
@@ -287,7 +291,12 @@ int sdcRead(SDCard* sdc) {
 		switch (sdc->state) {
 			case SDC_READ:
 				if (sdc->buf.pos < 0) {
-					sdcRdSector(sdc);
+					if (!sdcRdSector(sdc)) {
+						res = SDC_ERR_ECC;	// no block after it
+						sdc->cont = 0;
+						sdc->state = SDC_FREE;
+						break;
+					}
 					sdc->buf.data[0] = 0xfe;
 					sdc->buf.data[513] = 0x00;	// TODO: data crc
 					sdc->buf.data[514] = 0x00;
@@ -654,8 +663,13 @@ static unsigned int sds_lba(SDCard* sdc) {
 }
 
 static void sds_read_block(SDCard* sdc) {
-	sdcRdSector(sdc);
-	sds_block(sdc, sdc->buf.data + 1, 512);
+	if (sdcRdSector(sdc)) {
+		sds_block(sdc, sdc->buf.data + 1, 512);
+		return;
+	}
+	sds_gap(sdc, SDS_NAC);
+	sds_put(sdc, SDC_ERR_ECC);
+	sdc->cont = 0;
 }
 
 static void sds_exec(SDCard* sdc) {

@@ -73,5 +73,7 @@ class xTapeCatTable : public QTableView {
 };
 
 // A tape block as a TR-DOS file, for the tape player.
-int tape_disk_ready(Computer*, int drive);
+enum {TDSK_NO = 0, TDSK_READY, TDSK_NEW, TDSK_FORMAT};
+int tape_disk_ask(Computer*, int drive);
+void tape_disk_make(Floppy*, int what);
 int tape_blk_to_disk(Tape*, int blk, Floppy*, QString* msg);

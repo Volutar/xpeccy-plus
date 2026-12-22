@@ -205,7 +205,7 @@ bool sn_make_image(const QString& dir, const QString& file, qint64 size, QString
 	unsigned char buf[VF_SECSIZE];
 	bool ok = true;
 	for (unsigned int lba = 0; ok && (lba < vf->volume); lba++) {
-		if (!vfat_read(vf, lba, buf)) {
+		if (!vfat_peek(vf, lba, buf)) {
 			*err = "A file of the release cannot be read";
 			ok = false;
 		} else if (memcmp(buf, zero, VF_SECSIZE)) {

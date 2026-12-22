@@ -1092,7 +1092,8 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	}
 	if (comp->gs && comp->gs->enable)
 		ext_gs_save(b, comp);
-	if (comp->tape && comp->tape->blkCount) {
+	// one recorded onto no tape yet: a session's alone (tape_pack)
+	if (comp->tape && (comp->tape->blkCount || (comp->tape->rec && (ext_for_sum || ext_card_plain)))) {
 		Tape tape = *comp->tape;
 		tape.blkChange = 0;		// the window's to clear, not the tape's
 		if (ext_for_sum) ext_tape_for_sum(&tape);
@@ -2106,7 +2107,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 
 // What the tape and the drives were doing, once the program has put the media
 // back. A medium that did not come back keeps what loading it set.
-void szx_ext_media(Computer* comp, int carried, int tape_too) {
+void szx_ext_media(Computer* comp, int carried, int tape_from) {
 	size_t pos = 0;
 	unsigned id;
 	const unsigned char* p;
@@ -2115,7 +2116,7 @@ void szx_ext_media(Computer* comp, int carried, int tape_too) {
 	if (!ext_held) return;
 	while (ext_next(ext_held, ext_held_len, &pos, &id, &p, &n)) {
 		int idx;
-		if ((id == XR_TAPE) && tape_too && comp->tape->blkCount) {
+		if ((id == XR_TAPE) && tape_from && (comp->tape->blkCount || (tape_from == SZX_TAPE_SESSION))) {
 			Tape* tape = comp->tape;
 			EXT_TAKE(Tape, tape, fld_tape, p, n)
 			// == : run out, as tapNextBlock leaves it

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "tape.h"
+#include "filetypes/szx.h"
 
 static unsigned tape_gen = 0;		// the last Tape.gen given, of every machine's tape
 
@@ -176,8 +177,9 @@ int tapGetBlockSize(TapeBlock* block) {
 
 unsigned char tapGetBlockByte(TapeBlock* block, int bytePos) {
 	unsigned char res = 0x00;
-	int i;
-	int sigPos = block->dataPos + (bytePos << 4);
+	int i, sigPos;
+	if (block->dataPos < 0) return 0;
+	sigPos = block->dataPos + (bytePos << 4);
 	for (i = 0; i < 8; i++) {
 		res <<= 1;
 		if (sigPos < (int)(block->sigCount - 1)) {
@@ -1076,4 +1078,217 @@ void tap_add_block(Tape* tap, TapeBlock block) {
 	tap->blkData[tap->blkCount - 1] = blk;
 
 	tap->newBlock = 1;
+}
+
+// --- the deck as it is (tape_pack) ---
+//
+// "XTAP", 1, the blocks' count, the last level heard and the label recorded blocks get, a
+// table of the commonest pulses, the blocks, the one being recorded. A pulse is a number
+// in the table, 255 and the pulse itself for one that is not in it. Little endian.
+
+#define DECK_VER	1
+#define DECK_PULSES	255
+#define DECK_MAX	(8 << 20)	// bytes packed: some 500K of tape
+#define DECK_SIGS_MAX	(1 << 24)	// pulses
+#define DECK_SIZE_MAX	(1 << 30)	// ticks in one
+#define DECK_HEAD	(2 + 7 * 4 + TAPE_TEXT_LEN + 4)	// a block without its pulses
+
+typedef struct {
+	int cnt;			// pulses in the table
+	TapeSignal sig[DECK_PULSES];
+	short slot[1024];		// ...by hash, -1 free
+} deckTab;
+
+typedef struct {
+	const unsigned char* data;
+	size_t len;
+	size_t pos;
+	int bad;
+	int cnt;
+	int sigs;			// pulses so far
+	TapeSignal sig[DECK_PULSES];
+} deckIn;
+
+// zeros past its end
+static void deck_put_text(szxBuf* o, const char* str) {
+	char text[TAPE_TEXT_LEN] = "";
+	memcpy(text, str, strnlen(str, sizeof(text) - 1));
+	sb_put(o, text, sizeof(text));
+}
+
+static void deck_put_pulse(szxBuf* o, const TapeSignal* s) {
+	sb_dword(o, s->size);
+	sb_byte(o, s->vol);
+}
+
+// a pulse's number in the table, put there while it has room
+static int deck_pulse(deckTab* tab, const TapeSignal* s, int add) {
+	unsigned h = ((s->size * 31 + s->vol) * 2654435761u) >> 22;
+	while (tab->slot[h] >= 0) {
+		const TapeSignal* t = &tab->sig[tab->slot[h]];
+		if ((t->size == s->size) && (t->vol == s->vol)) return tab->slot[h];
+		h = (h + 1) & 1023;
+	}
+	if (!add || (tab->cnt >= DECK_PULSES)) return -1;
+	tab->slot[h] = tab->cnt;
+	tab->sig[tab->cnt] = *s;
+	return tab->cnt++;
+}
+
+static void deck_put_block(szxBuf* o, deckTab* tab, const TapeBlock* b) {
+	const int nums[7] = {b->plen, b->s1len, b->s2len, b->len0, b->len1, b->dataPos, b->time};
+	int i;
+	sb_byte(o, b->breakPoint | (b->stopMark << 1) | (b->stop48 << 2) | (b->hasBytes << 3) | (b->isHeader << 4) | (b->vol << 5) | (b->textUtf8 << 6));
+	sb_byte(o, 0);
+	for (i = 0; i < 7; i++) sb_dword(o, nums[i]);
+	deck_put_text(o, b->text);
+	sb_dword(o, b->sigCount);
+	for (i = 0; (i < b->sigCount) && (o->len <= DECK_MAX); i++) {
+		int n = deck_pulse(tab, b->data + i, 0);
+		sb_byte(o, (n < 0) ? DECK_PULSES : n);
+		if (n < 0) deck_put_pulse(o, b->data + i);
+	}
+}
+
+unsigned char* tape_pack(Tape* tap, size_t* len) {
+	deckTab* tab = (deckTab*)calloc(1, sizeof(deckTab));
+	szxBuf o = {NULL, 0, 0, 0};
+	long long sigs = tap->tmpBlock.sigCount;
+	int i, k;
+	*len = 0;
+	if (!tab) return NULL;
+	tape_settle(tap);
+	for (i = 0; i < tap->blkCount; i++) sigs += tap->blkData[i].sigCount;
+	if (sigs <= DECK_SIGS_MAX) {
+		memset(tab->slot, 0xff, sizeof(tab->slot));
+		// the first ones met are the commonest: a ROM's block has some eight in all
+		for (i = 0; i <= tap->blkCount; i++) {
+			const TapeBlock* b = (i < tap->blkCount) ? tap->blkData + i : &tap->tmpBlock;
+			for (k = 0; (k < b->sigCount) && (tab->cnt < DECK_PULSES); k++) deck_pulse(tab, b->data + k, 1);
+		}
+		sb_put(&o, "XTAP", 4);
+		sb_byte(&o, DECK_VER);
+		sb_byte(&o, tap->rec | (tap->oldRec << 1) | (tap->blkUtf8 ? 4 : 0));
+		deck_put_text(&o, tap->blkText);
+		sb_byte(&o, tab->cnt);
+		for (i = 0; i < tab->cnt; i++) deck_put_pulse(&o, tab->sig + i);
+		sb_dword(&o, tap->blkCount);
+		for (i = 0; (i < tap->blkCount) && (o.len <= DECK_MAX); i++) deck_put_block(&o, tab, tap->blkData + i);
+		deck_put_block(&o, tab, &tap->tmpBlock);
+	}
+	free(tab);
+	if (o.fail || (o.len > DECK_MAX)) sb_free(&o);
+	*len = o.len;
+	return o.data;
+}
+
+static const unsigned char* deck_get(deckIn* in, size_t n) {
+	const unsigned char* p = in->data + in->pos;
+	if (in->bad || (n > in->len - in->pos)) {
+		in->bad = 1;
+		return NULL;
+	}
+	in->pos += n;
+	return p;
+}
+
+static int deck_get_byte(deckIn* in) {
+	const unsigned char* p = deck_get(in, 1);
+	return p ? *p : 0;
+}
+
+static unsigned deck_get_int(deckIn* in) {
+	const unsigned char* p = deck_get(in, 4);
+	return p ? rd_dword(p) : 0;
+}
+
+static TapeSignal deck_get_pulse(deckIn* in) {
+	TapeSignal s;
+	s.size = deck_get_int(in);
+	s.vol = deck_get_byte(in);
+	if (s.size > DECK_SIZE_MAX) in->bad = 1;
+	return s;
+}
+
+// room: as blkAddPulse() grows a block, for the one it goes on with
+static void deck_get_block(deckIn* in, TapeBlock* b, int room) {
+	int* nums[7] = {&b->plen, &b->s1len, &b->s2len, &b->len0, &b->len1, &b->dataPos, &b->time};
+	const unsigned char* text;
+	unsigned cnt;
+	int i, f;
+	memset(b, 0, sizeof(TapeBlock));
+	f = deck_get_byte(in);
+	deck_get_byte(in);
+	b->breakPoint = f & 1;
+	b->stopMark = (f >> 1) & 1;
+	b->stop48 = (f >> 2) & 1;
+	b->hasBytes = (f >> 3) & 1;
+	b->isHeader = (f >> 4) & 1;
+	b->vol = (f >> 5) & 1;
+	b->textUtf8 = (f >> 6) & 1;
+	for (i = 0; i < 7; i++) *nums[i] = (int)deck_get_int(in);
+	text = deck_get(in, TAPE_TEXT_LEN);
+	if (text) memcpy(b->text, text, TAPE_TEXT_LEN - 1);
+	cnt = deck_get_int(in);
+	// a byte a pulse at least
+	if (in->bad || (cnt > in->len - in->pos) || (in->sigs + (long long)cnt > DECK_SIGS_MAX)
+			|| (b->dataPos < -1) || (b->dataPos > (int)cnt) || (!room && !cnt)) {
+		in->bad = 1;
+		return;
+	}
+	if (!cnt) return;
+	b->data = (TapeSignal*)malloc((room ? ((size_t)(cnt >> 16) + 1) * 0x10000 : cnt) * sizeof(TapeSignal));
+	if (!b->data) {
+		in->bad = 1;
+		return;
+	}
+	in->sigs += cnt;
+	for (i = 0; (i < (int)cnt) && !in->bad; i++) {
+		int n = deck_get_byte(in);
+		if (n == DECK_PULSES) b->data[i] = deck_get_pulse(in);
+		else if (n < in->cnt) b->data[i] = in->sig[n];
+		else in->bad = 1;
+	}
+	b->sigCount = i;
+}
+
+int tape_unpack(Tape* deck, const unsigned char* data, size_t len) {
+	deckIn* in = (deckIn*)calloc(1, sizeof(deckIn));
+	Tape* img = tape_create(NULL, NULL);
+	const unsigned char* p;
+	int flags = 0, i, ok = 0;
+	unsigned cnt;
+	if (in && img) {
+		in->data = data;
+		in->len = len;
+		p = deck_get(in, 4);
+		if (!p || memcmp(p, "XTAP", 4) || (deck_get_byte(in) != DECK_VER)) in->bad = 1;
+		flags = deck_get_byte(in);
+		p = deck_get(in, TAPE_TEXT_LEN);
+		if (p) memcpy(img->blkText, p, TAPE_TEXT_LEN - 1);
+		in->cnt = deck_get_byte(in);
+		for (i = 0; (i < in->cnt) && !in->bad; i++) in->sig[i] = deck_get_pulse(in);
+		cnt = deck_get_int(in);
+		if (!in->bad && cnt && (cnt <= (in->len - in->pos) / DECK_HEAD)) img->blkData = (TapeBlock*)calloc(cnt, sizeof(TapeBlock));
+		if (cnt && !img->blkData) in->bad = 1;
+		for (i = 0; !in->bad && (i < (int)cnt); i++) {
+			deck_get_block(in, img->blkData + i, 0);
+			img->blkCount++;
+		}
+		if (!in->bad) deck_get_block(in, &img->tmpBlock, 1);
+		ok = !in->bad;
+	}
+	if (ok) {
+		TapeBlock tmp = img->tmpBlock;
+		img->isData = deck->isData;
+		tap_take_image(deck, img);	// ...and empties the deck's tmpBlock
+		img->tmpBlock.data = NULL;
+		deck->tmpBlock = tmp;
+		deck->rec = flags & 1;
+		deck->oldRec = (flags >> 1) & 1;
+		deck->blkUtf8 = (flags >> 2) & 1;
+	}
+	if (img) tape_destroy(img);
+	free(in);
+	return ok;
 }

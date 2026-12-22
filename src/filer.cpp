@@ -16,6 +16,7 @@
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/xstate.h"
 #include "xgui/xgui.h"
+#include "xgui/dlglinks.h"
 
 #include <QAbstractItemDelegate>
 #include <QCompleter>
@@ -368,6 +369,7 @@ static void file_dialog_drives() {
 // without one lists and watches the cwd on the GUI thread, and started from a
 // 37k-file folder the window froze for seconds
 static QFileDialog* file_dialog() {
+	dialog_filter_shortcuts();
 	if (fileDlg) return fileDlg;
 	QString dir = QString::fromLocal8Bit(conf.lastDir.c_str());
 	if (dir.isEmpty() || !QFileInfo(dir).isDir())
@@ -408,16 +410,17 @@ static int save_wav(Computer* comp, const char* name, int drv) {
 // The tape's file as it is can be carried in a save: one recorded onto since is
 // not that file any more, and a wav of minutes is no thing to copy into every
 // save. local: the file to read, empty when the bytes are in memory already.
-static bool tape_carriable(Computer* comp, QString* local) {
+static bool tape_carriable(Computer* comp, QString* local = nullptr) {
 	Tape* tape = comp->tape;
-	local->clear();
+	if (local) local->clear();
 	if (!tape->path || !tape->blkCount || tape->changed) return false;
 	QString path = QString::fromLocal8Bit(tape->path);
 	if (!szx_carried_tape(path).isEmpty()) return true;
 	QString err;
-	*local = arc_local(path, &err);
-	QFileInfo inf(*local);
-	return !local->isEmpty() && inf.isFile() && (inf.size() <= (4 << 20));
+	const QString file = arc_local(path, &err);
+	if (local) *local = file;
+	QFileInfo inf(file);
+	return !file.isEmpty() && inf.isFile() && (inf.size() <= (4 << 20));
 }
 
 static QByteArray carry_tape(Computer* comp, QString* ext) {
@@ -434,8 +437,7 @@ static QByteArray carry_tape(Computer* comp, QString* ext) {
 
 // what an .szx saved now would carry, in words: "tape and disks", "" for nothing
 static QString carry_words(Computer* comp) {
-	QString local;
-	bool tape = tape_carriable(comp, &local);
+	bool tape = tape_carriable(comp);
 	int disks = 0;
 	int drives = !comp->dif ? 0 : (comp->dif->type == DIF_BDI) ? 4 : (comp->dif->type == DIF_P3DOS) ? 2 : 0;
 	for (int i = 0; i < drives; i++)
@@ -456,6 +458,16 @@ static QByteArray link_plain(const QString& path) {
 	return QString("%1/%2").arg(seen.value(name)).arg(name.section('/', -1)).toLocal8Bit();
 }
 
+// A tape no file holds, for the guests as the deck has it (tape_pack): recorded on, edited,
+// never saved, or another host's such one
+static bool tape_deck_only(Computer* comp) {
+	const Tape* tap = comp->tape;
+	if (tap->rec) return true;
+	if (!tap->blkCount) return false;
+	if (tap->changed || !tap->path || !*tap->path) return true;
+	return media_elsewhere(QString::fromLocal8Bit(tap->path)) && !tape_carriable(comp);
+}
+
 // the file in memory, with the images the machine has in linked by name; carry:
 // the tape and the disks inside it too, the disks as the drives hold them; plain: no
 // folder of this side's named
@@ -467,8 +479,12 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain =
 		const QString path = QString::fromLocal8Bit(raw);
 		return (plain && !path.isEmpty()) ? link_plain(path) : QDir::toNativeSeparators(path).toLocal8Bit();
 	};
-	if (comp->tape->path && comp->tape->blkCount)
-		tape = link(comp->tape->path);
+	Tape* tap = comp->tape;
+	const bool deck = plain && tape_deck_only(comp);
+	if (tap->path && *tap->path && tap->blkCount)
+		tape = link(tap->path);
+	else if (deck)
+		tape = link_plain("new tape.tap");
 	for (int i = 0; i < 4; i++) {
 		Floppy* flp = comp->dif->flp[i];
 		if (flp->insert && flp->path)
@@ -490,7 +506,15 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain =
 	}
 	if (carry || ((nameless >> 4) & 1)) {
 		QString ext;
-		if (!tape.isEmpty()) tbytes = carry_tape(comp, &ext);
+		if (deck) {
+			size_t len = 0;
+			unsigned char* raw = tape_pack(tap, &len);
+			if (raw) tbytes = QByteArray((const char*)raw, (int)len);
+			free(raw);
+			ext = TAPE_DECK_EXT;
+		} else if (!tape.isEmpty()) {
+			tbytes = carry_tape(comp, &ext);
+		}
 		if (!tbytes.isEmpty()) {
 			tc.data = (const unsigned char*)tbytes.constData();
 			tc.size = tbytes.size();
@@ -702,11 +726,23 @@ bool session_net_ask(const QString& path) {
 static QSet<QString> rzxNetYes;		// the shares the user let recordings open snapshots from
 
 static int rzx_name_ok(const char* rzx, const char* snap) {
-	const QString name = QString::fromLocal8Bit(snap);
-	return as_headless || szx_is_trusted() || !szx_net_strange(name, QString::fromLocal8Bit(rzx)) || rzxNetYes.contains(szx_net_share(name));
+	QString where;
+	if (as_headless || szx_is_trusted()) return 1;
+	const int verdict = szx_net_verdict(QString::fromLocal8Bit(snap), QString::fromLocal8Bit(rzx), &where);
+	return (verdict == NETV_OPEN) || ((verdict == NETV_ASK) && rzxNetYes.contains(szx_net_share(where)));
 }
 
 static const bool rzxNameCheck = (rzx_set_name_check(rzx_name_ok), true);
+
+// The file rzx.c would open for a snapshot's name, if the user is to be asked about it first:
+// the name itself, or the one beside the recording. "" - nothing to ask
+static QString rzx_net_which(const QString& rzx, const QString& name) {
+	const QString beside = QFileInfo(rzx).dir().filePath(szx_last_part(name));
+	auto okay = [&rzx](const QString& one) {return rzx_name_ok(rzx.toLocal8Bit().constData(), one.toLocal8Bit().constData()) != 0;};
+	auto there = [](const QString& one) {return !szx_shortcut(one) && QFileInfo::exists(one);};
+	if (!okay(name)) return (okay(beside) && there(beside)) ? QString() : name;
+	return (there(name) || okay(beside)) ? QString() : beside;
+}
 
 bool rzx_net_ask(const QString& path) {
 	if (!path.endsWith(".rzx", Qt::CaseInsensitive)) return true;
@@ -718,12 +754,16 @@ bool rzx_net_ask(const QString& path) {
 	if (!local.isEmpty() && (rzx_info(raw.constData(), &inf, 0) == ERR_OK)) {
 		for (int i = 0; (i < inf.count) && ok; i++) {
 			const rzxBlock* blk = &inf.blk[i];
-			if ((blk->id != 0x30) || !(blk->flags & 1) || rzx_name_ok(raw.constData(), blk->text)) continue;
-			const QString name = QString::fromLocal8Bit(blk->text);
-			const QString beside = QFileInfo(local).dir().filePath(szx_last_part(name));
-			if (!szx_shortcut(beside) && QFileInfo::exists(beside)) continue;
-			ok = net_ask("RZX recording", "This recording uses a snapshot on another computer", name);
-			if (ok) rzxNetYes.insert(szx_net_share(name));
+			if ((blk->id != 0x30) || !(blk->flags & 1)) continue;
+			const QString name = rzx_net_which(local, QString::fromLocal8Bit(blk->text));
+			if (name.isEmpty()) continue;
+			QString where;
+			if (szx_net_verdict(name, local, &where) == NETV_BROKEN) {
+				xlog(XLG_FILE, XLL_WARN, "rzx: %s goes through a link that cannot be read, not opened", name.toUtf8().constData());
+				continue;
+			}
+			ok = net_ask("RZX recording", "This recording uses a snapshot on another computer", where);
+			if (ok) rzxNetYes.insert(szx_net_share(where));
 		}
 		rzx_info_free(&inf);
 	}
@@ -761,9 +801,17 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 	}
 	// a network name is not even looked at before the user says so
 	// - in a save of ours either (no file: this machine as it was a moment ago)
-	const bool strange = szx_net_strange(path, snap) || szx_net_strange(pinned, snap);
-	if ((ask || (!snap.isEmpty() && !szx_is_trusted())) && strange && !(load && card_ask(&asked, true, path, pinned)))
-		return card_changed(comp, c);
+	QString where, pinWhere;
+	const int verdict = szx_net_verdict(path, snap, &where);
+	const int pinVerdict = szx_net_verdict(pinned, snap, &pinWhere);
+	if (ask || (!snap.isEmpty() && !szx_is_trusted())) {
+		if ((verdict == NETV_BROKEN) || (pinVerdict == NETV_BROKEN)) {
+			xlog(XLG_FILE, XLL_WARN, "szx: the SD card or its folder goes through a link that cannot be read, not put in");
+			return card_changed(comp, c);
+		}
+		if (((verdict == NETV_ASK) || (pinVerdict == NETV_ASK)) && !(load && card_ask(&asked, true, where, pinWhere)))
+			return card_changed(comp, c);
+	}
 	// a program's own card (said so since; before, a card with a folder put on in a release),
 	// made again with the user's set aside: with the folder, or - a program inside System/Next
 	// that ran on it with nothing put on - bare
@@ -1067,6 +1115,17 @@ xFileTypeInfo* file_detect_type(QString flt) {
 		i++;
 	}
 	return inf;
+}
+
+int file_image_group(const QString& path) {
+	for (int id : {FG_TAPE, FG_DISKS}) {
+		const xFileGroupInfo* grp = file_find_group(id);
+		for (int i = 0; grp->child[i] != 0; i++) {
+			const xFileTypeInfo* inf = file_find_type(grp->child[i]);
+			if (inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive)) return id;
+		}
+	}
+	return 0;
 }
 
 xFileTypeInfo* file_find_hw_ext(int hw, QString path) {
@@ -2794,6 +2853,7 @@ void fitFileDialog(QWidget* w) {
 	file_dialog_tune(dlg);
 	file_dialog_recall(dlg);
 	file_dialog_filtered(dlg);	// whatever patterns Qt put on the model since
+	if (dlg != fileDlg) dialog_filter_shortcuts();		// file_dialog() has done it for ours
 #ifdef _WIN32
 	file_dialog_drives();
 #endif

@@ -275,6 +275,80 @@ static void tap_long(const char* dir) {
 	remove(path);
 }
 
+static int same_block(const TapeBlock* a, const TapeBlock* b) {
+	if ((a->sigCount != b->sigCount) || (a->dataPos != b->dataPos) || (a->hasBytes != b->hasBytes) || (a->isHeader != b->isHeader)
+		|| (a->vol != b->vol) || (a->breakPoint != b->breakPoint) || (a->stopMark != b->stopMark) || (a->stop48 != b->stop48)
+		|| (a->textUtf8 != b->textUtf8) || (a->time != b->time) || (a->len0 != b->len0) || (a->len1 != b->len1)
+		|| (a->plen != b->plen) || (a->s1len != b->s1len) || (a->s2len != b->s2len) || strcmp(a->text, b->text)) return 0;
+	for (int i = 0; i < a->sigCount; i++)
+		if ((a->data[i].size != b->data[i].size) || (a->data[i].vol != b->data[i].vol)) return 0;
+	return 1;
+}
+
+// the deck as a netplay guest gets it: the same tape and recording, and a damaged one never taken half
+static void deck_pack(const char* dir) {
+	static const char* file[] = {"test.tap", "test.tzx", "test.pzx", "test3.pzx", NULL};
+	printf("== deck_pack\n");
+	for (int i = 0; i < 5; i++) {
+		Tape* tap = NULL;
+		Computer* comp = file[i] ? load(dir, file[i]) : NULL;
+		Tape* to = tape_create(NULL, NULL);
+		tap = comp ? comp->tape : tape_create(NULL, NULL);
+		tap->rec = 1;
+		tap->oldRec = 1;
+		tap_set_text(tap, "label");
+		// more kinds of pulse than the table holds
+		for (int j = 0; j < 0x10010; j++) blkAddPulse(&tap->tmpBlock, 100 + j % 700, -1);
+		size_t len = 0, was = 0;
+		unsigned char* raw = tape_pack(tap, &len);
+		int ok = raw && tape_unpack(to, raw, len);
+		int same = ok && (to->blkCount == tap->blkCount) && same_block(&to->tmpBlock, &tap->tmpBlock) && to->rec && to->oldRec && !strcmp(to->blkText, "label");
+		for (int j = 0; same && (j < tap->blkCount); j++) same = same_block(to->blkData + j, tap->blkData + j);
+		unsigned char* again = ok ? tape_pack(to, &was) : NULL;
+		same = same && again && (was == len) && !memcmp(again, raw, len);
+		blkAddPulse(&to->tmpBlock, 1, -1);		// it grows on
+		for (int j = 0; j < 0x10000; j++) blkAddPulse(&to->tmpBlock, 1, -1);
+		// cut short: refused, the deck as it was
+		int taken = 0;
+		int cnt = to->tmpBlock.sigCount;
+		for (size_t n = 0; n < len; n += 1 + ((n > 4000) ? len / 50 : 0)) taken += tape_unpack(to, raw, n);
+		int kept = (to->tmpBlock.sigCount == cnt) && (to->blkCount == tap->blkCount);
+		// damaged anywhere: taken or not, what is in the deck can be read
+		unsigned rnd = 1;
+		unsigned char* bad = (unsigned char*)malloc(len ? len : 1);
+		for (int j = 0; raw && (j < 300); j++) {
+			memcpy(bad, raw, len);
+			for (int k = 0; k < 3; k++) {
+				rnd = rnd * 1103515245 + 12345;
+				bad[(rnd >> 8) % ((j & 1) ? len : (len < 1500) ? len : 1500)] = rnd >> 24;
+			}
+			if (!tape_unpack(to, bad, len)) continue;
+			for (int k = 0; k < to->blkCount; k++) tapGetBlockInfo(to, k);
+		}
+		printf("%s: %s, cut short %s, the deck %s\n", file[i] ? file[i] : "no tape", same ? "the same" : "DIFFERS", taken ? "TAKEN" : "refused",
+			kept ? "kept" : "LOST");
+		free(bad);
+		free(again);
+		free(raw);
+		tape_destroy(to);
+		if (comp) compDestroy(comp);
+		else tape_destroy(tap);
+	}
+	// a block said to have bytes, and nowhere
+	TapeBlock odd = makeTapeBlock((unsigned char*)"abc", 3, 0);
+	odd.dataPos = -1;
+	printf("no data place: byte %d\n", tapGetBlockByte(&odd, 0));
+	blkClear(&odd);
+	// too long to send
+	Tape* tap = tape_create(NULL, NULL);
+	size_t len = 1;
+	for (int j = 0; j < (9 << 20); j++) blkAddPulse(&tap->tmpBlock, 855, -1);
+	unsigned char* raw = tape_pack(tap, &len);
+	printf("9M pulses: %s\n", (raw || len) ? "PACKED" : "refused");
+	free(raw);
+	tape_destroy(tap);
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: tape-bench <folder written by mktape.py>\n");
@@ -304,6 +378,7 @@ int main(int argc, char** argv) {
 	if (tapComp) wav_round_trip(tapComp, dir);
 	rec_unstore();
 	tap_long(dir);
+	deck_pack(dir);
 	fflush(stdout);
 	return 0;
 }

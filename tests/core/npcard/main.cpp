@@ -20,7 +20,10 @@
 
 #include <zlib.h>
 
-extern "C" int sdcWrSector(SDCard*);
+extern "C" {
+#include "vfat_int.h"
+int sdcWrSector(SDCard*);
+}
 
 static unsigned long long rng = 1;
 static unsigned rnd() {
@@ -504,5 +507,45 @@ int main(int argc, char** argv) {
 	std::printf("  closed in memory: %s\n", guest->image ? guest->image : "no card");
 	sdcDestroy(guest);
 	sdcDestroy(host);
+
+	std::printf("== folder\n");
+	// a folder's file that is gone: zeros at the guests', so no error at the host's either
+	{
+		const std::string file = dir + "/gone.bin";
+		make_image(file, 5000, {0, 1, 2, 3});
+		vFat* vf = vfat_create();
+		vfat_set_root(vf, dir.c_str(), nullptr);
+		vfat_add(vf, -1, "", 0, 0, 1);
+		vfat_add(vf, 0, "gone.bin", 5000, 0, 0);
+		vfat_build(vf, 0);
+		SDCard* h = sdcCreate();
+		sdcSetFolder(h, dir.c_str(), vf);
+		unsigned char want[512], buf[512];
+		FILE* f = fopen(file.c_str(), "rb");
+		if (!f || !fread(want, 512, 1, f)) std::printf("  no file\n");
+		if (f) fclose(f);
+		unsigned lba = 0;
+		while ((lba < h->maxlba) && (!vfat_read(vf, lba, buf) || memcmp(buf, want, 512))) lba++;
+		vf_close_cached(vf);
+		std::filesystem::remove(file);
+		const int before = vfat_read(vf, lba, buf);
+		npcManifest fm;
+		uint32_t fp = 0;
+		npc_host_manifest(h, &fm, &fp);
+		SDCard* g = sdcCreate();
+		send_parts(h, fm, nullptr, 70);
+		make(g, wire(fm, 70), 70);
+		unsigned char gb[512];
+		memset(buf, 1, 512);
+		memset(gb, 2, 512);
+		const int after = vfat_read(vf, lba, buf) && sdc_read_lba(h, lba, buf);
+		sdc_read_lba(g, lba, gb);
+		std::printf("  the file is on the card: %s; read before a session %i, in it %i, the guest's %s\n",
+			(lba < h->maxlba) ? "yes" : "NO", before, after, memcmp(buf, gb, 512) ? "DIFFERS" : "alike");
+		npc_guest_drop();
+		npc_host_forget();
+		sdcDestroy(g);
+		sdcDestroy(h);
+	}
 	return 0;
 }

@@ -4,6 +4,7 @@
 #include "szxmount.h"
 #include "xcore.h"
 #include "arcpath.h"
+#include "pathlinks.h"
 #include "sysnext.h"
 #include "autostart.h"
 #include "saves.h"
@@ -15,7 +16,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QMap>
+#include <QMutex>
 #include <QRegularExpression>
 
 #include <string.h>
@@ -151,6 +154,18 @@ static bool szx_same_file(const QString& a, const QString& b) {
 	return ca == cb;
 }
 
+// a host's tape no file holds, as its deck has it (tape_pack); from a session only
+static bool szx_deck(const szxMedia* m) {
+	return szx_session && m->data && (m->kind == SZX_MED_TAPE) && !strcmp(m->ext, TAPE_DECK_EXT);
+}
+
+// what was built from the slot is the carried image; frees it
+static bool szx_built_same(unsigned char* now, size_t len, const szxMedia* m) {
+	const bool same = now && (len == m->size) && !memcmp(now, m->data, len);
+	free(now);
+	return same;
+}
+
 // The slot already holds the carried image: the same name, the same bytes. One a STATE put
 // in is compared with the bytes it came with, as a session reads no file by the host's name
 static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
@@ -158,15 +173,18 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 	const char* in = media_path(comp, slot);
 	if (!in || (link.toLocal8Bit() != in)) return false;
 	const QByteArray want = QByteArray::fromRawData((const char*)m->data, (int)m->size);
+	if (szx_deck(m)) {
+		size_t len = 0;
+		unsigned char* now = tape_pack(comp->tape, &len);
+		return szx_built_same(now, len, m);
+	}
 	if (slot < 4) {
 		Floppy* flp = comp->dif->flp[slot];
 		int dsk = !strcmp(m->ext, "dsk") && (m->kind == SZX_MED_PLUS3);
 		if (!strcmp(m->ext, "udi") || dsk) {		// ours: as the drive has it now
 			size_t len = 0;
 			unsigned char* now = dsk ? dsk_build(flp, &len) : udi_build(flp, &len);
-			bool same = now && (len == m->size) && !memcmp(now, m->data, len);
-			free(now);
-			return same;
+			return szx_built_same(now, len, m);
 		}
 		if (flp->changed) return false;
 	} else if (comp->tape->changed) {
@@ -180,6 +198,12 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 	QString err;
 	QFile file(arc_local(link, &err));
 	return (file.size() == (qint64)m->size) && file.open(QIODevice::ReadOnly) && (file.readAll() == want);
+}
+
+// a STATE's medium went into the slot with these bytes
+static void szx_session_put(Computer* comp, const szxMedia* m) {
+	const int slot = media_slot(m);
+	sessionMedia[slot] = {true, media_gen(comp, slot), QByteArray((const char*)m->data, (int)m->size)};
 }
 
 // The Next's card: a file's as szx_card_put puts it; in a session no name of the host's is
@@ -237,19 +261,11 @@ QString media_elsewhere_name(int slot, const QString& link) {
 	return elsewhere_root() + QString("%1-%2/%3").arg(slot).arg(QString::fromLatin1(tag), file);
 }
 
-// with "/" alone; Qt's own call takes a \\?\ off too, and fopen() is given the name whole
-static QString szx_slashes(QString path) {
-#ifdef _WIN32
-	path.replace('\\', '/');
-#endif
-	return path;
-}
-
 // a name Windows would take to another machine or a device: //server/share, //?/UNC/... or the
 // NT form of one ("\?" there: "??/" is a trigraph). A plain //?/C:/... is this computer's
 static bool szx_net_name(const QString& path) {
 	static const QRegularExpression local("^//\\?/[a-z]:/", QRegularExpression::CaseInsensitiveOption);
-	const QString name = szx_slashes(path);
+	const QString name = path_slashes(path);
 	if (local.match(name).hasMatch() && !name.split('/').contains("..")) return false;
 	for (const QString& one : {name, QDir::cleanPath(name)})
 		if (one.startsWith("//") || one.startsWith("/?\?/")) return true;
@@ -271,7 +287,7 @@ bool szx_shortcut(const QString& path) {
 // (a device's, a redirector's ";...", one with "..") stands for itself alone
 QString szx_net_share(const QString& path) {
 	static const QRegularExpression unc("^/[/?][?.]/+unc/+", QRegularExpression::CaseInsensitiveOption);
-	QString name = szx_slashes(path).toLower();
+	QString name = path_slashes(path).toLower();
 	if (!szx_net_name(name)) return QString();
 	name.replace(unc, "//");
 	const QStringList part = name.split('/');
@@ -281,29 +297,67 @@ QString szx_net_share(const QString& path) {
 	return plain ? "//" + part[2] + "/" + part[3] : name;
 }
 
-// a share the user goes to anyway: the snapshot is on it, or an image in now or in Recent
-static bool szx_net_known(const QString& path, const QString& snap) {
-	const QString share = szx_net_share(path);
-	if (szx_net_share(snap) == share) return true;
-	const char* card = conf.zx->sdc ? conf.zx->sdc->image : NULL;
-	if (card && (szx_net_share(QString::fromLocal8Bit(card)) == share)) return true;
-	for (int slot = 0; slot < 5; slot++) {
-		const char* in = media_path(conf.zx, slot);
-		if (in && (szx_net_share(QString::fromLocal8Bit(in)) == share)) return true;
+int szx_net_lead(const QString& path, QString* where) {
+	*where = path;
+	return szx_net_name(path) ? PLK_NET : path_leads(path, where);
+}
+
+// "" for a name that leads to no other computer
+static QString szx_net_lead_share(const QString& path) {
+	QString where;
+	return (szx_net_lead(path, &where) == PLK_NET) ? szx_net_share(where) : QString();
+}
+
+QStringList szx_net_shares() {
+	QStringList res, in;
+	auto add = [&res](const QString& share) {
+		if (!share.isEmpty() && !res.contains(share)) res.append(share);
+	};
+	{
+		EmuLock lk;		// a STATE or a load may be putting another in
+		const char* card = conf.zx->sdc ? conf.zx->sdc->image : NULL;
+		if (card) in << QString::fromLocal8Bit(card);
+		for (int slot = 0; slot < 5; slot++) {
+			const char* one = media_path(conf.zx, slot);
+			if (one) in << QString::fromLocal8Bit(one);
+		}
 	}
-	for (const QString& one : conf.recentList)
-		if (szx_net_share(one) == share) return true;
-	return false;
+	for (const QString& one : in) add(szx_net_lead_share(one));
+	// each name of Recent followed once a run
+	static QMutex mtx;
+	static QHash<QString, QString> recent;
+	QMutexLocker lk(&mtx);
+	if (recent.size() > 200) recent.clear();
+	for (const QString& one : conf.recentList) {
+		if (!recent.contains(one)) recent.insert(one, szx_net_lead_share(one));
+		add(recent.value(one));
+	}
+	return res;
+}
+
+int szx_net_verdict(const QString& path, const QString& snap, QString* where) {
+	const int lead = szx_net_lead(path, where);
+	if (lead == PLK_BAD) return NETV_BROKEN;
+	if (lead == PLK_HERE) return NETV_OPEN;
+	const QString share = szx_net_share(*where);
+	return ((szx_net_lead_share(snap) == share) || szx_net_shares().contains(share)) ? NETV_OPEN : NETV_ASK;
 }
 
 bool szx_net_strange(const QString& path, const QString& snap) {
-	return szx_net_name(path) && !szx_net_known(path, snap);
+	QString where;
+	return szx_net_verdict(path, snap, &where) != NETV_OPEN;
 }
 
 bool szx_net_allowed(const QString& path, const QString& from, QMap<QString, bool>* asked, bool (*ask)(const QString&)) {
-	if (!szx_net_strange(path, from)) return true;
-	const QString share = szx_net_share(path);
-	if (!asked->contains(share)) (*asked)[share] = ask(path);
+	QString where;
+	const int verdict = szx_net_verdict(path, from, &where);
+	if (verdict == NETV_OPEN) return true;
+	if (verdict == NETV_BROKEN) {
+		xlog(XLG_FILE, XLL_WARN, "%s goes through a link that cannot be read, not opened", path.toLocal8Bit().constData());
+		return false;
+	}
+	const QString share = szx_net_share(where);
+	if (!asked->contains(share)) (*asked)[share] = ask(where);
 	return asked->value(share);
 }
 
@@ -365,6 +419,23 @@ int szx_mount(Computer* comp, const QString& snap) {
 		const bool strange = (theirs || (!szx_session && !snap.isEmpty())) && szx_net_strange(link, snap);
 		if (m->data && !link.isEmpty() && (szx_session || shortcut || strange || arc_not_file(link) || (theirs && link.contains('<'))))
 			link = media_elsewhere_name(slot, link);
+		if (szx_deck(m)) {
+			// where it stands and whether it records: szx_ext_media
+			if (!szx_holds(comp, m, link)) {
+				if (!tape_unpack(comp->tape, m->data, m->size)) {
+					// not put: np_szx_put says so, and the guest leaves
+					xlog(XLG_FILE, XLL_WARN, "szx: the host's tape is broken");
+					continue;
+				}
+				tape_set_path(comp->tape, link.toLocal8Bit().constData());
+				comp->tape->blkChange = 0;
+				szx_session_put(comp, m);
+				xlog(XLG_FILE, XLL_INFO, "szx: tape %s as the host's deck has it", comp->tape->path);
+			}
+			named |= 0x10;
+			put++;
+			continue;
+		}
 		const QString ext = szx_carried_ext(comp, m);
 		if (m->data && ext.isEmpty()) {
 			xlog(XLG_FILE, XLL_WARN, "szx: a carried %s of type \"%.15s\", not one this machine reads", (m->kind == SZX_MED_TAPE) ? "tape" : "disk", m->ext);
@@ -396,7 +467,9 @@ int szx_mount(Computer* comp, const QString& snap) {
 		} else {
 			// a name on a server the user may not know: beside the snapshot first, and the
 			// name itself looked at only after a Yes
-			const bool ask = strange && !szx_trusted;
+			// - or the one beside it, when that is a link there
+			const bool look = (theirs || !snap.isEmpty()) && !szx_trusted;
+			const bool ask = strange && look;
 			QStringList places = {link, QFileInfo(snap).dir().filePath(szx_last_part(link))};
 			if (ask) places.move(0, 1);
 			for (const QString& place : places) {
@@ -404,7 +477,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 					xlog(XLG_FILE, XLL_WARN, "szx: %s is a device, not opened", place.toLocal8Bit().constData());
 					continue;
 				}
-				if (ask && !szx_net_allowed(place, snap, &netAsked, szx_net_ask)) continue;
+				if (look && !szx_net_allowed(place, snap, &netAsked, szx_net_ask)) continue;
 				if (!arc_exists(place)) continue;
 				path = place;
 				break;
@@ -493,8 +566,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		named |= (slot == 4) ? 0x10 : (1 << slot);
 		put++;
 		// as the host's machine has it, never this side's to save to its name
-		if (szx_session && fresh)
-			sessionMedia[slot] = {true, media_gen(comp, slot), QByteArray((const char*)m->data, (int)m->size)};
+		if (szx_session && fresh) szx_session_put(comp, m);
 		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
 		if (fresh && !szx_session && (foreign || m->foreign || nameless))
 			foreignMedia[slot] = {true, media_gen(comp, slot), nameless};
@@ -516,7 +588,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 			comp->tape->changed = 0;
 		}
 	}
-	szx_ext_media(comp, carried, load);
+	szx_ext_media(comp, carried, load ? (szx_session ? SZX_TAPE_SESSION : SZX_TAPE_IN) : SZX_TAPE_NONE);
 	for (int i = 0; i < 4; i++)
 		if (gone & (1 << i)) comp->dif->flp[i]->changed = 1;
 	if (szx_card_mount(comp, load, snap))
