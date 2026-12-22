@@ -53,11 +53,13 @@ jobs:
           mkdir -p "$site"
           cp -r build/manual "$site/dev"
 
-          # the top: the newest release, built with its own tools, if it has a manual
+          # the top: the newest release, its text built with its own tools, if it has a manual;
+          # main's conf.py, so a build fix such as a link's anchor reaches the released text too
           rel=$(git tag -l 'v*' --sort=-version:refname | head -n 1)
           if git cat-file -e "$rel:docs/manual/conf.py" 2>/dev/null; then
             echo "release: $rel"
             git worktree add "$RUNNER_TEMP/rel" "$rel"
+            cp docs/manual/conf.py "$RUNNER_TEMP/rel/docs/manual/conf.py"
             cd "$RUNNER_TEMP/rel"
             "$py" -m pip install --disable-pip-version-check -r docs/manual/requirements.txt
             "$py" tools/manual.py html
