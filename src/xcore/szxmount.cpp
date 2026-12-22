@@ -8,6 +8,7 @@
 #include "autostart.h"
 #include "saves.h"
 #include "../filer.h"
+#include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/filetypes/szx.h"
 
 #include <QCryptographicHash>
@@ -51,7 +52,7 @@ bool szx_is_trusted() {
 }
 
 // A netplay STATE: media the host has none of come out, and no name of the host's is
-// looked up or opened here - the drives get names of this side's for them (elsewhere_name)
+// looked up or opened here - the drives get names of this side's for them (media_elsewhere_name)
 static bool szx_session = false;
 
 // one of the program's own saves (quick saves, autosaves): a file in a machine's or a game's
@@ -215,14 +216,6 @@ static QString szx_carried_ext(Computer* comp, const szxMedia* m) {
 	return szx_type_of(comp, m, "image." + ext) ? ext : QString();
 }
 
-// a Windows device's name, whatever follows its first dot: COM1.tap is the port, and so is
-// COM with a superscript digit
-static bool szx_device_name(const QString& name) {
-	static const QRegularExpression device("^(con|prn|aux|nul|conin\\$|conout\\$|com[0-9\\x{00b9}\\x{00b2}\\x{00b3}]|lpt[0-9\\x{00b9}\\x{00b2}\\x{00b3}])$",
-		QRegularExpression::CaseInsensitiveOption);
-	return device.match(name.section('.', 0, 0).trimmed()).hasMatch();
-}
-
 // the file's name of another machine's path, whichever separators that one has
 QString szx_last_part(const QString& link) {
 	return link.section('/', -1).section('\\', -1);
@@ -232,14 +225,14 @@ QString szx_last_part(const QString& link) {
 // <configuration>/not-here/<slot>-<hash of that name>/<its file name>. The same name always
 // gives the same one, so the next STATE's medium is known as the one in; the hash keeps
 // apart two that have one file name
-static QString elsewhere_name(int slot, const QString& link) {
+QString media_elsewhere_name(int slot, const QString& link) {
 	QString file = szx_last_part(link);
 	for (QChar& ch : file)
 		if ((!ch.isPrint() && !ch.isSurrogate()) || QString("<>:\"|?*").contains(ch)) ch = '_';
 	if (file.size() > 100) file = file.left(80) + file.right(20);
 	while (file.endsWith('.') || file.endsWith(' ')) file.chop(1);
 	if (file.isEmpty()) file = "image";
-	if (szx_device_name(file)) file.prepend('_');
+	if (arc_device_name(file)) file.prepend('_');
 	const QByteArray tag = QCryptographicHash::hash(link.toUtf8(), QCryptographicHash::Sha1).toHex().left(8);
 	return elsewhere_root() + QString("%1-%2/%3").arg(slot).arg(QString::fromLatin1(tag), file);
 }
@@ -322,7 +315,7 @@ static QString szx_host_base(const QString& link) {
 	base.truncate(64);
 	for (QChar& ch : base)
 		if (!ch.isLetterOrNumber() && (ch != '-') && (ch != '_')) ch = '_';
-	return (base.isEmpty() || szx_device_name(base)) ? QString("image") : base;
+	return (base.isEmpty() || arc_device_name(base)) ? QString("image") : base;
 }
 
 // a file written for the drive to read, removed after
@@ -335,8 +328,8 @@ struct szxTemp {
 // not resolve is looked for beside the snapshot, as Spectaculator writes plain names too; a
 // carried image is written out to a file first, and goes in under the name it had when the
 // file says it. A file from elsewhere may say any name here: its images are saved through the
-// Save dialog (media_foreign), and a network name in it is followed only if the user says so
-// (szx_net_ask). See szx_exact for what is left in. A carried disk is unsaved if
+// Save dialog (media_foreign). A network name, in a save of ours too, is followed only if the
+// user says so (szx_net_ask). See szx_exact for what is left in. A carried disk is unsaved if
 // it was when saved, or if its file is gone: the question on exit is where it gets back to a
 // file.
 // Nothing is taken out for what the snapshot did not have, but in a session.
@@ -367,10 +360,11 @@ int szx_mount(Computer* comp, const QString& snap) {
 		}
 		const bool theirs = !szx_session && (foreign || m->foreign);
 		const bool shortcut = theirs && szx_shortcut(link);
-		const bool strange = theirs && szx_net_strange(link, snap);
-		// (a "<": tooltips show a name as it is, and would take it for formatting)
-		if (m->data && !link.isEmpty() && (szx_session || shortcut || strange || (theirs && link.contains('<'))))
-			link = elsewhere_name(slot, link);
+		// a save of ours may hold another computer's names too.
+		// (no file: this machine as it was a moment ago)
+		const bool strange = (theirs || (!szx_session && !snap.isEmpty())) && szx_net_strange(link, snap);
+		if (m->data && !link.isEmpty() && (szx_session || shortcut || strange || arc_not_file(link) || (theirs && link.contains('<'))))
+			link = media_elsewhere_name(slot, link);
 		const QString ext = szx_carried_ext(comp, m);
 		if (m->data && ext.isEmpty()) {
 			xlog(XLG_FILE, XLL_WARN, "szx: a carried %s of type \"%.15s\", not one this machine reads", (m->kind == SZX_MED_TAPE) ? "tape" : "disk", m->ext);
@@ -382,7 +376,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 			QString file = snap.isEmpty() ? QString((m->kind == SZX_MED_TAPE) ? "tape" : "disk") : szx_host_base(snap);
 			if (m->kind != SZX_MED_TAPE) file += QString("-%1").arg(QChar('a' + m->drive));
 			file += "." + ext;
-			link = (szx_session || snap.isEmpty()) ? elsewhere_name(slot, file) : QFileInfo(snap).dir().filePath(file);
+			link = (szx_session || snap.isEmpty()) ? media_elsewhere_name(slot, file) : QFileInfo(snap).dir().filePath(file);
 		}
 		const char* in = media_path(comp, slot);
 		const bool byBytes = szx_exact || nameless || media_elsewhere(link);	// such a name has no file
@@ -406,6 +400,10 @@ int szx_mount(Computer* comp, const QString& snap) {
 			QStringList places = {link, QFileInfo(snap).dir().filePath(szx_last_part(link))};
 			if (ask) places.move(0, 1);
 			for (const QString& place : places) {
+				if (arc_not_file(place)) {
+					xlog(XLG_FILE, XLL_WARN, "szx: %s is a device, not opened", place.toLocal8Bit().constData());
+					continue;
+				}
 				if (ask && !szx_net_allowed(place, snap, &netAsked, szx_net_ask)) continue;
 				if (!arc_exists(place)) continue;
 				path = place;

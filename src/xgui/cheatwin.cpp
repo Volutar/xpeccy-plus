@@ -70,6 +70,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	connect(tree, &QTreeWidget::itemClicked, this, &xCheatWin::onClick);
 
 	labNote = new QLabel;
+	labNote->setTextFormat(Qt::PlainText);
 	labNote->setWordWrap(true);
 	labNote->hide();
 
@@ -234,13 +235,13 @@ bool xCheatWin::openFile(const QString& path) {
 		case POK_ERR_MEM: why = "Out of memory."; break;
 		default: why = "It can't be read."; break;
 	}
-	QMessageBox::warning(this, "Cheats", QString("%0\n\n%1").arg(QFileInfo(path).fileName(), why));
+	plainBox(QMessageBox::Warning, this, "Cheats", QString("%0\n\n%1").arg(QFileInfo(path).fileName(), why));
 	return false;
 }
 
 bool xCheatWin::askValue(int idx, const QString& name) {
 	bool ok;
-	QString txt = QInputDialog::getText(this, "Cheats", QString("%0: value to POKE (0-255, #hex)").arg(name),
+	QString txt = QInputDialog::getText(this, "Cheats", plainTip(QString("%0: value to POKE (0-255, #hex)").arg(name)),
 		QLineEdit::Normal, QString(), &ok);
 	if (!ok) return false;
 	int v = str_num(txt, &ok);
@@ -309,7 +310,7 @@ void xCheatWin::fill() {
 	else
 		labFile->setFull(path.isEmpty() ? QString("No .pok file") :
 			name + (cheats_picked() ? "  (found beside the image)" : ""));
-	labFile->setToolTip(QDir::toNativeSeparators(path));
+	labFile->setToolTip(plainTip(QDir::toNativeSeparators(path)));
 	QList<xCheatRow> rows = cheats_rows(conf.zx);
 	int count = cheats_count();
 	btnClear->setEnabled(!rows.isEmpty());

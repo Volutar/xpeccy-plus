@@ -33,6 +33,7 @@
 
 #include "vidrec.h"
 #include "procpipes.h"
+#include "arcpath.h"
 #include "xcore.h"
 #include "pacing.h"
 #include "sound.h"
@@ -573,6 +574,7 @@ QString vrec_file_name(const QString& tpl, const QString& image, const QDateTime
 	static const QRegularExpression bad("[<>:\"/\\\\|?*\\x00-\\x1f]");	// what no file system takes
 	res.replace(bad, "_");
 	res = res.trimmed();
+	if (arc_device_name(res)) res.prepend('_');
 	return res.isEmpty() ? when.toString("yyyyMMdd_HHmmss") : res;
 }
 

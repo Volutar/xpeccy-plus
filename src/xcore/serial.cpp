@@ -18,6 +18,8 @@
 
 #include "serial.h"
 #include "esp.h"
+#include "espnet.h"
+#include "ownports.h"
 #include "pacing.h"
 #include "xcore.h"
 #include "npsync.h"
@@ -285,11 +287,18 @@ static void ser_zifi_tx(Computer* comp, int b, long long start) {
 	esp_byte(comp, b, start);
 }
 
+static bool ser_own_port(int port) {
+	const bool own = own_port(port);
+	if (own) xlog(XLG_NET, XLL_INFO, "esp: port %i is the emulator's own, refused", port);
+	return own;
+}
+
 // the guest's bytes are taken from the start, not from the first frame on
 static struct serHooks {
 	serHooks() {
 		next_uart_host_tx = ser_host_tx;
 		zifi_host_tx = ser_zifi_tx;
+		esp_net_set_own(ser_own_port);
 	}
 } serHooksSet;
 

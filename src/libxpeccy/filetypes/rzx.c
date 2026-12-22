@@ -2,12 +2,6 @@
 #include <stdio.h>
 #include "../xlog.h"
 #include <zlib.h>
-#ifdef _WIN32
-#include <ctype.h>
-#include <windows.h>
-#else
-#include <sys/stat.h>
-#endif
 
 #include "filetypes.h"
 #include "../cpu/Z80/z80.h"
@@ -380,32 +374,10 @@ void rzx_set_name_check(int (*fn)(const char*, const char*)) {
 	rzx_name_check = fn;
 }
 
-// a file to read, not a device: Windows says itself which names are one
-static FILE* rzx_open_file(const char* name) {
-#ifdef _WIN32
-	char* full = NULL;
-	DWORD len = GetFullPathNameA(name, 0, NULL, NULL);
-	int dev = 1;
-	if (len) full = (char*)malloc(len + 1);
-	if (full && GetFullPathNameA(name, len + 1, full, NULL)) {
-		dev = !strncmp(full, "\\\\.\\", 4);
-		if (!strncmp(full, "\\\\?\\", 4))		// as written: a drive's or a server's file
-			dev = !(isalpha((unsigned char)full[4]) && (full[5] == ':')) && _strnicmp(full + 4, "UNC\\", 4);
-	}
-	free(full);
-	// the NT form ("\?" there: "??/" is a trigraph) goes to the system past that answer
-	if (((*name == '\\') || (*name == '/')) && !strncmp(name + 1, "?\?", 2) && ((name[3] == '\\') || (name[3] == '/'))) dev = 1;
-	return dev ? NULL : fopen(name, "rb");
-#else
-	struct stat st;
-	return (!stat(name, &st) && S_ISREG(st.st_mode)) ? fopen(name, "rb") : NULL;
-#endif
-}
-
 // The snapshot a recording names instead of carrying: as written, if it may be,
 // else beside the recording, the way the two are kept together.
 static FILE* rzx_open_beside(const char* rzx, const char* snap) {
-	FILE* file = (!rzx_name_check || rzx_name_check(rzx, snap)) ? rzx_open_file(snap) : NULL;
+	FILE* file = (!rzx_name_check || rzx_name_check(rzx, snap)) ? x_open_plain(snap) : NULL;
 	if (file) return file;
 	const char* base = snap;
 	const char* p;
@@ -418,7 +390,7 @@ static FILE* rzx_open_beside(const char* rzx, const char* snap) {
 	if (!path) return NULL;
 	memcpy(path, rzx, dir);
 	strcpy(path + dir, base);
-	file = rzx_open_file(path);
+	file = x_open_plain(path);
 	free(path);
 	return file;
 }

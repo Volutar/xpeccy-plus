@@ -201,7 +201,7 @@ void xDisplaySheet::refresh() {
 		}
 		if (QLabel* fig = body->findChild<QLabel*>("fig_" + name)) fig->setText(knob_text(p, val));
 		if (QToolButton* back = body->findChild<QToolButton*>("back_" + name)) back->setVisible(look_turned(look, name));
-		if (QLabel* lab = body->findChild<QLabel*>("label_" + name)) lab->setToolTip(knob_tip(p));
+		if (QLabel* lab = body->findChild<QLabel*>("label_" + name)) lab->setToolTip(plainTip(knob_tip(p)));
 	}
 	// a stage's frame ticked as its switch stands (the frame's knobs go with it)
 	for (QGroupBox* grp : body->findChildren<QGroupBox*>()) {
@@ -282,7 +282,8 @@ void xDisplaySheet::build() {
 			QWidget* wid = knob(p);
 			QLabel* lab = sheet.row(p.text, wid);
 			lab->setObjectName("label_" + p.name);
-			lab->setToolTip(knob_tip(p));
+			lab->setTextFormat(Qt::PlainText);	// the shader's own text
+			lab->setToolTip(plainTip(knob_tip(p)));
 		}
 	} else {
 		sheet.group(QString());
@@ -346,7 +347,7 @@ QWidget* xDisplaySheet::knob(const xShdParam& p) {
 		for (int i = 0; i <= items; i++)
 			box->addItem((i < p.names.size()) ? p.names[i] : knob_text(p, min + i * step));
 		box->setCurrentIndex(qMin(pos, items));
-		box->setToolTip(p.tip);
+		box->setToolTip(plainTip(p.tip));
 		box->setObjectName("knob_" + name);
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, name, min, max, step, back](int idx) {
 			moved(name, qMin(max, min + idx * step));
@@ -366,7 +367,7 @@ QWidget* xDisplaySheet::knob(const xShdParam& p) {
 	sld->setPageStep(qMax(1, count / 10));
 	sld->setValue(pos);
 	sld->setFixedWidth(KNOB_WIDTH);
-	sld->setToolTip(p.tip);
+	sld->setToolTip(plainTip(p.tip));
 	sld->setObjectName("knob_" + name);
 	QLabel* fig = new QLabel(knob_text(p, val));
 	fig->setObjectName("fig_" + name);
@@ -419,11 +420,12 @@ void xDisplaySheet::savePreset() {
 	if (!ok || name.isEmpty()) return;
 	const QString taken = look_preset_taken(name);
 	if (!taken.isEmpty()
-			&& (QMessageBox::question(this, tr("Save as Preset"), tr("Replace the preset \"%1\"?").arg(taken)) != QMessageBox::Yes))
+			&& (plainBox(QMessageBox::Question, this, tr("Save as Preset"), tr("Replace the preset \"%1\"?").arg(taken),
+				QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes))
 		return;
 	QString err;
 	if (!look_save_preset(look, name, &err)) {
-		QMessageBox::warning(this, tr("Save as Preset"), err);
+		plainBox(QMessageBox::Warning, this, tr("Save as Preset"), err);
 		return;
 	}
 	look_store_save();
@@ -433,7 +435,7 @@ void xDisplaySheet::savePreset() {
 
 void xDisplaySheet::deletePreset() {
 	if (!look.user) return;
-	if (QMessageBox::question(this, tr("Delete Preset"), tr("Delete the preset \"%1\"?").arg(look.title),
+	if (plainBox(QMessageBox::Question, this, tr("Delete Preset"), tr("Delete the preset \"%1\"?").arg(look.title),
 			QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
 		return;
 	if (!look_delete_preset(look)) return;

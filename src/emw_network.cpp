@@ -2,6 +2,7 @@
 #include "filer.h"
 #include "libxpeccy/filetypes/filetypes.h"
 #include "xcore/npsync.h"
+#include "xcore/ownports.h"
 #include "xcore/szxmount.h"
 
 #include <algorithm>
@@ -48,14 +49,17 @@ void MainWin::portApply() {
 }
 
 void MainWin::openServer(int port) {
-	int i = 0;
-	while (!srv.listen(QHostAddress::LocalHost, (port + i) & 0xffff) && (i < 0x10000)) {
-		i++;
+	for (int i = 0; (i < 0x10000) && !srv.isListening(); i++) {
+		const int num = (port + i) & 0xffff;
+		if (!num) continue;		// any free one, by its meaning
+		own_port_set(OWN_PORT_CONTROL, num);
+		srv.listen(QHostAddress::LocalHost, num);
 	}
 	if (!srv.isListening()) {
+		own_port_set(OWN_PORT_CONTROL, 0);
 		shitHappens("Could not start the local server");
 	} else {
-		xlog(XLG_NET, XLL_INFO, "listening on port %i", (port + i) & 0xffff);
+		xlog(XLG_NET, XLL_INFO, "listening on port %i", srv.serverPort());
 	}
 }
 
@@ -90,12 +94,22 @@ void MainWin::closeServer() {
 		}
 		clients.clear();
 		srv.close();
+		own_port_set(OWN_PORT_CONTROL, 0);
 	}
 }
+
+#define PORT_LINE_MS	10000		// a first line begun is to end in this
 
 void MainWin::connected() {
 	QTcpSocket* sock = srv.nextPendingConnection();
 	clients.append(sock);
+	QTimer* late = new QTimer(sock);
+	late->setObjectName("late");
+	late->setSingleShot(true);
+	connect(late, &QTimer::timeout, sock, [sock]() {
+		xlog(XLG_NET, XLL_WARN, "control port: a line not ended, closed");
+		sock->abort();
+	});
 	sock->write("Who's there?\n> ");
 	connect(sock,SIGNAL(disconnected()),this,SLOT(disconnected()));
 	connect(sock,SIGNAL(readyRead()),this,SLOT(socketRead()));
@@ -128,10 +142,13 @@ void MainWin::socketRead() {
 	if (!sock) return;
 	xPortBusy busy(sock);
 	const bool known = sock->property("known").toBool();
+	QTimer* late = sock->findChild<QTimer*>("late");
 	if (!known && !sock->canReadLine()) {		// who it is shows in its first line, whole
 		if (sock->bytesAvailable() > 0x1000) sock->abort();
+		else if (!late->isActive()) late->start(PORT_LINE_MS);
 		return;
 	}
+	late->stop();
 	QByteArray arr = sock->readAll();
 	if (!known && arr.contains(" HTTP/")) {		// an HTTP request line, whatever its method
 		xlog(XLG_NET, XLL_WARN, "control port: an HTTP request, closed");

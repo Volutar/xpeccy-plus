@@ -38,6 +38,7 @@ bool media_foreign(Computer*, int slot);
 // folder of the configuration's that is never made, so that whatever looks the name up finds
 // nothing and asks no other machine. True for such a name
 bool media_elsewhere(const QString& path);
+QString media_elsewhere_name(int slot, const QString& link);	// the one a medium of that name gets
 // ...a medium's name as it is shown: such a one's file name, any other whole
 QString media_shown(const QString& path);
 // the slot's medium is a STATE's, or has such a name: no file of this side's

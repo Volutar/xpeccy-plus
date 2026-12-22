@@ -464,6 +464,11 @@ int hfe_sector_size(const char*);
 
 int loadSlot(Computer*,const char*, int);
 
+// names out of files
+
+int x_is_device(const char* name);	// neither a file nor a folder: reading it may never end
+FILE* x_open_plain(const char* name);	// a file to read, NULL for a device or a folder
+
 #ifdef __cplusplus
 }
 #endif

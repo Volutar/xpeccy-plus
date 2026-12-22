@@ -58,6 +58,12 @@ bool esp_net_init() {
 #endif
 }
 
+static bool (*net_own)(int) = nullptr;
+
+void esp_net_set_own(bool (*own)(int port)) {
+	net_own = own;
+}
+
 static void sock_nonblock(sock_t s) {
 #ifdef _WIN32
 	u_long nb = 1;
@@ -119,7 +125,7 @@ void xEspSock::open(bool u, const std::string& host, int p, int localPort, bool 
 	close();
 	esp_net_init();
 	udp = u;
-	port = p;
+	port = p & 0xffff;	// as it goes to the socket: a snapshot may hold any
 	lport = localPort;
 	lan = onLan;
 	ip.clear();
@@ -152,6 +158,14 @@ void xEspSock::adopt(long long f, const std::string& from, int p) {
 	st = S_OPEN;
 }
 
+bool xEspSock::ownRefused() {
+	if (udp || !here || !net_own || !net_own(port)) return false;
+	close();
+	why = F_REFUSED;
+	st = S_FAILED;
+	return true;
+}
+
 void xEspSock::connectTo() {
 	sockaddr_in sa;
 	{
@@ -160,6 +174,9 @@ void xEspSock::connectTo() {
 	}
 	sa.sin_port = htons((unsigned short)port);
 	ip = ip_text(sa);
+	const unsigned char net = ((const unsigned char*)&sa.sin_addr)[0];
+	here = (net == 127) || (net == 0);	// 0.0.0.0 is this computer on some systems
+	if (ownRefused()) return;
 	sock_t s = socket(AF_INET, udp ? SOCK_DGRAM : SOCK_STREAM, udp ? IPPROTO_UDP : IPPROTO_TCP);
 	if (s == SOCK_BAD) {
 		st = S_FAILED;
@@ -175,7 +192,7 @@ void xEspSock::connectTo() {
 		sockaddr_in la;
 		memset(&la, 0, sizeof(la));
 		la.sin_family = AF_INET;
-		bool local = (((const unsigned char*)&sa.sin_addr)[0] == 127);
+		const bool local = (net == 127);
 		if (lport && local) {
 			la.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 			la.sin_port = htons((unsigned short)lport);
@@ -233,7 +250,7 @@ int xEspSock::poll() {
 			if (FD_ISSET(s, &ex) || err) {
 				why = F_REFUSED;
 				st = S_FAILED;
-			} else {
+			} else if (!ownRefused()) {	// (one that began to listen meanwhile)
 				st = S_OPEN;
 			}
 		}

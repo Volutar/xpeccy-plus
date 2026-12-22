@@ -16,6 +16,7 @@
 #include "rzxrecord.h"
 #include "../filer.h"
 #include "szxmount.h"
+#include "arcpath.h"
 #include "../xgui/xgui.h"
 #include "autostart.h"
 #include "rewind.h"
@@ -1058,7 +1059,7 @@ static void mac_rom_missing(const QString& slot, const std::string& path) {
 static void mac_rom_warn() {
 	if (romMissing.isEmpty()) return;
 	QString msg = "These ROM files could not be read. The machine runs without them:";
-	foreach(QString ln, romMissing) msg += "<br>" + ln.toHtmlEscaped();
+	foreach(QString ln, romMissing) msg += "\n" + ln;
 	romMissing.clear();
 	shitHappens(msg.toUtf8().constData());
 }
@@ -2008,15 +2009,7 @@ bool xm_plain_name(const std::string& name) {
 	if (name.empty() || (name.size() > 64) || (name == ".") || (name == "..")) return false;
 	for (char c : name)
 		if (((unsigned char)c < 32) || strchr("/\\:<>\"|?*", c)) return false;
-	// nor a Windows device (CON, NUL, COM1, CONIN$...), whatever follows its first dot
-	std::string stem = name.substr(0, name.find('.'));
-	while (!stem.empty() && (stem.back() == ' ')) stem.pop_back();
-	for (char& c : stem) c = (char)toupper((unsigned char)c);
-	static const char* const devices[] = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$", NULL};
-	for (int i = 0; devices[i]; i++)
-		if (stem == devices[i]) return false;
-	if ((stem.size() == 4) && ((stem.compare(0, 3, "COM") == 0) || (stem.compare(0, 3, "LPT") == 0)) && isdigit((unsigned char)stem[3])) return false;
-	return true;
+	return !arc_device_name(QString::fromLocal8Bit(name.c_str()));
 }
 
 // where a guest looks for the host's ROMs first: each slot's offset in bytes and the file's

@@ -605,6 +605,6 @@ bool next_system_download(QWidget* parent) {
 	}, rel.bytes);
 	dlg.exec();
 	dl.cancel();
-	if (!err.isEmpty()) QMessageBox::warning(parent, "System/Next", "System/Next was not downloaded: " + err);
+	if (!err.isEmpty()) plainBox(QMessageBox::Warning, parent, "System/Next", "System/Next was not downloaded: " + err);
 	return ok;
 }

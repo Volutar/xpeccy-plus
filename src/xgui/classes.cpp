@@ -1335,7 +1335,7 @@ xElideLabel::xElideLabel(QWidget* p):QLabel(p) {}
 
 void xElideLabel::setFull(const QString& str) {
 	full = str;
-	setToolTip(str);
+	setToolTip(plainTip(str));
 	update();
 }
 

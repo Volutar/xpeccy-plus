@@ -43,6 +43,7 @@ class xTextsButton : public QPushButton {
 
 static QLabel* padNote(const QString& txt) {
 	QLabel* lab = new QLabel(txt);
+	lab->setTextFormat(Qt::PlainText);
 	QFont fnt = lab->font();
 	fnt.setItalic(true);
 	lab->setFont(fnt);
@@ -852,7 +853,7 @@ void xGamepadWidget::refresh() {
 	labTurbo->setText(QString("%0 Hz").arg(gpad->turboRate()));
 	QString game = (gpad == conf.gpctrl->gpada) ? conf.gpctrl->gameFile : QString();
 	labGame->setText(QString("From %0, until the next image").arg(QFileInfo(game).fileName()));
-	labGame->setToolTip(QDir::toNativeSeparators(game));
+	labGame->setToolTip(plainTip(QDir::toNativeSeparators(game)));
 	bool onGame = !game.isEmpty();
 	labGame->setVisible(onGame);
 	btnRevert->setVisible(onGame);
@@ -948,7 +949,7 @@ void xGamepadWidget::presetItems(QMenu* menu, xGamepad* gp, const QStringList& l
 	menu->setToolTipsVisible(true);
 	foreach(const QString& path, lst) {
 		QAction* act = menu->addAction(QFileInfo(path).completeBaseName().replace("&", "&&"), menu, [pick, path]() {pick(path);});
-		act->setToolTip(QDir::toNativeSeparators(path));
+		act->setToolTip(plainTip(QDir::toNativeSeparators(path)));
 		act->setCheckable(true);
 		act->setChecked(conf.gpctrl->presetIs(cur, path));
 		xMenuGroup(menu, "presets")->addAction(act);	// the one the bindings match

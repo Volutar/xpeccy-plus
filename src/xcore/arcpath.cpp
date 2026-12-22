@@ -1,4 +1,5 @@
 #include "arcpath.h"
+#include "../libxpeccy/filetypes/filetypes.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -6,6 +7,7 @@
 #include <QFileInfo>
 #include <QLockFile>
 #include <QMap>
+#include <QRegularExpression>
 #include <QThread>
 
 #ifndef _WIN32
@@ -27,6 +29,21 @@ bool arc_split(const QString& path, QString* archive, QString* entry) {
 		return true;
 	}
 	return false;
+}
+
+bool arc_not_file(const QString& path) {
+	const QString clean = QDir::fromNativeSeparators(path);
+	for (int at = clean.indexOf('/'); at >= 0; at = clean.indexOf('/', at + 1)) {
+		const QString head = clean.left(at);
+		if ((arc_type(head) != ARC_NONE) && x_is_device(head.toLocal8Bit().constData())) return true;
+	}
+	return x_is_device(path.toLocal8Bit().constData());
+}
+
+bool arc_device_name(const QString& name) {
+	static const QRegularExpression device("^(con|prn|aux|nul|conin\\$|conout\\$|clock\\$|com[0-9\\x{00b9}\\x{00b2}\\x{00b3}]|lpt[0-9\\x{00b9}\\x{00b2}\\x{00b3}])$",
+		QRegularExpression::CaseInsensitiveOption);
+	return device.match(name.section('.', 0, 0).trimmed()).hasMatch();
 }
 
 QString arc_join(const QString& archive, const QString& entry) {
@@ -57,12 +74,14 @@ QString arc_canonical(const QString& path) {
 
 QString arc_beside(const QString& path, const QString& ext) {
 	QString archive, entry;
-	if (!arc_split(path, &archive, &entry)) {
+	const bool arch = arc_split(path, &archive, &entry);
+	if (!arch) {
 		archive = path;
 		entry = path;
 	}
 	const QFileInfo image(entry);
-	const QString name = ext.isEmpty() ? image.fileName() : image.completeBaseName() + ext;
+	QString name = ext.isEmpty() ? image.fileName() : image.completeBaseName() + ext;
+	if (arch && arc_device_name(name)) name.prepend('_');
 	return QFileInfo(archive).dir().filePath(name);
 }
 
@@ -141,6 +160,7 @@ static QString arc_file_name(const QString& entry) {
 		if ((ch.unicode() < 32) || QString("<>:\"|?*\\/").contains(ch)) ch = '_';
 	}
 	while (name.endsWith('.') || name.endsWith(' ')) name.chop(1);
+	if (arc_device_name(name)) name.prepend('_');
 	return name.isEmpty() ? QString("image") : name;
 }
 

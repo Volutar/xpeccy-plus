@@ -1,4 +1,5 @@
 #include "savehistory.h"
+#include "xgui.h"
 #include "xcore/xcore.h"
 #include "xcore/saves.h"
 #include "libxpeccy/filetypes/filetypes.h"
@@ -203,7 +204,7 @@ QString save_history(QWidget* parent, const QString& current) {
 				mac, QString::number((sv.size + 1023) / 1024)});
 			it->setData(0, Qt::UserRole, sv.path);
 			it->setData(1, Qt::UserRole, sv.pic);
-			it->setToolTip(2, mac);		// cut short when the window is narrow
+			it->setToolTip(2, plainTip(mac));		// cut short when the window is narrow
 			sh_right(it, 3);
 			saves->addTopLevelItem(it);
 		}
@@ -220,7 +221,7 @@ QString save_history(QWidget* parent, const QString& current) {
 			QString name = f.machine ? f.name + " (no game)" : f.name;
 			QTreeWidgetItem* it = new QTreeWidgetItem({name, saves_time_text(f.saves.first().time),
 				QString::number(quick), QString::number(f.saves.size() - quick), mb_text(f.size), QString(), QString()});
-			it->setToolTip(0, name + "\n" + QDir::toNativeSeparators(f.images.isEmpty() ? f.dir : media_shown(f.images.first())));
+			it->setToolTip(0, plainTip(name + "\n" + QDir::toNativeSeparators(f.images.isEmpty() ? f.dir : media_shown(f.images.first()))));
 			sh_right(it, 2);
 			games->addTopLevelItem(it);
 			if (f.dir == keep) cur = it;
@@ -291,7 +292,7 @@ QString save_history(QWidget* parent, const QString& current) {
 		const xSaveFolder f = folders.at(i);
 		QString q = QString("Delete all %0 saves of %1 (%2 MB)?").arg(f.saves.size())
 			.arg(games->currentItem()->text(0), mb_text(f.size));
-		if (QMessageBox::question(&dia, "Delete Game", q, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+		if (plainBox(QMessageBox::Question, &dia, "Delete Game", q, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
 		QString next = (i + 1 < folders.size()) ? folders.at(i + 1).dir : (i > 0) ? folders.at(i - 1).dir : QString();
 		saves_delete(f.saves);
 		saves_drop_empty(f.dir);
