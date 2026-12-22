@@ -765,9 +765,7 @@ void MainWin::diskNew(int drv) {
 		bool fmt = (comp->dif->type == DIF_BDI) && areSure("Format for TR-DOS?");
 		Floppy* flp = comp->dif->flp[drv];
 		np_change(-1, [flp, fmt]() {
-			flp_insert(flp, NULL);
-			flp->changed = 1;
-			if (fmt) trd_format(flp);
+			disk_new(flp, fmt);
 			x_media_replaced();
 		});
 	}

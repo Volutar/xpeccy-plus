@@ -268,6 +268,7 @@ void vfat_free(vFat* vf) {
 	free(vf->node);
 	free(vf->stab);
 	free(vf->order);
+	free(vf->bad);
 	free(vf->root);
 	free(vf);
 }
@@ -727,7 +728,7 @@ void vf_gen_file(vFat* vf, int idx, unsigned int sec, unsigned char* dst) {
 	size_t rd;
 	if (off >= vf->node[idx].size) return;
 	if (vf->node[idx].shut) {
-		vf->noread = 1;
+		vf->noread = vf->readFailed = 1;
 		return;
 	}
 	if (vf->cnode != idx) {				// keep the last file open: sectors come in runs
@@ -741,16 +742,19 @@ void vf_gen_file(vFat* vf, int idx, unsigned int sec, unsigned char* dst) {
 		}
 		vf->cnode = vf->cfile ? idx : -1;
 	}
-	if (!vf->cfile) return;
+	if (!vf->cfile) {
+		vf->readFailed = 1;
+		return;
+	}
 	if (x_fseek(vf->cfile, off, SEEK_SET)) {
-		vf->noread = 1;
+		vf->noread = vf->readFailed = 1;
 		return;
 	}
 	rd = vf->node[idx].size - off;
 	if (rd > VF_SECSIZE) rd = VF_SECSIZE;
 	rd = fread(dst, 1, rd, vf->cfile);		// a short read leaves the tail zeroed
 	if (ferror(vf->cfile)) {
-		vf->noread = 1;
+		vf->noread = vf->readFailed = 1;
 		clearerr(vf->cfile);
 	}
 }
@@ -786,10 +790,23 @@ void vfat_files(vFat* vf, void (*fn)(void* ctx, const char* path, unsigned int s
 	}
 }
 
-int vfat_read(vFat* vf, unsigned int lba, unsigned char* dst) {
+int vf_is_bad(vFat* vf, unsigned int lba) {
+	return vf->bad && ((vf->bad[lba >> 3] >> (lba & 7)) & 1);
+}
+
+void vf_bad(vFat* vf, unsigned int lba, int bad) {
+	int i;
+	if (vf_is_bad(vf, lba) == !!bad) return;
+	if (!vf->bad) vf->bad = (unsigned char*)calloc((vf->volume >> 3) + 1, 1);
+	if (!vf->bad) return;
+	vf->bad[lba >> 3] ^= 1 << (lba & 7);
+	vf->nbad += bad ? 1 : -1;
+	for (i = 0; !vf->nbad && (i < vf->nodes); i++) vf->node[i].unread = 0;
+}
+
+static int vfat_get(vFat* vf, unsigned int lba, unsigned char* dst) {
 	unsigned int rel, clu, sec;
 	int idx;
-	if (!vf || !dst) return 0;
 	if (vf->wr) return vfw_read(vf, lba, dst);
 	memset(dst, 0x00, VF_SECSIZE);
 	if (lba >= vf->volume) return 0;
@@ -813,4 +830,19 @@ int vfat_read(vFat* vf, unsigned int lba, unsigned char* dst) {
 		}
 	}
 	return 1;
+}
+
+int vfat_peek(vFat* vf, unsigned int lba, unsigned char* dst) {
+	if (!vf || !dst) return 0;
+	vf->readFailed = 0;
+	return vfat_get(vf, lba, dst) && (!vf->readFailed || vf->guestsHold);
+}
+
+int vfat_read(vFat* vf, unsigned int lba, unsigned char* dst) {
+	int ok;
+	if (!vf || !dst) return 0;
+	ok = vfat_peek(vf, lba, dst);
+	if ((lba >= vf->volume) || vf->guestsHold) return ok;
+	if (vf->readFailed || vf->nbad) vf_bad(vf, lba, vf->readFailed);
+	return ok;
 }

@@ -183,6 +183,11 @@ another run or host differ too. The Next's card is named by its file name alone,
 Builds up to 2026.12 send the host's whole paths. A guest must not look any of these up on its own
 computer: it keeps the file name to show and gives the medium a name of its own.
 
+A tape no file holds (recorded on, edited, or never saved) goes as the host's deck has it, with
+the block being recorded, in the SZX's `TAPE` block under a type of its own, `xtap` (`tape_pack()`
+in `src/libxpeccy/tape.c`). It is read from a STATE only, never from a file. Builds up to 2026.12
+do not know the type, and such a guest leaves.
+
 A STATE that names a tape or disk without carrying it is not put in, and one whose tape or disk
 does not go in is left: the guest leaves saying so. A guest of a host whose Next has no card takes
 its own out (back with its next machine). Media a STATE put in are not asked about before a join.

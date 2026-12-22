@@ -22,6 +22,10 @@ TapeWin::TapeWin(QWidget *par):QDialog(par) {
 		menu->addAction(QIcon(QString(":/images/fdd_disk_%0.png").arg(QChar('A' + i))),
 			QString("Drive %0").arg(QChar('A' + i)))->setData(i);
 	ui.tbToDisk->setMenu(menu);
+	connect(menu, &QMenu::aboutToShow, this, [menu]() {
+		foreach(QAction* act, menu->actions())
+			act->setVisible(conf.zx->dif->flp[act->data().toInt() & 3]->fitted);
+	});
 	connect(menu, SIGNAL(triggered(QAction*)), this, SLOT(doToDisk(QAction*)));
 	connect(ui.playBut,SIGNAL(released()),this,SLOT(doPlay()));
 	connect(ui.recBut,SIGNAL(released()),this,SLOT(doRec()));
@@ -256,11 +260,16 @@ void TapeWin::doToDisk(QAction* act) {
 	int row = ui.tapeList->current();
 	if ((row < 0) || !act || np_sync_refuse()) return;
 	int drv = act->data().toInt() & 3;
-	if (!tape_disk_ready(comp, drv)) return;
+	const int what = tape_disk_ask(comp, drv);
+	if (what == TDSK_NO) return;
 	QString msg;
-	emu_lock();
-	int ok = tape_blk_to_disk(comp->tape, row, comp->dif->flp[drv], &msg);
-	emu_unlock();
+	int ok = 0;
+	np_change((what == TDSK_NEW) ? -1 : NPV_MEDIA, [&]() {
+		Floppy* flp = comp->dif->flp[drv];
+		tape_disk_make(flp, what);
+		ok = tape_blk_to_disk(comp->tape, row, flp, &msg);
+		if (what == TDSK_NEW) x_media_replaced();
+	});
 	if (ok) {
 		showInfo(msg.toLocal8Bit().constData());
 	} else {

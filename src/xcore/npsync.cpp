@@ -3104,6 +3104,9 @@ void np_sync_end(Computer* comp) {
 		std::lock_guard<std::mutex> lk(npL.mx);
 		npL.cardSent.clear();
 	}
+	emu_lock();
+	if (comp->sdc->vfat) comp->sdc->vfat->guestsHold = 0;
+	emu_unlock();
 	// a first STATE that did not go in leaves the session off, its settings in
 	if ((npL.state == NPS_OFF) && !npL.kept) return;
 	emu_lock();

@@ -465,7 +465,27 @@ void xDiskWin::pickedChanged() {
 	toRaw->setEnabled(any);
 }
 
+// a disk's file as it goes onto the tape
+struct tapeFile {
+	QByteArray name;
+	int type;
+	int len;
+	int par1;
+	int par2;
+	QByteArray data;
+};
+
+// all of them at once, the messages shown before: guests get the tape with every file
+static void files_to_tape(Tape* tape, QList<tapeFile>& files) {
+	if (files.isEmpty()) return;
+	np_change(NPV_MEDIA, [&]() {
+		for (tapeFile& f : files)
+			tapAddFile(tape, f.name.constData(), f.type, f.len, f.par1, f.par2, (unsigned char*)f.data.data(), true);
+	});
+}
+
 void xDiskWin::copyToTape() {
+	if (np_sync_refuse()) return;
 	QList<int> sel = picked();
 	if (kind == DK_P3) {
 		p3ToTape(sel);
@@ -477,7 +497,7 @@ void xDiskWin::copyToTape() {
 	diskGetTRCatalog(flp, cat);
 	unsigned char* buf = new unsigned char[0x10000]();
 	char name[9];
-	int saved = 0;
+	QList<tapeFile> files;
 	foreach(int n, sel) {
 		TRFile& f = cat[n];
 		if (!diskGetSectorsData(flp, f.trk, f.sec + 1, buf, f.slen)) {
@@ -493,16 +513,17 @@ void xDiskWin::copyToTape() {
 		memcpy(name, (char*)f.name, 8);
 		name[8] = 0;
 		int len = f.llen | (f.hlen << 8);
+		const QByteArray data((const char*)buf, size);
 		if (f.ext == 'B') {
-			tapAddFile(comp->tape, name, 0, size, line, len, buf, true);
+			files.append({name, 0, size, line, len, data});
 		} else {
-			tapAddFile(comp->tape, name, 3, size, f.lst | (f.hst << 8), 0x8000, buf, true);
+			files.append({name, 3, size, f.lst | (f.hst << 8), 0x8000, data});
 		}
-		saved++;
 	}
 	delete[] buf;
+	files_to_tape(comp->tape, files);
 	if (tapeChanged) tapeChanged();
-	showInfo(QString("%0 of %1 files copied").arg(saved).arg(sel.size()).toLocal8Bit().constData());
+	showInfo(QString("%0 of %1 files copied").arg(files.size()).arg(sel.size()).toLocal8Bit().constData());
 }
 
 void xDiskWin::saveFiles(bool hobeta) {
@@ -530,7 +551,7 @@ void xDiskWin::saveFiles(bool hobeta) {
 void xDiskWin::p3ToTape(QList<int> sel) {
 	Computer* comp = conf.zx;
 	Floppy* flp = comp->dif->flp[drive()];
-	int saved = 0;
+	QList<tapeFile> files;
 	foreach(int n, sel) {
 		p3File& f = p3files[n];
 		if (!f.hdr || (f.type > 3)) {
@@ -543,11 +564,11 @@ void xDiskWin::p3ToTape(QList<int> sel) {
 			shitHappens("No file data, skipped");
 			continue;
 		}
-		tapAddFile(comp->tape, f.name, f.type, f.len, f.param1, f.param2, ptr + 128, true);
-		saved++;
+		files.append({f.name, f.type, f.len, f.param1, f.param2, buf.mid(128, f.len)});
 	}
+	files_to_tape(comp->tape, files);
 	if (tapeChanged) tapeChanged();
-	showInfo(QString("%0 of %1 files copied").arg(saved).arg(sel.size()).toLocal8Bit().constData());
+	showInfo(QString("%0 of %1 files copied").arg(files.size()).arg(sel.size()).toLocal8Bit().constData());
 }
 
 // a file with no +3DOS header saves raw only

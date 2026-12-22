@@ -45,9 +45,9 @@ typedef struct {
 // what the folder did not take, by the name the guest has for it
 typedef struct {
 	char* name;
-	unsigned char what;		// VFN_*
+	unsigned short what;		// VFN_*
 	unsigned char now;		// the last sync failed on it
-	unsigned char told;		// VFN_* the user heard
+	unsigned short told;		// VFN_* the user heard
 } vfFail;
 
 struct vfWr {
@@ -287,6 +287,8 @@ static int vfw_live(vFat* vf) {
 	return 1;
 }
 
+static void node_fail(vFat* vf, int idx, int what);
+
 static void vfw_detach(vFat* vf, const char* why, int byUser) {
 	if (vf->wr->detached) return;
 	vf->wr->why = why;
@@ -296,11 +298,59 @@ static void vfw_detach(vFat* vf, const char* why, int byUser) {
 	xlog(XLG_DISK, XLL_WARN, "folder %s: %s - no longer following the machine, its writes stay in memory", vf->root ? vf->root : "?", why);
 }
 
+// the file a marked sector is of now (only file sectors are marked), < 0 none
+static int bad_owner(vFat* vf, unsigned int lba) {
+	unsigned int clu = (lba - vf->partStart - vf->dataStart) / vf->spc + 2;
+	if (!vf->wr) return vf_clust_node(vf, clu);
+	return (clu < vf->clusters + 2) ? vf->wr->own[clu] : VFW_FREE;
+}
+
+// After a refresh: the marks of what reads now go. Each sector is tried, up to the first of a
+// file that fails: a bad disk may take seconds over one. The rest of that file's stay
+static void bad_recheck(vFat* vf) {
+	unsigned char buf[VF_SECSIZE];
+	unsigned int lba;
+	int o, failed = -1;
+	if (vf->nbad) vf_close_cached(vf);
+	for (lba = vf->partStart + vf->dataStart; vf->nbad && (lba < vf->volume); lba++) {
+		if (!vf->bad[lba >> 3]) lba |= 7;
+		if (!vf_is_bad(vf, lba)) continue;
+		o = bad_owner(vf, lba);
+		if ((o >= 0) && !(vf->wr && (ovl_find(vf->wr, lba) >= 0))) {
+			if (o == failed) continue;
+			vfat_peek(vf, lba, buf);
+			if (vf->readFailed) {
+				failed = o;
+				continue;
+			}
+		}
+		vf_bad(vf, lba, 0);
+	}
+}
+
+// The guest writes to a sector it got a read error for: what it did not read would go into
+// the file as whatever its buffer has. Refused while the sector is still the file's.
+static int bad_refused(vFat* vf, unsigned int lba) {
+	vfWr* w = vf->wr;
+	int o = bad_owner(vf, lba);
+	if ((o < 0) || vf->node[o].isdir || vf->node[o].dead || (ovl_find(w, lba) >= 0)) {
+		vf_bad(vf, lba, 0);
+		return 0;
+	}
+	if (!vf->node[o].unread) {
+		vf->node[o].unread = 1;
+		node_fail(vf, o, VFN_UNREAD);
+		w->unheard = 1;
+	}
+	return 1;
+}
+
 int vfat_write(vFat* vf, unsigned int lba, const unsigned char* src) {
 	vfWr* w;
 	unsigned int rel, copy, s, k;
 	if (!vf || !src || !vf->writable || (lba >= vf->volume)) return 0;
 	if (!vf->wr && !vfw_live(vf)) return 0;
+	if (vf->nbad && !vf->guestsHold && vf_is_bad(vf, lba) && bad_refused(vf, lba)) return 0;
 	if (vf->frozen) vfw_detach(vf, vf->frozen, 1);
 	w = vf->wr;
 	w->wgen++;
@@ -312,8 +362,11 @@ int vfat_write(vFat* vf, unsigned int lba, const unsigned char* src) {
 			unsigned int c = s * (VF_SECSIZE / 4) + k;
 			unsigned int v = vf_rd32(src + k * 4);
 			// a cluster the guest frees: what was written to it before is garbage now
-			if (!copy && (c < vf->clusters + 2) && (w->fat[0][c] & 0x0fffffff) && !(v & 0x0fffffff))
+			if (!copy && (c < vf->clusters + 2) && (w->fat[0][c] & 0x0fffffff) && !(v & 0x0fffffff)) {
+				unsigned int n;
 				w->freed[c] = w->wgen;
+				for (n = 0; vf->nbad && (c >= 2) && (n < vf->spc); n++) vf_bad(vf, clu_lba(vf, c, n), 0);
+			}
 			w->fat[copy][c] = v;
 		}
 	} else {
@@ -388,7 +441,7 @@ static void name_add(char* buf, size_t max, const char* name) {
 
 // what stays true when the next sync does not fail on the name, and was not told
 static int fail_lasting(vfFail* f) {
-	return f->what & (VFN_BESIDE | ((f->what & VFN_AGAIN) ? 0 : VFN_KEPT)) & ~f->told;
+	return f->what & VFN_LASTING & ~((f->what & VFN_AGAIN) ? VFN_KEPT : 0) & ~f->told;
 }
 
 // what of the failures the user has not heard, the names in news; last: the volume takes no
@@ -403,9 +456,9 @@ static int fail_news(vfWr* w, int last) {
 		if ((what & VFN_COPY) || ((what & VFN_MOVED) && !(what & VFN_ONLY))) what &= ~VFN_MEMORY;	// it is on the host too
 		what &= ~(VFN_ONLY | VFN_AGAIN);
 		if (last && (what & VFN_MEMORY)) what ^= VFN_MEMORY | VFN_LOST;
-		// once a refusal was told, only a loss and what lasts are news; those two told hide
+		// once a refusal was told, only a loss and what lasts are news; those told hide
 		// only themselves
-		if (f->told & ~(VFN_BESIDE | VFN_KEPT)) what &= VFN_LOST | fail_lasting(f);
+		if (f->told & ~VFN_LASTING) what &= VFN_LOST | fail_lasting(f);
 		what &= ~f->told;
 		if (!what) continue;
 		f->told |= what;
@@ -1269,7 +1322,7 @@ static void fail_forget(vfWr* w) {
 			f->now = 1;
 			f->what = lasts;
 		}
-		if (!(f->what & VFN_AGAIN)) f->told &= VFN_BESIDE | VFN_KEPT;	// a refusal is over: the next is news
+		if (!(f->what & VFN_AGAIN)) f->told &= VFN_LASTING;	// a refusal is over: the next is news
 		if (f->now) w->fail[n++] = *f;
 		else free(f->name);
 	}
@@ -2602,6 +2655,7 @@ int vfat_refresh(vFat* vf, const vFat* fresh, int maxdepth, vfRefresh* out) {
 	res = vf->wr->detached ? VFR_MEMORY : failed ? VFR_PART : VFR_OK;
 	if (out) *out = cnt;
 out:
+	if ((res == VFR_OK) || (res == VFR_PART)) bad_recheck(vf);
 	rf_close(&rf);
 	return res;
 }

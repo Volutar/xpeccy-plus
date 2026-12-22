@@ -291,6 +291,12 @@ void trd_format(Floppy* flp) {
 	diskFormTRDTrack(flp,0,buf);
 }
 
+void disk_new(Floppy* flp, int trd) {
+	flp_insert(flp, NULL);
+	flp->changed = 1;
+	if (trd) trd_format(flp);
+}
+
 // build a single track 16x256 (TRDOS), sector data @bpos (4K)
 void diskFormTRDTrack(Floppy* flp, int tr, unsigned char* bpos) {
 	Sector lst[16];

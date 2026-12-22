@@ -352,6 +352,7 @@ if(${QTVERSION} EQUAL 5)
 	set(CPACK_RPM_PACKAGE_REQUIRES "libQt5Gui5 >= 5.14, libQt5Widgets5 >= 5.14, libQt5Network5 >= 5.14, libQt5OpenGL5 >= 5.14")
 	set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt5gui5 (>=5.14), libqt5widgets5 (>=5.14), libqt5network5 (>=5.14), libqt5opengl5 (>=5.14)")
 	set(QT_VER ${Qt5Widgets_VERSION})
+	set(QT_ENGINE_DIRS ${Qt5Core_PRIVATE_INCLUDE_DIRS})
 	get_target_property(QMAKE_EXE Qt5::qmake IMPORTED_LOCATION)
 
 elseif(${QTVERSION} EQUAL 6)
@@ -377,9 +378,25 @@ elseif(${QTVERSION} EQUAL 6)
 	set(CPACK_RPM_PACKAGE_REQUIRES "libQt6Gui6 >= 6.1, libQt6Widgets6 >= 6.1, libQt6Core5Compat6 >= 6.1, libQt6Network6 >= 6.1, libQt6OpenGL6 >= 6.1, libQt6OpenGLWidgets6 >= 6.1")
 	set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6gui6 (>=6.1), libqt6widgets6 (>=6.1), libqt6core5compat6 (>=6.1), libqt6network6 (>=6.1), libqt6opengl6 (>=6.1), libqt6openglwidgets6 (>=6.1)")
 	set(QT_VER ${Qt6Widgets_VERSION})
+	if(WIN32 AND NOT TARGET Qt6::CorePrivate)
+		find_package(Qt6CorePrivate QUIET)	# a package of its own since 6.10
+	endif()
+	if(TARGET Qt6::CorePrivate)
+		get_target_property(QT_ENGINE_DIRS Qt6::CorePrivate INTERFACE_INCLUDE_DIRECTORIES)
+	endif()
 	get_target_property(QMAKE_EXE Qt6::qmake IMPORTED_LOCATION)
 else()
 	message(FATAL_ERROR "QTVERSION=${QTVERSION}: only 5 and 6 are supported")
+endif()
+
+# src/xgui/dlglinks.cpp: a file engine is in Qt's private headers alone
+if(WIN32)
+	if(QT_ENGINE_DIRS)
+		set(INCLUDIRS ${INCLUDIRS} ${QT_ENGINE_DIRS})
+		add_definitions(-DHAVE_QT_ENGINE)
+	else()
+		message(WARNING "No private headers of QtCore: file dialogs will look at where shortcuts lead")
+	endif()
 endif()
 
 # SDL2

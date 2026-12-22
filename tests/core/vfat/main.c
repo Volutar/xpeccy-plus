@@ -35,6 +35,8 @@
 #undef DIR
 #include "vfat.h"
 #include "vfat_int.h"
+#include "sdcard.h"
+#include "hdd.h"
 #include "xlog.h"
 
 // == the host side ==
@@ -3050,6 +3052,233 @@ static void sc_home(void) {
 	home_end();
 }
 
+// the first sector of a file on the volume, by its bytes
+static unsigned int s_find_lba(const unsigned char* data) {
+	unsigned char sec[512];
+	unsigned int lba;
+	for (lba = gvf->partStart + gvf->dataStart; lba < gvf->volume; lba++)
+		if (vfat_read(gvf, lba, sec) && !memcmp(sec, data, 512)) return lba;
+	return 0;
+}
+
+// the answer to CMD17 past R1: the token, the block after 0xfe
+static int card_block(SDCard* sdc, unsigned int lba, unsigned char* dst) {
+	const unsigned char cmd[6] = {0x51, (unsigned char)(lba >> 24), (unsigned char)(lba >> 16), (unsigned char)(lba >> 8), (unsigned char)lba, 0xff};
+	int i, n = 0, tok = 0xff, r1 = 0xff;
+	for (i = 0; i < 6; i++) {
+		if (sdc->spec) sdc_xfer(sdc, cmd[i]);
+		else sdcWrite(sdc, cmd[i]);
+	}
+	for (i = 0; (i < 40) && (r1 == 0xff); i++) r1 = sdc->spec ? sdc_xfer(sdc, 0xff) : (sdcRead(sdc) & 0xff);
+	for (i = 0; (i < 40) && (tok == 0xff); i++) tok = sdc->spec ? sdc_xfer(sdc, 0xff) : (sdcRead(sdc) & 0xff);
+	if (r1) return -r1;
+	if (tok == 0xfe)
+		for (n = 0; n < 514; n++) {
+			int v = sdc->spec ? sdc_xfer(sdc, 0xff) : sdcRead(sdc);
+			if (n < 512) dst[n] = v & 0xff;
+		}
+	return tok;
+}
+
+ATADev* ataCreate(int tp, cbirq cb, void* p, int id);	// hdd.c, by no header
+
+static void no_irq(int id, void* p) {
+	(void)id;
+	(void)p;
+}
+
+// READ SECTORS of n from lba: how many came with no error, the status and the error left
+static int disk_block(ATADev* ata, unsigned int lba, int n, unsigned char* dst, int* st, int* err) {
+	int i, got = 0;
+	ataWr(ata, HDD_COUNT, n);
+	ataWr(ata, HDD_SECTOR, lba & 0xff);
+	ataWr(ata, HDD_CYL_LOW, (lba >> 8) & 0xff);
+	ataWr(ata, HDD_CYL_HI, (lba >> 16) & 0xff);
+	ataWr(ata, HDD_HEAD, 0xe0 | ((lba >> 24) & 0x0f));
+	ataWr(ata, HDD_COM, 0x20);
+	*st = ataRd(ata, HDD_STATE);
+	while ((*st & HDF_DRQ) && (got < n)) {
+		int bad = *st & HDF_ERR;
+		for (i = 0; i < 512; i += 2) {
+			int v = ataRd(ata, HDD_DATA);
+			dst[i] = v & 0xff;
+			dst[i + 1] = (v >> 8) & 0xff;
+		}
+		if (bad) break;
+		got++;
+		*st = ataRd(ata, HDD_STATE);
+	}
+	*err = ataRd(ata, HDD_ERROR);
+	*st = ataRd(ata, HDD_STATE);
+	return got;
+}
+
+// a file that fails in places: a refresh frees what reads and keeps the mark of what does not
+static void sc_unread_part(void) {
+#ifdef _WIN32				// a locked range is not read; stdio reads by 4K
+	char full[1200];
+	unsigned char sec[512];
+	unsigned int lba;
+	int m;
+	OVERLAPPED at;
+	vfRefresh r;
+	HANDLE h;
+	wchar_t* p;
+	s_begin(300, 1);
+	s_write("part.bin", 20480);
+	ticks(100);
+	m = m_find("part.bin");
+	lba = s_find_lba(model[m].data);
+	vf_close_cached(gvf);
+	fail_open = "part.bin";
+	if (vfat_read(gvf, lba, sec) || vfat_read(gvf, lba + 32, sec)) fail("part: read");
+	fail_open = NULL;
+	snprintf(full, sizeof(full), "%s/part.bin", sroot);
+	p = wide(full);
+	h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+	free(p);
+	memset(&at, 0, sizeof(at));
+	at.Offset = 32 * 512;
+	if (!LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, 512, 0, &at)) fail("part: no lock");
+	s_refresh("part", VFR_OK, &r);
+	if (!vfat_write(gvf, lba, model[m].data)) fail("part: refused where it reads");
+	memset(sec, 0, sizeof(sec));
+	if (vfat_write(gvf, lba + 32, sec)) fail("part: zeros taken where it does not");
+	told_of("part", "part.bin", VFN_UNREAD);
+	UnlockFileEx(h, 0, 512, 0, &at);
+	CloseHandle(h);
+	s_refresh("part again", VFR_OK, &r);
+	if (!vfat_write(gvf, lba + 32, model[m].data + 32 * 512)) fail("part: refused once it reads");
+	ticks(100);
+	check_host(sroot, "part");
+	s_end();
+#endif
+}
+
+// a file the host does not give: a read error by every way to the volume, and no write of a
+// sector the guest has not read; what it wrote over whole is taken
+static void sc_unread(void) {
+	static const char* why[2] = {"open", "read"};
+	char fp[1100], full[1200];
+	unsigned char sec[512], buf[1024];
+	unsigned int lba, clu;
+	int pass, m, i, st, err;
+	vfRefresh r;
+	FIL g;
+	UINT got;
+	for (pass = 0; pass < 2; pass++) {
+		const char** pat = pass ? &fail_read : &fail_open;
+		SDCard* card[2];
+		ATADev* ata = ataCreate(IDE_ATA, no_irq, NULL, 0);
+		s_begin(300, 1);
+		s_write("part.bin", 9000);
+		s_write("near.bin", 700);
+		ticks(100);
+		m = m_find("part.bin");
+		lba = s_find_lba(model[m].data);
+		card[0] = sdcCreate();
+		card[1] = sdc_create_spec();
+		for (i = 0; i < 2; i++) {
+			card[i]->vfat = gvf;
+			card[i]->maxlba = gvf->volume;
+			card[i]->image = (char*)"card";
+			card[i]->on = 1;
+			card[i]->idle = 0;
+			card[i]->sdhc = 1;
+			card[i]->spimode = 1;
+		}
+		card[0]->state = SDC_FREE;
+		ata->vfat = gvf;
+		ata->image = (char*)"disk";
+		ata->maxlba = gvf->volume;
+		ata->hasLBA = 1;
+		vf_close_cached(gvf);
+		*pat = "part.bin";
+		for (i = 0; i < 2; i++) {
+			int tok = card_block(card[i], lba, sec);
+			if (tok != 0x04) fail("unread %s: card %i answers %02x", why[pass], i, tok);
+		}
+		if (disk_block(ata, lba, 3, sec, &st, &err) || !(st & HDF_ERR) || (st & HDF_DRQ) || (err != HDF_UNC))
+			fail("unread %s: disk status %02x, error %02x", why[pass], st, err);
+		// the guest's own way: a part of a sector
+		fpath(fp, sizeof(fp), "part.bin");
+		f_open(&g, fp, FA_OPEN_EXISTING | FA_READ | FA_WRITE);
+		f_lseek(&g, 1030);
+		if (f_write(&g, "0123456789", 10, &got) == FR_OK) fail("unread %s: a part of a sector written", why[pass]);
+		f_close(&g);
+		// a program that takes no notice of the error
+		memset(sec, 0, sizeof(sec));
+		if (vfat_write(gvf, lba, sec)) fail("unread %s: zeros taken", why[pass]);
+		told_of("unread", "part.bin", VFN_UNREAD);
+		// a look at the card marks nothing
+		if (sdc_read_lba(card[0], lba + 5, sec) || !vfat_write(gvf, lba + 5, model[m].data + 2560)) fail("unread %s: a look marks", why[pass]);
+		// a copy of it with netplay guests: zeros, as they have
+		gvf->guestsHold = 1;
+		sec[0] = 1;
+		if ((card_block(card[0], lba, sec) != 0xfe) || sec[0]) fail("unread %s: not zeros in a session", why[pass]);
+		gvf->guestsHold = 0;
+		memset(sec, 0, sizeof(sec));
+		if (vfat_write(gvf, lba, sec)) fail("unread %s: zeros taken after a session", why[pass]);
+		// one it has not read, whole
+		fill_rand(buf, 512);
+		if (!vfat_write(gvf, lba + 4, buf)) fail("unread %s: a whole sector refused", why[pass]);
+		memcpy(model[m].data + 2048, buf, 512);
+		ticks(30);
+		vfat_news(gvf, NULL, NULL);		// what it could not carry over
+		if (vfat_unheard(gvf)) fail("unread %s: news after they were told", why[pass]);
+		*pat = NULL;
+		if (vfat_write(gvf, lba, sec)) fail("unread %s: zeros taken once the file is back", why[pass]);
+		told_of("unread twice", NULL, 0);
+		ticks(3000);
+		snprintf(full, sizeof(full), "%s/part.bin", sroot);
+		if (!file_eq(full, model[m].data, 9000)) fail("unread %s: the host's file is not whole", why[pass]);
+		// read again: all as before
+		for (i = 0; i < 2; i++)
+			if ((card_block(card[i], lba, sec) != 0xfe) || memcmp(sec, model[m].data, 512)) fail("unread %s: card %i after", why[pass], i);
+		if ((disk_block(ata, lba, 3, sec, &st, &err) != 3) || err || (st & HDF_ERR)) fail("unread %s: disk after", why[pass]);
+		fill_rand(model[m].data, 512);
+		if (!vfat_write(gvf, lba, model[m].data)) fail("unread %s: refused after a good read", why[pass]);
+		ticks(100);
+		check_host(sroot, "unread after");
+		// a refresh: the marks stay while the file does not read, and go once it does
+		vf_close_cached(gvf);
+		*pat = "part.bin";
+		if (vfat_read(gvf, lba, sec) || vfat_read(gvf, lba + 1, sec)) fail("unread %s: read again", why[pass]);
+		s_refresh("unread refresh", VFR_OK, &r);
+		if (vfat_write(gvf, lba, buf)) fail("unread %s: taken after a refresh", why[pass]);
+		*pat = NULL;
+		s_refresh("unread refresh", VFR_OK, &r);
+		fill_rand(model[m].data, 1024);
+		if (!vfat_write(gvf, lba, model[m].data) || !vfat_write(gvf, lba + 1, model[m].data + 512)) fail("unread %s: refused after a refresh", why[pass]);
+		ticks(100);
+		check_host(sroot, "unread refresh");
+		vfat_news(gvf, NULL, NULL);
+		// deleted instead: its room is another file's
+		f_unmount("");
+		f_mount(&fs, "", 1);
+		vf_close_cached(gvf);
+		*pat = "part.bin";
+		clu = lba + gvf->spc;
+		if (vfat_read(gvf, clu, sec)) fail("unread %s: read", why[pass]);
+		s_del("part.bin");
+		s_write("next.bin", 9000);
+		if (!vfat_write(gvf, clu, sec)) fail("unread %s: a freed cluster refused", why[pass]);
+		s_write("next.bin", 9000);
+		*pat = NULL;
+		ticks(300);
+		check_host(sroot, "unread deleted");
+		for (i = 0; i < 2; i++) {
+			card[i]->vfat = NULL;
+			free(card[i]);
+		}
+		ata->vfat = NULL;
+		free(ata);
+		vfat_news(gvf, NULL, &err);
+		s_end();
+	}
+	sc_unread_part();
+}
+
 static int run_scenarios(const char* root) {
 	static const struct { const char* name; void (*fn)(void); } list[] = {
 		{"swap", sc_swap}, {"replace", sc_replace}, {"fragment", sc_fragment}, {"bigdir", sc_bigdir},
@@ -3059,7 +3288,7 @@ static int run_scenarios(const char* root) {
 		{"flush", sc_flush}, {"bigfile", sc_bigfile}, {"parked", sc_parked}, {"cap", sc_cap},
 		{"outside", sc_outside}, {"sameslot", sc_sameslot}, {"refresh", sc_refresh}, {"refresh_grow", sc_refresh_grow},
 		{"refresh_refuse", sc_refresh_refuse}, {"refresh_hold", sc_refresh_hold}, {"refresh_names", sc_refresh_names},
-		{"refresh_hidden", sc_refresh_hidden}, {"snames", sc_snames}, {"home", sc_home}
+		{"refresh_hidden", sc_refresh_hidden}, {"snames", sc_snames}, {"home", sc_home}, {"unread", sc_unread}
 	};
 	unsigned int i;
 	int bad = 0;

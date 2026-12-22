@@ -35,3 +35,5 @@
   three spoilt: 1 from the cache, 3 still lacked, 1 files left
   a cap of the two newest: 5 -> 2, the newest kept yes; tmp: cut short gone, being written kept; readme kept
   closed in memory: no card
+== folder
+  the file is on the card: yes; read before a session 0, in it 1, the guest's alike

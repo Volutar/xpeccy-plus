@@ -188,6 +188,12 @@ void tape_destroy(Tape*);
 
 void tape_set_path(Tape*, const char*);
 
+// The deck's tape as it is, the block being recorded too: for a netplay guest, when no file
+// holds it. No format of a file's; the type a STATE names it by
+#define TAPE_DECK_EXT	"xtap"
+unsigned char* tape_pack(Tape*, size_t* len);		// malloc'd; NULL: too long to send
+int tape_unpack(Tape*, const unsigned char*, size_t);	// into the deck, no name yet; 0: broken, the deck as it was
+
 void tapEject(Tape*);
 void tap_take_image(Tape* deck, Tape* img);
 int tapPlay(Tape*);

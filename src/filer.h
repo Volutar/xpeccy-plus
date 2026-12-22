@@ -219,6 +219,8 @@ void disk_boot(Computer* comp, int drv, int id);
 void media_rename(Computer* comp, const QString& local, const QString& path);
 int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv);
 int as_kind_of(int ftype);
+// FG_TAPE or FG_DISKS for an image of one by its name, on any machine; else 0
+int file_image_group(const QString& path);
 bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& snap, bool ask);
 // whether a snapshot from elsewhere may open an image under a network name: the user's to say
 bool szx_net_ask(const QString& path);

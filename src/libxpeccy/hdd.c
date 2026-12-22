@@ -135,7 +135,10 @@ void ataReadSector(ATADev* dev) {
 		dev->reg.err |= (HDF_ABRT | HDF_IDNF);
 	} else {
 		if (dev->vfat) {
-			vfat_read(dev->vfat, dev->lba, dev->buf.data);
+			if (!vfat_read(dev->vfat, dev->lba, dev->buf.data)) {
+				dev->reg.state |= HDF_ERR;
+				dev->reg.err |= HDF_UNC;
+			}
 		} else if (dev->file) {
 			nps = (long long)dev->lba * dev->pass.bps + dev->offset;
 			x_fseek(dev->file, nps, SEEK_SET);
@@ -233,6 +236,7 @@ void ataExec(ATADev* dev, unsigned char cm) {
 			case 0x41:			// verify sectors (w/o retry)
 				do {
 					ataReadSector(dev);
+					if (dev->reg.err & HDF_UNC) break;
 					dev->reg.count--;
 					if (dev->reg.count)
 						ataNextSector(dev);
@@ -395,7 +399,8 @@ unsigned short ataRd(ATADev* dev,int prt) {
 					dev->buf.pos = 0;
 					if ((dev->reg.com & 0xf0) == 0x20) {
 						dev->reg.count--;
-						if (dev->reg.count == 0) {
+						// the command ends at the sector that did not read, its data taken all the same
+						if ((dev->reg.count == 0) || (dev->reg.err & HDF_UNC)) {
 							dev->buf.mode = HDB_IDLE;
 							dev->reg.state &= ~HDF_DRQ;
 						} else {

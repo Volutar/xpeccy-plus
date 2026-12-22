@@ -116,3 +116,11 @@ isData=1
 65536 bytes: refused, the file 3 bytes
 70000 bytes: refused, the file 3 bytes
 1100000 bytes: refused, the file 3 bytes
+== deck_pack
+test.tap: the same, cut short refused, the deck kept
+test.tzx: the same, cut short refused, the deck kept
+test.pzx: the same, cut short refused, the deck kept
+test3.pzx: the same, cut short refused, the deck kept
+no tape: the same, cut short refused, the deck kept
+no data place: byte 0
+9M pulses: refused

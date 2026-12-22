@@ -117,7 +117,8 @@ void npc_part_put(npwPut& o, uint32_t serial, uint32_t part, const std::vector<u
 	o.bytes(deflated.data(), deflated.size());
 }
 
-// a part as the machine reads it: a sector that does not read, FF (as sdcRdSector has it)
+// a part as the machine reads it: a sector that does not read, FF (as sdcRdSector has it); one
+// of a folder's file that does not, zeros, as the host has it too from here on (vFat.guestsHold)
 static void npc_read_part(SDCard* sdc, uint32_t part, uint8_t* buf) {
 	const uint32_t n = npc_part_sectors(sdc->maxlba, part);
 	if (sdc->file && !sdc->vfat && !sdc->mem) {
@@ -129,7 +130,7 @@ static void npc_read_part(SDCard* sdc, uint32_t part, uint8_t* buf) {
 	}
 	for (uint32_t i = 0; i < n; i++) {
 		uint32_t lba = part * SDC_PART + i;
-		if (!sdc_read_lba(sdc, lba, buf + i * 512)) memset(buf + i * 512, 0xff, 512);
+		if (!sdc_read_lba(sdc, lba, buf + i * 512) && !(sdc->vfat && (lba < sdc->vfat->volume))) memset(buf + i * 512, 0xff, 512);
 	}
 }
 
@@ -282,6 +283,7 @@ bool npc_host_manifest(SDCard* sdc, npcManifest* m, uint32_t* parts) {
 	}
 	*parts = count;
 	npcH.whole = true;
+	if (sdc->vfat) sdc->vfat->guestsHold = 1;
 	m->sectors = sdc->maxlba;
 	m->end = end;
 	m->ro = ((sdc->vfat && !sdc->vfat->writable) || (sdc->mem && sdc->mem->ro)) ? 1 : 0;

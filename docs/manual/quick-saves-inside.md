@@ -26,7 +26,8 @@ from the **Debugger** - and when you change the machine. After that, saves go to
 machine's own folder until a tape or drive A starts something again. If a program jumps to
 address 0 by itself, that is not a reset you made, and it changes nothing. Another side of
 the same set - picked from its list, or put in by auto play when the tape runs out - is
-still the same game. When you load a save, its game comes back with it.
+still the same game. Another program from the same archive is a game of its own. When you
+load a save, its game comes back with it.
 
 ## Where the saves go
 

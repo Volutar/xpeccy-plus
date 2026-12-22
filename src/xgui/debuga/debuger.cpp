@@ -2991,6 +2991,9 @@ void DebugWin::doSaveDump() {
 		dui.leEnd->setValue(end);
 		dmpLimits(true);
 	}
+	QAction* disk[4] = {dui.aSaveToA, dui.aSaveToB, dui.aSaveToC, dui.aSaveToD};
+	for (int i = 0; i < 4; i++)
+		disk[i]->setVisible(conf.zx->dif->flp[i]->fitted);
 	dumpwin->show();
 }
 
@@ -3143,14 +3146,16 @@ void DebugWin::saveDumpToDisk(int idx) {
 	int start;
 	dmpFileName(&name, &start);
 	Floppy* flp = conf.zx->dif->flp[idx & 3];
-	if (!flp->insert) {
-		flp_insert(flp, NULL);
-		trd_format(flp);
-	}
+	if (np_sync_refuse()) return;
 	TRFile dsc = diskMakeDescriptor(name.toStdString().c_str(), 'C', start, data.size());
-	if (diskCreateFile(flp, dsc, (unsigned char*)data.data(), data.size()) == ERR_OK)
-		dumpwin->hide();
-
+	const bool blank = !flp->insert;
+	bool ok = false;
+	np_change(blank ? -1 : NPV_MEDIA, [&]() {
+		if (blank) disk_new(flp, 1);
+		ok = (diskCreateFile(flp, dsc, (unsigned char*)data.data(), data.size()) == ERR_OK);
+		if (blank) x_media_replaced();
+	});
+	if (ok) dumpwin->hide();
 }
 
 // memfinder
