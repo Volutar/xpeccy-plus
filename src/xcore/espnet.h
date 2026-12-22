@@ -41,11 +41,13 @@ class xEspSock {
 		int port = 0;
 		int lport = 0;
 		bool lan = false;
+		bool here = false;	// the far end is this computer
 		std::string ip;
 		std::string fip;
 		int fport = 0;
 		std::shared_ptr<xEspLookup> look;
 		void connectTo();
+		bool ownRefused();
 };
 
 // a TCP server socket: on 127.0.0.1, which the host's own programs reach and the LAN does not,
@@ -87,3 +89,6 @@ class xEspPing {
 };
 
 bool esp_net_init();
+// a TCP connection to a port of this computer that own() names is refused, as if nothing
+// listened there: the emulator's own ports are not for the machine's programs
+void esp_net_set_own(bool (*own)(int port));

@@ -898,6 +898,38 @@ bool xconf_import(const QString& path) {
 		xlog(XLG_CONF, XLL_ERROR, "%s holds no configuration", path.toLocal8Bit().data());
 		return false;
 	}
+	// the ports, and what FFmpeg is run, with what options, where to and when by itself, are this
+	// computer's to say: kept, whatever the file holds
+	const auto control = conf.control;
+	const auto dezog = conf.dezog;
+	const xRecord rec = conf.rec;
+	auto put_back = [&]() {			// ...and in the file's tail, below
+		conf.control = control;
+		conf.dezog = dezog;
+		conf.rec.ffmpeg = rec.ffmpeg;
+		conf.rec.dir = rec.dir;
+		conf.rec.extra = rec.extra;
+		conf.rec.videoOver = rec.videoOver;
+		conf.rec.soundOver = rec.soundOver;
+		conf.rec.autoStart = rec.autoStart;
+		conf.rec.autoStartOp = rec.autoStartOp;
+		conf.rec.autoStartAdr = rec.autoStartAdr;
+		conf.rec.probePath = rec.probePath;
+		conf.rec.probeStamp = rec.probeStamp;
+		conf.rec.probeVersion = rec.probeVersion;
+		conf.rec.probeWorks = rec.probeWorks;
+	};
+	if (part.contains(xconfFile[0])) {
+		part[xconfFile[0]] += QString("\n[GENERAL]\n\ncontrol = %1\nport = %2\ndezog = %3\ndezog.port = %4\n")
+			.arg(YESNO(control.on)).arg(control.port).arg(YESNO(dezog.on)).arg(dezog.port).toLatin1();
+		part[xconfFile[0]] += "\n[VIDEO]\n\nrec.ffmpeg = " + QByteArray(rec.ffmpeg.c_str())
+			+ "\nrec.dir = " + rec.dir.c_str()
+			+ "\nrec.extra = " + rec.extra.c_str()
+			+ "\nrec.video.override = " + rec.videoOver.c_str()
+			+ "\nrec.sound.override = " + rec.soundOver.c_str()
+			+ "\nrec.autostart = " + YESNO(rec.autoStart)
+			+ "\nrec.autostart.at = " + vrec_auto_text(rec.autoStartOp, rec.autoStartAdr, "ram").toLocal8Bit() + "\n";
+	}
 	QString base = xconf_dir();
 	foreach(QString key, part.keys()) {
 		QString dst = base + SLASH + key;
@@ -911,7 +943,15 @@ bool xconf_import(const QString& path) {
 		f.close();
 	}
 	xlog(XLG_CONF, XLL_INFO, "configuration imported from %s", path.toLocal8Bit().data());
-	return reloadConfig();
+	const bool ok = reloadConfig();
+	put_back();
+	if (!ok) return false;
+	try {
+		saveConfig();
+	} catch (...) {		// it has said so
+		xlog(XLG_CONF, XLL_ERROR, "the imported configuration could not be saved");
+	}
+	return true;
 }
 
 // back to what the emulator ships with: the settings file and the layouts go,
@@ -981,7 +1021,7 @@ void loadConfig() {
 		file.open(conf.path.confFile);
 		if (!file.good()) {
 			xlog(XLG_CONF, XLL_ERROR, "no main config at %s", conf.path.confFile.c_str());
-			shitHappens("<b>Doh! Something going wrong</b>");
+			shitHappens("Doh! Something going wrong");
 			throw(0);
 		}
 	}
@@ -1008,7 +1048,6 @@ void loadConfig() {
 	conf.recentList.clear();
 	conf.gpctrl->presets.clear();
 	fm_clear();
-	char buf[0x4000];
 	QColor col;
 	std::pair<std::string,std::string> spl;
 	std::string line,pnam,pval;
@@ -1181,9 +1220,9 @@ void loadConfig() {
 
 	xArg arg;
 
-	while (!file.eof()) {
-		file.getline(buf,2048);
-		line = local_8bit(buf);		// an older build wrote the system's code page
+	std::string raw;
+	while (std::getline(file, raw)) {		// a line of any length
+		line = local_8bit(raw.c_str());		// an older build wrote the system's code page
 		spl = splitline(line);
 		pnam = spl.first;
 		pval = spl.second;

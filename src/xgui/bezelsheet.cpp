@@ -133,7 +133,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		const QString name = QString::fromStdString(conf.vid.bezel);
 		if (!bezel_is_overlay(name)) return;
 		QWidget* host = dialogHost();
-		if (QMessageBox::question(host, tr("Remove Overlay"), tr("Remove the overlay \"%1\" and its picture?").arg(bezel_title(name)))
+		if (plainBox(QMessageBox::Question, host, tr("Remove Overlay"), tr("Remove the overlay \"%1\" and its picture?").arg(bezel_title(name)),
+				QMessageBox::Yes | QMessageBox::No)
 			!= QMessageBox::Yes) return;
 		bezel_overlay_remove(name);
 		bezel_pick(QString());

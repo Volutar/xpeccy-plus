@@ -43,6 +43,7 @@ void dezog_cli(int port) {
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/input/input.h"
 #include "sound.h"
+#include "ownports.h"
 #include "../filer.h"
 #include <QCryptographicHash>
 #include <algorithm>
@@ -886,7 +887,9 @@ static void dz_accept(QTcpServer* srv) {
 // on the server's thread
 static void dz_listen(int port) {
 	dzSrv = new QTcpServer(dzCtx);
+	own_port_set(OWN_PORT_DEZOG, port & 0xffff);
 	if (!dzSrv->listen(QHostAddress::LocalHost, port & 0xffff)) {
+		own_port_set(OWN_PORT_DEZOG, 0);
 		xlog(XLG_NET, XLL_WARN, "DeZog: can't listen on port %i: %s", port, dzSrv->errorString().toLocal8Bit().constData());
 		delete dzSrv;
 		dzSrv = NULL;
@@ -915,6 +918,7 @@ void dezog_close() {
 		dz_detach();
 		if (dzSrv) dzSrv->close();
 		if (dzSrv6) dzSrv6->close();
+		own_port_set(OWN_PORT_DEZOG, 0);
 	}, Qt::BlockingQueuedConnection);
 	dzThread->quit();
 	dzThread->wait();

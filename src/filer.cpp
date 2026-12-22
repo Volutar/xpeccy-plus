@@ -755,8 +755,14 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		xlog(XLG_FILE, XLL_WARN, "szx: the SD card or its folder is a shortcut, not put in");
 		return card_changed(comp, c);
 	}
+	if (ask && (arc_not_file(path) || arc_not_file(pinned))) {
+		xlog(XLG_FILE, XLL_WARN, "szx: the SD card or its folder is a device, not put in");
+		return card_changed(comp, c);
+	}
 	// a network name is not even looked at before the user says so
-	if (ask && (szx_net_strange(path, snap) || szx_net_strange(pinned, snap)) && !(load && card_ask(&asked, ask, path, pinned)))
+	// - in a save of ours either (no file: this machine as it was a moment ago)
+	const bool strange = szx_net_strange(path, snap) || szx_net_strange(pinned, snap);
+	if ((ask || (!snap.isEmpty() && !szx_is_trusted())) && strange && !(load && card_ask(&asked, true, path, pinned)))
 		return card_changed(comp, c);
 	// a program's own card (said so since; before, a card with a folder put on in a release),
 	// made again with the user's set aside: with the folder, or - a program inside System/Next
@@ -2353,7 +2359,7 @@ xMediaOpen media_last_open() {
 // machine's save names none, and Reload keeps to the file it had, as with a name from elsewhere
 static void media_follow_game() {
 	const QString img = game_image();
-	if (img.isEmpty() || media_elsewhere(img)) return;
+	if (img.isEmpty() || media_elsewhere(img) || szx_net_strange(img, QString()) || arc_not_file(img)) return;
 	if (!media_last.path.isEmpty() && same_image(img, media_last.path)) {
 		media_last.pinned = true;	// opened before: into the same drive, run or not
 		return;
@@ -2678,13 +2684,16 @@ void quick_keep_undo(Computer* comp) {
 int quick_load(Computer* comp, const QString& path) {
 	emu_lock();
 	game_set_save(path);
+	const xGame game = game_now();
 	szx_set_exact(true);
 	int res = (load_file(comp, path.toLocal8Bit().data(), FG_ALL, 0) == ERR_OK);
 	szx_set_exact(false);
 	if (res) {
 		cheats_forget();
+		game_put(game);			// a question of the load may have been up: game_check had no image yet
 		media_follow_game();		// the user's own copy, before the game takes the drive's name
 		game_save_media(path, comp);
+		if (szx_net_strange(game_image(), QString())) game_forget();	// not in, and the title would look it up
 		last_snapshot = game_image();	// the title names the game, not the save
 	}
 	emu_unlock();
@@ -2750,7 +2759,7 @@ QString file_ask_save(const char* title, const char* filter, const char* ext, co
 		path.append(ext);
 	if (!own.isEmpty() && QFileInfo::exists(path) && (QFileInfo(path) != QFileInfo(own))) {
 		QString q = QString("%1 already exists.\nDo you want to replace it?").arg(QFileInfo(path).fileName());
-		if (QMessageBox::warning(filer->parentWidget(), title, q, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+		if (plainBox(QMessageBox::Warning, filer->parentWidget(), title, q, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
 			return QString();
 	}
 	conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());

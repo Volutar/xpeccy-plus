@@ -240,6 +240,7 @@ xUpdateRun::xUpdateRun(QWidget* p, const upRelease& r, const QString& z):QDialog
 	setWindowTitle(tr("Update"));
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	lab = new QLabel;
+	lab->setTextFormat(Qt::PlainText);
 	lab->setWordWrap(true);
 	lab->setMinimumWidth(400);
 	lay->addWidget(lab);
@@ -572,7 +573,7 @@ static void upd_end() {
 static void upd_fail(const QString& error) {
 	xlog(XLG_NET, XLL_WARN, "update check: %s", error.toUtf8().constData());
 	if (updNow->manual && updNow->main)
-		QMessageBox::warning(updNow->main, QObject::tr("Check for Updates"), QObject::tr("Could not check for updates: %0").arg(error));
+		plainBox(QMessageBox::Warning, updNow->main, QObject::tr("Check for Updates"), QObject::tr("Could not check for updates: %0").arg(error));
 	upd_end();
 }
 
@@ -783,11 +784,12 @@ void upd_report(QWidget* main) {
 		if (!updDone.kept.isEmpty()) {
 			QStringList names;
 			foreach(QString rel, updDone.kept) names.append(QDir::toNativeSeparators(rel));
-			text += "<br><br>" + QObject::tr("Your changed files were kept. The new ones are in %0:")
+			text += "\n\n" + QObject::tr("Your changed files were kept. The new ones are in %0:")
 				.arg(QDir::toNativeSeparators("config/update-" + updDone.version))
-				+ "<br>" + names.join("<br>");
+				+ "\n" + names.join("\n");
 		}
 		QMessageBox* box = new QMessageBox(QMessageBox::Information, QObject::tr("Update"), text, QMessageBox::Ok, main);
+		box->setTextFormat(Qt::PlainText);
 		box->setAttribute(Qt::WA_DeleteOnClose);
 		box->show();
 		// the program it replaced may still have been closing: its files go now
@@ -795,6 +797,7 @@ void upd_report(QWidget* main) {
 	} else if (updDone.state == UPR_UNDONE) {
 		QMessageBox* box = new QMessageBox(QMessageBox::Warning, QObject::tr("Update"),
 			QObject::tr("The update to %0 did not finish. Your old version is back.").arg(updDone.version), QMessageBox::Ok, main);
+		box->setTextFormat(Qt::PlainText);
 		box->setAttribute(Qt::WA_DeleteOnClose);
 		box->show();
 	}
@@ -825,7 +828,7 @@ void upd_after_exit() {
 			if (stop >= 0) return;
 			xlog(XLG_APP, XLL_WARN, "update: %s, nothing changed", err.toUtf8().constData());
 			QDir(app + "/" UP_STAGE).removeRecursively();
-			QMessageBox::warning(NULL, QObject::tr("Update"), QObject::tr("Xpeccy+ could not be updated: %0").arg(err));
+			plainBox(QMessageBox::Warning, NULL, QObject::tr("Update"), QObject::tr("Xpeccy+ could not be updated: %0").arg(err));
 		}
 	} else if (updPend.kind == UPK_APPIMAGE) {
 		// rename() over a running AppImage: the old one runs on from its own inode

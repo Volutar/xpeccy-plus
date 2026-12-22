@@ -170,7 +170,7 @@ void SetupWin::shaderError(const QString& log) {
 	QWidget* out = log.isEmpty() ? static_cast<QWidget*>(ui.pbShaderErr) : ui.tbDisplay;
 	out->hide();
 	in->show();
-	ui.pbShaderErr->setToolTip(log.section('\n', 0, 0));
+	ui.pbShaderErr->setToolTip(plainTip(log.section('\n', 0, 0)));
 }
 
 void SetupWin::shaderErrorLog() {
@@ -801,7 +801,7 @@ void SetupWin::sndResetOwn(int grp) {
 		: tr("Reset the PSG stereo of all machines to <b>%0</b> now?")).arg(val.toHtmlEscaped())
 		+ "<br>" + tr("The settings below are replaced, and Cancel will not undo it:")
 		+ "<br><br>" + lines.join("<br>");
-	if (!areSure(msg.toUtf8().constData())) return;
+	if (!areSure(msg.toUtf8().constData(), true)) return;
 	if (board) conf.snd.all.board = getRFIData(cbBoard);
 	else conf.snd.all.lay = getRFIData(cbPsgLay);
 	xm_snd_drop_own(grp);		// heard at once
@@ -3062,6 +3062,7 @@ void SetupWin::buildDevices() {
 	hddRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << hiface << btn;
 
 	sdSum = new QLabel;
+	sdSum->setTextFormat(Qt::PlainText);
 	btn = devRow(grid, tr("SD card"), sdSum, NULL, NULL);
 	sdRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << sdSum << btn;
 
@@ -3092,6 +3093,7 @@ void SetupWin::buildDevices() {
 	connect(divBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showBoardStorage();});
 
 	slotSum = new QLabel;
+	slotSum->setTextFormat(Qt::PlainText);
 	btn = devRow(grid, tr("Cartridge"), slotSum, NULL, NULL);
 	slotRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << slotSum << btn;
 
@@ -3596,7 +3598,7 @@ void SetupWin::divFirmwareFile() {
 	if (idx < 0) {
 		divFwBox->addItem(tr("Custom: %0").arg(QFileInfo(path).fileName()), path);
 		idx = divFwBox->count() - 1;
-		divFwBox->setItemData(idx, path, Qt::ToolTipRole);
+		divFwBox->setItemData(idx, plainTip(path), Qt::ToolTipRole);
 	}
 	divFwBox->setCurrentIndex(idx);
 }
@@ -3757,7 +3759,7 @@ void SetupWin::cfgImport() {
 		QString::fromLocal8Bit(conf.path.confDir.c_str()) + SLASH CFG_NAME,
 		tr(CFG_FILTER));
 	if (path.isEmpty()) return;
-	if (!areSure("Load the settings from this file?<br>"
+	if (!areSure("Load the settings from this file?\n"
 		"All your settings are replaced, this machine included.")) return;
 	if (!xconf_import(path)) {
 		shitHappens("Could not read the settings file");
@@ -3767,7 +3769,7 @@ void SetupWin::cfgImport() {
 }
 
 void SetupWin::cfgReset() {
-	if (!areSure("Reset to the emulator's default settings?<br>Your own machines are kept.")) return;
+	if (!areSure("Reset to the emulator's default settings?\nYour own machines are kept.")) return;
 	if (!xconf_reset()) {
 		shitHappens("Could not read the settings");
 		return;
@@ -3797,7 +3799,7 @@ void SetupWin::saveMachine() {
 	if (!ok || name.isEmpty()) return;
 	std::string nam = std::string(name.toLocal8Bit().data());
 	if (!xm_name_free(nam)) {
-		shitHappens("This name is already taken.<br>Give this one another name.");
+		shitHappens("This name is already taken.\nGive this one another name.");
 		return;
 	}
 	// what is saved is what the page shows, so the page goes in first
@@ -3816,7 +3818,7 @@ void SetupWin::saveMachine() {
 
 void SetupWin::delMachine() {
 	if (!xm_is_users(conf.macId)) {
-		shitHappens("This is a built-in machine, so it cannot be deleted.<br>"
+		shitHappens("This is a built-in machine, so it cannot be deleted.\n"
 			"Restore machine undoes your changes to it.");
 		return;
 	}
@@ -3934,7 +3936,7 @@ void SetupWin::fillRomSummary() {
 	}
 	QString txt = names.isEmpty() ? tr("(none)") : names.join(", ");
 	ui.pbRomSet->setText(txt);		// the button cuts it short itself
-	ui.pbRomSet->setToolTip(names.isEmpty() ? tr("The ROM files this machine runs") : names.join("\n"));
+	ui.pbRomSet->setToolTip(names.isEmpty() ? tr("The ROM files this machine runs") : plainTip(names.join("\n")));
 }
 
 // the TR-DOS ROM, which the Beta Disk's window picks; on a machine whose
@@ -4028,8 +4030,8 @@ void SetupWin::romSlotFile(QComboBox* box, int slot) {
 	if (file.isEmpty()) return;
 	QFile test(file);
 	if (!test.open(QFile::ReadOnly)) {
-		shitHappens(QString("Can't read that file:<br>%0")
-			.arg(QDir::toNativeSeparators(file).toHtmlEscaped()).toUtf8().constData());
+		shitHappens(QString("Can't read that file:\n%0")
+			.arg(QDir::toNativeSeparators(file)).toUtf8().constData());
 		return;
 	}
 	test.close();

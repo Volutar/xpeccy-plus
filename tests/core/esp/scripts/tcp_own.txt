@@ -1,0 +1,35 @@
+# a port of the emulator's own is refused as a port nothing listens on, however this computer is
+# named; another program's port here is reached all the same, and the own one once it is let go
+mask .*\\x[0-9A-F][0-9A-F].* <romlog>
+wait WIFI GOT IP\r\n 5000
+send ATE0
+wait \r\nOK\r\n
+own <port>
+send AT+CIPSTART="TCP","127.0.0.1",<port>
+wait ERROR\r\nCLOSED\r\n
+send AT+CIPSTART="TCP","localhost",<port>
+wait ERROR\r\nCLOSED\r\n
+send AT+CIPSTART="TCP","127.0.0.2",<port>
+wait ERROR\r\nCLOSED\r\n
+send AT+CIPSTART="TCP","127.1",<port>
+wait ERROR\r\nCLOSED\r\n
+send AT+CIPSTART="TCP","0.0.0.0",<port>
+wait ERROR\r\nCLOSED\r\n
+send AT+CIPSTATUS
+wait \r\nOK\r\n
+send AT+CIPSTART="UDP","127.0.0.1",<port>
+wait \r\nOK\r\n
+send AT+CIPCLOSE
+wait \r\nOK\r\n
+own 1
+send AT+CIPSTART="TCP","127.0.0.1",<port>
+wait CONNECT\r\n\r\nOK\r\n
+send AT+CIPSEND=3
+wait >\x20
+raw a\r\n
+wait hello\r\n
+wait CLOSED\r\n
+send AT+CIPSTART="TCP","localhost",<port>
+wait CONNECT\r\n\r\nOK\r\n
+send AT+CIPCLOSE
+wait \r\nOK\r\n

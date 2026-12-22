@@ -14,6 +14,8 @@ before that point is upstream's history and is not repeated here.
 - **Control port**: the network port for scripts that control Xpeccy+ is now off unless you turn
   it on: Options > Application > Control port, or `--control` and `--control-port N` on the
   command line.
+- **Import settings**: Control port, DeZog port, the FFmpeg program and its options, the videos
+  folder and the automatic start of a recording stay as they are on this computer.
 
 ### Fixed
 
@@ -29,10 +31,15 @@ before that point is upstream's history and is not repeated here.
   - A new disk the host makes, and a tape or disk the host ejects, now change for the guests too.
     Before, a guest on a Beta Disk machine was disconnected, and one on a +3 did not get the disk.
 - **Bezel**: a window whose bezel does not fit the screen keeps its size and zoom after a
-  restart, and None gives the usual size back.
+  restart, and None gives the usual size back. If 2026.12 already left your window cut, pick
+  its size in View > Size once.
+- **File names** are shown as they are in messages and tooltips, also with `<` in them.
+- **Control port**: a connection that starts a command and does not finish it within 10 seconds
+  is closed.
 - **SZX snapshots, RZX recordings and Debugger sessions**: Xpeccy+ asks before it opens a file
-  on another computer that a snapshot, recording or session from someone else uses, and no longer
-  opens Windows shortcuts (`.lnk`) named in a snapshot or session.
+  on another computer that a snapshot, recording or session from someone else uses, or a save of
+  yours made while you were a guest in a netplay session. It no longer opens Windows shortcuts
+  (`.lnk`) named in a snapshot or session.
 - **Folder as a disk**: a file that could not be saved, for example because another program had it
   open, is tried again until it is saved, also when you eject the folder or close Xpeccy+. A
   **(recovered)** copy is kept meanwhile, and each new failure is reported. Paths longer than 260

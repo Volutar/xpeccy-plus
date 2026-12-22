@@ -30,6 +30,7 @@ run tcp_dns                      bridge.bin         6000   SCRIPT=tcp_dns.txt FL
 run tcp_link0                    bridge.bin         6000   SCRIPT=tcp_link0.txt FLASH=esp01.conf
 run tcp_link1                    bridge.bin         6000   SCRIPT=tcp_link1.txt FLASH=esp01.conf
 run tcp_misc                     bridge.bin         6000   SCRIPT=tcp_misc.txt FLASH=esp01.conf
+run tcp_own                      bridge.bin         6000   SCRIPT=tcp_own.txt FLASH=esp01.conf
 run tcp_pass                     bridge.bin         6000   SCRIPT=tcp_pass.txt FLASH=esp01.conf
 run tcp_passive                  bridge.bin         6000   SCRIPT=tcp_passive.txt FLASH=esp01.conf
 run tcp_prog_bridgezx            bridge.bin         6000   SCRIPT=tcp_prog_bridgezx.txt FLASH=esp01.conf

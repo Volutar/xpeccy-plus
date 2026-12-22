@@ -31,10 +31,16 @@
 
 // common
 
-void shitHappens(const char*);
 // a page of the manual (the package's copy, else the web's) and a part of it
 QUrl manual_url(const QString& page = QString(), const QString& part = QString());
-bool areSure(const char*);
+
+// Boxes of plain text: a name in it is shown as it is, whatever is in it
+void shitHappens(const char*);
+bool areSure(const char*, bool rich = false);	// rich: HTML, its names escaped by the caller
+QMessageBox::StandardButton plainBox(QMessageBox::Icon icon, QWidget* parent, const QString& title, const QString& text,
+	QMessageBox::StandardButtons btns = QMessageBox::Ok, QMessageBox::StandardButton def = QMessageBox::NoButton);
+// a tip with a name in it: shown as it is too (Qt takes one with a tag in it for HTML)
+QString plainTip(const QString& text);
 void boxFitButtons(QMessageBox& box);	// as wide as their text under a style sheet
 bool fdaTurnOff(QWidget* parent);
 void showInfo(const char*);

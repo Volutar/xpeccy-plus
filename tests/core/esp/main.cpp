@@ -17,6 +17,7 @@
 //	pause MS         let MS go by                    print TEXT   TEXT into the output
 //	nr R V           nextreg R := V (hex)            nrget R      nextreg R read, printed
 //	presc N          UART 0's prescaler := N
+//	own PORT         that port is the emulator's own from now on (0: none is)
 //	server MODE      what the server does with a connection: line (default: a line in, "big"
 //	                 gets 48000 bytes, anything else "hello"; then it closes), echo, hold
 //	dial PORT        the bench connects to 127.0.0.1:PORT (the ESP's server); it is the peer
@@ -457,6 +458,12 @@ static void show_rx() {
 	shown = guest.size();
 }
 
+static int ownPort = 0;
+
+static bool is_own(int p) {
+	return p == ownPort;
+}
+
 static int run_script(const char* path, int limit) {
 	FILE* f = fopen(path, "r");
 	if (!f) {
@@ -534,6 +541,9 @@ static int run_script(const char* path, int limit) {
 			long n = atol(arg.c_str());
 			ring_put(4, n & 0xff, (n >> 8) & 0x3f);
 			flush(limit);
+		} else if (op == "own") {
+			ownPort = atoi(unescape(arg).c_str());
+			esp_net_set_own(is_own);
 		} else if (op == "server") {
 			srvMode = arg;
 		} else if (op == "dial") {

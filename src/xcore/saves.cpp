@@ -54,12 +54,13 @@ static QString saves_clean(QString name) {
 	name = name.trimmed();
 	while (name.endsWith('.')) name.chop(1);
 	if (name.length() > 60) name = name.left(60).trimmed();
+	if (arc_device_name(name)) name.prepend('_');
 	return name.isEmpty() ? QString("game") : name;
 }
 
 static QString game_hash_read(const QString& image) {
 	QString err;
-	QString local = arc_local(image, &err);
+	QString local = arc_not_file(image) ? QString() : arc_local(image, &err);
 	QFile file(local);
 	QCryptographicHash sha(QCryptographicHash::Sha1);
 	if (!local.isEmpty() && (file.size() <= GAME_HASH_MAX) && file.open(QIODevice::ReadOnly)) {
@@ -161,10 +162,12 @@ void game_set(const QString& image) {
 	if (!dir.isEmpty()) saves_dir(true);
 }
 
-// one file, however its path was written; a path no longer there by its text
+// one file, however its path was written; a path no longer there by its text, and one on a
+// server the user is not known to use, which is not looked up
 bool same_image(const QString& a, const QString& b) {
-	QString ca = arc_canonical(a);
-	QString cb = arc_canonical(b);
+	const bool strange = szx_net_strange(a, QString()) || szx_net_strange(b, QString());
+	QString ca = strange ? QString() : arc_canonical(a);
+	QString cb = strange ? QString() : arc_canonical(b);
 	if (ca.isEmpty() || cb.isEmpty()) {
 		ca = QDir::cleanPath(QDir::fromNativeSeparators(a));
 		cb = QDir::cleanPath(QDir::fromNativeSeparators(b));
@@ -199,7 +202,12 @@ void game_save_media(const QString& save, Computer* comp) {
 	for (int slot : {4, 0}) {
 		const char* raw = media_path(comp, slot);
 		const QString in = QDir::fromNativeSeparators(QString::fromLocal8Bit(raw ? raw : ""));
-		if (!media_elsewhere(in) || !paths.contains(QJsonValue(in))) continue;
+		if (!media_elsewhere(in)) continue;
+		// ...or knows by the name the medium had before (szx_mount)
+		bool known = false;
+		for (const QJsonValue& one : paths)
+			known |= (one.toString() == in) || (media_elsewhere_name(slot, one.toString()) == in);
+		if (!known) continue;
 		game.image = in;
 		game.src = GSRC_LOOK;
 		return;

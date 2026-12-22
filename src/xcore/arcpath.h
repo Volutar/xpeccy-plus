@@ -25,6 +25,12 @@ QString arc_local(const QString& path, QString* err);
 // a file of that name to write, in a folder of its own in the same temporary
 // folder (gone at exit); empty, with err set, when there is no room
 QString arc_temp_file(const QString& name, QString* err);
+// a name that is neither a file nor a folder, or in an archive that is not: asked of the
+// system by name, nothing is opened
+bool arc_not_file(const QString& path);
+// a Windows device's name, whatever follows its first dot: some versions take COM1.tap for
+// the port, and so COM with a superscript digit
+bool arc_device_name(const QString& name);
 // the archive's entries, read once while it stays the same file; nullptr, with err set,
 // when it cannot be read
 const QVector<arcEntry>* arc_entries(const QString& archive, QString* err);

@@ -4,9 +4,12 @@
 #include <time.h>
 #if defined(_WIN32)
 #include <process.h>
+#include <ctype.h>
+#include <windows.h>
 #define getpid _getpid
 #else
 #include <unistd.h>
+#include <sys/stat.h>
 #endif
 
 #include "filetypes.h"
@@ -629,4 +632,43 @@ int diskGetSectorsData(Floppy* flp, unsigned char tr, unsigned char sc, unsigned
 		sl--;
 	}
 	return 1;
+}
+
+// Windows says itself which names are devices
+int x_is_device(const char* name) {
+	if (!*name) return 0;
+#ifdef _WIN32
+	char* full = NULL;
+	DWORD len = GetFullPathNameA(name, 0, NULL, NULL);
+	int dev = 1;
+	if (len) full = (char*)malloc(len + 1);
+	if (full && GetFullPathNameA(name, len + 1, full, NULL)) {
+		const int asis = !strncmp(full, "\\\\?\\", 4);
+		const int srv = asis ? !_strnicmp(full + 4, "UNC\\", 4) : (!strncmp(full, "\\\\", 2) && strncmp(full, "\\\\.\\", 4));
+		if (srv) {			// \\server\pipe\name is a pipe there
+			const char* share = strchr(full + (asis ? 8 : 2), '\\');
+			dev = share && !_strnicmp(share, "\\pipe", 5) && ((share[5] == '\\') || !share[5]);
+		} else {			// else a drive's file, or not a file at all
+			const char* drv = full + (asis ? 4 : 0);
+			dev = !(isalpha((unsigned char)drv[0]) && (drv[1] == ':'));
+		}
+	}
+	free(full);
+	// the NT form ("\?" there: "??/" is a trigraph) goes to the system past that answer
+	if (((*name == '\\') || (*name == '/')) && !strncmp(name + 1, "?\?", 2) && ((name[3] == '\\') || (name[3] == '/'))) dev = 1;
+	return dev;
+#else
+	struct stat st;
+	return !stat(name, &st) && !S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode);
+#endif
+}
+
+FILE* x_open_plain(const char* name) {
+#ifdef _WIN32
+	if (x_is_device(name)) return NULL;
+#else
+	struct stat st;
+	if (stat(name, &st) || !S_ISREG(st.st_mode)) return NULL;
+#endif
+	return fopen(name, "rb");
 }

@@ -3447,7 +3447,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		saveConfig();
 		// what the folders could not take to the end: no tick is left to tell it
 		for (QString msg = fold_news(comp); !msg.isEmpty(); msg = fold_news(comp))
-			QMessageBox::warning(this, "Writing to a folder", msg);
+			plainBox(QMessageBox::Warning, this, "Writing to a folder", msg);
 		closeServer();
 		emit s_emulwin_close();
 		ev->accept();
@@ -4791,7 +4791,7 @@ void MainWin::fillRecent() {
 		QString text = QString("%0  %1").arg(n % 10).arg(name);
 		auto open = [this, path]() {
 			if (!arc_exists(path)) {
-				shitHappens(QString("File not found:<br>%0").arg(path).toLocal8Bit().data());
+				shitHappens(QString("File not found:\n%0").arg(path).toLocal8Bit().data());
 				recent_remove(path);
 				return;
 			}
@@ -4814,7 +4814,7 @@ void MainWin::fillRecent() {
 		} else {
 			act = recentMenu->addAction(text, this, open);
 		}
-		act->setToolTip(QDir::toNativeSeparators(path));
+		act->setToolTip(plainTip(QDir::toNativeSeparators(path)));
 		act->setProperty("xRecent", true);
 	}
 	if (conf.recentList.isEmpty()) {
@@ -5798,10 +5798,10 @@ bool MainWin::padGameEdited() {
 	if (c->gameEdit == GE_ASK) {
 		if (!c->gameChanged()) return true;	// a control set back after a cancel
 		QMessageBox box(QMessageBox::Question, "Gamepads",
-			QString("You changed player 1's bindings, taken from %0.\nWhere should the change be saved?").arg(name),
+			plainTip(QString("You changed player 1's bindings, taken from %0.\nWhere should the change be saved?").arg(name)),
 			QMessageBox::NoButton, QApplication::activeWindow());
-		box.setInformativeText(QString("Game config: saved in %0.\nUser config: your usual bindings.\n"
-			"Temporary: until the next image.").arg(name));
+		box.setInformativeText(plainTip(QString("Game config: saved in %0.\nUser config: your usual bindings.\n"
+			"Temporary: until the next image.").arg(name)));
 		QPushButton* btFile = box.addButton("Game config", QMessageBox::AcceptRole);
 		QPushButton* btAll = box.addButton("User config", QMessageBox::AcceptRole);
 		QPushButton* btNow = box.addButton("Temporary", QMessageBox::AcceptRole);
@@ -6123,6 +6123,8 @@ void MainWin::openSession(const QString& session, const QString& machine, const 
 		const QString path = QString::fromLocal8Bit(item.section('\t', 1).toLocal8Bit().constData());
 		if (szx_shortcut(path))
 			xlog(XLG_FILE, XLL_WARN, "session: %s is a shortcut, not opened", path.toLocal8Bit().constData());
+		else if (arc_not_file(path))
+			xlog(XLG_FILE, XLL_WARN, "session: %s is a device, not opened", path.toLocal8Bit().constData());
 		else if (szx_net_allowed(path, session, &netAsked, session_net_ask))
 			images.append(qMakePair(item.section('\t', 0, 0).toInt(), path));
 	}

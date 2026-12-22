@@ -524,7 +524,7 @@ void MainWin::esxCheck() {
 			"with New esxDOS Folder.").arg(sys[other].c_str())
 		: QString("Make the card again with New esxDOS Folder.");
 	pause(true, PR_EXTRA);
-	QMessageBox::warning(this, "esxDOS releases differ", what);
+	plainBox(QMessageBox::Warning, this, "esxDOS releases differ", what);
 	pause(false, PR_EXTRA);
 }
 
@@ -551,6 +551,7 @@ void MainWin::folderAsk() {
 		"once, Read/write at the next Hard Reset.")
 		.arg(QDir::toNativeSeparators(QString::fromUtf8(vf->root ? vf->root : "")))
 		.arg(conf.fold.trash ? "goes to the trash" : "is deleted permanently"), QMessageBox::NoButton, this);
+	box.setTextFormat(Qt::PlainText);
 	QPushButton* allow = box.addButton("Allow writing", QMessageBox::AcceptRole);
 	QPushButton* ro = box.addButton("Read-only", QMessageBox::RejectRole);
 	box.setDefaultButton(allow);
@@ -603,7 +604,7 @@ void MainWin::folderNews() {
 	if (msg.isEmpty()) return;
 	telling = true;
 	pause(true, PR_EXTRA);
-	QMessageBox::warning(this, "Writing to a folder", msg);
+	plainBox(QMessageBox::Warning, this, "Writing to a folder", msg);
 	pause(false, PR_EXTRA);
 	telling = false;
 }
@@ -706,7 +707,7 @@ void MainWin::cardEjectKey() {
 void MainWin::folderSaid(const vfRefresh& r, const QString& why) {
 	if (!why.isEmpty()) {
 		pause(true, PR_EXTRA);
-		QMessageBox::warning(this, "Refresh", why);
+		plainBox(QMessageBox::Warning, this, "Refresh", why);
 		pause(false, PR_EXTRA);
 	}
 	if (r.added || r.removed || r.changed)
@@ -908,8 +909,9 @@ void MainWin::hddProps(int id) {
 	dlg.setWindowTitle(QString("Hard Disk: %0").arg((id == IDE_SLAVE) ? "Slave" : "Master"));
 	xOptSheet sheet;
 	QLabel* img = new QLabel(QFileInfo(QString::fromLocal8Bit(dev->image)).fileName());
+	img->setTextFormat(Qt::PlainText);
 	sheet.field("Image", img);
-	img->setToolTip(QString::fromLocal8Bit(dev->image));	// after field(), which clears a field's tip
+	img->setToolTip(plainTip(QString::fromLocal8Bit(dev->image)));	// after field(), which clears a field's tip
 	sheet.field("C / H / S", new QLabel(QString("%0 / %1 / %2").arg(pass.cyls).arg(pass.hds).arg(pass.spt)));
 	sheet.field("Capacity", new QLabel(QString("%0 MB, %1 sectors").arg(dev->maxlba >> 11).arg(dev->maxlba)));
 	sheet.line();
