@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QHash>
 #include <QString>
+#include <functional>
 #include <string>
 
 // with "/" alone; Qt's own call takes a \\?\ off too
@@ -18,4 +20,15 @@ enum {
 	PLK_BAD,		// a link that cannot be read or is of a kind not known, or too many of them
 };
 
-int path_leads(const QString& path, QString* where);
+// What was read at each name, for several ways walked at one time: none is read twice
+struct PathLink {
+	int kind;
+	QString to;
+	bool rel;		// to: from the link's folder
+};
+typedef QHash<QString, PathLink> PathLinks;
+
+// The way ends at the first network name. With enter, only at one it says no to: past the others
+// the server is asked, as a link kept on it may lead to another computer
+int path_leads(const QString& path, QString* where, const std::function<bool(const QString&)>& enter = nullptr,
+	PathLinks* seen = nullptr);

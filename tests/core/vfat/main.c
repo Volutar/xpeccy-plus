@@ -3155,6 +3155,78 @@ static void sc_unread_part(void) {
 #endif
 }
 
+static void s_refused(const char* when, unsigned int lba, const char* names) {
+	unsigned char sec[512];
+	memset(sec, 0, sizeof(sec));
+	if (vfat_write(gvf, lba, sec)) fail("told: %s: zeros taken", when);
+	told_of(when, names, VFN_UNREAD);
+}
+
+// a refusal is told of once after the file last read well
+static void sc_unread_told(void) {
+	unsigned char sec[512];
+	unsigned int one, two, lba[257];
+	char name[40];
+	const char* why;
+	int i, k, what;
+	s_begin(600, 1);
+	s_write("bad-one.bin", 9000);
+	s_write("bad-two.bin", 9000);
+	ticks(100);
+	one = s_find_lba(model[m_find("bad-one.bin")].data);
+	two = s_find_lba(model[m_find("bad-two.bin")].data);
+	for (k = 0; k < 2; k++) {		// alone, then with another that goes on failing and a sync between
+		vf_close_cached(gvf);
+		fail_open = "bad-";
+		vfat_read(gvf, one, sec);
+		s_refused("first", one, "bad-one.bin");
+		if (k) {
+			vfat_read(gvf, two, sec);
+			s_refused("another", two, "bad-two.bin");
+			s_write("near.bin", 700);
+			ticks(100);
+		}
+		s_refused("not read since", one, NULL);
+		fail_open = "bad-two";
+		if (!vfat_read(gvf, one, sec)) fail("told: does not read");
+		vf_close_cached(gvf);
+		fail_open = "bad-";
+		vfat_read(gvf, one, sec);
+		s_refused("after a good read", one, "bad-one.bin");
+		s_refused("after it", one, NULL);
+		if (k) s_refused("another still", two, NULL);
+		fail_open = NULL;
+		vfat_read(gvf, one, sec);
+	}
+	vfat_read(gvf, two, sec);
+	// more of them than are kept to be told
+	for (i = 0; i < 257; i++) {
+		snprintf(name, sizeof(name), "bad-%03i.bin", i);
+		s_write(name, 600);
+	}
+	ticks(100);
+	for (i = 0; i < 257; i++) {
+		snprintf(name, sizeof(name), "bad-%03i.bin", i);
+		lba[i] = s_find_lba(model[m_find(name)].data);
+	}
+	vf_close_cached(gvf);
+	fail_open = "bad-";
+	memset(sec, 0, sizeof(sec));
+	for (i = 0; i < 257; i++) {
+		unsigned char got[512];
+		vfat_read(gvf, lba[i], got);
+		if (vfat_write(gvf, lba[i], sec)) fail("told: %i: zeros taken", i);
+	}
+	if ((vfat_news(gvf, &why, &what) != 2) || (what != VFN_UNREAD)) fail("told: none of many");
+	s_write("near.bin", 700);
+	ticks(100);
+	s_refused("one too many", lba[256], "bad-256.bin");
+	s_refused("one too many again", lba[256], NULL);
+	fail_open = NULL;
+	check_host(sroot, "told");
+	s_end();
+}
+
 // a file the host does not give: a read error by every way to the volume, and no write of a
 // sector the guest has not read; what it wrote over whole is taken
 static void sc_unread(void) {
@@ -3277,6 +3349,7 @@ static void sc_unread(void) {
 		s_end();
 	}
 	sc_unread_part();
+	sc_unread_told();
 }
 
 static int run_scenarios(const char* root) {

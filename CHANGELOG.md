@@ -11,8 +11,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
-- **File dialogs** on Windows no longer show shortcuts to computers you have not opened files
-  from.
+- **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
+  not opened anything from, or shortcuts that do not say where they lead or cannot be read.
 
 ### Fixed
 
@@ -23,8 +23,8 @@ before that point is upstream's history and is not repeated here.
     changes for the guests too.
 - **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read
   error. Before, it got zeros and could write them back over the file.
-- **Quick saves**: each program of an archive now has its own saves. Saves made before still
-  load.
+- **Quick saves**: each program of an archive now has its own saves, and so does a Hobeta file
+  picked from a drive's list. Saves made before still load.
 - **SZX snapshots, RZX recordings and Debugger sessions** on Windows: Xpeccy+ now also asks before
   it opens a file on another computer through a link in a folder.
 

@@ -287,7 +287,7 @@ static int vfw_live(vFat* vf) {
 	return 1;
 }
 
-static void node_fail(vFat* vf, int idx, int what);
+static vfFail* node_fail(vFat* vf, int idx, int what);
 
 static void vfw_detach(vFat* vf, const char* why, int byUser) {
 	if (vf->wr->detached) return;
@@ -299,7 +299,7 @@ static void vfw_detach(vFat* vf, const char* why, int byUser) {
 }
 
 // the file a marked sector is of now (only file sectors are marked), < 0 none
-static int bad_owner(vFat* vf, unsigned int lba) {
+int vf_bad_owner(vFat* vf, unsigned int lba) {
 	unsigned int clu = (lba - vf->partStart - vf->dataStart) / vf->spc + 2;
 	if (!vf->wr) return vf_clust_node(vf, clu);
 	return (clu < vf->clusters + 2) ? vf->wr->own[clu] : VFW_FREE;
@@ -315,7 +315,7 @@ static void bad_recheck(vFat* vf) {
 	for (lba = vf->partStart + vf->dataStart; vf->nbad && (lba < vf->volume); lba++) {
 		if (!vf->bad[lba >> 3]) lba |= 7;
 		if (!vf_is_bad(vf, lba)) continue;
-		o = bad_owner(vf, lba);
+		o = vf_bad_owner(vf, lba);
 		if ((o >= 0) && !(vf->wr && (ovl_find(vf->wr, lba) >= 0))) {
 			if (o == failed) continue;
 			vfat_peek(vf, lba, buf);
@@ -332,15 +332,18 @@ static void bad_recheck(vFat* vf) {
 // the file as whatever its buffer has. Refused while the sector is still the file's.
 static int bad_refused(vFat* vf, unsigned int lba) {
 	vfWr* w = vf->wr;
-	int o = bad_owner(vf, lba);
+	int o = vf_bad_owner(vf, lba);
 	if ((o < 0) || vf->node[o].isdir || vf->node[o].dead || (ovl_find(w, lba) >= 0)) {
 		vf_bad(vf, lba, 0);
 		return 0;
 	}
 	if (!vf->node[o].unread) {
-		vf->node[o].unread = 1;
-		node_fail(vf, o, VFN_UNREAD);
-		w->unheard = 1;
+		vfFail* f = node_fail(vf, o, VFN_UNREAD);
+		if (f) {			// else no room to tell it: the next refusal tries again
+			vf->node[o].unread = 1;
+			f->told &= ~VFN_UNREAD;		// told before the file last read well: tell it again
+			w->unheard = 1;
+		}
 	}
 	return 1;
 }
@@ -1260,24 +1263,24 @@ static void host_note(vFat* vf, int idx) {
 	vf->node[idx].hsize = (unsigned int)size;
 }
 
-// what a sync could not do for one name; the names are kept to be told
-static void vfw_fail(vFat* vf, const char* name, int what) {
+// what a sync could not do for one name; the names are kept to be told. NULL: no room for it
+static vfFail* vfw_fail(vFat* vf, const char* name, int what) {
 	vfWr* w = vf->wr;
 	vfFail* f = NULL;
 	int i;
 	if (what & VFN_AGAIN) w->refused = 1;
-	if (!name) return;
+	if (!name) return NULL;
 	for (i = 0; i < w->nfail; i++) {
 		if (!strcmp(w->fail[i].name, name)) f = w->fail + i;
 	}
 	if (!f) {
-		if (w->nfail >= VFW_MAXFAIL) return;	// enough to tell
+		if (w->nfail >= VFW_MAXFAIL) return NULL;	// enough to tell
 		f = (vfFail*)realloc(w->fail, (w->nfail + 1) * sizeof(vfFail));
-		if (!f) return;
+		if (!f) return NULL;
 		w->fail = f;
 		f += w->nfail;
 		memset(f, 0x00, sizeof(vfFail));
-		if (!(f->name = vf_strdup(name))) return;
+		if (!(f->name = vf_strdup(name))) return NULL;
 		w->nfail++;
 	}
 	if (!f->now) {
@@ -1286,6 +1289,7 @@ static void vfw_fail(vFat* vf, const char* name, int what) {
 		name_add(w->fnames, sizeof(w->fnames), name);
 	}
 	f->what |= what;
+	return f;
 }
 
 // a name with the folders it is in, as the machine sees them: "docs/letter.txt"
@@ -1306,10 +1310,10 @@ static void ent_fail(vFat* vf, vfScan* sc, vfEnt* e, int what) {
 	vfw_fail(vf, path, what);
 }
 
-static void node_fail(vFat* vf, int idx, int what) {
+static vfFail* node_fail(vFat* vf, int idx, int what) {
 	char path[1024] = "";
 	for (; idx > 0; idx = vf->node[idx].parent) path_front(path, sizeof(path), vf->node[idx].name);
-	vfw_fail(vf, path, what);
+	return vfw_fail(vf, path, what);
 }
 
 // the names the sync did not fail on this time are done with: a later failure is news again
