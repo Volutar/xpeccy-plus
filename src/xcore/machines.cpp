@@ -2875,12 +2875,13 @@ void xm_finish_load() {
 void xm_save_media(FILE* file) {
 	Computer* comp = conf.zx;
 	fprintf(file, "\n[MEDIA]\n\n");
-	// a netplay host's names are not opened again at the next start
-	const char* tape = media_not_ours(comp, 4) ? NULL : comp->tape->path;
+	// a netplay host's names are not opened again at the next start, nor one made up for a snapshot's image
+	auto skip = [comp](int slot) {return media_not_ours(comp, slot) || media_nameless(comp, slot);};
+	const char* tape = skip(4) ? NULL : comp->tape->path;
 	fprintf(file, "tape = %s\n", tape ? tape : "");
 	for (int i = 0; i < 4; i++) {
 		std::string disk = getDiskString(comp->dif->flp[i]);
-		if (media_not_ours(comp, i)) disk.resize(4);		// the drive, no disk
+		if (skip(i)) disk.resize(4);		// the drive, no disk
 		fprintf(file, "disk.%c = %s\n", 'A' + i, disk.c_str());
 	}
 	// a guest's own LBA, not the host's it has for the session

@@ -41,6 +41,7 @@ typedef struct {
 	void (*settime)(void* ctx, const char* path, unsigned int mtime);	// unix time, local
 	int (*stat)(void* ctx, const char* path, long long* size, long long* mtime);	// unix time; 0 when it is there
 	int (*exact)(void* ctx, const char* path);			// 1 when it is there spelled just so, case and all
+	unsigned int (*clock)(void* ctx);				// ms, from anywhere; NULL: frames are counted
 } vfHost;
 
 typedef struct {
@@ -49,6 +50,8 @@ typedef struct {
 	unsigned dead:1;		// gone from the volume and the folder
 	unsigned pinned:1;		// from elsewhere (vfat_pin): the host side leaves it and all in it be
 	unsigned cut:1;			// a pinned folder holding only the program's file of its folder, or nothing
+	unsigned refused:1;		// the last sync could not carry over what the guest did to it
+	unsigned shut:1;		// its host file did not open in this sync: not tried again till the next
 	char* name;			// name shown to the guest, UTF-8
 	char* hname;			// name in the host folder, UTF-8 (NULL for the root)
 	char* hroot;			// a pinned folder's own host path, UTF-8
@@ -66,6 +69,9 @@ typedef struct {
 	unsigned int hmtime;		// the host file's own time and size as the scan or the last sync left them
 	unsigned int hsize;
 	char* rname;			// where its content went when it could not be put in place
+	unsigned int rmtime;		// the time of that copy: another one is the user's
+	unsigned int rgen;		// the guest's write it was made at; 0: the file got to its place since
+	unsigned int rsum;		// the file's size and clusters when it was made
 	int ecnt;			// directory entries this node takes in its parent
 	int dents;			// entries this directory holds so far, end marker included
 } vfNode;
@@ -99,6 +105,8 @@ typedef struct {
 	vfHost host;			// how it is reached; open NULL: plain fopen
 	int cnode;			// cached open file
 	FILE* cfile;
+	int noread;			// a file that is there could not be read since this was cleared
+	int syncing;
 
 	int writable;			// the guest's writes are taken
 	int hold;			// and kept in memory: the folder waits for the user's word before it changes
@@ -153,9 +161,25 @@ int vfat_pin_news(vFat*);
 // carry over what the guest wrote, unless the volume is on hold or no longer follows:
 // before the folder is read again or let go
 void vfat_flush(vFat*);
+void vfat_leave(vFat*);		// ...for good: vfat_free does not write once more, the folder may be read by then
+void vfat_stay(vFat*);		// ...it stays after all
+// what became of a change the folder did not take
+enum {
+	VFN_COPY = 1,		// kept in the top level as (recovered)
+	VFN_MEMORY = 2,		// only the volume has it so far
+	VFN_MOVED = 4,		// the file is in the top level, not where it was moved to
+	VFN_BESIDE = 8,		// changed on the host too: the guest's version is beside it
+	VFN_KEPT = 16,		// deleted by the guest, still on the host
+	VFN_LOST = 32		// the volume is going, or no longer followed
+};
 // what the user is to hear of, once each: 1 the folder stopped following (*why says why),
-// 2 host operations failed (*errors, *why names the first few); 0 nothing new
-int vfat_news(vFat*, const char** why, int* errors);
+// 2 the folder did not take something (*what: VFN_*, *why names the first few); 0 nothing new
+int vfat_news(vFat*, const char** why, int* what);
+int vfat_unheard(vFat*);	// there may be such news: for a look from another thread than the emulation's
+// fn: told of the same for a volume that goes, on the thread letting it go
+void vfat_set_last(void (*fn)(const char* folder, const char* names, int what));
+// a name from a disk as the host takes it: no separators, no device's; malloc'd
+char* vfat_host_name(const char*);
 // a name of ours an unfinished sync left in the folder's top level, made visible again;
 // returns the name it has now (malloc'd), NULL if it stays as it is
 char* vfat_tmp_restore(vFat*, const char* name);

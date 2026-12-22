@@ -228,7 +228,6 @@ unsigned int freadLen(FILE*,int);
 void fputwLE(FILE*, unsigned short);
 
 void putint(unsigned char*, unsigned int);
-void cutSpaces(char*);
 void loadBoot(Computer*, const char*, int);
 void boot_read(Floppy*, const char*);
 
@@ -414,6 +413,9 @@ void scr_hobeta_make(unsigned char* head);		// the screenshot's Hobeta header
 
 // disk
 
+// dir/name.ext for a file of a disk's (name: 8 characters at most, ext 3; the spaces after
+// them cut), as the host takes it; malloc'd
+char* disk_host_path(const char* dir, const char* name, const char* ext);
 int loadRaw(Computer*,const char*, int);
 int saveRawFile(Floppy*,int,const char*);
 

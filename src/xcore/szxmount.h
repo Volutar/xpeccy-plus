@@ -42,6 +42,7 @@ bool media_elsewhere(const QString& path);
 QString media_shown(const QString& path);
 // the slot's medium is a STATE's, or has such a name: no file of this side's
 bool media_not_ours(Computer*, int slot);
+bool media_nameless(Computer*, int slot);	// an .szx carried it with no name: the one it has here is no file's
 // the bytes a STATE's medium in now under that name came with; empty for any other
 QByteArray media_session_bytes(const QString& path);
 // a network name, on a share the user is not known to use (the file's own, one of an

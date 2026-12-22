@@ -652,7 +652,10 @@ void MainWin::tapeEject() {
 	int safe = saveChangedTape(conf.zx);
 	pause(false, PR_FILE);
 	if (safe != ERR_OK) return;
-	tapEject(conf.zx->tape);
+	np_change(-1, []() {
+		tapEject(conf.zx->tape);
+		x_media_replaced();
+	});
 	emit s_tape_upd(conf.zx->tape);
 	emit s_tape_blk(conf.zx->tape);
 }
@@ -759,12 +762,13 @@ void MainWin::diskNew(int drv) {
 	pause(true, PR_FILE);
 	if (saveChangedDisk(comp, drv) == ERR_OK) {
 		bool fmt = (comp->dif->type == DIF_BDI) && areSure("Format for TR-DOS?");
-		emu_lock();
 		Floppy* flp = comp->dif->flp[drv];
-		flp_insert(flp, NULL);
-		flp->changed = 1;
-		if (fmt) trd_format(flp);
-		emu_unlock();
+		np_change(-1, [flp, fmt]() {
+			flp_insert(flp, NULL);
+			flp->changed = 1;
+			if (fmt) trd_format(flp);
+			x_media_replaced();
+		});
 	}
 	pause(false, PR_FILE);
 	if (diskWin->isVisible()) diskWin->refresh();
@@ -790,9 +794,10 @@ void MainWin::diskEject(int drv) {
 	Computer* comp = conf.zx;
 	pause(true, PR_FILE);
 	if (saveChangedDisk(comp, drv) == ERR_OK) {
-		emu_lock();
-		flp_eject(comp->dif->flp[drv]);
-		emu_unlock();
+		np_change(-1, [comp, drv]() {
+			flp_eject(comp->dif->flp[drv]);
+			x_media_replaced();
+		});
 	}
 	pause(false, PR_FILE);
 	if (diskWin->isVisible()) diskWin->refresh();

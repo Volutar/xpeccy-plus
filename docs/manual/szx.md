@@ -204,7 +204,7 @@ video mean something different there.
 | `GSX `, `GSCP`, `GSRX` | General Sound beyond `GS`/`GSRP`: its ports, its CPU's hidden state, RAM past the spec's pages |
 | `TAPE` | the tape's position inside the block, the level, the pause |
 | `LINK` | a carried image's old name: `byte kind` (1 tape, 2 Beta disk, 3 +3 disk), `byte drive`, the name to the end |
-| `FRGN` | a tape or disk whose name came from a file from someone else: `byte kind`, `byte drive`, as in `LINK`; saving it opens the Save dialog |
+| `FRGN` | a tape or disk whose name came from a file from someone else: `byte kind`, `byte drive`, as in `LINK`, and `byte 1` when that file gave no name; saving it opens the Save dialog |
 | `NEXT`, `NCLK`, `RTC `, `VCLK` | the ZX Spectrum Next: see below |
 | `SDCD` | the Next's SD card, named, not carried: see below |
 | `ESP ` | the Next's ESP-01 module: see below; a ZX Evolution's with ZiFi fitted too |

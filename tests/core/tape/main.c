@@ -7,6 +7,7 @@
 //	<img>_replay	the pulse lengths a loader polling every 16 T at 3.5 MHz measures
 //			through tapSync(), block by block
 //	tap_wav		test.tap -> saveWAV -> loadWAV -> saveTAP gives the same file
+//	tap_long	saveTAP refuses a block a .tap has no room for, the file as it was
 //
 //	tape-bench <folder>
 
@@ -239,6 +240,41 @@ static void rec_unstore(void) {
 	tape_destroy(tap);
 }
 
+// a block of len bytes after a short one, saved over a file that is there: past 16 bits of
+// length nothing is written
+static void tap_long(const char* dir) {
+	static const int len[] = {65535, 65536, 70000, 1100000};
+	char path[4096];
+	snprintf(path, sizeof(path), "%s/long.tap", dir);
+	printf("== tap_long\n");
+	for (int i = 0; i < 4; i++) {
+		Computer* comp = compCreate();
+		char* data = (char*)malloc(len[i]);
+		for (int j = 0; j < len[i]; j++) data[j] = (char)(0xff ^ (j * 7));
+		FILE* f = fopen(path, "wb");
+		if (f) {
+			fputs("old", f);
+			fclose(f);
+		}
+		TapeBlock blk = tapDataToBlock(data, 19, NULL);
+		tap_add_block(comp->tape, blk);
+		blkClear(&blk);
+		blk = tapDataToBlock(data, len[i], NULL);
+		tap_add_block(comp->tape, blk);
+		blkClear(&blk);
+		comp->tape->isData = 1;
+		int err = saveTAP(comp, path, 0);
+		unsigned char* back = NULL;
+		long n = read_file(path, &back);
+		printf("%d bytes: %s, the file %ld bytes%s\n", len[i], (err == ERR_OK) ? "saved" : (err == ERR_TAP_DATA) ? "refused" : "another error",
+			n, ((err == ERR_OK) && (n == len[i] + 23) && !memcmp(back + 23, data, len[i])) ? ", as it was" : "");
+		free(back);
+		free(data);
+		compDestroy(comp);
+	}
+	remove(path);
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: tape-bench <folder written by mktape.py>\n");
@@ -267,6 +303,7 @@ int main(int argc, char** argv) {
 	Computer* tapComp = load(dir, imgs[0].file);
 	if (tapComp) wav_round_trip(tapComp, dir);
 	rec_unstore();
+	tap_long(dir);
 	fflush(stdout);
 	return 0;
 }

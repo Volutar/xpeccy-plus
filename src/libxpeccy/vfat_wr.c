@@ -21,11 +21,19 @@
 // mass delete stops the folder following, and the volume lives on in memory.
 
 #define VFW_QUIET	25		// frames with no write before the folder follows
+#define VFW_AGAIN	5000		// ms before what the host refused is tried again, twice as many each time
+#define VFW_AGAINMAX	60000
+#define VFW_FRAME	20		// ms a frame counts for with no clock
+#define VFW_MAXFAIL	256		// names of failures kept
 #define VFW_FREE	-1		// own[]: a cluster no node holds
 #define VFW_MAXDEPTH	64
 #define VFW_MAXENTS	(1 << 20)
 #define VFW_MASSDEL	32		// deleting more than this and nine tenths of the tree at once is a format
 #define VFW_TMPNAME	200		// bytes of the host name a temporary name carries
+
+// of a failure, besides what the user hears (vfat.h)
+#define VFN_ONLY	64		// a moved file's new content is not on the host
+#define VFN_AGAIN	128		// the host refused it, another try may do
 
 typedef struct {
 	unsigned int lba;
@@ -33,6 +41,14 @@ typedef struct {
 	unsigned int gen;		// the write that left it
 	unsigned char data[VF_SECSIZE];
 } vfSec;
+
+// what the folder did not take, by the name the guest has for it
+typedef struct {
+	char* name;
+	unsigned char what;		// VFN_*
+	unsigned char now;		// the last sync failed on it
+	unsigned char told;		// VFN_* the user heard
+} vfFail;
 
 struct vfWr {
 	int detached;
@@ -57,13 +73,26 @@ struct vfWr {
 	unsigned char boot[VF_SECSIZE];	// the boot sector and the MBR as built: a write that
 	unsigned char mbr[VF_SECSIZE];	// changes their layout is a format
 	int tmpn;			// temporary names handed out
-	int errors;			// host operations the last sync could not do
-	char fnames[400];		// the first few of what they were for, for the user
-	int toldErrors;			// the user heard of them
-	int toldDetach;			// ...and of the detach
+	int owed;			// the host refused some of it: tried again
+	int refused;			// ...as this sync finds out
+	unsigned int again;		// ...after this long, ms
+	unsigned int tried;		// ...since then, by the host's clock
+	int left;			// flushed as it goes (vfat_leave)
+	vfFail* fail;
+	int nfail;
+	char fnames[400];		// the first few of them, for the user
+	char news[400];			// ...of those not told yet
+	int unheard;			// the last sync, all of it, may have some to tell
+	int toldDetach;			// the user heard of the detach
 	int quietDetach;		// the user's own word: nothing to tell
 	const char* why;		// what stopped the folder following
 };
+
+// the host folder our temporary names, parked entries and recovered content go to: the
+// volume's own, or its home's
+static const char* home_dir(vFat* vf) {
+	return vf->home ? vf->node[vf->home].hroot : vf->root;
+}
 
 // == sectors kept in memory ==
 
@@ -189,6 +218,20 @@ int vfw_read(vFat* vf, unsigned int lba, unsigned char* dst) {
 	return 1;
 }
 
+// 0: a file that is there does not give the sector, dst is zeros and not its content
+static int read_sure(vFat* vf, unsigned int lba, unsigned char* dst) {
+	vf->noread = 0;
+	vfw_read(vf, lba, dst);
+	return !vf->noread;
+}
+
+// ...past what the guest wrote over it
+static int gen_sure(vFat* vf, unsigned int clu, unsigned int sec, unsigned char* dst) {
+	vf->noread = 0;
+	vfw_gen_data(vf, clu, sec, dst);
+	return !vf->noread;
+}
+
 // the first write: the FATs into arrays, the directories into memory, the map of clusters
 static int vfw_live(vFat* vf) {
 	unsigned char buf[VF_SECSIZE];
@@ -246,9 +289,10 @@ static int vfw_live(vFat* vf) {
 
 static void vfw_detach(vFat* vf, const char* why, int byUser) {
 	if (vf->wr->detached) return;
-	vf->wr->detached = 1;
 	vf->wr->why = why;
 	vf->wr->quietDetach = byUser;
+	vf->wr->detached = 1;
+	if (vf->wr->nfail) vf->wr->unheard = 1;		// memory alone has them now
 	xlog(XLG_DISK, XLL_WARN, "folder %s: %s - no longer following the machine, its writes stay in memory", vf->root ? vf->root : "?", why);
 }
 
@@ -289,10 +333,19 @@ int vfat_write(vFat* vf, unsigned int lba, const unsigned char* src) {
 	return 1;
 }
 
+static unsigned int host_ms(vFat* vf) {
+	return vf->host.clock ? vf->host.clock(vf->host.ctx) : 0;
+}
+
 int vfat_tick(vFat* vf) {
 	vfWr* w;
-	if (!vf || vf->hold || !(w = vf->wr) || w->detached || (w->wgen == w->sgen)) return 0;
-	if (++w->quiet < VFW_QUIET) return 0;
+	if (!vf || vf->hold || !(w = vf->wr) || w->detached || ((w->wgen == w->sgen) && !w->owed)) return 0;
+	w->quiet++;
+	if (w->wgen != w->sgen) {
+		if (w->quiet < VFW_QUIET) return 0;
+	} else if ((vf->host.clock ? host_ms(vf) - w->tried : (unsigned int)w->quiet * VFW_FRAME) < w->again) {
+		return 0;		// by the host's time: fast mode makes no more of these
+	}
 	return vfat_sync(vf, 0);
 }
 
@@ -313,25 +366,81 @@ int vfat_pin_news(vFat* vf) {
 
 void vfat_flush(vFat* vf) {
 	vfWr* w;
-	if (!vf || !(w = vf->wr) || vf->hold || w->detached || (w->wgen == w->sgen)) return;
+	if (!vf || !(w = vf->wr) || vf->hold || w->detached || ((w->wgen == w->sgen) && !w->owed)) return;
 	vfat_sync(vf, 1);
 }
 
-int vfat_news(vFat* vf, const char** why, int* errors) {
+void vfat_leave(vFat* vf) {
+	vfat_flush(vf);
+	if (vf && vf->wr) vf->wr->left = 1;
+}
+
+void vfat_stay(vFat* vf) {
+	if (vf && vf->wr) vf->wr->left = 0;
+}
+
+static void name_add(char* buf, size_t max, const char* name) {
+	size_t len = strlen(buf);
+	if ((len > 3) && !strcmp(buf + len - 3, "...")) return;
+	if (len + strlen(name) + 8 < max) snprintf(buf + len, max - len, "%s%s", len ? ", " : "", name);
+	else snprintf(buf + len, max - len, "%s...", len ? ", " : "");
+}
+
+// what stays true when the next sync does not fail on the name, and was not told
+static int fail_lasting(vfFail* f) {
+	return f->what & (VFN_BESIDE | ((f->what & VFN_AGAIN) ? 0 : VFN_KEPT)) & ~f->told;
+}
+
+// what of the failures the user has not heard, the names in news; last: the volume takes no
+// more tries, and what only it holds is lost
+static int fail_news(vfWr* w, int last) {
+	int i, res = 0;
+	w->news[0] = 0;
+	for (i = 0; i < w->nfail; i++) {
+		vfFail* f = w->fail + i;
+		int what = f->what;
+		if (!f->now) continue;
+		if ((what & VFN_COPY) || ((what & VFN_MOVED) && !(what & VFN_ONLY))) what &= ~VFN_MEMORY;	// it is on the host too
+		what &= ~(VFN_ONLY | VFN_AGAIN);
+		if (last && (what & VFN_MEMORY)) what ^= VFN_MEMORY | VFN_LOST;
+		// once a refusal was told, only a loss and what lasts are news; those two told hide
+		// only themselves
+		if (f->told & ~(VFN_BESIDE | VFN_KEPT)) what &= VFN_LOST | fail_lasting(f);
+		what &= ~f->told;
+		if (!what) continue;
+		f->told |= what;
+		name_add(w->news, sizeof(w->news), f->name);
+		res |= what;
+	}
+	return res;
+}
+
+static void (*vfwLast)(const char* folder, const char* names, int what) = NULL;
+
+void vfat_set_last(void (*fn)(const char* folder, const char* names, int what)) {
+	vfwLast = fn;
+}
+
+int vfat_unheard(vFat* vf) {
+	vfWr* w = vf ? vf->wr : NULL;
+	return w && (w->unheard || (w->detached && !w->quietDetach && !w->toldDetach));
+}
+
+int vfat_news(vFat* vf, const char** why, int* what) {
 	vfWr* w;
+	int k;
 	if (!vf || !(w = vf->wr)) return 0;
 	if (w->detached && !w->quietDetach && !w->toldDetach) {
 		w->toldDetach = 1;
 		if (why) *why = w->why;
 		return 1;
 	}
-	if (w->errors && !w->toldErrors) {
-		w->toldErrors = 1;
-		if (errors) *errors = w->errors;
-		if (why) *why = w->fnames;
-		return 2;
-	}
-	return 0;
+	w->unheard = 0;
+	k = fail_news(w, w->detached);
+	if (!k) return 0;
+	if (what) *what = k;
+	if (why) *why = w->news;
+	return 2;
 }
 
 int vfat_waiting(vFat* vf) {
@@ -354,13 +463,18 @@ void vfat_read_only(vFat* vf, const char* why) {
 
 void vfw_free(vFat* vf) {
 	vfWr* w = vf->wr;
+	int i, what;
 	if (!w) return;
 	if (vf->hold && (w->wgen != w->sgen))
 		xlog(XLG_DISK, XLL_WARN, "folder %s: writing to it was not allowed yet, the guest's writes are dropped", vf->root ? vf->root : "?");
-	else
+	else if (!w->left || (w->wgen != w->sgen))	// left: its folder may have been read again since
 		vfat_flush(vf);
+	what = fail_news(w, 1);
+	if (what && vfwLast) vfwLast(home_dir(vf), w->news, what);
 	if (w->pending)
 		xlog(XLG_DISK, XLL_WARN, "folder %s: %i changes of the guest's were not carried over", vf->root ? vf->root : "?", w->pending);
+	for (i = 0; i < w->nfail; i++) free(w->fail[i].name);
+	free(w->fail);
 	free(w->fat[0]);
 	free(w->fat[1]);
 	free(w->own);
@@ -464,6 +578,7 @@ typedef struct {
 	unsigned char pin;		// in a pinned folder, or on a volume with a home outside it: the host side leaves it be
 	unsigned char in;		// in the home folder (vFat.home)
 	unsigned char conflict;		// its host file was changed outside the emulator since
+	unsigned char ready;		// its (recovered) copy has its content
 	unsigned int clu, size;
 	unsigned short date, time;
 	unsigned int chain, nch;	// in the pool
@@ -644,7 +759,7 @@ static int scan_tree(vFat* vf, vfScan* sc) {
 
 // a guest name the host can take: what Windows refuses becomes '_', and its device
 // names and our temporary names get a leading '_'
-static char* host_name(const char* name) {
+char* vfat_host_name(const char* name) {
 	static const char* dev[] = {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5",
 		"COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
 	int len = strlen(name);
@@ -788,12 +903,6 @@ static int utf8_cut(const char* s, int max) {
 
 // our temporary name for a file's content ('f') or a parked entry ('m'): the host name it
 // stands for comes after it, so an unfinished sync leaves something to restore it by
-// the host folder our temporary names, parked entries and recovered content go to: the
-// volume's own, or its home's
-static const char* home_dir(vFat* vf) {
-	return vf->home ? vf->node[vf->home].hroot : vf->root;
-}
-
 static int tmp_path(vFat* vf, int n, char kind, const char* hname, char* buf, int max) {
 	return snprintf(buf, max, "%s/" VF_TMPMARK "%c%i~%.*s", home_dir(vf), kind, n, utf8_cut(hname, VFW_TMPNAME), hname) < max;
 }
@@ -801,8 +910,9 @@ static int tmp_path(vFat* vf, int n, char kind, const char* hname, char* buf, in
 // "base (recovered).ext" of a host name
 static void recovered_name(const char* hn, char* out, int max) {
 	const char* dot = strrchr(hn, '.');
-	int blen = (dot && (dot != hn)) ? (int)(dot - hn) : (int)strlen(hn);
-	snprintf(out, max, "%.*s (recovered)%s", blen, hn, hn + blen);
+	int blen = (dot && (dot != hn) && (strlen(dot) < 40)) ? (int)(dot - hn) : (int)strlen(hn);
+	int cut = utf8_cut(hn, VFW_TMPNAME);		// the host has a limit
+	snprintf(out, max, "%.*s (recovered)%s", (cut < blen) ? cut : blen, hn, hn + blen);
 }
 
 char* vfat_tmp_restore(vFat* vf, const char* name) {
@@ -858,36 +968,108 @@ static int depth_of(vFat* vf, int idx) {
 	return d;
 }
 
+static unsigned int ent_sum(vfScan* sc, vfEnt* e) {
+	unsigned int k, h = 2166136261u ^ e->size;
+	for (k = 0; k < e->nch; k++) h = (h ^ sc->pool[e->chain + k]) * 16777619u;
+	return h;
+}
+
+// the (recovered) copy of a node's file, as it was made: one the user changed since is theirs
+static int copy_ours(vFat* vf, vfNode* nd, char* path, size_t max) {
+	long long size, mtime;
+	if (!nd || !nd->rname || (snprintf(path, max, "%s/%s", home_dir(vf), nd->rname) >= (int)max) || (host_kind(vf, path) != 1)) return 0;
+	return !vf->host.stat || (!vf->host.stat(vf->host.ctx, path, &size, &mtime) && ((unsigned int)mtime == nd->rmtime));
+}
+
+static void copy_note(vFat* vf, vfNode* nd, const char* path) {
+	long long size, mtime = 0;
+	if (vf->host.stat && vf->host.stat(vf->host.ctx, path, &size, &mtime)) mtime = 0;
+	nd->rmtime = (unsigned int)mtime;
+}
+
+// ...of the same size and clusters as now; 0: none
+static int copy_path(vFat* vf, vfScan* sc, vfEnt* e, char* path, size_t max) {
+	vfNode* nd = (e->node >= 0) ? vf->node + e->node : NULL;
+	long long size, mtime;
+	if (!nd || !nd->rgen || (nd->rsum != ent_sum(sc, e)) || !copy_ours(vf, nd, path, max)) return 0;
+	return !vf->host.stat || (!vf->host.stat(vf->host.ctx, path, &size, &mtime) && (size == (long long)e->size));
+}
+
+// the copy went to the file's place: another in its stead, as the user was told of it
+static void copy_again(vFat* vf, vfEnt* e, const char* from, const char* path) {
+	unsigned char buf[4096];
+	char tmp[2048];
+	size_t n;
+	int ok = 1;
+	FILE* in = vf_open(vf, from, "rb");
+	FILE* out = (in && tmp_path(vf, vf->wr->tmpn++, 'f', e->hname, tmp, sizeof(tmp))) ? vf_open(vf, tmp, "wb") : NULL;
+	while (out && ok && ((n = fread(buf, 1, sizeof(buf), in)) > 0)) ok = (fwrite(buf, 1, n, out) == n);
+	if (in) {
+		if (ferror(in)) ok = 0;
+		fclose(in);
+	}
+	if (!out) return;
+	if (fclose(out) || !ok || vf->host.rename(vf->host.ctx, tmp, path)) vf->host.remove(vf->host.ctx, tmp, 0);
+	else copy_note(vf, vf->node + e->node, path);
+}
+
 // a file's content as the guest has it, into a temporary file of the folder's root
 static int write_full(vFat* vf, vfScan* sc, vfEnt* e) {
 	unsigned char buf[VF_SECSIZE];
 	char path[2048];
 	unsigned long long cbytes = (unsigned long long)vf->spc * VF_SECSIZE;
 	unsigned long long off;		// a file just under 4G would wrap a 32-bit one
+	// a patch refused: past the old chain the old files are gone, keep_stale() has what they held
+	unsigned long long kept = (e->act == VFA_PATCH) ? vf->node[e->node].nclust * cbytes : 0xffffffffffffffffULL;
 	unsigned int n;
+	int k = 0, ok = 1;
 	FILE* f;
+	FILE* base = NULL;	// what the host file held before it was changed there
 	e->tmp = vf->wr->tmpn++;
-	if (!tmp_path(vf, e->tmp, 'f', e->hname, path, sizeof(path))) {
+	if (!tmp_path(vf, e->tmp, 'f', e->hname, path, sizeof(path)) || !(f = vf_open(vf, path, "wb"))) {
 		e->tmp = -1;
 		return 0;
 	}
-	f = vf_open(vf, path, "wb");
-	if (!f) return 0;
-	for (off = 0; off < e->size; off += VF_SECSIZE) {
+	if (e->conflict && copy_path(vf, sc, e, path, sizeof(path))) {
+		base = vf_open(vf, path, "rb");
+		if (!base) ok = 0;	// the next try may get it
+	}
+	for (off = 0; ok && (off < e->size); off += VF_SECSIZE) {
 		unsigned int clu = sc->pool[e->chain + off / cbytes];
-		vfw_read(vf, clu_lba(vf, clu, (off % cbytes) / VF_SECSIZE), buf);
+		unsigned int s = (off % cbytes) / VF_SECSIZE;
 		n = (e->size - off > VF_SECSIZE) ? VF_SECSIZE : (unsigned int)(e->size - off);
-		if (fwrite(buf, 1, n, f) != n) {
-			fclose(f);
-			vf->host.remove(vf->host.ctx, path, 0);
-			e->tmp = -1;
-			return 0;
+		if (base && !sec_in_ovl(vf, clu, s)) {
+			ok = !x_fseek(base, off, SEEK_SET) && (fread(buf, 1, n, base) == n);
+		} else if ((off < kept) || sec_in_ovl(vf, clu, s)) {
+			ok = read_sure(vf, clu_lba(vf, clu, s), buf);	// a part the host does not give would go in as zeros
+		} else if ((k < e->nstale) && (e->stale[k].off == off)) {
+			memcpy(buf, e->stale[k++].data, VF_SECSIZE);
+		} else {
+			memset(buf, 0x00, VF_SECSIZE);
 		}
+		ok = ok && (fwrite(buf, 1, n, f) == n);
 	}
-	if (fclose(f)) {
-		vf->host.remove(vf->host.ctx, path, 0);
+	if (base) fclose(base);
+	if (fclose(f)) ok = 0;
+	if (!ok) {
+		if (tmp_path(vf, e->tmp, 'f', e->hname, path, sizeof(path))) vf->host.remove(vf->host.ctx, path, 0);
 		e->tmp = -1;
-		return 0;
+	}
+	return ok;
+}
+
+// the (recovered) copy of a file holds what the guest has of it now: no other clusters, none
+// written since
+static int copy_stands(vFat* vf, vfScan* sc, vfEnt* e) {
+	char path[2048];
+	unsigned int k, s;
+	int o;
+	if (!copy_path(vf, sc, e, path, sizeof(path))) return 0;
+	for (k = 0; k < e->nch; k++) {
+		for (s = 0; s < vf->spc; s++) {
+			o = ovl_find(vf->wr, clu_lba(vf, sc->pool[e->chain + k], s));
+			if ((o >= 0) && (vf->wr->sec[o].gen > vf->node[e->node].rgen)) return 0;
+		}
 	}
 	return 1;
 }
@@ -910,7 +1092,7 @@ static int keep_stale(vFat* vf, vfScan* sc, vfEnt* e, unsigned int oldClusters) 
 		unsigned int clu = sc->pool[e->chain + off / cbytes];
 		unsigned int s = (off % cbytes) / VF_SECSIZE;
 		if (sec_in_ovl(vf, clu, s)) continue;
-		vfw_read(vf, clu_lba(vf, clu, s), buf);
+		if (!read_sure(vf, clu_lba(vf, clu, s), buf)) return 0;
 		for (k = 0; (k < VF_SECSIZE) && !buf[k]; k++);
 		if (k == VF_SECSIZE) continue;			// the host's truncate gives zeros too
 		st = (vfStale*)grow_for(e->stale, e->nstale, sizeof(vfStale));
@@ -938,9 +1120,12 @@ static int apply_patch(vFat* vf, vfScan* sc, vfEnt* e, int idx) {
 	int i, o;
 	FILE* f;
 	if (!vf_path(vf, idx, path, sizeof(path))) return 0;
-	if ((e->size != vf->node[idx].size) && vf->host.truncate(vf->host.ctx, path, e->size)) return 0;
-	f = vf_open(vf, path, "r+b");
+	f = vf_open(vf, path, "r+b");		// first: a file the host refuses keeps its size
 	if (!f) return 0;
+	if ((e->size != vf->node[idx].size) && vf->host.truncate(vf->host.ctx, path, e->size)) {
+		fclose(f);
+		return 0;
+	}
 	for (off = 0; off < e->size; off += VF_SECSIZE) {
 		unsigned int clu = sc->pool[e->chain + off / cbytes];
 		o = ovl_find(vf->wr, clu_lba(vf, clu, (off % cbytes) / VF_SECSIZE));
@@ -995,8 +1180,8 @@ static unsigned char* nodes_dirty(vFat* vf) {
 		off = w->oidx[c] * cbytes + s * VF_SECSIZE;
 		if (off >= vf->node[o].size) continue;
 		len = (vf->node[o].size - off > VF_SECSIZE) ? VF_SECSIZE : (unsigned int)(vf->node[o].size - off);
-		vfw_gen_data(vf, c, s, buf);
-		if (memcmp(buf, w->sec[i].data, len)) d[o] = 1;
+		// not read: changed only if written since the last sync, or refused by it
+		if (gen_sure(vf, c, s, buf) ? memcmp(buf, w->sec[i].data, len) : (vf->node[o].refused || (w->sec[i].gen > w->sgen))) d[o] = 1;
 	}
 	return d;
 }
@@ -1022,30 +1207,86 @@ static void host_note(vFat* vf, int idx) {
 	vf->node[idx].hsize = (unsigned int)size;
 }
 
-// a host operation the sync could not do; the first few names are kept to be told
-static void vfw_fail(vFat* vf, const char* name) {
+// what a sync could not do for one name; the names are kept to be told
+static void vfw_fail(vFat* vf, const char* name, int what) {
 	vfWr* w = vf->wr;
-	size_t len = strlen(w->fnames);
-	w->errors++;
-	if (!name || strstr(w->fnames, "...")) return;
-	if (len + strlen(name) + 8 < sizeof(w->fnames))
-		snprintf(w->fnames + len, sizeof(w->fnames) - len, "%s%s", len ? ", " : "", name);
-	else
-		snprintf(w->fnames + len, sizeof(w->fnames) - len, ", ...");
+	vfFail* f = NULL;
+	int i;
+	if (what & VFN_AGAIN) w->refused = 1;
+	if (!name) return;
+	for (i = 0; i < w->nfail; i++) {
+		if (!strcmp(w->fail[i].name, name)) f = w->fail + i;
+	}
+	if (!f) {
+		if (w->nfail >= VFW_MAXFAIL) return;	// enough to tell
+		f = (vfFail*)realloc(w->fail, (w->nfail + 1) * sizeof(vfFail));
+		if (!f) return;
+		w->fail = f;
+		f += w->nfail;
+		memset(f, 0x00, sizeof(vfFail));
+		if (!(f->name = vf_strdup(name))) return;
+		w->nfail++;
+	}
+	if (!f->now) {
+		f->now = 1;
+		f->what = fail_lasting(f);
+		name_add(w->fnames, sizeof(w->fnames), name);
+	}
+	f->what |= what;
+}
+
+// a name with the folders it is in, as the machine sees them: "docs/letter.txt"
+static void path_front(char* path, int max, const char* name) {
+	int len = strlen(path), n = strlen(name);
+	if (len + n + 2 > max) return;
+	memmove(path + n + 1, path, len + 1);
+	memcpy(path, name, n);
+	if (len) path[n] = '/';
+	else path[n] = 0;
+}
+
+static void ent_fail(vFat* vf, vfScan* sc, vfEnt* e, int what) {
+	char path[1024] = "";
+	int i;
+	path_front(path, sizeof(path), e->name);
+	for (i = e->parent; i > 0; i = sc->ent[i].parent) path_front(path, sizeof(path), sc->ent[i].name);
+	vfw_fail(vf, path, what);
+}
+
+static void node_fail(vFat* vf, int idx, int what) {
+	char path[1024] = "";
+	for (; idx > 0; idx = vf->node[idx].parent) path_front(path, sizeof(path), vf->node[idx].name);
+	vfw_fail(vf, path, what);
+}
+
+// the names the sync did not fail on this time are done with: a later failure is news again
+static void fail_forget(vfWr* w) {
+	int i, n = 0;
+	for (i = 0; i < w->nfail; i++) {
+		vfFail* f = w->fail + i;
+		int lasts = fail_lasting(f);
+		if (!f->now && lasts) {
+			f->now = 1;
+			f->what = lasts;
+		}
+		if (!(f->what & VFN_AGAIN)) f->told &= VFN_BESIDE | VFN_KEPT;	// a refusal is over: the next is news
+		if (f->now) w->fail[n++] = *f;
+		else free(f->name);
+	}
+	w->nfail = n;
 }
 
 // The guest's content of a file that could not be put in place is never thrown away: it
 // goes to the folder's top level as "name (recovered)". A file new to the folder is
 // followed there from then on; a known one's copy is replaced the next time, not piled up.
-static void tmp_recover(vFat* vf, vfEnt* e) {
+static void tmp_recover(vFat* vf, vfScan* sc, vfEnt* e, int force) {
 	char tmp[2048], path[2048], want[1100];
 	char* chosen = NULL;
 	vfNode* nd = (e->node >= 0) ? vf->node + e->node : NULL;
 	int ok = 0;
 	if (!tmp_path(vf, e->tmp, 'f', e->hname, tmp, sizeof(tmp))) return;
 	recovered_name(e->hname, want, sizeof(want));
-	if (nd && nd->rname && (snprintf(path, sizeof(path), "%s/%s", home_dir(vf), nd->rname) < (int)sizeof(path))
-			&& (host_kind(vf, path) == 1) && !vf->host.replace(vf->host.ctx, tmp, path)) {
+	if (copy_ours(vf, nd, path, sizeof(path)) && !vf->host.replace(vf->host.ctx, tmp, path)) {
 		ok = 1;
 	} else if (host_free_name(vf, home_dir(vf), want, path, sizeof(path), &chosen) && !vf->host.rename(vf->host.ctx, tmp, path)) {
 		ok = 1;
@@ -1075,20 +1316,26 @@ static void tmp_recover(vFat* vf, vfEnt* e) {
 		chosen = NULL;
 	}
 	free(chosen);
-	vfw_fail(vf, e->name);
+	if (ok && nd) {
+		nd->rgen = vf->wr->wgen;
+		nd->rsum = ent_sum(sc, e);
+		copy_note(vf, nd, path);
+	}
+	ent_fail(vf, sc, e, (ok ? VFN_COPY : (VFN_MEMORY | VFN_ONLY)) | VFN_AGAIN);
 	if (ok) xlog(XLG_DISK, XLL_WARN, "folder %s: %s could not be put in place, kept as %s", home_dir(vf), e->name, path);
+	else if (!force) vf->host.remove(vf->host.ctx, tmp, 0);		// in memory still, and another try makes another
 	else xlog(XLG_DISK, XLL_ERROR, "folder %s: %s could not be put in place, its content stays in %s", home_dir(vf), e->name, tmp);
 	e->tmp = -1;		// either way not ours to remove: a hidden one is made visible at the next mount
 }
 
 // an entry parked in (b1) that did not get to its place takes a visible name in the top
 // level: under our temporary name no scan would see it
-static void park_restore(vFat* vf, vfEnt* e) {
+static void park_restore(vFat* vf, vfScan* sc, vfEnt* e) {
 	char path[2048];
 	char* chosen = NULL;
 	vfNode* nd = vf->node + e->node;
 	if (nd->dead || (nd->parent != vf->home) || !nd->hname || strncmp(nd->hname, VF_TMPMARK, strlen(VF_TMPMARK))) return;
-	vfw_fail(vf, e->name);
+	ent_fail(vf, sc, e, VFN_MOVED | VFN_AGAIN);
 	if (host_free_name(vf, home_dir(vf), e->phname, path, sizeof(path), &chosen) && node_move(vf, e->node, vf->home, chosen))
 		xlog(XLG_DISK, XLL_WARN, "folder %s: %s could not be moved, left as %s", home_dir(vf), e->name, path);
 	else
@@ -1098,6 +1345,8 @@ static void park_restore(vFat* vf, vfEnt* e) {
 
 typedef struct {
 	unsigned int lba;
+	int ent;			// whose
+	int live;			// bytes of it before the file's end
 	unsigned char data[VF_SECSIZE];
 } vfSnap;
 
@@ -1126,10 +1375,10 @@ static void del_files(vFat* vf, vfScan* sc, unsigned char* gone, const int* clai
 		}
 		if (host_changed(vf, i) == 1) {
 			xlog(XLG_DISK, XLL_WARN, "folder: %s was changed outside the emulator, not deleted", path);
-			vfw_fail(vf, vf->node[i].name);
+			node_fail(vf, i, VFN_KEPT);
 		} else if (vf->host.remove(vf->host.ctx, path, 0) && host_kind(vf, path)) {
 			xlog(XLG_DISK, XLL_WARN, "folder: can't remove %s", path);
-			vfw_fail(vf, vf->node[i].name);
+			node_fail(vf, i, VFN_KEPT | VFN_AGAIN);
 			gone[i] = 0;
 			(*failed)++;
 			continue;
@@ -1151,9 +1400,10 @@ static void del_dirs(vFat* vf, unsigned char* gone, int oldNodes, int* failed) {
 		for (i = oldNodes - 1; i > 0; i--) {
 			if (!gone[i] || !vf->node[i].isdir || vf->node[i].dead || (vf->node[i].child >= 0)) continue;
 			if (!vf_path(vf, i, path, sizeof(path))) continue;
-			if (!vf->host.empty(vf->host.ctx, path) || vf->host.remove(vf->host.ctx, path, 1)) {
+			int full = !vf->host.empty(vf->host.ctx, path);		// the user's own files in it: no use trying again
+			if (full || vf->host.remove(vf->host.ctx, path, 1)) {
 				xlog(XLG_DISK, XLL_WARN, "folder: left %s, not empty or not removable", path);
-				vfw_fail(vf, vf->node[i].name);
+				node_fail(vf, i, full ? VFN_KEPT : (VFN_KEPT | VFN_AGAIN));
 				gone[i] = 0;
 				(*failed)++;
 				continue;
@@ -1190,6 +1440,7 @@ int vfat_sync(vFat* vf, int force) {
 		return 0;
 	}
 	wgen = w->wgen;
+	vf->syncing = 1;
 	cbytes = (unsigned long long)vf->spc * VF_SECSIZE;
 	n = vf->clusters + 2;
 	if (++w->stamp == 0) {
@@ -1201,8 +1452,9 @@ int vfat_sync(vFat* vf, int force) {
 		goto out;
 	}
 	if (sc.bad && !force) goto out;		// mid-operation: later
-	w->errors = 0;
+	w->refused = 0;
 	w->fnames[0] = 0;
+	for (i = 0; i < w->nfail; i++) w->fail[i].now = 0;
 	oldNodes = vf->nodes;
 	match = (int*)malloc(oldNodes * sizeof(int));
 	gone = (unsigned char*)calloc(oldNodes, 1);
@@ -1327,7 +1579,7 @@ int vfat_sync(vFat* vf, int force) {
 		if (e->failed) continue;
 		if (e->node >= 0) {
 			vfNode* nd = vf->node + e->node;
-			e->hname = !strcmp(nd->name, e->name) ? vf_strdup(nd->hname) : host_name(e->name);
+			e->hname = !strcmp(nd->name, e->name) ? vf_strdup(nd->hname) : vfat_host_name(e->name);
 			e->moved = !e->hname || (p->node != nd->parent) || strcmp(e->hname, nd->hname);
 			if (vf->home && (e->node == vf->home)) e->moved = 0;	// the home folder stays where it is on the host
 			if (!e->isdir) {
@@ -1337,7 +1589,7 @@ int vfat_sync(vFat* vf, int force) {
 				else e->act = VFA_FULL;
 			}
 		} else {
-			e->hname = host_name(e->name);
+			e->hname = vfat_host_name(e->name);
 			e->moved = 1;
 			if (!e->isdir) e->act = VFA_FULL;
 		}
@@ -1362,8 +1614,9 @@ int vfat_sync(vFat* vf, int force) {
 					if (!sn) goto out;
 					snap = sn;
 					snap[nsnap].lba = clu_lba(vf, c, s);
-					vfw_read(vf, snap[nsnap].lba, snap[nsnap].data);
-					nsnap++;
+					snap[nsnap].ent = i;
+					snap[nsnap].live = 0;
+					if (read_sure(vf, snap[nsnap].lba, snap[nsnap].data)) nsnap++;
 				}
 			}
 			continue;
@@ -1386,8 +1639,10 @@ int vfat_sync(vFat* vf, int force) {
 				if (!sn) goto out;
 				snap = sn;
 				snap[nsnap].lba = clu_lba(vf, c, s);
-				vfw_read(vf, snap[nsnap].lba, snap[nsnap].data);
-				nsnap++;
+				snap[nsnap].ent = i;
+				unsigned long long at = k * cbytes + s * VF_SECSIZE;
+				snap[nsnap].live = (e->isdir || (at >= e->size)) ? 0 : (e->size - at < VF_SECSIZE) ? (int)(e->size - at) : VF_SECSIZE;
+				if (read_sure(vf, snap[nsnap].lba, snap[nsnap].data)) nsnap++;
 			}
 		}
 	}
@@ -1401,16 +1656,20 @@ int vfat_sync(vFat* vf, int force) {
 			e->act = VFA_FULL;
 		}
 		if (e->act == VFA_FULL) {
-			if (!write_full(vf, &sc, e)) {
+			if (!force && !e->conflict && copy_stands(vf, &sc, e)) {
+				e->ready = 1;		// refused before: the copy is what goes in, nothing is written anew
+			} else if (!write_full(vf, &sc, e)) {
 				xlog(XLG_DISK, XLL_WARN, "folder %s: can't write the content of %s", vf->root, e->name);
 				e->failed = 1;
 				failed++;
-				vfw_fail(vf, e->name);
+				ent_fail(vf, &sc, e, (copy_stands(vf, &sc, e) ? VFN_COPY : VFN_MEMORY) | VFN_AGAIN);
 			}
 		} else if (e->act == VFA_PATCH) {
 			if (!keep_stale(vf, &sc, e, vf->node[e->node].nclust)) {
+				e->act = VFA_NONE;
 				e->failed = 1;
 				failed++;
+				ent_fail(vf, &sc, e, (copy_stands(vf, &sc, e) ? VFN_COPY : VFN_MEMORY) | VFN_AGAIN);
 			}
 		}
 	}
@@ -1438,7 +1697,7 @@ int vfat_sync(vFat* vf, int force) {
 		if (!e->phname || !node_move(vf, e->node, vf->home, tn)) {
 			e->failed = 1;
 			failed++;
-			vfw_fail(vf, e->name);
+			ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 		}
 	}
 	// == (d) deletions: the files, then the folders from the bottom, each only when empty
@@ -1461,7 +1720,7 @@ int vfat_sync(vFat* vf, int force) {
 			if (!host_free_name(vf, dir, e->hname, path, sizeof(path), &chosen)) {
 				e->failed = 1;
 				failed++;
-				vfw_fail(vf, e->name);
+				ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 				continue;
 			}
 			if (e->node >= 0) {
@@ -1495,17 +1754,17 @@ int vfat_sync(vFat* vf, int force) {
 			if (e->failed || (e->node < 0)) {
 				e->failed = 1;
 				failed++;
-				vfw_fail(vf, e->name);
+				ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 				continue;
 			}
 		}
-		if (!e->isdir && (e->act == VFA_FULL) && (e->tmp >= 0)) {
+		if (!e->isdir && (e->act == VFA_FULL) && ((e->tmp >= 0) || e->ready)) {
 			// a known file rewritten whole: the new content replaces it - or, when the host file
 			// was changed outside the emulator since, goes beside it and is followed there
-			if (!vf_path(vf, e->node, was, sizeof(was)) || !tmp_path(vf, e->tmp, 'f', e->hname, tmp, sizeof(tmp))) {
+			if (!vf_path(vf, e->node, was, sizeof(was)) || !(e->ready ? copy_ours(vf, vf->node + e->node, tmp, sizeof(tmp)) : tmp_path(vf, e->tmp, 'f', e->hname, tmp, sizeof(tmp)))) {
 				e->failed = 1;
 				failed++;
-				vfw_fail(vf, e->name);
+				ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 				continue;
 			}
 			if (e->conflict) {
@@ -1517,12 +1776,12 @@ int vfat_sync(vFat* vf, int force) {
 					xlog(XLG_DISK, XLL_WARN, "folder: can't write the machine's version of %s", was);
 					e->failed = 1;
 					failed++;
-					vfw_fail(vf, e->name);
+					ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 					continue;
 				}
 				if (strcmp(path, was)) {
 					xlog(XLG_DISK, XLL_WARN, "folder: %s was changed outside the emulator, the machine's version is %s", was, path);
-					vfw_fail(vf, e->name);
+					ent_fail(vf, &sc, e, VFN_BESIDE);
 				}
 				free(cn->hname);
 				cn->hname = chosen;
@@ -1530,10 +1789,11 @@ int vfat_sync(vFat* vf, int force) {
 				xlog(XLG_DISK, XLL_WARN, "folder: can't replace %s", was);
 				e->failed = 1;
 				failed++;
-				vfw_fail(vf, e->name);
+				ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 				continue;
 			} else {
 				xlog(XLG_DISK, XLL_INFO, "folder: rewrote %s", was);
+				if (e->ready) copy_again(vf, e, was, tmp);
 			}
 			e->tmp = -1;
 			touched = 1;
@@ -1543,7 +1803,7 @@ int vfat_sync(vFat* vf, int force) {
 				host_note(vf, e->node);		// what it did get is ours, not a change from outside
 				e->failed = 1;
 				failed++;
-				vfw_fail(vf, e->name);
+				ent_fail(vf, &sc, e, VFN_MEMORY | VFN_AGAIN);
 				continue;
 			}
 			touched = 1;
@@ -1566,14 +1826,22 @@ int vfat_sync(vFat* vf, int force) {
 		nd->nclust = e->nch;
 		nd->date = e->date;
 		nd->time = e->time;
+		nd->rgen = 0;
+		nd->shut = 0;		// another file, or it let itself be written
 		if (!e->isdir && touched) host_note(vf, e->node);
 	}
 	// == what could not get to its place: content kept visible, parked entries named again,
 	// then what waited for them to be deleted
 	for (i = 1; i < sc.n; i++) {
 		vfEnt* e = sc.ent + i;
-		if (e->tmp >= 0) tmp_recover(vf, e);
-		if ((e->node >= 0) && e->phname) park_restore(vf, e);
+		if (e->failed && e->hname && (e->act == VFA_PATCH)) {
+			if (copy_stands(vf, &sc, e)) ent_fail(vf, &sc, e, VFN_COPY | VFN_AGAIN);
+			else if (!write_full(vf, &sc, e)) ent_fail(vf, &sc, e, VFN_MEMORY | VFN_ONLY | VFN_AGAIN);
+			vf_close_cached(vf);
+		}
+		if (e->failed && e->ready) ent_fail(vf, &sc, e, VFN_COPY | VFN_AGAIN);
+		if (e->tmp >= 0) tmp_recover(vf, &sc, e, force);
+		if ((e->node >= 0) && e->phname) park_restore(vf, &sc, e);
 	}
 	del_files(vf, &sc, gone, claim, oldNodes, 1, &failed);
 	del_dirs(vf, gone, oldNodes, &failed);
@@ -1597,9 +1865,14 @@ int vfat_sync(vFat* vf, int force) {
 	}
 	for (i = 0; i < nsnap; i++) {
 		unsigned char buf[VF_SECSIZE];
-		vfw_read(vf, snap[i].lba, buf);
+		vfEnt* e = sc.ent + snap[i].ent;
+		int sure = read_sure(vf, snap[i].lba, buf);
+		// changed on the host too: the snap has that version's, the file beside the guest's
+		if (e->conflict && ENT_DONE(e) && sure) memcpy(snap[i].data, buf, snap[i].live);
 		if (memcmp(buf, snap[i].data, VF_SECSIZE)) ovl_put(w, snap[i].lba, snap[i].data, 0);
 	}
+	for (i = 1; i < sc.n; i++)
+		if (sc.ent[i].node >= 0) vf->node[sc.ent[i].node].refused = (sc.ent[i].failed && !sc.ent[i].pin) ? 1 : 0;
 	// == a sector the host gives back now goes, and one whose cluster the guest freed after
 	// writing it. Data in a free cluster the guest has not freed since stays: a driver
 	// writes a file's data before the FAT that claims it, and may take its time.
@@ -1617,8 +1890,9 @@ int vfat_sync(vFat* vf, int force) {
 		o = w->own[c];
 		if (o >= 0) {
 			if (vf->node[o].isdir || ((w->oidx[c] * cbytes + s * VF_SECSIZE) >= vf->node[o].size)) continue;
-			vfw_gen_data(vf, c, s, buf);
-			if (!memcmp(buf, w->sec[i].data, VF_SECSIZE)) ovl_drop(w, i);
+			// a refused file's stay: copy_stands() goes by them
+			if (vf->node[o].refused) continue;
+			if (gen_sure(vf, c, s, buf) && !memcmp(buf, w->sec[i].data, VF_SECSIZE)) ovl_drop(w, i);
 		} else if (!(w->fat[0][c] & 0x0fffffff) && (w->freed[c] > w->sec[i].gen)) {
 			ovl_drop(w, i);
 		}
@@ -1627,6 +1901,10 @@ int vfat_sync(vFat* vf, int force) {
 	for (i = 1; i < sc.n; i++)
 		if (!sc.ent[i].ok && !sc.ent[i].pin) failed++;
 	w->pending = failed;
+	fail_forget(w);
+	if (w->nfail) w->unheard = 1;
+	w->owed = w->refused;
+	w->again = (wgen != w->sgen) ? VFW_AGAIN : ((w->again * 2 > VFW_AGAINMAX) ? VFW_AGAINMAX : w->again * 2);
 	w->sgen = wgen;
 	res = 1;
 out:
@@ -1639,7 +1917,12 @@ out:
 	free(ord);
 	free(snap);
 	scan_free(&sc);
+	if (!res)			// not finished: what failed before still does
+		for (i = 0; i < w->nfail; i++) w->fail[i].now = 1;
+	vf->syncing = 0;
+	for (i = 0; i < vf->nodes; i++) vf->node[i].shut = 0;
 	w->quiet = 0;
+	w->tried = host_ms(vf);
 	return res;
 }
 

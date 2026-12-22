@@ -82,7 +82,12 @@ The emulator is careful with your files:
 
 - a file is deleted only when all of its old clusters are free, and replaced only when its
   new content is complete;
-- anything that cannot be placed is kept in the top folder as `name (recovered)`;
+- if the computer refuses a file, for example because another program has it open, a message
+  says so and Xpeccy+ tries again: first after a few seconds, then less often, down to once a
+  minute, and once more when the disk is ejected or you close the emulator. Meanwhile the
+  file's content is kept in the top folder as `name (recovered)`, if there is room for it. For
+  a file that was already in the folder, the copy stays there after the file is saved, so
+  delete it when you no longer need it;
 - if a file was changed on the computer in the meantime, that version wins, and the
   machine's version goes beside it as `name (2)`;
 - if Windows refuses a name, the characters it refuses become `_`;

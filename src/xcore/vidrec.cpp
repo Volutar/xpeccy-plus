@@ -103,10 +103,13 @@ static vrWriter* vrThread = NULL;
 static int vrSrc = VREC_SRC_PICTURE;
 static int vrW = 0;		// the canvas, in pixels: two to a dot for the picture
 static int vrH = 0;
+static int vrRate = 44100;	// the sound's rate, as at the start
 
 // the emulation thread's own
 static int emGen = 0;
 static std::vector<sndPair> emSnd;
+static sndPair emLast;		// the last sample taken
+static double emPhase = -1;	// where the next one of the file is, from emLast to the one after; -1: one step on
 static double emSlots = 0;	// frames of the file owed, whole ones go with a picture
 static double emSpan = 0;	// frames of the file run since the last picture went
 static long long emHost = 0;
@@ -881,11 +884,12 @@ bool vrec_start(Computer* comp, const QString& image, int scrW, int scrH, QStrin
 	}
 	emLock = pacing_lock_speed();
 	emFrame0 = (vid->nsPerFrame > 0) ? vid->nsPerFrame : 20000000.0;
-	vrecCmd cmd = vrec_command(rec, w, h, (int)llround(emFrame0), conf.snd.rate, emLock, QDir(dir).filePath(name));
+	vrRate = conf.snd.rate;
+	vrecCmd cmd = vrec_command(rec, w, h, (int)llround(emFrame0), vrRate, emLock, QDir(dir).filePath(name));
 	vrWriter* wr = new vrWriter;
 	wr->prog = prog;
 	wr->cmd = cmd;
-	wr->frameSmp = emFrame0 / 1e9 * conf.snd.rate / emLock;	// as vrec_frame's smp counts a frame
+	wr->frameSmp = emFrame0 / 1e9 * vrRate / emLock;	// as vrec_frame's smp counts a frame
 	wr->limit = vd_frames(vdDuration, cmd.fps);
 	long long fade = vd_frames(vdFade, cmd.fps);
 	// no longer than the video, each of two half of it
@@ -975,6 +979,8 @@ static void em_sync() {
 	if (gen == emGen) return;
 	emGen = gen;
 	emSnd.clear();
+	emLast = sndPair();
+	emPhase = -1;
 	emSlots = 0;
 	emSpan = 0;
 	emHost = paceClockNs();
@@ -986,7 +992,22 @@ static void em_sync() {
 void vrec_sample(sndPair lev) {
 	if (!vrOn.load(std::memory_order_acquire)) return;
 	em_sync();
-	emSnd.push_back(lev);
+	if (conf.snd.rate == vrRate) {
+		emSnd.push_back(lev);
+		emPhase = -1;
+	} else {
+		// the rate was changed since the start: brought back to the file's
+		const double step = (double)conf.snd.rate / vrRate;
+		if (emPhase < 0) emPhase = step;
+		for (; emPhase < 1.0; emPhase += step) {
+			sndPair mid;
+			mid.left = emLast.left + lround((lev.left - emLast.left) * emPhase);
+			mid.right = emLast.right + lround((lev.right - emLast.right) * emPhase);
+			emSnd.push_back(mid);
+		}
+		emPhase -= 1.0;
+	}
+	emLast = lev;
 }
 
 void (*vrec_overlay)(QImage& img, double x0, double y0, double kx, double ky) = nullptr;
@@ -1082,7 +1103,7 @@ void vrec_frame(Computer* comp) {
 	job->copies = copies;
 	job->hostTimed = hostTimed;
 	// the sound of the time run, not of the frames shown: a dropped or doubled picture must not bend the pitch
-	job->smp = emSpan * emFrame0 / 1e9 * conf.snd.rate / emLock;
+	job->smp = emSpan * emFrame0 / 1e9 * vrRate / emLock;
 	emSpan = 0;
 	job->snd.swap(emSnd);
 	emSnd.reserve(job->snd.size());		// the next frame takes about as many
@@ -1136,6 +1157,21 @@ static void vr_fail(const QString& msg) {
 	vrNotFull.wakeAll();
 }
 
+// the picture and the sound apart, when they could not be made one file: worth something too
+static void vr_kept(const vrecCmd& cmd, const QString& msg) {
+	bool kept = false;
+	for (const QString& part : {cmd.tmpVideo, cmd.tmpAudio}) {
+		const QFileInfo file(part);
+		if (file.size() > 0) {
+			kept = true;
+			xlog(XLG_VIDEO, XLL_WARN, "kept: %s", part.toLocal8Bit().data());
+		} else {
+			QFile::remove(part);
+		}
+	}
+	if (kept) vr_say(msg);		// else what was said of the failure stands
+}
+
 void vrWriter::run() {
 	QByteArray tail;
 	QProcess enc;
@@ -1153,7 +1189,7 @@ void vrWriter::run() {
 		wavHead hd = wav_prepare(cmd.wavRate, 2);
 		fwrite(&hd, sizeof(wavHead), 1, wav);
 	}
-	unsigned int wavBytes = 0;
+	unsigned long long wavBytes = 0;
 	long long frames = 0;
 	vrecFit fit;
 	fit.frame = frameSmp;
@@ -1244,10 +1280,12 @@ void vrWriter::run() {
 	if (!enc.waitForFinished(-1)) enc.kill();
 	tail = (tail + enc.readAllStandardError()).right(VR_TAIL);
 	if (wav) {
+		// past 4 GB: all ones, which FFmpeg reads to the end of the file
+		const bool big = wavBytes + sizeof(wavHead) > 0xffffffffULL;
 		fseek(wav, 4, SEEK_SET);
-		fputi(wavBytes + sizeof(wavHead) - 8, wav);
+		fputi(big ? 0xffffffff : (unsigned)(wavBytes + sizeof(wavHead) - 8), wav);
 		fseek(wav, sizeof(wavHead) - 4, SEEK_SET);
-		fputi(wavBytes, wav);
+		fputi(big ? 0xffffffff : (unsigned)wavBytes, wav);
 		fclose(wav);
 	}
 	bool encOk = ok && (enc.exitStatus() == QProcess::NormalExit) && (enc.exitCode() == 0);
@@ -1283,9 +1321,10 @@ void vrWriter::run() {
 			vr_say(QString(" video saved: %0 ").arg(QFileInfo(cmd.out).fileName()));
 			xlog(XLG_VIDEO, XLL_INFO, "%s frames written to %s", QByteArray::number(frames).data(), cmd.out.toLocal8Bit().data());
 		} else {
-			// the two halves are kept: the picture alone is worth something
-			vr_say(" video: putting the sound in failed, see the log ");
+			vr_kept(cmd, " video: putting the sound in failed, parts kept ");
 		}
+	} else if (frames > 0) {
+		vr_kept(cmd, " video: FFmpeg failed, parts kept ");
 	} else {
 		QFile::remove(cmd.tmpVideo);
 		QFile::remove(cmd.tmpAudio);

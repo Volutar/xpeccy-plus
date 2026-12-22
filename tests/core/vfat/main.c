@@ -57,12 +57,20 @@ static char* narrow(const wchar_t* w) {
 
 static int trash_on = 1;
 static const char* fail_pat = NULL;	// host operations on a path holding this refuse
+static const char* fail_pat2 = NULL;	// ...and this one
+static const char* fail_read = NULL;	// a file of this name opens and gives read errors
+static const char* fail_open = NULL;	// a file of this name does not open at all
+static const char* fail_write = NULL;	// a file of this name does not open to be written over, and lets itself be cut
+static const char* fail_replace = NULL;	// a file of this name lets nothing take its place
+static int opens = 0, news = 0;		// files opened, and made
+static unsigned int now_ms = 0;		// the host's clock
+static int fail_moves = 0;		// every rename refuses
 static int torture = 0;			// a sync after every sector the guest writes
 static int sync_checked(int force);
 static void fpath(char* out, int max, const char* rel);
 
 static int refused(const char* path) {
-	return fail_pat && strstr(path, fail_pat);
+	return (fail_pat && strstr(path, fail_pat)) || (fail_pat2 && strstr(path, fail_pat2));
 }
 static char trash_dir[1024];
 static int trash_n = 0;
@@ -70,6 +78,11 @@ static int host_ops = 0;
 
 static FILE* h_open(void* ctx, const char* path, const char* mode) {
 	if ((mode[0] != 'r' || strchr(mode, '+')) && refused(path)) return NULL;
+	opens++;
+	if (mode[0] == 'w') news++;
+	if (fail_write && strchr(mode, '+') && strstr(path, fail_write)) return NULL;
+	if (fail_open && strstr(path, fail_open)) return NULL;
+	if (fail_read && !strcmp(mode, "rb") && strstr(path, fail_read)) mode = "ab";
 #ifdef _WIN32
 	wchar_t* p = wide(path);
 	wchar_t* m = wide(mode);
@@ -110,7 +123,7 @@ static int h_mkdir(void* ctx, const char* path) {
 
 static int h_rename(void* ctx, const char* from, const char* to) {
 	host_ops++;
-	if (refused(from) || refused(to)) return -1;
+	if (fail_moves || refused(from) || refused(to)) return -1;
 	if (h_kind(ctx, to)) return -1;
 #ifdef _WIN32
 	wchar_t* a = wide(from);
@@ -125,7 +138,8 @@ static int h_rename(void* ctx, const char* from, const char* to) {
 
 static int h_replace(void* ctx, const char* from, const char* to) {
 	host_ops++;
-	if (refused(from) || refused(to)) return -1;
+	if (fail_replace && strstr(to, fail_replace)) return -1;
+	if (fail_moves || refused(from) || refused(to)) return -1;
 #ifdef _WIN32
 	wchar_t* a = wide(from);
 	wchar_t* b = wide(to);
@@ -170,8 +184,10 @@ static int h_truncate(void* ctx, const char* path, long long size) {
 	host_ops++;
 	if (refused(path)) return -1;
 #ifdef _WIN32
-	FILE* f = h_open(ctx, path, "r+b");
+	wchar_t* p = wide(path);
+	FILE* f = _wfopen(p, L"r+b");		// past fail_write: the host may cut what it does not open
 	int r;
+	free(p);
 	if (!f) return -1;
 	r = _chsize_s(_fileno(f), size) ? -1 : 0;
 	fclose(f);
@@ -291,7 +307,11 @@ static int h_exact(void* ctx, const char* path) {
 	return res;
 }
 
-static const vfHost host = {NULL, h_open, h_mkdir, h_rename, h_replace, h_remove, h_truncate, h_kind, h_empty, h_settime, h_stat, h_exact};
+static unsigned int h_clock(void* ctx) {
+	return now_ms;
+}
+
+static const vfHost host = {NULL, h_open, h_mkdir, h_rename, h_replace, h_remove, h_truncate, h_kind, h_empty, h_settime, h_stat, h_exact, h_clock};
 
 // remove a host tree for good
 static void rm_tree(const char* path) {
@@ -1357,6 +1377,462 @@ static void sc_hostfail(void) {
 	check_guest("hostfail after");
 	s_remount("hostfail remount");
 	s_end();
+}
+
+static void ticks(int n) {
+	while (n-- > 0) {
+		now_ms += 20;
+		vfat_tick(gvf);
+	}
+}
+
+static char last_names[400];
+static int last_what;
+
+static void note_last(const char* folder, const char* names, int what) {
+	snprintf(last_names, sizeof(last_names), "%s", names);
+	last_what = what;
+}
+
+static void s_patch(const char* p, int off, int len) {
+	char fp[1100];
+	FIL f;
+	UINT w;
+	int m = m_find(p);
+	fpath(fp, sizeof(fp), p);
+	fill_rand(model[m].data + off, len);
+	f_open(&f, fp, FA_OPEN_EXISTING | FA_WRITE);
+	f_lseek(&f, off);
+	f_write(&f, model[m].data + off, len, &w);
+	f_close(&f);
+}
+
+static void told_of(const char* when, const char* names, int what) {
+	const char* why = "";
+	int k = 0;
+	int r = vfat_news(gvf, &why, &k);
+	if ((r != (names ? 2 : 0)) || (names && (strcmp(why, names) || (k != what)))) fail("retry: %s: told %i \"%s\" %i", when, r, why, k);
+}
+
+// what the host does not give is never taken for zeros, a file changed there meanwhile is not
+// mixed into the guest's, and a moved file's new content is told lost
+static void sc_retry_reads(void) {
+	static const char edited[] = "edited on the host";
+	char full[1200], fp[1100];
+	unsigned char zero[1024];
+	int m;
+	FILE* f;
+	FIL g;
+	UINT got;
+	vfat_set_last(note_last);
+	s_begin(120, 1);
+	s_write("part.bin", 9000);
+	s_write("letter.bin", 9000);
+	s_write("moved.bin", 9000);
+	ticks(100);
+	fail_pat = "/part.bin";
+	s_patch("part.bin", 0, 600);
+	memset(zero, 0, sizeof(zero));
+	m = m_find("part.bin");
+	fpath(fp, sizeof(fp), "part.bin");
+	f_open(&g, fp, FA_OPEN_EXISTING | FA_WRITE);
+	f_lseek(&g, 4096);
+	f_write(&g, zero, sizeof(zero), &got);
+	f_close(&g);
+	memset(model[m].data + 4096, 0, sizeof(zero));
+	fail_read = "/part.bin";		// after them: the guest reads the sectors it writes part of
+	ticks(30);
+	told_of("unreadable", "part.bin", VFN_MEMORY);
+	snprintf(full, sizeof(full), "%s/part (recovered).bin", sroot);
+	if (h_kind(NULL, full)) fail("retry: a copy of what cannot be read");
+	fail_pat = fail_read = NULL;
+	ticks(3000);
+	check_host(sroot, "retry unreadable");
+	// the program that held it saves it, shorter
+	fail_pat = "/letter.bin";
+	s_patch("letter.bin", 100, 600);
+	ticks(30);
+	told_of("held", "letter.bin", VFN_COPY);
+	snprintf(full, sizeof(full), "%s/letter.bin", sroot);
+	f = h_open(NULL, full, "rb");
+	fclose(f);
+	fail_pat = NULL;
+	f = h_open(NULL, full, "wb");
+	fwrite(edited, 1, sizeof(edited), f);
+	fclose(f);
+	fail_open = "/letter (recovered)";	// the copy held in its turn
+	ticks(300);
+	if (!vfat_pending(gvf)) fail("retry: a version beside with no copy to make it of");
+	fail_open = NULL;
+	ticks(3000);
+	told_of("beside", "letter.bin", VFN_BESIDE);
+	// refused at the very next sync: news again
+	fail_pat = "/letter (2).bin";
+	s_patch("letter.bin", 0, 20);
+	ticks(30);
+	told_of("right after", "letter.bin", VFN_COPY);
+	fail_pat = NULL;
+	ticks(3000);
+	// one the guest left bytes past the end of, in place since: another file's sync has no business with it
+	s_write("tail.bin", 1024);
+	fpath(fp, sizeof(fp), "tail.bin");
+	f_open(&g, fp, FA_OPEN_EXISTING | FA_WRITE);
+	f_lseek(&g, 1000);
+	f_truncate(&g);
+	f_close(&g);
+	model[m_find("tail.bin")].size = 1000;
+	ticks(100);
+	fail_open = "/tail.bin";
+	s_write("another.bin", 100);
+	ticks(30);
+	told_of("not touched", NULL, 0);
+	fail_open = NULL;
+	ticks(300);
+	if (!file_eq(full, (const unsigned char*)edited, sizeof(edited))) fail("retry: the host's own version went");
+	snprintf(full, sizeof(full), "%s/letter (2).bin", sroot);
+	if (!file_eq(full, model[m_find("letter.bin")].data, 9000)) fail("retry: the version beside is mixed");
+	check_guest("retry beside");
+	s_patch("letter.bin", 0, 50);
+	ticks(30);
+	if (!file_eq(full, model[m_find("letter.bin")].data, 9000)) fail("retry: the version beside is spoiled later");
+	// zeros alone written over what cannot be read; then deleted, changed on the host meanwhile
+	s_write("zero.bin", 9000);
+	ticks(100);
+	fail_open = "/zero.bin";
+	m = m_find("zero.bin");
+	fpath(fp, sizeof(fp), "zero.bin");
+	f_open(&g, fp, FA_OPEN_EXISTING | FA_WRITE);
+	f_write(&g, zero, sizeof(zero), &got);
+	f_close(&g);
+	memset(model[m].data, 0, sizeof(zero));
+	ticks(30);
+	told_of("zeros", "zero.bin", VFN_MEMORY);
+	ticks(300);
+	if (!vfat_pending(gvf)) fail("retry: zeros forgotten at the second try");
+	fail_open = NULL;
+	snprintf(full, sizeof(full), "%s/zero.bin", sroot);
+	f = h_open(NULL, full, "wb");
+	fwrite(edited, 1, sizeof(edited), f);
+	fclose(f);
+	s_del("zero.bin");
+	ticks(30);
+	told_of("kept", "zero.bin", VFN_KEPT);
+	s_write("other.bin", 100);
+	ticks(30);
+	fail_pat = "ero.bin";
+	s_write("zero.bin", 3000);
+	ticks(30);
+	told_of("new of that name", "zero.bin", VFN_MEMORY);
+	fail_pat = NULL;
+	ticks(3000);
+	// its copy is held as the volume goes: not lost
+	s_write("held.bin", 9000);
+	ticks(100);
+	fail_pat = "/held.bin";
+	s_patch("held.bin", 100, 600);
+	ticks(30);
+	told_of("to be held", "held.bin", VFN_COPY);
+	snprintf(full, sizeof(full), "%s/held.bin", sroot);
+	fail_pat = NULL;
+	f = h_open(NULL, full, "wb");
+	fwrite(edited, 1, sizeof(edited), f);
+	fclose(f);
+	fail_open = "/held (recovered)";
+	// its new folder refused, no room for a copy
+	fail_pat = "/newdir";
+	fail_pat2 = "~f";
+	s_mkdir("newdir");
+	s_ren("moved.bin", "newdir/moved.bin");
+	s_patch("newdir/moved.bin", 0, 600);
+	ticks(30);
+	told_of("moved", "newdir, newdir/moved.bin", VFN_MEMORY | VFN_MOVED);
+	last_what = 0;
+	f_unmount("");
+	vfat_leave(gvf);
+	vfat_free(gvf);
+	if (!(last_what & VFN_LOST) || !strstr(last_names, "newdir/moved.bin")) fail("retry: a moved file told \"%s\" %i", last_names, last_what);
+	if (strstr(last_names, "held.bin")) fail("retry: lost with its copy there: \"%s\"", last_names);
+	fail_pat = fail_pat2 = fail_open = NULL;
+	vfat_set_last(NULL);
+	gvf = mount_folder(sroot, 1);
+	s_end();
+}
+
+// how many copies of a name's content are in the top level
+static int copies_of(const char* stem, const unsigned char* data, unsigned int size) {
+	char full[1200];
+	hList l;
+	int i, n = 0;
+	hl_list(sroot, &l);
+	for (i = 0; i < l.n; i++) {
+		if (strncmp(l.name[i], stem, strlen(stem)) || !strstr(l.name[i], "(recovered)")) continue;
+		snprintf(full, sizeof(full), "%s/%s", sroot, l.name[i]);
+		n += file_eq(full, data, size);
+	}
+	hl_free(&l);
+	return n;
+}
+
+// what the tries cost, and whose the copies are
+static void sc_retry_cost(void) {
+	static unsigned char mine[9000];
+	char full[1200], fp[1100], p[64];
+	const char* why = "";
+	int i, m, k, what = 0;
+	FILE* f;
+	FIL g;
+	UINT got;
+	vfat_set_last(note_last);
+	s_begin(124, 1);
+	s_write("whole.bin", 9000);
+	s_write("held.bin", 40000);
+	s_write("cut.bin", 9000);
+	ticks(100);
+	// opens, but lets nothing take its place: written once, then only the move is tried
+	fail_replace = "/whole.bin";
+	s_del("whole.bin");
+	s_write("filler.bin", 9000);		// in its clusters, so it is written whole
+	s_write("whole.bin", 9000);
+	ticks(30);
+	told_of("whole", "whole.bin", VFN_COPY);
+	m = m_find("whole.bin");
+	news = 0;
+	k = host_ops;
+	ticks(20000);
+	if (news || (host_ops == k)) fail("cost: %i files made, %i operations by the tries", news, host_ops - k);
+	// ...by the host's time, however many frames go by
+	k = host_ops;
+	for (i = 0; i < 100000; i++) vfat_tick(gvf);
+	if (host_ops != k) fail("cost: tries by the frames");
+	fail_replace = NULL;
+	ticks(3100);
+	snprintf(full, sizeof(full), "%s/whole.bin", sroot);
+	if (vfat_pending(gvf) || !file_eq(full, model[m].data, 9000)) fail("cost: not in place");
+	if (copies_of("whole", model[m].data, 9000) != 1) fail("cost: the copy did not stay");
+	// closed to reading too: one open in a try, not one a sector
+	fail_open = "/held.bin";
+	s_patch("held.bin", 0, 20480);
+	ticks(30);
+	opens = 0;
+	ticks(260);
+	if (!vfat_pending(gvf) || !opens || (opens > 8)) fail("cost: %i opens in a try", opens);
+	fail_open = NULL;
+	ticks(6000);
+	// the copy changed by the user, the size kept: theirs, not the machine's
+	fail_pat = "/held.bin";
+	s_patch("held.bin", 0, 600);
+	ticks(30);
+	m = m_find("held.bin");
+	if (copies_of("held", model[m].data, 40000) != 1) fail("cost: no copy");
+	snprintf(full, sizeof(full), "%s/held (recovered).bin", sroot);
+	fill_rand(mine, sizeof(mine));
+	f = h_open(NULL, full, "wb");
+	for (i = 0; i < 40000; i += 8000) fwrite(mine, 1, 8000, f);
+	fclose(f);
+	h_settime(NULL, full, 1700000000);
+	ticks(6000);
+	if (copies_of("held", model[m].data, 40000) != 1) fail("cost: the user's copy taken for the machine's");
+	f = h_open(NULL, full, "rb");
+	if (!f || (fread(fp, 1, 1000, f) != 1000) || memcmp(fp, mine, 1000)) fail("cost: the user's copy written over");
+	if (f) fclose(f);
+	fail_pat = NULL;
+	ticks(3100);
+	// written back as the host has it, with no room for another copy: the one there is of before
+	s_write("undo.bin", 9000);
+	ticks(100);
+	m = m_find("undo.bin");
+	memcpy(mine, model[m].data, 9000);
+	fail_pat = "/undo.bin";
+	s_patch("undo.bin", 0, 512);
+	s_patch("undo.bin", 4096, 512);
+	ticks(30);
+	if (copies_of("undo", model[m].data, 9000) != 1) fail("cost: no copy to undo");
+	fail_pat2 = "~f";
+	fpath(fp, sizeof(fp), "undo.bin");
+	f_open(&g, fp, FA_OPEN_EXISTING | FA_WRITE);
+	f_write(&g, mine, 512, &got);
+	f_close(&g);
+	memcpy(model[m].data, mine, 512);
+	ticks(30);
+	fail_pat2 = NULL;
+	ticks(6000);
+	if (copies_of("undo", model[m].data, 9000) != 1) fail("cost: a copy of before taken for one of now");
+	fail_pat = NULL;
+	ticks(3100);
+	// refused, a file keeps its size
+	fail_write = "/cut.bin";
+	fpath(fp, sizeof(fp), "cut.bin");
+	f_open(&g, fp, FA_OPEN_EXISTING | FA_WRITE);
+	f_lseek(&g, 5000);
+	f_truncate(&g);
+	f_close(&g);
+	m = m_find("cut.bin");
+	ticks(30);
+	snprintf(full, sizeof(full), "%s/cut.bin", sroot);
+	if (!file_eq(full, model[m].data, 9000)) fail("cost: a refused file was cut");
+	model[m].size = 5000;
+	fail_write = NULL;
+	ticks(3100);
+	if (!file_eq(full, model[m].data, 5000)) fail("cost: not cut in the end");
+	while (vfat_news(gvf, &why, &what));
+	// a sync that stops half way forgets no failure: the machine deletes most of it at once
+	for (i = 0; i < 200; i++) {
+		snprintf(p, sizeof(p), "many%03i.bin", i);
+		s_write(p, 100);
+	}
+	ticks(100);
+	fail_moves = 1;
+	s_write("stay.bin", 3000);
+	ticks(30);
+	told_of("before", "stay.bin", VFN_MEMORY);
+	for (i = 0; i < 200; i++) {
+		snprintf(p, sizeof(p), "many%03i.bin", i);
+		s_del(p);
+	}
+	ticks(30);
+	if (!vfat_detached(gvf) || (vfat_news(gvf, &why, &what) != 1)) fail("cost: still following");
+	told_of("detached", "stay.bin", VFN_LOST);
+	fail_moves = 0;
+	vfat_set_last(NULL);
+	s_end();
+}
+
+// refused by the host with nothing written after: tried again by itself and by a flush, a copy
+// kept meanwhile, each file told once, and at the end told as lost
+static void sc_retry(void) {
+	static const char* rec[] = {"keep (recovered).bin", "grow (recovered).bin"};
+	char full[1200], place[1200];
+	int i, m, round;
+	vfat_set_last(note_last);
+	for (round = 0; round < 2; round++) {		// 0: the ticks get it there, 1: a flush
+		s_begin(117 + round, 1);
+		s_write("keep.bin", 9000);
+		s_write("grow.bin", 9000);
+		s_write("other.bin", 100);
+		ticks(100);
+		s_patch("keep.bin", 100, 5000);
+		m = m_find("grow.bin");
+		model[m].data = (unsigned char*)realloc(model[m].data, 40001);
+		model[m].size = 40000;
+		s_patch("grow.bin", 8000, 32000);
+		fail_pat = "/keep.bin";
+		ticks(30);
+		told_of("patched", "keep.bin", VFN_COPY);
+		fail_pat = "/grow.bin";		// keep.bin goes, grow.bin is in place already
+		ticks(300);
+		if (vfat_pending(gvf)) fail("retry: pending after the first");
+		snprintf(full, sizeof(full), "%s/%s", sroot, rec[0]);
+		if (!file_eq(full, model[m_find("keep.bin")].data, 9000)) fail("retry: the first copy");
+		h_remove(NULL, full, 0);
+		s_patch("grow.bin", 0, 20000);
+		s_patch("other.bin", 0, 50);
+		ticks(30);
+		told_of("the other", "grow.bin", VFN_COPY);
+		ticks(5000);
+		told_of("again", NULL, 0);
+		for (i = 0; i < 2; i++) {
+			snprintf(full, sizeof(full), "%s/%s", sroot, rec[i]);
+			if ((h_kind(NULL, full) == 1) != (i == 1)) fail("retry: copies, %s", rec[i]);
+		}
+		if (!file_eq(full, model[m].data, 40000)) fail("retry: the second copy");
+		h_remove(NULL, full, 0);
+		snprintf(place, sizeof(place), "%s/grow.bin", sroot);
+		if (file_eq(place, model[m].data, 40000)) fail("retry: in place too early");
+		fail_pat = NULL;
+		if (round) vfat_flush(gvf);
+		else ticks(3000);
+		if (vfat_pending(gvf)) fail("retry: still pending %i", vfat_pending(gvf));
+		check_host(sroot, "retry after");
+		check_guest("retry after");
+		// refused to the end: nothing holds it but the volume
+		s_write("last.bin", 3000);
+		fail_pat = "last";
+		ticks(30);
+		told_of("new", "last.bin", VFN_MEMORY);
+		last_what = 0;
+		f_unmount("");
+		vfat_leave(gvf);
+		fail_pat = NULL;		// too late: the folder may have been read again by now
+		vfat_free(gvf);
+		if ((last_what != VFN_LOST) || strcmp(last_names, "last.bin")) fail("retry: at the end told \"%s\" %i", last_names, last_what);
+		snprintf(full, sizeof(full), "%s/last.bin", sroot);
+		if (h_kind(NULL, full)) fail("retry: written after the flush");
+		gvf = mount_folder(sroot, 1);
+		s_end();
+	}
+	vfat_set_last(NULL);
+
+	// two files of one name, and a copy from before is not taken for one of the content now
+	s_begin(119, 1);
+	s_write("docs/same.bin", 9000);
+	s_write("games/same.bin", 9000);
+	ticks(100);
+	fail_pat = "/same.bin";
+	s_patch("docs/same.bin", 0, 3000);
+	s_patch("games/same.bin", 0, 3000);
+	ticks(30);
+	told_of("one name", "docs/same.bin, games/same.bin", VFN_COPY);
+	fail_pat = NULL;
+	ticks(300);
+	s_patch("docs/same.bin", 0, 9000);
+	ticks(30);
+	m = m_find("docs/same.bin");
+	model[m].data = (unsigned char*)realloc(model[m].data, 20001);
+	model[m].size = 20000;
+	s_patch("docs/same.bin", 9000, 11000);
+	ticks(30);
+	fail_pat = "/same.bin";
+	model[m].size = 9000;
+	{
+		char fp[1100];
+		FIL f;
+		fpath(fp, sizeof(fp), "docs/same.bin");
+		f_open(&f, fp, FA_OPEN_EXISTING | FA_WRITE);
+		f_lseek(&f, 9000);
+		f_truncate(&f);
+		f_close(&f);
+	}
+	ticks(30);
+	told_of("cut", "docs/same.bin", VFN_COPY);
+	{
+		hList l;
+		int fresh = 0;
+		hl_list(sroot, &l);
+		for (i = 0; i < l.n; i++) {
+			if (!strstr(l.name[i], "(recovered)")) continue;
+			snprintf(full, sizeof(full), "%s/%s", sroot, l.name[i]);
+			if (file_eq(full, model[m].data, 9000)) fresh++;
+			h_remove(NULL, full, 0);
+		}
+		hl_free(&l);
+		if (!fresh) fail("retry: the copy is an old one");
+	}
+	fail_pat = NULL;
+	ticks(3000);
+	check_host(sroot, "retry one name");
+	// neither in place nor to a copy's name: no temporary files left behind by each try
+	fail_moves = 1;
+	s_write("stay.bin", 5000);
+	ticks(20000);
+	told_of("no moves", "stay.bin", VFN_MEMORY);
+	{
+		hList l;
+		hl_list(sroot, &l);
+		for (i = 0; i < l.n; i++)
+			if (!strncmp(l.name[i], ".xpeccy", 7)) fail("retry: left %s", l.name[i]);
+		hl_free(&l);
+	}
+	// looked at by a refresh, it stays and is still owed
+	vfat_flush(gvf);
+	fail_moves = 0;
+	f_unmount("");
+	vfat_free(gvf);
+	snprintf(full, sizeof(full), "%s/stay.bin", sroot);
+	if (!file_eq(full, model[m_find("stay.bin")].data, 5000)) fail("retry: not written at the end");
+	gvf = mount_folder(sroot, 1);
+	s_end();
+	sc_retry_reads();
+	sc_retry_cost();
 }
 
 // the root entry of an 8.3 name, through the volume itself: 0 if not found
@@ -2578,7 +3054,7 @@ static int run_scenarios(const char* root) {
 	static const struct { const char* name; void (*fn)(void); } list[] = {
 		{"swap", sc_swap}, {"replace", sc_replace}, {"fragment", sc_fragment}, {"bigdir", sc_bigdir},
 		{"nested", sc_nested}, {"format", sc_format}, {"open", sc_open}, {"names", sc_names},
-		{"trash", sc_trash}, {"unknown", sc_unknown}, {"readonly", sc_readonly}, {"hostfail", sc_hostfail},
+		{"trash", sc_trash}, {"unknown", sc_unknown}, {"readonly", sc_readonly}, {"hostfail", sc_hostfail}, {"retry", sc_retry},
 		{"halfmove", sc_halfmove}, {"retype", sc_retype}, {"hold", sc_hold}, {"pin", sc_pin}, {"newdir", sc_newdir},
 		{"flush", sc_flush}, {"bigfile", sc_bigfile}, {"parked", sc_parked}, {"cap", sc_cap},
 		{"outside", sc_outside}, {"sameslot", sc_sameslot}, {"refresh", sc_refresh}, {"refresh_grow", sc_refresh_grow},

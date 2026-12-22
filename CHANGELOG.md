@@ -26,11 +26,25 @@ before that point is upstream's history and is not repeated here.
     of people you do not know.
   - A message or question shown on the host's side while a file opens, such as the one about
     hardware a snapshot needs, no longer disconnects the guests.
+  - A new disk the host makes, and a tape or disk the host ejects, now change for the guests too.
+    Before, a guest on a Beta Disk machine was disconnected, and one on a +3 did not get the disk.
 - **Bezel**: a window whose bezel does not fit the screen keeps its size and zoom after a
   restart, and None gives the usual size back.
 - **SZX snapshots, RZX recordings and Debugger sessions**: Xpeccy+ asks before it opens a file
   on another computer that a snapshot, recording or session from someone else uses, and no longer
   opens Windows shortcuts (`.lnk`) named in a snapshot or session.
+- **Folder as a disk**: a file that could not be saved, for example because another program had it
+  open, is tried again until it is saved, also when you eject the folder or close Xpeccy+. A
+  **(recovered)** copy is kept meanwhile, and each new failure is reported. Paths longer than 260
+  characters work on Windows.
+- **SZX snapshots**: a tape or disk that a snapshot carries without a file name gets the
+  snapshot's name, and Save asks where to put it. Changes saved to it before could be lost when
+  the snapshot was opened again.
+- **TAP files**: a tape with a block too long for a `.tap` is no longer saved as a broken file, and
+  no longer crashes Xpeccy+; a message offers WAV instead.
+- **Video recording**: changing the sound rate while recording no longer puts the sound out of step,
+  recordings longer than 6 hours keep all of their sound, and if FFmpeg fails, what was recorded
+  is kept.
 
 ## 2026.12 - 2026-12-20
 

@@ -473,6 +473,8 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain =
 		Floppy* flp = comp->dif->flp[i];
 		if (flp->insert && flp->path)
 			disk[i] = link(flp->path);
+		else if (flp->insert && plain)		// made here and not saved yet: guests are to have it too
+			disk[i] = link_plain((comp->dif->type == DIF_P3DOS) ? "new disk.dsk" : "new disk.trd");
 		dptr[i] = disk[i].isEmpty() ? NULL : disk[i].constData();
 	}
 	QByteArray tbytes;
@@ -480,7 +482,13 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain =
 	szxCarry dc[4];
 	memset(&tc, 0, sizeof(tc));
 	memset(dc, 0, sizeof(dc));
-	if (carry) {
+	int foreign = 0;	// names a file from elsewhere gave: so they stay after a load of this one
+	int nameless = 0;	// ...of those, made up here: with no file its link leads nowhere, so carried whatever is asked
+	for (int slot = 0; slot < 5; slot++) {
+		if (media_foreign(comp, slot)) foreign |= 1 << slot;
+		if (media_nameless(comp, slot)) nameless |= 1 << slot;
+	}
+	if (carry || ((nameless >> 4) & 1)) {
 		QString ext;
 		if (!tape.isEmpty()) tbytes = carry_tape(comp, &ext);
 		if (!tbytes.isEmpty()) {
@@ -488,26 +496,23 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain =
 			tc.size = tbytes.size();
 			strncpy(tc.ext, ext.toLatin1().constData(), sizeof(tc.ext) - 1);
 		}
-		int plus3 = comp->dif && (comp->dif->type == DIF_P3DOS);
-		for (int i = 0; (i < 4) && comp->dif && ((comp->dif->type == DIF_BDI) || (plus3 && (i < 2))); i++) {
-			if (!dptr[i]) continue;
-			dc[i].data = plus3 ? dsk_build(comp->dif->flp[i], &dc[i].size) : udi_build(comp->dif->flp[i], &dc[i].size);
-			strcpy(dc[i].ext, plus3 ? "dsk" : "udi");
-		}
 	}
-	int foreign = 0;	// names a file from elsewhere gave: so they stay after a load of this one
-	for (int slot = 0; slot < 5; slot++)
-		if (media_foreign(comp, slot)) foreign |= 1 << slot;
+	int plus3 = comp->dif && (comp->dif->type == DIF_P3DOS);
+	for (int i = 0; (i < 4) && comp->dif && ((comp->dif->type == DIF_BDI) || (plus3 && (i < 2))); i++) {
+		if (!dptr[i] || !(carry || ((nameless >> i) & 1))) continue;
+		dc[i].data = plus3 ? dsk_build(comp->dif->flp[i], &dc[i].size) : udi_build(comp->dif->flp[i], &dc[i].size);
+		strcpy(dc[i].ext, plus3 ? "dsk" : "udi");
+	}
 	szx_set_carry(&tc, dc);
 	szx_set_links(tape.isEmpty() ? NULL : tape.constData(), dptr);
-	szx_set_foreign(foreign);
+	szx_set_foreign(foreign, nameless);
 	szx_set_machine(conf.macId.c_str());
 	szx_set_plain_card(plain);
 	int res = szx_build(comp, b);
 	szx_set_plain_card(0);
 	szx_set_links(NULL, NULL);
 	szx_set_carry(NULL, NULL);
-	szx_set_foreign(0);
+	szx_set_foreign(0, 0);
 	for (int i = 0; i < 4; i++)
 		free((void*)dc[i].data);
 	return res;

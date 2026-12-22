@@ -253,12 +253,14 @@ void szx_media_link(int kind, int drive, const unsigned char* src, size_t n) {
 }
 
 // the medium's name came with a file from elsewhere, from our own record (szx_ext.c)
-void szx_media_foreign(int kind, int drive) {
+void szx_media_foreign(int kind, int drive, int nameless) {
 	int i;
 	for (i = 0; i < szx_med_count; i++) {
 		szxMedia* m = &szx_med[i];
-		if ((m->kind == kind) && ((kind == SZX_MED_TAPE) || (m->drive == drive)))
+		if ((m->kind == kind) && ((kind == SZX_MED_TAPE) || (m->drive == drive))) {
 			m->foreign = 1;
+			m->nameless = nameless;
+		}
 	}
 }
 
@@ -935,14 +937,21 @@ void szx_set_carry(const szxCarry* tape, const szxCarry* disks) {
 }
 
 static int szx_foreign_mask = 0;
+static int szx_nameless_mask = 0;
 
-void szx_set_foreign(int mask) {
+void szx_set_foreign(int mask, int nameless) {
 	szx_foreign_mask = mask;
+	szx_nameless_mask = nameless;
 }
 
 int szx_foreign_of(int kind, int drive) {
 	int bit = (kind == SZX_MED_TAPE) ? 4 : (drive & 3);
 	return (szx_foreign_mask >> bit) & 1;
+}
+
+int szx_nameless_of(int kind, int drive) {
+	int bit = (kind == SZX_MED_TAPE) ? 4 : (drive & 3);
+	return (szx_nameless_mask >> bit) & 1;
 }
 
 const char* szx_carried_link(int kind, int drive) {

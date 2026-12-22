@@ -76,14 +76,9 @@ int saveHobetaFile(Floppy* flp,int num,const char* dir) {
 	if (dsc.name[0] == 0x00) return ERR_TRD_SNF;
 	unsigned char buf[0x10000];
 	if (!diskGetSectorsData(flp,dsc.trk, dsc.sec+1, buf, dsc.slen)) return ERR_TRD_SNF;	// get file data
-	char name[9];
-	memcpy(name, dsc.name, 8);
-	cutSpaces(name);
-	char path[strlen(dir) + 16];
-	strcpy(path, dir);		// dir/name.$e
-	strcat(path, SLASH);
-	strcat(path, name);
-	strcat(path, ".$");
-	strncat(path, (char*)&dsc.ext, 1);
-	return saveHobeta(dsc, (char*)buf, path);
+	const char ext[3] = {'$', (char)dsc.ext, 0};
+	char* path = disk_host_path(dir, (const char*)dsc.name, ext);
+	int err = path ? saveHobeta(dsc, (char*)buf, path) : ERR_CANT_OPEN;
+	free(path);
+	return err;
 }

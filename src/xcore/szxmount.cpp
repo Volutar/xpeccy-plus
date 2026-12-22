@@ -22,9 +22,10 @@
 static QString carriedTapeName;
 static QString carriedTapeExt;
 static QByteArray carriedTape;
+static unsigned carriedTapeGen = 0;	// the tape it went in as: another of that name is not it
 
 QByteArray szx_carried_tape(const QString& path, QString* ext) {
-	if (carriedTape.isEmpty() || (path != carriedTapeName)) return QByteArray();
+	if (carriedTape.isEmpty() || (path != carriedTapeName) || (conf.zx->tape->gen != carriedTapeGen)) return QByteArray();
 	if (ext) *ext = carriedTapeExt;
 	return carriedTape;
 }
@@ -95,10 +96,15 @@ bool media_session(Computer* comp, int slot) {
 static struct {
 	bool on;
 	unsigned gen;
+	bool nameless;
 } foreignMedia[5];
 
 bool media_foreign(Computer* comp, int slot) {
 	return foreignMedia[slot].on && (foreignMedia[slot].gen == media_gen(comp, slot));
+}
+
+bool media_nameless(Computer* comp, int slot) {
+	return media_foreign(comp, slot) && foreignMedia[slot].nameless;
 }
 
 static QString elsewhere_root() {
@@ -319,7 +325,7 @@ static QString szx_host_base(const QString& link) {
 	return (base.isEmpty() || szx_device_name(base)) ? QString("image") : base;
 }
 
-// a file written for the drive, removed unless it is kept as the drive's own
+// a file written for the drive to read, removed after
 struct szxTemp {
 	QString path;
 	~szxTemp() {if (!path.isEmpty()) QFile::remove(path);}
@@ -370,25 +376,26 @@ int szx_mount(Computer* comp, const QString& snap) {
 			xlog(XLG_FILE, XLL_WARN, "szx: a carried %s of type \"%.15s\", not one this machine reads", (m->kind == SZX_MED_TAPE) ? "tape" : "disk", m->ext);
 			continue;
 		}
-		const bool linked = m->data && !link.isEmpty();
+		// one with no name gets a name beside the snapshot, for the Save dialog
+		const bool nameless = m->data && (link.isEmpty() || m->nameless);
+		if (m->data && link.isEmpty()) {
+			QString file = snap.isEmpty() ? QString((m->kind == SZX_MED_TAPE) ? "tape" : "disk") : szx_host_base(snap);
+			if (m->kind != SZX_MED_TAPE) file += QString("-%1").arg(QChar('a' + m->drive));
+			file += "." + ext;
+			link = (szx_session || snap.isEmpty()) ? elsewhere_name(slot, file) : QFileInfo(snap).dir().filePath(file);
+		}
 		const char* in = media_path(comp, slot);
-		const bool byBytes = szx_exact || media_elsewhere(link);	// such a name has no file
-		const bool inPlace = linked
+		const bool byBytes = szx_exact || nameless || media_elsewhere(link);	// such a name has no file
+		const bool inPlace = m->data
 			&& (byBytes ? szx_holds(comp, m, link) : (in && *in && szx_same_file(QString::fromLocal8Bit(in), link)));
 		if (inPlace) {
 			path = name = link;		// in its place already
-		} else if (linked) {
+		} else if (m->data) {
 			QString err;
 			path = arc_temp_file(szx_host_base(link) + "." + ext, &err);
 			name = link;
-			if (foreign)
+			if (foreign && !nameless)
 				xlog(XLG_FILE, XLL_INFO, "szx: %s is a name from elsewhere: saved through the Save dialog", m->path);
-		} else if (m->data) {
-			QString base = snap.isEmpty() ? QString((m->kind == SZX_MED_TAPE) ? "tape" : "disk") : szx_host_base(snap);
-			if (m->kind != SZX_MED_TAPE) base += QString("-%1").arg(QChar('a' + m->drive));
-			// a file's own stays, as the drive's file a save goes to; a session's goes at exit
-			QString err;
-			path = szx_session ? arc_temp_file(base + "." + ext, &err) : QDir::temp().filePath(base + "." + ext);
 		} else if (shortcut) {
 			xlog(XLG_FILE, XLL_WARN, "szx: %s is a shortcut, not opened", m->path);
 			continue;
@@ -416,7 +423,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		bool fresh = m->data && (path != name);
 		szxTemp temp;
 		if (fresh) {
-			if (szx_session || !name.isEmpty()) temp.path = path;	// a file of our temporary folder's
+			temp.path = path;	// of our temporary folder
 			QFile file(path);
 			if (!file.open(QIODevice::WriteOnly) || (file.write((const char*)m->data, m->size) != (qint64)m->size)) {
 				xlog(XLG_FILE, XLL_WARN, "szx: cannot write the carried image to %s", path.toLocal8Bit().constData());
@@ -449,10 +456,11 @@ int szx_mount(Computer* comp, const QString& snap) {
 				if (!szx_exact && (replace_ok(comp, inf, 0) != ERR_OK)) continue;
 				if (inf->load(comp, local.toLocal8Bit().data(), 0) != ERR_OK) continue;
 				if (local != as) media_rename(comp, local, as);
-				if (fresh && !name.isEmpty()) {
+				if (fresh) {
 					carriedTapeName = as;
 					carriedTapeExt = ext;
 					carriedTape = QByteArray((const char*)m->data, (int)m->size);
+					carriedTapeGen = comp->tape->gen;
 				}
 			}
 			if (m->block < comp->tape->blkCount) {
@@ -478,7 +486,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 				if (!szx_session) disk_boot(comp, drv, inf->id);
 				if (fresh && !szx_session) {
 					carried |= 1 << drv;
-					if (!name.isEmpty() && !arc_exists(name)) gone |= 1 << drv;
+					if (!nameless && !arc_exists(name)) gone |= 1 << drv;	// a nameless one never had a file
 				}
 			}
 			flp->protect = m->protect ? 1 : 0;
@@ -490,10 +498,8 @@ int szx_mount(Computer* comp, const QString& snap) {
 		if (szx_session && fresh)
 			sessionMedia[slot] = {true, media_gen(comp, slot), QByteArray((const char*)m->data, (int)m->size)};
 		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
-		if ((foreign && fresh && !name.isEmpty()) || (m->foreign && fresh && !szx_session))
-			foreignMedia[slot] = {true, media_gen(comp, slot)};
-		// read whole, and the drive has the name; with none it is the drive's file
-		if (name.isEmpty()) temp.path.clear();
+		if (fresh && !szx_session && (foreign || m->foreign || nameless))
+			foreignMedia[slot] = {true, media_gen(comp, slot), nameless};
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
 			asRaw.constData(), fresh ? " (carried)" : "");
 	}

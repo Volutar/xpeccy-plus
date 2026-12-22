@@ -211,14 +211,6 @@ int p3_free_blocks(p3Disk* dsk, p3File* files, int cnt) {
 	return (used < dsk->blocks) ? dsk->blocks - used : 0;
 }
 
-// a name the host takes: what Windows refuses replaced, trailing spaces cut
-static void p3_host_name(const char* src, char* dst) {
-	int n = 0;
-	for (; *src; src++) dst[n++] = strchr("\\/:*?\"<>|", *src) ? '_' : *src;
-	while ((n > 0) && (dst[n - 1] == ' ')) n--;
-	dst[n] = 0;
-}
-
 // The data alone, or the whole file when it has no header: name.ext in dir
 int p3_save_raw(Floppy* flp, p3Disk* dsk, p3File* f, const char* dir) {
 	int size = f->records * 128;
@@ -228,13 +220,9 @@ int p3_save_raw(Floppy* flp, p3Disk* dsk, p3File* f, const char* dir) {
 	if (got < 0) {
 		err = ERR_TRD_SNF;
 	} else {
-		char name[9];
-		char ext[4];
-		p3_host_name(f->name, name);
-		p3_host_name(f->ext, ext);
-		char path[strlen(dir) + 16];
-		sprintf(path, "%s%s%s%s%s", dir, SLASH, name, *ext ? "." : "", ext);
-		FILE* file = fopen(path, "wb");
+		char* path = disk_host_path(dir, f->name, f->ext);
+		FILE* file = path ? fopen(path, "wb") : NULL;
+		free(path);
 		if (!file) {
 			err = ERR_CANT_OPEN;
 		} else {
@@ -285,11 +273,10 @@ int p3_save_hobeta(Floppy* flp, p3Disk* dsk, p3File* f, const char* dir) {
 		dsc.slen = slen;		// the autostart line after a program counts too
 		dsc.sec = 0;
 		dsc.trk = 0;
-		char name[9];
-		p3_host_name(f->name, name);
-		char path[strlen(dir) + 16];
-		sprintf(path, "%s%s%s.$%c", dir, SLASH, name, dsc.ext);
-		err = saveHobeta(dsc, (char*)data, path);
+		const char ext[3] = {'$', (char)dsc.ext, 0};
+		char* path = disk_host_path(dir, f->name, ext);
+		err = path ? saveHobeta(dsc, (char*)data, path) : ERR_CANT_OPEN;
+		free(path);
 	}
 	free(buf);
 	return err;
