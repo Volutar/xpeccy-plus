@@ -23,6 +23,7 @@
 #include "serial.h"
 #include "../libxpeccy/xreplay.h"
 #include "vfat_scan.h"
+#include "pathways.h"
 #include "vscalers.h"
 #include "sysnext.h"
 #include "npsync.h"
@@ -896,19 +897,27 @@ std::string div_esx_release_of(const unsigned char* img) {
 
 // a name in a folder, matched without regard to case when the exact one is not
 // there: a card copied from a release's zip has sys/esxdos.sys, which a
-// case-sensitive file system does not find as SYS/ESXDOS.SYS
-static QString esx_entry(const QString& dir, const QString& name) {
+// case-sensitive file system does not find as SYS/ESXDOS.SYS. Empty when there is none
+static QString esx_entry(PathWays* ways, const QString& dir, const QString& name) {
 	QString path = dir + "/" + name;
-	if (QFileInfo::exists(path)) return path;
-	const QStringList all = QDir(dir).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot);
-	for (const QString& ent : all)
-		if (!ent.compare(name, Qt::CaseInsensitive)) return dir + "/" + ent;
-	return path;
+	if (!path_taken(path)) {
+		path.clear();
+		for (const QString& ent : path_names(dir)) {
+			if (ent.compare(name, Qt::CaseInsensitive)) continue;
+			path = dir + "/" + ent;
+			break;
+		}
+		if (path.isEmpty()) return path;
+	}
+	return ways->leftOut(path) ? QString() : path;
 }
 
 std::string div_esx_card_release(const std::string& folder) {
 	QString top = QString::fromLocal8Bit(folder.c_str());
-	QString path = esx_entry(esx_entry(top, "SYS"), "ESXDOS.SYS");
+	PathWays ways(top);
+	QString path = esx_entry(&ways, top, "SYS");
+	if (!path.isEmpty()) path = esx_entry(&ways, path, "ESXDOS.SYS");
+	if (path.isEmpty()) return std::string();
 	QByteArray sys = esx_file(path, 0x10000);
 	if (sys.isEmpty()) return std::string();
 	for (int i = 0; div_esx_releases[i]; i++) {

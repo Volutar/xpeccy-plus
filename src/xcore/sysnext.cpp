@@ -23,6 +23,7 @@
 
 #include "sysnext.h"
 #include "vfat_scan.h"
+#include "pathways.h"
 #include "xcore.h"
 #include "../libxpeccy/defines.h"
 
@@ -242,15 +243,26 @@ bool sn_make_image(const QString& dir, const QString& file, qint64 size, QString
 	return ok;
 }
 
+#define SN_ROM	"machines/next/enNextZX.rom"	// what tells a System/Next
+
+static bool sn_has_rom(PathWays* ways) {
+	const QString rom = ways->picked() + "/" SN_ROM;
+	return !ways->leftOut(rom) && QFileInfo(rom).isFile();
+}
+
+static bool sn_has_rom(const QString& dir) {
+	PathWays ways(dir);
+	return sn_has_rom(&ways);
+}
+
 bool sn_card_ok(const QString& path) {
-	static const char* rom = "machines/next/enNextZX.rom";
 	QFileInfo inf(path);
-	if (inf.isDir()) return QFileInfo(path + "/" + rom).isFile();
+	if (inf.isDir()) return sn_has_rom(path);
 	if (!inf.isFile()) return false;
 	SDCard* sdc = sdcCreate();
 	if (!sdc) return false;
 	sdcSetImage(sdc, path.toLocal8Bit().constData());
-	bool ok = sdc_has_file(sdc, rom) != 0;
+	bool ok = sdc_has_file(sdc, SN_ROM) != 0;
 	sdcDestroy(sdc);
 	return ok;
 }
@@ -264,7 +276,8 @@ static QString sn_system_root() {
 }
 
 static bool sn_system_ready(const QString& dir) {
-	return QFileInfo(dir + ".ok").isFile() && QFileInfo(dir + "/machines/next/enNextZX.rom").isFile();
+	PathWays ways(dir);
+	return !ways.leftOut(dir + ".ok") && QFileInfo(dir + ".ok").isFile() && sn_has_rom(&ways);
 }
 
 // the newest release unpacked and checked, empty if none
@@ -293,7 +306,7 @@ static QString sn_system_make(const snRelease& rel, QString* err) {
 	QString sum;
 	if (bad) {
 		// said why in *err
-	} else if (!QFileInfo(root + "/machines/next/enNextZX.rom").isFile()) {
+	} else if (!QFileInfo(root + "/" SN_ROM).isFile()) {
 		*err = QDir::toNativeSeparators(rel.local) + " is not a System/Next release";
 		bad = true;
 	} else if (!known && rel.checked() && ((sum = sn_tree_hash(root)) != rel.treeSha)) {
@@ -322,7 +335,7 @@ QString sn_system_dir(QString* err) {
 	err->clear();
 	if (!conf.path.nextSystem.empty()) {
 		QString dir = QString::fromLocal8Bit(conf.path.nextSystem.c_str());
-		if (QFileInfo(dir + "/machines/next/enNextZX.rom").isFile()) return dir;
+		if (sn_has_rom(dir)) return dir;
 		*err = "There is no System/Next in " + QDir::toNativeSeparators(dir);
 		return QString();
 	}
@@ -348,7 +361,7 @@ QString sn_system_dir(QString* err) {
 	}
 	// last: a folder there may be someone's card, booted and changed since
 	QString beside = QString::fromLocal8Bit(conf.path.sysnextDir.c_str());
-	if (!beside.isEmpty() && QFileInfo(beside + "/machines/next/enNextZX.rom").isFile()) {
+	if (!beside.isEmpty() && sn_has_rom(beside)) {
 		err->clear();
 		return beside;
 	}

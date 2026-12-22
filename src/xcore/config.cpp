@@ -1045,7 +1045,7 @@ void loadConfig() {
 		compSetHardware(conf.zx, "Dummy");
 	}
 	conf.bookmarkList.clear();
-	conf.recentList.clear();
+	recent_clear();
 	conf.gpctrl->presets.clear();
 	fm_clear();
 	QColor col;
@@ -1717,8 +1717,7 @@ void loadConfig() {
 						}
 					}
 					if (pnam == "filedialog.places") conf.fdlg.side = (arg.i >= 0) ? arg.i : -1;
-					if ((pnam == "recent") && (conf.recentList.size() < RECENT_MAX))
-						conf.recentList.append(QString::fromLocal8Bit(pval.c_str()));
+					if (pnam == "recent") recent_load(QString::fromLocal8Bit(pval.c_str()));
 					if (pnam=="savepaths") conf.storePaths = arg.b;
 					if (pnam == "fdcturbo") setFlagBit(arg.b, &fdcFlag, FDC_FAST);
 					if (pnam == "folder.write") conf.fold.rw = arg.b;

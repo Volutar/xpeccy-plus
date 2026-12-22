@@ -27,7 +27,7 @@
 #undef TS_NONE
 
 #include "../libxpeccy/filetypes/szx.h"
-#include "../xcore/pathlinks.h"
+#include "../xcore/pathways.h"
 #include "../xcore/szxmount.h"
 
 static QMutex dlkMutex;
@@ -42,37 +42,20 @@ struct dlkLink {
 };
 typedef QList<dlkLink> dlkLinks;
 
-// The ways from one folder's listing. What they need is found at its first link or shortcut
-struct dlkWays {
-	QString dir;
-	QString where;		// the last network name on the way to the folder; a local one: the folder
-	QStringList known;	// the shares to go through: the user's and those on the way to the folder
-	PathLinks seen;
-	bool ready = false;
+static QStringList dlk_known() {
+	QMutexLocker lk(&dlkMutex);
+	return dlkShares;
+}
 
-	void start() {
-		if (ready) return;
-		ready = true;
-		{
-			QMutexLocker lk(&dlkMutex);
-			known = dlkShares;
-		}
-		path_leads(dir, &where, [this](const QString& name) {
-			known.append(szx_net_share(name));
-			return true;
-		}, &seen);
-	}
-	// to a share not known, or by a way that cannot be read; a shortcut's or a link's alike
-	bool away(const QString& path) {
-		start();
-		QString to;
-		return path_leads(path, &to, [this](const QString& name) {return known.contains(szx_net_share(name));}, &seen) != PLK_HERE;
-	}
+// The ways from one folder's listing, by the shares the window's thread left (dlkShares)
+struct dlkWays : PathWays {
+	explicit dlkWays(const QString& folder) : PathWays(folder, dlk_known) {}
 	bool away(const QStringList& list) {
 		for (const QString& path : list)
-			if (away(path)) return true;
+			if (PathWays::away(path)) return true;
 		return false;
 	}
+	using PathWays::away;
 };
 
 // A name out of a shortcut as whole ones: a relative one is taken from each of the folders.
@@ -189,7 +172,7 @@ static bool dlk_target(const QByteArray& raw, const QString& dir, QStringList* r
 // Read here, not by the shell: given a file's name, it looks at the path from the file's folder at
 // once. It gets the bytes alone, and only when no name in them leads away
 static void dlk_read(dlkWays* ways, dlkLink* one) {
-	QFile file(ways->dir + "/" + one->name);
+	QFile file(ways->picked() + "/" + one->name);
 	if (!file.open(QIODevice::ReadOnly)) return;
 	if (file.size() > DLK_MAX) {
 		one->read = true;
@@ -198,10 +181,10 @@ static void dlk_read(dlkWays* ways, dlkLink* one) {
 	const QByteArray raw = file.readAll();
 	if (file.error() != QFileDevice::NoError) return;
 	QStringList to;
-	if (dlk_parts(raw, ways->dir, &to)) {
+	if (dlk_parts(raw, ways->picked(), &to)) {
 		to.removeDuplicates();
 		if (ways->away(to)) return;		// the way may be another by the next listing
-		if (!dlk_target(raw, ways->dir, &to)) return;
+		if (!dlk_target(raw, ways->picked(), &to)) return;
 		to.removeDuplicates();
 		one->to = to;
 	}
@@ -215,7 +198,7 @@ static dlkLinks dlk_shortcuts(dlkWays* ways, const QStringList& names, const QSt
 	dlkLinks links;
 	if (keep) {
 		QMutexLocker lk(&dlkMutex);
-		const auto have = kept.constFind(ways->dir);
+		const auto have = kept.constFind(ways->picked());
 		if ((have != kept.constEnd()) && (have->first == stamp)) links = have->second;
 	}
 	bool news = links.isEmpty();
@@ -234,7 +217,7 @@ static dlkLinks dlk_shortcuts(dlkWays* ways, const QStringList& names, const QSt
 	if (keep && news) {
 		QMutexLocker lk(&dlkMutex);
 		if (kept.size() > 500) kept.clear();
-		kept.insert(ways->dir, qMakePair(stamp, links));
+		kept.insert(ways->picked(), qMakePair(stamp, links));
 	}
 	return links;
 }
@@ -244,29 +227,23 @@ static dlkLinks dlk_shortcuts(dlkWays* ways, const QStringList& names, const QSt
 static QStringList dlk_names(const QString& dir) {
 	QStringList res, shortcuts;
 	QString stamp;
-	dlkWays ways;
-	ways.dir = dir;
-	WIN32_FIND_DATAW fd;
-	HANDLE h = FindFirstFileExW(path_wide(dir + "/*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
-	if (h == INVALID_HANDLE_VALUE) return res;
+	dlkWays ways(dir);
 	bool keep = true;
-	do {
-		const QString name = QString::fromWCharArray(fd.cFileName);
+	path_each(dir, QString(), [&](const QString& name, const WIN32_FIND_DATAW& fd) {
 		const bool folder = fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
-		const bool link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(fd.dwReserved0);
+		const bool link = path_is_link(fd);
 		const bool shortcut = name.endsWith(".lnk", Qt::CaseInsensitive);
-		if (link && (shortcut || !folder) && ways.away(dir + "/" + name)) continue;
+		if (link && (shortcut || !folder) && ways.away(dir + "/" + name)) return true;
 		res.append(name);
-		if (!shortcut || folder) continue;
+		if (!shortcut || folder) return true;
 		shortcuts.append(name);
 		stamp += QString("%1|%2|%3|%4\n").arg(name).arg(fd.ftLastWriteTime.dwHighDateTime).arg(fd.ftLastWriteTime.dwLowDateTime).arg(fd.nFileSizeLow);
 		if (link) keep = false;		// its time is not that of the shortcut it leads to
-	} while (FindNextFileW(h, &fd));
-	FindClose(h);
+		return true;
+	});
 	if (shortcuts.isEmpty()) return res;
-	ways.start();
 	QSet<QString> out;
-	for (const dlkLink& one : dlk_shortcuts(&ways, shortcuts, ways.where + "\n" + stamp, keep))
+	for (const dlkLink& one : dlk_shortcuts(&ways, shortcuts, ways.where() + "\n" + stamp, keep))
 		if (!one.read || one.to.isEmpty() || ways.away(one.to)) out.insert(one.name);
 	if (out.isEmpty()) return res;
 	QStringList left;

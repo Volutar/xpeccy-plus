@@ -26,7 +26,9 @@ spaces or a second dot - its short name ends in `~1`, `~2` and so on, as Windows
 `A long name.tap` becomes `ALONGN~1.TAP`. The tree is read breadth first, so if a limit is
 reached, the deepest folders are left out, never the program at the top. A link to a folder
 is followed once. A link that leads back up the tree is left out, so the machine never sees
-one file under two names.
+one file under two names. On Windows, a link to another computer is left out too, unless it
+leads to a shared folder that holds an image in use or one in **Recent**, or to the one this
+folder is on.
 
 The disk is 512 MB, or twice that, and so on up to 32 GB - whatever size holds the files.
 If the folder can be written to, the disk gets as much free space again as its files take,

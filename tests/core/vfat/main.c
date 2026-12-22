@@ -2197,6 +2197,106 @@ static void sc_parked(void) {
 	s_end();
 }
 
+// a name there is, from the root: a link's is not taken from where the bench runs
+static void h_absolute(char* path, int max) {
+	char full[4096];
+#ifdef _WIN32
+	if (_fullpath(full, path, sizeof(full)) && ((int)strlen(full) < max)) strcpy(path, full);
+#else
+	if (realpath(path, full) && ((int)strlen(full) < max)) strcpy(path, full);
+#endif
+}
+
+// a link where the system makes one without asking, else a plain file: what must be left as it is
+static int plain_links = 0;		// how many are plain files
+
+static void h_link(const char* path, const char* to, int isdir) {
+#ifdef _WIN32
+	wchar_t* a = wide(path);
+	wchar_t* b = wide(to);
+	wchar_t* p;
+	BOOLEAN ok;
+	for (p = b; *p; p++) if (*p == '/') *p = '\\';
+	ok = CreateSymbolicLinkW(a, b, (isdir ? 1 : 0) | 2);		// 2: with no administrator's rights
+	free(a); free(b);
+	if (ok) return;
+#else
+	if (!symlink(to, path)) return;
+#endif
+	plain_links++;
+	if (isdir) h_mkdir(NULL, path);
+	else fclose(h_open(NULL, path, "wb"));
+}
+
+// names of the folder that the volume does not show are links: the guest's files and folders of
+// those names, and the sync's temporary ones, never go through
+static void sc_links(void) {
+	enum {NUMS = 32};		// more than the syncs here take
+	char names[3 + 2 * NUMS][40] = {"new.bin", "games/moved.tap", "whole.bin"};
+	char away[1100], awaydir[1100], full[1200];
+	const int n = (int)(sizeof(names) / sizeof(names[0]));
+	hList l;
+	FILE* f;
+	int i;
+	for (i = 0; i < NUMS; i++) {
+		snprintf(names[3 + 2 * i], sizeof(names[0]), VF_TMPMARK "f%i~new.bin", i);
+		snprintf(names[4 + 2 * i], sizeof(names[0]), VF_TMPMARK "f%i~whole.bin", i);
+	}
+	plain_links = 0;
+	s_begin(141, 1);
+	snprintf(away, sizeof(away), "%s/../away.dat", sroot);
+	snprintf(awaydir, sizeof(awaydir), "%s/../away", sroot);
+	f = h_open(NULL, away, "wb");
+	fputs("not the guest's", f);
+	fclose(f);
+	h_mkdir(NULL, awaydir);
+	h_absolute(away, sizeof(away));
+	h_absolute(awaydir, sizeof(awaydir));
+	for (i = 0; i < n; i++) {
+		snprintf(full, sizeof(full), "%s/%s", sroot, names[i]);
+		h_link(full, away, 0);
+	}
+	snprintf(full, sizeof(full), "%s/newdir", sroot);
+	h_link(full, awaydir, 1);
+	s_write("new.bin", 5000);
+	s_ren("games/manic.tap", "games/moved.tap");
+	s_mkdir("newdir");
+	s_write("newdir/in.bin", 700);
+	vfat_sync(gvf, 0);
+	if (!file_eq(away, (const unsigned char*)"not the guest's", 15)) fail("links: a new file written through a link");
+	f = h_open(NULL, away, "wb");
+	fputs("not the guest's", f);
+	fclose(f);
+	s_write("whole.bin", 3000);
+	s_del("new.bin");
+	s_write("new.bin", 9000);
+	vfat_sync(gvf, 0);
+	if (!file_eq(away, (const unsigned char*)"not the guest's", 15)) fail("links: a later file written through a link");
+	if (plain_links) fprintf(stderr, "note: links: no symbolic links here, %i plain files stood for them\n", plain_links);
+	hl_list(awaydir, &l);
+	if (l.n) fail("links: %i names made through a link", l.n);
+	hl_free(&l);
+	for (i = 0; i < n; i++) {
+		snprintf(full, sizeof(full), "%s/%s", sroot, names[i]);
+		if (h_kind(NULL, full) != 1) fail("links: %s is gone", names[i]);
+	}
+	if (!host_has("new (2).bin", "new.bin") || !host_has("whole (2).bin", "whole.bin") || !host_has("games/moved (2).tap", "games/moved.tap")
+			|| !host_has("newdir (2)/in.bin", "newdir/in.bin")) fail("links: the guest's file is not beside the link");
+	check_guest("links");
+	for (i = 0; i < n; i++) {
+		snprintf(full, sizeof(full), "%s/%s", sroot, names[i]);
+		rm_plain(full, 0);
+	}
+	snprintf(full, sizeof(full), "%s/newdir", sroot);
+	rm_plain(full, 1);		// not rm_tree: it would go in
+#ifndef _WIN32
+	unlink(full);
+#endif
+	s_end();
+	rm_plain(away, 0);
+	rm_tree(awaydir);
+}
+
 // the room asked for is cut to the largest card, and the volume still goes live
 static void sc_cap(void) {
 	unsigned char sec[512];
@@ -3358,7 +3458,7 @@ static int run_scenarios(const char* root) {
 		{"nested", sc_nested}, {"format", sc_format}, {"open", sc_open}, {"names", sc_names},
 		{"trash", sc_trash}, {"unknown", sc_unknown}, {"readonly", sc_readonly}, {"hostfail", sc_hostfail}, {"retry", sc_retry},
 		{"halfmove", sc_halfmove}, {"retype", sc_retype}, {"hold", sc_hold}, {"pin", sc_pin}, {"newdir", sc_newdir},
-		{"flush", sc_flush}, {"bigfile", sc_bigfile}, {"parked", sc_parked}, {"cap", sc_cap},
+		{"flush", sc_flush}, {"bigfile", sc_bigfile}, {"parked", sc_parked}, {"links", sc_links}, {"cap", sc_cap},
 		{"outside", sc_outside}, {"sameslot", sc_sameslot}, {"refresh", sc_refresh}, {"refresh_grow", sc_refresh_grow},
 		{"refresh_refuse", sc_refresh_refuse}, {"refresh_hold", sc_refresh_hold}, {"refresh_names", sc_refresh_names},
 		{"refresh_hidden", sc_refresh_hidden}, {"snames", sc_snames}, {"home", sc_home}, {"unread", sc_unread}

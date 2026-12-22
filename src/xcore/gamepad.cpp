@@ -28,6 +28,7 @@
 #include "xcore.h"
 #include "gamepad.h"
 #include "arcpath.h"
+#include "pathways.h"
 
 #define VIRTKEYBASE 12
 
@@ -2095,6 +2096,7 @@ QString pad_game_file(const QString& image) {
 bool xGamepadController::gameImage(const QString& image) {
 	bool changed = gameRevert();
 	QString pad = image.isEmpty() ? QString() : pad_game_file(image);
+	if (!pad.isEmpty() && path_left_out(image, pad)) pad.clear();
 	gameBeside = pad;
 	if (!gameOn || pad.isEmpty() || !QFile::exists(pad)) return changed;
 	QStringList own = gpada->confLines();

@@ -16,6 +16,7 @@ QString gethexword(int value) { return QString("%1").arg(value & 0xffff, 4, 16, 
 static QString installDir;		// the ROM lists of the test are in its labels/
 QString xconf_install_dir() { return installDir; }
 QString arc_beside(const QString& path, const QString& ext) { return path + ext; }	// labels_image: unused here
+bool path_left_out(const QString&, const QString&) { return false; }
 // what breakpoints.cpp takes from the rest of the program, as far as a list's records need it
 QString gethex6(int value) { return QString("%1").arg(value & 0xffffff, 6, 16, QChar('0')).toUpper(); }
 QString gethexint(int value) { return QString("%1").arg((unsigned)value, 8, 16, QChar('0')).toUpper(); }

@@ -24,6 +24,7 @@ newdir: ok
 flush: ok
 bigfile: ok
 parked: ok
+links: ok
 cap: ok
 outside: ok
 sameslot: ok

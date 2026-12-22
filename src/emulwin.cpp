@@ -4821,7 +4821,7 @@ void MainWin::fillRecent() {
 		recentMenu->addAction("empty")->setEnabled(false);
 	} else {
 		recentMenu->addSeparator();
-		recentMenu->addAction("Clear", this, []() {conf.recentList.clear();});
+		recentMenu->addAction("Clear", this, []() {recent_clear();});
 	}
 }
 

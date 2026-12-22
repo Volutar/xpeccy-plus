@@ -27,6 +27,9 @@ before that point is upstream's history and is not repeated here.
   picked from a drive's list. Saves made before still load.
 - **SZX snapshots, RZX recordings and Debugger sessions** on Windows: Xpeccy+ now also asks before
   it opens a file on another computer through a link in a folder.
+- **Files beside an image** on Windows: other sides, labels, gamepad bindings and cheats that are
+  links to a shared folder you have not opened anything from are no longer used. Links in a folder
+  used as a disk or card are left out the same way.
 
 ## 2026.12.1 - 2026-12-22
 

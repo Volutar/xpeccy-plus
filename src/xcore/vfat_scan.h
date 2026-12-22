@@ -1,11 +1,26 @@
 #pragma once
 
+#include <QList>
 #include <QString>
 #include <functional>
 
 #include "../libxpeccy/vfat.h"
 #include "../libxpeccy/spectrum.h"	// sdcard.h has no extern "C" of its own
 
+// one of a host folder as a volume takes it
+struct vfatEntry {
+	QString name;
+	bool dir;
+	long long size;
+	long long mtime;	// seconds
+};
+class PathWays;
+// Folders first, then by name. Links and hidden ones are left out, as is a junction (Windows) that
+// leads to a computer the user does not go to; a Windows shortcut is the file it is, and nothing
+// asks where it leads. sorted false: as the folder has them
+QList<vfatEntry> vfat_list(const QString& dir, PathWays* ways, bool sorted = true);
+// what a volume made of the folder would take, folder by folder, until take says false
+void vfat_walk(const QString& root, const std::function<bool(const vfatEntry&)>& take);
 // build a volume from a host folder (and another as a folder of its root, only: with that one
 // file of it alone, none if empty), NULL if it can't be read
 vFat* vfat_scan(const QString&, bool writable = false, const QString& sub = QString(), const QString& subName = QString(), const QString* only = NULL);
