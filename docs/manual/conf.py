@@ -158,7 +158,39 @@ def set_title(app, config):
                                          announcement=DEV_NOTES.get(config.language, DEV_NOTES["en"]))
 
 
+def xref_by_anchor():
+    # Sphinx matches a translated link to the English one by its page alone, so in a paragraph
+    # with two links to one page each could take the other's anchor: match by the anchor too
+    from sphinx import addnodes
+    from sphinx.locale import __
+    from sphinx.transforms import i18n
+
+    def update_pending_xrefs(self):
+        old_xrefs = [*self.node.findall(addnodes.pending_xref)]
+        new_xrefs = [*self.patch.findall(addnodes.pending_xref)]
+        self.compare_references(old_xrefs, new_xrefs, __(
+            'inconsistent term references in translated message.'
+            ' original: {0}, translated: {1}'))
+
+        def key(node):
+            if (node['refdomain'], node['reftype']) == ('std', 'term'):
+                return None
+            return node['refdomain'], node['reftype'], node['reftarget'], node.get('reftargetid')
+
+        known = {}
+        for old in old_xrefs:
+            if key(old):
+                known[key(old)] = old.attributes
+        for new in new_xrefs:
+            for k, v in known.get(key(new), {}).items():
+                if k not in i18n.EXCLUDED_PENDING_XREF_ATTRIBUTES:
+                    new[k] = v
+
+    i18n._NodeUpdater.update_pending_xrefs = update_pending_xrefs
+
+
 def setup(app):
+    xref_by_anchor()
     app.add_role("icon", icon_role)
     app.connect("config-inited", set_title)
     app.connect("html-page-context", page_context)
