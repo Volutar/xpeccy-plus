@@ -59,7 +59,7 @@ static int plk_read(const QString& path, QString* to, bool* rel) {
 		HANDLE f = FindFirstFileW(name.c_str(), &fd);
 		if (f == INVALID_HANDLE_VALUE) return plk_gone(GetLastError()) ? LNK_GONE : LNK_BAD;
 		FindClose(f);
-		return ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(fd.dwReserved0)) ? LNK_BAD : LNK_NONE;
+		return path_is_link(fd) ? LNK_BAD : LNK_NONE;
 	}
 	int res = LNK_BAD;
 	BY_HANDLE_FILE_INFORMATION inf;
@@ -120,6 +120,38 @@ std::wstring path_wide(const QString& path) {
 	if (p.startsWith("\\\\")) p = "\\\\?\\UNC\\" + p.mid(2);
 	else if ((p.size() > 2) && (p[1] == ':') && (p[2] == '\\')) p = "\\\\?\\" + p;
 	return p.toStdWString();
+}
+
+bool path_taken(const QString& path) {
+	return GetFileAttributesW(path_wide(path).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+QString path_exact(const QString& path) {
+	return QString::fromStdWString(path_wide(path));
+}
+
+void path_each(const QString& dir, const QString& prefix, const std::function<bool(const QString&, const WIN32_FIND_DATAW&)>& take) {
+	WIN32_FIND_DATAW fd;
+	HANDLE h = FindFirstFileExW(path_wide(dir + "/" + prefix + "*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+	if (h == INVALID_HANDLE_VALUE) return;
+	do {
+		const QString name = QString::fromWCharArray(fd.cFileName);
+		if ((name != ".") && (name != "..") && !take(name, fd)) break;
+	} while (FindNextFileW(h, &fd));
+	FindClose(h);
+}
+
+bool path_is_link(const WIN32_FIND_DATAW& fd) {
+	return (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(fd.dwReserved0);
+}
+
+QStringList path_names(const QString& dir, bool hidden, int most) {
+	QStringList res;
+	path_each(dir, QString(), [&](const QString& name, const WIN32_FIND_DATAW& fd) {
+		if (hidden || !(fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN)) res.append(name);
+		return !most || (res.size() < most);
+	});
+	return res;
 }
 
 // "//server/share/", what no link is before in a network name; 0 for one of another form
@@ -190,7 +222,11 @@ int path_leads(const QString& path, QString* where, const std::function<bool(con
 			pos = end + 1;
 			continue;
 		}
-		if ((link.kind == LNK_BAD) || (++hops > PLK_HOPS)) return PLK_BAD;
+		auto bad = [&]() {
+			if (seen) (*seen)[part].kind = LNK_BAD;
+			return PLK_BAD;
+		};
+		if ((link.kind == LNK_BAD) || (++hops > PLK_HOPS)) return bad();
 		const QString rest = name.mid(end);
 		QString to = link.to;
 		if (link.rel) {
@@ -199,11 +235,11 @@ int path_leads(const QString& path, QString* where, const std::function<bool(con
 		name = plk_plain(to + rest);
 		root = plk_root(name);
 		if (!root) {
-			if (!name.startsWith("//") || name.startsWith("//?/") || name.startsWith("//./")) return PLK_BAD;
+			if (!name.startsWith("//") || name.startsWith("//?/") || name.startsWith("//./")) return bad();
 			*where = name;
 			root = plk_share(name);
 			if (!enter || !root) return PLK_NET;
-			if (!plk_fold(&name, root)) return PLK_BAD;
+			if (!plk_fold(&name, root)) return bad();
 			*where = name;
 			if (!enter(name)) return PLK_NET;
 		} else {
@@ -214,7 +250,46 @@ int path_leads(const QString& path, QString* where, const std::function<bool(con
 	return PLK_HERE;
 }
 
+bool path_links_pass(PathLinks* seen) {
+	bool any = false;
+	for (PathLink& one : *seen) {
+		if (one.kind != LNK_BAD) continue;
+		one.kind = LNK_NONE;
+		any = true;
+	}
+	return any;
+}
+
 #else
+
+#include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
+
+QString path_exact(const QString& path) {
+	return path;
+}
+
+bool path_links_pass(PathLinks*) {
+	return false;
+}
+
+bool path_taken(const QString& path) {
+	const QFileInfo inf(path);
+	return inf.isSymLink() || inf.exists();
+}
+
+QStringList path_names(const QString& dir, bool hidden, int most) {
+	QDir::Filters what = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System;
+	if (hidden) what |= QDir::Hidden;
+	QStringList res;
+	QDirIterator it(dir, what);
+	while (it.hasNext() && (!most || (res.size() < most))) {
+		it.next();
+		res.append(it.fileName());
+	}
+	return res;
+}
 
 // a link here leads where the user's own mounts do: nothing is asked by a name alone
 int path_leads(const QString& path, QString* where, const std::function<bool(const QString&)>&, PathLinks*) {

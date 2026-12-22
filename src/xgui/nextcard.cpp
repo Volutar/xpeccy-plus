@@ -29,6 +29,7 @@
 #include "../xcore/xcore.h"
 #include "../xcore/download.h"
 #include "../xcore/sysnext.h"
+#include "../xcore/pathlinks.h"
 
 // what the path is, and so what the window does with it
 enum {NC_FOLDER = 0, NC_IMAGE, NC_HAVE, NC_NONE};
@@ -276,7 +277,7 @@ void xNextCard::check() {
 		say = inf.isDir() ? "<b>Found</b> a card with System/Next. The Next starts from it."
 			: "<b>Found</b> an image with System/Next. The Next starts from it.";
 	} else if (inf.isDir()) {
-		if (QDir(at).isEmpty()) {
+		if (path_names(at, false, 1).isEmpty()) {
 			kind = NC_FOLDER;
 			say = "<b>New card</b>: made in this empty folder, with the release below.";
 		} else {
@@ -480,8 +481,9 @@ void xNextCard::place() {
 		lab->setText("Making the image");
 		bar->setRange(0, 100);
 		QString part = target + ".part~";
-		QString err;
-		bool ok = sn_make_image(root, part, cbSize->currentData().toLongLong(), &err, [this](int pct) {
+		QString err = "Cannot write " + QDir::toNativeSeparators(part);
+		QFile::remove(part);		// a link of that name would be written through
+		bool ok = !path_taken(part) && sn_make_image(root, part, cbSize->currentData().toLongLong(), &err, [this](int pct) {
 			bar->setValue(pct);
 			return tick();
 		});

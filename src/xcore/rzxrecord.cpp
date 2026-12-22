@@ -10,6 +10,7 @@
 #include "xcore.h"
 #include "rzxrecord.h"
 #include "arcpath.h"
+#include "pathlinks.h"
 #include "pacing.h"
 #include "rewind.h"
 #include "../filer.h"
@@ -73,8 +74,12 @@ static int rr_version(int part) {
 // leaves the last one whole.
 static int rr_write(rzxRecImage* img, const QString& path, const QByteArray& custom, bool finalize = false) {
 	QString part = path + ".part";
-	int err = rzx_rec_image_write(img, part.toLocal8Bit().constData(), XPRODUCT,
-		rr_version(0), rr_version(1), custom.constData(), finalize ? 1 : 0);
+	QFile::remove(part);		// a link of that name would be written through
+	int err = ERR_CANT_OPEN;
+	if (!path_taken(part)) {
+		err = rzx_rec_image_write(img, part.toLocal8Bit().constData(), XPRODUCT,
+			rr_version(0), rr_version(1), custom.constData(), finalize ? 1 : 0);
+	}
 	rzx_rec_image_free(img);
 	if (err == ERR_OK) {
 		QFile::remove(path);

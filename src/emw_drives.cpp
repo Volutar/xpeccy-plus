@@ -15,6 +15,7 @@
 #include "xcore/npsync.h"
 #include "filer.h"
 #include "xcore/arcpath.h"
+#include "xcore/pathlinks.h"
 #include "xcore/vfat_scan.h"
 #include "libxpeccy/filetypes/filetypes.h"
 
@@ -880,7 +881,7 @@ void MainWin::sdcNewEsx(int card) {
 	pause(false, PR_FILE);
 	if (path.isEmpty()) return;
 	QDir dir(path);
-	QStringList had = dir.entryList(QDir::Dirs | QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot);
+	const QStringList had = path_names(path);
 	if (had.contains("SYS", Qt::CaseInsensitive) || had.contains("BIN", Qt::CaseInsensitive)) {
 		shitHappens("This folder has SYS or BIN already. Open it with Open Folder");
 		return;

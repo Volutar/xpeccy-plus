@@ -1,6 +1,7 @@
 #include "xcore/xcore.h"
 #include "xcore/npsync.h"
 #include "xcore/dezog.h"
+#include "xcore/pathways.h"
 #include "xcore/sound.h"
 #include "xcore/fastload.h"
 
@@ -2456,7 +2457,7 @@ void DebugWin::loadMap() {
 
 void DebugWin::saveMap() {
 	// an old map loaded last: its session goes beside it
-	QString suggest = xmap_path.endsWith(".xmap", Qt::CaseInsensitive) ? (xmap_path.chopped(5) + ".xdbg") : xmap_path;
+	QString suggest = xmap_path.endsWith(".xmap", Qt::CaseInsensitive) ? path_offer(xmap_path.chopped(5) + ".xdbg") : xmap_path;
 	QString path = QFileDialog::getSaveFileName(this, "Save session", suggest, "Debugger session (*.xdbg)",nullptr,QFileDialog::DontUseNativeDialog);
 	if (path.isEmpty()) return;
 	if (!path.endsWith(".xdbg",Qt::CaseInsensitive))

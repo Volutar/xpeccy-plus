@@ -175,6 +175,9 @@ def run_sections(bench, args, rc=True, timeout=120, **kw):
     p = subprocess.run([str(BUILD / f"{bench}-bench{EXE}")] + args, capture_output=True, text=True,
                        errors="replace", timeout=timeout, **kw)
     res = read_sections(p.stdout)
+    for line in p.stderr.splitlines():
+        if line.startswith("note: "):
+            print(f"{bench}: {line}")
     if (rc and p.returncode) or not res:
         res[f"{bench}-bench"] = f"exit {p.returncode}: {p.stderr.strip()}"
     return res

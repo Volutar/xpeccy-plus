@@ -7,6 +7,7 @@
 #include "libxpeccy/filetypes/filetypes.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/spectrum.h"
+#include "xcore/pathways.h"
 
 enum {
 	FL_NONE = 0,
@@ -120,6 +121,14 @@ typedef struct {
 	QString name;	// the file's name in the folder
 	QString path;
 } xSibling;
+// While files of a disk are saved into the folder, where links in it lead is read once for all
+class DiskSaving {
+public:
+	explicit DiskSaving(const QString& dir);
+	~DiskSaving();
+private:
+	PathWays ways;
+};
 QList<xSibling> media_siblings(Computer*, const QString& path, int id, int drv, int* cur);
 // The image step places on from the one at path in its set (id and drv the slot's),
 // round past either end: the set by name, or with whole (a step by hand) an archive's

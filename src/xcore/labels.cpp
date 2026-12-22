@@ -1,5 +1,6 @@
 #include "xcore.h"
 #include "arcpath.h"
+#include "pathways.h"
 #include "dbgtext.h"
 
 #include <QCryptographicHash>
@@ -1532,7 +1533,7 @@ void labels_image(const QString& image) {
 	}
 	if (!conf.dbg.imglabels || image.isEmpty()) return;
 	QString path = arc_beside(image, ".labels");		// an archive's: beside the archive
-	if (!QFileInfo(path).isFile()) return;
+	if (path_left_out(image, path) || !QFileInfo(path).isFile()) return;
 	QString before = conf.curlabset ? conf.curlabset->name : QString();
 	if (!labels_read(path)) return;
 	imgBefore = before;

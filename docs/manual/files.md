@@ -38,6 +38,10 @@ On Windows, the open and save dialogs do not show a shortcut (`.lnk`) or a link 
 another computer, unless it leads to a shared folder that holds an image in use or one in
 **Recent**. A shortcut that cannot be read or does not say where it leads is not shown either.
 
+The same goes for the files Xpeccy+ finds by itself beside an image: other sides, labels,
+gamepad bindings and cheats. If one is a link to another computer, it is not used, unless it
+leads to such a shared folder or to the one the image is on.
+
 A Hobeta file opens as a TR-DOS file on a disk, in drive A or in the drive you pick among
 the file types of the open dialog. If that drive has no disk, it first gets a new, formatted
 one. A Hobeta screen (a `C` file of 6912 bytes) opens as a screen, unless you pick **Disk**

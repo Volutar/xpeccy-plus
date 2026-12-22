@@ -873,6 +873,9 @@ void mru_add(QStringList&, const QString&, int);	// to the top of a newest-first
 #define RECENT_MAX 10
 void recent_add(const QString&);
 void recent_remove(const QString&);
+void recent_clear();
+void recent_load(const QString&);	// the config's, in its order
+QStringList recent_copy();		// for any thread
 void setBookmark(int,std::string,std::string);
 void delBookmark(int);
 void swapBookmarks(int,int);

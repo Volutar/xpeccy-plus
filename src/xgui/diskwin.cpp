@@ -530,11 +530,12 @@ void xDiskWin::saveFiles(bool hobeta) {
 	QList<int> sel = picked();
 	QString dir = QFileDialog::getExistingDirectory(this, "Save file(s) to...", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly);
 	if (dir.isEmpty()) return;
+	const DiskSaving batch(dir);
 	if (kind == DK_P3) {
 		p3Save(sel, dir, hobeta);
 		return;
 	}
-	std::string sdir = std::string(dir.toLocal8Bit().data()) + SLASH;
+	std::string sdir = dir.toLocal8Bit().data();
 	Floppy* flp = conf.zx->dif->flp[drive()];
 	int saved = 0;
 	foreach(int n, sel) {

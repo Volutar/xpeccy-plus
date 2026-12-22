@@ -328,7 +328,7 @@ QStringList szx_net_shares() {
 	static QHash<QString, QString> recent;
 	QMutexLocker lk(&mtx);
 	if (recent.size() > 200) recent.clear();
-	for (const QString& one : conf.recentList) {
+	for (const QString& one : recent_copy()) {
 		if (!recent.contains(one)) recent.insert(one, szx_net_lead_share(one));
 		add(recent.value(one));
 	}

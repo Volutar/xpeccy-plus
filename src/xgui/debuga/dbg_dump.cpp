@@ -15,6 +15,7 @@
 
 #include "filer.h"
 #include "xcore/arcpath.h"
+#include "xcore/pathways.h"
 
 extern int blockStart;
 extern int blockEnd;
@@ -1273,7 +1274,7 @@ void xDumpWidget::saveBin() {
 	if (dir.isEmpty() && !media_current().isEmpty())
 		dir = QFileInfo(arc_beside(media_current(), QString())).absolutePath();	// an archive's own folder
 	QString path = binName(s, e);
-	if (!dir.isEmpty()) path.prepend(dir + "/");
+	if (!dir.isEmpty()) path = path_offer(dir + "/" + path);
 	path = QFileDialog::getSaveFileName(this, "Save as binary file", path, "Binary files (*.bin);;All files (*)", nullptr, QFileDialog::DontUseNativeDialog);
 	if (path.isEmpty()) return;
 	dir = QFileInfo(path).absolutePath();

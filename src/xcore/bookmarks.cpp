@@ -1,5 +1,6 @@
 #include <QFileInfo>
 #include <QDir>
+#include <QMutex>
 
 #include "xcore.h"
 
@@ -66,10 +67,30 @@ void mru_add(QStringList& lst, const QString& path, int max) {
 		lst.removeLast();
 }
 
+// The window's thread alone changes the list and reads it as it is; another takes a copy
+static QMutex recentLock;
+
+QStringList recent_copy() {
+	QMutexLocker lk(&recentLock);
+	return conf.recentList;
+}
+
+void recent_clear() {
+	QMutexLocker lk(&recentLock);
+	conf.recentList.clear();
+}
+
+void recent_load(const QString& path) {
+	QMutexLocker lk(&recentLock);
+	if (conf.recentList.size() < RECENT_MAX) conf.recentList.append(path);
+}
+
 void recent_remove(const QString& path) {
+	QMutexLocker lk(&recentLock);
 	mru_remove(conf.recentList, path);
 }
 
 void recent_add(const QString& path) {
+	QMutexLocker lk(&recentLock);
 	mru_add(conf.recentList, path, RECENT_MAX);
 }

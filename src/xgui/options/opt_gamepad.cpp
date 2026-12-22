@@ -21,6 +21,7 @@
 
 #include "../xgui.h"
 #include "../../xcore/xcore.h"
+#include "../../xcore/pathways.h"
 
 // a button as wide as the longest of its texts, so changing it moves nothing
 class xTextsButton : public QPushButton {
@@ -931,7 +932,7 @@ void xGamepadWidget::saveAs() {
 	if (def.isEmpty()) {
 		QString img = media_current();
 		if (img.isEmpty() && !conf.recentList.isEmpty()) img = conf.recentList.first();
-		def = img.isEmpty() ? QString::fromLocal8Bit(conf.path.confDir.c_str()) : pad_game_file(img);
+		def = img.isEmpty() ? QString::fromLocal8Bit(conf.path.confDir.c_str()) : path_offer(pad_game_file(img));
 	}
 	QString path = QFileDialog::getSaveFileName(this, "Save bindings", def, "Bindings (*.pad)");
 	if (path.isEmpty()) return;

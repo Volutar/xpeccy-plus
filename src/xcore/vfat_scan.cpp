@@ -9,8 +9,11 @@
 #include <QFileInfo>
 #include <QDateTime>
 #include <QStringList>
+#include <QHash>
 #include <QSet>
 #include <QMutex>
+
+#include <algorithm>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -21,7 +24,8 @@
 #endif
 
 #include "vfat_scan.h"
-#include "pathlinks.h"
+#include "pathways.h"
+#include "szxmount.h"
 #include "xcore.h"
 #include "pacing.h"
 #include "npsync.h"
@@ -62,21 +66,11 @@ static bool vfh_attr(const QString& path, WIN32_FILE_ATTRIBUTE_DATA* d) {
 
 // in seconds, cut as QFileInfo::lastModified() gives them: a host file's time is compared
 // with the one the scan took
-static long long vfh_mtime(const WIN32_FILE_ATTRIBUTE_DATA& d) {
-	unsigned long long t = ((unsigned long long)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime;
+static long long vfh_mtime(const FILETIME& when) {
+	unsigned long long t = ((unsigned long long)when.dwHighDateTime << 32) | when.dwLowDateTime;
 	return ((long long)(t / 10000) - 11644473600000LL) / 1000;
 }
 
-// a ".lnk" Qt calls a link that is a plain file on the disk - a link NextZXOS made, or a
-// Windows shortcut: on the card it is the file it is
-static bool vfs_lnk_file(const QFileInfo& inf, long long* size, long long* mtime) {
-	WIN32_FILE_ATTRIBUTE_DATA d;
-	if (!inf.fileName().endsWith(".lnk", Qt::CaseInsensitive) || !vfh_attr(inf.absoluteFilePath(), &d)) return false;
-	if (d.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) return false;
-	*size = ((long long)d.nFileSizeHigh << 32) | d.nFileSizeLow;
-	*mtime = vfh_mtime(d);
-	return true;
-}
 #endif
 
 static FILE* vfh_open(void*, const char* path, const char* mode) {
@@ -143,8 +137,7 @@ static int vfh_truncate(void*, const char* path, long long size) {
 }
 
 static int vfh_empty(void*, const char* path) {
-	QDir dir(vfh_str(path));
-	return dir.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System).isEmpty() ? 1 : 0;
+	return path_names(vfh_str(path), true, 1).isEmpty() ? 1 : 0;
 }
 
 static void vfh_settime(void*, const char* path, unsigned int mtime) {
@@ -158,7 +151,7 @@ static int vfh_stat(void*, const char* path, long long* size, long long* mtime) 
 	WIN32_FILE_ATTRIBUTE_DATA d;
 	if (!vfh_attr(vfh_str(path), &d)) return -1;
 	*size = (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? 0 : (((long long)d.nFileSizeHigh << 32) | d.nFileSizeLow);
-	*mtime = vfh_mtime(d);
+	*mtime = vfh_mtime(d.ftLastWriteTime);
 #else
 	QFileInfo inf(vfh_str(path));
 	if (!inf.exists()) return -1;
@@ -222,27 +215,52 @@ static void vfs_slow_check(const QString& root, vfsDrop& drop) {
 	vfsSlow(root, true);
 }
 
+// the shares a folder's junctions were let into, by its whole name (vfs_key): read again, it keeps
+// what it had though the user goes there no more, or a refresh would take that part out under the
+// guest. No more of them than folders mounted in the run
+static QHash<QString, QStringList> vfsShares;
+static QMutex vfsSharesLock;
+
+static QString vfs_key(const QString& root) {
+	return root.isEmpty() ? root : QDir::cleanPath(QFileInfo(root).absoluteFilePath());
+}
+
+static QStringList vfs_shares(const QString& root) {
+	const QStringList known = szx_net_shares();
+	QMutexLocker lock(&vfsSharesLock);
+	return known + vfsShares.value(vfs_key(root));
+}
+
+static void vfs_shares_keep(const QString& root, const PathWays& ways) {
+	if (ways.taken().isEmpty()) return;
+	QMutexLocker lock(&vfsSharesLock);
+	QStringList& had = vfsShares[vfs_key(root)];
+	had += ways.taken();
+	had.removeDuplicates();
+}
+
 struct vfsDir {
 	int idx;
 	QString path;
 	int depth;
+	PathWays* ways;
 };
 
 // A file of the System/Next folder beside the program that is not shown on a card that takes no
 // writes: its autoexec.1st runs the welcome pages, which such a card can never switch
 // off, so it boots to the menu
-static bool vfs_hidden(const QFileInfo& inf) {
-	if (conf.path.sysnextDir.empty()) return false;
+static bool vfs_hidden(const QString& dir, const QString& name) {
 	static const QString rel = "nextzxos/autoexec.1st";
+	if (conf.path.sysnextDir.empty() || name.compare("autoexec.1st", Qt::CaseInsensitive)) return false;
 	QString hide = QDir(QString::fromLocal8Bit(conf.path.sysnextDir.c_str())).absoluteFilePath(rel);
-	return QFileInfo(hide) == inf;
+	return QFileInfo(hide) == QFileInfo(QDir(dir).filePath(name));
 }
 
 // where a folder really is, junctions followed, in one spelling to compare: Qt's
 // canonical path does not see through a junction
 static QString real_dir(const QString& path) {
 #ifdef _WIN32
-	HANDLE h = CreateFileW((const wchar_t*)QDir::toNativeSeparators(path).utf16(), 0,
+	HANDLE h = CreateFileW(path_wide(path).c_str(), 0,
 		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
 	if (h != INVALID_HANDLE_VALUE) {
 		wchar_t buf[4096];
@@ -266,17 +284,89 @@ QString vfat_real_dir(const QString& path) {
 	return real_dir(path);
 }
 
-// breadth first, so whatever a limit cuts off is the deepest level and never
-// the loader in the root. A folder reached a second time - a junction back up the tree,
+QList<vfatEntry> vfat_list(const QString& dir, PathWays* ways, bool sorted) {
+	QList<vfatEntry> res;
+#ifdef _WIN32
+	path_each(dir, QString(), [&](const QString& name, const WIN32_FIND_DATAW& fd) {
+		if (fd.dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) return true;
+		if (path_is_link(fd) && ((fd.dwReserved0 == IO_REPARSE_TAG_SYMLINK) || ways->leftOut(dir + "/" + name))) return true;
+		const bool folder = fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY;
+		res.append({name, folder, folder ? 0 : (((long long)fd.nFileSizeHigh << 32) | fd.nFileSizeLow), vfh_mtime(fd.ftLastWriteTime)});
+		return true;
+	});
+	if (sorted) std::sort(res.begin(), res.end(), [](const vfatEntry& a, const vfatEntry& b) {
+		return (a.dir != b.dir) ? a.dir : (a.name < b.name);
+	});
+#else
+	Q_UNUSED(ways)
+	const QFileInfoList list = QDir(dir).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::System,
+		sorted ? QDir::SortFlags(QDir::Name | QDir::DirsFirst) : QDir::SortFlags(QDir::Unsorted));
+	for (const QFileInfo& inf : list)
+		if (!inf.isSymLink() && (inf.isDir() || inf.isFile()))
+			res.append({inf.fileName(), inf.isDir(), inf.size(), inf.lastModified().toMSecsSinceEpoch() / 1000});
+#endif
+	return res;
+}
+
+// what the names in a folder start with: a drive's root ends in a slash as it is
+static QString dir_slash(const QString& dir) {
+	return dir.endsWith('/') ? dir : dir + "/";
+}
+
+// The folders a tree was gone into. One reached a second time - a junction back up the tree,
 // two to one place - is taken once, and a junction into the tree itself not at all:
 // deleting one copy would take the file from the other.
+struct vfsSeen {
+	QStringList tops;		// the root, and a folder from elsewhere put in it
+	QSet<QString> dirs;
+
+	explicit vfsSeen(const QString& root) {top(root);}
+	void top(const QString& path) {
+		const QString real = real_dir(path);
+		if (!tops.isEmpty() && dir_slash(real).startsWith(dir_slash(tops.first()))) return;	// in the root too, by its own name
+		tops.append(real);
+		dirs.insert(real);
+	}
+	// name in the folder that really is in, at path
+	bool take(const QString& in, const QString& name, const QString& path) {
+		const QString real = real_dir(path);
+		if (dirs.contains(real)) return false;
+#ifdef _WIN32
+		const bool link = (real != (dir_slash(in) + name).toLower());
+#else
+		const bool link = (real != dir_slash(in) + name);
+#endif
+		for (const QString& one : tops)
+			if (link && real.startsWith(dir_slash(one))) return false;
+		dirs.insert(real);
+		return true;
+	}
+};
+
+void vfat_walk(const QString& root, const std::function<bool(const vfatEntry&)>& take) {
+	PathWays ways(root, [root]() {return vfs_shares(root);}, true);
+	vfsSeen seen(root);
+	QList<QPair<QString, int>> queue;		// a folder and how deep it is
+	queue.append(qMakePair(root, 0));
+	while (!queue.isEmpty()) {
+		const QPair<QString, int> cur = queue.takeFirst();
+		const QString real = real_dir(cur.first);
+		for (const vfatEntry& ent : vfat_list(cur.first, &ways, false)) {
+			const QString path = cur.first + "/" + ent.name;
+			if (ent.dir && ((cur.second >= VFS_MAXDEPTH) || !seen.take(real, ent.name, path))) continue;
+			if (!take(ent)) return;
+			if (ent.dir) queue.append(qMakePair(path, cur.second + 1));
+		}
+	}
+}
+
+// breadth first, so whatever a limit cuts off is the deepest level and never
+// the loader in the root
 static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, const QString& subName, const QString* only, bool writable, bool restore,
-		bool home, vfsDrop& drop) {
+		bool home, vfsDrop& drop, PathWays& rootWays, PathWays& subWays) {
 	QList<vfsDir> queue;
-	QSet<QString> seen;
-	QString top = real_dir(root);
-	seen.insert(top);
-	queue.append({0, root, 0});
+	vfsSeen seen(root);
+	queue.append({0, root, 0, &rootWays});
 	if (!sub.isEmpty()) {
 		// a folder from elsewhere: the guest sees it in the root, the host side leaves it be
 		QByteArray name = subName.toUtf8();
@@ -285,7 +375,8 @@ static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, co
 			vfat_pin(vf, idx, QDir::cleanPath(QFileInfo(sub).absoluteFilePath()).toUtf8().constData());
 			if (!only) {
 				if (home) vfat_home(vf, idx);
-				queue.append({idx, sub, 1});
+				seen.top(sub);
+				queue.append({idx, sub, 1, &subWays});
 			} else {
 				// the folder is not listed: the one file is asked for by its name
 				vf->node[idx].cut = 1;
@@ -300,63 +391,46 @@ static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, co
 	for (int q = 0; q < queue.size(); q++) {
 		vfsDir cur = queue[q];			// a copy: appending moves the list
 		QString curReal = real_dir(cur.path);
-		// links are left out by hand, not by QDir::NoSymLinks: a ".lnk" file Qt calls one is
-		// let through (System lets in what Qt takes for a link to nothing)
 		vfs_slow_check(root, drop);		// one folder of thousands is a long listing of its own
-		QFileInfoList list = QDir(cur.path).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::System, QDir::Name | QDir::DirsFirst);
-		foreach(QFileInfo inf, list) {
+		const QDir dir(cur.path);
+		const QList<vfatEntry> list = vfat_list(cur.path, cur.ways);
+		for (vfatEntry ent : list) {
 			if (!(++drop.looked % VFS_SLOW_EVERY)) vfs_slow_check(root, drop);
 			if (vf->nodes >= VFS_MAXNODES) {
 				drop.count = true;
 				return;
 			}
-			if (inf.fileName().startsWith(VF_TMPMARK)) {		// left by an interrupted sync
+			if (ent.name.startsWith(VF_TMPMARK)) {		// left by an interrupted sync
 				// ours are where the volume writes: its root, or its home - none on a program's card
 				// with no home, whose folder takes nothing
 				char* back = (restore && writable && (cur.idx == vf->home) && (!home || vf->home))
-					? vfat_tmp_restore(vf, inf.fileName().toUtf8().constData()) : NULL;
+					? vfat_tmp_restore(vf, ent.name.toUtf8().constData()) : NULL;
 				if (!back) continue;
-				inf = QFileInfo(QDir(cur.path).filePath(QString::fromUtf8(back)));
+				ent.name = QString::fromUtf8(back);
 				free(back);
+				if (vfh_stat(NULL, (cur.path + "/" + ent.name).toUtf8().constData(), &ent.size, &ent.mtime)) continue;
 			}
-			long long lsize = 0, ltime = 0;
-			bool lnk = false;
-			if (inf.isSymLink()) {
-#ifdef _WIN32
-				lnk = vfs_lnk_file(inf, &lsize, &ltime);
-#endif
-				if (!lnk) continue;
-			}
-			unsigned int mtime = lnk ? (unsigned int)ltime : inf.lastModified().toMSecsSinceEpoch() / 1000;
-			unsigned long long size = lnk ? (unsigned long long)lsize : (unsigned long long)inf.size();
-			QByteArray name = inf.fileName().toUtf8();
+			unsigned int mtime = (unsigned int)ent.mtime;
+			unsigned long long size = (unsigned long long)ent.size;
+			const QString path = dir.absoluteFilePath(ent.name);
+			QByteArray name = ent.name.toUtf8();
 			int idx;
-			if (!lnk && inf.isDir()) {
+			if (ent.dir) {
 				if (cur.depth >= VFS_MAXDEPTH) {
 					drop.deep++;
 					continue;
 				}
-				QString real = real_dir(inf.absoluteFilePath());
-				if (seen.contains(real)) continue;
-#ifdef _WIN32
-				bool link = (real != (curReal + "/" + inf.fileName()).toLower());
-#else
-				bool link = (real != curReal + "/" + inf.fileName());
-#endif
-				if (link && real.startsWith(top + "/")) continue;
-				seen.insert(real);
+				if (!seen.take(curReal, ent.name, path)) continue;
 				idx = vfat_add(vf, cur.idx, name.constData(), 0, mtime, 1);
-				if (idx >= 0) queue.append({idx, inf.absoluteFilePath(), cur.depth + 1});
-			} else if (lnk || inf.isFile()) {
-				if ((cur.depth == 1) && !writable && vfs_hidden(inf)) continue;
+				if (idx >= 0) queue.append({idx, path, cur.depth + 1, cur.ways});
+			} else {
+				if ((cur.depth == 1) && !writable && vfs_hidden(cur.path, ent.name)) continue;
 				if (size > VF_MAXFILE) {
 					drop.big++;
 					continue;
 				}
 				idx = vfat_add(vf, cur.idx, name.constData(), (unsigned int)size, mtime, 0);
 				if (idx >= 0) drop.bytes += size;
-			} else {
-				continue;
 			}
 			if (idx == VF_FULL) drop.full++;
 			else if (idx < 0) return;
@@ -384,7 +458,10 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 		drop.slow = vfsSlowRoots.contains(path);
 	}
 	vfat_add(vf, -1, "", 0, mtime, 1);		// root
-	vfat_scan_tree(vf, path, sub, subName, only, writable, build, home, drop);
+	PathWays rootWays(path, [path]() {return vfs_shares(path);}, true), subWays(sub, [sub]() {return vfs_shares(sub);}, true);
+	vfat_scan_tree(vf, path, sub, subName, only, writable, build, home, drop, rootWays, subWays);
+	vfs_shares_keep(path, rootWays);
+	vfs_shares_keep(sub, subWays);
 	{
 		QMutexLocker lock(&vfsSlowLock);
 		if (paceClockNs() - drop.start > VFS_SLOW_NS) vfsSlowRoots.insert(path);

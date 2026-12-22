@@ -10,6 +10,7 @@
 
 #include "cheats.h"
 #include "npsync.h"
+#include "pathways.h"
 #include "xcore.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 
@@ -201,9 +202,10 @@ static QStringList pok_names(const QString& base) {
 static QString pok_beside(const QString& image) {
 	const QFileInfo inf(image);
 	const QString dir = inf.absolutePath();
+	PathWays ways(image);
 	QStringList subs;
 	for (const QString& sub : {QString("POKES/"), QString("pokes/"), QString("Pokes/")})
-		if (QFileInfo(dir + "/" + sub).isDir()) subs.append(sub);
+		if (path_taken(dir + "/" + sub) && !ways.leftOut(dir + "/" + sub) && QFileInfo(dir + "/" + sub).isDir()) subs.append(sub);
 	subs.append(QString());
 	for (const QString& base : pok_names(inf.completeBaseName())) {
 		const QString want = base + ".pok";
@@ -213,7 +215,7 @@ static QString pok_beside(const QString& image) {
 		for (const QString& sub : subs) {
 			for (const QString& name : names) {
 				const QString path = dir + "/" + sub + name;
-				if (QFileInfo(path).isFile()) return path;
+				if (path_taken(path) && !ways.leftOut(path) && QFileInfo(path).isFile()) return path;
 			}
 		}
 	}

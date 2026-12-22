@@ -963,6 +963,18 @@ static int tmp_path(vFat* vf, int n, char kind, const char* hname, char* buf, in
 	return snprintf(buf, max, "%s/" VF_TMPMARK "%c%i~%.*s", home_dir(vf), kind, n, utf8_cut(hname, VFW_TMPNAME), hname) < max;
 }
 
+// ...for a file to be made: a name nothing has, or a link of that name would be written through.
+// Its number, -1: none
+static int tmp_make(vFat* vf, const char* hname, char* path, int max) {
+	int i;
+	for (i = 0; i < 1000; i++) {
+		int n = vf->wr->tmpn++;
+		if (!tmp_path(vf, n, 'f', hname, path, max)) return -1;
+		if (!host_kind(vf, path)) return n;
+	}
+	return -1;
+}
+
 // "base (recovered).ext" of a host name
 static void recovered_name(const char* hn, char* out, int max) {
 	const char* dot = strrchr(hn, '.');
@@ -1058,7 +1070,7 @@ static void copy_again(vFat* vf, vfEnt* e, const char* from, const char* path) {
 	size_t n;
 	int ok = 1;
 	FILE* in = vf_open(vf, from, "rb");
-	FILE* out = (in && tmp_path(vf, vf->wr->tmpn++, 'f', e->hname, tmp, sizeof(tmp))) ? vf_open(vf, tmp, "wb") : NULL;
+	FILE* out = (in && (tmp_make(vf, e->hname, tmp, sizeof(tmp)) >= 0)) ? vf_open(vf, tmp, "wb") : NULL;
 	while (out && ok && ((n = fread(buf, 1, sizeof(buf), in)) > 0)) ok = (fwrite(buf, 1, n, out) == n);
 	if (in) {
 		if (ferror(in)) ok = 0;
@@ -1081,8 +1093,8 @@ static int write_full(vFat* vf, vfScan* sc, vfEnt* e) {
 	int k = 0, ok = 1;
 	FILE* f;
 	FILE* base = NULL;	// what the host file held before it was changed there
-	e->tmp = vf->wr->tmpn++;
-	if (!tmp_path(vf, e->tmp, 'f', e->hname, path, sizeof(path)) || !(f = vf_open(vf, path, "wb"))) {
+	e->tmp = tmp_make(vf, e->hname, path, sizeof(path));
+	if ((e->tmp < 0) || !(f = vf_open(vf, path, "wb"))) {
 		e->tmp = -1;
 		return 0;
 	}

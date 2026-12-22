@@ -12,6 +12,7 @@
 #include "xcore/sysnext.h"
 #include "xcore/npsync.h"
 #include "xcore/szxmount.h"
+#include "xcore/pathways.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/xstate.h"
@@ -186,6 +187,19 @@ static void file_dialog_filtered(QFileDialog* dlg) {
 #else
 	Q_UNUSED(dlg)
 #endif
+}
+
+// a save dialog opened at a name the program offers (own: the user's, taken as it is); its folder
+// gone, or no name: at the last one used
+static void file_dialog_offer(QFileDialog* dlg, const QString& name, bool own = false) {
+	QString dir = name.isEmpty() ? QString() : QFileInfo(name).absolutePath();
+	if (dir.isEmpty() || !QDir(dir).exists()) dir = QString(conf.lastDir.c_str());
+	if (!name.isEmpty())			// the last save's name; selectFile() takes no empty one
+		if (QLineEdit* le = dlg->findChild<QLineEdit*>("fileNameEdit")) le->clear();
+	dlg->setDirectory(dir);
+	if (name.isEmpty()) return;
+	const QString there = dir + "/" + QFileInfo(name).fileName();
+	dlg->selectFile(QFileInfo(own ? there : path_offer(there)).fileName());
 }
 
 // Must run after the views exist (a provider set before the model is dropped) and before the first listing.
@@ -644,16 +658,15 @@ static QString nex_system_above(const QString& folder, const QString& sys) {
 // why dir's tree is too big to go whole, for the log; empty if it is not. The walk stops at
 // the first limit passed
 static QString pin_huge(const QString& dir, bool bytesToo) {
-	QDirIterator it(dir, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::System, QDirIterator::Subdirectories);
 	qint64 bytes = 0;
-	for (int n = 0; it.hasNext(); n++) {
-		it.next();
-		if (n >= PIN_MAX) return QString("the folder holds over %0 entries").arg(PIN_MAX);
-		const QFileInfo inf = it.fileInfo();
-		if (!bytesToo || !inf.isFile()) continue;
-		bytes += inf.size();
-		if (bytes > PIN_BYTES) return QString("the folder holds over %0 MB").arg(PIN_BYTES >> 20);
-	}
+	int n = 0;
+	vfat_walk(dir, [&](const vfatEntry& ent) {
+		n++;
+		if (bytesToo && !ent.dir) bytes += ent.size;
+		return (n <= PIN_MAX) && (bytes <= PIN_BYTES);
+	});
+	if (n > PIN_MAX) return QString("the folder holds over %0 entries").arg(PIN_MAX);
+	if (bytes > PIN_BYTES) return QString("the folder holds over %0 MB").arg(PIN_BYTES >> 20);
 	return QString();
 }
 
@@ -733,6 +746,24 @@ static int rzx_name_ok(const char* rzx, const char* snap) {
 }
 
 static const bool rzxNameCheck = (rzx_set_name_check(rzx_name_ok), true);
+
+static PathWays* diskWays = nullptr;		// on the window's thread, as every save from a disk
+
+DiskSaving::DiskSaving(const QString& dir) : ways(dir) {
+	diskWays = &ways;
+}
+
+DiskSaving::~DiskSaving() {
+	diskWays = nullptr;
+}
+
+// a file saved from a disk is not written through a link of its name to a computer the user does not go to
+static int disk_save_away(const char* dir, const char* path) {
+	const QString file = QString::fromLocal8Bit(path);
+	return diskWays ? diskWays->leftOut(file) : path_left_out(QString::fromLocal8Bit(dir), file);
+}
+
+static const bool diskHostCheck = (disk_set_host_check(disk_save_away), true);
 
 // The file rzx.c would open for a snapshot's name, if the user is to be asked about it first:
 // the name itself, or the one beside the recording. "" - nothing to ask
@@ -1756,28 +1787,25 @@ QStringList media_candidates(Computer* comp, const QString& archive, int id, int
  * The other sides, tapes or disks of a set, beside the image in use in its folder, by
  * their names (xcore/siblings.h). The folder is read when the list is asked for and
  * nothing is kept. An archive beside it counts when it holds one image the slot takes,
- * and that entry is what opens.
+ * and that entry is what opens. One that is a link to a computer the user does not go to is
+ * no side: nothing looks at it (PathWays).
  */
 
 // The folder's files whose names start with prefix, any case. On Windows the file system
 // is given the prefix: a TOSEC folder of 37 000 files takes 0.1 ms that way and 75 ms
 // through every name. Its pattern also matches short 8.3 names, so the names are
-// checked again.
-static QStringList folder_names(const QString& dir, const QString& prefix) {
+// checked again. links: those of them that are one
+static QStringList folder_names(const QString& dir, const QString& prefix, QSet<QString>* links) {
 	QStringList res;
 #ifdef _WIN32
-	const QString pat = QDir::toNativeSeparators(dir) + "\\" + prefix + "*";
-	WIN32_FIND_DATAW fd;
-	HANDLE h = FindFirstFileExW(reinterpret_cast<LPCWSTR>(pat.utf16()), FindExInfoBasic, &fd,
-		FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
-	if (h == INVALID_HANDLE_VALUE) return res;
-	do {
-		const QString name = QString::fromWCharArray(fd.cFileName);
-		if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && name.startsWith(prefix, Qt::CaseInsensitive))
-			res.append(name);
-	} while (FindNextFileW(h, &fd));
-	FindClose(h);
+	path_each(dir, prefix, [&](const QString& name, const WIN32_FIND_DATAW& fd) {
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !name.startsWith(prefix, Qt::CaseInsensitive)) return true;
+		res.append(name);
+		if (path_is_link(fd)) links->insert(name);
+		return true;
+	});
 #else
+	Q_UNUSED(links)
 	QDirIterator it(dir, QDir::Files);
 	while (it.hasNext()) {
 		it.next();
@@ -1820,8 +1848,9 @@ QList<xSibling> media_siblings(Computer* comp, const QString& path, int id, int 
 	// what the slot takes, an archive by the name under its own extension
 	std::vector<std::string> names;
 	QStringList found;
+	QSet<QString> links;
 	int at = -1;
-	for (const QString& name : folder_names(inf.absolutePath(), QString::fromUtf8(prefix.c_str()))) {
+	for (const QString& name : folder_names(inf.absolutePath(), QString::fromUtf8(prefix.c_str()), &links)) {
 		QString inner = name;
 		if (arc_type(name) != ARC_NONE) inner.truncate(name.lastIndexOf('.'));
 		xFileTypeInfo* ft = file_find_hw_ext(comp->hw->id, inner);
@@ -1831,11 +1860,14 @@ QList<xSibling> media_siblings(Computer* comp, const QString& path, int id, int 
 		names.push_back(name.toUtf8().constData());
 	}
 	if (at < 0) return res;
+	PathWays ways(file);
 	for (int i : sib_group(names, at)) {
 		const QString name = found[i];
 		const QString full = inf.dir().filePath(name);
 		if (i == at) {
 			res.append({name, path});
+		} else if (links.contains(name) && ways.leftOut(full)) {
+			continue;
 		} else if (arc_type(name) == ARC_NONE) {
 			res.append({name, full});
 		} else {
@@ -2515,14 +2547,7 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 			if (!preLine.isEmpty()) filer->selectNameFilter(preLine);
 			filer->setAcceptMode(QFileDialog::AcceptSave);
 			file_dialog_filtered(filer);
-			if (suggest.isEmpty()) {
-				filer->setDirectory(conf.lastDir.c_str());
-			} else {
-				// a folder gone with the file: the last one used
-				QString dir = QFileInfo(suggest).absolutePath();
-				filer->setDirectory(QDir(dir).exists() ? dir : QString(conf.lastDir.c_str()));
-				filer->selectFile(QFileInfo(suggest).fileName());
-			}
+			file_dialog_offer(filer, suggest);
 			filer->setHistory(QStringList());
 			if (filer->exec()) {
 				path = filer->selectedFiles().first();
@@ -2795,13 +2820,7 @@ QString file_ask_save(const char* title, const char* filter, const char* ext, co
 	filer->setNameFilter(filter);
 	filer->setAcceptMode(QFileDialog::AcceptSave);
 	file_dialog_filtered(filer);
-	if (suggest.isEmpty()) {
-		filer->setDirectory(conf.lastDir.c_str());
-	} else {
-		const QString dir = QFileInfo(suggest).absolutePath();
-		filer->setDirectory(QDir(dir).exists() ? dir : QString(conf.lastDir.c_str()));
-		filer->selectFile(QFileInfo(suggest).fileName());
-	}
+	file_dialog_offer(filer, suggest, suggest == own);
 	filer->setHistory(QStringList());
 	filer->setOption(QFileDialog::DontConfirmOverwrite, !own.isEmpty());
 	int ok = filer->exec();

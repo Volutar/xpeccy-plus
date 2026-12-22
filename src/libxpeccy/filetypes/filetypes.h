@@ -415,8 +415,9 @@ void scr_hobeta_make(unsigned char* head);		// the screenshot's Hobeta header
 // disk
 
 // dir/name.ext for a file of a disk's (name: 8 characters at most, ext 3; the spaces after
-// them cut), as the host takes it; malloc'd
+// them cut), as the host takes it; malloc'd. NULL also for a name the host's check says away of
 char* disk_host_path(const char* dir, const char* name, const char* ext);
+void disk_set_host_check(int (*away)(const char* dir, const char* path));
 int loadRaw(Computer*,const char*, int);
 int saveRawFile(Floppy*,int,const char*);
 

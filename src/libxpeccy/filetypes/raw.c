@@ -3,6 +3,12 @@
 #include "../vfat.h"
 #include "filetypes.h"
 
+static int (*hostAway)(const char* dir, const char* path) = NULL;
+
+void disk_set_host_check(int (*away)(const char* dir, const char* path)) {
+	hostAway = away;
+}
+
 char* disk_host_path(const char* dir, const char* name, const char* ext) {
 	char full[16];
 	int n = (int)strnlen(name, 8);
@@ -20,6 +26,10 @@ char* disk_host_path(const char* dir, const char* name, const char* ext) {
 	char* path = (char*)malloc(len);
 	if (path) snprintf(path, len, "%s%s%s", dir, SLASH, host);
 	free(host);
+	if (path && hostAway && hostAway(dir, path)) {
+		free(path);
+		path = NULL;
+	}
 	return path;
 }
 
