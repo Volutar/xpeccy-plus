@@ -608,3 +608,132 @@ MARKS: 5 3 2 3 3 2 3 5 3 2 3 3 2 3 5 3 2 3 3 2 3 5 3 2 3 3 2 3 5 3 2 3 3 2 3 5 3
 CRAM : 00 C0 02 C0 04 C0 06 C0 08 C0 0A C0 0C C0 0E C0
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 40 00 00 00 00 00 40 00 00 00 00 08 2E 00 0E
+== v05_fetch
+zx   256      xo 0 nogfx 0: 33 words x 192 lines | lines 80..271
+zx   256      xo 1 nogfx 0: 33 words x 192 lines | lines 80..271
+zx   256      xo 2 nogfx 0: 33 words x 192 lines | lines 80..271
+zx   256      xo 3 nogfx 0: 33 words x 192 lines | lines 80..271
+16c  256      xo 0 nogfx 0: 65 words x 192 lines | lines 80..271
+16c  256      xo 1 nogfx 0: 65 words x 192 lines | lines 80..271
+16c  256      xo 2 nogfx 0: 65 words x 192 lines | lines 80..271
+16c  256      xo 3 nogfx 0: 65 words x 192 lines | lines 80..271
+256c 256      xo 0 nogfx 0: 130 words x 192 lines | lines 80..271
+256c 256      xo 1 nogfx 0: 130 words x 192 lines | lines 80..271
+256c 256      xo 2 nogfx 0: 130 words x 192 lines | lines 80..271
+256c 256      xo 3 nogfx 0: 130 words x 192 lines | lines 80..271
+text 256      xo 0 nogfx 0: 132 words x 192 lines | lines 80..271
+text 256      xo 1 nogfx 0: 132 words x 192 lines | lines 80..271
+text 256      xo 2 nogfx 0: 132 words x 192 lines | lines 80..271
+text 256      xo 3 nogfx 0: 132 words x 192 lines | lines 80..271
+zx   320 x200 xo 0 nogfx 0: 41 words x 200 lines | lines 76..275
+zx   320 x200 xo 1 nogfx 0: 41 words x 200 lines | lines 76..275
+zx   320 x200 xo 2 nogfx 0: 41 words x 200 lines | lines 76..275
+zx   320 x200 xo 3 nogfx 0: 41 words x 200 lines | lines 76..275
+16c  320 x200 xo 0 nogfx 0: 81 words x 200 lines | lines 76..275
+16c  320 x200 xo 1 nogfx 0: 81 words x 200 lines | lines 76..275
+16c  320 x200 xo 2 nogfx 0: 81 words x 200 lines | lines 76..275
+16c  320 x200 xo 3 nogfx 0: 81 words x 200 lines | lines 76..275
+256c 320 x200 xo 0 nogfx 0: 162 words x 200 lines | lines 76..275
+256c 320 x200 xo 1 nogfx 0: 162 words x 200 lines | lines 76..275
+256c 320 x200 xo 2 nogfx 0: 162 words x 200 lines | lines 76..275
+256c 320 x200 xo 3 nogfx 0: 162 words x 200 lines | lines 76..275
+text 320 x200 xo 0 nogfx 0: 164 words x 200 lines | lines 76..275
+text 320 x200 xo 1 nogfx 0: 164 words x 200 lines | lines 76..275
+text 320 x200 xo 2 nogfx 0: 164 words x 200 lines | lines 76..275
+text 320 x200 xo 3 nogfx 0: 164 words x 200 lines | lines 76..275
+zx   320 x240 xo 0 nogfx 0: 41 words x 240 lines | lines 56..295
+zx   320 x240 xo 1 nogfx 0: 41 words x 240 lines | lines 56..295
+zx   320 x240 xo 2 nogfx 0: 41 words x 240 lines | lines 56..295
+zx   320 x240 xo 3 nogfx 0: 41 words x 240 lines | lines 56..295
+16c  320 x240 xo 0 nogfx 0: 81 words x 240 lines | lines 56..295
+16c  320 x240 xo 1 nogfx 0: 81 words x 240 lines | lines 56..295
+16c  320 x240 xo 2 nogfx 0: 81 words x 240 lines | lines 56..295
+16c  320 x240 xo 3 nogfx 0: 81 words x 240 lines | lines 56..295
+256c 320 x240 xo 0 nogfx 0: 162 words x 240 lines | lines 56..295
+256c 320 x240 xo 1 nogfx 0: 162 words x 240 lines | lines 56..295
+256c 320 x240 xo 2 nogfx 0: 162 words x 240 lines | lines 56..295
+256c 320 x240 xo 3 nogfx 0: 162 words x 240 lines | lines 56..295
+text 320 x240 xo 0 nogfx 0: 164 words x 240 lines | lines 56..295
+text 320 x240 xo 1 nogfx 0: 164 words x 240 lines | lines 56..295
+text 320 x240 xo 2 nogfx 0: 164 words x 240 lines | lines 56..295
+text 320 x240 xo 3 nogfx 0: 164 words x 240 lines | lines 56..295
+zx   360      xo 0 nogfx 0: 46 words x 288 lines | lines 32..319
+zx   360      xo 1 nogfx 0: 46 words x 288 lines | lines 32..319
+zx   360      xo 2 nogfx 0: 46 words x 288 lines | lines 32..319
+zx   360      xo 3 nogfx 0: 46 words x 288 lines | lines 32..319
+16c  360      xo 0 nogfx 0: 91 words x 288 lines | lines 32..319
+16c  360      xo 1 nogfx 0: 91 words x 288 lines | lines 32..319
+16c  360      xo 2 nogfx 0: 91 words x 288 lines | lines 32..319
+16c  360      xo 3 nogfx 0: 91 words x 288 lines | lines 32..319
+256c 360      xo 0 nogfx 0: 182 words x 288 lines | lines 32..319
+256c 360      xo 1 nogfx 0: 182 words x 288 lines | lines 32..319
+256c 360      xo 2 nogfx 0: 182 words x 288 lines | lines 32..319
+256c 360      xo 3 nogfx 0: 182 words x 288 lines | lines 32..319
+text 360      xo 0 nogfx 0: 184 words x 288 lines | lines 32..319
+text 360      xo 1 nogfx 0: 184 words x 288 lines | lines 32..319
+text 360      xo 2 nogfx 0: 184 words x 288 lines | lines 32..319
+text 360      xo 3 nogfx 0: 184 words x 288 lines | lines 32..319
+zx   256      xo 0 nogfx 1: | lines -1..-1
+zx   256      xo 1 nogfx 1: | lines -1..-1
+zx   256      xo 2 nogfx 1: | lines -1..-1
+zx   256      xo 3 nogfx 1: | lines -1..-1
+16c  256      xo 0 nogfx 1: | lines -1..-1
+16c  256      xo 1 nogfx 1: | lines -1..-1
+16c  256      xo 2 nogfx 1: | lines -1..-1
+16c  256      xo 3 nogfx 1: | lines -1..-1
+256c 256      xo 0 nogfx 1: | lines -1..-1
+256c 256      xo 1 nogfx 1: | lines -1..-1
+256c 256      xo 2 nogfx 1: | lines -1..-1
+256c 256      xo 3 nogfx 1: | lines -1..-1
+text 256      xo 0 nogfx 1: | lines -1..-1
+text 256      xo 1 nogfx 1: | lines -1..-1
+text 256      xo 2 nogfx 1: | lines -1..-1
+text 256      xo 3 nogfx 1: | lines -1..-1
+zx   320 x200 xo 0 nogfx 1: | lines -1..-1
+zx   320 x200 xo 1 nogfx 1: | lines -1..-1
+zx   320 x200 xo 2 nogfx 1: | lines -1..-1
+zx   320 x200 xo 3 nogfx 1: | lines -1..-1
+16c  320 x200 xo 0 nogfx 1: | lines -1..-1
+16c  320 x200 xo 1 nogfx 1: | lines -1..-1
+16c  320 x200 xo 2 nogfx 1: | lines -1..-1
+16c  320 x200 xo 3 nogfx 1: | lines -1..-1
+256c 320 x200 xo 0 nogfx 1: | lines -1..-1
+256c 320 x200 xo 1 nogfx 1: | lines -1..-1
+256c 320 x200 xo 2 nogfx 1: | lines -1..-1
+256c 320 x200 xo 3 nogfx 1: | lines -1..-1
+text 320 x200 xo 0 nogfx 1: | lines -1..-1
+text 320 x200 xo 1 nogfx 1: | lines -1..-1
+text 320 x200 xo 2 nogfx 1: | lines -1..-1
+text 320 x200 xo 3 nogfx 1: | lines -1..-1
+zx   320 x240 xo 0 nogfx 1: | lines -1..-1
+zx   320 x240 xo 1 nogfx 1: | lines -1..-1
+zx   320 x240 xo 2 nogfx 1: | lines -1..-1
+zx   320 x240 xo 3 nogfx 1: | lines -1..-1
+16c  320 x240 xo 0 nogfx 1: | lines -1..-1
+16c  320 x240 xo 1 nogfx 1: | lines -1..-1
+16c  320 x240 xo 2 nogfx 1: | lines -1..-1
+16c  320 x240 xo 3 nogfx 1: | lines -1..-1
+256c 320 x240 xo 0 nogfx 1: | lines -1..-1
+256c 320 x240 xo 1 nogfx 1: | lines -1..-1
+256c 320 x240 xo 2 nogfx 1: | lines -1..-1
+256c 320 x240 xo 3 nogfx 1: | lines -1..-1
+text 320 x240 xo 0 nogfx 1: | lines -1..-1
+text 320 x240 xo 1 nogfx 1: | lines -1..-1
+text 320 x240 xo 2 nogfx 1: | lines -1..-1
+text 320 x240 xo 3 nogfx 1: | lines -1..-1
+zx   360      xo 0 nogfx 1: | lines -1..-1
+zx   360      xo 1 nogfx 1: | lines -1..-1
+zx   360      xo 2 nogfx 1: | lines -1..-1
+zx   360      xo 3 nogfx 1: | lines -1..-1
+16c  360      xo 0 nogfx 1: | lines -1..-1
+16c  360      xo 1 nogfx 1: | lines -1..-1
+16c  360      xo 2 nogfx 1: | lines -1..-1
+16c  360      xo 3 nogfx 1: | lines -1..-1
+256c 360      xo 0 nogfx 1: | lines -1..-1
+256c 360      xo 1 nogfx 1: | lines -1..-1
+256c 360      xo 2 nogfx 1: | lines -1..-1
+256c 360      xo 3 nogfx 1: | lines -1..-1
+text 360      xo 0 nogfx 1: | lines -1..-1
+text 360      xo 1 nogfx 1: | lines -1..-1
+text 360      xo 2 nogfx 1: | lines -1..-1
+text 360      xo 3 nogfx 1: | lines -1..-1

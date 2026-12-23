@@ -31,6 +31,7 @@ the ZX Evo TSConf configuration.
 | t15 | tile layer 0 from the tile map, with a Y offset |
 | t16 | a sprite moved mid-frame: the TSU draws a line ahead |
 | t17 | text mode: half-dot pixels mixed with a sprite, under PalSel |
+| t23 | the bitmap's DRAM words a line in every mode (`FETCH=1`), against the Verilog's run |
 | z01 | ZiFi: the registers, the API switch, the address mirrors, the 16550 view; nothing answers with ZiFi not fitted |
 | z02 | ZiFi: 511 bytes held, counts stop at 191, INIR by the count; the output FIFO and Clear FIFO |
 | z03 | ZiFi: the data register is RS-232's until ZIFR or ZOFR is read; the API off drops writes |

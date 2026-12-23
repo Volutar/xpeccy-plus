@@ -16,6 +16,7 @@
 // frame, PIXH the same in half dots, DUMP=f.ppm writes the frame, TSU=1 prints
 // the TSU state, HIDE=mask hides layers (TSL_HIDE_*), STATE=1 prints a hash of
 // the RAM, the CPU registers and the T count.
+// FETCH=1 prints the bitmap's DRAM words a line in every video mode and exits.
 //
 // ZIFI=1 fits ZiFi (the AVR's #xxEF ports) with the bench as the module on its line:
 //	ZFEED="us:spec ..."   bytes the module sends, each group handed over us microseconds
@@ -252,6 +253,50 @@ static void edges_print(Computer* comp, const char* spec) {
 	printf("\nSUM  : %08X\n", h);
 }
 
+// FETCH=1: the bitmap's DRAM words a line (dramLoad, with TSConfig 0 nothing else) for every
+// VConfig mode, resolution and NOGFX and the X offset's low bits, a frame each after two to
+// settle. Format and line numbers are those of the Verilog run that made expected.txt: the board
+// counts lines from the vertical blank, ours + 32.
+static void fetch_print(Computer* comp) {
+	static const char* mname[4] = {"zx", "16c", "256c", "text"};
+	static const int wd[4] = {256, 320, 320, 360};
+	static const char* ht[4] = {"    ", "x200", "x240", "    "};
+	Video* vid = comp->vid;
+	comp->hw->out(comp, 0x06af, 0);
+	for (int nogfx = 0; nogfx < 2; nogfx++)
+	for (int rres = 0; rres < 4; rres++)
+	for (int mode = 0; mode < 4; mode++)
+	for (int xo = 0; xo < 4; xo++) {
+		comp->hw->out(comp, 0x00af, (rres << 6) | (nogfx << 5) | mode);
+		comp->hw->out(comp, 0x02af, xo);
+		int f = vid->fcnt;
+		while (vid->fcnt - f < 2) compExec(comp);
+		int words[512] = {0};
+		int y = -1;
+		f = vid->fcnt;
+		while (vid->fcnt == f) {
+			vid_settle(vid);
+			if ((vid->fcnt == f) && (vid->ray.y != y)) {
+				y = vid->ray.y;
+				words[(y + 32) % vid->full.y] = vid->tsconf.dramLoad;
+			}
+			compExec(comp);
+		}
+		int hist[449] = {0};
+		int first = -1, last = -1;
+		for (int i = 0; i < vid->full.y; i++) {
+			if (!words[i]) continue;
+			hist[words[i]]++;
+			if (first < 0) first = i;
+			last = i;
+		}
+		printf("%-4s %d %s xo %d nogfx %d:", mname[mode], wd[rres], ht[rres], xo, nogfx);
+		for (int w = 1; w <= 448; w++)
+			if (hist[w]) printf(" %d words x %d lines", w, hist[w]);
+		printf(" | lines %d..%d\n", first, last);
+	}
+}
+
 // MARKS=y: run on to the end of line y of the window and print the dots between the DRAM cycles
 // the CPU asked for in it
 static void marks_print(Computer* comp, int y) {
@@ -379,6 +424,11 @@ int main(int argc, char** argv) {
 			dmaat += k;
 			while (*dmaat == ' ') dmaat++;
 		}
+		compDestroy(comp);
+		return 0;
+	}
+	if (getenv("FETCH")) {
+		fetch_print(comp);
 		compDestroy(comp);
 		return 0;
 	}
