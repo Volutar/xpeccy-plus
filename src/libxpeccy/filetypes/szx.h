@@ -23,7 +23,8 @@ enum {
 typedef struct {
 	int kind;		// SZX_MED_*
 	int drive;		// a disk's drive, from A
-	int block;		// the tape's block
+	int block;		// the tape's block, as its file numbers it (tape_file_block)
+	int own;		// a file of ours: the tape's block by our own count; -1: another's
 	int cylinder;		// where a drive's heads are
 	int protect;		// a disk written protected
 	char path[1024];	// the file linked to, empty for one carried
@@ -36,6 +37,8 @@ typedef struct {
 
 int szx_media(const szxMedia** list);
 void szx_media_clear(void);
+void szx_tape_put(Tape*, const szxMedia*);	// the tape where the file says (own, else block)
+void szx_media_tape_ours(int block);		// from our record; -1: none, block is our count
 
 // The Next's SD card as the last loaded file names it: the program mounts it, puts the
 // folders a program from elsewhere stood in back on it, and compares the print

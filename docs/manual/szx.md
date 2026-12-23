@@ -57,7 +57,7 @@ In the table, Read is what Xpeccy+ takes from a block, and Written is what it pu
 | `BDSK` | the image, linked or embedded | a link, or the disk as a UDI when it is carried |
 | `DSK` | the image, linked or embedded (see below) | a link, or the `.dsk` when it is carried |
 | `+3` | nothing: the drives are the machine's | the drive count |
-| `TAPE` | the image, linked or embedded, and the block it stood at | a link and the block |
+| `TAPE` | the image, linked or embedded, and the block it stood at, as its file numbers it | a link and the block, as its file numbers it |
 | `COVX` | the level | the level |
 | `ROM` | a custom ROM, put in place of the machine's | the custom ROM, when one was put in |
 | `GS`, `GSRP` | the General Sound's CPU, ports and RAM | the same |
@@ -115,6 +115,11 @@ What the spec leaves open, and how it is read here:
   file on your computer, so saving an image it carried opens the Save dialog with that name.
   Only images from your own quick saves and autosaves are saved straight back under their
   old names.
+- **The tape's block** in `TAPE` is the number the tape's file gives it: every TZX block
+  counts, text and group blocks too, every PZX block but `PZXT`, a WAV's 5-second pieces. A
+  number on a block with no pulses puts the tape at the next one that has them. A file of
+  ours goes back by the block in our `TAPE` record instead, on any core; one older than that
+  record, by the number, which was then our own count.
 - **Empty drives**: if the file has no `BDSK` or `DSK` block for a drive, or no `TAPE`
   block, the drive or the tape keeps what is in it on loading, because the file says nothing
   about it. The user can keep the file's media out altogether (**Load media** on the Saves
@@ -202,7 +207,7 @@ video mean something different there.
 | `SDC ` | the SD card |
 | `ZC  ` | a Z-Controller's SD port: `#77` as written, the byte last written to `#57`, the byte the last exchange got, the byte an `IN` reads, when the exchange going on ends |
 | `GSX `, `GSCP`, `GSRX` | General Sound beyond `GS`/`GSRP`: its ports, its CPU's hidden state, RAM past the spec's pages |
-| `TAPE` | the tape's position inside the block, the level, the pause |
+| `TAPE` | the tape's block by our own count (taken on any core), its position inside the block, the level, the pause |
 | `LINK` | a carried image's old name: `byte kind` (1 tape, 2 Beta disk, 3 +3 disk), `byte drive`, the name to the end |
 | `FRGN` | a tape or disk whose name came from a file from someone else: `byte kind`, `byte drive`, as in `LINK`, and `byte 1` when that file gave no name; saving it opens the Save dialog |
 | `NEXT`, `NCLK`, `RTC `, `VCLK` | the ZX Spectrum Next: see below |

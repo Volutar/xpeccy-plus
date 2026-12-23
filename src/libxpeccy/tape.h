@@ -95,6 +95,8 @@ typedef struct {
 	int sigCount;
 	int time;
 	int crc;
+	int fileBlock;			// the first block of the tape's file that went into it (tape_file_block)
+	int fileLast;			// ...and the last that put pulses in, not just a pause
 	char text[TAPE_TEXT_LEN];
 	TapeSignal* data;
 } TapeBlock;
@@ -163,6 +165,7 @@ typedef struct {
 	TapeBlock tmpBlock;
 	int blkCount;
 	TapeBlock* blkData;
+	int fileBlocks;		// the blocks of the file the reader numbered them by; 0: none did
 
 	unsigned xen:1;
 	cbirq xirq;
@@ -254,6 +257,24 @@ int tapGetBlockData(Tape*,int,unsigned char*,int);
 unsigned char tapGetBlockByte(TapeBlock*,int);
 
 void tap_add_block(Tape*,TapeBlock);
+// The block as its file numbers it, as an .szx says it: every TZX block, every PZX block but
+// PZXT, a TAP's, a WAV's 5 s piece; our own count when no file numbers the tape
+#define TAPE_WAV_PIECE	(5 * TAPTPS)	// ticks: Spectaculator's piece of a wav (ZX-State, TAPE)
+int tape_file_block(const Tape*, int block);	// blkCount: the file's count, run out
+// ours for the file's number: the block that has its pulses, else the one a player reaches
+// next; blkCount: run out; -1: a number past the file's end
+int tape_block_of_file(const Tape*, int num);
+// what a reader has pending, as the file numbers it
+typedef struct {
+	int first;		// the file's block it started at, -1: nothing is
+	int last;		// ...the last that put pulses in, -1: none yet
+	int pulses;		// its pulses, pauses left out
+	int counted;		// ...counted up to this signal
+	int was;		// the blocks there were before the step
+} TapeNumber;
+void tape_number_start(Tape*, TapeNumber*);
+void tape_number_new(Tape*, TapeNumber*, int at);	// after the reader's step over the file's block at
+void tape_number_each(Tape*);			// one to one, as a TAP
 void tap_set_text(Tape*,const char*);
 void tapDelBlock(Tape*,int);
 void tapSwapBlocks(Tape*,int,int);

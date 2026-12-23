@@ -211,6 +211,9 @@ int pzx_read(Tape* tape, const char* name) {
 	tapEject(tape);
 	pzxRead rd = {tape, &tape->tmpBlock, 0, 0, 0};
 	long pos = 0;
+	int at = 0;			// the file's block, PZXT left out as SpecEmu counts (tape_file_block)
+	TapeNumber num;
+	tape_number_start(tape, &num);
 	while ((pos + 8 <= fsize) && (rd.sigs < PZX_SIGS_MAX)) {
 		const unsigned char* tag = buf + pos;
 		unsigned long long size = pzx_u32(buf + pos + 4);
@@ -241,11 +244,15 @@ int pzx_read(Tape* tape, const char* name) {
 			pzx_text(tape, p + 2, n - 2);
 		}
 		// anything else, a custom block among them, is passed over
+		tape_number_new(tape, &num, at);
+		if (memcmp(tag, "PZXT", 4)) at++;
 	}
 	if (rd.sigs >= PZX_SIGS_MAX)
 		xlog(XLG_TAPE, XLL_WARN, "pzx: too many pulses, read up to %i", PZX_SIGS_MAX);
 	free(buf);
 	pzx_close(&rd);		// pauses alone at the end are dropped: silence after the last block
+	tape_number_new(tape, &num, at);
+	tape->fileBlocks = at;
 	blkClear(&tape->tmpBlock);
 	tap_set_text(tape, NULL);
 	tape_set_path(tape, name);

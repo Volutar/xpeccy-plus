@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Write the tape bench's images into a folder: test.tap, test.tzx, test.pzx (test.tap
 as PZX), test2.pzx (every PZX block type), test3.pzx (a DATA of no pulses before a
-pilot), and for each of them a .bytes file listing the bytes every data block carries,
-in order, which the bench checks the decoded blocks against.
+pilot), num.tzx (what an .szx's tape number counts: texts, stops, pauses), call.tzx
+(a call and a jump: blocks played out of the file's order), call2.tzx (a block open over
+the call), and for each of them a .bytes file listing the bytes every data block
+carries, in order, which the bench checks the decoded blocks against.
 
   mktape.py <folder>
 """
@@ -44,6 +46,19 @@ def write_tap(path, blocks):
 
 def tzx_block(bid, payload):
     return bytes([bid]) + payload
+
+
+def tzx_std(pause, data):
+    return tzx_block(0x10, struct.pack("<HH", pause, len(data)) + data)
+
+
+def tzx_pure(zero, one, pause, data):
+    return tzx_block(0x14, struct.pack("<HHBH", zero, one, 8, pause) + struct.pack("<I", len(data))[:3] + data)
+
+
+def write_tzx(path, blocks):
+    with open(path, "wb") as f:
+        f.write(b"ZXTape!\x1a" + bytes([1, 20]) + b"".join(blocks))
 
 
 def pzx_block(tag, payload):
@@ -96,8 +111,8 @@ def main():
     pure = pattern(16, 11)
     blocks = [
         tzx_block(0x30, bytes([21]) + b"xpeccy-plus tape test"),
-        tzx_block(0x10, struct.pack("<HH", 1000, len(std_hdr)) + std_hdr),
-        tzx_block(0x10, struct.pack("<HH", 1000, len(std_data)) + std_data),
+        tzx_std(1000, std_hdr),
+        tzx_std(1000, std_data),
         # turbo: pilot, sync1, sync2, zero, one, pilot count, used bits, pause, length
         tzx_block(0x11, struct.pack("<HHHHHHBH", 2000, 600, 700, 500, 1000, 1500, 8, 500)
                   + struct.pack("<I", len(turbo))[:3] + turbo),
@@ -105,19 +120,16 @@ def main():
         # bytes are the #14's
         tzx_block(0x12, struct.pack("<HH", 1500, 200)),
         tzx_block(0x13, bytes([3]) + struct.pack("<HHH", 800, 900, 1000)),
-        tzx_block(0x14, struct.pack("<HHBH", 600, 1200, 8, 1000) + struct.pack("<I", len(pure))[:3] + pure),
+        tzx_pure(600, 1200, 1000, pure),
         tzx_block(0x21, bytes([4]) + b"loop"),
         tzx_block(0x24, struct.pack("<H", 2)),
-        tzx_block(0x10, struct.pack("<HH", 300, len(looped)) + looped),
+        tzx_std(300, looped),
         tzx_block(0x25, b""),
         tzx_block(0x22, b""),
         tzx_block(0x2a, struct.pack("<I", 0)),
-        tzx_block(0x10, struct.pack("<HH", 1000, len(last)) + last),
+        tzx_std(1000, last),
     ]
-    with open(out / "test.tzx", "wb") as f:
-        f.write(b"ZXTape!\x1a" + bytes([1, 20]))
-        for b in blocks:
-            f.write(b)
+    write_tzx(out / "test.tzx", blocks)
 
     # test.tap as the rom would have saved it, a second of silence after each block
     with open(out / "test.pzx", "wb") as f:
@@ -171,8 +183,56 @@ def main():
                 + pzx_data(b"", 0, 0, (855, 855), (1710, 1710), bits=0)
                 + pzx_rom(p_lone) + pzx_paus(350000, 0))
 
+    # what an .szx's tape number counts: every TZX block. Ours are 3, 4, 8-9, 10-12 (closed by
+    # #13's pause) and 15; a number on 13 or 14 gives 15, on 16 the tape run out
+    n_hdr = tap_body(0x00, header(3, "numbers", 16, 32768, 32768))
+    n_data = tap_body(0xff, pattern(16, 29))
+    n_more = tap_body(0xff, pattern(8, 31))
+    n_last = tap_body(0xff, pattern(12, 37))
+    info = bytes([1, 0, 7]) + b"numbers"
+    blocks = [
+        tzx_block(0x30, bytes([4]) + b"text"),					# 0
+        tzx_block(0x32, struct.pack("<H", len(info)) + info),			# 1
+        tzx_block(0x21, bytes([1]) + b"A"),					# 2
+        tzx_std(1000, n_hdr),		# 3
+        tzx_std(1000, n_data),	# 4
+        tzx_block(0x22, b""),							# 5
+        tzx_block(0x20, struct.pack("<H", 0)),					# 6 stop
+        tzx_block(0x30, bytes([1]) + b"B"),					# 7
+        tzx_block(0x20, struct.pack("<H", 500)),				# 8 a pause, nothing pending
+        tzx_std(1000, n_more),	# 9
+        tzx_block(0x12, struct.pack("<HH", 1500, 300)),			# 10
+        tzx_block(0x13, bytes([2]) + struct.pack("<HH", 600, 700)),		# 11
+        tzx_pure(600, 1200, 0, n_data),	# 12
+        tzx_block(0x20, struct.pack("<H", 700)),				# 13 closes 10-12
+        tzx_block(0x20, struct.pack("<H", 0)),					# 14 stop
+        tzx_std(1000, n_last),	# 15
+        tzx_block(0x30, bytes([3]) + b"end"),					# 16
+    ]
+    write_tzx(out / "num.tzx", blocks)
+
+    # played A (0), B (4) by the call at 1, C (2), then the jump at 3 to the end
+    c_a = tap_body(0xff, pattern(10, 41))
+    c_b = tap_body(0xff, pattern(11, 43))
+    c_c = tap_body(0xff, pattern(12, 47))
+    blocks = [
+        tzx_std(1000, c_a),		# 0
+        tzx_block(0x26, struct.pack("<Hh", 1, 3)),				# 1 call 4
+        tzx_std(1000, c_c),		# 2
+        tzx_block(0x23, struct.pack("<h", 3)),					# 3 jump to 6, the end
+        tzx_std(1000, c_b),		# 4
+        tzx_block(0x27, b""),							# 5 return
+    ]
+    write_tzx(out / "call.tzx", blocks)
+    # a pilot tone (0) whose data (4) the call plays: one block of ours, C (2) another
+    blocks[0] = tzx_block(0x12, struct.pack("<HH", 2168, 3223))
+    blocks[4] = tzx_pure(855, 1710, 1000, c_b)
+    write_tzx(out / "call2.tzx", blocks)
+
     for name, datas in (("test.tap", tap), ("test.tzx", [std_hdr, std_data, turbo, pure, looped, looped, last]),
-                        ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog]), ("test3.pzx", [p_lone])):
+                        ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog]), ("test3.pzx", [p_lone]),
+                        ("num.tzx", [n_hdr, n_data, n_more, n_data, n_last]), ("call.tzx", [c_a, c_b, c_c]),
+                        ("call2.tzx", [c_b, c_c])):
         lines = [f"{len(d)} {fnv(d):08X}" for d in datas]
         (out / (name + ".bytes")).write_text("\n".join(lines) + "\n", encoding="ascii")
     return 0

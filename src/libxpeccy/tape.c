@@ -422,6 +422,7 @@ void tapEject(Tape* tap) {
 	tap->wantNext = 0;
 	tap->block = 0;
 	tap->pos = 0;
+	tap->fileBlocks = 0;
 	tap_set_text(tap, NULL);
 	tape_set_path(tap, NULL);
 	if (tap->blkData) {
@@ -444,6 +445,7 @@ void tap_take_image(Tape* deck, Tape* img) {
 	TapeBlock* blk = deck->blkData;
 	int cnt = deck->blkCount;
 	char* path = deck->path;
+	int numbered = deck->fileBlocks;
 	deck->blkData = NULL;
 	deck->blkCount = 0;
 	deck->path = NULL;
@@ -453,10 +455,12 @@ void tap_take_image(Tape* deck, Tape* img) {
 	deck->path = img->path;
 	deck->isData = img->isData;
 	deck->changed = img->changed;
+	deck->fileBlocks = img->fileBlocks;
 	memcpy(deck->blkText, img->blkText, sizeof(deck->blkText));
 	img->blkData = blk;
 	img->blkCount = cnt;
 	img->path = path;
+	img->fileBlocks = numbered;
 	deck->newBlock = 1;		// another tape's blocks: the Tape Player lists them again
 }
 
@@ -1063,6 +1067,8 @@ void tap_add_block(Tape* tap, TapeBlock block) {
 	if (block.sigCount == 0) return;
 	tap->changed = 1;		// a loader clears it again as it names the tape
 	TapeBlock blk = block;
+	blk.fileBlock = -1;			// the reader's to say (tape_number_new)
+	blk.fileLast = -1;
 	strcpy(blk.text, tap->blkText);
 	blk.textUtf8 = tap->blkUtf8 ? 1 : 0;
 	blk.data = malloc(blk.sigCount * sizeof(TapeSignal));
@@ -1078,6 +1084,99 @@ void tap_add_block(Tape* tap, TapeBlock block) {
 	tap->blkData[tap->blkCount - 1] = blk;
 
 	tap->newBlock = 1;
+}
+
+// numbered by its file: as it was read, or saved since (saveTAP)
+static int tape_numbered(const Tape* tap) {
+	return (tap->fileBlocks > 0) && !tap->changed;
+}
+
+int tape_file_block(const Tape* tap, int block) {
+	if (!tape_numbered(tap)) return block;
+	if ((block >= 0) && (block < tap->blkCount) && (tap->blkData[block].fileBlock >= 0))
+		return tap->blkData[block].fileBlock;
+	return tap->fileBlocks;
+}
+
+int tape_block_of_file(const Tape* tap, int num) {
+	if (!tape_numbered(tap)) return (num <= tap->blkCount) ? num : -1;
+	if (num > tap->fileBlocks) return -1;
+	int i;
+	// one that has it: a TZX's calls and jumps play out of order, and a block open over a call
+	// spans numbers that are other blocks'
+	for (i = 0; i < tap->blkCount; i++)
+		if ((tap->blkData[i].fileBlock == num) || (tap->blkData[i].fileLast == num)) return i;
+	for (i = 0; i < tap->blkCount; i++)
+		if ((tap->blkData[i].fileBlock <= num) && (tap->blkData[i].fileLast >= num)) return i;
+	for (i = 0; i < tap->blkCount; i++)
+		if (tap->blkData[i].fileLast >= num) return i;
+	return tap->blkCount;
+}
+
+static int blk_pulses(const TapeBlock* blk) {
+	int n = 0;
+	for (int i = 0; i < blk->sigCount; i++)
+		if (!TAP_VOL_PAUSE(blk->data[i].vol)) n++;
+	return n;
+}
+
+void tape_number_start(Tape* tap, TapeNumber* num) {
+	num->first = -1;
+	num->last = -1;
+	num->pulses = 0;
+	num->counted = 0;
+	num->was = tap->blkCount;
+}
+
+// the pending block's pulses: only what came since the last step is counted
+static int pending_pulses(Tape* tap, TapeNumber* num, int fresh) {
+	const TapeBlock* blk = &tap->tmpBlock;
+	int n = num->pulses;
+	if (fresh || (blk->sigCount < num->counted)) {
+		n = 0;
+		num->counted = 0;
+	}
+	for (int i = num->counted; i < blk->sigCount; i++)
+		if (!TAP_VOL_PAUSE(blk->data[i].vol)) n++;
+	num->counted = blk->sigCount;
+	return n;
+}
+
+// The blocks the step closed are numbered: the first holds what was pending before it
+void tape_number_new(Tape* tap, TapeNumber* num, int at) {
+	int was = num->was;
+	num->was = tap->blkCount;
+	for (int i = was; i < tap->blkCount; i++) {
+		TapeBlock* blk = &tap->blkData[i];
+		if ((i == was) && (num->first >= 0)) {
+			blk->fileBlock = num->first;
+			// at's pulses went in with it, or only a pause that closed it
+			blk->fileLast = (blk_pulses(blk) > num->pulses) ? at : (num->last >= 0) ? num->last : num->first;
+		} else {
+			blk->fileBlock = at;
+			blk->fileLast = at;
+		}
+	}
+	int now = pending_pulses(tap, num, tap->blkCount > was);
+	if (tap->tmpBlock.sigCount == 0) {
+		tape_number_start(tap, num);
+		return;
+	}
+	if ((tap->blkCount > was) || (num->first < 0)) {
+		num->first = at;
+		num->last = now ? at : -1;
+	} else if (now > num->pulses) {
+		num->last = at;
+	}
+	num->pulses = now;
+}
+
+void tape_number_each(Tape* tap) {
+	for (int i = 0; i < tap->blkCount; i++) {
+		tap->blkData[i].fileBlock = i;
+		tap->blkData[i].fileLast = i;
+	}
+	tap->fileBlocks = tap->blkCount;
 }
 
 // --- the deck as it is (tape_pack) ---
