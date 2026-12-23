@@ -117,9 +117,10 @@ What the spec leaves open, and how it is read here:
   old names.
 - **The tape's block** in `TAPE` is the number the tape's file gives it: every TZX block
   counts, text and group blocks too, every PZX block but `PZXT`, a WAV's 5-second pieces. A
-  number on a block with no pulses puts the tape at the next one that has them. A file of
-  ours goes back by the block in our `TAPE` record instead, on any core; one older than that
-  record, by the number, which was then our own count.
+  number on a block with no pulses puts the tape at the next one that has them. A snapshot
+  saved by Xpeccy+ also keeps the block by Xpeccy+'s own count, in its `TAPE` record, and
+  returns to that one, on any core. An older snapshot has no such record, and the number in
+  its `TAPE` block is Xpeccy+'s own count.
 - **Empty drives**: if the file has no `BDSK` or `DSK` block for a drive, or no `TAPE`
   block, the drive or the tape keeps what is in it on loading, because the file says nothing
   about it. The user can keep the file's media out altogether (**Load media** on the Saves
