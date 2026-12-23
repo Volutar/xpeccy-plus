@@ -99,6 +99,7 @@ void tslReset(Computer* comp) {
 	memSetBank(comp->mem, 0x40, MEM_RAM, 5, MEM_16K, NULL, NULL, NULL);
 	memSetBank(comp->mem, 0x80, MEM_RAM, 2, MEM_16K, NULL, NULL, NULL);
 	memSetBank(comp->mem, 0xc0, MEM_RAM, 0, MEM_16K, NULL, NULL, NULL);
+	tsu_reset(comp->vid);
 	comp->vid->tslKey = -1;		// vmode may have been set behind the ports' back
 	tslUpdatePorts(comp->vid);
 	tslMapMem(comp);
@@ -143,6 +144,12 @@ static int ts_cache_tag(Computer* comp, int adr) {
 	return 0x8000 | (bank << 5) | ((adr >> 9) & 0x1f);
 }
 
+// cpu->t is after T2. The DRAM is asked in the middle of T1, at 14 MHz of T2 (zmem.v cpu_req).
+static void ts_cpu_ask(Computer* comp) {
+	int half = (comp->cpu->t - res4) * 2 - ((comp->hwMul == 4) ? 1 : 3);
+	tsu_cpu_mark(comp->vid, half * comp->nsPerTickFixed / 2);
+}
+
 static void ts_cache_rd(Computer* comp, int adr) {
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return;
@@ -150,6 +157,7 @@ static void ts_cache_rd(Computer* comp, int adr) {
 	if ((*c == tag) && (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)))) return;
 	*c = tag;
 	comp->tsconf.cpuDram++;
+	if (comp->vid->tsu.rec) ts_cpu_ask(comp);
 	if (comp->hwMul == 4)
 		comp->cpu->t += 2 + ((comp->tickCount + comp->cpu->t) & 1);
 }
@@ -158,6 +166,7 @@ static void ts_cache_wr(Computer* comp, int adr) {
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return;
 	comp->tsconf.cpuDram++;
+	if (comp->vid->tsu.rec) ts_cpu_ask(comp);
 	unsigned short* c = &comp->tsconf.cache[(adr >> 1) & 0xff];
 	if (*c == tag) *c = 0;
 }
@@ -205,13 +214,13 @@ int tslMRd(Computer* comp, int adr, int m1) {
 // neither entered nor left and the word is the cache's already (ts_cache_rd). A miss
 // writes the tag at any clock and waits at 14 MHz; one in an uncached window writes the
 // tag it holds again, which changes nothing but there. The DRAM cycle it counts is the
-// DMA's business, and the DMA is not running.
+// DMA's business, and the DMA is not running; in a drawn frame it is the TSU's too (tsu_marks_due).
 static int ts_fetch_quiet(Computer* comp, int adr) {
 	if ((comp->dif->type == DIF_BDI) && (ts_dos_leaves(comp, adr) || ts_dos_enters(comp, adr))) return 0;
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return 1;
 	if (comp->tsconf.cache[(adr >> 1) & 0xff] != tag) return 0;
-	return (comp->hwMul != 4) || (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)));
+	return ((comp->hwMul != 4) && !tsu_marks_due(comp->vid)) || (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)));
 }
 
 static void tslRegWr(Computer* comp, int reg, int val);

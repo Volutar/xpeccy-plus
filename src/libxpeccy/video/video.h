@@ -4,6 +4,7 @@
 extern "C" {
 #endif
 
+#include "tsu_line.h"
 #include <stddef.h>
 #include <stdbool.h>
 
@@ -289,6 +290,17 @@ struct Video {
 		unsigned char sfile[0x200];	// sprites = ram?
 //		int dmabytes;
 	} tsconf;
+	// What the tiles and sprites of a TSConf line have time for (tsu_line.h). Only the picture
+	// depends on it, so it is not saved. Kept apart from tsconf, which a .szx holds whole.
+	struct {
+		tsuLine line[2];		// what a line was drawn from, by tsconf.layNext
+		short need[2];			// DRAM cycles it takes
+		unsigned char on[2];
+		unsigned char rec;		// the CPU's DRAM cycles are marked down
+		tsuTail tail;
+		int org;			// ray.x the window being marked began at
+		uint64_t cpu[TSU_MARKS];	// bit TSU_PRE + n: the CPU asks at dot n from org
+	} tsu;
 	unsigned char line[0x500];		// buffer for render sprites & tiles
 	unsigned char linb[0x500];		// buffer for rendered bitplane
 	// TODO: allocate font only if it loaded
@@ -595,6 +607,19 @@ void vid_fnt_load(Video*, const char*);
 void vid_fnt_del(Video*);
 
 void tslUpdatePorts(Video*);
+void tsu_reset(Video*);
+// The CPU asks for a DRAM cycle nsFixed after the ray, on a whole quarter of a dot. The eighth
+// added keeps rounding from moving it to the dot before.
+static inline void tsu_cpu_mark(Video* vid, long long nsFixed) {
+	long long dot = vid->nsPerDotFixed;
+	int n = (int)((vid->nsDrawFixed + nsFixed + 8 * dot + dot / 8) / dot) - 8;
+	int i = TSU_PRE + vid->ray.x + n - vid->tsu.org;
+	if ((i >= 0) && (i < TSU_MARKS * 64)) vid->tsu.cpu[i >> 6] |= 1ULL << (i & 63);
+}
+// tsu_cpu_mark() may be needed before this frame ends
+static inline int tsu_marks_due(const Video* vid) {
+	return vid->tsu.rec || ((vid->tsconf.tconfig & 0xe0) && (!vid->nodraw || !vid->nodrawNext));
+}
 // put this line's and the next one's tiles and sprites together again, after hide changed
 void tsl_recompose(Video*);
 // the TSU draws its layers apart even with none hidden, for a redraw (xreplay_arm)
