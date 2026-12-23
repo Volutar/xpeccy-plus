@@ -1012,6 +1012,10 @@ static void mac_mods_back() {
 
 // Main window
 
+#if defined(__WIN32) && STICKY_KEY
+static MainWin* win_mods_win = nullptr;
+#endif
+
 MainWin::MainWin(QMainWindow* frm) {
 	qDebug() << "constructor";
 
@@ -1030,6 +1034,9 @@ MainWin::MainWin(QMainWindow* frm) {
 		QKeyEvent ev(QEvent::KeyPress, Qt::Key_F10, Qt::ShiftModifier, XKEY_F10, 0x79, 0);
 		keyPressEvent(&ev);
 	});
+#if STICKY_KEY
+	win_mods_win = this;
+#endif
 #endif
 	frame->setWindowTitle(XPTITLE);
 	setFocusPolicy(Qt::StrongFocus);
@@ -1179,6 +1186,9 @@ MainWin::MainWin(QMainWindow* frm) {
 }
 
 MainWin::~MainWin() {
+#if defined(__WIN32) && STICKY_KEY
+	win_mods_win = nullptr;		// the frame outlives this window
+#endif
 	x_view_end = nullptr;
 #ifdef __APPLE__
 	mac_mod_win = nullptr;		// the monitor outlives this window
@@ -1225,6 +1235,23 @@ void MainWin::mapReplayHeld(xGamepad* gp) {
 		xJoyMapEntry ent = gp->mapItem(i);
 		if (ent.rps && !mapIsHotkey(ent))
 			mapPress(conf.zx, ent);
+	}
+}
+
+// What a change to a player's table, or a lost pad, took from under a held button
+void MainWin::mapChanges() {
+	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
+		foreach(const xJoyMapEntry& ent, gp->takeChanges())
+			mapOut(conf.zx, ent);
+	}
+}
+
+// The keys of a player on the keyboard, when nobody will see them go up. A pad goes on being read
+void MainWin::mapDropKeys() {
+	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
+		if (!gp->isKeyboard()) continue;
+		foreach(const xJoyMapEntry& ent, gp->dropHeld())
+			mapOut(conf.zx, ent);
 	}
 }
 
@@ -1307,6 +1334,30 @@ void MainWin::mapPress(Computer* comp, xJoyMapEntry ent) {
 	}
 }
 
+#if defined(__WIN32) && STICKY_KEY
+static struct winMod {
+	int vkey;
+	int state;
+	int numUp;		// bits of the numpad keys Windows let this Shift go for; below 0, ticks it stays held
+	int qkey;		// Qt::Key
+	qint32 nCode;		// nativeScanCode = XKEY_* on windows
+} win_mod_tab[6] = {
+	{VK_RSHIFT, 0, 0, Qt::Key_Shift, XKEY_RSHIFT},
+	{VK_LSHIFT, 0, 0, Qt::Key_Shift, XKEY_LSHIFT},
+	{VK_RCONTROL, 0, 0, Qt::Key_Control, XKEY_RCTRL},
+	{VK_LCONTROL, 0, 0, Qt::Key_Control, XKEY_LCTRL},
+	{VK_RMENU, 0, 0, Qt::Key_Alt, XKEY_RALT},
+	{VK_LMENU, 0, 0, Qt::Key_Alt, XKEY_LALT}
+};
+static winMod* win_shift_up = nullptr;	// the Shift the last key message let go
+
+static bool key_is_mod(int id) {
+	for (const auto& m : win_mod_tab)
+		if (m.nCode == id) return true;
+	return false;
+}
+#endif
+
 // A player on the keyboard takes its keys before the layout and the hotkeys
 // do, so Ctrl held for fire does not turn the arrows into hotkeys.
 bool MainWin::padKey(QKeyEvent* ev, bool down) {
@@ -1314,30 +1365,31 @@ bool MainWin::padKey(QKeyEvent* ev, bool down) {
 	int id = pad_key_id(ev);
 	xGamepad* pads[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
 #if defined(__WIN32) && STICKY_KEY
-	// the modifier poll's echo (timerEvent) of a player's Shift/Ctrl/Alt: swallowed, release too
-	static QSet<int> echoes;
-	if (!id && ev->nativeVirtualKey() && ((ev->key() == Qt::Key_Shift) || (ev->key() == Qt::Key_Control) || (ev->key() == Qt::Key_Alt))) {
-		id = ev->nativeVirtualKey();
-		if (!down) return echoes.remove(id);
-		bool bound = pads[0]->bindsKey(id) || pads[1]->bindsKey(id);
-		if (bound) echoes.insert(id); else echoes.remove(id);
-		return bound;
-	}
+	// Shift, Ctrl and Alt come from winMods() alone. By scan code: Qt may call Right Alt AltGr
+	if (key_is_mod(id)) return conf.gpctrl->bindsKey(id);
+	if (!id && ((ev->key() == Qt::Key_Shift) || (ev->key() == Qt::Key_Control) || (ev->key() == Qt::Key_Alt))
+		&& key_is_mod(ev->nativeVirtualKey())) id = ev->nativeVirtualKey();
 #endif
 #ifdef __APPLE__
 	if (mac_mod_key(ev)) return false;	// a player's Shift/Ctrl/Option comes as our own event (mac_mods_changed)
 #endif
-	bool took = false;
+	// a key goes up where it went down, whatever was bound meanwhile
+	if (!down && !padTaken.remove(id)) return false;
+	bool took = !down;
 	for (xGamepad* gp : pads) {
 		if (!gp->bindsKey(id)) continue;
 		took = true;
 		if (!ev->isAutoRepeat()) mapJoystick(gp, conf.zx, JOY_KEY, id, down ? 1 : 0);
+	}
+	if (down && !ev->isAutoRepeat()) {
+		if (took) padTaken.insert(id); else padTaken.remove(id);
 	}
 	return took;
 }
 
 // TODO: choose gamepad (gpad/gpadb)
 void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int st) {
+	mapChanges();		// a release owed goes ahead of this press
 	QList<xJoyMapEntry> presslist = gp->scanMap(type, num, st);
 	// what each slot really delivers: the first half of "the pad does
 	// nothing" is usually that its map has nothing to say about that button
@@ -1365,6 +1417,8 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 // (padLive()), and paused only a hotkey.
 void MainWin::mapOut(Computer* comp, const xJoyMapEntry& ent) {
 	if (!ent.rps) {
+		// Keys are counted; any other target goes up with its last holder
+		if ((ent.dev != JMAP_KEY) && (ent.dev != JMAP_ZX) && conf.gpctrl->presses(ent.dev, ent.dir)) return;
 		mapRelease(comp, ent);
 	} else if (padLive() && (!conf.emu.pause || mapIsHotkey(ent))) {
 		mapPress(comp, ent);
@@ -1396,19 +1450,108 @@ static qint64 fpsFromNs = 0;			// ...and when the window was last started over b
 
 #if defined(__WIN32) && STICKY_KEY
 
-static struct {
-	int vkey;
-	int state;
-	int qkey;		// Qt::Key
-	qint32 nCode;		// nativeScanCode = XKEY_* on windows
-} win_mod_tab[6] = {
-	{VK_RSHIFT, 0, Qt::Key_Shift, XKEY_RSHIFT},
-	{VK_LSHIFT, 0, Qt::Key_Shift, XKEY_LSHIFT},
-	{VK_RCONTROL, 0, Qt::Key_Control, XKEY_RCTRL},
-	{VK_LCONTROL, 0, Qt::Key_Control, XKEY_LCTRL},
-	{VK_RMENU, 0, Qt::Key_Alt, XKEY_RALT},
-	{VK_LMENU, 0, Qt::Key_Alt, XKEY_LALT}
-};
+// Shift, Ctrl and Alt with their side, by the system's state; Qt's events have none and miss some
+// scan, down: the message's own key, which GetKeyState may already show as up
+void MainWin::winMods(int scan, bool down) {
+	if (block) return;
+	// the virtual keyboard's window in front counts too: it passes the other keys on,
+	// and these must go with them
+	QWidget* front = QApplication::activeWindow();
+	if (!isActiveWindow() && !(front && front->inherits("keyWindow"))) {
+		for (auto& m : win_mod_tab)
+			m.numUp = 0;		// the numpad key may go up elsewhere
+		return;
+	}
+	for (auto& m : win_mod_tab) {
+		int state = m.state;
+		if (m.nCode == scan) state = down;
+		else if (!m.numUp) state = (GetKeyState(m.vkey) < 0);
+		if (state == m.state) continue;
+		// paused, only a player's key: it may resume, but not from a menu
+		if (conf.emu.pause && (QApplication::activePopupWidget() || !conf.gpctrl->bindsKey(m.nCode))) continue;
+		m.state = state;
+		QApplication::postEvent(this, new QKeyEvent(state ? QEvent::KeyPress : QEvent::KeyRelease,
+			m.qkey, Qt::NoModifier, 0, m.nCode, 0));
+	}
+}
+
+// Focus lost, so let every modifier go; winMods() presses a held one again later
+void MainWin::winModsLetGo() {
+	QCoreApplication::removePostedEvents(this, QEvent::KeyPress);	// too late for them now
+	win_shift_up = nullptr;
+	for (auto& m : win_mod_tab) {
+		m.numUp = 0;
+		if (!m.state) continue;
+		m.state = 0;
+		QKeyEvent ev(QEvent::KeyRelease, m.qkey, Qt::NoModifier, 0, m.nCode, 0);
+		QApplication::sendEvent(this, &ev);
+	}
+}
+
+#define NUM_UP_TICKS	2		// of 20 ms
+
+static int win_numpad_bit(int scan) {
+	return ((scan >= 0x47) && (scan <= 0x53)) ? 1 << (scan - 0x47) : 0;
+}
+
+// The bit of a numpad key typed as an arrow with NumLock on, else 0
+static int win_numpad_arrow(const MSG& m) {
+	if ((m.message != WM_KEYDOWN) && (m.message != WM_SYSKEYDOWN)) return 0;
+	if ((m.wParam >= VK_NUMPAD0) || !(GetKeyState(VK_NUMLOCK) & 1)) return 0;
+	return win_numpad_bit((m.lParam >> 16) & 0x1ff);	// extended for the arrows' own keys
+}
+
+static void win_num_release(int keys) {
+	for (auto& m : win_mod_tab)
+		if ((m.numUp > 0) && !(m.numUp &= ~keys)) m.numUp = -NUM_UP_TICKS;
+}
+
+// Windows may not press that Shift again: a few ticks more, and winMods() asks GetKeyState()
+static void win_num_tick() {
+	for (auto& m : win_mod_tab)
+		if (m.numUp < 0) m.numUp++;
+}
+
+// Every key message of a window, before Qt handles it: of two Ctrls held Qt drops the second's press
+void win_mods_msg(void* message) {
+	if (!win_mods_win) return;
+	const MSG& m = *static_cast<MSG*>(message);
+	// a window drag or a menu may have taken the arrow's key-up
+	if ((m.message == WM_EXITSIZEMOVE) || (m.message == WM_EXITMENULOOP)) win_num_release(~0);
+	bool down = (m.message == WM_KEYDOWN) || (m.message == WM_SYSKEYDOWN);
+	if (!down && (m.message != WM_KEYUP) && (m.message != WM_SYSKEYUP)) return;
+	int scan = (m.lParam >> 16) & 0x1ff;
+	winMod* last = win_shift_up;
+	win_shift_up = nullptr;
+	if (m.wParam == VK_SHIFT) {
+		scan &= 0xff;		// no Shift is an extended key
+		for (auto& e : win_mod_tab) {
+			if (e.nCode != scan) continue;
+			const bool first = !down && !e.numUp;	// Windows lets go only a Shift that is down
+			MSG next;
+			e.numUp = (first && PeekMessageW(&next, NULL, WM_KEYFIRST, WM_KEYLAST,
+				PM_NOREMOVE | PM_QS_INPUT | PM_QS_POSTMESSAGE)) ? win_numpad_arrow(next) : 0;
+			if (e.numUp) down = true;	// still held
+			else if (first) win_shift_up = &e;
+			break;
+		}
+	} else if ((m.wParam != VK_CONTROL) && (m.wParam != VK_MENU)) {
+		const int arrow = win_numpad_arrow(m);
+		if (last && arrow) {		// it was not in the queue yet
+			last->numUp = arrow;
+			scan = last->nCode;
+			down = true;
+		} else {
+			if (arrow) {
+				for (auto& e : win_mod_tab)
+					if (e.numUp) e.numUp = qMax(e.numUp, 0) | arrow;	// one counting down is held for it too
+			}
+			if (!down) win_num_release(win_numpad_bit(scan));	// by scan code, as the arrow may go up as a digit
+			scan = 0;
+		}
+	}
+	win_mods_win->winMods(scan, down);
+}
 
 #endif
 
@@ -1582,26 +1725,8 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 // satelites
 		updateSatellites();
 #if defined(__WIN32) && STICKY_KEY
-		// Shift, Ctrl and Alt come from here alone, so the virtual keyboard's window
-		// in front counts too: it passes the other keys on, and these must go with them
-		QWidget* front = QApplication::activeWindow();
-		if (!conf.emu.pause && (isActiveWindow() || (front && front->inherits("keyWindow")))) {		// if not paused (!)
-			int state;
-			QKeyEvent* ev;
-			// events: nativeScanCode = 0, nativeVirtualKey = XKEY_*
-			for (int i = 0; i < 6; i++) {
-				state = GetKeyState(win_mod_tab[i].vkey) & 0x8000;
-				if (state != win_mod_tab[i].state) {	// state changed
-					if (state) {			// press
-						ev = new QKeyEvent(QKeyEvent::KeyPress, win_mod_tab[i].qkey, Qt::NoModifier, 0, win_mod_tab[i].nCode, 0);
-					} else {			// release
-						ev = new QKeyEvent(QKeyEvent::KeyRelease, win_mod_tab[i].qkey, Qt::NoModifier, 0, win_mod_tab[i].nCode, 0);
-					}
-					QApplication::postEvent(this, ev);
-					win_mod_tab[i].state = state;
-				}
-			}
-		}
+		win_num_tick();
+		winMods();		// a change no key message told of
 #endif
 	}
 }
@@ -1623,14 +1748,11 @@ void MainWin::focusOutEvent(QFocusEvent*) {
 #ifdef __APPLE__
 	mac_mods_let_go();		// first: Release All below may leave the matrix as it is
 #endif
+#if defined(__WIN32) && STICKY_KEY
+	winModsLetGo();			// first, as on macOS
+#endif
 	emit s_keywin_rall(comp->keyb);
-	// nor will the keys of a player on the keyboard
-	xGamepad* pads[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
-	for (xGamepad* gp : pads) {
-		if (!gp->isKeyboard()) continue;	// a pad goes on being read, see mapReplayHeld
-		foreach(xJoyMapEntry ent, gp->dropHeld())
-			mapRelease(comp, ent);
-	}
+	mapDropKeys();		// nor will the keys of a player on the keyboard
 	rewind_want(0);		// their keys will not be seen going up
 	xspeed_key(XTM_SLOW, 0);
 	xspeed_key(XTM_FFWD, 0);
@@ -4085,6 +4207,10 @@ void MainWin::initUserMenu() {
 	// the Profi changes its layout with the grab, so no key may stay down across it
 	connect(pckAct, &QAction::toggled, this, [this](bool on) {
 		x_kbd_release_all(conf.zx->keyb);
+		if (on) {
+			mapDropKeys();
+			xcut_drop();		// the grab hides the hotkeys' key-ups
+		}
 		setMessage(on ? " grab keyboard, " XREL_KEYS " lets go " : " release keyboard ");
 	});
 	cutActs.append({pckAct, pckAct->text(), XCUT_GRABKBD});	// its key, shown; the action is its own
@@ -5764,12 +5890,7 @@ void MainWin::watchClock() {
 void MainWin::watchPads() {
 	if (xm_pad_kempston())
 		setMessage(" Kempston switched on ");
-	// what a change to a player's table took from under a held button
-	xGamepad* pads[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
-	for (xGamepad* gp : pads) {
-		foreach(const xJoyMapEntry& ent, gp->takeChanges())
-			mapOut(conf.zx, ent);
-	}
+	mapChanges();
 	// Fire 2..4 come and go with an 8-button Kempston: a machine switch, Options
 	int k8 = (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
 	if (k8 != padK8) {
@@ -5862,9 +5983,9 @@ void MainWin::fillPadMenu() {
 		setMessage(QString(" %0 ").arg(msg));
 	};
 	for (int s = 0; s < GPS_COUNT; s++) {
-		QAction* act = padMenu->addAction(pad_scheme_name(s), this, [gp, s, done]() {
+		QAction* act = padMenu->addAction(gp->schemeName(s), this, [gp, s, done]() {
 			gp->setScheme(s);
-			done(QString("joystick: %0").arg(pad_scheme_name(s)));
+			done(QString("joystick: %0").arg(gp->schemeName(s)));
 		});
 		act->setCheckable(true);
 		act->setChecked(gp->scheme() == s);

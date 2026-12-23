@@ -70,6 +70,9 @@ class xPtrFilter;
 
 // for windows
 #define STICKY_KEY 1
+#if defined(__WIN32) && STICKY_KEY
+void win_mods_msg(void* message);	// from a window's nativeEvent()
+#endif
 
 inline qreal widgetDpr(const QWidget* w) {
 	return w->devicePixelRatioF();
@@ -1013,8 +1016,17 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int mapHotkey(const QKeySequence&, int, Qt::Key*, Qt::KeyboardModifier*);
 		bool mapIsHotkey(const xJoyMapEntry&);
 		void mapReplayHeld(xGamepad*);
+		void mapDropKeys();
+		void mapChanges();
+		void xcut_drop();
+		QSet<int> padTaken;		// keys down that a player took, by scan code
 		bool padKey(QKeyEvent*, bool);
 		bool padLive();
+#if defined(__WIN32) && STICKY_KEY
+		friend void win_mods_msg(void*);
+		void winMods(int scan = 0, bool down = false);
+		void winModsLetGo();
+#endif
 		void mapOut(Computer*, const xJoyMapEntry&);
 		long long padTurboNs = 0;	// when turbo was last stepped
 		void mapZxKey(Computer*, int, bool, int stick = 0);

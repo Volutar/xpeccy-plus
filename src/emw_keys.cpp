@@ -717,6 +717,15 @@ void MainWin::fast_toggle() {
 	updateHead();
 }
 
+// The hotkeys that act while held: each has its case in xcut_release()
+static const int heldCuts[] = {XCUT_REWIND, XCUT_FAST, XCUT_SLOWMO, XCUT_FFWD, XCUT_NMI};
+
+// let go of those no pad holds
+void MainWin::xcut_drop() {
+	for (int cut : heldCuts)
+		if (!conf.gpctrl->presses(JMAP_CUT, cut)) xcut_release(cut);
+}
+
 // a hotkey let go: only the ones that are held answer it
 void MainWin::xcut_release(int keyid) {
 	if (keyid == XCUT_FAST) {

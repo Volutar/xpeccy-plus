@@ -823,15 +823,18 @@ QList<xJoyMapEntry> xGamepad::inputChoices(bool ctrl) {
 	return res;
 }
 
+// a joystick row's keys on Custom, picked now or not
+QList<xJoyMapEntry> xGamepad::customTargets(int i) {
+	QList<xJoyMapEntry> res = rows[i].tgt;
+	if (res.isEmpty() && (i <= PR_FIRE)) res.append(padTgt(customDef[i]));
+	return res;
+}
+
 QList<xJoyMapEntry> xGamepad::rowTargets(int i) {
 	QList<xJoyMapEntry> res;
 	if ((i < 0) || (i >= rows.size())) return res;
 	if (i >= PR_JOY) return rows[i].tgt;
-	if (scm == GPS_CUSTOM) {
-		res = rows[i].tgt;
-		if (res.isEmpty() && (i <= PR_FIRE)) res.append(padTgt(customDef[i]));
-		return res;
-	}
+	if (scm == GPS_CUSTOM) return customTargets(i);
 	if (schTab[scm].role[i]) res.append(padTgt(schTab[scm].role[i]));
 	return res;
 }
@@ -865,6 +868,39 @@ QString xGamepad::rowName(int i) {
 	if (i >= PR_JOY) return targetsName(rows[i].tgt);
 	if (scm == GPS_KEMPSTON) return QString(roleName[i]);
 	return QString("%0 (%1)").arg(roleName[i], targetsName(rowTargets(i)));
+}
+
+// a row's Spectrum keys in a scheme's name: "Q", "Enter", "Caps+5"
+static QString padKeysShort(const QList<xJoyMapEntry>& lst) {
+	QStringList res;
+	foreach(const xJoyMapEntry& e, lst)
+		res.append(padTargetShort(e).remove(" Shift"));
+	return res.join("+");
+}
+
+#define PAD_KEYS_MAX	19		// longer is cut, so a menu keeps its width
+
+// What the gui calls a joystick for this player: Custom with the keys it presses
+QString xGamepad::schemeName() {
+	return schemeName(scm);
+}
+
+QString xGamepad::schemeName(int s) {
+	if (s != GPS_CUSTOM) return QString(pad_scheme_name(s));
+	QStringList dirs;
+	bool single = true;
+	for (int i = 0; i < PR_FIRE; i++) {
+		dirs.append(padKeysShort(customTargets(i)));
+		if (dirs.last().size() != 1) single = false;
+	}
+	QString keys = QString("%0 + %1").arg(dirs.join(single ? "" : " "), padKeysShort(customTargets(PR_FIRE)));
+	if (keys.size() > PAD_KEYS_MAX) {
+		int end = keys.lastIndexOf(' ', PAD_KEYS_MAX - 3);		// between keys
+		keys = keys.left((end > 0) ? end : PAD_KEYS_MAX - 3);
+		if (keys.endsWith(" +")) keys.chop(2);
+		keys += "...";
+	}
+	return QString("%0 (%1)").arg(pad_scheme_name(s), keys);
 }
 
 // The same binding: the same way on the same input, pressing the same thing.
@@ -1004,6 +1040,21 @@ bool xGamepad::drivesKempston() {
 	return false;
 }
 
+bool xGamepad::presses(int dev, int dir) {
+	foreach(const xJoyMapEntry& e, map) {
+		if (e.rps && (e.dev == dev) && (e.dir == dir)) return true;
+	}
+	return false;
+}
+
+bool xGamepadController::presses(int dev, int dir) {
+	return gpada->presses(dev, dir) || gpadb->presses(dev, dir);
+}
+
+bool xGamepadController::bindsKey(int id) {
+	return gpada->bindsKey(id) || gpadb->bindsKey(id);
+}
+
 bool xGamepad::bindsKey(int id) {
 	if (!isKeyboard()) return false;
 	foreach(const xJoyMapEntry& e, map) {
@@ -1015,8 +1066,9 @@ bool xGamepad::bindsKey(int id) {
 QList<xJoyMapEntry> xGamepad::dropHeld() {
 	QList<xJoyMapEntry> res;
 	for (int i = 0; i < map.size(); i++) {
-		if (map[i].rps) res.append(map[i]);
+		const int was = map[i].rps;
 		map[i].rps = 0;
+		if (was) res.append(map[i]);
 		map[i].held = 0;
 		map[i].cnt = 0;
 	}
@@ -1607,6 +1659,7 @@ void xGamepad::close() {
 	ctrl = padIsCtrl(pid);
 	jState.clear();		// a pad that comes back starts from nothing held
 	hatPrev.clear();
+	changes += dropHeld();	// ...and the machine is told to let go
 }
 
 int xGamepad::isOpened() {
@@ -1651,11 +1704,12 @@ QList<xJoyMapEntry> xGamepad::scanMap(int type, int num, int st) {
 	for (int i = 0; i < map.size(); i++) {
 		xJoyMapEntry& xjm = map[i];
 		if ((type == xjm.type) && (num == xjm.num)) {
+			const int was = xjm.rps;		// only what is pressed is let go: the matrix counts
 			if ((state == 0) && (type != JOY_HAT)) {
 				xjm.cnt = 0;
 				xjm.rps = 0;
 				xjm.held = 0;
-				presslist.append(xjm);
+				if (was) presslist.append(xjm);
 			} else {
 				switch(type) {
 					case JOY_AXIS:
@@ -1668,14 +1722,14 @@ QList<xJoyMapEntry> xGamepad::scanMap(int type, int num, int st) {
 						}
 						xjm.held = xjm.rps;
 						xjm.cnt = 0;
-						presslist.append(xjm);
+						if (was || xjm.rps) presslist.append(xjm);
 						break;
 					case JOY_HAT:
 						if (hst & xjm.state) {			// state changed
 							xjm.rps = (state & xjm.state) ? 1 : 0;	// pressed or released
 							xjm.held = xjm.rps;
 							xjm.cnt = 0;
-							presslist.append(xjm);
+							if (was || xjm.rps) presslist.append(xjm);
 						}
 						break;
 					case JOY_BUTTON:

@@ -378,6 +378,21 @@ static void menu_column(QMenu* menu) {
 
 static MainWin* os_win = NULL;		// the window every open goes through, once there is one
 
+// Key messages go to the focused HWND; a child made native (winId()) needs this nativeEvent() too
+class xMainFrame : public QMainWindow {
+#if defined(__WIN32) && STICKY_KEY
+	protected:
+#if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
+		bool nativeEvent(const QByteArray& type, void* msg, qintptr* res) override {
+#else
+		bool nativeEvent(const QByteArray& type, void* msg, long* res) override {
+#endif
+			win_mods_msg(msg);
+			return QMainWindow::nativeEvent(type, msg, res);
+		}
+#endif
+};
+
 // catches every top-level window's first Show, so a titlebar gets its colour
 // (and a file dialog its columns) without touching each of the dozen
 // QDialog/QMainWindow classes individually
@@ -899,7 +914,7 @@ int main(int ac,char** av) {
 		xlog(XLG_GL, XLL_WARN, "picture: plain, no shaders - %s", glWhy.toUtf8().constData());
 	}
 
-	QMainWindow mframe;		// before the picture in it, so it goes after it
+	xMainFrame mframe;		// before the picture in it, so it goes after it
 	MainWin mwin(&mframe);
 	os_win = &mwin;
 	xThread ethread;
