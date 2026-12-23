@@ -35,6 +35,9 @@ before that point is upstream's history and is not repeated here.
   late, and a quick press could be missed.
 - **Gamepads**: a fire button you hold no longer lets go when you release another button, or a
   Turbo one, set to the same fire.
+- **ZX Evolution (TSConf)**: a screen line now shows only the tiles and sprites the real machine
+  has time for; the rest are cut off. How many fit depends on the video mode and on how much the
+  CPU uses the memory.
 
 ## 2026.12.1 - 2026-12-22
 
