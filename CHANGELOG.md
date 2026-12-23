@@ -13,6 +13,7 @@ before that point is upstream's history and is not repeated here.
 
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
   not opened anything from, or shortcuts that do not say where they lead or cannot be read.
+- **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
 
 ### Fixed
 
@@ -30,6 +31,10 @@ before that point is upstream's history and is not repeated here.
 - **Files beside an image** on Windows: other sides, labels, gamepad bindings and cheats that are
   links to a shared folder you have not opened anything from are no longer used. Links in a folder
   used as a disk or card are left out the same way.
+- **Shift, Ctrl and Alt** on Windows now reach the machine at once. Before, they came up to 20 ms
+  late, and a quick press could be missed.
+- **Gamepads**: a fire button you hold no longer lets go when you release another button, or a
+  Turbo one, set to the same fire.
 
 ## 2026.12.1 - 2026-12-22
 
