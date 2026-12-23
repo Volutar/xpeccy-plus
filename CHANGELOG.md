@@ -22,6 +22,9 @@ before that point is upstream's history and is not repeated here.
     disconnected.
   - A disk or tape the host changes from the Debugger, the Tape Player or the Disk Manager now
     changes for the guests too.
+- **SZX snapshots** with a TZX or PZX tape now open in other emulators at the tape block they
+  were saved at, and theirs open here at the right block. Snapshots saved before still open
+  where they were.
 - **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read
   error. Before, it got zeros and could write them back over the file.
 - **Quick saves**: each program of an archive now has its own saves, and so does a Hobeta file
