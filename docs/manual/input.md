@@ -311,7 +311,7 @@ switch it to DInput.
 | **Sinclair port 2 (left)** | keys 4, 3, 1, 2, 5 |
 | **Cursor/Protek/AGF** | keys 7, 6, 5, 8, 0 |
 | **QAOP** | keys Q, A, O, P, and Space or M for fire, picked in the list beside it |
-| **Custom** | keys you choose (Q, A, O, P and Space at first), shown after the name |
+| **Custom** | keys you choose (Q, A, O, P and Space by default), shown after the name |
 
 Picking **Kempston** switches the machine's Kempston joystick on if it is off. The rows
 **Fire 2** to **Fire 4** are shown only when the machine has the 8-bit Kempston.

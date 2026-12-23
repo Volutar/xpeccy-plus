@@ -57,7 +57,7 @@ In the table, Read is what Xpeccy+ takes from a block, and Written is what it pu
 | `BDSK` | the image, linked or embedded | a link, or the disk as a UDI when it is carried |
 | `DSK` | the image, linked or embedded (see below) | a link, or the `.dsk` when it is carried |
 | `+3` | nothing: the drives are the machine's | the drive count |
-| `TAPE` | the image, linked or embedded, and the block it stood at, as its file numbers it | a link and the block, as its file numbers it |
+| `TAPE` | the image, linked or embedded, and the block it stood at, as the tape's file numbers it | a link and the block, as the tape's file numbers it |
 | `COVX` | the level | the level |
 | `ROM` | a custom ROM, put in place of the machine's | the custom ROM, when one was put in |
 | `GS`, `GSRP` | the General Sound's CPU, ports and RAM | the same |
