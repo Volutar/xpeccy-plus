@@ -546,6 +546,25 @@ static void szx_rd_dsk(Computer* comp, szxLoad* ld, const unsigned char* p, size
 	if (m->data) strcpy(m->ext, "dsk");
 }
 
+void szx_media_tape_ours(int block) {
+	for (int i = 0; i < szx_med_count; i++) {
+		szxMedia* m = &szx_med[i];
+		if (m->kind == SZX_MED_TAPE) m->own = (block >= 0) ? block : m->block;
+	}
+}
+
+void szx_tape_put(Tape* tap, const szxMedia* m) {
+	int block = (m->own >= 0) ? m->own : tape_block_of_file(tap, m->block);
+	if ((block >= 0) && (block < tap->blkCount)) {
+		tapRewind(tap, block);
+	} else if ((block == tap->blkCount) && (block > 0)) {
+		// taken with the tape run out: it stays run out, for
+		// "Rewind at end" to wind back to the block a load asks for
+		tapRewind(tap, block - 1);
+		tapNextBlock(tap);
+	}
+}
+
 static void szx_rd_tape(Computer* comp, szxLoad* ld, const unsigned char* p, size_t n) {
 	if (n < 28) return;
 	int flags = rd_word(p + 2);
@@ -555,6 +574,7 @@ static void szx_rd_tape(Computer* comp, szxLoad* ld, const unsigned char* p, siz
 	szxMedia* m = szx_media_add(SZX_MED_TAPE, 0);
 	if (!m) return;
 	m->block = rd_word(p);
+	m->own = -1;
 	if (flags & SZT_EMBEDDED) {
 		memcpy(m->ext, p + 12, 15);
 		m->ext[15] = 0;
@@ -1112,7 +1132,8 @@ static void szx_wr_tape(szxBuf* b, szxBuf* d, Computer* comp) {
 	const szxCarry* c = &szx_carry_tape;
 	char ext[16];
 	memset(ext, 0, sizeof(ext));
-	sb_word(d, comp->tape->block);
+	int num = tape_file_block(comp->tape, comp->tape->block);
+	sb_word(d, (num > 0xffff) ? 0xffff : num);
 	if (c->data) {
 		strncpy(ext, (c->ext[0] == '.') ? c->ext + 1 : c->ext, 15);
 		sb_word(d, SZT_EMBEDDED);		// packed by szx_write

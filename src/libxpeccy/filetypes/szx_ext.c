@@ -1900,8 +1900,15 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 	if (!same)
 		xlog(XLG_FILE, XLL_INFO, "szx: taken on %s, run on %s: only the sound chips' own state is carried over",
 			core[0] ? core : "?", comp->hw->name);
+	szx_media_tape_ours(-1);
 	while (ext_next(ext, len, &pos, &id, &p, &n)) {
 		int idx;
+		if ((id == XR_TAPE) && comp->tape) {	// where the tape stands, on any machine
+			Tape tape = *comp->tape;
+			tape.block = -1;
+			fld_get(&tape, fld_tape, p, n);
+			if (tape.block >= 0) szx_media_tape_ours(tape.block);
+		}
 		if ((id == XR_LINK) && (n > 2)) {
 			szx_media_link(p[0], p[1], p + 2, n - 2);	// any machine's: a name is a name
 			continue;
