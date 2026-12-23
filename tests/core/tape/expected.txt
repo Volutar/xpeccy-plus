@@ -46,14 +46,6 @@ blocks: 7
  4: 3642 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx23 1712Tx185 848Tx120 864Tx88 3488Tx1
  5: 3642 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx23 1712Tx185 848Tx120 864Tx88 3488Tx1
  6: 3772 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx33 1712Tx239 848Tx154 864Tx118 3488Tx1 3496512Tx1 350000Tx1
-== tap_wav
-wav: 3 blocks
-tap -> wav -> tap: identical, 385 bytes
-== rec_unstore
-stored: blocks 1 wait 1 rec
-back: blocks 0 wait 1 rec 100 101 102 103 104 0 200
-nothing since: blocks 0 wait 0 rec 100 101 102 103 104 0 200
-grown 65543
 == pzx_blocks
 blocks: 3
  0: sig=8371 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@8065 time=6 hdr=1 bytes=1 stop=0 stop48=0 size=17 head=3 'quicktest ' dlen=256 par1=32768 pulses=7F4EEF20
@@ -111,6 +103,69 @@ isData=1
  0: 22 bytes 72B1E03F as written
 == pzx3_replay
  0: 3581 edges: 1750000Tx1 352176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx19 1712Tx157 848Tx102 864Tx74 944Tx1 350000Tx2
+== num_blocks
+blocks: 5
+ 0: sig=8371 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@8065 time=6 hdr=1 bytes=1 stop=0 stop48=0 size=17 head=3 'numbers   ' dlen=16 par1=32768 text='A' pulses=819F89BE
+    head: 2168x8063 667x1 735x1 855x28 1710x4 855x2 1710x4 855x2 ...
+ 1: sig=3515 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=16 text='A' pulses=57498B0E
+    head: 2168x3223 667x1 735x1 1710x16 855x22 1710x6 855x2 1710x2 ...
+ 2: sig=3388 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3226 time=3 hdr=0 bytes=1 stop=1 stop48=0 size=8 text='B' pulses=5E01F5A8
+    head: 1750000x1 2168x3223 667x1 735x1 1710x16 855x22 1710x10 855x4 ...
+ 3: sig=591 pilot=1500 s1=600 s2=700 l0=600 l1=1200 data@302 time=0 hdr=0 bytes=1 stop=0 stop48=0 size=16 text='B' pulses=81E1120F
+    head: 1500x300 600x1 700x1 1200x16 600x22 1200x6 600x2 1200x2 ...
+ 4: sig=3451 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=1 stop48=0 size=12 text='B' pulses=C583D5BE
+    head: 2168x3223 667x1 735x1 1710x16 855x20 1710x2 855x4 1710x2 ...
+== num_bytes
+ 0: 19 bytes 33B49FEF as written
+ 1: 18 bytes 03076C73 as written
+ 2: 10 bytes B46E584B as written
+ 3: 18 bytes 03076C73 as written
+ 4: 14 bytes C651C703 as written
+== num_replay
+ 0: 8371 edges: 1750000Tx1 2176Tx4032 2160Tx4031 672Tx1 736Tx1 848Tx123 864Tx97 1712Tx72 1696Tx12 3504Tx1
+ 1: 3516 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx17 1712Tx127 848Tx82 864Tx62 3488Tx1 3496512Tx1 350000Tx1
+ 2: 3386 edges: 3502176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx13 1712Tx79 848Tx37 864Tx31 3504Tx1
+ 3: 592 edges: 1751504Tx1 1504Tx224 1488Tx75 608Tx73 704Tx1 1200Tx144 592Tx72 2450000Tx1 350000Tx1
+ 4: 3452 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx13 1712Tx95 848Tx66 864Tx50 3504Tx1 3496496Tx1 350000Tx1
+== call_blocks
+blocks: 3
+ 0: sig=3419 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=10 pulses=760EA8CE
+    head: 2168x3223 667x1 735x1 1710x16 855x20 1710x2 855x2 1710x2 ...
+ 1: sig=3435 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=11 pulses=192F968E
+    head: 2168x3223 667x1 735x1 1710x16 855x20 1710x2 855x2 1710x2 ...
+ 2: sig=3451 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=12 pulses=EBE8DADE
+    head: 2168x3223 667x1 735x1 1710x16 855x20 1710x2 855x2 1710x8 ...
+== call_bytes
+ 0: 12 bytes C586B49B as written
+ 1: 13 bytes 9F01A133 as written
+ 2: 14 bytes 63B2305F as written
+== call_replay
+ 0: 3419 edges: 1750000Tx1 2176Tx1612 2160Tx1611 672Tx1 736Tx1 1696Tx15 1712Tx81 848Tx51 864Tx45 3488Tx1
+ 1: 3434 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx15 1712Tx81 848Tx60 864Tx52 3488Tx1
+ 2: 3452 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx13 1712Tx103 848Tx63 864Tx45 3504Tx1 3496496Tx1 350000Tx1
+== call2_blocks
+blocks: 2
+ 0: sig=3433 pilot=2168 s1=2168 s2=2168 l0=855 l1=1710 data@3223 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=11 pulses=A018449C
+    head: 2168x3223 1710x16 855x20 1710x2 855x2 1710x2 855x2 1710x4 ...
+ 1: sig=3451 pilot=2168 s1=667 s2=735 l0=855 l1=1710 data@3225 time=3 hdr=0 bytes=1 stop=0 stop48=0 size=12 pulses=EBE8DADE
+    head: 2168x3223 667x1 735x1 1710x16 855x20 1710x2 855x2 1710x8 ...
+== call2_bytes
+ 0: 13 bytes 9F01A133 as written
+ 1: 14 bytes 63B2305F as written
+== call2_replay
+ 0: 3433 edges: 1750000Tx1 2176Tx1612 2160Tx1611 1712Tx79 1696Tx17 848Tx58 864Tx54 3504Tx1
+ 1: 3452 edges: 1752176Tx1 2160Tx1611 2176Tx1611 672Tx1 736Tx1 1696Tx13 1712Tx103 848Tx63 864Tx45 3504Tx1 3496496Tx1 350000Tx1
+== tap_wav
+wav: 3 blocks
+file blocks 4, ours 3
+ours -> file: 0 1 2 4
+file -> ours: 0 1 2 3 3 -1
+tap -> wav -> tap: identical, 385 bytes
+== rec_unstore
+stored: blocks 1 wait 1 rec
+back: blocks 0 wait 1 rec 100 101 102 103 104 0 200
+nothing since: blocks 0 wait 0 rec 100 101 102 103 104 0 200
+grown 65543
 == tap_long
 65535 bytes: saved, the file 65558 bytes, as it was
 65536 bytes: refused, the file 3 bytes
@@ -124,3 +179,50 @@ test3.pzx: the same, cut short refused, the deck kept
 no tape: the same, cut short refused, the deck kept
 no data place: byte 0
 9M pulses: refused
+== tap_numbers
+file blocks 3, ours 3
+ours -> file: 0 1 2 3
+file -> ours: 0 1 2 3 -1
+== tzx_numbers
+file blocks 14, ours 7
+ours -> file: 1 2 3 4 9 9 13 14
+file -> ours: 0 0 1 2 3 3 3 4 4 4 6 6 6 6 7 -1
+== pzx_numbers
+file blocks 9, ours 3
+ours -> file: 0 3 6 9
+file -> ours: 0 0 1 1 1 2 2 2 3 3 -1
+== pzx2_numbers
+file blocks 16, ours 4
+ours -> file: 1 6 11 13 16
+file -> ours: 0 0 0 1 1 1 1 1 2 2 2 2 2 3 3 4 4 -1
+== pzx3_numbers
+file blocks 5, ours 1
+ours -> file: 0 5
+file -> ours: 0 0 0 0 1 1 -1
+== num_numbers
+file blocks 17, ours 5
+ours -> file: 3 4 8 10 15 17
+file -> ours: 0 0 0 0 1 2 2 2 2 2 3 3 3 4 4 4 5 5 -1
+== call_numbers
+file blocks 6, ours 3
+ours -> file: 0 4 2 6
+file -> ours: 0 1 2 1 1 3 3 -1
+== call2_numbers
+file blocks 6, ours 2
+ours -> file: 0 2 6
+file -> ours: 0 0 1 0 0 2 2 -1
+== tapsave_numbers
+file blocks 3, ours 3
+ours -> file: 0 1 2 3
+file -> ours: 0 1 2 3 -1
+a block taken out: changed 1
+file blocks 3, ours 2
+ours -> file: 0 1 2
+file -> ours: 0 1 2 -1 -1
+== szx_tape
+block 0: number 3, put 0, by our record 0, on another core 0; old file 0, older than the record 0; another's 0
+block 1: number 4, put 1, by our record 1, on another core 1; old file 1, older than the record 1; another's 1
+block 2: number 8, put 2, by our record 2, on another core 2; old file 2, older than the record 2; another's 2
+block 3: number 10, put 3, by our record 3, on another core 3; old file 3, older than the record 3; another's 3
+block 4: number 15, put 4, by our record 4, on another core 4; old file 4, older than the record 4; another's 4
+block 5: number 17, put 5, by our record 5, on another core 5; old file 5, older than the record 5; another's 5

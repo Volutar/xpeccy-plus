@@ -6,8 +6,14 @@
 //	<img>_bytes	the bytes decoded back from each block against what mktape wrote
 //	<img>_replay	the pulse lengths a loader polling every 16 T at 3.5 MHz measures
 //			through tapSync(), block by block
-//	tap_wav		test.tap -> saveWAV -> loadWAV -> saveTAP gives the same file
+//	tap_wav		test.tap -> saveWAV -> loadWAV -> saveTAP gives the same file; the
+//			wav's 5 s pieces as its blocks' numbers
 //	tap_long	saveTAP refuses a block a .tap has no room for, the file as it was
+//	<img>_numbers	the file's block each of ours starts at (an .szx's tape number), and
+//			ours for every number of the file's
+//	tapsave_numbers test.pzx saved as a .tap: numbered one to one, and changed, by our count
+//	szx_tape	num.tzx in an .szx at each block: the number written and the block a
+//			load puts it at: ours, on another core, older ones, another's
 //
 //	tape-bench <folder>
 
@@ -17,6 +23,7 @@
 
 #include "spectrum.h"
 #include "filetypes/filetypes.h"
+#include "filetypes/szx.h"
 
 #define CPU_HZ	3500000.0
 #define POLL_T	16
@@ -178,6 +185,15 @@ static long read_file(const char* path, unsigned char** data) {
 	return n;
 }
 
+static void print_numbers(Tape* tap) {
+	printf("file blocks %d, ours %d\n", tap->fileBlocks, tap->blkCount);
+	printf("ours -> file:");
+	for (int i = 0; i <= tap->blkCount; i++) printf(" %d", tape_file_block(tap, i));
+	printf("\nfile -> ours:");
+	for (int n = 0; n <= tap->fileBlocks + 1; n++) printf(" %d", tape_block_of_file(tap, n));
+	printf("\n");
+}
+
 static void wav_round_trip(Computer* comp, const char* dir) {
 	char tap[4096], wav[4096], back[4096];
 	snprintf(tap, sizeof(tap), "%s/test.tap", dir);
@@ -193,6 +209,7 @@ static void wav_round_trip(Computer* comp, const char* dir) {
 		return;
 	}
 	printf("wav: %d blocks\n", c2->tape->blkCount);
+	print_numbers(c2->tape);
 	if (saveTAP(c2, back, 0) != ERR_OK) {
 		printf("saveTAP failed\n");
 		return;
@@ -285,6 +302,123 @@ static int same_block(const TapeBlock* a, const TapeBlock* b) {
 	return 1;
 }
 
+static void tap_numbers(const char* dir) {
+	char tap[4096];
+	snprintf(tap, sizeof(tap), "%s/numbers.tap", dir);
+	printf("== tapsave_numbers\n");
+	Computer* comp = load(dir, "test.pzx");
+	if (!comp) return;
+	if (saveTAP(comp, tap, 0) != ERR_OK) {
+		printf("saveTAP failed\n");
+		return;
+	}
+	print_numbers(comp->tape);
+	tapDelBlock(comp->tape, 0);
+	printf("a block taken out: changed %d\n", comp->tape->changed);
+	print_numbers(comp->tape);
+	compDestroy(comp);
+}
+
+static unsigned get32(const unsigned char* p) {
+	return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24);
+}
+
+// a block of a built .szx, NULL: none
+static unsigned char* szx_chunk(szxBuf* b, const char* id, unsigned* n) {
+	for (size_t i = 8; i + 8 <= b->len; i += 8 + get32(b->data + i + 4)) {
+		if (memcmp(b->data + i, id, 4)) continue;
+		*n = get32(b->data + i + 4);
+		return b->data + i + 8;
+	}
+	return NULL;
+}
+
+// a file of another's: the creator block without our records
+static void szx_foreign(szxBuf* b) {
+	unsigned n;
+	unsigned char* p = szx_chunk(b, "CRTR", &n);
+	if (!p) return;
+	memset(p, 0, n);
+	memcpy(p, "Spectaculator", 13);
+}
+
+// a file of ours older than its tape record: the record's id changed, so it is passed over
+static int szx_no_tape_record(szxBuf* b) {
+	unsigned n;
+	unsigned char* p = szx_chunk(b, "CRTR", &n);
+	size_t len;
+	unsigned char* ext = p ? (unsigned char*)szx_ext_find(p + 36, n - 36, &len) : NULL;
+	for (size_t i = 0; ext && (i + 8 <= len); i += 8 + get32(ext + i + 4)) {
+		if (memcmp(ext + i, "TAPE", 4)) continue;
+		ext[i] = 'X';
+		return 1;
+	}
+	return 0;
+}
+
+// the tape where a load of the file puts it on the machine hw: as the file says, then by our
+// record if it is taken (the core the file was taken on)
+static void szx_load_at(const char* dir, szxBuf* b, const char* hw, int* byPut, int* byRec) {
+	Computer* comp = load(dir, "num.tzx");
+	*byPut = *byRec = -2;
+	if (!comp || !compSetHardware(comp, hw)) return;
+	if (loadSZX_buf(comp, b->data, b->len) == ERR_OK) {
+		const szxMedia* med;
+		int cnt = szx_media(&med);
+		for (int i = 0; i < cnt; i++)
+			if (med[i].kind == SZX_MED_TAPE) szx_tape_put(comp->tape, &med[i]);
+		*byPut = comp->tape->block;
+		szx_ext_media(comp, 0, SZX_TAPE_IN);
+		*byRec = comp->tape->block;
+	}
+	compDestroy(comp);
+}
+
+static void szx_tape(const char* dir) {
+	char path[4096];
+	snprintf(path, sizeof(path), "%s/num.tzx", dir);
+	printf("== szx_tape\n");
+	Computer* comp = load(dir, "num.tzx");
+	if (!comp || !compSetHardware(comp, "ZX48")) {
+		printf("no machine\n");
+		return;
+	}
+	szx_set_links(path, NULL);
+	for (int k = 0; k <= comp->tape->blkCount; k++) {
+		if (k < comp->tape->blkCount) {
+			tapRewind(comp->tape, k);
+		} else {
+			tapRewind(comp->tape, k - 1);
+			tapNextBlock(comp->tape);
+		}
+		szxBuf b;
+		unsigned char* t;
+		unsigned n;
+		if ((szx_build(comp, &b) != ERR_OK) || b.fail || !(t = szx_chunk(&b, "TAPE", &n))) {
+			printf("block %d: no .szx\n", k);
+			continue;
+		}
+		int num = t[0] | (t[1] << 8);
+		int ours, rec, other, old, oldest, theirs, dummy;
+		szx_load_at(dir, &b, "ZX48", &ours, &rec);
+		szx_load_at(dir, &b, "ZX128", &other, &dummy);
+		t[0] = k & 0xff;		// as an older build of ours wrote it
+		t[1] = k >> 8;
+		szx_load_at(dir, &b, "ZX128", &old, &dummy);
+		oldest = -3;
+		if (szx_no_tape_record(&b)) szx_load_at(dir, &b, "ZX48", &oldest, &dummy);
+		t[0] = num & 0xff;
+		t[1] = num >> 8;
+		szx_foreign(&b);
+		szx_load_at(dir, &b, "ZX48", &theirs, &dummy);
+		printf("block %d: number %d, put %d, by our record %d, on another core %d; old file %d, older than the record %d; another's %d\n",
+			k, num, ours, rec, other, old, oldest, theirs);
+		free(b.data);
+	}
+	szx_set_links(NULL, NULL);
+	compDestroy(comp);
+}
+
 // the deck as a netplay guest gets it: the same tape and recording, and a damaged one never taken half
 static void deck_pack(const char* dir) {
 	static const char* file[] = {"test.tap", "test.tzx", "test.pzx", "test3.pzx", NULL};
@@ -356,7 +490,9 @@ int main(int argc, char** argv) {
 	}
 	const char* dir = argv[1];
 	static const struct {const char* file; const char* tag; int levels;} imgs[] = {{"test.tap", "tap", 0},
-		{"test.tzx", "tzx", 0}, {"test.pzx", "pzx", 1}, {"test2.pzx", "pzx2", 1}, {"test3.pzx", "pzx3", 1}};
+		{"test.tzx", "tzx", 0}, {"test.pzx", "pzx", 1}, {"test2.pzx", "pzx2", 1}, {"test3.pzx", "pzx3", 1},
+		{"num.tzx", "num", 0}, {"call.tzx", "call", 0},
+		{"call2.tzx", "call2", 0}};
 	for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
 		Computer* comp = load(dir, imgs[i].file);
 		if (!comp) return 1;
@@ -379,6 +515,15 @@ int main(int argc, char** argv) {
 	rec_unstore();
 	tap_long(dir);
 	deck_pack(dir);
+	for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
+		Computer* comp = load(dir, imgs[i].file);
+		if (!comp) return 1;
+		printf("== %s_numbers\n", imgs[i].tag);
+		print_numbers(comp->tape);
+		compDestroy(comp);
+	}
+	tap_numbers(dir);
+	szx_tape(dir);
 	fflush(stdout);
 	return 0;
 }
