@@ -38,6 +38,7 @@ before that point is upstream's history and is not repeated here.
 - **ZX Evolution (TSConf)**: a screen line now shows only the tiles and sprites the real machine
   has time for; the rest are cut off. How many fit depends on the video mode and on how much the
   CPU uses the memory.
+- **Crisp Text**: T, 1, s and х in some e-zines are drawn right again.
 
 ## 2026.12.1 - 2026-12-22
 
