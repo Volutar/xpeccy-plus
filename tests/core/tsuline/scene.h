@@ -8,9 +8,9 @@
 #define SC_LINES	40		// in a row: a line may start with what the one before left
 #define SC_WARM		8		// not compared: the first may have a line before it
 #define SC_TMPAGE	0x20
-#define SC_T0GPAGE	0x48
-#define SC_T1GPAGE	0x50
-#define SC_SGPAGE	0x40
+#define SC_T0GPAGE	0x4b		// their low bits are dropped
+#define SC_T1GPAGE	0x57
+#define SC_SGPAGE	0x45
 #define SC_VPAGE	0x60		// the bitmap: zeroes
 
 typedef struct {

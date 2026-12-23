@@ -283,7 +283,7 @@ static void tile_end(tsuState* s, tsuTile* t) {
 	int act = lay_active(s, i);
 	int entry = tile_entry(s, t->lay, t->n, t->clk);
 	tsuObj o;
-	if ((t->clk >= act) && (t->clk >= s->ready) && (t->clk < TSU_RESET) && tile_solid(s, t->lay, entry)) {
+	if ((t->clk >= act) && (t->clk >= s->ready) && tile_solid(s, t->lay, entry)) {
 		tile_obj(s, t->lay, t->n, s->l->ln, entry, &o);
 		tsu_go(s, &o, t->clk);
 	}

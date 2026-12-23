@@ -1,7 +1,7 @@
 // What TSConf's tile/sprite unit has time for in a line (video/tsu_line.c) against the
 // original Verilog: the sums in expected.txt are of the dots the Verilog put out.
 //
-//	tsuline-bench [first scene, scenes in a sum, sums]
+//	tsuline-bench [first scene, scenes in a sum, sums]	(none: 24 sums of 25 and three scenes more)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,15 +36,20 @@ int main(int argc, char** argv) {
 	int first = (argc > 1) ? atoi(argv[1]) : 0;
 	int each = (argc > 2) ? atoi(argv[2]) : 25;
 	int sums = (argc > 3) ? atoi(argv[3]) : 24;
+	// a hole of the next line's map in the last clock but one
+	static const int extra[3] = {3537, 3720, 4988};
+	int more = (argc > 1) ? 0 : 3;
 	static tsuScene s;
 	static tsuLine l;
 	static tsuRun run;
 	static unsigned short tmb[2][4][64];
 	int cut = 0, late = 0;
 	printf("== rtl\n");
-	for (int g = 0; g < sums; g++) {
+	for (int g = 0; g < sums + more; g++) {
 		uint32_t h = 0x811c9dc5;
-		for (int n = first + g * each; n < first + (g + 1) * each; n++) {
+		int from = (g < sums) ? (first + g * each) : extra[g - sums];
+		int to = (g < sums) ? (from + each) : (from + 1);
+		for (int n = from; n < to; n++) {
 			sc_make(&s, n);
 			tsuTail tail;
 			memset(&tail, 0, sizeof(tail));
@@ -96,7 +101,7 @@ int main(int argc, char** argv) {
 				late += in.words != 0;
 			}
 		}
-		printf("scenes %d-%d: %08X\n", first + g * each, first + (g + 1) * each - 1, h);
+		printf("scenes %d-%d: %08X\n", from, to - 1, h);
 	}
 	fprintf(stderr, "%d lines cut, %d with a tail\n", cut, late);
 	return 0;

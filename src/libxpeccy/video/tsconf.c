@@ -441,11 +441,29 @@ static void tsu_marks_next(Video* vid) {
 	vid->tsu.org += TSU_DOTS;
 }
 
+// ...and count from org: the window's edge moved in mid-frame
+static void tsu_marks_from(Video* vid, int org) {
+	uint64_t m[TSU_MARKS] = {0};
+	int d = vid->tsu.org - org;
+	for (int i = 0; i < TSU_MARKS; i++) {
+		for (uint64_t w = vid->tsu.cpu[i]; w; w &= w - 1) {
+			int k = i * 64 + __builtin_ctzll(w) + d;
+			if ((k >= 0) && (k < TSU_MARKS * 64)) m[k >> 6] |= 1ULL << (k & 63);
+		}
+	}
+	memcpy(vid->tsu.cpu, m, sizeof(m));
+	vid->tsu.org = org;
+}
+
 // The line to be drawn next, ln, as it is drawn now; need: its DRAM cycles
 static void tsu_line_set(Video* vid, int ln, int need, int draw) {
 	int n = vid->tsconf.layNext;
-	vid->tsu.org -= vid->full.x;
 	if (vid->tsu.on[n]) tsu_marks_next(vid);	// the line before was not shown
+	if (vid->tsu.on[n ^ 1]) {
+		vid->tsu.org -= vid->full.x;
+		int org = vid->tsconf.tsXPos - vid->full.x;
+		if (vid->tsu.org != org) tsu_marks_from(vid, org);
+	}
 	tsuLine* l = &vid->tsu.line[n];
 	int mode = vid->tsconf.p00af & 3;
 	int ox = vid->tsconf.xOffset;

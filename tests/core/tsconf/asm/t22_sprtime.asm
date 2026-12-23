@@ -3,6 +3,7 @@
 ; stops where the line's time is out, and what the line was at goes into the next one.
 ; VCFG: VConfig, TCFG: TSConfig (tiles that show nothing take time too), CLK: SysConf's
 ; clock, CACHE: CacheConfig - with the cache off the halted cpu reads the DRAM every 4 T.
+; SPLIT: from this raster line on the window is 360 wide (TSConfig b0).
 	ifndef VCFG
 	define VCFG #81
 	endif
@@ -23,7 +24,24 @@ CACHECF	equ #2BAF
 	org #8000
 	di
 	jp start
+	ifdef SPLIT
+	ds #8181 - $			; the interrupt comes at line SPLIT and at line 0
+isr:	ld a, TCFG
+	xor 1
+	ld (isr + 1), a
+	ld bc, TSCONFIG
+	out (c), a
+	rra
+	ld a, SPLIT
+	jr nc, is1
+	xor a
+is1:	ld bc, VSINTL
+	out (c), a
+	ei
+	ret
+	else
 	IM2_STUB
+	endif
 start:	TSOUT SYSCONF, 2
 	; pages #80..#88: a black bitmap and a tile with no dot
 	ld a, #80
@@ -125,6 +143,9 @@ sp3:	push de
 	TSOUT BORDER, 0
 	TSOUT VCONFIG, VCFG
 	TSOUT TSCONFIG, TCFG
+	ifdef SPLIT
+	TSOUT VSINTL, SPLIT
+	endif
 	TSOUT INTMASK, 1
 	IM2_SETUP
 	TSOUT SYSCONF, CLK		; writes CacheConfig too

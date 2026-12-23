@@ -42,6 +42,7 @@ bin t22_sprtime_t.bin    t22_sprtime.asm      TCFG=0xE0 VCFG=0x82
 bin t22_sprtime_c0.bin   t22_sprtime.asm      CACHE=0 CLK=0
 bin t22_sprtime_c1.bin   t22_sprtime.asm      CACHE=0 CLK=1
 bin t22_sprtime_c2.bin   t22_sprtime.asm      CACHE=0 CLK=2
+bin t22_sprtime_w.bin    t22_sprtime.asm      CACHE=0 CLK=2 SPLIT=62
 bin t21_haltodd.bin      t21_haltodd.asm
 bin t21_haltodd7.bin     t21_haltodd.asm      CLK=1
 
@@ -104,13 +105,18 @@ run v01_sprview      t18_sprview.bin      20  SPRCHK=1
 run v02_tileview     t19_tileview.bin     40  TILECHK=1
 
 
-# A HALT at an odd address, cache on, 3.5 and 7 MHz: fast mode (QUIET=1) leaves the cache as steps do
+# What a line's sprites and tiles have time for: where the stairs stop (t22_sprtime.asm), by video
+# mode, tiles, the cpu with its cache off at 3.5, 7 and 14 MHz, and with the window made wider in
+# mid-frame (_w). The stairs of the first five are the Verilog's, dot for dot
 run v03_sprtime      t22_sprtime.bin      60  EDGES=40,3,32
 run v03_sprtime_t    t22_sprtime_t.bin    60  EDGES=8,3,32
 run v03_sprtime_c0   t22_sprtime_c0.bin   60  EDGES=30,3,32
 run v03_sprtime_c0_q t22_sprtime_c0.bin   60  EDGES=30,3,32 QUIET=1
 run v03_sprtime_c1   t22_sprtime_c1.bin   60  EDGES=30,3,32
 run v03_sprtime_c2   t22_sprtime_c2.bin   60  EDGES=30,3,32
+run v03_sprtime_w    t22_sprtime_w.bin    60  EDGES=20,3,32
+
+# A HALT at an odd address, cache on, 3.5 and 7 MHz: fast mode (QUIET=1) leaves the cache as steps do
 run c01_haltodd         t21_haltodd.bin      3   CACHE=1
 run c01_haltodd_q       t21_haltodd.bin      3   CACHE=1 QUIET=1
 run c02_haltodd7        t21_haltodd7.bin     3   CACHE=1
