@@ -659,6 +659,8 @@ int tzx_read(Tape* tape, const char* name) {
 	int callPc = -1;		// the #26 being run
 	int callIdx = 0;
 	int callCnt = 0;
+	TapeNumber num;			// what is pending, as the file numbers it
+	tape_number_start(tape, &num);
 	int i, off;
 	while ((pc >= 0) && (pc < cnt) && (steps++ < TZX_MAX_STEPS)) {
 		fseek(file, blk[pc].pos, SEEK_SET);
@@ -714,8 +716,10 @@ int tzx_read(Tape* tape, const char* name) {
 				i = 0;
 				while ((tzxBlockTab[i].id != 0xff) && (tzxBlockTab[i].id != blk[pc].id))
 					i++;
-				if (tzxBlockTab[i].callback)
+				if (tzxBlockTab[i].callback) {
 					tzxBlockTab[i].callback(file, tape);
+					tape_number_new(tape, &num, pc);
+				}
 				pc++;
 				break;
 		}
@@ -723,6 +727,8 @@ int tzx_read(Tape* tape, const char* name) {
 	free(blk);
 	if (!tzxCloseRun(tape, 0) && (tape->tmpBlock.sigCount > 0))
 		tzxAddBlock(tape);		// a pause alone at the end
+	tape_number_new(tape, &num, cnt);
+	tape->fileBlocks = cnt;
 	blkClear(&tape->tmpBlock);
 	tap_set_text(tape, NULL);
 	tape_set_path(tape, name);

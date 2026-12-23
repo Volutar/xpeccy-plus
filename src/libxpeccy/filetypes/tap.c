@@ -55,6 +55,7 @@ int tap_read(Tape* tape, const char* name) {
 			blkClear(&block);
 		}
 	}
+	tape_number_each(tape);
 	fclose(file);
 
 	tape->isData = 1;
@@ -89,6 +90,7 @@ int saveTAP(Computer* comp, const char* name, int drv) {
 	fclose(file);
 
 	tape_set_path(tape, name);
+	tape_number_each(tape);		// the file's blocks now
 
 	return ERR_OK;
 }
