@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 03:01+0100\n"
+"POT-Creation-Date: 2026-12-23 23:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: uk\n"
@@ -818,8 +818,10 @@ msgstr "клавіші Q, A, O, P, а для вогню — Space або M, на
 msgid "**Custom**"
 msgstr "**Custom**"
 
-msgid "Spectrum keys you choose; it starts as QAOP and Space"
-msgstr "ваші власні клавіші Spectrum; спочатку це QAOP і Space"
+msgid "keys you choose (Q, A, O, P and Space by default), shown after the name"
+msgstr ""
+"клавіші на ваш вибір (за замовчуванням Q, A, O, P і Пробіл), вони "
+"показуються після назви"
 
 msgid ""
 "Picking **Kempston** switches the machine's Kempston joystick on if it is"
@@ -1214,3 +1216,4 @@ msgstr "чутливість"
 
 msgid "Grab Mouse"
 msgstr "Grab Mouse"
+
