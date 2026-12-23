@@ -99,6 +99,7 @@ void tslReset(Computer* comp) {
 	memSetBank(comp->mem, 0x40, MEM_RAM, 5, MEM_16K, NULL, NULL, NULL);
 	memSetBank(comp->mem, 0x80, MEM_RAM, 2, MEM_16K, NULL, NULL, NULL);
 	memSetBank(comp->mem, 0xc0, MEM_RAM, 0, MEM_16K, NULL, NULL, NULL);
+	tsu_reset(comp->vid);
 	comp->vid->tslKey = -1;		// vmode may have been set behind the ports' back
 	tslUpdatePorts(comp->vid);
 	tslMapMem(comp);
@@ -143,6 +144,16 @@ static int ts_cache_tag(Computer* comp, int adr) {
 	return 0x8000 | (bank << 5) | ((adr >> 9) & 0x1f);
 }
 
+// A DRAM cycle the cpu asks for half T-states back from cpu->t, marked down for the line's
+// tiles and sprites, which it goes ahead of (zmem.v cpu_req). A quarter of a dot on, so
+// that the tick's rounding moves none that starts with a dot
+static void ts_cpu_mark(Computer* comp, int half) {
+	Video* vid = comp->vid;
+	long long ns = vid->nsDrawFixed + (((comp->cpu->t - res4) * 2 - half) * comp->nsPerTickFixed) / 2;
+	int i = TSU_PRE + vid->ray.x + (int)((float)ns / (float)vid->nsPerDotFixed + 8.25f) - 8 - vid->tsu.org;
+	if ((i >= 0) && (i < TSU_MARKS * 64)) vid->tsu.cpu[i >> 6] |= 1ULL << (i & 63);
+}
+
 static void ts_cache_rd(Computer* comp, int adr) {
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return;
@@ -150,6 +161,7 @@ static void ts_cache_rd(Computer* comp, int adr) {
 	if ((*c == tag) && (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)))) return;
 	*c = tag;
 	comp->tsconf.cpuDram++;
+	if (comp->vid->tsu.rec) ts_cpu_mark(comp, 3);		// from the middle of T1, the data are taken after T2
 	if (comp->hwMul == 4)
 		comp->cpu->t += 2 + ((comp->tickCount + comp->cpu->t) & 1);
 }
@@ -158,6 +170,7 @@ static void ts_cache_wr(Computer* comp, int adr) {
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return;
 	comp->tsconf.cpuDram++;
+	if (comp->vid->tsu.rec) ts_cpu_mark(comp, 1);		// from the middle of T2
 	unsigned short* c = &comp->tsconf.cache[(adr >> 1) & 0xff];
 	if (*c == tag) *c = 0;
 }
@@ -201,17 +214,23 @@ int tslMRd(Computer* comp, int adr, int m1) {
 	return mem_rd_fast(comp->mem, adr);
 }
 
+// Up to the end of the frame the cpu's DRAM cycles may be asked for (ts_cpu_mark): it is
+// drawn, or the first line of the one after it is, with tiles or sprites on
+static inline int ts_marks_due(Video* vid) {
+	return vid->tsu.rec || ((vid->tsconf.tconfig & 0xe0) && (!vid->nodraw || !vid->nodrawNext));
+}
+
 // What tslMRd() does with an M1 at adr, doing it again: nothing, where TR-DOS is
 // neither entered nor left and the word is the cache's already (ts_cache_rd). A miss
 // writes the tag at any clock and waits at 14 MHz; one in an uncached window writes the
 // tag it holds again, which changes nothing but there. The DRAM cycle it counts is the
-// DMA's business, and the DMA is not running.
+// DMA's business, and the DMA is not running - and the sprites' in a frame that is drawn.
 static int ts_fetch_quiet(Computer* comp, int adr) {
 	if ((comp->dif->type == DIF_BDI) && (ts_dos_leaves(comp, adr) || ts_dos_enters(comp, adr))) return 0;
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return 1;
 	if (comp->tsconf.cache[(adr >> 1) & 0xff] != tag) return 0;
-	return (comp->hwMul != 4) || (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)));
+	return ((comp->hwMul != 4) && !ts_marks_due(comp->vid)) || (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)));
 }
 
 static void tslRegWr(Computer* comp, int reg, int val);

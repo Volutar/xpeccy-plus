@@ -4,6 +4,7 @@
 extern "C" {
 #endif
 
+#include "tsu_line.h"
 #include <stddef.h>
 #include <stdbool.h>
 
@@ -289,6 +290,18 @@ struct Video {
 		unsigned char sfile[0x200];	// sprites = ram?
 //		int dmabytes;
 	} tsconf;
+	// what the tiles and sprites of a TSConf line have time for (tsu_line.h). Only for the
+	// picture, and a line's worth: neither saved nor part of what two sides compare. Apart
+	// from tsconf, which a .szx holds whole
+	struct {
+		tsuLine line[2];		// what a line was drawn from, by tsconf.layNext
+		short need[2];			// DRAM cycles it takes
+		unsigned char on[2];
+		unsigned char rec;		// the cpu's DRAM cycles are marked down
+		tsuTail tail;
+		int org;			// ray.x the window being marked began at
+		uint64_t cpu[TSU_MARKS];	// bit TSU_PRE + n: the cpu asks at dot n from org
+	} tsu;
 	unsigned char line[0x500];		// buffer for render sprites & tiles
 	unsigned char linb[0x500];		// buffer for rendered bitplane
 	// TODO: allocate font only if it loaded
@@ -595,6 +608,7 @@ void vid_fnt_load(Video*, const char*);
 void vid_fnt_del(Video*);
 
 void tslUpdatePorts(Video*);
+void tsu_reset(Video*);
 // put this line's and the next one's tiles and sprites together again, after hide changed
 void tsl_recompose(Video*);
 // the TSU draws its layers apart even with none hidden, for a redraw (xreplay_arm)

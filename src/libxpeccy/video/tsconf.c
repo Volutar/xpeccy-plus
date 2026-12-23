@@ -423,6 +423,126 @@ int vidTSLRenderText(Video* vid) {
 // the TSConfig bit each layer is on by: S0 T0 S1 T1 S2
 static const unsigned char tsLayerOn[5] = {0x80, 0x20, 0x80, 0x40, 0x80};
 
+// == what the tiles and sprites have time for (tsu_line.h) ==
+//
+// A line of them is drawn whole at the start of the line before it. Its time is up a line
+// later, at the window's left edge, with the cpu's DRAM cycles of that line known: if it
+// was not enough, or the line before left something, the line is drawn again as the chip
+// managed it, just before its first dot is shown.
+
+// dots the chip may stand idle with work to do: what the sprites and tiles not drawn take
+// to be looked through, and the changes of layer
+#define TSU_IDLE	64
+
+// the marks go on to the next line's window
+static void tsu_marks_next(Video* vid) {
+	memmove(vid->tsu.cpu, vid->tsu.cpu + TSU_DOTS / 64, TSU_BITS * sizeof(uint64_t));
+	memset(vid->tsu.cpu + TSU_BITS, 0x00, sizeof(vid->tsu.cpu) - TSU_BITS * sizeof(uint64_t));
+	vid->tsu.org += TSU_DOTS;
+}
+
+// The line to be drawn next, ln, as it is drawn now; need: its DRAM cycles
+static void tsu_line_set(Video* vid, int ln, int need, int draw) {
+	int n = vid->tsconf.layNext;
+	vid->tsu.org -= vid->full.x;
+	if (vid->tsu.on[n]) tsu_marks_next(vid);	// the line before was not shown
+	tsuLine* l = &vid->tsu.line[n];
+	int mode = vid->tsconf.p00af & 3;
+	int ox = vid->tsconf.xOffset;
+	l->bmp.on = (vid->ray.y >= vid->tsconf.yPos) && (vid->ray.y < vid->tsconf.yPos + vid->scrsize.y) && !vid->nogfx;
+	l->bmp.mode = mode;
+	l->bmp.xoff = (mode == 2) ? (ox & 1) : (ox & 3);	// video_mode.v x_offs_mode b1..0
+	l->bmp.beg = TSU_HBLANK + vid->tsconf.xPos;
+	l->bmp.end = l->bmp.beg + vid->scrsize.x;
+	int in = draw && (ln >= 0) && (ln < vid->tsconf.tsSize.y);
+	int on = in && ((vid->tsconf.tconfig & 0xe0) || vid->tsu.on[n ^ 1]);
+	vid->tsu.on[n] = on;
+	vid->tsu.rec = on || vid->tsu.on[n ^ 1];
+	if (!on) return;
+	if (!vid->tsu.on[n ^ 1]) {
+		vid->tsu.tail.words = 0;
+		vid->tsu.tail.spill = 0;
+		vid->tsu.org = vid->tsconf.tsXPos;
+		memset(vid->tsu.cpu, 0x00, sizeof(vid->tsu.cpu));
+	}
+	vid->tsu.need[n] = need;
+	l->tconfig = vid->tsconf.tconfig;
+	l->prefetch = ln < vid->tsconf.tsSize.y - 8;
+	l->ntiles = (vid->tsconf.tsSize.x >> 3) + 2;
+	l->beg = TSU_HBLANK + vid->tsconf.tsXPos;
+	l->ln = ln;
+	l->xo[0] = vid->tsconf.T0XOffset;
+	l->xo[1] = vid->tsconf.T1XOffset;
+	l->yo[0] = vid->tsconf.T0YOffset;
+	l->yo[1] = vid->tsconf.T1YOffset;
+	l->gpage[0] = vid->tsconf.T0GPage;
+	l->gpage[1] = vid->tsconf.T1GPage;
+	l->pal[0] = vid->tsconf.T0Pal76;
+	l->pal[1] = vid->tsconf.T1Pal76;
+	l->spage = vid->tsconf.SGPage;
+	memcpy(l->sfile, vid->tsconf.sfile, sizeof(l->sfile));
+}
+
+static void tsu_draw(Video* vid, const tsuRun* run, unsigned char (*lay)[0x200], unsigned char* one) {
+	for (int i = 0; i < run->nops; i++) {
+		const tsuOp* o = &run->ops[i];
+		unsigned char* dst = one ? one : lay[o->lay];
+		int a = o->adr;
+		int x = o->x;
+		int b = 0;
+		for (int d = 0; d < o->dots; d++) {
+			if (!(d & 1)) {
+				b = vid->mrd(a, vid->xptr);
+				a = ts_spr_next(a);
+			}
+			int c = (d & 1) ? (b & 15) : ((b >> 4) & 15);
+			if (c) dst[x & 0x1ff] = o->pal | c;
+			x += o->step;
+		}
+	}
+}
+
+// The time of the line about to be shown is up
+static void tsu_line_end(Video* vid) {
+	static tsuRun run;
+	int n = vid->tsconf.layNext ^ 1;
+	const tsuLine* l = &vid->tsu.line[n];
+	const tsuBmp* next = &vid->tsu.line[n ^ 1].bmp;
+	tsuTail* tail = &vid->tsu.tail;
+	int late = tail->words || tail->spill;
+	int busy = vid->tsu.need[n] + TSU_IDLE;
+	int a = tsu_bmp_words(&l->bmp);
+	int b = tsu_bmp_words(next);
+	busy += (a > b) ? a : b;
+	for (int i = 0; i < TSU_BITS; i++) busy += __builtin_popcountll(vid->tsu.cpu[i]);
+	if (late || (busy > TSU_DOTS)) {
+		tsu_line_run(l, next, vid->tsu.cpu, vid->tsconf.tmb, tail, &run);
+		*tail = run.tail;
+		if (run.cut || late) {
+			unsigned char (*lay)[0x200] = vid->tsconf.lay[n];
+			int used = vid->tsconf.layUsed[n];
+			if (used & TSL_LAY_WHOLE) {
+				memset(vid->line, 0x00, 0x200);
+				tsu_draw(vid, &run, lay, vid->line);
+			} else {
+				for (int i = 0; i < 5; i++) memset(lay[i], 0x00, 0x200);
+				tsu_draw(vid, &run, lay, NULL);
+				used = 0;
+				for (int i = 0; i < run.nops; i++) used |= 1 << run.ops[i].lay;
+				vid->tsconf.layUsed[n] = used;
+				ts_compose(vid->line, lay, used & ~vid->tsconf.hide);
+			}
+		}
+	}
+	tsu_marks_next(vid);
+	vid->tsu.on[n] = 0;
+	vid->tsu.rec = vid->tsu.on[n ^ 1];
+}
+
+void tsu_reset(Video* vid) {
+	memset(&vid->tsu, 0x00, sizeof(vid->tsu));
+}
+
 // DRAM cycles (one a dot) the line takes: bitmap fetch as video_mode.v sets it, tile map
 // prefetch, a word per 4 tile/sprite pixels
 int vidTSRender(Video* vid) {
@@ -458,7 +578,8 @@ int vidTSRender(Video* vid) {
 // ln runs from -16: the map of the window's first lines is read at the end of the frame before
 	int ln = (vid->ray.y + 1 - vid->tsconf.tsYPos + vid->full.y) % vid->full.y;
 	if (ln >= vid->full.y - 16) ln -= vid->full.y;
-	res += vidTSLReadMap(vid, ln);
+	int tmap = vidTSLReadMap(vid, ln);
+	res += tmap;
 	// The layers each into a buffer of their own while one is hidden or a redraw
 	// may come, put together after; else all into tsNext, over each other as they
 	// go. The set the next line goes to: only what was drawn into it is cleared.
@@ -470,7 +591,11 @@ int vidTSRender(Video* vid) {
 	vid->tsconf.layUsed[n] = apart ? 0 : TSL_LAY_WHOLE;
 	tsl = vid->tsconf.tsNext;
 	if (next && (!apart || (ln < 0) || (ln >= vid->tsconf.tsSize.y))) memset(tsl, 0x00, 0x200);
-	if ((ln < 0) || (ln >= vid->tsconf.tsSize.y)) return res;
+	if ((ln < 0) || (ln >= vid->tsconf.tsSize.y)) {
+		tsu_line_set(vid, ln, 0, next);
+		return res;
+	}
+	int fixed = res - tmap;			// what is not the TSU's
 	sadr = 0x000;					// adr inside SFILE
 	int used = 0;					// a sprite layer with no sprite on the line stays clear
 	for (int i = 0; i < 5; i++) {			// S0 T0 S1 T1 S2, each a TSL_HIDE_* bit
@@ -495,6 +620,7 @@ int vidTSRender(Video* vid) {
 		vid->tsconf.layUsed[n] = used;
 		ts_compose(vid->tsconf.tsNext, lay, used & ~vid->tsconf.hide);
 	}
+	tsu_line_set(vid, ln, res - fixed, next);
 	return res;
 }
 
@@ -581,6 +707,7 @@ static int ts_mix(Video* vid, int gfx, int vis) {
 	if (vid->tsconf.hide & TSL_HIDE_GFX) gfx = -1;		// as outside its window
 	int tx = vid->ray.x - vid->tsconf.tsXPos;
 	int ty = vid->ray.y - vid->tsconf.tsYPos;
+	if (!tx && vid->tsu.on[vid->tsconf.layNext ^ 1]) tsu_line_end(vid);
 	int ts = -1;
 	if (!(vid->tsconf.p00af & 0x10) && (tx >= 0) && (tx < vid->tsconf.tsSize.x) && (ty >= 0) && (ty < vid->tsconf.tsSize.y)
 			&& (vid->line[tx] & 0x0f))		// NOTSU is VConfig b4

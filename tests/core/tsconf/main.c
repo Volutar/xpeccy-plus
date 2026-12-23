@@ -234,6 +234,24 @@ static void tile_check(Computer* comp) {
 		seen[0], seen[1], bad);
 }
 
+// EDGES="y,step,n": the last dot that is not the border's color on n lines of the last whole
+// frame, from line y of the window on, and a sum of the frame's dots
+static void edges_print(Computer* comp, const char* spec) {
+	Video* vid = comp->vid;
+	int y, step, n;
+	if (sscanf(spec, "%d,%d,%d", &y, &step, &n) != 3) return;
+	printf("EDGE :");
+	for (int i = 0; i < n; i++) {
+		const int32_t* p = (int32_t*)(bufimg + (vid->tsconf.tsYPos + y + i * step) * bytesPerLine);
+		int x = vid->tsconf.tsSize.x - 1;
+		while ((x >= 0) && (p[(vid->tsconf.tsXPos + x) * 2] == (int32_t)vid->pal[vid->brdcol])) x--;
+		printf(" %d", x);
+	}
+	unsigned h = 0x811c9dc5;
+	for (int i = 0; i < vid->vend.y; i++) h = (h ^ fnv(bufimg + i * bytesPerLine, vid->vend.x * 8)) * 0x01000193;
+	printf("\nSUM  : %08X\n", h);
+}
+
 // REDRAW="frames,t,mask,dbg,ref[,steps,poke]": run whole frames, then on to T t
 // of the next one, and stop there as the debugger (dbg=1) or a pause (dbg=0) does;
 // in the debugger, step on steps instructions. Then hide the mask and redraw
@@ -380,6 +398,8 @@ int main(int argc, char** argv) {
 		printf("CACHE: tags %08X conf %X dram %d t %lld\n", fnv((unsigned char*)comp->tsconf.cache, sizeof(comp->tsconf.cache)),
 			comp->tsconf.cacheConf, comp->tsconf.cpuDram, comp->tickTotal);
 	if (getenv("SPRCHK")) spr_check(comp);
+	const char* edges = getenv("EDGES");
+	if (edges) edges_print(comp, edges);
 	if (getenv("TILECHK")) tile_check(comp);
 	if (getenv("DMALOG")) {
 		unsigned cnt = comp->tsconf.dmalog.count;

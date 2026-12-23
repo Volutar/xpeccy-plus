@@ -1627,6 +1627,7 @@ static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	vid->scrsize = tmp_.scrsize;
 	vid->idx = tmp_.idx;
 	memcpy(&vid->tsconf, &tmp_.tsconf, sizeof(vid->tsconf));
+	tsu_reset(vid);			// not in the file: the line being drawn comes out whole
 	memcpy(vid->line, tmp_.line, sizeof(vid->line));
 	memcpy(vid->linb, tmp_.linb, sizeof(vid->linb));
 	if (tmp_.vmode != vid->vmode)

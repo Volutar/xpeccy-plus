@@ -41,6 +41,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             in a netplay STATE, all of it
   snow      snow-bench: ULA snow left out of the picture alone (netplay's Turn Off for Now) - the
             picture of a machine without snow, the machine as with it
+  tsuline   tsuline-bench: what TSConf's sprites and tiles have time for in a line, over random lines -
+            the sums of the dots the original Verilog puts out (core/tsuline/README.md)
   vrecfit   vrecfit-bench: the video recorder's sound fitted to the pictures - a stream cut unevenly
             at frame ends stays the stream, host-timed frames stretched to their time
   drivesound drivesound-bench: the floppy drives' sound from res/drives/fdd525 and fdd35 - a 6 ms
@@ -64,7 +66,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent
 ROOT = CORE.parent.parent
 BUILD = ROOT / "build" / "out" / "tests"
-BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "snapbeta", "vrecfit", "snow")
+BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "snapbeta", "vrecfit", "snow", "tsuline")
 EXE = ".exe" if os.name == "nt" else ""
 # the qt6-x64 toolchain of packaging/make-dist.ps1, used when nothing else is given
 WIN_MINGW = Path(r"C:\Qt\Tools\mingw1120_64")
@@ -235,6 +237,10 @@ def bench_snow():
     return run_sections("snow", [])
 
 
+def bench_tsuline():
+    return run_sections("tsuline", [])
+
+
 def bench_snapbeta():
     with tempfile.TemporaryDirectory(prefix="xquick-") as tmp:
         return run_sections("snapbeta", [str(ROOT / "config" / "roms"), tmp])
@@ -322,7 +328,7 @@ def run(args, matches):
         got = {"tape": bench_tape, "pok": bench_pok, "vfat": bench_vfat, "zxnext": bench_zxnext,
                "siblings": bench_siblings, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
                "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
-               "fdtrap": bench_fdtrap, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow}.get(bench, lambda: bench_prog(bench, args.jobs))()
+               "fdtrap": bench_fdtrap, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline}.get(bench, lambda: bench_prog(bench, args.jobs))()
         got = {k: v for k, v in got.items() if matches(k, f"{bench}/{k}", args.k)}
         exp_path = CORE / bench / "expected.txt"
         exp = read_sections(exp_path.read_text(encoding="utf-8")) if exp_path.exists() else {}
