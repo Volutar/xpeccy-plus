@@ -38,9 +38,11 @@ before that point is upstream's history and is not repeated here.
   late, and a quick press could be missed.
 - **Gamepads**: a fire button you hold no longer lets go when you release another button, or a
   Turbo one, set to the same fire.
-- **ZX Evolution (TSConf)**: a screen line now shows only the tiles and sprites the real machine
-  has time for; the rest are cut off. How many fit depends on the video mode and on how much the
-  CPU uses the memory.
+- **ZX Evolution (TSConf)**:
+  - A screen line now shows only the tiles and sprites the real machine has time for; the rest
+    are cut off. How many fit depends on the video mode and on how much the CPU uses the memory.
+  - DMA now runs as fast as on the real machine while the picture is drawn: a little slower with
+    the graphics on, faster with them turned off.
 - **Crisp Text**: T, 1, s and х in some e-zines are drawn right again.
 
 ## 2026.12.1 - 2026-12-22
