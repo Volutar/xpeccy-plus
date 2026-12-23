@@ -833,8 +833,8 @@ msgstr "**Custom**"
 
 msgid "keys you choose (Q, A, O, P and Space by default), shown after the name"
 msgstr ""
-"las teclas que elijas (por defecto Q, A, O, P y Espacio), que se muestran"
-" después del nombre"
+"las teclas que elijas (por defecto Q, A, O, P y Space), que se muestran "
+"después del nombre"
 
 msgid ""
 "Picking **Kempston** switches the machine's Kempston joystick on if it is"

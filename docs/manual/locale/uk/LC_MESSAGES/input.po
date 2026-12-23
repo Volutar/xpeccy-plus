@@ -820,7 +820,7 @@ msgstr "**Custom**"
 
 msgid "keys you choose (Q, A, O, P and Space by default), shown after the name"
 msgstr ""
-"клавіші на ваш вибір (за замовчуванням Q, A, O, P і Пробіл), вони "
+"клавіші на ваш вибір (за замовчуванням Q, A, O, P і Space), вони "
 "показуються після назви"
 
 msgid ""
