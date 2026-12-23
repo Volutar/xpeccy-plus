@@ -1,6 +1,7 @@
 // virtual keyboard
 
 #include "vkeyboard.h"
+#include "emulwin.h"
 #include "xcore/xcore.h"
 #include "xcore/npsync.h"
 #include "xgui/xgui.h"
@@ -599,6 +600,9 @@ void keyWindow::showEvent(QShowEvent* ev) {
 bool keyWindow::nativeEvent(const QByteArray& type, void* msg, qintptr* res) {
 #else
 bool keyWindow::nativeEvent(const QByteArray& type, void* msg, long* res) {
+#endif
+#if STICKY_KEY
+	win_mods_msg(msg);
 #endif
 	MSG* wmsg = (MSG*)msg;
 	// docked: the caption style is there for the shadow only (dockShadow), the

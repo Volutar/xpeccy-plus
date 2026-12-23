@@ -878,8 +878,13 @@ static QString padKeysShort(const QList<xJoyMapEntry>& lst) {
 	return res.join("+");
 }
 
+#define PAD_KEYS_MAX	19		// longer is cut, so a menu keeps its width
+
 // What the gui calls a joystick for this player: Custom with the keys it presses
-#define PAD_KEYS_MAX	20		// longer is cut, so a menu keeps its width
+QString xGamepad::schemeName() {
+	return schemeName(scm);
+}
+
 QString xGamepad::schemeName(int s) {
 	if (s != GPS_CUSTOM) return QString(pad_scheme_name(s));
 	QStringList dirs;
@@ -889,7 +894,12 @@ QString xGamepad::schemeName(int s) {
 		if (dirs.last().size() != 1) single = false;
 	}
 	QString keys = QString("%0 + %1").arg(dirs.join(single ? "" : " "), padKeysShort(customTargets(PR_FIRE)));
-	if (keys.size() > PAD_KEYS_MAX) keys = keys.left(PAD_KEYS_MAX - 3).trimmed() + "...";
+	if (keys.size() > PAD_KEYS_MAX) {
+		int end = keys.lastIndexOf(' ', PAD_KEYS_MAX - 3);		// between keys
+		keys = keys.left((end > 0) ? end : PAD_KEYS_MAX - 3);
+		if (keys.endsWith(" +")) keys.chop(2);
+		keys += "...";
+	}
 	return QString("%0 (%1)").arg(pad_scheme_name(s), keys);
 }
 
@@ -1030,6 +1040,21 @@ bool xGamepad::drivesKempston() {
 	return false;
 }
 
+bool xGamepad::presses(int dev, int dir) {
+	foreach(const xJoyMapEntry& e, map) {
+		if (e.rps && (e.dev == dev) && (e.dir == dir)) return true;
+	}
+	return false;
+}
+
+bool xGamepadController::presses(int dev, int dir) {
+	return gpada->presses(dev, dir) || gpadb->presses(dev, dir);
+}
+
+bool xGamepadController::bindsKey(int id) {
+	return gpada->bindsKey(id) || gpadb->bindsKey(id);
+}
+
 bool xGamepad::bindsKey(int id) {
 	if (!isKeyboard()) return false;
 	foreach(const xJoyMapEntry& e, map) {
@@ -1041,8 +1066,9 @@ bool xGamepad::bindsKey(int id) {
 QList<xJoyMapEntry> xGamepad::dropHeld() {
 	QList<xJoyMapEntry> res;
 	for (int i = 0; i < map.size(); i++) {
-		if (map[i].rps) res.append(map[i]);
+		const int was = map[i].rps;
 		map[i].rps = 0;
+		if (was) res.append(map[i]);
 		map[i].held = 0;
 		map[i].cnt = 0;
 	}
@@ -1633,6 +1659,7 @@ void xGamepad::close() {
 	ctrl = padIsCtrl(pid);
 	jState.clear();		// a pad that comes back starts from nothing held
 	hatPrev.clear();
+	changes += dropHeld();	// ...and the machine is told to let go
 }
 
 int xGamepad::isOpened() {
@@ -1677,11 +1704,12 @@ QList<xJoyMapEntry> xGamepad::scanMap(int type, int num, int st) {
 	for (int i = 0; i < map.size(); i++) {
 		xJoyMapEntry& xjm = map[i];
 		if ((type == xjm.type) && (num == xjm.num)) {
+			const int was = xjm.rps;		// only what is pressed is let go: the matrix counts
 			if ((state == 0) && (type != JOY_HAT)) {
 				xjm.cnt = 0;
 				xjm.rps = 0;
 				xjm.held = 0;
-				presslist.append(xjm);
+				if (was) presslist.append(xjm);
 			} else {
 				switch(type) {
 					case JOY_AXIS:
@@ -1694,14 +1722,14 @@ QList<xJoyMapEntry> xGamepad::scanMap(int type, int num, int st) {
 						}
 						xjm.held = xjm.rps;
 						xjm.cnt = 0;
-						presslist.append(xjm);
+						if (was || xjm.rps) presslist.append(xjm);
 						break;
 					case JOY_HAT:
 						if (hst & xjm.state) {			// state changed
 							xjm.rps = (state & xjm.state) ? 1 : 0;	// pressed or released
 							xjm.held = xjm.rps;
 							xjm.cnt = 0;
-							presslist.append(xjm);
+							if (was || xjm.rps) presslist.append(xjm);
 						}
 						break;
 					case JOY_BUTTON:

@@ -210,8 +210,9 @@ class xGamepad : public QObject {
 		xJoyMapEntry mapItem(int);
 		QStringList whatDoes(int, int, int);	// targets of one input, for the gui
 		bool drivesKempston();
+		bool presses(int dev, int dir);		// a binding held now presses this JMAP_* target
 		bool bindsKey(int);
-		QList<xJoyMapEntry> dropHeld();		// let go of everything held, and say what was
+		QList<xJoyMapEntry> dropHeld();		// let go of everything held: the releases
 		QList<xJoyMapEntry> takeChanges();	// presses (rps) and releases a rebuild owes the machine
 
 		// the table
@@ -235,6 +236,7 @@ class xGamepad : public QObject {
 		QList<xJoyMapEntry> aliasInputs(int);	// what "Gamepad up" is on this pad
 		QString rowName(int);
 		QString schemeName(int);		// a GPS_* as the gui names it: Custom with its keys
+		QString schemeName();			// the one in use
 		static QString targetsName(const QList<xJoyMapEntry>&);
 		static QString inputsName(const QList<xJoyMapEntry>&);
 
@@ -284,6 +286,8 @@ class xGamepadController : public QObject {
 		void rescan();
 		xGamepad* gpada;
 		xGamepad* gpadb;
+		bool presses(int dev, int dir);		// either player, as in xGamepad
+		bool bindsKey(int);
 		// A game's own table for player 1: <image>.pad beside the image, in
 		// effect until the next image, with the player's own kept meanwhile.
 		bool gameOn = true;			// the option
