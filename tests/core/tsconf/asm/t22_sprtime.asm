@@ -4,6 +4,7 @@
 ; VCFG: VConfig, TCFG: TSConfig (tiles that show nothing take time too), CLK: SysConf's
 ; clock, CACHE: CacheConfig - with the cache off the halted cpu reads the DRAM every 4 T.
 ; SPLIT: from this raster line on the window is 360 wide (TSConfig b0).
+; WRITES: a loop that reads and writes the RAM in place of the HALT.
 	ifndef VCFG
 	define VCFG #81
 	endif
@@ -151,5 +152,11 @@ sp3:	push de
 	TSOUT SYSCONF, CLK		; writes CacheConfig too
 	TSOUT CACHECF, CACHE
 	ei
+	ifdef WRITES
+	ld hl, #C000
+lp:	ld (hl), a
+	inc (hl)
+	else
 lp:	halt
+	endif
 	jr lp

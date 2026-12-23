@@ -252,6 +252,21 @@ static void edges_print(Computer* comp, const char* spec) {
 	printf("\nSUM  : %08X\n", h);
 }
 
+// MARKS=y: run on to the end of line y of the window and print the dots between the DRAM cycles
+// the CPU asked for in it
+static void marks_print(Computer* comp, int y) {
+	Video* vid = comp->vid;
+	while ((vid->ray.y != vid->tsconf.tsYPos + y) || (vid->ray.x < vid->tsconf.tsXPos + 260)) compExec(comp);
+	printf("MARKS:");
+	int was = -1;
+	for (int i = TSU_PRE; i < TSU_PRE + 256; i++) {
+		if (!((vid->tsu.cpu[i >> 6] >> (i & 63)) & 1)) continue;
+		if (was >= 0) printf(" %d", i - was);
+		was = i;
+	}
+	printf("\n");
+}
+
 // REDRAW="frames,t,mask,dbg,ref[,steps,poke]": run whole frames, then on to T t
 // of the next one, and stop there as the debugger (dbg=1) or a pause (dbg=0) does;
 // in the debugger, step on steps instructions. Then hide the mask and redraw
@@ -400,6 +415,8 @@ int main(int argc, char** argv) {
 	if (getenv("SPRCHK")) spr_check(comp);
 	const char* edges = getenv("EDGES");
 	if (edges) edges_print(comp, edges);
+	const char* marks = getenv("MARKS");
+	if (marks) marks_print(comp, atoi(marks));
 	if (getenv("TILECHK")) tile_check(comp);
 	if (getenv("DMALOG")) {
 		unsigned cnt = comp->tsconf.dmalog.count;

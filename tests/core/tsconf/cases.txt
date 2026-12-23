@@ -43,6 +43,9 @@ bin t22_sprtime_c0.bin   t22_sprtime.asm      CACHE=0 CLK=0
 bin t22_sprtime_c1.bin   t22_sprtime.asm      CACHE=0 CLK=1
 bin t22_sprtime_c2.bin   t22_sprtime.asm      CACHE=0 CLK=2
 bin t22_sprtime_w.bin    t22_sprtime.asm      CACHE=0 CLK=2 SPLIT=62
+bin t22_sprtime_r0.bin   t22_sprtime.asm      CACHE=0 CLK=0 WRITES=1
+bin t22_sprtime_r1.bin   t22_sprtime.asm      CACHE=0 CLK=1 WRITES=1
+bin t22_sprtime_r2.bin   t22_sprtime.asm      CACHE=0 CLK=2 WRITES=1
 bin t21_haltodd.bin      t21_haltodd.asm
 bin t21_haltodd7.bin     t21_haltodd.asm      CLK=1
 
@@ -115,6 +118,12 @@ run v03_sprtime_c0_q t22_sprtime_c0.bin   60  EDGES=30,3,32 QUIET=1
 run v03_sprtime_c1   t22_sprtime_c1.bin   60  EDGES=30,3,32
 run v03_sprtime_c2   t22_sprtime_c2.bin   60  EDGES=30,3,32
 run v03_sprtime_w    t22_sprtime_w.bin    60  EDGES=20,3,32
+
+# The dots between the DRAM cycles the CPU asks for in a loop of reads and writes, at 3.5, 7 and
+# 14 MHz: as the Verilog's zmem.v and zclock.v ask for them
+run v04_cpudram_c0   t22_sprtime_r0.bin   60  MARKS=60
+run v04_cpudram_c1   t22_sprtime_r1.bin   60  MARKS=60
+run v04_cpudram_c2   t22_sprtime_r2.bin   60  MARKS=60
 
 # A HALT at an odd address, cache on, 3.5 and 7 MHz: fast mode (QUIET=1) leaves the cache as steps do
 run c01_haltodd         t21_haltodd.bin      3   CACHE=1
