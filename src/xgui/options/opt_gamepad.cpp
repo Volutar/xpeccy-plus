@@ -770,6 +770,7 @@ void xGamepadWidget::setNameWidth(int w) {
 
 void xGamepadWidget::tableChanged() {
 	model->update();
+	grpScheme->button(GPS_CUSTOM)->setText(gpad->schemeName(GPS_CUSTOM));
 	tell();
 	if (edited) edited();
 }
@@ -848,6 +849,7 @@ void xGamepadWidget::refresh() {
 	s = pad_scheme_kind(s);
 	QAbstractButton* rb = grpScheme->button(s);
 	if (rb) rb->setChecked(true);
+	grpScheme->button(GPS_CUSTOM)->setText(gpad->schemeName(GPS_CUSTOM));
 	sldTurbo->blockSignals(true);
 	sldTurbo->setValue(gpad->turboRate());
 	sldTurbo->blockSignals(false);

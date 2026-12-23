@@ -234,6 +234,7 @@ class xGamepad : public QObject {
 		QList<xJoyMapEntry> defInputs(int, bool keys);
 		QList<xJoyMapEntry> aliasInputs(int);	// what "Gamepad up" is on this pad
 		QString rowName(int);
+		QString schemeName(int);		// a GPS_* as the gui names it: Custom with its keys
 		static QString targetsName(const QList<xJoyMapEntry>&);
 		static QString inputsName(const QList<xJoyMapEntry>&);
 
@@ -272,6 +273,7 @@ class xGamepad : public QObject {
 		SDL_GameController* scptr;
 		void emitChanged(int, int, int);
 		bool rowOnDefaults(int);
+		QList<xJoyMapEntry> customTargets(int);
 		QList<xJoyMapEntry> flatInputs(const QList<xJoyMapEntry>&);	// aliases opened up
 };
 

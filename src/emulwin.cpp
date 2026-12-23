@@ -5862,9 +5862,9 @@ void MainWin::fillPadMenu() {
 		setMessage(QString(" %0 ").arg(msg));
 	};
 	for (int s = 0; s < GPS_COUNT; s++) {
-		QAction* act = padMenu->addAction(pad_scheme_name(s), this, [gp, s, done]() {
+		QAction* act = padMenu->addAction(gp->schemeName(s), this, [gp, s, done]() {
 			gp->setScheme(s);
-			done(QString("joystick: %0").arg(pad_scheme_name(s)));
+			done(QString("joystick: %0").arg(gp->schemeName(s)));
 		});
 		act->setCheckable(true);
 		act->setChecked(gp->scheme() == s);

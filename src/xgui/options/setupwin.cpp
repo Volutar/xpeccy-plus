@@ -4316,7 +4316,7 @@ void SetupWin::padSummary() {
 		} else if (!pad[i]->isOpened()) {
 			dev += tr(" (not connected)");
 		}
-		padSum[i]->setText(QString("%0 - %1").arg(dev, pad_scheme_name(pad[i]->scheme())));
+		padSum[i]->setText(QString("%0 - %1").arg(dev, pad[i]->schemeName(pad[i]->scheme())));
 	}
 }
 

@@ -823,15 +823,18 @@ QList<xJoyMapEntry> xGamepad::inputChoices(bool ctrl) {
 	return res;
 }
 
+// a joystick row's keys on Custom, picked now or not
+QList<xJoyMapEntry> xGamepad::customTargets(int i) {
+	QList<xJoyMapEntry> res = rows[i].tgt;
+	if (res.isEmpty() && (i <= PR_FIRE)) res.append(padTgt(customDef[i]));
+	return res;
+}
+
 QList<xJoyMapEntry> xGamepad::rowTargets(int i) {
 	QList<xJoyMapEntry> res;
 	if ((i < 0) || (i >= rows.size())) return res;
 	if (i >= PR_JOY) return rows[i].tgt;
-	if (scm == GPS_CUSTOM) {
-		res = rows[i].tgt;
-		if (res.isEmpty() && (i <= PR_FIRE)) res.append(padTgt(customDef[i]));
-		return res;
-	}
+	if (scm == GPS_CUSTOM) return customTargets(i);
 	if (schTab[scm].role[i]) res.append(padTgt(schTab[scm].role[i]));
 	return res;
 }
@@ -865,6 +868,29 @@ QString xGamepad::rowName(int i) {
 	if (i >= PR_JOY) return targetsName(rows[i].tgt);
 	if (scm == GPS_KEMPSTON) return QString(roleName[i]);
 	return QString("%0 (%1)").arg(roleName[i], targetsName(rowTargets(i)));
+}
+
+// a row's Spectrum keys in a scheme's name: "Q", "Enter", "Caps+5"
+static QString padKeysShort(const QList<xJoyMapEntry>& lst) {
+	QStringList res;
+	foreach(const xJoyMapEntry& e, lst)
+		res.append(padTargetShort(e).remove(" Shift"));
+	return res.join("+");
+}
+
+// What the gui calls a joystick for this player: Custom with the keys it presses
+#define PAD_KEYS_MAX	20		// longer is cut, so a menu keeps its width
+QString xGamepad::schemeName(int s) {
+	if (s != GPS_CUSTOM) return QString(pad_scheme_name(s));
+	QStringList dirs;
+	bool single = true;
+	for (int i = 0; i < PR_FIRE; i++) {
+		dirs.append(padKeysShort(customTargets(i)));
+		if (dirs.last().size() != 1) single = false;
+	}
+	QString keys = QString("%0 + %1").arg(dirs.join(single ? "" : " "), padKeysShort(customTargets(PR_FIRE)));
+	if (keys.size() > PAD_KEYS_MAX) keys = keys.left(PAD_KEYS_MAX - 3).trimmed() + "...";
+	return QString("%0 (%1)").arg(pad_scheme_name(s), keys);
 }
 
 // The same binding: the same way on the same input, pressing the same thing.
