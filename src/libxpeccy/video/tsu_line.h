@@ -5,7 +5,7 @@
 
 // What TSConf's tile/sprite unit has time for in a line (zx-evo, video_ts.v, video_ts_render.v,
 // arbiter.v). A line of it runs 448 dots from its window's left edge to the next line's,
-// a DRAM cycle a dot; the bitmap and the cpu take theirs first.
+// a DRAM cycle a dot; the bitmap and the CPU take theirs first.
 
 #define TSU_DOTS	448
 #define TSU_HBLANK	88		// hcount of the first dot shown
@@ -69,7 +69,7 @@ typedef struct {
 	tsuOp ops[TSU_OPS];
 } tsuRun;
 
-// cpu: bit TSU_PRE + n is a DRAM cycle the cpu asks for at dot n of the line.
+// cpu: bit TSU_PRE + n is a DRAM cycle the CPU asks for at dot n of the line.
 // next: the bitmap of the raster line that follows. tmb: the tile map rows, by layer
 void tsu_line_run(const tsuLine* l, const tsuBmp* next, const uint64_t* cpu,
 	unsigned short tmb[2][4][64], const tsuTail* tail, tsuRun* run);

@@ -1,4 +1,5 @@
 #include "tsu_line.h"
+#include "ts_gfx.h"
 
 #include <string.h>
 
@@ -27,7 +28,7 @@ static void bmp_window(const tsuBmp* b, int* from, int* to) {
 	*to = b->end - d + 4;
 }
 
-// The dots whose DRAM cycle neither the bitmap nor the cpu takes, in order (arbiter.v).
+// The dots whose DRAM cycle neither the bitmap nor the CPU takes, in order (arbiter.v).
 // What the TSU asks for changes nothing in it.
 static int tsu_free_dots(const tsuLine* l, const tsuBmp* next, const uint64_t* cpu, short* dots) {
 	int n = 0;
@@ -116,14 +117,9 @@ static tsuOp* tsu_op(tsuState* s, int adr, int x, int step, int pal, int lay, in
 	return o;
 }
 
-static inline int gfx_next(int adr, int words) {
-	return (adr & ~0xff) | ((adr + words * 2) & 0xff);
-}
-
-// The renderer gets an object at clock clk: its words take the free dots from there on. A
-// word is drawn in the four clocks after the dot that follows its own, so of one given
-// 3 dots before the end the second half falls into the next line's buffer (the line
-// number moves on 3 clocks before the reset), and one given later is lost.
+// The renderer gets an object at clock clk: its words take the free dots from there on. A word
+// is drawn a dot after its own: one given 3 dots before the end is half in the next line's
+// buffer, one given later is lost.
 static void tsu_go(tsuState* s, const tsuObj* o, int clk) {
 	int p = dot_from(s, s->pos, clk >> 2);
 	int left = s->nfree - p;
@@ -136,7 +132,7 @@ static void tsu_go(tsuState* s, const tsuObj* o, int clk) {
 	if (whole + half) tsu_op(s, o->adr, o->x, o->step, o->pal, o->lay, whole * 4 + half * 2);
 	if (half) {
 		s->out.spill = 2;
-		s->out.sadr = gfx_next(o->adr, whole) + 1;
+		s->out.sadr = ts_gfx_next(o->adr, whole * 2 + 1);
 		s->out.sx = o->x + (whole * 4 + 2) * o->step;
 		s->out.sstep = o->step;
 		s->out.spal = o->pal;
@@ -150,21 +146,14 @@ static void tsu_go(tsuState* s, const tsuObj* o, int clk) {
 	s->ready = (n < o->words) ? TSU_NEVER : 4 * (s->dots[p + n - 1] + 1) + 2;
 }
 
-// The reset makes the renderer look ready for one clock (its reset is asynchronous since
-// 2023-07-06). An object that waits for it goes then: it is forgotten, but the word it
-// asked for comes, takes one off the idle counter and 16 more are read - its graphics,
-// drawn on from where the object before stopped, in that one's palette.
+// An object waiting at the reset (asynchronous since 2023-07-06) is forgotten, but 17 words of
+// its graphics still come: the next line begins with them, drawn on from where the object
+// before stopped, in that one's palette.
 static void tsu_caught(tsuState* s, const tsuObj* o) {
 	s->run->cut = 1;
 	if (!s->nfree || (s->dots[s->nfree - 1] != TSU_DOTS - 1)) return;
 	s->out.words = 17;
 	s->out.adr = o->adr;
-}
-
-static int spr_adr(const tsuLine* l, const unsigned char* p, int row) {
-	int tnum = p[4] | ((p[5] & 15) << 8);
-	int y = (((tnum >> 3) & 0x1f8) + row) & 0x1ff;
-	return ((l->spage & 0xf8) << 14) | (y << 8) | ((tnum & 63) << 2);
 }
 
 typedef struct {
@@ -183,11 +172,10 @@ static int spr_layer(tsuState* s, tsuSpr* r) {
 			r->lay = 3;
 			return 1;
 		}
-		const unsigned char* p = l->sfile + r->k * 6;
-		int leap = p[1] & 0x40;
-		int h = ((((p[1] >> 1) & 7) + 1) << 3);
-		int row = (l->ln - (p[0] | ((p[1] & 1) << 8))) & 0x1ff;
-		if (!(p[1] & 0x20) || (row >= h)) {
+		const unsigned char* p = l->sfile + r->k * TS_SPR_SIZE;
+		int leap = p[1] & TS_SPR_LEAP;
+		int row = (p[1] & TS_SPR_ACT) ? ts_spr_row(p, l->ln) : -1;
+		if (row < 0) {
 			r->k++;
 			if (leap) {
 				lay_over(s, i, r->clk++);
@@ -198,16 +186,16 @@ static int spr_layer(tsuState* s, tsuSpr* r) {
 			continue;
 		}
 		tsuObj o;
-		int xf = p[3] & 0x80;
+		int xf = p[3] & TS_SPR_XF;
+		int w = ts_spr_w(p);
 		int act = lay_active(s, i);
 		int clk = r->clk + 3;
-		o.words = (((p[3] >> 1) & 7) + 1) * 2;
+		o.words = w >> 2;
 		o.step = xf ? -1 : 1;
-		o.x = p[2] | ((p[3] & 1) << 8);
-		if (xf) o.x += o.words * 4 - 1;
-		o.pal = p[5] & 0xf0;
+		o.x = ts_spr_x(p) + (xf ? w - 1 : 0);
+		o.pal = ts_spr_pal(p);
 		o.lay = r->lay * 2;
-		o.adr = spr_adr(l, p, (p[1] & 0x80) ? (h - 1 - row) : row);
+		o.adr = ts_spr_line_adr(l->spage & 0xf8, p, row);
 		if (clk < act) clk = act;
 		if ((clk <= TSU_RESET) && ((s->ready >= TSU_RESET) || (clk == TSU_RESET))) {
 			tsu_caught(s, &o);
@@ -242,19 +230,17 @@ static int tile_entry(const tsuState* s, int lay, int n, int clk) {
 }
 
 static inline int tile_solid(const tsuState* s, int lay, int entry) {
-	return (entry & 0xfff) || (s->l->tconfig & (lay ? 8 : 4));
+	return !ts_cell_hole(s->l->tconfig, lay, entry);
 }
 
 static void tile_obj(const tsuState* s, int lay, int n, int ln, int entry, tsuObj* o) {
 	const tsuLine* l = s->l;
-	int y = ((ln & 7) + (l->yo[lay] & 7)) & 7;
-	if (entry & 0x8000) y ^= 7;
 	o->words = 2;
 	o->step = (entry & 0x4000) ? -1 : 1;
 	o->x = n * 8 - (l->xo[lay] & 7) + ((entry & 0x4000) ? 7 : 0);
-	o->pal = l->pal[lay] | ((entry >> 8) & 0x30);
+	o->pal = ts_cell_pal(entry, l->pal[lay]);
 	o->lay = lay * 2 + 1;
-	o->adr = ((l->gpage[lay] & 0xf8) << 14) | ((entry & 0xfc0) << 5) | (y << 8) | ((entry & 63) << 2);
+	o->adr = ts_cell_line_adr(l->gpage[lay] & 0xf8, entry, ln + l->yo[lay]);
 }
 
 // The empty tiles of a layer are passed over while the layers under it are still drawn;

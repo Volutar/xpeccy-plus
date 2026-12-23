@@ -1,7 +1,7 @@
 # TSConf line time bench
 
 `tsuline-bench` runs `src/libxpeccy/video/tsu_line.c` over 603 random scenes (`scene.h`): 40
-lines in a row of sprites and tiles, in every video mode and window, with the cpu taking DRAM
+lines in a row of sprites and tiles, in every video mode and window, with the CPU taking DRAM
 cycles at random or evenly. About one line in four has more on it than there is time for, and
 one in ten starts with what the line before left.
 

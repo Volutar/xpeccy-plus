@@ -1,4 +1,5 @@
 #include "video.h"
+#include "ts_gfx.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -83,166 +84,57 @@ static int vidTSLReadMap(Video* vid, int ln) {
 	return res;
 }
 
-// Where line `line` of graphics tile `tile` starts. A graphics page is 64x64 tiles of
-// 8x8 dots, two dots a byte: 4 bytes a tile line, 256 bytes a line across the page.
-static inline int ts_gfx_adr(int page, int tile, int line) {
-	return (page << 14) + (((tile & 0xfc0) << 5) | ((line & 7) << 8) | ((tile & 0x3f) << 2));
-}
-
-// A tile map entry: tile b11..0, palette b13..12, XFlip b14, YFlip b15. Where line `line`
-// of the cell starts, YFlip taken in.
-static inline int ts_cell_line_adr(int page, int entry, int line) {
-	int fa = ts_gfx_adr(page, entry, line);
-	return (entry & 0x8000) ? (fa ^ 0x0700) : fa;
-}
-
-// the color's high nibble a map entry gets: PalSel b7..6 for the layer, b5..4 its own
-static inline int ts_cell_pal(int entry, int palhi) {
-	return palhi | ((entry >> 8) & 0x30);
-}
-
-// tile 0 is a hole in the layer unless its Z_EN is on
-static inline int ts_cell_hole(Video* vid, int lay, int entry) {
-	return !(entry & 0xfff) && !(vid->tsconf.tconfig & (lay ? 8 : 4));
+// dots of tiles and sprites from adr on into the line buffer dst; step -1: XFlip
+static inline void ts_draw_dots(Video* vid, unsigned char* dst, int adr, int x, int step, int pal, int dots) {
+	for (; dots > 0; dots -= 2) {
+		int b = vid->mrd(adr, vid->xptr);	// both dots of the byte
+		adr = ts_gfx_next(adr, 1);
+		if (b & 0xf0) dst[x & 0x1ff] = pal | ((b & 0xf0) >> 4);
+		x += step;
+		if (b & 0x0f) dst[x & 0x1ff] = pal | (b & 0x0f);
+		x += step;
+	}
 }
 
 // render tiles
 int vidTSLRenderTiles(Video* vid, int ln, int lay, unsigned short yoffs, unsigned short xoffs, unsigned char gpage, unsigned char palhi) {
-	int j;
 	int res = 0;
-	yscr = (ln & 31) + (yoffs & 7);							// t_line: the row buffer and the line in it
-	unsigned short* row = vid->tsconf.tmb[lay][(yscr >> 3) & 3];
-	xscr = (0x200 - xoffs) & 0x1ff;								// pos in line buf
-	xadr = vid->tsconf.tconfig & (lay ? 8 : 4);
+	int y = (ln & 31) + (yoffs & 7);		// t_line: the row buffer and the line in it
+	const unsigned short* row = vid->tsconf.tmb[lay][(y >> 3) & 3];
 	// the TSU only fetches the tiles across its window, plus two (video_mode.v x_tiles)
 	int ntiles = (vid->tsconf.tsSize.x >> 3) + 2;
-	for (adr = 0; adr < 64; adr++) {							// 64 tiles in row
-		int vis = ((adr - (xoffs >> 3)) & 63) < ntiles;
-		tile = row[adr];									// tile dsc
-
-		if ((tile & 0xfff) || xadr) {							// !0 or (0 enabled)
-			fadr = ts_cell_line_adr(gpage, tile, yscr);				// full addr of row of this tile
-			if (vis) res += 2;		// 8 dots, 2 memory readings
-			col = ts_cell_pal(tile, palhi);						// palette (b7..4 of color)
-			if (tile & 0x4000) {							// XFlip
-				xscr += 8;
-				for (j = 0; j < 4; j++) {
-					int b = vid->mrd(fadr, vid->xptr);	// both pixels of the byte
-					col = (col & 0xf0) | ((b & 0xf0) >> 4);			// left pixel
-					xscr--;
-					if (col & 0x0f) tsl[xscr & 0x1ff] = col;
-					col = (col & 0xf0) | (b & 0x0f);				// right pixel
-					xscr--;
-					if (col & 0x0f) tsl[xscr & 0x1ff] = col;
-					fadr++;
-				}
-				xscr += 8;
-			} else {								// no XFlip
-				for (j = 0; j < 4; j++) {
-					int b = vid->mrd(fadr, vid->xptr);	// both pixels of the byte
-					col = (col & 0xf0) | ((b & 0xf0) >> 4);					// left pixel
-					if (col & 0x0f) {
-						tsl[xscr & 0x1ff] = col;
-					}
-					xscr++;
-					col = (col & 0xf0) | (b & 0x0f);						// right pixel
-					if (col & 0x0f) {
-						tsl[xscr & 0x1ff] = col;
-					}
-					xscr++;
-					fadr++;
-				}
-			}
-		} else {
-			xscr += 8;
-		}
+	for (int n = 0; n < 64; n++) {
+		int entry = row[n];
+		if (ts_cell_hole(vid->tsconf.tconfig, lay, entry)) continue;
+		if (((n - (xoffs >> 3)) & 63) < ntiles) res += 2;		// 8 dots, 2 memory readings
+		int xf = entry & 0x4000;
+		ts_draw_dots(vid, tsl, ts_cell_line_adr(gpage, entry, y), n * 8 - xoffs + (xf ? 7 : 0), xf ? -1 : 1,
+			ts_cell_pal(entry, palhi), 8);
 	}
 	return res;
 }
 
 // render sprites
-typedef struct {
-	unsigned y:9;		// 0[0:7], 1:0
-	unsigned ys:3;		// 1[1:3]
-	unsigned res1:1;	// 1:4
-	unsigned act:1;		// 1:5
-	unsigned leap:1;	// 1:6
-	unsigned yf:1;		// 1:7
-	unsigned x:9;		// 2[0:7], 3:0
-	unsigned xs:3;		// 3[1:3]
-	unsigned res2:3;	// 3[4:6]
-	unsigned xf:1;		// 3:7
-	unsigned tnum:12;	// 4[0:7], 5[0:3]
-	unsigned pal:4;		// 5[4:7]
-} TSpr;
-
-static void ts_spr_parse(const unsigned char* ptr, TSpr* spr) {
-	spr->y = ptr[0];
-	spr->y |= (ptr[1] & 1) << 8;
-	spr->ys = (ptr[1] & 0x0e) >> 1;
-	spr->res1 = (ptr[1] & 0x10) ? 1 : 0;
-	spr->act = (ptr[1] & 0x20) ? 1 : 0;
-	spr->leap = (ptr[1] & 0x40) ? 1 : 0;
-	spr->yf = (ptr[1] & 0x80) ? 1 : 0;
-	spr->x = ptr[2];
-	spr->x |= (ptr[3] & 1) << 8;
-	spr->xs = (ptr[3] & 0x0e) >> 1;
-	spr->res2 = (ptr[3] & 0x70) >> 4;
-	spr->xf = (ptr[3] & 0x80) ? 1 : 0;
-	spr->tnum = ptr[4];
-	spr->tnum |= (ptr[5] & 0x0f) << 8;
-	spr->pal = (ptr[5] & 0xf0) >> 4;
-}
-
-// where line `line` of a sprite (counted in the graphics, after YFlip) starts
-static int ts_spr_line_adr(Video* vid, const TSpr* spr, int line) {
-	return ts_gfx_adr(vid->tsconf.SGPage, spr->tnum + ((line & 0x1f8) << 3), line);
-}
-
-// the next byte of a sprite line: it wraps round in its line across the page
-static inline int ts_spr_next(int fadr) {
-	return (fadr & ~0xff) | ((fadr + 1) & 0xff);
-}
-
 int vidTSLRenderSprites(Video* vid, int ln) {
-	TSpr spr;
 	int res = 0;
-	while (sadr < (0x200 - 6)) {
-		ts_spr_parse(&vid->tsconf.sfile[sadr], &spr);
-		if (spr.act) {
-			adr = spr.y;
-			xscr = (spr.ys + 1) << 3;		// Ysize - 000:8; 001:16; 010:24; ...
-			yscr = ln;				// line on screen
-			if (((yscr - adr) & 0x1ff) < xscr) {	// if sprite visible on current line
-				res += (spr.xs + 1) << 1;	// a word for every 4 dots across
-				yscr -= adr;			// line inside sprite;
-				if (spr.yf) yscr = xscr - yscr - 1;	// YFlip (Ysize - norm.pos - 1)
-				fadr = ts_spr_line_adr(vid, &spr, yscr);	// adr of pix line to put in buf
-
-				col = spr.pal << 4;
-				xadr = (spr.xs + 1) << 3;	// xsoze
-				adr = spr.x;			// xpos
-				if (spr.xf) adr += xadr - 1;	// xpos of right pixel (xflip)
-				for (xscr = xadr; xscr > 0; xscr -= 2) {
-					int b = vid->mrd(fadr, vid->xptr);	// both pixels of the byte
-					col = (col & 0xf0) | ((b & 0xf0) >> 4);			// left pixel
-					if (col & 0x0f) tsl[adr & 0x1ff] = col;
-					if (spr.xf) adr--; else adr++;
-					col = (col & 0xf0) | (b & 0x0f);				// right pixel
-					if (col & 0x0f) tsl[adr & 0x1ff] = col;
-					if (spr.xf) adr--; else adr++;
-					fadr = ts_spr_next(fadr);
-				}
-			}
+	while (sadr < TSL_SPRITES * TS_SPR_SIZE) {
+		const unsigned char* p = &vid->tsconf.sfile[sadr];
+		int row = (p[1] & TS_SPR_ACT) ? ts_spr_row(p, ln) : -1;
+		if (row >= 0) {
+			int w = ts_spr_w(p);
+			int xf = p[3] & TS_SPR_XF;
+			res += w >> 2;			// a word for every 4 dots across
+			ts_draw_dots(vid, tsl, ts_spr_line_adr(vid->tsconf.SGPage, p, row), ts_spr_x(p) + (xf ? w - 1 : 0),
+				xf ? -1 : 1, ts_spr_pal(p), w);
 		}
-		sadr += 6;
-		if (spr.leap) break;		// LEAP
+		sadr += TS_SPR_SIZE;
+		if (p[1] & TS_SPR_LEAP) break;
 	}
 	return res;
 }
 
 // A line of an undrawn frame: what the two above fetch, counted and not drawn.
-// The DRAM cycles they take are what the cpu and the DMA see of the TSU.
+// The DRAM cycles they take are what the CPU and the DMA see of the TSU.
 static int ts_tiles_count(Video* vid, int ln, int lay, unsigned short yoffs, unsigned short xoffs) {
 	int ys = (ln & 31) + (yoffs & 7);
 	unsigned short* row = vid->tsconf.tmb[lay][(ys >> 3) & 3];
@@ -252,60 +144,59 @@ static int ts_tiles_count(Video* vid, int ln, int lay, unsigned short yoffs, uns
 		return ntiles * 2;
 	int res = 0;
 	for (int k = 0; k < ntiles; k++)
-		if (!ts_cell_hole(vid, lay, row[((xoffs >> 3) + k) & 63]))
+		if (!ts_cell_hole(vid->tsconf.tconfig, lay, row[((xoffs >> 3) + k) & 63]))
 			res += 2;
 	return res;
 }
 
-// the bits ts_spr_parse() takes them from: Y, YS, ACT and LEAP in bytes 0-1, XS in byte 3
 static int ts_sprites_count(Video* vid, int ln) {
 	int res = 0;
-	while (sadr < (0x200 - 6)) {
+	while (sadr < TSL_SPRITES * TS_SPR_SIZE) {
 		const unsigned char* p = &vid->tsconf.sfile[sadr];
-		if (p[1] & 0x20) {
-			int y = p[0] | ((p[1] & 1) << 8);
-			if (((ln - y) & 0x1ff) < ((((p[1] >> 1) & 7) + 1) << 3))
-				res += (((p[3] >> 1) & 7) + 1) << 1;
-		}
-		sadr += 6;
-		if (p[1] & 0x40) break;
+		if ((p[1] & TS_SPR_ACT) && (ts_spr_row(p, ln) >= 0)) res += ts_spr_w(p) >> 2;
+		sadr += TS_SPR_SIZE;
+		if (p[1] & TS_SPR_LEAP) break;
 	}
 	return res;
 }
 
 // for the debugger: a sprite and its dots, the way the TSU reads and draws them
 
+static const unsigned char* ts_spr_rec(Video* vid, int idx) {
+	return &vid->tsconf.sfile[(idx % TSL_SPRITES) * TS_SPR_SIZE];
+}
+
 void tsl_get_sprite(Video* vid, int idx, tsSprite* s) {
-	TSpr spr;
-	ts_spr_parse(&vid->tsconf.sfile[(idx % TSL_SPRITES) * 6], &spr);
-	s->x = spr.x;
-	s->y = spr.y;
-	s->w = (spr.xs + 1) << 3;
-	s->h = (spr.ys + 1) << 3;
-	s->tile = spr.tnum;
-	s->pal = spr.pal;
-	s->act = spr.act;
-	s->leap = spr.leap;
-	s->xf = spr.xf;
-	s->yf = spr.yf;
+	const unsigned char* p = ts_spr_rec(vid, idx);
+	s->x = ts_spr_x(p);
+	s->y = ts_spr_y(p);
+	s->w = ts_spr_w(p);
+	s->h = ts_spr_h(p);
+	s->tile = ts_spr_tile(p);
+	s->pal = ts_spr_pal(p) >> 4;
+	s->act = !!(p[1] & TS_SPR_ACT);
+	s->leap = !!(p[1] & TS_SPR_LEAP);
+	s->xf = !!(p[3] & TS_SPR_XF);
+	s->yf = !!(p[1] & TS_SPR_YF);
 }
 
 void tsl_sprite_dots(Video* vid, int idx, unsigned char* out) {
-	TSpr spr;
-	ts_spr_parse(&vid->tsconf.sfile[(idx % TSL_SPRITES) * 6], &spr);
-	int w = (spr.xs + 1) << 3;
-	int h = (spr.ys + 1) << 3;
+	const unsigned char* p = ts_spr_rec(vid, idx);
+	int w = ts_spr_w(p);
+	int h = ts_spr_h(p);
+	int xf = p[3] & TS_SPR_XF;
+	int pal = ts_spr_pal(p);
 	for (int r = 0; r < h; r++) {
-		int fa = ts_spr_line_adr(vid, &spr, spr.yf ? (h - r - 1) : r);
+		int fa = ts_spr_line_adr(vid->tsconf.SGPage, p, (p[1] & TS_SPR_YF) ? (h - r - 1) : r);
 		unsigned char* row = out + r * w;
 		for (int c = 0; c < w; c += 2) {
 			int b = vid->mrd(fa, vid->xptr);
 			int d0 = (b >> 4) & 15;
 			int d1 = b & 15;
 			// the left dot of a byte goes first, from the right edge with XFlip
-			row[spr.xf ? (w - 1 - c) : c] = d0 ? (spr.pal << 4) | d0 : 0;
-			row[spr.xf ? (w - 2 - c) : (c + 1)] = d1 ? (spr.pal << 4) | d1 : 0;
-			fa = ts_spr_next(fa);
+			row[xf ? (w - 1 - c) : c] = d0 ? pal | d0 : 0;
+			row[xf ? (w - 2 - c) : (c + 1)] = d1 ? pal | d1 : 0;
+			fa = ts_gfx_next(fa, 1);
 		}
 	}
 }
@@ -316,7 +207,7 @@ void tsl_sprite_layers(Video* vid, signed char* layer) {
 	int l = 0;
 	for (int i = 0; i < TSL_SPRITES; i++) {
 		layer[i] = (l < 3) ? l : -1;
-		if (vid->tsconf.sfile[i * 6 + 1] & 0x40) l++;
+		if (vid->tsconf.sfile[i * TS_SPR_SIZE + 1] & TS_SPR_LEAP) l++;
 	}
 }
 
@@ -333,11 +224,11 @@ void tsl_map_cell(Video* vid, int lay, int row, int col, tsMapCell* c) {
 	c->adr = ts_map_adr(vid->tsconf.TMPage, lay, row, col);
 	c->entry = tsl_map_entry(vid, lay, row, col);
 	c->pal = ts_cell_pal(c->entry, lay ? vid->tsconf.T1Pal76 : vid->tsconf.T0Pal76);
-	c->hole = ts_cell_hole(vid, lay, c->entry);
+	c->hole = ts_cell_hole(vid->tsconf.tconfig, lay, c->entry);
 }
 
 void tsl_map_dots(Video* vid, int lay, int entry, unsigned char* out) {
-	if (ts_cell_hole(vid, lay, entry)) {
+	if (ts_cell_hole(vid->tsconf.tconfig, lay, entry)) {
 		memset(out, 0x00, 64);
 		return;
 	}
@@ -425,10 +316,8 @@ static const unsigned char tsLayerOn[5] = {0x80, 0x20, 0x80, 0x40, 0x80};
 
 // == what the tiles and sprites have time for (tsu_line.h) ==
 //
-// A line of them is drawn whole at the start of the line before it. Its time is up a line
-// later, at the window's left edge, with the cpu's DRAM cycles of that line known: if it
-// was not enough, or the line before left something, the line is drawn again as the chip
-// managed it, just before its first dot is shown.
+// A line is drawn whole at the start of the line before it, and again at the window's left edge
+// when, with the CPU's DRAM cycles known by then, its time was not enough or a tail came into it.
 
 // dots the chip may stand idle with work to do: what the sprites and tiles not drawn take
 // to be looked through, and the changes of layer
@@ -504,25 +393,14 @@ static void tsu_line_set(Video* vid, int ln, int need, int draw) {
 static void tsu_draw(Video* vid, const tsuRun* run, unsigned char (*lay)[0x200], unsigned char* one) {
 	for (int i = 0; i < run->nops; i++) {
 		const tsuOp* o = &run->ops[i];
-		unsigned char* dst = one ? one : lay[o->lay];
-		int a = o->adr;
-		int x = o->x;
-		int b = 0;
-		for (int d = 0; d < o->dots; d++) {
-			if (!(d & 1)) {
-				b = vid->mrd(a, vid->xptr);
-				a = ts_spr_next(a);
-			}
-			int c = (d & 1) ? (b & 15) : ((b >> 4) & 15);
-			if (c) dst[x & 0x1ff] = o->pal | c;
-			x += o->step;
-		}
+		ts_draw_dots(vid, one ? one : lay[o->lay], o->adr, o->x, o->step, o->pal, o->dots);
 	}
 }
 
-// The time of the line about to be shown is up
+// The time of the line about to be shown is up. One drawn again reads the graphics as they are
+// now, up to a line later than the chip did.
 static void tsu_line_end(Video* vid) {
-	static tsuRun run;
+	tsuRun run;
 	int n = vid->tsconf.layNext ^ 1;
 	const tsuLine* l = &vid->tsu.line[n];
 	const tsuBmp* next = &vid->tsu.line[n ^ 1].bmp;
@@ -596,8 +474,8 @@ int vidTSRender(Video* vid) {
 // ln runs from -16: the map of the window's first lines is read at the end of the frame before
 	int ln = (vid->ray.y + 1 - vid->tsconf.tsYPos + vid->full.y) % vid->full.y;
 	if (ln >= vid->full.y - 16) ln -= vid->full.y;
-	int tmap = vidTSLReadMap(vid, ln);
-	res += tmap;
+	int fixed = res;			// what is not the TSU's
+	res += vidTSLReadMap(vid, ln);
 	// The layers each into a buffer of their own while one is hidden or a redraw
 	// may come, put together after; else all into tsNext, over each other as they
 	// go. The set the next line goes to: only what was drawn into it is cleared.
@@ -613,7 +491,6 @@ int vidTSRender(Video* vid) {
 		tsu_line_set(vid, ln, 0, next);
 		return res;
 	}
-	int fixed = res - tmap;			// what is not the TSU's
 	sadr = 0x000;					// adr inside SFILE
 	int used = 0;					// a sprite layer with no sprite on the line stays clear
 	for (int i = 0; i < 5; i++) {			// S0 T0 S1 T1 S2, each a TSL_HIDE_* bit
