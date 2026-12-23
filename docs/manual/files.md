@@ -287,12 +287,13 @@ as they were at that moment: the tape, the TR-DOS disks and the +3 disks. A tape
 recorded onto, or one over 4 MB (a long WAV), is stored by its name only.
 
 When you open an SZX, its tape and disks go back in, from where they were or from the
-snapshot's own folder. The tape is wound to the block it was at. A disk that is already in
-its drive is left as it is, so what was written to it since is not lost. If the snapshot
-had a drive empty, or had no tape, that drive or the tape stays as it is. **Load media** on
-the [Saves page](options-saves.md) can leave all media as they are. Images that a snapshot
-carries inside it go back in under their old names. If the snapshot gives an image no name, it
-gets the snapshot's, such as `game-a.trd`, and **Save** asks where to put it.
+snapshot's own folder. The tape is wound to the block it was at, in an SZX from another
+emulator too. A disk that is already in its drive is left as it is, so what was written to it
+since is not lost. If the snapshot had a drive empty, or had no tape, that drive or the tape
+stays as it is. **Load media** on the [Saves page](options-saves.md) can leave all media as
+they are. Images that a snapshot carries inside it go back in under their old names. If the
+snapshot gives an image no name, it gets the snapshot's, such as `game-a.trd`, and **Save**
+asks where to put it.
 
 A disk carried in a snapshot goes back to its file only when you save it. If it had unsaved
 changes when the snapshot was taken, or its file is no longer there, it counts as changed.
