@@ -40,7 +40,7 @@ class OsdLog {
 		// win: the window; below: the stack's lower edge; right: kept free at the right
 		// (all in logical pixels)
 		void drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr);
-		void dropStack() {live.clear();}
+		void dropStack() {live.clear(); wide = 0;}
 		void drop(int tag);		// a message no longer true, off the stack
 
 		void toggle();
@@ -78,6 +78,7 @@ class OsdLog {
 
 		std::deque<Line> lines;
 		QList<Live> live;
+		int wide = 0;			// the stack's width in letters: it only grows till the stack is empty
 		QElapsedTimer clock;
 
 		bool down = false;

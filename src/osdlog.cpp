@@ -151,14 +151,17 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 		if (live[i].since < 0) live[i].since = now;
 		if (now - live[i].since >= live[i].ms) live.removeAt(i);
 	}
-	if (live.isEmpty()) return;
+	if (live.isEmpty()) {
+		wide = 0;
+		return;
+	}
 
 	// whole device pixels from here on, a cell clear at each side of the text
 	const QSize cell = font.cell(dpr);
 	if (cell.isEmpty()) return;
 	const int x = int(std::lround(EDGE * dpr));
 	const int cols = std::max(16, (int((win.width() - right) * dpr) - 2 * x) / cell.width() - 2);
-	int wide = 0;
+	wide = std::min(wide, cols);		// the window may be narrower now
 	for (Live& l : live) {
 		if (l.img.isNull() || (l.cols != cols) || (l.dpr != dpr)) {
 			const QStringList rows = wrap(counted(l.text, l.count), cols);
@@ -172,7 +175,7 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 			for (int i = 0; i < rows.size(); i++)
 				font.letters(p, 0, i * cell.height(), rows[i], dpr, Qt::white);
 		}
-		wide = std::max(wide, l.img.width());
+		wide = std::max(wide, l.img.width() / cell.width());
 	}
 
 	pnt.save();
@@ -187,7 +190,7 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 		if ((y < top) && (i < live.size() - 1)) break;
 		const qint64 left = l.ms - (now - l.since);
 		pnt.setOpacity((fade && (left < FADE_MS)) ? full * left / FADE_MS : full);
-		pnt.fillRect(x, y, wide + 2 * cell.width(), l.img.height(), QColor(0, 0, 0, 128));
+		pnt.fillRect(x, y, (wide + 2) * cell.width(), l.img.height(), QColor(0, 0, 0, 128));
 		pnt.drawImage(x + cell.width(), y, l.img);
 	}
 	pnt.restore();
