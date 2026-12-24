@@ -598,6 +598,8 @@ enum {
 #define	PAL_DEFAULT_NAME	"Xpeccy+"	// the built-in palette, as the lists name it
 
 void conf_init(char* confdir = NULL);
+std::string conf_dir(const char* confdir);	// the settings folder: confdir, or the usual one with NULL
+bool conf_dir_single(const std::string& dir);	// conf.single in that folder's config, with nothing loaded
 QList<QColor> loadColors(std::string);
 int saveColors(std::string, QList<QColor>);
 void loadPalette();
@@ -1189,6 +1191,7 @@ struct xConfig {
 	unsigned boot:1;		// add boot to trdos floppies
 	unsigned autorun:2;		// AR_*: what opening a tape or a disk from the gui does
 	unsigned confexit:1;		// confirm on exit
+	unsigned single:1;		// one running copy: a later start hands it its files (xcore/single.h)
 	unsigned pauseInactive:1;	// pause while another application has the focus
 	unsigned pauseMenu:1;		// pause while a menu of the main window is open
 	unsigned pauseResume:1;		// input takes off the user's pause

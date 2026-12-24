@@ -41,6 +41,7 @@ class QPushButton;
 #include "xgui/snownotice.h"
 #include "xgui/netplaywin.h"
 #include "xcore/npsync.h"
+#include "xcore/single.h"
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -203,6 +204,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// note: what the OSD says once it is in
 		void openMedia(const QString& path, int id, int drv, int run, bool pinned = false, bool side = false,
 			const QString& note = QString());
+		void handOver(const xSingleArgs&);	// files another start of the program brings
+		bool handReady = false;		// the start is over: they may be opened
 		// a tape or a disk, read in the background
 		void mountMedia(const QString& path, int id, int drv, bool pinned, const QString& from, const QString& note = QString());
 		void sideStep(int step);	// the Next/Previous Tape or Disk keys
@@ -499,6 +502,19 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString tapeSparePlace;
 		quint64 spareGen = 0;
 		quint64 mountGen = 0;		// the last mount started (mountMedia)
+		// a file another start of the program brought (handOver)
+		struct xHanded {
+			QString path;
+			int drv;
+			int run;		// AR_*, -1: as Options says
+			QList<std::shared_ptr<void>> from;	// xSingleArgs::from of each start that brought it
+		};
+		QList<xHanded> handed;		// still to open
+		QTimer handTmr;
+		bool handBusy = false;		// one is being opened, its question may be up
+		QList<std::shared_ptr<void>> handFrom;	// of the one being opened or read: let go once it is in
+		void handNext();
+		void exiting(bool on);		// the window is closing, or it was called off
 		xScrView scrView;
 		bool viewShown() const { return scrView.on && !scrView.waiting; }	// the picture is the view's
 		bool viewDraw();

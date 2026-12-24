@@ -1172,6 +1172,7 @@ MainWin::MainWin(QMainWindow* frm) {
 
 	portApply();
 	connect(&srv, SIGNAL(newConnection()),this, SLOT(connected()));
+	connect(&handTmr, &QTimer::timeout, this, &MainWin::handNext);
 
 	if (conf.vid.gl) {
 		glw = new xGLView(this);
@@ -3332,6 +3333,57 @@ int MainWin::askRunKeep(const QString& path) {
 	return res;
 }
 
+// Another start of the program: its files are opened as File > Open does, one by one, and
+// the window comes to the front, with the dialog that is open over it if there is one.
+void MainWin::handOver(const xSingleArgs& args) {
+	// cheats last, as on a start: an image brings the .pok beside it
+	for (bool pok : {false, true}) {
+		for (const QPair<int, QString>& file : args.files) {
+			if (file_is_pok(file.second) != pok) continue;
+			bool waits = false;
+			for (xHanded& one : handed) {
+				if ((one.path != file.second) || (one.drv != file.first)) continue;
+				waits = true;
+				one.from.append(args.from);
+			}
+			if (!waits) handed.append({file.second, file.first, args.run, {args.from}});
+		}
+	}
+	if (!handed.isEmpty()) handTmr.start(20);
+	// Qt's Wayland plugin takes the token from the environment
+	const bool hasToken = !args.token.isEmpty() && QGuiApplication::platformName().startsWith("wayland");
+	if (hasToken) qputenv("XDG_ACTIVATION_TOKEN", args.token);
+	if (frame->isVisible()) {
+		if (frame->isMinimized()) frame->setWindowState(frame->windowState() & ~Qt::WindowMinimized);
+		frame->raise();
+		frame->activateWindow();
+	}
+	QWidget* dlg = QApplication::activeModalWidget();
+	if (dlg) {
+		dlg->raise();
+		dlg->activateWindow();
+	}
+	if (hasToken) qunsetenv("XDG_ACTIVATION_TOKEN");		// good for one time
+}
+
+// One file, once nothing is in the way: the start, a dialog, a menu, the mount before it (a
+// mount started meanwhile would drop that one)
+void MainWin::handNext() {
+	if (handBusy || !handReady || (conf.emu.pause & PR_EXIT) || !mountPath.isEmpty()
+		|| QApplication::activeModalWidget() || QApplication::activePopupWidget()) return;
+	handFrom.clear();
+	if (handed.isEmpty()) {
+		handTmr.stop();
+		return;
+	}
+	const xHanded one = handed.takeFirst();
+	handBusy = true;
+	handFrom = one.from;
+	openMedia(one.path, FG_ALL, one.drv, (one.run < 0) ? conf.autorun : one.run);
+	handBusy = false;
+	if (mountPath.isEmpty()) handFrom.clear();
+}
+
 void MainWin::dropAsk(QString path) {
 	int run = askRun();
 	if (run >= 0) openMedia(path, FG_ALL, 0, run);
@@ -3531,14 +3583,19 @@ bool MainWin::reloadMedia() {
 }
 
 
+void MainWin::exiting(bool on) {
+	pause(on, PR_EXIT);
+	single_closing(on);
+}
+
 void MainWin::closeEvent(QCloseEvent* ev) {
 	viewEnd();			// the exit save's picture is the machine's
-	pause(true,PR_EXIT);
+	exiting(true);
 	Computer* comp = conf.zx;
 	if (conf.confexit && !upd_restarting()) {
 		if (!areSure("Quit?")) {
 			ev->ignore();
-			pause(false, PR_EXIT);
+			exiting(false);
 			return;
 		}
 	}
@@ -3575,7 +3632,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		ev->accept();
 	} else {
 		ev->ignore();
-		pause(false,PR_EXIT);
+		exiting(false);
 	}
 }
 
@@ -5546,6 +5603,7 @@ void MainWin::optApplied() {
 	mbSeen = conf.win.menubar;
 	optResize();
 	portApply();
+	single_apply(conf.single);
 	if (mbOff) mbGoneNote(false);
 	// Guests' Pause from the Network page: the guests learn it as from the menu
 	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);

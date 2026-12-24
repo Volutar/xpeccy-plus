@@ -1,6 +1,6 @@
 # Application page
 
-```{index} Application page, Control port, DeZog port, Check for updates, Update channel, Confirm exit, Export settings, Import settings, Reset to defaults, log, log file
+```{index} Application page, Control port, DeZog port, Check for updates, Update channel, Confirm exit, Single instance, Export settings, Import settings, Reset to defaults, log, log file
 ```
 
 ![The Application page](images/options-application.png)
@@ -14,6 +14,9 @@
   whether development builds count; see [Updates](getting-started.md#updates).
 - **Confirm exit** - ask before closing. **Pause when inactive** is on the
   [Emulation page](options-emulation.md).
+- **Single instance** - open files in the existing window instead of starting another copy; see
+  [Single instance](#single-instance). On macOS the system does this itself, and there is no
+  such option.
 - {icon}`star` **Manage favorites...** - see [Favorites menu](favorites.md).
 - {icon}`save-as` **Export settings...**, {icon}`fileopen` **Import settings...** - keep all
   your settings, your own machines included, in one file, and bring them back. An import
@@ -23,6 +26,29 @@
   own machines stay.
 - **Log** - a log file of what Xpeccy+ does, for reporting a problem: **Write a log
   file**, **To the console**, **Level**, **Folder**.
+
+## Single instance
+
+```{index} Single instance, second copy
+```
+
+With **Single instance** on, as it is at first, only one Xpeccy+ runs. If you open a file
+while Xpeccy+ is running, it opens there, as from **File > Open...**: it is run or mounted
+as you chose, and if you changed the tape or disk it replaces, Xpeccy+ asks whether to save
+it. The window comes to the front. If a dialog is open, the file waits until you close it.
+If you start Xpeccy+ again without a file, its window only comes to the front.
+
+A second copy still starts if:
+
+- it has another settings folder (see
+  [Where the settings are](getting-started.md#where-the-settings-are)) or is in another folder;
+- it is started with `--new-instance`, or with other options that set up a copy of its own,
+  such as `-m` or `--host` (see [Files](command-line.md#files)).
+
+Files go to the copy that was started first. When it closes, they go to another one still
+running.
+
+Copies with the same settings folder write the same settings: the one you close last wins.
 
 ## Machine at start
 

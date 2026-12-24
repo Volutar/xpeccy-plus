@@ -9,6 +9,12 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Added
+
+- **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
+  instead of starting another copy. Turn it off in Options > Application, or start one more copy
+  with `--new-instance`.
+
 ### Changed
 
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
