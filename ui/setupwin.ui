@@ -3808,7 +3808,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/scanled.png</normaloff>:/images/scanled.png</iconset>
+                    <normaloff>:/images/osd-keys-lit.png</normaloff>:/images/osd-keys-lit.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3847,7 +3847,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/joystick.png</normaloff>:/images/joystick.png</iconset>
+                    <normaloff>:/images/osd-joy.png</normaloff>:/images/osd-joy.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3875,7 +3875,7 @@ Right-click resets to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Blinks while the joystick is read</string>
+                   <string>Lit while the joystick is read</string>
                   </property>
                  </widget>
                 </item>
@@ -3886,7 +3886,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/mouse.png</normaloff>:/images/mouse.png</iconset>
+                    <normaloff>:/images/osd-mouse.png</normaloff>:/images/osd-mouse.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3914,7 +3914,7 @@ Right-click resets to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Blinks while the mouse is read</string>
+                   <string>Lit while the mouse is read</string>
                   </property>
                  </widget>
                 </item>
@@ -3925,7 +3925,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/tapeGreen.png</normaloff>:/images/tapeGreen.png</iconset>
+                    <normaloff>:/images/osd-tape.png</normaloff>:/images/osd-tape.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3964,7 +3964,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/diskGreen.png</normaloff>:/images/diskGreen.png</iconset>
+                    <normaloff>:/images/osd-disk.png</normaloff>:/images/osd-disk.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3992,7 +3992,7 @@ Right-click resets to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Green on a disk read, red on a write</string>
+                   <string>Disk or SD card: green read, red write</string>
                   </property>
                  </widget>
                 </item>

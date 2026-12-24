@@ -145,7 +145,6 @@
         <file>images/sdcard.png</file>
         <file>images/keymap.png</file>
         <file>images/joystick.png</file>
-        <file>images/scanled.png</file>
         <file>images/rulers.png</file>
         <file>images/redCircle.png</file>
         <file>images/memory.png</file>
@@ -291,7 +290,26 @@
         <file>images/osd-rec.png</file>
         <file>images/osd-rec-off.png</file>
         <file>images/osd-snow.png</file>
-        <file>images/osd-snow-off.png</file>
+        <file>images/osd-tape.png</file>
+        <file>images/osd-tape-16.png</file>
+        <file>images/osd-tape-hi.png</file>
+        <file>images/osd-tape-rec.png</file>
+        <file>images/osd-tape-rec-hi.png</file>
+        <file>images/osd-disk.png</file>
+        <file>images/osd-disk-16.png</file>
+        <file>images/osd-disk-wr.png</file>
+        <file>images/osd-disk-run.png</file>
+        <file>images/osd-card.png</file>
+        <file>images/osd-card-wr.png</file>
+        <file>images/osd-joy.png</file>
+        <file>images/osd-joy-16.png</file>
+        <file>images/osd-mouse.png</file>
+        <file>images/osd-mouse-16.png</file>
+        <file>images/osd-keys.png</file>
+        <file>images/osd-keys-lit.png</file>
+        <file>images/osd-keys-lit-16.png</file>
+        <file>images/osd-wav.png</file>
+        <file>images/osd-digits.png</file>
         <file>images/snowflake.png</file>
         <file>images/snowflake-16.png</file>
         <file>images/snowflake-22.png</file>

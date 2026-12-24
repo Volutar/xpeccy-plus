@@ -9,7 +9,6 @@
 #include <QTimer>
 #include <QResizeEvent>
 #include <QScreen>
-#include <QDateTime>
 #include <QRandomGenerator>
 #include <QtMath>
 
@@ -19,7 +18,6 @@
 #define SNOW_MIN	80
 #define SNOW_MAX	1400
 #define SNOW_HZ_MAX	60		// a tick redraws the whole window in software: no need for more
-#define SNOW_BLINK_MS	500		// as the recording sign
 
 // per layer, far to near: size, fall speed (px/s), how much wind it takes,
 // how bright, its share of the flakes
@@ -43,9 +41,6 @@ xSnowFall::xSnowFall(QWidget* parent) : QWidget(parent) {
 	tid = 0;
 	lastNs = 0;
 	t = 0;
-	sign[0] = QImage(":/images/osd-snow.png");
-	sign[1] = QImage(":/images/osd-snow-off.png");		// the frame alone
-	for (QImage& img : sign) img.setDevicePixelRatio(2);
 	hide();
 	parent->installEventFilter(this);
 }
@@ -237,16 +232,7 @@ void xSnowFall::paintEvent(QPaintEvent*) {
 		}
 	}
 	p.setOpacity(1.0);
-	if (signAt) drawSign(p, signAt());
-}
-
-// as the recording sign blinks
-void xSnowFall::drawSign(QPainter& p, QPoint at) {
-	int on = (QDateTime::currentMSecsSinceEpoch() / SNOW_BLINK_MS) & 1;
-	p.save();
-	p.setRenderHint(QPainter::SmoothPixmapTransform, true);		// the 2x picture
-	p.drawImage(at, sign[on ? 0 : 1]);
-	p.restore();
+	if (drawSign) drawSign(p);
 }
 
 #define QUIET_GAP	12		// px at least between the check box and the first button
