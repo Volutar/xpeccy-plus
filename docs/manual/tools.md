@@ -17,6 +17,7 @@ settings. The right-click menu over the picture has the same windows under **Too
   windows of their own, described below.
 - {icon}`memory` **Heat Map** - the Debugger's heat map in a window of its own; see
   [Heat Map window](debugger-heatmap.md#heat-map-window).
+- **Console** - the messages from Xpeccy+ since it started, described below.
 - **Netplay** - hosting a session over the internet, joining one, and who is in it; see
   [Netplay](netplay.md).
 - {icon}`other` **Options...** - the settings; see [Options](options.md). On macOS it is
@@ -45,6 +46,27 @@ The windows work without the Debugger. While the machine runs, they follow it, w
 picture a frame (in fast mode, one in ten frames). They have the same settings as the
 panels. Each window keeps its place and size. If a window was open when you quit, it opens
 again at the next start.
+
+## Console
+
+```{index} Console, messages; list of
+```
+
+![The Console](images/console.png)
+
+**Tools > Console**, or Shift+`` ` `` (on most keyboards, the key under Esc), opens the Console
+over the top half of the picture. It lists the last 1000 messages, each with its time.
+Warnings from the event log are yellow and errors are red. They are listed even when the
+log is turned off.
+
+- The Up and Down arrows, Page Up, Page Down, Home, End and the mouse wheel scroll the list.
+  Yellow marks at the bottom show that there are newer messages below.
+- Esc or Shift+`` ` `` closes the Console.
+
+The machine keeps running while the Console is open, but the keys you press do not reach
+it. Your other hotkeys still work, except the ones on the keys that scroll the list. With
+Grab Keyboard on, only the Grab Keyboard hotkey works. The Console is not included in
+screenshots and videos.
 
 ```{toctree}
 :maxdepth: 2

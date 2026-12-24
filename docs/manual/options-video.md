@@ -299,7 +299,8 @@ message says **SCR needs the ZX screen**.
 The **Recording** group on the **Video** page of **Options**:
 
 - **Source** - **RAW frame** records the machine's picture alone, with no shader and no
-  indicators. **Screen** records the window as you see it, with the shader.
+  indicators. **Screen** records the window as you see it, with the shader,
+  but without the [Console](tools.md#console).
 - **Scale** - how many times bigger the video is than the machine's picture, from
   **Scale x1** to **Scale x8** (for **RAW frame** only).
 - **Real FPS**, **50 FPS**, **60 FPS** or **50/60 FPS** - **Real FPS** records at the

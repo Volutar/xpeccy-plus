@@ -313,6 +313,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Screen | - | Alt+S |
 | Sound Chips | - | Alt+A |
 | Heat Map | - | - |
+| Console | Shift+`` ` `` | Shift+`` ` `` |
 | Dot Address | Alt+Left Click | Alt+Left Click |
 | Options | Alt+, | F1 |
 | Hotkey List | - | - |
