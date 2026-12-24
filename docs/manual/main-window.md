@@ -49,7 +49,7 @@ menu of the same commands - play, rewind, open, eject.
 
 ![The status bar with a divMMC on](images/status-bar-divmmc.png)
 
-While a [divMMC](divmmc.md) is on, the {icon}`sdcard` **SD** light shows its cards: dim
+While a [divMMC](divmmc.md) is on, the {icon}`cardGreen` **SD** light shows its cards: dim
 with no card in, blue with a card in, green while a card is read, red while a card is
 written. Click it with either mouse button to open a menu of its cards. You switch the
 board itself off from the **Media** menu. While the divMMC is on, the floppy drives are out
@@ -59,7 +59,7 @@ of the machine, so their lights are dim and struck through.
 
 The two ZX Evolution machines and the ZX Spectrum Next have an
 [SD card slot](sd-hdd.md#sd-card) of their own, and so does a machine with a
-[Z-Controller](sd-hdd.md#z-controller). On these machines the {icon}`sdcard` **SD** light
+[Z-Controller](sd-hdd.md#z-controller). On these machines the {icon}`cardGreen` **SD** light
 shows that card and lights up the same way. Hold the mouse over it to see the image or
 folder in the slot and whether it is write protected. On the Next, it also shows whether
 this is the Next's own card. Click it with either mouse button to open the menu of

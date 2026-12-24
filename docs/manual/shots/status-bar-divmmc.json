@@ -2,7 +2,9 @@
   "args": ["-m", "pent", "--no-autostart", "{media}/demo.trd", "{media}/demo.tap"],
   "steps": [
     ["wait", 3000],
-    ["run", "run-action key.divmmc"],
+    ["run-nowait", "run-action key.divmmc"],
+    ["wait", 800],
+    ["run", "type QMessageBox \\n"],
     ["wait", 3000]
   ],
   "crop": {"widget": "QStatusBar", "pad": 0},

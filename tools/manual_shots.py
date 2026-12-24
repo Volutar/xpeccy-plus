@@ -32,9 +32,10 @@ Each docs/manual/shots/<name>.json says how one picture is made:
 
 A step is ["wait", ms], ["run", "<control port command>"], or ["click", "<widget>",
 dx, dy] - a click at that point of a widget of the window in front (a page of
-Options, a tab); "click-nowait" for one that opens a menu. The picture is the
-window "winshot" takes when the steps are done: a menu or dialog open over the
-main window, a tool window, or the main window. A frame is {"n", "widget"} or
+Options, a tab); "click-nowait" and "run-nowait" for what opens a menu or a
+dialog. The picture is the window "winshot" takes when the steps are done: a menu
+or dialog open over the main window, a tool window, or the main
+window. A frame is {"n", "widget"} or
 {"n", "rect": [x, y, w, h]}, in the picture's own coordinates; "widget" is an
 object name or a class name, as the control port's widget-rect takes it ("widgets":
 a list, framed as one). A frame goes round its widget; "pad" is the most it may
@@ -186,17 +187,18 @@ class Port:
         self.sock.sendall(command.encode("utf-8") + b"\n")
         return self.read()
 
+    def send(self, command):
+        # What opens a menu or a dialog answers only when it closes, and while it is
+        # open this connection gets nothing more: the next commands go on a new one
+        self.sock.sendall(command.encode("utf-8") + b"\n")
+        self.held.append(self.sock)
+        self.connect()
+        return "sent"
+
 
 def click_in(port, widget, dx, dy, tmp, wait=True, button=""):
     command = f"click-widget {widget} {dx} {dy} {button}".strip()
-    if wait:
-        return port.run(command)
-    # A click that opens a menu answers only when the menu closes, and while it is
-    # open this connection gets nothing more: the next commands go on a new one
-    port.sock.sendall(command.encode("utf-8") + b"\n")
-    port.held.append(port.sock)
-    port.connect()
-    return "sent"
+    return port.run(command) if wait else port.send(command)
 
 
 def union(rects):
@@ -399,13 +401,12 @@ def shoot(src, name, exe):
                     ans = port.run(f"winshot {Path(tmp) / 'where.png'}").split()
                     if not ans or ans[0] != "ok":
                         sys.exit(f"winshot: {' '.join(ans)}")
-                    port.sock.sendall(f"click {int(ans[1]) + step[1]} {int(ans[2]) + step[2]}\n".encode())
-                    port.held.append(port.sock)
-                    port.connect()
-                    print(f"  click-popup: sent")
+                    print(f"  click-popup: {port.send(f'click {int(ans[1]) + step[1]} {int(ans[2]) + step[2]}')}")
                 elif step[0] in ("click", "click-nowait"):
                     button = step[4] if len(step) > 4 else ""
                     print(f"  {step[0]} {step[1]}: {click_in(port, *step[1:4], tmp, step[0] == 'click', button)}")
+                elif step[0] == "run-nowait":
+                    print(f"  {step[1]}: {port.send(step[1])}")
                 else:
                     print(f"  {step[1]}: {port.run(step[1])}")
             frames = [dict(fr, hand="rect" in fr, rect=fr.get("rect") or union([rect_of(port, w)
