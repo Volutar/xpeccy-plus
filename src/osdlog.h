@@ -1,0 +1,96 @@
+#pragma once
+
+#include <QElapsedTimer>
+#include <QImage>
+#include <QList>
+#include <QString>
+#include <QTime>
+#include <deque>
+
+class OsdFont;
+class QPainter;
+
+// what a line of the console is, by its color
+enum {
+	OSDL_MESSAGE = 0,
+	OSDL_WARN,		// the event log's
+	OSDL_ERROR
+};
+
+// A message that steps: said again, it changes its line instead of adding one
+enum {
+	OSDT_NONE = 0,
+	OSDT_VOLUME,
+	OSDT_CLOCK,
+	OSDT_NOFLICK,
+	OSDT_SIZE,
+	OSDT_DOT,		// the address under the pointer
+	OSDT_ASK,		// netplay: how long till the host may be asked again
+	OSDT_CARD		// netplay: the host's SD card on its way
+};
+
+// The messages over the picture: the last few stacked at the bottom left, and the console
+// with all of this run's. The GUI thread's.
+class OsdLog {
+	public:
+		OsdLog();
+		void add(const QString& text, double secs, int tag = OSDT_NONE);
+		void takeWarnings();		// what the event log warned of since the last call
+
+		// win: the window; below: the stack's lower edge; right: kept free at the right
+		// (all in logical pixels)
+		void drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr);
+		void dropStack() {live.clear(); wide = 0;}
+		void drop(int tag);		// a message no longer true, off the stack
+
+		void toggle();
+		bool isDown() const {return down;}	// takes the keys
+		bool visible() const;			// down, or still sliding away
+		void drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal dpr);
+		void scroll(int rows);			// up is positive
+		void scrollPage(int pages) {scroll(pages * qMax(1, pageRows - 1));}
+		void scrollEnd(bool first);
+		void wheel(int delta);			// as QWheelEvent gives it
+
+		QString report() const;			// for the control port
+	private:
+		Q_DISABLE_COPY(OsdLog)
+		struct Line {
+			QString text;
+			QTime at;
+			int kind = OSDL_MESSAGE;
+			int tag = OSDT_NONE;
+			int count = 1;
+		};
+		struct Live {
+			QString text;
+			int tag = OSDT_NONE;
+			int count = 1;
+			qint64 ms = 0;		// how long it stays
+			qint64 since = -1;	// its first paint: what nobody could see yet does not age
+			QImage img;		// its letters, at cols and dpr
+			int cols = 0;
+			qreal dpr = 0;
+		};
+		void put(const QString& text, const QTime& at, int kind, int tag, int count);
+		double slidePos() const;		// 0 away .. 1 down
+		void render(OsdFont& font, const QSize& px, qreal dpr);
+
+		std::deque<Line> lines;
+		QList<Live> live;
+		int wide = 0;			// the stack's width in letters: it only grows till the stack is empty
+		QElapsedTimer clock;
+
+		bool down = false;
+		qint64 slideAt = 0;		// when the slide began
+		int back = 0;			// rows scrolled back
+		int wheelLeft = 0;		// of the wheel's turn, less than a row
+		int pageRows = 1;
+		int fresh = 0;			// lines added since the last render
+		bool dirty = true;
+		QImage sheet;			// the console as last rendered
+		qreal sheetDpr = 0;
+};
+
+// the event log's hook (xlog_set_hook), called from any thread
+void osdlog_warn(int lev, const char* text);

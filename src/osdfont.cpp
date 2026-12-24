@@ -20,7 +20,7 @@ void OsdFont::loadCells() {
 		const QString line = in.readLine();
 		if (line.startsWith('#')) continue;
 		for (const QString& cp : line.split(' ', Qt::SkipEmptyParts))
-			cells.insert(cp.toUInt(nullptr, 16), n++);
+			cellOf.insert(cp.toUInt(nullptr, 16), n++);
 	}
 }
 
@@ -46,13 +46,13 @@ static void chooseSize(qreal dpr, int& size, int& mul) {
 
 const OsdFont::Atlas& OsdFont::pick(qreal dpr) {
 	if (picked && (dpr == pickedDpr)) return *picked;
-	if (cells.isEmpty()) loadCells();
+	if (cellOf.isEmpty()) loadCells();
 	int size;
 	chooseSize(dpr, size, mul);
 	Atlas& a = atlases[size];
 	if (a.img.isNull()) {
 		a.img = QImage(QString(":/res/osd/font-%1.png").arg(size)).convertToFormat(QImage::Format_ARGB32_Premultiplied);
-		const int rows = (cells.size() + osdCols - 1) / osdCols;
+		const int rows = (cellOf.size() + osdCols - 1) / osdCols;
 		a.cw = a.img.width() / osdCols;
 		a.ch = rows ? a.img.height() / rows : 0;
 	}
@@ -82,35 +82,60 @@ int OsdFont::height(qreal dpr) {
 	return int(std::ceil(a.ch * mul / dpr - 1e-6));
 }
 
-void OsdFont::draw(QPainter* pnt, int x, int y, const QString& text, qreal dpr) {
+QSize OsdFont::cell(qreal dpr) {
 	const Atlas& a = pick(dpr);
-	if (a.img.isNull()) return;
-	const auto chars = codePoints(text);
-	const int cw = a.cw * mul;
-	const int ch = a.ch * mul;
+	return a.img.isNull() ? QSize() : QSize(a.cw, a.ch) * mul;
+}
+
+int OsdFont::cells(const QString& text) {
+	return int(codePoints(text).size());
+}
+
+void OsdFont::draw(QPainter* pnt, int x, int y, const QString& text, qreal dpr) {
+	const QSize one = cell(dpr);
+	if (one.isEmpty()) return;
 	pnt->save();
 	// whole device pixels from here on
 	pnt->setWorldTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr), true);
 	pnt->setRenderHint(QPainter::SmoothPixmapTransform, false);
-	int px = int(std::lround(x * dpr));
+	const int px = int(std::lround(x * dpr));
 	const int py = int(std::lround(y * dpr));
-	pnt->fillRect(px, py, cw * int(chars.size()), ch, QColor(0, 0, 0, 128));
-	for (char32_t c : chars) {
-		const int n = cells.value(c, -1);
+	pnt->fillRect(px, py, one.width() * cells(text), one.height(), QColor(0, 0, 0, 128));
+	letters(*pnt, px, py, text, dpr, Qt::white);
+	pnt->restore();
+}
+
+void OsdFont::letters(QPainter& pnt, int px, int py, const QString& text, qreal dpr, const QColor& ink) {
+	const Atlas& a = pick(dpr);
+	if (a.img.isNull()) return;
+	const int cw = a.cw * mul;
+	const int ch = a.ch * mul;
+	QImage img = a.img;
+	if (ink != QColor(Qt::white)) {
+		QImage& own = inked[(quint64(a.ch) << 32) | ink.rgba()];
+		if (own.isNull()) {
+			own = a.img;
+			QPainter dye(&own);
+			dye.setCompositionMode(QPainter::CompositionMode_SourceIn);
+			dye.fillRect(own.rect(), ink);
+		}
+		img = own;
+	}
+	for (char32_t c : codePoints(text)) {
+		const int n = cellOf.value(c, -1);
 		if (n >= 0) {
 			const QRect src((n % osdCols) * a.cw, (n / osdCols) * a.ch, a.cw, a.ch);
-			pnt->drawImage(QRect(px, py, cw, ch), a.img, src);
+			pnt.drawImage(QRect(px, py, cw, ch), img, src);
 		} else if (c > 0x20) {
 			// a letter the font has not, in the same cell
 			const QRect cell(px, py, cw, ch);
-			pnt->save();
-			pnt->setClipRect(cell);
-			pnt->setFont(fallback);
-			pnt->setPen(Qt::white);
-			pnt->drawText(cell, Qt::AlignCenter, QString::fromUcs4(&c, 1));
-			pnt->restore();
+			pnt.save();
+			pnt.setClipRect(cell);
+			pnt.setFont(fallback);
+			pnt.setPen(ink);
+			pnt.drawText(cell, Qt::AlignCenter, QString::fromUcs4(&c, 1));
+			pnt.restore();
 		}
 		px += cw;
 	}
-	pnt->restore();
 }

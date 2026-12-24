@@ -35,7 +35,7 @@ the **Options** window, and **Cancel** puts the indicators back as they were:
 | **FPS** | frames per second, top right |
 | **HALT** | the T-states up to the HALT and in the whole frame, bottom right |
 | **CPU clock** | the clock in MHz, bottom right, while the CPU is not on its base clock - turbo or overclock |
-| **Messages** | what Xpeccy+ has just done, bottom left: "size x3", "quick save" and so on |
+| **Messages** | what Xpeccy+ has just done, bottom left: "size x3", "quick save" and so on, up to five at a time. The [Console](tools.md#console) lists them even with this off |
 | **Snow notice** | the message, falling snow and blinking snowflake when a game causes ULA snow, and the snowflake while it snows on (see [When a game snows](ula-snow-floating-bus.md#when-a-game-snows)); the snow itself stays |
 | **Fade out** | signs and messages fade away instead of vanishing at once |
 

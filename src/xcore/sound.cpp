@@ -1481,7 +1481,7 @@ void sndAutoTick(long long nowNs) {
 		// low went below zero to get here, so put the block back to say what
 		// the ring actually held
 		int had = low + snd_ms_to_bytes(SND_BLOCK_MS);
-		xlog(XLG_SOUND, XLL_WARN, "buffer ran out %i time%s: %i ms left, target %i ms",
+		xlog(XLG_SOUND, XLL_INFO, "buffer ran out %i time%s: %i ms left, target %i ms",
 			under, (under == 1) ? "" : "s", snd_bytes_to_ms(had), conf.snd.latency);
 	}
 	snd_auto_step(low);

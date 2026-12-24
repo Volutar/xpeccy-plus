@@ -1021,7 +1021,7 @@ void MainWin::volumeChanged() {
 		volPop->move(btn->mapToGlobal(QPoint(0, btn->height())));
 		volPop->show();
 	} else {
-		setMessage(QString(" volume %0% ").arg(conf.snd.vol.master));
+		setMessage(QString(" volume %0% ").arg(conf.snd.vol.master), 3.0, OSDT_VOLUME);
 	}
 	volTimer.start();	// and the file is written once the wheel stops
 }

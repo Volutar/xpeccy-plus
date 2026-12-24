@@ -606,6 +606,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN | SCG_DEBUGA, XCUT_SNDWIN, "key.sndwin", "Sound Chips", {}},
 	{SCG_MAIN | SCG_DEBUGA, XCUT_HEATWIN, "key.heatwin", "Heat Map", {}},
 	{SCG_MAIN, XCUT_DOTADDR, "key.dotaddr", "Dot Address", {}},
+	{SCG_MAIN, XCUT_CONSOLE, "key.console", "Console", {}},
 	{SCG_MAIN, XCUT_VOL_UP, "key.volume.up", "Volume Up", {}},
 	{SCG_MAIN, XCUT_VOL_DOWN, "key.volume.down", "Volume Down", {}},
 	{SCG_MAIN, XCUT_MUTE, "key.mute", "Mute", {}},
@@ -781,6 +782,7 @@ static const xCutDef cutClassic[] = {
 	{XCUT_KEYBOARD, {QKeySequence(Qt::ALT | Qt::Key_K)}},
 	{XCUT_SCRWIN, {QKeySequence(Qt::ALT | Qt::Key_S)}},
 	{XCUT_SNDWIN, {QKeySequence(Qt::ALT | Qt::Key_A)}},
+	{XCUT_CONSOLE, {QKeySequence(Qt::SHIFT | Qt::Key_QuoteLeft)}},	// ` alone is the machine's EDIT
 	{XCUT_TAPLAY, {QKeySequence(Qt::Key_F4)}},
 	{XCUT_TAPREC, {QKeySequence(Qt::Key_F5)}},
 	{XCUT_SCRSHOT, {QKeySequence(Qt::Key_F7)}},
@@ -890,6 +892,7 @@ static const xCutDef cutModern[] = {
 	{XCUT_SIZEX5, {QKeySequence(HK_MOD | Qt::Key_5)}},
 	{XCUT_SIZEX6, {QKeySequence(HK_MOD | Qt::Key_6)}},
 	{XCUT_KEYBOARD, {QKeySequence(HK_MOD | Qt::Key_K)}},
+	{XCUT_CONSOLE, {QKeySequence(Qt::SHIFT | Qt::Key_QuoteLeft)}},	// ` alone is the machine's EDIT
 	{XCUT_NOFLICK, {QKeySequence(HK_MOD | Qt::Key_N)}},
 	{XCUT_SMALLTEXT, {QKeySequence(HK_MOD | Qt::Key_C)}},
 	{XCUT_MOUSE, {QKeySequence(Qt::ALT | Qt::Key_M)}},		// Cmd+M minimizes on a Mac
@@ -1253,11 +1256,25 @@ int shortcut_mouse(int grp, int g) {
 	return -1;
 }
 
+// The key under Esc by its place. A modifier's event is none, whatever its code
+static bool under_esc(QKeyEvent* ev) {
+	const int key = ev->key();
+	if ((key >= Qt::Key_Escape) && (key < Qt::Key_Dead_Grave)) return false;
+#if defined(__APPLE__)
+	return macKeyId(ev->nativeVirtualKey()) == XKEY_TILDA;
+#else
+	return ev->nativeScanCode() == XKEY_TILDA;
+#endif
+}
+
 // The key a hotkey is matched by. A key the layout gave a letter of its own to
 // (Cyrillic and the like) is taken by where it is, so Alt+M is Alt+M in any
 // layout; anything Qt names in Latin-1 or as a special key is left as it is.
-int hotkey_key(QKeyEvent* ev) {
+int hotkey_key(QKeyEvent* ev, int grp) {
 	int key = ev->key();
+	// with Shift it prints another symbol in each layout: ` unless that symbol is bound in the group
+	if ((ev->modifiers() & Qt::ShiftModifier) && under_esc(ev) && (shortcut_find(grp, key, ev->modifiers()) < 0))
+		return Qt::Key_QuoteLeft;
 	if (key == Qt::Key_Backtab) return Qt::Key_Tab;		// Shift+Tab is Shift and Tab
 #ifdef _WIN32
 	// Windows makes both Ctrl+Pause and Ctrl+Scroll Lock VK_CANCEL; the scan code tells them apart
@@ -1285,7 +1302,7 @@ int shortcut_find(int grp, int key, Qt::KeyboardModifiers mod) {
 }
 
 int shortcut_event(int grp, QKeyEvent* ev) {
-	return shortcut_find(grp, hotkey_key(ev), ev->modifiers());
+	return shortcut_find(grp, hotkey_key(ev, grp), ev->modifiers());
 }
 
 // the hotkey a key means in the main window, -1 for none; a grabbed keyboard

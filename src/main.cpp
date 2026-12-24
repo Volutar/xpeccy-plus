@@ -676,6 +676,7 @@ static void bench_state(Computer* comp, const char* name) {
 
 int main(int ac,char** av) {
 	log_init();			// before anything that could have something to say
+	xlog_set_hook(osdlog_warn);
 #if defined(__WIN32)
 	// raise the Windows timer resolution to 1ms for smoother frame timing
 	// (the default step is ~15ms, which makes usleep and timers coarse)
@@ -1614,8 +1615,8 @@ int main(int ac,char** av) {
 			mwin.handReady = true;
 			mwin.hotkeysNote();
 			if (!glWhy.isEmpty())		// never a silent black window, or none at all
-				mwin.setMessage(" OpenGL unavailable: plain picture, no shaders ", 8.0, true);
-			if (!cliWarns.isEmpty()) {		// over the note: it is about what was just typed
+				mwin.setMessage(" OpenGL unavailable: plain picture, no shaders ", 8.0);
+			if (!cliWarns.isEmpty()) {		// about what was just typed
 				QString more = (cliWarns.size() > 1) ? QString(" (+%0 in the log)").arg(cliWarns.size() - 1) : QString();
 				mwin.setMessage(QString(" %0%1 ").arg(cliWarns.first(), more), 6.0);
 			}

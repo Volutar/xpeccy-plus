@@ -1346,11 +1346,12 @@ void tick() {
 }
 
 void juice_log(juice_log_level_t level, const char* message) {
-	const int lev = (level >= JUICE_LOG_LEVEL_ERROR) ? XLL_ERROR : (level == JUICE_LOG_LEVEL_WARN) ? XLL_WARN
-		: (level == JUICE_LOG_LEVEL_INFO) ? XLL_DEBUG : XLL_TRACE;
+	// INFO at most: one comes for every packet not sent, which would fill the console over the picture
+	const int lev = (level >= JUICE_LOG_LEVEL_WARN) ? XLL_INFO : (level == JUICE_LOG_LEVEL_INFO) ? XLL_DEBUG : XLL_TRACE;
+	const char* kind = (level >= JUICE_LOG_LEVEL_ERROR) ? " error" : (level == JUICE_LOG_LEVEL_WARN) ? " warning" : "";
 	// libjuice's own text: a relay's 403 for one peer address (a guest's local one) drops only that pair
 	const bool perm403 = (level == JUICE_LOG_LEVEL_WARN) && strstr(message, "CreatePermission error response, code=403");
-	xlog(XLG_NET, perm403 ? XLL_DEBUG : lev, "libjuice: %s", message);
+	xlog(XLG_NET, perm403 ? XLL_DEBUG : lev, "libjuice%s: %s", kind, message);
 }
 
 void setup_once() {

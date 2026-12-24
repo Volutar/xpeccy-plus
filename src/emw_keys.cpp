@@ -151,6 +151,44 @@ static void mac_key_log(QKeyEvent* ev, bool down) {
 
 #if USE_HOST_KEYBOARD
 
+// The console called down or away. Down, it has the keyboard: the machine lets go of its keys
+void MainWin::conToggle() {
+	osdLog.toggle();
+	if (!osdLog.isDown()) return;
+	x_kbd_release_all(conf.zx->keyb);
+	mapDropKeys();
+	xcut_drop();
+}
+
+// A key while the console is down: true if it goes no further. The hotkeys still
+// work, but for those on the console's own keys
+bool MainWin::conKey(QKeyEvent* ev) {
+	if (!osdLog.isDown()) return ev->isAutoRepeat() && conKeys.contains(view_key(ev));	// the key that closed it, still held
+	bool fellback = false;
+	const int cut = hotkey_for(hotkey_key(ev), ev->modifiers(), false, &fellback);
+	const int key = (ev->modifiers() & ~Qt::KeypadModifier) ? 0 : ev->key();
+	const bool first = !ev->isAutoRepeat();
+	switch (key) {
+		case Qt::Key_Up: osdLog.scroll(1); break;
+		case Qt::Key_Down: osdLog.scroll(-1); break;
+		case Qt::Key_PageUp: osdLog.scrollPage(1); break;
+		case Qt::Key_PageDown: osdLog.scrollPage(-1); break;
+		case Qt::Key_Home: osdLog.scrollEnd(true); break;
+		case Qt::Key_End: osdLog.scrollEnd(false); break;
+		case Qt::Key_Escape:
+			if (first) conToggle();
+			break;
+		default:
+			if ((cut == XCUT_CONSOLE) && !fellback) {
+				if (first) conToggle();
+			} else if ((cut >= 0) && !fellback && (!pckAct->isChecked() || (cut == XCUT_GRABKBD))) {
+				return false;
+			}
+	}
+	if (first) conKeys.insert(view_key(ev));
+	return true;
+}
+
 void MainWin::keyPressEvent(QKeyEvent* ev) {
 	int keyid;
 	keyEntry kent;
@@ -162,7 +200,12 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		mac_mods_sync(true);
 #endif
 	releaseChord(ev, true);
-	if (!ev->isAutoRepeat()) scrView.keys.remove(view_key(ev));	// its release was lost
+	if (!ev->isAutoRepeat()) {	// its release was lost
+		scrView.keys.remove(view_key(ev));
+		conKeys.remove(view_key(ev));
+		zxKeys.remove(view_key(ev));
+	}
+	if (conKey(ev)) return;
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
 			&& (hotkey_for(hotkey_key(ev), ev->modifiers(), pckAct->isChecked(), nullptr) < 0)) {
 		viewEnd();
@@ -177,6 +220,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		keyid = ev_to_keyid(ev, true);
 		kent = getKeyEntry(keyid);
 		if (!ev->isAutoRepeat()) {
+			if ((keyid > 0) && (keyid < 0x10000)) zxKeys.insert(view_key(ev));
 			xkey_press(keyid, false, ev);
 			// the key is in the machine's matrix already: it sees it once it runs
 			if ((keyid > 0) && (keyid != XCUT_GRABKBD) && !key_lone(ev)) inputResume();
@@ -198,8 +242,10 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 				static const int mods[] = {XKEY_LSHIFT, XKEY_RSHIFT, XKEY_LCTRL, XKEY_RCTRL};
 				for (int m : mods) xkey_release(m);
 			}
+			const bool zx = (keyid > 0) && (keyid < 0x10000);
+			if (zx) zxKeys.insert(view_key(ev));
 			xkey_press(keyid, false, ev);
-			if ((keyid > 0) && (keyid < 0x10000) && !key_lone(ev)) inputResume();	// hotkeys act paused
+			if (zx && !key_lone(ev)) inputResume();	// hotkeys act paused
 		}
 	}
 }
@@ -266,7 +312,7 @@ static bool view_keeps(int xkey) {
 		case XCUT_FULLSCR: case XCUT_BORDERLESS: case XCUT_RATIO: case XCUT_INTSCALE: case XCUT_SMALLTEXT: case XCUT_MENUBAR:
 		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_MUTE: case XCUT_OPTIONS:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
-		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN:
+		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN: case XCUT_CONSOLE:
 			return true;
 	}
 	// Netplay's, as its menu items: none of them is the machine's
@@ -311,7 +357,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				zoomWindow();
 				updateWindow();
 				saveConfig();
-				setMessage(QString(" size x%0 ").arg(x));
+				setMessage(QString(" size x%0 ").arg(x), 3.0, OSDT_SIZE);
 				break;
 			case XCUT_COMBOSHOT:
 				scrCounter = conf.scrShot.count;
@@ -344,6 +390,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_SNDWIN:
 				emit s_snd_show();
+				break;
+			case XCUT_CONSOLE:
+				conToggle();
 				break;
 			case XCUT_HEATWIN:
 				emit s_heat_show();
@@ -399,7 +448,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 						setMessage(" limit reached ");
 					} else {
 						np_change(-1, [pos]() {xspeed_set(pos);});
-						setMessage(QString(" %0 ").arg(xspeed_name(pos, true)));
+						setMessage(QString(" %0 ").arg(xspeed_name(pos, true)), 3.0, OSDT_CLOCK);
 					}
 				}
 				break;
@@ -410,7 +459,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 					noflic = 50;
 				else noflic = 0;
 				saveConfig();
-				setMessage(QString(" noflick %0% ").arg(noflic * 2));
+				setMessage(QString(" noflick %0% ").arg(noflic * 2), 3.0, OSDT_NOFLICK);
 				break;
 //			case XCUT_TVLINES:
 //				scanlines = !scanlines;
@@ -653,6 +702,10 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 	mac_key_log(ev, false);
 #endif
 	if (scrView.keys.remove(view_key(ev))) return;	// it ended a view
+	if (conKeys.remove(view_key(ev))) {	// the console's
+		releaseChord(ev, false);
+		return;
+	}
 	// any key up lets the NMI button go: its own may come up named otherwise, its modifier first
 	if (nmiKeyDown) nmi_let_go();
 	releaseChord(ev, false);
@@ -666,7 +719,8 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 		if (comp->flgDBG) {
 			ev->ignore();
 		} else {
-			keyid = hotkeyOf(ev);
+			// a modifier pressed since may spell a hotkey now: the machine still gets its key's release
+			keyid = zxKeys.remove(view_key(ev)) ? -1 : hotkeyOf(ev);
 			if (keyid >= 0) {
 				xcut_release(keyid);
 			} else {	// not hotkeys
@@ -780,7 +834,7 @@ void MainWin::calcCoords(QPoint at, bool say) {
 		int adr, atr;
 		vid_scr_adr(vid_scr_base(comp->vid->vidPage), x, y, &adr, &atr);
 		if (say)
-			setMessage(QString(" %0.%1 | %2 ").arg(gethexword(adr)).arg(vid_scr_bit(x)).arg(gethexword(atr)));
+			setMessage(QString(" %0.%1 | %2 ").arg(gethexword(adr)).arg(vid_scr_bit(x)).arg(gethexword(atr)), 3.0, OSDT_DOT);
 		emit s_scradr(x, y, adr, atr);
 	}
 }

@@ -36,6 +36,7 @@ class QPushButton;
 #include "watcher.h"
 #include "vkeyboard.h"
 #include "osdfont.h"
+#include "osdlog.h"
 #include "xgui/inputosd.h"
 #include "xgui/bezelskin.h"
 #include "xgui/bezelsheet.h"
@@ -199,7 +200,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void addSatellite(QWidget*, bool allKeys = false);
 		int hotkeyOf(QKeyEvent*);
 		void hotkeysNote();
-		void setMessage(QString, double = 2.0, bool hold = false);
+		void setMessage(const QString&, double secs = 3.0, int tag = OSDT_NONE);
 		void fillUserMenu();
 		// side: another side of the set in the deck or the drive, picked from its list;
 		// note: what the OSD says once it is in
@@ -315,6 +316,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void onPrfChange();
 		void kPress(QKeyEvent*);
 		void kRelease(QKeyEvent*);
+		bool consoleDown() const {return osdLog.isDown();}
 		void keyTap(int id, bool down);		// a machine key of our own making, past the key events
 		void loadShader(bool tell = false);	// tell: say so when it is ready too (the reload key), not only a failure
 		bool reloadMedia();
@@ -588,11 +590,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int portAsked = 0;		// the control port asked for, 0: off
 		QList<QTcpSocket*> clients;
 
-		int msgTimer;
-		QString msg;
-		bool msgHeld = false;	// msg stays its time out, see setMessage
-		QString msgNext;	// what came meanwhile, shown after it
-		int msgNextTimer = 0;
+		OsdLog osdLog;			// the messages and the console
+		QSet<int> conKeys;		// view_key() of the keys down that went to the console
+		QSet<int> zxKeys;		// ...and of those the machine was given
+		void conToggle();
+		bool conKey(QKeyEvent*);
 
 		void updateHead();
 		void screenShot(bool clip = false);

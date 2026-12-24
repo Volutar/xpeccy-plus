@@ -148,7 +148,9 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 
 void MainWin::wheelEvent(QWheelEvent* ev) {
 	Computer* comp = conf.zx;
-	if (comp->flgDBG) {
+	if (osdLog.isDown()) {
+		osdLog.wheel(ev->angleDelta().y());
+	} else if (comp->flgDBG) {
 		ev->ignore();
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
