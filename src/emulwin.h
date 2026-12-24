@@ -592,6 +592,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 
 		OsdLog osdLog;			// the messages and the console
 		QSet<int> conKeys;		// view_key() of the keys down that went to the console
+		QSet<int> zxKeys;		// ...and of those the machine was given
 		void conToggle();
 		bool conKey(QKeyEvent*);
 

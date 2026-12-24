@@ -203,6 +203,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 	if (!ev->isAutoRepeat()) {	// its release was lost
 		scrView.keys.remove(view_key(ev));
 		conKeys.remove(view_key(ev));
+		zxKeys.remove(view_key(ev));
 	}
 	if (conKey(ev)) return;
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
@@ -219,6 +220,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		keyid = ev_to_keyid(ev, true);
 		kent = getKeyEntry(keyid);
 		if (!ev->isAutoRepeat()) {
+			if ((keyid > 0) && (keyid < 0x10000)) zxKeys.insert(view_key(ev));
 			xkey_press(keyid, false, ev);
 			// the key is in the machine's matrix already: it sees it once it runs
 			if ((keyid > 0) && (keyid != XCUT_GRABKBD) && !key_lone(ev)) inputResume();
@@ -240,8 +242,10 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 				static const int mods[] = {XKEY_LSHIFT, XKEY_RSHIFT, XKEY_LCTRL, XKEY_RCTRL};
 				for (int m : mods) xkey_release(m);
 			}
+			const bool zx = (keyid > 0) && (keyid < 0x10000);
+			if (zx) zxKeys.insert(view_key(ev));
 			xkey_press(keyid, false, ev);
-			if ((keyid > 0) && (keyid < 0x10000) && !key_lone(ev)) inputResume();	// hotkeys act paused
+			if (zx && !key_lone(ev)) inputResume();	// hotkeys act paused
 		}
 	}
 }
@@ -715,7 +719,8 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 		if (comp->flgDBG) {
 			ev->ignore();
 		} else {
-			keyid = hotkeyOf(ev);
+			// a modifier pressed since may spell a hotkey now: the machine still gets its key's release
+			keyid = zxKeys.remove(view_key(ev)) ? -1 : hotkeyOf(ev);
 			if (keyid >= 0) {
 				xcut_release(keyid);
 			} else {	// not hotkeys
