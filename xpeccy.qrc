@@ -184,6 +184,8 @@
         <file>images/diskGreen.png</file>
         <file>images/diskRed.png</file>
         <file>images/tapeRed.png</file>
+        <file>images/cardGreen.png</file>
+        <file>images/cardRed.png</file>
         <file>images/tapeGreen.png</file>
         <file>images/mouseWhite.png</file>
         <file>DejaVuSansMono.ttf</file>

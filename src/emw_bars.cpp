@@ -111,11 +111,6 @@ static QPixmap sb_number(const QPixmap& pix, int num) {
 	return QPixmap::fromImage(img);
 }
 
-// the divMMC's card light, out of the 32 px card picture
-static QPixmap sb_card(QColor col, double alpha = 1.0) {
-	return sb_tint(":/images/sdcard.png", col, alpha).scaled(16, 16, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-}
-
 // netplay's light: a dot
 static QPixmap sb_dot(QColor col) {
 	QPixmap pix(16, 16);
@@ -630,12 +625,12 @@ void MainWin::initBars() {
 	sbPix[SB_DISK_WR] = QPixmap(":/images/diskRed.png");
 	sbPix[SB_DISK_RUN] = sb_tint(":/images/diskGreen.png", QColor(255, 205, 45), 1.0);
 	sbPix[SB_DISK_OUT] = sb_strike(sbPix[SB_DISK_EMPTY]);	// out under the divMMC
-	// the divMMC's cards, one light for both: dim with none in, its own blue with one,
-	// green read, red written
-	sbPix[SB_CARD_EMPTY] = sb_card(QColor(170, 170, 170), 0.45);
-	sbPix[SB_CARD_IN] = QPixmap(":/images/sdcard.png").scaled(16, 16, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-	sbPix[SB_CARD_RD] = sb_card(QColor(60, 200, 60));
-	sbPix[SB_CARD_WR] = sb_card(QColor(220, 60, 50));
+	// the divMMC's cards, one light for both: dim with none in, blue with one, green read,
+	// red written
+	sbPix[SB_CARD_EMPTY] = sb_tint(":/images/cardGreen.png", QColor(170, 170, 170), 0.45);
+	sbPix[SB_CARD_IN] = sb_tint(":/images/cardGreen.png", QColor(120, 170, 240), 1.0);
+	sbPix[SB_CARD_RD] = QPixmap(":/images/cardGreen.png");
+	sbPix[SB_CARD_WR] = QPixmap(":/images/cardRed.png");
 	sbPix[SB_JOY_READ] = QPixmap(":/images/joystick.png");
 	sbPix[SB_JOY_IDLE] = sb_tint(":/images/joystick.png", QColor(150, 150, 150), 0.3);
 	sbPix[SB_MOUSE_READ] = sb_bright(":/images/mouse.png", 1.3);	// gray of its own, so lit up instead of coloured
