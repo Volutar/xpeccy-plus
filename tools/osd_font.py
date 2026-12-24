@@ -6,10 +6,11 @@ import os
 import sys
 from PIL import Image
 
+# keep in step with osdSizes and osdCols in src/osdfont.cpp and the files in xpeccy.qrc
 SIZES = [14, 16, 18, 20, 22, 24, 28, 32]
 COLS = 32
 
-# ASCII, Latin-1, Latin Extended-A, basic Greek, Cyrillic with the Ukrainian Ґ ґ, and the signs
+# ASCII, Latin-1, Latin Extended-A, basic Greek, Cyrillic with the Ukrainian U+0490, U+0491, and the signs
 WANTED = (list(range(0x20, 0x7F)) + list(range(0xA0, 0x180)) + list(range(0x391, 0x3CA))
           + list(range(0x400, 0x460)) + [0x490, 0x491]
           + [0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2030,

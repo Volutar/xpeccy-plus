@@ -2950,8 +2950,7 @@ bool MainWin::recStart(const QString& file) {
 }
 
 #define MODE_ICON_W	60	// the pictures are twice this
-#define MODE_ICON_TOP	22	// below the fps readout
-#define MODE_ICON_TOP_NOFPS	5	// with no fps readout to clear
+#define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
 #define SNOW_SIGN_BESIDE_LEDS	32	// the snow sign, clear of the LED column
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it
@@ -2967,8 +2966,8 @@ bool MainWin::fpsOsd() {
 }
 
 QRect MainWin::modeSlot() {
-	return QRect(width() - MODE_ICON_W - MODE_ICON_RIGHT, fpsOsd() ? MODE_ICON_TOP : MODE_ICON_TOP_NOFPS,
-		MODE_ICON_W, MODE_ICON_W * 3 / 5);
+	const int top = fpsOsd() ? MODE_ICON_TOP + textHeight() + MODE_ICON_TOP : MODE_ICON_TOP;
+	return QRect(width() - MODE_ICON_W - MODE_ICON_RIGHT, top, MODE_ICON_W, MODE_ICON_W * 3 / 5);
 }
 
 // A sign is drawn at half its pixels on a 100 % screen. Unsmoothed, that took every

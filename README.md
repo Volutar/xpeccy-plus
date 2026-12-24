@@ -289,8 +289,7 @@ built into the binary. It is under the SIL Open Font License 1.1 - see
 
 The letters over the picture (messages, FPS, the HALT counter) are cut from the bold
 Terminus Font 4.49.1 by Dimitar Toshkov Zhekov and built into the binary. They are under the
-SIL Open Font License 1.1 - see [`LICENSE_TERMINUS`](LICENSE_TERMINUS) and
-[`res/osd/README.md`](res/osd/README.md).
+SIL Open Font License 1.1 - see [`LICENSE_TERMINUS`](LICENSE_TERMINUS).
 
 Downloads (the ZX Spectrum Next's card, FFmpeg on Windows) go through
 [libcurl](https://curl.se/libcurl/), under the curl license - see
