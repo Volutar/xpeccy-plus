@@ -1083,7 +1083,6 @@ MainWin::MainWin(QMainWindow* frm) {
 
 	msgTimer = 0;
 	msg.clear();
-	alphabet.load(":/font.png");
 
 	shotFormat["bmp"] = SCR_BMP;
 	shotFormat["png"] = SCR_PNG;
@@ -2362,30 +2361,15 @@ void MainWin::lateShown() {
 static char numbuf[32];
 
 void MainWin::drawText(QPainter* pnt, int x, int y, const QString& text) {
-	const int glyphs = alphabet.height() / 12;
-	for (char32_t c : text.toUcs4()) {
-		if ((c >= 32) && (c < 127) && ((int)c - 32 < glyphs)) {
-			pnt->drawImage(x, y, alphabet, 0, (c - 32) * 12, 12, 12);
-		} else {
-			// past the font's ASCII: a mono letter drawn twice a pixel apart, the font's 2x1 strokes
-			static QFont fnt = []() {
-				QFont f("DejaVu Sans Mono");
-				f.setPixelSize(14);
-				f.setStyleStrategy(QFont::NoAntialias);
-				return f;
-			}();
-			const QString ch = QString::fromUcs4(&c, 1);
-			pnt->save();
-			pnt->fillRect(x, y, 12, 12, QColor(0, 0, 0, 128));
-			pnt->setClipRect(x, y, 12, 12);
-			pnt->setFont(fnt);
-			pnt->setPen(Qt::white);
-			pnt->drawText(QRect(x - 1, y - 2, 13, 15), Qt::AlignCenter, ch);
-			pnt->drawText(QRect(x, y - 2, 13, 15), Qt::AlignCenter, ch);
-			pnt->restore();
-		}
-		x += 12;
-	}
+	osdFont.draw(pnt, x, y, text, widgetDpr(this));
+}
+
+int MainWin::textWidth(const QString& text) {
+	return osdFont.width(text, widgetDpr(this));
+}
+
+int MainWin::textHeight() {
+	return osdFont.height(widgetDpr(this));
 }
 
 // No GL view: the picture is drawn here. Every paint draws it whole, from the
@@ -3164,18 +3148,21 @@ void MainWin::drawIcons(QPainter& pnt) {
 		int t = rewind_back_tenths();
 		snprintf(numbuf, sizeof(numbuf), " -%d.%ds ", t / 10, t % 10);
 		QRect slot = modeSlot();
-		drawText(&pnt, width() - strlen(numbuf) * 12 - MODE_ICON_RIGHT, slot.bottom() + 1 + MODE_ICON_RIGHT, numbuf);
+		drawText(&pnt, width() - textWidth(numbuf) - MODE_ICON_RIGHT, slot.bottom() + 1 + MODE_ICON_RIGHT, numbuf);
 	}
 	pnt.setOpacity(1.0);
+	// the bottom lines: 8 px from the edge and between them
+	const int lineBottom = height() - 8 - textHeight();
+	const int lineAbove = lineBottom - 8 - textHeight();
 // put fps
 	if (fpsOsd()) {
 		snprintf(numbuf, sizeof(numbuf), " %.1f ", conf.vid.curfps);
-		drawText(&pnt, width() - (strlen(numbuf) * 12) - 5, 5, numbuf);
+		drawText(&pnt, width() - textWidth(numbuf) - 5, 5, numbuf);
 	}
 // put halt counter
 	if (conf.led.halt) {
 		snprintf(numbuf, sizeof(numbuf), " %d : %d ",comp->hCount, comp->fCount);
-		drawText(&pnt, width() - strlen(numbuf) * 12 - 8, height() - 20, numbuf);
+		drawText(&pnt, width() - textWidth(numbuf) - 8, lineBottom, numbuf);
 	}
 // put cpu clock, but only when it is not the one the machine ships with: it is
 // there to say a run was not on stock timings, and drops to the tick counter's
@@ -3183,14 +3170,14 @@ void MainWin::drawIcons(QPainter& pnt) {
 	double clk = xspeed_clock();
 	if (conf.led.clock && osd && (fabs(clk - comp->cpuFrq) > 1e-6)) {
 		snprintf(numbuf, sizeof(numbuf), " %.6g MHz ", clk);
-		drawText(&pnt, width() - strlen(numbuf) * 12 - 8, height() - (conf.led.halt ? 40 : 20), numbuf);
+		drawText(&pnt, width() - textWidth(numbuf) - 8, conf.led.halt ? lineAbove : lineBottom, numbuf);
 	}
 // put messages
 	if (msgTimer > 0) {
 		if (conf.led.message) {
 			if (conf.led.fade && (msgTimer < MSG_FADE_FRAMES))	// its last moments, fading
 				pnt.setOpacity(double(msgTimer) / MSG_FADE_FRAMES);
-			drawText(&pnt, 5, height() - 20, msg);
+			drawText(&pnt, 5, lineBottom, msg);
 			pnt.setOpacity(1.0);
 		}
 		msgTimer--;

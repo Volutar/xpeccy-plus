@@ -187,7 +187,6 @@
         <file>images/tapeRed.png</file>
         <file>images/tapeGreen.png</file>
         <file>images/mouseWhite.png</file>
-        <file>font.png</file>
         <file>DejaVuSansMono.ttf</file>
         <file>DejaVuSansMono-Bold.ttf</file>
         <file>images/copy.png</file>
@@ -395,5 +394,14 @@
         <file>res/vkbd/zx-robik.json</file>
         <file>res/vkbd/zx-robik-compact.json</file>
         <file>res/vkbd/keys-font.ttf</file>
+        <file>res/osd/font.txt</file>
+        <file>res/osd/font-14.png</file>
+        <file>res/osd/font-16.png</file>
+        <file>res/osd/font-18.png</file>
+        <file>res/osd/font-20.png</file>
+        <file>res/osd/font-22.png</file>
+        <file>res/osd/font-24.png</file>
+        <file>res/osd/font-28.png</file>
+        <file>res/osd/font-32.png</file>
     </qresource>
 </RCC>

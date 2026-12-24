@@ -287,6 +287,11 @@ The lettering itself is "Xpeccy Keys Sans", cut down from Liberation Sans Bold 2
 built into the binary. It is under the SIL Open Font License 1.1 - see
 [`LICENSE_LIBERATION`](LICENSE_LIBERATION).
 
+The letters over the picture (messages, FPS, the HALT counter) are cut from the bold
+Terminus Font 4.49.1 by Dimitar Toshkov Zhekov and built into the binary. They are under the
+SIL Open Font License 1.1 - see [`LICENSE_TERMINUS`](LICENSE_TERMINUS) and
+[`res/osd/README.md`](res/osd/README.md).
+
 Downloads (the ZX Spectrum Next's card, FFmpeg on Windows) go through
 [libcurl](https://curl.se/libcurl/), under the curl license - see
 [`LICENSE_CURL`](LICENSE_CURL). The Windows builds carry it, built in; macOS and Linux use

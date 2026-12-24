@@ -35,6 +35,7 @@ class QPushButton;
 #include "libxpeccy/spectrum.h"
 #include "watcher.h"
 #include "vkeyboard.h"
+#include "osdfont.h"
 #include "xgui/inputosd.h"
 #include "xgui/bezelskin.h"
 #include "xgui/bezelsheet.h"
@@ -578,8 +579,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void refitPicture();
 		QImage readBack(const QRect&);
 
-		QImage alphabet;
+		OsdFont osdFont;
 		void drawText(QPainter*, int, int, const QString&);
+		int textWidth(const QString&);
+		int textHeight();
 
 		QTcpServer srv;
 		int portAsked = 0;		// the control port asked for, 0: off
