@@ -999,6 +999,8 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_RESEND_NS	15000000LL	// waiting, the records go again this often
 #define NPL_ALIVE_NS	200000000LL	// nothing sent this long: the emulation's thread stands (np_sync_alive)
 #define NPL_SILENT_NS	3000000000LL	// a peer not heard this long while this side waits for it: gone
+#define NPL_BUSY_NS	(NP_LINK_TIMEOUT_MS * 1000000LL)	// ...unless its link hears it still (a file read stands its machine): up to the link's own timeout
+#define NPL_LINK_QUIET_MS	1500	// the link heard nothing this long, six of its pings (NP_PING_US): not busy, gone
 #define NPL_HOLD_WAIT_NS	1000000000LL	// a hold waits for its frame end's records this long at most
 #define NPL_LEAD_AVG	32		// a peer's lead is smoothed over about this many datagrams
 #define NPL_SLOW_PPM	5000		// time sync: the side ahead runs at most this much slower
@@ -2296,7 +2298,9 @@ static void npl_boundary(Computer* comp) {
 
 // Held for a peer's records, and nothing at all from it for seconds (its datagrams come
 // every frame, or every 15 ms while it waits): it is gone - a crash, a cable. Its link is
-// ended now, not when the link's own timeout says so, and the session with it
+// ended now, not when the link's own timeout says so, and the session with it. One whose
+// link still hears it is busy, its machine standing (a tape read, a STATE taken): it gets
+// NPL_BUSY_NS
 static bool npl_silent(long long since) {
 	long long now = npe_now();
 	if (now - since < NPL_SILENT_NS) return false;
@@ -2304,6 +2308,10 @@ static bool npl_silent(long long since) {
 	for (auto& it : npL.peers) {
 		nplPeer& p = it.second;
 		if (!p.admitted || p.gone || (now - p.heard < NPL_SILENT_NS)) continue;
+		if (now - p.heard < NPL_BUSY_NS) {
+			const int quiet = np_link_quiet_ms(it.first);
+			if ((quiet >= 0) && (quiet < NPL_LINK_QUIET_MS)) continue;
+		}
 		p.gone = 1;
 		any = true;
 		xlog(XLG_INPUT, XLL_WARN, "netplay: peer %i silent for %lld ms: gone", it.first, (now - p.heard) / 1000000);
