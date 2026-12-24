@@ -497,6 +497,7 @@ xAdr labels_rom_cell(const QString& name) {
 
 // create conf.labmap from current labset
 void map_labels() {
+	EmuLock lock;
 	xLabelSet* set = conf.curlabset;
 	labGen++;
 	conf.labmap.clear();
@@ -511,6 +512,7 @@ void map_labels() {
 }
 
 int delLabelSet(QString name) {
+	EmuLock lock;
 	int res = 0;
 	xLabelSet* cur = conf.curlabset;
 	xLabelSet* ptr;
@@ -539,6 +541,7 @@ xLabelSet* newLabelSet(QString name) {
 }
 
 void setLabelSet(xLabelSet* set) {
+	EmuLock lock;
 	conf.curlabset = set;
 	map_labels();			// recreate labmap
 }
@@ -552,6 +555,7 @@ xLabelSet* setLabelSet(QString path) {
 }
 
 void clear_labels() {
+	EmuLock lock;
 	xLabelSet* set = conf.curlabset;
 	if (set) {
 		set->list.clear();
@@ -561,6 +565,7 @@ void clear_labels() {
 }
 
 void clear_all_labels() {
+	EmuLock lock;
 	while(!conf.labsets.isEmpty()) {
 		free(conf.labsets.first());
 		conf.labsets.takeFirst();
@@ -569,6 +574,7 @@ void clear_all_labels() {
 }
 
 void del_label(QString name) {
+	EmuLock lock;
 	xLabelSet* set = conf.curlabset;
 	if (set) {
 		if (set->list.contains(name)) {
@@ -581,6 +587,7 @@ void del_label(QString name) {
 }
 
 void add_label(xAdr xadr, QString name, xLabelSet* set) {
+	EmuLock lock;
 	if (!set) {
 		set = conf.curlabset;
 	}
@@ -1428,6 +1435,7 @@ static int labels_read(const QString& path) {
 	QFile file(path);
 	if (!file.open(QFile::ReadOnly)) return 0;
 	bool isNext = conf.zx && (conf.zx->hw->id == HW_ZXNEXT);
+	EmuLock lock;		// a condition looks labels up on the emulation thread
 	xLabelSet* set = newLabelSet(QFileInfo(path).fileName());
 	set->list.clear();		// before it is made current, or its old map is built for nothing
 	setLabelSet(set);
@@ -1475,9 +1483,7 @@ static int labels_read(const QString& path) {
 				break;
 		}
 	}
-	// the marks and the breakpoint list are the running machine's too: an image's
-	// labels come in while it runs
-	EmuLock lock;
+	// the marks and the breakpoint list are the running machine's too
 	int brks = 0;
 	for (const auto& it : later) {
 		const dtRecord& r = it.second;
