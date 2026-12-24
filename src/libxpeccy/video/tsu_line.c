@@ -16,6 +16,7 @@ static const unsigned char bmpBlk[4] = {8, 4, 2, 8};
 static const unsigned char bmpNeed[4] = {1, 1, 1, 4};
 static const unsigned char bmpAhead[4] = {18, 6, 4, 10};
 
+// over the window and 4 dots past it (video_go, video_sync.v)
 int tsu_bmp_words(const tsuBmp* b) {
 	if (!b->on) return 0;
 	int m = b->mode & 3;

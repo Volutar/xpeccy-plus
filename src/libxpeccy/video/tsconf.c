@@ -259,7 +259,7 @@ void tsl_tile_dots(Video* vid, int page, int tile, int palhi, unsigned char* out
 }
 
 //render 4bpp mode line
-int vidTSLRender16c(Video* vid) {
+static void vidTSLRender16c(Video* vid) {
 	xscr = vid->tsconf.xOffset & 0x1ff;
 	yscr = (vid->tsconf.scrLine + vid->tsconf.yOffset) & 0x1ff;
 	xadr = ((vid->vidPage & 0xf8) << 14) + (yscr << 8);
@@ -270,11 +270,10 @@ int vidTSLRender16c(Video* vid) {
 		vid->linb[fadr] = vid->tsconf.scrPal | ((xscr & 1) ? (scrbyte & 0x0f) : (scrbyte >> 4));
 		xscr = (xscr + 1) & 0x1ff;
 	}
-	return vid->scrsize.x >> 2;		// 1/4
 }
 
 // render 8bpp mode line
-int vidTSLRender256c(Video* vid) {
+static void vidTSLRender256c(Video* vid) {
 	xscr = vid->tsconf.xOffset & 0x1ff;
 	yscr = (vid->tsconf.scrLine + vid->tsconf.yOffset) & 0x1ff;
 	adr = ((vid->vidPage & 0xf0) << 14) + (yscr << 9) + xscr;
@@ -285,11 +284,10 @@ int vidTSLRender256c(Video* vid) {
 		fadr++;
 		adr = ((adr + 1) & 0x1ff) | xadr;
 	}
-	return vid->scrsize.x >> 1;		// 1/2
 }
 
 // render text mode line
-int vidTSLRenderText(Video* vid) {
+static void vidTSLRenderText(Video* vid) {
 	xscr = vid->tsconf.xOffset & 0x1ff;
 	yscr = (vid->tsconf.scrLine + vid->tsconf.yOffset) & 0x1ff;
 	adr = (vid->vidPage << 14) + ((yscr & 0x1f8) << 5) + (xscr >> 2);
@@ -308,7 +306,6 @@ int vidTSLRenderText(Video* vid) {
 			fadr++;
 		} while (fadr & 7);
 	}
-	return vid->scrsize.x >> 1;		// 4 of every 8 cycles
 }
 
 // the TSConfig bit each layer is on by: S0 T0 S1 T1 S2
@@ -344,8 +341,21 @@ static void tsu_marks_from(Video* vid, int org) {
 	vid->tsu.org = org;
 }
 
-// The line to be drawn next, ln, as it is drawn now; need: its DRAM cycles
-static void tsu_line_set(Video* vid, int ln, int need, int draw) {
+// The bitmap of this raster line
+static void ts_bmp_line(Video* vid, tsuBmp* b) {
+	memset(b, 0x00, sizeof(*b));			// the padding too: the state is compared by its bytes
+	int mode = vid->tsconf.p00af & 3;
+	int ox = vid->tsconf.xOffset;
+	b->on = (vid->ray.y >= vid->tsconf.yPos) && (vid->ray.y < vid->tsconf.yPos + vid->scrsize.y) && !vid->nogfx;
+	b->mode = mode;
+	b->xoff = (mode == 2) ? (ox & 1) : (ox & 3);	// video_mode.v x_offs_mode b1..0
+	b->beg = TSU_HBLANK + vid->tsconf.xPos;
+	b->end = b->beg + vid->scrsize.x;
+}
+
+// The line to be drawn next, ln, as it is drawn now; need: its DRAM cycles; bmp: this raster
+// line's bitmap
+static void tsu_line_set(Video* vid, int ln, int need, int draw, const tsuBmp* bmp) {
 	int n = vid->tsconf.layNext;
 	if (vid->tsu.on[n]) tsu_marks_next(vid);	// the line before was not shown
 	if (vid->tsu.on[n ^ 1]) {
@@ -354,13 +364,7 @@ static void tsu_line_set(Video* vid, int ln, int need, int draw) {
 		if (vid->tsu.org != org) tsu_marks_from(vid, org);
 	}
 	tsuLine* l = &vid->tsu.line[n];
-	int mode = vid->tsconf.p00af & 3;
-	int ox = vid->tsconf.xOffset;
-	l->bmp.on = (vid->ray.y >= vid->tsconf.yPos) && (vid->ray.y < vid->tsconf.yPos + vid->scrsize.y) && !vid->nogfx;
-	l->bmp.mode = mode;
-	l->bmp.xoff = (mode == 2) ? (ox & 1) : (ox & 3);	// video_mode.v x_offs_mode b1..0
-	l->bmp.beg = TSU_HBLANK + vid->tsconf.xPos;
-	l->bmp.end = l->bmp.beg + vid->scrsize.x;
+	l->bmp = *bmp;
 	int in = draw && (ln >= 0) && (ln < vid->tsconf.tsSize.y);
 	int on = in && ((vid->tsconf.tconfig & 0xe0) || vid->tsu.on[n ^ 1]);
 	vid->tsu.on[n] = on;
@@ -439,8 +443,8 @@ void tsu_reset(Video* vid) {
 	memset(&vid->tsu, 0x00, sizeof(vid->tsu));
 }
 
-// DRAM cycles (one a dot) the line takes: bitmap fetch as video_mode.v sets it, tile map
-// prefetch, a word per 4 tile/sprite pixels
+// DRAM cycles (one a dot) the line takes: the bitmap's fetch, tile map prefetch, a word
+// per 4 tile/sprite pixels
 int vidTSRender(Video* vid) {
 	int res = 0;
 	// In an undrawn frame the fetches are only counted. The tiles and sprites are
@@ -457,18 +461,14 @@ int vidTSRender(Video* vid) {
 	int gfx = (vid->ray.y >= vid->tsconf.yPos) && (vid->ray.y < vid->tsconf.yPos + vid->scrsize.y);
 	if (draw) memset(vid->linb,0x00,0x200);
 // bitplane/text (render to vid->linb)
-	if (gfx) switch(vid->vmode) {
-		case VID_TSL_16:
-			res += draw ? vidTSLRender16c(vid) : (vid->scrsize.x >> 2);
-			break;
-		case VID_TSL_256:
-			res += draw ? vidTSLRender256c(vid) : (vid->scrsize.x >> 1);
-			break;
-		case VID_TSL_TEXT:
-			res += draw ? vidTSLRenderText(vid) : (vid->scrsize.x >> 1);	// rendered as double-density
-			break;
+	if (gfx && draw) switch(vid->vmode) {
+		case VID_TSL_16: vidTSLRender16c(vid); break;
+		case VID_TSL_256: vidTSLRender256c(vid); break;
+		case VID_TSL_TEXT: vidTSLRenderText(vid); break;	// rendered as double-density
 	}
-	if (gfx && (vid->vmode == VID_TSL_NORMAL)) res += 32;	// ZX: 1 of 8 over 256 dots
+	tsuBmp bmp;
+	ts_bmp_line(vid, &bmp);
+	res += tsu_bmp_words(&bmp);
 	if (gfx) vid->tsconf.scrLine++;
 // the TSU works a line ahead (video_ts.v renders line + 1), with the registers as they are now.
 // ln runs from -16: the map of the window's first lines is read at the end of the frame before
@@ -488,7 +488,7 @@ int vidTSRender(Video* vid) {
 	tsl = vid->tsconf.tsNext;
 	if (next && (!apart || (ln < 0) || (ln >= vid->tsconf.tsSize.y))) memset(tsl, 0x00, 0x200);
 	if ((ln < 0) || (ln >= vid->tsconf.tsSize.y)) {
-		tsu_line_set(vid, ln, 0, next);
+		tsu_line_set(vid, ln, 0, next, &bmp);
 		return res;
 	}
 	sadr = 0x000;					// adr inside SFILE
@@ -515,7 +515,7 @@ int vidTSRender(Video* vid) {
 		vid->tsconf.layUsed[n] = used;
 		ts_compose(vid->tsconf.tsNext, lay, used & ~vid->tsconf.hide);
 	}
-	tsu_line_set(vid, ln, res - fixed, next);
+	tsu_line_set(vid, ln, res - fixed, next, &bmp);
 	return res;
 }
 

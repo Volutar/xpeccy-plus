@@ -48,6 +48,7 @@ bin t22_sprtime_r1.bin   t22_sprtime.asm      CACHE=0 CLK=1 WRITES=1
 bin t22_sprtime_r2.bin   t22_sprtime.asm      CACHE=0 CLK=2 WRITES=1
 bin t21_haltodd.bin      t21_haltodd.asm
 bin t21_haltodd7.bin     t21_haltodd.asm      CLK=1
+bin t23_fetch.bin        t23_fetch.asm
 
 run t01_frameint14   t01_frameint14.bin   300
 run t02_lineint      t02_lineint.bin      300
@@ -130,6 +131,11 @@ run c01_haltodd         t21_haltodd.bin      3   CACHE=1
 run c01_haltodd_q       t21_haltodd.bin      3   CACHE=1 QUIET=1
 run c02_haltodd7        t21_haltodd7.bin     3   CACHE=1
 run c02_haltodd7_q      t21_haltodd7.bin     3   CACHE=1 QUIET=1
+
+# The bitmap's DRAM words a line, which the DMA gets the rest of, for every mode, resolution, NOGFX
+# and X offset: the expected lines are the zx-evo Verilog's own (video_sync.v, arbiter.v), never
+# blessed from the emulator
+run v05_fetch        t23_fetch.bin        0   FETCH=1
 
 # ZiFi: the AVR's #xxEF ports, the bench as the module on its line (ZIFI=1; README.md)
 bin z01_regs.bin         z01_regs.asm
