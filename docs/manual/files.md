@@ -34,8 +34,8 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 | Cheats | `.pok` | yes, into the [Cheats](cheats.md) window | no |
 | Archive | `.zip`, `.gz`, `.7z` | yes, an image in it: see [Images in archives](#images-in-archives) | no |
 
-On Windows, the open and save dialogs do not show a shortcut (`.lnk`) or a link to a file on
-another computer, unless it leads to a shared folder that holds an image in use or one in
+On Windows, the open and save dialogs do not show a shortcut (`.lnk`) or a link that leads to a
+file on another computer, unless it leads to a shared folder that holds an image in use or one in
 **Recent**. A shortcut that cannot be read or does not say where it leads is not shown either.
 
 The same goes for the files Xpeccy+ finds by itself beside an image: other sides, labels,
