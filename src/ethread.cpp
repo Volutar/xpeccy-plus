@@ -466,6 +466,7 @@ void xThread::tap_hand_over(Computer* comp, int blk, int base, int dir) {
 	TapeBlock* tb = &tap->blkData[blk];
 	int bytes = tap_block_bytes(tb);
 	unsigned char* blkData = (unsigned char*)malloc(bytes + 2);
+	if (!blkData) return;		// no memory: LD-BYTES goes on as the ROM has it
 	tapGetBlockData(tap,blk,blkData, bytes + 2);
 	// Every way out of LD-BYTES (#05A9..#05E2) as its code leaves it: the flag
 	// byte, DE bytes, the parity; H is the XOR of all, L the last, B #B0 after
@@ -613,7 +614,7 @@ void xThread::tap_catch_save(Computer* comp) {
 		buf[de + 1] = crc;
 
 		TapeBlock blk = tapDataToBlock((char*)buf, de + 2, NULL);
-		tap_add_block(comp->tape, blk);
+		tap_take_block(comp->tape, &blk);
 		blkClear(&blk);
 		free(buf);
 		cpu_set_pc(comp->cpu, 0x53e);

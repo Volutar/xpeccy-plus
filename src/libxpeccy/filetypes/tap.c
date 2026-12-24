@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include "../xlog.h"
 #include "filetypes.h"
 
 static int zx_std_siglens[] = {PILOTLEN,SYNC1LEN,SYNC2LEN,SIGN0LEN,SIGN1LEN,0,-1};		// 0->SYNC3LEN
@@ -43,17 +44,27 @@ int tap_read(Tape* tape, const char* name) {
 	unsigned short len;
 	char blockBuf[0x10000];
 	TapeBlock block;
+	long long max = tape_sigs_max(fgetSize(file));
+	long long sigs = 0;
+	blockBuf[0] = 0;	// an empty entry takes the flag of the one before: a header's for the first
 	tapEject(tape);
 
-	while (!feof(file)) {
+	while (!feof(file) && (sigs < max) && (tape->blkCount < TAPE_BLOCKS_MAX) && !tape->full) {
 		len = fgetw(file);
 		if (!feof(file)) {
 			len = (int)fread(blockBuf, 1, len, file);		// a file cut short: what there is
 			block = tapDataToBlock(blockBuf, len, NULL);
 			blkAddPause(&block, TAPTPS);
-			tap_add_block(tape, block);
+			sigs += block.sigCount;
+			tap_take_block(tape, &block);
 			blkClear(&block);
 		}
+	}
+	if (!feof(file)) {
+		const char* why = "many blocks";
+		if (sigs >= max) why = "many pulses";
+		else if (tape->full) why = "big to hold";
+		xlog(XLG_TAPE, XLL_WARN, "tap: too %s, read up to %i blocks", why, tape->blkCount);
 	}
 	tape_number_each(tape);
 	fclose(file);

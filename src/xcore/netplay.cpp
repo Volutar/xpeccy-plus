@@ -187,6 +187,7 @@ struct npModule {
 	npWorker caller;
 	std::atomic<bool> exiting{false};
 	npSession s;			// the loop thread's
+	std::vector<std::pair<int, int64_t>> heard;	// each link up: when it last heard its peer (np_link_quiet_ms)
 };
 
 npModule& M() {
@@ -1249,10 +1250,27 @@ void guest_poll(unsigned gen, std::string server, std::string join, std::string 
 	}
 }
 
+// when each link up last heard its peer, for np_link_quiet_ms on other threads
+static void publish_heard() {
+	npModule& m = M();
+	std::vector<std::pair<int, int64_t>> h;
+	for (auto& p : m.s.peers)
+		if (p->up) h.push_back({p->id, p->chan.lastHeard()});
+	std::lock_guard<std::mutex> grd(m.lock);
+	m.heard.swap(h);
+}
+
 // every few milliseconds on the loop
 void tick() {
-	npSession& s = M().s;
-	if (s.role == NP_ROLE_OFF) return;
+	npModule& m = M();
+	npSession& s = m.s;
+	if (s.role == NP_ROLE_OFF) {
+		if (!m.heard.empty()) {		// only this thread writes it
+			std::lock_guard<std::mutex> grd(m.lock);
+			m.heard.clear();
+		}
+		return;
+	}
 	if (!testHeld.empty()) send_held();
 	const int64_t t = now_us();
 	std::vector<std::pair<int, std::string>> ends;
@@ -1300,8 +1318,8 @@ void tick() {
 		}
 		if (p->up) {
 			p->chan.tick(t);
-			if (t - p->chan.lastHeard() > 10000000) {
-				xlog(XLG_NET, XLL_WARN, "netplay: link %i not heard from for 10 s", p->id);
+			if (t - p->chan.lastHeard() > NP_LINK_TIMEOUT_MS * 1000LL) {
+				xlog(XLG_NET, XLL_WARN, "netplay: link %i not heard from for %i s", p->id, NP_LINK_TIMEOUT_MS / 1000);
 				ends.push_back({p->id, NP_WHY_SILENT});
 			}
 			if (p->chan.pingMs() != p->pingShown) {
@@ -1324,6 +1342,7 @@ void tick() {
 		if (p && !p->gathered) desc_ready(p, r.second);
 	}
 	for (auto& e : ends) end_peer(e.first, e.second, nullptr, (e.second == NP_WHY_SILENT) ? NP_GONE_LOST : NP_GONE_DROPPED);
+	publish_heard();
 }
 
 void juice_log(juice_log_level_t level, const char* message) {
@@ -1513,6 +1532,14 @@ npStatus np_status() {
 	npModule& m = M();
 	std::lock_guard<std::mutex> grd(m.lock);
 	return m.status;
+}
+
+int np_link_quiet_ms(int peer) {
+	npModule& m = M();
+	std::lock_guard<std::mutex> grd(m.lock);
+	for (auto& h : m.heard)
+		if (h.first == peer) return (int)std::max<int64_t>(0, (now_us() - h.second) / 1000);
+	return -1;
 }
 
 void np_on_change(std::function<void()> fn) {

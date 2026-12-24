@@ -8,6 +8,25 @@
 
 static unsigned tape_gen = 0;		// the last Tape.gen given, of every machine's tape
 
+// Room grows by doubling past its first step, so a block of millions of signals or a tape of
+// thousands of blocks is not copied over at every step: room for n, and whether n fills it
+#define TAPE_SIG_STEP	0x10000		// signals in a block's first room
+#define TAPE_BLK_STEP	16		// blocks in a tape's
+
+static size_t tape_room(size_t n, size_t step) {
+	while (step < n) step <<= 1;
+	return step;
+}
+
+static int tape_full(size_t n, size_t step) {
+	return (n == 0) || ((n >= step) && !(n & (n - 1)));
+}
+
+_Static_assert(!(TAPE_BLOCK_SIGS & (TAPE_BLOCK_SIGS - 1)) && (TAPE_BLOCK_SIGS >= TAPE_SIG_STEP), "a block's cap must be a power of two, at least TAPE_SIG_STEP");
+
+static long long tape_sigs_base = TAPE_SIGS_BASE;
+static int tape_block_sigs = TAPE_BLOCK_SIGS;
+
 // NEW STUFF
 
 Tape* tape_create(cbirq cb, void* p) {
@@ -103,6 +122,8 @@ void blkClear(TapeBlock *blk) {
 	blk->ownLev = 0;
 	blk->levSet = 0;
 	blk->sigCount = 0;
+	blk->pulses = 0;
+	blk->full = 0;
 	blk->dataPos = -1;
 	blk->text[0] = 0;
 }
@@ -121,22 +142,63 @@ void tap_set_text(Tape* tap, const char* txt) {
 
 // add signal (1 level change)
 void blkAddPulse(TapeBlock* blk, int len, int vol) {
-	if ((blk->sigCount & 0xffff) == 0) {
-		blk->data = realloc(blk->data,(blk->sigCount + 0x10000) * sizeof(TapeSignal));	// allocate mem for next 0x10000 signals
+	if (blk->full) return;
+	if (tape_full(blk->sigCount, TAPE_SIG_STEP)) {
+		TapeSignal* data = NULL;
+		if (blk->sigCount < tape_block_sigs)
+			data = (TapeSignal*)realloc(blk->data, tape_room(blk->sigCount + 1, TAPE_SIG_STEP) * sizeof(TapeSignal));
+		if (!data) {
+			blk->full = 1;
+			return;
+		}
+		blk->data = data;
 	}
 	if (vol < 0)
-		vol = blk->vol ? 0xb0 : 0x50;
+		vol = TAP_PULSE_VOL(blk->vol);
 	blk->data[blk->sigCount].size = len;
 	blk->data[blk->sigCount].vol = vol & 0xff;
 	blk->vol = (vol & 0x80) ? 0 : 1;
 	blk->sigCount++;
+	if (!TAP_VOL_PAUSE(vol & 0xff)) blk->pulses++;
+}
+
+// src's signals after dst's own, alternating on as blkAddPulse(-1) adds them, up to the cap.
+// When src has more, they stay in its room and dst's go in front, so no second room of src's
+// size is made. 0 if not all of them went in.
+int blkAppendPulses(TapeBlock* dst, TapeBlock* src) {
+	size_t pre = dst->sigCount;
+	size_t take = src->sigCount;
+	int cut = (pre + take > (size_t)tape_block_sigs);
+	if (cut) take = (pre < (size_t)tape_block_sigs) ? tape_block_sigs - pre : 0;
+	size_t n = pre + take;
+	TapeSignal* data = NULL;
+	if (!dst->full && (pre < take))
+		data = (TapeSignal*)realloc(src->data, tape_room(n, TAPE_SIG_STEP) * sizeof(TapeSignal));
+	if (!data) {
+		for (int i = 0; i < src->sigCount; i++)
+			blkAddPulse(dst, src->data[i].size, -1);
+		return (size_t)dst->sigCount == pre + src->sigCount;
+	}
+	dst->full |= cut;
+	memmove(data + pre, data, take * sizeof(TapeSignal));
+	if (pre) memcpy(data, dst->data, pre * sizeof(TapeSignal));
+	for (size_t i = pre; i < n; i++) {
+		data[i].vol = TAP_PULSE_VOL(dst->vol);
+		dst->vol = !dst->vol;
+		dst->pulses++;
+	}
+	free(dst->data);
+	dst->data = data;
+	dst->sigCount = (int)n;
+	src->data = NULL;
+	src->sigCount = 0;
+	return !cut;
 }
 
 // A pulse at a level of its own: a direct recording says what its level is
-// instead of letting it alternate. The byte a level comes out as stays
-// blkAddPulse's own business.
+// instead of letting it alternate.
 void blkAddPulseLev(TapeBlock* blk, int len, int lev) {
-	blkAddPulse(blk, len, lev ? 0xb0 : 0x50);
+	blkAddPulse(blk, len, TAP_PULSE_VOL(lev));
 }
 
 // add pause. duration in ticks
@@ -166,7 +228,7 @@ void blkAddByte(TapeBlock* blk, unsigned char data, int b0len, int b1len) {
 
 // bytes in the block, flag and parity among them; none in a pure signal
 int tap_block_bytes(TapeBlock* block) {
-	return (block->dataPos >= 0) ? ((block->sigCount - block->dataPos) >> 4) : 0;
+	return ((block->dataPos >= 0) && (block->dataPos < block->sigCount)) ? ((block->sigCount - block->dataPos) >> 4) : 0;
 }
 
 // the bytes between the flag and the parity
@@ -277,8 +339,8 @@ void tapUnstoreBlock(Tape* tap) {
 	TapeBlock* last = &tap->blkData[tap->blkCount - 1];
 	TapeBlock* now = &tap->tmpBlock;
 	int cnt = last->sigCount + now->sigCount;
-	// room as blkAddPulse() grows it, in steps of 0x10000
-	TapeSignal* data = (TapeSignal*)malloc(((cnt >> 16) + 1) * 0x10000 * sizeof(TapeSignal));
+	// room as blkAddPulse() grows it
+	TapeSignal* data = (TapeSignal*)malloc(tape_room(cnt, TAPE_SIG_STEP) * sizeof(TapeSignal));
 	if (!data) return;
 	memcpy(data, last->data, last->sigCount * sizeof(TapeSignal));
 	if (now->sigCount) {
@@ -395,7 +457,7 @@ void tapStoreBlock(Tape* tap) {
 			tblk->isHeader = 1;
 		}
 	}
-	tap_add_block(tap,tap->tmpBlock);
+	tap_take_block(tap, tblk);
 	blkClear(tblk);
 	tap->wait = 1;
 }
@@ -423,6 +485,7 @@ void tapEject(Tape* tap) {
 	tap->block = 0;
 	tap->pos = 0;
 	tap->fileBlocks = 0;
+	tap->full = 0;
 	tap_set_text(tap, NULL);
 	tape_set_path(tap, NULL);
 	if (tap->blkData) {
@@ -1013,6 +1076,8 @@ TapeBlock makeTapeBlock(unsigned char* ptr, int ln, int hd) {
 	nblk.hasBytes = 1;
 	nblk.isHeader = 0;
 	nblk.sigCount = 0;
+	nblk.pulses = 0;
+	nblk.full = 0;
 	nblk.data = NULL;
 	nblk.vol = 0;
 	if (hd) {
@@ -1055,24 +1120,49 @@ void tapAddFile(Tape* tap, const char* nm, int tp, unsigned short len, unsigned 
 		hdbuf[13] = p1 & 0xff; hdbuf[14] = ((p1 & 0xff00) >> 8);
 		hdbuf[15] = p2 & 0xff; hdbuf[16] = ((p2 & 0xff00) >> 8);
 		block = makeTapeBlock(hdbuf,17,1);
-		tap_add_block(tap,block);
+		tap_take_block(tap, &block);
 		blkClear(&block);
 	}
 	block = makeTapeBlock(ptr, len, 0);
-	tap_add_block(tap,block);
+	tap_take_block(tap, &block);
 	blkClear(&block);
 }
 
-void tap_add_block(Tape* tap, TapeBlock block) {
-	if (block.sigCount == 0) return;
+// A block past its first room gives its signals and is left empty; a smaller one is copied,
+// so no first room stays. A full block, or one the tape cannot take, ends the reading.
+// 1 if it went on the tape.
+int tap_take_block(Tape* tap, TapeBlock* block) {
+	if (block->full) tap->full = 1;
+	if (block->sigCount == 0) return 0;
+	if (tape_full(tap->blkCount, TAPE_BLK_STEP)) {
+		TapeBlock* list = (TapeBlock*)realloc(tap->blkData, tape_room(tap->blkCount + 1, TAPE_BLK_STEP) * sizeof(TapeBlock));
+		if (!list) {
+			tap->full = 1;
+			return 0;
+		}
+		tap->blkData = list;
+	}
+	TapeBlock blk = *block;
+	size_t size = blk.sigCount * sizeof(TapeSignal);
+	if (blk.sigCount > TAPE_SIG_STEP) {
+		blk.data = (TapeSignal*)realloc(block->data, size);	// its own size: the room may be twice that
+		if (!blk.data) blk.data = block->data;
+		block->data = NULL;
+		block->sigCount = 0;
+	} else {
+		blk.data = (TapeSignal*)malloc(size);
+		if (!blk.data) {
+			tap->full = 1;
+			return 0;
+		}
+		memcpy(blk.data, block->data, size);
+	}
+	blk.full = 0;
 	tap->changed = 1;		// a loader clears it again as it names the tape
-	TapeBlock blk = block;
 	blk.fileBlock = -1;			// the reader's to say (tape_number_new)
 	blk.fileLast = -1;
 	strcpy(blk.text, tap->blkText);
 	blk.textUtf8 = tap->blkUtf8 ? 1 : 0;
-	blk.data = malloc(blk.sigCount * sizeof(TapeSignal));
-	memcpy(blk.data, block.data, blk.sigCount * sizeof(TapeSignal));
 
 	long long total = 0;
 	for (int i = 0; i < blk.sigCount; i++)
@@ -1080,10 +1170,22 @@ void tap_add_block(Tape* tap, TapeBlock block) {
 	blk.time = (int)(total / TAPTPS);		// seconds
 
 	tap->blkCount++;
-	tap->blkData = (TapeBlock*)realloc(tap->blkData,tap->blkCount * sizeof(TapeBlock));
 	tap->blkData[tap->blkCount - 1] = blk;
 
 	tap->newBlock = 1;
+	return 1;
+}
+
+void tape_set_caps(long long base, int block) {
+	tape_sigs_base = base;
+	tape_block_sigs = block;
+}
+
+long long tape_sigs_max(long long fsize) {
+	if (fsize < 0) fsize = 0;
+	if (fsize > TAPE_SIGS_TOP / TAPE_SIGS_BYTE) fsize = TAPE_SIGS_TOP / TAPE_SIGS_BYTE;
+	long long max = tape_sigs_base + fsize * TAPE_SIGS_BYTE;
+	return (max < TAPE_SIGS_TOP) ? max : TAPE_SIGS_TOP;
 }
 
 // numbered by its file: as it was read, or saved since (saveTAP)
@@ -1336,7 +1438,7 @@ static void deck_get_block(deckIn* in, TapeBlock* b, int room) {
 		return;
 	}
 	if (!cnt) return;
-	b->data = (TapeSignal*)malloc((room ? ((size_t)(cnt >> 16) + 1) * 0x10000 : cnt) * sizeof(TapeSignal));
+	b->data = (TapeSignal*)malloc((room ? tape_room(cnt, TAPE_SIG_STEP) : cnt) * sizeof(TapeSignal));
 	if (!b->data) {
 		in->bad = 1;
 		return;
@@ -1368,7 +1470,7 @@ int tape_unpack(Tape* deck, const unsigned char* data, size_t len) {
 		in->cnt = deck_get_byte(in);
 		for (i = 0; (i < in->cnt) && !in->bad; i++) in->sig[i] = deck_get_pulse(in);
 		cnt = deck_get_int(in);
-		if (!in->bad && cnt && (cnt <= (in->len - in->pos) / DECK_HEAD)) img->blkData = (TapeBlock*)calloc(cnt, sizeof(TapeBlock));
+		if (!in->bad && cnt && (cnt <= (in->len - in->pos) / DECK_HEAD)) img->blkData = (TapeBlock*)calloc(tape_room(cnt, TAPE_BLK_STEP), sizeof(TapeBlock));
 		if (cnt && !img->blkData) in->bad = 1;
 		for (i = 0; !in->bad && (i < (int)cnt); i++) {
 			deck_get_block(in, img->blkData + i, 0);

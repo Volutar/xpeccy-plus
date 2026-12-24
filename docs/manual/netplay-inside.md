@@ -92,3 +92,6 @@ details are under [Privacy](netplay.md#privacy).
 
 A side that hears nothing from another for three seconds while it waits for its records
 takes it as gone.
+
+A side that sends nothing but is still connected is only busy (reading a big file, for
+example). The others wait ten seconds for it instead of three.

@@ -4,7 +4,8 @@ as PZX), test2.pzx (every PZX block type), test3.pzx (a DATA of no pulses before
 pilot), num.tzx (what an .szx's tape number counts: texts, stops, pauses), call.tzx
 (a call and a jump: blocks played out of the file's order), call2.tzx (a block open over
 the call), and for each of them a .bytes file listing the bytes every data block
-carries, in order, which the bench checks the decoded blocks against.
+carries, in order, which the bench checks the decoded blocks against. bounds/ holds what
+mkbounds.py writes: images no reader may take long over.
 
   mktape.py <folder>
 """
@@ -12,6 +13,9 @@ carries, in order, which the bench checks the decoded blocks against.
 import struct
 import sys
 from pathlib import Path
+
+import mkbounds
+from tapefmt import TZX_HEAD, l3, pzx_block, pzx_head, tzx_block, w
 
 
 def fnv(data):
@@ -41,11 +45,7 @@ def pattern(n, seed):
 def write_tap(path, blocks):
     with open(path, "wb") as f:
         for b in blocks:
-            f.write(struct.pack("<H", len(b)) + b)
-
-
-def tzx_block(bid, payload):
-    return bytes([bid]) + payload
+            f.write(w(len(b)) + b)
 
 
 def tzx_std(pause, data):
@@ -53,16 +53,12 @@ def tzx_std(pause, data):
 
 
 def tzx_pure(zero, one, pause, data):
-    return tzx_block(0x14, struct.pack("<HHBH", zero, one, 8, pause) + struct.pack("<I", len(data))[:3] + data)
+    return tzx_block(0x14, struct.pack("<HHBH", zero, one, 8, pause) + l3(len(data)) + data)
 
 
 def write_tzx(path, blocks):
     with open(path, "wb") as f:
-        f.write(b"ZXTape!\x1a" + bytes([1, 20]) + b"".join(blocks))
-
-
-def pzx_block(tag, payload):
-    return tag.encode("ascii") + struct.pack("<I", len(payload)) + payload
+        f.write(TZX_HEAD + b"".join(blocks))
 
 
 def pzx_puls(*words):
@@ -78,10 +74,6 @@ def pzx_data(data, level, tail, s0, s1, bits=None):
 
 def pzx_paus(ticks, level):
     return pzx_block("PAUS", struct.pack("<I", ticks | (level << 31)))
-
-
-def pzx_head(major, minor, *strings):
-    return pzx_block("PZXT", bytes([major, minor]) + b"\0".join(s.encode("utf-8") for s in strings))
 
 
 def pzx_rom(body):
@@ -235,6 +227,7 @@ def main():
                         ("call2.tzx", [c_b, c_c])):
         lines = [f"{len(d)} {fnv(d):08X}" for d in datas]
         (out / (name + ".bytes")).write_text("\n".join(lines) + "\n", encoding="ascii")
+    mkbounds.write(out)
     return 0
 
 

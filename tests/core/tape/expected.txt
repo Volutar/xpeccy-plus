@@ -226,3 +226,39 @@ block 2: number 8, put 2, by our record 2, on another core 2; old file 2, older 
 block 3: number 10, put 3, by our record 3, on another core 3; old file 3, older than the record 3; another's 3
 block 4: number 15, put 4, by our record 4, on another core 4; old file 4, older than the record 4; another's 4
 block 5: number 17, put 5, by our record 5, on another core 5; old file 5, older than the record 5; another's 5
+== bounds
+cut26.tzx: error 0, 1 blocks, 3257 signals, pulses 0E9A1E49
+pauseloop.tzx: error 0, 1 blocks, 240000 signals, pulses 91CB97C5
+call0.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+callself.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+loop10.tzx: error 0, 323 blocks, 1052011 signals, pulses 5E80B029
+loop11.tzx: error 0, 17 blocks, 1114673 signals, pulses 6F86FE49
+loop12.tzx: error 0, 1 blocks, 31522335 signals, pulses CDEC9DD5
+sym19.tzx: error 0, 1 blocks, 1257915 signals, pulses 6458B7DC
+idle19.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+keep19.tzx: error 0, 2 blocks, 8003 signals, pulses 6A6B6BE8
+skip19.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+skip19p.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+len19.tzx: error 0, 1 blocks, 3 signals, pulses 013F7FEA
+cut19.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+cut19d.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+csw18.tzx: error 0, 1 blocks, 2097152 signals, pulses 3C65DD3D
+bad18.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
+len18.tzx: error 0, 1 blocks, 4 signals, pulses 183FCD94
+rec15.tzx: error 0, 1 blocks, 2097152 signals, pulses FA9C9DC5
+call15.tzx: error 0, 1 blocks, 64 signals, pulses 0066B7C5
+one11.tzx: error 0, 1 blocks, 3019 signals, pulses BC531F8C
+blocks.tzx: error 0, 65535 blocks, 131070 signals, pulses EDF16FC1
+tab19.tzx: error 0, 1 blocks, 3257 signals, pulses 0E9A1E49
+cap12.tzx: error 0, 1 blocks, 524288 signals, pulses FD1C9DC5
+datapos.tzx: error 0, 1 blocks, 524288 signals, pulses 311C9DC5
+cut11.tzx: error 0, 1 blocks, 524288 signals, pulses E9DA7B2E
+small.tap: error 0, 60 blocks, 1154520 signals, pulses DD5CA6A5
+callloop.tzx: error 0, 1610 blocks, 5243770 signals, pulses 13F7D1E5
+jumps.tzx: error 0, 2 blocks, 6514 signals, pulses 0ABCF9E5
+empty.tap: error 0, 1170 blocks, 9437220 signals, pulses 631EE175
+puls.pzx: error 0, 1 blocks, 1305152 signals, pulses A71B7DC5
+chunkloop.wav: error 12, 0 blocks, 0 signals, pulses 811C9DC5
+square.wav: error 0, 1 blocks, 262136 signals, pulses 97FBEEBE
+random: 1200 files, 2134 blocks, 12014900 signals, all BA27CFB3
+files over the caps: 0
