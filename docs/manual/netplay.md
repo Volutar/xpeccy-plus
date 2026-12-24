@@ -254,6 +254,9 @@ the same one too. Until then its **Machine** page in **Options** is grayed out. 
 machine you had before joining comes back at once instead, and the game is gone. A side waiting for the other's presses that hears nothing from it for three
 seconds takes it as gone.
 
+A side that sends nothing but is still connected is only busy (reading a big file, for
+example). The others wait ten seconds for it instead of three.
+
 When a guest loses connection, the host's **On disconnect** on the
 [Network page](options-network.md) decides:
 
