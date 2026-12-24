@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
+#include "../xlog.h"
 #include "filetypes.h"
 
 // A wav is a recording of a tape, not an image of one: the samples are turned
@@ -34,14 +35,15 @@ typedef struct {
 static int wav_head(FILE* file, wavFile* wf) {
 	char id[4];
 	unsigned int csize;
-	long next;
+	long long next;
 	int got = 0;
 	if ((fread(id, 1, 4, file) != 4) || strncmp(id, "RIFF", 4)) return ERR_WAV_HEAD;
 	fgeti(file);						// riff size: the chunks are walked instead
 	if ((fread(id, 1, 4, file) != 4) || strncmp(id, "WAVE", 4)) return ERR_WAV_HEAD;
 	while (fread(id, 1, 4, file) == 4) {
 		csize = (unsigned int)fgeti(file);
-		next = ftell(file) + csize + (csize & 1);
+		// in 64 bits: a chunk's size may be near 4G
+		next = (long long)ftell(file) + csize + (csize & 1);
 		if (!strncmp(id, "fmt ", 4)) {
 			if (csize < 16) return ERR_WAV_HEAD;
 			wf->format = fgetw(file);
@@ -60,7 +62,8 @@ static int wav_head(FILE* file, wavFile* wf) {
 			wf->size = csize;
 			return ERR_OK;
 		}
-		fseek(file, next, SEEK_SET);
+		if (next > 0x7fffffff) break;		// past what fseek reaches: no more chunks
+		fseek(file, (long)next, SEEK_SET);
 	}
 	return ERR_WAV_HEAD;
 }
@@ -188,7 +191,7 @@ static void wav_add_custom(Tape* tap, wavClock* clk, int from, int to) {
 	TapeBlock blk;
 	int i = from;
 	int j, sig, start;
-	while (i < to) {
+	while ((i < to) && (tap->blkCount < TAPE_BLOCKS_MAX) && !tap->full) {
 		while ((i < to) && (plen[i] > TAPE_PAUSE_TICKS)) i++;	// silence
 		j = i;
 		sig = 0;
@@ -204,8 +207,7 @@ static void wav_add_custom(Tape* tap, wavClock* clk, int from, int to) {
 			while (i < j)
 				blkAddPulse(&blk, plen[i++], -1);
 			blkAddPause(&blk, (j < to) ? plen[j] : WAV_END_PAUSE);
-			tap_add_block(tap, blk);
-			wav_number(tap, clk, start);
+			if (tap_take_block(tap, &blk)) wav_number(tap, clk, start);
 			blkClear(&blk);
 			tap->isData = 0;
 		}
@@ -220,7 +222,7 @@ static void wav_make_tape(Tape* tap, int* plen, int cnt, long long total) {
 	int pos = 0;
 	int bstart, bend, len, pause;
 	wavClock clk = {plen, 0, 0};
-	while (pos < cnt) {
+	while ((pos < cnt) && (tap->blkCount < TAPE_BLOCKS_MAX) && !tap->full) {
 		len = wav_find_block(plen, cnt, pos, buf, &bstart, &bend);
 		if (len < 1) {
 			wav_add_custom(tap, &clk, pos, cnt);
@@ -233,12 +235,13 @@ static void wav_make_tape(Tape* tap, int* plen, int cnt, long long total) {
 		if (pause < WAV_MIN_PAUSE) pause = WAV_MIN_PAUSE;
 		blk = tapDataToBlock((char*)buf, len, NULL);	// rebuilt at standard timings, so it can be saved as tap
 		blkAddPause(&blk, pause);
-		tap_add_block(tap, blk);
-		wav_number(tap, &clk, bstart);
+		if (tap_take_block(tap, &blk)) wav_number(tap, &clk, bstart);
 		blkClear(&blk);
 		pos = bend;
 	}
 	free(buf);
+	if ((tap->blkCount >= TAPE_BLOCKS_MAX) || tap->full)
+		xlog(XLG_TAPE, XLL_WARN, "wav: too %s, read up to %i blocks", tap->full ? "big to hold" : "many blocks", tap->blkCount);
 	tap->fileBlocks = (int)((total + TAPE_WAV_PIECE - 1) / TAPE_WAV_PIECE);	// the pieces, the last one cut short
 }
 

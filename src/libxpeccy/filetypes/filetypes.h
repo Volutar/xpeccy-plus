@@ -216,7 +216,6 @@ int p3_save_hobeta(Floppy*, p3Disk*, p3File*, const char*);
 // common
 
 int fgeti(FILE*);
-int fgett(FILE*);
 int fgetw(FILE*);
 void fputi(int, FILE*);
 void fputw(unsigned short, FILE*);

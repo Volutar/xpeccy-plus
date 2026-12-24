@@ -5,16 +5,14 @@
 // PZX 1.0 (Patrik Rak): levels go in as the file gives them, never normalized as in TZX
 
 #define PZX_SIG_MAX	(1 << 30)	// longest signal: the tape counts what is left of one in an int
-// signals a tape may take: both sides of a C90 at the ROM's speed are some 16M; 32M is
-// 256 MB, twice over while the block is built
-#define PZX_SIGS_MAX	(1 << 25)
 
 typedef struct {
 	Tape* tape;
 	TapeBlock* blk;		// the tape's tmpBlock: what is pending
 	int pulses;		// pulses pending, not just pauses leading into the next block
 	int data;		// ...and a DATA among them
-	int sigs;		// signals read so far, up to PZX_SIGS_MAX
+	long long sigs;		// signals read so far...
+	long long max;		// ...up to tape_sigs_max()
 } pzxRead;
 
 static unsigned pzx_u16(const unsigned char* p) {
@@ -25,9 +23,14 @@ static unsigned pzx_u32(const unsigned char* p) {
 	return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24);
 }
 
+// the tape may take a signal more
+static int pzx_room(pzxRead* rd) {
+	return (rd->sigs < rd->max) && !rd->blk->full && !rd->tape->full;
+}
+
 // a pulse or a pause of len ticks at lev; a long one as several at the same level
 static void pzx_signal(pzxRead* rd, unsigned len, int lev, int pause) {
-	while ((len > 0) && (rd->sigs < PZX_SIGS_MAX)) {
+	while ((len > 0) && pzx_room(rd)) {
 		unsigned part = (len > PZX_SIG_MAX) ? PZX_SIG_MAX : len;
 		if (pause)
 			blkAddPulse(rd->blk, part, TAP_PAUSE_VOL(lev));
@@ -58,7 +61,7 @@ static void pzx_close(pzxRead* rd) {
 	}
 	if (!blk->hasBytes)
 		rd->tape->isData = 0;
-	tap_add_block(rd->tape, *blk);
+	tap_take_block(rd->tape, blk);
 	blkClear(blk);
 	blk->plen = blk->s1len = blk->s2len = 0;
 	blk->len0 = blk->len1 = blk->pdur = 0;
@@ -108,7 +111,7 @@ static void pzx_puls(pzxRead* rd, const unsigned char* p, unsigned n) {
 			lev ^= cnt & 1;		// pulses of no length: an odd count turns the level
 			continue;
 		}
-		while ((cnt-- > 0) && (rd->sigs < PZX_SIGS_MAX)) {
+		while ((cnt-- > 0) && pzx_room(rd)) {
 			pzx_pulse(rd, len, lev);
 			lev ^= 1;
 		}
@@ -150,7 +153,7 @@ static void pzx_data(pzxRead* rd, const unsigned char* p, unsigned n) {
 		blk->hasBytes = 1;
 		blk->isHeader = !(dat[0] & 0x80);	// as tapDataToBlock has it
 	}
-	for (long long b = 0; (b < bits) && (rd->sigs < PZX_SIGS_MAX); b++) {
+	for (long long b = 0; (b < bits) && pzx_room(rd); b++) {
 		int one = (dat[b >> 3] >> (7 - (b & 7))) & 1;
 		const unsigned char* seq = one ? s1 : s0;
 		int np = one ? p1 : p0;
@@ -209,12 +212,12 @@ int pzx_read(Tape* tape, const char* name) {
 	}
 
 	tapEject(tape);
-	pzxRead rd = {tape, &tape->tmpBlock, 0, 0, 0};
+	pzxRead rd = {tape, &tape->tmpBlock, 0, 0, 0, tape_sigs_max(fsize)};
 	long pos = 0;
 	int at = 0;			// the file's block, PZXT left out as SpecEmu counts (tape_file_block)
 	TapeNumber num;
 	tape_number_start(tape, &num);
-	while ((pos + 8 <= fsize) && (rd.sigs < PZX_SIGS_MAX)) {
+	while ((pos + 8 <= fsize) && pzx_room(&rd) && (tape->blkCount < TAPE_BLOCKS_MAX)) {
 		const unsigned char* tag = buf + pos;
 		unsigned long long size = pzx_u32(buf + pos + 4);
 		pos += 8;
@@ -247,8 +250,10 @@ int pzx_read(Tape* tape, const char* name) {
 		tape_number_new(tape, &num, at);
 		if (memcmp(tag, "PZXT", 4)) at++;
 	}
-	if (rd.sigs >= PZX_SIGS_MAX)
-		xlog(XLG_TAPE, XLL_WARN, "pzx: too many pulses, read up to %i", PZX_SIGS_MAX);
+	if (!pzx_room(&rd))
+		xlog(XLG_TAPE, XLL_WARN, "pzx: too %s, read up to %lld pulses", (rd.sigs >= rd.max) ? "many pulses" : "big to hold", rd.sigs);
+	if (tape->blkCount >= TAPE_BLOCKS_MAX)
+		xlog(XLG_TAPE, XLL_WARN, "pzx: too many blocks, read up to %i", TAPE_BLOCKS_MAX);
 	free(buf);
 	pzx_close(&rd);		// pauses alone at the end are dropped: silence after the last block
 	tape_number_new(tape, &num, at);

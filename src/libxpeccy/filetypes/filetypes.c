@@ -224,12 +224,6 @@ int fgetw(FILE* file) {
 	return res & 0xffff;
 }
 
-int fgett(FILE* file) {
-	int res = fgetw(file);
-	res |= ((fgetc(file) & 0xff) << 16);
-	return res & 0xffffff;
-}
-
 int fgeti(FILE* file) {
 	unsigned int res = fgetw(file);
 	res |= ((unsigned int)fgetw(file) << 16);	// unsigned: a top bit set is no overflow

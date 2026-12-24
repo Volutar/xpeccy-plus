@@ -31,6 +31,7 @@ extern "C" {
 #define TAP_VOL_PAUSE(v)	(((v) == 0x80) || ((v) == 0x7f))
 #define TAP_VOL_LEV(v)		(((v) & 0x80) ? 1 : 0)
 #define TAP_PAUSE_VOL(lev)	((lev) ? 0x80 : 0x7f)
+#define TAP_PULSE_VOL(lev)	((lev) ? 0xb0 : 0x50)
 
 enum {
 	TAPE_HEAD = 0,
@@ -39,6 +40,15 @@ enum {
 
 #define	TAPE_TEXT_LEN	64	// room for a block label out of a tape image
 #define	TAPE_NAME_LEN	10	// the name a standard header carries
+
+// What a tape image may make: the base and so many signals a byte of the file, up to the top
+// (tape_sigs_max). One block, a recorded one too, holds no more than a room of 256 MB, which
+// 32 bits must find in one piece: a power of two, so a full block stays in the room it grew to.
+#define TAPE_BLOCKS_MAX	(1 << 16)
+#define TAPE_SIGS_BASE	(30LL << 20)
+#define TAPE_SIGS_BYTE	32
+#define TAPE_SIGS_TOP	(96LL << 20)
+#define TAPE_BLOCK_SIGS	(32 << 20)
 
 // what a standard header says it carries (2nd byte of the block)
 enum {
@@ -93,6 +103,8 @@ typedef struct {
 	int pdur;
 	int dataPos;
 	int sigCount;
+	int pulses;			// signals not pauses, as blkAddPulse counts them (the TZX reader's pending block)
+	int full;			// it could not grow: no signal goes in any more
 	int time;
 	int crc;
 	int fileBlock;			// the first block of the tape's file that went into it (tape_file_block)
@@ -166,6 +178,7 @@ typedef struct {
 	int blkCount;
 	TapeBlock* blkData;
 	int fileBlocks;		// the blocks of the file the reader numbered them by; 0: none did
+	int full;		// a block could not be had: the reader stops
 
 	unsigned xen:1;
 	cbirq xirq;
@@ -256,7 +269,9 @@ int tapGetBlocksInfo(Tape*,TapeBlockInfo*);
 int tapGetBlockData(Tape*,int,unsigned char*,int);
 unsigned char tapGetBlockByte(TapeBlock*,int);
 
-void tap_add_block(Tape*,TapeBlock);
+int tap_take_block(Tape*,TapeBlock*);	// onto the tape, 1 if it went; the caller clears the block after
+long long tape_sigs_max(long long fsize);	// the signals an image of fsize bytes may make
+void tape_set_caps(long long base, int block);	// tests: smaller caps, reached sooner; block a power of two
 // The block as its file numbers it, as an .szx says it: every TZX block, every PZX block but
 // PZXT, a TAP's, a WAV's 5 s piece; our own count when no file numbers the tape
 #define TAPE_WAV_PIECE	(5 * TAPTPS)	// ticks: Spectaculator's piece of a wav (ZX-State, TAPE)
@@ -284,6 +299,7 @@ TapeBlock makeTapeBlock(unsigned char*, int, int);
 
 void blkClear(TapeBlock*);
 void blkAddPulse(TapeBlock* blk, int len, int vol);
+int blkAppendPulses(TapeBlock* dst, TapeBlock* src);	// src's after dst's: 1 if all went in
 void blkAddPulseLev(TapeBlock* blk, int len, int lev);
 void blkAddWave(TapeBlock*, int);
 void blkAddByte(TapeBlock*, unsigned char, int, int);

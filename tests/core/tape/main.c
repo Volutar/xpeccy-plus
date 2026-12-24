@@ -14,12 +14,15 @@
 //	tapsave_numbers test.pzx saved as a .tap: numbered one to one, and changed, by our count
 //	szx_tape	num.tzx in an .szx at each block: the number written and the block a
 //			load puts it at: ours, on another core, older ones, another's
+//	bounds		mkbounds.py's images: each crafted one as read, the random ones folded
+//			into a line; any that took over 2 s named
 //
 //	tape-bench <folder>
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "spectrum.h"
 #include "filetypes/filetypes.h"
@@ -274,10 +277,10 @@ static void tap_long(const char* dir) {
 			fclose(f);
 		}
 		TapeBlock blk = tapDataToBlock(data, 19, NULL);
-		tap_add_block(comp->tape, blk);
+		tap_take_block(comp->tape, &blk);
 		blkClear(&blk);
 		blk = tapDataToBlock(data, len[i], NULL);
-		tap_add_block(comp->tape, blk);
+		tap_take_block(comp->tape, &blk);
 		blkClear(&blk);
 		comp->tape->isData = 1;
 		int err = saveTAP(comp, path, 0);
@@ -483,6 +486,85 @@ static void deck_pack(const char* dir) {
 	tape_destroy(tap);
 }
 
+// Every image mkbounds.py wrote, at a small base but those it marks "full", and a small block
+// cap for those marked "block": a tape within the caps, one step past them at most, and no
+// data past a block's signals. A file slower than BOUNDS_SLOW is named on stderr, which the
+// expected output leaves out: the time is the machine's.
+#define BOUNDS_BASE	(1 << 20)
+#define BOUNDS_BLOCK	(1 << 19)	// under the tape's cap at that base
+#define BOUNDS_STEP	(1 << 21)	// signals a step may add past a cap: a TAP block of 64K bytes
+#define BOUNDS_SLOW	1.0
+
+static void bounds(const char* dir) {
+	char path[4096];
+	char name[256];
+	printf("== bounds\n");
+	snprintf(path, sizeof(path), "%s/bounds/list.txt", dir);
+	FILE* lst = fopen(path, "r");
+	if (!lst) {
+		printf("no list.txt\n");
+		return;
+	}
+	int files = 0;
+	int over = 0;
+	long long blocks = 0;
+	long long sigs = 0;
+	unsigned all = FNV_START;
+	while (fgets(name, sizeof(name), lst)) {
+		name[strcspn(name, "\r\n")] = 0;
+		char* mark = strchr(name, ' ');
+		int full = mark && !strcmp(mark + 1, "full");
+		int block = mark && !strcmp(mark + 1, "block");
+		if (mark) *mark = 0;
+		const char* ext = strrchr(name, '.');
+		if (!ext) continue;
+		int crafted = !strncmp(name, "c-", 2);
+		snprintf(path, sizeof(path), "%s/bounds/%s", dir, name);
+		FILE* f = fopen(path, "rb");
+		long long size = f ? fgetSize(f) : 0;
+		if (f) fclose(f);
+		tape_set_caps((crafted && !full) ? BOUNDS_BASE : TAPE_SIGS_BASE, block ? BOUNDS_BLOCK : TAPE_BLOCK_SIGS);
+		Tape* tap = tape_create(NULL, NULL);
+		clock_t t0 = clock();
+		int err = !strcmp(ext, ".tzx") ? tzx_read(tap, path) : !strcmp(ext, ".pzx") ? pzx_read(tap, path)
+			: !strcmp(ext, ".tap") ? tap_read(tap, path) : wav_read(tap, path);
+		double sec = (double)(clock() - t0) / CLOCKS_PER_SEC;
+		long long n = 0;
+		unsigned h = FNV_START;
+		for (int i = 0; i < tap->blkCount; i++) {
+			TapeBlock* b = &tap->blkData[i];
+			n += b->sigCount;
+			for (int j = 0; j < b->sigCount; j++)		// a word at a time: there are millions
+				h = ((h ^ b->data[j].size) * 16777619u ^ b->data[j].vol) * 16777619u;
+		}
+		int past = 0;			// data said to start past a block's signals; at its end is an empty data
+						// part (a #10 of no bytes), which tap_block_bytes counts 0 as well
+		for (int i = 0; i < tap->blkCount; i++)
+			past += (tap->blkData[i].dataPos > tap->blkData[i].sigCount);
+		if ((n > tape_sigs_max(size) + BOUNDS_STEP) || (tap->blkCount > TAPE_BLOCKS_MAX) || past) {
+			printf("%s: over the caps\n", name);
+			over++;
+		}
+		if (sec > BOUNDS_SLOW)
+			fprintf(stderr, "slow: %s %.1f s\n", name, sec);
+		if (crafted) {
+			printf("%s: error %d, %d blocks, %lld signals, pulses %08X\n", name + 2, err, tap->blkCount, n, h);
+		} else {
+			unsigned char r[12] = {err & 0xff, tap->blkCount & 0xff, (tap->blkCount >> 8) & 0xff, (tap->blkCount >> 16) & 0xff,
+				n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff, h & 0xff, (h >> 8) & 0xff, (h >> 16) & 0xff, h >> 24};
+			all = fnv_add(all, r, 12);
+			files++;
+			blocks += tap->blkCount;
+			sigs += n;
+		}
+		tape_destroy(tap);
+	}
+	fclose(lst);
+	tape_set_caps(TAPE_SIGS_BASE, TAPE_BLOCK_SIGS);
+	printf("random: %d files, %lld blocks, %lld signals, all %08X\n", files, blocks, sigs, all);
+	printf("files over the caps: %d\n", over);
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: tape-bench <folder written by mktape.py>\n");
@@ -524,6 +606,7 @@ int main(int argc, char** argv) {
 	}
 	tap_numbers(dir);
 	szx_tape(dir);
+	bounds(dir);
 	fflush(stdout);
 	return 0;
 }
