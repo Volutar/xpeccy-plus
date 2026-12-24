@@ -25,8 +25,8 @@ before that point is upstream's history and is not repeated here.
 - **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
   sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
   one before it.
-- **Signs over the picture** are redrawn, larger and in one style, and their size follows the
-  window's. The SD card has a sign too.
+- **Signs over the picture** are redrawn in one style and grow with the window. The SD card has a
+  sign too. The status bar's tape, SD card and joystick lights are redrawn to match.
 
 ### Fixed
 
