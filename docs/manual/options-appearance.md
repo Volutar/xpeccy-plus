@@ -28,10 +28,10 @@ the **Options** window, and **Cancel** puts the indicators back as they were:
 | Indicator | What it shows |
 |---|---|
 | **Keyboard** | the rows of keys the program is reading (ZX machines only) |
-| **Joystick** | blinks while the joystick is read |
-| **Mouse** | blinks while the mouse is read |
-| **Tape** | on while the tape plays, red while it records |
-| **Disk** | green when a disk is read, red when it is written |
+| **Joystick** | on while the joystick is read |
+| **Mouse** | on while the mouse is read |
+| **Tape** | green while the tape plays, red while it records |
+| **Disk** | a floppy with the track its head is on: green when the disk is read, red when it is written, yellow while only the motor or the head moves. Also a card for the SD card: green when it is read, red when it is written |
 | **FPS** | frames per second, top right |
 | **HALT** | the T-states up to the HALT and in the whole frame, bottom right |
 | **CPU clock** | the clock in MHz, bottom right, while the CPU is not on its base clock - turbo or overclock |
@@ -43,6 +43,10 @@ the **Options** window, and **Cancel** puts the indicators back as they were:
 picture only while the status bar is hidden. While the status bar is shown, they are in the
 status bar instead (see [Status bar](main-window.md#status-bar)). In fullscreen the status
 bar is hidden, so there they are drawn over the picture.
+
+The signs stand in a column on the left. A sign stays for half a second after what it shows is
+over. The larger the picture, the larger the signs. While sound is recorded to a WAV file, a
+blue wave stands in the column too.
 
 A sign in the top right corner also shows the speed mode, as on a video recorder: pause,
 rewind with how many seconds back, fast mode, fast forward or slow motion (see

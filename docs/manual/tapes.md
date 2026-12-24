@@ -254,6 +254,6 @@ the tape is through it. A right-click gives the commands of the deck (see
 [Status bar](main-window.md#status-bar)). When no tape is in, the light stays, dimmed, and
 a click on it opens the **Tape Player**.
 
-If the status bar is hidden, a light over the picture blinks while the tape plays (green)
-or records (red). You turn this light on and off with **Tape** under
+If the status bar is hidden, a cassette over the picture blinks while the tape plays (green)
+or records (red). You turn this sign on and off with **Tape** under
 **Configure indicators** on the **Appearance** page of **Options**.
