@@ -11,15 +11,17 @@ config/boot.$B binary
 # esxDOS as Papaya Dezign released it: dot commands have no extension, and every
 # file stays byte-identical to the release
 config/esxdos/** binary
-font.png binary
 *.png binary
 *.ico binary
 *.icns binary
 *.ttf binary
+# the OSD atlases' code points, as tools/osd_font.py writes them
+res/osd/font.txt text eol=lf
 
 # third-party license, kept exactly as it ships with the font
 LICENSE_DEJAVU -text
 LICENSE_LIBERATION -text
+LICENSE_TERMINUS -text
 # FreeType as released, byte for byte (thirdparty/freetype/README.xpeccy.md)
 thirdparty/freetype/** -text
 
