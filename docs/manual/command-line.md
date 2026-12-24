@@ -24,7 +24,7 @@ number, you get the same warning, and the option is ignored.
 
 ## Files
 
-```{index} command line; files, --autostart, --no-autostart
+```{index} command line; files, --autostart, --no-autostart, --new-instance
 ```
 
 Every word that is not an option is a file to open: a snapshot, a tape, a disk or anything
@@ -79,6 +79,15 @@ here, Xpeccy+ skips the **Start Machine** question (see
 xpeccy-plus -m pent game.trd
 xpeccy-plus --disk b data.trd --disk a boot.trd
 ```
+
+### If Xpeccy+ is already running
+
+With [Single instance](options-application.md#single-instance) on, the files open in the
+Xpeccy+ already running, if there is nothing on the command line but files, `--autostart`,
+`--no-autostart`, `--disk`, `--no-update-check` and `--confdir`. In that case **Ask to run or
+mount** does ask. With any other option, a new copy starts.
+
+- `--new-instance` - start a new copy, whatever **Options** says.
 
 ## Cheats
 
