@@ -2951,7 +2951,7 @@ bool MainWin::recStart(const QString& file) {
 	return false;
 }
 
-#define MODE_ICON_W	60	// at scale 1; the pictures are twice this
+#define MODE_ICON_W	60	// at scale 1; the pictures are four times this
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it
@@ -2983,11 +2983,13 @@ QRect MainWin::modeSlot() {
 void MainWin::drawSign(QPainter& pnt, int sign) {
 	const QRect slot = modeSlot();
 	const qreal dpr = widgetDpr(this);
-	const QSize px(qRound(slot.width() * dpr), qRound(slot.height() * dpr));
+	const QSize px = (QSizeF(slot.size()) * dpr).toSize();
 	QImage& img = osdFit[sign];
 	if (img.size() != px) img = osdImg[sign].scaled(px, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-	img.setDevicePixelRatio(dpr);
-	pnt.drawImage(slot.topLeft(), img);
+	pnt.save();
+	pnt.setWorldTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr), true);	// at whole device pixels
+	pnt.drawImage(qRound(slot.x() * dpr), qRound(slot.y() * dpr), img);
+	pnt.restore();
 }
 
 // the speed mode, VCR style

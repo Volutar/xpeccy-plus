@@ -42,9 +42,10 @@ class OsdSigns {
 			int pic = 0;
 			int num = 0;
 			qint64 seen = 0;	// ms, last shown
+			double alpha = 1;	// as the last paint() had it
 		};
 		QImage picture(const Sign&);
-		void put(QPainter&, const Sign&, double alpha);
+		void put(QPainter&, const Sign&, double dim = 1);
 		Sign signs[COUNT];
 		QImage pics[sign_count];	// as drawn, 4 pixels a logical one
 		QImage keysLit;

@@ -85,7 +85,7 @@ QImage OsdSigns::picture(const Sign& s) {
 	return img;
 }
 
-void OsdSigns::put(QPainter& pnt, const Sign& s, double alpha) {
+void OsdSigns::put(QPainter& pnt, const Sign& s, double dim) {
 	const int id = int(&s - signs);
 	const int key = (s.pic << 8) | (s.num & 0xff);
 	QImage& img = fitted[id];
@@ -95,7 +95,7 @@ void OsdSigns::put(QPainter& pnt, const Sign& s, double alpha) {
 	}
 	pnt.save();
 	pnt.setWorldTransform(QTransform::fromScale(1.0 / ratio, 1.0 / ratio), true);	// whole device pixels
-	pnt.setOpacity(alpha);
+	pnt.setOpacity(s.alpha * dim);
 	pnt.drawImage(left, top + s.place * pitch, img);
 	pnt.restore();
 }
@@ -109,8 +109,8 @@ void OsdSigns::paint(QPainter& pnt, bool fade) {
 			s.place = -1;
 			continue;
 		}
-		if (i == SNOW) continue;
-		put(pnt, s, (over < 0) ? 1.0 : SIGN_FADE_FROM * (1.0 - double(over) / SIGN_FADE_MS));
+		s.alpha = (over < 0) ? 1.0 : SIGN_FADE_FROM * (1.0 - double(over) / SIGN_FADE_MS);
+		if (i != SNOW) put(pnt, s);
 	}
 }
 
