@@ -29,7 +29,10 @@ static pthread_mutex_t xlog_mtx = PTHREAD_MUTEX_INITIALIZER;
 #define PREBUF_MAX	512
 #define LINE_MAX	1024
 
-unsigned char xlog_lev[XLG_COUNT];
+unsigned char xlog_lev[XLG_COUNT];		// the higher of the two below
+static unsigned char sink_lev[XLG_COUNT];
+static unsigned char hook_lev[XLG_COUNT];
+static void (*hook_fn)(int, const char*) = NULL;
 
 static const char* grp_name[XLG_COUNT] = {
 	"APP", "CONF", "CORE", "CPU", "VIDEO", "SOUND", "TAPE",
@@ -151,7 +154,7 @@ void xlog_put(int grp, int lev, const char* fmt, ...) {
 	int h, m, s, ms;
 	int frame = -1;
 	int tick = -1;
-	int len;
+	int len, head;
 
 	if ((unsigned)grp >= XLG_COUNT) grp = XLG_CORE;
 	if ((unsigned)lev >= XLL_COUNT) lev = XLL_INFO;
@@ -178,6 +181,7 @@ void xlog_put(int grp, int lev, const char* fmt, ...) {
 	if (len < 0) return;
 	if ((size_t)len > sizeof(line) - 2) len = (int)sizeof(line) - 2;
 
+	head = len;
 	va_start(args, fmt);
 	len += vsnprintf(line + len, sizeof(line) - len - 1, fmt, args);
 	va_end(args);
@@ -187,6 +191,10 @@ void xlog_put(int grp, int lev, const char* fmt, ...) {
 	// layout wants exactly one and puts it there itself
 	while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
 		len--;
+	line[len] = 0;
+	void (*hook)(int, const char*) = hook_fn;		// xlog_done may clear it meanwhile
+	if (hook && (lev <= hook_lev[grp])) hook(lev, line + head);
+	if (lev > sink_lev[grp]) return;
 	line[len] = '\n';
 	line[len + 1] = 0;
 
@@ -212,7 +220,7 @@ void xlog_init(void) {
 	xlog_cs_ready = 1;
 #endif
 	for (i = 0; i < XLG_COUNT; i++)
-		xlog_lev[i] = XLL_INFO;		// captured, not shown, until the config says
+		xlog_set_level(i, XLL_INFO, (i == XLG_GUI) ? XLL_OFF : XLL_WARN);	// captured, not shown, until the config says
 	prebuf_cnt = 0;
 	prebuf_lost = 0;
 	prebuf_open = 1;
@@ -221,6 +229,7 @@ void xlog_init(void) {
 }
 
 void xlog_done(void) {
+	hook_fn = NULL;
 	XLOCK();
 	if (xlog_file) {
 		fflush(xlog_file);
@@ -293,6 +302,16 @@ void xlog_close(void) {
 	}
 	xlog_file_path[0] = 0;
 	XUNLOCK();
+}
+
+void xlog_set_level(int grp, int lev, int hook) {
+	sink_lev[grp] = lev;
+	hook_lev[grp] = hook;
+	xlog_lev[grp] = (lev > hook) ? lev : hook;
+}
+
+void xlog_set_hook(void (*fn)(int, const char*)) {
+	hook_fn = fn;
 }
 
 void xlog_set_console(int on) {

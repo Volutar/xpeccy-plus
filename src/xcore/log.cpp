@@ -376,8 +376,11 @@ void log_apply() {
 
 	// levels last: the lines above belong in the file that just opened
 	const bool live = xlog_is_open() || console;
-	for (int i = 0; i < XLG_COUNT; i++)
-		xlog_lev[i] = live ? ((grp[i] == XLOG_FOLLOW) ? base : grp[i]) : XLL_OFF;
+	for (int i = 0; i < XLG_COUNT; i++) {
+		const int lev = (grp[i] == XLOG_FOLLOW) ? base : grp[i];
+		// the console over the picture gets warnings with the log off too, but not Qt's own
+		xlog_set_level(i, live ? lev : XLL_OFF, (i == XLG_GUI) ? XLL_OFF : qMin(lev, int(XLL_WARN)));
+	}
 
 	if (xlog_is_open() || console)
 		write_header();

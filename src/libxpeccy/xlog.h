@@ -42,7 +42,7 @@ enum {
 	XLG_COUNT
 };
 
-extern unsigned char xlog_lev[XLG_COUNT];
+extern unsigned char xlog_lev[XLG_COUNT];	// set by xlog_set_level
 
 #define xlog_on(grp, lev)	((unsigned)(lev) <= (unsigned)xlog_lev[grp])
 
@@ -82,6 +82,10 @@ int  xlog_open(const char* path);	// 1 on success
 void xlog_flush_early(void);
 void xlog_close(void);
 void xlog_set_console(int on);
+// a group's level for the file and the terminal, and the one for the hook below
+void xlog_set_level(int grp, int lev, int hook);
+// given each line within the hook's level: its text alone, in the thread that wrote it
+void xlog_set_hook(void (*fn)(int lev, const char* text));
 int  xlog_is_open(void);
 const char* xlog_path(void);
 

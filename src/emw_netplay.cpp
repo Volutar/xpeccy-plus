@@ -296,7 +296,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		const int secs = g.u8();
 		if (g.bad) return;
 		if (what == NPPA_ASKED) setMessage(" Asked the host for a pause ");
-		else if (what == NPPA_WAIT) setMessage(QString(" Ask again in %0 s ").arg(secs));
+		else if (what == NPPA_WAIT) setMessage(QString(" Ask again in %0 s ").arg(secs), 3.0, OSDT_ASK);
 		else if (what == NPPA_NO) setMessage(" The host said no ");
 		else if (what == NPPA_YOURS) setMessage(" Paused for you. Pause to go on ");
 		else setMessage(" Only the host can pause ");
@@ -514,7 +514,7 @@ void MainWin::netCardIn(const std::vector<uint8_t>& msg) {
 	if ((parts < of) && (now - netCardSaidAt < 250)) return;
 	netCardSaidAt = now;
 	setMessage(QString(" Receiving the host's SD card: %0 of %1 MB ").arg(QString::number(got / 1048576.0, 'f', 1),
-		QString::number(total / 1048576.0, 'f', 1)), (parts < of) ? 30.0 : 2.0);
+		QString::number(total / 1048576.0, 'f', 1)), (parts < of) ? 30.0 : 3.0, OSDT_CARD);
 }
 
 // host: a guest taking the card, in the status bar while it is on its way: what it was sent
@@ -758,7 +758,10 @@ void MainWin::netUpdate() {
 	netGoneIn(st);
 	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();	// the mouse went to another player
 	// parts of a card that came for a link now gone go too, with or without a STATE
-	if ((st.role != NP_ROLE_GUEST) || (st.state != NP_UP)) npc_guest_drop();
+	if ((st.role != NP_ROLE_GUEST) || (st.state != NP_UP)) {
+		npc_guest_drop();
+		osdLog.drop(OSDT_CARD);
+	}
 	if (np_sync_guest() && conf.zx->sdc->mem && conf.zx->sdc->mem->full)
 		netLeaveSaying(QString("Left the session. The machine wrote more to the host's SD card than fits here (%0 MB)").arg(NPC_HELD_MAX));
 	// the session: a guest says who it is once linked; it ends with the link, or for the

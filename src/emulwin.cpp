@@ -877,13 +877,13 @@ static void mac_cmd_disarm() {
 	for (auto& c : mac_cmd_tab) c.armed = 0;
 }
 
-// the machine takes keys: not paused (key: a key press reaches it paused too), not
-// held by the Debugger, its window or the virtual keyboard's in front
+// the machine takes keys: not paused or under the console (a key press, key, gets past both),
+// not held by the Debugger, its window or the virtual keyboard's in front
 static bool mac_mods_take(bool key) {
 	MainWin* win = mac_mod_win;
 	if (!win) return false;
 	QWidget* front = QApplication::activeWindow();
-	return (key || !conf.emu.pause) && !(conf.zx && conf.zx->flgDBG)
+	return (key || (!conf.emu.pause && !win->consoleDown())) && !(conf.zx && conf.zx->flgDBG)
 		&& (win->isActiveWindow() || (front && front->inherits("keyWindow")));
 }
 
@@ -1081,9 +1081,6 @@ MainWin::MainWin(QMainWindow* frm) {
 	cardReads[0] = cardReads[1] = 0;
 //	relskip = 0;
 
-	msgTimer = 0;
-	msg.clear();
-
 	shotFormat["bmp"] = SCR_BMP;
 	shotFormat["png"] = SCR_PNG;
 	shotFormat["jpg"] = SCR_JPG;
@@ -1133,7 +1130,10 @@ MainWin::MainWin(QMainWindow* frm) {
 	menuWatch(userMenu);
 	connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState st) {
 		bool away = (st != Qt::ApplicationActive);
-		if (away) scrView.keys.clear();	// their releases come elsewhere
+		if (away) {	// their releases come elsewhere
+			scrView.keys.clear();
+			conKeys.clear();
+		}
 		if (away == bool(conf.emu.pause & PR_FOCUS)) return;
 		if (away && !conf.pauseInactive) return;
 		pause(away, PR_FOCUS);
@@ -1695,6 +1695,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 			setMessage(QString(comp->msg));
 			comp->msg = NULL;
 		}
+		osdLog.takeWarnings();
 		watchMedia();
 		int resets = xUserResets.load();
 		if ((resets != snowResets) || (conf.macId != snowMac)) {
@@ -2395,6 +2396,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 			drawNetMarks(img);
 			drawInputOsd(img);
 			drawIcons(img);
+			osdLog.drawConsole(img, osdFont, size(), dpr);
 		}
 		QPainter(this).drawImage(0, 0, plainKept);
 		return;
@@ -2406,6 +2408,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 	drawNetMarks(pnt);
 	drawInputOsd(pnt);
 	drawIcons(pnt);
+	osdLog.drawConsole(pnt, osdFont, size(), widgetDpr(this));
 }
 
 // The same buffer as the GL path, scaled here instead. No smooth transform, so
@@ -2682,6 +2685,11 @@ void MainWin::paintGLView() {
 		QPainter over(glw);
 		drawNetMarks(over);
 	}
+	// after the picture was read for a video: the console is the user's alone
+	if (osdLog.visible()) {
+		QPainter over(glw);
+		osdLog.drawConsole(over, osdFont, size(), widgetDpr(this));
+	}
 }
 
 // This paint's frame as the chain is to see it: the texture shown, the ones before it
@@ -2956,7 +2964,6 @@ bool MainWin::recStart(const QString& file) {
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it
 #define SIGN_FADE_MS	500	// and any other sign
 #define SIGN_FADE_FROM	0.6	// how pale a sign turns as soon as it is over
-#define MSG_FADE_FRAMES	25	// the last frames of a message, fading
 #define REC_BLINK_MS	500
 
 // where the speed mode and the recording sign go
@@ -3158,10 +3165,12 @@ void MainWin::drawIcons(QPainter& pnt) {
 		snprintf(numbuf, sizeof(numbuf), " %.1f ", conf.vid.curfps);
 		drawText(&pnt, width() - textWidth(numbuf) - 5, 5, numbuf);
 	}
+	int cornerWide = 0;		// what the bottom right corner takes from the messages
 // put halt counter
 	if (conf.led.halt) {
 		snprintf(numbuf, sizeof(numbuf), " %d : %d ",comp->hCount, comp->fCount);
-		drawText(&pnt, width() - textWidth(numbuf) - 8, lineBottom, numbuf);
+		cornerWide = textWidth(numbuf) + 8;
+		drawText(&pnt, width() - cornerWide, lineBottom, numbuf);
 	}
 // put cpu clock, but only when it is not the one the machine ships with: it is
 // there to say a run was not on stock timings, and drops to the tick counter's
@@ -3169,23 +3178,15 @@ void MainWin::drawIcons(QPainter& pnt) {
 	double clk = xspeed_clock();
 	if (conf.led.clock && osd && (fabs(clk - comp->cpuFrq) > 1e-6)) {
 		snprintf(numbuf, sizeof(numbuf), " %.6g MHz ", clk);
-		drawText(&pnt, width() - textWidth(numbuf) - 8, conf.led.halt ? lineAbove : lineBottom, numbuf);
+		const int wide = textWidth(numbuf) + 8;
+		drawText(&pnt, width() - wide, conf.led.halt ? lineAbove : lineBottom, numbuf);
+		cornerWide = qMax(cornerWide, wide);
 	}
 // put messages
-	if (msgTimer > 0) {
-		if (conf.led.message) {
-			if (conf.led.fade && (msgTimer < MSG_FADE_FRAMES))	// its last moments, fading
-				pnt.setOpacity(double(msgTimer) / MSG_FADE_FRAMES);
-			drawText(&pnt, 5, lineBottom, msg);
-			pnt.setOpacity(1.0);
-		}
-		msgTimer--;
-		if (msgTimer == 0) {
-			msgHeld = false;
-			msg = msgNext;
-			msgTimer = msgNextTimer;
-			msgNextTimer = 0;
-		}
+	if (conf.led.message && !osdLog.isDown()) {
+		osdLog.drawStack(pnt, osdFont, size(), lineBottom + textHeight(), cornerWide, conf.led.fade, widgetDpr(this));
+	} else {
+		osdLog.dropStack();		// the console has them
 	}
 // end
 }
@@ -3799,17 +3800,9 @@ void addLed(int x, int y, QString name, int time) {
 	}
 }
 
-// hold: the message stays its time out, and the last one that comes meanwhile
-// shows after it - one the user must see, not lost under a routine one
-void MainWin::setMessage(QString str, double dur, bool hold) {
-	if (msgHeld && (msgTimer > 0) && !hold) {
-		msgNext = str;
-		msgNextTimer = (int)(dur * 50);
-		return;
-	}
-	msgHeld = hold;
-	msgTimer = (int)(dur * 50);
-	msg = str;
+// tag (OSDT_*): a message that steps, which changes its line
+void MainWin::setMessage(const QString& str, double secs, int tag) {
+	osdLog.add(str, secs, tag);
 }
 
 void MainWin::updateSatellites() {
@@ -5251,6 +5244,7 @@ void MainWin::initMachineMenus() {
 		m->addAction(cutById.value(XCUT_SCRWIN));
 		m->addAction(cutById.value(XCUT_SNDWIN));
 		m->addAction(cutById.value(XCUT_HEATWIN));
+		m->addAction(cutAct("Console", XCUT_CONSOLE));
 		m->addSeparator();
 		// a menu of its own under each Tools: one QMenu under two parents re-pops
 		QMenu* net = m->addMenu(QIcon(":/images/netplay.png"), "Netplay");
@@ -5925,7 +5919,7 @@ void MainWin::watchClock() {
 		macSeen = conf.macId;
 		return;
 	}
-	setMessage(QString(" %0 MHz (x%1) ").arg(xspeed_clock(), 0, 'g', 6).arg(comp->hwMul));
+	setMessage(QString(" %0 MHz (x%1) ").arg(xspeed_clock(), 0, 'g', 6).arg(comp->hwMul), 3.0, OSDT_CLOCK);
 	xlog(XLG_HW, XLL_INFO, "turbo x%g: CPU at %.2f MHz", comp->hwMul, xspeed_clock());
 }
 
@@ -6414,7 +6408,7 @@ void MainWin::setTurbo(int idx) {
 		xm_turbo_step(comp, idx);
 		emu_unlock();
 		setMessage(QString(" %0 MHz (x%1) ").arg(xspeed_clock(), 0, 'g', 6)
-			.arg(comp->turboStep));
+			.arg(comp->turboStep), 3.0, OSDT_CLOCK);
 	}
 }
 

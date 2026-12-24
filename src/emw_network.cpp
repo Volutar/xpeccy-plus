@@ -924,6 +924,12 @@ void MainWin::socketRead() {
 			if (gpuAsked || (conf.vid.shdTiming <= 0)) chain.timing(gpuAsked);
 		}
 		sock->write(chain.timeReport().toUtf8());
+	} else if (com == "message") {
+		// message TEXT: said over the picture
+		setMessage(prm.mid(1).join(" "));
+	} else if (com == "messages") {
+		// messages: what is over the picture now, and the console's lines
+		sock->write(osdLog.report().toUtf8());
 	} else if (com == "uistate") {
 		// uistate: what holds the input and where the picture goes - the modal window,
 		// the popup, the grabs, the window's state, the crop and the draw rectangle

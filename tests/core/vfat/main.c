@@ -3496,7 +3496,7 @@ int main(int argc, char** argv) {
 	if (getenv("VFLOG")) {		// what the volume does, on stderr
 		xlog_init();
 		xlog_flush_early();
-		xlog_lev[XLG_DISK] = XLL_DEBUG;
+		xlog_set_level(XLG_DISK, XLL_DEBUG, XLL_OFF);
 	}
 	if (getenv("VFTORT")) {		// one torture seed alone
 		torture = 1;

@@ -78,7 +78,7 @@ void flate_shown(long long now, int nsPerFrame, bool watched, bool fresh) {
 	if (now - windowStart < FLATE_WINDOW_NS) return;
 	long long busy = worstBusy.exchange(0, std::memory_order_relaxed);
 	if (lateCount > 0)
-		xlog(XLG_VIDEO, XLL_WARN, "video: %i frame%s late, worst %.1f ms (machine %.1f ms, window %.1f ms)",
+		xlog(XLG_VIDEO, XLL_INFO, "video: %i frame%s late, worst %.1f ms (machine %.1f ms, window %.1f ms)",
 			lateCount, (lateCount == 1) ? "" : "s", worstGap / 1e6, busy / 1e6, worstDelay / 1e6);
 	windowStart = now;
 	worstGap = 0;

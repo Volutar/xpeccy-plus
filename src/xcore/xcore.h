@@ -720,6 +720,7 @@ enum {
 	XCUT_VOL_DOWN,
 	XCUT_SMALLTEXT,
 	XCUT_BORDERLESS,
+	XCUT_CONSOLE,
 	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
@@ -835,7 +836,7 @@ xShortcut* find_shortcut_name(const char*);
 xShortcut* shortcut_tab();
 int shortcut_find(int, int, Qt::KeyboardModifiers);
 int hotkey_for(int, Qt::KeyboardModifiers, bool, bool* = nullptr);
-int hotkey_key(QKeyEvent*);
+int hotkey_key(QKeyEvent*, int grp = SCG_MAIN);
 int shortcut_event(int, QKeyEvent*);
 Qt::KeyboardModifiers xNativeMods(Qt::KeyboardModifiers);
 void hotkeys_default(int, int, QKeySequence*);
