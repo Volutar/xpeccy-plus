@@ -14,6 +14,8 @@ before that point is upstream's history and is not repeated here.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
+- **Console**: Shift+\` or Tools > Console opens a list of the messages from Xpeccy+ since it
+  started, with warnings and errors from the event log.
 
 ### Changed
 
@@ -21,7 +23,8 @@ before that point is upstream's history and is not repeated here.
   not opened anything from, or shortcuts that do not say where they lead or cannot be read.
 - **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
 - **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
-  sharp at any screen scale.
+  sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
+  one before it.
 
 ### Fixed
 
@@ -45,6 +48,8 @@ before that point is upstream's history and is not repeated here.
   used as a disk or card are left out the same way.
 - **Shift, Ctrl and Alt** on Windows now reach the machine at once. Before, they came up to 20 ms
   late, and a quick press could be missed.
+- **Keyboard**: a Spectrum key no longer gets stuck when you press Shift, Ctrl or Alt before letting
+  it go.
 - **Gamepads**: a fire button you hold no longer lets go when you release another button, or a
   Turbo one, set to the same fire.
 - **ZX Evolution (TSConf)**:
