@@ -2646,15 +2646,13 @@ void MainWin::paintGLView() {
 		grabScreen();
 		// the signs are the user's alone: the picture under REC is drawn again
 		int rec = ownSign;		// as drawIcons() just chose it
-		bool snow = !snowFall->isVisible();	// the snowfall draws it while up
+		bool snow = osdSigns.on(OsdSigns::SNOW) && !snowFall->isVisible();	// the snowfall draws it while up
 		QPainter top;
 		if ((rec != osd_none) || snow) top.begin(glw);
 		if (rec != osd_none) {
-			const qreal r = widgetDpr(this);
-			QRect slot = modeSlot();
+			const QRect at = signPx().adjusted(-1, -1, 1, 1);
 			top.beginNativePainting();
-			const QRect cut(int(slot.x() * r), int((height() - slot.bottom() - 1) * r),
-				int(slot.width() * r + 1), int(slot.height() * r + 1));
+			const QRect cut(at.x(), devSize().height() - at.y() - at.height(), at.width(), at.height());
 			glEnable(GL_SCISSOR_TEST);
 			glScissor(cut.x(), cut.y(), cut.width(), cut.height());
 			glClearColor(0, 0, 0, 1);
@@ -2954,10 +2952,7 @@ bool MainWin::recStart(const QString& file) {
 #define MODE_ICON_W	60	// at scale 1; the pictures are four times this
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
-#define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it
-#define SIGN_FADE_MS	500	// and any other sign
-#define SIGN_FADE_FROM	0.6	// how pale a sign turns as soon as it is over
-#define REC_BLINK_MS	500
+#define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it, any other sign SIGN_FADE_MS
 
 // where the speed mode and the recording sign go
 // the status bar has the rate, when it is there
@@ -2978,18 +2973,20 @@ QRect MainWin::modeSlot() {
 	return QRect(width() - wid - MODE_ICON_RIGHT, top, wid, wid * 3 / 5);
 }
 
+// the same in device pixels
+QRect MainWin::signPx() {
+	const QRect slot = modeSlot();
+	const qreal dpr = widgetDpr(this);
+	return QRect((QPointF(slot.topLeft()) * dpr).toPoint(), (QSizeF(slot.size()) * dpr).toSize());
+}
+
 // Scaled down smoothly, once a size: unsmoothed, slanted edges go ragged and a 1 px
 // line comes and goes
 void MainWin::drawSign(QPainter& pnt, int sign) {
-	const QRect slot = modeSlot();
-	const qreal dpr = widgetDpr(this);
-	const QSize px = (QSizeF(slot.size()) * dpr).toSize();
+	const QRect at = signPx();
 	QImage& img = osdFit[sign];
-	if (img.size() != px) img = osdImg[sign].scaled(px, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-	pnt.save();
-	pnt.setWorldTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr), true);	// at whole device pixels
-	pnt.drawImage(qRound(slot.x() * dpr), qRound(slot.y() * dpr), img);
-	pnt.restore();
+	if (img.size() != at.size()) img = osdImg[sign].scaled(at.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+	osd_put(pnt, at.topLeft(), img, widgetDpr(this));
 }
 
 // the speed mode, VCR style
@@ -3019,7 +3016,7 @@ int MainWin::recOsd() {
 	bool vid = (vrec_state() == VREC_RUN);
 	bool rzx = rzxr_on();
 	if (!vid && !rzx) return osd_none;
-	long long phase = QDateTime::currentMSecsSinceEpoch() / REC_BLINK_MS;
+	long long phase = QDateTime::currentMSecsSinceEpoch() / SIGN_BLINK_MS;
 	bool showRzx = rzx && (!vid || (phase & 2));
 	if (!(phase & 1)) return showRzx ? osd_rzx : osd_rec;
 	return (speedOsd() == osd_none) ? (showRzx ? osd_rzx_off : osd_rec_off) : osd_none;
@@ -3060,7 +3057,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 	Computer* comp = conf.zx;
 	shotTake();
 // the signs on the left
-	osdSigns.begin(modeSlot().top(), signScale(), widgetDpr(this));
+	osdSigns.begin(MODE_ICON_TOP, signScale(), widgetDpr(this));
 	// the snowflake: the game snows on after its notice
 	if (snowFall->isVisible() || snowSignOn()) osdSigns.show(OsdSigns::SNOW, sign_snow);
 	// the status bar has these, when it is there
@@ -3143,7 +3140,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 	// the picture has been read (see paintEvent)
 	ownSign = recOsd();
 	if ((ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
-		ownSign = ((now / REC_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
+		ownSign = ((now / SIGN_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
 	if ((ownSign != osd_none) && !vrec_wants_screen()) {
 		mode = ownSign;
 		fade = 1.0;
@@ -5044,9 +5041,9 @@ void MainWin::snowRestart() {
 	}
 }
 
-// after the notice, while it snows; the snowfall draws it while up
+// after the notice, while it snows
 bool MainWin::snowSignOn() {
-	return snowNoted && !snowFall->isVisible() && snow_now();
+	return snowNoted && snow_now();
 }
 
 // The notice gone without a button: finished, so its tick counts.

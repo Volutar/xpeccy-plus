@@ -3992,7 +3992,7 @@ Right-click resets to the style color</string>
                    </font>
                   </property>
                   <property name="text">
-                   <string>Disk or SD card: green read, red write</string>
+                   <string>Green on a read, red on a write</string>
                   </property>
                  </widget>
                 </item>

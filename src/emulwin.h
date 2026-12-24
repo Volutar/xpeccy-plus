@@ -601,6 +601,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void drawPicture(bool wide = false, bool soft = false, const QVector<QRect>* cuts = nullptr);
 		double signScale();
 		QRect modeSlot();
+		QRect signPx();
 		void drawSign(QPainter&, int);
 		int speedOsd();
 		int recOsd();
