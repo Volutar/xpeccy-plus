@@ -59,7 +59,11 @@ before that point is upstream's history and is not repeated here.
     are cut off. How many fit depends on the video mode and on how much the CPU uses the memory.
   - DMA now runs as fast as on the real machine while the picture is drawn: a little slower with
     the graphics on, faster with them turned off.
-- **Crisp Text**: T, 1, s and х in some e-zines are drawn right again.
+- **Crisp Text**:
+  - T, 1, s and х in some e-zines are drawn right again.
+  - N in the e-zine Body is no longer drawn as b, and ^ has a sharp point.
+  - The first letter of a line that starts at the screen's left edge is now redrawn too.
+  - The Independent Faraon Text Editor's text is now redrawn in full, with its w, W and Ж.
 
 ## 2026.12.1 - 2026-12-22
 

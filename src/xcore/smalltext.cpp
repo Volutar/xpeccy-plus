@@ -196,7 +196,7 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 namespace {
 
 struct Cell {
-	int x;
+	int x;		// -1: the left edge cell, a letter the screen's edge cuts by its gap column, drawn from half-dot 2
 	uint8_t key[8];
 	uint64_t hash;
 	uint16_t rows[8];
@@ -283,15 +283,20 @@ int ones(uint8_t v) {
 	return (v + (v >> 4)) & 0x0f;
 }
 
-// the cell of pitch p at x of the band at line y, a byte a line from bit 7; its dots
-int cell_key(const Screen& s, int y, int x, int p, uint8_t* key) {
+// the 64 dots of a line from x on, from bit 63; x = -1 (the left edge cell): the dot left of the screen blank
+uint64_t dots_from(const uint64_t* b, int x) {
+	if (x < 0) return b[0] >> 1;
 	const int w = x >> 6;
 	const int sh = x & 63;
+	return sh ? ((b[w] << sh) | (b[w + 1] >> (64 - sh))) : b[w];
+}
+
+// the cell of pitch p at x of the band at line y, a byte a line from bit 7; its dots
+int cell_key(const Screen& s, int y, int x, int p, uint8_t* key) {
 	const uint8_t mask = (uint8_t)(0xff00 >> p);
 	int n = 0;
 	for (int r = 0; r < 8; r++) {
-		const uint64_t* b = s.bits[y + r];
-		const uint64_t v = sh ? ((b[w] << sh) | (b[w + 1] >> (64 - sh))) : b[w];
+		const uint64_t v = dots_from(s.bits[y + r], x);
 		key[r] = (uint8_t)(v >> 56) & mask;
 		n += ones(key[r]);
 	}
@@ -312,15 +317,14 @@ const Scan& scan_row(xStxtWork& w, const stxtFont& f, int y, int ph) {
 	static const uint8_t flips[4][2] = {{0, 0}, {1, 1}, {0, 1}, {1, 0}};
 	sc.unknown = 0;
 	sc.cells.clear();
-	for (int x = ph; x + p <= STXT_W; x += p) {
-		const int bw = x >> 6;
-		const int bs = x & 63;
-		const uint64_t* bb = s.bandBits[y];
-		if (!(((bs ? ((bb[bw] << bs) | (bb[bw + 1] >> (64 - bs))) : bb[bw]) >> (64 - p)))) continue;
+	// the last phase from x = -1, the left edge cell: a gap-last font's line from column 0, its gap off screen
+	for (int x = (ph == p - 1) ? -1 : ph; x + p <= STXT_W; x += p) {
+		if (!(dots_from(s.bandBits[y], x) >> (64 - p))) continue;
 		Cell c;
 		c.x = x;
 		int n = cell_key(s, y, x, p, c.key);
 		if ((n < 3) || (n > 8 * p - 3)) continue;
+		if ((x < 0) && c.key[0] && c.key[7]) continue;		// a left edge cell inked top and bottom: a block or a frame, not a letter
 		c.hash = stxt_hash(c.key);
 		c.split = ((x + p - 1) / 8 != x / 8) ? 8 - (x % 8) : p;
 		const uint8_t right = (uint8_t)(full & (0xff >> c.split));
@@ -351,7 +355,7 @@ const Scan& scan_row(xStxtWork& w, const stxtFont& f, int y, int ph) {
 			fd.valid = true;
 		}
 		if (!g) {
-			sc.unknownX[sc.unknown++] = x;
+			if (x >= 0) sc.unknownX[sc.unknown++] = x;		// an unknown left edge cell is passed over: no band refused for it
 			continue;
 		}
 		memcpy(c.rows, g->rows, sizeof(c.rows));
@@ -384,6 +388,11 @@ int letters_in(const Cell* c, size_t n, bool drawn = false) {
 	return letters;
 }
 
+// a reading's cells less a left edge cell: a tie with another phase keeps the earlier one
+int weighed(const std::vector<Cell>& c) {
+	return (int)c.size() - ((!c.empty() && (c[0].x < 0)) ? 1 : 0);
+}
+
 // the band at phase ph: its unknown cells (0: read whole), -1 if more than a pointer's; seen: known; stop: met
 int read_row(xStxtWork& w, const stxtFont& f, int y, int ph, bool wide, std::vector<Cell>& cells, int* seen,
 	bool* stop) {
@@ -392,6 +401,8 @@ int read_row(xStxtWork& w, const stxtFont& f, int y, int ph, bool wide, std::vec
 	cells = sc.cells;
 	*seen = (int)cells.size();
 	for (const Cell& c : cells) *stop = *stop || (c.script == 6);
+	// the left edge cell before an unknown one is a wide letter's left part (Cyrillic De): the band reads without it
+	if ((cells.size() > 1) && (cells[0].x < 0) && sc.unknown && (sc.unknownX[0] < cells[1].x)) cells.erase(cells.begin());
 	if (letters_in(cells.data(), cells.size()) < 2) cells.clear();		// bar edges only: no text
 	if (!sc.unknown) return 0;
 	if (cells.size() < 4 * STXT_UNKNOWN) return -1;
@@ -440,7 +451,8 @@ int read_mixed(xStxtWork& w, const stxtFont& f, int y, std::vector<Cell>& cells,
 			size_t j = i + 1;
 			while ((u < unknown) && (unknownX[u] < got[i].x)) u++;
 			while ((j < got.size()) && !((u < unknown) && (unknownX[u] < got[j].x))) j++;
-			if (letters_in(&got[i], j - i) >= STXT_PIECE) {
+			const size_t e0 = (got[i].x < 0) ? 1 : 0;		// the left edge cell is no letter of a piece
+			if (letters_in(&got[i] + e0, j - i - e0) >= STXT_PIECE) {
 				Run r = {got[i].x, got[j - 1].x + p, ph, m.all.size(), m.all.size() + (j - i)};
 				m.all.insert(m.all.end(), got.begin() + i, got.begin() + j);
 				m.runs.push_back(r);
@@ -459,7 +471,9 @@ int read_mixed(xStxtWork& w, const stxtFont& f, int y, std::vector<Cell>& cells,
 		int k = (int)i;
 		while ((k > 0) && (m.runs[k - 1].to > m.runs[i].from)) k--;
 		m.before[i] = k;
-		m.most[i + 1] = std::max(m.most[i], (int)(m.runs[i].end - m.runs[i].first) + m.most[k]);
+		// a piece from the left edge cell weighs a cell less: one as long at another phase is the reading
+		const int edge = (m.all[m.runs[i].first].x < 0) ? 1 : 0;
+		m.most[i + 1] = std::max(m.most[i], (int)(m.runs[i].end - m.runs[i].first) - edge + m.most[k]);
 	}
 	m.pick.clear();
 	for (size_t i = n; i > 0; ) {
@@ -488,7 +502,8 @@ int read_mixed(xStxtWork& w, const stxtFont& f, int y, std::vector<Cell>& cells,
 		}
 		if ((mostBlank < 2) && !mostInk && m.all[pick[i]->first].gap) return -1;
 	}
-	bool covered[STXT_W] = {};
+	bool coveredAt[STXT_W + 1] = {};
+	bool* covered = coveredAt + 1;		// from x = -1, the left edge cell
 	for (const Run* r : pick) {
 		for (int x = r->from; x < r->to; x++) covered[x] = true;
 		cells.insert(cells.end(), m.all.begin() + r->first, m.all.begin() + r->end);
@@ -508,13 +523,13 @@ int read_mixed(xStxtWork& w, const stxtFont& f, int y, std::vector<Cell>& cells,
 	if (std::unique(m.kinds.begin(), m.kinds.end()) - m.kinds.begin() < STXT_PIECES_KINDS) return -1;
 	// between the pieces and past them, a run of ink to two blank columns: read where one phase knows all of it
 	m.gaps.clear();
-	m.gaps.push_back(std::make_pair(0, pick.front()->from));
+	m.gaps.push_back(std::make_pair(-1, pick.front()->from));		// the left edge cell may start it
 	for (size_t i = 1; i < pick.size(); i++) m.gaps.push_back(std::make_pair(pick[i - 1]->to, pick[i]->from));
 	m.gaps.push_back(std::make_pair(pick.back()->to, (int)STXT_W));
 	for (const std::pair<int, int>& gp : m.gaps) {
 		const int g0 = gp.first;
 		const int g1 = gp.second;
-		for (int a = g0; a < g1; ) {
+		for (int a = std::max(g0, 0); a < g1; ) {
 			if (!colInk[a]) {
 				a++;
 				continue;
@@ -628,7 +643,7 @@ bool line_at(const uint32_t* in, int y, int i, uint32_t col) {
 
 // a line of the cell running on two lines past the band: box drawing, left as drawn to meet the next rows
 bool runs_on(const Screen& s, const uint32_t* in, int y, const Cell& c, int p) {
-	for (int i = c.x; i < c.x + p; i++) {
+	for (int i = std::max(c.x, 0); i < c.x + p; i++) {
 		const uint8_t f = ((i - c.x < c.split) ? c.flipL : c.flipR) ? 1 : 0;
 		const uint32_t ct = in[y * STXT_W + i];
 		const uint32_t cb = in[(y + 7) * STXT_W + i];
@@ -660,7 +675,7 @@ void pair_rules(const Screen& s, const stxtFont& f, int y, std::vector<Cell>& ce
 		const size_t n = cells.size();
 		for (size_t i = 0; i < n; i++) {
 			const int x = cells[i].x;
-			if ((x < p) || (col0[i] != r.mask)) continue;
+			if ((x < p - 1) || (col0[i] != r.mask)) continue;		// the cell before may be the left edge cell
 			if (std::find(r.except.begin(), r.except.end(), cells[i].hash) != r.except.end()) continue;
 			uint8_t prev[8];
 			cell_key(s, y, x - p, p, prev);
@@ -759,11 +774,38 @@ void choose(const stxtFont& f, std::vector<Cell>& cells, const int* screen) {
 	}
 }
 
+// a left edge cell's twin row folded: half-dot 1, off screen, onto 2 and 2 onto 3 (f not F, o not D)
+uint16_t edge_fold(uint16_t v) {
+	const uint16_t left = (v >> 14) & 1;
+	const uint16_t first = ((v >> 13) | (v >> 12)) & 1;
+	v &= (uint16_t)~(3u << 12);
+	return (uint16_t)(v | (left << 13) | (first << 12));
+}
+
+// the runs of ink of a twin's row from half-dot from on
+int ink_runs(uint16_t v, int from) {
+	v &= (uint16_t)((1u << (16 - from)) - 1);
+	int n = 0;
+	for (uint16_t s = v & (uint16_t)~(v >> 1); s; s &= (uint16_t)(s - 1)) n++;
+	return n;
+}
+
+// a left edge letter (open) with twin ink off screen is folded, if no row loses a gap (W, M, the Cyrillic sha)
+bool folds(const Cell& c) {
+	if ((c.x >= 0) || !c.open) return false;
+	bool cut = false;
+	for (int r = 0; r < 8; r++) cut = cut || ((c.rows[r] >> 14) & 1);
+	if (!cut) return false;
+	for (int r = 0; r < 8; r++)
+		if (ink_runs(edge_fold(c.rows[r]), 2) != ink_runs(c.rows[r], 1)) return false;
+	return true;
+}
+
 // a band cutting a row of text: more than a quarter of its cells with ink past its top or bottom line
 bool band_cut(const Screen& s, int y, const std::vector<Cell>& cells, int p) {
 	int cut = 0;
 	for (const Cell& c : cells) {
-		for (int i = c.x; i < c.x + p; i++) {
+		for (int i = std::max(c.x, 0); i < c.x + p; i++) {
 			if (((y > 0) && s.dot[y][i] && s.dot[y - 1][i]) || ((y + 8 < STXT_H) && s.dot[y + 7][i] && s.dot[y + 8][i])) {
 				cut++;
 				break;
@@ -928,6 +970,7 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 			best[y].clear();
 			bestFont[y] = NULL;
 			bool whole = false;
+			int bestW = 0;		// best[y] weighed
 			int seen[STXT_FONTS] = {};
 			for (int fi = 0; fi < STXT_FONTS; fi++) {
 				const stxtFont& f = fonts[fi];
@@ -936,12 +979,15 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 				std::vector<Cell>& mine = w.mine;
 				mine.clear();
 				bool mineWhole = false;
+				int mineW = 0;
 				for (int ph = 0; ph < f.pitch; ph++) {
 					int n = 0;
 					const int unknown = read_row(w, f, y, ph, wide, cells, &n, &stop);
 					seen[fi] += n;
-					if ((unknown >= 0) && (cells.size() >= 2) && (cells.size() > mine.size())) {
+					const int cellsW = weighed(cells);
+					if ((unknown >= 0) && (cells.size() >= 2) && (cellsW > mineW)) {
 						mine.swap(cells);
+						mineW = cellsW;
 						mineWhole = (unknown == 0);
 					}
 				}
@@ -949,8 +995,9 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 					seen[fi] = 0;
 					continue;
 				}
-				if (mine.size() > best[y].size()) {
+				if (mineW > bestW) {
 					best[y].swap(mine);
+					bestW = mineW;
 					bestFont[y] = &f;
 					whole = mineWhole;
 				}
@@ -1046,33 +1093,36 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 			const int ra = y / 8;
 			const int rb = (y + 7) / 8;
 			if (s.other[ra][ca] || s.other[ra][cb] || s.other[rb][ca] || s.other[rb][cb]) continue;
+			const int h0 = (c.x < 0) ? 2 : 0;		// the left edge cell: no half-dot left of the screen
 			// the 8x8 cells holding the glyph's own dots: a twin's ink elsewhere takes the glyph's colour
 			bool own[2][2] = {{false, false}, {false, false}};
 			for (int r = 0; r < 8; r++) {
 				const int k = (y + r) / 8 - y / 8;
-				for (int i = 0; i < p; i++)
+				for (int i = h0 / 2; i < p; i++)
 					if (s.dot[y + r][c.x + i]) own[k][((c.x + i) / 8 == ca) ? 0 : 1] = true;
 			}
+			const bool fold = folds(c);
 			for (int r = 0; r < 8; r++) {
 				// a twin's ink over a cell of one colour takes the ink of the glyph's other cell, else the row's
 				const int cy = (y + r) / 8;
 				const bool* mine = own[cy - y / 8];
 				const bool spareOk = s.inked[cy][ca] || s.inked[cy][cb] || s.rowInked[cy];
 				const uint32_t spare = s.inked[cy][ca] ? s.ink[cy][ca] : s.inked[cy][cb] ? s.ink[cy][cb] : s.rowInk[cy];
-				const uint16_t v = c.rows[r];
-				uint32_t* dst = pic + (size_t)(y0 + y + r) * stride + x0 + 2 * c.x;
-				for (int h = 0; h < 2 * p; h++) {
+				const uint16_t v = fold ? edge_fold(c.rows[r]) : c.rows[r];
+				uint32_t* dst = pic + (size_t)(y0 + y + r) * stride + x0;		// the cell at dst[2 * c.x]
+				for (int h = h0; h < 2 * p; h++) {
+					uint32_t& px = dst[2 * c.x + h];
 					const int cx = (c.x + h / 2) / 8;
 					const bool flip = (h / 2 < c.split) ? c.flipL : c.flipR;
 					const int side = (cx == ca) ? 0 : 1;
 					if ((((v >> (15 - h)) & 1) != 0) == flip) {
-						dst[h] = s.paper[cy][cx];
+						px = s.paper[cy][cx];
 					} else if (!c.flipL && !c.flipR && (ca != cb) && !mine[side] && mine[side ^ 1] && s.inked[cy][side ? ca : cb]) {
-						dst[h] = s.ink[cy][side ? ca : cb];
+						px = s.ink[cy][side ? ca : cb];
 					} else if (s.inked[cy][cx]) {
-						dst[h] = s.ink[cy][cx];
+						px = s.ink[cy][cx];
 					} else if (spareOk) {
-						dst[h] = spare;
+						px = spare;
 					}
 				}
 			}
