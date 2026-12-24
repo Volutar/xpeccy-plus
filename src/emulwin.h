@@ -37,6 +37,7 @@ class QPushButton;
 #include "vkeyboard.h"
 #include "osdfont.h"
 #include "osdlog.h"
+#include "osdsigns.h"
 #include "xgui/inputosd.h"
 #include "xgui/bezelskin.h"
 #include "xgui/bezelsheet.h"
@@ -80,14 +81,6 @@ void win_mods_msg(void* message);	// from a window's nativeEvent()
 inline qreal widgetDpr(const QWidget* w) {
 	return w->devicePixelRatioF();
 }
-
-enum {
-	led_kbd = 0,
-	led_joy,
-	led_mouse,
-	led_wav,
-	leds_count
-};
 
 // The lights of the tape, the drives and the inputs, in the status bar and over the picture.
 // Each READ right after its IDLE.
@@ -541,8 +534,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int timid;
 		int secid;
 		int cmsid;
-		QImage leds[leds_count];
 		QImage osdImg[osd_count];
+		QImage osdFit[osd_count];	// at the size drawn
+		OsdSigns osdSigns;
 		int ownSign = osd_none;	// recording or playing: kept out of a video of the window
 		xInputOsd inputOsd;
 		// the snow notice: once per image, over the shaded picture
@@ -556,7 +550,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QImage plainKept;		// no GL: the picture under the snow, drawn once a frame
 		void snowNotice();
 		void snowBoxEnd();
-		QPoint snowSignAt();
 		bool snowSignOn();
 		void snowImageIs(const QString&, int src);
 		void snowRestart();
@@ -606,7 +599,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int rzxContStage = 0;		// Open and Continue: 1 waits for the playback, 2 for the run to its end
 		void grabScreen();
 		void drawPicture(bool wide = false, bool soft = false, const QVector<QRect>* cuts = nullptr);
+		double signScale();
 		QRect modeSlot();
+		QRect signPx();
 		void drawSign(QPainter&, int);
 		int speedOsd();
 		int recOsd();

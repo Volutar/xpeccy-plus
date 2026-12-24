@@ -1048,7 +1048,7 @@ MainWin::MainWin(QMainWindow* frm) {
 	// setAutoFillBackground(false);
 	paintOwed = 0;
 	snowFall = new xSnowFall(this);
-	snowFall->signAt = [this]() {return snowSignAt();};
+	snowFall->drawSign = [this](QPainter& pnt) {osdSigns.paintSnow(pnt);};
 	conf.emu.pause = 0;
 	scrCounter = 0;
 	scrInterval = 0;
@@ -1087,10 +1087,6 @@ MainWin::MainWin(QMainWindow* frm) {
 	shotFormat["scr"] = SCR_SCR;
 	shotFormat["hobeta"] = SCR_HOB;
 
-	leds[led_kbd].load(":/images/scanled.png");
-	leds[led_joy].load(":/images/joystick.png");
-	leds[led_mouse].load(":/images/mouse.png");
-	leds[led_wav].load(":/images/wav.png");
 	osdImg[osd_fast].load(":/images/osd-time-fast.png");
 	osdImg[osd_rewind].load(":/images/osd-time-rewind.png");
 	osdImg[osd_pause].load(":/images/osd-time-pause.png");
@@ -1103,8 +1099,6 @@ MainWin::MainWin(QMainWindow* frm) {
 		osdImg[osd_ffwd + i].load(QString(":/images/osd-time-ffwd%0.png").arg(xtime_ffwd_signs[i]));
 	for (int i = 0; xtime_slow_signs[i]; i++)
 		osdImg[osd_slow + i].load(QString(":/images/osd-time-slow%0.png").arg(xtime_slow_signs[i]));
-	for (QImage& img : osdImg)
-		img.setDevicePixelRatio(2);	// drawn at half its size, sharp on a HiDPI screen
 
 //	conf.joy.gpad->open(); // conf.joy.curName);
 
@@ -2652,15 +2646,13 @@ void MainWin::paintGLView() {
 		grabScreen();
 		// the signs are the user's alone: the picture under REC is drawn again
 		int rec = ownSign;		// as drawIcons() just chose it
-		bool snow = snowSignOn();
+		bool snow = osdSigns.on(OsdSigns::SNOW) && !snowFall->isVisible();	// the snowfall draws it while up
 		QPainter top;
 		if ((rec != osd_none) || snow) top.begin(glw);
 		if (rec != osd_none) {
-			const qreal r = widgetDpr(this);
-			QRect slot = modeSlot();
+			const QRect at = signPx().adjusted(-1, -1, 1, 1);
 			top.beginNativePainting();
-			const QRect cut(int(slot.x() * r), int((height() - slot.bottom() - 1) * r),
-				int(slot.width() * r + 1), int(slot.height() * r + 1));
+			const QRect cut(at.x(), devSize().height() - at.y() - at.height(), at.width(), at.height());
 			glEnable(GL_SCISSOR_TEST);
 			glScissor(cut.x(), cut.y(), cut.width(), cut.height());
 			glClearColor(0, 0, 0, 1);
@@ -2679,7 +2671,7 @@ void MainWin::paintGLView() {
 			top.endNativePainting();
 			drawSign(top, rec);
 		}
-		if (snow) snowFall->drawSign(top, snowSignAt());
+		if (snow) osdSigns.paintSnow(top);
 	}
 	if (marksAfter && !netMarkOf.isEmpty()) {
 		QPainter over(glw);
@@ -2957,14 +2949,10 @@ bool MainWin::recStart(const QString& file) {
 	return false;
 }
 
-#define MODE_ICON_W	60	// the pictures are twice this
+#define MODE_ICON_W	60	// at scale 1; the pictures are four times this
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
-#define SNOW_SIGN_BESIDE_LEDS	32	// the snow sign, clear of the LED column
-#define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it
-#define SIGN_FADE_MS	500	// and any other sign
-#define SIGN_FADE_FROM	0.6	// how pale a sign turns as soon as it is over
-#define REC_BLINK_MS	500
+#define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it, any other sign SIGN_FADE_MS
 
 // where the speed mode and the recording sign go
 // the status bar has the rate, when it is there
@@ -2972,18 +2960,33 @@ bool MainWin::fpsOsd() {
 	return conf.led.fps && !statusBar->isVisible();
 }
 
-QRect MainWin::modeSlot() {
-	const int top = fpsOsd() ? MODE_ICON_TOP + textHeight() + MODE_ICON_TOP : MODE_ICON_TOP;
-	return QRect(width() - MODE_ICON_W - MODE_ICON_RIGHT, top, MODE_ICON_W, MODE_ICON_W * 3 / 5);
+// The signs go by the picture's height: smaller in a 1x window, where the border is
+// narrow, larger from 3x up and in fullscreen
+double MainWin::signScale() {
+	const int h = height();
+	return (h < 360) ? 2.0 / 3 : (h < 720) ? 1.0 : (h < 1200) ? 1.5 : 2.0;
 }
 
-// A sign is drawn at half its pixels on a 100 % screen. Unsmoothed, that took every
-// other pixel: slanted edges went ragged and a 1 px line came and went.
+QRect MainWin::modeSlot() {
+	const int top = fpsOsd() ? MODE_ICON_TOP + textHeight() + MODE_ICON_TOP : MODE_ICON_TOP;
+	const int wid = qRound(MODE_ICON_W * signScale());
+	return QRect(width() - wid - MODE_ICON_RIGHT, top, wid, wid * 3 / 5);
+}
+
+// the same in device pixels
+QRect MainWin::signPx() {
+	const QRect slot = modeSlot();
+	const qreal dpr = widgetDpr(this);
+	return QRect((QPointF(slot.topLeft()) * dpr).toPoint(), (QSizeF(slot.size()) * dpr).toSize());
+}
+
+// Scaled down smoothly, once a size: unsmoothed, slanted edges go ragged and a 1 px
+// line comes and goes
 void MainWin::drawSign(QPainter& pnt, int sign) {
-	pnt.save();
-	pnt.setRenderHint(QPainter::SmoothPixmapTransform, true);
-	pnt.drawImage(modeSlot().topLeft(), osdImg[sign]);
-	pnt.restore();
+	const QRect at = signPx();
+	QImage& img = osdFit[sign];
+	if (img.size() != at.size()) img = osdImg[sign].scaled(at.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+	osd_put(pnt, at.topLeft(), img, widgetDpr(this));
 }
 
 // the speed mode, VCR style
@@ -3013,7 +3016,7 @@ int MainWin::recOsd() {
 	bool vid = (vrec_state() == VREC_RUN);
 	bool rzx = rzxr_on();
 	if (!vid && !rzx) return osd_none;
-	long long phase = QDateTime::currentMSecsSinceEpoch() / REC_BLINK_MS;
+	long long phase = QDateTime::currentMSecsSinceEpoch() / SIGN_BLINK_MS;
 	bool showRzx = rzx && (!vid || (phase & 2));
 	if (!(phase & 1)) return showRzx ? osd_rzx : osd_rec;
 	return (speedOsd() == osd_none) ? (showRzx ? osd_rzx_off : osd_rec_off) : osd_none;
@@ -3053,44 +3056,27 @@ void MainWin::shotTake() {
 void MainWin::drawIcons(QPainter& pnt) {
 	Computer* comp = conf.zx;
 	shotTake();
-// put leds
-// keyboard
-	// ALF is a ZX with no keyboard at all, so the test is keyp
-	if (conf.led.keys && comp->hw->keyp) {
-		pnt.drawImage(3, 10, leds[led_kbd]);
-		if (~comp->keyb->port & 0x01) pnt.fillRect(3 + 3, 10 + 17, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x02) pnt.fillRect(3 + 3, 10 + 14, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x04) pnt.fillRect(3 + 3, 10 + 11, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x08) pnt.fillRect(3 + 3, 10 + 8, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x80) pnt.fillRect(3 + 12, 10 + 17, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x40) pnt.fillRect(3 + 12, 10 + 14, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x20) pnt.fillRect(3 + 12, 10 + 11, 8, 2, Qt::gray);
-		if (~comp->keyb->port & 0x10) pnt.fillRect(3 + 12, 10 + 8, 8, 2, Qt::gray);
-	}
-	comp->keyb->port = 0xff;
+// the signs on the left
+	osdSigns.begin(MODE_ICON_TOP, signScale(), widgetDpr(this));
+	// the snowflake: the game snows on after its notice
+	if (snowFall->isVisible() || snowSignOn()) osdSigns.show(OsdSigns::SNOW, sign_snow);
 	// the status bar has these, when it is there
 	bool osd = !statusBar->isVisible();
-// joystick
-	if (comp->joy->used) {
-		joySeen = true;
-		if (conf.led.joy && osd) pnt.drawImage(3, 30, leds[led_joy]);
-		comp->joy->used = 0;
-	}
-// mouse
-	if (comp->mouse->used) {
-		mouseReadAt = paceClockNs();
-		mouseSeen = true;
-		if (conf.led.mouse && osd) pnt.drawImage(3, 50, leds[led_mouse]);
-		comp->mouse->used = 0;
-	}
-// tape and disc: as the last look at the lights found them (lightLook), blinking the same way;
+// tape and discs: as the last look at the lights found them (lightLook), blinking the same way;
 // a drive's number as presentFrame() read it
-	if (conf.led.tape && osd) {
-		if ((tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI))
-			pnt.drawPixmap(3, 70, sbPix[tapeLight]);
+	if (conf.led.tape && osd && (tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI)) {
+		static const int pic[4] = {sign_tape, sign_tape_rec, sign_tape_hi, sign_tape_rec_hi};	// from SB_TAPE_RD on
+		osdSigns.show(OsdSigns::TAPE, pic[tapeLight - SB_TAPE_RD], sbPix[tapeLight]);
 	}
-	if (conf.led.disk && osd && (diskOsd >= 0))
-		pnt.drawPixmap(3, 90, diskLightPix(diskOsd));
+	if (conf.led.disk && osd) {
+		if (diskOsd >= 0) {
+			int st = diskLight[diskOsd];
+			osdSigns.show(OsdSigns::DISK, (st == SB_DISK_WR) ? sign_disk_wr : (st == SB_DISK_RD) ? sign_disk : sign_disk_run,
+				diskLightPix(diskOsd), diskTrk[diskOsd]);
+		}
+		if ((cardLight == SB_CARD_RD) || (cardLight == SB_CARD_WR))
+			osdSigns.show(OsdSigns::CARD, (cardLight == SB_CARD_WR) ? sign_card_wr : sign_card, sbPix[cardLight]);
+	}
 	// kept for the next look at the lights; the motor only of the drive the controller has (the
 	// Beta's HLD turns every drive's)
 	for (int i = 0; i < 4; i++) {
@@ -3101,13 +3087,27 @@ void MainWin::drawIcons(QPainter& pnt) {
 		flp->rd = 0;
 		flp->wr = 0;
 	}
-// waveout
-	if (conf.snd.wavout) {
-		pnt.drawImage(3, 110, leds[led_wav]);
+// joystick
+	if (comp->joy->used) {
+		joySeen = true;
+		if (conf.led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
+		comp->joy->used = 0;
 	}
-// the snowflake: the game snows on after its notice
-	if (snowSignOn() && !vrec_wants_screen())
-		snowFall->drawSign(pnt, snowSignAt());
+// mouse
+	if (comp->mouse->used) {
+		mouseReadAt = paceClockNs();
+		mouseSeen = true;
+		if (conf.led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse, sbPix[SB_MOUSE_READ]);
+		comp->mouse->used = 0;
+	}
+// keyboard: ALF is a ZX with no keyboard at all, so the test is keyp
+	if (conf.led.keys && comp->hw->keyp)
+		osdSigns.show(OsdSigns::KEYS, sign_keys, QPixmap(), ~comp->keyb->port & 0xff);
+	comp->keyb->port = 0xff;
+// waveout
+	if (conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
+	osdSigns.paint(pnt, conf.led.fade);
+	if (!snowFall->isVisible() && !vrec_wants_screen()) osdSigns.paintSnow(pnt);
 // put the speed mode, VCR style, clear of the fps readout
 	int mode = speedOsd();
 	// A sign whose state is over fades away rather than blinking out - pale at
@@ -3140,7 +3140,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 	// the picture has been read (see paintEvent)
 	ownSign = recOsd();
 	if ((ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
-		ownSign = ((now / REC_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
+		ownSign = ((now / SIGN_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
 	if ((ownSign != osd_none) && !vrec_wants_screen()) {
 		mode = ownSign;
 		fade = 1.0;
@@ -5041,18 +5041,9 @@ void MainWin::snowRestart() {
 	}
 }
 
-// Mirrors the speed sign, or beside the LED column while the settings let it show anything.
-QPoint MainWin::snowSignAt() {
-	Computer* comp = conf.zx;
-	bool osd = !statusBar->isVisible();
-	bool leds = (conf.led.keys && comp && comp->hw->keyp)
-		|| (osd && (conf.led.joy || conf.led.mouse || conf.led.tape || conf.led.disk));
-	return QPoint(leds ? SNOW_SIGN_BESIDE_LEDS : MODE_ICON_RIGHT, modeSlot().top());
-}
-
-// after the notice, while it snows; the snowfall draws it while up
+// after the notice, while it snows
 bool MainWin::snowSignOn() {
-	return snowNoted && !snowFall->isVisible() && snow_now();
+	return snowNoted && snow_now();
 }
 
 // The notice gone without a button: finished, so its tick counts.

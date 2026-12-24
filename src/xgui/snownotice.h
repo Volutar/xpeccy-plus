@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QWidget>
-#include <QImage>
 #include <QPixmap>
 #include <QElapsedTimer>
 #include <QPointer>
@@ -15,14 +14,13 @@ class QPainter;
 // Over the picture while the snow notice is up: the picture shaded, snow
 // falling on it, a snowflake sign blinking in the corner. It ticks at the
 // screen's rate (60 Hz at most) only while shown; hidden, it costs nothing.
-// After the notice the window draws the sign alone, with drawSign().
+// After the notice the window draws the sign alone.
 class xSnowFall : public QWidget {
 	public:
 		xSnowFall(QWidget* parent);
 		void start();
 		void stop();
-		std::function<QPoint()> signAt;	// the sign's top left, asked at every paint
-		void drawSign(QPainter&, QPoint at);	// blinking by the wall clock
+		std::function<void(QPainter&)> drawSign;	// the window's, at every paint
 	protected:
 		void paintEvent(QPaintEvent*) override;
 		void timerEvent(QTimerEvent*) override;
@@ -39,7 +37,6 @@ class xSnowFall : public QWidget {
 		};
 		std::vector<Flake> flakes;
 		std::vector<QPixmap> sprites[3];
-		QImage sign[2];
 		qreal spriteDpr;
 		int tid;
 		QElapsedTimer clock;
