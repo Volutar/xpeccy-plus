@@ -1358,6 +1358,9 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	pbExpert->setToolTip(tr("Where each file starts, how much of it is read, and where it goes"));
 	connect(pbExpert, SIGNAL(released()), this, SLOT(showRomFiles()));
 	buildStart();
+#ifdef __APPLE__
+	ui.cbSingle->hide();		// the system's own way there
+#endif
 	buildDevices();
 	buildRecording();
 	buildFolders();
@@ -1983,6 +1986,7 @@ void SetupWin::fillPages() {
 	ui.cbUpdCheck->setCurrentIndex(upd_period());
 	ui.cbUpdChannel->setCurrentIndex(upd_channel());
 	ui.cbConfexit->setChecked(conf.confexit);
+	ui.cbSingle->setChecked(conf.single);
 	cbPauseInactive->setChecked(conf.pauseInactive);
 	cbPauseMenu->setChecked(conf.pauseMenu);
 	cbPauseResume->setChecked(conf.pauseResume);
@@ -2518,6 +2522,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	if (ui.cbUpdCheck->currentIndex() != upd_period()) conf.upd.check = ui.cbUpdCheck->currentIndex();
 	if (ui.cbUpdChannel->currentIndex() != upd_channel()) conf.upd.channel = ui.cbUpdChannel->currentIndex();
 	conf.confexit = ui.cbConfexit->isChecked() ? 1 : 0;
+	conf.single = ui.cbSingle->isChecked() ? 1 : 0;
 	conf.pauseInactive = cbPauseInactive->isChecked() ? 1 : 0;
 	conf.pauseMenu = cbPauseMenu->isChecked() ? 1 : 0;
 	conf.pauseResume = cbPauseResume->isChecked() ? 1 : 0;

@@ -30,6 +30,7 @@
 #include "xcore/fastload.h"
 #include "xcore/vfat_scan.h"
 #include "xcore/serial.h"
+#include "xcore/single.h"
 #include "xgui/xgui.h"
 #include "xgui/dlglinks.h"
 #include "xgui/netplaywin.h"
@@ -122,6 +123,7 @@ void help() {
 	printf("--no-update-check\tdo not look for a newer version this run\n");
 	printf("--xmap FILE\t\tLoad *.xmap file\n");
 	printf("--confdir DIR\t\tChange config directory\n");
+	printf("--new-instance\t\tstart a new copy, whatever Single instance in Options says\n");
 	printf("--autostart\t\tstart the media given here, whatever the Auto-run option says\n");
 	printf("--no-autostart\t\tjust mount the media given here, don't start it\n");
 	printf("--poke LIST\t\ta trainer for the Cheats window, unticked: [NAME=]POKE[:POKE...],\n");
@@ -729,6 +731,12 @@ int main(int ac,char** av) {
 	}
 #endif
 	xApp app(ac,av,true);
+	// files for the copy already running: before the sound, the pads and OpenGL are touched
+	{
+		const xSingleArgs want = single_args(app.arguments().mid(1));
+		const std::string dir = conf_dir(want.confdir.isEmpty() ? NULL : want.confdir.toLocal8Bit().constData());
+		if (single_start(want, QString::fromLocal8Bit(dir.c_str()), conf_dir_single(dir))) return 0;
+	}
 #if defined(_WIN32)
 	// Qt 6.7 made windows11 the default style on Windows 11. The bundled style sheets are
 	// drawn against windowsvista, Qt 6.6's default, which win-x64 is built with
@@ -1174,7 +1182,7 @@ int main(int ac,char** av) {
 			dezog_cli(0);
 		} else if (!strcmp(parg,"--autostart") || !strcmp(parg,"--no-autostart")
 				|| !strcmp(parg,"--no-gl") || !strcmp(parg,"--no-update-check")
-				|| !strcmp(parg,"--control")) {
+				|| !strcmp(parg,"--control") || !strcmp(parg,"--new-instance")) {
 			// read in the early walk
 #ifdef __WIN32
 		} else if (!strcmp(parg,"-c") || !strcmp(parg,"--console")) {
@@ -1405,15 +1413,8 @@ int main(int ac,char** av) {
 				given = true;
 				i++;
 			} else if (!strcmp(parg, "--disk")) {
-				parg = av[i];
-				if (strlen(parg) == 1) {
-					switch(parg[0]) {
-						case '0': case 'a': case 'A': drv = 0; break;
-						case '1': case 'b': case 'B': drv = 1; break;
-						case '2': case 'c': case 'C': drv = 2; break;
-						case '3': case 'd': case 'D': drv = 3; break;
-					}
-				}
+				const int num = single_drive(QString::fromLocal8Bit(av[i]));
+				if (num >= 0) drv = num;
 				i++;
 			} else if (!strcmp(parg, "--video-out")) {
 				vidOut = QString::fromLocal8Bit(av[i]);
@@ -1574,6 +1575,8 @@ int main(int ac,char** av) {
 		return ret;
 	}
 	if (!hlp) {
+		single_on_files([&mwin](const xSingleArgs& args) {mwin.handOver(args);});
+		single_apply(conf.single);
 		// a machine or a file on the command line has decided it already
 		if (!pinned && !given && start_asks()) {
 			app.holdFiles = true;		// one handed over meanwhile opens on the answer
@@ -1608,6 +1611,7 @@ int main(int ac,char** av) {
 			// where the last session ended, unless the command line says what to run
 			if (!pinned && !given && (conf.macStart == MS_RESUME) && !conf.saves.last.isEmpty())
 				mwin.resumeLast();
+			mwin.handReady = true;
 			mwin.hotkeysNote();
 			if (!glWhy.isEmpty())		// never a silent black window, or none at all
 				mwin.setMessage(" OpenGL unavailable: plain picture, no shaders ", 8.0, true);
@@ -1626,6 +1630,7 @@ int main(int ac,char** av) {
 		});
 //		mwin.blockSignals(false);
 		app.exec();
+		single_stop();		// a start from here on, an update's too, is the next copy
 		optw.stopProbe();
 		dezog_close();		// a machine DeZog holds is let go, or the thread never stops
 		np_close();		// a session's guests are told, its threads joined

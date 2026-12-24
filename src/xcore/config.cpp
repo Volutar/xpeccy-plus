@@ -93,7 +93,33 @@ static QString sysNextDir() {
 #endif
 }
 
+std::string conf_dir(const char* confdir) {
+	if (confdir) return confdir;
+#if defined(__WIN32)
+	// beside the exe, not argv[0]: that is what was typed, a bare name from a console
+	return std::string(QDir::toNativeSeparators(QCoreApplication::applicationDirPath()).toLocal8Bit().constData()) + "\\config";
+#else
+	// own directory, not the one upstream Xpeccy uses (~/.config/samstyle/xpeccy):
+	// both may be installed side by side, they must not share settings
+	const char* xdg = getenv("XDG_CONFIG_HOME");
+	const std::string base = (xdg && *xdg) ? std::string(xdg) : std::string(getenv(ENVHOME)) + "/.config";
+	return base + "/xpeccy-plus";
+#endif
+}
+
+bool conf_dir_single(const std::string& dir) {
+	bool res = true;		// a config with no such line, or none yet
+	std::ifstream file(dir + SLASH + "config.conf");
+	std::string line;
+	while (std::getline(file, line)) {
+		const std::pair<std::string, std::string> val = splitline(line, '=');
+		if (val.first == "single.instance") res = str2bool(val.second);
+	}
+	return res;
+}
+
 void conf_init(char* confdir) {
+	conf.path.confDir = conf_dir(confdir);
 	conf.scrShot.dir = QDir::toNativeSeparators(QDir::homePath()).toStdString();	// with its drive
 	conf.control.on = 0;
 	conf.control.port = 30000;
@@ -108,20 +134,7 @@ void conf_init(char* confdir) {
 	conf.netplay.lostWait = NPLW_PLAYERS;
 	conf.netplay.lostWaitS = 30;
 #if defined(__linux) || defined(__APPLE__) || defined(__BSD)
-	if (confdir == NULL) {
-		// own directory, not the one upstream Xpeccy uses (~/.config/samstyle/xpeccy):
-		// both may be installed side by side, they must not share settings
-		const char* xdg = getenv("XDG_CONFIG_HOME");
-		if (xdg && *xdg) {
-			conf.path.confDir = std::string(xdg);
-		} else {
-			conf.path.confDir = std::string(getenv(ENVHOME)) + "/.config";
-		}
-		mkdir(conf.path.confDir.c_str(), 0777);
-		conf.path.confDir += "/xpeccy-plus";
-	} else {
-		conf.path.confDir = std::string(confdir);
-	}
+	if (confdir == NULL) mkdir(conf.path.confDir.substr(0, conf.path.confDir.rfind('/')).c_str(), 0777);	// ~/.config
 	mkdir(conf.path.confDir.c_str(), 0777);
 	conf.path.romDir = conf.path.confDir + "/roms";
 	mkdir(conf.path.romDir.c_str() ,0777);
@@ -136,13 +149,6 @@ void conf_init(char* confdir) {
 	conf.path.boot = conf.path.confDir + "/boot.$B";
 	conf.path.esxDir = conf.path.confDir + "/esxdos";
 #elif defined(__WIN32)
-	if (confdir == NULL) {
-		// beside the exe, not argv[0]: that is what was typed, a bare name from a console
-		conf.path.confDir = QDir::toNativeSeparators(QCoreApplication::applicationDirPath()).toLocal8Bit().constData();
-		conf.path.confDir += "\\config";
-	} else {
-		conf.path.confDir = std::string(confdir);
-	}
 	conf.path.romDir = conf.path.confDir + "\\roms";
 	conf.path.prfDir = conf.path.confDir + "\\profiles";
 	conf.path.nvDir = conf.path.confDir + "\\nvram";
@@ -309,6 +315,7 @@ void saveConfig() {
 	fprintf(cfile, "addboot = %s\n", YESNO(conf.boot));
 	fprintf(cfile, "autorun = %s\n", autorun_name[conf.autorun]);
 	fprintf(cfile, "exit.confirm = %s\n",YESNO(conf.confexit));
+	fprintf(cfile, "single.instance = %s\n", YESNO(conf.single));
 	fprintf(cfile, "pause.inactive = %s\n", YESNO(conf.pauseInactive));
 	fprintf(cfile, "pause.menu = %s\n", YESNO(conf.pauseMenu));
 	fprintf(cfile, "pause.resume = %s\n", YESNO(conf.pauseResume));
@@ -1083,6 +1090,7 @@ void loadConfig() {
 	conf.ypos = -1;
 	conf.wsizeX = 0;
 	conf.wsizeY = 0;
+	conf.single = 1;
 	conf.macStart = MS_UNSET;	// asked on the first start
 	conf.macStartId.clear();
 	conf.upd.check = UPC_UNSET;
@@ -1784,6 +1792,7 @@ void loadConfig() {
 					if (pnam == "addboot") conf.boot = arg.b;
 					if (pnam == "autorun") conf.autorun = autorun_of(pval);
 					if (pnam == "exit.confirm") conf.confexit = arg.b;
+					if (pnam == "single.instance") conf.single = arg.b;
 					if (pnam == "pause.inactive") conf.pauseInactive = arg.b;
 					if (pnam == "pause.menu") conf.pauseMenu = arg.b;
 					if (pnam == "pause.resume") conf.pauseResume = arg.b;
