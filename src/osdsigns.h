@@ -2,6 +2,7 @@
 
 #include <QElapsedTimer>
 #include <QImage>
+#include <QPixmap>
 
 class QPainter;
 
@@ -41,7 +42,9 @@ class OsdSigns {
 		OsdSigns();
 		// each paint: begin(), show() for what is on now, paint()
 		void begin(int top, double scale, qreal dpr);	// logical pixels; scale 1: 36 px a sign
-		void show(int sign, int pic, int num = 0);	// num: a disk's cylinder, the keys' half-rows
+		// bar: the status bar's picture of the same, 16 px, for a 1x window
+		// num: a disk's cylinder, the keys' half-rows
+		void show(int sign, int pic, const QPixmap& bar = QPixmap(), int num = 0);
 		void paint(QPainter&, bool fade);		// all but the snowflake
 		void paintSnow(QPainter&);
 		bool on(int sign) const {return signs[sign].place >= 0;}
@@ -50,17 +53,20 @@ class OsdSigns {
 			int place = -1;		// in the column, -1: not on
 			int pic = 0;
 			int num = 0;
+			QPixmap bar;
 			qint64 seen = 0;	// ms by the clock, last shown
 			QImage fitted;		// the picture at the screen's size
 			int key = -1;		// and which it is
 			double alpha = 1;	// as the last paint() had it
 		};
 		QImage picture(const Sign&);
+		QImage pictureSmall(const Sign&);
 		void put(QPainter&, Sign&, double dim = 1);
 		Sign signs[COUNT];
-		QImage pics[sign_count];	// as drawn, 4 pixels a logical one
-		QImage keysLit;
-		QImage digits;
+		QImage pics[sign_count];	// 144 px, scaled down
+		QImage keysLit;			// every half-row lit
+		QImage digits;			// 0..9, a row for each of the disk's pictures
+		QImage snow16, wav16, keys16, keysLit16;	// what the status bar has no picture of
 		QElapsedTimer clock;
 		int top = 0;			// device pixels from here on
 		int side = 0;

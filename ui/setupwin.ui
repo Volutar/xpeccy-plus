@@ -3847,7 +3847,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/osd-joy.png</normaloff>:/images/osd-joy.png</iconset>
+                    <normaloff>:/images/joystick.png</normaloff>:/images/joystick.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3886,7 +3886,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/osd-mouse.png</normaloff>:/images/osd-mouse.png</iconset>
+                    <normaloff>:/images/mouse.png</normaloff>:/images/mouse.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3925,7 +3925,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/osd-tape.png</normaloff>:/images/osd-tape.png</iconset>
+                    <normaloff>:/images/tapeGreen.png</normaloff>:/images/tapeGreen.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>
@@ -3964,7 +3964,7 @@ Right-click resets to the style color</string>
                   </property>
                   <property name="icon">
                    <iconset resource="../xpeccy.qrc">
-                    <normaloff>:/images/osd-disk.png</normaloff>:/images/osd-disk.png</iconset>
+                    <normaloff>:/images/diskGreen.png</normaloff>:/images/diskGreen.png</iconset>
                   </property>
                   <property name="iconSize">
                    <size>

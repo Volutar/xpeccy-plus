@@ -5,36 +5,39 @@
 #include <cmath>
 
 #define SIGN_SIDE	36	// logical pixels at scale 1
-#define SIGN_PITCH	34	// the pictures have a rim of their own
-#define SIGN_LEFT	2
+#define SIGN_PITCH	38
+#define SIGN_LEFT	3
+#define SIDE_SMALL	18	// device pixels, a 1x window at 100 %: a 16 px picture and its rim
 #define SIGN_HOLD_MS	500	// stays after its state is over, and then fades
 #define SNOW_DIM	0.3	// the snowflake's dark phase
-// in the 144 px pictures: osd-disk*.png's label, osd-keys*.png's grid of half-rows
-#define LABEL_TOP	62
-#define LABEL_WIDTH	76
-#define ROW_WIDTH	72
-#define ROW_HEIGHT	22
-#define ROW_LAST	95	// the bottom row's top
+// in the 144 px pictures
+#define LABEL_TOP	66	// the disk's number
+#define ROWS_TOP	4	// the keys' half-rows
+#define ROW_HEIGHT	32
 
 static const char* const signFiles[sign_count] = {
 	"tape", "tape-hi", "tape-rec", "tape-rec-hi", "disk", "disk-wr", "disk-run",
 	"card", "card-wr", "joy", "mouse", "keys", "wav", "snow"
 };
 
-static QImage signLoad(const char* name) {
-	return QImage(QString(":/images/osd-%1.png").arg(name)).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+static QImage signLoad(const QString& name) {
+	return QImage(QString(":/images/%1.png").arg(name)).convertToFormat(QImage::Format_ARGB32_Premultiplied);
 }
 
 OsdSigns::OsdSigns() {
 	for (int i = 0; i < sign_count; i++)
-		pics[i] = signLoad(signFiles[i]);
-	keysLit = signLoad("keys-lit");
-	digits = signLoad("digits");
+		pics[i] = signLoad(QString("osd-") + signFiles[i]);
+	keysLit = signLoad("osd-keys-lit");
+	digits = signLoad("osd-digits");
+	snow16 = signLoad("snowflake-16");
+	wav16 = signLoad("osd-wav-16");
+	keys16 = signLoad("osd-keys-16");
+	keysLit16 = signLoad("osd-keys-lit-16");
 	clock.start();
 }
 
 void OsdSigns::begin(int y, double scale, qreal dpr) {
-	const double k = scale * dpr;
+	const double k = ((scale < 1) ? 0.5 : scale) * dpr;	// 1x: down to the status bar's size
 	const int px = qMax(1, int(std::lround(SIGN_SIDE * k)));
 	if (px != side)
 		for (Sign& s : signs) s.key = -1;
@@ -46,7 +49,7 @@ void OsdSigns::begin(int y, double scale, qreal dpr) {
 	now = clock.elapsed();
 }
 
-void OsdSigns::show(int sign, int pic, int num) {
+void OsdSigns::show(int sign, int pic, const QPixmap& bar, int num) {
 	Sign& s = signs[sign];
 	if (s.place < 0) {
 		int busy = 0;
@@ -57,7 +60,21 @@ void OsdSigns::show(int sign, int pic, int num) {
 	}
 	s.pic = pic;
 	s.num = num;
+	s.bar = bar;
 	s.seen = now;
+}
+
+// The rows being read, copied from the picture with all of them lit. bits: 0..3 the left
+// half-rows from the bottom up, 4..7 the right ones from the top down; row 0 is at y = top
+static void keysLight(QImage& img, const QImage& lit, int bits, int top, int height) {
+	const int wid = img.width() / 2;
+	QPainter pnt(&img);
+	pnt.setCompositionMode(QPainter::CompositionMode_Source);
+	for (int i = 0; i < 8; i++) {
+		if (!(bits & (1 << i))) continue;
+		const QRect cell((i < 4) ? 0 : wid, top + height * ((i < 4) ? 3 - i : i - 4), wid, height);
+		pnt.drawImage(cell, lit, cell);
+	}
 }
 
 // the sign's picture at its own size, its number or its lit rows on it
@@ -65,28 +82,30 @@ QImage OsdSigns::picture(const Sign& s) {
 	QImage img = pics[s.pic];
 	if (img.isNull()) return img;
 	if ((s.pic >= sign_disk) && (s.pic <= sign_disk_run)) {
-		// on the label: two digits at their own width, three narrowed
 		const QByteArray txt = QByteArray::number(s.num);
-		const int cw = digits.width() / 10;
-		const int wid = qMin(cw, LABEL_WIDTH / int(txt.size()));
+		const int wid = digits.width() / 10;
+		const int high = digits.height() / 3;
 		QPainter pnt(&img);
-		pnt.setRenderHint(QPainter::SmoothPixmapTransform, true);
 		int x = (img.width() - wid * int(txt.size())) / 2;
 		for (char c : txt) {
-			pnt.drawImage(QRect(x, LABEL_TOP, wid, digits.height()), digits, QRect((c - '0') * cw, 0, cw, digits.height()));
+			pnt.drawImage(x, LABEL_TOP, digits, (c - '0') * wid, (s.pic - sign_disk) * high, wid, high);
 			x += wid;
 		}
 	} else if (s.pic == sign_keys) {
-		// bits 0..3 the left half-rows from the bottom up, 4..7 the right ones from the top down
-		QPainter pnt(&img);
-		pnt.setCompositionMode(QPainter::CompositionMode_Source);
-		for (int i = 0; i < 8; i++) {
-			if (!(s.num & (1 << i))) continue;
-			const QRect cell((i < 4) ? 0 : ROW_WIDTH, ROW_LAST - ROW_HEIGHT * ((i < 4) ? i : 7 - i), ROW_WIDTH, ROW_HEIGHT);
-			pnt.drawImage(cell, keysLit, cell);
-		}
+		keysLight(img, keysLit, s.num, ROWS_TOP, ROW_HEIGHT);
 	}
 	return img;
+}
+
+// the same in a 1x window: the 16 px pictures as they are, the status bar's where it has one
+QImage OsdSigns::pictureSmall(const Sign& s) {
+	QImage img = (s.pic == sign_snow) ? snow16 : (s.pic == sign_wav) ? wav16 : (s.pic == sign_keys) ? keys16 : s.bar.toImage();
+	if (s.pic == sign_keys) keysLight(img, keysLit16, s.num, 0, 4);
+	QImage res(SIDE_SMALL, SIDE_SMALL, QImage::Format_ARGB32_Premultiplied);
+	res.fill(Qt::transparent);
+	QPainter pnt(&res);
+	pnt.drawImage(QRect((SIDE_SMALL - 16) / 2, (SIDE_SMALL - 16) / 2, 16, 16), img);
+	return res;
 }
 
 void osd_put(QPainter& pnt, QPoint at, const QImage& img, qreal dpr) {
@@ -99,7 +118,7 @@ void osd_put(QPainter& pnt, QPoint at, const QImage& img, qreal dpr) {
 void OsdSigns::put(QPainter& pnt, Sign& s, double dim) {
 	const int key = (s.pic << 8) | (s.num & 0xff);
 	if (s.key != key) {
-		s.fitted = picture(s).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+		s.fitted = (side == SIDE_SMALL) ? pictureSmall(s) : picture(s).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 		s.key = key;
 	}
 	const qreal was = pnt.opacity();

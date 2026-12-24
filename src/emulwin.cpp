@@ -3066,16 +3066,16 @@ void MainWin::drawIcons(QPainter& pnt) {
 // a drive's number as presentFrame() read it
 	if (conf.led.tape && osd && (tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI)) {
 		static const int pic[4] = {sign_tape, sign_tape_rec, sign_tape_hi, sign_tape_rec_hi};	// from SB_TAPE_RD on
-		osdSigns.show(OsdSigns::TAPE, pic[tapeLight - SB_TAPE_RD]);
+		osdSigns.show(OsdSigns::TAPE, pic[tapeLight - SB_TAPE_RD], sbPix[tapeLight]);
 	}
 	if (conf.led.disk && osd) {
 		if (diskOsd >= 0) {
 			int st = diskLight[diskOsd];
 			osdSigns.show(OsdSigns::DISK, (st == SB_DISK_WR) ? sign_disk_wr : (st == SB_DISK_RD) ? sign_disk : sign_disk_run,
-				diskTrk[diskOsd]);
+				diskLightPix(diskOsd), diskTrk[diskOsd]);
 		}
 		if ((cardLight == SB_CARD_RD) || (cardLight == SB_CARD_WR))
-			osdSigns.show(OsdSigns::CARD, (cardLight == SB_CARD_WR) ? sign_card_wr : sign_card);
+			osdSigns.show(OsdSigns::CARD, (cardLight == SB_CARD_WR) ? sign_card_wr : sign_card, sbPix[cardLight]);
 	}
 	// kept for the next look at the lights; the motor only of the drive the controller has (the
 	// Beta's HLD turns every drive's)
@@ -3090,19 +3090,19 @@ void MainWin::drawIcons(QPainter& pnt) {
 // joystick
 	if (comp->joy->used) {
 		joySeen = true;
-		if (conf.led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy);
+		if (conf.led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
 		comp->joy->used = 0;
 	}
 // mouse
 	if (comp->mouse->used) {
 		mouseReadAt = paceClockNs();
 		mouseSeen = true;
-		if (conf.led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse);
+		if (conf.led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse, sbPix[SB_MOUSE_READ]);
 		comp->mouse->used = 0;
 	}
 // keyboard: ALF is a ZX with no keyboard at all, so the test is keyp
 	if (conf.led.keys && comp->hw->keyp)
-		osdSigns.show(OsdSigns::KEYS, sign_keys, ~comp->keyb->port & 0xff);
+		osdSigns.show(OsdSigns::KEYS, sign_keys, QPixmap(), ~comp->keyb->port & 0xff);
 	comp->keyb->port = 0xff;
 // waveout
 	if (conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
