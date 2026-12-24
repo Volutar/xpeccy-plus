@@ -20,6 +20,8 @@ before that point is upstream's history and is not repeated here.
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
   not opened anything from, or shortcuts that do not say where they lead or cannot be read.
 - **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
+- **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
+  sharp at any screen scale.
 
 ### Fixed
 
