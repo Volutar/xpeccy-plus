@@ -75,11 +75,14 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 			&& inputResume()) {
 		clickResumed = true;	// only the resume: no fire, and its release takes no mouse
 		pressTaken = true;
+		if (!grabMice) watchGrab(at);
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
 				if (grabMice) {
 					x_mouse_press(comp, XM_LMB, 0);
+				} else if (!netMayPoint() && osdWatch.holds(QPointF(at) * widgetDpr(this))) {
+					watchGrab(at);
 				} else {
 					netPenPress(at);		// netplay: a stroke, if this side may draw
 					blArm(QPoint(ev->xGlobalX, ev->xGlobalY));	// a drag from here moves the window
@@ -113,7 +116,10 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 
 void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	dotHeld = false;
-	if (ev->button() == Qt::LeftButton) blDrag = BLD_NONE;
+	if (ev->button() == Qt::LeftButton) {
+		blDrag = BLD_NONE;
+		watchDrop();
+	}
 	// netplay: a stroke ends; one drawn by a drag takes no mouse
 	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
 	if (clickResumed) {
@@ -363,6 +369,7 @@ void MainWin::mouseClip(bool on) {
 void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	netPtrMove(QPointF(ev->xEventX, ev->xEventY));		// netplay: this side's pointer for the others
 	if (blDrag && blDragTo(ev)) return;
+	if (watchDragTo(ev)) return;
 	if (!mouseHeld()) {
 		if (!ev->buttons()) blHover(QPoint(ev->xEventX, ev->xEventY));
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
@@ -372,6 +379,37 @@ void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 		return;
 	}
 	mouseRead();
+}
+
+// The watches' block: a press on it, a drag past a click's shake, its new place
+void MainWin::watchGrab(QPoint at) {
+	const QPointF p = QPointF(at) * widgetDpr(this);
+	if (!osdWatch.holds(p)) return;
+	osdWatch.grab(p);
+	watchFrom = at;
+}
+
+bool MainWin::watchDragTo(QMouseEvent* ev) {
+	if (!osdWatch.grabbed()) return false;
+	if (!(ev->buttons() & Qt::LeftButton)) {	// the release went elsewhere
+		watchDrop();
+		return false;
+	}
+	const QPoint at(ev->xEventX, ev->xEventY);
+	const qreal dpr = widgetDpr(this);
+	const bool was = osdWatch.dragged();
+	osdWatch.drag(QPointF(at) * dpr, (at - watchFrom).manhattanLength() >= QApplication::startDragDistance() * (mouseWouldGrab() ? BL_GRAB_DRAG : 1));
+	if (osdWatch.dragged() && !was) {
+		clickResumed = true;		// a drag, not a click: its release takes no mouse
+		ptrShow();
+		setCursor(Qt::SizeAllCursor);
+	}
+	return true;
+}
+
+void MainWin::watchDrop() {
+	if (osdWatch.dragged()) unsetCursor();
+	osdWatch.drop();
 }
 
 // The window by the mouse when it is not the machine's: moved by a drag on the picture, the

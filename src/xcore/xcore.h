@@ -746,6 +746,7 @@ enum {
 	XCUT_SMALLTEXT,
 	XCUT_BORDERLESS,
 	XCUT_CONSOLE,
+	XCUT_WATCHOSD,
 	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
@@ -1452,6 +1453,7 @@ struct xConfig {
 		int size;		// the keyboard's width, percent of the picture's
 		int opacity;		// percent
 	} iosd;
+	int watchOsd;			// the Watcher's marked watches over the picture
 	struct {
 		unsigned mouse:1;
 		unsigned joy:1;

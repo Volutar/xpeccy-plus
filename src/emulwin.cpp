@@ -2391,6 +2391,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 			shotTick();
 			QPainter img(&plainKept);
 			paintPlain(img);
+			drawWatches(img);
 			drawNetMarks(img);
 			drawInputOsd(img);
 			drawIcons(img);
@@ -2403,6 +2404,7 @@ void MainWin::paintEvent(QPaintEvent*) {
 	shotTick();
 	QPainter pnt(this);
 	paintPlain(pnt);
+	drawWatches(pnt);
 	drawNetMarks(pnt);
 	drawInputOsd(pnt);
 	drawIcons(pnt);
@@ -2634,11 +2636,15 @@ void MainWin::paintGLView() {
 		}
 		chain.segEnd();
 	}
-	// before the indicators go on
-	if ((shotDue || shotClip) && (conf.scrShot.source == VREC_SRC_SCREEN))
-		grabPicture();
 	glFlush();
 	pnt.endNativePainting();
+	drawWatches(pnt);
+	// with the user's own lines, before the indicators go on
+	if ((shotDue || shotClip) && (conf.scrShot.source == VREC_SRC_SCREEN)) {
+		pnt.beginNativePainting();
+		grabPicture();
+		pnt.endNativePainting();
+	}
 	// netplay's marks go into a video of the window only with their setting on: else drawn
 	// once it is read
 	const bool marksAfter = vrec_wants_screen() && !conf.netplay.marksShot;
@@ -2673,6 +2679,11 @@ void MainWin::paintGLView() {
 			glDisable(GL_SCISSOR_TEST);
 			glFlush();
 			top.endNativePainting();
+			// (what of the watches was there)
+			top.save();
+			top.setClipRect(modeSlot().adjusted(-1, -1, 1, 1));
+			drawWatches(top);
+			top.restore();
 			drawSign(top, rec);
 		}
 		if (snow) osdSigns.paintSnow(top);
@@ -2956,6 +2967,7 @@ bool MainWin::recStart(const QString& file) {
 #define MODE_ICON_W	60	// at scale 1; the pictures are four times this
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
+#define WATCH_LEFT	45	// at scale 1, past the signs on the left
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it, any other sign SIGN_FADE_MS
 
 // where the speed mode and the recording sign go
@@ -3193,6 +3205,25 @@ void MainWin::drawIcons(QPainter& pnt) {
 		osdLog.dropStack();		// the console has them
 	}
 // end
+}
+
+// the Watcher's values the user put over the picture, under all that comes by itself
+void MainWin::drawWatches(QPainter& pnt) {
+	const Video* vid = conf.zx->vid;
+	if (!conf.watchOsd || !watches_shown() || scrView.on || (vid->vsze.x <= 0) || (vid->vsze.y <= 0)) {
+		osdWatch.gone();
+		return;
+	}
+	const qreal dpr = widgetDpr(this);
+	const QSize win = devSize();
+	QRectF pic = picRect();
+	pic.moveTop(win.height() - pic.bottom());		// picRect() counts from the bottom
+	const double k = signScale();
+	// right of the signs, and on the picture: a shot has no more than that
+	const QPoint first(std::max(qRound(WATCH_LEFT * ((k < 1) ? 0.5 : k) * dpr), qRound(pic.left())),
+		std::max(qRound(MODE_ICON_TOP * dpr), qRound(pic.top())));
+	osdWatch.paint(pnt, watches_lines(frame_shown_watches()), pic,
+		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, k, first);
 }
 
 // the player's input, over the picture and under the indicators
@@ -4630,6 +4661,8 @@ void MainWin::initMenuBar() {
 	viewMenu->addSeparator();
 	keywinMenu(viewMenu);
 	initIosdMenu(viewMenu->addMenu("Input Overlay"));
+	watchOsdAct = cutAction(viewMenu, "Watches", XCUT_WATCHOSD);
+	watchOsdAct->setCheckable(true);
 
 	QMenu* help = new xMenu("Help", this);
 	helpMenu = help;
@@ -6096,6 +6129,7 @@ void MainWin::watchMedia() {
 		showMedia(QString(), MEDIA_SNAP);
 	}
 	game_check(comp);		// the game's tape or disk taken out: saves go elsewhere
+	watches_follow();
 	watchTapeSet(comp);
 	// another image in a drive, or none: the name goes if it was this one,
 	// and a motor still running from the last one counts as a new start

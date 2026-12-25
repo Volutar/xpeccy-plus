@@ -6,6 +6,7 @@
 
 #include "ui_watcher.h"
 #include "ui_wch_new.h"
+#include "xcore/watches.h"
 
 #include <QDialog>
 
@@ -19,25 +20,15 @@ enum {
 	WUT_ROM
 };
 
-typedef struct {
-	int type;
-	QString exp;
-} xWatchItem;
-
 class xWatchModel : public QAbstractItemModel {
 	Q_OBJECT
 	public:
 		xWatchModel();
-		Computer* comp;
 		void update();
-		int getItemCount();
-		xWatchItem getItem(int);
-		void addItem(int, QString);
-		void setItem(int, int, QString);
-		void delItem(int);
+		bool sync();		// the list is another now: true, all rows anew
 	private:
-		// QList<xAdr> list;
-		QList<xWatchItem> explist;
+		int rows = 0;		// of the list as last seen
+		unsigned gen = 0;
 		QModelIndex index(int, int, const QModelIndex& = QModelIndex()) const;
 		QModelIndex parent(const QModelIndex&) const;
 		int rowCount(const QModelIndex& = QModelIndex()) const;
@@ -55,7 +46,8 @@ class xWatcher : public QDialog {
 		void show();
 		void updateStyle();
 	private:
-		int curwch;
+		int curwch = -1;		// the watch in the editor, -1: a new one
+		unsigned loads = 0;		// watches_loads() it is a row of
 		Ui::Watcher ui;
 		xWatchModel* model;
 		xLabeList* listwin;
@@ -64,6 +56,8 @@ class xWatcher : public QDialog {
 		QList<QCheckBox*> regBits;
 		int getCurRow();
 		void fitColumns();
+		void syncList();
+		void editorShow(const xWatch&);
 		void setRegs(const xRegBunch&);
 		void setupRegs(const xRegBunch&);
 		int setupKey = -1;		// the numbers and Split pairs setupRegs() was done for
@@ -78,6 +72,8 @@ class xWatcher : public QDialog {
 		void newWatcher();
 		void delWatcher();
 		void edtWatcher();
+		void showWatcher(bool);
+		void rowPicked();
 		void confirmNew();
 		void insertLabel(QString);
 };

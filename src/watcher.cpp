@@ -84,6 +84,7 @@ xWatcher::xWatcher(QWidget* p):QDialog(p) {
 	model = new xWatchModel;
 	ui.wchMemTab->setModel(model);
 	ui.wchMemTab->addAction(ui.actAddWatcher);
+	ui.wchMemTab->addAction(ui.actShowWatcher);
 	ui.wchMemTab->addAction(ui.actDelWatcher);
 	// never scrolled across: a moment too narrow would leave its left side cut off
 	QScrollBar* hsb = ui.wchMemTab->horizontalScrollBar();
@@ -123,6 +124,11 @@ xWatcher::xWatcher(QWidget* p):QDialog(p) {
 	nui.cbType->addItem("CPU addr", WUT_CPU);
 	nui.cbType->addItem("RAM addr", WUT_RAM);
 	nui.cbType->addItem("ROM addr", WUT_ROM);
+	nui.cbSize->addItem("Byte", WSZ_BYTE);
+	nui.cbSize->addItem("Word", WSZ_WORD);
+	nui.cbFormat->addItem("Hex", WFM_HEX);
+	nui.cbFormat->addItem("Decimal", WFM_DEC);
+	nui.cbFormat->addItem("Signed", WFM_SIGNED);
 	connect(nui.tbLabel, SIGNAL(released()), labswin, SLOT(show()));
 	label_complete(nui.leExpression);
 	connect(labswin, SIGNAL(labSelected(QString)), this, SLOT(insertLabel(QString)));
@@ -131,7 +137,10 @@ xWatcher::xWatcher(QWidget* p):QDialog(p) {
 
 	connect(ui.actAddWatcher, SIGNAL(triggered(bool)), this, SLOT(newWatcher()));
 	connect(ui.actDelWatcher, SIGNAL(triggered(bool)), this, SLOT(delWatcher()));
+	connect(ui.actShowWatcher, SIGNAL(triggered(bool)), this, SLOT(showWatcher(bool)));
 	connect(ui.wchMemTab, SIGNAL(doubleClicked(QModelIndex)), this, SLOT(edtWatcher()));
+	connect(ui.wchMemTab->selectionModel(), &QItemSelectionModel::selectionChanged, this, &xWatcher::rowPicked);
+	connect(nui.cbShown, &QCheckBox::toggled, nui.wShown, &QWidget::setEnabled);
 
 	connect(nui.pbOK, SIGNAL(released()), this, SLOT(confirmNew()));
 }
@@ -169,6 +178,8 @@ void xWatcher::placeRegs(const xRegBunch& regs) {
 
 void xWatcher::show() {
 	layoutRegs(conf.zx->cpu);
+	syncList();
+	rowPicked();
 	updateStyle();			// the font may have been read after this window was made
 	QDialog::show();
 }
@@ -223,7 +234,7 @@ QString getBankName(MemPage pg) {
 void xWatcher::fillFields(Computer* comp) {
 	if (!isVisible()) return;
 	if (comp == NULL) return;
-	model->comp = comp;
+	syncList();
 	if (comp->cpu->core != regCore) layoutRegs(comp->cpu);
 	setRegs(cpuGetRegs(comp->cpu));
 	ui.wchBank0->setText(getBankName(comp->mem->map[0x00]));
@@ -242,28 +253,70 @@ int xWatcher::getCurRow() {
 	return res;
 }
 
-void xWatcher::newWatcher() {
-	curwch = -1;
+void xWatcher::syncList() {
+	const int row = getCurRow();
+	if (!model->sync()) return;
+	if ((curwch >= 0) && (loads != watches_loads())) newWch->close();		// the row is another watch now
+	for (int i = 0; i < watches_list().size() * 2; i += 2) {
+		ui.wchMemTab->setSpan(i, 0, 1, WCH_BYTES - 3);
+		ui.wchMemTab->setSpan(i, WCH_BYTES - 3, 1, 3);
+	}
+	fitColumns();
+	if ((row >= 0) && (row < watches_list().size())) ui.wchMemTab->selectRow(row * 2);
+	rowPicked();
+}
+
+// what the menu can do with the watch picked
+void xWatcher::rowPicked() {
+	const int row = getCurRow();
+	const bool ok = (row >= 0) && (row < watches_list().size());
+	ui.actShowWatcher->setEnabled(ok);
+	ui.actShowWatcher->setChecked(ok && watches_list().at(row).shown);
+	ui.actDelWatcher->setEnabled(ok);
+}
+
+void xWatcher::showWatcher(bool on) {
+	const int row = getCurRow();
+	if (row < 0) return;
+	xWatch w = watches_list().at(row);
+	w.shown = on;
+	watches_set(row, w);
+	syncList();
+}
+
+void xWatcher::editorShow(const xWatch& w) {
+	nui.cbType->setCurrentIndex(nui.cbType->findData(w.type));
+	nui.leExpression->setText(w.exp);
+	nui.cbShown->setChecked(w.shown);
+	nui.wShown->setEnabled(w.shown);
+	nui.leName->setText(w.name);
+	nui.cbSize->setCurrentIndex(nui.cbSize->findData(w.size));
+	nui.cbFormat->setCurrentIndex(nui.cbFormat->findData(w.format));
 	newWch->show();
 }
 
+void xWatcher::newWatcher() {
+	curwch = -1;
+	editorShow(xWatch());
+}
+
 void xWatcher::confirmNew() {
-	int type = nui.cbType->currentData().toInt();
-	QString str = nui.leExpression->text();
-	if (str.isEmpty()) return;
-	xResult res = xEval(str.toLocal8Bit().data(), type);		// check syntax
+	syncList();
+	if (!newWch->isVisible()) return;		// another image's list came meanwhile
+	xWatch w;
+	w.type = nui.cbType->currentData().toInt();
+	w.exp = nui.leExpression->text();
+	if (w.exp.isEmpty()) return;
+	xResult res = xEval(w.exp.toLocal8Bit().data(), w.type);		// check syntax
 	if (res.err) return;
+	w.shown = nui.cbShown->isChecked();
+	w.name = nui.leName->text().simplified();
+	w.size = nui.cbSize->currentData().toInt();
+	w.format = nui.cbFormat->currentData().toInt();
 	newWch->close();
-	if (curwch < 0) {
-		model->addItem(type, str);
-		for (int i = 0; i < model->getItemCount() * 2; i += 2) {
-			ui.wchMemTab->setSpan(i, 0, 1, WCH_BYTES - 3);
-			ui.wchMemTab->setSpan(i, WCH_BYTES - 3, 1, 3);
-		}
-		fitColumns();
-	} else {
-		model->setItem(curwch, type, str);
-	}
+	if (curwch < 0) watches_add(w);
+	else watches_set(curwch, w);
+	syncList();
 }
 
 void xWatcher::insertLabel(QString lab) {
@@ -273,16 +326,17 @@ void xWatcher::insertLabel(QString lab) {
 void xWatcher::delWatcher() {
 	int row = getCurRow();
 	if (row < 0) return;
-	model->delItem(row);
+	if (row == curwch) newWch->close();
+	else if (row < curwch) curwch--;
+	watches_del(row);
+	syncList();
 }
 
 void xWatcher::edtWatcher() {
 	curwch = getCurRow();
 	if (curwch < 0) return;
-	xWatchItem itm = model->getItem(curwch);
-	nui.cbType->setCurrentIndex(nui.cbType->findData(itm.type));
-	nui.leExpression->setText(itm.exp);
-	newWch->show();
+	loads = watches_loads();
+	editorShow(watches_list().at(curwch));
 }
 
 // watcher view model
@@ -307,47 +361,21 @@ QModelIndex xWatchModel::parent(const QModelIndex&) const {
 }
 
 int xWatchModel::rowCount(const QModelIndex&) const {
-	return explist.size() * 2;
+	return rows * 2;
 }
 
 int xWatchModel::columnCount(const QModelIndex&) const {
 	return WCH_BYTES + 1;		// and an empty one after them that takes the slack
 }
 
-int xWatchModel::getItemCount() {
-	return explist.size();
-}
-
-xWatchItem xWatchModel::getItem(int row) {
-	return explist.at(row);
-}
-
-void xWatchModel::addItem(int type, QString exp) {
-	xWatchItem itm;
-	itm.type = type;
-	itm.exp = exp;
-	// a watch is two rows, said before they are there
-	int row = explist.size() * 2;
-	beginInsertRows(QModelIndex(), row, row + 1);
-	explist.append(itm);
-	endInsertRows();
-}
-
-void xWatchModel::setItem(int idx, int type, QString exp) {
-	if (idx < 0) return;
-	if (idx >= explist.size()) return;
-	xWatchItem itm;
-	itm.type = type;
-	itm.exp = exp;
-	explist[idx] = itm;
-	emit QAbstractItemModel::dataChanged(index(idx * 2, 0), index(idx * 2 + 1, columnCount() - 1));	// its two rows
-}
-
-void xWatchModel::delItem(int idx) {
-	if ((idx < 0) || (idx >= explist.size())) return;
-	beginRemoveRows(QModelIndex(), idx * 2, idx * 2 + 1);
-	explist.removeAt(idx);
-	endRemoveRows();
+// another image's list, or an edit
+bool xWatchModel::sync() {
+	if (gen == watches_gen()) return false;
+	beginResetModel();
+	gen = watches_gen();
+	rows = watches_list().size();
+	endResetModel();
+	return true;
 }
 
 QVariant xWatchModel::data(const QModelIndex& idx, int role) const {
@@ -357,7 +385,8 @@ QVariant xWatchModel::data(const QModelIndex& idx, int role) const {
 	int col = idx.column();
 	if ((row < 0) || (row >= rowCount(idx))) return res;
 	if ((col < 0) || (col >= columnCount(idx))) return res;
-	xWatchItem itm;
+	if ((row >> 1) >= watches_list().size()) return res;	// changed since sync()
+	const xWatch& itm = watches_list().at(row >> 1);
 	xResult xr;
 	if (col >= WCH_BYTES) return res;		// the empty one
 	switch (role) {
@@ -367,18 +396,12 @@ QVariant xWatchModel::data(const QModelIndex& idx, int role) const {
 				res = (int)(Qt::AlignRight | Qt::AlignVCenter);
 			break;
 		case Qt::DisplayRole:
-			itm = explist.at(row >> 1);
 			xr = xEval(itm.exp.toLocal8Bit().data(), itm.type);
 			if (row & 1) {
 				if (xr.err) {
 					res = "??";
 				} else {
-					int adr = xr.value + col;
-					int byte;
-					if (itm.type == WUT_RAM) byte = comp->mem->ramData[adr & comp->mem->ramMask];
-					else if (itm.type == WUT_ROM) byte = comp->mem->romData[adr & comp->mem->romMask];
-					else byte = comp_peek(comp, adr, MEM_VIEW_READ, NULL);
-					res = gethexbyte(byte);
+					res = gethexbyte(watch_byte(conf.zx, itm.type, xr.value + col));
 				}
 			} else if (col == 0) {
 				switch(itm.type) {
@@ -387,6 +410,7 @@ QVariant xWatchModel::data(const QModelIndex& idx, int role) const {
 					case WUT_ROM: res = "ROM: "+itm.exp; break;
 					default: res = "Error"; break;
 				}
+				if (itm.shown) res = res.toString() + (itm.name.isEmpty() ? QString("  [shown]") : QString("  [%0]").arg(itm.name));
 			} else if (col == WCH_BYTES - 3) {
 				if (xr.err) {
 					res = "????";

@@ -3,6 +3,7 @@
 #include "keys_mac.h"
 #include "filer.h"
 #include "xcore/xcore.h"
+#include "xcore/watches.h"
 #include "xcore/vscalers.h"
 #include "xcore/sound.h"
 #include "xcore/rewind.h"
@@ -610,6 +611,11 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				vid_set_int_scale(!conf.vid.intScale);
 				updateWindow();
 				setMessage(conf.vid.intScale ? " integer scale " : " fit to window ");
+				saveConfig();
+				break;
+			case XCUT_WATCHOSD:
+				conf.watchOsd = !conf.watchOsd;
+				setMessage(!conf.watchOsd ? " watches off " : watches_shown() ? " watches on " : " watches on: none marked in the Watcher ");
 				saveConfig();
 				break;
 			case XCUT_SMALLTEXT:

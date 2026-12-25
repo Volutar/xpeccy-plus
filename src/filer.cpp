@@ -2765,6 +2765,7 @@ void quick_keep_undo(Computer* comp) {
 
 int quick_load(Computer* comp, const QString& path) {
 	emu_lock();
+	const xGame was = game_now();
 	game_set_save(path);
 	const xGame game = game_now();
 	szx_set_exact(true);
@@ -2777,6 +2778,8 @@ int quick_load(Computer* comp, const QString& path) {
 		game_save_media(path, comp);
 		if (szx_net_strange(game_image(), QString())) game_forget();	// not in, and the title would look it up
 		last_snapshot = game_image();	// the title names the game, not the save
+	} else {
+		game_put(was);
 	}
 	emu_unlock();
 	return res;
