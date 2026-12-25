@@ -9,6 +9,8 @@
 std::string xb_version_words(const std::string& version, const std::string& commit = std::string());
 std::string xb_own_words();		// this build's
 std::string xb_commit();		// 40 hex digits, empty without git
+std::string xb_day();			// "2026-12-25", the day it was built
+std::string xb_package();		// "win-x64": the release's file it is of, empty for any other build
 std::string xb_core();			// the core's hash netplay compares (genversion.cmake)
 
 // netplay's tag of a build, "n<NP_PROTO>.<core>": 6 of the core's digits in a lobby, else 12

@@ -67,6 +67,7 @@ QString net_menu_text(const std::string& text);
 // the build's own lobbies, as the Server lists show them; an address cleaned, empty if none
 QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
+void net_keep_server(const QString& url);	// the lobby used last
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
 // this program, as a lobby lists it: the tag netplay compares, then the version

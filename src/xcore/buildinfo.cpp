@@ -34,6 +34,16 @@ std::string xb_commit() {
 	return XCOMMIT;
 }
 
+std::string xb_day() {
+	char buf[16];
+	snprintf(buf, sizeof(buf), "%04d-%02d-%02d", XBUILD_YMD / 10000, XBUILD_YMD / 100 % 100, XBUILD_YMD % 100);
+	return buf;
+}
+
+std::string xb_package() {
+	return XPACKAGE;
+}
+
 std::string xb_core() {
 	return XCORE;
 }

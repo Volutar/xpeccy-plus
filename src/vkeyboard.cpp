@@ -71,6 +71,29 @@ static bool skinThere(const QString& name) {
 	return QFile::exists(":/res/vkbd/zx-" + name + ".json") || QFile::exists(ownSkinDir() + "/zx-" + name + ".json");
 }
 
+// the user's own layouts of other names than the built-in ones
+static QStringList ownSkins() {
+	QStringList res;
+	foreach(const QString& fn, QDir(ownSkinDir()).entryList(QStringList("zx-*.json"), QDir::Files, QDir::Name)) {
+		const QString name = fn.mid(3, fn.size() - 8);
+		if (!name.isEmpty() && (skinTitle(name) == name)) res << name;
+	}
+	return res;
+}
+
+QStringList vkbd_skins() {
+	QStringList res;
+	for (const auto& sk : vkSkins)
+		if (skinThere(sk.name)) res << sk.name;
+	return res + ownSkins();
+}
+
+void vkbd_pick(const QString& name) {
+	conf.keywin.skin = name.toStdString();
+	conf.keywin.plain = skinTone(conf.keywin.skin);
+	conf.keywin.bymac = 0;
+}
+
 // whether the machine is a Robik: its own keys are its own there
 static bool onRobik() {
 	return conf.zx && conf.zx->hw && (conf.zx->hw->id == HW_ROBIK);
@@ -508,22 +531,16 @@ void keyWindow::fillMenu(QMenu* mnu) {
 	skm->addSeparator();
 	QActionGroup* skg = new QActionGroup(skm);
 	auto addSkin = [&](const QString& name) {
-		std::string nm = name.toStdString();
-		QAction* sa = skm->addAction(skinTitle(name), this, [this, nm]() {
-			// a skin picked by hand stays, whatever the machine
-			conf.keywin.skin = nm;
-			conf.keywin.plain = skinTone(nm);
-			conf.keywin.bymac = 0;
+		QAction* sa = skm->addAction(skinTitle(name), this, [this, name]() {
+			vkbd_pick(name);
 			loadSkin();
 		});
 		sa->setCheckable(true);
 		sa->setChecked(skinShown == name);
 		sa->setActionGroup(skg);
 	};
-	QStringList builtIn;
 	int group = vkSkins[0].group;
 	for (const auto& sk : vkSkins) {
-		builtIn.append(sk.name);
 		if (!skinThere(sk.name)) continue;
 		if (sk.group != group) skm->addSeparator();
 		group = sk.group;
@@ -531,9 +548,7 @@ void keyWindow::fillMenu(QMenu* mnu) {
 	}
 	// the user's own layouts of other names, under their names
 	bool first = true;
-	foreach(QString fn, QDir(ownSkinDir()).entryList(QStringList("zx-*.json"), QDir::Files, QDir::Name)) {
-		QString name = fn.mid(3, fn.size() - 8);
-		if (name.isEmpty() || builtIn.contains(name)) continue;
+	foreach(const QString& name, ownSkins()) {
 		if (first) skm->addSeparator();
 		first = false;
 		addSkin(name);
@@ -550,6 +565,13 @@ void keyWindow::fillMenu(QMenu* mnu) {
 	act->setChecked(conf.keywin.hover);
 	mnu->addSeparator();
 	mnu->addAction("Release all keys", this, [this]() {releaseAll();});
+}
+
+void keyWindow::confChanged() {
+	if (dock != bool(conf.keywin.dock)) setDock(conf.keywin.dock);
+	loadSkin();
+	hover = -1;
+	update();
 }
 
 // The window is free to take any shape here; the picture keeps its own and sits

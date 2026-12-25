@@ -19,6 +19,7 @@
 #include "serial.h"
 #include "update.h"
 #include "npsync.h"
+#include "convars.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -50,14 +51,14 @@ enum {
 std::map<std::string, int> shotFormat;
 
 // the recording's choices as the config file spells them, in VREC_* order
-static const char* recSrcName[] = {"picture", "screen", NULL};
-static const char* iosdSrcName[] = {"auto", "reads", "host", NULL};
-static const char* iosdPosName[] = {"bottom-left", "bottom", "bottom-right", "top-left", "top", "top-right", NULL};
-static const char* recFpsName[] = {"machine", "50", "60", "nominal", NULL};
-static const char* recBoxName[] = {"mp4", "mkv", NULL};
-static const char* recAudioName[] = {"aac", "opus", "auto", NULL};
-static const char* recChromaName[] = {"auto", "420", "444", NULL};
-static const char* recCodecName[] = {"h264", "h265", "ffv1", "h264_nvenc", "h265_nvenc", "h264_amf", "h265_amf", "h264_qsv", "h265_qsv", "av1", "av1_nvenc", "av1_amf", "av1_qsv", NULL};
+const char* recSrcName[] = {"picture", "screen", NULL};
+const char* iosdSrcName[] = {"auto", "reads", "host", NULL};
+const char* iosdPosName[] = {"bottom-left", "bottom", "bottom-right", "top-left", "top", "top-right", NULL};
+const char* recFpsName[] = {"machine", "50", "60", "nominal", NULL};
+const char* recBoxName[] = {"mp4", "mkv", NULL};
+const char* recAudioName[] = {"aac", "opus", "auto", NULL};
+const char* recChromaName[] = {"auto", "420", "444", NULL};
+const char* recCodecName[] = {"h264", "h265", "ffv1", "h264_nvenc", "h265_nvenc", "h264_amf", "h265_amf", "h264_qsv", "h265_qsv", "av1", "av1_nvenc", "av1_amf", "av1_qsv", NULL};
 
 static int rec_id(const char** tab, const std::string& nam, int def) {
 	for (int i = 0; tab[i]; i++)
@@ -65,14 +66,14 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 	return def;
 }
 
-static const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
-static const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
+const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
+const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
-static const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
-static const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEASES, UP_DEV
+const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
+const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEASES, UP_DEV
 static const char* upd_native_name[] = {"ask", "asked", "no", NULL};	// UPN_* order
-static const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
-static const char* ghost_name[] = {"off", "solo", "machine", NULL};	// KBG_* order
+const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
+const char* ghost_name[] = {"off", "solo", "machine", NULL};	// KBG_* order
 
 // before Ask it was yes/no, and yes was the default, always written out: only no was chosen
 static int autorun_of(const std::string& val) {
@@ -247,7 +248,7 @@ void conf_init(char* confdir) {
 // how a speed key works, as the config writes it; "yes" and "no" are the two an
 // older config knew, and its "no" was the only default there was, so it is taken
 // for the default there is now
-static const char* holdNames[] = {"toggle", "hold", "hybrid", NULL};
+const char* holdNames[] = {"toggle", "hold", "hybrid", NULL};
 
 static int hold_mode(const std::string& val) {
 	return (val == "yes") ? XHOLD_HOLD : rec_id(holdNames, val, XHOLD_HYBRID);
@@ -263,13 +264,13 @@ bool start_asks() {
 }
 
 // [SOUND] board.filter: off, machine, or a beeper type's name (the older yes/no: machine/off)
-static const char* snd_board_name(int board) {
+const char* snd_board_name(int board) {
 	if (board == BOARD_MACHINE) return "machine";
 	if (board == BEEP_LINE) return "off";
 	return xm_beep_name(board);
 }
 
-static int snd_board_named(const std::string& val) {
+int snd_board_named(const std::string& val) {
 	// the old switch's on and off, in all their spellings
 	if ((val == "machine") || (val == "yes") || (val == "true") || (val == "1") || (val == "on")) return BOARD_MACHINE;
 	if ((val == "off") || (val == "no") || (val == "false") || (val == "0")) return BEEP_LINE;

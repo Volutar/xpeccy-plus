@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 
 #include <stdio.h>
 #include <string>
@@ -30,6 +31,7 @@ void log_apply();
 // config file and the options page hold, which is what log_save writes - so a
 // --log meant for one run never turns the log on for good.
 void log_args_clear();
+void log_conf_changed();		// a setting of conf.log typed or picked: it counts now
 
 // the [LOG] section, both halves in one place
 void log_save(FILE* file);
@@ -43,3 +45,7 @@ FILE* log_open_beside(const char* suffix, QString* path);
 // "video:debug,net:off": every group named here is set apart from the base
 // level, everything else follows it
 void log_groups_set(const QString& spec);
+QString log_groups_text();		// ...as set, the same way
+
+// the build, the start, the system and the libraries, a line each: the log's header and `info`
+QStringList log_about();
