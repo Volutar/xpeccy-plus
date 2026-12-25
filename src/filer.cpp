@@ -2598,9 +2598,8 @@ static QFileDialog* file_dialog_save_mode(const QString& title, const QString& f
 	return filer;
 }
 
-// Whether path, typed with or without its extension, may be written. Qt has asked about the
-// name as typed, but not when there is a file of the user's own to go on in, written over
-// without asking
+// Whether path may be written; typed is the name before its extension was added. Qt has asked
+// about typed, unless own is given: the file that is written over without asking
 static bool file_replace_ok(QFileDialog* filer, const QString& typed, const QString& path, const QString& own) {
 	QString q;
 	if ((path != typed) && path_left_out(typed, path))	// before anything looks at it
@@ -2629,8 +2628,9 @@ static QString file_dialog_save(QFileDialog* filer, const std::function<QString(
 	return QString();
 }
 
-// The format a name is saved in with that line picked: by the extension typed, one of the line's
-// group, else the line's own, whose extension the name gets. NULL: by the file's name alone
+// The format to save in: that of the extension typed, if the picked line's group has it, else the
+// line's own. A name with no such extension gets the line's. NULL for a Tape or Disk line then:
+// the caller finds the format by the completed name
 static xFileTypeInfo* save_type(const QString& flt, QString* path, xFileGroupInfo** group) {
 	xFileTypeInfo* line = file_detect_type(flt);	// a snapshot's or an export's line names its format
 	xFileGroupInfo* grp = ft_snap(line) ? file_find_group(FG_SNAPSHOT) : file_detect_grp(flt);
