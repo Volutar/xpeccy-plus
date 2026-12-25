@@ -14,6 +14,7 @@
 #include "xcore/npsync.h"
 #include "xcore/szxmount.h"
 #include "xcore/pathways.h"
+#include "xcore/xthread.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/xstate.h"
@@ -66,7 +67,6 @@
 #include <dbt.h>
 #include <QAbstractNativeEventFilter>
 #include <QApplication>
-#include <thread>
 #endif
 
 static QFileDialog* fileDlg = nullptr;
@@ -324,7 +324,7 @@ static void drives_ask(DWORD mask) {
 		if (!(drivesAsked & bit) || (drivesBusy & bit)) continue;
 		drivesAsked &= ~bit;
 		drivesBusy |= bit;
-		std::thread([i, bit]() {
+		xStdThread([i, bit]() {
 			const bool found = drive_answers(i);
 			if (QCoreApplication::closingDown()) return;
 			QMetaObject::invokeMethod(drivesHome, [found, bit]() {

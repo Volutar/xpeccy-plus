@@ -5,7 +5,8 @@
 #include <atomic>
 #include <mutex>
 #include <string>
-#include <thread>
+
+#include "xthread.h"
 
 // Downloads over HTTPS with libcurl, one per object, on a thread of its own: the
 // caller starts it, polls status() from its timer and reads the result. Linked on
@@ -36,7 +37,7 @@ class xDownload {
 	private:
 		friend struct dlTransfer;
 		mutable std::mutex lock;
-		std::thread worker;
+		xStdThread worker;
 		std::atomic<bool> stop{false};
 		dlStatus st;
 		QByteArray mem;

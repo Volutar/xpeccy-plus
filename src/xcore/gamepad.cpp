@@ -4,7 +4,6 @@
 #include <atomic>
 #include <cmath>
 #include <mutex>
-#include <thread>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -30,6 +29,7 @@
 #include "arcpath.h"
 #include "pathways.h"
 #include "fileput.h"
+#include "xthread.h"
 
 #define VIRTKEYBASE 12
 
@@ -42,7 +42,7 @@
 static std::recursive_mutex padLock;
 static std::atomic<bool> padQuit{false};
 static std::atomic<int> padOpen{0};		// pads open: none needs no quick update
-static std::thread* padThread = nullptr;
+static xStdThread* padThread = nullptr;
 #define PAD_HOLD std::lock_guard<std::recursive_mutex> padHold(padLock)
 #define PAD_OPEN(n) padOpen += (n)
 #define PAD_LOCK(lk) std::unique_lock<std::recursive_mutex> lk(padLock)
@@ -83,7 +83,7 @@ static void pad_thread_stop() {
 static void pad_thread_start() {
 	if (padThread || !SDL_WasInit(SDL_INIT_JOYSTICK)) return;
 	SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");	// SDL_PollEvent leaves the update to the thread
-	padThread = new std::thread(pad_thread);
+	padThread = new xStdThread(pad_thread);
 	atexit(pad_thread_stop);
 }
 #else

@@ -4,13 +4,13 @@
 #include <QMutex>
 
 #include <atomic>
-#include <thread>
 
 #include "xcore.h"
 #include "rzxrecord.h"
 #include "arcpath.h"
 #include "pacing.h"
 #include "rewind.h"
+#include "xthread.h"
 #include "../filer.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/filetypes/szx.h"
@@ -26,7 +26,7 @@ static long long rr_savedAt = 0;
 static QString rr_msg;
 static QString rr_msgFull;		// the Console's, with the path
 static QMutex rr_msgLock;
-static std::thread rr_writer;		// the autosave, written while the machine runs on
+static xStdThread rr_writer;		// the autosave, written while the machine runs on
 static std::atomic<bool> rr_writing(false);
 
 static void rr_say(const QString& msg, const QString& full = QString()) {
@@ -187,7 +187,7 @@ void rzxr_tick(Computer* comp) {
 	QString path = rr_path;
 	QByteArray custom = rr_custom();
 	rr_writing = true;
-	rr_writer = std::thread([img, path, custom]() {
+	rr_writer = xStdThread([img, path, custom]() {
 		if (rr_write(img, path, custom) != ERR_OK)
 			rr_say(" RZX autosave failed ");
 		rr_writing = false;

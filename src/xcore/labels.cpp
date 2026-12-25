@@ -5,6 +5,7 @@
 #include "watches.h"
 #include "saves.h"
 #include "fileput.h"
+#include "xthread.h"
 
 #include <memory>
 #include <QCryptographicHash>
@@ -14,7 +15,6 @@
 #include <QRegularExpression>
 
 #include <QDebug>
-#include <future>
 
 // labels
 
@@ -223,17 +223,29 @@ static romListSet rom_lists_load() {
 }
 
 // read on a thread meanwhile: the first machine set up needs them
-static std::future<romListSet> romPrefetch;
+static struct romReader {
+	xStdThread th;
+	romListSet set;		// the thread's until it is joined
+	void start() {
+		if (!th.joinable()) th = xStdThread([this]() {set = rom_lists_load();});
+	}
+	romListSet take() {
+		if (!th.joinable()) return rom_lists_load();
+		th.join();
+		return std::move(set);
+	}
+	~romReader() {if (th.joinable()) th.join();}
+} romPrefetch;
 
 void labels_rom_prefetch() {
-	if (!romPrefetch.valid()) romPrefetch = std::async(std::launch::async, rom_lists_load);
+	romPrefetch.start();
 }
 
 static void rom_lists_read() {
 	static bool done = false;
 	if (done) return;
 	done = true;
-	romListSet set = romPrefetch.valid() ? romPrefetch.get() : rom_lists_load();
+	romListSet set = romPrefetch.take();
 	romLists = std::move(set.lists);
 	sysLists = std::move(set.sys);
 	romSpaces = std::move(set.spaces);

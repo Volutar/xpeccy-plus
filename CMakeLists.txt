@@ -561,6 +561,7 @@ if(NETPLAY_PROBE)
 		${CMAKE_SOURCE_DIR}/src/xcore/netplay_crypt.cpp
 		${CMAKE_SOURCE_DIR}/src/xcore/npwire.cpp
 		${CMAKE_SOURCE_DIR}/src/xcore/download.cpp
+		${CMAKE_SOURCE_DIR}/src/xcore/xthread.cpp
 		${CMAKE_SOURCE_DIR}/src/libxpeccy/xlog.c
 	)
 	target_include_directories(netplay-probe PRIVATE ${CMAKE_SOURCE_DIR}/src/xcore)

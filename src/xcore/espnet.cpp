@@ -1,9 +1,9 @@
 #include <chrono>
 #include <mutex>
-#include <thread>
 #include <cstring>
 
 #include "espnet.h"
+#include "xthread.h"
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -144,7 +144,7 @@ void xEspSock::open(bool u, const std::string& host, int p, int localPort, bool 
 		poll();
 		return;
 	}
-	std::thread(lookup_run, look, host, u).detach();
+	xStdThread(lookup_run, look, host, u).detach();
 }
 
 void xEspSock::adopt(long long f, const std::string& from, int p) {
@@ -383,7 +383,7 @@ void xEspResolve::start(const std::string& host) {
 	esp_net_init();
 	res.clear();
 	look = std::make_shared<xEspLookup>();
-	std::thread(lookup_run, look, host, false).detach();
+	xStdThread(lookup_run, look, host, false).detach();
 }
 
 int xEspResolve::poll() {
@@ -480,7 +480,7 @@ void xEspPing::start(const std::string& host, int timeoutMs) {
 	esp_net_init();
 	time = 0;
 	job = std::make_shared<xEspPingJob>();
-	std::thread(ping_run, job, host, timeoutMs).detach();
+	xStdThread(ping_run, job, host, timeoutMs).detach();
 }
 
 int xEspPing::poll() {

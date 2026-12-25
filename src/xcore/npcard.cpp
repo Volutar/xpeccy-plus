@@ -20,12 +20,12 @@
 #include <deque>
 #include <mutex>
 #include <random>
-#include <thread>
 #include <tuple>
 #include <zlib.h>
 
 #include "npcard.h"
 #include "npwire.h"
+#include "xthread.h"
 #include "monocypher.h"
 
 // NPW_CARD's two kinds
@@ -311,7 +311,7 @@ bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector
 			make.push_back(k);
 		}
 	}
-	const size_t lanes = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
+	const size_t lanes = std::max(1u, std::min(8u, xStdThread::hardware_concurrency()));
 	std::vector<std::vector<uint8_t>> raw(lanes), z(lanes);
 	for (size_t at = 0; at < make.size(); at += lanes) {
 		const size_t n = std::min(lanes, make.size() - at);
@@ -321,7 +321,7 @@ bool npc_host_parts(SDCard* sdc, const std::vector<uint32_t>& parts, std::vector
 			raw[i].resize((size_t)s * 512);
 			npc_read_part(sdc, parts[make[at + i]], raw[i].data());
 		}
-		std::vector<std::thread> th;
+		std::vector<xStdThread> th;
 		std::vector<char> ok(n, 0);
 		for (size_t i = 0; i < n; i++)
 			th.emplace_back([&, i]() {ok[i] = npc_deflate(raw[i], &z[i]) ? 1 : 0;});
@@ -708,7 +708,7 @@ static struct npcCache {
 	~npcCache();
 	std::string dir;		// UTF-8; empty: none
 	uint64_t cap = 0;
-	std::thread th;
+	xStdThread th;
 	std::mutex mx;
 	std::condition_variable cv, idle;
 	std::deque<std::pair<npcHash, std::vector<uint8_t>>> queue;
@@ -830,7 +830,7 @@ static void npc_cache_start() {
 	if (npcC.th.joinable() || npcC.dir.empty()) return;
 	npcC.stop = false;
 	npcC.busy = true;		// its trim first: a flush waits for that too
-	npcC.th = std::thread(npc_cache_run);
+	npcC.th = xStdThread(npc_cache_run);
 }
 
 void npc_cache_close() {
@@ -915,8 +915,8 @@ int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want) {
 		jobs.push_back({part, f->second, npc_cache_path(f->second), nullptr, false});
 	}
 	// read and inflated on threads, a lane each
-	const size_t lanes = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-	std::vector<std::thread> th;
+	const size_t lanes = std::max(1u, std::min(8u, xStdThread::hardware_concurrency()));
+	std::vector<xStdThread> th;
 	for (size_t l = 0; l < std::min(lanes, jobs.size()); l++)
 		th.emplace_back([&, l]() {
 			for (size_t i = l; i < jobs.size(); i += lanes)
