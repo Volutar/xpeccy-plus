@@ -8,7 +8,7 @@ drawn: the colors, a shader, anti-flicker. The quick switches are in the **View*
 all the settings are on the **Video** page of **Options** (see
 [Video page](options-video.md)). The menu can also keep the window over the others and hide
 a still pointer, and it shows and hides the menu bar, the toolbar, the status bar, the
-virtual keyboard, the input overlay and the watches.
+virtual keyboard, the input overlay, the watches and all the indicators at once.
 
 ## Size
 
@@ -575,5 +575,10 @@ Watcher: lives, ammo, a timer. See [Over the picture](debugger-watcher.md#over-t
 brings it back: the [indicators](options-appearance.md#indicators-on-the-picture), the pause
 and recording signs, the messages, the watches and the input overlay. What is on in their own
 settings stays as you set it. The [Console](tools.md#console) still lists the messages, and
-the marks of the players in netplay stay. You can give it a hotkey on the **Hotkeys** page of
-**Options**; it has no key by default.
+the marks of the players in netplay stay.
+
+The message about [ULA snow](ula-snow-floating-bus.md#when-a-game-snows) waits until you bring
+the indicators back. If it is open already, it stays until you close it.
+
+You can give **Indicators and OSD** a hotkey on the **Hotkeys** page of **Options**; it has no
+key by default.

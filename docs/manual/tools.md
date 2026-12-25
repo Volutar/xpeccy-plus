@@ -56,7 +56,7 @@ again at the next start.
 
 **Tools > Console**, or Shift+`` ` `` (on most keyboards, the key under Esc), opens the Console
 over the top half of the picture. It lists the last 1000 messages, each with its time, and
-the files you open and save, with their folders: `tape: C:\Games\popeye.tap`,
+the files you open and save outside the Debugger, with their folders: `tape: C:\Games\popeye.tap`,
 `snapshot saved: C:\Games\popeye.szx`. For a quick save it adds the name of the game.
 Warnings from the event log are yellow and errors are red. They are listed even when the
 log is turned off. The list begins with the lines `info` gives (the version, your system,
