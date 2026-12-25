@@ -1668,6 +1668,7 @@ void SetupWin::fillPages() {
 	Computer* comp = conf.zx;
 	pagesMac = conf.macId;
 	pagesBorrowed = xm_borrowed();
+	pagesGuest = np_sync_guest();
 	fillLogPage();
 	QStringList ports = serial_ports();
 	for (int i = 0; i < 2; i++) {
@@ -2013,7 +2014,7 @@ void SetupWin::fillPages() {
 	ui.cbMessage->setChecked(conf.led.message);
 	ui.cbSnowNote->setChecked(conf.led.snowNotice);
 	ui.cbFadeLed->setChecked(conf.led.fade);
-	ui.cbOsdIcons->setCurrentIndex(qMax(0, ui.cbOsdIcons->findData(conf.osdIcons)));
+	setRFIndex(ui.cbOsdIcons, conf.osdIcons, 0);
 	ui.cbFpsLed->setChecked(conf.led.fps);
 	ui.cbHaltLed->setChecked(conf.led.halt);
 	ui.cbClockLed->setChecked(conf.led.clock);
@@ -2165,7 +2166,7 @@ void SetupWin::apply() {
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
 	// the machine switched under the open window (a netplay session's end): the page holds
 	// the old one's values, not this one's to take - unless a third machine was picked in it
-	const bool stale = (pagesMac != conf.macId) || (pagesBorrowed != xm_borrowed());
+	const bool stale = (pagesMac != conf.macId) || (pagesBorrowed != xm_borrowed()) || (pagesGuest && !np_sync_guest());
 	if (np_sync_guest()) {
 		another = false;	// the host's (start() leaves the page off)
 	} else if (stale && ((mid == pagesMac) || (mid == conf.macId))) {
@@ -2375,7 +2376,8 @@ void SetupWin::applyMachine() {
 void SetupWin::applyGlobal(bool pagesOwn) {
 	Computer* comp = conf.zx;
 	// a guest's machine and the session's settings on it are the host's: left as they are
-	const bool guest = np_sync_guest();
+	// (pagesGuest: the session ended meanwhile, and the pages still hold them)
+	const bool guest = np_sync_guest() || pagesGuest;
 	for (int i = 0; i < 2; i++) {
 		QString txt = uartBox[i]->currentText().trimmed();
 		int k = uartBox[i]->findText(txt);
@@ -2554,7 +2556,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.led.message = ui.cbMessage->isChecked() ? 1 : 0;
 	conf.led.snowNotice = ui.cbSnowNote->isChecked() ? 1 : 0;
 	conf.led.fade = ui.cbFadeLed->isChecked() ? 1 : 0;
-	conf.osdIcons = ui.cbOsdIcons->currentData().toInt();
+	conf.osdIcons = getRFIData(ui.cbOsdIcons);
 	conf.led.fps = ui.cbFpsLed->isChecked() ? 1 : 0;
 	conf.led.halt = ui.cbHaltLed->isChecked() ? 1 : 0;
 	conf.led.clock = ui.cbClockLed->isChecked() ? 1 : 0;

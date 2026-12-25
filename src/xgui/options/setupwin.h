@@ -205,6 +205,7 @@ class SetupWin : public QDialog {
 		QCheckBox* cbNetMarksShot;
 		QCheckBox* cbNetUnasked;
 		std::string pagesMac;		// the machine fillPages filled the pages for, and if borrowed
+		bool pagesGuest = false;	// filled in a session as its guest, with the host's settings
 		bool pagesBorrowed = false;
 		bool netUnaskedShown = false;	// as fillNetwork set it, so Apply keeps a change made elsewhere
 		QCheckBox* cbNetHostStart;
