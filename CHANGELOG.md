@@ -29,8 +29,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
-- **Watcher**: the watches are kept when you close Xpeccy+, for each game, and are saved in
-  Debugger sessions (`.xdbg`).
+- **Watcher** keeps its watches for each game between runs, and Debugger sessions (`.xdbg`) save
+  them.
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
   not opened anything from, or shortcuts that do not say where they lead or cannot be read.
 - **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
