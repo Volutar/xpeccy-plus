@@ -280,6 +280,17 @@ void watches_del(int idx) {
 	list_save();
 }
 
+void watches_put(const QList<xWatch>& other) {
+	watches_follow();		// the image that came with them has the list
+	{
+		EmuLock lock;
+		list = other;
+		loads++;
+		list_changed();
+	}
+	list_save();
+}
+
 xWatchPlace watches_place() {
 	return place;
 }

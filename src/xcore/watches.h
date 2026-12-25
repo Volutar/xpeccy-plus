@@ -52,6 +52,7 @@ const QList<xWatch>& watches_list();
 void watches_add(const xWatch&);
 void watches_set(int idx, const xWatch&);
 void watches_del(int idx);
+void watches_put(const QList<xWatch>&);	// a session's, in place of the list
 xWatchPlace watches_place();
 void watches_place_set(const xWatchPlace&);
 unsigned watches_gen();			// another after each change of the list

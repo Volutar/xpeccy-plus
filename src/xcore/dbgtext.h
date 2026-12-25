@@ -41,6 +41,7 @@ enum {
 	DT_REC_BRK,		// brk [WHERE] words
 	DT_REC_MACHINE,		// machine NAME
 	DT_REC_OPEN,		// open PATH
+	DT_REC_WATCH,		// watch [ram|rom] "EXPR" words
 	DT_REC_UNKNOWN,		// a keyword this version does not know: skipped
 	DT_REC_BAD		// a known record it cannot read
 };
@@ -65,7 +66,7 @@ typedef struct {
 	QString md5;		// ROM: of its 16K bank, lower case
 	QStringList skipNames;	// ROM: labels this one has not
 	QList<dtPlace> skipPlaces;	// ...and data that starts at these offsets (or in these ranges)
-	QList<dtWord> words;	// BRK: everything after brk, the place included
+	QList<dtWord> words;	// BRK, WATCH: everything after the keyword
 	QString keyword;	// UNKNOWN: the word that starts the line
 	QString error;		// BAD: what is wrong with it
 } dtRecord;

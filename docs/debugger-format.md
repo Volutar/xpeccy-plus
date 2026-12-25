@@ -1,7 +1,7 @@
 # The Debugger's text format
 
 One text format holds everything the Xpeccy+ Debugger knows about a machine's memory: names
-(labels), which bytes are data and how they split into statements, comments, breakpoints, and
+(labels), which bytes are data and how they split into statements, comments, breakpoints, watches, and
 which ROM a list of names belongs to. The same format is used for:
 
 - **label files** - Load labels, Save labels, the `.labels` file beside an image, `--labels`;
@@ -38,7 +38,7 @@ or read the format from it alone.
   them in lower case.
 - A record ends with its last field. Anything after the fields of a label or a data record is
   ignored by this version and is reserved for later ones; `comment`, `open` and `machine` take
-  the rest of their line, `rom` and `brk` all of their words.
+  the rest of their line, `rom`, `brk` and `watch` all of their words.
 
 ## Places
 
@@ -164,6 +164,29 @@ Examples: `brk START exec`, `brk :5B00-5BFF write count`, `brk 05:1A00 read log 
 `brk :8000 exec if "A==#FF" span=open`, `brk io:00FE/00FF read`, `brk irq`,
 `brk if "FRAME == 300" onchange`.
 
+### Watches
+
+```
+watch [ram|rom] "EXPR" WORDS...
+```
+
+A watch of the Watcher: the bytes at the address EXPR gives, as the CPU sees them, or in the
+physical RAM or ROM.
+
+| word | meaning |
+|---|---|
+| `byte`, `word`, `dump` | how much is shown over the picture: a byte, a word, eight bytes; none given: `byte` |
+| `hex`, `decimal`, `signed` | how a byte or a word is written; none given: `hex` |
+| `shown` | it is shown over the picture |
+| `name "NAME"` | what it is called there; none given: the expression |
+
+Only Load session reads them, in place of the watches there are. A session without them leaves
+the watches as they are. Quoted words are as in `brk`; a word this version does not know is
+logged and passed over.
+
+Examples: `watch "SP" word`, `watch "AMMO" byte decimal shown name "Ammo"`,
+`watch ram "0x14000" dump shown`.
+
 ### Sessions
 
 ```
@@ -244,4 +267,5 @@ comment 02:0003 jump table\nentries of 3 bytes
 brk START exec
 brk :5B00-5BFF write count
 brk io:00FE/00FF read
+watch "START" dump shown
 ```

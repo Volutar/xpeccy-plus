@@ -7,6 +7,7 @@
 
 #include "../../../src/xcore/xcore.h"
 #include "../../../src/xcore/dbgtext.h"
+#include "../../../src/xcore/watches.h"
 #include "../../../src/libxpeccy/cpu/Z80/z80.h"
 
 xConfig conf;
@@ -27,6 +28,9 @@ int str_num(QString str, bool* ok) {
 }
 void emu_lock() {}
 void emu_unlock() {}
+static QList<xWatch> watchList;		// the Watcher's
+const QList<xWatch>& watches_list() { return watchList; }
+void watches_put(const QList<xWatch>& w) { watchList = w; }
 FILE* log_open_beside(const char*, QString*) { return nullptr; }
 QString shot_path(const QString&) { return QString(); }
 
@@ -370,6 +374,19 @@ int main(int argc, char** argv) {
 	auto commBefore = conf.commap;
 	conf.macId = "ZX128";
 	QString sess = temp.filePath("game.xdbg");
+	auto watch = [](int type, const char* exp, int size, int format, bool shown, const char* name) {
+		xWatch w;
+		w.type = type; w.exp = exp; w.size = size; w.format = format; w.shown = shown; w.name = name;
+		return w;
+	};
+	auto watchLines = []() {
+		QStringList res;
+		for (const xWatch& w : watchList) res.append(QString("%1|%2|%3|%4|%5|%6").arg(w.type).arg(w.exp).arg(w.size).arg(w.format).arg(w.shown).arg(w.name));
+		return res;
+	};
+	watchList = {watch(0, "[SP] + 2", WSZ_WORD, WFM_SIGNED, true, "Name \"with\" quotes"),
+		watch(MEM_RAM, "0x14000", WSZ_DUMP, WFM_HEX, true, ""), watch(MEM_ROM, "START", WSZ_BYTE, WFM_DEC, false, "name")};
+	const QStringList watchBefore = watchLines();
 	check("save a session", session_save(sess, true, true) == 1);
 	QFile sf(sess);
 	sf.open(QIODevice::ReadOnly);
@@ -381,6 +398,12 @@ int main(int argc, char** argv) {
 	check("a session names its machine", stext.startsWith("; Xpeccy+ Debugger session") && mac == "ZX128" && media.isEmpty()
 		&& stext.contains("\ndb :9000 7*4\n") == false && stext.contains("\ndb 02:1000 7*4\n")
 		&& stext.contains("\ncomment 02:0003 jump table\\nstarts here\n"));
+	check("a session's watches", stext.contains("\nwatch \"[SP] + 2\" word signed shown name \"Name \\\"with\\\" quotes\"\n")
+		&& stext.contains("\nwatch ram \"0x14000\" dump hex shown\n") && stext.contains("\nwatch rom \"START\" byte decimal name \"name\"\n"));
+	watchList = {watch(0, "HL", WSZ_BYTE, WFM_HEX, true, "")};
+	const QStringList other = watchLines();
+	loadLabels(sess.toLocal8Bit().constData());
+	check("Load labels leaves the watches", watchLines() == other);
 	add_comment(comp_get_xadr(comp, 0x8100, MEM_VIEW_READ), "stray");
 	comp->brkRamMap[comp_get_xadr(comp, 0x8200, MEM_VIEW_READ).abs] |= DBG_VIEW_WORD;
 	add_label(comp_get_xadr(comp, 0x8300, MEM_VIEW_READ), "STRAY");
@@ -389,6 +412,14 @@ int main(int argc, char** argv) {
 	for (const xBrkPoint& b : conf.brk.list) sessPoints.append(brk_text_line(b));
 	check("a session read back is what was saved", (marks() == marksBefore) && (conf.commap == commBefore)
 		&& (sessPoints == points) && (userLabels() == labsBefore) && (conf.curlabset->name == "game.xdbg"));
+	check("its watches read back", watchLines() == watchBefore);
+	const QString bare = temp.filePath("bare.xdbg");
+	QFile bf(bare);
+	bf.open(QIODevice::WriteOnly);
+	bf.write("; none in it\n");
+	bf.close();
+	session_load(bare);
+	check("a session with no watches leaves them", watchLines() == watchBefore);
 	// its lines stand alone: sorted, the file still says the same
 	QList<QByteArray> slines = stext.split('\n');
 	std::sort(slines.begin(), slines.end());

@@ -2,6 +2,7 @@
 #include "arcpath.h"
 #include "pathways.h"
 #include "dbgtext.h"
+#include "watches.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -1680,6 +1681,54 @@ static QString session_path_text(const QString& session, const char* raw) {
 	return rel.startsWith("..") ? QDir::toNativeSeparators(path) : QDir::toNativeSeparators(rel);
 }
 
+// a watch as the Watcher has it: watch [ram|rom] "EXPR" SIZE FORMAT [shown] [name "NAME"]
+static QString watch_text(const xWatch& w) {
+	QString res("watch ");
+	if (w.type == MEM_RAM) res += "ram ";
+	else if (w.type == MEM_ROM) res += "rom ";
+	res += dt_word_text(w.exp, true);
+	res += (w.size == WSZ_WORD) ? " word" : (w.size == WSZ_DUMP) ? " dump" : " byte";
+	res += (w.format == WFM_DEC) ? " decimal" : (w.format == WFM_SIGNED) ? " signed" : " hex";
+	if (w.shown) res += " shown";
+	if (!w.name.isEmpty()) res += " name " + dt_word_text(w.name, true);
+	return res;
+}
+
+static bool watch_read(const dtRecord& rec, xWatch* w) {
+	*w = xWatch();
+	for (int i = 0; i < rec.words.size(); i++) {
+		const QString& txt = rec.words.at(i).text;
+		const QString wd = txt.toLower();
+		if (rec.words.at(i).quoted) w->exp = txt;
+		else if (wd == "ram") w->type = MEM_RAM;
+		else if (wd == "rom") w->type = MEM_ROM;
+		else if (wd == "byte") w->size = WSZ_BYTE;
+		else if (wd == "word") w->size = WSZ_WORD;
+		else if (wd == "dump") w->size = WSZ_DUMP;
+		else if (wd == "hex") w->format = WFM_HEX;
+		else if (wd == "decimal") w->format = WFM_DEC;
+		else if (wd == "signed") w->format = WFM_SIGNED;
+		else if (wd == "shown") w->shown = true;
+		else if ((wd == "name") && (i + 1 < rec.words.size())) w->name = rec.words.at(++i).text;
+		else xlog(XLG_FILE, XLL_WARN, "session: a watch's word not known: %s", txt.toLocal8Bit().constData());
+	}
+	return !w->exp.isEmpty();
+}
+
+// Only a session's: Load labels adds to what there is, and Reload would bring back the deleted
+static QList<xWatch> session_watches(const QString& path) {
+	QList<xWatch> res;
+	QFile file(path);
+	if (!file.open(QFile::ReadOnly)) return res;
+	dtRecord rec;
+	xWatch w;
+	while (!file.atEnd()) {
+		if (dt_parse_line(QString::fromUtf8(file.readLine()), &rec) && (rec.type == DT_REC_WATCH) && watch_read(rec, &w))
+			res.append(w);
+	}
+	return res;
+}
+
 int session_save(const QString& path, bool machine, bool images) {
 	Computer* comp = conf.zx;
 	if (!comp) return 0;
@@ -1726,6 +1775,7 @@ int session_save(const QString& path, bool machine, bool images) {
 		if (line.isEmpty()) lost++;
 		else out.append(line.append("\n").toUtf8());
 	}
+	for (const xWatch& w : watches_list()) out.append(watch_text(w).append("\n").toUtf8());
 	if (lost) xlog(XLG_FILE, XLL_WARN, "session: %i not saved, in memory with no name to write", lost);
 	bool ok = (file.write(out) == out.size());
 	file.close();
@@ -1779,5 +1829,7 @@ int session_load(const QString& path) {
 	}
 	int res = labels_read(path);
 	brkInstallAll();
+	const QList<xWatch> watches = session_watches(path);
+	if (!watches.isEmpty()) watches_put(watches);	// one from before they were kept leaves the list
 	return res;
 }
