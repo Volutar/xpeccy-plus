@@ -92,6 +92,9 @@ before that point is upstream's history and is not repeated here.
     are cut off. How many fit depends on the video mode and on how much the CPU uses the memory.
   - DMA now runs as fast as on the real machine while the picture is drawn: a little slower with
     the graphics on, faster with them turned off.
+  - At 14 MHz the CPU now slows down as on the real machine when it writes to memory while a
+    256-color picture is drawn, and short DMA transfers take as long as on the real one.
+    *(reported by Alfest)*
   - Opening an SPG file whose resident address is below `#4000` now shows a warning, because Wild
     Commander cannot start it. *(reported by Alfest)*
 - **Crisp Text**:
