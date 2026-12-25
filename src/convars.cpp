@@ -323,6 +323,9 @@ static void rec_vars() {
 }
 
 static void osd_vars() {
+	pick("osd.icons", "VIDEO osd.icons", "Size of the signs", []() {return QStringList() << "auto" << "16" << "24";},
+		[]() {return conf.osdIcons ? QString::number(conf.osdIcons) : QString("auto");},
+		[](const QString& s) {conf.osdIcons = s.toInt(); return QString();}, CVA_PICTURE);
 	yn("osd.mouse", "LEDS mouse", "Mouse sign", CV_IO(conf.led.mouse));
 	yn("osd.joystick", "LEDS joystick", "Joystick sign", CV_IO(conf.led.joy));
 	yn("osd.keys", "LEDS keyscan", "Keyboard scan sign", CV_IO(conf.led.keys));

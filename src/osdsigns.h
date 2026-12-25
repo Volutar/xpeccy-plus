@@ -33,9 +33,6 @@ enum {
 	sign_count
 };
 
-// 1x: down to the status bar's size
-inline double osd_sign_scale(double scale) {return (scale < 1) ? 0.5 : scale;}
-
 // The column of signs on the left of the picture. A sign takes the first free place and
 // keeps it till it is gone, so none jumps when another comes or goes; it stays a moment
 // after its state is over, so one going on and off by the frame does not flicker.
@@ -44,8 +41,8 @@ class OsdSigns {
 		enum {SNOW = 0, TAPE, DISK, CARD, JOY, MOUSE, KEYS, WAV, COUNT};
 		OsdSigns();
 		// each paint: begin(), show() for what is on now, paint()
-		void begin(int top, double scale, qreal dpr);	// logical pixels; scale 1: 36 px a sign
-		// bar: the status bar's picture of the same, 16 px, for a 1x window
+		void begin(int top, bool small, qreal dpr);	// logical pixels; small: the status bar's size
+		// bar: the status bar's picture of the same, 16 px, for the small size
 		// num: a disk's cylinder, the keys' half-rows
 		void show(int sign, int pic, const QPixmap& bar = QPixmap(), int num = 0);
 		void paint(QPainter&, bool fade);		// all but the snowflake

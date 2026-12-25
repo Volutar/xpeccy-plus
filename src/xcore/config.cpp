@@ -386,6 +386,11 @@ void saveConfig() {
 	fprintf(cfile, "input.osd.size = %i\n", conf.iosd.size);
 	fprintf(cfile, "input.osd.opacity = %i\n", conf.iosd.opacity);
 	fprintf(cfile, "watches.osd = %s\n", YESNO(conf.watchOsd));
+	if (conf.osdIcons) {
+		fprintf(cfile, "osd.icons = %i\n", conf.osdIcons);
+	} else {
+		fprintf(cfile, "osd.icons = auto\n");
+	}
 	fprintf(cfile, "osd.font = %s\n", conf.osdFont.toUtf8().data());
 	fprintf(cfile, "rec.ffmpeg = %s\n", conf.rec.ffmpeg.c_str());
 	fprintf(cfile, "rec.dir = %s\n", conf.rec.dir.c_str());
@@ -1121,6 +1126,7 @@ void loadConfig() {
 	conf.iosd.size = 40;
 	conf.iosd.opacity = 85;
 	conf.watchOsd = 1;
+	conf.osdIcons = 0;
 	conf.osdFont.clear();
 	conf.vid.border = VID_BRD_FULL;
 	conf.vid.sideFill = SFILL_BLACK;
@@ -1488,6 +1494,7 @@ void loadConfig() {
 					if (pnam=="scrScale") conf.scrShot.scale = qBound(1, arg.i, SHOT_SCALE_MAX);
 					if (pnam=="scrName") conf.scrShot.name = pval;
 					if (pnam=="watches.osd") conf.watchOsd = arg.b;
+					if (pnam=="osd.icons") conf.osdIcons = ((arg.i == 16) || (arg.i == 24)) ? arg.i : 0;
 					if (pnam=="osd.font") conf.osdFont = QString::fromUtf8(pval.c_str());
 					if (pnam=="input.osd") conf.iosd.on = arg.b;
 					if (pnam=="input.osd.keys") conf.iosd.keys = arg.b;

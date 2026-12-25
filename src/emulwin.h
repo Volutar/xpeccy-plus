@@ -637,7 +637,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int rzxContStage = 0;		// Open and Continue: 1 waits for the playback, 2 for the run to its end
 		void grabScreen();
 		void drawPicture(bool wide = false, bool soft = false, const QVector<QRect>* cuts = nullptr);
-		double signScale();
+		bool signSmall();
 		double watchScale();
 		QRect modeSlot();
 		QRect signPx();

@@ -4,10 +4,12 @@
 #include <QPainter>
 #include <cmath>
 
-#define SIGN_SIDE	36	// logical pixels at scale 1
-#define SIGN_PITCH	38
+#define SIGN_SIDE	24	// logical pixels
+#define SIGN_PITCH	26
 #define SIGN_LEFT	3
-#define SIDE_SMALL	18	// device pixels, a 1x window at 100 %: a 16 px picture and its rim
+#define SMALL_SIDE	18	// a 16 px picture and its rim
+#define SMALL_PITCH	19
+#define SMALL_LEFT	2
 #define SIGN_HOLD_MS	500	// stays after its state is over, and then fades
 #define SNOW_DIM	0.3	// the snowflake's dark phase
 // in the 144 px pictures
@@ -36,14 +38,13 @@ OsdSigns::OsdSigns() {
 	clock.start();
 }
 
-void OsdSigns::begin(int y, double scale, qreal dpr) {
-	const double k = osd_sign_scale(scale) * dpr;
-	const int px = qMax(1, int(std::lround(SIGN_SIDE * k)));
+void OsdSigns::begin(int y, bool small, qreal dpr) {
+	const int px = qMax(1, int(std::lround((small ? SMALL_SIDE : SIGN_SIDE) * dpr)));
 	if (px != side)
 		for (Sign& s : signs) s.key = -1;
 	side = px;
-	pitch = int(std::lround(SIGN_PITCH * k));
-	left = int(std::lround(SIGN_LEFT * k));
+	pitch = int(std::lround((small ? SMALL_PITCH : SIGN_PITCH) * dpr));
+	left = int(std::lround((small ? SMALL_LEFT : SIGN_LEFT) * dpr));
 	top = int(std::lround(y * dpr));
 	ratio = dpr;
 	now = clock.elapsed();
@@ -97,14 +98,14 @@ QImage OsdSigns::picture(const Sign& s) {
 	return img;
 }
 
-// the same in a 1x window: the 16 px pictures as they are, the status bar's where it has one
+// the same at the small size and 100 %: the 16 px pictures as they are, the status bar's where it has one
 QImage OsdSigns::pictureSmall(const Sign& s) {
 	QImage img = (s.pic == sign_snow) ? snow16 : (s.pic == sign_wav) ? wav16 : (s.pic == sign_keys) ? keys16 : s.bar.toImage();
 	if (s.pic == sign_keys) keysLight(img, keysLit16, s.num, 0, 4);
-	QImage res(SIDE_SMALL, SIDE_SMALL, QImage::Format_ARGB32_Premultiplied);
+	QImage res(SMALL_SIDE, SMALL_SIDE, QImage::Format_ARGB32_Premultiplied);
 	res.fill(Qt::transparent);
 	QPainter pnt(&res);
-	pnt.drawImage(QRect((SIDE_SMALL - 16) / 2, (SIDE_SMALL - 16) / 2, 16, 16), img);
+	pnt.drawImage(QRect((SMALL_SIDE - 16) / 2, (SMALL_SIDE - 16) / 2, 16, 16), img);
 	return res;
 }
 
@@ -118,7 +119,7 @@ void osd_put(QPainter& pnt, QPoint at, const QImage& img, qreal dpr) {
 void OsdSigns::put(QPainter& pnt, Sign& s, double dim) {
 	const int key = (s.pic << 8) | (s.num & 0xff);
 	if (s.key != key) {
-		s.fitted = (side == SIDE_SMALL) ? pictureSmall(s) : picture(s).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+		s.fitted = (side == SMALL_SIDE) ? pictureSmall(s) : picture(s).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 		s.key = key;
 	}
 	const qreal was = pnt.opacity();

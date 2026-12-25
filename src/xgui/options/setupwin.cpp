@@ -998,6 +998,11 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	spaceLedIcon(ui.cbMessage);
 	spaceLedIcon(ui.cbSnowNote);
 	spaceLedIcon(ui.cbFadeLed);
+	ui.icoOsdIcons->setPixmap(QIcon(":/images/scale.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
+	ui.icoOsdIcons->setContentsMargins(0, 0, 2, 0);		// under the boxes' icons, see fitWidths
+	ui.cbOsdIcons->addItem("Auto (follow scale)", 0);
+	ui.cbOsdIcons->addItem("16 x 16", 16);
+	ui.cbOsdIcons->addItem("24 x 24", 24);
 	ui.icoStyle->setPixmap(QIcon(":/images/palette.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
 	ui.icoOsdFont->setPixmap(QIcon(":/images/font.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
 	connect(ui.tbOsdFont, &QToolButton::clicked, this, &SetupWin::selectOsdFont);
@@ -2008,6 +2013,7 @@ void SetupWin::fillPages() {
 	ui.cbMessage->setChecked(conf.led.message);
 	ui.cbSnowNote->setChecked(conf.led.snowNotice);
 	ui.cbFadeLed->setChecked(conf.led.fade);
+	ui.cbOsdIcons->setCurrentIndex(qMax(0, ui.cbOsdIcons->findData(conf.osdIcons)));
 	ui.cbFpsLed->setChecked(conf.led.fps);
 	ui.cbHaltLed->setChecked(conf.led.halt);
 	ui.cbClockLed->setChecked(conf.led.clock);
@@ -2548,6 +2554,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.led.message = ui.cbMessage->isChecked() ? 1 : 0;
 	conf.led.snowNotice = ui.cbSnowNote->isChecked() ? 1 : 0;
 	conf.led.fade = ui.cbFadeLed->isChecked() ? 1 : 0;
+	conf.osdIcons = ui.cbOsdIcons->currentData().toInt();
 	conf.led.fps = ui.cbFpsLed->isChecked() ? 1 : 0;
 	conf.led.halt = ui.cbHaltLed->isChecked() ? 1 : 0;
 	conf.led.clock = ui.cbClockLed->isChecked() ? 1 : 0;

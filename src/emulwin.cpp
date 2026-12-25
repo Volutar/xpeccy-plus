@@ -2968,10 +2968,13 @@ bool MainWin::recStart(const QString& file) {
 	return false;
 }
 
-#define MODE_ICON_W	60	// at scale 1; the pictures are four times this
+#define MODE_ICON_W	60	// the pictures are four times this
+#define MODE_ICON_SMALL	40
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
-#define WATCH_LEFT	45	// at scale 1, past the signs on the left
+#define WATCH_LEFT	33	// past the signs on the left
+#define WATCH_SMALL	23
+#define SIGNS_TOP	11	// the signs on the left, the first level with the corner's
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it, any other sign SIGN_FADE_MS
 
 // where the speed mode and the recording sign go
@@ -2980,10 +2983,10 @@ bool MainWin::fpsOsd() {
 	return conf.led.fps && !statusBar->isVisible();
 }
 
-// One size for the signs, smaller in a 1x window alone, where the border is narrow: these are
-// logical pixels, so the system's scale makes them larger
-double MainWin::signScale() {
-	return (height() < 360) ? 2.0 / 3 : 1.0;
+// The signs' size: the user's, or Auto: small in a 1x window alone, where the border is narrow.
+// Logical pixels, so the system's scale makes them larger
+bool MainWin::signSmall() {
+	return conf.osdIcons ? (conf.osdIcons == 16) : (height() < 360);
 }
 
 // the watches' letters grow with the window
@@ -2994,7 +2997,7 @@ double MainWin::watchScale() {
 
 QRect MainWin::modeSlot() {
 	const int top = fpsOsd() ? MODE_ICON_TOP + textHeight() + MODE_ICON_TOP : MODE_ICON_TOP;
-	const int wid = qRound(MODE_ICON_W * signScale());
+	const int wid = signSmall() ? MODE_ICON_SMALL : MODE_ICON_W;
 	return QRect(width() - wid - MODE_ICON_RIGHT, top, wid, wid * 3 / 5);
 }
 
@@ -3082,7 +3085,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 	Computer* comp = conf.zx;
 	shotTake();
 // the signs on the left
-	osdSigns.begin(MODE_ICON_TOP, signScale(), widgetDpr(this));
+	osdSigns.begin(signSmall() ? MODE_ICON_TOP : SIGNS_TOP, signSmall(), widgetDpr(this));
 	// the snowflake: the game snows on after its notice
 	if (snowFall->isVisible() || snowSignOn()) osdSigns.show(OsdSigns::SNOW, sign_snow);
 	// the status bar has these, when it is there
@@ -3227,7 +3230,7 @@ void MainWin::drawWatches(QPainter& pnt) {
 	const QSize win = devSize();
 	const QRectF pic = picTop();
 	// right of the signs, and on the picture: a shot has no more than that
-	const QPoint first(std::max(qRound(WATCH_LEFT * osd_sign_scale(signScale()) * dpr), qRound(pic.left())),
+	const QPoint first(std::max(qRound((signSmall() ? WATCH_SMALL : WATCH_LEFT) * dpr), qRound(pic.left())),
 		std::max(qRound(MODE_ICON_TOP * dpr), qRound(pic.top())));
 	osdWatch.paint(pnt, frame_shown_watches(), pic,
 		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, watchScale(), first);
