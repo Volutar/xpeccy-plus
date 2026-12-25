@@ -9,6 +9,8 @@ typedef struct Video Video;
 
 // One name per VID_BRD_* mode, in enum order, closed with a NULL
 extern const char* brdModeTab[];
+extern const char* sfillTab[];		// ...per SFILL_*
+extern const char* bezelBackTab[];	// ...per BEZEL_BACK_*
 
 const char* brd_mode_name(int);
 int brd_mode_id(const char*);

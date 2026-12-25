@@ -60,7 +60,7 @@ int brd_mode_pcnt(int pcnt) {
 	return VID_BRD_OVERSCAN;
 }
 
-static const char* sfillTab[] = {"black", "edges", "mirror", "letterbox", NULL};
+const char* sfillTab[] = {"black", "edges", "mirror", "letterbox", NULL};
 
 const char* sfill_name(int mode) {
 	if ((mode < SFILL_BLACK) || (mode > SFILL_LETTERBOX)) mode = SFILL_BLACK;
@@ -75,7 +75,7 @@ int sfill_id(const char* nam) {
 	return SFILL_BLACK;
 }
 
-static const char* bezelBackTab[] = {"none", "carbon", "hexagons", "hexagons-lit", "picture", NULL};
+const char* bezelBackTab[] = {"none", "carbon", "hexagons", "hexagons-lit", "picture", NULL};
 
 const char* bezel_back_name(int back) {
 	return ((back < 0) || (back >= BEZEL_BACK_COUNT)) ? nullptr : bezelBackTab[back];

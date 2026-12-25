@@ -738,7 +738,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 		if (edited) edited();
 	});
 	connect(sldDead, &QSlider::valueChanged, this, [this](int v) {
-		gpad->setDeadZone(v * 32768 / 100);
+		gpad->setDeadPercent(v);
 		labDead->setText(QString("%0%").arg(v));
 	});
 	connect(gpad, &xGamepad::inputChanged, this, [this](int t, int n, int s) {inputChanged(t, n, s);});
@@ -861,7 +861,7 @@ void xGamepadWidget::refresh() {
 	labGame->setVisible(onGame);
 	btnRevert->setVisible(onGame);
 	btnReset->setEnabled(!onGame);		// it would reset the game's table, not the player's
-	int dz = (gpad->deadZone() * 100 + 16384) / 32768;	// the nearest percent
+	int dz = gpad->deadPercent();
 	sldDead->blockSignals(true);
 	sldDead->setValue(dz);
 	sldDead->blockSignals(false);

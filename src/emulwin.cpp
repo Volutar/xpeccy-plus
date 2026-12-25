@@ -1046,6 +1046,10 @@ MainWin::MainWin(QMainWindow* frm) {
 	frame->setWindowIcon(QGuiApplication::windowIcon());
 	setAcceptDrops(true);
 	// setAutoFillBackground(false);
+	cmdSave.setSingleShot(true);
+	connect(&cmdSave, &QTimer::timeout, this, [this]() {
+		if (cmdDirty && !varSave()) xlog(XLG_CONF, XLL_WARN, "the settings could not be written");
+	});
 	paintOwed = 0;
 	snowFall = new xSnowFall(this);
 	snowFall->drawSign = [this](QPainter& pnt) {osdSigns.paintSnow(pnt);};
@@ -1689,7 +1693,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 			setMessage(QString(comp->msg));
 			comp->msg = NULL;
 		}
-		osdLog.takeWarnings();
+		osdLog.takeLog();
 		watchMedia();
 		int resets = xUserResets.load();
 		if ((resets != snowResets) || (conf.macId != snowMac)) {

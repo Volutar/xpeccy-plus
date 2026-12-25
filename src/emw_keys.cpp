@@ -8,9 +8,12 @@
 #include "xcore/rewind.h"
 #include "xcore/rzxrecord.h"
 
+#include <QClipboard>
 #include <QMenu>
 #include <QFileDialog>
 #include <QGuiApplication>
+#include <climits>
+#include <cstring>
 
 void MainWin::kPress(QKeyEvent* ev) {
 	keyPressEvent(ev);
@@ -160,32 +163,93 @@ void MainWin::conToggle() {
 	xcut_drop();
 }
 
+// a US keyboard's symbol on a key with Shift
+static QChar us_shifted(int key) {
+	static const char plain[] = "`1234567890-=[]\\;',./";
+	static const char shift[] = "~!@#$%^&*()_+{}|:\"<>?";
+	const char* at = strchr(plain, key);
+	return QLatin1Char(at ? shift[at - plain] : char(key));
+}
+
+// the modifiers a symbol of the layout itself is typed with, besides Shift
+static bool types_alt(Qt::KeyboardModifiers mod) {
+	mod &= ~Qt::ShiftModifier;
+#if defined(__APPLE__)
+	return mod == Qt::AltModifier;			// Option
+#elif defined(_WIN32)
+	return mod == (Qt::ControlModifier | Qt::AltModifier);	// AltGr
+#else
+	return mod == Qt::GroupSwitchModifier;		// AltGr
+#endif
+}
+
+// A key that types into the console's line or edits it: true if it was one. cut: it is a hotkey too
+bool MainWin::conEdit(QKeyEvent* ev, bool cut) {
+	const Qt::KeyboardModifiers mod = ev->modifiers() & ~Qt::KeypadModifier;
+	const bool first = !ev->isAutoRepeat();
+	if (ev->matches(QKeySequence::Paste)) {
+		QString text = QApplication::clipboard()->text().trimmed().section('\n', 0, 0);
+		text.replace('\t', ' ');
+		text.remove('\r');
+		osdLog.type(text);
+		return true;
+	}
+	if ((mod == Qt::ControlModifier) && ((ev->key() == Qt::Key_Home) || (ev->key() == Qt::Key_End))) {
+		osdLog.scrollEnd(ev->key() == Qt::Key_Home);
+		return true;
+	}
+	const int key = mod ? 0 : ev->key();
+	switch (key) {
+		case Qt::Key_Up: osdLog.recall(-1); return true;
+		case Qt::Key_Down: osdLog.recall(1); return true;
+		case Qt::Key_PageUp: osdLog.scrollPage(1); return true;
+		case Qt::Key_PageDown: osdLog.scrollPage(-1); return true;
+		case Qt::Key_Left: osdLog.moveCursor(-1); return true;
+		case Qt::Key_Right: osdLog.moveCursor(1); return true;
+		case Qt::Key_Home: osdLog.moveCursor(INT_MIN); return true;
+		case Qt::Key_End: osdLog.moveCursor(INT_MAX); return true;
+		case Qt::Key_Backspace: osdLog.erase(false); return true;
+		case Qt::Key_Delete: osdLog.erase(true); return true;
+		case Qt::Key_Tab:
+			if (first) conComplete();
+			return true;
+		case Qt::Key_Return:
+		case Qt::Key_Enter:
+			if (first) {
+				const QString line = osdLog.enter();
+				if (!line.isEmpty()) conRun(line);
+			}
+			return true;
+	}
+	const bool alt = types_alt(mod);
+	if (alt ? cut : (mod & ~Qt::ShiftModifier)) return false;
+	QString text = ev->text();
+	if (text.isEmpty() || !text[0].isPrint()) return false;
+	// commands and names are Latin: another alphabet's letter is the Latin one of its key
+	if ((text[0].unicode() > 0x7f) && !con_free_text(osdLog.input())) {
+		const int lat = hotkey_key(ev);
+		if (alt || (lat < 0x20) || (lat > 0x7e)) return true;
+		text = (mod & Qt::ShiftModifier) ? QString(us_shifted(lat)) : QString(QChar(lat)).toLower();
+	}
+	osdLog.type(text);
+	return true;
+}
+
 // A key while the console is down: true if it goes no further. The hotkeys still
-// work, but for those on the console's own keys
+// work, but for those on the keys the line takes
 bool MainWin::conKey(QKeyEvent* ev) {
 	if (!osdLog.isDown()) return ev->isAutoRepeat() && conKeys.contains(view_key(ev));	// the key that closed it, still held
 	bool fellback = false;
 	const int cut = hotkey_for(hotkey_key(ev), ev->modifiers(), false, &fellback);
-	const int key = (ev->modifiers() & ~Qt::KeypadModifier) ? 0 : ev->key();
 	const bool first = !ev->isAutoRepeat();
-	switch (key) {
-		case Qt::Key_Up: osdLog.scroll(1); break;
-		case Qt::Key_Down: osdLog.scroll(-1); break;
-		case Qt::Key_PageUp: osdLog.scrollPage(1); break;
-		case Qt::Key_PageDown: osdLog.scrollPage(-1); break;
-		case Qt::Key_Home: osdLog.scrollEnd(true); break;
-		case Qt::Key_End: osdLog.scrollEnd(false); break;
-		case Qt::Key_Escape:
-			if (first) conToggle();
-			break;
-		default:
-			if ((cut == XCUT_CONSOLE) && !fellback) {
-				if (first) conToggle();
-			} else if ((cut >= 0) && !fellback && (!pckAct->isChecked() || (cut == XCUT_GRABKBD))) {
-				return false;
-			}
+	const bool esc = (ev->key() == Qt::Key_Escape) && !(ev->modifiers() & ~Qt::KeypadModifier);
+	if (first) conKeys.insert(view_key(ev));		// before a command that may open a window
+	if (esc || ((cut == XCUT_CONSOLE) && !fellback)) {
+		if (first) conToggle();
+	} else if (!conEdit(ev, (cut >= 0) && !fellback) && (cut >= 0) && !fellback && (!pckAct->isChecked() || (cut == XCUT_GRABKBD))) {
+		conKeys.remove(view_key(ev));
+		return false;
 	}
-	if (first) conKeys.insert(view_key(ev));
 	return true;
 }
 

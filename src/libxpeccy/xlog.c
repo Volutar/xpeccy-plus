@@ -220,7 +220,7 @@ void xlog_init(void) {
 	xlog_cs_ready = 1;
 #endif
 	for (i = 0; i < XLG_COUNT; i++)
-		xlog_set_level(i, XLL_INFO, (i == XLG_GUI) ? XLL_OFF : XLL_WARN);	// captured, not shown, until the config says
+		xlog_set_level(i, XLL_INFO, (i == XLG_GUI) ? XLL_OFF : XLL_INFO);	// captured, not shown, until the config says
 	prebuf_cnt = 0;
 	prebuf_lost = 0;
 	prebuf_open = 1;

@@ -2036,6 +2036,9 @@ void xGamepad::setDeadZone(int v) {
 
 int xGamepad::deadZone() {return dead;}
 
+void xGamepad::setDeadPercent(int v) {setDeadZone(v * 32768 / 100);}
+int xGamepad::deadPercent() {return (dead * 100 + 16384) / 32768;}
+
 // controller
 
 // Pad poll period: the pads are handed out on the GUI thread, so a press can sit this

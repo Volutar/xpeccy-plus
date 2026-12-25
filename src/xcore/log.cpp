@@ -111,7 +111,7 @@ void log_groups_set(const QString& spec) {
 	groups_parse(spec, conf.log.level, conf.log.grp);
 }
 
-static QString groups_str() {
+QString log_groups_text() {
 	QStringList lst;
 	for (int i = 0; i < XLG_COUNT; i++) {
 		if (conf.log.grp[i] == XLOG_FOLLOW) continue;
@@ -126,7 +126,7 @@ void log_save(FILE* file) {
 	fprintf(file, "enabled = %s\n", YESNO(conf.log.enabled));
 	fprintf(file, "console = %s\n", YESNO(conf.log.console));
 	fprintf(file, "level = %s\n", QString(xlog_level_name(conf.log.level)).toLower().toLocal8Bit().data());
-	fprintf(file, "groups = %s\n", groups_str().toLocal8Bit().data());
+	fprintf(file, "groups = %s\n", log_groups_text().toLocal8Bit().data());
 	fprintf(file, "dir = %s\n", conf.log.dir.c_str());
 }
 
@@ -195,6 +195,17 @@ void log_args_clear() {
 	args.dir.clear();
 }
 
+void log_conf_changed(int what) {
+	switch (what) {
+		case LOGC_ENABLED: args.enabled = -1; break;
+		case LOGC_CONSOLE: args.console = -1; break;
+		case LOGC_LEVEL: args.level = -1; break;
+		case LOGC_GROUPS: args.groups.clear(); break;
+		case LOGC_DIR: args.dir.clear(); break;
+	}
+	log_apply();
+}
+
 // ------------------------------------------------------------------- header
 
 static QString host_line() {
@@ -240,24 +251,36 @@ static void put(const QString& s) {
 	xlog_raw(QString("# " + s).toUtf8().constData());
 }
 
+static QDateTime startedAt;
+
+QStringList log_about() {
+	QStringList res;
+	res << QString("%1 %2").arg(XPRODUCT).arg(QString::fromStdString(xb_own_words()));
+	res << QString("started %1").arg(startedAt.toString("yyyy-MM-dd HH:mm:ss"));
+	// people send these lines: not with a netplay session's password in them
+	QStringList cli = QCoreApplication::arguments();
+	for (int i = 1; i < cli.size(); i++)
+		if (cli[i - 1] == "--password") cli[i] = "***";
+	res << QString("command line: %1").arg(cli.join(' '));
+	res << QString("host: %1").arg(host_line());
+#ifdef _WIN32
+	res << QString("code page: %1 (system %2)").arg(GetACP()).arg(sys_codepage());
+#endif
+	res << QString("qt: build %1, run %2").arg(QT_VERSION_STR).arg(qVersion());
+	res << QString("sdl: %1").arg(sdl_line());
+	res << QString("zlib: build %1").arg(ZLIB_VERSION);
+	res << QString("screen: %1").arg(screen_line());
+	res << QString("config: %1").arg(QString::fromStdString(conf.path.confDir));
+	const xMachine* mac = xm_find(conf.macId);
+	res << QString("machine: %1").arg(QString::fromStdString(mac ? mac->name : conf.macId));
+	return res;
+}
+
 static void write_header() {
 	if (header_done) return;
 	header_done = true;
 	xlog_raw("# ---------------------------------------------------------------");
-	put(QString("%1 %2").arg(XPRODUCT).arg(QString::fromStdString(xb_own_words())));
-	put(QString("started %1").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss")));
-	put(QString("command line: %1").arg(QCoreApplication::arguments().join(' ')));
-	put(QString("host: %1").arg(host_line()));
-#ifdef _WIN32
-	put(QString("code page: %1 (system %2)").arg(GetACP()).arg(sys_codepage()));
-#endif
-	put(QString("qt: build %1, run %2").arg(QT_VERSION_STR).arg(qVersion()));
-	put(QString("sdl: %1").arg(sdl_line()));
-	put(QString("zlib: build %1").arg(ZLIB_VERSION));
-	put(QString("screen: %1").arg(screen_line()));
-	put(QString("config: %1").arg(QString::fromStdString(conf.path.confDir)));
-	const xMachine* mac = xm_find(conf.macId);
-	put(QString("machine: %1").arg(QString::fromStdString(mac ? mac->name : conf.macId)));
+	foreach(const QString& s, log_about()) put(s);
 	QString lvls;
 	for (int i = 0; i < XLG_COUNT; i++)
 		lvls += QString("%1%2:%3").arg(i ? " " : "").arg(xlog_group_name(i)).arg(xlog_level_name(xlog_lev[i]));
@@ -338,6 +361,7 @@ static bool console_alive() {
 }
 
 void log_init() {
+	startedAt = QDateTime::currentDateTime();
 	xlog_init();
 	xlog_set_emutime(emu_time);	// the clock comes from pacingInit
 	qInstallMessageHandler(qt_message);
@@ -346,6 +370,13 @@ void log_init() {
 	conf.log.level = XLL_INFO;
 	for (int i = 0; i < XLG_COUNT; i++)
 		conf.log.grp[i] = XLOG_FOLLOW;
+}
+
+static bool starting = true;
+
+void log_started() {
+	starting = false;
+	log_apply();
 }
 
 void log_apply() {
@@ -378,8 +409,9 @@ void log_apply() {
 	const bool live = xlog_is_open() || console;
 	for (int i = 0; i < XLG_COUNT; i++) {
 		const int lev = (grp[i] == XLOG_FOLLOW) ? base : grp[i];
-		// the console over the picture gets warnings with the log off too, but not Qt's own
-		xlog_set_level(i, live ? lev : XLL_OFF, (i == XLG_GUI) ? XLL_OFF : qMin(lev, int(XLL_WARN)));
+		// the console over the picture gets warnings with the log off too, but not Qt's own;
+		// while the program starts, what it says of the start as well
+		xlog_set_level(i, live ? lev : XLL_OFF, (i == XLG_GUI) ? XLL_OFF : qMin(lev, int(starting ? XLL_INFO : XLL_WARN)));
 	}
 
 	if (xlog_is_open() || console)

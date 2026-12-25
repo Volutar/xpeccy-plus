@@ -19,48 +19,54 @@
 #define EDGE		5	// from the window's side, logical pixels
 #define WHEEL_ROW	40	// three rows a notch; a touchpad turns by less
 #define TIME_COLS	10	// "HH:mm:ss" and two spaces
+#define HISTORY		100
+#define INPUT_MAX	1000
 
-// ------------------------------------------------ warnings of the event log
+static const QColor conGreen(128, 224, 128);	// what is typed
+static const QColor conGray(150, 150, 150);
 
-struct Warning {
+// ------------------------------------------------ lines of the event log
+
+struct LogLine {
 	QTime at;
 	int lev;
 	QByteArray text;
 	int count;
 };
 
-#define WARN_MAX	200	// waiting for the GUI
+#define LOG_WAIT	200	// waiting for the GUI
 
-static QMutex warnMutex;
-static std::vector<Warning> warnings;
+static QMutex logMutex;
+static std::vector<LogLine> logLines;
 
-void osdlog_warn(int lev, const char* text) {
-	QMutexLocker lock(&warnMutex);
-	if (!warnings.empty() && (warnings.back().lev == lev) && (warnings.back().text == text)) {
-		warnings.back().count++;
-		warnings.back().at = QTime::currentTime();
-	} else if (warnings.size() < WARN_MAX) {
-		warnings.push_back({QTime::currentTime(), lev, QByteArray(text), 1});
+void osdlog_line(int lev, const char* text) {
+	QMutexLocker lock(&logMutex);
+	if (!logLines.empty() && (logLines.back().lev == lev) && (logLines.back().text == text)) {
+		logLines.back().count++;
+		logLines.back().at = QTime::currentTime();
+	} else if (logLines.size() < LOG_WAIT) {
+		logLines.push_back({QTime::currentTime(), lev, QByteArray(text), 1});
 	}
 }
 
 // the log's callers give UTF-8 or the system's code page
-static QString warn_text(const QByteArray& raw) {
+static QString log_text(const QByteArray& raw) {
 	QString res = QString::fromUtf8(raw);
 	const int bad = res.indexOf(QChar(QChar::ReplacementCharacter));
 	if ((bad >= 0) && (bad < res.size() - 2)) res = QString::fromLocal8Bit(raw);	// at the very end it is a cut letter
 	return res;
 }
 
-void OsdLog::takeWarnings() {
-	std::vector<Warning> got;
+void OsdLog::takeLog() {
+	std::vector<LogLine> got;
 	{
-		QMutexLocker lock(&warnMutex);
-		if (warnings.empty()) return;
-		got.swap(warnings);
+		QMutexLocker lock(&logMutex);
+		if (logLines.empty()) return;
+		got.swap(logLines);
 	}
-	for (const Warning& w : got)
-		put(warn_text(w.text).simplified(), w.at, (w.lev <= XLL_ERROR) ? OSDL_ERROR : OSDL_WARN, OSDT_NONE, w.count);
+	for (const LogLine& w : got)
+		put(log_text(w.text).simplified(), w.at,
+			(w.lev <= XLL_ERROR) ? OSDL_ERROR : (w.lev == XLL_WARN) ? OSDL_WARN : OSDL_LOG, OSDT_NONE, w.count);
 }
 
 // ------------------------------------------------------------------ the lines
@@ -78,7 +84,7 @@ void OsdLog::put(const QString& text, const QTime& at, int kind, int tag, int co
 	dirty = true;
 	if (!lines.empty()) {
 		Line& last = lines.back();
-		const bool same = (last.kind == kind) && (last.text == text);
+		const bool same = !last.own && (last.kind == kind) && (last.text == text);
 		if (same || (tag && (last.tag == tag))) {
 			last.count = same && !tag ? last.count + count : 1;
 			last.text = text;
@@ -86,12 +92,15 @@ void OsdLog::put(const QString& text, const QTime& at, int kind, int tag, int co
 			return;
 		}
 	}
-	Line l;
-	l.text = text;
+	Line l(text, kind, false);
 	l.at = at;
-	l.kind = kind;
 	l.tag = tag;
 	l.count = count;
+	push(l);
+}
+
+void OsdLog::push(const Line& l) {
+	dirty = true;
 	lines.push_back(l);
 	if (lines.size() > LOG_LINES) lines.pop_front();
 	fresh++;
@@ -100,7 +109,7 @@ void OsdLog::put(const QString& text, const QTime& at, int kind, int tag, int co
 void OsdLog::add(const QString& str, double secs, int tag) {
 	const QString text = str.trimmed();
 	if (text.isEmpty()) return;
-	takeWarnings();			// they came before it
+	takeLog();			// they came before it
 	put(text, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
 
 	Live m;
@@ -236,8 +245,8 @@ void OsdLog::wheel(int delta) {
 }
 
 void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
-	static const QColor inks[] = {QColor(255, 255, 255), QColor(255, 224, 96), QColor(255, 112, 96)};
-	static const QColor grey(150, 150, 150);
+	static const QColor inks[] = {QColor(255, 255, 255), QColor(255, 224, 96), QColor(255, 112, 96),
+		conGreen, QColor(255, 255, 255), conGray, QColor(190, 190, 190)};
 	const QSize cell = font.cell(dpr);
 	sheet = QImage(px, QImage::Format_ARGB32_Premultiplied);
 	sheet.fill(QColor(0, 0, 0, 204));
@@ -267,21 +276,21 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 	const int step = cell.height() + std::max(2, cell.height() / 7);
 	int y = px.height() - rule - step;
 	pageRows = std::max(1, y / step);
-	back = std::min(back, std::max(0, int(rows.size()) - pageRows));
+	const int above = int(rows.size()) - pageRows;
+	back = (above > 0) ? std::min(back, above + 1) : 0;		// + 1: the marks take a row
 
 	QPainter p(&sheet);
 	p.fillRect(0, px.height() - rule, px.width(), rule, QColor(200, 200, 200));
 	const QString ver = QString("%0 %1").arg(XPRODUCT, XVERSION);
-	const int verCols = font.cells(ver);
-	font.letters(p, px.width() - x - verCols * cell.width(), y, ver, dpr, grey);
-	if (back) {
-		const int marks = std::max(1, (cols - verCols - 2) / 2);
-		font.letters(p, x, y, QString("%0 ").arg(QChar(0x25bc)).repeated(marks), dpr, inks[OSDL_WARN]);
+	renderInput(p, font, x, y, cols, ver, dpr);
+	if (back) {			// a row of marks over the line: there is more below
+		y -= step;
+		font.letters(p, x, y, QString("%0 ").arg(QChar(0x25bc)).repeated(std::max(1, cols / 2)), dpr, inks[OSDL_WARN]);
 	}
 	for (int i = int(rows.size()) - 1 - back; (i >= 0) && (y >= step); i--) {
 		y -= step;
 		const Row& r = rows[i];
-		if (r.first) font.letters(p, x, y, r.line->at.toString("HH:mm:ss"), dpr, grey);
+		if (r.first && !r.line->own) font.letters(p, x, y, r.line->at.toString("HH:mm:ss"), dpr, conGray);
 		font.letters(p, x + TIME_COLS * cell.width(), y, r.text, dpr, inks[r.line->kind]);
 	}
 }
@@ -298,12 +307,108 @@ void OsdLog::drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal d
 	pnt.restore();
 }
 
+// ------------------------------------------------------------- the line typed
+
+void OsdLog::say(const QString& text, int kind) {
+	if (kind == OSDL_ECHO) takeLog();
+	push(Line(text, kind, kind != OSDL_ECHO));
+}
+
+void OsdLog::restate(const QString& was, const QString& now) {
+	for (Line& l : lines) {
+		if (!l.own || (l.text != was)) continue;
+		l.text = now;
+		dirty = true;
+		return;
+	}
+}
+
+void OsdLog::begin(const QStringList& about) {
+	takeLog();
+	for (int i = about.size() - 1; i >= 0; i--) {
+		lines.push_front(Line(about[i], OSDL_ANSWER, true));
+	}
+	dirty = true;
+}
+
+void OsdLog::clear() {
+	lines.clear();
+	back = 0;
+	fresh = 0;
+	dirty = true;
+}
+
+void OsdLog::setInput(const QString& text) {
+	typed = text.left(INPUT_MAX);
+	cursor = typed.size();
+	back = 0;
+	dirty = true;
+}
+
+void OsdLog::type(const QString& text) {
+	if (typed.size() + text.size() > INPUT_MAX) return;
+	typed.insert(cursor, text);
+	cursor += text.size();
+	back = 0;
+	dirty = true;
+}
+
+void OsdLog::erase(bool ahead) {
+	if (ahead ? (cursor >= typed.size()) : (cursor <= 0)) return;
+	if (!ahead) cursor--;
+	typed.remove(cursor, 1);
+	dirty = true;
+}
+
+void OsdLog::moveCursor(int by) {
+	cursor = qBound(0, cursor + qBound(-INPUT_MAX, by, INPUT_MAX), int(typed.size()));
+	dirty = true;
+}
+
+QString OsdLog::enter() {
+	const QString line = typed.trimmed();
+	if (!line.isEmpty()) {
+		history.removeAll(line);
+		history << line;
+		if (history.size() > HISTORY) history.removeFirst();
+	}
+	histAt = history.size();
+	kept.clear();
+	setInput(QString());
+	return line;
+}
+
+void OsdLog::recall(int by) {
+	const int to = qBound(0, histAt + by, int(history.size()));
+	if (to == histAt) return;
+	if (histAt == history.size()) kept = typed;
+	histAt = to;
+	setInput((to == history.size()) ? kept : history[to]);
+}
+
+// the version stands at the right while the line leaves it room; a long line moves under its cursor
+void OsdLog::renderInput(QPainter& p, OsdFont& font, int x, int y, int cols, const QString& ver, qreal dpr) {
+	const int w = font.cell(dpr).width();
+	const int verCols = font.cells(ver);
+	const int len = font.cells(typed);
+	if (len + 4 + verCols <= cols)
+		font.letters(p, x + (cols - verCols) * w, y, ver, dpr, conGray);
+	font.letters(p, x, y, ">", dpr, conGreen);
+	const int room = std::max(1, cols - 3);		// the cursor may stand past the last letter
+	const int from = std::max(0, cursor - room);
+	font.letters(p, x + 2 * w, y, typed.mid(from, room + 1), dpr, conGreen);
+	const int at = x + (2 + cursor - from) * w;
+	const int thick = std::max(1, int(std::lround(2 * dpr)));
+	p.fillRect(at, y + font.cell(dpr).height() - thick, w, thick, conGreen);
+}
+
 QString OsdLog::report() const {
-	static const char* kinds[] = {"message", "warning", "error"};
+	static const char* kinds[] = {"message", "warning", "error", "echo", "answer", "hint", "log"};
 	QString res = QString("console %0, back %1, stack %2, lines %3\r\n").arg(down ? "down" : "up").arg(back)
 		.arg(live.size()).arg(lines.size());
 	for (const Live& l : live)
 		res += QString("stack: %0\r\n").arg(counted(l.text, l.count));
+	if (!typed.isEmpty()) res += QString("input: %0|%1\r\n").arg(typed.left(cursor), typed.mid(cursor));
 	for (const Line& l : lines)
 		res += QString("%0 %1: %2\r\n").arg(l.at.toString("HH:mm:ss"), QString(kinds[l.kind]), counted(l.text, l.count));
 	return res;

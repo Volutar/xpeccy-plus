@@ -50,14 +50,14 @@ enum {
 std::map<std::string, int> shotFormat;
 
 // the recording's choices as the config file spells them, in VREC_* order
-static const char* recSrcName[] = {"picture", "screen", NULL};
-static const char* iosdSrcName[] = {"auto", "reads", "host", NULL};
-static const char* iosdPosName[] = {"bottom-left", "bottom", "bottom-right", "top-left", "top", "top-right", NULL};
-static const char* recFpsName[] = {"machine", "50", "60", "nominal", NULL};
-static const char* recBoxName[] = {"mp4", "mkv", NULL};
-static const char* recAudioName[] = {"aac", "opus", "auto", NULL};
-static const char* recChromaName[] = {"auto", "420", "444", NULL};
-static const char* recCodecName[] = {"h264", "h265", "ffv1", "h264_nvenc", "h265_nvenc", "h264_amf", "h265_amf", "h264_qsv", "h265_qsv", "av1", "av1_nvenc", "av1_amf", "av1_qsv", NULL};
+const char* recSrcName[] = {"picture", "screen", NULL};
+const char* iosdSrcName[] = {"auto", "reads", "host", NULL};
+const char* iosdPosName[] = {"bottom-left", "bottom", "bottom-right", "top-left", "top", "top-right", NULL};
+const char* recFpsName[] = {"machine", "50", "60", "nominal", NULL};
+const char* recBoxName[] = {"mp4", "mkv", NULL};
+const char* recAudioName[] = {"aac", "opus", "auto", NULL};
+const char* recChromaName[] = {"auto", "420", "444", NULL};
+const char* recCodecName[] = {"h264", "h265", "ffv1", "h264_nvenc", "h265_nvenc", "h264_amf", "h265_amf", "h264_qsv", "h265_qsv", "av1", "av1_nvenc", "av1_amf", "av1_qsv", NULL};
 
 static int rec_id(const char** tab, const std::string& nam, int def) {
 	for (int i = 0; tab[i]; i++)
@@ -65,14 +65,19 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 	return def;
 }
 
-static const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
-static const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
+const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
+const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
-static const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
-static const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEASES, UP_DEV
+const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
+const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEASES, UP_DEV
 static const char* upd_native_name[] = {"ask", "asked", "no", NULL};	// UPN_* order
-static const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
-static const char* ghost_name[] = {"off", "solo", "machine", NULL};	// KBG_* order
+const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
+const char* ghost_name[] = {"off", "solo", "machine", NULL};	// KBG_* order
+const char* fastPicName[] = {"raster", "whole", NULL};		// FPIC_* order
+const char* saveMediaName[] = {"links", "carry", NULL};
+const char* snapMediaName[] = {"ask", "carry", "links", NULL};	// SNAP_MEDIA_* order
+const char* guestPauseName[] = {"no", "yes", "ask", NULL};	// NPGP_* order; yes / no as before "ask" came
+const char* sessionEndName[] = {"host", "mine", NULL};
 
 // before Ask it was yes/no, and yes was the default, always written out: only no was chosen
 static int autorun_of(const std::string& val) {
@@ -247,7 +252,7 @@ void conf_init(char* confdir) {
 // how a speed key works, as the config writes it; "yes" and "no" are the two an
 // older config knew, and its "no" was the only default there was, so it is taken
 // for the default there is now
-static const char* holdNames[] = {"toggle", "hold", "hybrid", NULL};
+const char* holdNames[] = {"toggle", "hold", "hybrid", NULL};
 
 static int hold_mode(const std::string& val) {
 	return (val == "yes") ? XHOLD_HOLD : rec_id(holdNames, val, XHOLD_HYBRID);
@@ -263,13 +268,13 @@ bool start_asks() {
 }
 
 // [SOUND] board.filter: off, machine, or a beeper type's name (the older yes/no: machine/off)
-static const char* snd_board_name(int board) {
+const char* snd_board_name(int board) {
 	if (board == BOARD_MACHINE) return "machine";
 	if (board == BEEP_LINE) return "off";
 	return xm_beep_name(board);
 }
 
-static int snd_board_named(const std::string& val) {
+int snd_board_named(const std::string& val) {
 	// the old switch's on and off, in all their spellings
 	if ((val == "machine") || (val == "yes") || (val == "true") || (val == "1") || (val == "on")) return BOARD_MACHINE;
 	if ((val == "off") || (val == "no") || (val == "false") || (val == "0")) return BEEP_LINE;
@@ -327,12 +332,11 @@ void saveConfig() {
 	if (!conf.netplay.name.empty()) fprintf(cfile, "netplay.name = %s\n", conf.netplay.name.c_str());
 	if (!conf.netplay.session.empty()) fprintf(cfile, "netplay.session = %s\n", conf.netplay.session.c_str());
 	fprintf(cfile, "netplay.relayonly = %s\n", YESNO(conf.netplay.relayOnly));
-	// yes / no as before "ask" came
-	fprintf(cfile, "netplay.guestpause = %s\n", (conf.netplay.guestPause == 2) ? "ask" : YESNO(conf.netplay.guestPause));
+	fprintf(cfile, "netplay.guestpause = %s\n", guestPauseName[(conf.netplay.guestPause < 3) ? conf.netplay.guestPause : 1]);
 	fprintf(cfile, "netplay.marksshot = %s\n", YESNO(conf.netplay.marksShot));
 	fprintf(cfile, "netplay.hostatstart = %s\n", YESNO(conf.netplay.hostAtStart));
 	fprintf(cfile, "netplay.admitall = %s\n", YESNO(conf.netplay.admitAll));
-	fprintf(cfile, "netplay.sessionend = %s\n", conf.netplay.endOwn ? "mine" : "host");
+	fprintf(cfile, "netplay.sessionend = %s\n", sessionEndName[conf.netplay.endOwn ? 1 : 0]);
 	fprintf(cfile, "netplay.guestlost = %s\n", lost_wait_name[conf.netplay.lostWait]);
 	fprintf(cfile, "netplay.guestlostwait = %i\n", conf.netplay.lostWaitS);
 	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
@@ -468,7 +472,7 @@ void saveConfig() {
 	fprintf(cfile, "slowmo.hold = %s\n", holdNames[conf.emu.slowHold]);
 	fprintf(cfile, "ffwd.hold = %s\n", holdNames[conf.emu.ffHold]);
 	fprintf(cfile, "fast.hold = %s\n", holdNames[conf.emu.fastHold]);
-	fprintf(cfile, "fast.picture = %s\n", (conf.emu.fastPic == FPIC_WHOLE) ? "whole" : "raster");
+	fprintf(cfile, "fast.picture = %s\n", fastPicName[(conf.emu.fastPic == FPIC_WHOLE) ? FPIC_WHOLE : FPIC_RASTER]);
 	fprintf(cfile, "fast.fps = %i\n", conf.emu.fastFps);
 	fprintf(cfile, "rewind = %s\n", YESNO(conf.emu.rewind.on));
 	fprintf(cfile, "rewind.step = %i\n", conf.emu.rewind.step);
@@ -531,9 +535,8 @@ void saveConfig() {
 	fprintf(cfile, "\n[SAVES]\n\n");
 	fprintf(cfile, "pergame = %s\n", YESNO(conf.saves.perGame));
 	fprintf(cfile, "quick.keep = %i\n", conf.saves.quickKeep);
-	fprintf(cfile, "media = %s\n", conf.saves.carry ? "carry" : "links");
-	fprintf(cfile, "snapshot.media = %s\n", (conf.saves.snapMedia == SNAP_MEDIA_CARRY) ? "carry"
-		: (conf.saves.snapMedia == SNAP_MEDIA_LINKS) ? "links" : "ask");
+	fprintf(cfile, "media = %s\n", saveMediaName[conf.saves.carry ? 1 : 0]);
+	fprintf(cfile, "snapshot.media = %s\n", snapMediaName[((conf.saves.snapMedia > SNAP_MEDIA_ASK) && (conf.saves.snapMedia <= SNAP_MEDIA_LINKS)) ? conf.saves.snapMedia : SNAP_MEDIA_ASK]);
 	fprintf(cfile, "snapshot.load = %s\n", YESNO(conf.saves.snapLoad));
 	fprintf(cfile, "exit = %s\n", YESNO(conf.saves.exitOn));
 	fprintf(cfile, "exit.keep = %i\n", conf.saves.exitKeep);
@@ -1587,7 +1590,7 @@ void loadConfig() {
 					if (pnam=="slowmo.hold") conf.emu.slowHold = hold_mode(pval);
 					if (pnam=="ffwd.hold") conf.emu.ffHold = hold_mode(pval);
 					if (pnam=="fast.hold") conf.emu.fastHold = hold_mode(pval);
-					if (pnam=="fast.picture") conf.emu.fastPic = (pval == "whole") ? FPIC_WHOLE : FPIC_RASTER;
+					if (pnam=="fast.picture") conf.emu.fastPic = rec_id(fastPicName, pval, FPIC_RASTER);
 					if (pnam=="fast.fps") conf.emu.fastFps = fast_fps_valid(atoi(arg.s));
 					if (pnam=="rewind") conf.emu.rewind.on = arg.b;
 					if (pnam=="rewind.step") conf.emu.rewind.step = getRanged(arg.s, 1, 50);
@@ -1743,7 +1746,7 @@ void loadConfig() {
 					if (pnam == "netplay.marksshot") conf.netplay.marksShot = arg.b;
 					if (pnam == "netplay.hostatstart") conf.netplay.hostAtStart = arg.b;
 					if (pnam == "netplay.admitall") conf.netplay.admitAll = arg.b;
-					if (pnam == "netplay.sessionend") conf.netplay.endOwn = (pval == "mine") ? 1 : 0;
+					if (pnam == "netplay.sessionend") conf.netplay.endOwn = rec_id(sessionEndName, pval, 0);
 					if (pnam == "netplay.guestlost") conf.netplay.lostWait = rec_id(lost_wait_name, pval, NPLW_PLAYERS);
 					if (pnam == "netplay.guestlostwait") {
 						// one of the choices the options offer, else the default
@@ -1816,9 +1819,8 @@ void loadConfig() {
 				case SECT_SAVES:
 					if (pnam == "pergame") conf.saves.perGame = arg.b;
 					if (pnam == "quick.keep") conf.saves.quickKeep = getRanged(arg.s, 1, 99);
-					if (pnam == "media") conf.saves.carry = (pval != "links");
-					if (pnam == "snapshot.media") conf.saves.snapMedia = (pval == "carry") ? SNAP_MEDIA_CARRY
-						: (pval == "links") ? SNAP_MEDIA_LINKS : SNAP_MEDIA_ASK;
+					if (pnam == "media") conf.saves.carry = rec_id(saveMediaName, pval, 1);
+					if (pnam == "snapshot.media") conf.saves.snapMedia = rec_id(snapMediaName, pval, SNAP_MEDIA_ASK);
 					if (pnam == "snapshot.load") conf.saves.snapLoad = arg.b;
 					if (pnam == "exit") conf.saves.exitOn = arg.b;
 					if (pnam == "exit.keep") conf.saves.exitKeep = getRanged(arg.s, 1, 99);

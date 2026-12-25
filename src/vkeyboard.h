@@ -25,6 +25,10 @@ class QMenu;
 void vkbd_set_aspect(QWidget*, int, int);
 #endif
 
+// the skins by the config's names, the user's own too; one picked: it stays, whatever the machine
+QStringList vkbd_skins();
+void vkbd_pick(const QString& name);
+
 class keyWindow : public QDialog {
 	Q_OBJECT
 	public:
@@ -41,6 +45,7 @@ class keyWindow : public QDialog {
 		void hostKey(QByteArray, bool, bool);	// a PC key pressed or let go, as the Spectrum keys it presses; on the right side
 		void snap();		// sit under the emulator window
 		void fillMenu(QMenu*);	// its settings, added to that menu
+		void confChanged();	// conf.keywin set by name (convars.cpp)
 	private slots:
 		void redraw();		// the picture at the window's size, now
 		void loadSkin();

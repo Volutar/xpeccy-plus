@@ -46,6 +46,10 @@ in; the toolbar and the right-click menu link there. A setting is described on i
 page, and the menu's page links to it. A new menu, Options page or panel gets a page of its
 own in the same place.
 
+**The Console's names.** The tables of `console-commands.md` come from the program:
+`python tools/manual.py names` rewrites them. Run it when a command, a hotkey or a setting is
+added.
+
 **Commits.** A change to the program that the reader sees changes its English chapter and
 pictures in the same branch, but in a commit of its own, `manual: ...`, never in a commit
 with code: whoever reads the history of the code reads it without the manual

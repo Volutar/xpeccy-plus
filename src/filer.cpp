@@ -736,6 +736,10 @@ bool session_net_ask(const QString& path) {
 	return net_ask("Debugger session", "This session uses an image on another computer", path);
 }
 
+bool script_net_ask(const QString& path) {
+	return net_ask("Script", "This script opens a file on another computer", path);
+}
+
 static QSet<QString> rzxNetYes;		// the shares the user let recordings open snapshots from
 
 static int rzx_name_ok(const char* rzx, const char* snap) {

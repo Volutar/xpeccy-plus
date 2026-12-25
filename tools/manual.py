@@ -8,6 +8,7 @@
     python tools/manual.py check                offline search finds docs/manual/checks.txt
     python tools/manual.py status               how much of each language is translated
     python tools/manual.py shots [NAME...]      screenshots from docs/manual/shots/*.json
+    python tools/manual.py names                the tables of console-commands.md, from the program
 
 Needs the packages in docs/manual/requirements.txt; pdf and check need Chrome,
 Chromium or Edge (or CHROME=<path>). English is the source, every other language
@@ -248,6 +249,13 @@ def cmd_shots(opts):
     manual_shots.main(SRC, opts.names)
 
 
+def cmd_names(opts):
+    sys.path.insert(0, str(ROOT / "tools"))
+    sys.dont_write_bytecode = True
+    import manual_names
+    manual_names.main(SRC)
+
+
 def main():
     # the words checked and the pages are not all Latin; a Windows console is cp1252
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -257,7 +265,7 @@ def main():
     p.add_argument("--add", metavar="LANG", help="start a new language")
     p = sub.add_parser("html")
     p.add_argument("--dev", action="store_true", help="the manual of main, not of a release")
-    for name in ("pdf", "check", "status"):
+    for name in ("pdf", "check", "status", "names"):
         sub.add_parser(name)
     p = sub.add_parser("shots")
     p.add_argument("names", nargs="*")

@@ -18,6 +18,7 @@ struct npStatus;
 
 #define NET_FIELD_W	260		// the Host window's fields: a lobby's address fits
 #define NET_NAME_MAX	24		// a player's name, at most
+#define NET_SESSION_MAX	40		// a session's
 #define NET_TEST_DELAYS	{0, 20, 50, 100, 150, 200}	// Test Delay's picks, ms
 
 void net_host_dialog(QWidget* parent);
@@ -67,6 +68,7 @@ QString net_menu_text(const std::string& text);
 // the build's own lobbies, as the Server lists show them; an address cleaned, empty if none
 QStringList net_build_servers();
 QString net_lobby_url(const QString& text);
+void net_keep_server(const QString& url);	// the lobby used last
 // the next join's role, the guest's pick (NPRO_*): the HELLO says it
 extern int net_join_role;
 // this program, as a lobby lists it: the tag netplay compares, then the version

@@ -14,8 +14,13 @@ before that point is upstream's history and is not repeated here.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
-- **Console**: Shift+\` or Tools > Console opens a list of the messages from Xpeccy+ since it
-  started, with warnings and errors from the event log.
+- **Console**: Shift+\` or Tools > Console opens a list of the messages from Xpeccy+, with warnings
+  and errors from the event log. Type `video.border full` or `sound.volume 80` to change a setting,
+  `quick.save` to do what a hotkey does, `dump` or `poke` to work with the machine. Tab completes
+  names, `help` lists them, and `info` shows what to add to a bug report. The Console opens with
+  that and the startup log.
+- **Files with commands**: `exec FILE` in the Console runs them, and `--exec` on the command line
+  runs a command at start. The control port takes the same commands.
 
 ### Changed
 

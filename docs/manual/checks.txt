@@ -15,6 +15,7 @@ en shader
 en cheats
 en pok
 en netplay
+en video.border
 ru панель
 ru снапшот
 ru полноэкранный

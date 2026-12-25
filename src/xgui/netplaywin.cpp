@@ -128,7 +128,7 @@ static QStringList net_servers(const QString& url) {
 }
 
 // the lobby used last (empty while it is the build's own); a new one typed joins the list
-static void net_keep_server(const QString& url) {
+void net_keep_server(const QString& url) {
 	conf.netplay.server = (url == net_own()) ? std::string() : url.toStdString();
 	if (net_build_servers().contains(url)) return;
 	for (const std::string& s : conf.netplay.servers) if (s == url.toStdString()) return;
@@ -277,7 +277,7 @@ void net_host_dialog(QWidget* parent) {
 	xOptSheet sheet;
 	QLineEdit* name = net_name_edit();
 	QLineEdit* session = new QLineEdit(QString::fromStdString(conf.netplay.session));
-	session->setMaxLength(40);
+	session->setMaxLength(NET_SESSION_MAX);
 	session->setPlaceholderText(net_machine());
 	QLineEdit* pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);

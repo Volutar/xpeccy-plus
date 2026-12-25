@@ -156,7 +156,7 @@ These are for this run only:
 
 ## Debugging
 
-```{index} command line; debugging, -d, --debug, -l, --labels, -a, --adr, -f, --file, -b, --bank, --pc, --sp, --bp, --brk, --brk-log, --xmap, --control, --control-port, --dezog, --dezog-port
+```{index} command line; debugging, -d, --debug, -l, --labels, -a, --adr, -f, --file, -b, --bank, --pc, --sp, --bp, --brk, --brk-log, --xmap, --control, --control-port, --exec, --dezog, --dezog-port
 ```
 
 - `-d`, `--debug` - open the Debugger right away.
@@ -182,7 +182,11 @@ These are for this run only:
 - `--xmap FILE` - load a memory map saved by earlier versions of the Debugger (`.xmap`).
 - `--control` - for this run, let scripts and tools control Xpeccy+, on the port set in
   **Options > Application > Control port**.
-- `--control-port N` - the same, on port N.
+- `--control-port N` - the same, on port N. The port takes the
+  [commands of the Console](console-commands.md), a line each.
+- `--exec LINE` - a [command or a setting](console-commands.md), as you would type it in the
+  Console, once the window is open. Give it more than once for several. `--exec "exec FILE"`
+  runs a file of them. A setting changed this way stays changed after the run.
 - `--dezog` - for this run, let [DeZog](debugger-dezog.md) debug the machine from VS Code,
   on the port set in **Options > Application > DeZog port**.
 - `--dezog-port N` - the same, on port N.

@@ -377,7 +377,7 @@ bool dbg_read_adr(const QString& txt, int* val, xAdr* lab, QString* name) {
 	return true;
 }
 
-static const char* numFmtNames[] = {"hash", "dollar", "suffix", "decimal"};
+const char* numFmtNames[] = {"hash", "dollar", "suffix", "decimal", NULL};	// CPU_NUM_* order
 
 const char* dbg_numfmt_name(int fmt) {
 	return ((fmt >= CPU_NUM_HASH) && (fmt <= CPU_NUM_DEC)) ? numFmtNames[fmt] : numFmtNames[0];

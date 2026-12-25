@@ -186,6 +186,8 @@ class xGamepad : public QObject {
 		int isController();
 		void setDeadZone(int);
 		int deadZone();
+		void setDeadPercent(int);	// ...as the windows show it
+		int deadPercent();		// the nearest
 		QString name();			// name of the open pad, empty if there is none
 		xPadId padId();			// what is remembered, open or not
 		void setPadId(const xPadId&);

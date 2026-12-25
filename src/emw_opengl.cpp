@@ -235,6 +235,9 @@ void MainWin::initializeGL() {
 		const char* prof =
 			(f.profile() == QSurfaceFormat::CoreProfile) ? "core" :
 			(f.profile() == QSurfaceFormat::CompatibilityProfile) ? "compatibility" : "no";
+		glWords = QString("%1.%2, %3, %4").arg(f.majorVersion()).arg(f.minorVersion())
+			.arg((const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
+		osdLog.restate("opengl: none", "opengl: " + glWords);	// a window that got its GL late
 		xlog(XLG_GL, XLL_INFO, "context %d.%d %s profile, %s | vendor %s | renderer %s | version %s | glsl %s | shaders %s",
 			f.majorVersion(), f.minorVersion(), prof,
 			ctx->isOpenGLES() ? "ES" : "desktop",

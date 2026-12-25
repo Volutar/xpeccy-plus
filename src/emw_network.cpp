@@ -1,9 +1,6 @@
 #include "emulwin.h"
 #include "filer.h"
-#include "libxpeccy/filetypes/filetypes.h"
-#include "xcore/npsync.h"
 #include "xcore/ownports.h"
-#include "xcore/szxmount.h"
 
 #include <algorithm>
 #include <QApplication>
@@ -121,10 +118,6 @@ void MainWin::disconnected() {
 	port_drop(sock);
 }
 
-static char dasmbuf[256];
-extern int dasmrd(int adr, void* ptr);
-extern QString asm_labels(const QString&);
-
 // A widget the port names, by object name or else class name - the one in the window in front,
 // or in the modal one, first - in any window
 static QWidget* port_widget(const QString& name) {
@@ -158,207 +151,20 @@ void MainWin::socketRead() {
 	QString com = QString::fromUtf8(arr.constData(), arr.size());		// by size: Qt 5 stops at a zero byte
 	com = com.remove("\n");
 	com = com.remove("\r");
+	const QString line = com;
 	QStringList prm = com.split(" ",X_SkipEmptyParts);
 	if (prm.size() == 0) return;
 	com = prm[0];
-	xMnem mnm;
-	bool f;
-	int adr, cnt, val;
+	// a command that opens a window answers before it
+	const xCmdPut put = [sock, com](const QString& text, int) {
+		if (!sock) return;
+		sock->write((text + ((com == "cpu") ? "\n" : "\r\n")).toUtf8());
+		sock->flush();
+	};
 	Computer* comp = conf.zx;
-	// what changes the machine: a guest's is the host's, the host's goes to everyone
-	static const QStringList writes = {"step", "setreg", "load", "asm", "poke", "memwr", "pokew", "memwrw", "memfill", "memcopy"};
-	struct pokeEnd {
-		bool on = false;
-		~pokeEnd() {
-			if (!on) return;
-			np_event(NPV_POKE);
-			emu_unlock();
-		}
-	} poked;
-	if (writes.contains(com)) {
-		if (np_sync_guest()) {
-			sock->write("netplay: the machine is the host's\r\n");
-			return;
-		}
-		emu_lock();		// between two cycles; the write, then its event, with no frame end between
-		np_settle_host();
-		poked.on = true;
-	}
 	// and do something with this
-	if ((com == "debug") || (com == "dbg")) {
-		doDebug();
-	} else if (com == "closedbg") {
-		emit s_debug_off();
-	} else if (com == "quit") {
-		frame->close();
-	} else if (com == "exit") {
+	if (com == "exit") {
 		sock->close();
-	} else if (com == "pause") {
-		pause(true, PR_PAUSE);
-	} else if ((com == "cont") || (com == "unpause")) {
-		pause(false, PR_PAUSE);
-	} else if (com == "step") {
-		emit s_step();
-	} else if (com == "reset") {
-		resetMachine(RES_DEFAULT);
-	} else if (com == "cpu") {
-		//sock->write(getCoreName(comp->cpu->type));
-		sock->write(comp->cpu->core->name);
-		sock->write("\n");
-	} else if (com == "getreg") {
-		if (prm.size() > 1) {
-			val = cpu_get_reg(comp->cpu, prm[1].toUpper().toLocal8Bit().data(), &f);
-			if (!f) {
-				sock->write(QString::number(val, 16).toUpper().toUtf8());
-				sock->write("\r\n");
-			} else {
-				sock->write("Wrong register name\r\n");
-			}
-		}
-	} else if (com == "setreg") {
-		rzx_rec_touch();
-		if (prm.size() > 2) {
-			if (!cpu_set_reg(comp->cpu, prm[1].toUpper().toLocal8Bit().data(), str_to_adr(comp, prm[2])))
-				sock->write("Wrong register name\r\n");
-		}
-	} else if (com == "cpuregs") {
-		xRegBunch rb = cpuGetRegs(comp->cpu);
-		xRegister reg;
-		for (cnt = 0; cnt < 32; cnt++) {
-			reg = rb.regs[cnt];
-			if (reg.id == REG_EOT) break;		// past it the bunch is not filled
-			if (reg.id != REG_EMPTY) {
-				sock->write(reg.name);
-				sock->write(" : ");
-				switch(reg.size) {
-					case REG_BIT: sock->write(reg.value ? "1" : "0"); break;
-					case REG_2: sock->write(gethexbyte(reg.value & 3).toUtf8()); break;
-					case REG_BYTE: sock->write(gethexbyte(reg.value).toUtf8()); break;
-					case REG_WORD: sock->write(gethexword(reg.value).toUtf8()); break;
-					case REG_24: sock->write(gethex6(reg.value).toUtf8()); break;
-					case REG_32: sock->write(gethexint(reg.value).toUtf8()); break;
-					default: sock->write("??"); break;
-				}
-				sock->write("\r\n");
-			}
-		}
-	} else if (com == "eval") {
-		if (prm.size() > 1) {
-			xResult xr = xEval(prm[1].toLocal8Bit().data());
-			if (xr.err) {
-				sock->write("Syntax error");
-			} else {
-				sock->write(gethexint(xr.value).toUtf8());
-			}
-			sock->write("\r\n");
-		}
-	} else if (com == "load") {
-		if (prm.size() > 1) {
-			emu_lock();
-			szx_set_trusted(true);		// a script's file: no box to wait on
-			load_file(comp, prm[1].toLocal8Bit().data(), FG_ALL, 0);
-			szx_set_trusted(false);
-			emu_unlock();
-		}
-	} else if (com == "asm") {
-		rzx_rec_touch();
-		// asm ADR instruction: what the listing does with one typed into it
-		if (prm.size() > 2) {
-			adr = str_to_adr(comp, prm[1]);
-			QString src = QString(arr).trimmed().mid(com.size()).trimmed();
-			src = src.mid(src.indexOf(' ') + 1).replace("#", "0x");
-			char buf[16];
-			cnt = cpuAsm(comp->cpu, asm_labels(src).toLocal8Bit().data(), buf, adr);
-			for (int i = 0; i < cnt; i++)
-				comp->hw->mwr(comp, adr + i, buf[i] & 0xff);
-			sock->write(QString("%0 bytes\r\n").arg(qMax(cnt, 0)).toUtf8());
-		}
-	} else if ((com == "poke") || (com == "memwr")) {
-		rzx_rec_touch();
-		if (prm.size() > 2) {
-			adr = str_to_adr(comp, prm[1]);
-			val = str_to_adr(comp, prm[2]);
-			comp->hw->mwr(comp, adr, val & 0xff);
-		}
-	} else if ((com == "pokew") || (com == "memwrw")) {
-		rzx_rec_touch();
-		if (prm.size() > 2) {
-			adr = str_to_adr(comp, prm[1]);
-			val = str_to_adr(comp, prm[2]);
-			comp->hw->mwr(comp, adr, val & 0xff);
-			comp->hw->mwr(comp, adr+1, (val >> 8) & 0xff);
-		}
-	} else if (com == "memfill") {
-		rzx_rec_touch();
-		if (prm.size() > 3) {
-			adr = str_to_adr(comp, prm[1]);
-			cnt = str_to_adr(comp, prm[2]);
-			val = str_to_adr(comp, prm[3]);
-			while (cnt > 0) {
-				comp->hw->mwr(comp, adr, val);
-				adr++;
-				cnt--;
-			}
-		}
-	} else if (com == "memcopy") {
-		rzx_rec_touch();
-		if (prm.size() > 3) {
-			adr = str_to_adr(comp, prm[1]);
-			cnt = str_to_adr(comp, prm[2]);
-			val = str_to_adr(comp, prm[3]);
-			qDebug() << adr << cnt << val;
-			while (cnt > 0) {
-				if (adr > val) {
-					comp->hw->mwr(comp, val, comp->hw->mrd(comp, adr, 0));		// dst < src
-					adr++;
-					val++;
-				} else {								// dst >= src
-					comp->hw->mwr(comp, val+cnt-1, comp->hw->mrd(comp, adr+cnt-1, 0));
-				}
-				cnt--;
-			}
-		}
-	} else if (com == "disasm") {
-		if (prm.size() > 1) {
-			adr = str_to_adr(comp, prm[1]);
-			cnt = (prm.size() > 2) ? prm[2].toInt() : 1;
-			// qDebug() << cnt;
-			while (cnt > 0) {
-				snprintf(dasmbuf, sizeof(dasmbuf), "%.6X : ", adr);
-				sock->write(dasmbuf);
-				mnm = cpuDisasm(comp->cpu, adr, dasmbuf, dasmrd, comp);
-				sock->write(dasmbuf);
-				sock->write("\r\n");
-				adr += mnm.len;
-				cnt--;
-			}
-		}
-	} else if (com == "dump") {
-		if (prm.size() > 1) {
-			adr = str_to_adr(comp, prm[1]);
-			if (prm.size() > 2) {
-				cnt = prm[2].toInt();
-				if (cnt < 1) {
-					cnt = 16;
-				} else {
-					cnt <<= 4;
-				}
-			} else {
-				cnt = 16;
-			}
-			while (cnt > 0) {
-				snprintf(dasmbuf, sizeof(dasmbuf), "%.6X : ", adr);
-				sock->write(dasmbuf);
-				dasmbuf[0] = 0x00;
-				do {
-					snprintf(dasmbuf, sizeof(dasmbuf), "%.2X ", dasmrd(adr, comp));
-					sock->write(dasmbuf);
-					adr++;
-					cnt--;
-				} while (cnt & 15);
-				sock->write("\r\n");
-			}
-		}
 	} else if ((com == "winshot") || (com == "winshot-menus") || (com == "winshot-main")) {
 		// winshot FILE: the window as painted, or the menu or dialog open over it.
 		// winshot-main FILE: the window as painted, whatever is open over it.
@@ -814,16 +620,7 @@ void MainWin::socketRead() {
 		sock->write(hit ? "ok\r\n" : "nothing\r\n");
 	} else if (com == "run-action") {
 		// run-action key.options: what a main window hotkey does, by its config name
-		xShortcut* cut = (prm.size() > 1) ? find_shortcut_name(prm[1].toUtf8().constData()) : NULL;
-		if (cut && (cut->grp & SCG_MAIN)) {
-			// the action may open a modal window and not come back until it is closed
-			sock->write("ok\r\n");
-			sock->flush();
-			xkey_press(cut->id, true);
-			xcut_release(cut->id);
-		} else {
-			sock->write("unknown action\r\n");
-		}
+		if ((prm.size() < 2) || !runAction(prm[1], put)) sock->write("unknown action\r\n");
 	} else if (com == "activate-window") {
 		// activate-window TITLE: a window of the program brought to the front, by the
 		// start of its title, object name or class - shown is not always in front
@@ -984,6 +781,8 @@ void MainWin::socketRead() {
 			out += QString("top: %0 type %1\r\n").arg(wname(w)).arg(int(w->windowType()), 0, 16);
 		}
 		sock->write(out.toUtf8());
+	} else if (command(line, CMD_PORT, put)) {
+		// one of those the Console takes too
 	} else if (!known) {
 		// the first thing it sent is no command: not a client of this port, nothing more is read
 		xlog(XLG_NET, XLL_WARN, "control port: a connection that does not start with a command, closed");
