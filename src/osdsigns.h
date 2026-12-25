@@ -33,6 +33,9 @@ enum {
 	sign_count
 };
 
+// 1x: down to the status bar's size
+inline double osd_sign_scale(double scale) {return (scale < 1) ? 0.5 : scale;}
+
 // The column of signs on the left of the picture. A sign takes the first free place and
 // keeps it till it is gone, so none jumps when another comes or goes; it stays a moment
 // after its state is over, so one going on and off by the frame does not flicker.

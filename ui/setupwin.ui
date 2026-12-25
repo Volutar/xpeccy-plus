@@ -3636,14 +3636,16 @@ Right-click resets to the style color</string>
           <item>
            <widget class="QLabel" name="icoOsdFont">
             <property name="toolTip">
-             <string>Font of the messages, the watches and the Console over the picture</string>
+             <string>Sets the font of the messages, the watches and the
+Console over the picture</string>
             </property>
            </widget>
           </item>
           <item>
            <widget class="QLabel" name="labOsdFont">
             <property name="toolTip">
-             <string>Font of the messages, the watches and the Console over the picture</string>
+             <string>Sets the font of the messages, the watches and the
+Console over the picture</string>
             </property>
             <property name="text">
              <string>Font</string>
@@ -3666,7 +3668,8 @@ Right-click resets to the style color</string>
              </size>
             </property>
             <property name="toolTip">
-             <string>Font of the messages, the watches and the Console over the picture</string>
+             <string>Sets the font of the messages, the watches and the
+Console over the picture</string>
             </property>
             <property name="readOnly">
              <bool>true</bool>
@@ -3690,7 +3693,7 @@ Right-click resets to the style color</string>
           <item>
            <widget class="QToolButton" name="tbOsdFontDef">
             <property name="toolTip">
-             <string>Back to Terminus Bold, the built-in font</string>
+             <string>Reset to Terminus Bold, the built-in font</string>
             </property>
             <property name="text">
              <string>Default</string>

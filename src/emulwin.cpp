@@ -2679,10 +2679,9 @@ void MainWin::paintGLView() {
 			glDisable(GL_SCISSOR_TEST);
 			glFlush();
 			top.endNativePainting();
-			// (what of the watches was there)
 			top.save();
 			top.setClipRect(modeSlot().adjusted(-1, -1, 1, 1));
-			drawWatches(top);
+			osdWatch.paintAgain(top);
 			top.restore();
 			drawSign(top, rec);
 		}
@@ -3216,13 +3215,12 @@ void MainWin::drawWatches(QPainter& pnt) {
 	}
 	const qreal dpr = widgetDpr(this);
 	const QSize win = devSize();
-	QRectF pic = picRect();
-	pic.moveTop(win.height() - pic.bottom());		// picRect() counts from the bottom
+	const QRectF pic = picTop();
 	const double k = signScale();
 	// right of the signs, and on the picture: a shot has no more than that
-	const QPoint first(std::max(qRound(WATCH_LEFT * ((k < 1) ? 0.5 : k) * dpr), qRound(pic.left())),
+	const QPoint first(std::max(qRound(WATCH_LEFT * osd_sign_scale(k) * dpr), qRound(pic.left())),
 		std::max(qRound(MODE_ICON_TOP * dpr), qRound(pic.top())));
-	osdWatch.paint(pnt, watches_lines(frame_shown_watches()), pic,
+	osdWatch.paint(pnt, frame_shown_watches(), pic,
 		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, k, first);
 }
 

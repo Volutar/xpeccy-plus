@@ -14,7 +14,6 @@
 #include <locale.h>
 #include <string>
 
-#include "osdfont.h"
 #include "xcore/xcore.h"
 #include "xcore/vidrec.h"
 #include "xcore/framelate.h"
@@ -895,7 +894,6 @@ int main(int ac,char** av) {
 	shortcut_init();
 	conf_cli_machine(cliMac);
 	loadConfig();
-	OsdFont::setFont(conf.osdFont);
 	log_apply();
 	dialog_filter_shortcuts();
 

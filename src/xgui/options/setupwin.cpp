@@ -49,7 +49,7 @@
 
 #include <SDL.h>
 
-#include "../../osdfont.h"
+#include "osdfont.h"
 #include "filer.h"
 #include "setupwin.h"
 #include "xcore/vidrec.h"
@@ -2581,7 +2581,6 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.win.onTop = ui.cbOnTop->isChecked() ? 1 : 0;
 	conf.win.ptrHide = ui.cbPtrHide->isChecked() ? 1 : 0;
 	conf.osdFont = osdFnt;
-	OsdFont::setFont(conf.osdFont);
 	QString name = getRFSData(ui.cbStyleSheet);
 	std::string style = name.isEmpty() ? std::string() : name.toStdString();
 	if (style != conf.style) {
@@ -3767,7 +3766,6 @@ void SetupWin::cfgExport() {
 }
 
 void SetupWin::cfgLoaded() {
-	OsdFont::setFont(conf.osdFont);
 	start();
 	emit s_apply();
 	fitWidths();		// the style of the settings just read
@@ -4366,8 +4364,8 @@ void SetupWin::selectOsdFont() {
 	fnt = QFontDialog::getFont(&ok, fnt, this, "Select font",
 		QFontDialog::DontUseNativeDialog | QFontDialog::MonospacedFonts | QFontDialog::ScalableFonts);
 	if (!ok) return;
-	if (fnt.pointSize() > OSD_FONT_MAX) fnt.setPointSize(OSD_FONT_MAX);
 	osdFnt = fnt.toString();
+	if (OsdFont::readFont(osdFnt, &fnt)) osdFnt = fnt.toString();		// no larger than the largest
 	showOsdFont();
 }
 

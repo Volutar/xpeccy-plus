@@ -615,7 +615,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_WATCHOSD:
 				conf.watchOsd = !conf.watchOsd;
-				setMessage(!conf.watchOsd ? " watches off " : watches_shown() ? " watches on " : " watches on: none marked in the Watcher ");
+				setMessage(!conf.watchOsd ? " watches off " : watches_shown() ? " watches on " : " watches on, none shown in the Watcher ");
 				saveConfig();
 				break;
 			case XCUT_SMALLTEXT:

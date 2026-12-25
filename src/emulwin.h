@@ -1040,6 +1040,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void favManage();
 		void calcCoords(QPoint, bool);
 		void watchGrab(QPoint);
+		bool dragFar(QPoint);
 		bool watchDragTo(QMouseEvent*);
 		void watchDrop();
 		QPoint watchFrom;		// where the press on the watches was

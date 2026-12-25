@@ -17,8 +17,9 @@ class OsdWatch {
 		OsdWatch() = default;
 		// pic: the picture; dot: a pixel of the machine; scale: how much larger the letters
 		// are than the messages'; first: where the block goes until it is dragged
-		void paint(QPainter& pnt, const QList<xWatchLine>& lines, const QRectF& pic, const QSizeF& dot,
+		void paint(QPainter& pnt, const xWatchVals& vals, const QRectF& pic, const QSizeF& dot,
 			const QSize& win, qreal dpr, double scale, const QPoint& first);
+		void paintAgain(QPainter& pnt) const;		// the same over what was cleared since
 		void gone() {at = QRect();}		// not drawn in this paint
 		bool holds(const QPointF& p) const {return at.contains(p.toPoint());}
 
@@ -29,13 +30,14 @@ class OsdWatch {
 		void drop();				// the place it was left at is kept
 	private:
 		Q_DISABLE_COPY(OsdWatch)
-		void render(const QList<xWatchLine>& lines, qreal letters);
+		void render(const xWatchVals& vals, qreal letters, const QSize& win);
 
 		OsdFont font;			// its own: the messages' keeps their size picked
 		QImage img;
-		QString drawn;			// what img shows
-		unsigned gen = 0;		// the list the widths are of
-		int nameCols = 0;		// they only grow while it stays the same
+		xWatchVals drawn;		// what img shows
+		QSize room;			// the letters the window had room for
+		int hexForm = -1;		// ...and dbg_hexfmt()
+		int nameCols = 0;		// the widths only grow while the list stays the same
 		int valueCols = 0;
 		qreal size = 0;
 		unsigned look = 0;	// OsdFont::changes() img was drawn at
@@ -44,6 +46,7 @@ class OsdWatch {
 
 		QRect at;			// where it is, empty: not drawn
 		QSize view;
+		qreal ratio = 1;
 		QRectF picture;
 		QSizeF dots;
 		bool held = false;

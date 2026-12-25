@@ -75,7 +75,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 			&& inputResume()) {
 		clickResumed = true;	// only the resume: no fire, and its release takes no mouse
 		pressTaken = true;
-		if (!grabMice) watchGrab(at);
+		if (!grabMice && !netMayPoint()) watchGrab(at);
 	} else {
 		switch (ev->button()) {
 			case Qt::LeftButton:
@@ -381,6 +381,11 @@ void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	mouseRead();
 }
 
+// Past a click's shake; a click that would grab the mouse shakes more
+bool MainWin::dragFar(QPoint d) {
+	return d.manhattanLength() >= QApplication::startDragDistance() * (mouseWouldGrab() ? BL_GRAB_DRAG : 1);
+}
+
 // The watches' block: a press on it, a drag past a click's shake, its new place
 void MainWin::watchGrab(QPoint at) {
 	const QPointF p = QPointF(at) * widgetDpr(this);
@@ -398,7 +403,7 @@ bool MainWin::watchDragTo(QMouseEvent* ev) {
 	const QPoint at(ev->xEventX, ev->xEventY);
 	const qreal dpr = widgetDpr(this);
 	const bool was = osdWatch.dragged();
-	osdWatch.drag(QPointF(at) * dpr, (at - watchFrom).manhattanLength() >= QApplication::startDragDistance() * (mouseWouldGrab() ? BL_GRAB_DRAG : 1));
+	osdWatch.drag(QPointF(at) * dpr, dragFar(at - watchFrom));
 	if (osdWatch.dragged() && !was) {
 		clickResumed = true;		// a drag, not a click: its release takes no mouse
 		ptrShow();
@@ -495,8 +500,7 @@ bool MainWin::blDragTo(QMouseEvent* ev) {
 	const QPoint gpos(ev->xGlobalX, ev->xGlobalY);
 	const QPoint d = gpos - blFrom;
 	if (blDrag == BLD_ARMED) {
-		// a click that would grab the mouse shakes a little: a move takes more
-		if (d.manhattanLength() < QApplication::startDragDistance() * (mouseWouldGrab() ? BL_GRAB_DRAG : 1)) return true;
+		if (!dragFar(d)) return true;
 		blDrag = BLD_MOVE;
 		clickResumed = true;		// a drag, not a click: its release takes no mouse
 		ptrShow();
