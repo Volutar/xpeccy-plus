@@ -6067,7 +6067,6 @@ void MainWin::fillPadMenu() {
 	padMenu->clear();
 	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
 	xGamepad* gp = conf.gpctrl->gpada;
-	// what the list is for: the first player's device
 	// a section's own title is not drawn by every style
 	auto section = [this](const QString& title) {
 		padMenu->addSeparator();
@@ -6077,6 +6076,7 @@ void MainWin::fillPadMenu() {
 		head->setFont(fnt);
 		head->setEnabled(false);
 	};
+	// what the list is for: the first player's device
 	section(QString("Player 1: %0").arg(gp->deviceName()));
 	// a change from here: the window shows it, a game's table asks where it goes
 	auto done = [this](const char* what, const QString& name) {

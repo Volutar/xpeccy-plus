@@ -538,8 +538,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void stxtMaskOn();
 		void publishHeld(bool keepPrev = false);
 		QString mountPath;		// ...the image it reads while it does, empty after
-		QString wavOutPath;		// the sound's file while it is recorded, as picked
 		int mountSrc = -1;		// ...and where it goes: a drive, or MEDIA_TAPE
+		QString wavOutPath;		// the sound's file while it is recorded, as picked
 		double hwMulSeen = 1.0;	// the board's turbo as last reported
 		std::string macSeen;	// ...on this machine
 		void watchClock();

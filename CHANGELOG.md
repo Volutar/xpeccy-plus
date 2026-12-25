@@ -54,6 +54,8 @@ before that point is upstream's history and is not repeated here.
     changes for the guests too.
   - Guests now play the tape at the host's tape speed. Before, a speed other than 100% could
     disconnect them.
+  - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
+    disk settings as the guest's.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
   release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
   another window.

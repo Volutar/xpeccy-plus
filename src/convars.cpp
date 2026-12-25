@@ -377,8 +377,8 @@ static void osd_vars() {
 // a machine with a pick of its own goes on with it
 #define OWN_NOTE	"This machine keeps the one set for it in Options"
 
-// No CVF_LOCK: snd_vol_heard() and xm_snd_apply() take it themselves. The master volume, Mute and the
-// cuts are a number each, read by itself, by the sound's thread as well, which has no such lock.
+// snd_vol_heard() and xm_snd_apply() take the lock themselves: no CVF_LOCK with them. The master volume,
+// Mute and the cuts are a number each, read by itself, by the sound's thread as well, which has no such lock.
 static void sound_vars() {
 	yn("sound.enabled", "SOUND enabled", "Sound", CV_IO(conf.snd.enabled));
 	num("sound.volume", "SOUND volume.master", "Master volume, %", 0, 100, CV_IO(conf.snd.vol.master), CVA_ACTIONS);
