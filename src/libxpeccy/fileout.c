@@ -127,6 +127,14 @@ static void fo_remove(const fchar* path) {
 	_wremove(path);
 }
 
+static FILE* fo_file(const fchar* path, int rw) {
+	return _wfopen(path, rw ? L"r+b" : L"rb");
+}
+
+static int fo_cut(FILE* file, long long size) {
+	return !_chsize_s(_fileno(file), size);
+}
+
 #else
 
 typedef char fchar;
@@ -187,6 +195,14 @@ static void fo_remove(const fchar* path) {
 	remove(path);
 }
 
+static FILE* fo_file(const fchar* path, int rw) {
+	return fopen(path, rw ? "r+b" : "rb");
+}
+
+static int fo_cut(FILE* file, long long size) {
+	return !ftruncate(fileno(file), size);
+}
+
 #endif
 
 static void fo_free(xFileOut* out) {
@@ -212,13 +228,54 @@ FILE* fout_open(xFileOut* out, const char* name, int flags) {
 	return out->file;
 }
 
+static long long fo_size(FILE* file) {
+	return x_fseek(file, 0, SEEK_END) ? -1 : x_ftell(file);
+}
+
+// The old file cannot be swapped: another program has it open, or a folder lets only its owner.
+// Written over from the new one, once it has the room. 1: done, 0: as it was, -1: spoiled
+static int fo_over(const fchar* part, const fchar* path, int sync) {
+	char buf[0x4000];
+	int res = 0;
+	FILE* src = fo_file(part, 0);
+	FILE* dst = fo_file(path, 1);
+	long long len = src ? fo_size(src) : -1;
+	long long old = dst ? fo_size(dst) : -1;
+	if ((len >= 0) && (old >= 0)) {
+		int ok = 1;
+		memset(buf, 0, sizeof(buf));
+		for (long long pos = old; ok && (pos < len); pos += sizeof(buf))
+			ok = fwrite(buf, 1, (len - pos < (long long)sizeof(buf)) ? (size_t)(len - pos) : sizeof(buf), dst) > 0;
+		ok = !fflush(dst) && !ferror(dst) && ok && (!sync || fo_sync(dst));
+		if (!ok) {
+			clearerr(dst);
+			fo_cut(dst, old);
+		} else {
+			size_t n;
+			rewind(src);
+			rewind(dst);
+			while (ok && ((n = fread(buf, 1, sizeof(buf), src)) > 0)) ok = (fwrite(buf, 1, n, dst) == n);
+			ok = !fflush(dst) && !ferror(src) && ok && fo_cut(dst, len) && (!sync || fo_sync(dst));
+			res = ok ? 1 : -1;
+		}
+	}
+	if (src) fclose(src);
+	if (dst && fclose(dst) && (res > 0)) res = -1;
+	return res;
+}
+
 int fout_close(xFileOut* out) {
 	int ok = !ferror(out->file) && !fflush(out->file);
 	if (ok && (out->flags & FOUT_SYNC)) ok = fo_sync(out->file);
 	if (fclose(out->file)) ok = 0;
 	if (out->part) {
-		if (ok) ok = fo_swap((fchar*)out->part, (fchar*)out->path);
-		if (!ok) fo_remove((fchar*)out->part);
+		int res = ok ? fo_swap((fchar*)out->part, (fchar*)out->path) : 0;
+		if (ok && !res) {
+			res = fo_over((fchar*)out->part, (fchar*)out->path, out->flags & FOUT_SYNC);
+			if (res > 0) fo_remove((fchar*)out->part);
+		}
+		ok = (res > 0);
+		if (!res) fo_remove((fchar*)out->part);		// spoiled: the new file beside is the whole one
 	}
 	fo_free(out);
 	return ok ? ERR_OK : ERR_CANT_WRITE;

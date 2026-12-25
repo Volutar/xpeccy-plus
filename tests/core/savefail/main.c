@@ -219,6 +219,13 @@ static void files(void) {
 	fputs("half", out.file);
 	fout_drop(&out);
 	check("given up: the old file whole, nothing beside", holds(a, "new") && !there(part));
+	// another program reads it: on Windows such a file is not swapped
+	FILE* held = fopen(a, "rb");
+	int err = fout_put(a, "a longer one", 12, 0);
+	check("open in another program: saved", (err == ERR_OK) && holds(a, "a longer one") && !there(part));
+	err = fout_put(a, "new", 3, FOUT_SYNC);
+	check("...and a shorter one", (err == ERR_OK) && holds(a, "new") && !there(part));
+	fclose(held);
 	int ro = 1;
 	chmod(a, 0444);
 #ifndef _WIN32
@@ -239,6 +246,24 @@ static void files(void) {
 	if (stat(a, &st) || ((st.st_mode & 0777) != 0640)) bad = 1;
 #endif
 	check("a link: its file saved, the link and the mode kept", !bad);
+	bad = 0;
+#ifndef _WIN32
+	// a folder that takes no new files: written in place, an error told all the same
+	if (geteuid() != 0) {
+		char sub[4096], in[4200];
+		snprintf(sub, sizeof(sub), "%s/closed", dir);
+		snprintf(in, sizeof(in), "%s/in.bin", sub);
+		mkdir(sub, 0755);
+		put(in, OLD);
+		chmod(sub, 0555);
+		if ((fout_put(in, "new", 3, FOUT_SYNC) != ERR_OK) || !holds(in, "new")) bad = 1;
+		fout_hook = break_file;
+		if (fout_put(in, "newer", 5, 0) != ERR_CANT_WRITE) bad = 1;
+		fout_hook = NULL;
+		chmod(sub, 0755);
+	}
+#endif
+	check("a folder that takes no new files: written in place", !bad);
 }
 
 static void sectors(void) {
