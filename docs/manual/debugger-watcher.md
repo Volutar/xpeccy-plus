@@ -67,9 +67,10 @@ runs: the name on the left and the value on the right. In the picture, they are 
 ammo and grenades, and a word of its memory in hex. The letters grow with the window. Their
 font is set on the [Appearance page](options-appearance.md) of **Options**.
 
-Drag the block with the left mouse button to put it where you want. It keeps its distance
-from the nearest corner of the picture when the window or its size changes. You cannot drag
-it while the mouse is grabbed or while the Debugger has the machine stopped.
+Drag the block with the left mouse button to put it where you want. It keeps its distance from
+the nearest corner of the picture when you resize the window. You cannot drag it while the mouse
+is grabbed, while the Debugger has the machine stopped, or in netplay while you draw or point
+with the mouse.
 
 **View > Watches** hides and shows the block. It has no key at first; you can give it one in
 **Options > Hotkeys**.

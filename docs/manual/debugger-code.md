@@ -636,11 +636,11 @@ A session, a `.xdbg` file, keeps what you have worked out about a program:
   **Options** (**Machine in sessions**, **Images in sessions**).
 
 **Save session** and **Load session** in the {icon}`floppy` floppy disk menu write and read
-it. Loading a session switches to its machine and puts its tape and disks in, without
-starting anything. Then its marks, comments, breakpoints and watches replace the Debugger's,
-and its labels become the set in effect. A session with no watches leaves yours as they are. If another
-game runs and the session does not put its own in, the watches show until you open a game, and
-that game's own watches are not lost. If a tape or disk is beside the session, or in a folder
+it. Loading a session switches to its machine and puts its tape and disks in, without starting
+anything. Then its marks, comments, breakpoints and watches replace the Debugger's, and its
+labels become the set in effect. A session with no watches leaves yours as they are. If the
+session is for another game than the one running, its watches are shown until you open a game;
+the running game's watches stay saved. If a tape or disk is beside the session, or in a folder
 under it, the session keeps its path from there, so you can move the folder as a whole.
 If a tape or disk is on another computer, Xpeccy+ asks before opening it. You are not asked
 about a shared folder that holds the session itself, an image in use or one in Recent. A
