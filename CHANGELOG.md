@@ -26,6 +26,8 @@ before that point is upstream's history and is not repeated here.
   where you want it. Screenshots and videos have it if their source is **Screen**.
 - **Font over the picture**: choose the font of messages, watches and the Console in Options >
   Appearance.
+- **Indicators and OSD** in the View menu hides everything drawn over the picture at once. You can
+  give it a hotkey.
 
 ### Changed
 
@@ -39,8 +41,9 @@ before that point is upstream's history and is not repeated here.
 - **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
   sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
   one before it.
-- **Signs over the picture** are redrawn in one style and are smaller in a 1x window. The SD card
-  has a sign too. The status bar's tape, SD card and joystick lights are redrawn to match.
+- **Signs over the picture** are redrawn in one style and are smaller in a 1x window, or of the
+  size you pick in Options > Appearance > Configure indicators. The SD card has a sign too. The
+  status bar's tape, SD card and joystick lights are redrawn to match.
 
 ### Fixed
 
