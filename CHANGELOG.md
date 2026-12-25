@@ -28,6 +28,8 @@ before that point is upstream's history and is not repeated here.
   Appearance.
 - **Indicators and OSD** in the View menu hides everything drawn over the picture at once. You can
   give it a hotkey.
+- **Snapshot format** in File > Save: pick SZX, SNA or Z80 in the list of file types instead of
+  typing the extension.
 
 ### Changed
 
@@ -69,6 +71,9 @@ before that point is upstream's history and is not repeated here.
   error. Before, it got zeros and could write them back over the file.
 - **Quick saves**: each program of an archive now has its own saves, and so does a Hobeta file
   picked from a drive's list. Saves made before still load.
+- **Saving under a name with no extension** now asks before it replaces a file. Before, `Elite`
+  replaced `Elite.szx` without a question. A name such as `Elite 1.2` also stays whole when you
+  pick another type.
 - **SZX snapshots, RZX recordings and Debugger sessions** on Windows: Xpeccy+ now also asks before
   it opens a file on another computer through a link in a folder.
 - **Files beside an image** on Windows: other sides, labels, gamepad bindings and cheats that are

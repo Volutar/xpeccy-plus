@@ -242,14 +242,19 @@ file onto disk A, and with **All files** the file's extension decides. A drive's
 ```
 
 **File > Save...** saves a snapshot, the tape or a disk. The file types in the dialog show
-what is saved: **Snapshot**, **Tape** if a tape is in, and **Disk A** to **Disk D** for
-each drive with a disk. Type the extension of the format you want. Without an extension,
-the file gets `.szx`, `.tap` or `.trd`.
+what is saved: **SZX snapshot**, **SNA snapshot**, **Z80 snapshot**, **Tape** if a tape is
+in, and **Disk A** to **Disk D** for each drive with a disk. Only the
+[snapshot formats](#snapshots) that the machine can be saved in are listed.
 
-If a tape or a disk is in, there are two snapshot types. **Snapshot with tape and disks**
-puts the images inside the `.szx`. **Snapshot** only stores their names. The dialog
-remembers the type you picked last. The first time, Xpeccy+ asks once which one you
-want, unless you have already picked the other type yourself. You can change the answer
+The file gets the extension of the type you pick: `.szx`, `.sna`, `.z80`, `.tap` or `.trd`.
+For another disk format, type its extension. You can type a snapshot's extension too, with
+any of the snapshot types picked. The dialog remembers the format of your last snapshot
+until you close the emulator. After a restart it is SZX again, because the others keep less.
+
+If a tape or a disk is in, there are two SZX types. **SZX snapshot with tape and disks**
+puts the images inside the `.szx`. **SZX snapshot** only stores their names. The dialog
+remembers which of the two you picked last. The first time, Xpeccy+ asks once which one you
+want, unless you pick one of them yourself. You can change the answer
 later on the [Saves page](options-saves.md) of **Options**.
 
 **WAV recording, export** writes the tape as sound (see
@@ -282,7 +287,7 @@ moment, and it runs on from there.
 **SZX** is the format to use. A `.szx` saved by Xpeccy+ keeps everything: memory, the
 processor, the sound chips, the disk controller, the tape position, and the exact point in
 the frame. It also records the machine it was taken on, and the file names of the tape and
-the disks. If you save it as **Snapshot with tape and disks**, it carries the images too,
+the disks. If you save it as **SZX snapshot with tape and disks**, it carries the images too,
 as they were at that moment: the tape, the TR-DOS disks and the +3 disks. A tape that was
 recorded onto, or one over 4 MB (a long WAV), is stored by its name only.
 

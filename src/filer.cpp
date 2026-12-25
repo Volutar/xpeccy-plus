@@ -21,6 +21,7 @@
 #include "xgui/dlglinks.h"
 
 #include <QAbstractItemDelegate>
+#include <QComboBox>
 #include <QCompleter>
 #include <QDebug>
 #include <QDialog>
@@ -380,6 +381,23 @@ static void file_dialog_drives() {
 }
 #endif
 
+static bool ft_known_ext(const QString& name);
+
+// When a type is picked, Qt replaces whatever follows the last dot of the name with its
+// extension. If that was no extension we know, as in "Elite 1.2", or one of the type's own, as
+// a .trd is of a disk's, the name is put back
+static void file_dialog_keep_name(QFileDialog* dlg, const QString& before) {
+	QLineEdit* le = dlg->findChild<QLineEdit*>("fileNameEdit");
+	if (!le || (dlg->acceptMode() != QFileDialog::AcceptSave) || before.isEmpty() || (le->text() == before)) return;
+	bool keep = !ft_known_ext(before);
+	for (const QString& ext : dlg->selectedNameFilter().section('(', -1).remove(')').split(' '))
+		keep |= before.endsWith(ext.mid(1), Qt::CaseInsensitive);	// "*.trd"
+	if (!keep) return;
+	// the name Qt made may be a file there, selected then, and a selected file is the one saved over
+	if (QListView* list = dlg->findChild<QListView*>("listView")) list->clearSelection();
+	le->setText(before);
+}
+
 // Built on first use, in the folder it is about to show: a Qt dialog built
 // without one lists and watches the cwd on the GUI thread, and started from a
 // 37k-file folder the window froze for seconds
@@ -396,6 +414,14 @@ static QFileDialog* file_dialog() {
 	fileDlg->setOption(QFileDialog::DontConfirmOverwrite, false);
 	fileDlg->setOption(QFileDialog::DontUseNativeDialog, true);	// builds the views
 	file_dialog_tune(fileDlg);
+	QLineEdit* le = fileDlg->findChild<QLineEdit*>("fileNameEdit");
+	QComboBox* types = fileDlg->findChild<QComboBox*>("fileTypeCombo");
+	if (le && types) {
+		// queued, so that when a type is picked `before` is still the name Qt has just changed
+		static QString before;
+		QObject::connect(le, &QLineEdit::textChanged, fileDlg, [le]() {before = le->text();}, Qt::QueuedConnection);
+		QObject::connect(types, QOverload<int>::of(&QComboBox::activated), fileDlg, []() {file_dialog_keep_name(fileDlg, before);});
+	}
 	fileDlg->resize(700, 480);
 	return fileDlg;
 }
@@ -1072,7 +1098,7 @@ static xFileGroupInfo fg_tab[] = {
 static xFileGroupInfo fg_dum = {0, "", -1, NULL, NULL, {0}};
 
 // a wav is a recording of the tape, not its image: saved only as an export
-static bool ft_export(xFileTypeInfo* inf) {
+static bool ft_export(const xFileTypeInfo* inf) {
 	return inf && (inf->id == FL_WAV);
 }
 
@@ -1159,6 +1185,12 @@ static bool ft_fits(const xFileTypeInfo* inf, const QString& path) {
 	return inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive);
 }
 
+static bool ft_known_ext(const QString& name) {
+	for (const xFileTypeInfo* inf = ft_tab; inf->id > 0; inf++)
+		if (ft_fits(inf, name)) return true;
+	return arc_type(name) != ARC_NONE;
+}
+
 int file_image_group(const QString& path) {
 	for (int id : {FG_TAPE, FG_DISKS}) {
 		const xFileGroupInfo* grp = file_find_group(id);
@@ -1217,6 +1249,26 @@ static xFileTypeInfo* file_type_of(Computer* comp, int id, const QString& path) 
 
 static QString allfilt;
 
+// a snapshot format we can write
+static bool ft_snap(const xFileTypeInfo* inf) {
+	return (inf->id == FL_SZX) || (inf->id == FL_SNA) || (inf->id == FL_Z80);
+}
+
+// whether this machine can be saved in that format
+static bool snap_can_save(Computer* comp, const xFileTypeInfo* inf) {
+	switch (inf->id) {
+		case FL_SZX: return szxCanSave(comp);
+		case FL_SNA: return snaCanSave(comp);
+		case FL_Z80: return z80CanSave(comp);
+	}
+	return false;
+}
+
+// a format's own line in the Save dialog
+static QString ft_line(const xFileTypeInfo* inf) {
+	return QString(ft_export(inf) ? "%0, export (%1)" : "%0 (%1)").arg(inf->name, inf->filt);
+}
+
 QString file_get_type_filter(int id, int sv) {
 	QString flt;
 	xFileTypeInfo* inf = file_find_type(id);
@@ -1230,7 +1282,7 @@ QString file_get_type_filter(int id, int sv) {
 
 QString file_get_group_filter(Computer* comp, int id, int sv) {
 	QStringList flt;
-	QStringList exf;
+	QStringList own;	// formats with a line each
 	QString ftf;
 	QString ofl;
 	int i;
@@ -1239,20 +1291,21 @@ QString file_get_group_filter(Computer* comp, int id, int sv) {
 		if (!sv || (inf->drv < 0) || (sv && !(inf->drv & ~3) && comp->dif->flp[inf->drv & 3]->insert) || ((inf->drv == 4) && comp->tape->blkCount > 0)) {
 			i = 0;
 			while(inf->child[i] > 0) {
-				ofl = file_get_type_filter(inf->child[i], sv);
-				xFileTypeInfo* tin = file_find_type(inf->child[i]);
-				if (!ofl.isEmpty() && sv && ft_export(tin))
-					exf.append(QString("%0, export (%1)").arg(tin->name, ofl));
-				else if (!ofl.isEmpty())
+				xFileTypeInfo* tin = file_find_type(inf->child[i++]);
+				if (sv && ft_snap(tin) && !snap_can_save(comp, tin)) continue;
+				ofl = file_get_type_filter(tin->id, sv);
+				if (ofl.isEmpty()) continue;
+				if (sv && (ft_snap(tin) || ft_export(tin)))
+					own.append(ft_line(tin));
+				else
 					ftf.append(ofl).append(" ");
-				i++;
 			}
 			ftf = ftf.trimmed();
 			if (!sv && !ftf.isEmpty() && (inf->id != FG_RAW) && (inf->id != FG_POK))
 				ftf.append(" " ARC_FILTER);
 			if (!ftf.isEmpty())
 				flt.append(QString("%0 (%1)").arg(inf->name, ftf));
-			flt.append(exf);
+			flt.append(own);
 		}
 	}
 	return flt.join(";;");
@@ -2503,12 +2556,14 @@ static int snap_align(Computer* comp) {
 static int snap_carry(const QString& words, const QString& picked, const QString& carryLine, const QString& preLine) {
 	int& mode = conf.saves.snapMedia;
 	if (carryLine.isEmpty()) return mode != SNAP_MEDIA_LINKS;
-	if ((mode == SNAP_MEDIA_ASK) && (picked == preLine)) {
+	// .szx typed over another format's line says nothing of the media
+	const bool said = (picked == carryLine) || (picked == ft_line(file_find_type(FL_SZX)));
+	if ((mode == SNAP_MEDIA_ASK) && (!said || (picked == preLine))) {
 		QMessageBox box(QMessageBox::Question, "Save Snapshot", QString("<b>Put the %0 into the snapshot?</b>").arg(words),
 			QMessageBox::NoButton, fileDlgParent);
 		box.setInformativeText("Embedded, it loads even if the files are moved or changed. Linked, it is smaller but "
 			"needs the files where they are.\n\n"
-			"You are asked only once. To change it later, pick the file type in the Save dialog.");
+			"You are asked only once. To change it later, pick the other SZX type in the Save dialog.");
 		QPushButton* embed = box.addButton("Embed", QMessageBox::YesRole);
 		QPushButton* link = box.addButton("Link Only", QMessageBox::NoRole);
 		box.addButton(QMessageBox::Cancel);
@@ -2517,13 +2572,81 @@ static int snap_carry(const QString& words, const QString& picked, const QString
 		if (box.clickedButton() == embed) mode = SNAP_MEDIA_CARRY;
 		else if (box.clickedButton() == link) mode = SNAP_MEDIA_LINKS;
 		else return -1;
-	} else {
+	} else if (said) {
 		mode = (picked == carryLine) ? SNAP_MEDIA_CARRY : SNAP_MEDIA_LINKS;
 	}
 	return mode == SNAP_MEDIA_CARRY;
 }
 
 std::function<void(const QString& what, const QString& path)> file_saved;
+
+// The dialog for a save: its types, the one it opens on (none: the first) and the name it offers.
+// The mode is set before the filter, so that Qt gives the name left in it that type's extension:
+// else a game.szx just opened stays one with SNA picked
+static QFileDialog* file_dialog_save_mode(const QString& title, const QString& flt, const QString& pick, const QString& suggest, bool own = false) {
+	QFileDialog* filer = file_dialog();
+	QLineEdit* le = filer->findChild<QLineEdit*>("fileNameEdit");
+	const QString before = le ? le->text() : QString();
+	filer->setWindowTitle(title);
+	filer->setAcceptMode(QFileDialog::AcceptSave);
+	filer->setNameFilter(flt);
+	if (!pick.isEmpty()) filer->selectNameFilter(pick);
+	file_dialog_filtered(filer);
+	file_dialog_keep_name(filer, before);
+	file_dialog_offer(filer, suggest, own);
+	filer->setHistory(QStringList());
+	return filer;
+}
+
+// Whether path, typed with or without its extension, may be written. Qt has asked about the
+// name as typed, but not when there is a file of the user's own to go on in, written over
+// without asking
+static bool file_replace_ok(QFileDialog* filer, const QString& typed, const QString& path, const QString& own) {
+	QString q;
+	if ((path != typed) && path_left_out(typed, path))	// before anything looks at it
+		q = "%1 is a link that may lead to another computer.\nDo you want to save there?";
+	else if (own.isEmpty() ? (path == typed) : (QFileInfo(path) == QFileInfo(own)))
+		return true;
+	else if (QFileInfo::exists(path))
+		q = "%1 already exists.\nDo you want to replace it?";
+	else
+		return true;
+	q = q.arg(QFileInfo(path).fileName());
+	return plainBox(QMessageBox::Warning, filer->parentWidget(), filer->windowTitle(), q,
+		QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+}
+
+// The file to save to, empty if cancelled. full: the typed name with its extension. A No to
+// replacing a file goes back to the dialog
+static QString file_dialog_save(QFileDialog* filer, const std::function<QString(const QString&)>& full, const QString& own = QString()) {
+	while (filer->exec()) {
+		const QString typed = filer->selectedFiles().first();
+		const QString path = full(typed);
+		if (!file_replace_ok(filer, typed, path, own)) continue;
+		conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());
+		return path;
+	}
+	return QString();
+}
+
+// The format a name is saved in with that line picked: by the extension typed, one of the line's
+// group, else the line's own, whose extension the name gets. NULL: by the file's name alone
+static xFileTypeInfo* save_type(const QString& flt, QString* path, xFileGroupInfo** group) {
+	xFileTypeInfo* line = file_detect_type(flt);	// a snapshot's or an export's line names its format
+	xFileGroupInfo* grp = ft_snap(line) ? file_find_group(FG_SNAPSHOT) : file_detect_grp(flt);
+	*group = grp;
+	for (int i = 0; grp->child[i] != FL_NONE; i++) {
+		xFileTypeInfo* inf = file_find_type(grp->child[i]);
+		if (path->endsWith(inf->ext, Qt::CaseInsensitive)) return inf;
+	}
+	const char* ext = (line->id != FL_NONE) ? line->ext : grp->defext;
+	if (ext && !path->endsWith(ext, Qt::CaseInsensitive)) path->append(ext);
+	return (line->id != FL_NONE) ? line : NULL;
+}
+
+// the format of the last snapshot saved by the dialog, until exit: .szx at each start,
+// as the others leave out much of the machine
+static int snapFormat = FL_SZX;
 
 int save_file(Computer* comp, const char* name, int id, int drv, int live, const QString& suggest) {
 	QString path = QString::fromLocal8Bit(name);
@@ -2533,10 +2656,7 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 	QString carryLine;
 	QString preLine;
 	xFileTypeInfo* inf = NULL;
-	xFileTypeInfo* tin;
-	xFileGroupInfo* grp;
-	int i;
-	int flg;
+	bool asked = false;	// by the dialog
 	if (id == FG_DISK)
 		id = disk_id[drv & 3];
 	if (id == FG_ALL)
@@ -2550,57 +2670,32 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 				flt = file_get_type_filter(id, 1);
 		}
 		if (!flt.isEmpty()) {
-			// the snapshot line twice when there is media to carry: with it, or linked
+			// the .szx line twice when there is media to carry: with it, or linked
 			QStringList lines = flt.split(";;");
-			QString group = file_find_group(FG_SNAPSHOT)->name;
-			int snap = lines.size() - 1;
-			while ((snap >= 0) && !lines[snap].startsWith(group + " (")) snap--;
-			words = (snap >= 0) ? carry_words(comp) : QString();
+			const xFileTypeInfo* szx = file_find_type(FL_SZX);
+			const int snap = lines.indexOf(ft_line(szx));
+			if (snap >= 0) {
+				preLine = lines[snap];
+				words = carry_words(comp);
+			}
 			if (!words.isEmpty()) {
-				carryLine = QString("%0 with %1 (*.szx)").arg(group, words);
+				carryLine = QString("%0 with %1 (%2)").arg(szx->name, words, szx->filt);
 				lines.insert(snap, carryLine);
 				flt = lines.join(";;");
-				preLine = (conf.saves.snapMedia == SNAP_MEDIA_LINKS) ? lines[snap + 1] : carryLine;
+				if (conf.saves.snapMedia != SNAP_MEDIA_LINKS) preLine = carryLine;
 			}
-			QFileDialog* filer = file_dialog();
-			filer->setWindowTitle("Save File");
-			filer->setNameFilter(flt);
-			if (!preLine.isEmpty()) filer->selectNameFilter(preLine);
-			filer->setAcceptMode(QFileDialog::AcceptSave);
-			file_dialog_filtered(filer);
-			file_dialog_offer(filer, suggest);
-			filer->setHistory(QStringList());
-			if (filer->exec()) {
-				path = filer->selectedFiles().first();
+			const QString last = ft_line(file_find_type(snapFormat));
+			if ((snapFormat != FL_SZX) && lines.contains(last)) preLine = last;
+			QFileDialog* filer = file_dialog_save_mode("Save File", flt, preLine, suggest);
+			xFileGroupInfo* grp = NULL;
+			path = file_dialog_save(filer, [&](QString name) {
+				inf = save_type(filer->selectedNameFilter(), &name, &grp);
+				return name;
+			});
+			asked = !path.isEmpty();
+			if (asked) {
 				flt = filer->selectedNameFilter();
-				grp = file_detect_grp(flt);
-				if (grp->id != FL_NONE) {
-					drv = grp->drv;
-					i = 0;
-					flg = 1;
-					// scan group file types and check if path extension is the same
-					while ((grp->child[i] != FL_NONE) && flg) {
-						tin = file_find_type(grp->child[i]);
-						if (tin) {
-							if (path.endsWith(tin->ext, Qt::CaseInsensitive)) {
-								flg = 0;
-								inf = tin;
-							}
-						}
-						i++;
-					}
-					// if no filetypes found, add default extension
-					if (flg)
-						path.append(grp->defext);
-				} else {
-					tin = file_detect_type(flt);
-					if (tin->id != FL_NONE) {
-						if (tin->ext && !path.endsWith(tin->ext, Qt::CaseInsensitive))
-							path.append(tin->ext);
-						inf = tin;
-					}
-				}
-				conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());
+				if (grp->id != FL_NONE) drv = grp->drv;
 			}
 		}
 	}
@@ -2630,6 +2725,8 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 			saveCarry = (carry > 0);
 			err = inf->save(comp, path.toLocal8Bit().data(), drv);
 			saveCarry = false;
+			if ((err == ERR_OK) && asked && ft_snap(inf))
+				snapFormat = inf->id;
 		} else {
 			err = ERR_CANT_SAVE;
 		}
@@ -2854,26 +2951,12 @@ int quick_undo(Computer* comp) {
 // the tables above know. Same dialog as every other open and save in the app.
 // own: a file that is written over without asking - the one a recording goes on in
 QString file_ask_save(const char* title, const char* filter, const char* ext, const QString& suggest, const QString& own) {
-	QFileDialog* filer = file_dialog();
-	filer->setWindowTitle(title);
-	filer->setNameFilter(filter);
-	filer->setAcceptMode(QFileDialog::AcceptSave);
-	file_dialog_filtered(filer);
-	file_dialog_offer(filer, suggest, suggest == own);
-	filer->setHistory(QStringList());
+	QFileDialog* filer = file_dialog_save_mode(title, filter, QString(), suggest, suggest == own);
 	filer->setOption(QFileDialog::DontConfirmOverwrite, !own.isEmpty());
-	int ok = filer->exec();
+	const QString path = file_dialog_save(filer, [ext](const QString& name) {
+		return name.endsWith(ext, Qt::CaseInsensitive) ? name : name + ext;
+	}, own);
 	filer->setOption(QFileDialog::DontConfirmOverwrite, false);
-	if (!ok) return QString();
-	QString path = filer->selectedFiles().first();
-	if (!path.endsWith(ext, Qt::CaseInsensitive))
-		path.append(ext);
-	if (!own.isEmpty() && QFileInfo::exists(path) && (QFileInfo(path) != QFileInfo(own))) {
-		QString q = QString("%1 already exists.\nDo you want to replace it?").arg(QFileInfo(path).fileName());
-		if (plainBox(QMessageBox::Warning, filer->parentWidget(), title, q, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
-			return QString();
-	}
-	conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());
 	return path;
 }
 

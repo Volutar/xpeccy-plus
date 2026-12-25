@@ -357,10 +357,12 @@ int z80_hardware_of(const unsigned char*, int);
 int loadZ80(Computer*,const char*, int);
 int loadZ80_f(Computer*, FILE*);
 int saveZ80(Computer*, const char*, int);
+int z80CanSave(Computer*);
 int z80GetHardware(const char*);
 
 int loadSNA(Computer*,const char*, int);
 int saveSNA(Computer*, const char*, int);
+int snaCanSave(Computer*);
 int loadSNA_f(Computer*, FILE*, size_t);
 int snaGetHardware(const char*);
 int sna_editor_of(const char* name, const unsigned char* const* eds, int count);

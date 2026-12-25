@@ -442,14 +442,19 @@ static void z80_write_page(FILE* file, unsigned char* src, int num) {
 	fwrite(raw ? src : buf, raw ? MEM_16K : len, 1, file);
 }
 
+// whether the format names this machine
+int z80CanSave(Computer* comp) {
+	return z80_snap_hw(comp->hw->id) != SNAP_HW_UNKNOWN;
+}
+
 int saveZ80(Computer* comp, const char* name, int drv) {
 	if (comp->hw->id == HW_ZXNEXT) return ERR_SNAP_NEXT;	// a 128K's state is not the Next's
+	if (!z80CanSave(comp)) return ERR_Z80_HW;
 	int snap = z80_snap_hw(comp->hw->id);
 	if ((snap == SNAP_HW_128K) && (comp->snapModel == SNAP_HW_PLUS2))
 		snap = SNAP_HW_PLUS2;		// the same core, the definition tells them apart
 	if ((comp->hw->id == HW_ROBIK) && (comp->mem->ramSize >= MEM_128K))
 		snap = SNAP_HW_PENTAGON;	// one taken to 128K has the Pentagon 128's paging and ROMs
-	if (snap == SNAP_HW_UNKNOWN) return ERR_Z80_HW;
 	const z80Hardware* hwi = z80_hw(snap);
 	FILE* file = fopen(name, "wb");
 	if (!file) return ERR_CANT_OPEN;

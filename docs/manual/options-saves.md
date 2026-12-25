@@ -11,9 +11,9 @@ where the [quick saves](files.md#quick-saves) and autosaves go, and how many of 
 **Snapshots**
 
 - **Embed media** - a snapshot saved with **File > Save...** carries the tape and the disks,
-  as they were. If this is off, the snapshot only links to the files. The type you pick in
-  the Save dialog sets it too. Until you set it, here or in the dialog, Xpeccy+ asks the
-  first time you save a snapshot with a tape or a disk in.
+  as they were. If this is off, the snapshot only links to the files. The SZX type you
+  pick in the Save dialog sets it too. Until you set it, here or in the dialog, Xpeccy+ asks
+  the first time you save an SZX snapshot with a tape or a disk in.
 - **Load media** - when you open a snapshot, its tape and disks are put in. Anything the
   snapshot did not carry is left as it is. If this is off, the tape and the drives stay as
   they are. Quick saves and autosaves always load with their media.
