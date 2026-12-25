@@ -6039,9 +6039,10 @@ bool MainWin::padGameEdited() {
 	return true;
 }
 
-// A player's joystick or bindings picked, from the menu or the window
+// A player's device, joystick or bindings picked, from the menu or the window
 void MainWin::padSaid(int slot, const char* what, const QString& name) {
-	setMessage(QString(" %0%1: %2 ").arg(what, slot ? " 2" : "", name));
+	const bool device = !strcmp(what, "player");
+	setMessage(QString(" %0%1: %2 ").arg(what, slot ? " 2" : device ? " 1" : "", name));
 }
 
 // Gamepads: Manage opens the window, and the first player's joystick can be

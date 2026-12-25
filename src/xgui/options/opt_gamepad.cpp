@@ -595,6 +595,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	int row = 0;
 
 	cbDevice = new QComboBox;
+	cbDevice->setObjectName("padDevBox");	// for the control port
 	grid->addWidget(new QLabel("Device"), row, 0);
 	grid->addWidget(cbDevice, row++, 1);
 	// what the last press did, so a pad can be tried out right here
@@ -711,8 +712,11 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	grid->setRowStretch(row, 1);
 
 	connect(cbDevice, QOverload<int>::of(&QComboBox::activated), this, [this]() {
+		const int kbd = gpad->keyboard();
+		const QString pad = gpad->padId().toConfig();
 		setDevFromCombo();
 		tell();
+		if (said && ((gpad->keyboard() != kbd) || (gpad->padId().toConfig() != pad))) said("player", cbDevice->currentText());
 	});
 	connect(grpScheme, QOverload<QAbstractButton*>::of(&QButtonGroup::buttonClicked), this, [this]() {schemeFromControls();});
 	connect(cbQaop, QOverload<int>::of(&QComboBox::activated), this, [this]() {
