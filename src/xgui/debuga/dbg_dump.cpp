@@ -16,6 +16,7 @@
 #include "filer.h"
 #include "xcore/arcpath.h"
 #include "xcore/pathways.h"
+#include "xcore/fileput.h"
 
 extern int blockStart;
 extern int blockEnd;
@@ -1278,9 +1279,7 @@ void xDumpWidget::saveBin() {
 	path = QFileDialog::getSaveFileName(this, "Save as binary file", path, "Binary files (*.bin);;All files (*)", nullptr, QFileDialog::DontUseNativeDialog);
 	if (path.isEmpty()) return;
 	dir = QFileInfo(path).absolutePath();
-	QFile file(path);
-	if (!file.open(QFile::WriteOnly) || (file.write(data) != data.size()))
-		shitHappens("Can't write the file");
+	if (!file_put(path, data)) file_errors(ERR_CANT_WRITE);
 }
 
 void xDumpWidget::brkAction() {

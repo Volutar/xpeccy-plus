@@ -29,6 +29,7 @@
 #include "gamepad.h"
 #include "arcpath.h"
 #include "pathways.h"
+#include "fileput.h"
 
 #define VIRTKEYBASE 12
 
@@ -1201,13 +1202,10 @@ bool xGamepad::loadConf(const std::string& name, const std::string& val) {
 	return true;
 }
 
-// Through QFile, not fopen: a Cyrillic name on a Western Windows has no
-// letters in the ANSI code page and would not open.
 static bool padWriteLines(const QString& path, const QStringList& lst) {
-	QFile file(path);
-	if (!file.open(QIODevice::WriteOnly)) return false;
-	foreach(const QString& ln, lst) file.write(ln.toUtf8() + "\n");
-	return true;
+	QByteArray out;
+	foreach(const QString& ln, lst) out += ln.toUtf8() + "\n";
+	return file_put(path, out);
 }
 
 bool xGamepad::saveFile(const QString& path) {

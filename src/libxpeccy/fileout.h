@@ -12,6 +12,7 @@ extern "C" {
 // comes out in fout_close(). (rewind() and clearerr() would lose it.)
 
 #define FOUT_TEXT	1	// line ends as the system has them
+#define FOUT_UTF8	4	// the name is UTF-8 (Windows; elsewhere names are bytes)
 #define FOUT_SYNC	2	// waits for the disk itself: images, whose only other copy is in memory
 
 typedef struct {

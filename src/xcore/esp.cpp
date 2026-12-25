@@ -20,6 +20,7 @@
 #include "espline.h"
 #include "espnet.h"
 #include "../libxpeccy/spectrum.h"
+#include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/filetypes/szx.h"
 #include "../libxpeccy/xlog.h"
 
@@ -139,10 +140,10 @@ static void fl_load() {
 
 static void fl_save() {
 	if (flashFile.empty()) return;
-	FILE* f = fopen(flashFile.c_str(), "wb");
-	if (!f) return;
-	for (auto& kv : E.fl) fprintf(f, "%s = %s\n", kv.first.c_str(), kv.second.c_str());
-	fclose(f);
+	std::string out;
+	for (auto& kv : E.fl) out += kv.first + " = " + kv.second + "\n";
+	if (fout_put(flashFile.c_str(), out.data(), out.size(), 0) != ERR_OK)
+		xlog(XLG_NET, XLL_WARN, "can't write %s", flashFile.c_str());
 }
 
 std::string esp_fl_get(const char* key, const std::string& def) {

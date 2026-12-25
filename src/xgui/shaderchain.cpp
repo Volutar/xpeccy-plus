@@ -747,8 +747,7 @@ void xGlProgram::saveBinary() {
 	QDir().mkpath(caps->cacheDir);
 	QSaveFile out(caps->cacheDir + "/" + QString::fromLatin1(key) + ".bin");
 	if (!out.open(QFile::WriteOnly)) return;
-	out.write(data);
-	out.commit();
+	if ((out.write(data) == data.size()) && out.flush()) out.commit();
 }
 
 void xGlProgram::build(bool wait) {

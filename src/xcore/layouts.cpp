@@ -136,12 +136,7 @@ void layouts_save() {
 		remove(path.c_str());		// nothing of the user's own left in it
 		return;
 	}
-	FILE* file = fopen(path.c_str(), "wb");
-	if (!file) {
-		xlog(XLG_CONF, XLL_ERROR, "can't write %s", path.c_str());
-		return;
-	}
-	fprintf(file, "# Screen layouts of your own. The ones that ship are in the binary.\n\n");
-	fprintf(file, "%s\n", out.join("\n").toLocal8Bit().data());
-	fclose(file);
+	const QByteArray text = "# Screen layouts of your own. The ones that ship are in the binary.\n\n"
+		+ out.join("\n").toLocal8Bit() + "\n";
+	conf_put(path, text.constData(), text.size());
 }

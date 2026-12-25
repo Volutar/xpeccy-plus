@@ -383,7 +383,8 @@ static bool sync_try(bool last) {
 	QJsonObject all;
 	all.insert("lists", lists);
 	QSaveFile out(watches_path());
-	bool ok = out.open(QFile::WriteOnly) && (out.write(QJsonDocument(all).toJson()) >= 0);
+	bool ok = out.open(QFile::WriteOnly) && (out.write(QJsonDocument(all).toJson()) >= 0)
+		&& out.flush();		// commit() does not see it fail, and puts a cut file in place
 	if (ok && damaged) {
 		if (!file_aside()) return false;
 		cur.unsaved |= cur.own;		// no file has them now, should the write fail

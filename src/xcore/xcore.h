@@ -614,7 +614,12 @@ void loadStylePalette(const std::string&);	// debugger colours shipped with a st
 QColor stylePaletteColor(const std::string&, const QString&);	// one colour of that file, invalid if none
 void loadConfig();
 void conf_cli_machine(const char*);	// -m: the machine the start builds, not the config's
-void saveConfig();
+bool saveConfig();			// false: not written, the old file is as it was (conf_news)
+// a file of the settings' own, whole or not at all; one not written is told by the window
+bool conf_put(const QString& path, const QByteArray&, int flags = 0);
+bool conf_put(const std::string& path, const void*, int len);
+bool conf_done(const QString& path, bool ok);	// one written another way: ok, given back
+bool conf_news();			// true once for a file that could not be written, till it is again
 bool start_asks();
 bool reloadConfig();
 

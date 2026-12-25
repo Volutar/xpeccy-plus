@@ -4,6 +4,7 @@
 #include "dbgtext.h"
 #include "watches.h"
 #include "saves.h"
+#include "fileput.h"
 
 #include <memory>
 #include <QCryptographicHash>
@@ -1599,38 +1600,32 @@ static QString labels_line(const QString& name, xAdr xadr) {
 	return QString("%0:%1 %2\n").arg(cell_token(cell, buf), gethexword(cell.ofs), name);
 }
 
+// 0: not written; the dialog cancelled is no failure
 int saveLabels(const char* fn) {
 	int res = 1;
 	QStringList keys;
 	QString key;
 	QString line;
-	QFile file;
 	QString path(fn);
 	if (path.isEmpty())
 		path = QFileDialog::getSaveFileName(NULL, "Save labels",QString(),QString(),nullptr,QFileDialog::DontUseNativeDialog);
-	if (path.isEmpty()) {
-		res = 0;
-	} else {
-		file.setFileName(path);
-		if (file.open(QFile::WriteOnly)) {
-			xLabelSet* set = conf.curlabset;
-			if (set) {
-				keys = set->list.keys();
-				int lost = 0;
-				foreach(key, keys) {
-					line = labels_line(key, set->list.value(key));
-					if (line.isEmpty()) {
-						lost++;
-					} else {
-						file.write(line.toUtf8());
-					}
+	if (!path.isEmpty()) {
+		QByteArray out;
+		xLabelSet* set = conf.curlabset;
+		if (set) {
+			keys = set->list.keys();
+			int lost = 0;
+			foreach(key, keys) {
+				line = labels_line(key, set->list.value(key));
+				if (line.isEmpty()) {
+					lost++;
+				} else {
+					out += line.toUtf8();
 				}
-				if (lost) xlog(XLG_FILE, XLL_WARN, "labels: %i not saved, in memory with no name to write", lost);
 			}
-			file.close();
-		} else {
-			res = 0;
+			if (lost) xlog(XLG_FILE, XLL_WARN, "labels: %i not saved, in memory with no name to write", lost);
 		}
+		res = file_put(path, out) ? 1 : 0;
 	}
 	return res;
 }
@@ -1751,8 +1746,6 @@ static bool watch_read(const dtRecord& rec, xWatch* w) {
 int session_save(const QString& path, bool machine, bool images) {
 	Computer* comp = conf.zx;
 	if (!comp) return 0;
-	QFile file(path);
-	if (!file.open(QFile::WriteOnly)) return 0;
 	QByteArray out("; Xpeccy+ Debugger session (docs/debugger-format.md)\n");
 	if (machine && !conf.macId.empty()) out.append(QString("machine %1\n").arg(QString::fromLocal8Bit(conf.macId.c_str())).toUtf8());
 	QString owner;		// the image of the game the watches are for
@@ -1815,9 +1808,7 @@ int session_save(const QString& path, bool machine, bool images) {
 		out.append(QString("game %1 %2").arg(hash, owner).trimmed().append("\n").toUtf8());
 	for (const xWatch& w : watches_list()) out.append(watch_text(w).append("\n").toUtf8());
 	if (lost) xlog(XLG_FILE, XLL_WARN, "session: %i not saved, in memory with no name to write", lost);
-	bool ok = (file.write(out) == out.size());
-	file.close();
-	return ok ? 1 : 0;
+	return file_put(path, out) ? 1 : 0;
 }
 
 static bool game_hash_ok(const QString& hash) {

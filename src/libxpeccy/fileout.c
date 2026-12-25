@@ -54,10 +54,11 @@ static FILE* fo_stream(HANDLE h, int flags) {
 }
 
 static FILE* fo_begin(xFileOut* out, const char* name) {
-	int len = MultiByteToWideChar(CP_ACP, 0, name, -1, NULL, 0);
+	const UINT page = (out->flags & FOUT_UTF8) ? CP_UTF8 : CP_ACP;
+	int len = MultiByteToWideChar(page, 0, name, -1, NULL, 0);
 	fchar* path = (len > 0) ? (fchar*)malloc(len * sizeof(fchar)) : NULL;
 	if (!path) return NULL;
-	MultiByteToWideChar(CP_ACP, 0, name, -1, path, len);
+	MultiByteToWideChar(page, 0, name, -1, path, len);
 	out->path = path;
 	int beside = 1;
 	// what is there must take writes, as it would in place

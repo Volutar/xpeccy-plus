@@ -4,6 +4,8 @@
 #include <QFileDialog>
 
 #include "../../xcore/xcore.h"
+#include "../../xcore/fileput.h"
+#include "../../filer.h"
 #include "dbg_sprscan.h"
 
 MemViewer::MemViewer(QWidget* p):QDialog(p) {
@@ -52,13 +54,7 @@ void MemViewer::saveSprite() {
 	}
 	QString path = QFileDialog::getSaveFileName(this, "Save sprite",QString(),QString(),nullptr,QFileDialog::DontUseNativeDialog);
 	if (path.isEmpty()) return;
-	QFile file(path);
-	if (file.open(QFile::WriteOnly)) {
-		file.write(spr);
-		file.close();
-	} else {
-		shitHappens("Can't write a file");
-	}
+	if (!file_put(path, spr)) file_errors(ERR_CANT_WRITE);
 }
 
 unsigned char MemViewer::rdMem(int adr) {

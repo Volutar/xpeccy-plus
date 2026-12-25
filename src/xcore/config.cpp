@@ -1,6 +1,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <fstream>
+#include <mutex>
 #include <stdio.h>
 
 #include <QtCore>
@@ -19,6 +20,7 @@
 #include "serial.h"
 #include "update.h"
 #include "npsync.h"
+#include "fileput.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -284,12 +286,43 @@ int snd_board_named(const std::string& val) {
 	return BEEP_LINE;
 }
 
-void saveConfig() {
-	FILE* cfile = fopen(conf.path.confFile.c_str(), "wb");
-	if (!cfile) {
-		shitHappens("Can't write main config");
-		throw(0);
+// Not said here: the settings are saved from anywhere, a menu open or the machine held
+static std::mutex confMtx;
+static QMap<QString, bool> confFail;	// the files that could not be written: true once told
+
+bool conf_done(const QString& path, bool ok) {
+	std::lock_guard<std::mutex> lk(confMtx);
+	if (ok) {
+		confFail.remove(path);
+		return true;
 	}
+	xlog(XLG_CONF, XLL_ERROR, "can't write %s", path.toLocal8Bit().constData());
+	if (!confFail.contains(path)) confFail[path] = false;
+	return false;
+}
+
+bool conf_news() {
+	std::lock_guard<std::mutex> lk(confMtx);
+	bool fresh = false;
+	for (bool& told : confFail) {
+		if (!told) fresh = true;
+		told = true;
+	}
+	return fresh;
+}
+
+bool conf_put(const QString& path, const QByteArray& data, int flags) {
+	return conf_done(path, file_put(path, data, flags));
+}
+
+bool conf_put(const std::string& path, const void* data, int len) {
+	return conf_done(QString::fromLocal8Bit(path.c_str()), fout_put(path.c_str(), data, len, 0) == ERR_OK);
+}
+
+bool saveConfig() {
+	xFileOut out;
+	FILE* cfile = fout_open(&out, conf.path.confFile.c_str(), 0);
+	if (!cfile) return conf_done(QString::fromLocal8Bit(conf.path.confFile.c_str()), false);
 
 	fprintf(cfile,"[GENERAL]\n\n");
 	fprintf(cfile, "schema = 4\n");
@@ -685,9 +718,10 @@ void saveConfig() {
 	}
 
 	xm_save_media(cfile);
-	fclose(cfile);
+	const bool ok = conf_done(QString::fromLocal8Bit(conf.path.confFile.c_str()), fout_close(&out) == ERR_OK);
 	look_store_save();
 	bezel_store_save();
+	return ok;
 }
 
 // The debugger's own colours. One table, three users: the values set at
@@ -767,11 +801,7 @@ void copyFile(const char* src, const char* dst) {
 	if (!fle.open(QFile::ReadOnly)) return;
 	QByteArray fdata = fle.readAll();
 	fle.close();
-	fle.setFileName(QString::fromLocal8Bit(dst));
-	if (fle.open(QFile::WriteOnly)) {
-		fle.write(fdata);
-		fle.close();
-	}
+	if (!file_put(QString::fromLocal8Bit(dst), fdata)) xlog(XLG_CONF, XLL_ERROR, "can't write %s", dst);
 }
 
 // where the installed machine configuration (roms, profiles, palettes, shaders)
@@ -856,23 +886,22 @@ static QStringList xconf_files() {
 // The caller commits what it has first: this writes the files as they stand.
 
 bool xconf_export(const QString& path) {
-	QFile out(path);
-	if (!out.open(QFile::WriteOnly)) {
-		xlog(XLG_CONF, XLL_ERROR, "can't write %s", path.toLocal8Bit().data());
-		return false;
-	}
+	QByteArray out;
 	QString head = QString("# " XPRODUCT " configuration, version " XVERSION "\n"
 		"# Import it in Options - Application.\n");
-	out.write(head.toLocal8Bit());
+	out += head.toLocal8Bit();
 	QString base = xconf_dir();
 	foreach(QString nam, xconf_files()) {
 		QFile in(base + SLASH + nam);
 		if (!in.open(QFile::ReadOnly)) continue;	// nothing of that kind here
-		out.write(QString("\n" XCONF_MARK "%1]]\n").arg(nam).toLocal8Bit());
-		out.write(in.readAll());
+		out += QString("\n" XCONF_MARK "%1]]\n").arg(nam).toLocal8Bit();
+		out += in.readAll();
 		in.close();
 	}
-	out.close();
+	if (!file_put(path, out)) {
+		xlog(XLG_CONF, XLL_ERROR, "can't write %s", path.toLocal8Bit().data());
+		return false;
+	}
 	xlog(XLG_CONF, XLL_INFO, "configuration exported to %s", path.toLocal8Bit().data());
 	return true;
 }
@@ -953,23 +982,13 @@ bool xconf_import(const QString& path) {
 	foreach(QString key, part.keys()) {
 		QString dst = base + SLASH + key;
 		QDir().mkpath(QFileInfo(dst).path());
-		QFile f(dst);
-		if (!f.open(QFile::WriteOnly)) {
-			xlog(XLG_CONF, XLL_ERROR, "can't write %s", dst.toLocal8Bit().data());
-			continue;
-		}
-		f.write(part.value(key));
-		f.close();
+		conf_put(dst, part.value(key));
 	}
 	xlog(XLG_CONF, XLL_INFO, "configuration imported from %s", path.toLocal8Bit().data());
 	const bool ok = reloadConfig();
 	put_back();
 	if (!ok) return false;
-	try {
-		saveConfig();
-	} catch (...) {		// it has said so
-		xlog(XLG_CONF, XLL_ERROR, "the imported configuration could not be saved");
-	}
+	saveConfig();
 	return true;
 }
 

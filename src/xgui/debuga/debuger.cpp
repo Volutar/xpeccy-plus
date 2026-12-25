@@ -29,6 +29,7 @@
 #include "../xgui.h"
 #include "../portwatch.h"
 #include "../../libxpeccy/filetypes/filetypes.h"
+#include "../../xcore/fileput.h"
 
 // debuga.layout format: bump when a dock goes or the docks change in a way an
 // older file would put back wrong, so it is refused instead. A dock that is only
@@ -1012,11 +1013,7 @@ DebugWin::~DebugWin() {
 	if (state.isEmpty()) state = saveState(DBG_LAYOUT_VERSION);
 	QString path = conf.path.confDir.c_str();
 	path.append("/debuga.layout");
-	QFile file(path);
-	if (file.open(QFile::WriteOnly)) {
-		file.write(state);
-		file.close();
-	}
+	conf_put(path, state);
 	dumpwin->deleteLater();
 	openDumpDialog->deleteLater();
 	memViewer->deleteLater();
@@ -1097,7 +1094,10 @@ void DebugWin::doTrace(QAction* act) {
 		QString path = QFileDialog::getSaveFileName(this, "Log file",QString(),QString(),nullptr,QFileDialog::DontUseNativeDialog);
 		if (path.isEmpty()) return;
 		logfile.setFileName(path);
-		if (!logfile.open(QFile::WriteOnly)) return;
+		if (!logfile.open(QFile::WriteOnly)) {
+			file_errors(ERR_CANT_WRITE);
+			return;
+		}
 		logfile.write("addr|command");
 		xRegBunch regs = cpuGetRegs(conf.zx->cpu);
 		int i = 0;
@@ -1120,7 +1120,10 @@ void DebugWin::doTrace(QAction* act) {
 void DebugWin::stopTrace() {
 	trace = 0;
 	ui_asm.tbTrace->setEnabled(true);
-	if (logfile.isOpen()) logfile.close();
+	if (!logfile.isOpen()) return;
+	const bool ok = logfile.flush() && (logfile.error() == QFile::NoError);
+	logfile.close();
+	if (!ok) file_errors(ERR_CANT_WRITE);
 }
 
 void DebugWin::reload() {
@@ -1292,7 +1295,7 @@ void DebugWin::customEvent(QEvent* ev) {
 					i++;
 				}
 				tracestr.append("\n");
-				logfile.write(tracestr.toUtf8());
+				if (logfile.write(tracestr.toUtf8()) < 0) stopTrace();		// says why
 			} else {
 				doStep();
 			}
@@ -2478,7 +2481,9 @@ void DebugWin::dbgLLab() {
 	}
 	fillDisasm();
 }
-void DebugWin::dbgSLab() {saveLabels(NULL);}
+void DebugWin::dbgSLab() {
+	if (!saveLabels(NULL)) file_errors(ERR_CANT_WRITE);
+}
 
 void DebugWin::jumpToLabel(QString lab) {
 	xAdr xadr = find_label(lab);
@@ -2510,77 +2515,73 @@ int DebugWin::fillDisasm() {
 void DebugWin::saveDasm() {
 	QString path = QFileDialog::getSaveFileName(this, "Save disasm",QString(),QString(),nullptr,QFileDialog::DontUseNativeDialog);
 	if (path.isEmpty()) return;
-	QFile file(path);
 	dasmData drow;
 	QList<dasmData> list;
 	Computer* comp = conf.zx;
-	if (file.open(QFile::WriteOnly)) {
-		QStringList body;		// a row a line
-		int adr = (blockStart < 0) ? 0 : (blockStart & comp->mem->busmask);
-		int end = (blockEnd < 0) ? comp->mem->busmask : (blockEnd & comp->mem->busmask);
-		int org = adr;
-		int work = 1;
-		QHash<QString, int> defined;		// a name the block gives a row: where
-		QMap<QString, int> romUsed;		// built-in names the code uses (ROM labels, system variables): an EQU each, or it does not assemble
-		QList<QPair<int, QString> > romLines;	// the lines that name one
-		labels_full(true);			// BASIC48.LD_BYTES: no short name to mistake
-		while ((adr <= end) && work) {
-			list = getDisasm(comp, adr);
-			foreach (drow, list) {
-				if (adr > comp->mem->busmask)
-					work = 0;		// address overfill (FFFF+)
-				if (drow.isequ) {
-					body.append(drow.aname + ":" + dasm_export(drow));
-					defined.insert(drow.aname, drow.adr & 0xffff);
-				} else if (drow.islab) {
-					if (drow.iscom) {
-						body.append(drow.aname);
-					} else {
-						body.append(drow.aname + ":");
-						defined.insert(drow.aname, drow.adr & 0xffff);
-					}
+	QStringList body;		// a row a line
+	int adr = (blockStart < 0) ? 0 : (blockStart & comp->mem->busmask);
+	int end = (blockEnd < 0) ? comp->mem->busmask : (blockEnd & comp->mem->busmask);
+	int org = adr;
+	int work = 1;
+	QHash<QString, int> defined;		// a name the block gives a row: where
+	QMap<QString, int> romUsed;		// built-in names the code uses (ROM labels, system variables): an EQU each, or it does not assemble
+	QList<QPair<int, QString> > romLines;	// the lines that name one
+	labels_full(true);			// BASIC48.LD_BYTES: no short name to mistake
+	while ((adr <= end) && work) {
+		list = getDisasm(comp, adr);
+		foreach (drow, list) {
+			if (adr > comp->mem->busmask)
+				work = 0;		// address overfill (FFFF+)
+			if (drow.isequ) {
+				body.append(drow.aname + ":" + dasm_export(drow));
+				defined.insert(drow.aname, drow.adr & 0xffff);
+			} else if (drow.islab) {
+				if (drow.iscom) {
+					body.append(drow.aname);
 				} else {
-					if (drow.lrom >= 0) {
-						romUsed[drow.label] = drow.lrom;
-						romLines.append(qMakePair((int)body.size(), drow.label));
-					}
-					body.append("\t" + dasm_export(drow));
+					body.append(drow.aname + ":");
+					defined.insert(drow.aname, drow.adr & 0xffff);
 				}
+			} else {
+				if (drow.lrom >= 0) {
+					romUsed[drow.label] = drow.lrom;
+					romLines.append(qMakePair((int)body.size(), drow.label));
+				}
+				body.append("\t" + dasm_export(drow));
 			}
-			if (dasm_has_separator(list))
-				body.append(QString());
 		}
-		labels_full(false);
-		// A ROM label's name the assembler would read as another place - a label of
-		// the user's has it, in the block or not, or the block defines it elsewhere -
-		// goes as its address. The block's own row of that ROM label is no clash
-		QSet<QString> clash;
-		for (QMap<QString, int>::const_iterator it = romUsed.constBegin(); it != romUsed.constEnd(); it++) {
-			if (!labels_rom_only(it.key()) || (defined.contains(it.key()) && (defined.value(it.key()) != it.value())))
-				clash.insert(it.key());
-		}
-		for (const QPair<int, QString>& rl : romLines) {
-			if (!clash.contains(rl.second)) continue;
-			QRegularExpression word("(?<![\\w.])" + QRegularExpression::escape(rl.second) + "(?![\\w.])");
-			body[rl.first].replace(word, "0x" + gethexword(romUsed.value(rl.second)));
-		}
-		QTextStream out(&file);
-		out << "; Created by Xpeccy+ Debugger\n\n";
-		bool equ = false;
-		for (QMap<QString, int>::const_iterator it = romUsed.constBegin(); it != romUsed.constEnd(); it++) {
-			if (defined.contains(it.key()) || clash.contains(it.key())) continue;
-			out << it.key() << "\tEQU 0x" << gethexword(it.value()) << "\n";
-			equ = true;
-		}
-		if (equ) out << "\n";
-		out << "\tORG 0x" << gethexword(org) << "\n\n";
-		foreach (const QString& line, body)
-			out << line << "\n";
-		out.flush();
-		file.close();
-	} else {
-		shitHappens("Can't write to file");
+		if (dasm_has_separator(list))
+			body.append(QString());
 	}
+	labels_full(false);
+	// A ROM label's name the assembler would read as another place - a label of
+	// the user's has it, in the block or not, or the block defines it elsewhere -
+	// goes as its address. The block's own row of that ROM label is no clash
+	QSet<QString> clash;
+	for (QMap<QString, int>::const_iterator it = romUsed.constBegin(); it != romUsed.constEnd(); it++) {
+		if (!labels_rom_only(it.key()) || (defined.contains(it.key()) && (defined.value(it.key()) != it.value())))
+			clash.insert(it.key());
+	}
+	for (const QPair<int, QString>& rl : romLines) {
+		if (!clash.contains(rl.second)) continue;
+		QRegularExpression word("(?<![\\w.])" + QRegularExpression::escape(rl.second) + "(?![\\w.])");
+		body[rl.first].replace(word, "0x" + gethexword(romUsed.value(rl.second)));
+	}
+	QByteArray text;
+	QTextStream out(&text, QIODevice::WriteOnly);
+	out << "; Created by Xpeccy+ Debugger\n\n";
+	bool equ = false;
+	for (QMap<QString, int>::const_iterator it = romUsed.constBegin(); it != romUsed.constEnd(); it++) {
+		if (defined.contains(it.key()) || clash.contains(it.key())) continue;
+		out << it.key() << "\tEQU 0x" << gethexword(it.value()) << "\n";
+		equ = true;
+	}
+	if (equ) out << "\n";
+	out << "\tORG 0x" << gethexword(org) << "\n\n";
+	foreach (const QString& line, body)
+		out << line << "\n";
+	out.flush();
+	if (!file_put(path, text)) file_errors(ERR_CANT_WRITE);
 }
 
 // memory dump
@@ -3101,8 +3102,7 @@ void DebugWin::saveDumpBin() {
 	if (data.size() == 0) return;
 	QString path = QFileDialog::getSaveFileName(this,"Save memory dump",QString(),QString(),nullptr,QFileDialog::DontUseNativeDialog);
 	if (path.isEmpty()) return;
-	QFile file(path);
-	if (file.open(QFile::WriteOnly)) file.write(data);
+	if (!file_put(path, data)) file_errors(ERR_CANT_WRITE);
 	dumpwin->hide();
 }
 
@@ -3131,7 +3131,7 @@ void DebugWin::saveDumpHobeta() {
 	dsc.hlen = (len >> 8) & 0xff;
 	dsc.llen = len & 0xff;
 	dsc.slen = dsc.hlen + ((len & 0xff) ? 1 : 0);
-	saveHobeta(dsc, data.data(), path.toStdString().c_str());
+	file_errors(saveHobeta(dsc, data.data(), path.toStdString().c_str()));
 	dumpwin->hide();
 }
 

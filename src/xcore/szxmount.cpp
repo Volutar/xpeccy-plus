@@ -496,7 +496,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		if (fresh) {
 			temp.path = path;	// of our temporary folder
 			QFile file(path);
-			if (!file.open(QIODevice::WriteOnly) || (file.write((const char*)m->data, m->size) != (qint64)m->size)) {
+			if (!file.open(QIODevice::WriteOnly) || (file.write((const char*)m->data, m->size) != (qint64)m->size) || !file.flush()) {
 				xlog(XLG_FILE, XLL_WARN, "szx: cannot write the carried image to %s", path.toLocal8Bit().constData());
 				continue;
 			}

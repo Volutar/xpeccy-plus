@@ -122,16 +122,6 @@ int upd_channel() {
 	return up_channel(conf.upd.channel, upd_self());
 }
 
-// saveConfig() throws once it has said the file cannot be written; the caller must go on
-static bool upd_save() {
-	try {
-		saveConfig();
-	} catch (...) {
-		return false;
-	}
-	return true;
-}
-
 // saved at once: the new build may start before this one's exit save. Only when an update is
 // taken: on a config a release shares (Linux, macOS) a nightly merely started must not move it
 static void upd_pin_channel() {
@@ -139,7 +129,7 @@ static void upd_pin_channel() {
 	int pin = up_pinned_channel(conf.upd.channel, upd_self());
 	if (pin == conf.upd.channel) return;
 	conf.upd.channel = pin;
-	if (upd_save()) xlog(XLG_NET, XLL_INFO, "update: development channel saved for the new build");
+	if (saveConfig()) xlog(XLG_NET, XLL_INFO, "update: development channel saved for the new build");
 }
 
 // this build's own CHANGELOG.md, where the install put it
@@ -496,7 +486,7 @@ xUpdateWin::xUpdateWin(QWidget* p, const upRelease& r, const QString& news, bool
 	connect(cbChannel, QOverload<int>::of(&QComboBox::activated), this, [this](int idx) {
 		bool changed = (idx != upd_channel());
 		conf.upd.channel = idx;
-		upd_save();
+		saveConfig();
 		if (!changed) return;
 		QWidget* main = parentWidget();
 		close();
