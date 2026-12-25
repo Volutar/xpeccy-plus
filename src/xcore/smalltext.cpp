@@ -32,16 +32,10 @@ static uint64_t rd64(const unsigned char* p) {
 	return rd32(p) | ((uint64_t)rd32(p + 4) << 32);
 }
 
-// a twin's 8 rows as the file has them, made 16-bit rows from bit 15
-static const unsigned char* rd_rows(const unsigned char* p, int pitch, uint16_t* rows) {
-	for (int i = 0; i < 8; i++) {
-		if (pitch == 4) {
-			rows[i] = (uint16_t)(*p++ << 8);
-		} else {
-			rows[i] = (uint16_t)(p[0] | (p[1] << 8));
-			p += 2;
-		}
-	}
+// a twin's 8 rows as the file has them: 16-bit rows, the half-dots from bit 15
+static const unsigned char* rd_rows(const unsigned char* p, uint16_t* rows) {
+	for (int i = 0; i < 8; i++, p += 2)
+		rows[i] = (uint16_t)(p[0] | (p[1] << 8));
 	return p;
 }
 
@@ -95,12 +89,13 @@ bool xSmallText::loaded() const {
 
 bool xSmallText::load(const unsigned char* data, size_t size) {
 	const unsigned char* end = data + size;
-	if ((size < 16) || memcmp(data, "XPST", 4) || (data[4] < 1) || (data[4] > 3)) return false;
+	if ((size < 16) || memcmp(data, "XPST", 4) || (data[4] < 1) || (data[4] > 4)) return false;
 	int pitch = data[5];
 	if ((pitch < 4) || (pitch > 6)) return false;
+	if ((pitch == 4) && (data[4] < 4)) return false;	// 4 dots before version 4: a row one byte, the letter a half-dot early
 	uint32_t nglyph = rd32(data + 8);
 	uint32_t nrule = rd32(data + 12);
-	const int rowBytes = (pitch == 4) ? 8 : 16;
+	const int rowBytes = 16;
 	const unsigned char* p = data + 16;
 	stxtFont fnt;
 	fnt.pitch = pitch;
@@ -110,7 +105,7 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 		fnt.glyphs[i].key = rd64(p);
 		fnt.glyphs[i].script = 0;
 		fnt.glyphs[i].wide = false;
-		p = rd_rows(p + 8, pitch, fnt.glyphs[i].rows);
+		p = rd_rows(p + 8, fnt.glyphs[i].rows);
 	}
 	std::sort(fnt.glyphs.begin(), fnt.glyphs.end(), by_key);
 	for (uint32_t i = 0; i < nrule; i++) {
@@ -121,14 +116,14 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 		r.keep = p[9];
 		int nexc = p[10] | (p[11] << 8);
 		uint32_t nrep = rd32(p + 12);
-		p = rd_rows(p + 16, pitch, r.rows);
+		p = rd_rows(p + 16, r.rows);
 		if ((size_t)(end - p) < (size_t)nexc * 8 + (size_t)nrep * (8 + rowBytes)) return false;
 		for (int k = 0; k < nexc; k++, p += 8)
 			r.except.push_back(rd64(p));
 		r.repl.resize(nrep);
 		for (uint32_t k = 0; k < nrep; k++) {
 			r.repl[k].key = rd64(p);
-			p = rd_rows(p + 8, pitch, r.repl[k].rows);
+			p = rd_rows(p + 8, r.repl[k].rows);
 		}
 		std::sort(r.repl.begin(), r.repl.end(), by_key);
 		fnt.rules.push_back(r);
@@ -152,7 +147,7 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 			}
 			if ((cls == 3) || (cls == 4)) {
 				if (end - p < rowBytes) return false;
-				p = rd_rows(p, pitch, probe.rows);
+				p = rd_rows(p, probe.rows);
 				probe.script = cls;
 				fnt.alts.push_back(probe);
 			}
@@ -173,7 +168,7 @@ bool xSmallText::load(const unsigned char* data, size_t size) {
 			for (int k = 0; k < nread; k++) {
 				if (end - p < rowBytes + 2) return false;
 				stxtReading rd;
-				p = rd_rows(p, pitch, rd.rows);
+				p = rd_rows(p, rd.rows);
 				const int nw = p[0] | (p[1] << 8);
 				p += 2;
 				if (end - p < nw * 8) return false;
@@ -264,6 +259,7 @@ struct xStxtWork {
 	Found found[STXT_FONTS][STXT_FOUND];	// lookups, for every frame: a screen repeats its cells
 	Mixed mixed;
 	std::vector<Cell> cells, mine;
+	std::vector<std::pair<uint32_t*, uint32_t> > late;	// a band's half-dots past their cells: where, the colour
 	std::vector<std::vector<Cell> > best;
 	std::vector<const stxtFont*> bestFont;
 	std::vector<int> weight, most, chosen;
@@ -655,6 +651,16 @@ bool runs_on(const Screen& s, const uint32_t* in, int y, const Cell& c, int p) {
 	return false;
 }
 
+// a cell left as the machine drew it: box drawing, or one over a layer left alone
+bool kept(const Screen& s, const uint32_t* in, int y, const Cell& c, int p) {
+	if (runs_on(s, in, y, c, p)) return true;
+	const int ca = c.x / 8;
+	const int cb = (c.x + p - 1) / 8;
+	const int ra = y / 8;
+	const int rb = (y + 7) / 8;
+	return s.other[ra][ca] || s.other[ra][cb] || s.other[rb][ca] || s.other[rb][cb];
+}
+
 uint8_t col0_of(const Cell& c) {
 	uint8_t col0 = 0;
 	for (int k = 0; k < 8; k++) col0 |= (uint8_t)((c.key[k] >> 7) << (7 - k));
@@ -775,11 +781,32 @@ void choose(const stxtFont& f, std::vector<Cell>& cells, const int* screen) {
 }
 
 // a left edge cell's twin row folded: half-dot 1, off screen, onto 2 and 2 onto 3 (f not F, o not D)
-uint16_t edge_fold(uint16_t v) {
+uint16_t left_fold(uint16_t v) {
 	const uint16_t left = (v >> 14) & 1;
 	const uint16_t first = ((v >> 13) | (v >> 12)) & 1;
 	v &= (uint16_t)~(3u << 12);
 	return (uint16_t)(v | (left << 13) | (first << 12));
+}
+
+// a twin's row folded: the half-dot past the cell, not to draw, onto the last one and that onto the one before
+uint16_t right_fold(uint16_t v, int p) {
+	const int at = 15 - 2 * p;		// the bit of the half-dot past the cell
+	const uint16_t past = (v >> at) & 1;
+	const uint16_t last = ((v >> (at + 1)) | (v >> (at + 2))) & 1;
+	v &= (uint16_t)~(7u << at);
+	return (uint16_t)(v | (past << (at + 1)) | (last << (at + 2)));
+}
+
+// a row whose stroke is the half-dot past the cell alone, not to draw there: the row's end a half-dot back over
+// the nearest gap two half-dots wide, its strokes kept apart; no such gap - the stroke onto the last half-dot
+uint16_t tuck(uint16_t v, int p) {
+	const int at = 15 - 2 * p;
+	for (int k = 1; k < 2 * p - 2; k++) {
+		if ((v >> (at + k)) & 3) continue;
+		const uint16_t end = v & (uint16_t)(((1u << k) - 1) << at);
+		return (uint16_t)((v ^ end) | (end << 1));
+	}
+	return (uint16_t)((v & ~(1u << at)) | (1u << (at + 1)));
 }
 
 // the runs of ink of a twin's row from half-dot from on
@@ -791,14 +818,30 @@ int ink_runs(uint16_t v, int from) {
 }
 
 // a left edge letter (open) with twin ink off screen is folded, if no row loses a gap (W, M, the Cyrillic sha)
-bool folds(const Cell& c) {
+bool folds_left(const Cell& c) {
 	if ((c.x >= 0) || !c.open) return false;
 	bool cut = false;
 	for (int r = 0; r < 8; r++) cut = cut || ((c.rows[r] >> 14) & 1);
 	if (!cut) return false;
 	for (int r = 0; r < 8; r++)
-		if (ink_runs(edge_fold(c.rows[r]), 2) != ink_runs(c.rows[r], 1)) return false;
+		if (ink_runs(left_fold(c.rows[r]), 2) != ink_runs(c.rows[r], 1)) return false;
 	return true;
+}
+
+// a letter (open) whose half-dot past the cell is not to draw on a row (taken) is folded, if no row loses a gap
+bool folds_right(const Cell& c, int p, uint8_t taken) {
+	if (!c.open) return false;
+	bool cut = false;
+	for (int r = 0; r < 8; r++) cut = cut || (((c.rows[r] >> (15 - 2 * p)) & 1) && ((taken >> r) & 1));
+	if (!cut) return false;
+	for (int r = 0; r < 8; r++)
+		if (ink_runs(right_fold(c.rows[r], p), 0) != ink_runs(c.rows[r], 0)) return false;
+	return true;
+}
+
+// the colour behind a cell's strokes in an 8x8 cell: the paper, an inverse cell's ink
+uint32_t back_of(const Screen& s, int cy, int cx, bool flip) {
+	return (flip && s.inked[cy][cx]) ? s.ink[cy][cx] : s.paper[cy][cx];
 }
 
 // a band cutting a row of text: more than a quarter of its cells with ink past its top or bottom line
@@ -1085,14 +1128,17 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 		std::vector<Cell>& band = best[y];
 		choose(*bestFont[y], band, screen[bestFont[y]->pitch - 4]);
 		const int p = bestFont[y]->pitch;
-		for (const Cell& c : band) {
-			if (runs_on(s, cur.data(), y, c, p)) continue;
+		std::vector<std::pair<uint32_t*, uint32_t> >& late = w.late;
+		late.clear();
+		bool keptNext = !band.empty() && kept(s, cur.data(), y, band[0], p);
+		for (size_t n = 0; n < band.size(); n++) {
+			const Cell& c = band[n];
+			const bool keptCell = keptNext;
+			const bool after = (n + 1 < band.size()) && (band[n + 1].x == c.x + p);		// a cell right after this one
+			keptNext = (n + 1 < band.size()) && kept(s, cur.data(), y, band[n + 1], p);
+			if (keptCell) continue;
 			const int ca = c.x / 8;
 			const int cb = (c.x + p - 1) / 8;
-			// a cell of a layer left alone is not drawn on
-			const int ra = y / 8;
-			const int rb = (y + 7) / 8;
-			if (s.other[ra][ca] || s.other[ra][cb] || s.other[rb][ca] || s.other[rb][cb]) continue;
 			const int h0 = (c.x < 0) ? 2 : 0;		// the left edge cell: no half-dot left of the screen
 			// the 8x8 cells holding the glyph's own dots: a twin's ink elsewhere takes the glyph's colour
 			bool own[2][2] = {{false, false}, {false, false}};
@@ -1101,32 +1147,64 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 				for (int i = h0 / 2; i < p; i++)
 					if (s.dot[y + r][c.x + i]) own[k][((c.x + i) / 8 == ca) ? 0 : 1] = true;
 			}
-			const bool fold = folds(c);
+			// a twin's half-dot past its cell (a 4-dot letter's right stem): the first of the cell after, drawn once
+			// the band's cells are, over that cell's gap. Not drawn on a row (taken) off screen, over a layer left
+			// alone, over another background, or where a stroke is already - the next twin's, or the machine's
+			// where that cell is left as drawn: there the letter is folded back, or its stem cut to a half-dot
+			const int ox = c.x + p;
+			const bool lastFlip = (p - 1 < c.split) ? c.flipL : c.flipR;
+			const Cell* next = (after && !keptNext) ? &band[n + 1] : NULL;
+			uint8_t taken = 0;
+			for (int r = 0; r < 8; r++) {
+				const int cy = (y + r) / 8;
+				bool t = (ox >= STXT_W) || s.other[cy][ox / 8];
+				if (!t) {
+					const uint32_t back = back_of(s, cy, cb, lastFlip);
+					if (next)
+						t = ((next->rows[r] >> 15) & 1) || (back_of(s, cy, ox / 8, next->flipL) != back);
+					else
+						t = (cur[(size_t)(y + r) * STXT_W + ox] != back);
+				}
+				if (t) taken |= (uint8_t)(1 << r);
+			}
+			const bool foldL = folds_left(c);
+			const bool foldR = !foldL && folds_right(c, p, taken);
 			for (int r = 0; r < 8; r++) {
 				// a twin's ink over a cell of one colour takes the ink of the glyph's other cell, else the row's
 				const int cy = (y + r) / 8;
 				const bool* mine = own[cy - y / 8];
 				const bool spareOk = s.inked[cy][ca] || s.inked[cy][cb] || s.rowInked[cy];
 				const uint32_t spare = s.inked[cy][ca] ? s.ink[cy][ca] : s.inked[cy][cb] ? s.ink[cy][cb] : s.rowInk[cy];
-				const uint16_t v = fold ? edge_fold(c.rows[r]) : c.rows[r];
+				uint16_t v = foldL ? left_fold(c.rows[r]) : foldR ? right_fold(c.rows[r], p) : c.rows[r];
+				// not folded: a stroke that is the half-dot past the cell alone is not lost with it
+				if (((taken >> r) & 1) && (((v >> (15 - 2 * p)) & 3) == 1)) v = tuck(v, p);
 				uint32_t* dst = pic + (size_t)(y0 + y + r) * stride + x0;		// the cell at dst[2 * c.x]
-				for (int h = h0; h < 2 * p; h++) {
-					uint32_t& px = dst[2 * c.x + h];
-					const int cx = (c.x + h / 2) / 8;
-					const bool flip = (h / 2 < c.split) ? c.flipL : c.flipR;
+				const bool past = ((v >> (15 - 2 * p)) & 1) && !((taken >> r) & 1);
+				for (int h = h0; h < 2 * p + (past ? 1 : 0); h++) {
+					const int i = std::min(h / 2, p - 1);		// the half-dot past the cell: the last column's stroke
+					const int cx = (c.x + i) / 8;
+					const bool flip = (i < c.split) ? c.flipL : c.flipR;
 					const int side = (cx == ca) ? 0 : 1;
+					uint32_t col;
 					if ((((v >> (15 - h)) & 1) != 0) == flip) {
-						px = s.paper[cy][cx];
+						col = s.paper[cy][cx];
 					} else if (!c.flipL && !c.flipR && (ca != cb) && !mine[side] && mine[side ^ 1] && s.inked[cy][side ? ca : cb]) {
-						px = s.ink[cy][side ? ca : cb];
+						col = s.ink[cy][side ? ca : cb];
 					} else if (s.inked[cy][cx]) {
-						px = s.ink[cy][cx];
+						col = s.ink[cy][cx];
 					} else if (spareOk) {
-						px = spare;
+						col = spare;
+					} else {
+						continue;
 					}
+					if (h < 2 * p)
+						dst[2 * c.x + h] = col;
+					else
+						late.push_back(std::make_pair(&dst[2 * ox], col));
 				}
 			}
 		}
+		for (const std::pair<uint32_t*, uint32_t>& l : late) *l.first = l.second;
 	}
 	lastIn.swap(cur);
 	lastOther.swap(curOther);
