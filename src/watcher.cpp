@@ -126,6 +126,7 @@ xWatcher::xWatcher(QWidget* p):QDialog(p) {
 	nui.cbType->addItem("ROM addr", WUT_ROM);
 	nui.cbSize->addItem("Byte", WSZ_BYTE);
 	nui.cbSize->addItem("Word", WSZ_WORD);
+	nui.cbSize->addItem("Dump", WSZ_DUMP);
 	nui.cbFormat->addItem("Hex", WFM_HEX);
 	nui.cbFormat->addItem("Decimal", WFM_DEC);
 	nui.cbFormat->addItem("Signed", WFM_SIGNED);
@@ -141,6 +142,9 @@ xWatcher::xWatcher(QWidget* p):QDialog(p) {
 	connect(ui.wchMemTab, SIGNAL(doubleClicked(QModelIndex)), this, SLOT(edtWatcher()));
 	connect(ui.wchMemTab->selectionModel(), &QItemSelectionModel::selectionChanged, this, &xWatcher::rowPicked);
 	connect(nui.cbShown, &QCheckBox::toggled, nui.wShown, &QWidget::setEnabled);
+	connect(nui.cbSize, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
+		nui.cbFormat->setEnabled(nui.cbSize->currentData().toInt() != WSZ_DUMP);	// always hex
+	});
 
 	connect(nui.pbOK, SIGNAL(released()), this, SLOT(confirmNew()));
 }

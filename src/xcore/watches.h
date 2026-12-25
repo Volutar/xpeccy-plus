@@ -9,7 +9,8 @@
 // The Watcher's watches: a list and a place over the picture for each image, kept in
 // <config>/watches.json. The GUI thread's, but for watches_take().
 
-enum {WSZ_BYTE = 0, WSZ_WORD, WSZ_COUNT};
+enum {WSZ_BYTE = 0, WSZ_WORD, WSZ_DUMP, WSZ_COUNT};
+#define WATCH_DUMP 8		// bytes in a dump
 enum {WFM_HEX = 0, WFM_DEC, WFM_SIGNED, WFM_COUNT};
 enum {WCR_LEFT_TOP = 0, WCR_RIGHT_TOP, WCR_LEFT_BOTTOM, WCR_RIGHT_BOTTOM, WCR_COUNT};
 
@@ -18,7 +19,7 @@ struct xWatch {
 	QString exp;
 	QString name;		// over the picture; empty: the expression
 	int size = WSZ_BYTE;
-	int format = WFM_HEX;
+	int format = WFM_HEX;	// not a dump's: its bytes are always hex
 	bool shown = false;	// over the picture
 };
 
@@ -31,9 +32,13 @@ struct xWatchPlace {
 };
 
 // what the shown watches read at a frame's end
+struct xWatchVal {
+	bool ok = false;		// the expression could be worked out
+	unsigned char byte[WATCH_DUMP] = {};
+};
 struct xWatchVals {
 	unsigned gen = 0;		// the list they are of (watches_gen)
-	std::vector<int> val;		// a shown watch each; -1: can't be worked out
+	std::vector<xWatchVal> val;	// a shown watch each
 };
 
 struct xWatchLine {

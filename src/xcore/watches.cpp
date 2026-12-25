@@ -16,7 +16,7 @@
 #include <atomic>
 
 static const char* const typeNames[] = {"cpu", "ram", "rom"};		// WUT_*
-static const char* const sizeNames[WSZ_COUNT] = {"byte", "word"};
+static const char* const sizeNames[WSZ_COUNT] = {"byte", "word", "dump"};
 static const char* const formatNames[WFM_COUNT] = {"hex", "decimal", "signed"};
 static const char* const cornerNames[WCR_COUNT] = {"left-top", "right-top", "left-bottom", "right-bottom"};
 
@@ -327,18 +327,23 @@ void watches_take(Computer* comp, xWatchVals* to) {
 		if (!w.shown) continue;
 		bool err = !xexpr_ok(codes[i]);
 		const int adr = err ? 0 : (int)xexpr_eval(codes[i], comp, &err, 0, 0, w.type);
-		int val = -1;
-		if (!err) {
-			val = watch_byte(comp, w.type, adr);
-			if (w.size == WSZ_WORD) val |= watch_byte(comp, w.type, adr + 1) << 8;
-		}
+		xWatchVal val;
+		val.ok = !err;
+		const int cnt = err ? 0 : (w.size == WSZ_DUMP) ? WATCH_DUMP : (w.size == WSZ_WORD) ? 2 : 1;
+		for (int n = 0; n < cnt; n++) val.byte[n] = watch_byte(comp, w.type, adr + n);
 		to->val.push_back(val);
 	}
 }
 
-static QString value_text(const xWatch& w, int val) {
-	if (val < 0) return "??";
+static QString value_text(const xWatch& w, const xWatchVal& v) {
+	if (!v.ok) return "??";
+	if (w.size == WSZ_DUMP) {
+		QStringList bytes;
+		for (unsigned char b : v.byte) bytes << gethexbyte(b);
+		return bytes.join(' ');
+	}
 	const bool word = (w.size == WSZ_WORD);
+	const int val = v.byte[0] | (word ? (v.byte[1] << 8) : 0);
 	switch (w.format) {
 		case WFM_DEC: return QString::number(val);
 		case WFM_SIGNED: return QString::number(word ? (int)(short)val : (int)(signed char)val);
