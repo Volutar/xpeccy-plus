@@ -13,6 +13,7 @@ chromatron_fast zx128     auto  2500  300     "tape/Chromatrons Attack (2013)(R-
 influence_full  zx128     auto  1500  300     tape/INFLUENC.TAP                     cfg:TAPE.fast=yes --bench-full
 robocop         zx128     open  50    300     snap/robocop.z80
 overlander_fuel zx128     open  50    300     snap/overlander_fuel.szx              mac:input.joy=kempston --bench-full
+highsteel_sheet zx48      open  50    300     snap/highsteel_sheet.szx              --bench-full
 otla_cc2        zx48      auto  1800  300     tape/CrazyCars2plus_by_thealfest_v0.4_otla_turbo.tzx
 dandare2_pzx    zx48      auto  16100 300     "tape/DanDare2-MekonsRevenge(CSW).pzx"
 lightcorr_pzx   zx128     auto  19900 300     "tape/TheLightCorridor(128K)(CSW).pzx"
