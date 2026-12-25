@@ -135,7 +135,7 @@ int main(int argc, char** argv) {
 
 	// the file can't be read when the game opens
 	xWatchPlace place;
-	place.corner = WCR_RIGHT_TOP;
+	place.corner = WCR_RIGHT;
 	place.x = 7;
 	watches_place_set(place);
 	open("/a/a.tap", "a3");
@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
 	block(false);
 	watches_close();
 	check("...but not before a session's", list() == "sess");
-	check("the block stays where it was", watches_place().set && (watches_place().corner == WCR_RIGHT_TOP) && (watches_place().x == 7));
+	check("the block stays where it was", watches_place().set && (watches_place().corner == WCR_RIGHT) && (watches_place().x == 7));
 
 	// a session's
 	open("/c/B.TAP", "b2");
@@ -346,6 +346,124 @@ int main(int argc, char** argv) {
 		check("...and kept whole", list() == (there ? "X,Y" : "Y"));
 		while (!watches_list().isEmpty()) watches_del(0);
 	}
+
+	// a file that is no list of watches: half written, or a slip of the hand
+	restart("/a/a.tap", "a3");
+	open("/b/b.tap", "bb");
+	auto text = []() {QFile f(file()); f.open(QFile::ReadOnly); return f.readAll();};
+	auto write = [](const QByteArray& to) {QFile f(file()); f.open(QFile::WriteOnly); f.write(to);};
+	const QString bad = file() + ".bad";
+	const QString mine = list();
+	const QByteArray whole = text();
+	const QByteArray half = whole.left(whole.size() / 2);
+	write(half);
+	open("/a/a.tap", "a3");
+	watches_close();
+	check("a damaged file is left as it is", (text() == half) && !QFile::exists(bad));
+	open("/b/b.tap", "bb");
+	check("...the list in memory is not lost", list() == mine);
+	write(whole);
+	open("/a/a.tap", "a3");
+	check("...and whole again gives the others", !list().isEmpty() && (text() == whole));
+	const QString theirs = list();
+	write(half);
+	watches_add(watch("over"));
+	check("a change does not put it aside at once", (text() == half) && !QFile::exists(bad));
+	write(whole);
+	watches_close();
+	check("...it may be whole at the next try", (list() == theirs + ",over") && text().contains("\"over\"") && text().contains("\"hash\": \"bb\"")
+		&& !QFile::exists(bad));
+	for (const QByteArray& junk : {half, QByteArray("[1, 2]"), QByteArray("{\"lists\": 5}"), QByteArray()}) {
+		write(junk);
+		watches_add(watch("w"));
+		watches_close();
+	}
+	auto kept = [&](const char* no) {QFile f(bad + no); f.open(QFile::ReadOnly); return f.readAll();};
+	check("a damaged one is kept, each of them", (kept("") == half) && (kept("2") == "[1, 2]") && (kept("3") == "{\"lists\": 5}")
+		&& QFile::exists(bad + "4") && !QFile::exists(bad + "5"));
+	restart("/a/a.tap", "a3");
+	check("...and the list goes into the new", list() == theirs + ",over,w,w,w,w");
+
+	// the file gone while a list was held in memory only
+	const QString held = list();
+	write(half);
+	open("/b/b.tap", "bb");
+	QFile::remove(file());
+	open("/a/a.tap", "a3");
+	check("a list from memory goes into the new file", (list() == held) && text().contains("\"over\""));
+	write(half);
+	open("/b/b.tap", "bb");
+	open("/a/a.tap", "a3");
+	QFile::remove(file());
+	restart("/a/a.tap", "a3");
+	check("...at the next try too", list() == held);
+	write(half);
+	open("/b/b.tap", "bb");
+	open("/a/a.tap", "a3");
+	QFile::remove(file());
+	open("/b/b.tap", "bb");
+	restart("/a/a.tap", "a3");
+	check("...and with another game opened first", list() == held);
+
+	// a damaged file that can't be put aside: what is in it is not taken for read
+	open("/b/b.tap", "bb");
+	watches_add(watch("b"));
+	const QString heldB = list();
+	const QByteArray good = text();
+	open("/m/none.tap", "m0");
+	write(good.left(good.size() / 2));
+	open("/a/a.tap", "a3");
+	watches_add(watch("new a"));
+	open("/b/b.tap", "bb");
+	watches_add(watch("new b"));
+	{
+#ifdef Q_OS_WIN
+		QFile hold(file());		// open: no rename
+		hold.open(QFile::ReadOnly);
+		watches_close();
+#else
+		const QFile::Permissions was = QFile::permissions(temp.path());
+		QFile::setPermissions(temp.path(), QFile::ReadOwner | QFile::ExeOwner);
+		watches_close();
+		QFile::setPermissions(temp.path(), was);
+#endif
+	}
+	check("a damaged file that can't be put aside stays", text() == good.left(good.size() / 2));
+	write(good);
+	watches_close();
+	check("...whole again, the list shown has both", list() == heldB + ",new b");
+	restart("/a/a.tap", "a3");
+	check("...and so has the one of the game before", list() == held + ",new a");
+	watches_del(watches_list().size() - 1);
+
+	// a list from memory, changed meanwhile by another copy of the program
+	const QByteArray now = text();
+	write(half);
+	open("/b/b.tap", "bb");
+	open("/a/a.tap", "a3");
+	write(QByteArray(now).replace("\"over\"", "\"since\""));
+	watches_close();
+	check("another copy's change of a list held in memory", list().contains("since") && !list().contains("over") && text().contains("\"since\""));
+	write(now);
+	open("/b/b.tap", "bb");
+	open("/a/a.tap", "a3");
+
+	// two copies of the program with one game
+	auto swap = [&](const char* from, const char* to) {QByteArray t = text(); t.replace(from, to); write(t);};
+	swap("\"over\"", "\"other's\"");
+	game.image = "/a/moved.tap";		// only the path is new here
+	watches_follow();
+	check("another copy's change stays", list().contains("other's") && !list().contains("over") && text().contains("other's"));
+
+	// more than a list may have
+	QByteArray many = "{\"lists\": [{\"hash\": \"mm\", \"paths\": [], \"watches\": [{\"expression\": \"" + QByteArray(100000, '(') + "\"}";
+	for (int i = 0; i < 1000; i++) many += ", {\"expression\": \"HL\", \"type\": \"x\", \"name\": \"" + QByteArray(1000, 'n') + "\"}";
+	write(many + "]}]}");
+	open("/m/m.tap", "mm");
+	check("a list is held to its limits", (watches_list().size() == WATCH_MAX) && (watches_list().at(0).exp == "HL")
+		&& (watches_list().at(0).name.size() == WATCH_NAME_MAX) && (watches_list().at(0).type == WUT_CPU));
+	watches_add(watch("one more"));
+	check("...by the editor too", watches_list().size() == WATCH_MAX);
 
 	std::printf("%d failures\n", failures);
 	return failures ? 1 : 0;

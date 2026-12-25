@@ -277,11 +277,12 @@ void xWatcher::rowPicked() {
 	ui.actShowWatcher->setEnabled(ok);
 	ui.actShowWatcher->setChecked(ok && watches_list().at(row).shown);
 	ui.actDelWatcher->setEnabled(ok);
+	ui.actAddWatcher->setEnabled(watches_list().size() < WATCH_MAX);
 }
 
 void xWatcher::showWatcher(bool on) {
 	const int row = getCurRow();
-	if (row < 0) return;
+	if ((row < 0) || (row >= watches_list().size())) return;
 	xWatch w = watches_list().at(row);
 	w.shown = on;
 	watches_set(row, w);
@@ -339,6 +340,7 @@ void xWatcher::delWatcher() {
 
 void xWatcher::edtWatcher() {
 	curwch = getCurRow();
+	if (curwch >= watches_list().size()) curwch = -1;		// the list is another already
 	if (curwch < 0) return;
 	loads = watches_loads();
 	editorShow(watches_list().at(curwch));

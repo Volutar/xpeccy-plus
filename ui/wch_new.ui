@@ -17,7 +17,11 @@
    <item row="0" column="0">
     <layout class="QGridLayout" name="gridLayout" columnstretch="0,10,0">
      <item row="1" column="1">
-      <widget class="QLineEdit" name="leExpression"/>
+      <widget class="QLineEdit" name="leExpression">
+       <property name="maxLength">
+        <number>256</number>
+       </property>
+      </widget>
      </item>
      <item row="0" column="1">
       <widget class="QComboBox" name="cbType"/>
@@ -81,7 +85,7 @@
       <item row="0" column="1" colspan="2">
        <widget class="QLineEdit" name="leName">
         <property name="toolTip">
-         <string>Empty: the expression</string>
+         <string>If empty, the expression is shown</string>
         </property>
         <property name="maxLength">
          <number>24</number>

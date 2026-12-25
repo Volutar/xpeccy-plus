@@ -15,9 +15,6 @@
 
 #include <atomic>
 
-static const char* const typeNames[] = {"cpu", "ram", "rom"};		// WUT_*
-static const char* const sizeNames[WSZ_COUNT] = {"byte", "word", "dump"};
-static const char* const formatNames[WFM_COUNT] = {"hex", "decimal", "signed"};
 static const char* const cornerNames[WCR_COUNT] = {"left-top", "right-top", "left-bottom", "right-bottom"};
 
 // what the file still has to give it
@@ -32,16 +29,18 @@ struct xWatchSet {
 	QString name;			// the file's, of a session's game never opened here
 	QList<xWatch> watches;
 	xWatchPlace place;
+	QJsonObject seen;		// its watches and place as last read or written
 	int unread = WRD_NONE;
 	bool own = false;		// not the list for no image, lent to a game with none
 	bool unsaved = false;
+	bool check = false;		// from memory while the file could not be read: does it have this one
 	bool opened = true;		// the last path is where it was opened from, not the side in now
 };
 #define PATHS_MAX 16
 #define WAS_MAX 64
 
 static xWatchSet cur;		// its watches change under emu_lock, watches_take() reads them
-static QList<xWatchSet> owed;	// of the games before, not in the file yet
+static QList<xWatchSet> owed;	// of the games before, not in the file yet or the file can't be read
 static std::vector<xExpr> codes;	// the expressions compiled, a watch each; under emu_lock only
 static unsigned codesLabels = 0;	// labels_gen() they were compiled at
 static const cpuCore* codesCore = nullptr;
@@ -56,6 +55,8 @@ static unsigned seenSerial = 0;
 #define RETRY_MAX 60000
 static bool told = false;		// in the log already
 static QElapsedTimer tried;
+static QByteArray damagedText;		// the file when it was damaged, and since when it is the same
+static QElapsedTimer damagedAt;
 static int retry = RETRY_MIN;		// ms till the file is tried again (watches_follow)
 
 // ------------------------------------------------------------------ the file
@@ -64,44 +65,121 @@ static QString watches_path() {
 	return QDir(QString::fromLocal8Bit(conf.path.confDir.c_str())).filePath("watches.json");
 }
 
-static int name_id(const char* const* names, int cnt, const QString& name) {
-	for (int i = 0; i < cnt; i++)
-		if (name == QLatin1String(names[i])) return i;
-	return 0;
-}
-
 static void file_trouble(const char* what, const QString& why) {
 	if (!told) xlog(XLG_FILE, XLL_WARN, "can't %s watches.json: %s", what, why.toLocal8Bit().constData());
 	told = true;
 }
 
-// Read anew each time: another copy of the program may have changed it. false: it is there
-// and can't be read now, so it is not to be written over
-static xWatchSet set_read(const QJsonObject&);
-static bool file_read(QList<xWatchSet>* to) {
+static QJsonObject list_json(const xWatchSet& s) {
+	QJsonArray arr;
+	for (const xWatch& w : s.watches) {
+		QJsonObject one;
+		one.insert("type", watchTypes[w.type]);
+		one.insert("expression", w.exp);
+		if (!w.name.isEmpty()) one.insert("name", w.name);
+		one.insert("size", watchSizes[w.size]);
+		one.insert("format", watchFormats[w.format]);
+		one.insert("shown", w.shown);
+		arr.append(one);
+	}
+	QJsonObject obj;
+	obj.insert("watches", arr);
+	if (s.place.set) {
+		obj.insert("corner", cornerNames[s.place.corner]);
+		obj.insert("x", s.place.x);
+		obj.insert("y", s.place.y);
+	}
+	return obj;
+}
+
+static QJsonObject set_json(const xWatchSet& s) {
+	QJsonObject obj = list_json(s);
+	obj.insert("hash", s.hash);
+	if (!s.was.isEmpty()) obj.insert("was", QJsonArray::fromStringList(s.was));
+	obj.insert("paths", QJsonArray::fromStringList(s.paths));
+	return obj;
+}
+
+// the last of them, no more than most
+static QStringList strings_read(const QJsonValue& val, int most) {
+	const QJsonArray arr = val.toArray();
+	QStringList res;
+	for (int i = qMax(0, int(arr.size()) - most); i < arr.size(); i++) res.append(arr.at(i).toString());
+	return res;
+}
+
+static xWatchSet set_read(const QJsonObject& obj) {
+	xWatchSet s;
+	s.hash = obj.value("hash").toString();
+	s.from = s.hash;
+	s.was = strings_read(obj.value("was"), WAS_MAX);
+	s.paths = strings_read(obj.value("paths"), PATHS_MAX);
+	for (const QJsonValue& v : obj.value("watches").toArray()) {
+		if (s.watches.size() >= WATCH_MAX) break;
+		const QJsonObject one = v.toObject();
+		xWatch w;
+		w.exp = one.value("expression").toString();
+		w.name = one.value("name").toString();
+		if (!watch_fit(&w)) continue;
+		w.type = qMax(0, watch_word_id(watchTypes, one.value("type").toString()));
+		w.size = qMax(0, watch_word_id(watchSizes, one.value("size").toString()));
+		w.format = qMax(0, watch_word_id(watchFormats, one.value("format").toString()));
+		w.shown = one.value("shown").toBool();
+		s.watches.append(w);
+	}
+	if (obj.contains("corner")) {
+		s.place.set = true;
+		s.place.corner = qMax(0, watch_word_id(cornerNames, obj.value("corner").toString()));
+		s.place.x = obj.value("x").toDouble();
+		s.place.y = obj.value("y").toDouble();
+	}
+	s.seen = list_json(s);
+	return s;
+}
+
+// FR_DAMAGED: read, and no list of watches in it: a slip of the hand, or half of it written yet
+enum {FR_FAILED = 0, FR_READ, FR_DAMAGED};
+
+// Read anew each time: another copy of the program may have changed it
+static int file_load(QList<xWatchSet>* to, QByteArray* text) {
 	QFile file(watches_path());
-	if (!file.exists()) return true;
-	if (!file.open(QFile::ReadOnly)) {
+	if (!file.exists()) return FR_READ;
+	if (file.open(QFile::ReadOnly)) *text = file.readAll();
+	if (file.error() != QFile::NoError) {
 		file_trouble("read", file.errorString());
-		return false;
+		return FR_FAILED;
 	}
-	const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-	const bool whole = (file.error() == QFile::NoError);
-	if (!whole) file_trouble("read", file.errorString());
-	file.close();
-	if (!whole) return false;
-	if (doc.isObject()) {
-		for (const QJsonValue& v : doc.object().value("lists").toArray()) to->append(set_read(v.toObject()));
-		return true;
+	QJsonParseError err;
+	const QJsonValue lists = QJsonDocument::fromJson(*text, &err).object().value("lists");
+	if (!lists.isArray()) {
+		file_trouble("read", (err.error == QJsonParseError::NoError) ? QString("no lists in it")
+			: QString("%1 at byte %2").arg(err.errorString()).arg(err.offset));
+		if (!damagedAt.isValid() || (*text != damagedText)) damagedAt.start();
+		damagedText = *text;
+		return FR_DAMAGED;
 	}
-	// the next change writes the file anew: what makes no sense stays beside it
+	damagedAt.invalidate();
+	for (const QJsonValue& v : lists.toArray()) to->append(set_read(v.toObject()));
+	return FR_READ;
+}
+
+// false: it is there and can't be read now
+static bool file_read(QList<xWatchSet>* to) {
+	QByteArray text;
+	return file_load(to, &text) == FR_READ;
+}
+
+// a damaged one stays beside the new, and so do those before it
+static bool file_aside() {
 	const QString bad = watches_path() + ".bad";
-	QFile::remove(bad);
-	if (!file.rename(bad)) {
+	QString to = bad;
+	for (int i = 2; QFileInfo::exists(to); i++) to = bad + QString::number(i);
+	QFile file(watches_path());
+	if (!file.rename(to)) {
 		file_trouble("rename", file.errorString());
 		return false;
 	}
-	xlog(XLG_FILE, XLL_WARN, "watches.json is damaged, kept as watches.json.bad");
+	xlog(XLG_FILE, XLL_WARN, "watches.json is damaged, kept as %s", QFileInfo(to).fileName().toLocal8Bit().constData());
 	return true;
 }
 
@@ -155,58 +233,6 @@ static void set_rehash(xWatchSet* s, const QString& hash) {
 	s->hash = hash;
 }
 
-static xWatchSet set_read(const QJsonObject& obj) {
-	xWatchSet s;
-	s.hash = obj.value("hash").toString();
-	s.from = s.hash;
-	for (const QJsonValue& v : obj.value("was").toArray()) s.was.append(v.toString());
-	for (const QJsonValue& v : obj.value("paths").toArray()) s.paths.append(v.toString());
-	for (const QJsonValue& v : obj.value("watches").toArray()) {
-		const QJsonObject one = v.toObject();
-		xWatch w;
-		w.exp = one.value("expression").toString();
-		if (w.exp.isEmpty()) continue;
-		w.type = name_id(typeNames, 3, one.value("type").toString());
-		w.name = one.value("name").toString();
-		w.size = name_id(sizeNames, WSZ_COUNT, one.value("size").toString());
-		w.format = name_id(formatNames, WFM_COUNT, one.value("format").toString());
-		w.shown = one.value("shown").toBool();
-		s.watches.append(w);
-	}
-	if (obj.contains("corner")) {
-		s.place.set = true;
-		s.place.corner = name_id(cornerNames, WCR_COUNT, obj.value("corner").toString());
-		s.place.x = obj.value("x").toDouble();
-		s.place.y = obj.value("y").toDouble();
-	}
-	return s;
-}
-
-static QJsonObject set_json(const xWatchSet& s) {
-	QJsonArray arr;
-	for (const xWatch& w : s.watches) {
-		QJsonObject one;
-		one.insert("type", typeNames[w.type]);
-		one.insert("expression", w.exp);
-		if (!w.name.isEmpty()) one.insert("name", w.name);
-		one.insert("size", sizeNames[w.size]);
-		one.insert("format", formatNames[w.format]);
-		one.insert("shown", w.shown);
-		arr.append(one);
-	}
-	QJsonObject obj;
-	obj.insert("hash", s.hash);
-	if (!s.was.isEmpty()) obj.insert("was", QJsonArray::fromStringList(s.was));
-	obj.insert("paths", QJsonArray::fromStringList(s.paths));
-	obj.insert("watches", arr);
-	if (s.place.set) {
-		obj.insert("corner", cornerNames[s.place.corner]);
-		obj.insert("x", s.place.x);
-		obj.insert("y", s.place.y);
-	}
-	return obj;
-}
-
 // true: the paths are others now. opened: from here now, not the next side put in
 static bool path_add(xWatchSet* s, const QString& path, bool opened = true) {
 	const bool known = path_known(s->paths, path);
@@ -221,7 +247,7 @@ static bool path_add(xWatchSet* s, const QString& path, bool opened = true) {
 
 // What the file has for it; a game with no list has the one for no image, and that is saved
 // as the game's at its first change
-static void set_take(xWatchSet* s, const QList<xWatchSet>& file) {
+static void set_take(xWatchSet* s, const QList<xWatchSet>& file, const QList<xWatchSet>& waiting) {
 	xWatchSet got;
 	const int at = set_find(file, *s);
 	if (at >= 0) {
@@ -233,18 +259,18 @@ static void set_take(xWatchSet* s, const QList<xWatchSet>& file) {
 		s->hash = got.hash;
 		s->was = got.was;
 		s->from = got.from;
+		s->seen = got.seen;
 		if (hash != got.hash) s->unsaved = true;	// the next build has neither the old bytes nor, moved, the path
 		set_rehash(s, hash);
 		for (const QString& one : here)
 			if (path_add(s, one, s->opened)) s->unsaved = true;
 	} else if (!s->hash.isEmpty()) {
-		const xWatchSet none;
-		const int late = set_find(owed, none);
-		const int lent = set_find(file, none);
-		if (late >= 0) got = owed.at(late);
+		const int late = hash_find(waiting, QString());
+		const int lent = hash_find(file, QString());
+		if (late >= 0) got = waiting.at(late);
 		else if (lent >= 0) got = file.at(lent);
 	}
-	if (s->unread != WRD_PLACE) s->watches = got.watches + s->watches;
+	if (s->unread != WRD_PLACE) s->watches = (got.watches + s->watches).mid(0, WATCH_MAX);
 	if (!s->place.set) s->place = got.place;
 	s->unread = WRD_NONE;
 }
@@ -252,7 +278,7 @@ static void set_take(xWatchSet* s, const QList<xWatchSet>& file) {
 // after a change of the list, still under the lock
 static void list_changed() {
 	int n = 0;
-	for (const xWatch& w : cur.watches)
+	for (const xWatch& w : watches_list())
 		if (w.shown) n++;
 	codes.clear();			// compiled when next read
 	shownCnt = n;
@@ -266,59 +292,129 @@ static void list_put(const xWatchSet& s) {
 	list_changed();
 }
 
-static bool sync_try(int wait) {
+// kept only while the file could not be read: it has them
+static void owed_drop(const QList<xWatchSet>& file) {
+	for (int i = owed.size() - 1; i >= 0; i--)
+		if (!owed.at(i).unsaved && (hash_find(file, owed.at(i).from) >= 0)) owed.removeAt(i);
+}
+
+// last: the program closes, there is no next try
+static bool sync_try(bool last) {
 	QLockFile lock(watches_path() + ".lock");
 	lock.setStaleLockTime(10000);
-	if (!lock.tryLock(wait) && (lock.error() == QLockFile::LockFailedError)) return false;	// another copy writes it
+	if (!lock.tryLock(last ? 1000 : 0) && (lock.error() == QLockFile::LockFailedError)) return false;	// another copy writes it
 	QList<xWatchSet> file;
-	if (!file_read(&file)) return false;
+	QByteArray text;
+	const int got = file_load(&file, &text);
+	if (got == FR_FAILED) return false;
+	const bool damaged = (got == FR_DAMAGED);
+	if (damaged) {
+		bool write = cur.unsaved;
+		for (const xWatchSet& one : owed) write |= one.unsaved;
+		// another program may be writing it: put aside when it stays the same for a while
+		if (!write || (!last && !damagedAt.hasExpired(RETRY_MIN))) return false;
+	} else {
+		owed_drop(file);
+	}
 	bool change = false;
-	auto put = [&](const xWatchSet& one) {
+	auto put = [&](xWatchSet& one) {
 		// another copy of the program may have written it by the new bytes already
 		int at = hash_find(file, one.hash);
 		if ((at < 0) && !one.from.isEmpty()) at = hash_find(file, one.from);
-		if (at < 0) file.append(one);
-		else file.replace(at, one);
-		file[(at < 0) ? file.size() - 1 : at].from = one.hash;
+		bool theirs = false;
+		if (at >= 0) {
+			const QJsonObject now = file.at(at).seen;
+			const QJsonObject mine = list_json(one);
+			if ((now != one.seen) && (now != mine)) {		// changed there since
+				theirs = (mine == one.seen);
+				if (theirs) {
+					one.watches = file.at(at).watches;
+					one.place = file.at(at).place;
+				} else {
+					xlog(XLG_FILE, XLL_WARN, "watches.json: another copy of Xpeccy+ changed the same list, this one's is kept");
+				}
+			}
+			file.replace(at, one);
+		} else {
+			at = file.size();
+			file.append(one);
+		}
+		file[at].from = one.hash;
+		file[at].seen = list_json(one);
 		change = true;
+		return theirs;
 	};
+	// copies: nothing was read out of a damaged file, so till the new one is written they stay unread
+	QList<xWatchSet> waiting = owed;
+	xWatchSet mine = cur;
 	for (bool none : {true, false}) {		// the one for no image first: the others may take it
-		for (xWatchSet& one : owed) {
+		for (xWatchSet& one : waiting) {
 			if (one.hash.isEmpty() != none) continue;
-			if (one.unread) set_take(&one, file);
+			if (one.unread) set_take(&one, file, waiting);
 			put(one);
 		}
 	}
-	if (cur.unread) {
-		xWatchSet one = cur;
-		set_take(&one, file);
-		list_put(one);
+	bool other = mine.unread;		// another list than the one shown
+	if (mine.unread) set_take(&mine, file, waiting);
+	if (mine.check && !damaged) {
+		const int at = hash_find(file, mine.from);
+		if (at < 0) {
+			mine.unsaved = true;
+		} else if (!mine.unsaved && (file.at(at).seen != mine.seen)) {		// changed there since
+			mine.watches = file.at(at).watches;
+			mine.place = file.at(at).place;
+			mine.seen = file.at(at).seen;
+			other = true;
+		}
+		mine.check = false;
 	}
-	if (cur.unsaved) put(cur);
+	if (!damaged) {
+		owed = waiting;
+		if (other) list_put(mine);
+		cur.unsaved = mine.unsaved;
+		cur.check = false;
+		other = false;
+	}
+	const bool write = mine.unsaved || (damaged && mine.own);
+	if (write && put(mine)) other = true;
 	if (!change) return true;
 	QJsonArray lists;
 	for (const xWatchSet& one : file) lists.append(set_json(one));
 	QJsonObject all;
 	all.insert("lists", lists);
 	QSaveFile out(watches_path());
-	if (!out.open(QFile::WriteOnly) || (out.write(QJsonDocument(all).toJson()) < 0) || !out.commit()) {
+	bool ok = out.open(QFile::WriteOnly) && (out.write(QJsonDocument(all).toJson()) >= 0);
+	if (ok && damaged) {
+		if (!file_aside()) return false;
+		cur.unsaved |= cur.own;		// no file has them now, should the write fail
+		for (xWatchSet& one : owed) one.unsaved = true;
+	}
+	ok = ok && out.commit();
+	if (!ok) {
 		file_trouble("write", out.errorString());
 		return false;
 	}
 	owed.clear();
-	if (cur.unsaved) cur.from = cur.hash;
-	cur.unsaved = false;
+	if (other) list_put(mine);
+	if (write) {
+		cur.from = cur.hash;
+		cur.seen = list_json(cur);
+	}
+	cur.unsaved = cur.check = false;
 	told = false;
+	damagedAt.invalidate();
 	return true;
 }
 
 static bool file_owed() {
-	return cur.unread || cur.unsaved || !owed.isEmpty();
+	return cur.unread || cur.unsaved || cur.check || !owed.isEmpty();
 }
 
 // the wait till the next try is counted from this one's end: a share that is off holds it
-static void file_sync(int wait = 0) {
-	retry = sync_try(wait) ? RETRY_MIN : qMin(retry * 2, RETRY_MAX);
+static void file_sync(bool last = false) {
+	const bool due = !tried.isValid() || tried.hasExpired(retry);		// an edit in between makes it no longer
+	if (sync_try(last)) retry = RETRY_MIN;
+	else if (due) retry = qMin(retry * 2, RETRY_MAX);
 	tried.start();
 }
 
@@ -333,12 +429,13 @@ static void list_save() {
 // Another list in place of this one, which is written now or later. opened: the path is where
 // the game was opened from, not the side in now
 static void list_pick(const QString& hash, const QString& path, bool opened = true) {
-	if (cur.unsaved) file_sync();
+	if (cur.unsaved || cur.check) file_sync();
 	xWatchSet s;
 	s.hash = hash;
 	if (!path.isEmpty()) path_add(&s, path);
 	QList<xWatchSet> file;
 	const bool read = file_read(&file);
+	if (read) owed_drop(file);
 	s.opened = opened;
 	if (read && opened && cur.own && !cur.unread && set_match(cur, s, SM_PATH)
 		&& (hash_find(owed, hash) < 0) && (hash_find(file, hash) < 0)) {	// what ran, built again
@@ -351,7 +448,7 @@ static void list_pick(const QString& hash, const QString& path, bool opened = tr
 		list_save();
 		return;
 	}
-	if (cur.unsaved) owed.append(cur);
+	if (cur.unsaved || cur.check || (!read && cur.own && !cur.unread)) owed.append(cur);
 	int howOwed, howFile;
 	const int at = set_find(owed, s, &howOwed);
 	const int kept = set_find(file, s, &howFile);
@@ -359,25 +456,28 @@ static void list_pick(const QString& hash, const QString& path, bool opened = tr
 	const bool better = (at >= 0) && (kept >= 0) && (howFile < howOwed) && (owed.at(at).from != file.at(kept).hash);
 	if ((at >= 0) && !better && (read || (howOwed == SM_HASH))) {
 		s = owed.takeAt(at);
+		if (s.hash != hash) s.unsaved = true;
 		set_rehash(&s, hash);
-		if (!path.isEmpty()) path_add(&s, path, opened);
+		if (!path.isEmpty() && path_add(&s, path, opened)) s.unsaved = true;
+		s.check = !s.unsaved;
 	} else if (read) {
-		set_take(&s, file);
+		set_take(&s, file, owed);
 	} else {
 		s.unread = WRD_ALL;
 	}
 	list_put(s);
-	if (cur.unsaved) file_sync();
+	if (cur.unsaved || cur.check) file_sync();
 }
 
 // the hash its list goes by now: the game may have been built again since
-static QString hash_now(const QString& hash) {
-	QList<xWatchSet> file;
-	file_read(&file);
+static QString hash_now(const QString& hash, const QList<xWatchSet>* got = nullptr) {
 	if (hash.isEmpty() || (hash == cur.hash) || (hash_find(owed, hash) >= 0)) return hash;
 	if (cur.unsaved && (cur.from == hash)) return cur.hash;		// the file has its older state
 	for (const xWatchSet& one : owed)
 		if (one.from == hash) return one.hash;
+	QList<xWatchSet> file;
+	if (got) file = *got;
+	else file_read(&file);
 	if (hash_find(file, hash) >= 0) return hash;
 	if (cur.was.contains(hash)) return cur.hash;
 	QString now;
@@ -394,7 +494,7 @@ void watches_init() {
 }
 
 void watches_close() {
-	if (file_owed()) file_sync(1000);
+	if (file_owed()) file_sync(true);
 }
 
 static void game_seen(const xGame& game) {
@@ -440,6 +540,7 @@ const QList<xWatch>& watches_list() {
 }
 
 void watches_add(const xWatch& w) {
+	if (cur.watches.size() >= WATCH_MAX) return;
 	{
 		EmuLock lock;
 		cur.watches.append(w);
@@ -481,10 +582,13 @@ void watches_put(const QList<xWatch>& other, const QString& hash, const QString&
 	const xGame game = game_now();
 	// built again since: the session's own image has other bytes now
 	QList<xWatchSet> file;
-	file_read(&file);
-	const bool its = hash.isEmpty() || ((hash_find(file, hash) < 0) && path_opened(images, game.image)
-		&& (QFileInfo(game.image).fileName().compare(name, Qt::CaseInsensitive) == 0));
-	const QString now = (hash == game.hash) ? hash : hash_now(hash);
+	bool its = hash.isEmpty() || (hash == game.hash);
+	if (!its) {
+		file_read(&file);
+		its = (hash_find(file, hash) < 0) && (QFileInfo(game.image).fileName().compare(name, Qt::CaseInsensitive) == 0)
+			&& path_opened(images, game.image);
+	}
+	const QString now = its ? hash : hash_now(hash, &file);
 	if (its && !game.image.isEmpty()) {
 		if (game.hash != cur.hash) list_pick(game.hash, game.image, false);
 	} else if (!hash.isEmpty() && (now != cur.hash)) {
@@ -493,7 +597,7 @@ void watches_put(const QList<xWatch>& other, const QString& hash, const QString&
 	}
 	{
 		EmuLock lock;
-		cur.watches = other;
+		cur.watches = other.mid(0, WATCH_MAX);
 		if (cur.unread) cur.unread = WRD_PLACE;
 		loads++;
 		list_changed();
@@ -526,8 +630,8 @@ int watches_shown() {
 // ------------------------------------------------------------------ the values
 
 int watch_byte(Computer* comp, int type, int adr) {
-	if (type == MEM_RAM) return comp->mem->ramData[adr & comp->mem->ramMask];
-	if (type == MEM_ROM) return comp->mem->romData[adr & comp->mem->romMask];
+	if (type == WUT_RAM) return comp->mem->ramData[adr & comp->mem->ramMask];
+	if (type == WUT_ROM) return comp->mem->romData[adr & comp->mem->romMask];
 	return comp_peek(comp, adr, MEM_VIEW_READ, NULL);
 }
 
@@ -576,7 +680,7 @@ QList<xWatchLine> watches_lines(const xWatchVals& vals) {
 	QList<xWatchLine> res;
 	if (vals.gen != listGen) return res;
 	size_t i = 0;
-	for (const xWatch& w : static_cast<const QList<xWatch>&>(cur.watches)) {
+	for (const xWatch& w : watches_list()) {
 		if (!w.shown || (i >= vals.val.size())) continue;
 		res.append({w.name.isEmpty() ? w.exp : w.name, value_text(w, vals.val[i++])});
 	}

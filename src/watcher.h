@@ -14,12 +14,6 @@
 
 #define WCH_BYTES	16	// bytes a watch shows, a column each; its address spans the last three
 
-enum {
-	WUT_CPU = 0,
-	WUT_RAM,
-	WUT_ROM
-};
-
 class xWatchModel : public QAbstractItemModel {
 	Q_OBJECT
 	public:

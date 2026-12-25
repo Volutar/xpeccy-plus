@@ -1721,11 +1721,9 @@ static QString session_path_text(const QString& session, const char* raw) {
 // a watch as the Watcher has it: watch [ram|rom] "EXPR" SIZE FORMAT [shown] [name "NAME"]
 static QString watch_text(const xWatch& w) {
 	QString res("watch ");
-	if (w.type == MEM_RAM) res += "ram ";
-	else if (w.type == MEM_ROM) res += "rom ";
+	if (w.type != WUT_CPU) res += QString("%1 ").arg(watchTypes[w.type]);
 	res += dt_word_text(w.exp, true);
-	res += (w.size == WSZ_WORD) ? " word" : (w.size == WSZ_DUMP) ? " dump" : " byte";
-	res += (w.format == WFM_DEC) ? " decimal" : (w.format == WFM_SIGNED) ? " signed" : " hex";
+	res += QString(" %1 %2").arg(watchSizes[w.size], watchFormats[w.format]);
 	if (w.shown) res += " shown";
 	if (!w.name.isEmpty()) res += " name " + dt_word_text(w.name, true);
 	return res;
@@ -1736,39 +1734,18 @@ static bool watch_read(const dtRecord& rec, xWatch* w) {
 	for (int i = 0; i < rec.words.size(); i++) {
 		const QString& txt = rec.words.at(i).text;
 		const QString wd = txt.toLower();
+		const int type = watch_word_id(watchTypes, wd);
+		const int size = watch_word_id(watchSizes, wd);
+		const int format = watch_word_id(watchFormats, wd);
 		if (rec.words.at(i).quoted) w->exp = txt;
-		else if (wd == "ram") w->type = MEM_RAM;
-		else if (wd == "rom") w->type = MEM_ROM;
-		else if (wd == "byte") w->size = WSZ_BYTE;
-		else if (wd == "word") w->size = WSZ_WORD;
-		else if (wd == "dump") w->size = WSZ_DUMP;
-		else if (wd == "hex") w->format = WFM_HEX;
-		else if (wd == "decimal") w->format = WFM_DEC;
-		else if (wd == "signed") w->format = WFM_SIGNED;
+		else if (type >= 0) w->type = type;
+		else if (size >= 0) w->size = size;
+		else if (format >= 0) w->format = format;
 		else if (wd == "shown") w->shown = true;
 		else if ((wd == "name") && (i + 1 < rec.words.size())) w->name = rec.words.at(++i).text;
-		else xlog(XLG_FILE, XLL_WARN, "session: a watch's word not known: %s", txt.toLocal8Bit().constData());
+		else xlog(XLG_FILE, XLL_WARN, "session: unknown word in a watch: %s", txt.left(WATCH_NAME_MAX).toLocal8Bit().constData());
 	}
-	return !w->exp.isEmpty();
-}
-
-// Only a session's: Load labels adds to what there is, and Reload would bring back the deleted
-static QList<xWatch> session_watches(const QString& path, QString* hash, QString* name) {
-	QList<xWatch> res;
-	QFile file(path);
-	if (!file.open(QFile::ReadOnly)) return res;
-	dtRecord rec;
-	xWatch w;
-	while (!file.atEnd()) {
-		if (!dt_parse_line(QString::fromUtf8(file.readLine()), &rec)) continue;
-		if (rec.type == DT_REC_GAME) {
-			*hash = rec.name;
-			*name = rec.text;
-		} else if ((rec.type == DT_REC_WATCH) && watch_read(rec, &w)) {
-			res.append(w);
-		}
-	}
-	return res;
+	return watch_fit(w);
 }
 
 int session_save(const QString& path, bool machine, bool images) {
@@ -1843,20 +1820,27 @@ int session_save(const QString& path, bool machine, bool images) {
 	return ok ? 1 : 0;
 }
 
-// The machine and the images a session names, for the window that puts them in:
-// media gets "DRIVE<tab>PATH", the drive -1 for the deck or the slot (where the
-// file says), the path made whole against the session's folder
-void session_media(const QString& path, QString* machine, QStringList* media) {
-	machine->clear();
-	media->clear();
+static bool game_hash_ok(const QString& hash) {
+	for (const QChar& c : hash)
+		if (!isxdigit(c.unicode() < 0x80 ? c.unicode() : 0)) return false;
+	return !hash.isEmpty() && (hash.size() <= WATCH_HASH_MAX);
+}
+
+// What of a session is not a label file's: the machine and the images, their paths made whole
+// against its folder, and the watches - Load labels adds to what there is, and Reload would
+// bring back the deleted
+xSession session_read(const QString& path) {
+	xSession res;
 	QFile file(path);
-	if (!file.open(QFile::ReadOnly)) return;
-	QDir dir = QFileInfo(path).absoluteDir();
+	if (!file.open(QFile::ReadOnly)) return res;
+	const QDir dir = QFileInfo(path).absoluteDir();
 	dtRecord rec;
+	xWatch w;
+	int left = 0;
 	while (!file.atEnd()) {
 		if (!dt_parse_line(QString::fromUtf8(file.readLine()), &rec)) continue;
 		if (rec.type == DT_REC_MACHINE) {
-			*machine = rec.name;
+			res.machine = rec.name;
 		} else if (rec.type == DT_REC_OPEN) {
 			QString img = rec.text;
 			int drv = -1;
@@ -1866,14 +1850,22 @@ void session_media(const QString& path, QString* machine, QStringList* media) {
 				if ((drv < 0) || (drv > 3)) continue;
 				img = img.mid(3).trimmed();
 			}
-			media->append(QString("%1\t%2").arg(drv).arg(QDir::cleanPath(dir.absoluteFilePath(img))));
+			res.media.append(QString("%1\t%2").arg(drv).arg(QDir::cleanPath(dir.absoluteFilePath(img))));
+		} else if ((rec.type == DT_REC_GAME) && game_hash_ok(rec.name)) {
+			res.hash = rec.name.toLower();
+			res.name = rec.text.left(255);
+		} else if (rec.type == DT_REC_WATCH) {
+			if ((res.watches.size() < WATCH_MAX) && watch_read(rec, &w)) res.watches.append(w);
+			else left++;
 		}
 	}
+	if (left) xlog(XLG_FILE, XLL_WARN, "session: %i watches left out: no expression, one too long, or past %i", left, WATCH_MAX);
+	return res;
 }
 
 // A session in place of what the Debugger had: its marks, comments and
 // breakpoints go, the session's come; its labels are the set named after it
-int session_load(const QString& path) {
+int session_load(const QString& path, const xSession& session) {
 	Computer* comp = conf.zx;
 	if (!comp || !QFileInfo(path).isFile()) return 0;
 	{
@@ -1890,14 +1882,10 @@ int session_load(const QString& path) {
 	}
 	int res = labels_read(path);
 	brkInstallAll();
-	QString hash, name;
-	const QList<xWatch> watches = session_watches(path, &hash, &name);
-	if (!watches.isEmpty()) {		// one from before they were kept leaves the list
-		QString mac;
+	if (!session.watches.isEmpty()) {		// one from before they were kept leaves the list
 		QStringList media;
-		session_media(path, &mac, &media);
-		for (QString& one : media) one = one.section('\t', 1);
-		watches_put(watches, hash, name, media);
+		for (const QString& one : session.media) media.append(one.section('\t', 1));
+		watches_put(session.watches, session.hash, session.name, media);
 	}
 	return res;
 }

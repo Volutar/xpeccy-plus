@@ -23,6 +23,7 @@
 #include <QRegularExpression>
 
 #include "debuger.h"
+#include "../../xcore/watches.h"
 #include "dbg_sprscan.h"
 #include "filer.h"
 #include "../xgui.h"
@@ -2439,14 +2440,14 @@ void DebugWin::loadMap() {
 		load_xmap(path);
 		brkInstallAll();
 	} else {
-		QString mac;
-		QStringList media;
-		session_media(path, &mac, &media);
+		const xSession session = session_read(path);
+		QString mac = session.machine;
+		QStringList media = session.media;
 		// the machine and the images go in only as Options say (Machine / Images in sessions)
 		if (!conf.dbg.sessmac) mac.clear();
 		if (!conf.dbg.sessimg) media.clear();
 		if (!mac.isEmpty() || !media.isEmpty()) emit wannaSession(path, mac, media);
-		if (!session_load(path)) {
+		if (!session_load(path, session)) {
 			shitHappens("Can't open file");
 			return;
 		}

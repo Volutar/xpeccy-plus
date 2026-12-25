@@ -311,8 +311,9 @@ void labels_image(const QString&);
 // a session of the Debugger (.xdbg): labels, marks, comments, breakpoints; the machine
 // and the images in it as Options say
 int session_save(const QString&, bool machine, bool images);
-void session_media(const QString&, QString* machine, QStringList* media);	// DRIVE, a tab, PATH; -1 the deck
-int session_load(const QString&);	// in place of what there was
+struct xSession;		// watches.h
+xSession session_read(const QString&);
+int session_load(const QString&, const xSession&);	// in place of what there was
 
 // comments
 
