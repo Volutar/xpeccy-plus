@@ -740,8 +740,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_WAV_OUT:
 				pause(true, PR_FILE);
 				if (conf.snd.wavout) {
-					snd_wav_close();
-					setMessage(" stop WAV output ", "sound saved: " + arc_shown(wavOutPath));
+					if (snd_wav_close() == ERR_OK) setMessage(" stop WAV output ", "sound saved: " + arc_shown(wavOutPath));
+					else file_errors(ERR_CANT_WRITE);
 				} else {
 					path = QFileDialog::getSaveFileName(this, "Sound output to WAV", "", "Wave files (*.wav)",nullptr,QFileDialog::DontUseNativeDialog);
 					if (!path.isEmpty()) {
@@ -751,6 +751,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 						if (err == ERR_OK) {
 							wavOutPath = path;
 							setMessage(" start WAV output ", "start WAV output: " + arc_shown(path));
+						} else {
+							file_errors(ERR_CANT_WRITE);
 						}
 					}
 				}

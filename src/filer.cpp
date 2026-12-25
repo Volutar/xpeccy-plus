@@ -1340,6 +1340,7 @@ typedef struct {
 
 static xFilerError err_tab[] = {
 	{ERR_CANT_OPEN, "Can't open file"},
+	{ERR_CANT_WRITE, "The file was not saved. The disk may be full or unavailable"},
 	{ERR_NO_DRIVE, "The machine has no such drive"},
 	{ERR_RZX_SIGN, "Wrong RZX signature"},
 	{ERR_RZX_CRYPT, "Encrypted RZX is not supported"},

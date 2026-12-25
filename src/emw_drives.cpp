@@ -16,6 +16,7 @@
 #include "filer.h"
 #include "xcore/arcpath.h"
 #include "xcore/pathlinks.h"
+#include "xcore/sound.h"
 #include "xcore/vfat_scan.h"
 #include "libxpeccy/filetypes/filetypes.h"
 
@@ -606,6 +607,30 @@ void MainWin::folderNews() {
 	telling = true;
 	pause(true, PR_EXTRA);
 	plainBox(QMessageBox::Warning, this, "Writing to a folder", msg);
+	pause(false, PR_EXTRA);
+	telling = false;
+}
+
+// Said over the picture: the machine runs on and has had its error. The settings, whose
+// loss nothing else shows, in a box
+void MainWin::writeNews() {
+	static bool telling = false;
+	static QElapsedTimer said;
+	if (telling) return;
+	if (x_media_failed && (!said.isValid() || said.hasExpired(30000))) {
+		emu_lock();
+		const int what = x_media_failed;
+		x_media_failed = 0;
+		emu_unlock();
+		if (what & XMF_HDD) setMessage(" can't write to the hard disk image ", 4.0);
+		if (what & XMF_SDC) setMessage(" can't write to the SD card image ", 4.0);
+		said.start();
+	}
+	if (snd_wav_news()) setMessage(" WAV output stopped: can't write ", 4.0);
+	if (!conf_news()) return;
+	telling = true;
+	pause(true, PR_EXTRA);
+	shitHappens("Can't save the settings. The disk may be full or unavailable");
 	pause(false, PR_EXTRA);
 	telling = false;
 }
