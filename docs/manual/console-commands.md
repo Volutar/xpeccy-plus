@@ -139,6 +139,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `ratio` | Keep Aspect Ratio |
 | `intscale` | Integer Scale |
 | `crisptext` | Crisp Text |
+| `watches` | Watches |
 | `menubar` | Menu Bar |
 | `antiflicker` | Anti-flicker |
 | `nmi` | NMI |
@@ -270,6 +271,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `osd.tape` | yes, no | Tape sign |
 | `osd.disk` | yes, no | Disk sign |
 | `osd.messages` | yes, no | Messages over the picture |
+| `osd.font` | text | Font over the picture, as name,size,bold, or default |
 | `osd.fps` | yes, no | FPS sign |
 | `osd.halt` | yes, no | HALT sign |
 | `osd.clock` | yes, no | CPU clock sign |
@@ -283,6 +285,12 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `osd.input.pos` | `bottom-left`, `bottom`, `bottom-right`, `top-left`, `top`, `top-right` | Input overlay's place |
 | `osd.input.size` | 20-90 | Input overlay's size, % of the picture |
 | `osd.input.opacity` | 20-100 | Input overlay's opacity, % |
+
+### Watches
+
+| Name | Values | What it is |
+|---|---|---|
+| `watches.osd` | yes, no | Watches over the picture |
 
 ### Screenshots
 
