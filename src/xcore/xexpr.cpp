@@ -63,8 +63,11 @@ typedef struct {
 	Computer* comp;
 	std::string err;
 	int errpos;
+	int depth;		// brackets and signs open now
 	std::vector<xExprItem>* code;
 } xeParser;
+
+#define XE_DEPTH 100		// levels an expression may have: each takes the stack
 
 static void xe_fail(xeParser* prs, const char* msg) {
 	if (!prs->err.empty()) return;		// keep the first error
@@ -359,7 +362,9 @@ static void xe_primary(xeParser* prs) {
 	xe_fail(prs, "unexpected symbol");
 }
 
-static void xe_unary(xeParser* prs) {
+static void xe_unary(xeParser*);
+
+static void xe_signed(xeParser* prs) {
 	xe_skip(prs);
 	switch (*prs->ptr) {
 		case '!':
@@ -384,6 +389,17 @@ static void xe_unary(xeParser* prs) {
 			return;
 	}
 	xe_primary(prs);
+}
+
+// every level goes through here
+static void xe_unary(xeParser* prs) {
+	if (prs->depth >= XE_DEPTH) {
+		xe_fail(prs, "too many levels of brackets");
+		return;
+	}
+	prs->depth++;
+	xe_signed(prs);
+	prs->depth--;
 }
 
 // left-associative binary operators with priority >= minp
@@ -418,6 +434,7 @@ xExpr xexpr_compile(const char* src) {
 	prs.ptr = src;
 	prs.comp = conf.zx;
 	prs.errpos = -1;
+	prs.depth = 0;
 	prs.code = &res.code;
 	xe_skip(&prs);
 	if (*prs.ptr) {
