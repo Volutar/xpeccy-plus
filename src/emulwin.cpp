@@ -1754,11 +1754,7 @@ void MainWin::focusOutEvent(QFocusEvent*) {
 #endif
 	emit s_keywin_rall(comp->keyb);
 	mapDropKeys();		// nor will the keys of a player on the keyboard
-	rewind_want(0);		// their keys will not be seen going up
-	xspeed_key(XTM_SLOW, 0);
-	xspeed_key(XTM_FFWD, 0);
-	fast_key(false);
-	nmi_let_go();
+	xcut_drop();		// hotkeys' keys will not be seen going up; a pad's button will
 	tbLetGo();		// nor a toolbar button's
 }
 
@@ -1797,12 +1793,13 @@ class xSatFilter : public QObject {
 			if ((ev->type() != QEvent::KeyPress) && (ev->type() != QEvent::KeyRelease)) return false;
 			QWidget* wid = qobject_cast<QWidget*>(obj);
 			QKeyEvent* kev = static_cast<QKeyEvent*>(ev);
-			if (!wid || !wins.contains(wid->window())) return false;
-			// a hotkey's own release, which may come without its modifiers
+			if (!wid) return false;
+			// a hotkey's own release: it may come without its modifiers, and to any window
 			if ((ev->type() == QEvent::KeyRelease) && mw->cutHeld(kev)) {
 				mw->kRelease(kev);
 				return true;
 			}
+			if (!wins.contains(wid->window())) return false;
 			bool all = allKeys.contains(wid->window()) && (kev->key() != Qt::Key_Escape);
 			if (!all && !sat_passes(kev)) return false;
 			if (QApplication::activeModalWidget() || (mw->hotkeyOf(kev) < 0)) return false;

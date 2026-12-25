@@ -783,6 +783,12 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 		xcut_release(cut);
 		return;
 	}
+	// any other key up lets the NMI button go too: its own may not be told (Cmd on macOS)
+	const int nmi = cutKeys.key(XCUT_NMI, -1);
+	if (nmi >= 0) {
+		cutKeys.remove(nmi);
+		nmi_let_go();
+	}
 	if (padKey(ev, false)) return;
 	Computer* comp = conf.zx;
 //	if (relskip) {
