@@ -39,6 +39,7 @@ enum {
 class OsdLog {
 	public:
 		OsdLog();
+		// a text that begins with WARNING: has that word in yellow
 		void add(const QString& text, double secs, int tag = OSDT_NONE, const QString& full = QString());	// full: the console's
 		void takeLog();			// what the event log said since the last call
 
