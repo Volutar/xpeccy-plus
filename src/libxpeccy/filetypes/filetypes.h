@@ -6,6 +6,7 @@
 #include <limits.h>
 
 #include "../spectrum.h"
+#include "../fileout.h"
 
 
 #if defined(__linux) || defined(__APPLE__) || defined(__BSD)
@@ -82,7 +83,8 @@ enum {
 	ERR_SCR_MODE,		// a screen file while the machine shows no ZX screen
 	ERR_PZX_SIGN,		// not a pzx: no PZXT block first
 	ERR_PZX_VERSION,	// a pzx of a major version other than 1
-	ERR_HFE_SIGN		// not an hfe, or a version or layout not read here
+	ERR_HFE_SIGN,		// not an hfe, or a version or layout not read here
+	ERR_CANT_WRITE		// a file could not be written whole: nothing is saved, an old one stays
 };
 
 // spg

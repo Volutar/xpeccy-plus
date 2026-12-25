@@ -4,6 +4,7 @@
 // flip-flops, conmem/mapram/bank its port #E3 register.
 
 #include "divmmc.h"
+#include "filetypes/filetypes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -362,11 +363,7 @@ int div_load_eeprom(DivMMC* div, const char* path) {
 }
 
 int div_save_eeprom(DivMMC* div, const char* path) {
-	FILE* f = fopen(path, "wb");
-	if (!f) return 0;
-	size_t n = fwrite(div->data, 1, DIV_EE_SIZE, f);
-	fclose(f);
-	return n == DIV_EE_SIZE;
+	return fout_put(path, div->data, DIV_EE_SIZE, 0) == ERR_OK;
 }
 
 void div_erase_eeprom(DivMMC* div) {

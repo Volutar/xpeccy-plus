@@ -5,6 +5,7 @@
 
 #include "heatmap.h"
 #include "spectrum.h"
+#include "filetypes/filetypes.h"
 
 static int heat_chunks(int size) {
 	return (size + (1 << HEAT_TOT_SHIFT) - 1) >> HEAT_TOT_SHIFT;
@@ -167,7 +168,8 @@ static const struct {int area; const char* name;} heat_areas[] = {
 // every cell is written, including untouched ones (all-zero rows), so a reader can recover
 // the exact size of every area without any extra size metadata.
 int comp_heat_save(Computer* comp, const char* path) {
-	FILE* file = fopen(path, "w");
+	xFileOut out;
+	FILE* file = fout_open(&out, path, FOUT_TEXT);
 	if (!file) return -1;
 	fprintf(file, "type,page,offset,read,write,exec\n");
 	for (unsigned i = 0; i < sizeof(heat_areas) / sizeof(heat_areas[0]); i++) {
@@ -181,6 +183,5 @@ int comp_heat_save(Computer* comp, const char* path) {
 			}
 		}
 	}
-	fclose(file);
-	return 0;
+	return (fout_close(&out) == ERR_OK) ? 0 : -1;
 }

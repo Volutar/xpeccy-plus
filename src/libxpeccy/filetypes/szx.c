@@ -1300,12 +1300,7 @@ int szx_write(szxBuf* b, const char* name) {
 	}
 	sb_free(&d);
 	sb_free(b);
-	int res = ERR_CANT_OPEN;
-	FILE* file = o.fail ? NULL : fopen(name, "wb");
-	if (file) {
-		if (fwrite(o.data, o.len, 1, file) == 1) res = ERR_OK;
-		fclose(file);
-	}
+	int res = o.fail ? ERR_CANT_OPEN : fout_put(name, o.data, o.len, 0);
 	sb_free(&o);
 	return res;
 }

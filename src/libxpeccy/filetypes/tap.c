@@ -85,8 +85,9 @@ int saveTAP(Computer* comp, const char* name, int drv) {
 	for (int i = 0; i < tape->blkCount; i++) {		// a block's length is 16 bits
 		if (tapGetBlockInfo(tape, i).size + 2 > 0xffff) return ERR_TAP_DATA;
 	}
-	FILE* file = fopen(name, "wb");
-	if (!file) return ERR_CANT_OPEN;
+	xFileOut out;
+	FILE* file = fout_open(&out, name, FOUT_SYNC);
+	if (!file) return out.err;
 
 	TapeBlockInfo inf;
 	unsigned char blockData[0x10000];
@@ -98,7 +99,8 @@ int saveTAP(Computer* comp, const char* name, int drv) {
 		fputwLE(file, inf.size);
 		fwrite((char*)blockData, inf.size, 1, file);
 	}
-	fclose(file);
+	int err = fout_close(&out);
+	if (err != ERR_OK) return err;
 
 	tape_set_path(tape, name);
 	tape_number_each(tape);		// the file's blocks now

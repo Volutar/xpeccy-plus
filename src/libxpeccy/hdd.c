@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include "xlog.h"
+#include "fileout.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -168,9 +169,14 @@ void ataWriteSector(ATADev* dev) {
 	} else {
 		if (dev->file) {
 			long long pos = (long long)dev->lba * dev->pass.bps + dev->offset;
-			x_fseek(dev->file, pos, SEEK_SET);
 			x_media_writes++;
-			fwrite((char*)dev->buf.data, dev->pass.bps, 1, dev->file);
+			if (!x_sector_put(dev->file, pos, dev->buf.data, dev->pass.bps)) {
+				if (!(x_media_failed & XMF_HDD))
+					xlog(XLG_DISK, XLL_ERROR, "hdd: can't write sector %i of %s", dev->lba, dev->image);
+				x_media_failed |= XMF_HDD;
+				dev->reg.state |= HDF_ERR;
+				dev->reg.err |= HDF_ABRT;
+			}
 		}
 	}
 }

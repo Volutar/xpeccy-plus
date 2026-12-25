@@ -260,8 +260,9 @@ int snaCanSave(Computer* comp) {
 
 int saveSNA(Computer* comp, const char* name, int drv) {
 	if (!snaCanSave(comp)) return ERR_SNAP_NEXT;
-	FILE* file = fopen(name, "wb");
-	if (!file) return ERR_CANT_OPEN;
+	xFileOut out;
+	FILE* file = fout_open(&out, name, 0);
+	if (!file) return out.err;
 	unsigned char bnk, i;
 	int sna48 = (comp->mem->ramSize < MEM_128K) ? 1 : 0;
 	// A 48K snapshot has nowhere to keep the pc, so it goes on the machine's
@@ -319,6 +320,5 @@ int saveSNA(Computer* comp, const char* name, int drv) {
 		memWr(comp->mem, (comp->cpu->regSP + 1) & 0xffff, stk[0]);
 		comp->cpu->regSP = sp;
 	}
-	fclose(file);
-	return ERR_OK;
+	return fout_close(&out);
 }

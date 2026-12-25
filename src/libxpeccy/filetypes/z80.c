@@ -456,8 +456,9 @@ int saveZ80(Computer* comp, const char* name, int drv) {
 	if ((comp->hw->id == HW_ROBIK) && (comp->mem->ramSize >= MEM_128K))
 		snap = SNAP_HW_PENTAGON;	// one taken to 128K has the Pentagon 128's paging and ROMs
 	const z80Hardware* hwi = z80_hw(snap);
-	FILE* file = fopen(name, "wb");
-	if (!file) return ERR_CANT_OPEN;
+	xFileOut out;
+	FILE* file = fout_open(&out, name, 0);
+	if (!file) return out.err;
 	int i;
 	int psg = (comp->ts->chipA->type != SND_NONE);
 	int hlen = hwi->p1ffd ? 55 : 54;	// only a 55-byte header has room for it
@@ -514,6 +515,5 @@ int saveZ80(Computer* comp, const char* name, int drv) {
 		if (bank >= 0)
 			z80_write_page(file, comp->mem->ramData + ((bank << 14) & comp->mem->ramMask), i);
 	}
-	fclose(file);
-	return ERR_OK;
+	return fout_close(&out);
 }
