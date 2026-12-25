@@ -8,4 +8,4 @@ moved: from 0, to 1
 member: 7, joinable after join: 0
 second join: refused
 == sources
-none past xthread.h
+none outside xthread.h

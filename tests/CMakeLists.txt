@@ -126,7 +126,7 @@ target_include_directories(drivesound-bench PRIVATE ${XROOT}/src/xcore ${DRFLAC}
 # netplay's stream between two sides in virtual time over a simulated path: the app's own source
 add_executable(npchan-bench core/npchan/main.cpp ${XROOT}/src/xcore/netplay_chan.cpp)
 
-# our threads, started past MinGW's winpthreads: the app's own source
+# our threads, started without MinGW's winpthreads: the app's own source
 add_executable(thread-bench core/thread/main.cpp ${XROOT}/src/xcore/xthread.cpp)
 target_link_libraries(thread-bench Threads::Threads)
 

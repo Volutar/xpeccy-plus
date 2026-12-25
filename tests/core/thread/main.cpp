@@ -26,10 +26,10 @@ struct given {
 	~given() {alive--;}
 };
 
-// up to 3 s for n of them
-static bool wait_for(std::atomic<int>& what, int n) {
+// up to 3 s
+template <class F> static bool wait_for(F done) {
 	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-	while (what < n) {
+	while (!done()) {
 		if (std::chrono::steady_clock::now() > end) return false;
 		std::this_thread::yield();
 	}
@@ -62,19 +62,18 @@ static void storm(const char* name, int rounds, bool join, bool late) {
 			xStdThread t([g]() {ran++;});
 			made++;
 			if (late && !(i & 1)) {		// the one after it let go at once: winpthreads gives it this one's record
-				ok = ok && wait_for(ran, made);
+				ok = ok && wait_for([&]() {return ran >= made;});
 #ifdef _WIN32
-				ok = ok && wait_for(ending, made);
+				ok = ok && wait_for([&]() {return ending >= made;});
 #endif
 			}
 			if (join) th.push_back(std::move(t));
 			else t.detach();
 		}
 		for (xStdThread& t : th) t.join();
-		ok = ok && wait_for(ran, made);
+		ok = ok && wait_for([&]() {return ran >= made;});
 	}
-	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-	while (alive && (std::chrono::steady_clock::now() < end)) std::this_thread::yield();
+	wait_for([]() {return alive == 0;});
 	printf("%s: %s, not freed: %d\n", name, (ok && (ran == made)) ? "each ran once" : "LOST", alive.load());
 	fflush(stdout);
 }

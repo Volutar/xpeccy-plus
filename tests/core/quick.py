@@ -285,7 +285,7 @@ def bench_thread():
         for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             if re.search(r"\bstd::(thread|jthread|async)\b|\bpthread_create\b", line):
                 found.append(f"{f.relative_to(ROOT).as_posix()}:{n}: {line.strip()}")
-    res["sources"] = "\n".join(found) or "none past xthread.h"
+    res["sources"] = "\n".join(found) or "none outside xthread.h"
     return res
 
 

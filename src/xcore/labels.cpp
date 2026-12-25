@@ -226,26 +226,24 @@ static romListSet rom_lists_load() {
 static struct romReader {
 	xStdThread th;
 	romListSet set;		// the thread's until it is joined
-	void start() {
-		if (!th.joinable()) th = xStdThread([this]() {set = rom_lists_load();});
-	}
-	romListSet take() {
-		if (!th.joinable()) return rom_lists_load();
-		th.join();
-		return std::move(set);
-	}
 	~romReader() {if (th.joinable()) th.join();}
 } romPrefetch;
 
 void labels_rom_prefetch() {
-	romPrefetch.start();
+	if (!romPrefetch.th.joinable()) romPrefetch.th = xStdThread([]() {romPrefetch.set = rom_lists_load();});
 }
 
 static void rom_lists_read() {
 	static bool done = false;
 	if (done) return;
 	done = true;
-	romListSet set = romPrefetch.take();
+	romListSet set;
+	if (romPrefetch.th.joinable()) {
+		romPrefetch.th.join();
+		set = std::move(romPrefetch.set);
+	} else {
+		set = rom_lists_load();
+	}
 	romLists = std::move(set.lists);
 	sysLists = std::move(set.sys);
 	romSpaces = std::move(set.spaces);
