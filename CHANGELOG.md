@@ -64,6 +64,8 @@ before that point is upstream's history and is not repeated here.
   - N in the e-zine Body is no longer drawn as b, and ^ has a sharp point.
   - The first letter of a line that starts at the screen's left edge is now redrawn too.
   - The Independent Faraon Text Editor's text is now redrawn in full, with its w, W and Ж.
+  - Text in 4 dot fonts now starts where the machine draws it, not half a dot to the left.
+  - The ) of the intro Esprit is now rounded like its (.
 
 ## 2026.12.1 - 2026-12-22
 
