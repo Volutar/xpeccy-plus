@@ -17,7 +17,7 @@ __attribute__((force_align_arg_pointer))
 #endif
 static unsigned __stdcall job_run(void* ptr) noexcept {	// an exception let out ends the program, as with std::thread
 #ifdef __MINGW32__
-	_fpreset();		// the x87 at MinGW's precision, as on its own threads
+	_fpreset();		// the x87 at MinGW's precision, as on the main thread
 #endif
 	std::unique_ptr<xStdThread::xJob> job(static_cast<xStdThread::xJob*>(ptr));
 	job->run();

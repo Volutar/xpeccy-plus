@@ -7,6 +7,8 @@
 //   used a regular expression, a QDir name filter's too
 // - gives the thread's record to the next one while still using it, if the thread ended before
 //   detach(): the next one crashes or never runs
+// A thread_local of the program's own must still have no destructor: it would run on freed memory
+// here and on a QThread too, as Windows calls the program last at a thread's end
 
 #include <thread>
 
