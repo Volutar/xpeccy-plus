@@ -2983,11 +2983,16 @@ bool MainWin::fpsOsd() {
 	return conf.led.fps && !statusBar->isVisible();
 }
 
-// The signs go by the picture's height: smaller in a 1x window, where the border is
-// narrow, larger from 3x up and in fullscreen
+// One size for the signs, smaller in a 1x window alone, where the border is narrow: these are
+// logical pixels, so the system's scale makes them larger
 double MainWin::signScale() {
+	return (height() < 360) ? 2.0 / 3 : 1.0;
+}
+
+// the watches' letters grow with the window
+double MainWin::watchScale() {
 	const int h = height();
-	return (h < 360) ? 2.0 / 3 : (h < 720) ? 1.0 : (h < 1200) ? 1.5 : 2.0;
+	return (h < 720) ? 1.0 : (h < 1200) ? 1.5 : 2.0;
 }
 
 QRect MainWin::modeSlot() {
@@ -3224,12 +3229,11 @@ void MainWin::drawWatches(QPainter& pnt) {
 	const qreal dpr = widgetDpr(this);
 	const QSize win = devSize();
 	const QRectF pic = picTop();
-	const double k = signScale();
 	// right of the signs, and on the picture: a shot has no more than that
-	const QPoint first(std::max(qRound(WATCH_LEFT * osd_sign_scale(k) * dpr), qRound(pic.left())),
+	const QPoint first(std::max(qRound(WATCH_LEFT * osd_sign_scale(signScale()) * dpr), qRound(pic.left())),
 		std::max(qRound(MODE_ICON_TOP * dpr), qRound(pic.top())));
 	osdWatch.paint(pnt, frame_shown_watches(), pic,
-		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, k, first);
+		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, watchScale(), first);
 }
 
 // the player's input, over the picture and under the indicators
