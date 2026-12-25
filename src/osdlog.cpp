@@ -25,6 +25,13 @@
 
 static const QColor conGreen(128, 224, 128);	// what is typed
 static const QColor conGray(150, 150, 150);
+static const QColor conYellow(255, 224, 96);
+
+static const QLatin1String warnWord("WARNING:");
+
+static int warn_len(const QString& text) {
+	return text.startsWith(warnWord) ? int(warnWord.size()) : 0;
+}
 
 // ------------------------------------------------ lines of the event log
 
@@ -207,7 +214,10 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 			l.img = QImage(len * cell.width(), int(rows.size()) * cell.height(), QImage::Format_ARGB32_Premultiplied);
 			l.img.fill(Qt::transparent);
 			QPainter p(&l.img);
-			for (int i = 0; i < rows.size(); i++)
+			const int warn = std::min(warn_len(l.text), int(rows[0].size()));
+			if (warn) font.letters(p, 0, 0, rows[0].left(warn), dpr, conYellow);
+			font.letters(p, warn * cell.width(), 0, rows[0].mid(warn), dpr, Qt::white);
+			for (int i = 1; i < rows.size(); i++)
 				font.letters(p, 0, i * cell.height(), rows[i], dpr, Qt::white);
 		}
 		wide = std::max(wide, l.img.width() / cell.width());
@@ -271,7 +281,7 @@ void OsdLog::wheel(int delta) {
 }
 
 void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
-	static const QColor inks[] = {QColor(255, 255, 255), QColor(255, 224, 96), QColor(255, 112, 96),
+	static const QColor inks[] = {QColor(255, 255, 255), conYellow, QColor(255, 112, 96),
 		conGreen, QColor(255, 255, 255), conGray, QColor(190, 190, 190)};
 	const QSize cell = font.cell(dpr);
 	sheet = QImage(px, QImage::Format_ARGB32_Premultiplied);
@@ -319,14 +329,15 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 		y -= step;
 		const Row& r = rows[i];
 		if (r.first && !r.line->own) font.letters(p, x, y, r.line->at.toString("HH:mm:ss"), dpr, conGray);
-		// before the folder, the folder, after it
+		// the warning word, before the folder, the folder, after it
 		const std::u32string all = r.text.toStdU32String();
 		const int len = int(all.size());
-		const int cut[4] = {0, qBound(0, r.line->dimAt - r.at, len), qBound(0, r.line->dimEnd - r.at, len), len};
-		for (int k = 0; k < 3; k++) {
+		const int warn = (r.first && (r.line->kind == OSDL_MESSAGE)) ? std::min(warn_len(r.line->text), len) : 0;
+		const int cut[5] = {0, warn, qBound(warn, r.line->dimAt - r.at, len), qBound(warn, r.line->dimEnd - r.at, len), len};
+		for (int k = 0; k < 4; k++) {
 			if (cut[k + 1] <= cut[k]) continue;
 			font.letters(p, x + (TIME_COLS + cut[k]) * cell.width(), y, QString::fromStdU32String(all.substr(cut[k], cut[k + 1] - cut[k])),
-				dpr, (k == 1) ? conGray : inks[r.line->kind]);
+				dpr, (k == 0) ? conYellow : (k == 2) ? conGray : inks[r.line->kind]);
 		}
 	}
 }
