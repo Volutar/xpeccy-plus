@@ -77,7 +77,12 @@ void TapeWin::updProgress(Tape* tape) {
 
 void TapeWin::upd(Tape* tape) {
 	if (!isVisible()) return;
-	ui.sldSpeed->setValue(tape->speed);	// Setup has the same slider
+	// Setup has the same slider, and a guest's follows the host's: shown, not set again
+	if (ui.sldSpeed->value() != tape->speed) {
+		QSignalBlocker quiet(ui.sldSpeed);
+		ui.sldSpeed->setValue(tape->speed);
+		ui.labSpeedVal->setText(QString("%0%").arg(tape->speed));
+	}
 	int got = (tape->blkCount > 0);
 	int row = ui.tapeList->current();
 	// the tape can be swapped from anywhere - the menu, a drop, the command line -
