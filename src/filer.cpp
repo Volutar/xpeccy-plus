@@ -21,6 +21,7 @@
 #include "xgui/dlglinks.h"
 
 #include <QAbstractItemDelegate>
+#include <QComboBox>
 #include <QCompleter>
 #include <QDebug>
 #include <QDialog>
@@ -380,6 +381,21 @@ static void file_dialog_drives() {
 }
 #endif
 
+static bool ft_known_ext(const QString& name);
+
+// A type picked in a save dialog, Qt puts its extension in place of whatever follows the last
+// dot of the name: the name before it is put back if that was no extension, as in "Elite 1.2"
+static void file_dialog_keep_name(QFileDialog* dlg, const QString& before) {
+	QLineEdit* le = dlg->findChild<QLineEdit*>("fileNameEdit");
+	if (le && (dlg->acceptMode() == QFileDialog::AcceptSave) && !before.isEmpty() && !ft_known_ext(before))
+		le->setText(before);
+}
+
+static QString file_dialog_name(QFileDialog* dlg) {
+	QLineEdit* le = dlg->findChild<QLineEdit*>("fileNameEdit");
+	return le ? le->text() : QString();
+}
+
 // Built on first use, in the folder it is about to show: a Qt dialog built
 // without one lists and watches the cwd on the GUI thread, and started from a
 // 37k-file folder the window froze for seconds
@@ -396,6 +412,14 @@ static QFileDialog* file_dialog() {
 	fileDlg->setOption(QFileDialog::DontConfirmOverwrite, false);
 	fileDlg->setOption(QFileDialog::DontUseNativeDialog, true);	// builds the views
 	file_dialog_tune(fileDlg);
+	QLineEdit* le = fileDlg->findChild<QLineEdit*>("fileNameEdit");
+	QComboBox* types = fileDlg->findChild<QComboBox*>("fileTypeCombo");
+	if (le && types) {
+		// queued: a pick changes the name and gets here in one go, with the name before it still kept
+		static QString before;
+		QObject::connect(le, &QLineEdit::textChanged, fileDlg, [le]() {before = le->text();}, Qt::QueuedConnection);
+		QObject::connect(types, QOverload<int>::of(&QComboBox::activated), fileDlg, []() {file_dialog_keep_name(fileDlg, before);});
+	}
 	fileDlg->resize(700, 480);
 	return fileDlg;
 }
@@ -1157,6 +1181,12 @@ xFileTypeInfo* file_detect_type(QString flt) {
 static bool ft_fits(const xFileTypeInfo* inf, const QString& path) {
 	if (inf->id == FL_HOBETA) return QFileInfo(path).suffix().startsWith('$');
 	return inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive);
+}
+
+static bool ft_known_ext(const QString& name) {
+	for (const xFileTypeInfo* inf = ft_tab; inf->id > 0; inf++)
+		if (ft_fits(inf, name)) return true;
+	return false;
 }
 
 int file_image_group(const QString& path) {
@@ -2604,11 +2634,13 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 				for (const QString& line : lines)
 					if (file_detect_type(line)->id == snapFormat) preLine = line;
 			QFileDialog* filer = file_dialog();
+			const QString before = file_dialog_name(filer);
 			filer->setWindowTitle("Save File");
 			filer->setNameFilter(flt);
 			if (!preLine.isEmpty()) filer->selectNameFilter(preLine);
 			filer->setAcceptMode(QFileDialog::AcceptSave);
 			file_dialog_filtered(filer);
+			file_dialog_keep_name(filer, before);
 			file_dialog_offer(filer, suggest);
 			filer->setHistory(QStringList());
 			while (filer->exec()) {
@@ -2906,10 +2938,12 @@ int quick_undo(Computer* comp) {
 // own: a file that is written over without asking - the one a recording goes on in
 QString file_ask_save(const char* title, const char* filter, const char* ext, const QString& suggest, const QString& own) {
 	QFileDialog* filer = file_dialog();
+	const QString before = file_dialog_name(filer);
 	filer->setWindowTitle(title);
 	filer->setNameFilter(filter);
 	filer->setAcceptMode(QFileDialog::AcceptSave);
 	file_dialog_filtered(filer);
+	file_dialog_keep_name(filer, before);
 	file_dialog_offer(filer, suggest, suggest == own);
 	filer->setHistory(QStringList());
 	filer->setOption(QFileDialog::DontConfirmOverwrite, !own.isEmpty());
