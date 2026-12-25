@@ -362,6 +362,7 @@ int z80GetHardware(const char*);
 
 int loadSNA(Computer*,const char*, int);
 int saveSNA(Computer*, const char*, int);
+int snaCanSave(Computer*);
 int loadSNA_f(Computer*, FILE*, size_t);
 int snaGetHardware(const char*);
 int sna_editor_of(const char* name, const unsigned char* const* eds, int count);

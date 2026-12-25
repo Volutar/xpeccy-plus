@@ -254,8 +254,12 @@ int sna_editor_of(const char* name, const unsigned char* const* eds, int count) 
 	return best;
 }
 
+int snaCanSave(Computer* comp) {
+	return comp->hw->id != HW_ZXNEXT;	// a 128K's state is not the Next's
+}
+
 int saveSNA(Computer* comp, const char* name, int drv) {
-	if (comp->hw->id == HW_ZXNEXT) return ERR_SNAP_NEXT;	// a 128K's state is not the Next's
+	if (!snaCanSave(comp)) return ERR_SNAP_NEXT;
 	FILE* file = fopen(name, "wb");
 	if (!file) return ERR_CANT_OPEN;
 	unsigned char bnk, i;
