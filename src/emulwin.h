@@ -707,6 +707,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* intAct;
 		QAction* stxtAct;		// View > Crisp Text (conf.vid.smallText)
 		QAction* watchOsdAct;		// View > Watches (conf.watchOsd)
+		QString wavOutPath;		// the sound's file, as picked
 		QAction* osdAct;		// View > Indicators and OSD (conf.osdShow)
 		void smallTextSet(bool);
 		int stxtRows = 0;		// text rows the last picture shown had redrawn

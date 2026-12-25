@@ -70,7 +70,7 @@ int MainWin::saveState(int kind, QString* file) {
 static QString save_full(const QString& what, const QString& path) {
 	if (path.isEmpty()) return QString();
 	const QString name = saves_name_of(path);
-	return QString("%0: %1%2").arg(what, name.isEmpty() ? QString() : name + ", ", QDir::toNativeSeparators(path));
+	return QString("%0: %1%2").arg(what, name.isEmpty() ? QString() : name + ", ", QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()));
 }
 
 // a save put back, on the machine it was taken on

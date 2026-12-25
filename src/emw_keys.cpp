@@ -377,7 +377,7 @@ static bool view_keeps(int xkey) {
 		case XCUT_SIZEX1: case XCUT_SIZEX2: case XCUT_SIZEX3:
 		case XCUT_SIZEX4: case XCUT_SIZEX5: case XCUT_SIZEX6:
 		case XCUT_FULLSCR: case XCUT_BORDERLESS: case XCUT_RATIO: case XCUT_INTSCALE: case XCUT_SMALLTEXT: case XCUT_MENUBAR:
-		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_MUTE: case XCUT_OPTIONS:
+		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_OSD: case XCUT_MUTE: case XCUT_OPTIONS:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN: case XCUT_CONSOLE:
 			return true;
@@ -623,7 +623,6 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_OSD:
 				conf.osdShow = !conf.osdShow;
 				setMessage(conf.osdShow ? " indicators and OSD on " : " indicators and OSD off ");	// off: the Console alone has it
-				redrawHeld();
 				saveConfig();
 				break;
 			case XCUT_SMALLTEXT:
@@ -743,7 +742,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pause(true, PR_FILE);
 				if (conf.snd.wavout) {
 					snd_wav_close();
-					setMessage(" stop WAV output ");
+					setMessage(" stop WAV output ", 3.0, OSDT_NONE, "sound saved: " + QDir::toNativeSeparators(wavOutPath));
 				} else {
 					path = QFileDialog::getSaveFileName(this, "Sound output to WAV", "", "Wave files (*.wav)",nullptr,QFileDialog::DontUseNativeDialog);
 					if (!path.isEmpty()) {
@@ -751,7 +750,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 							path.append(".wav");
 						err = snd_wav_open(path.toLocal8Bit().data());
 						if (err == ERR_OK) {
-							setMessage(" start WAV output ");
+							wavOutPath = path;
+							setMessage(" start WAV output ", 3.0, OSDT_NONE, "start WAV output: " + QDir::toNativeSeparators(path));
 						}
 					}
 				}

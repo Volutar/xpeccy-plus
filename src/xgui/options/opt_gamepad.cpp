@@ -12,6 +12,7 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMenu>
+#include <QRegularExpression>
 #include <QStyleOptionButton>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -716,7 +717,12 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 		const QString pad = gpad->padId().toConfig();
 		setDevFromCombo();
 		tell();
-		if (said && ((gpad->keyboard() != kbd) || (gpad->padId().toConfig() != pad))) said("player", cbDevice->currentText());
+		if (!said || ((gpad->keyboard() == kbd) && (gpad->padId().toConfig() == pad))) return;
+		QString dev = cbDevice->currentText();
+		dev.remove(QRegularExpression(" \\(player \\d+\\)$"));	// the light on the pad, another number
+		// the other player's, or one that would not open
+		if (!gpad->isLive() && !gpad->padId().isEmpty() && !dev.endsWith("(not connected)")) dev += ", in use or not available";
+		said("player", dev);
 	});
 	connect(grpScheme, QOverload<QAbstractButton*>::of(&QButtonGroup::buttonClicked), this, [this]() {schemeFromControls();});
 	connect(cbQaop, QOverload<int>::of(&QComboBox::activated), this, [this]() {
