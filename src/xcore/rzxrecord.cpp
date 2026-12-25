@@ -1,6 +1,5 @@
 #include <QDateTime>
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QMutex>
 
@@ -10,7 +9,6 @@
 #include "xcore.h"
 #include "rzxrecord.h"
 #include "arcpath.h"
-#include "pathlinks.h"
 #include "pacing.h"
 #include "rewind.h"
 #include "../filer.h"

@@ -21,7 +21,7 @@ typedef struct {
 	FILE* file;
 	int there;		// an old file was there
 	int over;		// written over the old one, not swapped with it
-	int fresh;		// no file and no link of that name was
+	int fresh;		// nothing had that name, not even a link
 	int flags;
 	void* path;		// where it goes: char, wchar_t on Windows
 	void* part;		// the file beside it, NULL when there is nothing to keep

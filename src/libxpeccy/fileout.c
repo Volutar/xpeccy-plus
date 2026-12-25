@@ -39,8 +39,8 @@ static int fo_full(DWORD err) {
 	return (err == ERROR_DISK_FULL) || (err == ERROR_HANDLE_DISK_FULL);
 }
 
-// A folder may let files be made and written but not deleted: one just made there would stay for
-// good. Such a one goes, while the handle that made it is open, and 0 is returned
+// Some folders let files be made but not deleted, and a .part would stay there for good.
+// 1: this one can be deleted. 0: it cannot, and is removed through the handle that made it
 static int fo_goes(HANDLE h, const fchar* part) {
 	HANDLE d = CreateFileW(part, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
 	if (d != INVALID_HANDLE_VALUE) {
@@ -60,7 +60,7 @@ static fchar* fo_long(fchar* path) {
 	if ((len + 16 < MAX_PATH) || !wcsncmp(path, L"\\\\?\\", 4)) return path;
 	fchar* full = (fchar*)malloc((len + 8) * sizeof(fchar));
 	if (!full) return path;
-	fchar* at = full + 6;
+	fchar* at = full + 6;		// so that \\?\UNC\ takes the place of its two slashes
 	if (!GetFullPathNameW(path, len, at, NULL) || !wcsncmp(at, L"\\\\.\\", 4)) {
 		free(full);
 		return path;

@@ -60,7 +60,7 @@ static void break_file(FILE* file) {
 }
 
 static void skipped(const char* what) {
-	fprintf(stderr, "savefail: not checked here: %s\n", what);
+	fprintf(stderr, "note: not checked here: %s\n", what);
 }
 
 static char* in_dir(const char* name) {
@@ -225,7 +225,7 @@ static void files(void) {
 	fout_hook = break_file;
 	int cut = fout_put(fresh, "new", 3, 0);
 	fout_hook = NULL;
-	check("a new file not written: an error, nothing left", (cut == ERR_CANT_WRITE) && !there(fresh));
+	check("a new file not written: an error, nothing left", (cut == ERR_CANT_WRITE) && !there(fresh) && !there(in_dir("fresh.bin.part")));
 	xFileOut out;
 	int early = 1;
 	if (fout_open(&out, fresh, 0)) {
@@ -333,7 +333,7 @@ static void windows_files(void) {
 		CreateDirectoryW(deep, NULL);
 	}
 	wcscat(deep, L"\\deep.bin");
-	char name[4096];		// as the program gives it: no prefix, slashes, a step back
+	char name[4096];		// as the program gives it: no prefix, slashes
 	WideCharToMultiByte(CP_UTF8, 0, deep + 4, -1, name, sizeof(name), NULL, NULL);
 	for (char* p = name; *p; p++) if (*p == '\\') *p = '/';
 	bad = 0;
