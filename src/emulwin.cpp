@@ -4264,13 +4264,14 @@ void MainWin::initUserMenu() {
 	diskWin->side = [this](int drv, int step) {sideStepIn(drv, step);};
 	diskWin->hasSides = [this](int drv) {return hasSides(drv);};
 	padWin = nullptr;		// built on its first open (pads())
+	auto padOf = [](int slot) {return slot ? conf.gpctrl->gpadb : conf.gpctrl->gpada;};
 	// a model never met before took a slot: say so, and show what it does
-	connect(conf.gpctrl, &xGamepadController::newPad, this, [this](int slot) {
-		setMessage(QString(" gamepad: player %0 ").arg(slot + 1));
+	connect(conf.gpctrl, &xGamepadController::newPad, this, [this, padOf](int slot) {
+		setMessage(QString(" gamepad: player %0, %1 ").arg(slot + 1).arg(padOf(slot)->schemeName()));
 		if (!conf.vid.fullScreen) pads()->showWindow();
 	});
-	connect(conf.gpctrl, &xGamepadController::padOn, this, [this](int slot) {
-		setMessage(QString(" gamepad on: player %0 ").arg(slot + 1));
+	connect(conf.gpctrl, &xGamepadController::padOn, this, [this, padOf](int slot) {
+		setMessage(QString(" gamepad on: player %0, %1 ").arg(slot + 1).arg(padOf(slot)->schemeName()));
 	});
 	connect(conf.gpctrl, &xGamepadController::padOff, this, [this](int slot) {
 		setMessage(QString(" gamepad off: player %0 ").arg(slot + 1));
