@@ -31,7 +31,7 @@ void log_apply();
 // config file and the options page hold, which is what log_save writes - so a
 // --log meant for one run never turns the log on for good.
 void log_args_clear();
-void log_conf_changed();		// a setting of conf.log typed or picked: it counts now
+void log_conf_changed(const char* key);	// one of conf.log set by name: its own switch gives way, the others stay
 
 // the [LOG] section, both halves in one place
 void log_save(FILE* file);

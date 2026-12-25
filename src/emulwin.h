@@ -8,6 +8,7 @@
 #include <QStatusBar>
 #include <QToolBar>
 #include <atomic>
+#include <functional>
 #include <QSet>
 #include <QTimer>
 #include <QDateTime>
@@ -138,6 +139,12 @@ QVector<QRect> fill_bars(const QRect& pic, const QSize& view, const QRect* clip)
 void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[4], GLfloat paper[4]);
 
 class MainWin;
+
+// where a command line comes from, and what its answers are given to (kind: OSDL_*)
+enum {CMD_CONSOLE = 0, CMD_PORT, CMD_SCRIPT};
+typedef std::function<void(const QString& text, int kind)> xCmdPut;
+bool con_free_text(const QString& line);
+struct xConVar;
 
 // a screen file shown over the paused machine (MainWin::viewOpen)
 struct xScrView {
@@ -283,6 +290,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void s_keywin_watch(Keyboard*);		// the 50 Hz tick: repaint if the keys moved
 		void s_keywin_host(QByteArray, bool, bool);	// a PC key to the machine: the Spectrum keys it presses, down, right side
 		void s_keywin_shide();
+		void s_keywin_conf();		// its settings changed by name
+		void s_vars_applied();		// a setting changed by name: the rest as after Options' Apply
 		void s_keywin_close();
 		void s_keywin_snap();		// the window moved or changed size
 		void s_keywin_menu(QMenu*);	// its settings wanted in that menu
@@ -309,6 +318,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void onPrfChange();
 		void kPress(QKeyEvent*);
 		void kRelease(QKeyEvent*);
+		void execLine(const QString& line);	// --exec's
 		bool consoleDown() const {return osdLog.isDown();}
 		void keyTap(int id, bool down);		// a machine key of our own making, past the key events
 		void loadShader(bool tell = false);	// tell: say so when it is ready too (the reload key), not only a failure
@@ -588,6 +598,16 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QSet<int> zxKeys;		// ...and of those the machine was given
 		void conToggle();
 		bool conKey(QKeyEvent*);
+		bool conEdit(QKeyEvent*, bool cut);
+		void conRun(const QString& line);
+		void conComplete();
+		int cmdDepth = 0;		// command() within command(): a script's lines
+		bool cmdDirty = false;		// a setting changed, not yet written
+		QString glWords;		// the OpenGL the driver gave, for `info`
+		friend struct xCommands;
+		bool command(const QString& line, int from, const xCmdPut& put);
+		void varApply(const xConVar&, bool on);
+		void mountWait();
 
 		void updateHead();
 		void screenShot(bool clip = false);

@@ -4,6 +4,7 @@
 #include <QImage>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QTime>
 #include <deque>
 
@@ -14,7 +15,10 @@ class QPainter;
 enum {
 	OSDL_MESSAGE = 0,
 	OSDL_WARN,		// the event log's
-	OSDL_ERROR
+	OSDL_ERROR,
+	OSDL_ECHO,		// a line typed, with its time as a message
+	OSDL_ANSWER,		// ...and what it said: no time
+	OSDL_HINT
 };
 
 // A message that steps: said again, it changes its line instead of adding one
@@ -52,6 +56,18 @@ class OsdLog {
 		void scrollEnd(bool first);
 		void wheel(int delta);			// as QWheelEvent gives it
 
+		void say(const QString& text, int kind);	// a line of the console alone
+		void clear();
+
+		// the line typed at the bottom
+		const QString& input() const {return typed;}
+		void setInput(const QString& text);
+		void type(const QString& text);
+		void erase(bool ahead);			// the letter before the cursor, or under it
+		void moveCursor(int by);		// past the ends: at the end
+		QString enter();			// it is taken: kept for Up, the line is empty again
+		void recall(int by);			// up is negative
+
 		QString report() const;			// for the control port
 	private:
 		Q_DISABLE_COPY(OsdLog)
@@ -61,6 +77,7 @@ class OsdLog {
 			int kind = OSDL_MESSAGE;
 			int tag = OSDT_NONE;
 			int count = 1;
+			bool own = false;	// what a command said: no time beside it
 		};
 		struct Live {
 			QString text;
@@ -73,7 +90,9 @@ class OsdLog {
 			qreal dpr = 0;
 		};
 		void put(const QString& text, const QTime& at, int kind, int tag, int count);
+		void push(const Line& l);
 		double slidePos() const;		// 0 away .. 1 down
+		void renderInput(QPainter& p, OsdFont& font, int x, int y, int cols, const QString& ver, qreal dpr);
 		void render(OsdFont& font, const QSize& px, qreal dpr);
 
 		std::deque<Line> lines;
@@ -88,6 +107,11 @@ class OsdLog {
 		int pageRows = 1;
 		int fresh = 0;			// lines added since the last render
 		bool dirty = true;
+		QString typed;
+		int cursor = 0;			// in typed
+		QStringList history;
+		int histAt = 0;			// the one shown, history.size(): the line being typed
+		QString kept;			// that line, while an older one is shown
 		QImage sheet;			// the console as last rendered
 		qreal sheetDpr = 0;
 };

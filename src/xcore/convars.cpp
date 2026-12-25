@@ -623,18 +623,18 @@ static void app_vars() {
 	for (int s : secs) waits << QString::number(s);
 	one_of("netplay.guestlost.wait", "GENERAL netplay.guestlostwait", "How long to wait for it, seconds, 0 is no limit", waits, CV_IO(conf.netplay.lostWaitS));
 
-	yn("log.enabled", "LOG enabled", "Write the event log", CV_IO_THEN(conf.log.enabled, log_conf_changed()));
-	yn("log.console", "LOG console", "Write the log to the terminal too", CV_IO_THEN(conf.log.console, log_conf_changed()));
+	yn("log.enabled", "LOG enabled", "Write the event log", CV_IO_THEN(conf.log.enabled, log_conf_changed("enabled")));
+	yn("log.console", "LOG console", "Write the log to the terminal too", CV_IO_THEN(conf.log.console, log_conf_changed("console")));
 	pick("log.level", "LOG level", "Log level", []() {
 			QStringList res;
 			for (int i = XLL_ERROR; i <= XLL_TRACE; i++) res << QString(xlog_level_name(i)).toLower();
 			return res;
 		}, []() {return QString(xlog_level_name(conf.log.level)).toLower();},
-		[](const QString& s) {conf.log.level = xlog_level_id(s.toLatin1().constData()); log_conf_changed(); return QString();});
+		[](const QString& s) {conf.log.level = xlog_level_id(s.toLatin1().constData()); log_conf_changed("level"); return QString();});
 	text("log.groups", "LOG groups", "Log levels of groups: video:debug,net:off", log_groups_text,
-		[](const QString& s) {log_groups_set(s); log_conf_changed(); return QString();});
+		[](const QString& s) {log_groups_set(s); log_conf_changed("groups"); return QString();});
 	text("log.dir", "LOG dir", "Folder for logs, \"\" for the usual one", []() {return QString::fromUtf8(conf.log.dir.c_str());},
-		[](const QString& s) {conf.log.dir = s.toUtf8().constData(); log_conf_changed(); return QString();}, CVA_NONE, CVF_LOCAL);
+		[](const QString& s) {conf.log.dir = s.toUtf8().constData(); log_conf_changed("dir"); return QString();}, CVA_NONE, CVF_LOCAL);
 }
 
 const std::vector<xConVar>& cv_all() {

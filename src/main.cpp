@@ -129,6 +129,8 @@ void help() {
 	printf("--poke LIST\t\ta trainer for the Cheats window, unticked: [NAME=]POKE[:POKE...],\n");
 	printf("\t\t\tPOKE = [PAGE/]ADR,VAL[,ORG], VAL may be ? (asked when ticked), ADR a label\n");
 	printf("\t\t\t(+N/-N), placed when ticked. Repeat for more\n");
+	printf("--exec LINE\t\ta line for the Console, run once the window is up; repeat for more,\n");
+	printf("\t\t\t--exec \"exec FILE\" runs a file of them\n");
 	printf("--host\t\t\thost a netplay session at start, as the Host window last set it\n");
 	printf("--join [NAME]\t\tjoin the netplay session of that name, or the first listed, once it is there\n");
 	printf("--session-name NAME\tyour session's name, kept in Options (Qt takes --session itself)\n");
@@ -445,6 +447,7 @@ static void open_pending(xApp& app, MainWin& mwin) {
 // for the game's image opened there
 static QString cliPok;
 static QStringList cliPokes;
+static QStringList cliLines;		// --exec
 static QString cliImage;
 // no window (--bench): a screen goes into the machine
 static bool cliHeadless = false;
@@ -815,6 +818,8 @@ int main(int ac,char** av) {
 		const char* earg = av[n++];
 		if (!strcmp(earg, "--confdir")) {
 			if (n < ac) confdir = av[n++];	// eat it, or it reads as a switch
+		} else if (!strcmp(earg, "--exec")) {
+			if (n < ac) n++;
 		} else if (!strcmp(earg, "--autostart")) {
 			cli_astart = 1;
 		} else if (!strcmp(earg, "--no-autostart")) {
@@ -990,6 +995,7 @@ int main(int ac,char** av) {
 	app.connect(&optw, SIGNAL(s_apply()), &dbgw, SLOT(machinePanels()));	// a clock or a SMUC put in or taken out
 	app.connect(&optw, SIGNAL(s_apply()), &wutw, SLOT(updateStyle()));
 	app.connect(&optw, SIGNAL(s_prf_changed()), &mwin, SLOT(onPrfChange()));
+	app.connect(&mwin, &MainWin::s_vars_applied, &optw, &SetupWin::s_apply);	// a setting by name: all of the above
 	app.connect(&optw, SIGNAL(s_prf_changed()), &dbgw, SLOT(onPrfChange()));
 	app.connect(&optw, SIGNAL(s_padwin()), &mwin, SLOT(padWinModal()));
 
@@ -1056,6 +1062,7 @@ int main(int ac,char** av) {
 	if (!bench) dbgw.nextSetDetached(conf.dbg.nxdetach);
 
 	app.connect(&mwin, SIGNAL(s_keywin_shide()), &keyw, SLOT(switcher()));
+	app.connect(&mwin, &MainWin::s_keywin_conf, &keyw, &keyWindow::confChanged);
 	app.connect(&mwin, SIGNAL(s_keywin_upd(Keyboard*)), &keyw, SLOT(upd(Keyboard*)));
 	app.connect(&mwin, SIGNAL(s_keywin_watch(Keyboard*)), &keyw, SLOT(watch(Keyboard*)));
 	app.connect(&mwin, SIGNAL(s_keywin_host(QByteArray,bool,bool)), &keyw, SLOT(hostKey(QByteArray,bool,bool)));
@@ -1371,6 +1378,8 @@ int main(int ac,char** av) {
 				i++;
 			} else if (!strcmp(parg,"--poke")) {
 				cliPokes.append(QString::fromLocal8Bit(av[i++]));
+			} else if (!strcmp(parg,"--exec")) {
+				cliLines.append(QString::fromLocal8Bit(av[i++]));
 			} else if (!strcmp(parg,"--brk-log")) {
 				brk_trace_to(QString::fromLocal8Bit(av[i++]));
 			} else if (!strcmp(parg,"--control-port")) {
@@ -1621,6 +1630,7 @@ int main(int ac,char** av) {
 				mwin.setMessage(QString(" %0%1 ").arg(cliWarns.first(), more), 6.0);
 			}
 			if (!lab) shitHappens("Can't open labels file");
+			foreach(const QString& line, cliLines) mwin.execLine(line);
 		});
 		QTimer::singleShot(5000, &optw, &SetupWin::prewarmFfmpeg);
 		// once the start has settled; only when due, never on a first start
