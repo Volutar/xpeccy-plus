@@ -138,7 +138,7 @@ int rzxr_stop(Computer* comp, bool finalize) {
 	xlog(XLG_FILE, (err == ERR_OK) ? XLL_INFO : XLL_WARN, "rzx recording stopped: %i frames, %i rollbacks, %s",
 		frames, rr_rollbacks, (err == ERR_OK) ? "written" : "not written");
 	if (err == ERR_OK) rr_say(QString(" RZX saved: %0 ").arg(QFileInfo(rr_path).fileName()),
-			QString("RZX saved: %0").arg(QDir::toNativeSeparators(rr_path)));
+			QString("RZX saved: %0").arg(arc_shown(rr_path)));
 	else rr_say(" RZX not saved ");
 	return err;
 }

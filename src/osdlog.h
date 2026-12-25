@@ -80,7 +80,9 @@ class OsdLog {
 			int tag = OSDT_NONE;
 			int count = 1;
 			bool own = false;	// what a command said: no time beside it
-			Line(const QString& s, int k, bool o) : text(s), at(QTime::currentTime()), kind(k), own(o) {}
+			int dimAt = 0;		// a path's folder, drawn gray: places in letters, not QChars
+			int dimEnd = 0;
+			Line(const QString& s, int k, bool o);	// s: arc_shown() marks the folder in it
 		};
 		struct Live {
 			QString text;

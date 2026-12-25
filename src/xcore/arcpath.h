@@ -36,6 +36,11 @@ bool arc_device_name(const QString& name);
 const QVector<arcEntry>* arc_entries(const QString& archive, QString* err);
 // the name shown: "game.tzx.zip > Side A.tzx", or a plain file's name
 QString arc_name(const QString& path);
+// the whole path for a line of the Console, native, its folder between ARC_DIM and ARC_LIT:
+// drawn gray, the file's name (the archive's and the entry's) not
+#define ARC_DIM QChar(1)
+#define ARC_LIT QChar(2)
+QString arc_shown(const QString& path);
 // the file is there: for an archive path, its archive
 bool arc_exists(const QString& path);
 // the canonical form, the archive half resolved as any file; empty when it is not there

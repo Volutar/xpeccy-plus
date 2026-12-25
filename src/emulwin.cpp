@@ -2927,7 +2927,7 @@ void MainWin::rzxFinalizeFile() {
 	if (!path.isEmpty()) {
 		int err = rzxr_finalize_file(path);
 		if (err == ERR_OK) {
-			setMessage(" RZX finalized ", 3.0, OSDT_NONE, "RZX finalized: " + QDir::toNativeSeparators(path));
+			setMessage(" RZX finalized ", 3.0, OSDT_NONE, "RZX finalized: " + arc_shown(path));
 		} else {
 			file_errors(err);
 		}
@@ -3541,8 +3541,7 @@ QString MainWin::mediaIn(int id, int drv) {
 
 // What the user opened or saved, for the Console alone
 void MainWin::openedSay(const QString& where, const QString& path) {
-	const QString full = QDir::cleanPath(QFileInfo(path).absoluteFilePath());	// the command line's may be relative
-	osdLog.say(QString("%0: %1").arg(where, QDir::toNativeSeparators(full)), OSDL_MESSAGE);
+	osdLog.say(QString("%0: %1").arg(where, arc_shown(path)), OSDL_MESSAGE);
 }
 
 // An image is in: Recent has it, and it is the game - its .pad, its pokes, its quick saves
@@ -3823,7 +3822,7 @@ void MainWin::screenShot(bool clip) {
 	}
 	if (!saved) xlog(XLG_APP, XLL_WARN, "can't save screenshot %s", fnams.toLocal8Bit().data());
 	if (saved) setMessage(QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()), 3.0, OSDT_NONE,
-			QString("screenshot: %0").arg(QDir::toNativeSeparators(fnams)));
+			QString("screenshot: %0").arg(arc_shown(fnams)));
 	else setMessage(" can't save screenshot ");
 }
 

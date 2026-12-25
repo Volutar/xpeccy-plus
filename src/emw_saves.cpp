@@ -6,6 +6,7 @@
 #include "xcore/npsync.h"
 #include "filer.h"
 #include "xcore/xcore.h"
+#include "xcore/arcpath.h"
 #include "xcore/saves.h"
 #include "libxpeccy/filetypes/filetypes.h"
 #include "xgui/savehistory.h"
@@ -70,7 +71,7 @@ int MainWin::saveState(int kind, QString* file) {
 static QString save_full(const QString& what, const QString& path) {
 	if (path.isEmpty()) return QString();
 	const QString name = saves_name_of(path);
-	return QString("%0: %1%2").arg(what, name.isEmpty() ? QString() : name + ", ", QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath()));
+	return QString("%0: %1%2").arg(what, name.isEmpty() ? QString() : name + ", ", arc_shown(path));
 }
 
 // a save put back, on the machine it was taken on

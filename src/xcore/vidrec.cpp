@@ -1324,7 +1324,7 @@ void vrWriter::run() {
 			QFile::remove(cmd.tmpVideo);
 			QFile::remove(cmd.tmpAudio);
 			vr_say(QString(" video saved: %0 ").arg(QFileInfo(cmd.out).fileName()),
-				QString("video saved: %0").arg(QDir::toNativeSeparators(cmd.out)));
+				QString("video saved: %0").arg(arc_shown(cmd.out)));
 			xlog(XLG_VIDEO, XLL_INFO, "%s frames written to %s", QByteArray::number(frames).data(), cmd.out.toLocal8Bit().data());
 		} else {
 			vr_kept(cmd, " video: putting the sound in failed, parts kept ");

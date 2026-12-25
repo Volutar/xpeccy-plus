@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "libxpeccy/xlog.h"
+#include "xcore/arcpath.h"
 
 #define LOG_LINES	1000	// the console keeps this many
 #define STACK_LINES	5
@@ -76,26 +77,41 @@ OsdLog::OsdLog() {
 	slideAt = -SLIDE_MS;		// away, not on its way there
 }
 
+OsdLog::Line::Line(const QString& s, int k, bool o) : text(s), at(QTime::currentTime()), kind(k), own(o) {
+	const int from = s.indexOf(ARC_DIM);
+	const int to = s.indexOf(ARC_LIT, from + 1);
+	if ((from < 0) || (to < 0)) return;
+	// composed here, as wrap() would: the places stay true
+	auto nfc = [](const QString& part) {return part.normalized(QString::NormalizationForm_C);};
+	const QString head = nfc(s.left(from));
+	const QString dim = nfc(s.mid(from + 1, to - from - 1));
+	text = head + dim + nfc(s.mid(to + 1));
+	dimAt = int(head.toStdU32String().size());
+	dimEnd = dimAt + int(dim.toStdU32String().size());
+}
+
 static QString counted(const QString& text, int count) {
 	return (count > 1) ? text + ' ' + QChar(0xd7) + QString::number(count) : text;
 }
 
 void OsdLog::put(const QString& text, const QTime& at, int kind, int tag, int count) {
 	dirty = true;
-	if (!lines.empty()) {
-		Line& last = lines.back();
-		const bool same = !last.own && (last.kind == kind) && (last.text == text);
-		if (same || (tag && (last.tag == tag))) {
-			last.count = same && !tag ? last.count + count : 1;
-			last.text = text;
-			last.at = at;
-			return;
-		}
-	}
 	Line l(text, kind, false);
 	l.at = at;
 	l.tag = tag;
 	l.count = count;
+	if (!lines.empty()) {
+		Line& last = lines.back();
+		const bool same = !last.own && (last.kind == kind) && (last.text == l.text);
+		if (same || (tag && (last.tag == tag))) {
+			l.count = same && !tag ? last.count + count : 1;
+			l.kind = last.kind;
+			l.tag = last.tag;
+			l.own = last.own;
+			last = l;
+			return;
+		}
+	}
 	push(l);
 }
 
@@ -135,8 +151,8 @@ void OsdLog::drop(int tag) {
 		if (live[i].tag == tag) live.removeAt(i);
 }
 
-// in rows of cols letters at most, broken at a space where there is one
-static QStringList wrap(const QString& text, int cols) {
+// in rows of cols letters at most, broken at a space where there is one; starts: the letter each begins at
+static QStringList wrap(const QString& text, int cols, QVector<int>* starts = nullptr) {
 	const std::u32string s = text.normalized(QString::NormalizationForm_C).toStdU32String();
 	QStringList res;
 	size_t at = 0;
@@ -145,10 +161,14 @@ static QStringList wrap(const QString& text, int cols) {
 		size_t cut = s.rfind(U' ', at + n);
 		if ((cut == std::u32string::npos) || (cut <= at + n / 2)) cut = at + n;
 		res << QString::fromStdU32String(s.substr(at, cut - at));
+		if (starts) starts->append(int(at));
 		at = cut;
 		while ((at < s.size()) && (s[at] == U' ')) at++;
 	}
-	if ((at < s.size()) || res.isEmpty()) res << QString::fromStdU32String(s.substr(at));
+	if ((at < s.size()) || res.isEmpty()) {
+		res << QString::fromStdU32String(s.substr(at));
+		if (starts) starts->append(int(at));
+	}
 	return res;
 }
 
@@ -267,6 +287,7 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 		const Line* line;
 		QString text;
 		bool first;
+		int at;			// its first letter's place in the line
 	};
 	const int x = int(std::lround(EDGE * dpr));
 	const int cols = (px.width() - 2 * x) / cell.width();
@@ -274,9 +295,10 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 	int from = int(lines.size());
 	int came = 0;		// rows of the lines added since the last time
 	for (const Line& l : lines) {
-		const QStringList parts = wrap(counted(l.text, l.count), cols - TIME_COLS);
+		QVector<int> starts;
+		const QStringList parts = wrap(counted(l.text, l.count), cols - TIME_COLS, &starts);
 		if (from-- <= fresh) came += int(parts.size());
-		for (int i = 0; i < parts.size(); i++) rows.push_back({&l, parts[i], !i});
+		for (int i = 0; i < parts.size(); i++) rows.push_back({&l, parts[i], !i, starts[i]});
 	}
 	fresh = 0;
 	if (back) back += came;		// scrolled back, the same lines stay in view
@@ -300,7 +322,15 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 		y -= step;
 		const Row& r = rows[i];
 		if (r.first && !r.line->own) font.letters(p, x, y, r.line->at.toString("HH:mm:ss"), dpr, conGray);
-		font.letters(p, x + TIME_COLS * cell.width(), y, r.text, dpr, inks[r.line->kind]);
+		// before the folder, the folder, after it
+		const std::u32string all = r.text.toStdU32String();
+		const int len = int(all.size());
+		const int cut[4] = {0, qBound(0, r.line->dimAt - r.at, len), qBound(0, r.line->dimEnd - r.at, len), len};
+		for (int k = 0; k < 3; k++) {
+			if (cut[k + 1] <= cut[k]) continue;
+			font.letters(p, x + (TIME_COLS + cut[k]) * cell.width(), y, QString::fromStdU32String(all.substr(cut[k], cut[k + 1] - cut[k])),
+				dpr, (k == 1) ? conGray : inks[r.line->kind]);
+		}
 	}
 }
 

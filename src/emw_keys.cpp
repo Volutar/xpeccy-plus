@@ -3,6 +3,7 @@
 #include "keys_mac.h"
 #include "filer.h"
 #include "xcore/xcore.h"
+#include "xcore/arcpath.h"
 #include "xcore/watches.h"
 #include "xcore/vscalers.h"
 #include "xcore/sound.h"
@@ -742,7 +743,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pause(true, PR_FILE);
 				if (conf.snd.wavout) {
 					snd_wav_close();
-					setMessage(" stop WAV output ", 3.0, OSDT_NONE, "sound saved: " + QDir::toNativeSeparators(wavOutPath));
+					setMessage(" stop WAV output ", 3.0, OSDT_NONE, "sound saved: " + arc_shown(wavOutPath));
 				} else {
 					path = QFileDialog::getSaveFileName(this, "Sound output to WAV", "", "Wave files (*.wav)",nullptr,QFileDialog::DontUseNativeDialog);
 					if (!path.isEmpty()) {
@@ -751,7 +752,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 						err = snd_wav_open(path.toLocal8Bit().data());
 						if (err == ERR_OK) {
 							wavOutPath = path;
-							setMessage(" start WAV output ", 3.0, OSDT_NONE, "start WAV output: " + QDir::toNativeSeparators(path));
+							setMessage(" start WAV output ", 3.0, OSDT_NONE, "start WAV output: " + arc_shown(path));
 						}
 					}
 				}
