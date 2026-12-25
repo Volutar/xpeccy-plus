@@ -573,9 +573,9 @@ Watcher: lives, ammo, a timer. See [Over the picture](debugger-watcher.md#over-t
 
 **View > Indicators and OSD** hides everything Xpeccy+ draws over the picture at once, and
 brings it back: the [indicators](options-appearance.md#indicators-on-the-picture), the pause
-and recording signs, the messages, the watches and the input overlay. What is on in their own
-settings stays as you set it. The [Console](tools.md#console) still lists the messages, and
-the marks of the players in netplay stay.
+and recording signs, the messages, the watches and the input overlay. Their settings do not
+change. The [Console](tools.md#console) still lists the messages, and the marks of the players
+in netplay stay.
 
 The message about [ULA snow](ula-snow-floating-bus.md#when-a-game-snows) waits until you bring
 the indicators back. If it is open already, it stays until you close it.
