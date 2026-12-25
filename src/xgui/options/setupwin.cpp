@@ -2414,10 +2414,8 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	noflicGamma = ui.sbNoflicGamma->value();
 	int greyWas = greyScale;
 	vid_set_grey(ui.grayscale->isChecked() ? 1 : 0);
-	emu_unlock();
 //	scanlines = ui.cbScanlines->isChecked() ? 1 : 0;
 	// a screen dump breakpoint names its file from the emulation thread
-	emu_lock();
 	conf.scrShot.dir = ui.pathle->text().toStdString();		// UTF-8, as shot_dir() reads it
 	conf.scrShot.format = getRFSData(ui.ssfbox).toStdString();
 	conf.scrShot.count = ui.scntbox->value();
@@ -2485,10 +2483,12 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	}
 
 	xm_snd_apply();		// Global under the machine's own picks
+	emu_lock();
 	if (!guest) comp->gs->reset = gsrbox->isChecked() ? 1 : 0;
 // input
 	comp->mouse->swapButtons = cbSwapButtons->isChecked() ? 1 : 0;
 	comp->mouse->sensitivity = sldSensitivity->value() * 0.001f;
+	emu_unlock();
 	QString kmap = ui.keyMapBox->currentData().toString();
 	conf.kmapBymac = (kmap == KMAP_MACHINE) ? 1 : 0;
 	if (!conf.kmapBymac)
@@ -5732,7 +5732,7 @@ void SetupWin::fillRecording() {
 
 void SetupWin::applyRecording() {
 	xRecord rec = recFromUi();
-	emu_lock();		// it looks for the automatic start and stop
+	emu_lock();		// the emulation thread looks for the automatic start and stop
 	conf.rec = rec;
 	vrec_auto_settings();
 	emu_unlock();

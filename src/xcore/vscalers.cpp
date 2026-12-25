@@ -434,6 +434,7 @@ void vid_set_fullscreen(int f) {
 }
 
 void vid_set_border_mode(int mode) {
+	EmuLock lock;		// the emulation thread draws by it
 	Computer* comp = conf.zx;
 	conf.vid.border = mode;
 	vid_set_border(comp->vid, mode);

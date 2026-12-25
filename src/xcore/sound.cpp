@@ -916,6 +916,7 @@ const char* snd_ch_key(int ch) {
 }
 
 void snd_vol_heard() {
+	EmuLock lock;		// the emulation thread hands these over with the sound
 	int* dst[SND_CH_COUNT] = {&conf.snd.vol.beep, &conf.snd.vol.tape, &conf.snd.vol.ay, &conf.snd.vol.gs,
 		&conf.snd.vol.sdrv, &conf.snd.vol.saa};
 	for (int i = 0; i < SND_CH_COUNT; i++)

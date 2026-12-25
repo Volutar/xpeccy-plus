@@ -46,7 +46,7 @@ enum {
 #define CVF_LOCAL	2	// this computer's, as every folder and file: set in the Console alone, not by --exec, a script or
 				// the port, as in xconf_import()
 #define CVF_ANY		4	// CVT_LIST: other values too, set() looks at them
-#define CVF_LOCK	8	// the emulation thread reads it: written under emu_lock
+#define CVF_LOCK	8	// the emulation thread reads it: written under emu_lock (not where the setter takes it)
 
 struct xConVar {
 	QString name;

@@ -128,7 +128,7 @@ static void video_vars() {
 	yn("video.ratio", "VIDEO keepratio", "Keep the aspect ratio, or stretch to fill", CV_IO(conf.vid.keepRatio), CVA_WINDOW);
 	yn("video.integerscale", "VIDEO integerscale", "Scale by whole pixels only", CV_IO(conf.vid.intScale), CVA_WINDOW);
 	word("video.border", "VIDEO border", "Border size", brdModeTab, []() -> double {return conf.vid.border;},
-		[](double v) {vid_set_border_mode(int(v));}, CVA_WINDOW, CVF_LOCK);
+		[](double v) {vid_set_border_mode(int(v));}, CVA_WINDOW);
 	yn("video.crisptext", "VIDEO smalltext", "Redraw small text sharper", CV_IO(conf.vid.smallText), CVA_CRISP);
 	// the config's 0..50, in percent as Options and the hotkey say it
 	num("video.antiflicker", "VIDEO noflick", "Anti-flicker strength, %", 0, 100, []() -> double {return noflic * 2;},
@@ -377,6 +377,8 @@ static void osd_vars() {
 // a machine with a pick of its own goes on with it
 #define OWN_NOTE	"This machine keeps the one set for it in Options"
 
+// No CVF_LOCK: snd_vol_heard() and xm_snd_apply() take it themselves. The master volume, Mute and the
+// cuts are a number each, read by itself, by the sound's thread as well, which has no such lock.
 static void sound_vars() {
 	yn("sound.enabled", "SOUND enabled", "Sound", CV_IO(conf.snd.enabled));
 	num("sound.volume", "SOUND volume.master", "Master volume, %", 0, 100, CV_IO(conf.snd.vol.master), CVA_ACTIONS);
@@ -385,9 +387,9 @@ static void sound_vars() {
 	for (int i = 0; i < SND_CH_COUNT; i++) {
 		const QString ch = snd_ch_key(i);
 		num("sound.volume." + ch, "SOUND volume." + ch, QString("%0 volume, %").arg(devs[i]), 0, SND_VOL_MAX,
-			[i]() -> double {return conf.snd.lev[i];}, [i](double v) {conf.snd.lev[i] = int(v); snd_vol_heard();}, CVA_NONE, CVF_LOCK);
+			[i]() -> double {return conf.snd.lev[i];}, [i](double v) {conf.snd.lev[i] = int(v); snd_vol_heard();});
 		yn("sound.mute." + ch, "SOUND mute." + ch, QString("Mute %0").arg(devs[i]),
-			[i]() -> double {return !conf.snd.heard[i];}, [i](double v) {conf.snd.heard[i] = !v; snd_vol_heard();}, CVA_NONE, CVF_LOCK);
+			[i]() -> double {return !conf.snd.heard[i];}, [i](double v) {conf.snd.heard[i] = !v; snd_vol_heard();});
 	}
 	yn("sound.lowcut", "SOUND dc.filter", "Low cut (DC)", CV_IO(conf.snd.vol.dc));
 	yn("sound.highcut", "SOUND filter", "High cut (anti-alias)", CV_IO(conf.snd.filter));
@@ -396,7 +398,7 @@ static void sound_vars() {
 			for (int t = BEEP_LINE; t < BEEP_ALL; t++) res << snd_board_name(t);
 			return res;
 		}, []() {return QString(snd_board_name(conf.snd.all.board));},
-		[](const QString& s) {conf.snd.all.board = snd_board_named(s.toStdString()); xm_snd_apply(); return QString();}, CVA_NONE, CVF_LOCK)
+		[](const QString& s) {conf.snd.all.board = snd_board_named(s.toStdString()); xm_snd_apply(); return QString();})
 		.note = []() {return QString((conf.snd.own.board != SND_GLOBAL) ? OWN_NOTE : "");};
 	pick("sound.psg.layout", "SOUND psg.layout", "PSG stereo layout", []() {
 			QStringList res("machine");
@@ -407,8 +409,8 @@ static void sound_vars() {
 			conf.snd.all.lay = (s == "machine") ? LAY_MACHINE : xm_lay_named(s.toStdString(), LAY_MACHINE);
 			xm_snd_apply();
 			return QString();
-		}, CVA_NONE, CVF_LOCK).note = []() {return QString((conf.snd.own.lay != SND_GLOBAL) ? OWN_NOTE : "");};
-	num("sound.separation", "SOUND separation", "Stereo width, %", 0, 100, CV_IO_THEN(conf.snd.sep, xm_snd_apply()), CVA_NONE, CVF_LOCK);
+		}).note = []() {return QString((conf.snd.own.lay != SND_GLOBAL) ? OWN_NOTE : "");};
+	num("sound.separation", "SOUND separation", "Stereo width, %", 0, 100, CV_IO_THEN(conf.snd.sep, xm_snd_apply()));
 	pick("sound.output", "SOUND soundsys", "Sound output", []() {
 			QStringList res;
 			for (int i = 0; sndTab[i].name; i++) res << sndTab[i].name;

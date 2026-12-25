@@ -521,11 +521,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				}
 				break;
 			case XCUT_NOFLICK:
-				if (noflic < 15)
-					noflic = 25;
-				else if (noflic < 35)
-					noflic = 50;
-				else noflic = 0;
+				emu_lock();		// the emulation thread mixes frames by it
+				noflic = (noflic < 15) ? 25 : (noflic < 35) ? 50 : 0;
+				emu_unlock();
 				saveConfig();
 				setMessage(QString(" noflick %0% ").arg(noflic * 2), 3.0, OSDT_NOFLICK);
 				break;
