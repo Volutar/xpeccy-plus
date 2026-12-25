@@ -196,7 +196,8 @@ open [DRIVE:] PATH
 
 A session (`.xdbg`) may name the machine (`machine zx128` - the id Options and `-m` use) and the
 images in it: `open PATH` for the tape or a cartridge, `open A: PATH` to `open D: PATH` for a
-disk drive. A relative path is relative to the session file. Load session switches to the
+disk drive. If several are named, the game runs from the last. A relative path is relative to
+the session file. Load session switches to the
 machine and puts the images in (nothing is started), then reads the rest; a label file with
 these lines ignores them. An image on another computer goes in only if the user agrees, unless
 they already use that shared folder. A Windows shortcut (`.lnk`) is not opened.

@@ -8,6 +8,7 @@
 #include "../../../src/xcore/xcore.h"
 #include "../../../src/xcore/dbgtext.h"
 #include "../../../src/xcore/watches.h"
+#include "../../../src/xcore/saves.h"
 #include "../../../src/libxpeccy/cpu/Z80/z80.h"
 
 xConfig conf;
@@ -28,6 +29,9 @@ int str_num(QString str, bool* ok) {
 }
 void emu_lock() {}
 void emu_unlock() {}
+static QString gameImage;		// the game that runs
+xGame game_now() { xGame g; g.image = gameImage; return g; }
+bool same_image(const QString& a, const QString& b) { return a == b; }
 static QList<xWatch> watchList;		// the Watcher's
 const QList<xWatch>& watches_list() { return watchList; }
 void watches_put(const QList<xWatch>& w) { watchList = w; }
@@ -400,6 +404,26 @@ int main(int argc, char** argv) {
 		&& stext.contains("\ncomment 02:0003 jump table\\nstarts here\n"));
 	check("a session's watches", stext.contains("\nwatch \"[SP] + 2\" word signed shown name \"Name \\\"with\\\" quotes\"\n")
 		&& stext.contains("\nwatch ram \"0x14000\" dump hex shown\n") && stext.contains("\nwatch rom \"START\" byte decimal name \"name\"\n"));
+	// two disks, the game on A: its line is the last one
+	char pathA[] = "/disks/game.trd", pathB[] = "/disks/data.trd";
+	Floppy* flpA = comp->dif->flp[0];
+	Floppy* flpB = comp->dif->flp[1];
+	flpA->path = pathA; flpB->path = pathB;
+	flpA->insert = 1; flpB->insert = 1;
+	const QString two = temp.filePath("two.xdbg");
+	auto drives = [&](const char* game) {
+		gameImage = game;
+		session_save(two, false, true);
+		QString m;
+		QStringList files, res;
+		session_media(two, &m, &files);
+		foreach(const QString& f, files) res.append(f.section('\t', 0, 0));
+		return res.join(',');
+	};
+	check("the game's image is the last a session opens", (drives(pathA) == "1,0") && (drives(pathB) == "0,1") && (drives("") == "0,1"));
+	flpA->path = nullptr; flpB->path = nullptr;
+	flpA->insert = 0; flpB->insert = 0;
+	gameImage.clear();
 	watchList = {watch(0, "HL", WSZ_BYTE, WFM_HEX, true, "")};
 	const QStringList other = watchLines();
 	loadLabels(sess.toLocal8Bit().constData());

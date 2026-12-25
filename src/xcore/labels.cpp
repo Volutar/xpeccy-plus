@@ -3,6 +3,7 @@
 #include "pathways.h"
 #include "dbgtext.h"
 #include "watches.h"
+#include "saves.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -1738,15 +1739,24 @@ int session_save(const QString& path, bool machine, bool images) {
 	if (machine && !conf.macId.empty()) out.append(QString("machine %1\n").arg(QString::fromLocal8Bit(conf.macId.c_str())).toUtf8());
 	if (images) {
 		auto named = [](const char* raw) {return raw && raw[0];};
+		// the game's own image goes last: the last one put in is the game, and the watches are its
+		const QString game = game_now().image;
+		QByteArray own;
+		auto open = [&](const QString& drive, const char* raw) {
+			const QByteArray line = QString("open %1%2\n").arg(drive, session_path_text(path, raw)).toUtf8();
+			if (own.isEmpty() && !game.isEmpty() && same_image(game, QString::fromLocal8Bit(raw))) own = line;
+			else out.append(line);
+		};
 		if (named(comp->tape->path) && comp->tape->blkCount)
-			out.append(QString("open %1\n").arg(session_path_text(path, comp->tape->path)).toUtf8());
+			open(QString(), comp->tape->path);
 		for (int i = 0; i < 4; i++) {
 			Floppy* flp = comp->dif->flp[i];
 			if (flp->insert && named(flp->path))
-				out.append(QString("open %1: %2\n").arg(QChar('A' + i)).arg(session_path_text(path, flp->path)).toUtf8());
+				open(QString("%1: ").arg(QChar('A' + i)), flp->path);
 		}
 		if (named(comp->slot->path))
-			out.append(QString("open %1\n").arg(session_path_text(path, comp->slot->path)).toUtf8());
+			open(QString(), comp->slot->path);
+		out.append(own);
 	}
 	int lost = 0;
 	if (conf.curlabset) {
