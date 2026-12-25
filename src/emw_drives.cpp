@@ -810,7 +810,14 @@ void MainWin::hddOpen(int dev, bool dir) {
 		? QFileDialog::getExistingDirectory(this, "Folder to use as the disk", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
 		: QFileDialog::getOpenFileName(this, "Hard disk image", "", "All files (*)", NULL, QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite);
 	pause(false, PR_FILE);
-	if (!path.isEmpty()) driveOp([dev, path]() {ide_mount(conf.zx->ide, dev, path);});
+	if (path.isEmpty()) return;
+	driveOp([dev, path]() {ide_mount(conf.zx->ide, dev, path);});
+	const ATADev* ata = (dev == IDE_SLAVE) ? conf.zx->ide->slave : conf.zx->ide->master;
+	if (ata->image) openedSay((dev == IDE_SLAVE) ? "hard disk 2" : "hard disk 1", path);
+}
+
+void MainWin::cardSay(int card, const QString& path) {
+	if (sd_card(conf.zx, card)->image) openedSay((card < 0) ? QString("SD card") : QString("divMMC card %0").arg(card + 1), path);
 }
 
 void MainWin::sdcOpen(int card, bool dir) {
@@ -820,10 +827,12 @@ void MainWin::sdcOpen(int card, bool dir) {
 		? QFileDialog::getExistingDirectory(this, "Folder to use as the card", "", QFileDialog::DontUseNativeDialog | QFileDialog::ShowDirsOnly)
 		: QFileDialog::getOpenFileName(this, "SD card image", "", "All files (*)", NULL, QFileDialog::DontUseNativeDialog);
 	pause(false, PR_FILE);
-	if (!path.isEmpty()) driveOp([card, path]() {
+	if (path.isEmpty()) return;
+	driveOp([card, path]() {
 		sdc_mount(sd_card(conf.zx, card), path);
 		xm_next_card();		// one the Next cannot boot from is set aside
 	});
+	cardSay(card, path);
 }
 
 static bool copy_tree(const QString& src, const QString& dst) {
@@ -894,6 +903,7 @@ void MainWin::sdcNewEsx(int card) {
 		sdc_mount(sd_card(conf.zx, card), path);
 		xm_power_cycle();
 	});
+	cardSay(card, path);
 }
 
 // What the image in a hard disk is. The geometry comes from the image and is

@@ -3445,7 +3445,10 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 	const bool screen = !fpath.isEmpty() && file_is_screen(comp, fpath, id);
 	if (screen && !comp->flgDBG) {
 		if (held) pause(false, PR_FILE);
-		if (viewOpen(fpath)) recent_add(fpath);
+		if (viewOpen(fpath)) {
+			recent_add(fpath);
+			openedSay(media_place(fpath, id, drv), fpath);
+		}
 		return;
 	}
 	// cheats only fill their window: nothing is reset, replaced or started
@@ -3498,6 +3501,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		if (err == ERR_OK) {
 			mediaOpened(fpath, id, drv, run, pinned, from, media_to_drive(comp, fpath, id));
 			if (!note.isEmpty()) setMessage(note);
+			else openedSay(media_place(fpath, id, drv), fpath);
 		}
 		media_autorun(comp, run);
 		// its reset starts the game, not ends it
@@ -3523,6 +3527,11 @@ QString MainWin::mediaIn(int id, int drv) {
 	Computer* comp = conf.zx;
 	const char* raw = (id == FG_TAPE) ? comp->tape->path : comp->dif->flp[((drv < 0) ? 0 : drv) & 3]->path;
 	return QString::fromLocal8Bit(raw ? raw : "");
+}
+
+// What the user opened and where it went, for the Console alone: the name without its folder
+void MainWin::openedSay(const QString& where, const QString& path) {
+	osdLog.say(QString("%0: %1").arg(where, arc_name(QDir::cleanPath(path))), OSDL_MESSAGE);
 }
 
 // An image is in: Recent has it, and it is the game - its .pad, its pokes, its quick saves
@@ -3574,6 +3583,7 @@ void MainWin::mountMedia(const QString& path, int id, int drv, bool pinned, cons
 		if (err != ERR_OK) return;
 		mediaOpened(path, id, drv, AR_MOUNT, pinned, from, job->disk);
 		if (!note.isEmpty()) setMessage(note);
+		else openedSay(media_place(path, id, drv), path);
 		if (drv < 1) game_restamp();
 		emit s_tape_upd(conf.zx->tape);
 		if (diskWin->isVisible()) diskWin->refresh();
@@ -6355,7 +6365,9 @@ void MainWin::openSession(const QString& session, const QString& machine, const 
 		x_media_replaced();
 		int err = load_file(comp, loc.data(), FG_ALL, d);
 		emu_unlock();
-		if (err == ERR_OK) mediaOpened(path, FG_ALL, d, AR_MOUNT, true, QString(), media_to_drive(comp, path, FG_ALL));
+		if (err != ERR_OK) continue;
+		mediaOpened(path, FG_ALL, d, AR_MOUNT, true, QString(), media_to_drive(comp, path, FG_ALL));
+		openedSay(media_place(path, FG_ALL, d), path);
 	}
 	if (!images.isEmpty()) emit s_tape_upd(conf.zx->tape);
 }

@@ -217,6 +217,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool hasSides(int src);
 		QString mediaIn(int id, int drv);
 		void mediaThread(std::function<void()> work, std::function<void()> done);
+		void openedSay(const QString& where, const QString& path);
 		void mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk);
 		void padGame(const QString&);		// an image opened: player 1 takes its .pad, or its own table back
 		bool openCheats(const QString&);	// a .pok, into the Cheats window
@@ -254,6 +255,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void tapeEject();
 		void hddOpen(int, bool);
 		void hddProps(int);
+		void cardSay(int card, const QString& path);
 		void sdcOpen(int, bool);
 		void sdcNewEsx(int);
 		void fillCardMenu(QMenu*, int);

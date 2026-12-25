@@ -152,6 +152,8 @@ typedef struct {
 // into drive A, a tape or a snapshot is the game the quick saves are of
 void media_opened(const QString& path, int id, int drv, int run, bool pinned, bool newGame = true);
 xMediaOpen media_last_open();
+// where a file opened goes: "tape", "disk A", "snapshot"
+QString media_place(const QString& path, int id, int drv);
 // a snapshot loaded since the last call, empty when none
 QString file_take_snapshot();
 // the last recording opened for playback

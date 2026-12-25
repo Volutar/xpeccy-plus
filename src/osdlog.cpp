@@ -320,8 +320,9 @@ void OsdLog::drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal d
 // ------------------------------------------------------------- the line typed
 
 void OsdLog::say(const QString& text, int kind) {
-	if (kind == OSDL_ECHO) takeLog();
-	push(Line(text, kind, kind != OSDL_ECHO));
+	const bool timed = (kind == OSDL_ECHO) || (kind == OSDL_MESSAGE);
+	if (timed) takeLog();
+	push(Line(text, kind, !timed));
 }
 
 void OsdLog::restate(const QString& was, const QString& now) {
