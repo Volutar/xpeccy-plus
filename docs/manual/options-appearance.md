@@ -43,6 +43,7 @@ the **Options** window, and **Cancel** puts the indicators back as they were:
 | **Messages** | what Xpeccy+ has just done, bottom left: "size x3", "quick save" and so on, up to five at a time. The [Console](tools.md#console) lists them even with this off |
 | **Snow notice** | the message, falling snow and blinking snowflake when a game causes ULA snow, and the snowflake while it snows on (see [When a game snows](ula-snow-floating-bus.md#when-a-game-snows)); the snow itself stays |
 | **Fade out** | signs and messages fade away instead of vanishing at once |
+| **Icon size** | the size of the signs: **16 x 16**, **24 x 24**, or **Auto (follow scale)** - 16 x 16 in a 1x window and 24 x 24 in a larger one. The signs in the top right corner get smaller and larger with them |
 
 **Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** and **CPU clock** are drawn on the
 picture only while the status bar is hidden. While the status bar is shown, they are in the
@@ -50,9 +51,12 @@ status bar instead (see [Status bar](main-window.md#status-bar)). In fullscreen 
 bar is hidden, so there they are drawn over the picture.
 
 The signs stand in a column on the left. A sign stays for half a second after what it shows is
-over. In a 1x window the signs are smaller. While sound is recorded to a WAV file, a blue
+over. While sound is recorded to a WAV file, a blue
 wave stands in the column too.
 
 A sign in the top right corner also shows the speed mode, as on a video recorder: pause,
 rewind with how many seconds back, fast mode, fast forward or slow motion (see
 [Speed and time](time.md)).
+
+**View > Indicators and OSD** hides all of this at once (see
+[Indicators and OSD](view.md#indicators-and-osd)).

@@ -296,6 +296,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Menu Bar | - | - |
 | Virtual Keyboard | Alt+K | Alt+K |
 | Watches | - | - |
+| Indicators and OSD | - | - |
 
 ### Input
 

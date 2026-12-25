@@ -565,3 +565,15 @@ while they are pressed. It is marked **EXPERIMENTAL** in the menu.
 
 **View > Watches** shows and hides the values from memory that you put over the picture in the
 Watcher: lives, ammo, a timer. See [Over the picture](debugger-watcher.md#over-the-picture).
+
+## Indicators and OSD
+
+```{index} Indicators and OSD, OSD; hiding all
+```
+
+**View > Indicators and OSD** hides everything Xpeccy+ draws over the picture at once, and
+brings it back: the [indicators](options-appearance.md#indicators-on-the-picture), the pause
+and recording signs, the messages, the watches and the input overlay. What is on in their own
+settings stays as you set it. The [Console](tools.md#console) still lists the messages, and
+the marks of the players in netplay stay. You can give it a hotkey on the **Hotkeys** page of
+**Options**; it has no key by default.
