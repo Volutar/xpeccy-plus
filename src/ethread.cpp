@@ -92,14 +92,12 @@ static struct {
 	int stride = 0;
 	int x0 = 0, y0 = 0;	// the screen in that part, pixels and lines
 	int mode = 0;
-	bool made = false;	// cells and marked hold its marks
-	int marked = 0;
-	unsigned char cells[STXT_CELLS];
-} mixPic;
-// Crisp Text's marks of the copy (frame_mix_cells), and whether there are any
-static unsigned char shownCells[STXT_CELLS];
-static bool shownMarked = false;
-static const unsigned char* lockedCells = nullptr;		// of the picture the lock gave
+	bool made = false;	// cells hold its marks
+	std::vector<uint8_t> cells;	// empty: none
+} mixPic;		// under shownGuard
+static std::vector<uint8_t> shownCells;		// the copy's marks, empty: none
+static const std::vector<uint8_t> noCells;
+static const std::vector<uint8_t>* lockedCells = &noCells;		// of the picture the lock gave
 // antiflicker left to the look, for the frame being finished: see the mixing
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
@@ -122,23 +120,27 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // fast mode and fast forward make frames far quicker than anyone looks at them
 #define SHOWN_FAST_NS 10000000LL
 
-// The cells of bufimg where antiflicker mixed different shapes, null: none. Made when first asked for:
-// the history scrMix() keeps still ends with that frame
-const unsigned char* frame_mix_cells() {
-	if (mixPic.swaps != bufSwaps) return nullptr;
+// The marks of bufimg, under shownGuard. Made when first asked for, as Crisp Text may be turned on over a
+// held picture: the history scrMix() keeps still ends with its frame
+static const std::vector<uint8_t>& mix_cells() {
+	if ((mixPic.swaps != bufSwaps) || !stxt_screen(conf.zx->vid)) return noCells;
 	if (!mixPic.made) {
-		mixPic.marked = scrMixCells(bufimg + mixPic.offset, mixPic.stride, mixPic.x0, mixPic.y0, mixPic.mode, mixPic.cells);
+		mixPic.cells.resize(MIX_CELLS);
+		if (!scrMixCells(bufimg + mixPic.offset, mixPic.stride, mixPic.x0, mixPic.y0, mixPic.mode, mixPic.cells.data()))
+			mixPic.cells.clear();
 		mixPic.made = true;
 	}
-	return mixPic.marked ? mixPic.cells : nullptr;
+	return mixPic.cells;
 }
 
-bool frame_mixed() {
-	return mixPic.swaps == bufSwaps;
+std::vector<uint8_t> frame_mix_cells() {
+	QMutexLocker lock(&shownGuard);
+	return mix_cells();
 }
 
-void frame_mixed_back() {
-	mixPic.swaps = bufSwaps;
+void frame_mix_back(int swaps) {
+	QMutexLocker lock(&shownGuard);
+	if (mixPic.swaps == swaps) mixPic.swaps = bufSwaps;
 }
 
 // the copy before has the shown one's shape
@@ -160,9 +162,7 @@ static void publish(bool made, bool keepPrev = false) {
 	memcpy(shownImg.data(), bufimg, size);
 	shownMask.resize(vidLayerMask ? size / 4 : 0);
 	if (vidLayerMask) memcpy(shownMask.data(), vid_mask_of(bufimg), size / 4);
-	const unsigned char* cells = conf.vid.smallText ? frame_mix_cells() : nullptr;
-	shownMarked = (cells != nullptr);
-	if (cells) memcpy(shownCells, cells, STXT_CELLS);
+	shownCells = mix_cells();
 	shownSwaps = bufSwaps;
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
@@ -311,11 +311,11 @@ const unsigned char* frame_shown_lock() {
 	shownGuard.lock();
 	if (conf.emu.pause || !frame_copy_fits()) {
 		lockedMask = vidLayerMask ? vid_mask_of(bufimg) : nullptr;
-		lockedCells = conf.vid.smallText ? frame_mix_cells() : nullptr;
+		lockedCells = &mix_cells();
 		return bufimg;
 	}
 	lockedMask = shownMask.empty() ? nullptr : shownMask.data();
-	lockedCells = shownMarked ? shownCells : nullptr;
+	lockedCells = &shownCells;
 	return shownImg.data();
 }
 
@@ -323,8 +323,8 @@ const unsigned char* frame_shown_mask() {
 	return lockedMask;
 }
 
-const unsigned char* frame_shown_cells() {
-	return lockedCells;
+const std::vector<uint8_t>& frame_shown_cells() {
+	return *lockedCells;
 }
 
 void frame_shown_unlock() {
@@ -338,7 +338,7 @@ const unsigned char* frame_prev_lock() {
 	const bool mixes = conf.vid.shdRaw && (noflic > 0) && (shownNums.blend > 0);
 	if (prevOk && mixes && (shownSwaps == bufSwaps) && frame_copy_fits()) {
 		lockedMask = prevMask.empty() ? nullptr : prevMask.data();
-		lockedCells = nullptr;		// kept for a look that mixes itself: not mixed here
+		lockedCells = &noCells;		// kept for a look that mixes itself: not mixed here
 		return prevImg.data();
 	}
 	shownGuard.unlock();
@@ -1282,12 +1282,17 @@ void xThread::emuCycle(Computer* comp) {
 			frameBlendAdaptive = (noflicMode == AF_2C_ADAPTIVE) || (noflicMode == AF_3C_ADAPTIVE);
 			if (mixing && !raw) {
 				const uint32_t* ahead = ahead_ok ? af_look_ahead(comp, shown + 1, k - shown) : NULL;
-				scrMix(pscr, (unsigned char*)af_crop(comp->vid),
+				unsigned char* crop = (unsigned char*)af_crop(comp->vid);
+				shownGuard.lock();
+				mixPic.swaps = -1;		// the history its marks are made of changes
+				shownGuard.unlock();
+				scrMix(pscr, crop,
 					comp->vid->vsze.x * 2, comp->vid->vsze.y, bytesPerLine,
 					noflic / 100.0, noflicGamma, noflicMode, !ffwd && (conf.vid.fcount != mixFrame + 1), ahead);
 				mixFrame = conf.vid.fcount;
+				QMutexLocker lock(&shownGuard);
 				mixPic.swaps = bufSwaps;
-				mixPic.offset = comp->vid->lcut.y * bytesPerLine + comp->vid->lcut.x * 8;
+				mixPic.offset = crop - bufimg;
 				mixPic.stride = bytesPerLine;
 				mixPic.x0 = (comp->vid->bord.x - comp->vid->lcut.x) * 2;
 				mixPic.y0 = comp->vid->bord.y - comp->vid->lcut.y;

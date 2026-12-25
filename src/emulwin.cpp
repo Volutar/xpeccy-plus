@@ -5844,7 +5844,7 @@ bool MainWin::viewDraw() {
 	const int nodrawNext = comp->vid->nodrawNext;
 	if (!scrView.shown && scrView.under.isEmpty()) {
 		scrView.under = QByteArray((const char*)bufimg, bufSize);
-		scrView.underMixed = frame_mixed();
+		scrView.underSwaps = bufSwaps;
 	}
 	const int tape = comp->tape->on;	// the tape stands: its signal is not in the state
 	comp->tape->on = 0;
@@ -5914,7 +5914,7 @@ void MainWin::viewEnd() {
 	if (scrView.under.size() == bufSize) {
 		emu_lock();
 		memcpy(bufimg, scrView.under.constData(), bufSize);
-		if (scrView.underMixed) frame_mixed_back();
+		frame_mix_back(scrView.underSwaps);
 		publishHeld(true);
 		emu_unlock();
 		presentFrame();
