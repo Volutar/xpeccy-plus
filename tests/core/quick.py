@@ -43,7 +43,7 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             picture of a machine without snow, the machine as with it
   tsuline   tsuline-bench: what TSConf's sprites and tiles have time for in a line, over random lines -
             the sums of the dots the original Verilog puts out (core/tsuline/README.md)
-  savefail  savefail-bench: every saver on a file that takes no bytes - the error, the disk or tape
+  savefail  savefail-bench: the savers on a file that takes no bytes - the error, the disk or tape
             still changed, the old file whole, nothing left beside; HDD and SD sectors not taken
   vrecfit   vrecfit-bench: the video recorder's sound fitted to the pictures - a stream cut unevenly
             at frame ends stays the stream, host-timed frames stretched to their time

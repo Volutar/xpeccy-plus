@@ -137,7 +137,7 @@ libxpeccy as a static library and the benches in `core/` against it, into
   bytes decoded back, the pulse lengths a loader measures, and a TAP -> WAV -> TAP round trip.
   Its `bounds` section reads what `core/tape/mkbounds.py` writes, damaged or oversized TAP,
   TZX, PZX and WAV files, and checks every tape stays within the readers' caps.
-- **savefail** - every saver of the core on a file that takes no bytes, as on a full disk or a
+- **savefail** - the savers of the core (all but +3DOS files off a disk) on a file that takes no bytes, as on a full disk or a
   stick pulled out: the error comes back, the disk or tape is still changed, the old file is
   whole and nothing is left beside it. Also a sector an HDD or SD card image did not take.
 - **pok** - the `.pok` reader over the hand-made files in `core/pok/files` (line ends,

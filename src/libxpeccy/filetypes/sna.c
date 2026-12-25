@@ -262,7 +262,7 @@ int saveSNA(Computer* comp, const char* name, int drv) {
 	if (!snaCanSave(comp)) return ERR_SNAP_NEXT;
 	xFileOut out;
 	FILE* file = fout_open(&out, name, 0);
-	if (!file) return out.err;
+	if (!file) return ERR_CANT_WRITE;
 	unsigned char bnk, i;
 	int sna48 = (comp->mem->ramSize < MEM_128K) ? 1 : 0;
 	// A 48K snapshot has nowhere to keep the pc, so it goes on the machine's

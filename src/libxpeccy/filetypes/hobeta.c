@@ -63,7 +63,7 @@ void hobeta_head(TRFile dsc, unsigned char* buf) {
 int saveHobeta(TRFile dsc,char* data,const char* name) {
 	xFileOut out;
 	FILE* file = fout_open(&out, name, 0);
-	if (!file) return out.err;
+	if (!file) return ERR_CANT_WRITE;
 	unsigned char buf[HOB_HEAD_SIZE];
 	hobeta_head(dsc, buf);
 	fwrite((char*)buf, HOB_HEAD_SIZE, 1, file);

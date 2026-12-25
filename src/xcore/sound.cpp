@@ -1905,7 +1905,7 @@ int snd_wav_open(const char* path) {
 		conf.snd.wavout = 1;
 		wavRate = conf.snd.rate;
 	} else {
-		res = ERR_CANT_OPEN;
+		res = ERR_CANT_WRITE;
 	}
 	return res;
 }

@@ -1281,7 +1281,7 @@ void vrWriter::run() {
 			tail = (tail + enc.readAllStandardError()).right(VR_TAIL);
 			if (!ok || (enc.state() != QProcess::Running)) {
 				ok = false;
-				vr_fail(" video: FFmpeg stopped, see the log ");
+				if (wavOk) vr_fail(" video: FFmpeg stopped, see the log ");
 			}
 		}
 		delete job;

@@ -1243,12 +1243,8 @@ struct {
 // what is near #ff00ff (each channel within this) is clear: art resized blurs its edge
 const int kMagentaNear = 16;
 
-bool writeBytes(const QString& path, const QByteArray& text) {
-	return file_put(path, text);
-}
-
 bool writeJson(const QString& path, const QJsonObject& o) {
-	return writeBytes(path, QJsonDocument(o).toJson(QJsonDocument::Indented));
+	return file_put(path, QJsonDocument(o).toJson(QJsonDocument::Indented));
 }
 
 // a picture's reader let take what BEZEL_PIC_MOST lets in (Qt 6 stops at 256 MB: a big
@@ -1530,7 +1526,7 @@ bool overlayUndo() {
 			QFile::remove(skinPath(it.key(), "png"));
 			bezel_reset(it.key());
 		} else {
-			if (!writeBytes(json, it.value()))
+			if (!file_put(json, it.value()))
 				xlog(XLG_CONF, XLL_WARN, "bezel: the overlay %s could not be put back", it.key().toLocal8Bit().constData());
 		}
 	}

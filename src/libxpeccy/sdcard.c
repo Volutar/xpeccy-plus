@@ -271,12 +271,7 @@ int sdcWrSector(SDCard* sdc) {
 	}
 	if ((sdc->addr < sdc->maxlba) && sdc->file) {
 		x_media_writes++;
-		if (!x_sector_put(sdc->file, (long long)sdc->addr << 9, sdc->buf.data + 1, 512)) {
-			if (!(x_media_failed & XMF_SDC))
-				xlog(XLG_DISK, XLL_ERROR, "sd card: can't write block %u of %s", sdc->addr, sdc->image);
-			x_media_failed |= XMF_SDC;
-			return 0;
-		}
+		if (!x_sector_put(sdc->file, (long long)sdc->addr << 9, sdc->buf.data + 1, 512, XMF_SDC, sdc->image)) return 0;
 		if (sdc_written) sdc_written(sdc, sdc->addr);
 	}
 	return 1;

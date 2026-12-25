@@ -1,7 +1,6 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <fstream>
-#include <mutex>
 #include <stdio.h>
 
 #include <QtCore>
@@ -287,11 +286,9 @@ int snd_board_named(const std::string& val) {
 }
 
 // Not said here: the settings are saved from anywhere, a menu open or the machine held
-static std::mutex confMtx;
-static QMap<QString, bool> confFail;	// the files that could not be written: true once told
+static QMap<QString, bool> confFail;	// the files that could not be written: true once told (the window's thread only)
 
 bool conf_done(const QString& path, bool ok) {
-	std::lock_guard<std::mutex> lk(confMtx);
 	if (ok) {
 		confFail.remove(path);
 		return true;
@@ -302,12 +299,10 @@ bool conf_done(const QString& path, bool ok) {
 }
 
 void conf_retell() {
-	std::lock_guard<std::mutex> lk(confMtx);
 	confFail.clear();
 }
 
 bool conf_news() {
-	std::lock_guard<std::mutex> lk(confMtx);
 	bool fresh = false;
 	for (bool& told : confFail) {
 		if (!told) fresh = true;
@@ -321,13 +316,14 @@ bool conf_put(const QString& path, const QByteArray& data, int flags) {
 }
 
 bool conf_put(const std::string& path, const void* data, int len) {
-	return conf_done(QString::fromLocal8Bit(path.c_str()), fout_put(path.c_str(), data, len, 0) == ERR_OK);
+	return conf_put(QString::fromLocal8Bit(path.c_str()), QByteArray((const char*)data, len));
 }
 
 bool saveConfig() {
 	xFileOut out;
+	const QString path = QString::fromLocal8Bit(conf.path.confFile.c_str());
 	FILE* cfile = fout_open(&out, conf.path.confFile.c_str(), 0);
-	if (!cfile) return conf_done(QString::fromLocal8Bit(conf.path.confFile.c_str()), false);
+	if (!cfile) return conf_done(path, false);
 
 	fprintf(cfile,"[GENERAL]\n\n");
 	fprintf(cfile, "schema = 4\n");
@@ -723,7 +719,7 @@ bool saveConfig() {
 	}
 
 	xm_save_media(cfile);
-	const bool ok = conf_done(QString::fromLocal8Bit(conf.path.confFile.c_str()), fout_close(&out) == ERR_OK);
+	const bool ok = conf_done(path, fout_close(&out) == ERR_OK);
 	look_store_save();
 	bezel_store_save();
 	return ok;

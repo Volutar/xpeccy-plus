@@ -87,7 +87,7 @@ int saveTAP(Computer* comp, const char* name, int drv) {
 	}
 	xFileOut out;
 	FILE* file = fout_open(&out, name, FOUT_SYNC);
-	if (!file) return out.err;
+	if (!file) return ERR_CANT_WRITE;
 
 	TapeBlockInfo inf;
 	unsigned char blockData[0x10000];

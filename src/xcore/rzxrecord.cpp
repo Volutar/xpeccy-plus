@@ -73,23 +73,11 @@ static int rr_version(int part) {
 	return QString(XVERSION_BASE).split('.').value(part).toInt();
 }
 
-// Written to a file of its own and then put in place, so an autosave cut short
-// leaves the last one whole.
+// An autosave cut short leaves the last one whole (fout_put)
 static int rr_write(rzxRecImage* img, const QString& path, const QByteArray& custom, bool finalize = false) {
-	QString part = path + ".part";
-	QFile::remove(part);		// a link of that name would be written through
-	int err = ERR_CANT_OPEN;
-	if (!path_taken(part)) {
-		err = rzx_rec_image_write(img, part.toLocal8Bit().constData(), XPRODUCT,
-			rr_version(0), rr_version(1), custom.constData(), finalize ? 1 : 0);
-	}
+	int err = rzx_rec_image_write(img, path.toLocal8Bit().constData(), XPRODUCT,
+		rr_version(0), rr_version(1), custom.constData(), finalize ? 1 : 0);
 	rzx_rec_image_free(img);
-	if (err == ERR_OK) {
-		QFile::remove(path);
-		if (!QFile::rename(part, path)) err = ERR_CANT_OPEN;
-	} else {
-		QFile::remove(part);
-	}
 	return err;
 }
 
@@ -108,6 +96,8 @@ QString rzxr_suggest() {
 int rzxr_start(Computer* comp, const QString& path) {
 	if (rzxr_on()) return ERR_OK;
 	rr_join_writer();
+	const QFileInfo old(path);		// told now, not after an hour's play
+	if (old.exists() && !old.isWritable()) return ERR_CANT_WRITE;
 	szx_set_machine(conf.macId.c_str());
 	int err;
 	if (comp->rzx.play) {			// what was played is kept, and the recording goes on

@@ -5,7 +5,8 @@
 //	<saver>		an old file is there: the error comes back, the old file is whole, nothing
 //			is left beside it, a disk or a tape is still changed and keeps its name;
 //			then a save elsewhere, and one over the old file: whole, the medium saved
-//	file/*		the file itself: a name taken beside it, a read-only one, a link
+//	file/*		the file itself: a name taken beside it, one held or locked by another program, a
+//			read-only one, a link, a long path. What a system has no way to try is said to stderr
 //	sector/*	a sector of an HDD and of an SD card image not taken: the machine is told
 //
 //	savefail-bench TMPDIR
@@ -56,6 +57,10 @@ static void break_file(FILE* file) {
 	dup2(fd[1], fileno(file));
 	close(fd[1]);
 #endif
+}
+
+static void skipped(const char* what) {
+	fprintf(stderr, "savefail: not checked here: %s\n", what);
 }
 
 static char* in_dir(const char* name) {
@@ -214,12 +219,22 @@ static void files(void) {
 	check("a name taken beside it: saved", fout_put(a, "new", 3, FOUT_SYNC) == ERR_OK && holds(a, "new"));
 	check("...and that file left alone", holds(part, "somebody's"));
 	remove(part);
-	check("a folder that is not there: an error", fout_put(in_dir("no/such.bin"), "new", 3, 0) == ERR_CANT_OPEN);
+	check("a folder that is not there: an error", fout_put(in_dir("no/such.bin"), "new", 3, 0) == ERR_CANT_WRITE);
+	char fresh[4096];
+	snprintf(fresh, sizeof(fresh), "%s/fresh.bin", dir);
+	fout_hook = break_file;
+	int cut = fout_put(fresh, "new", 3, 0);
+	fout_hook = NULL;
+	check("a new file not written: an error, nothing left", (cut == ERR_CANT_WRITE) && !there(fresh));
 	xFileOut out;
-	fout_open(&out, a, 0);
-	fputs("half", out.file);
-	fout_drop(&out);
-	check("given up: the old file whole, nothing beside", holds(a, "new") && !there(part));
+	int early = 1;
+	if (fout_open(&out, fresh, 0)) {
+		fputs("whole", out.file);
+		fflush(out.file);
+		early = there(fresh);
+		if (fout_close(&out) != ERR_OK) early = 1;
+	}
+	check("a new file has its name only when whole", !early && holds(fresh, "whole"));
 	// another program reads it: on Windows such a file is not swapped
 	FILE* held = fopen(a, "rb");
 	int err = fout_put(a, "a longer one", 12, 0);
@@ -230,9 +245,12 @@ static void files(void) {
 	int ro = 1;
 	chmod(a, 0444);
 #ifndef _WIN32
-	if (geteuid() == 0) ro = 0;		// root writes to it all the same
+	if (geteuid() == 0) {		// root writes to it all the same
+		skipped("a read-only file");
+		ro = 0;
+	}
 #endif
-	if (ro) ro = (fout_put(a, "newer", 5, 0) != ERR_CANT_OPEN) || !holds(a, "new") || there(part);
+	if (ro) ro = (fout_put(a, "newer", 5, 0) != ERR_CANT_WRITE) || !holds(a, "new") || there(part);
 	check("a read-only file: an error, as it was", !ro);
 	chmod(a, 0644);
 	int bad = 0;
@@ -245,6 +263,9 @@ static void files(void) {
 	if (symlink("name.bin", lnk) || (fout_put(lnk, "through", 7, 0) != ERR_OK) || !holds(a, "through")) bad = 1;
 	if (lstat(lnk, &st) || !S_ISLNK(st.st_mode)) bad = 1;
 	if (stat(a, &st) || ((st.st_mode & 0777) != 0640)) bad = 1;
+#endif
+#ifdef _WIN32
+	skipped("a link");		// making one takes rights the tests are not run with
 #endif
 	check("a link: its file saved, the link and the mode kept", !bad);
 	bad = 0;
@@ -262,9 +283,13 @@ static void files(void) {
 		if (fout_put(in, "newer", 5, 0) != ERR_CANT_WRITE || !holds(in, "new")) bad = 1;
 		fout_hook = NULL;
 		chmod(sub, 0755);
+	} else {
+		skipped("a folder that takes no new files");
 	}
+#else
+	skipped("a folder that takes no new files");
 #endif
-	check("a folder that takes no new files: written in place", !bad);
+	check("a folder that takes no new files: saved over the old file", !bad);
 	char two[4096];
 	snprintf(two, sizeof(two), "%s/two.bin", dir);
 	put(a, OLD);
@@ -276,6 +301,64 @@ static void files(void) {
 	if ((fout_put(two, "both", 4, 0) != ERR_OK) || !holds(a, "both") || !holds(two, "both")) bad = 1;
 	check("a file with two names: still one", !bad);
 }
+
+#ifdef _WIN32
+// what only Windows has: a file of another program's, locked where a longer one would go, and
+// a path past MAX_PATH
+static void windows_files(void) {
+	char a[4096], part[4110];
+	snprintf(a, sizeof(a), "%s/held.bin", dir);
+	snprintf(part, sizeof(part), "%s.part", a);
+	put(a, OLD);
+	HANDLE h = CreateFileA(a, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+	OVERLAPPED at;
+	memset(&at, 0, sizeof(at));
+	at.Offset = strlen(OLD);
+	int bad = (h == INVALID_HANDLE_VALUE) || !LockFileEx(h, LOCKFILE_EXCLUSIVE_LOCK, 0, 0x10000, 0, &at);
+	if (fout_put(a, "one longer than the old", 23, 0) != ERR_CANT_WRITE) bad = 1;
+	UnlockFileEx(h, 0, 0x10000, 0, &at);
+	CloseHandle(h);
+	if (!holds(a, OLD) || there(part)) bad = 1;
+	check("no room to write over: an error, as it was", !bad);
+
+	wchar_t deep[1200];
+	WCHAR full[MAX_PATH];
+	wchar_t base[MAX_PATH];
+	MultiByteToWideChar(CP_ACP, 0, dir, -1, base, MAX_PATH);
+	GetFullPathNameW(base, MAX_PATH, full, NULL);
+	_snwprintf(deep, 1200, L"\\\\?\\%ls", full);
+	for (int i = 0; i < 4; i++) {
+		wcscat(deep, L"\\a folder with a name of no less than eighty letters in it, so that four are too long.");
+		deep[wcslen(deep) - 1] = '_';		// a dot at the end is cut
+		CreateDirectoryW(deep, NULL);
+	}
+	wcscat(deep, L"\\deep.bin");
+	char name[4096];		// as the program gives it: no prefix, slashes, a step back
+	WideCharToMultiByte(CP_UTF8, 0, deep + 4, -1, name, sizeof(name), NULL, NULL);
+	for (char* p = name; *p; p++) if (*p == '\\') *p = '/';
+	bad = 0;
+	for (int i = 0; i < 2; i++) {		// a new one, then over it
+		const char* text = i ? "again" : "first";
+		if (fout_put(name, text, 5, FOUT_UTF8) != ERR_OK) bad = 1;
+		char got[8] = "";
+		FILE* f = _wfopen(deep, L"rb");
+		if (!f || (fread(got, 1, 8, f) != 5) || memcmp(got, text, 5)) bad = 1;
+		if (f) fclose(f);
+	}
+	DeleteFileW(deep);		// what clears the folder may not take such paths
+	for (int i = 0; i < 4; i++) {
+		*wcsrchr(deep, L'\\') = 0;
+		if (!RemoveDirectoryW(deep)) bad = 1;		// a file left beside too
+	}
+	check("a path past MAX_PATH: saved", !bad);
+}
+#else
+static void windows_files(void) {
+	skipped("no room to write over, a path past MAX_PATH");
+	check("no room to write over: an error, as it was", 1);
+	check("a path past MAX_PATH: saved", 1);
+}
+#endif
 
 static void sectors(void) {
 	char img[4096];
@@ -340,6 +423,7 @@ int main(int ac, char** av) {
 	saver("eeprom", save_eeprom, M_NONE);
 	disk_files();
 	files();
+	windows_files();
 	sectors();
 	set_up("ZX48", MEM_64K);
 	saver("sna48", saveSNA, M_NONE);

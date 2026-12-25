@@ -2467,7 +2467,7 @@ void DebugWin::saveMap() {
 	if (!path.endsWith(".xdbg",Qt::CaseInsensitive))
 		path.append(".xdbg");
 	if (!session_save(path, conf.dbg.sessmac, conf.dbg.sessimg)) {
-		shitHappens("Can't write file");
+		file_errors(ERR_CANT_WRITE);
 		return;
 	}
 	xmap_path = path;

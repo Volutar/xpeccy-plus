@@ -458,7 +458,7 @@ int saveZ80(Computer* comp, const char* name, int drv) {
 	const z80Hardware* hwi = z80_hw(snap);
 	xFileOut out;
 	FILE* file = fout_open(&out, name, 0);
-	if (!file) return out.err;
+	if (!file) return ERR_CANT_WRITE;
 	int i;
 	int psg = (comp->ts->chipA->type != SND_NONE);
 	int hlen = hwi->p1ffd ? 55 : 54;	// only a 55-byte header has room for it

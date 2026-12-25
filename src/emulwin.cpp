@@ -2887,7 +2887,9 @@ void MainWin::rzxRec(bool finalize) {
 		err = rzxr_start(comp, path);
 	}
 	emu_unlock();
-	if (err != ERR_OK) {
+	if (err == ERR_CANT_WRITE) {
+		setMessage(" can't write to this file ");
+	} else if (err != ERR_OK) {
 		setMessage(" this machine cannot be recorded ");
 	} else if (rzxr_on()) {
 		setMessage(" RZX recording ");
@@ -3648,7 +3650,8 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 	}
 //	std::string fname;
 	if (saveChangedMedia(conf.zx)) {
-		if (!exitSave()) shitHappens("The autosave could not be written");	// the disks as the question left them
+		// the disks as the question left them
+		if (!exitSave()) shitHappens("The autosave could not be written");
 		emu_lock();
 		int rzxErr = rzxr_stop(comp);		// the autosave is up to 30 s behind
 		emu_unlock();

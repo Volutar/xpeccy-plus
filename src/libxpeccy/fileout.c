@@ -31,8 +31,48 @@ int x_media_failed = 0;
 
 typedef wchar_t fchar;
 
+static int fo_there(const fchar* path) {
+	return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
+}
+
 static int fo_full(DWORD err) {
 	return (err == ERROR_DISK_FULL) || (err == ERROR_HANDLE_DISK_FULL);
+}
+
+// A folder may let files be made and written but not deleted: one just made there would stay for
+// good. Such a one goes, while the handle that made it is open, and 0 is returned
+static int fo_goes(HANDLE h, const fchar* part) {
+	HANDLE d = CreateFileW(part, DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+	if (d != INVALID_HANDLE_VALUE) {
+		CloseHandle(d);
+		return 1;
+	}
+	if (GetLastError() != ERROR_ACCESS_DENIED) return 1;
+	FILE_DISPOSITION_INFO inf = {TRUE};
+	SetFileInformationByHandle(h, FileDispositionInfo, &inf, sizeof(inf));
+	return 0;
+}
+
+// Past MAX_PATH, the file beside it counted, only a full path written \\?\ is taken. All that
+// follows asks and opens this one string
+static fchar* fo_long(fchar* path) {
+	DWORD len = GetFullPathNameW(path, 0, NULL, NULL);
+	if ((len + 16 < MAX_PATH) || !wcsncmp(path, L"\\\\?\\", 4)) return path;
+	fchar* full = (fchar*)malloc((len + 8) * sizeof(fchar));
+	if (!full) return path;
+	fchar* at = full + 6;
+	if (!GetFullPathNameW(path, len, at, NULL) || !wcsncmp(at, L"\\\\.\\", 4)) {
+		free(full);
+		return path;
+	}
+	if (!wcsncmp(at, L"\\\\", 2)) {		// \\server\share\... is written \\?\UNC\server\share\...
+		memcpy(full, L"\\\\?\\UNC\\", 8 * sizeof(fchar));
+	} else {
+		memcpy(full, L"\\\\?\\", 4 * sizeof(fchar));
+		memmove(full + 4, at, (wcslen(at) + 1) * sizeof(fchar));
+	}
+	free(path);
+	return full;
 }
 
 // The file's own path: a link's is its target's, NULL when it cannot be told
@@ -57,12 +97,20 @@ static FILE* fo_stream(HANDLE h, int flags) {
 	return file;
 }
 
+// a new file, only if the name is still nobody's: not another's file, not one a link leads to
+static FILE* fo_make(const fchar* path, int flags) {
+	HANDLE h = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+	return (h == INVALID_HANDLE_VALUE) ? NULL : fo_stream(h, flags);
+}
+
 static FILE* fo_begin(xFileOut* out, const char* name) {
 	const UINT page = (out->flags & FOUT_UTF8) ? CP_UTF8 : CP_ACP;
 	int len = MultiByteToWideChar(page, 0, name, -1, NULL, 0);
 	fchar* path = (len > 0) ? (fchar*)malloc(len * sizeof(fchar)) : NULL;
 	if (!path) return NULL;
 	MultiByteToWideChar(page, 0, name, -1, path, len);
+	// a name in the system's code page is the core's, which cannot read such a path back
+	if (out->flags & FOUT_UTF8) path = fo_long(path);
 	out->path = path;
 	int beside = 1;
 	// what is there must take writes, as it would in place
@@ -86,28 +134,33 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 		CloseHandle(h);
 	} else {
 		if (GetLastError() != ERROR_FILE_NOT_FOUND) return NULL;
-		if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) beside = 0;	// a link to nothing: what it names is made
+		beside = out->fresh = !fo_there(path);		// else a link to nothing: what it names is made
 	}
 	size_t max = wcslen(path) + 16;
 	fchar* part = beside ? (fchar*)malloc(max * sizeof(fchar)) : NULL;
 	for (int i = 1; part && (i <= FOUT_NAMES); i++) {
 		if (i == 1) _snwprintf(part, max, L"%ls.part", path);
 		else _snwprintf(part, max, L"%ls.%i.part", path, i);
-		h = CreateFileW(part, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+		h = CreateFileW(part, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_NEW,
+			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);	// not through a link of that name
 		if (h != INVALID_HANDLE_VALUE) {
+			if (!fo_goes(h, part)) {
+				CloseHandle(h);
+				break;
+			}
 			out->part = part;
 			return fo_stream(h, out->flags);
 		}
 		DWORD err = GetLastError();
 		if (err == ERROR_FILE_EXISTS) continue;
-		if (fo_full(err)) {
-			out->err = ERR_CANT_WRITE;
+		if (fo_full(err)) {		// not over the old one: a compressed or sparse file needs room even there
 			free(part);
 			return NULL;
 		}
 		break;
 	}
 	free(part);
+	if (out->fresh) return fo_make(path, out->flags);
 	if (!out->there) return _wfopen(path, (out->flags & FOUT_TEXT) ? L"w" : L"wb");
 	// a folder that takes no new files, or no longer names: the new one waits elsewhere
 	wchar_t dir[MAX_PATH + 1];
@@ -119,8 +172,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 		return _wfopen(part, (out->flags & FOUT_TEXT) ? L"w" : L"wb");
 	}
 	free(part);
-	out->err = ERR_CANT_WRITE;		// nowhere to keep it whole: the old file is not risked
-	return NULL;
+	return NULL;		// nowhere to keep it whole: the old file is not risked
 }
 
 static int fo_sync(FILE* file) {
@@ -150,14 +202,10 @@ static FILE* fo_file(const fchar* path, int rw) {
 	return _wfopen(path, rw ? L"r+b" : L"rb");
 }
 
-static int fo_there(const fchar* path) {
-	return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES;
-}
-
 static void fo_left(const fchar* part) {
 	char name[1024] = "";
 	WideCharToMultiByte(CP_ACP, 0, part, -1, name, sizeof(name) - 1, NULL, NULL);
-	xlog(XLG_FILE, XLL_ERROR, "the old file is spoiled, the new one is whole in %s", name);
+	xlog(XLG_FILE, XLL_ERROR, "the old file is lost, the new one is whole in %s", name);
 }
 
 static int fo_cut(FILE* file, long long size) {
@@ -167,10 +215,6 @@ static int fo_cut(FILE* file, long long size) {
 #else
 
 typedef char fchar;
-
-static int fo_full(int err) {
-	return (err == ENOSPC) || (err == EDQUOT);
-}
 
 // what a new file in its place would not have: other names, an owner, an access list
 static int fo_own(int fd, const char* path, const struct stat* st) {
@@ -184,11 +228,19 @@ static int fo_own(int fd, const char* path, const struct stat* st) {
 	return 0;
 }
 
+// a new file, only if the name is still nobody's: not another's file, not one a link leads to
+static FILE* fo_make(const fchar* path, int flags) {
+	int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+	FILE* file = (fd < 0) ? NULL : fdopen(fd, (flags & FOUT_TEXT) ? "w" : "wb");
+	if (!file && (fd >= 0)) close(fd);
+	return file;
+}
+
 static FILE* fo_begin(xFileOut* out, const char* name) {
 	const char* mode = (out->flags & FOUT_TEXT) ? "w" : "wb";
 	struct stat st;
 	int there = !stat(name, &st);
-	int link = !there && !lstat(name, &st);		// to nothing: what it names is made
+	out->fresh = !there && lstat(name, &st);	// else, not there: a link to nothing, what it names is made
 	char* path = there ? realpath(name, NULL) : NULL;
 	if (!path) path = strdup(name);
 	if (!path) return NULL;
@@ -196,15 +248,15 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	if (there && access(path, W_OK)) return NULL;	// must take writes, as it would in place
 	out->there = there && S_ISREG(st.st_mode);
 	size_t max = strlen(path) + 16;
-	char* part = ((there && !out->there) || link) ? NULL : (char*)malloc(max);
+	char* part = (out->there || out->fresh) ? (char*)malloc(max) : NULL;
 	for (int i = 1; part && (i <= FOUT_NAMES); i++) {
 		if (i == 1) snprintf(part, max, "%s.part", path);
 		else snprintf(part, max, "%s.%i.part", path, i);
 		int fd = open(part, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
 		if (fd >= 0) {
-			if (there) {		// the owner first: it clears bits of the mode
-				out->over = fo_own(fd, path, &st);
-				if (fchmod(fd, st.st_mode & 07777)) errno = 0;
+			if (there) {
+				out->over = fo_own(fd, path, &st);	// the owner first: it clears bits of the mode
+				(void)!fchmod(fd, st.st_mode & 07777);	// refused: the mode a new file gets
 			}
 			out->part = part;
 			FILE* file = fdopen(fd, mode);
@@ -212,14 +264,14 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 			return file;
 		}
 		if (errno == EEXIST) continue;
-		if (fo_full(errno)) {
-			out->err = ERR_CANT_WRITE;
+		if ((errno == ENOSPC) || (errno == EDQUOT)) {	// not over the old one: that may need room even so
 			free(part);
 			return NULL;
 		}
 		break;
 	}
 	free(part);
+	if (out->fresh) return fo_make(path, out->flags);
 	if (!out->there) return fopen(path, mode);
 	// a folder that takes no new files, or no longer names: the new one waits elsewhere
 	const char* dirs[] = {getenv("TMPDIR"), "/tmp", "/var/tmp"};
@@ -233,10 +285,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 		fd = mkstemp(part);
 		if (fd < 0) free(part);
 	}
-	if (fd < 0) {		// nowhere to keep it whole: the old file is not risked
-		out->err = ERR_CANT_WRITE;
-		return NULL;
-	}
+	if (fd < 0) return NULL;		// nowhere to keep it whole: the old file is not risked
 	out->part = part;
 	out->over = 1;
 	FILE* file = fdopen(fd, mode);
@@ -267,7 +316,7 @@ static int fo_there(const fchar* path) {
 }
 
 static void fo_left(const fchar* part) {
-	xlog(XLG_FILE, XLL_ERROR, "the old file is spoiled, the new one is whole in %s", part);
+	xlog(XLG_FILE, XLL_ERROR, "the old file is lost, the new one is whole in %s", part);
 }
 
 static int fo_cut(FILE* file, long long size) {
@@ -287,10 +336,8 @@ static void fo_free(xFileOut* out) {
 FILE* fout_open(xFileOut* out, const char* name, int flags) {
 	memset(out, 0, sizeof(xFileOut));
 	out->flags = flags;
-	out->err = ERR_CANT_OPEN;
 	out->file = fo_begin(out, name);
 	if (out->file) {
-		out->err = ERR_OK;
 		if (fout_hook) fout_hook(out->file);
 	} else {
 		if (out->part) fo_remove((fchar*)out->part);
@@ -305,12 +352,12 @@ static long long fo_size(FILE* file) {
 
 // The old file cannot be swapped: another program has it open, its folder takes no new files,
 // a new one would lose its owner or its other names.
-// Written over from the new one, once it has the room. 1: done, 0: as it was, -1: spoiled
-static int fo_over(const fchar* part, const fchar* path, int sync) {
+// Written over from the new one, once it has the room. 1: done, 0: as it was, -1: lost
+static int fo_over(const fchar* part, const fchar* path, int sync, int fresh) {
 	char buf[0x4000];
 	int res = 0;
 	FILE* src = fo_file(part, 0);
-	FILE* dst = fo_file(path, 1);
+	FILE* dst = fresh ? fo_make(path, 0) : fo_file(path, 1);	// new: a folder that lets nothing be renamed
 	long long len = src ? fo_size(src) : -1;
 	long long old = dst ? fo_size(dst) : -1;
 	if ((len >= 0) && (old >= 0)) {
@@ -331,47 +378,49 @@ static int fo_over(const fchar* part, const fchar* path, int sync) {
 			res = ok ? 1 : -1;
 		}
 	}
+	if (!dst && !fresh && !fo_there(path)) res = -1;		// a swap broken off half way took it
 	if (src) fclose(src);
 	if (dst && fclose(dst) && (res > 0)) res = -1;
+	if (fresh && dst && (res <= 0)) {		// nothing was there to lose
+		fo_remove(path);
+		res = 0;
+	}
 	return res;
 }
 
 int fout_close(xFileOut* out) {
+	fchar* path = (fchar*)out->path;
+	fchar* part = (fchar*)out->part;
 	int ok = !ferror(out->file) && !fflush(out->file);
 	if (ok && (out->flags & FOUT_SYNC)) ok = fo_sync(out->file);
 	if (fclose(out->file)) ok = 0;
-	const int whole = ok;
-	if (out->part) {
-		int res = (ok && !out->over) ? fo_swap((fchar*)out->part, (fchar*)out->path) : 0;
-		if (ok && !res) {
-			res = fo_over((fchar*)out->part, (fchar*)out->path, out->flags & FOUT_SYNC);
-			if (res > 0) fo_remove((fchar*)out->part);
+	int res = ok;		// as fo_over() has it
+	if (ok && part) {
+		res = out->over ? 0 : fo_swap(part, path);
+		if (!res) {
+			res = fo_over(part, path, out->flags & FOUT_SYNC, out->fresh);
+			if (res < 0) fo_left(part);
+			else fo_remove(part);
 		}
-		ok = (res > 0);
-		// a swap broken off half way takes the old file: the new one is the only one then
-		if (!res && whole && out->there && !fo_there((fchar*)out->path)) res = -1;
-		if (!res) fo_remove((fchar*)out->part);
-		else if (res < 0) fo_left((fchar*)out->part);
+	} else if (!ok && (part || out->fresh)) {
+		fo_remove(part ? part : path);
 	}
 	fo_free(out);
-	return ok ? ERR_OK : ERR_CANT_WRITE;
-}
-
-void fout_drop(xFileOut* out) {
-	fclose(out->file);
-	if (out->part) fo_remove((fchar*)out->part);
-	fo_free(out);
+	return (res > 0) ? ERR_OK : ERR_CANT_WRITE;
 }
 
 int fout_put(const char* name, const void* data, size_t len, int flags) {
 	xFileOut out;
-	if (!fout_open(&out, name, flags)) return out.err;
+	if (!fout_open(&out, name, flags)) return ERR_CANT_WRITE;
 	fwrite(data, 1, len, out.file);
 	return fout_close(&out);
 }
 
-int x_sector_put(FILE* file, long long pos, const void* data, size_t len) {
-	int ok = !x_fseek(file, pos, SEEK_SET) && (fwrite(data, 1, len, file) == len) && !fflush(file);
-	if (!ok) clearerr(file);
-	return ok;
+int x_sector_put(FILE* file, long long pos, const void* data, size_t len, int kind, const char* image) {
+	if (!x_fseek(file, pos, SEEK_SET) && (fwrite(data, 1, len, file) == len) && !fflush(file)) return 1;
+	clearerr(file);
+	if (!(x_media_failed & kind))
+		xlog(XLG_DISK, XLL_ERROR, "%s: can't write at %lld of %s", (kind == XMF_HDD) ? "hdd" : "sd card", pos, image);
+	x_media_failed |= kind;
+	return 0;
 }

@@ -84,7 +84,7 @@ enum {
 	ERR_PZX_SIGN,		// not a pzx: no PZXT block first
 	ERR_PZX_VERSION,	// a pzx of a major version other than 1
 	ERR_HFE_SIGN,		// not an hfe, or a version or layout not read here
-	ERR_CANT_WRITE		// a file could not be written whole: nothing is saved, an old one stays
+	ERR_CANT_WRITE		// a file could not be written whole: an old one stays (fileout.h)
 };
 
 // spg

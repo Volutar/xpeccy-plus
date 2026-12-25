@@ -675,15 +675,7 @@ int rzx_rec_image_write(rzxRecImage* img, const char* path, const char* name, in
 	}
 	int err = (out.fail || !keep) ? ERR_RZX_REC : ERR_OK;
 	free(keep);
-	if (err == ERR_OK) {
-		FILE* file = fopen(path, "wb");
-		if (!file) {
-			err = ERR_CANT_OPEN;
-		} else {
-			if (fwrite(out.data, 1, out.len, file) != out.len) err = ERR_CANT_OPEN;
-			if (fclose(file)) err = ERR_CANT_OPEN;
-		}
-	}
+	if (err == ERR_OK) err = fout_put(path, out.data, out.len, 0);
 	sb_free(&out);
 	return err;
 }

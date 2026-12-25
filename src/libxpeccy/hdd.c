@@ -170,10 +170,7 @@ void ataWriteSector(ATADev* dev) {
 		if (dev->file) {
 			long long pos = (long long)dev->lba * dev->pass.bps + dev->offset;
 			x_media_writes++;
-			if (!x_sector_put(dev->file, pos, dev->buf.data, dev->pass.bps)) {
-				if (!(x_media_failed & XMF_HDD))
-					xlog(XLG_DISK, XLL_ERROR, "hdd: can't write sector %i of %s", dev->lba, dev->image);
-				x_media_failed |= XMF_HDD;
+			if (!x_sector_put(dev->file, pos, dev->buf.data, dev->pass.bps, XMF_HDD, dev->image)) {
 				dev->reg.state |= HDF_ERR;
 				dev->reg.err |= HDF_ABRT;
 			}

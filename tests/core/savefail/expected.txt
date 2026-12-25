@@ -96,13 +96,16 @@ both saved: ok
 a name taken beside it: saved: ok
 ...and that file left alone: ok
 a folder that is not there: an error: ok
-given up: the old file whole, nothing beside: ok
+a new file not written: an error, nothing left: ok
+a new file has its name only when whole: ok
 open in another program: saved: ok
 ...and a shorter one: ok
 a read-only file: an error, as it was: ok
 a link: its file saved, the link and the mode kept: ok
-a folder that takes no new files: written in place: ok
+a folder that takes no new files: saved over the old file: ok
 a file with two names: still one: ok
+no room to write over: an error, as it was: ok
+a path past MAX_PATH: saved: ok
 == sector/hdd
 taken: no error: ok
 not taken: the drive says so: ok

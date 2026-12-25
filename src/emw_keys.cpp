@@ -752,7 +752,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 							wavOutPath = path;
 							setMessage(" start WAV output ", "start WAV output: " + arc_shown(path));
 						} else {
-							file_errors(ERR_CANT_WRITE);
+							file_errors(err);
 						}
 					}
 				}

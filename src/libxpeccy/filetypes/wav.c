@@ -416,7 +416,7 @@ int saveWAVopt(Computer* comp, const char* name, wavExport* opt) {
 	if (o.rate < 1) o.rate = wav_pick_rate(tap);
 	xFileOut out;
 	FILE* file = fout_open(&out, name, 0);
-	if (!file) return out.err;
+	if (!file) return ERR_CANT_WRITE;
 
 	wavHead hd;
 	memcpy(hd.chunkId, "RIFF", 4);
