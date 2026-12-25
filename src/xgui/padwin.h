@@ -13,7 +13,8 @@ class xPadWin : public QDialog {
 		void showWindow();
 		void execOver();
 		void sync();				// the tables again, if they are up
-		std::function<void()> gameEdited;	// player 1's table changed by hand
+		std::function<bool()> gameEdited;	// player 1's table changed by hand; false: taken back
+		std::function<void(int, const char*, const QString&)> said;	// a player's new "player" (device), "joystick" or "gamepad" (bindings), by name
 	protected:
 		bool eventFilter(QObject*, QEvent*);
 		void showEvent(QShowEvent*);

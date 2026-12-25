@@ -1517,6 +1517,7 @@ void xm_set_sep(Computer* comp) {
 
 // What is heard: the running machine's own picks, Global where it has none (the Next always)
 void xm_snd_apply() {
+	EmuLock lock;
 	Computer* comp = conf.zx;
 	if (!comp) return;
 	xSndPicks own = conf.snd.own;

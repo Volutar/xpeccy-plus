@@ -474,7 +474,7 @@ static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 		mwin.setMachine(mac);
 	const bool screen = file_is_screen(conf.zx, path, FG_ALL);
 	if (screen && !cliHeadless) {		// shown over the machine, which starts after a key
-		mwin.viewOpen(path);
+		if (mwin.viewOpen(path)) mwin.fileSay(media_place(path, FG_ALL, drv), path);
 		return;
 	}
 	if (load_file(conf.zx, path.toLocal8Bit().constData(), FG_ALL, drv) != ERR_OK) return;
@@ -485,6 +485,7 @@ static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 		cliImage = path;
 	}
 	media_opened(path, FG_ALL, drv, run, pinned);
+	mwin.fileSay(media_place(path, FG_ALL, drv), path);
 }
 
 // What the command line got wrong goes to the log at once and, once the

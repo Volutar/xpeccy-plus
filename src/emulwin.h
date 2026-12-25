@@ -200,8 +200,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void rzxWatch();		// the RZX player told of a recording opened or closed
 		void addSatellite(QWidget*, bool allKeys = false);
 		int hotkeyOf(QKeyEvent*);
+		bool cutHeld(QKeyEvent*);	// this key pressed a hotkey and is still down
 		void hotkeysNote();
 		void setMessage(const QString&, double secs = 3.0, int tag = OSDT_NONE);
+		// full: what the Console says instead, a name or a path too long for the picture
+		void setMessage(const QString&, const QString& full, double secs = 3.0);
 		void fillUserMenu();
 		// side: another side of the set in the deck or the drive, picked from its list;
 		// note: what the OSD says once it is in
@@ -216,7 +219,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool hasSides(int src);
 		QString mediaIn(int id, int drv);
 		void mediaThread(std::function<void()> work, std::function<void()> done);
-		void mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk);
+		void fileSay(const QString& what, const QString& path);
+		void mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk, const QString& note = QString());
 		void padGame(const QString&);		// an image opened: player 1 takes its .pad, or its own table back
 		bool openCheats(const QString&);	// a .pok, into the Cheats window
 		void fsOverlay(QWidget*);
@@ -253,6 +257,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void tapeEject();
 		void hddOpen(int, bool);
 		void hddProps(int);
+		void cardSay(int card, const QString& path);
 		void sdcOpen(int, bool);
 		void sdcNewEsx(int);
 		void fillCardMenu(QMenu*, int);
@@ -326,8 +331,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void loadShader(bool tell = false);	// tell: say so when it is ready too (the reload key), not only a failure
 		bool reloadMedia();
 		// quick saves (emw_saves.cpp)
-		int saveState(int kind);
+		int saveState(int kind, QString* file = nullptr);	// file: where a written one went
 		bool loadState(const QString& path);
+		void loadStateSay(const QString& path);
 		void quickSave();
 		void quickLoad();
 		void quickUndo();
@@ -532,6 +538,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void stxtMaskOn();
 		void publishHeld(bool keepPrev = false);
 		QString mountPath;		// ...the image it reads while it does, empty after
+		QString wavOutPath;		// the sound's file while it is recorded, as picked
 		int mountSrc = -1;		// ...and where it goes: a drive, or MEDIA_TAPE
 		double hwMulSeen = 1.0;	// the board's turbo as last reported
 		std::string macSeen;	// ...on this machine
@@ -539,6 +546,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void watchPads();
 		void fillPadMenu();
 		bool padGameEdited();
+		void padSaid(int slot, const char* what, const QString& name);
 		int padK8 = -1;		// the machine's Kempston had 8 buttons, as last seen
 		void showMedia(const QString&, int src);
 		bool shaderUsed();
@@ -599,6 +607,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		OsdLog osdLog;			// the messages and the console
 		QSet<int> conKeys;		// view_key() of the keys down that went to the console
 		QSet<int> zxKeys;		// ...and of those the machine was given
+		QHash<int, int> cutKeys;	// ...and of those that pressed a hotkey: which one
 		void conToggle();
 		bool conKey(QKeyEvent*);
 		bool conEdit(QKeyEvent*, bool cut);
@@ -632,7 +641,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int rzxContStage = 0;		// Open and Continue: 1 waits for the playback, 2 for the run to its end
 		void grabScreen();
 		void drawPicture(bool wide = false, bool soft = false, const QVector<QRect>* cuts = nullptr);
-		double signScale();
+		bool signSmall();
+		double watchScale();
 		QRect modeSlot();
 		QRect signPx();
 		void drawSign(QPainter&, int);
@@ -699,6 +709,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* intAct;
 		QAction* stxtAct;		// View > Crisp Text (conf.vid.smallText)
 		QAction* watchOsdAct;		// View > Watches (conf.watchOsd)
+		QAction* osdAct;		// View > Indicators and OSD (conf.osdShow)
 		void smallTextSet(bool);
 		int stxtRows = 0;		// text rows the last picture shown had redrawn
 		QLabel* sbText;			// the status bar's sign of it
@@ -1068,7 +1079,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void xkey_release(int);
 		void xcut_release(int);
 		void nmi_let_go();
-		bool nmiKeyDown = false;	// the NMI button is down on a key, not a click
 		int mapHotkey(const QKeySequence&, int, Qt::Key*, Qt::KeyboardModifier*);
 		bool mapIsHotkey(const xJoyMapEntry&);
 		void mapReplayHeld(xGamepad*);

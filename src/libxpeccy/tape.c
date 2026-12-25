@@ -885,16 +885,14 @@ static int tap_stops_after(Tape* tap) {
 	return nxt->breakPoint || (nxt->stop48 && tap->is48);
 }
 
-// The ns tapSync() only counted: at speed 100, where each call would have made
-// them into ticks with no rounding, so the sum makes the same ticks
+// The ns tapSync() only counted, at speed 100
 static void tap_take_lazy(Tape* tap) {
 	tap->tickAcc += (long long)tap->nsLazy * TAPE_TICKS_PER_NS;
 	tap->nsLazy = 0;
 }
 
 // How many ns can pass before the pulse the tape stands in ends: until then
-// tapSync() would only count. Not while recording, nor at any other speed,
-// where each call rounds on its own.
+// tapSync() would only count. Not while recording, nor at any other speed.
 static void tap_calm(Tape* tap) {
 	long long tpn = TAPE_TICKS_PER_NS;
 	int sig = (tap->sigLen < (1 << 28)) ? tap->sigLen : (1 << 28);
@@ -950,7 +948,8 @@ static int tap_trap_stops(Tape* tap, int blk) {
 
 void tap_sync_slow(Tape* tap, int ns) {
 	tap_take_lazy(tap);
-	tap->tickAcc += (long long)ns * tap->speed * TAPE_TICKS_PER_NS / 100;
+	// rounded in the rate, not in the sum: the same time in any pieces makes the same ticks
+	tap->tickAcc += ns * (TAPE_TICKS_PER_NS * tap->speed / 100);
 	int ticks = (int)(tap->tickAcc >> TAPE_RATE_BITS);
 	int sig;
 	tap->tickAcc &= (1LL << TAPE_RATE_BITS) - 1;

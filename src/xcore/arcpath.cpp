@@ -60,6 +60,14 @@ QString arc_name(const QString& path) {
 	return QFileInfo(archive).fileName() + " > " + QFileInfo(entry).fileName();
 }
 
+QString arc_shown(const QString& path) {
+	const QString full = QDir::cleanPath(QFileInfo(path).absoluteFilePath());	// the command line's may be relative
+	QString file = full;
+	arc_split(full, &file);
+	const int name = file.lastIndexOf('/') + 1;
+	return ARC_DIM + QDir::toNativeSeparators(full.left(name)) + ARC_LIT + QDir::toNativeSeparators(full.mid(name));
+}
+
 bool arc_exists(const QString& path) {
 	QString archive;
 	return arc_split(path, &archive) ? QFileInfo(archive).isFile() : QFileInfo::exists(path);

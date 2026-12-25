@@ -98,7 +98,8 @@ class xGamepadWidget : public QWidget {
 		int nameWidth();			// the name column, as wide as its longest
 		void setNameWidth(int);
 		std::function<void()> changed;		// the player's input now does something else
-		std::function<void()> edited;		// ...and it was the table: what a .pad keeps
+		std::function<bool()> edited;		// ...and it was the table: what a .pad keeps; false: taken back
+		std::function<void(const char*, const QString&)> said;	// a "player"'s device, a "joystick" or "gamepad" (bindings) picked, by name
 		// shared with the main window's Gamepads menu
 		static void presetItems(QMenu*, xGamepad*, const QStringList&, std::function<void(const QString&)>);	// checked on the one in use
 		static bool askReset();
@@ -134,6 +135,6 @@ class xGamepadWidget : public QWidget {
 		void load(const QString&);
 		void reset();
 		void revert();
-		void tableChanged();
+		bool tableChanged();		// false: the change was taken back
 		void tell();
 };

@@ -202,6 +202,7 @@ class xGamepad : public QObject {
 		int keyboard();			// GPK_*
 		void setKeyboard(int);
 		bool isLive();			// a pad open, or the keyboard
+		QString deviceName();		// for the user, with why it does not work if it does not
 		bool asController();		// bound by name: open as one, or a model SDL knows
 		bool inUse();			// a device picked, plugged in or not
 		bool bindable(int);		// a JOY_* worth binding: a hat comes as buttons, a known pad by name

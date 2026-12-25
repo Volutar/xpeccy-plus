@@ -280,9 +280,11 @@ parts the guest lacks.
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][your
+  set, 8..64 its speed][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][your
   slot's records known to 4][what they hold: a record][card]`
-  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
+  (the tape's speed: 1..11 in bits 3-6 for 95..105 %, 0 for 100 %. Builds up to 2026.12.1 send 0
+  at any speed and pass over it: they play in sync at 100 % only;
+  flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
   what the slot holds as one record pressing all of it, on its records to that frame end) -
   the records of that frame end beside it, and the SZX with its tape and disks in it and every
   RAM page the checksum takes, past the model's own too (a 128K snapshot on a 48K fills some). Every record

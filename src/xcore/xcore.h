@@ -748,6 +748,7 @@ enum {
 	XCUT_BORDERLESS,
 	XCUT_CONSOLE,
 	XCUT_WATCHOSD,
+	XCUT_OSD,
 	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
@@ -1455,6 +1456,8 @@ struct xConfig {
 		int opacity;		// percent
 	} iosd;
 	int watchOsd;			// the Watcher's marked watches over the picture
+	int osdShow;			// 0: nothing over the picture at all, whatever is on below
+	int osdIcons;			// the signs over the picture: 16 or 24; 0 for 16 in a 1x window, 24 in a larger one
 	QString osdFont;		// the letters over the picture (QFont::toString), empty: the built-in Terminus Bold
 	struct {
 		unsigned mouse:1;

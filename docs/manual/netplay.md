@@ -109,9 +109,9 @@ next switch of machine.
 The same build on both sides plays best. A build that emulates the machine in another way,
 say one a day newer, can still join: both sides say **runs a different build** and its
 version, and the light's tooltip says **Another build**. The machines may then drift apart now and then;
-the host's goes to the guest again (a resync), and the status bar says **Back in sync**. While the session lasts, the host's
-settings for fast tape loading and the processor clock are used too; yours come back when
-it ends.
+the host's goes to the guest again (a resync), and the status bar says **Back in sync**. While
+the session lasts, the host's settings for fast tape loading, tape speed and the processor clock
+are used too; yours come back when it ends.
 
 The Next's SD card comes over: the card of a program the host opened, System/Next, or the
 host's own card, an image or a folder, up to 256 MB of files (the image itself up to 4 GB). Joining then

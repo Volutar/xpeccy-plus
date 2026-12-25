@@ -26,6 +26,8 @@ before that point is upstream's history and is not repeated here.
   where you want it. Screenshots and videos have it if their source is **Screen**.
 - **Font over the picture**: choose the font of messages, watches and the Console in Options >
   Appearance.
+- **Indicators and OSD** in the View menu hides everything drawn over the picture at once. You can
+  give it a hotkey.
 
 ### Changed
 
@@ -34,11 +36,14 @@ before that point is upstream's history and is not repeated here.
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
   not opened anything from, or shortcuts that do not say where they lead or cannot be read.
 - **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
+  The message about a connected gamepad names its joystick, and picking a device, a joystick or
+  bindings in the Gamepads window shows a message too.
 - **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
   sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
   one before it.
-- **Signs over the picture** are redrawn in one style and grow with the window. The SD card has a
-  sign too. The status bar's tape, SD card and joystick lights are redrawn to match.
+- **Signs over the picture** are redrawn in one style. They are smaller in a 1x window, and you can
+  choose their size in Options > Appearance > Configure indicators. The SD card has a sign too. The
+  status bar's tape, SD card and joystick lights are redrawn to match.
 
 ### Fixed
 
@@ -47,6 +52,11 @@ before that point is upstream's history and is not repeated here.
     disconnected.
   - A disk or tape the host changes from the Debugger, the Tape Player or the Disk Manager now
     changes for the guests too.
+  - Guests now play the tape at the host's tape speed. Before, a speed other than 100% could
+    disconnect them.
+- **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
+  release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
+  another window.
 - **SZX snapshots** with a TZX or PZX tape now open in other emulators at the tape block they
   were saved at, and theirs open here at the right block. Snapshots saved before still open
   where they were.

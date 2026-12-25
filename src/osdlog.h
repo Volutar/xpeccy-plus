@@ -39,7 +39,7 @@ enum {
 class OsdLog {
 	public:
 		OsdLog();
-		void add(const QString& text, double secs, int tag = OSDT_NONE);
+		void add(const QString& text, double secs, int tag = OSDT_NONE, const QString& full = QString());	// full: the console's
 		void takeLog();			// what the event log said since the last call
 
 		// win: the window; below: the stack's lower edge; right: kept free at the right
@@ -80,7 +80,9 @@ class OsdLog {
 			int tag = OSDT_NONE;
 			int count = 1;
 			bool own = false;	// what a command said: no time beside it
-			Line(const QString& s, int k, bool o) : text(s), at(QTime::currentTime()), kind(k), own(o) {}
+			int dimAt = 0;		// a path's folder, drawn gray: places in letters, not QChars
+			int dimEnd = 0;
+			Line(const QString& s, int k, bool o);	// s: arc_shown() marks the folder in it
 		};
 		struct Live {
 			QString text;

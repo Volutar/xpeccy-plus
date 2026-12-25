@@ -61,7 +61,7 @@ static inline int comp_devs_summable(Computer* comp) {
 	if (!dif_quiet(comp->dif)) return 0;			// difSync: a command reads its own time
 	// saaSync, tsSync, gsSync: they count the time, linearly - the GS's own cpu
 	// runs it at its next flush, an access to its ports or a sub-sample
-	// tapSync: at the normal speed; any other rounds per call
+	// tapSync: counts ahead at the normal speed only
 	if (comp->tape->on && (comp->tape->speed != 100)) return 0;
 	// bcSync: settled where the port put it and no wave made; a transient rounds per call
 	bitChan* bc = comp->beep;

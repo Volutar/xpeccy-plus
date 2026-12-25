@@ -2384,6 +2384,20 @@ bool media_mount_put(xMount* m) {
 	return true;
 }
 
+QString media_place(const QString& path, int id, int drv) {
+	xFileTypeInfo* inf = file_type_of(conf.zx, id, path);
+	if (!inf) return "file";
+	if (media_to_drive(conf.zx, path, id)) return QString("disk %0").arg(QChar('A' + (qMax(drv, 0) & 3)));
+	if (as_kind_of(inf->id) == AS_TAPE) return "tape";
+	switch (inf->id) {
+		case FL_NEX: case FL_SPG: return "program";
+		case FL_SLT_ROM: case FL_SLT_BIN: return "cartridge";
+		case FL_RZX: return "RZX";
+		case FL_SCR: return "screen";
+	}
+	return "snapshot";
+}
+
 int media_mount_end(xMount* m) {
 	emu_lock();
 	np_settle_host();
@@ -2509,6 +2523,8 @@ static int snap_carry(const QString& words, const QString& picked, const QString
 	return mode == SNAP_MEDIA_CARRY;
 }
 
+std::function<void(const QString& what, const QString& path)> file_saved;
+
 int save_file(Computer* comp, const char* name, int id, int drv, int live, const QString& suggest) {
 	QString path = QString::fromLocal8Bit(name);
 	QString flt;
@@ -2622,6 +2638,8 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 	}
 	if (err != ERR_OK)
 		xlog(XLG_FILE, XLL_WARN, "save %s failed, error %i", path.toLocal8Bit().constData(), err);
+	else if (file_saved)
+		file_saved(media_place(path, FG_ALL, drv), path);
 	file_errors(err);
 	return err;
 }

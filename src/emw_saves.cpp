@@ -6,6 +6,7 @@
 #include "xcore/npsync.h"
 #include "filer.h"
 #include "xcore/xcore.h"
+#include "xcore/arcpath.h"
 #include "xcore/saves.h"
 #include "libxpeccy/filetypes/filetypes.h"
 #include "xgui/savehistory.h"
@@ -51,7 +52,7 @@ static int save_keep(int kind) {
 
 // a new save of that kind in the folder of the game: 2 written, 1 held in
 // memory (a machine with no .szx), 0 failed
-int MainWin::saveState(int kind) {
+int MainWin::saveState(int kind, QString* file) {
 	viewEnd();				// the picture saved is the machine's
 	QImage pic = save_picture();		// the frame the key was pressed on
 	if (!szxCanSave(conf.zx)) return quick_save(conf.zx, QString());	// held in memory: no folder
@@ -61,8 +62,16 @@ int MainWin::saveState(int kind) {
 	if (res == 2) {
 		if (!pic.isNull()) pic.save(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".png", "PNG");
 		saves_trim(dir, kind, save_keep(kind));
+		if (file) *file = path;
 	}
 	return res;
+}
+
+// A save for the Console: what was done, the game's or the machine's name and the file
+static QString save_full(const QString& what, const QString& path) {
+	if (path.isEmpty()) return QString();
+	const QString name = saves_name_of(path);
+	return QString("%0: %1%2").arg(what, name.isEmpty() ? QString() : name + ", ", arc_shown(path));
 }
 
 // a save put back, on the machine it was taken on
@@ -79,8 +88,16 @@ bool MainWin::loadState(const QString& path) {
 }
 
 void MainWin::quickSave() {
-	int x = saveState(SAVE_QUICK);
-	setMessage((x == 2) ? " quick save " : (x == 1) ? " quick save, until exit " : " can't quick save ");
+	QString path;
+	int x = saveState(SAVE_QUICK, &path);
+	setMessage((x == 2) ? " quick save " : (x == 1) ? " quick save, until exit " : " can't quick save ",
+		save_full("quick save", path));
+}
+
+void MainWin::loadStateSay(const QString& path) {
+	const bool done = loadState(path);
+	setMessage(done ? " quick load " : " can't load the save ",
+		save_full(done ? "quick load" : "can't load the save", path));
 }
 
 // the newest quick save of the game, else the one held in memory
@@ -88,14 +105,12 @@ void MainWin::quickLoad() {
 	if (np_sync_refuse()) return;
 	viewEnd();
 	QList<xSave> list = saves_list(saves_dir(false), SAVE_QUICK);
-	bool done = false;
 	if (!list.isEmpty()) {
-		done = loadState(list.first().path);
-	} else {
-		quick_keep_undo(conf.zx);
-		done = quick_load_held(conf.zx) != 0;
+		loadStateSay(list.first().path);
+		return;
 	}
-	setMessage(done ? " quick load " : " nothing quick saved ");
+	quick_keep_undo(conf.zx);
+	setMessage(quick_load_held(conf.zx) ? " quick load " : " nothing quick saved ");
 }
 
 void MainWin::quickUndo() {
@@ -123,6 +138,7 @@ void MainWin::autoSave(int kind) {
 	if (!pic.isNull()) pic.save(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".png", "PNG");
 	saves_trim(dir, kind, save_keep(kind));
 	conf.saves.last = path;
+	osdLog.say(save_full("autosave", path), OSDL_MESSAGE);
 }
 
 void MainWin::exitSave() {
@@ -147,7 +163,8 @@ void MainWin::timedSave(int ms) {
 bool MainWin::resumeLast() {
 	QString path = saves_resume().path;
 	bool done = !path.isEmpty() && loadState(path);
-	setMessage(done ? " last session resumed " : " no last session to resume ");
+	setMessage(done ? " last session resumed " : " no last session to resume ",
+		done ? save_full("last session resumed", path) : QString());
 	return done;
 }
 
@@ -184,8 +201,7 @@ void MainWin::saveHistory() {
 	if (hold) pause(true, PR_SAVES);
 	QString path = save_history(this, saves_dir(false));
 	if (hold) pause(false, PR_SAVES);
-	if (!path.isEmpty())
-		setMessage(loadState(path) ? " quick load " : " can't load the save ");
+	if (!path.isEmpty()) loadStateSay(path);
 	setFocus();
 }
 
@@ -197,7 +213,7 @@ void MainWin::recentSaves(QMenu* menu, const QString& dir) {
 		QAction* act = menu->addAction(text);
 		QString path = sv.path;
 		connect(act, &QAction::triggered, this, [this, path]() {
-			setMessage(loadState(path) ? " quick load " : " can't load the save ");
+			loadStateSay(path);
 			setFocus();
 		});
 		if (!sv.pic.isEmpty()) {

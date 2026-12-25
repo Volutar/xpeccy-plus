@@ -132,15 +132,15 @@ static void video_vars() {
 	yn("video.crisptext", "VIDEO smalltext", "Redraw small text sharper", CV_IO(conf.vid.smallText), CVA_CRISP);
 	// the config's 0..50, in percent as Options and the hotkey say it
 	num("video.antiflicker", "VIDEO noflick", "Anti-flicker strength, %", 0, 100, []() -> double {return noflic * 2;},
-		[](double v) {noflic = int(v) / 2;}, CVA_PICTURE);
+		[](double v) {noflic = int(v) / 2;}, CVA_PICTURE, CVF_LOCK);
 	static const char* modes[] = {"2-frames", "2-adaptive", "3-frames", "3-adaptive", NULL};	// AF_* order
-	word("video.antiflicker.mode", "VIDEO noflick.mode", "Anti-flicker method", modes, CV_IO(noflicMode), CVA_PICTURE);
+	word("video.antiflicker.mode", "VIDEO noflick.mode", "Anti-flicker method", modes, CV_IO(noflicMode), CVA_PICTURE, CVF_LOCK);
 	xConVar& gam = num("video.antiflicker.gamma", "VIDEO noflick.gamma", "Gamma used to blend frames", 1, 3,
-		[]() -> double {return noflicGamma;}, [](double v) {noflicGamma = float(v);}, CVA_PICTURE);
+		[]() -> double {return noflicGamma;}, [](double v) {noflicGamma = float(v);}, CVA_PICTURE, CVF_LOCK);
 	gam.type = CVT_REAL;
-	yn("video.antiflicker.ahead", "VIDEO noflick.ahead", "Use frames run ahead for Anti-flicker", CV_IO(noflicAhead), CVA_PICTURE);
+	yn("video.antiflicker.ahead", "VIDEO noflick.ahead", "Use frames run ahead for Anti-flicker", CV_IO(noflicAhead), CVA_PICTURE, CVF_LOCK);
 	yn("video.grayscale", "VIDEO greyscale", "Black and white picture", []() -> double {return greyScale;},
-		[](double v) {vid_set_grey(int(v));}, CVA_PICTURE);
+		[](double v) {vid_set_grey(int(v));}, CVA_PICTURE, CVF_LOCK);
 	pick("video.palette", "VIDEO palette", "Color palette",
 		[]() {return with_none("default", xres_list("palettes", QStringList() << "*.txt" << "*.pal"));},
 		[]() {return conf.palette.empty() ? QString("default") : QString::fromUtf8(conf.palette.c_str());},
@@ -310,10 +310,10 @@ static void rec_vars() {
 		[](const QString& s) {conf.rec.preset = s.toStdString(); return QString();});
 	yn("rec.fps60", "VIDEO rec.fps60", "Play 50 FPS machines at 60", CV_IO(conf.rec.fps60));
 	yn("rec.keeppitch", "VIDEO rec.keeppitch", "Keep the sound's pitch in videos at 60 FPS", CV_IO(conf.rec.keepPitch));
-	yn("rec.autostart", "VIDEO rec.autostart", "Start recording by itself", CV_IO_THEN(conf.rec.autoStart, vrec_auto_settings()), CVA_NONE, CVF_LOCAL);
-	auto_at("rec.autostart.at", "VIDEO rec.autostart.at", "Where recording starts by itself", &conf.rec.autoStartOp, &conf.rec.autoStartAdr, "ram", CVF_LOCAL);
-	yn("rec.autostop", "VIDEO rec.autostop", "Stop recording by itself", CV_IO_THEN(conf.rec.autoStop, vrec_auto_settings()));
-	auto_at("rec.autostop.at", "VIDEO rec.autostop.at", "Where recording stops by itself", &conf.rec.autoStopOp, &conf.rec.autoStopAdr, "reset", 0);
+	yn("rec.autostart", "VIDEO rec.autostart", "Start recording by itself", CV_IO_THEN(conf.rec.autoStart, vrec_auto_settings()), CVA_NONE, CVF_LOCAL | CVF_LOCK);
+	auto_at("rec.autostart.at", "VIDEO rec.autostart.at", "Where recording starts by itself", &conf.rec.autoStartOp, &conf.rec.autoStartAdr, "ram", CVF_LOCAL | CVF_LOCK);
+	yn("rec.autostop", "VIDEO rec.autostop", "Stop recording by itself", CV_IO_THEN(conf.rec.autoStop, vrec_auto_settings()), CVA_NONE, CVF_LOCK);
+	auto_at("rec.autostop.at", "VIDEO rec.autostop.at", "Where recording stops by itself", &conf.rec.autoStopOp, &conf.rec.autoStopAdr, "reset", CVF_LOCK);
 	str("rec.name", "VIDEO rec.name", "Video file name", &conf.rec.name);
 	word("rec.audio", "VIDEO rec.audio", "Sound codec", recAudioName, CV_IO(conf.rec.acodec));
 	num("rec.abitrate", "VIDEO rec.abitrate", "Sound bitrate, kbps", 64, 512, CV_IO(conf.rec.abitrate));
@@ -323,6 +323,10 @@ static void rec_vars() {
 }
 
 static void osd_vars() {
+	yn("osd.show", "VIDEO osd", "Indicators and OSD, all at once", CV_IO(conf.osdShow), CVA_ACTIONS);
+	pick("osd.icons", "VIDEO osd.icons", "Size of the signs", []() {return QStringList() << "auto" << "16" << "24";},
+		[]() {return conf.osdIcons ? QString::number(conf.osdIcons) : QString("auto");},
+		[](const QString& s) {conf.osdIcons = s.toInt(); return QString();});
 	yn("osd.mouse", "LEDS mouse", "Mouse sign", CV_IO(conf.led.mouse));
 	yn("osd.joystick", "LEDS joystick", "Joystick sign", CV_IO(conf.led.joy));
 	yn("osd.keys", "LEDS keyscan", "Keyboard scan sign", CV_IO(conf.led.keys));
@@ -373,6 +377,8 @@ static void osd_vars() {
 // a machine with a pick of its own goes on with it
 #define OWN_NOTE	"This machine keeps the one set for it in Options"
 
+// No CVF_LOCK: snd_vol_heard() and xm_snd_apply() take it themselves. The master volume, Mute and the
+// cuts are a number each, read by itself, by the sound's thread as well, which has no such lock.
 static void sound_vars() {
 	yn("sound.enabled", "SOUND enabled", "Sound", CV_IO(conf.snd.enabled));
 	num("sound.volume", "SOUND volume.master", "Master volume, %", 0, 100, CV_IO(conf.snd.vol.master), CVA_ACTIONS);
@@ -436,7 +442,7 @@ static void sound_vars() {
 	}
 	yn("sound.gs.reset", "SOUND gs.reset", "Reset General Sound with the machine", CV_IO(conf.zx->gs->reset), CVA_NONE, CVF_GUEST);
 	yn("sound.gs.stereo", "SOUND gs.stereo", "General Sound in stereo", []() -> double {return conf.zx->gs->stereo != GS_MONO;},
-		[](double v) {conf.zx->gs->stereo = v ? GS_12_34 : GS_MONO;});
+		[](double v) {conf.zx->gs->stereo = v ? GS_12_34 : GS_MONO;}, CVA_NONE, CVF_LOCK);
 	text("sound.gs.neogs.rom", "SOUND gs.neogs.rom", "NeoGS ROM file", []() {return QString::fromUtf8(conf.ngsFile.c_str());},
 		[](const QString& s) {xm_set_ngs_rom(s.toUtf8().constData()); return QString();}, CVA_NONE, CVF_GUEST | CVF_LOCAL);
 }
@@ -492,9 +498,9 @@ static void media_vars() {
 }
 
 static void input_vars() {
-	yn("input.mouse.swap", "INPUT mouse.swapButtons", "Swap mouse buttons", CV_IO(conf.zx->mouse->swapButtons));
+	yn("input.mouse.swap", "INPUT mouse.swapButtons", "Swap mouse buttons", CV_IO(conf.zx->mouse->swapButtons), CVA_NONE, CVF_LOCK);
 	num("input.mouse.sensitivity", "INPUT mouse.sensitivity", "Mouse sensitivity", 0.1, 1.9,
-		[]() -> double {return conf.zx->mouse->sensitivity;}, [](double v) {conf.zx->mouse->sensitivity = float(v);}).type = CVT_REAL;
+		[]() -> double {return conf.zx->mouse->sensitivity;}, [](double v) {conf.zx->mouse->sensitivity = float(v);}, CVA_NONE, CVF_LOCK).type = CVT_REAL;
 	pick("input.keymap", "INPUT keymap", "Keyboard layout", []() {
 			QStringList res(KMAP_MACHINE);
 			for (const auto& km : keymap_list()) res << (km.second.isEmpty() ? QString(KMAP_BUILTIN) : km.second);

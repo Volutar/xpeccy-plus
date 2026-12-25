@@ -140,6 +140,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `intscale` | Integer Scale |
 | `crisptext` | Crisp Text |
 | `watches` | Watches |
+| `osd` | Indicators and OSD |
 | `menubar` | Menu Bar |
 | `antiflicker` | Anti-flicker |
 | `nmi` | NMI |
@@ -265,6 +266,8 @@ Each of them does what its [hotkey](hotkeys.md) does.
 
 | Name | Values | What it is |
 |---|---|---|
+| `osd.show` | yes, no | Indicators and OSD, all at once |
+| `osd.icons` | `auto`, `16`, `24` | Size of the signs |
 | `osd.mouse` | yes, no | Mouse sign |
 | `osd.joystick` | yes, no | Joystick sign |
 | `osd.keys` | yes, no | Keyboard scan sign |

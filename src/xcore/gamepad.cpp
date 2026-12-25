@@ -682,6 +682,15 @@ bool xGamepad::isLive() {
 	return isKeyboard() || isOpened();
 }
 
+QString xGamepad::deviceName() {
+	if (isKeyboard()) return pad_kbd_name(kbd);
+	if (pid.isEmpty()) return "no device";
+	if (isOpened()) return pid.title();
+	for (const xPadDev& dev : devList())
+		if (dev.id.sameAs(pid)) return pid.title() + " (in use or not available)";	// the other player's, or it did not open
+	return pid.title() + " (not connected)";
+}
+
 bool xGamepad::inUse() {
 	return isKeyboard() || !pid.isEmpty();
 }

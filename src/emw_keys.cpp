@@ -3,6 +3,7 @@
 #include "keys_mac.h"
 #include "filer.h"
 #include "xcore/xcore.h"
+#include "xcore/arcpath.h"
 #include "xcore/watches.h"
 #include "xcore/vscalers.h"
 #include "xcore/sound.h"
@@ -269,6 +270,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		scrView.keys.remove(view_key(ev));
 		conKeys.remove(view_key(ev));
 		zxKeys.remove(view_key(ev));
+		xcut_release(cutKeys.take(view_key(ev)));
 	}
 	if (conKey(ev)) return;
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
@@ -309,6 +311,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 			}
 			const bool zx = (keyid > 0) && (keyid < 0x10000);
 			if (zx) zxKeys.insert(view_key(ev));
+			if (keyid >= 0x10000) cutKeys.insert(view_key(ev), keyid);
 			xkey_press(keyid, false, ev);
 			if (zx && !key_lone(ev)) inputResume();	// hotkeys act paused
 		}
@@ -375,7 +378,7 @@ static bool view_keeps(int xkey) {
 		case XCUT_SIZEX1: case XCUT_SIZEX2: case XCUT_SIZEX3:
 		case XCUT_SIZEX4: case XCUT_SIZEX5: case XCUT_SIZEX6:
 		case XCUT_FULLSCR: case XCUT_BORDERLESS: case XCUT_RATIO: case XCUT_INTSCALE: case XCUT_SMALLTEXT: case XCUT_MENUBAR:
-		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_MUTE: case XCUT_OPTIONS:
+		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_OSD: case XCUT_MUTE: case XCUT_OPTIONS:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN: case XCUT_CONSOLE:
 			return true;
@@ -518,11 +521,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				}
 				break;
 			case XCUT_NOFLICK:
-				if (noflic < 15)
-					noflic = 25;
-				else if (noflic < 35)
-					noflic = 50;
-				else noflic = 0;
+				emu_lock();		// the emulation thread mixes frames by it
+				noflic = (noflic < 15) ? 25 : (noflic < 35) ? 50 : 0;
+				emu_unlock();
 				saveConfig();
 				setMessage(QString(" noflick %0% ").arg(noflic * 2), 3.0, OSDT_NOFLICK);
 				break;
@@ -616,6 +617,11 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_WATCHOSD:
 				conf.watchOsd = !conf.watchOsd;
 				setMessage(!conf.watchOsd ? " watches off " : watches_shown() ? " watches on " : " watches on, none shown in the Watcher ");
+				saveConfig();
+				break;
+			case XCUT_OSD:
+				conf.osdShow = !conf.osdShow;
+				setMessage(conf.osdShow ? " indicators and OSD on " : " indicators and OSD off ");	// off: the Console alone has it
 				saveConfig();
 				break;
 			case XCUT_SMALLTEXT:
@@ -718,7 +724,6 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_NMI:
 				if (comp->rzx.play) break;
 				x_nmi(comp, 1);		// every core is a Z80 now, the Next's Z80N included
-				nmiKeyDown = !cmd;
 				break;
 			case XCUT_TAPWIN:
 				emit s_tape_show();
@@ -736,7 +741,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pause(true, PR_FILE);
 				if (conf.snd.wavout) {
 					snd_wav_close();
-					setMessage(" stop WAV output ");
+					setMessage(" stop WAV output ", "sound saved: " + arc_shown(wavOutPath));
 				} else {
 					path = QFileDialog::getSaveFileName(this, "Sound output to WAV", "", "Wave files (*.wav)",nullptr,QFileDialog::DontUseNativeDialog);
 					if (!path.isEmpty()) {
@@ -744,7 +749,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 							path.append(".wav");
 						err = snd_wav_open(path.toLocal8Bit().data());
 						if (err == ERR_OK) {
-							setMessage(" start WAV output ");
+							wavOutPath = path;
+							setMessage(" start WAV output ", "start WAV output: " + arc_shown(path));
 						}
 					}
 				}
@@ -776,9 +782,18 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 		releaseChord(ev, false);
 		return;
 	}
-	// any key up lets the NMI button go: its own may come up named otherwise, its modifier first
-	if (nmiKeyDown) nmi_let_go();
 	releaseChord(ev, false);
+	// the hotkey this key pressed: its modifiers may be up already, and spell another or none
+	if (const int cut = cutKeys.take(view_key(ev))) {
+		xcut_release(cut);
+		return;
+	}
+	// any other key up lets the NMI button go too: its own may not be told (Cmd on macOS)
+	const int nmi = cutKeys.key(XCUT_NMI, -1);
+	if (nmi >= 0) {
+		cutKeys.remove(nmi);
+		nmi_let_go();
+	}
 	if (padKey(ev, false)) return;
 	Computer* comp = conf.zx;
 //	if (relskip) {
@@ -850,6 +865,10 @@ void MainWin::xcut_drop() {
 		if (!conf.gpctrl->presses(JMAP_CUT, cut)) xcut_release(cut);
 }
 
+bool MainWin::cutHeld(QKeyEvent* ev) {
+	return cutKeys.contains(view_key(ev));
+}
+
 // a hotkey let go: only the ones that are held answer it
 void MainWin::xcut_release(int keyid) {
 	if (keyid == XCUT_FAST) {
@@ -865,7 +884,6 @@ void MainWin::xcut_release(int keyid) {
 
 // the NMI button up: the machine holds it as long as the key, a few frames at least
 void MainWin::nmi_let_go() {
-	nmiKeyDown = false;
 	x_nmi(conf.zx, 0);
 }
 

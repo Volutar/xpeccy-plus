@@ -1131,6 +1131,8 @@ MainWin::MainWin(QMainWindow* frm) {
 		if (away) {	// their releases come elsewhere
 			scrView.keys.clear();
 			conKeys.clear();
+			xcut_drop();		// pressed in a tool window: the picture lost no focus
+			cutKeys.clear();
 		}
 		if (away == bool(conf.emu.pause & PR_FOCUS)) return;
 		if (away && !conf.pauseInactive) return;
@@ -1706,13 +1708,14 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		folderNews();
 		watchClock();
 		watchPads();
-		QString vmsg = vrec_message();
-		if (!vmsg.isEmpty()) setMessage(vmsg, 4.0);
+		QString full;
+		QString vmsg = vrec_message(&full);
+		if (!vmsg.isEmpty()) setMessage(vmsg, full, 4.0);
 		rzxr_tick(comp);
 		rzxContStep();
-		QString rmsg = rzxr_message();
+		QString rmsg = rzxr_message(&full);
 		if (!rmsg.isEmpty()) {
-			setMessage(rmsg, 4.0);
+			setMessage(rmsg, full, 4.0);
 			emit s_rzx_rec(rzxr_on());
 		}
 		switch (vrec_auto_tick()) {
@@ -1752,10 +1755,7 @@ void MainWin::focusOutEvent(QFocusEvent*) {
 #endif
 	emit s_keywin_rall(comp->keyb);
 	mapDropKeys();		// nor will the keys of a player on the keyboard
-	rewind_want(0);		// their keys will not be seen going up
-	xspeed_key(XTM_SLOW, 0);
-	xspeed_key(XTM_FFWD, 0);
-	nmi_let_go();
+	xcut_drop();		// hotkeys' keys will not be seen going up; a pad's button will
 	tbLetGo();		// nor a toolbar button's
 }
 
@@ -1794,7 +1794,13 @@ class xSatFilter : public QObject {
 			if ((ev->type() != QEvent::KeyPress) && (ev->type() != QEvent::KeyRelease)) return false;
 			QWidget* wid = qobject_cast<QWidget*>(obj);
 			QKeyEvent* kev = static_cast<QKeyEvent*>(ev);
-			if (!wid || !wins.contains(wid->window())) return false;
+			if (!wid) return false;
+			// a hotkey's own release: it may come without its modifiers, and to any window
+			if ((ev->type() == QEvent::KeyRelease) && mw->cutHeld(kev)) {
+				mw->kRelease(kev);
+				return true;
+			}
+			if (!wins.contains(wid->window())) return false;
 			bool all = allKeys.contains(wid->window()) && (kev->key() != Qt::Key_Escape);
 			if (!all && !sat_passes(kev)) return false;
 			if (QApplication::activeModalWidget() || (mw->hotkeyOf(kev) < 0)) return false;
@@ -2921,7 +2927,7 @@ void MainWin::rzxFinalizeFile() {
 	if (!path.isEmpty()) {
 		int err = rzxr_finalize_file(path);
 		if (err == ERR_OK) {
-			setMessage(" RZX finalized ");
+			setMessage(" RZX finalized ", "RZX finalized: " + arc_shown(path));
 		} else {
 			file_errors(err);
 		}
@@ -2963,28 +2969,34 @@ bool MainWin::recStart(const QString& file) {
 	return false;
 }
 
-#define MODE_ICON_W	60	// at scale 1; the pictures are four times this
+#define MODE_ICON_W	60	// the pictures are four times this
+#define MODE_ICON_SMALL	40
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
-#define WATCH_LEFT	45	// at scale 1, past the signs on the left
+#define SIGNS_TOP	11	// the signs on the left, the first level with the corner's
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it, any other sign SIGN_FADE_MS
 
 // where the speed mode and the recording sign go
 // the status bar has the rate, when it is there
 bool MainWin::fpsOsd() {
-	return conf.led.fps && !statusBar->isVisible();
+	return conf.osdShow && conf.led.fps && !statusBar->isVisible();
 }
 
-// The signs go by the picture's height: smaller in a 1x window, where the border is
-// narrow, larger from 3x up and in fullscreen
-double MainWin::signScale() {
+// The signs' size: the user's, or Auto: small in a 1x window alone, where the border is narrow.
+// Logical pixels, so the system's scale makes them larger
+bool MainWin::signSmall() {
+	return conf.osdIcons ? (conf.osdIcons == 16) : (height() < 360);
+}
+
+// the watches' letters grow with the window
+double MainWin::watchScale() {
 	const int h = height();
-	return (h < 360) ? 2.0 / 3 : (h < 720) ? 1.0 : (h < 1200) ? 1.5 : 2.0;
+	return (h < 720) ? 1.0 : (h < 1200) ? 1.5 : 2.0;
 }
 
 QRect MainWin::modeSlot() {
 	const int top = fpsOsd() ? MODE_ICON_TOP + textHeight() + MODE_ICON_TOP : MODE_ICON_TOP;
-	const int wid = qRound(MODE_ICON_W * signScale());
+	const int wid = signSmall() ? MODE_ICON_SMALL : MODE_ICON_W;
 	return QRect(width() - wid - MODE_ICON_RIGHT, top, wid, wid * 3 / 5);
 }
 
@@ -3072,18 +3084,22 @@ void MainWin::drawIcons(QPainter& pnt) {
 	Computer* comp = conf.zx;
 	shotTake();
 // the signs on the left
-	osdSigns.begin(MODE_ICON_TOP, signScale(), widgetDpr(this));
+	// all of it hidden: the reads below are taken all the same
+	const bool shown = conf.osdShow;
+	const auto led = shown ? conf.led : decltype(conf.led)();
+	osdSigns.begin(signSmall() ? MODE_ICON_TOP : SIGNS_TOP, signSmall(), widgetDpr(this));
+	if (!shown) osdSigns.clear();
 	// the snowflake: the game snows on after its notice
-	if (snowFall->isVisible() || snowSignOn()) osdSigns.show(OsdSigns::SNOW, sign_snow);
+	if (shown && (snowFall->isVisible() || snowSignOn())) osdSigns.show(OsdSigns::SNOW, sign_snow);
 	// the status bar has these, when it is there
 	bool osd = !statusBar->isVisible();
 // tape and discs: as the last look at the lights found them (lightLook), blinking the same way;
 // a drive's number as presentFrame() read it
-	if (conf.led.tape && osd && (tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI)) {
+	if (led.tape && osd && (tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI)) {
 		static const int pic[4] = {sign_tape, sign_tape_rec, sign_tape_hi, sign_tape_rec_hi};	// from SB_TAPE_RD on
 		osdSigns.show(OsdSigns::TAPE, pic[tapeLight - SB_TAPE_RD], sbPix[tapeLight]);
 	}
-	if (conf.led.disk && osd) {
+	if (led.disk && osd) {
 		if (diskOsd >= 0) {
 			int st = diskLight[diskOsd];
 			osdSigns.show(OsdSigns::DISK, (st == SB_DISK_WR) ? sign_disk_wr : (st == SB_DISK_RD) ? sign_disk : sign_disk_run,
@@ -3105,26 +3121,26 @@ void MainWin::drawIcons(QPainter& pnt) {
 // joystick
 	if (comp->joy->used) {
 		joySeen = true;
-		if (conf.led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
+		if (led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
 		comp->joy->used = 0;
 	}
 // mouse
 	if (comp->mouse->used) {
 		mouseReadAt = paceClockNs();
 		mouseSeen = true;
-		if (conf.led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse, sbPix[SB_MOUSE_READ]);
+		if (led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse, sbPix[SB_MOUSE_READ]);
 		comp->mouse->used = 0;
 	}
 // keyboard: ALF is a ZX with no keyboard at all, so the test is keyp
-	if (conf.led.keys && comp->hw->keyp)
+	if (led.keys && comp->hw->keyp)
 		osdSigns.show(OsdSigns::KEYS, sign_keys, QPixmap(), ~comp->keyb->port & 0xff);
 	comp->keyb->port = 0xff;
 // waveout
-	if (conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
-	osdSigns.paint(pnt, conf.led.fade);
+	if (shown && conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
+	osdSigns.paint(pnt, led.fade);
 	if (!snowFall->isVisible() && !vrec_wants_screen()) osdSigns.paintSnow(pnt);
 // put the speed mode, VCR style, clear of the fps readout
-	int mode = speedOsd();
+	int mode = shown ? speedOsd() : osd_none;
 	// A sign whose state is over fades away rather than blinking out - pale at
 	// once, so it does not read as still on. The rewind's stays longer: its
 	// seconds under it are there to be read.
@@ -3136,10 +3152,11 @@ void MainWin::drawIcons(QPainter& pnt) {
 		signOn = mode;
 		signGone = osd_none;
 	} else if (signOn != osd_none) {
-		signGone = conf.led.fade ? signOn : osd_none;
+		signGone = led.fade ? signOn : osd_none;
 		signGoneAt = now;
 		signOn = osd_none;
 	}
+	if (!shown) signGone = osd_none;
 	double fade = 1.0;
 	if ((mode == osd_none) && (signGone != osd_none)) {
 		int len = (signGone == osd_rewind) ? RW_SECS_LINGER : SIGN_FADE_MS;
@@ -3153,8 +3170,8 @@ void MainWin::drawIcons(QPainter& pnt) {
 	// recording blinks, taking turns with the speed mode; a playing RZX blinks too,
 	// when nothing else has the slot. Recording the window, either is put on after
 	// the picture has been read (see paintEvent)
-	ownSign = recOsd();
-	if ((ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
+	ownSign = shown ? recOsd() : osd_none;
+	if (shown && (ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
 		ownSign = ((now / SIGN_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
 	if ((ownSign != osd_none) && !vrec_wants_screen()) {
 		mode = ownSign;
@@ -3182,7 +3199,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 	}
 	int cornerWide = 0;		// what the bottom right corner takes from the messages
 // put halt counter
-	if (conf.led.halt) {
+	if (led.halt) {
 		snprintf(numbuf, sizeof(numbuf), " %d : %d ",comp->hCount, comp->fCount);
 		cornerWide = textWidth(numbuf) + 8;
 		drawText(&pnt, width() - cornerWide, lineBottom, numbuf);
@@ -3191,15 +3208,15 @@ void MainWin::drawIcons(QPainter& pnt) {
 // there to say a run was not on stock timings, and drops to the tick counter's
 // line when that is switched off. The status bar has it, when it is there
 	double clk = xspeed_clock();
-	if (conf.led.clock && osd && (fabs(clk - comp->cpuFrq) > 1e-6)) {
+	if (led.clock && osd && (fabs(clk - comp->cpuFrq) > 1e-6)) {
 		snprintf(numbuf, sizeof(numbuf), " %.6g MHz ", clk);
 		const int wide = textWidth(numbuf) + 8;
-		drawText(&pnt, width() - wide, conf.led.halt ? lineAbove : lineBottom, numbuf);
+		drawText(&pnt, width() - wide, led.halt ? lineAbove : lineBottom, numbuf);
 		cornerWide = qMax(cornerWide, wide);
 	}
 // put messages
-	if (conf.led.message && !osdLog.isDown()) {
-		osdLog.drawStack(pnt, osdFont, size(), lineBottom + textHeight(), cornerWide, conf.led.fade, widgetDpr(this));
+	if (led.message && !osdLog.isDown()) {
+		osdLog.drawStack(pnt, osdFont, size(), lineBottom + textHeight(), cornerWide, led.fade, widgetDpr(this));
 	} else {
 		osdLog.dropStack();		// the console has them
 	}
@@ -3209,25 +3226,24 @@ void MainWin::drawIcons(QPainter& pnt) {
 // the Watcher's values the user put over the picture, under all that comes by itself
 void MainWin::drawWatches(QPainter& pnt) {
 	const Video* vid = conf.zx->vid;
-	if (!conf.watchOsd || !watches_shown() || scrView.on || (vid->vsze.x <= 0) || (vid->vsze.y <= 0)) {
+	if (!conf.osdShow || !conf.watchOsd || !watches_shown() || scrView.on || (vid->vsze.x <= 0) || (vid->vsze.y <= 0)) {
 		osdWatch.gone();
 		return;
 	}
 	const qreal dpr = widgetDpr(this);
 	const QSize win = devSize();
 	const QRectF pic = picTop();
-	const double k = signScale();
 	// right of the signs, and on the picture: a shot has no more than that
-	const QPoint first(std::max(qRound(WATCH_LEFT * osd_sign_scale(k) * dpr), qRound(pic.left())),
+	const QPoint first(std::max(qRound(OsdSigns::past(signSmall()) * dpr), qRound(pic.left())),
 		std::max(qRound(MODE_ICON_TOP * dpr), qRound(pic.top())));
 	osdWatch.paint(pnt, frame_shown_watches(), pic,
-		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, k, first);
+		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, watchScale(), first);
 }
 
 // the player's input, over the picture and under the indicators
 void MainWin::drawInputOsd(QPainter& pnt) {
 	InState st;
-	if (!conf.iosd.on || !frame_shown_input(&st)) return;
+	if (!conf.osdShow || !conf.iosd.on || !frame_shown_input(&st)) return;
 	// the picture may run a dot past the window's edge, see vid_upd_scale
 	inputOsd.paint(pnt, QRect(drawX, drawY, drawW, drawH) & rect(), st, widgetDpr(this));
 }
@@ -3437,7 +3453,10 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 	const bool screen = !fpath.isEmpty() && file_is_screen(comp, fpath, id);
 	if (screen && !comp->flgDBG) {
 		if (held) pause(false, PR_FILE);
-		if (viewOpen(fpath)) recent_add(fpath);
+		if (viewOpen(fpath)) {
+			recent_add(fpath);
+			fileSay(media_place(fpath, id, drv), fpath);
+		}
 		return;
 	}
 	// cheats only fill their window: nothing is reset, replaced or started
@@ -3488,8 +3507,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		int err = load_file(comp, loc.data(), id, drv);
 		emu_unlock();
 		if (err == ERR_OK) {
-			mediaOpened(fpath, id, drv, run, pinned, from, media_to_drive(comp, fpath, id));
-			if (!note.isEmpty()) setMessage(note);
+			mediaOpened(fpath, id, drv, run, pinned, from, media_to_drive(comp, fpath, id), note);
 		}
 		media_autorun(comp, run);
 		// its reset starts the game, not ends it
@@ -3517,11 +3535,19 @@ QString MainWin::mediaIn(int id, int drv) {
 	return QString::fromLocal8Bit(raw ? raw : "");
 }
 
+// What the user opened or saved, for the Console alone
+void MainWin::fileSay(const QString& what, const QString& path) {
+	osdLog.say(QString("%0: %1").arg(what, arc_shown(path)), OSDL_MESSAGE);
+}
+
 // An image is in: Recent has it, and it is the game - its .pad, its pokes, its quick saves
 // - unless a disk went into drive B, or it is another side picked for the game's own tape
 // or disk (from: what went out), which keeps the game, as auto play's next tape does.
-void MainWin::mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk) {
+// note: shown over the picture, the side's place
+void MainWin::mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk, const QString& note) {
 	recent_add(path);		// the list is saved with the rest on exit
+	if (note.isEmpty()) fileSay(media_place(path, id, drv), path);
+	else setMessage(note, note.trimmed() + ", " + arc_shown(path));
 	if (file_is_screen(conf.zx, path, id)) return;	// not the game: it stays the one it was
 	bool kept = (drv < 1) && game_side_next(from, path, disk);
 	if ((drv < 1) && !kept) {
@@ -3564,8 +3590,7 @@ void MainWin::mountMedia(const QString& path, int id, int drv, bool pinned, cons
 		}
 		media_mount_free(job.get());		// what went out, or what did not go in
 		if (err != ERR_OK) return;
-		mediaOpened(path, id, drv, AR_MOUNT, pinned, from, job->disk);
-		if (!note.isEmpty()) setMessage(note);
+		mediaOpened(path, id, drv, AR_MOUNT, pinned, from, job->disk, note);
 		if (drv < 1) game_restamp();
 		emit s_tape_upd(conf.zx->tape);
 		if (diskWin->isVisible()) diskWin->refresh();
@@ -3793,7 +3818,9 @@ void MainWin::screenShot(bool clip) {
 		}
 	}
 	if (!saved) xlog(XLG_APP, XLL_WARN, "can't save screenshot %s", fnams.toLocal8Bit().data());
-	setMessage(saved ? QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()) : QString(" can't save screenshot "));
+	if (saved) setMessage(QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()),
+			QString("screenshot: %0").arg(arc_shown(fnams)));
+	else setMessage(" can't save screenshot ");
 }
 
 // video drawing
@@ -3837,6 +3864,10 @@ void addLed(int x, int y, QString name, int time) {
 // tag (OSDT_*): a message that steps, which changes its line
 void MainWin::setMessage(const QString& str, double secs, int tag) {
 	osdLog.add(str, secs, tag);
+}
+
+void MainWin::setMessage(const QString& str, const QString& full, double secs) {
+	osdLog.add(str, secs, OSDT_NONE, full);
 }
 
 void MainWin::updateSatellites() {
@@ -4255,14 +4286,16 @@ void MainWin::initUserMenu() {
 	diskWin->others = [this](QMenu* m, int drv) {otherImages(m, FH_DRIVE_A + drv, drv, nullptr, 999);};
 	diskWin->side = [this](int drv, int step) {sideStepIn(drv, step);};
 	diskWin->hasSides = [this](int drv) {return hasSides(drv);};
+	file_saved = [this](const QString& what, const QString& path) {fileSay(what + " saved", path);};
 	padWin = nullptr;		// built on its first open (pads())
+	auto padOf = [](int slot) {return slot ? conf.gpctrl->gpadb : conf.gpctrl->gpada;};
 	// a model never met before took a slot: say so, and show what it does
-	connect(conf.gpctrl, &xGamepadController::newPad, this, [this](int slot) {
-		setMessage(QString(" gamepad: player %0 ").arg(slot + 1));
+	connect(conf.gpctrl, &xGamepadController::newPad, this, [this, padOf](int slot) {
+		setMessage(QString(" gamepad: player %0, %1 ").arg(slot + 1).arg(padOf(slot)->schemeName()));
 		if (!conf.vid.fullScreen) pads()->showWindow();
 	});
-	connect(conf.gpctrl, &xGamepadController::padOn, this, [this](int slot) {
-		setMessage(QString(" gamepad on: player %0 ").arg(slot + 1));
+	connect(conf.gpctrl, &xGamepadController::padOn, this, [this, padOf](int slot) {
+		setMessage(QString(" gamepad on: player %0, %1 ").arg(slot + 1).arg(padOf(slot)->schemeName()));
 	});
 	connect(conf.gpctrl, &xGamepadController::padOff, this, [this](int slot) {
 		setMessage(QString(" gamepad off: player %0 ").arg(slot + 1));
@@ -4662,6 +4695,8 @@ void MainWin::initMenuBar() {
 	initIosdMenu(viewMenu->addMenu("Input Overlay"));
 	watchOsdAct = cutAction(viewMenu, "Watches", XCUT_WATCHOSD);
 	watchOsdAct->setCheckable(true);
+	osdAct = cutAction(viewMenu, "Indicators and OSD", XCUT_OSD);
+	osdAct->setCheckable(true);
 
 	QMenu* help = new xMenu("Help", this);
 	helpMenu = help;
@@ -5091,7 +5126,7 @@ void MainWin::snowBoxEnd() {
 
 // Once per image, over the shaded picture; "for now" is never written, "don't show" is.
 void MainWin::snowNotice() {
-	if (!conf.led.snowNotice || snowNoted || snowBox) return;
+	if (!conf.osdShow || !conf.led.snowNotice || snowNoted || snowBox) return;	// hidden: when they are back
 	snowNoted = true;
 	snowFall->start();
 	snowBox = snow_notice_box(this, manual_url("ula-snow-floating-bus.html", "when-a-game-snows"), []() {
@@ -6019,6 +6054,12 @@ bool MainWin::padGameEdited() {
 	return true;
 }
 
+// A player's device, joystick or bindings picked, from the menu or the window
+void MainWin::padSaid(int slot, const char* what, const QString& name) {
+	const bool device = !strcmp(what, "player");
+	setMessage(QString(" %0%1: %2 ").arg(what, slot ? " 2" : device ? " 1" : "", name));
+}
+
 // Gamepads: Manage opens the window, and the first player's joystick can be
 // switched right here, mid-game, the way a game's own control menu is answered.
 // A second player is rare enough to be set up in the window.
@@ -6027,9 +6068,6 @@ void MainWin::fillPadMenu() {
 	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
 	xGamepad* gp = conf.gpctrl->gpada;
 	// what the list is for: the first player's device
-	QString dev = gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard()))
-		: gp->padId().isEmpty() ? QString("no device")
-		: gp->isOpened() ? gp->padId().title() : QString("%0 (not connected)").arg(gp->padId().title());
 	// a section's own title is not drawn by every style
 	auto section = [this](const QString& title) {
 		padMenu->addSeparator();
@@ -6039,18 +6077,19 @@ void MainWin::fillPadMenu() {
 		head->setFont(fnt);
 		head->setEnabled(false);
 	};
-	section(QString("Player 1: %0").arg(dev));
+	section(QString("Player 1: %0").arg(gp->deviceName()));
 	// a change from here: the window shows it, a game's table asks where it goes
-	auto done = [this](const QString& msg) {
+	auto done = [this](const char* what, const QString& name) {
 		if (padWin) padWin->sync();
 		if (!padGameEdited()) return;
 		saveConfig();
-		setMessage(QString(" %0 ").arg(msg));
+		padSaid(0, what, name);
 	};
 	for (int s = 0; s < GPS_COUNT; s++) {
 		QAction* act = padMenu->addAction(gp->schemeName(s), this, [gp, s, done]() {
+			if (gp->scheme() == s) return;
 			gp->setScheme(s);
-			done(QString("joystick: %0").arg(gp->schemeName(s)));
+			done("joystick", gp->schemeName(s));
 		});
 		act->setCheckable(true);
 		act->setChecked(gp->scheme() == s);
@@ -6065,7 +6104,7 @@ void MainWin::fillPadMenu() {
 	}
 	xGamepadWidget::presetItems(padMenu, gp, lst, [this, gp, done](const QString& path) {
 		if (conf.gpctrl->presetLoad(gp, path)) {
-			done(QString("gamepad: %0").arg(QFileInfo(path).completeBaseName()));
+			done("gamepad", QFileInfo(path).completeBaseName());
 		} else {
 			setMessage(" can't read the preset ");
 		}
@@ -6074,7 +6113,7 @@ void MainWin::fillPadMenu() {
 	QAction* act = padMenu->addAction(QIcon(":/images/refresh.png"), "Reset to defaults", this, [gp, done]() {
 		if (!xGamepadWidget::askReset()) return;
 		gp->resetRows();
-		done("gamepad: defaults");
+		done("gamepad", "defaults");
 	});
 	act->setEnabled(conf.gpctrl->gameFile.isEmpty());
 }
@@ -6084,7 +6123,8 @@ xPadWin* MainWin::pads() {
 	if (!padWin) {
 		padWin = new xPadWin(this);
 		addSatellite(padWin);
-		padWin->gameEdited = [this]() {padGameEdited();};
+		padWin->gameEdited = [this]() {return padGameEdited();};
+		padWin->said = [this](int slot, const char* what, const QString& name) {padSaid(slot, what, name);};
 	}
 	return padWin;
 }
@@ -6339,7 +6379,8 @@ void MainWin::openSession(const QString& session, const QString& machine, const 
 		x_media_replaced();
 		int err = load_file(comp, loc.data(), FG_ALL, d);
 		emu_unlock();
-		if (err == ERR_OK) mediaOpened(path, FG_ALL, d, AR_MOUNT, true, QString(), media_to_drive(comp, path, FG_ALL));
+		if (err != ERR_OK) continue;
+		mediaOpened(path, FG_ALL, d, AR_MOUNT, true, QString(), media_to_drive(comp, path, FG_ALL));
 	}
 	if (!images.isEmpty()) emit s_tape_upd(conf.zx->tape);
 }

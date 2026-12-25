@@ -998,6 +998,11 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	spaceLedIcon(ui.cbMessage);
 	spaceLedIcon(ui.cbSnowNote);
 	spaceLedIcon(ui.cbFadeLed);
+	ui.icoOsdIcons->setPixmap(QIcon(":/images/scale.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
+	ui.icoOsdIcons->setContentsMargins(0, 0, 2, 0);		// under the boxes' icons, see fitWidths
+	ui.cbOsdIcons->addItem("Auto (follow scale)", 0);
+	ui.cbOsdIcons->addItem("16 x 16", 16);
+	ui.cbOsdIcons->addItem("24 x 24", 24);
 	ui.icoStyle->setPixmap(QIcon(":/images/palette.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
 	ui.icoOsdFont->setPixmap(QIcon(":/images/font.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
 	connect(ui.tbOsdFont, &QToolButton::clicked, this, &SetupWin::selectOsdFont);
@@ -1663,6 +1668,7 @@ void SetupWin::fillPages() {
 	Computer* comp = conf.zx;
 	pagesMac = conf.macId;
 	pagesBorrowed = xm_borrowed();
+	pagesGuest = np_sync_guest();
 	fillLogPage();
 	QStringList ports = serial_ports();
 	for (int i = 0; i < 2; i++) {
@@ -2008,6 +2014,7 @@ void SetupWin::fillPages() {
 	ui.cbMessage->setChecked(conf.led.message);
 	ui.cbSnowNote->setChecked(conf.led.snowNotice);
 	ui.cbFadeLed->setChecked(conf.led.fade);
+	setRFIndex(ui.cbOsdIcons, conf.osdIcons, 0);
 	ui.cbFpsLed->setChecked(conf.led.fps);
 	ui.cbHaltLed->setChecked(conf.led.halt);
 	ui.cbClockLed->setChecked(conf.led.clock);
@@ -2159,7 +2166,7 @@ void SetupWin::apply() {
 	conf.ngsFile = std::string(ngsPick.toUtf8().data());
 	// the machine switched under the open window (a netplay session's end): the page holds
 	// the old one's values, not this one's to take - unless a third machine was picked in it
-	const bool stale = (pagesMac != conf.macId) || (pagesBorrowed != xm_borrowed());
+	const bool stale = (pagesMac != conf.macId) || (pagesBorrowed != xm_borrowed()) || (pagesGuest && !np_sync_guest());
 	if (np_sync_guest()) {
 		another = false;	// the host's (start() leaves the page off)
 	} else if (stale && ((mid == pagesMac) || (mid == conf.macId))) {
@@ -2369,7 +2376,8 @@ void SetupWin::applyMachine() {
 void SetupWin::applyGlobal(bool pagesOwn) {
 	Computer* comp = conf.zx;
 	// a guest's machine and the session's settings on it are the host's: left as they are
-	const bool guest = np_sync_guest();
+	// (pagesGuest: the session ended meanwhile, and the pages still hold them)
+	const bool guest = np_sync_guest() || pagesGuest;
 	for (int i = 0; i < 2; i++) {
 		QString txt = uartBox[i]->currentText().trimmed();
 		int k = uartBox[i]->findText(txt);
@@ -2401,6 +2409,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.vid.frameSkip = ui.cbFrameSkip->isChecked() ? 1 : 0;
 	if (getRFIData(ui.cbScale) != conf.vid.scale) scaleMoved = true;
 	conf.vid.scale = getRFIData(ui.cbScale);
+	emu_lock();		// the emulation thread mixes frames by them
 	noflic = ui.sldNoflic->value();
 	noflicMode = ui.cbNoflicMode->currentIndex();
 	noflicAhead = ui.cbNoflicAhead->isChecked() ? 1 : 0;
@@ -2409,7 +2418,6 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	vid_set_grey(ui.grayscale->isChecked() ? 1 : 0);
 //	scanlines = ui.cbScanlines->isChecked() ? 1 : 0;
 	// a screen dump breakpoint names its file from the emulation thread
-	emu_lock();
 	conf.scrShot.dir = ui.pathle->text().toStdString();		// UTF-8, as shot_dir() reads it
 	conf.scrShot.format = getRFSData(ui.ssfbox).toStdString();
 	conf.scrShot.count = ui.scntbox->value();
@@ -2477,10 +2485,12 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	}
 
 	xm_snd_apply();		// Global under the machine's own picks
+	emu_lock();
 	if (!guest) comp->gs->reset = gsrbox->isChecked() ? 1 : 0;
 // input
 	comp->mouse->swapButtons = cbSwapButtons->isChecked() ? 1 : 0;
 	comp->mouse->sensitivity = sldSensitivity->value() * 0.001f;
+	emu_unlock();
 	QString kmap = ui.keyMapBox->currentData().toString();
 	conf.kmapBymac = (kmap == KMAP_MACHINE) ? 1 : 0;
 	if (!conf.kmapBymac)
@@ -2546,6 +2556,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.led.message = ui.cbMessage->isChecked() ? 1 : 0;
 	conf.led.snowNotice = ui.cbSnowNote->isChecked() ? 1 : 0;
 	conf.led.fade = ui.cbFadeLed->isChecked() ? 1 : 0;
+	conf.osdIcons = getRFIData(ui.cbOsdIcons);
 	conf.led.fps = ui.cbFpsLed->isChecked() ? 1 : 0;
 	conf.led.halt = ui.cbHaltLed->isChecked() ? 1 : 0;
 	conf.led.clock = ui.cbClockLed->isChecked() ? 1 : 0;
@@ -5722,6 +5733,9 @@ void SetupWin::fillRecording() {
 }
 
 void SetupWin::applyRecording() {
-	conf.rec = recFromUi();
+	xRecord rec = recFromUi();
+	emu_lock();		// the emulation thread looks for the automatic start and stop
+	conf.rec = rec;
 	vrec_auto_settings();
+	emu_unlock();
 }
