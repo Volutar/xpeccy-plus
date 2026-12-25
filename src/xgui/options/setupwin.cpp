@@ -2401,10 +2401,12 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.vid.frameSkip = ui.cbFrameSkip->isChecked() ? 1 : 0;
 	if (getRFIData(ui.cbScale) != conf.vid.scale) scaleMoved = true;
 	conf.vid.scale = getRFIData(ui.cbScale);
+	emu_lock();		// the emulation thread mixes frames by them
 	noflic = ui.sldNoflic->value();
 	noflicMode = ui.cbNoflicMode->currentIndex();
 	noflicAhead = ui.cbNoflicAhead->isChecked() ? 1 : 0;
 	noflicGamma = ui.sbNoflicGamma->value();
+	emu_unlock();
 	int greyWas = greyScale;
 	vid_set_grey(ui.grayscale->isChecked() ? 1 : 0);
 //	scanlines = ui.cbScanlines->isChecked() ? 1 : 0;
@@ -5722,6 +5724,9 @@ void SetupWin::fillRecording() {
 }
 
 void SetupWin::applyRecording() {
-	conf.rec = recFromUi();
+	xRecord rec = recFromUi();
+	emu_lock();		// it looks for the automatic start and stop
+	conf.rec = rec;
 	vrec_auto_settings();
+	emu_unlock();
 }
