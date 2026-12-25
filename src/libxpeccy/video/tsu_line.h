@@ -75,5 +75,9 @@ void tsu_line_run(const tsuLine* l, const tsuBmp* next, const uint64_t* cpu,
 	unsigned short tmb[2][4][64], const tsuTail* tail, tsuRun* run);
 // DRAM cycles the bitmap takes of a line
 int tsu_bmp_words(const tsuBmp* b);
+// the hcounts the blocks of its fetch start in: from..to-1
+void tsu_bmp_window(const tsuBmp* b, int* from, int* to);
+// arbiter.v's blocks by VConfig b1..0: dots of one, words the bitmap needs in it
+extern const unsigned char tsuBlk[4], tsuBlkNeed[4];
 
 #endif

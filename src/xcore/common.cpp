@@ -676,6 +676,7 @@ void xspeed_set(int pos) {
 	if (!conf.zx) return;
 	emu_lock();		// the change and its event with no frame end between
 	compSetTurbo(conf.zx, xspeed_mult(pos));
+	ts_bus_anew(conf.zx);
 	np_event(NPV_SPEED);
 	emu_unlock();
 }

@@ -271,7 +271,7 @@ struct Video {
 		ePair(intLine, ilinh, ilinl);	// INT line
 		unsigned char tsNext[0x200];	// tiles and sprites of the next line, drawn during this one
 		unsigned short tmb[2][4][64];	// tile map rows read ahead, per layer (video_ts.v tmbuf)
-		int dramLoad;			// DRAM cycles of this line the video and the tiles/sprites take, of 448
+		int dramLoad;			// not used: this struct's size is a .szx field's
 		unsigned char intInc;		// VSINTH b7..4: lines the INT line moves on after each frame INT
 		struct {			// written by the cpu, taken at the start of the blanking (video_ports.v)
 			unsigned char vconf, vpage, gxl, gxh, palsel, t0xl, t0xh, t1xl, t1xh, t0g, t1g, gyl, gyh;
@@ -301,6 +301,16 @@ struct Video {
 		int org;			// ray.x the window being marked began at
 		uint64_t cpu[TSU_MARKS];	// bit TSU_PRE + n: the CPU asks at dot n from org
 	} tsu;
+	// What the bitmap, tiles and sprites want of the DRAM on this line and the one before it, by
+	// b0 of ray.y: for the cpu's waits and the DMA (tslab.c). Saved, but apart from tsconf
+	struct {
+		int y;				// this line
+		int top, bot;			// lines the bitmap is on: top..bot-1, as set now
+		int tsBeg;			// ray.x the tiles and sprites start at
+		int on[2], mode[2];		// the bitmap: fetched, VConfig b1..0
+		int beg[2], end[2];		// ...from ray.x beg on (below 0: on the line before) up to end
+		int tsu[2];			// words of the tiles and sprites
+	} tsbus;
 	unsigned char line[0x500];		// buffer for render sprites & tiles
 	unsigned char linb[0x500];		// buffer for rendered bitplane
 	// TODO: allocate font only if it loaded

@@ -86,12 +86,17 @@ static void rec_end(szxBuf* b, size_t mark) {
 	b->data[mark + 3] = (n >> 24) & 0xff;
 }
 
-static void rec_fields(szxBuf* b, unsigned id, const void* base, const szxField* tab) {
+static void rec_fields2(szxBuf* b, unsigned id, const void* base, const szxField* tab, const szxField* more) {
 	size_t mark;
 	if (!base) return;
 	rec_begin(b, id, &mark);
 	fld_put(b, base, tab);
+	if (more) fld_put(b, base, more);
 	rec_end(b, mark);
+}
+
+static void rec_fields(szxBuf* b, unsigned id, const void* base, const szxField* tab) {
+	rec_fields2(b, id, base, tab, NULL);
 }
 
 // --- the tables ---
@@ -131,6 +136,10 @@ static const szxField fld_comp[] = {
 	FLD(Computer, tsconf),
 	FLDEND
 };
+static const szxField fld_comp_ts[] = {		// ...on a TSConf
+	FLD(Computer, tsbus),
+	FLDEND
+};
 // the machine's own flags, not the debugger's or the settings' - nor the NMI button's (4);
 // 26 is the Robik's port 15 latch
 static const int comp_state_flags[] = {11, 12, 13, 14, 15, 20, 26, -1};
@@ -163,6 +172,10 @@ static const szxField fld_vid[] = {
 	FLD(Video, linb),
 	FLD(Video, rbInkL),
 	FLD(Video, rbPapL),
+	FLDEND
+};
+static const szxField fld_vid_ts[] = {
+	FLD(Video, tsbus),
 	FLDEND
 };
 // a palette is the machine's only where its own ports write it: elsewhere it is
@@ -966,7 +979,8 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	}
 
 	rec_fields(b, XR_CPU, comp->cpu, fld_cpu);
-	rec_fields(b, XR_COMP, comp, fld_comp);
+	int ts = comp->hw->id == HW_TSLAB;
+	rec_fields2(b, XR_COMP, comp, fld_comp, ts ? fld_comp_ts : NULL);
 	// after COMP, which sets the turbo (and so the clock's rate) on a load; before
 	// VID, which the board's raster layout would undo
 	if (ext_is_next(comp))
@@ -985,7 +999,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	}
 	rec_end(b, mark);
 	vid_unlazy(comp->vid);			// the dots an undrawn frame only counted, walked
-	rec_fields(b, XR_VID, comp->vid, fld_vid);
+	rec_fields2(b, XR_VID, comp->vid, fld_vid, ts ? fld_vid_ts : NULL);
 	rec_fields(b, XR_VCLK, comp->vid, fld_vclk);	// after VID, which settles it
 	if (ext_own_palette(comp))
 		rec_fields(b, XR_PAL, comp->vid, fld_vid_pal);
@@ -1537,7 +1551,9 @@ static void ext_comp(Computer* comp, const unsigned char* p, size_t n) {
 	int i;
 	double mul = comp->hwMul;
 	memcpy(sys, comp->sysflag, sizeof(sys));
+	memset(&comp->tsbus, 0, sizeof(comp->tsbus));		// an older file has none
 	fld_get(comp, fld_comp, p, n);
+	fld_get(comp, fld_comp_ts, p, n);
 	// of the shared flags only the machine's own; the rest are the debugger's
 	// and the settings'
 	for (i = 0; i < 32; i++) {
@@ -1589,7 +1605,9 @@ static void ext_map(Computer* comp, const unsigned char* p, size_t n) {
 #define SZX_DOTS_HELD	64
 static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	Video* vid = comp->vid;
+	memset(&vid->tsbus, 0, sizeof(vid->tsbus));
 	EXT_TAKE(Video, vid, fld_vid, p, n)
+	fld_get(&tmp_, fld_vid_ts, p, n);
 	// the times the ray steps by, the screen page and TSConf's line set, as the drawing keeps them
 	long long dot = vid->nsPerDotFixed;
 	if ((tmp_.nsDrawFixed < 0) || (tmp_.nsDrawFixed >= dot * SZX_DOTS_HELD)) tmp_.nsDrawFixed = 0;
@@ -1627,6 +1645,7 @@ static void ext_vid(Computer* comp, const unsigned char* p, size_t n) {
 	vid->scrsize = tmp_.scrsize;
 	vid->idx = tmp_.idx;
 	memcpy(&vid->tsconf, &tmp_.tsconf, sizeof(vid->tsconf));
+	vid->tsbus = tmp_.tsbus;
 	tsu_reset(vid);			// not in the file: the line being drawn comes out whole
 	memcpy(vid->line, tmp_.line, sizeof(vid->line));
 	memcpy(vid->linb, tmp_.linb, sizeof(vid->linb));
@@ -2108,8 +2127,10 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 		vid_set_ray(comp->vid, ray);
 		comp->vid->intFRAME = frame;
 		comp->vid->intlen = length;
+		if (comp->hw->id == HW_TSLAB) ts_bus_snap_check(comp, 1);
 		return 1;
 	}
+	if (same && (comp->hw->id == HW_TSLAB)) ts_bus_snap_check(comp, 0);
 	return 0;
 }
 

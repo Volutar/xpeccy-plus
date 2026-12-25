@@ -3,6 +3,7 @@
 #include "../cpu/Z80/z80.h"
 #include "zx_step.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -90,8 +91,9 @@ void tslReset(Computer* comp) {
 	comp->flgMEN = 0;			// FMAPS off
 	comp->tsconf.cacheConf = 0;
 	memset(comp->tsconf.cache, 0, sizeof(comp->tsconf.cache));
-	comp->tsconf.cpuDram = 0;
 	comp->tsconf.dma.act = 0;
+	memset(&comp->tsbus, 0, sizeof(comp->tsbus));
+	memset(&comp->vid->tsbus, 0, sizeof(comp->vid->tsbus));
 	comp->sdc->on = 1;
 	for (int i = 0; i < 4; i++)		// FDDVirt = 0
 		comp->dif->fdc->flop[i]->virt = 0;
@@ -135,38 +137,165 @@ void tslUpdatePal(Computer* comp) {
 		tslUpdatePalEntry(comp, i);
 }
 
-// The cache (zmem.v): 256 words of RAM, one per A8..A1, tagged with page and A13..A9. At
-// 14 MHz a RAM read it cannot answer waits for the 7 MHz DRAM: 2 or 3 ticks by the phase
-// of the DRAM cycle, as unreal counts it. Writes do not wait; one to a cached word drops it.
+// The cache (zmem.v): 256 words of RAM, one per A8..A1, tagged with page and A13..A9. A
+// write to a cached word drops it.
 static int ts_cache_tag(Computer* comp, int adr) {
 	int bank = comp->mem->bank[(adr >> 8) & 0xff];
 	if (bank < 0) return 0;
 	return 0x8000 | (bank << 5) | ((adr >> 9) & 0x1f);
 }
 
-// cpu->t is after T2. The DRAM is asked in the middle of T1, at 14 MHz of T2 (zmem.v cpu_req).
+// cpu->t is after T2. The DRAM is asked in the middle of T1, at 14 MHz at T2's start (zmem.v
+// cpu_req). Marked there by the middle of T2: tsbus.half is not looked at, and with either
+// value of it that is a clock of the same dot
 static void ts_cpu_ask(Computer* comp) {
 	int half = (comp->cpu->t - res4) * 2 - ((comp->hwMul == 4) ? 1 : 3);
 	tsu_cpu_mark(comp->vid, half * comp->nsPerTickFixed / 2);
 }
 
-static void ts_cache_rd(Computer* comp, int adr) {
-	int tag = ts_cache_tag(comp, adr);
-	if (!tag) return;
-	unsigned short* c = &comp->tsconf.cache[(adr >> 1) & 0xff];
-	if ((*c == tag) && (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3)))) return;
-	*c = tag;
-	comp->tsconf.cpuDram++;
+// == the DRAM's cycles ==
+// One a dot, four 28 MHz clocks c0..c3. arbiter.v gives it to the bitmap when it must have
+// it, else to the cpu, the bitmap, the tiles and sprites, the DMA, in this order.
+
+// 28 MHz clocks from the frame's start to h half ticks past the ray
+static int ts_ray_clk(Computer* comp, int h) {
+	Video* vid = comp->vid;
+	long long p = vid->nsPerDotFixed;
+	long long f = vid->nsDrawFixed + h * comp->nsPerTickFixed / 2;
+	// the eighth: a dot is not a whole number of fixed ns; the 64: f may be a little below 0
+	int q = (int)((f * 4 + 64 * p + p / 8) / p) - 64;
+	return (vid->ray.y * vid->full.x + vid->ray.x) * 4 + q + comp->tsbus.half;
+}
+
+// ...and past cpu->t
+static int ts_clk(Computer* comp, int h) {
+	return ts_ray_clk(comp, (comp->cpu->t - res4) * 2 + h);
+}
+
+static inline int ts_t_clk(Computer* comp) {	// of one tick
+	return (comp->hwMul == 4) ? 2 : (comp->hwMul == 2) ? 4 : 8;
+}
+
+// ticks as 28 MHz clocks, for the time between two of the cpu's cycles: it wraps
+static inline unsigned ts_clk_cnt(Computer* comp, int t) {
+	return (unsigned)t * ts_t_clk(comp) + comp->tsbus.half;
+}
+
+// the frame's clock less that count: inside an instruction, and after it
+static unsigned ts_clk_off(Computer* comp) {
+	return ts_clk(comp, 0) - ts_clk_cnt(comp, comp->tickCount + comp->cpu->t);
+}
+
+static unsigned ts_ray_off(Computer* comp) {
+	return ts_ray_clk(comp, 0) - ts_clk_cnt(comp, comp->tickCount);
+}
+
+// the dot of the frame that clock is in
+static int ts_clk_dot(Computer* comp, int clk) {
+	int full = comp->vid->full.x * comp->vid->full.y;
+	int d = clk >> 2;
+	return (d < 0) ? d + full : (d >= full) ? d - full : d;
+}
+
+// The bitmap's fetch window at a dot: how far into it, -1 outside. *n: dots to its end, or
+// to its start (no further than the line's end). Two lines are held, the one of the ray and
+// the one before it: k is the latter for its own dots, else the former. A line not held is
+// taken to be as that one, the bitmap on it by top and bot
+static int ts_bmp_win(Video* vid, int x, int y, int* mode, int* n) {
+	int cur = vid->tsbus.y & 1;
+	int k = ((y == vid->tsbus.y) || ((y + 1) % vid->full.y != vid->tsbus.y)) ? cur : cur ^ 1;
+	int on = ((y & 1) == k) ? vid->tsbus.on[k] : (y >= vid->tsbus.top) && (y < vid->tsbus.bot);
+	int beg = vid->tsbus.beg[k];
+	*mode = vid->tsbus.mode[k];
+	if (on && (x < vid->tsbus.end[k])) {
+		*n = (x < beg) ? beg - x : vid->tsbus.end[k] - x;
+		return (x < beg) ? -1 : x - beg;
+	}
+	*n = vid->full.x - x;
+	if (beg >= 0) return -1;
+	// a wide window's next line starts on this one
+	y = (y + 1) % vid->full.y;
+	if ((y < vid->tsbus.top) || (y >= vid->tsbus.bot)) return -1;
+	beg += vid->full.x;
+	if (x < beg) *n = beg - x;
+	return (x < beg) ? -1 : x - beg;
+}
+
+// w clocks more for the cpu at 14 MHz: it may stand half a tick past what cpu->t counts
+static inline void ts_wait(Computer* comp, int w) {
+	w += comp->tsbus.half;
+	comp->cpu->t += w >> 1;
+	comp->tsbus.half = w & 1;
+}
+
+// c0..c3 the cycle's T1 begins at, at 14 MHz; cpu->t is after T2. By the ray once, then by
+// the count's parity
+static inline int ts_phase(Computer* comp) {
+	int c = ((comp->tickCount + comp->cpu->t) & 1) * 2 + 2 + comp->tsbus.half;
+	if (!comp->tsbus.par) comp->tsbus.par = ((ts_clk(comp, -2) - c) & 2) ? 2 : 1;
+	return (c + comp->tsbus.par * 2 - 2) & 3;
+}
+
+// At 14 MHz a write is not waited for, but its cycle may be the last one the bitmap leaves
+// the cpu in a block, and then the cpu stands still over the rest of the block (zmem.v
+// stall14_cyc, arbiter.v cpu_next). Only 256c is so tight: a block of 2, one for the cpu.
+// A read right after the write goes on standing for its first clock only.
+static void ts_wr_wait(Computer* comp) {
+	int mode, n;
+	int d = ts_clk_dot(comp, ts_clk(comp, -2));
+	int x = ts_bmp_win(comp->vid, d % comp->vid->full.x, d / comp->vid->full.x, &mode, &n);
+	if ((x < 0) || (x & 1) || (mode != 2)) return;
+	if (!ts_phase(comp)) {
+		comp->tsbus.owed = 1;
+		comp->tsbus.owedAt = comp->tickCount + comp->cpu->t + 3;
+	}
+	ts_wait(comp, 4);
+}
+
+// A DRAM cycle for the cpu. When it asked is kept: a DMA in progress goes by it, and one that
+// starts finds by the last ones what the tiles and sprites have had of their line. Not a
+// HALT's, which fast mode runs past (comp_halt_skip).
+static inline void ts_cpu_cycle(Computer* comp) {
 	if (comp->vid->tsu.rec) ts_cpu_ask(comp);
-	if (comp->hwMul == 4)
-		comp->cpu->t += 2 + ((comp->tickCount + comp->cpu->t) & 1);
+	if (comp->cpu->flgHALT && !comp->tsconf.dma.act) return;
+	int h = (comp->hwMul == 4) ? 2 : ts_t_clk(comp) * 3 / 2;	// clocks from there to cpu->t
+	comp->tsbus.ask[comp->tsbus.nask++ & (TS_ASKS - 1)] = (int)(ts_clk_cnt(comp, comp->tickCount + comp->cpu->t) - h);
+	if (comp->tsbus.nask < 2 * TS_ASKS) return;
+	comp->tsbus.nask = TS_ASKS;
+	comp->tsbus.dma.done = (comp->tsbus.dma.done > TS_ASKS) ? comp->tsbus.dma.done - TS_ASKS : 0;
+}
+
+// a write's wait partly given back to the read right after it, a ROM's too
+static inline void ts_owed(Computer* comp, int hit) {
+	int now = comp->tickCount + comp->cpu->t - 2;
+	comp->tsbus.owed = 0;
+	if (hit && (comp->hwMul == 4) && (now == comp->tsbus.owedAt)) ts_wait(comp, -3);
+}
+
+// At 14 MHz a read the cache cannot answer waits for the DRAM: an opcode's up to c2, 6 clocks
+// from c0, another's a clock more (zmem.v)
+static void ts_cache_rd(Computer* comp, int adr, int m1) {
+	int tag = ts_cache_tag(comp, adr);
+	unsigned short* c = &comp->tsconf.cache[(adr >> 1) & 0xff];
+	int hit = !tag || ((*c == tag) && (comp->tsconf.cacheConf & (1 << ((adr >> 14) & 3))));
+	if (comp->tsbus.owed) ts_owed(comp, hit);
+	if (hit) return;
+	*c = tag;
+	ts_cpu_cycle(comp);
+	if (comp->hwMul == 4) ts_wait(comp, (m1 ? 6 : 7) - ts_phase(comp));
+}
+
+// window 0 shut to writes (zmem.v ramwr_en): the DRAM is not asked, the word stays cached
+static inline int ts_wr_shut(Computer* comp, int adr) {
+	return (adr < 0x4000) && !(comp->tsconf.p21af & 0x02) && !comp->flgVDOS;
 }
 
 static void ts_cache_wr(Computer* comp, int adr) {
 	int tag = ts_cache_tag(comp, adr);
-	if (!tag) return;
-	comp->tsconf.cpuDram++;
-	if (comp->vid->tsu.rec) ts_cpu_ask(comp);
+	comp->tsbus.owed = 0;
+	if (!tag || ts_wr_shut(comp, adr)) return;
+	ts_cpu_cycle(comp);
+	if ((comp->hwMul == 4) && (comp->vid->tsbus.mode[comp->vid->tsbus.y & 1] == 2)) ts_wr_wait(comp);
 	unsigned short* c = &comp->tsconf.cache[(adr >> 1) & 0xff];
 	if (*c == tag) *c = 0;
 }
@@ -206,16 +335,18 @@ int tslMRd(Computer* comp, int adr, int m1) {
 			}
 		}
 	}
-	ts_cache_rd(comp, adr);
+	ts_cache_rd(comp, adr, m1);
 	return mem_rd_fast(comp->mem, adr);
 }
 
 // What tslMRd() does with an M1 at adr, doing it again: nothing, where TR-DOS is
 // neither entered nor left and the word is the cache's already (ts_cache_rd). A miss
 // writes the tag at any clock and waits at 14 MHz; one in an uncached window writes the
-// tag it holds again, which changes nothing but there. The DRAM cycle it counts is the
-// DMA's business, and the DMA is not running; in a drawn frame it is the TSU's too (tsu_marks_due).
+// tag it holds again, which changes nothing but there. The DRAM cycles of a HALT's fetches
+// are kept only while a DMA runs (ts_cpu_cycle), and none does; in a drawn frame they are
+// the TSU's too (tsu_marks_due). Not while a write's wait may be given back (ts_owed).
 static int ts_fetch_quiet(Computer* comp, int adr) {
+	if (comp->tsbus.owed) return 0;
 	if ((comp->dif->type == DIF_BDI) && (ts_dos_leaves(comp, adr) || ts_dos_enters(comp, adr))) return 0;
 	int tag = ts_cache_tag(comp, adr);
 	if (!tag) return 1;
@@ -474,8 +605,26 @@ void tsOut19AF(Computer* comp, int port, int val) {comp->vid->tsconf.SGPage = va
 
 void tsOut2BAF(Computer* comp, int port, int val) {comp->tsconf.cacheConf = val & 0x0f;}
 
+static void ts_dma_now(Computer* comp, int clk);
+
+// The cpu's clock is another: what was counted in its ticks is of no use. For whoever changes
+// it, not inside compSetTurbo() and compSetHwTurbo(): a .szx and a netplay STATE set the clock
+// by them too, after the counts made at it are in
+void ts_bus_anew(Computer* comp) {
+	comp->tsbus.half = 0;
+	comp->tsbus.par = 0;
+	comp->tsbus.owed = 0;
+	comp->tsbus.nask = 0;
+	comp->tsbus.dma.done = 0;
+}
+
 void tsOut20AF(Computer* comp, int port, int val) {
 	comp->tsconf.cacheConf = (val & 4) ? 0x0f : 0x00;	// SysConfig b2 sets every window at once
+	int mul = (val & 2) ? 4 : (val & 1) ? 2 : 1;
+	if (mul != comp->hwMul) {
+		if (comp->tsconf.dma.act) ts_dma_now(comp, ts_clk(comp, 0));
+		ts_bus_anew(comp);
+	}
 	switch (val & 3) {
 		case 0: compSetHwTurboLocked(comp, 1); break;
 		case 1: compSetHwTurboLocked(comp, 2); break;
@@ -513,7 +662,14 @@ void tsOut26AF(Computer* comp, int port, int val) {
 	comp->dmaLen = val & 0xff;
 }
 
-int tsIn27AF(Computer* comp, int port) {return comp->tsconf.dma.act ? 0x80 : 0x00;}	// DMAStatus
+// DMAStatus, as it is when the cpu takes the byte: in the middle of T3, 7 half ticks on. Less
+// a dot: the arbiter gives a dot's end away, the cycle is the next dot (arbiter.v curr_cycle)
+// and dma_act falls with it (dma.v n_ctr)
+int tsIn27AF(Computer* comp, int port) {
+	if (!comp->tsconf.dma.act) return 0x00;
+	ts_dma_now(comp, ts_clk(comp, 7) - 4);
+	return comp->tsconf.dma.act ? 0x80 : 0x00;
+}
 
 // DMA as dma.v runs it. Addresses count 16-bit words over 21 bits, so 4 MB wraps round.
 // With S_ALGN/D_ALGN an address wraps inside its 256/512 byte block during a burst, and
@@ -709,26 +865,139 @@ static void ts_dma_end(Computer* comp) {
 	}
 }
 
-// ns of emulated time went by: the transfer moves on with what it was left of them
-static void ts_dma_run(Computer* comp, int ns) {
-	int ramc = tsDmaDram[comp->tsconf.dma.dev] * 448;
-	int devc = tsDmaDots[comp->tsconf.dma.dev];
-	// ns >= 0 keeps f in vid_count_dots' exact range
-	long long f = ((long long)ns << NS_FIXED_BITS) + comp->tsconf.dma.frac;
-	int dots = vid_count_dots(f, comp->vid->nsPerDotFixed, &comp->tsconf.dma.frac);
-	comp->tsconf.dma.free += (long long)dots * (448 - comp->vid->tsconf.dramLoad) - comp->tsconf.cpuDram * 448;
-	if (comp->tsconf.dma.free < 0) comp->tsconf.dma.free = 0;
-	comp->tsconf.dma.time += dots;
-	while (comp->tsconf.dma.act && (comp->tsconf.dma.free >= ramc) && (comp->tsconf.dma.time >= devc)) {
-		comp->tsconf.dma.free -= ramc;
-		comp->tsconf.dma.time -= devc;
+// n dots gone by with f of their DRAM cycles free: the tiles and sprites first, then the DMA
+static inline void ts_bus_give(Computer* comp, int n, int f) {
+	struct tsDma* m = &comp->tsconf.dma;
+	int k = (comp->tsbus.dma.tsu < f) ? comp->tsbus.dma.tsu : f;
+	comp->tsbus.dma.tsu -= k;
+	if (!m->act) return;
+	int devc = tsDmaDots[m->dev];
+	comp->tsbus.dma.cyc += f - k;
+	m->time += n;
+	while ((comp->tsbus.dma.cyc >= comp->tsbus.dma.need) && (m->time >= devc)) {
+		comp->tsbus.dma.cyc -= comp->tsbus.dma.need;
+		comp->tsbus.dma.need = tsDmaDram[m->dev];
+		m->time -= devc;
 		ts_dma_word(comp);
-		if (comp->tsconf.dma.bursts <= 0)
+		if (m->bursts <= 0) {
 			ts_dma_end(comp);
+			return;
+		}
 	}
 	// what nobody took is not banked for later: DRAM cycles pass whether used or not
-	if (comp->tsconf.dma.free > ramc) comp->tsconf.dma.free = ramc;
-	if (comp->tsconf.dma.time > devc) comp->tsconf.dma.time = devc;
+	if (comp->tsbus.dma.cyc > comp->tsbus.dma.need) comp->tsbus.dma.cyc = comp->tsbus.dma.need;
+	if (m->time > devc) m->time = devc;
+}
+
+// The dot the cpu's cycle i was asked at, from the dot org. off: the frame's clock less
+// ts_clk_cnt()
+static inline int ts_ask_dot(Computer* comp, int i, unsigned off, int org) {
+	return ((int)(comp->tsbus.ask[i & (TS_ASKS - 1)] + off) >> 2) - org;
+}
+
+// ...and of the first one not served
+static inline int ts_ask_next(Computer* comp, unsigned off, int org) {
+	return (comp->tsbus.dma.done != comp->tsbus.nask) ? ts_ask_dot(comp, comp->tsbus.dma.done, off, org) : INT_MAX;
+}
+
+// The DRAM cycles of the dots up to the clock clk given away (arbiter.v), whole stretches at
+// once: a dot at a time only in a block of the bitmap's the cpu asks in
+static void ts_dma_to(Computer* comp, int clk, unsigned off) {
+	Video* vid = comp->vid;
+	int full = vid->full.x * vid->full.y;
+	int n = ts_clk_dot(comp, clk) - comp->tsbus.dma.at;
+	if (n < -full / 2) n += full;
+	else if (n > full / 2) n -= full;
+	if (n <= 0) return;				// an IN has taken it further
+	int x = comp->tsbus.dma.at % vid->full.x;
+	int y = comp->tsbus.dma.at / vid->full.x;
+	int gone = 0;
+	int org = (clk >> 2) - n;
+	if (comp->tsbus.dma.done < comp->tsbus.nask - TS_ASKS) comp->tsbus.dma.done = comp->tsbus.nask - TS_ASKS;
+	int next = ts_ask_next(comp, off, org);
+	while (gone < n) {
+		int len = n - gone;
+		int fr = 0;
+		int ask = (next == INT_MAX) ? len : next - gone;
+		int got = 0;				// the cpu has its cycle
+		if (x == vid->tsbus.tsBeg) comp->tsbus.dma.tsu = vid->tsbus.tsu[y & 1];
+		else if ((x < vid->tsbus.tsBeg) && (len > vid->tsbus.tsBeg - x)) len = vid->tsbus.tsBeg - x;
+		if (!comp->tsbus.dma.blk) {
+			int mode, m;
+			int in = ts_bmp_win(vid, x, y, &mode, &m);
+			if (len > m) len = m;
+			if (ask < len) len = (ask > 0) ? ask : 0;
+			if (in < 0) {
+				fr = len;
+				if (!len) {
+					len = 1;
+					got = 1;
+				}
+			} else if (len >= tsuBlk[mode]) {
+				int k = len / tsuBlk[mode];
+				len = k * tsuBlk[mode];
+				fr = len - k * tsuBlkNeed[mode];
+			} else {
+				comp->tsbus.dma.blk = tsuBlk[mode];
+				comp->tsbus.dma.vid = tsuBlkNeed[mode];
+			}
+		}
+		if (comp->tsbus.dma.blk) {
+			len = 1;
+			if (comp->tsbus.dma.vid && ((comp->tsbus.dma.vid == comp->tsbus.dma.blk) || (ask > 0))) comp->tsbus.dma.vid--;
+			else if (ask <= 0) got = 1;
+			else fr = 1;
+			comp->tsbus.dma.blk--;
+		}
+		if (got) {
+			comp->tsbus.dma.done++;
+			next = ts_ask_next(comp, off, org);
+		}
+		ts_bus_give(comp, len, fr);
+		gone += len;
+		x += len;
+		if (x >= vid->full.x) {
+			x = 0;
+			if (++y >= vid->full.y) y = 0;
+		}
+	}
+	comp->tsbus.dma.at = y * vid->full.x + x;
+}
+
+// the DMA up to clk inside an instruction, whose end ts_dma_end() took the T count for
+static void ts_dma_now(Computer* comp, int clk) {
+	ts_dma_to(comp, clk, ts_clk_off(comp));
+	if (!comp->tsconf.dma.act)
+		comp->tsconf.dmalog.rec[(comp->tsconf.dmalog.count - 1) % TS_DMALOG].dur += comp->cpu->t;
+}
+
+// The DRAM is followed from here on, for a transfer that asks for it first at clk: from two
+// line starts back, for the bitmap's block and the tiles and sprites to stand as they do
+// after what the cpu had
+static void ts_bus_start(Computer* comp, int clk, unsigned off) {
+	Video* vid = comp->vid;
+	int dot = ts_clk_dot(comp, clk);
+	int act = comp->tsconf.dma.act;
+	comp->tsconf.dma.act = 0;
+	memset(&comp->tsbus.dma, 0, sizeof(comp->tsbus.dma));
+	comp->tsbus.dma.at = dot - dot % vid->full.x - vid->full.x;
+	if (comp->tsbus.dma.at < 0) comp->tsbus.dma.at += vid->full.x * vid->full.y;
+	int n = dot - comp->tsbus.dma.at;
+	if (n < 0) n += vid->full.x * vid->full.y;
+	int i = (comp->tsbus.nask > TS_ASKS) ? comp->tsbus.nask - TS_ASKS : 0;
+	for (; i < comp->tsbus.nask; i++) {		// the older ones are of no use
+		int d = ts_ask_dot(comp, i, off, (clk >> 2) - n);
+		if ((d >= 0) && (d <= n)) break;
+	}
+	comp->tsbus.dma.done = i;
+	ts_dma_to(comp, clk, off);
+	comp->tsbus.dma.need = tsDmaDram[comp->tsconf.dma.dev];
+	comp->tsconf.dma.act = act;
+}
+
+static inline int ts_ray_dot_clk(Computer* comp) {
+	Video* vid = comp->vid;
+	return (vid->ray.y * vid->full.x + vid->ray.x + vid_lazy_dots(vid)) << 2;
 }
 
 // A transfer in progress: a device it runs and counts as the ports set them (DMALen, DMANum
@@ -738,22 +1007,52 @@ void ts_dma_snap_check(Computer* comp) {
 	if (d->act && ((d->dev > 15) || !((TS_DMA_DEVS >> d->dev) & 1) || (d->len < 1) || (d->len > 0xff + 1)
 			|| (d->bursts < 0) || (d->bursts > 0xff + 1) || (d->word < 0) || (d->word >= d->len)))
 		d->act = 0;
-	if (d->act && ((d->free < 0) || (d->free > tsDmaDram[d->dev] * 448))) d->free = 0;
+	d->free = 0;					// these three kept for the size, an older .szx has them
+	d->frac = 0;
+	comp->tsconf.cpuDram = 0;
 	if (d->act && ((d->time < 0) || (d->time > tsDmaDots[d->dev]))) d->time = 0;
-	if ((d->frac < 0) || (d->frac >= comp->vid->nsPerDotFixed)) d->frac = 0;
-	if ((comp->tsconf.cpuDram < 0) || (comp->tsconf.cpuDram > 0x10000)) comp->tsconf.cpuDram = 0;
+}
+
+// ...and where it stands among the DRAM's cycles, once the ray is where the file has it. An
+// older .szx has none of it: writes do not wait until the next line, the DMA goes on from the
+// ray. A file with no ray (0) leaves nothing to count from
+void ts_bus_snap_check(Computer* comp, int ray) {
+	struct tsDma* d = &comp->tsconf.dma;
+	Video* vid = comp->vid;
+	vid->tsconf.dramLoad = 0;			// kept for the size
+	if (!ray) {
+		memset(&comp->tsbus, 0, sizeof(comp->tsbus));
+		memset(&vid->tsbus, 0, sizeof(vid->tsbus));
+		d->act = 0;
+		return;
+	}
+	int bad = (vid->tsbus.y < 0) || (vid->tsbus.y >= vid->full.y) || (vid->tsbus.tsBeg < 0) || (vid->tsbus.tsBeg >= vid->full.x);
+	for (int i = 0; i < 2; i++)
+		bad |= (vid->tsbus.beg[i] < -vid->full.x) || (vid->tsbus.beg[i] > vid->full.x) || (vid->tsbus.end[i] < 0)
+			|| (vid->tsbus.end[i] > vid->full.x * 2) || (vid->tsbus.tsu[i] < 0) || (vid->tsbus.tsu[i] > 0x10000)
+			|| (vid->tsbus.mode[i] < 0) || (vid->tsbus.mode[i] > 3);
+	if (bad) memset(&vid->tsbus, 0, sizeof(vid->tsbus));
+	comp->tsbus.half &= 1;
+	if ((comp->tsbus.par < 0) || (comp->tsbus.par > 2)) comp->tsbus.par = 0;
+	if ((comp->tsbus.nask < 0) || (comp->tsbus.nask >= 2 * TS_ASKS)) comp->tsbus.nask = 0;
+	if (!d->act) return;
+	bad = (comp->tsbus.dma.at < 0) || (comp->tsbus.dma.at >= vid->full.x * vid->full.y) || (comp->tsbus.dma.blk < 0) || (comp->tsbus.dma.blk > 8)
+		|| (comp->tsbus.dma.vid < 0) || (comp->tsbus.dma.vid > 8) || (comp->tsbus.dma.tsu < 0) || (comp->tsbus.dma.tsu > 0x10000)
+		|| (comp->tsbus.dma.need < 1) || (comp->tsbus.dma.need > 4) || (comp->tsbus.dma.cyc < 0) || (comp->tsbus.dma.cyc > comp->tsbus.dma.need)
+		|| (comp->tsbus.dma.done < 0) || (comp->tsbus.dma.done > comp->tsbus.nask);
+	if (bad) ts_bus_start(comp, ts_ray_dot_clk(comp), ts_ray_off(comp));	// an older file: need is 0
 }
 
 void ts_sync(Computer* comp, int ns) {
 	zx_sync_in(comp, ns);
 	if (comp->zifi->on && zifi_irq_live(comp->zifi, comp->vid->inten)) zifi_step(comp);
 	if (comp->tsconf.dma.act)
-		ts_dma_run(comp, ns);
-	comp->tsconf.cpuDram = 0;
+		ts_dma_to(comp, ts_ray_dot_clk(comp), (comp->tsbus.dma.done < comp->tsbus.nask) ? ts_ray_off(comp) : 0);
 }
 
-// DMACtrl: a write starts the transfer (again, if one is running: dma.v)
-void tsOut27AF(Computer* comp, int port, int val) {
+// DMACtrl: a write starts the transfer, again if one is running (dma.v). The pins are latched
+// h half ticks past cpu->t, dma_act is up a clock later (zsignals.v iorq_s, mreq_s)
+static void ts_dma_ctrl(Computer* comp, int val, int h) {
 	int asz = (val & 0x08) ? 1 : 0;
 	int dev = ((val & 0x80) >> 4) | (val & 0x07);
 	if (!((TS_DMA_DEVS >> dev) & 1)) {
@@ -767,7 +1066,6 @@ void tsOut27AF(Computer* comp, int port, int val) {
 	comp->tsconf.dma.len = comp->dmaLen + 1;
 	comp->tsconf.dma.bursts = comp->dmaCnt + 1;
 	comp->tsconf.dma.word = 0;
-	comp->tsconf.dma.free = 0;
 	comp->tsconf.dma.time = 0;
 	ts_dma_adr_init(&comp->tsconf.dma.s, &comp->dmaSrc, val & 0x20, asz);
 	ts_dma_adr_init(&comp->tsconf.dma.d, &comp->dmaDst, val & 0x10, asz);
@@ -775,8 +1073,13 @@ void tsOut27AF(Computer* comp, int port, int val) {
 		comp->tsconf.dma.data = ts_dma_rd(comp, ts_dma_adr(&comp->tsconf.dma.s));
 		comp->tsconf.dma.s.pos++;
 	}
+	ts_bus_start(comp, ts_clk(comp, h) + 1, ts_clk_off(comp));
+	if (dev == 0x4) comp->tsbus.dma.need++;	// ...which takes a DRAM cycle too
 	comp->tsconf.dma.act = 1;
 }
+
+// IORQ falls in T2 and is latched at the start of Tw; cpu->t is before T1
+void tsOut27AF(Computer* comp, int port, int val) {ts_dma_ctrl(comp, val, 4);}
 
 void tsOut28AF(Computer* comp, int port, int val) {
 	comp->dmaCnt = val & 0xff;
@@ -938,7 +1241,8 @@ static xPort tsPortMap[] = {
 // FMAPS register window: writing a byte there is the same as out to the matching #xxAF port
 static void tslRegWr(Computer* comp, int reg, int val) {
 	comp_run_io(comp);		// the ports, through memory
-	hwOut(tsPortMap, comp, (reg << 8) | 0xaf, val, 1);
+	if (reg == 0x27) ts_dma_ctrl(comp, val, -2);	// MREQ falls in T1, latched at the start of T2: cpu->t is after it
+	else hwOut(tsPortMap, comp, (reg << 8) | 0xaf, val, 1);
 }
 
 // At 14 MHz the cpu drops to 3.5 MHz for a tick on the ports outside the FPGA - the AY,
@@ -1039,19 +1343,14 @@ void ts_get_regs(Computer* comp, tsRegs* r) {
 	r->latT1g = (m & TSL_LAT_T1G) ? vid->tsconf.lat.t1g : r->t1gpage;
 }
 
-// fast mode's run on (hwQuiet): no dma running, whose time the per-step DRAM count
-// sets; with it idle the count only starts again at every step
+// fast mode's run on (hwQuiet): not with a DMA running, which every step's end moves on
 static int ts_quiet_ok(Computer* comp) {
 	// an interrupt of the AVR's may come any time
 	if (comp->flgWINT || (comp->zifi->on && zifi_irq_live(comp->zifi, comp->vid->inten))) return 0;
 	return !comp->tsconf.dma.act;
 }
 
-static void ts_quiet_step(Computer* comp) {
-	comp->tsconf.cpuDram = 0;
-}
-
-static const hwQuiet ts_quiet = {HWQ_ACK_TS, ts_quiet_ok, ts_quiet_step, zx_devs_sync, ts_fetch_quiet, 1};
+static const hwQuiet ts_quiet = {HWQ_ACK_TS, ts_quiet_ok, NULL, zx_devs_sync, ts_fetch_quiet, 1};
 
 // irq
 

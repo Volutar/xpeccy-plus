@@ -2229,7 +2229,10 @@ void SetupWin::applyMachine() {
 	int msz = getRFIData(ui.mszbox);
 	double frq = own ? comp->cpuFrq : xcpu_frq_parse(ui.cbCpuFrq->currentText(), comp->cpuFrq);
 	if (msz != shown.mem) xm_set_ram(msz);
-	if ((msz != shown.mem) || (frq != shown.cpu)) compSetBaseFrq(comp, frq);
+	if ((msz != shown.mem) || (frq != shown.cpu)) {
+		compSetBaseFrq(comp, frq);
+		ts_bus_anew(comp);
+	}
 	if (!own) xm_turbo_set(comp, getRFSData(cbCpuTurbo).toStdString());
 	comp->flgGLUK = xm_gluk_fitted(comp, xm_find(conf.macId), clockBox->currentIndex());
 	xm_zifi_set(comp, zifiBox->currentIndex());
