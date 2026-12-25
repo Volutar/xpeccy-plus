@@ -104,6 +104,8 @@ before that point is upstream's history and is not repeated here.
   - The Independent Faraon Text Editor's text is now redrawn in full, with its w, W and Ж.
   - Text in 4 dot fonts now starts where the machine draws it, not half a dot to the left.
   - The ) of the intro Esprit is now rounded like its (.
+  - With Anti-flicker on, moving logos and scrollers no longer get solid bars and odd marks.
+    *(reported by Volutar)*
 
 ## 2026.12.1 - 2026-12-22
 
