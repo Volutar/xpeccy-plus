@@ -5,6 +5,7 @@
 #include "watches.h"
 #include "saves.h"
 
+#include <memory>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -45,6 +46,7 @@ unsigned labels_gen() {
 }
 
 void labels_touch() {
+	EmuLock lock;
 	labGen++;
 }
 
@@ -588,6 +590,47 @@ void del_label(QString name) {
 	labGen++;
 }
 
+typedef QMap<int, QMap<int, QString> > labelMap;		// [memtype][addr] = name
+
+static void label_put(xLabelSet* set, labelMap& map, xAdr xadr, const QString& name) {
+	if (set->list.contains(name)) {
+		const xAdr was = set->list.take(name);
+		map[was.type].remove(was.abs);
+	}
+	if (xadr.type == MEM_ROM) {		// a page past the ROM is the one it wraps to
+		xadr.abs = rom_abs(xadr.abs);
+		xadr.bank = xadr.abs >> 14;
+	}
+	set->list[name] = xadr;
+	map[xadr.type][xadr.abs] = name;
+}
+
+// The labels of a file while it is read: the emulation thread looks up those in effect
+static xLabelSet fresh;
+static labelMap freshMap;
+static QList<QPair<int, QString> > freshHere;	// at CPU addresses: the cells there when they go in
+
+static void fresh_add(xAdr xadr, const QString& name) {
+	label_put(&fresh, freshMap, xadr, name);
+}
+
+static void fresh_clear() {
+	fresh.list.clear();
+	freshMap.clear();
+	freshHere.clear();
+}
+
+// Into the set of this name, which is then the one in effect. hold: the lock, taken here and
+// kept for what of the file is placed after them, by the same paging
+static void fresh_in(const QString& name, std::unique_ptr<EmuLock>* hold) {
+	hold->reset(new EmuLock);
+	for (const auto& one : freshHere) fresh_add(comp_get_xadr(conf.zx, one.first, MEM_VIEW_READ), one.second);
+	conf.curlabset = newLabelSet(name);
+	conf.curlabset->list.swap(fresh.list);
+	conf.labmap.swap(freshMap);
+	labGen++;
+}
+
 void add_label(xAdr xadr, QString name, xLabelSet* set) {
 	EmuLock lock;
 	if (!set) {
@@ -597,16 +640,7 @@ void add_label(xAdr xadr, QString name, xLabelSet* set) {
 		set = newLabelSet("noname");	// new internal labset
 		setLabelSet(set);
 	}
-	if (set) {
-		if (set->list.contains(name))
-			del_label(name);
-		if (xadr.type == MEM_ROM) {		// a page past the ROM is the one it wraps to
-			xadr.abs = rom_abs(xadr.abs);
-			xadr.bank = xadr.abs >> 14;
-		}
-		set->list[name] = xadr;
-		conf.labmap[xadr.type][xadr.abs] = name;
-	}
+	label_put(set, conf.labmap, xadr, name);
 	labGen++;
 }
 
@@ -743,7 +777,7 @@ static void labels_add_ram(bool isNext, int page, int ofs, const QString& name) 
 			default: xadr.adr = 0xc000 | (ofs & 0x3fff); break;
 		}
 	}
-	add_label(xadr, name);
+	fresh_add(xadr, name);
 }
 
 // A label at a CPU address: the Next keeps it there whatever is paged in, other
@@ -755,7 +789,7 @@ static void labels_add_cpu(bool isNext, int adr, const QString& name) {
 		xadr.abs = adr;
 		xadr.adr = adr;
 		xadr.bank = -1;
-		add_label(xadr, name);
+		fresh_add(xadr, name);
 		return;
 	}
 	static const int bank[4] = {0, 5, 2, 0};
@@ -920,7 +954,7 @@ static bool labels_text_label(const dtRecord& rec, bool isNext, int* wide) {
 		default: {
 			QList<xAdr> cells = labels_place_cells(p);
 			if (cells.isEmpty()) return false;
-			add_label(cells.first(), rec.name);
+			fresh_add(cells.first(), rec.name);
 			return true;
 		}
 	}
@@ -933,7 +967,7 @@ static bool labels_text_label(const dtRecord& rec, bool isNext, int* wide) {
 // there now (the Next keeps it at the address, as LABELSLIST's are)
 static void labels_add_here(bool isNext, int adr, const QString& name) {
 	if (isNext || !conf.zx) labels_add_cpu(isNext, adr, name);
-	else add_label(comp_get_xadr(conf.zx, adr & 0xffff, MEM_VIEW_READ), name);
+	else freshHere.append(qMakePair(adr & 0xffff, name));
 }
 
 static dtRecord data_record(const dtPlace& at, int view, int unit, int len, int count, bool dc = false) {
@@ -1270,7 +1304,7 @@ static int sld_cell_read(int adr, void* ptr) {
 // as code, the comments its SLDOPT COMMENT keywords picked (K) as comments, and
 // DeZog's keywords in them as breakpoints: WPMEM [addr[,len[,r|w|rw]]] watches,
 // ASSERTION expr stops where expr is false, LOGPOINT [group] text ${expr} logs
-static bool sld_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* later, int* bad) {
+static bool sld_read(QFile& file, const QString& set, std::unique_ptr<EmuLock>* hold, bool isNext, QList<QPair<int, dtRecord> >* later, int* bad) {
 	Computer* comp = conf.zx;
 	int pageSize = 0;
 	int pageCount = 0;
@@ -1331,6 +1365,7 @@ static bool sld_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 			starts[qMakePair(banked ? r.page : -1, r.value & 0xffff)] = 1;
 		}
 	}
+	fresh_in(set, hold);		// the code below is read by the same paging, WPMEM may name a label
 	// instructions one after another make one run of code
 	QList<QPair<int, int> > keys = starts.keys();
 	int i = 0;
@@ -1437,10 +1472,8 @@ static int labels_read(const QString& path) {
 	QFile file(path);
 	if (!file.open(QFile::ReadOnly)) return 0;
 	bool isNext = conf.zx && (conf.zx->hw->id == HW_ZXNEXT);
-	EmuLock lock;		// a condition looks labels up on the emulation thread
-	xLabelSet* set = newLabelSet(QFileInfo(path).fileName());
-	set->list.clear();		// before it is made current, or its old map is built for nothing
-	setLabelSet(set);
+	const QString set = QFileInfo(path).fileName();
+	fresh_clear();
 	QByteArray pathb = path.toLocal8Bit();
 	int wide = 0;		// offsets past 8K: a 16K-page file
 	int unknown = 0;
@@ -1452,8 +1485,9 @@ static int labels_read(const QString& path) {
 	QByteArray head = file.peek(4096);
 	QString suffix = QFileInfo(path).suffix().toLower();
 	bool other = false;
+	std::unique_ptr<EmuLock> hold;		// from the labels on: the marks and the breakpoint list are the running machine's too
 	if (head.startsWith("|SLD.data.version|")) {
-		other = sld_read(file, isNext, &later, &bad);
+		other = sld_read(file, set, &hold, isNext, &later, &bad);
 	} else if (suffix == "ctl") {
 		other = ctl_read(file, isNext, &later, &bad);
 	} else if ((suffix == "sym") && QString::fromLatin1(head).contains(QRegularExpression("(^|\\n)\\$[0-9A-Fa-f]{4}"))) {
@@ -1485,7 +1519,7 @@ static int labels_read(const QString& path) {
 				break;
 		}
 	}
-	// the marks and the breakpoint list are the running machine's too
+	if (!hold) fresh_in(set, &hold);
 	int brks = 0;
 	for (const auto& it : later) {
 		const dtRecord& r = it.second;
@@ -1503,6 +1537,8 @@ static int labels_read(const QString& path) {
 			xlog(XLG_FILE, XLL_WARN, "labels: %s, line %i: no such place here", pathb.constData(), it.first);
 	}
 	if (brks) brkInstallAll();
+	hold.reset();
+	fresh_clear();
 	xlog(XLG_FILE, XLL_INFO, "labels from %s", pathb.constData());
 	if (unknown) xlog(XLG_FILE, XLL_INFO, "labels: %s: %i lines of a newer kind skipped", pathb.constData(), unknown);
 	if (isNext && wide)
