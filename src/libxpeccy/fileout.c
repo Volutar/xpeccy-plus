@@ -119,6 +119,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 		return _wfopen(part, (out->flags & FOUT_TEXT) ? L"w" : L"wb");
 	}
 	free(part);
+	out->err = ERR_CANT_WRITE;		// nowhere to keep it whole: the old file is not risked
 	return NULL;
 }
 
@@ -174,7 +175,9 @@ static int fo_full(int err) {
 // what a new file in its place would not have: other names, an owner, an access list
 static int fo_own(int fd, const char* path, const struct stat* st) {
 	if (st->st_nlink > 1) return 1;
-	if (fchown(fd, st->st_uid, st->st_gid)) return 1;
+	struct stat now;		// a FAT stick has one owner for all, and lets nobody set it
+	if (fstat(fd, &now)) return 1;
+	if (((now.st_uid != st->st_uid) || (now.st_gid != st->st_gid)) && fchown(fd, st->st_uid, st->st_gid)) return 1;
 #if defined(__linux__)
 	if (getxattr(path, "system.posix_acl_access", NULL, 0) > 0) return 1;
 #endif
@@ -219,15 +222,19 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	free(part);
 	if (!out->there) return fopen(path, mode);
 	// a folder that takes no new files, or no longer names: the new one waits elsewhere
-	const char* dir = getenv("TMPDIR");
-	if (!dir || !*dir) dir = "/tmp";
-	max = strlen(dir) + 24;
-	part = (char*)malloc(max);
-	if (!part) return NULL;
-	snprintf(part, max, "%s/xpeccy.XXXXXX", dir);
-	int fd = mkstemp(part);
-	if (fd < 0) {
-		free(part);
+	const char* dirs[] = {getenv("TMPDIR"), "/tmp", "/var/tmp"};
+	int fd = -1;
+	for (int i = 0; (i < 3) && (fd < 0); i++) {
+		if (!dirs[i] || !*dirs[i]) continue;
+		max = strlen(dirs[i]) + 24;
+		part = (char*)malloc(max);
+		if (!part) return NULL;
+		snprintf(part, max, "%s/xpeccy.XXXXXX", dirs[i]);
+		fd = mkstemp(part);
+		if (fd < 0) free(part);
+	}
+	if (fd < 0) {		// nowhere to keep it whole: the old file is not risked
+		out->err = ERR_CANT_WRITE;
 		return NULL;
 	}
 	out->part = part;

@@ -2133,6 +2133,7 @@ void SetupWin::fitWidths() {
 
 void SetupWin::apply() {
 	ui.tvHotkeys->commit();
+	if (!inBench) conf_retell();	// before the first of its files is written
 	np_settle_host();		// a netplay host's machine changes below
 	x_input_bump();			// the machine changed from outside: frames run ahead go
 	// the rewind history holds the machine as it was: it goes only if the
@@ -2208,7 +2209,6 @@ void SetupWin::apply() {
 	fitWidths();		// a style just applied pads the buttons its own way
 
 	if (!inBench) {
-		conf_retell();
 		layouts_save();
 		saveConfig();
 	}
