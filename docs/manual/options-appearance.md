@@ -1,11 +1,16 @@
 # Appearance page
 
-```{index} Appearance page, Style, interface style, Menu bar, Toolbar, Status bar, Always on top, Auto-hide pointer, Configure indicators
+```{index} Appearance page, Style, interface style, Font, Menu bar, Toolbar, Status bar, Always on top, Auto-hide pointer, Configure indicators
 ```
 
 ![The Appearance page](images/options-appearance.png)
 
 - **Style** - **System** (the look of your system) or one of seven bundled styles.
+- **Font** - the letters over the picture: messages, [watches](debugger-watcher.md#over-the-picture)
+  and the [Console](tools.md#console). At first it is **Terminus Bold**, which comes with
+  Xpeccy+. {icon}`font` picks another font, its style and size (28 points at most) from those on
+  your computer whose letters are all of one width; {icon}`refresh` goes back to Terminus. If the
+  font is not on this computer, Terminus is used.
 - **Always on top**, **Auto-hide pointer**, **Menu bar**, **Toolbar**, **Status bar** - the
   same switches as in the **View** menu: see [Always on Top](view.md#always-on-top),
   [Auto-Hide Pointer](view.md#auto-hide-pointer) and

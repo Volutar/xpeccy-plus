@@ -11,8 +11,8 @@ settings. The right-click menu over the picture has the same windows under **Too
   [Cheats](cheats.md).
 - {icon}`bug` **Debugger** - stops the machine and shows what is inside it; see
   [Debugger](debugger.md).
-- {icon}`objective` **Watcher** - watches registers and memory while the machine runs; see
-  [Watcher](debugger-watcher.md).
+- {icon}`objective` **Watcher** - watches registers and memory while the machine runs, in its
+  window or over the picture; see [Watcher](debugger-watcher.md).
 - {icon}`rulers` **Screen** and {icon}`note` **Sound Chips** - two panels of the Debugger in
   windows of their own, described below.
 - {icon}`memory` **Heat Map** - the Debugger's heat map in a window of its own; see

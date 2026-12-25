@@ -8,7 +8,7 @@ drawn: the colors, a shader, anti-flicker. The quick switches are in the **View*
 all the settings are on the **Video** page of **Options** (see
 [Video page](options-video.md)). The menu can also keep the window over the others and hide
 a still pointer, and it shows and hides the menu bar, the toolbar, the status bar, the
-virtual keyboard and the input overlay.
+virtual keyboard, the input overlay and the watches.
 
 ## Size
 
@@ -560,3 +560,8 @@ while they are pressed. It is marked **EXPERIMENTAL** in the menu.
   **Top** or **Top right**.
 - **Size** - **Small**, **Medium** or **Large**.
 - **Opacity** - from **40%** to **100%**.
+
+## Watches
+
+**View > Watches** shows and hides the values from memory that you put over the picture in the
+Watcher: lives, ammo, a timer. See [Over the picture](debugger-watcher.md#over-the-picture).

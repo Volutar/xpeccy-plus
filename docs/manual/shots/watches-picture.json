@@ -1,0 +1,180 @@
+{
+  "files": {
+    "EXOLON.TAP": {
+      "url": "https://spectrumcomputing.co.uk/pub/sinclair/games/e/Exolon.tap.zip",
+      "sha256": "e07e09ba7b401e9b5b296930496cdc2020d761157a4284b250bf2ba117ca2214"
+    }
+  },
+  "prepare": [
+    "-m",
+    "zx48",
+    "{media}/EXOLON.TAP",
+    "--bench",
+    "2400",
+    "--bench-keys",
+    "1600:_/10,2000:1/30",
+    "--bench-save",
+    "{media}/exolon.sna"
+  ],
+  "args": [
+    "-s",
+    "2",
+    "-l",
+    "{media}/exolon.lab",
+    "{media}/exolon.sna"
+  ],
+  "steps": [
+    [
+      "wait",
+      3000
+    ],
+    [
+      "run",
+      "menu-action Tools/Watcher"
+    ],
+    [
+      "wait",
+      800
+    ],
+    [
+      "run",
+      "activate-window Watcher"
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "menu-action @wchMemTab/Add watcher"
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "set-value leExpression AMMO"
+    ],
+    [
+      "click",
+      "cbShown",
+      8,
+      8
+    ],
+    [
+      "run",
+      "set-value leName Ammo"
+    ],
+    [
+      "run",
+      "set-value cbSize Byte"
+    ],
+    [
+      "run",
+      "set-value cbFormat Decimal"
+    ],
+    [
+      "click",
+      "pbOK",
+      10,
+      10
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "menu-action @wchMemTab/Add watcher"
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "set-value leExpression GRENADES"
+    ],
+    [
+      "click",
+      "cbShown",
+      8,
+      8
+    ],
+    [
+      "run",
+      "set-value leName Grenades"
+    ],
+    [
+      "run",
+      "set-value cbSize Byte"
+    ],
+    [
+      "run",
+      "set-value cbFormat Decimal"
+    ],
+    [
+      "click",
+      "pbOK",
+      10,
+      10
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "menu-action @wchMemTab/Add watcher"
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "set-value leExpression VITORC"
+    ],
+    [
+      "click",
+      "cbShown",
+      8,
+      8
+    ],
+    [
+      "run",
+      "set-value leName "
+    ],
+    [
+      "run",
+      "set-value cbSize Word"
+    ],
+    [
+      "run",
+      "set-value cbFormat Hex"
+    ],
+    [
+      "click",
+      "pbOK",
+      10,
+      10
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "wait",
+      300
+    ],
+    [
+      "run",
+      "activate-window exolon.sna"
+    ],
+    [
+      "wait",
+      500
+    ]
+  ]
+}
