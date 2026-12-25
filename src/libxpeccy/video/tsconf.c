@@ -445,7 +445,7 @@ void tsu_reset(Video* vid) {
 
 // DRAM cycles (one a dot) the line takes: the bitmap's fetch, tile map prefetch, a word
 // per 4 tile/sprite pixels
-int vidTSRender(Video* vid) {
+static int vidTSRender(Video* vid, const tsuBmp* bmp) {
 	int res = 0;
 	// In an undrawn frame the fetches are only counted. The tiles and sprites are
 	// for the line after this one, which is the next frame's first at the end of
@@ -466,9 +466,7 @@ int vidTSRender(Video* vid) {
 		case VID_TSL_256: vidTSLRender256c(vid); break;
 		case VID_TSL_TEXT: vidTSLRenderText(vid); break;	// rendered as double-density
 	}
-	tsuBmp bmp;
-	ts_bmp_line(vid, &bmp);
-	res += tsu_bmp_words(&bmp);
+	res += tsu_bmp_words(bmp);
 	if (gfx) vid->tsconf.scrLine++;
 // the TSU works a line ahead (video_ts.v renders line + 1), with the registers as they are now.
 // ln runs from -16: the map of the window's first lines is read at the end of the frame before
@@ -488,7 +486,7 @@ int vidTSRender(Video* vid) {
 	tsl = vid->tsconf.tsNext;
 	if (next && (!apart || (ln < 0) || (ln >= vid->tsconf.tsSize.y))) memset(tsl, 0x00, 0x200);
 	if ((ln < 0) || (ln >= vid->tsconf.tsSize.y)) {
-		tsu_line_set(vid, ln, 0, next, &bmp);
+		tsu_line_set(vid, ln, 0, next, bmp);
 		return res;
 	}
 	sadr = 0x000;					// adr inside SFILE
@@ -515,7 +513,7 @@ int vidTSRender(Video* vid) {
 		vid->tsconf.layUsed[n] = used;
 		ts_compose(vid->tsconf.tsNext, lay, used & ~vid->tsconf.hide);
 	}
-	tsu_line_set(vid, ln, res - fixed, next, &bmp);
+	tsu_line_set(vid, ln, res - fixed, next, bmp);
 	return res;
 }
 
@@ -580,11 +578,30 @@ void vts_hblk(Video* vid) {
 	}
 }
 
+// What this line wants of the DRAM, for the cpu's waits and the DMA (Video.tsbus)
+static void ts_bus_line(Video* vid, tsuBmp b, int load) {
+	int k = vid->ray.y & 1;
+	int from, to;
+	vid->tsbus.on[k] = b.on;
+	vid->tsbus.tsu[k] = load - tsu_bmp_words(&b);
+	b.on = 1;			// the window is wanted even so: the lines after go by it (ts_bmp_win)
+	tsu_bmp_window(&b, &from, &to);
+	vid->tsbus.y = vid->ray.y;
+	vid->tsbus.top = vid->tsconf.yPos;
+	vid->tsbus.bot = vid->nogfx ? 0 : vid->tsconf.yPos + vid->scrsize.y;
+	vid->tsbus.tsBeg = (vid->tsconf.tsXPos < 0) ? 0 : vid->tsconf.tsXPos + 1;	// the first sprite's first word
+	vid->tsbus.mode[k] = b.mode;
+	vid->tsbus.beg[k] = from - TSU_HBLANK;
+	vid->tsbus.end[k] = to - TSU_HBLANK;
+}
+
 // Line start
 void vts_line(Video* vid) {
 	tslUpdatePorts(vid);
-	int load = vidTSRender(vid);
-	vid->tsconf.dramLoad = (load > 448) ? 448 : load;
+	tsuBmp bmp;
+	ts_bmp_line(vid, &bmp);
+	int load = vidTSRender(vid, &bmp);
+	ts_bus_line(vid, bmp, load);
 }
 
 // Frame start

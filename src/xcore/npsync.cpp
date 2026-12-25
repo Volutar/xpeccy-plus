@@ -3136,7 +3136,10 @@ void np_sync_end(Computer* comp) {
 		conf.tape.edge = npL.keptEdge;
 		npl_tape_set(comp, npL.keptTape);
 		tape_apply_options(comp->tape);
-		compSetTurbo(comp, npL.keptFrq);
+		if (comp->frqMul != npL.keptFrq) {
+			compSetTurbo(comp, npL.keptFrq);
+			ts_bus_anew(comp);
+		}
 		comp->turboStep = npL.keptTurbo;
 		setFlagBit(npL.keptFdc, &fdcFlag, FDC_FAST);
 		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};

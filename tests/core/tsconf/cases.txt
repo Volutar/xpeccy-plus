@@ -171,3 +171,72 @@ run z07_rate         z07_rate.bin         5   ZIFI=1 ZFAR=74880 ZFEED=2000:72656
 run z08_szx          z08_szx.bin          5   ZIFI=1 ZFEED=2000:+10 ZSZX=4000,9000
 run z09_poll         z09_poll.bin         5   ZIFI=1 "ZFEED=3000:01020304 6500:05"
 run z09_poll_quiet   z09_poll.bin         5   ZIFI=1 QUIET=1 "ZFEED=3000:01020304 6500:05"
+
+# The cpu's waits and the DMA's pace at 14 MHz (t24_dram.asm) with no picture, in 16c, 256c and
+# text, and with sprites: the clocks of the first laps from the frame INT on, a few and many. The
+# Verilog's own, every one: never bless them
+bin t24_push_0.bin       t24_dram.asm         TEST=0 VCFG=#A0 SPR=0
+bin t24_push_16.bin      t24_dram.asm         TEST=0 VCFG=#81 SPR=0
+bin t24_push_256.bin     t24_dram.asm         TEST=0 VCFG=#82 SPR=0
+bin t24_push_t.bin       t24_dram.asm         TEST=0 VCFG=#83 SPR=0
+bin t24_ldir_0.bin       t24_dram.asm         TEST=1 VCFG=#A0 SPR=0
+bin t24_ldir_16.bin      t24_dram.asm         TEST=1 VCFG=#81 SPR=0
+bin t24_ldir_256.bin     t24_dram.asm         TEST=1 VCFG=#82 SPR=0
+bin t24_ldir_t.bin       t24_dram.asm         TEST=1 VCFG=#83 SPR=0
+bin t24_mul_0.bin        t24_dram.asm         TEST=2 VCFG=#A0 SPR=0
+bin t24_mul_16.bin       t24_dram.asm         TEST=2 VCFG=#81 SPR=0
+bin t24_mul_256.bin      t24_dram.asm         TEST=2 VCFG=#82 SPR=0
+bin t24_mul_t.bin        t24_dram.asm         TEST=2 VCFG=#83 SPR=0
+bin t24_win0_shut.bin    t24_dram.asm         TEST=4 VCFG=#82 SPR=0
+bin t24_win0_open.bin    t24_dram.asm         TEST=4 VCFG=#82 SPR=0 W0WE=1
+bin t24_rows_0.bin       t24_dram.asm         TEST=3 VCFG=#A0 SPR=0
+bin t24_rows_16.bin      t24_dram.asm         TEST=3 VCFG=#81 SPR=0
+bin t24_rows_256.bin     t24_dram.asm         TEST=3 VCFG=#82 SPR=0
+bin t24_rows_t.bin       t24_dram.asm         TEST=3 VCFG=#83 SPR=0
+bin t24_rows_spr0.bin    t24_dram.asm         TEST=3 VCFG=#82 SPR=1 CACHE=0
+bin t24_rows_spr1.bin    t24_dram.asm         TEST=3 VCFG=#82 SPR=1 CACHE=4
+
+run t24_push_0       t24_push_0.bin       0   "LAPS=0x8100,40 0x8100,150"
+run t24_push_16      t24_push_16.bin      0   "LAPS=0x8100,40 0x8100,150"
+run t24_push_256     t24_push_256.bin     0   "LAPS=0x8100,40 0x8100,150"
+run t24_push_t       t24_push_t.bin       0   "LAPS=0x8100,40 0x8100,150"
+run t24_ldir_0       t24_ldir_0.bin       0   "LAPS=0x8100,12 0x8100,50"
+run t24_ldir_16      t24_ldir_16.bin      0   "LAPS=0x8100,12 0x8100,50"
+run t24_ldir_256     t24_ldir_256.bin     0   "LAPS=0x8100,12 0x8100,50"
+run t24_ldir_t       t24_ldir_t.bin       0   "LAPS=0x8100,12 0x8100,50"
+run t24_mul_0        t24_mul_0.bin        0   "LAPS=0x8100,12 0x8100,50"
+run t24_mul_16       t24_mul_16.bin       0   "LAPS=0x8100,12 0x8100,50"
+run t24_mul_256      t24_mul_256.bin      0   "LAPS=0x8100,12 0x8100,50"
+run t24_mul_t        t24_mul_t.bin        0   "LAPS=0x8100,12 0x8100,50"
+run t24_win0_shut    t24_win0_shut.bin    0   "LAPS=0x8100,12 0x8100,50"
+run t24_win0_open    t24_win0_open.bin    0   "LAPS=0x8100,12 0x8100,50"
+run t24_rows_0       t24_rows_0.bin       0   "LAPS=0x8100,20 0x8100,70"
+run t24_rows_16      t24_rows_16.bin      0   "LAPS=0x8100,20 0x8100,70"
+run t24_rows_256     t24_rows_256.bin     0   "LAPS=0x8100,20 0x8100,70"
+run t24_rows_t       t24_rows_t.bin       0   "LAPS=0x8100,20 0x8100,70"
+run t24_rows_spr0    t24_rows_spr0.bin    0   "LAPS=0x8100,20 0x8100,70"
+run t24_rows_spr1    t24_rows_spr1.bin    0   "LAPS=0x8100,20 0x8100,70"
+
+# ...and fast mode leaves the machine as steps do
+run t24_steps        t24_rows_spr0.bin    8   STATE=1
+run t24_quiet        t24_rows_spr0.bin    8   STATE=1 QUIET=1
+
+# Where a DMA starts, by an OUT and by a write through the FMAPS window; and 14 MHz entered after an odd
+# number of 3.5 MHz ticks: laps, the Verilog's own (t25_dmastart.asm). 40 of them, 700 where they hold: a transfer
+# starts there 1..5 dots later than here, and in some hundreds of laps one ends a poll later
+bin t25_out_c0.bin       t25_dmastart.asm     CLK=0
+bin t25_mem_c0.bin       t25_dmastart.asm     CLK=0 MEM=1
+bin t25_out_c2.bin       t25_dmastart.asm     CLK=2
+bin t25_mem_c2.bin       t25_dmastart.asm     CLK=2 MEM=1
+bin t25_mem_c1.bin       t25_dmastart.asm     CLK=1 MEM=1
+bin t25_odd.bin          t25_dmastart.asm     ODD=1
+
+run t25_out_c0       t25_out_c0.bin       0   "LAPS=0x8100,40"
+run t25_mem_c0       t25_mem_c0.bin       0   "LAPS=0x8100,40"
+run t25_out_c2       t25_out_c2.bin       0   "LAPS=0x8100,40"
+run t25_mem_c2       t25_mem_c2.bin       0   "LAPS=0x8100,40 0x8100,700"
+run t25_mem_c1       t25_mem_c1.bin       0   "LAPS=0x8100,40"
+run t25_odd          t25_odd.bin          0   "LAPS=0x8100,40"
+# another clock past the port and back, an odd number of ticks of a DMA's: the laps after it are the same.
+# Of ts_bus_anew() alone: that the user's switch calls it is not checked here
+run t25_turbo        t25_out_c2.bin       0   TURBO=0x8100 "LAPS=0x8100,40"

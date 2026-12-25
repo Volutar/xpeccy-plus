@@ -32,6 +32,8 @@ the ZX Evo TSConf configuration.
 | t16 | a sprite moved mid-frame: the TSU draws a line ahead |
 | t17 | text mode: half-dot pixels mixed with a sprite, under PalSel |
 | t23 | the bitmap's DRAM words a line in every mode (`FETCH=1`), against the Verilog's run |
+| t24 | the cpu's waits and the DMA's pace at 14 MHz by video mode, with sprites and into a shut window 0 (`LAPS=`), against the Verilog's run |
+| t25 | where a DMA starts, by OUT and through the FMAPS window, and 14 MHz entered after an odd number of ticks (`LAPS=`), against the same |
 | z01 | ZiFi: the registers, the API switch, the address mirrors, the 16550 view; nothing answers with ZiFi not fitted |
 | z02 | ZiFi: 511 bytes held, counts stop at 191, INIR by the count; the output FIFO and Clear FIFO |
 | z03 | ZiFi: the data register is RS-232's until ZIFR or ZOFR is read; the API off drops writes |

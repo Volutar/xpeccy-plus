@@ -88,6 +88,7 @@ typedef struct {
 } tsDmaRec;
 
 #define TS_DMALOG	64
+#define TS_ASKS		256		// two lines of them at the cpu's fastest
 
 // One access a breakpoint map answered for, in the step it was made in: the
 // list says which points it goes to (brk_find_all)
@@ -710,20 +711,37 @@ typedef struct Computer {
 		unsigned char pwr_up;		// 1 on 1st run, 0 after reading 00AF
 		unsigned char cacheConf;	// CacheConfig: b0..3 cache windows 0..3
 		unsigned short cache[256];	// tags of the 256-word cache: b15 valid, {page, A13..A9}
-		int cpuDram;			// DRAM cycles the cpu took since the last sync
+		int cpuDram;			// not used: this struct's size is a .szx field's
 		struct tsDma {			// a DMA transfer in progress
 			unsigned char act, dev, asz, sat;
 			int len, bursts, word, data;
 			tsDmaAdr s, d;
-			long long free;		// DRAM cycles banked, in 1/448ths
+			long long free;		// not used, as cpuDram
 			int time;		// dots banked, for the device side of SPI and IDE
-			long long frac;		// ns (16.16) not yet a whole dot
+			long long frac;		// not used, as cpuDram
 		} dma;
 		struct {			// the transfers started lately, for the debugger
 			tsDmaRec rec[TS_DMALOG];
 			unsigned count;		// started so far: rec[count % TS_DMALOG] is the next
 		} dmalog;
 	} tsconf;
+	// The cpu and the DMA among the DRAM's cycles (tslab.c, zmem.v, arbiter.v). Apart from
+	// tsconf, which a .szx holds whole; ints alone, no padding: it is compared by its bytes
+	struct {
+		int half;			// 1: the cpu is half a 14 MHz tick past its count
+		int par;			// a DRAM cycle begins at an 1: even, 2: odd tick; 0: not known yet
+		int owed;			// a write waited, and a memory read right after it gives a part back:
+		int owedAt;			// ...the tick such a read starts at
+		int nask;			// the cpu's last DRAM cycles, by the clock each was asked for at:
+		int ask[TS_ASKS];		// ...a ring, ask[nask % TS_ASKS] is the next
+		struct {			// while a DMA runs:
+			int at;			// the first dot of the frame (y * full.x + x) not given away
+			int blk, vid;		// a block of the bitmap's under way: dots left, words still to read
+			int tsu;		// words the tiles and sprites still want
+			int cyc, need;		// DRAM cycles of the word in progress: had, all of them
+			int done;		// of nask: those served
+		} dma;
+	} tsbus;
 } Computer;
 
 // The two conversions the per-instruction sync paths need. Not inverses of each

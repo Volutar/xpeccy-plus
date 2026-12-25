@@ -12,18 +12,18 @@
 
 // bandwidth by mode, video_mode.v: dots in a block, cycles the bitmap needs of it, dots
 // the fetch goes ahead of the picture
-static const unsigned char bmpBlk[4] = {8, 4, 2, 8};
-static const unsigned char bmpNeed[4] = {1, 1, 1, 4};
+const unsigned char tsuBlk[4] = {8, 4, 2, 8};
+const unsigned char tsuBlkNeed[4] = {1, 1, 1, 4};
 static const unsigned char bmpAhead[4] = {18, 6, 4, 10};
 
 // over the window and 4 dots past it (video_go, video_sync.v)
 int tsu_bmp_words(const tsuBmp* b) {
 	if (!b->on) return 0;
 	int m = b->mode & 3;
-	return (b->end - b->beg + 4 + bmpBlk[m] - 1) / bmpBlk[m] * bmpNeed[m];
+	return (b->end - b->beg + 4 + tsuBlk[m] - 1) / tsuBlk[m] * tsuBlkNeed[m];
 }
 
-static void bmp_window(const tsuBmp* b, int* from, int* to) {
+void tsu_bmp_window(const tsuBmp* b, int* from, int* to) {
 	int d = bmpAhead[b->mode & 3] + b->xoff;
 	*from = b->on ? (b->beg - d) : TSU_NEVER;
 	*to = b->end - d + 4;
@@ -36,19 +36,19 @@ static int tsu_free_dots(const tsuLine* l, const tsuBmp* next, const uint64_t* c
 	int blk = 0, vid = 0, ask = 0;
 	const tsuBmp* b = &l->bmp;
 	int from, to;
-	bmp_window(b, &from, &to);
+	tsu_bmp_window(b, &from, &to);
 	int h = l->beg - TSU_PRE;
 	for (int i = 0; i < TSU_PRE + TSU_DOTS; i++, h++) {
 		if (h == TSU_DOTS) {
 			h = 0;
 			b = next;
-			bmp_window(b, &from, &to);
+			tsu_bmp_window(b, &from, &to);
 		}
 		ask |= (cpu[i >> 6] >> (i & 63)) & 1;
 		if (!blk) {
 			if ((h >= from) && (h < to)) {
-				blk = bmpBlk[b->mode & 3] - 1;
-				vid = bmpNeed[b->mode & 3];
+				blk = tsuBlk[b->mode & 3] - 1;
+				vid = tsuBlkNeed[b->mode & 3];
 				if (ask) ask = 0; else vid--;
 			} else if (ask) {
 				ask = 0;

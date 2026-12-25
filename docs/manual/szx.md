@@ -226,12 +226,14 @@ TSConf is a ZX Evolution configuration, so its files carry machine id `0x80` and
 
 - `COMP` - the `#xxAF` ports as the core keeps them (most in its register array, the DMA
   addresses in its 32-bit registers), the cache configuration and the cache's tag RAM, a DMA
-  transfer in progress (source, destination, length, burst count, the word in flight and the
-  DRAM cycles banked for it), the power-up flag, and the Evo's 256-byte clock RAM.
+  transfer in progress (source, destination, length, burst count, the word in flight), where the
+  CPU and that transfer stand among the DRAM's cycles, the power-up flag, and the Evo's 256-byte
+  clock RAM.
 - `VID ` - the video side: graphics and tile offsets, tile and sprite pages, palette select,
   the INT line and position and the lines it moves on each frame, the values written but not
   yet taken at the start of the blanking, CRAM (512 bytes), SFILE (512 bytes), the tile map
-  rows read ahead, and the line buffer half drawn when the snapshot was taken.
+  rows read ahead, what the line being drawn and the one before it take of the DRAM, and the line
+  buffer half drawn when the snapshot was taken.
 - `MAP ` - windows 1-3 exist only in the pager's map (`#11AF`..`#13AF` write it directly), so
   the map is carried as it is rather than rebuilt from ports.
 

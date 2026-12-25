@@ -388,6 +388,7 @@ void xm_turbo_step(Computer* comp, int idx) {
 	emu_lock();		// the change and its event with no frame end between
 	comp->turboStep = (idx < 0) ? 1 : comp->turboTab[idx];
 	compSetHwTurbo(comp, comp->turboStep);
+	ts_bus_anew(comp);
 	np_event(NPV_SPEED);
 	emu_unlock();
 }
