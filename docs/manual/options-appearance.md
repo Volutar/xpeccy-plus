@@ -50,8 +50,8 @@ status bar instead (see [Status bar](main-window.md#status-bar)). In fullscreen 
 bar is hidden, so there they are drawn over the picture.
 
 The signs stand in a column on the left. A sign stays for half a second after what it shows is
-over. The larger the picture, the larger the signs. While sound is recorded to a WAV file, a
-blue wave stands in the column too.
+over. In a 1x window the signs are smaller. While sound is recorded to a WAV file, a blue
+wave stands in the column too.
 
 A sign in the top right corner also shows the speed mode, as on a video recorder: pause,
 rewind with how many seconds back, fast mode, fast forward or slow motion (see

@@ -297,7 +297,7 @@ Under it, a line shows what the last button or key you pressed does, so you can 
 right there. In the window, the keys of a player on the keyboard work only that line: the
 arrows do not move around the window. If you plug in a gamepad for the first time, it goes
 to a player that has no device, and the window opens by itself to show it (not in
-fullscreen).
+fullscreen). A message names the player and the joystick: `gamepad: player 1, Kempston`.
 
 On macOS, a gamepad with an XInput / DInput switch is not seen at all in XInput mode, so
 switch it to DInput.
