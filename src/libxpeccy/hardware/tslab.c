@@ -92,6 +92,10 @@ void tslReset(Computer* comp) {
 	comp->tsconf.cacheConf = 0;
 	memset(comp->tsconf.cache, 0, sizeof(comp->tsconf.cache));
 	comp->tsconf.dma.act = 0;
+	comp->tsconf.cpuDram = 0;		// these four are not used, but a file of an older build may bring them
+	comp->tsconf.dma.free = 0;
+	comp->tsconf.dma.frac = 0;
+	comp->vid->tsconf.dramLoad = 0;
 	memset(&comp->tsbus, 0, sizeof(comp->tsbus));
 	memset(&comp->vid->tsbus, 0, sizeof(comp->vid->tsbus));
 	comp->sdc->on = 1;
