@@ -30,6 +30,11 @@ bool OsdFont::readFont(const QString& font, QFont* to) {
 	return true;
 }
 
+bool OsdFont::installed(const QFont& fnt) {
+	const QString name = fnt.family().section(" [", 0, 0);	// "Name [foundry]" where two makers have it
+	return QFontInfo(fnt).family().section(" [", 0, 0).compare(name, Qt::CaseInsensitive) == 0;
+}
+
 unsigned OsdFont::changes() {
 	if (conf.osdFont != sysText) {
 		sysText = conf.osdFont;
@@ -78,11 +83,10 @@ void OsdFont::pickSystem() {
 	said.clear();
 	if (!sysOk) return;
 	QFont fnt(sysWanted);
-	const QString name = fnt.family().section(" [", 0, 0);	// "Name [foundry]" where two makers have it
 	fnt.setStyleStrategy(QFont::StyleStrategy(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
 	// hinted both ways, Windows smooths no small letters of a font that asks for none (Liberation Mono)
 	fnt.setHintingPreference(QFont::PreferVerticalHinting);
-	if (QFontInfo(fnt).family().section(" [", 0, 0).compare(name, Qt::CaseInsensitive) != 0) return;	// not on this computer
+	if (!installed(fnt)) return;
 	const QScreen* scr = QGuiApplication::primaryScreen();
 	const double at1 = fnt.pointSizeF() * (scr ? scr->logicalDotsPerInchY() : 96.0) / 72.0;
 	fnt.setPixelSize(std::max(4, int(std::lround(at1 * std::max(pickedDpr, 1.0)))));

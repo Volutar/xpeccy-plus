@@ -15,6 +15,7 @@
 #include "xcore/vfat_scan.h"
 #include "xcore/vidrec.h"
 #include "xcore/vscalers.h"
+#include "osdfont.h"
 #include "vkeyboard.h"
 #include "xgui/xgui.h"
 #include "xgui/bezelskin.h"
@@ -328,6 +329,32 @@ static void osd_vars() {
 	yn("osd.tape", "LEDS tape", "Tape sign", CV_IO(conf.led.tape));
 	yn("osd.disk", "LEDS disk", "Disk sign", CV_IO(conf.led.disk));
 	yn("osd.messages", "LEDS message", "Messages over the picture", CV_IO(conf.led.message));
+	text("osd.font", "VIDEO osd.font", "Font over the picture, as name,size,bold, or default", []() {
+			QFont fnt;
+			if (!OsdFont::readFont(conf.osdFont, &fnt)) return QString("default");
+			return QString("%0,%1").arg(fnt.family()).arg(fnt.pointSize()) + (fnt.bold() ? ",bold" : "") + (fnt.italic() ? ",italic" : "");
+		}, [](const QString& s) {
+			if (s.isEmpty() || (s.compare("default", Qt::CaseInsensitive) == 0)) {
+				conf.osdFont.clear();
+				return QString();
+			}
+			const QStringList parts = s.split(',');
+			QFont fnt(parts.first().trimmed());
+			const int size = parts.value(1, "10").trimmed().toInt();
+			bool ok = !fnt.family().isEmpty() && (size >= 4) && (size <= OSD_FONT_MAX);
+			for (const QString& part : parts.mid(2)) {
+				const QString word = part.trimmed().toLower();
+				if (word == "bold") fnt.setBold(true);
+				else if (word == "italic") fnt.setItalic(true);
+				else ok = false;
+			}
+			if (!ok) return QString("a name, a size of 4 to %0 and bold if wanted: Consolas,10,bold").arg(OSD_FONT_MAX);
+			if (!OsdFont::installed(fnt)) return QString("no such font on this computer");
+			fnt.setPointSize(size);
+			conf.osdFont = fnt.toString();
+			return QString();
+		});
+	yn("watches.osd", "VIDEO watches.osd", "Watches over the picture", CV_IO(conf.watchOsd));
 	yn("osd.fps", "LEDS fps", "FPS sign", CV_IO(conf.led.fps));
 	yn("osd.halt", "LEDS halt", "HALT sign", CV_IO(conf.led.halt));
 	yn("osd.clock", "LEDS clock", "CPU clock sign", CV_IO(conf.led.clock));

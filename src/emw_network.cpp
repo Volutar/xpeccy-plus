@@ -724,8 +724,8 @@ void MainWin::socketRead() {
 	} else if (com == "message") {
 		// message TEXT: said over the picture
 		setMessage(prm.mid(1).join(" "));
-	} else if (com == "watches") {
-		// watches: the lines over the picture, and where the block is
+	} else if (com == "watch-lines") {
+		// watch-lines: the lines over the picture, and where the block is
 		const xWatchPlace plc = watches_place();
 		sock->write(QString("%0, corner %1 at %2,%3\r\n").arg(conf.watchOsd ? "on" : "off")
 			.arg(plc.set ? plc.corner : -1).arg(plc.x).arg(plc.y).toUtf8());

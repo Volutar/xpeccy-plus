@@ -20,6 +20,7 @@ class OsdFont {
 	public:
 		OsdFont() = default;
 		static bool readFont(const QString& font, QFont* to);	// false: none, or no font's text
+		static bool installed(const QFont& fnt);		// this family, not one in its place
 		static unsigned changes();		// another after each change of conf.osdFont: what was drawn is out of date
 		// in the widget's own (logical) pixels, at this pixel ratio
 		int width(const QString& text, qreal dpr);
