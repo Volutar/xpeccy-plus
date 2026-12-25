@@ -66,6 +66,7 @@ before that point is upstream's history and is not repeated here.
   - The Independent Faraon Text Editor's text is now redrawn in full, with its w, W and Ж.
   - Text in 4 dot fonts now starts where the machine draws it. Before, it sat half a dot to the
     left.
+  - Esprit's ) is now rounded like its (.
 
 ## 2026.12.1 - 2026-12-22
 
