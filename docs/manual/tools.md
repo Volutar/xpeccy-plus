@@ -49,7 +49,7 @@ again at the next start.
 
 ## Console
 
-```{index} Console, messages; list of
+```{index} Console, messages; list of, commands
 ```
 
 ![The Console](images/console.png)
@@ -57,20 +57,43 @@ again at the next start.
 **Tools > Console**, or Shift+`` ` `` (on most keyboards, the key under Esc), opens the Console
 over the top half of the picture. It lists the last 1000 messages, each with its time.
 Warnings from the event log are yellow and errors are red. They are listed even when the
-log is turned off.
+log is turned off. The list begins with the lines `info` gives (the version, your system,
+the folders and so on) and the startup messages, in gray: the machine, the loaded images,
+the sound output.
 
-- The Up and Down arrows, Page Up, Page Down, Home, End and the mouse wheel scroll the list.
-  Yellow marks at the bottom show that there are newer messages below.
+At the bottom you can type a command or the name of a setting and press Enter:
+
+- `video.border` shows a setting and the values it can have, and `video.border full` changes
+  it at once. The new value is kept, as if you had set it in Options. With a value that is
+  not allowed nothing changes, and the Console says which ones are.
+- `toggle video.ratio` switches a yes/no setting to the other value.
+- `reset`, `fullscreen`, `quick.save`: every hotkey's action has a name too.
+- `open`, `machine`, `dump`, `poke` and others work with files, machines and memory.
+- `info` lists what helps to look into a problem: the version, the options Xpeccy+ was
+  started with, your system, the libraries, OpenGL, the sound output and the folders.
+- `help` lists the commands, and `help border` everything that has to do with the border.
+
+[Commands and settings](console-commands.md) lists them all.
+
+- Tab completes the word you are typing. If several names start with it, press Tab again to
+  list them. After the name of a setting, Tab completes its value.
+- Up and Down bring back the lines you typed before.
+- Page Up, Page Down and the mouse wheel scroll the list, Ctrl+Home and Ctrl+End go to its
+  start and end. Yellow marks at the bottom show that there are newer messages below.
+- Ctrl+V pastes a line of text.
+- With a keyboard layout that is not Latin, such as a Cyrillic one, you can type commands
+  without switching it: each key types its Latin letter. File names and other text go in as you type them.
 - Esc or Shift+`` ` `` closes the Console.
 
 The machine keeps running while the Console is open, but the keys you press do not reach
-it. Your other hotkeys still work, except the ones on the keys that scroll the list. With
+it. Your other hotkeys still work, except the ones on the keys you type with. With
 Grab Keyboard on, only the Grab Keyboard hotkey works. The Console is not included in
 screenshots and videos.
 
 ```{toctree}
 :maxdepth: 2
 
+console-commands
 cheats
 netplay
 ```

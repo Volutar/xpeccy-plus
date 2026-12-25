@@ -36,6 +36,14 @@
     ["run", "run-action key.quick.undo"],
     ["wait", 700],
     ["run", "run-action key.console"],
-    ["wait", 700]
+    ["wait", 700],
+    ["run", "type MainWin video.border\\n"],
+    ["wait", 300],
+    ["run", "type MainWin video.border full\\n"],
+    ["wait", 300],
+    ["run", "type MainWin sound.volume 250\\n"],
+    ["wait", 300],
+    ["run", "type MainWin video.sidefill"],
+    ["wait", 500]
   ]
 }

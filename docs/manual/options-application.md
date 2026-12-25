@@ -7,7 +7,8 @@
 
 - **Machine at start** - see [Machine at start](#machine-at-start).
 - **Control port** - let scripts and tools control Xpeccy+ over this network port. Only
-  programs on this computer can connect.
+  programs on this computer can connect. It takes the
+  [commands of the Console](console-commands.md), a line each.
 - **DeZog port** - let [DeZog](debugger-dezog.md) debug the machine from VS Code, on this
   port. Only programs on this computer can connect.
 - **Check for updates**, **Update channel** - how often to look for a newer version, and
