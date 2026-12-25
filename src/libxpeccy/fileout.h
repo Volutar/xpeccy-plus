@@ -18,9 +18,11 @@ extern "C" {
 typedef struct {
 	FILE* file;
 	int err;		// ERR_*: what fout_open() failed with
+	int there;		// an old file was there
+	int over;		// written over the old one, not swapped with it
 	int flags;
 	void* path;		// where it goes: char, wchar_t on Windows
-	void* part;		// the file beside it, NULL when written in place
+	void* part;		// the file beside it, NULL when there is nothing to keep
 } xFileOut;
 
 FILE* fout_open(xFileOut*, const char* name, int flags);	// NULL: see err, nothing to close

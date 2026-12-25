@@ -301,6 +301,11 @@ bool conf_done(const QString& path, bool ok) {
 	return false;
 }
 
+void conf_retell() {
+	std::lock_guard<std::mutex> lk(confMtx);
+	confFail.clear();
+}
+
 bool conf_news() {
 	std::lock_guard<std::mutex> lk(confMtx);
 	bool fresh = false;

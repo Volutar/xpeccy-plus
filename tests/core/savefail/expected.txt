@@ -102,6 +102,7 @@ open in another program: saved: ok
 a read-only file: an error, as it was: ok
 a link: its file saved, the link and the mode kept: ok
 a folder that takes no new files: written in place: ok
+a file with two names: still one: ok
 == sector/hdd
 taken: no error: ok
 not taken: the drive says so: ok

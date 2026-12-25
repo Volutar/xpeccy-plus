@@ -1357,6 +1357,7 @@ std::string sndGetOutputName() {
 }
 
 static int snd_wav_close_now();
+static std::atomic<bool> wavFailed(false);
 
 void setOutput(const char* name) {
 	std::lock_guard<std::recursive_mutex> lk(sndWork);
@@ -1377,7 +1378,7 @@ void setOutput(const char* name) {
 	// rather than play back at the wrong speed from this point on
 	if (conf.snd.wavfile && (conf.snd.rate != wavRate)) {
 		xlog(XLG_SOUND, XLL_INFO, "WAV output stopped: rate is now %i Hz", conf.snd.rate);
-		snd_wav_close_now();
+		if (snd_wav_close_now() != ERR_OK) wavFailed = true;
 	}
 }
 
@@ -1863,8 +1864,6 @@ wavHead wav_prepare(unsigned int rate, unsigned short chans) {
 	return hd;
 }
 
-static std::atomic<bool> wavFailed(false);
-
 bool snd_wav_news() {
 	return wavFailed.exchange(false);
 }
@@ -1891,7 +1890,8 @@ static int snd_wav_close_now() {
 int snd_wav_close() {
 	snd_sync_wait();
 	std::lock_guard<std::recursive_mutex> lk(sndWork);
-	return snd_wav_close_now();
+	const int res = snd_wav_close_now();
+	return wavFailed.exchange(false) ? ERR_CANT_WRITE : res;	// stopped by the sound thread, not told yet
 }
 
 int snd_wav_open(const char* path) {

@@ -2208,6 +2208,7 @@ void SetupWin::apply() {
 	fitWidths();		// a style just applied pads the buttons its own way
 
 	if (!inBench) {
+		conf_retell();
 		layouts_save();
 		saveConfig();
 	}

@@ -619,6 +619,7 @@ bool saveConfig();			// false: not written, the old file is as it was (conf_news
 bool conf_put(const QString& path, const QByteArray&, int flags = 0);
 bool conf_put(const std::string& path, const void*, int len);
 bool conf_done(const QString& path, bool ok);	// one written another way: ok, given back
+void conf_retell();			// the user saves them now: a failure is told again
 bool conf_news();			// true once for a file that could not be written, till it is again
 bool start_asks();
 bool reloadConfig();

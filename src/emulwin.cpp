@@ -3666,6 +3666,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		sdcCloseFile(comp->div->card[1]);
 		sltEject(comp->slot);		// this must save cartridge ram
 		emit s_keywin_close();
+		conf_retell();
 		layouts_save();		// their own files, not the settings one
 		xm_save_nvram();
 		xm_save_over();		// ...and what the user changed on the machine

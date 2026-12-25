@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <io.h>
+#include <windows.h>
 #define dup2 _dup2
 #define fileno _fileno
 #define chmod _chmod
@@ -258,12 +259,22 @@ static void files(void) {
 		chmod(sub, 0555);
 		if ((fout_put(in, "new", 3, FOUT_SYNC) != ERR_OK) || !holds(in, "new")) bad = 1;
 		fout_hook = break_file;
-		if (fout_put(in, "newer", 5, 0) != ERR_CANT_WRITE) bad = 1;
+		if (fout_put(in, "newer", 5, 0) != ERR_CANT_WRITE || !holds(in, "new")) bad = 1;
 		fout_hook = NULL;
 		chmod(sub, 0755);
 	}
 #endif
 	check("a folder that takes no new files: written in place", !bad);
+	char two[4096];
+	snprintf(two, sizeof(two), "%s/two.bin", dir);
+	put(a, OLD);
+#ifdef _WIN32
+	bad = !CreateHardLinkA(two, a, NULL);
+#else
+	bad = link(a, two);
+#endif
+	if ((fout_put(two, "both", 4, 0) != ERR_OK) || !holds(a, "both") || !holds(two, "both")) bad = 1;
+	check("a file with two names: still one", !bad);
 }
 
 static void sectors(void) {
