@@ -41,8 +41,8 @@ before that point is upstream's history and is not repeated here.
 - **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
   sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
   one before it.
-- **Signs over the picture** are redrawn in one style and are smaller in a 1x window, or of the
-  size you pick in Options > Appearance > Configure indicators. The SD card has a sign too. The
+- **Signs over the picture** are redrawn in one style. They are smaller in a 1x window, and you can
+  choose their size in Options > Appearance > Configure indicators. The SD card has a sign too. The
   status bar's tape, SD card and joystick lights are redrawn to match.
 
 ### Fixed
@@ -52,8 +52,8 @@ before that point is upstream's history and is not repeated here.
     disconnected.
   - A disk or tape the host changes from the Debugger, the Tape Player or the Disk Manager now
     changes for the guests too.
-  - The guests now play the host's tape at the host's tape speed. Before, a speed other than
-    100% could disconnect them.
+  - Guests now play the tape at the host's tape speed. Before, a speed other than 100% could
+    disconnect them.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
   release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
   another window.
