@@ -105,9 +105,6 @@ void OsdLog::put(const QString& text, const QTime& at, int kind, int tag, int co
 		const bool same = !last.own && (last.kind == kind) && (last.text == l.text);
 		if (same || (tag && (last.tag == tag))) {
 			l.count = same && !tag ? last.count + count : 1;
-			l.kind = last.kind;
-			l.tag = last.tag;
-			l.own = last.own;
 			last = l;
 			return;
 		}

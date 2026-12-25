@@ -1452,19 +1452,12 @@ static double npl_double(uint64_t u) {
 }
 
 static int npl_tape_get(Computer* comp) {
-	const int speed = comp->tape->speed;
 	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0)
-		| ((speed == 100) ? 0 : (speed - 94) << 3);
-}
-
-// any value is taken: from the wire
-static int npl_tape_speed(int t) {
-	const int step = NPT_SPEED(t);
-	return ((step >= 1) && (step <= 11)) ? 94 + step : 100;
+		| npt_of_speed(comp->tape->speed);
 }
 
 static void npl_tape_set(Computer* comp, int t) {
-	tape_set_speed(comp->tape, npl_tape_speed(t));
+	tape_set_speed(comp->tape, npt_speed(t));
 	conf.tape.autostart = (t & NPT_AUTO) ? 1 : 0;
 	conf.tape.rewind = (t & NPT_REWIND) ? 1 : 0;
 	conf.tape.setNext = (t & NPT_NEXT) ? 1 : 0;
@@ -3047,7 +3040,7 @@ bool np_sync_own(npOwnConf* own) {
 	own->autostart = (npL.keptTape & NPT_AUTO) ? 1 : 0;
 	own->rewind = (npL.keptTape & NPT_REWIND) ? 1 : 0;
 	own->setNext = (npL.keptTape & NPT_NEXT) ? 1 : 0;
-	own->speed = npl_tape_speed(npL.keptTape);
+	own->speed = npt_speed(npL.keptTape);
 	own->fast = npL.keptFast;
 	own->flash = npL.keptFlash;
 	own->edge = npL.keptEdge;

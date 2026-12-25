@@ -1710,12 +1710,12 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		watchPads();
 		QString full;
 		QString vmsg = vrec_message(&full);
-		if (!vmsg.isEmpty()) setMessage(vmsg, 4.0, OSDT_NONE, full);
+		if (!vmsg.isEmpty()) setMessage(vmsg, full, 4.0);
 		rzxr_tick(comp);
 		rzxContStep();
 		QString rmsg = rzxr_message(&full);
 		if (!rmsg.isEmpty()) {
-			setMessage(rmsg, 4.0, OSDT_NONE, full);
+			setMessage(rmsg, full, 4.0);
 			emit s_rzx_rec(rzxr_on());
 		}
 		switch (vrec_auto_tick()) {
@@ -2927,7 +2927,7 @@ void MainWin::rzxFinalizeFile() {
 	if (!path.isEmpty()) {
 		int err = rzxr_finalize_file(path);
 		if (err == ERR_OK) {
-			setMessage(" RZX finalized ", 3.0, OSDT_NONE, "RZX finalized: " + arc_shown(path));
+			setMessage(" RZX finalized ", "RZX finalized: " + arc_shown(path));
 		} else {
 			file_errors(err);
 		}
@@ -2973,8 +2973,6 @@ bool MainWin::recStart(const QString& file) {
 #define MODE_ICON_SMALL	40
 #define MODE_ICON_TOP	5	// from the top, or as far again below the fps readout
 #define MODE_ICON_RIGHT	5
-#define WATCH_LEFT	33	// past the signs on the left
-#define WATCH_SMALL	23
 #define SIGNS_TOP	11	// the signs on the left, the first level with the corner's
 #define RW_SECS_LINGER	1500	// ms the rewind's seconds stay up after it, any other sign SIGN_FADE_MS
 
@@ -3087,12 +3085,12 @@ void MainWin::drawIcons(QPainter& pnt) {
 	shotTake();
 // the signs on the left
 	// all of it hidden: the reads below are taken all the same
-	const bool all = conf.osdShow;
-	const auto led = all ? conf.led : decltype(conf.led)();
+	const bool shown = conf.osdShow;
+	const auto led = shown ? conf.led : decltype(conf.led)();
 	osdSigns.begin(signSmall() ? MODE_ICON_TOP : SIGNS_TOP, signSmall(), widgetDpr(this));
-	if (!all) osdSigns.clear();
+	if (!shown) osdSigns.clear();
 	// the snowflake: the game snows on after its notice
-	if (all && (snowFall->isVisible() || snowSignOn())) osdSigns.show(OsdSigns::SNOW, sign_snow);
+	if (shown && (snowFall->isVisible() || snowSignOn())) osdSigns.show(OsdSigns::SNOW, sign_snow);
 	// the status bar has these, when it is there
 	bool osd = !statusBar->isVisible();
 // tape and discs: as the last look at the lights found them (lightLook), blinking the same way;
@@ -3138,11 +3136,11 @@ void MainWin::drawIcons(QPainter& pnt) {
 		osdSigns.show(OsdSigns::KEYS, sign_keys, QPixmap(), ~comp->keyb->port & 0xff);
 	comp->keyb->port = 0xff;
 // waveout
-	if (all && conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
+	if (shown && conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
 	osdSigns.paint(pnt, led.fade);
 	if (!snowFall->isVisible() && !vrec_wants_screen()) osdSigns.paintSnow(pnt);
 // put the speed mode, VCR style, clear of the fps readout
-	int mode = all ? speedOsd() : osd_none;
+	int mode = shown ? speedOsd() : osd_none;
 	// A sign whose state is over fades away rather than blinking out - pale at
 	// once, so it does not read as still on. The rewind's stays longer: its
 	// seconds under it are there to be read.
@@ -3158,7 +3156,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 		signGoneAt = now;
 		signOn = osd_none;
 	}
-	if (!all) signGone = osd_none;
+	if (!shown) signGone = osd_none;
 	double fade = 1.0;
 	if ((mode == osd_none) && (signGone != osd_none)) {
 		int len = (signGone == osd_rewind) ? RW_SECS_LINGER : SIGN_FADE_MS;
@@ -3172,8 +3170,8 @@ void MainWin::drawIcons(QPainter& pnt) {
 	// recording blinks, taking turns with the speed mode; a playing RZX blinks too,
 	// when nothing else has the slot. Recording the window, either is put on after
 	// the picture has been read (see paintEvent)
-	ownSign = all ? recOsd() : osd_none;
-	if (all && (ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
+	ownSign = shown ? recOsd() : osd_none;
+	if (shown && (ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
 		ownSign = ((now / SIGN_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
 	if ((ownSign != osd_none) && !vrec_wants_screen()) {
 		mode = ownSign;
@@ -3236,7 +3234,7 @@ void MainWin::drawWatches(QPainter& pnt) {
 	const QSize win = devSize();
 	const QRectF pic = picTop();
 	// right of the signs, and on the picture: a shot has no more than that
-	const QPoint first(std::max(qRound((signSmall() ? WATCH_SMALL : WATCH_LEFT) * dpr), qRound(pic.left())),
+	const QPoint first(std::max(qRound(OsdSigns::past(signSmall()) * dpr), qRound(pic.left())),
 		std::max(qRound(MODE_ICON_TOP * dpr), qRound(pic.top())));
 	osdWatch.paint(pnt, frame_shown_watches(), pic,
 		QSizeF(pic.width() / vid->vsze.x, pic.height() / vid->vsze.y), win, dpr, watchScale(), first);
@@ -3457,7 +3455,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		if (held) pause(false, PR_FILE);
 		if (viewOpen(fpath)) {
 			recent_add(fpath);
-			openedSay(media_place(fpath, id, drv), fpath);
+			fileSay(media_place(fpath, id, drv), fpath);
 		}
 		return;
 	}
@@ -3509,9 +3507,7 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		int err = load_file(comp, loc.data(), id, drv);
 		emu_unlock();
 		if (err == ERR_OK) {
-			mediaOpened(fpath, id, drv, run, pinned, from, media_to_drive(comp, fpath, id));
-			if (!note.isEmpty()) setMessage(note);
-			else openedSay(media_place(fpath, id, drv), fpath);
+			mediaOpened(fpath, id, drv, run, pinned, from, media_to_drive(comp, fpath, id), note);
 		}
 		media_autorun(comp, run);
 		// its reset starts the game, not ends it
@@ -3540,15 +3536,18 @@ QString MainWin::mediaIn(int id, int drv) {
 }
 
 // What the user opened or saved, for the Console alone
-void MainWin::openedSay(const QString& where, const QString& path) {
-	osdLog.say(QString("%0: %1").arg(where, arc_shown(path)), OSDL_MESSAGE);
+void MainWin::fileSay(const QString& what, const QString& path) {
+	osdLog.say(QString("%0: %1").arg(what, arc_shown(path)), OSDL_MESSAGE);
 }
 
 // An image is in: Recent has it, and it is the game - its .pad, its pokes, its quick saves
 // - unless a disk went into drive B, or it is another side picked for the game's own tape
 // or disk (from: what went out), which keeps the game, as auto play's next tape does.
-void MainWin::mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk) {
+// note: shown over the picture, the side's place
+void MainWin::mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk, const QString& note) {
 	recent_add(path);		// the list is saved with the rest on exit
+	if (note.isEmpty()) fileSay(media_place(path, id, drv), path);
+	else setMessage(note, note.trimmed() + ", " + arc_shown(path));
 	if (file_is_screen(conf.zx, path, id)) return;	// not the game: it stays the one it was
 	bool kept = (drv < 1) && game_side_next(from, path, disk);
 	if ((drv < 1) && !kept) {
@@ -3591,9 +3590,7 @@ void MainWin::mountMedia(const QString& path, int id, int drv, bool pinned, cons
 		}
 		media_mount_free(job.get());		// what went out, or what did not go in
 		if (err != ERR_OK) return;
-		mediaOpened(path, id, drv, AR_MOUNT, pinned, from, job->disk);
-		if (!note.isEmpty()) setMessage(note);
-		else openedSay(media_place(path, id, drv), path);
+		mediaOpened(path, id, drv, AR_MOUNT, pinned, from, job->disk, note);
 		if (drv < 1) game_restamp();
 		emit s_tape_upd(conf.zx->tape);
 		if (diskWin->isVisible()) diskWin->refresh();
@@ -3821,7 +3818,7 @@ void MainWin::screenShot(bool clip) {
 		}
 	}
 	if (!saved) xlog(XLG_APP, XLL_WARN, "can't save screenshot %s", fnams.toLocal8Bit().data());
-	if (saved) setMessage(QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()), 3.0, OSDT_NONE,
+	if (saved) setMessage(QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()),
 			QString("screenshot: %0").arg(arc_shown(fnams)));
 	else setMessage(" can't save screenshot ");
 }
@@ -3865,8 +3862,12 @@ void addLed(int x, int y, QString name, int time) {
 }
 
 // tag (OSDT_*): a message that steps, which changes its line
-void MainWin::setMessage(const QString& str, double secs, int tag, const QString& full) {
-	osdLog.add(str, secs, tag, full);
+void MainWin::setMessage(const QString& str, double secs, int tag) {
+	osdLog.add(str, secs, tag);
+}
+
+void MainWin::setMessage(const QString& str, const QString& full, double secs) {
+	osdLog.add(str, secs, OSDT_NONE, full);
 }
 
 void MainWin::updateSatellites() {
@@ -4285,7 +4286,7 @@ void MainWin::initUserMenu() {
 	diskWin->others = [this](QMenu* m, int drv) {otherImages(m, FH_DRIVE_A + drv, drv, nullptr, 999);};
 	diskWin->side = [this](int drv, int step) {sideStepIn(drv, step);};
 	diskWin->hasSides = [this](int drv) {return hasSides(drv);};
-	file_saved = [this](const QString& what, const QString& path) {openedSay(what + " saved", path);};
+	file_saved = [this](const QString& what, const QString& path) {fileSay(what + " saved", path);};
 	padWin = nullptr;		// built on its first open (pads())
 	auto padOf = [](int slot) {return slot ? conf.gpctrl->gpadb : conf.gpctrl->gpada;};
 	// a model never met before took a slot: say so, and show what it does
@@ -6067,9 +6068,6 @@ void MainWin::fillPadMenu() {
 	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
 	xGamepad* gp = conf.gpctrl->gpada;
 	// what the list is for: the first player's device
-	QString dev = gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard()))
-		: gp->padId().isEmpty() ? QString("no device")
-		: gp->isOpened() ? gp->padId().title() : QString("%0 (not connected)").arg(gp->padId().title());
 	// a section's own title is not drawn by every style
 	auto section = [this](const QString& title) {
 		padMenu->addSeparator();
@@ -6079,7 +6077,7 @@ void MainWin::fillPadMenu() {
 		head->setFont(fnt);
 		head->setEnabled(false);
 	};
-	section(QString("Player 1: %0").arg(dev));
+	section(QString("Player 1: %0").arg(gp->deviceName()));
 	// a change from here: the window shows it, a game's table asks where it goes
 	auto done = [this](const char* what, const QString& name) {
 		if (padWin) padWin->sync();
@@ -6383,7 +6381,6 @@ void MainWin::openSession(const QString& session, const QString& machine, const 
 		emu_unlock();
 		if (err != ERR_OK) continue;
 		mediaOpened(path, FG_ALL, d, AR_MOUNT, true, QString(), media_to_drive(comp, path, FG_ALL));
-		openedSay(media_place(path, FG_ALL, d), path);
 	}
 	if (!images.isEmpty()) emit s_tape_upd(conf.zx->tape);
 }

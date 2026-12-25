@@ -10,6 +10,8 @@
 #define SMALL_SIDE	18	// a 16 px picture and its rim
 #define SMALL_PITCH	19
 #define SMALL_LEFT	2
+#define SIGN_GAP	6	// to what stands beside the column
+#define SMALL_GAP	3
 #define SIGN_HOLD_MS	500	// stays after its state is over, and then fades
 #define SNOW_DIM	0.3	// the snowflake's dark phase
 // in the 144 px pictures
@@ -36,6 +38,10 @@ OsdSigns::OsdSigns() {
 	keys16 = signLoad("osd-keys-16");
 	keysLit16 = signLoad("osd-keys-lit-16");
 	clock.start();
+}
+
+int OsdSigns::past(bool small) {
+	return small ? SMALL_LEFT + SMALL_SIDE + SMALL_GAP : SIGN_LEFT + SIGN_SIDE + SIGN_GAP;
 }
 
 void OsdSigns::begin(int y, bool small, qreal dpr) {

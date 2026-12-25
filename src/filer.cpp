@@ -2387,9 +2387,9 @@ bool media_mount_put(xMount* m) {
 QString media_place(const QString& path, int id, int drv) {
 	xFileTypeInfo* inf = file_type_of(conf.zx, id, path);
 	if (!inf) return "file";
-	if (inf->ch || (inf->id == FL_HOBETA) || (inf->id == FL_RAW)) return QString("disk %0").arg(QChar('A' + (qMax(drv, 0) & 3)));
+	if (media_to_drive(conf.zx, path, id)) return QString("disk %0").arg(QChar('A' + (qMax(drv, 0) & 3)));
+	if (as_kind_of(inf->id) == AS_TAPE) return "tape";
 	switch (inf->id) {
-		case FL_TAP: case FL_TZX: case FL_PZX: case FL_WAV: return "tape";
 		case FL_NEX: case FL_SPG: return "program";
 		case FL_SLT_ROM: case FL_SLT_BIN: return "cartridge";
 		case FL_RZX: return "RZX";

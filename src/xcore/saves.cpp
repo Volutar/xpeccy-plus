@@ -542,7 +542,7 @@ QString saves_newest_auto() {
 xSave saves_resume(QString* name) {
 	QString path = conf.saves.last;
 	if (path.isEmpty() || !QFileInfo::exists(path)) path = saves_newest_auto();
-	if (name) *name = path.isEmpty() ? QString() : saves_folder_name(saves_game_json(path));
+	if (name) *name = path.isEmpty() ? QString() : saves_name_of(path);
 	return path.isEmpty() ? xSave() : saves_info(QFileInfo(path));
 }
 

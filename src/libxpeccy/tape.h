@@ -226,8 +226,8 @@ int tap_wind_on_for(Tape*, int, int);
 
 void tap_sync_slow(Tape*,int);
 // Time for the tape. Up to the end of the pulse it stands in, nothing but a
-// count would change, so the ns are only added up, at normal speed. Whatever reads
-// or moves where the tape stands calls tape_settle() first; the level (volPlay) is always right.
+// count would change. At normal speed the ns are only added up. Whatever reads or moves
+// where the tape stands calls tape_settle() first; the level (volPlay) is always right.
 static inline void tapSync(Tape* tap, int ns) {
 	if ((long long)tap->nsLazy + ns < tap->nsCalm) {
 		tap->nsLazy += ns;

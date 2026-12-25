@@ -40,6 +40,7 @@ class OsdSigns {
 	public:
 		enum {SNOW = 0, TAPE, DISK, CARD, JOY, MOUSE, KEYS, WAV, COUNT};
 		OsdSigns();
+		static int past(bool small);	// logical pixels from the window's edge: clear of the column
 		// each paint: begin(), show() for what is on now, paint()
 		void begin(int top, bool small, qreal dpr);	// logical pixels; small: the status bar's size
 		void clear();					// none on, at once

@@ -91,12 +91,12 @@ void MainWin::quickSave() {
 	QString path;
 	int x = saveState(SAVE_QUICK, &path);
 	setMessage((x == 2) ? " quick save " : (x == 1) ? " quick save, until exit " : " can't quick save ",
-		3.0, OSDT_NONE, save_full("quick save", path));
+		save_full("quick save", path));
 }
 
 void MainWin::loadStateSay(const QString& path) {
 	const bool done = loadState(path);
-	setMessage(done ? " quick load " : " can't load the save ", 3.0, OSDT_NONE,
+	setMessage(done ? " quick load " : " can't load the save ",
 		save_full(done ? "quick load" : "can't load the save", path));
 }
 
@@ -163,7 +163,7 @@ void MainWin::timedSave(int ms) {
 bool MainWin::resumeLast() {
 	QString path = saves_resume().path;
 	bool done = !path.isEmpty() && loadState(path);
-	setMessage(done ? " last session resumed " : " no last session to resume ", 3.0, OSDT_NONE,
+	setMessage(done ? " last session resumed " : " no last session to resume ",
 		done ? save_full("last session resumed", path) : QString());
 	return done;
 }

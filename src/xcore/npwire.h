@@ -70,7 +70,15 @@ enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};
 #define NPT_AUTO	1		// auto play / stop
 #define NPT_REWIND	2		// rewind at end
 #define NPT_NEXT	4		// ...or the next tape of a set
-#define NPT_SPEED(t)	(((t) >> 3) & 15)	// 1..11: 95..105 %; 0: 100 %, or a build that does not say
+// ...and its speed in the next four bits, 1..11: 95..105 %; 0: 100 %, or a build that does not say
+static inline int npt_of_speed(int speed) {
+	return (speed == 100) ? 0 : (speed - 94) << 3;
+}
+// any value is taken: from the wire
+static inline int npt_speed(int t) {
+	const int step = (t >> 3) & 15;
+	return ((step >= 1) && (step <= 11)) ? 94 + step : 100;
+}
 
 // NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO;
 // NPR_CARD: the host's Next card is a folder it did not send

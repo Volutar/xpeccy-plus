@@ -202,8 +202,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int hotkeyOf(QKeyEvent*);
 		bool cutHeld(QKeyEvent*);	// this key pressed a hotkey and is still down
 		void hotkeysNote();
+		void setMessage(const QString&, double secs = 3.0, int tag = OSDT_NONE);
 		// full: what the Console says instead, a name or a path too long for the picture
-		void setMessage(const QString&, double secs = 3.0, int tag = OSDT_NONE, const QString& full = QString());
+		void setMessage(const QString&, const QString& full, double secs = 3.0);
 		void fillUserMenu();
 		// side: another side of the set in the deck or the drive, picked from its list;
 		// note: what the OSD says once it is in
@@ -218,8 +219,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool hasSides(int src);
 		QString mediaIn(int id, int drv);
 		void mediaThread(std::function<void()> work, std::function<void()> done);
-		void openedSay(const QString& where, const QString& path);
-		void mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk);
+		void fileSay(const QString& what, const QString& path);
+		void mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk, const QString& note = QString());
 		void padGame(const QString&);		// an image opened: player 1 takes its .pad, or its own table back
 		bool openCheats(const QString&);	// a .pok, into the Cheats window
 		void fsOverlay(QWidget*);
@@ -537,6 +538,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void stxtMaskOn();
 		void publishHeld(bool keepPrev = false);
 		QString mountPath;		// ...the image it reads while it does, empty after
+		QString wavOutPath;		// the sound's file while it is recorded, as picked
 		int mountSrc = -1;		// ...and where it goes: a drive, or MEDIA_TAPE
 		double hwMulSeen = 1.0;	// the board's turbo as last reported
 		std::string macSeen;	// ...on this machine
@@ -707,7 +709,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* intAct;
 		QAction* stxtAct;		// View > Crisp Text (conf.vid.smallText)
 		QAction* watchOsdAct;		// View > Watches (conf.watchOsd)
-		QString wavOutPath;		// the sound's file, as picked
 		QAction* osdAct;		// View > Indicators and OSD (conf.osdShow)
 		void smallTextSet(bool);
 		int stxtRows = 0;		// text rows the last picture shown had redrawn
