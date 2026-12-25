@@ -546,6 +546,10 @@ xSave saves_resume(QString* name) {
 	return path.isEmpty() ? xSave() : saves_info(QFileInfo(path));
 }
 
+QString saves_name_of(const QString& save) {
+	return saves_folder_name(saves_game_json(save));
+}
+
 QString saves_folder_of(const QString& image) {
 	const QString img = QDir::fromNativeSeparators(image);
 	QDir root(saves_root());

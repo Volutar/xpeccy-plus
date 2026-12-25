@@ -33,4 +33,4 @@ void rzxr_tick(Computer*);
 QString rzxr_path();			// the file being recorded into
 void rzxr_info(Computer*, rzxInfo*);	// its blocks so far, as rzx_info() lists a file
 int rzxr_rollbacks();
-QString rzxr_message();			// what the window should say, once
+QString rzxr_message(QString* full);	// what the window should say, once; full: the Console, if more

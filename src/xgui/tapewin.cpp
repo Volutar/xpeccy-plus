@@ -222,6 +222,7 @@ void TapeWin::doExport() {
 	pause_add(PR_FILE);
 	int err = saveWAVopt(conf.zx, path.toLocal8Bit().data(), &conf.tape.exp);
 	pause_del(PR_FILE);
+	if ((err == ERR_OK) && file_saved) file_saved("tape", path);
 	file_errors(err);
 }
 

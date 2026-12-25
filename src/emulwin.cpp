@@ -1708,13 +1708,14 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		folderNews();
 		watchClock();
 		watchPads();
-		QString vmsg = vrec_message();
-		if (!vmsg.isEmpty()) setMessage(vmsg, 4.0);
+		QString full;
+		QString vmsg = vrec_message(&full);
+		if (!vmsg.isEmpty()) setMessage(vmsg, 4.0, OSDT_NONE, full);
 		rzxr_tick(comp);
 		rzxContStep();
-		QString rmsg = rzxr_message();
+		QString rmsg = rzxr_message(&full);
 		if (!rmsg.isEmpty()) {
-			setMessage(rmsg, 4.0);
+			setMessage(rmsg, 4.0, OSDT_NONE, full);
 			emit s_rzx_rec(rzxr_on());
 		}
 		switch (vrec_auto_tick()) {
@@ -3533,9 +3534,9 @@ QString MainWin::mediaIn(int id, int drv) {
 	return QString::fromLocal8Bit(raw ? raw : "");
 }
 
-// What the user opened and where it went, for the Console alone: the name without its folder
+// What the user opened or saved, for the Console alone
 void MainWin::openedSay(const QString& where, const QString& path) {
-	osdLog.say(QString("%0: %1").arg(where, arc_name(QDir::cleanPath(path))), OSDL_MESSAGE);
+	osdLog.say(QString("%0: %1").arg(where, QDir::toNativeSeparators(path)), OSDL_MESSAGE);
 }
 
 // An image is in: Recent has it, and it is the game - its .pad, its pokes, its quick saves
@@ -3815,7 +3816,9 @@ void MainWin::screenShot(bool clip) {
 		}
 	}
 	if (!saved) xlog(XLG_APP, XLL_WARN, "can't save screenshot %s", fnams.toLocal8Bit().data());
-	setMessage(saved ? QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()) : QString(" can't save screenshot "));
+	if (saved) setMessage(QString(" screenshot: %0 ").arg(QFileInfo(fnams).fileName()), 3.0, OSDT_NONE,
+			QString("screenshot: %0").arg(QDir::toNativeSeparators(fnams)));
+	else setMessage(" can't save screenshot ");
 }
 
 // video drawing
@@ -3857,8 +3860,8 @@ void addLed(int x, int y, QString name, int time) {
 }
 
 // tag (OSDT_*): a message that steps, which changes its line
-void MainWin::setMessage(const QString& str, double secs, int tag) {
-	osdLog.add(str, secs, tag);
+void MainWin::setMessage(const QString& str, double secs, int tag, const QString& full) {
+	osdLog.add(str, secs, tag, full);
 }
 
 void MainWin::updateSatellites() {
@@ -4277,6 +4280,7 @@ void MainWin::initUserMenu() {
 	diskWin->others = [this](QMenu* m, int drv) {otherImages(m, FH_DRIVE_A + drv, drv, nullptr, 999);};
 	diskWin->side = [this](int drv, int step) {sideStepIn(drv, step);};
 	diskWin->hasSides = [this](int drv) {return hasSides(drv);};
+	file_saved = [this](const QString& what, const QString& path) {openedSay(what + " saved", path);};
 	padWin = nullptr;		// built on its first open (pads())
 	auto padOf = [](int slot) {return slot ? conf.gpctrl->gpadb : conf.gpctrl->gpada;};
 	// a model never met before took a slot: say so, and show what it does

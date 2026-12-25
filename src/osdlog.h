@@ -39,7 +39,7 @@ enum {
 class OsdLog {
 	public:
 		OsdLog();
-		void add(const QString& text, double secs, int tag = OSDT_NONE);
+		void add(const QString& text, double secs, int tag = OSDT_NONE, const QString& full = QString());	// full: the console's
 		void takeLog();			// what the event log said since the last call
 
 		// win: the window; below: the stack's lower edge; right: kept free at the right

@@ -2523,6 +2523,8 @@ static int snap_carry(const QString& words, const QString& picked, const QString
 	return mode == SNAP_MEDIA_CARRY;
 }
 
+std::function<void(const QString& what, const QString& path)> file_saved;
+
 int save_file(Computer* comp, const char* name, int id, int drv, int live, const QString& suggest) {
 	QString path = QString::fromLocal8Bit(name);
 	QString flt;
@@ -2636,6 +2638,8 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 	}
 	if (err != ERR_OK)
 		xlog(XLG_FILE, XLL_WARN, "save %s failed, error %i", path.toLocal8Bit().constData(), err);
+	else if (file_saved)
+		file_saved(media_place(path, FG_ALL, drv), path);
 	file_errors(err);
 	return err;
 }

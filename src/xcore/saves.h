@@ -94,6 +94,7 @@ QString saves_newest_auto();
 // what Resume Last Session loads: the last autosave, that one gone the newest
 // autosave left; path empty when none. name: its game's or machine's, if known
 xSave saves_resume(QString* name = nullptr);
+QString saves_name_of(const QString& save);	// the game or the machine a save is of
 // a folder's saves, newest first; kind -1 for all
 QList<xSave> saves_list(const QString& dir, int kind = -1);
 // the name of a new save of that kind in dir, by the time now

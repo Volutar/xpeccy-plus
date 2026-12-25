@@ -202,7 +202,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int hotkeyOf(QKeyEvent*);
 		bool cutHeld(QKeyEvent*);	// this key pressed a hotkey and is still down
 		void hotkeysNote();
-		void setMessage(const QString&, double secs = 3.0, int tag = OSDT_NONE);
+		// full: what the Console says instead, a name or a path too long for the picture
+		void setMessage(const QString&, double secs = 3.0, int tag = OSDT_NONE, const QString& full = QString());
 		void fillUserMenu();
 		// side: another side of the set in the deck or the drive, picked from its list;
 		// note: what the OSD says once it is in
@@ -329,8 +330,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void loadShader(bool tell = false);	// tell: say so when it is ready too (the reload key), not only a failure
 		bool reloadMedia();
 		// quick saves (emw_saves.cpp)
-		int saveState(int kind);
+		int saveState(int kind, QString* file = nullptr);	// file: where a written one went
 		bool loadState(const QString& path);
+		void loadStateSay(const QString& path);
 		void quickSave();
 		void quickLoad();
 		void quickUndo();

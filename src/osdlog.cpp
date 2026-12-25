@@ -106,11 +106,11 @@ void OsdLog::push(const Line& l) {
 	fresh++;
 }
 
-void OsdLog::add(const QString& str, double secs, int tag) {
+void OsdLog::add(const QString& str, double secs, int tag, const QString& full) {
 	const QString text = str.trimmed();
 	if (text.isEmpty()) return;
 	takeLog();			// they came before it
-	put(text, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
+	put(full.isEmpty() ? text : full, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
 
 	Live m;
 	m.text = text;

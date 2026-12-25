@@ -80,7 +80,7 @@ void vrec_stop();
 void vrec_note_image(const QString&);	// the image in use, while it records
 void vrec_wait();			// until the last one is written, for the exit
 int vrec_state();
-QString vrec_message();			// what the window should say, once
+QString vrec_message(QString* full);	// what the window should say, once; full: the Console, if more
 
 bool vrec_wants_screen();
 bool vrec_wants_frames();		// the machine's own picture is being recorded

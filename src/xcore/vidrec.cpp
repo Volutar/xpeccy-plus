@@ -92,6 +92,7 @@ static QDateTime vrWhen;
 // vrec_stop(): the name reads the settings, which the writer must not.
 static QString vrFinal;
 static QString vrMsg;
+static QString vrMsgFull;		// the Console's, with the path
 static QImage vrScreen;
 
 static std::atomic<int> vrState(VREC_IDLE);
@@ -120,13 +121,15 @@ static double emPrevNs = 0;	// the frame running at the last picture: the one th
 static double emUndrawnNs = 0;	// machine time run since the last picture was drawn
 static int emSwaps = 0;
 
-static void vr_say(const QString& str) {
+static void vr_say(const QString& str, const QString& full = QString()) {
 	QMutexLocker lock(&vrMutex);
 	vrMsg = str;
+	vrMsgFull = full;
 }
 
-QString vrec_message() {
+QString vrec_message(QString* full) {
 	QMutexLocker lock(&vrMutex);
+	*full = vrMsgFull;
 	QString res = vrMsg;
 	vrMsg.clear();
 	return res;
@@ -1320,7 +1323,8 @@ void vrWriter::run() {
 		if (done) {
 			QFile::remove(cmd.tmpVideo);
 			QFile::remove(cmd.tmpAudio);
-			vr_say(QString(" video saved: %0 ").arg(QFileInfo(cmd.out).fileName()));
+			vr_say(QString(" video saved: %0 ").arg(QFileInfo(cmd.out).fileName()),
+				QString("video saved: %0").arg(QDir::toNativeSeparators(cmd.out)));
 			xlog(XLG_VIDEO, XLL_INFO, "%s frames written to %s", QByteArray::number(frames).data(), cmd.out.toLocal8Bit().data());
 		} else {
 			vr_kept(cmd, " video: putting the sound in failed, parts kept ");

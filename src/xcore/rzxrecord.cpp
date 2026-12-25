@@ -26,17 +26,20 @@ static int rr_slowFrames = 0;
 static int rr_lastFrames = 0;		// to see a rollback: the log got shorter
 static long long rr_savedAt = 0;
 static QString rr_msg;
+static QString rr_msgFull;		// the Console's, with the path
 static QMutex rr_msgLock;
 static std::thread rr_writer;		// the autosave, written while the machine runs on
 static std::atomic<bool> rr_writing(false);
 
-static void rr_say(const QString& msg) {
+static void rr_say(const QString& msg, const QString& full = QString()) {
 	QMutexLocker lock(&rr_msgLock);
 	rr_msg = msg;
+	rr_msgFull = full;
 }
 
-QString rzxr_message() {
+QString rzxr_message(QString* full) {
 	QMutexLocker lock(&rr_msgLock);
+	*full = rr_msgFull;
 	QString res = rr_msg;
 	rr_msg.clear();
 	return res;
@@ -134,7 +137,9 @@ int rzxr_stop(Computer* comp, bool finalize) {
 	int err = img ? rr_write(img, rr_path, rr_custom(), finalize) : ERR_RZX_REC;
 	xlog(XLG_FILE, (err == ERR_OK) ? XLL_INFO : XLL_WARN, "rzx recording stopped: %i frames, %i rollbacks, %s",
 		frames, rr_rollbacks, (err == ERR_OK) ? "written" : "not written");
-	rr_say((err == ERR_OK) ? QString(" RZX saved: %0 ").arg(QFileInfo(rr_path).fileName()) : QString(" RZX not saved "));
+	if (err == ERR_OK) rr_say(QString(" RZX saved: %0 ").arg(QFileInfo(rr_path).fileName()),
+			QString("RZX saved: %0").arg(QDir::toNativeSeparators(rr_path)));
+	else rr_say(" RZX not saved ");
 	return err;
 }
 
