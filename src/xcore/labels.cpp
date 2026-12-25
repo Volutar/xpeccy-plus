@@ -1717,15 +1717,20 @@ static bool watch_read(const dtRecord& rec, xWatch* w) {
 }
 
 // Only a session's: Load labels adds to what there is, and Reload would bring back the deleted
-static QList<xWatch> session_watches(const QString& path) {
+static QList<xWatch> session_watches(const QString& path, QString* hash, QString* name) {
 	QList<xWatch> res;
 	QFile file(path);
 	if (!file.open(QFile::ReadOnly)) return res;
 	dtRecord rec;
 	xWatch w;
 	while (!file.atEnd()) {
-		if (dt_parse_line(QString::fromUtf8(file.readLine()), &rec) && (rec.type == DT_REC_WATCH) && watch_read(rec, &w))
+		if (!dt_parse_line(QString::fromUtf8(file.readLine()), &rec)) continue;
+		if (rec.type == DT_REC_GAME) {
+			*hash = rec.name;
+			*name = rec.text;
+		} else if ((rec.type == DT_REC_WATCH) && watch_read(rec, &w)) {
 			res.append(w);
+		}
 	}
 	return res;
 }
@@ -1737,6 +1742,8 @@ int session_save(const QString& path, bool machine, bool images) {
 	if (!file.open(QFile::WriteOnly)) return 0;
 	QByteArray out("; Xpeccy+ Debugger session (docs/debugger-format.md)\n");
 	if (machine && !conf.macId.empty()) out.append(QString("machine %1\n").arg(QString::fromLocal8Bit(conf.macId.c_str())).toUtf8());
+	QString owner;		// the image of the game the watches are for
+	const QString hash = watches_game(&owner);
 	if (images) {
 		auto named = [](const char* raw) {return raw && raw[0];};
 		// the game's own image goes last: the last one put in is the game, and the watches are its
@@ -1744,8 +1751,14 @@ int session_save(const QString& path, bool machine, bool images) {
 		QByteArray own;
 		auto open = [&](const QString& drive, const char* raw) {
 			const QByteArray line = QString("open %1%2\n").arg(drive, session_path_text(path, raw)).toUtf8();
-			if (own.isEmpty() && !game.isEmpty() && same_image(game, QString::fromLocal8Bit(raw))) own = line;
-			else out.append(line);
+			const QString image = QString::fromLocal8Bit(raw);
+			const bool its = game.isEmpty() ? watches_of(image) : same_image(game, image);	// empty: it was reset
+			if (its && own.isEmpty()) {
+				own = line;
+				if (watches_of(image)) owner = QFileInfo(image).fileName();		// the side in now
+			} else {
+				out.append(line);
+			}
 		};
 		if (named(comp->tape->path) && comp->tape->blkCount)
 			open(QString(), comp->tape->path);
@@ -1785,6 +1798,8 @@ int session_save(const QString& path, bool machine, bool images) {
 		if (line.isEmpty()) lost++;
 		else out.append(line.append("\n").toUtf8());
 	}
+	if (!watches_list().isEmpty() && !hash.isEmpty())
+		out.append(QString("game %1 %2").arg(hash, owner).trimmed().append("\n").toUtf8());
 	for (const xWatch& w : watches_list()) out.append(watch_text(w).append("\n").toUtf8());
 	if (lost) xlog(XLG_FILE, XLL_WARN, "session: %i not saved, in memory with no name to write", lost);
 	bool ok = (file.write(out) == out.size());
@@ -1839,7 +1854,14 @@ int session_load(const QString& path) {
 	}
 	int res = labels_read(path);
 	brkInstallAll();
-	const QList<xWatch> watches = session_watches(path);
-	if (!watches.isEmpty()) watches_put(watches);	// one from before they were kept leaves the list
+	QString hash, name;
+	const QList<xWatch> watches = session_watches(path, &hash, &name);
+	if (!watches.isEmpty()) {		// one from before they were kept leaves the list
+		QString mac;
+		QStringList media;
+		session_media(path, &mac, &media);
+		for (QString& one : media) one = one.section('\t', 1);
+		watches_put(watches, hash, name, media);
+	}
 	return res;
 }

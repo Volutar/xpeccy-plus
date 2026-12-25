@@ -41,6 +41,7 @@ enum {
 	DT_REC_BRK,		// brk [WHERE] words
 	DT_REC_MACHINE,		// machine NAME
 	DT_REC_OPEN,		// open PATH
+	DT_REC_GAME,		// game HASH [FILE]: whose the watches are
 	DT_REC_WATCH,		// watch [ram|rom] "EXPR" words
 	DT_REC_UNKNOWN,		// a keyword this version does not know: skipped
 	DT_REC_BAD		// a known record it cannot read

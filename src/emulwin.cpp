@@ -3633,6 +3633,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		frm_tmr.stop();
 		killTimer(timid);
 		killTimer(secid);
+		watches_close();
 		// a folder that takes writes gets what it has not yet as it closes
 		ideCloseFiles(comp->ide);
 		sdcCloseFile(comp->sdc);
@@ -6129,7 +6130,7 @@ void MainWin::watchMedia() {
 		showMedia(QString(), MEDIA_SNAP);
 	}
 	game_check(comp);		// the game's tape or disk taken out: saves go elsewhere
-	watches_follow();
+	if (!quick_loading()) watches_follow();		// the save's game may not go in
 	watchTapeSet(comp);
 	// another image in a drive, or none: the name goes if it was this one,
 	// and a motor still running from the last one counts as a new start

@@ -180,9 +180,19 @@ physical RAM or ROM.
 | `shown` | it is shown over the picture |
 | `name "NAME"` | what it is called there; none given: the expression |
 
-Only Load session reads them, in place of the watches there are. A session without them leaves
-the watches as they are. Quoted words are as in `brk`; a word this version does not know is
-logged and passed over.
+```
+game HASH [FILE]
+```
+
+The game the watches are for: the SHA-1 of its image, in hex, and the image's file name. An
+image of that name that the session itself opens is the game too, with whatever bytes: it was
+built again. So is one Xpeccy+ knows an earlier build of by this SHA-1. If another game runs when
+the session is loaded, the watches are shown over it until a game is opened, and are kept for
+the one named here. With no such line they are for the game that runs.
+
+Only Load session reads both records, and puts the watches in place of those there are. A
+session without them leaves the watches as they are. Quoted words are as in `brk`; a word this
+version does not know is logged and passed over.
 
 Examples: `watch "SP" word`, `watch "AMMO" byte decimal shown name "Ammo"`,
 `watch ram "0x14000" dump shown`.
@@ -268,5 +278,6 @@ comment 02:0003 jump table\nentries of 3 bytes
 brk START exec
 brk :5B00-5BFF write count
 brk io:00FE/00FF read
+game 2c26b46b68ffc68ff99b453c1d30413413422d70 game.tap
 watch "START" dump shown
 ```

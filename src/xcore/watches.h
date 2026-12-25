@@ -52,7 +52,14 @@ const QList<xWatch>& watches_list();
 void watches_add(const xWatch&);
 void watches_set(int idx, const xWatch&);
 void watches_del(int idx);
-void watches_put(const QList<xWatch>&);	// a session's, in place of the list
+// A session's, in place of the list. hash, name: the game they are for (watches_game), images: the
+// session's. When another game runs, they are shown over it till one is opened, and its own list
+// stays saved
+void watches_put(const QList<xWatch>&, const QString& hash, const QString& name, const QStringList& images);
+QString watches_game(QString* name);	// the game the list is for: its image's hash and file name
+bool watches_of(const QString& image);	// it was opened from here
+void watches_back(const QString& hash);	// the list as it was before a quick load; empty: no image's
+void watches_close();			// at the exit: what the file does not have yet
 xWatchPlace watches_place();
 void watches_place_set(const xWatchPlace&);
 unsigned watches_gen();			// another after each change of the list

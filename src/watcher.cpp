@@ -285,6 +285,7 @@ void xWatcher::showWatcher(bool on) {
 	xWatch w = watches_list().at(row);
 	w.shown = on;
 	watches_set(row, w);
+	if (row == curwch) nui.cbShown->setChecked(on);		// the editor open on it
 	syncList();
 }
 

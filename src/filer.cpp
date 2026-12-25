@@ -8,6 +8,7 @@
 #include "xcore/sound.h"
 #include "xcore/arcpath.h"
 #include "xcore/saves.h"
+#include "xcore/watches.h"
 #include "xcore/siblings.h"
 #include "xcore/sysnext.h"
 #include "xcore/npsync.h"
@@ -2681,9 +2682,10 @@ typedef struct {
 	xState* st;
 	std::string mac;
 	xGame game;
+	QString watched;	// the game the watches were for: not the one that runs after a reset or a session
 } quickKept;
 
-static quickKept undoKept = {QByteArray(), NULL, std::string(), xGame()};
+static quickKept undoKept = {QByteArray(), NULL, std::string(), xGame(), QString()};
 
 // A quick save may be from before what a recording has logged since, so the
 // recording joins there instead of going back with the machine. A breakpoint
@@ -2705,6 +2707,7 @@ static bool quick_keep(Computer* comp, quickKept* k) {
 	k->szx.clear();
 	k->mac.clear();
 	k->game = game_now();
+	k->watched = watches_game(nullptr);
 	if (szxCanSave(comp)) {
 		szxBuf b;
 		if (build_szx(comp, &b, true) != ERR_OK) return false;
@@ -2755,7 +2758,7 @@ bool np_szx_take(Computer* comp, std::vector<unsigned char>* out) {
 
 // the machine as it is, for quick_undo: taken before a quick load switches
 // the machine, which resets it
-static quickKept redoKept = {QByteArray(), NULL, std::string(), xGame()};
+static quickKept redoKept = {QByteArray(), NULL, std::string(), xGame(), QString()};
 
 void quick_keep_undo(Computer* comp) {
 	emu_lock();
@@ -2763,8 +2766,15 @@ void quick_keep_undo(Computer* comp) {
 	emu_unlock();
 }
 
+static bool quickLoading = false;
+
+bool quick_loading() {
+	return quickLoading;
+}
+
 int quick_load(Computer* comp, const QString& path) {
 	emu_lock();
+	quickLoading = true;
 	const xGame was = game_now();
 	game_set_save(path);
 	const xGame game = game_now();
@@ -2779,9 +2789,11 @@ int quick_load(Computer* comp, const QString& path) {
 		if (szx_net_strange(game_image(), QString())) game_forget();	// not in, and the title would look it up
 		last_snapshot = game_image();	// the title names the game, not the save
 	} else {
-		game_put(was);
+		game_put_back(was);
 	}
+	quickLoading = false;
 	emu_unlock();
+	if (res && game_image().isEmpty() && !game.hash.isEmpty()) watches_back(game.hash);	// a machine's save names none: the list stays
 	return res;
 }
 
@@ -2808,6 +2820,7 @@ void quick_undo_prepare(Computer* comp) {
 int quick_undo(Computer* comp) {
 	if (undoKept.mac.empty() || (undoKept.mac != conf.macId)) return 0;
 	emu_lock();
+	const QString watched = undoKept.watched;
 	int res = quick_put(comp, &undoKept);
 	if (res && !redoKept.mac.empty())
 		std::swap(undoKept, redoKept);
@@ -2815,6 +2828,7 @@ int quick_undo(Computer* comp) {
 	redoKept.szx.clear();
 	if (res) cheats_forget();
 	emu_unlock();
+	if (res) watches_back(watched);
 	return res;
 }
 

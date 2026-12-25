@@ -34,7 +34,11 @@ xGame game_now() { xGame g; g.image = gameImage; return g; }
 bool same_image(const QString& a, const QString& b) { return a == b; }
 static QList<xWatch> watchList;		// the Watcher's
 const QList<xWatch>& watches_list() { return watchList; }
-void watches_put(const QList<xWatch>& w) { watchList = w; }
+static QString watchImage;		// the image they are of
+static QString watchGame;		// a session's, as read
+void watches_put(const QList<xWatch>& w, const QString& hash, const QString& name, const QStringList&) { watchList = w; watchGame = hash + '|' + name; }
+bool watches_of(const QString& image) { return image == watchImage; }
+QString watches_game(QString* name) { *name = "My game.tap"; return "1234abcd"; }
 FILE* log_open_beside(const char*, QString*) { return nullptr; }
 QString shot_path(const QString&) { return QString(); }
 
@@ -402,6 +406,7 @@ int main(int argc, char** argv) {
 	check("a session names its machine", stext.startsWith("; Xpeccy+ Debugger session") && mac == "ZX128" && media.isEmpty()
 		&& stext.contains("\ndb :9000 7*4\n") == false && stext.contains("\ndb 02:1000 7*4\n")
 		&& stext.contains("\ncomment 02:0003 jump table\\nstarts here\n"));
+	check("the game they are for", stext.contains("\ngame 1234abcd My game.tap\n"));
 	check("a session's watches", stext.contains("\nwatch \"[SP] + 2\" word signed shown name \"Name \\\"with\\\" quotes\"\n")
 		&& stext.contains("\nwatch ram \"0x14000\" dump hex shown\n") && stext.contains("\nwatch rom \"START\" byte decimal name \"name\"\n"));
 	// two disks, the game on A: its line is the last one
@@ -421,6 +426,13 @@ int main(int argc, char** argv) {
 		return res.join(',');
 	};
 	check("the game's image is the last a session opens", (drives(pathA) == "1,0") && (drives(pathB) == "0,1") && (drives("") == "0,1"));
+	watchImage = pathA;
+	check("...after a reset too", drives("") == "1,0");
+	QFile tf(two);
+	tf.open(QIODevice::ReadOnly);
+	check("the watches' game is named as the image opened", tf.readAll().contains("\ngame 1234abcd game.trd\n"));
+	tf.close();
+	watchImage.clear();
 	flpA->path = nullptr; flpB->path = nullptr;
 	flpA->insert = 0; flpB->insert = 0;
 	gameImage.clear();
@@ -436,7 +448,7 @@ int main(int argc, char** argv) {
 	for (const xBrkPoint& b : conf.brk.list) sessPoints.append(brk_text_line(b));
 	check("a session read back is what was saved", (marks() == marksBefore) && (conf.commap == commBefore)
 		&& (sessPoints == points) && (userLabels() == labsBefore) && (conf.curlabset->name == "game.xdbg"));
-	check("its watches read back", watchLines() == watchBefore);
+	check("its watches read back", (watchLines() == watchBefore) && (watchGame == "1234abcd|My game.tap"));
 	const QString bare = temp.filePath("bare.xdbg");
 	QFile bf(bare);
 	bf.open(QIODevice::WriteOnly);
