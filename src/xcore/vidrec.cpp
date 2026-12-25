@@ -59,7 +59,7 @@ struct vrJob {
 	std::vector<sndPair> snd;
 	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
 	int textY = -1;
-	std::vector<uint8_t> textMask;		// its cells under layers left alone (Next, TSConf); empty: none
+	std::vector<uint8_t> textMask;		// its cells left alone (Next's and TSConf's layers, shapes mixed); empty: none
 };
 
 class vrWriter : public QThread {
@@ -1046,6 +1046,7 @@ static void grab_picture(Video* vid, vrJob* job) {
 			job->textX = x0;
 			job->textY = y0;
 			if (layered) stxt_mask_cut(job->textMask, vid_mask_of(bufimg), bytesPerLine / 4, vid->bord.x * 2, vid->bord.y);
+			stxt_mask_add(job->textMask, frame_mix_cells());
 		}
 	}
 	if (vrec_overlay) {

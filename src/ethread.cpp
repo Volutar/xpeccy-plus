@@ -85,6 +85,21 @@ static bool prevOk = false;
 static std::vector<unsigned char> shownMask;
 static std::vector<unsigned char> prevMask;
 static const unsigned char* lockedMask = nullptr;		// of the picture the lock gave
+// the last picture antiflicker mixed: bufimg while bufSwaps is still its number
+static struct {
+	int swaps = -1;
+	int offset = 0;		// the mixed part's first byte in bufimg
+	int stride = 0;
+	int x0 = 0, y0 = 0;	// the screen in that part, pixels and lines
+	int mode = 0;
+	bool made = false;	// cells and marked hold its marks
+	int marked = 0;
+	unsigned char cells[STXT_CELLS];
+} mixPic;
+// Crisp Text's marks of the copy (frame_mix_cells), and whether there are any
+static unsigned char shownCells[STXT_CELLS];
+static bool shownMarked = false;
+static const unsigned char* lockedCells = nullptr;		// of the picture the lock gave
 // antiflicker left to the look, for the frame being finished: see the mixing
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
@@ -107,6 +122,25 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // fast mode and fast forward make frames far quicker than anyone looks at them
 #define SHOWN_FAST_NS 10000000LL
 
+// The cells of bufimg where antiflicker mixed different shapes, null: none. Made when first asked for:
+// the history scrMix() keeps still ends with that frame
+const unsigned char* frame_mix_cells() {
+	if (mixPic.swaps != bufSwaps) return nullptr;
+	if (!mixPic.made) {
+		mixPic.marked = scrMixCells(bufimg + mixPic.offset, mixPic.stride, mixPic.x0, mixPic.y0, mixPic.mode, mixPic.cells);
+		mixPic.made = true;
+	}
+	return mixPic.marked ? mixPic.cells : nullptr;
+}
+
+bool frame_mixed() {
+	return mixPic.swaps == bufSwaps;
+}
+
+void frame_mixed_back() {
+	mixPic.swaps = bufSwaps;
+}
+
 // the copy before has the shown one's shape
 static bool prev_fits() {
 	return (prevNums.fullX == shownNums.fullX) && (prevNums.fullY == shownNums.fullY) && (prevImg.size() == shownImg.size());
@@ -126,6 +160,9 @@ static void publish(bool made, bool keepPrev = false) {
 	memcpy(shownImg.data(), bufimg, size);
 	shownMask.resize(vidLayerMask ? size / 4 : 0);
 	if (vidLayerMask) memcpy(shownMask.data(), vid_mask_of(bufimg), size / 4);
+	const unsigned char* cells = conf.vid.smallText ? frame_mix_cells() : nullptr;
+	shownMarked = (cells != nullptr);
+	if (cells) memcpy(shownCells, cells, STXT_CELLS);
 	shownSwaps = bufSwaps;
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
@@ -274,14 +311,20 @@ const unsigned char* frame_shown_lock() {
 	shownGuard.lock();
 	if (conf.emu.pause || !frame_copy_fits()) {
 		lockedMask = vidLayerMask ? vid_mask_of(bufimg) : nullptr;
+		lockedCells = conf.vid.smallText ? frame_mix_cells() : nullptr;
 		return bufimg;
 	}
 	lockedMask = shownMask.empty() ? nullptr : shownMask.data();
+	lockedCells = shownMarked ? shownCells : nullptr;
 	return shownImg.data();
 }
 
 const unsigned char* frame_shown_mask() {
 	return lockedMask;
+}
+
+const unsigned char* frame_shown_cells() {
+	return lockedCells;
 }
 
 void frame_shown_unlock() {
@@ -295,6 +338,7 @@ const unsigned char* frame_prev_lock() {
 	const bool mixes = conf.vid.shdRaw && (noflic > 0) && (shownNums.blend > 0);
 	if (prevOk && mixes && (shownSwaps == bufSwaps) && frame_copy_fits()) {
 		lockedMask = prevMask.empty() ? nullptr : prevMask.data();
+		lockedCells = nullptr;		// kept for a look that mixes itself: not mixed here
 		return prevImg.data();
 	}
 	shownGuard.unlock();
@@ -1242,6 +1286,13 @@ void xThread::emuCycle(Computer* comp) {
 					comp->vid->vsze.x * 2, comp->vid->vsze.y, bytesPerLine,
 					noflic / 100.0, noflicGamma, noflicMode, !ffwd && (conf.vid.fcount != mixFrame + 1), ahead);
 				mixFrame = conf.vid.fcount;
+				mixPic.swaps = bufSwaps;
+				mixPic.offset = comp->vid->lcut.y * bytesPerLine + comp->vid->lcut.x * 8;
+				mixPic.stride = bytesPerLine;
+				mixPic.x0 = (comp->vid->bord.x - comp->vid->lcut.x) * 2;
+				mixPic.y0 = comp->vid->bord.y - comp->vid->lcut.y;
+				mixPic.mode = noflicMode;
+				mixPic.made = false;
 			}
 
 			vrec_frame(comp);

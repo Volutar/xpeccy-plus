@@ -55,7 +55,7 @@ class xSmallText {
 		bool load(const unsigned char* data, size_t size);	// one res/smalltext/twinsN.bin
 		bool loaded() const;
 		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res.
-		// under: 32x24 bytes, non-zero on a cell holding a layer left alone (stxt_mask_cut); null: none
+		// under: 32x24 bytes, non-zero on a cell left alone: a layer (stxt_mask_cut), shapes mixed (stxt_mask_add); null: none
 		int redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under = NULL);
 	private:
 		stxtFont fonts[STXT_FONTS];	// 4, 5 and 6 dots

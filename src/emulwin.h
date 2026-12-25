@@ -154,6 +154,7 @@ struct xScrView {
 	bool waiting = false;		// at start-up: for the machine's first frame, which sets it up
 	QByteArray data;		// scr_read's
 	QByteArray under;		// the machine's frame it covers, put back as it ends
+	bool underMixed = false;	// ...antiflicker mixed it (frame_mixed)
 	int pal = 0;
 	int phase = 0;		// the FLASH shown
 	QTimer* flash = nullptr;

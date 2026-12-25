@@ -381,3 +381,48 @@ void scrMix(unsigned char* src, unsigned char* dst, int wid, int hei, int stride
 		}
 	}
 }
+
+// Two frames of one shape make a pair of colours for its ink and one for its paper, whatever the colours; a
+// third pair in a mixed cell is another shape under it. The pair is the frame's own dot and what it was mixed
+// into; of three frames the one before tells the other two apart.
+int scrMixCells(const unsigned char* p0, int stride, int x0, int y0, int mode, unsigned char* cells) {
+	memset(cells, 0, 32 * 24);
+	const int wid = ring_wid;
+	const int hei = ring_hei;
+	if (!ring_base || (wid <= 0) || (hei <= 0)) return 0;
+	const uint32_t* now = ring_get_frame(0, wid * hei);
+	const uint32_t* before = ring_get_frame(1, wid * hei);
+	const bool three = (mode == AF_3C_FULL) || (mode == AF_3C_ADAPTIVE);
+	int marked = 0;
+	for (int c = 0; c < 32 * 24; c++) {
+		const int xa = x0 + (c % 32) * 16;
+		const int ya = y0 + (c / 32) * 8;
+		if ((xa < 0) || (ya < 0) || (xa + 16 > wid) || (ya + 8 > hei)) continue;	// not all shown
+		uint32_t seen[2][3];
+		int got = 0;
+		bool mixed = false, more = false;
+		for (int y = ya; y < ya + 8; y++) {
+			const uint32_t* out = reinterpret_cast<const uint32_t*>(p0 + y * stride);
+			for (int x = xa; x < xa + 16; x += 2) {
+				const uint32_t a = now[y * wid + x];
+				const uint32_t b = out[x];
+				const uint32_t d = three ? before[y * wid + x] : 0;
+				mixed |= (a != b);
+				int k = 0;
+				while ((k < got) && ((seen[k][0] != a) || (seen[k][1] != b) || (seen[k][2] != d))) k++;
+				if (k < got) continue;
+				if (got == 2) {
+					more = true;
+					continue;
+				}
+				seen[got][0] = a;
+				seen[got][1] = b;
+				seen[got++][2] = d;
+			}
+		}
+		if (!mixed || !more) continue;
+		cells[c] = 1;
+		marked++;
+	}
+	return marked;
+}
