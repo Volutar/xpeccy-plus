@@ -385,6 +385,7 @@ void saveConfig() {
 	fprintf(cfile, "input.osd.size = %i\n", conf.iosd.size);
 	fprintf(cfile, "input.osd.opacity = %i\n", conf.iosd.opacity);
 	fprintf(cfile, "watches.osd = %s\n", YESNO(conf.watchOsd));
+	fprintf(cfile, "osd.font = %s\n", conf.osdFont.toUtf8().data());
 	fprintf(cfile, "rec.ffmpeg = %s\n", conf.rec.ffmpeg.c_str());
 	fprintf(cfile, "rec.dir = %s\n", conf.rec.dir.c_str());
 	fprintf(cfile, "rec.source = %s\n", recSrcName[conf.rec.source]);
@@ -1119,6 +1120,7 @@ void loadConfig() {
 	conf.iosd.size = 40;
 	conf.iosd.opacity = 85;
 	conf.watchOsd = 1;
+	conf.osdFont.clear();
 	conf.vid.border = VID_BRD_FULL;
 	conf.vid.sideFill = SFILL_BLACK;
 	conf.vid.fillBorder = 1;
@@ -1485,6 +1487,7 @@ void loadConfig() {
 					if (pnam=="scrScale") conf.scrShot.scale = qBound(1, arg.i, SHOT_SCALE_MAX);
 					if (pnam=="scrName") conf.scrShot.name = pval;
 					if (pnam=="watches.osd") conf.watchOsd = arg.b;
+					if (pnam=="osd.font") conf.osdFont = QString::fromUtf8(pval.c_str());
 					if (pnam=="input.osd") conf.iosd.on = arg.b;
 					if (pnam=="input.osd.keys") conf.iosd.keys = arg.b;
 					if (pnam=="input.osd.joy") conf.iosd.joy = arg.b;

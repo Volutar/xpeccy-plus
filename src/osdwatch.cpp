@@ -15,8 +15,9 @@ void OsdWatch::render(const QList<xWatchLine>& lines, qreal letters) {
 		nameCols = valueCols = 0;
 		drawn.clear();
 	}
-	if ((key == drawn) && (size == letters)) return;
+	if ((key == drawn) && (size == letters) && (look == OsdFont::changes())) return;
 	drawn = key;
+	look = OsdFont::changes();
 	size = letters;
 	for (const xWatchLine& l : lines) {
 		nameCols = std::max(nameCols, font.cells(l.name));

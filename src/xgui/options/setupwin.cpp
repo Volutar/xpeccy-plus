@@ -49,6 +49,7 @@
 
 #include <SDL.h>
 
+#include "../../osdfont.h"
 #include "filer.h"
 #include "setupwin.h"
 #include "xcore/vidrec.h"
@@ -998,6 +999,12 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	spaceLedIcon(ui.cbSnowNote);
 	spaceLedIcon(ui.cbFadeLed);
 	ui.icoStyle->setPixmap(QIcon(":/images/palette.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
+	ui.icoOsdFont->setPixmap(QIcon(":/images/font.png").pixmap(LED_ICON_SIZE, LED_ICON_SIZE));
+	connect(ui.tbOsdFont, &QToolButton::clicked, this, &SetupWin::selectOsdFont);
+	connect(ui.tbOsdFontDef, &QToolButton::clicked, this, [this]() {
+		osdFnt.clear();
+		showOsdFont();
+	});
 	// the notice is the window's, for every machine: one place for it
 	QWidget* snowRow[] = {ui.cbSnow, ui.nam_cbSnow, ui.lab_cbSnow};
 	for (QWidget* w : snowRow)
@@ -1739,6 +1746,8 @@ void SetupWin::fillPages() {
 	fillComboBox(ui.cbStyleSheet, "styles", QStringList() << "*.qss", "System", conf.style.c_str());
 	for (int i = 1; i < ui.cbStyleSheet->count(); i++)
 		ui.cbStyleSheet->setItemText(i, QFileInfo(ui.cbStyleSheet->itemText(i)).completeBaseName());
+	osdFnt = conf.osdFont;
+	showOsdFont();
 	ui.cbMenuBar->setChecked(conf.win.menubar);
 	ui.cbToolBar->setChecked(conf.win.toolbar);
 	ui.cbStatusBar->setChecked(conf.win.statusbar);
@@ -2078,8 +2087,10 @@ void SetupWin::fitWidths() {
 	QStyle* sty = ui.cbToolBar->style();
 	QRect ind = sty->subElementRect(QStyle::SE_CheckBoxIndicator, &opt, ui.cbToolBar);
 	QRect txt = sty->subElementRect(QStyle::SE_CheckBoxContents, &opt, ui.cbToolBar);
-	ui.icoStyle->setContentsMargins(ind.left(), 0, 0, 0);
-	ui.icoStyle->setFixedWidth(qMax(txt.left(), ind.left() + LED_ICON_SIZE));
+	for (QLabel* ico : {ui.icoStyle, ui.icoOsdFont}) {
+		ico->setContentsMargins(ind.left(), 0, 0, 0);
+		ico->setFixedWidth(qMax(txt.left(), ind.left() + LED_ICON_SIZE));
+	}
 	for (QCheckBox* cb : {ui.cbOnTop, ui.cbPtrHide, ui.cbMenuBar, ui.cbToolBar, ui.cbStatusBar})	// rows as high as the Indicators'
 		cb->setMinimumHeight(ui.cbKeysLed->sizeHint().height());
 	// the indicators' boxes end past their icon, a hair of room so none is cut
@@ -2569,6 +2580,8 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.win.statusbar = ui.cbStatusBar->isChecked() ? 1 : 0;
 	conf.win.onTop = ui.cbOnTop->isChecked() ? 1 : 0;
 	conf.win.ptrHide = ui.cbPtrHide->isChecked() ? 1 : 0;
+	conf.osdFont = osdFnt;
+	OsdFont::setFont(conf.osdFont);
 	QString name = getRFSData(ui.cbStyleSheet);
 	std::string style = name.isEmpty() ? std::string() : name.toStdString();
 	if (style != conf.style) {
@@ -2582,6 +2595,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 		loadStylePalette(conf.style);
 		fillDbgPalette();
 		ui.leDbgFont->setFont(dbgfnt);		// the new style sheet resets it
+		showOsdFont();
 	}
 	applyLogPage();
 }
@@ -3753,6 +3767,7 @@ void SetupWin::cfgExport() {
 }
 
 void SetupWin::cfgLoaded() {
+	OsdFont::setFont(conf.osdFont);
 	start();
 	emit s_apply();
 	fitWidths();		// the style of the settings just read
@@ -4323,6 +4338,37 @@ void SetupWin::padSummary() {
 		}
 		padSum[i]->setText(QString("%0 - %1").arg(dev, pad[i]->schemeName()));
 	}
+}
+
+// the font over the picture, by its name; the field keeps its size
+void SetupWin::showOsdFont() {
+	QFont fnt = ui.labOsdFont->font();
+	QString text("Terminus Bold");
+	QFont own;
+	const bool picked = OsdFont::readFont(osdFnt, &own);
+	if (picked) {
+		text = QString("%0, %1 pt").arg(own.family()).arg(own.pointSize());
+		if (own.bold()) text += ", bold";
+		if (own.italic()) text += ", italic";
+		fnt.setFamily(own.family());
+		fnt.setBold(own.bold());
+		fnt.setItalic(own.italic());
+	}
+	ui.leOsdFont->setText(text);
+	ui.leOsdFont->setFont(fnt);
+	ui.tbOsdFontDef->setEnabled(picked);
+}
+
+void SetupWin::selectOsdFont() {
+	QFont fnt("DejaVu Sans Mono", 10, QFont::Bold);		// about Terminus' size
+	OsdFont::readFont(osdFnt, &fnt);
+	bool ok;
+	fnt = QFontDialog::getFont(&ok, fnt, this, "Select font",
+		QFontDialog::DontUseNativeDialog | QFontDialog::MonospacedFonts | QFontDialog::ScalableFonts);
+	if (!ok) return;
+	if (fnt.pointSize() > OSD_FONT_MAX) fnt.setPointSize(OSD_FONT_MAX);
+	osdFnt = fnt.toString();
+	showOsdFont();
 }
 
 void SetupWin::selectDbgFont() {

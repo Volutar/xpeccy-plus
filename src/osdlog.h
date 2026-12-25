@@ -116,6 +116,8 @@ class OsdLog {
 		QStringList history;
 		int histAt = 0;			// the one shown, history.size(): the line being typed
 		QString kept;			// that line, while an older one is shown
+		unsigned letters = 0;		// OsdFont::changes() all this was drawn at
+		void fontChanged();
 		QImage sheet;			// the console as last rendered
 		qreal sheetDpr = 0;
 };

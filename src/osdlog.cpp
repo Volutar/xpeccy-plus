@@ -154,7 +154,16 @@ static QStringList wrap(const QString& text, int cols) {
 
 // ------------------------------------------------------------------ the stack
 
+// other letters: nothing drawn before is good
+void OsdLog::fontChanged() {
+	if (letters == OsdFont::changes()) return;
+	letters = OsdFont::changes();
+	dirty = true;
+	for (Live& l : live) l.img = QImage();
+}
+
 void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr) {
+	fontChanged();
 	const qint64 now = clock.elapsed();
 	for (int i = live.size() - 1; i >= 0; i--) {
 		if (live[i].since < 0) live[i].since = now;
@@ -298,6 +307,7 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 void OsdLog::drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal dpr) {
 	const double pos = slidePos();
 	if (pos <= 0) return;
+	fontChanged();
 	const QSize px(int(std::ceil(win.width() * dpr)), std::max(1, int(win.height() * dpr) / 2));
 	if (dirty || (sheet.size() != px) || (sheetDpr != dpr)) render(font, px, dpr);
 	pnt.save();

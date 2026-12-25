@@ -38,6 +38,7 @@ class OsdWatch {
 		int nameCols = 0;		// they only grow while it stays the same
 		int valueCols = 0;
 		qreal size = 0;
+		unsigned look = 0;	// OsdFont::changes() img was drawn at
 
 		QPoint inWindow(const QPoint& pos) const;	// all of the block, however small the window
 

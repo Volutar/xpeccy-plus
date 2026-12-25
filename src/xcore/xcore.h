@@ -1454,6 +1454,7 @@ struct xConfig {
 		int opacity;		// percent
 	} iosd;
 	int watchOsd;			// the Watcher's marked watches over the picture
+	QString osdFont;		// the letters over the picture (QFont::toString), empty: the built-in Terminus Bold
 	struct {
 		unsigned mouse:1;
 		unsigned joy:1;

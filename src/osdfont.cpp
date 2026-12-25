@@ -1,7 +1,11 @@
 #include "osdfont.h"
 
 #include <QFile>
+#include <QFontInfo>
+#include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QPainter>
+#include <QScreen>
 #include <QTextStream>
 #include <algorithm>
 #include <cmath>
@@ -10,6 +14,30 @@
 static const int osdSizes[] = {14, 16, 18, 20, 22, 24, 28, 32};
 static const int osdBase = 14;		// the size at 100 %
 static const int osdCols = 32;		// cells a row in an atlas
+
+static QString sysText;			// as set; empty: Terminus
+static bool sysOk = false;
+static QFont sysWanted;
+static unsigned sysChanges = 1;
+
+bool OsdFont::readFont(const QString& font, QFont* to) {
+	QFont fnt;
+	if (font.isEmpty() || !fnt.fromString(font)) return false;
+	if (fnt.pointSizeF() > OSD_FONT_MAX) fnt.setPointSize(OSD_FONT_MAX);
+	*to = fnt;
+	return true;
+}
+
+void OsdFont::setFont(const QString& font) {
+	if (font == sysText) return;
+	sysText = font;
+	sysOk = readFont(font, &sysWanted);
+	sysChanges++;
+}
+
+unsigned OsdFont::changes() {
+	return sysChanges;
+}
 
 void OsdFont::loadCells() {
 	QFile file(":/res/osd/font.txt");
@@ -44,8 +72,30 @@ static void chooseSize(qreal dpr, int& size, int& mul) {
 	}
 }
 
+// The size in points is the dialog's: of a screen at 100 %
+void OsdFont::pickSystem() {
+	system = false;
+	if (!sysOk) return;
+	QFont fnt(sysWanted);
+	const QString name = fnt.family().section(" [", 0, 0);	// "Name [foundry]" where two makers have it
+	fnt.setStyleStrategy(QFont::StyleStrategy(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
+	// hinted both ways, Windows smooths no small letters of a font that asks for none (Liberation Mono)
+	fnt.setHintingPreference(QFont::PreferVerticalHinting);
+	if (QFontInfo(fnt).family().section(" [", 0, 0).compare(name, Qt::CaseInsensitive) != 0) return;	// not on this computer
+	const QScreen* scr = QGuiApplication::primaryScreen();
+	const double at1 = (fnt.pointSizeF() > 0) ? fnt.pointSizeF() * (scr ? scr->logicalDotsPerInchY() : 96.0) / 72.0 : fnt.pixelSize();
+	fnt.setPixelSize(std::max(4, int(std::lround(at1 * std::max(pickedDpr, 1.0)))));
+	const QFontMetricsF fm(fnt);
+	const int cw = int(std::lround(fm.horizontalAdvance('0')));
+	if ((cw < 1) || (fm.height() < 1)) return;
+	sysFont = fnt;
+	sysAscent = int(std::ceil(fm.ascent()));
+	sysCell = QSize(cw, sysAscent + int(std::ceil(fm.descent())));
+	system = true;
+}
+
 const OsdFont::Atlas& OsdFont::pick(qreal dpr) {
-	if (picked && (dpr == pickedDpr)) return *picked;
+	if (picked && (dpr == pickedDpr) && (seen == sysChanges)) return *picked;
 	if (cellOf.isEmpty()) loadCells();
 	int size;
 	chooseSize(dpr, size, mul);
@@ -64,6 +114,8 @@ const OsdFont::Atlas& OsdFont::pick(qreal dpr) {
 	fallback.setPixelSize(std::max(1, std::min(int(a.ch * mul * 0.9), int(a.cw * mul / 0.62))));
 	pickedDpr = dpr;
 	picked = &a;
+	seen = sysChanges;
+	pickSystem();
 	return a;
 }
 
@@ -73,18 +125,17 @@ static auto codePoints(const QString& text) {
 }
 
 int OsdFont::width(const QString& text, qreal dpr) {
-	const Atlas& a = pick(dpr);
-	return int(std::ceil(codePoints(text).size() * a.cw * mul / dpr - 1e-6));
+	return int(std::ceil(cells(text) * cell(dpr).width() / dpr - 1e-6));
 }
 
 int OsdFont::height(qreal dpr) {
-	const Atlas& a = pick(dpr);
-	return int(std::ceil(a.ch * mul / dpr - 1e-6));
+	return int(std::ceil(cell(dpr).height() / dpr - 1e-6));
 }
 
 QSize OsdFont::cell(qreal dpr) {
 	const Atlas& a = pick(dpr);
-	return a.img.isNull() ? QSize() : QSize(a.cw, a.ch) * mul;
+	if (system) return sysCell;
+	return a.img.isNull() ? QSize(0, 0) : QSize(a.cw, a.ch) * mul;
 }
 
 int OsdFont::cells(const QString& text) {
@@ -101,12 +152,43 @@ void OsdFont::draw(QPainter* pnt, int x, int y, const QString& text, qreal dpr) 
 	const int px = int(std::lround(x * dpr));
 	const int py = int(std::lround(y * dpr));
 	pnt->fillRect(px, py, one.width() * cells(text), one.height(), QColor(0, 0, 0, 128));
-	letters(*pnt, px, py, text, dpr, Qt::white);
+	if (system) {
+		// by way of an image: a GL painter draws large letters with no smoothing
+		QImage img(one.width() * cells(text), one.height(), QImage::Format_ARGB32_Premultiplied);
+		if (!img.isNull()) {
+			img.fill(Qt::transparent);
+			QPainter p(&img);
+			letters(p, 0, 0, text, dpr, Qt::white);
+			p.end();
+			pnt->drawImage(px, py, img);
+		}
+	} else {
+		letters(*pnt, px, py, text, dpr, Qt::white);
+	}
 	pnt->restore();
 }
 
 void OsdFont::letters(QPainter& pnt, int px, int py, const QString& text, qreal dpr, const QColor& ink) {
 	const Atlas& a = pick(dpr);
+	if (system) {
+		const QFontMetricsF fm(sysFont);
+		pnt.save();
+		pnt.setFont(sysFont);
+		pnt.setPen(ink);
+		for (char32_t c : codePoints(text)) {
+			const QString one = QString::fromUcs4(&c, 1);
+			const double wide = fm.horizontalAdvance(one);
+			// one from another font may be wider: squeezed into its cell
+			pnt.save();
+			pnt.translate(px, py + sysAscent);
+			if (wide > sysCell.width() + 0.5) pnt.scale(sysCell.width() / wide, 1);
+			if (c > 0x20) pnt.drawText(QPointF(0, 0), one);
+			pnt.restore();
+			px += sysCell.width();
+		}
+		pnt.restore();
+		return;
+	}
 	if (a.img.isNull()) return;
 	const int cw = a.cw * mul;
 	const int ch = a.ch * mul;
