@@ -76,7 +76,8 @@ static QStringList ownSkins() {
 	QStringList res;
 	foreach(const QString& fn, QDir(ownSkinDir()).entryList(QStringList("zx-*.json"), QDir::Files, QDir::Name)) {
 		const QString name = fn.mid(3, fn.size() - 8);
-		if (!name.isEmpty() && (skinTitle(name) == name)) res << name;
+		const bool builtin = std::any_of(std::begin(vkSkins), std::end(vkSkins), [&name](const auto& sk) {return name == sk.name;});
+		if (!name.isEmpty() && !builtin) res << name;
 	}
 	return res;
 }

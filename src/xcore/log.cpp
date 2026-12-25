@@ -195,13 +195,14 @@ void log_args_clear() {
 	args.dir.clear();
 }
 
-void log_conf_changed(const char* key) {
-	const QString k(key);
-	if (k == "enabled") args.enabled = -1;
-	else if (k == "console") args.console = -1;
-	else if (k == "level") args.level = -1;
-	else if (k == "groups") args.groups.clear();
-	else if (k == "dir") args.dir.clear();
+void log_conf_changed(int what) {
+	switch (what) {
+		case LOGC_ENABLED: args.enabled = -1; break;
+		case LOGC_CONSOLE: args.console = -1; break;
+		case LOGC_LEVEL: args.level = -1; break;
+		case LOGC_GROUPS: args.groups.clear(); break;
+		case LOGC_DIR: args.dir.clear(); break;
+	}
 	log_apply();
 }
 

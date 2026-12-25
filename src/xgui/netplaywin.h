@@ -18,6 +18,7 @@ struct npStatus;
 
 #define NET_FIELD_W	260		// the Host window's fields: a lobby's address fits
 #define NET_NAME_MAX	24		// a player's name, at most
+#define NET_SESSION_MAX	40		// a session's
 #define NET_TEST_DELAYS	{0, 20, 50, 100, 150, 200}	// Test Delay's picks, ms
 
 void net_host_dialog(QWidget* parent);

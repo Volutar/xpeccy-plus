@@ -32,7 +32,9 @@ void log_started();		// the start is over: the Console gets warnings alone from 
 // config file and the options page hold, which is what log_save writes - so a
 // --log meant for one run never turns the log on for good.
 void log_args_clear();
-void log_conf_changed(const char* key);	// one of conf.log set by name: its own switch gives way, the others stay
+// one of conf.log set by name: its switch of the command line gives way, the others stay
+enum {LOGC_ENABLED = 0, LOGC_CONSOLE, LOGC_LEVEL, LOGC_GROUPS, LOGC_DIR};
+void log_conf_changed(int what);
 
 // the [LOG] section, both halves in one place
 void log_save(FILE* file);

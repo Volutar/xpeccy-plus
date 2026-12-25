@@ -1,7 +1,5 @@
 #include "emulwin.h"
 #include "filer.h"
-#include "libxpeccy/filetypes/filetypes.h"
-#include "xcore/npsync.h"
 #include "xcore/ownports.h"
 
 #include <algorithm>
@@ -157,6 +155,12 @@ void MainWin::socketRead() {
 	QStringList prm = com.split(" ",X_SkipEmptyParts);
 	if (prm.size() == 0) return;
 	com = prm[0];
+	// a command that opens a window answers before it
+	const xCmdPut put = [sock, com](const QString& text, int) {
+		if (!sock) return;
+		sock->write((text + ((com == "cpu") ? "\n" : "\r\n")).toUtf8());
+		sock->flush();
+	};
 	Computer* comp = conf.zx;
 	// and do something with this
 	if (com == "exit") {
@@ -616,16 +620,7 @@ void MainWin::socketRead() {
 		sock->write(hit ? "ok\r\n" : "nothing\r\n");
 	} else if (com == "run-action") {
 		// run-action key.options: what a main window hotkey does, by its config name
-		xShortcut* cut = (prm.size() > 1) ? find_shortcut_name(prm[1].toUtf8().constData()) : NULL;
-		if (cut && (cut->grp & SCG_MAIN)) {
-			// the action may open a modal window and not come back until it is closed
-			sock->write("ok\r\n");
-			sock->flush();
-			xkey_press(cut->id, true);
-			xcut_release(cut->id);
-		} else {
-			sock->write("unknown action\r\n");
-		}
+		if ((prm.size() < 2) || !runAction(prm[1], put)) sock->write("unknown action\r\n");
 	} else if (com == "activate-window") {
 		// activate-window TITLE: a window of the program brought to the front, by the
 		// start of its title, object name or class - shown is not always in front
@@ -786,9 +781,7 @@ void MainWin::socketRead() {
 			out += QString("top: %0 type %1\r\n").arg(wname(w)).arg(int(w->windowType()), 0, 16);
 		}
 		sock->write(out.toUtf8());
-	} else if (command(line, CMD_PORT, [sock, com](const QString& text, int) {
-			if (sock) sock->write((text + ((com == "cpu") ? "\n" : "\r\n")).toUtf8());
-		})) {
+	} else if (command(line, CMD_PORT, put)) {
 		// one of those the Console takes too
 	} else if (!known) {
 		// the first thing it sent is no command: not a client of this port, nothing more is read

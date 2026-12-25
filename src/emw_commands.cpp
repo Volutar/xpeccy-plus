@@ -1,5 +1,6 @@
 // The commands the Console, the control port and scripts take, and the settings by name (convars.h)
 
+#include "convars.h"
 #include "emulwin.h"
 #include "filer.h"
 
@@ -9,25 +10,20 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
-#include <QPointer>
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
 
 #include "libxpeccy/filetypes/filetypes.h"
 #include "libxpeccy/xlog.h"
-#include "vkeyboard.h"
 #include "xcore/arcpath.h"
 #include "xcore/buildinfo.h"
-#include "xcore/convars.h"
 #include "xcore/dezog.h"
 #include "xcore/log.h"
 #include "xcore/npsync.h"
-#include "xcore/ownports.h"
 #include "xcore/sound.h"
 #include "xcore/szxmount.h"
 #include "xcore/vscalers.h"
-#include "xgui/displaylook.h"
 #include "xgui/xgui.h"
 
 extern int dasmrd(int adr, void* ptr);
@@ -35,8 +31,11 @@ extern QString asm_labels(const QString&);
 
 #define EXEC_DEPTH	8		// scripts called by scripts
 #define EXEC_SIZE	0x100000
+#define EXEC_LINES	10000		// for one command, the scripts its scripts run included
+#define EXEC_MB		4		// ...and their size
 #define MOUNT_WAIT_MS	30000
 #define START_MS	3000		// images named at the start are in by then
+#define PORT_SAVE_MS	500		// a program at the port sets many at once: one save for them
 #define CON_ROWS	500		// what one command may fill the Console with
 #define LIST_VALUES	24		// more names found than this: no values beside them
 
@@ -52,6 +51,11 @@ struct xCmdCall {
 	void say(const QString& text) const {put(text, OSDL_ANSWER);}
 	void hint(const QString& text) const {put(text, OSDL_HINT);}
 	void fail(const QString& text) const {put(text, OSDL_ERROR);}
+	void unknown() const {fail(QString("%0: no such command or setting").arg(name));}
+	bool guest() const {
+		if (np_sync_guest()) fail("Only the host can do that");
+		return np_sync_guest();
+	}
 	// bare numbers: the port has always taken them as hex, the Console reads them as the Debugger does
 	int adr(int i) const {return str_to_adr(comp, prm[i], from != CMD_PORT);}
 	// an address or a byte typed wrong changes nothing; the port's own went on with -1, and does
@@ -70,12 +74,13 @@ enum {
 	CMF_WRITE = 1,		// changes the machine: not a guest's, sent to the guests of a host
 	CMF_OLD = 2,		// the port's since long: too few words are passed over there
 	CMF_HIDDEN = 4,		// not in help and Tab
-	CMF_TEXT = 8		// what follows is typed as it is, whatever the keyboard's layout
+	CMF_TEXT = 8,		// what follows is typed as it is, whatever the keyboard's layout
+	CMF_RUNS = 16		// CMF_WRITE that only runs the machine: an RZX recording goes on
 };
 
 struct xCommand {
 	const char* name;
-	const char* old;	// other names, a space between
+	const char* old;	// another name
 	const char* args;
 	const char* help;
 	int least;		// words it needs
@@ -93,6 +98,7 @@ struct xCommands {
 	static void memcopy(const xCmdCall& c);
 	static void disasm(const xCmdCall& c);
 	static void dump(const xCmdCall& c);
+	static bool allowed(const xCmdCall& c, QString* path);
 	static void open(const xCmdCall& c);
 	static void machine(const xCmdCall& c);
 	static void turbo(const xCmdCall& c);
@@ -221,37 +227,54 @@ void xCommands::dump(const xCmdCall& c) {
 	}
 }
 
-static QString unquoted(const QString& s) {
-	return ((s.size() > 1) && s.startsWith('"') && s.endsWith('"')) ? s.mid(1, s.size() - 2) : s;
+// between two cycles; the write, then its event, with no frame end between
+template <typename F>
+static void machine_write(bool touch, F run) {
+	emu_lock();
+	np_settle_host();
+	if (touch) rzx_rec_touch();
+	run();
+	np_event(NPV_POKE);
+	emu_unlock();
+}
+
+// A name out of a script may be anyone's, as one in a Debugger session: no shortcut, no device, and
+// one on another computer only if the user says so. What the user types is not looked at
+bool xCommands::allowed(const xCmdCall& c, QString* path) {
+	if (c.from != CMD_SCRIPT) return true;
+	// as it will be opened: up to a NUL, and the system's code page may change some letters
+	*path = QString::fromLocal8Bit(path->toLocal8Bit().constData());
+	if (szx_shortcut(*path)) c.fail(QString("%0: a script cannot open shortcuts").arg(*path));
+	else if (arc_not_file(*path)) c.fail(QString("%0: not a file").arg(*path));
+	else if (!szx_net_allowed(*path, c.win->cmdScript, &c.win->cmdAsked, script_net_ask)) c.fail(QString("%0: not opened").arg(*path));
+	else return true;
+	return false;
 }
 
 void xCommands::open(const xCmdCall& c) {
-	const QString path = unquoted(c.rest);
+	QString path = cv_unquoted(c.rest);
 	if (path.isEmpty()) {
 		if (c.from != CMD_PORT) action(c, find_shortcut_id(XCUT_LOAD));
 	} else if (c.from != CMD_PORT) {
+		if (!allowed(c, &path)) return;
 		// (or one in an archive: game.zip/game.tap)
 		if (!QFileInfo::exists(path) && !arc_exists(path)) {
 			c.fail(QString("%0: no such file").arg(path));
 			return;
 		}
 		c.win->openMedia(path, FG_ALL, 0, conf.autorun);
-		if (c.from == CMD_SCRIPT) c.win->mountWait();
-	} else if (np_sync_guest()) {
-		c.fail("netplay: the machine is the host's");
-	} else {
-		emu_lock();
-		np_settle_host();
-		szx_set_trusted(true);		// a script's file: no box to wait on
-		load_file(c.comp, path.toLocal8Bit().data(), FG_ALL, 0);
-		szx_set_trusted(false);
-		np_event(NPV_POKE);
-		emu_unlock();
+		if (c.from != CMD_CONSOLE) c.win->mountWait();
+	} else if (!c.guest()) {
+		machine_write(false, [&]() {
+			szx_set_trusted(true);		// a program's file: no box to wait on
+			load_file(c.comp, path.toLocal8Bit().data(), FG_ALL, 0);
+			szx_set_trusted(false);
+		});
 	}
 }
 
 void xCommands::machine(const xCmdCall& c) {
-	const QString want = unquoted(c.rest);
+	const QString want = cv_unquoted(c.rest);
 	if (want.isEmpty()) {
 		for (const xMachine& mac : xm_list())
 			c.put(QString("%0 %1  %2").arg((mac.id == conf.macId) ? "*" : " ", QString::fromLocal8Bit(mac.id.c_str()),
@@ -298,10 +321,8 @@ void xCommands::overclock(const xCmdCall& c) {
 	} else if (pos < 0) {
 		c.fail("overclock: " + steps.join(" | "));
 	} else if (c.comp->rzx.play) {
-		c.fail("not in RZX");
-	} else if (np_sync_guest()) {
-		c.fail("netplay: the machine is the host's");
-	} else {
+		c.fail("Overclock cannot change while an RZX plays");
+	} else if (!c.guest()) {
 		np_change(-1, [pos]() {xspeed_set(pos);});
 		c.say(QString("overclock = %0").arg(c.rest));
 	}
@@ -327,16 +348,14 @@ void xCommands::setting(const xCmdCall& c, const xConVar& v, const QString& type
 	} else if ((v.flags & CVF_LOCAL) && (c.from != CMD_CONSOLE)) {
 		c.fail(QString("%0: set it in the Console or in Options").arg(v.name));
 	} else if ((c.from != CMD_CONSOLE) && pause_has(PR_OPTS)) {
-		c.fail("the Options window is open");
-	} else if ((v.flags & CVF_GUEST) && np_sync_guest()) {
-		c.fail("netplay: the machine is the host's");
-	} else {
+		c.fail("Close the Options window first");
+	} else if (!(v.flags & CVF_GUEST) || !c.guest()) {
 		QString why;
 		if (v.flags & CVF_GUEST) {
 			np_change(NPV_MEDIA, [&]() {why = cv_set(v, val);});
 			x_input_bump();
-		} else if (v.name.startsWith("shot.")) {
-			emu_lock();		// the emulation thread reads these strings
+		} else if (v.flags & CVF_LOCK) {
+			emu_lock();
 			why = cv_set(v, val);
 			emu_unlock();
 		} else {
@@ -347,12 +366,10 @@ void xCommands::setting(const xCmdCall& c, const xConVar& v, const QString& type
 			return;
 		}
 		c.win->varApply(v, val == "yes");
-		c.win->cmdDirty = true;
+		c.win->cmdDirty = c.win->cmdSet = true;
 		c.say(QString("%0 = %1").arg(v.name, shown(v)));
-		// a machine with a pick of its own goes on with it
-		if (((v.name == "sound.board") && (conf.snd.own.board != SND_GLOBAL))
-				|| ((v.name == "sound.psg.layout") && (conf.snd.own.lay != SND_GLOBAL)))
-			c.hint("this machine has its own, set in Options");
+		const QString more = v.note ? v.note() : QString();
+		if (!more.isEmpty()) c.hint(more);
 	}
 }
 
@@ -367,7 +384,7 @@ void xCommands::toggle(const xCmdCall& c) {
 void MainWin::mountWait() {
 	QElapsedTimer since;
 	since.start();
-	while (!mountPath.isEmpty() && (since.elapsed() < MOUNT_WAIT_MS))
+	while (!mountPath.isEmpty() && !pause_has(PR_EXIT) && (since.elapsed() < MOUNT_WAIT_MS))
 		QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::ExcludeSocketNotifiers
 			| QEventLoop::WaitForMoreEvents);
 }
@@ -421,48 +438,66 @@ void MainWin::varApply(const xConVar& v, bool on) {
 
 bool xCommands::action(const xCmdCall& c, const xShortcut* cut) {
 	if (!cut) return false;
-	QPointer<MainWin> win(c.win);
 	const int id = cut->id;
-	auto run = [win, id]() {
-		if (!win) return;
-		if (id == XCUT_FAST) {
-			win->fast_toggle();
-		} else if ((id == XCUT_FFWD) || (id == XCUT_SLOWMO)) {
-			xspeed_toggle((id == XCUT_FFWD) ? XTM_FFWD : XTM_SLOW);
-		} else {
-			win->xkey_press(id, true);
-			win->xcut_release(id);
-		}
-	};
 	if (id == XCUT_REWIND) {
 		const QString key = shortcut_key(id);
-		c.fail(key.isEmpty() ? QString("rewind works while its key is held") : QString("rewind works while %0 is held").arg(key));
-	} else if (c.from == CMD_PORT) {
-		c.say("ok");		// before a window it opens
-		QTimer::singleShot(0, c.win, run);
+		c.fail(key.isEmpty() ? QString("Rewind works while its key is held") : QString("Rewind works while %0 is held").arg(key));
+		return true;
+	}
+	if ((c.from != CMD_CONSOLE) && ((id == XCUT_NP_OPEN) || (id == XCUT_NP_UNASKED))) {
+		// who comes in is for this computer's user, as with CVF_LOCAL
+		c.fail(QString("%0: use it in the Console or in the Netplay menu").arg(c.name));
+		return true;
+	}
+	if (c.from == CMD_PORT) c.say("ok");		// before a window it opens, which may not come back until it is closed
+	if (id == XCUT_FAST) {
+		c.win->fast_toggle();
+	} else if ((id == XCUT_FFWD) || (id == XCUT_SLOWMO)) {
+		xspeed_toggle((id == XCUT_FFWD) ? XTM_FFWD : XTM_SLOW);
 	} else {
-		run();
+		c.win->xkey_press(id, true);
+		c.win->xcut_release(id);
 	}
 	return true;
+}
+
+// the port's run-action: by its name in the config, key.options, or here
+bool MainWin::runAction(const QString& name, const xCmdPut& put) {
+	const xCmdCall c{this, conf.zx, name, QStringList(name), QString(), CMD_PORT, put};
+	return xCommands::action(c, act_find(name));
 }
 
 // --------------------------------------------------------------------- scripts
 
 void xCommands::exec(const xCmdCall& c) {
-	const QString path = unquoted(c.rest);
+	// past a limit every script ends, and it is said once
+	auto stop = [&c](const QString& why) {
+		c.fail(why);
+		c.win->cmdLines = EXEC_LINES + 1;
+	};
+	if (c.win->cmdDepth > EXEC_DEPTH) return stop("Scripts are nested too deep");
+	QString path = cv_unquoted(c.rest);
+	if (!allowed(c, &path)) return;
 	QFile file(path);
-	if (c.win->cmdDepth > EXEC_DEPTH) {
-		c.fail("exec: scripts that call each other");
-	} else if (!file.open(QIODevice::ReadOnly) || (file.size() > EXEC_SIZE)) {
+	if (!file.open(QIODevice::ReadOnly) || (file.size() > EXEC_SIZE)) {
 		c.fail(QString("%0: cannot be read").arg(path));
 	} else {
-		const QString text = QString::fromUtf8(file.readAll());
+		c.win->cmdBytes += file.size();
+		if (c.win->cmdBytes > EXEC_MB * 0x100000) return stop(QString("Scripts can take %0 MB at most").arg(EXEC_MB));
+		QStringList lines = QString::fromUtf8(file.readAll()).split('\n');
 		file.close();
-		foreach(const QString& line, text.split('\n')) {
+		if (lines.last().isEmpty()) lines.removeLast();		// after the last line's end
+		c.win->cmdLines += lines.size();
+		if (c.win->cmdLines > EXEC_LINES) return stop(QString("Scripts can run %0 lines at most").arg(EXEC_LINES));
+		const QString outer = c.win->cmdScript;
+		c.win->cmdScript = path;
+		foreach(const QString& line, lines) {
+			if (c.win->cmdStop || pause_has(PR_EXIT)) break;		// quit, or the window closed meanwhile
 			const QString s = line.trimmed();
-			if (s.isEmpty() || s.startsWith(';')) continue;
-			if (!c.win->command(s, CMD_SCRIPT, c.put)) c.fail(QString("%0: no such command or setting").arg(s.section(' ', 0, 0)));
+			if (!s.isEmpty() && !s.startsWith(';')) c.win->command(s, CMD_SCRIPT, c.put);
+			if (c.win->cmdLines > EXEC_LINES) break;
 		}
+		c.win->cmdScript = outer;
 	}
 }
 
@@ -470,11 +505,6 @@ void xCommands::exec(const xCmdCall& c) {
 
 static QString usage(const xCommand& cmd) {
 	return QString("%0 %1").arg(cmd.name, cmd.args).trimmed();
-}
-
-// names in rows, two spaces between
-static void put_names(const xCmdCall& c, const QStringList& names) {
-	c.say(names.join("  "));
 }
 
 void xCommands::help(const xCmdCall& c) {
@@ -488,9 +518,9 @@ void xCommands::help(const xCmdCall& c) {
 			if (!groups.contains(grp)) groups << grp;
 		}
 		c.hint("Commands:");
-		put_names(c, cmds);
+		c.say(cmds.join("  "));
 		c.hint("Settings, by their first word:");
-		put_names(c, groups);
+		c.say(groups.join("  "));
 		c.hint("Every hotkey's action has a name too: help window, help shot, help netplay");
 		c.hint("NAME shows a setting, NAME VALUE sets it. help TEXT finds, Tab completes.");
 		return;
@@ -501,7 +531,7 @@ void xCommands::help(const xCmdCall& c) {
 	};
 	for (const xCommand& cmd : all()) {
 		if ((cmd.flags & CMF_HIDDEN) || !hit(cmd.name, cmd.help)) continue;
-		c.put(QString("%0 - %1").arg(usage(cmd), cmd.help), OSDL_ANSWER);
+		c.say(QString("%0 - %1").arg(usage(cmd), cmd.help));
 		found++;
 	}
 	for (const xShortcut* cut : act_all()) {
@@ -515,7 +545,7 @@ void xCommands::help(const xCmdCall& c) {
 		c.say(QString("%0 = %1 - %2").arg(v.name, shown(v), v.help));
 		found++;
 	}
-	if (!found) c.fail(QString("nothing about %0").arg(c.rest));
+	if (!found) c.fail(QString("Nothing found for %0").arg(c.rest));
 }
 
 void xCommands::info(const xCmdCall& c) {
@@ -535,7 +565,7 @@ void xCommands::info(const xCmdCall& c) {
 		conf.dezog.on ? QString::number(conf.dezog.port) : QString("off")));
 }
 
-// every name for a program to read, tabs between: kind, name, type, value, allowed, key, flags, old names, help
+// every name for a program to read, tabs between: kind, name, type, value, allowed, key, flags, old name, help
 void xCommands::names(const xCmdCall& c) {
 	static const char* const types[] = {"yesno", "int", "real", "word", "list", "text"};
 	for (const xCommand& cmd : all())
@@ -547,7 +577,7 @@ void xCommands::names(const xCmdCall& c) {
 		if (v.flags & CVF_GUEST) flags << "guest";
 		if (v.flags & CVF_LOCAL) flags << "local";
 		c.say((QStringList() << "setting" << v.name << types[v.type] << cv_value(v) << cv_allowed(v) << v.key
-			<< flags.join(',') << v.old << v.help).join('\t'));
+			<< flags.join(',') << "" << v.help).join('\t'));
 	}
 }
 
@@ -555,20 +585,20 @@ void xCommands::names(const xCmdCall& c) {
 
 const std::vector<xCommand>& xCommands::all() {
 	static const std::vector<xCommand> tab = {
-		{"help", "", "[TEXT]", "Commands and settings, or those about TEXT", 0, 0, help},
-		{"info", "", "", "The build, how it was started, the system", 0, 0, info},
-		{"open", "load", "[FILE]", "Open a file, or the Open window", 0, CMF_TEXT, open},
+		{"help", "", "[TEXT]", "List commands and settings, or find those about TEXT", 0, 0, help},
+		{"info", "", "", "Show the version, the start options and the system", 0, 0, info},
+		{"open", "load", "[FILE]", "Open a file, or show the Open window", 0, CMF_TEXT, open},
 		{"machine", "", "[NAME]", "Switch to a machine, or list them", 0, 0, machine},
 		{"reset", "", "", "Reset the machine", 0, 0, [](const xCmdCall& c) {c.win->resetMachine(RES_DEFAULT);}},
-		{"turbo", "", "[N]", "The machine's own turbo: the next step, or xN", 0, 0, turbo},
+		{"turbo", "", "[N]", "Switch the machine's turbo to the next step, or to N", 0, 0, turbo},
 		{"overclock", "", "[N]", "Run the CPU N times faster", 0, 0, overclock},
-		{"pause", "", "", "Pause", 0, 0, [](const xCmdCall& c) {c.win->pause(true, PR_PAUSE);}},
-		{"cont", "unpause", "", "Go on after a pause", 0, 0, [](const xCmdCall& c) {c.win->pause(false, PR_PAUSE);}},
-		{"step", "", "", "Run one instruction", 0, CMF_WRITE, [](const xCmdCall& c) {emit c.win->s_step();}},
+		{"pause", "", "", "Pause the machine", 0, 0, [](const xCmdCall& c) {c.win->pause(true, PR_PAUSE);}},
+		{"cont", "unpause", "", "Resume after a pause", 0, 0, [](const xCmdCall& c) {c.win->pause(false, PR_PAUSE);}},
+		{"step", "", "", "Run one instruction", 0, CMF_WRITE | CMF_RUNS, [](const xCmdCall& c) {emit c.win->s_step();}},
 		{"toggle", "", "NAME", "Switch a yes/no setting, or the pause", 1, 0, toggle},
-		{"cpu", "", "", "The CPU's name", 0, 0, [](const xCmdCall& c) {c.say(c.comp->cpu->core->name);}},
-		{"cpuregs", "", "", "All registers", 0, 0, cpuregs},
-		{"getreg", "", "REG", "A register's value", 1, CMF_OLD, [](const xCmdCall& c) {
+		{"cpu", "", "", "Show the CPU's name", 0, 0, [](const xCmdCall& c) {c.say(c.comp->cpu->core->name);}},
+		{"cpuregs", "", "", "Show all registers", 0, 0, cpuregs},
+		{"getreg", "", "REG", "Show a register", 1, CMF_OLD, [](const xCmdCall& c) {
 			bool bad = false;
 			const int val = cpu_get_reg(c.comp->cpu, c.prm[1].toUpper().toLocal8Bit().data(), &bad);
 			if (bad) c.fail("Wrong register name");
@@ -579,7 +609,7 @@ const std::vector<xCommand>& xCommands::all() {
 			if (!c.read(2, &val)) return;
 			if (!cpu_set_reg(c.comp->cpu, c.prm[1].toUpper().toLocal8Bit().data(), val)) c.fail("Wrong register name");
 		}},
-		{"eval", "", "EXPRESSION", "Work out an expression, as in a breakpoint's condition", 1, CMF_OLD, eval},
+		{"eval", "", "EXPRESSION", "Calculate an expression, as in a breakpoint's condition", 1, CMF_OLD, eval},
 		{"poke", "memwr", "ADR N", "Write a byte", 2, CMF_OLD | CMF_WRITE, [](const xCmdCall& c) {
 			int adr, val;
 			if (c.read(1, &adr) && c.read(2, &val)) c.comp->hw->mwr(c.comp, adr, val & 0xff);
@@ -596,13 +626,16 @@ const std::vector<xCommand>& xCommands::all() {
 			while (cnt-- > 0) c.comp->hw->mwr(c.comp, adr++, val);
 		}},
 		{"memcopy", "", "FROM COUNT TO", "Copy memory", 3, CMF_OLD | CMF_WRITE, memcopy},
-		{"dump", "", "ADR [ROWS]", "Memory, 16 bytes a row", 1, CMF_OLD, dump},
-		{"disasm", "", "ADR [ROWS]", "Memory as instructions", 1, CMF_OLD, disasm},
-		{"asm", "", "ADR INSTRUCTION", "Write an instruction", 2, CMF_OLD | CMF_WRITE, assemble},
+		{"dump", "", "ADR [ROWS]", "Show memory, 16 bytes per row", 1, CMF_OLD, dump},
+		{"disasm", "", "ADR [ROWS]", "Show memory as instructions", 1, CMF_OLD, disasm},
+		{"asm", "", "ADR INSTRUCTION", "Write an instruction to memory", 2, CMF_OLD | CMF_WRITE, assemble},
 		{"exec", "", "FILE", "Run the commands in a text file", 1, CMF_TEXT, exec},
 		{"clear", "", "", "Empty the Console", 0, 0, [](const xCmdCall& c) {c.win->osdLog.clear();}},
 		{"exit", "", "", "Close the Console", 0, 0, [](const xCmdCall& c) {if (c.win->consoleDown()) c.win->conToggle();}},
-		{"quit", "", "", "Quit Xpeccy+", 0, 0, [](const xCmdCall& c) {QTimer::singleShot(0, c.win->frame, &QWidget::close);}},
+		{"quit", "", "", "Quit Xpeccy+", 0, 0, [](const xCmdCall& c) {
+			c.win->cmdStop = true;		// the rest of a script is not for a closing window
+			QTimer::singleShot(0, c.win->frame, &QWidget::close);
+		}},
 		{"debug", "dbg", "", "", 0, CMF_HIDDEN, [](const xCmdCall& c) {c.win->doDebug();}},
 		{"closedbg", "", "", "", 0, CMF_HIDDEN, [](const xCmdCall& c) {emit c.win->s_debug_off();}},
 		{"list-names", "", "", "", 0, CMF_HIDDEN, names},
@@ -613,7 +646,7 @@ const std::vector<xCommand>& xCommands::all() {
 const xCommand* xCommands::find(const QString& name) {
 	for (const xCommand& cmd : all()) {
 		if (!name.compare(cmd.name, Qt::CaseInsensitive)) return &cmd;
-		if (QString(cmd.old).split(' ').contains(name, Qt::CaseInsensitive) && !name.isEmpty()) return &cmd;
+		if (*cmd.old && !name.compare(cmd.old, Qt::CaseInsensitive)) return &cmd;
 	}
 	return nullptr;
 }
@@ -630,41 +663,56 @@ bool MainWin::command(const QString& line, int from, const xCmdPut& put) {
 		~xDepth() {n--;}
 	} depth(cmdDepth);
 
+	if (cmdDepth == 1) {
+		cmdAsked.clear();
+		cmdLines = 0;
+		cmdBytes = 0;
+		cmdSet = false;
+		if (from != CMD_LINE) cmdStop = false;
+	}
 	bool known = true;
 	const xCommand* cmd = xCommands::find(c.name);
 	const xConVar* var = cmd ? nullptr : cv_find(c.name);
 	if (cmd) {
 		c.name = cmd->name;
-		if (prm.size() <= cmd->least) {
+		if ((cmd->flags & CMF_WRITE) && c.guest()) {
+			// said
+		} else if (prm.size() <= cmd->least) {
 			if ((from != CMD_PORT) || !(cmd->flags & CMF_OLD)) c.fail(usage(*cmd));
 			else if (cmd->flags & CMF_WRITE) rzx_rec_touch();
-		} else if (!(cmd->flags & CMF_WRITE)) {
-			cmd->run(c);
-		} else if (np_sync_guest()) {
-			c.fail("netplay: the machine is the host's");
+		} else if (cmd->flags & CMF_WRITE) {
+			machine_write(!(cmd->flags & CMF_RUNS), [&]() {cmd->run(c);});
 		} else {
-			emu_lock();		// between two cycles; the write, then its event, with no frame end between
-			np_settle_host();
-			if (c.name != "step") rzx_rec_touch();
 			cmd->run(c);
-			np_event(NPV_POKE);
-			emu_unlock();
 		}
 	} else if (var) {
 		// "name = value" as it is shown is taken too
 		xCommands::setting(c, *var, (c.rest.startsWith('=') ? c.rest.mid(1) : c.rest).trimmed());
 	} else {
 		known = xCommands::action(c, act_find(c.name));
+		if (!known && ((from == CMD_SCRIPT) || (from == CMD_LINE))) c.unknown();
 	}
-	if (cmdDirty && (cmdDepth == 1)) {
-		cmdDirty = false;
-		try {
-			saveConfig();
-		} catch (...) {
-			c.fail("the settings could not be written");
-		}
+	if (cmdSet && (cmdDepth == 1)) {
+		if (from == CMD_PORT) cmdSave.start(PORT_SAVE_MS);
+		else if (!varSave()) c.fail("The settings could not be written");
 	}
 	return known;
+}
+
+// the settings changed by name written; not while the window asks if it may close: once more later
+bool MainWin::varSave() {
+	if (pause_has(PR_EXIT)) {
+		cmdSave.start(PORT_SAVE_MS);
+		return true;
+	}
+	cmdSave.stop();
+	cmdDirty = false;
+	try {
+		saveConfig();
+	} catch (...) {
+		return false;
+	}
+	return true;
 }
 
 // ----------------------------------------------------------------- the Console
@@ -700,12 +748,16 @@ static void con_list(OsdLog& log, const QList<xConName>& found) {
 	if (!bare.isEmpty()) log.say(bare.join("  "), OSDL_ANSWER);
 }
 
-// Enter: the line said again in green, then what it answers
-void MainWin::conRun(const QString& line) {
+// a line of the user's said again in green, then what it answers
+bool MainWin::conSaid(const QString& line, int from) {
 	osdLog.say("> " + line, OSDL_ECHO);
+	return command(line, from, [this](const QString& text, int kind) {osdLog.say(text, kind);});
+}
+
+// Enter
+void MainWin::conRun(const QString& line) {
+	if (conSaid(line, CMD_CONSOLE)) return;
 	const QString first = line.trimmed().section(' ', 0, 0);
-	const bool known = command(line, CMD_CONSOLE, [this](const QString& text, int kind) {osdLog.say(text, kind);});
-	if (known) return;
 	// a name begun shows what begins so
 	const QList<xConName> found = con_names(first);
 	if (!found.isEmpty() && (first == line.trimmed())) con_list(osdLog, found);
@@ -717,17 +769,13 @@ void MainWin::conStart() {
 	QStringList about;
 	command("info", CMD_CONSOLE, [&about](const QString& text, int) {about << text;});
 	osdLog.begin(about);
-	QTimer::singleShot(START_MS, this, []() {log_started();});
+	QTimer::singleShot(START_MS, this, log_started);
 }
 
 // The line of the command line's --exec
 void MainWin::execLine(const QString& line) {
-	osdLog.say("> " + line, OSDL_ECHO);
-	const xCmdPut put = [this](const QString& text, int kind) {osdLog.say(text, kind);};
-	if (command(line, CMD_SCRIPT, put)) return;
-	const QString first = line.trimmed().section(' ', 0, 0);
-	osdLog.say(QString("%0: no such command or setting").arg(first), OSDL_ERROR);
-	xlog(XLG_APP, XLL_INFO, "--exec: no such command or setting: %s", first.toUtf8().constData());
+	if (cmdStop || pause_has(PR_EXIT) || conSaid(line, CMD_LINE)) return;
+	xlog(XLG_APP, XLL_INFO, "--exec: not known: %s", line.toUtf8().constData());
 }
 
 // Tab: the word at the line's end made longer while all that begin so agree, else those listed

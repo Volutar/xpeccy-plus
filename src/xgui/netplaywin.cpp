@@ -277,7 +277,7 @@ void net_host_dialog(QWidget* parent) {
 	xOptSheet sheet;
 	QLineEdit* name = net_name_edit();
 	QLineEdit* session = new QLineEdit(QString::fromStdString(conf.netplay.session));
-	session->setMaxLength(40);
+	session->setMaxLength(NET_SESSION_MAX);
 	session->setPlaceholderText(net_machine());
 	QLineEdit* pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);

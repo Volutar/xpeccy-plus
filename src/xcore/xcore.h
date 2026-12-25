@@ -200,6 +200,7 @@ int dbg_num_parse(QString, bool* ok);	// #/$/0x or h behind: hex; else decimal, 
 QString dbg_num_unsign(QString);	// the text with its hex sign taken off
 bool dbg_read_adr(const QString&, int* val, xAdr* lab = NULL, QString* name = NULL);	// label, number or #label
 const char* dbg_numfmt_name(int);	// the form as it is written in the config file
+extern const char* numFmtNames[];	// ...all of them, up to a NULL
 int dbg_numfmt_parse(const std::string&);	// -1 for nothing known
 
 // text in the zx spectrum's own character set, for showing only
@@ -622,6 +623,30 @@ bool xconf_import(const QString&);
 bool xconf_reset();
 
 extern std::map<std::string, int> shotFormat;
+
+// the config's words for the choices of a key, up to a NULL: the settings by name take the same (convars.cpp)
+extern const char* recSrcName[];
+extern const char* iosdSrcName[];
+extern const char* iosdPosName[];
+extern const char* recFpsName[];
+extern const char* recBoxName[];
+extern const char* recAudioName[];
+extern const char* recChromaName[];
+extern const char* recCodecName[];
+extern const char* autorun_name[];
+extern const char* start_name[];
+extern const char* upd_check_name[];
+extern const char* upd_channel_name[];
+extern const char* lost_wait_name[];
+extern const char* ghost_name[];
+extern const char* holdNames[];
+extern const char* fastPicName[];
+extern const char* saveMediaName[];
+extern const char* snapMediaName[];
+extern const char* guestPauseName[];
+extern const char* sessionEndName[];
+const char* snd_board_name(int);
+int snd_board_named(const std::string&);
 
 // keymap
 

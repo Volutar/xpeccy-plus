@@ -2,8 +2,8 @@
 
 #include <QString>
 #include <QStringList>
+#include <deque>
 #include <functional>
-#include <vector>
 
 // The settings by name, as the Console, the control port and scripts call them: group.name.
 // config.conf keeps its own keys (xConVar::key); its reader and writer are config.cpp's
@@ -43,13 +43,14 @@ enum {
 };
 
 #define CVF_GUEST	1	// the machine's: a netplay guest cannot change it
-#define CVF_LOCAL	2	// this computer's: never a script's or the port's to set, as in xconf_import()
+#define CVF_LOCAL	2	// this computer's, as every folder and file: set in the Console alone, not by --exec, a script or
+				// the port, as in xconf_import()
 #define CVF_ANY		4	// CVT_LIST: other values too, set() looks at them
+#define CVF_LOCK	8	// the emulation thread reads it: written under emu_lock
 
 struct xConVar {
 	QString name;
 	QString key;		// "VIDEO scale": its section and key in config.conf
-	QString old;		// other names it is known by, a space between
 	QString help;
 	int type = CVT_YN;
 	double lo = 0;
@@ -60,34 +61,17 @@ struct xConVar {
 	std::function<void(double)> setNum;
 	std::function<QString()> text;			// CVT_LIST, TEXT
 	std::function<QString(const QString&)> setText;	// says why not, empty: set
+	std::function<QString()> note;			// said after a change, empty: nothing
 	int apply = CVA_NONE;
 	int flags = 0;
 };
 
-const std::vector<xConVar>& cv_all();
-const xConVar* cv_find(const QString& name);		// an old name too; any case
+const std::deque<xConVar>& cv_all();
+const xConVar* cv_find(const QString& name);		// in any case
 QString cv_value(const xConVar&);			// "" as it is: empty
 QStringList cv_choices(const xConVar&);			// empty: a number or any text
 QString cv_allowed(const xConVar&);			// in words: "0 to 100", "yes | no"
+QString cv_unquoted(const QString&);			// without the quotes around it
 // a value as typed made the setting's own spelling; false: not one of its
 bool cv_read(const xConVar&, const QString& typed, QString* val);
 QString cv_set(const xConVar&, const QString& val);	// cv_read's; says why not, empty: set. Applies nothing
-
-// config.cpp's words for its keys
-extern const char* recSrcName[];
-extern const char* iosdSrcName[];
-extern const char* iosdPosName[];
-extern const char* recFpsName[];
-extern const char* recBoxName[];
-extern const char* recAudioName[];
-extern const char* recChromaName[];
-extern const char* recCodecName[];
-extern const char* autorun_name[];
-extern const char* start_name[];
-extern const char* upd_check_name[];
-extern const char* upd_channel_name[];
-extern const char* lost_wait_name[];
-extern const char* ghost_name[];
-extern const char* holdNames[];
-const char* snd_board_name(int);
-int snd_board_named(const std::string&);

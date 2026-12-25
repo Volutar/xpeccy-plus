@@ -141,7 +141,7 @@ void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[
 class MainWin;
 
 // where a command line comes from, and what its answers are given to (kind: OSDL_*)
-enum {CMD_CONSOLE = 0, CMD_PORT, CMD_SCRIPT};
+enum {CMD_CONSOLE = 0, CMD_PORT, CMD_SCRIPT, CMD_LINE};	// CMD_LINE: --exec's
 typedef std::function<void(const QString& text, int kind)> xCmdPut;
 bool con_free_text(const QString& line);
 struct xConVar;
@@ -604,6 +604,16 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void conComplete();
 		int cmdDepth = 0;		// command() within command(): a script's lines
 		bool cmdDirty = false;		// a setting changed, not yet written
+		QTimer cmdSave;			// ...by the port: it will be in a moment
+		bool cmdSet = false;		// this command changed one
+		int cmdLines = 0;		// of the scripts one command runs
+		qint64 cmdBytes = 0;		// ...and their size
+		bool cmdStop = false;		// quit was said: a script ends there
+		QString cmdScript;		// the script that runs
+		QMap<QString, bool> cmdAsked;	// what the user said of the other computers it names
+		bool varSave();
+		bool conSaid(const QString& line, int from);
+		bool runAction(const QString& name, const xCmdPut& put);
 		QString glWords;		// the OpenGL the driver gave, for `info`
 		friend struct xCommands;
 		bool command(const QString& line, int from, const xCmdPut& put);

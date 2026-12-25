@@ -905,6 +905,7 @@ int main(int ac,char** av) {
 	// again once every option is read)
 	media_autorun_headless(bench);
 	cliHeadless = bench;
+	if (bench) log_started();	// no Console to fill
 
 	// before the window: it is made with the GL view or without it
 	QString glWhy;
@@ -1453,10 +1454,12 @@ int main(int ac,char** av) {
 	}
 	// tape or disk from the command line: mounting is not enough, so press
 	// what the user would press by hand. Here, after every option is known
-	media_autorun_headless((bnFrames > 0) || bnSave || bnState || (ethread.benchRzx > 0) || ethread.benchRec);
+	const bool benchRuns = (bnFrames > 0) || bnSave || bnState || (ethread.benchRzx > 0) || ethread.benchRec;
+	media_autorun_headless(benchRuns);
 	media_autorun(conf.zx, astart);
 	game_restamp();		// its reset starts the game, not ends it
 	vrec_auto_apply();
+	if (benchRuns && !cliLines.isEmpty()) cli_warn("--exec does not work with --bench");
 	if (vrec_fade_out_alone())
 		cli_warn("--video-fade: a fade-out needs --video-duration to know where the video ends");
 	// with an auto start --video-out names its file, else it records from the start
@@ -1556,7 +1559,7 @@ int main(int ac,char** av) {
 		app.setStyle(QStyleFactory::create("Fusion"));
 	}
 #endif
-	if ((bnFrames > 0) || bnSave || bnState || (ethread.benchRzx > 0) || ethread.benchRec) {
+	if (benchRuns) {
 		int ret = XEXIT_ARGS;
 		// a script cannot see the warnings: run nothing on a command line not understood
 		if (cliWarns.isEmpty()) {

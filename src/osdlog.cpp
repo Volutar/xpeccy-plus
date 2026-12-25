@@ -22,6 +22,9 @@
 #define HISTORY		100
 #define INPUT_MAX	1000
 
+static const QColor conGreen(128, 224, 128);	// what is typed
+static const QColor conGray(150, 150, 150);
+
 // ------------------------------------------------ lines of the event log
 
 struct LogLine {
@@ -89,10 +92,8 @@ void OsdLog::put(const QString& text, const QTime& at, int kind, int tag, int co
 			return;
 		}
 	}
-	Line l;
-	l.text = text;
+	Line l(text, kind, false);
 	l.at = at;
-	l.kind = kind;
 	l.tag = tag;
 	l.count = count;
 	push(l);
@@ -245,8 +246,7 @@ void OsdLog::wheel(int delta) {
 
 void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 	static const QColor inks[] = {QColor(255, 255, 255), QColor(255, 224, 96), QColor(255, 112, 96),
-		QColor(128, 224, 128), QColor(255, 255, 255), QColor(150, 150, 150), QColor(190, 190, 190)};
-	static const QColor grey(150, 150, 150);
+		conGreen, QColor(255, 255, 255), conGray, QColor(190, 190, 190)};
 	const QSize cell = font.cell(dpr);
 	sheet = QImage(px, QImage::Format_ARGB32_Premultiplied);
 	sheet.fill(QColor(0, 0, 0, 204));
@@ -290,7 +290,7 @@ void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 	for (int i = int(rows.size()) - 1 - back; (i >= 0) && (y >= step); i--) {
 		y -= step;
 		const Row& r = rows[i];
-		if (r.first && !r.line->own) font.letters(p, x, y, r.line->at.toString("HH:mm:ss"), dpr, grey);
+		if (r.first && !r.line->own) font.letters(p, x, y, r.line->at.toString("HH:mm:ss"), dpr, conGray);
 		font.letters(p, x + TIME_COLS * cell.width(), y, r.text, dpr, inks[r.line->kind]);
 	}
 }
@@ -311,23 +311,22 @@ void OsdLog::drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal d
 
 void OsdLog::say(const QString& text, int kind) {
 	if (kind == OSDL_ECHO) takeLog();
-	Line l;
-	l.text = text;
-	l.at = QTime::currentTime();
-	l.kind = kind;
-	l.own = (kind != OSDL_ECHO);
-	push(l);
+	push(Line(text, kind, kind != OSDL_ECHO));
+}
+
+void OsdLog::restate(const QString& was, const QString& now) {
+	for (Line& l : lines) {
+		if (!l.own || (l.text != was)) continue;
+		l.text = now;
+		dirty = true;
+		return;
+	}
 }
 
 void OsdLog::begin(const QStringList& about) {
 	takeLog();
 	for (int i = about.size() - 1; i >= 0; i--) {
-		Line l;
-		l.text = about[i];
-		l.at = QTime::currentTime();
-		l.kind = OSDL_ANSWER;
-		l.own = true;
-		lines.push_front(l);
+		lines.push_front(Line(about[i], OSDL_ANSWER, true));
 	}
 	dirty = true;
 }
@@ -389,19 +388,18 @@ void OsdLog::recall(int by) {
 
 // the version stands at the right while the line leaves it room; a long line moves under its cursor
 void OsdLog::renderInput(QPainter& p, OsdFont& font, int x, int y, int cols, const QString& ver, qreal dpr) {
-	static const QColor green(128, 224, 128);
 	const int w = font.cell(dpr).width();
 	const int verCols = font.cells(ver);
 	const int len = font.cells(typed);
 	if (len + 4 + verCols <= cols)
-		font.letters(p, x + (cols - verCols) * w, y, ver, dpr, QColor(150, 150, 150));
-	font.letters(p, x, y, ">", dpr, green);
+		font.letters(p, x + (cols - verCols) * w, y, ver, dpr, conGray);
+	font.letters(p, x, y, ">", dpr, conGreen);
 	const int room = std::max(1, cols - 3);		// the cursor may stand past the last letter
 	const int from = std::max(0, cursor - room);
-	font.letters(p, x + 2 * w, y, typed.mid(from, room + 1), dpr, green);
+	font.letters(p, x + 2 * w, y, typed.mid(from, room + 1), dpr, conGreen);
 	const int at = x + (2 + cursor - from) * w;
 	const int thick = std::max(1, int(std::lround(2 * dpr)));
-	p.fillRect(at, y + font.cell(dpr).height() - thick, w, thick, green);
+	p.fillRect(at, y + font.cell(dpr).height() - thick, w, thick, conGreen);
 }
 
 QString OsdLog::report() const {

@@ -19,7 +19,6 @@
 #include "serial.h"
 #include "update.h"
 #include "npsync.h"
-#include "convars.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -74,6 +73,11 @@ const char* upd_channel_name[] = {"releases", "development", NULL};	// UP_RELEAS
 static const char* upd_native_name[] = {"ask", "asked", "no", NULL};	// UPN_* order
 const char* lost_wait_name[] = {"go", "players", "anyone", NULL};	// NPLW_* order
 const char* ghost_name[] = {"off", "solo", "machine", NULL};	// KBG_* order
+const char* fastPicName[] = {"raster", "whole", NULL};		// FPIC_* order
+const char* saveMediaName[] = {"links", "carry", NULL};
+const char* snapMediaName[] = {"ask", "carry", "links", NULL};	// SNAP_MEDIA_* order
+const char* guestPauseName[] = {"no", "yes", "ask", NULL};	// NPGP_* order; yes / no as before "ask" came
+const char* sessionEndName[] = {"host", "mine", NULL};
 
 // before Ask it was yes/no, and yes was the default, always written out: only no was chosen
 static int autorun_of(const std::string& val) {
@@ -328,12 +332,11 @@ void saveConfig() {
 	if (!conf.netplay.name.empty()) fprintf(cfile, "netplay.name = %s\n", conf.netplay.name.c_str());
 	if (!conf.netplay.session.empty()) fprintf(cfile, "netplay.session = %s\n", conf.netplay.session.c_str());
 	fprintf(cfile, "netplay.relayonly = %s\n", YESNO(conf.netplay.relayOnly));
-	// yes / no as before "ask" came
-	fprintf(cfile, "netplay.guestpause = %s\n", (conf.netplay.guestPause == 2) ? "ask" : YESNO(conf.netplay.guestPause));
+	fprintf(cfile, "netplay.guestpause = %s\n", guestPauseName[(conf.netplay.guestPause < 3) ? conf.netplay.guestPause : 1]);
 	fprintf(cfile, "netplay.marksshot = %s\n", YESNO(conf.netplay.marksShot));
 	fprintf(cfile, "netplay.hostatstart = %s\n", YESNO(conf.netplay.hostAtStart));
 	fprintf(cfile, "netplay.admitall = %s\n", YESNO(conf.netplay.admitAll));
-	fprintf(cfile, "netplay.sessionend = %s\n", conf.netplay.endOwn ? "mine" : "host");
+	fprintf(cfile, "netplay.sessionend = %s\n", sessionEndName[conf.netplay.endOwn ? 1 : 0]);
 	fprintf(cfile, "netplay.guestlost = %s\n", lost_wait_name[conf.netplay.lostWait]);
 	fprintf(cfile, "netplay.guestlostwait = %i\n", conf.netplay.lostWaitS);
 	for (const std::string& s : conf.netplay.servers) fprintf(cfile, "netplay.lobby = %s\n", s.c_str());
@@ -469,7 +472,7 @@ void saveConfig() {
 	fprintf(cfile, "slowmo.hold = %s\n", holdNames[conf.emu.slowHold]);
 	fprintf(cfile, "ffwd.hold = %s\n", holdNames[conf.emu.ffHold]);
 	fprintf(cfile, "fast.hold = %s\n", holdNames[conf.emu.fastHold]);
-	fprintf(cfile, "fast.picture = %s\n", (conf.emu.fastPic == FPIC_WHOLE) ? "whole" : "raster");
+	fprintf(cfile, "fast.picture = %s\n", fastPicName[(conf.emu.fastPic == FPIC_WHOLE) ? FPIC_WHOLE : FPIC_RASTER]);
 	fprintf(cfile, "fast.fps = %i\n", conf.emu.fastFps);
 	fprintf(cfile, "rewind = %s\n", YESNO(conf.emu.rewind.on));
 	fprintf(cfile, "rewind.step = %i\n", conf.emu.rewind.step);
@@ -532,9 +535,8 @@ void saveConfig() {
 	fprintf(cfile, "\n[SAVES]\n\n");
 	fprintf(cfile, "pergame = %s\n", YESNO(conf.saves.perGame));
 	fprintf(cfile, "quick.keep = %i\n", conf.saves.quickKeep);
-	fprintf(cfile, "media = %s\n", conf.saves.carry ? "carry" : "links");
-	fprintf(cfile, "snapshot.media = %s\n", (conf.saves.snapMedia == SNAP_MEDIA_CARRY) ? "carry"
-		: (conf.saves.snapMedia == SNAP_MEDIA_LINKS) ? "links" : "ask");
+	fprintf(cfile, "media = %s\n", saveMediaName[conf.saves.carry ? 1 : 0]);
+	fprintf(cfile, "snapshot.media = %s\n", snapMediaName[((conf.saves.snapMedia > SNAP_MEDIA_ASK) && (conf.saves.snapMedia <= SNAP_MEDIA_LINKS)) ? conf.saves.snapMedia : SNAP_MEDIA_ASK]);
 	fprintf(cfile, "snapshot.load = %s\n", YESNO(conf.saves.snapLoad));
 	fprintf(cfile, "exit = %s\n", YESNO(conf.saves.exitOn));
 	fprintf(cfile, "exit.keep = %i\n", conf.saves.exitKeep);
@@ -1588,7 +1590,7 @@ void loadConfig() {
 					if (pnam=="slowmo.hold") conf.emu.slowHold = hold_mode(pval);
 					if (pnam=="ffwd.hold") conf.emu.ffHold = hold_mode(pval);
 					if (pnam=="fast.hold") conf.emu.fastHold = hold_mode(pval);
-					if (pnam=="fast.picture") conf.emu.fastPic = (pval == "whole") ? FPIC_WHOLE : FPIC_RASTER;
+					if (pnam=="fast.picture") conf.emu.fastPic = rec_id(fastPicName, pval, FPIC_RASTER);
 					if (pnam=="fast.fps") conf.emu.fastFps = fast_fps_valid(atoi(arg.s));
 					if (pnam=="rewind") conf.emu.rewind.on = arg.b;
 					if (pnam=="rewind.step") conf.emu.rewind.step = getRanged(arg.s, 1, 50);
@@ -1744,7 +1746,7 @@ void loadConfig() {
 					if (pnam == "netplay.marksshot") conf.netplay.marksShot = arg.b;
 					if (pnam == "netplay.hostatstart") conf.netplay.hostAtStart = arg.b;
 					if (pnam == "netplay.admitall") conf.netplay.admitAll = arg.b;
-					if (pnam == "netplay.sessionend") conf.netplay.endOwn = (pval == "mine") ? 1 : 0;
+					if (pnam == "netplay.sessionend") conf.netplay.endOwn = rec_id(sessionEndName, pval, 0);
 					if (pnam == "netplay.guestlost") conf.netplay.lostWait = rec_id(lost_wait_name, pval, NPLW_PLAYERS);
 					if (pnam == "netplay.guestlostwait") {
 						// one of the choices the options offer, else the default
@@ -1817,9 +1819,8 @@ void loadConfig() {
 				case SECT_SAVES:
 					if (pnam == "pergame") conf.saves.perGame = arg.b;
 					if (pnam == "quick.keep") conf.saves.quickKeep = getRanged(arg.s, 1, 99);
-					if (pnam == "media") conf.saves.carry = (pval != "links");
-					if (pnam == "snapshot.media") conf.saves.snapMedia = (pval == "carry") ? SNAP_MEDIA_CARRY
-						: (pval == "links") ? SNAP_MEDIA_LINKS : SNAP_MEDIA_ASK;
+					if (pnam == "media") conf.saves.carry = rec_id(saveMediaName, pval, 1);
+					if (pnam == "snapshot.media") conf.saves.snapMedia = rec_id(snapMediaName, pval, SNAP_MEDIA_ASK);
 					if (pnam == "snapshot.load") conf.saves.snapLoad = arg.b;
 					if (pnam == "exit") conf.saves.exitOn = arg.b;
 					if (pnam == "exit.keep") conf.saves.exitKeep = getRanged(arg.s, 1, 99);

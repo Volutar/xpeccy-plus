@@ -52,13 +52,13 @@ class OsdLog {
 		bool isDown() const {return down;}	// takes the keys
 		bool visible() const;			// down, or still sliding away
 		void drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal dpr);
-		void scroll(int rows);			// up is positive
 		void scrollPage(int pages) {scroll(pages * qMax(1, pageRows - 1));}
 		void scrollEnd(bool first);
 		void wheel(int delta);			// as QWheelEvent gives it
 
 		void say(const QString& text, int kind);	// a line of the console alone
 		void begin(const QStringList& about);	// these above all that is there
+		void restate(const QString& was, const QString& now);	// an answer that is no longer true
 		void clear();
 
 		// the line typed at the bottom
@@ -80,6 +80,7 @@ class OsdLog {
 			int tag = OSDT_NONE;
 			int count = 1;
 			bool own = false;	// what a command said: no time beside it
+			Line(const QString& s, int k, bool o) : text(s), at(QTime::currentTime()), kind(k), own(o) {}
 		};
 		struct Live {
 			QString text;
@@ -93,6 +94,7 @@ class OsdLog {
 		};
 		void put(const QString& text, const QTime& at, int kind, int tag, int count);
 		void push(const Line& l);
+		void scroll(int rows);			// up is positive
 		double slidePos() const;		// 0 away .. 1 down
 		void renderInput(QPainter& p, OsdFont& font, int x, int y, int cols, const QString& ver, qreal dpr);
 		void render(OsdFont& font, const QSize& px, qreal dpr);
