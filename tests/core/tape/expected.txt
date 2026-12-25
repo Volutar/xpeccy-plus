@@ -236,8 +236,10 @@ IN C,(C) / CPL / AND C, A #BF: ear, starts, keeps
 IN E,(C) / BIT 6,E: ear, starts, keeps
 IN C,(C) / AND D, D #40: other, does not start, stops
 IN D,(C) / AND D, A #FF (Joe Blade's half-rows ANDed): other, does not start, stops
-IN D,(C) / AND D / RLC B, A #FF, the ear low: other, does not start, stops
+IN E,(C) / LD D,A / BIT 6,D: other, does not start, stops
 IN F,(C) / AND C: other, does not start, stops
+IN F,(C) / BIT 0,(HL): other, does not start, stops
+IN F,(C) / BIT 0,A: keys, does not start, stops
 IN A,(#FE) / AND L, L #01 (Joe Blade 2): keys, does not start, stops
 IN A,(#FE) / CPL / AND E, E #10 (The Last Mission): keys, does not start, stops
 IN A,(C) / AND D, D #40: ear, starts, keeps
