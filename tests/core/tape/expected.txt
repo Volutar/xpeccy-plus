@@ -229,13 +229,14 @@ block 5: number 17, put 5, by our record 5, on another core 5; old file 5, older
 == port_reads
 IN C,(C) / AND C, A #02 (High Steel's fire): keys, does not start, stops
 IN C,(C) / AND C / CP D, A #04 (High Steel, Jaws): keys, does not start, stops
-IN D,(C) / AND D, A #01 (Joe Blade): keys, does not start, stops
 IN C,(C) / CPL / AND C, A #FD: keys, does not start, stops
 IN D,(C) / BIT 0,D (Starquake): keys, does not start, stops
 IN C,(C) / AND C, A #40: ear, starts, keeps
 IN C,(C) / CPL / AND C, A #BF: ear, starts, keeps
 IN E,(C) / BIT 6,E: ear, starts, keeps
 IN C,(C) / AND D, D #40: other, does not start, stops
+IN D,(C) / AND D, A #FF (Joe Blade's half-rows ANDed): other, does not start, stops
+IN D,(C) / AND D / RLC B, A #FF, the ear low: other, does not start, stops
 IN F,(C) / AND C: other, does not start, stops
 IN A,(#FE) / AND L, L #01 (Joe Blade 2): keys, does not start, stops
 IN A,(#FE) / CPL / AND E, E #10 (The Last Mission): keys, does not start, stops

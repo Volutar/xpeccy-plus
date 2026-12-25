@@ -465,7 +465,8 @@ static int zx_in_dst(Computer* comp, int pc) {
 // after the IN is tested in r as in A: BIT n,r (Fred's menu, LD C,A / BIT 3,C).
 // IN r,(C) leaves the byte in r: BIT n,r tests it there (Starquake's BIT 0,D),
 // and in an AND r it is A that holds the mask (High Steel's LD A,#02 /
-// IN C,(C) / AND C).
+// IN C,(C) / AND C) - or the half-rows ANDed so far, #FF to begin with (Joe
+// Blade's IN D,(C) / AND D), so there the ear's mask is one without key bits.
 // pc is the address after the IN.
 int zx_in_use(Computer* comp, int pc) {
 	unsigned char b[9];
@@ -486,6 +487,8 @@ int zx_in_use(Computer* comp, int pc) {
 			mask = regs[op & 7] & 0xff;
 		else if (dst == (op & 7))
 			mask = (cpl ? ~cpu->regA : cpu->regA) & 0xff;
+		if ((dst != 7) && (mask & 0x1f) && (mask & 0xe0))
+			mask = 0;
 		if (mask & 0x40) return ZX_IN_EAR;
 		if (mask && !(mask & 0xe0)) return ZX_IN_KEYS;
 	}
