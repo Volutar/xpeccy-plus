@@ -336,7 +336,8 @@ also says when a snapshot needs its own ROM.
 ```
 
 **SPG** is a ZX Evolution (TSConf) format. Xpeccy+ can open it but not save it, and only on
-that machine.
+that machine. Wild Commander cannot start an SPG whose resident address is below `#4000`.
+Xpeccy+ starts it, but shows **WARNING: this SPG will not start from Wild Commander**.
 
 ```{index} NEX, SNX
 ```

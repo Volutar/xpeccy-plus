@@ -73,6 +73,10 @@ cylinders, so such a disk cannot be saved as `.dsk`.
 An `.hfe` is saved in the version it was opened in; a disk with weak sectors is saved as
 HFE v3, which can hold them. Tracks recorded in FM (single density) read as unformatted.
 
+Xpeccy+ puts a `.trd` you open into a drive. On a ZX Evolution (TSConf), Wild Commander can also
+mount a `.trd` from the SD card, and a program that works from a drive may hang there. To test
+this, copy the `.trd` to the [SD card](sd-hdd.md#sd-card) and mount it in Wild Commander.
+
 A **Hobeta** file is not a disk but a single TR-DOS file. Opening it into a drive adds the
 file to the disk that is there. If the drive is empty, it gets a new TR-DOS disk with the
 file on it.
