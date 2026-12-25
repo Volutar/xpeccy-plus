@@ -817,7 +817,9 @@ void MainWin::hddOpen(int dev, bool dir) {
 }
 
 void MainWin::cardSay(int card, const QString& path) {
-	if (sd_card(conf.zx, card)->image) openedSay((card < 0) ? QString("SD card") : QString("divMMC card %0").arg(card + 1), path);
+	const SDCard* sdc = sd_card(conf.zx, card);
+	if (sdc->file || sdc->vfat)		// one that cannot be read keeps its name
+		openedSay((card < 0) ? QString("SD card") : QString("divMMC card %0").arg(card + 1), path);
 }
 
 void MainWin::sdcOpen(int card, bool dir) {

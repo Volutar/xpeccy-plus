@@ -6042,14 +6042,14 @@ bool MainWin::padGameEdited() {
 	return true;
 }
 
-// Gamepads: Manage opens the window, and the first player's joystick can be
-// switched right here, mid-game, the way a game's own control menu is answered.
-// A second player is rare enough to be set up in the window.
 // A player's joystick or bindings picked, from the menu or the window
 void MainWin::padSaid(int slot, const char* what, const QString& name) {
 	setMessage(QString(" %0%1: %2 ").arg(what, slot ? " 2" : "", name));
 }
 
+// Gamepads: Manage opens the window, and the first player's joystick can be
+// switched right here, mid-game, the way a game's own control menu is answered.
+// A second player is rare enough to be set up in the window.
 void MainWin::fillPadMenu() {
 	padMenu->clear();
 	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);

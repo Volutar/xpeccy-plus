@@ -2406,9 +2406,9 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	noflicMode = ui.cbNoflicMode->currentIndex();
 	noflicAhead = ui.cbNoflicAhead->isChecked() ? 1 : 0;
 	noflicGamma = ui.sbNoflicGamma->value();
-	emu_unlock();
 	int greyWas = greyScale;
 	vid_set_grey(ui.grayscale->isChecked() ? 1 : 0);
+	emu_unlock();
 //	scanlines = ui.cbScanlines->isChecked() ? 1 : 0;
 	// a screen dump breakpoint names its file from the emulation thread
 	emu_lock();
