@@ -6031,6 +6031,11 @@ bool MainWin::padGameEdited() {
 // Gamepads: Manage opens the window, and the first player's joystick can be
 // switched right here, mid-game, the way a game's own control menu is answered.
 // A second player is rare enough to be set up in the window.
+// A player's joystick or bindings picked, from the menu or the window
+void MainWin::padSaid(int slot, const char* what, const QString& name) {
+	setMessage(QString(" %0%1: %2 ").arg(what, slot ? " 2" : "", name));
+}
+
 void MainWin::fillPadMenu() {
 	padMenu->clear();
 	padMenu->addAction(QIcon(":/images/gamepad.png"), menuKeyText("Manage...", XCUT_PADWIN), this, &MainWin::padWinShow);
@@ -6050,16 +6055,17 @@ void MainWin::fillPadMenu() {
 	};
 	section(QString("Player 1: %0").arg(dev));
 	// a change from here: the window shows it, a game's table asks where it goes
-	auto done = [this](const QString& msg) {
+	auto done = [this](const char* what, const QString& name) {
 		if (padWin) padWin->sync();
 		if (!padGameEdited()) return;
 		saveConfig();
-		setMessage(QString(" %0 ").arg(msg));
+		padSaid(0, what, name);
 	};
 	for (int s = 0; s < GPS_COUNT; s++) {
 		QAction* act = padMenu->addAction(gp->schemeName(s), this, [gp, s, done]() {
+			if (gp->scheme() == s) return;
 			gp->setScheme(s);
-			done(QString("joystick: %0").arg(gp->schemeName(s)));
+			done("joystick", gp->schemeName(s));
 		});
 		act->setCheckable(true);
 		act->setChecked(gp->scheme() == s);
@@ -6074,7 +6080,7 @@ void MainWin::fillPadMenu() {
 	}
 	xGamepadWidget::presetItems(padMenu, gp, lst, [this, gp, done](const QString& path) {
 		if (conf.gpctrl->presetLoad(gp, path)) {
-			done(QString("gamepad: %0").arg(QFileInfo(path).completeBaseName()));
+			done("gamepad", QFileInfo(path).completeBaseName());
 		} else {
 			setMessage(" can't read the preset ");
 		}
@@ -6083,7 +6089,7 @@ void MainWin::fillPadMenu() {
 	QAction* act = padMenu->addAction(QIcon(":/images/refresh.png"), "Reset to defaults", this, [gp, done]() {
 		if (!xGamepadWidget::askReset()) return;
 		gp->resetRows();
-		done("gamepad: defaults");
+		done("gamepad", "defaults");
 	});
 	act->setEnabled(conf.gpctrl->gameFile.isEmpty());
 }
@@ -6093,7 +6099,8 @@ xPadWin* MainWin::pads() {
 	if (!padWin) {
 		padWin = new xPadWin(this);
 		addSatellite(padWin);
-		padWin->gameEdited = [this]() {padGameEdited();};
+		padWin->gameEdited = [this]() {return padGameEdited();};
+		padWin->said = [this](int slot, const char* what, const QString& name) {padSaid(slot, what, name);};
 	}
 	return padWin;
 }

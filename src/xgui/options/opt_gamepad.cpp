@@ -768,18 +768,19 @@ void xGamepadWidget::setNameWidth(int w) {
 	table->horizontalHeader()->resizeSection(0, w);
 }
 
-void xGamepadWidget::tableChanged() {
+bool xGamepadWidget::tableChanged() {
 	model->update();
 	grpScheme->button(GPS_CUSTOM)->setText(gpad->schemeName(GPS_CUSTOM));
 	tell();
-	if (edited) edited();
+	return !edited || edited();
 }
 
 void xGamepadWidget::schemeFromControls() {
 	int id = grpScheme->checkedId();
 	if (id == GPS_QAOP) id = cbQaop->currentData().toInt();
+	const bool other = (id != gpad->scheme());
 	gpad->setScheme(id);
-	tableChanged();
+	if (tableChanged() && other && said) said("joystick", gpad->schemeName());
 }
 
 // Every connected pad and the keyboard, and - when the pad this player
@@ -991,13 +992,13 @@ void xGamepadWidget::load(const QString& path) {
 	}
 	refresh();
 	tell();
-	if (edited) edited();
+	if ((!edited || edited()) && said) said("gamepad", QFileInfo(path).completeBaseName());
 }
 
 void xGamepadWidget::reset() {
 	if (!askReset()) return;
 	gpad->resetRows();
-	tableChanged();
+	if (tableChanged() && said) said("gamepad", "defaults");
 }
 
 // Nothing to ask: an edit made so far is in the game's file already, or was
