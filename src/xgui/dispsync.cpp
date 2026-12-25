@@ -389,6 +389,7 @@ void dsync_probe(QWindow* win) {
 bool dsync_start(dsyncTick cb) {
 	tickCb = cb;
 	if (tickRun) return true;
+	if (tickThread.joinable()) tickThread.join();	// it ended by itself: no DXGI factory
 	meas_reset();
 	tickRun = true;
 	tickThread = xStdThread(win_tick_loop);
