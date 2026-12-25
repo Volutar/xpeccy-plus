@@ -247,14 +247,14 @@ in, and **Disk A** to **Disk D** for each drive with a disk. Only the
 [snapshot formats](#snapshots) that the machine can be saved in are listed.
 
 The file gets the extension of the type you pick: `.szx`, `.sna`, `.z80`, `.tap` or `.trd`.
-For another disk format, type its extension. An extension that you type also works for
-snapshots, whatever type is picked. The dialog remembers the format of your last snapshot
-until you close the emulator. After a start it is SZX again, because the others keep less.
+For another disk format, type its extension. You can type a snapshot's extension too, with
+any of the snapshot types picked. The dialog remembers the format of your last snapshot
+until you close the emulator. After a restart it is SZX again, because the others keep less.
 
 If a tape or a disk is in, there are two SZX types. **SZX snapshot with tape and disks**
 puts the images inside the `.szx`. **SZX snapshot** only stores their names. The dialog
 remembers which of the two you picked last. The first time, Xpeccy+ asks once which one you
-want, unless you have already picked the other type yourself. You can change the answer
+want, unless you pick one of them yourself. You can change the answer
 later on the [Saves page](options-saves.md) of **Options**.
 
 **WAV recording, export** writes the tape as sound (see
