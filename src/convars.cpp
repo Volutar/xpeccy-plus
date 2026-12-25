@@ -323,6 +323,7 @@ static void rec_vars() {
 }
 
 static void osd_vars() {
+	yn("osd.show", "VIDEO osd", "Indicators and OSD, all at once", CV_IO(conf.osdShow), CVA_PICTURE);
 	pick("osd.icons", "VIDEO osd.icons", "Size of the signs", []() {return QStringList() << "auto" << "16" << "24";},
 		[]() {return conf.osdIcons ? QString::number(conf.osdIcons) : QString("auto");},
 		[](const QString& s) {conf.osdIcons = s.toInt(); return QString();}, CVA_PICTURE);

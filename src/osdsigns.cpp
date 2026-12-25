@@ -50,6 +50,10 @@ void OsdSigns::begin(int y, bool small, qreal dpr) {
 	now = clock.elapsed();
 }
 
+void OsdSigns::clear() {
+	for (Sign& s : signs) s.place = -1;
+}
+
 void OsdSigns::show(int sign, int pic, const QPixmap& bar, int num) {
 	Sign& s = signs[sign];
 	if (s.place < 0) {

@@ -42,6 +42,7 @@ class OsdSigns {
 		OsdSigns();
 		// each paint: begin(), show() for what is on now, paint()
 		void begin(int top, bool small, qreal dpr);	// logical pixels; small: the status bar's size
+		void clear();					// none on, at once
 		// bar: the status bar's picture of the same, 16 px, for the small size
 		// num: a disk's cylinder, the keys' half-rows
 		void show(int sign, int pic, const QPixmap& bar = QPixmap(), int num = 0);

@@ -620,6 +620,12 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				setMessage(!conf.watchOsd ? " watches off " : watches_shown() ? " watches on " : " watches on, none shown in the Watcher ");
 				saveConfig();
 				break;
+			case XCUT_OSD:
+				conf.osdShow = !conf.osdShow;
+				setMessage(conf.osdShow ? " indicators and OSD on " : " indicators and OSD off ");	// off: the Console alone has it
+				redrawHeld();
+				saveConfig();
+				break;
 			case XCUT_SMALLTEXT:
 				smallTextSet(!conf.vid.smallText);
 				setMessage(conf.vid.smallText ? " crisp text " : " crisp text off ");

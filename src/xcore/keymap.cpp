@@ -627,6 +627,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN, XCUT_INTSCALE, "key.intscale", "Integer Scale", {}},
 	{SCG_MAIN, XCUT_SMALLTEXT, "key.smalltext", "Crisp Text", {}},
 	{SCG_MAIN, XCUT_WATCHOSD, "key.watches", "Watches", {}},
+	{SCG_MAIN, XCUT_OSD, "key.osd", "Indicators and OSD", {}},
 #ifndef __APPLE__	// the menu bar is the system's there
 	{SCG_MAIN, XCUT_MENUBAR, "key.menubar", "Menu Bar", {}},
 #endif

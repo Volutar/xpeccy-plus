@@ -2981,7 +2981,7 @@ bool MainWin::recStart(const QString& file) {
 // where the speed mode and the recording sign go
 // the status bar has the rate, when it is there
 bool MainWin::fpsOsd() {
-	return conf.led.fps && !statusBar->isVisible();
+	return conf.osdShow && conf.led.fps && !statusBar->isVisible();
 }
 
 // The signs' size: the user's, or Auto: small in a 1x window alone, where the border is narrow.
@@ -3086,18 +3086,22 @@ void MainWin::drawIcons(QPainter& pnt) {
 	Computer* comp = conf.zx;
 	shotTake();
 // the signs on the left
+	// all of it hidden: the reads below are taken all the same
+	const bool all = conf.osdShow;
+	const auto led = all ? conf.led : decltype(conf.led)();
 	osdSigns.begin(signSmall() ? MODE_ICON_TOP : SIGNS_TOP, signSmall(), widgetDpr(this));
+	if (!all) osdSigns.clear();
 	// the snowflake: the game snows on after its notice
-	if (snowFall->isVisible() || snowSignOn()) osdSigns.show(OsdSigns::SNOW, sign_snow);
+	if (all && (snowFall->isVisible() || snowSignOn())) osdSigns.show(OsdSigns::SNOW, sign_snow);
 	// the status bar has these, when it is there
 	bool osd = !statusBar->isVisible();
 // tape and discs: as the last look at the lights found them (lightLook), blinking the same way;
 // a drive's number as presentFrame() read it
-	if (conf.led.tape && osd && (tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI)) {
+	if (led.tape && osd && (tapeLight >= SB_TAPE_RD) && (tapeLight <= SB_TAPE_WR_HI)) {
 		static const int pic[4] = {sign_tape, sign_tape_rec, sign_tape_hi, sign_tape_rec_hi};	// from SB_TAPE_RD on
 		osdSigns.show(OsdSigns::TAPE, pic[tapeLight - SB_TAPE_RD], sbPix[tapeLight]);
 	}
-	if (conf.led.disk && osd) {
+	if (led.disk && osd) {
 		if (diskOsd >= 0) {
 			int st = diskLight[diskOsd];
 			osdSigns.show(OsdSigns::DISK, (st == SB_DISK_WR) ? sign_disk_wr : (st == SB_DISK_RD) ? sign_disk : sign_disk_run,
@@ -3119,26 +3123,26 @@ void MainWin::drawIcons(QPainter& pnt) {
 // joystick
 	if (comp->joy->used) {
 		joySeen = true;
-		if (conf.led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
+		if (led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
 		comp->joy->used = 0;
 	}
 // mouse
 	if (comp->mouse->used) {
 		mouseReadAt = paceClockNs();
 		mouseSeen = true;
-		if (conf.led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse, sbPix[SB_MOUSE_READ]);
+		if (led.mouse && osd) osdSigns.show(OsdSigns::MOUSE, sign_mouse, sbPix[SB_MOUSE_READ]);
 		comp->mouse->used = 0;
 	}
 // keyboard: ALF is a ZX with no keyboard at all, so the test is keyp
-	if (conf.led.keys && comp->hw->keyp)
+	if (led.keys && comp->hw->keyp)
 		osdSigns.show(OsdSigns::KEYS, sign_keys, QPixmap(), ~comp->keyb->port & 0xff);
 	comp->keyb->port = 0xff;
 // waveout
-	if (conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
-	osdSigns.paint(pnt, conf.led.fade);
+	if (all && conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
+	osdSigns.paint(pnt, led.fade);
 	if (!snowFall->isVisible() && !vrec_wants_screen()) osdSigns.paintSnow(pnt);
 // put the speed mode, VCR style, clear of the fps readout
-	int mode = speedOsd();
+	int mode = all ? speedOsd() : osd_none;
 	// A sign whose state is over fades away rather than blinking out - pale at
 	// once, so it does not read as still on. The rewind's stays longer: its
 	// seconds under it are there to be read.
@@ -3150,10 +3154,11 @@ void MainWin::drawIcons(QPainter& pnt) {
 		signOn = mode;
 		signGone = osd_none;
 	} else if (signOn != osd_none) {
-		signGone = conf.led.fade ? signOn : osd_none;
+		signGone = led.fade ? signOn : osd_none;
 		signGoneAt = now;
 		signOn = osd_none;
 	}
+	if (!all) signGone = osd_none;
 	double fade = 1.0;
 	if ((mode == osd_none) && (signGone != osd_none)) {
 		int len = (signGone == osd_rewind) ? RW_SECS_LINGER : SIGN_FADE_MS;
@@ -3167,8 +3172,8 @@ void MainWin::drawIcons(QPainter& pnt) {
 	// recording blinks, taking turns with the speed mode; a playing RZX blinks too,
 	// when nothing else has the slot. Recording the window, either is put on after
 	// the picture has been read (see paintEvent)
-	ownSign = recOsd();
-	if ((ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
+	ownSign = all ? recOsd() : osd_none;
+	if (all && (ownSign == osd_none) && (mode == osd_none) && comp->rzx.play)
 		ownSign = ((now / SIGN_BLINK_MS) & 1) ? osd_rzx_off : osd_rzx_play;
 	if ((ownSign != osd_none) && !vrec_wants_screen()) {
 		mode = ownSign;
@@ -3196,7 +3201,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 	}
 	int cornerWide = 0;		// what the bottom right corner takes from the messages
 // put halt counter
-	if (conf.led.halt) {
+	if (led.halt) {
 		snprintf(numbuf, sizeof(numbuf), " %d : %d ",comp->hCount, comp->fCount);
 		cornerWide = textWidth(numbuf) + 8;
 		drawText(&pnt, width() - cornerWide, lineBottom, numbuf);
@@ -3205,15 +3210,15 @@ void MainWin::drawIcons(QPainter& pnt) {
 // there to say a run was not on stock timings, and drops to the tick counter's
 // line when that is switched off. The status bar has it, when it is there
 	double clk = xspeed_clock();
-	if (conf.led.clock && osd && (fabs(clk - comp->cpuFrq) > 1e-6)) {
+	if (led.clock && osd && (fabs(clk - comp->cpuFrq) > 1e-6)) {
 		snprintf(numbuf, sizeof(numbuf), " %.6g MHz ", clk);
 		const int wide = textWidth(numbuf) + 8;
-		drawText(&pnt, width() - wide, conf.led.halt ? lineAbove : lineBottom, numbuf);
+		drawText(&pnt, width() - wide, led.halt ? lineAbove : lineBottom, numbuf);
 		cornerWide = qMax(cornerWide, wide);
 	}
 // put messages
-	if (conf.led.message && !osdLog.isDown()) {
-		osdLog.drawStack(pnt, osdFont, size(), lineBottom + textHeight(), cornerWide, conf.led.fade, widgetDpr(this));
+	if (led.message && !osdLog.isDown()) {
+		osdLog.drawStack(pnt, osdFont, size(), lineBottom + textHeight(), cornerWide, led.fade, widgetDpr(this));
 	} else {
 		osdLog.dropStack();		// the console has them
 	}
@@ -3223,7 +3228,7 @@ void MainWin::drawIcons(QPainter& pnt) {
 // the Watcher's values the user put over the picture, under all that comes by itself
 void MainWin::drawWatches(QPainter& pnt) {
 	const Video* vid = conf.zx->vid;
-	if (!conf.watchOsd || !watches_shown() || scrView.on || (vid->vsze.x <= 0) || (vid->vsze.y <= 0)) {
+	if (!conf.osdShow || !conf.watchOsd || !watches_shown() || scrView.on || (vid->vsze.x <= 0) || (vid->vsze.y <= 0)) {
 		osdWatch.gone();
 		return;
 	}
@@ -3240,7 +3245,7 @@ void MainWin::drawWatches(QPainter& pnt) {
 // the player's input, over the picture and under the indicators
 void MainWin::drawInputOsd(QPainter& pnt) {
 	InState st;
-	if (!conf.iosd.on || !frame_shown_input(&st)) return;
+	if (!conf.osdShow || !conf.iosd.on || !frame_shown_input(&st)) return;
 	// the picture may run a dot past the window's edge, see vid_upd_scale
 	inputOsd.paint(pnt, QRect(drawX, drawY, drawW, drawH) & rect(), st, widgetDpr(this));
 }
@@ -4689,6 +4694,8 @@ void MainWin::initMenuBar() {
 	initIosdMenu(viewMenu->addMenu("Input Overlay"));
 	watchOsdAct = cutAction(viewMenu, "Watches", XCUT_WATCHOSD);
 	watchOsdAct->setCheckable(true);
+	osdAct = cutAction(viewMenu, "Indicators and OSD", XCUT_OSD);
+	osdAct->setCheckable(true);
 
 	QMenu* help = new xMenu("Help", this);
 	helpMenu = help;
@@ -5118,7 +5125,7 @@ void MainWin::snowBoxEnd() {
 
 // Once per image, over the shaded picture; "for now" is never written, "don't show" is.
 void MainWin::snowNotice() {
-	if (!conf.led.snowNotice || snowNoted || snowBox) return;
+	if (!conf.osdShow || !conf.led.snowNotice || snowNoted || snowBox) return;	// hidden: when they are back
 	snowNoted = true;
 	snowFall->start();
 	snowBox = snow_notice_box(this, manual_url("ula-snow-floating-bus.html", "when-a-game-snows"), []() {
