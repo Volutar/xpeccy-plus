@@ -226,6 +226,26 @@ block 2: number 8, put 2, by our record 2, on another core 2; old file 2, older 
 block 3: number 10, put 3, by our record 3, on another core 3; old file 3, older than the record 3; another's 3
 block 4: number 15, put 4, by our record 4, on another core 4; old file 4, older than the record 4; another's 4
 block 5: number 17, put 5, by our record 5, on another core 5; old file 5, older than the record 5; another's 5
+== port_reads
+IN C,(C) / AND C, A #02 (High Steel's fire): keys, does not start, stops
+IN C,(C) / AND C / CP D, A #04 (High Steel, Jaws): keys, does not start, stops
+IN C,(C) / CPL / AND C, A #FD: keys, does not start, stops
+IN D,(C) / BIT 0,D (Starquake): keys, does not start, stops
+IN C,(C) / AND C, A #40: ear, starts, keeps
+IN C,(C) / CPL / AND C, A #BF: ear, starts, keeps
+IN E,(C) / BIT 6,E: ear, starts, keeps
+IN C,(C) / AND D, D #40: other, does not start, stops
+IN D,(C) / AND D, A #FF (Joe Blade's half-rows ANDed): other, does not start, stops
+IN E,(C) / LD D,A / BIT 6,D: other, does not start, stops
+IN F,(C) / AND C: other, does not start, stops
+IN F,(C) / BIT 0,(HL): other, does not start, stops
+IN F,(C) / BIT 0,A: keys, does not start, stops
+IN A,(#FE) / AND L, L #01 (Joe Blade 2): keys, does not start, stops
+IN A,(#FE) / CPL / AND E, E #10 (The Last Mission): keys, does not start, stops
+IN A,(C) / AND D, D #40: ear, starts, keeps
+IN A,(#FE) / LD C,A / BIT 3,C (Fred): keys, does not start, stops
+IN A,(#FE) / AND #3F (St. Dragon): keys, does not start, stops
+IN A,(#FE) / BIT 6,A: ear, starts, keeps
 == bounds
 cut26.tzx: error 0, 1 blocks, 3257 signals, pulses 0E9A1E49
 pauseloop.tzx: error 0, 1 blocks, 240000 signals, pulses 91CB97C5

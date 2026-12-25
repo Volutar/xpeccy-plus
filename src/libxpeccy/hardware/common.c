@@ -441,6 +441,22 @@ int zx_rom_code(Computer* comp, int pc) {
 	return mem_get_page(comp->mem, pc)->type == MEM_ROM;
 }
 
+// The register the IN before pc wrote, as opcodes number them (B 0 .. L 5, A 7):
+// IN r,(C) writes r, IN F,(C) only the flags (6), IN A,(n) and the rest A.
+static int zx_in_dst(Computer* comp, int pc) {
+	int op = memRd(comp->mem, (pc - 1) & 0xffff) & 0xff;
+	if (((memRd(comp->mem, (pc - 2) & 0xffff) & 0xff) == 0xed) && ((op & 0xc7) == 0x40))
+		return (op >> 3) & 7;
+	return 7;
+}
+
+// The same register as tapDetectLoader numbers them (A 0, B..L 1..6), or -1 for
+// IN F,(C) (OTLA's edge loop, counting in A)
+static int zx_in_reg(Computer* comp, int pc) {
+	static const signed char reg[8] = {1, 2, 3, 4, 5, 6, -1, 0};
+	return reg[zx_in_dst(comp, pc)];
+}
+
 // What the code right after an IN from #FE looks at: the ear bit (AND #40,
 // BIT 6,A, RRA and AND #20, maybe XOR C between), which is a loader, else the
 // key bits alone (AND with bits 0-4, or any mask without bit 6 before a rotate
@@ -449,27 +465,39 @@ int zx_rom_code(Computer* comp, int pc) {
 // wins: a loader may test for BREAK first (BIT 0,A, AND #40, the edge loop's
 // RRA / RET NC before its XOR C / AND #20). A CALL, JP or JR right after the IN
 // is followed: the bits are tested where it goes (Havoc's key scan calls its
-// BIT 0,A .. BIT 4,A). An AND r right after the IN is the same test with its
+// BIT 0,A .. BIT 4,A). An AND r right after an IN to A is the same test with its
 // mask in a register, read as it stands (Joe Blade 2's AND L, Kat Trap's AND D:
 // a key bit each), and so is a CPL then AND r: CPL leaves every bit where it is
 // (The Last Mission's LD A,D / IN / CPL / AND E). A byte copied by LD r,A right
-// after the IN is tested in r as in A: BIT n,r (Fred's menu, LD C,A / BIT 3,C).
+// after the IN is tested in r as in A: BIT n,r (Fred's menu, LD C,A / BIT 3,C),
+// and so is one IN r,(C) reads into r (Starquake's IN D,(C) / BIT 0,D).
 // pc is the address after the IN.
 int zx_in_use(Computer* comp, int pc) {
 	unsigned char b[9];
 	int and20 = 0;
 	int op = memRd(comp->mem, pc & 0xffff) & 0xff;
-	int reg = 7;		// the register the byte read is tested in: A, or the one LD r,A copies it to
-	if ((op & 0xc7) == 0x47 && (op != 0x77) && (op != 0x7f))
+	int dst = zx_in_dst(comp, pc);
+	int inA = (dst == 7);
+	// the register the byte read is tested in: the IN's, or the one LD r,A copies it to
+	int reg = (dst == 6) ? 7 : dst;
+	if (inA && ((op & 0xc7) == 0x47) && (op != 0x77) && (op != 0x7f))
 		reg = (op >> 3) & 7;
-	if (op == 0x2f)
+	int cpl = (op == 0x2f);
+	if (cpl)
 		op = memRd(comp->mem, (pc + 1) & 0xffff) & 0xff;
 	if (((op & 0xf8) == 0xa0) && (op != 0xa6) && (op != 0xa7)) {
 		CPU* cpu = comp->cpu;
 		int regs[6] = {cpu->regB, cpu->regC, cpu->regD, cpu->regE, cpu->regH, cpu->regL};
-		int mask = regs[op & 7] & 0xff;
-		if (mask & 0x40) return ZX_IN_EAR;
-		if (mask && !(mask & 0xe0)) return ZX_IN_KEYS;
+		int mask = 0;
+		// after IN r,(C) the byte is in r and A holds the mask (High Steel's LD A,#02 /
+		// IN C,(C) / AND C), or the half-rows ANDed so far, #FF to begin with (Joe
+		// Blade's IN D,(C) / AND D): there the ear's mask is one without key bits
+		if (inA)
+			mask = regs[op & 7];
+		else if (dst == (op & 7))
+			mask = cpl ? ~cpu->regA : cpu->regA;
+		if ((mask & 0x40) && (inA || !(mask & 0x1f))) return ZX_IN_EAR;
+		if ((mask & 0x1f) && !(mask & 0xe0)) return ZX_IN_KEYS;
 	}
 	if ((op == 0xcd) || (op == 0xc3)) {
 		pc = (memRd(comp->mem, (pc + 1) & 0xffff) & 0xff) | ((memRd(comp->mem, (pc + 2) & 0xffff) & 0xff) << 8);
@@ -503,17 +531,6 @@ int zx_in_use(Computer* comp, int pc) {
 		if ((x == 0x1f) && !and20 && ((y == 0x30) || (y == 0x38) || ((y & 0xf7) == 0xd2) || ((y & 0xf7) == 0xd0)))
 			return ZX_IN_KEYS;
 	}
-	return 0;
-}
-
-// The register the IN before pc wrote, as tapDetectLoader numbers them (A 0,
-// B..L 1..6), or -1: IN r,(C) writes r, IN F,(C) only the flags (OTLA's edge
-// loop, counting in A), IN A,(n) and the rest A.
-static int zx_in_reg(Computer* comp, int pc) {
-	static const signed char reg[8] = {1, 2, 3, 4, 5, 6, -1, 0};
-	int op = memRd(comp->mem, (pc - 1) & 0xffff) & 0xff;
-	if (((memRd(comp->mem, (pc - 2) & 0xffff) & 0xff) == 0xed) && ((op & 0xc7) == 0x40))
-		return reg[(op >> 3) & 7];
 	return 0;
 }
 
