@@ -441,6 +441,15 @@ int zx_rom_code(Computer* comp, int pc) {
 	return mem_get_page(comp->mem, pc)->type == MEM_ROM;
 }
 
+// The register the IN before pc wrote, as opcodes number them (B 0 .. L 5, A 7):
+// IN r,(C) writes r, IN F,(C) only the flags (6), IN A,(n) and the rest A.
+static int zx_in_dst(Computer* comp, int pc) {
+	int op = memRd(comp->mem, (pc - 1) & 0xffff) & 0xff;
+	if (((memRd(comp->mem, (pc - 2) & 0xffff) & 0xff) == 0xed) && ((op & 0xc7) == 0x40))
+		return (op >> 3) & 7;
+	return 7;
+}
+
 // What the code right after an IN from #FE looks at: the ear bit (AND #40,
 // BIT 6,A, RRA and AND #20, maybe XOR C between), which is a loader, else the
 // key bits alone (AND with bits 0-4, or any mask without bit 6 before a rotate
@@ -454,20 +463,29 @@ int zx_rom_code(Computer* comp, int pc) {
 // a key bit each), and so is a CPL then AND r: CPL leaves every bit where it is
 // (The Last Mission's LD A,D / IN / CPL / AND E). A byte copied by LD r,A right
 // after the IN is tested in r as in A: BIT n,r (Fred's menu, LD C,A / BIT 3,C).
+// IN r,(C) leaves the byte in r: BIT n,r tests it there (Starquake's BIT 0,D),
+// and in an AND r it is A that holds the mask (High Steel's LD A,#02 /
+// IN C,(C) / AND C).
 // pc is the address after the IN.
 int zx_in_use(Computer* comp, int pc) {
 	unsigned char b[9];
 	int and20 = 0;
 	int op = memRd(comp->mem, pc & 0xffff) & 0xff;
-	int reg = 7;		// the register the byte read is tested in: A, or the one LD r,A copies it to
-	if ((op & 0xc7) == 0x47 && (op != 0x77) && (op != 0x7f))
+	int dst = zx_in_dst(comp, pc);
+	int reg = (dst == 6) ? 7 : dst;		// the register the byte read is tested in: the IN's, or the one LD r,A copies it to
+	int cpl = (op == 0x2f);
+	if ((dst == 7) && ((op & 0xc7) == 0x47) && (op != 0x77) && (op != 0x7f))
 		reg = (op >> 3) & 7;
-	if (op == 0x2f)
+	if (cpl)
 		op = memRd(comp->mem, (pc + 1) & 0xffff) & 0xff;
 	if (((op & 0xf8) == 0xa0) && (op != 0xa6) && (op != 0xa7)) {
 		CPU* cpu = comp->cpu;
 		int regs[6] = {cpu->regB, cpu->regC, cpu->regD, cpu->regE, cpu->regH, cpu->regL};
-		int mask = regs[op & 7] & 0xff;
+		int mask = 0;
+		if (dst == 7)
+			mask = regs[op & 7] & 0xff;
+		else if (dst == (op & 7))
+			mask = (cpl ? ~cpu->regA : cpu->regA) & 0xff;
 		if (mask & 0x40) return ZX_IN_EAR;
 		if (mask && !(mask & 0xe0)) return ZX_IN_KEYS;
 	}
@@ -506,15 +524,11 @@ int zx_in_use(Computer* comp, int pc) {
 	return 0;
 }
 
-// The register the IN before pc wrote, as tapDetectLoader numbers them (A 0,
-// B..L 1..6), or -1: IN r,(C) writes r, IN F,(C) only the flags (OTLA's edge
-// loop, counting in A), IN A,(n) and the rest A.
+// ... as tapDetectLoader numbers them (A 0, B..L 1..6), or -1 for IN F,(C)
+// (OTLA's edge loop, counting in A)
 static int zx_in_reg(Computer* comp, int pc) {
 	static const signed char reg[8] = {1, 2, 3, 4, 5, 6, -1, 0};
-	int op = memRd(comp->mem, (pc - 1) & 0xffff) & 0xff;
-	if (((memRd(comp->mem, (pc - 2) & 0xffff) & 0xff) == 0xed) && ((op & 0xc7) == 0x40))
-		return reg[(op >> 3) & 7];
-	return 0;
+	return reg[zx_in_dst(comp, pc)];
 }
 
 // what a #FE read owes the tape, for a machine whose port handler is its own

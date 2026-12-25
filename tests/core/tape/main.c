@@ -14,6 +14,8 @@
 //	tapsave_numbers test.pzx saved as a .tap: numbered one to one, and changed, by our count
 //	szx_tape	num.tzx in an .szx at each block: the number written and the block a
 //			load puts it at: ours, on another core, older ones, another's
+//	port_reads	the code around an IN from #FE: what it is taken for, and if such a loop
+//			starts a stopped tape and keeps a playing one
 //	bounds		mkbounds.py's images: each crafted one as read, the random ones folded
 //			into a line; any that took over 2 s named
 //
@@ -27,6 +29,8 @@
 #include "spectrum.h"
 #include "filetypes/filetypes.h"
 #include "filetypes/szx.h"
+#include "cpu/Z80/z80.h"
+#include "hardware/hardware.h"
 
 #define CPU_HZ	3500000.0
 #define POLL_T	16
@@ -565,6 +569,73 @@ static void bounds(const char* dir) {
 	printf("files over the caps: %d\n", over);
 }
 
+// The IN and what follows it at #8000, read every 134 T with the registers as given
+static void port_reads(const char* dir) {
+	static const struct {
+		const char* what;
+		int in;			// bytes of the IN itself
+		unsigned char code[12];
+		unsigned char regs[7];	// A B C D E H L after the IN
+	} rows[] = {
+		// keys, the mask in A and the byte in the register read into
+		{"IN C,(C) / AND C, A #02 (High Steel's fire)", 2, {0xed, 0x48, 0xa1, 0xfe, 0x01, 0xc9}, {0x02, 0xbf, 0xfe, 0x01, 0x00, 0x6b, 0xcd}},
+		{"IN C,(C) / AND C / CP D, A #04 (High Steel, Jaws)", 2, {0xed, 0x48, 0xa1, 0xba, 0xcb, 0x13}, {0x04, 0xfe, 0xff, 0x01, 0x00, 0x66, 0x34}},
+		{"IN D,(C) / AND D, A #01 (Joe Blade)", 2, {0xed, 0x50, 0xa2, 0x01, 0xfe, 0x7f}, {0x01, 0xdf, 0xfe, 0xff, 0x00, 0x00, 0x00}},
+		{"IN C,(C) / CPL / AND C, A #FD", 2, {0xed, 0x48, 0x2f, 0xa1, 0xc9}, {0xfd, 0xbf, 0xff, 0x00, 0x00, 0x00, 0x00}},
+		{"IN D,(C) / BIT 0,D (Starquake)", 2, {0xed, 0x50, 0xcb, 0x42, 0x20, 0x02}, {0x00, 0xfe, 0xfe, 0xff, 0x00, 0x00, 0x00}},
+		// the ear the same way
+		{"IN C,(C) / AND C, A #40", 2, {0xed, 0x48, 0xa1, 0xb8, 0x28, 0xfa}, {0x40, 0x7f, 0xbf, 0x00, 0x00, 0x00, 0x00}},
+		{"IN C,(C) / CPL / AND C, A #BF", 2, {0xed, 0x48, 0x2f, 0xa1, 0xc9}, {0xbf, 0x7f, 0xbf, 0x00, 0x00, 0x00, 0x00}},
+		{"IN E,(C) / BIT 6,E", 2, {0xed, 0x58, 0xcb, 0x73, 0x28, 0xfa}, {0x00, 0x7f, 0xfe, 0x00, 0xbf, 0x00, 0x00}},
+		// no test of the byte
+		{"IN C,(C) / AND D, D #40", 2, {0xed, 0x48, 0xa2, 0xc9}, {0x02, 0xbf, 0xfe, 0x40, 0x00, 0x00, 0x00}},
+		{"IN F,(C) / AND C", 2, {0xed, 0x70, 0xa1, 0xc9}, {0x02, 0xbf, 0xfe, 0x00, 0x00, 0x00, 0x00}},
+		// IN A: the mask in the register, the byte in A or its copy
+		{"IN A,(#FE) / AND L, L #01 (Joe Blade 2)", 2, {0xdb, 0xfe, 0xa5, 0xc9}, {0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01}},
+		{"IN A,(#FE) / CPL / AND E, E #10 (The Last Mission)", 2, {0xdb, 0xfe, 0x2f, 0xa3, 0xc9}, {0xff, 0x00, 0x00, 0xfe, 0x10, 0x00, 0x00}},
+		{"IN A,(C) / AND D, D #40", 2, {0xed, 0x78, 0xa2, 0xc9}, {0xff, 0x7f, 0xfe, 0x40, 0x00, 0x00, 0x00}},
+		{"IN A,(#FE) / LD C,A / BIT 3,C (Fred)", 2, {0xdb, 0xfe, 0x4f, 0xcb, 0x59}, {0xff, 0x00, 0xff, 0x00, 0x00, 0x00, 0x00}},
+		{"IN A,(#FE) / AND #3F (St. Dragon)", 2, {0xdb, 0xfe, 0xe6, 0x3f, 0xfe, 0x3f}, {0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+		{"IN A,(#FE) / BIT 6,A", 2, {0xdb, 0xfe, 0xcb, 0x77, 0x28, 0xfa}, {0xbf, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+	};
+	static const char* kinds[] = {"other", "ear", "keys"};
+	printf("== port_reads\n");
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		Computer* comp = load(dir, "test.tap");
+		if (!comp) return;
+		CPU* cpu = comp->cpu;
+		const unsigned char* r = rows[i].regs;
+		for (int n = 0; n < 12; n++) memWr(comp->mem, 0x8000 + n, rows[i].code[n]);
+		int pc = 0x8000 + rows[i].in;
+		cpu->regPC = pc;
+		cpu->regA = r[0];
+		cpu->regB = r[1];
+		cpu->regC = r[2];
+		cpu->regD = r[3];
+		cpu->regE = r[4];
+		cpu->regH = r[5];
+		cpu->regL = r[6];
+		comp->tape->detectOn = 1;
+		int started = 0, kept = 0;
+		for (int on = 0; on < 2; on++) {
+			if (on) {
+				tapPlay(comp->tape);
+				comp->tape->volPlay = 0xff;	// a pulse: a key scan does not stop a pause
+			} else {
+				tapStop(comp->tape);
+			}
+			for (int n = 0; n < 1100; n++) {	// two frames
+				comp->tickCount += 134;
+				zx_tape_detect(comp);
+				if (!on) started |= comp->tape->on;
+			}
+			if (on) kept = comp->tape->on;
+		}
+		printf("%s: %s, %s, %s\n", rows[i].what, kinds[zx_in_use(comp, pc)], started ? "starts" : "does not start", kept ? "keeps" : "stops");
+		compDestroy(comp);
+	}
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: tape-bench <folder written by mktape.py>\n");
@@ -606,6 +677,7 @@ int main(int argc, char** argv) {
 	}
 	tap_numbers(dir);
 	szx_tape(dir);
+	port_reads(dir);
 	bounds(dir);
 	fflush(stdout);
 	return 0;
