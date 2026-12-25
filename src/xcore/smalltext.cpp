@@ -6,6 +6,7 @@
 #ifndef STXT_LAB
 #include <QFile>
 #include "xcore.h"
+#include "../libxpeccy/xlog.h"
 #endif
 
 #define STXT_W		256
@@ -1224,7 +1225,8 @@ xSmallText* stxt_new() {
 		QFile file(files[i]);
 		if (!file.open(QIODevice::ReadOnly)) continue;
 		QByteArray data = file.readAll();
-		st->load((const unsigned char*)data.constData(), data.size());
+		if (!st->load((const unsigned char*)data.constData(), data.size()))
+			xlog(XLG_VIDEO, XLL_WARN, "crisp text: twins library %s not loaded", files[i]);
 	}
 	return st;
 }
