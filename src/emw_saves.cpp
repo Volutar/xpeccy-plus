@@ -9,6 +9,7 @@
 #include "xcore/arcpath.h"
 #include "xcore/saves.h"
 #include "libxpeccy/filetypes/filetypes.h"
+#include "xcore/fileput.h"
 #include "xgui/savehistory.h"
 
 #include <QDesktopServices>
@@ -60,7 +61,7 @@ int MainWin::saveState(int kind, QString* file) {
 	QString path = dir.isEmpty() ? QString() : saves_new_path(dir, kind);
 	int res = quick_save(conf.zx, path);
 	if (res == 2) {
-		if (!pic.isNull()) pic.save(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".png", "PNG");
+		if (!pic.isNull()) file_put_image(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".png", pic, "PNG");
 		saves_trim(dir, kind, save_keep(kind));
 		if (file) *file = path;
 	}
@@ -128,21 +129,22 @@ void MainWin::quickUndo() {
 // An autosave, on exit or every few minutes: into the folder of the game, or
 // of the machine, as a quick save goes; the config says which is the last
 // session
-void MainWin::autoSave(int kind) {
-	if (scrView.on || !szxCanSave(conf.zx)) return;	// its picture would be the screen viewed
+bool MainWin::autoSave(int kind) {
+	if (scrView.on || !szxCanSave(conf.zx)) return true;	// its picture would be the screen viewed
 	QImage pic = save_picture();
 	QString dir = saves_dir(true);
-	if (dir.isEmpty()) return;
+	if (dir.isEmpty()) return false;
 	QString path = saves_new_path(dir, kind);
-	if (quick_save(conf.zx, path) != 2) return;
-	if (!pic.isNull()) pic.save(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".png", "PNG");
+	if (quick_save(conf.zx, path) != 2) return false;
+	if (!pic.isNull()) file_put_image(QFileInfo(path).path() + "/" + QFileInfo(path).completeBaseName() + ".png", pic, "PNG");
 	saves_trim(dir, kind, save_keep(kind));
 	conf.saves.last = path;
 	osdLog.say(save_full("autosave", path), OSDL_MESSAGE);
+	return true;
 }
 
-void MainWin::exitSave() {
-	if (conf.saves.exitOn) autoSave(SAVE_EXIT);
+bool MainWin::exitSave() {
+	return !conf.saves.exitOn || autoSave(SAVE_EXIT);
 }
 
 // every 0.2 s from the window's timer: running time only, so a pause, a menu
@@ -156,7 +158,7 @@ void MainWin::timedSave(int ms) {
 	timedMs += ms;
 	if (timedMs < conf.saves.timedMin * 60000LL) return;
 	timedMs = 0;
-	autoSave(SAVE_TIMED);
+	if (!autoSave(SAVE_TIMED)) setMessage(" can't autosave ");
 }
 
 // the last autosave; that one deleted, the newest left of any game

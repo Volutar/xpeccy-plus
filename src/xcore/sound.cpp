@@ -1356,7 +1356,8 @@ std::string sndGetOutputName() {
 	return res;
 }
 
-static void snd_wav_close_now();
+static int snd_wav_close_now();
+static std::atomic<bool> wavFailed(false);
 
 void setOutput(const char* name) {
 	std::lock_guard<std::recursive_mutex> lk(sndWork);
@@ -1377,7 +1378,7 @@ void setOutput(const char* name) {
 	// rather than play back at the wrong speed from this point on
 	if (conf.snd.wavfile && (conf.snd.rate != wavRate)) {
 		xlog(XLG_SOUND, XLL_INFO, "WAV output stopped: rate is now %i Hz", conf.snd.rate);
-		snd_wav_close_now();
+		if (snd_wav_close_now() != ERR_OK) wavFailed = true;
 	}
 }
 
@@ -1863,24 +1864,34 @@ wavHead wav_prepare(unsigned int rate, unsigned short chans) {
 	return hd;
 }
 
-static void snd_wav_close_now() {
+bool snd_wav_news() {
+	return wavFailed.exchange(false);
+}
+
+static int snd_wav_close_now() {
+	int res = ERR_OK;
 	if (conf.snd.wavfile) {
-		int sz = ftell(conf.snd.wavfile);			// file size
+		if (ferror(conf.snd.wavfile)) res = ERR_CANT_WRITE;
+		fseek(conf.snd.wavfile, 0, SEEK_END);		// what a full disk took, not what was given
+		int sz = ftell(conf.snd.wavfile);
 		fseek(conf.snd.wavfile, 4, SEEK_SET);
 		fputi(sz - 8, conf.snd.wavfile);
 		fseek(conf.snd.wavfile, sizeof(wavHead) - 4, SEEK_SET);
 		fputi(sz - sizeof(wavHead), conf.snd.wavfile);
-		fclose(conf.snd.wavfile);
+		if (ferror(conf.snd.wavfile)) res = ERR_CANT_WRITE;
+		if (fclose(conf.snd.wavfile)) res = ERR_CANT_WRITE;
 		conf.snd.wavfile = NULL;
 		conf.snd.wavout = 0;
 	}
+	return res;
 }
 
 // what was handed to the sound thread before the call goes in, nothing after it
-void snd_wav_close() {
+int snd_wav_close() {
 	snd_sync_wait();
 	std::lock_guard<std::recursive_mutex> lk(sndWork);
-	snd_wav_close_now();
+	const int res = snd_wav_close_now();
+	return wavFailed.exchange(false) ? ERR_CANT_WRITE : res;	// stopped by the sound thread, not told yet
 }
 
 int snd_wav_open(const char* path) {
@@ -1894,7 +1905,7 @@ int snd_wav_open(const char* path) {
 		conf.snd.wavout = 1;
 		wavRate = conf.snd.rate;
 	} else {
-		res = ERR_CANT_OPEN;
+		res = ERR_CANT_WRITE;
 	}
 	return res;
 }
@@ -1904,6 +1915,11 @@ void snd_wav_write(sndPair lev) {
 		// the same S16LE the live output gets, not just the top byte
 		fputw(lev.left & 0xffff, conf.snd.wavfile);
 		fputw(lev.right & 0xffff, conf.snd.wavfile);
+		if (ferror(conf.snd.wavfile)) {		// a full disk: what is there stays, a whole WAV
+			xlog(XLG_SOUND, XLL_ERROR, "WAV output stopped: can't write the file");
+			snd_wav_close_now();
+			wavFailed = true;
+		}
 	}
 }
 

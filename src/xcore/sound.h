@@ -142,7 +142,8 @@ void sndAutoTick(long long);
 
 int snd_wav_open(const char*);
 wavHead wav_prepare(unsigned int rate, unsigned short chans);
-void snd_wav_close();
+int snd_wav_close();		// ERR_OK, or ERR_CANT_WRITE: the file is cut
+bool snd_wav_news();		// true once when it was stopped by a write that failed
 void snd_wav_write(sndPair);
 
 std::string sndGetName();

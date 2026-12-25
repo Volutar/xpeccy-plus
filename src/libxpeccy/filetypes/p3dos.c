@@ -221,18 +221,9 @@ int p3_save_raw(Floppy* flp, p3Disk* dsk, p3File* f, const char* dir) {
 		err = ERR_TRD_SNF;
 	} else {
 		char* path = disk_host_path(dir, f->name, f->ext);
-		FILE* file = path ? fopen(path, "wb") : NULL;
+		int bare = f->hdr && (got >= f->len + 128);
+		err = path ? fout_put(path, bare ? buf + 128 : buf, bare ? f->len : got, 0) : ERR_CANT_OPEN;
 		free(path);
-		if (!file) {
-			err = ERR_CANT_OPEN;
-		} else {
-			if (f->hdr && (got >= f->len + 128)) {
-				fwrite(buf + 128, f->len, 1, file);
-			} else {
-				fwrite(buf, got, 1, file);
-			}
-			fclose(file);
-		}
 	}
 	free(buf);
 	return err;

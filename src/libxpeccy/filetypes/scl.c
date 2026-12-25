@@ -142,17 +142,5 @@ int saveSCL(Computer* comp, const char* name, int drv) {
 	putint(dptr, j);
 	dptr += 4;
 
-	FILE* file = fopen(name, "wb");
-	if (!file) {
-		free(img);
-		return ERR_CANT_OPEN;
-	}
-	fwrite((char*)img, dptr-img, 1, file);
-	fclose(file);
-	free(img);
-
-	flp_set_path(flp, name);
-	flp->changed = 0;
-
-	return ERR_OK;
+	return disk_save_img(flp, name, img, dptr - img);
 }

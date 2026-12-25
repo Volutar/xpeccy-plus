@@ -5,6 +5,7 @@
 #include "xcore.h"
 #include "../filer.h"
 #include "../libxpeccy/xlog.h"
+#include "fileput.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -144,9 +145,8 @@ static QString saves_folder_name(const QJsonObject& obj) {
 }
 
 static void saves_json_write(const QString& dir, const QJsonObject& obj) {
-	QFile file(dir + "/game.json");
-	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-		file.write(QJsonDocument(obj).toJson());
+	if (!file_put(dir + "/game.json", QJsonDocument(obj).toJson()))
+		xlog(XLG_FILE, XLL_WARN, "can't write game.json in %s", dir.toLocal8Bit().constData());
 }
 
 void game_set(const QString& image) {

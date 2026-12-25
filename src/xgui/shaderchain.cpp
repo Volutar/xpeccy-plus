@@ -1,6 +1,7 @@
 #include "shaderchain.h"
 
 #include "../libxpeccy/xlog.h"
+#include "../xcore/fileput.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -10,7 +11,6 @@
 #include <QImage>
 #include <QOpenGLContext>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 #include <algorithm>
 #include <cmath>
@@ -745,10 +745,7 @@ void xGlProgram::saveBinary() {
 	memcpy(data.data() + 8, &l32, 4);
 	data.truncate(12 + got);
 	QDir().mkpath(caps->cacheDir);
-	QSaveFile out(caps->cacheDir + "/" + QString::fromLatin1(key) + ".bin");
-	if (!out.open(QFile::WriteOnly)) return;
-	out.write(data);
-	out.commit();
+	file_put(caps->cacheDir + "/" + QString::fromLatin1(key) + ".bin", data);
 }
 
 void xGlProgram::build(bool wait) {

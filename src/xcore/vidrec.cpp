@@ -1195,6 +1195,7 @@ void vrWriter::run() {
 		fwrite(&hd, sizeof(wavHead), 1, wav);
 	}
 	unsigned long long wavBytes = 0;
+	bool wavOk = true;
 	long long frames = 0;
 	vrecFit fit;
 	fit.frame = frameSmp;
@@ -1249,7 +1250,11 @@ void vrWriter::run() {
 				}
 			}
 			if (!abuf.empty()) {
-				fwrite(abuf.data(), 2, abuf.size(), wav);
+				if (fwrite(abuf.data(), 2, abuf.size(), wav) != abuf.size()) {
+					ok = false;
+					wavOk = false;
+					vr_fail(" video: cannot write to its folder ");
+				}
 				wavBytes += abuf.size() * 2;
 			}
 			// the picture, as many times as it lasts; Crisp Text by a reader of this thread's own
@@ -1276,7 +1281,7 @@ void vrWriter::run() {
 			tail = (tail + enc.readAllStandardError()).right(VR_TAIL);
 			if (!ok || (enc.state() != QProcess::Running)) {
 				ok = false;
-				vr_fail(" video: FFmpeg stopped, see the log ");
+				if (wavOk) vr_fail(" video: FFmpeg stopped, see the log ");
 			}
 		}
 		delete job;
@@ -1291,7 +1296,12 @@ void vrWriter::run() {
 		fputi(big ? 0xffffffff : (unsigned)(wavBytes + sizeof(wavHead) - 8), wav);
 		fseek(wav, sizeof(wavHead) - 4, SEEK_SET);
 		fputi(big ? 0xffffffff : (unsigned)wavBytes, wav);
-		fclose(wav);
+		const bool cut = ferror(wav);
+		if (fclose(wav) || cut) wavOk = false;
+	}
+	if (ok && !wavOk) {
+		ok = false;
+		vr_say(" video: cannot write to its folder ");
 	}
 	bool encOk = ok && (enc.exitStatus() == QProcess::NormalExit) && (enc.exitCode() == 0);
 	if (ok && !encOk)
@@ -1330,7 +1340,7 @@ void vrWriter::run() {
 			vr_kept(cmd, " video: putting the sound in failed, parts kept ");
 		}
 	} else if (frames > 0) {
-		vr_kept(cmd, " video: FFmpeg failed, parts kept ");
+		vr_kept(cmd, wavOk ? " video: FFmpeg failed, parts kept " : " video: cannot write to its folder, parts kept ");
 	} else {
 		QFile::remove(cmd.tmpVideo);
 		QFile::remove(cmd.tmpAudio);

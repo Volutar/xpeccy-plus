@@ -1,6 +1,7 @@
 #include "sdcard.h"
 #include "fatfile.h"
 #include "xlog.h"
+#include "fileout.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -247,7 +248,7 @@ unsigned long long sdc_dir_print(SDCard* sdc) {
 	return sdc->image ? fat_dir_print(sdc_fat_sector, sdc) : 0;
 }
 
-// 0 when the sector was refused: a folder that would not take it
+// 0 when the sector was refused: a folder or an image file that would not take it
 int sdcWrSector(SDCard* sdc) {
 //	printf("SDC write sector %i\n",sdc->addr);
 	x_media_wanted += x_media_spec;
@@ -269,9 +270,8 @@ int sdcWrSector(SDCard* sdc) {
 		return 1;
 	}
 	if ((sdc->addr < sdc->maxlba) && sdc->file) {
-		x_fseek(sdc->file, (long long)sdc->addr << 9, SEEK_SET);
 		x_media_writes++;
-		fwrite(sdc->buf.data + 1,512,1,sdc->file);
+		if (!x_sector_put(sdc->file, (long long)sdc->addr << 9, sdc->buf.data + 1, 512, XMF_SDC, sdc->image)) return 0;
 		if (sdc_written) sdc_written(sdc, sdc->addr);
 	}
 	return 1;

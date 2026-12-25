@@ -414,8 +414,9 @@ int saveWAVopt(Computer* comp, const char* name, wavExport* opt) {
 	if (o.lead < 0) o.lead = 0;
 	if (o.tail < 0) o.tail = 0;
 	if (o.rate < 1) o.rate = wav_pick_rate(tap);
-	FILE* file = fopen(name, "wb");
-	if (!file) return ERR_CANT_OPEN;
+	xFileOut out;
+	FILE* file = fout_open(&out, name, 0);
+	if (!file) return ERR_CANT_WRITE;
 
 	wavHead hd;
 	memcpy(hd.chunkId, "RIFF", 4);
@@ -479,9 +480,8 @@ int saveWAVopt(Computer* comp, const char* name, wavExport* opt) {
 	fputi((int)(sz + sizeof(wavHead) - 8), file);
 	fseek(file, sizeof(wavHead) - 4, SEEK_SET);	// data size
 	fputi((int)sz, file);
-	fclose(file);
 	free(wp);
-	return ERR_OK;
+	return fout_close(&out);
 }
 
 int saveWAV(Computer* comp, const char* name, int drv) {

@@ -707,12 +707,7 @@ bool MainWin::varSave() {
 	}
 	cmdSave.stop();
 	cmdDirty = false;
-	try {
-		saveConfig();
-	} catch (...) {
-		return false;
-	}
-	return true;
+	return saveConfig();
 }
 
 // ----------------------------------------------------------------- the Console

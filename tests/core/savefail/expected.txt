@@ -1,0 +1,120 @@
+== trd
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+the disk still changed, its name kept: ok
+saved elsewhere: ok
+the disk saved, the new name its own: ok
+saved over the old file, the same: ok
+== scl
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+the disk still changed, its name kept: ok
+saved elsewhere: ok
+the disk saved, the new name its own: ok
+saved over the old file, the same: ok
+== udi
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+the disk still changed, its name kept: ok
+saved elsewhere: ok
+the disk saved, the new name its own: ok
+saved over the old file, the same: ok
+== dsk
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+the disk still changed, its name kept: ok
+saved elsewhere: ok
+the disk saved, the new name its own: ok
+saved over the old file, the same: ok
+== hfe
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+the disk still changed, its name kept: ok
+saved elsewhere: ok
+the disk saved, the new name its own: ok
+saved over the old file, the same: ok
+== tap
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+the tape still changed, its name kept: ok
+saved elsewhere: ok
+the tape saved, the new name its own: ok
+saved over the old file, the same: ok
+== wav
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== sna
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== z80
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== szx
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== hobeta
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== heatmap
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== eeprom
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok
+== files off a disk
+raw: an error, the old file whole: ok
+Hobeta: an error, the old file whole: ok
+both saved: ok
+== file/names
+a name taken beside it: saved: ok
+...and that file left alone: ok
+a folder that is not there: an error: ok
+a new file not written: an error, nothing left: ok
+a new file has its name only when whole: ok
+open in another program: saved: ok
+...and a shorter one: ok
+a read-only file: an error, as it was: ok
+a link: its file saved, the link and the mode kept: ok
+a folder that takes no new files: saved over the old file: ok
+a file with two names: still one: ok
+no room to write over: an error, as it was: ok
+a path past MAX_PATH: saved: ok
+== sector/hdd
+taken: no error: ok
+not taken: the drive says so: ok
+== sector/sd
+taken: no error: ok
+not taken: the card says so: ok
+== sna48
+an error: ok
+the old file whole: ok
+nothing beside it: ok
+saved elsewhere: ok
+saved over the old file, the same: ok

@@ -49,6 +49,8 @@ before that point is upstream's history and is not repeated here.
 
 ### Fixed
 
+- **Saving to a full or missing disk** now shows an error and leaves the old file whole. Before,
+  Xpeccy+ could say the file was saved, close, and leave it cut short.
 - **Netplay**:
   - A tape the host records on or edits now changes for the guests too. Before, they were
     disconnected.

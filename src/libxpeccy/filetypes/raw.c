@@ -109,13 +109,9 @@ int saveRawFile(Floppy* flp, int num, const char* dir) {
 	if (!diskGetSectorsData(flp,dsc.trk, dsc.sec+1, buf, dsc.slen)) return ERR_TRD_SNF;
 	const char ext[2] = {(char)dsc.ext, 0};
 	char* path = disk_host_path(dir, (const char*)dsc.name, ext);
-	FILE* file = path ? fopen(path, "wb") : NULL;
-	free(path);
-	if (!file) return ERR_CANT_OPEN;
 	int len = trd_file_len(&dsc, buf, NULL);
 	if (len < 0) len = dsc.slen << 8;		// joined: all of its sectors
-	fwrite((char*)buf, len, 1, file);
-	fclose(file);
-
-	return ERR_OK;
+	int err = path ? fout_put(path, buf, len, 0) : ERR_CANT_OPEN;
+	free(path);
+	return err;
 }

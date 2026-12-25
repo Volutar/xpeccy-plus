@@ -238,6 +238,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void folderAsk();		// the first write to a folder asks before the folder changes
 		void slowHint();		// the computer falls behind: Frame skip offered, once a run
 		void nextCard(bool asked = false);		// the Next's own card: made from System/Next, or one the user has
+		void writeNews();		// settings, an HDD or SD card image, the sound's WAV that could not be written
 		void folderNews();		// says once when a folder could not take what the machine wrote
 		void esxCheck();		// says when a card's esxDOS release is one the EEPROM will not start from
 		QString esxSeen;		// the power cycle and cards it looked at last
@@ -337,8 +338,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void quickSave();
 		void quickLoad();
 		void quickUndo();
-		void exitSave();
-		void autoSave(int kind);
+		bool exitSave();		// false: it could not be written
+		bool autoSave(int kind);	// the same; nothing to save is no failure
 		void timedSave(int ms);
 		bool resumeLast();
 		void saveHistory();

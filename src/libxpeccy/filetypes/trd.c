@@ -64,18 +64,7 @@ int trd_write(Floppy* flp, const char* name) {
 		}
 	}
 
-	FILE* file = fopen(name, "wb");
-	if (!file) {
-		free(img);
-		return ERR_CANT_OPEN;
-	}
-	fwrite((char*)img, disksize*0x100, 1, file);
-	fclose(file);
-	free(img);
-
-	flp_set_path(flp, name);
-	flp->changed = 0;
-	return ERR_OK;
+	return disk_save_img(flp, name, img, disksize * 0x100);
 }
 
 int saveTRD(Computer* comp, const char* name, int drv) {

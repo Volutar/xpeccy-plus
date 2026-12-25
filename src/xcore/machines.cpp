@@ -844,13 +844,6 @@ static bool mac_nv_read(const std::string& path, unsigned char* dst, int size, c
 	return true;
 }
 
-static void mac_nv_write(const std::string& path, unsigned char* src, int size) {
-	FILE* file = fopen(path.c_str(), "wb");
-	if (!file) return;
-	fwrite(src, size, 1, file);
-	fclose(file);
-}
-
 // THE BUNDLED esxDOS
 //
 // Every release from 0.8.5 is there, unmodified, in a folder of its own, in the
@@ -1014,12 +1007,12 @@ void xm_nv_hold() {
 
 void xm_save_cmos() {
 	if (conf.macId.empty() || macNvHost) return;
-	mac_nv_write(mac_nv_path(".cmos"), conf.zx->cmos.data, 256);
+	conf_put(mac_nv_path(".cmos"), conf.zx->cmos.data, 256);
 }
 
 void xm_save_smuc() {
 	if (conf.macId.empty() || macNvHost) return;
-	mac_nv_write(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE);
+	conf_put(mac_nv_path(".nvram"), conf.zx->ide->smuc.nv->mem, NV_SIZE);
 }
 
 void xm_save_nvram() {
@@ -1029,11 +1022,10 @@ void xm_save_nvram() {
 	if (conf.zx->hw && (conf.zx->hw->id == HW_ZXNEXT)) {
 		unsigned char nv[DS_NV_SIZE];
 		ds_nv_get(conf.zx->rtc, nv);
-		mac_nv_write(mac_nv_path(".rtc"), nv, DS_NV_SIZE);
+		conf_put(mac_nv_path(".rtc"), nv, DS_NV_SIZE);
 	}
 	if (conf.zx->div->eeDirty) {		// loaded in Options with the board off, too
-		mac_nv_write(div_nv_path(), conf.zx->div->data, DIV_EE_SIZE);
-		conf.zx->div->eeDirty = 0;
+		if (conf_put(div_nv_path(), conf.zx->div->data, DIV_EE_SIZE)) conf.zx->div->eeDirty = 0;
 	}
 }
 
@@ -2556,13 +2548,7 @@ static int mac_write(const std::string& id, const QList<xMacLine>& lines) {
 	if (file.open(QFile::ReadOnly) && (file.readAll() == txt)) return MACW_SAME;
 	file.close();
 	QDir().mkpath(xres_dir(MAC_DIR));
-	if (!file.open(QFile::WriteOnly)) {
-		xlog(XLG_CONF, XLL_ERROR, "can't write %s", xm_user_path(id).toLocal8Bit().data());
-		return MACW_FAIL;
-	}
-	file.write(txt);
-	file.close();
-	return MACW_WROTE;
+	return conf_put(xm_user_path(id), txt) ? MACW_WROTE : MACW_FAIL;
 }
 
 // A player set to drive the Kempston switches it on: picking Kempston for a pad

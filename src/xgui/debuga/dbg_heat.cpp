@@ -1,4 +1,5 @@
 #include "dbg_heat.h"
+#include "filer.h"
 
 #include <cmath>
 
@@ -1145,7 +1146,7 @@ void xHeatPanel::counters_export() {
 	if (!path.endsWith(".csv", Qt::CaseInsensitive))
 		path.append(".csv");
 	if (comp_heat_save(conf.zx, path.toLocal8Bit().data()) != 0)
-		shitHappens("Can't write heat-map file");
+		file_errors(ERR_CANT_WRITE);
 }
 
 void xHeatPanel::scroll_by(int rows) {

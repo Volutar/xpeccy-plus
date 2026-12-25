@@ -61,14 +61,14 @@ void hobeta_head(TRFile dsc, unsigned char* buf) {
 }
 
 int saveHobeta(TRFile dsc,char* data,const char* name) {
-	FILE* file = fopen(name, "wb");
-	if (!file) return ERR_CANT_OPEN;
+	xFileOut out;
+	FILE* file = fout_open(&out, name, 0);
+	if (!file) return ERR_CANT_WRITE;
 	unsigned char buf[HOB_HEAD_SIZE];
 	hobeta_head(dsc, buf);
 	fwrite((char*)buf, HOB_HEAD_SIZE, 1, file);
 	fwrite(data, dsc.slen << 8, 1, file);
-	fclose(file);
-	return ERR_OK;
+	return fout_close(&out);
 }
 
 int saveHobetaFile(Floppy* flp,int num,const char* dir) {

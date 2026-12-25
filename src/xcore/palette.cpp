@@ -1,4 +1,5 @@
 #include "xcore.h"
+#include "fileput.h"
 
 #include <QFile>
 #include <QFileInfo>
@@ -68,23 +69,17 @@ QList<QColor> loadColors(std::string fname) {
 int saveColors(std::string fname, QList<QColor> pal) {
 	if (pal.size() < 16) return ERR_SIZE;
 	std::string path = conf.path.palDir + SLASH + fname;
-	QFile file(path.c_str());
-	int err = ERR_OK;
+	QByteArray out;
 	QColor col;
 	QString str;
-	if (file.open(QFile::WriteOnly)) {
-		foreach(col, pal) {
-			str = "#";
-			str.append(gethexbyte(col.red()));
-			str.append(gethexbyte(col.green()));
-			str.append(gethexbyte(col.blue()));
-			file.write(str.toLocal8Bit());
-			file.write("\r\n");
-		}
-	} else {
-		err = ERR_CANT_OPEN;
+	foreach(col, pal) {
+		str = "#";
+		str.append(gethexbyte(col.red()));
+		str.append(gethexbyte(col.green()));
+		str.append(gethexbyte(col.blue()));
+		out += str.toLocal8Bit() + "\r\n";
 	}
-	return err;
+	return file_put(path.c_str(), out) ? ERR_OK : ERR_CANT_WRITE;
 }
 
 void loadPalette() {

@@ -946,7 +946,7 @@ void xGamepadWidget::saveAs() {
 	if (!path.endsWith(".pad")) path.append(".pad");
 	bool ok = (gpad == conf.gpctrl->gpada) ? conf.gpctrl->gameSave(path) : gpad->saveFile(path);
 	if (!ok) {
-		showInfo("Can't write the file");
+		file_errors(ERR_CANT_WRITE);
 		return;
 	}
 	conf.gpctrl->presetUsed(path);

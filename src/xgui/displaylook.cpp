@@ -2,6 +2,7 @@
 
 #include "../xcore/xcore.h"
 #include "../xcore/log.h"
+#include "../xcore/fileput.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -429,24 +430,19 @@ void look_store_put(const xLookStore& was) {
 
 void look_store_save() {
 	if (!storeDirty) return;
-	QFile file(store_path());
 	if (store.isEmpty()) {
+		QFile file(store_path());
 		storeDirty = file.exists() && !file.remove();
 		return;
 	}
-	// not written: still owed, the next save tries again
-	if (!file.open(QFile::WriteOnly | QFile::Truncate)) {
-		xlog(XLG_CONF, XLL_WARN, "can't write %s", store_path().toLocal8Bit().constData());
-		return;
-	}
-	storeDirty = false;
 	QByteArray out("# The Display knobs turned, by look: shader file # preset\n");
 	for (auto st = store.constBegin(); st != store.constEnd(); ++st) {
 		out += "\n[" + st.key().toUtf8() + "]\n";
 		for (auto it = st.value().constBegin(); it != st.value().constEnd(); ++it)
 			out += it.key().toUtf8() + " = " + num_text(it.value()).toUtf8() + "\n";
 	}
-	file.write(out);
+	// not written: still owed, the next save tries again
+	if (conf_put(store_path(), out)) storeDirty = false;
 }
 
 // ---------------------------------------------------------------- the user's presets
@@ -480,13 +476,10 @@ bool look_save_preset(const xLook& lk, const QString& name, QString* err) {
 			out += p.name.toUtf8() + " = " + num_text(val).toUtf8() + "\n";
 	}
 	QDir().mkpath(xres_dir(LOOK_KIND));
-	QFile file(xres_dir(LOOK_KIND) + "/" + base + ".preset");
-	if (!file.open(QFile::WriteOnly | QFile::Truncate)) {
+	if (!file_put(xres_dir(LOOK_KIND) + "/" + base + ".preset", out)) {
 		*err = "Could not write the preset file";
 		return false;
 	}
-	file.write(out);
-	file.close();
 	user_presets(true);
 	xLook made;
 	made.part = LOOK_USER;
@@ -569,9 +562,7 @@ static void look_renamed() {
 				QByteArray text = file.readAll();
 				file.close();
 				text.replace("\nname = " + up->title.toUtf8() + "\n", "\nname = " + base.toUtf8() + "\n");
-				QFile out(dir + base + ".preset");
-				if (out.open(QFile::WriteOnly) && (out.write(text) == text.size())) {
-					out.close();
+				if (file_put(dir + base + ".preset", text)) {
 					file.remove();
 					look_move(up->base, base);
 					xlog(XLG_CONF, XLL_INFO, "the preset %s is now %s: a built-in look has its name",

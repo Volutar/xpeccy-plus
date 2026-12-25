@@ -7,6 +7,7 @@
 #include <QUrl>
 
 #include "xcore/xcore.h"
+#include "filer.h"
 #include "dbg_brkpoints.h"
 
 // Model
@@ -904,5 +905,5 @@ void xBreakWidget::saveBrk() {
 	if (!path.endsWith(".xbrk", Qt::CaseInsensitive))
 		path.append(".xbrk");
 	if (!brk_save_list(path.toLocal8Bit().data()))
-		shitHappens("Can't open file for writing");
+		file_errors(ERR_CANT_WRITE);
 }
