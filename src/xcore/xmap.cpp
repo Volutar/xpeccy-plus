@@ -83,6 +83,7 @@ void load_xmap(QString path) {
 						}
 					}
 				} else if (!memcmp(buf, "labels  ", 8)) {
+					EmuLock lock;		// a condition looks labels up on the emulation thread
 					set = newLabelSet(QString("xmap.%0").arg(cnt));
 					arr = file.read(len);
 					qb.setData(arr);

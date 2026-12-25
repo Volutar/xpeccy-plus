@@ -2,7 +2,10 @@
 #include "arcpath.h"
 #include "pathways.h"
 #include "dbgtext.h"
+#include "watches.h"
+#include "saves.h"
 
+#include <memory>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -43,6 +46,7 @@ unsigned labels_gen() {
 }
 
 void labels_touch() {
+	EmuLock lock;
 	labGen++;
 }
 
@@ -497,6 +501,7 @@ xAdr labels_rom_cell(const QString& name) {
 
 // create conf.labmap from current labset
 void map_labels() {
+	EmuLock lock;
 	xLabelSet* set = conf.curlabset;
 	labGen++;
 	conf.labmap.clear();
@@ -511,6 +516,7 @@ void map_labels() {
 }
 
 int delLabelSet(QString name) {
+	EmuLock lock;
 	int res = 0;
 	xLabelSet* cur = conf.curlabset;
 	xLabelSet* ptr;
@@ -539,6 +545,7 @@ xLabelSet* newLabelSet(QString name) {
 }
 
 void setLabelSet(xLabelSet* set) {
+	EmuLock lock;
 	conf.curlabset = set;
 	map_labels();			// recreate labmap
 }
@@ -552,6 +559,7 @@ xLabelSet* setLabelSet(QString path) {
 }
 
 void clear_labels() {
+	EmuLock lock;
 	xLabelSet* set = conf.curlabset;
 	if (set) {
 		set->list.clear();
@@ -561,6 +569,7 @@ void clear_labels() {
 }
 
 void clear_all_labels() {
+	EmuLock lock;
 	while(!conf.labsets.isEmpty()) {
 		free(conf.labsets.first());
 		conf.labsets.takeFirst();
@@ -569,6 +578,7 @@ void clear_all_labels() {
 }
 
 void del_label(QString name) {
+	EmuLock lock;
 	xLabelSet* set = conf.curlabset;
 	if (set) {
 		if (set->list.contains(name)) {
@@ -580,7 +590,49 @@ void del_label(QString name) {
 	labGen++;
 }
 
+typedef QMap<int, QMap<int, QString> > labelMap;		// [memtype][addr] = name
+
+static void label_put(xLabelSet* set, labelMap& map, xAdr xadr, const QString& name) {
+	if (set->list.contains(name)) {
+		const xAdr was = set->list.take(name);
+		map[was.type].remove(was.abs);
+	}
+	if (xadr.type == MEM_ROM) {		// a page past the ROM is the one it wraps to
+		xadr.abs = rom_abs(xadr.abs);
+		xadr.bank = xadr.abs >> 14;
+	}
+	set->list[name] = xadr;
+	map[xadr.type][xadr.abs] = name;
+}
+
+// The labels of a file while it is read: the emulation thread looks up those in effect
+static xLabelSet fresh;
+static labelMap freshMap;
+static QList<QPair<int, QString> > freshHere;	// at CPU addresses: the cells there when they go in
+
+static void fresh_add(xAdr xadr, const QString& name) {
+	label_put(&fresh, freshMap, xadr, name);
+}
+
+static void fresh_clear() {
+	fresh.list.clear();
+	freshMap.clear();
+	freshHere.clear();
+}
+
+// Into the set of this name, which is then the one in effect. hold: the lock, taken here and
+// kept for what of the file is placed after them, by the same paging
+static void fresh_in(const QString& name, std::unique_ptr<EmuLock>* hold) {
+	hold->reset(new EmuLock);
+	for (const auto& one : freshHere) fresh_add(comp_get_xadr(conf.zx, one.first, MEM_VIEW_READ), one.second);
+	conf.curlabset = newLabelSet(name);
+	conf.curlabset->list.swap(fresh.list);
+	conf.labmap.swap(freshMap);
+	labGen++;
+}
+
 void add_label(xAdr xadr, QString name, xLabelSet* set) {
+	EmuLock lock;
 	if (!set) {
 		set = conf.curlabset;
 	}
@@ -588,16 +640,7 @@ void add_label(xAdr xadr, QString name, xLabelSet* set) {
 		set = newLabelSet("noname");	// new internal labset
 		setLabelSet(set);
 	}
-	if (set) {
-		if (set->list.contains(name))
-			del_label(name);
-		if (xadr.type == MEM_ROM) {		// a page past the ROM is the one it wraps to
-			xadr.abs = rom_abs(xadr.abs);
-			xadr.bank = xadr.abs >> 14;
-		}
-		set->list[name] = xadr;
-		conf.labmap[xadr.type][xadr.abs] = name;
-	}
+	label_put(set, conf.labmap, xadr, name);
 	labGen++;
 }
 
@@ -734,7 +777,7 @@ static void labels_add_ram(bool isNext, int page, int ofs, const QString& name) 
 			default: xadr.adr = 0xc000 | (ofs & 0x3fff); break;
 		}
 	}
-	add_label(xadr, name);
+	fresh_add(xadr, name);
 }
 
 // A label at a CPU address: the Next keeps it there whatever is paged in, other
@@ -746,7 +789,7 @@ static void labels_add_cpu(bool isNext, int adr, const QString& name) {
 		xadr.abs = adr;
 		xadr.adr = adr;
 		xadr.bank = -1;
-		add_label(xadr, name);
+		fresh_add(xadr, name);
 		return;
 	}
 	static const int bank[4] = {0, 5, 2, 0};
@@ -911,7 +954,7 @@ static bool labels_text_label(const dtRecord& rec, bool isNext, int* wide) {
 		default: {
 			QList<xAdr> cells = labels_place_cells(p);
 			if (cells.isEmpty()) return false;
-			add_label(cells.first(), rec.name);
+			fresh_add(cells.first(), rec.name);
 			return true;
 		}
 	}
@@ -924,7 +967,7 @@ static bool labels_text_label(const dtRecord& rec, bool isNext, int* wide) {
 // there now (the Next keeps it at the address, as LABELSLIST's are)
 static void labels_add_here(bool isNext, int adr, const QString& name) {
 	if (isNext || !conf.zx) labels_add_cpu(isNext, adr, name);
-	else add_label(comp_get_xadr(conf.zx, adr & 0xffff, MEM_VIEW_READ), name);
+	else freshHere.append(qMakePair(adr & 0xffff, name));
 }
 
 static dtRecord data_record(const dtPlace& at, int view, int unit, int len, int count, bool dc = false) {
@@ -1261,7 +1304,7 @@ static int sld_cell_read(int adr, void* ptr) {
 // as code, the comments its SLDOPT COMMENT keywords picked (K) as comments, and
 // DeZog's keywords in them as breakpoints: WPMEM [addr[,len[,r|w|rw]]] watches,
 // ASSERTION expr stops where expr is false, LOGPOINT [group] text ${expr} logs
-static bool sld_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* later, int* bad) {
+static bool sld_read(QFile& file, const QString& set, std::unique_ptr<EmuLock>* hold, bool isNext, QList<QPair<int, dtRecord> >* later, int* bad) {
 	Computer* comp = conf.zx;
 	int pageSize = 0;
 	int pageCount = 0;
@@ -1322,6 +1365,7 @@ static bool sld_read(QFile& file, bool isNext, QList<QPair<int, dtRecord> >* lat
 			starts[qMakePair(banked ? r.page : -1, r.value & 0xffff)] = 1;
 		}
 	}
+	fresh_in(set, hold);		// the code below is read by the same paging, WPMEM may name a label
 	// instructions one after another make one run of code
 	QList<QPair<int, int> > keys = starts.keys();
 	int i = 0;
@@ -1428,9 +1472,8 @@ static int labels_read(const QString& path) {
 	QFile file(path);
 	if (!file.open(QFile::ReadOnly)) return 0;
 	bool isNext = conf.zx && (conf.zx->hw->id == HW_ZXNEXT);
-	xLabelSet* set = newLabelSet(QFileInfo(path).fileName());
-	set->list.clear();		// before it is made current, or its old map is built for nothing
-	setLabelSet(set);
+	const QString set = QFileInfo(path).fileName();
+	fresh_clear();
 	QByteArray pathb = path.toLocal8Bit();
 	int wide = 0;		// offsets past 8K: a 16K-page file
 	int unknown = 0;
@@ -1442,8 +1485,9 @@ static int labels_read(const QString& path) {
 	QByteArray head = file.peek(4096);
 	QString suffix = QFileInfo(path).suffix().toLower();
 	bool other = false;
+	std::unique_ptr<EmuLock> hold;		// from the labels on: the marks and the breakpoint list are the running machine's too
 	if (head.startsWith("|SLD.data.version|")) {
-		other = sld_read(file, isNext, &later, &bad);
+		other = sld_read(file, set, &hold, isNext, &later, &bad);
 	} else if (suffix == "ctl") {
 		other = ctl_read(file, isNext, &later, &bad);
 	} else if ((suffix == "sym") && QString::fromLatin1(head).contains(QRegularExpression("(^|\\n)\\$[0-9A-Fa-f]{4}"))) {
@@ -1475,9 +1519,7 @@ static int labels_read(const QString& path) {
 				break;
 		}
 	}
-	// the marks and the breakpoint list are the running machine's too: an image's
-	// labels come in while it runs
-	EmuLock lock;
+	if (!hold) fresh_in(set, &hold);
 	int brks = 0;
 	for (const auto& it : later) {
 		const dtRecord& r = it.second;
@@ -1495,6 +1537,8 @@ static int labels_read(const QString& path) {
 			xlog(XLG_FILE, XLL_WARN, "labels: %s, line %i: no such place here", pathb.constData(), it.first);
 	}
 	if (brks) brkInstallAll();
+	hold.reset();
+	fresh_clear();
 	xlog(XLG_FILE, XLL_INFO, "labels from %s", pathb.constData());
 	if (unknown) xlog(XLG_FILE, XLL_INFO, "labels: %s: %i lines of a newer kind skipped", pathb.constData(), unknown);
 	if (isNext && wide)
@@ -1674,6 +1718,36 @@ static QString session_path_text(const QString& session, const char* raw) {
 	return rel.startsWith("..") ? QDir::toNativeSeparators(path) : QDir::toNativeSeparators(rel);
 }
 
+// a watch as the Watcher has it: watch [ram|rom] "EXPR" SIZE FORMAT [shown] [name "NAME"]
+static QString watch_text(const xWatch& w) {
+	QString res("watch ");
+	if (w.type != WUT_CPU) res += QString("%1 ").arg(watchTypes[w.type]);
+	res += dt_word_text(w.exp, true);
+	res += QString(" %1 %2").arg(watchSizes[w.size], watchFormats[w.format]);
+	if (w.shown) res += " shown";
+	if (!w.name.isEmpty()) res += " name " + dt_word_text(w.name, true);
+	return res;
+}
+
+static bool watch_read(const dtRecord& rec, xWatch* w) {
+	*w = xWatch();
+	for (int i = 0; i < rec.words.size(); i++) {
+		const QString& txt = rec.words.at(i).text;
+		const QString wd = txt.toLower();
+		const int type = watch_word_id(watchTypes, wd);
+		const int size = watch_word_id(watchSizes, wd);
+		const int format = watch_word_id(watchFormats, wd);
+		if (rec.words.at(i).quoted) w->exp = txt;
+		else if (type >= 0) w->type = type;
+		else if (size >= 0) w->size = size;
+		else if (format >= 0) w->format = format;
+		else if (wd == "shown") w->shown = true;
+		else if ((wd == "name") && (i + 1 < rec.words.size())) w->name = rec.words.at(++i).text;
+		else xlog(XLG_FILE, XLL_WARN, "session: unknown word in a watch: %s", txt.left(WATCH_NAME_MAX).toLocal8Bit().constData());
+	}
+	return watch_fit(w);
+}
+
 int session_save(const QString& path, bool machine, bool images) {
 	Computer* comp = conf.zx;
 	if (!comp) return 0;
@@ -1681,17 +1755,34 @@ int session_save(const QString& path, bool machine, bool images) {
 	if (!file.open(QFile::WriteOnly)) return 0;
 	QByteArray out("; Xpeccy+ Debugger session (docs/debugger-format.md)\n");
 	if (machine && !conf.macId.empty()) out.append(QString("machine %1\n").arg(QString::fromLocal8Bit(conf.macId.c_str())).toUtf8());
+	QString owner;		// the image of the game the watches are for
+	const QString hash = watches_game(&owner);
 	if (images) {
 		auto named = [](const char* raw) {return raw && raw[0];};
+		// the game's own image goes last: the last one put in is the game, and the watches are its
+		const QString game = game_now().image;
+		QByteArray own;
+		auto open = [&](const QString& drive, const char* raw) {
+			const QByteArray line = QString("open %1%2\n").arg(drive, session_path_text(path, raw)).toUtf8();
+			const QString image = QString::fromLocal8Bit(raw);
+			const bool its = game.isEmpty() ? watches_of(image) : same_image(game, image);	// empty: it was reset
+			if (its && own.isEmpty()) {
+				own = line;
+				if (watches_of(image)) owner = QFileInfo(image).fileName();		// the side in now
+			} else {
+				out.append(line);
+			}
+		};
 		if (named(comp->tape->path) && comp->tape->blkCount)
-			out.append(QString("open %1\n").arg(session_path_text(path, comp->tape->path)).toUtf8());
+			open(QString(), comp->tape->path);
 		for (int i = 0; i < 4; i++) {
 			Floppy* flp = comp->dif->flp[i];
 			if (flp->insert && named(flp->path))
-				out.append(QString("open %1: %2\n").arg(QChar('A' + i)).arg(session_path_text(path, flp->path)).toUtf8());
+				open(QString("%1: ").arg(QChar('A' + i)), flp->path);
 		}
 		if (named(comp->slot->path))
-			out.append(QString("open %1\n").arg(session_path_text(path, comp->slot->path)).toUtf8());
+			open(QString(), comp->slot->path);
+		out.append(own);
 	}
 	int lost = 0;
 	if (conf.curlabset) {
@@ -1720,26 +1811,36 @@ int session_save(const QString& path, bool machine, bool images) {
 		if (line.isEmpty()) lost++;
 		else out.append(line.append("\n").toUtf8());
 	}
+	if (!watches_list().isEmpty() && !hash.isEmpty())
+		out.append(QString("game %1 %2").arg(hash, owner).trimmed().append("\n").toUtf8());
+	for (const xWatch& w : watches_list()) out.append(watch_text(w).append("\n").toUtf8());
 	if (lost) xlog(XLG_FILE, XLL_WARN, "session: %i not saved, in memory with no name to write", lost);
 	bool ok = (file.write(out) == out.size());
 	file.close();
 	return ok ? 1 : 0;
 }
 
-// The machine and the images a session names, for the window that puts them in:
-// media gets "DRIVE<tab>PATH", the drive -1 for the deck or the slot (where the
-// file says), the path made whole against the session's folder
-void session_media(const QString& path, QString* machine, QStringList* media) {
-	machine->clear();
-	media->clear();
+static bool game_hash_ok(const QString& hash) {
+	for (const QChar& c : hash)
+		if (!isxdigit(c.unicode() < 0x80 ? c.unicode() : 0)) return false;
+	return !hash.isEmpty() && (hash.size() <= WATCH_HASH_MAX);
+}
+
+// What of a session is not a label file's: the machine and the images, their paths made whole
+// against its folder, and the watches - Load labels adds to what there is, and Reload would
+// bring back the deleted
+xSession session_read(const QString& path) {
+	xSession res;
 	QFile file(path);
-	if (!file.open(QFile::ReadOnly)) return;
-	QDir dir = QFileInfo(path).absoluteDir();
+	if (!file.open(QFile::ReadOnly)) return res;
+	const QDir dir = QFileInfo(path).absoluteDir();
 	dtRecord rec;
+	xWatch w;
+	int left = 0;
 	while (!file.atEnd()) {
 		if (!dt_parse_line(QString::fromUtf8(file.readLine()), &rec)) continue;
 		if (rec.type == DT_REC_MACHINE) {
-			*machine = rec.name;
+			res.machine = rec.name;
 		} else if (rec.type == DT_REC_OPEN) {
 			QString img = rec.text;
 			int drv = -1;
@@ -1749,14 +1850,22 @@ void session_media(const QString& path, QString* machine, QStringList* media) {
 				if ((drv < 0) || (drv > 3)) continue;
 				img = img.mid(3).trimmed();
 			}
-			media->append(QString("%1\t%2").arg(drv).arg(QDir::cleanPath(dir.absoluteFilePath(img))));
+			res.media.append(QString("%1\t%2").arg(drv).arg(QDir::cleanPath(dir.absoluteFilePath(img))));
+		} else if ((rec.type == DT_REC_GAME) && game_hash_ok(rec.name)) {
+			res.hash = rec.name.toLower();
+			res.name = rec.text.left(255);
+		} else if (rec.type == DT_REC_WATCH) {
+			if ((res.watches.size() < WATCH_MAX) && watch_read(rec, &w)) res.watches.append(w);
+			else left++;
 		}
 	}
+	if (left) xlog(XLG_FILE, XLL_WARN, "session: %i watches left out: no expression, one too long, or past %i", left, WATCH_MAX);
+	return res;
 }
 
 // A session in place of what the Debugger had: its marks, comments and
 // breakpoints go, the session's come; its labels are the set named after it
-int session_load(const QString& path) {
+int session_load(const QString& path, const xSession& session) {
 	Computer* comp = conf.zx;
 	if (!comp || !QFileInfo(path).isFile()) return 0;
 	{
@@ -1773,5 +1882,10 @@ int session_load(const QString& path) {
 	}
 	int res = labels_read(path);
 	brkInstallAll();
+	if (!session.watches.isEmpty()) {		// one from before they were kept leaves the list
+		QStringList media;
+		for (const QString& one : session.media) media.append(one.section('\t', 1));
+		watches_put(session.watches, session.hash, session.name, media);
+	}
 	return res;
 }

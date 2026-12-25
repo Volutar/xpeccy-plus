@@ -27,7 +27,9 @@ static const char* save_prefix[SAVE_KINDS] = {"quick", "exit", "auto"};
 // what holds the game, GSRC_*: looked at once the media are in
 enum {GSRC_NONE, GSRC_TAPE, GSRC_DISK, GSRC_LOOK};
 
-static xGame game = {QString(), QString(), QString(), GSRC_NONE, 0, std::string()};	// image: as opened; hash: sha-1, hex
+static xGame game = {QString(), QString(), QString(), GSRC_NONE, 0, std::string(), 0};	// image: as opened; hash: sha-1, hex
+
+static unsigned gameSerial = 0;
 
 // what the game is set against: a user reset or a machine switch after it ends it
 static void game_stamp() {
@@ -154,6 +156,7 @@ void game_set(const QString& image) {
 	}
 	game.image = image;
 	game.hash = game_hash(image);
+	game.serial = ++gameSerial;
 	QString entry;
 	arc_split(image, nullptr, &entry);
 	game.name = saves_clean(QFileInfo(entry.isEmpty() ? image : entry).completeBaseName());
@@ -192,6 +195,7 @@ void game_set_save(const QString& save) {
 		return;
 	}
 	game.image = paths.at(0).toString();
+	if (game.hash != obj.value("hash").toString()) game.serial = ++gameSerial;	// not a save of what runs
 	game.hash = obj.value("hash").toString();
 	game.name = obj.value("name").toString();
 	game.src = GSRC_LOOK;
@@ -260,6 +264,10 @@ xGame game_now() {
 void game_put(const xGame& g) {
 	game = g;
 	game_stamp();
+}
+
+void game_put_back(const xGame& g) {
+	game = g;
 }
 
 void game_forget() {

@@ -31,6 +31,7 @@
 #include "libxpeccy/filetypes/szx.h"
 #include "version.h"
 #include "xcore/dezog.h"
+#include "xcore/watches.h"
 
 #if USEMUTEX
 QMutex emutex;
@@ -75,6 +76,7 @@ static long long shownNs = 0;
 static InState shownInput;
 static int shownInputOn = 0;
 static xFrameNums shownNums;
+static xWatchVals shownWatches;
 // the copy before it: a held machine shows the two in turn to a look that mixes antiflicker
 static std::vector<unsigned char> prevImg;
 static xFrameNums prevNums;
@@ -127,6 +129,7 @@ static void publish(bool made, bool keepPrev = false) {
 	shownSwaps = bufSwaps;
 	shownNs = paceClockNs();
 	shownInputOn = iosd_state(conf.zx, &shownInput);
+	watches_take(conf.zx, &shownWatches);
 	frame_nums(conf.zx, &shownNums);
 	prevOk = (made ? (prevNums.frame == shownNums.frame - 1) : (keepPrev && kept)) && prev_fits();
 }
@@ -152,6 +155,18 @@ int frame_shown_input(InState* st) {
 	QMutexLocker lock(&shownGuard);
 	*st = shownInput;
 	return shownInputOn;
+}
+
+// Paused, the memory may have been changed by hand since the frame: read now
+xWatchVals frame_shown_watches() {
+	xWatchVals res;
+	if ((conf.emu.pause || conf.zx->flgDBG) && emu_try_lock()) {
+		watches_take(conf.zx, &res);
+		emu_unlock();
+		return res;
+	}
+	QMutexLocker lock(&shownGuard);
+	return shownWatches;
 }
 
 // Set from the frame signal until the gui has taken it. A gui held up for a while

@@ -7,6 +7,8 @@
 
 #include "../../../src/xcore/xcore.h"
 #include "../../../src/xcore/dbgtext.h"
+#include "../../../src/xcore/watches.h"
+#include "../../../src/xcore/saves.h"
 #include "../../../src/libxpeccy/cpu/Z80/z80.h"
 
 xConfig conf;
@@ -27,6 +29,16 @@ int str_num(QString str, bool* ok) {
 }
 void emu_lock() {}
 void emu_unlock() {}
+static QString gameImage;		// the game that runs
+xGame game_now() { xGame g; g.image = gameImage; return g; }
+bool same_image(const QString& a, const QString& b) { return a == b; }
+static QList<xWatch> watchList;		// the Watcher's
+const QList<xWatch>& watches_list() { return watchList; }
+static QString watchImage;		// the image they are of
+static QString watchGame;		// a session's, as read
+void watches_put(const QList<xWatch>& w, const QString& hash, const QString& name, const QStringList&) { watchList = w; watchGame = hash + '|' + name; }
+bool watches_of(const QString& image) { return image == watchImage; }
+QString watches_game(QString* name) { *name = "My game.tap"; return "1234abcd"; }
 FILE* log_open_beside(const char*, QString*) { return nullptr; }
 QString shot_path(const QString&) { return QString(); }
 
@@ -370,25 +382,76 @@ int main(int argc, char** argv) {
 	auto commBefore = conf.commap;
 	conf.macId = "ZX128";
 	QString sess = temp.filePath("game.xdbg");
+	auto watch = [](int type, const char* exp, int size, int format, bool shown, const char* name) {
+		xWatch w;
+		w.type = type; w.exp = exp; w.size = size; w.format = format; w.shown = shown; w.name = name;
+		return w;
+	};
+	auto watchLines = []() {
+		QStringList res;
+		for (const xWatch& w : watchList) res.append(QString("%1|%2|%3|%4|%5|%6").arg(w.type).arg(w.exp).arg(w.size).arg(w.format).arg(w.shown).arg(w.name));
+		return res;
+	};
+	watchList = {watch(0, "[SP] + 2", WSZ_WORD, WFM_SIGNED, true, "Name \"with\" quotes"),
+		watch(MEM_RAM, "0x14000", WSZ_DUMP, WFM_HEX, true, ""), watch(MEM_ROM, "START", WSZ_BYTE, WFM_DEC, false, "name")};
+	const QStringList watchBefore = watchLines();
 	check("save a session", session_save(sess, true, true) == 1);
 	QFile sf(sess);
 	sf.open(QIODevice::ReadOnly);
 	QByteArray stext = sf.readAll();
 	sf.close();
-	QString mac;
-	QStringList media;
-	session_media(sess, &mac, &media);
-	check("a session names its machine", stext.startsWith("; Xpeccy+ Debugger session") && mac == "ZX128" && media.isEmpty()
+	const xSession asSaved = session_read(sess);
+	check("a session names its machine", stext.startsWith("; Xpeccy+ Debugger session") && asSaved.machine == "ZX128" && asSaved.media.isEmpty()
 		&& stext.contains("\ndb :9000 7*4\n") == false && stext.contains("\ndb 02:1000 7*4\n")
 		&& stext.contains("\ncomment 02:0003 jump table\\nstarts here\n"));
+	check("the game they are for", stext.contains("\ngame 1234abcd My game.tap\n"));
+	check("a session's watches", stext.contains("\nwatch \"[SP] + 2\" word signed shown name \"Name \\\"with\\\" quotes\"\n")
+		&& stext.contains("\nwatch ram \"0x14000\" dump hex shown\n") && stext.contains("\nwatch rom \"START\" byte decimal name \"name\"\n"));
+	// two disks, the game on A: its line is the last one
+	char pathA[] = "/disks/game.trd", pathB[] = "/disks/data.trd";
+	Floppy* flpA = comp->dif->flp[0];
+	Floppy* flpB = comp->dif->flp[1];
+	flpA->path = pathA; flpB->path = pathB;
+	flpA->insert = 1; flpB->insert = 1;
+	const QString two = temp.filePath("two.xdbg");
+	auto drives = [&](const char* game) {
+		gameImage = game;
+		session_save(two, false, true);
+		QStringList res;
+		foreach(const QString& f, session_read(two).media) res.append(f.section('\t', 0, 0));
+		return res.join(',');
+	};
+	check("the game's image is the last a session opens", (drives(pathA) == "1,0") && (drives(pathB) == "0,1") && (drives("") == "0,1"));
+	watchImage = pathA;
+	check("...after a reset too", drives("") == "1,0");
+	QFile tf(two);
+	tf.open(QIODevice::ReadOnly);
+	check("the watches' game is named as the image opened", tf.readAll().contains("\ngame 1234abcd game.trd\n"));
+	tf.close();
+	watchImage.clear();
+	flpA->path = nullptr; flpB->path = nullptr;
+	flpA->insert = 0; flpB->insert = 0;
+	gameImage.clear();
+	watchList = {watch(0, "HL", WSZ_BYTE, WFM_HEX, true, "")};
+	const QStringList other = watchLines();
+	loadLabels(sess.toLocal8Bit().constData());
+	check("Load labels leaves the watches", watchLines() == other);
 	add_comment(comp_get_xadr(comp, 0x8100, MEM_VIEW_READ), "stray");
 	comp->brkRamMap[comp_get_xadr(comp, 0x8200, MEM_VIEW_READ).abs] |= DBG_VIEW_WORD;
 	add_label(comp_get_xadr(comp, 0x8300, MEM_VIEW_READ), "STRAY");
-	check("load a session", session_load(sess) == 1);
+	check("load a session", session_load(sess, session_read(sess)) == 1);
 	QStringList sessPoints;
 	for (const xBrkPoint& b : conf.brk.list) sessPoints.append(brk_text_line(b));
 	check("a session read back is what was saved", (marks() == marksBefore) && (conf.commap == commBefore)
 		&& (sessPoints == points) && (userLabels() == labsBefore) && (conf.curlabset->name == "game.xdbg"));
+	check("its watches read back", (watchLines() == watchBefore) && (watchGame == "1234abcd|My game.tap"));
+	const QString bare = temp.filePath("bare.xdbg");
+	QFile bf(bare);
+	bf.open(QIODevice::WriteOnly);
+	bf.write("; none in it\n");
+	bf.close();
+	session_load(bare, session_read(bare));
+	check("a session with no watches leaves them", watchLines() == watchBefore);
 	// its lines stand alone: sorted, the file still says the same
 	QList<QByteArray> slines = stext.split('\n');
 	std::sort(slines.begin(), slines.end());
@@ -397,7 +460,7 @@ int main(int argc, char** argv) {
 	so.open(QIODevice::WriteOnly);
 	so.write(slines.join('\n'));
 	so.close();
-	session_load(sorted);
+	session_load(sorted, session_read(sorted));
 	QStringList sortedPoints;
 	for (const xBrkPoint& b : conf.brk.list) sortedPoints.append(brk_text_line(b));
 	sortedPoints.sort();
@@ -405,7 +468,28 @@ int main(int argc, char** argv) {
 	pointsSorted.sort();
 	check("a session sorted line by line loads the same", (marks() == marksBefore) && (conf.commap == commBefore)
 		&& (sortedPoints == pointsSorted) && (userLabels() == labsBefore));
-	session_load(sess);		// the points in the file's order again
+	// a session's watches are held to the Watcher's own limits
+	QFile lf(temp.filePath("large.xdbg"));
+	lf.open(QIODevice::WriteOnly);
+	lf.write("game " + QByteArray(65, 'a') + " x.tap\ngame zz x.tap\n");
+	lf.write("watch \"" + QByteArray(WATCH_EXP_MAX + 1, '1') + "\"\nwatch \"SP\" shown name \"" + QByteArray(1000, 'n') + "\"\n");
+	for (int i = 0; i < 1000; i++) lf.write("watch \"HL\" shown\n");
+	lf.close();
+	const xSession large = session_read(lf.fileName());
+	check("the watches a session may have", (large.watches.size() == WATCH_MAX) && (large.watches.at(0).exp == "SP")
+		&& (large.watches.at(0).name == QString(WATCH_NAME_MAX, 'n')) && large.hash.isEmpty());
+	// levels of an expression
+	auto nested = [](int n) {return QByteArray(n, '(') + "1" + QByteArray(n, ')');};
+	check("fifty brackets", xexpr_ok(xexpr_compile(nested(50).constData())) && (eval(nested(50).constData()).value == 1));
+	bool deep = true;
+	for (int n : {1000, 100000}) {
+		deep = deep && !xexpr_ok(xexpr_compile(nested(n).constData()));
+		for (const char* one : {"(", "[", "M(", "RAY(", "-", "~", "!", "+", "1+(", "-("})
+			deep = deep && !xexpr_ok(xexpr_compile((QByteArray(one).repeated(n) + "1").constData()));
+	}
+	check("too many levels are an error", deep);
+	check("a long expression of few levels", xexpr_ok(xexpr_compile((QByteArray("1+").repeated(10000) + "1").constData())));
+	session_load(sess, session_read(sess));		// the points in the file's order again
 	QString blist = temp.filePath("points.txt");
 	brk_save_list(blist.toLocal8Bit().constData());
 	conf.brk.list.clear();

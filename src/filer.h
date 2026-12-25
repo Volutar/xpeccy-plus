@@ -189,6 +189,7 @@ int quick_save(Computer*, const QString& path);
 // load: 1 done
 void quick_keep_undo(Computer*);
 int quick_load(Computer*, const QString& path);
+bool quick_loading();		// ...under way: a question of it may be up
 // the one held in memory, 0 when there is none of this machine
 int quick_load_held(Computer*);
 // Back to before the last quick load; again, and that load is back. The same

@@ -39,6 +39,7 @@ class QPushButton;
 #include "osdfont.h"
 #include "osdlog.h"
 #include "osdsigns.h"
+#include "osdwatch.h"
 #include "xgui/inputosd.h"
 #include "xgui/bezelskin.h"
 #include "xgui/bezelsheet.h"
@@ -550,6 +551,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		OsdSigns osdSigns;
 		int ownSign = osd_none;	// recording or playing: kept out of a video of the window
 		xInputOsd inputOsd;
+		OsdWatch osdWatch;
 		// the snow notice: once per image, over the shaded picture
 		xSnowFall* snowFall;
 		QPointer<QMessageBox> snowBox;
@@ -638,6 +640,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int recOsd();
 		void drawIcons(QPainter&);
 		void drawInputOsd(QPainter&);
+		void drawWatches(QPainter&);
 		void presentFrame();
 		void lateShown();
 		void uploadFrame(bool prev = false);
@@ -695,6 +698,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* ratioAct;
 		QAction* intAct;
 		QAction* stxtAct;		// View > Crisp Text (conf.vid.smallText)
+		QAction* watchOsdAct;		// View > Watches (conf.watchOsd)
 		void smallTextSet(bool);
 		int stxtRows = 0;		// text rows the last picture shown had redrawn
 		QLabel* sbText;			// the status bar's sign of it
@@ -1035,6 +1039,11 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void openManual();
 		void favManage();
 		void calcCoords(QPoint, bool);
+		void watchGrab(QPoint);
+		bool dragFar(QPoint);
+		bool watchDragTo(QMouseEvent*);
+		void watchDrop();
+		QPoint watchFrom;		// where the press on the watches was
 		bool mouseGesture(int, Qt::KeyboardModifiers, QPoint);
 		QPoint winCenter();		// the middle of the window, on the screen
 		void winCursorTo(QPoint);

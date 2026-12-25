@@ -58,9 +58,11 @@ typedef struct {
 	int src;
 	int resets;		// xUserResets as it was set
 	std::string mac;	// ...and the machine
+	unsigned serial;	// another each time one is opened
 } xGame;
 xGame game_now();
 void game_put(const xGame&);
+void game_put_back(const xGame&);	// ...one a reset may have ended meanwhile
 // forgets it once the tape or the disk it was opened as is out
 void game_check(Computer*);
 // a user reset or another machine since it was set: what ran has ended

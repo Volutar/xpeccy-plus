@@ -1,7 +1,7 @@
 # The Debugger's text format
 
 One text format holds everything the Xpeccy+ Debugger knows about a machine's memory: names
-(labels), which bytes are data and how they split into statements, comments, breakpoints, and
+(labels), which bytes are data and how they split into statements, comments, breakpoints, watches, and
 which ROM a list of names belongs to. The same format is used for:
 
 - **label files** - Load labels, Save labels, the `.labels` file beside an image, `--labels`;
@@ -37,8 +37,8 @@ or read the format from it alone.
 - Words are separated by blanks (spaces or tabs). Keywords may be in any case; writers write
   them in lower case.
 - A record ends with its last field. Anything after the fields of a label or a data record is
-  ignored by this version and is reserved for later ones; `comment`, `open` and `machine` take
-  the rest of their line, `rom` and `brk` all of their words.
+  ignored by this version and is reserved for later ones; `comment`, `open`, `machine` and
+  `game` take the rest of their line, `rom`, `brk` and `watch` all of their words.
 
 ## Places
 
@@ -164,6 +164,40 @@ Examples: `brk START exec`, `brk :5B00-5BFF write count`, `brk 05:1A00 read log 
 `brk :8000 exec if "A==#FF" span=open`, `brk io:00FE/00FF read`, `brk irq`,
 `brk if "FRAME == 300" onchange`.
 
+### Watches
+
+```
+watch [ram|rom] "EXPR" WORDS...
+```
+
+A watch from the Watcher. EXPR gives an address; the bytes there are read as the CPU sees them, or
+from physical RAM or ROM with `ram` or `rom`. EXPR has 256 characters at most, NAME 24, and a
+session 64 watches; what is past that is left out.
+
+| word | meaning |
+|---|---|
+| `byte`, `word`, `dump` | how much is shown over the picture: a byte, a word, eight bytes; none given: `byte` |
+| `hex`, `decimal`, `signed` | how a byte or a word is written; none given: `hex` |
+| `shown` | it is shown over the picture |
+| `name "NAME"` | what it is called there; none given: the expression |
+
+```
+game HASH [FILE]
+```
+
+The game the watches are for: the SHA-1 of its image, in hex, and the image's file name. An
+image with another SHA-1 is still the game if the session opens it under that file name, or if
+Xpeccy+ has seen this SHA-1 as an earlier build of it. If another game runs when the session is
+loaded, the watches are shown over it until a game is opened, and are kept for the one named
+here. With no such line they are for the game that runs.
+
+Only Load session reads both records, and replaces the current watches. A session without them
+leaves the watches as they are. Quoted words are as in `brk`; a word this version does not know
+is logged and passed over.
+
+Examples: `watch "SP" word`, `watch "AMMO" byte decimal shown name "Ammo"`,
+`watch ram "0x14000" dump shown`.
+
 ### Sessions
 
 ```
@@ -173,10 +207,11 @@ open [DRIVE:] PATH
 
 A session (`.xdbg`) may name the machine (`machine zx128` - the id Options and `-m` use) and the
 images in it: `open PATH` for the tape or a cartridge, `open A: PATH` to `open D: PATH` for a
-disk drive. A relative path is relative to the session file. Load session switches to the
-machine and puts the images in (nothing is started), then reads the rest; a label file with
-these lines ignores them. An image on another computer goes in only if the user agrees, unless
-they already use that shared folder. A Windows shortcut (`.lnk`) is not opened.
+disk drive. If several are named, the last one counts as the game. A relative path is relative
+to the session file. Load session switches to the machine and puts the images in (nothing is
+started), then reads the rest; a label file with these lines ignores them. An image on another
+computer goes in only if the user agrees, unless they already use that shared folder. A Windows
+shortcut (`.lnk`) is not opened.
 
 ## Statements in the Debugger
 
@@ -244,4 +279,6 @@ comment 02:0003 jump table\nentries of 3 bytes
 brk START exec
 brk :5B00-5BFF write count
 brk io:00FE/00FF read
+game 2c26b46b68ffc68ff99b453c1d30413413422d70 game.tap
+watch "START" dump shown
 ```

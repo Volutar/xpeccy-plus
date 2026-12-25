@@ -311,8 +311,9 @@ void labels_image(const QString&);
 // a session of the Debugger (.xdbg): labels, marks, comments, breakpoints; the machine
 // and the images in it as Options say
 int session_save(const QString&, bool machine, bool images);
-void session_media(const QString&, QString* machine, QStringList* media);	// DRIVE, a tab, PATH; -1 the deck
-int session_load(const QString&);	// in place of what there was
+struct xSession;		// watches.h
+xSession session_read(const QString&);
+int session_load(const QString&, const xSession&);	// in place of what there was
 
 // comments
 
@@ -746,6 +747,7 @@ enum {
 	XCUT_SMALLTEXT,
 	XCUT_BORDERLESS,
 	XCUT_CONSOLE,
+	XCUT_WATCHOSD,
 	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
@@ -1452,6 +1454,8 @@ struct xConfig {
 		int size;		// the keyboard's width, percent of the picture's
 		int opacity;		// percent
 	} iosd;
+	int watchOsd;			// the Watcher's marked watches over the picture
+	QString osdFont;		// the letters over the picture (QFont::toString), empty: the built-in Terminus Bold
 	struct {
 		unsigned mouse:1;
 		unsigned joy:1;

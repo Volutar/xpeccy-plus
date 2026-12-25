@@ -259,7 +259,8 @@ The **Screenshots** group on the **Video** page of **Options**:
 - **Source** - **RAW frame** takes the machine's picture alone, with no shader. **Screen**
   takes the picture as the window shows it, with the shader, at the size it has there, and
   with the **Side fill** beside it if there is one (black around the picture is left out).
-  The indicators and messages over the picture are left out too. **Screen** needs the
+  The indicators and messages over the picture are left out too, but the
+  [watches](debugger-watcher.md#over-the-picture) are kept. **Screen** needs the
   OpenGL view. The default is **RAW frame**.
 - **Scale x1** ... **Scale x4** - the size of a **RAW frame** picture. **Scale x1** gives
   one pixel for each dot of the machine: 256×192 for the screen alone, and more with as much
@@ -276,7 +277,8 @@ The **Screenshots** group on the **Video** page of **Options**:
   on, the first one not yet taken in the folder. If the field is empty, the template is
   `xpeccy-plus_%d_%t_%image_%n`. With `%image %n`, the shots of a game are named after it
   and numbered: `Tetris GB 001.png`, `Tetris GB 002.png`.
-- **No border** - the screen only, without the border around it.
+- **No border** - the screen only, without the border around it. Watches over the border are
+  cut off with it.
 
 Under **No border**, the page shows the format and the size a picture gets with these
 settings, such as **PNG, 352×288**. A high-resolution picture comes out twice as big.

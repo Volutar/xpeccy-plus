@@ -42,6 +42,7 @@
 #include "menustyle.h"
 #include "emulwin.h"
 #include "xcore/cheats.h"
+#include "xcore/watches.h"
 #include "xcore/arcpath.h"
 #include "xcore/saves.h"
 #include "xgui/debuga/debuger.h"
@@ -937,6 +938,7 @@ int main(int ac,char** av) {
 	SetupWin optw(&mwin);
 	TapeWin tapw(&mwin);
 	RZXWin rzxw(&mwin);
+	watches_init();
 	xWatcher wutw(&mwin);
 	keyWindow keyw(&mwin);
 	xScrWin scrw(&mwin);

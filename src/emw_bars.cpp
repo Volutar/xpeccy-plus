@@ -1084,6 +1084,7 @@ void MainWin::syncActions() {
 	intAct->setChecked(conf.vid.intScale);
 	intAct->setEnabled(conf.vid.keepRatio);		// a stretched picture has no scale to keep whole
 	stxtAct->setChecked(conf.vid.smallText);
+	watchOsdAct->setChecked(conf.watchOsd);
 	for (int i = 0; i < sizeActs.size(); i++)
 		sizeActs[i]->setChecked(conf.vid.scale == i + 1);
 }

@@ -229,6 +229,14 @@
     <string>Add watcher</string>
    </property>
   </action>
+  <action name="actShowWatcher">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Show over the picture</string>
+   </property>
+  </action>
   <action name="actDelWatcher">
    <property name="icon">
     <iconset resource="../xpeccy.qrc">

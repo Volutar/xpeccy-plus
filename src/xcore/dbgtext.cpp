@@ -338,6 +338,19 @@ bool dt_parse_line(const QString& raw, dtRecord* rec) {
 		if (!dt_words(line, pos, &rec->words)) return dt_bad(rec, "a quote not closed");
 		return true;
 	}
+	if (kw == "watch") {
+		rec->type = DT_REC_WATCH;
+		if (!dt_words(line, pos, &rec->words)) return dt_bad(rec, "a quote not closed");
+		return true;
+	}
+	if (kw == "game") {
+		rec->type = DT_REC_GAME;
+		const QString rest = dt_rest(line, pos).trimmed();
+		rec->name = rest.section(' ', 0, 0);
+		rec->text = rest.section(' ', 1).trimmed();
+		if (rec->name.isEmpty()) return dt_bad(rec, "no game named");
+		return true;
+	}
 	if (kw == "machine") {
 		rec->type = DT_REC_MACHINE;
 		rec->name = dt_rest(line, pos).trimmed();

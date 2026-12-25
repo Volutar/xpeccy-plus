@@ -3629,13 +3629,104 @@ Right-click resets to the style color</string>
          </layout>
         </item>
         <item row="1" column="0">
+         <layout class="QHBoxLayout" name="fontRow">
+          <property name="spacing">
+           <number>0</number>
+          </property>
+          <item>
+           <widget class="QLabel" name="icoOsdFont">
+            <property name="toolTip">
+             <string>Sets the font of the messages, the watches and the
+Console over the picture</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLabel" name="labOsdFont">
+            <property name="toolTip">
+             <string>Sets the font of the messages, the watches and the
+Console over the picture</string>
+            </property>
+            <property name="text">
+             <string>Font</string>
+            </property>
+            <property name="buddy">
+             <cstring>tbOsdFont</cstring>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item row="1" column="1">
+         <layout class="QHBoxLayout" name="fontBox">
+          <item>
+           <widget class="QLineEdit" name="leOsdFont">
+            <property name="minimumSize">
+             <size>
+              <width>220</width>
+              <height>0</height>
+             </size>
+            </property>
+            <property name="toolTip">
+             <string>Sets the font of the messages, the watches and the
+Console over the picture</string>
+            </property>
+            <property name="readOnly">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QToolButton" name="tbOsdFont">
+            <property name="toolTip">
+             <string>Pick the font</string>
+            </property>
+            <property name="text">
+             <string>...</string>
+            </property>
+            <property name="icon">
+             <iconset resource="../xpeccy.qrc">
+              <normaloff>:/images/font.png</normaloff>:/images/font.png</iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QToolButton" name="tbOsdFontDef">
+            <property name="toolTip">
+             <string>Reset to Terminus Bold, the built-in font</string>
+            </property>
+            <property name="text">
+             <string>Default</string>
+            </property>
+            <property name="icon">
+             <iconset resource="../xpeccy.qrc">
+              <normaloff>:/images/refresh.png</normaloff>:/images/refresh.png</iconset>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="fontTail">
+            <property name="orientation">
+             <enum>Qt::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+        <item row="2" column="0">
          <widget class="QCheckBox" name="cbOnTop">
           <property name="text">
            <string>Always on top</string>
           </property>
          </widget>
         </item>
-        <item row="1" column="1">
+        <item row="2" column="1">
          <widget class="QLabel" name="labOnTop">
           <property name="font">
            <font>
@@ -3647,14 +3738,14 @@ Right-click resets to the style color</string>
           </property>
          </widget>
         </item>
-        <item row="2" column="0">
+        <item row="3" column="0">
          <widget class="QCheckBox" name="cbPtrHide">
           <property name="text">
            <string>Auto-hide pointer</string>
           </property>
          </widget>
         </item>
-        <item row="2" column="1">
+        <item row="3" column="1">
          <widget class="QLabel" name="labPtrHide">
           <property name="font">
            <font>
@@ -3666,14 +3757,14 @@ Right-click resets to the style color</string>
           </property>
          </widget>
         </item>
-        <item row="3" column="0">
+        <item row="4" column="0">
          <widget class="QCheckBox" name="cbMenuBar">
           <property name="text">
            <string>Menu bar</string>
           </property>
          </widget>
         </item>
-        <item row="3" column="1">
+        <item row="4" column="1">
          <widget class="QLabel" name="labMenuBar">
           <property name="font">
            <font>
@@ -3685,14 +3776,14 @@ Right-click resets to the style color</string>
           </property>
          </widget>
         </item>
-        <item row="4" column="0">
+        <item row="5" column="0">
          <widget class="QCheckBox" name="cbToolBar">
           <property name="text">
            <string>Toolbar</string>
           </property>
          </widget>
         </item>
-        <item row="4" column="1">
+        <item row="5" column="1">
          <widget class="QLabel" name="labToolBar">
           <property name="font">
            <font>
@@ -3704,14 +3795,14 @@ Right-click resets to the style color</string>
           </property>
          </widget>
         </item>
-        <item row="5" column="0">
+        <item row="6" column="0">
          <widget class="QCheckBox" name="cbStatusBar">
           <property name="text">
            <string>Status bar</string>
           </property>
          </widget>
         </item>
-        <item row="5" column="1">
+        <item row="6" column="1">
          <widget class="QLabel" name="labStatusBar">
           <property name="font">
            <font>

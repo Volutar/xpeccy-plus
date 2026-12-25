@@ -37,7 +37,7 @@ OsdSigns::OsdSigns() {
 }
 
 void OsdSigns::begin(int y, double scale, qreal dpr) {
-	const double k = ((scale < 1) ? 0.5 : scale) * dpr;	// 1x: down to the status bar's size
+	const double k = osd_sign_scale(scale) * dpr;
 	const int px = qMax(1, int(std::lround(SIGN_SIDE * k)));
 	if (px != side)
 		for (Sign& s : signs) s.key = -1;

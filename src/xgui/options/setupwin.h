@@ -352,6 +352,7 @@ class SetupWin : public QDialog {
 		void editLayout();
 
 		QFont dbgfnt;
+		QString osdFnt;		// as conf.osdFont, till Apply
 
 		int bindidx;
 		void buildkeylist();
@@ -417,5 +418,7 @@ class SetupWin : public QDialog {
 
 		void selectColor();
 		void selectDbgFont();
+		void selectOsdFont();
+		void showOsdFont();
 		void triggerColor();
 };
