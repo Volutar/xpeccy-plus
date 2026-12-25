@@ -2543,9 +2543,15 @@ std::function<void(const QString& what, const QString& path)> file_saved;
 
 // Qt asks before a file is replaced, but by the name as typed: asked here when the
 // extension was added after. false: keep the file
-static bool file_replace_ok(QFileDialog* filer, const QString& path) {
-	if (!QFileInfo::exists(path)) return true;
-	QString q = QString("%1 already exists.\nDo you want to replace it?").arg(QFileInfo(path).fileName());
+static bool file_replace_ok(QFileDialog* filer, const QString& typed, const QString& path) {
+	QString q;
+	if ((path != typed) && path_left_out(typed, path))	// before anything looks at it
+		q = "%1 is a link that may lead to another computer.\nDo you want to save there?";
+	else if (QFileInfo::exists(path))
+		q = "%1 already exists.\nDo you want to replace it?";
+	else
+		return true;
+	q = q.arg(QFileInfo(path).fileName());
 	return plainBox(QMessageBox::Warning, filer->parentWidget(), filer->windowTitle(), q,
 		QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
 }
@@ -2637,7 +2643,7 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 						inf = tin;
 					}
 				}
-				if ((path != typed) && !file_replace_ok(filer, path)) {		// back to the dialog
+				if ((path != typed) && !file_replace_ok(filer, typed, path)) {		// back to the dialog
 					path.clear();
 					inf = NULL;
 					continue;
@@ -2914,7 +2920,7 @@ QString file_ask_save(const char* title, const char* filter, const char* ext, co
 		if (!path.endsWith(ext, Qt::CaseInsensitive))
 			path.append(ext);
 		const bool ask = own.isEmpty() ? (path != typed) : (QFileInfo(path) != QFileInfo(own));
-		if (ask && !file_replace_ok(filer, path)) path.clear();		// back to the dialog
+		if (ask && !file_replace_ok(filer, typed, path)) path.clear();		// back to the dialog
 	}
 	filer->setOption(QFileDialog::DontConfirmOverwrite, false);
 	if (path.isEmpty()) return path;
