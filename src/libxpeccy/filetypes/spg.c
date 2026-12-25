@@ -123,5 +123,12 @@ int loadSPG(Computer* comp, const char* name, int drv) {
 	comp->vid->tslKey = -1;		// nogfx set behind tslUpdatePorts' back
 	tsReset(comp->ts);
 	fclose(file);
+	// Wild Commander starts a program from 16 bytes it copies to the resident address.
+	// They page ROM into window 0, so below #4000 they vanish
+	int resident = (hd.rah << 8) | hd.ral;
+	if (resident < 0x4000) {
+		xlog(XLG_FILE, XLL_WARN, "spg: resident address #%.4X is below #4000", resident);
+		comp->msg = (char*)" WARNING: this SPG will not start from Wild Commander ";
+	}
 	return ERR_OK;
 }

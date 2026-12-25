@@ -90,6 +90,8 @@ before that point is upstream's history and is not repeated here.
     are cut off. How many fit depends on the video mode and on how much the CPU uses the memory.
   - DMA now runs as fast as on the real machine while the picture is drawn: a little slower with
     the graphics on, faster with them turned off.
+  - Opening an SPG file that Wild Commander cannot start now shows a warning. Its resident address
+    is below `#4000`. *(reported by Alfest)*
 - **Crisp Text**:
   - T, 1, s and х in some e-zines are drawn right again.
   - N in the e-zine Body is no longer drawn as b, and ^ has a sharp point.
