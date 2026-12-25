@@ -17,6 +17,9 @@
 // the TSU state, HIDE=mask hides layers (TSL_HIDE_*), STATE=1 prints a hash of
 // the RAM, the CPU registers and the T count.
 // FETCH=1 prints the bitmap's DRAM words a line in every video mode and exits.
+// LAPS="adr,n ..." prints the 28 MHz clocks the first n passes through adr took and exits;
+// TURBO=adr first runs four instructions from there at 3.5 MHz.
+// CACHE=1 prints the cpu's cache, DMALOG=1 the transfers as the debugger lists them.
 //
 // ZIFI=1 fits ZiFi (the AVR's #xxEF ports) with the bench as the module on its line:
 //	ZFEED="us:spec ..."   bytes the module sends, each group handed over us microseconds
@@ -253,8 +256,14 @@ static void edges_print(Computer* comp, const char* spec) {
 	printf("\nSUM  : %08X\n", h);
 }
 
-// FETCH=1: the bitmap's DRAM words a line (dramLoad, with TSConfig 0 nothing else) for every
-// VConfig mode, resolution and NOGFX and the X offset's low bits, a frame each after two to
+static int fetch_words(Video* vid, int k) {
+	int m = vid->tsbus.mode[k];
+	if (!vid->tsbus.on[k]) return 0;
+	return (vid->tsbus.end[k] - vid->tsbus.beg[k] + tsuBlk[m] - 1) / tsuBlk[m] * tsuBlkNeed[m];
+}
+
+// FETCH=1: the bitmap's DRAM words a line, by the window the cpu's waits and the DMA go by
+// (Video.tsbus), for every VConfig mode, resolution and NOGFX and the X offset's low bits, a frame each after two to
 // settle. Format and line numbers are those of the Verilog run that made expected.txt: the board
 // counts lines from the vertical blank, ours + 32.
 static void fetch_print(Computer* comp) {
@@ -278,7 +287,7 @@ static void fetch_print(Computer* comp) {
 			vid_settle(vid);
 			if ((vid->fcnt == f) && (vid->ray.y != y)) {
 				y = vid->ray.y;
-				words[(y + 32) % vid->full.y] = vid->tsconf.dramLoad;
+				words[(y + 32) % vid->full.y] = fetch_words(vid, y & 1);
 			}
 			compExec(comp);
 		}
@@ -351,6 +360,39 @@ static void redraw_test(Computer* comp, const char* spec) {
 	else printf(" buf %08X\n", fnv(bufimg, bufSize));
 	const char* dump = getenv("DUMP");
 	if (dump) dump_ppm(comp, dump);
+}
+
+// TURBO=adr: from there four instructions at 3.5 MHz and back to 14, past the port: what the
+// user's switch calls (xm_turbo_step), not the switch itself
+static void turbo_step(Computer* comp, int adr) {
+	for (int i = 0; (comp->cpu->regPC != adr) && (i < 4000000); i++) compExec(comp);
+	compSetHwTurbo(comp, 1);
+	ts_bus_anew(comp);
+	for (int i = 0; i < 4; i++) compExec(comp);
+	compSetHwTurbo(comp, 4);
+	ts_bus_anew(comp);
+	compExec(comp);
+}
+
+// LAPS="adr,n ...": the 28 MHz clocks the first n passes through adr took, for each n
+static void laps_print(Computer* comp, const char* spec) {
+	int adr, n, k, at = 0;
+	long long t0 = 0;
+	printf("LAPS :");
+	while (sscanf(spec, "%i,%d%n", &adr, &n, &k) == 2) {
+		long long t = 0;
+		for (int i = 0; (at <= n) && (i < 4000000); i++) {
+			if (comp->cpu->regPC == adr) {
+				t = comp->tickTotal * (int)(8 / comp->hwMul) + comp->tsbus.half;
+				if (!at++) t0 = t;
+			}
+			compExec(comp);
+		}
+		printf(" %d: %lld", n, t - t0);
+		spec += k;
+		while (*spec == ' ') spec++;
+	}
+	printf("\n");
 }
 
 int main(int argc, char** argv) {
@@ -432,6 +474,14 @@ int main(int argc, char** argv) {
 		compDestroy(comp);
 		return 0;
 	}
+	const char* turbo = getenv("TURBO");
+	if (turbo) turbo_step(comp, (int)strtol(turbo, NULL, 0));
+	const char* laps = getenv("LAPS");
+	if (laps) {
+		laps_print(comp, laps);
+		compDestroy(comp);
+		return 0;
+	}
 	const char* redraw = getenv("REDRAW");
 	if (redraw) {
 		redraw_test(comp, redraw);
@@ -459,9 +509,9 @@ int main(int argc, char** argv) {
 	printf("BRD  : %02X\n", comp->vid->brdcol);
 	zf_print();
 	if (getenv("STATE")) state_line(comp, "STATE");
-	if (getenv("CACHE"))		// the cpu's cache, and what the steps count of its DRAM cycles
-		printf("CACHE: tags %08X conf %X dram %d t %lld\n", fnv((unsigned char*)comp->tsconf.cache, sizeof(comp->tsconf.cache)),
-			comp->tsconf.cacheConf, comp->tsconf.cpuDram, comp->tickTotal);
+	if (getenv("CACHE"))		// the cpu's cache
+		printf("CACHE: tags %08X conf %X t %lld\n", fnv((unsigned char*)comp->tsconf.cache, sizeof(comp->tsconf.cache)),
+			comp->tsconf.cacheConf, comp->tickTotal);
 	if (getenv("SPRCHK")) spr_check(comp);
 	const char* edges = getenv("EDGES");
 	if (edges) edges_print(comp, edges);

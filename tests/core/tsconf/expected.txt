@@ -284,9 +284,9 @@ BRD  : 00
 DMA  : 5 started
 DMA  : #0 frame 0 at 10:366 ctrl 84 040100 -> 000000 1 x 2, 4 T
 DMA  : #1 frame 0 at 11:42 ctrl 84 040104 -> 000004 1 x 2, 4 T
-DMA  : #2 frame 0 at 12:182 ctrl 11 040000 -> 0440F0 16 x 1, 14 T
-DMA  : #3 frame 0 at 17:122 ctrl 14 040200 -> 048000 2 x 2, 4 T
-DMA  : #4 frame 0 at 22:96 ctrl 01 3FFFF8 -> 04C000 8 x 1, 4 T
+DMA  : #2 frame 0 at 12:182 ctrl 11 040000 -> 0440F0 16 x 1, 22 T
+DMA  : #3 frame 0 at 17:122 ctrl 14 040200 -> 048000 2 x 2, 14 T
+DMA  : #4 frame 0 at 22:96 ctrl 01 3FFFF8 -> 04C000 8 x 1, 14 T
 CRAM : 11 22 33 44 55 66 77 88 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -295,7 +295,7 @@ t13_dmatime_c6.bin: 906 bytes, done after 0 frames, pc=8084
 BF01: E3 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00
 BRD  : 00
 DMA  : 1 started
-DMA  : #0 frame 0 at 7:270 ctrl 01 040000 -> 080000 256 x 16, 16386 T
+DMA  : #0 frame 0 at 7:270 ctrl 01 040000 -> 080000 256 x 16, 16398 T
 CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -304,17 +304,17 @@ t14_dmareg.bin: 214 bytes, done after 4 frames, pc=80D5
 BF01: 01 00 77 00 00 00 00 00 00 00 00 00 00 00 00 00
 BRD  : 00
 DMA  : 2 started
-DMA  : #0 frame 4 at 257:260 ctrl 01 040000 -> 080000 256 x 16, 4577 T
+DMA  : #0 frame 4 at 257:260 ctrl 01 040000 -> 080000 256 x 16, 4581 T
 DMA  : #1 frame 4 at 279:112 ctrl 01 044000 -> 0C0000 1 x 1, 4 T
 CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 == d04_dma_progress
 DMAAT: 0,6000 act 0 src FFFFFF dst FFFFFF burst 0/0 word 0/0 regs 000000 000000
-DMAAT: 0,10000 act 1 src 040668 dst 080668 burst 4/16 word 52/256 regs 040000 080000
-DMAAT: 0,14000 act 1 src 040E3C dst 080E3C burst 8/16 word 30/256 regs 040000 080000
-DMAAT: 0,18000 act 1 src 041608 dst 081608 burst 12/16 word 4/256 regs 040000 080000
-DMAAT: 0,22000 act 1 src 041DD8 dst 081DD8 burst 15/16 word 236/256 regs 040000 080000
+DMAAT: 0,10000 act 1 src 040664 dst 080664 burst 4/16 word 50/256 regs 040000 080000
+DMAAT: 0,14000 act 1 src 040E36 dst 080E36 burst 8/16 word 27/256 regs 040000 080000
+DMAAT: 0,18000 act 1 src 041604 dst 081604 burst 12/16 word 2/256 regs 040000 080000
+DMAAT: 0,22000 act 1 src 041DD4 dst 081DD4 burst 15/16 word 234/256 regs 040000 080000
 DMAAT: 0,26000 act 0 src FFFFFF dst FFFFFF burst 0/0 word 0/0 regs 042000 082000
 == v01_sprview
 t18_sprview.bin: 140 bytes, TIMEOUT after 20 frames, pc=8072
@@ -336,28 +336,28 @@ SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 == c01_haltodd
 t21_haltodd.bin: 16 bytes, TIMEOUT after 3 frames, pc=800F
 BRD  : 00
-CACHE: tags 86252885 conf F dram 0 t 215042
+CACHE: tags 86252885 conf F t 215042
 CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 == c01_haltodd_q
 t21_haltodd.bin: 16 bytes, TIMEOUT after 3 frames, pc=800F
 BRD  : 00
-CACHE: tags 86252885 conf F dram 0 t 215042
+CACHE: tags 86252885 conf F t 215042
 CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 == c02_haltodd7
 t21_haltodd7.bin: 16 bytes, TIMEOUT after 3 frames, pc=800F
 BRD  : 00
-CACHE: tags 86252885 conf F dram 0 t 430050
+CACHE: tags 86252885 conf F t 430050
 CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 == c02_haltodd7_q
 t21_haltodd7.bin: 16 bytes, TIMEOUT after 3 frames, pc=800F
 BRD  : 00
-CACHE: tags 86252885 conf F dram 0 t 430050
+CACHE: tags 86252885 conf F t 430050
 CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 SFILE: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -737,3 +737,71 @@ text 360      xo 0 nogfx 1: | lines -1..-1
 text 360      xo 1 nogfx 1: | lines -1..-1
 text 360      xo 2 nogfx 1: | lines -1..-1
 text 360      xo 3 nogfx 1: | lines -1..-1
+== t24_push_0
+LAPS : 40: 293634 150: 1101034
+== t24_push_16
+LAPS : 40: 293634 150: 1101034
+== t24_push_256
+LAPS : 40: 305682 150: 1151486
+== t24_push_t
+LAPS : 40: 293634 150: 1101034
+== t24_ldir_0
+LAPS : 12: 260930 50: 1084010
+== t24_ldir_16
+LAPS : 12: 260930 50: 1084010
+== t24_ldir_256
+LAPS : 12: 266270 50: 1111662
+== t24_ldir_t
+LAPS : 12: 260930 50: 1084010
+== t24_mul_0
+LAPS : 12: 478038 50: 1990742
+== t24_mul_16
+LAPS : 12: 478038 50: 1990742
+== t24_mul_256
+LAPS : 12: 479690 50: 1997090
+== t24_mul_t
+LAPS : 12: 478038 50: 1990742
+== t24_rows_0
+LAPS : 20: 1005078 70: 3517078
+== t24_rows_16
+LAPS : 20: 1020506 70: 3569214
+== t24_rows_256
+LAPS : 20: 1040114 70: 3635182
+== t24_rows_t
+LAPS : 20: 1042166 70: 3640654
+== t24_rows_spr0
+LAPS : 20: 1734832 70: 6081656
+== t24_rows_spr1
+LAPS : 20: 1110868 70: 3874124
+== t24_steps
+t24_rows_spr0.bin: 580 bytes, TIMEOUT after 8 frames, pc=815A
+BRD  : 00
+STATE: ram A260415C pc 815A sp BF00 af FDA8 t 2293650
+CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+SFILE: 00 2E 00 0E 00 00 00 2E 40 0E 00 00 00 2E 80 0E
+== t24_quiet
+t24_rows_spr0.bin: 580 bytes, TIMEOUT after 8 frames, pc=815A
+BRD  : 00
+STATE: ram A260415C pc 815A sp BF00 af FDA8 t 2293650
+CRAM : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+LINB : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+SFILE: 00 2E 00 0E 00 00 00 2E 40 0E 00 00 00 2E 80 0E
+== t25_out_c0
+LAPS : 40: 97280
+== t25_mem_c0
+LAPS : 40: 92480
+== t25_out_c2
+LAPS : 40: 44960
+== t25_mem_c2
+LAPS : 40: 43040 700: 879800
+== t25_mem_c1
+LAPS : 40: 52320
+== t25_odd
+LAPS : 40: 44960
+== t25_turbo
+LAPS : 40: 44960
+== t24_win0_shut
+LAPS : 12: 260930 50: 1084010
+== t24_win0_open
+LAPS : 12: 266270 50: 1111662
