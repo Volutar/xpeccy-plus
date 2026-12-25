@@ -21,9 +21,16 @@ before that point is upstream's history and is not repeated here.
   that and the startup log.
 - **Files with commands**: `exec FILE` in the Console runs them, and `--exec` on the command line
   runs a command at start. The control port takes the same commands.
+- **Watches over the picture**: the Watcher can show values from memory, such as lives, ammo or a
+  timer, over the running game. Turn on **Show over the picture** for a watch and drag the block
+  where you want it. Screenshots and videos have it if their source is **Screen**.
+- **Font over the picture**: choose the font of messages, watches and the Console in Options >
+  Appearance.
 
 ### Changed
 
+- **Watcher**: the watches are kept when you close Xpeccy+, for each game, and are saved in
+  Debugger sessions (`.xdbg`).
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
   not opened anything from, or shortcuts that do not say where they lead or cannot be read.
 - **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
