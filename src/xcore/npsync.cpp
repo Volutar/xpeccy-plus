@@ -1076,7 +1076,7 @@ static struct {
 	double replayAvg, busyAvg;	// ns: a frame run again, a frame's work as it is shown
 	long long replayNsSeen, replayedSeen;
 	int keptFast, keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
-	int keptTape;			// ...NPT_*
+	int keptTape;			// ...NPT_*, its speed too
 	double keptFrq;			// ...its overclock
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
@@ -1451,11 +1451,20 @@ static double npl_double(uint64_t u) {
 	return d;
 }
 
-static int npl_tape_get() {
-	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
+static int npl_tape_get(Computer* comp) {
+	const int speed = comp->tape->speed;
+	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0)
+		| ((speed == 100) ? 0 : (speed - 94) << 3);
 }
 
-static void npl_tape_set(int t) {
+// any value is taken: from the wire
+static int npl_tape_speed(int t) {
+	const int step = NPT_SPEED(t);
+	return ((step >= 1) && (step <= 11)) ? 94 + step : 100;
+}
+
+static void npl_tape_set(Computer* comp, int t) {
+	tape_set_speed(comp->tape, npl_tape_speed(t));
 	conf.tape.autostart = (t & NPT_AUTO) ? 1 : 0;
 	conf.tape.rewind = (t & NPT_REWIND) ? 1 : 0;
 	conf.tape.setNext = (t & NPT_NEXT) ? 1 : 0;
@@ -1519,7 +1528,7 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	// guest's own fast loading is not the host's
 	o.u8(tape_flash());
 	o.u8(tape_edge());
-	o.u8(npl_tape_get());
+	o.u8(npl_tape_get(comp));
 	o.u64(npl_bits(comp->frqMul));
 	o.u64(npl_bits(comp->turboStep));
 	o.u8((fdcFlag & FDC_FAST) ? 1 : 0);
@@ -2818,7 +2827,7 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		x_media_spec = 0;
 	}
 	if ((npL.state == NPS_OFF) && !npL.kept) {
-		npL.keptTape = npl_tape_get();
+		npL.keptTape = npl_tape_get(comp);
 		npL.keptFrq = comp->frqMul;
 		npL.keptTurbo = comp->turboStep;
 		npL.keptFast = conf.tape.fast;
@@ -2832,7 +2841,7 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		}
 		npL.kept = 1;
 	}
-	npl_tape_set(st.tape);
+	npl_tape_set(comp, st.tape);
 	compSetTurbo(comp, st.frqMul);
 	comp->turboStep = st.turboStep;
 	setFlagBit(st.fdcFast, &fdcFlag, FDC_FAST);
@@ -3038,6 +3047,7 @@ bool np_sync_own(npOwnConf* own) {
 	own->autostart = (npL.keptTape & NPT_AUTO) ? 1 : 0;
 	own->rewind = (npL.keptTape & NPT_REWIND) ? 1 : 0;
 	own->setNext = (npL.keptTape & NPT_NEXT) ? 1 : 0;
+	own->speed = npl_tape_speed(npL.keptTape);
 	own->fast = npL.keptFast;
 	own->flash = npL.keptFlash;
 	own->edge = npL.keptEdge;
@@ -3131,7 +3141,7 @@ void np_sync_end(Computer* comp) {
 		conf.tape.fast = npL.keptFast;
 		conf.tape.flash = npL.keptFlash;
 		conf.tape.edge = npL.keptEdge;
-		npl_tape_set(npL.keptTape);
+		npl_tape_set(comp, npL.keptTape);
 		tape_apply_options(comp->tape);
 		compSetTurbo(comp, npL.keptFrq);
 		comp->turboStep = npL.keptTurbo;

@@ -207,6 +207,7 @@ std::map<int, npCardSent> np_sync_card_sent();
 struct npOwnConf {
 	int autostart = 0, rewind = 0, setNext = 0;
 	int fast = 0, flash = 0, edge = 0;
+	int speed = 100;		// the tape's
 	int fdcFast = 0;
 	int lba[2] = {0, 0};		// the IDE master's and slave's
 };

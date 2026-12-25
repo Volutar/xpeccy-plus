@@ -308,6 +308,7 @@ void saveConfig() {
 		own.autostart = conf.tape.autostart;
 		own.rewind = conf.tape.rewind;
 		own.setNext = conf.tape.setNext;
+		own.speed = conf.zx->tape->speed;
 		own.fast = conf.tape.fast;
 		own.flash = conf.tape.flash;
 		own.edge = conf.tape.edge;
@@ -521,7 +522,7 @@ void saveConfig() {
 	fprintf(cfile, "gs.neogs.rom = %s\n", conf.ngsFile.c_str());
 
 	fprintf(cfile, "\n[TAPE]\n\n");
-	fprintf(cfile, "speed = %i\n", conf.zx->tape->speed);
+	fprintf(cfile, "speed = %i\n", own.speed);
 	fprintf(cfile, "autoplay = %s\n", YESNO(own.autostart));
 	fprintf(cfile, "fast = %s\n", YESNO(own.fast));
 	fprintf(cfile, "flash = %s\n", YESNO(own.flash));
