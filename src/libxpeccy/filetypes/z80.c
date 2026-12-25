@@ -442,6 +442,11 @@ static void z80_write_page(FILE* file, unsigned char* src, int num) {
 	fwrite(raw ? src : buf, raw ? MEM_16K : len, 1, file);
 }
 
+// whether the format names this machine
+int z80CanSave(Computer* comp) {
+	return z80_snap_hw(comp->hw->id) != SNAP_HW_UNKNOWN;
+}
+
 int saveZ80(Computer* comp, const char* name, int drv) {
 	if (comp->hw->id == HW_ZXNEXT) return ERR_SNAP_NEXT;	// a 128K's state is not the Next's
 	int snap = z80_snap_hw(comp->hw->id);

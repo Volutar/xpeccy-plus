@@ -1217,6 +1217,18 @@ static xFileTypeInfo* file_type_of(Computer* comp, int id, const QString& path) 
 
 static QString allfilt;
 
+// a snapshot format of ours to save in
+static bool ft_snap(const xFileTypeInfo* inf) {
+	return (inf->id == FL_SZX) || (inf->id == FL_SNA) || (inf->id == FL_Z80);
+}
+
+// ...that holds this machine
+static bool snap_can_save(Computer* comp, const xFileTypeInfo* inf) {
+	if (inf->id == FL_SNA) return comp->hw->id != HW_ZXNEXT;
+	if (inf->id == FL_Z80) return z80CanSave(comp);
+	return ft_snap(inf);
+}
+
 QString file_get_type_filter(int id, int sv) {
 	QString flt;
 	xFileTypeInfo* inf = file_find_type(id);
@@ -1243,7 +1255,9 @@ QString file_get_group_filter(Computer* comp, int id, int sv) {
 				xFileTypeInfo* tin = file_find_type(inf->child[i]);
 				if (!ofl.isEmpty() && sv && ft_export(tin))
 					exf.append(QString("%0, export (%1)").arg(tin->name, ofl));
-				else if (!ofl.isEmpty())
+				else if (sv && snap_can_save(comp, tin))	// a line for each format
+					exf.append(QString("%0 (%1)").arg(tin->name, ofl));
+				else if (!ofl.isEmpty() && !(sv && ft_snap(tin)))
 					ftf.append(ofl).append(" ");
 				i++;
 			}
@@ -2503,7 +2517,9 @@ static int snap_align(Computer* comp) {
 static int snap_carry(const QString& words, const QString& picked, const QString& carryLine, const QString& preLine) {
 	int& mode = conf.saves.snapMedia;
 	if (carryLine.isEmpty()) return mode != SNAP_MEDIA_LINKS;
-	if ((mode == SNAP_MEDIA_ASK) && (picked == preLine)) {
+	// .szx typed over another format's line says nothing of the media
+	const bool said = picked.startsWith(file_find_type(FL_SZX)->name);
+	if ((mode == SNAP_MEDIA_ASK) && (!said || (picked == preLine))) {
 		QMessageBox box(QMessageBox::Question, "Save Snapshot", QString("<b>Put the %0 into the snapshot?</b>").arg(words),
 			QMessageBox::NoButton, fileDlgParent);
 		box.setInformativeText("Embedded, it loads even if the files are moved or changed. Linked, it is smaller but "
@@ -2517,13 +2533,26 @@ static int snap_carry(const QString& words, const QString& picked, const QString
 		if (box.clickedButton() == embed) mode = SNAP_MEDIA_CARRY;
 		else if (box.clickedButton() == link) mode = SNAP_MEDIA_LINKS;
 		else return -1;
-	} else {
+	} else if (said) {
 		mode = (picked == carryLine) ? SNAP_MEDIA_CARRY : SNAP_MEDIA_LINKS;
 	}
 	return mode == SNAP_MEDIA_CARRY;
 }
 
 std::function<void(const QString& what, const QString& path)> file_saved;
+
+// Qt asks before a file is replaced, but by the name as typed: asked here when the
+// extension was added after. false: keep the file
+static bool file_replace_ok(QFileDialog* filer, const QString& path) {
+	if (!QFileInfo::exists(path)) return true;
+	QString q = QString("%1 already exists.\nDo you want to replace it?").arg(QFileInfo(path).fileName());
+	return plainBox(QMessageBox::Warning, filer->parentWidget(), filer->windowTitle(), q,
+		QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+}
+
+// the format of the last snapshot saved by the dialog, until exit: .szx at each start,
+// as the others leave out much of the machine
+static int snapFormat = FL_SZX;
 
 int save_file(Computer* comp, const char* name, int id, int drv, int live, const QString& suggest) {
 	QString path = QString::fromLocal8Bit(name);
@@ -2550,18 +2579,24 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 				flt = file_get_type_filter(id, 1);
 		}
 		if (!flt.isEmpty()) {
-			// the snapshot line twice when there is media to carry: with it, or linked
+			// the .szx line twice when there is media to carry: with it, or linked
 			QStringList lines = flt.split(";;");
-			QString group = file_find_group(FG_SNAPSHOT)->name;
+			const QString szx = file_find_type(FL_SZX)->name;
 			int snap = lines.size() - 1;
-			while ((snap >= 0) && !lines[snap].startsWith(group + " (")) snap--;
-			words = (snap >= 0) ? carry_words(comp) : QString();
+			while ((snap >= 0) && !lines[snap].startsWith(szx)) snap--;
+			if (snap >= 0) {
+				preLine = lines[snap];
+				words = carry_words(comp);
+			}
 			if (!words.isEmpty()) {
-				carryLine = QString("%0 with %1 (*.szx)").arg(group, words);
+				carryLine = QString("%0 with %1 (*.szx)").arg(szx, words);
 				lines.insert(snap, carryLine);
 				flt = lines.join(";;");
-				preLine = (conf.saves.snapMedia == SNAP_MEDIA_LINKS) ? lines[snap + 1] : carryLine;
+				if (conf.saves.snapMedia != SNAP_MEDIA_LINKS) preLine = carryLine;
 			}
+			if ((snap >= 0) && (snapFormat != FL_SZX))
+				for (const QString& line : lines)
+					if (file_detect_type(line)->id == snapFormat) preLine = line;
 			QFileDialog* filer = file_dialog();
 			filer->setWindowTitle("Save File");
 			filer->setNameFilter(flt);
@@ -2570,10 +2605,12 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 			file_dialog_filtered(filer);
 			file_dialog_offer(filer, suggest);
 			filer->setHistory(QStringList());
-			if (filer->exec()) {
+			while (filer->exec()) {
 				path = filer->selectedFiles().first();
+				const QString typed = path;
 				flt = filer->selectedNameFilter();
-				grp = file_detect_grp(flt);
+				xFileTypeInfo* line = file_detect_type(flt);	// a snapshot's or an export's line names its format
+				grp = ft_snap(line) ? file_find_group(FG_SNAPSHOT) : file_detect_grp(flt);
 				if (grp->id != FL_NONE) {
 					drv = grp->drv;
 					i = 0;
@@ -2591,16 +2628,22 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 					}
 					// if no filetypes found, add default extension
 					if (flg)
-						path.append(grp->defext);
+						path.append(ft_snap(line) ? line->ext : grp->defext);
 				} else {
-					tin = file_detect_type(flt);
+					tin = line;
 					if (tin->id != FL_NONE) {
 						if (tin->ext && !path.endsWith(tin->ext, Qt::CaseInsensitive))
 							path.append(tin->ext);
 						inf = tin;
 					}
 				}
+				if ((path != typed) && !file_replace_ok(filer, path)) {		// back to the dialog
+					path.clear();
+					inf = NULL;
+					continue;
+				}
 				conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());
+				break;
 			}
 		}
 	}
@@ -2630,6 +2673,8 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 			saveCarry = (carry > 0);
 			err = inf->save(comp, path.toLocal8Bit().data(), drv);
 			saveCarry = false;
+			if ((err == ERR_OK) && !preLine.isEmpty() && ft_snap(inf))
+				snapFormat = inf->id;
 		} else {
 			err = ERR_CANT_SAVE;
 		}
@@ -2862,17 +2907,17 @@ QString file_ask_save(const char* title, const char* filter, const char* ext, co
 	file_dialog_offer(filer, suggest, suggest == own);
 	filer->setHistory(QStringList());
 	filer->setOption(QFileDialog::DontConfirmOverwrite, !own.isEmpty());
-	int ok = filer->exec();
-	filer->setOption(QFileDialog::DontConfirmOverwrite, false);
-	if (!ok) return QString();
-	QString path = filer->selectedFiles().first();
-	if (!path.endsWith(ext, Qt::CaseInsensitive))
-		path.append(ext);
-	if (!own.isEmpty() && QFileInfo::exists(path) && (QFileInfo(path) != QFileInfo(own))) {
-		QString q = QString("%1 already exists.\nDo you want to replace it?").arg(QFileInfo(path).fileName());
-		if (plainBox(QMessageBox::Warning, filer->parentWidget(), title, q, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
-			return QString();
+	QString path;
+	while (path.isEmpty() && filer->exec()) {
+		const QString typed = filer->selectedFiles().first();
+		path = typed;
+		if (!path.endsWith(ext, Qt::CaseInsensitive))
+			path.append(ext);
+		const bool ask = own.isEmpty() ? (path != typed) : (QFileInfo(path) != QFileInfo(own));
+		if (ask && !file_replace_ok(filer, path)) path.clear();		// back to the dialog
 	}
+	filer->setOption(QFileDialog::DontConfirmOverwrite, false);
+	if (path.isEmpty()) return path;
 	conf.lastDir = std::string(QFileInfo(path).dir().absolutePath().toLocal8Bit().data());
 	return path;
 }

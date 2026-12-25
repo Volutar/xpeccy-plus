@@ -357,6 +357,7 @@ int z80_hardware_of(const unsigned char*, int);
 int loadZ80(Computer*,const char*, int);
 int loadZ80_f(Computer*, FILE*);
 int saveZ80(Computer*, const char*, int);
+int z80CanSave(Computer*);
 int z80GetHardware(const char*);
 
 int loadSNA(Computer*,const char*, int);
