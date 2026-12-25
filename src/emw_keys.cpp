@@ -269,6 +269,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		scrView.keys.remove(view_key(ev));
 		conKeys.remove(view_key(ev));
 		zxKeys.remove(view_key(ev));
+		xcut_release(cutKeys.take(view_key(ev)));
 	}
 	if (conKey(ev)) return;
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
@@ -309,6 +310,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 			}
 			const bool zx = (keyid > 0) && (keyid < 0x10000);
 			if (zx) zxKeys.insert(view_key(ev));
+			if (keyid >= 0x10000) cutKeys.insert(view_key(ev), keyid);
 			xkey_press(keyid, false, ev);
 			if (zx && !key_lone(ev)) inputResume();	// hotkeys act paused
 		}
@@ -718,7 +720,6 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			case XCUT_NMI:
 				if (comp->rzx.play) break;
 				x_nmi(comp, 1);		// every core is a Z80 now, the Next's Z80N included
-				nmiKeyDown = !cmd;
 				break;
 			case XCUT_TAPWIN:
 				emit s_tape_show();
@@ -776,9 +777,12 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 		releaseChord(ev, false);
 		return;
 	}
-	// any key up lets the NMI button go: its own may come up named otherwise, its modifier first
-	if (nmiKeyDown) nmi_let_go();
 	releaseChord(ev, false);
+	// the hotkey this key pressed: its modifiers may be up already, and spell another or none
+	if (const int cut = cutKeys.take(view_key(ev))) {
+		xcut_release(cut);
+		return;
+	}
 	if (padKey(ev, false)) return;
 	Computer* comp = conf.zx;
 //	if (relskip) {
@@ -850,6 +854,10 @@ void MainWin::xcut_drop() {
 		if (!conf.gpctrl->presses(JMAP_CUT, cut)) xcut_release(cut);
 }
 
+bool MainWin::cutHeld(QKeyEvent* ev) {
+	return cutKeys.contains(view_key(ev));
+}
+
 // a hotkey let go: only the ones that are held answer it
 void MainWin::xcut_release(int keyid) {
 	if (keyid == XCUT_FAST) {
@@ -865,7 +873,6 @@ void MainWin::xcut_release(int keyid) {
 
 // the NMI button up: the machine holds it as long as the key, a few frames at least
 void MainWin::nmi_let_go() {
-	nmiKeyDown = false;
 	x_nmi(conf.zx, 0);
 }
 
