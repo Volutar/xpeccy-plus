@@ -371,6 +371,13 @@ void log_init() {
 		conf.log.grp[i] = XLOG_FOLLOW;
 }
 
+static bool starting = true;
+
+void log_started() {
+	starting = false;
+	log_apply();
+}
+
 void log_apply() {
 	// conf.log is what the config file and the options page hold; the command
 	// line is an overlay on top of it that is never written back
@@ -401,8 +408,9 @@ void log_apply() {
 	const bool live = xlog_is_open() || console;
 	for (int i = 0; i < XLG_COUNT; i++) {
 		const int lev = (grp[i] == XLOG_FOLLOW) ? base : grp[i];
-		// the console over the picture gets warnings with the log off too, but not Qt's own
-		xlog_set_level(i, live ? lev : XLL_OFF, (i == XLG_GUI) ? XLL_OFF : qMin(lev, int(XLL_WARN)));
+		// the console over the picture gets warnings with the log off too, but not Qt's own;
+		// while the program starts, what it says of the start as well
+		xlog_set_level(i, live ? lev : XLL_OFF, (i == XLG_GUI) ? XLL_OFF : qMin(lev, int(starting ? XLL_INFO : XLL_WARN)));
 	}
 
 	if (xlog_is_open() || console)

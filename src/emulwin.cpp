@@ -1689,7 +1689,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 			setMessage(QString(comp->msg));
 			comp->msg = NULL;
 		}
-		osdLog.takeWarnings();
+		osdLog.takeLog();
 		watchMedia();
 		int resets = xUserResets.load();
 		if ((resets != snowResets) || (conf.macId != snowMac)) {

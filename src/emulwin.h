@@ -318,6 +318,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void onPrfChange();
 		void kPress(QKeyEvent*);
 		void kRelease(QKeyEvent*);
+		void conStart();
 		void execLine(const QString& line);	// --exec's
 		bool consoleDown() const {return osdLog.isDown();}
 		void keyTap(int id, bool down);		// a machine key of our own making, past the key events

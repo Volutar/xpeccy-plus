@@ -679,7 +679,7 @@ static void bench_state(Computer* comp, const char* name) {
 
 int main(int ac,char** av) {
 	log_init();			// before anything that could have something to say
-	xlog_set_hook(osdlog_warn);
+	xlog_set_hook(osdlog_line);
 #if defined(__WIN32)
 	// raise the Windows timer resolution to 1ms for smoother frame timing
 	// (the default step is ~15ms, which makes usleep and timers coarse)
@@ -1622,6 +1622,7 @@ int main(int ac,char** av) {
 			if (!pinned && !given && (conf.macStart == MS_RESUME) && !conf.saves.last.isEmpty())
 				mwin.resumeLast();
 			mwin.handReady = true;
+			mwin.conStart();
 			mwin.hotkeysNote();
 			if (!glWhy.isEmpty())		// never a silent black window, or none at all
 				mwin.setMessage(" OpenGL unavailable: plain picture, no shaders ", 8.0);

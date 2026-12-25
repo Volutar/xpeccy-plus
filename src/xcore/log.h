@@ -26,6 +26,7 @@ bool log_arg(const char* arg, int& n, int ac, char** av);
 // open or close the file and push the levels into the core. Called after the
 // config is read and again whenever the options change it.
 void log_apply();
+void log_started();		// the start is over: the Console gets warnings alone from here
 
 // Drop what the command line asked for. conf.log then means exactly what the
 // config file and the options page hold, which is what log_save writes - so a

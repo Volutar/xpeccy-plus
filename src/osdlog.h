@@ -18,7 +18,8 @@ enum {
 	OSDL_ERROR,
 	OSDL_ECHO,		// a line typed, with its time as a message
 	OSDL_ANSWER,		// ...and what it said: no time
-	OSDL_HINT
+	OSDL_HINT,
+	OSDL_LOG		// the event log's, of the start
 };
 
 // A message that steps: said again, it changes its line instead of adding one
@@ -39,7 +40,7 @@ class OsdLog {
 	public:
 		OsdLog();
 		void add(const QString& text, double secs, int tag = OSDT_NONE);
-		void takeWarnings();		// what the event log warned of since the last call
+		void takeLog();			// what the event log said since the last call
 
 		// win: the window; below: the stack's lower edge; right: kept free at the right
 		// (all in logical pixels)
@@ -57,6 +58,7 @@ class OsdLog {
 		void wheel(int delta);			// as QWheelEvent gives it
 
 		void say(const QString& text, int kind);	// a line of the console alone
+		void begin(const QStringList& about);	// these above all that is there
 		void clear();
 
 		// the line typed at the bottom
@@ -117,4 +119,4 @@ class OsdLog {
 };
 
 // the event log's hook (xlog_set_hook), called from any thread
-void osdlog_warn(int lev, const char* text);
+void osdlog_line(int lev, const char* text);

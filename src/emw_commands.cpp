@@ -36,6 +36,7 @@ extern QString asm_labels(const QString&);
 #define EXEC_DEPTH	8		// scripts called by scripts
 #define EXEC_SIZE	0x100000
 #define MOUNT_WAIT_MS	30000
+#define START_MS	3000		// images named at the start are in by then
 #define CON_ROWS	500		// what one command may fill the Console with
 #define LIST_VALUES	24		// more names found than this: no values beside them
 
@@ -709,6 +710,14 @@ void MainWin::conRun(const QString& line) {
 	const QList<xConName> found = con_names(first);
 	if (!found.isEmpty() && (first == line.trimmed())) con_list(osdLog, found);
 	else osdLog.say(QString("%0: no such command or setting").arg(first), OSDL_ERROR);
+}
+
+// The Console begins as the log does: what `info` says, then the lines of the start
+void MainWin::conStart() {
+	QStringList about;
+	command("info", CMD_CONSOLE, [&about](const QString& text, int) {about << text;});
+	osdLog.begin(about);
+	QTimer::singleShot(START_MS, this, []() {log_started();});
 }
 
 // The line of the command line's --exec

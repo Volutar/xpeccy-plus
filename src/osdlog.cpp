@@ -22,47 +22,48 @@
 #define HISTORY		100
 #define INPUT_MAX	1000
 
-// ------------------------------------------------ warnings of the event log
+// ------------------------------------------------ lines of the event log
 
-struct Warning {
+struct LogLine {
 	QTime at;
 	int lev;
 	QByteArray text;
 	int count;
 };
 
-#define WARN_MAX	200	// waiting for the GUI
+#define LOG_WAIT	200	// waiting for the GUI
 
-static QMutex warnMutex;
-static std::vector<Warning> warnings;
+static QMutex logMutex;
+static std::vector<LogLine> logLines;
 
-void osdlog_warn(int lev, const char* text) {
-	QMutexLocker lock(&warnMutex);
-	if (!warnings.empty() && (warnings.back().lev == lev) && (warnings.back().text == text)) {
-		warnings.back().count++;
-		warnings.back().at = QTime::currentTime();
-	} else if (warnings.size() < WARN_MAX) {
-		warnings.push_back({QTime::currentTime(), lev, QByteArray(text), 1});
+void osdlog_line(int lev, const char* text) {
+	QMutexLocker lock(&logMutex);
+	if (!logLines.empty() && (logLines.back().lev == lev) && (logLines.back().text == text)) {
+		logLines.back().count++;
+		logLines.back().at = QTime::currentTime();
+	} else if (logLines.size() < LOG_WAIT) {
+		logLines.push_back({QTime::currentTime(), lev, QByteArray(text), 1});
 	}
 }
 
 // the log's callers give UTF-8 or the system's code page
-static QString warn_text(const QByteArray& raw) {
+static QString log_text(const QByteArray& raw) {
 	QString res = QString::fromUtf8(raw);
 	const int bad = res.indexOf(QChar(QChar::ReplacementCharacter));
 	if ((bad >= 0) && (bad < res.size() - 2)) res = QString::fromLocal8Bit(raw);	// at the very end it is a cut letter
 	return res;
 }
 
-void OsdLog::takeWarnings() {
-	std::vector<Warning> got;
+void OsdLog::takeLog() {
+	std::vector<LogLine> got;
 	{
-		QMutexLocker lock(&warnMutex);
-		if (warnings.empty()) return;
-		got.swap(warnings);
+		QMutexLocker lock(&logMutex);
+		if (logLines.empty()) return;
+		got.swap(logLines);
 	}
-	for (const Warning& w : got)
-		put(warn_text(w.text).simplified(), w.at, (w.lev <= XLL_ERROR) ? OSDL_ERROR : OSDL_WARN, OSDT_NONE, w.count);
+	for (const LogLine& w : got)
+		put(log_text(w.text).simplified(), w.at,
+			(w.lev <= XLL_ERROR) ? OSDL_ERROR : (w.lev == XLL_WARN) ? OSDL_WARN : OSDL_LOG, OSDT_NONE, w.count);
 }
 
 // ------------------------------------------------------------------ the lines
@@ -107,7 +108,7 @@ void OsdLog::push(const Line& l) {
 void OsdLog::add(const QString& str, double secs, int tag) {
 	const QString text = str.trimmed();
 	if (text.isEmpty()) return;
-	takeWarnings();			// they came before it
+	takeLog();			// they came before it
 	put(text, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
 
 	Live m;
@@ -244,7 +245,7 @@ void OsdLog::wheel(int delta) {
 
 void OsdLog::render(OsdFont& font, const QSize& px, qreal dpr) {
 	static const QColor inks[] = {QColor(255, 255, 255), QColor(255, 224, 96), QColor(255, 112, 96),
-		QColor(128, 224, 128), QColor(255, 255, 255), QColor(150, 150, 150)};
+		QColor(128, 224, 128), QColor(255, 255, 255), QColor(150, 150, 150), QColor(190, 190, 190)};
 	static const QColor grey(150, 150, 150);
 	const QSize cell = font.cell(dpr);
 	sheet = QImage(px, QImage::Format_ARGB32_Premultiplied);
@@ -309,13 +310,26 @@ void OsdLog::drawConsole(QPainter& pnt, OsdFont& font, const QSize& win, qreal d
 // ------------------------------------------------------------- the line typed
 
 void OsdLog::say(const QString& text, int kind) {
-	if (kind == OSDL_ECHO) takeWarnings();
+	if (kind == OSDL_ECHO) takeLog();
 	Line l;
 	l.text = text;
 	l.at = QTime::currentTime();
 	l.kind = kind;
 	l.own = (kind != OSDL_ECHO);
 	push(l);
+}
+
+void OsdLog::begin(const QStringList& about) {
+	takeLog();
+	for (int i = about.size() - 1; i >= 0; i--) {
+		Line l;
+		l.text = about[i];
+		l.at = QTime::currentTime();
+		l.kind = OSDL_ANSWER;
+		l.own = true;
+		lines.push_front(l);
+	}
+	dirty = true;
 }
 
 void OsdLog::clear() {
@@ -391,7 +405,7 @@ void OsdLog::renderInput(QPainter& p, OsdFont& font, int x, int y, int cols, con
 }
 
 QString OsdLog::report() const {
-	static const char* kinds[] = {"message", "warning", "error", "echo", "answer", "hint"};
+	static const char* kinds[] = {"message", "warning", "error", "echo", "answer", "hint", "log"};
 	QString res = QString("console %0, back %1, stack %2, lines %3\r\n").arg(down ? "down" : "up").arg(back)
 		.arg(live.size()).arg(lines.size());
 	for (const Live& l : live)
