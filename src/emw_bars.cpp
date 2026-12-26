@@ -232,9 +232,11 @@ void xStatusBar::setRows(int n) {
 		col->setSpacing(2);
 		QHBoxLayout* top = new QHBoxLayout;
 		low = new QHBoxLayout;
+		// the lights' row has no text with no tape and no drives: as high as with one
+		const int high = std::max(SB_ICON, items[0].wid->sizeHint().height());
 		for (QHBoxLayout* row : {top, low}) {
 			row->setSpacing(0);		// the tail's texts have spaces round them
-			row->addStrut(SB_ICON);
+			row->addStrut(high);
 			col->addLayout(row);
 		}
 		low->addStretch(1);
@@ -824,6 +826,7 @@ void MainWin::initBars() {
 	};
 	fixed(sbClock, " 88.888 MHz ");
 	fixed(sbFps, " 8888.8 fps ");
+	sbFpsWidth = sbFps->minimumWidth();
 	frame->setStatusBar(sb);
 	updateStatus();
 	cutTexts();
@@ -972,7 +975,9 @@ void MainWin::sbSize(int width) {
 		if (!sbJoyIcon->isHidden() && !sbMouseIcon->isHidden()) lights += 6 + SB_ICON;
 		gaps++;
 	}
-	const int top = SB_EDGE + sbMachine->sizeHint().width() + sbText->minimumWidth() + sbClock->minimumWidth() + sbFps->minimumWidth();
+	// VSync's word by its setting, not by the lock, which comes and goes
+	const int fps = std::max(sbFpsWidth, conf.vid.vsync ? sbFps->fontMetrics().horizontalAdvance(" 888.8 fps, VSync ") : 0);
+	const int top = SB_EDGE + sbMachine->sizeHint().width() + sbText->minimumWidth() + sbClock->minimumWidth() + fps;
 	const int one = top + lights + (gaps + 5) * SB_GAP;	// round the free room too
 	const int net = around + SB_ICON + sbNetWidth(false);
 	const bool two = (one > width);
@@ -1399,6 +1404,8 @@ void MainWin::updateStatus() {
 	// VSync said while it holds the machine to the display's rate
 	sbFps->setText(conf.emu.pause ? QString(" paused ") : QString(" %0 fps%1 ").arg(conf.vid.curfps, 0, 'f', 1)
 		.arg(pacing_locked() ? ", VSync" : ""));
+	const int fpsWidth = std::max(sbFpsWidth, sbFps->sizeHint().width());	// never cut: the name gives way
+	if (sbFps->minimumWidth() != fpsWidth) sbFps->setMinimumWidth(fpsWidth);
 	// gray while the last picture had no text redrawn
 	const bool textOn = conf.vid.smallText != STXT_OFF;
 	sbText->setText(textOn ? QString("Aa") : QString());

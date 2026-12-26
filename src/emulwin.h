@@ -769,6 +769,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QWidget* sbNetBox = nullptr;
 		QString sbNetText;		// all of it, whatever there is room for
 		bool sbNetBrief = false;	// the ping alone
+		int sbFpsWidth = 0;		// without VSync's word
 		bool sbBarRoom = true;		// the tape's progress has its place
 		std::atomic<bool> netDue{false};	// an update is on its way to the GUI thread
 		unsigned netNotes = 0;			// the notes shown so far
