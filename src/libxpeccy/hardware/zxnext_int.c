@@ -124,6 +124,12 @@ void nx_pulse_rebase(Computer* comp, long long s) {
 	}
 }
 
+// ...and the T-state of the change has no edge in it, however long: the last one that
+// can count as had is x, a period before its end
+void nx_pulse_skip(Computer* comp, long long x) {
+	if ((NX.pulseE >= 0) && NX.pulseN && (NX.pulseE < x)) NX.pulseE = x;
+}
+
 // == the interrupt controller ==
 
 // the IM mode im2_control snooped, which the devices go by (not the cpu's own)

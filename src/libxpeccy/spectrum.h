@@ -440,6 +440,8 @@ typedef struct {
 	unsigned char contDis;		// eff_nr_08_contention_disable
 	unsigned char speedPend;	// a nr_07 write waiting for the next idle bus edge
 	long long speedT;		// ...made at this time (CLK_28): nr_07 holds it 2 CLK_28 later
+	unsigned char speedOld;		// the speed before the last change...
+	long long speedEdge;		// ...and the cpu clock edge (nx_edge) it was taken on
 	unsigned char powerFrame;	// the first line after power-on: hc_ula still counts from its configuration value
 	long long frameBase;		// dots before the current video frame (an absolute time base)
 	long long pulseE;		// INT pulse: where it started (clk28 units), -1 none

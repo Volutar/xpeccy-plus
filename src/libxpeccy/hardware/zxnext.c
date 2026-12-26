@@ -1230,8 +1230,57 @@ static void nx_relock(Computer* comp, int back) {
 	}
 }
 
-// a nr_07 write takes effect at the next cpu edge with the bus idle (zxnext.vhd 5809)
-static void nx_speed_apply(Computer* comp) {
+// a held T-state's length in T, starting dots after the ray's place (48K/128K)
+static int nx_hold_at(Computer* comp, int dots) {
+	int h, v, hc, vc;
+	nx_raw(comp, &h, &v);
+	h += dots;
+	while (h >= nx_tim(comp)->L) {
+		h -= nx_tim(comp)->L;
+		v = (v + 1) % nx_lines(comp);
+	}
+	nx_ula(comp, h, v, &hc, &vc, NULL);
+	return ((hc < 256) && (vc < 192)) ? nx_hold[hc & 15] : 0;
+}
+
+// The T-state a change of speed falls on, from the cpu edge s to its end, in CLK_28.
+// The board makes the cpu clock with BUFGMUX_1 (zxnext_top_issue5.vhd 1010-1053): bit 0
+// of the speed chooses 3.5 or 7 and 14 or 28 MHz, bit 1 one of the two. A mux lets the
+// old clock go at once, with its output high, and takes the new one when that rises
+// after it was low; the output falls with it. So the T-state runs over the next edge of
+// the new clock to the one after, and a period more when both muxes move - but not from
+// 28 to 3.5 MHz with the 7 MHz clock low at s: the first mux then lets go of it later,
+// and the second is ready when the first turns. The cpu's own speed is the new one here.
+static long long nx_switch_len(Computer* comp, int from, long long s) {
+	int to = NX.speed;
+	int g = nx_tick28(comp);
+	int more = ((from ^ to) == 3) && (to || ((s & 3) < 2));
+	if (to) return g - (s % g) + g * (1 + more);
+	// the edges of 3.5 MHz are the dot starts of odd hc_ula
+	int h, v, hc, vc;
+	nx_raw(comp, &h, &v);
+	nx_ula(comp, h, v, &hc, &vc, NULL);
+	long long d = 4 - (s & 3);		// the next dot start, 1..4 ahead
+	if (!((hc + 1) & 1)) d += 4;		// ...and the one after if that dot is even
+	// 48K/128K contention holds that clock as it does a running one. The last period
+	// is nx_cont's to hold
+	int cont = nx_cont_on(comp) && (NX.timing != NXT_P3)
+		&& nx_page_contended(comp, NX.mmu[(comp->cpu->adr >> 13) & 7]);
+	int dot = (int)(((s + d) >> 2) - (s >> 2));	// that edge, in dots from the ray's
+	int hold = 0;
+	if (cont && (d > 4)) hold = nx_hold_at(comp, dot - 2);	// still high at s: it may stay so
+	for (; more; more--) {
+		dot += 2 * hold;
+		d += 8 * (hold + 1);
+		hold = cont ? nx_hold_at(comp, dot) : 0;
+		dot += 2;
+	}
+	return d + 8 * (hold + 1);
+}
+
+// a nr_07 write takes effect at the next cpu edge with the bus idle (zxnext.vhd 5809);
+// 1 if the speed changed, the video stands at the end of that T-state then
+static int nx_speed_apply(Computer* comp) {
 	NX.irqDead = 0;
 	NX.speedPend = 0;
 	// expbus_eff_en and cpu_speed are taken on the same edge; with the bus on, the
@@ -1239,7 +1288,7 @@ static void nx_speed_apply(Computer* comp) {
 	NX.expbusEff = (NX.nr[0x80] >> 7) & 1;
 	int sp = NX.expbusEff ? 0 : (NX.nr[0x07] & 3);
 	comp->cpu->flgFAST = NX.ks3 && (sp == 3) && (NX.nr[0x07] & 4);
-	if (sp == NX.speed) return;
+	if (sp == NX.speed) return 0;
 	comp_vid_to_t(comp);
 	long long s = nx_now(comp);
 	long long ts = comp->tickTotal + comp->cpu->t;
@@ -1249,28 +1298,17 @@ static void nx_speed_apply(Computer* comp) {
 	NX.refC = s;
 	nx_pulse_rebase(comp, s);
 	nx_lane_rebase(comp, ts, sp);
+	NX.speedOld = NX.speed;
+	NX.speedEdge = nx_edge(comp);
 	NX.speed = sp;
 	compSetHwTurbo(comp, (double)(1 << sp));
-	// The T-state that starts here runs to the next edge of the new clock: short
-	// when the edge is off its grid. 3.5 MHz edges are the dot starts of odd
-	// hc_ula, the faster ones every 4/2/1 CLK_28.
-	long long d;
-	if (sp == 0) {
-		int h, v, hc, vc;
-		nx_raw(comp, &h, &v);
-		nx_ula(comp, h, v, &hc, &vc, NULL);
-		d = 4 - (s & 3);			// the next dot start, 1..4 ahead
-		if (!((hc + 1) & 1)) d += 4;		// ...and the one after if that dot is even
-	} else {
-		long long g = nx_tick28(comp);
-		d = g - (s % g);
-	}
-	if (d != nx_tick28(comp)) {
-		vid_sync_fixed(comp->vid, d * comp->vid->nsPerDotFixed / 4);
-		res4 = comp->cpu->t + 1;		// that T-state is d CLK_28 long, the video stands at its end
-	}
+	long long d = nx_switch_len(comp, NX.speedOld, s);
+	vid_sync_fixed(comp->vid, d * comp->vid->nsPerDotFixed / 4);
+	res4 = comp->cpu->t + 1;		// that T-state is d CLK_28 long, the video stands at its end
 	NX.refT = ts + 1;			// the first edge of the new clock
 	NX.refC = s + d;
+	nx_pulse_skip(comp, s + d - nx_tick28(comp));
+	return 1;
 }
 
 #ifdef NX_CONT_CHECK
@@ -1283,6 +1321,15 @@ static unsigned char nx_cont_none[256];		// cpu->contp while nx_cont has nothing
 static inline int nx_bus_pending(Computer* comp) {
 	return NX.speedPend || NX.powerFrame || NX.dma.seq || NX.dma.busrq || NX.dma.busak
 		|| (NX.contDis != ((NX.nr[0x08] >> 6) & 1));
+}
+
+// eff_nr_08_contention_disable is taken on an idle edge in the second half of the line
+static void nx_cont_dis(Computer* comp) {
+	if (NX.contDis == ((NX.nr[0x08] >> 6) & 1)) return;
+	int h, v, hc, vc;
+	nx_raw(comp, &h, &v);
+	nx_ula(comp, h, v, &hc, &vc, NULL);
+	if (hc >= 256) NX.contDis ^= 1;
 }
 
 // the start of a memory cycle (mreq) or of an internal T-state, the ray at it
@@ -1308,7 +1355,13 @@ static void nx_cont(Computer* comp, int mreq) {
 	// power-on relock, the DMA, a contention switch, contention itself
 	if (nx_bus_pending(comp) || nx_cont_on(comp))
 		comp_vid_to_t(comp);
-	if (NX.speedPend && (nx_now(comp) >= NX.speedT + 2)) nx_speed_apply(comp);
+	// after a change the ray stands at the T-state's end: what holds it looks at its last
+	// period, 2 dots back (7-28 MHz hold nothing)
+	int back = 0;
+	if (NX.speedPend && (nx_now(comp) >= NX.speedT + 2)) {
+		nx_cont_dis(comp);		// taken on the same edge
+		if (nx_speed_apply(comp)) back = 2;
+	}
 	int h, v, hc, vc;
 	nx_relock(comp, 0);
 	int mstart = mreq || comp->cpu->flgMSTART;	// a memory cycle, or an internal one of its own
@@ -1322,7 +1375,8 @@ static void nx_cont(Computer* comp, int mreq) {
 		const nxTiming* t = nx_tim(comp);
 		int F = nx_lines(comp);
 		nx_raw(comp, &h, &v);
-		long long c = nx_now(comp);
+		nx_back(comp, &h, &v, back);
+		long long c = nx_now(comp) - 4 * back;
 		int held = 0;
 		for (int k = 0; k < 3; k++) {
 			nx_ula(comp, h, v, &hc, &vc, NULL);
@@ -1340,16 +1394,12 @@ static void nx_cont(Computer* comp, int mreq) {
 		NX.holds += held;
 		return;
 	}
-	// eff_nr_08_contention_disable is taken on an idle edge in the second half of the line
-	if (NX.contDis != ((NX.nr[0x08] >> 6) & 1)) {
-		nx_raw(comp, &h, &v);
-		nx_ula(comp, h, v, &hc, &vc, NULL);
-		if (hc >= 256) NX.contDis ^= 1;
-	}
+	if (!back) nx_cont_dis(comp);
 	if (!nx_cont_on(comp)) return;
 	int pg = NX.mmu[(comp->cpu->adr >> 13) & 7];
 	if (!nx_page_contended(comp, pg)) return;
 	nx_raw(comp, &h, &v);
+	nx_back(comp, &h, &v, back);
 	if (NX.timing == NXT_P3) {
 		if (mreq) comp->cpu->t += nx_p3_waits(comp, h, v);	// WAIT: the clock runs on
 		return;
@@ -1357,7 +1407,7 @@ static void nx_cont(Computer* comp, int mreq) {
 	nx_ula(comp, h, v, &hc, &vc, NULL);
 	if ((hc < 256) && (vc < 192)) {
 		int d = nx_hold[hc & 15];
-		nx_hold_note(comp, nx_now(comp), d);
+		nx_hold_note(comp, nx_now(comp) - 4 * back, d);
 		comp->cpu->t += d;
 		NX.holds += d;
 	}
@@ -2686,7 +2736,8 @@ static void nx_regs_reset(Computer* comp) {
 	NX.pe7 = 0xff;			// (the SPI master itself has no reset, zxnext.vhd 3285)
 	NX.ulapSel = 0; NX.ulapMode = 0;
 	NX.palPhase = 0;
-	NX.speed = 0;
+	NX.speed = NX.speedOld = 0;
+	NX.speedEdge = 0;
 	comp->cpu->flgFAST = 0;
 	NX.speedPend = 0;
 	NX.contDis = 0;
@@ -3208,6 +3259,7 @@ void next_snap_loaded(Computer* comp, int vmode) {
 	// counts, the CPU speed (8 >> speed divides). Times near the frame's start, NX_SNAP_LINES
 	// either way: each is run edge by edge up to now
 	NX.speed &= 3;
+	NX.speedOld &= 3;
 	if ((NX.copN < 0) || (NX.copN > 4)) NX.copN = 0;
 	NX.copPc &= 0x3ff;
 	NX.coppAdr &= 0x7ff;

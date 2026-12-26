@@ -141,6 +141,7 @@ int nx_snd_late(Computer*);
 void nx_hold_note(Computer*, long long, int);
 int nx_held(Computer*, long long);
 void nx_pulse_rebase(Computer*, long long);
+void nx_pulse_skip(Computer*, long long);
 int nx_pulse_at(Computer*, long long);
 int nx_pulse_read(Computer*, long long);
 void nx_pulse_start(Computer*, long long);
