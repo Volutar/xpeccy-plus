@@ -55,8 +55,9 @@ class xSmallText {
 		bool load(const unsigned char* data, size_t size);	// one res/smalltext/twinsN.bin
 		bool loaded() const;
 		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res.
-		// under: 32x24 bytes, non-zero on a cell left alone: a layer (stxt_mask_cut), shapes mixed (stxt_mask_add); null: none
-		int redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under = NULL);
+		// under: 32x24 bytes, non-zero on a cell left alone: a layer (stxt_mask_cut), shapes mixed (stxt_mask_add); null: none.
+		// always: whether it holds text or not; else frame, the machine's frame number, for the hold (STXT_HOLD), -1: none
+		int redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under = NULL, bool always = true, int frame = -1);
 	private:
 		stxtFont fonts[STXT_FONTS];	// 4, 5 and 6 dots
 		std::unique_ptr<xStxtWork> work;	// a frame's buffers, kept for the next
@@ -65,6 +66,9 @@ class xSmallText {
 		std::vector<uint8_t> curOther, lastOther;	// redraw's cells, of cur and of lastIn
 		std::vector<uint32_t> lastOut;
 		int lastRows;
+		bool lastText;			// lastIn holds text
+		bool lastDrawn;			// lastOut is made
+		int textFrame;			// the last frame that held text, -1: none
 };
 
 // the program's own, from the resources (gui thread)

@@ -2134,7 +2134,9 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool 
 	xShownFrame f;
 	f.img = prev ? frame_prev_lock() : nullptr;
 	if (!f.img) f.img = frame_shown_lock();
-	if (nums) frame_shown_nums(nums);
+	xFrameNums own;
+	if (!nums) nums = &own;
+	frame_shown_nums(nums);
 	f.held = true;
 	f.rows = 0;
 	f.lineBytes = bytesPerLine;
@@ -2157,7 +2159,8 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool 
 	f.img = (const unsigned char*)stxtCopy.data();
 	f.lineBytes = at.stride * 4;
 	f.lines = at.bytes / f.lineBytes;
-	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, stxtMask.empty() ? nullptr : stxtMask.data());
+	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, stxtMask.empty() ? nullptr : stxtMask.data(),
+		conf.vid.smallText == STXT_ALWAYS, view ? -1 : nums->frame);		// a screen viewed is judged by itself
 	return f;
 }
 
@@ -2172,8 +2175,8 @@ static void stxt_wake(Computer* comp, void*) {
 }
 
 // the next picture uploaded shows it: the frame timer uploads one while paused too
-void MainWin::smallTextSet(bool on) {
-	conf.vid.smallText = on;
+void MainWin::smallTextSet(int mode) {
+	conf.vid.smallText = mode;
 	syncActions();
 	saveConfig();
 	stxtMaskOn();
@@ -4670,8 +4673,18 @@ void MainWin::initMenuBar() {
 	// the picture's filters: the display's shaders, the palette, the small text redrawn
 	viewMenu->addMenu(shdMenu);
 	viewMenu->addMenu(palMenu);
-	stxtAct = cutAction(viewMenu, "Crisp Text", XCUT_SMALLTEXT);
-	stxtAct->setCheckable(true);
+	stxtMenu = new xMenu("Crisp Text", this);
+	viewMenu->addMenu(stxtMenu);
+	QActionGroup* tgrp = new QActionGroup(stxtMenu);
+	static const char* textNames[] = {"Off", "Auto", "Always"};	// STXT_*
+	for (int i = 0; i < 3; i++) {
+		act = stxtMenu->addAction(textNames[i]);
+		act->setCheckable(true);
+		tgrp->addAction(act);
+		connect(act, &QAction::triggered, this, [this, i]() {smallTextSet(i);});
+	}
+	stxtMenu->addSeparator();
+	cutAction(stxtMenu, "Switch Mode", XCUT_SMALLTEXT);
 	viewMenu->addSeparator();
 #ifndef __APPLE__
 	mbShowAct = cutAction(viewMenu, "Menu Bar", XCUT_MENUBAR);

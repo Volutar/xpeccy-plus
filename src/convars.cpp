@@ -129,7 +129,7 @@ static void video_vars() {
 	yn("video.integerscale", "VIDEO integerscale", "Scale by whole pixels only", CV_IO(conf.vid.intScale), CVA_WINDOW);
 	word("video.border", "VIDEO border", "Border size", brdModeTab, []() -> double {return conf.vid.border;},
 		[](double v) {vid_set_border_mode(int(v));}, CVA_WINDOW);
-	yn("video.crisptext", "VIDEO smalltext", "Redraw small text sharper", CV_IO(conf.vid.smallText), CVA_CRISP);
+	word("video.crisptext", "VIDEO smalltext", "Redraw small text sharper", stxtModeTab, CV_IO(conf.vid.smallText), CVA_CRISP);
 	// the config's 0..50, in percent as Options and the hotkey say it
 	num("video.antiflicker", "VIDEO noflick", "Anti-flicker strength, %", 0, 100, []() -> double {return noflic * 2;},
 		[](double v) {noflic = int(v) / 2;}, CVA_PICTURE, CVF_LOCK);
@@ -741,6 +741,7 @@ bool cv_read(const xConVar& v, const QString& typed, QString* val) {
 			if (s.compare(o[0], Qt::CaseInsensitive) == 0) s = o[1];
 	}
 	const QStringList all = cv_choices(v);
+	if ((v.words == stxtModeTab) && (s.compare("yes", Qt::CaseInsensitive) == 0)) s = stxtModeTab[STXT_AUTO];	// its value before
 	// a file's name goes without its extension too
 	for (int bare = 0; bare < ((v.type == CVT_LIST) ? 2 : 1); bare++) {
 		for (const QString& c : all) {

@@ -1336,7 +1336,7 @@ struct xConfig {
 		unsigned maximized:1;	// the window was left maximized: it starts so
 		unsigned keepRatio:1;	// fullscreen, a maximized or resized window: keep the shape, else stretch
 		unsigned intScale:1;	// and keep it to whole pixels per dot, the largest that fit (vid_fit)
-		unsigned smallText:1;	// View > Crisp Text (config key smalltext): small text redrawn on half-dots
+		unsigned smallText:2;	// STXT_*: View > Crisp Text (config key smalltext), small text redrawn on half-dots
 		unsigned fillBorder:1;	// the free room beside a fitted picture shows border first, the side fill past it
 		unsigned lowLatency:1;	// show each frame at once (low input lag), else buffer for smooth motion
 		unsigned vsync:1;	// wait for the display's vblank, and run at its rate when close (xgui/dispsync)
@@ -1609,7 +1609,15 @@ enum {
 
 extern xConfig conf;
 
-// View > Crisp Text on, and the machine shows a 256x192 ZX screen (smalltext.cpp)
+// conf.vid.smallText, View > Crisp Text (smalltext.cpp)
+enum {
+	STXT_OFF = 0,
+	STXT_AUTO,	// a screen that holds text is redrawn (text_letters)
+	STXT_ALWAYS	// ...any screen is
+};
+extern const char* stxtModeTab[];	// their config words
+int stxt_mode_id(const char* nam);
+// it is on, and the machine shows a 256x192 ZX screen
 bool stxt_screen(Video* vid);
 bool stxt_layered(Video* vid);
 bool stxt_mask_hw(Computer* comp);

@@ -59,6 +59,8 @@ struct vrJob {
 	std::vector<sndPair> snd;
 	int textX = -1;		// View > Crisp Text: the screen's place in pic, redrawn by the writer; -1: none
 	int textY = -1;
+	int textFrame = -1;		// the machine's frame number
+	bool textAlways = false;	// STXT_ALWAYS then
 	std::vector<uint8_t> textMask;		// its cells left alone (Next's and TSConf's layers, shapes mixed); empty: none
 };
 
@@ -1018,7 +1020,8 @@ void vrec_sample(sndPair lev) {
 void (*vrec_overlay)(QImage& img, double x0, double y0, double kx, double ky) = nullptr;
 
 // the shown part of the raster, centred on the canvas: fullscreen can widen it
-static void grab_picture(Video* vid, vrJob* job) {
+static void grab_picture(Computer* comp, vrJob* job) {
+	Video* vid = comp->vid;
 	QByteArray& out = job->pic;
 	out.resize(vrW * vrH * 4);
 	int sw = vid->vsze.x * 2;
@@ -1045,6 +1048,8 @@ static void grab_picture(Video* vid, vrJob* job) {
 		if ((x0 >= dx) && (y0 >= top) && (x0 + 512 <= dx + cw) && (y0 + 192 <= top + ch)) {
 			job->textX = x0;
 			job->textY = y0;
+			job->textFrame = comp->frmCount - 1;
+			job->textAlways = (conf.vid.smallText == STXT_ALWAYS);
 			if (layered) stxt_mask_cut(job->textMask, vid_mask_of(bufimg), bytesPerLine / 4, vid->bord.x * 2, vid->bord.y);
 			stxt_mask_add(job->textMask, frame_mix_cells());
 		}
@@ -1114,7 +1119,7 @@ void vrec_frame(Computer* comp) {
 	job->snd.swap(emSnd);
 	emSnd.reserve(job->snd.size());		// the next frame takes about as many
 	if (vrSrc == VREC_SRC_PICTURE)
-		grab_picture(vid, job);
+		grab_picture(comp, job);
 	vr_push(job);
 }
 
@@ -1262,7 +1267,8 @@ void vrWriter::run() {
 			if (job->textX >= 0) {
 				static xSmallText* st = NULL;
 				if (!st) st = stxt_new();
-				st->redraw((uint32_t*)job->pic.data(), vrW, job->textX, job->textY, job->textMask.empty() ? NULL : job->textMask.data());
+				st->redraw((uint32_t*)job->pic.data(), vrW, job->textX, job->textY, job->textMask.empty() ? NULL : job->textMask.data(),
+					job->textAlways, job->textFrame);
 			}
 			if (screenPic.isEmpty()) screenPic = screen_frame(QImage());
 			const QByteArray& pic = job->pic.isEmpty() ? screenPic : job->pic;

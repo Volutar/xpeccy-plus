@@ -1082,7 +1082,7 @@ void MainWin::syncActions() {
 	ratioAct->setChecked(conf.vid.keepRatio);
 	intAct->setChecked(conf.vid.intScale);
 	intAct->setEnabled(conf.vid.keepRatio);		// a stretched picture has no scale to keep whole
-	stxtAct->setChecked(conf.vid.smallText);
+	stxtMenu->actions().at(conf.vid.smallText)->setChecked(true);
 	watchOsdAct->setChecked(conf.watchOsd);
 	osdAct->setChecked(conf.osdShow);
 	for (int i = 0; i < sizeActs.size(); i++)
@@ -1208,9 +1208,12 @@ void MainWin::updateStatus() {
 	// VSync said while it holds the machine to the display's rate
 	sbFps->setText(conf.emu.pause ? QString(" paused ") : QString(" %0 fps%1 ").arg(conf.vid.curfps, 0, 'f', 1)
 		.arg(pacing_locked() ? ", VSync" : ""));
-	const int textRows = conf.vid.smallText ? stxtRows : 0;		// off: none, though the last picture had some
-	sbText->setText(textRows ? QString("Aa") : QString());
-	const QString textTip = textRows ? QString("Crisp Text: %0 rows redrawn").arg(textRows) : QString();
+	// gray: on, and no text redrawn in the last picture
+	const bool textOn = conf.vid.smallText != STXT_OFF;
+	sbText->setText(textOn ? QString("Aa") : QString());
+	sbText->setEnabled(stxtRows > 0);
+	const QString textTip = !textOn ? QString() : QString("Crisp Text: %0").arg(stxtRows ?
+		QString("%0 rows redrawn").arg(stxtRows) : QString("no text found"));
 	if (sbText->toolTip() != textTip) sbText->setToolTip(textTip);
 	// the light stays with no tape in: a click on it is the way to one
 	Tape* tape = comp->tape;
