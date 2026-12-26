@@ -30,6 +30,12 @@ datagrams: on time
 messages: whole, in order
 the line taken: enough
 datagrams: on time
+== silent
+cut off: gone after 3.0 s
+busy for 8 s: kept
+busy for good: gone after 10.0 s
+busy, one packet in ten lost: gone after 10.0 s
+busy, cut off at 4 s: gone after 5.4 s
 == hostile
 past a gap, kept: the window at most
 acks of nothing sent, junk: taken

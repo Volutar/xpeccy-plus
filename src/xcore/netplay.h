@@ -144,7 +144,6 @@ npStatus np_status();
 // ms the link to a peer has heard nothing from it, pings too, which its netplay thread answers
 // while its machine stands (a file read); -1: no such link up
 int np_link_quiet_ms(int peer);
-#define NP_LINK_TIMEOUT_MS	10000	// a link that hears nothing this long is lost
 // called on the netplay thread whenever np_status() would say something new
 void np_on_change(std::function<void()> fn);
 
