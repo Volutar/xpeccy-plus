@@ -476,7 +476,7 @@ const unsigned char* frame_shown_mask();	// Crisp Text's layer mask of the locke
 // Crisp Text's 8x8 cells where antiflicker mixed different shapes, their ink no letters; empty: none
 const std::vector<uint8_t>& frame_shown_cells();	// of the locked picture
 std::vector<uint8_t> frame_mix_cells();		// of bufimg
-void frame_mix_back(int swaps);		// the picture of that bufSwaps is put back into bufimg, none mixed since
+void frame_mix_back(int swaps);		// the picture of that bufSwaps is put back into bufimg
 struct xFrameNums;
 void frame_shown_nums(xFrameNums*);	// that picture's frame number and raster; between lock and unlock
 int frame_shown_input(InState*);	// the input overlay's state for that picture, 0: off

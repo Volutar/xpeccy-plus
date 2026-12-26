@@ -435,6 +435,7 @@ static int mix_cell(const unsigned char* p0, int stride, int xa, int ya, int wid
 	if (moved(frames - 1) || moved(frames) || (moved(0) && moved(1))) return MIX_SHAPES;
 	const uint32_t* now = frame[0];
 	const uint32_t* old = frame[frames - 1];
+	// against a paper that did not change, the ink only grew or only shrank
 	for (int k = 0; k < kinds; k++) {
 		const uint32_t paper = now[at(first[k])];
 		if (old[at(first[k])] != paper) continue;
