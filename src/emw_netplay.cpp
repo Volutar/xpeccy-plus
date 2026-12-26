@@ -944,7 +944,8 @@ void MainWin::netUpdate() {
 					setMessage(" Back in sync. The same build on all sides plays smoother ", 4.0);
 				netResyncSeen = ss.resyncs;
 			}
-			sbNet->setText(text);
+			sbNetText = text;
+			sbNet->setText(sbNetBrief ? text.section(',', 0, 0) : text);
 			sbNetIcon->setPixmap(sbPix[!up ? SB_NET_IDLE : relay ? SB_NET_RELAY : SB_NET_DIRECT]);
 			sbNetBox->setToolTip(net_tip(tip));
 		}

@@ -694,11 +694,13 @@ void MainWin::updateWindow() {
 	} else {
 		if (winFit) {
 			tbSize(toolBar, width());
+			sbSize(width());
 		} else {
 			// the picture: a whole number of pixels per dot, or it would be
 			// resampled and some columns come out a pixel wider than others
 			wsz = zoomSize;
 			tbSize(toolBar, wsz.width());		// Auto: as the new width allows
+			sbSize(wsz.width());
 		}
 		// Qt 5 forgets a widget is fullscreen once it has been resized - the layout
 		// does that - while its window stays so, and leaving would then do nothing,
@@ -2520,6 +2522,7 @@ void MainWin::fitWindow() {
 	winFit = 1;
 	refitPicture();
 	tbSize(toolBar, width());
+	sbSize(width());
 	emit s_keywin_snap();
 }
 
