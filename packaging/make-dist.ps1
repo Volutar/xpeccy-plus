@@ -282,7 +282,21 @@ if ($LASTEXITCODE -ne 0) { throw 'build failed' }
 #
 # Always wipe first: cmake --install only adds files, it never removes ones
 # left behind by an older version.
-if (Test-Path $distDir) { Remove-Item $distDir -Recurse -Force }
+# Renamed first: Windows refuses that whole while anything in the folder is in use, where a
+# wipe would stop half way.
+if (Test-Path $distDir) {
+	$oldDir = "$distDir.old"
+	if (Test-Path $oldDir) { Remove-Item $oldDir -Recurse -Force }
+	try {
+		Move-Item -LiteralPath $distDir -Destination $oldDir -ErrorAction Stop
+	} catch {
+		$users = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$distDir\", 'OrdinalIgnoreCase') } |
+			ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" })
+		$who = if ($users) { "close $($users -join ', ')" } else { "it is open in some program: $($_.Exception.Message)" }
+		throw "$distDir is in use, nothing in it was touched: $who"
+	}
+	Remove-Item $oldDir -Recurse -Force
+}
 
 & cmake --install $buildDir --prefix $distDir
 if ($LASTEXITCODE -ne 0) { throw 'install failed' }
