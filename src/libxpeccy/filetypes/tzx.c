@@ -763,6 +763,7 @@ int tzx_read(Tape* tape, const char* name) {
 	tzxIn in = {.buf = buf, .size = fsize, .max = max, .work = max * TZX_WORK};
 	long pos = TZX_HEAD;
 	tzxBlockPos* blk = NULL;
+	int flow = 0;		// it has a jump, a call or a loop
 	int cnt = 0;
 	int room = 0;
 	while (pos < fsize) {
@@ -775,6 +776,7 @@ int tzx_read(Tape* tape, const char* name) {
 		blk[cnt].id = (int)tzxRead(&in, pos, 1);
 		blk[cnt].pos = pos + 1;
 		blk[cnt].taken = 0;
+		flow |= (blk[cnt].id >= 0x23) && (blk[cnt].id <= 0x27);
 		long long size = tzxBodySize(&in, blk[cnt].pos, blk[cnt].id);
 		if (size > fsize - blk[cnt].pos) size = fsize - blk[cnt].pos;		// past the end: the last one
 		blk[cnt].size = (long)size;
@@ -794,12 +796,21 @@ int tzx_read(Tape* tape, const char* name) {
 	int callCnt = 0;
 	TapeNumber num;			// what is pending, as the file numbers it
 	tape_number_start(tape, &num);
+	int nexts = flow ? (cnt < TAPE_FILE_NEXTS) ? cnt : TAPE_FILE_NEXTS : 0;
+	TapeReach* reach = nexts ? (TapeReach*)malloc(nexts * sizeof(TapeReach)) : NULL;
+	if (!reach) nexts = 0;
+	for (int k = 0; k < nexts; k++)
+		reach[k].block = -1;
 	int i, n, off;
 	while ((pc >= 0) && (pc < cnt) && (steps++ < TZX_MAX_STEPS)) {
 		if ((tzxRoom(&in, tape) <= 0) || (tape->blkCount >= TAPE_BLOCKS_MAX) || (in.work <= 0)) {
 			xlog(XLG_TAPE, XLL_WARN, "tzx: too %s, read up to block %i", (tape->blkCount >= TAPE_BLOCKS_MAX) ? "many blocks"
 				: (in.work <= 0) ? "long to read" : tzxFull(tape) ? "big to hold" : "many pulses", pc);
 			break;
+		}
+		if ((pc < nexts) && (reach[pc].block < 0)) {
+			reach[pc].block = tape->blkCount;
+			reach[pc].pulses = tape->tmpBlock.pulses;
 		}
 		switch (blk[pc].id) {
 			case 0x23:
@@ -876,6 +887,8 @@ int tzx_read(Tape* tape, const char* name) {
 		tzxAddBlock(tape);		// a pause alone at the end
 	tape_number_new(tape, &num, cnt);
 	tape->fileBlocks = cnt;
+	tape_number_flow(tape, reach, nexts);
+	free(reach);
 	blkClear(&tape->tmpBlock);
 	tap_set_text(tape, NULL);
 	tape_set_path(tape, name);

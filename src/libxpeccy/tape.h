@@ -179,6 +179,8 @@ typedef struct {
 	int blkCount;
 	TapeBlock* blkData;
 	int fileBlocks;		// the blocks of the file the reader numbered them by; 0: none did
+	int* fileNext;		// for the first fileNexts of them, by the flow of a file with jumps, calls or loops:
+	int fileNexts;		// ...our block that plays after it, blkCount: none, -1: it is never reached
 	int full;		// a block could not be had: the reader stops
 
 	unsigned xen:1;
@@ -276,8 +278,8 @@ void tape_set_caps(long long base, int block);	// tests: smaller caps, reached s
 // PZXT, a TAP's, a WAV's 5 s piece; our own count when no file numbers the tape
 #define TAPE_WAV_PIECE	(5 * TAPTPS)	// ticks: Spectaculator's piece of a wav (ZX-State, TAPE)
 int tape_file_block(const Tape*, int block);	// blkCount: the file's count, run out
-// ours for the file's number: the block that has its pulses, else the one a player reaches
-// next; blkCount: run out; -1: a number past the file's end
+// ours for the file's number: the block that has its pulses, else the one the tape's flow
+// reaches next; blkCount: run out; -1: a number past the file's end
 int tape_block_of_file(const Tape*, int num);
 // what a reader has pending, as the file numbers it
 typedef struct {
@@ -290,6 +292,13 @@ typedef struct {
 void tape_number_start(Tape*, TapeNumber*);
 void tape_number_new(Tape*, TapeNumber*, int at);	// after the reader's step over the file's block at
 void tape_number_each(Tape*);			// one to one, as a TAP
+// where the tape stood as its flow came to a block of the file
+typedef struct {
+	int block;		// our blocks closed, -1: it never did
+	int pulses;		// ...and the pulses pending
+} TapeReach;
+#define TAPE_FILE_NEXTS	(1 << 16)	// no more of them: an .szx says the number in 16 bits
+void tape_number_flow(Tape*, const TapeReach*, int cnt);	// the tape read whole
 void tap_set_text(Tape*,const char*);
 void tapDelBlock(Tape*,int);
 void tapSwapBlocks(Tape*,int,int);

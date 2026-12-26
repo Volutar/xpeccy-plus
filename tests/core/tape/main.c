@@ -201,6 +201,28 @@ static void print_numbers(Tape* tap) {
 	printf("\n");
 }
 
+// the tape's place in another's .szx, on a tape that plays out of the file's order
+static void flow_numbers(const char* dir) {
+	static const char* name[] = {"jumps", "calls", "loop", "nested", "again", "past", "tone"};
+	printf("== flow_numbers\n");
+	for (size_t i = 0; i < sizeof(name) / sizeof(name[0]); i++) {
+		char file[64];
+		snprintf(file, sizeof(file), "flow-%s.tzx", name[i]);
+		Computer* comp = load(dir, file);
+		if (!comp) return;
+		printf("%s: ", name[i]);
+		print_numbers(comp->tape);
+		if (!i) {			// read into another tape, then put in the deck, as the program does
+			Tape* deck = tape_create(NULL, NULL);
+			tap_take_image(deck, comp->tape);
+			printf("put in the deck: ");
+			print_numbers(deck);
+			tape_destroy(deck);
+		}
+		compDestroy(comp);
+	}
+}
+
 static void wav_round_trip(Computer* comp, const char* dir) {
 	char tap[4096], wav[4096], back[4096];
 	snprintf(tap, sizeof(tap), "%s/test.tap", dir);
@@ -718,6 +740,7 @@ int main(int argc, char** argv) {
 		print_numbers(comp->tape);
 		compDestroy(comp);
 	}
+	flow_numbers(dir);
 	tap_numbers(dir);
 	szx_tape(dir);
 	port_reads(dir);

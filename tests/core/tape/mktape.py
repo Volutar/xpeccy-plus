@@ -5,7 +5,8 @@ pilot), num.tzx (what an .szx's tape number counts: texts, stops, pauses), call.
 (a call and a jump: blocks played out of the file's order), call2.tzx (a block open over
 the call), and for each of them a .bytes file listing the bytes every data block
 carries, in order, which the bench checks the decoded blocks against. long15.tzx,
-long18.tzx and long19.tzx hold one level for longer than one signal may. bounds/ holds what
+long18.tzx and long19.tzx hold one level for longer than one signal may, flow-*.tzx play
+out of the file's order: where another's .szx puts the tape. bounds/ holds what
 mkbounds.py writes: images no reader may take long over.
 
   mktape.py <folder>
@@ -221,6 +222,33 @@ def main():
     blocks[0] = tzx_block(0x12, struct.pack("<HH", 2168, 3223))
     blocks[4] = tzx_pure(855, 1710, 1000, c_b)
     write_tzx(out / "call2.tzx", blocks)
+
+    # n: a block with bytes, by its number; the rest play the tape on from elsewhere
+    def flow(name, *parts):
+        write_tzx(out / f"flow-{name}.tzx", [tzx_std(1000, tap_body(0xff, bytes([i]))) if p == "data" else p for i, p in enumerate(parts)])
+
+    def jump(n):
+        return tzx_block(0x23, struct.pack("<h", n))
+
+    def call(*n):
+        return tzx_block(0x26, struct.pack("<H%dh" % len(n), len(n), *n))
+
+    ret = tzx_block(0x27, b"")
+    text = tzx_block(0x30, bytes([1]) + b"t")
+    loop = tzx_block(0x24, struct.pack("<H", 3))
+    # 0, 4, 2, 6: the jumps at 1, 5 and 3
+    flow("jumps", "data", jump(3), "data", jump(3), "data", jump(-3), "data")
+    # 0, 4, 6, 2, 8: a call of two, a return from each, a jump over them
+    flow("calls", "data", call(3, 5), "data", jump(5), "data", ret, "data", ret, "data")
+    flow("loop", "data", loop, text, "data", tzx_block(0x25, b""), "data")
+    # a call in a call is passed over, a jump taken a second time ends the tape
+    flow("nested", "data", call(2), "data", call(-1), "data", ret, "data")
+    flow("again", "data", jump(1), "data", jump(-2), "data")
+    # a text and a stop ahead of a jump, then one past the end; 5 is never reached
+    flow("past", "data", text, tzx_block(0x20, struct.pack("<H", 0)), jump(3), "data", "data", "data", jump(100))
+    # a tone, a jump out of the middle of it, and a pause that ends it there
+    tone = tzx_block(0x12, struct.pack("<HH", 2168, 300))
+    flow("tone", tone, jump(2), "data", tone, jump(1), tzx_block(0x20, struct.pack("<H", 500)), "data")
 
     # a level held for 700 s between shorter ones, more ticks than an int counts: bits of 65535 T,
     # samples (their number's top bit set), symbols with no edge
