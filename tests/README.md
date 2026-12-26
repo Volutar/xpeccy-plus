@@ -32,6 +32,8 @@ python tests/regress.py list
     carries the host's dates, which a fresh checkout would change. `hdd:` makes the master a
     drive (ATA, LBA): the machine's interface is `mac:storage.ide=...`.
   - `put:PATH=FILE` - lays a file over the card copied just before (`put:bin/autoexec.bat=...`)
+  - `home:copy` - the file runs from a copy of its folder, with one fixed mtime: for a Next
+    program that saves beside itself, which would write to the corpus
   - `sdimg:FOLDER` - the SD card as a FAT16 image made of a folder (`tests/core/divmmc/mksd.py`)
   - `romfile:FILE` - a ROM the bundle has not, copied among the case's `roms/`; name it with
     `mac:rom.rom0=<its file name>`
