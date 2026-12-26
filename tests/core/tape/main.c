@@ -14,6 +14,9 @@
 //	tapsave_numbers test.pzx saved as a .tap: numbered one to one, and changed, by our count
 //	szx_tape	num.tzx in an .szx at each block: the number written and the block a
 //			load puts it at: ours, on another core, older ones, another's
+//	long_levels	levels held longer than one signal may be: every signal, what a netplay guest
+//			gets, how long it plays
+//	flow_numbers	flow-*.tzx, played out of the file's order: our block for each of the file's
 //	port_reads	the code around an IN from #FE: what it is taken for, and if such a loop
 //			starts a stopped tape and keeps a playing one
 //	bounds		mkbounds.py's images: each crafted one as read, the random ones folded
@@ -47,7 +50,7 @@ static Computer* load(const char* dir, const char* name) {
 	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	Computer* comp = compCreate();
 	static const struct {const char* ext; int (*read)(Computer*, const char*, int);} readers[] = {
-		{".tzx", loadTZX}, {".pzx", loadPZX}};
+		{".tzx", loadTZX}, {".pzx", loadPZX}, {".wav", loadWAV}};
 	const char* ext = strrchr(name, '.');
 	int (*read)(Computer*, const char*, int) = loadTAP;
 	for (size_t i = 0; ext && (i < sizeof(readers) / sizeof(readers[0])); i++)
@@ -515,9 +518,9 @@ static void deck_pack(const char* dir) {
 // Levels held for longer than one signal may be: as several, played for as long as they are, and
 // a guest takes them
 static void long_levels(const char* dir) {
-	static const char* file[] = {"long15.tzx", "long18.tzx", "long19.tzx"};
+	static const char* file[] = {"long15.tzx", "long18.tzx", "most18.tzx", "long19.tzx", "long.wav"};
 	printf("== long_levels\n");
-	for (int i = 0; i < 3; i++) {
+	for (size_t i = 0; i < sizeof(file) / sizeof(file[0]); i++) {
 		Computer* comp = load(dir, file[i]);
 		if (!comp) return;
 		Tape* tap = comp->tape;
@@ -541,8 +544,8 @@ static void long_levels(const char* dir) {
 		int ms = 0;
 		tapPlay(tap);
 		while (tap->on && (ms < 3600000)) {
-			tapSync(tap, 1000000);
-			ms++;
+			tapSync(tap, 10000000);
+			ms += 10;
 		}
 		printf("\n  %d too long, a guest has %s, %d s, played %d s\n", over, same ? "the same" : "NOT", (int)(all / TAPTPS), ms / 1000);
 		free(raw);

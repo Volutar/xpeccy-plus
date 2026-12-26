@@ -4,8 +4,8 @@ as PZX), test2.pzx (every PZX block type), test3.pzx (a DATA of no pulses before
 pilot), num.tzx (what an .szx's tape number counts: texts, stops, pauses), call.tzx
 (a call and a jump: blocks played out of the file's order), call2.tzx (a block open over
 the call), and for each of them a .bytes file listing the bytes every data block
-carries, in order, which the bench checks the decoded blocks against. long15.tzx,
-long18.tzx and long19.tzx hold one level for longer than one signal may, flow-*.tzx play
+carries, in order, which the bench checks the decoded blocks against. long15.tzx, long18.tzx,
+most18.tzx, long19.tzx and long.wav hold one level for longer than one signal may, flow-*.tzx play
 out of the file's order: where another's .szx puts the tape. bounds/ holds what
 mkbounds.py writes: images no reader may take long over.
 
@@ -259,6 +259,14 @@ def main():
     csw = bytes([200, 100, 0]) + struct.pack("<I", 0x92000000) + bytes([50, 60])
     body = w(1000) + l3(3500000) + bytes([1]) + struct.pack("<I", 5) + csw
     write_tzx(out / "long18.tzx", [tzx_block(0x18, struct.pack("<I", len(body)) + body)])
+    # the longest a #18 can ask for, at one sample a second: cut at 2^32 - 1 ticks
+    body = w(1000) + l3(1) + bytes([1]) + struct.pack("<I", 1) + bytes([0]) + b"\xff" * 4
+    write_tzx(out / "most18.tzx", [tzx_block(0x18, struct.pack("<I", len(body)) + body)])
+    # silences of 400 and 700 s between runs of 40 pulses, 4 samples each at 4000 Hz
+    run = (b"\xe0" * 4 + b"\x20" * 4) * 20
+    pcm = run + b"\x80" * 1600000 + run + b"\x80" * 2800000 + run
+    head = b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 4000, 4000, 1, 8) + b"data" + struct.pack("<I", len(pcm))
+    (out / "long.wav").write_bytes(b"RIFF" + struct.pack("<I", len(head) + len(pcm)) + head + pcm)
     # the pulse goes on in the second #19 too, which no pause parts from the first
     blocks = []
     for syms in (((0, 1), (1, 20000)), ((1, 17400), (0, 2))):		# 0: an edge, 1: none

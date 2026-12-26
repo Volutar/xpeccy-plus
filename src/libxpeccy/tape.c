@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <limits.h>
 #include "xlog.h"
 #include <stdio.h>
 #include <string.h>
@@ -1180,7 +1181,8 @@ int tap_take_block(Tape* tap, TapeBlock* block) {
 	long long total = 0;
 	for (int i = 0; i < blk.sigCount; i++)
 		total += blk.data[i].size;		// total time (ticks)
-	blk.time = (int)(total / TAPTPS);		// seconds
+	total /= TAPTPS;
+	blk.time = (total > INT_MAX) ? INT_MAX : (int)total;	// seconds
 
 	tap->blkCount++;
 	tap->blkData[tap->blkCount - 1] = blk;

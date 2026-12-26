@@ -70,10 +70,12 @@ static int tzxFits(Tape* tape, int pre, long long fit) {
 }
 
 // a pulse of len ticks at lev, -1: opposite to the one before; a long one as several at the
-// same level, while there is room (tzxFits)
+// same level, while there is room (tzxFits). One of a file is 2^32 - 1 ticks at most, some 20
+// minutes: #18 can ask for years in a few bytes
 static void tzxPulse(Tape* tape, int pre, long long fit, long long len, int lev) {
 	TapeBlock* blk = &tape->tmpBlock;
 	if (lev < 0) lev = blk->vol;
+	if (len > 0xffffffffLL) len = 0xffffffffLL;
 	do {
 		int part = (len > TAPE_SIG_MAX) ? TAPE_SIG_MAX : (int)len;
 		blkAddPulseLev(blk, part, lev);
@@ -153,7 +155,7 @@ static void tzxAddBlock(Tape* tape) {
 		lev = TAP_VOL_LEV(pv);
 	}
 	int prevPulse = !afterPause;
-	int forced = blk->levSet;		// a #2B: its level, whatever went before
+	int forced = blk->levSet;		// a #2B, or a #19's pulse going on: its level, whatever went before
 	if (blk->ownLev) {
 		if ((n > 0) && !TAP_VOL_PAUSE(blk->data[0].vol)
 				&& (forced ? (TAP_VOL_LEV(blk->data[0].vol) != blk->levAt) : (!afterPause && (TAP_VOL_LEV(blk->data[0].vol) == lev))))
@@ -526,7 +528,7 @@ static int tzxSymbol(Tape* tape, const unsigned char* def, int npulses) {
 		if (keep && (last->size + len <= TAPE_SIG_MAX)) {
 			last->size += len;
 		} else if (keep) {			// too long for one: on at the same level
-			if (blk->sigCount == 0) {	// ...in a new block, not turned over as its first
+			if ((blk->sigCount == 0) && !blk->levSet) {	// ...in a new block, not turned over as its first
 				blk->levSet = 1;
 				blk->levAt = cur;
 			}
@@ -796,7 +798,8 @@ int tzx_read(Tape* tape, const char* name) {
 	int callCnt = 0;
 	TapeNumber num;			// what is pending, as the file numbers it
 	tape_number_start(tape, &num);
-	int nexts = flow ? (cnt < TAPE_FILE_NEXTS) ? cnt : TAPE_FILE_NEXTS : 0;
+	int nexts = flow ? cnt : 0;
+	if (nexts > TAPE_FILE_NEXTS) nexts = TAPE_FILE_NEXTS;
 	TapeReach* reach = nexts ? (TapeReach*)malloc(nexts * sizeof(TapeReach)) : NULL;
 	if (!reach) nexts = 0;
 	for (int k = 0; k < nexts; k++)
