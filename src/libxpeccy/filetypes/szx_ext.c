@@ -470,6 +470,7 @@ static const szxField fld_next[] = {
 	FLD(xNextState, speedEdge),
 	FLD(xNextState, speedC),
 	FLD(xNextState, speedX),
+	FLD(xNextState, dmaFree),
 	FLD(xNextState, powerFrame),
 	FLD(xNextState, frameBase),
 	FLD(xNextState, pulseE),

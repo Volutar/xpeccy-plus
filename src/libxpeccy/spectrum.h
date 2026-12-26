@@ -442,7 +442,9 @@ typedef struct {
 	long long speedT;		// ...made at this time (CLK_28): nr_07 holds it 2 CLK_28 later
 	unsigned char speedOld;		// the speed before the last change...
 	long long speedEdge;		// ...the cpu clock edge (nx_edge) it was taken on...
-	long long speedC, speedX;	// ...and in CLK_28 that edge, and a period before the T-state's end
+	long long speedC;		// ...that edge in CLK_28...
+	long long speedX;		// ...and a period before the end of the T-state it starts (nx_event)
+	long long dmaFree;		// the edge (nx_edge) the DMA last let go of the bus on, -1 none
 	unsigned char powerFrame;	// the first line after power-on: hc_ula still counts from its configuration value
 	long long frameBase;		// dots before the current video frame (an absolute time base)
 	long long pulseE;		// INT pulse: where it started (clk28 units), -1 none

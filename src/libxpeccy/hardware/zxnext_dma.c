@@ -449,6 +449,7 @@ static void dma_hold(Computer* comp, long long g) {
 		if ((D.rel < 0) && !D.busrq) D.rel = e;
 		if ((D.rel >= 0) && (e >= D.rel + back)) {
 			D.busak = 0;
+			NX.dmaFree = e;
 			break;
 		}
 	}
@@ -633,6 +634,7 @@ void nx_dma_reset(Computer* comp) {
 	D.a = 0;
 	D.counter = 0;
 	D.busrq = D.busrqOld = D.busak = 0;
+	NX.dmaFree = -1;
 	D.wrSeq = NXDW_IDLE;
 	D.timer = 0;
 	D.lenA = D.lenB = 1;
