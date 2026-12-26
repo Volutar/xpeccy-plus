@@ -401,31 +401,40 @@ with **ULA plus** in the machine's advanced settings (see
 ```
 
 Many e-zines, newspapers and programs print their text in a font only 4 to 6 dots wide,
-to fit 64, 51 or 42 letters on a line. **View > Crisp Text** (Alt+C) draws such text
+to fit 64, 51 or 42 letters on a line. **View > Crisp Text** draws such text
 again with sharper letters. Each letter is drawn at twice the width, on the half-dots of
 the picture, and keeps the look of the program's own font. The letters were drawn by hand,
 font by font, from the text of real e-zines, newspapers and the intros of cracked games.
 
 ![Above, the machine's picture; below, with Crisp Text](images/view-small-text.png)
 
+It has three modes, and Alt+C (**Switch Mode**) steps through them:
+
+- **Off** - the picture stays as the machine draws it. This is the default.
+- **Auto** - text is drawn again only on a screen that has enough of it to be sure: about 16
+  letters in rows that look like text. Pictures and games are left alone, so you can keep
+  this mode on.
+- **Always** - every row of text found is drawn again, however short. Choose it for a
+  screen with little text, such as an editor you have just opened or a short page.
+
 Xpeccy+ finds the text by the letters themselves. A row of text is drawn again only when
 it knows the letters in it - all but a few side by side, such as those under a mouse
 pointer - so pictures, and text in a font it does not know yet, stay as the machine draws
 them, while text beside a picture is drawn again. The lines of frames and tables stay too,
-so that they still meet the rows above and below. The letters keep the colors of the screen. While rows are
-drawn again, **Aa** shows in the [status bar](main-window.md#status-bar), and its tooltip
-says how many.
+so that they still meet the rows above and below. The letters keep the colors of the screen. While Crisp Text
+is on, **Aa** shows in the [status bar](main-window.md#status-bar). It is gray while no text on the
+screen is drawn again; otherwise its tooltip says how many rows are.
 
 Only the picture in the window changes: the machine and what it runs do not see it. A
 screenshot shows the text as the window does, saved at twice the width so that the
 half-dots are kept. A video recording shows it so too. The text is found
 on the ZX screen only, not on the screens of other modes; on the ZX Spectrum Next that
-includes NextZXOS's own small text, such as the Browser and the welcome pages. It is off
-by default, and the switch is remembered.
+includes NextZXOS's own small text, such as the Browser and the welcome pages. The mode is
+remembered.
 
 Crisp Text finds the text only by how it looks, so mistakes are quite possible: a part of a
-picture can be drawn as letters, or a letter as another font's. They are more likely in
-games, where the picture changes all the time. Turn Crisp Text on to read, and off to play.
+picture can be drawn as letters, or a letter as another font's. In **Auto** they are rare in
+games and pictures. In **Always** they are more likely there, so use it to read, not to play.
 How it finds the text and where its letters come from is explained in
 [Crisp Text](crisp-text.md) in Under the Hood.
 
