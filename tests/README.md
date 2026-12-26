@@ -89,6 +89,9 @@ in UTF-8, CP866 and CP437, the size limit, and damaged or encrypted archives ref
 Python cannot write 7z, so those fixtures are kept in `tests/sysnext/data`, made by
 `data/make7z.py` with 7-Zip.
 
+And the releases of System/Next (`src/xcore/sysnext_rel.cpp`): which archives are known by
+their names, the checksums each is checked by, their order, and which one each model takes.
+
 ## Quick tier
 
 Label imports and expressions also have an optional Qt test, built against the program's
