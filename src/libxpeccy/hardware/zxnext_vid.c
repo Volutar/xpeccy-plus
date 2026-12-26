@@ -1924,13 +1924,17 @@ void nxv_wake(Video* vid) {
 	if (late) nxv_push(comp, fd * 2 + 1, NXF_FLASH, 0, V.flash);
 }
 
-// The frame starting goes still: the two before it were drawn and nothing the
+// Frames with nothing moved before a still one: Anti-flicker's mix of the last three then has
+// nothing older in it
+#define NXV_CLEAN	3
+
+// The frame starting goes still: the NXV_CLEAN before it were drawn and nothing the
 // picture reads moved in them, nothing is queued, the copper is stopped, and the
 // FLASH this frame counts does not turn over where it shows
 static int nxv_still_ok(Computer* comp) {
 	Video* vid = comp->vid;
 	if (!vid_still_on || !vid->stillOk || vid->nodraw || vid->debug) return 0;
-	if ((NX.still.clean < 2) || (NX.still.flashDot < 0) || NX.powerFrame) return 0;
+	if ((NX.still.clean < NXV_CLEAN) || (NX.still.flashDot < 0) || NX.powerFrame) return 0;
 	if ((!V.live && !vid->still) || (V.evHead != V.evN) || nx_cop_on(comp)) return 0;
 	if (!((V.flash + 1) & 15) && !V.q[NXF_ULANEXT] && !V.q[NXF_ULAP]) return 0;
 	return 1;
@@ -1946,7 +1950,7 @@ void nxv_frm(Video* vid) {
 	int moved = NX.still.dirty || vid->stillBreak || vid->nodraw || vid->debug;
 	if (moved)
 		NX.still.clean = 0;
-	else if (NX.still.clean < 2)
+	else if (NX.still.clean < NXV_CLEAN)
 		NX.still.clean++;
 	NX.still.dirty = 0;
 	vid->stillBreak = 0;
