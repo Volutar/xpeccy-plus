@@ -204,7 +204,7 @@ raw data 95B56AEF
 3.5 - 14 MHz: 208.0 248.0 288.0 328.0
 7 - 14 MHz: 132.0 156.0 180.0 204.0
 48K, not contended: 79816
-48K, contended: 109784
+48K, contended: 109736
 128K, not contended: 79816
 128K, contended: 109688
 +3, not contended: 79816
@@ -212,6 +212,9 @@ raw data 95B56AEF
 IM 1: 103834, 174
 IM 2: 113274, 190
 a burst DMA: 85154, 401
+a DMA's own: 50484, 249
+a DMA's own, IM 1: 61487, 102
+the longest change 64, through a snapshot: ok
 == speed change ks3
 14 - 28 MHz: 62.0 74.0 86.0 98.0
 7 - 28 MHz: 104.0 124.0 144.0 164.0
@@ -220,7 +223,7 @@ a burst DMA: 85154, 401
 3.5 - 14 MHz: 208.0 248.0 288.0 328.0
 7 - 14 MHz: 132.0 156.0 180.0 204.0
 48K, not contended: 79000
-48K, contended: 109176
+48K, contended: 109128
 128K, not contended: 79000
 128K, contended: 109504
 +3, not contended: 79000
@@ -228,3 +231,6 @@ a burst DMA: 85154, 401
 IM 1: 100849, 169
 IM 2: 110345, 185
 a burst DMA: 84491, 396
+a DMA's own: 46051, 225
+a DMA's own, IM 1: 54917, 90
+the longest change 64, through a snapshot: ok
