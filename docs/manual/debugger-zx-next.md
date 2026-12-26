@@ -6,9 +6,10 @@
 ![The ZX Next panel in its own window](images/dbg-next-regs.png)
 
 The **ZX Next** panel shows what the hardware of the ZX Spectrum Next is set to. It is
-there only on the **ZX Spectrum Next**, on a tab beside **Breakpoints**, and has seven
-tabs: **Registers**, **Sprites**, **Copper**, **Layers**, **Tilemap**, **Palette** and
-**DMA**. A value that has changed since the last step is in the **Changed** color.
+there only on the **ZX Spectrum Next** and the **ZX Spectrum Next KS3**, on a tab beside
+**Breakpoints**, and has seven tabs: **Registers**, **Sprites**, **Copper**, **Layers**,
+**Tilemap**, **Palette** and **DMA**. A value that has changed since the last step is in the
+**Changed** color.
 
 Like the ZX Evo panel, it moves into a separate window, **ZX Next**, when you click
 {icon}`display` **Show in its own window**. The window follows the machine while it runs

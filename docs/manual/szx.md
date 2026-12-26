@@ -256,8 +256,8 @@ A Next file carries machine id `0x80` and `MACH` names `ZXNext` / `zxnext`, or `
 `zxnext-ks3` for the KS3. The memory is the board's SRAM in `RAMP` blocks, pages 0 to 127 on
 2 MB, 0 to 63 on 1 MB and 0 to 255 on the KS3. It holds the
 ROMs the firmware loaded from the card, the divMMC and Multiface memory and the RAM banks,
-all where the board keeps them. A file of the other size runs the Next with the file's memory
-size. The rest is in records of our own, all opaque:
+all where the board keeps them. A 1 MB or 2 MB file sets the memory size of the
+**ZX Spectrum Next**. The rest is in records of our own, all opaque:
 
 - `NEXT` - the board, part by part: the nextregs, the memory map and the ports, the copper
   and its program, the palettes, the sprites and their patterns, the layers and the picture
