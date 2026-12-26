@@ -1089,6 +1089,8 @@ static int nx_ack(Computer* comp) {
 // the NMI acknowledge: an M1 cycle reading memory as a fetch does (the 28 MHz wait
 // of SRAM and bank 5 included, owed to the push after it), then the push NR C2/C3 take
 void next_nmi_m1(Computer* comp, int adr) {
+	comp->cpu->t = 0;
+	nx_speed_due(comp);
 	nx_int_m1(comp, comp->tickTotal, nx_wait28(comp) ? 3 : 2);
 	nx_nmi_ack(comp);
 	if (nx_wait28(comp)) {
@@ -1230,16 +1232,10 @@ static void nx_relock(Computer* comp, int back) {
 	}
 }
 
-// a held T-state's length in T, starting dots after the ray's place (48K/128K)
+// how many T a T-state starting dots after the ray's place is held (48K/128K)
 static int nx_hold_at(Computer* comp, int dots) {
-	int h, v, hc, vc;
-	nx_raw(comp, &h, &v);
-	h += dots;
-	while (h >= nx_tim(comp)->L) {
-		h -= nx_tim(comp)->L;
-		v = (v + 1) % nx_lines(comp);
-	}
-	nx_ula(comp, h, v, &hc, &vc, NULL);
+	int hc, vc;
+	next_counters_ahead(comp, dots * 4, &hc, &vc, NULL);
 	return ((hc < 256) && (vc < 192)) ? nx_hold[hc & 15] : 0;
 }
 
@@ -1256,26 +1252,20 @@ static long long nx_switch_len(Computer* comp, int from, long long s) {
 	int g = nx_tick28(comp);
 	int more = ((from ^ to) == 3) && (to || ((s & 3) < 2));
 	if (to) return g - (s % g) + g * (1 + more);
-	// the edges of 3.5 MHz are the dot starts of odd hc_ula
-	int h, v, hc, vc;
-	nx_raw(comp, &h, &v);
-	nx_ula(comp, h, v, &hc, &vc, NULL);
-	long long d = 4 - (s & 3);		// the next dot start, 1..4 ahead
-	if (!((hc + 1) & 1)) d += 4;		// ...and the one after if that dot is even
+	int hc, vc;
+	next_counters(comp, &hc, &vc, NULL);
+	int dot = 1 + (hc & 1);			// the next edge of 3.5 MHz, the start of a dot of odd hc_ula
 	// 48K/128K contention holds that clock as it does a running one. The last period
 	// is nx_cont's to hold
 	int cont = nx_cont_on(comp) && (NX.timing != NXT_P3)
 		&& nx_page_contended(comp, NX.mmu[(comp->cpu->adr >> 13) & 7]);
-	int dot = (int)(((s + d) >> 2) - (s >> 2));	// that edge, in dots from the ray's
-	int hold = 0;
-	if (cont && (d > 4)) hold = nx_hold_at(comp, dot - 2);	// still high at s: it may stay so
-	for (; more; more--) {
+	int hold = cont ? nx_hold_at(comp, 0) : 0;	// high at s, it may stay so
+	if (more) {
 		dot += 2 * hold;
-		d += 8 * (hold + 1);
 		hold = cont ? nx_hold_at(comp, dot) : 0;
 		dot += 2;
 	}
-	return d + 8 * (hold + 1);
+	return 4 * (dot + 2 * (hold + 1)) - (s & 3);
 }
 
 // a nr_07 write takes effect at the next cpu edge with the bus idle (zxnext.vhd 5809);
@@ -1307,7 +1297,8 @@ static int nx_speed_apply(Computer* comp) {
 	res4 = comp->cpu->t + 1;		// that T-state is d CLK_28 long, the video stands at its end
 	NX.refT = ts + 1;			// the first edge of the new clock
 	NX.refC = s + d;
-	nx_pulse_skip(comp, s + d - nx_tick28(comp));
+	NX.speedC = s;
+	NX.speedX = s + d - nx_tick28(comp);
 	return 1;
 }
 
@@ -1326,10 +1317,18 @@ static inline int nx_bus_pending(Computer* comp) {
 // eff_nr_08_contention_disable is taken on an idle edge in the second half of the line
 static void nx_cont_dis(Computer* comp) {
 	if (NX.contDis == ((NX.nr[0x08] >> 6) & 1)) return;
-	int h, v, hc, vc;
-	nx_raw(comp, &h, &v);
-	nx_ula(comp, h, v, &hc, &vc, NULL);
+	int hc, vc;
+	next_counters(comp, &hc, &vc, NULL);
 	if (hc >= 256) NX.contDis ^= 1;
+}
+
+// The change of speed waiting, taken if the T-state at cpu->t is the one it falls on (the
+// ray at its start). The ray stands at that T-state's end then: 2, the dots back to its
+// last period, where contention looks (7-28 MHz hold nothing); else 0
+int nx_speed_due(Computer* comp) {
+	if (!NX.speedPend || (nx_now(comp) < NX.speedT + 2)) return 0;
+	nx_cont_dis(comp);		// taken on the same edge
+	return nx_speed_apply(comp) ? 2 : 0;
 }
 
 // the start of a memory cycle (mreq) or of an internal T-state, the ray at it
@@ -1355,18 +1354,13 @@ static void nx_cont(Computer* comp, int mreq) {
 	// power-on relock, the DMA, a contention switch, contention itself
 	if (nx_bus_pending(comp) || nx_cont_on(comp))
 		comp_vid_to_t(comp);
-	// after a change the ray stands at the T-state's end: what holds it looks at its last
-	// period, 2 dots back (7-28 MHz hold nothing)
-	int back = 0;
-	if (NX.speedPend && (nx_now(comp) >= NX.speedT + 2)) {
-		nx_cont_dis(comp);		// taken on the same edge
-		if (nx_speed_apply(comp)) back = 2;
-	}
+	int back = nx_speed_due(comp);
 	int h, v, hc, vc;
 	nx_relock(comp, 0);
 	int mstart = mreq || comp->cpu->flgMSTART;	// a memory cycle, or an internal one of its own
 	comp->cpu->flgMSTART = 0;
-	if (mstart && (NX.dma.seq || NX.dma.busrq || NX.dma.busak)) nx_dma_cycle(comp);
+	if (mstart && (NX.dma.seq || NX.dma.busrq || NX.dma.busak) && nx_dma_cycle(comp))
+		back = 0;			// that T-state was the DMA's
 	if (mreq && nx_nmi_stack(comp)) {
 		// a stackless push or pop: no memory cycle, so no WAIT, and in 48K/128K timing
 		// held on all three T-states as an internal cycle is (zxula.vhd 595)
@@ -1394,7 +1388,7 @@ static void nx_cont(Computer* comp, int mreq) {
 		NX.holds += held;
 		return;
 	}
-	if (!back) nx_cont_dis(comp);
+	if (!back) nx_cont_dis(comp);		// with a change of speed: done
 	if (!nx_cont_on(comp)) return;
 	int pg = NX.mmu[(comp->cpu->adr >> 13) & 7];
 	if (!nx_page_contended(comp, pg)) return;
@@ -1459,6 +1453,8 @@ static void nx_io_holds(Computer* comp, int port, int h, int v, long long c, int
 // The cpu runs it as fixed T, so its holds are owed to the next bus cycle.
 static void nx_inta(void* ptr) {
 	Computer* comp = (Computer*)ptr;
+	comp->cpu->t = 0;
+	int back = nx_speed_due(comp);
 	nx_int_m1(comp, comp->tickTotal, 4);		// M1 is low through T1 T1 T1 T2
 	if (!nx_cont_on(comp) || (NX.timing == NXT_P3)) return;
 	CPU* cpu = comp->cpu;
@@ -1469,7 +1465,8 @@ static void nx_inta(void* ptr) {
 	int F = nx_lines(comp);
 	int h, v;
 	nx_raw(comp, &h, &v);		// the step before left the ray where this one starts
-	long long c = nx_now(comp);
+	nx_back(comp, &h, &v, back);
+	long long c = nx_now(comp) - 4 * back;
 	int held = 0;
 	for (int k = 0; k < 7; k++) {
 		int adr = -1;
@@ -2654,11 +2651,13 @@ void nx_dma_stretch(Computer* comp, int adr) {
 	if (!nx_page_contended(comp, NX.mmu[(adr >> 13) & 7])) return;
 	int h, v, hc, vc;
 	if (comp->cpu->t > res4) comp_vid_to_t(comp);
+	int back = (res4 > comp->cpu->t) ? 2 : 0;	// a change of speed on this clock: nx_speed_due()
 	nx_raw(comp, &h, &v);
+	nx_back(comp, &h, &v, back);
 	nx_ula(comp, h, v, &hc, &vc, NULL);
 	if ((hc < 256) && (vc < 192)) {
 		int d = nx_hold[hc & 15];
-		nx_hold_note(comp, nx_now(comp), d);
+		nx_hold_note(comp, nx_now(comp) - 4 * back, d);
 		comp->cpu->t += d;
 		NX.holds += d;
 	}
@@ -2737,7 +2736,7 @@ static void nx_regs_reset(Computer* comp) {
 	NX.ulapSel = 0; NX.ulapMode = 0;
 	NX.palPhase = 0;
 	NX.speed = NX.speedOld = 0;
-	NX.speedEdge = 0;
+	NX.speedEdge = NX.speedC = NX.speedX = 0;
 	comp->cpu->flgFAST = 0;
 	NX.speedPend = 0;
 	NX.contDis = 0;
@@ -3260,6 +3259,7 @@ void next_snap_loaded(Computer* comp, int vmode) {
 	// either way: each is run edge by edge up to now
 	NX.speed &= 3;
 	NX.speedOld &= 3;
+	if (nx_far(NX.speedX, NX.speedC, 32)) NX.speedC = NX.speedX = 0;	// one T-state
 	if ((NX.copN < 0) || (NX.copN > 4)) NX.copN = 0;
 	NX.copPc &= 0x3ff;
 	NX.coppAdr &= 0x7ff;

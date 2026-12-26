@@ -64,12 +64,18 @@ static long long nx_grid(Computer* comp, long long dflt) {
 	return (NX.refT >= 0) ? NX.refC : dflt;
 }
 
+// Where the edges after an event at e count from. The T-state of a change of speed has no
+// edge inside, however long: an event there comes as if a period before its end
+static long long nx_event(Computer* comp, long long e) {
+	return ((e >= NX.speedC) && (e < NX.speedX)) ? NX.speedX : e;
+}
+
 // INT_n low from the source firing (E) for N rising edges of the cpu clock: an edge at
 // S sees it while E < S <= the end, the N-th edge after E. A blip (N = 0) is low for
 // the one CLK_28 after E, seen only by an edge at E + 1.
 static long long nx_pulse_end(Computer* comp, long long a) {
 	if (!NX.pulseN) return NX.pulseE + 1;
-	return nx_edge_nth(comp, NX.pulseE, NX.pulseN, a);
+	return nx_edge_nth(comp, nx_event(comp, NX.pulseE), NX.pulseN, a);
 }
 
 int nx_pulse_at(Computer* comp, long long s) {
@@ -118,16 +124,10 @@ void nx_pulse_rebase(Computer* comp, long long s) {
 		NX.pulseN = 0;
 	} else {
 		int k = 0;
-		for (long long c = nx_edge_nth(comp, NX.pulseE, 1, s); c <= s; c = nx_edge_nth(comp, c, 1, s)) k++;
+		for (long long c = nx_edge_nth(comp, nx_event(comp, NX.pulseE), 1, s); c <= s; c = nx_edge_nth(comp, c, 1, s)) k++;
 		NX.pulseE = s;
 		NX.pulseN -= k;
 	}
-}
-
-// ...and the T-state of the change has no edge in it, however long: the last one that
-// can count as had is x, a period before its end
-void nx_pulse_skip(Computer* comp, long long x) {
-	if ((NX.pulseE >= 0) && NX.pulseN && (NX.pulseE < x)) NX.pulseE = x;
 }
 
 // == the interrupt controller ==
@@ -174,7 +174,7 @@ static int nx_m1_low(Computer* comp, long long t) {
 // Whether device i's request has moved it to S_REQ by cpu edge s (tickTotal ts there):
 // that takes a rising edge after its CLK_28 edge on which M1_n is high.
 static int nx_dev_req(Computer* comp, int i, long long s, long long ts) {
-	long long d = s - IRQ.pendT[i];
+	long long d = s - nx_event(comp, IRQ.pendT[i]);
 	if (d <= 0) return 0;
 	int tau = nx_tau(comp);
 	int n = 0;

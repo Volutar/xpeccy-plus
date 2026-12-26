@@ -331,7 +331,7 @@ static void dma_edge(Computer* comp, int busak, long long e) {
 // stands near now
 void nx_dma_snap_check(Computer* comp) {
 	long long now = nx_edge(comp);
-	if (NX.speedEdge > now) NX.speedEdge = now;
+	if (NX.speedEdge > now) NX.speedEdge = now;	// a change is never ahead of the clock
 	if ((D.seq == NXD_IDLE) && !D.busrq && !D.busrqOld) return;
 	if (nx_far(D.edge, now, NX_SNAP_DMA_EDGES)) D.edge = now;
 }
@@ -345,13 +345,12 @@ static void dma_run(Computer* comp, long long upto) {
 		return;
 	}
 	while (D.edge < upto) {
-		if ((D.seq == NXD_WAITACK) && D.busrq && D.busrqOld) {
-			// waiting for the grant: only the timer runs
-			while (D.edge < upto) D.timer = (D.timer + dma_tick(comp, ++D.edge)) & 0x3fff;
-			break;
-		}
-		dma_edge(comp, 0, D.edge + 1);
-		D.edge++;
+		long long e = D.edge + 1;
+		if ((D.seq == NXD_WAITACK) && D.busrq && D.busrqOld)
+			D.timer = (D.timer + dma_tick(comp, e)) & 0x3fff;	// waiting for the grant: only the timer runs
+		else
+			dma_edge(comp, 0, e);
+		D.edge = e;
 	}
 }
 
@@ -467,6 +466,10 @@ int nx_dma_cycle(Computer* comp) {
 	}
 	dma_run(comp, g - 1);
 	if (!D.busrqOld) return 0;
+	if (NX.speedPend) {			// at an instruction's end: nx_cont has not seen this edge
+		if (comp->cpu->t > res4) comp_vid_to_t(comp);
+		nx_speed_due(comp);
+	}
 	dma_hold(comp, g);
 	return 1;
 }

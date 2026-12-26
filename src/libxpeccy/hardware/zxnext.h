@@ -141,7 +141,6 @@ int nx_snd_late(Computer*);
 void nx_hold_note(Computer*, long long, int);
 int nx_held(Computer*, long long);
 void nx_pulse_rebase(Computer*, long long);
-void nx_pulse_skip(Computer*, long long);
 int nx_pulse_at(Computer*, long long);
 int nx_pulse_read(Computer*, long long);
 void nx_pulse_start(Computer*, long long);
@@ -186,6 +185,7 @@ void nx_int_catch_up(Computer*);
 // the zxnDMA (zxnext_dma.c) and its side of the bus (zxnext.c)
 long long nx_edge(Computer*);
 int nx_dma_cycle(Computer*);
+int nx_speed_due(Computer*);
 // nx_cont has work again (idle, it parks cpu->contp on zeros): called wherever its idle test can turn
 #ifdef NX_CONT_CHECK
 // the check build, one machine a process: the reports keep coming, work found with them off stops it
