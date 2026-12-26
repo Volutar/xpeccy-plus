@@ -554,6 +554,12 @@ static const szxField fld_next[] = {
 	FLDEND
 };
 
+// ...and what only the KS3 has
+static const szxField fld_next_ks3[] = {
+	FLD(xNextState, ddma),
+	FLDEND
+};
+
 // The machine's clock: what comp_ns() counts from, so that the ns every device is
 // handed after a load fall where they fell before it (the double they are worked out
 // in rounds by the distance from the base). The Next's times count from when the
@@ -984,7 +990,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	// after COMP, which sets the turbo (and so the clock's rate) on a load; before
 	// VID, which the board's raster layout would undo
 	if (ext_is_next(comp))
-		rec_fields(b, XR_NEXT, comp->next, fld_next);
+		rec_fields2(b, XR_NEXT, comp->next, fld_next, comp->next->ks3 ? fld_next_ks3 : NULL);
 	rec_fields(b, XR_NCLK, comp, fld_nclk);
 	if (ext_is_next(comp)) {
 		rec_fields(b, XR_RTC, comp->rtc, fld_rtc);
@@ -1952,6 +1958,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 					int vmode = comp->next->vmode;
 					comp->next->v.live = NXV_LIVE_ANEW;	// left so: the file's nxVideo is of another size
 					fld_get(comp->next, fld_next, p, n);
+					if (comp->next->ks3) fld_get(comp->next, fld_next_ks3, p, n);
 					next_snap_loaded(comp, vmode);
 				}
 				break;

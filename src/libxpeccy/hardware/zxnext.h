@@ -206,7 +206,9 @@ void nx_uart_out(Computer*, int, int, long long);
 int nx_uart_in(Computer*, int, long long);
 int nx_dma_bus_rd(Computer*, int, int);
 void nx_dma_bus_wr(Computer*, int, int, int, long long);
-int nx_dma_waits(Computer*, int, int, int, int, long long);
+int nx_dma_waits(Computer*, int, int, int, int, int, long long);
+int nx_dma_phys_rd(Computer*, int, int);
+void nx_dma_phys_wr(Computer*, int, int, int);
 void nx_dma_stretch(Computer*, int);
 
 // the sprites (zxnext_spr.c)

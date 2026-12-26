@@ -2476,6 +2476,42 @@ void nx_dma_bus_wr(Computer* comp, int adr, int io, int val, long long e) {
 	}
 }
 
+// The zxnDDMA in physical mode, 22-bit SRAM addresses (abs): nothing between it and the
+// chips - the ROMs are written, and at the BRAM pages it finds the SRAM behind them. adr:
+// the 16 bits on the cpu's bus, by which the +3 timing still sees a page
+int nx_dma_phys_rd(Computer* comp, int abs, int adr) {
+	if (comp->cpu->t - 1 > res4) comp_vid_to_lazy(comp, comp->cpu->t - 1);
+	int pg = (abs - NX_RAM) >> 13;
+	int v = ((abs >= NX_RAM) && nx_bram_page(pg)) ? NX.shadow[nx_shadow_ofs(pg, abs)] : comp->mem->ramData[abs];
+	NX.lastSram = v;
+	nx_lane_rd(comp, abs, v, comp->tickTotal + comp->cpu->t);
+	nx_p3_byte(comp, adr, v);
+	return v;
+}
+
+void nx_dma_phys_wr(Computer* comp, int abs, int adr, int val) {
+	if (comp->cpu->t > res4) comp_vid_to_t(comp);
+	vid_settle(comp->vid);
+	int tau = 8 >> NX.speed;
+	long long w = nx_now(comp) + (tau >> 1) + ((tau > 1) ? 1 : 0);
+	int pg = (abs - NX_RAM) >> 13;
+	int key = abs;
+	unsigned char* p = comp->mem->ramData + abs;
+	nx_lane_wr(comp, val);
+	if ((abs >= NX_RAM) && nx_bram_page(pg)) {
+		int ofs = nx_shadow_ofs(pg, abs);
+		key = NX_VIDTOP + ofs;
+		p = NX.shadow + ofs;
+	} else if (abs >= NX_VIDTOP) {
+		key = -1;			// no layer shows it
+	}
+	if (*p != (unsigned char)val) {
+		if (key >= 0) nxv_memw(comp, key, *p, w);
+		*p = val;
+	}
+	nx_p3_byte(comp, adr, val);
+}
+
 // The clocks READ_4 / WRITE_4 repeat, it starting at cpu->t: WAIT is sampled on the
 // falling edge inside it. At 28 MHz a memory read waits one clock in the second clock
 // of its phase, which only a 2-clock read samples; +3 contention is WAIT too.
@@ -2508,10 +2544,11 @@ static int nx_dma_spi(Computer* comp, int adr, int io, int rd, int len, long lon
 }
 
 // the memory side: the 28 MHz read wait and the +3 WAIT
-static int nx_dma_waits_mem(Computer* comp, int adr, int rd, int len) {
-	nxAccess a = nx_decode(comp, adr, !rd);
+static int nx_dma_waits_mem(Computer* comp, int adr, int phys, int rd, int len) {
 	if (NX.speed == 3) {
 		if (!rd || (len != 2)) return 0;
+		if (phys) return 1;
+		nxAccess a = nx_decode(comp, adr, 0);
 		if (nx_sram_cycle(a.kind)) return 1;
 		return (a.kind == NXM_BRAM) && (a.pg != 0x0e);
 	}
@@ -2532,9 +2569,9 @@ static int nx_dma_waits_mem(Computer* comp, int adr, int rd, int len) {
 }
 
 // WAIT for READ_4/WRITE_4 is the AND of the SPI master's and the memory's (zxnext.vhd 1844)
-int nx_dma_waits(Computer* comp, int adr, int io, int rd, int len, long long g) {
+int nx_dma_waits(Computer* comp, int adr, int io, int phys, int rd, int len, long long g) {
 	int sw = nx_dma_spi(comp, adr, io, rd, len, g);
-	int mw = io ? 0 : nx_dma_waits_mem(comp, adr, rd, len);
+	int mw = io ? 0 : nx_dma_waits_mem(comp, adr, phys, rd, len);
 	return (sw > mw) ? sw : mw;
 }
 

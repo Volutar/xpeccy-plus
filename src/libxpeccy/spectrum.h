@@ -390,6 +390,28 @@ typedef struct {
 	long long rel;			// with the bus held: the edge BUSRQ was let go, -1 still held
 } nxDma;
 
+// What the zxnDDMA of core 3.03 adds to it (the KS3). Apart from nxDma, whose size an SZX
+// of the other Next keeps
+#define NXX_PHYS	1		// $DF: 22-bit SRAM addresses, no MMU
+#define NXX_2D		2		// rows
+#define NXX_SKIP	4		// a byte equal to tr is not written
+#define NXX_FILL	8		// no reads, the fill value is written
+#define NXX_XY		16		// port B's address from X, Y: three more bytes
+#define NXX_HIDDEN	32		// ...on the screen of NR 13
+typedef struct {
+	unsigned char flags;		// the $DF in effect, NXX_*
+	unsigned char extA, extB;	// $D7, $DB: bits 23-16 of the start addresses
+	unsigned char srcX, dstX;	// bits 23-16 of nxDma.src and dst
+	unsigned char tr;		// $F3
+	unsigned char fill;		// $F7
+	unsigned char skipped;		// the byte in WRITE_1..4 is not written
+	unsigned short rowLen, rows;	// $E3, $E7: 0 counts as 1
+	unsigned short strS, strD;	// $EB the source's, $EF the destination's
+	unsigned short x;		// X of a $DF whose Y is still to come
+	unsigned short col, row;	// bytes done in the row, rows done
+	unsigned int rowS, rowD;	// where the row began, 24 bits
+} nxDdma;
+
 // The Next's keyboard maps (hardware/zxnext_inp.c): block RAMs, set at power-on only
 typedef struct {
 	unsigned char keymap[512];	// ps/2 set 2 code (b8 E0): b7 SYM, b6 CAPS, b5:3 row, b2:0 column (7 none)
@@ -518,6 +540,7 @@ typedef struct {
 		unsigned char dirty;	// something moved in this one
 		unsigned char waking;	// nxv_wake is walking the dots counted
 	} still;
+	nxDdma ddma;
 	unsigned char ks3;		// the board, not its state: issue 5 with core 3.03.03 (HardWare.board)
 } xNextState;
 
