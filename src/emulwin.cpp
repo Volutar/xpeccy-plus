@@ -484,18 +484,18 @@ void MainWin::blMaxKeep(const QRect& pic) {
 void MainWin::blStart() {
 	if (!conf.win.borderless) return;
 	blFrame(true);
-	winFree = !conf.vid.fullScreen;		// fullscreen leaves to it (blWay), and is on its monitor
-	frame->setGeometry(blPlace(QRect()));
+	winFree = !conf.vid.fullScreen;		// fullscreen leaves to it (blWay)
+	frame->setGeometry(blPlace(QRect()));	// fullscreen is on its monitor
 }
 
-// At the start, right before the window is shown: into fullscreen from its own place and with its own style,
-// as Qt keeps both for the way out, and a window moved after that is no longer fullscreen for Qt
+// Into fullscreen at the start, after all that places or styles the window: Qt keeps both for the way out,
+// and a later move ends fullscreen
 void MainWin::fsStart() {
 	fsWait = false;
 	if (!conf.vid.fullScreen) return;
 	QWindow* win = frame->windowHandle();
-	if (win && frame->testAttribute(Qt::WA_Moved))		// no place saved: the monitor is the system's to pick
-		win->setGeometry(frame->geometry());	// a hidden widget's move does not reach it: the monitor is taken by it
+	// a hidden widget's move does not reach its window, which picks the monitor; with no place saved the system does
+	if (win && frame->testAttribute(Qt::WA_Moved)) win->setGeometry(frame->geometry());
 	updateWindow();
 }
 
@@ -639,8 +639,7 @@ void MainWin::updateWindow() {
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
 	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
-	// window out of the state, and Qt puts it where it was when the state came - which,
-	// for a start in fullscreen, is before it was ever shown, at 0,0
+	// window out of the state, and Qt puts it where it was when the state came
 	bool back = !conf.vid.fullScreen && fsLast && fsCovers();	// once, and not for a window that only covers the screen
 	// out of fullscreen that came from the borderless window or goes to it: its own way back
 	const bool blWay = back && (conf.win.borderless || fsFromBl);
@@ -754,8 +753,8 @@ void MainWin::updateWindow() {
 	if (conf.vid.fullScreen) {
 		frame->layout()->setSizeConstraint(QLayout::SetFixedSize);
 		setFixedSize(wsz);
-		// started maximized, the window stays without the line, and its layout sees nothing to change
-		if (fsTall && fsLast && frame->isVisible() && (frame->height() < wsz.height())) frame->resize(wsz);
+		// started maximized, the window stays without fsCompose's line, and its layout sees nothing to change
+		if (fsTall && fsLast && (frame->height() < wsz.height())) frame->resize(wsz);
 	} else {
 		if (!winFit) {
 			// the frame is made to fit the zoom's size at once, bars and all...
