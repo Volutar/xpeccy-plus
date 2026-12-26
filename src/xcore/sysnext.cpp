@@ -232,18 +232,21 @@ QString sn_system_dir(QString* err) {
 	foreach(QFileInfo inf, QDir(sn_system_root()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
 		if (sn_system_ready(inf.absoluteFilePath())) sn_add_unpacked(&rels, inf.fileName(), sn_system_root() + "/" + inf.fileName());
 	}
-	QString why;
-	bool bad;
-	for (int i; (i = sn_pick(rels, sn_own_release(), true)) >= 0; rels.removeAt(i)) {
-		if (!rels[i].unpacked.isEmpty()) return rels[i].unpacked;
-		QString made = sn_system_make(rels[i], &why, &bad);
+	const QString own = sn_own_release();
+	int pick = sn_pick(rels, own, true);
+	while (pick >= 0) {
+		const snRelease rel = rels.takeAt(pick);
+		if (!rel.unpacked.isEmpty()) return rel.unpacked;
+		QString why;
+		bool bad = false;
+		QString made = sn_system_make(rel, &why, &bad);
 		if (!made.isEmpty()) return made;
 		xlog(XLG_FILE, XLL_WARN, "next: %s", why.toUtf8().constData());
 		if (err->isEmpty()) *err = why;
-		why.clear();
 		// no room, or no writing there: another archive would fail too, one unpacked already will do
 		if (!bad)
-			for (snRelease& rel : rels) rel.local.clear();
+			for (snRelease& other : rels) other.local.clear();
+		pick = sn_pick(rels, own, true);
 	}
 	// last: a folder there may be someone's card, booted and changed since
 	QString beside = QString::fromLocal8Bit(conf.path.sysnextDir.c_str());

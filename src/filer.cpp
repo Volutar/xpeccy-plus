@@ -601,7 +601,7 @@ static int save_szx(Computer* comp, const char* name, int drv) {
 // card the user has in, image or folder, there or not, it starts on a card of its own:
 // System/Next as its release has it (sn_system_dir), never written, with the program's
 // folder put in its root - what the program saves there goes beside it on the host. A
-// snapshot or a file out of a collection (PIN_MAX, PIN_BYTES) goes alone, all of it in memory.
+// snapshot or a file out of a collection (PIN_MAX, pin_bytes()) goes alone, all of it in memory.
 // a node of a folder card by its name, without case as the guest sees it; -1 if none
 static int vf_child(vFat* vf, int dir, const char* name) {
 	for (int i = (dir >= 0) ? vf->node[dir].child : -1; i >= 0; i = vf->node[i].next) {
@@ -681,10 +681,10 @@ static QString nex_system_above(const QString& folder, const QString& sys) {
 // on opening one of more bytes than pin_bytes(). A snapshot's whole folder stays whole
 #define PIN_MAX		2000
 #define PIN_BYTES	(128LL << 20)
-#define PIN_LEAST	(64LL << 20)		// ...whatever System/Next takes
+#define PIN_LEAST	(64LL << 20)		// pin_bytes() is never less, however big System/Next is
 
 // why dir's tree is too big to go whole, for the log; empty if it is not. The walk stops at
-// the first limit passed
+// the first limit passed. most: in bytes, 0 for no limit on them
 static QString pin_huge(const QString& dir, qint64 most) {
 	qint64 bytes = 0;
 	int n = 0;
@@ -699,11 +699,11 @@ static QString pin_huge(const QString& dir, qint64 most) {
 }
 
 // the most a program's folder may hold to go whole beside System/Next in sys: the card stays
-// within the 256 MB netplay sends (NPC_PARTS_MAX), with some left for clusters part full
+// within the 256 MB netplay sends, less 16 MB for the FAT and for clusters part full
 static qint64 pin_bytes(const QString& sys) {
-	qint64 left = (NPC_PARTS_MAX - 16LL) << 20;
+	qint64 left = (qint64)NPC_PARTS_MAX * NPC_PART_BYTES - (16LL << 20);
 	vfat_walk(sys, [&](const vfatEntry& ent) {
-		if (!ent.dir) left -= (ent.size + 4095) & ~4095LL;
+		if (!ent.dir) left -= (ent.size + 4095) & ~4095LL;	// whole 4K clusters
 		return left > PIN_LEAST;
 	});
 	return qBound(PIN_LEAST, left, PIN_BYTES);

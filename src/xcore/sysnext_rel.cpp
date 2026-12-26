@@ -53,7 +53,8 @@ QString sn_tags_url() {
 		+ QString(SN_TAGPFX).replace("/", "%2F");
 }
 
-bool sn_newer(const QString& a, const QString& b) {
+// 26.2 < 26.11 < 26.11a < 26.12
+static bool sn_newer(const QString& a, const QString& b) {
 	const QStringList pa = a.split('.');
 	const QStringList pb = b.split('.');
 	auto digits = [](const QString& s) {
@@ -159,13 +160,15 @@ void sn_add_tags(QList<snRelease>* list, const QByteArray& json) {
 }
 
 void sn_add_unpacked(QList<snRelease>* list, const QString& release, const QString& dir) {
-	if (!sn_find(list, release)) {
-		snRelease rel;
-		rel.release = release;
-		list->append(rel);
-		sn_sort(list);
+	if (snRelease* had = sn_find(list, release)) {
+		had->unpacked = dir;
+		return;
 	}
-	sn_find(list, release)->unpacked = dir;
+	snRelease rel;
+	rel.release = release;
+	rel.unpacked = dir;
+	list->append(rel);
+	sn_sort(list);
 }
 
 int sn_pick(const QList<snRelease>& list, const QString& own, bool here) {
@@ -175,7 +178,12 @@ int sn_pick(const QList<snRelease>& list, const QString& own, bool here) {
 		const snRelease& rel = list[i];
 		if (here && rel.local.isEmpty() && rel.unpacked.isEmpty()) continue;
 		const bool mine = (rel.release == own);
-		const int rank = (!rel.local.isEmpty() && !rel.cached) ? (mine ? 5 : 4) : mine ? 3 : (here || rel.checked()) ? 2 : 1;
+		const bool beside = !rel.local.isEmpty() && !rel.cached;
+		int rank = 1;
+		if (here || rel.checked()) rank = 2;
+		if (mine) rank = 3;
+		if (beside) rank = 4;
+		if (beside && mine) rank = 5;
 		if (rank <= most) continue;		// newest first: of two alike the newer
 		most = rank;
 		res = i;

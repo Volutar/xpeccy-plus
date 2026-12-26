@@ -575,13 +575,14 @@ class Releases(unittest.TestCase):
                          "tbblue-system-next_24.11.tar.gz")
         self.assertEqual(self.ask("26.11a")[1], "26.11a")
 
+    BOTH = ("tbblue-system-next_24.11.tar.gz", "sn-complete-26.11a.zip")
+
     def test_each_model_its_own(self):
-        both = ("tbblue-system-next_24.11.tar.gz", "sn-complete-26.11a.zip")
         for own in ("24.11", "26.11a"):
-            self.assertEqual(self.ask(own, cache=both)[1:], (own, own))
+            self.assertEqual(self.ask(own, cache=self.BOTH)[1:], (own, own))
             self.assertEqual(self.ask(own, unpacked=("24.11", "26.11a"))[2], own)
         # only the other model's here: a card is still offered with its own, a program starts from what is here
-        self.assertEqual(self.ask("26.11a", cache=both[:1])[1:], ("26.11a", "24.11"))
+        self.assertEqual(self.ask("26.11a", cache=self.BOTH[:1])[1:], ("26.11a", "24.11"))
         self.assertEqual(self.ask("24.11", unpacked=("26.11a",))[1:], ("24.11", "26.11a"))
         self.assertEqual(self.ask("24.11", unpacked=("22.10", "23.1"))[2], "23.1")
 
@@ -590,9 +591,8 @@ class Releases(unittest.TestCase):
         self.assertEqual((window, program), ("26.11a", "26.11a"))
         self.assertEqual((rels["26.11a"]["local"], rels["26.11a"]["cached"]), ("sn-lite-26.11a.zip", ""))
         self.assertEqual(rels["24.11"]["cached"], "cached")
-        both = ("tbblue-system-next_24.11.tar.gz", "sn-complete-26.11a.zip")
         for own in ("24.11", "26.11a"):
-            self.assertEqual(self.ask(own, beside=both)[1:], (own, own))
+            self.assertEqual(self.ask(own, beside=self.BOTH)[1:], (own, own))
 
     def test_each_archive_by_its_own_sums(self):
         for kind, archive, tree in (("complete", "9d9289c8", "6fe03470"), ("nosrc", "067f6fcf", "8c9be033"),

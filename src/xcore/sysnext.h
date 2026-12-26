@@ -25,16 +25,19 @@ struct snRelease {
 };
 
 // sysnext_rel.cpp: the releases, by their names alone
-QList<snRelease> sn_releases_in(const QString& cache, const QString& beside);	// the ones known here, newest first, with any archive in the two folders
+// the ones known here, newest first, with the archives in the two folders
+QList<snRelease> sn_releases_in(const QString& cache, const QString& beside);
 void sn_add_tags(QList<snRelease>*, const QByteArray& json);	// tags from GitLab's API added, unchecked
 void sn_add_unpacked(QList<snRelease>*, const QString& release, const QString& dir);
 QString sn_tags_url();				// GitLab's list of the repository's tags, as JSON
-bool sn_newer(const QString& a, const QString& b);	// 26.2 < 26.11 < 26.11a < 26.12
-// which to take: an archive the user put beside the program (own, the model's, of several), else
-// own, else the newest known. here: only of those with an archive or a folder here. -1: none
+// which to take, own being the model's release; the first of these there is:
+// - an archive the user put beside the program: own's, else the newest
+// - own
+// - the newest with known checksums, else the newest
+// here: only those with an archive or a folder here, checksums or not. -1: none
 int sn_pick(const QList<snRelease>&, const QString& own, bool here);
 
-QList<snRelease> sn_releases();			// ...with the archives of this install
+QList<snRelease> sn_releases();			// sn_releases_in() the folders of this install
 QString sn_own_release();			// the release for the machine's model: its core came with it
 QString sn_cache_dir();				// <config>/downloads/: archives downloaded, kept for the next card
 
@@ -59,7 +62,8 @@ bool sn_card_ok(const QString& path);
 
 // System/Next as a program from elsewhere starts from (filer.cpp load_next), whatever card the
 // user has: --next-system's folder; else the release sn_pick() takes of those here, unpacked into
-// <config>/next-system/ from its archive and checked, once; else sysnext/ beside the program. Empty, with *err saying why, when there is nothing to start from.
+// <config>/next-system/ from its archive and checked, once; else sysnext/ beside the program.
+// Empty, with *err saying why, when there is nothing to start from.
 QString sn_system_dir(QString* err);
 // a folder sn_system_dir() gives or gave: a snapshot's card record names one. beside: sysnext/
 // beside the program counts too, which in a user's install is their own card

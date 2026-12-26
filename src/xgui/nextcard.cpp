@@ -67,7 +67,8 @@ class xNextCard : public QDialog {
 		int making;		// the kind being made, while it runs
 		void check();
 		void formEnabled(bool on);
-		void fillReleases(const QString& keep = QString());
+		void readReleases();
+		void fillReleases();
 		void showFrom();
 		void browse();
 		void go();
@@ -214,21 +215,26 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 		lePath->setText(QDir::toNativeSeparators(QDir(QDir::fromNativeSeparators(lePath->text().trimmed())).filePath("next-sd")));
 		check();
 	});
-	rels = sn_releases();
-	fillReleases();
+	readReleases();
 	lePath->setText(start);
 	check();
 	// releases newer than the ones known here, if GitLab can be reached; quietly not otherwise
 	tags.toMemory(sn_tags_url(), 15);
 	dl_follow(this, &tags, nullptr, nullptr, [this](const dlStatus& st) {
-		if (st.state != DL_DONE) return;
-		sn_add_tags(&rels, tags.data());
-		fillReleases(cbRel->currentData().toString());
+		if (st.state == DL_DONE) readReleases();
 	});
 }
 
-// keep: the release picked before, which stays
-void xNextCard::fillReleases(const QString& keep) {
+// the releases known here with the archives there are now, and GitLab's tags once they came
+void xNextCard::readReleases() {
+	rels = sn_releases();
+	if (tags.status().state == DL_DONE) sn_add_tags(&rels, tags.data());
+	fillReleases();
+}
+
+// the release picked before stays picked
+void xNextCard::fillReleases() {
+	const QString keep = cbRel->currentData().toString();
 	QSignalBlocker blk(cbRel);
 	cbRel->clear();
 	for (const snRelease& r : rels)
@@ -446,8 +452,9 @@ void xNextCard::place() {
 		fail("This archive is not a System/Next release");
 		return;
 	}
-	if (!rel.checked()) dropArchive = false;
-	if (!treeKnown && rel.checked()) {
+	if (!rel.checked()) {
+		dropArchive = false;
+	} else if (!treeKnown) {
 		lab->setText("Checking the files");
 		bar->setRange(0, 0);
 		QString sum = sn_tree_hash(root, [this]() {return tick();});
@@ -504,9 +511,8 @@ void xNextCard::fail(const QString& msg) {
 		QFile::remove(archive);
 		dropArchive = false;
 		more = "<br><br>The downloaded archive was deleted. Create Card downloads it again.";
-		rels = sn_releases();
-		fillReleases(rel.release);
 	}
+	readReleases();			// a good download is here now: the next try takes it
 	bar->hide();
 	labLine->hide();
 	lab->setText("No card was made.<br><br>" + msg.toHtmlEscaped() + more);
