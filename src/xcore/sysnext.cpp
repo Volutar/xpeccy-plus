@@ -179,8 +179,9 @@ static bool sn_system_ready(const QString& dir) {
 	return !ways.leftOut(dir + ".ok") && QFileInfo(dir + ".ok").isFile() && sn_has_rom(&ways);
 }
 
-// a release's archive unpacked into its folder there, the tree checked when it is known
-static QString sn_system_make(const snRelease& rel, QString* err) {
+// a release's archive unpacked into its folder there, the tree checked when it is known.
+// *bad: the archive is not the release, or may not be; else what failed is the disk
+static QString sn_system_make(const snRelease& rel, QString* err, bool* bad) {
 	QString dir = sn_system_root() + "/" + rel.release;
 	QString part = dir + ".part";
 	QDir(part).removeRecursively();
@@ -188,17 +189,18 @@ static QString sn_system_make(const snRelease& rel, QString* err) {
 	QFile::remove(dir + ".ok");
 	qint64 start = QDateTime::currentMSecsSinceEpoch();
 	bool known = !rel.archiveSha.isEmpty() && (sn_file_hash(rel.local) == rel.archiveSha);
-	bool bad = !sn_unpack_archive(rel.local, part, err);
+	bool failed = !sn_unpack_archive(rel.local, part, err);
+	*bad = failed && !known;
 	QString root = sn_unpacked_root(part);
 	QString sum;
-	if (bad) {
+	if (failed) {
 		// said why in *err
 	} else if (!QFileInfo(root + "/" SN_ROM).isFile()) {
 		*err = QDir::toNativeSeparators(rel.local) + " is not a System/Next release";
-		bad = true;
+		*bad = true;
 	} else if (!known && rel.checked() && ((sum = sn_tree_hash(root)) != rel.treeSha)) {
 		*err = QString("The files of %0 do not match System/Next %1").arg(QDir::toNativeSeparators(rel.local), rel.release);
-		bad = true;
+		*bad = true;
 	} else if (!QDir().rename(root, dir)) {
 		*err = "Cannot write into " + QDir::toNativeSeparators(sn_system_root());
 	} else {
@@ -208,7 +210,7 @@ static QString sn_system_make(const snRelease& rel, QString* err) {
 	}
 	QDir(part).removeRecursively();
 	// a download that is not the release goes, so the next try downloads it again
-	if (bad && rel.cached) QFile::remove(rel.local);
+	if (*bad && rel.cached) QFile::remove(rel.local);
 	if (!err->isEmpty()) {
 		QDir(dir).removeRecursively();
 		return QString();
@@ -231,13 +233,17 @@ QString sn_system_dir(QString* err) {
 		if (sn_system_ready(inf.absoluteFilePath())) sn_add_unpacked(&rels, inf.fileName(), sn_system_root() + "/" + inf.fileName());
 	}
 	QString why;
+	bool bad;
 	for (int i; (i = sn_pick(rels, sn_own_release(), true)) >= 0; rels.removeAt(i)) {
 		if (!rels[i].unpacked.isEmpty()) return rels[i].unpacked;
-		QString made = sn_system_make(rels[i], &why);
+		QString made = sn_system_make(rels[i], &why, &bad);
 		if (!made.isEmpty()) return made;
 		xlog(XLG_FILE, XLL_WARN, "next: %s", why.toUtf8().constData());
 		if (err->isEmpty()) *err = why;
 		why.clear();
+		// no room, or no writing there: another archive would fail too, one unpacked already will do
+		if (!bad)
+			for (snRelease& rel : rels) rel.local.clear();
 	}
 	// last: a folder there may be someone's card, booted and changed since
 	QString beside = QString::fromLocal8Bit(conf.path.sysnextDir.c_str());

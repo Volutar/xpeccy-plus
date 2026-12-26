@@ -590,6 +590,9 @@ class Releases(unittest.TestCase):
         self.assertEqual((window, program), ("26.11a", "26.11a"))
         self.assertEqual((rels["26.11a"]["local"], rels["26.11a"]["cached"]), ("sn-lite-26.11a.zip", ""))
         self.assertEqual(rels["24.11"]["cached"], "cached")
+        both = ("tbblue-system-next_24.11.tar.gz", "sn-complete-26.11a.zip")
+        for own in ("24.11", "26.11a"):
+            self.assertEqual(self.ask(own, beside=both)[1:], (own, own))
 
     def test_each_archive_by_its_own_sums(self):
         for kind, archive, tree in (("complete", "9d9289c8", "6fe03470"), ("nosrc", "067f6fcf", "8c9be033"),

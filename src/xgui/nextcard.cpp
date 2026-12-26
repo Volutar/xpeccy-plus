@@ -416,6 +416,7 @@ void xNextCard::verify() {
 			return;
 		}
 		treeKnown = (sum == rel.archiveSha);
+		if (treeKnown) dropArchive = false;	// good, whatever fails after
 	}
 	unpack();
 }
@@ -445,7 +446,7 @@ void xNextCard::place() {
 		fail("This archive is not a System/Next release");
 		return;
 	}
-	if (treeKnown || !rel.checked()) dropArchive = false;
+	if (!rel.checked()) dropArchive = false;
 	if (!treeKnown && rel.checked()) {
 		lab->setText("Checking the files");
 		bar->setRange(0, 0);

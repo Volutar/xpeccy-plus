@@ -30,8 +30,8 @@ void sn_add_tags(QList<snRelease>*, const QByteArray& json);	// tags from GitLab
 void sn_add_unpacked(QList<snRelease>*, const QString& release, const QString& dir);
 QString sn_tags_url();				// GitLab's list of the repository's tags, as JSON
 bool sn_newer(const QString& a, const QString& b);	// 26.2 < 26.11 < 26.11a < 26.12
-// which to take: an archive the user put beside the program, else own, the model's, else the
-// newest known. here: only of those with an archive or a folder here. -1: none
+// which to take: an archive the user put beside the program (own, the model's, of several), else
+// own, else the newest known. here: only of those with an archive or a folder here. -1: none
 int sn_pick(const QList<snRelease>&, const QString& own, bool here);
 
 QList<snRelease> sn_releases();			// ...with the archives of this install

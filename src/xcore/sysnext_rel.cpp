@@ -174,7 +174,8 @@ int sn_pick(const QList<snRelease>& list, const QString& own, bool here) {
 	for (int i = 0; i < list.size(); i++) {
 		const snRelease& rel = list[i];
 		if (here && rel.local.isEmpty() && rel.unpacked.isEmpty()) continue;
-		const int rank = (!rel.local.isEmpty() && !rel.cached) ? 4 : (rel.release == own) ? 3 : (here || rel.checked()) ? 2 : 1;
+		const bool mine = (rel.release == own);
+		const int rank = (!rel.local.isEmpty() && !rel.cached) ? (mine ? 5 : 4) : mine ? 3 : (here || rel.checked()) ? 2 : 1;
 		if (rank <= most) continue;		// newest first: of two alike the newer
 		most = rank;
 		res = i;
