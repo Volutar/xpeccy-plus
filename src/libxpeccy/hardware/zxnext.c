@@ -1238,6 +1238,7 @@ static void nx_speed_apply(Computer* comp) {
 	// speed is the bus's, which is always 3.5 MHz (zxnext.vhd 5800-5820, 5496)
 	NX.expbusEff = (NX.nr[0x80] >> 7) & 1;
 	int sp = NX.expbusEff ? 0 : (NX.nr[0x07] & 3);
+	comp->cpu->flgFAST = NX.ks3 && (sp == 3) && (NX.nr[0x07] & 4);
 	if (sp == NX.speed) return;
 	comp_vid_to_t(comp);
 	long long s = nx_now(comp);
@@ -1475,7 +1476,7 @@ static int nx_nr_read(Computer* comp, int r) {
 		case 0x02: return (nr[0x02] & 0x80) | (nx_nmi_cause(comp) ? 0x10 : 0) | (nr[0x02] & 0x0c) | (NX.resetType & 3);
 		case 0x03: return (NX.palPhase << 7) | (nr[0x03] & 0x70) | (nr[0x03] & 0x08) | (nr[0x03] & 7);
 		case 0x05: return (nr[0x05] & 0xfa) | (NX.hz60 << 2) | (NX.eff05 & 1);
-		case 0x07: return (NX.speed << 4) | (nr[0x07] & 3);
+		case 0x07: return (NX.speed << 4) | (nr[0x07] & 7);
 		case 0x08: return (nx_7ffd_locked(comp) ? 0 : 0x80) | (NX.contDis << 6) | (nr[0x08] & 0x3f);
 		case 0x09: return (nr[0x09] & 0xf0) | (nr[0x09] & 0x04) | (NX.eff09 & 3);
 		case 0x0a: return nr[0x0a] & 0xfb;
@@ -1536,7 +1537,7 @@ static int nx_nr_read(Computer* comp, int r) {
 		case 0x8f: return nr[r] & 3;
 		case 0x90: return nr[r] & 0xfc;
 		case 0x93: return nr[r] & 0x0f;
-		case 0xa0: return nr[r] & 0x39;
+		case 0xa0: return nr[r] & (NX.ks3 ? 0x3b : 0x39);
 		case 0xa2: return (nr[r] & 0xdd) | 0x02;
 		case 0xa8: return nr[r] & 1;
 		case 0xa9: return !next_esp_fitted ? 0 : (nx_esp_gpio2(comp) << 2) | nx_esp_gpio0(comp);	// the pins GPIO2, GPIO0
@@ -1701,7 +1702,7 @@ static void nx_nr_write(Computer* comp, int r, int v) {
 			if (((nr[0x03] >> 4) & 7) == 4) nr[0x05] &= ~4;
 			return;
 		case 0x07:
-			nr[0x07] = v & 3;
+			nr[0x07] = v & (NX.ks3 ? 7 : 3);	// b2: the faster Z80 of core 3.03
 			NX.speedPend = 1;
 			nx_cont_due(comp);
 			nx_vsync(comp);
@@ -1751,10 +1752,14 @@ static void nx_nr_write(Computer* comp, int r, int v) {
 		case 0x2c: case 0x2d: case 0x2e:
 			nx_snd_dac_nr(comp, r, v, nx_w);
 			break;
-		case 0x0a:
+		case 0x0a: {
+			int sdsw = nr[0x0a];
 			nr[0x0a] = (v & 0x1b) | (NX.configMode ? (v & 0xe0) : (nr[0x0a] & 0xe0));
+			if (NX.ks3 && NX.configMode && !(v & 4))	// b5 goes with b2 in core 3.03
+				nr[0x0a] = (nr[0x0a] & ~0x20) | (sdsw & 0x20);
 			nx_dm_check(comp);
 			return;
+		}
 		case 0x83:
 			nr[0x83] = v;
 			nx_dm_check(comp);
@@ -2149,6 +2154,13 @@ static void nx_spi_xfer(Computer* comp, int val, long long e) {
 
 static int nx_in_dev(Computer* comp, int port, int cpu);
 
+// Core 3.03 with NR 07 b2: an i/o cycle on port EB waits out the transfer under way. e: its
+// TW edge; the clocks it waits (one is a CLK_28 then)
+static int nx_spi_wait(Computer* comp, long long e) {
+	if (!comp->cpu->flgFAST || (NX.spiT < 0) || (e >= NX.spiT + 16)) return 0;
+	return (int)(NX.spiT + 16 - e);
+}
+
 // FE bit 6: i_AUDIO_EAR or port_fe_reg(4), whatever the speaker does (zxnext.vhd 3459, 3598).
 // The board's EAR input is the tape; left steady for 1.15 ms it relaxes to the issue 2 MIC
 // read-back, NR 08 b0 with FE b3 (zxnext_top_issue2.vhd 643-677), which is all it is with
@@ -2244,6 +2256,11 @@ static int nx_in_dev(Computer* comp, int port, int cpu) {
 		// the byte of the last transfer; the read starts the next one, sending FF (for
 		// the DMA its transfers are begun by nx_dma_waits, the strobe being a level)
 		long long e = nx_now(comp) - (8 >> NX.speed);	// the ray is at T1 + 3 T here
+		if (cpu) {
+			int k = nx_spi_wait(comp, e);
+			comp->cpu->t += k;
+			e += k;
+		}
 		res |= cpu ? nx_spi_miso(comp, e) : NX.spiMiso;
 		if (cpu) nx_spi_xfer(comp, 0xff, e);
 		any = 1;
@@ -2407,10 +2424,14 @@ static void nx_out_dev(Computer* comp, int port, int val, long long w, int cpu) 
 		else NX.pe7 = 0xff;
 	}
 	if ((lo == 0xeb) && (nr[0x83] & 8)) {
-		if (cpu)
-			nx_spi_xfer(comp, val, w - 1 + (8 >> NX.speed));	// w is a CLK_28 past T2's start
-		else
+		if (cpu) {
+			long long e = w - 1 + (8 >> NX.speed);	// w is a CLK_28 past T2's start
+			int k = nx_spi_wait(comp, e);
+			comp->cpu->t += k;
+			nx_spi_xfer(comp, val, e + k);
+		} else {
 			NX.spiDma = val;		// nx_dma_waits begins its transfers
+		}
 	}
 	if (((port & 0xf8ff) == 0x183b) && (nr[0x85] & 8))
 		nx_ctc_out(comp, (port >> 8) & 7, val, w);
@@ -2520,7 +2541,8 @@ void nx_dma_phys_wr(Computer* comp, int abs, int adr, int val) {
 // spi_wait_n (idle or state_last_d) holds every READ_4/WRITE_4 of the DMA, on any port
 // (zxnext.vhd 1844). The strobe is a level up from X1 to the clock WAIT lets go, so a
 // write held for its transfer begins it again in that transfer's last clock. g: the edge
-// READ_4/WRITE_4 starts on. The repeats of READ_4/WRITE_4 it costs.
+// READ_4/WRITE_4 starts on. The repeats of READ_4/WRITE_4 it costs. Core 3.03 begins one
+// transfer a strobe, however long it is held (spi_active, spi_master.vhd of 3.02.05).
 static int nx_dma_spi(Computer* comp, int adr, int io, int rd, int len, long long g) {
 	int eb = io && ((adr & 0xff) == 0xeb) && (NX.nr[0x83] & 8);
 	if (!eb && (NX.spiT < 0)) return 0;
@@ -2533,6 +2555,7 @@ static int nx_dma_spi(Computer* comp, int adr, int io, int rd, int len, long lon
 		long long bp = b;
 		if (eb && (e - b >= 16)) {
 			b = e;
+			if (NX.ks3) eb = 0;
 			NX.spiOld = NX.spiMiso;
 			NX.spiMiso = nx_spi_byte(comp, rd ? 0xff : NX.spiDma);
 			NX.spiT = now + (e - g) * tau;
@@ -2646,7 +2669,8 @@ static void nx_regs_reset(Computer* comp) {
 	}
 	nr[0x8c] = (nr[0x8c] & 0x0f) | ((nr[0x8c] & 0x0f) << 4);
 	nr[0x90] = 0; nr[0x91] = 0; nr[0x92] = 0; nr[0x93] = 0;
-	nr[0xa0] = 0; nr[0xa2] = 0; nr[0xa8] = 0; nr[0xa9] = 1;
+	nr[0xa0] &= NX.ks3 ? 2 : 0;	// b1, the Pi's SPI as a slave, stays in core 3.03
+	nr[0xa2] = 0; nr[0xa8] = 0; nr[0xa9] = 1;
 	nr[0xb8] = 0x83; nr[0xb9] = 0x01; nr[0xba] = 0x00; nr[0xbb] = 0xcd;
 	nr[0xc0] = 0;
 	nr[0xc2] = 0; nr[0xc3] = 0;
@@ -2664,6 +2688,7 @@ static void nx_regs_reset(Computer* comp) {
 	NX.ulapSel = 0; NX.ulapMode = 0;
 	NX.palPhase = 0;
 	NX.speed = 0;
+	comp->cpu->flgFAST = 0;
 	NX.speedPend = 0;
 	NX.contDis = 0;
 	nx_int_reset(comp);
@@ -2810,7 +2835,7 @@ void nx_board_key(Computer* comp, int n) {
 			break;
 		case 7:			// the next CPU speed
 			if (!(nr[0x06] & 0x80)) return;
-			nx_nr_write(comp, 0x07, (nr[0x07] + 1) & 3);
+			nx_nr_write(comp, 0x07, (nr[0x07] & 4) | ((nr[0x07] + 1) & 3));
 			break;
 		case 8:			// the NMI button: the Multiface's NMI
 			nx_nmi_raise(comp, 1, 0);

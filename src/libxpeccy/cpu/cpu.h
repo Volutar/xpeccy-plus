@@ -150,6 +150,7 @@ typedef struct {
 #define flgCONT	flags[54]		// the machine contends the bus: report the start of each cycle
 #define flgINTOK flags[53]		// Z80: the last exec took an INT; compExec clears it (the RZX recorder asks)
 #define flgNMIOK flags[52]		// Z80: ...and an NMI, the same way
+#define flgFAST	flags[50]		// Z80: cycles without their idle clocks (the Next's core 3.03, NR 07 b2 at 28 MHz)
 #define flgMSTART flags[51]		// Z80: the next internal tick starts an M-cycle (the Next's DMA may take the bus)
 
 #define regCallCnt regs[63].ih

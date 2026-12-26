@@ -84,7 +84,7 @@ int z80_mrdx(CPU* cpu, int adr, int m1) {
 
 // An internal cycle: no MREQ, but the address stays on the bus and the
 // Ferranti ULA contends it just the same. One call per tick, as in fuse.
-void z80_wait(CPU* cpu, int adr, int n) {
+static inline void z80_ticks(CPU* cpu, int adr, int n) {
 	cpu->adr = adr;
 	cpu->flgMSTART = (n >= 3);		// 1-2 T stretch the cycle before, 3-5 T are a cycle of their own
 	if (!cpu->flgCONT || (cpu->contp && (!cpu->contInt || !cpu->contp[(adr >> 8) & 0xff]))) {	// see z80_mrdx
@@ -96,6 +96,16 @@ void z80_wait(CPU* cpu, int adr, int n) {
 		cpu->t++;
 		n--;
 	}
+}
+
+void z80_wait(CPU* cpu, int adr, int n) {
+	if (cpu->flgFAST) n = (n >= 3) ? 3 : 0;	// a cycle is as long as its bus needs, or not there
+	z80_ticks(cpu, adr, n);
+}
+
+// ...one of the few flgFAST keeps
+void z80_wait_kept(CPU* cpu, int adr, int n) {
+	z80_ticks(cpu, adr, n);
 }
 
 int z80_fetch(CPU* cpu) {
@@ -208,6 +218,12 @@ int z80_int_ready(CPU* cpu) {
 	return (req & Z80_INT) && cpu->flgIFF1 && !cpu->flgNOINT && cpu->flgACK;
 }
 
+// With flgFAST, the opcodes whose M1 moves SP keep its idle clocks: PUSH, RST, INC SP, DEC SP
+static int z80_m1_slow(CPU* cpu) {
+	int c = cpu->com;
+	return ((c & 0xc7) == 0xc7) || ((c & 0xcf) == 0xc5) || ((c & 0xf7) == 0x33);
+}
+
 static inline __attribute__((always_inline)) int z80_exec_in(CPU* cpu, int* end) {
 	int res = 0;
 	*end = 0;
@@ -251,7 +267,9 @@ static inline __attribute__((always_inline)) int z80_exec_in(CPU* cpu, int* end)
 			if (cpu->flgRFSH && (!cpu->rfshp || cpu->rfshp[cpu->regI]))
 				cpu->xirq(IRQ_CPU_RFSH, cpu->xptr);
 			cpu->t++;				// T4
-			if (cpu->op->t > 6) {		// add/adc/sbc hl,rr: internal cycles of 4 and 3 T
+			if ((cpu->op->t > 4) && cpu->flgFAST && z80_m1_slow(cpu)) {
+				cpu->t += cpu->op->t - 4;
+			} else if (cpu->op->t > 6) {	// add/adc/sbc hl,rr: internal cycles of 4 and 3 T
 				z80_wait(cpu, z80_get_ir(cpu), 4);
 				z80_wait(cpu, z80_get_ir(cpu), cpu->op->t - 8);
 			} else if (cpu->op->t > 4) {

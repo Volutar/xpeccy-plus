@@ -1542,12 +1542,14 @@ static void* ext_take_head(const void* obj, size_t head, const szxField* tab, co
 #define EXT_TAKE(type, obj, tab, p, n) \
 	type tmp_; memcpy(&tmp_, (obj), sizeof(type)); fld_get(&tmp_, (tab), (p), (n));
 
-static void ext_cpu_into(CPU* cpu, const unsigned char* p, size_t n) {
+// fast: the board has the Next's flgFAST
+static void ext_cpu_into(CPU* cpu, const unsigned char* p, size_t n, int fast) {
 	EXT_TAKE(CPU, cpu, fld_cpu, p, n)
 	int i;
 	memcpy(cpu->regs, tmp_.regs, sizeof(cpu->regs));
 	for (i = 0; cpu_state_flags[i] >= 0; i++)
 		cpu->flags[cpu_state_flags[i]] = tmp_.flags[cpu_state_flags[i]];
+	cpu->flgFAST = fast && tmp_.flgFAST;
 	cpu->intrq = tmp_.intrq;
 	cpu->inten = tmp_.inten;
 }
@@ -1945,7 +1947,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 		if (!same && (xr_slot(id, XR_CHIP, 4) < 0) && (xr_slot(id, XR_FM, 4) < 0) && (id != XR_TS))
 			continue;
 		switch (id) {
-			case XR_CPU: ext_cpu_into(comp->cpu, p, n); break;
+			case XR_CPU: ext_cpu_into(comp->cpu, p, n, ext_is_next(comp) && comp->next->ks3); break;
 			case XR_COMP: ext_comp(comp, p, n); break;
 			case XR_VID: ext_vid(comp, p, n); break;
 			case XR_MAP: ext_map(comp, p, n); break;
@@ -2059,7 +2061,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				if (comp->gs && comp->gs->enable) ext_gs(comp->gs, p, n);
 				break;
 			case XR_GSCPU:
-				if (comp->gs && comp->gs->enable && !gsOther) ext_cpu_into(comp->gs->cpu, p, n);
+				if (comp->gs && comp->gs->enable && !gsOther) ext_cpu_into(comp->gs->cpu, p, n, 0);
 				break;
 			case XR_GSRAM:
 				if (comp->gs && comp->gs->enable && !gsOther) ext_gs_ram(comp->gs, p, n);

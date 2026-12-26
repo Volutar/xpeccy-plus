@@ -294,9 +294,9 @@ static void n_add_bc_a(CPU* cpu) {cpu->regBC += cpu->regA; cpu->flgC = 0; cpu->f
 static unsigned short n_imm16x(CPU* cpu) {
 	xpair p;
 	p.l = z80_mrd(cpu, cpu->regPC++);
-	z80_wait(cpu, cpu->regPC - 1, 1);
+	z80_wait_kept(cpu, cpu->regPC - 1, 1);
 	p.h = z80_mrd(cpu, cpu->regPC++);
-	z80_wait(cpu, cpu->regPC - 1, 1);
+	z80_wait_kept(cpu, cpu->regPC - 1, 1);
 	return p.w;
 }
 
@@ -431,7 +431,7 @@ static void n_ldpirx(CPU* cpu) {
 	} else {
 		z80_mrd(cpu, cpu->regDE);
 	}
-	z80_wait(cpu, cpu->regDE, 2);
+	z80_wait_kept(cpu, cpu->regDE, 2);
 	cpu->regDE++;
 	cpu->regBC--;
 	unsigned char f = cpu->regB | v;
@@ -441,7 +441,11 @@ static void n_ldpirx(CPU* cpu) {
 	cpu->flgF3 = !!(f & 8);
 	cpu->flgPV = !!cpu->regBC;
 	cpu->flgN = 0;
-	if (cpu->regBC) n_repeat(cpu, cpu->regPC);
+	if (cpu->regBC) {
+		z80_wait_kept(cpu, cpu->regPC, 5);
+		cpu->regPC -= 2;
+		cpu->regWZ = cpu->regPC + 1;
+	}
 }
 
 // ED A5 ldws	4 4 3rd 3wr: (DE) = (HL), L+1 in its page, D+1, F as add D,1

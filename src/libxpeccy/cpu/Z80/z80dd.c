@@ -209,7 +209,7 @@ void ddE1(CPU* cpu) {
 
 // e3	ex (sp),ix	4 3rd 4rd 3wr 5wr	wz = ix
 void ddE3(CPU* cpu) {
-	cpu->tmpw = z80_pop(cpu); z80_wait(cpu, cpu->regSP - 1, 1);
+	cpu->tmpw = z80_pop(cpu); z80_wait_kept(cpu, cpu->regSP - 1, 1);
 	z80_push(cpu, cpu->regIX); z80_wait(cpu, cpu->regSP, 2);
 	cpu->regIX = cpu->tmpw;
 	cpu->regWZ = cpu->regIX;

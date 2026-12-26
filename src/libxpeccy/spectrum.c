@@ -1656,6 +1656,7 @@ int compSetHardware(Computer* comp, const char* name) {
 	if (hw->id != HW_ZXNEXT) {
 		comp->cpu->xinta = NULL;
 		comp->cpu->xnextreg = NULL;
+		comp->cpu->flgFAST = 0;
 		if (comp->hw && (comp->hw->id == HW_ZXNEXT)) comp->waitDebt = 0;
 	}
 	// a Next comes in as the stock 2 MB board, whatever the machine before had; its

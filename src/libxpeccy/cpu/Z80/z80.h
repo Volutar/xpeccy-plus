@@ -132,6 +132,7 @@ int z80_get_r(CPU*);
 int z80_mrd(CPU*, int);
 void z80_mwr(CPU*, int, int);
 void z80_wait(CPU*, int, int);		// n internal ticks with an address on the bus
+void z80_wait_kept(CPU*, int, int);	// ...with flgFAST too
 int z80_iord(CPU*, int);
 void z80_iowr(CPU*, int, int);
 // alu
