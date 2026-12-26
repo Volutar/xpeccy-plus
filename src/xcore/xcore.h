@@ -644,6 +644,7 @@ extern const char* recBoxName[];
 extern const char* recAudioName[];
 extern const char* recChromaName[];
 extern const char* recCodecName[];
+extern const char* stxt_name[];
 extern const char* autorun_name[];
 extern const char* start_name[];
 extern const char* upd_check_name[];
@@ -1613,10 +1614,9 @@ extern xConfig conf;
 enum {
 	STXT_OFF = 0,
 	STXT_AUTO,	// a screen that holds text is redrawn (text_letters)
-	STXT_ALWAYS	// ...any screen is
+	STXT_ALWAYS,	// ...any screen is
+	STXT_MODES
 };
-extern const char* stxtModeTab[];	// their config words
-int stxt_mode_id(const char* nam);
 // it is on, and the machine shows a 256x192 ZX screen
 bool stxt_screen(Video* vid);
 bool stxt_layered(Video* vid);

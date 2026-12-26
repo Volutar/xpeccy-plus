@@ -2117,6 +2117,7 @@ struct xShownFrame {
 	const unsigned char* img;
 	bool held;
 	int rows;		// text rows Crisp Text redrew
+	xFrameNums nums;
 	int lineBytes;
 	int lines;
 	int fullPx;		// pixels a raster line
@@ -2128,15 +2129,13 @@ static std::vector<uint8_t> stxtMask;		// its cells left alone: layers on the Ne
 
 // prev: the frame before the shown one, where there is one (frame_prev_lock); view: the
 // picture is a screen viewed (xScrView), drawn as a plain ZX one whatever the machine
-static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool prev = false) {
+static xShownFrame shown_take(Computer* comp, bool view, bool prev = false) {
 	if (conf.vid.smallText) stxt_shared();		// its library read before the lock, not under it
 	Video* vid = comp->vid;
 	xShownFrame f;
 	f.img = prev ? frame_prev_lock() : nullptr;
 	if (!f.img) f.img = frame_shown_lock();
-	xFrameNums own;
-	if (!nums) nums = &own;
-	frame_shown_nums(nums);
+	frame_shown_nums(&f.nums);
 	f.held = true;
 	f.rows = 0;
 	f.lineBytes = bytesPerLine;
@@ -2160,7 +2159,7 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool 
 	f.lineBytes = at.stride * 4;
 	f.lines = at.bytes / f.lineBytes;
 	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, stxtMask.empty() ? nullptr : stxtMask.data(),
-		conf.vid.smallText == STXT_ALWAYS, view ? -1 : nums->frame);		// a screen viewed is judged by itself
+		conf.vid.smallText == STXT_ALWAYS, view ? -1 : f.nums.frame);		// a screen viewed is judged by itself
 	return f;
 }
 
@@ -2207,7 +2206,8 @@ void MainWin::uploadFrame(bool prev) {
 	// every caller has bound the ring's current texture: what it holds now
 	xFrameTex& slot = ringInfo[curtex];
 	slot.tex = texids[curtex];
-	const xShownFrame f = shown_take(comp, &slot.nums, viewShown(), prev);
+	const xShownFrame f = shown_take(comp, viewShown(), prev);
+	slot.nums = f.nums;
 	slot.nums.frame += heldShift;
 	slot.size = f.cut.size();
 	ringSeq[curtex] = ringCount;
@@ -2442,7 +2442,7 @@ void MainWin::paintPlain(QPainter& pnt) {
 		pnt.fillRect(rc, Qt::black);
 	Computer* comp = conf.zx;
 	// cut out under the lock and scaled after it: the emulation waits on it
-	const xShownFrame f = shown_take(comp, NULL, viewShown());
+	const xShownFrame f = shown_take(comp, viewShown());
 	stxtRows = f.rows;
 	QImage img = QImage(comp->flgDBG ? scrimg : f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888)
 		.copy(f.cut);
@@ -3733,7 +3733,7 @@ static QImage shot_picture(Computer* comp, bool view, QRect* area = nullptr) {
 	int y = vid->bord.y - (sze.y - vid->scrn.y) / 2;
 	// small text redrawn as the window shows it: its half-dots make a hi-res shot
 	if (area) *area = QRect(x, y, sze.x, sze.y);
-	const xShownFrame f = shown_take(comp, NULL, view);
+	const xShownFrame f = shown_take(comp, view);
 	QImage img(f.img, f.fullPx, f.lines, f.lineBytes, QImage::Format_RGBA8888);
 	img = img.copy(x * 2, y, sze.x * 2, sze.y);
 	shown_done(f);
@@ -4677,7 +4677,7 @@ void MainWin::initMenuBar() {
 	viewMenu->addMenu(stxtMenu);
 	QActionGroup* tgrp = new QActionGroup(stxtMenu);
 	static const char* textNames[] = {"Off", "Auto", "Always"};	// STXT_*
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < STXT_MODES; i++) {
 		act = stxtMenu->addAction(textNames[i]);
 		act->setCheckable(true);
 		tgrp->addAction(act);

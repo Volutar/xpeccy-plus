@@ -54,20 +54,21 @@ class xSmallText {
 		~xSmallText();
 		bool load(const unsigned char* data, size_t size);	// one res/smalltext/twinsN.bin
 		bool loaded() const;
-		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res.
+		// the 256x192 screen at x0,y0 of pic (RGBA, 2 pixels a dot) redrawn in place: rows redrawn, 0 if hi-res
+		// or Auto found no text.
 		// under: 32x24 bytes, non-zero on a cell left alone: a layer (stxt_mask_cut), shapes mixed (stxt_mask_add); null: none.
-		// always: whether it holds text or not; else frame, the machine's frame number, for the hold (STXT_HOLD), -1: none
+		// always: any screen, else Auto; frame: the machine's frame number, for Auto's hold (STXT_HOLD), -1: no hold
 		int redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under = NULL, bool always = true, int frame = -1);
 	private:
 		stxtFont fonts[STXT_FONTS];	// 4, 5 and 6 dots
 		std::unique_ptr<xStxtWork> work;	// a frame's buffers, kept for the next
 		std::vector<uint32_t> cur;	// the screen read, a colour a dot
-		std::vector<uint32_t> lastIn;	// the screen last redrawn, and what went out
+		std::vector<uint32_t> lastIn;	// the screen last read
 		std::vector<uint8_t> curOther, lastOther;	// redraw's cells, of cur and of lastIn
-		std::vector<uint32_t> lastOut;
+		std::vector<uint32_t> lastOut;	// lastIn redrawn
 		int lastRows;
 		bool lastText;			// lastIn holds text
-		bool lastDrawn;			// lastOut is made
+		bool lastDrawn;			// lastOut is lastIn's
 		int textFrame;			// the last frame that held text, -1: none
 };
 

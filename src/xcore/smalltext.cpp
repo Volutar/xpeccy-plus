@@ -888,9 +888,8 @@ bool band_cut(const Screen& s, int y, const std::vector<Cell>& cells, int p) {
 	return 4 * cut > (int)cells.size();
 }
 
-// Auto: a band looks like text by its letters' tops or bottoms, how many different ones there are, and the gaps
-// between them or twins that are not the glyph doubled; a screen holds text with this many letters in such bands.
-// Measured on 387 programs: a pattern repeats a few glyphs, a drawing has no gaps
+// Auto: a screen holds text with this many letters in bands that look like it: a pattern repeats a few glyphs,
+// a drawing has no gaps
 #define STXT_TEXT_LETTERS 16
 #define STXT_TEXT_KINDS 6
 // text shown for this many frames after the last one that held it, so that a page half printed does not blink
@@ -1020,9 +1019,10 @@ xSmallText::~xSmallText() {
 
 int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under, bool always, int frame) {
 	if (!loaded()) return 0;
-	// near by the machine's own count, back as well as on: a rewind or a loaded state that jumps starts anew
-	const bool held = (frame >= 0) && (textFrame >= 0) && (std::abs(frame - textFrame) <= STXT_HOLD);
-	if (!held && (frame >= 0)) textFrame = -1;		// or a count begun again would come by it
+	if (always) textFrame = frame = -1;		// Auto after it starts anew
+	// a jump of the frame number either way (a loaded state, a reset) ends the hold
+	if ((frame >= 0) && (std::abs(frame - textFrame) > STXT_HOLD)) textFrame = -1;
+	const bool held = (frame >= 0) && (textFrame >= 0);
 	cur.resize(STXT_W * STXT_H);
 	if (under)
 		curOther.assign(under, under + STXT_ROWS * STXT_COLS);
@@ -1266,15 +1266,6 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 }
 
 #ifndef STXT_LAB
-
-const char* stxtModeTab[] = {"no", "auto", "always", NULL};
-
-// yes: the one mode there was, on
-int stxt_mode_id(const char* nam) {
-	for (int i = 0; stxtModeTab[i]; i++)
-		if (!strcmp(nam, stxtModeTab[i])) return i;
-	return !strcmp(nam, "yes") ? STXT_AUTO : STXT_OFF;
-}
 
 xSmallText* stxt_new() {
 	xSmallText* st = new xSmallText;

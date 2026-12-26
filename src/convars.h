@@ -56,6 +56,7 @@ struct xConVar {
 	double lo = 0;
 	double hi = 0;
 	const char* const* words = nullptr;		// CVT_WORD, up to a NULL
+	const char* yes = nullptr;			// CVT_WORD: the word yes and on stand for, toggle's too
 	std::function<QStringList()> list;
 	std::function<double()> num;			// CVT_YN, INT, REAL, WORD
 	std::function<void(double)> setNum;

@@ -1208,12 +1208,13 @@ void MainWin::updateStatus() {
 	// VSync said while it holds the machine to the display's rate
 	sbFps->setText(conf.emu.pause ? QString(" paused ") : QString(" %0 fps%1 ").arg(conf.vid.curfps, 0, 'f', 1)
 		.arg(pacing_locked() ? ", VSync" : ""));
-	// gray: on, and no text redrawn in the last picture
+	// gray while the last picture had no text redrawn
 	const bool textOn = conf.vid.smallText != STXT_OFF;
 	sbText->setText(textOn ? QString("Aa") : QString());
 	sbText->setEnabled(stxtRows > 0);
-	const QString textTip = !textOn ? QString() : QString("Crisp Text: %0").arg(stxtRows ?
-		QString("%0 rows redrawn").arg(stxtRows) : QString("no text found"));
+	QString textTip;
+	if (textOn && (stxtRows > 0)) textTip = QString("Crisp Text: %0 rows redrawn").arg(stxtRows);
+	else if (textOn) textTip = "Crisp Text: no text found";
 	if (sbText->toolTip() != textTip) sbText->setToolTip(textTip);
 	// the light stays with no tape in: a click on it is the way to one
 	Tape* tape = comp->tape;
