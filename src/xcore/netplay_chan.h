@@ -38,10 +38,10 @@
 #define NP_BUSY_NS	(NP_LINK_TIMEOUT_MS * 1000000LL)	// ...unless its link hears it still: up to the link's own timeout
 #define NP_LINK_QUIET_MS	1500	// the link heard nothing this long, six of its pings (NP_PING_US): not busy, gone
 
-// A peer whose records have not come for silent ns, its link not heard from for quiet ms (-1: no
+// A peer whose records have not come for silentNs, its link not heard from for quietMs (-1: no
 // link): is it gone? One whose link still hears it is busy, its machine standing (a tape read, a
 // STATE taken)
-bool np_peer_gone(long long silent, int quiet);
+bool np_peer_gone(long long silentNs, int quietMs);
 
 enum {
 	NP_PT_PING = 1,		// [id 4][time 8]
