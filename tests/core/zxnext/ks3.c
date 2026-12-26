@@ -3,6 +3,7 @@
 //	--ks3 clocks		the clocks of every opcode at 28 MHz with NR 07 b2 clear, and which of
 //				them b2 shortens
 //	--ks3 board		the board's registers and memory, snapshots, a DMA job through one
+//	--ks3 speed		what a change of the CPU's speed takes, on each
 //
 // ddmakit is asm/ddmakit.asm: the same program runs on a real Next.
 
@@ -266,7 +267,219 @@ static int board(void) {
 	return failures ? 1 : 0;
 }
 
+// == a change of speed ==
+
+// the CLK_28 from PC to end, a program of NEXTREGs, NOPs and LDs
+static long long run_to(Computer* comp, int pc, int end) {
+	comp->cpu->regPC = pc;
+	long long t = nx_now(comp);
+	for (int i = 0; (comp->cpu->regPC != end) && (i < 100000); i++) compExec(comp);
+	return nx_now(comp) - t;
+}
+
+// NEXTREG 07, v
+static int speed_reg(unsigned char* c, int v) {
+	c[0] = 0xed;
+	c[1] = 0x91;
+	c[2] = 7;
+	c[3] = v;
+	return 4;
+}
+
+// LD A,v; OUT (C),A
+static int speed_out(unsigned char* c, int v) {
+	c[0] = 0x3e;
+	c[1] = v;
+	c[2] = 0xed;
+	c[3] = 0x79;
+	return 4;
+}
+
+// There and back with 0-3 NOPs after each, in CLK_28 a round. Real machines gave the first
+// five pairs: an N-Go with core 3.02.00 and a KS3 with 3.02.04 (the Next), a KS3 with 3.03.03.
+// Their kit's numbers are a T-state of the second speed more, its timer's code (128 T in 128
+// rounds). 7 - 14 MHz is what the core's clock tree gives, simulated
+static void speed_pairs(Computer* comp, int ks3) {
+	static const char* mhz[4] = {"3.5", "7", "14", "28"};
+	static const struct {unsigned char a, b; short want[2][4];} pair[] = {
+		{2, 3, {{68, 82, 94, 108}, {62, 74, 86, 98}}},
+		{1, 3, {{108, 132, 152, 172}, {104, 124, 144, 164}}},
+		{0, 3, {{200, 240, 264, 304}, {184, 224, 256, 296}}},
+		{0, 1, {{248, 296, 344, 392}, {248, 296, 344, 392}}},
+		{0, 2, {{208, 248, 288, 328}, {208, 248, 288, 328}}},
+		{1, 2, {{132, 156, 180, 204}, {132, 156, 180, 204}}}
+	};
+	enum {ROUNDS = 64};
+	for (unsigned i = 0; i < sizeof(pair) / sizeof(pair[0]); i++) {
+		int ok = 1;
+		printf("%s - %s MHz:", mhz[pair[i].a], mhz[pair[i].b]);
+		for (int nops = 0; nops < 4; nops++) {
+			unsigned char c[(ROUNDS + 1) * 14 + 1];
+			int n = 0;
+			memset(c, 0, sizeof(c));
+			for (int r = 0; r <= ROUNDS; r++) {
+				n += speed_reg(c + n, pair[i].a) + nops;
+				n += speed_reg(c + n, pair[i].b) + nops;
+			}
+			int round = n / (ROUNDS + 1);
+			nextreg(comp, 7, pair[i].b);
+			put(comp, 0x8100, c, n + 1);
+			run_to(comp, 0x8100, 0x8100 + round);
+			double t = (double)run_to(comp, 0x8100 + round, 0x8100 + n) / ROUNDS;
+			double d = t - pair[i].want[ks3][nops];
+			printf(" %.1f", t);
+			ok = ok && (d >= -1) && (d <= 1);	// its phase may drift over the rounds
+		}
+		printf("%s\n", ok ? "" : " FAIL");
+		if (!ok) failures++;
+	}
+}
+
+// NR 03's timing, in effect from the next frame on, and line 20 of the picture under it
+static void timing_at20(Computer* comp, int nr3) {
+	int hc, vc, cvc;
+	nextreg(comp, 3, nr3);
+	do {
+		nextreg(comp, 7, 0);		// only passes the time
+		next_counters(comp, &hc, &vc, &cvc);
+	} while ((vc != 20) || (comp->next->timing != ((nr3 >> 4) & 7) - 1));
+}
+
+// All the changes at 14 phases each from line 20 of the picture, the code in memory that is
+// contended or not. The totals are the emulator's own, no machine's: programs like this one
+// were compared with the core simulated, read by read, when they were made
+static void speed_contended(Computer* comp) {
+	static const struct {const char* name; int nr3, page;} tim[] = {{"48K", 0x90, 0x0b}, {"128K", 0xa0, 3}, {"+3", 0xb0, 9}};
+	static unsigned char c[0x1800];
+	for (int k = 0; k < 6; k++) {
+		int cont = k & 1;
+		int page = cont ? tim[k >> 1].page : 0x23;
+		int n = 0;
+		memset(c, 0, sizeof(c));
+		for (int i = 0; i < 16 * 14; i++) {
+			int a = i & 3, b = (i >> 2) & 3, ph = i >> 4;
+			if (a == b) continue;
+			n += speed_reg(c + n, 0) + ph % 6;
+			n += speed_reg(c + n, a) + (ph * 5 + b) % 8;
+			n += speed_reg(c + n, b);
+			c[n++] = 0x7e;			// LD A,(HL)
+		}
+		n += speed_reg(c + n, 0) + 1;
+		next_mmu_set(comp, 3, page);
+		memcpy(comp->mem->ramData + SRAM_PAGE(page), c, n);
+		comp->cpu->regHL = 0x6000;
+		timing_at20(comp, tim[k >> 1].nr3);
+		printf("%s, %scontended: %lld\n", tim[k >> 1].name, cont ? "" : "not ", run_to(comp, 0x6000, 0x6000 + n));
+	}
+}
+
+// A change under way goes with a snapshot: two machines at each step of changes in contended
+// memory, one of them out of the other's snapshot, have the same state before and after it
+static void speed_carry(int ks3) {
+	Computer* a = machine(ks3);
+	Computer* b = machine(ks3);
+	unsigned char c[0x1000];
+	int n = 0;
+	memset(c, 0, sizeof(c));
+	for (int i = 0; i < 24; i++) {
+		n += speed_reg(c + n, 3) + i % 7;
+		c[n++] = (i & 1) ? 0x23 : 0x7e;		// INC HL, LD A,(HL): phases of their own
+		n += speed_reg(c + n, (i % 4) ? 0 : 1 + i % 3) + i % 5;
+	}
+	next_mmu_set(a, 3, 3);
+	memcpy(a->mem->ramData + SRAM_PAGE(3), c, n);
+	timing_at20(a, 0xa0);
+	a->cpu->regPC = 0x6000;
+	int same = 1;
+	long long most = 0;
+	while (same && (a->cpu->regPC < 0x6000 + n)) {
+		same = carry(a, b);
+		memcpy(b->sysflag, a->sysflag, sizeof(a->sysflag));	// the host's are not in a snapshot
+		same = same && (szx_ext_sum(a, 0, NULL, NULL) == szx_ext_sum(b, 0, NULL, NULL));
+		compExec(a);
+		compExec(b);
+		same = same && (nx_now(a) == nx_now(b)) && (szx_ext_sum(a, 0, NULL, NULL) == szx_ext_sum(b, 0, NULL, NULL));
+		if (a->next->speedX - a->next->speedC > most) most = a->next->speedX - a->next->speedC;
+	}
+	printf("the longest change %lld, ", most);
+	check("through a snapshot", same);
+	compDestroy(a);
+	compDestroy(b);
+}
+
+// The changes by port 253B, each on the first T-state of what comes next: an instruction,
+// an INT of the CTC's, or a DMA that has asked for the bus; and a DMA's own writes there.
+// Totals of the emulator's own, compared as speed_contended()'s
+static void speed_beside(Computer* comp) {
+	enum {INTS = 1, IM2 = 2, DMA = 4, OWN = 8};
+	static const struct {const char* name; int has;} row[] = {
+		{"IM 1", INTS}, {"IM 2", INTS | IM2}, {"a burst DMA", DMA}, {"a DMA's own", DMA | OWN}, {"a DMA's own, IM 1", DMA | OWN | INTS}
+	};
+	static const unsigned char handler[] = {0x34, 0xfb, 0xed, 0x4d};	// INC (HL), EI, RETI
+	static const unsigned char dma[] = {0x83, 0xc3, 0x7d, 0, 0x90, 0, 4, 0x54, 2, 0x50, 0x22, 5, 0xcd, 0, 0xb0, 0xa2, 0xcf, 0x87};
+	static const unsigned char own[] = {0x83, 0xc3, 0x7d, 0, 0x90, 0, 4, 0x54, 2, 0x68, 0x22, 5, 0xcd, 0x3b, 0x25, 0xa2, 0xcf, 0x87};
+	static const unsigned char dmaStart[] = {0x21, 0x00, 0x03, 0x01, 0x6b, sizeof(dma), 0xed, 0xb3};
+	// CTC 0: INT every 37 * 16 clocks
+	static const unsigned char ctc[] = {0x01, 0x3b, 0x18, 0x3e, 0x87, 0xed, 0x79, 0x3e, 0x25, 0xed, 0x79};
+	static const unsigned char sel[] = {0x01, 0x3b, 0x24, 0x3e, 7, 0xed, 0x79, 0x04, 0x21, 0x00, 0xa0};
+	static unsigned char c[0x1800];
+	for (unsigned k = 0; k < sizeof(row) / sizeof(row[0]); k++) {
+		int has = row[k].has;
+		int n = 0;
+		memset(c, 0, sizeof(c));
+		put(comp, 0x38, handler, sizeof(handler));
+		put(comp, 0x300, (has & OWN) ? own : dma, sizeof(dma));
+		for (int i = 0; i < 256; i++) *cell(comp, 0xa100 + i) = (i & 1) ? 0 : 0x38;
+		for (int i = 0; i < 0x400; i++) *cell(comp, 0x9000 + i) = (has & OWN) ? (i ^ (i >> 2) ^ (i >> 5)) & 3 : 0;
+		*cell(comp, 0xa000) = 0;
+		nextreg(comp, 7, 0);
+		nextreg(comp, 0xc0, (has & IM2) ? 1 : 0);
+		nextreg(comp, 0xc4, 0);
+		nextreg(comp, 0xc5, (has & INTS) ? 1 : 0);
+		comp->cpu->regI = 0xa1;
+		if (has & INTS) {
+			memcpy(c + n, ctc, sizeof(ctc));
+			n += sizeof(ctc);
+		}
+		if (has & DMA) {
+			memcpy(c + n, dmaStart, sizeof(dmaStart));
+			n += sizeof(dmaStart);
+		}
+		memcpy(c + n, sel, sizeof(sel));
+		n += sizeof(sel);
+		c[n++] = 0xed;			// IM 1 or 2: the controller goes by the instruction
+		c[n++] = (has & IM2) ? 0x5e : 0x56;
+		c[n++] = (has & INTS) ? 0xfb : 0;
+		for (int i = 0; i < 16 * 24; i++) {
+			int from = i & 3, to = (i >> 2) & 3, ph = i >> 4;
+			if (from == to) continue;
+			n += ((has & OWN) ? 4 : speed_out(c + n, from)) + (ph * 5 + to) % 7;
+			n += ((has & OWN) ? 4 : speed_out(c + n, to)) + (ph + from) % 5;
+		}
+		c[n++] = 0xf3;
+		put(comp, 0x8100, c, n + 1);
+		long long t = run_to(comp, 0x8100, 0x8100 + n);
+		printf("%s: %lld, %d\n", row[k].name, t, (has & INTS) ? *cell(comp, 0xa000) : comp->next->dma.counter);
+	}
+}
+
+static int speed(void) {
+	for (int ks3 = 0; ks3 < 2; ks3++) {
+		printf("== speed change %s\n", ks3 ? "ks3" : "next");
+		Computer* comp = machine(ks3);
+		speed_pairs(comp, ks3);
+		speed_contended(comp);
+		compDestroy(comp);
+		comp = machine(ks3);
+		speed_beside(comp);
+		compDestroy(comp);
+		speed_carry(ks3);
+	}
+	return failures ? 1 : 0;
+}
+
 int ks3_check(const char* what) {
+	if (!strcmp(what, "speed")) return speed();
 	if (!strcmp(what, "clocks")) return clocks();
 	if (!strcmp(what, "board")) return board();
 	return kit(what);

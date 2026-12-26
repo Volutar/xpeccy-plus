@@ -121,6 +121,7 @@ before that point is upstream's history and is not repeated here.
   - The ) of the intro Esprit is now rounded like its (.
   - With Anti-flicker on, moving logos and scrollers no longer get solid bars and odd marks.
     *(reported by Volutar)*
+- **ZX Spectrum Next**: switching the CPU speed now takes as long as on the real machine.
 
 ## 2026.12.1 - 2026-12-22
 

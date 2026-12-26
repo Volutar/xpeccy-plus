@@ -225,13 +225,19 @@ static inline void dma_w4(Computer* comp, unsigned int t0) {
 		D.seq = NXD_FINISH;
 }
 
-// one rising edge of the cpu clock (dma.vhd 250-497); busak: BUSAK was low before it.
+// What the timer counts on edge e: the CLK_28 of a clock at the speed the edge finds
+// (dma.vhd 250-255). The engine runs behind the cpu, a change may lie before its edge.
+static int dma_tick(Computer* comp, long long e) {
+	return 8 >> ((e <= NX.speedEdge) ? NX.speedOld : NX.speed);
+}
+
+// one rising edge of the cpu clock, e (dma.vhd 250-497); busak: BUSAK was low before it.
 // The compares see the timer as it was before the edge.
-static void dma_edge(Computer* comp, int busak) {
+static void dma_edge(Computer* comp, int busak, long long e) {
 	unsigned int t0 = D.timer;
 	int p = D.presc;
 	D.busrqOld = D.busrq;
-	D.timer = (t0 + (8 >> NX.speed)) & 0x3fff;
+	D.timer = (t0 + dma_tick(comp, e)) & 0x3fff;
 	switch (D.seq) {
 		case NXD_IDLE:
 			D.busrq = 0;
@@ -324,8 +330,9 @@ static void dma_edge(Computer* comp, int busak) {
 // after a snapshot, its clock in: an engine at work runs edge by edge from D.edge, which
 // stands near now
 void nx_dma_snap_check(Computer* comp) {
-	if ((D.seq == NXD_IDLE) && !D.busrq && !D.busrqOld) return;
 	long long now = nx_edge(comp);
+	if (NX.speedEdge > now) NX.speedEdge = now;	// a change is never ahead of the clock
+	if ((D.seq == NXD_IDLE) && !D.busrq && !D.busrqOld) return;
 	if (nx_far(D.edge, now, NX_SNAP_DMA_EDGES)) D.edge = now;
 }
 
@@ -338,14 +345,12 @@ static void dma_run(Computer* comp, long long upto) {
 		return;
 	}
 	while (D.edge < upto) {
-		if ((D.seq == NXD_WAITACK) && D.busrq && D.busrqOld) {
-			// waiting for the grant: only the timer runs
-			D.timer = (D.timer + (upto - D.edge) * (8 >> NX.speed)) & 0x3fff;
-			D.edge = upto;
-			break;
-		}
-		dma_edge(comp, 0);
-		D.edge++;
+		long long e = D.edge + 1;
+		if ((D.seq == NXD_WAITACK) && D.busrq && D.busrqOld)
+			D.timer = (D.timer + dma_tick(comp, e)) & 0x3fff;	// waiting for the grant: only the timer runs
+		else
+			dma_edge(comp, 0, e);
+		D.edge = e;
 	}
 }
 
@@ -424,7 +429,8 @@ static void dma_hold(Computer* comp, long long g) {
 		// BUSRQ may be gone already (a DISABLE after the request): the Z80 grants on what
 		// it registered and lets go two edges after the release
 		D.rel = D.busrq ? -1 : e - 1;
-		dma_edge(comp, 0);		// the grant edge
+		dma_edge(comp, 0, e);		// the grant edge
+		nx_speed_due(comp, D.a);	// a change of speed is taken on it too
 		D.busak = 1;
 		if ((D.rel < 0) && !D.busrq) D.rel = e;
 	}
@@ -439,10 +445,11 @@ static void dma_hold(Computer* comp, long long g) {
 		dma_clock(comp, e);
 		cpu->t++;
 		e++;
-		dma_edge(comp, 1);
+		dma_edge(comp, 1, e);
 		if ((D.rel < 0) && !D.busrq) D.rel = e;
 		if ((D.rel >= 0) && (e >= D.rel + back)) {
 			D.busak = 0;
+			NX.dmaFree = e;
 			break;
 		}
 	}
@@ -605,7 +612,7 @@ static void dma_access(Computer* comp, int port) {
 	dma_run(comp, s + 1);
 	D.zmode = ((port & 0xff) == 0x0b);
 	if (D.edge < s + 2) {
-		dma_edge(comp, 0);
+		dma_edge(comp, 0, s + 2);
 		D.edge = s + 2;
 	}
 }
@@ -627,6 +634,7 @@ void nx_dma_reset(Computer* comp) {
 	D.a = 0;
 	D.counter = 0;
 	D.busrq = D.busrqOld = D.busak = 0;
+	NX.dmaFree = -1;
 	D.wrSeq = NXDW_IDLE;
 	D.timer = 0;
 	D.lenA = D.lenB = 1;
