@@ -282,18 +282,18 @@ if ($LASTEXITCODE -ne 0) { throw 'build failed' }
 #
 # Always wipe first: cmake --install only adds files, it never removes ones
 # left behind by an older version.
-# Renamed first: Windows refuses that whole while anything in the folder is in use, where a
-# wipe would stop half way.
+# In use, it is left whole: a wipe would stop half way. A program running from it does not
+# always stop the rename, so those are looked for; the rename finds what else holds it.
+$oldDir = "$distDir.old"
+$users = @(Get-Process | Where-Object { $_.Path -and ($_.Path.StartsWith("$distDir\", 'OrdinalIgnoreCase') -or
+	$_.Path.StartsWith("$oldDir\", 'OrdinalIgnoreCase')) } | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" })
+if ($users) { throw "$distDir is in use, nothing in it was touched: close $($users -join ', ')" }
+if (Test-Path $oldDir) { Remove-Item $oldDir -Recurse -Force }
 if (Test-Path $distDir) {
-	$oldDir = "$distDir.old"
-	if (Test-Path $oldDir) { Remove-Item $oldDir -Recurse -Force }
 	try {
-		Move-Item -LiteralPath $distDir -Destination $oldDir -ErrorAction Stop
+		[IO.Directory]::Move($distDir, $oldDir)	# Move-Item goes on to copy and delete when refused
 	} catch {
-		$users = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$distDir\", 'OrdinalIgnoreCase') } |
-			ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" })
-		$who = if ($users) { "close $($users -join ', ')" } else { "it is open in some program: $($_.Exception.Message)" }
-		throw "$distDir is in use, nothing in it was touched: $who"
+		throw "$distDir is in use, nothing in it was touched: $($_.Exception.Message)"
 	}
 	Remove-Item $oldDir -Recurse -Force
 }
