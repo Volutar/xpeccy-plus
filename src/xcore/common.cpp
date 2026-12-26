@@ -745,12 +745,13 @@ int xtime_step(int dir) {
 
 bool xhold_switches(xHoldKey* key, int hold, bool on, bool down) {
 	if (down) {
+		const bool was = key->held;
 		key->held = true;
 		if ((hold == XHOLD_TOGGLE) || !on) {
 			key->downAt = paceClockNs();
 			return true;
 		}
-		if (hold != XHOLD_HYBRID) return false;
+		if ((hold != XHOLD_HYBRID) || was) return false;	// was: another button holds it on still
 		key->held = false;		// a tap switched it on, this press off
 		return true;
 	}

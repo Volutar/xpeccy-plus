@@ -161,7 +161,6 @@ void MainWin::conToggle() {
 	osdLog.toggle();
 	if (!osdLog.isDown()) return;
 	x_kbd_release_all(conf.zx->keyb);
-	mapDropKeys();
 	xcut_drop();
 }
 
@@ -862,10 +861,11 @@ void MainWin::fast_toggle() {
 // The hotkeys that act while held: each has its case in xcut_release()
 static const int heldCuts[] = {XCUT_REWIND, XCUT_FAST, XCUT_SLOWMO, XCUT_FFWD, XCUT_NMI};
 
-// let go of those no pad holds
+// let go of those no pad holds; the keys of a player on the keyboard go up first, unseen too
 void MainWin::xcut_drop() {
+	mapDropKeys();
 	for (int cut : heldCuts)
-		if (!conf.gpctrl->presses(JMAP_CUT, cut)) xcut_release(cut);
+		if (!padHolds(cut)) xcut_release(cut);
 }
 
 bool MainWin::cutHeld(QKeyEvent* ev) {

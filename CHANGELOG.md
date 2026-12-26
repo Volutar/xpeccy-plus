@@ -74,8 +74,8 @@ before that point is upstream's history and is not repeated here.
   release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
   another window.
 - **SZX snapshots** with a TZX or PZX tape now open in other emulators at the tape block they
-  were saved at, and theirs open here at the right block. Snapshots saved before still open
-  where they were.
+  were saved at, and theirs open here at the right block, also on a TZX tape with jumps, calls
+  or loops. Snapshots saved before still open where they were.
 - **Tape images** that are cut short or damaged no longer hang Xpeccy+ or use up its memory.
 - **Auto play** no longer starts the tape in the player while High Steel waits for a key.
   *(reported by Sergej Wally)*
@@ -96,7 +96,8 @@ before that point is upstream's history and is not repeated here.
 - **Keyboard**: a Spectrum key no longer gets stuck when you press Shift, Ctrl or Alt before letting
   it go.
 - **Gamepads**: a fire button you hold no longer lets go when you release another button, or a
-  Turbo one, set to the same fire.
+  Turbo one, set to the same fire. The same goes for two buttons on one action, such as Fast mode,
+  even if one is set to the action's PC key.
 - **ZX Evolution (TSConf)**:
   - A screen line now shows only the tiles and sprites the real machine has time for; the rest
     are cut off. How many fit depends on the video mode and on how much the CPU uses the memory.

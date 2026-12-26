@@ -69,6 +69,20 @@ static int tzxFits(Tape* tape, int pre, long long fit) {
 	return !tape->tmpBlock.full && (tape->tmpBlock.sigCount - pre < fit);
 }
 
+// a pulse of len ticks at lev, -1: opposite to the one before; a long one as several at the
+// same level, while there is room (tzxFits). One of a file is 2^32 - 1 ticks at most, some 20
+// minutes: #18 can ask for years in a few bytes
+static void tzxPulse(Tape* tape, int pre, long long fit, long long len, int lev) {
+	TapeBlock* blk = &tape->tmpBlock;
+	if (lev < 0) lev = blk->vol;
+	if (len > 0xffffffffLL) len = 0xffffffffLL;
+	do {
+		int part = (len > TAPE_SIG_MAX) ? TAPE_SIG_MAX : (int)len;
+		blkAddPulseLev(blk, part, lev);
+		len -= part;
+	} while ((len > 0) && tzxFits(tape, pre, fit));
+}
+
 typedef struct {
 	unsigned char id;
 	void(*callback)(tzxIn*, Tape*);
@@ -141,7 +155,7 @@ static void tzxAddBlock(Tape* tape) {
 		lev = TAP_VOL_LEV(pv);
 	}
 	int prevPulse = !afterPause;
-	int forced = blk->levSet;		// a #2B: its level, whatever went before
+	int forced = blk->levSet;		// a #2B, or a #19's pulse going on: its level, whatever went before
 	if (blk->ownLev) {
 		if ((n > 0) && !TAP_VOL_PAUSE(blk->data[0].vol)
 				&& (forced ? (TAP_VOL_LEV(blk->data[0].vol) != blk->levAt) : (!afterPause && (TAP_VOL_LEV(blk->data[0].vol) == lev))))
@@ -385,7 +399,7 @@ static void tzxBlock15(tzxIn* in, Tape* tape) {
 	int cnt;
 	int bit;
 	int lev = -1;					// level of the pulse being measured
-	int memt = 0;
+	long long memt = 0;
 	int pre = tape->tmpBlock.sigCount;
 	long long fit = tzxRoom(in, tape);
 	for (cnt = 0; (cnt < len) && (cnt < in->work) && tzxFits(tape, pre, fit); cnt++) {
@@ -398,7 +412,7 @@ static void tzxBlock15(tzxIn* in, Tape* tape) {
 		if (lev < 0) {
 			lev = bit;			// the level the recording opens on
 		} else if (bit != lev) {
-			blkAddPulseLev(&tape->tmpBlock, memt, lev);
+			tzxPulse(tape, pre, fit, memt, lev);
 			lev = bit;
 			memt = 0;
 		}
@@ -406,20 +420,19 @@ static void tzxBlock15(tzxIn* in, Tape* tape) {
 	}
 	in->work -= cnt;
 	if (memt > 0)
-		blkAddPulseLev(&tape->tmpBlock, memt, lev);
+		tzxPulse(tape, pre, fit, memt, lev);
 	blkAddPause(&tape->tmpBlock, pause);
 	tape->isData = 0;
 }
 
 // #18,<len:4>,<pause:2>,<rate:3>,<compression:1>,<pulses:4>,{data}
 // a CSW recording: each byte is a pulse in samples, a 0 byte gives the length in
-// the four after it. Compression 2 is that stream deflated. The lengths are
-// summed before they are turned into ticks, so the rounding does not add up.
+// the four after it. Compression 2 is that stream deflated. What a length leaves
+// over in ticks goes to the next one, so the rounding does not add up.
 typedef struct {
 	long long rate;
-	long long samples;
-	long long ticks;
-	long n;
+	long long rest;		// samples * TAPTPS not in ticks yet, under rate
+	unsigned n;
 	int k;			// bytes of a long length still to come
 	int pre;		// the pending block's signals before it...
 	long long fit;		// ...and how many more it may take
@@ -427,7 +440,7 @@ typedef struct {
 
 static void tzxCswByte(Tape* tape, tzxCsw* c, int b) {
 	if (c->k > 0) {
-		c->n |= (long)b << (8 * (4 - c->k));
+		c->n |= (unsigned)b << (8 * (4 - c->k));
 		if (--c->k) return;
 	} else if (b == 0) {
 		c->n = 0;
@@ -436,10 +449,9 @@ static void tzxCswByte(Tape* tape, tzxCsw* c, int b) {
 	} else {
 		c->n = b;
 	}
-	c->samples += c->n;
-	long long end = c->samples * TAPTPS / c->rate;
-	blkAddPulse(&tape->tmpBlock, (int)(end - c->ticks), -1);
-	c->ticks = end;
+	c->rest += (long long)c->n * TAPTPS;
+	tzxPulse(tape, c->pre, c->fit, c->rest / c->rate, -1);
+	c->rest %= c->rate;
 }
 
 // the stream's bytes, while the tape has room: 0 once it has none
@@ -513,8 +525,14 @@ static int tzxSymbol(Tape* tape, const unsigned char* def, int npulses) {
 			if (flag == 1) keep = (cur >= 0);
 			else if (flag > 1) keep = (cur == (flag & 1));
 		}
-		if (keep) {
+		if (keep && (last->size + len <= TAPE_SIG_MAX)) {
 			last->size += len;
+		} else if (keep) {			// too long for one: on at the same level
+			if ((blk->sigCount == 0) && !blk->levSet) {	// ...in a new block, not turned over as its first
+				blk->levSet = 1;
+				blk->levAt = cur;
+			}
+			blkAddPulse(blk, len, last->vol);
 		} else if ((i == 0) && (flag > 1)) {
 			blkAddPulseLev(blk, len, flag & 1);
 		} else {
@@ -747,6 +765,7 @@ int tzx_read(Tape* tape, const char* name) {
 	tzxIn in = {.buf = buf, .size = fsize, .max = max, .work = max * TZX_WORK};
 	long pos = TZX_HEAD;
 	tzxBlockPos* blk = NULL;
+	int flow = 0;		// it has a jump, a call or a loop
 	int cnt = 0;
 	int room = 0;
 	while (pos < fsize) {
@@ -759,6 +778,7 @@ int tzx_read(Tape* tape, const char* name) {
 		blk[cnt].id = (int)tzxRead(&in, pos, 1);
 		blk[cnt].pos = pos + 1;
 		blk[cnt].taken = 0;
+		flow |= (blk[cnt].id >= 0x23) && (blk[cnt].id <= 0x27);
 		long long size = tzxBodySize(&in, blk[cnt].pos, blk[cnt].id);
 		if (size > fsize - blk[cnt].pos) size = fsize - blk[cnt].pos;		// past the end: the last one
 		blk[cnt].size = (long)size;
@@ -778,12 +798,22 @@ int tzx_read(Tape* tape, const char* name) {
 	int callCnt = 0;
 	TapeNumber num;			// what is pending, as the file numbers it
 	tape_number_start(tape, &num);
+	int nexts = flow ? cnt : 0;
+	if (nexts > TAPE_FILE_NEXTS) nexts = TAPE_FILE_NEXTS;
+	TapeReach* reach = nexts ? (TapeReach*)malloc(nexts * sizeof(TapeReach)) : NULL;
+	if (!reach) nexts = 0;
+	for (int k = 0; k < nexts; k++)
+		reach[k].block = -1;
 	int i, n, off;
 	while ((pc >= 0) && (pc < cnt) && (steps++ < TZX_MAX_STEPS)) {
 		if ((tzxRoom(&in, tape) <= 0) || (tape->blkCount >= TAPE_BLOCKS_MAX) || (in.work <= 0)) {
 			xlog(XLG_TAPE, XLL_WARN, "tzx: too %s, read up to block %i", (tape->blkCount >= TAPE_BLOCKS_MAX) ? "many blocks"
 				: (in.work <= 0) ? "long to read" : tzxFull(tape) ? "big to hold" : "many pulses", pc);
 			break;
+		}
+		if ((pc < nexts) && (reach[pc].block < 0)) {
+			reach[pc].block = tape->blkCount;
+			reach[pc].pulses = tape->tmpBlock.pulses;
 		}
 		switch (blk[pc].id) {
 			case 0x23:
@@ -860,6 +890,8 @@ int tzx_read(Tape* tape, const char* name) {
 		tzxAddBlock(tape);		// a pause alone at the end
 	tape_number_new(tape, &num, cnt);
 	tape->fileBlocks = cnt;
+	tape_number_flow(tape, reach, nexts);
+	free(reach);
 	blkClear(&tape->tmpBlock);
 	tap_set_text(tape, NULL);
 	tape_set_path(tape, name);

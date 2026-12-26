@@ -197,7 +197,7 @@ void TapeWin::doExport() {
 	eui.sbLevel->setValue(conf.tape.exp.level);
 	eui.sbLead->setValue(conf.tape.exp.lead);
 	eui.sbTail->setValue(conf.tape.exp.tail);
-	int secs = 0;
+	long long secs = 0;
 	for (int i = 0; i < tap->blkCount; i++)
 		secs += tap->blkData[i].time;
 	// how big the file comes out: the one number that decides the rate in practice
@@ -206,7 +206,7 @@ void TapeWin::doExport() {
 		if (rate < 1) rate = autorate;
 		double mb = (double)secs * rate * getRFIData(eui.cbBits) / 8 / (1024.0 * 1024.0);
 		eui.labSize->setText(QString("%0 blocks, %1, about %2 MB")
-			.arg(tap->blkCount).arg(getTimeString(secs).c_str()).arg(mb, 0, 'f', 1));
+			.arg(tap->blkCount).arg(getTimeString((int)qMin<long long>(secs, INT_MAX)).c_str()).arg(mb, 0, 'f', 1));
 	};
 	QObject::connect(eui.cbRate, &QComboBox::currentTextChanged, &dlg, showSize);
 	QObject::connect(eui.cbBits, &QComboBox::currentTextChanged, &dlg, showSize);

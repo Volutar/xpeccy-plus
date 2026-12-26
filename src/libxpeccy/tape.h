@@ -49,6 +49,7 @@ enum {
 #define TAPE_SIGS_BYTE	32
 #define TAPE_SIGS_TOP	(96LL << 20)
 #define TAPE_BLOCK_SIGS	(32 << 20)
+#define TAPE_SIG_MAX	(1 << 30)	// longest signal, ticks: what is left of one is counted in an int
 
 // what a standard header says it carries (2nd byte of the block)
 enum {
@@ -91,7 +92,7 @@ typedef struct {
 	unsigned pend14:1;		// TZX reader: a #14 is among the pending pulses
 	unsigned data14:1;		// ... the only one, whole bytes, nothing after it: a data block if closed now
 	unsigned ownLev:1;		// TZX reader: #15/#18/#19 levels in it, not to be set by the pause rule
-	unsigned levSet:1;		// TZX reader: a #2B set the level of its first pulse...
+	unsigned levSet:1;		// TZX reader: the level of its first pulse is set, by a #2B or a #19's pulse going on...
 	unsigned levAt:1;		// ... to this
 	unsigned textUtf8:1;		// text is UTF-8 (PZX), not 8-bit (TZX)
 
@@ -178,6 +179,9 @@ typedef struct {
 	int blkCount;
 	TapeBlock* blkData;
 	int fileBlocks;		// the blocks of the file the reader numbered them by; 0: none did
+	int* fileNext;		// a file with jumps, calls or loops: our block that plays after each of its own;
+				// blkCount: none does, -1: it is never reached. NULL: a file without them
+	int fileNexts;		// how many of the file's blocks fileNext has
 	int full;		// a block could not be had: the reader stops
 
 	unsigned xen:1;
@@ -275,8 +279,8 @@ void tape_set_caps(long long base, int block);	// tests: smaller caps, reached s
 // PZXT, a TAP's, a WAV's 5 s piece; our own count when no file numbers the tape
 #define TAPE_WAV_PIECE	(5 * TAPTPS)	// ticks: Spectaculator's piece of a wav (ZX-State, TAPE)
 int tape_file_block(const Tape*, int block);	// blkCount: the file's count, run out
-// ours for the file's number: the block that has its pulses, else the one a player reaches
-// next; blkCount: run out; -1: a number past the file's end
+// ours for the file's number: the block that has its pulses, else the one the tape's flow
+// reaches next; blkCount: run out; -1: a number past the file's end
 int tape_block_of_file(const Tape*, int num);
 // what a reader has pending, as the file numbers it
 typedef struct {
@@ -289,6 +293,13 @@ typedef struct {
 void tape_number_start(Tape*, TapeNumber*);
 void tape_number_new(Tape*, TapeNumber*, int at);	// after the reader's step over the file's block at
 void tape_number_each(Tape*);			// one to one, as a TAP
+// where the tape stood as its flow came to a block of the file
+typedef struct {
+	int block;		// our blocks closed, -1: it never did
+	int pulses;		// ...and the pulses pending
+} TapeReach;
+#define TAPE_FILE_NEXTS	(1 << 16)	// no more of them: an .szx says the number in 16 bits
+void tape_number_flow(Tape*, const TapeReach*, int cnt);	// called once the whole file is read
 void tap_set_text(Tape*,const char*);
 void tapDelBlock(Tape*,int);
 void tapSwapBlocks(Tape*,int,int);

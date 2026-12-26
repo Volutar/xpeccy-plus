@@ -403,3 +403,8 @@ bool npChan::input(const uint8_t* pkt, size_t size, int64_t nowUs) {
 			return true;		// READY, and kinds a later version may add
 	}
 }
+
+bool np_peer_gone(long long silentNs, int quietMs) {
+	if (silentNs < NP_SILENT_NS) return false;
+	return (silentNs >= NP_BUSY_NS) || (quietMs < 0) || (quietMs >= NP_LINK_QUIET_MS);
+}

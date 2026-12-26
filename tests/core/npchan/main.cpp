@@ -3,7 +3,8 @@
 // card's worth of messages goes one way while both sides send a game's datagrams every 20 ms;
 // a case passes when the messages come whole and in order, the stream takes most of the line,
 // and the datagrams on the same path wait little longer than the path's own delay. Then
-// hostile packets: nothing past the window is kept, nothing breaks.
+// the peer that falls silent: a busy one is waited for while its link answers, a lost one not.
+// Then hostile packets: nothing past the window is kept, nothing breaks.
 //
 //   npchan-bench [-v] [-t CASE]	-v: the numbers of each case on stderr; -t: a case's window as it goes
 
@@ -213,6 +214,50 @@ static void line_case(const caseDef& c) {
 			r.dgLost * 100, (unsigned long long)r.resent, r.window);
 }
 
+// ------------------------------------------------------------ a silent peer
+
+// B's records stop at 5 s, and come again at back (0: never); all it sends stops at cut (0:
+// never). When A, which waits for them, takes it for gone
+static void silent_case(const char* name, int64_t back, int64_t cut, int lossPm) {
+	const int64_t stop = 5000000;
+	sim s;
+	s.way[0].delay = s.way[1].delay = 25000;
+	s.way[0].lossPm = s.way[1].lossPm = lossPm;
+	npChan a, b;
+	int64_t heard = 0;		// B's last record at A
+	int64_t gone = 0;
+	a.out = [&s](const uint8_t* p, size_t n) {s.put(0, p, n);};
+	b.out = [&](const uint8_t* p, size_t n) {if (!cut || (s.now < cut)) s.put(1, p, n);};
+	a.deliver = [&](int, const uint8_t*, size_t) {heard = s.now;};
+	b.deliver = [](int, const uint8_t*, size_t) {};
+	for (; !gone && (s.now < stop + 20000000); s.now += TICK_US) {
+		while (!s.wire.empty() && (s.wire.top().at <= s.now)) {
+			pkt p = s.wire.top();
+			s.wire.pop();
+			(p.to ? b : a).input(p.b.data(), p.b.size(), s.now);
+		}
+		if (!(s.now % 20000)) {
+			const uint8_t d[1] = {0};
+			a.datagram(2, d, 1);
+			if ((s.now < stop) || (back && (s.now >= back))) b.datagram(2, d, 1);
+		}
+		a.tick(s.now);
+		b.tick(s.now);
+		if (np_peer_gone((s.now - heard) * 1000, (int)((s.now - a.lastHeard()) / 1000))) gone = s.now;
+	}
+	if (gone) printf("%s: gone after %.1f s\n", name, (gone - stop) / 1e6);
+	else printf("%s: kept\n", name);
+}
+
+static void silent() {
+	printf("== silent\n");
+	silent_case("cut off", 0, 5000000, 0);
+	silent_case("busy for 8 s", 13000000, 0, 0);
+	silent_case("busy for good", 0, 0, 0);
+	silent_case("busy, one packet in ten lost", 0, 0, 100);
+	silent_case("busy, cut off at 4 s", 0, 9000000, 0);
+}
+
 // ------------------------------------------------------------ hostile packets
 
 static void put32(uint8_t* p, uint32_t v) {
@@ -276,6 +321,7 @@ int main(int argc, char** argv) {
 		{"wifi",     4.0, 20, 100,    2,  15,   40, 0.50,  50},
 	};
 	for (const caseDef& c : cases) line_case(c);
+	silent();
 	hostile();
 	return 0;
 }

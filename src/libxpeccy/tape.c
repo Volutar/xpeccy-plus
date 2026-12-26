@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <limits.h>
 #include "xlog.h"
 #include <stdio.h>
 #include <string.h>
@@ -462,6 +463,12 @@ void tapStoreBlock(Tape* tap) {
 	tap->wait = 1;
 }
 
+static void tape_drop_next(Tape* tap) {
+	free(tap->fileNext);
+	tap->fileNext = NULL;
+	tap->fileNexts = 0;
+}
+
 // A cassette comes out of a deck that is not running, and one goes into the
 // same. Leaving it rolling left the next image starting in the middle of its
 // first block, and nothing put that right: tapPlay returns early on a tape that
@@ -485,6 +492,7 @@ void tapEject(Tape* tap) {
 	tap->block = 0;
 	tap->pos = 0;
 	tap->fileBlocks = 0;
+	tape_drop_next(tap);
 	tap->full = 0;
 	tap_set_text(tap, NULL);
 	tape_set_path(tap, NULL);
@@ -509,9 +517,12 @@ void tap_take_image(Tape* deck, Tape* img) {
 	int cnt = deck->blkCount;
 	char* path = deck->path;
 	int numbered = deck->fileBlocks;
+	int* next = deck->fileNext;
+	int nexts = deck->fileNexts;
 	deck->blkData = NULL;
 	deck->blkCount = 0;
 	deck->path = NULL;
+	deck->fileNext = NULL;
 	tapEject(deck);
 	deck->blkData = img->blkData;
 	deck->blkCount = img->blkCount;
@@ -519,11 +530,15 @@ void tap_take_image(Tape* deck, Tape* img) {
 	deck->isData = img->isData;
 	deck->changed = img->changed;
 	deck->fileBlocks = img->fileBlocks;
+	deck->fileNext = img->fileNext;
+	deck->fileNexts = img->fileNexts;
 	memcpy(deck->blkText, img->blkText, sizeof(deck->blkText));
 	img->blkData = blk;
 	img->blkCount = cnt;
 	img->path = path;
 	img->fileBlocks = numbered;
+	img->fileNext = next;
+	img->fileNexts = nexts;
 	deck->newBlock = 1;		// another tape's blocks: the Tape Player lists them again
 }
 
@@ -1166,7 +1181,8 @@ int tap_take_block(Tape* tap, TapeBlock* block) {
 	long long total = 0;
 	for (int i = 0; i < blk.sigCount; i++)
 		total += blk.data[i].size;		// total time (ticks)
-	blk.time = (int)(total / TAPTPS);		// seconds
+	total /= TAPTPS;
+	blk.time = (total > INT_MAX) ? INT_MAX : (int)total;	// seconds
 
 	tap->blkCount++;
 	tap->blkData[tap->blkCount - 1] = blk;
@@ -1207,6 +1223,7 @@ int tape_block_of_file(const Tape* tap, int num) {
 	// spans numbers that are other blocks'
 	for (i = 0; i < tap->blkCount; i++)
 		if ((tap->blkData[i].fileBlock == num) || (tap->blkData[i].fileLast == num)) return i;
+	if ((num >= 0) && (num < tap->fileNexts) && (tap->fileNext[num] >= 0)) return tap->fileNext[num];
 	for (i = 0; i < tap->blkCount; i++)
 		if ((tap->blkData[i].fileBlock <= num) && (tap->blkData[i].fileLast >= num)) return i;
 	for (i = 0; i < tap->blkCount; i++)
@@ -1278,6 +1295,21 @@ void tape_number_each(Tape* tap) {
 		tap->blkData[i].fileLast = i;
 	}
 	tap->fileBlocks = tap->blkCount;
+	tape_drop_next(tap);
+}
+
+void tape_number_flow(Tape* tap, const TapeReach* reach, int cnt) {
+	int* next = (cnt > 0) ? (int*)malloc(cnt * sizeof(int)) : NULL;
+	tape_drop_next(tap);
+	if (!next) return;
+	for (int i = 0; i < cnt; i++) {
+		int n = reach[i].block;
+		// all that was pending had played: the block after the one it went into
+		if ((n >= 0) && (n < tap->blkCount) && reach[i].pulses && (tap->blkData[n].pulses <= reach[i].pulses)) n++;
+		next[i] = n;
+	}
+	tap->fileNext = next;
+	tap->fileNexts = cnt;
 }
 
 // --- the deck as it is (tape_pack) ---
@@ -1290,7 +1322,6 @@ void tape_number_each(Tape* tap) {
 #define DECK_PULSES	255
 #define DECK_MAX	(8 << 20)	// bytes packed: some 500K of tape
 #define DECK_SIGS_MAX	(1 << 24)	// pulses
-#define DECK_SIZE_MAX	(1 << 30)	// ticks in one
 #define DECK_HEAD	(2 + 7 * 4 + TAPE_TEXT_LEN + 4)	// a block without its pulses
 
 typedef struct {
@@ -1406,7 +1437,7 @@ static TapeSignal deck_get_pulse(deckIn* in) {
 	TapeSignal s;
 	s.size = deck_get_int(in);
 	s.vol = deck_get_byte(in);
-	if (s.size > DECK_SIZE_MAX) in->bad = 1;
+	if (s.size > TAPE_SIG_MAX) in->bad = 1;
 	return s;
 }
 

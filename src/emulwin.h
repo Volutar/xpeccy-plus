@@ -108,13 +108,6 @@ enum {
 	osd_count
 };
 
-typedef struct {
-	int showTime;	// in 1/50 sec
-	int x;
-	int y;
-	QString imgName;
-} xLed;
-
 #include <QtOpenGL>
 #include <QOpenGLWidget>
 #include <QOpenGLBuffer>
@@ -1090,7 +1083,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void xcut_release(int);
 		void nmi_let_go();
 		int mapHotkey(const QKeySequence&, int, Qt::Key*, Qt::KeyboardModifier*);
-		bool mapIsHotkey(const xJoyMapEntry&);
+		bool padHolds(int);
+		bool mapIsHotkey(const xJoyMapEntry&, int cut = -1);
 		void mapReplayHeld(xGamepad*);
 		void mapDropKeys();
 		void mapChanges();

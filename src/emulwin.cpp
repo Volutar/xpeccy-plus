@@ -1219,13 +1219,26 @@ int MainWin::mapHotkey(const QKeySequence& seq, int i, Qt::Key* key, Qt::Keyboar
 	return hotkey_for(*key, *mod, pckAct->isChecked());
 }
 
-bool MainWin::mapIsHotkey(const xJoyMapEntry& ent) {
-	if (ent.dev == JMAP_CUT) return true;
+// a binding that means a hotkey: cut, or any with -1
+bool MainWin::mapIsHotkey(const xJoyMapEntry& ent, int cut) {
+	if (ent.dev == JMAP_CUT) return (cut < 0) || (ent.dir == cut);
 	if (ent.dev != JMAP_KEY) return false;
 	Qt::Key key;
 	Qt::KeyboardModifier mod;
 	for (int i = 0; i < ent.seq.count(); i++) {
-		if (mapHotkey(ent.seq, i, &key, &mod) >= 0) return true;
+		int id = mapHotkey(ent.seq, i, &key, &mod);
+		if ((cut < 0) ? (id >= 0) : (id == cut)) return true;
+	}
+	return false;
+}
+
+// a button of either player holds this hotkey, by its action or by a PC key that means it
+bool MainWin::padHolds(int cut) {
+	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
+		for (int i = 0; i < gp->mapSize(); i++) {
+			const xJoyMapEntry ent = gp->mapItem(i);
+			if (ent.rps && mapIsHotkey(ent, cut)) return true;
+		}
 	}
 	return false;
 }
@@ -1264,7 +1277,8 @@ void MainWin::mapKeySeq(const xJoyMapEntry& ent, bool down) {
 	for (int i = 0; i < ent.seq.count(); i++) {
 		int xkey = mapHotkey(ent.seq, i, &key, &mod);
 		if (xkey >= 0) {
-			if (down) xkey_press(xkey); else xcut_release(xkey);
+			if (down) xkey_press(xkey);
+			else if (!padHolds(xkey)) xcut_release(xkey);
 			continue;
 		}
 		static const struct {int mod; int key;} modKeys[] = {
@@ -1295,7 +1309,7 @@ void MainWin::mapRelease(Computer* comp, xJoyMapEntry ent) {
 			x_mouse_release(comp, ent.dir);	// the buttons: pad_mouse_frame() moves it
 			break;
 		case JMAP_CUT:
-			xcut_release(ent.dir);
+			if (!padHolds(ent.dir)) xcut_release(ent.dir);
 			break;
 		case JMAP_ZX:
 			mapZxKey(comp, ent.dir, false, ent.stick);
@@ -1758,7 +1772,6 @@ void MainWin::focusOutEvent(QFocusEvent*) {
 	winModsLetGo();			// first, as on macOS
 #endif
 	emit s_keywin_rall(comp->keyb);
-	mapDropKeys();		// nor will the keys of a player on the keyboard
 	xcut_drop();		// hotkeys' keys will not be seen going up; a pad's button will
 	tbLetGo();		// nor a toolbar button's
 }
@@ -3833,44 +3846,6 @@ void MainWin::screenShot(bool clip) {
 	else setMessage(" can't save screenshot ");
 }
 
-// video drawing
-
-QList<xLed> leds;
-
-void drawLeds(QPainter& pnt) {
-	xLed* led;
-	int x,y;
-	int i;
-	for (i = 0; i < leds.size(); i++) {
-		led = &leds[i];
-		if (led->showTime > 0) {
-			led->showTime--;
-			x = led->x;
-			y = led->y;
-			if (x < 0) x = pnt.device()->width() + x;
-			if (y < 0) y = pnt.device()->height() + y;
-			pnt.drawImage(x, y, QImage(led->imgName).scaled(16,16));
-		}
-	}
-}
-
-void addLed(int x, int y, QString name, int time) {
-	xLed led;
-	led.x = x;
-	led.y = y;
-	led.imgName = name;
-	led.showTime = time;
-	for (int i = 0; i < leds.size(); i++) {
-		if (leds[i].imgName == name) {
-			leds[i] = led;
-			name.clear();
-		}
-	}
-	if (!name.isEmpty()) {
-		leds.append(led);
-	}
-}
-
 // tag (OSDT_*): a message that steps, which changes its line
 void MainWin::setMessage(const QString& str, double secs, int tag) {
 	osdLog.add(str, secs, tag);
@@ -4320,10 +4295,7 @@ void MainWin::initUserMenu() {
 	// the Profi changes its layout with the grab, so no key may stay down across it
 	connect(pckAct, &QAction::toggled, this, [this](bool on) {
 		x_kbd_release_all(conf.zx->keyb);
-		if (on) {
-			mapDropKeys();
-			xcut_drop();		// the grab hides the hotkeys' key-ups
-		}
+		if (on) xcut_drop();	// the grab hides the hotkeys' key-ups
 		setMessage(on ? " grab keyboard, " XREL_KEYS " lets go " : " release keyboard ");
 	});
 	cutActs.append({pckAct, pckAct->text(), XCUT_GRABKBD});	// its key, shown; the action is its own

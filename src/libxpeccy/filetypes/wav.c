@@ -96,7 +96,7 @@ static int wav_sample(const unsigned char* p, int bits, int format) {
 // Everything is measured against the pilot pulse this recording actually has,
 // so a tape running off speed decodes the same. *bstart/*bend get the pulses
 // the block takes.
-static int wav_find_block(int* plen, int cnt, int from, unsigned char* buf, int* bstart, int* bend) {
+static int wav_find_block(const long long* plen, int cnt, int from, unsigned char* buf, int* bstart, int* bend) {
 	int i = from;
 	int j, k, pend, dur;
 	int pilot, lo, hi, thr, top;
@@ -110,7 +110,7 @@ static int wav_find_block(int* plen, int cnt, int from, unsigned char* buf, int*
 			continue;
 		}
 		for (j = 1; j < WAV_PILOT_MIN; j++) {
-			if (abs(plen[i + j] - plen[i]) * 4 > plen[i]) break;	// +-25%
+			if (llabs(plen[i + j] - plen[i]) * 4 > plen[i]) break;	// +-25%
 		}
 		if (j < WAV_PILOT_MIN) {
 			i += j;
@@ -119,7 +119,7 @@ static int wav_find_block(int* plen, int cnt, int from, unsigned char* buf, int*
 		// how far it runs, and what one of its pulses measures
 		sum = 0;
 		j = i;
-		while ((j < cnt) && (abs(plen[j] - plen[i]) * 4 <= plen[i])) {
+		while ((j < cnt) && (llabs(plen[j] - plen[i]) * 4 <= plen[i])) {
 			sum += plen[j];
 			j++;
 		}
@@ -141,11 +141,11 @@ static int wav_find_block(int* plen, int cnt, int from, unsigned char* buf, int*
 		len = 0;
 		end = j;
 		while ((j < cnt) && (plen[j] <= top) && (len < WAV_DATA_MAX)) {
-			dur = plen[j++];
+			dur = (int)plen[j++];
 			// the last pulse of a block has no partner: what bounds it is the
 			// silence that follows, and that is not a pulse of its own
 			if ((j < cnt) && (plen[j] <= top))
-				dur = (dur + plen[j++]) / 2;
+				dur = (dur + (int)plen[j++]) / 2;
 			byte = (byte << 1) | ((dur > thr) ? 1 : 0);
 			if (++bits == 8) {
 				buf[len++] = byte & 0xff;
@@ -171,7 +171,7 @@ static int wav_find_block(int* plen, int cnt, int from, unsigned char* buf, int*
 
 // the recording's time, pulse by pulse: what numbers its blocks by 5 s pieces
 typedef struct {
-	const int* plen;
+	const long long* plen;
 	int at;
 	long long ticks;		// where pulse at starts
 } wavClock;
@@ -184,10 +184,20 @@ static void wav_number(Tape* tap, wavClock* c, int i) {
 	blk->fileLast = blk->fileBlock;		// a piece goes to the first block that starts in it or later
 }
 
+// a silence of len ticks, a long one as several
+static void wav_pause(TapeBlock* blk, long long len) {
+	int vol = TAP_PAUSE_VOL(blk->vol);
+	do {
+		int part = (len > TAPE_SIG_MAX) ? TAPE_SIG_MAX : (int)len;
+		blkAddPulse(blk, part, vol);
+		len -= part;
+	} while ((len > 0) && !blk->full);
+}
+
 // pulses that decoded into nothing are kept as they are, cut at the pauses so
 // the tape map still has a row per thing on the tape
 static void wav_add_custom(Tape* tap, wavClock* clk, int from, int to) {
-	const int* plen = clk->plen;
+	const long long* plen = clk->plen;
 	TapeBlock blk;
 	int i = from;
 	int j, sig, start;
@@ -205,8 +215,8 @@ static void wav_add_custom(Tape* tap, wavClock* clk, int from, int to) {
 			blk.vol = 1;
 			start = i;
 			while (i < j)
-				blkAddPulse(&blk, plen[i++], -1);
-			blkAddPause(&blk, (j < to) ? plen[j] : WAV_END_PAUSE);
+				blkAddPulse(&blk, (int)plen[i++], -1);
+			wav_pause(&blk, (j < to) ? plen[j] : WAV_END_PAUSE);
 			if (tap_take_block(tap, &blk)) wav_number(tap, clk, start);
 			blkClear(&blk);
 			tap->isData = 0;
@@ -216,11 +226,12 @@ static void wav_add_custom(Tape* tap, wavClock* clk, int from, int to) {
 }
 
 // total: the recording's length in ticks
-static void wav_make_tape(Tape* tap, int* plen, int cnt, long long total) {
+static void wav_make_tape(Tape* tap, long long* plen, int cnt, long long total) {
 	TapeBlock blk;
 	unsigned char* buf = (unsigned char*)malloc(WAV_DATA_MAX);
 	int pos = 0;
-	int bstart, bend, len, pause;
+	int bstart, bend, len;
+	long long pause;
 	wavClock clk = {plen, 0, 0};
 	while ((pos < cnt) && (tap->blkCount < TAPE_BLOCKS_MAX) && !tap->full) {
 		len = wav_find_block(plen, cnt, pos, buf, &bstart, &bend);
@@ -234,7 +245,7 @@ static void wav_make_tape(Tape* tap, int* plen, int cnt, long long total) {
 		if ((bend + 1 < cnt) && (plen[bend + 1] > pause)) pause = plen[bend + 1];
 		if (pause < WAV_MIN_PAUSE) pause = WAV_MIN_PAUSE;
 		blk = tapDataToBlock((char*)buf, len, NULL);	// rebuilt at standard timings, so it can be saved as tap
-		blkAddPause(&blk, pause);
+		wav_pause(&blk, pause);
 		if (tap_take_block(tap, &blk)) wav_number(tap, &clk, bstart);
 		blkClear(&blk);
 		pos = bend;
@@ -267,7 +278,7 @@ int wav_read(Tape* tap, const char* name) {
 	long long frames = wf.size / fsz;
 	unsigned char* rbuf = (unsigned char*)malloc(WAV_FRAMES * fsz);
 	int pmax = WAV_PULSE_STEP;
-	int* plen = (int*)malloc(pmax * sizeof(int));
+	long long* plen = (long long*)malloc(pmax * sizeof(long long));	// one silence may be too long for an int
 	int pcnt = 0;
 	TapeEdge det;
 	long long pos = 0;					// samples read
@@ -296,9 +307,9 @@ int wav_read(Tape* tap, const char* name) {
 			tick = pos * TAPTPS / wf.rate;
 			if (pcnt >= pmax) {
 				pmax *= 2;
-				plen = (int*)realloc(plen, pmax * sizeof(int));
+				plen = (long long*)realloc(plen, pmax * sizeof(long long));
 			}
-			plen[pcnt++] = (int)(tick - last);
+			plen[pcnt++] = tick - last;
 			last = tick;
 		}
 	}

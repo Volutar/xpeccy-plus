@@ -33,6 +33,15 @@
 #define NP_BASE_SPANS	12		// the path's own delay: the least of this many spans...
 #define NP_BASE_SPAN_US	10000000	// ...this long (2 minutes)
 #define NP_LOSS_LINE	0.02		// fewer lost with no queue: the line's own losses, the window kept
+#define NP_LINK_TIMEOUT_MS	10000	// a link that hears nothing this long is lost
+#define NP_SILENT_NS	3000000000LL	// a peer not heard this long while this side waits for it: gone
+#define NP_BUSY_NS	(NP_LINK_TIMEOUT_MS * 1000000LL)	// ...unless its link hears it still: up to the link's own timeout
+#define NP_LINK_QUIET_MS	1500	// the link heard nothing this long, six of its pings (NP_PING_US): not busy, gone
+
+// A peer whose records have not come for silentNs, its link not heard from for quietMs (-1: no
+// link): is it gone? One whose link still hears it is busy, its machine standing (a tape read, a
+// STATE taken)
+bool np_peer_gone(long long silentNs, int quietMs);
 
 enum {
 	NP_PT_PING = 1,		// [id 4][time 8]

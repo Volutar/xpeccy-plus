@@ -4,7 +4,9 @@ as PZX), test2.pzx (every PZX block type), test3.pzx (a DATA of no pulses before
 pilot), num.tzx (what an .szx's tape number counts: texts, stops, pauses), call.tzx
 (a call and a jump: blocks played out of the file's order), call2.tzx (a block open over
 the call), and for each of them a .bytes file listing the bytes every data block
-carries, in order, which the bench checks the decoded blocks against. bounds/ holds what
+carries, in order, which the bench checks the decoded blocks against. long15.tzx, long18.tzx,
+most18.tzx, long19.tzx and long.wav hold one level for longer than one signal may, flow-*.tzx play
+out of the file's order: where another's .szx puts the tape. bounds/ holds what
 mkbounds.py writes: images no reader may take long over.
 
   mktape.py <folder>
@@ -220,6 +222,58 @@ def main():
     blocks[0] = tzx_block(0x12, struct.pack("<HH", 2168, 3223))
     blocks[4] = tzx_pure(855, 1710, 1000, c_b)
     write_tzx(out / "call2.tzx", blocks)
+
+    # n: a block with bytes, by its number; the rest play the tape on from elsewhere
+    def flow(name, *parts):
+        write_tzx(out / f"flow-{name}.tzx", [tzx_std(1000, tap_body(0xff, bytes([i]))) if p == "data" else p for i, p in enumerate(parts)])
+
+    def jump(n):
+        return tzx_block(0x23, struct.pack("<h", n))
+
+    def call(*n):
+        return tzx_block(0x26, struct.pack("<H%dh" % len(n), len(n), *n))
+
+    ret = tzx_block(0x27, b"")
+    text = tzx_block(0x30, bytes([1]) + b"t")
+    loop = tzx_block(0x24, struct.pack("<H", 3))
+    # 0, 4, 2, 6: the jumps at 1, 5 and 3
+    flow("jumps", "data", jump(3), "data", jump(3), "data", jump(-3), "data")
+    # 0, 4, 6, 2, 8: a call of two, a return from each, a jump over them
+    flow("calls", "data", call(3, 5), "data", jump(5), "data", ret, "data", ret, "data")
+    flow("loop", "data", loop, text, "data", tzx_block(0x25, b""), "data")
+    # a call in a call is passed over, a jump taken a second time ends the tape
+    flow("nested", "data", call(2), "data", call(-1), "data", ret, "data")
+    flow("again", "data", jump(1), "data", jump(-2), "data")
+    # a text and a stop ahead of a jump, then one past the end; 5 is never reached
+    flow("past", "data", text, tzx_block(0x20, struct.pack("<H", 0)), jump(3), "data", "data", "data", jump(100))
+    # a tone, a jump out of the middle of it, and a pause that ends it there
+    tone = tzx_block(0x12, struct.pack("<HH", 2168, 300))
+    flow("tone", tone, jump(2), "data", tone, jump(1), tzx_block(0x20, struct.pack("<H", 500)), "data")
+
+    # a level held for 700 s between shorter ones, more ticks than an int counts: bits of 65535 T,
+    # samples (their number's top bit set), symbols with no edge
+    bits = "01" + "0" * 3 + "1" * 37400 + "0" + "1"
+    bits += "0" * (-len(bits) % 8)
+    raw = int(bits, 2).to_bytes(len(bits) // 8, "big")
+    write_tzx(out / "long15.tzx", [tzx_block(0x15, struct.pack("<HHB", 65535, 1000, 8) + l3(len(raw)) + raw)])
+    csw = bytes([200, 100, 0]) + struct.pack("<I", 0x92000000) + bytes([50, 60])
+    body = w(1000) + l3(3500000) + bytes([1]) + struct.pack("<I", 5) + csw
+    write_tzx(out / "long18.tzx", [tzx_block(0x18, struct.pack("<I", len(body)) + body)])
+    # the longest a #18 can ask for, at one sample a second: cut at 2^32 - 1 ticks
+    body = w(1000) + l3(1) + bytes([1]) + struct.pack("<I", 1) + bytes([0]) + b"\xff" * 4
+    write_tzx(out / "most18.tzx", [tzx_block(0x18, struct.pack("<I", len(body)) + body)])
+    # silences of 400 and 700 s between runs of 40 pulses, 4 samples each at 4000 Hz
+    run = (b"\xe0" * 4 + b"\x20" * 4) * 20
+    pcm = run + b"\x80" * 1600000 + run + b"\x80" * 2800000 + run
+    head = b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 4000, 4000, 1, 8) + b"data" + struct.pack("<I", len(pcm))
+    (out / "long.wav").write_bytes(b"RIFF" + struct.pack("<I", len(head) + len(pcm)) + head + pcm)
+    # the pulse goes on in the second #19 too, which no pause parts from the first
+    blocks = []
+    for syms in (((0, 1), (1, 20000)), ((1, 17400), (0, 2))):		# 0: an edge, 1: none
+        body = struct.pack("<HIBBIBB", 0, len(syms), 1, 2, 0, 0, 0)
+        body += struct.pack("<BHBH", 0, 5000, 1, 65535) + b"".join(struct.pack("<BH", *s) for s in syms)
+        blocks.append(tzx_block(0x19, struct.pack("<I", len(body)) + body))
+    write_tzx(out / "long19.tzx", blocks)
 
     for name, datas in (("test.tap", tap), ("test.tzx", [std_hdr, std_data, turbo, pure, looped, looped, last]),
                         ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog]), ("test3.pzx", [p_lone]),

@@ -14,6 +14,9 @@
 //	tapsave_numbers test.pzx saved as a .tap: numbered one to one, and changed, by our count
 //	szx_tape	num.tzx in an .szx at each block: the number written and the block a
 //			load puts it at: ours, on another core, older ones, another's
+//	long_levels	levels held longer than one signal may be: every signal, what a netplay guest
+//			gets, how long it plays
+//	flow_numbers	flow-*.tzx, played out of the file's order: our block for each of the file's
 //	port_reads	the code around an IN from #FE: what it is taken for, and if such a loop
 //			starts a stopped tape and keeps a playing one
 //	bounds		mkbounds.py's images: each crafted one as read, the random ones folded
@@ -47,7 +50,7 @@ static Computer* load(const char* dir, const char* name) {
 	snprintf(path, sizeof(path), "%s/%s", dir, name);
 	Computer* comp = compCreate();
 	static const struct {const char* ext; int (*read)(Computer*, const char*, int);} readers[] = {
-		{".tzx", loadTZX}, {".pzx", loadPZX}};
+		{".tzx", loadTZX}, {".pzx", loadPZX}, {".wav", loadWAV}};
 	const char* ext = strrchr(name, '.');
 	int (*read)(Computer*, const char*, int) = loadTAP;
 	for (size_t i = 0; ext && (i < sizeof(readers) / sizeof(readers[0])); i++)
@@ -199,6 +202,28 @@ static void print_numbers(Tape* tap) {
 	printf("\nfile -> ours:");
 	for (int n = 0; n <= tap->fileBlocks + 1; n++) printf(" %d", tape_block_of_file(tap, n));
 	printf("\n");
+}
+
+// the tape's place in another's .szx, on a tape that plays out of the file's order
+static void flow_numbers(const char* dir) {
+	static const char* name[] = {"jumps", "calls", "loop", "nested", "again", "past", "tone"};
+	printf("== flow_numbers\n");
+	for (size_t i = 0; i < sizeof(name) / sizeof(name[0]); i++) {
+		char file[64];
+		snprintf(file, sizeof(file), "flow-%s.tzx", name[i]);
+		Computer* comp = load(dir, file);
+		if (!comp) return;
+		printf("%s: ", name[i]);
+		print_numbers(comp->tape);
+		if (!i) {			// read into another tape, then put in the deck, as the program does
+			Tape* deck = tape_create(NULL, NULL);
+			tap_take_image(deck, comp->tape);
+			printf("put in the deck: ");
+			print_numbers(deck);
+			tape_destroy(deck);
+		}
+		compDestroy(comp);
+	}
 }
 
 static void wav_round_trip(Computer* comp, const char* dir) {
@@ -490,6 +515,45 @@ static void deck_pack(const char* dir) {
 	tape_destroy(tap);
 }
 
+// Levels held for longer than one signal may be: as several, played for as long as they are, and
+// a guest takes them
+static void long_levels(const char* dir) {
+	static const char* file[] = {"long15.tzx", "long18.tzx", "most18.tzx", "long19.tzx", "long.wav"};
+	printf("== long_levels\n");
+	for (size_t i = 0; i < sizeof(file) / sizeof(file[0]); i++) {
+		Computer* comp = load(dir, file[i]);
+		if (!comp) return;
+		Tape* tap = comp->tape;
+		long long all = 0;
+		int over = 0;
+		printf("%s:", file[i]);
+		for (int k = 0; k < tap->blkCount; k++) {
+			const TapeBlock* b = tap->blkData + k;
+			printf("%s", k ? " |" : "");
+			for (int j = 0; j < b->sigCount; j++) {
+				printf(" %c%u%s", TAP_VOL_LEV(b->data[j].vol) ? 'H' : 'L', b->data[j].size, TAP_VOL_PAUSE(b->data[j].vol) ? "p" : "");
+				all += b->data[j].size;
+				over += (b->data[j].size > TAPE_SIG_MAX);
+			}
+		}
+		size_t len;
+		unsigned char* raw = tape_pack(tap, &len);
+		Tape* to = tape_create(NULL, NULL);
+		int same = raw && tape_unpack(to, raw, len) && (to->blkCount == tap->blkCount);
+		for (int k = 0; same && (k < tap->blkCount); k++) same = same_block(to->blkData + k, tap->blkData + k);
+		int ms = 0;
+		tapPlay(tap);
+		while (tap->on && (ms < 3600000)) {
+			tapSync(tap, 10000000);
+			ms += 10;
+		}
+		printf("\n  %d too long, a guest has %s, %d s, played %d s\n", over, same ? "the same" : "NOT", (int)(all / TAPTPS), ms / 1000);
+		free(raw);
+		tape_destroy(to);
+		compDestroy(comp);
+	}
+}
+
 // Every image mkbounds.py wrote, at a small base but those it marks "full", and a small block
 // cap for those marked "block": a tape within the caps, one step past them at most, and no
 // data past a block's signals. A file slower than BOUNDS_SLOW is named on stderr, which the
@@ -671,6 +735,7 @@ int main(int argc, char** argv) {
 	rec_unstore();
 	tap_long(dir);
 	deck_pack(dir);
+	long_levels(dir);
 	for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
 		Computer* comp = load(dir, imgs[i].file);
 		if (!comp) return 1;
@@ -678,6 +743,7 @@ int main(int argc, char** argv) {
 		print_numbers(comp->tape);
 		compDestroy(comp);
 	}
+	flow_numbers(dir);
 	tap_numbers(dir);
 	szx_tape(dir);
 	port_reads(dir);
