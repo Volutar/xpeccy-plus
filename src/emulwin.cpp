@@ -484,9 +484,19 @@ void MainWin::blMaxKeep(const QRect& pic) {
 void MainWin::blStart() {
 	if (!conf.win.borderless) return;
 	blFrame(true);
-	if (conf.vid.fullScreen) return;	// fullscreen leaves to it (blWay)
-	winFree = 1;
-	frame->setGeometry(blPlace(QRect()));
+	winFree = !conf.vid.fullScreen;		// fullscreen leaves to it (blWay)
+	frame->setGeometry(blPlace(QRect()));	// fullscreen is on its monitor
+}
+
+// Into fullscreen at the start, after all that places or styles the window: Qt keeps both for the way out,
+// and a later move ends fullscreen
+void MainWin::fsStart() {
+	fsWait = false;
+	if (!conf.vid.fullScreen) return;
+	QWindow* win = frame->windowHandle();
+	// a hidden widget's move does not reach its window, which picks the monitor; with no place saved the system does
+	if (win && frame->testAttribute(Qt::WA_Moved)) win->setGeometry(frame->geometry());
+	updateWindow();
 }
 
 // Options read another config (Reset, Import): the frame as it says
@@ -629,8 +639,7 @@ void MainWin::updateWindow() {
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
 	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
-	// window out of the state, and Qt puts it where it was when the state came - which,
-	// for a start in fullscreen, is before it was ever shown, at 0,0
+	// window out of the state, and Qt puts it where it was when the state came
 	bool back = !conf.vid.fullScreen && fsLast && fsCovers();	// once, and not for a window that only covers the screen
 	// out of fullscreen that came from the borderless window or goes to it: its own way back
 	const bool blWay = back && (conf.win.borderless || fsFromBl);
@@ -670,7 +679,7 @@ void MainWin::updateWindow() {
 		// screen's exact size whatever size is set below - under the dialog that
 		// is up, Options after Apply, which is then no longer drawn over it while
 		// it still takes every key and click.
-		if (!fsLast || !fsCovers()) {
+		if (!fsWait && (!fsLast || !fsCovers())) {
 			fsHome = QPoint(conf.xpos, conf.ypos);
 			fsFree = (winFree && !conf.vid.maximized) ? frame->size() : QSize();
 			fsFromBl = conf.win.borderless;
@@ -744,6 +753,8 @@ void MainWin::updateWindow() {
 	if (conf.vid.fullScreen) {
 		frame->layout()->setSizeConstraint(QLayout::SetFixedSize);
 		setFixedSize(wsz);
+		// started maximized, the window stays without fsCompose's line, and its layout sees nothing to change
+		if (fsTall && fsLast && (frame->height() < wsz.height())) frame->resize(wsz);
 	} else {
 		if (!winFit) {
 			// the frame is made to fit the zoom's size at once, bars and all...
@@ -790,7 +801,7 @@ void MainWin::updateWindow() {
 	}
 	if (winFit && !backMax) fitWindow();		// the area as the bars leave it
 	if (!conf.vid.fullScreen) fsFromBl = false;
-	fsLast = conf.vid.fullScreen;
+	fsLast = conf.vid.fullScreen && !fsWait;
 	if (conf.vid.fullScreen || !conf.win.borderless) blCursorOff();
 	if (!blWay && frame->isVisible()) QTimer::singleShot(0, this, &MainWin::blSync);
 	emit s_keywin_snap();		// a docked keyboard follows the new size

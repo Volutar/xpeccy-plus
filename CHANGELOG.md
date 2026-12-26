@@ -128,6 +128,9 @@ before that point is upstream's history and is not repeated here.
   - Switching the CPU speed now takes as long as on the real machine.
   - `--bench-shot` pictures no longer have lines of an old frame at the bottom after a switch from
     50 to 60 Hz. *(reported by Alfest)*
+- **Starting in fullscreen**: in the Windows 7 and 8.1 builds the window now covers the screen instead
+  of standing to one side, and Borderless Window no longer gets a title bar when you leave fullscreen.
+  *(reported by Volutar)*
 
 ## 2026.12.1 - 2026-12-22
 
