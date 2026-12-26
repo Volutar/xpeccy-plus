@@ -199,7 +199,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `video.ratio` | yes, no | Keep the aspect ratio, or stretch to fill |
 | `video.integerscale` | yes, no | Scale by whole pixels only |
 | `video.border` | `no`, `tiny`, `small`, `medium`, `full`, `overscan` | Border size |
-| `video.crisptext` | yes, no | Redraw small text sharper |
+| `video.crisptext` | `no`, `auto`, `always` | Redraw small text sharper |
 | `video.antiflicker` | 0-100 | Anti-flicker strength, % |
 | `video.antiflicker.mode` | `2-frames`, `2-adaptive`, `3-frames`, `3-adaptive` | Anti-flicker method |
 | `video.antiflicker.gamma` | 1-3 | Gamma used to blend frames |

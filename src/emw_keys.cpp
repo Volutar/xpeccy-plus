@@ -625,8 +625,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				saveConfig();
 				break;
 			case XCUT_SMALLTEXT:
-				smallTextSet(!conf.vid.smallText);
-				setMessage(conf.vid.smallText ? " crisp text " : " crisp text off ");
+				smallTextSet((conf.vid.smallText + 1) % STXT_MODES);
+				setMessage((conf.vid.smallText == STXT_OFF) ? " crisp text off " :
+					(conf.vid.smallText == STXT_AUTO) ? " crisp text: auto " : " crisp text: always ");
 				break;
 			case XCUT_MOUSE:
 				if (grabMice) {

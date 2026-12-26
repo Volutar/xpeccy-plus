@@ -375,7 +375,7 @@ void xCommands::setting(const xCmdCall& c, const xConVar& v, const QString& type
 
 void xCommands::toggle(const xCmdCall& c) {
 	const xConVar* v = cv_find(c.prm[1]);
-	if (v && (v->type == CVT_YN)) setting(c, *v, (cv_value(*v) == "yes") ? "no" : "yes");
+	if (v && ((v->type == CVT_YN) || v->yes)) setting(c, *v, (cv_value(*v) == "no") ? "yes" : "no");
 	else if (!c.prm[1].compare("pause", Qt::CaseInsensitive)) c.win->pause(!pause_has(PR_PAUSE), PR_PAUSE);
 	else c.fail(QString("%0: not a yes/no setting").arg(c.prm[1]));
 }
@@ -787,7 +787,7 @@ void MainWin::conComplete() {
 		found = con_names(word);
 	} else if (!name.compare("toggle", Qt::CaseInsensitive)) {
 		for (const xConName& n : con_names(word))
-			if ((n.var && (n.var->type == CVT_YN)) || (n.name == "pause")) found << n;
+			if ((n.var && ((n.var->type == CVT_YN) || n.var->yes)) || (n.name == "pause")) found << n;
 	} else if (!name.compare("help", Qt::CaseInsensitive)) {
 		found = con_names(word);
 	} else if (!name.compare("machine", Qt::CaseInsensitive)) {

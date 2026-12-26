@@ -709,10 +709,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* fullAct;
 		QAction* ratioAct;
 		QAction* intAct;
-		QAction* stxtAct;		// View > Crisp Text (conf.vid.smallText)
+		QMenu* stxtMenu;		// View > Crisp Text (conf.vid.smallText)
 		QAction* watchOsdAct;		// View > Watches (conf.watchOsd)
 		QAction* osdAct;		// View > Indicators and OSD (conf.osdShow)
-		void smallTextSet(bool);
+		void smallTextSet(int);
 		int stxtRows = 0;		// text rows the last picture shown had redrawn
 		QLabel* sbText;			// the status bar's sign of it
 		QList<QAction*> sizeActs;

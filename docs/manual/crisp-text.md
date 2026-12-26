@@ -87,6 +87,22 @@ and below. Every letter keeps the colors of its place on the screen.
 On the ZX Spectrum Next, only the ULA screen and the tilemap are read: layer 2, LoRes and
 sprites are left alone. On TSConf, so are its tiles and sprites.
 
+## Text or a picture
+
+```{index} Crisp Text; Auto
+```
+
+In **Auto**, Crisp Text first decides if the screen has text at all. A pattern or a drawing can
+have a few places that look like letters, but it repeats the same shapes, and there are no
+gaps between them. So a row counts as text only when it has at least six different letters,
+most of them with a blank line above or below and a gap between them. A screen with 16
+letters in such rows has text, and all the rows found on it are drawn again. With fewer, the
+whole screen stays as the machine draws it.
+
+When a page of text changes, the decision holds for half a second, so that the letters do not
+blink while the next page is being printed. **Always** skips all this and draws every row
+again that it can read.
+
 ## Mistakes
 
 ```{index} Crisp Text; mistakes
@@ -98,8 +114,11 @@ a font Xpeccy+ does not know can take the shape of another font's letter with th
 dots. A row read one dot off can come out half a dot wider. Such mistakes are rare in text
 and more likely in games, where the picture changes all the time.
 
-So turn Crisp Text on to read: e-zines, newspapers, documents, file managers, assemblers.
-Turn it off to play (Alt+C does both).
+**Auto** leaves most games and pictures alone, but not all. If a game shows real small text,
+something beside it can still be drawn as letters. It can also miss text: a short caption on
+a title screen or a small menu over a drawing stays as the machine draws it, and a page
+printed letter by letter turns sharp only when it has enough letters. **Always** draws such
+text again, but also makes more mistakes in pictures. Alt+C switches between the modes.
 
 ## What it costs
 

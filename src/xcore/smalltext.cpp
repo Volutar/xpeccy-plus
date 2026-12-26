@@ -1,5 +1,6 @@
 #include "smalltext.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <algorithm>
 
@@ -270,7 +271,7 @@ struct xStxtWork {
 	std::vector<const stxtFont*> bestFont;
 	std::vector<int> weight, most, chosen;
 	std::vector<bool> taken;
-	std::vector<uint64_t> shown;
+	std::vector<uint64_t> shown, kinds;
 };
 
 namespace {
@@ -887,6 +888,34 @@ bool band_cut(const Screen& s, int y, const std::vector<Cell>& cells, int p) {
 	return 4 * cut > (int)cells.size();
 }
 
+// Auto: a screen holds text with this many letters in bands that look like it: a pattern repeats a few glyphs,
+// a drawing has no gaps
+#define STXT_TEXT_LETTERS 16
+#define STXT_TEXT_KINDS 6
+// text shown for this many frames after the last one that held it, so that a page half printed does not blink
+#define STXT_HOLD 25
+
+// the letters of a band that looks like text, 0: it does not
+int text_letters(const std::vector<Cell>& cells, int p, std::vector<uint64_t>& kinds) {
+	const int n = (int)cells.size();
+	int open = 0, left = 0, right = 0;
+	kinds.clear();
+	for (const Cell& c : cells) {
+		uint8_t col = 0;		// the last column's ink: a font may have its gap there
+		for (int r = 0; r < 8; r++) col |= (uint8_t)(c.key[r] ^ (flip_at(c, p - 1) ? 0xff : 0));
+		open += c.open;
+		left += c.gap;
+		right += !(col & (0x80 >> (p - 1)));
+		kinds.push_back(c.glyph);
+	}
+	std::sort(kinds.begin(), kinds.end());
+	const int diff = (int)(std::unique(kinds.begin(), kinds.end()) - kinds.begin());
+	const int drawn = letters_in(cells.data(), cells.size(), true);
+	if ((10 * open < 7 * n) || (diff < STXT_TEXT_KINDS) || (10 * diff < 3 * n)) return 0;
+	if (10 * (std::max(left, right) + drawn) < 8 * n) return 0;
+	return letters_in(cells.data(), cells.size());
+}
+
 // ink and paper of each 8x8 cell of row cy: the paper the row's majority colour, else the cell's
 void read_colours(Screen& s, const uint32_t* in, int cy) {
 	uint32_t col2[STXT_COLS][2];
@@ -981,13 +1010,19 @@ void read_bits(Screen& s) {
 xSmallText::xSmallText() {
 	for (int i = 0; i < STXT_FONTS; i++) fonts[i].pitch = 0;
 	lastRows = 0;
+	lastText = lastDrawn = false;
+	textFrame = -1;
 }
 
 xSmallText::~xSmallText() {
 }
 
-int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under) {
+int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t* under, bool always, int frame) {
 	if (!loaded()) return 0;
+	if (always) textFrame = frame = -1;		// Auto after it starts anew
+	// a jump of the frame number either way (a loaded state, a reset) ends the hold
+	if ((frame >= 0) && (std::abs(frame - textFrame) > STXT_HOLD)) textFrame = -1;
+	const bool held = (frame >= 0) && (textFrame >= 0);
 	cur.resize(STXT_W * STXT_H);
 	if (under)
 		curOther.assign(under, under + STXT_ROWS * STXT_COLS);
@@ -1000,7 +1035,10 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 			cur[y * STXT_W + x] = src[2 * x];
 		}
 	}
-	if ((cur == lastIn) && (curOther == lastOther)) {
+	const bool same = (cur == lastIn) && (curOther == lastOther);
+	if (same && lastText && (frame >= 0)) textFrame = frame;
+	if (same && !always && !lastText && !held) return 0;
+	if (same && lastDrawn) {
 		for (int y = 0; y < STXT_H; y++)
 			memcpy(pic + (size_t)(y0 + y) * stride + x0, &lastOut[y * STXT_W * 2], STXT_W * 2 * 4);
 		return lastRows;
@@ -1152,6 +1190,15 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 			c.script = 0;
 		}
 	}
+	int letters = 0;
+	for (int y : chosen) letters += text_letters(best[y], bestFont[y]->pitch, w.kinds);
+	lastIn.swap(cur);
+	lastOther.swap(curOther);
+	lastText = (letters >= STXT_TEXT_LETTERS);
+	if (lastText && (frame >= 0)) textFrame = frame;
+	lastDrawn = always || lastText || held;
+	if (!lastDrawn) return 0;
+	const uint32_t* in = lastIn.data();
 	const int rows = (int)chosen.size();
 	for (int y : chosen) {
 		std::vector<Cell>& band = best[y];
@@ -1162,7 +1209,7 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 		for (size_t n = band.size(); n-- > 0; ) {
 			const Cell& c = band[n];
 			const Cell* next = (!nextKept && (n + 1 < band.size()) && (band[n + 1].x == c.x + p)) ? &band[n + 1] : NULL;
-			nextKept = kept(s, cur.data(), y, c, p);
+			nextKept = kept(s, in, y, c, p);
 			if (nextKept) continue;
 			const int ca = c.x / 8;
 			const int cb = (c.x + p - 1) / 8;
@@ -1175,7 +1222,7 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 					if (s.dot[y + r][c.x + i]) own[k][((c.x + i) / 8 == ca) ? 0 : 1] = true;
 			}
 			const uint8_t past = past_rows(c, p);
-			const uint8_t shut = past ? shut_rows(s, cur.data(), y, c, p, next) : 0;
+			const uint8_t shut = past ? shut_rows(s, in, y, c, p, next) : 0;
 			const bool foldL = folds_left(c);
 			const bool foldR = !foldL && (past & shut) && folds_right(c, p);		// else the stem is cut to a half-dot there
 			const uint8_t cut = foldR ? 0 : (past & shut);
@@ -1211,8 +1258,6 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 			}
 		}
 	}
-	lastIn.swap(cur);
-	lastOther.swap(curOther);
 	lastOut.resize(STXT_W * 2 * STXT_H);
 	for (int y = 0; y < STXT_H; y++)
 		memcpy(&lastOut[y * STXT_W * 2], pic + (size_t)(y0 + y) * stride + x0, STXT_W * 2 * 4);
