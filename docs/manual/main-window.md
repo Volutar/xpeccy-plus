@@ -72,7 +72,7 @@ this is the Next's own card. Click it with either mouse button to open the menu 
 **Media > SD Card**.
 
 While you host or join a netplay session, a netplay light with the ping stands before the
-CPU clock; see [The light](netplay.md#the-light). In a narrow window it shows only the ping;
+CPU clock; see [The light](netplay.md#the-light). In a narrow window it may show only the ping;
 hold the mouse over it for the rest.
 
 ### Frames per second

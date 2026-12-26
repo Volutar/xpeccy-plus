@@ -186,7 +186,7 @@ class xStatusBar : public QStatusBar {
 		QSize minimumSizeHint() const override {return QSize(0, QStatusBar::minimumSizeHint().height());}
 		void put(QWidget* w, int part);		// in the order of the one row, the name first
 		int rows() const {return box ? 2 : 1;}
-		bool setRows(int n);		// true if there were not as many
+		bool setRows(int n);		// true if that changed
 		void setLightGap(int px) {if (low && (low->spacing() != px)) low->setSpacing(px);}
 	protected:
 		void paintEvent(QPaintEvent*) override;
