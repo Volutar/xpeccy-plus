@@ -18,6 +18,11 @@
 #define JOY_GAP		0.4
 #define JOY_BTN_EXT	3.2		// F1..F3 rising to the right, F4 above them
 #define JOY_BTN		1.2
+#define JOY_BTN_NEXT	3.4		// a six-button pad's
+
+// the joystick's buttons: one, the 8-button Kempston's four, the Next's eight
+enum {OJB_ONE = 0, OJB_EXT, OJB_NEXT};
+static const double joyBtnW[3] = {JOY_BTN, JOY_BTN_EXT, JOY_BTN_NEXT};
 #define MOU_W		2.6
 #define BLK_GAP		0.6
 #define FAINT		0.45		// a device the machine lacks or the program is not reading
@@ -144,7 +149,7 @@ void xInputOsd::stamp(const InState& st) {
 		if (st.keys[keyTab[i].row] & keyTab[i].mask)
 			litAt[LIT_KEY + i] = now;
 	}
-	for (int i = 0; i < 8; i++) {
+	for (int i = 0; i < 12; i++) {
 		if (st.joy & (1 << i))
 			litAt[LIT_JOY + i] = now;
 	}
@@ -198,8 +203,8 @@ void xInputOsd::paintKeys(QPainter& pnt, QPointF org, double u, const Lit* lit) 
 
 // The cross is four keys of the keyboard's size on its bottom three rows. The
 // buttons are laid out as on a Sega pad: F1..F3 in a row rising to the right,
-// F4 above them where Start is.
-void xInputOsd::paintJoy(QPainter& pnt, QPointF org, double u, const Lit* lit, bool ext) {
+// F4 above them where Start is. The Next's are a six-button pad's.
+void xInputOsd::paintJoy(QPainter& pnt, QPointF org, double u, const Lit* lit, int btns) {
 	// R L D U: kempston bits 0..3
 	static const struct {int dx; int dy; double x; double y;} arm[4] = {
 		{1, 0, 2, 2}, {-1, 0, 0, 2}, {0, 1, 1, 3}, {0, -1, 1, 1}
@@ -212,6 +217,23 @@ void xInputOsd::paintJoy(QPainter& pnt, QPointF org, double u, const Lit* lit, b
 		if (!lit) drawGlyph(pnt, arrow(rc, arm[i].dx, arm[i].dy, u * 0.2), u);
 	}
 	double bx = org.x() + (JOY_CROSS + JOY_GAP) * u;
+	if (btns == OJB_NEXT) {
+		// B C A START Y Z X MODE: the lines from bit 4 on
+		static const struct {const char* name; double x, y, w, h;} six[8] = {
+			{"B", 1.75, 3.1, 0.95, 0.95}, {"C", 2.85, 2.8, 0.95, 0.95}, {"A", 0.65, 3.4, 0.95, 0.95}, {"START", 2.3, 0.7, 1.25, 0.5},
+			{"Y", 1.55, 1.95, 0.85, 0.85}, {"Z", 2.65, 1.65, 0.85, 0.85}, {"X", 0.45, 2.25, 0.85, 0.85}, {"MODE", 0.85, 1.1, 1.25, 0.5}
+		};
+		for (int i = 0; i < 8; i++) {
+			const double w = six[i].w * u;
+			const double h = six[i].h * u;
+			QRectF rc(bx + six[i].x * u - w / 2, org.y() + six[i].y * u - h / 2, w, h);
+			QPainterPath shape;
+			shape.addRoundedRect(rc, h / 2, h / 2);
+			drawCap(pnt, shape, rc, six[i].name, u, lit ? &lit->lit[LIT_JOY + 4 + i] : nullptr);
+		}
+		return;
+	}
+	const bool ext = (btns == OJB_EXT);
 	static const char* lab[4] = {"F1", "F2", "F3", "F4"};
 	// centres, in pitches from the buttons' corner, and diameters
 	static const double pos[4][3] = {{0.5, 3.15, 0.95}, {1.6, 2.85, 0.95}, {2.7, 2.55, 0.95}, {0.9, 1.45, 0.75}};
@@ -278,8 +300,8 @@ void xInputOsd::paintBlocks(QPainter& pnt, const Layout& lay, const Lit* lit) {
 	}
 	if (lay.joy) {
 		pnt.setOpacity(lay.joyLive ? 1.0 : FAINT);
-		paintJoy(pnt, at, u, lit, lay.ext);
-		at.rx() += (JOY_CROSS + JOY_GAP + (lay.ext ? JOY_BTN_EXT : JOY_BTN) + BLK_GAP) * u;
+		paintJoy(pnt, at, u, lit, lay.btns);
+		at.rx() += (JOY_CROSS + JOY_GAP + joyBtnW[lay.btns] + BLK_GAP) * u;
 	}
 	if (lay.mouse) {
 		pnt.setOpacity(lay.mouseLive ? 1.0 : FAINT);
@@ -296,14 +318,14 @@ void xInputOsd::paint(QPainter& pnt, const QRect& pic, const InState& st, qreal 
 	lay.joy = conf.iosd.joy;
 	lay.mouse = conf.iosd.mouse;
 	if (!lay.keys && !lay.joy && !lay.mouse) return;
-	lay.ext = st.ext;
+	lay.btns = st.next ? OJB_NEXT : st.ext ? OJB_EXT : OJB_ONE;
 	lay.joyLive = st.joyLive;
 	lay.mouseLive = st.mouseLive;
 	lay.dpr = dpr;
 	double wid = 0;
 	int blocks = 0;
 	if (lay.keys) {wid += KBD_W; blocks++;}
-	if (lay.joy) {wid += JOY_CROSS + JOY_GAP + (lay.ext ? JOY_BTN_EXT : JOY_BTN); blocks++;}
+	if (lay.joy) {wid += JOY_CROSS + JOY_GAP + joyBtnW[lay.btns]; blocks++;}
 	if (lay.mouse) {wid += MOU_W; blocks++;}
 	wid += BLK_GAP * (blocks - 1);
 	// the size is the keyboard's share of the picture, and the whole strip has to fit

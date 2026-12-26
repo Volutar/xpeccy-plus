@@ -6,9 +6,9 @@
 
 #include "../libxpeccy/input/inview.h"
 
-// what lights up: the 40 keys, the joystick's 8 bits, the mouse's 3 buttons,
+// what lights up: the 40 keys, the joystick's 12 bits, the mouse's 3 buttons,
 // its wheel and its movement
-enum {LIT_KEY = 0, LIT_JOY = 40, LIT_BTN = 48, LIT_WHEEL = 51, LIT_MOVE, LIT_COUNT};
+enum {LIT_KEY = 0, LIT_JOY = 40, LIT_BTN = 52, LIT_WHEEL = 55, LIT_MOVE, LIT_COUNT};
 
 // The player's input drawn over the picture: the ZX keyboard, the kempston
 // joystick and the kempston mouse. Painted, not a picture, so it scales with
@@ -34,7 +34,7 @@ class xInputOsd {
 		// of them moved is anything drawn again
 		struct Layout {
 			double u, dx, dy;
-			int w, h, keys, joy, mouse, ext, joyLive, mouseLive;
+			int w, h, keys, joy, mouse, btns, joyLive, mouseLive;	// btns: OJB_*
 			qreal dpr;
 		} drawnFor;
 		struct Lit {
@@ -49,6 +49,6 @@ class xInputOsd {
 		void stamp(const InState&);
 		void paintBlocks(QPainter&, const Layout&, const Lit*);
 		void paintKeys(QPainter&, QPointF org, double u, const Lit*);
-		void paintJoy(QPainter&, QPointF org, double u, const Lit*, bool ext);
+		void paintJoy(QPainter&, QPointF org, double u, const Lit*, int btns);
 		void paintMouse(QPainter&, QPointF org, double u, const Lit*);
 };

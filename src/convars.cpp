@@ -522,6 +522,10 @@ static void input_vars() {
 			i ? "Gamepad 2 dead zone, %" : "Gamepad 1 dead zone, %", 0, 100,
 			[i]() -> double {return (i ? conf.gpctrl->gpadb : conf.gpctrl->gpada)->deadPercent();},
 			[i](double v) {(i ? conf.gpctrl->gpadb : conf.gpctrl->gpada)->setDeadPercent(int(v));});
+		word(i ? "input.gamepad.layout2" : "input.gamepad.layout", i ? "INPUT padlayout2" : "INPUT padlayout",
+			i ? "Gamepad 2 buttons on the Next" : "Gamepad 1 buttons on the Next", pad_layout_key,
+			[i]() -> double {return (i ? conf.gpctrl->gpadb : conf.gpctrl->gpada)->layout();},
+			[i](double v) {(i ? conf.gpctrl->gpadb : conf.gpctrl->gpada)->setLayout(int(v));});
 	}
 	yn("input.gamepad.files", "INPUT padfiles", "Use the gamepad files that come with games", []() -> double {return conf.gpctrl->gameOn;},
 		[](double v) {

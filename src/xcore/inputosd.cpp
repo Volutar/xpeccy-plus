@@ -27,7 +27,10 @@ static void iosd_host(Computer* comp, InState* st) {
 	for (int i = 0; i < 8; i++)
 		st->keys[i] = ~comp->keyb->map[i] & 0x1f;		// a clear bit is a key down
 	Joystick* joy = comp->joy;
-	if (joy->type == XJ_KEMPSTON) {
+	if (comp->hw->id == HW_ZXNEXT) {
+		st->joyLive = 1;
+		st->joy = joy->state & XJ_ALL;
+	} else if (joy->type == XJ_KEMPSTON) {
 		st->joyLive = 1;
 		st->joy = joy->state & (joy->extbuttons ? 0xff : 0x1f);
 	}
@@ -50,6 +53,7 @@ int iosd_state(Computer* comp, InState* st) {
 	} else {
 		iosd_host(comp, st);
 	}
+	st->next = (comp->hw->id == HW_ZXNEXT);
 	st->ext = (comp->joy->type == XJ_KEMPSTON) && comp->joy->extbuttons;
 	return 1;
 }

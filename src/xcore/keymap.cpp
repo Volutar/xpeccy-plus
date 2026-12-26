@@ -186,6 +186,10 @@ void setKey(const char* kname, const char* kstr) {
 							case '2': keyMap[idx].joyMask = XJ_BUT2; break;
 							case '3': keyMap[idx].joyMask = XJ_BUT3; break;
 							case '4': keyMap[idx].joyMask = XJ_BUT4; break;
+							case 'X': keyMap[idx].joyMask = XJ_X; break;	// these on the Next only
+							case 'Y': keyMap[idx].joyMask = XJ_Y; break;
+							case 'Z': keyMap[idx].joyMask = XJ_Z; break;
+							case 'M': keyMap[idx].joyMask = XJ_MODE; break;
 						}
 						kpos++;
 						if (kstr[kpos] == '*') {

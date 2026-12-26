@@ -86,6 +86,7 @@ class xPadRowEdit : public QDialog {
 		void showInputs();
 		bool takeTarget();
 		void syncTarget();
+		void fillJoy(int dir);
 };
 
 // One player: which device, which joystick, and the table.
@@ -107,6 +108,7 @@ class xGamepadWidget : public QWidget {
 		xGamepad* gpad;
 		xPadTableModel* model;
 		QComboBox* cbDevice;
+		QComboBox* cbLayout;			// on the Next: which pad it is
 		QLabel* labTry;
 		QLabel* labGame;			// player 1 on a game's .pad
 		QPushButton* btnRevert;			// ...and the way off it

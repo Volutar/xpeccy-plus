@@ -618,6 +618,7 @@ bool saveConfig() {
 		fprintf(cfile, "%s = %s\n", pfx, pads[i]->isKeyboard() ? pad_kbd_key(pads[i]->keyboard())
 			: pads[i]->padId().toConfig().toUtf8().data());
 		fprintf(cfile, "deadzone%s = %i\n", i ? "2" : "", pads[i]->deadZone());
+		fprintf(cfile, "padlayout%s = %s\n", i ? "2" : "", pad_layout_key[pads[i]->layout()]);
 		foreach(const QString& ln, conf.gpctrl->tableLines(i))
 			fprintf(cfile, "%s.%s\n", pfx, ln.toUtf8().data());
 	}
@@ -1106,6 +1107,8 @@ void loadConfig() {
 	int bezelOpenOld = -1;			// bezel.open, the key of before bezel.glass
 	conf.gpctrl->gpada->resetRows();
 	conf.gpctrl->gpadb->resetRows();
+	conf.gpctrl->gpada->setLayout(GPL_XBOX);
+	conf.gpctrl->gpadb->setLayout(GPL_XBOX);
 	// the machine the config asks for. conf.macId names the one that is
 	// running, and xm_set() is what puts it there: setting it here would have
 	// the machine we are starting count as one we are leaving, and the step
@@ -1500,6 +1503,8 @@ void loadConfig() {
 						conf.gpctrl->presets.append(QString::fromUtf8(pval.c_str()));
 					if (pnam=="deadzone") conf.gpctrl->gpada->setDeadZone(arg.i);
 					if (pnam=="deadzone2") conf.gpctrl->gpadb->setDeadZone(arg.i);
+					if (pnam=="padlayout") conf.gpctrl->gpada->setLayout(rec_id(pad_layout_key, pval, GPL_XBOX));
+					if (pnam=="padlayout2") conf.gpctrl->gpadb->setLayout(rec_id(pad_layout_key, pval, GPL_XBOX));
 					if ((pnam=="gamepad") || (pnam=="gamepad2")) {
 						xGamepad* gp = (pnam=="gamepad") ? conf.gpctrl->gpada : conf.gpctrl->gpadb;
 						int kbd = pad_kbd_find(QString::fromStdString(pval));

@@ -87,6 +87,14 @@ enum {
 	GPK_WASD		// WASD and Space
 };
 
+// Which pad it is, for the Next's defaults: an M30 in X-input calls itself an Xbox 360
+// pad, so the player says it
+enum {
+	GPL_XBOX = 0,
+	GPL_SIX,		// A B C and X Y Z, as Sega's: each presses its own letter
+	GPL_COUNT
+};
+
 // the joystick rows, in this order; extra rows follow them
 enum {
 	PR_UP = 0,
@@ -97,6 +105,10 @@ enum {
 	PR_FIRE2,		// an 8-button Kempston only
 	PR_FIRE3,
 	PR_FIRE4,
+	PR_X,			// the ZX Spectrum Next only
+	PR_Y,
+	PR_Z,
+	PR_MODE,
 	PR_JOY
 };
 
@@ -106,9 +118,12 @@ int pad_scheme_kind(int);			// the joystick: both QAOPs are one
 const char* pad_kbd_key(int);			// GPK_* as config.conf has it, "" for none
 int pad_kbd_find(const QString&);		// GPK_NONE if the word is not one
 const char* pad_kbd_name(int);			// what the gui says
+extern const char* pad_layout_key[];		// GPL_* as config.conf has it
+bool pad_next();				// the machine is a ZX Spectrum Next: two connectors of twelve lines
 QString pad_game_file(const QString&);		// an image's own .pad: beside it, with its name
 QString pad_key_name(int);			// a host key, XKEY_*, as the gui says it
-const char* pad_role_name(int);			// Up, Down...
+const char* pad_role_name(int, bool next = false);	// Up, Down...; next: as the Next's pad has them
+int pad_role_xj(int);				// XJ_* of a row
 int pad_role_bit(const char*);			// XJ_* of a row by its config word (up, fire2...), 0 if none
 QString pad_zx_name(int);			// a Spectrum key, JMAP_ZX's dir
 const char* pad_zx_keys();			// all forty of them, in the order of the keyboard
@@ -224,7 +239,9 @@ class xGamepad : public QObject {
 		int turboRate();		// presses a second
 		void setTurboRate(int);
 		int rowCount();
-		bool rowShown(int);		// Fire 2..4 only where the Kempston has them
+		bool rowShown(int);		// Fire 2..4 only where the Kempston has them, X Y Z MODE on the Next
+		int layout();			// GPL_*
+		void setLayout(int);
 		void rebuild();			// again: the machine's Kempston changed
 		xPadRow row(int);
 		void setRow(int, const xPadRow&);	// -1 adds an extra row
@@ -266,6 +283,7 @@ class xGamepad : public QObject {
 		int kbd;				// GPK_*
 		bool ctrl;				// bound by controller names, see padIsCtrl()
 		int scm;				// GPS_*
+		int lay;				// GPL_*
 		int trate;				// turbo, presses a second
 		QList<xPadRow> rows;			// PR_JOY joystick rows, then the extras
 		QList<xJoyMapEntry> map;		// what is in effect, see rebuild()
