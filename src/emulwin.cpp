@@ -2124,7 +2124,7 @@ struct xShownFrame {
 };
 
 static std::vector<uint32_t> stxtCopy;		// gui thread only
-static std::vector<uint8_t> stxtMask;		// its cells under layers left alone, on the Next and TSConf
+static std::vector<uint8_t> stxtMask;		// its cells left alone: layers on the Next and TSConf, shapes antiflicker mixed
 
 // prev: the frame before the shown one, where there is one (frame_prev_lock); view: the
 // picture is a screen viewed (xScrView), drawn as a plain ZX one whatever the machine
@@ -2149,13 +2149,15 @@ static xShownFrame shown_take(Computer* comp, xFrameNums* nums, bool view, bool 
 	if (layered && !mask) return f;
 	stxtCopy.resize(at.bytes / 4);
 	memcpy(stxtCopy.data(), f.img, (size_t)at.bytes);
+	stxtMask.clear();
 	if (layered) stxt_mask_cut(stxtMask, mask, at.stride, at.x0, at.y0);
+	stxt_mask_add(stxtMask, frame_shown_cells());
 	frame_shown_unlock();
 	f.held = false;
 	f.img = (const unsigned char*)stxtCopy.data();
 	f.lineBytes = at.stride * 4;
 	f.lines = at.bytes / f.lineBytes;
-	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, layered ? stxtMask.data() : nullptr);
+	f.rows = stxt_shared()->redraw(stxtCopy.data(), at.stride, at.x0, at.y0, stxtMask.empty() ? nullptr : stxtMask.data());
 	return f;
 }
 
@@ -5840,7 +5842,10 @@ bool MainWin::viewDraw() {
 	const int show = comp->vid->flashShow;
 	const int nodraw = comp->vid->nodraw;
 	const int nodrawNext = comp->vid->nodrawNext;
-	if (!scrView.shown && scrView.under.isEmpty()) scrView.under = QByteArray((const char*)bufimg, bufSize);
+	if (!scrView.shown && scrView.under.isEmpty()) {
+		scrView.under = QByteArray((const char*)bufimg, bufSize);
+		scrView.underSwaps = bufSwaps;
+	}
 	const int tape = comp->tape->on;	// the tape stands: its signal is not in the state
 	comp->tape->on = 0;
 	const bool done = drawAhead(view_prep, &scrView);
@@ -5909,6 +5914,7 @@ void MainWin::viewEnd() {
 	if (scrView.under.size() == bufSize) {
 		emu_lock();
 		memcpy(bufimg, scrView.under.constData(), bufSize);
+		frame_mix_back(scrView.underSwaps);
 		publishHeld(true);
 		emu_unlock();
 		presentFrame();

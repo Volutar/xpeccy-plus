@@ -1266,4 +1266,11 @@ void stxt_mask_cut(std::vector<uint8_t>& to, const unsigned char* mask, int stri
 	}
 }
 
+// the cells antiflicker marked (frame_mix_cells) on top of redraw's under, empty or stxt_mask_cut's
+void stxt_mask_add(std::vector<uint8_t>& to, const std::vector<uint8_t>& cells) {
+	if (cells.empty()) return;
+	to.resize(cells.size(), 0);
+	for (size_t i = 0; i < cells.size(); i++) to[i] |= cells[i];
+}
+
 #endif

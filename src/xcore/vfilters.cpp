@@ -2,6 +2,7 @@
 #include <limits.h>
 #include <math.h>
 #include <string.h>
+#include <algorithm>
 #include <vector>
 #include "vfilters.h"
 
@@ -380,4 +381,108 @@ void scrMix(unsigned char* src, unsigned char* dst, int wid, int hei, int stride
 			p0 = reinterpret_cast<uint32_t*>(reinterpret_cast<unsigned char*>(p0) + skip);
 		}
 	}
+}
+
+#define MIX_KINDS	8	// kinds of dots told apart in a cell
+
+// a dot of a cell: this frame's color, the mix, and with three frames mixed the one before, which tells the
+// other two apart
+typedef struct {
+	uint32_t c[3];
+} mixDot;
+
+static bool operator==(const mixDot& a, const mixDot& b) {
+	return (a.c[0] == b.c[0]) && (a.c[1] == b.c[1]) && (a.c[2] == b.c[2]);
+}
+
+enum {
+	MIX_ONE = 0,	// not mixed, or one shape whose colors change
+	MIX_SHAPES,	// different shapes mixed
+	MIX_ADDED	// ink came or went once in a cell that stood still, like a typed letter
+};
+
+// the cell at xa, ya
+static int mix_cell(const unsigned char* p0, int stride, int xa, int ya, int wid, const uint32_t* const* frame, int frames, bool full) {
+	bool mixed = false;
+	for (int r = 0; !mixed && (r < 8); r++)
+		mixed = memcmp(p0 + (ya + r) * stride + xa * 4, frame[0] + (ya + r) * wid + xa, 16 * 4) != 0;
+	if (!mixed) return MIX_ONE;
+	auto at = [&](int i) {return (ya + i / 8) * wid + xa + (i % 8) * 2;};		// dot i in a frame, 2 pixels a dot
+	mixDot kind[MIX_KINDS];
+	int first[MIX_KINDS];		// a dot of each kind
+	int kinds = 0;
+	for (int i = 0; i < 64; i++) {
+		mixDot d;
+		d.c[0] = frame[0][at(i)];
+		d.c[1] = reinterpret_cast<const uint32_t*>(p0 + (ya + i / 8) * stride)[xa + (i % 8) * 2];
+		d.c[2] = (frames > 2) ? frame[1][at(i)] : 0;
+		int k = 0;
+		while ((k < kinds) && !(kind[k] == d)) k++;
+		if ((k == kinds) && (kinds < MIX_KINDS)) {
+			first[kinds] = i;
+			kind[kinds++] = d;
+		}
+	}
+	if (kinds < 3) return MIX_ONE;
+	if (!full) return MIX_SHAPES;		// the adaptive modes mix nothing that comes or goes once
+	// dots changed from frame f + 1 to f
+	auto moved = [&](int f) {
+		for (int i = 0; i < 64; i++)
+			if (frame[f][at(i)] != frame[f + 1][at(i)]) return true;
+		return false;
+	};
+	// changed once in the frames mixed, still in the two before them
+	if (moved(frames - 1) || moved(frames) || (moved(0) && moved(1))) return MIX_SHAPES;
+	const uint32_t* now = frame[0];
+	const uint32_t* old = frame[frames - 1];
+	for (int k = 0; k < kinds; k++) {
+		const uint32_t paper = now[at(first[k])];
+		if (old[at(first[k])] != paper) continue;
+		bool came = false, went = false;
+		for (int i = 0; i < 64; i++) {
+			const bool a = (old[at(i)] != paper);
+			const bool b = (now[at(i)] != paper);
+			came |= b && !a;
+			went |= a && !b;
+		}
+		if (!came || !went) return MIX_ADDED;
+	}
+	return MIX_SHAPES;
+}
+
+// MIX_SHAPES cells are marked, and the MIX_ADDED ones that touch a marked one: part of something that moves
+int scrMixCells(const unsigned char* p0, int stride, int x0, int y0, int mode, unsigned char* cells) {
+	memset(cells, 0, MIX_CELLS);
+	const int wid = ring_wid;
+	const int hei = ring_hei;
+	if (!ring_base || (wid <= 0) || (hei <= 0)) return 0;
+	const uint32_t* frame[RING_FRAMES];
+	for (int i = 0; i < RING_FRAMES; i++) frame[i] = ring_get_frame(i, wid * hei);
+	const int frames = ((mode == AF_3C_FULL) || (mode == AF_3C_ADAPTIVE)) ? 3 : 2;
+	const bool full = (mode == AF_2C_FULL) || (mode == AF_3C_FULL);
+	int kind[MIX_ROWS][MIX_COLS];
+	int marks[MIX_CELLS];		// the cells marked, those before next with their neighbors looked at
+	int marked = 0;
+	auto mark = [&](int cx, int cy) {
+		cells[cy * MIX_COLS + cx] = 1;
+		marks[marked++] = cy * MIX_COLS + cx;
+	};
+	for (int cy = 0; cy < MIX_ROWS; cy++) {
+		for (int cx = 0; cx < MIX_COLS; cx++) {
+			const int xa = x0 + cx * 16;
+			const int ya = y0 + cy * 8;
+			kind[cy][cx] = MIX_ONE;
+			if ((xa < 0) || (ya < 0) || (xa + 16 > wid) || (ya + 8 > hei)) continue;	// not all shown
+			kind[cy][cx] = mix_cell(p0, stride, xa, ya, wid, frame, frames, full);
+			if (kind[cy][cx] == MIX_SHAPES) mark(cx, cy);
+		}
+	}
+	for (int next = 0; next < marked; next++) {
+		const int cx = marks[next] % MIX_COLS;
+		const int cy = marks[next] / MIX_COLS;
+		for (int y = std::max(cy - 1, 0); y <= std::min(cy + 1, MIX_ROWS - 1); y++)
+			for (int x = std::max(cx - 1, 0); x <= std::min(cx + 1, MIX_COLS - 1); x++)
+				if ((kind[y][x] == MIX_ADDED) && !cells[y * MIX_COLS + x]) mark(x, y);
+	}
+	return marked;
 }
