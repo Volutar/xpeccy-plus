@@ -15,7 +15,7 @@
 enum {
 	NPE_KEY = 1,	// flags, field mask, the fields present
 	NPE_NXROW,	// row, column, down
-	NPE_JOY,	// which, state
+	NPE_JOY,	// which, the Next's Y Z X MODE in its bits 1-4; the other eight contacts
 	NPE_MOUSE,	// dx, dy, buttons, wheel
 	NPE_NMI		// down
 };
@@ -113,9 +113,11 @@ void npr_nxrow(npRec* r, int row, int col, int down) {
 	put_byte(r, down ? 1 : 0);
 }
 
+// Builds up to 2026.12.1 read `which` by its lowest bit alone, so the four pass them unseen.
+// NP_PROTO's next raise: `which`, then the state as a varint
 void npr_joy(npRec* r, int which, int state) {
 	put_byte(r, NPE_JOY);
-	put_byte(r, which & 1);
+	put_byte(r, (which & 1) | ((state & XJ_NEXT) >> 7));
 	put_byte(r, state & 0xff);
 }
 
@@ -174,6 +176,13 @@ static void get_seq(npRd* d, unsigned char* dst) {
 
 static int rd_broken(npRd* d) {
 	return d->pos > d->len;
+}
+
+// a joystick as npr_joy() wrote it: which, its contacts into st
+static int get_joy(npRd* d, int* st) {
+	int b = get_byte(d);
+	*st = ((b << 7) & XJ_NEXT) | get_byte(d);
+	return b & 1;
 }
 
 // a key as put_entry() wrote it; the name is no one's
@@ -252,8 +261,8 @@ static int np_apply_slot(Computer* comp, npMach* m, const npSlotRule* rule, int 
 				break;
 			}
 			case NPE_JOY: {
-				int which = get_byte(d) & 1;
-				int state = get_byte(d);
+				int state;
+				int which = get_joy(d, &state);
 				if (rd_broken(d)) break;
 				m->joy[s][which] = state;
 				break;
@@ -347,8 +356,9 @@ void npt_feed(npTrack* t, const unsigned char* rec, int len) {
 				break;
 			}
 			case NPE_JOY: {
-				int which = get_byte(&d) & 1;
-				t->joy[which] = get_byte(&d);
+				int state;
+				int which = get_joy(&d, &state);
+				t->joy[which] = state;
 				break;
 			}
 			case NPE_MOUSE:
@@ -594,18 +604,28 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->kper);
 }
 
+// 4 has a slot's joystick in a byte; 5, all its contacts, is written only while a slot holds Y, Z, X
+// or MODE: builds up to 2026.12.1 read 4 alone. NP_PROTO's next raise: 5 always, 4 gone
 #define NP_HOLD_VER	4
+#define NP_HOLD_WIDE	5
+
+static int np_hold_ver(const npHold* h) {
+	for (int s = 0; s < NP_SLOTS; s++)
+		if ((h->mach.joy[s][0] | h->mach.joy[s][1]) & XJ_NEXT) return NP_HOLD_WIDE;
+	return NP_HOLD_VER;
+}
 
 static void io_hold(npIO* io, npHold* h) {
-	int ver = NP_HOLD_VER;
+	int ver = np_hold_ver(h);
 	io_int(io, &ver);
-	if (!io->w && (ver != NP_HOLD_VER)) {
+	if (!io->w && (ver != NP_HOLD_VER) && (ver != NP_HOLD_WIDE)) {
 		io->d->pos = io->d->len + 1;
 		return;
 	}
 	io_kbd(io, &h->kbd);
 	io_mark(io, "joy");
 	io_ints(io, h->joy, 2);
+	for (int j = 0; j < 2; j++) h->joy[j] &= XJ_ALL;	// from the wire: any value
 	io_mark(io, "mouse");
 	io_int(io, &h->mx);
 	io_int(io, &h->my);
@@ -616,7 +636,16 @@ static void io_hold(npIO* io, npHold* h) {
 	io_int(io, &h->nmiUp);
 	io_mark(io, "slots");
 	for (int s = 0; s < NP_SLOTS; s++) {
-		io_bytes(io, h->mach.joy[s], 2);
+		for (int j = 0; j < 2; j++) {
+			unsigned char low = (unsigned char)h->mach.joy[s][j];
+			if (ver == NP_HOLD_WIDE) {
+				io_u16(io, &h->mach.joy[s][j]);
+				h->mach.joy[s][j] &= XJ_ALL;
+			} else {
+				io_u8(io, &low);
+				h->mach.joy[s][j] = low;
+			}
+		}
 		io_u8(io, &h->mach.mbtn[s]);
 	}
 	io_mark(io, NULL);

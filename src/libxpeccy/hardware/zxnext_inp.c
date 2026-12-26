@@ -206,7 +206,7 @@ static int nx_joy_type(Computer* comp, int j) {
 
 // what a joystick's MD connector gives, active high: MODE X Z Y START A C B U D L R
 static int nx_joy_state(Computer* comp, int j) {
-	return (j ? comp->joyb->state : comp->joy->state) & 0xfff;
+	return (j ? comp->joyb->state : comp->joy->state) & XJ_ALL;
 }
 
 // The key joysticks' columns on each row, 1 pressed (membrane_stick.vhd 113-196):
