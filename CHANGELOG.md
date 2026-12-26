@@ -37,6 +37,8 @@ before that point is upstream's history and is not repeated here.
   only on screens that have it and leaves games and pictures alone, so you can keep it on. Always
   works as before; use it for a screen with little text. Alt+C switches the modes. If you had Crisp
   Text on, it is now in Auto.
+- **Status bar** has two rows in a small window, so the machine's name, the lights and the speed are
+  no longer cut off.
 - **Aa** in the status bar no longer moves the lights beside it when you turn Crisp Text on or off.
   It is gray while no text is redrawn.
 - **Watcher** keeps its watches for each game between runs, and Debugger sessions (`.xdbg`) save
