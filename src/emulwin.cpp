@@ -3830,44 +3830,6 @@ void MainWin::screenShot(bool clip) {
 	else setMessage(" can't save screenshot ");
 }
 
-// video drawing
-
-QList<xLed> leds;
-
-void drawLeds(QPainter& pnt) {
-	xLed* led;
-	int x,y;
-	int i;
-	for (i = 0; i < leds.size(); i++) {
-		led = &leds[i];
-		if (led->showTime > 0) {
-			led->showTime--;
-			x = led->x;
-			y = led->y;
-			if (x < 0) x = pnt.device()->width() + x;
-			if (y < 0) y = pnt.device()->height() + y;
-			pnt.drawImage(x, y, QImage(led->imgName).scaled(16,16));
-		}
-	}
-}
-
-void addLed(int x, int y, QString name, int time) {
-	xLed led;
-	led.x = x;
-	led.y = y;
-	led.imgName = name;
-	led.showTime = time;
-	for (int i = 0; i < leds.size(); i++) {
-		if (leds[i].imgName == name) {
-			leds[i] = led;
-			name.clear();
-		}
-	}
-	if (!name.isEmpty()) {
-		leds.append(led);
-	}
-}
-
 // tag (OSDT_*): a message that steps, which changes its line
 void MainWin::setMessage(const QString& str, double secs, int tag) {
 	osdLog.add(str, secs, tag);

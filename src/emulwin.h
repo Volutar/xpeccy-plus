@@ -108,13 +108,6 @@ enum {
 	osd_count
 };
 
-typedef struct {
-	int showTime;	// in 1/50 sec
-	int x;
-	int y;
-	QString imgName;
-} xLed;
-
 #include <QtOpenGL>
 #include <QOpenGLWidget>
 #include <QOpenGLBuffer>
