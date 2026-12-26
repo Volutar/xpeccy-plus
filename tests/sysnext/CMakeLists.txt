@@ -15,7 +15,7 @@ add_library(xplzma STATIC ${LZMA_SOURCES})
 target_include_directories(xplzma PUBLIC ${LZMA_DIR})
 target_compile_definitions(xplzma PRIVATE Z7_PPMD_SUPPORT Z7_EXTRACT_ONLY)
 
-add_executable(sysnext-unpack unpack.cpp ../../src/xcore/sysnext_unpack.cpp ../../src/xcore/archive.cpp)
+add_executable(sysnext-unpack unpack.cpp ../../src/xcore/sysnext_unpack.cpp ../../src/xcore/sysnext_rel.cpp ../../src/xcore/archive.cpp)
 target_link_libraries(sysnext-unpack PRIVATE Qt${QTVERSION}::Core ZLIB::ZLIB xplzma)
 if(MINGW)
 	target_link_options(sysnext-unpack PRIVATE -static-libgcc -static-libstdc++)

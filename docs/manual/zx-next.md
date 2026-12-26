@@ -121,7 +121,7 @@ any time with **Media > SD Card > System/Next Card...**.
 | **Path** | a card you have, or where to make a new one; the button beside it picks a **Folder...** or an **Image...** |
 | **Size** | for a new image, 1 to 16 GB; on the disk it takes only what is written to it |
 | **Release** | the System/Next release to put on a new card |
-| **From** | where the release comes from: an archive downloaded before, one beside the emulator, or gitlab.com, about 51 MB |
+| **From** | where the release comes from: an archive downloaded before, one beside the emulator, or the site it is downloaded from |
 
 The line under **Path** says what the window will do with it:
 
@@ -133,14 +133,33 @@ The line under **Path** says what the window will do with it:
 | a folder with other files | leaves it alone; a link makes the card in `next-sd` inside it |
 | a file without System/Next | leaves it alone; pick another, or type a new name |
 
+```{index} System/Next; releases
+```
+
+Xpeccy+ knows two releases. The window offers the one that suits the model, and you can pick
+the other in **Release**:
+
+| Release | Offered on | NextZXOS | Downloaded from |
+|---|---|---|---|
+| **System/Next 26.11a** | **ZX Spectrum Next KS3** | 2.10a | specnext.com, about 74 MB |
+| **System/Next 24.11** | **ZX Spectrum Next** | 2.09 | gitlab.com, about 51 MB |
+
+Both models start from either release, and they share one card. So if you already have a card
+with 24.11, the KS3 starts from it too. To move to 26.11a, open **System/Next Card...**, type a
+new path, such as `next-sd-2611` in place of `next-sd`, pick 26.11a in **Release**, and press
+**Create Card**. The old card stays where it is, and you can pick it again by its path.
+
 **Create Card** downloads the release, checks it, and makes the card. By default the card
 is a folder, `next-sd`, in the settings folder. The release goes onto the card unchanged. If
 Xpeccy+ knows no checksum for a release, the release is marked **(not checked)**.
 
 The new card goes in right away, and the Next starts from it. Xpeccy+ downloads and unpacks
 the archive itself, with a progress bar and Cancel. On Linux the download uses the system's
-libcurl, which nearly every distribution has. If a `.tar.gz` or a `.zip` is beside the
-emulator, no download is needed at all.
+libcurl, which nearly every distribution has. If the release's archive is beside the
+emulator under its own name, no download is needed at all, and the window offers that release
+first. The names are `tbblue-system-next_24.11.tar.gz` or `.zip` from GitLab, and
+`sn-complete-26.11a.zip`, `sn-nosrc-26.11a.zip` or `sn-lite-26.11a.zip` from specnext.com. The
+`sn-lite` archive has no documents, so **Guide** in the NextZXOS menus has nothing to show.
 
 ```{index} SD card; Next's own card
 ```
@@ -192,15 +211,17 @@ or not - a program starts on a card of its own:
 
 - **System/Next** as its release has it. The first time a program starts, Xpeccy+ unpacks
   the release into `next-system` in the settings folder, from the archive that the
-  **ZX Spectrum Next SD Card** window downloaded, or from one beside the emulator. Its
+  **ZX Spectrum Next SD Card** window downloaded, or from one beside the emulator. If both
+  releases are there, each model takes the one the window offers on it. Its
   NextZXOS settings are the release's, not your card's, and what NextZXOS writes there stays
   in memory.
 - **The program's folder**, in the card's root, with everything in it, for the files that a
   program reads from beside itself. What the program saves there goes into that folder on
-  your disk. If the folder has over 2000 files and folders or holds over 128 MB, or the
-  program is a `.sna` or `.z80`, only the program's file is put there, and what it writes
-  stays in memory. A program that comes with System/Next, of any release in `next-system`,
-  starts where it is on that release, and what it writes stays in memory too.
+  your disk. If the folder has over 2000 files and folders or holds over 128 MB (about 80 MB
+  with 26.11a, a bigger release), or the program is a `.sna` or `.z80`, only the program's file
+  is put there, and what it writes stays in memory. A program that comes with System/Next, of
+  any release in `next-system`, starts where it is on that release, and what it writes stays in
+  memory too.
 
 First the Next is switched off and on, so that NextZXOS starts from the new card. Your card
 is put aside while the program's card is in. **Media > SD Card** shows **Card for** and the
@@ -208,7 +229,7 @@ program's name, and **Eject** there puts your card back. Your card also comes ba
 open another card or switch machines, and the settings keep it all along. If you open an
 `.szx` snapshot saved while a program was running, the program's card is made again.
 
-If there is no System/Next at all, Xpeccy+ offers to download it (about 51 MB) and then
+If there is no System/Next at all, Xpeccy+ offers to download the model's release and then
 starts the program. If a file or folder name has a space or letters that cannot be typed in
 NextZXOS, its short name is used on the card instead. If even that fails, the message is
 **The file name cannot be typed in NextZXOS**, and the card in the slot stays as it was,

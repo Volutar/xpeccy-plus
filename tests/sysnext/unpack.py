@@ -2,6 +2,7 @@
 
 import gzip
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -537,6 +538,95 @@ class Media(unittest.TestCase):
             for args in (("--list", path), ("--extract", path, "Side A.tzx", self.out)):
                 self.assertIn(self.run_helper(*args).returncode, (0, 1), f"byte {at}")
             self.out.unlink(missing_ok=True)
+
+
+class Releases(unittest.TestCase):
+    """Which archives are known by their names, how each is checked, and which release is taken."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="next releases ")
+        self.addCleanup(self.temp.cleanup)
+        self.cache = Path(self.temp.name) / "downloads"
+        self.beside = Path(self.temp.name) / "program"
+        self.cache.mkdir()
+        self.beside.mkdir()
+
+    def ask(self, own="24.11", *, cache=(), beside=(), tags=(), unpacked=()):
+        for folder, names in ((self.cache, cache), (self.beside, beside)):
+            for old in folder.iterdir():
+                old.unlink()
+            for name in names:
+                (folder / name).write_bytes(b"")
+        listed = Path(self.temp.name) / "tags.json"
+        listed.write_text(json.dumps([{"name": tag} for tag in tags]))
+        result = subprocess.run([HELPER, "--releases", str(self.cache), str(self.beside), own, str(listed), *unpacked],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15, check=True)
+        lines = result.stdout.decode().splitlines()
+        keys = ("release", "site", "url", "archive", "tree", "bytes", "local", "cached", "unpacked")
+        rels = [dict(zip(keys, line.split("\t"))) for line in lines[:-2]]
+        return {rel["release"]: rel for rel in rels}, lines[-2], lines[-1]
+
+    def test_nothing_here(self):
+        rels, window, program = self.ask()
+        self.assertEqual(list(rels), ["26.11a", "24.11"])
+        self.assertEqual((window, program), ("24.11", "-"))
+        self.assertEqual(rels["26.11a"]["url"], "https://www.specnext.com/distro/26.11a/sn-complete-26.11a.zip")
+        self.assertEqual(rels["24.11"]["url"], "https://gitlab.com/thesmog358/tbblue/-/archive/system/next_24.11/"
+                         "tbblue-system-next_24.11.tar.gz")
+        self.assertEqual(self.ask("26.11a")[1], "26.11a")
+
+    BOTH = ("tbblue-system-next_24.11.tar.gz", "sn-complete-26.11a.zip")
+
+    def test_each_model_its_own(self):
+        for own in ("24.11", "26.11a"):
+            self.assertEqual(self.ask(own, cache=self.BOTH)[1:], (own, own))
+            self.assertEqual(self.ask(own, unpacked=("24.11", "26.11a"))[2], own)
+        # only the other model's here: a card is still offered with its own, a program starts from what is here
+        self.assertEqual(self.ask("26.11a", cache=self.BOTH[:1])[1:], ("26.11a", "24.11"))
+        self.assertEqual(self.ask("24.11", unpacked=("26.11a",))[1:], ("24.11", "26.11a"))
+        self.assertEqual(self.ask("24.11", unpacked=("22.10", "23.1"))[2], "23.1")
+
+    def test_beside_the_program_first(self):
+        rels, window, program = self.ask("24.11", cache=("tbblue-system-next_24.11.tar.gz",), beside=("sn-lite-26.11a.zip",))
+        self.assertEqual((window, program), ("26.11a", "26.11a"))
+        self.assertEqual((rels["26.11a"]["local"], rels["26.11a"]["cached"]), ("sn-lite-26.11a.zip", ""))
+        self.assertEqual(rels["24.11"]["cached"], "cached")
+        for own in ("24.11", "26.11a"):
+            self.assertEqual(self.ask(own, beside=self.BOTH)[1:], (own, own))
+
+    def test_each_archive_by_its_own_sums(self):
+        for kind, archive, tree in (("complete", "9d9289c8", "6fe03470"), ("nosrc", "067f6fcf", "8c9be033"),
+                                    ("lite", "807a0fc1", "066762b1")):
+            rel = self.ask(cache=(f"sn-{kind}-26.11a.zip",))[0]["26.11a"]
+            self.assertEqual((rel["archive"], rel["tree"]), (archive, tree))
+        rel = self.ask(cache=("tbblue-system-next_24.11.zip",))[0]["24.11"]
+        self.assertEqual((rel["archive"], rel["tree"], rel["local"]), ("", "968ace34", "tbblue-system-next_24.11.zip"))
+
+    def test_the_better_of_two(self):
+        rels = self.ask(cache=("sn-lite-26.11a.zip", "sn-complete-26.11a.zip", "tbblue-system-next_24.11.zip",
+                               "tbblue-system-next_24.11.tar.gz"))[0]
+        self.assertEqual(rels["26.11a"]["local"], "sn-complete-26.11a.zip")
+        self.assertEqual(rels["24.11"]["local"], "tbblue-system-next_24.11.tar.gz")
+        rels = self.ask(cache=("sn-complete-26.11a.zip",), beside=("sn-lite-26.11a.zip",))[0]
+        self.assertEqual(rels["26.11a"]["local"], "sn-lite-26.11a.zip")
+
+    def test_the_other_site_of_a_known_release(self):
+        rels = self.ask(beside=("sn-complete-24.11.zip", "tbblue-system-next_26.11a.tar.gz"),
+                        tags=("system/next_26.11a", "v0.9a"))[0]
+        self.assertEqual([(r["release"], r["site"], r["local"]) for r in rels.values()],
+                         [("26.11a", "specnext.com", ""), ("24.11", "gitlab.com", "")])
+
+    def test_unknown_releases_and_order(self):
+        rels, window, program = self.ask("26.11a", cache=("sn-complete-27.2.zip",),
+                                         tags=("system/next_26.2", "system/next_26.11", "system/next_26.12"))
+        self.assertEqual(list(rels), ["27.2", "26.12", "26.11a", "26.11", "26.2", "24.11"])
+        self.assertEqual(rels["27.2"]["tree"], "")
+        self.assertEqual((window, program), ("26.11a", "27.2"))
+
+    def test_other_names(self):
+        rels = self.ask(beside=("sn-update-26.11a.dsu", "sn-emulator-26.11a.zip", "sn-complete-26.11a (1).zip",
+                                "sn-complete-26.11a.zip.part"))[0]
+        self.assertEqual([r["local"] for r in rels.values()], ["", ""])
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 #include "../../src/xcore/archive.h"
 
 #include <QCoreApplication>
+#include <QFile>
+#include <QFileInfo>
 #include <cstdio>
 
 // The media readers: --list <archive> prints "size<TAB>name" per entry, a folder's name
@@ -25,12 +27,31 @@ static int media(const QStringList& args) {
 	return error.isEmpty() ? 2 : 1;
 }
 
+// The releases: --releases <cache> <beside> <the model's own> [tags.json] [unpacked releases...]
+// prints one a line, newest first, then what the window and a program take ("-": none)
+static int releases(const QStringList& args) {
+	if (args.size() < 5) return 2;
+	QList<snRelease> list = sn_releases_in(args[2], args[3]);
+	QFile tags(args.value(5));
+	if (tags.open(QFile::ReadOnly)) sn_add_tags(&list, tags.readAll());
+	for (int i = 6; i < args.size(); i++) sn_add_unpacked(&list, args[i], "there");
+	for (const snRelease& rel : list)
+		std::printf("%s\n", QStringList({rel.release, rel.site, rel.url, rel.archiveSha.left(8), rel.treeSha.left(8),
+			QString::number(rel.bytes), QFileInfo(rel.local).fileName(), rel.cached ? "cached" : "", rel.unpacked}).join('\t').toUtf8().constData());
+	for (bool here : {false, true}) {
+		const int i = sn_pick(list, args[4], here);
+		std::printf("%s\n", (i < 0) ? "-" : list[i].release.toUtf8().constData());
+	}
+	return 0;
+}
+
 // unpack.cpp <archive> <dir> [cancel at callback N]
 // The archive's own name picks the reader: .tar.gz or .zip, as the app does.
 int main(int argc, char** argv) {
 	QCoreApplication app(argc, argv);
 	const QStringList args = app.arguments();
 	if (args.size() < 3) return 2;
+	if (args[1] == "--releases") return releases(args);
 	if (args[1].startsWith("--")) return media(args);
 	const int cancel = args.value(3).toInt();
 	int calls = 0;

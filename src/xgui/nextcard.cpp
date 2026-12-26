@@ -1,5 +1,5 @@
 // The ZX Spectrum Next's own SD card: made from a System/Next release - an archive
-// of it beside the program, else downloaded from GitLab (xcore/download) - as a
+// of it beside the program, else downloaded from its site (xcore/download) - as a
 // folder or an image, or one the user has. A release known here is checked
 // before it is used; one that is not says so.
 
@@ -67,6 +67,7 @@ class xNextCard : public QDialog {
 		int making;		// the kind being made, while it runs
 		void check();
 		void formEnabled(bool on);
+		void readReleases();
 		void fillReleases();
 		void showFrom();
 		void browse();
@@ -131,11 +132,8 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 	if (start.isEmpty()) start = sn_default_path(false);
 	QLabel* intro = new QLabel(QString("The Next starts from an SD card with System/Next, which holds its ROMs, NextZXOS and its "
 		"programs. It is not part of Xpeccy+. A card is made here from the unchanged official "
-		"release, from its archive in the emulator's folder or downloaded from <a "
-		"href=\"%0\">%1</a>.").arg(sn_repo_url()).arg(QString(sn_repo_url()).remove("https://")));
+		"release, downloaded or from its archive in the emulator's folder."));
 	intro->setWordWrap(true);
-	intro->setTextInteractionFlags(Qt::TextBrowserInteraction);
-	intro->setOpenExternalLinks(true);
 	intro->setMinimumWidth(460);
 	lay->addWidget(intro);
 	xOptSheet sheet;
@@ -168,6 +166,8 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 	sheet.field("Release", cbRel);
 	labFrom = new QLabel;
 	labFrom->setWordWrap(true);
+	labFrom->setTextInteractionFlags(Qt::TextBrowserInteraction);
+	labFrom->setOpenExternalLinks(true);
 	sheet.field("From", labFrom);
 	lay->addWidget(sheet.body);
 	lab = new QLabel;
@@ -215,36 +215,33 @@ xNextCard::xNextCard(QWidget* p, bool asked):QDialog(p) {
 		lePath->setText(QDir::toNativeSeparators(QDir(QDir::fromNativeSeparators(lePath->text().trimmed())).filePath("next-sd")));
 		check();
 	});
-	rels = sn_releases();
-	fillReleases();
+	readReleases();
 	lePath->setText(start);
 	check();
 	// releases newer than the ones known here, if GitLab can be reached; quietly not otherwise
 	tags.toMemory(sn_tags_url(), 15);
 	dl_follow(this, &tags, nullptr, nullptr, [this](const dlStatus& st) {
-		if (st.state != DL_DONE) return;
-		QString was = cbRel->currentData().toString();
-		sn_add_tags(&rels, tags.data());
-		fillReleases();
-		int idx = cbRel->findData(was);
-		if (idx >= 0) cbRel->setCurrentIndex(idx);
+		if (st.state == DL_DONE) readReleases();
 	});
 }
 
+// the releases known here with the archives there are now, and GitLab's tags once they came
+void xNextCard::readReleases() {
+	rels = sn_releases();
+	if (tags.status().state == DL_DONE) sn_add_tags(&rels, tags.data());
+	fillReleases();
+}
+
+// the release picked before stays picked
 void xNextCard::fillReleases() {
+	const QString keep = cbRel->currentData().toString();
 	QSignalBlocker blk(cbRel);
 	cbRel->clear();
 	for (const snRelease& r : rels)
 		cbRel->addItem(QString("System/Next %0%1").arg(r.release).arg(r.checked() ? "" : " (not checked)"), r.release);
-	// the newest one known here, unless an archive of another is beside the program
-	int pick = -1;
-	for (int i = 0; i < rels.size(); i++) {
-		if (!rels[i].local.isEmpty() && (pick < 0)) pick = i;
-	}
-	for (int i = 0; (pick < 0) && (i < rels.size()); i++) {
-		if (rels[i].checked()) pick = i;
-	}
-	cbRel->setCurrentIndex(qMax(pick, 0));
+	int pick = keep.isEmpty() ? -1 : cbRel->findData(keep);
+	if (pick < 0) pick = sn_pick(rels, sn_own_release(), false);
+	cbRel->setCurrentIndex(pick);
 	showFrom();
 }
 
@@ -257,7 +254,7 @@ void xNextCard::showFrom() {
 	const snRelease& r = rels[idx];
 	QString from = !r.local.isEmpty()
 		? QString(r.cached ? "%0, downloaded before" : "%0, in Xpeccy+'s folder").arg(QFileInfo(r.local).fileName())
-		: QString("gitlab.com%0").arg(r.bytes ? QString(", about %0").arg(nc_size_name(r.bytes)) : QString());
+		: QString("<a href=\"%0\">%1</a>%2").arg(r.page, r.site, r.bytes ? QString(", about %0").arg(nc_size_name(r.bytes)) : QString());
 	if (!r.checked()) from += "<br><i>No checksum is known for this release, so it cannot be checked.</i>";
 	labFrom->setText(from);
 }
@@ -393,10 +390,10 @@ void xNextCard::go() {
 	// kept in the config folder for the next card; under another name until it is whole,
 	// which a download cut short leaves for the next try to continue
 	QDir().mkpath(sn_cache_dir());
-	archive = sn_cache_dir() + sn_archive_name(rel);
+	archive = sn_cache_dir() + rel.file;
 	QString part = archive + ".part";
 	lab->setText(QString("Downloading System/Next %0").arg(rel.release));
-	dl.toFile(sn_archive_url(rel), part);
+	dl.toFile(rel.url, part);
 	dl_follow(this, &dl, bar, labLine, [this, part](const dlStatus& st) {
 		if (!running) return;		// cancelled
 		if (st.state == DL_FAIL) fail(st.error);
@@ -416,7 +413,7 @@ void xNextCard::go() {
 // the archive's own checksum, when one is known: a match settles it. GitLab builds the
 // archive on request, so a mismatch is only settled by the tree after unpacking.
 void xNextCard::verify() {
-	if (!rel.archiveSha.isEmpty() && archive.endsWith(".tar.gz")) {
+	if (!rel.archiveSha.isEmpty()) {
 		lab->setText("Checking the archive");
 		bar->setRange(0, 0);
 		QString sum = sn_file_hash(archive, [this]() {return tick();});
@@ -425,6 +422,7 @@ void xNextCard::verify() {
 			return;
 		}
 		treeKnown = (sum == rel.archiveSha);
+		if (treeKnown) dropArchive = false;	// good, whatever fails after
 	}
 	unpack();
 }
@@ -454,8 +452,9 @@ void xNextCard::place() {
 		fail("This archive is not a System/Next release");
 		return;
 	}
-	if (treeKnown || !rel.checked()) dropArchive = false;
-	if (!treeKnown && rel.checked()) {
+	if (!rel.checked()) {
+		dropArchive = false;
+	} else if (!treeKnown) {
 		lab->setText("Checking the files");
 		bar->setRange(0, 0);
 		QString sum = sn_tree_hash(root, [this]() {return tick();});
@@ -512,9 +511,8 @@ void xNextCard::fail(const QString& msg) {
 		QFile::remove(archive);
 		dropArchive = false;
 		more = "<br><br>The downloaded archive was deleted. Create Card downloads it again.";
-		rels = sn_releases();
-		fillReleases();
 	}
+	readReleases();			// a good download is here now: the next try takes it
 	bar->hide();
 	labLine->hide();
 	lab->setText("No card was made.<br><br>" + msg.toHtmlEscaped() + more);
@@ -539,22 +537,20 @@ bool next_card_dialog(QWidget* parent, QString* path, bool* own, bool asked) {
 	return true;
 }
 
-// System/Next for a program from elsewhere when there is none here: the newest release known
-// here downloaded into the cache, which sn_system_dir() unpacks it from
+// System/Next for a program from elsewhere when there is none here: the model's own release
+// downloaded into the cache, which sn_system_dir() unpacks it from
 bool next_system_download(QWidget* parent) {
 	QList<snRelease> rels = sn_releases();
-	snRelease rel;
-	for (const snRelease& r : rels) {
+	for (const snRelease& r : rels)
 		if (!r.local.isEmpty()) return false;	// one is here and did not do: downloading would not help
-		if (r.checked() && rel.release.isEmpty()) rel = r;
-	}
+	const snRelease rel = rels[sn_pick(rels, sn_own_release(), false)];
 	QString why;
-	if (rel.release.isEmpty() || !conf.path.nextSystem.empty() || !dl_available(&why)) return false;
+	if (!conf.path.nextSystem.empty() || !dl_available(&why)) return false;
 	QMessageBox ask(QMessageBox::Question, "System/Next",
 		QString("NEX and SNX files start from NextZXOS, which comes with System/Next. It is not part of "
-			"Xpeccy+. It is downloaded from GitLab once, about %0.\n\n"
-			"Download System/Next %1 now?")
-			.arg(nc_size_name(rel.bytes)).arg(rel.release),
+			"Xpeccy+. It is downloaded from %0 once, about %1.\n\n"
+			"Download System/Next %2 now?")
+			.arg(rel.site, nc_size_name(rel.bytes), rel.release),
 		QMessageBox::Yes | QMessageBox::No, parent);
 	ask.button(QMessageBox::Yes)->setText("Download");
 	ask.button(QMessageBox::Yes)->setIcon(QIcon(":/images/ok-apply.png"));
@@ -580,7 +576,7 @@ bool next_system_download(QWidget* parent) {
 	lay->addWidget(box);
 	xDownload dl;
 	QDir().mkpath(sn_cache_dir());
-	QString archive = sn_cache_dir() + sn_archive_name(rel);
+	QString archive = sn_cache_dir() + rel.file;
 	QString part = archive + ".part";
 	QString err;
 	bool ok = false;
@@ -588,7 +584,7 @@ bool next_system_download(QWidget* parent) {
 		dl.cancel();
 		dlg.reject();
 	});
-	dl.toFile(sn_archive_url(rel), part);
+	dl.toFile(rel.url, part);
 	dl_follow(&dlg, &dl, bar, line, [&](const dlStatus& st) {
 		if (st.state == DL_FAIL) {
 			err = st.error;

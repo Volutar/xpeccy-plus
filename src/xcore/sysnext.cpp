@@ -5,10 +5,6 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QRegularExpression>
 
 #include <algorithm>
 #include <string.h>
@@ -27,114 +23,17 @@
 #include "xcore.h"
 #include "../libxpeccy/defines.h"
 
-#define SN_REPO		"https://gitlab.com/thesmog358/tbblue"
-#define SN_PROJECT	"thesmog358%2Ftbblue"
-#define SN_TAGPFX	"system/next_"
-
-// The releases known here. A release is checked by the tree it unpacks to, which
-// stays the same whatever packed it; GitLab builds its archives on request, so the
-// archive's own checksum is only the quick way to the same answer.
-static const struct {
-	const char* release;
-	const char* archiveSha;
-	const char* treeSha;
-	qint64 bytes;
-} snPins[] = {
-	{"24.11", "10b7e2c79544f5d5ae5c6e562139e6b8c33b03a0c204ac35d45e00c699eb4e66",
-		"968ace3457111d7d9523365dafad1e15a9452a30dfa2328f075e18267bbead6d", 53574377},
-};
-
-QString sn_repo_url() {
-	return SN_REPO;
-}
-
-QString sn_tags_url() {
-	return "https://gitlab.com/api/v4/projects/" SN_PROJECT "/repository/tags?per_page=100&search=%5E"
-		+ QString(SN_TAGPFX).replace("/", "%2F");
-}
-
-QString sn_archive_name(const snRelease& rel) {
-	return "tbblue-" + QString(rel.tag).replace('/', '-') + ".tar.gz";
-}
-
-QString sn_archive_url(const snRelease& rel) {
-	return SN_REPO "/-/archive/" + rel.tag + "/" + sn_archive_name(rel);
-}
-
-// newest first: 24.11 before 24.2
-static bool sn_newer(const snRelease& a, const snRelease& b) {
-	QStringList pa = a.release.split('.');
-	QStringList pb = b.release.split('.');
-	for (int i = 0; i < qMax(pa.size(), pb.size()); i++) {
-		int va = (i < pa.size()) ? pa[i].toInt() : 0;
-		int vb = (i < pb.size()) ? pb[i].toInt() : 0;
-		if (va != vb) return va > vb;
-	}
-	return a.release > b.release;
-}
-
-static snRelease* sn_find(QList<snRelease>* list, const QString& release) {
-	for (snRelease& rel : *list)
-		if (rel.release == release) return &rel;
-	return nullptr;
-}
-
-static snRelease sn_bare(const QString& release) {
-	snRelease rel;
-	rel.release = release;
-	rel.tag = SN_TAGPFX + release;
-	return rel;
-}
-
 QString sn_cache_dir() {
 	return QString::fromLocal8Bit(conf.path.confDir.c_str()) + "/downloads/";
 }
 
 QList<snRelease> sn_releases() {
-	QList<snRelease> list;
-	for (const auto& pin : snPins) {
-		snRelease rel = sn_bare(pin.release);
-		rel.archiveSha = pin.archiveSha;
-		rel.treeSha = pin.treeSha;
-		rel.bytes = pin.bytes;
-		list.append(rel);
-	}
-	// an archive downloaded before, then one beside the program, which wins: GitLab's,
-	// by its own name, .tar.gz or .zip
-	static QRegularExpression rx("^tbblue-system-next_([0-9][0-9A-Za-z.]*)\\.(tar\\.gz|zip)$");
-	QString dirs[] = {sn_cache_dir(), QCoreApplication::applicationDirPath()};
-	for (int d = 0; d < 2; d++) {
-		bool cache = (d == 0);
-		foreach(QFileInfo inf, QDir(dirs[d]).entryInfoList(QStringList() << "tbblue-system-next_*", QDir::Files, QDir::Name)) {
-			QRegularExpressionMatch m = rx.match(inf.fileName());
-			if (!m.hasMatch()) continue;
-			snRelease* rel = sn_find(&list, m.captured(1));
-			if (!rel) {
-				list.append(sn_bare(m.captured(1)));
-				rel = &list.last();
-			}
-			// in one folder the .tar.gz, the one whose own checksum may be known
-			if (rel->local.isEmpty() || (rel->cached && !cache) || ((rel->cached == cache) && (m.captured(2) == "tar.gz"))) {
-				rel->local = inf.absoluteFilePath();
-				rel->cached = cache;
-			}
-		}
-	}
-	std::sort(list.begin(), list.end(), sn_newer);
-	return list;
+	return sn_releases_in(sn_cache_dir(), QCoreApplication::applicationDirPath());
 }
 
-void sn_add_tags(QList<snRelease>* list, const QByteArray& json) {
-	QJsonDocument doc = QJsonDocument::fromJson(json);
-	if (!doc.isArray()) return;
-	foreach(QJsonValue val, doc.array()) {
-		QString tag = val.toObject().value("name").toString();
-		if (!tag.startsWith(SN_TAGPFX)) continue;
-		QString release = tag.mid(strlen(SN_TAGPFX));
-		if (release.isEmpty() || sn_find(list, release)) continue;
-		list->append(sn_bare(release));
-	}
-	std::sort(list->begin(), list->end(), sn_newer);
+QString sn_own_release() {
+	const HardWare* hw = conf.zx ? conf.zx->hw : nullptr;
+	return (hw && (hw->id == HW_ZXNEXT) && (hw->board == HWB_NEXT_KS3)) ? "26.11a" : "24.11";
 }
 
 QString sn_file_hash(const QString& path, std::function<bool()> tick) {
@@ -280,38 +179,28 @@ static bool sn_system_ready(const QString& dir) {
 	return !ways.leftOut(dir + ".ok") && QFileInfo(dir + ".ok").isFile() && sn_has_rom(&ways);
 }
 
-// the newest release unpacked and checked, empty if none
-static QString sn_system_newest(QString* release) {
-	QList<snRelease> got;
-	foreach(QFileInfo inf, QDir(sn_system_root()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-		if (sn_system_ready(inf.absoluteFilePath())) got.append(sn_bare(inf.fileName()));
-	}
-	if (got.isEmpty()) return QString();
-	std::sort(got.begin(), got.end(), sn_newer);
-	*release = got.first().release;
-	return sn_system_root() + "/" + got.first().release;
-}
-
-// a release's archive unpacked into its folder there, the tree checked when it is known
-static QString sn_system_make(const snRelease& rel, QString* err) {
+// a release's archive unpacked into its folder there, the tree checked when it is known.
+// *bad: the archive is not the release, or may not be; else what failed is the disk
+static QString sn_system_make(const snRelease& rel, QString* err, bool* bad) {
 	QString dir = sn_system_root() + "/" + rel.release;
 	QString part = dir + ".part";
 	QDir(part).removeRecursively();
 	QDir(dir).removeRecursively();		// not checked: left by a run that stopped short
 	QFile::remove(dir + ".ok");
 	qint64 start = QDateTime::currentMSecsSinceEpoch();
-	bool known = !rel.archiveSha.isEmpty() && rel.local.endsWith(".tar.gz") && (sn_file_hash(rel.local) == rel.archiveSha);
-	bool bad = !sn_unpack_archive(rel.local, part, err);
+	bool known = !rel.archiveSha.isEmpty() && (sn_file_hash(rel.local) == rel.archiveSha);
+	bool failed = !sn_unpack_archive(rel.local, part, err);
+	*bad = failed && !known;
 	QString root = sn_unpacked_root(part);
 	QString sum;
-	if (bad) {
+	if (failed) {
 		// said why in *err
 	} else if (!QFileInfo(root + "/" SN_ROM).isFile()) {
 		*err = QDir::toNativeSeparators(rel.local) + " is not a System/Next release";
-		bad = true;
+		*bad = true;
 	} else if (!known && rel.checked() && ((sum = sn_tree_hash(root)) != rel.treeSha)) {
 		*err = QString("The files of %0 do not match System/Next %1").arg(QDir::toNativeSeparators(rel.local), rel.release);
-		bad = true;
+		*bad = true;
 	} else if (!QDir().rename(root, dir)) {
 		*err = "Cannot write into " + QDir::toNativeSeparators(sn_system_root());
 	} else {
@@ -321,7 +210,7 @@ static QString sn_system_make(const snRelease& rel, QString* err) {
 	}
 	QDir(part).removeRecursively();
 	// a download that is not the release goes, so the next try downloads it again
-	if (bad && rel.cached) QFile::remove(rel.local);
+	if (*bad && rel.cached) QFile::remove(rel.local);
 	if (!err->isEmpty()) {
 		QDir(dir).removeRecursively();
 		return QString();
@@ -339,25 +228,25 @@ QString sn_system_dir(QString* err) {
 		*err = "There is no System/Next in " + QDir::toNativeSeparators(dir);
 		return QString();
 	}
-	QString have;
-	QString ready = sn_system_newest(&have);
-	const snRelease* arch = nullptr;
 	QList<snRelease> rels = sn_releases();
-	for (const snRelease& rel : rels) {
-		if (!rel.local.isEmpty()) {
-			arch = &rel;
-			break;
-		}
+	foreach(QFileInfo inf, QDir(sn_system_root()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+		if (sn_system_ready(inf.absoluteFilePath())) sn_add_unpacked(&rels, inf.fileName(), sn_system_root() + "/" + inf.fileName());
 	}
-	if (!ready.isEmpty() && (!arch || !sn_newer(*arch, sn_bare(have)))) return ready;
-	if (arch) {
-		QString made = sn_system_make(*arch, err);
+	const QString own = sn_own_release();
+	int pick = sn_pick(rels, own, true);
+	while (pick >= 0) {
+		const snRelease rel = rels.takeAt(pick);
+		if (!rel.unpacked.isEmpty()) return rel.unpacked;
+		QString why;
+		bool bad = false;
+		QString made = sn_system_make(rel, &why, &bad);
 		if (!made.isEmpty()) return made;
-		xlog(XLG_FILE, XLL_WARN, "next: %s", err->toUtf8().constData());
-	}
-	if (!ready.isEmpty()) {
-		err->clear();
-		return ready;
+		xlog(XLG_FILE, XLL_WARN, "next: %s", why.toUtf8().constData());
+		if (err->isEmpty()) *err = why;
+		// no room, or no writing there: another archive would fail too, one unpacked already will do
+		if (!bad)
+			for (snRelease& other : rels) other.local.clear();
+		pick = sn_pick(rels, own, true);
 	}
 	// last: a folder there may be someone's card, booted and changed since
 	QString beside = QString::fromLocal8Bit(conf.path.sysnextDir.c_str());

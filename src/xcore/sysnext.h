@@ -10,22 +10,35 @@
 // downloaded or put beside the program.
 
 struct snRelease {
-	QString release;	// "24.11"
-	QString tag;		// "system/next_24.11"
-	QString archiveSha;	// sha256 of GitLab's .tar.gz, empty when not known
+	QString release;	// "24.11", "26.11a"
+	QString site;		// "gitlab.com" or "specnext.com"
+	QString page;		// ...its page about the release, for people
+	QString url;		// the archive there
+	QString file;		// ...and its name
+	QString archiveSha;	// the archive's sha256 (local's, when there is one), empty when not known
 	QString treeSha;	// sn_tree_hash() of what it unpacks to, empty when not known
-	qint64 bytes = 0;	// the .tar.gz's size, 0 when not known
+	qint64 bytes = 0;	// the archive's size, 0 when not known
 	QString local;		// an archive of it here, else empty
 	bool cached = false;	// ...downloaded before, in sn_cache_dir(), not beside the program
+	QString unpacked;	// its folder in <config>/next-system/, for programs (sn_system_dir)
 	bool checked() const {return !treeSha.isEmpty();}
 };
 
-QList<snRelease> sn_releases();			// the ones known here, newest first, with any local archive
+// sysnext_rel.cpp: the releases, by their names alone
+// the ones known here, newest first, with the archives in the two folders
+QList<snRelease> sn_releases_in(const QString& cache, const QString& beside);
 void sn_add_tags(QList<snRelease>*, const QByteArray& json);	// tags from GitLab's API added, unchecked
+void sn_add_unpacked(QList<snRelease>*, const QString& release, const QString& dir);
 QString sn_tags_url();				// GitLab's list of the repository's tags, as JSON
-QString sn_archive_url(const snRelease&);
-QString sn_archive_name(const snRelease&);	// tbblue-system-next_24.11.tar.gz
-QString sn_repo_url();
+// which to take, own being the model's release; the first of these there is:
+// - an archive the user put beside the program: own's, else the newest
+// - own
+// - the newest with known checksums, else the newest
+// here: only those with an archive or a folder here, checksums or not. -1: none
+int sn_pick(const QList<snRelease>&, const QString& own, bool here);
+
+QList<snRelease> sn_releases();			// sn_releases_in() the folders of this install
+QString sn_own_release();			// the release for the machine's model: its core came with it
 QString sn_cache_dir();				// <config>/downloads/: archives downloaded, kept for the next card
 
 // A .tar.gz or a .zip, by the name the archive goes by: both are read here, so making a
@@ -48,9 +61,9 @@ bool sn_make_image(const QString& dir, const QString& file, qint64 size, QString
 bool sn_card_ok(const QString& path);
 
 // System/Next as a program from elsewhere starts from (filer.cpp load_next), whatever card the
-// user has: --next-system's folder; else a release unpacked into <config>/next-system/ from its
-// archive, checked once - unpacked now when an archive here is newer than any unpacked; else
-// sysnext/ beside the program. Empty, with *err saying why, when there is nothing to start from.
+// user has: --next-system's folder; else the release sn_pick() takes of those here, unpacked into
+// <config>/next-system/ from its archive and checked, once; else sysnext/ beside the program.
+// Empty, with *err saying why, when there is nothing to start from.
 QString sn_system_dir(QString* err);
 // a folder sn_system_dir() gives or gave: a snapshot's card record names one. beside: sysnext/
 // beside the program counts too, which in a user's install is their own card

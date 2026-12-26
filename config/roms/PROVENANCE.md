@@ -118,8 +118,8 @@ bundled here are the original firmware releases.
 
 No Next ROMs are kept here: the machine's firmware loads them from `machines/next/` on its
 SD card, as the real one does. The program does not ship that card: it makes one from the
-official System/Next release, downloaded from its GitLab repository when the user asks
-(`src/xgui/nextcard.cpp`), or takes a card the user has. System/Next is under the Next
+official System/Next release, downloaded when the user asks (`src/xgui/nextcard.cpp`) from
+specnext.com or from its GitLab repository, or takes a card the user has. System/Next is under the Next
 License (SpecNext Ltd, `LICENSE.md` in it). A test build may stage the release pinned in
 `packaging/deps.json` beside the program (`make-dist.ps1 -SysNext`), whole and unchanged.
 
