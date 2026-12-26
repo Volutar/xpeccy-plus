@@ -513,7 +513,7 @@ static void dma_write(Computer* comp, int v) {
 		case NXDW_B_HI: D.startB = (D.startB & 0x00ff) | (v << 8); D.wrSeq = NXDW_IDLE; return;
 		case NXDW_RDMASK: D.mask = v; D.rdPtr = dma_rd_first(comp); D.wrSeq = NXDW_IDLE; return;
 	}
-	if (D.wrSeq != NXDW_IDLE) {
+	if (NX.ks3 && (D.wrSeq != NXDW_IDLE)) {
 		ddma_write(comp, v);
 		return;
 	}

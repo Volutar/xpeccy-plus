@@ -631,7 +631,7 @@ static void nx_mem_wr(Computer* comp, int adr, int val, long long w) {
 		case NXM_SRAM:
 		case NXM_BRAM:
 			if (comp->mem->ramData[a.adr] == (unsigned char)val) break;
-			nxv_memw(comp, a.adr, comp->mem->ramData[a.adr], w);
+			if (a.adr < NX_VIDTOP) nxv_memw(comp, a.adr, comp->mem->ramData[a.adr], w);	// NR 04 reaches it in config mode
 			comp->mem->ramData[a.adr] = val;
 			break;
 		case NXM_SHADOW:
@@ -2157,8 +2157,9 @@ static int nx_in_dev(Computer* comp, int port, int cpu);
 // Core 3.03 with NR 07 b2: an i/o cycle on port EB waits out the transfer under way. e: its
 // TW edge; the clocks it waits (one is a CLK_28 then)
 static int nx_spi_wait(Computer* comp, long long e) {
-	if (!comp->cpu->flgFAST || (NX.spiT < 0) || (e >= NX.spiT + 16)) return 0;
-	return (int)(NX.spiT + 16 - e);
+	if (!comp->cpu->flgFAST || (NX.spiT < 0)) return 0;
+	long long n = NX.spiT + 16 - e;
+	return ((n > 0) && (n <= 32)) ? (int)n : 0;		// more: a damaged file's
 }
 
 // FE bit 6: i_AUDIO_EAR or port_fe_reg(4), whatever the speaker does (zxnext.vhd 3459, 3598).
