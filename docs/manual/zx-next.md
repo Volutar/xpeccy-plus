@@ -324,8 +324,10 @@ last (see [Virtual Keyboard](view.md#virtual-keyboard)). Its arrows, EDIT, DELET
 other keys of the Next's own row press those keys, not a key with a shift.
 
 The Next has two joystick ports. Its firmware sets the left one to Kempston 1 and the right
-one to Sinclair 1. A program may change them. Player 1's gamepad is the left joystick, and
-the mouse is the Next's Kempston mouse, with its wheel (see [Input menu](input.md)).
+one to Sinclair 1. A program may change them. With **Kempston** picked in the **Gamepads**
+window, player 1's gamepad is the left joystick and player 2's the right one, with all their
+buttons (see [Gamepads on the Next](input.md#on-the-zx-spectrum-next)). The mouse is the
+Next's Kempston mouse, with its wheel.
 
 ## Wi-Fi and serial ports
 

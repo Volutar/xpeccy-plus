@@ -166,7 +166,8 @@ Spectrum keys are one character each: `1` to `0`, the letters in lower case `a` 
 for Enter, `C` for Caps Shift, `S` for Symbol Shift, and a space for Space.
 
 A PC key can also move the Kempston joystick: `JU`, `JD`, `JL`, `JR` for up, down, left and
-right, `JF` for fire, `J2` to `J4` for the extra buttons.
+right, `JF` for fire, `J2` to `J4` for the extra buttons. On the ZX Spectrum Next, `J2`, `J3`
+and `J4` are C, A and START, and `JX`, `JY`, `JZ` and `JM` are X, Y, Z and MODE.
 
 A line `[macOS]`, `[Windows]` or `[Linux]`, in upper or lower case, starts the keys for that
 system only: the lines after it, up to the next such line, are read only on that system.
@@ -263,6 +264,9 @@ You set the machine's joystick interface on the **Machine** page of **Options**,
 one has three more fire buttons, **Fire 2** to **Fire 4**. The Scorpion ZS 256 and its Turbo+
 have only the 5-bit one: the joystick port on the board has no lines for **Fire 2** to
 **Fire 4**.
+
+The ZX Spectrum Next has two joystick ports of its own, for pads with up to eight buttons: see
+[On the ZX Spectrum Next](#on-the-zx-spectrum-next).
 
 Sinclair, cursor and QAOP joysticks are keys on the Spectrum keyboard, so they need no
 interface: a player set up in the **Gamepads** window presses those keys for you.
@@ -362,6 +366,36 @@ added can do one of these:
 
 **Turbo (repeats while held)** is the same as the row's **Turbo** box. {icon}`ok-apply` **OK** keeps the
 changes.
+
+### On the ZX Spectrum Next
+
+```{index} ZX Spectrum Next; gamepads, gamepad; six-button pad, 8BitDo M30
+```
+
+![The Gamepads window on the ZX Spectrum Next](images/gamepads-next.png)
+
+The Next reads every button of a Mega Drive pad, so **Kempston** has twelve rows there: the
+directions, **Fire (B)**, **Fire 2 (C)**, **A**, **START**, **X**, **Y**, **Z** and **MODE**.
+Player 1 is the left joystick port and player 2 the right one.
+
+The list beside **Device** says which pad you have:
+
+| Button of the Next | **Xbox pad** | **Six-button pad** |
+|---|---|---|
+| **Fire (B)** | A | B |
+| **Fire 2 (C)** | B | C (the right trigger) |
+| **A** | X | A |
+| **START** | Start | Start |
+| **X** | Left bumper | X |
+| **Y** | Y | Y |
+| **Z** | Right bumper | Z (the right bumper) |
+| **MODE** | Back | Select (Back) |
+
+Pick **Six-button pad** for a pad with A, B, C and X, Y, Z, such as the 8BitDo M30: each button
+then presses its own letter. The list is gray for a pad whose buttons Xpeccy+ knows only by
+number.
+
+Few programs read X, Y, Z and MODE. Most know only the directions, fire and fire 2.
 
 ### Saving the bindings
 

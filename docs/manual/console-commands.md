@@ -433,7 +433,9 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `input.keyboard.typing` | yes, no | Keys type the symbols printed on them |
 | `input.keyboard.ghosting` | `off`, `solo`, `machine` | Keyboard ghosting |
 | `input.gamepad.deadzone` | 0-100 | Gamepad 1 dead zone, % |
+| `input.gamepad.layout` | `xbox`, `six` | Gamepad 1 buttons on the Next |
 | `input.gamepad.deadzone2` | 0-100 | Gamepad 2 dead zone, % |
+| `input.gamepad.layout2` | `xbox`, `six` | Gamepad 2 buttons on the Next |
 | `input.gamepad.files` | yes, no | Use the gamepad files that come with games |
 
 ### Virtual keyboard
