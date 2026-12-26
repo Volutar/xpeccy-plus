@@ -83,6 +83,8 @@ that use it.
 ## DMA
 
 The **DMA** tab shows the DMA. Under **Set up** are the port it was written through (Z80
-DMA or zxnDMA), the direction, ports A and B, the length, the mode and the prescaler. Under
+DMA or zxnDMA), the direction, ports A and B, the length, the mode and the prescaler. On a
+**ZX Spectrum Next KS3** the **zxnDDMA** group follows: its flags, the high bytes of the
+addresses, the row length and the rows, the strides, the transparent value and the fill. Under
 **State** are whether it runs and holds the bus, its status, the source, destination and
 counter now, and whether a register is half written.

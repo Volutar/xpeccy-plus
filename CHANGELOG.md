@@ -11,6 +11,9 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
+- **ZX Spectrum Next KS3**: the third Kickstarter's Next with core 3.03 and 4 MB, beside the Next
+  there was. It is faster at 28 MHz and has the zxnDDMA, which copies rectangles, skips a
+  transparent color and fills. It starts from the same card.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
