@@ -686,12 +686,11 @@ void MainWin::initBars() {
 	sbNetBox->setObjectName("sbNetBox");		// for the control port's tests
 	sbNetBox->setContextMenuPolicy(Qt::CustomContextMenu);	// the Netplay menu
 	connect(sbNetBox, &QWidget::customContextMenuRequested, this, [this](const QPoint& at) {netContextMenu(sbNetBox->mapToGlobal(at));});
-	// Crisp Text: its room kept while it is on, so the lights do not shift as Aa comes and goes
+	// Crisp Text: its room is always there, so nothing shifts as Aa comes and goes
 	sbText = new QLabel;
 	sbText->ensurePolished();
 	sbText->setFixedWidth(sbText->fontMetrics().horizontalAdvance(" Aa "));
 	sbText->setAlignment(Qt::AlignCenter);
-	sbText->setVisible(false);
 	sb->addPermanentWidget(sbText);
 	// as wide as the longest they can say, or every change of clock or rate
 	// would shift the lights to their left
@@ -1209,9 +1208,9 @@ void MainWin::updateStatus() {
 	// VSync said while it holds the machine to the display's rate
 	sbFps->setText(conf.emu.pause ? QString(" paused ") : QString(" %0 fps%1 ").arg(conf.vid.curfps, 0, 'f', 1)
 		.arg(pacing_locked() ? ", VSync" : ""));
-	sbText->setVisible(conf.vid.smallText);
-	sbText->setText(stxtRows ? QString("Aa") : QString());
-	const QString textTip = stxtRows ? QString("Crisp Text: %0 rows redrawn").arg(stxtRows) : QString();
+	const int textRows = conf.vid.smallText ? stxtRows : 0;		// off: none, though the last picture had some
+	sbText->setText(textRows ? QString("Aa") : QString());
+	const QString textTip = textRows ? QString("Crisp Text: %0 rows redrawn").arg(textRows) : QString();
 	if (sbText->toolTip() != textTip) sbText->setToolTip(textTip);
 	// the light stays with no tape in: a click on it is the way to one
 	Tape* tape = comp->tape;
