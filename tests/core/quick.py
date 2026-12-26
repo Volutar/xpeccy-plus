@@ -303,7 +303,7 @@ def bench_zxnext():
         sections = read_sections(p.stdout)
         res.update(sections)
         if p.returncode or not sections:
-            res[f"zxnext-{case}"] = f"exit {p.returncode}: {p.stderr.strip()}"
+            res["-".join(["zxnext", case, *(Path(a).stem for a in args)])] = f"exit {p.returncode}: {p.stderr.strip()}"
     return res
 
 

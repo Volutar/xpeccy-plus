@@ -134,8 +134,19 @@ static int op_clocks(Computer* comp, const unsigned char* pre, int n, int op) {
 	cpu->flgHALT = 0;
 	long long t = comp->tickTotal;
 	compExec(comp);
-	while (cpu->regPC != 0x9001 && (cpu->regPC > 0x9001) && (cpu->regPC < 0x9001 + n)) compExec(comp);
+	while ((cpu->regPC > 0x9001) && (cpu->regPC < 0x9001 + n)) compExec(comp);
 	return (int)(comp->tickTotal - t);
+}
+
+// HALT, the prefixes, and what writes to a port or a register; k: the set
+static int op_skipped(int k, int op) {
+	int base = (k == 0) || (k == 3);		// no prefix, DD
+	switch (op) {
+		case 0x76: return base || (k == 2);
+		case 0xcb: case 0xdd: case 0xed: case 0xfd: case 0xd3: return base;
+		case 0x91: case 0x92: return k == 2;
+	}
+	return 0;
 }
 
 static int clocks(void) {
@@ -150,10 +161,7 @@ static int clocks(void) {
 			printf("%X0", row);
 			for (int i = 0; i < 16; i++) {
 				int op = (row << 4) | i;
-				// HALT, the prefixes, and what writes to a port or a register
-				int skip = ((k != 1) && (k != 4) && (op == 0x76)) || (((k == 0) || (k == 3)) && ((op == 0xcb) || (op == 0xdd)
-					|| (op == 0xed) || (op == 0xfd) || (op == 0xd3))) || ((k == 2) && ((op == 0x91) || (op == 0x92)));
-				if (skip) {
+				if (op_skipped(k, op)) {
 					printf("  -   ");
 					continue;
 				}
@@ -173,14 +181,18 @@ static int clocks(void) {
 
 // == the board ==
 
-static const char* sum(Computer* comp, int from, int len) {
-	static char buf[4][12];
-	static int k;
+static unsigned sum(Computer* comp, int from, int len) {
 	unsigned h = 2166136261u;
 	for (int i = 0; i < len; i++) h = (h ^ comp->mem->ramData[from + i]) * 16777619u;
-	char* p = buf[k++ & 3];
-	snprintf(p, 12, "%08X", h);
-	return p;
+	return h;
+}
+
+// a snapshot of one machine loaded into another
+static int carry(Computer* from, Computer* to) {
+	szxBuf z;
+	int ok = !szx_build(from, &z) && !z.fail && (loadSZX_buf(to, z.data, z.len) == ERR_OK);
+	free(z.data);
+	return ok;
 }
 
 // a rectangle of 64 rows of 32, past the MMU to the upper 2 MB, slowed by the prescaler
@@ -218,7 +230,7 @@ static int board(void) {
 	Computer* b = machine(1);
 	job_start(a);
 	for (int i = 0; i < 20000; i++) compExec(a);
-	const char* whole = sum(a, 0x31ff00, 0x5000);
+	unsigned whole = sum(a, 0x31ff00, 0x5000);
 	int moved = a->mem->ramData[0x31ff82] == 14;
 	int skip = a->mem->ramData[0x31ff81] == 0;		// 7, the transparent value
 	int edge = a->mem->ramData[0x320080] == 0x19;		// row 1, past the 64K
@@ -233,22 +245,17 @@ static int board(void) {
 		cut = (a->next->ddma.row == 20) && a->next->ddma.col;
 	}
 	check("stopped inside a row", cut);
-	szxBuf z;
-	int ok = !szx_build(a, &z) && !z.fail && (loadSZX_buf(b, z.data, z.len) == ERR_OK) && b->next->ks3;
-	free(z.data);
+	int ok = carry(a, b) && b->next->ks3;
 	for (int i = 0; ok && (i < 20000); i++) compExec(b);
-	check("the rest after a snapshot", ok && !strcmp(whole, sum(b, 0x31ff00, 0x5000)));
+	check("the rest after a snapshot", ok && (whole == sum(b, 0x31ff00, 0x5000)));
 	// NR 07 b2 comes back with the CPU's flags, on this board alone
 	nextreg(a, 7, 7);
-	ok = !szx_build(a, &z) && !z.fail && (loadSZX_buf(b, z.data, z.len) == ERR_OK) && a->cpu->flgFAST && b->cpu->flgFAST;
-	free(z.data);
-	ok = ok && !szx_build(old, &z) && !z.fail && (loadSZX_buf(old, z.data, z.len) == ERR_OK) && !old->cpu->flgFAST;
-	free(z.data);
+	ok = carry(a, b) && a->cpu->flgFAST && b->cpu->flgFAST;
+	ok = ok && carry(old, old) && !old->cpu->flgFAST;
 	check("the faster Z80 after a snapshot", ok);
 	// an SPI transfer of a time to come, in a damaged file: the CPU would wait for it
 	a->next->spiT = 1LL << 40;
-	ok = !szx_build(a, &z) && !z.fail && (loadSZX_buf(b, z.data, z.len) == ERR_OK) && (b->next->spiT == -1);
-	free(z.data);
+	ok = carry(a, b) && (b->next->spiT == -1);
 	check("a damaged file's SPI time", ok);
 	// a file knows its board
 	check("hw ids", (hw_snap_id(b->hw) != hw_snap_id(old->hw)) && (findHardwareSnap(hw_snap_id(b->hw)) == b->hw)
