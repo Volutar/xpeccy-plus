@@ -999,7 +999,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void updateStatus();
 		void sbFitted();
 		int sbNetWidth(bool brief);
-		void sbSize(int width);
+		bool sbSize(int width);
 		void sbAuto();
 		void cutTexts();
 		void cutText(const xCutAct& cut);
