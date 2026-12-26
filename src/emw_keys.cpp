@@ -865,7 +865,7 @@ static const int heldCuts[] = {XCUT_REWIND, XCUT_FAST, XCUT_SLOWMO, XCUT_FFWD, X
 // let go of those no pad holds
 void MainWin::xcut_drop() {
 	for (int cut : heldCuts)
-		if (!conf.gpctrl->presses(JMAP_CUT, cut)) xcut_release(cut);
+		if (!padHolds(cut)) xcut_release(cut);
 }
 
 bool MainWin::cutHeld(QKeyEvent* ev) {

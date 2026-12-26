@@ -1228,6 +1228,22 @@ bool MainWin::mapIsHotkey(const xJoyMapEntry& ent) {
 	return false;
 }
 
+// a button of either player holds this hotkey, by its action or by a PC key that means it
+bool MainWin::padHolds(int cut) {
+	Qt::Key key;
+	Qt::KeyboardModifier mod;
+	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
+		for (int i = 0; i < gp->mapSize(); i++) {
+			const xJoyMapEntry ent = gp->mapItem(i);
+			if (!ent.rps) continue;
+			if ((ent.dev == JMAP_CUT) && (ent.dir == cut)) return true;
+			for (int k = 0; (ent.dev == JMAP_KEY) && (k < ent.seq.count()); k++)
+				if (mapHotkey(ent.seq, k, &key, &mod) == cut) return true;
+		}
+	}
+	return false;
+}
+
 // Presses are dropped while nobody listens: put back what is held. Not
 // hotkeys, or the button that has just lifted a pause sets it again.
 void MainWin::mapReplayHeld(xGamepad* gp) {
@@ -1262,7 +1278,8 @@ void MainWin::mapKeySeq(const xJoyMapEntry& ent, bool down) {
 	for (int i = 0; i < ent.seq.count(); i++) {
 		int xkey = mapHotkey(ent.seq, i, &key, &mod);
 		if (xkey >= 0) {
-			if (down) xkey_press(xkey); else xcut_release(xkey);
+			if (down) xkey_press(xkey);
+			else if (!padHolds(xkey)) xcut_release(xkey);
 			continue;
 		}
 		static const struct {int mod; int key;} modKeys[] = {
@@ -1293,7 +1310,7 @@ void MainWin::mapRelease(Computer* comp, xJoyMapEntry ent) {
 			x_mouse_release(comp, ent.dir);	// the buttons: pad_mouse_frame() moves it
 			break;
 		case JMAP_CUT:
-			xcut_release(ent.dir);
+			if (!padHolds(ent.dir)) xcut_release(ent.dir);
 			break;
 		case JMAP_ZX:
 			mapZxKey(comp, ent.dir, false, ent.stick);
