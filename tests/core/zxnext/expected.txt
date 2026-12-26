@@ -59,6 +59,7 @@ the transparent value left out: ok
 stopped inside a row: ok
 the rest after a snapshot: ok
 the faster Z80 after a snapshot: ok
+a damaged file's SPI time: ok
 hw ids: ok
 == ks3 clocks no prefix
 00  4    10     7     6:4   4     4     7     4     4    11:10  7     6:4   4     4     7     4   

@@ -245,6 +245,11 @@ static int board(void) {
 	ok = ok && !szx_build(old, &z) && !z.fail && (loadSZX_buf(old, z.data, z.len) == ERR_OK) && !old->cpu->flgFAST;
 	free(z.data);
 	check("the faster Z80 after a snapshot", ok);
+	// an SPI transfer of a time to come, in a damaged file: the CPU would wait for it
+	a->next->spiT = 1LL << 40;
+	ok = !szx_build(a, &z) && !z.fail && (loadSZX_buf(b, z.data, z.len) == ERR_OK) && (b->next->spiT == -1);
+	free(z.data);
+	check("a damaged file's SPI time", ok);
 	// a file knows its board
 	check("hw ids", (hw_snap_id(b->hw) != hw_snap_id(old->hw)) && (findHardwareSnap(hw_snap_id(b->hw)) == b->hw)
 		&& (findHardwareSnap(hw_snap_id(old->hw)) == old->hw));

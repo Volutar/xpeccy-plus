@@ -631,7 +631,7 @@ static void nx_mem_wr(Computer* comp, int adr, int val, long long w) {
 		case NXM_SRAM:
 		case NXM_BRAM:
 			if (comp->mem->ramData[a.adr] == (unsigned char)val) break;
-			if (a.adr < NX_VIDTOP) nxv_memw(comp, a.adr, comp->mem->ramData[a.adr], w);
+			nxv_memw(comp, a.adr, comp->mem->ramData[a.adr], w);
 			comp->mem->ramData[a.adr] = val;
 			break;
 		case NXM_SHADOW:
@@ -3233,6 +3233,7 @@ void next_snap_loaded(Computer* comp, int vmode) {
 		NX.copT = nx_on(NX.copT, nx_frames_on(NX.copT, now, nx_frame_edges(comp)));
 	if (nx_far(NX.copT, now, w)) NX.copT = now;
 	if ((NX.lineChk > now) && nx_far(NX.lineChk, now, w)) NX.lineChk = 0;
+	if ((NX.spiT > now) && nx_far(NX.spiT, now, w)) NX.spiT = -1;
 	if ((NX.ctc.t != -1) && nx_far(NX.ctc.t, now, w)) NX.ctc.t = -1;
 	nx_uart_snap_check(comp, now, w);
 	nxs_snap_check(comp, now, w);
