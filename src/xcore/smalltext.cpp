@@ -1022,6 +1022,7 @@ int xSmallText::redraw(uint32_t* pic, int stride, int x0, int y0, const uint8_t*
 	if (!loaded()) return 0;
 	// near by the machine's own count, back as well as on: a rewind or a loaded state that jumps starts anew
 	const bool held = (frame >= 0) && (textFrame >= 0) && (std::abs(frame - textFrame) <= STXT_HOLD);
+	if (!held && (frame >= 0)) textFrame = -1;		// or a count begun again would come by it
 	cur.resize(STXT_W * STXT_H);
 	if (under)
 		curOther.assign(under, under + STXT_ROWS * STXT_COLS);

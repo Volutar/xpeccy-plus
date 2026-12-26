@@ -735,13 +735,14 @@ bool cv_read(const xConVar& v, const QString& typed, QString* val) {
 		*val = s;
 		return true;
 	}
-	if (v.type == CVT_YN) {
+	const bool crisp = (v.words == stxtModeTab);		// yes and no are its words too, as in the config
+	if ((v.type == CVT_YN) || crisp) {
 		static const char* const other[][2] = {{"on", "yes"}, {"1", "yes"}, {"off", "no"}, {"0", "no"}};
 		for (const auto& o : other)
 			if (s.compare(o[0], Qt::CaseInsensitive) == 0) s = o[1];
 	}
+	if (crisp && (s.compare("yes", Qt::CaseInsensitive) == 0)) s = stxtModeTab[STXT_AUTO];
 	const QStringList all = cv_choices(v);
-	if ((v.words == stxtModeTab) && (s.compare("yes", Qt::CaseInsensitive) == 0)) s = stxtModeTab[STXT_AUTO];	// as in the config
 	// a file's name goes without its extension too
 	for (int bare = 0; bare < ((v.type == CVT_LIST) ? 2 : 1); bare++) {
 		for (const QString& c : all) {
