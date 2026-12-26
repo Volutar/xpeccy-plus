@@ -348,6 +348,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void startSize();
 		void keepSize();
 		void blStart();
+		void fsStart();
 	private slots:
 		void updateScreen(QScreen*);
 		void vsyncProbe();
@@ -397,6 +398,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// the borderless window: the picture only, moved and resized by the mouse (emw_mouse.cpp)
 		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
 		bool fsLast = false;		// the last updateWindow() was fullscreen's
+		bool fsWait = true;		// not placed yet: fullscreen is laid out, not entered (fsStart)
 		bool blWait = false;	// the frame is given back, Qt has not taken it yet (blBack)
 		int blWaitGen = 0;		// that wait's own timeout, not an older one's
 		bool blBackDue = false;	// a blBack() is on its way: the frame and the way back are its

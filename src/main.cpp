@@ -1609,6 +1609,7 @@ int main(int ac,char** av) {
 			mwin.updateWindow();
 		}
 		mwin.blStart();
+		mwin.fsStart();
 		mframe.show();
 		mwin.updateWindow();
 		mwin.startSize();

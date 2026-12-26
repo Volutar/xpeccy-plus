@@ -484,9 +484,18 @@ void MainWin::blMaxKeep(const QRect& pic) {
 void MainWin::blStart() {
 	if (!conf.win.borderless) return;
 	blFrame(true);
-	if (conf.vid.fullScreen) return;	// fullscreen leaves to it (blWay)
-	winFree = 1;
+	winFree = !conf.vid.fullScreen;		// fullscreen leaves to it (blWay), and is on its monitor
 	frame->setGeometry(blPlace(QRect()));
+}
+
+// At the start, right before the window is shown: into fullscreen from its own place and with its own style,
+// as Qt keeps both for the way out, and a window moved after that is no longer fullscreen for Qt
+void MainWin::fsStart() {
+	fsWait = false;
+	if (!conf.vid.fullScreen) return;
+	if (QWindow* win = frame->windowHandle())
+		win->setGeometry(frame->geometry());	// a hidden widget's move does not reach it: the monitor is taken by it
+	updateWindow();
 }
 
 // Options read another config (Reset, Import): the frame as it says
@@ -670,7 +679,7 @@ void MainWin::updateWindow() {
 		// screen's exact size whatever size is set below - under the dialog that
 		// is up, Options after Apply, which is then no longer drawn over it while
 		// it still takes every key and click.
-		if (!fsLast || !fsCovers()) {
+		if (!fsWait && (!fsLast || !fsCovers())) {
 			fsHome = QPoint(conf.xpos, conf.ypos);
 			fsFree = (winFree && !conf.vid.maximized) ? frame->size() : QSize();
 			fsFromBl = conf.win.borderless;
@@ -790,7 +799,7 @@ void MainWin::updateWindow() {
 	}
 	if (winFit && !backMax) fitWindow();		// the area as the bars leave it
 	if (!conf.vid.fullScreen) fsFromBl = false;
-	fsLast = conf.vid.fullScreen;
+	fsLast = conf.vid.fullScreen && !fsWait;
 	if (conf.vid.fullScreen || !conf.win.borderless) blCursorOff();
 	if (!blWay && frame->isVisible()) QTimer::singleShot(0, this, &MainWin::blSync);
 	emit s_keywin_snap();		// a docked keyboard follows the new size
