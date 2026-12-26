@@ -100,7 +100,7 @@ void nx_pulse_start(Computer* comp, long long e) {
 		long long a = nx_grid(comp, e + 1);
 		long long end = nx_pulse_end(comp, a);
 		if (e <= end) return;
-		if (e < nx_edge_nth(comp, end, 1, a)) {
+		if (e < nx_edge_nth(comp, nx_event(comp, end), 1, a)) {
 			NX.pulseE = e;
 			NX.pulseN = 0;
 			return;

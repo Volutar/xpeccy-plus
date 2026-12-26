@@ -430,6 +430,7 @@ static void dma_hold(Computer* comp, long long g) {
 		// it registered and lets go two edges after the release
 		D.rel = D.busrq ? -1 : e - 1;
 		dma_edge(comp, 0, e);		// the grant edge
+		nx_speed_due(comp, D.a);	// a change of speed is taken on it too
 		D.busak = 1;
 		if ((D.rel < 0) && !D.busrq) D.rel = e;
 	}
@@ -466,10 +467,6 @@ int nx_dma_cycle(Computer* comp) {
 	}
 	dma_run(comp, g - 1);
 	if (!D.busrqOld) return 0;
-	if (NX.speedPend) {			// at an instruction's end: nx_cont has not seen this edge
-		if (comp->cpu->t > res4) comp_vid_to_t(comp);
-		nx_speed_due(comp);
-	}
 	dma_hold(comp, g);
 	return 1;
 }
