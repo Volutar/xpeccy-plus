@@ -49,6 +49,7 @@ enum {
 #define TAPE_SIGS_BYTE	32
 #define TAPE_SIGS_TOP	(96LL << 20)
 #define TAPE_BLOCK_SIGS	(32 << 20)
+#define TAPE_SIG_MAX	(1 << 30)	// longest signal, ticks: what is left of one is counted in an int
 
 // what a standard header says it carries (2nd byte of the block)
 enum {

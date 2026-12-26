@@ -4,8 +4,6 @@
 
 // PZX 1.0 (Patrik Rak): levels go in as the file gives them, never normalized as in TZX
 
-#define PZX_SIG_MAX	(1 << 30)	// longest signal: the tape counts what is left of one in an int
-
 typedef struct {
 	Tape* tape;
 	TapeBlock* blk;		// the tape's tmpBlock: what is pending
@@ -31,7 +29,7 @@ static int pzx_room(pzxRead* rd) {
 // a pulse or a pause of len ticks at lev; a long one as several at the same level
 static void pzx_signal(pzxRead* rd, unsigned len, int lev, int pause) {
 	while ((len > 0) && pzx_room(rd)) {
-		unsigned part = (len > PZX_SIG_MAX) ? PZX_SIG_MAX : len;
+		unsigned part = (len > TAPE_SIG_MAX) ? TAPE_SIG_MAX : len;
 		if (pause)
 			blkAddPulse(rd->blk, part, TAP_PAUSE_VOL(lev));
 		else

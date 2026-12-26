@@ -490,6 +490,45 @@ static void deck_pack(const char* dir) {
 	tape_destroy(tap);
 }
 
+// Levels held for longer than one signal may be: as several, played for as long as they are, and
+// a guest takes them
+static void long_levels(const char* dir) {
+	static const char* file[] = {"long15.tzx", "long18.tzx", "long19.tzx"};
+	printf("== long_levels\n");
+	for (int i = 0; i < 3; i++) {
+		Computer* comp = load(dir, file[i]);
+		if (!comp) return;
+		Tape* tap = comp->tape;
+		long long all = 0;
+		int over = 0;
+		printf("%s:", file[i]);
+		for (int k = 0; k < tap->blkCount; k++) {
+			const TapeBlock* b = tap->blkData + k;
+			printf("%s", k ? " |" : "");
+			for (int j = 0; j < b->sigCount; j++) {
+				printf(" %c%u%s", TAP_VOL_LEV(b->data[j].vol) ? 'H' : 'L', b->data[j].size, TAP_VOL_PAUSE(b->data[j].vol) ? "p" : "");
+				all += b->data[j].size;
+				over += (b->data[j].size > TAPE_SIG_MAX);
+			}
+		}
+		size_t len;
+		unsigned char* raw = tape_pack(tap, &len);
+		Tape* to = tape_create(NULL, NULL);
+		int same = raw && tape_unpack(to, raw, len) && (to->blkCount == tap->blkCount);
+		for (int k = 0; same && (k < tap->blkCount); k++) same = same_block(to->blkData + k, tap->blkData + k);
+		int ms = 0;
+		tapPlay(tap);
+		while (tap->on && (ms < 3600000)) {
+			tapSync(tap, 1000000);
+			ms++;
+		}
+		printf("\n  %d too long, a guest has %s, %d s, played %d s\n", over, same ? "the same" : "NOT", (int)(all / TAPTPS), ms / 1000);
+		free(raw);
+		tape_destroy(to);
+		compDestroy(comp);
+	}
+}
+
 // Every image mkbounds.py wrote, at a small base but those it marks "full", and a small block
 // cap for those marked "block": a tape within the caps, one step past them at most, and no
 // data past a block's signals. A file slower than BOUNDS_SLOW is named on stderr, which the
@@ -671,6 +710,7 @@ int main(int argc, char** argv) {
 	rec_unstore();
 	tap_long(dir);
 	deck_pack(dir);
+	long_levels(dir);
 	for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
 		Computer* comp = load(dir, imgs[i].file);
 		if (!comp) return 1;

@@ -1290,7 +1290,6 @@ void tape_number_each(Tape* tap) {
 #define DECK_PULSES	255
 #define DECK_MAX	(8 << 20)	// bytes packed: some 500K of tape
 #define DECK_SIGS_MAX	(1 << 24)	// pulses
-#define DECK_SIZE_MAX	(1 << 30)	// ticks in one
 #define DECK_HEAD	(2 + 7 * 4 + TAPE_TEXT_LEN + 4)	// a block without its pulses
 
 typedef struct {
@@ -1406,7 +1405,7 @@ static TapeSignal deck_get_pulse(deckIn* in) {
 	TapeSignal s;
 	s.size = deck_get_int(in);
 	s.vol = deck_get_byte(in);
-	if (s.size > DECK_SIZE_MAX) in->bad = 1;
+	if (s.size > TAPE_SIG_MAX) in->bad = 1;
 	return s;
 }
 

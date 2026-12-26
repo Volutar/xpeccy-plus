@@ -4,7 +4,8 @@ as PZX), test2.pzx (every PZX block type), test3.pzx (a DATA of no pulses before
 pilot), num.tzx (what an .szx's tape number counts: texts, stops, pauses), call.tzx
 (a call and a jump: blocks played out of the file's order), call2.tzx (a block open over
 the call), and for each of them a .bytes file listing the bytes every data block
-carries, in order, which the bench checks the decoded blocks against. bounds/ holds what
+carries, in order, which the bench checks the decoded blocks against. long15.tzx,
+long18.tzx and long19.tzx hold one level for longer than one signal may. bounds/ holds what
 mkbounds.py writes: images no reader may take long over.
 
   mktape.py <folder>
@@ -220,6 +221,23 @@ def main():
     blocks[0] = tzx_block(0x12, struct.pack("<HH", 2168, 3223))
     blocks[4] = tzx_pure(855, 1710, 1000, c_b)
     write_tzx(out / "call2.tzx", blocks)
+
+    # a level held for 700 s between shorter ones, more ticks than an int counts: bits of 65535 T,
+    # samples (their number's top bit set), symbols with no edge
+    bits = "01" + "0" * 3 + "1" * 37400 + "0" + "1"
+    bits += "0" * (-len(bits) % 8)
+    raw = int(bits, 2).to_bytes(len(bits) // 8, "big")
+    write_tzx(out / "long15.tzx", [tzx_block(0x15, struct.pack("<HHB", 65535, 1000, 8) + l3(len(raw)) + raw)])
+    csw = bytes([200, 100, 0]) + struct.pack("<I", 0x92000000) + bytes([50, 60])
+    body = w(1000) + l3(3500000) + bytes([1]) + struct.pack("<I", 5) + csw
+    write_tzx(out / "long18.tzx", [tzx_block(0x18, struct.pack("<I", len(body)) + body)])
+    # the pulse goes on in the second #19 too, which no pause parts from the first
+    blocks = []
+    for syms in (((0, 1), (1, 20000)), ((1, 17400), (0, 2))):		# 0: an edge, 1: none
+        body = struct.pack("<HIBBIBB", 0, len(syms), 1, 2, 0, 0, 0)
+        body += struct.pack("<BHBH", 0, 5000, 1, 65535) + b"".join(struct.pack("<BH", *s) for s in syms)
+        blocks.append(tzx_block(0x19, struct.pack("<I", len(body)) + body))
+    write_tzx(out / "long19.tzx", blocks)
 
     for name, datas in (("test.tap", tap), ("test.tzx", [std_hdr, std_data, turbo, pure, looped, looped, last]),
                         ("test.pzx", tap), ("test2.pzx", [turbo, p_hdr, p_prog]), ("test3.pzx", [p_lone]),

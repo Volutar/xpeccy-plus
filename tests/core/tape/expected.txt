@@ -179,6 +179,13 @@ test3.pzx: the same, cut short refused, the deck kept
 no tape: the same, cut short refused, the deck kept
 no data place: byte 0
 9M pulses: refused
+== long_levels
+long15.tzx: L65535 H65535 L196605 H1073741824 H1073741824 H303525352 L65535 H65535 L65535 H3500p L3496500p
+  0 too long, a guest has the same, 701 s, played 702 s
+long18.tzx: L200 H100 L1073741824 L1073741824 L301989888 H50 L60 H3500p L3496500p
+  0 too long, a guest has the same, 700 s, played 701 s
+long19.tzx: L1073730440 L1073725440 | L303558120 H5000 L5000
+  0 too long, a guest has the same, 700 s, played 700 s
 == tap_numbers
 file blocks 3, ours 3
 ours -> file: 0 1 2 3
@@ -256,7 +263,7 @@ loop11.tzx: error 0, 17 blocks, 1114673 signals, pulses 6F86FE49
 loop12.tzx: error 0, 1 blocks, 31522335 signals, pulses CDEC9DD5
 sym19.tzx: error 0, 1 blocks, 1257915 signals, pulses 6458B7DC
 idle19.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
-keep19.tzx: error 0, 2 blocks, 8003 signals, pulses 6A6B6BE8
+keep19.tzx: error 0, 2 blocks, 8004 signals, pulses CB8976C0
 skip19.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
 skip19p.tzx: error 0, 0 blocks, 0 signals, pulses 811C9DC5
 len19.tzx: error 0, 1 blocks, 3 signals, pulses 013F7FEA
@@ -280,5 +287,5 @@ empty.tap: error 0, 1170 blocks, 9437220 signals, pulses 631EE175
 puls.pzx: error 0, 1 blocks, 1305152 signals, pulses A71B7DC5
 chunkloop.wav: error 12, 0 blocks, 0 signals, pulses 811C9DC5
 square.wav: error 0, 1 blocks, 262136 signals, pulses 97FBEEBE
-random: 1200 files, 2134 blocks, 12014900 signals, all BA27CFB3
+random: 1200 files, 2134 blocks, 12014919 signals, all F2DEB425
 files over the caps: 0
