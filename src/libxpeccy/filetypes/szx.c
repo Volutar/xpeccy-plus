@@ -866,7 +866,7 @@ int loadSZX_buf(Computer* comp, const unsigned char* buf, size_t len) {
 		if ((ld.mid == SZM_PENT1024) && (ld.p1ffd >= 0))
 			comp->hw->out(comp, 0xeff7, ld.p1ffd);
 	} else if ((ld.p1ffd >= 0) && (snap == SNAP_HW_PLUS2A || snap == SNAP_HW_PLUS3 || snap == SNAP_HW_SCORPION)
-			&& snapHwRuns(snap, comp->hw->id, comp->snapModel, comp->mem->ramSize)) {
+			&& snapHwRuns(snap, hw_snap_id(comp->hw), comp->snapModel, comp->mem->ramSize)) {
 		comp->hw->out(comp, 0x1ffd, ld.p1ffd);
 	} else {
 		snap_plus3_basic48(comp, snap, (szx_is48(ld.mid) || (ld.p7ffd < 0)) ? 0x10 : ld.p7ffd);

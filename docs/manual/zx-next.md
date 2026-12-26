@@ -7,7 +7,7 @@
 ```
 
 The **ZX Spectrum Next** is emulated from its FPGA core: the Z80N CPU at 3.5 to 28 MHz,
-1 or 2 MB of RAM, layer 2, sprites, the tilemap, LoRes, the copper, the DMA, hardware IM2 and
+1, 2 or 4 MB of RAM, layer 2, sprites, the tilemap, LoRes, the copper, the DMA, hardware IM2 and
 the CTC, three AY chips with DACs, the clock and the Wi-Fi module. Like the real machine,
 it starts from an SD card: its firmware loads the ROMs and NextZXOS from the card's files.
 
@@ -18,9 +18,9 @@ it starts from an SD card: its firmware loads the ROMs and NextZXOS from the car
 ```{index} ZX Spectrum Next; choosing
 ```
 
-Pick **ZX Spectrum Next** in **Machine > Model** or on the **Machine** page of **Options**.
-It has a group of its own, after the Sinclair and Amstrad models. On the command line, use
-`-m zxnext`.
+Pick **ZX Spectrum Next** or **ZX Spectrum Next KS3** in **Machine > Model** or on the
+**Machine** page of **Options**. They have a group of their own, after the Sinclair and
+Amstrad models. On the command line, use `-m zxnext` or `-m zxnext-ks3`.
 
 The Next sets its own CPU speed, 3.5, 7, 14 or 28 MHz, as programs ask. It also sets its
 sound chips, joysticks, contention and the rest from NextZXOS's settings. So the **Machine**
@@ -28,6 +28,38 @@ page of **Options** shows what the machine has set, in groups of the Next's own 
 [On the ZX Spectrum Next](options-machine.md#on-the-zx-spectrum-next)). The picture shows
 at least the **full** border, unless **View > Border > Allow Smaller Sizes** is checked
 (see [Border](view.md#border)).
+
+```{index} ZX Spectrum Next KS3, ZX Spectrum Next; models, ZX Spectrum Next; core, zxnDDMA
+```
+
+### The two models
+
+| Machine | The board | Core | Memory |
+|---|---|---|---|
+| **ZX Spectrum Next** | the first Kickstarter's (KS1) and the N-Go | 3.02.03 | 1 or 2 MB |
+| **ZX Spectrum Next KS3** | the third Kickstarter's | 3.03.03 | 4 MB |
+
+Both start from the same card with the same NextZXOS, and nearly every program runs on both.
+Pick **ZX Spectrum Next KS3** for a program that needs core 3.03. In that core:
+
+- At 28 MHz the CPU no longer waits for the memory, so programs run faster.
+- Bit 2 of nextreg 07 makes the Z80 faster still at 28 MHz: it leaves out the clocks in which
+  an instruction does not use the bus.
+- The DMA is the **zxnDDMA**. It does all that the zxnDMA does, and it can also copy a
+  rectangle, skip a transparent color, fill, take the address of a point on layer 2 from its X
+  and Y, and reach the whole memory without the MMU.
+
+Only the zxnDDMA reaches the upper 2 MB of the 4 MB. NextZXOS and the MMU use the lower 2 MB, as
+on the other model.
+
+The second Kickstarter's Next (KS2) with core 3.03 works as the KS3 does, but has 2 MB. The
+core of a real Next can be updated, so a KS1 with core 3.03 is also closer to
+**ZX Spectrum Next KS3**.
+
+A snapshot or an RZX recording opens on the model it was made on. `.nex` programs start on the
+model you have picked. From another machine, Xpeccy+ switches to **ZX Spectrum Next** for them.
+
+### Buttons and memory
 
 ```{index} ZX Spectrum Next; reset, Hard Reset; ZX Spectrum Next, NMI; ZX Spectrum Next, buttons; ZX Spectrum Next, DRIVE button
 ```
@@ -49,7 +81,8 @@ The Next has three buttons on its side, RESET, DRIVE and NMI:
 ```{index} ZX Spectrum Next; memory, ZX Spectrum Next; 1 MB
 ```
 
-You set **Memory** on the **Machine** page of **Options** to **2048 KB** or **1024 KB**.
+On the **ZX Spectrum Next**, you set **Memory** on the **Machine** page of **Options** to
+**2048 KB** or **1024 KB**.
 The base model of the first Nexts had 1 MB and room for 1 MB more. Later boards all have
 2 MB. A program meant for every Next should run on 1 MB: NextZXOS then has 768 KB for
 programs, banks 0 to 47, and the Pentagon 1024 mode reaches 768 KB. If you change
@@ -312,7 +345,8 @@ The ZX Evolution (TSConf) can have the same module on its ZiFi ports (see
 ```
 
 **The clock.** The Next's clock keeps the time it was set to, in `nvram/zxnext.rtc` of
-the settings folder. Until it is set, it shows the computer's time.
+the settings folder. The KS3 keeps its own in `nvram/zxnext-ks3.rtc`. Until it is set, the
+clock shows the computer's time.
 
 ## In the Debugger
 
@@ -328,6 +362,7 @@ panel is there too. The **CMOS**, **FDC** and **FDD** panels are not.
 - the second SD card slot, the Raspberry Pi accelerator and the FPGA flash;
 - devices on the expansion bus;
 - the keys for the Next's video output (scandoubler, scanlines);
-- video timings other than VGA 0 and VGA 1, and the settings of `config.ini` other than
-  the ROMs and the timing;
+- the HDMI modes of the KS3, which runs VGA 0, and on the other model the video timings other
+  than VGA 0 and VGA 1;
+- the settings of `config.ini` other than the ROMs and the timing;
 - **Look ahead** of the adaptive anti-flicker modes (see [View menu](view.md)).

@@ -305,8 +305,9 @@ void xNxRegsPage::draw(Computer* comp) {
 	static const char* const chips[4] = {"YM", "AY", "ZXN-8950", "AYs held in reset"};
 	list->put(g, "06", {"06", "Peripheral 2", hx(v), nx_join({chips[v & 3], nx_bits(v, p06Bits, "")})});
 	v = rd(0x07);
-	list->put(g, "07", {"07", "CPU speed", hx(v), QString("%0 MHz%1").arg(speedNames[(v >> 4) & 3])
-		.arg(((v >> 4) & 3) != (v & 3) ? QString(", %0 asked").arg(speedNames[v & 3]) : QString())});
+	list->put(g, "07", {"07", "CPU speed", hx(v), QString("%0 MHz%1%2").arg(speedNames[(v >> 4) & 3])
+		.arg(((v >> 4) & 3) != (v & 3) ? QString(", %0 asked").arg(speedNames[v & 3]) : QString())
+		.arg((v & 4) ? ", faster Z80" : "")});
 	v = rd(0x08);
 	list->put(g, "08", {"08", "Peripheral 3", hx(v), nx_join({(v & 0x80) ? "7FFD open" : "7FFD locked", (v & 0x20) ? "ACB" : "ABC",
 		nx_bits(v, p08Bits, "")})});
@@ -1227,24 +1228,45 @@ static QString dma_port(int adr, int io, int mode, int len) {
 	return QString("%0, %1, %2 cycles").arg(io ? "i/o" : "memory").arg(modes[mode & 3]).arg(cyc[len & 3]);
 }
 
+// a zxnDDMA address: six digits past the MMU, else what the cpu's side sees
+static QString dma_adr(const nxDdma& X, int hi, int adr) {
+	return (X.flags & NXX_PHYS) ? gethex6(((hi << 16) | adr) & 0x3fffff) : gethexword(adr);
+}
+
 void xNxDmaPage::draw(Computer* comp) {
 	nxDma& D = comp->next->dma;
+	nxDdma& X = comp->next->ddma;		// flags and high bytes 0 but on a KS3
+	int ks3 = comp->next->ks3;
 	list->begin();
 	QString g = "Set up";
-	list->put(g, "port", {D.zmode ? "0B" : "6B", "Port", "", D.zmode ? "Z80 DMA" : "zxnDMA"});
+	list->put(g, "port", {D.zmode ? "0B" : "6B", "Port", "", D.zmode ? "Z80 DMA" : ks3 ? "zxnDDMA" : "zxnDMA"});
 	list->put(g, "dir", {"WR0", "Direction", "", D.dirAB ? "A > B" : "B > A"});
-	list->put(g, "a", {"WR0/1", "Port A", gethexword(D.startA), dma_port(D.startA, D.ioA, D.modeA, D.lenA)});
-	list->put(g, "b", {"WR4/2", "Port B", gethexword(D.startB), dma_port(D.startB, D.ioB, D.modeB, D.lenB)});
+	list->put(g, "a", {"WR0/1", "Port A", dma_adr(X, X.extA, D.startA), dma_port(D.startA, D.ioA, D.modeA, D.lenA)});
+	list->put(g, "b", {"WR4/2", "Port B", dma_adr(X, X.extB, D.startB), dma_port(D.startB, D.ioB, D.modeB, D.lenB)});
 	list->put(g, "len", {"WR0", "Length", gethexword(D.blen), QString("%0 bytes").arg(D.blen)});
 	static const char* const r4[4] = {"byte", "continuous", "burst", "?"};
 	list->put(g, "mode", {"WR4/5", "Mode", "", nx_join({r4[D.r4mode & 3], D.restart ? "restarts" : "", D.ceWait ? "CE/WAIT" : ""})});
 	list->put(g, "pre", {"WR2", "Prescaler", hx(D.presc), D.presc ? QString::number(D.presc) : "none"});
+	if (ks3) {
+		g = "zxnDDMA";
+		list->put(g, "fl", {"DF", "Flags", hx(X.flags), nx_join({(X.flags & NXX_PHYS) ? "past the MMU" : "", (X.flags & NXX_2D) ? "rows" : "",
+			(X.flags & NXX_SKIP) ? "transparent" : "", (X.flags & NXX_FILL) ? "fill" : "",
+			(X.flags & NXX_XY) ? ((X.flags & NXX_HIDDEN) ? "B from X, Y of NR 13" : "B from X, Y of NR 12") : ""}, "-")});
+		list->put(g, "ext", {"D7, DB", "High bytes", hx(X.extA) + " " + hx(X.extB), "A, B"});
+		list->put(g, "rowl", {"E3", "Row length", gethexword(X.rowLen), QString("%0 bytes").arg(X.rowLen ? X.rowLen : 1)});
+		list->put(g, "rows", {"E7", "Rows", gethexword(X.rows), QString::number(X.rows ? X.rows : 1)});
+		list->put(g, "strs", {"EB", "Source stride", gethexword(X.strS), QString::number(X.strS)});
+		list->put(g, "strd", {"EF", "Dest. stride", gethexword(X.strD), QString::number(X.strD)});
+		list->put(g, "tr", {"F3", "Transparent", hx(X.tr), ""});
+		list->put(g, "fill", {"F7", "Fill", hx(X.fill), ""});
+	}
 	g = "State";
 	list->put(g, "run", {"", "Running", "", (D.seq != 0) ? (D.busak ? "yes, holds the bus" : "yes, asks for the bus") : "no"});
 	list->put(g, "st", {"RR0", "Status", "", nx_join({D.T ? "a byte moved" : "", D.E ? "" : "block ended"}, "-")});
-	list->put(g, "src", {"", "Source", gethexword(D.src), ""});
-	list->put(g, "dst", {"", "Destination", gethexword(D.dst), ""});
+	list->put(g, "src", {"", "Source", dma_adr(X, X.srcX, D.src), ""});
+	list->put(g, "dst", {"", "Destination", dma_adr(X, X.dstX, D.dst), ""});
 	list->put(g, "cnt", {"", "Counter", gethexword(D.counter), ""});
+	if (ks3) list->put(g, "row", {"", "Row", QString::number(X.row), QString("byte %0").arg(X.col)});
 	list->put(g, "wr", {"", "Writes", "", D.wrSeq ? "waiting for the rest of a register" : "-"});
 	list->finish();
 }

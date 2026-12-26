@@ -554,6 +554,12 @@ static const szxField fld_next[] = {
 	FLDEND
 };
 
+// ...and what only the KS3 has
+static const szxField fld_next_ks3[] = {
+	FLD(xNextState, ddma),
+	FLDEND
+};
+
 // The machine's clock: what comp_ns() counts from, so that the ns every device is
 // handed after a load fall where they fell before it (the double they are worked out
 // in rounds by the distance from the base). The Next's times count from when the
@@ -984,7 +990,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	// after COMP, which sets the turbo (and so the clock's rate) on a load; before
 	// VID, which the board's raster layout would undo
 	if (ext_is_next(comp))
-		rec_fields(b, XR_NEXT, comp->next, fld_next);
+		rec_fields2(b, XR_NEXT, comp->next, fld_next, comp->next->ks3 ? fld_next_ks3 : NULL);
 	rec_fields(b, XR_NCLK, comp, fld_nclk);
 	if (ext_is_next(comp)) {
 		rec_fields(b, XR_RTC, comp->rtc, fld_rtc);
@@ -1493,7 +1499,7 @@ int szx_ext_hardware(const unsigned char* file, size_t len) {
 	if (!ext) return SNAP_HW_UNKNOWN;
 	ext_mach(ext, extlen, core, sizeof(core), NULL, 0);
 	HardWare* hw = core[0] ? findHardware(core) : NULL;
-	return hw ? SNAP_HW_CORE + hw->id : SNAP_HW_UNKNOWN;
+	return hw ? SNAP_HW_CORE + hw_snap_id(hw) : SNAP_HW_UNKNOWN;
 }
 
 void szx_machine_of(const char* name, char* id, size_t idsize) {
@@ -1536,12 +1542,14 @@ static void* ext_take_head(const void* obj, size_t head, const szxField* tab, co
 #define EXT_TAKE(type, obj, tab, p, n) \
 	type tmp_; memcpy(&tmp_, (obj), sizeof(type)); fld_get(&tmp_, (tab), (p), (n));
 
-static void ext_cpu_into(CPU* cpu, const unsigned char* p, size_t n) {
+// fast: the board has the Next's flgFAST
+static void ext_cpu_into(CPU* cpu, const unsigned char* p, size_t n, int fast) {
 	EXT_TAKE(CPU, cpu, fld_cpu, p, n)
 	int i;
 	memcpy(cpu->regs, tmp_.regs, sizeof(cpu->regs));
 	for (i = 0; cpu_state_flags[i] >= 0; i++)
 		cpu->flags[cpu_state_flags[i]] = tmp_.flags[cpu_state_flags[i]];
+	cpu->flgFAST = fast && tmp_.flgFAST;
 	cpu->intrq = tmp_.intrq;
 	cpu->inten = tmp_.inten;
 }
@@ -1939,7 +1947,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 		if (!same && (xr_slot(id, XR_CHIP, 4) < 0) && (xr_slot(id, XR_FM, 4) < 0) && (id != XR_TS))
 			continue;
 		switch (id) {
-			case XR_CPU: ext_cpu_into(comp->cpu, p, n); break;
+			case XR_CPU: ext_cpu_into(comp->cpu, p, n, ext_is_next(comp) && comp->next->ks3); break;
 			case XR_COMP: ext_comp(comp, p, n); break;
 			case XR_VID: ext_vid(comp, p, n); break;
 			case XR_MAP: ext_map(comp, p, n); break;
@@ -1952,6 +1960,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 					int vmode = comp->next->vmode;
 					comp->next->v.live = NXV_LIVE_ANEW;	// left so: the file's nxVideo is of another size
 					fld_get(comp->next, fld_next, p, n);
+					if (comp->next->ks3) fld_get(comp->next, fld_next_ks3, p, n);
 					next_snap_loaded(comp, vmode);
 				}
 				break;
@@ -2052,7 +2061,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				if (comp->gs && comp->gs->enable) ext_gs(comp->gs, p, n);
 				break;
 			case XR_GSCPU:
-				if (comp->gs && comp->gs->enable && !gsOther) ext_cpu_into(comp->gs->cpu, p, n);
+				if (comp->gs && comp->gs->enable && !gsOther) ext_cpu_into(comp->gs->cpu, p, n, 0);
 				break;
 			case XR_GSRAM:
 				if (comp->gs && comp->gs->enable && !gsOther) ext_gs_ram(comp->gs, p, n);

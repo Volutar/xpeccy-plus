@@ -871,7 +871,7 @@ void nprE2(CPU* cpu) {
 
 // e3	ex (sp),hl	4 3rd 4rd 3wr 5wr	wz = hl
 void nprE3(CPU* cpu) {
-	cpu->tmpw = z80_pop(cpu); z80_wait(cpu, cpu->regSP - 1, 1);	// 3,3+1
+	cpu->tmpw = z80_pop(cpu); z80_wait_kept(cpu, cpu->regSP - 1, 1);	// 3,3+1
 	z80_push(cpu, cpu->regHL); z80_wait(cpu, cpu->regSP, 2);	// 3,3+2
 	cpu->regHL = cpu->tmpw;
 	cpu->regWZ = cpu->regHL;

@@ -42,7 +42,7 @@ NP_SUM_RE = re.compile(r"^np: checksum (\w+)", re.M)
 
 HOWS = ("auto", "open", "boot")
 OPTS = ("cfg", "mac", "nvram", "sd", "hdd", "put", "keys", "eeprom", "card1", "card2", "cardimg1", "cardimg2",
-        "romfile", "sdimg", "sys")
+        "romfile", "sdimg", "sys", "home")
 PINNED = 946684800  # 2000-01-01: a folder card's FAT carries the host mtimes
 
 
@@ -213,6 +213,11 @@ def run_case(case, app, corpus, shots, timeout):
             cmd += set_up(case, corpus, cfg, Path(tmp))
         except OSError as e:
             return case, {"error": f"setup: {e}"}, 0.0
+        if ("home", "copy") in case.opts:
+            home = Path(tmp) / f"home-{image.parent.name}"
+            shutil.copytree(image.parent, home)
+            pin(home)
+            image = home / image.name
         if case.how == "auto":
             cmd += ["--autostart", str(image)]
         elif case.how == "open":

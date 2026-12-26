@@ -6,9 +6,10 @@
 ![The ZX Next panel in its own window](images/dbg-next-regs.png)
 
 The **ZX Next** panel shows what the hardware of the ZX Spectrum Next is set to. It is
-there only on the **ZX Spectrum Next**, on a tab beside **Breakpoints**, and has seven
-tabs: **Registers**, **Sprites**, **Copper**, **Layers**, **Tilemap**, **Palette** and
-**DMA**. A value that has changed since the last step is in the **Changed** color.
+there only on the **ZX Spectrum Next** and the **ZX Spectrum Next KS3**, on a tab beside
+**Breakpoints**, and has seven tabs: **Registers**, **Sprites**, **Copper**, **Layers**,
+**Tilemap**, **Palette** and **DMA**. A value that has changed since the last step is in the
+**Changed** color.
 
 Like the ZX Evo panel, it moves into a separate window, **ZX Next**, when you click
 {icon}`display` **Show in its own window**. The window follows the machine while it runs
@@ -83,6 +84,8 @@ that use it.
 ## DMA
 
 The **DMA** tab shows the DMA. Under **Set up** are the port it was written through (Z80
-DMA or zxnDMA), the direction, ports A and B, the length, the mode and the prescaler. Under
+DMA or zxnDMA), the direction, ports A and B, the length, the mode and the prescaler. On a
+**ZX Spectrum Next KS3** the **zxnDDMA** group follows: its flags, the high bytes of the
+addresses, the row length and the rows, the strides, the transparent value and the fill. Under
 **State** are whether it runs and holds the bus, its status, the source, destination and
 counter now, and whether a register is half written.

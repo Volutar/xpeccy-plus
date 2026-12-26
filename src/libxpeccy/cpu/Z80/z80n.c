@@ -174,12 +174,17 @@ static void n_edAB(CPU* cpu) {
 	cpu->regHL--;
 }
 
-// a block instruction going round again: five more ticks with adr on the bus,
-// and the flags stay those of the step (no PC-derived bits as on a Zilog)
-static void n_repeat(CPU* cpu, int adr) {
+// a block instruction goes round again
+static void n_rewind(CPU* cpu) {
 	cpu->regPC -= 2;
-	z80_wait(cpu, adr, 5);
 	cpu->regWZ = cpu->regPC + 1;
+}
+
+// ...with five more ticks and adr on the bus; the flags stay those of the step (no
+// PC-derived bits as on a Zilog)
+static void n_repeat(CPU* cpu, int adr) {
+	n_rewind(cpu);
+	z80_wait(cpu, adr, 5);
 }
 
 static void n_edB2(CPU* cpu) {n_edA2(cpu); if (cpu->regB) n_repeat(cpu, cpu->regHL - 1);}
@@ -294,9 +299,9 @@ static void n_add_bc_a(CPU* cpu) {cpu->regBC += cpu->regA; cpu->flgC = 0; cpu->f
 static unsigned short n_imm16x(CPU* cpu) {
 	xpair p;
 	p.l = z80_mrd(cpu, cpu->regPC++);
-	z80_wait(cpu, cpu->regPC - 1, 1);
+	z80_wait_kept(cpu, cpu->regPC - 1, 1);
 	p.h = z80_mrd(cpu, cpu->regPC++);
-	z80_wait(cpu, cpu->regPC - 1, 1);
+	z80_wait_kept(cpu, cpu->regPC - 1, 1);
 	return p.w;
 }
 
@@ -431,7 +436,7 @@ static void n_ldpirx(CPU* cpu) {
 	} else {
 		z80_mrd(cpu, cpu->regDE);
 	}
-	z80_wait(cpu, cpu->regDE, 2);
+	z80_wait_kept(cpu, cpu->regDE, 2);
 	cpu->regDE++;
 	cpu->regBC--;
 	unsigned char f = cpu->regB | v;
@@ -441,7 +446,10 @@ static void n_ldpirx(CPU* cpu) {
 	cpu->flgF3 = !!(f & 8);
 	cpu->flgPV = !!cpu->regBC;
 	cpu->flgN = 0;
-	if (cpu->regBC) n_repeat(cpu, cpu->regPC);
+	if (cpu->regBC) {
+		z80_wait_kept(cpu, cpu->regPC, 5);
+		n_rewind(cpu);
+	}
 }
 
 // ED A5 ldws	4 4 3rd 3wr: (DE) = (HL), L+1 in its page, D+1, F as add D,1

@@ -10,6 +10,10 @@
 
 enum {NXT_48 = 0, NXT_128, NXT_P3, NXT_PENT};
 
+// The key of a byte of memory, for the picture's write log and the debugger: its offset in the
+// SRAM image, or from here on its offset in NX.shadow[]
+#define NXV_SHADOW	0x200000
+
 // zxula_timing.vhd, per machine timing
 typedef struct {
 	int L;			// dots per line (c_max_hc + 1)
@@ -207,6 +211,8 @@ int nx_uart_in(Computer*, int, long long);
 int nx_dma_bus_rd(Computer*, int, int);
 void nx_dma_bus_wr(Computer*, int, int, int, long long);
 int nx_dma_waits(Computer*, int, int, int, int, long long);
+int nx_dma_phys_rd(Computer*, int, int);
+void nx_dma_phys_wr(Computer*, int, int, int);
 void nx_dma_stretch(Computer*, int);
 
 // the sprites (zxnext_spr.c)

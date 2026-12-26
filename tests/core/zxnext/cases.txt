@@ -1,0 +1,7 @@
+# The Next bench's program. ddmakit measures what a Next's core does at 28 MHz and with
+# its DMA; without BENCH it is a .nex for a real machine, which saves its screen and raw
+# data on the card. Its text and data here are the bench's (ks3.c).
+#
+#   bin  <file in bin/>  <source in asm/>  [DEF=VALUE ...]   how mkbins.py assembles it
+
+bin  ddmakit.bin  ddmakit.asm  BENCH=1
