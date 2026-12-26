@@ -18,7 +18,9 @@
 #include <QLabel>
 #include <QWidgetAction>
 #include <QFileInfo>
+#include <QStyleOption>
 #include <QStyleOptionSlider>
+#include <QVBoxLayout>
 #include <QThread>
 #include <QDir>
 #include <QToolTip>
@@ -166,11 +168,148 @@ class xToolBar : public QToolBar {
 		int dropX = -1;
 };
 
+enum {SB_NAME = 0, SB_LIGHT, SB_TAIL};		// the machine's name; the lights; netplay, Aa, the clock, the rate
+
+#define SB_GAP	6	// between two things of the bar: QStatusBar's own
+#define SB_EDGE	2	// and before the first
+#define SB_ICON	16
+#define SB_PAD	4	// a light and its text: at both sides of the two
+#define SB_NEAR	3	// and between them
+
+// One row, or two in a narrow window: the name and the tail over the lights.
+// One row is QStatusBar's own layout. Two rows are a single widget in it, so a message hides
+// both and takes the whole bar. The height stays: QStatusBar counts hidden widgets too.
 class xStatusBar : public QStatusBar {
 	public:
 		xStatusBar(QWidget* p) : QStatusBar(p) {}
 		QSize sizeHint() const override {return QSize(0, QStatusBar::sizeHint().height());}
 		QSize minimumSizeHint() const override {return QSize(0, QStatusBar::minimumSizeHint().height());}
+		void put(QWidget* w, int part);		// in the order of the one row, the name first
+		int rows() const {return box ? 2 : 1;}
+		bool setRows(int n);		// true if there were not as many
+		void setLightGap(int px) {if (low && (low->spacing() != px)) low->setSpacing(px);}
+	protected:
+		void paintEvent(QPaintEvent*) override;
+		void showEvent(QShowEvent* ev) override {
+			QStatusBar::showEvent(ev);
+			underMessage();
+		}
+	private:
+		void underMessage();
+		struct xItem {QWidget* wid; int part;};
+		void addOne(const xItem&);
+		QList<xItem> items;
+		QWidget* room = nullptr;	// one row: what is free between the name and the lights
+		QWidget* box = nullptr;		// two rows
+		QHBoxLayout* low = nullptr;
+};
+
+void xStatusBar::addOne(const xItem& it) {
+	if (it.part != SB_NAME) {
+		addPermanentWidget(it.wid);
+		return;
+	}
+	addWidget(it.wid);
+	room = new QWidget;
+	addWidget(room, 1);
+}
+
+void xStatusBar::put(QWidget* w, int part) {
+	items.append({w, part});
+	addOne(items.last());
+}
+
+// What a message covers is hidden as QStatusBar hides it, so the message's end shows it again.
+// QStatusBar does it only as the message comes, and only in a bar on the screen
+void xStatusBar::underMessage() {
+	if (currentMessage().isEmpty()) return;
+	for (QWidget* w : box ? QList<QWidget*>{box} : QList<QWidget*>{items[0].wid, room}) {
+		w->hide();
+		w->setAttribute(Qt::WA_WState_ExplicitShowHide, false);
+	}
+}
+
+bool xStatusBar::setRows(int n) {
+	if (n == rows()) return false;
+	QList<bool> shown;
+	for (const xItem& it : items)
+		shown << ((it.part == SB_NAME) || !it.wid->isHidden());		// the name: only a message hides it
+	if (n == 2) {
+		for (const xItem& it : items) removeWidget(it.wid);
+		removeWidget(room);
+		delete room;
+		room = nullptr;
+		box = new QWidget;
+		// the styles give a plain widget a ground of its own, a patch on the bar's
+		box->setObjectName("sbRows");
+		box->setStyleSheet("#sbRows, #sbRows > QWidget {background: transparent;}");
+		QVBoxLayout* col = new QVBoxLayout(box);
+		col->setContentsMargins(0, 0, 0, 0);
+		col->setSpacing(2);
+		QHBoxLayout* top = new QHBoxLayout;
+		low = new QHBoxLayout;
+		// the lights' row has no text with no tape and no drives: as high as with one
+		const int high = std::max(SB_ICON, items[0].wid->sizeHint().height());
+		for (QHBoxLayout* row : {top, low}) {
+			row->setSpacing(0);		// the tail's texts have spaces round them
+			row->addStrut(high);
+			col->addLayout(row);
+		}
+		low->addStretch(1);
+		for (const xItem& it : items) {
+			(it.part == SB_LIGHT ? low : top)->addWidget(it.wid);
+			if (it.part == SB_NAME) top->addStretch(1);
+		}
+	} else {
+		QWidget* was = box;
+		removeWidget(box);
+		box = nullptr;
+		low = nullptr;
+		for (const xItem& it : items) addOne(it);
+		delete was;
+	}
+	for (int i = 0; i < items.size(); i++) items[i].wid->setVisible(shown[i]);
+	// added last, at its full height: if it grew later, QStatusBar would show it over a message
+	if (box) addWidget(box, 1);
+	underMessage();
+	updateGeometry();
+	return true;
+}
+
+// QStatusBar says a message in one line: over two rows it is wrapped. The margins are
+// QStatusBar's, as it repaints no more than that for the next message
+void xStatusBar::paintEvent(QPaintEvent* ev) {
+	if (!box || currentMessage().isEmpty()) {
+		QStatusBar::paintEvent(ev);
+		return;
+	}
+	QPainter pnt(this);
+	QStyleOption opt;
+	opt.initFrom(this);
+	style()->drawPrimitive(QStyle::PE_PanelStatusBar, &opt, &pnt, this);
+	pnt.setPen(palette().windowText().color());
+	pnt.drawText(rect().adjusted(6, 0, -12, 0), Qt::AlignLeading | Qt::AlignVCenter | Qt::TextWordWrap, currentMessage().trimmed());
+}
+
+// The machine's name: the one text of the bar that gives way, ending in dots
+class xNameLabel : public QLabel {
+	public:
+		bool cut() const {return width() < sizeHint().width();}
+		QSize minimumSizeHint() const override {
+			QSize sz = QLabel::minimumSizeHint();
+			return QSize(std::min(sz.width(), fontMetrics().horizontalAdvance("ZX...")), sz.height());
+		}
+	protected:
+		void paintEvent(QPaintEvent* ev) override {
+			if (!cut()) {
+				QLabel::paintEvent(ev);
+				return;
+			}
+			QPainter pnt(this);
+			const QRect rc = contentsRect();
+			style()->drawItemText(&pnt, rc, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, palette(), isEnabled(),
+				fontMetrics().elidedText(text(), Qt::ElideRight, rc.width()), foregroundRole());
+		}
 };
 
 // A folder read that goes on for seconds holds the window: the bar says so first, painted
@@ -602,15 +741,13 @@ void MainWin::initBars() {
 	slowBar = sb;
 	vfat_scan_notify(folder_slow);
 	sb->setSizeGripEnabled(false);
-	sbMachine = new QLabel;
+	sbMachine = new xNameLabel;
 	sbMachine->setTextFormat(Qt::PlainText);	// a netplay host's name is the host's text
 	sbClock = new QLabel;
 	sbFps = new QLabel;
-	// the name opens the Model menu; only the name, not the bar beside it
-	sbMachine->setToolTip("Choose model");
+	// the name opens the Model menu; only the name, not the bar beside it (the tip is updateStatus()'s)
 	sbMachine->installEventFilter(this);
-	sb->addWidget(sbMachine);
-	sb->addWidget(new QWidget, 1);
+	sb->put(sbMachine, SB_NAME);
 	// tape and drives in one set: dim with nothing in, gray with something, green reading, red
 	// writing, a drive's motor or head yellow
 	sbPix[SB_TAPE_EMPTY] = sb_tint(":/images/tapeGreen.png", QColor(170, 170, 170), 0.45);
@@ -640,18 +777,19 @@ void MainWin::initBars() {
 	sbPix[SB_NET_DIRECT] = sb_dot(QColor(60, 190, 60));
 	sbPix[SB_NET_RELAY] = sb_dot(QColor(230, 170, 40));
 	// a light and what it is about, side by side; the pair takes the clicks
-	auto pair = [this, sb](QLabel* text, QLabel* icon) {
+	auto pair = [this, sb](QLabel* text, QLabel* icon, int part = SB_LIGHT) {
 		QWidget* box = new QWidget;
 		QHBoxLayout* lay = new QHBoxLayout(box);
-		lay->setContentsMargins(4, 0, 4, 0);
-		lay->setSpacing(3);
+		lay->setContentsMargins(SB_PAD, 0, SB_PAD, 0);
+		lay->setSpacing(SB_NEAR);
 		lay->addWidget(text);
 		lay->addWidget(icon);
 		box->installEventFilter(this);
-		sb->addPermanentWidget(box);
+		sb->put(box, part);
 		return box;
 	};
 	sbTape = new QLabel;
+	sbTape->ensurePolished();		// sbSize() measures its longest text
 	sbTapeIcon = new QLabel;
 	sbTapeBox = pair(sbTapeIcon, sbTape);		// the light first: the count is what follows it
 	// then where the tape stands in the block it plays
@@ -679,9 +817,9 @@ void MainWin::initBars() {
 	sbNetIcon = new QLabel;
 	// as wide as the most it says, so the bar keeps still as the figures change
 	sbNet->ensurePolished();
-	sbNet->setMinimumWidth(sbNet->fontMetrics().horizontalAdvance(">999 ms, loss 100%, D8 "));
+	sbNet->setMinimumWidth(sbNetWidth(false));
 	sbNet->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-	sbNetBox = pair(sbNetIcon, sbNet);
+	sbNetBox = pair(sbNetIcon, sbNet, SB_TAIL);
 	sbNetBox->hide();
 	sbNetBox->setObjectName("sbNetBox");		// for the control port's tests
 	sbNetBox->setContextMenuPolicy(Qt::CustomContextMenu);	// the Netplay menu
@@ -691,17 +829,21 @@ void MainWin::initBars() {
 	sbText->ensurePolished();
 	sbText->setFixedWidth(sbText->fontMetrics().horizontalAdvance(" Aa "));
 	sbText->setAlignment(Qt::AlignCenter);
-	sb->addPermanentWidget(sbText);
+	sb->put(sbText, SB_TAIL);
 	// as wide as the longest they can say, or every change of clock or rate
 	// would shift the lights to their left
 	auto fixed = [sb](QLabel* lab, const char* longest) {
 		lab->ensurePolished();
 		lab->setMinimumWidth(lab->fontMetrics().horizontalAdvance(longest));
 		lab->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-		sb->addPermanentWidget(lab);
+		sb->put(lab, SB_TAIL);
 	};
 	fixed(sbClock, " 88.888 MHz ");
 	fixed(sbFps, " 8888.8 fps ");
+	sbFpsWidth = sbFps->minimumWidth();
+	// their pictures come later, and sbSize() asks for the widths before that
+	for (QLabel* icon : {sbCardIcon, sbDiskIcon[0], sbDiskIcon[1], sbDiskIcon[2], sbDiskIcon[3], sbJoyIcon, sbMouseIcon})
+		icon->setMinimumWidth(SB_ICON);
 	frame->setStatusBar(sb);
 	updateStatus();
 	cutTexts();
@@ -805,6 +947,67 @@ void MainWin::tbAuto() {
 	if (fsToolBox && fsToolBox->isVisible()) fsPlace();
 	if ((toolBar->iconSize().width() != was) && !conf.vid.fullScreen)
 		updateWindow();
+}
+
+// What the machine has, in the status bar: its name, its drives, its card
+void MainWin::sbFitted() {
+	Computer* comp = conf.zx;
+	const xMachine* mac = xm_find(conf.macId);
+	sbMachine->setText(mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString());
+	for (int i = 0; i < 4; i++)
+		sbDiskBox[i]->setVisible(comp->dif->flp[i]->fitted && (comp->dif->cfg != DIF_NONE));
+	sbCardBox->setVisible(comp_has_sd(comp) || comp->div->model);
+	const bool joy = (comp->joy->type == XJ_KEMPSTON);
+	sbJoyIcon->setVisible(joy);
+	sbMouseIcon->setVisible(comp->mouse->enable);
+	sbInputBox->setVisible(joy || comp->mouse->enable);
+}
+
+// netplay's figures, the ping alone where there is no room for the rest
+int MainWin::sbNetWidth(bool brief) {
+	return sbNet->fontMetrics().horizontalAdvance(brief ? ">999 ms " : ">999 ms, loss 100%, D8 ");
+}
+
+// One row while it holds the most this machine can say, else two; true if that changed.
+// What is in the drives and netplay do not count: the window's height would change with them
+bool MainWin::sbSize(int width) {
+	xStatusBar* sb = static_cast<xStatusBar*>(statusBar);
+	sbFitted();
+	const int around = SB_PAD + SB_ICON + SB_NEAR + SB_PAD;		// a light, without its text
+	const int bar = SB_NEAR + sbTapeBar->width();
+	int lights = around + sbTape->fontMetrics().horizontalAdvance("999/999") + 1 + bar;
+	int gaps = 0;
+	for (QWidget* box : {sbCardBox, sbDiskBox[0], sbDiskBox[1], sbDiskBox[2], sbDiskBox[3], sbInputBox}) {
+		if (box->isHidden()) continue;
+		lights += box->sizeHint().width();
+		gaps++;
+	}
+	// VSync's word by its setting, not by the lock, which comes and goes
+	const int fps = std::max(sbFpsWidth, conf.vid.vsync ? sbFps->fontMetrics().horizontalAdvance(" 888.8 fps, VSync ") : 0);
+	const int top = SB_EDGE + sbMachine->sizeHint().width() + sbText->minimumWidth() + sbClock->minimumWidth() + fps;
+	// five gaps more: after the name, after the free room, and before Aa, the clock and the rate
+	const int one = top + lights + (gaps + 5) * SB_GAP;
+	const int net = around + sbNetWidth(false);
+	const bool two = (one > width);
+	const bool turned = sb->setRows(two ? 2 : 1);
+	// two rows too narrow as well: the gaps go first, then the tape's progress
+	int free = width - SB_EDGE - lights;
+	sbBarRoom = !two || (free >= 0);
+	if (!sbBarRoom) free += bar;
+	sb->setLightGap(gaps ? qBound(0, free / gaps, SB_GAP) : 0);
+	sbNetBrief = (two ? top : one + SB_GAP) + net > width;
+	const int netWidth = sbNetWidth(sbNetBrief);
+	if (sbNet->minimumWidth() != netWidth) {
+		sbNet->setMinimumWidth(netWidth);
+		sbNet->setText(sbNetBrief ? sbNetText.section(',', 0, 0) : sbNetText);
+	}
+	return turned;
+}
+
+// Looked at again: another machine, a drive more, another font. The window follows the height.
+// Options sets fullscreen before the bar is hidden: updateWindow sees to it then
+void MainWin::sbAuto() {
+	if (!conf.vid.fullScreen && sbSize(winFit ? width() : drawRoomW)) updateWindow();
 }
 
 // the list as the user left it, and the bar rebuilt from it
@@ -1202,12 +1405,16 @@ void MainWin::diskIconShow(int drv) {
 void MainWin::updateStatus() {
 	if (!statusBar->isVisible()) return;
 	Computer* comp = conf.zx;
-	const xMachine* mac = xm_find(conf.macId);
-	sbMachine->setText(mac ? QString::fromLocal8Bit(mac->name.c_str()) : QString());
+	sbAuto();
+	QString nameTip = "Choose model";
+	if (static_cast<xNameLabel*>(sbMachine)->cut()) nameTip = plainTip(sbMachine->text() + "\n" + nameTip);
+	if (sbMachine->toolTip() != nameTip) sbMachine->setToolTip(nameTip);
 	sbClock->setText(QString(" %0 MHz ").arg(xspeed_clock(), 0, 'g', 4));
 	// VSync said while it holds the machine to the display's rate
 	sbFps->setText(conf.emu.pause ? QString(" paused ") : QString(" %0 fps%1 ").arg(conf.vid.curfps, 0, 'f', 1)
 		.arg(pacing_locked() ? ", VSync" : ""));
+	const int fpsWidth = std::max(sbFpsWidth, sbFps->sizeHint().width());	// never cut: the name gives way
+	if (sbFps->minimumWidth() != fpsWidth) sbFps->setMinimumWidth(fpsWidth);
 	// gray while the last picture had no text redrawn
 	const bool textOn = conf.vid.smallText != STXT_OFF;
 	sbText->setText(textOn ? QString("Aa") : QString());
@@ -1226,7 +1433,7 @@ void MainWin::updateStatus() {
 	// a tape played out stands past its last block (tapNextBlock)
 	bool inBlock = got && !tape->rec && (tape->block < tape->blkCount);
 	sbTape->setVisible(got);
-	sbTapeBar->setVisible(got);
+	sbTapeBar->setVisible(got && sbBarRoom);
 	if (got)
 		sbTape->setText(QString("%0/%1").arg(qMin(tape->block + 1, tape->blkCount)).arg(tape->blkCount));
 	if (inBlock) {
@@ -1241,7 +1448,6 @@ void MainWin::updateStatus() {
 	bool out = comp->dif->out;
 	for (int i = 0; i < 4; i++) {
 		Floppy* flp = comp->dif->flp[i];
-		sbDiskBox[i]->setVisible(flp->fitted && (comp->dif->cfg != DIF_NONE));
 		sbDisk[i]->setEnabled(!out);
 		diskIconShow(i);
 		QString tip = out ? QString("Unavailable while divMMC is enabled")
@@ -1249,7 +1455,6 @@ void MainWin::updateStatus() {
 		if (sbDiskBox[i]->toolTip() != tip) sbDiskBox[i]->setToolTip(tip);
 	}
 	bool slot = comp_has_sd(comp);
-	sbCardBox->setVisible(slot || comp->div->model);
 	if (slot || comp->div->model) {
 		if (cardLight != sbCardShown) {
 			sbCardIcon->setPixmap(sbPix[cardLight]);
@@ -1280,8 +1485,7 @@ void MainWin::updateStatus() {
 		if (sbCardBox->toolTip() != tip) sbCardBox->setToolTip(tip);
 	}
 	// lit if the machine read it since the last look
-	auto light = [this](QLabel* icon, bool fitted, bool& seen, int& shown, int idle) {
-		icon->setVisible(fitted);
+	auto light = [this](QLabel* icon, bool& seen, int& shown, int idle) {
 		int st = seen ? idle + 1 : idle;
 		seen = false;
 		if (st != shown) {
@@ -1303,8 +1507,8 @@ void MainWin::updateStatus() {
 	};
 	bool joy = (comp->joy->type == XJ_KEMPSTON);
 	bool mouse = comp->mouse->enable;
-	bool joyRead = light(sbJoyIcon, joy, joySeen, sbJoyShown, SB_JOY_IDLE);
-	bool mouseRead = light(sbMouseIcon, mouse, mouseSeen, sbMouseShown, SB_MOUSE_IDLE);
+	bool joyRead = light(sbJoyIcon, joySeen, sbJoyShown, SB_JOY_IDLE);
+	bool mouseRead = light(sbMouseIcon, mouseSeen, sbMouseShown, SB_MOUSE_IDLE);
 	if (joy) {
 		QStringList players;
 		xGamepad* pads[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
@@ -1322,5 +1526,4 @@ void MainWin::updateStatus() {
 		if (grabMice) grab << (mouseHeld() ? "Grabbed" : "Grabbed, freed on pause");
 		tell(sbMouseIcon, "Kempston mouse", mouseRead, grab);
 	}
-	sbInputBox->setVisible(joy || mouse);
 }

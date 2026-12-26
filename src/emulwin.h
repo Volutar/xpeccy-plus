@@ -767,6 +767,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QLabel* sbNet = nullptr;
 		QLabel* sbNetIcon = nullptr;
 		QWidget* sbNetBox = nullptr;
+		QString sbNetText;		// all of it, whatever there is room for
+		bool sbNetBrief = false;	// the ping alone
+		int sbFpsWidth = 0;		// without VSync's word
+		bool sbBarRoom = true;		// the tape's progress has its place
 		std::atomic<bool> netDue{false};	// an update is on its way to the GUI thread
 		unsigned netNotes = 0;			// the notes shown so far
 		unsigned netScreen = 0;			// the lines over the picture shown so far
@@ -993,6 +997,10 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QTimer volTimer;
 		void volumeChanged();
 		void updateStatus();
+		void sbFitted();
+		int sbNetWidth(bool brief);
+		bool sbSize(int width);
+		void sbAuto();
 		void cutTexts();
 		void cutText(const xCutAct& cut);
 		void initMenuBar();

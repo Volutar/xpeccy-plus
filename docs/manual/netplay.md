@@ -290,9 +290,10 @@ side gets them in time. Hold the mouse over the light to see everyone with its p
 path (a navigator or an observer marked so), and in a game the packets sent again, the delay, the frames run again a second, how
 often in the last minute the game waited for the others' presses, and **Resyncs**: how many
 times the machines were found apart and the host's went to the guest again. Right-click the
-light for the **Netplay** menu. A player joining
+light for the **Netplay** menu. In a narrow window the light may show only the ping; the rest
+is in the tip. A player joining
 or leaving shows briefly over the picture; other news of the session, at the left of the
-status bar.
+status bar, or across all of it when it has two rows.
 
 ## When it does not connect
 
