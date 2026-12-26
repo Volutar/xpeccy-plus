@@ -12,6 +12,7 @@
 #include "xcore/siblings.h"
 #include "xcore/sysnext.h"
 #include "xcore/npsync.h"
+#include "xcore/npcard.h"
 #include "xcore/szxmount.h"
 #include "xcore/pathways.h"
 #include "xcore/xthread.h"
@@ -677,24 +678,35 @@ static QString nex_system_above(const QString& folder, const QString& sys) {
 
 // The folder goes with the program for what it reads beside it (res/, data/ and the like),
 // but not a collection: one of more entries than PIN_MAX puts the program's file on alone, and
-// on opening one of more bytes than PIN_BYTES, which leaves room for System/Next (about 100 MB)
-// in the 256 MB netplay sends (NPC_PARTS_MAX). A snapshot's whole folder stays whole
+// on opening one of more bytes than pin_bytes(). A snapshot's whole folder stays whole
 #define PIN_MAX		2000
 #define PIN_BYTES	(128LL << 20)
+#define PIN_LEAST	(64LL << 20)		// ...whatever System/Next takes
 
 // why dir's tree is too big to go whole, for the log; empty if it is not. The walk stops at
 // the first limit passed
-static QString pin_huge(const QString& dir, bool bytesToo) {
+static QString pin_huge(const QString& dir, qint64 most) {
 	qint64 bytes = 0;
 	int n = 0;
 	vfat_walk(dir, [&](const vfatEntry& ent) {
 		n++;
-		if (bytesToo && !ent.dir) bytes += ent.size;
-		return (n <= PIN_MAX) && (bytes <= PIN_BYTES);
+		if (!ent.dir) bytes += ent.size;
+		return (n <= PIN_MAX) && (!most || (bytes <= most));
 	});
 	if (n > PIN_MAX) return QString("the folder holds over %0 entries").arg(PIN_MAX);
-	if (bytes > PIN_BYTES) return QString("the folder holds over %0 MB").arg(PIN_BYTES >> 20);
+	if (most && (bytes > most)) return QString("the folder holds over %0 MB").arg(most >> 20);
 	return QString();
+}
+
+// the most a program's folder may hold to go whole beside System/Next in sys: the card stays
+// within the 256 MB netplay sends (NPC_PARTS_MAX), with some left for clusters part full
+static qint64 pin_bytes(const QString& sys) {
+	qint64 left = (NPC_PARTS_MAX - 16LL) << 20;
+	vfat_walk(sys, [&](const vfatEntry& ent) {
+		if (!ent.dir) left -= (ent.size + 4095) & ~4095LL;
+		return left > PIN_LEAST;
+	});
+	return qBound(PIN_LEAST, left, PIN_BYTES);
 }
 
 // dir put on the card as name, whole or with only that file of it (none if empty), and
@@ -923,7 +935,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		bool gone = !there && !alone && !hinf.isDir();
 		if (gone) xlog(XLG_FILE, XLL_WARN, "szx: %s, the program's folder or file, not found", c->pin[0].host);
 		if (!there && (!gone || sys) && card_ask(&asked, ask, sys ? path : QString(), dir)) {
-			QString why = (!alone && !gone) ? pin_huge(dir, false) : QString();
+			QString why = (!alone && !gone) ? pin_huge(dir, 0) : QString();
 			bool cut = alone || gone || !why.isEmpty();
 			// System/Next with nothing of the program's when it is gone: an empty folder in its place
 			bool ok = sys ? xm_next_launch(alone ? file : QFileInfo(dir).fileName(), path, dir, name, cut ? &file : NULL)
@@ -1003,7 +1015,7 @@ static int load_next(Computer* comp, const char* name, int snx) {
 	QString ext = inf.suffix().toLower();
 	QString file = inf.fileName();
 	QString why = ((ext == "sna") || (ext == "z80")) ? QString("a snapshot reads nothing beside it")
-		: pin_huge(inf.absolutePath(), true);
+		: pin_huge(inf.absolutePath(), pin_bytes(sys));
 	int n = 0;
 	if (!xm_next_launch(file, sys, inf.absolutePath(), dir, why.isEmpty() ? NULL : &file, &n, names(dir, false))) {
 		if (res != ERR_OK) return refused();
