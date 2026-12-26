@@ -130,7 +130,7 @@ static void pattern(void) {
 }
 
 static const char* cores[] = {"ZX48", "ZX128", "Plus2A", "Plus3", "Pentagon", "Pentagon1024SL", "Scorpion",
-	"ScorpionTP", "Profi3", "Profi", "ATM2", "Phoenix", "ALF", "Baseconf", "TSConf", "ZXNext", NULL};
+	"ScorpionTP", "Profi3", "Profi", "ATM2", "Phoenix", "ALF", "Baseconf", "TSConf", "ZXNext", "ZXNextKS3", NULL};
 
 int main(void) {
 	printf("== machines\n");

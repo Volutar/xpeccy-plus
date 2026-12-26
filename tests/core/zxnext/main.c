@@ -323,10 +323,12 @@ static int reset_check(void) {
 
 int debugger_check(void);
 int ram_check(void);
+int ks3_check(const char*);
 
 int main(int argc, char** argv) {
 	if ((argc == 2) && !strcmp(argv[1], "--reset")) return reset_check();
 	if ((argc == 2) && !strcmp(argv[1], "--ram")) return ram_check();
+	if ((argc == 3) && !strcmp(argv[1], "--ks3")) return ks3_check(argv[2]);
 	if ((argc == 2) && !strcmp(argv[1], "--switch")) return switch_check();
 	if ((argc == 2) && !strcmp(argv[1], "--debugger")) return debugger_check();
 	if (argc < 3) {

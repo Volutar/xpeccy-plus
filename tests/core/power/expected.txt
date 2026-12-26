@@ -112,6 +112,13 @@ ZXNext: registers: ok
 ZXNext: ULA+ palette, Soundrive: ok
 ZXNext: no NMI held: ok
 ZXNext: SMUC idle, its NVRAM kept: ok
+ZXNextKS3: RAM: ok
+ZXNextKS3: the sound card's RAM and registers, its CPU from #0000: ok
+ZXNextKS3: the divMMC's RAM: ok
+ZXNextKS3: registers: ok
+ZXNextKS3: ULA+ palette, Soundrive: ok
+ZXNextKS3: no NMI held: ok
+ZXNextKS3: SMUC idle, its NVRAM kept: ok
 == pattern
 Pentagon: the pattern over 128K: ok
 Pentagon: zero past it: ok
