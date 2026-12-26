@@ -37,8 +37,8 @@ The menus are described in [Menu bar](menu-bar.md), and the buttons in
 ![The status bar in two rows](images/status-bar-rows.png)
 
 In a narrow window, such as **View > Size > x1**, the bar has two rows: the machine and the
-speed above, the lights below. The number of rows depends on the machine and the width of the
-window, so inserting a tape or a disk does not change the window's height.
+speed above, the lights below. Inserting a tape or a disk does not change the number of rows,
+so the window keeps its height.
 
 **Aa**, before the CPU clock, shows while [Crisp Text](view.md#crisp-text) is on. It is gray
 while no text on the screen is drawn again.
