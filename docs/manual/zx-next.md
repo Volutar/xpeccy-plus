@@ -345,7 +345,7 @@ The ZX Evolution (TSConf) can have the same module on its ZiFi ports (see
 ```
 
 **The clock.** The Next's clock keeps the time it was set to, in `nvram/zxnext.rtc` of
-the settings folder. Until it is set, it shows the computer's time.
+the settings folder (the KS3's in `nvram/zxnext-ks3.rtc`). Until it is set, it shows the computer's time.
 
 ## In the Debugger
 
