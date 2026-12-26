@@ -140,7 +140,11 @@ struct HardWare {
 	// the INT sources on now and their ack bytes, nothing acked (NULL: one floating #FF)
 	cbHwIntVecs intvecs;
 	int intLag;		// cpu ticks from the layout's INT, the pin, to where it is taken (vid_int_place)
+	int board;		// tells cores of one id apart: HWB_* (0: the first one)
 };
+
+// HardWare.board of HW_ZXNEXT
+#define HWB_NEXT_KS3	3	// issue 5, core 3.03.03 (as NR 0F has it)
 typedef struct HardWare HardWare;
 
 typedef struct {
@@ -165,6 +169,9 @@ void hwOut(xPort* ptab, Computer* comp, int port, int val, int mult);
 
 HardWare* findHardware(const char*);
 HardWare* findHardwareId(int);
+// a core as a snapshot's SNAP_HW_CORE + this names it: its id, and its board
+int hw_snap_id(const HardWare*);
+HardWare* findHardwareSnap(int);
 
 // the ZX Evo's clock, BaseConf and TSConf alike (pentevo.c)
 void evo_cmos_adr(Computer*, int);
@@ -235,7 +242,7 @@ void next_snap_loaded(Computer*, int vmode);	// a snapshot put the board back; v
 void nx_dma_snap_check(Computer*);	// after the clock is in: a DMA at work takes up from now
 int next_mmu_get(Computer*, int);
 void next_mmu_set(Computer*, int, int);
-void next_ram_size(Computer*, int size);	// the SRAM fitted, MEM_1M or MEM_2M; the map is the caller's
+void next_ram_size(Computer*, int size);	// the SRAM fitted, MEM_1M, MEM_2M or the KS3's MEM_4M; the map is the caller's
 int next_ram_pages(Computer*);		// 8K RAM pages the cpu reaches: 0x60 on 1 MB, 0xE0 on 2 MB
 int next_cell(int abs, int* page, int* ofs);		// an SRAM image cell's area (CELL_*), page and offset
 int next_cell_abs(int area, int page, int ofs);		// ...and back, -1: no such cell

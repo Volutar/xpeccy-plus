@@ -263,6 +263,7 @@ long long nx_edge(Computer* comp) {
 #define NX_MFRAM	0x016000
 #define NX_ALTROM	0x018000
 #define NX_DIVRAM	0x020000
+#define NX_VIDTOP	0x200000	// layer 2 reaches no further: the KS3's upper 2 MB are the DMA's
 
 static int nx_bram_page(int pg) {
 	return (pg == 0x0a) || (pg == 0x0b) || (pg == 0x0e);
@@ -538,6 +539,11 @@ static int nx_dm_fetch(Computer* comp, int adr) {
 	return NX.dmHeld || (act && (ai || (bt && ni))) || (r3 && ri);
 }
 
+// a cpu read of SRAM or bank 5 waits a clock at 28 MHz; core 3.03 has no such wait
+static inline int nx_wait28(Computer* comp) {
+	return (NX.speed == 3) && !NX.ks3;
+}
+
 static int nx_mrd_in(Computer* comp, int adr);
 static int nx_dmaBus = 0;		// the access is the DMA's: its waits are its own
 
@@ -547,7 +553,7 @@ static int nx_mrd(Computer* comp, int adr, int m1) {
 		return (p >= 0) ? p : nx_mrd_in(comp, adr);
 	}
 	nx_nmi_fetch(comp, adr);
-	nx_int_m1(comp, comp->tickTotal + comp->cpu->t - 2, (NX.speed == 3) ? 3 : 2);
+	nx_int_m1(comp, comp->tickTotal + comp->cpu->t - 2, nx_wait28(comp) ? 3 : 2);
 	NX.dmMap = nx_dm_fetch(comp, adr);
 	int v = nx_mrd_in(comp, adr);
 	NX.dmHeld = NX.dmMap = NX.dmNext;
@@ -592,7 +598,7 @@ static int nx_mrd_in(Computer* comp, int adr) {
 		case NXM_BRAM:
 			v = ram[a.adr];
 			nx_p3_byte(comp, adr, v);
-			if (NX.speed == 3 && (a.pg != 0x0e) && !nx_dmaBus) comp->cpu->t++;	// bank 5 waits as SRAM does, bank 7 not
+			if (nx_wait28(comp) && (a.pg != 0x0e) && !nx_dmaBus) comp->cpu->t++;	// bank 5 waits as SRAM does, bank 7 not
 			return v;
 		case NXM_BUS:
 			nx_p3_byte(comp, adr, 0xff);
@@ -602,7 +608,7 @@ static int nx_mrd_in(Computer* comp, int adr) {
 			return NX.lastSram;
 	}
 	nx_p3_byte(comp, adr, v);
-	if ((NX.speed == 3) && !nx_dmaBus) comp->cpu->t++;		// one wait state on an SRAM read at 28 MHz
+	if (nx_wait28(comp) && !nx_dmaBus) comp->cpu->t++;		// one wait state on an SRAM read at 28 MHz
 	return v;
 }
 
@@ -625,12 +631,12 @@ static void nx_mem_wr(Computer* comp, int adr, int val, long long w) {
 		case NXM_SRAM:
 		case NXM_BRAM:
 			if (comp->mem->ramData[a.adr] == (unsigned char)val) break;
-			nxv_memw(comp, a.adr, comp->mem->ramData[a.adr], w);
+			if (a.adr < NX_VIDTOP) nxv_memw(comp, a.adr, comp->mem->ramData[a.adr], w);
 			comp->mem->ramData[a.adr] = val;
 			break;
 		case NXM_SHADOW:
 			if (NX.shadow[a.adr] == (unsigned char)val) break;
-			nxv_memw(comp, 0x200000 + a.adr, NX.shadow[a.adr], w);
+			nxv_memw(comp, NX_VIDTOP + a.adr, NX.shadow[a.adr], w);
 			NX.shadow[a.adr] = val;
 			break;
 	}
@@ -1083,9 +1089,9 @@ static int nx_ack(Computer* comp) {
 // the NMI acknowledge: an M1 cycle reading memory as a fetch does (the 28 MHz wait
 // of SRAM and bank 5 included, owed to the push after it), then the push NR C2/C3 take
 void next_nmi_m1(Computer* comp, int adr) {
-	nx_int_m1(comp, comp->tickTotal, (NX.speed == 3) ? 3 : 2);
+	nx_int_m1(comp, comp->tickTotal, nx_wait28(comp) ? 3 : 2);
 	nx_nmi_ack(comp);
-	if (NX.speed == 3) {
+	if (nx_wait28(comp)) {
 		nxAccess a = nx_decode(comp, adr, 0);
 		if (nx_sram_cycle(a.kind) || ((a.kind == NXM_BRAM) && (a.pg != 0x0e)))
 			comp->waitDebt++;
@@ -1465,7 +1471,7 @@ static int nx_nr_read(Computer* comp, int r) {
 	unsigned char* nr = NX.nr;
 	switch (r) {
 		case 0x00: return 0x0a;			// machine id
-		case 0x01: return 0x32;			// core version 3.02
+		case 0x01: return NX.ks3 ? 0x33 : 0x32;	// core version 3.02, 3.03
 		case 0x02: return (nr[0x02] & 0x80) | (nx_nmi_cause(comp) ? 0x10 : 0) | (nr[0x02] & 0x0c) | (NX.resetType & 3);
 		case 0x03: return (NX.palPhase << 7) | (nr[0x03] & 0x70) | (nr[0x03] & 0x08) | (nr[0x03] & 7);
 		case 0x05: return (nr[0x05] & 0xfa) | (NX.hz60 << 2) | (NX.eff05 & 1);
@@ -1475,7 +1481,7 @@ static int nx_nr_read(Computer* comp, int r) {
 		case 0x0a: return nr[0x0a] & 0xfb;
 		case 0x0b: return nr[0x0b] & 0xb1;
 		case 0x0e: return 0x03;			// sub version
-		case 0x0f: return 0x00;			// board issue 2
+		case 0x0f: return NX.ks3 ? 3 : 0;	// board issue 5, 2
 		case 0x10: return nr[0x10] & 0x7c;
 		case 0x11: return nr[0x11] & 7;
 		case 0x12: case 0x13: return nr[r] & 0x7f;
@@ -1641,7 +1647,7 @@ static void nx_vsync(Computer* comp) {
 
 static void nx_reset(Computer* comp);
 static void nx_set_vmode(Computer* comp, int m);
-static int nx_vmode_of(int v);
+static int nx_vmode_of(Computer* comp, int v);
 static int nxInFirmware = 0;		// the writes below are the firmware's own (nx_firmware)
 
 static void nx_nr_write(Computer* comp, int r, int v) {
@@ -1672,7 +1678,7 @@ static void nx_nr_write(Computer* comp, int r, int v) {
 			if (v & 1) nx_soft_reset(comp, NX.nrLastW);
 			return;
 		case 0x04:
-			nr[0x04] = v & 0x7f;		// issue 2 board: 7 bits (zxnext.vhd 5708-5719)
+			nr[0x04] = NX.ks3 ? v : (v & 0x7f);	// 7 bits, 8 on issue 5 (zxnext.vhd 5708-5719)
 			return;
 		case 0x03:
 			if ((v & 0x80) && !(nr[0x03] & 0x08) && !(v & 0x08)) {
@@ -1766,7 +1772,7 @@ static void nx_nr_write(Computer* comp, int r, int v) {
 			// which the firmware writes it again from its config: from the firmware the
 			// same write comes back and settles; from a program it ends in a power cycle
 			if (NX.configMode) {
-				int m = nx_vmode_of(v);
+				int m = nx_vmode_of(comp, v);
 				nr[0x11] = m;
 				if (m == NX.vmode) return;
 				nx_set_vmode(comp, m);
@@ -2639,9 +2645,11 @@ static void nx_power(Computer* comp) {
 	unsigned char* nr = NX.nr;
 	static unsigned char sram[sizeof(NX.shadow)];
 	int vm = NX.vmode;
+	int ks3 = NX.ks3;
 	memcpy(sram, NX.shadow, sizeof(sram));
 	memset(&NX, 0, sizeof(NX));
 	memcpy(NX.shadow, sram, sizeof(sram));
+	NX.ks3 = ks3;
 	if (vm) comp_update_timings(comp);	// nr_11's declaration value: VGA 0, until the firmware says
 	nx_w = 0;
 	nx_rd_t = 0;
@@ -2941,7 +2949,8 @@ static void nx_power_on(Computer* comp) {
 	next_ram_size(comp, comp->mem->ramSize);	// the half with no chips, as layer 2 shows it
 }
 
-// The SRAM fitted: 1 MB (an issue 2 board without its expansion) or 2 MB. The image
+// The SRAM fitted: 1 MB (an issue 2 board without its expansion) or 2 MB, 4 MB on a KS3 (the
+// cpu and layer 2 reach the lower half, the DMA all of it). The image
 // past it is never written; layer 2 over it shows it as #FF - a steady picture, not the
 // floating bus (that would depend on when the picture is drawn). The map is the
 // caller's: a reset or a snapshot's paging builds it after this
@@ -2951,7 +2960,7 @@ void next_ram_size(Computer* comp, int size) {
 	if (size < MEM_2M) memset(comp->mem->ramData + size, 0xff, MEM_2M - size);
 }
 
-// 8K RAM pages the cpu can reach: 0x60 on 1 MB, 0xE0 on 2 MB
+// 8K RAM pages the cpu can reach: 0x60 on 1 MB, 0xE0 on 2 MB and on 4 MB
 int next_ram_pages(Computer* comp) {
 	int n = (comp->mem->ramSize - NX_RAM) >> 13;
 	return (n < 0) ? 0 : (n > 0xe0) ? 0xe0 : n;
@@ -2998,8 +3007,10 @@ double nx_clk_scale(Computer* comp) {
 }
 
 // NR 11 as the issue 2 core takes it (zxnext.vhd 5208-5217, g_video_inc "10": no VGA
-// module, HDMI only): 7 is 0, and of the rest only bit 0 - VGA 0 or VGA 1
-static int nx_vmode_of(int v) {
+// module, HDMI only): 7 is 0, and of the rest only bit 0 - VGA 0 or VGA 1. The KS3's HDMI
+// modes are not made: it runs VGA 0
+static int nx_vmode_of(Computer* comp, int v) {
+	if (NX.ks3) return 0;
 	return ((v & 7) == 7) ? 0 : (v & 1);
 }
 
@@ -3012,6 +3023,7 @@ static void nx_set_vmode(Computer* comp, int m) {
 }
 
 static void nx_init(Computer* comp) {
+	NX.ks3 = (comp->hw->board == HWB_NEXT_KS3);
 	zx_init(comp);
 	// a 28 MHz tick is a quarter of a dot: a dot period that is a multiple of 8
 	// in 16.16 lets every speed's tick divide it exactly (0.6 ppm off the crystal).
@@ -3022,8 +3034,11 @@ static void nx_init(Computer* comp) {
 	// the speed and rounds it against the dot, which leaves it whole only from here
 	comp->nsPerTick = 2.0 * (double)dot / 65536.0;
 	// the board's 1 MB or 2 MB, as the machine file says; anything else (a bare
-	// compSetHardware) is a 2 MB one. This runs on every clock change: it keeps the size
-	if ((comp->mem->ramSize != MEM_1M) && (comp->mem->ramSize != MEM_2M))
+	// compSetHardware) is a 2 MB one. This runs on every clock change: it keeps the size.
+	// A KS3 has 4 MB
+	if (NX.ks3) {
+		if (comp->mem->ramSize != MEM_4M) next_ram_size(comp, MEM_4M);
+	} else if ((comp->mem->ramSize != MEM_1M) && (comp->mem->ramSize != MEM_2M))
 		next_ram_size(comp, MEM_2M);
 }
 
@@ -3104,12 +3119,12 @@ static int nx_halt_look(Computer* comp, int adr) {
 	}
 	nxHaltP3 = v;
 	if (!nx_int_halt_ok(comp, adr, v)) return 0;
-	return 4 + ((NX.speed == 3) ? w : 0);
+	return 4 + (nx_wait28(comp) ? w : 0);
 }
 
 // hwQuiet.haltDone: the M1 record of the last steps, the byte the read leaves
 static void nx_halt_done(Computer* comp, int adr, long long t0, long long n, int t) {
-	int len = (NX.speed == 3) ? 3 : 2;
+	int len = nx_wait28(comp) ? 3 : 2;
 	// the ring's head where n stepped ones leave it: a netplay checksum sums the ring as it lies
 	if (n > 8) NX.irq.m1Head = (int)((NX.irq.m1Head + n - 8) & 7);
 	for (long long k = (n > 8) ? n - 8 : 0; k < n; k++)
@@ -3174,3 +3189,10 @@ HardWare nxt_hw_core = {HW_ZXNEXT, "ZXNext", "ZX Spectrum Next", MEM_1M | MEM_2M
 			nx_init, nx_map_mem, nx_out, nx_in, nx_mrd, nx_mwr, nx_irq, nx_ack, nx_reset, nx_sync,
 			nx_keyp, nx_keyr, nx_vol, NULL, nx_cont, &nx_quiet, 1, nx_power_on, nx_firmware, 1, 1,
 			nx_mem_view, nx_disasm, nx_snd_take, nx_mix, nx_int_vecs};
+
+// The Kickstarter 3 board (issue 5) with core 3.03.03: the same machine but for what NX.ks3
+// switches - no waits at 28 MHz, the zxnDDMA, 4 MB
+HardWare nxt_ks3_hw_core = {HW_ZXNEXT, "ZXNextKS3", "ZX Spectrum Next KS3", MEM_4M, 1.0, NULL, NULL,
+			nx_init, nx_map_mem, nx_out, nx_in, nx_mrd, nx_mwr, nx_irq, nx_ack, nx_reset, nx_sync,
+			nx_keyp, nx_keyr, nx_vol, NULL, nx_cont, &nx_quiet, 1, nx_power_on, nx_firmware, 1, 1,
+			nx_mem_view, nx_disasm, nx_snd_take, nx_mix, nx_int_vecs, 0, HWB_NEXT_KS3};

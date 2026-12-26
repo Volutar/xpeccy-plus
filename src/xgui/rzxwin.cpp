@@ -12,7 +12,7 @@ static QString rzx_machine_name(int hw) {
 	const xMachine* mac = NULL;
 	if (hw == SNAP_HW_PENT512) return QString("Pentagon 512");
 	if (hw >= SNAP_HW_CORE) {			// one of ours: named by its core
-		HardWare* core = findHardwareId(hw - SNAP_HW_CORE);
+		HardWare* core = findHardwareSnap(hw - SNAP_HW_CORE);
 		if (core) mac = xm_find_by_core(core->name);
 	} else if (hw != SNAP_HW_UNKNOWN) {
 		mac = xm_find(fm_snap_target(hw));

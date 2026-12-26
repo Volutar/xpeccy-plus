@@ -19,6 +19,7 @@ extern HardWare tsl_hw_core;
 extern HardWare pl2_hw_core;
 extern HardWare pl3_hw_core;
 extern HardWare nxt_hw_core;
+extern HardWare nxt_ks3_hw_core;
 extern HardWare robik_hw_core;
 
 // Order is the lineage: the Sinclair machines, then the clones that came from
@@ -30,6 +31,7 @@ tabHwItem tabHwPtr[] = {
 	{HW_PLUS2A, &pl2_hw_core},
 	{HW_PLUS3, &pl3_hw_core},
 	{HW_ZXNEXT, &nxt_hw_core},	// the official heir: after the Sinclair/Amstrad line
+	{HW_ZXNEXT, &nxt_ks3_hw_core},
 	{HW_DUMMY, NULL},
 	{HW_PENT, &pnt_hw_core},
 	{HW_P1024, &p1m_hw_core},
@@ -110,6 +112,18 @@ int hw_reset_bank_ram(int hw, int ram, int res) {
 HardWare* findHardwareId(int id) {
 	for (tabHwItem* itm = tabHwPtr; itm->id != HW_NULL; itm++) {
 		if (itm->core && (itm->core->id == id))
+			return itm->core;
+	}
+	return NULL;
+}
+
+int hw_snap_id(const HardWare* hw) {
+	return hw->id | (hw->board << 8);
+}
+
+HardWare* findHardwareSnap(int id) {
+	for (tabHwItem* itm = tabHwPtr; itm->id != HW_NULL; itm++) {
+		if (itm->core && (hw_snap_id(itm->core) == id))
 			return itm->core;
 	}
 	return NULL;

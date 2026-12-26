@@ -1493,7 +1493,7 @@ int szx_ext_hardware(const unsigned char* file, size_t len) {
 	if (!ext) return SNAP_HW_UNKNOWN;
 	ext_mach(ext, extlen, core, sizeof(core), NULL, 0);
 	HardWare* hw = core[0] ? findHardware(core) : NULL;
-	return hw ? SNAP_HW_CORE + hw->id : SNAP_HW_UNKNOWN;
+	return hw ? SNAP_HW_CORE + hw_snap_id(hw) : SNAP_HW_UNKNOWN;
 }
 
 void szx_machine_of(const char* name, char* id, size_t idsize) {

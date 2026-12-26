@@ -518,6 +518,7 @@ typedef struct {
 		unsigned char dirty;	// something moved in this one
 		unsigned char waking;	// nxv_wake is walking the dots counted
 	} still;
+	unsigned char ks3;		// the board, not its state: issue 5 with core 3.03.03 (HardWare.board)
 } xNextState;
 
 typedef struct Computer {
