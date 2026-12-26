@@ -1,0 +1,7 @@
+{
+  "args": ["-m", "evo-tsconf", "-s", "1", "--sdcard", "{media}", "--no-autostart", "{media}/demo.trd", "{media}/demo.tap"],
+  "steps": [["wait", 4000]],
+  "crop": {"widget": "QStatusBar", "pad": 0},
+  "zoom": 1,
+  "frames": []
+}
