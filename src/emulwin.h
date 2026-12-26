@@ -1076,7 +1076,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void nmi_let_go();
 		int mapHotkey(const QKeySequence&, int, Qt::Key*, Qt::KeyboardModifier*);
 		bool padHolds(int);
-		bool mapIsHotkey(const xJoyMapEntry&);
+		bool mapIsHotkey(const xJoyMapEntry&, int cut = -1);
 		void mapReplayHeld(xGamepad*);
 		void mapDropKeys();
 		void mapChanges();

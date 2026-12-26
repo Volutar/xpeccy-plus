@@ -1132,8 +1132,7 @@ MainWin::MainWin(QMainWindow* frm) {
 		if (away) {	// their releases come elsewhere
 			scrView.keys.clear();
 			conKeys.clear();
-			mapDropKeys();		// pressed in a tool window: the picture lost no focus
-			xcut_drop();
+			xcut_drop();		// pressed in a tool window: the picture lost no focus
 			cutKeys.clear();
 		}
 		if (away == bool(conf.emu.pause & PR_FOCUS)) return;
@@ -1218,28 +1217,25 @@ int MainWin::mapHotkey(const QKeySequence& seq, int i, Qt::Key* key, Qt::Keyboar
 	return hotkey_for(*key, *mod, pckAct->isChecked());
 }
 
-bool MainWin::mapIsHotkey(const xJoyMapEntry& ent) {
-	if (ent.dev == JMAP_CUT) return true;
+// a binding that means a hotkey: cut, or any with -1
+bool MainWin::mapIsHotkey(const xJoyMapEntry& ent, int cut) {
+	if (ent.dev == JMAP_CUT) return (cut < 0) || (ent.dir == cut);
 	if (ent.dev != JMAP_KEY) return false;
 	Qt::Key key;
 	Qt::KeyboardModifier mod;
 	for (int i = 0; i < ent.seq.count(); i++) {
-		if (mapHotkey(ent.seq, i, &key, &mod) >= 0) return true;
+		int id = mapHotkey(ent.seq, i, &key, &mod);
+		if ((cut < 0) ? (id >= 0) : (id == cut)) return true;
 	}
 	return false;
 }
 
 // a button of either player holds this hotkey, by its action or by a PC key that means it
 bool MainWin::padHolds(int cut) {
-	Qt::Key key;
-	Qt::KeyboardModifier mod;
 	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
 		for (int i = 0; i < gp->mapSize(); i++) {
 			const xJoyMapEntry ent = gp->mapItem(i);
-			if (!ent.rps) continue;
-			if ((ent.dev == JMAP_CUT) && (ent.dir == cut)) return true;
-			for (int k = 0; (ent.dev == JMAP_KEY) && (k < ent.seq.count()); k++)
-				if (mapHotkey(ent.seq, k, &key, &mod) == cut) return true;
+			if (ent.rps && mapIsHotkey(ent, cut)) return true;
 		}
 	}
 	return false;
@@ -1774,7 +1770,6 @@ void MainWin::focusOutEvent(QFocusEvent*) {
 	winModsLetGo();			// first, as on macOS
 #endif
 	emit s_keywin_rall(comp->keyb);
-	mapDropKeys();		// nor will the keys of a player on the keyboard
 	xcut_drop();		// hotkeys' keys will not be seen going up; a pad's button will
 	tbLetGo();		// nor a toolbar button's
 }
@@ -4297,10 +4292,7 @@ void MainWin::initUserMenu() {
 	// the Profi changes its layout with the grab, so no key may stay down across it
 	connect(pckAct, &QAction::toggled, this, [this](bool on) {
 		x_kbd_release_all(conf.zx->keyb);
-		if (on) {
-			mapDropKeys();
-			xcut_drop();		// the grab hides the hotkeys' key-ups
-		}
+		if (on) xcut_drop();	// the grab hides the hotkeys' key-ups
 		setMessage(on ? " grab keyboard, " XREL_KEYS " lets go " : " release keyboard ");
 	});
 	cutActs.append({pckAct, pckAct->text(), XCUT_GRABKBD});	// its key, shown; the action is its own
