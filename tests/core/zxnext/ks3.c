@@ -286,7 +286,7 @@ static int speed_reg(unsigned char* c, int v) {
 }
 
 // There and back with 0-3 NOPs after each, in CLK_28 a round. Real machines gave the first
-// six pairs: an N-Go with core 3.02.00 and a KS3 with 3.02.04 (the Next), a KS3 with 3.03.03.
+// five pairs: an N-Go with core 3.02.00 and a KS3 with 3.02.04 (the Next), a KS3 with 3.03.03.
 // 7 - 14 MHz is what the core's clock tree gives, simulated
 static void speed_pairs(Computer* comp, int ks3) {
 	static const char* mhz[4] = {"3.5", "7", "14", "28"};
@@ -357,12 +357,66 @@ static void speed_contended(Computer* comp) {
 	}
 }
 
+// The changes by port 253B, each on the first T-state of what comes next: an instruction,
+// an INT of the CTC's, or a DMA that has asked for the bus
+static void speed_beside(Computer* comp) {
+	static const char* name[] = {"IM 1", "IM 2", "a burst DMA"};
+	static const unsigned char handler[] = {0x34, 0xfb, 0xed, 0x4d};	// INC (HL), EI, RETI
+	static const unsigned char dma[] = {0x83, 0xc3, 0x7d, 0, 0x90, 0, 4, 0x54, 2, 0x50, 0x22, 5, 0xcd, 0, 0xb0, 0xa2, 0xcf, 0x87};
+	static const unsigned char dmaStart[] = {0x21, 0x00, 0x03, 0x01, 0x6b, sizeof(dma), 0xed, 0xb3};
+	// CTC 0: INT every 37 * 16 clocks
+	static const unsigned char ctc[] = {0x01, 0x3b, 0x18, 0x3e, 0x87, 0xed, 0x79, 0x3e, 0x25, 0xed, 0x79};
+	static const unsigned char sel[] = {0x01, 0x3b, 0x24, 0x3e, 7, 0xed, 0x79, 0x04, 0x21, 0x00, 0xa0};
+	static unsigned char c[0x1800];
+	for (int k = 0; k < 3; k++) {
+		int n = 0;
+		memset(c, 0, sizeof(c));
+		put(comp, 0x38, handler, sizeof(handler));
+		put(comp, 0x300, dma, sizeof(dma));
+		for (int i = 0; i < 256; i++) *cell(comp, 0xa100 + i) = (i & 1) ? 0 : 0x38;
+		*cell(comp, 0xa000) = 0;
+		nextreg(comp, 7, 0);
+		nextreg(comp, 0xc0, (k == 1) ? 1 : 0);
+		nextreg(comp, 0xc4, 0);
+		nextreg(comp, 0xc5, (k < 2) ? 1 : 0);
+		comp->cpu->regI = 0xa1;
+		memcpy(c, (k < 2) ? ctc : dmaStart, (k < 2) ? sizeof(ctc) : sizeof(dmaStart));
+		n += (k < 2) ? sizeof(ctc) : sizeof(dmaStart);
+		memcpy(c + n, sel, sizeof(sel));
+		n += sizeof(sel);
+		c[n++] = 0xed;			// IM 1 or 2: the controller goes by the instruction
+		c[n++] = (k == 1) ? 0x5e : 0x56;
+		c[n++] = (k < 2) ? 0xfb : 0;
+		for (int i = 0; i < 16 * 24; i++) {
+			int a = i & 3, b = (i >> 2) & 3, ph = i >> 4;
+			if (a == b) continue;
+			c[n++] = 0x3e;			// LD A,a; OUT (C),A
+			c[n++] = a;
+			c[n++] = 0xed;
+			c[n++] = 0x79;
+			n += (ph * 5 + b) % 7;
+			c[n++] = 0x3e;
+			c[n++] = b;
+			c[n++] = 0xed;
+			c[n++] = 0x79;
+			n += (ph + a) % 5;
+		}
+		c[n++] = 0xf3;
+		put(comp, 0x8100, c, n + 1);
+		long long t = run_to(comp, 0x8100, 0x8100 + n);
+		printf("%s: %lld, %d\n", name[k], t, (k < 2) ? *cell(comp, 0xa000) : comp->next->dma.counter);
+	}
+}
+
 static int speed(void) {
 	for (int ks3 = 0; ks3 < 2; ks3++) {
 		printf("== speed change %s\n", ks3 ? "ks3" : "next");
 		Computer* comp = machine(ks3);
 		speed_pairs(comp, ks3);
 		speed_contended(comp);
+		compDestroy(comp);
+		comp = machine(ks3);
+		speed_beside(comp);
 		compDestroy(comp);
 	}
 	return failures ? 1 : 0;

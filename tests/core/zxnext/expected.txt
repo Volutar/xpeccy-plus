@@ -209,6 +209,9 @@ raw data 95B56AEF
 128K, contended: 109688
 +3, not contended: 79816
 +3, contended: 109688
+IM 1: 103834, 174
+IM 2: 113274, 190
+a burst DMA: 85154, 401
 == speed change ks3
 14 - 28 MHz: 62.0 74.0 86.0 98.0
 7 - 28 MHz: 104.0 124.0 144.0 164.0
@@ -222,3 +225,6 @@ raw data 95B56AEF
 128K, contended: 109504
 +3, not contended: 79000
 +3, contended: 109544
+IM 1: 100849, 169
+IM 2: 110345, 185
+a burst DMA: 84491, 396
