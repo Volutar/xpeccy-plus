@@ -3,7 +3,8 @@
 // Every thread in src/ starts through xStdThread, std::thread's interface over a thread of Windows'
 // own (regress.py quick looks for others). At the end of a std::thread MinGW frees thread_local
 // objects before their destructors run, Qt's too, and may give its record to the next thread, which
-// then crashes or never runs. A thread_local of ours must have no destructor even so.
+// then crashes or never runs. A thread_local of ours must have no destructor: it would run on freed memory
+// here too.
 
 #include <thread>
 
