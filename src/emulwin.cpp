@@ -1132,7 +1132,8 @@ MainWin::MainWin(QMainWindow* frm) {
 		if (away) {	// their releases come elsewhere
 			scrView.keys.clear();
 			conKeys.clear();
-			xcut_drop();		// pressed in a tool window: the picture lost no focus
+			mapDropKeys();		// pressed in a tool window: the picture lost no focus
+			xcut_drop();
 			cutKeys.clear();
 		}
 		if (away == bool(conf.emu.pause & PR_FOCUS)) return;
