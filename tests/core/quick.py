@@ -298,7 +298,7 @@ def bench_vfat():
 def bench_zxnext():
     res = {}
     kit = str(CORE / "zxnext" / "bin" / "ddmakit.bin")
-    for case, *args in (("switch",), ("debugger",), ("reset",), ("ram",), ("ks3", "board"), ("ks3", "clocks"), ("ks3", kit)):
+    for case, *args in (("switch",), ("debugger",), ("reset",), ("ram",), ("ks3", "board"), ("ks3", "speed"), ("ks3", "clocks"), ("ks3", kit)):
         p = subprocess.run([str(BUILD / f"zxnext-bench{EXE}"), f"--{case}", *args], capture_output=True, text=True, errors="replace", timeout=120)
         sections = read_sections(p.stdout)
         res.update(sections)

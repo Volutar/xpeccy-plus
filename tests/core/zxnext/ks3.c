@@ -3,6 +3,7 @@
 //	--ks3 clocks		the clocks of every opcode at 28 MHz with NR 07 b2 clear, and which of
 //				them b2 shortens
 //	--ks3 board		the board's registers and memory, snapshots, a DMA job through one
+//	--ks3 speed		what a change of the CPU's speed takes, on each
 //
 // ddmakit is asm/ddmakit.asm: the same program runs on a real Next.
 
@@ -266,7 +267,109 @@ static int board(void) {
 	return failures ? 1 : 0;
 }
 
+// == a change of speed ==
+
+// the CLK_28 from PC to end, a program of NEXTREGs, NOPs and LDs
+static long long run_to(Computer* comp, int pc, int end) {
+	comp->cpu->regPC = pc;
+	long long t = nx_now(comp);
+	for (int i = 0; (comp->cpu->regPC != end) && (i < 100000); i++) compExec(comp);
+	return nx_now(comp) - t;
+}
+
+static int speed_reg(unsigned char* c, int v) {
+	c[0] = 0xed;
+	c[1] = 0x91;
+	c[2] = 7;
+	c[3] = v;
+	return 4;
+}
+
+// There and back with 0-3 NOPs after each, in CLK_28 a round. Real machines gave the first
+// six pairs: an N-Go with core 3.02.00 and a KS3 with 3.02.04 (the Next), a KS3 with 3.03.03.
+// 7 - 14 MHz is what the core's clock tree gives, simulated
+static void speed_pairs(Computer* comp, int ks3) {
+	static const char* mhz[4] = {"3.5", "7", "14", "28"};
+	static const struct {unsigned char a, b; short want[2][4];} pair[] = {
+		{2, 3, {{68, 82, 94, 108}, {62, 74, 86, 98}}},
+		{1, 3, {{108, 132, 152, 172}, {104, 124, 144, 164}}},
+		{0, 3, {{200, 240, 264, 304}, {184, 224, 256, 296}}},
+		{0, 1, {{248, 296, 344, 392}, {248, 296, 344, 392}}},
+		{0, 2, {{208, 248, 288, 328}, {208, 248, 288, 328}}},
+		{1, 2, {{132, 156, 180, 204}, {132, 156, 180, 204}}}
+	};
+	enum {ROUNDS = 64};
+	for (unsigned i = 0; i < sizeof(pair) / sizeof(pair[0]); i++) {
+		int ok = 1;
+		printf("%s - %s MHz:", mhz[pair[i].a], mhz[pair[i].b]);
+		for (int nops = 0; nops < 4; nops++) {
+			unsigned char c[(ROUNDS + 1) * 14 + 1];
+			int n = 0;
+			memset(c, 0, sizeof(c));
+			for (int r = 0; r <= ROUNDS; r++) {
+				n += speed_reg(c + n, pair[i].a) + nops;
+				n += speed_reg(c + n, pair[i].b) + nops;
+			}
+			int round = n / (ROUNDS + 1);
+			nextreg(comp, 7, pair[i].b);
+			put(comp, 0x8100, c, n + 1);
+			run_to(comp, 0x8100, 0x8100 + round);
+			double t = (double)run_to(comp, 0x8100 + round, 0x8100 + n) / ROUNDS;
+			double d = t - pair[i].want[ks3][nops];
+			printf(" %.1f", t);
+			ok = ok && (d >= -1) && (d <= 1);	// its phase may drift over the rounds
+		}
+		printf("%s\n", ok ? "" : " FAIL");
+		if (!ok) failures++;
+	}
+}
+
+// All the changes at 14 phases each from line 20 of the picture, the code in memory that
+// is contended or not
+static void speed_contended(Computer* comp) {
+	static const struct {const char* name; int nr3, page;} tim[] = {{"48K", 0x90, 0x0b}, {"128K", 0xa0, 3}, {"+3", 0xb0, 9}};
+	static unsigned char c[0x1800];
+	for (int k = 0; k < 6; k++) {
+		int cont = k & 1;
+		int page = cont ? tim[k >> 1].page : 0x23;
+		int n = 0;
+		memset(c, 0, sizeof(c));
+		for (int i = 0; i < 16 * 14; i++) {
+			int a = i & 3, b = (i >> 2) & 3, ph = i >> 4;
+			if (a == b) continue;
+			n += speed_reg(c + n, 0) + ph % 6;
+			n += speed_reg(c + n, a) + (ph * 5 + b) % 8;
+			n += speed_reg(c + n, b);
+			c[n++] = 0x7e;			// LD A,(HL)
+		}
+		n += speed_reg(c + n, 0) + 1;
+		nextreg(comp, 7, 0);
+		nextreg(comp, 3, tim[k >> 1].nr3);
+		next_mmu_set(comp, 3, page);
+		memcpy(comp->mem->ramData + SRAM_PAGE(page), c, n);
+		comp->cpu->regHL = 0x6000;
+		int hc, vc, cvc;
+		do {
+			nextreg(comp, 7, 0);
+			next_counters(comp, &hc, &vc, &cvc);
+		} while (vc != 20);
+		printf("%s, %scontended: %lld\n", tim[k >> 1].name, cont ? "" : "not ", run_to(comp, 0x6000, 0x6000 + n));
+	}
+}
+
+static int speed(void) {
+	for (int ks3 = 0; ks3 < 2; ks3++) {
+		printf("== speed change %s\n", ks3 ? "ks3" : "next");
+		Computer* comp = machine(ks3);
+		speed_pairs(comp, ks3);
+		speed_contended(comp);
+		compDestroy(comp);
+	}
+	return failures ? 1 : 0;
+}
+
 int ks3_check(const char* what) {
+	if (!strcmp(what, "speed")) return speed();
 	if (!strcmp(what, "clocks")) return clocks();
 	if (!strcmp(what, "board")) return board();
 	return kit(what);
