@@ -136,7 +136,7 @@ The line under **Path** says what the window will do with it:
 ```{index} System/Next; releases
 ```
 
-Two releases are known here. The window offers the one that suits the model, and you can pick
+Xpeccy+ knows two releases. The window offers the one that suits the model, and you can pick
 the other in **Release**:
 
 | Release | Offered on | NextZXOS | Downloaded from |
@@ -146,8 +146,8 @@ the other in **Release**:
 
 Both models start from either release, and they share one card. So if you already have a card
 with 24.11, the KS3 starts from it too. To move to 26.11a, open **System/Next Card...**, type a
-new path, such as `next-sd-2611` in place of `next-sd`, and press **Create Card**. The old card
-stays where it is, and you can pick it again by its path.
+new path, such as `next-sd-2611` in place of `next-sd`, pick 26.11a in **Release**, and press
+**Create Card**. The old card stays where it is, and you can pick it again by its path.
 
 **Create Card** downloads the release, checks it, and makes the card. By default the card
 is a folder, `next-sd`, in the settings folder. The release goes onto the card unchanged. If
@@ -159,7 +159,7 @@ libcurl, which nearly every distribution has. If the release's archive is beside
 emulator under its own name, no download is needed at all, and the window offers that release
 first. The names are `tbblue-system-next_24.11.tar.gz` or `.zip` from GitLab, and
 `sn-complete-26.11a.zip`, `sn-nosrc-26.11a.zip` or `sn-lite-26.11a.zip` from specnext.com. The
-last has no documents, so **Guide** in the NextZXOS menus has nothing to show.
+`sn-lite` archive has no documents, so **Guide** in the NextZXOS menus has nothing to show.
 
 ```{index} SD card; Next's own card
 ```
@@ -217,11 +217,11 @@ or not - a program starts on a card of its own:
   in memory.
 - **The program's folder**, in the card's root, with everything in it, for the files that a
   program reads from beside itself. What the program saves there goes into that folder on
-  your disk. If the folder has over 2000 files and folders or holds over 128 MB
-  (about 80 MB with 26.11a, which is bigger), or the
-  program is a `.sna` or `.z80`, only the program's file is put there, and what it writes
-  stays in memory. A program that comes with System/Next, of any release in `next-system`,
-  starts where it is on that release, and what it writes stays in memory too.
+  your disk. If the folder has over 2000 files and folders or holds over 128 MB (about 80 MB
+  with 26.11a, a bigger release), or the program is a `.sna` or `.z80`, only the program's file
+  is put there, and what it writes stays in memory. A program that comes with System/Next, of
+  any release in `next-system`, starts where it is on that release, and what it writes stays in
+  memory too.
 
 First the Next is switched off and on, so that NextZXOS starts from the new card. Your card
 is put aside while the program's card is in. **Media > SD Card** shows **Card for** and the
