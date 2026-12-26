@@ -109,14 +109,6 @@ int hw_reset_bank_ram(int hw, int ram, int res) {
 	return -1;
 }
 
-HardWare* findHardwareId(int id) {
-	for (tabHwItem* itm = tabHwPtr; itm->id != HW_NULL; itm++) {
-		if (itm->core && (itm->core->id == id))
-			return itm->core;
-	}
-	return NULL;
-}
-
 int hw_snap_id(const HardWare* hw) {
 	return hw->id | (hw->board << 8);
 }

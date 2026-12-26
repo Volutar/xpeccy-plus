@@ -1660,7 +1660,7 @@ int compSetHardware(Computer* comp, const char* name) {
 		if (comp->hw && (comp->hw->id == HW_ZXNEXT)) comp->waitDebt = 0;
 	}
 	// a Next comes in as the stock 2 MB board, whatever the machine before had; its
-	// machine file may then say 1 MB (nx_init keeps either)
+	// machine file may then say 1 MB (nx_init keeps either, and gives a KS3 its 4 MB)
 	if ((hw->id == HW_ZXNEXT) && !(comp->hw && (comp->hw->id == HW_ZXNEXT)))
 		memSetSize(comp->mem, MEM_2M, -1);
 	comp->hw = hw;

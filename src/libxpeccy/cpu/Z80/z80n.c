@@ -174,12 +174,17 @@ static void n_edAB(CPU* cpu) {
 	cpu->regHL--;
 }
 
-// a block instruction going round again: five more ticks with adr on the bus,
-// and the flags stay those of the step (no PC-derived bits as on a Zilog)
-static void n_repeat(CPU* cpu, int adr) {
+// a block instruction goes round again
+static void n_rewind(CPU* cpu) {
 	cpu->regPC -= 2;
-	z80_wait(cpu, adr, 5);
 	cpu->regWZ = cpu->regPC + 1;
+}
+
+// ...with five more ticks and adr on the bus; the flags stay those of the step (no
+// PC-derived bits as on a Zilog)
+static void n_repeat(CPU* cpu, int adr) {
+	n_rewind(cpu);
+	z80_wait(cpu, adr, 5);
 }
 
 static void n_edB2(CPU* cpu) {n_edA2(cpu); if (cpu->regB) n_repeat(cpu, cpu->regHL - 1);}
@@ -443,8 +448,7 @@ static void n_ldpirx(CPU* cpu) {
 	cpu->flgN = 0;
 	if (cpu->regBC) {
 		z80_wait_kept(cpu, cpu->regPC, 5);
-		cpu->regPC -= 2;
-		cpu->regWZ = cpu->regPC + 1;
+		n_rewind(cpu);
 	}
 }
 

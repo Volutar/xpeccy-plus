@@ -24,7 +24,6 @@
 #include "zxnext.h"
 
 #define V (NX.v)
-#define NXV_SHADOW	0x200000	// a memory key past the 2 MB: NX.shadow[]
 #define NXV_LAG		4		// dots the mixer keeps behind the fetch
 #define NXV_RAM		0x040000	// SRAM of RAM page 0
 

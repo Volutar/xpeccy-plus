@@ -11,7 +11,7 @@
 #include "zxnext.h"
 
 #define D (NX.dma)
-#define X (NX.ddma)		// the zxnDDMA's part, all of it zero but on a KS3
+#define X (NX.ddma)		// the zxnDDMA's part: its flags and high bytes stay 0 but on a KS3
 
 enum {NXD_IDLE = 0, NXD_START, NXD_WAITACK, NXD_R1, NXD_R2, NXD_R3, NXD_R4,
 	NXD_W1, NXD_W2, NXD_W3, NXD_W4, NXD_WAITC, NXD_FINISH};
@@ -41,7 +41,22 @@ static int dma_step(int mode) {
 #define SRC_LEN		dma_cyc(D.dirAB ? D.lenA : D.lenB)
 #define DST_LEN		dma_cyc(D.dirAB ? D.lenB : D.lenA)
 
-// == the zxnDDMA ==
+// == addresses, rows and a byte's start: every Next's, with the zxnDDMA's flags looked at ==
+
+// an address of 24 bits, kept as its low 16 and its high 8
+static inline unsigned int adr24(int hi, int lo) {
+	return (hi << 16) | lo;
+}
+
+static inline void adr24_set(unsigned char* hi, unsigned short* lo, unsigned int a) {
+	*hi = a >> 16;
+	*lo = a;
+}
+
+// the SRAM address of an access past the MMU, hi its bits 23-16; -1: a port, or not in physical mode
+static inline int ddma_phys(Computer* comp, int hi) {
+	return ((X.flags & NXX_PHYS) && !D.io) ? (int)(adr24(hi, D.a) & 0x3fffff) : -1;
+}
 
 // the start addresses taken: CF, and an auto restart
 static void dma_take(Computer* comp) {
@@ -49,8 +64,8 @@ static void dma_take(Computer* comp) {
 	D.dst = D.dirAB ? D.startB : D.startA;
 	X.srcX = D.dirAB ? X.extA : X.extB;
 	X.dstX = D.dirAB ? X.extB : X.extA;
-	X.rowS = (X.srcX << 16) | D.src;
-	X.rowD = (X.dstX << 16) | D.dst;
+	X.rowS = adr24(X.srcX, D.src);
+	X.rowD = adr24(X.dstX, D.dst);
 	X.col = X.row = 0;
 }
 
@@ -72,19 +87,9 @@ static inline int dma_more(Computer* comp) {
 	return (X.flags & NXX_2D) ? !(ddma_row_end(comp) && ddma_last_row(comp)) : (D.counter < D.blen);
 }
 
-static void ddma_w1(Computer* comp) {
-	unsigned int s = ddma_add(comp, (X.srcX << 16) | D.src, dma_step(D.dirAB ? D.modeA : D.modeB));
-	unsigned int d = ddma_add(comp, (X.dstX << 16) | D.dst, dma_step(D.dirAB ? D.modeB : D.modeA));
-	D.src = s;
-	X.srcX = s >> 16;
-	D.dst = d;
-	X.dstX = d >> 16;
-	if (X.flags & NXX_2D) X.col++;
-}
-
-// a byte to be written goes on the bus: read before, or the fill value
-static void ddma_put(Computer* comp) {
-	D.data = X.fill;
+// the byte to be written goes on the bus: the one read, or the fill value
+static inline void dma_put(Computer* comp, int v) {
+	D.data = v;
 	D.seq = NXD_W1;
 	D.a = D.dst;
 	D.io = DST_IO;
@@ -94,14 +99,22 @@ static void ddma_put(Computer* comp) {
 // the read of a byte starts; a fill has none
 static inline void dma_byte_start(Computer* comp) {
 	if (X.flags & NXX_FILL)
-		ddma_put(comp);
+		dma_put(comp, X.fill);
 	else
 		D.seq = NXD_R1;
 }
 
-// WRITE_4's edge: the prescaler is waited for neither after a row nor after the last
-// byte, and not by a fill. A set done with it still to run leaves its row full, so one
-// started again without CF moves a byte; else it moves one row more
+// == the zxnDDMA ==
+
+static void ddma_w1(Computer* comp) {
+	adr24_set(&X.srcX, &D.src, ddma_add(comp, adr24(X.srcX, D.src), dma_step(D.dirAB ? D.modeA : D.modeB)));
+	adr24_set(&X.dstX, &D.dst, ddma_add(comp, adr24(X.dstX, D.dst), dma_step(D.dirAB ? D.modeB : D.modeA)));
+	if (X.flags & NXX_2D) X.col++;
+}
+
+// WRITE_4's edge. The prescaler is not waited for after a row's last byte, nor by a fill. If
+// it still runs at the end, the last row stays full: a restart without CF then moves one
+// byte, else a whole row
 static void ddma_w4(Computer* comp, unsigned int t0) {
 	int wait = (D.presc > (int)(t0 >> 5)) && !(X.flags & NXX_FILL);
 	int more = dma_more(comp);
@@ -111,10 +124,8 @@ static void ddma_w4(Computer* comp, unsigned int t0) {
 			X.col = 0;
 			X.rowS = ddma_add(comp, X.rowS, X.strS);
 			X.rowD = ddma_add(comp, X.rowD, X.strD);
-			D.src = X.rowS;
-			X.srcX = X.rowS >> 16;
-			D.dst = X.rowD;
-			X.dstX = X.rowD >> 16;
+			adr24_set(&X.srcX, &D.src, X.rowS);
+			adr24_set(&X.dstX, &D.dst, X.rowD);
 			wait = 0;
 		} else if (!more && !wait) {
 			X.col = 0;
@@ -138,8 +149,7 @@ static void ddma_xy(Computer* comp, int y) {
 	int bank = NX.nr[(X.flags & NXX_HIDDEN) ? 0x13 : 0x12] & 0x7f;
 	unsigned int b = 0x40000 + bank * 0x4000;
 	b += (NX.nr[0x70] & 0x30) ? ((X.x & 0x1ff) << 8) + y : (y << 8) + (X.x & 0xff);
-	D.startB = b;
-	X.extB = b >> 16;
+	adr24_set(&X.extB, &D.startB, b);
 	X.strD = 256;
 }
 
@@ -255,20 +265,15 @@ static void dma_edge(Computer* comp, int busak) {
 			D.seq = NXD_R4;
 			D.wait = NXD_NOWAIT;
 			break;
-		case NXD_R4:
+		case NXD_R4: {
 			if (D.wait && (D.wait != NXD_NOWAIT)) {
 				D.wait--;
 				break;
 			}
-			if ((X.flags & NXX_PHYS) && !D.io)
-				D.data = nx_dma_phys_rd(comp, ((X.srcX << 16) | D.a) & 0x3fffff, D.a);
-			else
-				D.data = nx_dma_bus_rd(comp, D.a, D.io);
-			D.seq = NXD_W1;
-			D.a = D.dst;
-			D.io = DST_IO;
-			D.wpend = 1;
+			int abs = ddma_phys(comp, X.srcX);
+			dma_put(comp, (abs < 0) ? nx_dma_bus_rd(comp, D.a, D.io) : nx_dma_phys_rd(comp, abs, D.a));
 			break;
+		}
 		case NXD_W1:
 			switch (DST_LEN) {
 				case 2: D.seq = NXD_W4; D.wait = NXD_NOWAIT; break;
@@ -350,17 +355,21 @@ static void dma_clock(Computer* comp, long long e) {
 	int s = D.seq;
 	if ((s == NXD_W1) && D.wpend)			// a skipped byte; at 14 MHz the core writes it all the same
 		X.skipped = (X.flags & NXX_SKIP) && (D.data == X.tr) && (NX.speed != 2);
-	if ((D.wait == NXD_NOWAIT) && ((s == NXD_R4) || (s == NXD_W4)))
-		D.wait = nx_dma_waits(comp, ((s == NXD_W4) && D.io && X.skipped) ? 0 : D.a, D.io, X.flags & NXX_PHYS, s == NXD_R4, (s == NXD_R4) ? SRC_LEN : DST_LEN, e);
+	if ((D.wait == NXD_NOWAIT) && ((s == NXD_R4) || (s == NXD_W4))) {
+		int rd = (s == NXD_R4);
+		int adr = (!rd && D.io && X.skipped) ? 0 : D.a;		// a skipped byte strobes no port: not EB either
+		D.wait = nx_dma_waits(comp, adr, D.io, rd, rd ? SRC_LEN : DST_LEN, e);
+	}
 	int low = ((s >= NXD_R2) && (s <= NXD_R4)) || ((s >= NXD_W2) && (s <= NXD_W4));
 	if (!low || D.io) nx_dma_stretch(comp, D.a);
 	if ((s == NXD_W1) && D.wpend) {
 		D.wpend = 0;
 		if (X.skipped) return;
-		if ((X.flags & NXX_PHYS) && !D.io)
-			nx_dma_phys_wr(comp, ((X.dstX << 16) | D.a) & 0x3fffff, D.a, D.data);
-		else
+		int abs = ddma_phys(comp, X.dstX);
+		if (abs < 0)
 			nx_dma_bus_wr(comp, D.a, D.io, D.data, e);
+		else
+			nx_dma_phys_wr(comp, abs, D.a, D.data);
 	}
 }
 

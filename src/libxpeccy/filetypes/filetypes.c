@@ -159,7 +159,7 @@ int snapHwRuns(int snap, int hwid, int model, int ram) {
 	int editor = snap & SNAP_EDITOR;
 	snap = SNAP_HW_OF(snap);
 	if (snap >= SNAP_HW_CORE) return hwid == snap - SNAP_HW_CORE;
-	hwid &= 0xff;			// the board says nothing of a foreign file
+	hwid = HW_SNAP_FAMILY(hwid);	// the board says nothing of a foreign file
 	switch (snap) {
 		// the Robik's V03 rewrites KEY-SCAN and the printing of tokens: one stopped in
 		// Sinclair's ROM goes on there only (at 128 KB the Robik has the Pentagon's ROMs)
@@ -187,7 +187,7 @@ int snapHwRuns(int snap, int hwid, int model, int ram) {
 int snapHwIs(int snap, int hwid) {
 	snap = SNAP_HW_OF(snap);
 	if (snap >= SNAP_HW_CORE) return hwid == snap - SNAP_HW_CORE;
-	hwid &= 0xff;
+	hwid = HW_SNAP_FAMILY(hwid);
 	switch (snap) {
 		case SNAP_HW_48K: return hwid == HW_ZX48;
 		case SNAP_HW_128K:

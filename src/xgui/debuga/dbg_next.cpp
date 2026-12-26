@@ -1235,7 +1235,7 @@ static QString dma_adr(const nxDdma& X, int hi, int adr) {
 
 void xNxDmaPage::draw(Computer* comp) {
 	nxDma& D = comp->next->dma;
-	nxDdma& X = comp->next->ddma;		// all zero but on a KS3
+	nxDdma& X = comp->next->ddma;		// flags and high bytes 0 but on a KS3
 	int ks3 = comp->next->ks3;
 	list->begin();
 	QString g = "Set up";
