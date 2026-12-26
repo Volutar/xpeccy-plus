@@ -493,7 +493,8 @@ void MainWin::blStart() {
 void MainWin::fsStart() {
 	fsWait = false;
 	if (!conf.vid.fullScreen) return;
-	if (QWindow* win = frame->windowHandle())
+	QWindow* win = frame->windowHandle();
+	if (win && frame->testAttribute(Qt::WA_Moved))		// no place saved: the monitor is the system's to pick
 		win->setGeometry(frame->geometry());	// a hidden widget's move does not reach it: the monitor is taken by it
 	updateWindow();
 }
@@ -753,6 +754,8 @@ void MainWin::updateWindow() {
 	if (conf.vid.fullScreen) {
 		frame->layout()->setSizeConstraint(QLayout::SetFixedSize);
 		setFixedSize(wsz);
+		// started maximized, the window stays without the line, and its layout sees nothing to change
+		if (fsTall && fsLast && frame->isVisible() && (frame->height() < wsz.height())) frame->resize(wsz);
 	} else {
 		if (!winFit) {
 			// the frame is made to fit the zoom's size at once, bars and all...
