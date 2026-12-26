@@ -1600,18 +1600,23 @@ static void bench_print_hash(Computer* comp, unsigned long long hFrm, unsigned l
 		hFrm, hSnd, hMem, hCpu, cpu->regPC & 0xffff, comp->frmtCount);
 }
 
-// the last finished frame, whole raster, as a binary ppm
+// the last finished frame, whole raster, as a binary ppm. The Next draws nothing in the
+// blanking, so the buffer keeps an older raster's picture there: black in the file
 static void bench_write_shot(Computer* comp, const char* shot) {
 	FILE* file = shot ? fopen(shot, "wb") : NULL;
 	if (!file) return;
 	Video* vid = comp->vid;
+	const bool next = (vid->vmode == VID_NEXT);
+	const int endX = (next ? vid->vend.x : vid->full.x) * 2;
+	const int endY = next ? vid->vend.y : vid->full.y;
 	fprintf(file, "P6\n%i %i\n255\n", vid->full.x * 2, vid->full.y);
 	for (int y = 0; y < vid->full.y; y++) {
 		unsigned char* ptr = bufimg + y * bytesPerLine;
 		for (int x = 0; x < vid->full.x * 2; x++) {
-			fputc(ptr[0], file);
-			fputc(ptr[1], file);
-			fputc(ptr[2], file);
+			const bool drawn = (x < endX) && (y < endY);
+			fputc(drawn ? ptr[0] : 0, file);
+			fputc(drawn ? ptr[1] : 0, file);
+			fputc(drawn ? ptr[2] : 0, file);
 			ptr += 4;
 		}
 	}
