@@ -45,6 +45,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             the sums of the dots the original Verilog puts out (core/tsuline/README.md)
   savefail  savefail-bench: the savers on a file that takes no bytes - the error, the disk or tape
             still changed, the old file whole, nothing left beside; HDD and SD sectors not taken
+  thread    thread-bench: xStdThread - every thread runs once, also when it ends before detach();
+            and no std::thread or std::async is started in src/ (src/xcore/xthread.h says why)
   vrecfit   vrecfit-bench: the video recorder's sound fitted to the pictures - a stream cut unevenly
             at frame ends stays the stream, host-timed frames stretched to their time
   drivesound drivesound-bench: the floppy drives' sound from res/drives/fdd525 and fdd35 - a 6 ms
@@ -57,6 +59,7 @@ The programs are committed assembled; core/mkbins.py rebuilds them with sjasmplu
 import concurrent.futures as cf
 import difflib
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -68,7 +71,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent
 ROOT = CORE.parent.parent
 BUILD = ROOT / "build" / "out" / "tests"
-BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "snapbeta", "vrecfit", "snow", "tsuline", "savefail")
+BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "thread")
 EXE = ".exe" if os.name == "nt" else ""
 # the qt6-x64 toolchain of packaging/make-dist.ps1, used when nothing else is given
 WIN_MINGW = Path(r"C:\Qt\Tools\mingw1120_64")
@@ -274,6 +277,18 @@ def bench_vrecfit():
     return run_sections("vrecfit", [])
 
 
+def bench_thread():
+    res = run_sections("thread", [])
+    src = ROOT / "src"
+    found = []
+    for f in sorted(f for f in src.rglob("*") if f.suffix in (".cpp", ".h", ".c", ".mm") and f.stem != "xthread"):
+        for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if re.search(r"\bstd::(thread|jthread|async)\b|\bpthread_create\b", line):
+                found.append(f"{f.relative_to(ROOT).as_posix()}:{n}: {line.strip()}")
+    res["sources"] = "\n".join(found) or "none outside xthread.h"
+    return res
+
+
 def bench_vfat():
     with tempfile.TemporaryDirectory(prefix="xquick-") as tmp:
         return run_sections("vfat", [tmp, "4", "120"], timeout=300)
@@ -335,7 +350,7 @@ def run(args, matches):
         got = {"tape": bench_tape, "pok": bench_pok, "vfat": bench_vfat, "zxnext": bench_zxnext,
                "siblings": bench_siblings, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
                "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
-               "fdtrap": bench_fdtrap, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline, "savefail": bench_savefail}.get(bench, lambda: bench_prog(bench, args.jobs))()
+               "fdtrap": bench_fdtrap, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline, "savefail": bench_savefail, "thread": bench_thread}.get(bench, lambda: bench_prog(bench, args.jobs))()
         got = {k: v for k, v in got.items() if matches(k, f"{bench}/{k}", args.k)}
         exp_path = CORE / bench / "expected.txt"
         exp = read_sections(exp_path.read_text(encoding="utf-8")) if exp_path.exists() else {}

@@ -62,7 +62,7 @@ if(XPECCY_QT_TESTS)
 		message(FATAL_ERROR "Set SDL2_INCLUDE_DIR to the SDL2 headers")
 	endif()
 	add_executable(labels-check core/labels/main.cpp ${XROOT}/src/xcore/labels.cpp ${XROOT}/src/xcore/dbgtext.cpp
-		${XROOT}/src/xcore/breakpoints.cpp ${XROOT}/src/xcore/xexpr.cpp)
+		${XROOT}/src/xcore/breakpoints.cpp ${XROOT}/src/xcore/xexpr.cpp ${XROOT}/src/xcore/xthread.cpp)
 	# the breakpoint log's header names the build: this one is the test's
 	file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/qtgen/version.h "#define XPRODUCT \"Xpeccy+\"\n#define XVERSION \"labels-check\"\n")
 	target_include_directories(labels-check PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/qtgen)
@@ -102,7 +102,7 @@ endif()
 # the emulated ESP-01 on the Next's UART and the Evo's ZiFi, with its host sockets: the app's own sources
 set(XESP ${XROOT}/src/xcore)
 add_executable(esp-bench core/esp/main.cpp ${XESP}/esp.cpp ${XESP}/esp_basic.cpp ${XESP}/esp_wifi.cpp ${XESP}/esp_tcp.cpp
-	${XESP}/espline.cpp ${XESP}/espnet.cpp ${XESP}/esp_host.cpp)
+	${XESP}/espline.cpp ${XESP}/espnet.cpp ${XESP}/esp_host.cpp ${XESP}/xthread.cpp)
 target_link_libraries(esp-bench xpeccycore)
 if(WIN32)
 	target_link_libraries(esp-bench ws2_32 iphlpapi)
@@ -113,7 +113,7 @@ add_executable(siblings-bench core/siblings/main.cpp ${XROOT}/src/xcore/siblings
 
 # netplay's SD card from the host's to a guest's in memory: the app's own sources, Monocypher's hash
 set(MONO ${XROOT}/thirdparty/monocypher/src)
-add_executable(npcard-bench core/npcard/main.cpp ${XROOT}/src/xcore/npcard.cpp ${XROOT}/src/xcore/npwire.cpp ${MONO}/monocypher.c)
+add_executable(npcard-bench core/npcard/main.cpp ${XROOT}/src/xcore/npcard.cpp ${XROOT}/src/xcore/npwire.cpp ${XROOT}/src/xcore/xthread.cpp ${MONO}/monocypher.c)
 target_include_directories(npcard-bench PRIVATE ${MONO})
 target_link_libraries(npcard-bench xpeccycore)
 set_target_properties(npcard-bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)	# the guest's cache: std::filesystem
@@ -125,6 +125,10 @@ target_include_directories(drivesound-bench PRIVATE ${XROOT}/src/xcore ${DRFLAC}
 
 # netplay's stream between two sides in virtual time over a simulated path: the app's own source
 add_executable(npchan-bench core/npchan/main.cpp ${XROOT}/src/xcore/netplay_chan.cpp)
+
+# our threads, started without MinGW's winpthreads: the app's own source
+add_executable(thread-bench core/thread/main.cpp ${XROOT}/src/xcore/xthread.cpp)
+target_link_libraries(thread-bench Threads::Threads)
 
 # the video recorder's sound fitted to the pictures: the app's own source
 add_executable(vrecfit-bench core/vrecfit/main.cpp ${XROOT}/src/xcore/vrecfit.cpp)
@@ -153,4 +157,5 @@ if(MINGW)
 	target_link_options(npchan-bench PRIVATE -static)
 	target_link_options(drivesound-bench PRIVATE -static)
 	target_link_options(vrecfit-bench PRIVATE -static)
+	target_link_options(thread-bench PRIVATE -static)
 endif()

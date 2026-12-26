@@ -11,7 +11,6 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
-#include <thread>
 #include <vector>
 
 #include <QGuiApplication>
@@ -20,6 +19,7 @@
 
 #include "xcore/pacing.h"
 #include "xcore/xcore.h"
+#include "xcore/xthread.h"
 
 #if defined(__WIN32)
 #include <windows.h>
@@ -251,7 +251,7 @@ bool dsync_adaptive() {
 #if defined(__WIN32)
 
 static std::atomic<HMONITOR> monitor{nullptr};
-static std::thread tickThread;
+static xStdThread tickThread;
 static std::atomic<bool> tickRun{false};
 
 // The mode's own refresh, as a ratio: QueryDisplayConfig gives the signal the
@@ -389,9 +389,10 @@ void dsync_probe(QWindow* win) {
 bool dsync_start(dsyncTick cb) {
 	tickCb = cb;
 	if (tickRun) return true;
+	if (tickThread.joinable()) tickThread.join();	// it ended by itself: no DXGI factory
 	meas_reset();
 	tickRun = true;
-	tickThread = std::thread(win_tick_loop);
+	tickThread = xStdThread(win_tick_loop);
 	return true;
 }
 

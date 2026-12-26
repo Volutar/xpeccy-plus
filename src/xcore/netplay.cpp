@@ -12,6 +12,7 @@
 #include "netplay_crypt.h"
 #include "download.h"
 #include "log.h"
+#include "xthread.h"
 
 #include <juice/juice.h>
 
@@ -30,7 +31,6 @@
 #include <deque>
 #include <memory>
 #include <mutex>
-#include <thread>
 
 namespace {
 
@@ -47,7 +47,7 @@ class npWorker {
 			std::lock_guard<std::mutex> grd(lock);
 			if (!th.joinable()) {
 				quit = false;
-				th = std::thread(&npWorker::run, this);
+				th = xStdThread(&npWorker::run, this);
 			}
 			jobs.push_back(std::move(fn));
 			cv.notify_one();
@@ -67,7 +67,7 @@ class npWorker {
 			if (th.joinable()) th.join();
 		}
 	private:
-		std::thread th;
+		xStdThread th;
 		std::mutex lock;
 		std::condition_variable cv, idleCv;
 		std::deque<std::function<void()>> jobs;
@@ -178,7 +178,7 @@ struct npModule {
 	std::mutex lock;		// jobs, the published status, the callbacks
 	std::condition_variable cv;
 	std::deque<std::function<void()>> jobs;
-	std::thread loop;
+	xStdThread loop;
 	bool quit = false;
 	npStatus status;
 	std::function<void()> onChange;
@@ -231,7 +231,7 @@ void post(std::function<void()> fn) {
 	npModule& m = M();
 	std::lock_guard<std::mutex> grd(m.lock);
 	if (m.quit) return;
-	if (!m.loop.joinable()) m.loop = std::thread(loop_run);
+	if (!m.loop.joinable()) m.loop = xStdThread(loop_run);
 	m.jobs.push_back(std::move(fn));
 	m.cv.notify_one();
 }

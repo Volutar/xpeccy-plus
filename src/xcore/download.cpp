@@ -282,7 +282,7 @@ void xDownload::start(const QString& url, const QString& part, int timeout, qint
 		finish(DL_FAIL, why);
 		return;
 	}
-	worker = std::thread(&xDownload::run, this, url, part, timeout, limit);
+	worker = xStdThread(&xDownload::run, this, url, part, timeout, limit);
 }
 
 void xDownload::run(QString url, QString part, int timeout, qint64 limit) {

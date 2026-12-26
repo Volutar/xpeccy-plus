@@ -8,7 +8,6 @@
 #include <mutex>
 #include <random>
 #include <string.h>
-#include <thread>
 #include <vector>
 
 #include "npsync.h"
@@ -22,6 +21,7 @@
 #include "tapetrap.h"
 #include "rewind.h"
 #include "fastload.h"
+#include "xthread.h"
 #include "../libxpeccy/filetypes/szx.h"
 #include "../libxpeccy/xlog.h"
 #include "../libxpeccy/xstate.h"
@@ -1607,7 +1607,7 @@ static int npl_card_kind(Computer* comp) {
 // machine for seconds. A folder's files are read through once first, outside the lock, so the
 // reads under it find them in the system's cache
 static struct {
-	std::thread th;
+	xStdThread th;
 	std::mutex mx;
 	std::condition_variable cv;
 	bool stop = false;
@@ -1709,7 +1709,7 @@ void np_sync_card_ahead(bool on) {
 	npW.on = on;
 	if (on) {
 		npW.stop = false;
-		npW.th = std::thread(npl_ahead_run);
+		npW.th = xStdThread(npl_ahead_run);
 		npW.running = true;
 		return;
 	}

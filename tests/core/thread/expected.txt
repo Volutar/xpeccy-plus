@@ -1,0 +1,11 @@
+== run
+detached in its end: each ran once, not freed: 0
+joined: each ran once, not freed: 0
+detached at once: each ran once, not freed: 0
+== use
+arguments: 42, copies left: 0
+moved: from 0, to 1
+member: 7, joinable after join: 0
+second join: refused
+== sources
+none outside xthread.h

@@ -11,6 +11,7 @@
 
 #include "vkbdskin.h"
 #include "libxpeccy/input/input.h"	// XJ_*
+#include "xcore/xthread.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -31,7 +32,6 @@
 #include <functional>
 #include <map>
 #include <mutex>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -1414,8 +1414,8 @@ static void spread(int n, const std::function<void(int)>& f, const std::function
 			caught();
 		}
 	};
-	int extra = std::min(std::min((int)std::thread::hardware_concurrency() - 2, 8), n) - 1;
-	std::vector<std::thread> pool;
+	int extra = std::min(std::min((int)xStdThread::hardware_concurrency() - 2, 8), n) - 1;
+	std::vector<xStdThread> pool;
 	for (int i = 0; i < extra; i++) {
 		try {
 			pool.emplace_back(run);
@@ -1429,7 +1429,7 @@ static void spread(int n, const std::function<void(int)>& f, const std::function
 		caught();
 	}
 	run();
-	for (std::thread& t : pool)
+	for (xStdThread& t : pool)
 		t.join();
 	if (err) std::rethrow_exception(err);
 }

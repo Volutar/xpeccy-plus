@@ -7,6 +7,7 @@
 #include "vidrec.h"
 #include "xcore.h"
 #include "rewind.h"
+#include "xthread.h"
 #include "../libxpeccy/xstate.h"
 
 #include <atomic>
@@ -15,7 +16,6 @@
 #include <condition_variable>
 #include <iostream>
 #include <mutex>
-#include <thread>
 #include <vector>
 #include <QMutex>
 #include <QWaitCondition>
@@ -214,9 +214,9 @@ static sndTok sndT[SND_T_SIZE];
 alignas(64) static std::atomic<long long> stHead(0);
 alignas(64) static std::atomic<long long> stTail(0);
 
-// Never destroyed: a std::thread still running when the statics go would end the
+// Never destroyed: an xStdThread still running when the statics go would end the
 // process with terminate() on any way out that does not pass sndClose()
-static std::thread* sndThread = NULL;
+static xStdThread* sndThread = NULL;
 static std::atomic<int> sndQuit(0);
 static std::atomic<int> sndSleeping(0);
 static std::mutex sndWakeLock;
@@ -1267,7 +1267,7 @@ static void snd_thread_start() {
 	ym2203_lite = snd_fm_lite;
 	xstate_fm_back = snd_fm_back;
 	sndQuit = 0;
-	sndThread = new std::thread(snd_thread_run);
+	sndThread = new xStdThread(snd_thread_run);
 }
 
 static void snd_thread_stop() {

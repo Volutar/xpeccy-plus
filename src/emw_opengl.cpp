@@ -1,6 +1,7 @@
 #include "emulwin.h"
 #include "xcore/vscalers.h"
 #include "xcore/log.h"
+#include "xcore/xthread.h"
 
 #include <QFileInfo>
 #include <QOffscreenSurface>
@@ -10,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
-#include <thread>
 #include <vector>
 
 namespace {
@@ -142,13 +142,13 @@ const char* fillDrawShaderBody() {
 // its own while main() goes on, gl_probe() takes it up. main() must make no window of
 // Qt's meanwhile. Qt 6 on Windows only, where Qt's static context is behind a lock.
 #if defined(_WIN32) && (QT_VERSION >= QT_VERSION_CHECK(6,0,0))
-static std::thread* probeThread = nullptr;
+static xStdThread* probeThread = nullptr;
 static QOpenGLContext* probeCtx = nullptr;	// the thread's, read after its join
 
 void gl_probe_begin() {
 	if (probeThread) return;
 	QThread* gui = QThread::currentThread();
-	probeThread = new std::thread([gui]() {
+	probeThread = new xStdThread([gui]() {
 		QOpenGLContext* ctx = new QOpenGLContext;
 		ctx->create();
 		// made current and deleted on the GUI thread

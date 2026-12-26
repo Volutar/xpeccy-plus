@@ -140,6 +140,9 @@ libxpeccy as a static library and the benches in `core/` against it, into
 - **savefail** - the savers of the core (all but RZX and +3DOS files off a disk) on a file that takes
   no bytes, as on a full disk or a stick pulled out: the error comes back, the disk or tape is still changed, the old file is
   whole and nothing is left beside it. Also a sector an HDD or SD card image did not take.
+- **thread** - `xStdThread` (`src/xcore/xthread.h`), which starts every thread of ours: each runs once,
+  also when it ends before `detach()`, and what it is given is freed. Its `sources` case fails
+  on a `std::thread` or `std::async` in `src/`: MinGW breaks both at a thread's end.
 - **pok** - the `.pok` reader over the hand-made files in `core/pok/files` (line ends,
   padding, every way a trainer goes bad), then pokes going in and out of a 16K, a 48K and
   a 128K: the original check, a page poked while another is paged in, undo, a rollback.
