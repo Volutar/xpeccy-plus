@@ -861,7 +861,7 @@ void MainWin::fast_toggle() {
 // The hotkeys that act while held: each has its case in xcut_release()
 static const int heldCuts[] = {XCUT_REWIND, XCUT_FAST, XCUT_SLOWMO, XCUT_FFWD, XCUT_NMI};
 
-// let go of those no pad holds; the keys of a player on the keyboard go up first, unseen too
+// let go of those no pad holds; a keyboard player's keys go up first, or padHolds() counts them
 void MainWin::xcut_drop() {
 	mapDropKeys();
 	for (int cut : heldCuts)

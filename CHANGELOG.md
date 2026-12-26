@@ -77,6 +77,7 @@ before that point is upstream's history and is not repeated here.
   were saved at, and theirs open here at the right block, also on a TZX tape with jumps, calls
   or loops. Snapshots saved before still open where they were.
 - **Tape images** that are cut short or damaged no longer hang Xpeccy+ or use up its memory.
+- **WAV tapes** with more than 10 minutes of silence in the middle no longer lose what comes after it.
 - **Auto play** no longer starts the tape in the player while High Steel waits for a key.
   *(reported by Sergej Wally)*
 - **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read

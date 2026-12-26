@@ -1,3 +1,4 @@
+#include <climits>
 #include <QMenu>
 
 #include "xgui.h"
