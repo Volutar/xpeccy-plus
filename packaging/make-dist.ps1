@@ -120,6 +120,15 @@ $version = if ($Release) { $baseVer } else { "$baseVer-dev+$(Get-Date -Format 'y
 $buildDir = Join-Path $buildRoot "out\$Preset$(if ($Pgo) { '-pgo' })"
 $distName = "xpeccy-plus-$version-$($tc.Package)"
 $distDir = Join-Path $buildRoot "dist\$distName"
+$oldDir = "$distDir.old"	# what the one before is renamed to as it goes
+
+# Refuses while a program runs from the folder: here, before a long build, and again at the wipe.
+function Assert-DistFree {
+	$users = @(Get-Process | Where-Object { $_.Path -and ($_.Path.StartsWith("$distDir\", 'OrdinalIgnoreCase') -or
+		$_.Path.StartsWith("$oldDir\", 'OrdinalIgnoreCase')) } | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" })
+	if ($users) { throw "$distDir is in use, nothing in it was touched: close $($users -join ', ')" }
+}
+Assert-DistFree
 
 # the manual's python is the one found before MSYS2's own goes first in PATH
 $python = (Get-Command python -ErrorAction SilentlyContinue).Source
@@ -282,12 +291,9 @@ if ($LASTEXITCODE -ne 0) { throw 'build failed' }
 #
 # Always wipe first: cmake --install only adds files, it never removes ones
 # left behind by an older version.
-# In use, it is left whole: a wipe would stop half way. A program running from it does not
-# always stop the rename, so those are looked for; the rename finds what else holds it.
-$oldDir = "$distDir.old"
-$users = @(Get-Process | Where-Object { $_.Path -and ($_.Path.StartsWith("$distDir\", 'OrdinalIgnoreCase') -or
-	$_.Path.StartsWith("$oldDir\", 'OrdinalIgnoreCase')) } | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" })
-if ($users) { throw "$distDir is in use, nothing in it was touched: close $($users -join ', ')" }
+# In use, it is left whole: a wipe would stop half way. What runs from it does not always stop
+# the rename, which finds what else holds it.
+Assert-DistFree
 if (Test-Path $oldDir) { Remove-Item $oldDir -Recurse -Force }
 if (Test-Path $distDir) {
 	try {
