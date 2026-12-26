@@ -17,6 +17,10 @@ before that point is upstream's history and is not repeated here.
 - **System/Next 26.11a**: the ZX Spectrum Next SD Card window can make a card with the new release,
   downloaded from specnext.com. The window offers it on the KS3 and 24.11 on the ZX Spectrum Next,
   and you can pick either on both.
+- **Gamepads on the ZX Spectrum Next**: every button of the Next's joysticks can be set in the
+  Gamepads window, X, Y, Z and MODE too. Pick **Six-button pad** beside the device for a pad such as
+  the 8BitDo M30, and each button presses its own letter. Player 2's Kempston is now the right
+  joystick.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
