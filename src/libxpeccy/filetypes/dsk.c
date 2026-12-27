@@ -250,6 +250,7 @@ int dsk_read(Floppy* flp, const char* name) {
 
 int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 	long len = 0;
+	const xFileStamp was = x_stamp_of(file);
 	unsigned char* buf = file_load_from(file, 1, 0x3ffffff, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ext = -1;
@@ -364,11 +365,11 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 			tr += (sidcnt == 1) ? 2 : 1;
 		}
 	}
-	if ((pos + 0x100 <= len) && !strncmp((char*)buf + pos, "Track-Info\r\n", 12)) all = 0;	// more than the header says
+	for (; all && (pos < len); pos++) all = !buf[pos];	// more tracks than the header says, SAMdisk's Offset-Info
 	free(wbuf);
 	free(buf);
 	flp_insert(flp, name);		// what was read up to a broken track goes in, as before
-	if (all && !cut && (err == ERR_OK)) flp_in_file(flp);
+	if (all && !cut && (err == ERR_OK)) flp->file = was;
 	return err;
 }
 

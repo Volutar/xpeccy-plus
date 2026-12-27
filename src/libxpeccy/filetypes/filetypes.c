@@ -82,7 +82,7 @@ int disk_save_img(Floppy* flp, const char* name, unsigned char* img, size_t len)
 	free(img);
 	if (err == ERR_OK) {
 		flp_set_path(flp, name);
-		flp_in_file(flp);
+		flp->file = x_stamp(name);
 		flp->changed = 0;
 	}
 	return err;
@@ -250,8 +250,10 @@ void fputi(int val, FILE* file) {
 	fputw((val >> 16) & 0xffff, file);
 }
 
-// every track a disk read in can have: what the drive held before is gone
+// every track a disk read in can have: what the drive held before is gone, and the file of
+// that name is not this disk's any more, should the reader fail
 void diskClear(Floppy* flp) {
+	flp->file.ok = 0;
 	for (int i = 0; i < 256; i++) {
 		memset(flp->data[i].byte, 0, flp->trklen);
 		flpFillFields(flp, i, 0);

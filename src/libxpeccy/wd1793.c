@@ -680,7 +680,8 @@ void vgwrt01(FDC* fdc) {
 }
 
 void vgwrt02(FDC* fdc) {
-	flpFillFields(fdc->flp, (fdc->flp->trk << 1) | fdc->side, 1);
+	const int tr = (fdc->flp->trk << 1) | fdc->side;
+	if (flp_wr_track(fdc->flp, tr)) flpFillFields(fdc->flp, tr, 1);
 	fdc->pos++;
 }
 

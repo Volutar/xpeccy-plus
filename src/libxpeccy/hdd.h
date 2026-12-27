@@ -119,7 +119,7 @@ typedef struct {
 	FILE* file;
 	vFat* vfat;		// synthetic volume, when a folder is mounted
 	int offset;		// for future: data offset inside image (0 by default)
-	unsigned puts;		// sectors written into the image file
+	unsigned puts;		// sectors written into the image file since it was opened
 
 	struct {
 		unsigned char data[HDD_BUFSIZE];

@@ -1683,8 +1683,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 	} else if (ev->timerId() == cmsid) {	// 1-sec: cmos interrupt
 		// TODO: do
 	} else if (ev->timerId() == timid) {
-		const QString saved = mediasave_tick(comp, !conf.emu.pause);
-		if (!saved.isEmpty()) setMessage(saved, 4.0);
+		for (const QString& str : mediasave_tick(comp, !conf.emu.pause)) setMessage(str, 4.0);
 // updater
 //		if (conf.prof.changed) {
 //			comp = conf.zx;

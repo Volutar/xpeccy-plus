@@ -98,6 +98,7 @@ int udi_read_from(Floppy* flp, FILE* file, const char* name) {
 	char buf[16];
 	unsigned char tmp;
 	int dbSide;
+	const xFileStamp was = x_stamp_of(file);
 
 	if (fread(buf, 16, 1, file) != 1) {
 		err = ERR_UDI_SIGN;
@@ -117,7 +118,7 @@ int udi_read_from(Floppy* flp, FILE* file, const char* name) {
 		}
 		flp->cyls = tmp + 1;
 		flp_insert(flp, name);
-		if (whole) flp_in_file(flp);
+		if (whole) flp->file = was;
 	}
 	return err;
 }

@@ -495,9 +495,11 @@ void sdcOpenFile(SDCard* sdc) {
 }
 
 void sdcCloseFile(SDCard* sdc) {
-	if (sdc->file)
-		fclose(sdc->file);
+	FILE* file = sdc->file;
+	const unsigned puts = sdc->puts;
 	sdc->file = NULL;
+	sdc->puts = 0;
+	if (file) x_image_close(file, puts);
 	if (sdc->vfat)
 		vfat_free(sdc->vfat);
 	sdc->vfat = NULL;

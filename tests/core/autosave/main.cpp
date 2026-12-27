@@ -4,12 +4,15 @@
 //			taken is not, and nothing is left beside
 //	refused/*	what the format cannot hold, or a file another program has written since: the
 //			file stays as it is
+//	link		a file under two names is left alone; one opened by a link is its target
 //	saveas/*	a disk of one format saved by hand as another goes on into that file
-//	whole/*		a file the reader leaves something of is not taken for the disk's
+//	whole/*		a file the reader leaves something of is not taken for the disk's; nor is
+//			the last one's, when the next fails to read
 //	fail/*		a write the host does not take: the old file is whole
 //	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
 //	clock		a second after the last write, five after the first
-//	flush		an image written to and closed: its last sectors by the handle taken before
+//	flush		an image written to and closed: its last sectors by the handle taken before,
+//			and who closes it says so first
 //	image/*		real images, when given: the file built is the disk as read
 //
 //	autosave-bench ROMDIR TMPDIR [IMAGE...]
@@ -19,6 +22,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#include <windows.h>
 #include <fcntl.h>
 #include <io.h>
 #define chmod _chmod
@@ -67,17 +71,13 @@ static bool there(const std::string& path) {
 
 static void no_irq(int, void*) {}
 
-static const struct {
-	int id;
-	const char* ext;
-	int (*read)(Floppy*, const char*);
-	unsigned char* (*build)(Floppy*, size_t*);
-} fmts[] = {
-	{IW_TRD, "trd", trd_read, trd_build},
-	{IW_UDI, "udi", udi_read, udi_build},
-	{IW_DSK, "dsk", dsk_read, dsk_build},
-	{IW_HFE, "hfe", hfe_read, hfe_build},
-};
+static const iwFormat& fmt(int f) {
+	return *iw_format(IW_TRD + f);
+}
+
+static int read_in(int f, Floppy* d, const std::string& path) {
+	return disk_read_by(fmt(f).read, d, path.c_str());
+}
 
 // the image file of a TR-DOS disk in one of the formats, and the drive with it in
 static Floppy* disk_in(int f, std::string* path) {
@@ -93,11 +93,11 @@ static Floppy* disk_in(int f, std::string* path) {
 		}
 	}
 	size_t len = 0;
-	unsigned char* img = fmts[f].build(d, &len);
-	*path = dir + "/disk." + fmts[f].ext;
+	unsigned char* img = fmt(f).build(d, &len);
+	*path = dir + "/disk." + fmt(f).ext;
 	put(*path, bytes(img, img + len));
 	free(img);
-	fmts[f].read(d, path->c_str());
+	read_in(f, d, *path);
 	d->door = 1;
 	return d;
 }
@@ -118,7 +118,7 @@ static void machine_writes(Floppy* d, int tr, int sec, int val, int cut = 258) {
 static bool holds(const std::string& path, int f, int tr, int sec, int val) {
 	Floppy* d = flpCreate(0, no_irq, nullptr);
 	unsigned char buf[256];
-	bool ok = (fmts[f].read(d, path.c_str()) == ERR_OK) && diskGetSectorData(d, tr, sec, buf, 256);
+	bool ok = (read_in(f, d, path) == ERR_OK) && diskGetSectorData(d, tr, sec, buf, 256);
 	for (int i = 0; ok && (i < 256); i++) ok = (buf[i] == ((val + i) & 0xff));
 	flpDestroy(d);
 	return ok;
@@ -126,26 +126,27 @@ static bool holds(const std::string& path, int f, int tr, int sec, int val) {
 
 static iwJob job_of(Floppy* d, int f, const std::string& path) {
 	iwJob job;
-	job.format = fmts[f].id;
+	job.format = fmt(f).id;
 	job.path = path;
 	job.disk = flp_copy(d);
-	job.was = iw_stamp(path.c_str());
+	job.was = d->file;
 	return job;
 }
 
 static void format_case(int f) {
 	std::string path;
 	Floppy* d = disk_in(f, &path);
-	printf("== %s\n", fmts[f].ext);
+	printf("== %s\n", fmt(f).ext);
 	const unsigned count = d->writes;
 	machine_writes(d, 27, 5, 100);
 	check("the write counted", d->changed && (d->writes != count));
 	iwJob job = job_of(d, f, path);
 	machine_writes(d, 27, 6, 50);
 	iw_run(&job);
-	check("saved", (job.res == IW_OK) && !job.disk && (job.now == iw_stamp(path.c_str())));
+	check("saved", (job.res == IW_OK) && !job.disk && x_stamp_same(job.now, x_stamp(path.c_str())));
 	check("the write is in the file", holds(path, f, 27, 5, 100));
 	check("one after the copy is not", !holds(path, f, 27, 6, 50));
+	d->file = job.now;
 	job = job_of(d, f, path);
 	iw_run(&job);
 	check("...and is the next time", (job.res == IW_OK) && holds(path, f, 27, 5, 100) && holds(path, f, 27, 6, 50));
@@ -164,7 +165,7 @@ static void refused(const char* name, int f, int want, std::function<void(Floppy
 	spoil(d, &job, path);
 	iw_run(&job);
 	fout_hook = nullptr;
-	printf("  %s, %s: result %d, %s\n", name, fmts[f].ext, job.res, (job.res == want) ? "ok" : "FAIL");
+	printf("  %s, %s: result %d, %s\n", name, fmt(f).ext, job.res, (job.res == want) ? "ok" : "FAIL");
 	if (job.res != want) failures++;
 	if (stays) check("...the file as it was, nothing beside", (get(path) == old) && !there(path + ".part"));
 	flpDestroy(d);
@@ -243,6 +244,73 @@ static void break_file(FILE* file) {
 #endif
 }
 
+// one file under two names, and one opened by a link to it
+static void links() {
+	printf("== link\n");
+	std::string path;
+	Floppy* d = disk_in(0, &path);
+	const std::string other = dir + "/other.trd";
+#ifdef _WIN32
+	const bool two = CreateHardLinkA(other.c_str(), path.c_str(), nullptr);
+#else
+	const bool two = !link(path.c_str(), other.c_str());
+#endif
+	machine_writes(d, 27, 5, 100);
+	const bytes old = get(path);
+	iwJob job = job_of(d, 0, path);
+	iw_run(&job);
+	check("two names: only written over, so not", two && (job.res == IW_OVER) && (get(path) == old) && (get(other) == old) && !there(path + ".part"));
+	remove(other.c_str());
+#ifdef _WIN32
+	const bool to = CreateSymbolicLinkA(other.c_str(), "disk.trd", 2);	// 2: allowed in the developer mode
+#else
+	const bool to = !symlink("disk.trd", other.c_str());
+#endif
+	if (!to) fprintf(stderr, "note: not checked here: a symbolic link\n");
+	bool saved = true, seen = true;
+	if (to) {
+		read_in(0, d, other);
+		d->door = 1;
+		machine_writes(d, 27, 5, 100);
+		job = job_of(d, 0, other);
+		iw_run(&job);
+		saved = (job.res == IW_OK) && holds(path, 0, 27, 5, 100);
+		d->file = job.now;
+		put(path, bytes(1000, 0x77));
+		job = job_of(d, 0, other);
+		iw_run(&job);
+		seen = (job.res == IW_OTHER) && (get(path) == bytes(1000, 0x77));
+	}
+	check("by a link: its target saved", saved);
+	check("...and another program's write to it seen", seen);
+	flpDestroy(d);
+	remove(other.c_str());
+	remove(path.c_str());
+}
+
+// a disk whose reader fails: the next write is not to go into the file of the one before it
+static void failed_reads() {
+	for (int f = 0; f < 4; f++) {
+		std::string path;
+		Floppy* d = disk_in(f, &path);
+		const std::string next = dir + "/next." + fmt(f).ext;
+		put(next, get(path));
+		FILE* file = fopen(next.c_str(), "ab");		// a size, but no byte of it is read
+		const bool err = fmt(f).read(d, file, next.c_str()) != ERR_OK;
+		fclose(file);
+		bytes old = get(path);
+		size_t len = 0;
+		unsigned char* img = fmt(f).build(d, &len);
+		const bool same = img && (bytes(img, img + len) == old);
+		free(img);
+		printf("  %s failed: %s\n", fmt(f).ext, (err && (same || !d->file.ok)) ? "ok" : "FAIL");
+		if (!err || (!same && d->file.ok)) failures++;
+		flpDestroy(d);
+		remove(path.c_str());
+		remove(next.c_str());
+	}
+}
+
 static Computer* zx;		// a 48K with its ROM
 
 static void frames(int n) {
@@ -309,14 +377,14 @@ static void save_as() {
 			std::string path;
 			Floppy* d = disk_in(f, &path);
 			size_t len = 0;
-			unsigned char* img = fmts[g].build(d, &len);
-			const std::string to = dir + "/as." + fmts[g].ext;
-			const bool put_in = img && (disk_save_img(d, to.c_str(), img, len) == ERR_OK) && (d->fileGen == d->gen);
+			unsigned char* img = fmt(g).build(d, &len);
+			const std::string to = dir + "/as." + fmt(g).ext;
+			const bool put_in = img && (disk_save_img(d, to.c_str(), img, len) == ERR_OK) && d->file.ok;
 			machine_writes(d, 27, 5, 100);
 			iwJob job = job_of(d, g, to);
 			iw_run(&job);
 			const bool ok = put_in && (job.res == IW_OK) && holds(to, g, 27, 5, 100);
-			printf("  %s as %s: result %d, %s\n", fmts[f].ext, fmts[g].ext, job.res, ok ? "ok" : "FAIL");
+			printf("  %s as %s: result %d, %s\n", fmt(f).ext, fmt(g).ext, job.res, ok ? "ok" : "FAIL");
 			if (!ok) failures++;
 			flpDestroy(d);
 			remove(path.c_str());
@@ -326,7 +394,7 @@ static void save_as() {
 }
 
 // a standard DSK of one cylinder and side, its header's counts as given
-static bool dsk_whole(int secs, int trks, int sides, int more = 0) {
+static bool dsk_whole(int secs, int trks, int sides, int more = 0, const std::string& tail = "") {
 	const std::string path = dir + "/head.dsk";
 	const int tlen = 0x100 + secs * 512;
 	bytes img(0x100 + tlen * (1 + more), 0);
@@ -348,9 +416,10 @@ static bool dsk_whole(int secs, int trks, int sides, int more = 0) {
 			t[0x18 + s * 8 + 3] = 2;
 		}
 	}
+	img.insert(img.end(), tail.begin(), tail.end());
 	put(path, img);
 	Floppy* d = flpCreate(0, no_irq, nullptr);
-	const bool res = (dsk_read(d, path.c_str()) == ERR_OK) && (d->fileGen == d->gen);
+	const bool res = (dsk_read(d, path.c_str()) == ERR_OK) && d->file.ok;
 	flpDestroy(d);
 	remove(path.c_str());
 	return res;
@@ -362,17 +431,19 @@ static void wholes() {
 	check("...of 18: not on the track", !dsk_whole(18, 1, 1));
 	check("...no tracks, no sides in its header", !dsk_whole(9, 0, 1) && !dsk_whole(9, 1, 0));
 	check("...more tracks than it says", !dsk_whole(9, 1, 1, 1));
+	check("...SAMdisk's Offset-Info after them", !dsk_whole(9, 1, 1, 0, "Offset-Info\r\n"));
+	check("...zeros after them", dsk_whole(9, 1, 1, 0, std::string(100, 0)));
 	for (int f = 1; f < 4; f++) {		// what a TRD lacks is zeros
 		std::string path;
 		Floppy* d = disk_in(f, &path);
-		const bool was = d->fileGen == d->gen;
+		const bool was = d->file.ok != 0;
 		bytes img = get(path);
 		if (f == 1) img[16] = 1;		// a track of another kind
 		else img.resize(img.size() / 2);
 		put(path, img);
-		fmts[f].read(d, path.c_str());
-		const bool cut = d->fileGen == d->gen;
-		printf("  %s: whole %d, spoiled %d: %s\n", fmts[f].ext, was, cut, (was && !cut) ? "ok" : "FAIL");
+		read_in(f, d, path);
+		const bool cut = d->file.ok != 0;
+		printf("  %s: whole %d, spoiled %d: %s\n", fmt(f).ext, was, cut, (was && !cut) ? "ok" : "FAIL");
 		if (!was || cut) failures++;
 		flpDestroy(d);
 		remove(path.c_str());
@@ -383,13 +454,13 @@ static void wholes() {
 	add_block(&tap, block(0, 17));
 	put(path, tap);
 	tap_read(t, path.c_str());
-	const bool was = t->fileGen == t->gen;
+	const bool was = t->file.ok != 0;
 	tap.push_back(5);
 	put(path, tap);
 	tap_read(t, path.c_str());
-	check("tap", was && (t->fileGen != t->gen));
+	check("tap", was && !t->file.ok);
 	tapEject(t);
-	check("none in", t->fileGen != t->gen);
+	check("none in", !t->file.ok);
 	remove(path.c_str());
 }
 
@@ -411,7 +482,7 @@ static void tapes() {
 	iwJob job;
 	job.format = IW_TAP;
 	job.path = path;
-	job.was = iw_stamp(path.c_str());
+	job.was = x_stamp(path.c_str());
 	int next = 0, parts = 0;
 	while ((next >= 0) && (next < t->blkCount)) {
 		next = iw_tape_take(t, next, 16, &job.tape);
@@ -455,8 +526,19 @@ static void clocks() {
 		if (c.due(now)) at = now;
 	}
 	printf("  written on and on: due at %lld ms, quiet %d\n", at, c.quiet(at));
+	c.step(999, 20000);
+	check("the same count: no write", (c.step(999, 20900), c.quiet(21000)));
 	c.clear();
-	check("none written, none due", !c.due(100000));
+	check("none since, none due", !c.due(100000));
+}
+
+extern "C" int sdcWrSector(SDCard*);	// sdcard.c
+
+static std::string closed;
+
+static void closing(FILE* file, unsigned puts) {
+	const long long h = x_flush_take(file);
+	closed += (h != -1) && x_flush_end(h) ? std::to_string(puts) + " " : "? ";
 }
 
 static void flushes() {
@@ -471,6 +553,18 @@ static void flushes() {
 	fclose(f);
 	check("flushed after it is closed", (h != -1) && x_flush_end(h));
 	check("the file is free", !remove(path.c_str()));
+	put(path, bytes(1 << 20, 0));
+	x_image_closing = closing;
+	SDCard* card = sdcCreate();
+	for (int i = 0; i < 2; i++) {
+		sdcSetImage(card, path.c_str());
+		card->addr = 1;
+		sdcWrSector(card);
+	}
+	sdcCloseFile(card);
+	x_image_closing = nullptr;
+	check("a card's image closed: told before, each with its own count", (closed == "1 1 ") && !remove(path.c_str()));
+	sdcDestroy(card);
 }
 
 static void images(int argc, char** argv) {
@@ -478,14 +572,14 @@ static void images(int argc, char** argv) {
 		const std::string name = argv[i];
 		const size_t dot = name.rfind('.');
 		for (int f = 0; f < 4; f++) {
-			if ((dot == std::string::npos) || (name.substr(dot + 1) != fmts[f].ext)) continue;
-			const std::string path = dir + "/image." + fmts[f].ext;
+			if ((dot == std::string::npos) || (name.substr(dot + 1) != fmt(f).ext)) continue;
+			const std::string path = dir + "/image." + fmt(f).ext;
 			put(path, get(name));
 			Floppy* d = flpCreate(0, no_irq, nullptr);
-			const int err = fmts[f].read(d, path.c_str());
+			const int err = read_in(f, d, path);
 			iwJob job = job_of(d, f, path);
 			if (!err) iw_run(&job);
-			printf("== image/%s\n  read %d, whole %d, saved %d\n", name.substr(name.find_last_of("/\\") + 1).c_str(), err, d->fileGen == d->gen, job.res);
+			printf("== image/%s\n  read %d, whole %d, saved %d\n", name.substr(name.find_last_of("/\\") + 1).c_str(), err, d->file.ok != 0, job.res);
 			if (err) flpDestroy(job.disk);
 			flpDestroy(d);
 			remove(path.c_str());
@@ -514,7 +608,7 @@ int main(int argc, char** argv) {
 	refused("a track in another order", 0, IW_OK, [](Floppy* d, iwJob* job, const std::string&) {
 		std::vector<char> data(16 * 256, 0x44);
 		const int was = flp_get_interleave();
-		flp_set_interleave(was ? 0 : 1);
+		flp_set_interleave((was == 8) ? 1 : 8);
 		flp_format_trk(d, 40, 16, 256, data.data());
 		flp_set_interleave(was);
 		copy_again(d, job);
@@ -523,11 +617,14 @@ int main(int argc, char** argv) {
 	for (int f = 0; f < 4; f++) refused("a deleted data mark", f, f ? IW_OK : IW_LOSS, deleted, !f);
 	for (int f = 0; f < 4; f++) refused("empty tracks past its end", f, IW_OK, more_tracks, false);
 	refused("another program's file", 0, IW_OTHER, [](Floppy*, iwJob* job, const std::string&) {job->was.time -= 1;});
+	refused("written by another once this one was read", 0, IW_OTHER, [](Floppy*, iwJob*, const std::string& path) {
+		put(path, bytes(1000, 0x77));
+	}, false);
 	refused("written by another as this one is built", 0, IW_OTHER, [](Floppy*, iwJob*, const std::string& path) {
 		spoiled = path;
 		fout_hook = other_writes;
 	}, false);
-	refused("the file gone", 0, IW_OTHER, [](Floppy*, iwJob*, const std::string& path) {remove(path.c_str());}, false);
+	refused("the file gone", 0, IW_GONE, [](Floppy*, iwJob*, const std::string& path) {remove(path.c_str());}, false);
 	printf("== fail\n");
 	refused("no bytes taken", 0, IW_FAIL, [](Floppy*, iwJob*, const std::string&) {fout_hook = break_file;});
 	if (
@@ -535,14 +632,13 @@ int main(int argc, char** argv) {
 		geteuid() &&
 #endif
 		true)
-		refused("read-only", 0, IW_FAIL, [](Floppy*, iwJob* job, const std::string& path) {
-			chmod(path.c_str(), 0400);
-			job->was = iw_stamp(path.c_str());
-		});
+		refused("read-only", 0, IW_RDONLY, [](Floppy*, iwJob*, const std::string& path) {chmod(path.c_str(), 0400);});
 	else
 		fprintf(stderr, "note: not checked here: a read-only file, as root\n");
+	links();
 	save_as();
 	wholes();
+	failed_reads();
 	tapes();
 	clocks();
 	flushes();

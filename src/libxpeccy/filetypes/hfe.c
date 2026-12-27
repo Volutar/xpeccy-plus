@@ -403,6 +403,7 @@ int hfe_read(Floppy* flp, const char* name) {
 
 int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 	long len = 0;
+	const xFileStamp was = x_stamp_of(file);
 	unsigned char* buf = file_load_from(file, 0x200, HFE_MAX_FILE, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ver = hfe_version(buf);
@@ -460,7 +461,7 @@ int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 		xlog(XLG_FILE, XLL_WARN, "HFE: %i kbit/s on a drive of the other density", hfe_le16(buf + 12));
 		all = 0;
 	}
-	if (all) flp_in_file(flp);
+	if (all) flp->file = was;
 	free(buf);
 	flp->protect = protect;
 	return ERR_OK;

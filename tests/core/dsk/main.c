@@ -4,6 +4,8 @@
 //
 //	read/<case>	a command, its result bytes, and which sector each block of
 //			data the CPU took came from
+//	format/*	a track formatted: the IDs asked for, what it holds, and that it counts as
+//			a write to the disk, but not in a frame that goes back
 //	roundtrip	the image saved back, compared with the file it was read from
 //	trd-128		a 1 MB TRD through the Beta disk's WD1793: its last cylinder
 //			read and written, saved as TRD and UDI and read back
@@ -14,6 +16,7 @@
 //			bytes as v3 random cells; cells shifted at a write splice, a v3
 //			track of random cells, the header's flags, a track longer than a
 //			revolution, a sector inside another's data
+//	scl-save	what cannot be a SCL is refused, the file there stays
 //	host-names	a disk's files saved to the host: names it cannot take
 //	szx/peek	what a netplay STATE's snapshot would take from a guest's own files by
 //			the host's names (szx_session_peek): media named, not carried; the card
@@ -895,6 +898,24 @@ static void p3_head(void) {
 	// parked, its time since the last byte goes on past an int's 2.1 s: it stops at 1 s
 	run(2000000000);
 	printf("  2.5 s on: parked %d, tns %d\n", uParked(dif->fdc), dif->fdc->tns);
+}
+
+// a track formatted is a write to the disk; in a frame that goes back it is none
+static void format_counts(void) {
+	Floppy* flp = dif->flp[0];
+	unsigned char* was = malloc(flp->trklen);
+	for (int ahead = 1; ahead >= 0; ahead--) {
+		const unsigned writes = flp->writes;
+		const unsigned media = x_media_writes;
+		memcpy(was, flp->data[2 * 50].byte, flp->trklen);
+		flp->changed = 0;
+		x_runahead = ahead;
+		format(ahead ? "rolled-back" : "counted", 50, 2, 9, 0x77, 9);
+		x_runahead = 0;
+		printf("  changed %d, writes %u %u, the track the same %d, cylinders %d\n", flp->changed, flp->writes - writes, x_media_writes - media,
+			!memcmp(was, flp->data[2 * 50].byte, flp->trklen), flp->wcyls);
+	}
+	free(was);
 }
 
 static int (*start_read)(Floppy*, const char*) = dsk_read;	// the drives' images: DSK, or HFE
@@ -2644,6 +2665,7 @@ static int cases(const char* tmp) {
 	p3_step(0xdf);
 	format("sc11", 3, 2, 11, 0x5a, 10);
 	format("sc255", 3, 0, 255, 0xa5, 29);
+	format_counts();
 	format("n-ff", 3, 0xff, 64, 0x33, 0);	// N past 23 counts as 0 bytes, yet 1K each is written
 	difDestroy(dif);
 	cleared(tmp);

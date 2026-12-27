@@ -61,6 +61,7 @@ void tape_destroy(Tape* tap) {
 void tape_set_path(Tape* tap, const char* path) {
 	tap->changed = 0;
 	tap->gen = ++tape_gen;
+	tap->file.ok = 0;
 	if (path != NULL) {
 		tap->path = realloc(tap->path, strlen(path) + 1);
 		strcpy(tap->path, path);
@@ -267,6 +268,15 @@ int tapGetBlockData(Tape* tape, int blockNum, unsigned char* dst,int maxsize) {
 	return bytePos;
 }
 
+int tap_block_image(TapeBlock* block, unsigned char* out) {
+	const int len = tapGetBlockSize(block) + 2;	// the flag and the parity
+	if (len > 0xffff) return 0;
+	*(out++) = len & 0xff;
+	*(out++) = len >> 8;
+	for (int i = 0; i < len; i++) *(out++) = tapGetBlockByte(block, i);
+	return len + 2;
+}
+
 // a standard header is 19 bytes: flag, type, 10 chars of name, the length of the
 // data block that follows, and two parameters whose meaning depends on the type
 
@@ -310,8 +320,7 @@ int tapGetBlocksInfo(Tape* tap, TapeBlockInfo* dst) {
 	return cnt;
 }
 
-// a recorded pulse is a few ticks off: the ROM's first of each byte by 3, one after a read of
-// contended memory by more. Each becomes the block's length it is nearest to
+// a recorded pulse is a few ticks off (contended memory, the loop's turns): the nearest of the block's lengths
 void tapNormSignals(TapeBlock* block) {
 	const int lens[] = {block->plen, block->s1len, block->s2len, block->len0, block->len1};
 	for (int i = 0; i < block->sigCount; i++) {
@@ -534,7 +543,7 @@ void tap_take_image(Tape* deck, Tape* img) {
 	deck->blkData = img->blkData;
 	deck->blkCount = img->blkCount;
 	deck->path = img->path;
-	deck->fileGen = (img->fileGen == img->gen) ? deck->gen : 0;
+	deck->file = img->file;
 	deck->isData = img->isData;
 	deck->changed = img->changed;
 	deck->fileBlocks = img->fileBlocks;

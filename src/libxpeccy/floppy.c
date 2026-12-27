@@ -94,12 +94,9 @@ static inline flpTrack* flp_under(Floppy* flp, int hd) {
 	return &flp->data[(flp->trk << 1) | hd];
 }
 
-void flp_in_file(Floppy* flp) {
-	flp->fileGen = flp->gen;
-}
-
 void flp_set_path(Floppy* flp, const char* path) {
 	flp->gen = ++flp_gen;
+	flp->file.ok = 0;
 	if (path) {
 		flp->path = realloc(flp->path, strlen(path) + 1);
 		strcpy(flp->path, path);
@@ -128,6 +125,21 @@ void flp_touch(Floppy* flp) {
 	flp->writes++;
 }
 
+static void flp_wrote(Floppy* flp, int cyl) {
+	flp_touch(flp);
+	x_media_writes++;
+	if (cyl >= flp->wcyls) flp->wcyls = cyl + 1;
+}
+
+int flp_wr_track(Floppy* flp, int tr) {
+	x_media_wanted += x_media_spec;
+	flp->bootLeft = 0;		// a write is the disk's own
+	if (x_runahead || x_media_spec) return 0;	// this frame is going to be rolled back
+	if (!flp->insert || ((tr & 1) && !flp->doubleSide)) return 0;
+	flp_wrote(flp, tr >> 1);
+	return 1;
+}
+
 void flpWr(Floppy* flp, int hd, unsigned char val) {
 	flp->wr = 1;
 	x_media_wanted += x_media_spec;
@@ -136,9 +148,7 @@ void flpWr(Floppy* flp, int hd, unsigned char val) {
 	hd &= 1;
 	if (hd & !flp->doubleSide) return;	// saving on HD1 for SS Floppy
 	if (flp->insert && flp->door) {
-		flp_touch(flp);
-		x_media_writes++;
-		if (flp->trk >= flp->wcyls) flp->wcyls = flp->trk + 1;
+		flp_wrote(flp, flp->trk);
 		flpTrack* t = &flp->data[(flp->trk << 1) | hd];
 		if (t->nweak || t->raw) flp_track_written(flp, (flp->trk << 1) | hd);
 		t->byte[flp->pos] = val;
@@ -556,9 +566,8 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	char* path = flp->path;
 	flp->data = disk->data;
 	flp->path = disk->path;
-	const int whole = disk->fileGen == disk->gen;
 	flp->gen = ++flp_gen;
-	flp->fileGen = whole ? flp->gen : 0;
+	flp->file = disk->file;
 	disk->data = data;
 	disk->path = path;
 	int cyls = flp->cyls;
@@ -633,13 +642,27 @@ void flpPutTrack(Floppy* flp,int tr,unsigned char* src,int len) {
 
 static void flp_no_irq(int id, void* p) {}
 
-Floppy* flp_copy(const Floppy* src) {
-	Floppy* flp = flpCreate(src->id, flp_no_irq, NULL);
-	flpTrack* data = flp->data;
-	if (!data) {
+Floppy* flp_spare(void) {
+	Floppy* flp = flpCreate(0, flp_no_irq, NULL);
+	if (!flp->data) {
 		free(flp);
 		return NULL;
 	}
+	memset(flp->data, 0, 256 * sizeof(flpTrack));	// its pages are there before the copy, which holds the machine
+	return flp;
+}
+
+Floppy* flp_copy(const Floppy* src) {
+	Floppy* flp = flp_spare();
+	if (flp && !flp_copy_to(flp, src)) {
+		flpDestroy(flp);
+		flp = NULL;
+	}
+	return flp;
+}
+
+int flp_copy_to(Floppy* flp, const Floppy* src) {
+	flpTrack* data = flp->data;
 	// the disk's own, not the drive's
 	flp->trk80 = src->trk80;
 	flp->doubleSide = src->doubleSide;
@@ -659,12 +682,9 @@ Floppy* flp_copy(const Floppy* src) {
 		for (int k = 0; k < t->nweak; k++)
 			flp_add_weak(flp, i, t->weak[k].pos, t->weak[k].len, t->weak[k].copies, t->weak[k].data, t->weak[k].made);
 		if (t->raw) flp_keep_raw(flp, i, t->raw, t->rawlen, t->rawfmt);
-		if ((data[i].nweak != t->nweak) || (t->raw && !data[i].raw)) {
-			flpDestroy(flp);
-			return NULL;
-		}
+		if ((data[i].nweak != t->nweak) || (t->raw && !data[i].raw)) return 0;
 	}
-	return flp;
+	return 1;
 }
 
 // an ID or a sector's data on a track, for comparing two

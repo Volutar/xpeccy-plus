@@ -8,6 +8,7 @@ int trd_read(Floppy* flp, const char* name) {
 
 int trd_read_from(Floppy* flp, FILE* file, const char* name) {
 	int err = ERR_OK;
+	const xFileStamp was = x_stamp_of(file);
 	size_t len = fgetSize(file);
 	// 1 MB is 128 cylinders: TR-DOS keeps a side-track in a byte
 	if (((len & 0xff) != 0) || (len == 0) || (len > TRD_MAX)) {
@@ -15,7 +16,10 @@ int trd_read_from(Floppy* flp, FILE* file, const char* name) {
 	} else {
 		// what the file lacks reads as zeros
 		char* img = calloc(TRD_MAX, 1);
-		if (fread(img, 1, len, file) != len) err = ERR_CANT_OPEN;
+		if (!img || (fread(img, 1, len, file) != len)) {	// the disk in the drive stays
+			free(img);
+			return ERR_CANT_OPEN;
+		}
 		// the disk is as big as the file or its system sector says, in whole cylinders
 		int secs = (int)(len >> 8);
 		unsigned char* sys = (unsigned char*)img + 8 * 0x100;
@@ -29,10 +33,8 @@ int trd_read_from(Floppy* flp, FILE* file, const char* name) {
 			flpClearTrack(flp, trk++);
 		free(img);
 		flp->cyls = cyls;
-		if (err == ERR_OK) {
-			flp_insert(flp, name);
-			flp_in_file(flp);
-		}
+		flp_insert(flp, name);
+		flp->file = was;
 	}
 	return err;
 }

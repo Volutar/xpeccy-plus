@@ -603,8 +603,11 @@ static ATADev* ide_get_dev(IDE* ide, int wut) {
 
 // release whatever the device holds: an image file or a folder volume
 static void ataCloseFile(ATADev* dev) {
-	if (dev->file) fclose(dev->file);
+	FILE* file = dev->file;
+	const unsigned puts = dev->puts;
 	dev->file = NULL;
+	dev->puts = 0;
+	if (file) x_image_close(file, puts);
 	if (dev->vfat) vfat_free(dev->vfat);
 	dev->vfat = NULL;
 }

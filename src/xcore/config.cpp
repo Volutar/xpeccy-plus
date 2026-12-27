@@ -1064,6 +1064,7 @@ void loadConfig() {
 	conf.boot = TDB_FILE;
 	conf.bootFile.clear();
 	conf.control.on = 0;		// a config from before the key: off, whatever its port
+	conf.mediaSave = 0;		// the same
 	look_store_reload();
 	bezel_store_reload();
 	std::ifstream file(conf.path.confFile);

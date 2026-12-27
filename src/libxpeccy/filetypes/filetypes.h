@@ -85,7 +85,8 @@ enum {
 	ERR_PZX_VERSION,	// a pzx of a major version other than 1
 	ERR_HFE_SIGN,		// not an hfe, or a version or layout not read here
 	ERR_CANT_WRITE,		// a file could not be written whole: an old one stays (fileout.h)
-	ERR_SCL_CAT		// can't save scl: the catalog names sectors the disk has not
+	ERR_SCL_CAT,		// can't save scl: the catalog names sectors the disk has not
+	ERR_CANT_SWAP		// a file that can only be written over was left as it is (fileout.h)
 };
 
 // spg

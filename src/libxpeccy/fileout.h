@@ -15,8 +15,9 @@ extern "C" {
 
 #define FOUT_TEXT	1	// line ends as the system has them
 #define FOUT_SYNC	2	// waits for the disk itself: disks and tapes. Not for what is saved as a game runs, it may take long
-#define FOUT_BACK	8	// can be read back before it is closed
 #define FOUT_UTF8	4	// the name is UTF-8, past MAX_PATH too (Windows; elsewhere names are bytes)
+#define FOUT_BACK	8	// can be read back before it is closed
+#define FOUT_SWAP	16	// never written over the old one
 
 typedef struct {
 	FILE* file;
@@ -32,8 +33,20 @@ FILE* fout_open(xFileOut*, const char* name, int flags);	// NULL: ERR_CANT_WRITE
 int fout_close(xFileOut*);		// ERR_OK or ERR_CANT_WRITE
 void fout_drop(xFileOut*);		// given up: the old file stays
 int fout_put(const char* name, const void* data, size_t len, int flags);	// all of it at once
-// ...and taken only if good() says so, which reads the new file from its start. The name must be a file's already
+// ...and taken only if good() says so, which reads the new file from its start. The name must be a file's
+// already. Never written over it: ERR_CANT_SWAP where nothing else would do
 int fout_put_if(const char* name, const void* data, size_t len, int flags, int (*good)(FILE*, void*), void*);
+
+// a file as it was last seen
+typedef struct {
+	int ok;			// 0: none
+	long long size;
+	long long time;
+} xFileStamp;
+
+xFileStamp x_stamp(const char* path);	// a link's target
+xFileStamp x_stamp_of(FILE*);
+int x_stamp_same(xFileStamp, xFileStamp);	// 0 too when either is none
 
 extern void (*fout_hook)(FILE*);	// a test's: called with each file opened
 
@@ -45,6 +58,10 @@ int x_sector_put(FILE* file, long long pos, const void* data, size_t len, int ki
 // works after the file is closed. -1: nothing to flush by
 long long x_flush_take(FILE*);
 int x_flush_end(long long);
+
+// An HDD or SD card image is closed through this; the hook first, with the sectors written into it
+void x_image_close(FILE*, unsigned puts);
+extern void (*x_image_closing)(FILE*, unsigned puts);
 
 enum {
 	XMF_HDD = 1,

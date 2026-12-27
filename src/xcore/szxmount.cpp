@@ -8,7 +8,6 @@
 #include "sysnext.h"
 #include "autostart.h"
 #include "saves.h"
-#include "mediasave.h"
 #include "../filer.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/filetypes/szx.h"
@@ -106,6 +105,13 @@ static struct {
 
 bool media_foreign(Computer* comp, int slot) {
 	return foreignMedia[slot].on && (foreignMedia[slot].gen == media_gen(comp, slot));
+}
+
+// ...and what a save of ours did: its file may be newer
+static unsigned heldMedia[5];
+
+bool media_held(Computer* comp, int slot) {
+	return heldMedia[slot] == media_gen(comp, slot);
 }
 
 bool media_nameless(Computer* comp, int slot) {
@@ -565,7 +571,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
 		if (fresh && !szx_session && (foreign || m->foreign || nameless))
 			foreignMedia[slot] = {true, media_gen(comp, slot), nameless};
-		if (fresh && !szx_session) mediasave_hold(comp, slot);
+		if (fresh && !szx_session) heldMedia[slot] = media_gen(comp, slot);
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
 			asRaw.constData(), fresh ? " (carried)" : "");
 	}

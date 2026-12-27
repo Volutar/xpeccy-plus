@@ -44,6 +44,7 @@ int tap_read(Tape* tape, const char* name) {
 	unsigned short len;
 	char blockBuf[0x10000];
 	TapeBlock block;
+	const xFileStamp was = x_stamp_of(file);
 	const long long size = fgetSize(file);
 	long long max = tape_sigs_max(size);
 	long long sigs = 0;
@@ -75,7 +76,7 @@ int tap_read(Tape* tape, const char* name) {
 
 	tape->isData = 1;
 	tape_set_path(tape, name);
-	if (got == size) tape->fileGen = tape->gen;
+	if (got == size) tape->file = was;
 
 	return ERR_OK;
 }
@@ -94,21 +95,14 @@ int saveTAP(Computer* comp, const char* name, int drv) {
 	FILE* file = fout_open(&out, name, FOUT_SYNC);
 	if (!file) return ERR_CANT_WRITE;
 
-	TapeBlockInfo inf;
-	unsigned char blockData[0x10000];
-
-	for (int i = 0; i < tape->blkCount; i++) {
-		inf = tapGetBlockInfo(tape, i);
-		inf.size += 2;	// +flag +crc
-		tapGetBlockData(tape, i, blockData,inf.size);
-		fputwLE(file, inf.size);
-		fwrite((char*)blockData, inf.size, 1, file);
-	}
+	unsigned char buf[2 + 0xffff];
+	for (int i = 0; i < tape->blkCount; i++)
+		fwrite(buf, tap_block_image(&tape->blkData[i], buf), 1, file);
 	int err = fout_close(&out);
 	if (err != ERR_OK) return err;
 
 	tape_set_path(tape, name);
-	tape->fileGen = tape->gen;
+	tape->file = x_stamp(name);
 	tape_number_each(tape);		// the file's blocks now
 
 	return ERR_OK;

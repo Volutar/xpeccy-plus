@@ -1,34 +1,15 @@
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
-#include <sys/stat.h>
 #ifdef _WIN32
-#include <windows.h>
+#include <io.h>
+#define access _access
+#define W_OK 2
+#else
+#include <unistd.h>
 #endif
 
 #include "imgwrite.h"
-#include "../libxpeccy/fileout.h"
-#include "../libxpeccy/filetypes/filetypes.h"
-
-iwStamp iw_stamp(const char* path) {
-	iwStamp res;
-#ifdef _WIN32
-	WIN32_FILE_ATTRIBUTE_DATA inf;
-	if (!GetFileAttributesExA(path, GetFileExInfoStandard, &inf) || (inf.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return res;
-	res.size = ((long long)inf.nFileSizeHigh << 32) | inf.nFileSizeLow;
-	res.time = ((long long)inf.ftLastWriteTime.dwHighDateTime << 32) | inf.ftLastWriteTime.dwLowDateTime;
-#else
-	struct stat st;
-	if (stat(path, &st) || !S_ISREG(st.st_mode)) return res;
-	res.size = st.st_size;
-#ifdef __APPLE__
-	res.time = st.st_mtimespec.tv_sec * 1000000000LL + st.st_mtimespec.tv_nsec;
-#else
-	res.time = st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
-#endif
-#endif
-	return res;
-}
 
 void iwClock::step(unsigned count, long long now) {
 	if (on && (count == seen)) return;
@@ -43,23 +24,30 @@ int iw_tape_take(Tape* tap, int from, size_t max, std::vector<unsigned char>* ou
 	while ((from < tap->blkCount) && (out->size() - start < max)) {
 		TapeBlock* blk = &tap->blkData[from];
 		if (!tap_block_plain(blk)) return -1;
-		const int cnt = tap_block_bytes(blk);
-		out->push_back(cnt & 0xff);
-		out->push_back((cnt >> 8) & 0xff);
-		for (int i = 0; i < cnt; i++) out->push_back(tapGetBlockByte(blk, i));
+		const size_t at = out->size();
+		out->resize(at + 2 + 0xffff);
+		out->resize(at + tap_block_image(blk, out->data() + at));
 		from++;
 	}
 	return from;
 }
 
-static diskReader iw_reader(int format) {
-	switch (format) {
-		case IW_TRD: return trd_read_from;
-		case IW_UDI: return udi_read_from;
-		case IW_DSK: return dsk_read_from;
-		case IW_HFE: return hfe_read_from;
-	}
+const iwFormat* iw_format(int id) {
+	static const iwFormat tab[] = {
+		{IW_TRD, "trd", trd_read_from, trd_build},
+		{IW_UDI, "udi", udi_read_from, udi_build},
+		{IW_DSK, "dsk", dsk_read_from, dsk_build},
+		{IW_HFE, "hfe", hfe_read_from, hfe_build},
+	};
+	for (const iwFormat& f : tab)
+		if (f.id == id) return &f;
 	return nullptr;
+}
+
+// whether the file is still the one it was
+static int iw_still(const iwJob* job) {
+	const xFileStamp now = x_stamp(job->path.c_str());
+	return !now.ok ? IW_GONE : x_stamp_same(now, job->was) ? IW_OK : IW_OTHER;
 }
 
 static void iw_no_irq(int, void*) {}
@@ -78,33 +66,25 @@ static int iw_good(FILE* file, void* p) {
 		// a TRD has no IDs: TR-DOS writes head 0 on both sides, the reader the side's own
 		Floppy* back = flpCreate(0, iw_no_irq, nullptr);
 		flp_set_hd(back, job->disk->trklen > TRKLEN_DD);
-		same = (iw_reader(job->format)(back, file, job->path.c_str()) == ERR_OK) && flp_same_sectors(job->disk, back, job->format != IW_TRD);
+		same = (iw_format(job->format)->read(back, file, job->path.c_str()) == ERR_OK) && flp_same_sectors(job->disk, back, job->format != IW_TRD);
 		flpDestroy(back);
 	} else {
 		std::vector<unsigned char> back(c->img->size() + 1);
 		same = (fread(back.data(), 1, back.size(), file) == c->img->size())
 			&& (c->img->empty() || !memcmp(back.data(), c->img->data(), c->img->size()));
 	}
-	if (!same) job->res = IW_LOSS;
-	else if (iw_stamp(job->path.c_str()) != job->was) job->res = IW_OTHER;	// again: building took a while
+	job->res = same ? iw_still(job) : IW_LOSS;	// again: building took a while
 	return job->res == IW_OK;
 }
 
 void iw_run(iwJob* job) {
-	job->res = IW_OK;
-	if (iw_stamp(job->path.c_str()) != job->was) {
-		job->res = IW_OTHER;
-	} else {
+	const char* path = job->path.c_str();
+	job->res = iw_still(job);
+	if (job->res == IW_OK) {
 		std::vector<unsigned char> img;
 		if (job->disk) {
 			size_t len = 0;
-			unsigned char* data = nullptr;
-			switch (job->format) {
-				case IW_TRD: data = trd_build(job->disk, &len); break;
-				case IW_UDI: data = udi_build(job->disk, &len); break;
-				case IW_DSK: data = dsk_build(job->disk, &len); break;
-				case IW_HFE: data = hfe_build(job->disk, &len); break;
-			}
+			unsigned char* data = iw_format(job->format)->build(job->disk, &len);
 			if (data) img.assign(data, data + len);
 			else job->res = IW_LOSS;
 			free(data);
@@ -112,10 +92,14 @@ void iw_run(iwJob* job) {
 			img.swap(job->tape);
 		}
 		iwCheck chk = {job, &img};
-		if ((job->res == IW_OK) && (fout_put_if(job->path.c_str(), img.data(), img.size(), FOUT_SYNC, iw_good, &chk) != ERR_OK)
-				&& (job->res == IW_OK))
-			job->res = IW_FAIL;
-		if (job->res == IW_OK) job->now = iw_stamp(job->path.c_str());
+		if (job->res == IW_OK) {
+			const int err = fout_put_if(path, img.data(), img.size(), FOUT_SYNC, iw_good, &chk);
+			if (err == ERR_OK) job->now = x_stamp(path);
+			else if (job->res != IW_OK) {}		// iw_good() has said
+			else if (err == ERR_CANT_SWAP) job->res = IW_OVER;
+			else if (access(path, W_OK) && ((errno == EACCES) || (errno == EROFS) || (errno == EPERM))) job->res = IW_RDONLY;
+			else job->res = IW_FAIL;
+		}
 	}
 	if (job->disk) flpDestroy(job->disk);
 	job->disk = nullptr;

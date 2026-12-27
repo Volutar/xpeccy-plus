@@ -1,13 +1,14 @@
 #pragma once
 
-// A disk or a tape into its image file while the machine runs on: a copy taken under the lock,
-// then the file built, read back and compared on a thread, and only then put in the old one's
-// place. No Qt here, so the bench runs it as it is. When and for which media: mediasave.cpp
+// A disk or a tape into its image file from a copy, on a thread: built, read back, compared, put
+// in the old one's place. No Qt: the bench runs it. When and for which media: mediasave.cpp
 
 #include <string>
 #include <vector>
 
 #include "../libxpeccy/spectrum.h"
+#include "../libxpeccy/fileout.h"
+#include "../libxpeccy/filetypes/filetypes.h"
 
 enum {
 	IW_NONE = 0,		// a format that keeps less than the disk or tape has, or has no saver
@@ -18,29 +19,32 @@ enum {
 	IW_TAP
 };
 
+// a disk's format
+struct iwFormat {
+	int id;
+	const char* ext;
+	diskReader read;
+	unsigned char* (*build)(Floppy*, size_t*);
+};
+const iwFormat* iw_format(int id);	// nullptr: not a disk's
+
 enum {
 	IW_OK = 0,
 	IW_FAIL,		// the host did not take it; the old file is whole
 	IW_LOSS,		// the format cannot hold what is there
-	IW_OTHER		// the file is not the one it was: another program wrote it, or it is gone
+	IW_OTHER,		// another program has written the file since
+	IW_GONE,		// no file there now
+	IW_RDONLY,
+	IW_OVER			// only writing it over would do, which could lose both the old and the new
 };
-
-// a file as it was last seen; size -1: none
-struct iwStamp {
-	long long size = -1;
-	long long time = 0;
-	bool operator==(const iwStamp& s) const {return (size == s.size) && (time == s.time);}
-	bool operator!=(const iwStamp& s) const {return !(*this == s);}
-};
-iwStamp iw_stamp(const char* path);
 
 struct iwJob {
 	int format = IW_NONE;
 	std::string path;
 	Floppy* disk = nullptr;			// the copy, freed by iw_run()
 	std::vector<unsigned char> tape;	// the TAP itself
-	iwStamp was;				// the file has to be this one still, and is `now` after
-	iwStamp now;
+	xFileStamp was = {};			// the file has to be this one still, and is `now` after
+	xFileStamp now = {};
 	int res = IW_OK;
 };
 

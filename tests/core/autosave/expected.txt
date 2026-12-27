@@ -48,13 +48,18 @@
   empty tracks past its end, hfe: result 0, ok
   another program's file, trd: result 3, ok
   ...the file as it was, nothing beside: ok
+  written by another once this one was read, trd: result 3, ok
   written by another as this one is built, trd: result 3, ok
-  the file gone, trd: result 3, ok
+  the file gone, trd: result 4, ok
 == fail
   no bytes taken, trd: result 1, ok
   ...the file as it was, nothing beside: ok
-  read-only, trd: result 1, ok
+  read-only, trd: result 5, ok
   ...the file as it was, nothing beside: ok
+== link
+  two names: only written over, so not: ok
+  by a link: its target saved: ok
+  ...and another program's write to it seen: ok
 == saveas
   trd as udi: result 0, ok
   trd as dsk: result 0, ok
@@ -73,11 +78,17 @@
   ...of 18: not on the track: ok
   ...no tracks, no sides in its header: ok
   ...more tracks than it says: ok
+  ...SAMdisk's Offset-Info after them: ok
+  ...zeros after them: ok
   udi: whole 1, spoiled 0: ok
   dsk: whole 1, spoiled 0: ok
   hfe: whole 1, spoiled 0: ok
   tap: ok
   none in: ok
+  trd failed: ok
+  udi failed: ok
+  dsk failed: ok
+  hfe failed: ok
 == tape
   two blocks recorded after the file's one: ok
   taken a block at a time: ok
@@ -89,9 +100,11 @@
 == clock
   not before a second: ok
   written on and on: due at 5000 ms, quiet 0
-  none written, none due: ok
+  the same count: no write: ok
+  none since, none due: ok
 == flush
   a sector in: ok
   the image read on beside: ok
   flushed after it is closed: ok
   the file is free: ok
+  a card's image closed: told before, each with its own count: ok

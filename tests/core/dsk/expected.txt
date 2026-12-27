@@ -127,6 +127,18 @@
   R30: result 40 04 00, 0 bytes, 0 of them A5
 == cleared
   track 200 after a 5-track disk: byte 00, raw 0
+== format/rolled-back
+  IDs taken 9 of 9, result 00 00 00
+  Read ID: 40 05 00 - 32 00 09 02
+  R9: result 40 05 00, 0 bytes, 0 of them 77
+  R10: result 40 05 00, 0 bytes, 0 of them 77
+  changed 0, writes 0 0, the track the same 1, cylinders 4
+== format/counted
+  IDs taken 9 of 9, result 00 00 00
+  Read ID: 00 00 00 - 32 00 01 02
+  R9: result 40 80 00, 512 bytes, 512 of them 77
+  R10: result 40 04 00, 0 bytes, 0 of them 77
+  changed 1, writes 1 1, the track the same 0, cylinders 51
 == format/n-ff
   IDs taken 64 of 64, result 00 00 00
   Read ID: 00 00 00 - 03 00 01 FF
