@@ -10,6 +10,7 @@
 
 #include "filetypes.h"
 #include "szx.h"
+#include "../basictype.h"
 #include "../cpu/Z80/z80.h"
 
 typedef struct {
@@ -126,6 +127,7 @@ static void rr_go(Computer* comp) {
 
 int rzx_rec_start(Computer* comp) {
 	if (comp->rzx.play) return ERR_RZX_REC;
+	if (btype_set(comp, 0)) btype_redraw(comp);	// off in a recording: the ROM's K cursor back first
 	rr_begin(comp);
 	int err = rr_snapshot(comp, 0, 0);		// playback raises no INT at the start
 	if (err == ERR_OK) rr_go(comp);

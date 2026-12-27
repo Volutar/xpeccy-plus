@@ -42,6 +42,9 @@ before that point is upstream's history and is not repeated here.
   Appearance.
 - **Indicators and OSD** in the View menu hides everything drawn over the picture at once. You can
   give it a hotkey.
+- **48 BASIC by letters**: type PRINT as P, R, I, N, T, as in 128 BASIC, on the 48K, in the 48 BASIC
+  of the other machines and at the TR-DOS prompt. Turn it on in Input > Keymap > Type BASIC by
+  Letters. The ROM is not changed.
 - **Snapshot format** in File > Save: pick SZX, SNA or Z80 in the list of file types instead of
   typing the extension.
 

@@ -221,6 +221,7 @@ class SetupWin : public QDialog {
 		QCheckBox *cbTapeAuto, *cbTapeRewind, *cbTapeSet, *cbTapeFast, *cbTapeFlash, *cbTapeEdge, *bdtbox, *a80box, *b80box, *c80box, *d80box, *adsbox, *bdsbox, *cdsbox, *ddsbox, *gsrbox, *ratWheel, *cbSwapButtons;
 		QWidget* bootRow;		// the boot file's path and its button
 		QLineEdit* leBoot;
+		QComboBox* cbBasicType;		// 48 BASIC typed by keywords or letters
 		QComboBox *diskTypeBox, *cbBoot, *cbFlpInterleave, *hiface, *hm_type, *hs_type, *sdrvBox, *cbScanTab, *cbGhost, *cbCpuTurbo, *cbPsgCount, *cbPsgType, *cbPsgFrq;
 		xSlider *sldTapeSpeed, *sldSensitivity;
 		QLabel *labTapeSpeedVal, *labPsgMhz;

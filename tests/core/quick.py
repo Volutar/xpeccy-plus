@@ -39,6 +39,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             the sound card, the divMMC, the registers and the palettes; the NVRAM keeps
   fdtrap    fdtrap-bench: fast disk access's ROM traps - TR-DOS's and +3DOS's delays and byte loops
             run as they are and trapped leave the same registers, memory, controller and disk
+  basictype basictype-bench: BASIC typed letter by letter on the 48 BASIC ROMs - the program's bytes as
+            the 128K's editor makes them, the RAM as the keyword keys leave it, TR-DOS's prompt
   snapbeta  snapbeta-bench: the Beta disk's WD after a .sna, .z80 or Fuse SZX - the head loaded
             only by one taken in TR-DOS, down after any other, drive empty or not; a 48K's RAM
             in a netplay STATE, all of it
@@ -79,7 +81,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent
 ROOT = CORE.parent.parent
 BUILD = ROOT / "build" / "out" / "tests"
-BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "autosave", "tdboot", "thread")
+BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "basictype", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "autosave", "tdboot", "thread")
 EXE = ".exe" if os.name == "nt" else ""
 # the qt6-x64 toolchain of packaging/make-dist.ps1, used when nothing else is given
 WIN_MINGW = Path(r"C:\Qt\Tools\mingw1120_64")
@@ -251,6 +253,13 @@ def bench_tdboot():
         return run_sections("tdboot", [str(ROOT / "config" / "roms"), tmp])
 
 
+def bench_basictype():
+    secs = ("lines1", "lines2", "lines3", "keys", "roms", "edit", "trdos", "off")
+    with cf.ThreadPoolExecutor(len(secs)) as pool:
+        runs = pool.map(lambda s: run_sections("basictype", [str(ROOT / "config" / "roms"), s]), secs)
+        return {k: v for r in runs for k, v in r.items()}
+
+
 def bench_snow():
     return run_sections("snow", [])
 
@@ -369,7 +378,7 @@ def run(args, matches):
         got = {"tape": bench_tape, "pok": bench_pok, "vfat": bench_vfat, "zxnext": bench_zxnext,
                "siblings": bench_siblings, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
                "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
-               "fdtrap": bench_fdtrap, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline, "savefail": bench_savefail, "autosave": bench_autosave, "tdboot": bench_tdboot, "thread": bench_thread}.get(bench, lambda: bench_prog(bench, args.jobs))()
+               "fdtrap": bench_fdtrap, "basictype": bench_basictype, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline, "savefail": bench_savefail, "autosave": bench_autosave, "tdboot": bench_tdboot, "thread": bench_thread}.get(bench, lambda: bench_prog(bench, args.jobs))()
         got = {k: v for k, v in got.items() if matches(k, f"{bench}/{k}", args.k)}
         exp_path = CORE / bench / "expected.txt"
         exp = read_sections(exp_path.read_text(encoding="utf-8")) if exp_path.exists() else {}

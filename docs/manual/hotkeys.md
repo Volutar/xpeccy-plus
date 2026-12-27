@@ -303,6 +303,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Action | Modern | Classic |
 |---|---|---|
 | Grab Keyboard | ScrollLock, Alt+G | Alt+G |
+| Type BASIC by Letters | - | - |
 | Grab Mouse | Alt+M; Middle Click | Alt+M; Middle Click |
 | Gamepads | - | - |
 

@@ -1263,21 +1263,35 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	{
 		QLabel* kmNote = new QLabel;
 		QLabel* tyNote = new QLabel;
+		QLabel* baNote = new QLabel;
 		QLabel* ghNote = new QLabel;
-		for (QLabel* lab : {kmNote, tyNote, ghNote}) {
+		for (QLabel* lab : {kmNote, tyNote, baNote, ghNote}) {
 			QFont fnt = lab->font();
 			fnt.setItalic(true);
 			lab->setFont(fnt);
 		}
 		ui.gridLayout_21->addWidget(kmNote, 1, 2);
 		ui.gridLayout_21->addWidget(tyNote, 2, 2);
+		// 48 BASIC's keys: keywords or letters (basictype.h)
+		cbBasicType = new QComboBox;
+		cbBasicType->setToolTip(BASICTYPE_TIP);
+		cbBasicType->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+		ui.gridLayout_21->addWidget(new QLabel(tr("48 BASIC")), 3, 0);
+		ui.gridLayout_21->addWidget(cbBasicType, 3, 1);
+		ui.gridLayout_21->addWidget(baNote, 3, 2);
+		connect(cbBasicType, QOverload<int>::of(&QComboBox::currentIndexChanged), baNote, [this, baNote]() {
+			baNote->setText(getRFIData(cbBasicType) ? tr("P types p, and words become keywords at Enter")
+				: tr("P types PRINT, as on the Spectrum"));
+		});
+		cbBasicType->addItem(tr("Keywords"), 0);
+		cbBasicType->addItem(tr("Letters"), 1);
 		// Ghosting, below them: the note says what the machine picked on the Machine page does
 		cbGhost = new QComboBox;
 		cbGhost->setToolTip(tr("Sets whether keys held together can make another\nkey read as pressed"));
 		cbGhost->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-		ui.gridLayout_21->addWidget(new QLabel(tr("Ghosting")), 3, 0);
-		ui.gridLayout_21->addWidget(cbGhost, 3, 1);
-		ui.gridLayout_21->addWidget(ghNote, 3, 2);
+		ui.gridLayout_21->addWidget(new QLabel(tr("Ghosting")), 4, 0);
+		ui.gridLayout_21->addWidget(cbGhost, 4, 1);
+		ui.gridLayout_21->addWidget(ghNote, 4, 2);
 		auto ghShow = [this, ghNote]() {
 			int v = cbGhost->currentData().toInt();
 			std::string mid = getRFSData(ui.machbox).toLocal8Bit().data();
@@ -1939,6 +1953,7 @@ void SetupWin::fillPages() {
 	buildkeylist();
 	setRFIndex(cbScanTab, comp->keyb->pcmode);
 	setRFIndex(ui.typingBox, conf.kbdTyping ? 1 : 0);
+	setRFIndex(cbBasicType, conf.kbdBasic ? 1 : 0);
 	setRFIndex(cbGhost, conf.kbdGhost);
 	mouseBox->setCurrentIndex(comp->mouse->enable ? 1 : 0);
 	nxMouseOn->setChecked(comp->mouse->enable);
@@ -2496,6 +2511,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 // input
 	comp->mouse->swapButtons = cbSwapButtons->isChecked() ? 1 : 0;
 	comp->mouse->sensitivity = sldSensitivity->value() * 0.001f;
+	conf.kbdBasic = getRFIData(cbBasicType) ? 1 : 0;
 	emu_unlock();
 	QString kmap = ui.keyMapBox->currentData().toString();
 	conf.kmapBymac = (kmap == KMAP_MACHINE) ? 1 : 0;

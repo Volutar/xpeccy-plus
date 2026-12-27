@@ -1,0 +1,170 @@
+== lines1
+10 print "print"
+  000a0900f5227072696e74220d
+  as the 128K: ok
+10 print  a  and  b
+  000a0800f5206120c620620d
+  as the 128K: ok
+10 gosub 100
+  000a0b00ed3130300e00006400000d
+  as the 128K: ok
+10 if a<>b then let c=5
+  000a1000fa61c962cbf1633d350e00000500000d
+  as the 128K: ok
+10 let to=1
+  refused
+  as the 128K: ok
+10 print"a"
+  000a0500f52261220d
+  as the 128K: ok
+10 print inkey$
+  000a0300f5a60d
+  as the 128K: ok
+10 print fn a(2)
+  000a0d00f5a86128320e0000020000290d
+  as the 128K: ok
+10 print pi;rnd;sin pi
+  000a0800f5a73ba53bb2a70d
+  as the 128K: ok
+10 data 1,2: read a: restore
+  000a1600e4310e00000100002c320e00000200003ae3613ae50d
+  as the 128K: ok
+10 let a=not b or c
+  000a0800f1613dc362c5630d
+  as the 128K: ok
+10 rand 5
+  refused
+  as the 128K: ok
+10 print a$(1to 2)
+  000a1500f5612428310e0000010000cc320e0000020000290d
+  as the 128K: ok
+== lines2
+10 PRINT a
+  000a0300f5610d
+  as the 128K: ok
+10 goto 100
+  000a0b00ec3130300e00006400000d
+  as the 128K: ok
+10 if a<=b then print "x"
+  000a0a00fa61c762cbf52278220d
+  as the 128K: ok
+10 for n=1to10: next n
+  000a1700eb6e3d310e0000010000cc31300e00000a00003af36e0d
+  as the 128K: ok
+10 let printer=1
+  000a1100f17072696e7465723d310e00000100000d
+  as the 128K: ok
+10 rem print hello
+  000a0d00ea7072696e742068656c6c6f0d
+  as the 128K: ok
+10 print chr$ 65;chr$(66);str$ 5
+  000a2000f5c236350e00004100003bc22836360e0000420000293bc1350e00000500000d
+  as the 128K: ok
+10 open#4,"s": close #4
+  000a1600d3340e00000400002c2273223ad4340e00000400000d
+  as the 128K: ok
+10 poke 23606,0: randomize usr 0
+  000a1f00f432333630360e0000365c002c300e00000000003af9c0300e00000000000d
+  as the 128K: ok
+10 print at 1,2;"x";tab 5
+  000a1f00f5ac310e00000100002c320e00000200003b2278223bad350e00000500000d
+  as the 128K: ok
+10 let a=bin 11or bin 1
+  000a1600f1613dc431310e0000030000c5c4310e00000100000d
+  as the 128K: ok
+10 let im2int=5
+  refused
+  as the 128K: ok
+10 border 1: paper 2: ink 3: cls
+  000a1d00e7310e00000100003ada320e00000200003ad9330e00000300003afb0d
+  as the 128K: ok
+== lines3
+10 print a and b
+  000a0500f561c6620d
+  as the 128K: ok
+10 go to 100
+  000a0b00ec3130300e00006400000d
+  as the 128K: ok
+10 if a>=b then go to 20
+  000a0f00fa61c862cbec32300e00001400000d
+  as the 128K: ok
+10 let total=1
+  000a0f00f1746f74616c3d310e00000100000d
+  as the 128K: ok
+10 print1
+  000a0900f5310e00000100000d
+  as the 128K: ok
+10 rem : load "x"
+  000a0c00ea3a206c6f6164202278220d
+  as the 128K: ok
+10 deffn a(x)=x*2
+  000a1600ce6128780e3d782a3278293d782a320e00000200000d
+  as the 128K: ok
+10 print val  "1";val$ "a"
+  000a0c00f5b0202231223bae2261220d
+  as the 128K: ok
+10 save "a" code 1,2: load "" screen$
+  000a1a00f8226122af310e00000100002c320e00000200003aef2222aa0d
+  as the 128K: ok
+10 let ink=0
+  refused
+  as the 128K: ok
+10 PRINT "say ""go to"" now"
+  000a1500f522736179202222676f20746f2222206e6f77220d
+  as the 128K: ok
+10 let a$="x" + str$  1
+  000a1300f161243d227822202bc120310e00000100000d
+  as the 128K: ok
+== keys
+one line: ok
+RAM by letters as by keywords: ok
+== roms
+48.rom:0: ok
+128-1.rom:0: ok
+plus2-1.rom:0: ok
+plus3-3.rom:0: ok
+plus3-41.rom:3: ok
+256s-1.rom:0: ok
+atm2.rom:0: ok
+phoenix.rom:3: ok
+prof39f.rom:1: ok
+prof444.rom:1: ok
+profi-bios10.rom:3: ok
+tsconf.rom:3: ok
+zxevo-fe.rom:7: ok
+zxevo-fe.rom:8: ok
+zxevo-fe.rom:12: ok
+robik.rom:0: ok
+another ROM left alone: ok
+== edit
+an error keeps the line out: ok
+corrected: ok
+EDIT and ENTER: ok
+CAPS LOCK: ok
+a line after INPUT: ok
+INPUT keeps the letters: ok
+esxDOS dot commands stay: ok
+EDIT keeps a variable's name: ok
+a new line has PI: ok
+CODE in the line after LET code: ok
+RUN after LET run: ok
+a dot command has no names: ok
+LIST, then EDIT: the line is there: ok
+LIST, then EDIT keeps the name: ok
+a program's own EDITOR call left alone: ok
+an RZX recorded: P is PRINT: ok
+a recording begins in K mode: ok
+== trdos
+REM : after USR 15619: ok
+REM : alone: ok
+letters at A>: ok
+LIST at A>: ok
+== off
+no page marked: ok
+P is PRINT: ok
+the marks changed, once: ok
+turned off: P is PRINT: ok
+turned on: the cursor is L: ok
+turned on: P is p: ok
+a state brings its marks: ok
+kept with none, none come back: ok

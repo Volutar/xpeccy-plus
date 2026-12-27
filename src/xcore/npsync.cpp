@@ -25,6 +25,7 @@
 #include "xthread.h"
 #include "../libxpeccy/filetypes/szx.h"
 #include "../libxpeccy/xlog.h"
+#include "../libxpeccy/basictype.h"
 #include "../libxpeccy/xstate.h"
 #include "../libxpeccy/video/video.h"
 #include "../libxpeccy/xhash.h"
@@ -540,6 +541,9 @@ static void npe_apply(Computer* comp, int f) {
 static const char* npl_log = NULL;	// every final frame end's checksum and picture (tests)
 
 static void npe_keep(Computer* comp, int f) {
+	// BASIC by letters is off here, but the marks of its pages are in the state: a STATE comes in
+	// before the emulation's next cycle takes them off, and a rollback would bring them back
+	btype_set(comp, 0);
 	npeKept& k = npE.ring[f % NPE_RING];
 	if (!k.st) {
 		k.st = xstate_create();

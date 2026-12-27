@@ -184,6 +184,37 @@ RA	L
 
 `R` and `L` in it are the Robik's own C and L keys.
 
+## Typing 48 BASIC by letters
+
+```{index} typing, BASIC; BASIC, typing by letters, 48 BASIC; typing by letters, Keywords, Letters, Type BASIC by Letters
+```
+
+In 48 BASIC one key types a whole keyword: P types `PRINT`. To type the words letter by letter
+instead, as in 128 BASIC, turn on **Input > Keymap > Type BASIC by Letters**, or pick
+**Letters** in the **48 BASIC** list on the **Input** page of **Options**. You can also give it
+a hotkey. It is off at first.
+
+Type `10 print "hello"` and press Enter: the line goes into the program as `10 PRINT "hello"`.
+Capital or small letters, `go to` or `goto`, it is all the same. The cursor is then L, not K.
+Symbol Shift and the extended mode still type their keywords.
+
+It works on the 48K and in the 48 BASIC of the 128K, +2, +2A, +3 and the clones, and at the
+`A>` prompt of TR-DOS. After `RANDOMIZE USR 15619: REM :` you can type a TR-DOS command by
+letters too.
+
+Some things to know:
+
+- A keyword cannot be the name of a variable, as in 128 BASIC: `LET ink=0` is an error. If a
+  program already has such a name, it stays when you edit that line, unless you change the
+  line's number.
+- Words after `REM`, in quotes and in esxDOS commands such as `.cd games` stay as you typed them.
+- The ROM is not changed, and programs and games run as they always do. A program typed this way
+  is the same as one typed with keywords, so it loads on a real Spectrum. `INPUT` in a running
+  program works as before.
+- If the machine has another ROM in place of the 48 BASIC one, or a changed one, the option may
+  have no effect.
+- It is off in netplay and while an RZX recording plays or is being made.
+
 ## Grab Keyboard
 
 ```{index} Grab Keyboard, keyboard; grabbing
