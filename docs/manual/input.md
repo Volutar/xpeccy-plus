@@ -303,8 +303,23 @@ arrows do not move around the window. If you plug in a gamepad for the first tim
 to a player that has no device, and the window opens by itself to show it (not in
 fullscreen). A message names the player and the joystick: `gamepad: player 1, Kempston`.
 
-On macOS, a gamepad with an XInput / DInput switch is not seen at all in XInput mode, so
-switch it to DInput.
+The window names the buttons as an Xbox pad's, or as on the gamepad itself if it is a six-button
+one, with A, B, C and X, Y, Z. Xpeccy+ knows the 8BitDo M30 and its 2.4G receiver by itself,
+except in two cases:
+
+- on Linux, Xpeccy+ may take an M30 on a cable for an Xbox 360 pad if a real one is plugged in too;
+- on macOS, Xpeccy+ knows the buttons of the receiver only by number. They do not match their
+  letters until you bind them yourself.
+
+If Xpeccy+ takes a gamepad for the wrong kind, pick the gamepad in **Device** and type
+`input.gamepad.layout six` in the [console](console-commands.md) for a six-button one, or
+`input.gamepad.layout xbox` for an Xbox one. For player 2, the command is
+`input.gamepad.layout2`. Xpeccy+ remembers the choice. The first one for a model counts for both
+players, and a later one only for the player you make it for. If the window shows the buttons by
+number, as **Button 0**, the command does not change them.
+
+On macOS, a gamepad in X-input mode is not seen at all. If it has an X-input / D-input switch,
+set it to D-input.
 
 **Joystick** - which joystick the Spectrum sees for this player:
 
@@ -378,24 +393,21 @@ The Next reads every button of a Mega Drive pad, so **Kempston** has twelve rows
 directions, **Fire (B)**, **Fire 2 (C)**, **A**, **START**, **X**, **Y**, **Z** and **MODE**.
 Player 1 is the left joystick port and player 2 the right one.
 
-The list beside **Device** says which pad you have:
+The buttons go by the kind of gamepad:
 
-| Button of the Next | **Xbox pad** | **Six-button pad** |
+| Button of the Next | Xbox pad | Six-button pad |
 |---|---|---|
 | **Fire (B)** | A | B |
-| **Fire 2 (C)** | B | C (the right trigger) |
+| **Fire 2 (C)** | B | C, R |
 | **A** | X | A |
 | **START** | Start | Start |
 | **X** | Left bumper | X |
 | **Y** | Y | Y |
-| **Z** | Right bumper | Z (the right bumper) |
-| **MODE** | Back | Select (Back) |
+| **Z** | Right bumper | Z, L |
+| **MODE** | Back | Select |
 
-Pick **Six-button pad** for a pad with A, B, C and X, Y, Z, such as the 8BitDo M30: each button
-then presses its own letter. The list is gray for a pad whose buttons Xpeccy+ knows only by
-number.
-
-Few programs read X, Y, Z and MODE. Most know only the directions, fire and fire 2.
+Few programs read X, Y, Z and MODE. Most know only the directions, fire and fire 2. The Next's
+firmware also makes X, Y and Z press the keys X, Y and Z, so a keyboard test shows them too.
 
 ### Saving the bindings
 
