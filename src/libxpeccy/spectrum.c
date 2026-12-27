@@ -1458,6 +1458,12 @@ void comp_snap_map(Computer* comp) {
 void comp_snap_reset(Computer* comp, int res) {
 	int play = comp->rzx.play;
 	comp->rzx.play = 0;
+	if (!comp->nmiKey) {		// a click's hold ends here: its time is not the snapshot's
+		comp->flgNMIRQ = 0;
+		comp->nmiUp = 0;
+		comp->nmiLine = 0;
+	}
+	comp->nmiUntil = 0;
 	compReset(comp, res);
 	div_snap_clear(comp->div);
 	comp->rzx.play = play;

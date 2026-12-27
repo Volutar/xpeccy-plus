@@ -400,7 +400,7 @@ void np_hold_get(npHold* h, Computer* comp, const npMach* m) {
 	h->my = comp->mouse->ypos;
 	h->mwheel = comp->mouse->wheel;
 	h->mbtn = (comp->mouse->lmb ? 1 : 0) | (comp->mouse->rmb ? 2 : 0) | (comp->mouse->mmb ? 4 : 0);
-	h->nmiKey = comp->nmiKey;
+	h->nmiKey = comp->flgNMIRQ && !comp->nmiUp;	// the button, not a key held over a power-on
 	h->nmiUp = comp->nmiUp;
 	h->mach = *m;
 	h->tape = *comp->tape;
@@ -426,6 +426,8 @@ void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
 	comp->mouse->mmb = (h->mbtn & 4) ? 1 : 0;
 	comp->nmiKey = h->nmiKey;
 	comp->nmiUp = h->nmiUp;
+	comp->flgNMIRQ = (h->nmiKey || h->nmiUp) ? 1 : 0;	// a snapshot has none of it
+	if (!comp->flgNMIRQ) comp->nmiLine = 0;
 	*m = h->mach;
 	if (tap_same_image(comp->tape, &h->tape)) szx_tape_copy(comp->tape, &h->tape);	// all a snapshot has of it
 	x_input_bump();
