@@ -1182,13 +1182,14 @@ static void nx_irq(Computer* comp, int t) {
 				nx_ctc_run(comp, e + 1);
 				nx_int_event(comp, 11, e, 1, 0);
 			}
+			zx_nmi_up(comp);
 			break;
 		case IRQ_NMI:
-			nx_nmi_button(comp, 1);
+			zx_nmi_button(comp, 1);		// down for NR 10
 			nx_nmi_raise(comp, 1, 0);	// the NMI key: the M1 button (F9), the Multiface's
 			break;
 		case IRQ_NMI_UP:
-			nx_nmi_button(comp, 0);
+			zx_nmi_button(comp, 0);
 			break;
 		case IRQ_RZX_INT:		// a recording's frame ends (a seek): the Next raises its INTs itself
 			rzx_frame_end(comp);

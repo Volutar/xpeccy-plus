@@ -550,10 +550,23 @@ static int config(void) {
 		key(comp, 0x09, 1);
 		key(comp, 0x01, 0);
 		key(comp, 0x09, 0);
+		// a click in the window: down and up at once, held for a few frames
 		comp_irq(IRQ_NMI, comp);
-		printf("; the window's NMI: %d", next_nr_peek(comp, 0x10) & 3);
 		comp_irq(IRQ_NMI_UP, comp);
+		printf("; a click on NMI: %d", next_nr_peek(comp, 0x10) & 3);
+		*cell(comp, 0x8000) = 0x18;		// JR on itself
+		*cell(comp, 0x8001) = 0xfe;
+		comp->cpu->regPC = 0x8000;
+		for (int i = 0; i < 30000; i++) compExec(comp);
 		printf(" %d\n", next_nr_peek(comp, 0x10) & 3);
+		nextreg(comp, 6, 0xb8);
+		comp_irq(IRQ_NMI, comp);
+		int ok = !(comp->cpu->intrq & Z80_NMI);
+		comp_irq(IRQ_NMI_UP, comp);
+		nextreg(comp, 3, 3);
+		comp_irq(IRQ_NMI, comp);
+		check("an NMI, but not in config mode", ok && (comp->cpu->intrq & Z80_NMI));
+		comp->cpu->intrq &= ~Z80_NMI;
 		printf("the temperature, its minimum and maximum:");
 		static const int reg[] = {0x00, 0x24, 0x20};
 		for (int i = 0; i < 3; i++) {

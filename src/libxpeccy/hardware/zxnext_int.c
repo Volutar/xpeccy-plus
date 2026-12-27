@@ -371,9 +371,9 @@ static int nx_nmi_hold(Computer* comp) {
 
 // The button of a source, or its NR 02 bit: latched only while no NMI is active
 // (Multiface first), gated by NR 06. The NMI is taken at the end of the
-// instruction under way.
+// instruction under way. Config mode holds it all off (zxnext.vhd 2102, 2156).
 void nx_nmi_raise(Computer* comp, int mf, int div) {
-	if (IRQ.nmiMf || IRQ.nmiDiv) return;
+	if (NX.configMode || IRQ.nmiMf || IRQ.nmiDiv) return;
 	if (mf && (NX.nr[0x06] & 0x08) && !(NX.pe3 & 0x80) && !nx_div_hold(comp)) {
 		IRQ.nmiMf = 1;
 		if (nx_mf_on(comp) && !IRQ.mfNmi) {		// the Multiface's button_pulse

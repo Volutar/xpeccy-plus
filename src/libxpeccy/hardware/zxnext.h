@@ -127,7 +127,6 @@ int nx_inp_in(Computer*, int, int*);
 void nx_keyp(Computer*, keyEntry*);
 void nx_keyr(Computer*, keyEntry*);
 int nx_board_buttons(Computer*);	// NR 10 b1:0
-void nx_nmi_button(Computer*, int);
 
 void nx_snd_reset(Computer*, long long);
 void nx_snd_nr(Computer*, int, long long);
