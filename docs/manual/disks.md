@@ -70,6 +70,8 @@ stops at about 86 cylinders. With a larger image in it, the drive goes as far as
 does. Such a disk is saved whole as `.trd`, `.scl`, `.udi` or `.hfe`. A `.dsk` holds 86
 cylinders, so such a disk cannot be saved as `.dsk`.
 
+Only a TR-DOS disk can be saved as `.scl`. If its catalog is damaged, save it as `.trd`.
+
 An `.hfe` is saved in the version it was opened in; a disk with weak sectors is saved as
 HFE v3, which can hold them. Tracks recorded in FM (single density) read as unformatted.
 
