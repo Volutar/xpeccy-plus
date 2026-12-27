@@ -544,7 +544,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fillPadMenu();
 		bool padGameEdited();
 		void padSaid(int slot, const char* what, const QString& name);
-		int padK8 = -1;		// the machine's Kempston had 8 buttons, 2 for the Next's twelve, as last seen
+		int padK8 = -1;		// the joystick rows last seen: 1 an 8-button Kempston's, 2 the Next's, 0 any other's
 		void showMedia(const QString&, int src);
 		bool shaderUsed();
 

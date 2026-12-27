@@ -418,6 +418,7 @@ void MainWin::varApply(const xConVar& v, bool on) {
 		case CVA_FILL: fillPreview(); break;
 		case CVA_LOOK: lookPicked(); break;
 		case CVA_KEYWIN: emit s_keywin_conf(); break;
+		case CVA_PADWIN: if (padWin) padWin->sync(); break;
 		case CVA_IOSD: iosd_apply(); break;
 		case CVA_TAPE: emit s_tape_upd(conf.zx->tape); break;
 		case CVA_GUESTPAUSE:

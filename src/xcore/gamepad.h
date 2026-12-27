@@ -87,8 +87,8 @@ enum {
 	GPK_WASD		// WASD and Space
 };
 
-// Which pad it is, for the Next's defaults: an M30 in X-input calls itself an Xbox 360
-// pad, so the player says it
+// Which pad it is: what its buttons are called, and the Next's defaults. Worked out
+// where the pad gives itself away, see padLooksSix(), and the player's to change
 enum {
 	GPL_XBOX = 0,
 	GPL_SIX,		// A B C and X Y Z, as Sega's: each presses its own letter
@@ -169,11 +169,13 @@ class xPadId {
 		QString name;		// for display only
 		int dtype = GPD_NONE;
 		int ord = 0;		// 1-based, for GPD_ORD
+		bool false360 = false;	// a 360 pad by its guid, an M30 by its USB maker
 
 		bool isEmpty() const;
 		bool sameAs(const xPadId&) const;
 		QString toConfig() const;
-		QString title() const;		// name for the gui, with the twin marker
+		QString kindName() const;	// name, and that it is a six-button pad where the name does not say
+		QString title() const;		// that for the gui, with the twin marker
 		QString keyName() const;	// which key tells this one from its twins
 		static xPadId fromConfig(QString);
 };
@@ -207,7 +209,7 @@ class xGamepad : public QObject {
 		xPadId padId();			// what is remembered, open or not
 		void setPadId(const xPadId&);
 		static QString getButtonName(int);
-		static QString getEntryName(const xJoyMapEntry&);
+		static QString getEntryName(const xJoyMapEntry&, int lay);	// named as on the pad
 		static QString getTargetName(const xJoyMapEntry&);
 		static QList<xPadDev> devList();
 		void update();
@@ -242,6 +244,7 @@ class xGamepad : public QObject {
 		bool rowShown(int);		// Fire 2..4 only where the Kempston has them, X Y Z MODE on the Next
 		int layout();			// GPL_*
 		void setLayout(int);
+		bool pickLayout(int);		// ...by the player: kept for the model; false: no pad picked
 		void rebuild();			// again: the machine's Kempston changed
 		xPadRow row(int);
 		void setRow(int, const xPadRow&);	// -1 adds an extra row
@@ -258,7 +261,7 @@ class xGamepad : public QObject {
 		QString schemeName(int);		// a GPS_* as the gui names it: Custom with its keys
 		QString schemeName();			// the one in use
 		static QString targetsName(const QList<xJoyMapEntry>&);
-		static QString inputsName(const QList<xJoyMapEntry>&);
+		static QString inputsName(const QList<xJoyMapEntry>&, int lay);
 
 		// config.conf: "<prefix>.<name> = <value>"; a .pad file is the same
 		// lines with no prefix
@@ -329,6 +332,8 @@ class xGamepadController : public QObject {
 		bool presetLoad(xGamepad*, const QString&);
 		bool presetIs(const QStringList&, const QString&);	// a table's confLines() are what the file says
 		QStringList seen;		// guids of the pads met so far, see newPad
+		QMap<QString, int> kinds;	// GPL_* the player picked, by padKindKey()
+		int kindOf(const xPadId&);	// that, or what the pad says of itself
 	signals:
 		void devicesChanged();
 		void newPad(int);		// a model never met before took slot 0/1

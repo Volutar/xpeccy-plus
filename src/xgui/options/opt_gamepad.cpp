@@ -97,7 +97,7 @@ QVariant xPadTableModel::data(const QModelIndex& idx, int role) const {
 		case Qt::DisplayRole:
 			if (idx.column() == 0) return gpad->rowName(row);
 			if (idx.column() == 1) {
-				QString ins = xGamepad::inputsName(gpad->liveInputs(row));
+				QString ins = xGamepad::inputsName(gpad->liveInputs(row), gpad->layout());
 				return ins.isEmpty() ? QString("-") : ins;
 			}
 			break;
@@ -106,7 +106,7 @@ QVariant xPadTableModel::data(const QModelIndex& idx, int role) const {
 			if (idx.column() == 1) {
 				QStringList res;
 				foreach(const xJoyMapEntry& e, gpad->liveInputs(row)) {
-					if (e.type == JOY_VDIR) res.append(xGamepad::inputsName(gpad->aliasInputs(e.num)));
+					if (e.type == JOY_VDIR) res.append(xGamepad::inputsName(gpad->aliasInputs(e.num), gpad->layout()));
 				}
 				if (!res.isEmpty()) return res.join(", ");
 			}
@@ -378,7 +378,7 @@ void xPadRowEdit::showInputs() {
 	} else {
 		lst = inputs();
 	}
-	QString txt = xGamepad::inputsName(lst);
+	QString txt = xGamepad::inputsName(lst, gpad->layout());
 	if (txt.isEmpty()) txt = gpad->isKeyboard() ? "Nothing yet. Click here and press a key" : "Nothing yet";
 	inBox->setText(txt);
 }
@@ -546,7 +546,7 @@ bool xPadRowEdit::edit(xGamepad* gp, int i) {
 		if ((n > 0) && (choices.at(n).type != JOY_VDIR) && (choices.at(n - 1).type == JOY_VDIR))
 			pickMenu->addSeparator();		// the aliases, then the inputs one by one
 		xJoyMapEntry e = choices.at(n);
-		pickMenu->addAction(xGamepad::getEntryName(e), this, [this, e]() {
+		pickMenu->addAction(xGamepad::getEntryName(e, gpad->layout()), this, [this, e]() {
 			addInput(e);
 			inBox->setFocus();
 		});
@@ -599,15 +599,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	cbDevice = new QComboBox;
 	cbDevice->setObjectName("padDevBox");	// for the control port
 	grid->addWidget(new QLabel("Device"), row, 0);
-	cbLayout = new QComboBox;
-	cbLayout->setObjectName("padLayoutBox");
-	cbLayout->addItem("Xbox pad", GPL_XBOX);
-	cbLayout->addItem("Six-button pad", GPL_SIX);
-	cbLayout->setToolTip(plainTip("Six-button pad: A, B, C, X, Y and Z press the same letters on the Next"));
-	QHBoxLayout* dbox = new QHBoxLayout;
-	dbox->addWidget(cbDevice, 1);
-	dbox->addWidget(cbLayout);
-	grid->addLayout(dbox, row++, 1);
+	grid->addWidget(cbDevice, row++, 1);
 	// what the last press did, so a pad can be tried out right here
 	labTry = padNote("Press a button to try it");
 	grid->addWidget(labTry, row++, 1);
@@ -728,11 +720,6 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 		tell();
 		if (said && ((gpad->keyboard() != kbd) || (gpad->padId().toConfig() != pad))) said("player", gpad->deviceName());
 	});
-	connect(cbLayout, QOverload<int>::of(&QComboBox::activated), this, [this]() {
-		gpad->setLayout(cbLayout->currentData().toInt());
-		model->update();
-		tell();
-	});
 	connect(grpScheme, QOverload<QAbstractButton*>::of(&QButtonGroup::buttonClicked), this, [this]() {schemeFromControls();});
 	connect(cbQaop, QOverload<int>::of(&QComboBox::activated), this, [this]() {
 		grpScheme->button(GPS_QAOP)->setChecked(true);
@@ -811,8 +798,10 @@ static QList<xPadId> padsKnown;
 
 static void padKnow(const xPadId& id) {
 	if (id.isEmpty()) return;
-	foreach(const xPadId& k, padsKnown) {
-		if (k.sameAs(id)) return;
+	for (xPadId& k : padsKnown) {
+		if (!k.sameAs(id)) continue;
+		if (id.false360) k = id;	// known better than before
+		return;
 	}
 	padsKnown.append(id);
 }
@@ -864,9 +853,6 @@ void xGamepadWidget::updateList() {
 
 void xGamepadWidget::refresh() {
 	updateList();
-	cbLayout->setVisible(pad_next());
-	cbLayout->setEnabled(gpad->asController());	// a pad SDL does not know goes by numbers
-	cbLayout->setCurrentIndex(cbLayout->findData(gpad->layout()));
 	int s = gpad->scheme();
 	cbQaop->setCurrentIndex((s == GPS_QAOPM) ? 1 : 0);
 	s = pad_scheme_kind(s);
@@ -905,7 +891,6 @@ void xGamepadWidget::setDevFromCombo() {
 	gpad->setKeyboard(kbd);
 	if (kbd == GPK_NONE) {
 		if (cbDevice->currentIndex() < 1) {
-			gpad->close();
 			gpad->setPadId(xPadId());
 		} else {
 			gpad->setPadId(xPadId::fromConfig(dat));
@@ -1033,7 +1018,7 @@ void xGamepadWidget::revert() {
 
 void xGamepadWidget::tryShow(const xJoyMapEntry& ev) {
 	QString what = gpad->whatDoes(ev.type, ev.num, ev.state).join(", ");
-	labTry->setText(QString("%0: %1").arg(xGamepad::getEntryName(ev), what.isEmpty() ? QString("nothing") : what));
+	labTry->setText(QString("%0: %1").arg(xGamepad::getEntryName(ev, gpad->layout()), what.isEmpty() ? QString("nothing") : what));
 }
 
 // A press and what it does. A pad SDL knows the layout of reports each push
@@ -1045,7 +1030,7 @@ void xGamepadWidget::inputChanged(int type, int num, int state) {
 		ev.type = type;
 		ev.num = num;
 		ev.state = state;
-		labTry->setText(QString("%0: nothing").arg(xGamepad::getEntryName(ev)));
+		labTry->setText(QString("%0: nothing").arg(xGamepad::getEntryName(ev, gpad->layout())));
 		return;
 	}
 	QString held = gpad->heldText();

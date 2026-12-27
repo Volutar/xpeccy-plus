@@ -21,6 +21,10 @@
 #include <SDL_events.h>
 #include <SDL_joystick.h>
 #include <SDL_version.h>
+#ifdef _WIN32
+#include <windows.h>
+#include <cfgmgr32.h>
+#endif
 
 #include <stdio.h>
 
@@ -322,7 +326,7 @@ static int padParseTarget(const char* str, xJoyMapEntry* jent, bool enc) {
 				jent->dev = JMAP_NONE;
 			}
 			break;
-		case JMAP_JOY:		// JU, JD, JL, JR, JF, J2, J3, J4
+		case JMAP_JOY:		// JU, JD, JL, JR, JF, J2, J3, J4, JX, JY, JZ, JM
 		case JMAP_JOYB:
 		case JMAP_VJOY:		// VU, VD, VL, VR, VF
 			jent->dir = padGetId(arg.isEmpty() ? 0 : arg.at(0).toLatin1(), kjoyChars);
@@ -486,10 +490,11 @@ static const char* faceCtrl[4] = {"Ca", "Cb", "Cx", "Cy"};
 static const char* faceRaw[4] = {"B0", "B1", "B2", "B3"};
 // The Next's buttons, from Fire on (B C A START X Y Z MODE). An Xbox pad: by place, START, X, Z
 // and MODE where it has a button for each. A six-button pad by its letters: an 8BitDo M30 in
-// X-input gives C as the right trigger, Z as the right bumper; its L and R are left free.
+// X-input gives C as the right trigger, Z as the right bumper. Its L is Z and its R is C again,
+// as the N-Go has them.
 static const char* nextCtrl[GPL_COUNT][PR_JOY - PR_FIRE] = {
 	{"Ca", "Cb", "Cx", "Cstart", "Cleftshoulder", "Cy", "Crightshoulder", "Cback"},
-	{"Cb", "Xrighttrigger+", "Ca", "Cstart", "Cx", "Cy", "Crightshoulder", "Cback"}
+	{"Cb", "Xrighttrigger+ Xlefttrigger+", "Ca", "Cstart", "Cx", "Cy", "Crightshoulder Cleftshoulder", "Cback"}
 };
 static const char* nextRaw[PR_JOY - PR_FIRE] = {"B0", "B1", "B2", NULL, NULL, "B3", NULL, NULL};
 const char* pad_layout_key[] = {"xbox", "six", NULL};
@@ -685,6 +690,109 @@ void xGamepad::setLayout(int l) {
 	rebuild();
 }
 
+// An M30 on a cable in X-input is an Xbox 360 pad to its id, but its USB maker is "Controller",
+// where Microsoft's gives its own name.
+
+// The maker a 360 pad's USB device gives, by the path SDL has for the pad; empty if it can not be read
+#ifdef _WIN32
+static QString padUsbMaker(const QString& path) {
+	if (path.isEmpty()) return QString();
+	const QString id = path.mid(4, path.lastIndexOf("#{") - 4).replace('#', '\\');	// \\?\HID#...#...#{class}
+	DEVINST dev, hub;
+	if (CM_Locate_DevNodeW(&dev, (DEVINSTID_W)id.utf16(), CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) return QString();
+	for (int up = 0; up < 2; up++)		// the HID device, its interface, the pad
+		if (CM_Get_Parent(&dev, dev, 0) != CR_SUCCESS) return QString();
+	ULONG port = 0;
+	ULONG len = sizeof(port);
+	wchar_t buf[MAX_DEVICE_ID_LEN + 1] = {0};
+	if (CM_Get_DevNode_Registry_PropertyW(dev, CM_DRP_ADDRESS, NULL, &port, &len, 0) != CR_SUCCESS) return QString();
+	if (CM_Get_Parent(&hub, dev, 0) != CR_SUCCESS) return QString();
+	if (CM_Get_Device_IDW(hub, buf, MAX_DEVICE_ID_LEN, 0) != CR_SUCCESS) return QString();
+	const QString hpath = "\\\\?\\" + QString::fromWCharArray(buf).replace('\\', '#') + "#{f18a0e88-c30c-11d0-8815-00a0c906bed8}";
+	HANDLE h = CreateFileW((LPCWSTR)hpath.utf16(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+	if (h == INVALID_HANDLE_VALUE) return QString();
+	QString res;
+	// IOCTL_USB_GET_DESCRIPTOR_FROM_NODE_CONNECTION: the port, the request, then the answer
+	unsigned char req[12 + 255] = {0};
+	DWORD n = 0;
+	memcpy(req, &port, 4);
+	const unsigned char setup[8] = {0x80, 6, 1, 3, 0x09, 0x04, 255, 0};		// string 1, English
+	memcpy(req + 4, setup, 8);
+	if (DeviceIoControl(h, 0x220410, req, sizeof(req), req, sizeof(req), &n, NULL) && (n > 14) && (req[13] == 3)) {
+		const int bytes = qMin((int)req[12], (int)n - 12) - 2;
+		for (int i = 0; i + 1 < bytes; i += 2)
+			res.append(QChar(req[14 + i] | (req[15 + i] << 8)));
+	}
+	CloseHandle(h);
+	return res;
+}
+#elif defined(__linux__)
+static QString padSysLine(const QString& name) {
+	QFile file(name);
+	return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readLine()).trimmed() : QString();
+}
+
+// SDL before 2.24 has no path: then the maker is known only if all the 360 pads plugged in give the same one
+static QString padUsbMaker(const QString& path) {
+	const QStringList evs = path.isEmpty() ? QDir("/sys/class/input").entryList(QStringList("event*"))
+		: QStringList(path.mid(path.lastIndexOf('/') + 1));
+	QString res;
+	foreach(const QString& ev, evs) {
+		const QString dev = "/sys/class/input/" + ev + "/device/";
+		if ((padSysLine(dev + "id/vendor") != "045e") || (padSysLine(dev + "id/product") != "028e")) continue;
+		const QString maker = padSysLine(dev + "../../../manufacturer");	// the input device, its interface, the pad
+		if (maker.isEmpty() || (!res.isEmpty() && (maker != res))) return QString();
+		res = maker;
+	}
+	return res;
+}
+#else
+static QString padUsbMaker(const QString&) {return QString();}
+#endif
+
+#define PAD_ASK_MAX	3
+
+// inst: SDL's number of this plugging in. A maker read is kept for it; one that can not be read
+// is asked for PAD_ASK_MAX times in all, as the GUI thread waits for the answer. With no path it
+// does not wait, and may be known once another pad is gone: not counted
+static bool padMakerFalse(const QString& guid, const QString& path, int inst) {
+	if ((guid.mid(8, 4) != "5e04") || (guid.mid(16, 4) != "8e02")) return false;
+	static QMap<int, QString> known;
+	static QMap<int, int> asked;
+	if (known.value(inst).isEmpty() && (asked[inst] < PAD_ASK_MAX)) {
+		if (!path.isEmpty()) asked[inst]++;
+		known[inst] = padUsbMaker(path);
+	}
+	return known.value(inst) == "Controller";
+}
+
+// An M30 in D-input, the Mega Drive Mini's pad - an M30's 2.4G receiver is one too - and the above
+static bool padLooksSix(const xPadId& pad) {
+	const QString ven = pad.guid.mid(8, 4);
+	const QString prd = pad.guid.mid(16, 4);
+	return pad.name.contains("M30") || ((ven == "c82d") && ((prd == "0650") || (prd == "5106")))
+		|| ((ven == "a30c") && (prd == "2400")) || pad.false360;
+}
+
+// what a pick is kept by: the model, a real 360 pad and an M30 posing as one apart
+static QString padKindKey(const xPadId& pad) {
+	return pad.guid + (pad.false360 ? "+" : "");
+}
+
+// The first pick for a model is for the other player's pad of it too. Later ones are for this
+// pad alone: a real 360 pad and an M30 whose maker is not known have one key.
+// false: no pad to keep it for.
+bool xGamepad::pickLayout(int l) {
+	if (pid.guid.isEmpty()) return false;
+	setLayout(l);
+	xGamepadController* gpc = conf.gpctrl;
+	xGamepad* oth = (this == gpc->gpada) ? gpc->gpadb : gpc->gpada;
+	const QString key = padKindKey(pid);
+	if (!gpc->kinds.contains(key) && (padKindKey(oth->pid) == key)) oth->setLayout(l);
+	gpc->kinds[key] = lay;
+	return true;
+}
+
 int xGamepad::turboRate() {return trate;}
 
 // Only the rate of what repeats moves, so a fire held down keeps going.
@@ -780,7 +888,9 @@ QList<xJoyMapEntry> xGamepad::defInputs(int i, bool keys) {
 		res.append(padAlias(i));
 	} else if ((scm == GPS_KEMPSTON) && pad_next()) {
 		const char* src = (asController() ? nextCtrl[lay] : nextRaw)[i - PR_FIRE];
-		if (src) res.append(padSrc(src));
+		if (src) {
+			foreach(const QString& s, QString(src).split(' ')) res.append(padSrc(s.toUtf8().data()));
+		}
 	} else if (i > PR_FIRE) {
 		if (i < PR_X) res.append(padSrc(face[i - PR_FIRE]));
 	} else {
@@ -904,9 +1014,9 @@ QString xGamepad::targetsName(const QList<xJoyMapEntry>& lst) {
 	return res.join(" + ");
 }
 
-QString xGamepad::inputsName(const QList<xJoyMapEntry>& lst) {
+QString xGamepad::inputsName(const QList<xJoyMapEntry>& lst, int lay) {
 	QStringList res;
-	foreach(const xJoyMapEntry& e, lst) res.append(getEntryName(e));
+	foreach(const xJoyMapEntry& e, lst) res.append(getEntryName(e, lay));
 	return res.join(", ");
 }
 
@@ -1073,7 +1183,7 @@ QString xGamepad::heldText() {
 	QStringList outs;
 	foreach(const xJoyMapEntry& e, map) {
 		if (!e.held) continue;
-		QString in = getEntryName(e);
+		QString in = getEntryName(e, lay);
 		QString out = getTargetName(e);
 		if (!ins.contains(in)) ins.append(in);
 		if (!outs.contains(out)) outs.append(out);
@@ -1403,10 +1513,30 @@ void xGamepad::importMap(const QString& path) {
 		slot ? 'B' : 'A', pname.constData(), pad_scheme_key(scm), (int)rows.size() - PR_JOY);
 }
 
+// The Mega Drive Mini's six-button pad, which SDL has no layout of; an M30's receiver is one.
+// Named as SDL has the M30's: C the right trigger, Z the right bumper, L the left one, R the left trigger
+static void padAddMini() {
+	static const char* map =
+#ifdef _WIN32
+		"03000000a30c00002400000000000000,6B controller,a:b2,b:b1,x:b3,y:b0,rightshoulder:b4,righttrigger:b5,leftshoulder:b6,lefttrigger:b7,"
+		"back:b8,start:b9,dpleft:-a3,dpright:+a3,dpup:-a4,dpdown:+a4,platform:Windows,";
+#elif defined(__linux__)
+		"03000000a30c00002400000011010000,6B controller,a:b2,b:b1,x:b3,y:b0,rightshoulder:b4,righttrigger:b5,leftshoulder:b6,lefttrigger:b7,"
+		"back:b8,start:b9,dpleft:-a0,dpright:+a0,dpup:-a1,dpdown:+a1,platform:Linux,";
+#else
+		NULL;
+#endif
+	if (!map) return;
+	char* has = SDL_GameControllerMappingForGUID(SDL_JoystickGetGUIDFromString(QByteArray(map, 32).constData()));
+	if (!has) SDL_GameControllerAddMapping(map);
+	SDL_free(has);
+}
+
 // gamecontrollerdb.txt: SDL carries a big layout database of its own, this is
 // for the pads it does not know yet, or knows wrong. Optional - most setups
 // never need one.
 void padLoadControllerDb() {
+	padAddMini();
 	std::string path = conf.path.confDir + SLASH + "gamecontrollerdb.txt";
 	FILE* file = fopen(path.c_str(), "rb");
 	if (!file) return;
@@ -1514,8 +1644,10 @@ bool xPadId::sameAs(const xPadId& o) const {
 	return true;
 }
 
-// "<guid>|<kind>:<disc>|<name>". The name is last and free-form; '|' cannot
-// turn up in a guid, and no platform puts one in a device path.
+#define PAD_SIX_MARK "|six"		// false360 in the config, after the name: an older build takes it for part of the name
+
+// "<guid>|<kind>:<disc>|<name>", then PAD_SIX_MARK or nothing. The name is last and
+// free-form; '|' cannot turn up in a guid, and no platform puts one in a device path.
 QString xPadId::toConfig() const {
 	if (isEmpty()) return QString();
 	QString key;
@@ -1525,7 +1657,7 @@ QString xPadId::toConfig() const {
 		case GPD_ORD: key = QString("N:%0").arg(ord); break;
 		default: key = "-"; break;
 	}
-	return QString("%0|%1|%2").arg(guid).arg(key).arg(name);
+	return guid + "|" + key + "|" + name + (false360 ? PAD_SIX_MARK : "");
 }
 
 xPadId xPadId::fromConfig(QString str) {
@@ -1539,6 +1671,8 @@ xPadId xPadId::fromConfig(QString str) {
 	}
 	res.guid = part.at(0);
 	res.name = part.mid(2).join('|');
+	res.false360 = res.name.endsWith(PAD_SIX_MARK);
+	if (res.false360) res.name.chop(int(strlen(PAD_SIX_MARK)));
 	QString key = part.at(1);
 	if (key.startsWith("S:")) {
 		res.dtype = GPD_SERIAL;
@@ -1563,11 +1697,18 @@ QString xPadId::keyName() const {
 	return QString("guid alone");
 }
 
+// "Xbox 360 Controller" says nothing of an M30: the kind is said beside it
+QString xPadId::kindName() const {
+	if (name.contains("M30") || (conf.gpctrl->kindOf(*this) != GPL_SIX)) return name;
+	return name + " (six-button pad)";
+}
+
 QString xPadId::title() const {
 	if (name.isEmpty()) return QString();
+	const QString res = kindName();
 	if (ord > 1)		// one of several of the same model
-		return QString("%0 #%1").arg(name).arg(ord);
-	return name;
+		return QString("%0 #%1").arg(res).arg(ord);
+	return res;
 }
 
 // xGamepad
@@ -1619,26 +1760,27 @@ QList<xPadDev> xGamepad::devList() {
 		}
 		res[i].id.ord = ord;
 		res[i].id.dtype = GPD_ORD;
+		QString path;
+#if HAVE_PAD_PATH
+		path = QString(SDL_JoystickPathForIndex(res[i].index));
+#endif
+		res[i].id.false360 = padMakerFalse(res[i].id.guid, path, SDL_JoystickGetDeviceInstanceID(res[i].index));
 #if HAVE_PAD_SERIAL
 		SDL_Joystick* jp = SDL_JoystickOpen(res[i].index);	// refcounted, ours to close
 		if (jp) {
 			const char* ser = SDL_JoystickGetSerial(jp);
-			if (ser && ser[0]) {
+			if (ser && ser[0] && !res[i].id.false360) {	// an M30's is the same word on each
 				res[i].id.dtype = GPD_SERIAL;
 				res[i].id.disc = QString(ser);
 			}
 			SDL_JoystickClose(jp);
 		}
 #endif
-#if HAVE_PAD_PATH
-		if (res[i].id.dtype != GPD_SERIAL) {	// a serial is better: it outlives a change of port
-			const char* pth = SDL_JoystickPathForIndex(res[i].index);
-			if (pth && pth[0]) {
-				res[i].id.dtype = GPD_PATH;
-				res[i].id.disc = QString(pth);
-			}
+		// a serial is better: it outlives a change of port
+		if ((res[i].id.dtype != GPD_SERIAL) && !path.isEmpty()) {
+			res[i].id.dtype = GPD_PATH;
+			res[i].id.disc = path;
 		}
-#endif
 	}
 	// The gui has to name them apart, and two pads of one model read the
 	// same. Say which player each one is - a 360 pad lights that number on
@@ -1654,7 +1796,7 @@ QList<xPadDev> xGamepad::devList() {
 			same++;
 			if (j <= i) pos++;
 		}
-		res[i].label = res[i].id.name;
+		res[i].label = res[i].id.kindName();
 		if (same < 2) continue;
 		if (res[i].player >= 0) {
 			res[i].label += QString(" (player %0)").arg(res[i].player + 1);
@@ -1686,6 +1828,7 @@ void xGamepad::openDev(const xPadDev& dev) {
 	}
 	id = SDL_JoystickInstanceID(sjptr);
 	PAD_OPEN(1);
+	if (padKindKey(pid) != padKindKey(dev.id)) lay = conf.gpctrl->kindOf(dev.id);
 	pid = dev.id;
 	ctrl = isController();
 	rebuild();		// a scheme binds a controller by name, a raw pad by number
@@ -1734,8 +1877,14 @@ xPadId xGamepad::padId() {
 
 void xGamepad::setPadId(const xPadId& np) {
 	if (isOpened() && !pid.sameAs(np)) close();	// else rescan() takes the open one for the new
+	if (padKindKey(pid) != padKindKey(np)) lay = conf.gpctrl->kindOf(np);
 	pid = np;
 	if (!isOpened()) ctrl = padIsCtrl(pid);
+	rebuild();
+}
+
+int xGamepadController::kindOf(const xPadId& pad) {
+	return kinds.value(padKindKey(pad), padLooksSix(pad) ? GPL_SIX : GPL_XBOX);
 }
 
 // update() only reports changes, so this no longer filters them itself; all
@@ -2005,8 +2154,21 @@ static const struct {
 	{NULL, NULL, NULL}
 };
 
-static QString padNiceName(const char* sdl, int state) {
+// a six-button pad's, where it differs: as its buttons are marked
+static const char* padNameSix[][2] = {
+	{"back", "Select"},
+	{"leftshoulder", "Button L"},
+	{"rightshoulder", "Button Z"},
+	{"lefttrigger", "Button R"},
+	{"righttrigger", "Button C"},
+	{NULL, NULL}
+};
+
+static QString padNiceName(const char* sdl, int state, int lay) {
 	if (sdl == NULL) return QString();
+	for (int i = 0; (lay == GPL_SIX) && padNameSix[i][0]; i++) {
+		if (!strcmp(sdl, padNameSix[i][0])) return QString(padNameSix[i][1]);
+	}
 	for (int i = 0; padNameTab[i].sdl; i++) {
 		if (!strcmp(sdl, padNameTab[i].sdl))
 			return QString((state < 0 && padNameTab[i].neg) ? padNameTab[i].neg : padNameTab[i].name);
@@ -2016,12 +2178,12 @@ static QString padNiceName(const char* sdl, int state) {
 
 // How a binding reads in the gui - the map table and the bind dialog both
 // say it this way.
-QString xGamepad::getEntryName(const xJoyMapEntry& jent) {
+QString xGamepad::getEntryName(const xJoyMapEntry& jent, int lay) {
 	switch (jent.type) {
 		case JOY_CBUTTON:
-			return padNiceName(SDL_GameControllerGetStringForButton((SDL_GameControllerButton)jent.num), 1);
+			return padNiceName(SDL_GameControllerGetStringForButton((SDL_GameControllerButton)jent.num), 1, lay);
 		case JOY_CAXIS:
-			return padNiceName(SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)jent.num), jent.state);
+			return padNiceName(SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)jent.num), jent.state, lay);
 		case JOY_BUTTON:
 			return getButtonName(jent.num);
 		case JOY_KEY:
@@ -2042,8 +2204,6 @@ QString xGamepad::getEntryName(const xJoyMapEntry& jent) {
 
 // What a binding drives, as the map table and the window say it.
 QString xGamepad::getTargetName(const xJoyMapEntry& jent) {
-	static const char* joyDir[PR_JOY] = {"up", "down", "left", "right", "fire", "fire 2", "fire 3", "fire 4",
-		"X", "Y", "Z", "MODE"};
 	static const char* mouDir[] = {"up", "down", "left", "right", "left button", "middle button",
 		"right button", "wheel up", "wheel down"};
 	static const int mouBit[] = {XM_UP, XM_DOWN, XM_LEFT, XM_RIGHT, XM_LMB, XM_MMB, XM_RMB, XM_WHEELUP, XM_WHEELDN};
@@ -2062,7 +2222,7 @@ QString xGamepad::getTargetName(const xJoyMapEntry& jent) {
 		case JMAP_JOY:
 		case JMAP_JOYB:
 		case JMAP_VJOY:
-			if (role < PR_JOY) dir = joyDir[role];
+			if (role < PR_JOY) dir = (role < PR_X) ? QString(roleName[role]).toLower() : QString(roleName[role]);
 			if (pad_next() && ((role == PR_FIRE3) || (role == PR_FIRE4))) dir = roleNameNext[role];
 			return QString((jent.dev == JMAP_JOY) ? "Kempston %0" : (jent.dev == JMAP_JOYB) ? "Joystick 2 %0"
 				: "Joystick %0").arg(dir);
@@ -2178,7 +2338,8 @@ void xGamepadController::rescan() {
 				xlog(XLG_INPUT, XLL_INFO, "pad %c: no sure match for '%s' among the %i connected",
 					n ? 'B' : 'A', slot[n]->padId().name.toUtf8().data(), (int)devs.size());
 			slot[n]->close();		// keeps what it remembers
-		} else if (!slot[n]->isOpened() || !slot[n]->padId().sameAs(devs.at(pick[n]).id)) {
+		} else if (!slot[n]->isOpened() || !slot[n]->padId().sameAs(devs.at(pick[n]).id)
+			|| (slot[n]->padId().false360 != devs.at(pick[n]).id.false360)) {
 			// openDev takes the device's own key, which may be sharper than
 			// what was remembered - a twin turning up tells them apart
 			slot[n]->openDev(devs.at(pick[n]));

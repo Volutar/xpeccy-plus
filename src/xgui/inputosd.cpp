@@ -19,10 +19,6 @@
 #define JOY_BTN_EXT	3.2		// F1..F3 rising to the right, F4 above them
 #define JOY_BTN		1.2
 #define JOY_BTN_NEXT	3.4		// a six-button pad's
-
-// the joystick's buttons: one, the 8-button Kempston's four, the Next's eight
-enum {OJB_ONE = 0, OJB_EXT, OJB_NEXT};
-static const double joyBtnW[3] = {JOY_BTN, JOY_BTN_EXT, JOY_BTN_NEXT};
 #define MOU_W		2.6
 #define BLK_GAP		0.6
 #define FAINT		0.45		// a device the machine lacks or the program is not reading
@@ -34,6 +30,10 @@ static const QColor colText(0xea, 0xea, 0xea);
 static const QColor colHalo(0, 0, 0, 110);		// keeps the white readable on a light picture
 static const QColor colLit(0xff, 0xfa, 0x57);
 #define LIT_ALPHA	0.7
+
+// the joystick's buttons: one, the 8-button Kempston's four, the Next's eight
+enum {OJB_ONE = 0, OJB_EXT, OJB_NEXT};
+static const double joyBtnW[3] = {JOY_BTN, JOY_BTN_EXT, JOY_BTN_NEXT};
 
 xInputOsd::xInputOsd() {
 	memset(litAt, 0, sizeof(litAt));

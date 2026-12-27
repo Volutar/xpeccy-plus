@@ -1428,7 +1428,7 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 		ev.state = st;
 		xlog_put(XLG_INPUT, XLL_DEBUG, "pad %c: %s -> %i binding(s)",
 			(gp == conf.gpctrl->gpada) ? 'A' : 'B',
-			xGamepad::getEntryName(ev).toUtf8().data(), (int)presslist.size());
+			xGamepad::getEntryName(ev, gp->layout()).toUtf8().data(), (int)presslist.size());
 	}
 	foreach(const xJoyMapEntry& xjm, presslist)
 		mapOut(comp, xjm);
