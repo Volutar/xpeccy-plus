@@ -30,7 +30,7 @@ typedef struct {
 } xFileOut;
 
 FILE* fout_open(xFileOut*, const char* name, int flags);	// NULL: ERR_CANT_WRITE, nothing to close
-int fout_close(xFileOut*);		// ERR_OK or ERR_CANT_WRITE
+int fout_close(xFileOut*);		// ERR_OK, ERR_CANT_WRITE, or with FOUT_SWAP ERR_CANT_SWAP
 void fout_drop(xFileOut*);		// given up: the old file stays
 int fout_put(const char* name, const void* data, size_t len, int flags);	// all of it at once
 // ...and taken only if good() says so, which reads the new file from its start. The name must be a file's

@@ -652,15 +652,6 @@ Floppy* flp_spare(void) {
 	return flp;
 }
 
-Floppy* flp_copy(const Floppy* src) {
-	Floppy* flp = flp_spare();
-	if (flp && !flp_copy_to(flp, src)) {
-		flpDestroy(flp);
-		flp = NULL;
-	}
-	return flp;
-}
-
 int flp_copy_to(Floppy* flp, const Floppy* src) {
 	flpTrack* data = flp->data;
 	// the disk's own, not the drive's

@@ -21,6 +21,7 @@
 #include "xcore/sound.h"
 #include "xcore/pacing.h"
 #include "xcore/dezog.h"
+#include "xcore/mediasave.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
@@ -894,6 +895,7 @@ int main(int ac,char** av) {
 	conf_init(confdir);
 	shortcut_init();
 	conf_cli_machine(cliMac);
+	mediasave_init();
 	loadConfig();
 	log_apply();
 	dialog_filter_shortcuts();

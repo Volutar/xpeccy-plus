@@ -9,7 +9,7 @@ Here you choose what opening a tape or a disk does - run it, mount it, or ask - 
 the media in the drives come back at the next start. The table shows which machine each
 kind of file opens on.
 
-```{index} machine; switched by a file, Opened on, Run opened media, Mount opened media, Remember mounted media, Save changed disks and tapes automatically
+```{index} machine; switched by a file, Opened on, Run opened media, Mount opened media, Remember mounted media, Save changes automatically
 ```
 
 [Run a program](getting-started.md#run-a-program) explains what a file needs and which
@@ -23,7 +23,7 @@ The **General** group at the top of the page:
   **Remember my choice** there, your answer is saved in this setting.
 - **Remember mounted media** - the tape and the disks in the drives are opened again at the
   next start.
-- **Save changed disks and tapes automatically** - what the machine writes to a disk or a tape
+- **Save changes automatically** - what the machine writes to a disk or a tape
   goes to its file about a second later, without a question. See
   [Saving by itself](disks.md#saving-by-itself).
 

@@ -25,9 +25,9 @@ shows the card in the slot, or **(no card)**, and has:
   folder card it makes that one folder read only.
 
 What the machine writes to a card image goes into the image file at once, but your computer may keep
-it in memory for a while. With **Save changed disks and tapes automatically** on the **File types**
-page of **Options**, it is put on the drive about a second later, so that less is lost if the power
-fails. To start with a card, use `--sdcard <file or folder>` on the [command line](command-line.md).
+it in memory for a while. With **Save changes automatically** on the **File types**
+page of **Options**, it is put on your computer's drive about a second later, so that less is lost
+if the power fails. To start with a card, use `--sdcard <file or folder>` on the [command line](command-line.md).
 
 ### Z-Controller
 

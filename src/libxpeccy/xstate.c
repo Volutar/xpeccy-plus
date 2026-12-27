@@ -313,6 +313,9 @@ int xstate_load(xState* st, Computer* comp) {
 	// it is off, would not
 	int sep[4] = {0}, gsSep = comp->gs ? comp->gs->sep : 0;
 	for (i = 0; comp->ts && (i < 4); i++) sep[i] = ts_chip(comp->ts, i)->sep;
+	// A disk stays as it is, so whether it is saved does too
+	int unsaved[4] = {0};
+	for (i = 0; comp->dif && (i < 4); i++) unsaved[i] = comp->dif->flp[i]->changed;
 	// A snapshot from under another playback, or none: its recording's file
 	// is closed, so the playback is the live one's - which the load ends.
 	size_t rzxLen = offsetof(Computer, rzx.frm.data) - offsetof(Computer, rzx);
@@ -354,6 +357,7 @@ int xstate_load(xState* st, Computer* comp) {
 	comp->nmiKey = nmiKey;
 	if (!nmiKey && comp->flgNMIRQ) comp->nmiUp = 1;
 	for (i = 0; comp->ts && (i < 4); i++) ts_chip(comp->ts, i)->sep = sep[i];
+	for (i = 0; comp->dif && (i < 4); i++) comp->dif->flp[i]->changed = unsaved[i];
 	if (comp->gs) comp->gs->sep = gsSep;
 	if (comp->ts) ts_state_restore(comp->ts);
 	// The image buffers are outside the snapshot and may have been swapped
@@ -374,6 +378,29 @@ int xstate_load(xState* st, Computer* comp) {
 	comp->rzx.rec = (st->m.rec == rzx_recording) ? recState : recLive;
 	if (st->m.rec != rzx_recording) rzx_rec_touch();
 	comp->sndSeed = 1;
+	return 1;
+}
+
+int xstate_go_back(xState* st, Computer* comp) {
+	struct {int insert, door, dwait, protect;} was[4];
+	int i;
+	for (i = 0; comp->dif && (i < 4); i++) {
+		Floppy* flp = comp->dif->flp[i];
+		was[i].insert = flp->insert;
+		was[i].door = flp->door;
+		was[i].dwait = flp->dwait;
+		was[i].protect = flp->protect;
+	}
+	if (!xstate_load(st, comp)) return 0;
+	for (i = 0; comp->dif && (i < 4); i++) {
+		Floppy* flp = comp->dif->flp[i];
+		flp->protect = was[i].protect;
+		if (flp->insert == was[i].insert) continue;
+		flp->insert = was[i].insert;
+		flp->door = was[i].door;
+		flp->dwait = was[i].dwait;
+		if (flp->dwait > 0) comp->dif->doors = 1;	// the state's may be 0, and it would never shut
+	}
 	return 1;
 }
 

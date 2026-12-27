@@ -7,6 +7,8 @@
 
 #include "../libxpeccy/spectrum.h"
 
+// Before the first image is opened
+void mediasave_init();
 // Often: cheap, and no file is asked about here. running: the machine is not paused. What is to be
 // said on the picture
 QStringList mediasave_tick(Computer*, bool running);

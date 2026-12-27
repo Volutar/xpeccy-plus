@@ -134,7 +134,7 @@ even with the switch on, because such loaders count on it.
 
 ## Changed disks
 
-```{index} disk; saving, Save Changed Disks, Remember mounted media, Save changed disks and tapes automatically
+```{index} disk; saving, Save Changed Disks, Remember mounted media, Save changes automatically
 ```
 
 What the machine writes to a disk stays in memory: the image file changes only when you
@@ -155,7 +155,7 @@ drives are opened again at the next start.
 
 ### Saving by itself
 
-With **Save changed disks and tapes automatically** on the same page, a changed disk is written
+With **Save changes automatically** on the same page, a changed disk is written
 to its file about a second after the machine stops writing, and every five seconds while it goes
 on writing. You are not asked about such a disk when you eject it or close Xpeccy+. The setting is
 off at first. No copy of the old file is kept, so leave it off if you want to be able to throw the

@@ -30,8 +30,8 @@ before that point is upstream's history and is not repeated here.
   `quick.save` to do what a hotkey does, `dump` or `poke` to work with the machine. Tab completes
   names, `help` lists them, and `info` shows what to add to a bug report. The Console opens with
   that and the startup log.
-- **Save changed disks and tapes automatically** in Options > File types: what a program writes to a
-  disk or tape reaches its file about a second later, with no question. Hard disk and SD card images
+- **Save changes automatically** in Options > File types: what a program writes to a disk or tape
+  reaches its file about a second later, with no question. Hard disk and SD card images
   are also safer if the power fails. Off by default.
 - **Files with commands**: `exec FILE` in the Console runs them, and `--exec` on the command line
   runs a command at start. The control port takes the same commands.
@@ -88,6 +88,8 @@ before that point is upstream's history and is not repeated here.
   Before, Xpeccy+ could crash.
 - **Recording to tape**: a TAP saved from the Tape Player now has the bytes the program wrote. Before,
   every byte of #80 and more could lose its top bit.
+- **Rewind** no longer empties a drive whose disk was put in after the moment you go back to. An unsaved
+  disk could be lost this way with no question.
 - **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
   showed the new one while the old one went on playing.
 - **Netplay**:

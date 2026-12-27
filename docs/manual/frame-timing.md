@@ -89,4 +89,5 @@ copy every few frames. That is why the history starts over when the machine writ
 them: nothing before the write could be put back as it was. The history also starts over when
 you switch to another machine, when an RZX recording starts or ends, and when **Apply** in
 Options changes the machine or the rewind's own settings. A reset, or a file opened on the same
-machine, keeps the history, so you can undo an accidental reset.
+machine, keeps the history, so you can undo an accidental reset. Going back does not take out a
+disk you have put in since, or put back one you took out.

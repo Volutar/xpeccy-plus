@@ -54,17 +54,25 @@ void iw_run(iwJob*);
 // from, -1: one a TAP does not hold
 int iw_tape_take(Tape*, int from, size_t max, std::vector<unsigned char>*);
 
-// When: a second after the last write, or five after the first when it writes on and on
+// When: a second after the last write, or five after the first when it writes on and on. After a save
+// that came to nothing: with the next write, or later
 #define IW_QUIET_MS	1000
 #define IW_MOST_MS	5000
+#define IW_AGAIN_MS	30000	// after a write the host did not take, or a refusal
 
 struct iwClock {
 	bool on = false;
 	unsigned seen = 0;
 	long long first = 0;
 	long long last = 0;
+	bool bad = false;		// the last save came to nothing...
+	unsigned tried = 0;		// ...of this count
+	long long again = 0;		// ...and that count waits till then
 	void step(unsigned count, long long now);	// count moves with every write
 	void clear() {on = false;}
+	void failed(unsigned count, int res, bool quiet, long long now);	// quiet: nothing was being written
 	bool quiet(long long now) const {return on && (now - last >= IW_QUIET_MS);}
-	bool due(long long now) const {return quiet(now) || (on && (now - first >= IW_MOST_MS));}
+	bool due(long long now) const {
+		return (quiet(now) || (on && (now - first >= IW_MOST_MS))) && !(bad && (seen == tried) && (now < again));
+	}
 };

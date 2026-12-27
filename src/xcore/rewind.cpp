@@ -530,7 +530,7 @@ static int rw_load(Computer* comp, int back, long long* phase) {
 	unsigned char* dst = xstate_put_begin(rw_st, e->meta.data());
 	if (!dst) return 0;
 	rw_unpage(e, dst);
-	if (!xstate_load(rw_st, comp)) {
+	if (!xstate_go_back(rw_st, comp)) {
 		rw_drop_all();
 		return 0;
 	}
