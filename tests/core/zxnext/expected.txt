@@ -73,6 +73,12 @@ the temperature, its minimum and maximum: 0000 0000 0000
 F4 in config mode, nothing: ok
 Reset in config mode, a hard one: ok
 Reset out of it, a soft one: ok
+a click on NMI, then an older snapshot: the button is up: ok
+a guest's click, then the host's STATE: up on both: ok
+the host's button held in the STATE: down on both: ok
+...and let go on both: ok
+held over a power-on: up on both: ok
+a foreign snapshot over config mode stays: ok
 == config mode, buttons ks3
 page 0A, the SRAM behind the BRAM: ok
 page 0B, the SRAM behind the BRAM: ok
@@ -85,6 +91,12 @@ the temperature, its minimum and maximum: A100 A100 A100
 F4 in config mode, nothing: ok
 Reset in config mode, a hard one: ok
 Reset out of it, a soft one: ok
+a click on NMI, then an older snapshot: the button is up: ok
+a guest's click, then the host's STATE: up on both: ok
+the host's button held in the STATE: down on both: ok
+...and let go on both: ok
+held over a power-on: up on both: ok
+a foreign snapshot over config mode stays: ok
 == ks3 clocks no prefix
 00  4    10     7     6:4   4     4     7     4     4    11:10  7     6:4   4     4     7     4   
 10 13:10 10     7     6:4   4     4     7     4    12:10 11:10  7     6:4   4     4     7     4   

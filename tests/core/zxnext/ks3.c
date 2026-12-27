@@ -17,6 +17,7 @@
 #include "filetypes/filetypes.h"
 #include "filetypes/szx.h"
 #include "hardware/zxnext.h"
+#include "npinput.h"
 
 static int failures;
 
@@ -521,8 +522,7 @@ static void config_pages(Computer* comp) {
 	put(comp, 0x9000, dma, sizeof(dma));
 	for (int i = 0; i < 4; i++) *cell(comp, 0x9100 + i) = 0x40 + i;
 	put(comp, 0x8100, out, sizeof(out));
-	comp->cpu->regPC = 0x8100;
-	for (int i = 0; (i < 1000) && (comp->cpu->regPC != 0x8108); i++) compExec(comp);
+	run_to(comp, 0x8100, 0x8108);
 	*cell(comp, 0x8108) = 0;
 	compExec(comp);
 	int ok = 1;
@@ -540,6 +540,95 @@ static void key(Computer* comp, int code, int down) {
 	printf(" %d", next_nr_peek(comp, 0x10) & 3);
 }
 
+static void frames(Computer* comp, int n) {
+	static const unsigned char jr[] = {0x18, 0xfe};		// JR on itself
+	put(comp, 0x8000, jr, 2);
+	comp->cpu->regPC = 0x8000;
+	long long end = comp->tickTotal + (long long)n * comp_frame_ticks(comp);
+	while (comp->tickTotal < end) compExec(comp);
+}
+
+static int nmi_down(Computer* comp) {
+	return next_nr_peek(comp, 0x10) & 1;
+}
+
+static int same_sums(Computer* a, Computer* b) {
+	npMach m;
+	memset(&m, 0, sizeof(m));
+	return np_checksum(a, &m) == np_checksum(b, &m);
+}
+
+// b out of a's snapshot and hold, as a netplay guest takes the host's STATE
+static int state_to(Computer* a, Computer* b) {
+	npMach m;
+	memset(&m, 0, sizeof(m));
+	npRec r = {NULL, 0, 0};
+	szxBuf s;
+	npr_hold(&r, a, &m);
+	int ok = (szx_build(a, &s) == ERR_OK) && (loadSZX_buf(b, s.data, s.len) == ERR_OK)
+		&& np_hold_read(b, &m, r.data, r.len);
+	free(s.data);
+	free(r.data);
+	return ok;
+}
+
+// snapshots and netplay's STATE over the NMI button and over config mode
+static void loads(int ks3) {
+	Computer* a = machine(ks3);
+	Computer* b = machine(ks3);
+	szxBuf s;
+	frames(a, 5);
+	int ok = (szx_build(a, &s) == ERR_OK);
+	frames(a, 100);
+	comp_irq(IRQ_NMI, a);
+	comp_irq(IRQ_NMI_UP, a);
+	ok = ok && nmi_down(a) && (loadSZX_buf(a, s.data, s.len) == ERR_OK);
+	frames(a, 5);
+	check("a click on NMI, then an older snapshot: the button is up", ok && !nmi_down(a));
+	free(s.data);
+
+	frames(b, 100);
+	comp_irq(IRQ_NMI, b);
+	comp_irq(IRQ_NMI_UP, b);
+	ok = state_to(a, b);
+	check("a guest's click, then the host's STATE: up on both", ok && !nmi_down(a) && !nmi_down(b) && same_sums(a, b));
+	comp_irq(IRQ_NMI, a);
+	frames(a, 10);
+	ok = state_to(a, b);
+	check("the host's button held in the STATE: down on both", ok && nmi_down(a) && nmi_down(b) && same_sums(a, b));
+	comp_irq(IRQ_NMI_UP, a);
+	comp_irq(IRQ_NMI_UP, b);
+	frames(a, 10);
+	frames(b, 10);
+	check("...and let go on both", !nmi_down(a) && !nmi_down(b) && same_sums(a, b));
+	comp_irq(IRQ_NMI, a);
+	comp_power_on(a);		// the key still held
+	compReset(a, RES_DEFAULT);
+	a->flgBOOT = 0;
+	ok = state_to(a, b);
+	check("held over a power-on: up on both", ok && !nmi_down(a) && !nmi_down(b));
+
+	// a 48K's file of another program's: its creator block is not ours
+	compDestroy(b);
+	b = machine(ks3);
+	Computer* z = compCreate();
+	compSetHardware(z, "ZX48");
+	compSetBaseFrq(z, 3.5);
+	compReset(z, RES_DEFAULT);
+	z->cpu->regPC = 0x8000;
+	ok = (szx_build(z, &s) == ERR_OK);
+	for (size_t i = 8; ok && (i + 8 <= s.len); i += 8 + *(unsigned*)(s.data + i + 4)) {
+		if (!memcmp(s.data + i, "CRTR", 4)) memcpy(s.data + i, "XXXX", 4);
+	}
+	nextreg(b, 3, 7);
+	ok = ok && b->next->configMode && (loadSZX_buf(b, s.data, s.len) == ERR_OK);
+	check("a foreign snapshot over config mode stays", ok && !b->flgBOOT && !b->next->configMode && (b->cpu->regPC == 0x8000));
+	free(s.data);
+	compDestroy(z);
+	compDestroy(a);
+	compDestroy(b);
+}
+
 static int config(void) {
 	for (int ks3 = 0; ks3 < 2; ks3++) {
 		printf("== config mode, buttons %s\n", ks3 ? "ks3" : "next");
@@ -554,10 +643,7 @@ static int config(void) {
 		comp_irq(IRQ_NMI, comp);
 		comp_irq(IRQ_NMI_UP, comp);
 		printf("; a click on NMI: %d", next_nr_peek(comp, 0x10) & 3);
-		*cell(comp, 0x8000) = 0x18;		// JR on itself
-		*cell(comp, 0x8001) = 0xfe;
-		comp->cpu->regPC = 0x8000;
-		for (int i = 0; i < 30000; i++) compExec(comp);
+		frames(comp, 5);
 		printf(" %d\n", next_nr_peek(comp, 0x10) & 3);
 		nextreg(comp, 6, 0xb8);
 		comp_irq(IRQ_NMI, comp);
@@ -585,6 +671,7 @@ static int config(void) {
 		compReset(comp, RES_DEFAULT);
 		check("Reset out of it, a soft one", !comp->flgBOOT);
 		compDestroy(comp);
+		loads(ks3);
 	}
 	return failures ? 1 : 0;
 }
