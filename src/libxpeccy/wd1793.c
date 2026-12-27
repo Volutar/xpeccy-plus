@@ -508,7 +508,7 @@ void vgrds05(FDC* fdc) {
 		fdc->pos++;
 		return;
 	}
-	flp_boot_read(fdc->flp, fdc->side, fdc->sec);
+	if (!(fdc->state & 0x04)) flp_boot_read(fdc->flp, fdc->side, fdc->sec);	// Lost Data: it is read again
 	if (fdc->com & 0x10) {
 		fdc->sec++;
 		// printf("sec %i\n", fdc->sec);

@@ -3,10 +3,11 @@
 //
 //	run	RUN with no boot on the disk: its only program, else the boot file; off, a session, a
 //		boot of its own, no TR-DOS disk
-//	lines	what is not that: RUN "nosuch", LOAD "boot", a program's name with marks in it
-//	show	the boot file's sectors: gone once read, with the head's first step, at a write, an eject
-//		and a reset; at the far cylinder; past what fits
-//	other	drive B, boot files that are none, an RZX being made
+//	lines	what is not that: RUN "nosuch", LOAD "boot", MERGE "boot", a program's own #3D13
+//	show	the boot file's sectors: gone once read, with the head's first step, at a write, an eject,
+//		a reset, a file added to the disk, a failed load and the next command, but not with a
+//		read that lost data or the end of a #3D13 call; at the far cylinder; past what fits
+//	other	drive B, boot files that are none, an RZX being made and one playing
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -155,25 +156,46 @@ static void key(Computer* comp, const char* k) {
 	run_frames(comp, 6);
 }
 
+static int mark(Computer* comp) {
+	return memRd(comp->mem, MARK) & 0xff;
+}
+
 // at TR-DOS's A>: a reset into it with no disk, which its own run of boot finds missing
 static void at_dos(Computer* comp) {
 	compReset(comp, RES_DOS);
 	run_frames(comp, 150);
 }
 
+// until a program has left its number, else as long as any of it takes
+static void wait_mark(Computer* comp) {
+	for (int i = 0; (i < 400) && !mark(comp); i++) run_frames(comp, 1);
+}
+
 static void type(Computer* comp, const char* line) {
 	for (; *line; line++) {
 		char k[3] = {*line, 0, 0};
+		if (*line == 'M') {		// MERGE
+			key(comp, "CS");
+			strcpy(k, "St");
+		}
 		if (*line == '"') strcpy(k, "Sp");
 		if (*line == ':') strcpy(k, "Sz");
 		key(comp, k);
 	}
 	key(comp, "E");
-	run_frames(comp, 400);
+	wait_mark(comp);
 }
 
-static int mark(Computer* comp) {
-	return memRd(comp->mem, MARK) & 0xff;
+// to the ROM's adr with the key down, 0: it was not there
+static int run_to(Computer* comp, const char* k, int adr) {
+	keyEntry ent;
+	memset(&ent, 0, sizeof(ent));
+	strncpy((char*)ent.zxKey, k, KEYSEQ_MAXLEN - 1);
+	kbd_press(comp->keyb, &ent);
+	int i = 0;
+	for (; (i < 3000000) && !(comp->flgDOS && (comp->cpu->regPC == adr)); i++) compExec(comp);
+	kbd_release(comp->keyb, &ent);
+	return i < 3000000;
 }
 
 static int always(void) {return 1;}
@@ -230,8 +252,10 @@ static void runs(void) {
 	add_file(disk(comp), "one", 'B', 1);
 	add_file(comp->dif->flp[0], "two", 'B', 2);
 	run_frames(comp, 40);
+	tdb_kind = TDB_FILE;
 	compReset(comp, RES_DOS);
-	run_frames(comp, 500);
+	run_frames(comp, 150);
+	wait_mark(comp);
 	is("a reset into TR-DOS", mark(comp), BOOT);
 	compDestroy(comp);
 }
@@ -254,12 +278,38 @@ static void line(const char* name, const char* keys, int want) {
 	compDestroy(comp);
 }
 
+// #3D13 with C = 14, the load of a file by its name
+static void own_call(void) {
+	static const unsigned char code[] = {
+		0x21, 0xe8, 0xaf, 0x11, 0xdd, 0x5c, 0x01, 9, 0, 0xed, 0xb0,	// 45000: "boot    B" of 45032 to #5CDD
+		0x21, 0, 0xc0, 0x11, 0, 1, 0x3e, 1, 0x0e, 14, 0xcd, 0x13, 0x3d,
+		0x3a, 0x0f, 0x5d, 0x32, 0x40, 0x9c, 0x18, 0xfe,			// its error to MARK, JR $
+		'b', 'o', 'o', 't', ' ', ' ', ' ', ' ', 'B'};
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_FILE;
+	memWr(comp->mem, MARK, 0);
+	for (int i = 0; i < (int)sizeof(code); i++) memWr(comp->mem, 45000 + i, code[i]);
+	comp->cpu->regPC = 45000;
+	wait_mark(comp);
+	is("a program's own load of boot: No File(s)", mark(comp), 1);
+	check("  nothing shown", !flp->bootLeft && !comp->dif->bootAsk);
+	compDestroy(comp);
+}
+
 static void lines(void) {
 	printf("== lines-%s\n", dosrom);
 	line("RUN \"boot\"", "r\"boot\"", BOOT);
 	line("RUN \"two\"", "r\"two\"", 2);
 	line("RUN \"nosuch\"", "r\"nosuch\"", 0);
 	line("LOAD \"boot\"", "j\"boot\"", 0);
+	line("MERGE \"boot\"", "M\"boot\"", 0);
+	own_call();
 }
 
 // ---- show
@@ -279,6 +329,95 @@ static Computer* shown(int secs, int whole) {
 	return comp;
 }
 
+// The controller reads a sector of track 0, the CPU taking its bytes or not. Its status
+static int read_sec(Computer* comp, int sec, int take) {
+	DiskIF* dif = comp->dif;
+	int st = 1;
+	int val;
+	difOut(dif, 0x5f, sec, 1);
+	difOut(dif, 0x1f, 0x80, 1);
+	for (int i = 0; (i < 5000000) && (st & 1); i++) {
+		difSync(dif, 1000);
+		if (take && dif->fdc->drq) difIn(dif, 0x7f, &val, 1);
+		difIn(dif, 0x1f, &st, 1);
+	}
+	return st & 0xff;
+}
+
+static TRFile entry(Floppy* flp, int i) {
+	TRFile cat[128];
+	memset(cat, 0, sizeof(cat));
+	diskGetTRCatalog(flp, cat);
+	return cat[i];
+}
+
+// the ways a file gets on a disk while a boot's sectors may still be shown
+static void added(void) {
+	make_boot(7, 0, BOOT);
+	FILE* f = fopen(hob, "r+b");
+	fseek(f, 9, SEEK_SET);
+	fwrite("\x00\xe0\x00\xe0", 1, 4, f);	// 57344 bytes of BASIC
+	fclose(f);
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_FILE;
+	memWr(comp->mem, MARK, 0);
+	key(comp, "r");
+	check("a boot file too long for the memory: shown", run_to(comp, "E", 0x18aa) && (compExec(comp), flp->bootLeft == 0xfe00));
+	run_frames(comp, 400);
+	check("  gone when the load fails", !flp->bootLeft && !mark(comp));
+	add_file(flp, "added", 'C', 3);
+	type(comp, "s\"new\"");
+	TRFile a = entry(flp, 2);
+	TRFile b = entry(flp, 3);
+	check("  a file added and one saved: a place each", !memcmp(a.name, "added", 5) && !memcmp(b.name, "new", 3)
+		&& (a.trk == 1) && (a.sec == 2) && (b.trk == 1) && (b.sec == 3));
+	compDestroy(comp);
+	comp = shown(7, 0);
+	flp = comp->dif->flp[0];
+	add_file(flp, "added", 'C', 3);
+	check("gone with a file added", !flp->bootLeft);
+	compDestroy(comp);
+	// the rest read by #3D13 with C = 5, a sector a call
+	static const unsigned char code[] = {
+		0x21, 0, 0xc0, 0x11, 10, 0, 0x01, 5, 1, 0xcd, 0x13, 0x3d,
+		0x21, 0, 0xc1, 0x11, 11, 0, 0x01, 5, 1, 0xcd, 0x13, 0x3d,
+		0x3e, 1, 0x32, 0x40, 0x9c, 0x18, 0xfe};
+	comp = shown(7, 0);
+	flp = comp->dif->flp[0];
+	int same = 1;
+	for (int s = 11; s < 13; s++) {
+		unsigned char* p = flp->bootTrk[0].byte + flp->bootTrk[0].map[s];
+		memset(p, s * 5, 256);
+		unsigned short crc = getCrc(p - 4, 260);
+		p[256] = crc >> 8;
+		p[257] = crc & 0xff;
+	}
+	memWr(comp->mem, MARK, 0);
+	for (int i = 0; i < (int)sizeof(code); i++) memWr(comp->mem, 45000 + i, code[i]);
+	memWr(comp->mem, 0x5c3a, 0xff);		// ERR_NR: no STOP, as in a program that runs
+	comp->cpu->regPC = 45000;
+	wait_mark(comp);
+	for (int i = 0; i < 512; i++) same &= ((memRd(comp->mem, 0xc000 + i) & 0xff) == ((11 + i / 256) * 5));
+	check("two sectors more read by #3D13: the boot's", mark(comp) && same);
+	check("  the rest still there", flp->bootLeft == 0xf000);
+	compDestroy(comp);
+	// back at A>: a COPY or a BACKUP may read track 0
+	comp = shown(7, 0);
+	flp = comp->dif->flp[0];
+	comp->cpu->regPC = 0x3d00;
+	run_frames(comp, 100);
+	check("at A> again: still there", flp->bootLeft == 0xfc00);
+	key(comp, "s");
+	check("  gone with the next command", run_to(comp, "E", 0x030a) && (compExec(comp), !flp->bootLeft));
+	compDestroy(comp);
+}
+
 static void show(void) {
 	printf("== show-%s\n", dosrom);
 	Computer* comp = shown(7, 7);
@@ -289,7 +428,7 @@ static void show(void) {
 	comp = shown(7, 0);
 	Floppy* flp = comp->dif->flp[0];
 	is("1 sector of BASIC, 6 more", mark(comp), BOOT);
-	check("  still there", flp->bootLeft != 0);
+	check("  those still there", flp->bootLeft == 0xfc00);
 	unsigned left = flp->bootLeft;
 	flpStep(flp, FLP_BACK);
 	check("  no step at track 0", flp->bootLeft == left);
@@ -298,8 +437,11 @@ static void show(void) {
 	compDestroy(comp);
 	comp = shown(7, 0);
 	flp = comp->dif->flp[0];
+	left = flp->bootLeft;
 	flp_boot_read(flp, 0, 9);
-	check("  not by the disk's sector 9", flp->bootLeft != 0);
+	check("  not by the disk's sector 9", flp->bootLeft == left);
+	check("  not by a read that lost data", ((read_sec(comp, 16, 0) & 0x1d) == 0x04) && (flp->bootLeft == left));
+	check("  gone with the next read", (read_sec(comp, 16, 1) == 0) && (flp->bootLeft == (left & 0x7fff)));
 	flp_boot_read(flp, 1, 1);
 	check("  gone with the other side read", !flp->bootLeft);
 	compDestroy(comp);
@@ -340,6 +482,7 @@ static void show(void) {
 	comp = shown(33, 33);
 	is("33 sectors: the built-in boot", mark(comp), BUILTIN);
 	compDestroy(comp);
+	added();
 	make_boot(7, 7, BOOT);
 }
 
@@ -397,6 +540,22 @@ static void other(void) {
 	rzx_recording = 0;
 	is("a recording told of both steps", touched, 2);
 	compDestroy(comp);
+	// an RZX playing: the ROM's own way
+	comp = machine();
+	add_file(disk(comp), "one", 'B', 1);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_FILE;
+	memWr(comp->mem, MARK, 0);
+	key(comp, "r");
+	int there = run_to(comp, "E", 0x18a4);
+	comp->rzx.play = 1;
+	comp->rzx.frm.fetches = 100;
+	compExec(comp);
+	comp->rzx.play = 0;
+	check("an RZX playing: No File(s)", there && !comp->dif->bootAsk && (comp->cpu->regPC == 0x03d9));
+	compDestroy(comp);
 }
 
 // ---- disk
@@ -424,8 +583,9 @@ static void same_disk(void) {
 	memcpy(was, flp->data, size);
 	run_frames(comp, 40);
 	tdb_kind = TDB_FILE;
+	memWr(comp->mem, MARK, 0);
 	at_dos(comp);
-	run_frames(comp, 350);
+	wait_mark(comp);
 	is("the boot file ran", mark(comp), BOOT);
 	check("every track the same, to its weak sectors", !memcmp(was, flp->data, size));
 	check("not changed", !flp->changed);
@@ -453,9 +613,10 @@ int main(int ac, char** av) {
 		dosrom = roms[i];
 		runs();
 		lines();
-		show();
-		other();
-		same_disk();
 	}
+	dosrom = roms[0];
+	show();
+	other();
+	same_disk();
 	return failures ? 1 : 0;
 }

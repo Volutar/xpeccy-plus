@@ -3022,7 +3022,7 @@ void SetupWin::buildDevices() {
 	cbBoot->addItem(tr("Start the boot file"), TDB_FILE);
 	cbBoot->addItem(tr("Off"), TDB_OFF);
 	disk.field(tr("Disk with no boot file"), cbBoot,
-		tr("Starts its only BASIC program, else the boot file. The image stays as it is"));
+		tr("Starts the disk's only program or the boot file. The disk is not changed"));
 	leBoot = new QLineEdit;
 	leBoot->setPlaceholderText(tr("boot.$B, in the config folder"));
 	QToolButton* bootBtn = new QToolButton;

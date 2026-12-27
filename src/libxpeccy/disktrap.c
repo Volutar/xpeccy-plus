@@ -22,11 +22,12 @@ void dtrap_arm(Computer* comp) {
 	for (int i = 0; i < 2; i++)
 		for (int k = 0; k < 2; k++)
 			mem_set_m1trap(comp->mem, dtrap_pages[i].page[k], M1T_DISK, dtrap_pages[i].type == type);
-	mem_set_m1trap(comp->mem, DTRAP_PG_BOOT, M1T_TRDOS, comp->dif->type == DIF_BDI);
+	static const int boot[] = {DTRAP_PG_BOOT, DTRAP_PG_CMD, DTRAP_PG_END};
+	for (int i = 0; i < 3; i++)
+		mem_set_m1trap(comp->mem, boot[i], M1T_TRDOS, comp->dif->type == DIF_BDI);
 }
 
-// the ROM's code at adr, byte for byte
-static int rom_is(Computer* comp, int adr, const unsigned char* code, int len) {
+int dtrap_rom_is(Computer* comp, int adr, const unsigned char* code, int len) {
 	Memory* mem = comp->mem;
 	for (int i = 0; i < len; i++) {
 		MemPage* pg = mem_get_page(mem, adr + i);
@@ -101,29 +102,29 @@ void dtrap_fetch(Computer* comp, int adr) {
 		if (!comp->flgDOS) return;
 		switch (adr) {
 			case 0x3e01:			// delay: its counters at their last turn
-				if (!rom_is(comp, 0x3dff, tr_delay, sizeof(tr_delay))) break;
+				if (!dtrap_rom_is(comp, 0x3dff, tr_delay, sizeof(tr_delay))) break;
 				cpu->regC = 1;
 				cpu->regA = 1;
 				break;
 			case 0x3fec:			// the data register's port, or the CPU's own loop
-				if ((cpu->regC == 0x7f) && rom_is(comp, 0x3fe5, tr_ini, sizeof(tr_ini))) dtrap_ini(comp, 1);
+				if ((cpu->regC == 0x7f) && dtrap_rom_is(comp, 0x3fe5, tr_ini, sizeof(tr_ini))) dtrap_ini(comp, 1);
 				break;
 			case 0x3fd1:
-				if ((cpu->regC == 0x7f) && rom_is(comp, 0x3fca, tr_outi, sizeof(tr_outi))) dtrap_outi(comp);
+				if ((cpu->regC == 0x7f) && dtrap_rom_is(comp, 0x3fca, tr_outi, sizeof(tr_outi))) dtrap_outi(comp);
 				break;
 		}
 	} else if (comp->dif->type == DIF_P3DOS) {
 		switch (adr) {
 			case 0x201e:
-				if (!rom_is(comp, 0x201c, p3_delay, sizeof(p3_delay))) break;
+				if (!dtrap_rom_is(comp, 0x201c, p3_delay, sizeof(p3_delay))) break;
 				cpu->regL = 1;
 				cpu->regA = 1;
 				break;
 			case 0x2144:
-				if (rom_is(comp, 0x2140, p3_motor, sizeof(p3_motor))) dtrap_motor(comp);
+				if (dtrap_rom_is(comp, 0x2140, p3_motor, sizeof(p3_motor))) dtrap_motor(comp);
 				break;
 			case 0x21c5:
-				if ((cpu->regBC == 0x3ffd) && rom_is(comp, 0x21c3, p3_ini, sizeof(p3_ini))) dtrap_ini(comp, 0);
+				if ((cpu->regBC == 0x3ffd) && dtrap_rom_is(comp, 0x21c3, p3_ini, sizeof(p3_ini))) dtrap_ini(comp, 0);
 				break;
 		}
 	}

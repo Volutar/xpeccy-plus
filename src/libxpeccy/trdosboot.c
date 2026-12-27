@@ -4,7 +4,9 @@
 // sectors shown to the controller for that load (floppy.c), or the RET goes to run another line,
 // as #027B does for a RUN with no name. The disk's bytes stay as they are.
 // Known by the ROM's bytes, the same in every TR-DOS 5.0x; the stack tells RUN from LOAD "boot",
-// MERGE and a program's own #3D13. Never with an RZX playing: it holds what its machine did.
+// MERGE and a program's own #3D13. The sectors are shown until read (a short BASIC reads the rest
+// of its file by #3D13), at most to the end of a command that failed or the start of the next.
+// Never with an RZX playing: it holds what its machine did.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +14,7 @@
 
 #include "trdosboot.h"
 #include "fdc.h"
+#include "disktrap.h"
 #include "xlog.h"
 #include "cpu/Z80/z80.h"
 #include "filetypes/filetypes.h"
@@ -30,6 +33,7 @@ static int tdb_ownLen = 0;
 #define TRV_NAME	0x5cdd	// the descriptor: name, type, start, length, sectors, sector, track
 #define TRV_BASIC	0x5d0e
 #define TRV_DRIVE	0x5d19	// the default drive
+#define TRV_CALL	0x5d1f	// #FF in a #3D13 call
 #define BAS_FLAGS	0x5c3b
 #define BAS_E_LINE	0x5c59
 #define BAS_K_CUR	0x5c5b
@@ -49,14 +53,6 @@ void tdb_set_builtin(const unsigned char* data, int len) {
 
 static int tdb_in_session(void) {
 	return tdb_session && tdb_session();
-}
-
-static int tdb_rom(Computer* comp, int adr, const unsigned char* code, int len) {
-	for (int i = 0; i < len; i++) {
-		MemPage* pg = mem_get_page(comp->mem, adr + i);
-		if ((pg->type != MEM_ROM) || (mem_page_rd(pg, adr + i) != code[i])) return 0;
-	}
-	return 1;
 }
 
 static int tdb_rdw(Computer* comp, int adr) {
@@ -82,25 +78,25 @@ static int tdb_known_rom(Computer* comp) {
 	static const unsigned char found[] = {0xc2, 0xd9, 0x03, 0xcd, 0x5d, 0x16, 0xc9};	// #18A4 to its RET
 	static const unsigned char load[] = {0xcd, 0x7a, 0x18};
 	static const unsigned char run[] = {0xcd, 0x36, 0x18};
-	return tdb_rom(comp, 0x18a4, found, sizeof(found)) && tdb_rom(comp, 0x1836, load, sizeof(load))
-		&& tdb_rom(comp, 0x1d50, run, sizeof(run));
+	return dtrap_rom_is(comp, 0x18a4, found, sizeof(found)) && dtrap_rom_is(comp, 0x1836, load, sizeof(load))
+		&& dtrap_rom_is(comp, 0x1d50, run, sizeof(run));
 }
 
 // GO2RUNBOOT, which runs the line at E_LINE: the JR that ends #027B. 0: not there
 static int tdb_run_line(Computer* comp) {
 	static const unsigned char end[] = {0xfd, 0xcb, 0x01, 0xde, 0x18};	// SET 3,(IY+1): JR
 	static const unsigned char begin[] = {0x2a, 0x59, 0x5c};		// LD HL,(E_LINE)
-	if (!tdb_rom(comp, 0x027b, begin, sizeof(begin))) return 0;
+	if (!dtrap_rom_is(comp, 0x027b, begin, sizeof(begin))) return 0;
 	for (int adr = 0x027e; adr < 0x02c0; adr++) {
-		if (!tdb_rom(comp, adr, end, sizeof(end))) continue;
+		if (!dtrap_rom_is(comp, adr, end, sizeof(end))) continue;
 		adr += sizeof(end);
 		return adr + 1 + (signed char)mem_page_rd(mem_get_page(comp->mem, adr), adr);
 	}
 	return 0;
 }
 
-// The file: its descriptor's first 13 bytes at buf, its sectors at HOB_HEAD_SIZE. Their number,
-// 0: no BASIC program as Hobeta has it (its checksum may be wrong, as TR-DOS tools leave it)
+// The sectors of the Hobeta file at buf (they start at HOB_HEAD_SIZE), 0: it is not a BASIC program
+// in Hobeta. Its checksum is not looked at: TR-DOS tools leave wrong ones
 static int tdb_sectors(const unsigned char* buf, int len) {
 	int secs = buf[14];
 	if ((len < HOB_HEAD_SIZE) || (buf[8] != 'B') || buf[13] || (secs < 1) || (secs > TDB_MAX_SECS)) return 0;
@@ -110,7 +106,7 @@ static int tdb_sectors(const unsigned char* buf, int len) {
 static int tdb_read(unsigned char* buf) {
 	memset(buf, 0, TDB_FILE_MAX);
 	if (tdb_path && !tdb_in_session()) {
-		FILE* file = fopen(tdb_path, "rb");
+		FILE* file = x_open_plain(tdb_path);
 		int secs = 0;
 		if (file) {
 			secs = tdb_sectors(buf, (int)fread(buf, 1, TDB_FILE_MAX, file));
@@ -147,22 +143,15 @@ static int tdb_only_program(const TRFile* cat, int n) {
 
 static void tdb_missing(Computer* comp) {
 	DiskIF* dif = comp->dif;
-	dif->bootAsk = TDB_NONE;
+	dif->bootAsk = 0;
 	if (comp->cpu->flgZ || ((tdb_kind == TDB_OFF) && !tdb_in_session())) return;
 	if (!tdb_in_run(comp) || !tdb_known_rom(comp)) return;
 	for (int i = 0; i < 9; i++)
 		if ((memRd(comp->mem, TRV_NAME + i) & 0xff) != "boot    B"[i]) return;
-	TRFile cat[128];
 	Floppy* flp = dif->fdc->flp;
 	if (flp->virt && (comp->hw->id == HW_TSLAB)) return;	// TSConf's own disk, whatever is in the drive
 	if (!flp->insert || (diskGetType(flp) != DISK_TYPE_TRD)) return;
-	int file = tdb_run_line(comp) ? tdb_only_program(cat, diskGetTRCatalog(flp, cat)) : -1;
-	if (file >= 0) {
-		dif->bootAsk = TDB_RUN;
-		dif->bootFile = file;
-	} else {
-		dif->bootAsk = TDB_BOOT;
-	}
+	dif->bootAsk = 1;
 	comp->cpu->flgZ = 1;
 	if (!x_runahead) rzx_rec_touch();	// a playback is not trapped, and the ROM reads a sector on
 }
@@ -179,8 +168,8 @@ static int tdb_plant_boot(Computer* comp) {
 	Floppy* flp = comp->dif->fdc->flp;
 	int secs = tdb_read(buf);
 	int dside = diskGetSectorData(flp, 0, 9, sys, 256) && (sys[0xe3] == 0x16);
-	// the DOS reads on to the 5th byte after the program, for its autostart line: one more sector
-	// where these end one, and what is in that one is the program's to read
+	// TR-DOS looks for the autostart line in the 4 bytes after the BASIC. If they reach the next
+	// sector, it reads that one too, and the BASIC may want it again for itself
 	int len = buf[9] | (buf[10] << 8);
 	int last = (len + 4) >> 8;
 	int twice = (last > ((len - 1) >> 8)) ? last : -1;
@@ -197,13 +186,13 @@ static int tdb_plant_boot(Computer* comp) {
 	return 1;
 }
 
-// RUN "name" at E_LINE, the variables as #027B leaves them
-static int tdb_plant_line(Computer* comp, int file) {
+// RUN "name" of the disk's only program at E_LINE, the variables as #027B leaves them
+static int tdb_plant_line(Computer* comp) {
 	TRFile cat[128];
-	int n = diskGetTRCatalog(comp->dif->fdc->flp, cat);
+	int file = tdb_only_program(cat, diskGetTRCatalog(comp->dif->fdc->flp, cat));
 	int run = tdb_run_line(comp);
-	int len = (file < n) ? tdb_name_len(&cat[file]) : 0;
-	if (!run || !len) return 0;
+	if (!run || (file < 0)) return 0;
+	int len = tdb_name_len(&cat[file]);
 	int start = tdb_rdw(comp, BAS_E_LINE);
 	int adr = start;
 	tdb_wr(comp, adr++, 0xf7);
@@ -232,18 +221,30 @@ static int tdb_plant_line(Computer* comp, int file) {
 
 static void tdb_found(Computer* comp) {
 	int ask = comp->dif->bootAsk;
-	comp->dif->bootAsk = TDB_NONE;
+	comp->dif->bootAsk = 0;
 	if (!ask || !tdb_in_run(comp) || !tdb_known_rom(comp)) return;
-	int ok = (ask == TDB_RUN) ? tdb_plant_line(comp, comp->dif->bootFile) : tdb_plant_boot(comp);
-	if (!ok) tdb_ret_to(comp, 0x03d9);	// "No File(s)" after all
+	if (!tdb_plant_line(comp) && !tdb_plant_boot(comp)) tdb_ret_to(comp, 0x03d9);	// "No File(s)" after all
 	if (!x_runahead) rzx_rec_touch();	// none of it came through a port
 }
 
+// A command that failed, or the next one: nothing is left to load. A #3D13 call ends at #01D3 too
+static void tdb_command(Computer* comp, int adr) {
+	static const unsigned char end[] = {0x21, 0x00, 0x00, 0x22, 0xf8, 0x5c};
+	static const unsigned char start[] = {0x7e, 0x47, 0xe6, 0x80, 0x78, 0x28};
+	int shown = 0;
+	for (int i = 0; i < 4; i++) shown |= (comp->dif->flp[i]->bootLeft != 0);
+	if (!shown || !dtrap_rom_is(comp, adr, (adr == 0x01d3) ? end : start, 6)) return;
+	if ((adr == 0x01d3) && (memRd(comp->mem, TRV_CALL) & 0xff)) return;
+	for (int i = 0; i < 4; i++) comp->dif->flp[i]->bootLeft = 0;
+}
+
 void tdb_fetch(Computer* comp, int adr) {
-	if ((adr != 0x18a4) && (adr != 0x18aa)) return;
+	if ((adr != 0x18a4) && (adr != 0x18aa) && (adr != 0x01d3) && (adr != 0x030a)) return;
 	if (!comp->flgDOS || (comp->dif->type != DIF_BDI) || comp->rzx.play) return;
 	if (adr == 0x18a4)
 		tdb_missing(comp);
-	else
+	else if (adr == 0x18aa)
 		tdb_found(comp);
+	else
+		tdb_command(comp, adr);
 }

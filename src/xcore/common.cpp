@@ -838,7 +838,7 @@ void boot_apply_options() {
 	if (path.isEmpty()) path = conf.path.boot.c_str();
 	emu_lock();
 	tdb_set_builtin(reinterpret_cast<const unsigned char*>(own.constData()), own.size());
-	tdb_session = []() -> int {return np_active();};
+	tdb_session = []() -> int {return np_active() || np_sync_on();};	// held too, which clears np_active()
 	tdb_set_path(path.constData());
 	tdb_kind = conf.boot;
 	emu_unlock();

@@ -500,4 +500,4 @@ in the shape of the 0.8.x folders: every name in upper case, `roms/esxdos-0.9.0-
 | `LICENSE` | distribution terms for this directory |
 | `PROVENANCE.md` | this file |
 | `../esxdos/LICENSE` | terms of the bundled esxDOS |
-| `../boot.$B` | Dimon boot 2024 by Dmitry Yurinov, appended to TR-DOS images that carry no boot file - <https://zxart.ee/prod/540777> |
+| `../boot.$B` | Dimon boot 2024 by Dmitry Yurinov, started from TR-DOS disks that carry no boot file; the disks are not changed - <https://zxart.ee/prod/540777> |

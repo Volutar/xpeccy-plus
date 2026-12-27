@@ -47,6 +47,7 @@ void flp_track_written(Floppy* flp, int tr) {
 	t->raw = NULL;
 	t->rawlen = 0;
 	t->rawfmt = 0;
+	flp->bootLeft = 0;		// made for the disk as it was
 }
 
 void flp_keep_raw(Floppy* flp, int tr, const unsigned char* data, int len, int fmt) {
@@ -179,8 +180,7 @@ void flpStep(Floppy* flp, int dir) {
 			if (flp->trk > 0) flp->trk--;
 			break;
 	}
-	if (flp->bootHere && (flp->trk != was)) flp->bootLeft = 0;
-	flp->bootHere = flp->bootLeft && (flp->trk == flp->bootCyl);
+	if ((was == flp->bootCyl) && (flp->trk != was)) flp->bootLeft = 0;
 }
 
 int flpNext(Floppy* flp, int fdcSide) {
@@ -253,7 +253,7 @@ unsigned char* flp_format_sec(int tr, int hd, int sc, int n, int slen, int spc, 
 	return ptr;
 }
 
-int flp_format_trk_buf(int trk, int spt, int slen, int trklen, char* data, unsigned char* buf) {
+static int format_trk(int trk, int spt, int slen, int trklen, char* data, unsigned char* buf, int interleave) {
 	int res = 1;
 	int t = 128;
 	int n = 0;		// 0:128, 1:256, 2:512, 3:1024, 4:2048
@@ -294,6 +294,10 @@ int flp_format_trk_buf(int trk, int spt, int slen, int trklen, char* data, unsig
 		}
 	}
 	return res;
+}
+
+int flp_format_trk_buf(int trk, int spt, int slen, int trklen, char* data, unsigned char* buf) {
+	return format_trk(trk, spt, slen, trklen, data, buf, interleave);
 }
 
 int flp_format_trk(Floppy* flp, int trk, int spt, int slen, char* data) {
@@ -424,6 +428,7 @@ void flpFillFieldsEx(Floppy* flp, int tr, int flag, const int* npos, const unsig
 }
 
 #define BOOT_FAR_CYL	85		// past an 80 cylinder image, before a drive's stop
+#define BOOT_FAR_IV	8		// not the setting: a netplay session's sides may differ in it
 
 // Sectors 10-16 of side 0 of track 0, the disk's own but for these bytes
 static int boot_near(Floppy* flp, const unsigned char* data, int secs) {
@@ -458,7 +463,7 @@ static int boot_far(Floppy* flp, const unsigned char* data, int secs) {
 	memset(tmp.data, 0, 2 * sizeof(flpTrack));
 	int ok = 1;
 	for (int i = 0; ok && (i < 2); i++) {
-		ok = flp_format_trk_buf(BOOT_FAR_CYL * 2 + i, 16, 256, tmp.trklen, img + i * 0x1000, tmp.data[i].byte);
+		ok = format_trk(BOOT_FAR_CYL * 2 + i, 16, 256, tmp.trklen, img + i * 0x1000, tmp.data[i].byte, BOOT_FAR_IV);
 		if (ok) flpFillFields(&tmp, i, 0);
 	}
 	free(img);
@@ -477,7 +482,6 @@ int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int twice, i
 	flp->bootGen = flp->gen;
 	flp->bootLeft = far ? ~0u : ((1u << secs) - 1) << 9;
 	flp->bootTwice = (!far && (twice >= 0) && (twice < secs)) ? (1u << (9 + twice)) : 0;
-	flp->bootHere = (flp->trk == flp->bootCyl);
 	return far ? (BOOT_FAR_CYL * 2) << 8 : 9;
 }
 

@@ -6,9 +6,12 @@
 #include "fdc.h"
 
 #define DTRAP_PG_BOOT	0x18		// TR-DOS's search for boot (trdosboot.c), fast disk access or not
+#define DTRAP_PG_CMD	0x03		// a command's start
+#define DTRAP_PG_END	0x01		// and its end
 
 extern int dtrap_off;			// tests: the ROM's code run as it is
 
+int dtrap_rom_is(Computer*, int adr, const unsigned char* code, int len);	// the ROM's code at adr, byte for byte
 void dtrap_arm(Computer* comp);			// the trap pages marked as the switch and the interface say
 void dtrap_fetch(Computer* comp, int adr);	// an opcode fetch on a marked page
 

@@ -11,15 +11,7 @@ extern "C" {
 // what a RUN of a missing "boot" does, but a disk with one BASIC program starts that
 enum {
 	TDB_OFF = 0,	// "No File(s)"
-	TDB_FILE,	// the boot file, as if the disk had it
-	TDB_KINDS
-};
-
-// DiskIF.bootAsk
-enum {
-	TDB_NONE = 0,
-	TDB_BOOT,	// the boot file's descriptor for TR-DOS to load
-	TDB_RUN,	// RUN "name" of DiskIF.bootFile
+	TDB_FILE	// the boot file, as if the disk had it
 };
 
 extern int tdb_kind;

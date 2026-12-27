@@ -167,8 +167,7 @@ struct DiskIF {
 	int type;		// the interface the machine has now: none while out
 	int cfg;		// the one it is set to have, out or not
 	int sys;		// the last write to the interface's own port (Beta: #FF)
-	int bootAsk;		// TDB_*: what TR-DOS's search for boot ends in (trdosboot.c)
-	int bootFile;		// TDB_RUN's file, by its place in the catalog
+	int bootAsk;		// TR-DOS's search for boot found nothing and is made good (trdosboot.c)
 	Floppy* flp[4];
 	DiskHW* hw;
 	FDC* fdc;
