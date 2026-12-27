@@ -1975,6 +1975,7 @@ void SetupWin::fillPages() {
 	setRFIndex(drvCountBox, qMax(1, fitted));
 	setRFIndex(cbBoot, conf.boot);
 	showBootColor(conf.bootColor);
+	bootRows();		// the first of the list picked again tells no one
 	leBoot->setText(QDir::toNativeSeparators(QString::fromUtf8(conf.bootFile.c_str())));
 	setRFIndex(cbFlpInterleave, flp_get_interleave());
 	Floppy* flp = comp->dif->flp[0];
@@ -3056,19 +3057,14 @@ void SetupWin::buildDevices() {
 	});
 	leBoot->setMinimumWidth(200);		// as the lists
 	bootRow = fieldPair(leBoot, bootBtn, false);
-	QLabel* bootLab = disk.field(tr("Boot file"), bootRow, tr("A BASIC program in a Hobeta file, up to 32 sectors"));
+	bootLab = disk.field(tr("Boot file"), bootRow, tr("A BASIC program in a Hobeta file, up to 32 sectors"));
 	tbBootColor = new QToolButton;
 	connect(tbBootColor, &QToolButton::released, this, [this]() {
 		QColor col = QColorDialog::getColor(bootColor, this, tr("Menu color"), QColorDialog::DontUseNativeDialog);
 		if (col.isValid()) showBootColor(col);
 	});
-	QLabel* colorLab = disk.field(tr("Menu color"), tbBootColor, tr("The file menu's cursor. Its panel is a darker shade"));
-	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, bootLab, colorLab]() {
-		bootRow->setEnabled(getRFIData(cbBoot) == TDB_FILE);
-		bootLab->setEnabled(bootRow->isEnabled());
-		tbBootColor->setEnabled(getRFIData(cbBoot) == TDB_MENU);
-		colorLab->setEnabled(tbBootColor->isEnabled());
-	});
+	colorLab = disk.field(tr("Menu color"), tbBootColor, tr("The file menu's cursor. Its panel is a darker shade"));
+	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {bootRows();});
 	dosRomBox = new QComboBox;
 	dosRomBtn = new QToolButton;
 	dosRomBtn->setIcon(QIcon(":/images/fileopen.png"));
@@ -4443,7 +4439,13 @@ void SetupWin::selectDbgFont() {
 	ui.leDbgFont->setFont(dbgfnt);
 }
 
-// debuga palette
+// what the pick in the list needs
+void SetupWin::bootRows() {
+	bootRow->setEnabled(getRFIData(cbBoot) == TDB_FILE);
+	bootLab->setEnabled(bootRow->isEnabled());
+	tbBootColor->setEnabled(getRFIData(cbBoot) == TDB_MENU);
+	colorLab->setEnabled(tbBootColor->isEnabled());
+}
 
 void SetupWin::showBootColor(const QColor& col) {
 	bootColor = col;
@@ -4451,6 +4453,8 @@ void SetupWin::showBootColor(const QColor& col) {
 	pxm.fill(col);
 	tbBootColor->setIcon(QIcon(pxm));
 }
+
+// debuga palette
 
 void SetupWin::selectColor() {
 	QToolButton* obj = (QToolButton*)sender();

@@ -5787,11 +5787,8 @@ void MainWin::renderFrame() {
 bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 	Computer* comp = conf.zx;
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG) || rewind_active()) return false;
-	if (bootmenu_on() && !scrView.on) {
-		bootmenu_redraw(comp, prep);
-	} else if (!emu_draw_ahead(comp, prep, arg)) {
-		return false;
-	}
+	const bool menu = !scrView.on && bootmenu_redraw(comp, prep);
+	if (!menu && !emu_draw_ahead(comp, prep, arg)) return false;
 	publishHeld(scrView.on);
 	return true;
 }

@@ -1293,6 +1293,7 @@ void loadConfig() {
 	dbgPaletteDefaults();
 
 	xArg arg;
+	bool bootMenu = false;		// written since there is a file menu
 
 	std::string raw;
 	while (std::getline(file, raw)) {		// a line of any length
@@ -1870,6 +1871,7 @@ void loadConfig() {
 					if ((pnam == "addboot") && !arg.b) conf.boot = TDB_OFF;	// before the list; yes was the default
 					if (pnam == "boot") conf.boot = rec_id(boot_name, pval, TDB_MENU);
 					if (pnam == "boot.file") conf.bootFile = pval;
+					if (pnam == "boot.color") bootMenu = true;
 					if ((pnam == "boot.color") && QColor(pval.c_str()).isValid()) conf.bootColor = QColor(pval.c_str());
 					if (pnam == "autorun") conf.autorun = autorun_of(pval);
 					if (pnam == "exit.confirm") conf.confexit = arg.b;
@@ -1927,6 +1929,7 @@ void loadConfig() {
 			}
 		}
 	}
+	if (!bootMenu && (conf.boot == TDB_FILE)) conf.boot = TDB_MENU;	// the default before it
 	hotkeys_load_end();
 	padLogSdl();
 	padLoadControllerDb();		// before the pads open, it decides their layout

@@ -40,6 +40,7 @@
     with the code: 3: ok
     the same a second later: ok
     loaded from a snapshot: held again: ok
+    PC moved by hand: not held: ok
     the boot file chosen in Options meanwhile: 77: ok
   the second program: 3: ok
   the code: 2: ok
@@ -94,6 +95,7 @@
     with the code: 3: ok
     the same a second later: ok
     loaded from a snapshot: held again: ok
+    PC moved by hand: not held: ok
     the boot file chosen in Options meanwhile: 77: ok
   the second program: 3: ok
   the code: 2: ok

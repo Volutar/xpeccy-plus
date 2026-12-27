@@ -633,6 +633,9 @@ static void menus(void) {
 	comp->dif->bootAsk = TDB_ASK_NONE;	// as a snapshot loaded has it
 	run_frames(comp, 1);
 	check("  loaded from a snapshot: held again", tdb_held(comp));
+	cpu->regPC = 0x18a4;
+	check("  PC moved by hand: not held", !tdb_held(comp));
+	cpu->regPC = 0x18aa;
 	tdb_kind = TDB_FILE;
 	run_frames(comp, 1);
 	wait_mark(comp);

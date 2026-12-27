@@ -196,7 +196,8 @@ static int tdb_magic_there(Floppy* flp, const unsigned char* name) {
 }
 
 int tdb_held(Computer* comp) {
-	return (comp->dif->bootAsk == TDB_ASK_HOLD) && !comp->dif->bootPick;
+	return (comp->dif->bootAsk == TDB_ASK_HOLD) && !comp->dif->bootPick
+		&& comp->flgDOS && (comp->cpu->regPC == 0x18aa);	// not where the Debugger has taken it
 }
 
 void tdb_pick(Computer* comp, const tdbFile* f) {

@@ -113,6 +113,11 @@ static bool bm_key(Computer* comp, int row, int bit) {
 	return !(comp->keyb->map[row] & (1 << bit));
 }
 
+// a gamepad as a cursor joystick: it presses 5 to 8 with no Caps Shift
+static bool bm_cursor_pad() {
+	return (conf.gpctrl->gpada->scheme() == GPS_CURSOR) || (conf.gpctrl->gpadb->scheme() == GPS_CURSOR);
+}
+
 static int bm_input(Computer* comp) {
 	int k = 0;
 	const bool caps = bm_key(comp, 7, 0);
@@ -124,11 +129,12 @@ static int bm_input(Computer* comp) {
 	if (bm_key(comp, 0, 0)) k |= caps ? BM_LEAVE : BM_PICK;		// Break, Space
 	if (bm_key(comp, 7, 3)) k |= BM_ALL;		// C
 	const bool d6 = bm_key(comp, 3, 4), d7 = bm_key(comp, 3, 3), d8 = bm_key(comp, 3, 2);
-	if (caps) {					// the cursor keys
+	if (caps || bm_cursor_pad()) {			// the cursor keys
 		if (bm_key(comp, 4, 4)) k |= BM_LEFT;
 		if (d6) k |= BM_DOWN;
 		if (d7) k |= BM_UP;
 		if (d8) k |= BM_RIGHT;
+		if (!caps && bm_key(comp, 3, 0)) k |= BM_PICK;
 	} else {					// the two Sinclair joysticks
 		if (d6 || bm_key(comp, 4, 0)) k |= BM_LEFT;
 		if (d7 || bm_key(comp, 4, 1)) k |= BM_RIGHT;
@@ -358,8 +364,10 @@ static void bm_drawn(Computer* comp, void*) {
 
 // the machine's next picture under the menu, the machine as it was; also after someone else drew
 static void bm_under(Computer* comp, void (*prep)(Computer*, void*) = bm_drawn) {
-	emu_draw_ahead(comp, prep, nullptr);	// not possible: the last one is there
-	bm.under.assign(bufimg, bufimg + vid_raster_bytes(comp->vid));
+	const int size = vid_raster_bytes(comp->vid);
+	// not possible, with a tape on: the last one is there, unless the menu is in it already
+	const bool own = (bufSwaps == bm.swaps) && ((int)bm.under.size() == size);
+	if (emu_draw_ahead(comp, prep, nullptr) || !own) bm.under.assign(bufimg, bufimg + size);
 	bm.tick = comp->tickTotal;
 }
 
@@ -383,10 +391,13 @@ static void bm_picture(Computer* comp) {
 	bm.swaps = ++bufSwaps;
 }
 
-void bootmenu_redraw(Computer* comp, void (*prep)(Computer*, void*)) {
+bool bootmenu_redraw(Computer* comp, void (*prep)(Computer*, void*)) {
+	if ((bm.comp != comp) || !bm_allowed(comp)) return false;	// a pause closes no menu
 	bm_under(comp, prep);
+	memcpy(bufimg, bm.under.data(), bm.under.size());
 	bm_draw(comp);
 	bm.swaps = bufSwaps;
+	return true;
 }
 
 // OPEN AND CLOSED

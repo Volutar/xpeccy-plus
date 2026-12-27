@@ -16,8 +16,8 @@ void bootmenu_open(Computer*);
 int bootmenu_on();
 // The cells of the screen it is over in bufimg, for Crisp Text to leave alone; null: none
 const std::vector<uint8_t>* bootmenu_cells();
-// Paused: the picture made again, as with new colors
-void bootmenu_redraw(Computer*, void (*prep)(Computer*, void*));	// prep as emu_draw_ahead's
+// Paused: the picture made again, as with new colors; false: the machine is not held any more
+bool bootmenu_redraw(Computer*, void (*prep)(Computer*, void*));	// prep as emu_draw_ahead's
 // As rewind_play(): 0 it is closed and the machine goes on, 1 a sound sample, 2 a new picture too.
 // each: a picture a call and no sound (the bench)
 int bootmenu_play(Computer*, bool each);
