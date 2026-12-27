@@ -393,9 +393,15 @@ static nxAccess nx_decode_core(Computer* comp, int adr, int wr) {
 	}
 	if (slot > 1) return a;			// nothing: the last SRAM byte reads back
 	if (NX.configMode) {
-		// config mode: the 16K SRAM bank NR 04 names, writable (zxnext.vhd 3043-3049)
+		// config mode: the 16K SRAM bank NR 04 names, writable, and never the BRAM
+		// (zxnext.vhd 3044-3050)
 		a.kind = NXM_SRAM;
 		a.adr = (NX.nr[0x04] << 14) | (adr & 0x3fff);
+		int p = (a.adr - NX_RAM) >> 13;
+		if (nx_bram_page(p)) {
+			a.kind = NXM_SHADOW;
+			a.adr = nx_shadow_ofs(p, adr);
+		}
 		return a;
 	}
 	// the ROM branch: ROMCS, alt ROM, ROM
@@ -1176,9 +1182,14 @@ static void nx_irq(Computer* comp, int t) {
 				nx_ctc_run(comp, e + 1);
 				nx_int_event(comp, 11, e, 1, 0);
 			}
+			zx_nmi_up(comp);
 			break;
 		case IRQ_NMI:
+			zx_irq(comp, t);		// down for NR 10
 			nx_nmi_raise(comp, 1, 0);	// the NMI key: the M1 button (F9), the Multiface's
+			break;
+		case IRQ_NMI_UP:
+			zx_irq(comp, t);
 			break;
 		case IRQ_RZX_INT:		// a recording's frame ends (a seek): the Next raises its INTs itself
 			rzx_frame_end(comp);
@@ -1541,6 +1552,10 @@ static void nx_hard_reset(Computer* comp);
 // 5871-5882). The ray stands at the start of T3 when the read is made.
 static long long nx_rd_t;
 
+// the FPGA's temperature, steady: 43.8 C, the lowest a real KS3 showed, as the XADC
+// gives it: T = code * 503.975 / 65536 - 273.15 (UG480)
+#define NX_XADC_TEMP	0xa100
+
 static int nx_nr_read(Computer* comp, int r) {
 	unsigned char* nr = NX.nr;
 	switch (r) {
@@ -1556,7 +1571,7 @@ static int nx_nr_read(Computer* comp, int r) {
 		case 0x0b: return nr[0x0b] & 0xb1;
 		case 0x0e: return 0x03;			// sub version
 		case 0x0f: return comp->hw->board;	// issue 2: 0, issue 5: 3
-		case 0x10: return nr[0x10] & 0x7c;
+		case 0x10: return (nr[0x10] & 0x7c) | nx_board_buttons(comp);
 		case 0x11: return nr[0x11] & 7;
 		case 0x12: case 0x13: return nr[r] & 0x7f;
 		case 0x18: case 0x19: case 0x1a: case 0x1b:
@@ -1632,6 +1647,8 @@ static int nx_nr_read(Computer* comp, int r) {
 			return b;
 		}
 		case 0xb0: case 0xb1: case 0xb2: return nx_inp_nr_read(comp, r);
+		case 0xf8: case 0xf9: case 0xfa:	// the XADC, issues 4 and 5 only
+			return NX.ks3 ? nr[r] : 0;
 		case 0xcc: return nr[r] & 0x83;
 		case 0xd8: return nr[r] & 1;
 		case 0xda: return nx_nmi_cause(comp);
@@ -2011,6 +2028,16 @@ static void nx_nr_write(Computer* comp, int r, int v) {
 			return;
 		case 0xc8:
 			nx_int_clear(comp, ((v & 2) ? 1 : 0) | ((v & 1) ? 1 << 11 : 0));
+			return;
+		case 0xf8:
+			// the XADC's register to write (b7) or read, a result in F9 and FA. Of them all
+			// only the chip's temperature is here: now, its maximum and its minimum
+			nr[0xf8] = v & 0x7f;
+			if (!(v & 0x80)) {
+				int t = ((v == 0x00) || (v == 0x20) || (v == 0x24)) ? NX_XADC_TEMP : 0;
+				nr[0xf9] = t & 0xff;
+				nr[0xfa] = t >> 8;
+			}
 			return;
 		case 0xff:
 			// the ULA+ palette: ULA palette (first/second by NR 43 b6) entry C0 + the ULA+ index
@@ -3101,6 +3128,12 @@ static void nx_reset(Computer* comp) {
 		cpu_set_type(comp->cpu, "Z80N");
 	comp->cpu->xnextreg = nx_xnextreg;
 	comp->cpu->xinta = nx_inta;
+	// config mode takes no soft reset from the button (zxnext.vhd 6370): a hard one, which
+	// loads the ROMs again too
+	if (NX.powered && NX.configMode && !next_reset_open) {
+		NX.powered = 0;
+		NX.firmware = 1;
+	}
 	int fw = !NX.powered && NX.firmware;
 	NX.firmware = 0;
 	long long up = -1;

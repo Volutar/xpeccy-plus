@@ -88,7 +88,7 @@ void zx_snow(Computer* comp) {
 #define NMI_MIN_FRAMES	3
 
 // the button let go (nmiUp), at a frame INT once it has been down NMI_MIN_FRAMES
-static void zx_nmi_up(Computer* comp) {
+void zx_nmi_up(Computer* comp) {
 	if (comp->nmiUp && (comp->tickTotal >= comp->nmiUntil)) {
 		comp->nmiUp = 0;
 		comp->flgNMIRQ = 0;
