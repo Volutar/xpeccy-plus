@@ -574,6 +574,16 @@ static int config(void) {
 			printf(" %02X%02X", next_nr_peek(comp, 0xfa), next_nr_peek(comp, 0xf9));
 		}
 		printf("\n");
+		// the soft reset key does nothing in config mode, the Reset button loads the firmware
+		nextreg(comp, 3, 7);
+		comp->cpu->regPC = 0x8000;
+		nx_board_key(comp, 3);
+		check("F4 in config mode, nothing", comp->next->configMode && (comp->cpu->regPC == 0x8000));
+		compReset(comp, RES_DEFAULT);
+		check("Reset in config mode, a hard one", !comp->next->configMode && comp->flgBOOT);
+		comp->flgBOOT = 0;
+		compReset(comp, RES_DEFAULT);
+		check("Reset out of it, a soft one", !comp->flgBOOT);
 		compDestroy(comp);
 	}
 	return failures ? 1 : 0;

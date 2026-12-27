@@ -3127,6 +3127,12 @@ static void nx_reset(Computer* comp) {
 		cpu_set_type(comp->cpu, "Z80N");
 	comp->cpu->xnextreg = nx_xnextreg;
 	comp->cpu->xinta = nx_inta;
+	// the core takes no soft reset in config mode (zxnext.vhd 6370): the hard one is the way
+	// out, and it loads the ROMs again, which a program there may have written over
+	if (NX.powered && NX.configMode && !next_reset_open) {
+		NX.powered = 0;
+		NX.firmware = 1;
+	}
 	int fw = !NX.powered && NX.firmware;
 	NX.firmware = 0;
 	long long up = -1;
