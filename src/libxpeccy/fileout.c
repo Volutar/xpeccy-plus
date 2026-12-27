@@ -25,6 +25,7 @@
 #define FOUT_NAMES	20	// names tried for the file beside: others may be left by a crash
 
 void (*fout_hook)(FILE*) = NULL;
+void (*x_image_closing)(FILE*, unsigned) = NULL;
 int x_media_failed = 0;
 
 #if defined(_WIN32)
@@ -92,7 +93,7 @@ static FILE* fo_stream(HANDLE h, int flags) {
 		CloseHandle(h);
 		return NULL;
 	}
-	FILE* file = _fdopen(fd, (flags & FOUT_TEXT) ? "w" : "wb");
+	FILE* file = _fdopen(fd, (flags & FOUT_TEXT) ? "w" : (flags & FOUT_BACK) ? "w+b" : "wb");
 	if (!file) _close(fd);
 	return file;
 }
@@ -141,7 +142,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	for (int i = 1; part && (i <= FOUT_NAMES); i++) {
 		if (i == 1) _snwprintf(part, max, L"%ls.part", path);
 		else _snwprintf(part, max, L"%ls.%i.part", path, i);
-		h = CreateFileW(part, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_NEW,
+		h = CreateFileW(part, GENERIC_WRITE | DELETE | ((out->flags & FOUT_BACK) ? GENERIC_READ : 0), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_NEW,
 			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);	// not through a link of that name
 		if (h != INVALID_HANDLE_VALUE) {
 			if (!fo_goes(h, part)) {
@@ -162,14 +163,15 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	free(part);
 	if (out->fresh) return fo_make(path, out->flags);
 	if (!out->there) return _wfopen(path, (out->flags & FOUT_TEXT) ? L"w" : L"wb");
+	out->over = 1;
+	if (out->flags & FOUT_SWAP) return NULL;
 	// a folder that takes no new files, or no longer names: the new one waits elsewhere
 	wchar_t dir[MAX_PATH + 1];
 	part = (fchar*)malloc(MAX_PATH * sizeof(fchar));
 	if (!part) return NULL;
 	if (GetTempPathW(MAX_PATH + 1, dir) && GetTempFileNameW(dir, L"xpp", 0, part)) {
 		out->part = part;
-		out->over = 1;
-		return _wfopen(part, (out->flags & FOUT_TEXT) ? L"w" : L"wb");
+		return _wfopen(part, (out->flags & FOUT_TEXT) ? L"w" : (out->flags & FOUT_BACK) ? L"w+b" : L"wb");
 	}
 	free(part);
 	return NULL;		// nowhere to keep it whole: the old file is not risked
@@ -208,6 +210,42 @@ static void fo_left(const fchar* part) {
 	xlog(XLG_FILE, XLL_ERROR, "the old file is lost, the new one is whole in %s", name);
 }
 
+// a file object of its own: on the file's, a read or a write would wait for the flush
+long long x_flush_take(FILE* file) {
+	HANDLE h = ReOpenFile((HANDLE)_get_osfhandle(_fileno(file)), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0);
+	return (h == INVALID_HANDLE_VALUE) ? -1 : (long long)(intptr_t)h;
+}
+
+int x_flush_end(long long at) {
+	HANDLE h = (HANDLE)(intptr_t)at;
+	int res = FlushFileBuffers(h) != 0;
+	CloseHandle(h);
+	return res;
+}
+
+static xFileStamp fo_stamp(HANDLE h) {
+	xFileStamp res = {0, 0, 0};
+	BY_HANDLE_FILE_INFORMATION inf;
+	if (!GetFileInformationByHandle(h, &inf) || (inf.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return res;
+	res.ok = 1;
+	res.size = ((long long)inf.nFileSizeHigh << 32) | inf.nFileSizeLow;
+	res.time = ((long long)inf.ftLastWriteTime.dwHighDateTime << 32) | inf.ftLastWriteTime.dwLowDateTime;
+	return res;
+}
+
+xFileStamp x_stamp(const char* path) {
+	xFileStamp res = {0, 0, 0};
+	HANDLE h = CreateFileA(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+	if (h == INVALID_HANDLE_VALUE) return res;
+	res = fo_stamp(h);
+	CloseHandle(h);
+	return res;
+}
+
+xFileStamp x_stamp_of(FILE* file) {
+	return fo_stamp((HANDLE)_get_osfhandle(_fileno(file)));
+}
+
 static int fo_cut(FILE* file, long long size) {
 	return !_chsize_s(_fileno(file), size);
 }
@@ -237,7 +275,7 @@ static FILE* fo_make(const fchar* path, int flags) {
 }
 
 static FILE* fo_begin(xFileOut* out, const char* name) {
-	const char* mode = (out->flags & FOUT_TEXT) ? "w" : "wb";
+	const char* mode = (out->flags & FOUT_TEXT) ? "w" : (out->flags & FOUT_BACK) ? "w+b" : "wb";
 	struct stat st;
 	int there = !stat(name, &st);
 	out->fresh = !there && lstat(name, &st);	// else, not there: a link to nothing, what it names is made
@@ -252,7 +290,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	for (int i = 1; part && (i <= FOUT_NAMES); i++) {
 		if (i == 1) snprintf(part, max, "%s.part", path);
 		else snprintf(part, max, "%s.%i.part", path, i);
-		int fd = open(part, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+		int fd = open(part, ((out->flags & FOUT_BACK) ? O_RDWR : O_WRONLY) | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
 		if (fd >= 0) {
 			if (there) {
 				out->over = fo_own(fd, path, &st);	// the owner first: it clears bits of the mode
@@ -273,6 +311,8 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	free(part);
 	if (out->fresh) return fo_make(path, out->flags);
 	if (!out->there) return fopen(path, mode);
+	out->over = 1;
+	if (out->flags & FOUT_SWAP) return NULL;
 	// a folder that takes no new files, or no longer names: the new one waits elsewhere
 	const char* dirs[] = {getenv("TMPDIR"), "/tmp", "/var/tmp"};
 	int fd = -1;
@@ -287,15 +327,31 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	}
 	if (fd < 0) return NULL;		// nowhere to keep it whole: the old file is not risked
 	out->part = part;
-	out->over = 1;
 	FILE* file = fdopen(fd, mode);
 	if (!file) close(fd);
 	return file;
 }
 
-static int fo_sync(FILE* file) {
-	if (!fsync(fileno(file))) return 1;
+static int fd_sync(int fd) {
+#if defined(__APPLE__)
+	if (fcntl(fd, F_FULLFSYNC) != -1) return 1;	// fsync() there leaves it in the drive's own cache
+#endif
+	if (!fsync(fd)) return 1;
 	return (errno == EINVAL) || (errno == ENOTSUP) || (errno == ENOSYS);	// a file system that knows no such thing
+}
+
+static int fo_sync(FILE* file) {
+	return fd_sync(fileno(file));
+}
+
+long long x_flush_take(FILE* file) {
+	return dup(fileno(file));
+}
+
+int x_flush_end(long long fd) {
+	int res = fd_sync((int)fd);
+	close((int)fd);
+	return res;
 }
 
 static int fo_swap(const fchar* part, const fchar* path) {
@@ -317,6 +373,31 @@ static int fo_there(const fchar* path) {
 
 static void fo_left(const fchar* part) {
 	xlog(XLG_FILE, XLL_ERROR, "the old file is lost, the new one is whole in %s", part);
+}
+
+static xFileStamp fo_stamp(const struct stat* st) {
+	xFileStamp res = {0, 0, 0};
+	if (!S_ISREG(st->st_mode)) return res;
+	res.ok = 1;
+	res.size = st->st_size;
+#if defined(__APPLE__)
+	res.time = st->st_mtimespec.tv_sec * 1000000000LL + st->st_mtimespec.tv_nsec;
+#else
+	res.time = st->st_mtim.tv_sec * 1000000000LL + st->st_mtim.tv_nsec;
+#endif
+	return res;
+}
+
+xFileStamp x_stamp(const char* path) {
+	xFileStamp none = {0, 0, 0};
+	struct stat st;
+	return stat(path, &st) ? none : fo_stamp(&st);
+}
+
+xFileStamp x_stamp_of(FILE* file) {
+	xFileStamp none = {0, 0, 0};
+	struct stat st;
+	return fstat(fileno(file), &st) ? none : fo_stamp(&st);
 }
 
 static int fo_cut(FILE* file, long long size) {
@@ -398,7 +479,9 @@ int fout_close(xFileOut* out) {
 	if (ok && part) {
 		res = out->over ? 0 : fo_swap(part, path);
 		if (!res) {
-			res = fo_over(part, path, out->flags & FOUT_SYNC, out->fresh);
+			// -1: a swap broken off half way took the old one
+			if (out->flags & FOUT_SWAP) res = fo_there(path) ? 0 : -1;
+			else res = fo_over(part, path, out->flags & FOUT_SYNC, out->fresh);
 			if (res < 0) fo_left(part);
 			else fo_remove(part);
 		}
@@ -406,6 +489,7 @@ int fout_close(xFileOut* out) {
 		fo_remove(part ? part : path);
 	}
 	fo_free(out);
+	if (ok && (res <= 0) && (out->flags & FOUT_SWAP)) return ERR_CANT_SWAP;
 	return (res > 0) ? ERR_OK : ERR_CANT_WRITE;
 }
 
@@ -414,6 +498,35 @@ int fout_put(const char* name, const void* data, size_t len, int flags) {
 	if (!fout_open(&out, name, flags)) return ERR_CANT_WRITE;
 	fwrite(data, 1, len, out.file);
 	return fout_close(&out);
+}
+
+void fout_drop(xFileOut* out) {
+	fclose(out->file);
+	if (out->part || out->fresh) fo_remove((fchar*)(out->part ? out->part : out->path));
+	fo_free(out);
+}
+
+int fout_put_if(const char* name, const void* data, size_t len, int flags, int (*good)(FILE*, void*), void* ptr) {
+	xFileOut out;
+	if (!fout_open(&out, name, flags | FOUT_BACK | FOUT_SWAP)) return out.over ? ERR_CANT_SWAP : ERR_CANT_WRITE;
+	if (out.over) {
+		fout_drop(&out);
+		return ERR_CANT_SWAP;
+	}
+	int ok = out.there && out.part && (fwrite(data, 1, len, out.file) == len) && !fflush(out.file);
+	ok = ok && !fseek(out.file, 0, SEEK_SET) && good(out.file, ptr) && !fseek(out.file, 0, SEEK_END);
+	if (ok) return fout_close(&out);
+	fout_drop(&out);
+	return ERR_CANT_WRITE;
+}
+
+int x_stamp_same(xFileStamp a, xFileStamp b) {
+	return a.ok && b.ok && (a.size == b.size) && (a.time == b.time);
+}
+
+void x_image_close(FILE* file, unsigned puts) {
+	if (x_image_closing) x_image_closing(file, puts);
+	fclose(file);
 }
 
 int x_sector_put(FILE* file, long long pos, const void* data, size_t len, int kind, const char* image) {

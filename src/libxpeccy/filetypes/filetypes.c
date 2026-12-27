@@ -48,6 +48,12 @@ size_t fgetSize(FILE* file) {
 unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len) {
 	FILE* file = fopen(name, "rb");
 	if (!file) return NULL;
+	unsigned char* buf = file_load_from(file, lo, hi, len);
+	fclose(file);
+	return buf;
+}
+
+unsigned char* file_load_from(FILE* file, size_t lo, size_t hi, long* len) {
 	unsigned char* buf = NULL;
 	size_t sz = fgetSize(file);
 	if ((sz >= lo) && (sz <= hi) && (buf = (unsigned char*)malloc(sz))) {
@@ -58,8 +64,15 @@ unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len) {
 			buf = NULL;
 		}
 	}
-	fclose(file);
 	return buf;
+}
+
+int disk_read_by(diskReader rd, Floppy* flp, const char* name) {
+	FILE* file = fopen(name, "rb");
+	if (!file) return ERR_CANT_OPEN;
+	int err = rd(flp, file, name);
+	fclose(file);
+	return err;
 }
 
 // A disk image made in memory written out as name (img freed): the drive then
@@ -69,6 +82,7 @@ int disk_save_img(Floppy* flp, const char* name, unsigned char* img, size_t len)
 	free(img);
 	if (err == ERR_OK) {
 		flp_set_path(flp, name);
+		flp->file = x_stamp(name);
 		flp->changed = 0;
 	}
 	return err;
@@ -236,8 +250,10 @@ void fputi(int val, FILE* file) {
 	fputw((val >> 16) & 0xffff, file);
 }
 
-// every track a disk read in can have: what the drive held before is gone
+// every track a disk read in can have: what the drive held before is gone, and the file of
+// that name is not this disk's any more, should the reader fail
 void diskClear(Floppy* flp) {
+	flp->file.ok = 0;
 	for (int i = 0; i < 256; i++) {
 		memset(flp->data[i].byte, 0, flp->trklen);
 		flpFillFields(flp, i, 0);
@@ -260,11 +276,12 @@ void trd_format(Floppy* flp) {
 	for (i = 1;i < 168; i++) diskFormTRDTrack(flp,i,buf);
 	memcpy(buf + 0x8e0, trd_8e0, 0x20);
 	diskFormTRDTrack(flp,0,buf);
+	if (!flp->cyls) flp->cyls = 80;
 }
 
 void disk_new(Floppy* flp, int trd) {
 	flp_insert(flp, NULL);
-	flp->changed = 1;
+	flp_touch(flp);
 	if (trd) trd_format(flp);
 }
 
@@ -478,7 +495,7 @@ int diskCreateDescriptor(Floppy* flp,TRFile* dsc) {
 	if (!diskGetSectorData(flp,0,freesec,fbuf,256)) return ERR_SHIT;
 	memcpy(fbuf + ((files & 0x0f) << 4), (char*)dsc, 16);
 	diskPutSectorData(flp,0,freesec,fbuf,256);
-	flp->changed = 1;
+	flp_touch(flp);
 	return ERR_OK;
 }
 

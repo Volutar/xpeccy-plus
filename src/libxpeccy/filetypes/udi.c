@@ -30,7 +30,9 @@ int uCrc32(int crc, unsigned char *buf, unsigned len) {
 	return crc;
 }
 
-void loadUDITrack(Floppy* flp, FILE* file, unsigned char tr, int sd) {
+// 0: not all of the track is in the drive
+static int loadUDITrack(Floppy* flp, FILE* file, unsigned char tr, int sd) {
+	int whole = 1;
 	int rt = (tr << 1) + (sd ? 1 : 0);
 	unsigned char type = fgetc(file);
 	unsigned int len;
@@ -38,25 +40,30 @@ void loadUDITrack(Floppy* flp, FILE* file, unsigned char tr, int sd) {
 		xlog(XLG_FILE, XLL_WARN, "TRK %i: unknown format %.2X",rt,type);
 		len = freadLen(file,4);					// field len
 		fseek(file, len, SEEK_CUR);				// skip unknown field
+		whole = 0;
 	} else {
 		unsigned char* trackBuf = (unsigned char*)malloc(flp->trklen);
 		len = freadLen(file,2);					// track size
 		memset(trackBuf, 0x4e, flp->trklen);
 		// a file cut short leaves the rest of the track as gap
 		if (len > flp->trklen) {
+			whole = 0;
 			if (fread((char*)trackBuf, flp->trklen, 1, file) != 1)		// read only TRACKLEN bytes
 				xlog(XLG_FILE, XLL_WARN, "TRK %i: cut short", rt);
 			fseek(file, len - flp->trklen, SEEK_CUR);		// and skip others
 			flpPutTrack(flp, rt, trackBuf, flp->trklen);
 		} else {
-			if (fread((char*)trackBuf, len, 1, file) != 1)
+			if (len && (fread((char*)trackBuf, len, 1, file) != 1)) {
 				xlog(XLG_FILE, XLL_WARN, "TRK %i: cut short", rt);
+				whole = 0;
+			}
 			flpPutTrack(flp, rt, trackBuf, len);
 		}
 		len = (len >> 3) + (((len & 7) == 0) ? 0 : 1);		// skip bit field
 		fseek(file, len, SEEK_CUR);
 		free(trackBuf);
 	}
+	return whole;
 }
 
 void getUDIBitField(Floppy* flp, unsigned char tr, unsigned char* buf) {
@@ -83,12 +90,15 @@ void getUDIBitField(Floppy* flp, unsigned char tr, unsigned char* buf) {
 }
 
 int udi_read(Floppy* flp, const char* name) {
-	FILE* file = fopen(name, "rb");
-	if (!file) return ERR_CANT_OPEN;
+	return disk_read_by(udi_read_from, flp, name);
+}
+
+int udi_read_from(Floppy* flp, FILE* file, const char* name) {
 	int err = ERR_OK;
 	char buf[16];
 	unsigned char tmp;
 	int dbSide;
+	const xFileStamp was = x_stamp_of(file);
 
 	if (fread(buf, 16, 1, file) != 1) {
 		err = ERR_UDI_SIGN;
@@ -99,15 +109,17 @@ int udi_read(Floppy* flp, const char* name) {
 	} else {
 		tmp = buf[9];			// max track;
 		if (tmp > 127) tmp = 127;	// two sides of 128 fill the drive's 256 tracks
+		diskClear(flp);
 		dbSide = buf[10] ? 1 : 0 ;	// if double side
+		int whole = ((unsigned char)buf[9] <= 127) && !(buf[12] | buf[13] | buf[14] | buf[15]);	// no extended header
 		for (int i = 0; i < tmp + 1; i++) {
-			loadUDITrack(flp, file, i, 0);
-			if (dbSide) loadUDITrack(flp, file, i, 1);
+			whole &= loadUDITrack(flp, file, i, 0);
+			if (dbSide) whole &= loadUDITrack(flp, file, i, 1);
 		}
 		flp->cyls = tmp + 1;
 		flp_insert(flp, name);
+		if (whole) flp->file = was;
 	}
-	fclose(file);
 	return err;
 }
 
@@ -118,10 +130,12 @@ int loadUDI(Computer* comp, const char* name, int drv) {
 // The disk as a UDI file, in memory: every track as it is, so a protected disk
 // comes back as it was. NULL if there is no room; free() it.
 unsigned char* udi_build(Floppy* flp, size_t* len) {
+	return udi_build_as(flp, flp_save_cyls(flp), flp_save_sides(flp), len);
+}
+
+unsigned char* udi_build_as(Floppy* flp, int cyls, int sides, size_t* len) {
 	const char sign[] = "UDI!";
 	int bits = (flp->trklen + 7) >> 3;	// the sync mark bit field: 782 for a DD track
-	int cyls = flp_wide(flp);		// all of an image past 86, else the drive's 80 (40)
-	if (!cyls) cyls = flp->trk80 ? 80 : 40;
 	// header, tracks of type + length + bytes + bits (HD ones near 3x DD), crc
 	unsigned char* img = (unsigned char*)malloc(16 + cyls * 2 * (3 + flp->trklen + bits) + 4);
 	unsigned char* dptr = img;
@@ -134,7 +148,7 @@ unsigned char* udi_build(Floppy* flp, size_t* len) {
 	dptr += 8;
 	*(dptr++) = 0x00;			// version
 	*(dptr++) = cyls - 1;			// maximum track number
-	*(dptr++) = flp->doubleSide ? 1 : 0;		// double side (due to floppy property)
+	*(dptr++) = (sides > 1) ? 1 : 0;	// double side
 	*(dptr++) = 0x00;
 	*(dptr++) = 0x00;
 	*(dptr++) = 0x00;
@@ -148,7 +162,7 @@ unsigned char* udi_build(Floppy* flp, size_t* len) {
 		dptr += flp->trklen;
 		getUDIBitField(flp,i,dptr);
 		dptr += bits;
-		if (!flp->doubleSide) i++;		// if single-side skip
+		if (sides < 2) i++;		// if single-side skip
 	}
 	i = dptr - img;
 	putint(bptr, i);

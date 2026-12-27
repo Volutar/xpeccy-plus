@@ -70,6 +70,8 @@ stops at about 86 cylinders. With a larger image in it, the drive goes as far as
 does. Such a disk is saved whole as `.trd`, `.scl`, `.udi` or `.hfe`. A `.dsk` holds 86
 cylinders, so such a disk cannot be saved as `.dsk`.
 
+Only a TR-DOS disk can be saved as `.scl`. If its catalog is damaged, save it as `.trd`.
+
 An `.hfe` is saved in the version it was opened in; a disk with weak sectors is saved as
 HFE v3, which can hold them. Tracks recorded in FM (single density) read as unformatted.
 
@@ -132,7 +134,7 @@ even with the switch on, because such loaders count on it.
 
 ## Changed disks
 
-```{index} disk; saving, Save Changed Disks, Remember mounted media
+```{index} disk; saving, Save Changed Disks, Remember mounted media, Save changed disks and tapes automatically
 ```
 
 What the machine writes to a disk stays in memory: the image file changes only when you
@@ -150,6 +152,35 @@ close Xpeccy+. **Cancel** keeps the disk in the drive, or keeps Xpeccy+ open.
 
 With **Remember mounted media** on the **File types** page of **Options**, the disks in the
 drives are opened again at the next start.
+
+### Saving by itself
+
+With **Save changed disks and tapes automatically** on the same page, a changed disk is written
+to its file about a second after the machine stops writing, and every five seconds while it goes
+on writing. You are not asked about such a disk when you eject it or close Xpeccy+. The setting is
+off at first. No copy of the old file is kept, so leave it off if you want to be able to throw the
+changes away.
+
+The new file is written beside the old one, checked, and only then takes its place: if your
+computer loses power, you have the old file or the new one. A file with `.part` in its name may then
+stay beside the disk's file. Once you see that the disk opens, you can delete it.
+
+Some disks are not saved this way. A message says why once, and Xpeccy+ asks about the disk as
+usual:
+
+- a disk from an archive, a new disk with no file yet, a read-only file;
+- a format Xpeccy+ does not write, and `.scl`, which holds files only and drops the rest of the disk;
+- a disk with something its format cannot hold, such as an unusual track in a `.trd`;
+- a disk that a quick save or a snapshot put in the drive;
+- a file that another program changed after you opened it, or that Xpeccy+ could not read whole;
+- a file that cannot be replaced safely: it has a second name (a hard link), another program keeps it
+  open, or Xpeccy+ cannot make new files in its folder.
+
+In Netplay, the disks that came from the host are not saved on your computer, and no message is shown.
+
+Save the disk yourself with **Save** or **Save As...**, and it is saved by itself from then on, if
+its format allows that. If a write fails, for example because the disk of your computer is full, a
+message says so, and Xpeccy+ tries again every 30 seconds.
 
 ## Disk Manager
 

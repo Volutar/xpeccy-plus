@@ -892,7 +892,8 @@ void utrkfrm02(FDC* fdc) {		// recieve cnt (4 * spt) bytes from cpu = sectors he
 			if (!fit || (fdc->scnt >= fdc->comBuf[2])) {	// sectors/track
 				int sc = (fdc->scnt < fdc->comBuf[2]) ? fdc->scnt : fdc->comBuf[2];	// SC 0: none
 				if (sc > U_SLST) sc = U_SLST;		// a count a snapshot file put there
-				diskFormTrack(fdc->flp, (fdc->trk << 1) | fdc->side, fdc->slst, sc);
+				const int tr = (fdc->trk << 1) | fdc->side;
+				if ((sc > 0) && flp_wr_track(fdc->flp, tr)) diskFormTrack(fdc->flp, tr, fdc->slst, sc);
 				fdc->drq = 0;				// all data completed, no more bytes needed
 				fdc->pos++;
 			} else {

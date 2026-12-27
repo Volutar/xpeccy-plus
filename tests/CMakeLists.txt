@@ -133,6 +133,10 @@ target_link_libraries(thread-bench Threads::Threads)
 # the video recorder's sound fitted to the pictures: the app's own source
 add_executable(vrecfit-bench core/vrecfit/main.cpp ${XROOT}/src/xcore/vrecfit.cpp)
 
+# a changed disk or tape into its file by itself: the app's own source
+add_executable(autosave-bench core/autosave/main.cpp ${XROOT}/src/xcore/imgwrite.cpp)
+target_link_libraries(autosave-bench xpeccycore)
+
 # a folder volume taking writes, with FatFs (thirdparty/fatfs, ChaN's 1-clause BSD) as the guest
 set(FATFS ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/fatfs)
 add_executable(vfat-bench core/vfat/main.c ${FATFS}/ff.c ${FATFS}/ffunicode.c)
@@ -157,5 +161,6 @@ if(MINGW)
 	target_link_options(npchan-bench PRIVATE -static)
 	target_link_options(drivesound-bench PRIVATE -static)
 	target_link_options(vrecfit-bench PRIVATE -static)
+	target_link_options(autosave-bench PRIVATE -static)
 	target_link_options(thread-bench PRIVATE -static)
 endif()

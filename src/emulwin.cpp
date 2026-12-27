@@ -64,6 +64,7 @@
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "xcore/saves.h"
 #include "xcore/szxmount.h"
+#include "xcore/mediasave.h"
 #include "watcher.h"
 #include "xgui/bezelskin.h"
 #include "xgui/overlayplacer.h"
@@ -1682,6 +1683,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 	} else if (ev->timerId() == cmsid) {	// 1-sec: cmos interrupt
 		// TODO: do
 	} else if (ev->timerId() == timid) {
+		for (const QString& str : mediasave_tick(comp, !conf.emu.pause)) setMessage(str, 4.0);
 // updater
 //		if (conf.prof.changed) {
 //			comp = conf.zx;
@@ -3694,6 +3696,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		killTimer(timid);
 		killTimer(secid);
 		watches_close();
+		mediasave_finish(comp);
 		// a folder that takes writes gets what it has not yet as it closes
 		ideCloseFiles(comp->ide);
 		sdcCloseFile(comp->sdc);

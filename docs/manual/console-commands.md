@@ -398,6 +398,12 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `disk.boot` | `off`, `file` | What a TR-DOS disk with no boot file starts |  |
 | `disk.boot.file` | text | Boot file, or empty for boot.$B in the config folder | this computer |
 
+### Disk and tape files
+
+| Name | Values | What it is |
+|---|---|---|
+| `media.autosave` | yes, no | Save changed disks and tapes automatically |
+
 ### Folders used as disks
 
 | Name | Values | What it is |

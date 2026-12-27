@@ -1,0 +1,119 @@
+== trd
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== udi
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== dsk
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== hfe
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== refused
+  a sector half written, trd: result 2, ok
+  ...the file as it was, nothing beside: ok
+  a track of nine sectors, trd: result 2, ok
+  ...the file as it was, nothing beside: ok
+  a track of nine sectors, udi: result 0, ok
+  a track in another order, trd: result 0, ok
+  formatted by TR-DOS, trd: result 0, ok
+  formatted by TR-DOS, udi: result 0, ok
+  formatted by TR-DOS, dsk: result 0, ok
+  formatted by TR-DOS, hfe: result 0, ok
+  a deleted data mark, trd: result 2, ok
+  ...the file as it was, nothing beside: ok
+  a deleted data mark, udi: result 0, ok
+  a deleted data mark, dsk: result 0, ok
+  a deleted data mark, hfe: result 0, ok
+  empty tracks past its end, trd: result 0, ok
+  empty tracks past its end, udi: result 0, ok
+  empty tracks past its end, dsk: result 0, ok
+  empty tracks past its end, hfe: result 0, ok
+  another program's file, trd: result 3, ok
+  ...the file as it was, nothing beside: ok
+  written by another once this one was read, trd: result 3, ok
+  written by another as this one is built, trd: result 3, ok
+  the file gone, trd: result 4, ok
+== fail
+  no bytes taken, trd: result 1, ok
+  ...the file as it was, nothing beside: ok
+  read-only, trd: result 5, ok
+  ...the file as it was, nothing beside: ok
+== boot-shown
+  trd, 3 sectors: ok
+  trd, 20 sectors: ok
+  udi, 3 sectors: ok
+  udi, 20 sectors: ok
+  dsk, 3 sectors: ok
+  dsk, 20 sectors: ok
+  hfe, 3 sectors: ok
+  hfe, 20 sectors: ok
+== link
+  two names: only written over, so not: ok
+  by a link: its target saved: ok
+  ...and another program's write to it seen: ok
+== saveas
+  trd as udi: result 0, ok
+  trd as dsk: result 0, ok
+  trd as hfe: result 0, ok
+  udi as trd: result 0, ok
+  udi as dsk: result 0, ok
+  udi as hfe: result 0, ok
+  dsk as trd: result 0, ok
+  dsk as udi: result 0, ok
+  dsk as hfe: result 0, ok
+  hfe as trd: result 0, ok
+  hfe as udi: result 0, ok
+  hfe as dsk: result 0, ok
+== whole
+  dsk of 9 sectors a track: ok
+  ...of 18: not on the track: ok
+  ...no tracks, no sides in its header: ok
+  ...more tracks than it says: ok
+  ...SAMdisk's Offset-Info after them: ok
+  ...zeros after them: ok
+  udi: whole 1, spoiled 0: ok
+  dsk: whole 1, spoiled 0: ok
+  hfe: whole 1, spoiled 0: ok
+  tap: ok
+  none in: ok
+  trd failed: ok
+  udi failed: ok
+  dsk failed: ok
+  hfe failed: ok
+== tape
+  two blocks recorded after the file's one: ok
+  taken a block at a time: ok
+  saved: ok
+  the same as a save by hand: ok
+  a block of zero bits alone: ok
+  a faster block: not a TAP's: ok
+  noise: not a TAP's: ok
+== clock
+  not before a second: ok
+  written on and on: due at 5000 ms, quiet 0
+  the same count: no write: ok
+  none since, none due: ok
+== flush
+  a sector in: ok
+  the image read on beside: ok
+  flushed after it is closed: ok
+  the file is free: ok
+  a card's image closed: told before, each with its own count: ok

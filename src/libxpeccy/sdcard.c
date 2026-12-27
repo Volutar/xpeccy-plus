@@ -271,6 +271,7 @@ int sdcWrSector(SDCard* sdc) {
 	}
 	if ((sdc->addr < sdc->maxlba) && sdc->file) {
 		x_media_writes++;
+		sdc->puts++;
 		if (!x_sector_put(sdc->file, (long long)sdc->addr << 9, sdc->buf.data + 1, 512, XMF_SDC, sdc->image)) return 0;
 		if (sdc_written) sdc_written(sdc, sdc->addr);
 	}
@@ -494,9 +495,11 @@ void sdcOpenFile(SDCard* sdc) {
 }
 
 void sdcCloseFile(SDCard* sdc) {
-	if (sdc->file)
-		fclose(sdc->file);
+	FILE* file = sdc->file;
+	const unsigned puts = sdc->puts;
 	sdc->file = NULL;
+	sdc->puts = 0;
+	if (file) x_image_close(file, puts);
 	if (sdc->vfat)
 		vfat_free(sdc->vfat);
 	sdc->vfat = NULL;

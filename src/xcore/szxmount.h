@@ -33,6 +33,8 @@ bool media_session(Computer*, int slot);
 // ...one an .szx from elsewhere carried, under the name that file gave it, in since: that
 // name may be any file here, so a save of it goes through the Save dialog
 bool media_foreign(Computer*, int slot);
+// ...one a save of this program's put in, in since: its file may be newer
+bool media_held(Computer*, int slot);
 
 // A name another machine gave a medium becomes one of this side's: its file name alone, in a
 // folder of the configuration's that is never made, so that whatever looks the name up finds

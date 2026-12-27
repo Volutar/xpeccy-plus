@@ -280,8 +280,8 @@ static void hfe_mark_fields(flpTrack* t, const unsigned char* mark, int len) {
 }
 
 // One side into drive track tr: its bytes and fields, its weak runs, its cells
-// kept. 0: no memory.
-static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, int ver, int fm) {
+// kept. 0: no memory. all: cleared if the track is too long to be there whole
+static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, int ver, int fm, int* all) {
 	int tlen = flp->trklen;
 	unsigned char* trk = (unsigned char*)malloc(HFE_LONG);
 	unsigned char* mark = (unsigned char*)calloc(HFE_LONG, 1);
@@ -311,6 +311,7 @@ static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, in
 			ok = hfe_fit(trk, mark, got, tlen, keep);
 			hfe_squeeze(mark, keep, got, tlen);
 			int left = hfe_squeeze(trk, keep, got, HFE_LONG);
+			if (left > tlen) *all = 0;
 			xlog(XLG_FILE, XLL_INFO, "HFE: TRK %i is %i bytes: %i kept, its gaps cut short", tr, got, (left < tlen) ? left : tlen);
 		}
 		flpPutTrack(flp, tr, trk, tlen);
@@ -397,8 +398,13 @@ static int hfe_side(const unsigned char* buf, long len, long toff, int side, uns
 }
 
 int hfe_read(Floppy* flp, const char* name) {
+	return disk_read_by(hfe_read_from, flp, name);
+}
+
+int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 	long len = 0;
-	unsigned char* buf = file_load(name, 0x200, HFE_MAX_FILE, &len);
+	const xFileStamp was = x_stamp_of(file);
+	unsigned char* buf = file_load_from(file, 0x200, HFE_MAX_FILE, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ver = hfe_version(buf);
 	int ntrk = buf[9];
@@ -414,6 +420,7 @@ int hfe_read(Floppy* flp, const char* name) {
 	diskClear(flp);
 	unsigned char* side = (unsigned char*)malloc(0x8000);
 	int cyls = 0;
+	int all = (lut + ntrk * 4 <= len);	// nothing of the file left out
 	int ok = (side != NULL);
 	for (int i = 0; ok && (i < ntrk) && (lut + i * 4 + 4 <= len); i++) {
 		long toff = (long)hfe_le16(buf + lut + i * 4) * 0x200;
@@ -423,11 +430,17 @@ int hfe_read(Floppy* flp, const char* name) {
 			if ((i == 0) && (buf[0x16 + s * 2] == 0x00))	// track 0's own encoding
 				e = buf[0x17 + s * 2];
 			int got = hfe_side(buf, len, toff, s, side, n);
-			if (got < n) xlog(XLG_FILE, XLL_WARN, "HFE: cylinder %i cut short", i);
+			if (got < n) {
+				xlog(XLG_FILE, XLL_WARN, "HFE: cylinder %i cut short", i);
+				all = 0;
+			}
 			for (int d = 0; d < (dstep ? 2 : 1); d++) {
 				int cyl = dstep ? (i * 2 + d) : i;
-				if (cyl > 127) continue;
-				if (!hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM)))
+				if (cyl > 127) {
+					all = 0;
+					continue;
+				}
+				if (!hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM), &all))
 					ok = 0;
 				if (cyl + 1 > cyls) cyls = cyl + 1;
 			}
@@ -444,8 +457,11 @@ int hfe_read(Floppy* flp, const char* name) {
 	flp_insert(flp, name);
 	flp->hfe = ver;
 	memcpy(flp->hfeHead, buf, sizeof(flp->hfeHead));
-	if ((hfe_le16(buf + 12) > HFE_RATE_MID) != (flp->trklen > TRKLEN_DD))
+	if ((hfe_le16(buf + 12) > HFE_RATE_MID) != (flp->trklen > TRKLEN_DD)) {
 		xlog(XLG_FILE, XLL_WARN, "HFE: %i kbit/s on a drive of the other density", hfe_le16(buf + 12));
+		all = 0;
+	}
+	if (all) flp->file = was;
 	free(buf);
 	flp->protect = protect;
 	return ERR_OK;
@@ -581,14 +597,6 @@ static void hfe_pad(unsigned char* s, int len, int size, int v3) {
 		s[i] = v3 ? HFE3_NOP : (len >= 2) ? s[len - 2 + ((i - len) & 1)] : 0x55;
 }
 
-// nothing on the track: every byte 0, as a blank one reads in
-static int trk_blank(Floppy* flp, int tr) {
-	for (int i = 0; i < flp->trklen; i++) {
-		if (flp->data[tr].byte[i]) return 0;
-	}
-	return 1;
-}
-
 // a track that goes back as the file's cells: read in from it, not written on
 static int hfe_kept(const flpTrack* t, int keep, int ver) {
 	return keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1);
@@ -601,14 +609,13 @@ static int hfe_enc_fm(int e) {
 // The disk as an HFE file in memory: the version it was read from, v3 when it has
 // weak sectors, v1 when it came from another image. NULL if there is no room; free() it.
 unsigned char* hfe_build(Floppy* flp, size_t* len) {
-	// the drive's 80 (40), or an image's more; an HFE's own count, and any
-	// cylinder past it that something was written on (read in, they were blank)
-	int cyls = flp->trk80 ? 80 : 40;
-	if (flp->cyls > cyls) cyls = flp->cyls;
+	// an HFE's own count, and any cylinder past it that something was written on
+	// (read in, they were blank)
+	int cyls = flp_save_cyls(flp);
 	if (flp->hfe && flp->cyls) {
 		cyls = flp->cyls;
 		for (int tr = 255; tr >= cyls * 2; tr--) {
-			if (!trk_blank(flp, tr)) {
+			if (!flp_track_blank(flp, tr)) {
 				cyls = (tr >> 1) + 1;
 				break;
 			}
@@ -619,14 +626,14 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	// an HFE's cells and header go back as they came, at its density; at the
 	// other one every track is written anew from its bytes
 	int keep = flp->hfe && ((hfe_le16(flp->hfeHead + 12) > HFE_RATE_MID) == hd);
-	int sides = flp->doubleSide ? 2 : 1;
+	int sides = flp->hfe ? 2 : flp_save_sides(flp);
 	if (flp->hfe) {
 		// an HFE's own sides; one more if something was written on side 1
 		sides = flp->hfeHead[10];
 		for (int i = 0; (sides < 2) && (i < cyls); i++) {
 			flpTrack* t = &flp->data[(i << 1) | 1];
 			if (t->raw && (t->rawfmt >= FLP_RAW_HFE1)) continue;	// as read in
-			if (!trk_blank(flp, (i << 1) | 1)) sides = 2;
+			if (!flp_track_blank(flp, (i << 1) | 1)) sides = 2;
 		}
 	}
 	int ver = flp->hfe ? flp->hfe : 1;

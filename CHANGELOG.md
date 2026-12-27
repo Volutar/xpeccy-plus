@@ -30,6 +30,9 @@ before that point is upstream's history and is not repeated here.
   `quick.save` to do what a hotkey does, `dump` or `poke` to work with the machine. Tab completes
   names, `help` lists them, and `info` shows what to add to a bug report. The Console opens with
   that and the startup log.
+- **Save changed disks and tapes automatically** in Options > File types: what a program writes to a
+  disk or tape reaches its file about a second later, with no question. Hard disk and SD card images
+  are also safer if the power fails. Off by default.
 - **Files with commands**: `exec FILE` in the Console runs them, and `--exec` on the command line
   runs a command at start. The control port takes the same commands.
 - **Watches over the picture**: the Watcher can show values from memory, such as lives, ammo or a
@@ -76,6 +79,12 @@ before that point is upstream's history and is not repeated here.
   could also be missing from the dialog's list.
 - **Saving to a full or missing disk** now shows an error and leaves the old file whole. Before,
   Xpeccy+ could say the file was saved, close, and leave it cut short.
+- **Saving a disk** no longer loses part of it. With a drive set to one side or 40 tracks in Options,
+  a larger disk was cut when saved as DSK, UDI or HFE. TRD, UDI and DSK also lost tracks past 80 or 84.
+- **Saving as SCL** a disk that is not TR-DOS, or one with a damaged catalog, now shows an error.
+  Before, Xpeccy+ could crash.
+- **Recording to tape**: a TAP saved from the Tape Player now has the bytes the program wrote. Before,
+  every byte of #80 and more could lose its top bit.
 - **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
   showed the new one while the old one went on playing.
 - **Netplay**:

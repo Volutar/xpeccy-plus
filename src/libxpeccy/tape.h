@@ -5,6 +5,7 @@ extern "C" {
 #endif
 
 #include "defines.h"
+#include "fileout.h"
 
 // A tape tick is a T state of 3.5 MHz on every machine (TZX: 1 T = 1/3500000 s);
 // ms, ns and wav samples are made into ticks at this rate, nowhere else.
@@ -173,6 +174,8 @@ typedef struct {
 	int sigLen;
 	char* path;
 	unsigned gen;		// new for each tape or name put in, or taken out: the same tape while it holds
+	xFileStamp file;	// the file named, as it was when it held all of it: read to the end, or saved
+	unsigned edits;		// moves with every change to its blocks
 	char blkText[TAPE_TEXT_LEN];	// label the next blocks read in will get
 	unsigned char blkUtf8;		// ...in UTF-8: tap_set_text() clears it, the PZX reader sets it
 	TapeBlock tmpBlock;
@@ -263,7 +266,9 @@ enum {
 };
 void tapDetectLoader(Tape*, int tick, int pc, const unsigned char* regs, int inReg, int kind, int fromRam);
 int tap_block_rom(TapeBlock*);
+int tap_block_plain(TapeBlock*);	// whole bytes at about the ROM's speed: a TAP holds all of it
 int tap_block_bytes(TapeBlock*);
+int tap_block_image(TapeBlock*, unsigned char*);	// as a TAP has it, its length first: 2 + 0xffff bytes at most; 0: too long for one
 void tap_detect_skipped(Tape*, int tick, int regB);
 void tapArmPlay(Tape*);
 

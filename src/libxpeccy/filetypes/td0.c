@@ -207,7 +207,7 @@ int td0_read(Floppy* flp, const char* name) {
 	} else if (hd.ver < 0x14) {
 		err = ERR_TD0_VERSION;
 	} else {
-		flp->cyls = 0;			// doTD0 widens it track by track
+		diskClear(flp);			// doTD0 widens it track by track
 		if (strncmp(hd.sign,"TD",2)) {	// 1 on td (packed)
 			LHADecoderType* decType;
 			LHADecoder* dec = NULL;

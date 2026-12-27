@@ -96,6 +96,7 @@ static inline flpTrack* flp_under(Floppy* flp, int hd) {
 
 void flp_set_path(Floppy* flp, const char* path) {
 	flp->gen = ++flp_gen;
+	flp->file.ok = 0;
 	if (path) {
 		flp->path = realloc(flp->path, strlen(path) + 1);
 		strcpy(flp->path, path);
@@ -119,6 +120,26 @@ int flp_get_interleave() {
 	return interleave;
 }
 
+void flp_touch(Floppy* flp) {
+	flp->changed = 1;
+	flp->writes++;
+}
+
+static void flp_wrote(Floppy* flp, int cyl) {
+	flp_touch(flp);
+	x_media_writes++;
+	if (cyl >= flp->wcyls) flp->wcyls = cyl + 1;
+}
+
+int flp_wr_track(Floppy* flp, int tr) {
+	x_media_wanted += x_media_spec;
+	flp->bootLeft = 0;		// a write is the disk's own
+	if (x_runahead || x_media_spec) return 0;	// this frame is going to be rolled back
+	if (!flp->insert || ((tr & 1) && !flp->doubleSide)) return 0;
+	flp_wrote(flp, tr >> 1);
+	return 1;
+}
+
 void flpWr(Floppy* flp, int hd, unsigned char val) {
 	flp->wr = 1;
 	x_media_wanted += x_media_spec;
@@ -127,8 +148,7 @@ void flpWr(Floppy* flp, int hd, unsigned char val) {
 	hd &= 1;
 	if (hd & !flp->doubleSide) return;	// saving on HD1 for SS Floppy
 	if (flp->insert && flp->door) {
-		flp->changed = 1;
-		x_media_writes++;
+		flp_wrote(flp, flp->trk);
 		flpTrack* t = &flp->data[(flp->trk << 1) | hd];
 		if (t->nweak || t->raw) flp_track_written(flp, (flp->trk << 1) | hd);
 		t->byte[flp->pos] = val;
@@ -162,6 +182,31 @@ void flp_sync(Floppy* flp, int ns) {
 int flp_wide(Floppy* flp) {
 	if (flp->cyls <= 87) return 0;
 	return (flp->cyls > 128) ? 128 : flp->cyls;
+}
+
+// The image's cylinders whatever the drive is set to, those written past them, and never
+// fewer than the drive's
+int flp_save_cyls(Floppy* flp) {
+	int res = flp->trk80 ? 80 : 40;
+	if (flp->cyls > res) res = flp->cyls;
+	if (flp->wcyls > res) res = flp->wcyls;
+	return (res > 128) ? 128 : res;
+}
+
+int flp_track_blank(Floppy* flp, int tr) {
+	for (int i = 0; i < flp->trklen; i++) {
+		if (flp->data[tr].byte[i]) return 0;
+	}
+	return 1;
+}
+
+// side 1 of a disk in a drive set single-sided is still the disk's
+int flp_save_sides(Floppy* flp) {
+	if (flp->doubleSide) return 2;
+	for (int tr = 1; tr < 256; tr += 2) {
+		if (!flp_track_blank(flp, tr)) return 2;
+	}
+	return 1;
 }
 
 // A drive stops at 86 (43 on a 40-track one); a wide image takes it to its last
@@ -506,6 +551,7 @@ void flp_insert(Floppy* flp, const char* path) {
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = 0;
 	flp->bootLeft = 0;
+	flp->wcyls = 0;
 	flp->hfe = 0;		// an HFE reader says so after this
 	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	if (!path) flpClearDisk(flp);
@@ -521,11 +567,13 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	flp->data = disk->data;
 	flp->path = disk->path;
 	flp->gen = ++flp_gen;
+	flp->file = disk->file;
 	disk->data = data;
 	disk->path = path;
 	int cyls = flp->cyls;
 	flp->cyls = disk->cyls;
 	disk->cyls = cyls;
+	flp->wcyls = disk->wcyls;
 	int hfe = flp->hfe;
 	flp->hfe = disk->hfe;
 	disk->hfe = hfe;
@@ -568,6 +616,7 @@ int flp_trk0(Floppy* flp) {
 void flp_eject(Floppy* flp) {
 	flp_set_path(flp, NULL);
 	flp->cyls = 0;
+	flp->wcyls = 0;
 	flp->hfe = 0;
 	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
@@ -589,4 +638,124 @@ void flpPutTrack(Floppy* flp,int tr,unsigned char* src,int len) {
 	flpClearTrack(flp,tr);
 	memcpy(flp->data[tr].byte,src,len);
 	flpFillFields(flp,tr,0);
+}
+
+static void flp_no_irq(int id, void* p) {}
+
+Floppy* flp_spare(void) {
+	Floppy* flp = flpCreate(0, flp_no_irq, NULL);
+	if (!flp->data) {
+		free(flp);
+		return NULL;
+	}
+	memset(flp->data, 0, 256 * sizeof(flpTrack));	// its pages are there before the copy, which holds the machine
+	return flp;
+}
+
+Floppy* flp_copy(const Floppy* src) {
+	Floppy* flp = flp_spare();
+	if (flp && !flp_copy_to(flp, src)) {
+		flpDestroy(flp);
+		flp = NULL;
+	}
+	return flp;
+}
+
+int flp_copy_to(Floppy* flp, const Floppy* src) {
+	flpTrack* data = flp->data;
+	// the disk's own, not the drive's
+	flp->trk80 = src->trk80;
+	flp->doubleSide = src->doubleSide;
+	flp->insert = src->insert;
+	flp->protect = src->protect;
+	flp->trklen = src->trklen;
+	flp->cyls = src->cyls;
+	flp->wcyls = src->wcyls;
+	flp->hfe = src->hfe;
+	memcpy(flp->hfeHead, src->hfeHead, sizeof(flp->hfeHead));
+	flp->path = src->path ? strdup(src->path) : NULL;
+	for (int i = 0; i < 256; i++) {
+		const flpTrack* t = &src->data[i];
+		memcpy(data[i].byte, t->byte, src->trklen);
+		memcpy(data[i].field, t->field, src->trklen);
+		memcpy(data[i].map, t->map, sizeof(t->map));
+		for (int k = 0; k < t->nweak; k++)
+			flp_add_weak(flp, i, t->weak[k].pos, t->weak[k].len, t->weak[k].copies, t->weak[k].data, t->weak[k].made);
+		if (t->raw) flp_keep_raw(flp, i, t->raw, t->rawlen, t->rawfmt);
+		if ((data[i].nweak != t->nweak) || (t->raw && !data[i].raw)) return 0;
+	}
+	return 1;
+}
+
+// an ID or a sector's data on a track, for comparing two
+typedef struct {
+	unsigned id;		// its ID's sum
+	unsigned sum;
+	int kind;		// the field: 1 an ID, 2 data, 3 deleted data
+	int len;
+	int crc;		// good
+} flpPart;
+
+#define FLP_PARTS	512
+
+// buf: room for the track twice over, as a sector may run past the index
+static int flp_parts(Floppy* flp, int tr, int heads, flpPart* p, unsigned char* buf) {
+	const flpTrack* t = &flp->data[tr];
+	const int len = flp->trklen;
+	int n = 0;
+	int nom = len;		// the sector's length, as the ID before says: a reader may run its field into the gap
+	unsigned id = 0;
+	memcpy(buf, t->byte, len);
+	memcpy(buf + len, t->byte, len);
+	for (int i = 0; (i < len) && (n < FLP_PARTS); i++) {
+		int k = t->field[i] & 0x0f;
+		if ((k < 1) || (k > 3) || (k == (t->field[i ? i - 1 : len - 1] & 0x0f))) continue;
+		int size = 1;
+		while ((size < len) && ((t->field[(i + size) % len] & 0x0f) == k)) size++;
+		if ((k != 1) && (size > nom)) size = nom;
+		const int at = (i < 4) ? i + len : i;		// the mark before it
+		flpPart* x = &p[n];
+		memset(x, 0, sizeof(*x));
+		// as the controllers take it: the field stays what it was under a new mark
+		x->kind = (k == 1) ? 1 : ((buf[at - 1] & 0xfe) == 0xf8) ? 3 : 2;
+		x->len = size;
+		if (at + size + 2 <= len * 2)
+			x->crc = getCrc(buf + at - 4, size + 4) == ((buf[at + size] << 8) | buf[at + size + 1]);
+		x->sum = 2166136261u;
+		for (int j = 0; j < size; j++) {
+			if ((k == 1) && (j == 1) && !heads) continue;
+			x->sum = (x->sum ^ t->byte[(i + j) % len]) * 16777619u;
+		}
+		if (k == 1) {
+			id = x->sum;
+			nom = flp_seclen(t->byte[(i + 3) % len]);
+		}
+		x->id = id;
+		n++;
+	}
+	return n;
+}
+
+static int flp_part_cmp(const void* a, const void* b) {
+	return memcmp(a, b, sizeof(flpPart));
+}
+
+int flp_same_sectors(Floppy* a, Floppy* b, int heads) {
+	const int len = (a->trklen > b->trklen) ? a->trklen : b->trklen;
+	flpPart* p = (flpPart*)malloc(2 * FLP_PARTS * sizeof(flpPart));
+	unsigned char* buf = (unsigned char*)malloc(len * 2);
+	const int tracks = flp_save_cyls(a) * 2;	// past them a reader lays out empty ones, each as many as it likes
+	int same = p && buf;
+	for (int tr = 0; same && (tr < tracks); tr++) {
+		flpPart* q = p + FLP_PARTS;
+		int n = flp_parts(a, tr, heads, p, buf);
+		same = (n == flp_parts(b, tr, heads, q, buf)) && (a->data[tr].nweak == b->data[tr].nweak);
+		if (!same) break;
+		qsort(p, n, sizeof(flpPart), flp_part_cmp);
+		qsort(q, n, sizeof(flpPart), flp_part_cmp);
+		same = !memcmp(p, q, n * sizeof(flpPart));
+	}
+	free(buf);
+	free(p);
+	return same;
 }

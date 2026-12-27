@@ -3,9 +3,12 @@
 #define TRD_MAX 0x100000
 
 int trd_read(Floppy* flp, const char* name) {
-	FILE* file = fopen(name, "rb");
-	if (!file) return ERR_CANT_OPEN;
+	return disk_read_by(trd_read_from, flp, name);
+}
+
+int trd_read_from(Floppy* flp, FILE* file, const char* name) {
 	int err = ERR_OK;
+	const xFileStamp was = x_stamp_of(file);
 	size_t len = fgetSize(file);
 	// 1 MB is 128 cylinders: TR-DOS keeps a side-track in a byte
 	if (((len & 0xff) != 0) || (len == 0) || (len > TRD_MAX)) {
@@ -13,7 +16,10 @@ int trd_read(Floppy* flp, const char* name) {
 	} else {
 		// what the file lacks reads as zeros
 		char* img = calloc(TRD_MAX, 1);
-		if (fread(img, 1, len, file) != len) err = ERR_CANT_OPEN;
+		if (!img || (fread(img, 1, len, file) != len)) {	// the disk in the drive stays
+			free(img);
+			return ERR_CANT_OPEN;
+		}
 		// the disk is as big as the file or its system sector says, in whole cylinders
 		int secs = (int)(len >> 8);
 		unsigned char* sys = (unsigned char*)img + 8 * 0x100;
@@ -27,9 +33,9 @@ int trd_read(Floppy* flp, const char* name) {
 			flpClearTrack(flp, trk++);
 		free(img);
 		flp->cyls = cyls;
-		if (err == ERR_OK) flp_insert(flp, name);
+		flp_insert(flp, name);
+		flp->file = was;
 	}
-	fclose(file);
 	return err;
 }
 
@@ -37,7 +43,7 @@ int loadTRD(Computer* comp, const char* name, int drv) {
 	return trd_read(comp->dif->flp[drv & 3], name);
 }
 
-int trd_write(Floppy* flp, const char* name) {
+unsigned char* trd_build(Floppy* flp, size_t* len) {
 	unsigned char syssec[0x100];
 	if (!diskGetSectorData(flp, 0, 9, syssec, 256)) memset(syssec, 0, sizeof(syssec));
 	int disksize;
@@ -50,6 +56,16 @@ int trd_write(Floppy* flp, const char* name) {
 	if (disksize < flp_wide(flp) * 32) disksize = flp_wide(flp) * 32;
 	if (disksize > TRD_MAX / 0x100) disksize = TRD_MAX / 0x100;	// what loadTRD takes back
 	int tracks = (disksize + 15) / 16;
+	// cylinders past what the system sector says, while they are TR-DOS's: the file had them, or they were written since
+	int whole = 1;
+	for (int cyl = tracks / 2; whole && (cyl < flp_save_cyls(flp)); cyl++) {
+		for (int j = 1; whole && (j < 17); j++)
+			whole = diskGetSectorDataPtr(flp, cyl * 2, j) && diskGetSectorDataPtr(flp, cyl * 2 + 1, j);
+		if (whole) {
+			tracks = (cyl + 1) * 2;
+			disksize = tracks * 16;
+		}
+	}
 
 	// whole tracks, up to a megabyte: on the heap
 	unsigned char* img = malloc(tracks * 16 * 0x100);
@@ -58,13 +74,20 @@ int trd_write(Floppy* flp, const char* name) {
 		for (int j = 1; j < 17; j++) {
 			if (!diskGetSectorData(flp, i, j, dptr, 256)) {
 				free(img);
-				return ERR_TRD_SNF;
+				return NULL;
 			}
 			dptr += 256;
 		}
 	}
 
-	return disk_save_img(flp, name, img, disksize * 0x100);
+	*len = disksize * 0x100;
+	return img;
+}
+
+int trd_write(Floppy* flp, const char* name) {
+	size_t len = 0;
+	unsigned char* img = trd_build(flp, &len);
+	return img ? disk_save_img(flp, name, img, len) : ERR_TRD_SNF;
 }
 
 int saveTRD(Computer* comp, const char* name, int drv) {

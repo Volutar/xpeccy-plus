@@ -127,6 +127,18 @@
   R30: result 40 04 00, 0 bytes, 0 of them A5
 == cleared
   track 200 after a 5-track disk: byte 00, raw 0
+== format/rolled-back
+  IDs taken 9 of 9, result 00 00 00
+  Read ID: 40 05 00 - 32 00 09 02
+  R9: result 40 05 00, 0 bytes, 0 of them 77
+  R10: result 40 05 00, 0 bytes, 0 of them 77
+  changed 0, writes 0 0, the track the same 1, cylinders 4
+== format/counted
+  IDs taken 9 of 9, result 00 00 00
+  Read ID: 00 00 00 - 32 00 01 02
+  R9: result 40 80 00, 512 bytes, 512 of them 77
+  R10: result 40 04 00, 0 bytes, 0 of them 77
+  changed 1, writes 1 1, the track the same 0, cylinders 51
 == format/n-ff
   IDs taken 64 of 64, result 00 00 00
   Read ID: 00 00 00 - 03 00 01 FF
@@ -165,6 +177,24 @@
   saved: err 0, 729088 bytes, the file then zeros: yes
   FF000: err 0, 128 cylinders, side-track 255 after the file blank: yes
   saved: err 0, 1048576 bytes, the file then zeros: yes
+== drive-set
+  80 tracks, two sides: trd whole udi whole hfe whole dsk whole
+  80 tracks, one side: trd whole udi whole hfe whole dsk whole
+  40 tracks, two sides: trd whole udi whole hfe whole dsk whole
+  40 tracks, one side: trd whole udi whole hfe whole dsk whole
+  86 cylinders, 80 said: trd whole udi whole hfe whole dsk whole
+  86 cylinders, 80 said, 40 tracks, one side: trd whole udi whole hfe whole dsk whole
+  a one-sided UDI after a two-sided disk: sides in the file 1, side 1 holds a sector: no
+== scl-save
+  two files and an erased one: saved, the file written, the disk saved: ok
+  ...10281 bytes, its files' sectors in order: ok
+  a file past the last track: catalog damaged, the file as it was, the disk changed: ok
+  a sector past 16: catalog damaged, the file as it was, the disk changed: ok
+  a file to the last track there may be: catalog damaged, the file as it was, the disk changed: ok
+  128 files of 255 sectors: catalog damaged, the file as it was, the disk changed: ok
+  a catalog of E5: catalog damaged, the file as it was, the disk changed: ok
+  a blank disk: not TR-DOS, the file as it was, the disk changed: ok
+  a +3 disk: not TR-DOS, the file as it was, the disk changed: ok
 == beta-restore-d0
   #D0 20.9 us after #00: track register 3, head at 3
   #D0 1 ms after #00: track register 254, head at 2

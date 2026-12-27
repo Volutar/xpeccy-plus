@@ -4,6 +4,8 @@
 //
 //	read/<case>	a command, its result bytes, and which sector each block of
 //			data the CPU took came from
+//	format/*	a track formatted: the IDs asked for, what it holds, and that it counts as
+//			a write to the disk, but not in a frame that goes back
 //	roundtrip	the image saved back, compared with the file it was read from
 //	trd-128		a 1 MB TRD through the Beta disk's WD1793: its last cylinder
 //			read and written, saved as TRD and UDI and read back
@@ -14,6 +16,7 @@
 //			bytes as v3 random cells; cells shifted at a write splice, a v3
 //			track of random cells, the header's flags, a track longer than a
 //			revolution, a sector inside another's data
+//	scl-save	what cannot be a SCL is refused, the file there stays
 //	host-names	a disk's files saved to the host: names it cannot take
 //	szx/peek	what a netplay STATE's snapshot would take from a guest's own files by
 //			the host's names (szx_session_peek): media named, not carried; the card
@@ -897,6 +900,24 @@ static void p3_head(void) {
 	printf("  2.5 s on: parked %d, tns %d\n", uParked(dif->fdc), dif->fdc->tns);
 }
 
+// a track formatted is a write to the disk; in a frame that goes back it is none
+static void format_counts(void) {
+	Floppy* flp = dif->flp[0];
+	unsigned char* was = malloc(flp->trklen);
+	for (int ahead = 1; ahead >= 0; ahead--) {
+		const unsigned writes = flp->writes;
+		const unsigned media = x_media_writes;
+		memcpy(was, flp->data[2 * 50].byte, flp->trklen);
+		flp->changed = 0;
+		x_runahead = ahead;
+		format(ahead ? "rolled-back" : "counted", 50, 2, 9, 0x77, 9);
+		x_runahead = 0;
+		printf("  changed %d, writes %u %u, the track the same %d, cylinders %d\n", flp->changed, flp->writes - writes, x_media_writes - media,
+			!memcmp(was, flp->data[2 * 50].byte, flp->trklen), flp->wcyls);
+	}
+	free(was);
+}
+
 static int (*start_read)(Floppy*, const char*) = dsk_read;	// the drives' images: DSK, or HFE
 
 static void start(const char* path, const char* path_b) {
@@ -1533,6 +1554,177 @@ static void write_rules(const char* path) {
 	printf("  Write Track, no byte given: status %.2X, %d bytes\n", st, n);
 	fread_sec(0, 1);
 	difDestroy(dif);
+}
+
+// the same 256-byte sectors on each side-track
+static int same_tracks(Floppy* a, Floppy* b, int from, int to) {
+	for (int t = from; t < to; t++) {
+		for (int s = 0; s < 256; s++) {
+			const unsigned char* p = diskGetSectorDataPtr(a, t, s);
+			const unsigned char* q = diskGetSectorDataPtr(b, t, s);
+			if (!p != !q) return 0;
+			if (p && memcmp(p, q, 256)) return 0;
+		}
+	}
+	return 1;
+}
+
+// A disk saved whole whatever the drive is set to: single-sided, 40-track; and one of 81-86
+// cylinders. The disk as read against the file read back
+static void drive_set(const char* tmp) {
+	static const char* ext[] = {"trd", "udi", "hfe", "dsk"};
+	static const struct {int trk80, ds, tracks, sys; const char* name;} set[] = {
+		{1, 1, 160, 100, "80 tracks, two sides"},
+		{1, 0, 160, 100, "80 tracks, one side"},
+		{0, 1, 160, 100, "40 tracks, two sides"},
+		{0, 0, 160, 100, "40 tracks, one side"},
+		{1, 1, 172, 100, "86 cylinders, 80 said"},
+		{0, 0, 172, 100, "86 cylinders, 80 said, 40 tracks, one side"},
+	};
+	char trd[1100], out[1100];
+	unsigned char* img = malloc(0x100000);
+	Computer* c = calloc(1, sizeof(Computer));	// only its drive A
+	c->dif = calloc(1, sizeof(DiskIF));
+	snprintf(trd, sizeof(trd), "%s.trd", tmp);
+	printf("== drive-set\n");
+	for (int i = 0; i < 6; i++) {
+		trd_wide_image(img, set[i].tracks);
+		img[8 * 256 + 0xe1] = 0;
+		img[8 * 256 + 0xe2] = set[i].sys;
+		img[8 * 256 + 0xe5] = (2560 - set[i].sys * 16) & 0xff;
+		img[8 * 256 + 0xe6] = (2560 - set[i].sys * 16) >> 8;
+		write_file(trd, img, set[i].tracks * 0x1000);
+		printf("  %s:", set[i].name);
+		for (int k = 0; k < 4; k++) {
+			Floppy* a = c->dif->flp[0] = flpCreate(0, dummy_irq, NULL);
+			Floppy* b = flpCreate(0, dummy_irq, NULL);
+			a->trk80 = set[i].trk80;
+			a->doubleSide = set[i].ds;
+			snprintf(out, sizeof(out), "%s.set.%s", tmp, ext[k]);
+			trd_read(a, trd);
+			int err = (k == 0) ? saveTRD(c, out, 0) : (k == 1) ? saveUDI(c, out, 0) : (k == 2) ? saveHFE(c, out, 0) : saveDSK(c, out, 0);
+			if (!err) err = (k == 0) ? trd_read(b, out) : (k == 1) ? udi_read(b, out) : (k == 2) ? hfe_read(b, out) : dsk_read(b, out);
+			printf(" %s %s", ext[k], err ? "error" : same_tracks(a, b, 0, set[i].tracks) ? "whole" : "CUT");
+			remove(out);
+			flpDestroy(a);
+			flpDestroy(b);
+		}
+		printf("\n");
+	}
+	// a one-sided image after a two-sided one, read into the drive itself: nothing of the old one left
+	Floppy* f = flpCreate(0, dummy_irq, NULL);
+	size_t len = 0;
+	trd_read(f, trd);
+	unsigned char* u = udi_build(f, &len);
+	Floppy* one = flpCreate(0, dummy_irq, NULL);
+	one->doubleSide = 0;
+	trd_format(one);
+	for (int t = 1; t < 256; t += 2) flpClearTrack(one, t);
+	free(u);
+	u = udi_build(one, &len);
+	snprintf(out, sizeof(out), "%s.set.udi", tmp);
+	write_file(out, u, len);
+	udi_read(f, out);
+	printf("  a one-sided UDI after a two-sided disk: sides in the file %d, side 1 holds a sector: %s\n", u[10] + 1,
+	       diskGetSectorDataPtr(f, 1, 1) ? "yes" : "no");
+	free(u);
+	remove(out);
+	remove(trd);
+	flpDestroy(f);
+	flpDestroy(one);
+	free(c->dif);
+	free(c);
+	free(img);
+}
+
+// Save as SCL: a file there already, the disk's own changes, what is said
+static void scl_try(Computer* c, const char* out, const char* name, int want) {
+	static const unsigned char old[5] = "older";
+	Floppy* flp = c->dif->flp[0];
+	long len = 0;
+	write_file(out, old, 5);
+	flp->changed = 1;
+	int err = saveSCL(c, out, 0);
+	unsigned char* p = file_load(out, 1, 1 << 24, &len);
+	int kept = p && (len == 5) && !memcmp(p, old, 5);
+	printf("  %s: %s, the file %s, the disk %s: %s\n", name, (err == ERR_NOTRD) ? "not TR-DOS" : (err == ERR_SCL_CAT) ? "catalog damaged" : err ? "error" : "saved",
+		kept ? "as it was" : "written", flp->changed ? "changed" : "saved", ((err == want) && (kept == !!err) && (flp->changed == !!err)) ? "ok" : "FAIL");
+	free(p);
+}
+
+static void scl_cases(const char* tmp) {
+	char trd[1100], out[1100];
+	unsigned char* img = calloc(1, 0xa0000);
+	Computer* c = calloc(1, sizeof(Computer));	// only its drive A
+	c->dif = calloc(1, sizeof(DiskIF));
+	Floppy* f = c->dif->flp[0] = flpCreate(0, dummy_irq, NULL);
+	snprintf(trd, sizeof(trd), "%s.trd", tmp);
+	snprintf(out, sizeof(out), "%s.cat.scl", tmp);
+	printf("== scl-save\n");
+	// two files and an erased one between them; the sectors of each hold its number
+	for (int i = 0; i < 3; i++) {
+		unsigned char* e = img + i * 16;
+		memcpy(e, "file0   C", 9);
+		e[4] += i;
+		if (i == 1) e[0] = 1;
+		e[13] = 20;
+		e[14] = (i * 20) & 15;
+		e[15] = 1 + ((i * 20) >> 4);
+		memset(img + 0x1000 + i * 20 * 256, 0x11 * (i + 1), 20 * 256);
+	}
+	img[0x8e2] = 5;
+	img[0x8e4] = 3;
+	img[0x8e7] = 0x10;
+	write_file(trd, img, 0xa0000);
+	trd_read(f, trd);
+	scl_try(c, out, "two files and an erased one", ERR_OK);
+	long len = 0;
+	unsigned char* p = file_load(out, 1, 1 << 24, &len);
+	int good = p && (len == 9 + 2 * 14 + 40 * 256 + 4) && !memcmp(p, "SINCLAIR\2file0   C", 18) && (p[9 + 14 + 4] == '2');
+	for (int i = 0; good && (i < 40 * 256); i++) good = p[37 + i] == ((i < 20 * 256) ? 0x11 : 0x33);
+	printf("  ...%ld bytes, its files' sectors in order: %s\n", len, good ? "ok" : "FAIL");
+	free(p);
+	static const struct {const char* name; int at, val, want;} bad[] = {
+		{"a file past the last track", 15, 250, ERR_SCL_CAT},
+		{"a sector past 16", 14, 200, ERR_SCL_CAT},
+		{"a file to the last track there may be", 15, 255, ERR_SCL_CAT},
+	};
+	for (int i = 0; i < 3; i++) {
+		unsigned char was = img[bad[i].at];
+		img[bad[i].at] = bad[i].val;
+		write_file(trd, img, 0xa0000);
+		trd_read(f, trd);
+		scl_try(c, out, bad[i].name, bad[i].want);
+		img[bad[i].at] = was;
+	}
+	unsigned char* cat = malloc(0x800);
+	memcpy(cat, img, 0x800);
+	for (int i = 0; i < 128; i++) {
+		memcpy(img + i * 16, cat, 16);
+		img[i * 16 + 13] = 255;
+	}
+	write_file(trd, img, 0xa0000);
+	trd_read(f, trd);
+	scl_try(c, out, "128 files of 255 sectors", ERR_SCL_CAT);
+	memset(img, 0xe5, 0x800);
+	write_file(trd, img, 0xa0000);
+	trd_read(f, trd);
+	scl_try(c, out, "a catalog of E5", ERR_SCL_CAT);
+	diskClear(f);
+	flp_insert(f, NULL);
+	scl_try(c, out, "a blank disk", ERR_NOTRD);
+	char* sec = malloc(9 * 512);
+	memset(sec, 0xe5, 9 * 512);
+	for (int t = 0; t < 80; t++) flp_format_trk(f, t, 9, 512, sec);
+	scl_try(c, out, "a +3 disk", ERR_NOTRD);
+	remove(out);
+	remove(trd);
+	flpDestroy(f);
+	free(sec);
+	free(cat);
+	free(c->dif);
+	free(c);
+	free(img);
 }
 
 static void protected_images(const char* tmp) {
@@ -2473,11 +2665,14 @@ static int cases(const char* tmp) {
 	p3_step(0xdf);
 	format("sc11", 3, 2, 11, 0x5a, 10);
 	format("sc255", 3, 0, 255, 0xa5, 29);
+	format_counts();
 	format("n-ff", 3, 0xff, 64, 0x33, 0);	// N past 23 counts as 0 bytes, yet 1K each is written
 	difDestroy(dif);
 	cleared(tmp);
 	roundtrip(tmp, "bench");
 	trd_wide(tmp);
+	drive_set(tmp);
+	scl_cases(tmp);
 	protected_images(tmp);
 	szx_peek();
 	hfe_cases(tmp, tmp_b);

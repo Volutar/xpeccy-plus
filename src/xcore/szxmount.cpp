@@ -107,6 +107,13 @@ bool media_foreign(Computer* comp, int slot) {
 	return foreignMedia[slot].on && (foreignMedia[slot].gen == media_gen(comp, slot));
 }
 
+// ...and what a save of ours did: its file may be newer
+static unsigned heldMedia[5];
+
+bool media_held(Computer* comp, int slot) {
+	return heldMedia[slot] == media_gen(comp, slot);
+}
+
 bool media_nameless(Computer* comp, int slot) {
 	return media_foreign(comp, slot) && foreignMedia[slot].nameless;
 }
@@ -183,7 +190,10 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 		int dsk = !strcmp(m->ext, "dsk") && (m->kind == SZX_MED_PLUS3);
 		if (!strcmp(m->ext, "udi") || dsk) {		// ours: as the drive has it now
 			size_t len = 0;
-			unsigned char* now = dsk ? dsk_build(flp, &len) : udi_build(flp, &len);
+			// a UDI of its own width and sides: older saves cut some disks
+			const int cyls = (m->size > 10) ? qMin(m->data[9] + 1, flp_save_cyls(flp)) : 80;
+			const int sides = ((m->size > 10) && !m->data[10]) ? 1 : 2;
+			unsigned char* now = dsk ? dsk_build(flp, &len) : udi_build_as(flp, cyls, sides, &len);
 			return szx_built_same(now, len, m);
 		}
 		if (flp->changed) return false;
@@ -561,6 +571,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
 		if (fresh && !szx_session && (foreign || m->foreign || nameless))
 			foreignMedia[slot] = {true, media_gen(comp, slot), nameless};
+		if (fresh && !szx_session) heldMedia[slot] = media_gen(comp, slot);
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
 			asRaw.constData(), fresh ? " (carried)" : "");
 	}
