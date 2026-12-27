@@ -517,6 +517,7 @@ static void input_vars() {
 			return QString();
 		});
 	yn("input.keyboard.typing", "INPUT keyboard.typing", "Keys type the symbols printed on them", CV_IO(conf.kbdTyping));
+	yn("input.keyboard.basic", "INPUT keyboard.basic", "48 BASIC is typed letter by letter", CV_IO(conf.kbdBasic));
 	word("input.keyboard.ghosting", "INPUT keyboard.ghosting", "Keyboard ghosting", ghost_name, []() -> double {return conf.kbdGhost;},
 		[](double v) {xm_ghost_pick(int(v));});
 	for (int i = 0; i < 2; i++) {

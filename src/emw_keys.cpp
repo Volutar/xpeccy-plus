@@ -637,6 +637,11 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 					mouseGrabOn();
 				}
 				break;
+			case XCUT_BASICTYPE:
+				conf.kbdBasic = !conf.kbdBasic;
+				saveConfig();
+				setMessage(conf.kbdBasic ? " BASIC by letters " : " BASIC by keywords ");
+				break;
 			case XCUT_GRABKBD:
 				pckAct->setChecked(!pckAct->isChecked());	// its message comes with the switch
 				break;

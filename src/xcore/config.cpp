@@ -223,6 +223,7 @@ void conf_init(char* confdir) {
 	conf.fdlg.side = -1;
 	conf.vid.skipHint = 1;
 	conf.kbdTyping = 1;
+	conf.kbdBasic = 0;
 	conf.kbdGhost = KBG_SOLO;
 	conf.kmapBymac = 1;
 	conf.saves.perGame = 1;
@@ -610,6 +611,7 @@ bool saveConfig() {
 	fprintf(cfile, "keymap = %s\n", conf.kmapBymac ? KMAP_MACHINE
 		: conf.kmapName.empty() ? KMAP_BUILTIN : conf.kmapName.c_str());
 	fprintf(cfile, "keyboard.typing = %s\n", YESNO(conf.kbdTyping));
+	fprintf(cfile, "keyboard.basic = %s\n", YESNO(conf.kbdBasic));
 	fprintf(cfile, "keyboard.ghosting = %s\n", ghost_name[conf.kbdGhost]);
 	fprintf(cfile, "gamepad.seen = %s\n", conf.gpctrl->seen.join(",").toUtf8().data());
 	QStringList kinds;		// before the pads: they start from these
@@ -1495,6 +1497,7 @@ void loadConfig() {
 						conf.kmapBymac = (pval == KMAP_MACHINE) || ((pval != KMAP_BUILTIN) && conf.kmapName.empty());
 					}
 					if (pnam=="keyboard.typing") conf.kbdTyping = arg.b;
+					if (pnam=="keyboard.basic") conf.kbdBasic = arg.b;
 					if (pnam=="keyboard.ghosting") conf.kbdGhost = rec_id(ghost_name, pval, KBG_SOLO);
 					// gamepad.map is from before the table; the rest is the table
 					if (pnam=="gamepad.map") {

@@ -246,6 +246,8 @@ enum {
 #define	PR_VIEW		(1<<14)		// a screen file shown over the machine (MainWin::viewOpen)
 #define	PR_NETLOST	(1<<15)		// netplay: a link was lost; the window says why (emw_netlost.cpp)
 
+#define BASICTYPE_TIP	"Type PRINT as P, R, I, N, T in 48 BASIC; words\nbecome keywords at ENTER. The ROM is not changed."
+
 // conf.kbdGhost, Options > Input > Keyboard: Disabled, Off in Netplay, By machine
 enum {KBG_OFF = 0, KBG_SOLO, KBG_MACHINE};
 
@@ -763,6 +765,7 @@ enum {
 	XCUT_CONSOLE,
 	XCUT_WATCHOSD,
 	XCUT_OSD,
+	XCUT_BASICTYPE,
 	XCUT_NP_OBSERVE_ALL,		// Netplay's, together from here to XCUT_NP_UNASKED
 	XCUT_NP_HOST,
 	XCUT_NP_JOIN,
@@ -1211,6 +1214,7 @@ struct xConfig {
 	std::string palette;		// colour palette file
 	std::string kmapName;		// keyboard layout picked, empty for the built-in one (KMAP_BUILTIN)
 	unsigned kmapBymac:1;		// the layout goes by the machine (keymap_for_machine), not kmapName
+	unsigned kbdBasic:1;		// 48 BASIC typed letter by letter, not by keyword keys (basictype.h)
 	unsigned kbdTyping:1;		// a key types the symbol it prints (keyTyped), else goes by position
 	int kbdGhost;			// KBG_*: phantom keys as the machine's matrix wires them
 	std::string jmapNameA;		// the .pad an old config names, brought into the table once

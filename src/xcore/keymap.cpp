@@ -601,6 +601,7 @@ static xShortcut short_tab[] = {
 	{SCG_MAIN, XCUT_FASTSAVE, "key.fastsave", "Save Changed Disks", {}},
 	{SCG_MAIN, XCUT_MOUSE, "key.mouse.grab", "Grab Mouse", {}},
 	{SCG_MAIN, XCUT_GRABKBD, "key.keyboard.grab","Grab Keyboard", {}},
+	{SCG_MAIN, XCUT_BASICTYPE, "key.keyboard.basic", "Type BASIC by Letters", {}},
 	{SCG_MAIN | SCG_DEBUGA, XCUT_KEYBOARD, "key.keywin", "Virtual Keyboard", {}},
 	{SCG_MAIN, XCUT_TAPWIN, "key.tapewin", "Tape Player", {}},
 	{SCG_MAIN, XCUT_PADWIN, "key.padwin", "Gamepads", {}},

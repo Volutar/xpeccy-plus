@@ -4242,6 +4242,7 @@ void MainWin::initUserMenu() {
 	userMenu->addSeparator();
 	// Keymap left for Input and the toolbar: Sound has its place, filled in initBars after Mute
 	keyMenu = new QMenu("Keymap", this);
+	keyMenu->setToolTipsVisible(true);
 	keyMenu->setIcon(QIcon(":/images/vkeys.png"));
 	// the three of Options > Input > Keyboard, filled into Keymap after Type PC Symbols
 	ghostMenu = new QMenu("Ghosting", this);
@@ -5519,6 +5520,11 @@ void MainWin::fillUserMenu() {
 	act->setObjectName("typing");
 	act->setCheckable(true);
 	act->setChecked(conf.kbdTyping);
+	act = keyMenu->addAction(menuKeyText("Type BASIC by Letters", XCUT_BASICTYPE));
+	act->setObjectName("basictype");
+	act->setToolTip(BASICTYPE_TIP);
+	act->setCheckable(true);
+	act->setChecked(conf.kbdBasic);
 	keyMenu->addMenu(ghostMenu);
 	foreach(QAction* a, ghostMenu->actions()) a->setChecked(a->data().toInt() == conf.kbdGhost);
 }
@@ -6496,6 +6502,11 @@ void MainWin::keySelected(QAction* act) {
 	if (act->objectName() == "ghost") return;		// ghostMenu's own connect takes it
 	if (act->objectName() == "typing") {
 		conf.kbdTyping = act->isChecked() ? 1 : 0;
+		saveConfig();
+		return;
+	}
+	if (act->objectName() == "basictype") {
+		conf.kbdBasic = act->isChecked() ? 1 : 0;
 		saveConfig();
 		return;
 	}

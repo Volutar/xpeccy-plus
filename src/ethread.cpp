@@ -24,6 +24,7 @@
 #include "xcore/serial.h"
 #include "xcore/npsync.h"
 #include "libxpeccy/xhash.h"
+#include "libxpeccy/basictype.h"
 #include "xcore/framelate.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/xstate.h"
@@ -1085,6 +1086,8 @@ void xThread::emuCycle(Computer* comp) {
 	conf.snd.fill = 1;
 	xreplay_hold = conf.emu.fast;	// no redraw snapshots of a machine run fast
 	xhost_session_frame_start(comp);	// a machine replaced in a session: the clock goes on
+	// not while the autostart types: its keys are the keyword ones
+	btype_set(comp, conf.kbdBasic && !np_active() && !np_sync_on() && !autostart_busy());
 	// a stop the redraw ran into (MainWin::renderFrame) is acted on now; its
 	// step's conditions were asked there
 	if (comp->flgBRK)
