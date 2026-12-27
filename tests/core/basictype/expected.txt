@@ -143,6 +143,9 @@ EDIT and ENTER: ok
 CAPS LOCK: ok
 a line after INPUT: ok
 INPUT keeps the letters: ok
+esxDOS dot commands stay: ok
+EDIT keeps a variable's name: ok
+a new line has PI: ok
 an RZX recorded: P is PRINT: ok
 == trdos
 REM : after USR 15619: ok
@@ -152,3 +155,6 @@ LIST at A>: ok
 == off
 no page marked: ok
 P is PRINT: ok
+turned off: P is PRINT: ok
+turned on: the cursor is L: ok
+turned on: P is p: ok

@@ -23,9 +23,13 @@
 
 #define TK_RND		0xa5
 #define TK_USR		0xc0
+#define TK_THEN		0xcb
 #define TK_REM		0xea
 
+#define TV_FLAG		0x5c3c
 #define ERR_SP		0x5c3d
+#define E_PPC		0x5c49
+#define PROG		0x5c53
 #define FLAGS2		0x5c6a
 #define FLAGX		0x5c71
 #define E_LINE		0x5c59
@@ -158,11 +162,53 @@ static int bt_usr_dos(const unsigned char* s, int n) {
 	return (i + 5 == n) || (s[i + 5] < '0') || (s[i + 5] > '9');
 }
 
+// The program line the editor stands on (E_PPC), which EDIT brings down: where its text is,
+// its length to *size, 0 for none
+static int bt_edited(Computer* comp, int* size) {
+	int num = bt_rdw(comp, E_PPC);
+	int adr = bt_rdw(comp, PROG), end = bt_rdw(comp, VARS);
+	while (adr + 4 < end) {
+		int no = (bt_rd(comp, adr) << 8) | bt_rd(comp, adr + 1);
+		int len = bt_rdw(comp, adr + 2);
+		if (no > num) break;
+		if (no == num) {
+			*size = (len < end - adr - 4) ? len : end - adr - 4;
+			return adr + 4;
+		}
+		adr += 4 + len;
+	}
+	*size = 0;
+	return 0;
+}
+
+// The word at w stands in the line e in letters: typed there with the keyword keys, it is a
+// variable's name (pi, ink), and stays one
+static int bt_is_name(const unsigned char* e, int n, const unsigned char* w, int len) {
+	int quote = 0, prev = 0;
+	for (int i = 0; i < n;) {
+		int c = e[i], it = bt_item(e + i, n - i);
+		if (c == '"') quote = !quote;
+		if (!quote && (c == TK_REM)) break;
+		if (!quote && (it == 1) && !bt_letter(prev) && (i + len <= n)
+				&& ((i + len == n) || !bt_letter(e[i + len]))) {
+			int k = 0;
+			while ((k < len) && (bt_up(e[i + k]) == bt_up(w[k]))) k++;
+			if (k == len) return 1;
+		}
+		prev = (it == 1) ? c : 0;
+		i += it;
+	}
+	return 0;
+}
+
 // A line's words made keywords as the 128K's editor makes them: not in strings, not after REM
-// (but for TR-DOS's command there), a space on each side of a word taken away. The new line is
-// never longer. *cur: a place in the line, moved with it
-static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsigned char* o, int* cur) {
+// (but for TR-DOS's command there) nor in an esxDOS dot command, a space on each side of a word
+// taken away. The names of the line e stay. The new line is never longer. *cur: a place in the
+// line, moved with it
+static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsigned char* o, int* cur,
+		const unsigned char* e, int elen) {
 	int m = 0, quote = 0, dos = 0, prev = 0, at = -1;
+	int start = 1;			// where a statement starts: nothing before but the line's number
 	for (int i = 0; i < n;) {
 		if ((at < 0) && (i >= *cur)) at = m;
 		int len = bt_item(s + i, n - i), t = 0;
@@ -180,7 +226,16 @@ static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsi
 				t = c;
 			else if ((bt_letter(c) && !bt_letter(prev)) || (c == '<') || (c == '>'))
 				t = bt_word(tab, s + i, n - i, &len);
+			if (t && (t != c) && bt_letter(c) && bt_is_name(e, elen, s + i, len)) t = 0;
 		}
+		if (start && (c == '.')) {
+			if (at < 0) at = m + ((*cur > i) ? *cur - i : 0);
+			memcpy(o + m, s + i, n - i);
+			m += n - i;
+			break;
+		}
+		if (!quote && (c == ':')) start = 1;
+		else if ((c != ' ') && ((c < '0') || (c > '9'))) start = 0;
 		if (!t) {
 			o[m++] = c;
 			prev = c;
@@ -199,6 +254,7 @@ static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsi
 		}
 		o[m++] = t;
 		prev = 0;
+		start = (t == TK_THEN);
 		if ((t == TK_USR) && bt_usr_dos(s + i, n - i)) dos = 1;
 		if (t == TK_REM) {
 			int k = bt_spaces(s, n, i);
@@ -225,16 +281,19 @@ static void bt_enter_line(Computer* comp) {
 	int top = bt_rdw(comp, STKEND);
 	if ((beg < 0x5cb6) || (lim <= beg) || (top < lim)) return;
 	int max = lim - beg;
-	unsigned char* s = malloc(2 * max);
+	int elen, eadr = bt_edited(comp, &elen);
+	unsigned char* s = malloc(2 * max + elen);
 	if (!s) return;
 	unsigned char* o = s + max;
+	unsigned char* e = o + max;
+	for (int i = 0; i < elen; i++) e[i] = bt_rd(comp, eadr + i);
 	for (int i = 0; i < max; i++) s[i] = bt_rd(comp, beg + i);
 	int n = 0;
 	while ((n < max) && (s[n] != 0x0d)) n += bt_item(s + n, max - n);
 	if (n < max) {
 		int cur = bt_rdw(comp, K_CUR) - beg;
 		int inl = (cur >= 0) && (cur <= n);
-		int m = bt_line(tab, s, n, o, &cur);
+		int m = bt_line(tab, s, n, o, &cur, e, elen);
 		int d = n - m, end = beg + n;
 		if (d || memcmp(s, o, n)) {
 			for (int i = 0; i < m; i++) mem_wr_fast(comp->mem, beg + i, o[i]);
@@ -248,6 +307,16 @@ static void bt_enter_line(Computer* comp) {
 		}
 	}
 	free(s);
+}
+
+// The switch turned by the user: the line drawn again by the ROM (its own sign for a changed
+// mode), so the cursor and the next key are the new way at once. A report shown stays: K mode
+// comes after it by itself
+void btype_redraw(Computer* comp) {
+	if (comp->rzx.play || comp->rzx.rec.on) return;
+	if (!bt_rom(comp) || !bt_editing(comp)) return;
+	int v = bt_rd(comp, TV_FLAG);
+	if (!(v & 0x20)) mem_wr_fast(comp->mem, TV_FLAG, v | 0x08);
 }
 
 void btype_fetch(Computer* comp, int adr) {

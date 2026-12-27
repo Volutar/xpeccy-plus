@@ -7,9 +7,10 @@
 //	keys	a line typed by keywords, the switch off, and by letters, the switch on: the RAM
 //		from the program up to the free memory the same
 //	roms	the same line on every 48 BASIC the clones have
-//	edit	a syntax error corrected, EDIT, CAPS LOCK, INPUT left alone, an RZX recorded
+//	edit	a syntax error corrected, EDIT, CAPS LOCK, INPUT left alone, esxDOS's dot commands,
+//		a variable named as a keyword in a line edited, an RZX recorded
 //	trdos	the A> prompt; REM : after USR 15619
-//	off	the switch off: P is PRINT, the pages not marked
+//	off	the switch off: P is PRINT, the pages not marked; turned with the cursor waiting
 //
 //	basictype-bench ROMDIR [SECTION]
 
@@ -278,6 +279,34 @@ static void t_edit(void) {
 		&& (memRd(comp->mem, a + 3) == 'p'));
 	compDestroy(comp);
 
+	// refused with no esxDOS there, so the line is looked at in the editor
+	static const char* dots[][2] = {{".cd new: print", ".cd new: print\r"}, {"10 .tapein run.tap", "10 .tapein run.tap\r"},
+		{"if a then .ls run", "\xfa" "a\xcb.ls run\r"}, {"cls : .ls new", "\xfb: .ls new\r"}};
+	int ok = 1;
+	for (int i = 0; i < 4; i++) {
+		comp = m48(1);
+		enter(comp, dots[i][0]);
+		for (int k = 0; dots[i][1][k]; k++)
+			if (memRd(comp->mem, rdw(comp, E_LINE) + k) != (unsigned char)dots[i][1][k]) ok = 0;
+		compDestroy(comp);
+	}
+	check("esxDOS dot commands stay", ok);
+
+	comp = m48(0);				// a variable named pi, by keyword keys
+	enter(comp, "10lpi=2");			// LET
+	enter(comp, "20ppi*12345");		// PRINT
+	prog(comp, s, sizeof(s));
+	btype_set(comp, 1);
+	key(comp, "C1");
+	enter(comp, "");
+	prog(comp, t, sizeof(t));
+	check("EDIT keeps a variable's name", !strcmp(s, t) && strstr(s, "f570692a"));
+	enter(comp, "30 rem");
+	enter(comp, "40 print pi");
+	prog(comp, t, sizeof(t));
+	check("a new line has PI", !!strstr(t, "f5a70d"));
+	compDestroy(comp);
+
 	comp = m48(1);
 	comp->rzx.rec.on = 1;
 	key(comp, "p");
@@ -321,6 +350,22 @@ static void t_off(void) {
 	check("no page marked", !((comp->mem->m1trap[0x03] | comp->mem->m1trap[0x10] | comp->mem->m1trap[0x18]) & M1T_BASIC));
 	key(comp, "p");
 	check("P is PRINT", memRd(comp->mem, rdw(comp, E_LINE)) == 0xf5);
+	compDestroy(comp);
+	// turned while the cursor waits: the next key is the new way
+	comp = m48(1);
+	enter(comp, "10 cls");
+	btype_set(comp, 0);
+	btype_redraw(comp);
+	run_frames(comp, 5);
+	key(comp, "p");
+	check("turned off: P is PRINT", memRd(comp->mem, rdw(comp, E_LINE)) == 0xf5);
+	key(comp, "C0");
+	btype_set(comp, 1);
+	btype_redraw(comp);
+	run_frames(comp, 5);
+	check("turned on: the cursor is L", memRd(comp->mem, 0x5c3b) & 0x08);
+	key(comp, "p");
+	check("turned on: P is p", memRd(comp->mem, rdw(comp, E_LINE)) == 'p');
 	compDestroy(comp);
 }
 
