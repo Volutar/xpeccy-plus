@@ -3035,7 +3035,7 @@ void SetupWin::buildDevices() {
 	});
 	leBoot->setMinimumWidth(200);		// as the lists
 	bootRow = fieldPair(leBoot, bootBtn, false);
-	QLabel* bootLab = disk.field(tr("Boot file"), bootRow, tr("A Hobeta file, up to 32 sectors"));
+	QLabel* bootLab = disk.field(tr("Boot file"), bootRow, tr("A BASIC program in a Hobeta file, up to 32 sectors"));
 	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, bootLab]() {
 		bootRow->setEnabled(getRFIData(cbBoot) != TDB_OFF);
 		bootLab->setEnabled(bootRow->isEnabled());

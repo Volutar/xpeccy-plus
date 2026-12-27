@@ -6,6 +6,7 @@
 //	lines	what is not that: RUN "nosuch", LOAD "boot", a program's name with marks in it
 //	show	the boot file's sectors: gone once read, with the head's first step, at a write, an eject
 //		and a reset; at the far cylinder; past what fits
+//	other	drive B, boot files that are none, an RZX being made
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -107,13 +108,13 @@ static void add_file(Floppy* flp, const char* name, char ext, int val) {
 	if (diskCreateFile(flp, f, data, 256) != ERR_OK) failures++;
 }
 
-// a boot file of so many sectors: a BASIC that fits the first, or all of them (a REM after it)
+// a boot file of so many sectors: a BASIC of the first whole ones (a REM after it), 0: a short one
 static void make_boot(int secs, int whole, int val) {
 	unsigned char buf[17 + 64 * 256] = {0};
 	unsigned char* data = buf + 17;
 	int len = program(data, val);
 	if (whole) {
-		int rest = secs * 256 - 4 - len - 4;
+		int rest = whole * 256 - 4 - len - 4;
 		data[len] = 0;
 		data[len + 1] = 30;
 		data[len + 2] = rest & 0xff;
@@ -164,6 +165,7 @@ static void type(Computer* comp, const char* line) {
 	for (; *line; line++) {
 		char k[3] = {*line, 0, 0};
 		if (*line == '"') strcpy(k, "Sp");
+		if (*line == ':') strcpy(k, "Sz");
 		key(comp, k);
 	}
 	key(comp, "E");
@@ -279,7 +281,7 @@ static Computer* shown(int secs, int whole) {
 
 static void show(void) {
 	printf("== show-%s\n", dosrom);
-	Computer* comp = shown(7, 1);
+	Computer* comp = shown(7, 7);
 	is("7 sectors of BASIC", mark(comp), BOOT);
 	check("  all read: gone", !comp->dif->flp[0]->bootLeft);
 	compDestroy(comp);
@@ -317,24 +319,84 @@ static void show(void) {
 	compReset(comp, RES_128);
 	check("  gone with a reset", !comp->dif->flp[0]->bootLeft);
 	compDestroy(comp);
-	comp = shown(12, 1);
+	comp = shown(12, 12);
 	flp = comp->dif->flp[0];
 	is("12 sectors, past the image", mark(comp), BOOT);
 	check("  still there", flp->bootLeft && (flp->trk == flp->bootCyl));
 	flpStep(flp, FLP_BACK);
 	check("  gone with a step", !flp->bootLeft);
 	compDestroy(comp);
-	comp = shown(31, 1);			// TR-DOS reads one past the end
+	comp = shown(31, 31);			// TR-DOS reads one past the end
 	is("31 sectors of BASIC, both sides there", mark(comp), BOOT);
 	compDestroy(comp);
 	comp = shown(32, 0);
 	is("32 sectors, 1 of BASIC", mark(comp), BOOT);
 	check("  the 31 more still there", comp->dif->flp[0]->bootLeft != 0);
 	compDestroy(comp);
-	comp = shown(33, 1);
+	comp = shown(2, 1);			// the DOS reads one past a BASIC that ends its sector
+	is("2 sectors, 1 full of BASIC", mark(comp), BOOT);
+	check("  the other still there", comp->dif->flp[0]->bootLeft == 1 << 10);
+	compDestroy(comp);
+	comp = shown(33, 33);
 	is("33 sectors: the built-in boot", mark(comp), BUILTIN);
 	compDestroy(comp);
-	make_boot(7, 1, BOOT);
+	make_boot(7, 7, BOOT);
+}
+
+// ---- where it does not step in, and drive B
+
+static void other(void) {
+	printf("== other-%s\n", dosrom);
+	Computer* comp = machine();
+	add_file(disk(comp), "one", 'B', 1);
+	Floppy* b = comp->dif->flp[1];
+	disk_new(b, 1);
+	add_file(b, "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_FILE;
+	memWr(comp->mem, MARK, 0);
+	type(comp, "r\"b:boot\"");
+	is("RUN \"b:boot\": B's only program", mark(comp), 2);
+	compDestroy(comp);
+	// boot files that are none
+	FILE* f = fopen(hob, "r+b");
+	fseek(f, 8, SEEK_SET);
+	fputc('C', f);
+	fclose(f);
+	is("a boot file of code: the built-in boot", ran(NULL, 2, "BB", TDB_FILE, 0), BUILTIN);
+	make_boot(7, 7, BOOT);
+	f = fopen(hob, "r+b");
+	fseek(f, 13, SEEK_SET);
+	fputc(7, f);
+	fclose(f);
+	is("a TRD as a boot file: the built-in boot", ran(NULL, 2, "BB", TDB_FILE, 0), BUILTIN);
+	make_boot(7, 7, BOOT);
+	// an RZX being made takes the machine anew at each of the two steps
+	comp = machine();
+	add_file(disk(comp), "one", 'B', 1);
+	add_file(comp->dif->flp[0], "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_FILE;
+	rzx_recording = 1;
+	rzx_rec_touched = 0;
+	int touched = 0;
+	key(comp, "r");
+	keyEntry ent;
+	memset(&ent, 0, sizeof(ent));
+	ent.zxKey[0] = 'E';
+	kbd_press(comp->keyb, &ent);
+	for (int i = 0; (i < 3000000) && (touched < 2); i++) {
+		compExec(comp);
+		if (rzx_rec_touched) touched++;
+		rzx_rec_touched = 0;
+	}
+	rzx_recording = 0;
+	is("a recording told of both steps", touched, 2);
+	compDestroy(comp);
 }
 
 // ---- disk
@@ -384,7 +446,7 @@ int main(int ac, char** av) {
 	if (!f || (fread(own, 1, sizeof(own), f) != sizeof(own))) return 2;
 	fclose(f);
 	tdb_set_builtin(own, sizeof(own));
-	make_boot(7, 1, BOOT);
+	make_boot(7, 7, BOOT);
 	tdb_set_path(hob);
 	const char* roms[] = {"trdos.rom", "trdos504t.rom"};
 	for (int i = 0; i < 2; i++) {
@@ -392,6 +454,7 @@ int main(int ac, char** av) {
 		runs();
 		lines();
 		show();
+		other();
 		same_disk();
 	}
 	return failures ? 1 : 0;

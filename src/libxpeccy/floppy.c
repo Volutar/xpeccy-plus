@@ -467,7 +467,7 @@ static int boot_far(Floppy* flp, const unsigned char* data, int secs) {
 
 // A boot file for the controller to read once, the disk left as it is. dside: the DOS takes the
 // disk for a two-sided one, as a far place needs
-int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int dside) {
+int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int twice, int dside) {
 	if (!flp->insert || (secs < 1)) return -1;
 	if (!flp->bootTrk) flp->bootTrk = (flpTrack*)malloc(2 * sizeof(flpTrack));
 	if (!flp->bootTrk) return -1;
@@ -476,6 +476,7 @@ int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int dside) {
 	flp->bootCyl = far ? BOOT_FAR_CYL : 0;
 	flp->bootGen = flp->gen;
 	flp->bootLeft = far ? ~0u : ((1u << secs) - 1) << 9;
+	flp->bootTwice = (!far && (twice >= 0) && (twice < secs)) ? (1u << (9 + twice)) : 0;
 	flp->bootHere = (flp->trk == flp->bootCyl);
 	return far ? (BOOT_FAR_CYL * 2) << 8 : 9;
 }
@@ -483,10 +484,13 @@ int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int dside) {
 void flp_boot_read(Floppy* flp, int hd, int sec) {
 	if (!flp->bootLeft || (flp->trk != flp->bootCyl)) return;
 	if (flp->bootCyl) return;		// until the head leaves: TR-DOS reads one past a program's end
-	if (hd)
+	if (hd) {
 		flp->bootLeft = 0;		// on to the disk's other side
-	else if ((sec > 0) && (sec < 17))
-		flp->bootLeft &= ~(1u << (sec - 1));
+	} else if ((sec > 0) && (sec < 17)) {
+		unsigned bit = 1u << (sec - 1);
+		if (!(flp->bootTwice & bit)) flp->bootLeft &= ~bit;
+		flp->bootTwice &= ~bit;
+	}
 }
 
 // if path is NULL, insert new unformatted disk

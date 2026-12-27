@@ -91,6 +91,7 @@ typedef struct {
 	int revs;		// revolutions seen: which read of a weak sector is under the head
 	int trklen;		// 12500 HD, 6250 DD
 	unsigned bootLeft;	// track 0: the sectors of bootTrk not yet read, bit 0 sector 1; 0: it is not shown
+	unsigned bootTwice;	// ...and which of them the DOS reads once more than the program
 	unsigned char bootCyl;	// where it is shown: 0 (that side only), or a cylinder past the image
 	unsigned char bootHere;	// the head has been there: gone with the first step off
 	char* path;
@@ -118,7 +119,8 @@ void flp_insert(Floppy*, const char*);
 void flp_eject(Floppy*);
 void flp_take_disk(Floppy* flp, Floppy* disk);
 int flp_trk0(Floppy*);		// the head is at track 0, as the drive's sensor says
-int flp_boot_show(Floppy*, const unsigned char* data, int secs, int dside);	// logical track << 8 | sector it is at, -1: no place
+// twice: a sector (from 0) that is read once for nothing, -1 none. Logical track << 8 | sector it is at, -1: no place
+int flp_boot_show(Floppy*, const unsigned char* data, int secs, int twice, int dside);
 void flp_boot_read(Floppy*, int hd, int sec);	// the controller has read that sector
 void flp_door(Floppy*, int open);	// opened or shut on the disk in, which stays
 int flp_door_open(Floppy*);

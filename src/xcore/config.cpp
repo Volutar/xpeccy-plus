@@ -203,8 +203,6 @@ void conf_init(char* confdir) {
 	conf.rec.abitrate = 192;
 	conf.rec.probeWorks = 0;
 	conf.running = 0;
-	conf.boot = TDB_FILE;
-	conf.bootFile.clear();
 	conf.autorun = AR_ASK;		// asked on the first tape or disk opened
 	conf.tape.rewind = 1;		// a tape that ran out starts over on the next Play or LOAD
 	conf.tape.setNext = 1;
@@ -963,14 +961,16 @@ bool xconf_import(const QString& path) {
 		xlog(XLG_CONF, XLL_ERROR, "%s holds no configuration", path.toLocal8Bit().data());
 		return false;
 	}
-	// the ports, and what FFmpeg is run, with what options, where to and when by itself, are this
-	// computer's to say: kept, whatever the file holds
+	// the ports, the boot file's path, and what FFmpeg is run, with what options, where to and when
+	// by itself, are this computer's to say: kept, whatever the file holds
 	const auto control = conf.control;
 	const auto dezog = conf.dezog;
 	const xRecord rec = conf.rec;
+	const std::string bootFile = conf.bootFile;
 	auto put_back = [&]() {			// ...and in the file's tail, below
 		conf.control = control;
 		conf.dezog = dezog;
+		conf.bootFile = bootFile;
 		conf.rec.ffmpeg = rec.ffmpeg;
 		conf.rec.dir = rec.dir;
 		conf.rec.extra = rec.extra;
@@ -987,6 +987,7 @@ bool xconf_import(const QString& path) {
 	if (part.contains(xconfFile[0])) {
 		part[xconfFile[0]] += QString("\n[GENERAL]\n\ncontrol = %1\nport = %2\ndezog = %3\ndezog.port = %4\n")
 			.arg(YESNO(control.on)).arg(control.port).arg(YESNO(dezog.on)).arg(dezog.port).toLatin1();
+		part[xconfFile[0]] += "boot.file = " + QByteArray(bootFile.c_str()) + "\n";
 		part[xconfFile[0]] += "\n[VIDEO]\n\nrec.ffmpeg = " + QByteArray(rec.ffmpeg.c_str())
 			+ "\nrec.dir = " + rec.dir.c_str()
 			+ "\nrec.extra = " + rec.extra.c_str()
@@ -1005,6 +1006,7 @@ bool xconf_import(const QString& path) {
 	const bool ok = reloadConfig();
 	put_back();
 	if (!ok) return false;
+	boot_apply_options();
 	saveConfig();
 	return true;
 }
@@ -1058,6 +1060,8 @@ void loadConfig() {
 	// a config read again (import, reset) has its own look and knobs, or none
 	conf.vid.shdPreset.clear();
 	conf.netplay.servers.clear();		// a line each
+	conf.boot = TDB_FILE;
+	conf.bootFile.clear();
 	conf.control.on = 0;		// a config from before the key: off, whatever its port
 	look_store_reload();
 	bezel_store_reload();

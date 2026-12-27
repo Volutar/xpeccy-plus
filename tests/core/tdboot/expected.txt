@@ -43,7 +43,14 @@
   31 sectors of BASIC, both sides there: 77: ok
   32 sectors, 1 of BASIC: 77: ok
     the 31 more still there: ok
+  2 sectors, 1 full of BASIC: 77: ok
+    the other still there: ok
   33 sectors: the built-in boot: 99: ok
+== other-trdos.rom
+  RUN "b:boot": B's only program: 2: ok
+  a boot file of code: the built-in boot: 99: ok
+  a TRD as a boot file: the built-in boot: 99: ok
+  a recording told of both steps: 2: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok
@@ -93,7 +100,14 @@
   31 sectors of BASIC, both sides there: 77: ok
   32 sectors, 1 of BASIC: 77: ok
     the 31 more still there: ok
+  2 sectors, 1 full of BASIC: 77: ok
+    the other still there: ok
   33 sectors: the built-in boot: 99: ok
+== other-trdos504t.rom
+  RUN "b:boot": B's only program: 2: ok
+  a boot file of code: the built-in boot: 99: ok
+  a TRD as a boot file: the built-in boot: 99: ok
+  a recording told of both steps: 2: ok
 == disk-trdos504t.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

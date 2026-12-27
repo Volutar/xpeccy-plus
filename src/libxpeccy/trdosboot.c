@@ -29,6 +29,7 @@ static int tdb_ownLen = 0;
 // TR-DOS's variables, and the BASIC's
 #define TRV_NAME	0x5cdd	// the descriptor: name, type, start, length, sectors, sector, track
 #define TRV_BASIC	0x5d0e
+#define TRV_DRIVE	0x5d19	// the default drive
 #define BAS_FLAGS	0x5c3b
 #define BAS_E_LINE	0x5c59
 #define BAS_K_CUR	0x5c5b
@@ -98,11 +99,12 @@ static int tdb_run_line(Computer* comp) {
 	return 0;
 }
 
-// The file: its descriptor's first 13 bytes at buf, its sectors at HOB_HEAD_SIZE. Their number, 0: none
+// The file: its descriptor's first 13 bytes at buf, its sectors at HOB_HEAD_SIZE. Their number,
+// 0: no BASIC program as Hobeta has it (its checksum may be wrong, as TR-DOS tools leave it)
 static int tdb_sectors(const unsigned char* buf, int len) {
-	if (len <= HOB_HEAD_SIZE) return 0;
-	int secs = buf[13] ? buf[13] : buf[14];
-	return (secs <= TDB_MAX_SECS) ? secs : 0;
+	int secs = buf[14];
+	if ((len < HOB_HEAD_SIZE) || (buf[8] != 'B') || buf[13] || (secs < 1) || (secs > TDB_MAX_SECS)) return 0;
+	return (len > HOB_HEAD_SIZE + (secs - 1) * 256) ? secs : 0;
 }
 
 static int tdb_read(unsigned char* buf) {
@@ -115,7 +117,7 @@ static int tdb_read(unsigned char* buf) {
 			fclose(file);
 		}
 		if (secs) return secs;
-		if (!x_runahead) xlog(XLG_FILE, XLL_WARN, "boot file %s: no Hobeta file of 1-%i sectors", tdb_path, TDB_MAX_SECS);
+		if (!x_runahead) xlog(XLG_FILE, XLL_WARN, "boot file %s: no BASIC program in Hobeta of 1-%i sectors", tdb_path, TDB_MAX_SECS);
 		memset(buf, 0, TDB_FILE_MAX);
 	}
 	memcpy(buf, tdb_own, tdb_ownLen);
@@ -152,6 +154,7 @@ static void tdb_missing(Computer* comp) {
 		if ((memRd(comp->mem, TRV_NAME + i) & 0xff) != "boot    B"[i]) return;
 	TRFile cat[128];
 	Floppy* flp = dif->fdc->flp;
+	if (flp->virt && (comp->hw->id == HW_TSLAB)) return;	// TSConf's own disk, whatever is in the drive
 	if (!flp->insert || (diskGetType(flp) != DISK_TYPE_TRD)) return;
 	int file = tdb_run_line(comp) ? tdb_only_program(cat, diskGetTRCatalog(flp, cat)) : -1;
 	if (file >= 0) {
@@ -161,6 +164,7 @@ static void tdb_missing(Computer* comp) {
 		dif->bootAsk = TDB_BOOT;
 	}
 	comp->cpu->flgZ = 1;
+	if (!x_runahead) rzx_rec_touch();	// a playback is not trapped, and the ROM reads a sector on
 }
 
 // the RET goes to adr, the stack under it as TR-DOS's own jump there has it
@@ -175,7 +179,12 @@ static int tdb_plant_boot(Computer* comp) {
 	Floppy* flp = comp->dif->fdc->flp;
 	int secs = tdb_read(buf);
 	int dside = diskGetSectorData(flp, 0, 9, sys, 256) && (sys[0xe3] == 0x16);
-	int place = flp_boot_show(flp, buf + HOB_HEAD_SIZE, secs, dside);
+	// the DOS reads on to the 5th byte after the program, for its autostart line: one more sector
+	// where these end one, and what is in that one is the program's to read
+	int len = buf[9] | (buf[10] << 8);
+	int last = (len + 4) >> 8;
+	int twice = (last > ((len - 1) >> 8)) ? last : -1;
+	int place = flp_boot_show(flp, buf + HOB_HEAD_SIZE, secs, twice, dside);
 	if (place < 0) {
 		if (!x_runahead) xlog(XLG_FILE, XLL_WARN, "boot file: no place for its %i sectors beside this disk", secs);
 		return 0;
@@ -199,8 +208,10 @@ static int tdb_plant_line(Computer* comp, int file) {
 	int adr = start;
 	tdb_wr(comp, adr++, 0xf7);
 	tdb_wr(comp, adr++, '"');
-	if (cat[file].name[1] == ':') {		// "x:" names a drive: the file's own name goes after one
-		tdb_wr(comp, adr++, 'A' + (comp->dif->sys & 3));
+	int drv = comp->dif->sys & 3;
+	// RUN "b:boot"; and "x:" of a name would be a drive
+	if ((cat[file].name[1] == ':') || (memRd(comp->mem, TRV_DRIVE) != drv)) {
+		tdb_wr(comp, adr++, 'A' + drv);
 		tdb_wr(comp, adr++, ':');
 	}
 	for (int i = 0; i < len; i++) {
