@@ -18,9 +18,7 @@ before that point is upstream's history and is not repeated here.
   downloaded from specnext.com. The window offers it on the KS3 and 24.11 on the ZX Spectrum Next,
   and you can pick either on both.
 - **Gamepads on the ZX Spectrum Next**: every button of the Next's joysticks can be set in the
-  Gamepads window, X, Y, Z and MODE too. Pick **Six-button pad** beside the device for a pad such as
-  the 8BitDo M30, and each button presses its own letter. Player 2's Kempston is now the right
-  joystick.
+  Gamepads window, X, Y, Z and MODE too. Player 2's Kempston is now the right joystick.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
@@ -71,6 +69,8 @@ before that point is upstream's history and is not repeated here.
   could also be missing from the dialog's list.
 - **Saving to a full or missing disk** now shows an error and leaves the old file whole. Before,
   Xpeccy+ could say the file was saved, close, and leave it cut short.
+- **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
+  showed the new one while the old one went on playing.
 - **Netplay**:
   - A tape the host records on or edits now changes for the guests too. Before, they were
     disconnected.
