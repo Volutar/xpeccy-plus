@@ -310,17 +310,22 @@ int tapGetBlocksInfo(Tape* tap, TapeBlockInfo* dst) {
 	return cnt;
 }
 
+// a recorded pulse is a few ticks off: the ROM's first of each byte by 3, one after a read of
+// contended memory by more. Each becomes the block's length it is nearest to
 void tapNormSignals(TapeBlock* block) {
-	int low,hi;
-	int i;
-	for (i = 0; i < (int)block->sigCount; i++) {
-		low = block->data[i].size - 3;
-		hi = block->data[i].size + 3;
-		if ((block->plen > low) && (block->plen < hi)) block->data[i].size = block->plen;
-		if ((block->s1len > low) && (block->s1len < hi)) block->data[i].size = block->s1len;
-		if ((block->s2len > low) && (block->s2len < hi)) block->data[i].size = block->s2len;
-		if ((block->len0 > low) && (block->len0 < hi)) block->data[i].size = block->len0;
-		if ((block->len1 > low) && (block->len1 < hi)) block->data[i].size = block->len1;
+	const int lens[] = {block->plen, block->s1len, block->s2len, block->len0, block->len1};
+	for (int i = 0; i < block->sigCount; i++) {
+		const int size = (int)block->data[i].size;
+		int best = -1;
+		int off = block->hasBytes ? size / 20 : 2;	// as tapStoreBlock() tells lengths apart
+		for (int k = 0; k < 5; k++) {
+			const int d = abs(size - lens[k]);
+			if (d <= off) {
+				best = lens[k];
+				off = d;
+			}
+		}
+		if (best >= 0) block->data[i].size = best;
 	}
 }
 
@@ -390,7 +395,7 @@ void tapStoreBlock(Tape* tap) {
 		for (j = 0; j < cnt; j++) {
 			if (siglens[j] > 0) {
 //				printf("%i %i %p %i\n",i,j,tblk->data,tblk->data->size);
-				diff = (tblk->data[i].size - siglens[j]) * 100 / siglens[j];
+				diff = (int)(((long long)tblk->data[i].size - siglens[j]) * 100 / siglens[j]);
 //				printf("%i\n",diff);
 				if ((diff > -5) && (diff < 5)) {
 					same = 1;
@@ -411,7 +416,7 @@ void tapStoreBlock(Tape* tap) {
 	if (cnt == 5) {
 		siglens[5] = siglens[4];
 		siglens[4] = siglens[3];
-		siglens[3] = (siglens[3] > 350) ? SIGN0LEN : SIGN1LEN;
+		siglens[3] = (siglens[3] > (SIGN0LEN + SIGN1LEN) / 2) ? SIGN0LEN : SIGN1LEN;
 		cnt++;
 	}
 	if (xlog_on(XLG_TAPE, XLL_DEBUG)) {	// one record, one line

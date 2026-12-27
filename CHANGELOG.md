@@ -78,6 +78,8 @@ before that point is upstream's history and is not repeated here.
   Xpeccy+ could say the file was saved, close, and leave it cut short.
 - **Saving a disk** no longer loses part of it. A drive set to one side or 40 tracks in Options cut
   DSK, UDI and HFE disks with more, and TRD, UDI and DSK lost tracks past the usual 80 or 84.
+- **Recording to tape**: a TAP saved from the Tape Player now has the bytes the program wrote. Before,
+  every byte of #80 and more could lose its top bit.
 - **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
   showed the new one while the old one went on playing.
 - **Netplay**:
