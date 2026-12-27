@@ -141,9 +141,8 @@ int flp_save_sides(Floppy*);
 int flp_track_blank(Floppy*, int tr);	// nothing on it: every byte 0, as a blank one reads in
 void flp_touch(Floppy*);		// the disk is changed
 int flp_wr_track(Floppy*, int tr);	// a controller is to lay a whole track; 0: not now
-Floppy* flp_copy(const Floppy*);	// the disk in a drive of its own, to be freed by flpDestroy(); NULL: no memory
-Floppy* flp_spare(void);		// ...that drive, empty, its memory in place
-int flp_copy_to(Floppy*, const Floppy*);	// ...and the disk into it; 0: no memory
+Floppy* flp_spare(void);		// a drive to copy a disk to, its memory in place, freed by flpDestroy(); NULL: no memory
+int flp_copy_to(Floppy*, const Floppy*);	// the second one's disk into it; 0: no memory
 int flp_same_sectors(Floppy* a, Floppy* b, int heads);	// the same on each track a is saved to, in any order; heads: in their IDs too
 
 int flp_format_trk(Floppy* flp, int trk, int spt, int slen, char* data);

@@ -94,10 +94,10 @@
   hfe: whole 1, spoiled 0: ok
   tap: ok
   none in: ok
-  trd failed: ok
-  udi failed: ok
-  dsk failed: ok
-  hfe failed: ok
+  trd, after one that did not read: ok
+  udi, after one that did not read: ok
+  dsk, after one that did not read: ok
+  hfe, after one that did not read: ok
 == tape
   two blocks recorded after the file's one: ok
   taken a block at a time: ok
@@ -110,7 +110,12 @@
   not before a second: ok
   written on and on: due at 5000 ms, quiet 0
   the same count: no write: ok
-  none since, none due: ok
+  the format can't hold it, half way: again with the writes over: ok
+  ...and then not till a write: ok
+  not taken: again in 30 s, or after a write: ok
+== state
+  written since: unsaved still: ok
+  saved since: saved still: ok
 == flush
   a sector in: ok
   the image read on beside: ok

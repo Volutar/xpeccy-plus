@@ -11,7 +11,8 @@
 //			the last one's, when the next fails to read
 //	fail/*		a write the host does not take: the old file is whole
 //	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
-//	clock		a second after the last write, five after the first
+//	clock		a second after the last write, five after the first; after a save that failed
+//	state		a state from before a write put back: the disk is unsaved as it was
 //	flush		an image written to and closed: its last sectors by the handle taken before,
 //			and who closes it says so first
 //	image/*		real images, when given: the file built is the disk as read
@@ -39,6 +40,7 @@
 #include "../../../src/xcore/imgwrite.h"
 #include "../../../src/libxpeccy/filetypes/filetypes.h"
 #include "../../../src/libxpeccy/fileout.h"
+#include "../../../src/libxpeccy/xstate.h"
 #include "../../../src/libxpeccy/cpu/Z80/z80.h"
 
 typedef std::vector<unsigned char> bytes;
@@ -80,8 +82,10 @@ static int read_in(int f, Floppy* d, const std::string& path) {
 	return disk_read_by(fmt(f).read, d, path.c_str());
 }
 
-// the image file of a TR-DOS disk in one of the formats, and the drive with it in
-static Floppy* disk_in(int f, std::string* path) {
+// a TR-DOS disk's image in one of the formats, built once
+static const bytes& image_of(int f) {
+	static bytes made[4];
+	if (!made[f].empty()) return made[f];
 	Floppy* d = flpCreate(0, no_irq, nullptr);
 	flp_insert(d, nullptr);
 	trd_format(d);
@@ -95,12 +99,26 @@ static Floppy* disk_in(int f, std::string* path) {
 	}
 	size_t len = 0;
 	unsigned char* img = fmt(f).build(d, &len);
-	*path = dir + "/disk." + fmt(f).ext;
-	put(*path, bytes(img, img + len));
+	made[f].assign(img, img + len);
 	free(img);
+	flpDestroy(d);
+	return made[f];
+}
+
+// its file, and the drive with it in
+static Floppy* disk_in(int f, std::string* path, Floppy* d = nullptr) {
+	if (!d) d = flpCreate(0, no_irq, nullptr);
+	*path = dir + "/disk." + fmt(f).ext;
+	put(*path, image_of(f));
 	read_in(f, d, *path);
 	d->door = 1;
 	return d;
+}
+
+static Floppy* copy_of(const Floppy* d) {
+	Floppy* res = flp_spare();
+	if (!res || !flp_copy_to(res, d)) exit(1);
+	return res;
 }
 
 // a sector as the controller writes it, byte by byte; cut: its first bytes only
@@ -129,7 +147,7 @@ static iwJob job_of(Floppy* d, int f, const std::string& path) {
 	iwJob job;
 	job.format = fmt(f).id;
 	job.path = path;
-	job.disk = flp_copy(d);
+	job.disk = copy_of(d);
 	job.was = d->file;
 	return job;
 }
@@ -176,7 +194,7 @@ static void refused(const char* name, int f, int want, std::function<void(Floppy
 
 static void copy_again(Floppy* d, iwJob* job) {
 	flpDestroy(job->disk);
-	job->disk = flp_copy(d);
+	job->disk = copy_of(d);
 }
 
 static void nine_sectors(Floppy* d, iwJob* job, const std::string&) {
@@ -335,7 +353,7 @@ static void failed_reads() {
 		unsigned char* img = fmt(f).build(d, &len);
 		const bool same = img && (bytes(img, img + len) == old);
 		free(img);
-		printf("  %s failed: %s\n", fmt(f).ext, (err && (same || !d->file.ok)) ? "ok" : "FAIL");
+		printf("  %s, after one that did not read: %s\n", fmt(f).ext, (err && (same || !d->file.ok)) ? "ok" : "FAIL");
 		if (!err || (!same && d->file.ok)) failures++;
 		flpDestroy(d);
 		remove(path.c_str());
@@ -361,6 +379,7 @@ static bool machine(const std::string& roms) {
 	comp_power_on(zx);
 	compReset(zx, RES_DEFAULT);
 	comp_kbd_release(zx);		// BREAK ends a save
+	zx->vid->nodraw = 1;
 	frames(5);
 	return true;
 }
@@ -560,8 +579,40 @@ static void clocks() {
 	printf("  written on and on: due at %lld ms, quiet %d\n", at, c.quiet(at));
 	c.step(999, 20000);
 	check("the same count: no write", (c.step(999, 20900), c.quiet(21000)));
-	c.clear();
-	check("none since, none due", !c.due(100000));
+	// from its due time on, no write or one; when it is due next
+	auto next = [](iwClock k, long long from, unsigned count) {
+		for (long long now = from; now < from + 100000; now += 100) {
+			k.step(count, now);
+			if (k.due(now)) return now - from;
+		}
+		return -1LL;
+	};
+	c = iwClock();
+	c.step(5, 0);
+	c.failed(5, IW_LOSS, false, 5000);
+	check("the format can't hold it, half way: again with the writes over", next(c, 5000, 5) == 1000);
+	c.failed(5, IW_LOSS, true, 6000);
+	check("...and then not till a write", (next(c, 6000, 5) == -1) && (next(c, 6000, 6) == 1000));
+	c.failed(5, IW_FAIL, true, 6000);
+	check("not taken: again in 30 s, or after a write", (next(c, 6000, 5) == 30000) && (next(c, 6000, 6) == 1000));
+}
+
+static void states() {
+	printf("== state\n");
+	std::string path;
+	Floppy* d = disk_in(0, &path, zx->dif->flp[0]);
+	xState* st = xstate_create();
+	bool ok = xstate_save(st, zx) != 0;
+	machine_writes(d, 27, 5, 100);
+	ok = ok && d->changed && xstate_load(st, zx);
+	check("written since: unsaved still", ok && d->changed);
+	d->changed = 1;
+	ok = xstate_save(st, zx) != 0;
+	d->changed = 0;
+	check("saved since: saved still", ok && xstate_load(st, zx) && !d->changed);
+	xstate_destroy(st);
+	flp_eject(d);
+	remove(path.c_str());
 }
 
 extern "C" int sdcWrSector(SDCard*);	// sdcard.c
@@ -674,6 +725,7 @@ int main(int argc, char** argv) {
 	failed_reads();
 	tapes();
 	clocks();
+	states();
 	flushes();
 	images(argc, argv);
 	return failures ? 1 : 0;

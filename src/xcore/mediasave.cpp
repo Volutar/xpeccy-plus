@@ -16,20 +16,14 @@
 #include "../libxpeccy/fileout.h"
 #include "../libxpeccy/xstate.h"
 
-#define MS_RETRY_MS	30000	// after a write the host did not take, or a refusal
 #define MS_STILL_MS	100	// the machine ran on and wrote nothing: no sector is half written
 #define MS_TAPE_PART	0x4000	// a tape's bytes taken in one hold of the machine
 
 struct msSlot {
 	unsigned gen = 0;		// the medium all of this is about
 	unsigned saved = 0;		// its count when its file last had it all
-	unsigned tried = 0;		// ...and when a save last failed
-	bool failed = false;
-	bool lossy = false;		// ...because the format cannot hold it: no use until it changes
-	bool other = false;		// the file is another program's now
 	bool packed = false;		// in an archive
 	bool told = false;
-	long long retryAt = 0;
 	unsigned still = 0;
 	long long stillAt = 0;
 	iwClock clk;
@@ -107,7 +101,6 @@ static QString ms_why(Computer* comp, int slot, bool* quiet) {
 		return (ext == "SCL") ? QString("an SCL keeps only part of a disk") : QString("Xpeccy+ can't write %0 files").arg(ext);
 	}
 	if (!ms_file(comp, slot)->ok) return "its file was not read whole";
-	if (ms_slots[slot].other) return "its file was changed by another program";
 	return QString();
 }
 
@@ -134,16 +127,6 @@ static bool ms_dirty(Computer* comp, int slot) {
 	if ((slot == 4) ? (comp->tape->blkCount < 1) : !comp->dif->flp[slot]->insert) return false;
 	// the count too: a state loaded puts an old `changed` back, not the disk
 	return ms_changed(comp, slot) || (ms_count(comp, slot) != ms_slots[slot].saved);
-}
-
-// not now: again in a while, or a second or five after the next write
-static void ms_later(int slot, unsigned count) {
-	msSlot& s = ms_slots[slot];
-	s.clk.clear();
-	s.failed = true;
-	s.lossy = false;
-	s.tried = count;
-	s.retryAt = ms_now() + MS_RETRY_MS;
 }
 
 // the copy; false: not now, or not a medium the format holds (told by res)
@@ -204,7 +187,7 @@ static void ms_done(Computer* comp) {
 			ms_name(slot).toLocal8Bit().constData(), (int)(ms_jobHeld / 1000), (int)(ms_jobNs / 1000));
 		*ms_file(comp, slot) = ms_job.now;
 		s.saved = ms_jobCount;
-		s.failed = s.lossy = s.told = false;
+		s.clk.bad = s.told = false;
 		emu_lock();
 		if (ms_count(comp, slot) == ms_jobCount) {
 			if (slot == 4) {
@@ -217,17 +200,13 @@ static void ms_done(Computer* comp) {
 		emu_unlock();
 		return;
 	}
-	ms_later(slot, ms_jobCount);
-	s.lossy = (ms_job.res == IW_LOSS);
-	s.other = (ms_job.res == IW_OTHER);
-	bool quiet;
+	s.clk.failed(ms_jobCount, ms_job.res, ms_jobQuiet, ms_now());
 	switch (ms_job.res) {
-		case IW_OTHER: ms_tell(slot, ms_why(comp, slot, &quiet)); break;
+		case IW_OTHER: ms_tell(slot, "its file was changed by another program"); break;
 		case IW_GONE: ms_tell(slot, "its file is gone"); break;
 		case IW_RDONLY: ms_tell(slot, "its file is read-only"); break;
 		case IW_OVER: ms_tell(slot, "its file can't be replaced safely"); break;
 		case IW_LOSS:
-			// half way through a format it may be none that TRD holds, and be one at the end
 			if (ms_jobQuiet) ms_tell(slot, (slot == 4) ? QString("TAP cannot hold a block of it")
 				: QString("%0 cannot hold all of it").arg(QString(iw_format(ms_job.format)->ext).toUpper()));
 			break;
@@ -314,9 +293,12 @@ static void ms_closing(FILE* file, unsigned puts) {
 	if (gone.hnd >= 0) ms_flush.push_back(gone.hnd);
 }
 
+void mediasave_init() {
+	x_image_closing = ms_closing;
+}
+
 static void ms_flush_tick(Computer* comp, long long now, bool all) {
 	std::lock_guard<std::mutex> lock(ms_filesLock);
-	x_image_closing = ms_closing;
 	FILE* file[5];
 	unsigned puts[5];
 	ms_files_now(comp, file, puts);
@@ -369,12 +351,11 @@ QStringList mediasave_tick(Computer* comp, bool running) {
 			s.stillAt = now;
 		}
 		if ((ms_jobSlot >= 0) || !s.clk.due(now)) continue;
-		if (s.failed && (cnt == s.tried) && (s.lossy || (now < s.retryAt))) continue;
 		bool quiet;
 		const QString why = ms_why(comp, slot, &quiet);
 		if (!why.isEmpty()) {
 			if (!quiet) ms_tell(slot, why);
-			ms_later(slot, cnt);
+			s.clk.failed(cnt, IW_FAIL, true, now);
 			continue;
 		}
 		if (!ms_settled(comp, slot, now)) continue;
