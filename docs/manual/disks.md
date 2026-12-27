@@ -95,7 +95,8 @@ the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ starts it anyway wh
 for one, that is when the machine boots from the disk or you enter `RUN` with no name:
 
 - a disk with a single BASIC program starts that program;
-- any other disk starts Xpeccy+'s own boot file, which shows a menu of the disk's files.
+- any other disk starts the boot file. The one that comes with Xpeccy+ shows a menu of the disk's
+  files.
 
 Nothing is written to the disk: the boot file is not in the disk's catalog, and it is not there
 when you save the disk. Any other command works as on a real machine, so `RUN "name"` with a
