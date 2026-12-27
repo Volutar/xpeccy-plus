@@ -129,6 +129,7 @@ void flpWr(Floppy* flp, int hd, unsigned char val) {
 	if (flp->insert && flp->door) {
 		flp->changed = 1;
 		x_media_writes++;
+		if (flp->trk >= flp->wcyls) flp->wcyls = flp->trk + 1;
 		flpTrack* t = &flp->data[(flp->trk << 1) | hd];
 		if (t->nweak || t->raw) flp_track_written(flp, (flp->trk << 1) | hd);
 		t->byte[flp->pos] = val;
@@ -162,6 +163,31 @@ void flp_sync(Floppy* flp, int ns) {
 int flp_wide(Floppy* flp) {
 	if (flp->cyls <= 87) return 0;
 	return (flp->cyls > 128) ? 128 : flp->cyls;
+}
+
+// The image's cylinders whatever the drive is set to, those written past them, and never
+// fewer than the drive's
+int flp_save_cyls(Floppy* flp) {
+	int res = flp->trk80 ? 80 : 40;
+	if (flp->cyls > res) res = flp->cyls;
+	if (flp->wcyls > res) res = flp->wcyls;
+	return (res > 128) ? 128 : res;
+}
+
+int flp_track_blank(Floppy* flp, int tr) {
+	for (int i = 0; i < flp->trklen; i++) {
+		if (flp->data[tr].byte[i]) return 0;
+	}
+	return 1;
+}
+
+// side 1 of a disk in a drive set single-sided is still the disk's
+int flp_save_sides(Floppy* flp) {
+	if (flp->doubleSide) return 2;
+	for (int tr = 1; tr < 256; tr += 2) {
+		if (!flp_track_blank(flp, tr)) return 2;
+	}
+	return 1;
 }
 
 // A drive stops at 86 (43 on a 40-track one); a wide image takes it to its last
@@ -506,6 +532,7 @@ void flp_insert(Floppy* flp, const char* path) {
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = 0;
 	flp->bootLeft = 0;
+	flp->wcyls = 0;
 	flp->hfe = 0;		// an HFE reader says so after this
 	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	if (!path) flpClearDisk(flp);
@@ -526,6 +553,7 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	int cyls = flp->cyls;
 	flp->cyls = disk->cyls;
 	disk->cyls = cyls;
+	flp->wcyls = disk->wcyls;
 	int hfe = flp->hfe;
 	flp->hfe = disk->hfe;
 	disk->hfe = hfe;

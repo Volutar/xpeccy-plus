@@ -335,6 +335,7 @@ int dsk_read(Floppy* flp, const char* name) {
 			} else {
 				dsk_form(flp, tr, secs, sc, gap3);
 			}
+			if ((sc > 0) && (tr < 86 * 2) && (tr / 2 >= flp->cyls)) flp->cyls = tr / 2 + 1;
 			if (ext && (tr < 256) && (pos + rtlen <= len) && !cut)	// saved back as it came, until written
 				flp_keep_raw(flp, tr, buf + pos, (int)rtlen, FLP_RAW_DSK);
 			tr += (sidcnt == 1) ? 2 : 1;
@@ -497,17 +498,16 @@ unsigned char* dsk_build(Floppy* flp, size_t* len) {
 		cpos++;
 		if (isize > 0)
 			tcount = i + 1;
-		if (flp->doubleSide) {
-			isize = dsk_save_track(flp, i, 1, &b);
-			if (isize > 0)
-				ds = 1;
-			buf[cpos] = (isize >> 8) & 0xff;
-			cpos++;
-			if (isize > 0)
-				tcount = i + 1;
-		}
+		isize = dsk_save_track(flp, i, 1, &b);	// a drive set single-sided too: the disk has it
+		if (isize > 0)
+			ds = 1;
+		buf[cpos] = (isize >> 8) & 0xff;
+		cpos++;
+		if (isize > 0)
+			tcount = i + 1;
 	}
-	buf[0x30] = (tcount < 43) ? 42 : 84; // = tcount & 0xff;
+	if (tcount > flp_save_cyls(flp)) tcount = flp_save_cyls(flp);	// laid out by a reader past the disk
+	buf[0x30] = (tcount < 43) ? 42 : (tcount < 85) ? 84 : tcount;
 	buf[0x31] = ds ? 2 : 1;
 	if (!ds) {
 		cpos = 0x36;		// 0x34 doesn't changed

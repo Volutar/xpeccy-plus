@@ -441,6 +441,7 @@ int udi_read(Floppy*, const char*);
 int saveUDI(Computer*,const char*,int);
 // a disk as a UDI file in memory (malloc), every track as it is
 unsigned char* udi_build(Floppy*, size_t* len);
+unsigned char* udi_build_as(Floppy*, int cyls, int sides, size_t* len);	// ...only these
 
 int loadFDI(Computer*,const char*,int);
 int fdi_read(Floppy*, const char*);

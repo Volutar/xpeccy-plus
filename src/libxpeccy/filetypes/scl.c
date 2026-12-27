@@ -74,6 +74,7 @@ int scl_read(Floppy* flp, const char* name) {
 		}
 		// to the end of the cylinder its files end in, as the free count above has it
 		flp->cyls = (scnt + 31) / 32;
+		if (flp->cyls < 80) flp->cyls = 80;
 		flp_insert(flp, name);
 	}
 	fclose(file);

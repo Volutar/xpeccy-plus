@@ -99,6 +99,7 @@ int udi_read(Floppy* flp, const char* name) {
 	} else {
 		tmp = buf[9];			// max track;
 		if (tmp > 127) tmp = 127;	// two sides of 128 fill the drive's 256 tracks
+		diskClear(flp);
 		dbSide = buf[10] ? 1 : 0 ;	// if double side
 		for (int i = 0; i < tmp + 1; i++) {
 			loadUDITrack(flp, file, i, 0);
@@ -118,10 +119,12 @@ int loadUDI(Computer* comp, const char* name, int drv) {
 // The disk as a UDI file, in memory: every track as it is, so a protected disk
 // comes back as it was. NULL if there is no room; free() it.
 unsigned char* udi_build(Floppy* flp, size_t* len) {
+	return udi_build_as(flp, flp_save_cyls(flp), flp_save_sides(flp), len);
+}
+
+unsigned char* udi_build_as(Floppy* flp, int cyls, int sides, size_t* len) {
 	const char sign[] = "UDI!";
 	int bits = (flp->trklen + 7) >> 3;	// the sync mark bit field: 782 for a DD track
-	int cyls = flp_wide(flp);		// all of an image past 86, else the drive's 80 (40)
-	if (!cyls) cyls = flp->trk80 ? 80 : 40;
 	// header, tracks of type + length + bytes + bits (HD ones near 3x DD), crc
 	unsigned char* img = (unsigned char*)malloc(16 + cyls * 2 * (3 + flp->trklen + bits) + 4);
 	unsigned char* dptr = img;
@@ -134,7 +137,7 @@ unsigned char* udi_build(Floppy* flp, size_t* len) {
 	dptr += 8;
 	*(dptr++) = 0x00;			// version
 	*(dptr++) = cyls - 1;			// maximum track number
-	*(dptr++) = flp->doubleSide ? 1 : 0;		// double side (due to floppy property)
+	*(dptr++) = (sides > 1) ? 1 : 0;	// double side
 	*(dptr++) = 0x00;
 	*(dptr++) = 0x00;
 	*(dptr++) = 0x00;
@@ -148,7 +151,7 @@ unsigned char* udi_build(Floppy* flp, size_t* len) {
 		dptr += flp->trklen;
 		getUDIBitField(flp,i,dptr);
 		dptr += bits;
-		if (!flp->doubleSide) i++;		// if single-side skip
+		if (sides < 2) i++;		// if single-side skip
 	}
 	i = dptr - img;
 	putint(bptr, i);

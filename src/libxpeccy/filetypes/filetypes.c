@@ -260,6 +260,7 @@ void trd_format(Floppy* flp) {
 	for (i = 1;i < 168; i++) diskFormTRDTrack(flp,i,buf);
 	memcpy(buf + 0x8e0, trd_8e0, 0x20);
 	diskFormTRDTrack(flp,0,buf);
+	if (!flp->cyls) flp->cyls = 80;
 }
 
 void disk_new(Floppy* flp, int trd) {

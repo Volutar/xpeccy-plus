@@ -76,6 +76,8 @@ before that point is upstream's history and is not repeated here.
   could also be missing from the dialog's list.
 - **Saving to a full or missing disk** now shows an error and leaves the old file whole. Before,
   Xpeccy+ could say the file was saved, close, and leave it cut short.
+- **Saving a disk** no longer loses part of it. A drive set to one side or 40 tracks in Options cut
+  DSK, UDI and HFE disks with more, and TRD, UDI and DSK lost tracks past the usual 80 or 84.
 - **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
   showed the new one while the old one went on playing.
 - **Netplay**:

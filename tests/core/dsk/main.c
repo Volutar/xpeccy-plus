@@ -1535,6 +1535,87 @@ static void write_rules(const char* path) {
 	difDestroy(dif);
 }
 
+// the same 256-byte sectors on each side-track
+static int same_tracks(Floppy* a, Floppy* b, int from, int to) {
+	for (int t = from; t < to; t++) {
+		for (int s = 0; s < 256; s++) {
+			const unsigned char* p = diskGetSectorDataPtr(a, t, s);
+			const unsigned char* q = diskGetSectorDataPtr(b, t, s);
+			if (!p != !q) return 0;
+			if (p && memcmp(p, q, 256)) return 0;
+		}
+	}
+	return 1;
+}
+
+// A disk saved whole whatever the drive is set to: single-sided, 40-track; and one of 81-86
+// cylinders. The disk as read against the file read back
+static void drive_set(const char* tmp) {
+	static const char* ext[] = {"trd", "udi", "hfe", "dsk"};
+	static const struct {int trk80, ds, tracks, sys; const char* name;} set[] = {
+		{1, 1, 160, 100, "80 tracks, two sides"},
+		{1, 0, 160, 100, "80 tracks, one side"},
+		{0, 1, 160, 100, "40 tracks, two sides"},
+		{0, 0, 160, 100, "40 tracks, one side"},
+		{1, 1, 172, 100, "86 cylinders, 80 said"},
+		{0, 0, 172, 100, "86 cylinders, 80 said, 40 tracks, one side"},
+	};
+	char trd[1100], out[1100];
+	unsigned char* img = malloc(0x100000);
+	Computer* c = calloc(1, sizeof(Computer));	// only its drive A
+	c->dif = calloc(1, sizeof(DiskIF));
+	snprintf(trd, sizeof(trd), "%s.trd", tmp);
+	printf("== drive-set\n");
+	for (int i = 0; i < 6; i++) {
+		trd_wide_image(img, set[i].tracks);
+		img[8 * 256 + 0xe1] = 0;
+		img[8 * 256 + 0xe2] = set[i].sys;
+		img[8 * 256 + 0xe5] = (2560 - set[i].sys * 16) & 0xff;
+		img[8 * 256 + 0xe6] = (2560 - set[i].sys * 16) >> 8;
+		write_file(trd, img, set[i].tracks * 0x1000);
+		printf("  %s:", set[i].name);
+		for (int k = 0; k < 4; k++) {
+			Floppy* a = c->dif->flp[0] = flpCreate(0, dummy_irq, NULL);
+			Floppy* b = flpCreate(0, dummy_irq, NULL);
+			a->trk80 = set[i].trk80;
+			a->doubleSide = set[i].ds;
+			snprintf(out, sizeof(out), "%s.set.%s", tmp, ext[k]);
+			trd_read(a, trd);
+			int err = (k == 0) ? saveTRD(c, out, 0) : (k == 1) ? saveUDI(c, out, 0) : (k == 2) ? saveHFE(c, out, 0) : saveDSK(c, out, 0);
+			if (!err) err = (k == 0) ? trd_read(b, out) : (k == 1) ? udi_read(b, out) : (k == 2) ? hfe_read(b, out) : dsk_read(b, out);
+			printf(" %s %s", ext[k], err ? "error" : same_tracks(a, b, 0, set[i].tracks) ? "whole" : "CUT");
+			remove(out);
+			flpDestroy(a);
+			flpDestroy(b);
+		}
+		printf("\n");
+	}
+	// a one-sided image after a two-sided one, read into the drive itself: nothing of the old one left
+	Floppy* f = flpCreate(0, dummy_irq, NULL);
+	size_t len = 0;
+	trd_read(f, trd);
+	unsigned char* u = udi_build(f, &len);
+	Floppy* one = flpCreate(0, dummy_irq, NULL);
+	one->doubleSide = 0;
+	trd_format(one);
+	for (int t = 1; t < 256; t += 2) flpClearTrack(one, t);
+	free(u);
+	u = udi_build(one, &len);
+	snprintf(out, sizeof(out), "%s.set.udi", tmp);
+	write_file(out, u, len);
+	udi_read(f, out);
+	printf("  a one-sided UDI after a two-sided disk: sides in the file %d, side 1 holds a sector: %s\n", u[10] + 1,
+	       diskGetSectorDataPtr(f, 1, 1) ? "yes" : "no");
+	free(u);
+	remove(out);
+	remove(trd);
+	flpDestroy(f);
+	flpDestroy(one);
+	free(c->dif);
+	free(c);
+	free(img);
+}
+
 static void protected_images(const char* tmp) {
 	char path[1100];
 	snprintf(path, sizeof(path), "%s.fdi", tmp);
@@ -2478,6 +2559,7 @@ static int cases(const char* tmp) {
 	cleared(tmp);
 	roundtrip(tmp, "bench");
 	trd_wide(tmp);
+	drive_set(tmp);
 	protected_images(tmp);
 	szx_peek();
 	hfe_cases(tmp, tmp_b);

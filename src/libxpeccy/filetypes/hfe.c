@@ -581,14 +581,6 @@ static void hfe_pad(unsigned char* s, int len, int size, int v3) {
 		s[i] = v3 ? HFE3_NOP : (len >= 2) ? s[len - 2 + ((i - len) & 1)] : 0x55;
 }
 
-// nothing on the track: every byte 0, as a blank one reads in
-static int trk_blank(Floppy* flp, int tr) {
-	for (int i = 0; i < flp->trklen; i++) {
-		if (flp->data[tr].byte[i]) return 0;
-	}
-	return 1;
-}
-
 // a track that goes back as the file's cells: read in from it, not written on
 static int hfe_kept(const flpTrack* t, int keep, int ver) {
 	return keep && t->raw && (t->rawfmt == FLP_RAW_HFE1 + ver - 1);
@@ -601,14 +593,13 @@ static int hfe_enc_fm(int e) {
 // The disk as an HFE file in memory: the version it was read from, v3 when it has
 // weak sectors, v1 when it came from another image. NULL if there is no room; free() it.
 unsigned char* hfe_build(Floppy* flp, size_t* len) {
-	// the drive's 80 (40), or an image's more; an HFE's own count, and any
-	// cylinder past it that something was written on (read in, they were blank)
-	int cyls = flp->trk80 ? 80 : 40;
-	if (flp->cyls > cyls) cyls = flp->cyls;
+	// an HFE's own count, and any cylinder past it that something was written on
+	// (read in, they were blank)
+	int cyls = flp_save_cyls(flp);
 	if (flp->hfe && flp->cyls) {
 		cyls = flp->cyls;
 		for (int tr = 255; tr >= cyls * 2; tr--) {
-			if (!trk_blank(flp, tr)) {
+			if (!flp_track_blank(flp, tr)) {
 				cyls = (tr >> 1) + 1;
 				break;
 			}
@@ -619,14 +610,14 @@ unsigned char* hfe_build(Floppy* flp, size_t* len) {
 	// an HFE's cells and header go back as they came, at its density; at the
 	// other one every track is written anew from its bytes
 	int keep = flp->hfe && ((hfe_le16(flp->hfeHead + 12) > HFE_RATE_MID) == hd);
-	int sides = flp->doubleSide ? 2 : 1;
+	int sides = flp->hfe ? 2 : flp_save_sides(flp);
 	if (flp->hfe) {
 		// an HFE's own sides; one more if something was written on side 1
 		sides = flp->hfeHead[10];
 		for (int i = 0; (sides < 2) && (i < cyls); i++) {
 			flpTrack* t = &flp->data[(i << 1) | 1];
 			if (t->raw && (t->rawfmt >= FLP_RAW_HFE1)) continue;	// as read in
-			if (!trk_blank(flp, (i << 1) | 1)) sides = 2;
+			if (!flp_track_blank(flp, (i << 1) | 1)) sides = 2;
 		}
 	}
 	int ver = flp->hfe ? flp->hfe : 1;

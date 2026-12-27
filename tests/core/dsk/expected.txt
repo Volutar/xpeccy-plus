@@ -165,6 +165,14 @@
   saved: err 0, 729088 bytes, the file then zeros: yes
   FF000: err 0, 128 cylinders, side-track 255 after the file blank: yes
   saved: err 0, 1048576 bytes, the file then zeros: yes
+== drive-set
+  80 tracks, two sides: trd whole udi whole hfe whole dsk whole
+  80 tracks, one side: trd whole udi whole hfe whole dsk whole
+  40 tracks, two sides: trd whole udi whole hfe whole dsk whole
+  40 tracks, one side: trd whole udi whole hfe whole dsk whole
+  86 cylinders, 80 said: trd whole udi whole hfe whole dsk whole
+  86 cylinders, 80 said, 40 tracks, one side: trd whole udi whole hfe whole dsk whole
+  a one-sided UDI after a two-sided disk: sides in the file 1, side 1 holds a sector: no
 == beta-restore-d0
   #D0 20.9 us after #00: track register 3, head at 3
   #D0 1 ms after #00: track register 254, head at 2

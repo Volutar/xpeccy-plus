@@ -71,6 +71,7 @@ int fdi_read(Floppy* flp, const char* name) {
 	} else if ((hd.heads < 1) || (hd.heads > 2)) {
 		err = ERR_FDI_HEAD;
 	} else {
+		diskClear(flp);
 		fseek(file, hd.xSize, SEEK_CUR);
 		int trk, head, sec;
 		int cut = 0;		// the file ended: the tracks before stay

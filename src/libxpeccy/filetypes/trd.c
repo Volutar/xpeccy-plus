@@ -50,6 +50,16 @@ int trd_write(Floppy* flp, const char* name) {
 	if (disksize < flp_wide(flp) * 32) disksize = flp_wide(flp) * 32;
 	if (disksize > TRD_MAX / 0x100) disksize = TRD_MAX / 0x100;	// what loadTRD takes back
 	int tracks = (disksize + 15) / 16;
+	// cylinders past what the system sector says, while they are TR-DOS's: the file had them, or they were written since
+	int whole = 1;
+	for (int cyl = tracks / 2; whole && (cyl < flp_save_cyls(flp)); cyl++) {
+		for (int j = 1; whole && (j < 17); j++)
+			whole = diskGetSectorDataPtr(flp, cyl * 2, j) && diskGetSectorDataPtr(flp, cyl * 2 + 1, j);
+		if (whole) {
+			tracks = (cyl + 1) * 2;
+			disksize = tracks * 16;
+		}
+	}
 
 	// whole tracks, up to a megabyte: on the heap
 	unsigned char* img = malloc(tracks * 16 * 0x100);

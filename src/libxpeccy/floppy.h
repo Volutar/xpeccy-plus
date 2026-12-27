@@ -96,6 +96,7 @@ typedef struct {
 	char* path;
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
+	int wcyls;		// cylinders up to the last one a controller wrote on since the disk went in
 	int hfe;		// the HFE version (1-3) the disk was read from, 0 another image
 	unsigned char hfeHead[0x1a];	// and that file's header: sides, rate, RPM, encodings
 	// A boot file shown to the controller for one load, in no way in data: two sides of one
@@ -132,6 +133,9 @@ void flpPrev(Floppy*,int);
 void flpStep(Floppy*,int);
 int flp_last_cyl(Floppy*);		// the last cylinder the head reaches
 int flp_wide(Floppy*);			// cylinders of an image past 86, else 0
+int flp_save_cyls(Floppy*);		// cylinders and sides a file of the whole disk has to hold
+int flp_save_sides(Floppy*);
+int flp_track_blank(Floppy*, int tr);	// nothing on it: every byte 0, as a blank one reads in
 
 int flp_format_trk(Floppy* flp, int trk, int spt, int slen, char* data);
 void flp_set_interleave(int);
