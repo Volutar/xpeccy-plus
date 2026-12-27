@@ -21,7 +21,6 @@
 
 struct msSlot {
 	unsigned gen = 0;		// the medium all of this is about
-	unsigned saved = 0;		// its count when its file last had it all
 	bool packed = false;		// in an archive
 	bool told = false;
 	unsigned still = 0;
@@ -118,15 +117,13 @@ static void ms_look(Computer* comp, int slot) {
 	if (s.gen == gen) return;
 	s = msSlot();
 	s.gen = gen;
-	s.saved = ms_count(comp, slot);
 	const char* path = media_path(comp, slot);
 	s.packed = path && *path && !media_not_ours(comp, slot) && arc_split(QString::fromLocal8Bit(path));
 }
 
 static bool ms_dirty(Computer* comp, int slot) {
 	if ((slot == 4) ? (comp->tape->blkCount < 1) : !comp->dif->flp[slot]->insert) return false;
-	// the count too: a state loaded puts an old `changed` back, not the disk
-	return ms_changed(comp, slot) || (ms_count(comp, slot) != ms_slots[slot].saved);
+	return ms_changed(comp, slot);
 }
 
 // the copy; false: not now, or not a medium the format holds (told by res)
@@ -186,7 +183,6 @@ static void ms_done(Computer* comp) {
 		xlog(XLG_FILE, XLL_DEBUG, "%s saved automatically: the machine held %i us, written in %i us",
 			ms_name(slot).toLocal8Bit().constData(), (int)(ms_jobHeld / 1000), (int)(ms_jobNs / 1000));
 		*ms_file(comp, slot) = ms_job.now;
-		s.saved = ms_jobCount;
 		s.clk.bad = s.told = false;
 		emu_lock();
 		if (ms_count(comp, slot) == ms_jobCount) {

@@ -98,7 +98,7 @@ typedef struct {
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
 	int wcyls;		// cylinders up to the last one a controller wrote on since the disk went in
-	unsigned writes;	// moves with every change to the disk; a state loaded puts only `changed` back
+	unsigned writes;	// moves with every change to the disk
 	xFileStamp file;	// the file named, as it was when it held the whole disk: read to the end, or saved
 	int hfe;		// the HFE version (1-3) the disk was read from, 0 another image
 	unsigned char hfeHead[0x1a];	// and that file's header: sides, rate, RPM, encodings
