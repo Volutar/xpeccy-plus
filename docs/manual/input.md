@@ -205,13 +205,13 @@ letters too.
 Some things to know:
 
 - A keyword cannot be the name of a variable, as in 128 BASIC: `LET ink=0` is an error. If a
-  program already has such a name, it stays when you edit its line.
+  program already has such a name, it stays when you edit that line under the same number.
 - Words after `REM`, in quotes and in esxDOS commands such as `.cd games` stay as you typed them.
 - The ROM is not changed, and programs and games run as they always do. A program typed this way
   is the same as one typed with keywords, so it loads on a real Spectrum. `INPUT` in a running
   program works as before.
-- If the machine has another ROM instead of the 48 BASIC one, or a changed one, the keys may
-  still type keywords.
+- If the machine has another ROM in place of the 48 BASIC one, or a changed one, the option may
+  have no effect.
 - It is off in netplay and while an RZX recording plays or is being made.
 
 ## Grab Keyboard
