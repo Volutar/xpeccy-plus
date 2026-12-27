@@ -54,7 +54,6 @@ enum {
 
 	ERR_SCL_SIGN,		// scl signature error
 	ERR_SCL_MANY,		// too many files in scl
-	ERR_SCL_CAT,		// can't save scl: the catalog names sectors the disk has not
 
 	ERR_DSK_SIGN,		// dsk signature error
 
@@ -85,7 +84,8 @@ enum {
 	ERR_PZX_SIGN,		// not a pzx: no PZXT block first
 	ERR_PZX_VERSION,	// a pzx of a major version other than 1
 	ERR_HFE_SIGN,		// not an hfe, or a version or layout not read here
-	ERR_CANT_WRITE		// a file could not be written whole: an old one stays (fileout.h)
+	ERR_CANT_WRITE,		// a file could not be written whole: an old one stays (fileout.h)
+	ERR_SCL_CAT		// can't save scl: the catalog names sectors the disk has not
 };
 
 // spg
