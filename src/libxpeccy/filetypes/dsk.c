@@ -111,9 +111,11 @@ static void pen_id(dskPen* p, const dskSec* x) {
 
 // Lay a track out from its sectors. What does not fit takes gap 3 first, then the
 // lead-in; a data field longer than the room left (N 6 and up) runs to the index
-// with no CRC after it, as the Format command leaves one.
-static void dsk_form(Floppy* flp, int tr, dskSec* s, int n, int gap3) {
-	if ((tr < 0) || (tr > 255) || (n < 1)) return;
+// with no CRC after it, as the Format command leaves one. 0: some of the data is not on the track
+static int dsk_form(Floppy* flp, int tr, dskSec* s, int n, int gap3) {
+	if ((tr < 0) || (tr > 255)) return n < 1;
+	if (n < 1) return 1;
+	int fits = 1;
 	dskPen p = {&flp->data[tr], 0, flp->trklen};
 	memset(p.t->byte, 0x4e, TRKLEN_HD);
 	memset(p.t->field, 0, TRKLEN_HD);
@@ -134,7 +136,8 @@ static void dsk_form(Floppy* flp, int tr, dskSec* s, int n, int gap3) {
 		pen_run(&p, 0xfc, 1);
 		pen_run(&p, 0x4e, DSK_GAP1);
 	}
-	for (int i = 0; (i < n) && (p.pos < p.len); i++) {
+	int i;
+	for (i = 0; (i < n) && (p.pos < p.len); i++) {
 		dskSec* x = &s[i];
 		pen_id(&p, x);
 		pen_run(&p, 0x4e, DSK_GAP2);
@@ -144,6 +147,7 @@ static void dsk_form(Floppy* flp, int tr, dskSec* s, int n, int gap3) {
 			int dpos = p.pos;
 			if ((dpos < p.len) && !p.t->map[x->r])
 				p.t->map[x->r] = dpos;
+			if (dpos + x->len > p.len) fits = 0;
 			for (int k = 0; k < x->len; k++)
 				pen_put(&p, x->data[k], del ? 3 : 2);
 			if ((x->copies > 1) && (dpos + x->len <= p.len))
@@ -153,6 +157,7 @@ static void dsk_form(Floppy* flp, int tr, dskSec* s, int n, int gap3) {
 		}
 		pen_run(&p, 0x4e, gap3);
 	}
+	return fits && (i >= n);
 }
 
 int dsk_is_mark(const unsigned char* p, int fe) {
@@ -266,7 +271,8 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 	int tlen = buf[0x32] | (buf[0x33] << 8);
 	int tracks = trkcnt * sidcnt;
 	if (ext && (tracks > 0x100 - 0x34)) tracks = 0x100 - 0x34;	// all the size table holds
-	int all = (sidcnt < 3) && (tracks == trkcnt * sidcnt);		// nothing of the file left out
+	// nothing of the file left out
+	int all = trkcnt && ((sidcnt == 1) || (sidcnt == 2)) && (tracks == trkcnt * sidcnt) && (ext || tlen);
 	long pos = 0x100;
 	int tr = 0;
 	int cut = 0;
@@ -286,7 +292,10 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 			TrackInfBlock* tib = (TrackInfBlock*)(buf + pos + 12);
 			SectorInfBlock* sib = (SectorInfBlock*)tib->sectorInfo;
 			int nsec = tib->secCount;
-			if (nsec > DSK_MAXSEC) nsec = DSK_MAXSEC;	// all the sector info there is
+			if (nsec > DSK_MAXSEC) {	// all the sector info there is
+				nsec = DSK_MAXSEC;
+				all = 0;
+			}
 			long dp = pos + 0x100;
 			int sc;
 			int wn = 0;					// made-up weak reads on this track
@@ -341,8 +350,9 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 			}
 			if ((whole >= 0) && (tr < 256)) {
 				dsk_form_stream(flp, tr, &secs[whole]);
-			} else {
-				dsk_form(flp, tr, secs, sc, gap3);
+				if (most < sc - 1) all = 0;	// past a full turn it is the same again
+			} else if (!dsk_form(flp, tr, secs, sc, gap3)) {
+				all = 0;
 			}
 			if ((sc > 0) && (tr >= 86 * 2)) all = 0;
 			if ((sc > 0) && (tr < 86 * 2) && (tr / 2 >= flp->cyls)) flp->cyls = tr / 2 + 1;
@@ -354,6 +364,7 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 			tr += (sidcnt == 1) ? 2 : 1;
 		}
 	}
+	if ((pos + 0x100 <= len) && !strncmp((char*)buf + pos, "Track-Info\r\n", 12)) all = 0;	// more than the header says
 	free(wbuf);
 	free(buf);
 	flp_insert(flp, name);		// what was read up to a broken track goes in, as before

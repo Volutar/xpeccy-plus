@@ -280,8 +280,8 @@ static void hfe_mark_fields(flpTrack* t, const unsigned char* mark, int len) {
 }
 
 // One side into drive track tr: its bytes and fields, its weak runs, its cells
-// kept. 0: no memory.
-static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, int ver, int fm) {
+// kept. 0: no memory. all: cleared if the track is too long to be there whole
+static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, int ver, int fm, int* all) {
 	int tlen = flp->trklen;
 	unsigned char* trk = (unsigned char*)malloc(HFE_LONG);
 	unsigned char* mark = (unsigned char*)calloc(HFE_LONG, 1);
@@ -311,6 +311,7 @@ static int hfe_put_side(Floppy* flp, int tr, const unsigned char* src, int n, in
 			ok = hfe_fit(trk, mark, got, tlen, keep);
 			hfe_squeeze(mark, keep, got, tlen);
 			int left = hfe_squeeze(trk, keep, got, HFE_LONG);
+			if (left > tlen) *all = 0;
 			xlog(XLG_FILE, XLL_INFO, "HFE: TRK %i is %i bytes: %i kept, its gaps cut short", tr, got, (left < tlen) ? left : tlen);
 		}
 		flpPutTrack(flp, tr, trk, tlen);
@@ -438,7 +439,7 @@ int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 					all = 0;
 					continue;
 				}
-				if (!hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM)))
+				if (!hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM), &all))
 					ok = 0;
 				if (cyl + 1 > cyls) cyls = cyl + 1;
 			}

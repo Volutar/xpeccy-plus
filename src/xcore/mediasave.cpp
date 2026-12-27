@@ -105,7 +105,7 @@ static QString ms_why(Computer* comp, int slot, bool* quiet) {
 	const QFileInfo fi(path);
 	if (!fi.isFile()) return "its file is gone";
 	const unsigned whole = (slot == 4) ? comp->tape->fileGen : comp->dif->flp[slot]->fileGen;
-	if (whole != media_gen(comp, slot)) return "its file was not read whole";
+	if (!whole || (whole != media_gen(comp, slot))) return "its file was not read whole";
 	if (s.other) return "its file was changed by another program";
 	if (!fi.isWritable()) return "its file is read-only";
 	return QString();

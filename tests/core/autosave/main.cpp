@@ -4,6 +4,7 @@
 //			taken is not, and nothing is left beside
 //	refused/*	what the format cannot hold, or a file another program has written since: the
 //			file stays as it is
+//	saveas/*	a disk of one format saved by hand as another goes on into that file
 //	whole/*		a file the reader leaves something of is not taken for the disk's
 //	fail/*		a write the host does not take: the old file is whole
 //	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
@@ -194,6 +195,7 @@ static void heads_zero(Floppy* d, iwJob* job, const std::string&) {
 			t->byte[i + 4] = c >> 8;
 			t->byte[i + 5] = c & 0xff;
 		}
+		flpFillFields(d, tr, 0);	// as the controller leaves it
 	}
 	copy_again(d, job);
 }
@@ -298,8 +300,68 @@ static void add_block(bytes* tap, const bytes& b) {
 	tap->insert(tap->end(), b.begin(), b.end());
 }
 
+// a disk read from one format, saved by hand as another, then written on
+static void save_as() {
+	printf("== saveas\n");
+	for (int f = 0; f < 4; f++) {
+		for (int g = 0; g < 4; g++) {
+			if (f == g) continue;
+			std::string path;
+			Floppy* d = disk_in(f, &path);
+			size_t len = 0;
+			unsigned char* img = fmts[g].build(d, &len);
+			const std::string to = dir + "/as." + fmts[g].ext;
+			const bool put_in = img && (disk_save_img(d, to.c_str(), img, len) == ERR_OK) && (d->fileGen == d->gen);
+			machine_writes(d, 27, 5, 100);
+			iwJob job = job_of(d, g, to);
+			iw_run(&job);
+			const bool ok = put_in && (job.res == IW_OK) && holds(to, g, 27, 5, 100);
+			printf("  %s as %s: result %d, %s\n", fmts[f].ext, fmts[g].ext, job.res, ok ? "ok" : "FAIL");
+			if (!ok) failures++;
+			flpDestroy(d);
+			remove(path.c_str());
+			remove(to.c_str());
+		}
+	}
+}
+
+// a standard DSK of one cylinder and side, its header's counts as given
+static bool dsk_whole(int secs, int trks, int sides, int more = 0) {
+	const std::string path = dir + "/head.dsk";
+	const int tlen = 0x100 + secs * 512;
+	bytes img(0x100 + tlen * (1 + more), 0);
+	memcpy(img.data(), "MV - CPCEMU Disk-File\r\nDisk-Info\r\n", 34);
+	img[0x30] = trks;
+	img[0x31] = sides;
+	img[0x32] = tlen & 0xff;
+	img[0x33] = tlen >> 8;
+	for (int k = 0; k <= more; k++) {
+		unsigned char* t = &img[0x100 + k * tlen];
+		memcpy(t, "Track-Info\r\n", 12);
+		t[0x10] = k;
+		t[0x14] = 2;
+		t[0x15] = secs;
+		t[0x16] = 0x4e;
+		for (int s = 0; s < secs; s++) {
+			t[0x18 + s * 8] = k;
+			t[0x18 + s * 8 + 2] = s + 1;
+			t[0x18 + s * 8 + 3] = 2;
+		}
+	}
+	put(path, img);
+	Floppy* d = flpCreate(0, no_irq, nullptr);
+	const bool res = (dsk_read(d, path.c_str()) == ERR_OK) && (d->fileGen == d->gen);
+	flpDestroy(d);
+	remove(path.c_str());
+	return res;
+}
+
 static void wholes() {
 	printf("== whole\n");
+	check("dsk of 9 sectors a track", dsk_whole(9, 1, 1));
+	check("...of 18: not on the track", !dsk_whole(18, 1, 1));
+	check("...no tracks, no sides in its header", !dsk_whole(9, 0, 1) && !dsk_whole(9, 1, 0));
+	check("...more tracks than it says", !dsk_whole(9, 1, 1, 1));
 	for (int f = 1; f < 4; f++) {		// what a TRD lacks is zeros
 		std::string path;
 		Floppy* d = disk_in(f, &path);
@@ -423,7 +485,7 @@ static void images(int argc, char** argv) {
 			const int err = fmts[f].read(d, path.c_str());
 			iwJob job = job_of(d, f, path);
 			if (!err) iw_run(&job);
-			printf("== image/%s\n  read %d, saved %d\n", name.substr(name.find_last_of("/\\") + 1).c_str(), err, job.res);
+			printf("== image/%s\n  read %d, whole %d, saved %d\n", name.substr(name.find_last_of("/\\") + 1).c_str(), err, d->fileGen == d->gen, job.res);
 			if (err) flpDestroy(job.disk);
 			flpDestroy(d);
 			remove(path.c_str());
@@ -479,6 +541,7 @@ int main(int argc, char** argv) {
 		});
 	else
 		fprintf(stderr, "note: not checked here: a read-only file, as root\n");
+	save_as();
 	wholes();
 	tapes();
 	clocks();

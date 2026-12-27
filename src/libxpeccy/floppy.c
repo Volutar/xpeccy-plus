@@ -683,6 +683,7 @@ static int flp_parts(Floppy* flp, int tr, int heads, flpPart* p, unsigned char* 
 	const flpTrack* t = &flp->data[tr];
 	const int len = flp->trklen;
 	int n = 0;
+	int nom = len;		// the sector's length, as the ID before says: a reader may run its field into the gap
 	unsigned id = 0;
 	memcpy(buf, t->byte, len);
 	memcpy(buf + len, t->byte, len);
@@ -691,6 +692,7 @@ static int flp_parts(Floppy* flp, int tr, int heads, flpPart* p, unsigned char* 
 		if ((k < 1) || (k > 3) || (k == (t->field[i ? i - 1 : len - 1] & 0x0f))) continue;
 		int size = 1;
 		while ((size < len) && ((t->field[(i + size) % len] & 0x0f) == k)) size++;
+		if ((k != 1) && (size > nom)) size = nom;
 		const int at = (i < 4) ? i + len : i;		// the mark before it
 		flpPart* x = &p[n];
 		memset(x, 0, sizeof(*x));
@@ -704,7 +706,10 @@ static int flp_parts(Floppy* flp, int tr, int heads, flpPart* p, unsigned char* 
 			if ((k == 1) && (j == 1) && !heads) continue;
 			x->sum = (x->sum ^ t->byte[(i + j) % len]) * 16777619u;
 		}
-		if (k == 1) id = x->sum;
+		if (k == 1) {
+			id = x->sum;
+			nom = flp_seclen(t->byte[(i + 3) % len]);
+		}
 		x->id = id;
 		n++;
 	}
