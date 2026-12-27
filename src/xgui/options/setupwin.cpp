@@ -1280,7 +1280,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		ui.gridLayout_21->addWidget(cbBasicType, 3, 1);
 		ui.gridLayout_21->addWidget(baNote, 3, 2);
 		connect(cbBasicType, QOverload<int>::of(&QComboBox::currentIndexChanged), baNote, [this, baNote]() {
-			baNote->setText(getRFIData(cbBasicType) ? tr("P types p, and print becomes PRINT at ENTER")
+			baNote->setText(getRFIData(cbBasicType) ? tr("P types p, and words become keywords at Enter")
 				: tr("P types PRINT, as on the Spectrum"));
 		});
 		cbBasicType->addItem(tr("Keywords"), 0);
@@ -2511,13 +2511,13 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 // input
 	comp->mouse->swapButtons = cbSwapButtons->isChecked() ? 1 : 0;
 	comp->mouse->sensitivity = sldSensitivity->value() * 0.001f;
+	conf.kbdBasic = getRFIData(cbBasicType) ? 1 : 0;
 	emu_unlock();
 	QString kmap = ui.keyMapBox->currentData().toString();
 	conf.kmapBymac = (kmap == KMAP_MACHINE) ? 1 : 0;
 	if (!conf.kmapBymac)
 		conf.kmapName = kmap.toUtf8().constData();	// none: the built-in one
 	conf.kbdTyping = getRFIData(ui.typingBox) ? 1 : 0;
-	conf.kbdBasic = getRFIData(cbBasicType) ? 1 : 0;
 	xm_ghost_pick(getRFIData(cbGhost));
 	loadKeys();
 	conf.gpctrl->gameOn = cbPadFiles->isChecked();

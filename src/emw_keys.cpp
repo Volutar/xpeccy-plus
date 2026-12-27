@@ -638,7 +638,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				}
 				break;
 			case XCUT_BASICTYPE:
+				emu_lock();		// the emulation thread reads it
 				conf.kbdBasic = !conf.kbdBasic;
+				emu_unlock();
 				saveConfig();
 				setMessage(conf.kbdBasic ? " BASIC by letters " : " BASIC by keywords ");
 				break;

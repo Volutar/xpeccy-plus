@@ -8,7 +8,7 @@
 //		from the program up to the free memory the same
 //	roms	the same line on every 48 BASIC the clones have
 //	edit	a syntax error corrected, EDIT, CAPS LOCK, INPUT left alone, esxDOS's dot commands,
-//		a variable named as a keyword in a line edited, an RZX recorded
+//		variables named as keywords in the lines edited, a program's own EDITOR call, an RZX recorded
 //	trdos	the A> prompt; REM : after USR 15619
 //	off	the switch off: P is PRINT, the pages not marked; turned with the cursor waiting
 //
@@ -21,10 +21,12 @@
 #include "spectrum.h"
 #include "basictype.h"
 #include "xstate.h"
+#include "filetypes/filetypes.h"
 
 #define PROG	0x5c53
 #define VARS	0x5c4b
 #define E_LINE	0x5c59
+#define WORKSP	0x5c61
 
 static int failures;
 static const char* romdir;
@@ -214,23 +216,22 @@ static void t_keys(void) {
 
 // ---- roms
 
-static const struct {const char* rom; int known;} clones[] = {
-	{"48.rom:0", 1}, {"128-1.rom:0", 1}, {"plus2-1.rom:0", 1}, {"plus3-3.rom:0", 1}, {"plus3-41.rom:3", 1},
-	{"256s-1.rom:0", 1}, {"atm2.rom:0", 1}, {"phoenix.rom:3", 1}, {"prof39f.rom:1", 1}, {"prof444.rom:1", 1},
-	{"profi-bios10.rom:3", 1}, {"tsconf.rom:3", 1}, {"zxevo-fe.rom:7", 1}, {"zxevo-fe.rom:8", 1},
-	{"zxevo-fe.rom:12", 1}, {"robik.rom:0", 1}, {NULL, 0}
+static const char* clones[] = {
+	"48.rom:0", "128-1.rom:0", "plus2-1.rom:0", "plus3-3.rom:0", "plus3-41.rom:3", "256s-1.rom:0", "atm2.rom:0",
+	"phoenix.rom:3", "prof39f.rom:1", "prof444.rom:1", "profi-bios10.rom:3", "tsconf.rom:3", "zxevo-fe.rom:7",
+	"zxevo-fe.rom:8", "zxevo-fe.rom:12", "robik.rom:0", NULL
 };
 
 static void t_roms(void) {
 	printf("== roms\n");
-	for (int i = 0; clones[i].rom; i++) {
-		const char* r[] = {clones[i].rom, NULL};
+	for (int i = 0; clones[i]; i++) {
+		const char* r[] = {clones[i], NULL};
 		Computer* comp = machine("ZX48", r, DIF_NONE, RES_48);
 		btype_set(comp, 1);
 		enter(comp, "10 for n=1 to 9");
 		char s[256];
 		prog(comp, s, sizeof(s));
-		check(clones[i].rom, !strcmp(s, "000a1300eb6e3d310e0000010000cc390e00000900000d"));
+		check(clones[i], !strcmp(s, "000a1300eb6e3d310e0000010000cc390e00000900000d"));
 		compDestroy(comp);
 	}
 	// a byte of the editor changed: a ROM not known, left alone
@@ -301,10 +302,59 @@ static void t_edit(void) {
 	enter(comp, "");
 	prog(comp, t, sizeof(t));
 	check("EDIT keeps a variable's name", !strcmp(s, t) && strstr(s, "f570692a"));
-	enter(comp, "30 rem");
-	enter(comp, "40 print pi");
+	enter(comp, "30 print pi");
 	prog(comp, t, sizeof(t));
 	check("a new line has PI", !!strstr(t, "f5a70d"));
+	compDestroy(comp);
+
+	// the names of the line the editor stands on are not another line's, nor a command's
+	comp = m48(0);
+	enter(comp, "10lcode=5");
+	btype_set(comp, 1);
+	enter(comp, "20 save \"x\" code 1,2");
+	prog(comp, s, sizeof(s));
+	check("CODE in the line after LET code", !!strstr(s, "f8227822af31"));
+	compDestroy(comp);
+
+	comp = m48(0);
+	enter(comp, "10lrun=1");
+	btype_set(comp, 1);
+	enter(comp, "run");
+	check("RUN after LET run", memRd(comp->mem, rdw(comp, VARS)) != 0x80);
+	compDestroy(comp);
+
+	comp = m48(1);
+	enter(comp, "10 rem tapein run.tap");
+	memWr(comp->mem, rdw(comp, PROG) + 4, '.');	// as esxDOS lets it in
+	enter(comp, "10 run");
+	prog(comp, s, sizeof(s));
+	check("a dot command has no names", !strcmp(s, "000a0200f70d"));
+	compDestroy(comp);
+
+	comp = m48(0);
+	enter(comp, "10lpi=2");
+	enter(comp, "k");			// LIST: the editor on no line, EDIT takes the next
+	prog(comp, s, sizeof(s));
+	btype_set(comp, 1);
+	key(comp, "C1");
+	check("LIST, then EDIT: the line is there", memRd(comp->mem, rdw(comp, E_LINE)) != 0x0d);
+	enter(comp, "");
+	prog(comp, t, sizeof(t));
+	check("LIST, then EDIT keeps the name", !strcmp(s, t) && (rdw(comp, E_LINE) + 1 == rdw(comp, WORKSP) - 1));
+	compDestroy(comp);
+
+	// a program calls the EDITOR itself: SET_MIN, CHAN_OPEN 0, EDITOR, the line to #9000
+	static const unsigned char own[] = {0xcd, 0xb0, 0x16, 0x3e, 0x00, 0xcd, 0x01, 0x16, 0xcd, 0x2c, 0x0f,
+		0x2a, 0x59, 0x5c, 0x11, 0x00, 0x90, 0x01, 0x10, 0x00, 0xed, 0xb0, 0xc9};
+	comp = m48(1);
+	enter(comp, "10 randomize usr 32768");
+	for (int i = 0; i < (int)sizeof(own); i++) memWr(comp->mem, 0x8000 + i, own[i]);
+	enter(comp, "run");
+	enter(comp, "p load x");
+	ok = 1;
+	for (int i = 0; i < 9; i++)
+		if (memRd(comp->mem, 0x9000 + i) != (unsigned char)"\xf5 load x\r"[i]) ok = 0;
+	check("a program's own EDITOR call left alone", ok);
 	compDestroy(comp);
 
 	comp = m48(1);
@@ -312,6 +362,15 @@ static void t_edit(void) {
 	key(comp, "p");
 	check("an RZX recorded: P is PRINT", memRd(comp->mem, rdw(comp, E_LINE)) == 0xf5);
 	comp->rzx.rec.on = 0;
+	compDestroy(comp);
+
+	comp = m48(1);				// a recording started at the L cursor
+	enter(comp, "10 cls");
+	ok = !rzx_rec_start(comp);
+	run_frames(comp, 5);
+	key(comp, "p");
+	check("a recording begins in K mode", ok && (memRd(comp->mem, rdw(comp, E_LINE)) == 0xf5));
+	rzx_rec_stop(comp);
 	compDestroy(comp);
 }
 
@@ -354,7 +413,7 @@ static void t_off(void) {
 	// turned while the cursor waits: the next key is the new way
 	comp = m48(1);
 	enter(comp, "10 cls");
-	btype_set(comp, 0);
+	check("the marks changed, once", btype_set(comp, 0) && !btype_set(comp, 0));
 	btype_redraw(comp);
 	run_frames(comp, 5);
 	key(comp, "p");

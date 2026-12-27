@@ -246,7 +246,7 @@ enum {
 #define	PR_VIEW		(1<<14)		// a screen file shown over the machine (MainWin::viewOpen)
 #define	PR_NETLOST	(1<<15)		// netplay: a link was lost; the window says why (emw_netlost.cpp)
 
-#define BASICTYPE_TIP	"Type PRINT as P, R, I, N, T in 48 BASIC; words\nbecome keywords at ENTER. The ROM is not changed."
+#define BASICTYPE_TIP	"Type PRINT as P, R, I, N, T in 48 BASIC. Words\nbecome keywords at Enter. The ROM is not changed."
 
 // conf.kbdGhost, Options > Input > Keyboard: Disabled, Off in Netplay, By machine
 enum {KBG_OFF = 0, KBG_SOLO, KBG_MACHINE};

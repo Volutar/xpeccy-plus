@@ -53,7 +53,6 @@ class xThread : public QThread {
 		// a fetch/IRQ hit that stopped nothing, to be stepped over at this
 		// tickTotal: a cycle can end between the hit and that step
 		long long skipTick = -1;
-		int basicWas = -1;	// conf.kbdBasic as the last cycle had it, -1: no cycle yet
 		long long haltRoom(Computer*);
 		void benchApplyStep(int frame);
 		long long lateNoTick = -(1LL << 62);	// where haltRoom last found the mix may not sample late

@@ -6506,7 +6506,9 @@ void MainWin::keySelected(QAction* act) {
 		return;
 	}
 	if (act->objectName() == "basictype") {
+		emu_lock();		// the emulation thread reads it
 		conf.kbdBasic = act->isChecked() ? 1 : 0;
+		emu_unlock();
 		saveConfig();
 		return;
 	}

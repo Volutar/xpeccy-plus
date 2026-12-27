@@ -1086,13 +1086,11 @@ void xThread::emuCycle(Computer* comp) {
 	conf.snd.fill = 1;
 	xreplay_hold = conf.emu.fast;	// no redraw snapshots of a machine run fast
 	xhost_session_frame_start(comp);	// a machine replaced in a session: the clock goes on
-	// not while the autostart types: its keys are the keyword ones
-	bool alone = !np_active() && !np_sync_on() && !autostart_busy();
-	btype_set(comp, conf.kbdBasic && alone);
-	if (basicWas != conf.kbdBasic) {
-		if ((basicWas >= 0) && alone) btype_redraw(comp);
-		basicWas = conf.kbdBasic;
-	}
+	// BASIC by letters: not in a session, whose machines are the same, nor with an RZX, nor while
+	// the autostart types keyword keys. A state loaded brings its own marks, so its cursor is seen to
+	bool session = np_active() || np_sync_on();
+	bool letters = conf.kbdBasic && !session && !comp->rzx.play && !comp->rzx.rec.on && !autostart_busy();
+	if (btype_set(comp, letters) && !session) btype_redraw(comp);
 	// a stop the redraw ran into (MainWin::renderFrame) is acted on now; its
 	// step's conditions were asked there
 	if (comp->flgBRK)

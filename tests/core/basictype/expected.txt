@@ -146,7 +146,14 @@ INPUT keeps the letters: ok
 esxDOS dot commands stay: ok
 EDIT keeps a variable's name: ok
 a new line has PI: ok
+CODE in the line after LET code: ok
+RUN after LET run: ok
+a dot command has no names: ok
+LIST, then EDIT: the line is there: ok
+LIST, then EDIT keeps the name: ok
+a program's own EDITOR call left alone: ok
 an RZX recorded: P is PRINT: ok
+a recording begins in K mode: ok
 == trdos
 REM : after USR 15619: ok
 REM : alone: ok
@@ -155,6 +162,7 @@ LIST at A>: ok
 == off
 no page marked: ok
 P is PRINT: ok
+the marks changed, once: ok
 turned off: P is PRINT: ok
 turned on: the cursor is L: ok
 turned on: P is p: ok

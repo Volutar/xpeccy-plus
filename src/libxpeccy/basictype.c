@@ -28,7 +28,6 @@
 
 #define TV_FLAG		0x5c3c
 #define ERR_SP		0x5c3d
-#define E_PPC		0x5c49
 #define PROG		0x5c53
 #define FLAGS2		0x5c6a
 #define FLAGX		0x5c71
@@ -58,10 +57,12 @@ static const struct {int adr; const unsigned char* code; int len;} bt_code[] = {
 	{0x18e1, bt_curs, sizeof(bt_curs)},
 };
 
-void btype_set(Computer* comp, int on) {
+int btype_set(Computer* comp, int on) {
+	int was = comp->mem->m1trap[BT_LETTER >> 8] & M1T_BASIC;
 	mem_set_m1trap(comp->mem, BT_LETTER >> 8, M1T_BASIC, on);
 	mem_set_m1trap(comp->mem, BT_ENTER >> 8, M1T_BASIC, on);
 	mem_set_m1trap(comp->mem, BT_CURSOR >> 8, M1T_BASIC, on);
+	return !was != !on;
 }
 
 static int bt_rd(Computer* comp, int adr) {
@@ -90,13 +91,20 @@ static int bt_rom(Computer* comp) {
 }
 
 // A command line edited: the editor's error handler is the one in charge (ED_ERROR), or
-// ED_COPY's (ED_FULL) over it while the line is drawn; FLAGX bit 5 is INPUT's
+// ED_COPY's (ED_FULL) over it while the line is drawn. Over the handler lie the old ERR_SP and
+// where the editor returns: BASIC's main loop or TR-DOS (its RST #20), not a program that calls
+// it. FLAGX bit 5 is INPUT's
 static int bt_editing(Computer* comp) {
 	if (bt_rd(comp, FLAGX) & 0x20) return 0;
 	int sp = bt_rdw(comp, ERR_SP);
-	int hnd = bt_rdw(comp, sp);
-	if (hnd == 0x1167) hnd = bt_rdw(comp, bt_rdw(comp, sp + 2));
-	return hnd == 0x107f;
+	if (bt_rdw(comp, sp) == 0x1167) sp = bt_rdw(comp, sp + 2);
+	if (bt_rdw(comp, sp) != 0x107f) return 0;
+	int ret = bt_rdw(comp, sp + 4);
+	return (ret == 0x12b4) || (ret == 0x3d2f);
+}
+
+static int bt_here(Computer* comp) {
+	return !comp->rzx.play && !comp->rzx.rec.on && bt_rom(comp) && bt_editing(comp);
 }
 
 // ---- the words
@@ -125,14 +133,8 @@ static int bt_word(const unsigned char* tab, const unsigned char* s, int n, int*
 		int i = 0, ok = 1, c;
 		do {
 			c = *p & 0x7f;
-			if (!ok) continue;
-			if (c == ' ') {
-				if ((i < n) && (s[i] == ' ')) i++;
-			} else if ((i < n) && (bt_up(s[i]) == c)) {
-				i++;
-			} else {
-				ok = 0;
-			}
+			if (ok && (i < n) && (bt_up(s[i]) == c)) i++;
+			else if (c != ' ') ok = 0;
 		} while (!(*p++ & 0x80));
 		if (!ok || (i <= *len)) continue;
 		if (bt_letter(c) && (i < n) && bt_letter(s[i])) continue;
@@ -162,12 +164,20 @@ static int bt_usr_dos(const unsigned char* s, int n) {
 	return (i + 5 == n) || (s[i + 5] < '0') || (s[i + 5] > '9');
 }
 
-// The program line the editor stands on (E_PPC), which EDIT brings down: where its text is,
-// its length to *size, 0 for none
-static int bt_edited(Computer* comp, int* size) {
-	int num = bt_rdw(comp, E_PPC);
+// the number a typed line begins with, as the ROM's E_LINE_NO reads it; 0: a direct command
+static int bt_number(const unsigned char* s, int n) {
+	int i = 0, num = 0;
+	while ((i < n) && (s[i] <= ' ')) i += bt_item(s + i, n - i);
+	for (; (i < n) && (s[i] >= '0') && (s[i] <= '9') && (num < 10000); i++)
+		num = num * 10 + s[i] - '0';
+	return num;
+}
+
+// The program's line of that number: where its text is, its length to *size, 0 for none
+static int bt_stored(Computer* comp, int num, int* size) {
 	int adr = bt_rdw(comp, PROG), end = bt_rdw(comp, VARS);
-	while (adr + 4 < end) {
+	*size = 0;
+	while (num && (adr + 4 < end)) {
 		int no = (bt_rd(comp, adr) << 8) | bt_rd(comp, adr + 1);
 		int len = bt_rdw(comp, adr + 2);
 		if (no > num) break;
@@ -177,39 +187,45 @@ static int bt_edited(Computer* comp, int* size) {
 		}
 		adr += 4 + len;
 	}
-	*size = 0;
 	return 0;
 }
 
 // The word at w stands in the line e in letters: typed there with the keyword keys, it is a
 // variable's name (pi, ink), and stays one
 static int bt_is_name(const unsigned char* e, int n, const unsigned char* w, int len) {
-	int quote = 0, prev = 0;
-	for (int i = 0; i < n;) {
-		int c = e[i], it = bt_item(e + i, n - i);
-		if (c == '"') quote = !quote;
-		if (!quote && (c == TK_REM)) break;
-		if (!quote && (it == 1) && !bt_letter(prev) && (i + len <= n)
-				&& ((i + len == n) || !bt_letter(e[i + len]))) {
-			int k = 0;
-			while ((k < len) && (bt_up(e[i + k]) == bt_up(w[k]))) k++;
-			if (k == len) return 1;
+	int quote = 0, prev = 0, start = 1;
+	for (int i = 0, it; i < n; i += it) {
+		int c = e[i];
+		it = bt_item(e + i, n - i);
+		if (it > 1) {
+			prev = 0;
+			continue;
 		}
-		prev = (it == 1) ? c : 0;
-		i += it;
+		if (c == '"') quote = !quote;
+		if (!quote) {
+			if ((c == TK_REM) || (start && (c == '.'))) break;
+			if (!bt_letter(prev) && (i + len <= n) && ((i + len == n) || !bt_letter(e[i + len]))) {
+				int k = 0;
+				while ((k < len) && (bt_up(e[i + k]) == bt_up(w[k]))) k++;
+				if (k == len) return 1;
+			}
+			start = (c == ':') || (c == TK_THEN) || (start && (c == ' '));
+		}
+		prev = c;
 	}
 	return 0;
 }
 
 // A line's words made keywords as the 128K's editor makes them: not in strings, not after REM
 // (but for TR-DOS's command there) nor in an esxDOS dot command, a space on each side of a word
-// taken away. The names of the line e stay. The new line is never longer. *cur: a place in the
-// line, moved with it
+// taken away. The names of the line e, the one it takes the place of, stay. The new line is
+// never longer. *cur: a place in the line, moved with it
 static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsigned char* o, int* cur,
 		const unsigned char* e, int elen) {
 	int m = 0, quote = 0, dos = 0, prev = 0, at = -1;
 	int start = 1;			// where a statement starts: nothing before but the line's number
-	for (int i = 0; i < n;) {
+	int i = 0;
+	while (i < n) {
 		if ((at < 0) && (i >= *cur)) at = m;
 		int len = bt_item(s + i, n - i), t = 0;
 		int c = s[i];
@@ -228,12 +244,7 @@ static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsi
 				t = bt_word(tab, s + i, n - i, &len);
 			if (t && (t != c) && bt_letter(c) && bt_is_name(e, elen, s + i, len)) t = 0;
 		}
-		if (start && (c == '.')) {
-			if (at < 0) at = m + ((*cur > i) ? *cur - i : 0);
-			memcpy(o + m, s + i, n - i);
-			m += n - i;
-			break;
-		}
+		if (start && (c == '.')) break;
 		if (!quote && (c == ':')) start = 1;
 		else if ((c != ' ') && ((c < '0') || (c > '9'))) start = 0;
 		if (!t) {
@@ -258,14 +269,14 @@ static int bt_line(const unsigned char* tab, const unsigned char* s, int n, unsi
 		if ((t == TK_USR) && bt_usr_dos(s + i, n - i)) dos = 1;
 		if (t == TK_REM) {
 			int k = bt_spaces(s, n, i);
-			if (dos && (k < n) && (s[k] == ':')) continue;
-			if (at < 0) at = m + ((*cur > i) ? *cur - i : 0);
-			memcpy(o + m, s + i, n - i);
-			m += n - i;
-			break;
+			if (!dos || (k >= n) || (s[k] != ':')) break;
 		}
 	}
-	*cur = ((at < 0) || (at > m)) ? m : at;
+	// the rest as it is
+	if (at < 0) at = m + ((*cur > i) ? *cur - i : 0);
+	memcpy(o + m, s + i, n - i);
+	m += n - i;
+	*cur = (at > m) ? m : at;
 	return m;
 }
 
@@ -281,23 +292,23 @@ static void bt_enter_line(Computer* comp) {
 	int top = bt_rdw(comp, STKEND);
 	if ((beg < 0x5cb6) || (lim <= beg) || (top < lim)) return;
 	int max = lim - beg;
-	int elen, eadr = bt_edited(comp, &elen);
-	unsigned char* s = malloc(2 * max + elen);
+	unsigned char* s = malloc(2 * max);
 	if (!s) return;
 	unsigned char* o = s + max;
-	unsigned char* e = o + max;
-	for (int i = 0; i < elen; i++) e[i] = bt_rd(comp, eadr + i);
 	for (int i = 0; i < max; i++) s[i] = bt_rd(comp, beg + i);
 	int n = 0;
 	while ((n < max) && (s[n] != 0x0d)) n += bt_item(s + n, max - n);
-	if (n < max) {
+	int elen, eadr = bt_stored(comp, bt_number(s, n), &elen);
+	unsigned char* e = malloc(elen + 1);
+	if (e && (n < max)) {
+		for (int i = 0; i < elen; i++) e[i] = bt_rd(comp, eadr + i);
 		int cur = bt_rdw(comp, K_CUR) - beg;
 		int inl = (cur >= 0) && (cur <= n);
 		int m = bt_line(tab, s, n, o, &cur, e, elen);
 		int d = n - m, end = beg + n;
-		if (d || memcmp(s, o, n)) {
+		if (d) {			// any word made a keyword makes the line shorter
 			for (int i = 0; i < m; i++) mem_wr_fast(comp->mem, beg + i, o[i]);
-			for (int a = end; d && (a < top); a++) mem_wr_fast(comp->mem, a - d, bt_rd(comp, a));
+			for (int a = end; a < top; a++) mem_wr_fast(comp->mem, a - d, bt_rd(comp, a));
 			for (int a = VARS; a <= STKEND; a += 2) {
 				int v = bt_rdw(comp, a);
 				if (v >= end) bt_wrw(comp, a, v - d);
@@ -306,23 +317,22 @@ static void bt_enter_line(Computer* comp) {
 			if (inl) bt_wrw(comp, K_CUR, beg + cur);
 		}
 	}
+	free(e);
 	free(s);
 }
 
-// The switch turned by the user: the line drawn again by the ROM (its own sign for a changed
-// mode), so the cursor and the next key are the new way at once. A report shown stays: K mode
-// comes after it by itself
+// The traps went on or off: the line drawn again by the ROM (its own sign for a changed mode),
+// so the cursor and the next key are the new way at once. A report shown stays: K mode comes
+// after it by itself
 void btype_redraw(Computer* comp) {
-	if (comp->rzx.play || comp->rzx.rec.on) return;
-	if (!bt_rom(comp) || !bt_editing(comp)) return;
+	if (!bt_here(comp)) return;
 	int v = bt_rd(comp, TV_FLAG);
 	if (!(v & 0x20)) mem_wr_fast(comp->mem, TV_FLAG, v | 0x08);
 }
 
 void btype_fetch(Computer* comp, int adr) {
 	if ((adr != BT_LETTER) && (adr != BT_CURSOR) && (adr != BT_ENTER)) return;
-	if (comp->rzx.play || comp->rzx.rec.on) return;
-	if (!bt_rom(comp) || !bt_editing(comp)) return;
+	if (!bt_here(comp)) return;
 	CPU* cpu = comp->cpu;
 	switch (adr) {
 		case BT_LETTER: {		// ADD A,#A5 / RET: what L mode's code gives, less the #A5
