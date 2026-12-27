@@ -96,19 +96,6 @@ void zx_nmi_up(Computer* comp) {
 	}
 }
 
-// the button going down or up (IRQ_NMI, IRQ_NMI_UP)
-void zx_nmi_button(Computer* comp, int down) {
-	comp->nmiKey = down;
-	if (down) {
-		comp->flgNMIRQ = 1;
-		comp->nmiUp = 0;
-		comp->nmiUntil = comp->tickTotal + (long long)(NMI_MIN_FRAMES * comp->vid->nsPerFrame / comp->nsPerTick);
-	} else {
-		if (comp->flgNMIRQ) comp->nmiUp = 1;
-		zx_nmi_up(comp);
-	}
-}
-
 void zx_irq(Computer* comp, int t) {
 	switch(t) {
 		case IRQ_VID_INT:			// frame int start
@@ -142,10 +129,15 @@ void zx_irq(Computer* comp, int t) {
 			comp->cpu->intrq &= ~Z80_INT;
 			break;
 		case IRQ_NMI:				// the button down: zx_sync takes it from here
-			zx_nmi_button(comp, 1);
+			comp->nmiKey = 1;
+			comp->flgNMIRQ = 1;
+			comp->nmiUp = 0;
+			comp->nmiUntil = comp->tickTotal + (long long)(NMI_MIN_FRAMES * comp->vid->nsPerFrame / comp->nsPerTick);
 			break;
 		case IRQ_NMI_UP:
-			zx_nmi_button(comp, 0);
+			comp->nmiKey = 0;
+			if (comp->flgNMIRQ) comp->nmiUp = 1;
+			zx_nmi_up(comp);
 			break;
 	}
 }

@@ -162,14 +162,12 @@ static void nx_ps2_code(Computer* comp, int code, int ext, int rel) {
 	}
 }
 
-static int nx_ps2_down(Computer* comp, int k) {
-	return (comp->keyb->nxDown[k >> 3] >> (k & 7)) & 1;
-}
-
 // NR 10 b1:0: DRIVE and NMI while they are down, by F10 and F9 or the NMI button of the
 // window (zxnext.vhd 5924, zxnext_top_issue5.vhd 2355)
 int nx_board_buttons(Computer* comp) {
-	return (nx_ps2_down(comp, NX_PS2_F10) << 1) | nx_ps2_down(comp, NX_PS2_F9) | (comp->flgNMIRQ ? 1 : 0);
+	Keyboard* kbd = comp->keyb;
+	int drive = (kbd->nxDown[NX_PS2_F10 >> 3] >> (NX_PS2_F10 & 7)) & 1;
+	return (drive << 1) | ((kbd->nxNmiDown || comp->flgNMIRQ) ? 1 : 0);
 }
 
 // a host key's set 2 bytes, first in the low byte: E0 prefixes the code after it

@@ -276,7 +276,6 @@ int zx_dev_wr(Computer*, int, int);
 int zx_dev_rd(Computer*, int, int*);
 int zx_dev_rd_bus(Computer*, int, int*);
 void zx_irq(Computer*, int);
-void zx_nmi_button(Computer*, int down);
 void zx_nmi_up(Computer*);
 // a divMMC can sit on this machine's edge connector (the Sinclair models)
 int hw_takes_divmmc(const HardWare*);

@@ -1185,11 +1185,11 @@ static void nx_irq(Computer* comp, int t) {
 			zx_nmi_up(comp);
 			break;
 		case IRQ_NMI:
-			zx_nmi_button(comp, 1);		// down for NR 10
+			zx_irq(comp, t);		// down for NR 10
 			nx_nmi_raise(comp, 1, 0);	// the NMI key: the M1 button (F9), the Multiface's
 			break;
 		case IRQ_NMI_UP:
-			zx_nmi_button(comp, 0);
+			zx_irq(comp, t);
 			break;
 		case IRQ_RZX_INT:		// a recording's frame ends (a seek): the Next raises its INTs itself
 			rzx_frame_end(comp);
@@ -1552,7 +1552,8 @@ static void nx_hard_reset(Computer* comp);
 // 5871-5882). The ray stands at the start of T3 when the read is made.
 static long long nx_rd_t;
 
-// the FPGA's temperature, steady: 43.8 C, a real KS3's minimum, as the XADC gives it, T = code * 503.975 / 65536 - 273.15 (UG480)
+// the FPGA's temperature, steady: 43.8 C, the lowest a real KS3 showed, as the XADC
+// gives it: T = code * 503.975 / 65536 - 273.15 (UG480)
 #define NX_XADC_TEMP	0xa100
 
 static int nx_nr_read(Computer* comp, int r) {
@@ -3127,8 +3128,8 @@ static void nx_reset(Computer* comp) {
 		cpu_set_type(comp->cpu, "Z80N");
 	comp->cpu->xnextreg = nx_xnextreg;
 	comp->cpu->xinta = nx_inta;
-	// the core takes no soft reset in config mode (zxnext.vhd 6370): the hard one is the way
-	// out, and it loads the ROMs again, which a program there may have written over
+	// config mode takes no soft reset from the button (zxnext.vhd 6370): a hard one, which
+	// loads the ROMs again too
 	if (NX.powered && NX.configMode && !next_reset_open) {
 		NX.powered = 0;
 		NX.firmware = 1;
