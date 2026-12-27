@@ -634,11 +634,17 @@ Floppy* flp_copy(const Floppy* src) {
 		free(flp);
 		return NULL;
 	}
-	*flp = *src;
-	flp->xirq = flp_no_irq;
-	flp->xptr = NULL;
+	// the disk's own, not the drive's
+	flp->trk80 = src->trk80;
+	flp->doubleSide = src->doubleSide;
+	flp->insert = src->insert;
+	flp->protect = src->protect;
+	flp->trklen = src->trklen;
+	flp->cyls = src->cyls;
+	flp->wcyls = src->wcyls;
+	flp->hfe = src->hfe;
+	memcpy(flp->hfeHead, src->hfeHead, sizeof(flp->hfeHead));
 	flp->path = src->path ? strdup(src->path) : NULL;
-	flp->data = data;
 	for (int i = 0; i < 256; i++) {
 		const flpTrack* t = &src->data[i];
 		memcpy(data[i].byte, t->byte, src->trklen);
