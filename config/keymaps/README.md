@@ -34,7 +34,9 @@ Enter, `C` for Caps Shift, `S` for Symbol Shift, and a literal space for Space.
 
 A joystick binding is `J` plus a direction instead of a Spectrum key: `JU`,
 `JD`, `JL`, `JR` for the four directions, `JF` for fire, `J2`..`J4` for the
-extra buttons. Append `*` (`JF*`) to bind the second joystick.
+extra buttons. On the ZX Spectrum Next, `J2`, `J3` and `J4` are C, A and START, and
+`JX`, `JY`, `JZ` and `JM` are X, Y, Z and MODE. Append `*` (`JF*`) to bind the second
+joystick.
 
 ## Note on modifiers
 
