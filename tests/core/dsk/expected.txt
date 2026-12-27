@@ -173,6 +173,16 @@
   86 cylinders, 80 said: trd whole udi whole hfe whole dsk whole
   86 cylinders, 80 said, 40 tracks, one side: trd whole udi whole hfe whole dsk whole
   a one-sided UDI after a two-sided disk: sides in the file 1, side 1 holds a sector: no
+== scl-save
+  two files and an erased one: saved, the file written, the disk saved: ok
+  ...10281 bytes, its files' sectors in order: ok
+  a file past the last track: catalog damaged, the file as it was, the disk changed: ok
+  a sector past 16: catalog damaged, the file as it was, the disk changed: ok
+  a file to the last track there may be: catalog damaged, the file as it was, the disk changed: ok
+  128 files of 255 sectors: catalog damaged, the file as it was, the disk changed: ok
+  a catalog of E5: catalog damaged, the file as it was, the disk changed: ok
+  a blank disk: not TR-DOS, the file as it was, the disk changed: ok
+  a +3 disk: not TR-DOS, the file as it was, the disk changed: ok
 == beta-restore-d0
   #D0 20.9 us after #00: track register 3, head at 3
   #D0 1 ms after #00: track register 254, head at 2

@@ -54,6 +54,7 @@ enum {
 
 	ERR_SCL_SIGN,		// scl signature error
 	ERR_SCL_MANY,		// too many files in scl
+	ERR_SCL_CAT,		// can't save scl: the catalog names sectors the disk has not
 
 	ERR_DSK_SIGN,		// dsk signature error
 

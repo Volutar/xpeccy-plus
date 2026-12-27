@@ -1616,6 +1616,96 @@ static void drive_set(const char* tmp) {
 	free(img);
 }
 
+// Save as SCL: a file there already, the disk's own changes, what is said
+static void scl_try(Computer* c, const char* out, const char* name, int want) {
+	static const unsigned char old[5] = "older";
+	Floppy* flp = c->dif->flp[0];
+	long len = 0;
+	write_file(out, old, 5);
+	flp->changed = 1;
+	int err = saveSCL(c, out, 0);
+	unsigned char* p = file_load(out, 1, 1 << 24, &len);
+	int kept = p && (len == 5) && !memcmp(p, old, 5);
+	printf("  %s: %s, the file %s, the disk %s: %s\n", name, (err == ERR_NOTRD) ? "not TR-DOS" : (err == ERR_SCL_CAT) ? "catalog damaged" : err ? "error" : "saved",
+		kept ? "as it was" : "written", flp->changed ? "changed" : "saved", ((err == want) && (kept == !!err) && (flp->changed == !!err)) ? "ok" : "FAIL");
+	free(p);
+}
+
+static void scl_cases(const char* tmp) {
+	char trd[1100], out[1100];
+	unsigned char* img = calloc(1, 0xa0000);
+	Computer* c = calloc(1, sizeof(Computer));	// only its drive A
+	c->dif = calloc(1, sizeof(DiskIF));
+	Floppy* f = c->dif->flp[0] = flpCreate(0, dummy_irq, NULL);
+	snprintf(trd, sizeof(trd), "%s.trd", tmp);
+	snprintf(out, sizeof(out), "%s.cat.scl", tmp);
+	printf("== scl-save\n");
+	// two files and an erased one between them; the sectors of each hold its number
+	for (int i = 0; i < 3; i++) {
+		unsigned char* e = img + i * 16;
+		memcpy(e, "file0   C", 9);
+		e[4] += i;
+		if (i == 1) e[0] = 1;
+		e[13] = 20;
+		e[14] = (i * 20) & 15;
+		e[15] = 1 + ((i * 20) >> 4);
+		memset(img + 0x1000 + i * 20 * 256, 0x11 * (i + 1), 20 * 256);
+	}
+	img[0x8e2] = 5;
+	img[0x8e4] = 3;
+	img[0x8e7] = 0x10;
+	write_file(trd, img, 0xa0000);
+	trd_read(f, trd);
+	scl_try(c, out, "two files and an erased one", ERR_OK);
+	long len = 0;
+	unsigned char* p = file_load(out, 1, 1 << 24, &len);
+	int good = p && (len == 9 + 2 * 14 + 40 * 256 + 4) && !memcmp(p, "SINCLAIR\2file0   C", 18) && (p[9 + 14 + 4] == '2');
+	for (int i = 0; good && (i < 40 * 256); i++) good = p[37 + i] == ((i < 20 * 256) ? 0x11 : 0x33);
+	printf("  ...%ld bytes, its files' sectors in order: %s\n", len, good ? "ok" : "FAIL");
+	free(p);
+	static const struct {const char* name; int at, val, want;} bad[] = {
+		{"a file past the last track", 15, 250, ERR_SCL_CAT},
+		{"a sector past 16", 14, 200, ERR_SCL_CAT},
+		{"a file to the last track there may be", 15, 255, ERR_SCL_CAT},
+	};
+	for (int i = 0; i < 3; i++) {
+		unsigned char was = img[bad[i].at];
+		img[bad[i].at] = bad[i].val;
+		write_file(trd, img, 0xa0000);
+		trd_read(f, trd);
+		scl_try(c, out, bad[i].name, bad[i].want);
+		img[bad[i].at] = was;
+	}
+	unsigned char* cat = malloc(0x800);
+	memcpy(cat, img, 0x800);
+	for (int i = 0; i < 128; i++) {
+		memcpy(img + i * 16, cat, 16);
+		img[i * 16 + 13] = 255;
+	}
+	write_file(trd, img, 0xa0000);
+	trd_read(f, trd);
+	scl_try(c, out, "128 files of 255 sectors", ERR_SCL_CAT);
+	memset(img, 0xe5, 0x800);
+	write_file(trd, img, 0xa0000);
+	trd_read(f, trd);
+	scl_try(c, out, "a catalog of E5", ERR_SCL_CAT);
+	diskClear(f);
+	flp_insert(f, NULL);
+	scl_try(c, out, "a blank disk", ERR_NOTRD);
+	char* sec = malloc(9 * 512);
+	memset(sec, 0xe5, 9 * 512);
+	for (int t = 0; t < 80; t++) flp_format_trk(f, t, 9, 512, sec);
+	scl_try(c, out, "a +3 disk", ERR_NOTRD);
+	remove(out);
+	remove(trd);
+	flpDestroy(f);
+	free(sec);
+	free(cat);
+	free(c->dif);
+	free(c);
+	free(img);
+}
+
 static void protected_images(const char* tmp) {
 	char path[1100];
 	snprintf(path, sizeof(path), "%s.fdi", tmp);
@@ -2560,6 +2650,7 @@ static int cases(const char* tmp) {
 	roundtrip(tmp, "bench");
 	trd_wide(tmp);
 	drive_set(tmp);
+	scl_cases(tmp);
 	protected_images(tmp);
 	szx_peek();
 	hfe_cases(tmp, tmp_b);

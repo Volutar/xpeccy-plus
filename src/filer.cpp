@@ -1371,6 +1371,7 @@ static xFilerError err_tab[] = {
 	{ERR_HOB_CANT, "Can't add file to disk"},
 	{ERR_SCL_SIGN, "Wrong SCL signature"},
 	{ERR_SCL_MANY, "Too many files in SCL"},
+	{ERR_SCL_CAT, "The disk's catalog is damaged. Save this disk as TRD"},
 	{ERR_RAW_LONG, "File is too big"},
 	{ERR_DSK_SIGN, "Wrong DSK signature"},
 	{ERR_DSK_WIDE, "DSK holds 86 cylinders at most. Save this disk as TRD or UDI"},
