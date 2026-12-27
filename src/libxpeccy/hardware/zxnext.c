@@ -1184,7 +1184,11 @@ static void nx_irq(Computer* comp, int t) {
 			}
 			break;
 		case IRQ_NMI:
+			nx_nmi_button(comp, 1);
 			nx_nmi_raise(comp, 1, 0);	// the NMI key: the M1 button (F9), the Multiface's
+			break;
+		case IRQ_NMI_UP:
+			nx_nmi_button(comp, 0);
 			break;
 		case IRQ_RZX_INT:		// a recording's frame ends (a seek): the Next raises its INTs itself
 			rzx_frame_end(comp);
@@ -1562,7 +1566,7 @@ static int nx_nr_read(Computer* comp, int r) {
 		case 0x0b: return nr[0x0b] & 0xb1;
 		case 0x0e: return 0x03;			// sub version
 		case 0x0f: return comp->hw->board;	// issue 2: 0, issue 5: 3
-		case 0x10: return nr[0x10] & 0x7c;
+		case 0x10: return (nr[0x10] & 0x7c) | nx_board_buttons(comp);
 		case 0x11: return nr[0x11] & 7;
 		case 0x12: case 0x13: return nr[r] & 0x7f;
 		case 0x18: case 0x19: case 0x1a: case 0x1b:

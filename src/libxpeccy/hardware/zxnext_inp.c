@@ -98,6 +98,7 @@ void nx_inp_nr(Computer* comp, int r, int v) {
 
 #define NX_PS2_F9	0x01		// the NMI button's line (ps2_keyb.vhd 119-141)
 #define NX_PS2_F10	0x09		// the DRIVE button's
+#define NX_PS2_M1	0x11f		// E0 1F, the NMI line's other code: the NMI button of the window
 #define NX_BUTTON_SHORT	28000000LL	// CLK_28: a button let go within a second (zxnext_top_issue2.vhd 1962)
 
 // One code taken (ps2_keyb.vhd): the typematic repeat of a make is dropped, CAPS
@@ -160,6 +161,21 @@ static void nx_ps2_code(Computer* comp, int code, int ext, int rel) {
 		if (((d & 7) >= 5) && !kbd->nxScan)
 			kbd->nxScan = 1;		// an extended key: the scan commits it at the next step
 	}
+}
+
+static int nx_ps2_down(Computer* comp, int k) {
+	return (comp->keyb->nxDown[k >> 3] >> (k & 7)) & 1;
+}
+
+// NR 10 b1:0: DRIVE and NMI while they are down (zxnext.vhd 6106, zxnext_top_issue5.vhd 2357)
+int nx_board_buttons(Computer* comp) {
+	return (nx_ps2_down(comp, NX_PS2_F10) << 1) | nx_ps2_down(comp, NX_PS2_F9) | nx_ps2_down(comp, NX_PS2_M1);
+}
+
+void nx_nmi_button(Computer* comp, int down) {
+	unsigned char* d = &comp->keyb->nxDown[NX_PS2_M1 >> 3];
+	int bit = 1 << (NX_PS2_M1 & 7);
+	*d = down ? (*d | bit) : (*d & ~bit);
 }
 
 // a host key's set 2 bytes, first in the low byte: E0 prefixes the code after it
