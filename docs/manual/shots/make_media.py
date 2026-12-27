@@ -61,10 +61,16 @@ def make_tap():
     return out
 
 
-def make_trd():
+# a disk of many programs and no boot, for the file menu
+PROGRAMS = [(name, "B", 0, basic(), 10) for name in (
+    "adder", "calendar", "cards", "clock", "colors", "copier", "diary", "drums", "fonts", "graph",
+    "hangman", "keys", "maze", "music", "notes", "painter", "phones", "puzzle", "snake", "stars")]
+
+
+def make_trd(files=FILES, label=b"MANUAL  "):
     disk = bytearray(80 * 2 * 16 * 256)
     track, sector = 1, 0
-    for i, (name, ext, kind, data, p1) in enumerate(FILES):
+    for i, (name, ext, kind, data, p1) in enumerate(files):
         secs = (len(data) + 255) // 256
         entry = name.ljust(8).encode("ascii") + ext.encode("ascii")
         entry += struct.pack("<HH", p1 if ext != "B" else len(data), len(data))
@@ -80,10 +86,10 @@ def make_trd():
     disk[info + 0xE1] = sector
     disk[info + 0xE2] = track
     disk[info + 0xE3] = 0x16                    # 80 tracks, two sides
-    disk[info + 0xE4] = len(FILES)
+    disk[info + 0xE4] = len(files)
     disk[info + 0xE5:info + 0xE7] = struct.pack("<H", 159 * 16 - used)
     disk[info + 0xE7] = 0x10                    # TR-DOS
-    disk[info + 0xF5:info + 0xFD] = b"MANUAL  "
+    disk[info + 0xF5:info + 0xFD] = label
     return bytes(disk)
 
 
@@ -132,6 +138,7 @@ def main(out):
     out.mkdir(parents=True, exist_ok=True)
     (out / "demo.tap").write_bytes(make_tap())
     (out / "demo.trd").write_bytes(make_trd())
+    (out / "programs.trd").write_bytes(make_trd(PROGRAMS, b"PROGRAMS"))
     with zipfile.ZipFile(out / "demo.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in (("Demo - Side A.tap", make_tap()), ("Demo - Side B.tap", make_tap()),
                            ("Demo.trd", make_trd())):

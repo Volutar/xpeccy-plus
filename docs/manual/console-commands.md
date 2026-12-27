@@ -396,8 +396,9 @@ Each of them does what its [hotkey](hotkeys.md) does.
 |---|---|---|---|
 | `disk.fast` | yes, no | Fast disk access | host |
 | `disk.interleave` | 1-8 | Sector interleave of new TR-DOS disks | host |
-| `disk.boot` | `off`, `file` | What a TR-DOS disk with no boot file starts |  |
+| `disk.boot` | `off`, `file`, `menu` | What a TR-DOS disk with no boot file starts |  |
 | `disk.boot.file` | text | Boot file, or empty for boot.$B in the config folder | this computer |
+| `disk.boot.color` | text | Color of the TR-DOS file menu, as #rrggbb |  |
 
 ### Disk and tape files
 
