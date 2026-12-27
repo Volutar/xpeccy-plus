@@ -32,7 +32,7 @@ typedef struct {
 
 // what the slots hold in the machine: put back with the machine on a rollback
 typedef struct {
-	unsigned char joy[NP_SLOTS][2];		// XJ_* contacts down
+	unsigned short joy[NP_SLOTS][2];	// XJ_* contacts down
 	unsigned char mbtn[NP_SLOTS];		// mouse buttons down: left 1, right 2, middle 4
 } npMach;
 
@@ -75,7 +75,7 @@ typedef struct {
 	int flags[NPT_KEYS];		// NPK_RAW, NPK_GRAB as it went down
 	int keys;
 	unsigned char rows[8];
-	unsigned char joy[2];
+	unsigned short joy[2];
 	unsigned char mbtn;
 	unsigned char nmi;
 } npTrack;

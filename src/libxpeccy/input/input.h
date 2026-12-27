@@ -82,6 +82,13 @@ enum {
 #define XJ_BUT2		(1<<5)
 #define XJ_BUT3		(1<<6)
 #define XJ_BUT4		(1<<7)
+// the ZX Spectrum Next's pads only; there the eight above are R L D U B C A START
+#define XJ_Y		(1<<8)
+#define XJ_Z		(1<<9)
+#define XJ_X		(1<<10)
+#define XJ_MODE		(1<<11)
+#define XJ_NEXT		0xf00		// these four
+#define XJ_ALL		0xfff		// every contact
 #define XJ_JOYB		(1<<20)
 typedef struct {
 	unsigned used:1;

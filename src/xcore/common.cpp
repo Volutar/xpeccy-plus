@@ -110,6 +110,8 @@ void x_nxrow(Keyboard* kbd, int row, int col, int press) {
 }
 
 void x_joy(Computer* comp, Joystick* joy, int mask, int press) {
+	// Only the Next reads these four. Held on another machine, they would make an older build's checksum differ
+	if (press && (comp->hw->id != HW_ZXNEXT)) mask &= ~XJ_NEXT;
 	if (np_active()) {
 		np_in_joy((joy == comp->joyb) ? 1 : 0, mask, press);
 	} else if (press) {

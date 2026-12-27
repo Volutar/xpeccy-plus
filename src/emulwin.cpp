@@ -1428,7 +1428,7 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 		ev.state = st;
 		xlog_put(XLG_INPUT, XLL_DEBUG, "pad %c: %s -> %i binding(s)",
 			(gp == conf.gpctrl->gpada) ? 'A' : 'B',
-			xGamepad::getEntryName(ev).toUtf8().data(), (int)presslist.size());
+			xGamepad::getEntryName(ev, gp->layout()).toUtf8().data(), (int)presslist.size());
 	}
 	foreach(const xJoyMapEntry& xjm, presslist)
 		mapOut(comp, xjm);
@@ -5998,8 +5998,8 @@ void MainWin::watchPads() {
 	if (xm_pad_kempston())
 		setMessage(" Kempston switched on ");
 	mapChanges();
-	// Fire 2..4 come and go with an 8-button Kempston: a machine switch, Options
-	int k8 = (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
+	// Fire 2..4 come and go with an 8-button Kempston, X Y Z MODE with the Next: a machine switch, Options
+	int k8 = pad_next() ? 2 : (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
 	if (k8 != padK8) {
 		padK8 = k8;
 		conf.gpctrl->gpada->rebuild();

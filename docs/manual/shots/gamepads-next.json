@@ -1,0 +1,14 @@
+{
+  "config": {
+    "GENERAL": {"machine": "zxnext", "start.machine": "zxnext", "folder.write": "no"},
+    "INPUT": {"gamepad": "0300b9695e0400008e02000000007200|-|Xbox 360 Controller|six"}
+  },
+  "steps": [
+    ["wait", 4000],
+    ["click-popup", 433, 265],
+    ["wait", 1000],
+    ["run", "run-action key.padwin"],
+    ["wait", 1500]
+  ],
+  "frames": []
+}

@@ -277,7 +277,8 @@ if N is not given. The keys of one item are pressed together. Digits and lowerca
 are the same keys of the Spectrum; `E` is Enter, `C` Caps Shift, `S` Symbol Shift and `_`
 Space. `joy:` followed by joystick directions and buttons joined by `+`, such as
 `joy:up+fire`, holds them on the joystick, and `joyb:` does the same on the second
-joystick. `nmi` presses the NMI button, and `pc:` with a keymap name presses a key of the
+joystick. The buttons are `fire`, `fire2`, `fire3` and `fire4`, and on a ZX Spectrum Next also
+`x`, `y`, `z` and `mode`. `nmi` presses the NMI button, and `pc:` with a keymap name presses a key of the
 PC keyboard of a ZX Evolution or a ZX Spectrum Next: `pc:F1`, `pc:UP`, `pc:ENT`.
 
 ```

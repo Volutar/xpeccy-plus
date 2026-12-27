@@ -16,6 +16,7 @@
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
 // the messages' format, raised by hand with any change to them (the machine is the core's hash)
+// Raising it, take out what keeps 6 readable to 2026.12.1 - the Next's X Y Z MODE: grep "next raise"
 #define NP_PROTO	6
 
 enum {

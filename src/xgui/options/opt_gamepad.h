@@ -86,6 +86,7 @@ class xPadRowEdit : public QDialog {
 		void showInputs();
 		bool takeTarget();
 		void syncTarget();
+		void fillJoy(int dir);
 };
 
 // One player: which device, which joystick, and the table.

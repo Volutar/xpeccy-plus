@@ -610,6 +610,10 @@ bool saveConfig() {
 	fprintf(cfile, "keyboard.typing = %s\n", YESNO(conf.kbdTyping));
 	fprintf(cfile, "keyboard.ghosting = %s\n", ghost_name[conf.kbdGhost]);
 	fprintf(cfile, "gamepad.seen = %s\n", conf.gpctrl->seen.join(",").toUtf8().data());
+	QStringList kinds;		// before the pads: they start from these
+	foreach(const QString& guid, conf.gpctrl->kinds.keys())
+		kinds.append(guid + ":" + pad_layout_key[conf.gpctrl->kinds[guid]]);
+	fprintf(cfile, "gamepad.kinds = %s\n", kinds.join(",").toUtf8().data());
 	// What each slot remembers, whether or not that pad is plugged in now.
 	// A sleeping wireless pad must read the same here as an awake one.
 	xGamepad* pads[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
@@ -618,6 +622,8 @@ bool saveConfig() {
 		fprintf(cfile, "%s = %s\n", pfx, pads[i]->isKeyboard() ? pad_kbd_key(pads[i]->keyboard())
 			: pads[i]->padId().toConfig().toUtf8().data());
 		fprintf(cfile, "deadzone%s = %i\n", i ? "2" : "", pads[i]->deadZone());
+		if (pads[i]->layout() != conf.gpctrl->kindOf(pads[i]->padId()))		// else it is worked out anew
+			fprintf(cfile, "padlayout%s = %s\n", i ? "2" : "", pad_layout_key[pads[i]->layout()]);
 		foreach(const QString& ln, conf.gpctrl->tableLines(i))
 			fprintf(cfile, "%s.%s\n", pfx, ln.toUtf8().data());
 	}
@@ -1106,6 +1112,9 @@ void loadConfig() {
 	int bezelOpenOld = -1;			// bezel.open, the key of before bezel.glass
 	conf.gpctrl->gpada->resetRows();
 	conf.gpctrl->gpadb->resetRows();
+	conf.gpctrl->kinds.clear();
+	conf.gpctrl->gpada->setLayout(conf.gpctrl->kindOf(conf.gpctrl->gpada->padId()));
+	conf.gpctrl->gpadb->setLayout(conf.gpctrl->kindOf(conf.gpctrl->gpadb->padId()));
 	// the machine the config asks for. conf.macId names the one that is
 	// running, and xm_set() is what puts it there: setting it here would have
 	// the machine we are starting count as one we are leaving, and the step
@@ -1485,6 +1494,9 @@ void loadConfig() {
 						conf.jmapNameB = pval;
 					} else if (pnam=="gamepad.seen") {
 						conf.gpctrl->seen = QString(pval.c_str()).split(',', X_SkipEmptyParts);
+					} else if (pnam=="gamepad.kinds") {
+						foreach(const QString& str, QString(pval.c_str()).split(',', X_SkipEmptyParts))
+							conf.gpctrl->kinds[str.section(':', 0, 0)] = rec_id(pad_layout_key, str.section(':', 1).toStdString(), GPL_XBOX);
 					} else if (pnam.compare(0, 9, "gamepad2.") == 0) {
 						if (conf.gpctrl->gpadb->loadConf(pnam.substr(9), pval) && (pnam == "gamepad2.joystick")) padNew[1] = true;
 					} else if (pnam.compare(0, 8, "gamepad.") == 0) {
@@ -1500,6 +1512,8 @@ void loadConfig() {
 						conf.gpctrl->presets.append(QString::fromUtf8(pval.c_str()));
 					if (pnam=="deadzone") conf.gpctrl->gpada->setDeadZone(arg.i);
 					if (pnam=="deadzone2") conf.gpctrl->gpadb->setDeadZone(arg.i);
+					if (pnam=="padlayout") conf.gpctrl->gpada->setLayout(rec_id(pad_layout_key, pval, GPL_XBOX));
+					if (pnam=="padlayout2") conf.gpctrl->gpadb->setLayout(rec_id(pad_layout_key, pval, GPL_XBOX));
 					if ((pnam=="gamepad") || (pnam=="gamepad2")) {
 						xGamepad* gp = (pnam=="gamepad") ? conf.gpctrl->gpada : conf.gpctrl->gpadb;
 						int kbd = pad_kbd_find(QString::fromStdString(pval));
@@ -1507,6 +1521,7 @@ void loadConfig() {
 							gp->setKeyboard(kbd);
 						} else {
 							gp->setPadId(xPadId::fromConfig(arg.s));
+							gp->setLayout(conf.gpctrl->kindOf(gp->padId()));
 						}
 					}
 					break;
@@ -1896,6 +1911,8 @@ void loadConfig() {
 	hotkeys_load_end();
 	padLogSdl();
 	padLoadControllerDb();		// before the pads open, it decides their layout
+	foreach(xGamepad* gp, QList<xGamepad*>({conf.gpctrl->gpada, conf.gpctrl->gpadb}))
+		if (!gp->isKeyboard()) gp->setPadId(gp->padId());	// one not plugged in may have a layout now
 	conf.gpctrl->rescan();
 	foreach(xRomset rs, rsListist) addRomset(rs);
 //	prfLoadAll();

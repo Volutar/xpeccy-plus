@@ -252,7 +252,10 @@ parts the guest lacks.
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any
   other, by a STATE. A build before the tag sent its commit first and let in only its own; it is
   refused with the host's version in words. The host keeps a version and a commit to 40 bytes;
-  a machine over 64 KB is a broken hello.
+  a machine over 64 KB is a broken hello. One change came in without a raise, until the next
+  raise: the Next's Y, Z, X and MODE are bits 1-4 of a joystick record's `which`, which older
+  builds do not look at. The hold, in a `STATE` and in the sum, stays version 4 as theirs, and is
+  5 only while a slot holds one of the four.
 - `REFUSE` (3), host: `[why][words]`, and with why 2 `[the host's machine][its ROMs' names]`;
   why is 1 a build before the tag, 2 another machine (a guest that has that machine alike
   switches to it and says hello again; one that has not borrows the host's for the session -

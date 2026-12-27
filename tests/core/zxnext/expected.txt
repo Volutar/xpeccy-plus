@@ -49,6 +49,22 @@ in layer 2's picture: its pixels: ok
 layer 2 past 1 MB: the byte written: ok
 a 1 MB snapshot on a 2 MB Next: ok
 a 2 MB snapshot on a 1 MB Next: ok
+== joysticks
+Next NR B2: ok
+Next ports 1F and 37: ok
+Next key map: ok
+Next all let go: ok
+Next what a program read: ok
+KS3 NR B2: ok
+KS3 ports 1F and 37: ok
+KS3 key map: ok
+KS3 all let go: ok
+KS3 what a program read: ok
+netplay a record: ok
+netplay what a slot holds: ok
+netplay a STATE: ok
+netplay a player gone: ok
+netplay as protocol 6 had it: ok
 == ks3 board
 Next: NR 00 0A 01 32 0E 03 0F 00, 07 after C7 33, A0 after FF 39, 2 MB
 KS3: NR 00 0A 01 33 0E 03 0F 03, 07 after C7 37, A0 after FF 3B, 4 MB

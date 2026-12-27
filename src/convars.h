@@ -34,6 +34,7 @@ enum {
 	CVA_FILL,
 	CVA_LOOK,
 	CVA_KEYWIN,
+	CVA_PADWIN,
 	CVA_IOSD,
 	CVA_ACTIONS,		// the menus' and the toolbar's ticks
 	CVA_TAPE,

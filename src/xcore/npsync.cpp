@@ -227,8 +227,8 @@ void np_in_joy(int which, int mask, int down) {
 	npInSlot& n = npIn[npInTo];
 	which &= 1;
 	if (down) {
-		n.joy[which] |= mask & 0xff;
-		n.joyFresh[which] |= mask & 0xff;
+		n.joy[which] |= mask & XJ_ALL;
+		n.joyFresh[which] |= mask & XJ_ALL;
 	} else {
 		n.joy[which] &= ~mask;
 	}
@@ -1237,7 +1237,7 @@ static void npl_absent(int s) {
 		npr_clear(&r);
 		npt_release(&npTr[s], &r);
 		if (r.len) {
-			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i lets go of what it held at frame %i (%i keys, pads %02x %02x)", s, g, npTr[s].keys, npTr[s].joy[0], npTr[s].joy[1]);
+			xlog(XLG_INPUT, XLL_INFO, "netplay: slot %i lets go of what it held at frame %i (%i keys, pads %03x %03x)", s, g, npTr[s].keys, npTr[s].joy[0], npTr[s].joy[1]);
 			npe_known(s, g, r.data, r.len);
 			return;
 		}

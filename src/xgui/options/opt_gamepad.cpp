@@ -97,7 +97,7 @@ QVariant xPadTableModel::data(const QModelIndex& idx, int role) const {
 		case Qt::DisplayRole:
 			if (idx.column() == 0) return gpad->rowName(row);
 			if (idx.column() == 1) {
-				QString ins = xGamepad::inputsName(gpad->liveInputs(row));
+				QString ins = xGamepad::inputsName(gpad->liveInputs(row), gpad->layout());
 				return ins.isEmpty() ? QString("-") : ins;
 			}
 			break;
@@ -106,7 +106,7 @@ QVariant xPadTableModel::data(const QModelIndex& idx, int role) const {
 			if (idx.column() == 1) {
 				QStringList res;
 				foreach(const xJoyMapEntry& e, gpad->liveInputs(row)) {
-					if (e.type == JOY_VDIR) res.append(xGamepad::inputsName(gpad->aliasInputs(e.num)));
+					if (e.type == JOY_VDIR) res.append(xGamepad::inputsName(gpad->aliasInputs(e.num), gpad->layout()));
 				}
 				if (!res.isEmpty()) return res.join(", ");
 			}
@@ -208,15 +208,7 @@ xPadRowEdit::xPadRowEdit(QWidget* p):QDialog(p) {
 	cbMod->addItem(pad_zx_name('S'), int('S'));
 	cbMod->setToolTip("Held with the key. Caps Shift + 5 is cursor left");
 	rbJoy = new QRadioButton("Kempston");
-	cbJoy = new QComboBox;
-	cbJoy->addItem("Up", XJ_UP);
-	cbJoy->addItem("Down", XJ_DOWN);
-	cbJoy->addItem("Left", XJ_LEFT);
-	cbJoy->addItem("Right", XJ_RIGHT);
-	cbJoy->addItem("Fire", XJ_FIRE);
-	cbJoy->addItem("Fire 2", XJ_BUT2);
-	cbJoy->addItem("Fire 3", XJ_BUT3);
-	cbJoy->addItem("Fire 4", XJ_BUT4);
+	cbJoy = new QComboBox;		// filled for each row: the Next's has more
 	rbMouse = new QRadioButton("Mouse");
 	rbMouse->setToolTip("Kempston mouse, faster the longer it is held");
 	cbMouse = new QComboBox;
@@ -386,7 +378,7 @@ void xPadRowEdit::showInputs() {
 	} else {
 		lst = inputs();
 	}
-	QString txt = xGamepad::inputsName(lst);
+	QString txt = xGamepad::inputsName(lst, gpad->layout());
 	if (txt.isEmpty()) txt = gpad->isKeyboard() ? "Nothing yet. Click here and press a key" : "Nothing yet";
 	inBox->setText(txt);
 }
@@ -443,6 +435,15 @@ bool xPadRowEdit::takeTarget() {
 	return true;
 }
 
+// X Y Z MODE on the Next, or where the row edited is one already
+void xPadRowEdit::fillJoy(int dir) {
+	cbJoy->clear();
+	for (int r = 0; r < PR_JOY; r++) {
+		const int bit = pad_role_xj(r);
+		if ((r < PR_X) || pad_next() || (bit == dir)) cbJoy->addItem(pad_role_name(r, pad_next()), bit);
+	}
+}
+
 bool xPadRowEdit::edit(xGamepad* gp, int i) {
 	gpad = gp;
 	idx = i;
@@ -451,7 +452,7 @@ bool xPadRowEdit::edit(xGamepad* gp, int i) {
 	bool joy = (i >= 0) && (i < PR_JOY);
 	bool custom = joy && (gp->scheme() == GPS_CUSTOM);
 	bool own = !joy || custom;
-	setWindowTitle(joy ? QString(pad_role_name(i)) : QString((i < 0) ? "New Binding" : "Binding"));
+	setWindowTitle(joy ? QString(pad_role_name(i, (gp->scheme() == GPS_KEMPSTON) && pad_next())) : QString((i < 0) ? "New Binding" : "Binding"));
 	// the left side: the joystick's own and fixed, a key on Custom, anything on an extra row
 	QStringList tnames;
 	foreach(const xJoyMapEntry& t, gp->rowTargets(i)) tnames.append(xGamepad::getTargetName(t));
@@ -472,6 +473,7 @@ bool xPadRowEdit::edit(xGamepad* gp, int i) {
 		next = true;
 	}
 	kept.clear();
+	fillJoy((!tgt.isEmpty() && (tgt.first().dev == JMAP_JOY)) ? tgt.first().dir : XJ_NONE);
 	cbKey->setCurrentIndex(0);
 	cbMod->setCurrentIndex(0);
 	cbVjoy->setCurrentIndex(cbVjoy->findData(XJ_FIRE));
@@ -544,7 +546,7 @@ bool xPadRowEdit::edit(xGamepad* gp, int i) {
 		if ((n > 0) && (choices.at(n).type != JOY_VDIR) && (choices.at(n - 1).type == JOY_VDIR))
 			pickMenu->addSeparator();		// the aliases, then the inputs one by one
 		xJoyMapEntry e = choices.at(n);
-		pickMenu->addAction(xGamepad::getEntryName(e), this, [this, e]() {
+		pickMenu->addAction(xGamepad::getEntryName(e, gpad->layout()), this, [this, e]() {
 			addInput(e);
 			inBox->setFocus();
 		});
@@ -640,9 +642,9 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	table->setContextMenuPolicy(Qt::CustomContextMenu);
 	table->verticalHeader()->hide();
 	table->verticalHeader()->setDefaultSectionSize(table->fontMetrics().height() + 4);
-	// the eight rows of Kempston 8 and an extra one, with no scrolling
+	// the Next's twelve rows, with no scrolling
 	int rowh = qMax(table->verticalHeader()->defaultSectionSize(), table->verticalHeader()->minimumSectionSize());
-	table->setMinimumHeight(rowh * 10 + table->horizontalHeader()->sizeHint().height() + 4);
+	table->setMinimumHeight(rowh * PR_JOY + table->horizontalHeader()->sizeHint().height() + 4);
 	table->setMinimumWidth(420);
 	QHeaderView* hdr = table->horizontalHeader();
 	hdr->setStretchLastSection(false);
@@ -796,8 +798,10 @@ static QList<xPadId> padsKnown;
 
 static void padKnow(const xPadId& id) {
 	if (id.isEmpty()) return;
-	foreach(const xPadId& k, padsKnown) {
-		if (k.sameAs(id)) return;
+	for (xPadId& k : padsKnown) {
+		if (!k.sameAs(id)) continue;
+		if (id.false360) k = id;	// known better than before
+		return;
 	}
 	padsKnown.append(id);
 }
@@ -887,7 +891,6 @@ void xGamepadWidget::setDevFromCombo() {
 	gpad->setKeyboard(kbd);
 	if (kbd == GPK_NONE) {
 		if (cbDevice->currentIndex() < 1) {
-			gpad->close();
 			gpad->setPadId(xPadId());
 		} else {
 			gpad->setPadId(xPadId::fromConfig(dat));
@@ -1015,7 +1018,7 @@ void xGamepadWidget::revert() {
 
 void xGamepadWidget::tryShow(const xJoyMapEntry& ev) {
 	QString what = gpad->whatDoes(ev.type, ev.num, ev.state).join(", ");
-	labTry->setText(QString("%0: %1").arg(xGamepad::getEntryName(ev), what.isEmpty() ? QString("nothing") : what));
+	labTry->setText(QString("%0: %1").arg(xGamepad::getEntryName(ev, gpad->layout()), what.isEmpty() ? QString("nothing") : what));
 }
 
 // A press and what it does. A pad SDL knows the layout of reports each push
@@ -1027,7 +1030,7 @@ void xGamepadWidget::inputChanged(int type, int num, int state) {
 		ev.type = type;
 		ev.num = num;
 		ev.state = state;
-		labTry->setText(QString("%0: nothing").arg(xGamepad::getEntryName(ev)));
+		labTry->setText(QString("%0: nothing").arg(xGamepad::getEntryName(ev, gpad->layout())));
 		return;
 	}
 	QString held = gpad->heldText();

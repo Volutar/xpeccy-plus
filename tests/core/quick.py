@@ -12,7 +12,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   vfat      vfat-bench: a folder volume taking writes, FatFs as the guest, on a scratch folder
   zxnext    zxnext-bench: debugger memory views, and a Next then a 48K with the Next's hooks gone;
             the KS3 beside it: ddmakit's numbers, every opcode's clocks, its board,
-            config mode over the BRAM pages
+            config mode over the BRAM pages; the twelve lines of the joysticks: NR B2, ports 1F and
+            37, the key map, netplay's records
   kbd       kbd-bench over core/kbd/bin (cases.txt): host keys that are combinations, shift first;
             the Kempston mouse's ports
   esp       esp-bench over core/esp/bin (cases.txt): the emulated ESP-01 on the Next's UART, a
@@ -299,7 +300,7 @@ def bench_vfat():
 def bench_zxnext():
     res = {}
     kit = str(CORE / "zxnext" / "bin" / "ddmakit.bin")
-    for case, *args in (("switch",), ("debugger",), ("reset",), ("ram",), ("ks3", "board"), ("ks3", "config"), ("ks3", "speed"), ("ks3", "clocks"), ("ks3", kit)):
+    for case, *args in (("switch",), ("debugger",), ("reset",), ("ram",), ("joy",), ("ks3", "board"), ("ks3", "config"), ("ks3", "speed"), ("ks3", "clocks"), ("ks3", kit)):
         p = subprocess.run([str(BUILD / f"zxnext-bench{EXE}"), f"--{case}", *args], capture_output=True, text=True, errors="replace", timeout=120)
         sections = read_sections(p.stdout)
         res.update(sections)

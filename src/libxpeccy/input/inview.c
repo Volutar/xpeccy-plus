@@ -10,6 +10,7 @@ void iview_reset(InView* iv) {
 	for (int i = 0; i < 8; i++)
 		iv->keyFrm[i] = -IV_STALE - 1;
 	iv->joyFrm = -IV_STALE - 1;
+	iv->joyHiFrm = -IV_STALE - 1;
 	iv->mouseFrm = -IV_STALE - 1;
 }
 
@@ -37,14 +38,18 @@ static void iview_keys(InView* iv, int frm, int port, int val) {
 
 void iview_in(InView* iv, Computer* comp, int port, int val) {
 	int frm = comp->frmCount;
+	int next = (comp->hw->id == HW_ZXNEXT) && comp->next;
 	if ((port & 0xff) == 0xfe) {
 		iview_keys(iv, frm, port, val);
 	} else if (((port & 0xff) == 0x1f) && !comp->flgDOS) {		// TR-DOS has the FDC there
-		val &= comp->joy->extbuttons ? 0xff : 0x1f;
+		val &= (next || comp->joy->extbuttons) ? 0xff : 0x1f;
 		// both ways at once is a port nothing answers, not a joystick
 		if (((val & 3) == 3) || ((val & 12) == 12)) return;
-		iv->s.joy = val;
+		iv->s.joy = (iv->s.joy & ~0xff) | val;
 		iv->joyFrm = frm;
+	} else if (next && (port == 0x253b) && (comp->next->nrsel == 0xb2)) {	// the left pad's X Z Y MODE
+		iv->s.joy = (iv->s.joy & 0xff) | ((val & 0x0e) << 7) | ((val & 1) << 11);
+		iv->joyHiFrm = frm;
 	} else if ((port & 0x05a3) == 0x0083) {		// #FADF, the clones' decode
 		iv->s.mbtn = mouse_lrm(comp->mouse, ~val & 7);
 		iv->s.mwheel = (val >> 4) & 0x0f;
@@ -73,8 +78,11 @@ void iview_state(InView* iv, int frm, InState* st) {
 	}
 	// the position and the wheel counter stay where they were; only the
 	// buttons go up when the program stops looking
-	st->joyLive = iview_fresh(frm, iv->joyFrm);
-	if (!st->joyLive) st->joy = 0;
+	int lo = iview_fresh(frm, iv->joyFrm);
+	int hi = iview_fresh(frm, iv->joyHiFrm);
+	st->joyLive = lo || hi;
+	if (!lo) st->joy &= ~0xff;
+	if (!hi) st->joy &= 0xff;
 	st->mouseLive = iview_fresh(frm, iv->mouseFrm);
 	if (!st->mouseLive) st->mbtn = 0;
 }

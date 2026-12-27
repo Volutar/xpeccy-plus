@@ -400,9 +400,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 		machineKey(comp, &kent, true);
 		if (kent.joyMask) {
 			if (kent.joyMask & XJ_JOYB) {
-				x_joy(comp, comp->joyb, kent.joyMask & 0xff, 1);
+				x_joy(comp, comp->joyb, kent.joyMask & XJ_ALL, 1);
 			} else {
-				x_joy(comp, comp->joy, kent.joyMask & 0xff, 1);
+				x_joy(comp, comp->joy, kent.joyMask & XJ_ALL, 1);
 			}
 		}
 	} else {
@@ -761,11 +761,11 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 			default:
 				// printf("%s %c %c\n", kent.name, kent.zxKey.key1, kent.zxKey.key2);
 				machineKey(comp, &kent, true);
-				if (kent.joyMask & 0xff) {
+				if (kent.joyMask & XJ_ALL) {
 					if (kent.joyMask & XJ_JOYB) {
-						x_joy(comp, comp->joyb, kent.joyMask, 1);
+						x_joy(comp, comp->joyb, kent.joyMask & XJ_ALL, 1);
 					} else {
-						x_joy(comp, comp->joy, kent.joyMask, 1);
+						x_joy(comp, comp->joy, kent.joyMask & XJ_ALL, 1);
 					}
 				}
 				break;
@@ -906,9 +906,9 @@ void MainWin::xkey_release(int keyid) {
 	machineKey(comp, &kent, false);
 	if (kent.joyMask) {
 		if (kent.joyMask & XJ_JOYB) {
-			x_joy(comp, comp->joyb, kent.joyMask & 0xff, 0);
+			x_joy(comp, comp->joyb, kent.joyMask & XJ_ALL, 0);
 		} else {
-			x_joy(comp, comp->joy, kent.joyMask & 0xff, 0);
+			x_joy(comp, comp->joy, kent.joyMask & XJ_ALL, 0);
 		}
 	}
 	emit s_keywin_upd(comp->keyb);

@@ -166,7 +166,8 @@ Spectrum keys are one character each: `1` to `0`, the letters in lower case `a` 
 for Enter, `C` for Caps Shift, `S` for Symbol Shift, and a space for Space.
 
 A PC key can also move the Kempston joystick: `JU`, `JD`, `JL`, `JR` for up, down, left and
-right, `JF` for fire, `J2` to `J4` for the extra buttons.
+right, `JF` for fire, `J2` to `J4` for the extra buttons. On the ZX Spectrum Next, `J2`, `J3`
+and `J4` are C, A and START, and `JX`, `JY`, `JZ` and `JM` are X, Y, Z and MODE.
 
 A line `[macOS]`, `[Windows]` or `[Linux]`, in upper or lower case, starts the keys for that
 system only: the lines after it, up to the next such line, are read only on that system.
@@ -264,6 +265,9 @@ one has three more fire buttons, **Fire 2** to **Fire 4**. The Scorpion ZS 256 a
 have only the 5-bit one: the joystick port on the board has no lines for **Fire 2** to
 **Fire 4**.
 
+The ZX Spectrum Next has two joystick ports of its own, for pads with up to eight buttons: see
+[On the ZX Spectrum Next](#on-the-zx-spectrum-next).
+
 Sinclair, cursor and QAOP joysticks are keys on the Spectrum keyboard, so they need no
 interface: a player set up in the **Gamepads** window presses those keys for you.
 
@@ -299,8 +303,23 @@ arrows do not move around the window. If you plug in a gamepad for the first tim
 to a player that has no device, and the window opens by itself to show it (not in
 fullscreen). A message names the player and the joystick: `gamepad: player 1, Kempston`.
 
-On macOS, a gamepad with an XInput / DInput switch is not seen at all in XInput mode, so
-switch it to DInput.
+The window names the buttons as an Xbox pad's, or as on the gamepad itself if it is a six-button
+one, with A, B, C and X, Y, Z. Xpeccy+ knows the 8BitDo M30 and its 2.4G receiver by itself,
+except in two cases:
+
+- on Linux, Xpeccy+ may take an M30 on a cable for an Xbox 360 pad if a real one is plugged in too;
+- on macOS, Xpeccy+ knows the buttons of the receiver only by number. They do not match their
+  letters until you bind them yourself.
+
+If Xpeccy+ takes a gamepad for the wrong kind, pick the gamepad in **Device** and type
+`input.gamepad.layout six` in the [console](console-commands.md) for a six-button one, or
+`input.gamepad.layout xbox` for an Xbox one. For player 2, the command is
+`input.gamepad.layout2`. Xpeccy+ remembers the choice. The first one for a model counts for both
+players, and a later one only for the player you make it for. If the window shows the buttons by
+number, as **Button 0**, the command does not change them.
+
+On macOS, a gamepad in X-input mode is not seen at all. If it has an X-input / D-input switch,
+set it to D-input.
 
 **Joystick** - which joystick the Spectrum sees for this player:
 
@@ -362,6 +381,33 @@ added can do one of these:
 
 **Turbo (repeats while held)** is the same as the row's **Turbo** box. {icon}`ok-apply` **OK** keeps the
 changes.
+
+### On the ZX Spectrum Next
+
+```{index} ZX Spectrum Next; gamepads, gamepad; six-button pad, 8BitDo M30
+```
+
+![The Gamepads window on the ZX Spectrum Next](images/gamepads-next.png)
+
+The Next reads every button of a Mega Drive pad, so **Kempston** has twelve rows there: the
+directions, **Fire (B)**, **Fire 2 (C)**, **A**, **START**, **X**, **Y**, **Z** and **MODE**.
+Player 1 is the left joystick port and player 2 the right one.
+
+The buttons go by the kind of gamepad:
+
+| Button of the Next | Xbox pad | Six-button pad |
+|---|---|---|
+| **Fire (B)** | A | B |
+| **Fire 2 (C)** | B | C, R |
+| **A** | X | A |
+| **START** | Start | Start |
+| **X** | Left bumper | X |
+| **Y** | Y | Y |
+| **Z** | Right bumper | Z, L |
+| **MODE** | Back | Select |
+
+Few programs read X, Y, Z and MODE. Most know only the directions, fire and fire 2. The Next's
+firmware also makes X, Y and Z press the keys X, Y and Z, so a keyboard test shows them too.
 
 ### Saving the bindings
 

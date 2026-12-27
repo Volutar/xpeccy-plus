@@ -21,6 +21,8 @@ xPadWin::xPadWin(QWidget* p):QDialog(p) {
 		pan[i]->said = [this, i](const char* what, const QString& name) {if (said) said(i, what, name);};
 		tabs->addTab(pan[i], QIcon(":/images/gamepad.png"), QString("Player %0").arg(i + 1));
 	}
+	// a pad one player takes may leave the other with its twin
+	connect(tabs, &QTabWidget::currentChanged, this, [this](int i) {if ((i == 0) || (i == 1)) pan[i]->refresh();});
 	// a pad plugged in or pulled out while the window is up
 	connect(conf.gpctrl, &xGamepadController::devicesChanged, this, [this]() {
 		if (!isVisible()) return;
