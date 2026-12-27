@@ -2372,7 +2372,7 @@ were opened from, without a question. No copy
 of the old file is kept</string>
               </property>
               <property name="text">
-               <string>Save changed disks and tapes automatically</string>
+               <string>Save changes automatically</string>
               </property>
              </widget>
             </item>
@@ -2384,7 +2384,7 @@ of the old file is kept</string>
                </font>
               </property>
               <property name="text">
-               <string>Written to their files a second after the machine writes</string>
+               <string>Changed disks and tapes are written back to their files</string>
               </property>
              </widget>
             </item>
