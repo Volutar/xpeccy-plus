@@ -858,7 +858,6 @@ void SetupWin::makeDevWidgets() {
 	cbTapeFlash = new QCheckBox;
 	cbTapeEdge = new QCheckBox;
 	bdtbox = new QCheckBox;
-	cbAddBoot = new QCheckBox;
 	a80box = new QCheckBox;
 	b80box = new QCheckBox;
 	c80box = new QCheckBox;
@@ -871,6 +870,7 @@ void SetupWin::makeDevWidgets() {
 	ratWheel = new QCheckBox;
 	cbSwapButtons = new QCheckBox;
 	diskTypeBox = new QComboBox;
+	cbBoot = new QComboBox;
 	cbFlpInterleave = new QComboBox;
 	hiface = new QComboBox;
 	hm_type = new QComboBox;
@@ -1957,7 +1957,8 @@ void SetupWin::fillPages() {
 	int fitted = 0;
 	while ((fitted < 4) && comp->dif->flp[fitted]->fitted) fitted++;
 	setRFIndex(drvCountBox, qMax(1, fitted));
-	cbAddBoot->setChecked(conf.boot);
+	setRFIndex(cbBoot, conf.boot);
+	leBoot->setText(QDir::toNativeSeparators(QString::fromUtf8(conf.bootFile.c_str())));
 	setRFIndex(cbFlpInterleave, flp_get_interleave());
 	Floppy* flp = comp->dif->flp[0];
 		a80box->setChecked(flp->trk80);
@@ -2505,7 +2506,9 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.gpctrl->gameOn = cbPadFiles->isChecked();
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now
 // flp
-	conf.boot = cbAddBoot->isChecked() ? 1 : 0;
+	conf.boot = getRFIData(cbBoot);
+	conf.bootFile = QDir::fromNativeSeparators(leBoot->text().trimmed()).toUtf8().constData();
+	boot_apply_options();
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
 	conf.autorun = getRFIData(ui.cbAutorun);
 	ftbox->apply();
@@ -3015,8 +3018,28 @@ void SetupWin::buildDevices() {
 
 	xOptSheet disk;
 	disk.check(bdtbox, tr("Fast disk access"), tr("Skips drive and DOS delays"), true);
-	disk.check(cbAddBoot, tr("Add boot loader"), tr("Write a boot file into TR-DOS images that have none"), true);
 	disk.line();
+	cbBoot->addItem(tr("Start the boot file"), TDB_FILE);
+	cbBoot->addItem(tr("Off"), TDB_OFF);
+	disk.field(tr("Disk with no boot file"), cbBoot,
+		tr("Starts its only BASIC program, else the boot file. The image stays as it is"));
+	leBoot = new QLineEdit;
+	leBoot->setPlaceholderText(tr("boot.$B, in the config folder"));
+	QToolButton* bootBtn = new QToolButton;
+	bootBtn->setIcon(QIcon(":/images/fileopen.png"));
+	bootBtn->setToolTip(tr("Pick a boot file"));
+	connect(bootBtn, &QToolButton::released, this, [this]() {
+		QString dir = leBoot->text().isEmpty() ? QString::fromLocal8Bit(conf.path.boot.c_str()) : leBoot->text();
+		QString file = QFileDialog::getOpenFileName(this, tr("Boot file"), dir, tr("Hobeta files (*.$b *.$B);;All files (*)"));
+		if (!file.isEmpty()) leBoot->setText(QDir::toNativeSeparators(file));
+	});
+	leBoot->setMinimumWidth(200);		// as the lists
+	bootRow = fieldPair(leBoot, bootBtn, false);
+	QLabel* bootLab = disk.field(tr("Boot file"), bootRow, tr("A Hobeta file, up to 32 sectors"));
+	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, bootLab]() {
+		bootRow->setEnabled(getRFIData(cbBoot) != TDB_OFF);
+		bootLab->setEnabled(bootRow->isEnabled());
+	});
 	dosRomBox = new QComboBox;
 	dosRomBtn = new QToolButton;
 	dosRomBtn->setIcon(QIcon(":/images/fileopen.png"));

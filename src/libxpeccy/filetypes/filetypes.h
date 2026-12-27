@@ -230,8 +230,6 @@ unsigned int freadLen(FILE*,int);
 void fputwLE(FILE*, unsigned short);
 
 void putint(unsigned char*, unsigned int);
-void loadBoot(Computer*, const char*, int);
-void boot_read(Floppy*, const char*);
 
 unsigned short swap16(unsigned short);
 unsigned int swap32(unsigned int);

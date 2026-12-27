@@ -827,6 +827,23 @@ void tape_apply_options(Tape* tap) {
 	tap->flash = tape_flash();
 }
 
+// The boot file of a TR-DOS disk that has none, and the one built in: a netplay session has that
+// on every side, whatever the settings are
+void boot_apply_options() {
+	static const QByteArray own = []() {
+		QFile file(":/res/boot.hob");
+		return file.open(QFile::ReadOnly) ? file.readAll() : QByteArray();
+	}();
+	QByteArray path = QString::fromUtf8(conf.bootFile.c_str()).toLocal8Bit();
+	if (path.isEmpty()) path = conf.path.boot.c_str();
+	emu_lock();
+	tdb_set_builtin(reinterpret_cast<const unsigned char*>(own.constData()), own.size());
+	tdb_session = []() -> int {return np_active();};
+	tdb_set_path(path.constData());
+	tdb_kind = conf.boot;
+	emu_unlock();
+}
+
 int tape_running(Tape* tap) {
 	if (!tap || (tap->blkCount < 1)) return 0;
 	if (tap->on) return 1;

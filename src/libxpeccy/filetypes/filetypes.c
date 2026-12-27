@@ -236,25 +236,6 @@ void fputi(int val, FILE* file) {
 	fputw((val >> 16) & 0xffff, file);
 }
 
-// load boot PATH to floppy FLP, if there is TRDOS disk
-void boot_read(Floppy* flp, const char* path) {
-	if (diskGetType(flp) != DISK_TYPE_TRD) return;
-	TRFile cat[128];
-	int catSize = diskGetTRCatalog(flp, cat);
-	int gotBoot = 0;
-	for (int i = 0; i < catSize; i++) {
-		if (strncmp((char*)cat[i].name, "boot    B", 9) == 0)
-			gotBoot = 1;
-	}
-	if (gotBoot) return;
-	hobeta_read(flp, path);
-	flp->changed = 0;
-}
-
-void loadBoot(Computer* comp, const char* path, int drv) {
-	boot_read(comp->dif->flp[drv & 3], path);
-}
-
 // every track a disk read in can have: what the drive held before is gone
 void diskClear(Floppy* flp) {
 	for (int i = 0; i < 256; i++) {

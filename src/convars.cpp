@@ -467,7 +467,10 @@ static void media_vars() {
 		[](double v) {setFlagBit(v != 0, &fdcFlag, FDC_FAST);}, CVA_NONE, CVF_GUEST);
 	num("disk.interleave", "GENERAL flpinterleave", "Sector interleave of new TR-DOS disks", 1, 8, []() -> double {return flp_get_interleave();},
 		[](double v) {flp_set_interleave(int(v));}, CVA_NONE, CVF_GUEST);
-	yn("disk.addboot", "GENERAL addboot", "Add a boot file to TR-DOS disks", CV_IO(conf.boot));
+	word("disk.boot", "GENERAL boot", "What a TR-DOS disk with no boot file starts", boot_name, CV_IO_THEN(conf.boot, boot_apply_options()));
+	text("disk.boot.file", "GENERAL boot.file", "Boot file to use, empty is boot.$B in the settings folder",
+		[]() {return QString::fromUtf8(conf.bootFile.c_str());},
+		[](const QString& s) {conf.bootFile = s.toUtf8().constData(); boot_apply_options(); return QString();}, CVA_NONE, CVF_LOCAL);
 	yn("folder.write", "GENERAL folder.write", "Write to folders used as disks", []() -> double {return conf.fold.rw;},
 		[](double v) {
 			if (conf.fold.rw && !v) {

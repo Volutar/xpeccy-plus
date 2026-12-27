@@ -25,6 +25,7 @@ class QKeyEvent;
 #include "../libxpeccy/spectrum.h"
 #include "../libxpeccy/xlog.h"
 #include "../libxpeccy/filetypes/filetypes.h"
+#include "../libxpeccy/trdosboot.h"
 #include "../libxpeccy/input/inview.h"
 #include "gamepad.h"
 #include "xexpr.h"
@@ -157,6 +158,7 @@ double xspeed_clock(void);
 double xcpu_frq_parse(const QString&, double);
 int tape_running(Tape*);
 void tape_apply_options(Tape*);
+void boot_apply_options();		// conf.boot and conf.bootFile to the core
 double absd(double);
 
 QString getbinbyte(unsigned char);
@@ -646,6 +648,7 @@ extern const char* recChromaName[];
 extern const char* recCodecName[];
 extern const char* stxt_name[];
 extern const char* autorun_name[];
+extern const char* boot_name[];		// TDB_* order
 extern const char* start_name[];
 extern const char* upd_check_name[];
 extern const char* upd_channel_name[];
@@ -1203,6 +1206,8 @@ struct xConfig {
 	vLayout layGeom;		// the geometry xm_set_layout() last put on the machine
 	xRomset roms;			// what it loads: its own, that variant, your files
 	std::string ngsFile;		// the NeoGS flash, one for every machine as the card model is
+	int boot;			// TDB_*: a TR-DOS disk with no boot file (trdosboot.h)
+	std::string bootFile;		// the boot file, UTF-8; empty: path.boot
 	std::string palette;		// colour palette file
 	std::string kmapName;		// keyboard layout picked, empty for the built-in one (KMAP_BUILTIN)
 	unsigned kmapBymac:1;		// the layout goes by the machine (keymap_for_machine), not kmapName
@@ -1228,7 +1233,6 @@ struct xConfig {
 
 	unsigned running:1;
 	unsigned storePaths:1;		// store tape/disk paths
-	unsigned boot:1;		// add boot to trdos floppies
 	unsigned autorun:2;		// AR_*: what opening a tape or a disk from the gui does
 	unsigned confexit:1;		// confirm on exit
 	unsigned single:1;		// one running copy: a later start hands it its files (xcore/single.h)
