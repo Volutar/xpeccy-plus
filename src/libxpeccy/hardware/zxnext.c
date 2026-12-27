@@ -1551,6 +1551,9 @@ static void nx_hard_reset(Computer* comp);
 // 5871-5882). The ray stands at the start of T3 when the read is made.
 static long long nx_rd_t;
 
+// the FPGA's temperature, steady: 43.8 C, a real KS3's minimum, as the XADC gives it, T = code * 503.975 / 65536 - 273.15 (UG480)
+#define NX_XADC_TEMP	0xa100
+
 static int nx_nr_read(Computer* comp, int r) {
 	unsigned char* nr = NX.nr;
 	switch (r) {
@@ -1642,6 +1645,8 @@ static int nx_nr_read(Computer* comp, int r) {
 			return b;
 		}
 		case 0xb0: case 0xb1: case 0xb2: return nx_inp_nr_read(comp, r);
+		case 0xf8: case 0xf9: case 0xfa:	// the XADC, issues 4 and 5 only
+			return NX.ks3 ? nr[r] : 0;
 		case 0xcc: return nr[r] & 0x83;
 		case 0xd8: return nr[r] & 1;
 		case 0xda: return nx_nmi_cause(comp);
@@ -2021,6 +2026,16 @@ static void nx_nr_write(Computer* comp, int r, int v) {
 			return;
 		case 0xc8:
 			nx_int_clear(comp, ((v & 2) ? 1 : 0) | ((v & 1) ? 1 << 11 : 0));
+			return;
+		case 0xf8:
+			// the XADC's register to write (b7) or read, a result in F9 and FA. Of them all
+			// only the chip's temperature is here: now, its maximum and its minimum
+			nr[0xf8] = v & 0x7f;
+			if (!(v & 0x80)) {
+				int t = ((v == 0x00) || (v == 0x20) || (v == 0x24)) ? NX_XADC_TEMP : 0;
+				nr[0xf9] = t & 0xff;
+				nr[0xfa] = t >> 8;
+			}
 			return;
 		case 0xff:
 			// the ULA+ palette: ULA palette (first/second by NR 43 b6) entry C0 + the ULA+ index
