@@ -162,7 +162,8 @@ off at first. No copy of the old file is kept, so leave it off if you want to be
 changes away.
 
 The new file is written beside the old one, checked, and only then takes its place: if your
-computer loses power, you have the old file or the new one.
+computer loses power, you have the old file or the new one. A file with `.part` in its name may then
+stay beside the disk's file. Once you see that the disk opens, you can delete it.
 
 Some disks are not saved this way. A message says why once, and Xpeccy+ asks about the disk as
 usual:
@@ -170,8 +171,12 @@ usual:
 - a disk from an archive, a new disk with no file yet, a read-only file;
 - a format Xpeccy+ does not write, and `.scl`, which holds files only and drops the rest of the disk;
 - a disk with something its format cannot hold, such as an unusual track in a `.trd`;
-- a disk that a quick save or a snapshot put in the drive, or one you have in a Netplay session;
-- a file that another program changed after you opened it, or that Xpeccy+ could not read whole.
+- a disk that a quick save or a snapshot put in the drive;
+- a file that another program changed after you opened it, or that Xpeccy+ could not read whole;
+- a file that cannot be replaced safely: it has a second name (a hard link), another program keeps it
+  open, or Xpeccy+ cannot make new files in its folder.
+
+In Netplay, the disks that came from the host are not saved on your computer, and no message is shown.
 
 Save the disk yourself with **Save** or **Save As...**, and it is saved by itself from then on, if
 its format allows that. If a write fails, for example because the disk of your computer is full, a

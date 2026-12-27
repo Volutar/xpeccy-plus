@@ -24,10 +24,10 @@ shows the card in the slot, or **(no card)**, and has:
 - **Write Protect** - the card's lock switch: the machine cannot write to the card. On a
   folder card it makes that one folder read only.
 
-What the machine writes to a card image goes into the image file at once. With **Save changed
-disks and tapes automatically** on the **File types** page of **Options**, your computer is also
-told to put it on its disk a second later, so that less is lost if the power fails. To start with a
-card, use `--sdcard <file or folder>` on the [command line](command-line.md).
+What the machine writes to a card image goes into the image file at once, but your computer may keep
+it in memory for a while. With **Save changed disks and tapes automatically** on the **File types**
+page of **Options**, it is put on the drive about a second later, so that less is lost if the power
+fails. To start with a card, use `--sdcard <file or folder>` on the [command line](command-line.md).
 
 ### Z-Controller
 
@@ -77,8 +77,8 @@ of **Options**, click the {icon}`settings` gear in the **Hard disk** row and set
   box. LBA lets the system address the disk by sector number. Clear it for an old system
   that only knows cylinders, heads and sectors.
 
-What the machine writes to a hard disk image goes into the file at once, and with the same setting
-as for a card it is put on your computer's disk a second later. The images stay
+What the machine writes to a hard disk image goes into the file as it does with a card, and the same
+setting puts it on your computer's drive about a second later. The images stay
 mounted when you switch machines, and are opened again at the next start.
 
 ## A folder as a disk
