@@ -110,6 +110,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `fastsave` | Save Changed Disks |
 | `mouse.grab` | Grab Mouse |
 | `keyboard.grab` | Grab Keyboard |
+| `keyboard.basic` | Type BASIC by Letters |
 | `keyboard` | Virtual Keyboard |
 | `tapewin` | Tape Player |
 | `padwin` | Gamepads |
@@ -438,6 +439,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `input.mouse.sensitivity` | 0.1-1.9 | Mouse sensitivity |
 | `input.keymap` | a layout, or `machine` | Keyboard layout |
 | `input.keyboard.typing` | yes, no | Keys type the symbols printed on them |
+| `input.keyboard.basic` | yes, no | 48 BASIC is typed letter by letter |
 | `input.keyboard.ghosting` | `off`, `solo`, `machine` | Keyboard ghosting |
 | `input.gamepad.deadzone` | 0-100 | Gamepad 1 dead zone, % |
 | `input.gamepad.layout` | `xbox`, `six` | Gamepad 1 is an Xbox or a six-button pad |
