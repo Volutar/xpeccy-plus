@@ -393,9 +393,15 @@ static nxAccess nx_decode_core(Computer* comp, int adr, int wr) {
 	}
 	if (slot > 1) return a;			// nothing: the last SRAM byte reads back
 	if (NX.configMode) {
-		// config mode: the 16K SRAM bank NR 04 names, writable (zxnext.vhd 3043-3049)
+		// config mode: the 16K SRAM bank NR 04 names, writable, and never the BRAM
+		// (zxnext.vhd 3044-3050)
 		a.kind = NXM_SRAM;
 		a.adr = (NX.nr[0x04] << 14) | (adr & 0x3fff);
+		int p = (a.adr - NX_RAM) >> 13;
+		if (nx_bram_page(p)) {
+			a.kind = NXM_SHADOW;
+			a.adr = nx_shadow_ofs(p, adr);
+		}
 		return a;
 	}
 	// the ROM branch: ROMCS, alt ROM, ROM
