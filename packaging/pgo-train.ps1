@@ -11,10 +11,10 @@
 # adds every .nex found under the folders given (programs of one's own, run on the same
 # card with the folder of each put onto it, so the files beside a program are where it
 # looks); a <name>.pgo beside one says where to train it (keys to press, frames to skip
-# and to run). The card and the folders of -Extra and -TsConf are copied first: a run may
-# write to them (a program saves beside itself). -TsConf: every .spg and .trd
-# under the folders, on the TSConf, each in a fresh config. The runs go one after
-# another: the counts of each are added to the same files at its exit.
+# and to run, the Next to run it on). The card and the folders of -Extra and -TsConf are
+# copied first: a run may write to them (a program saves beside itself). -TsConf: every
+# .spg and .trd under the folders, on the TSConf, each in a fresh config. The runs go one
+# after another: the counts of each are added to the same files at its exit.
 
 param(
 	[Parameter(Mandatory)] [string]$App,
@@ -71,7 +71,8 @@ try {
 		Copy-Item -Recurse $SysNext $card
 		# NextZXOS boots for some 1200 frames before a program starts; a program starts from
 		# the System/Next named, and the build under training has none of its own
-		$next = "-m zxnext --sdcard `"$card`" --next-system `"$card`""
+		$onCard = "--sdcard `"$card`" --next-system `"$card`""
+		$next = "-m zxnext $onCard"
 		$cases.Add(@{ a = "$next --bench-skip 1500"; own = $false })
 		foreach ($p in 'demos/scrollnutter/ScrollNutter.nex', 'demos/Spectron 2084/Spectron2084.nex',
 				'demos/tilemap/tm.nex', 'demos/WidescreenImageDemo/Daybreak.nex', 'games/Next/TX-1696/main.nex',
@@ -82,8 +83,8 @@ try {
 		foreach ($d in $Extra) {
 			$d = Copy-Set $d
 			foreach ($f in (Get-ChildItem $d -Recurse -File -Include '*.nex' | ForEach-Object FullName)) {
-				# <name>.pgo beside it: "skip|frames|keys = value" a line, as --bench-skip/--bench/--bench-keys
-				$o = @{ skip = 1500; frames = $Frames; keys = '' }
+				# <name>.pgo beside it: "skip|frames|keys|machine = value" a line, as --bench-skip/--bench/--bench-keys/-m
+				$o = @{ skip = 1500; frames = $Frames; keys = ''; machine = 'zxnext' }
 				$side = [IO.Path]::ChangeExtension($f, '.pgo')
 				if (Test-Path -LiteralPath $side) {
 					# a line not understood keeps the default, and is said (the program is not named)
@@ -92,10 +93,11 @@ try {
 						$v = 0
 						if (($l -match '^\s*(skip|frames)\s*=\s*(\d+)\s*$') -and [int]::TryParse($Matches[2], [ref]$v)) { $o[$Matches[1]] = $v }
 						elseif ($l -match '^\s*keys\s*=\s*(\S+)\s*$') { $o.keys = $Matches[1] }
+						elseif ($l -match '^\s*machine\s*=\s*(zxnext[\w-]*)\s*$') { $o.machine = $Matches[1] }
 						else { Write-Host 'pgo: a .pgo line not understood, left out' -ForegroundColor Yellow }
 					}
 				}
-				$a = "$next `"$f`" --bench-skip $($o.skip)"
+				$a = "-m $($o.machine) $onCard `"$f`" --bench-skip $($o.skip)"
 				if ($o.keys) { $a += " --bench-keys `"$($o.keys)`"" }
 				$cases.Add(@{ a = $a; own = $true; frames = [int]$o.frames })
 			}
