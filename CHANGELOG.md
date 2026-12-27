@@ -88,6 +88,8 @@ before that point is upstream's history and is not repeated here.
   Before, Xpeccy+ could crash.
 - **Recording to tape**: a TAP saved from the Tape Player now has the bytes the program wrote. Before,
   every byte of #80 and more could lose its top bit.
+- **Rewind** no longer empties a drive whose disk was put in after the moment you go back to. An unsaved
+  disk could be lost this way with no question.
 - **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
   showed the new one while the old one went on playing.
 - **Netplay**:

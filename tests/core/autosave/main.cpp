@@ -12,7 +12,8 @@
 //	fail/*		a write the host does not take: the old file is whole
 //	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
 //	clock		a second after the last write, five after the first; after a save that failed
-//	state		a state from before a write put back: the disk is unsaved as it was
+//	state		a state from before a write put back: the disk is unsaved as it was; gone back to
+//			before a disk went in or out: it is in or out as now
 //	flush		an image written to and closed: its last sectors by the handle taken before,
 //			and who closes it says so first
 //	image/*		real images, when given: the file built is the disk as read
@@ -610,8 +611,22 @@ static void states() {
 	ok = xstate_save(st, zx) != 0;
 	d->changed = 0;
 	check("saved since: saved still", ok && xstate_load(st, zx) && !d->changed);
-	xstate_destroy(st);
 	flp_eject(d);
+	d->protect = 0;
+	ok = xstate_save(st, zx) != 0;
+	disk_in(0, &path, d);
+	flp_touch(d);
+	d->protect = 1;
+	ok = ok && xstate_go_back(st, zx) && d->insert && d->door && d->changed && d->protect;
+	d->trk = 13;
+	d->pos = d->data[27].map[5];
+	check("put in since: in, unsaved, protected", ok && (flpRd(d, 1) == ((27 * 7 + 5 * 13) & 0xff)));
+	disk_in(0, &path, d);
+	ok = xstate_save(st, zx) != 0;
+	flp_eject(d);
+	check("taken out since: out", ok && xstate_go_back(st, zx) && !d->insert && !d->door);
+	xstate_destroy(st);
+	d->protect = 0;
 	remove(path.c_str());
 }
 

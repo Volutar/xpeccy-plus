@@ -381,6 +381,28 @@ int xstate_load(xState* st, Computer* comp) {
 	return 1;
 }
 
+int xstate_go_back(xState* st, Computer* comp) {
+	struct {int insert, door, dwait, protect;} was[4];
+	int i;
+	for (i = 0; comp->dif && (i < 4); i++) {
+		Floppy* flp = comp->dif->flp[i];
+		was[i].insert = flp->insert;
+		was[i].door = flp->door;
+		was[i].dwait = flp->dwait;
+		was[i].protect = flp->protect;
+	}
+	if (!xstate_load(st, comp)) return 0;
+	for (i = 0; comp->dif && (i < 4); i++) {
+		Floppy* flp = comp->dif->flp[i];
+		flp->protect = was[i].protect;
+		if (flp->insert == was[i].insert) continue;
+		flp->insert = was[i].insert;
+		flp->door = was[i].door;
+		flp->dwait = was[i].dwait;
+	}
+	return 1;
+}
+
 // The bound is only there to let go of a machine that never finishes a frame -
 // dummy hardware, say - instead of spinning on it every frame forever.
 int xstate_run_frame(Computer* comp) {

@@ -2804,7 +2804,7 @@ static quickKept undoKept = {QByteArray(), NULL, std::string(), xGame(), QString
 // hit it holds is from then, not for now.
 int quick_xstate_load(xState* st, Computer* comp) {
 	rzxRecPos rec = comp->rzx.rec;
-	int res = xstate_load(st, comp);
+	int res = xstate_go_back(st, comp);
 	if (res) comp_brk_clear(comp);
 	if (res) ds_retake();		// the drives as they stand now, no seek heard to them
 	if (res && rec.on) {

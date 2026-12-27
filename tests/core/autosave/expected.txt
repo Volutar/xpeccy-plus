@@ -116,6 +116,8 @@
 == state
   written since: unsaved still: ok
   saved since: saved still: ok
+  put in since: in, unsaved, protected: ok
+  taken out since: out: ok
 == flush
   a sector in: ok
   the image read on beside: ok
