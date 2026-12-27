@@ -4,6 +4,7 @@
 //				them b2 shortens
 //	--ks3 board		the board's registers and memory, snapshots, a DMA job through one
 //	--ks3 speed		what a change of the CPU's speed takes, on each
+//	--ks3 config		config mode over the BRAM pages, the board's buttons, the FPGA's temperature
 //
 // ddmakit is asm/ddmakit.asm: the same program runs on a real Next.
 
@@ -478,7 +479,95 @@ static int speed(void) {
 	return failures ? 1 : 0;
 }
 
+// == config mode, buttons, temperature ==
+
+// LD A,(HL) or LD (HL),A at 8000
+static int cpu_at(Computer* comp, int adr, int wr, int v) {
+	*cell(comp, 0x8000) = wr ? 0x77 : 0x7e;
+	comp->cpu->regPC = 0x8000;
+	comp->cpu->regHL = adr;
+	comp->cpu->regA = v;
+	compExec(comp);
+	return comp->cpu->regA;
+}
+
+// Pages 0A, 0B and 0E are BRAM to the cpu; config mode's bank is the SRAM behind them. 0F has no BRAM
+static void config_pages(Computer* comp) {
+	static const int pages[] = {0x0a, 0x0b, 0x0e, 0x0f};
+	static const unsigned char dma[] = {0xc3, 0x7d, 0x00, 0x91, 4, 0, 0x14, 0x10, 0xad, 0x40, 0x21, 0xcf, 0x87};
+	static const unsigned char out[] = {0x21, 0x00, 0x90, 0x01, 0x6b, sizeof(dma), 0xed, 0xb3};
+	next_mmu_set(comp, 0, 0xff);
+	next_mmu_set(comp, 1, 0xff);
+	nextreg(comp, 3, 7);
+	for (int i = 0; i < 4; i++) {
+		int pg = pages[i];
+		int bram = (pg != 0x0f);
+		int adr = ((pg & 1) << 13) | 0x123;
+		nextreg(comp, 4, 0x10 + (pg >> 1));
+		next_mmu_set(comp, 3, pg);
+		cpu_at(comp, 0x6123, 1, 0x11);
+		cpu_at(comp, adr, 1, 0xa5);
+		int ok = (cpu_at(comp, 0x6123, 0, 0) == (bram ? 0x11 : 0xa5)) && (cpu_at(comp, adr, 0, 0) == 0xa5);
+		ok = ok && (next_l2ram(comp, pg, 0x123) == 0xa5) && (comp_peek(comp, adr, MEM_VIEW_READ, NULL) == 0xa5);
+		cpu_at(comp, 0x6123, 1, 0x22);
+		ok = ok && (cpu_at(comp, adr, 0, 0) == (bram ? 0xa5 : 0x22));
+		printf("page %02X, ", pg);
+		check(bram ? "the SRAM behind the BRAM" : "one memory", ok);
+	}
+	// the DMA through the same window: 4 bytes to 2140, page 0B
+	nextreg(comp, 4, 0x15);
+	next_mmu_set(comp, 3, 0x0b);
+	for (int i = 0; i < 4; i++) cpu_at(comp, 0x6140 + i, 1, 0x33);
+	put(comp, 0x9000, dma, sizeof(dma));
+	for (int i = 0; i < 4; i++) *cell(comp, 0x9100 + i) = 0x40 + i;
+	put(comp, 0x8100, out, sizeof(out));
+	comp->cpu->regPC = 0x8100;
+	for (int i = 0; (i < 1000) && (comp->cpu->regPC != 0x8108); i++) compExec(comp);
+	*cell(comp, 0x8108) = 0;
+	compExec(comp);
+	int ok = 1;
+	for (int i = 0; i < 4; i++)
+		ok = ok && (next_l2ram(comp, 0x0b, 0x140 + i) == 0x40 + i) && (cpu_at(comp, 0x6140 + i, 0, 0) == 0x33);
+	check("the DMA's writes", ok);
+}
+
+static void key(Computer* comp, int code, int down) {
+	keyEntry ent;
+	memset(&ent, 0, sizeof(ent));
+	ent.atCode = code;
+	if (down) comp->hw->keyp(comp, &ent);
+	else comp->hw->keyr(comp, &ent);
+	printf(" %d", next_nr_peek(comp, 0x10) & 3);
+}
+
+static int config(void) {
+	for (int ks3 = 0; ks3 < 2; ks3++) {
+		printf("== config mode, buttons %s\n", ks3 ? "ks3" : "next");
+		Computer* comp = machine(ks3);
+		config_pages(comp);
+		printf("NR 10 b1:0, F9 down, F10 down, F9 up, F10 up:");
+		key(comp, 0x01, 1);
+		key(comp, 0x09, 1);
+		key(comp, 0x01, 0);
+		key(comp, 0x09, 0);
+		comp_irq(IRQ_NMI, comp);
+		printf("; the window's NMI: %d", next_nr_peek(comp, 0x10) & 3);
+		comp_irq(IRQ_NMI_UP, comp);
+		printf(" %d\n", next_nr_peek(comp, 0x10) & 3);
+		printf("the temperature, its minimum and maximum:");
+		static const int reg[] = {0x00, 0x24, 0x20};
+		for (int i = 0; i < 3; i++) {
+			nextreg(comp, 0xf8, reg[i]);
+			printf(" %02X%02X", next_nr_peek(comp, 0xfa), next_nr_peek(comp, 0xf9));
+		}
+		printf("\n");
+		compDestroy(comp);
+	}
+	return failures ? 1 : 0;
+}
+
 int ks3_check(const char* what) {
+	if (!strcmp(what, "config")) return config();
 	if (!strcmp(what, "speed")) return speed();
 	if (!strcmp(what, "clocks")) return clocks();
 	if (!strcmp(what, "board")) return board();
