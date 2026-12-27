@@ -7,6 +7,9 @@
 // MERGE and a program's own #3D13. The sectors are shown until read (a short BASIC reads the rest
 // of its file by #3D13), at most to the end of a command that failed or the start of the next.
 // Never with an RZX playing: it holds what its machine did.
+// For the file menu the RET of #18AA goes to itself until there is a pick: the program holds the
+// machine there between two steps. The name and zeros left at #5CDD say the same to a machine
+// loaded from a snapshot made meanwhile.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,29 +124,91 @@ static int tdb_read(unsigned char* buf) {
 }
 
 // a name TR-DOS takes back from a line: no letter the line ends or skips at
-static int tdb_name_len(const TRFile* f) {
+static int tdb_name_len(const unsigned char* name) {
 	int len = 8;
-	while (len && (f->name[len - 1] == ' ')) len--;
-	if (f->name[0] <= ' ') return 0;
+	while (len && (name[len - 1] == ' ')) len--;
+	if (name[0] <= ' ') return 0;
 	for (int i = 0; i < len; i++)
-		if ((f->name[i] == 0x0d) || (f->name[i] == 0x0e)) return 0;
+		if ((name[i] == 0x0d) || (name[i] == 0x0e)) return 0;
 	return len;
 }
 
-// The disk's one BASIC program that can be run by its name, -1 with none or more
-static int tdb_only_program(const TRFile* cat, int n) {
+// The disk's one BASIC program that can be run by its name. 0: none or more
+static int tdb_only_program(Floppy* flp, tdbFile* dst) {
+	TRFile cat[128];
+	int cnt = diskGetTRCatalog(flp, cat);
 	int res = -1;
-	for (int i = 0; i < n; i++) {
+	for (int i = 0; i < cnt; i++) {
 		if ((cat[i].name[0] == 0x01) || (cat[i].ext != 'B')) continue;
-		if (res >= 0) return -1;
+		if (res >= 0) return 0;
 		res = i;
 	}
-	return ((res >= 0) && tdb_name_len(&cat[res])) ? res : -1;
+	if ((res < 0) || !tdb_name_len(cat[res].name)) return 0;
+	memcpy(dst->name, &cat[res], 9);
+	dst->magic = 0;
+	return 1;
+}
+
+// Magic's 48K or the first of its 128K set: 192 sectors of code named @ and what the user added.
+// @0 to @8 are the set's pages
+static int tdb_is_magic(const TRFile* f) {
+	return (f->ext == 'C') && (f->name[0] == '@') && (f->slen == 0xc0);
+}
+
+static int tdb_is_page(const TRFile* f) {
+	return (f->ext == 'C') && (f->name[0] == '@') && (f->name[1] >= '0') && (f->name[1] <= '8')
+		&& !memcmp(f->name + 2, "      ", 6) && (f->slen != 0xc0);
+}
+
+int tdb_files(Floppy* flp, tdbFile* dst, int all) {
+	TRFile cat[128];
+	int cnt = flp->insert ? diskGetTRCatalog(flp, cat) : 0;
+	int n = 0;
+	for (int code = all ? 1 : 0; (code < 2) && !n; code++) {	// code files alone where there is nothing else
+		for (int i = 0; i < cnt; i++) {
+			TRFile* f = &cat[i];
+			int magic = tdb_is_magic(f);
+			if (!tdb_name_len(f->name) || tdb_is_page(f)) continue;
+			if ((f->ext != 'B') && !magic && !(code && (f->ext == 'C'))) continue;
+			int k = 0;
+			while ((k < n) && memcmp(dst[k].name, f, 9)) k++;
+			if (k < n) continue;		// TR-DOS finds the first by that name
+			memcpy(dst[n].name, f, 9);
+			dst[n++].magic = magic;
+		}
+	}
+	return n;
+}
+
+void tdb_label(Floppy* flp, char* dst) {
+	unsigned char sec[256];
+	memset(dst, 0, 9);
+	if (diskGetSectorData(flp, 0, 9, sec, 256)) memcpy(dst, sec + 0xf5, 8);
+	for (int i = 7; (i >= 0) && ((unsigned char)dst[i] <= ' '); i--) dst[i] = 0;
+}
+
+static int tdb_magic_there(Floppy* flp, const unsigned char* name) {
+	TRFile cat[128];
+	int cnt = diskGetTRCatalog(flp, cat);
+	for (int i = 0; i < cnt; i++)
+		if (!memcmp(&cat[i], name, 9)) return tdb_is_magic(&cat[i]);
+	return 0;
+}
+
+int tdb_held(Computer* comp) {
+	return (comp->dif->bootAsk == TDB_ASK_HOLD) && !comp->dif->bootPick;
+}
+
+void tdb_pick(Computer* comp, const tdbFile* f) {
+	DiskIF* dif = comp->dif;
+	dif->bootPick = f ? TDB_PICK_FILE : TDB_PICK_LEAVE;
+	if (f) memcpy(dif->bootName, f->name, 9);
 }
 
 static void tdb_missing(Computer* comp) {
 	DiskIF* dif = comp->dif;
-	dif->bootAsk = 0;
+	dif->bootAsk = TDB_ASK_NONE;
+	dif->bootPick = TDB_PICK_NONE;
 	if (comp->cpu->flgZ || ((tdb_kind == TDB_OFF) && !tdb_in_session())) return;
 	if (!tdb_in_run(comp) || !tdb_known_rom(comp)) return;
 	for (int i = 0; i < 9; i++)
@@ -151,7 +216,7 @@ static void tdb_missing(Computer* comp) {
 	Floppy* flp = dif->fdc->flp;
 	if (flp->virt && (comp->hw->id == HW_TSLAB)) return;	// TSConf's own disk, whatever is in the drive
 	if (!flp->insert || (diskGetType(flp) != DISK_TYPE_TRD)) return;
-	dif->bootAsk = 1;
+	dif->bootAsk = TDB_ASK_BOOT;
 	comp->cpu->flgZ = 1;
 	if (!x_runahead) rzx_rec_touch();	// a playback is not trapped, and the ROM reads a sector on
 }
@@ -160,6 +225,13 @@ static void tdb_missing(Computer* comp) {
 static void tdb_ret_to(Computer* comp, int adr) {
 	comp->cpu->regSP -= 2;
 	tdb_wrw(comp, comp->cpu->regSP, adr);
+}
+
+// The fetches of tdb_command(), while a boot file is shown alone: a loop on a trapped page runs
+// slower, and the 48K's BEEPER is on one of the two
+static void tdb_arm_end(Computer* comp, int on) {
+	mem_set_m1trap(comp->mem, 0x01, M1T_TRDOS, on);
+	mem_set_m1trap(comp->mem, 0x03, M1T_TRDOS, on);
 }
 
 static int tdb_plant_boot(Computer* comp) {
@@ -173,6 +245,7 @@ static int tdb_plant_boot(Computer* comp) {
 	int len = buf[9] | (buf[10] << 8);
 	int last = (len + 4) >> 8;
 	int twice = (last > ((len - 1) >> 8)) ? last : -1;
+	tdb_arm_end(comp, 1);
 	int place = flp_boot_show(flp, buf + HOB_HEAD_SIZE, secs, twice, dside);
 	if (place < 0) {
 		if (!x_runahead) xlog(XLG_FILE, XLL_WARN, "boot file: no place for its %i sectors beside this disk", secs);
@@ -186,28 +259,28 @@ static int tdb_plant_boot(Computer* comp) {
 	return 1;
 }
 
-// RUN "name" of the disk's only program at E_LINE, the variables as #027B leaves them
-static int tdb_plant_line(Computer* comp) {
-	TRFile cat[128];
-	int file = tdb_only_program(cat, diskGetTRCatalog(comp->dif->fdc->flp, cat));
+// The file's line at E_LINE, the variables as #027B leaves them: RUN "name", for code RUN "name" CODE,
+// for Magic's memory GO TO "name" CODE
+static int tdb_plant_line(Computer* comp, const unsigned char* name, int magic) {
 	int run = tdb_run_line(comp);
-	if (!run || (file < 0)) return 0;
-	int len = tdb_name_len(&cat[file]);
+	int len = tdb_name_len(name);
+	if (!run || !len) return 0;
 	int start = tdb_rdw(comp, BAS_E_LINE);
 	int adr = start;
-	tdb_wr(comp, adr++, 0xf7);
+	tdb_wr(comp, adr++, magic ? 0xec : 0xf7);
 	tdb_wr(comp, adr++, '"');
 	int drv = comp->dif->sys & 3;
 	// RUN "b:boot"; and "x:" of a name would be a drive
-	if ((cat[file].name[1] == ':') || (memRd(comp->mem, TRV_DRIVE) != drv)) {
+	if ((name[1] == ':') || (memRd(comp->mem, TRV_DRIVE) != drv)) {
 		tdb_wr(comp, adr++, 'A' + drv);
 		tdb_wr(comp, adr++, ':');
 	}
 	for (int i = 0; i < len; i++) {
-		tdb_wr(comp, adr++, cat[file].name[i]);
-		if (cat[file].name[i] == '"') tdb_wr(comp, adr++, '"');
+		tdb_wr(comp, adr++, name[i]);
+		if (name[i] == '"') tdb_wr(comp, adr++, '"');
 	}
 	tdb_wr(comp, adr++, '"');
+	if (name[8] != 'B') tdb_wr(comp, adr++, 0xaf);
 	tdb_wrw(comp, BAS_K_CUR, adr);
 	tdb_wr(comp, adr++, 0x0d);
 	tdb_wr(comp, adr++, 0x80);
@@ -219,23 +292,70 @@ static int tdb_plant_line(Computer* comp) {
 	return 1;
 }
 
+// what a machine held for the menu keeps at #5CDD: no file has zeros after its name
+static int tdb_marked(Computer* comp) {
+	for (int i = 0; i < 16; i++)
+		if ((memRd(comp->mem, TRV_NAME + i) & 0xff) != ((i < 9) ? "boot    B"[i] : 0)) return 0;
+	return 1;
+}
+
+static int tdb_may_ask(void) {
+	return (tdb_kind == TDB_MENU) && !tdb_in_session();
+}
+
+// 1: the machine waits for a pick
+static int tdb_ask(Computer* comp) {
+	DiskIF* dif = comp->dif;
+	tdbFile list[128];
+	if (!tdb_may_ask()) return 0;
+	if (dif->bootAsk != TDB_ASK_HOLD) {
+		if (!tdb_run_line(comp) || !tdb_files(dif->fdc->flp, list, 0)) return 0;
+		dif->bootAsk = TDB_ASK_HOLD;
+		dif->bootPick = TDB_PICK_NONE;
+		for (int i = 0; i < 16; i++)
+			tdb_wr(comp, TRV_NAME + i, (i < 9) ? "boot    B"[i] : 0);
+		if (!x_runahead) rzx_rec_touch();
+	}
+	tdb_ret_to(comp, 0x18aa);
+	if (!x_runahead) comp->flgBRK = 1;		// the program looks before the next step
+	return 1;
+}
+
 static void tdb_found(Computer* comp) {
-	int ask = comp->dif->bootAsk;
-	comp->dif->bootAsk = 0;
-	if (!ask || !tdb_in_run(comp) || !tdb_known_rom(comp)) return;
-	if (!tdb_plant_line(comp) && !tdb_plant_boot(comp)) tdb_ret_to(comp, 0x03d9);	// "No File(s)" after all
-	if (!x_runahead) rzx_rec_touch();	// none of it came through a port
+	DiskIF* dif = comp->dif;
+	if (!tdb_in_run(comp) || !tdb_known_rom(comp)) {
+		dif->bootAsk = TDB_ASK_NONE;
+		return;
+	}
+	if (!dif->bootAsk && !tdb_marked(comp)) return;
+	tdbFile f;
+	int ok = 0;
+	if ((dif->bootAsk == TDB_ASK_HOLD) && dif->bootPick) {
+		int magic = (dif->bootName[8] == 'C') && tdb_magic_there(dif->fdc->flp, dif->bootName);
+		ok = (dif->bootPick == TDB_PICK_FILE) && tdb_plant_line(comp, dif->bootName, magic);
+	} else if ((dif->bootAsk == TDB_ASK_HOLD) && tdb_ask(comp)) {
+		return;			// held already: the disk is not read again at every step
+	} else if (tdb_only_program(dif->fdc->flp, &f)) {
+		ok = tdb_plant_line(comp, f.name, 0) || tdb_plant_boot(comp);
+	} else if (tdb_ask(comp)) {
+		return;
+	} else if ((tdb_kind == TDB_FILE) || tdb_in_session()) {
+		ok = tdb_plant_boot(comp);
+	}
+	dif->bootAsk = TDB_ASK_NONE;
+	dif->bootPick = TDB_PICK_NONE;
+	if (!ok) tdb_ret_to(comp, 0x03d9);		// "No File(s)" after all
+	if (!x_runahead) rzx_rec_touch();		// none of it came through a port
 }
 
 // A command that failed, or the next one: nothing is left to load. A #3D13 call ends at #01D3 too
 static void tdb_command(Computer* comp, int adr) {
 	static const unsigned char end[] = {0x21, 0x00, 0x00, 0x22, 0xf8, 0x5c};
 	static const unsigned char start[] = {0x7e, 0x47, 0xe6, 0x80, 0x78, 0x28};
-	int shown = 0;
-	for (int i = 0; i < 4; i++) shown |= (comp->dif->flp[i]->bootLeft != 0);
-	if (!shown || !dtrap_rom_is(comp, adr, (adr == 0x01d3) ? end : start, 6)) return;
+	if (!dtrap_rom_is(comp, adr, (adr == 0x01d3) ? end : start, 6)) return;
 	if ((adr == 0x01d3) && (memRd(comp->mem, TRV_CALL) & 0xff)) return;
 	for (int i = 0; i < 4; i++) comp->dif->flp[i]->bootLeft = 0;
+	tdb_arm_end(comp, 0);
 }
 
 void tdb_fetch(Computer* comp, int adr) {

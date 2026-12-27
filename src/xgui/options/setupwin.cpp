@@ -1974,6 +1974,7 @@ void SetupWin::fillPages() {
 	while ((fitted < 4) && comp->dif->flp[fitted]->fitted) fitted++;
 	setRFIndex(drvCountBox, qMax(1, fitted));
 	setRFIndex(cbBoot, conf.boot);
+	showBootColor(conf.bootColor);
 	leBoot->setText(QDir::toNativeSeparators(QString::fromUtf8(conf.bootFile.c_str())));
 	setRFIndex(cbFlpInterleave, flp_get_interleave());
 	Floppy* flp = comp->dif->flp[0];
@@ -2524,6 +2525,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now
 // flp
 	conf.boot = getRFIData(cbBoot);
+	conf.bootColor = bootColor;
 	conf.bootFile = QDir::fromNativeSeparators(leBoot->text().trimmed()).toUtf8().constData();
 	boot_apply_options();
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
@@ -3037,10 +3039,11 @@ void SetupWin::buildDevices() {
 	xOptSheet disk;
 	disk.check(bdtbox, tr("Fast disk access"), tr("Skips drive and DOS delays"), true);
 	disk.line();
+	cbBoot->addItem(tr("Show a file menu"), TDB_MENU);
 	cbBoot->addItem(tr("Start the boot file"), TDB_FILE);
 	cbBoot->addItem(tr("Off"), TDB_OFF);
 	disk.field(tr("Disk with no boot file"), cbBoot,
-		tr("Starts the disk's only program or the boot file. The disk is not changed"));
+		tr("A disk with one program just starts it. The disk is not changed"));
 	leBoot = new QLineEdit;
 	leBoot->setPlaceholderText(tr("boot.$B, in the config folder"));
 	QToolButton* bootBtn = new QToolButton;
@@ -3054,9 +3057,17 @@ void SetupWin::buildDevices() {
 	leBoot->setMinimumWidth(200);		// as the lists
 	bootRow = fieldPair(leBoot, bootBtn, false);
 	QLabel* bootLab = disk.field(tr("Boot file"), bootRow, tr("A BASIC program in a Hobeta file, up to 32 sectors"));
-	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, bootLab]() {
-		bootRow->setEnabled(getRFIData(cbBoot) != TDB_OFF);
+	tbBootColor = new QToolButton;
+	connect(tbBootColor, &QToolButton::released, this, [this]() {
+		QColor col = QColorDialog::getColor(bootColor, this, tr("Menu color"), QColorDialog::DontUseNativeDialog);
+		if (col.isValid()) showBootColor(col);
+	});
+	QLabel* colorLab = disk.field(tr("Menu color"), tbBootColor, tr("The file menu's cursor. Its panel is a darker shade"));
+	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, bootLab, colorLab]() {
+		bootRow->setEnabled(getRFIData(cbBoot) == TDB_FILE);
 		bootLab->setEnabled(bootRow->isEnabled());
+		tbBootColor->setEnabled(getRFIData(cbBoot) == TDB_MENU);
+		colorLab->setEnabled(tbBootColor->isEnabled());
 	});
 	dosRomBox = new QComboBox;
 	dosRomBtn = new QToolButton;
@@ -4433,6 +4444,13 @@ void SetupWin::selectDbgFont() {
 }
 
 // debuga palette
+
+void SetupWin::showBootColor(const QColor& col) {
+	bootColor = col;
+	QPixmap pxm(16, 16);
+	pxm.fill(col);
+	tbBootColor->setIcon(QIcon(pxm));
+}
 
 void SetupWin::selectColor() {
 	QToolButton* obj = (QToolButton*)sender();

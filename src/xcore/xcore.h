@@ -1211,6 +1211,7 @@ struct xConfig {
 	std::string ngsFile;		// the NeoGS flash, one for every machine as the card model is
 	int boot;			// TDB_*: a TR-DOS disk with no boot file (trdosboot.h)
 	std::string bootFile;		// the boot file, UTF-8; empty: path.boot
+	QColor bootColor;		// the file menu's (bootmenu.h)
 	std::string palette;		// colour palette file
 	std::string kmapName;		// keyboard layout picked, empty for the built-in one (KMAP_BUILTIN)
 	unsigned kmapBymac:1;		// the layout goes by the machine (keymap_for_machine), not kmapName

@@ -17,17 +17,41 @@
   a reset into TR-DOS: 77: ok
 == lines-trdos.rom
   RUN "boot": 77: ok
+    looked for: ok
     nothing shown: ok
   RUN "two": 2: ok
+    looked for: ok
     nothing shown: ok
   RUN "nosuch": 0: ok
+    looked for: ok
     nothing shown: ok
   LOAD "boot": 0: ok
+    looked for: ok
     nothing shown: ok
   MERGE "boot": 0: ok
+    looked for: ok
     nothing shown: ok
   a program's own load of boot: No File(s): 1: ok
+    looked for: ok
     nothing shown: ok
+== menu-trdos.rom
+  three files: held: ok
+    listed: 2: ok
+    with the code: 3: ok
+    the same a second later: ok
+    loaded from a snapshot: held again: ok
+    the boot file chosen in Options meanwhile: 77: ok
+  the second program: 3: ok
+  the code: 2: ok
+  code files alone: 2: ok
+  left with none: 0: ok
+  one program: no menu: 1: ok
+  an empty disk: no menu: ok
+  a session: the built-in boot: 99: ok
+== magic-trdos.rom
+  saved, one file listed: 3: ok
+    held: ok
+    goes on: ok
 == run-trdos504t.rom
   two programs: the boot file: 77: ok
   one program: that one: 1: ok
@@ -47,17 +71,41 @@
   a reset into TR-DOS: 77: ok
 == lines-trdos504t.rom
   RUN "boot": 77: ok
+    looked for: ok
     nothing shown: ok
   RUN "two": 2: ok
+    looked for: ok
     nothing shown: ok
   RUN "nosuch": 0: ok
+    looked for: ok
     nothing shown: ok
   LOAD "boot": 0: ok
+    looked for: ok
     nothing shown: ok
   MERGE "boot": 0: ok
+    looked for: ok
     nothing shown: ok
   a program's own load of boot: No File(s): 1: ok
+    looked for: ok
     nothing shown: ok
+== menu-trdos504t.rom
+  three files: held: ok
+    listed: 2: ok
+    with the code: 3: ok
+    the same a second later: ok
+    loaded from a snapshot: held again: ok
+    the boot file chosen in Options meanwhile: 77: ok
+  the second program: 3: ok
+  the code: 2: ok
+  code files alone: 2: ok
+  left with none: 0: ok
+  one program: no menu: 1: ok
+  an empty disk: no menu: ok
+  a session: the built-in boot: 99: ok
+== magic-trdos504t.rom
+  saved, one file listed: 3: ok
+    held: ok
+    goes on: ok
 == show-trdos.rom
   7 sectors of BASIC: 77: ok
     all read: gone: ok
@@ -86,6 +134,7 @@
     gone when the load fails: ok
     a file added and one saved: a place each: ok
   gone with a file added: ok
+    and no rewind goes back past it: ok
   two sectors more read by #3D13: the boot's: ok
     the rest still there: ok
   at A> again: still there: ok
@@ -96,6 +145,11 @@
   a TRD as a boot file: the built-in boot: 99: ok
   a recording told of both steps: 2: ok
   an RZX playing: No File(s): ok
+== hfe-trdos.rom
+  written: ok
+  read: ok
+  a boot file shown on track 0: ok
+    and run: 77: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

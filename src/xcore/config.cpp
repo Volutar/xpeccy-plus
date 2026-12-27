@@ -20,6 +20,7 @@
 #include "update.h"
 #include "npsync.h"
 #include "fileput.h"
+#include "bootmenu.h"
 
 #ifdef _WIN32
 	#include <windows.h>
@@ -68,7 +69,7 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 
 const char* stxt_name[] = {"no", "auto", "always", NULL};	// STXT_* order
 const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
-const char* boot_name[] = {"off", "file", NULL};	// TDB_* order
+const char* boot_name[] = {"off", "file", "menu", NULL};	// TDB_* order
 const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
 const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
@@ -363,6 +364,7 @@ bool saveConfig() {
 	fprintf(cfile, "folder.asked = %s\n", YESNO(conf.fold.asked));
 	fprintf(cfile, "boot = %s\n", boot_name[conf.boot]);
 	fprintf(cfile, "boot.file = %s\n", conf.bootFile.c_str());
+	fprintf(cfile, "boot.color = %s\n", conf.bootColor.name().toLatin1().data());
 	fprintf(cfile, "autorun = %s\n", autorun_name[conf.autorun]);
 	fprintf(cfile, "exit.confirm = %s\n",YESNO(conf.confexit));
 	fprintf(cfile, "single.instance = %s\n", YESNO(conf.single));
@@ -1063,8 +1065,9 @@ void loadConfig() {
 	// a config read again (import, reset) has its own look and knobs, or none
 	conf.vid.shdPreset.clear();
 	conf.netplay.servers.clear();		// a line each
-	conf.boot = TDB_FILE;
+	conf.boot = TDB_MENU;
 	conf.bootFile.clear();
+	conf.bootColor = QColor(BOOTMENU_COLOR);
 	conf.control.on = 0;		// a config from before the key: off, whatever its port
 	conf.mediaSave = 0;		// the same
 	look_store_reload();
@@ -1865,8 +1868,9 @@ void loadConfig() {
 					if (pnam == "keywin.bymachine") conf.keywin.bymac = arg.b;
 					if (pnam == "keywin.hover") conf.keywin.hover = arg.b;
 					if ((pnam == "addboot") && !arg.b) conf.boot = TDB_OFF;	// before the list; yes was the default
-					if (pnam == "boot") conf.boot = rec_id(boot_name, pval, TDB_FILE);
+					if (pnam == "boot") conf.boot = rec_id(boot_name, pval, TDB_MENU);
 					if (pnam == "boot.file") conf.bootFile = pval;
+					if ((pnam == "boot.color") && QColor(pval.c_str()).isValid()) conf.bootColor = QColor(pval.c_str());
 					if (pnam == "autorun") conf.autorun = autorun_of(pval);
 					if (pnam == "exit.confirm") conf.confexit = arg.b;
 					if (pnam == "single.instance") conf.single = arg.b;

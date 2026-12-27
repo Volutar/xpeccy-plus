@@ -52,8 +52,9 @@ before that point is upstream's history and is not repeated here.
 
 - **TR-DOS disks with no boot file** still start, but Xpeccy+ no longer writes a boot file into them,
   so a disk you save has only its own files. If the disk has a single BASIC program, that program
-  starts at once. This works for `.hfe` disks and full disks too. You can choose another boot
-  file, or turn this off, in Options > Machine > Floppy disk.
+  starts at once, and any other disk shows a menu of its programs, for the keyboard, a joystick or
+  the mouse. This works for `.hfe` disks and full disks too. In Options > Machine > Floppy disk you
+  can set the menu's color, choose a boot file to start instead, or turn this off.
 - **Crisp Text** now has three modes in View > Crisp Text: Off, Auto and Always. Auto redraws text
   only on screens that have it and leaves games and pictures alone, so you can keep it on. Always
   works as before; use it for a screen with little text. Alt+C switches the modes. If you had Crisp

@@ -471,6 +471,14 @@ static void media_vars() {
 	text("disk.boot.file", "GENERAL boot.file", "Boot file, or empty for boot.$B in the config folder",
 		[]() {return QString::fromUtf8(conf.bootFile.c_str());},
 		[](const QString& s) {conf.bootFile = QDir::fromNativeSeparators(s.trimmed()).toUtf8().constData(); boot_apply_options(); return QString();}, CVA_NONE, CVF_LOCAL);
+	text("disk.boot.color", "GENERAL boot.color", "Color of the TR-DOS file menu, as #rrggbb",
+		[]() {return conf.bootColor.name();},
+		[](const QString& s) {
+			const QColor col(s);
+			if (!col.isValid()) return QString("not a color");
+			conf.bootColor = col;
+			return QString();
+		});
 	yn("folder.write", "GENERAL folder.write", "Write to folders used as disks", []() -> double {return conf.fold.rw;},
 		[](double v) {
 			if (conf.fold.rw && !v) {

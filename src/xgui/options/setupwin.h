@@ -222,6 +222,9 @@ class SetupWin : public QDialog {
 		QWidget* bootRow;		// the boot file's path and its button
 		QLineEdit* leBoot;
 		QComboBox* cbBasicType;		// 48 BASIC typed by keywords or letters
+		QToolButton* tbBootColor;	// the file menu's
+		QColor bootColor;
+		void showBootColor(const QColor&);
 		QComboBox *diskTypeBox, *cbBoot, *cbFlpInterleave, *hiface, *hm_type, *hs_type, *sdrvBox, *cbScanTab, *cbGhost, *cbCpuTurbo, *cbPsgCount, *cbPsgType, *cbPsgFrq;
 		xSlider *sldTapeSpeed, *sldSensitivity;
 		QLabel *labTapeSpeedVal, *labPsgMhz;

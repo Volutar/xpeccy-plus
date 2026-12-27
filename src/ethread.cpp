@@ -33,6 +33,8 @@
 #include "version.h"
 #include "xcore/dezog.h"
 #include "xcore/watches.h"
+#include "xcore/bootmenu.h"
+#include "libxpeccy/trdosboot.h"
 
 #if USEMUTEX
 QMutex emutex;
@@ -124,6 +126,7 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // The marks of bufimg, under shownGuard. Made when first asked for, as Crisp Text may be turned on over a
 // held picture: the history scrMix() keeps still ends with its frame
 static const std::vector<uint8_t>& mix_cells() {
+	if (const std::vector<uint8_t>* menu = bootmenu_cells()) return *menu;		// no frame of antiflicker's
 	if ((mixPic.swaps != bufSwaps) || !stxt_screen(conf.zx->vid)) return noCells;
 	if (!mixPic.made) {
 		mixPic.cells.resize(MIX_CELLS);
@@ -1111,6 +1114,20 @@ void xThread::emuCycle(Computer* comp) {
 			}
 			rewinding = false;
 		}
+		// and so does the file menu of a TR-DOS disk with no boot
+		if (bootmenu_on()) {
+			int bt = bootmenu_play(comp, benchStop >= 0);
+			if (bt) {
+				if (bt > 1) {
+					conf.vid.fctime = paceClockNs();
+					conf.vid.fcount++;
+					vrec_frame(comp);
+					if (frame_hand_over(false)) emit s_frame();
+				}
+				if (conf.emu.fast || (benchStop >= 0) || (conf.snd.need <= 0)) conf.snd.fill = 0;
+				continue;
+			}
+		}
 		// exec 1 opcode (or handle INT, NMI)
 		int hooks = 1;		// the tape hooks below are still to look at the last step
 		// read once for the step: the gui can switch fast mode off while the run
@@ -1183,6 +1200,7 @@ void xThread::emuCycle(Computer* comp) {
 				comp->frmCount += ended;
 				takeHits(comp, &brkskip);
 				comp->frmCount -= ended;
+				if (tdb_held(comp) && !comp->flgBRK) bootmenu_open(comp);
 			}
 			// None of the tape tricks while a recording plays or is made: the
 			// machine takes its input from the recording alone, and a recording
@@ -1377,6 +1395,7 @@ void xThread::run() {
 		// paused, fast mode is still set by whoever holds it: the next frame
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
+		if (!idle && bootmenu_on()) QThread::msleep(1);		// it waits for a key, at its own pace
 		if (npHeld && !idle && !finish) QThread::msleep(1);	// fast mode, held: no spin on the lock
 #if USEMUTEX
 		if (idle && !finish) {
