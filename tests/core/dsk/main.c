@@ -2584,17 +2584,12 @@ static int hfe_sweep(int ac, char** av, const char* tmp) {
 }
 
 // a TR-DOS and a +3 file saved to the host: the name it gets there, and the bytes under it
-static void host_names(const char* tmp) {
+static void host_names(const char* dir) {
 	static const struct {const char* name; const char* ext;} nm[] = {
 		{"ABCDEFGH", "C"}, {"boot    ", "B"}, {"..\\up   ", "C"}, {"../up   ", "C"}, {"a/b:c   ", "$"}, {"q?*<>|\"\1", "C"},
 		{"AUX     ", "C"}, {"com1    ", "C"}, {"        ", "C"}, {"dots..  ", " "}, {"GAME    ", "BAS"}, {"a       ", "/.."}};
 	static const char* mode[] = {"raw", "hobeta"};
 	unsigned char buf[0x100], back[0x200];
-	char dir[1024];
-	snprintf(dir, sizeof(dir), "%s", tmp);
-	char* cut = strrchr(dir, SLASH[0]);
-	if (!cut) cut = strrchr(dir, '/');
-	if (cut) *cut = 0;
 	printf("== host-names\n");
 	for (size_t i = 0; i < sizeof(nm) / sizeof(nm[0]); i++) {
 		char* path = disk_host_path(dir, nm[i].name, nm[i].ext);
@@ -2623,7 +2618,7 @@ static void host_names(const char* tmp) {
 	difDestroy(dif);
 }
 
-static int cases(const char* tmp) {
+static int cases(const char* tmp, const char* dir) {
 	char tmp_b[1100];
 	snprintf(tmp_b, sizeof(tmp_b), "%s.b.dsk", tmp);
 	make_image();
@@ -2688,7 +2683,7 @@ static int cases(const char* tmp) {
 	hfe_cases(tmp, tmp_b);
 	remove(tmp);
 	remove(tmp_b);
-	host_names(tmp);
+	host_names(dir);
 	return 0;
 }
 
@@ -2716,7 +2711,7 @@ int main(int ac, char** av) {
 		make_image();
 		res = hfe_sweep(ac - 2, av + 2, tmp);
 	} else {
-		res = cases(tmp);
+		res = cases(tmp, dir);
 	}
 	if (rmdir(dir)) fprintf(stderr, "note: files left in %s\n", dir);
 	return res;
