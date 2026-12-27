@@ -205,7 +205,8 @@ letters too.
 Some things to know:
 
 - A keyword cannot be the name of a variable, as in 128 BASIC: `LET ink=0` is an error. If a
-  program already has such a name, it stays when you edit that line under the same number.
+  program already has such a name, it stays when you edit that line, unless you change the
+  line's number.
 - Words after `REM`, in quotes and in esxDOS commands such as `.cd games` stay as you typed them.
 - The ROM is not changed, and programs and games run as they always do. A program typed this way
   is the same as one typed with keywords, so it loads on a real Spectrum. `INPUT` in a running
