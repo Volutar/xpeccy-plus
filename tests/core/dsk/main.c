@@ -30,6 +30,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <process.h>
+#define getpid _getpid
+#define mkdir(_d, _m) _mkdir(_d)
+#define rmdir _rmdir
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "spectrum.h"
 #include "filetypes/filetypes.h"
@@ -2686,18 +2696,28 @@ int main(int ac, char** av) {
 	const char* tdir = getenv("TEMP");
 	if (!tdir) tdir = getenv("TMPDIR");
 	if (!tdir) tdir = "/tmp";
-	char tmp[1024];
-	snprintf(tmp, sizeof(tmp), "%s/dsk-bench-%d.dsk", tdir, (int)(sizeof(void*)));
 	if ((ac > 3) && !strcmp(av[1], "-pair"))
 		return hfe_pair(av[2], av[3]);
-	if ((ac > 1) && !strcmp(av[1], "-hfe")) {
-		make_image();
-		return hfe_sweep(ac - 2, av + 2, tmp);
-	}
 	if ((ac > 1) && !strcmp(av[1], "-sweep")) {
 		for (int i = 2; i < ac; i++)
 			roundtrip(av[i], NULL);
 		return 0;
 	}
-	return cases(tmp);
+	// a folder of this run's own: another worktree's may be running
+	char dir[1000], tmp[1024];
+	snprintf(dir, sizeof(dir), "%s/dsk-bench-%d", tdir, (int)getpid());
+	if (mkdir(dir, 0700)) {
+		printf("can't make %s\n", dir);
+		return 1;
+	}
+	snprintf(tmp, sizeof(tmp), "%s/disk.dsk", dir);
+	int res;
+	if ((ac > 1) && !strcmp(av[1], "-hfe")) {
+		make_image();
+		res = hfe_sweep(ac - 2, av + 2, tmp);
+	} else {
+		res = cases(tmp);
+	}
+	if (rmdir(dir)) fprintf(stderr, "note: files left in %s\n", dir);
+	return res;
 }
