@@ -4,7 +4,7 @@
 //	#18FC	the cursor about to be drawn as K: L, and the ROM goes into L mode itself
 //	#1024	ENTER: the words of the line made keywords, before anything reads it
 // Only in the editor of a command line, BASIC's or TR-DOS's: not in INPUT, nor in a program.
-// Nothing is kept between the fetches, so a state load or a rewind needs no care.
+// Nothing but the page marks is kept; emuCycle() sets them again after a state load or a rewind.
 // Never with an RZX: its input was typed the other way.
 
 #include <stdlib.h>
@@ -86,9 +86,9 @@ static int bt_rom(Computer* comp) {
 }
 
 // A command line edited: the editor's error handler is the one in charge (ED_ERROR), or
-// ED_COPY's (ED_FULL) over it while the line is drawn. Over the handler lie the old ERR_SP and
-// where the editor returns: BASIC's main loop or TR-DOS (its RST #20), not a program that calls
-// it. FLAGX bit 5 is INPUT's
+// ED_COPY's (ED_FULL) over it while the line is drawn. Pushed before the handler: the old ERR_SP
+// and the editor's return address, in BASIC's main loop or TR-DOS (its RST #20). A program that
+// calls the editor has another. FLAGX bit 5 is INPUT's
 static int bt_editing(Computer* comp) {
 	if (bt_rd(comp, FLAGX) & 0x20) return 0;
 	int sp = bt_rdw(comp, ERR_SP);

@@ -1086,8 +1086,8 @@ void xThread::emuCycle(Computer* comp) {
 	conf.snd.fill = 1;
 	xreplay_hold = conf.emu.fast;	// no redraw snapshots of a machine run fast
 	xhost_session_frame_start(comp);	// a machine replaced in a session: the clock goes on
-	// BASIC by letters: not in a session, whose machines are the same, nor with an RZX, nor while
-	// the autostart types keyword keys. A state loaded brings its own marks, so its cursor is seen to
+	// BASIC by letters: off in a session (every side must run the same), with an RZX and while the
+	// autostart types keyword keys. A loaded state may bring other marks: the cursor is then redrawn
 	bool session = np_active() || np_sync_on();
 	bool letters = conf.kbdBasic && !session && !comp->rzx.play && !comp->rzx.rec.on && !autostart_busy();
 	if (btype_set(comp, letters) && !session) btype_redraw(comp);

@@ -166,3 +166,5 @@ the marks changed, once: ok
 turned off: P is PRINT: ok
 turned on: the cursor is L: ok
 turned on: P is p: ok
+a state brings its marks: ok
+kept with none, none come back: ok

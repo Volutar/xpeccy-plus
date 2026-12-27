@@ -340,6 +340,7 @@ static void t_edit(void) {
 	check("LIST, then EDIT: the line is there", memRd(comp->mem, rdw(comp, E_LINE)) != 0x0d);
 	enter(comp, "");
 	prog(comp, t, sizeof(t));
+	// the edit line is empty after it: the line was accepted
 	check("LIST, then EDIT keeps the name", !strcmp(s, t) && (rdw(comp, E_LINE) + 1 == rdw(comp, WORKSP) - 1));
 	compDestroy(comp);
 
@@ -425,6 +426,16 @@ static void t_off(void) {
 	check("turned on: the cursor is L", memRd(comp->mem, 0x5c3b) & 0x08);
 	key(comp, "p");
 	check("turned on: P is p", memRd(comp->mem, rdw(comp, E_LINE)) == 'p');
+	// a state brings the marks it was kept with: a netplay session keeps none with them on (npe_keep)
+	xState* st = xstate_create();
+	xstate_save(st, comp);
+	btype_set(comp, 0);
+	xstate_load(st, comp);
+	check("a state brings its marks", btype_set(comp, 0));
+	xstate_save(st, comp);
+	xstate_load(st, comp);
+	check("kept with none, none come back", !btype_set(comp, 0));
+	xstate_destroy(st);
 	compDestroy(comp);
 }
 
