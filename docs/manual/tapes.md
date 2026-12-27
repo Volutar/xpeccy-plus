@@ -198,7 +198,7 @@ As with a disk, Xpeccy+ asks about a changed tape before you eject it or open an
 tape, and when the emulator closes: **Tape: game.tap has been changed. Do you
 want to save it?**
 
-With **Save changed disks and tapes automatically** on the **File types** page of **Options**, a
+With **Save changes automatically** on the **File types** page of **Options**, a
 changed `.tap` is saved to its file by itself. A block being recorded is saved when it ends. A tape
 with blocks a `.tap` cannot hold, or one of another format, is asked about as usual. See
 [Saving by itself](disks.md#saving-by-itself).
