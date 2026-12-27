@@ -90,11 +90,18 @@ typedef struct {
 	int pos;
 	int revs;		// revolutions seen: which read of a weak sector is under the head
 	int trklen;		// 12500 HD, 6250 DD
+	unsigned bootLeft;	// track 0: the sectors of bootTrk not yet read, bit 0 sector 1; 0: it is not shown
+	unsigned char bootCyl;	// where it is shown: 0 (that side only), or a cylinder past the image
+	unsigned char bootHere;	// the head has been there: gone with the first step off
 	char* path;
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
 	int hfe;		// the HFE version (1-3) the disk was read from, 0 another image
 	unsigned char hfeHead[0x1a];	// and that file's header: sides, rate, RPM, encodings
+	// A boot file shown to the controller for one load, in no way in data: two sides of one
+	// cylinder, for the disk of bootGen (trdosboot.c)
+	flpTrack* bootTrk;
+	unsigned bootGen;
 	// 256 tracks in an allocation of their own, past what xstate keeps of the
 	// drive: a disk read elsewhere goes in by this pointer
 	flpTrack* data;
@@ -111,6 +118,8 @@ void flp_insert(Floppy*, const char*);
 void flp_eject(Floppy*);
 void flp_take_disk(Floppy* flp, Floppy* disk);
 int flp_trk0(Floppy*);		// the head is at track 0, as the drive's sensor says
+int flp_boot_show(Floppy*, const unsigned char* data, int secs, int dside);	// logical track << 8 | sector it is at, -1: no place
+void flp_boot_read(Floppy*, int hd, int sec);	// the controller has read that sector
 void flp_door(Floppy*, int open);	// opened or shut on the disk in, which stays
 int flp_door_open(Floppy*);
 

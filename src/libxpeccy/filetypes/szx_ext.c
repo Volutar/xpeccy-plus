@@ -1807,6 +1807,7 @@ static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) 
 	// the head over the track and the turns it made, as an index into the track and its weak copies
 	flp->pos = ((t->pos >= 0) && (t->pos < flp->trklen)) ? t->pos : 0;
 	flp->revs = (t->revs >= 0) ? t->revs : 0;
+	flp->bootLeft = 0;		// a boot file being shown is not in the file
 	free(t);
 }
 
@@ -2023,6 +2024,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				if (comp->dif && (comp->dif->type != DIF_NONE)) {
 					EXT_TAKE(DiskIF, comp->dif, fld_dif, p, n)
 					comp->dif->sys = tmp_.sys;
+					comp->dif->bootAsk = 0;
 				}
 				break;
 			case XR_FDC:

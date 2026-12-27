@@ -22,6 +22,7 @@ void dtrap_arm(Computer* comp) {
 	for (int i = 0; i < 2; i++)
 		for (int k = 0; k < 2; k++)
 			mem_set_m1trap(comp->mem, dtrap_pages[i].page[k], M1T_DISK, dtrap_pages[i].type == type);
+	mem_set_m1trap(comp->mem, DTRAP_PG_BOOT, M1T_TRDOS, comp->dif->type == DIF_BDI);
 }
 
 // the ROM's code at adr, byte for byte

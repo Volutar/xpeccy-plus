@@ -372,6 +372,9 @@ void difDestroy(DiskIF* dif) {
 }
 
 void difReset(DiskIF* dif) {
+	dif->bootAsk = 0;
+	for (int i = 0; i < 4; i++)
+		dif->flp[i]->bootLeft = 0;
 	dif->hw->reset(dif);
 	if (dif->out) dif_end_command(dif, dif->cfg);	// the reset reaches one out for a divMMC
 }

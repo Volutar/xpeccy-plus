@@ -5,6 +5,8 @@
 #include "spectrum.h"
 #include "fdc.h"
 
+#define DTRAP_PG_BOOT	0x18		// TR-DOS's search for boot (trdosboot.c), fast disk access or not
+
 extern int dtrap_off;			// tests: the ROM's code run as it is
 
 void dtrap_arm(Computer* comp);			// the trap pages marked as the switch and the interface say
@@ -15,6 +17,7 @@ void dtrap_fetch(Computer* comp, int adr);	// an opcode fetch on a marked page
 static inline void dtrap_sync(Computer* comp) {
 	int type = (fdcFlag & FDC_FAST) ? comp->dif->type : DIF_NONE;
 	const unsigned char* t = comp->mem->m1trap;
-	if ((!(t[0x3e] & M1T_DISK) != (type != DIF_BDI)) || (!(t[0x20] & M1T_DISK) != (type != DIF_P3DOS)))
+	if ((!(t[0x3e] & M1T_DISK) != (type != DIF_BDI)) || (!(t[0x20] & M1T_DISK) != (type != DIF_P3DOS))
+			|| (!(t[DTRAP_PG_BOOT] & M1T_TRDOS) != (comp->dif->type != DIF_BDI)))
 		dtrap_arm(comp);
 }
