@@ -19,6 +19,9 @@ before that point is upstream's history and is not repeated here.
   and you can pick either on both.
 - **Gamepads on the ZX Spectrum Next**: every button of the Next's joysticks can be set in the
   Gamepads window, X, Y, Z and MODE too. Player 2's Kempston is now the right joystick.
+- **Six-button gamepads**, such as the 8BitDo M30: the Gamepads window names their buttons as on the
+  gamepad, and on the ZX Spectrum Next each presses its own letter. If Xpeccy+ does not know yours,
+  type `input.gamepad.layout six` in the console.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
