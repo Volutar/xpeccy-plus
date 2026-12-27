@@ -26,8 +26,8 @@ shows the card in the slot, or **(no card)**, and has:
 
 What the machine writes to a card image goes into the image file at once, but your computer may keep
 it in memory for a while. With **Save changed disks and tapes automatically** on the **File types**
-page of **Options**, it is put on the drive about a second later, so that less is lost if the power
-fails. To start with a card, use `--sdcard <file or folder>` on the [command line](command-line.md).
+page of **Options**, it is put on your computer's drive about a second later, so that less is lost
+if the power fails. To start with a card, use `--sdcard <file or folder>` on the [command line](command-line.md).
 
 ### Z-Controller
 
