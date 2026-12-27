@@ -1733,6 +1733,7 @@ xPadId xGamepad::padId() {
 }
 
 void xGamepad::setPadId(const xPadId& np) {
+	if (isOpened() && !pid.sameAs(np)) close();	// else rescan() takes the open one for the new
 	pid = np;
 	if (!isOpened()) ctrl = padIsCtrl(pid);
 }
