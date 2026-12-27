@@ -155,7 +155,7 @@ void MainWin::vsyncProbe() {
 			// no vblank thread here: the view repaints on every swap, and each
 			// swap that waited for the vblank is the tick
 			if (glw && dsync_swaps_wait()) {
-				connect(glw, &QOpenGLWidget::frameSwapped, this, [this]() {
+				connect(glw, &xGLView::frameSwapped, this, [this]() {
 					dsync_swapped();
 					if (dsync_running()) glw->update();
 				}, Qt::UniqueConnection);
@@ -1191,9 +1191,11 @@ MainWin::MainWin(QMainWindow* frm) {
 
 	if (conf.vid.gl) {
 		glw = new xGLView(this);
-		glw->lower();
+#ifdef _WIN32
+		snowFall->redraw = [this]() {paintAgain();};
+#endif
 		// VSync holds its tick by when the frames reach the window (dispsync.h)
-		connect(glw, &QOpenGLWidget::frameSwapped, this, []() { dsync_frame_presented(); });
+		connect(glw, &xGLView::frameSwapped, this, []() { dsync_frame_presented(); });
 	}
 	// the picture covers it all, or the view does: no background under them
 	setAttribute(Qt::WA_OpaquePaintEvent);
@@ -2259,7 +2261,7 @@ void MainWin::uploadFrame(bool prev) {
 // than from paintEvent, so the context has to be taken first - calling GL
 // without it is undefined and crashes some drivers.
 void MainWin::uploadOffPaint(bool prev) {
-	if (!glw) return;
+	if (!glw || !glReady) return;
 	glw->makeCurrent();
 	glBindTexture(GL_TEXTURE_2D, texids[curtex]);
 	uploadFrame(prev);
@@ -2482,7 +2484,7 @@ void MainWin::paintPlain(QPainter& pnt) {
 
 // The view keeps the picture in its framebuffer and follows MainWin's size.
 void MainWin::resizeEvent(QResizeEvent*) {
-	if (glw) glw->setGeometry(rect());
+	if (glw) glw->place(rect());
 	fitWindow();
 	netOverlaysPlace();		// netplay's bars stay over the picture
 }
@@ -4371,12 +4373,15 @@ class xBarHint : public QWidget {
 			setStyleSheet("background: transparent;");	// a style's QWidget background would fill it under the colour
 		}
 		QColor col;
-	protected:
-		void paintEvent(QPaintEvent*) override {
-			QPainter pnt(this);
+		void draw(QPainter& pnt) {
 			QColor c = col;
 			c.setAlpha(MB_HINT_ALPHA);
 			pnt.fillRect(rect(), c);
+		}
+	protected:
+		void paintEvent(QPaintEvent*) override {
+			QPainter pnt(this);
+			draw(pnt);
 		}
 };
 
@@ -4740,6 +4745,7 @@ void MainWin::initMenuBar() {
 	// the layout: the picture keeps its size and place.
 #ifndef __APPLE__	// a mac has its menu at the top of the screen anyway
 	fsBar = new QMenuBar(frame);
+	over_picture(fsBar);
 	fsBar->setFocusPolicy(Qt::NoFocus);
 	fsBar->addMenu(fileMenu);
 	fsBar->addMenu(viewMenu);
@@ -4817,16 +4823,39 @@ void MainWin::fsReveal(QPoint at, bool held) {
 // the strip at the top of a window, across it, in the colour of the menu bar it brings
 void MainWin::mbHintShow(bool on) {
 	if (!mbHint) return;
+	const bool was = mbHint->isVisible();
 	if (!on) {
 		mbHint->hide();
+		if (was) paintAgain();
 		return;
 	}
-	if (!mbHint->isVisible()) {		// the style, or the system's theme, may have changed meanwhile
+	if (!was) {		// the style, or the system's theme, may have changed meanwhile
 		static_cast<xBarHint*>(mbHint)->col = mb_color(fsBar, frame->width());
 		mbHint->raise();
 	}
 	mbHint->setGeometry(0, 0, frame->width(), MB_HINT);	// and the window's width
 	mbHint->show();
+	if (!was) paintAgain();
+}
+
+// The window of the picture painted again as it is, for what paintOver() puts on it
+void MainWin::paintAgain() {
+#ifdef _WIN32
+	if (glw) glw->repaint();
+#endif
+}
+
+// What is seen through over the picture, where no widget can be put over it (xGLView)
+void MainWin::paintOver(QPaintDevice* dev) {
+	const bool snow = snowFall->isVisible();
+	const bool hint = mbHint && mbHint->isVisible();
+	if (!snow && !hint) return;
+	QPainter pnt(dev);
+	if (snow) snowFall->draw(pnt);
+	if (hint) {
+		pnt.translate(mbHint->pos() - mapTo(frame, QPoint(0, 0)));
+		static_cast<xBarHint*>(mbHint)->draw(pnt);
+	}
 }
 
 // y is off the bars, and off the few lines under them that still keep them

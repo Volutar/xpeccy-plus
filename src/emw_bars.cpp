@@ -566,10 +566,12 @@ void MainWin::initBars() {
 	tbRestyled.setInterval(0);
 	connect(&tbRestyled, &QTimer::timeout, this, &MainWin::tbAuto);
 	toolBar = makeBar(frame);
+	over_picture(toolBar);		// its arrow lays it out over the picture
 	frame->addToolBar(Qt::TopToolBarArea, toolBar);
 	// the bar over the picture, in a box: a main window's child out of its layout never lays out again after its arrow
 	if (fsBar) {
 		fsToolBox = new QWidget(frame);
+		over_picture(fsToolBox);
 		QVBoxLayout* lay = new QVBoxLayout(fsToolBox);
 		lay->setContentsMargins(0, 0, 0, 0);
 		lay->setSpacing(0);

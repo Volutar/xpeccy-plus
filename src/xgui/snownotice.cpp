@@ -207,12 +207,17 @@ void xSnowFall::timerEvent(QTimerEvent* ev) {
 	lastNs = now;
 	if (dt > 0.1) dt = 0.1;		// a host that stalled does not throw the snow about
 	step(dt);
-	update();
+	if (redraw) redraw();
+	else update();
 }
 
 void xSnowFall::paintEvent(QPaintEvent*) {
-	if (devicePixelRatioF() != spriteDpr) makeSprites();	// moved to a screen of another scale
 	QPainter p(this);
+	draw(p);
+}
+
+void xSnowFall::draw(QPainter& p) {
+	if (devicePixelRatioF() != spriteDpr) makeSprites();	// moved to a screen of another scale
 	p.setRenderHint(QPainter::SmoothPixmapTransform, true);		// turned crystals
 	double in = qMin(1.0, clock.nsecsElapsed() / 1e9 / SNOW_FADE_IN);
 	p.fillRect(rect(), QColor(0, 0, 0, (int)(SNOW_SHADE * in)));

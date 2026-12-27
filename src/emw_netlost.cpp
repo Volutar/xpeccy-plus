@@ -75,6 +75,7 @@ static QString net_cut(const std::string& s, size_t n) {
 QFrame* net_overlay(QWidget* parent, const char* name) {
 	QFrame* f = new QFrame(parent);
 	f->setObjectName(name);
+	over_picture(f);
 	f->setFrameShape(QFrame::StyledPanel);
 	f->setAutoFillBackground(true);
 	f->setFocusPolicy(Qt::NoFocus);

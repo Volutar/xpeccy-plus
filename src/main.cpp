@@ -687,6 +687,8 @@ int main(int ac,char** av) {
 	// raise the Windows timer resolution to 1ms for smoother frame timing
 	// (the default step is ~15ms, which makes usleep and timers coarse)
 	timeBeginPeriod(1);
+	// the picture and the bars over it are windows (over_picture): not all the rest with them
+	QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
 #endif
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
 	QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);

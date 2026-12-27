@@ -109,7 +109,11 @@ enum {
 };
 
 #include <QtOpenGL>
+#ifdef _WIN32
+#include <QOpenGLWindow>
+#else
 #include <QOpenGLWidget>
+#endif
 #include <QOpenGLBuffer>
 #include <QOpenGLVertexArrayObject>
 
@@ -171,9 +175,31 @@ QString net_peer_name(int peer);
 // The picture through OpenGL: a child that covers MainWin and only draws.
 // Keys and the mouse go past it to MainWin. Made only when gl_probe() says
 // yes - with no context a GL widget takes the whole window down.
+#ifdef _WIN32
+// A native window of its own: Game Capture in OBS takes the surface that swaps, and with a
+// QOpenGLWidget that is the whole window's, menu bar and all. Qt puts nothing over it: a
+// widget there is made native too (over_picture), a see-through one is drawn by paintOver().
+class xGLView : public QOpenGLWindow {
+	public:
+		xGLView(MainWin*);
+		void place(const QRect& rc) {box->setGeometry(rc);}
+		void repaint();		// at once, on screen or not
+		void makeCurrent();
+	protected:
+		void initializeGL() override;
+		void resizeGL(int, int) override;
+		void paintGL() override;
+		void paintOverGL() override;
+	private:
+		MainWin* mw;
+		QWidget* box;		// its place among MainWin's widgets, and its owner
+		bool painted = false;	// Qt has made its framebuffer
+};
+#else
 class xGLView : public QOpenGLWidget {
 	public:
 		xGLView(MainWin*);
+		void place(const QRect& rc) {setGeometry(rc);}
 	protected:
 		void initializeGL() override;
 		void resizeGL(int, int) override;
@@ -182,6 +208,11 @@ class xGLView : public QOpenGLWidget {
 	private:
 		MainWin* mw;
 };
+#endif
+
+// For a widget that comes up over the picture: made a native window where the picture is
+// one, or it would be under it. Opaque ones only.
+void over_picture(QWidget*);
 
 class MainWin : public QWidget, protected QOpenGLFunctions {
 	Q_OBJECT
@@ -1140,6 +1171,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void initializeGL();
 		void resizeGL(int,int);
 		void paintGLView();
+		void paintOver(QPaintDevice*);
+		void paintAgain();
 		void cleanupGL();
 		bool glReady = false;		// initializeGL has run: the textures and programs are real
 		xShaderChain chain;		// the shader's passes, and the built-in program

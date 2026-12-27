@@ -210,16 +210,73 @@ bool gl_probe(QString* why) {
 	return ok;
 }
 
+void over_picture(QWidget* w) {
+#ifdef _WIN32
+	if (!conf.vid.gl) return;
+	w->setAttribute(Qt::WA_DontCreateNativeAncestors);
+	w->setAttribute(Qt::WA_NativeWindow);
+#else
+	(void)w;
+#endif
+}
+
+#ifdef _WIN32
+// PartialUpdateBlit: the last frame is kept in a framebuffer and put on screen again by
+// an expose, as a QOpenGLWidget does (see paintGLView)
+xGLView::xGLView(MainWin* p) : QOpenGLWindow(PartialUpdateBlit), mw(p) {
+	setFlag(Qt::WindowTransparentForInput);
+	box = QWidget::createWindowContainer(this, p);
+	box->setFocusPolicy(Qt::NoFocus);
+	box->setAttribute(Qt::WA_TransparentForMouseEvents);	// nor found by childAt(), or it would take the drops
+	box->setGeometry(p->rect());
+	box->lower();
+}
+
+void xGLView::repaint() {
+	if (isExposed()) {
+		update();		// marks it dirty; the request it posts then finds nothing to do
+		QEvent ev(QEvent::UpdateRequest);
+		QCoreApplication::sendEvent(this, &ev);
+	} else if (painted) {		// minimized: a video of the window goes on
+		makeCurrent();
+		mw->paintGLView();
+		doneCurrent();
+	}
+}
+
+// Qt's own binds the framebuffer, there or not
+void xGLView::makeCurrent() {
+	if (painted) QOpenGLWindow::makeCurrent();
+	else if (isValid()) context()->makeCurrent(this);
+}
+
+void xGLView::paintGL() {
+	painted = true;
+	mw->paintGLView();
+}
+
+// On the window's own surface, past the framebuffer kept. Qt leaves that one bound for
+// reading, and Game Capture reads what is bound at the swap: the surface, with this on it
+void xGLView::paintOverGL() {
+	context()->functions()->glBindFramebuffer(GL_FRAMEBUFFER, context()->defaultFramebufferObject());
+	QOpenGLPaintDevice dev(size() * devicePixelRatio());
+	dev.setDevicePixelRatio(devicePixelRatio());
+	mw->paintOver(&dev);
+}
+#else
 xGLView::xGLView(MainWin* p) : mw(p) {
 	setParent(p);
 	setFocusPolicy(Qt::NoFocus);
 	setAttribute(Qt::WA_TransparentForMouseEvents);
 	setGeometry(p->rect());
+	lower();
 }
+
+void xGLView::paintEvent(QPaintEvent*) { mw->paintGLView(); }
+#endif
 
 void xGLView::initializeGL() { mw->initializeGL(); }
 void xGLView::resizeGL(int w, int h) { mw->resizeGL(w, h); }
-void xGLView::paintEvent(QPaintEvent*) { mw->paintGLView(); }
 
 void MainWin::initializeGL() {
 	qDebug() << __FUNCTION__;

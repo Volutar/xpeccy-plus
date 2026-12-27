@@ -715,11 +715,11 @@ void MainWin::ptrIdleOut() {
 		ptrIdle.start();
 		return;
 	}
-	// the widget under it, the bars over the picture counted: the picture or its view.
+	// the widget under it, the bars over the picture counted; the view is never found.
 	// Where the last move left it: a window that moved under a still pointer is mapped
 	// anew, and one gone elsewhere since shows a pointer of its own there anyway
 	QWidget* under = frame->childAt(frame->mapFromGlobal(ptrLast));
-	if (!under || ((under != this) && (under != glw))) return;
+	if (under != this) return;
 	ptrHidden = true;
 	setCursor(Qt::BlankCursor);
 }
