@@ -86,7 +86,8 @@ dropped. Cheats are put back as they were at that moment.
 **What is not in the copy.** The keys and the joystick are not in it, so a key you hold now
 stays held. Neither are the contents of disk, hard disk and card images, which are too big to
 copy every few frames. That is why the history starts over when the machine writes to one of
-them: nothing before the write could be put back as it was. The history also starts over when
+them: nothing before the write could be put back as it was. A disk you put in or took out stays in
+or out as you go back. The history also starts over when
 you switch to another machine, when an RZX recording starts or ends, and when **Apply** in
 Options changes the machine or the rewind's own settings. A reset, or a file opened on the same
 machine, keeps the history, so you can undo an accidental reset.
