@@ -48,6 +48,12 @@ size_t fgetSize(FILE* file) {
 unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len) {
 	FILE* file = fopen(name, "rb");
 	if (!file) return NULL;
+	unsigned char* buf = file_load_from(file, lo, hi, len);
+	fclose(file);
+	return buf;
+}
+
+unsigned char* file_load_from(FILE* file, size_t lo, size_t hi, long* len) {
 	unsigned char* buf = NULL;
 	size_t sz = fgetSize(file);
 	if ((sz >= lo) && (sz <= hi) && (buf = (unsigned char*)malloc(sz))) {
@@ -58,8 +64,15 @@ unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len) {
 			buf = NULL;
 		}
 	}
-	fclose(file);
 	return buf;
+}
+
+int disk_read_by(diskReader rd, Floppy* flp, const char* name) {
+	FILE* file = fopen(name, "rb");
+	if (!file) return ERR_CANT_OPEN;
+	int err = rd(flp, file, name);
+	fclose(file);
+	return err;
 }
 
 // A disk image made in memory written out as name (img freed): the drive then
@@ -265,7 +278,7 @@ void trd_format(Floppy* flp) {
 
 void disk_new(Floppy* flp, int trd) {
 	flp_insert(flp, NULL);
-	flp->changed = 1;
+	flp_touch(flp);
 	if (trd) trd_format(flp);
 }
 
@@ -479,7 +492,7 @@ int diskCreateDescriptor(Floppy* flp,TRFile* dsc) {
 	if (!diskGetSectorData(flp,0,freesec,fbuf,256)) return ERR_SHIT;
 	memcpy(fbuf + ((files & 0x0f) << 4), (char*)dsc, 16);
 	diskPutSectorData(flp,0,freesec,fbuf,256);
-	flp->changed = 1;
+	flp_touch(flp);
 	return ERR_OK;
 }
 

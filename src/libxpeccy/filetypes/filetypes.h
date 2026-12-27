@@ -224,6 +224,9 @@ void fputw(unsigned short, FILE*);
 
 size_t fgetSize(FILE*);
 unsigned char* file_load(const char* name, size_t lo, size_t hi, long* len);
+unsigned char* file_load_from(FILE*, size_t lo, size_t hi, long* len);		// ...of one open already
+typedef int (*diskReader)(Floppy*, FILE*, const char* name);		// the disk then has that name
+int disk_read_by(diskReader, Floppy*, const char* name);
 int disk_save_img(Floppy*, const char* name, unsigned char* img, size_t len);
 FILE* fopen_tmp(void);
 unsigned int freadLen(FILE*,int);
@@ -433,11 +436,14 @@ int saveSCL(Computer*,const char*,int);
 
 int loadTRD(Computer*,const char*,int);
 int trd_read(Floppy*, const char*);
+int trd_read_from(Floppy*, FILE*, const char* name);
+unsigned char* trd_build(Floppy*, size_t* len);	// the .trd file in memory, malloc'd; NULL: a sector it needs is not there
 int trd_write(Floppy*, const char*);
 int saveTRD(Computer*,const char*,int);
 
 int loadUDI(Computer*,const char*,int);
 int udi_read(Floppy*, const char*);
+int udi_read_from(Floppy*, FILE*, const char* name);
 int saveUDI(Computer*,const char*,int);
 // a disk as a UDI file in memory (malloc), every track as it is
 unsigned char* udi_build(Floppy*, size_t* len);
@@ -448,6 +454,7 @@ int fdi_read(Floppy*, const char*);
 
 int loadDSK(Computer*,const char*,int);
 int dsk_read(Floppy*, const char*);
+int dsk_read_from(Floppy*, FILE*, const char* name);
 int saveDSK(Computer*,const char*,int);
 unsigned char* dsk_build(Floppy*, size_t* len);	// the .dsk file in memory, malloc'd
 int dsk_is_mark(const unsigned char* p, int fe);	// A1 A1 A1 and FE (fe), or a data mark F8..FB
@@ -457,6 +464,7 @@ int td0_read(Floppy*, const char*);
 
 int loadHFE(Computer*,const char*,int);
 int hfe_read(Floppy*, const char*);
+int hfe_read_from(Floppy*, FILE*, const char* name);
 int saveHFE(Computer*,const char*,int);
 // the disk as an HFE file in memory (malloc): the version it was read from, v3 with weak sectors
 unsigned char* hfe_build(Floppy*, size_t* len);

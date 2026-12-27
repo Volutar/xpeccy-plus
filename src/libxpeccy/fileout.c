@@ -92,7 +92,7 @@ static FILE* fo_stream(HANDLE h, int flags) {
 		CloseHandle(h);
 		return NULL;
 	}
-	FILE* file = _fdopen(fd, (flags & FOUT_TEXT) ? "w" : "wb");
+	FILE* file = _fdopen(fd, (flags & FOUT_TEXT) ? "w" : (flags & FOUT_BACK) ? "w+b" : "wb");
 	if (!file) _close(fd);
 	return file;
 }
@@ -141,7 +141,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	for (int i = 1; part && (i <= FOUT_NAMES); i++) {
 		if (i == 1) _snwprintf(part, max, L"%ls.part", path);
 		else _snwprintf(part, max, L"%ls.%i.part", path, i);
-		h = CreateFileW(part, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_NEW,
+		h = CreateFileW(part, GENERIC_WRITE | DELETE | ((out->flags & FOUT_BACK) ? GENERIC_READ : 0), FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, CREATE_NEW,
 			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);	// not through a link of that name
 		if (h != INVALID_HANDLE_VALUE) {
 			if (!fo_goes(h, part)) {
@@ -169,7 +169,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	if (GetTempPathW(MAX_PATH + 1, dir) && GetTempFileNameW(dir, L"xpp", 0, part)) {
 		out->part = part;
 		out->over = 1;
-		return _wfopen(part, (out->flags & FOUT_TEXT) ? L"w" : L"wb");
+		return _wfopen(part, (out->flags & FOUT_TEXT) ? L"w" : (out->flags & FOUT_BACK) ? L"w+b" : L"wb");
 	}
 	free(part);
 	return NULL;		// nowhere to keep it whole: the old file is not risked
@@ -208,6 +208,19 @@ static void fo_left(const fchar* part) {
 	xlog(XLG_FILE, XLL_ERROR, "the old file is lost, the new one is whole in %s", name);
 }
 
+// a file object of its own: on the file's, a read or a write would wait for the flush
+long long x_flush_take(FILE* file) {
+	HANDLE h = ReOpenFile((HANDLE)_get_osfhandle(_fileno(file)), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0);
+	return (h == INVALID_HANDLE_VALUE) ? -1 : (long long)(intptr_t)h;
+}
+
+int x_flush_end(long long at) {
+	HANDLE h = (HANDLE)(intptr_t)at;
+	int res = FlushFileBuffers(h) != 0;
+	CloseHandle(h);
+	return res;
+}
+
 static int fo_cut(FILE* file, long long size) {
 	return !_chsize_s(_fileno(file), size);
 }
@@ -237,7 +250,7 @@ static FILE* fo_make(const fchar* path, int flags) {
 }
 
 static FILE* fo_begin(xFileOut* out, const char* name) {
-	const char* mode = (out->flags & FOUT_TEXT) ? "w" : "wb";
+	const char* mode = (out->flags & FOUT_TEXT) ? "w" : (out->flags & FOUT_BACK) ? "w+b" : "wb";
 	struct stat st;
 	int there = !stat(name, &st);
 	out->fresh = !there && lstat(name, &st);	// else, not there: a link to nothing, what it names is made
@@ -293,9 +306,26 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	return file;
 }
 
-static int fo_sync(FILE* file) {
-	if (!fsync(fileno(file))) return 1;
+static int fd_sync(int fd) {
+#if defined(__APPLE__)
+	if (fcntl(fd, F_FULLFSYNC) != -1) return 1;	// fsync() there leaves it in the drive's own cache
+#endif
+	if (!fsync(fd)) return 1;
 	return (errno == EINVAL) || (errno == ENOTSUP) || (errno == ENOSYS);	// a file system that knows no such thing
+}
+
+static int fo_sync(FILE* file) {
+	return fd_sync(fileno(file));
+}
+
+long long x_flush_take(FILE* file) {
+	return dup(fileno(file));
+}
+
+int x_flush_end(long long fd) {
+	int res = fd_sync((int)fd);
+	close((int)fd);
+	return res;
 }
 
 static int fo_swap(const fchar* part, const fchar* path) {
@@ -414,6 +444,22 @@ int fout_put(const char* name, const void* data, size_t len, int flags) {
 	if (!fout_open(&out, name, flags)) return ERR_CANT_WRITE;
 	fwrite(data, 1, len, out.file);
 	return fout_close(&out);
+}
+
+void fout_drop(xFileOut* out) {
+	fclose(out->file);
+	if (out->part || out->fresh) fo_remove((fchar*)(out->part ? out->part : out->path));
+	fo_free(out);
+}
+
+int fout_put_if(const char* name, const void* data, size_t len, int flags, int (*good)(FILE*, void*), void* ptr) {
+	xFileOut out;
+	if (!fout_open(&out, name, flags | FOUT_BACK)) return ERR_CANT_WRITE;
+	int ok = out.there && out.part && (fwrite(data, 1, len, out.file) == len) && !fflush(out.file);
+	ok = ok && !fseek(out.file, 0, SEEK_SET) && good(out.file, ptr) && !fseek(out.file, 0, SEEK_END);
+	if (ok) return fout_close(&out);
+	fout_drop(&out);
+	return ERR_CANT_WRITE;
 }
 
 int x_sector_put(FILE* file, long long pos, const void* data, size_t len, int kind, const char* image) {

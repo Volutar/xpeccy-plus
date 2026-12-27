@@ -335,6 +335,7 @@ void tapSwapBlocks(Tape* tap, int b1, int b2) {
 		tap->blkData[b1] = tap->blkData[b2];
 		tap->blkData[b2] = tmp;
 		tap->changed = 1;
+		tap->edits++;
 	}
 }
 
@@ -374,6 +375,7 @@ void tapDelBlock(Tape* tap, int blk) {
 		}
 		tap->blkCount--;
 		tap->changed = 1;
+		tap->edits++;
 	}
 }
 
@@ -845,6 +847,21 @@ int tap_block_rom(TapeBlock* blk) {
 		&& (blk->len0 == SIGN0LEN) && (blk->len1 == SIGN1LEN);
 }
 
+static int tap_near(int len, int std) {
+	return (len > std - std / 10) && (len < std + std / 10);
+}
+
+int tap_block_plain(TapeBlock* blk) {
+	const int cnt = tap_block_bytes(blk);
+	if (!blk->hasBytes || (cnt < 2) || (cnt > 0xffff) || (blk->sigCount - blk->dataPos - cnt * 16 > 2)) return 0;
+	if (!tap_near(blk->plen, PILOTLEN) || !tap_near(blk->len0, SIGN0LEN) || !tap_near(blk->len1, SIGN1LEN)) return 0;
+	for (int i = blk->dataPos; i < blk->dataPos + cnt * 16; i += 2) {
+		const unsigned size = blk->data[i].size;
+		if (((size != (unsigned)blk->len0) && (size != (unsigned)blk->len1)) || (blk->data[i + 1].size != blk->data[i].size)) return 0;
+	}
+	return 1;
+}
+
 void tapRec(Tape* tap) {
 	tape_settle(tap);
 	xlog(XLG_TAPE, XLL_INFO, "record");
@@ -1178,6 +1195,7 @@ int tap_take_block(Tape* tap, TapeBlock* block) {
 	}
 	blk.full = 0;
 	tap->changed = 1;		// a loader clears it again as it names the tape
+	tap->edits++;
 	blk.fileBlock = -1;			// the reader's to say (tape_number_new)
 	blk.fileLast = -1;
 	strcpy(blk.text, tap->blkText);

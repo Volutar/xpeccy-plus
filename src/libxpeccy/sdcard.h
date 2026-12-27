@@ -83,6 +83,7 @@ typedef struct {
 	vFat* vfat;		// synthetic volume, when a folder is mounted
 	sdcMem* mem;		// a card held in memory, nothing on the host (image: its label)
 	unsigned int gen;	// moves whenever the card is taken out, put in or read anew; no two cards share one
+	unsigned puts;		// sectors written into the image file
 	struct {		// data buffer
 		int pos;
 		unsigned char data[515];	// data packet: token(1),data(512),crc(2)

@@ -240,8 +240,12 @@ static const unsigned char* dsk_weak_reads(unsigned char* dst, const unsigned ch
 }
 
 int dsk_read(Floppy* flp, const char* name) {
+	return disk_read_by(dsk_read_from, flp, name);
+}
+
+int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 	long len = 0;
-	unsigned char* buf = file_load(name, 1, 0x3ffffff, &len);
+	unsigned char* buf = file_load_from(file, 1, 0x3ffffff, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ext = -1;
 	if (len < 0x100) {

@@ -170,6 +170,7 @@ void ataWriteSector(ATADev* dev) {
 		if (dev->file) {
 			long long pos = (long long)dev->lba * dev->pass.bps + dev->offset;
 			x_media_writes++;
+			dev->puts++;
 			if (!x_sector_put(dev->file, pos, dev->buf.data, dev->pass.bps, XMF_HDD, dev->image)) {
 				dev->reg.state |= HDF_ERR;
 				dev->reg.err |= HDF_ABRT;

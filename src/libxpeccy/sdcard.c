@@ -271,6 +271,7 @@ int sdcWrSector(SDCard* sdc) {
 	}
 	if ((sdc->addr < sdc->maxlba) && sdc->file) {
 		x_media_writes++;
+		sdc->puts++;
 		if (!x_sector_put(sdc->file, (long long)sdc->addr << 9, sdc->buf.data + 1, 512, XMF_SDC, sdc->image)) return 0;
 		if (sdc_written) sdc_written(sdc, sdc->addr);
 	}

@@ -119,6 +119,11 @@ int flp_get_interleave() {
 	return interleave;
 }
 
+void flp_touch(Floppy* flp) {
+	flp->changed = 1;
+	flp->writes++;
+}
+
 void flpWr(Floppy* flp, int hd, unsigned char val) {
 	flp->wr = 1;
 	x_media_wanted += x_media_spec;
@@ -127,7 +132,7 @@ void flpWr(Floppy* flp, int hd, unsigned char val) {
 	hd &= 1;
 	if (hd & !flp->doubleSide) return;	// saving on HD1 for SS Floppy
 	if (flp->insert && flp->door) {
-		flp->changed = 1;
+		flp_touch(flp);
 		x_media_writes++;
 		if (flp->trk >= flp->wcyls) flp->wcyls = flp->trk + 1;
 		flpTrack* t = &flp->data[(flp->trk << 1) | hd];
@@ -596,6 +601,7 @@ int flp_trk0(Floppy* flp) {
 void flp_eject(Floppy* flp) {
 	flp_set_path(flp, NULL);
 	flp->cyls = 0;
+	flp->wcyls = 0;
 	flp->hfe = 0;
 	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
@@ -617,4 +623,97 @@ void flpPutTrack(Floppy* flp,int tr,unsigned char* src,int len) {
 	flpClearTrack(flp,tr);
 	memcpy(flp->data[tr].byte,src,len);
 	flpFillFields(flp,tr,0);
+}
+
+static void flp_no_irq(int id, void* p) {}
+
+Floppy* flp_copy(const Floppy* src) {
+	Floppy* flp = flpCreate(src->id, flp_no_irq, NULL);
+	flpTrack* data = flp->data;
+	if (!data) {
+		free(flp);
+		return NULL;
+	}
+	*flp = *src;
+	flp->xirq = flp_no_irq;
+	flp->xptr = NULL;
+	flp->path = src->path ? strdup(src->path) : NULL;
+	flp->data = data;
+	for (int i = 0; i < 256; i++) {
+		const flpTrack* t = &src->data[i];
+		memcpy(data[i].byte, t->byte, src->trklen);
+		memcpy(data[i].field, t->field, src->trklen);
+		memcpy(data[i].map, t->map, sizeof(t->map));
+		for (int k = 0; k < t->nweak; k++)
+			flp_add_weak(flp, i, t->weak[k].pos, t->weak[k].len, t->weak[k].copies, t->weak[k].data, t->weak[k].made);
+		if (t->raw) flp_keep_raw(flp, i, t->raw, t->rawlen, t->rawfmt);
+		if ((data[i].nweak != t->nweak) || (t->raw && !data[i].raw)) {
+			flpDestroy(flp);
+			return NULL;
+		}
+	}
+	return flp;
+}
+
+// an ID or a sector's data on a track, for comparing two
+typedef struct {
+	unsigned id;		// its ID's sum
+	unsigned sum;
+	int kind;		// the field: 1 an ID, 2 data, 3 deleted data
+	int len;
+	int crc;		// good
+} flpPart;
+
+#define FLP_PARTS	512
+
+// buf: room for the track twice over, as a sector may run past the index
+static int flp_parts(Floppy* flp, int tr, flpPart* p, unsigned char* buf) {
+	const flpTrack* t = &flp->data[tr];
+	const int len = flp->trklen;
+	int n = 0;
+	unsigned id = 0;
+	memcpy(buf, t->byte, len);
+	memcpy(buf + len, t->byte, len);
+	for (int i = 0; (i < len) && (n < FLP_PARTS); i++) {
+		int k = t->field[i] & 0x0f;
+		if ((k < 1) || (k > 3) || (k == (t->field[i ? i - 1 : len - 1] & 0x0f))) continue;
+		int size = 1;
+		while ((size < len) && ((t->field[(i + size) % len] & 0x0f) == k)) size++;
+		const int at = (i < 4) ? i + len : i;		// the mark before it
+		flpPart* x = &p[n];
+		memset(x, 0, sizeof(*x));
+		x->kind = k;
+		x->len = size;
+		if (at + size + 2 <= len * 2)
+			x->crc = getCrc(buf + at - 4, size + 4) == ((buf[at + size] << 8) | buf[at + size + 1]);
+		x->sum = 2166136261u;
+		for (int j = 0; j < size; j++) x->sum = (x->sum ^ t->byte[(i + j) % len]) * 16777619u;
+		if (k == 1) id = x->sum;
+		x->id = id;
+		n++;
+	}
+	return n;
+}
+
+static int flp_part_cmp(const void* a, const void* b) {
+	return memcmp(a, b, sizeof(flpPart));
+}
+
+int flp_same_sectors(Floppy* a, Floppy* b) {
+	const int len = (a->trklen > b->trklen) ? a->trklen : b->trklen;
+	flpPart* p = (flpPart*)malloc(2 * FLP_PARTS * sizeof(flpPart));
+	flpPart* q = p + FLP_PARTS;
+	unsigned char* buf = (unsigned char*)malloc(len * 2);
+	int same = p && buf;
+	for (int tr = 0; same && (tr < 256); tr++) {
+		int n = flp_parts(a, tr, p, buf);
+		same = (n == flp_parts(b, tr, q, buf)) && (a->data[tr].nweak == b->data[tr].nweak);
+		if (!same) break;
+		qsort(p, n, sizeof(flpPart), flp_part_cmp);
+		qsort(q, n, sizeof(flpPart), flp_part_cmp);
+		same = !memcmp(p, q, n * sizeof(flpPart));
+	}
+	free(buf);
+	free(p);
+	return same;
 }

@@ -83,8 +83,10 @@ void getUDIBitField(Floppy* flp, unsigned char tr, unsigned char* buf) {
 }
 
 int udi_read(Floppy* flp, const char* name) {
-	FILE* file = fopen(name, "rb");
-	if (!file) return ERR_CANT_OPEN;
+	return disk_read_by(udi_read_from, flp, name);
+}
+
+int udi_read_from(Floppy* flp, FILE* file, const char* name) {
 	int err = ERR_OK;
 	char buf[16];
 	unsigned char tmp;
@@ -108,7 +110,6 @@ int udi_read(Floppy* flp, const char* name) {
 		flp->cyls = tmp + 1;
 		flp_insert(flp, name);
 	}
-	fclose(file);
 	return err;
 }
 

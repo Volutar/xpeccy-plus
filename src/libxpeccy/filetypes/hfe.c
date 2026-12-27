@@ -397,8 +397,12 @@ static int hfe_side(const unsigned char* buf, long len, long toff, int side, uns
 }
 
 int hfe_read(Floppy* flp, const char* name) {
+	return disk_read_by(hfe_read_from, flp, name);
+}
+
+int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 	long len = 0;
-	unsigned char* buf = file_load(name, 0x200, HFE_MAX_FILE, &len);
+	unsigned char* buf = file_load_from(file, 0x200, HFE_MAX_FILE, &len);
 	if (!buf) return ERR_CANT_OPEN;
 	int ver = hfe_version(buf);
 	int ntrk = buf[9];
