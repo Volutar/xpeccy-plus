@@ -546,8 +546,6 @@ int szx_mount(Computer* comp, const QString& snap) {
 				if (!szx_exact && (replace_ok(comp, inf, drv) != ERR_OK)) continue;
 				if (inf->load(comp, local.toLocal8Bit().data(), drv) != ERR_OK) continue;
 				if (local != as) media_rename(comp, local, as);
-				// as opening it does; the host's disk as it is, nothing of this side's put on
-				if (!szx_session) disk_boot(comp, drv, inf->id);
 				if (fresh && !szx_session) {
 					carried |= 1 << drv;
 					if (!nameless && !arc_exists(name)) gone |= 1 << drv;	// a nameless one never had a file

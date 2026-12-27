@@ -237,8 +237,8 @@ needs, one folder a release, unmodified. esxDOS is (c) Papaya Dezign and is bund
 Miguel Guerreiro / Papaya Dezign. It keeps its own terms: see
 [`config/esxdos/LICENSE`](config/esxdos/LICENSE).
 
-`config/boot.$B` is bundled for the same reason: TR-DOS images that carry no boot file of
-their own get it appended when they are opened. It is Dimon boot 2024 by Dmitry Yurinov and
+`config/boot.$B` is bundled for the same reason: TR-DOS disks that carry no boot file of
+their own start it, with nothing written to the disk. It is Dimon boot 2024 by Dmitry Yurinov and
 keeps its own terms, like the ROM images.
 
 `config/rom-labels/` holds the lists that name the routines of known ROMs in the Debugger: data

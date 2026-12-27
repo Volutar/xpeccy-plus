@@ -32,6 +32,7 @@ void flpDestroy(Floppy* flp) {
 		flp_track_written(flp, i);
 	free(flp->path);
 	free(flp->data);
+	free(flp->bootTrk);
 	free(flp);
 }
 
@@ -46,6 +47,7 @@ void flp_track_written(Floppy* flp, int tr) {
 	t->raw = NULL;
 	t->rawlen = 0;
 	t->rawfmt = 0;
+	flp->bootLeft = 0;		// made for the disk as it was
 }
 
 void flp_keep_raw(Floppy* flp, int tr, const unsigned char* data, int len, int fmt) {
@@ -85,6 +87,13 @@ static unsigned char flp_byte(Floppy* flp, flpTrack* t) {
 	return t->byte[flp->pos];
 }
 
+// The track under the head: the boot file's where one is shown, for the disk it was made for
+static inline flpTrack* flp_under(Floppy* flp, int hd) {
+	if (flp->bootLeft && (flp->trk == flp->bootCyl) && (flp->bootGen == flp->gen) && (!hd || flp->bootCyl))
+		return &flp->bootTrk[hd];
+	return &flp->data[(flp->trk << 1) | hd];
+}
+
 void flp_set_path(Floppy* flp, const char* path) {
 	flp->gen = ++flp_gen;
 	if (path) {
@@ -113,6 +122,7 @@ int flp_get_interleave() {
 void flpWr(Floppy* flp, int hd, unsigned char val) {
 	flp->wr = 1;
 	x_media_wanted += x_media_spec;
+	flp->bootLeft = 0;		// a write is the disk's own
 	if (x_runahead || x_media_spec) return;	// this frame is going to be rolled back
 	hd &= 1;
 	if (hd & !flp->doubleSide) return;	// saving on HD1 for SS Floppy
@@ -130,7 +140,7 @@ unsigned char flpRd(Floppy* flp, int hd) {
 	hd &= 1;
 	if (!(flp->insert && flp->door)) return 0x00;
 	if (hd && !flp->doubleSide) return 0x00;
-	flpTrack* t = &flp->data[(flp->trk << 1) | hd];
+	flpTrack* t = flp_under(flp, hd);
 	return t->nweak ? flp_byte(flp, t) : t->byte[flp->pos];
 }
 
@@ -161,6 +171,7 @@ int flp_last_cyl(Floppy* flp) {
 }
 
 void flpStep(Floppy* flp, int dir) {
+	int was = flp->trk;
 	switch (dir) {
 		case FLP_FORWARD:
 			if (flp->trk < flp_last_cyl(flp)) flp->trk++;
@@ -169,12 +180,12 @@ void flpStep(Floppy* flp, int dir) {
 			if (flp->trk > 0) flp->trk--;
 			break;
 	}
+	if ((was == flp->bootCyl) && (flp->trk != was)) flp->bootLeft = 0;
 }
 
 int flpNext(Floppy* flp, int fdcSide) {
 	int res = 0;
-	int rtrk = (flp->trk << 1);
-	if (flp->doubleSide && fdcSide) rtrk++;
+	int hd = flp->doubleSide && fdcSide;
 	if (flp->insert && flp->door) {
 		flp->pos++;
 		if (flp->pos >= flp->trklen) {
@@ -183,7 +194,7 @@ int flpNext(Floppy* flp, int fdcSide) {
 			res = 1;
 		}
 		flp->index = (flp->pos < 4) ? 1 : 0;		// ~90ms index pulse
-		flp->field = flp->data[rtrk].field[flp->pos] & 0x0f;
+		flp->field = flp_under(flp, hd)->field[flp->pos] & 0x0f;
 	} else {
 		flp->field = 0;
 	}
@@ -242,7 +253,7 @@ unsigned char* flp_format_sec(int tr, int hd, int sc, int n, int slen, int spc, 
 	return ptr;
 }
 
-int flp_format_trk_buf(int trk, int spt, int slen, int trklen, char* data, unsigned char* buf) {
+static int format_trk(int trk, int spt, int slen, int trklen, char* data, unsigned char* buf, int interleave) {
 	int res = 1;
 	int t = 128;
 	int n = 0;		// 0:128, 1:256, 2:512, 3:1024, 4:2048
@@ -285,6 +296,10 @@ int flp_format_trk_buf(int trk, int spt, int slen, int trklen, char* data, unsig
 	return res;
 }
 
+int flp_format_trk_buf(int trk, int spt, int slen, int trklen, char* data, unsigned char* buf) {
+	return format_trk(trk, spt, slen, trklen, data, buf, interleave);
+}
+
 int flp_format_trk(Floppy* flp, int trk, int spt, int slen, char* data) {
 	int res = 1;
 	if (trk > 255) {
@@ -297,15 +312,14 @@ int flp_format_trk(Floppy* flp, int trk, int spt, int slen, char* data) {
 }
 
 void flpPrev(Floppy* flp, int fdcSide) {
-	int rtrk = (flp->trk << 1);
-	if (flp->doubleSide && fdcSide) rtrk++;
+	int hd = flp->doubleSide && fdcSide;
 	if (flp->insert && flp->door) {
 		if (flp->pos > 0) {
 			flp->pos--;
 		} else {
 			flp->pos = flp->trklen - 1;
 		}
-		flp->field = flp->data[rtrk].field[flp->pos] & 0x0f;
+		flp->field = flp_under(flp, hd)->field[flp->pos] & 0x0f;
 	} else {
 		flp->field = 0;
 	}
@@ -413,6 +427,76 @@ void flpFillFieldsEx(Floppy* flp, int tr, int flag, const int* npos, const unsig
 	}
 }
 
+#define BOOT_FAR_CYL	85		// past an 80 cylinder image, before a drive's stop
+#define BOOT_FAR_IV	8		// not the setting: a netplay session's sides may differ in it
+
+// Sectors 10-16 of side 0 of track 0, the disk's own but for these bytes
+static int boot_near(Floppy* flp, const unsigned char* data, int secs) {
+	if (secs > 7) return 0;
+	flpTrack* t = flp->bootTrk;
+	*t = flp->data[0];
+	t->weak = NULL;			// the disk's, and it may free them
+	t->nweak = 0;
+	t->raw = NULL;
+	t->rawlen = 0;
+	for (int i = 0; i < secs; i++) {
+		int pos = t->map[10 + i];
+		if (!pos || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02) || ((t->field[pos + 256] & 0x0f) != 0x04))
+			return 0;	// no such sector, or not of 256 bytes
+		memcpy(t->byte + pos, data + i * 256, 256);
+		unsigned short crc = getCrc(t->byte + pos - 4, 260);
+		t->byte[pos + 256] = crc >> 8;
+		t->byte[pos + 257] = crc & 0xff;
+	}
+	return 1;
+}
+
+static int boot_far(Floppy* flp, const unsigned char* data, int secs) {
+	if ((secs > 32) || flp_wide(flp) || !flp->trk80 || !flp->doubleSide) return 0;
+	char* img = (char*)calloc(32, 256);
+	if (!img) return 0;
+	memcpy(img, data, secs * 256);
+	Floppy tmp;
+	memset(&tmp, 0, sizeof(tmp));
+	tmp.trklen = flp->trklen;
+	tmp.data = flp->bootTrk;
+	memset(tmp.data, 0, 2 * sizeof(flpTrack));
+	int ok = 1;
+	for (int i = 0; ok && (i < 2); i++) {
+		ok = format_trk(BOOT_FAR_CYL * 2 + i, 16, 256, tmp.trklen, img + i * 0x1000, tmp.data[i].byte, BOOT_FAR_IV);
+		if (ok) flpFillFields(&tmp, i, 0);
+	}
+	free(img);
+	return ok;
+}
+
+// A boot file for the controller to read once, the disk left as it is. dside: the DOS takes the
+// disk for a two-sided one, as a far place needs
+int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int twice, int dside) {
+	if (!flp->insert || (secs < 1)) return -1;
+	if (!flp->bootTrk) flp->bootTrk = (flpTrack*)malloc(2 * sizeof(flpTrack));
+	if (!flp->bootTrk) return -1;
+	int far = !boot_near(flp, data, secs);
+	if (far && (!dside || !boot_far(flp, data, secs))) return -1;
+	flp->bootCyl = far ? BOOT_FAR_CYL : 0;
+	flp->bootGen = flp->gen;
+	flp->bootLeft = far ? ~0u : ((1u << secs) - 1) << 9;
+	flp->bootTwice = (!far && (twice >= 0) && (twice < secs)) ? (1u << (9 + twice)) : 0;
+	return far ? (BOOT_FAR_CYL * 2) << 8 : 9;
+}
+
+void flp_boot_read(Floppy* flp, int hd, int sec) {
+	if (!flp->bootLeft || (flp->trk != flp->bootCyl)) return;
+	if (flp->bootCyl) return;		// until the head leaves: TR-DOS reads one past a program's end
+	if (hd) {
+		flp->bootLeft = 0;		// on to the disk's other side
+	} else if ((sec > 0) && (sec < 17)) {
+		unsigned bit = 1u << (sec - 1);
+		if (!(flp->bootTwice & bit)) flp->bootLeft &= ~bit;
+		flp->bootTwice &= ~bit;
+	}
+}
+
 // if path is NULL, insert new unformatted disk
 // for uPD765: RDY state changed -> interrupt
 void flp_insert(Floppy* flp, const char* path) {
@@ -421,6 +505,7 @@ void flp_insert(Floppy* flp, const char* path) {
 	flp->door = 0;
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = 0;
+	flp->bootLeft = 0;
 	flp->hfe = 0;		// an HFE reader says so after this
 	memset(flp->hfeHead, 0, sizeof(flp->hfeHead));
 	if (!path) flpClearDisk(flp);
@@ -455,6 +540,7 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	flp->door = 0;
 	flp->dwait = 5e8;	// door will be closing after .5 sec
 	flp->changed = disk->changed;
+	flp->bootLeft = 0;
 }
 
 // The door opened or shut by hand on the disk in, which stays: open, the drive is as
@@ -488,6 +574,7 @@ void flp_eject(Floppy* flp) {
 	flp->door = 0;
 	flp->insert = 0;
 	flp->dwait = 5e8;
+	flp->bootLeft = 0;
 }
 
 void flpGetTrack(Floppy* flp,int tr,unsigned char* dst) {

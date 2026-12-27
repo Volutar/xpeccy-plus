@@ -11,6 +11,7 @@
 #include "input/inview.h"
 #include "xreplay.h"
 #include "disktrap.h"
+#include "trdosboot.h"
 
 static int nsTime;
 static int res2;
@@ -520,7 +521,9 @@ int memrd(int adr, int m1, void* ptr) {
 	adr &= comp->cpu->busmask;
 	if (m1) {
 		if (comp->div->model) comp_div_fetch(comp, adr);
-		if (comp->mem->m1trap[(adr >> 8) & 0xff] & M1T_DISK) dtrap_fetch(comp, adr);
+		int trap = comp->mem->m1trap[(adr >> 8) & 0xff];
+		if (trap & M1T_DISK) dtrap_fetch(comp, adr);
+		if (trap & M1T_TRDOS) tdb_fetch(comp, adr);
 	}
 	// nothing watches the read and nothing spoils it: stdMRd() without the
 	// calls, unless the fetch pages TR-DOS

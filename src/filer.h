@@ -91,7 +91,6 @@ struct xMount {
 	int ftype = 0;		// FL_*
 	bool disk = false;
 	int drv = 0;
-	QByteArray boot;	// the boot file a TR-DOS disk gets, when one does
 	QByteArray stamp;	// what the deck or the drive held at begin
 	bool game = false;	// it becomes the game: its hash is worked out on the way (saves.h)
 	Tape* tape = nullptr;
@@ -230,7 +229,6 @@ typedef struct {
 	const char* name;
 } xFileTypeInfo;
 xFileTypeInfo* file_find_hw_ext(int hw, QString path);
-void disk_boot(Computer* comp, int drv, int id);
 void media_rename(Computer* comp, const QString& local, const QString& path);
 int replace_ok(Computer* comp, xFileTypeInfo* inf, int drv);
 int as_kind_of(int ftype);

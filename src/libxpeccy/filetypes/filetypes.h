@@ -230,8 +230,6 @@ unsigned int freadLen(FILE*,int);
 void fputwLE(FILE*, unsigned short);
 
 void putint(unsigned char*, unsigned int);
-void loadBoot(Computer*, const char*, int);
-void boot_read(Floppy*, const char*);
 
 unsigned short swap16(unsigned short);
 unsigned int swap32(unsigned int);
@@ -425,7 +423,6 @@ int loadRaw(Computer*,const char*, int);
 int saveRawFile(Floppy*,int,const char*);
 
 int loadHobeta(Computer*,const char*,int);
-int hobeta_read(Floppy*, const char*);
 int saveHobetaFile(Floppy*,int,const char*);
 int saveHobeta(TRFile,char*,const char*);
 void hobeta_head(TRFile, unsigned char*);	// HOB_HEAD_SIZE bytes, the crc included

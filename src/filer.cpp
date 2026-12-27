@@ -1415,8 +1415,6 @@ void file_errors(int err) {
 }
 
 static int disk_id[] = {FG_DISK_A, FG_DISK_B, FG_DISK_C, FG_DISK_D};
-// no HFE: it is kept as recorded
-static int boot_ft[] = {FL_SCL, FL_TRD, FL_TD0, FL_FDI, FL_UDI, FL_HOBETA, 0};
 
 // what the last loaded file would need to start on its own, and the drive it
 // went to. The caller decides whether to act on it
@@ -1655,15 +1653,6 @@ bool media_to_drive(Computer* comp, const QString& path, int id) {
 			return true;
 	}
 	return false;
-}
-
-void disk_boot(Computer* comp, int drv, int id) {
-	if (!conf.boot) return;
-	int idx = 0;
-	while (boot_ft[idx] && (boot_ft[idx] != id))
-		idx++;
-	if (boot_ft[idx])
-		loadBoot(comp, conf.path.boot.c_str(), drv);
 }
 
 // The dialog is shared with the saves: the name a save left in it goes, and the
@@ -2249,7 +2238,6 @@ int load_file(Computer* comp, const char* name, int id, int drv) {
 				szx_mount(comp, path);
 				szx_warn();
 			}
-			disk_boot(comp, drv, inf->id);
 			if (err == ERR_OK) {
 				last_as_kind = media_kind(comp, inf->id);
 				last_as_drv = drv;
@@ -2398,11 +2386,6 @@ int media_mount_begin(Computer* comp, const QString& path, int id, int drv, xMou
 		m->flp->doubleSide = flp->doubleSide;
 		m->flp->trklen = flp->trklen;
 		m->flp->protect = flp->protect;
-		int i = 0;
-		while (boot_ft[i] && (boot_ft[i] != m->ftype))
-			i++;
-		if (conf.boot && boot_ft[i])
-			m->boot = QByteArray(conf.path.boot.c_str());
 	} else {
 		m->tape = tape_create(nullptr, nullptr);
 	}
@@ -2420,8 +2403,6 @@ void media_mount_read(xMount* m) {
 	QByteArray name = m->path.toLocal8Bit();
 	if (m->disk) {
 		m->err = mount_disk_reader(m->ftype)(m->flp, loc.constData());
-		if ((m->err == ERR_OK) && !m->boot.isEmpty())
-			boot_read(m->flp, m->boot.constData());
 		if (local != m->path)
 			flp_set_path(m->flp, name.constData());
 	} else {

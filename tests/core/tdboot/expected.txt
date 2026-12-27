@@ -1,0 +1,102 @@
+== run-trdos.rom
+  two programs: the boot file: 77: ok
+  one program: that one: 1: ok
+  one among others: 2: ok
+  no program at all: the boot file: 77: ok
+  an empty disk: the boot file: 77: ok
+  a boot of its own: 1: ok
+  off, one program: 0: ok
+  off, two: 0: ok
+  off, in a session: the built-in boot: 99: ok
+  a name with a quote: 1: ok
+  a name with a colon second: 1: ok
+  a name of 8 letters: 1: ok
+  a name with a token: 1: ok
+  a name no line can hold: the boot file: 77: ok
+  a disk not formatted: nothing shown: ok
+  a reset into TR-DOS: 77: ok
+== lines-trdos.rom
+  RUN "boot": 77: ok
+    nothing shown: ok
+  RUN "two": 2: ok
+    nothing shown: ok
+  RUN "nosuch": 0: ok
+    nothing shown: ok
+  LOAD "boot": 0: ok
+    nothing shown: ok
+  MERGE "boot": 0: ok
+    nothing shown: ok
+  a program's own load of boot: No File(s): 1: ok
+    nothing shown: ok
+== run-trdos504t.rom
+  two programs: the boot file: 77: ok
+  one program: that one: 1: ok
+  one among others: 2: ok
+  no program at all: the boot file: 77: ok
+  an empty disk: the boot file: 77: ok
+  a boot of its own: 1: ok
+  off, one program: 0: ok
+  off, two: 0: ok
+  off, in a session: the built-in boot: 99: ok
+  a name with a quote: 1: ok
+  a name with a colon second: 1: ok
+  a name of 8 letters: 1: ok
+  a name with a token: 1: ok
+  a name no line can hold: the boot file: 77: ok
+  a disk not formatted: nothing shown: ok
+  a reset into TR-DOS: 77: ok
+== lines-trdos504t.rom
+  RUN "boot": 77: ok
+    nothing shown: ok
+  RUN "two": 2: ok
+    nothing shown: ok
+  RUN "nosuch": 0: ok
+    nothing shown: ok
+  LOAD "boot": 0: ok
+    nothing shown: ok
+  MERGE "boot": 0: ok
+    nothing shown: ok
+  a program's own load of boot: No File(s): 1: ok
+    nothing shown: ok
+== show-trdos.rom
+  7 sectors of BASIC: 77: ok
+    all read: gone: ok
+  1 sector of BASIC, 6 more: 77: ok
+    those still there: ok
+    no step at track 0: ok
+    gone with a step: ok
+    not by the disk's sector 9: ok
+    not by a read that lost data: ok
+    gone with the next read: ok
+    gone with the other side read: ok
+    its byte under the head, not the disk's: ok
+    gone with a write: ok
+    gone with an eject: ok
+    gone with a reset: ok
+  12 sectors, past the image: 77: ok
+    still there: ok
+    gone with a step: ok
+  31 sectors of BASIC, both sides there: 77: ok
+  32 sectors, 1 of BASIC: 77: ok
+    the 31 more still there: ok
+  2 sectors, 1 full of BASIC: 77: ok
+    the other still there: ok
+  33 sectors: the built-in boot: 99: ok
+  a boot file too long for the memory: shown: ok
+    gone when the load fails: ok
+    a file added and one saved: a place each: ok
+  gone with a file added: ok
+  two sectors more read by #3D13: the boot's: ok
+    the rest still there: ok
+  at A> again: still there: ok
+    gone with the next command: ok
+== other-trdos.rom
+  RUN "b:boot": B's only program: 2: ok
+  a boot file of code: the built-in boot: 99: ok
+  a TRD as a boot file: the built-in boot: 99: ok
+  a recording told of both steps: 2: ok
+  an RZX playing: No File(s): ok
+== disk-trdos.rom
+  the boot file ran: 77: ok
+  every track the same, to its weak sectors: ok
+  not changed: ok

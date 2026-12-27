@@ -506,7 +506,10 @@ void vgrds05(FDC* fdc) {
 		// printf("crc error\n");
 		fdc->state |= 0x08;
 		fdc->pos++;
-	} else if (fdc->com & 0x10) {
+		return;
+	}
+	if (!(fdc->state & 0x04)) flp_boot_read(fdc->flp, fdc->side, fdc->sec);	// Lost Data: it is read again
+	if (fdc->com & 0x10) {
 		fdc->sec++;
 		// printf("sec %i\n", fdc->sec);
 		fdc->pos = 1;

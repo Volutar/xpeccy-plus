@@ -246,7 +246,8 @@ parts the guest lacks.
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
   parts), `machines.cpp`, `szxmount` (a
   STATE's media and card), `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and
-  `serial` (the ESP and its line) - the files the tree has, untracked ones too, as the build
+  `serial` (the ESP and its line); and of `config/boot.$B`, which a TR-DOS disk with no boot starts
+  in a session - the files the tree has, untracked ones too, as the build
   compiles them (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither
   takes a slot), none to play. Another protocol is refused; another core plays, both sides told (the
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any

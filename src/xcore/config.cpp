@@ -68,6 +68,7 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 
 const char* stxt_name[] = {"no", "auto", "always", NULL};	// STXT_* order
 const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
+const char* boot_name[] = {"off", "file", NULL};	// TDB_* order
 const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
 const char* upd_check_name[] = {"day", "week", "never", NULL};	// UPC_* order
@@ -202,7 +203,6 @@ void conf_init(char* confdir) {
 	conf.rec.abitrate = 192;
 	conf.rec.probeWorks = 0;
 	conf.running = 0;
-	conf.boot = 1;
 	conf.autorun = AR_ASK;		// asked on the first tape or disk opened
 	conf.tape.rewind = 1;		// a tape that ran out starts over on the next Play or LOAD
 	conf.tape.setNext = 1;
@@ -359,7 +359,8 @@ bool saveConfig() {
 	fprintf(cfile, "folder.write = %s\n", YESNO(conf.fold.rw));
 	fprintf(cfile, "folder.trash = %s\n", YESNO(conf.fold.trash));
 	fprintf(cfile, "folder.asked = %s\n", YESNO(conf.fold.asked));
-	fprintf(cfile, "addboot = %s\n", YESNO(conf.boot));
+	fprintf(cfile, "boot = %s\n", boot_name[conf.boot]);
+	fprintf(cfile, "boot.file = %s\n", conf.bootFile.c_str());
 	fprintf(cfile, "autorun = %s\n", autorun_name[conf.autorun]);
 	fprintf(cfile, "exit.confirm = %s\n",YESNO(conf.confexit));
 	fprintf(cfile, "single.instance = %s\n", YESNO(conf.single));
@@ -960,14 +961,16 @@ bool xconf_import(const QString& path) {
 		xlog(XLG_CONF, XLL_ERROR, "%s holds no configuration", path.toLocal8Bit().data());
 		return false;
 	}
-	// the ports, and what FFmpeg is run, with what options, where to and when by itself, are this
-	// computer's to say: kept, whatever the file holds
+	// the ports, the boot file's path, and what FFmpeg is run, with what options, where to and when
+	// by itself, are this computer's to say: kept, whatever the file holds
 	const auto control = conf.control;
 	const auto dezog = conf.dezog;
 	const xRecord rec = conf.rec;
+	const std::string bootFile = conf.bootFile;
 	auto put_back = [&]() {			// ...and in the file's tail, below
 		conf.control = control;
 		conf.dezog = dezog;
+		conf.bootFile = bootFile;
 		conf.rec.ffmpeg = rec.ffmpeg;
 		conf.rec.dir = rec.dir;
 		conf.rec.extra = rec.extra;
@@ -984,6 +987,7 @@ bool xconf_import(const QString& path) {
 	if (part.contains(xconfFile[0])) {
 		part[xconfFile[0]] += QString("\n[GENERAL]\n\ncontrol = %1\nport = %2\ndezog = %3\ndezog.port = %4\n")
 			.arg(YESNO(control.on)).arg(control.port).arg(YESNO(dezog.on)).arg(dezog.port).toLatin1();
+		part[xconfFile[0]] += "boot.file = " + QByteArray(bootFile.c_str()) + "\n";
 		part[xconfFile[0]] += "\n[VIDEO]\n\nrec.ffmpeg = " + QByteArray(rec.ffmpeg.c_str())
 			+ "\nrec.dir = " + rec.dir.c_str()
 			+ "\nrec.extra = " + rec.extra.c_str()
@@ -1002,6 +1006,7 @@ bool xconf_import(const QString& path) {
 	const bool ok = reloadConfig();
 	put_back();
 	if (!ok) return false;
+	boot_apply_options();
 	saveConfig();
 	return true;
 }
@@ -1055,6 +1060,8 @@ void loadConfig() {
 	// a config read again (import, reset) has its own look and knobs, or none
 	conf.vid.shdPreset.clear();
 	conf.netplay.servers.clear();		// a line each
+	conf.boot = TDB_FILE;
+	conf.bootFile.clear();
 	conf.control.on = 0;		// a config from before the key: off, whatever its port
 	look_store_reload();
 	bezel_store_reload();
@@ -1851,7 +1858,9 @@ void loadConfig() {
 					if (pnam == "keywin.plain") conf.keywin.plain = std::string(arg.s);
 					if (pnam == "keywin.bymachine") conf.keywin.bymac = arg.b;
 					if (pnam == "keywin.hover") conf.keywin.hover = arg.b;
-					if (pnam == "addboot") conf.boot = arg.b;
+					if ((pnam == "addboot") && !arg.b) conf.boot = TDB_OFF;	// before the list; yes was the default
+					if (pnam == "boot") conf.boot = rec_id(boot_name, pval, TDB_FILE);
+					if (pnam == "boot.file") conf.bootFile = pval;
 					if (pnam == "autorun") conf.autorun = autorun_of(pval);
 					if (pnam == "exit.confirm") conf.confexit = arg.b;
 					if (pnam == "single.instance") conf.single = arg.b;
@@ -1960,4 +1969,5 @@ void loadConfig() {
 	vid_set_ratio(conf.vid.keepRatio);
 	iosd_apply();
 	look_old_names();
+	boot_apply_options();
 }

@@ -167,6 +167,7 @@ struct DiskIF {
 	int type;		// the interface the machine has now: none while out
 	int cfg;		// the one it is set to have, out or not
 	int sys;		// the last write to the interface's own port (Beta: #FF)
+	int bootAsk;		// TR-DOS's search for boot found nothing and is made good (trdosboot.c)
 	Floppy* flp[4];
 	DiskHW* hw;
 	FDC* fdc;

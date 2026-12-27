@@ -87,19 +87,33 @@ into several parts.
 
 ## The boot file
 
-```{index} boot file, Add boot loader
+```{index} boot file, Disk with no boot file
 ```
 
 Most TR-DOS disks start with a file named `boot`, which the machine runs when it boots from
-the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ adds one when you open the disk,
-so the disk starts by itself and shows a menu of its files. Adding this file does not count
-as a change to the disk, and the image file is not touched unless you save the disk. An
-`.hfe` gets no `boot`: it is kept as it was recorded.
+the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ starts it anyway when TR-DOS looks
+for one, that is when the machine boots from the disk or you enter `RUN` with no name:
 
-To stop this, open the **Machine** page of **Options**, click the {icon}`settings` gear in
-the **Floppy disk** row and clear **Add boot loader**. The file added is `boot.$B` in the
-[settings folder](getting-started.md#where-the-settings-are). To use your own, put another
-Hobeta file there under the same name.
+- a disk with a single BASIC program starts that program;
+- any other disk starts the boot file. The one that comes with Xpeccy+ shows a menu of the disk's
+  files.
+
+Nothing is written to the disk: the boot file is not in the disk's catalog, and it is not there
+when you save the disk. Any other command works as on a real machine, so `RUN "name"` with a
+wrong name still says `No File(s)`.
+
+To change this, open the **Machine** page of **Options** and click the {icon}`settings` gear in
+the **Floppy disk** row. **Disk with no boot file** set to **Off** leaves such a disk to TR-DOS,
+which finds no file to run. **Boot file** is the file to start, a BASIC program in a Hobeta
+file (`.$B`) of up to 32 sectors. If it is empty, Xpeccy+ takes `boot.$B` from the
+[settings folder](getting-started.md#where-the-settings-are). A boot file longer than 7 sectors
+needs a double-sided disk of 80 cylinders.
+
+This works with the TR-DOS ROMs that come with Xpeccy+. With another version of TR-DOS, a disk
+with no `boot` may not start.
+
+In [netplay](netplay.md) everyone gets the boot file that comes with Xpeccy+, whatever these
+settings are.
 
 ## Fast Disk Access
 

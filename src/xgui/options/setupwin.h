@@ -218,8 +218,10 @@ class SetupWin : public QDialog {
 		QGridLayout* gridSaves[4];	// their names lined up with Emulation's
 
 		// the devices' own controls, see makeDevWidgets()
-		QCheckBox *cbTapeAuto, *cbTapeRewind, *cbTapeSet, *cbTapeFast, *cbTapeFlash, *cbTapeEdge, *bdtbox, *cbAddBoot, *a80box, *b80box, *c80box, *d80box, *adsbox, *bdsbox, *cdsbox, *ddsbox, *gsrbox, *ratWheel, *cbSwapButtons;
-		QComboBox *diskTypeBox, *cbFlpInterleave, *hiface, *hm_type, *hs_type, *sdrvBox, *cbScanTab, *cbGhost, *cbCpuTurbo, *cbPsgCount, *cbPsgType, *cbPsgFrq;
+		QCheckBox *cbTapeAuto, *cbTapeRewind, *cbTapeSet, *cbTapeFast, *cbTapeFlash, *cbTapeEdge, *bdtbox, *a80box, *b80box, *c80box, *d80box, *adsbox, *bdsbox, *cdsbox, *ddsbox, *gsrbox, *ratWheel, *cbSwapButtons;
+		QWidget* bootRow;		// the boot file's path and its button
+		QLineEdit* leBoot;
+		QComboBox *diskTypeBox, *cbBoot, *cbFlpInterleave, *hiface, *hm_type, *hs_type, *sdrvBox, *cbScanTab, *cbGhost, *cbCpuTurbo, *cbPsgCount, *cbPsgType, *cbPsgFrq;
 		xSlider *sldTapeSpeed, *sldSensitivity;
 		QLabel *labTapeSpeedVal, *labPsgMhz;
 		// the machine's own sound picks: the PSG sheet's Stereo, the Machine page's Board filter

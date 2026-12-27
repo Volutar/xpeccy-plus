@@ -37,7 +37,8 @@ if (GIT_FOUND)
 	endif()
 endif()
 
-# the core: the sources that run the machine in a netplay session, untracked too (docs/netplay-protocol.md)
+# the core: the sources that run the machine in a netplay session, untracked too, and the boot file
+# a session's TR-DOS disks start (docs/netplay-protocol.md)
 file(GLOB_RECURSE core_files RELATIVE ${SRC_DIR}
 	${SRC_DIR}/src/libxpeccy/*.c ${SRC_DIR}/src/libxpeccy/*.h
 	${SRC_DIR}/src/libxpeccy/*.cpp ${SRC_DIR}/src/libxpeccy/*.hpp ${SRC_DIR}/src/libxpeccy/*.ipp
@@ -56,6 +57,8 @@ foreach(f ${core_files})
 	string(SHA256 sum "${text}")
 	string(APPEND core_sums "${f} ${sum}\n")
 endforeach()
+file(SHA256 "${SRC_DIR}/config/boot.\$B" sum)
+string(APPEND core_sums "config/boot.\$B ${sum}\n")
 string(SHA256 XCORE "${core_sums}")
 string(SUBSTRING ${XCORE} 0 12 XCORE)
 configure_file(${ID_IN_FILE} ${ID_OUT_FILE}.tmp @ONLY)

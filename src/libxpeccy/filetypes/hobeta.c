@@ -12,7 +12,7 @@ int stdAccumulate(unsigned char* ptr, int size, int res) {
 	return res;
 }
 
-int hobeta_read(Floppy* flp, const char* name) {
+static int hobeta_read(Floppy* flp, const char* name) {
 	FILE* file = fopen(name, "rb");
 	if (!file) return ERR_CANT_OPEN;
 	int err = ERR_OK;
