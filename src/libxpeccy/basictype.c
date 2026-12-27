@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "basictype.h"
+#include "disktrap.h"
 #include "cpu/Z80/z80.h"
 
 #define BT_LETTER	0x0364
@@ -79,14 +80,8 @@ static void bt_wrw(Computer* comp, int adr, int v) {
 }
 
 static int bt_rom(Computer* comp) {
-	for (int i = 0; i < (int)(sizeof(bt_code) / sizeof(bt_code[0])); i++) {
-		int adr = bt_code[i].adr;
-		// each lies in one 16K bank of ROM: a page of it is asked at both ends
-		if (mem_get_page(comp->mem, adr)->type != MEM_ROM) return 0;
-		if (mem_get_page(comp->mem, adr + bt_code[i].len - 1)->type != MEM_ROM) return 0;
-		for (int k = 0; k < bt_code[i].len; k++)
-			if (bt_rd(comp, adr + k) != bt_code[i].code[k]) return 0;
-	}
+	for (int i = 0; i < (int)(sizeof(bt_code) / sizeof(bt_code[0])); i++)
+		if (!dtrap_rom_is(comp, bt_code[i].adr, bt_code[i].code, bt_code[i].len)) return 0;
 	return 1;
 }
 
