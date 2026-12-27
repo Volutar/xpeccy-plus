@@ -4,6 +4,7 @@
 //			taken is not, and nothing is left beside
 //	refused/*	what the format cannot hold, or a file another program has written since: the
 //			file stays as it is
+//	boot-shown	a boot file being shown to the controller is not in the file
 //	link		a file under two names is left alone; one opened by a link is its target
 //	saveas/*	a disk of one format saved by hand as another goes on into that file
 //	whole/*		a file the reader leaves something of is not taken for the disk's; nor is
@@ -242,6 +243,37 @@ static void break_file(FILE* file) {
 	dup2(fd[1], fileno(file));
 	close(fd[1]);
 #endif
+}
+
+// a boot file shown to the controller as the disk is saved: the file has the disk's own sectors, and
+// the boot is shown on. On track 0, or past the image: 20 sectors, and any of an HFE
+static void boot_shown() {
+	printf("== boot-shown\n");
+	const bytes boot(20 * 256, 0xb0);
+	for (int f = 0; f < 4; f++) {
+		for (int secs : {3, 20}) {
+			std::string path;
+			Floppy* d = disk_in(f, &path);
+			machine_writes(d, 27, 5, 100);
+			size_t len = 0;
+			unsigned char* img = fmt(f).build(d, &len);	// with none shown
+			const bytes want(img, img + len);
+			free(img);
+			const int at = flp_boot_show(d, boot.data(), secs, -1, 1);
+			const unsigned left = d->bootLeft;
+			d->trk = d->bootCyl;
+			d->pos = d->bootTrk->map[(at & 0xff) + 1];
+			const bool shown = (at >= 0) && left && (flpRd(d, 0) == 0xb0);
+			iwJob job = job_of(d, f, path);
+			const bool out = !job.disk->bootTrk && !job.disk->bootLeft;
+			iw_run(&job);
+			const bool ok = shown && out && (job.res == IW_OK) && (get(path) == want) && (d->bootLeft == left) && (flpRd(d, 0) == 0xb0);
+			printf("  %s, %d sectors: %s\n", fmt(f).ext, secs, ok ? "ok" : "FAIL");
+			if (!ok) failures++;
+			flpDestroy(d);
+			remove(path.c_str());
+		}
+	}
 }
 
 // one file under two names, and one opened by a link to it
@@ -635,6 +667,7 @@ int main(int argc, char** argv) {
 		refused("read-only", 0, IW_RDONLY, [](Floppy*, iwJob*, const std::string& path) {chmod(path.c_str(), 0400);});
 	else
 		fprintf(stderr, "note: not checked here: a read-only file, as root\n");
+	boot_shown();
 	links();
 	save_as();
 	wholes();

@@ -56,6 +56,15 @@
   ...the file as it was, nothing beside: ok
   read-only, trd: result 5, ok
   ...the file as it was, nothing beside: ok
+== boot-shown
+  trd, 3 sectors: ok
+  trd, 20 sectors: ok
+  udi, 3 sectors: ok
+  udi, 20 sectors: ok
+  dsk, 3 sectors: ok
+  dsk, 20 sectors: ok
+  hfe, 3 sectors: ok
+  hfe, 20 sectors: ok
 == link
   two names: only written over, so not: ok
   by a link: its target saved: ok
