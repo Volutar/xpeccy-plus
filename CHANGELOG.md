@@ -30,6 +30,9 @@ before that point is upstream's history and is not repeated here.
   `quick.save` to do what a hotkey does, `dump` or `poke` to work with the machine. Tab completes
   names, `help` lists them, and `info` shows what to add to a bug report. The Console opens with
   that and the startup log.
+- **Save changed disks and tapes automatically** in Options > File types: what a program writes to a
+  disk or tape reaches its file about a second later, with no question. Images on a hard disk or SD
+  card are also safer if the power fails. Off by default.
 - **Files with commands**: `exec FILE` in the Console runs them, and `--exec` on the command line
   runs a command at start. The control port takes the same commands.
 - **Watches over the picture**: the Watcher can show values from memory, such as lives, ammo or a

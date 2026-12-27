@@ -1,0 +1,61 @@
+== trd
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== udi
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== dsk
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== hfe
+  the write counted: ok
+  saved: ok
+  the write is in the file: ok
+  one after the copy is not: ok
+  ...and is the next time: ok
+  nothing beside: ok
+== refused
+  a sector half written, trd: result 2, ok
+  ...the file as it was, nothing beside: ok
+  a track of nine sectors, trd: result 2, ok
+  ...the file as it was, nothing beside: ok
+  a track of nine sectors, udi: result 0, ok
+  a track in another order, trd: result 0, ok
+  another program's file, trd: result 3, ok
+  ...the file as it was, nothing beside: ok
+  written by another as this one is built, trd: result 3, ok
+  the file gone, trd: result 3, ok
+== fail
+  no bytes taken, trd: result 1, ok
+  ...the file as it was, nothing beside: ok
+  read-only, trd: result 1, ok
+  ...the file as it was, nothing beside: ok
+== tape
+  two blocks recorded after the file's one: ok
+  taken a block at a time: ok
+  saved: ok
+  the same as a save by hand: ok
+  a block of zero bits alone: ok
+  a faster block: not a TAP's: ok
+  noise: not a TAP's: ok
+== clock
+  not before a second: ok
+  written on and on: due at 5000 ms, quiet 0
+  none written, none due: ok
+== flush
+  a sector in: ok
+  the image read on beside: ok
+  flushed after it is closed: ok
+  the file is free: ok

@@ -1,0 +1,368 @@
+#include <QFileInfo>
+
+#include <atomic>
+#include <vector>
+
+#include "xcore.h"
+#include "mediasave.h"
+#include "imgwrite.h"
+#include "arcpath.h"
+#include "pacing.h"
+#include "szxmount.h"
+#include "xthread.h"
+#include "../filer.h"
+#include "../ethread.h"
+#include "../libxpeccy/fileout.h"
+#include "../libxpeccy/xstate.h"
+
+#define MS_RETRY_MS	30000	// after a write the host did not take
+#define MS_STILL_MS	100	// the machine ran on and wrote nothing: no sector is half written
+#define MS_TAPE_PART	0x4000	// a tape's bytes taken in one hold of the machine
+
+struct msSlot {
+	unsigned gen = 0;		// the medium all of this is about
+	unsigned saved = 0;		// its count when its file last had it all
+	unsigned tried = 0;		// ...and when a save last failed
+	bool failed = false;
+	bool lossy = false;		// ...because the format cannot hold it: no use until it changes
+	bool other = false;		// the file is another program's now
+	bool told = false;
+	long long retryAt = 0;
+	unsigned still = 0;
+	long long stillAt = 0;
+	iwClock clk;
+	iwStamp file;
+};
+
+static msSlot ms_slots[5];
+static unsigned ms_held[5];		// gens a save of the machine put in
+
+static iwJob ms_job;
+static int ms_jobSlot = -1;
+static unsigned ms_jobGen = 0;
+static unsigned ms_jobCount = 0;
+static bool ms_jobQuiet = false;	// nothing was being written as the copy was taken
+static long long ms_jobHeld = 0;	// ns the machine was held for it, at most at once
+static long long ms_jobNs = 0;		// ...and the write took
+static xStdThread ms_writer;
+static std::atomic<bool> ms_writing(false);
+static QString ms_say;
+
+static long long ms_now() {
+	return paceClockNs() / 1000000;
+}
+
+static void ms_run() {
+	const long long from = paceClockNs();
+	iw_run(&ms_job);
+	ms_jobNs = paceClockNs() - from;
+}
+
+static void ms_held_for(long long from) {
+	ms_jobHeld = qMax(ms_jobHeld, paceClockNs() - from);
+}
+
+static unsigned ms_count(Computer* comp, int slot) {
+	return (slot == 4) ? comp->tape->edits : comp->dif->flp[slot]->writes;
+}
+
+static bool ms_changed(Computer* comp, int slot) {
+	return (slot == 4) ? comp->tape->changed : comp->dif->flp[slot]->changed;
+}
+
+static QString ms_name(int slot) {
+	return (slot == 4) ? QString("tape") : QString("disk %0").arg(QChar('A' + slot));
+}
+
+static int ms_format(Computer* comp, const QString& path) {
+	const xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, path);
+	switch (inf ? inf->id : FL_NONE) {
+		case FL_TRD: return IW_TRD;
+		case FL_UDI: return IW_UDI;
+		case FL_DSK: return IW_DSK;
+		case FL_HFE: return IW_HFE;
+		case FL_TAP: return IW_TAP;
+	}
+	return IW_NONE;		// an SCL is a pack of files, without what is outside them
+}
+
+// what keeps the slot's medium from its file, "" for nothing. quiet: not to be said
+static QString ms_why(Computer* comp, int slot, bool* quiet) {
+	*quiet = media_session(comp, slot);
+	if (*quiet) return "it is the host's";
+	const char* raw = media_path(comp, slot);
+	if (!raw || !*raw) return "it has no file yet";
+	const QString path = QString::fromLocal8Bit(raw);
+	if (media_not_ours(comp, slot) || media_foreign(comp, slot)) return "it is from a snapshot";
+	if (ms_held[slot] == media_gen(comp, slot)) return "it is from a quick save";
+	if (arc_split(path)) return "it is in an archive";
+	const int fmt = ms_format(comp, path);
+	if ((fmt == IW_NONE) || ((fmt == IW_TAP) != (slot == 4))) {
+		const QString ext = QFileInfo(path).suffix().toUpper();
+		return (ext == "SCL") ? QString("an SCL keeps only part of a disk") : QString("Xpeccy+ can't write %0 files").arg(ext);
+	}
+	const msSlot& s = ms_slots[slot];
+	const QFileInfo fi(path);
+	if (!fi.isFile()) return "its file is gone";
+	if (s.other) return "its file was changed by another program";
+	if (!fi.isWritable()) return "its file is read-only";
+	return QString();
+}
+
+static void ms_tell(int slot, const QString& why) {
+	msSlot& s = ms_slots[slot];
+	if (s.told) return;
+	s.told = true;
+	ms_say = QString(" %0 not saved automatically: %1 ").arg(ms_name(slot), why);
+	xlog(XLG_FILE, XLL_WARN, "%s not saved automatically: %s", ms_name(slot).toLocal8Bit().constData(), why.toLocal8Bit().constData());
+}
+
+// a medium put in, or saved by hand, since: its file is as it is now
+static void ms_look(Computer* comp, int slot) {
+	msSlot& s = ms_slots[slot];
+	const unsigned gen = media_gen(comp, slot);
+	if (s.gen == gen) return;
+	s = msSlot();
+	s.gen = gen;
+	s.saved = ms_count(comp, slot);
+	const char* path = media_path(comp, slot);
+	if (path && *path && !media_not_ours(comp, slot) && !arc_split(QString::fromLocal8Bit(path))) s.file = iw_stamp(path);
+}
+
+static bool ms_dirty(Computer* comp, int slot) {
+	if ((slot == 4) ? (comp->tape->blkCount < 1) : !comp->dif->flp[slot]->insert) return false;
+	// the count too: a state loaded puts an old `changed` back, not the disk
+	return ms_changed(comp, slot) || (ms_count(comp, slot) != ms_slots[slot].saved);
+}
+
+// the copy; false: not now, or not a medium the format holds (told by res)
+static bool ms_take(Computer* comp, int slot) {
+	ms_job = iwJob();
+	ms_jobHeld = ms_jobNs = 0;
+	const char* path = media_path(comp, slot);
+	ms_job.path = path ? path : "";
+	ms_job.format = ms_format(comp, QString::fromLocal8Bit(ms_job.path.c_str()));
+	ms_job.was = ms_slots[slot].file;
+	ms_jobSlot = slot;
+	ms_jobGen = media_gen(comp, slot);
+	if (slot < 4) {
+		emu_lock();
+		const long long from = paceClockNs();
+		ms_jobCount = ms_count(comp, slot);
+		ms_job.disk = flp_copy(comp->dif->flp[slot]);
+		ms_held_for(from);
+		emu_unlock();
+		if (!ms_job.disk) ms_job.res = IW_FAIL;
+		return ms_job.disk != nullptr;
+	}
+	ms_jobCount = comp->tape->edits;
+	for (int blk = 0; blk >= 0;) {
+		emu_lock();
+		const long long from = paceClockNs();
+		const bool same = (comp->tape->edits == ms_jobCount) && (comp->tape->gen == ms_jobGen);
+		const bool end = same && (blk >= comp->tape->blkCount);
+		if (same && !end) blk = iw_tape_take(comp->tape, blk, MS_TAPE_PART, &ms_job.tape);
+		ms_held_for(from);
+		emu_unlock();
+		if (end) return true;
+		if (!same) {			// recorded on meanwhile: again at the next tick
+			ms_jobSlot = -1;
+			return false;
+		}
+	}
+	ms_job.res = IW_LOSS;
+	return false;
+}
+
+// what the write came to
+static void ms_done(Computer* comp) {
+	const int slot = ms_jobSlot;
+	if (slot < 0) return;
+	ms_jobSlot = -1;
+	msSlot& s = ms_slots[slot];
+	if ((s.gen != ms_jobGen) || (media_gen(comp, slot) != ms_jobGen)) return;	// that one is out
+	if (ms_job.res == IW_OK) {
+		xlog(XLG_FILE, XLL_DEBUG, "%s saved automatically: the machine held %i us, written in %i us",
+			ms_name(slot).toLocal8Bit().constData(), (int)(ms_jobHeld / 1000), (int)(ms_jobNs / 1000));
+		s.file = ms_job.now;
+		s.saved = ms_jobCount;
+		s.failed = s.lossy = s.told = false;
+		emu_lock();
+		if (ms_count(comp, slot) == ms_jobCount) {
+			s.clk.clear();
+			if (slot == 4) {
+				comp->tape->changed = 0;
+				tape_number_each(comp->tape);		// the file's blocks now
+			} else {
+				comp->dif->flp[slot]->changed = 0;
+			}
+		}
+		emu_unlock();
+		return;
+	}
+	s.failed = true;
+	s.tried = ms_jobCount;
+	s.retryAt = ms_now() + MS_RETRY_MS;
+	s.lossy = (ms_job.res == IW_LOSS);
+	s.other = (ms_job.res == IW_OTHER);
+	bool quiet;
+	if (s.other) {
+		ms_tell(slot, ms_why(comp, slot, &quiet));
+	} else if (s.lossy) {
+		// half way through a format it may be none that TRD holds, and be one at the end
+		if (ms_jobQuiet) ms_tell(slot, (slot == 4) ? QString("TAP cannot hold a block of it")
+			: QString("%0 cannot hold all of it").arg(QFileInfo(QString::fromLocal8Bit(ms_job.path.c_str())).suffix().toUpper()));
+	} else {
+		ms_tell(slot, "can't write the file");
+	}
+}
+
+static void ms_join(Computer* comp) {
+	if (ms_writer.joinable()) ms_writer.join();
+	ms_done(comp);
+}
+
+void mediasave_wait(Computer* comp) {
+	ms_join(comp);
+}
+
+void mediasave_hold(Computer* comp, int slot) {
+	ms_held[slot] = media_gen(comp, slot);
+}
+
+// no sector is half written: the controller waits for a command, or the machine has run on
+// and written nothing
+static bool ms_settled(Computer* comp, int slot, bool running, long long now) {
+	msSlot& s = ms_slots[slot];
+	const unsigned cnt = ms_count(comp, slot);
+	if (!running || (cnt != s.still)) {
+		s.still = cnt;
+		s.stillAt = now;
+	}
+	if ((slot == 4) || (now - s.stillAt >= MS_STILL_MS)) return true;
+	emu_lock();
+	const bool idle = xstate_safe_tape_aside(comp);
+	emu_unlock();
+	return idle;
+}
+
+bool mediasave_now(Computer* comp, int slot) {
+	ms_join(comp);
+	if (!conf.mediaSave) return false;
+	ms_look(comp, slot);
+	if (!ms_dirty(comp, slot)) return true;
+	bool quiet;
+	if (!ms_why(comp, slot, &quiet).isEmpty()) return false;
+	ms_jobQuiet = true;
+	if (ms_take(comp, slot)) ms_run();
+	ms_done(comp);
+	return !ms_dirty(comp, slot);
+}
+
+// --- HDD and SD card images: their sectors are the system's at once, but not on the disk yet
+
+struct msFile {
+	FILE* file = nullptr;
+	unsigned puts = 0;
+	long long hnd = -1;
+	int kind = 0;
+	iwClock clk;
+};
+
+static msFile ms_files[5];		// the IDE disks, the slot's card, the divMMC's two
+static std::vector<long long> ms_flush;	// for the next run of the thread
+static xStdThread ms_flusher;
+static std::atomic<bool> ms_flushing(false);
+
+static void ms_files_now(Computer* comp, FILE** file, unsigned* puts) {
+	ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
+	SDCard* sdc[3] = {comp->sdc, comp->div->card[0], comp->div->card[1]};
+	for (int i = 0; i < 2; i++) {
+		file[i] = ata[i]->file;
+		puts[i] = ata[i]->puts;
+	}
+	for (int i = 0; i < 3; i++) {
+		file[i + 2] = sdc[i] ? sdc[i]->file : nullptr;
+		puts[i + 2] = sdc[i] ? sdc[i]->puts : 0;
+	}
+}
+
+static void ms_flush_all(std::vector<long long> list) {
+	for (long long h : list) {
+		const long long from = paceClockNs();
+		if (x_flush_end(h)) xlog(XLG_DISK, XLL_DEBUG, "an HDD or SD card image flushed in %i us", (int)((paceClockNs() - from) / 1000));
+		else xlog(XLG_DISK, XLL_WARN, "an HDD or SD card image is not flushed to the disk");
+	}
+	ms_flushing = false;
+}
+
+static void ms_flush_tick(Computer* comp, long long now, bool all) {
+	FILE* file[5];
+	unsigned puts[5];
+	ms_files_now(comp, file, puts);
+	for (int i = 0; i < 5; i++) {
+		msFile& f = ms_files[i];
+		const bool same = (file[i] == f.file);
+		if (same && file[i] && conf.mediaSave && (puts[i] != f.puts)) {
+			if (f.hnd < 0) f.hnd = x_flush_take(file[i]);
+			f.clk.step(puts[i], now);
+		}
+		// the image taken out: what it got goes on its own handle
+		if ((f.hnd >= 0) && (all || !same || f.clk.due(now))) {
+			ms_flush.push_back(f.hnd);
+			f.hnd = -1;
+			f.clk.clear();
+		}
+		f.file = file[i];
+		f.puts = puts[i];
+	}
+	if (ms_flush.empty() || ms_flushing) return;
+	if (ms_flusher.joinable()) ms_flusher.join();
+	ms_flushing = true;
+	ms_flusher = xStdThread(ms_flush_all, ms_flush);
+	ms_flush.clear();
+}
+
+void mediasave_finish(Computer* comp) {
+	ms_join(comp);
+	if (ms_flusher.joinable()) ms_flusher.join();
+	ms_flush_tick(comp, ms_now(), true);
+	if (ms_flusher.joinable()) ms_flusher.join();
+}
+
+QString mediasave_tick(Computer* comp, bool running) {
+	const long long now = ms_now();
+	ms_say.clear();
+	ms_flush_tick(comp, now, false);
+	if ((ms_jobSlot >= 0) && !ms_writing) ms_join(comp);
+	for (int slot = 0; slot < 5; slot++) {
+		ms_look(comp, slot);
+		msSlot& s = ms_slots[slot];
+		if (!conf.mediaSave || !ms_dirty(comp, slot)) {
+			s.clk.clear();
+			continue;
+		}
+		const unsigned cnt = ms_count(comp, slot);
+		s.clk.step(cnt, now);
+		const bool settled = ms_settled(comp, slot, running, now);
+		if ((ms_jobSlot >= 0) || !s.clk.due(now) || !settled) continue;
+		if (s.failed && (cnt == s.tried) && (s.lossy || (now < s.retryAt))) continue;
+		bool quiet;
+		const QString why = ms_why(comp, slot, &quiet);
+		if (!why.isEmpty()) {
+			if (!quiet) ms_tell(slot, why);
+			continue;
+		}
+		ms_jobQuiet = s.clk.quiet(now);
+		if (!ms_take(comp, slot)) {
+			ms_done(comp);
+			continue;
+		}
+		ms_writing = true;
+		ms_writer = xStdThread([]() {
+			ms_run();
+			ms_writing = false;
+		});
+	}
+	return ms_say;
+}

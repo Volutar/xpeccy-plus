@@ -1952,6 +1952,7 @@ void SetupWin::fillPages() {
 	diskTypeBox->setCurrentIndex(diskTypeBox->findData(comp->dif->cfg));
 	bdtbox->setChecked(fdcFlag & FDC_FAST);
 	ui.mempaths->setChecked(conf.storePaths);
+	ui.cbMediaSave->setChecked(conf.mediaSave);
 	setRFIndex(ui.cbAutorun, conf.autorun);
 	ftbox->fill();
 	int fitted = 0;
@@ -2510,6 +2511,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	conf.bootFile = QDir::fromNativeSeparators(leBoot->text().trimmed()).toUtf8().constData();
 	boot_apply_options();
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
+	conf.mediaSave = ui.cbMediaSave->isChecked() ? 1 : 0;
 	conf.autorun = getRFIData(ui.cbAutorun);
 	ftbox->apply();
 	// how the drives sound: no part of what the machine does, so a guest sets it too; but

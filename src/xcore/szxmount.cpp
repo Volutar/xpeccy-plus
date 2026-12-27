@@ -8,6 +8,7 @@
 #include "sysnext.h"
 #include "autostart.h"
 #include "saves.h"
+#include "mediasave.h"
 #include "../filer.h"
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/filetypes/szx.h"
@@ -564,6 +565,7 @@ int szx_mount(Computer* comp, const QString& snap) {
 		// put in under a name from elsewhere now, or a save of ours says it was (FRGN)
 		if (fresh && !szx_session && (foreign || m->foreign || nameless))
 			foreignMedia[slot] = {true, media_gen(comp, slot), nameless};
+		if (fresh && !szx_session) mediasave_hold(comp, slot);
 		xlog(XLG_FILE, XLL_INFO, "szx: %s %s%s", (m->kind == SZX_MED_TAPE) ? "tape" : "disk",
 			asRaw.constData(), fresh ? " (carried)" : "");
 	}

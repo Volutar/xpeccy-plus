@@ -343,6 +343,7 @@ bool saveConfig() {
 	if ((conf.fdlg.w > 0) && (conf.fdlg.h > 0)) fprintf(cfile, "filedialog.size = %dx%d\n", conf.fdlg.w, conf.fdlg.h);
 	if (conf.fdlg.side >= 0) fprintf(cfile, "filedialog.places = %d\n", conf.fdlg.side);
 	fprintf(cfile, "savepaths = %s\n", YESNO(conf.storePaths));
+	fprintf(cfile, "savemedia = %s\n", YESNO(conf.mediaSave));
 	// a guest's own, not the host's it has for the session
 	npOwnConf own;
 	if (!np_sync_own(&own)) {
@@ -1796,6 +1797,7 @@ void loadConfig() {
 					if (pnam == "filedialog.places") conf.fdlg.side = (arg.i >= 0) ? arg.i : -1;
 					if (pnam == "recent") recent_load(QString::fromLocal8Bit(pval.c_str()));
 					if (pnam=="savepaths") conf.storePaths = arg.b;
+					if (pnam=="savemedia") conf.mediaSave = arg.b;
 					if (pnam == "fdcturbo") setFlagBit(arg.b, &fdcFlag, FDC_FAST);
 					if (pnam == "folder.write") conf.fold.rw = arg.b;
 					if (pnam == "folder.trash") conf.fold.trash = arg.b;

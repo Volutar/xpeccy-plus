@@ -1,0 +1,409 @@
+// Headless bench of a changed disk or tape going into its file by itself (src/xcore/imgwrite.cpp):
+//
+//	<format>	a sector the machine wrote is in the file after; one written once the copy is
+//			taken is not, and nothing is left beside
+//	refused/*	what the format cannot hold, or a file another program has written since: the
+//			file stays as it is
+//	fail/*		a write the host does not take: the old file is whole
+//	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
+//	clock		a second after the last write, five after the first
+//	flush		an image written to and closed: its last sectors by the handle taken before
+//	image/*		real images, when given: the file built is the disk as read
+//
+//	autosave-bench ROMDIR TMPDIR [IMAGE...]
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#define chmod _chmod
+#else
+#include <unistd.h>
+#endif
+
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "../../../src/xcore/imgwrite.h"
+#include "../../../src/libxpeccy/filetypes/filetypes.h"
+#include "../../../src/libxpeccy/fileout.h"
+#include "../../../src/libxpeccy/cpu/Z80/z80.h"
+
+typedef std::vector<unsigned char> bytes;
+
+static std::string dir;
+static int failures;
+
+static void check(const char* name, bool ok) {
+	printf("  %s: %s\n", name, ok ? "ok" : "FAIL");
+	if (!ok) failures++;
+}
+
+static bytes get(const std::string& path) {
+	long len = 0;
+	unsigned char* p = file_load(path.c_str(), 1, 1 << 28, &len);
+	bytes res(p, p + (p ? len : 0));
+	free(p);
+	return res;
+}
+
+static void put(const std::string& path, const bytes& data) {
+	FILE* f = fopen(path.c_str(), "wb");
+	fwrite(data.data(), 1, data.size(), f);
+	fclose(f);
+}
+
+static bool there(const std::string& path) {
+	struct stat st;
+	return !stat(path.c_str(), &st);
+}
+
+static void no_irq(int, void*) {}
+
+static const struct {
+	int id;
+	const char* ext;
+	int (*read)(Floppy*, const char*);
+	unsigned char* (*build)(Floppy*, size_t*);
+} fmts[] = {
+	{IW_TRD, "trd", trd_read, trd_build},
+	{IW_UDI, "udi", udi_read, udi_build},
+	{IW_DSK, "dsk", dsk_read, dsk_build},
+	{IW_HFE, "hfe", hfe_read, hfe_build},
+};
+
+// the image file of a TR-DOS disk in one of the formats, and the drive with it in
+static Floppy* disk_in(int f, std::string* path) {
+	Floppy* d = flpCreate(0, no_irq, nullptr);
+	flp_insert(d, nullptr);
+	trd_format(d);
+	unsigned char buf[256];
+	for (int tr = 0; tr < 160; tr++) {
+		for (int s = 1; s < 17; s++) {
+			if (!tr && (s == 9)) continue;
+			for (int i = 0; i < 256; i++) buf[i] = tr * 7 + s * 13 + i;
+			diskPutSectorData(d, tr, s, buf, 256);
+		}
+	}
+	size_t len = 0;
+	unsigned char* img = fmts[f].build(d, &len);
+	*path = dir + "/disk." + fmts[f].ext;
+	put(*path, bytes(img, img + len));
+	free(img);
+	fmts[f].read(d, path->c_str());
+	d->door = 1;
+	return d;
+}
+
+// a sector as the controller writes it, byte by byte; cut: its first bytes only
+static void machine_writes(Floppy* d, int tr, int sec, int val, int cut = 258) {
+	unsigned char crc[4 + 256] = {0xa1, 0xa1, 0xa1, 0xfb};
+	for (int i = 0; i < 256; i++) crc[4 + i] = val + i;
+	const unsigned short c = getCrc(crc, 260);
+	d->trk = tr >> 1;
+	d->pos = d->data[tr].map[sec];
+	for (int i = 0; i < cut; i++) {
+		flpWr(d, tr & 1, (i < 256) ? crc[4 + i] : (i == 256) ? (c >> 8) : (c & 0xff));
+		d->pos++;
+	}
+}
+
+static bool holds(const std::string& path, int f, int tr, int sec, int val) {
+	Floppy* d = flpCreate(0, no_irq, nullptr);
+	unsigned char buf[256];
+	bool ok = (fmts[f].read(d, path.c_str()) == ERR_OK) && diskGetSectorData(d, tr, sec, buf, 256);
+	for (int i = 0; ok && (i < 256); i++) ok = (buf[i] == ((val + i) & 0xff));
+	flpDestroy(d);
+	return ok;
+}
+
+static iwJob job_of(Floppy* d, int f, const std::string& path) {
+	iwJob job;
+	job.format = fmts[f].id;
+	job.path = path;
+	job.disk = flp_copy(d);
+	job.was = iw_stamp(path.c_str());
+	return job;
+}
+
+static void format_case(int f) {
+	std::string path;
+	Floppy* d = disk_in(f, &path);
+	printf("== %s\n", fmts[f].ext);
+	const unsigned count = d->writes;
+	machine_writes(d, 27, 5, 100);
+	check("the write counted", d->changed && (d->writes != count));
+	iwJob job = job_of(d, f, path);
+	machine_writes(d, 27, 6, 50);
+	iw_run(&job);
+	check("saved", (job.res == IW_OK) && !job.disk && (job.now == iw_stamp(path.c_str())));
+	check("the write is in the file", holds(path, f, 27, 5, 100));
+	check("one after the copy is not", !holds(path, f, 27, 6, 50));
+	job = job_of(d, f, path);
+	iw_run(&job);
+	check("...and is the next time", (job.res == IW_OK) && holds(path, f, 27, 5, 100) && holds(path, f, 27, 6, 50));
+	check("nothing beside", !there(path + ".part"));
+	flpDestroy(d);
+	remove(path.c_str());
+}
+
+// what is done to the disk or its file, and what the save is to say; the file stays
+static void refused(const char* name, int f, int want, std::function<void(Floppy*, iwJob*, const std::string&)> spoil, bool stays = true) {
+	std::string path;
+	Floppy* d = disk_in(f, &path);
+	machine_writes(d, 27, 5, 100);
+	bytes old = get(path);
+	iwJob job = job_of(d, f, path);
+	spoil(d, &job, path);
+	iw_run(&job);
+	fout_hook = nullptr;
+	printf("  %s, %s: result %d, %s\n", name, fmts[f].ext, job.res, (job.res == want) ? "ok" : "FAIL");
+	if (job.res != want) failures++;
+	if (stays) check("...the file as it was, nothing beside", (get(path) == old) && !there(path + ".part"));
+	flpDestroy(d);
+	chmod(path.c_str(), 0600);
+	remove(path.c_str());
+}
+
+static void copy_again(Floppy* d, iwJob* job) {
+	flpDestroy(job->disk);
+	job->disk = flp_copy(d);
+}
+
+static void nine_sectors(Floppy* d, iwJob* job, const std::string&) {
+	std::vector<char> data(9 * 512, 0x33);
+	flp_format_trk(d, 40, 9, 512, data.data());
+	copy_again(d, job);
+}
+
+static std::string spoiled;
+
+static void other_writes(FILE*) {
+	put(spoiled, bytes(1000, 0x77));
+}
+
+static void break_file(FILE* file) {
+#ifdef _WIN32
+	int fd[2];
+	if (_pipe(fd, 512, _O_BINARY)) exit(1);
+	_close(fd[0]);
+	_dup2(fd[1], _fileno(file));
+	_close(fd[1]);
+#else
+	int fd[2];
+	if (pipe(fd)) exit(1);
+	close(fd[0]);
+	dup2(fd[1], fileno(file));
+	close(fd[1]);
+#endif
+}
+
+static Computer* zx;		// a 48K with its ROM
+
+static void frames(int n) {
+	const int end = zx->vid->fcnt + n;
+	while (zx->vid->fcnt < end) compExec(zx);
+}
+
+static bool machine(const std::string& roms) {
+	zx = compCreate();
+	if (!compSetHardware(zx, "ZX48")) return false;
+	memSetSize(zx->mem, MEM_48K, MEM_16K);
+	FILE* f = fopen((roms + "/48.rom").c_str(), "rb");
+	if (!f || (fread(zx->mem->romData, 1, 0x4000, f) != 0x4000)) return false;
+	fclose(f);
+	compSetBaseFrq(zx, 3.5);
+	comp_power_on(zx);
+	compReset(zx, RES_DEFAULT);
+	comp_kbd_release(zx);		// BREAK ends a save
+	frames(5);
+	return true;
+}
+
+// the block saved by the ROM's SA-BYTES from memory, the machine then left alone for a second.
+// fast: its delays shortened, as a turbo saver's
+static void record(const bytes& b, bool fast, int from = 0x9000) {
+	const int len = (int)b.size() - 2;
+	unsigned char prog[] = {0xdd, 0x21, 0x00, (unsigned char)(from >> 8), 0x11, (unsigned char)(len & 0xff), (unsigned char)(len >> 8),
+		0x3e, b[0], 0xcd, 0xc2, 0x04, 0x18, 0xfe};
+	for (int i = 0; i < len; i++) memWr(zx->mem, from + i, b[i + 1]);
+	for (size_t i = 0; i < sizeof(prog); i++) memWr(zx->mem, 0x8000 + (int)i, prog[i]);
+	unsigned char* rom = zx->mem->romData;
+	static const struct {int adr, val;} turbo[] = {{0x519, 0x21}, {0x51f, 0x1c}, {0x52d, 0x0f}};
+	const bytes was(rom, rom + 0x4000);
+	for (auto& t : turbo)
+		if (fast) rom[t.adr] = t.val;
+	zx->cpu->regPC = 0x8000;
+	zx->cpu->regSP = 0x7f00;
+	for (int i = 0; (i < 3000) && (zx->cpu->regPC != 0x800c); i++) frames(1);
+	memcpy(rom, was.data(), was.size());
+	frames(50);
+}
+
+static bytes block(int flag, int len) {
+	bytes res = {(unsigned char)flag};
+	for (int i = 0; i < len; i++) res.push_back(i * 31 + 7);
+	unsigned char x = 0;
+	for (unsigned char b : res) x ^= b;
+	res.push_back(x);
+	return res;
+}
+
+static void add_block(bytes* tap, const bytes& b) {
+	tap->push_back(b.size() & 0xff);
+	tap->push_back(b.size() >> 8);
+	tap->insert(tap->end(), b.begin(), b.end());
+}
+
+static void tapes() {
+	printf("== tape\n");
+	const std::string path = dir + "/tape.tap";
+	bytes want;
+	add_block(&want, block(0, 17));
+	put(path, want);
+	Tape* t = zx->tape;
+	tap_read(t, path.c_str());
+	const unsigned count = t->edits;
+	tapRec(t);
+	record(block(0, 17), false);
+	record(block(0xff, 300), false, 0x6000);	// contended
+	add_block(&want, block(0, 17));
+	add_block(&want, block(0xff, 300));
+	check("two blocks recorded after the file's one", (t->blkCount == 3) && t->changed && (t->edits != count));
+	iwJob job;
+	job.format = IW_TAP;
+	job.path = path;
+	job.was = iw_stamp(path.c_str());
+	int next = 0, parts = 0;
+	while ((next >= 0) && (next < t->blkCount)) {
+		next = iw_tape_take(t, next, 16, &job.tape);
+		parts++;
+	}
+	check("taken a block at a time", (next == 3) && (parts == 3));
+	iw_run(&job);
+	check("saved", (job.res == IW_OK) && (get(path) == want));
+	const std::string hand = dir + "/hand.tap";
+	check("the same as a save by hand", (saveTAP(zx, hand.c_str(), 0) == ERR_OK) && (get(hand) == want));
+	remove(hand.c_str());
+	bytes none(260, 0);
+	add_block(&want, none);
+	record(none, false);
+	check("a block of zero bits alone", (iw_tape_take(t, 3, 16, &(job.tape = bytes())) == 4) && (job.tape == bytes(want.end() - 262, want.end())));
+	tapDelBlock(t, 3);
+	bytes some;
+	record(block(0xff, 100), true);
+	check("a faster block: not a TAP's", (t->blkCount == 4) && iw_tape_take(t, 3, 16, &some) == -1);
+	tapDelBlock(t, 3);
+	for (int i = 0; i < 400; i++) {
+		t->levRec = !t->levRec;
+		tapSync(t, 1000);
+		tapSync(t, 100000 + (i * 37) % 300 * 1000);
+	}
+	frames(50);
+	check("noise: not a TAP's", (t->blkCount == 4) && (iw_tape_take(t, 3, 16, &some) == -1));
+	tapEject(t);
+	remove(path.c_str());
+}
+
+static void clocks() {
+	printf("== clock\n");
+	iwClock c;
+	c.step(1, 0);
+	check("not before a second", !c.due(999) && c.due(1000) && c.quiet(1000));
+	c.clear();
+	long long at = -1;
+	for (long long now = 0; (now < 20000) && (at < 0); now += 100) {
+		c.step(now / 100, now);
+		if (c.due(now)) at = now;
+	}
+	printf("  written on and on: due at %lld ms, quiet %d\n", at, c.quiet(at));
+	c.clear();
+	check("none written, none due", !c.due(100000));
+}
+
+static void flushes() {
+	printf("== flush\n");
+	const std::string path = dir + "/hdd.img";
+	put(path, bytes(4096, 0));
+	FILE* f = fopen(path.c_str(), "r+b");
+	bytes sec(512, 0x5a);
+	check("a sector in", x_sector_put(f, 1024, sec.data(), 512, XMF_HDD, path.c_str()) != 0);
+	long long h = x_flush_take(f);
+	check("the image read on beside", !fseek(f, 0, SEEK_SET) && (fread(sec.data(), 1, 512, f) == 512));
+	fclose(f);
+	check("flushed after it is closed", (h != -1) && x_flush_end(h));
+	check("the file is free", !remove(path.c_str()));
+}
+
+static void images(int argc, char** argv) {
+	for (int i = 3; i < argc; i++) {
+		const std::string name = argv[i];
+		const size_t dot = name.rfind('.');
+		for (int f = 0; f < 4; f++) {
+			if ((dot == std::string::npos) || (name.substr(dot + 1) != fmts[f].ext)) continue;
+			const std::string path = dir + "/image." + fmts[f].ext;
+			put(path, get(name));
+			Floppy* d = flpCreate(0, no_irq, nullptr);
+			const int err = fmts[f].read(d, path.c_str());
+			iwJob job = job_of(d, f, path);
+			if (!err) iw_run(&job);
+			printf("== image/%s\n  read %d, saved %d\n", name.substr(name.find_last_of("/\\") + 1).c_str(), err, job.res);
+			if (err) flpDestroy(job.disk);
+			flpDestroy(d);
+			remove(path.c_str());
+		}
+	}
+}
+
+int main(int argc, char** argv) {
+	if (argc < 3) return 1;
+	dir = argv[2];
+	if (!machine(argv[1])) {
+		fprintf(stderr, "no 48K\n");
+		return 1;
+	}
+	for (int f = 0; f < 4; f++) format_case(f);
+	printf("== refused\n");
+	refused("a sector half written", 0, IW_LOSS, [](Floppy* d, iwJob* job, const std::string&) {
+		machine_writes(d, 27, 7, 9, 100);
+		copy_again(d, job);
+	});
+	refused("a track of nine sectors", 0, IW_LOSS, nine_sectors);
+	refused("a track of nine sectors", 1, IW_OK, nine_sectors, false);
+	refused("a track in another order", 0, IW_OK, [](Floppy* d, iwJob* job, const std::string&) {
+		std::vector<char> data(16 * 256, 0x44);
+		const int was = flp_get_interleave();
+		flp_set_interleave(was ? 0 : 1);
+		flp_format_trk(d, 40, 16, 256, data.data());
+		flp_set_interleave(was);
+		copy_again(d, job);
+	}, false);
+	refused("another program's file", 0, IW_OTHER, [](Floppy*, iwJob* job, const std::string&) {job->was.time -= 1;});
+	refused("written by another as this one is built", 0, IW_OTHER, [](Floppy*, iwJob*, const std::string& path) {
+		spoiled = path;
+		fout_hook = other_writes;
+	}, false);
+	refused("the file gone", 0, IW_OTHER, [](Floppy*, iwJob*, const std::string& path) {remove(path.c_str());}, false);
+	printf("== fail\n");
+	refused("no bytes taken", 0, IW_FAIL, [](Floppy*, iwJob*, const std::string&) {fout_hook = break_file;});
+	if (
+#ifndef _WIN32
+		geteuid() &&
+#endif
+		true)
+		refused("read-only", 0, IW_FAIL, [](Floppy*, iwJob* job, const std::string& path) {
+			chmod(path.c_str(), 0400);
+			job->was = iw_stamp(path.c_str());
+		});
+	else
+		fprintf(stderr, "note: not checked here: a read-only file, as root\n");
+	tapes();
+	clocks();
+	flushes();
+	images(argc, argv);
+	return failures ? 1 : 0;
+}

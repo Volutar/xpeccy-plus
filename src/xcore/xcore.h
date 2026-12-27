@@ -1233,6 +1233,7 @@ struct xConfig {
 
 	unsigned running:1;
 	unsigned storePaths:1;		// store tape/disk paths
+	unsigned mediaSave:1;		// changed disks and tapes into their files by themselves (mediasave.h)
 	unsigned autorun:2;		// AR_*: what opening a tape or a disk from the gui does
 	unsigned confexit:1;		// confirm on exit
 	unsigned single:1;		// one running copy: a later start hands it its files (xcore/single.h)

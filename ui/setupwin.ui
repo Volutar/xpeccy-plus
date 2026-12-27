@@ -2364,6 +2364,30 @@ or disk, like a snapshot that starts on its own</string>
               </property>
              </widget>
             </item>
+            <item row="2" column="0">
+             <widget class="QCheckBox" name="cbMediaSave">
+              <property name="toolTip">
+               <string>Disks and tapes are saved into the files they
+were opened from, without a question. No copy
+of the old file is kept</string>
+              </property>
+              <property name="text">
+               <string>Save changed disks and tapes automatically</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="1">
+             <widget class="QLabel" name="labMediaSaveHint">
+              <property name="font">
+               <font>
+                <italic>true</italic>
+               </font>
+              </property>
+              <property name="text">
+               <string>Written to their files a second after the machine writes</string>
+              </property>
+             </widget>
+            </item>
            </layout>
           </widget>
          </item>

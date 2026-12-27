@@ -16,6 +16,7 @@
 #include "xcore/szxmount.h"
 #include "xcore/pathways.h"
 #include "xcore/xthread.h"
+#include "xcore/mediasave.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/filetypes/szx.h"
 #include "libxpeccy/xstate.h"
@@ -2717,6 +2718,7 @@ int save_file(Computer* comp, const char* name, int id, int drv, int live, const
 			int carry = (inf->id == FL_SZX) ? snap_carry(words, flt, carryLine, preLine) : 0;
 			if (carry < 0) return ERR_CANCEL;	// nothing to tell
 			saveCarry = (carry > 0);
+			mediasave_wait(comp);
 			err = inf->save(comp, path.toLocal8Bit().data(), drv);
 			saveCarry = false;
 			if ((err == ERR_OK) && asked && ft_snap(inf))
@@ -3076,13 +3078,14 @@ static int ask_save_changed(Computer* comp, QString what, const char* at, int id
 int saveChangedDisk(Computer* comp,int id) {
 	id &= 3;
 	Floppy* flp = comp->dif->flp[id];
-	if (!flp->changed) return ERR_OK;
+	if (mediasave_now(comp, id) || !flp->changed) return ERR_OK;
 	return ask_save_changed(comp, QString("Disk %0").arg(QChar('A' + id)), flp->path, FG_DISK, id);
 }
 
 int saveChangedTape(Computer* comp) {
 	Tape* tape = comp->tape;
 	if (!tape_changed(tape)) return ERR_OK;
+	if (mediasave_now(comp, 4) && !tape_changed(tape)) return ERR_OK;	// a block being recorded is asked about
 	return ask_save_changed(comp, "Tape", tape->path, FG_TAPE, -1);
 }
 
