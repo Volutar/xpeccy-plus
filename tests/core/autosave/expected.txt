@@ -118,6 +118,7 @@
   saved since: saved still: ok
   put in since: in, unsaved, protected: ok
   taken out since: out: ok
+  put in since, its door closing: it shuts: ok
 == flush
   a sector in: ok
   the image read on beside: ok

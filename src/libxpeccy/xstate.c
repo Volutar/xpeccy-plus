@@ -399,6 +399,7 @@ int xstate_go_back(xState* st, Computer* comp) {
 		flp->insert = was[i].insert;
 		flp->door = was[i].door;
 		flp->dwait = was[i].dwait;
+		if (flp->dwait > 0) comp->dif->doors = 1;	// the state's may be 0, and it would never shut
 	}
 	return 1;
 }

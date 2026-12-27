@@ -70,9 +70,9 @@ struct iwClock {
 	long long again = 0;		// ...and that count waits till then
 	void step(unsigned count, long long now);	// count moves with every write
 	void clear() {on = false;}
-	void failed(unsigned count, int res, bool over, long long now);	// over: nothing was being written
+	void failed(unsigned count, int res, bool quiet, long long now);	// quiet: nothing was being written
 	bool quiet(long long now) const {return on && (now - last >= IW_QUIET_MS);}
 	bool due(long long now) const {
-		return on && ((now - last >= IW_QUIET_MS) || (now - first >= IW_MOST_MS)) && !(bad && (seen == tried) && (now < again));
+		return (quiet(now) || (on && (now - first >= IW_MOST_MS))) && !(bad && (seen == tried) && (now < again));
 	}
 };

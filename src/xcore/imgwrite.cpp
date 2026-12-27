@@ -20,12 +20,12 @@ void iwClock::step(unsigned count, long long now) {
 	last = now;
 }
 
-void iwClock::failed(unsigned count, int res, bool over, long long now) {
+void iwClock::failed(unsigned count, int res, bool quiet, long long now) {
 	on = false;
 	bad = true;
 	tried = count;
-	// half way through a format it may be none that the file holds, and be one at the end
-	again = (res != IW_LOSS) ? now + IW_AGAIN_MS : over ? LLONG_MAX : now;
+	// a disk still being formatted may fit its file once the format is done
+	again = (res != IW_LOSS) ? now + IW_AGAIN_MS : quiet ? LLONG_MAX : now;
 }
 
 int iw_tape_take(Tape* tap, int from, size_t max, std::vector<unsigned char>* out) {
@@ -35,7 +35,7 @@ int iw_tape_take(Tape* tap, int from, size_t max, std::vector<unsigned char>* ou
 		if (!tap_block_plain(blk)) return -1;
 		const size_t at = out->size();
 		out->resize(at + 2 + tap_block_bytes(blk));
-		out->resize(at + tap_block_image(blk, out->data() + at));
+		tap_block_image(blk, out->data() + at);
 		from++;
 	}
 	return from;

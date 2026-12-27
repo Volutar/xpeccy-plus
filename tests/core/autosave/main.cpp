@@ -13,7 +13,7 @@
 //	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
 //	clock		a second after the last write, five after the first; after a save that failed
 //	state		a state from before a write put back: the disk is unsaved as it was; gone back to
-//			before a disk went in or out: it is in or out as now
+//			before a disk went in or out: it is in or out as now, its door shuts
 //	flush		an image written to and closed: its last sectors by the handle taken before,
 //			and who closes it says so first
 //	image/*		real images, when given: the file built is the disk as read
@@ -625,6 +625,13 @@ static void states() {
 	ok = xstate_save(st, zx) != 0;
 	flp_eject(d);
 	check("taken out since: out", ok && xstate_go_back(st, zx) && !d->insert && !d->door);
+	frames(50);
+	ok = !zx->dif->doors && !d->dwait && xstate_save(st, zx);
+	disk_in(0, &path, d);
+	d->door = 0;
+	ok = ok && (d->dwait > 0) && xstate_go_back(st, zx) && d->insert && !d->door;
+	frames(50);
+	check("put in since, its door closing: it shuts", ok && d->insert && d->door);
 	xstate_destroy(st);
 	d->protect = 0;
 	remove(path.c_str());
