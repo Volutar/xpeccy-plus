@@ -29,7 +29,10 @@ int trd_read_from(Floppy* flp, FILE* file, const char* name) {
 			flpClearTrack(flp, trk++);
 		free(img);
 		flp->cyls = cyls;
-		if (err == ERR_OK) flp_insert(flp, name);
+		if (err == ERR_OK) {
+			flp_insert(flp, name);
+			flp_in_file(flp);
+		}
 	}
 	return err;
 }

@@ -265,7 +265,7 @@ static FILE* fo_begin(xFileOut* out, const char* name) {
 	for (int i = 1; part && (i <= FOUT_NAMES); i++) {
 		if (i == 1) snprintf(part, max, "%s.part", path);
 		else snprintf(part, max, "%s.%i.part", path, i);
-		int fd = open(part, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+		int fd = open(part, ((out->flags & FOUT_BACK) ? O_RDWR : O_WRONLY) | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
 		if (fd >= 0) {
 			if (there) {
 				out->over = fo_own(fd, path, &st);	// the owner first: it clears bits of the mode

@@ -30,7 +30,9 @@ int uCrc32(int crc, unsigned char *buf, unsigned len) {
 	return crc;
 }
 
-void loadUDITrack(Floppy* flp, FILE* file, unsigned char tr, int sd) {
+// 0: not all of the track is in the drive
+static int loadUDITrack(Floppy* flp, FILE* file, unsigned char tr, int sd) {
+	int whole = 1;
 	int rt = (tr << 1) + (sd ? 1 : 0);
 	unsigned char type = fgetc(file);
 	unsigned int len;
@@ -38,25 +40,30 @@ void loadUDITrack(Floppy* flp, FILE* file, unsigned char tr, int sd) {
 		xlog(XLG_FILE, XLL_WARN, "TRK %i: unknown format %.2X",rt,type);
 		len = freadLen(file,4);					// field len
 		fseek(file, len, SEEK_CUR);				// skip unknown field
+		whole = 0;
 	} else {
 		unsigned char* trackBuf = (unsigned char*)malloc(flp->trklen);
 		len = freadLen(file,2);					// track size
 		memset(trackBuf, 0x4e, flp->trklen);
 		// a file cut short leaves the rest of the track as gap
 		if (len > flp->trklen) {
+			whole = 0;
 			if (fread((char*)trackBuf, flp->trklen, 1, file) != 1)		// read only TRACKLEN bytes
 				xlog(XLG_FILE, XLL_WARN, "TRK %i: cut short", rt);
 			fseek(file, len - flp->trklen, SEEK_CUR);		// and skip others
 			flpPutTrack(flp, rt, trackBuf, flp->trklen);
 		} else {
-			if (fread((char*)trackBuf, len, 1, file) != 1)
+			if (len && (fread((char*)trackBuf, len, 1, file) != 1)) {
 				xlog(XLG_FILE, XLL_WARN, "TRK %i: cut short", rt);
+				whole = 0;
+			}
 			flpPutTrack(flp, rt, trackBuf, len);
 		}
 		len = (len >> 3) + (((len & 7) == 0) ? 0 : 1);		// skip bit field
 		fseek(file, len, SEEK_CUR);
 		free(trackBuf);
 	}
+	return whole;
 }
 
 void getUDIBitField(Floppy* flp, unsigned char tr, unsigned char* buf) {
@@ -103,12 +110,14 @@ int udi_read_from(Floppy* flp, FILE* file, const char* name) {
 		if (tmp > 127) tmp = 127;	// two sides of 128 fill the drive's 256 tracks
 		diskClear(flp);
 		dbSide = buf[10] ? 1 : 0 ;	// if double side
+		int whole = ((unsigned char)buf[9] <= 127) && !(buf[12] | buf[13] | buf[14] | buf[15]);	// no extended header
 		for (int i = 0; i < tmp + 1; i++) {
-			loadUDITrack(flp, file, i, 0);
-			if (dbSide) loadUDITrack(flp, file, i, 1);
+			whole &= loadUDITrack(flp, file, i, 0);
+			if (dbSide) whole &= loadUDITrack(flp, file, i, 1);
 		}
 		flp->cyls = tmp + 1;
 		flp_insert(flp, name);
+		if (whole) flp_in_file(flp);
 	}
 	return err;
 }

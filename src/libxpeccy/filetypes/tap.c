@@ -44,15 +44,19 @@ int tap_read(Tape* tape, const char* name) {
 	unsigned short len;
 	char blockBuf[0x10000];
 	TapeBlock block;
-	long long max = tape_sigs_max(fgetSize(file));
+	const long long size = fgetSize(file);
+	long long max = tape_sigs_max(size);
 	long long sigs = 0;
+	long long got = 0;
 	blockBuf[0] = 0;	// an empty entry takes the flag of the one before: a header's for the first
 	tapEject(tape);
 
 	while (!feof(file) && (sigs < max) && (tape->blkCount < TAPE_BLOCKS_MAX) && !tape->full) {
 		len = fgetw(file);
 		if (!feof(file)) {
+			int want = len;
 			len = (int)fread(blockBuf, 1, len, file);		// a file cut short: what there is
+			if (len == want) got += len + 2;
 			block = tapDataToBlock(blockBuf, len, NULL);
 			blkAddPause(&block, TAPTPS);
 			sigs += block.sigCount;
@@ -71,6 +75,7 @@ int tap_read(Tape* tape, const char* name) {
 
 	tape->isData = 1;
 	tape_set_path(tape, name);
+	if (got == size) tape->fileGen = tape->gen;
 
 	return ERR_OK;
 }
@@ -103,6 +108,7 @@ int saveTAP(Computer* comp, const char* name, int drv) {
 	if (err != ERR_OK) return err;
 
 	tape_set_path(tape, name);
+	tape->fileGen = tape->gen;
 	tape_number_each(tape);		// the file's blocks now
 
 	return ERR_OK;

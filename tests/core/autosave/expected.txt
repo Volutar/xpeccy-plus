@@ -33,6 +33,19 @@
   ...the file as it was, nothing beside: ok
   a track of nine sectors, udi: result 0, ok
   a track in another order, trd: result 0, ok
+  formatted by TR-DOS, trd: result 0, ok
+  formatted by TR-DOS, udi: result 0, ok
+  formatted by TR-DOS, dsk: result 0, ok
+  formatted by TR-DOS, hfe: result 0, ok
+  a deleted data mark, trd: result 2, ok
+  ...the file as it was, nothing beside: ok
+  a deleted data mark, udi: result 0, ok
+  a deleted data mark, dsk: result 0, ok
+  a deleted data mark, hfe: result 0, ok
+  empty tracks past its end, trd: result 0, ok
+  empty tracks past its end, udi: result 0, ok
+  empty tracks past its end, dsk: result 0, ok
+  empty tracks past its end, hfe: result 0, ok
   another program's file, trd: result 3, ok
   ...the file as it was, nothing beside: ok
   written by another as this one is built, trd: result 3, ok
@@ -42,6 +55,12 @@
   ...the file as it was, nothing beside: ok
   read-only, trd: result 1, ok
   ...the file as it was, nothing beside: ok
+== whole
+  udi: whole 1, spoiled 0: ok
+  dsk: whole 1, spoiled 0: ok
+  hfe: whole 1, spoiled 0: ok
+  tap: ok
+  none in: ok
 == tape
   two blocks recorded after the file's one: ok
   taken a block at a time: ok

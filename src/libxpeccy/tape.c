@@ -534,6 +534,7 @@ void tap_take_image(Tape* deck, Tape* img) {
 	deck->blkData = img->blkData;
 	deck->blkCount = img->blkCount;
 	deck->path = img->path;
+	deck->fileGen = (img->fileGen == img->gen) ? deck->gen : 0;
 	deck->isData = img->isData;
 	deck->changed = img->changed;
 	deck->fileBlocks = img->fileBlocks;

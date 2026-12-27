@@ -75,9 +75,10 @@ static int iw_good(FILE* file, void* p) {
 	iwJob* job = c->job;
 	bool same;
 	if (job->disk) {
+		// a TRD has no IDs: TR-DOS writes head 0 on both sides, the reader the side's own
 		Floppy* back = flpCreate(0, iw_no_irq, nullptr);
 		flp_set_hd(back, job->disk->trklen > TRKLEN_DD);
-		same = (iw_reader(job->format)(back, file, job->path.c_str()) == ERR_OK) && flp_same_sectors(job->disk, back);
+		same = (iw_reader(job->format)(back, file, job->path.c_str()) == ERR_OK) && flp_same_sectors(job->disk, back, job->format != IW_TRD);
 		flpDestroy(back);
 	} else {
 		std::vector<unsigned char> back(c->img->size() + 1);

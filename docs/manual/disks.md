@@ -169,7 +169,7 @@ usual:
 - a format Xpeccy+ does not write, and `.scl`, which holds files only and drops the rest of the disk;
 - a disk with something its format cannot hold, such as an unusual track in a `.trd`;
 - a disk that a quick save or a snapshot put in the drive, or one you have in a Netplay session;
-- a file that another program changed after you opened it.
+- a file that another program changed after you opened it, or that Xpeccy+ could not read whole.
 
 Save the disk yourself with **Save** or **Save As...**, and it is saved by itself from then on, if
 its format allows that. If a write fails, for example because the disk of your computer is full, a

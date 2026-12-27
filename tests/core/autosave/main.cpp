@@ -4,6 +4,7 @@
 //			taken is not, and nothing is left beside
 //	refused/*	what the format cannot hold, or a file another program has written since: the
 //			file stays as it is
+//	whole/*		a file the reader leaves something of is not taken for the disk's
 //	fail/*		a write the host does not take: the old file is whole
 //	tape/*		a recording at the ROM's speed is a TAP byte for byte, any other is none
 //	clock		a second after the last write, five after the first
@@ -21,6 +22,7 @@
 #include <io.h>
 #define chmod _chmod
 #else
+#include <signal.h>
 #include <unistd.h>
 #endif
 
@@ -180,6 +182,43 @@ static void nine_sectors(Floppy* d, iwJob* job, const std::string&) {
 	copy_again(d, job);
 }
 
+// as TR-DOS's FORMAT leaves it: head 0 in the IDs of side 1 too
+static void heads_zero(Floppy* d, iwJob* job, const std::string&) {
+	for (int tr = 1; tr < 160; tr += 2) {
+		flpTrack* t = &d->data[tr];
+		flp_track_written(d, tr);
+		for (int i = 4; i + 6 < d->trklen; i++) {
+			if ((t->field[i] != 1) || (t->field[i - 1] == 1)) continue;
+			t->byte[i + 1] = 0;
+			const unsigned short c = getCrc(t->byte + i - 4, 8);
+			t->byte[i + 4] = c >> 8;
+			t->byte[i + 5] = c & 0xff;
+		}
+	}
+	copy_again(d, job);
+}
+
+static void deleted(Floppy* d, iwJob* job, const std::string&) {
+	flpTrack* t = &d->data[27];
+	const int at = t->map[8];
+	d->trk = 13;
+	d->pos = at - 1;
+	flpWr(d, 1, 0xf8);
+	const unsigned short c = getCrc(t->byte + at - 4, 260);
+	for (int i = 0; i < 2; i++) {
+		d->pos = at + 256 + i;
+		flpWr(d, 1, i ? (c & 0xff) : (c >> 8));
+	}
+	copy_again(d, job);
+}
+
+// empty tracks to the drive's last cylinder, as another format's reader leaves
+static void more_tracks(Floppy* d, iwJob* job, const std::string&) {
+	std::vector<char> data(16 * 256, 0);
+	for (int tr = 160; tr < 256; tr++) flp_format_trk(d, tr, 16, 256, data.data());
+	copy_again(d, job);
+}
+
 static std::string spoiled;
 
 static void other_writes(FILE*) {
@@ -257,6 +296,39 @@ static void add_block(bytes* tap, const bytes& b) {
 	tap->push_back(b.size() & 0xff);
 	tap->push_back(b.size() >> 8);
 	tap->insert(tap->end(), b.begin(), b.end());
+}
+
+static void wholes() {
+	printf("== whole\n");
+	for (int f = 1; f < 4; f++) {		// what a TRD lacks is zeros
+		std::string path;
+		Floppy* d = disk_in(f, &path);
+		const bool was = d->fileGen == d->gen;
+		bytes img = get(path);
+		if (f == 1) img[16] = 1;		// a track of another kind
+		else img.resize(img.size() / 2);
+		put(path, img);
+		fmts[f].read(d, path.c_str());
+		const bool cut = d->fileGen == d->gen;
+		printf("  %s: whole %d, spoiled %d: %s\n", fmts[f].ext, was, cut, (was && !cut) ? "ok" : "FAIL");
+		if (!was || cut) failures++;
+		flpDestroy(d);
+		remove(path.c_str());
+	}
+	const std::string path = dir + "/cut.tap";
+	Tape* t = zx->tape;
+	bytes tap;
+	add_block(&tap, block(0, 17));
+	put(path, tap);
+	tap_read(t, path.c_str());
+	const bool was = t->fileGen == t->gen;
+	tap.push_back(5);
+	put(path, tap);
+	tap_read(t, path.c_str());
+	check("tap", was && (t->fileGen != t->gen));
+	tapEject(t);
+	check("none in", t->fileGen != t->gen);
+	remove(path.c_str());
 }
 
 static void tapes() {
@@ -361,6 +433,9 @@ static void images(int argc, char** argv) {
 
 int main(int argc, char** argv) {
 	if (argc < 3) return 1;
+#ifndef _WIN32
+	signal(SIGPIPE, SIG_IGN);	// break_file()
+#endif
 	dir = argv[2];
 	if (!machine(argv[1])) {
 		fprintf(stderr, "no 48K\n");
@@ -382,6 +457,9 @@ int main(int argc, char** argv) {
 		flp_set_interleave(was);
 		copy_again(d, job);
 	}, false);
+	for (int f = 0; f < 4; f++) refused("formatted by TR-DOS", f, IW_OK, heads_zero, false);
+	for (int f = 0; f < 4; f++) refused("a deleted data mark", f, f ? IW_OK : IW_LOSS, deleted, !f);
+	for (int f = 0; f < 4; f++) refused("empty tracks past its end", f, IW_OK, more_tracks, false);
 	refused("another program's file", 0, IW_OTHER, [](Floppy*, iwJob* job, const std::string&) {job->was.time -= 1;});
 	refused("written by another as this one is built", 0, IW_OTHER, [](Floppy*, iwJob*, const std::string& path) {
 		spoiled = path;
@@ -401,6 +479,7 @@ int main(int argc, char** argv) {
 		});
 	else
 		fprintf(stderr, "note: not checked here: a read-only file, as root\n");
+	wholes();
 	tapes();
 	clocks();
 	flushes();

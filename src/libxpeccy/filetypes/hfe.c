@@ -418,6 +418,7 @@ int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 	diskClear(flp);
 	unsigned char* side = (unsigned char*)malloc(0x8000);
 	int cyls = 0;
+	int all = (lut + ntrk * 4 <= len);	// nothing of the file left out
 	int ok = (side != NULL);
 	for (int i = 0; ok && (i < ntrk) && (lut + i * 4 + 4 <= len); i++) {
 		long toff = (long)hfe_le16(buf + lut + i * 4) * 0x200;
@@ -427,10 +428,16 @@ int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 			if ((i == 0) && (buf[0x16 + s * 2] == 0x00))	// track 0's own encoding
 				e = buf[0x17 + s * 2];
 			int got = hfe_side(buf, len, toff, s, side, n);
-			if (got < n) xlog(XLG_FILE, XLL_WARN, "HFE: cylinder %i cut short", i);
+			if (got < n) {
+				xlog(XLG_FILE, XLL_WARN, "HFE: cylinder %i cut short", i);
+				all = 0;
+			}
 			for (int d = 0; d < (dstep ? 2 : 1); d++) {
 				int cyl = dstep ? (i * 2 + d) : i;
-				if (cyl > 127) continue;
+				if (cyl > 127) {
+					all = 0;
+					continue;
+				}
 				if (!hfe_put_side(flp, (cyl << 1) | s, side, got, ver, (e == HFE_ENC_FM) || (e == HFE_ENC_EMUFM)))
 					ok = 0;
 				if (cyl + 1 > cyls) cyls = cyl + 1;
@@ -448,8 +455,11 @@ int hfe_read_from(Floppy* flp, FILE* file, const char* name) {
 	flp_insert(flp, name);
 	flp->hfe = ver;
 	memcpy(flp->hfeHead, buf, sizeof(flp->hfeHead));
-	if ((hfe_le16(buf + 12) > HFE_RATE_MID) != (flp->trklen > TRKLEN_DD))
+	if ((hfe_le16(buf + 12) > HFE_RATE_MID) != (flp->trklen > TRKLEN_DD)) {
 		xlog(XLG_FILE, XLL_WARN, "HFE: %i kbit/s on a drive of the other density", hfe_le16(buf + 12));
+		all = 0;
+	}
+	if (all) flp_in_file(flp);
 	free(buf);
 	flp->protect = protect;
 	return ERR_OK;

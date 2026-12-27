@@ -94,6 +94,10 @@ static inline flpTrack* flp_under(Floppy* flp, int hd) {
 	return &flp->data[(flp->trk << 1) | hd];
 }
 
+void flp_in_file(Floppy* flp) {
+	flp->fileGen = flp->gen;
+}
+
 void flp_set_path(Floppy* flp, const char* path) {
 	flp->gen = ++flp_gen;
 	if (path) {
@@ -552,7 +556,9 @@ void flp_take_disk(Floppy* flp, Floppy* disk) {
 	char* path = flp->path;
 	flp->data = disk->data;
 	flp->path = disk->path;
+	const int whole = disk->fileGen == disk->gen;
 	flp->gen = ++flp_gen;
+	flp->fileGen = whole ? flp->gen : 0;
 	disk->data = data;
 	disk->path = path;
 	int cyls = flp->cyls;
@@ -673,7 +679,7 @@ typedef struct {
 #define FLP_PARTS	512
 
 // buf: room for the track twice over, as a sector may run past the index
-static int flp_parts(Floppy* flp, int tr, flpPart* p, unsigned char* buf) {
+static int flp_parts(Floppy* flp, int tr, int heads, flpPart* p, unsigned char* buf) {
 	const flpTrack* t = &flp->data[tr];
 	const int len = flp->trklen;
 	int n = 0;
@@ -688,12 +694,16 @@ static int flp_parts(Floppy* flp, int tr, flpPart* p, unsigned char* buf) {
 		const int at = (i < 4) ? i + len : i;		// the mark before it
 		flpPart* x = &p[n];
 		memset(x, 0, sizeof(*x));
-		x->kind = k;
+		// as the controllers take it: the field stays what it was under a new mark
+		x->kind = (k == 1) ? 1 : ((buf[at - 1] & 0xfe) == 0xf8) ? 3 : 2;
 		x->len = size;
 		if (at + size + 2 <= len * 2)
 			x->crc = getCrc(buf + at - 4, size + 4) == ((buf[at + size] << 8) | buf[at + size + 1]);
 		x->sum = 2166136261u;
-		for (int j = 0; j < size; j++) x->sum = (x->sum ^ t->byte[(i + j) % len]) * 16777619u;
+		for (int j = 0; j < size; j++) {
+			if ((k == 1) && (j == 1) && !heads) continue;
+			x->sum = (x->sum ^ t->byte[(i + j) % len]) * 16777619u;
+		}
 		if (k == 1) id = x->sum;
 		x->id = id;
 		n++;
@@ -705,15 +715,16 @@ static int flp_part_cmp(const void* a, const void* b) {
 	return memcmp(a, b, sizeof(flpPart));
 }
 
-int flp_same_sectors(Floppy* a, Floppy* b) {
+int flp_same_sectors(Floppy* a, Floppy* b, int heads) {
 	const int len = (a->trklen > b->trklen) ? a->trklen : b->trklen;
 	flpPart* p = (flpPart*)malloc(2 * FLP_PARTS * sizeof(flpPart));
-	flpPart* q = p + FLP_PARTS;
 	unsigned char* buf = (unsigned char*)malloc(len * 2);
+	const int tracks = flp_save_cyls(a) * 2;	// past them a reader lays out empty ones, each as many as it likes
 	int same = p && buf;
-	for (int tr = 0; same && (tr < 256); tr++) {
-		int n = flp_parts(a, tr, p, buf);
-		same = (n == flp_parts(b, tr, q, buf)) && (a->data[tr].nweak == b->data[tr].nweak);
+	for (int tr = 0; same && (tr < tracks); tr++) {
+		flpPart* q = p + FLP_PARTS;
+		int n = flp_parts(a, tr, heads, p, buf);
+		same = (n == flp_parts(b, tr, heads, q, buf)) && (a->data[tr].nweak == b->data[tr].nweak);
 		if (!same) break;
 		qsort(p, n, sizeof(flpPart), flp_part_cmp);
 		qsort(q, n, sizeof(flpPart), flp_part_cmp);

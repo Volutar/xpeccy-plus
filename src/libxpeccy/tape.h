@@ -173,6 +173,7 @@ typedef struct {
 	int sigLen;
 	char* path;
 	unsigned gen;		// new for each tape or name put in, or taken out: the same tape while it holds
+	unsigned fileGen;	// gen, while the file named held all of it: read to the end, or saved
 	unsigned edits;		// moves with every change to its blocks
 	char blkText[TAPE_TEXT_LEN];	// label the next blocks read in will get
 	unsigned char blkUtf8;		// ...in UTF-8: tap_set_text() clears it, the PZX reader sets it

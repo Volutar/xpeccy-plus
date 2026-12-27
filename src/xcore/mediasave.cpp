@@ -104,6 +104,8 @@ static QString ms_why(Computer* comp, int slot, bool* quiet) {
 	const msSlot& s = ms_slots[slot];
 	const QFileInfo fi(path);
 	if (!fi.isFile()) return "its file is gone";
+	const unsigned whole = (slot == 4) ? comp->tape->fileGen : comp->dif->flp[slot]->fileGen;
+	if (whole != media_gen(comp, slot)) return "its file was not read whole";
 	if (s.other) return "its file was changed by another program";
 	if (!fi.isWritable()) return "its file is read-only";
 	return QString();
@@ -180,6 +182,7 @@ static void ms_done(Computer* comp) {
 	if (slot < 0) return;
 	ms_jobSlot = -1;
 	msSlot& s = ms_slots[slot];
+	s.clk.clear();		// written on meanwhile: a second or five from now
 	if ((s.gen != ms_jobGen) || (media_gen(comp, slot) != ms_jobGen)) return;	// that one is out
 	if (ms_job.res == IW_OK) {
 		xlog(XLG_FILE, XLL_DEBUG, "%s saved automatically: the machine held %i us, written in %i us",
@@ -189,7 +192,6 @@ static void ms_done(Computer* comp) {
 		s.failed = s.lossy = s.told = false;
 		emu_lock();
 		if (ms_count(comp, slot) == ms_jobCount) {
-			s.clk.clear();
 			if (slot == 4) {
 				comp->tape->changed = 0;
 				tape_number_each(comp->tape);		// the file's blocks now

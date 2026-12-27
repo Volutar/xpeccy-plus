@@ -266,6 +266,7 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 	int tlen = buf[0x32] | (buf[0x33] << 8);
 	int tracks = trkcnt * sidcnt;
 	if (ext && (tracks > 0x100 - 0x34)) tracks = 0x100 - 0x34;	// all the size table holds
+	int all = (sidcnt < 3) && (tracks == trkcnt * sidcnt);		// nothing of the file left out
 	long pos = 0x100;
 	int tr = 0;
 	int cut = 0;
@@ -274,7 +275,10 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 	for (int i = 0; (i < tracks) && !cut; i++) {
 		long rtlen = ext ? (buf[0x34 + i] << 8) : tlen;
 		if (rtlen > 0) {
-			if (pos + 0x100 > len) break;			// the file ends: keep what is loaded
+			if (pos + 0x100 > len) {			// the file ends: keep what is loaded
+				all = 0;
+				break;
+			}
 			if (strncmp((char*)buf + pos, "Track-Info\r\n", 12)) {
 				err = ERR_DSK_SIGN;
 				break;
@@ -314,6 +318,7 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 					x->len = nom;
 				} else if (slen > nom) {
 					x->len = nom;
+					if (!ext) all = 0;		// ext: the track is kept as it came
 				} else if ((i == 0) && (x->r == 2) && (x->n == 2) && (slen == nom) && (x->st1 & F_SR1_DE)
 						&& ((x->st2 & (F_SR2_CM | F_SR2_DD)) == F_SR2_DD) && (wn < DSK_MAXSEC)
 						&& (wbuf || (wbuf = malloc(DSK_MAXSEC * sizeof(*wbuf))))) {
@@ -339,6 +344,7 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 			} else {
 				dsk_form(flp, tr, secs, sc, gap3);
 			}
+			if ((sc > 0) && (tr >= 86 * 2)) all = 0;
 			if ((sc > 0) && (tr < 86 * 2) && (tr / 2 >= flp->cyls)) flp->cyls = tr / 2 + 1;
 			if (ext && (tr < 256) && (pos + rtlen <= len) && !cut)	// saved back as it came, until written
 				flp_keep_raw(flp, tr, buf + pos, (int)rtlen, FLP_RAW_DSK);
@@ -351,6 +357,7 @@ int dsk_read_from(Floppy* flp, FILE* file, const char* name) {
 	free(wbuf);
 	free(buf);
 	flp_insert(flp, name);		// what was read up to a broken track goes in, as before
+	if (all && !cut && (err == ERR_OK)) flp_in_file(flp);
 	return err;
 }
 
@@ -433,7 +440,7 @@ static size_t dsk_save_track(Floppy* flp, int trk, int side, dskBuf* b) {
 			s->sr1 |= F_SR1_MA;
 			s->sr2 |= F_SR2_MD;
 		} else {
-			if (t->field[dp] == 3) s->sr2 |= F_SR2_CM;	// deleted
+			if ((t->byte[dp - 1] & 0xfe) == 0xf8) s->sr2 |= F_SR2_CM;	// deleted
 			int nom = flp_seclen(s->size);
 			if (dp + nom + 2 > tlen) {		// the index cuts it: its CRC is never read
 				len = tlen - dp;

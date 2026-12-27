@@ -82,6 +82,7 @@ int disk_save_img(Floppy* flp, const char* name, unsigned char* img, size_t len)
 	free(img);
 	if (err == ERR_OK) {
 		flp_set_path(flp, name);
+		flp_in_file(flp);
 		flp->changed = 0;
 	}
 	return err;
