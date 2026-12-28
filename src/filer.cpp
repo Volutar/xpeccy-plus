@@ -1654,7 +1654,7 @@ bool media_next_ready(Computer* comp, const QString& path, int id, const std::st
 	if (!hw || (hw->id != HW_ZXNEXT) || as_headless) return true;	// load_file says what is wrong
 	QString err;
 	const QString local = arc_local(path, &err);
-	if (local.isEmpty()) return true;
+	if (local.isEmpty() || !QFileInfo(local).isFile()) return true;
 	const QString dir = QFileInfo(local).absolutePath();
 	auto here = [&]() {
 		const QString sys = sn_system_dir(&err, mac);
@@ -1673,7 +1673,9 @@ bool media_next_ready(Computer* comp, const QString& path, int id, const std::st
 	}
 	if (got == NSD_NO) {
 		xlog(XLG_FILE, XLL_WARN, "next: %s", err.toUtf8().constData());
-		file_errors(ERR_NEX_SYSTEM);
+		// not file_errors(), which is silent before the window is up: the command line's file
+		plainBox(QMessageBox::Critical, QApplication::activeWindow(), "System/Next",
+			"NEX and SNX files start from NextZXOS, and no System/Next release was found");
 	}
 	nextAsking = false;
 	if (!held) pause_del(PR_FILE);

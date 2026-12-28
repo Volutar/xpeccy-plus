@@ -3591,6 +3591,14 @@ void MainWin::dropAsk(QString path) {
 // (mountMedia); the machine is held only while a dialog can come up.
 void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinned, bool side, const QString& note) {
 	if (np_sync_refuse()) return;
+	// one handed over (Finder) while a program waits for its System/Next: opened after it
+	if (media_next_asking()) {
+		if (!path.isEmpty()) {
+			handed.append({path, drv, run, {}});
+			handTmr.start(20);
+		}
+		return;
+	}
 	Computer* comp = conf.zx;
 	const QString from = side ? mediaIn(id, drv) : QString();
 	bool held = false;

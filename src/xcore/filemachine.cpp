@@ -301,8 +301,8 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 			}
 			return true;
 		}
-		// a KS3 only a file switched to is for that file: the next one goes to its own Next
-		const bool lent = (need == FMN_NEXT) && fm_runs(conf.macId, FMN_NEXT_KS3);
+		// a KS3 only a file switched to is for that file: the next .nex goes to the Next it asks for
+		const bool lent = (ftype == FL_NEX) && (need == FMN_NEXT) && fm_runs(conf.macId, FMN_NEXT_KS3);
 		if (!lent && fits(conf.macId, model)) return true;
 		can.clear();
 		add(target, model);
