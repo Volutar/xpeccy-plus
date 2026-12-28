@@ -272,10 +272,14 @@ saved for these games are in it too.
 instructions, inlays and advertisements. **Map** opens the game's map on
 [maps.speccy.cz](https://maps.speccy.cz). It is gray for a program with no map there.
 
-The list comes with Xpeccy+ and is as new as your copy of it. It is made from
-[ZXDB](https://github.com/zxdb/ZXDB), and the files are on
-[Spectrum Computing](https://spectrumcomputing.co.uk). The search runs on your computer. The
-site gets a request for the file you open and, unless you turn the pictures off, for the screen
+The list comes with Xpeccy+. It is made from [ZXDB](https://github.com/zxdb/ZXDB), and the line
+at the bottom of the window shows its date. Once a week, when you open the window, Xpeccy+
+asks its page on GitHub for a newer list and downloads it if there is one. You see the new
+list the next time you open the window. **Update** checks at once and shows it right away. If
+you turned off the check for updates of Xpeccy+ itself, only **Update** checks.
+
+The files are on [Spectrum Computing](https://spectrumcomputing.co.uk). The search runs on your
+computer. The site gets a request for the file you open and, unless you turn the pictures off, for the screen
 of the selected program. A search selects the first program it finds. Programs whose owners do
 not allow downloads, those still on sale, and compilations with any of them are not in the
 list.
