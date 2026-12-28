@@ -232,10 +232,6 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 			target = "zxplus3";
 		}
 	}
-	if ((ftype == FL_NEX) && xm_find("zxnext-ks3") && fm_nex_ks3(path)) {
-		need = FMN_NEXT_KS3;
-		target = "zxnext-ks3";
-	}
 	if (row->probe) {
 		snap = row->probe(path);
 		if ((ftype == FL_SNA) && (snap & SNAP_IN_ROM))
@@ -249,10 +245,13 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 		}
 	}
 	// one machine for the whole format, unless it cannot take this very file
-	// (the older Next set for NEX is the user's answer for a newer core too)
-	if ((pref != FM_AUTO) && (pref != FM_ASK) && fm_runs(pref, (need == FMN_NEXT_KS3) ? FMN_NEXT : need, snap)) {
+	if ((pref != FM_AUTO) && (pref != FM_ASK) && fm_runs(pref, need, snap)) {
 		if (pref != conf.macId) pick.target = pref;
 		return pick;
+	}
+	if ((ftype == FL_NEX) && xm_find("zxnext-ks3") && fm_nex_ks3(path)) {
+		need = FMN_NEXT_KS3;
+		target = "zxnext-ks3";
 	}
 	// a model only guessed at is never switched to unasked
 	pick.unsure = (snap & SNAP_UNSURE) != 0;

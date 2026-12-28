@@ -195,7 +195,7 @@ static QString sn_system_make(const snRelease& rel, QString* err, bool* bad) {
 	QString root = sn_unpacked_root(part);
 	QString sum;
 	if (failed) {
-		// said why in *err
+		*err = QFileInfo(rel.local).fileName() + ": " + *err;	// the unpacker does not name it
 	} else if (!QFileInfo(root + "/" SN_ROM).isFile()) {
 		*err = QDir::toNativeSeparators(rel.local) + " is not a System/Next release";
 		*bad = true;

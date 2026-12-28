@@ -539,17 +539,22 @@ bool next_card_dialog(QWidget* parent, QString* path, bool* own, bool asked) {
 
 // System/Next for a program from elsewhere when there is none here: the model's own release
 // downloaded into the cache, which sn_system_dir() unpacks it from
-int next_system_download(QWidget* parent, const QString& file, const std::string& mac) {
+bool next_system_download(QWidget* parent, const QString& file, const std::string& mac, const QString& why) {
+	auto refuse = [parent, &file](const QString& reason) {
+		plainBox(QMessageBox::Warning, parent, "System/Next", QString("%1 was not opened. %2").arg(file, reason));
+		return false;
+	};
 	QList<snRelease> rels = sn_releases();
 	for (const snRelease& r : rels)
-		if (!r.local.isEmpty()) return NSD_NO;	// one is here and did not do: downloading would not help
+		if (!r.local.isEmpty()) return refuse(why);	// one is here and did not do: downloading would not help
+	if (!conf.path.nextSystem.empty()) return refuse(why);
+	QString err;
+	if (!dl_available(&err)) return refuse(err);
 	const snRelease rel = rels[sn_pick(rels, sn_own_release(mac), false)];
-	QString why;
-	if (!conf.path.nextSystem.empty() || !dl_available(&why)) return NSD_NO;
 	const xMachine* to = mac.empty() ? nullptr : xm_find(mac);
 	const QString opens = to ? QString(" opens on %0 and").arg(QString::fromLocal8Bit(to->name.c_str())) : QString();
+	// one arg() for all: a % in the file's name stays as it is
 	QMessageBox ask(QMessageBox::Question, "System/Next",
-		// all at once: a % in the file's name stays as it is
 		QString("%1%2 starts from System/Next, which is not part of Xpeccy+. "
 			"It is downloaded from %3 once, about %4.\n\n"
 			"Download System/Next %5 now?")
@@ -560,7 +565,7 @@ int next_system_download(QWidget* parent, const QString& file, const std::string
 	ask.button(QMessageBox::Yes)->setIcon(QIcon(":/images/ok-apply.png"));
 	ask.button(QMessageBox::No)->setText("Cancel");
 	ask.button(QMessageBox::No)->setIcon(QIcon(":/images/cancel.png"));
-	if (ask.exec() != QMessageBox::Yes) return NSD_CANCEL;
+	if (ask.exec() != QMessageBox::Yes) return false;
 	QDialog dlg(parent);
 	dlg.setWindowTitle("System/Next");
 	QVBoxLayout* lay = new QVBoxLayout(&dlg);
@@ -582,7 +587,6 @@ int next_system_download(QWidget* parent, const QString& file, const std::string
 	QDir().mkpath(sn_cache_dir());
 	QString archive = sn_cache_dir() + rel.file;
 	QString part = archive + ".part";
-	QString err;
 	bool ok = false;
 	QObject::connect(box, &QDialogButtonBox::rejected, &dlg, [&dl, &dlg]() {
 		dl.cancel();
@@ -608,5 +612,6 @@ int next_system_download(QWidget* parent, const QString& file, const std::string
 	dlg.exec();
 	dl.cancel();
 	if (!err.isEmpty()) plainBox(QMessageBox::Warning, parent, "System/Next", "System/Next was not downloaded: " + err);
-	return ok ? NSD_DONE : NSD_CANCEL;
+	if (!ok) return false;
+	return !sn_system_dir(&err, mac).isEmpty() || refuse(err);
 }

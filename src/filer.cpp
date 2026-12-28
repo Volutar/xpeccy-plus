@@ -1656,27 +1656,13 @@ bool media_next_ready(Computer* comp, const QString& path, int id, const std::st
 	const QString local = arc_local(path, &err);
 	if (local.isEmpty() || !QFileInfo(local).isFile()) return true;
 	const QString dir = QFileInfo(local).absolutePath();
-	auto here = [&]() {
-		const QString sys = sn_system_dir(&err, mac);
-		return !sys.isEmpty() || !nex_system_above(dir, sys).isEmpty();
-	};
-	if (here()) return true;
+	const QString sys = sn_system_dir(&err, mac);
+	if (!sys.isEmpty() || !nex_system_above(dir, sys).isEmpty()) return true;
+	xlog(XLG_FILE, XLL_INFO, "next: %s", err.toUtf8().constData());
 	const int held = pause_has(PR_FILE);
 	pause_add(PR_FILE);
 	nextAsking = true;
-	int got = NSD_DONE;
-	bool ok = false;
-	// a download that is not the release is deleted, and offered again
-	while (!ok && (got == NSD_DONE)) {
-		got = next_system_download(QApplication::activeWindow(), arc_name(path), mac);
-		ok = (got == NSD_DONE) && here();
-	}
-	if (got == NSD_NO) {
-		xlog(XLG_FILE, XLL_WARN, "next: %s", err.toUtf8().constData());
-		// not file_errors(), which is silent before the window is up: the command line's file
-		plainBox(QMessageBox::Critical, QApplication::activeWindow(), "System/Next",
-			"NEX and SNX files start from NextZXOS, and no System/Next release was found");
-	}
+	const bool ok = next_system_download(QApplication::activeWindow(), arc_name(path), mac, err);
 	nextAsking = false;
 	if (!held) pause_del(PR_FILE);
 	return ok;
