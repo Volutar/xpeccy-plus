@@ -115,6 +115,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `tapewin` | Tape Player |
 | `padwin` | Gamepads |
 | `cheats` | Cheats |
+| `library` | Online Library |
 | `rzxwin` | RZX Player |
 | `scrwin` | Screen |
 | `sndwin` | Sound Chips |
@@ -405,6 +406,12 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | Name | Values | What it is |
 |---|---|---|
 | `media.autosave` | yes, no | Save changed disks and tapes automatically |
+
+### Online Library
+
+| Name | Values | What it is |
+|---|---|---|
+| `library.screens` | yes, no | Loading screens in the Online Library |
 
 ### Folders used as disks
 

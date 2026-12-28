@@ -167,7 +167,8 @@ boot that its setup gives for Caps Shift, by default `boot.$c` from the SD card.
 tool windows, the hotkeys on the F-keys, Pause and Scroll Lock, and those with Alt or Ctrl,
 still work. A key with no modifier, such as Del, Home or End, belongs to the window, and
 Esc closes the window. In a text field, Ctrl with an editing key, such as Ctrl+C or Ctrl+Left,
-edits the text and is not a hotkey. On a Mac, the same goes for Cmd and Option. In the **RZX Player** every hotkey works except Esc.
+edits the text and is not a hotkey. On a Mac, the same goes for Cmd and Option. In the **RZX
+Player** every hotkey works except Esc.
 
 ## macOS
 
