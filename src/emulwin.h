@@ -33,6 +33,7 @@ class QPushButton;
 #include "xgui/diskwin.h"
 #include "xgui/padwin.h"
 #include "xgui/cheatwin.h"
+#include "xgui/libwin.h"
 #include "libxpeccy/spectrum.h"
 #include "watcher.h"
 #include "vkeyboard.h"
@@ -350,6 +351,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void padWinShow();
 		void padWinModal();
 		void cheatWinShow();
+		void libWinShow();
 		void doDebug();
 		void updateWindow();
 		void applyOnTop();
@@ -728,6 +730,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xPadWin* padWin;
 		xPadWin* pads();
 		xCheatWin* cheatWin;
+		xLibWin* libWin = nullptr;	// built on first use
 		QMenu* turboMenu;
 		QMenu* shdMenu;
 		QMenu* keyMenu;

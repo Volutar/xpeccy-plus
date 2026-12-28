@@ -380,6 +380,7 @@ static bool view_keeps(int xkey) {
 		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_OSD: case XCUT_MUTE: case XCUT_OPTIONS:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN: case XCUT_CONSOLE:
+		case XCUT_LIBRARY:
 			return true;
 	}
 	// Netplay's, as its menu items: none of them is the machine's
@@ -740,6 +741,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_CHEATS:
 				cheatWinShow();
+				break;
+			case XCUT_LIBRARY:
+				libWinShow();
 				break;
 			case XCUT_RESET:
 				resetMachine(RES_DEFAULT);

@@ -4362,6 +4362,7 @@ void MainWin::initUserMenu() {
 	userMenu = menu;
 	// the same dialog as the Load hotkey, every kind of image at once
 	cutAction(userMenu, "Open...", XCUT_LOAD, "fileopen");
+	cutAction(userMenu, "Online Library...", XCUT_LIBRARY, "search");
 // submenu
 	bookmarkMenu = userMenu->addMenu(QIcon(":/images/star.png"),"Favorites");
 	userMenu->addSeparator();
@@ -4642,6 +4643,7 @@ void MainWin::initMenuBar() {
 	recentMenu->setToolTipsVisible(true);		// the item says the name, the tip where it is
 	fileMenu->addMenu(recentMenu);
 	cutAction(fileMenu, "Reload", XCUT_RELOAD, "refresh");
+	cutAction(fileMenu, "Online Library...", XCUT_LIBRARY, "search");
 	fileMenu->addSeparator();
 	cutAction(fileMenu, "Save...", XCUT_SAVE, "floppy");
 	cutAction(fileMenu, "Save Changed Disks", XCUT_FASTSAVE, "save_all");
@@ -6314,6 +6316,21 @@ void MainWin::padWinModal() {
 void MainWin::cheatWinShow() {
 	if (np_sync_refuse()) return;
 	cheatWin->showWindow();
+}
+
+// what it downloads is opened as a file handed over by another start: once nothing is in the way
+void MainWin::libWinShow() {
+	if (np_sync_refuse()) return;
+	if (!libWin) {
+		libWin = new xLibWin(this);
+		addSatellite(libWin);
+		libWin->open = [this](const QString& path) {
+			xSingleArgs args;
+			args.files.append(qMakePair(0, path));
+			handOver(args);
+		};
+	}
+	libWin->showWindow();
 }
 
 bool MainWin::openCheats(const QString& path) {

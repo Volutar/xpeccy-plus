@@ -1,0 +1,424 @@
+#include <QAbstractTableModel>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QKeyEvent>
+#include <QLocale>
+#include <QSaveFile>
+#include <QUrl>
+#include <QVBoxLayout>
+#include <algorithm>
+
+#include "libwin.h"
+#include "xgui.h"
+#include "../xcore/arcpath.h"
+#include "../xcore/xcore.h"
+
+enum {LC_TITLE = 0, LC_YEAR, LC_PUBLISHER, LC_TYPE, LC_MACHINE, LC_SCORE, LC_COUNT};
+enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
+
+#define LIB_FILE_MAX	(64LL << 20)	// the largest in the list is a 38 MB recording
+
+static QString lib_str(const std::string& txt) {
+	return QString::fromUtf8(txt.data(), (int)txt.size());
+}
+
+// ------------------------------------------------------------------ the programs found
+
+class xLibModel : public QAbstractTableModel {
+	public:
+		xLibModel(const zxdbList* l, QObject* p) : QAbstractTableModel(p), list(l) {}
+		void set(const std::vector<int>& found) {
+			beginResetModel();
+			rows = found;
+			endResetModel();
+		}
+		int entry(int row) const {return ((row >= 0) && (row < (int)rows.size())) ? rows[row] : -1;}
+		int rowCount(const QModelIndex& par = QModelIndex()) const override {return par.isValid() ? 0 : (int)rows.size();}
+		int columnCount(const QModelIndex& par = QModelIndex()) const override {return par.isValid() ? 0 : LC_COUNT;}
+		QVariant headerData(int col, Qt::Orientation dir, int role) const override {
+			static const char* names[LC_COUNT] = {"Title", "Year", "Publisher", "Type", "Machine", "Score"};
+			if ((dir != Qt::Horizontal) || (col < 0) || (col >= LC_COUNT)) return QVariant();
+			if (role == Qt::DisplayRole) return QString(names[col]);
+			if (role == Qt::TextAlignmentRole) return align(col);
+			if ((role == Qt::ToolTipRole) && (col == LC_SCORE)) return QString("Votes on World of Spectrum, up to 10");
+			return QVariant();
+		}
+		QVariant data(const QModelIndex& idx, int role) const override {
+			const int num = entry(idx.row());
+			if (num < 0) return QVariant();
+			if (role == Qt::TextAlignmentRole) return align(idx.column());
+			if (role != Qt::DisplayRole) return QVariant();
+			return cell(num, idx.column());
+		}
+		// a column's order in place of the best match first
+		void sort(int col, Qt::SortOrder order) override {
+			if ((col < 0) || (col >= LC_COUNT)) return;
+			emit layoutAboutToBeChanged();
+			const bool down = (order == Qt::DescendingOrder);
+			if ((col == LC_YEAR) || (col == LC_SCORE)) {
+				auto num = [this, col](int idx) {return (col == LC_YEAR) ? list->at(idx).year : list->at(idx).score;};
+				std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) {
+					const int na = num(a), nb = num(b);
+					if (!na || !nb) return na && !nb;	// not known: at the foot either way
+					return down ? (na > nb) : (na < nb);
+				});
+			} else {
+				std::vector<QString> keys(list->size());
+				for (int idx : rows) keys[idx] = cell(idx, col).toString().toLower();
+				std::stable_sort(rows.begin(), rows.end(), [&](int a, int b) {
+					return down ? (keys[b] < keys[a]) : (keys[a] < keys[b]);
+				});
+			}
+			emit layoutChanged();
+		}
+	private:
+		const zxdbList* list;
+		std::vector<int> rows;
+		static QVariant align(int col) {
+			return int(((col == LC_YEAR) || (col == LC_SCORE)) ? (Qt::AlignRight | Qt::AlignVCenter) : (Qt::AlignLeft | Qt::AlignVCenter));
+		}
+		QVariant cell(int num, int col) const {
+			const zxdbEntry& ent = list->at(num);
+			switch (col) {
+				case LC_TITLE: return lib_str(ent.title);
+				case LC_YEAR: return ent.year ? QString::number(ent.year) : QString();
+				case LC_PUBLISHER: return lib_str(ent.publisher);
+				case LC_TYPE: return lib_str(list->genreName(ent.genre));
+				case LC_MACHINE: return lib_str(list->machineName(ent.machine));
+				case LC_SCORE: return ent.score ? QString::number(ent.score / 100.0, 'f', 1) : QString();
+			}
+			return QVariant();
+		}
+};
+
+// ------------------------------------------------------------------ the window
+
+xLibWin::xLibWin(QWidget* p) : QDialog(p) {
+	setWindowTitle("Online Library");
+	setObjectName("libraryWin");
+	setWindowIcon(QIcon(":/images/search.png"));
+	loading = false;
+
+	find = new QLineEdit;
+	find->setObjectName("libFind");
+	find->setPlaceholderText("Title, author, publisher or year");
+	find->setClearButtonEnabled(true);
+	find->installEventFilter(this);
+	boxGroup = new QComboBox;
+	boxGroup->setObjectName("libGroup");
+	boxGroup->addItem("All types", 0);
+	boxGroup->addItem("Games", 'g');
+	boxGroup->addItem("Demos", 'd');
+	boxGroup->addItem("Programs", 'p');
+	boxGroup->addItem("Magazines", 'm');
+	boxGroup->addItem("Compilations", 'c');
+	boxMachine = new QComboBox;
+	boxMachine->setObjectName("libMachine");
+	boxMachine->addItem("All machines", ZXM_ANY);
+	boxMachine->addItem("16K and 48K", ZXM_48);
+	boxMachine->addItem("128K, +2 and +3", ZXM_128);
+	boxMachine->addItem("Pentagon, Scorpion, ATM", ZXM_PENTAGON);
+	boxMachine->addItem("ZX Evolution", ZXM_EVO);
+	boxMachine->addItem("ZX Spectrum Next", ZXM_NEXT);
+	boxMachine->addItem("Timex", ZXM_TIMEX);
+	QHBoxLayout* top = new QHBoxLayout;
+	top->addWidget(find, 1);
+	top->addWidget(boxGroup);
+	top->addWidget(boxMachine);
+
+	view = new QTreeView;
+	view->setObjectName("libList");
+	model = new xLibModel(&list, this);
+	view->setModel(model);
+	view->setRootIsDecorated(false);
+	view->setUniformRowHeights(true);
+	view->setAllColumnsShowFocus(true);
+	view->setEditTriggers(QAbstractItemView::NoEditTriggers);
+	view->setMinimumSize(420, 140);
+	QHeaderView* head = view->header();
+	head->setStretchLastSection(false);
+	head->setSectionResizeMode(QHeaderView::Interactive);
+	head->setSectionResizeMode(LC_TITLE, QHeaderView::Stretch);
+
+	labEntry = new QLabel;
+	labEntry->setObjectName("libEntry");
+	labEntry->setTextFormat(Qt::PlainText);
+	labEntry->setWordWrap(true);
+	labEntry->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
+	tree = new QTreeWidget;
+	tree->setObjectName("libFiles");
+	tree->setColumnCount(LF_COUNT);
+	tree->setHeaderLabels(QStringList() << "File" << "Release" << "Note" << "Size");
+	tree->headerItem()->setTextAlignment(LF_SIZE, Qt::AlignRight | Qt::AlignVCenter);
+	tree->setRootIsDecorated(false);
+	tree->setUniformRowHeights(true);
+	tree->setAllColumnsShowFocus(true);
+	tree->header()->setStretchLastSection(false);
+	tree->header()->setSectionResizeMode(LF_NAME, QHeaderView::Stretch);
+	tree->setFixedHeight(tree->header()->sizeHint().height() + 6 * (tree->fontMetrics().height() + 4));
+
+	labLine = new QLabel;
+	labLine->setObjectName("libLine");
+	labLine->setTextFormat(Qt::PlainText);
+	labLine->setWordWrap(true);
+	bar = new QProgressBar;
+	bar->setTextVisible(false);
+	bar->setFixedWidth(120);
+	bar->hide();
+	btnPage = new QPushButton("Web Page");
+	btnPage->setObjectName("libPage");
+	btnPage->setToolTip("Open its page on Spectrum Computing in the browser");
+	btnOpen = new QPushButton(QIcon(":/images/fileopen.png"), "Open");
+	btnOpen->setObjectName("libOpen");
+	QPushButton* btnClose = new QPushButton(QIcon(":/images/cancel.png"), "Close");
+	foreach(QPushButton* btn, QList<QPushButton*>() << btnPage << btnOpen << btnClose)
+		btn->setAutoDefault(false);
+	QHBoxLayout* bottom = new QHBoxLayout;
+	bottom->addWidget(labLine, 1);
+	bottom->addWidget(bar);
+	bottom->addWidget(btnPage);
+	bottom->addWidget(btnOpen);
+	bottom->addWidget(btnClose);
+
+	QLabel* labFrom = new QLabel("Data: <a href=\"https://github.com/zxdb/ZXDB\">ZXDB</a>, files: "
+		"<a href=\"https://spectrumcomputing.co.uk\">Spectrum Computing</a>");
+	labFrom->setOpenExternalLinks(true);
+
+	QVBoxLayout* lay = new QVBoxLayout(this);
+	lay->addLayout(top);
+	lay->addWidget(view, 1);
+	lay->addWidget(labEntry);
+	lay->addWidget(tree);
+	lay->addLayout(bottom);
+	lay->addWidget(labFrom);
+
+	connect(find, &QLineEdit::textChanged, this, &xLibWin::search);
+	connect(find, &QLineEdit::returnPressed, this, [this]() {if (!loading) openPicked();});
+	for (QComboBox* box : {boxGroup, boxMachine})
+		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::search);
+	connect(view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &xLibWin::entryPicked);
+	connect(view, &QTreeView::activated, this, [this]() {if (!loading) openPicked();});
+	connect(tree, &QTreeWidget::itemActivated, this, [this]() {if (!loading) openPicked();});
+	connect(btnPage, &QPushButton::clicked, this, [this]() {
+		const int num = model->entry(view->currentIndex().row());
+		if (num >= 0) QDesktopServices::openUrl(QUrl(lib_str(zxdb_page(list.at(num).id))));
+	});
+	connect(btnOpen, &QPushButton::clicked, this, [this]() {
+		if (loading) dl.cancel();
+		else openPicked();
+	});
+	connect(btnClose, &QPushButton::clicked, this, &QDialog::close);
+}
+
+xLibWin::~xLibWin() {}
+
+void xLibWin::say(const QString& text) {
+	labLine->setText(text);
+}
+
+// The widths, on the first show: only then do the headers keep them
+void xLibWin::columns() {
+	const QFontMetrics fm = view->fontMetrics();
+	auto width = [&fm](const char* text, int gap = 14) {return fm.horizontalAdvance(text) + gap;};
+	QHeaderView* head = view->header();
+	head->resizeSection(LC_YEAR, width("Year", 28));
+	head->resizeSection(LC_PUBLISHER, width("Electric Dreams Ltd"));
+	head->resizeSection(LC_TYPE, width("Puzzle: Problem-Solving"));
+	head->resizeSection(LC_MACHINE, width("ZX Spectrum Next"));
+	head->resizeSection(LC_SCORE, width("Score", 28));
+	head = tree->header();
+	head->resizeSection(LF_RELEASE, width("Firebird Software Ltd, 1987"));
+	head->resizeSection(LF_NOTE, width("Cracked to bypass the lock"));
+	head->resizeSection(LF_SIZE, width("0000 KB"));
+}
+
+// the list, on the first show
+void xLibWin::read() {
+	QFile file(library_dir() + "/zxdb.txt.gz");
+	std::string err;
+	if (!file.open(QFile::ReadOnly)) {
+		err = file.errorString().toUtf8().constData();
+	} else {
+		const QByteArray data = file.readAll();
+		list.load(data.constData(), (size_t)data.size(), &err);
+	}
+	const bool ok = !list.empty();
+	foreach(QWidget* wid, QList<QWidget*>() << find << boxGroup << boxMachine << view << tree)
+		wid->setEnabled(ok);
+	if (ok) {
+		search();
+	} else {
+		entryPicked();
+		say(QString("Cannot read %0: %1").arg(QDir::toNativeSeparators(file.fileName()), lib_str(err)));
+	}
+}
+
+void xLibWin::search() {
+	zxdbQuery query;
+	query.text = find->text().toUtf8().constData();
+	query.machine = boxMachine->currentData().toInt();
+	query.group = (char)boxGroup->currentData().toInt();
+	const std::vector<int> found = list.find(query);
+	// a new search is the best match first again
+	view->setSortingEnabled(false);
+	view->header()->setSortIndicator(-1, Qt::AscendingOrder);
+	model->set(found);
+	view->setSortingEnabled(true);
+	if (found.empty()) {
+		entryPicked();
+		say("Nothing found. Programs whose owners do not allow downloads are not listed.");
+		return;
+	}
+	view->setCurrentIndex(model->index(0, 0));
+	view->scrollToTop();
+	sayFound();
+}
+
+void xLibWin::sayFound() {
+	say(QString("%0 found").arg(QLocale(QLocale::English).toString(model->rowCount())));
+}
+
+void xLibWin::entryPicked() {
+	tree->clear();
+	files.clear();
+	const int num = model->entry(view->currentIndex().row());
+	btnPage->setEnabled(num >= 0);
+	if (num < 0) {
+		labEntry->clear();
+	} else {
+		const zxdbEntry& ent = list.at(num);
+		QStringList about;
+		if (!ent.authors.empty()) about << "By " + lib_str(ent.authors);
+		if (!ent.aliases.empty()) about << "Also known as " + lib_str(ent.aliases).split('|').join(", ");
+		labEntry->setText(about.join(". "));
+		for (const zxdbFile& file : list.files(num)) {
+			files.append(file);
+			QTreeWidgetItem* item = new QTreeWidgetItem(tree);
+			const QString name = lib_str(file.path);
+			item->setText(LF_NAME, name.mid(name.lastIndexOf('/') + 1));
+			item->setText(LF_RELEASE, lib_str(file.release));
+			item->setText(LF_NOTE, lib_str(file.note));
+			if (file.size > 0) item->setText(LF_SIZE, QString("%0 KB").arg((file.size + 1023) / 1024));
+			item->setTextAlignment(LF_SIZE, Qt::AlignRight | Qt::AlignVCenter);
+			foreach(int col, QList<int>() << LF_NAME << LF_RELEASE << LF_NOTE)
+				item->setToolTip(col, plainTip(item->text(col)));
+		}
+		tree->setCurrentItem(tree->topLevelItem(0));
+	}
+	if (!loading) btnOpen->setEnabled(!files.isEmpty());
+}
+
+void xLibWin::busy(bool on) {
+	loading = on;
+	bar->setVisible(on);
+	bar->setRange(0, 0);
+	btnOpen->setText(on ? "Cancel" : "Open");
+	btnOpen->setIcon(QIcon(on ? ":/images/cancel.png" : ":/images/fileopen.png"));
+	btnOpen->setEnabled(on || !files.isEmpty());
+}
+
+void xLibWin::openPicked() {
+	const int num = tree->indexOfTopLevelItem(tree->currentItem());
+	if ((num < 0) || (num >= files.size())) return;
+	const zxdbFile file = files[num];
+	const QString local = lib_str(zxdb_local(file.path));
+	if (local.isEmpty()) {
+		say("The address of this file is not a valid one");
+		return;
+	}
+	const QString path = library_cache() + "/" + local;
+	if (QFileInfo(path).size() > 0) {
+		sayFound();		// in place of the last one's error
+		hide();
+		if (open) open(path);
+		return;
+	}
+	busy(true);
+	say(QString("Downloading %0").arg(QFileInfo(path).fileName()));
+	dl.toMemory(lib_str(zxdb_url(file.path)), 0, LIB_FILE_MAX);
+	dl_follow(this, &dl, bar, NULL, [this, path](const dlStatus& st) {downloaded(st, path);}, file.size);
+}
+
+void xLibWin::downloaded(const dlStatus& st, const QString& path) {
+	busy(false);
+	if (st.state != DL_DONE) {
+		say((st.state == DL_CANCEL) ? QString("Canceled") : st.error);
+		return;
+	}
+	const QByteArray data = dl.data();
+	const QString name = QFileInfo(path).fileName();
+	const bool zip = arc_type(path) == ARC_ZIP;
+	// a page saying something in place of the file
+	if (data.isEmpty() || (zip ? !data.startsWith("PK") : data.trimmed().startsWith('<'))) {
+		say(QString("The server sent something other than %0").arg(name));
+		return;
+	}
+	QSaveFile file(path);
+	if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QFile::WriteOnly) || (file.write(data) != data.size()) || !file.commit()) {
+		say(QString("Cannot write %0: %1").arg(QDir::toNativeSeparators(path), file.errorString()));
+		return;
+	}
+	QVector<arcEntry> in;
+	QString err;
+	if (zip && !arc_list(path, &in, &err)) {
+		QFile::remove(path);		// not kept: the next try downloads it again
+		say(QString("%0 cannot be read: %1").arg(name, err));
+		return;
+	}
+	sayFound();
+	if (!isVisible()) return;		// closed as the last of it came: kept, not opened
+	hide();
+	if (open) open(path);
+}
+
+// Up and Down in the search line walk the list
+bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
+	if ((obj == find) && (ev->type() == QEvent::KeyPress)) {
+		switch (static_cast<QKeyEvent*>(ev)->key()) {
+			case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_PageUp: case Qt::Key_PageDown:
+				QCoreApplication::sendEvent(view, ev);
+				return true;
+		}
+	}
+	return QDialog::eventFilter(obj, ev);
+}
+
+void xLibWin::showWindow() {
+	if (conf.dbg.libpos != QPoint(-1, -1)) {
+		place_window(this, QRect(conf.dbg.libpos, conf.dbg.libsiz), PW_CLIENT);
+	} else {
+		resize(conf.dbg.libsiz);
+		center_over(this, parentWidget());
+	}
+	show();
+	raise();
+	activateWindow();
+	if (list.empty()) {
+		read();
+		columns();
+	}
+	find->setFocus();
+	find->selectAll();
+}
+
+void xLibWin::hideEvent(QHideEvent* ev) {
+	QDialog::hideEvent(ev);
+	if (loading && !ev->spontaneous()) dl.cancel();
+}
+
+// where the window is left is where it comes back
+void xLibWin::moveEvent(QMoveEvent* ev) {
+	QDialog::moveEvent(ev);
+	if (isVisible()) conf.dbg.libpos = geometry().topLeft();
+}
+
+void xLibWin::resizeEvent(QResizeEvent* ev) {
+	QDialog::resizeEvent(ev);
+	if (isVisible()) conf.dbg.libsiz = geometry().size();
+}

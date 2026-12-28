@@ -108,6 +108,22 @@ static QString sysNextDir() {
 #endif
 }
 
+// the online library's list, beside the program
+QString library_dir() {
+#if defined(__APPLE__)
+	return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../Resources/library");
+#elif defined(__linux) || defined(__BSD)
+	return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../share/" XPKGNAME "/library");
+#else
+	return QCoreApplication::applicationDirPath() + "/library";
+#endif
+}
+
+// what was downloaded from it, each file once
+QString library_cache() {
+	return QDir::cleanPath(QDir::fromNativeSeparators(QString::fromLocal8Bit(conf.path.confDir.c_str()))) + "/library";
+}
+
 std::string conf_dir(const char* confdir) {
 	if (confdir) return confdir;
 #if defined(__WIN32)
@@ -681,6 +697,7 @@ bool saveConfig() {
 	fprintf(cfile, "next.detached = %s\n", YESNO(conf.dbg.nxdetach));
 	fprintf(cfile, "next.window = %i:%i:%i:%i\n",conf.dbg.nxpos.x(),conf.dbg.nxpos.y(),conf.dbg.nxsiz.width(),conf.dbg.nxsiz.height());
 	fprintf(cfile, "cheats.window = %i:%i:%i:%i\n",conf.dbg.cheatpos.x(),conf.dbg.cheatpos.y(),conf.dbg.cheatsiz.width(),conf.dbg.cheatsiz.height());
+	fprintf(cfile, "library.window = %i:%i:%i:%i\n",conf.dbg.libpos.x(),conf.dbg.libpos.y(),conf.dbg.libsiz.width(),conf.dbg.libsiz.height());
 	fprintf(cfile, "regs.layout = %i\n", conf.dbg.reglayout);
 	fprintf(cfile, "regs.split = %s\n", YESNO(conf.dbg.regsplit));
 	fprintf(cfile, "labels.image = %s\n", YESNO(conf.dbg.imglabels));
@@ -1244,6 +1261,8 @@ void loadConfig() {
 	conf.dbg.heatsiz = QSize(560, 360);
 	conf.dbg.cheatpos = QPoint(-1, -1);
 	conf.dbg.cheatsiz = QSize(440, 380);
+	conf.dbg.libpos = QPoint(-1, -1);
+	conf.dbg.libsiz = QSize(760, 560);
 	conf.dbg.evotab = 0;
 	conf.dbg.evodetach = 0;
 	conf.dbg.evonames = 0;
@@ -1415,6 +1434,15 @@ void loadConfig() {
 							conf.dbg.cheatpos.setY(atoi(vect[1].c_str()));
 							fprt = atoi(vect[2].c_str()); if (fprt > 0) conf.dbg.cheatsiz.setWidth(fprt);
 							fprt = atoi(vect[3].c_str()); if (fprt > 0) conf.dbg.cheatsiz.setHeight(fprt);
+						}
+					}
+					if (pnam == "library.window") {
+						vect = splitstr(pval,":");
+						if (vect.size() > 3) {
+							conf.dbg.libpos.setX(atoi(vect[0].c_str()));
+							conf.dbg.libpos.setY(atoi(vect[1].c_str()));
+							fprt = atoi(vect[2].c_str()); if (fprt > 0) conf.dbg.libsiz.setWidth(fprt);
+							fprt = atoi(vect[3].c_str()); if (fprt > 0) conf.dbg.libsiz.setHeight(fprt);
 						}
 					}
 					if ((pnam == "evo.tab") && (arg.i >= 0)) conf.dbg.evotab = arg.i;
