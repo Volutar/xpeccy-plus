@@ -1,6 +1,5 @@
 #include <QAbstractTableModel>
 #include <QCoreApplication>
-#include <QCryptographicHash>
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -13,7 +12,6 @@
 #include <QKeyEvent>
 #include <QLocale>
 #include <QSignalBlocker>
-#include <QStorageInfo>
 #include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -22,8 +20,8 @@
 #include "libpic.h"
 #include "libwin.h"
 #include "xgui.h"
-#include "../xcore/arcpath.h"
 #include "../xcore/fileput.h"
+#include "../xcore/library.h"
 #include "../xcore/log.h"
 #include "../xcore/npsync.h"
 #include "../xcore/xcore.h"
@@ -35,6 +33,7 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 
 #define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
 #define LIB_TIP_WIDTH	270
+#define LIB_PIC_WAIT	5000		// ms a slow picture may keep the next program's waiting
 
 // the newest list, made weekly by .github/workflows/library.yml; 1 is its format
 // (FORMAT in tools/zxdb_index.py)
@@ -42,38 +41,6 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 #define LIB_LIST_MAX	(16 << 20)	// it is 1.5 MB
 #define LIB_WEEK	(7 * 86400)
 #define LIB_DAY		86400
-
-static QString lib_str(const std::string& txt) {
-	return QString::fromUtf8(txt.data(), (int)txt.size());
-}
-
-// the list downloaded, beside the cache folder: that one may be deleted
-static QString lib_newer() {
-	return QFileInfo(library_cache()).path() + "/zxdb.txt.gz";
-}
-
-// a list of a day to come would never give way to a later one; the clock may be a little off
-static bool lib_ahead(const std::string& date) {
-	const QDate day = QDate::fromString(lib_str(date), Qt::ISODate);
-	return !day.isValid() || (day > QDate::currentDate().addDays(3));
-}
-
-static std::string lib_sum(const zxdbList& list) {
-	const std::string& text = list.whole();
-	return QCryptographicHash::hash(QByteArray::fromRawData(text.data(), (int)text.size()), QCryptographicHash::Sha256).toHex().toStdString();
-}
-
-// where a file of the list is kept, empty for a path that is no good
-static QString lib_path(const std::string& path) {
-	const QString local = lib_str(zxdb_local(path));
-	return local.isEmpty() ? local : library_cache() + "/" + local;
-}
-
-// the file is there, and not a piece of something
-static bool lib_kept(const QString& path) {
-	const qint64 size = QFileInfo(path).size();
-	return lib_is_scr(path) ? (size == SCR_SIZE) : (size > 0);
-}
 
 // a tip of plain text, broken into lines
 static QString lib_tip(const QString& text) {
@@ -358,29 +325,12 @@ void xLibWin::columns() {
 	head->resizeSection(LF_SIZE, width("0000 KB"));
 }
 
-// The list: of the one that came with the program and the one downloaded since, the later,
-// or the other if that is no good. The program selected and the order stay.
+// the list again; the program selected and the order stay
 void xLibWin::read() {
 	fresh = false;
-	QStringList paths;
-	paths << library_dir() + "/zxdb.txt.gz" << lib_newer();
-	QByteArray data[2];
-	std::string date[2];
-	QString err;		// about the program's own
-	for (int i = 0; i < 2; i++) {
-		QFile file(paths[i]);
-		if (file.open(QFile::ReadOnly)) data[i] = file.readAll();
-		else if (i == 0) err = file.errorString();
-		date[i] = zxdb_date(data[i].constData(), (size_t)data[i].size());
-	}
-	const int first = (!lib_ahead(date[1]) && (date[1] >= date[0])) ? 1 : 0;	// of one day: made again since
 	zxdbList got;
-	for (int i : {first, 1 - first}) {
-		std::string bad;
-		if (data[i].isEmpty()) continue;
-		if (got.load(data[i].constData(), (size_t)data[i].size(), &bad)) break;
-		if (i == 0) err = lib_str(bad);
-	}
+	QString err;
+	library_read(&got, &err);
 	const int num = model->entry(view->currentIndex().row());
 	const int id = (num >= 0) ? list.at(num).id : 0;
 	const int column = list.empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
@@ -402,7 +352,7 @@ void xLibWin::read() {
 		}
 	} else {
 		entryPicked();
-		say(QString("Cannot read %0: %1").arg(QDir::toNativeSeparators(paths[0]), err));
+		say(err);
 	}
 }
 
@@ -447,9 +397,9 @@ void xLibWin::gotNews(const dlStatus& st) {
 		endNews(st.error, true);
 	} else if (!zxdb_news(dlNews.data().toStdString(), &date, &sha)) {
 		endNews("The server sent something other than the list's date", true);
-	} else if ((date < list.date()) || ((date == list.date()) && (sha == lib_sum(list)))) {
+	} else if ((date < list.date()) || ((date == list.date()) && (sha == library_sum(list)))) {
 		endNews("The list is up to date", false);
-	} else if (lib_ahead(date)) {
+	} else if (library_ahead(date)) {
 		endNews("The new list has a date in the future", true);
 	} else {
 		dlNews.toMemory(LIB_NEWS_URL ".txt.gz", 300, LIB_LIST_MAX);
@@ -469,11 +419,11 @@ void xLibWin::gotList(const dlStatus& st, const std::string& date, const std::st
 		endNews("The new list cannot be read: " + lib_str(err), true);
 		return;
 	}
-	if ((got.date() != date) || (lib_sum(got) != sha)) {
+	if ((got.date() != date) || (library_sum(got) != sha)) {
 		endNews("The new list does not match its checksum", true);
 		return;
 	}
-	const QString path = lib_newer();
+	const QString path = library_newer();
 	if (!file_put(path, data)) {
 		endNews("Cannot write " + QDir::toNativeSeparators(path), true);
 		return;
@@ -482,8 +432,9 @@ void xLibWin::gotList(const dlStatus& st, const std::string& date, const std::st
 	fresh = true;
 	const bool now = asked && idle();
 	if (now) read();
-	endNews(now ? QString("The list is updated: %0 programs").arg(QLocale(QLocale::English).toString(got.size()))
-		: QString("Reopen the window for the new list"), false);
+	const QString count = QLocale(QLocale::English).toString(got.size());
+	endNews(now ? QString("The list is updated: %0 programs").arg(count)
+		: asked ? QString("Reopen the window for the new list") : QString("A new list: %0 programs").arg(count), false);
 }
 
 void xLibWin::endNews(const QString& text, bool bad) {
@@ -579,14 +530,14 @@ void xLibWin::showScreen() {
 	labScr->clear();
 	labScr->setToolTip(QString());
 	if (!conf.dbg.libscr) return;
-	const QString path = lib_path(scrPath.toUtf8().constData());
+	const QString path = library_path(scrPath.toUtf8().constData());
 	if (path.isEmpty()) {
 		if (!files.isEmpty()) labScr->setText("No screen");
 		return;
 	}
 	QFile file(path);
 	QImage img;
-	if (lib_kept(path) && file.open(QFile::ReadOnly)) img = lib_picture(path, file.read(LIB_PIC_MAX));
+	if (library_kept(path) && file.open(QFile::ReadOnly)) img = lib_picture(path, file.read(LIB_PIC_MAX));
 	if (!img.isNull()) {
 		if (img.size() != QSize(256, 192)) {
 			const qreal dpr = devicePixelRatioF();
@@ -603,15 +554,23 @@ void xLibWin::showScreen() {
 }
 
 void xLibWin::fetchScreen() {
-	if (!scrAsked.isEmpty() || loading || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
+	if (loading || !isVisible() || !conf.dbg.libscr) return;
+	if (!scrAsked.isEmpty()) {		// one on: its end looks again
+		if (scrAsked == scrPath) return;
+		if (scrSince.elapsed() < LIB_PIC_WAIT) scrWait.start();
+		else dlScr.cancel();
+		return;
+	}
 	const QString want = scrPath;
 	scrAsked = want;
-	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), lib_is_scr(want) ? 15 : 60, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
+	scrSince.start();
+	dlScr.toMemory(library_url(want.toUtf8().constData()), lib_is_scr(want) ? 15 : 60, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
 	dl_follow(this, &dlScr, NULL, NULL, [this, want](const dlStatus& st) {
 		scrAsked.clear();
 		const QByteArray scr = (st.state == DL_DONE) ? dlScr.data() : QByteArray();
-		const QString path = lib_path(want.toUtf8().constData());
-		if (lib_picture(path, scr).isNull() || !QDir().mkpath(QFileInfo(path).path()) || !file_put(path, scr)) scrBad.insert(want);
+		const QString path = library_path(want.toUtf8().constData());
+		QString err;
+		if ((st.state != DL_CANCEL) && (lib_picture(path, scr).isNull() || !library_put(path, scr, &err))) scrBad.insert(want);
 		showScreen();
 		const bool wanted = (scrOpen == want);
 		scrOpen.clear();
@@ -633,12 +592,12 @@ void xLibWin::openPicked() {
 	const int num = tree->indexOfTopLevelItem(tree->currentItem());
 	if ((num < 0) || (num >= files.size())) return;
 	const zxdbFile file = files[num];
-	const QString path = lib_path(file.path);
+	const QString path = library_path(file.path);
 	if (path.isEmpty()) {
 		say("This file has a wrong address in the list");
 		return;
 	}
-	if (lib_kept(path)) {
+	if (library_kept(path)) {
 		sayFound();		// in place of the last one's error
 		hide();
 		if (open) open(path);
@@ -651,33 +610,12 @@ void xLibWin::openPicked() {
 		return;
 	}
 	busy(true);
-	dl.toMemory(lib_str(zxdb_url(file.path)), 0, LIB_FILE_MAX);
+	dl.toMemory(library_url(file.path), 0, LIB_FILE_MAX);
 	dl_follow(this, &dl, bar, NULL, [this, path, want](const dlStatus& st) {
 		downloaded(st, path);
-		if (!lib_kept(path)) scrBad.insert(want);
+		if (!library_kept(path)) scrBad.insert(want);
 		showScreen();		// it waited for this one
 	}, file.size);
-}
-
-// Something in the archive is whole. Three bad files are enough to say no: each may take
-// a while. With nowhere to unpack to, or no room there, it cannot be told, and the archive
-// is kept.
-static bool lib_unpacks(const QString& path, QString* err) {
-	const QVector<arcEntry>* in = arc_entries(path, err);
-	if (!in) return false;
-	QString none;
-	const QString temp = arc_temp_file("check", &none);
-	if (temp.isEmpty()) return true;
-	const qint64 room = QStorageInfo(QFileInfo(temp).path()).bytesAvailable();
-	*err = "The archive is empty";
-	int bad = 0;
-	for (const arcEntry& ent : QVector<arcEntry>(*in)) {
-		if (ent.folder) continue;
-		if (!arc_local(arc_join(path, ent.name), err).isEmpty()) return true;
-		if ((room >= 0) && (ent.size + (1 << 20) > room)) return true;
-		if (++bad == 3) break;
-	}
-	return false;
 }
 
 void xLibWin::downloaded(const dlStatus& st, const QString& path) {
@@ -686,22 +624,9 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 		say((st.state == DL_CANCEL) ? QString("Canceled") : st.error);
 		return;
 	}
-	const QByteArray data = dl.data();
-	const QString name = QFileInfo(path).fileName();
-	const bool zip = arc_type(path) == ARC_ZIP;
-	// a page saying something in place of the file
-	if (data.isEmpty() || (zip ? !data.startsWith("PK") : lib_is_scr(path) ? (data.size() != SCR_SIZE) : data.trimmed().startsWith('<'))) {
-		say(QString("The server sent something other than %0").arg(name));
-		return;
-	}
-	if (!QDir().mkpath(QFileInfo(path).path()) || !file_put(path, data)) {
-		say("Cannot write " + QDir::toNativeSeparators(path));
-		return;
-	}
 	QString err;
-	if (zip && !lib_unpacks(path, &err)) {
-		QFile::remove(path);		// not kept: the next try downloads it again
-		say(QString("%0 cannot be read: %1").arg(name, err));
+	if (!library_put(path, dl.data(), &err)) {
+		say(err);
 		return;
 	}
 	sayFound();

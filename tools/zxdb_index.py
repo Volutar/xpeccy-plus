@@ -29,7 +29,7 @@ The format is UTF-8 text, gzip, a record a line, fields split by tabs:
         if it has neither; the note says which. All are .scr files, but a PNG or GIF comes first
         if it is better than any of them: a better kind, or as good and of an earlier release
     W   id of its page on maps.speccy.cz, of several the one named most like the title
-    P   path, size in bytes: a .pok file
+    P   path, size in bytes: a .pok file, of several the one named most like the title first
 
 F, S, W and P belong to the E above them, the best F and S first.
 """
@@ -183,6 +183,13 @@ def squash(text):
     return "".join(ch for ch in text.lower() if ch.isalnum())
 
 
+def poke_order(file, title):
+    """By likeness to the title, as another game's may be among them, then the shorter name."""
+    name = squash(file["file_link"].rsplit("/", 1)[-1].rsplit(".", 1)[0])
+    bare = squash(re.split(r"[(.]", file["file_link"].rsplit("/", 1)[-1])[0])
+    return -SequenceMatcher(None, title, bare).ratio(), len(name), file["file_link"]
+
+
 def release_name(file, publishers, years):
     key, seq = file["entry_id"], file["release_seq"]
     if not seq:
@@ -291,7 +298,7 @@ def make(data, date):
             count_scr += 1
         if key in maps:
             out.append(f"W\t{maps[key]}")
-        for file in sorted(pokes[key], key=lambda file: file["file_link"]):
+        for file in sorted(pokes[key], key=lambda file: poke_order(file, own_titles[key])):
             out.append(f"P\t{file['file_link']}\t{file['file_size'] or ''}".rstrip("\t"))
     print(f"{len(entries)} entries, {count} files, {count_scr} screens, {sum(row['id'] in maps for row in entries)} maps, "
           f"{sum(len(pokes[row['id']]) for row in entries)} .pok files")

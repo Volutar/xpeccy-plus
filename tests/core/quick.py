@@ -214,7 +214,7 @@ def bench_pok():
 
 
 def bench_zxdb():
-    return run_sections("zxdb", [str(CORE / "zxdb" / "list.txt"), str(ROOT / "library" / "zxdb.txt.gz")], encoding="utf-8")
+    return run_sections("zxdb", [str(CORE / "zxdb" / "list.txt"), str(ROOT / "library" / "zxdb.txt.gz"), str(ROOT / "library" / "images.txt.gz")], encoding="utf-8")
 
 
 def bench_siblings():

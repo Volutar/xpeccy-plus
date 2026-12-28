@@ -623,6 +623,7 @@ static void app_vars() {
 	yn("app.savepaths", "GENERAL savepaths", "Remember tapes and disks", CV_IO(conf.storePaths));
 	yn("library.screens", "DEBUGA library.screens", "Loading screens in the Online Library", CV_IO(conf.dbg.libscr), CVA_LIBRARY);
 	yn("media.autosave", "GENERAL savemedia", "Save changed disks and tapes automatically", CV_IO(conf.mediaSave));
+	yn("cheats.offer", "GENERAL cheats.offer", "Offer cheats for the games Xpeccy+ knows", CV_IO(conf.cheatOffer));
 	yn("app.exit.confirm", "GENERAL exit.confirm", "Confirm exit", CV_IO(conf.confexit));
 	yn("app.single", "GENERAL single.instance", "Allow only one running copy", CV_IO_THEN(conf.single, single_apply(conf.single)));
 	yn("app.pause.inactive", "GENERAL pause.inactive", "Pause in the background", CV_IO(conf.pauseInactive));

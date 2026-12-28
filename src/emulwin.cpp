@@ -60,6 +60,7 @@
 #include "emulwin.h"
 #include "keys_mac.h"
 #include "xcore/cheats.h"
+#include "xcore/library.h"
 #include "filer.h"
 #include "xcore/arcpath.h"
 #include "libxpeccy/cpu/Z80/z80.h"
@@ -3742,6 +3743,7 @@ void MainWin::mediaOpened(const QString& path, int id, int drv, int run, bool pi
 		cheats_pick(path);
 	}
 	media_opened(path, id, drv, run, pinned, !kept);
+	if ((drv < 1) && !kept) offerCheats();
 }
 
 // A tape or a disk into the running machine, read on a thread of its own: the machine
@@ -6362,6 +6364,26 @@ void MainWin::libWinShow() {
 		};
 	}
 	libWin->showWindow();
+}
+
+// Looked up on a thread of its own, in files on this computer: nothing is asked for on the
+// network until the Cheats window is open
+void MainWin::offerCheats() {
+	const quint64 gen = ++cheatGen;
+	const xGame game = game_now();
+	if (cheatSaid != game.image) cheatSaid.clear();
+	cheatWin->setKnown(std::string());
+	if (!conf.cheatOffer || np_active()) return;
+	std::shared_ptr<std::string> got = std::make_shared<std::string>();
+	mediaThread([got, game]() {*got = library_cheats(game.image, game.hash);}, [this, got, game, gen]() {
+		if ((gen != cheatGen) || got->empty() || np_active() || (game_now().hash != game.hash)) return;
+		const bool own = cheats_count() > 0;	// beside the image, or named by the user
+		cheatWin->setKnown(*got, game.hash);
+		if (own || cheatWin->isVisible() || conf.zx->rzx.play || (cheatSaid == game.image)) return;
+		cheatSaid = game.image;
+		const QString key = shortcut_key(XCUT_CHEATS);
+		setMessage(QString(" Cheats available: %0 ").arg(key.isEmpty() ? QString("Tools > Cheats") : key), 5.0);
+	});
 }
 
 bool MainWin::openCheats(const QString& path) {

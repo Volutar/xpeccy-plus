@@ -133,3 +133,20 @@ no:
 no:  
 no:  
 no:  
+== cheats
+1 /zxdb/sinclair/pokes/b/Blue Robot (1985)(Robot Soft).pok
+entry 5: 4, 77: -1
+[/pub/sinclair/games/b/BlueRobot.tzx.zip]: 0
+[/pub/sinclair/games/b/BlueRobot48.tap.zip]: 0
+[/zxdb/sinclair/entries/0000003/R-Jump.tap.zip]: 2
+[/zxdb/sinclair/entries/0000003/R-Jump.tap]: -1
+[/pub/sinclair/screens/load/b/scr/BlueRobot.scr]: -1
+[]: -1
+0123456789ab: 7
+0123456789ac: 7
+abcdefabcdef: 12
+bcdefabcdef0: 0
+0123456789ad: 0
+no hash: 0, cut short: 0, a newer format: 0
+== images
+ok

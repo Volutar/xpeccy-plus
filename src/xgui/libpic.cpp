@@ -7,13 +7,10 @@
 #include <zlib.h>
 
 #include "../libxpeccy/filetypes/filetypes.h"
+#include "../xcore/library.h"
 
 #define PIC_PNG_SIDE	2048	// the largest in the list are 1920x1080
 #define PIC_GIF_SIDE	1024	// ...and 500x375
-
-bool lib_is_scr(const QString& path) {
-	return path.endsWith(".scr", Qt::CaseInsensitive);
-}
 
 static QImage lib_screen(const QByteArray& scr) {
 	QImage img(256, 192, QImage::Format_RGB32);
@@ -54,6 +51,7 @@ static bool png_fits(const QByteArray& data, const QSize& size) {
 static QByteArray png_plain(const QByteArray& data, QSize* size) {
 	QByteArray res = data.left(8);
 	QByteArray packed;
+	bool clear = false;		// one tRNS: each more is a warning in the log
 	qint64 pos = 8;
 	while (pos + 12 <= data.size()) {
 		const qint64 len = qFromBigEndian<quint32>(data.constData() + pos);
@@ -67,7 +65,9 @@ static QByteArray png_plain(const QByteArray& data, QSize* size) {
 			if (!wid || !hei || (wid > PIC_PNG_SIDE) || (hei > PIC_PNG_SIDE)) return QByteArray();
 			*size = QSize(wid, hei);
 		}
-		if ((type == "IHDR") || (type == "PLTE") || (type == "tRNS") || (type == "IDAT") || (type == "IEND"))
+		const bool trns = (type == "tRNS") && !clear && packed.isEmpty();
+		clear |= trns;
+		if ((type == "IHDR") || (type == "PLTE") || trns || (type == "IDAT") || (type == "IEND"))
 			res += data.mid(pos, 12 + len);
 		if (type == "IDAT") packed += data.mid(pos + 8, len);
 		if (type == "IEND") return png_fits(packed, *size) ? res : QByteArray();
@@ -181,7 +181,7 @@ static QImage gif_picture(const QByteArray& data) {
 	}
 	if (!colors || (pos >= data.size())) return QImage();
 	const int bits = byte(pos++);
-	if ((bits < 1) || (bits > 8)) return QImage();
+	if ((bits < 2) || (bits > 8)) return QImage();
 	const std::vector<unsigned char> dots = gif_unpack(gif_blocks(data, pos), bits, size_t(frame.width()) * frame.height());
 	if (dots.empty()) return QImage();
 	QImage img(size, QImage::Format_ARGB32);

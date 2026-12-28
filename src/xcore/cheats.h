@@ -44,7 +44,7 @@ struct xCheatRow {
 };
 
 // open a .pok: 0, else the reader's POK_ERR_* (-1 can't read the file). picked = found
-// beside an image, which an image without one drops again
+// beside an image, or downloaded for it, which an image without one drops again
 int cheats_open(const QString& path, bool picked);
 // after an image opened: POKES/<name>.pok or <name>.pok beside it, any case; the same
 // image again turns every cheat off, bytes back
@@ -53,6 +53,7 @@ void cheats_pick(const QString& image);
 bool cheats_add(xPokFile* pf, const xPokeLabels& labs, bool alone, const QString& image);
 QString cheats_file();
 bool cheats_picked();
+bool cheats_online();		// the file is one of the online library
 bool cheats_cli();		// the list has the command line's trainers
 void cheats_clear();		// off (bytes back) and gone, the hand list too
 

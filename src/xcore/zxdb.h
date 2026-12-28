@@ -47,12 +47,16 @@ class zxdbList {
 		const std::string& whole() const {return text;}	// the file, unpacked
 		const zxdbEntry& at(int idx) const {return list[idx].entry;}
 		std::vector<zxdbFile> files(int idx) const;		// the one to try first at the head, screens last
+		std::string poke(int idx) const;	// its .pok on the server, empty for a program with none
 		std::string map(int idx) const;		// for zxdb_map(), empty for a program with none
+		int entry(int id) const;		// by its number, -1 for none
+		int holder(const std::string& path) const;	// the one with this F file, -1 for none
 		std::string machineName(int id) const;
 		std::string genreName(int id) const;
 		// indexes for at(), the best match first; of equal ones, the most voted for
 		std::vector<int> find(const zxdbQuery& query) const;
 	private:
+		std::string line(int idx, char kind) const;	// the first of a kind, what follows its tab
 		struct xRow {
 			zxdbEntry entry;
 			std::string title;	// its words folded, " head over heels"
@@ -76,6 +80,9 @@ class zxdbList {
 std::string zxdb_date(const char* data, size_t size);
 // what the server says of its newest list: "2026-12-12 <SHA-256 of its text, 64 hex digits>"
 bool zxdb_news(const std::string& text, std::string* date, std::string* sha);
+// The entry of an image by its bytes: data is library/images.txt.gz (tools/zxdb_images.py
+// says its format), sha1 40 hex digits in lower case. 0 for one not there
+int zxdb_image(const char* data, size_t size, const std::string& sha1);
 // lower case ASCII words, each after a space: "Élite: R-Type's" -> " elite r types"
 std::string zxdb_fold(const std::string& text);
 // a file of the list as a path under the cache folder, every name one the host takes:

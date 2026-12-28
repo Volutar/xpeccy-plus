@@ -15,6 +15,9 @@
 #include "cheatwin.h"
 #include "../xcore/xcore.h"
 #include "../xcore/cheats.h"
+#include "../xcore/library.h"
+#include "../xcore/npsync.h"
+#include "../xcore/saves.h"
 
 enum {CW_CHECK = 0, CW_NAME, CW_VALUE, CW_NOTE};
 
@@ -33,6 +36,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	labFile->setObjectName("cheatFile");
 	QPushButton* btnOpen = new QPushButton(QIcon(":/images/fileopen.png"), "Open...");
 	btnClear = new QPushButton(QIcon(":/images/cancel.png"), "Clear");
+	btnClear->setObjectName("cheatClear");
 	btnOpen->setAutoDefault(false);
 	btnClear->setAutoDefault(false);
 	connect(btnOpen, &QPushButton::clicked, this, [this]() {
@@ -43,6 +47,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 		openFile(path);
 	});
 	connect(btnClear, &QPushButton::clicked, this, [this]() {
+		if (cheats_online()) known.clear();	// till the game is opened again
 		cheats_clear();
 		note(QString());
 	});
@@ -66,10 +71,15 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	tree->header()->setSectionResizeMode(CW_NAME, QHeaderView::Stretch);
 	tree->header()->setSectionResizeMode(CW_VALUE, QHeaderView::ResizeToContents);
 	tree->header()->setSectionResizeMode(CW_NOTE, QHeaderView::Fixed);	// to its text and a margin, in fill()
-	tree->setMinimumSize(300, 160);
+	tree->setMinimumSize(300, 120);		// room for both lines under it
 	connect(tree, &QTreeWidget::itemClicked, this, &xCheatWin::onClick);
 
+	labFrom = new QLabel("From Spectrum Computing, maybe for another release.");
+	labFrom->setObjectName("cheatFrom");
+	labFrom->hide();
+
 	labNote = new QLabel;
+	labNote->setObjectName("cheatNote");
 	labNote->setTextFormat(Qt::PlainText);
 	labNote->setWordWrap(true);
 	labNote->hide();
@@ -144,6 +154,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	lay->addLayout(top);
 	lay->addWidget(tree, 1);
+	lay->addWidget(labFrom);
 	lay->addWidget(labNote);
 	lay->addWidget(box);
 	lay->addLayout(bottom);
@@ -239,6 +250,51 @@ bool xCheatWin::openFile(const QString& path) {
 	return false;
 }
 
+void xCheatWin::setKnown(const std::string& path, const QString& hash) {
+	known = path;
+	knownGame = hash;
+	if (!conf.zx->rzx.play) note(QString());	// it was about the game before
+	if (isVisible()) getKnown();
+}
+
+// Only into an empty list, and none while others' frames or keys drive the machine
+void xCheatWin::getKnown() {
+	if (known.empty() || !conf.cheatOffer || cheats_count() || !cheats_file().isEmpty()
+		|| conf.zx->rzx.play || np_active()) return;
+	if (game_now().hash != knownGame) return;	// a save of another game is in
+	const QString path = library_path(known);
+	if (path.isEmpty()) return;
+	if (library_kept(path)) {
+		openKnown(path);
+		return;
+	}
+	note("Downloading the cheats...");
+	if (!getting.empty()) {
+		if (getting != known) dl.cancel();	// its end goes on to this game's
+		return;
+	}
+	getting = known;
+	dl.toMemory(library_url(getting), 30, LIB_POK_MAX);
+	dl_follow(this, &dl, NULL, NULL, [this, path](const dlStatus& st) {
+		const bool same = (getting == known);
+		getting.clear();
+		if (!conf.zx->rzx.play) note(QString());
+		QString err = st.error;
+		const bool ok = (st.state == DL_DONE) && library_put(path, dl.data(), &err);
+		if (same && !ok && (st.state != DL_CANCEL)) note("Cannot download the cheats: " + err);
+		else if (isVisible()) getKnown();
+	});
+}
+
+void xCheatWin::openKnown(const QString& path) {
+	if (cheats_open(path, true) == POK_OK) {
+		note(QString());
+		return;
+	}
+	QFile::remove(path);		// the next try downloads it again
+	note("The downloaded cheats cannot be read.");
+}
+
 bool xCheatWin::askValue(int idx, const QString& name) {
 	bool ok;
 	QString txt = QInputDialog::getText(this, "Cheats", plainTip(QString("%0: value to POKE (0-255, #hex)").arg(name)),
@@ -305,12 +361,14 @@ void xCheatWin::fill() {
 	labGen = labels_gen();
 	QString path = cheats_file();
 	QString name = QFileInfo(path).fileName();
+	const bool online = cheats_online();
 	if (cheats_cli())
 		labFile->setFull(path.isEmpty() ? QString("Command line") : name + " + command line");
 	else
 		labFile->setFull(path.isEmpty() ? QString("No .pok file") :
-			name + (cheats_picked() ? "  (found beside the image)" : ""));
+			name + ((cheats_picked() && !online) ? "  (found beside the image)" : ""));
 	labFile->setToolTip(plainTip(QDir::toNativeSeparators(path)));
+	labFrom->setVisible(online);
 	QList<xCheatRow> rows = cheats_rows(conf.zx);
 	int count = cheats_count();
 	btnClear->setEnabled(!rows.isEmpty());
@@ -387,6 +445,7 @@ void xCheatWin::showWindow() {
 	show();
 	raise();
 	activateWindow();
+	getKnown();
 }
 
 void xCheatWin::showEvent(QShowEvent* ev) {

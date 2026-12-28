@@ -27,6 +27,9 @@ before that point is upstream's history and is not repeated here.
   Computing and keeps it for the next time. The window shows the program's loading screen and has
   links to its web page and its map. Programs whose owners do not allow downloads are not in the
   list. Once a week the window checks for a newer list, and **Update** checks at once.
+- **Cheats for known games**: when you open one of about 2,800 games, a message says that there are
+  cheats for it. Open **Tools > Cheats**, and Xpeccy+ downloads them from Spectrum Computing. None is
+  on until you tick it. Turn the offer off in Options > File types.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
