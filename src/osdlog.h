@@ -86,9 +86,10 @@ class OsdLog {
 			int dimEnd = 0;
 			Line(const QString& s, int k, bool o);	// s: arc_shown() marks the folder in it
 		};
-		struct Gap {			// left by a line that went, closing under those above it
-			int high;		// at first, device pixels
+		struct Gap {			// under a line, on its way to nothing
+			int high;		// at first, device pixels: of a line that went, or minus that of a new one
 			qint64 since;		// its first paint, -1: not yet
+			double left(qint64 now) const;
 		};
 		struct Live {
 			QString text;
@@ -100,7 +101,7 @@ class OsdLog {
 			int cols = 0;
 			qreal dpr = 0;
 			int high = 0;		// img's height when last painted
-			std::vector<Gap> gaps;	// still closing right under it
+			std::vector<Gap> gaps;	// right under it
 			void renew(const Live& m);	// another text in its place
 		};
 		void leave(int i);		// off the stack, those above come down
