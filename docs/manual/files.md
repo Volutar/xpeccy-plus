@@ -267,7 +267,7 @@ The list comes with Xpeccy+ and is as new as your copy of it. It is made from
 [ZXDB](https://github.com/zxdb/ZXDB), and the files are on
 [Spectrum Computing](https://spectrumcomputing.co.uk). The search uses only your computer. The
 site gets a request for the file you open and nothing else. Programs whose owners do not allow
-downloads, and those still on sale, are not in the list.
+downloads, those still on sale, and compilations with any of them are not in the list.
 
 The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
 
