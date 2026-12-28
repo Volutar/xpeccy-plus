@@ -53,6 +53,7 @@ void cheats_pick(const QString& image);
 bool cheats_add(xPokFile* pf, const xPokeLabels& labs, bool alone, const QString& image);
 QString cheats_file();
 bool cheats_picked();
+bool cheats_online();		// the file is one of the online library
 bool cheats_cli();		// the list has the command line's trainers
 void cheats_clear();		// off (bytes back) and gone, the hand list too
 

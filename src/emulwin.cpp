@@ -6366,13 +6366,14 @@ void MainWin::libWinShow() {
 	libWin->showWindow();
 }
 
-// Looked up on a thread of its own, on this disk: nothing is asked for on the network until
-// the Cheats window is open
+// Looked up on a thread of its own, in files on this computer: nothing is asked for on the
+// network until the Cheats window is open
 void MainWin::offerCheats() {
 	const quint64 gen = ++cheatGen;
+	const xGame game = game_now();
+	if (cheatSaid != game.image) cheatSaid.clear();
 	cheatWin->setKnown(std::string());
 	if (!conf.cheatOffer || np_active()) return;
-	const xGame game = game_now();
 	std::shared_ptr<std::string> got = std::make_shared<std::string>();
 	mediaThread([got, game]() {*got = library_cheats(game.image, game.hash);}, [this, got, game, gen]() {
 		if ((gen != cheatGen) || got->empty() || np_active() || (game_now().hash != game.hash)) return;

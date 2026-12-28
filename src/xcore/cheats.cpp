@@ -28,6 +28,7 @@ static xTrainer ch_hand;
 static chState ch_hand_st = {0, -1, 0};
 static QString ch_path;
 static bool ch_picked = false;
+static bool ch_online = false;		// ch_path is a file of the online library
 static bool ch_cli = false;		// trainers from the command line in the list
 static QString ch_image;		// the game's image: what cheats_pick() was last asked for
 static QString ch_keep;		// the image the command line named the list for
@@ -132,6 +133,7 @@ static void ch_drop_file(Computer* comp) {
 	ch_state.clear();
 	ch_path.clear();
 	ch_picked = false;
+	ch_online = false;
 	ch_cli = false;
 	ch_keep.clear();
 }
@@ -163,12 +165,14 @@ int cheats_open(const QString& path, bool picked) {
 	xPokFile pf;
 	int err = pok_parse(buf.constData(), buf.size(), &pf);
 	if (err != POK_OK) return err;
+	const bool online = !library_inside(path).isEmpty();
 	chLock lock;
 	ch_drop_file(ch_comp);
 	ch_file = pf;
 	ch_state.assign(pf.cnt, chState{0, -1, 0});
 	ch_path = path;
 	ch_picked = picked;
+	ch_online = online;
 	ch_changed();
 	return POK_OK;
 }
@@ -245,7 +249,7 @@ void cheats_pick(const QString& image) {
 	if (!found.isEmpty() && (cheats_open(found, true) == POK_OK))
 		return;
 	chLock lock;
-	if (ch_picked && !(same && !ch_cli && !library_inside(ch_path).isEmpty())) {
+	if (ch_picked && !(same && ch_online && !ch_cli)) {
 		ch_drop_file(ch_comp);
 		ch_changed();
 	}
@@ -295,6 +299,11 @@ QString cheats_file() {
 bool cheats_picked() {
 	chLock lock;
 	return ch_picked;
+}
+
+bool cheats_online() {
+	chLock lock;
+	return ch_online;
 }
 
 bool cheats_cli() {

@@ -65,6 +65,14 @@ QString library_inside(const QString& path) {
 	return (in && !dir.isEmpty()) ? at.mid(dir.size()) + info.fileName() : QString();
 }
 
+// the cache may be deleted: what the user saves goes elsewhere
+QString library_keep(const QString& path) {
+	if (library_inside(path).isEmpty()) return path;
+	const QString name = QFileInfo(path).fileName();
+	const QString last = QDir(QString::fromLocal8Bit(conf.lastDir.c_str())).filePath(name);
+	return (conf.lastDir.empty() || !library_inside(last).isEmpty()) ? QDir::home().filePath(name) : last;
+}
+
 QString library_path(const std::string& path) {
 	const QString local = lib_str(zxdb_local(path));
 	return local.isEmpty() ? local : library_cache() + "/" + local;
@@ -76,6 +84,7 @@ QString library_url(const std::string& path) {
 
 bool library_kept(const QString& path) {
 	const qint64 size = QFileInfo(path).size();
+	if (path.endsWith(".pok", Qt::CaseInsensitive) && (size > LIB_POK_MAX)) return false;
 	return lib_is_scr(path) ? (size == SCR_SIZE) : (size > 0);
 }
 

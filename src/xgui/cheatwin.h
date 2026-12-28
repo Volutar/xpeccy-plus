@@ -35,7 +35,7 @@ class xCheatWin : public QDialog {
 		std::string known;
 		QString knownGame;
 		xDownload dl;
-		bool loading;
+		std::string getting;		// what dl is downloading, as known
 		QLineEdit* adrDec;
 		QLineEdit* adrHex;
 		QLineEdit* valDec;

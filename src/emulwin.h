@@ -569,7 +569,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		quint64 spareGen = 0;
 		quint64 mountGen = 0;		// the last mount started (mountMedia)
 		quint64 cheatGen = 0;		// ...and the last game looked up (offerCheats)
-		QString cheatSaid;		// the image last offered cheats for
+		QString cheatSaid;		// the image cheats were offered for, till another is opened
 		// a file another start of the program brought (handOver)
 		struct xHanded {
 			QString path;

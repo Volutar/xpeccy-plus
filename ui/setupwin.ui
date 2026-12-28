@@ -2391,8 +2391,8 @@ of the old file is kept</string>
             <item row="3" column="0">
              <widget class="QCheckBox" name="cbCheatOffer">
               <property name="toolTip">
-               <string>The cheats are downloaded when you
-open the Cheats window for the game</string>
+               <string>The cheats are downloaded as you open the Cheats
+window for the game</string>
               </property>
               <property name="text">
                <string>Offer cheats</string>
@@ -2407,7 +2407,7 @@ open the Cheats window for the game</string>
                </font>
               </property>
               <property name="text">
-               <string>A message says when the online library has cheats for the game you open</string>
+               <string>A message says when the Online Library has cheats for the game you open</string>
               </property>
              </widget>
             </item>

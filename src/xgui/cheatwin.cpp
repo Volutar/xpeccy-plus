@@ -30,7 +30,6 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	setWindowIcon(QIcon(":/images/cheats.png"));
 	serial = -1;
 	rzx = false;
-	loading = false;
 	labGen = 0;
 
 	labFile = new xElideLabel;
@@ -48,8 +47,8 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 		openFile(path);
 	});
 	connect(btnClear, &QPushButton::clicked, this, [this]() {
+		if (cheats_online()) known.clear();	// till the game is opened again
 		cheats_clear();
-		known.clear();		// till the game is opened again
 		note(QString());
 	});
 	QHBoxLayout* top = new QHBoxLayout;
@@ -75,7 +74,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	tree->setMinimumSize(300, 120);		// room for both lines under it
 	connect(tree, &QTreeWidget::itemClicked, this, &xCheatWin::onClick);
 
-	labFrom = new QLabel("From Spectrum Computing. May be for another release.");
+	labFrom = new QLabel("From Spectrum Computing, maybe for another release.");
 	labFrom->setObjectName("cheatFrom");
 	labFrom->hide();
 
@@ -260,7 +259,7 @@ void xCheatWin::setKnown(const std::string& path, const QString& hash) {
 
 // Only into an empty list, and none while others' frames or keys drive the machine
 void xCheatWin::getKnown() {
-	if (loading || known.empty() || !conf.cheatOffer || cheats_count() || !cheats_file().isEmpty()
+	if (known.empty() || !conf.cheatOffer || cheats_count() || !cheats_file().isEmpty()
 		|| conf.zx->rzx.play || np_active()) return;
 	if (game_now().hash != knownGame) return;	// a save of another game is in
 	const QString path = library_path(known);
@@ -269,22 +268,21 @@ void xCheatWin::getKnown() {
 		openKnown(path);
 		return;
 	}
-	loading = true;
 	note("Downloading the cheats...");
-	const std::string want = known;
-	dl.toMemory(library_url(want), 30, POK_FILE_MAX);
-	dl_follow(this, &dl, NULL, NULL, [this, path, want](const dlStatus& st) {
-		loading = false;
-		note(QString());
+	if (!getting.empty()) {
+		if (getting != known) dl.cancel();	// its end goes on to this game's
+		return;
+	}
+	getting = known;
+	dl.toMemory(library_url(getting), 30, LIB_POK_MAX);
+	dl_follow(this, &dl, NULL, NULL, [this, path](const dlStatus& st) {
+		const bool same = (getting == known);
+		getting.clear();
+		if (!conf.zx->rzx.play) note(QString());
 		QString err = st.error;
 		const bool ok = (st.state == DL_DONE) && library_put(path, dl.data(), &err);
-		if (known != want) {		// another game meanwhile
-			if (isVisible()) getKnown();
-		} else if (ok) {
-			getKnown();
-		} else {
-			note("No cheats downloaded: " + err);
-		}
+		if (same && !ok && (st.state != DL_CANCEL)) note("Cannot download the cheats: " + err);
+		else if (isVisible()) getKnown();
 	});
 }
 
@@ -294,7 +292,7 @@ void xCheatWin::openKnown(const QString& path) {
 		return;
 	}
 	QFile::remove(path);		// the next try downloads it again
-	note("The cheats downloaded cannot be read.");
+	note("The downloaded cheats cannot be read.");
 }
 
 bool xCheatWin::askValue(int idx, const QString& name) {
@@ -363,14 +361,14 @@ void xCheatWin::fill() {
 	labGen = labels_gen();
 	QString path = cheats_file();
 	QString name = QFileInfo(path).fileName();
-	const QString from = library_inside(path);
+	const bool online = cheats_online();
 	if (cheats_cli())
 		labFile->setFull(path.isEmpty() ? QString("Command line") : name + " + command line");
 	else
 		labFile->setFull(path.isEmpty() ? QString("No .pok file") :
-			name + ((cheats_picked() && from.isEmpty()) ? "  (found beside the image)" : ""));
+			name + ((cheats_picked() && !online) ? "  (found beside the image)" : ""));
 	labFile->setToolTip(plainTip(QDir::toNativeSeparators(path)));
-	labFrom->setVisible(!from.isEmpty());
+	labFrom->setVisible(online);
 	QList<xCheatRow> rows = cheats_rows(conf.zx);
 	int count = cheats_count();
 	btnClear->setEnabled(!rows.isEmpty());

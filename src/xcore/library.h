@@ -10,6 +10,8 @@
 // library_cache() (xcore.h) under their paths on the server. No window here: File > Online
 // Library uses it, and so do the cheats. A path of the list is zxdbFile.path.
 
+#define LIB_POK_MAX	(64 << 10)	// the largest .pok in the list is 3350 bytes
+
 static inline QString lib_str(const std::string& txt) {
 	return QString::fromUtf8(txt.data(), (int)txt.size());
 }

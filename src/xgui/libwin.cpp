@@ -434,7 +434,7 @@ void xLibWin::gotList(const dlStatus& st, const std::string& date, const std::st
 	if (now) read();
 	const QString count = QLocale(QLocale::English).toString(got.size());
 	endNews(now ? QString("The list is updated: %0 programs").arg(count)
-		: asked ? QString("Reopen the window for the new list") : QString("a new list, %0 programs").arg(count), false);
+		: asked ? QString("Reopen the window for the new list") : QString("A new list: %0 programs").arg(count), false);
 }
 
 void xLibWin::endNews(const QString& text, bool bad) {
