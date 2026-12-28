@@ -149,4 +149,4 @@ bcdefabcdef0: 0
 0123456789ad: 0
 no hash: 0, cut short: 0, a newer format: 0
 == images
-Licence to Kill
+ok

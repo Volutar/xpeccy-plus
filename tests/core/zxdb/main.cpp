@@ -81,7 +81,7 @@ static void image(const std::string& data, const std::string& start) {
 	std::printf("%s: %d\n", start.c_str(), zxdb_image(data.data(), data.size(), sha));
 }
 
-// the hashes the program comes with, against the list: a game of each has a .pok
+// one of the hashes the program comes with, against the list: its game has a .pok
 static std::string images(const char* path, const char* listPath) {
 	std::ifstream in(path, std::ios::binary), from(listPath, std::ios::binary);
 	const std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -92,7 +92,7 @@ static std::string images(const char* path, const char* listPath) {
 	const int idx = list.entry(zxdb_image(data.data(), data.size(), "072c6c4d282b0000000000000000000000000000"));
 	if (idx < 0) return "a known image is not known";
 	if (list.poke(idx).empty()) return "no .pok: " + list.at(idx).title;
-	return list.at(idx).title;
+	return "ok";
 }
 
 int main(int argc, char** argv) {

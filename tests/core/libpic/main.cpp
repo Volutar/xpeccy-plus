@@ -2,6 +2,7 @@
 // bad ones refused or cut short, as their bytes come from a server.
 #include <QBuffer>
 #include <QImage>
+#include <QString>
 #include <QtEndian>
 #include <cstdio>
 #include <map>
@@ -154,7 +155,10 @@ static void gifs() {
 	big.wid = 1025;
 	check("gif, too wide", read(gif_make(big)).isNull());
 	bool calm = true;
-	for (int size = 0; size < full.size(); size += (size < 900) ? 1 : 997) calm &= (read(full.left(size)).width() <= 256);
+	for (int size = 0; size < full.size(); size += (size < 900) ? 1 : 997) {
+		const QImage part = read(full.left(size));
+		calm &= part.isNull() || (part.size() == QSize(256, 256));
+	}
 	check("gif, cut anywhere", calm);
 }
 
@@ -186,6 +190,8 @@ static QByteArray png_make(int wid, int hei, const QByteArray& raw, const QByteA
 		+ png_chunk("IDAT", data) + png_chunk("IEND", QByteArray());
 }
 
+static int said;		// messages of Qt and libpng
+
 static void pngs() {
 	auto read = [](const QByteArray& data) {return lib_picture("a.png", data);};
 	QByteArray raw;
@@ -196,9 +202,13 @@ static void pngs() {
 	const QImage img = read(png_make(8, 8, raw));
 	check("png", (img.size() == QSize(8, 8)) && (img.pixel(2, 1) == qRgb(180, 10, 200)));
 	const QByteArray clear = png_chunk("tRNS", QByteArray(1, 0));
+	said = 0;
+	const QtMessageHandler was = qInstallMessageHandler([](QtMsgType, const QMessageLogContext&, const QString&) {said++;});
 	const QImage thin = read(png_make(8, 8, raw, clear + png_chunk("tRNS", QByteArray(4, 0))));
-	check("png, the second tRNS left out", (qAlpha(thin.pixel(0, 0)) == 0) && (qAlpha(thin.pixel(1, 0)) == 255));
-	check("png, a text left out", read(png_make(8, 8, raw, png_chunk("tEXt", QByteArray("a\0b", 3)))).size() == QSize(8, 8));
+	qInstallMessageHandler(was);
+	check("png, the second tRNS left out", !said && (qAlpha(thin.pixel(0, 0)) == 0) && (qAlpha(thin.pixel(1, 0)) == 255));
+	const QImage told = read(png_make(8, 8, raw, png_chunk("tEXt", QByteArray("a\0b", 3))));
+	check("png, a text left out", (told.size() == QSize(8, 8)) && told.text("a").isEmpty());
 	check("png, data past the picture", read(png_make(8, 8, raw + QByteArray(1 << 24, 0))).isNull());
 	check("png, too large", read(png_make(2049, 8, raw)).isNull());
 	const QByteArray whole = png_make(8, 8, raw);
