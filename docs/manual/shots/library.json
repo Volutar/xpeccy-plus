@@ -1,0 +1,14 @@
+{
+  "steps": [
+    ["run", "run-action key.library"],
+    ["wait", 1200],
+    ["run", "activate-window Online Library"],
+    ["run", "set-value libFind ritman"],
+    ["wait", 500]
+  ],
+  "frames": [
+    {"n": 1, "rect": [6, 6, 748, 32]},
+    {"n": 2, "widget": "libList"},
+    {"n": 3, "widget": "libFiles"}
+  ]
+}

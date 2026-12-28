@@ -48,7 +48,7 @@ described on that menu's page:
 
 | Described in | Buttons |
 |---|---|
-| [File menu](files.md), [Favorites menu](favorites.md) | **Open...**, **Favorites**, **Reload**, **Save...**, **Save Changed Disks** |
+| [File menu](files.md), [Favorites menu](favorites.md) | **Open...**, **Favorites**, **Online Library...**, **Reload**, **Save...**, **Save Changed Disks** |
 | [Capture menu](capture.md) | **Screenshot**, **Screenshot to Clipboard**, **Record Video**, **Record Sound to WAV...**, **Record...** (RZX), **RZX Player** |
 | [Machine menu](machines.md) | **Model**, **Reset**, **NMI**, **Turbo Mode** |
 | [Speed and time](time.md) | **Pause**, **Fast Mode**, **Fast Forward**, **Slow Motion**, **Rewind** |

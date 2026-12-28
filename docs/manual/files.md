@@ -236,6 +236,40 @@ the file is opened as. **Disk** puts a disk into drive A, **RAW file to disk** w
 file onto disk A, and with **All files** the file's extension decides. A drive's own
 **Open...** (**Media > Floppy Drives**) puts the disk into that drive.
 
+## Online library
+
+```{index} Online Library, ZXDB, Spectrum Computing, download; game, search; game
+```
+
+![The Online Library window](images/library.png)
+
+1. What to look for, and which types and machines to show.
+2. The programs found, the best match first.
+3. The files of the selected program.
+
+**File > Online Library** finds a game, a demo or another program and opens it from the
+internet. Type a part of its title, an author, a publisher or a year, or several of them:
+`ocean 1987` shows what Ocean published in 1987. Accents and punctuation do not matter. With
+nothing typed, the window lists every program, those with the most votes first. Click a
+column's heading to sort by it.
+
+A program often has several files: a tape, a disk, versions for the 48K and the 128K, later
+releases. The one to try first is on top and already selected. **Release** names the publisher
+and the year of a later release, and **Note** says how the file differs.
+
+Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
+**File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
+the next time it opens with no network. You can delete that folder at any time. **Web Page**
+opens the program's page on Spectrum Computing, with its instructions, maps and pictures.
+
+The list comes with Xpeccy+ and is as new as your copy of it. It is made from
+[ZXDB](https://github.com/zxdb/ZXDB), and the files are on
+[Spectrum Computing](https://spectrumcomputing.co.uk). The search uses only your computer. The
+site gets a request for the file you open and nothing else. Programs whose owners do not allow
+downloads, and those still on sale, are not in the list.
+
+The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
+
 ## Saving
 
 ```{index} Save, snapshot; saving, tape; saving, disk; saving

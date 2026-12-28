@@ -198,6 +198,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Action | Modern | Classic |
 |---|---|---|
 | Open | F3 | F3 |
+| Online Library | - | - |
 | Recent Files | - | - |
 | Reload | - | - |
 | Next Tape or Disk | Shift+F3 | Shift+F3 |

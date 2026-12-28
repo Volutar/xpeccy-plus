@@ -5,7 +5,7 @@
 
 | Menu | What is in it |
 |---|---|
-| **File** | open and save files, recent files, quick save and load |
+| **File** | open and save files, recent files, the online library, quick save and load |
 | **View** | window size, border, fullscreen, always on top, side fill, display and palette, menu bar, toolbar and status bar, virtual keyboard, input overlay, watches, indicators and OSD |
 | **Favorites** | files you keep at hand |
 | **Machine** | which machine runs, reset, turbo, pause, fast mode, slow motion, fast forward, rewind |
