@@ -112,12 +112,13 @@ wrong name still says `No File(s)`.
 To change this, open the **Machine** page of **Options** and click the {icon}`settings` gear in
 the **Floppy disk** row. **Disk with no boot file** has:
 
-- **Show a file menu** - the menu above. **Menu color** sets the color of its cursor, and the
-  panel is a darker shade of it.
-- **Start the boot file** - a boot file starts instead of the menu, as if the disk had it.
+- **Show a file menu** - the menu above. The button next to the list sets the color of its
+  cursor, and the panel is a darker shade of it.
+- **Start boot.$B** - a boot file starts instead of the menu, as if the disk had it. The button
+  next to the list picks another file, and the list then shows its name.
 - **Off** - TR-DOS finds no file to run.
 
-**Boot file** is the file to start, a BASIC program in a Hobeta file (`.$B`) of up to 32 sectors. If it is empty, Xpeccy+ takes `boot.$B` from the
+A boot file is a BASIC program in a Hobeta file (`.$B`) of up to 32 sectors. `boot.$B` is in the
 [settings folder](getting-started.md#where-the-settings-are). A boot file longer than 7 sectors
 needs a double-sided disk of 80 cylinders.
 
