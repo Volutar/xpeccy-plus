@@ -58,6 +58,7 @@ class xLibModel : public QAbstractTableModel {
 		// a column's order in place of the best match first
 		void sort(int col, Qt::SortOrder order) override {
 			if ((col < 0) || (col >= LC_COUNT)) return;
+			const std::vector<int> was = rows;
 			emit layoutAboutToBeChanged();
 			const bool down = (order == Qt::DescendingOrder);
 			if ((col == LC_YEAR) || (col == LC_SCORE)) {
@@ -74,6 +75,11 @@ class xLibModel : public QAbstractTableModel {
 					return down ? (keys[b] < keys[a]) : (keys[a] < keys[b]);
 				});
 			}
+			// the selection goes with its program
+			std::vector<int> place(list->size());
+			for (size_t i = 0; i < rows.size(); i++) place[rows[i]] = (int)i;
+			foreach(const QModelIndex& idx, persistentIndexList())
+				changePersistentIndex(idx, index(place[was[idx.row()]], idx.column()));
 			emit layoutChanged();
 		}
 	private:
@@ -203,8 +209,11 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	for (QComboBox* box : {boxGroup, boxMachine})
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::search);
 	connect(view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &xLibWin::entryPicked);
-	connect(view, &QTreeView::activated, this, [this]() {if (!loading) openPicked();});
-	connect(tree, &QTreeWidget::itemActivated, this, [this]() {if (!loading) openPicked();});
+	// not activated: some desktops send it on a single click, and macOS not on Enter
+	view->installEventFilter(this);
+	tree->installEventFilter(this);
+	connect(view, &QTreeView::doubleClicked, this, [this]() {if (!loading) openPicked();});
+	connect(tree, &QTreeWidget::itemDoubleClicked, this, [this]() {if (!loading) openPicked();});
 	connect(btnPage, &QPushButton::clicked, this, [this]() {
 		const int num = model->entry(view->currentIndex().row());
 		if (num >= 0) QDesktopServices::openUrl(QUrl(lib_str(zxdb_page(list.at(num).id))));
@@ -377,10 +386,16 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 	if (open) open(path);
 }
 
-// Up and Down in the search line walk the list
+// Up and Down in the search line walk the list, Enter in a list opens
 bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
-	if ((obj == find) && (ev->type() == QEvent::KeyPress)) {
-		switch (static_cast<QKeyEvent*>(ev)->key()) {
+	if (ev->type() == QEvent::KeyPress) {
+		const int key = static_cast<QKeyEvent*>(ev)->key();
+		if ((obj == view) || (obj == tree)) {
+			if ((key == Qt::Key_Return) || (key == Qt::Key_Enter)) {
+				if (!loading) openPicked();
+				return true;
+			}
+		} else if (obj == find) switch (key) {
 			case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_PageUp: case Qt::Key_PageDown:
 				QCoreApplication::sendEvent(view, ev);
 				return true;

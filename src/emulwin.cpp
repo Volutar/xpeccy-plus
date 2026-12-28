@@ -1888,6 +1888,26 @@ static bool sat_passes(QKeyEvent* ev) {
 	return ev->modifiers() & (Qt::AltModifier | Qt::ControlModifier | Qt::MetaModifier);
 }
 
+// What edits or copies text where there is some: Ctrl (on a Mac Cmd and Option too) with
+// one of these is no hotkey there
+static bool sat_edits(QWidget* wid, QKeyEvent* ev) {
+	QLabel* lab = qobject_cast<QLabel*>(wid);
+	if (!qobject_cast<QLineEdit*>(wid) && !(lab && (lab->textInteractionFlags() & Qt::TextSelectableByMouse))) return false;
+#ifdef __APPLE__
+	const Qt::KeyboardModifiers mods = Qt::ControlModifier | Qt::MetaModifier | Qt::AltModifier;
+#else
+	const Qt::KeyboardModifiers mods = Qt::ControlModifier;
+#endif
+	if (!(ev->modifiers() & mods)) return false;
+	switch (ev->key()) {
+		case Qt::Key_Left: case Qt::Key_Right: case Qt::Key_Home: case Qt::Key_End:
+		case Qt::Key_Delete: case Qt::Key_Backspace: case Qt::Key_Insert:
+		case Qt::Key_A: case Qt::Key_C: case Qt::Key_V: case Qt::Key_X: case Qt::Key_Y: case Qt::Key_Z:
+			return true;
+	}
+	return false;
+}
+
 // On the whole application, since a key goes to whichever widget has the focus
 // in a window; an object of its own, so the main window's events pass it once.
 class xSatFilter : public QObject {
@@ -1908,7 +1928,7 @@ class xSatFilter : public QObject {
 			}
 			if (!wins.contains(wid->window())) return false;
 			bool all = allKeys.contains(wid->window()) && (kev->key() != Qt::Key_Escape);
-			if (!all && !sat_passes(kev)) return false;
+			if (!all && (!sat_passes(kev) || sat_edits(wid->window()->focusWidget(), kev))) return false;
 			if (QApplication::activeModalWidget() || (mw->hotkeyOf(kev) < 0)) return false;
 			if (ev->type() == QEvent::KeyPress) {
 				mw->kPress(kev);

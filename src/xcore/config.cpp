@@ -124,6 +124,24 @@ QString library_cache() {
 	return QDir::cleanPath(QDir::fromNativeSeparators(QString::fromLocal8Bit(conf.path.confDir.c_str()))) + "/library";
 }
 
+static bool in_library(const QString& path) {
+	const QString dir = QFileInfo(library_cache()).canonicalFilePath();
+	const QString at = QFileInfo(QFileInfo(path).path()).canonicalFilePath() + "/";
+#ifdef _WIN32
+	return !dir.isEmpty() && at.startsWith(dir + "/", Qt::CaseInsensitive);
+#else
+	return !dir.isEmpty() && at.startsWith(dir + "/");
+#endif
+}
+
+// the cache may be deleted: what the user saves goes elsewhere
+QString library_keep(const QString& path) {
+	if (!in_library(path)) return path;
+	const QString name = QFileInfo(path).fileName();
+	const QString last = QDir(QString::fromLocal8Bit(conf.lastDir.c_str())).filePath(name);
+	return (conf.lastDir.empty() || in_library(last)) ? QDir::home().filePath(name) : last;
+}
+
 std::string conf_dir(const char* confdir) {
 	if (confdir) return confdir;
 #if defined(__WIN32)

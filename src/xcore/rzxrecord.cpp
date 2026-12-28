@@ -88,7 +88,7 @@ QString rzxr_suggest() {
 	if (img.isEmpty()) img = media_last_open().path;
 	if (img.isEmpty())
 		return QDir(QString::fromLocal8Bit(conf.lastDir.c_str())).filePath(QString::fromStdString(conf.macId) + ".rzx");
-	return arc_beside(img, ".rzx");		// an archive's: beside the archive
+	return library_keep(arc_beside(img, ".rzx"));		// an archive's: beside the archive
 }
 
 int rzxr_start(Computer* comp, const QString& path) {

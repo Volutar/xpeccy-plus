@@ -289,6 +289,7 @@ xAdr label_home(xAdr);			// a label in ROM paged out: where its ROM runs, for ty
 QString xconf_install_dir();		// config of the installed program
 QString library_dir();			// the online library's list, beside the program
 QString library_cache();			// files downloaded from it
+QString library_keep(const QString& path);	// a file of the user's offered in there: in the last folder
 QStringList labels_rom_names();		// every ROM label's full name: the list
 QStringList labels_builtin_names();	// ...with the system variables and the short names: completion
 xAdr labels_rom_cell(const QString&);	// a built-in name's cell, a ROM one paged in if any
