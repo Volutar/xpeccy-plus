@@ -19,7 +19,8 @@ Each command of the **Netplay** menu can have a key (see [Hotkeys](hotkeys.md#ne
 **Tools > Netplay > Host...** opens the window.
 
 1. **Your name** - the name the other players see, the one on the
-   [Network page](options-network.md) of **Options**: a change here is kept there too.
+   [Network page](options-network.md) of **Options**: a change here is kept there too. Until you
+   type your own, it is a random one, such as `Player-7K3F`.
 2. **Session name** - the session's name in the list. Left empty, it is the machine's name.
 3. **Password** - optional. A guest has to type it to join. The server never receives the
    password, and a guest with a wrong one is turned away before you are asked.

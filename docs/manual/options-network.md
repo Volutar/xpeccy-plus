@@ -10,8 +10,9 @@ takes, what the **Host** window starts with, and the servers both windows list.
 
 **Netplay**:
 
-1. **Your name** - the name the other players see. Left empty, it is **Player**. The
-   **Host** and **Join** windows have it too; a change there is kept here.
+1. **Your name** - the name the other players see. Until you type your own, it is a random one,
+   such as `Player-7K3F`; empty the field to get another. The **Host** and **Join** windows have
+   it too; a change there is kept here.
 2. **Marks in shots** - the navigators' pointers and marks, your own among them, go
    into screenshots and videos too (see
    [Pointing and drawing](netplay.md#pointing-and-drawing)). Off, only the window shows

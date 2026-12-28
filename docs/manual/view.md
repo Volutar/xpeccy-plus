@@ -481,10 +481,11 @@ joystick on keys or a click here.
 - Middle button on a key - releases all the keys.
 
 A key takes clicks on itself and on the words over and under it. For the keyboard's
-settings, right-click between the rows or beside the keys. They are also under **Show** in
-**View > Virtual Keyboard**, and in the **Virtual Keyboard** submenu of the picture's
-right-click menu, which is easier with the 128K's close-set keys:
+menu, right-click between the rows or beside the keys. **View > Virtual Keyboard** and the
+**Virtual Keyboard** submenu of the picture's right-click menu have the same items, which is
+easier with the 128K's close-set keys:
 
+- **Show** - shows or hides the keyboard. A docked keyboard has no close button: hide it here.
 - **Zoom x1**, **Zoom x1.5**, **Zoom x2**, **Zoom x3** - the size of the window. You can
   also drag its edge: the picture keeps its shape and is drawn sharp at any size.
 - **Skin** - **48K (Classic)**, **48K (White)**, **128K (Classic)**, **128K (White)**,
