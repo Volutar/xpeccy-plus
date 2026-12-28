@@ -1192,7 +1192,7 @@ MainWin::MainWin(QMainWindow* frm) {
 	if (conf.vid.gl) {
 		glw = new xGLView(this);
 #ifdef _WIN32
-		snowFall->redraw = [this]() {paintAgain();};
+		snowFall->redraw = [this]() {updateOver();};
 #endif
 		// VSync holds its tick by when the frames reach the window (dispsync.h)
 		connect(glw, &xGLView::frameSwapped, this, []() { dsync_frame_presented(); });
@@ -2482,14 +2482,25 @@ void MainWin::paintPlain(QPainter& pnt) {
 	pnt.restore();
 }
 
-// A window over the picture is placed in the frame's coordinates, and Qt places it anew
-// only when its own change
+// Qt leaves a native child where it was when its plain parent moves; the nudge makes
+// the move() below a real one
 void MainWin::moveEvent(QMoveEvent*) {
 #ifdef _WIN32
-	foreach(QWidget* w, netOverlays())
-		if (w && w->isVisible()) w->move(w->x(), w->y() + 1);
+	foreach(QWidget* w, netOverlays()) w->move(w->x(), w->y() + 1);
 	netOverlaysPlace();
 #endif
+}
+
+// The display's scale has changed. Qt 5 leaves the native children at their old size in
+// pixels when their size in its own units is the same; hidden ones it places when shown
+void MainWin::placeNative() {
+	foreach(QWidget* w, frame->findChildren<QWidget*>()) {
+		QWindow* win = w->windowHandle();
+		if (!win || !w->isVisible() || (w->window() != frame)) continue;
+		const QRect rc = win->geometry();
+		win->setGeometry(rc.adjusted(0, 0, 0, 1));
+		win->setGeometry(rc);
+	}
 }
 
 // The view keeps the picture in its framebuffer and follows MainWin's size.
@@ -3365,7 +3376,7 @@ void MainWin::dragEnterEvent(QDragEnterEvent* ev) {
 	ev->accept();
 }
 
-// Raised, a window raises the picture's within it (a container does that), over the bars
+// Raising the window puts the picture's own window over the bars too: it goes back under them
 void MainWin::toFront() {
 	frame->raise();
 	if (glw) glw->lower();
@@ -4793,16 +4804,15 @@ void MainWin::initMenuBar() {
 		mbHintShow(false);
 		fsCompose(true);	// before its menus are opened, which they then show over
 		fsPlace();
-		fsBar->raise();
-		fsBar->show();
-		raise_native(fsBar);
+		auto bring = [](QWidget* w) {
+			w->raise();
+			w->show();
+			raise_native(w);
+		};
+		bring(fsBar);
 		// the toolbar comes with it, if there is one in a window - there, under the bar,
 		// in place of the one the bar now covers
-		if (fsToolBox && conf.win.toolbar) {
-			fsToolBox->raise();
-			fsToolBox->show();
-			raise_native(fsToolBox);
-		}
+		if (fsToolBox && conf.win.toolbar) bring(fsToolBox);
 	});
 	fsReplace.setSingleShot(true);
 	fsReplace.setInterval(0);
@@ -4844,7 +4854,7 @@ void MainWin::mbHintShow(bool on) {
 	const bool was = mbHint->isVisible();
 	if (!on) {
 		mbHint->hide();
-		if (was) paintAgain();
+		if (was) updateOver();
 		return;
 	}
 	if (!was) {		// the style, or the system's theme, may have changed meanwhile
@@ -4853,26 +4863,35 @@ void MainWin::mbHintShow(bool on) {
 	}
 	mbHint->setGeometry(0, 0, frame->width(), MB_HINT);	// and the window's width
 	mbHint->show();
-	if (!was) paintAgain();
+	if (!was) updateOver();
 }
 
-// The window of the picture painted again as it is, for what paintOver() puts on it
-void MainWin::paintAgain() {
-#ifdef _WIN32
-	if (glw) glw->repaint();
-#endif
+// What is see-through over the picture: no widget can be over a native window
+bool MainWin::overUp() {
+	return snowFall->isVisible() || (mbHint && mbHint->isVisible());
 }
 
-// What is seen through over the picture, where no widget can be put over it (xGLView)
-void MainWin::paintOver(QPaintDevice* dev) {
-	const bool snow = snowFall->isVisible();
-	const bool hint = mbHint && mbHint->isVisible();
-	if (!snow && !hint) return;
-	QPainter pnt(dev);
-	if (snow) snowFall->draw(pnt);
-	if (hint) {
-		pnt.translate(mbHint->pos() - mapTo(frame, QPoint(0, 0)));
+// The kept picture goes on screen again, with paintOver() as it is now
+void MainWin::updateOver() {
+	if (glw) glw->update();
+}
+
+// pnt has its origin at MainWin's
+void MainWin::paintOver(QPainter& pnt) {
+	auto put = [&pnt](QWidget* w, QPoint at) {
+		pnt.save();
+		pnt.translate(at);
+		pnt.setClipRect(w->rect());
+	};
+	if (snowFall->isVisible()) {
+		put(snowFall, snowFall->pos());
+		snowFall->draw(pnt);
+		pnt.restore();
+	}
+	if (mbHint && mbHint->isVisible()) {
+		put(mbHint, mbHint->pos() - mapTo(frame, QPoint(0, 0)));
 		static_cast<xBarHint*>(mbHint)->draw(pnt);
+		pnt.restore();
 	}
 }
 
@@ -4999,9 +5018,7 @@ static bool fs_window(QWidget* w) {
 // window of ours - the docked keyboard, say, which is otherwise never drawn over one
 // scanned out on its own, yet takes the clicks.
 bool MainWin::fsHeld() {
-	if (QApplication::activePopupWidget() || (fsBar && fsBar->isVisible())) return true;
-	foreach(QWidget* w, netOverlays())
-		if (w && w->isVisible()) return true;
+	if (QApplication::activePopupWidget() || (fsBar && fsBar->isVisible()) || !netOverlays().isEmpty()) return true;
 	QRect scr = frame->geometry();
 	foreach(QWidget* w, QApplication::topLevelWidgets()) {
 		if ((w == frame) || !w->isVisible() || w->isMinimized() || !fs_window(w)) continue;

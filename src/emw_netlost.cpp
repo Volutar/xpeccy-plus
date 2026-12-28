@@ -116,7 +116,10 @@ void MainWin::netOverlaysChanged() {
 }
 
 QList<QWidget*> MainWin::netOverlays() {
-	return {netPauseBar, NL().bar, NL().waitBox};
+	QList<QWidget*> up;
+	for (QWidget* w : std::initializer_list<QWidget*>{netPauseBar, NL().bar, NL().waitBox})
+		if (w && w->isVisible()) up << w;
+	return up;
 }
 
 // ------------------------------------------------------------ a guest's session ended

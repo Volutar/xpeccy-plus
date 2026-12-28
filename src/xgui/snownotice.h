@@ -21,7 +21,7 @@ class xSnowFall : public QWidget {
 		void start();
 		void stop();
 		std::function<void(QPainter&)> drawSign;	// the window's, at every paint
-		std::function<void()> redraw;	// set where it cannot be seen itself: its draw() is called instead
+		std::function<void()> redraw;	// set when the window paints the snow itself, by draw(): asks it to
 		void draw(QPainter&);
 	protected:
 		void paintEvent(QPaintEvent*) override;

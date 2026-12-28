@@ -17,7 +17,7 @@
 #define SNOW_PX_PER_FLAKE	1700	// picture area, logical px^2
 #define SNOW_MIN	80
 #define SNOW_MAX	1400
-#define SNOW_HZ_MAX	60		// a tick redraws the whole window in software: no need for more
+#define SNOW_HZ_MAX	60		// a tick redraws the whole picture: no need for more
 
 // per layer, far to near: size, fall speed (px/s), how much wind it takes,
 // how bright, its share of the flakes

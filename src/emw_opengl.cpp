@@ -249,9 +249,6 @@ void xGLView::repaint() {
 	}
 }
 
-// No context is current here; paintKept() has the size
-void xGLView::resizeGL(int, int) { mw->paintOwed = 1; }
-
 void xGLView::makeCurrent() {
 	QOpenGLWindow::makeCurrent();
 	if (kept && isValid()) kept->bind();
@@ -261,15 +258,11 @@ GLuint xGLView::defaultFramebufferObject() {
 	return kept ? kept->handle() : QOpenGLWindow::defaultFramebufferObject();
 }
 
-void xGLView::xCanvas::ensureActiveTarget() {
-	view->context()->functions()->glBindFramebuffer(GL_FRAMEBUFFER, view->defaultFramebufferObject());
-}
-
 void xGLView::paintKept() {
 	const QSize sz = mw->devSize();
 	if (!kept || (kept->size() != sz)) {
 		kept.reset(new QOpenGLFramebufferObject(sz, QOpenGLFramebufferObject::CombinedDepthStencil));
-		dev.reset(new xCanvas(this, sz));
+		dev.reset(new xCanvas(kept.get()));
 		mw->paintOwed = 1;	// it is empty
 	}
 	dev->setDevicePixelRatio(devicePixelRatio());
@@ -286,9 +279,11 @@ void xGLView::paintGL() {
 	QOpenGLFramebufferObject::blitFramebuffer(nullptr, all, kept.get(), all);
 	// Game Capture reads what is bound at the swap: the surface, with paintOver() on it
 	gl->glBindFramebuffer(GL_FRAMEBUFFER, context()->defaultFramebufferObject());
+	if (!mw->overUp()) return;
 	QOpenGLPaintDevice top(all.size());
 	top.setDevicePixelRatio(devicePixelRatio());
-	mw->paintOver(&top);
+	QPainter pnt(&top);
+	mw->paintOver(pnt);
 }
 #else
 xGLView::xGLView(MainWin* p) : mw(p) {
@@ -301,6 +296,15 @@ xGLView::xGLView(MainWin* p) : mw(p) {
 
 void xGLView::paintEvent(QPaintEvent*) { mw->paintGLView(); }
 void xGLView::resizeGL(int w, int h) { mw->resizeGL(w, h); }
+
+void MainWin::resizeGL(int w, int h) {
+	const qreal r = widgetDpr(this);
+	const int vw = int(w * r + 0.5);
+	const int vh = int(h * r + 0.5);
+	glViewport(0, 0, vw, vh);
+	paintOwed = 1;
+	qDebug() << "resizeGL logical" << w << h << "dpr" << r << "viewport" << vw << vh;
+}
 #endif
 
 void xGLView::initializeGL() { mw->initializeGL(); }
@@ -600,15 +604,6 @@ void MainWin::drawFill(const QRect* clip, bool dimOnly) {
 	}
 	vao.release();
 	glUseProgram(0);
-}
-
-void MainWin::resizeGL(int w, int h) {
-	const qreal r = widgetDpr(this);
-	const int vw = int(w * r + 0.5);
-	const int vh = int(h * r + 0.5);
-	glViewport(0, 0, vw, vh);
-	paintOwed = 1;
-	qDebug() << "resizeGL logical" << w << h << "dpr" << r << "viewport" << vw << vh;
 }
 
 // The shader filters a picture that has been scaled up; at 1:1 there is nothing
