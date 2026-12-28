@@ -258,7 +258,7 @@ releases. The one to try first is on top and already selected. **Release** names
 and the year of a later release, and **Note** says how the file differs.
 
 The picture on the right is the program's loading screen. If ZXDB has none, it is the opening
-screen or one of the game itself. A few programs have no picture at all. If there is a `.scr`
+screen or one of the game itself. Some programs have no picture at all. If there is a `.scr`
 file at the end of the list of files, double-click it, or its picture, to show it on the
 machine's own screen: see [Screens](#screens). To do without pictures, clear **Show loading
 screens**.
