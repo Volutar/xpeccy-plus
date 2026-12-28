@@ -97,6 +97,14 @@ if(XPECCY_QT_TESTS)
 		target_link_options(single-check PRIVATE -static-libgcc -static-libstdc++)
 	endif()
 	add_test(NAME single COMMAND single-check)
+	# the Online Library's pictures, bad files too
+	add_executable(libpic-check core/libpic/main.cpp ${XROOT}/src/xgui/libpic.cpp)
+	set_target_properties(libpic-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(libpic-check PRIVATE xpeccycore Qt${QTVERSION}::Widgets)
+	if(MINGW)
+		target_link_options(libpic-check PRIVATE -static-libgcc -static-libstdc++)
+	endif()
+	add_test(NAME libpic COMMAND libpic-check)
 endif()
 
 # the emulated ESP-01 on the Next's UART and the Evo's ZiFi, with its host sockets: the app's own sources
