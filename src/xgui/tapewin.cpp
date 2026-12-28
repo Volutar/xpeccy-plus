@@ -67,7 +67,7 @@ void TapeWin::updProgress(Tape* tape) {
 	// it read when the tape stopped, so a rewind left it at 63%. The list's sums,
 	// so it agrees with the Start column
 	long long at = 0;
-	if (!tape->rec) {
+	if (!(tape->on && tape->rec)) {		// rec stays set after the stop
 		EmuLock lock;		// the pulses are read
 		at = ui.tapeList->startOf(tape->block) + tape_played(tape, &played);
 	}

@@ -48,7 +48,7 @@ void xTapeCatModel::fill(Tape* tap) {
 			start << tape_time(at);
 			from << at;
 			at += inf[i].ticks;
-			dur << QString(getTimeString(inf[i].time).c_str());
+			dur << tape_time(inf[i].ticks);
 			named << own;
 			name << (own ? nam : blockKind(i));
 			info << blockInfo(i);
