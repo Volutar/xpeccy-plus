@@ -178,21 +178,22 @@ warns you: from that point the recording will not play back the same.
 ```
 
 On Windows, OBS can take the picture alone from the ordinary window, without the menu bar,
-the toolbar and the status bar:
+the toolbar and the status bar. Add a **Game Capture** source, set **Mode** to **Capture
+specific window** and pick the Xpeccy+ window. This needs the picture drawn with OpenGL, as
+it is by default.
 
-1. In OBS, add a **Game Capture** source, set **Mode** to **Capture specific window** and
-   pick the Xpeccy+ window.
-2. In the source's **Edit Transform**, set **Bounds Type** to **Fit**: when you resize the
-   window, the source keeps its place and size in the scene.
-
-Viewers see what Xpeccy+ draws in the picture: messages, signs, watches, the Console, the
-pointers and lines of netplay's navigators. They do not see menus, the bars that come over
-the picture in fullscreen, or netplay's questions with buttons.
+Viewers then see what is drawn in the picture: messages, indicators, watches, the Console,
+and what players and navigators point at and draw in a netplay session. They do not see
+menus, other windows of Xpeccy+, the bars that come over the picture in fullscreen, or
+netplay messages with buttons.
 
 A **Window Capture** source, the one to use on Linux and macOS, takes everything in the
 window. To show only the picture with it, turn on
 [View > Borderless Window](view.md#borderless-window) (Shift with a double click on the
 picture). On Windows, set its **Capture Method** to **Modern (WGC)**.
 
-The same window stays captured in fullscreen and back. On Windows, the windows of other
-programs, such as a chat or an overlay, show over Xpeccy+ in fullscreen too.
+With either source, set **Bounds Type** to **Fit** in its **Edit Transform**: when you resize
+the window, the source keeps its place and size in the scene.
+
+Both sources keep working when you switch to fullscreen and back. On Windows, the windows of
+other programs, such as a chat or an overlay, show over Xpeccy+ in fullscreen too.
