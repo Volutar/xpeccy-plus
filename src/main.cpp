@@ -1078,6 +1078,7 @@ int main(int ac,char** av) {
 	app.connect(&optw, SIGNAL(s_apply()), &nextw, SLOT(updateStyle()));
 	if (!bench) dbgw.nextSetDetached(conf.dbg.nxdetach);
 
+	keyw.setShowAct(mwin.keywinShow());
 	app.connect(&mwin, SIGNAL(s_keywin_shide()), &keyw, SLOT(switcher()));
 	app.connect(&mwin, &MainWin::s_keywin_conf, &keyw, &keyWindow::confChanged);
 	app.connect(&mwin, SIGNAL(s_keywin_upd(Keyboard*)), &keyw, SLOT(upd(Keyboard*)));

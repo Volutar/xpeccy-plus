@@ -33,6 +33,7 @@ class keyWindow : public QDialog {
 	Q_OBJECT
 	public:
 		keyWindow(QWidget* = NULL);
+		void setShowAct(QAction* act) {showAct = act;}	// the main window's Show, for the menu here
 	signals:
 		void s_key_press(QKeyEvent*);
 		void s_key_release(QKeyEvent*);
@@ -60,6 +61,7 @@ class keyWindow : public QDialog {
 			qint64 upAt;		// ms of followClock when let go of
 		};
 		Keyboard* kb;
+		QAction* showAct = nullptr;
 		keyEntry xent;
 		VkSkin skin;
 		QString skinWant;	// the skin asked for when it was loaded: by hand or by the machine
@@ -93,6 +95,7 @@ class keyWindow : public QDialog {
 		QVector<double> lights(const QByteArray&);
 		void pressKeys(const QByteArray&, bool);
 		void syncJoy();
+		void letGo();
 		void releaseAll();
 		void checkReset();
 		void latchKey(int, const QByteArray&);
