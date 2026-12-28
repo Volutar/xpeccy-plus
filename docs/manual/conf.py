@@ -7,6 +7,8 @@ import os
 import re
 from pathlib import Path
 
+from sphinx.errors import ExtensionError
+
 ROOT = Path(__file__).resolve().parent
 
 project = "Xpeccy+"
@@ -69,6 +71,8 @@ def page_context(app, pagename, templatename, context, doctree):
     # which would go out of date with every release
     if "body" in context:
         context["body"] = context["body"].replace("{{ release }}", release)
+        if app.builder.name == "html":
+            context["body"] = shared_images(context["body"], pagename)
     # each language is a site of its own beside this one: <out>/<lang>/<page>.html
     up = "../" * (pagename.count("/") + 1)
     context["lang_links"] = [
@@ -80,6 +84,34 @@ def page_context(app, pagename, templatename, context, doctree):
         app.add_js_file("search-offline.js")
     if "genindexentries" in context:
         link_see(context["genindexentries"])
+
+
+# One folder of pictures for every language, <out>/_images beside <out>/<lang>: a language's
+# own set would be the same files again, 4 MB each. Sphinx copies the pictures to
+# builder.imagedir, but links a page to a fixed "_images", so the links are changed here.
+IMAGES = "../_images"
+IMAGE_LINK = re.compile(r'\b(src|href)="(?:\.\./)*_images/')
+
+
+def set_images(app):
+    if app.builder.name == "html":
+        app.builder.imagedir = IMAGES
+
+
+def shared_images(body, pagename):
+    up = "../" * (pagename.count("/") + 1)
+    return IMAGE_LINK.sub(rf'\1="{up}_images/', body)
+
+
+# before the pictures are copied: one there already, from another language, must be the same
+def check_images(app, env):
+    if app.builder.name != "html":
+        return
+    for src, (_docs, name) in env.images.items():
+        there = Path(app.outdir, IMAGES, name)
+        if there.is_file() and there.read_bytes() != Path(app.srcdir, src).read_bytes():
+            raise ExtensionError(f"{src}: another picture named {name} is in {there.parent.resolve()}: "
+                                 "rename one, or build with tools/manual.py html, which starts clean")
 
 
 # Sphinx writes an index "see" entry as plain text, "see floppy disk", which leaves the
@@ -193,5 +225,7 @@ def setup(app):
     xref_by_anchor()
     app.add_role("icon", icon_role)
     app.connect("config-inited", set_title)
+    app.connect("builder-inited", set_images)
+    app.connect("env-updated", check_images)
     app.connect("html-page-context", page_context)
     app.connect("build-finished", write_pages)
