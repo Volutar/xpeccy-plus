@@ -478,7 +478,7 @@ static void media_vars() {
 			if (!col.isValid()) return QString("not a color");
 			conf.bootColor = col;
 			return QString();
-		});
+		}, CVA_PICTURE, CVF_LOCK);
 	yn("folder.write", "GENERAL folder.write", "Write to folders used as disks", []() -> double {return conf.fold.rw;},
 		[](double v) {
 			if (conf.fold.rw && !v) {

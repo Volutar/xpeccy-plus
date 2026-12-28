@@ -1565,13 +1565,17 @@ void SetupWin::okay() {
 	reject();
 }
 
+static QIcon colorIcon(const QColor& col) {
+	QPixmap pxm(16, 16);
+	pxm.fill(col);
+	return QIcon(pxm);
+}
+
 void setToolButtonColor(QToolButton* tb, QString nm, QString dc) {
 	QColor col = conf.pal[nm];
 	if (!col.isValid()) col = dc;
 	if (!col.isValid()) col = QColor(0,0,0,0);	// transparent
-	QPixmap pxm(16,16);
-	pxm.fill(col);
-	tb->setIcon(QIcon(pxm));
+	tb->setIcon(colorIcon(col));
 	tb->setProperty("colorName", nm);
 	tb->setProperty("defaultColor", dc);
 }
@@ -2437,6 +2441,8 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	noflicMode = ui.cbNoflicMode->currentIndex();
 	noflicAhead = ui.cbNoflicAhead->isChecked() ? 1 : 0;
 	noflicGamma = ui.sbNoflicGamma->value();
+	const bool bootNew = (conf.bootColor != bootColor);
+	conf.bootColor = bootColor;
 	int greyWas = greyScale;
 	vid_set_grey(ui.grayscale->isChecked() ? 1 : 0);
 //	scanlines = ui.cbScanlines->isChecked() ? 1 : 0;
@@ -2466,7 +2472,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	palPending.clear();
 	if (palNew) loadPalette();
 	palButtons();
-	if (palNew || (greyScale != greyWas)) emit s_palette();
+	if (palNew || (greyScale != greyWas) || bootNew) emit s_palette();
 // sound
 	conf.snd.enabled = chkSndOn->isChecked() ? 1 : 0;
 	conf.snd.vol.dc = chkLowCut->isChecked() ? 1 : 0;
@@ -2526,7 +2532,6 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now
 // flp
 	conf.boot = getRFIData(cbBoot);
-	conf.bootColor = bootColor;
 	conf.bootFile = bootFile.toUtf8().constData();
 	boot_apply_options();
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
@@ -3070,8 +3075,8 @@ void SetupWin::buildDevices() {
 	cbBoot->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 	bootBtn = new QToolButton;
 	connect(bootBtn, &QToolButton::released, this, &SetupWin::pickBoot);
-	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showBoot();});
-	disk.field(tr("Disk with no boot file"), fieldPair(cbBoot, bootBtn, false), tr("A disk with one program starts it, unless Off"));
+	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::showBoot);
+	disk.field(tr("Disk with no boot file"), fieldPair(cbBoot, bootBtn, false), tr("Starts a disk's only program, unless Off"));
 	// how many drives are on the cable, and what each is; the disk in one is
 	// the Drives menu's
 	drvCountBox = new QComboBox;
@@ -4431,13 +4436,11 @@ void SetupWin::showBoot() {
 	const int kind = getRFIData(cbBoot);
 	bootBtn->setVisible(kind != TDB_OFF);
 	if (kind == TDB_MENU) {
-		QPixmap pxm(16, 16);
-		pxm.fill(bootColor);
-		bootBtn->setIcon(QIcon(pxm));
+		bootBtn->setIcon(colorIcon(bootColor));
 		bootBtn->setToolTip(tr("Menu color"));
 	} else {
 		bootBtn->setIcon(QIcon(":/images/fileopen.png"));
-		bootBtn->setToolTip(tr("Pick a boot file: Hobeta, BASIC, up to 32 sectors"));
+		bootBtn->setToolTip(tr("Boot file (BASIC in Hobeta, up to 32 sectors)"));
 	}
 }
 

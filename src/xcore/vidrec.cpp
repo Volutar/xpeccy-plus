@@ -1048,7 +1048,7 @@ static void grab_picture(Computer* comp, vrJob* job) {
 		if ((x0 >= dx) && (y0 >= top) && (x0 + 512 <= dx + cw) && (y0 + 192 <= top + ch)) {
 			job->textX = x0;
 			job->textY = y0;
-			job->textFrame = comp->frmCount - 1;
+			job->textFrame = frame_number(comp);
 			job->textAlways = (conf.vid.smallText == STXT_ALWAYS);
 			if (layered) stxt_mask_cut(job->textMask, vid_mask_of(bufimg), bytesPerLine / 4, vid->bord.x * 2, vid->bord.y);
 			stxt_mask_add(job->textMask, frame_mix_cells());

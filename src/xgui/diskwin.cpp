@@ -176,15 +176,10 @@ static unsigned char* trd_sys(Floppy* flp, unsigned char* buf) {
 	return diskGetSectorData(flp, 0, 9, buf, 256) ? buf : NULL;
 }
 
-// The disk's own name. TR-DOS keeps 8 bytes for it, but prints the 3 after them
-// as well, and some disks use all 11.
-static QString trd_label(const unsigned char* sys) {
-	QString res;
-	for (int i = 0xf5; i < 0x100; i++) {
-		if (sys[i] == 0) break;
-		res.append(((sys[i] > 0x1f) && (sys[i] < 0x7f)) ? QChar(sys[i]) : QChar('?'));
-	}
-	return res.trimmed();
+static QString trd_name(const unsigned char* sys) {
+	char buf[12];
+	trd_label(sys, buf);
+	return QString::fromLatin1(buf);
 }
 
 // all a drive shows: what is in it and its catalog, so a change to either is seen
@@ -215,7 +210,7 @@ QString xDiskWin::driveName(int drv) {
 	Floppy* flp = conf.zx->dif->flp[drv];
 	QString nam;
 	unsigned char buf[256];
-	if (trd_sys(flp, buf)) nam = trd_label(buf).replace("&", "&&");
+	if (trd_sys(flp, buf)) nam = trd_name(buf).replace("&", "&&");
 	if (nam.isEmpty()) nam = drive_media(flp->path, flp->insert);
 	nam = QFontMetrics(tabs->font()).elidedText(nam, Qt::ElideMiddle, 160);
 	return (flp->insert && flp->changed) ? nam + " *" : nam;
@@ -359,7 +354,7 @@ void xDiskWin::fillTRD(Floppy* flp, const unsigned char* buf, QStringList& txt) 
 		rowTrks.append(trks);
 	}
 	list->setRows(trdHeads, 2, lst);
-	QString lab = trd_label(buf);
+	QString lab = trd_name(buf);
 	if (!lab.isEmpty()) txt.append(QString("\"%0\"").arg(lab));
 	txt.append(QString("%0 files, %1 deleted").arg(lst.size()).arg(buf[0xf4]));
 	txt.append(QString("%0 sectors free").arg(buf[0xe5] | (buf[0xe6] << 8)));

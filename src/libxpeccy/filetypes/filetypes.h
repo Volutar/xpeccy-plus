@@ -305,6 +305,7 @@ void rzx_rec_in(Computer*, int);
 void rzx_rec_step(Computer*, int t);
 void rzx_rec_touch(void);		// the machine changed from outside: a join before the next opcode
 extern int rzx_rec_touched;
+void rzx_rec_stand(Computer*);		// nothing of it since its last snapshot counts
 int rzx_rec_frames(Computer*);
 int rzx_rec_joins(Computer*);
 // what has been recorded, copied out to be written while the machine runs on
@@ -437,6 +438,7 @@ int scl_read(Floppy*, const char*);
 int saveSCL(Computer*,const char*,int);
 
 int loadTRD(Computer*,const char*,int);
+void trd_label(const unsigned char* sys, char* dst);	// the disk's name in sector 9 of track 0, 11 letters and a 0 at most
 int trd_read(Floppy*, const char*);
 int trd_read_from(Floppy*, FILE*, const char* name);
 unsigned char* trd_build(Floppy*, size_t* len);	// the .trd file in memory, malloc'd; NULL: a sector it needs is not there

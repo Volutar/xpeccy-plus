@@ -1871,8 +1871,11 @@ void loadConfig() {
 					if ((pnam == "addboot") && !arg.b) conf.boot = TDB_OFF;	// before the list; yes was the default
 					if (pnam == "boot") conf.boot = rec_id(boot_name, pval, TDB_MENU);
 					if (pnam == "boot.file") conf.bootFile = pval;
-					if (pnam == "boot.color") bootMenu = true;
-					if ((pnam == "boot.color") && QColor(pval.c_str()).isValid()) conf.bootColor = QColor(pval.c_str());
+					if (pnam == "boot.color") {
+						const QColor col(pval.c_str());
+						if (col.isValid()) conf.bootColor = col;
+						bootMenu = true;
+					}
 					if (pnam == "autorun") conf.autorun = autorun_of(pval);
 					if (pnam == "exit.confirm") conf.confexit = arg.b;
 					if (pnam == "single.instance") conf.single = arg.b;
@@ -1929,7 +1932,7 @@ void loadConfig() {
 			}
 		}
 	}
-	if (!bootMenu && (conf.boot == TDB_FILE)) conf.boot = TDB_MENU;	// the default before it
+	if (!bootMenu && (conf.boot == TDB_FILE)) conf.boot = TDB_MENU;	// a nightly from before the menu wrote its default
 	hotkeys_load_end();
 	padLogSdl();
 	padLoadControllerDb();		// before the pads open, it decides their layout

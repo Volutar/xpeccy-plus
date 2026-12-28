@@ -8,8 +8,8 @@
 // of its file by #3D13), at most to the end of a command that failed or the start of the next.
 // Never with an RZX playing: it holds what its machine did.
 // For the file menu the RET of #18AA goes to itself until there is a pick: the program holds the
-// machine there between two steps. The name and zeros left at #5CDD say the same to a machine
-// loaded from a snapshot made meanwhile.
+// machine there between two steps, and a recording stands. The name and zeros left at #5CDD, which
+// no file has, say the same to a machine loaded from a snapshot made meanwhile.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,7 +134,7 @@ static int tdb_name_len(const unsigned char* name) {
 }
 
 // The disk's one BASIC program that can be run by its name. 0: none or more
-static int tdb_only_program(Floppy* flp, tdbFile* dst) {
+static int tdb_only_program(Floppy* flp, unsigned char* name) {
 	TRFile cat[128];
 	int cnt = diskGetTRCatalog(flp, cat);
 	int res = -1;
@@ -144,8 +144,7 @@ static int tdb_only_program(Floppy* flp, tdbFile* dst) {
 		res = i;
 	}
 	if ((res < 0) || !tdb_name_len(cat[res].name)) return 0;
-	memcpy(dst->name, &cat[res], 9);
-	dst->magic = 0;
+	memcpy(name, &cat[res], 9);
 	return 1;
 }
 
@@ -180,29 +179,18 @@ int tdb_files(Floppy* flp, tdbFile* dst, int all) {
 	return n;
 }
 
-void tdb_label(Floppy* flp, char* dst) {
-	unsigned char sec[256];
-	memset(dst, 0, 9);
-	if (diskGetSectorData(flp, 0, 9, sec, 256)) memcpy(dst, sec + 0xf5, 8);
-	for (int i = 7; (i >= 0) && ((unsigned char)dst[i] <= ' '); i--) dst[i] = 0;
-}
-
-static int tdb_magic_there(Floppy* flp, const unsigned char* name) {
-	TRFile cat[128];
-	int cnt = diskGetTRCatalog(flp, cat);
-	for (int i = 0; i < cnt; i++)
-		if (!memcmp(&cat[i], name, 9)) return tdb_is_magic(&cat[i]);
-	return 0;
+static int tdb_may_ask(void) {
+	return (tdb_kind == TDB_MENU) && !tdb_in_session();
 }
 
 int tdb_held(Computer* comp) {
-	return (comp->dif->bootAsk == TDB_ASK_HOLD) && !comp->dif->bootPick
+	return (comp->dif->bootAsk == TDB_ASK_HOLD) && !comp->dif->bootPick && tdb_may_ask() && !comp->rzx.play
 		&& comp->flgDOS && (comp->cpu->regPC == 0x18aa);	// not where the Debugger has taken it
 }
 
 void tdb_pick(Computer* comp, const tdbFile* f) {
 	DiskIF* dif = comp->dif;
-	dif->bootPick = f ? TDB_PICK_FILE : TDB_PICK_LEAVE;
+	dif->bootPick = !f ? TDB_PICK_LEAVE : f->magic ? TDB_PICK_MAGIC : TDB_PICK_FILE;
 	if (f) memcpy(dif->bootName, f->name, 9);
 }
 
@@ -228,11 +216,10 @@ static void tdb_ret_to(Computer* comp, int adr) {
 	tdb_wrw(comp, comp->cpu->regSP, adr);
 }
 
-// The fetches of tdb_command(), while a boot file is shown alone: a loop on a trapped page runs
-// slower, and the 48K's BEEPER is on one of the two
+// Only while a boot file is shown: a trapped page runs slower, and the 48K's BEEPER is on #03
 static void tdb_arm_end(Computer* comp, int on) {
-	mem_set_m1trap(comp->mem, 0x01, M1T_TRDOS, on);
-	mem_set_m1trap(comp->mem, 0x03, M1T_TRDOS, on);
+	mem_set_m1trap(comp->mem, 0x01d3 >> 8, M1T_TRDOS, on);
+	mem_set_m1trap(comp->mem, 0x030a >> 8, M1T_TRDOS, on);
 }
 
 static int tdb_plant_boot(Computer* comp) {
@@ -246,12 +233,12 @@ static int tdb_plant_boot(Computer* comp) {
 	int len = buf[9] | (buf[10] << 8);
 	int last = (len + 4) >> 8;
 	int twice = (last > ((len - 1) >> 8)) ? last : -1;
-	tdb_arm_end(comp, 1);
 	int place = flp_boot_show(flp, buf + HOB_HEAD_SIZE, secs, twice, dside);
 	if (place < 0) {
 		if (!x_runahead) xlog(XLG_FILE, XLL_WARN, "boot file: no place for its %i sectors beside this disk", secs);
 		return 0;
 	}
+	tdb_arm_end(comp, 1);
 	for (int i = 0; i < 13; i++)
 		tdb_wr(comp, TRV_NAME + i, buf[i]);
 	tdb_wr(comp, TRV_NAME + 13, secs);
@@ -293,15 +280,10 @@ static int tdb_plant_line(Computer* comp, const unsigned char* name, int magic) 
 	return 1;
 }
 
-// what a machine held for the menu keeps at #5CDD: no file has zeros after its name
 static int tdb_marked(Computer* comp) {
 	for (int i = 0; i < 16; i++)
 		if ((memRd(comp->mem, TRV_NAME + i) & 0xff) != ((i < 9) ? "boot    B"[i] : 0)) return 0;
 	return 1;
-}
-
-static int tdb_may_ask(void) {
-	return (tdb_kind == TDB_MENU) && !tdb_in_session();
 }
 
 // 1: the machine waits for a pick
@@ -329,15 +311,15 @@ static void tdb_found(Computer* comp) {
 		return;
 	}
 	if (!dif->bootAsk && !tdb_marked(comp)) return;
-	tdbFile f;
+	if ((dif->bootAsk == TDB_ASK_HOLD) && !x_runahead) rzx_rec_stand(comp);
+	unsigned char name[9];
 	int ok = 0;
 	if ((dif->bootAsk == TDB_ASK_HOLD) && dif->bootPick) {
-		int magic = (dif->bootName[8] == 'C') && tdb_magic_there(dif->fdc->flp, dif->bootName);
-		ok = (dif->bootPick == TDB_PICK_FILE) && tdb_plant_line(comp, dif->bootName, magic);
+		ok = (dif->bootPick != TDB_PICK_LEAVE) && tdb_plant_line(comp, dif->bootName, dif->bootPick == TDB_PICK_MAGIC);
 	} else if ((dif->bootAsk == TDB_ASK_HOLD) && tdb_ask(comp)) {
 		return;			// held already: the disk is not read again at every step
-	} else if (tdb_only_program(dif->fdc->flp, &f)) {
-		ok = tdb_plant_line(comp, f.name, 0) || tdb_plant_boot(comp);
+	} else if (tdb_only_program(dif->fdc->flp, name)) {
+		ok = tdb_plant_line(comp, name, 0) || tdb_plant_boot(comp);
 	} else if (tdb_ask(comp)) {
 		return;
 	} else if ((tdb_kind == TDB_FILE) || tdb_in_session()) {

@@ -9,11 +9,11 @@
 #include "autostart.h"
 #include "gamepad.h"
 #include "log.h"
-#include "npsync.h"
 #include "pacing.h"
 #include "rewind.h"
 #include "sound.h"
 #include "../ethread.h"
+#include "../libxpeccy/filetypes/filetypes.h"
 #include "../libxpeccy/trdosboot.h"
 
 // a letter's columns, bit 0 the top, for codes 32 to 127: the usual 5x7 of LCD modules
@@ -63,15 +63,25 @@ struct bmRgb {
 	int r, g, b;
 };
 
+// what the picture is made of besides the list and the machine's own
+struct bmLook {
+	int x, y, w, h, k;	// the panel, dots; lines a dot takes
+	int sl, st;		// ...in the screen
+	int cx, cy, sx;		// the cursor and the scroll
+	int cur, first, grey;
+	unsigned color;
+};
+
 static struct {
 	Computer* comp = nullptr;	// null: closed
-	unsigned gen = 0;		// the disk, and what has been written to any
+	unsigned gen = 0;		// the disk, and what has been written to it
 	unsigned writes = 0;
 	tdbFile list[128];
 	int n = 0;
 	bool all = false;		// code files too
-	char title[9];
+	char title[12];
 	int cols = 1, rows = 1;		// columns seen, files in each
+	int total = 1;			// columns
 	int cur = 0;
 	int first = 0;			// the first column seen
 	double x = 0, y = 0, sx = 0;		// the cursor among all the files, and what is scrolled off, dots
@@ -87,6 +97,8 @@ static struct {
 	int swaps = -1;			// bufSwaps of the picture with the menu
 	long long tick = 0;		// the machine's time under it: a snapshot loaded moves it
 	std::vector<unsigned char> under;	// the machine's own
+	bmLook drawn;
+	bool stale = true;		// the list or the machine's own is not the one drawn
 	std::vector<uint8_t> cells;	// the screen's, 32 a row: 1 where the menu is
 } bm;
 
@@ -99,8 +111,7 @@ const std::vector<uint8_t>* bootmenu_cells() {
 }
 
 static bool bm_allowed(Computer* comp) {
-	return tdb_held(comp) && (tdb_kind == TDB_MENU) && !np_active() && !np_sync_on() && !comp->rzx.play
-		&& !(rewind_wanted() && conf.emu.rewind.on);
+	return tdb_held(comp) && !(rewind_wanted() && conf.emu.rewind.on);
 }
 
 static Floppy* bm_drive(Computer* comp) {
@@ -183,35 +194,40 @@ static bool bm_read(Computer* comp) {
 	Floppy* flp = bm_drive(comp);
 	tdbFile was = {};
 	if (bm.n > 0) was = bm.list[bm.cur];
+	const bool other = (bm.gen != flp->gen);
 	bm.gen = flp->gen;
-	bm.writes = x_media_writes;
+	bm.writes = flp->writes;
+	bm.stale = true;
 	bm.n = tdb_files(flp, bm.list, bm.all);
 	if (bm.n < 1) return false;
-	tdb_label(flp, bm.title);
+	unsigned char sys[256];
+	bm.title[0] = 0;
+	if (diskGetSectorData(flp, 0, 9, sys, 256)) trd_label(sys, bm.title);
 	if (!bm.title[0]) strcpy(bm.title, "TR-DOS");
 	const int need = (bm.n + BM_ROWS - 1) / BM_ROWS;
 	bm.cols = std::min(need, BM_COLS);
 	bm.rows = (need > BM_COLS) ? BM_ROWS : (bm.n + bm.cols - 1) / bm.cols;
+	bm.total = (bm.n + bm.rows - 1) / bm.rows;
 	bm.first = 0;
-	int cur = 0;
+	int cur = -1;
 	for (int i = 0; i < bm.n; i++)
 		if (!memcmp(bm.list[i].name, was.name, sizeof(was.name))) cur = i;
+	if ((bm.done == BM_PICK) && (other || (cur < 0))) bm.done = 0;	// picked in another list
 	bm_go(cur, false);
 	return true;
 }
 
 static void bm_step(int key) {
-	const int cols = (bm.n + bm.rows - 1) / bm.rows;
 	const int col = bm.cur / bm.rows;
 	switch (key) {
 		case BM_UP: bm_go((bm.cur > 0) ? bm.cur - 1 : bm.n - 1); break;
 		case BM_DOWN: bm_go((bm.cur < bm.n - 1) ? bm.cur + 1 : 0); break;
 		case BM_LEFT: if (col > 0) bm_go(bm.cur - bm.rows); break;
-		case BM_RIGHT: if (col < cols - 1) bm_go(bm.cur + bm.rows); break;
+		case BM_RIGHT: if (col < bm.total - 1) bm_go(bm.cur + bm.rows); break;
 	}
 }
 
-// 0: there was a pick
+// false: a pick was made
 static bool bm_look(Computer* comp) {
 	int dx, dy;
 	if (comp->keyb->cbWait) kbd_combo_sync(comp->keyb, comp->vid->nsPerFrame);	// a cursor key's second contact
@@ -226,17 +242,18 @@ static bool bm_look(Computer* comp) {
 		return false;
 	}
 	bm.done = (down & BM_LEAVE) ? BM_LEAVE : (down & BM_PICK);
-	if (bm.done) return true;
+	if (bm.done) {
+		bm.keys = keys;
+		return true;
+	}
 	if (down & BM_ALL) {
 		bm.all = !bm.all;
 		bm_read(comp);
 	}
 	int go = down & move;
-	if (go) {
+	if (go || ((keys ^ bm.keys) & move)) {
 		bm.wait = BM_HOLD;
-	} else if (!(keys & move) || ((keys ^ bm.keys) & move)) {
-		bm.wait = BM_HOLD;
-	} else if (--bm.wait <= 0) {
+	} else if ((keys & move) && (--bm.wait <= 0)) {
 		bm.wait = BM_REPEAT;
 		go = keys & move;
 	}
@@ -267,7 +284,7 @@ static bmRgb bm_mix(bmRgb a, bmRgb b, double k) {
 }
 
 static int bm_luma(bmRgb c) {
-	return (c.r * 77 + c.g * 150 + c.b * 29) >> 8;
+	return (c.r * 76 + c.g * 148 + c.b * 30) >> 8;		// the core's
 }
 
 static bmRgb bm_hsv(double h, double s, double v) {
@@ -285,7 +302,6 @@ struct bmCanvas {
 		return {p[0], p[1], p[2]};
 	}
 	void put(int x, int y, bmRgb c) const {
-		if (greyScale) c.r = c.g = c.b = bm_luma(c);
 		for (int j = 0; j < k; j++) {
 			unsigned char* p = img + (y * k + j) * line + x * 8;
 			p[0] = p[4] = c.r;
@@ -304,33 +320,51 @@ struct bmCanvas {
 	}
 };
 
-static void bm_draw(Computer* comp) {
+static bmLook bm_now(Computer* comp) {
 	const Video* vid = comp->vid;
-	QColor col = conf.bootColor.isValid() ? conf.bootColor : QColor(BOOTMENU_COLOR);
+	bmLook l;
+	l.w = bm.cols * BM_COL + 8;
+	l.h = bm.rows * BM_ROW + 24;
+	l.k = vid->linedbl ? 2 : 1;
+	l.x = std::max(0, vid->bord.x + (vid->scrn.x - l.w) / 2);
+	l.y = std::max(0, vid->bord.y + (vid->scrn.y - l.h) / 2);
+	if ((l.x + l.w > vid->full.x) || (l.y + l.h > vid->full.y)) l.w = 0;	// no room
+	l.sl = l.x - vid->bord.x;
+	l.st = l.y - vid->bord.y;
+	l.sx = (int)lround(bm.sx);
+	l.cx = l.x + 4 + (int)lround(bm.x) - l.sx;
+	l.cy = l.y + BM_TOP + (int)lround(bm.y);
+	l.cur = bm.cur;
+	l.first = bm.first;
+	l.grey = greyScale;
+	l.color = conf.bootColor.rgb();
+	return l;
+}
+
+static void bm_draw(const bmLook& l) {
+	const QColor col(l.color);
 	const double h = std::max(col.hsvHueF(), decltype(col.hsvHueF())(0));	// -1: a grey
 	const double s = col.hsvSaturationF();
 	const double v = col.valueF();
-	const bmRgb cursor = {col.red(), col.green(), col.blue()};
-	const bmRgb panel = bm_hsv(h, s * 1.33, v * 0.376);
-	const bmRgb edge = bm_hsv(h, s * 0.67, 1.0);
-	const bmRgb ink = {236, 242, 255};
-	const bmRgb picked = (bm_luma(cursor) > 150) ? bm_mix(panel, {0, 0, 0}, 0.5) : ink;
+	bmRgb cursor = {col.red(), col.green(), col.blue()};
+	bmRgb panel = bm_hsv(h, s * 1.33, v * 0.376);
+	bmRgb edge = bm_hsv(h, s * 0.67, 1.0);
+	bmRgb ink = {236, 242, 255};
+	bmRgb picked = (bm_luma(cursor) > 150) ? bm_mix(panel, {0, 0, 0}, 0.5) : ink;
+	if (l.grey)
+		for (bmRgb* c : {&cursor, &panel, &edge, &ink, &picked}) c->r = c->g = c->b = bm_luma(*c);
 
-	const int w = bm.cols * BM_COL + 8;
-	const int ht = bm.rows * BM_ROW + 24;
+	const int x = l.x, y = l.y, w = l.w, ht = l.h;
+	bm.cells.assign(32 * 24, 0);
+	if (!w) return;
+	for (int i = 0; i < 32 * 24; i++) {
+		const int cx = (i & 31) * 8, cy = (i >> 5) * 8;
+		bm.cells[i] = (cx + 8 > l.sl) && (cx < l.sl + w) && (cy + 8 > l.st) && (cy < l.st + ht);
+	}
 	bmCanvas cv;
 	cv.img = bufimg;
 	cv.line = bytesPerLine;
-	cv.k = vid->linedbl ? 2 : 1;
-	const int x = std::max(0, vid->bord.x + (vid->scrn.x - w) / 2);
-	const int y = std::max(0, vid->bord.y + (vid->scrn.y - ht) / 2);
-	if ((x + w > vid->full.x) || (y + ht > vid->full.y)) return;
-	const int sl = x - vid->bord.x, st = y - vid->bord.y;
-	bm.cells.assign(32 * 24, 0);
-	for (int i = 0; i < 32 * 24; i++) {
-		const int cx = (i & 31) * 8, cy = (i >> 5) * 8;
-		bm.cells[i] = (cx + 8 > sl) && (cx < sl + w) && (cy + 8 > st) && (cy < st + ht);
-	}
+	cv.k = l.k;
 	for (int j = y; j < y + ht; j++) {
 		for (int i = x; i < x + w; i++) {
 			const bool out = (i == x) || (i == x + w - 1) || (j == y) || (j == y + ht - 1);
@@ -341,20 +375,16 @@ static void bm_draw(Computer* comp) {
 	cv.x1 = x + w - 4;
 	for (int i = x + 5; i < x + w - 5; i++)
 		cv.put(i, y + 14, bm_mix(panel, edge, 0.45));
-	cv.text(x + 10, y + 4, bm.title, 8, edge);
-	const int cols = (bm.n + bm.rows - 1) / bm.rows;
-	if (bm.first > 0) cv.text(x + w - 22, y + 4, "<", 1, edge);
-	if (bm.first + bm.cols < cols) cv.text(x + w - 14, y + 4, ">", 1, edge);
-	const int sx = (int)lround(bm.sx);
-	const int cx = x + 4 + (int)lround(bm.x) - sx;
-	const int cy = y + BM_TOP + (int)lround(bm.y);
-	for (int j = cy; j < cy + BM_ROW; j++)
-		for (int i = std::max(cx, cv.x0); i < std::min(cx + BM_COL, cv.x1); i++)
+	cv.text(x + 10, y + 4, bm.title, (w - 14) / BM_LETTER, edge);
+	if (l.first > 0) cv.text(x + w - 22, y + 4, "<", 1, edge);
+	if (l.first + bm.cols < bm.total) cv.text(x + w - 14, y + 4, ">", 1, edge);
+	for (int j = l.cy; j < l.cy + BM_ROW; j++)
+		for (int i = std::max(l.cx, cv.x0); i < std::min(l.cx + BM_COL, cv.x1); i++)
 			cv.put(i, j, bm_mix(cv.get(i, j), cursor, 0.9));
 	for (int i = 0; i < bm.n; i++) {
-		const int tx = x + 10 + (i / bm.rows) * BM_COL - sx;
+		const int tx = x + 10 + (i / bm.rows) * BM_COL - l.sx;
 		if ((tx + BM_COL < x) || (tx > x + w)) continue;
-		cv.text(tx, y + BM_TOP + 1 + (i % bm.rows) * BM_ROW, (const char*)bm.list[i].name, 8, (i == bm.cur) ? picked : ink);
+		cv.text(tx, y + BM_TOP + 1 + (i % bm.rows) * BM_ROW, (const char*)bm.list[i].name, 8, (i == l.cur) ? picked : ink);
 	}
 }
 
@@ -365,9 +395,13 @@ static void bm_drawn(Computer* comp, void*) {
 // the machine's next picture under the menu, the machine as it was; also after someone else drew
 static void bm_under(Computer* comp, void (*prep)(Computer*, void*) = bm_drawn) {
 	const int size = vid_raster_bytes(comp->vid);
-	// not possible, with a tape on: the last one is there, unless the menu is in it already
-	const bool own = (bufSwaps == bm.swaps) && ((int)bm.under.size() == size);
-	if (emu_draw_ahead(comp, prep, nullptr) || !own) bm.under.assign(bufimg, bufimg + size);
+	Video* vid = comp->vid;
+	const int nodraw = vid->nodraw, nodrawNext = vid->nodrawNext;	// not in the state
+	const int drawn = emu_draw_ahead(comp, prep, nullptr);
+	vid->nodraw = nodraw;
+	vid->nodrawNext = nodrawNext;
+	// not possible, with a tape on: the last one, and bufimg only before the menu is in it
+	if (drawn || ((int)bm.under.size() != size)) bm.under.assign(bufimg, bufimg + size);
 	bm.tick = comp->tickTotal;
 }
 
@@ -375,9 +409,19 @@ static bool bm_fits(Computer* comp) {
 	return (bufSwaps == bm.swaps) && (comp->tickTotal == bm.tick) && ((int)bm.under.size() == vid_raster_bytes(comp->vid));
 }
 
-static void bm_picture(Computer* comp) {
-	if (!bm_fits(comp)) bm_under(comp);
+static void bm_compose(const bmLook& l) {
 	memcpy(bufimg, bm.under.data(), bm.under.size());
+	bm_draw(l);
+	bm.drawn = l;
+	bm.stale = false;
+}
+
+// A new picture each time, mostly the same one: the looks go by its number
+static void bm_picture(Computer* comp) {
+	if (!bm_fits(comp)) {
+		bm_under(comp);
+		bm.stale = true;
+	}
 	if (bm.slide > 0) {
 		double x, y, sx;
 		bm_target(&x, &y, &sx);
@@ -387,15 +431,15 @@ static void bm_picture(Computer* comp) {
 		bm.y = y + (bm.y0 - y) * left;
 		bm.sx = sx + (bm.sx0 - sx) * left;
 	}
-	bm_draw(comp);
+	const bmLook l = bm_now(comp);
+	if (bm.stale || memcmp(&l, &bm.drawn, sizeof(l))) bm_compose(l);
 	bm.swaps = ++bufSwaps;
 }
 
 bool bootmenu_redraw(Computer* comp, void (*prep)(Computer*, void*)) {
 	if ((bm.comp != comp) || !bm_allowed(comp)) return false;	// a pause closes no menu
 	bm_under(comp, prep);
-	memcpy(bufimg, bm.under.data(), bm.under.size());
-	bm_draw(comp);
+	bm_compose(bm_now(comp));
 	bm.swaps = bufSwaps;
 	return true;
 }
@@ -411,6 +455,8 @@ void bootmenu_open(Computer* comp) {
 	if (bm.comp || !bm_allowed(comp) || autostart_busy()) return;
 	bm.n = 0;
 	bm.all = false;
+	bm.done = 0;
+	bm.under.clear();
 	if (!bm_read(comp)) {
 		tdb_pick(comp, nullptr);	// the disk was taken out or changed meanwhile
 		return;
@@ -418,7 +464,6 @@ void bootmenu_open(Computer* comp) {
 	bm.comp = comp;
 	bm.keys = bm_input(comp);		// the Enter of RUN is still down
 	bm.wait = BM_HOLD;
-	bm.done = 0;
 	bm_mouse_here(comp);
 	bm.smp = 0;
 	bm.at = 0;
@@ -433,10 +478,9 @@ int bootmenu_play(Computer* comp, bool each) {
 		return 0;
 	}
 	const long long now = paceClockNs();
-	if (each) {
-	} else if (conf.emu.fast) {		// fast forward: at the machine's pace all the same
+	if (!each && conf.emu.fast) {		// fast forward: at the machine's pace all the same
 		if (now - bm.at < comp->vid->nsPerFrame) return 1;
-	} else {
+	} else if (!each) {
 		if (bm.smp-- > 0) {
 			snd_put(sndPair());
 			return 1;
@@ -444,7 +488,7 @@ int bootmenu_play(Computer* comp, bool each) {
 		bm.smp += conf.snd.rate / comp_fps(comp);
 	}
 	bm.at = now;
-	if ((bm_drive(comp)->gen != bm.gen) || (x_media_writes != bm.writes)) {
+	if ((bm_drive(comp)->gen != bm.gen) || (bm_drive(comp)->writes != bm.writes)) {
 		if (!bm_read(comp)) {
 			tdb_pick(comp, nullptr);
 			bm_close(comp);

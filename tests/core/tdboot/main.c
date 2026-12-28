@@ -611,9 +611,9 @@ static int picked(const char* ext, int all, int file) {
 	}
 	tdb_pick(comp, (file < 0) ? NULL : &list[file]);
 	run_frames(comp, 1);
-	if (tdb_held(comp) || comp->dif->bootAsk) failures++;
+	int done = !tdb_held(comp) && !comp->dif->bootAsk;
 	wait_mark(comp);
-	int res = mark(comp);
+	int res = done ? mark(comp) : -2;
 	compDestroy(comp);
 	return res;
 }
@@ -654,6 +654,55 @@ static void menus(void) {
 	comp = menu("BB", 1);
 	is("a session: the built-in boot", mark(comp), BUILTIN);
 	tdb_session = NULL;
+	compDestroy(comp);
+}
+
+// A recording made while the machine goes round with no menu over it (a rewind asked for, an
+// autostart typing): played, it comes to the same end
+static void recorded(void) {
+	char path[4200];
+	snprintf(path, sizeof(path), "%s.rzx", hob);
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_MENU;
+	memWr(comp->mem, MARK, 0);
+	int err = rzx_rec_start(comp);
+	type(comp, "r");
+	run_frames(comp, 50);
+	tdbFile list[128];
+	int there = tdb_held(comp) && (tdb_files(flp, list, 0) == 2);
+	int at = rzx_rec_frames(comp);
+	if (there) tdb_pick(comp, &list[1]);
+	wait_mark(comp);
+	run_frames(comp, 5);
+	there = there && (err == ERR_OK) && (mark(comp) == 2);
+	rzxRecImage* img = rzx_rec_take(comp);
+	rzx_rec_stop(comp);
+	err = rzx_rec_image_write(img, path, "tdboot", 1, 0, NULL, 0);
+	rzx_rec_image_free(img);
+	compDestroy(comp);
+	comp = machine();
+	check("recorded", there && (err == ERR_OK) && (loadRZX(comp, path, 0) == ERR_OK));
+	remove(path);
+	comp->rzx.start = 0;
+	comp->rzx.play = 1;
+	comp->rzx.fCount = 0;
+	comp->rzx.fCurrent = 0;
+	rewind(comp->rzx.file);
+	rzxGetFrame(comp);
+	comp->rzx.noint = 0;
+	int last = 0;
+	for (int i = 0; (i < 30000000) && comp->rzx.play; i++) {
+		if (mark(comp) != 2) last = comp->rzx.fCurrent;
+		compExec(comp);
+	}
+	check("  played to its end", !comp->rzx.overio && (mark(comp) == 2) && (last >= at));
+	if (comp->rzx.overio) fprintf(stderr, "over at %i of %i, held to %i\n", comp->rzx.fCurrent, comp->rzx.fTotal, at);
 	compDestroy(comp);
 }
 
@@ -778,6 +827,7 @@ int main(int ac, char** av) {
 		runs();
 		lines();
 		menus();
+		recorded();
 		magic();
 	}
 	dosrom = roms[0];

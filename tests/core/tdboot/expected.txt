@@ -49,6 +49,8 @@
   one program: no menu: 1: ok
   an empty disk: no menu: ok
   a session: the built-in boot: 99: ok
+  recorded: ok
+    played to its end: ok
 == magic-trdos.rom
   saved, one file listed: 3: ok
     held: ok
@@ -104,6 +106,8 @@
   one program: no menu: 1: ok
   an empty disk: no menu: ok
   a session: the built-in boot: 99: ok
+  recorded: ok
+    played to its end: ok
 == magic-trdos504t.rom
   saved, one file listed: 3: ok
     held: ok

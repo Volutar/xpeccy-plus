@@ -90,6 +90,17 @@ int trd_write(Floppy* flp, const char* name) {
 	return img ? disk_save_img(flp, name, img, len) : ERR_TRD_SNF;
 }
 
+// TR-DOS keeps 8 bytes for the name, but prints the 3 after them as well, and some disks use all 11
+void trd_label(const unsigned char* sys, char* dst) {
+	int n = 0;
+	for (int i = 0xf5; (i < 0x100) && sys[i]; i++) {
+		if (!n && (sys[i] == ' ')) continue;
+		dst[n++] = ((sys[i] > 0x1f) && (sys[i] < 0x7f)) ? sys[i] : '?';
+	}
+	while (n && (dst[n - 1] == ' ')) n--;
+	dst[n] = 0;
+}
+
 int saveTRD(Computer* comp, const char* name, int drv) {
 	return trd_write(comp->dif->flp[drv & 3], name);
 }

@@ -26,6 +26,7 @@ enum {
 enum {
 	TDB_PICK_NONE = 0,
 	TDB_PICK_FILE,
+	TDB_PICK_MAGIC,	// tdbFile.magic
 	TDB_PICK_LEAVE	// "No File(s)"
 };
 
@@ -45,7 +46,6 @@ void tdb_fetch(Computer*, int adr);				// an opcode fetch on an M1T_TRDOS page
 // The menu's side. A machine that is held raises flgBRK with no hit, each time it is run on with no pick
 int tdb_held(Computer*);
 int tdb_files(Floppy*, tdbFile* dst, int all);	// what can be started, 128 at most; all: code files beside programs
-void tdb_label(Floppy*, char* dst);		// the disk's, 8 letters and a 0; may be empty
 void tdb_pick(Computer*, const tdbFile*);	// NULL: leave
 
 #ifdef __cplusplus

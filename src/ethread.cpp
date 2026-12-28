@@ -105,10 +105,19 @@ static const std::vector<uint8_t>* lockedCells = &noCells;		// of the picture th
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
 
+// pictures made while the machine stood: the file menu's
+static int stoodFrames = 0;
+
+// The shown picture's: the machine's frame that has ended (it is counted by now), and on by those
+// made while it stood. A look, Crisp Text's hold and antiflicker take the same number for the same frame
+int frame_number(Computer* comp) {
+	return comp->frmCount - 1 + stoodFrames;
+}
+
 // PAL's carrier against the dots: locked (5/8 cycle a dot) on all but a 48K, whose crystals run free
 static void frame_nums(Computer* comp, xFrameNums* n) {
 	Video* vid = comp->vid;
-	n->frame = comp->frmCount - 1;		// the frame that has ended: it is counted by now
+	n->frame = frame_number(comp);
 	n->fullX = vid->full.x;
 	n->fullY = vid->full.y;
 	n->cutX = vid->lcut.x;
@@ -1098,17 +1107,19 @@ void xThread::emuCycle(Computer* comp) {
 	// step's conditions were asked there
 	if (comp->flgBRK)
 		takeHits(comp, &brkskip, false);
+	// a picture of what stands in for the machine, not its frame
+	auto standIn = [&]() {
+		conf.vid.fctime = paceClockNs();
+		conf.vid.fcount++;
+		vrec_frame(comp);
+		if (frame_hand_over(false)) emit s_frame();
+	};
 	while (!comp->flgBRK && conf.snd.fill && !finish && !conf.emu.pause) {
 		// the rewind history playing back stands in for the machine
 		if (rewinding) {
 			int rw = rewind_play(comp, &sndNsFixed);
 			if (rw) {
-				if (rw > 1) {
-					conf.vid.fctime = paceClockNs();
-					conf.vid.fcount++;
-					vrec_frame(comp);
-					if (frame_hand_over(false)) emit s_frame();	// the history's picture, not the machine's frame
-				}
+				if (rw > 1) standIn();
 				if (conf.snd.need <= 0) conf.snd.fill = 0;
 				continue;
 			}
@@ -1119,10 +1130,8 @@ void xThread::emuCycle(Computer* comp) {
 			int bt = bootmenu_play(comp, benchStop >= 0);
 			if (bt) {
 				if (bt > 1) {
-					conf.vid.fctime = paceClockNs();
-					conf.vid.fcount++;
-					vrec_frame(comp);
-					if (frame_hand_over(false)) emit s_frame();
+					stoodFrames++;
+					standIn();
 				}
 				if (conf.emu.fast || (benchStop >= 0) || (conf.snd.need <= 0)) conf.snd.fill = 0;
 				continue;
@@ -1395,8 +1404,7 @@ void xThread::run() {
 		// paused, fast mode is still set by whoever holds it: the next frame
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
-		if (!idle && bootmenu_on()) QThread::msleep(1);		// it waits for a key, at its own pace
-		if (npHeld && !idle && !finish) QThread::msleep(1);	// fast mode, held: no spin on the lock
+		if (!idle && !finish && (npHeld || bootmenu_on())) QThread::msleep(1);	// fast mode, held: no spin on the lock
 #if USEMUTEX
 		if (idle && !finish) {
 			emutex.lock();

@@ -479,6 +479,7 @@ const unsigned char* frame_prev_lock();	// paused: the frame before, for a look 
 const unsigned char* frame_shown_mask();	// Crisp Text's layer mask of the locked picture (video.h), null: none
 // Crisp Text's 8x8 cells where antiflicker mixed different shapes, their ink no letters; empty: none
 const std::vector<uint8_t>& frame_shown_cells();	// of the locked picture
+int frame_number(Computer*);			// bufimg's, for whoever tells frames apart by it
 std::vector<uint8_t> frame_mix_cells();		// of bufimg
 void frame_mix_back(int swaps);		// the picture of that bufSwaps is put back into bufimg
 struct xFrameNums;
