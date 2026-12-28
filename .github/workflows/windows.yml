@@ -138,8 +138,10 @@ jobs:
           path: build/pgo-set
           persist-credentials: false
 
-      # make-dist -Manual runs tools/manual.py with the python found first
+      # make-dist -Manual runs tools/manual.py with the python found first. A release's
+      # only: a dev build opens the manual on the web
       - name: Install the manual's tools
+        if: inputs.release
         run: |
           python -m venv "$env:RUNNER_TEMP\docs"
           & "$env:RUNNER_TEMP\docs\Scripts\python.exe" -m pip install --disable-pip-version-check -r docs\manual\requirements.txt
@@ -153,13 +155,12 @@ jobs:
           $opts = @{
             Preset = '${{ matrix.preset }}'
             Zip = $true
-            Manual = $true
             Strip = $true
             Jobs = $env:NUMBER_OF_PROCESSORS
             QtDir = $env:QT_DIR
             MinGW = $env:MINGW_DIR
           }
-          if ($env:RELEASE) { $opts.Release = $true }
+          if ($env:RELEASE) { $opts.Release = $true; $opts.Manual = $true }
           # built, trained on the machines and the set, built again (pgo-train.ps1)
           if (Test-Path build\pgo-set\sysnext) {
             $opts.Pgo = $true
@@ -297,6 +298,7 @@ jobs:
           python-version: '3.13'
 
       - name: Install the manual's tools
+        if: inputs.release
         run: |
           python -m venv "$env:RUNNER_TEMP\docs"
           & "$env:RUNNER_TEMP\docs\Scripts\python.exe" -m pip install --disable-pip-version-check -r docs\manual\requirements.txt
@@ -308,11 +310,10 @@ jobs:
           $opts = @{
             Preset = 'qt6-arm64'
             Zip = $true
-            Manual = $true
             Strip = $true
             Jobs = $env:NUMBER_OF_PROCESSORS
           }
-          if ($env:RELEASE) { $opts.Release = $true }
+          if ($env:RELEASE) { $opts.Release = $true; $opts.Manual = $true }
           if (Test-Path build\pgo-set\sysnext) {
             $opts.Pgo = $true
             $opts.PgoCard = (Resolve-Path build\pgo-set\sysnext).Path

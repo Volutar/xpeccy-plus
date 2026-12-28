@@ -4,7 +4,7 @@
 #   .\make-dist.ps1 -Preset qt5-x86     # Qt5 32-bit (win-x86-legacy) in its own folder
 #   .\make-dist.ps1 -Preset qt6-arm64   # ARM64 (win-arm64), on an ARM64 machine with MSYS2
 #   .\make-dist.ps1 -Clean -Zip         # from scratch + archive
-#   .\make-dist.ps1 -Manual             # with the user manual (docs/manual/README.md)
+#   .\make-dist.ps1 -Release -Manual    # with the user manual, which only a release opens
 #   .\make-dist.ps1 -SysNext            # with System/Next beside the program, for tests
 #   .\make-dist.ps1 -Pgo                # profile-guided: built, trained, built again
 #   .\make-dist.ps1 -Pgo -PgoExtra D:\nex   # ...the .nex programs under D:\nex trained on too

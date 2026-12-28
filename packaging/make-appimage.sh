@@ -4,7 +4,7 @@
 #   ./make-appimage.sh              # incremental
 #   CLEAN=1 ./make-appimage.sh      # from scratch
 #   RELEASE=1 ./make-appimage.sh    # release version string
-#   MANUAL=1 ./make-appimage.sh     # with the user manual (docs/manual/README.md)
+#   RELEASE=1 MANUAL=1 ./make-appimage.sh   # with the user manual, which only a release opens
 #   PGO_SET=<dir> ./make-appimage.sh    # profile-guided, trained on that checkout
 #                                       # of the training set (dotkoval/xpeccy-pgo)
 #   STRIP=1 ./make-appimage.sh      # no symbol table in the binary; the binary as
