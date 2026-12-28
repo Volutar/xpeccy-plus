@@ -393,6 +393,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void placeSaved();
 		void startSize();
 		void keepSize();
+		void keepPlace();
 		void blStart();
 		void fsStart();
 	private slots:
@@ -438,9 +439,13 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int vsyncShown = 0;		// the rate x100 the VSync note last gave
 		int slowTicks = 0;		// fps ticks in a row the machine ran short of its rate
 		bool slowAsked = false;		// slowHint has asked, this run
+		QPoint movedTo = QPoint(-1, -1);	// the place the last Move gave, to tell it from one a config brought
 		QPoint fsHome;		// where the window goes back to from fullscreen, taken on the way in
 		QSize fsFree;		// and the size it goes back to, if it had one of its own (winFree)
 		QRect fsNormal;		// a maximized one: what Restore gives back afterwards
+		int fsStillGen = 0;		// the last fsStillEnd() is the one that counts
+		void fsStill();
+		void fsStillEnd();
 		// the borderless window: the picture only, moved and resized by the mouse (emw_mouse.cpp)
 		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
 		bool fsLast = false;		// the last updateWindow() had fullscreen entered, not only laid out (fsWait)
@@ -1075,6 +1080,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		} cabWin;
 		bool barsAgain = false;	// laid out again once, the bars measured before they showed
 		bool cabShown();
+		bool framed();
 		QRect picTop();
 		void cabPlace(const QString& cab, bool zoomWas, const QPoint& cornerWas);
 		void cabCornerFit(const QPoint& to);

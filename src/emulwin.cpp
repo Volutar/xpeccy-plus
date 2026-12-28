@@ -67,6 +67,7 @@
 #include "xcore/szxmount.h"
 #include "xcore/mediasave.h"
 #include "watcher.h"
+#include "fsstill.h"
 #include "xgui/bezelskin.h"
 #include "xgui/overlayplacer.h"
 #include "xgui/favorites.h"
@@ -320,7 +321,10 @@ void MainWin::blFrame(bool on) {
 	const bool top = frame->windowFlags().testFlag(Qt::WindowStaysOnTopHint);
 	if (frame->windowFlags().testFlag(Qt::FramelessWindowHint) == on) return;
 	flag_in_place(frame, Qt::FramelessWindowHint, on);
-	if (top && frame->windowHandle()) set_on_top(frame, true);	// the style was set anew
+	if (top && frame->windowHandle()) {
+		set_on_top(frame, true);	// the style was set anew
+		still_raise();
+	}
 }
 
 // The borderless window's place: its last one while a screen shows enough of it, else pic, else centered
@@ -369,6 +373,7 @@ void MainWin::blBack() {
 	if (conf.win.borderless) {		// turned on again meanwhile
 		blBackDue = false;
 		blConf = false;
+		fsStillEnd();
 		return;
 	}
 	if (frame->windowFlags().testFlag(Qt::FramelessWindowHint)) {
@@ -414,6 +419,8 @@ void MainWin::blBack() {
 		frame->setWindowState(frame->windowState() | Qt::WindowMaximized);
 		updateWindow();
 	}, max);
+	fsStillEnd();		// posted, so after blRetry()'s first step
+	QTimer::singleShot(BL_WAIT_MS, this, &MainWin::keepPlace);	// before a maximize hides the place
 }
 
 // The framed window as another config has it (blSync): its place and size, maximized too
@@ -556,8 +563,13 @@ static QPoint corner_to_qt(const QPoint& d, qreal r) {
 
 // a framed window of its own on the screen: not maximized, fullscreen or borderless, nor on its way out of fullscreen
 bool MainWin::cabShown() {
-	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && !conf.win.borderless && !frame->isMaximized()
-		&& !frame->isFullScreen() && !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
+	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && framed();
+}
+
+// the window has its frame and a place of its own; fullscreen may be asked for already
+bool MainWin::framed() {
+	return !conf.win.borderless && !frame->isMaximized() && !frame->isFullScreen()
+		&& !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
 }
 
 // picRect() from the widget's top, in the screen's pixels
@@ -616,6 +628,36 @@ void MainWin::zoomWindow() {
 		frame->setWindowState(frame->windowState() & ~Qt::WindowMaximized);
 }
 
+// Covers the monitor with a still until fsStillEnd(): Windows shows every step of a fullscreen switch.
+// The picture alone on the screen is read from GL: a copy of the screen may miss it, scanned out past the compositor
+void MainWin::fsStill() {
+#if defined(__WIN32)
+	if (!frame->isVisible() || frame->isMinimized() || still_up()) return;
+	QImage pic;
+	if (glw && glReady && glw->isValid() && fsLast && !fsTall) {
+		glw->makeCurrent();
+		for (int i = 0; (i < 8) && (glGetError() != GL_NO_ERROR); i++) {}	// older ones; a lost context has no end of them
+		pic = readBack(QRect(QPoint(0, 0), devSize()));
+		if (glGetError() != GL_NO_ERROR) pic = QImage();
+		glw->doneCurrent();
+	}
+	still_show(frame, pic);
+#endif
+}
+
+// Posted, so that the window under the still is painted first. Only the last call counts,
+// and while a step is still due nothing is done: that step calls again
+void MainWin::fsStillEnd() {
+	if (!still_up()) return;
+	const int gen = ++fsStillGen;
+	QTimer::singleShot(0, this, [this, gen]() {
+		if ((gen != fsStillGen) || stateMoving || blBackDue || !still_up()) return;
+		frame->repaint();
+		presentFrame();
+		still_drop();
+	});
+}
+
 void MainWin::updateWindow() {
 	block = 1;
 	// (as laid out last: the cabinet may have been read already, the window not yet sized for it)
@@ -643,6 +685,7 @@ void MainWin::updateWindow() {
 	// on the way out, asked before the bars come back: the resize they make takes the
 	// window out of the state, and Qt puts it where it was when the state came
 	bool back = !conf.vid.fullScreen && fsLast && fsCovers();	// once, and not for a window that only covers the screen
+	const bool in = conf.vid.fullScreen && !fsLast && !fsWait;	// into fullscreen, not only laid out for it
 	// out of fullscreen that came from the borderless window or goes to it: its own way back
 	const bool blWay = back && (conf.win.borderless || fsFromBl);
 	if (blWay) winFree = conf.win.borderless;
@@ -664,11 +707,32 @@ void MainWin::updateWindow() {
 	if (lookStale())
 		loadShader(false);
 	// into fullscreen from a framed window: its picture's place, for a borderless one; before showBars, bars still there
-	if (conf.vid.fullScreen && !fsLast && !conf.win.borderless && frame->isVisible()) {
+	if (in && !conf.win.borderless && frame->isVisible()) {
 		conf.win.blRect = QRect(mapToGlobal(QPoint(0, 0)), size());
 		blMaxKeep(conf.win.blRect);
 	}
+	if (back) {
+		fsStill();
+	} else if (in) {
+		fsStill();
+		// a topmost window that takes the state comes up over the still
+		if (still_up() && frame->windowFlags().testFlag(Qt::WindowStaysOnTopHint)) set_on_top(frame, false);
+	}
+#if defined(__WIN32)
+	// out to the framed window: its bars and sizes first, with nothing moved, then the state in one move
+	const bool atOnce = back && !blWay && !backMax;
+#else
+	const bool atOnce = false;
+#endif
 	blockSignals(true);
+	if (atOnce) {
+		frame->setUpdatesEnabled(false);
+		frame->layout()->setSizeConstraint(QLayout::SetNoConstraint);
+		frame->setMinimumSize(0, 0);
+		frame->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+		setMinimumSize(0, 0);
+		setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+	}
 	showBars();
 	if (conf.vid.fullScreen) {
 #if defined(__WIN32)
@@ -682,6 +746,7 @@ void MainWin::updateWindow() {
 		// is up, Options after Apply, which is then no longer drawn over it while
 		// it still takes every key and click.
 		if (!fsWait && (!fsLast || !fsCovers())) {
+			if (in) keepPlace();
 			fsHome = QPoint(conf.xpos, conf.ypos);
 			fsFree = (winFree && !conf.vid.maximized) ? frame->size() : QSize();
 			fsFromBl = conf.win.borderless;
@@ -720,6 +785,7 @@ void MainWin::updateWindow() {
 		if (win && (win->windowStates() & Qt::WindowFullScreen))
 			frame->setWindowState(frame->windowState() | Qt::WindowFullScreen);
 		frame->setWindowState(frame->windowState() & ~Qt::WindowFullScreen);
+		if (atOnce && winFree && fsFree.isValid()) frame->resize(fsFree);
 		// the frame comes back in blBack(), once resizable: Qt gives a fixed-size window no maximize box
 		if (conf.win.borderless) blFrame(true);
 		// back on the screen with its title bar, once it has its size; a
@@ -741,6 +807,7 @@ void MainWin::updateWindow() {
 				// what Restore gives back: the size from before fullscreen, not the screen's
 				if (normal.isValid()) frame->setGeometry(normal);
 				frame->setWindowState(st | Qt::WindowMaximized);
+				still_raise();		// a window on top may have gone over it
 			});
 		} else if (back) {
 			// a window resized by hand gets that size back, not the screen's
@@ -790,6 +857,7 @@ void MainWin::updateWindow() {
 	bufSize = vid_raster_bytes(comp->vid);
 	updateHead();
 	applyOnTop();
+	still_raise();
 	ptrSync();
 	block = 0;
 	// started maximized: the first Restore gets the size the window had by hand
@@ -806,7 +874,12 @@ void MainWin::updateWindow() {
 	fsLast = conf.vid.fullScreen && !fsWait;
 	if (conf.vid.fullScreen || !conf.win.borderless) blCursorOff();
 	if (!blWay && frame->isVisible()) QTimer::singleShot(0, this, &MainWin::blSync);
+	if (atOnce) {
+		placeWindow();		// and again a tick later, by the margins as they are then
+		frame->setUpdatesEnabled(true);
+	}
 	emit s_keywin_snap();		// a docked keyboard follows the new size
+	fsStillEnd();
 }
 
 void MainWin::pause(bool p, int msk) {
@@ -1898,9 +1971,10 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 			case QEvent::Move:
 				blFrameEvent();
 				// where the window goes back to: fullscreen and maximize move it too
-				if (!conf.win.borderless && !conf.vid.fullScreen && !frame->isFullScreen() && !frame->isMaximized()) {
-					conf.xpos = frame->pos().x();
-					conf.ypos = frame->pos().y();
+				if (!conf.vid.fullScreen && framed()) {
+					movedTo = frame->pos();
+					conf.xpos = movedTo.x();
+					conf.ypos = movedTo.y();
 				}
 				emit s_keywin_snap();
 				break;
@@ -2506,6 +2580,16 @@ void MainWin::placeNative() {
 #endif
 }
 
+// Reads the framed window's place again: out of the borderless window the last Move can come with
+// wrong margins, and no other follows. A place from a config (Import) is not the last Move's, and stays
+void MainWin::keepPlace() {
+	const QPoint none(-1, -1);		// the system's to place, as yet
+	if ((movedTo == none) || (QPoint(conf.xpos, conf.ypos) != movedTo)) return;
+	if (fsLast || !framed() || blBackDue || !frame->isVisible() || frame->isMinimized() || conf.vid.maximized) return;
+	conf.xpos = frame->pos().x();
+	conf.ypos = frame->pos().y();
+}
+
 // The view keeps the picture in its framebuffer and follows MainWin's size.
 void MainWin::resizeEvent(QResizeEvent*) {
 	if (glw) glw->place(rect());
@@ -2536,8 +2620,10 @@ void MainWin::startSize() {
 // The size for the next start: the one the window has, or goes back to from
 // maximized or fullscreen - none when that is the zoom's own. Taken on the way
 // out, when it is settled: during a maximize the resize comes before the state.
+// The framed window's place is kept here too.
 void MainWin::keepSize() {
 	if (conf.win.borderless || fsFromBl) return;	// taken on the way into borderless (blSet)
+	if (!conf.vid.fullScreen) keepPlace();
 	QSize sz;
 	if (conf.vid.fullScreen) {
 		sz = conf.vid.maximized ? fsNormal.size() : (winFree ? fsFree : QSize());
@@ -2873,6 +2959,7 @@ void MainWin::grabScreen() {
 // the bottom row first.
 QImage MainWin::readBack(const QRect& rc) {
 	QImage img(rc.width(), rc.height(), QImage::Format_RGBA8888);
+	if (img.isNull()) return img;
 	glBindFramebuffer(GL_FRAMEBUFFER, glw->defaultFramebufferObject());
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	glReadPixels(rc.x(), rc.y(), rc.width(), rc.height(), GL_RGBA, GL_UNSIGNED_BYTE, img.bits());
