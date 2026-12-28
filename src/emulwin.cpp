@@ -6375,9 +6375,9 @@ void MainWin::offerCheats() {
 	const xGame game = game_now();
 	std::shared_ptr<std::string> got = std::make_shared<std::string>();
 	mediaThread([got, game]() {*got = library_cheats(game.image, game.hash);}, [this, got, game, gen]() {
-		if ((gen != cheatGen) || got->empty() || np_active()) return;
+		if ((gen != cheatGen) || got->empty() || np_active() || (game_now().hash != game.hash)) return;
 		const bool own = cheats_count() > 0;	// beside the image, or named by the user
-		cheatWin->setKnown(*got);
+		cheatWin->setKnown(*got, game.hash);
 		if (own || cheatWin->isVisible() || conf.zx->rzx.play || (cheatSaid == game.image)) return;
 		cheatSaid = game.image;
 		const QString key = shortcut_key(XCUT_CHEATS);

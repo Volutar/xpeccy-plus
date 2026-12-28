@@ -19,8 +19,8 @@ class xCheatWin : public QDialog {
 		void upd();			// once a frame: shown again when the core says it changed
 		bool openFile(const QString&);	// a message box when the file does not read
 		// the game's .pok in the online library, empty for none: downloaded as the window opens,
-		// or at once if it is open
-		void setKnown(const std::string& path);
+		// or at once if it is open. hash: the game's (saves.h), whose list it is and no other's
+		void setKnown(const std::string& path, const QString& hash = QString());
 	protected:
 		bool eventFilter(QObject*, QEvent*);
 		void moveEvent(QMoveEvent*);
@@ -33,6 +33,7 @@ class xCheatWin : public QDialog {
 		QLabel* labFrom;		// of downloaded ones: where from
 		QLabel* labNote;
 		std::string known;
+		QString knownGame;
 		xDownload dl;
 		bool loading;
 		QLineEdit* adrDec;

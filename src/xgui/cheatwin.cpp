@@ -17,6 +17,7 @@
 #include "../xcore/cheats.h"
 #include "../xcore/library.h"
 #include "../xcore/npsync.h"
+#include "../xcore/saves.h"
 
 enum {CW_CHECK = 0, CW_NAME, CW_VALUE, CW_NOTE};
 
@@ -36,6 +37,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	labFile->setObjectName("cheatFile");
 	QPushButton* btnOpen = new QPushButton(QIcon(":/images/fileopen.png"), "Open...");
 	btnClear = new QPushButton(QIcon(":/images/cancel.png"), "Clear");
+	btnClear->setObjectName("cheatClear");
 	btnOpen->setAutoDefault(false);
 	btnClear->setAutoDefault(false);
 	connect(btnOpen, &QPushButton::clicked, this, [this]() {
@@ -47,6 +49,7 @@ xCheatWin::xCheatWin(QWidget* p) : QDialog(p) {
 	});
 	connect(btnClear, &QPushButton::clicked, this, [this]() {
 		cheats_clear();
+		known.clear();		// till the game is opened again
 		note(QString());
 	});
 	QHBoxLayout* top = new QHBoxLayout;
@@ -248,8 +251,10 @@ bool xCheatWin::openFile(const QString& path) {
 	return false;
 }
 
-void xCheatWin::setKnown(const std::string& path) {
+void xCheatWin::setKnown(const std::string& path, const QString& hash) {
 	known = path;
+	knownGame = hash;
+	if (!conf.zx->rzx.play) note(QString());	// it was about the game before
 	if (isVisible()) getKnown();
 }
 
@@ -257,6 +262,7 @@ void xCheatWin::setKnown(const std::string& path) {
 void xCheatWin::getKnown() {
 	if (loading || known.empty() || !conf.cheatOffer || cheats_count() || !cheats_file().isEmpty()
 		|| conf.zx->rzx.play || np_active()) return;
+	if (game_now().hash != knownGame) return;	// a save of another game is in
 	const QString path = library_path(known);
 	if (path.isEmpty()) return;
 	if (library_kept(path)) {
