@@ -188,6 +188,7 @@ class xGLView : public QOpenGLWindow {
 		GLuint defaultFramebufferObject();
 		QPaintDevice* canvas() {return dev.get();}
 	protected:
+		bool event(QEvent*) override;
 		void initializeGL() override;
 		void paintGL() override;
 	private:

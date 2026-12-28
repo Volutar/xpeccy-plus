@@ -237,6 +237,14 @@ xGLView::xGLView(MainWin* p) : mw(p) {
 	box->lower();
 }
 
+// Closing the frame destroys the native window, and an expose Qt has queued before that
+// still comes. It has no surface to paint on: Qt would use a null context
+bool xGLView::event(QEvent* ev) {
+	const QEvent::Type t = ev->type();
+	if (!handle() && ((t == QEvent::Expose) || (t == QEvent::Paint) || (t == QEvent::UpdateRequest))) return true;
+	return QOpenGLWindow::event(ev);
+}
+
 void xGLView::repaint() {
 	if (isExposed()) {
 		update();		// marks it dirty; the request it posts then finds nothing to do

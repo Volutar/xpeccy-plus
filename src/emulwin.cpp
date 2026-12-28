@@ -2493,13 +2493,12 @@ void MainWin::moveEvent(QMoveEvent*) {
 
 // The display's scale has changed. Qt 5 keeps a native child's old size in pixels if its
 // logical size is the same; hidden ones it places when shown. Qt 6 sees to it by a message
-// of its own, and the same place once more does no harm
+// of its own: nothing is left to move
 void MainWin::placeNative() {
 #ifdef _WIN32
 	auto put = [this](QWindow* win, const QWidget* w) {
 		const QRect rc(w->mapTo(frame, QPoint(0, 0)), w->size());
-		win->setGeometry(rc.adjusted(0, 0, 0, 1));
-		win->setGeometry(rc);
+		if (win->geometry() != rc) win->setGeometry(rc);
 	};
 	foreach(QWidget* w, frame->findChildren<QWidget*>())
 		if (w->windowHandle() && w->isVisible() && (w->window() == frame)) put(w->windowHandle(), w);
