@@ -26,7 +26,7 @@ The format is UTF-8 text, gzip, a record a line, fields split by tabs:
     F   path, size in bytes, publisher and year when not the entry's, note
     S   as F: a .scr of the program's loading or opening screen, or one of the game itself
         if it has neither; the note says which
-    W   id of its first page on maps.speccy.cz
+    W   id of its page on maps.speccy.cz, of several the one named most like the title
     P   path, size in bytes: a .pok file
 
 F, S, W and P belong to the E above them, the best F and S first.
@@ -39,6 +39,7 @@ import re
 import sys
 import zipfile
 from collections import defaultdict
+from difflib import SequenceMatcher
 from pathlib import Path
 
 FORMAT = 1
@@ -161,6 +162,10 @@ def file_order(row):
     )
 
 
+def squash(text):
+    return "".join(ch for ch in text.lower() if ch.isalnum())
+
+
 def release_name(file, publishers, years):
     key, seq = file["entry_id"], file["release_seq"]
     if not seq:
@@ -213,9 +218,13 @@ def make(data, date):
             files[row["entry_id"]].append(row)
 
     maps = {}
-    for row in sorted(data["webrefs"], key=lambda row: (len(row["link"]), row["link"])):
+    own_titles = {row["id"]: squash(row["title"]) for row in data["entries"]}
+    for row in data["webrefs"]:
         if row["link"].startswith(MAPS):
-            maps.setdefault(row["entry_id"], clean(row["link"][len(MAPS):]))
+            page = clean(row["link"][len(MAPS):])
+            like = SequenceMatcher(None, own_titles.get(row["entry_id"], ""), squash(page.split("_")[0])).ratio()
+            maps.setdefault(row["entry_id"], []).append((-like, len(page), page))
+    maps = {key: min(pages)[2] for key, pages in maps.items()}
 
     entries = []
     for row in data["entries"]:
@@ -254,7 +263,8 @@ def make(data, date):
             out.append(f"F\t{file['file_link']}\t{file['file_size'] or ''}\t{release}\t{note}".rstrip("\t"))
             count += 1
         kinds = list(SCREENS)
-        shown = sorted(screens[key], key=lambda file: (kinds.index(file["filetype_id"]), file["release_seq"] or 0, file["file_link"]))
+        shown = sorted(screens[key], key=lambda file: (
+            kinds.index(file["filetype_id"]), file["release_seq"] or 0, bool(file["comments"]), file["file_link"]))
         for file in shown:
             if file["filetype_id"] == 2 and file is not shown[0]:
                 break

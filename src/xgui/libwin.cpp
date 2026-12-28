@@ -136,7 +136,6 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	setObjectName("libraryWin");
 	setWindowIcon(QIcon(":/images/search.png"));
 	loading = false;
-	scrBusy = false;
 
 	find = new QLineEdit;
 	find->setObjectName("libFind");
@@ -439,16 +438,20 @@ void xLibWin::showScreen() {
 }
 
 void xLibWin::fetchScreen() {
-	if (scrBusy || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
-	scrBusy = true;
+	if (!scrAsked.isEmpty() || loading || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
 	const QString want = scrPath;
+	scrAsked = want;
 	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), 15, LIB_SCR_SIZE);
 	dl_follow(this, &dlScr, NULL, NULL, [this, want](const dlStatus& st) {
-		scrBusy = false;
+		scrAsked.clear();
 		const QByteArray scr = (st.state == DL_DONE) ? dlScr.data() : QByteArray();
 		const QString path = lib_path(want.toUtf8().constData());
 		if ((scr.size() != LIB_SCR_SIZE) || !QDir().mkpath(QFileInfo(path).path()) || !file_put(path, scr)) scrBad.insert(want);
 		showScreen();
+		const int num = tree->indexOfTopLevelItem(tree->currentItem());
+		const bool wanted = (scrOpen == want) && (num >= 0) && (num < files.size()) && (lib_str(files[num].path) == want);
+		scrOpen.clear();
+		if (wanted) openPicked();
 	});
 }
 
@@ -477,10 +480,19 @@ void xLibWin::openPicked() {
 		if (open) open(path);
 		return;
 	}
+	const QString want = lib_str(file.path);
+	if (scrAsked == want) {
+		scrOpen = want;
+		return;
+	}
 	busy(true);
 	say(QString("Downloading %0").arg(QFileInfo(path).fileName()));
 	dl.toMemory(lib_str(zxdb_url(file.path)), 0, LIB_FILE_MAX);
-	dl_follow(this, &dl, bar, NULL, [this, path](const dlStatus& st) {downloaded(st, path);}, file.size);
+	dl_follow(this, &dl, bar, NULL, [this, path, want](const dlStatus& st) {
+		downloaded(st, path);
+		if (!QFileInfo::exists(path)) scrBad.insert(want);
+		showScreen();		// it waited for this one
+	}, file.size);
 }
 
 // Something in the archive is whole. Three bad files are enough to say no: each may take
@@ -582,6 +594,7 @@ void xLibWin::hideEvent(QHideEvent* ev) {
 	QDialog::hideEvent(ev);
 	if (ev->spontaneous()) return;		// minimized
 	scrWait.stop();
+	scrOpen.clear();
 	if (loading) dl.cancel();
 }
 

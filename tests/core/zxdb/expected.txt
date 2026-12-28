@@ -6,7 +6,7 @@ no end of line: ok, 9 entries
 empty: The file is not a list of the library, 0 entries
 another file: The file is not a list of the library, 0 entries
 a newer format: This list needs a newer Xpeccy+, 0 entries
-broken lines: ok, 1 entries
+broken lines: ok, 1 entries, 3 files, map []
 == entries
 dump 2026-01-02
 1 Blue Robot, 1985, 48K, Arcade: Platform, by Ann Example, Bob Sample, Robot Soft, 700/50

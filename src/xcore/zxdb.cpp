@@ -10,7 +10,7 @@
 #include <zlib.h>
 
 #define ZXDB_FORMAT	1
-#define ZXDB_MAX	(64u << 20)	// unpacked; the list is 5 MB
+#define ZXDB_MAX	(64u << 20)	// unpacked; the list is 6 MB
 #define ZXDB_ROWS	200000		// entries; the list has 26,500
 #define ZXDB_HOST	"https://spectrumcomputing.co.uk"
 

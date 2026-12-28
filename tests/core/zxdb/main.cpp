@@ -28,7 +28,10 @@ static void load(const char* what, const std::string& data) {
 	zxdbList list;
 	std::string err;
 	const bool ok = list.load(data.data(), data.size(), &err);
-	std::printf("%s: %s, %d entries\n", what, ok ? "ok" : err.c_str(), list.size());
+	std::printf("%s: %s, %d entries", what, ok ? "ok" : err.c_str(), list.size());
+	if (list.size() == 1)
+		std::printf(", %d files, map [%s]", (int)list.files(0).size(), list.map(0).c_str());
+	std::printf("\n");
 }
 
 // the list the program comes with: "ok" whatever dump it is of
@@ -39,12 +42,16 @@ static std::string shipped(const char* path) {
 	std::string err;
 	if (!list.load(data.data(), data.size(), &err)) return err;
 	if (list.size() < 20000) return "too few entries: " + std::to_string(list.size());
+	int screens = 0, maps = 0;
 	for (int i = 0; i < list.size(); i++) {
 		const std::vector<zxdbFile> files = list.files(i);
+		if (files.size() && files.back().screen) screens++;
+		if (!list.map(i).empty()) maps++;
 		if (files.empty() || files[0].screen) return "no file: " + list.at(i).title;
 		for (const zxdbFile& file : files)
 			if ("/" + zxdb_local(file.path) != file.path) return "changed on the disk: " + file.path;
 	}
+	if ((screens < 10000) || (maps < 2000)) return "too few screens or maps: " + std::to_string(screens) + ", " + std::to_string(maps);
 	return "ok";
 }
 
@@ -76,7 +83,7 @@ int main(int argc, char** argv) {
 	load("empty", "");
 	load("another file", "PK\3\4 not a list\n");
 	load("a newer format", "V\t2\t2030-01-01\nE\t1\tTitle\n");
-	load("broken lines", "F\t/pub/x\nE\nE\t\n\t\nV\t1\nE\t5\tTitle\nF\nF\t\n");
+	load("broken lines", "F\t/pub/x\nE\nE\t\n\t\nV\t1\nE\t5\tTitle\nF\nF\t\nS\nW\nW\t\n");
 
 	zxdbList list;
 	std::string err;

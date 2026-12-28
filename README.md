@@ -258,7 +258,7 @@ Marcos Cruz, used with his permission. Sources and terms of every list:
 `library/zxdb.txt.gz`, the list that File > Online Library searches, is a database derived from
 [ZXDB](https://github.com/zxdb/ZXDB) and stays under the Open Database License 1.0, like ZXDB
 itself - see [`library/README.md`](library/README.md). It names programs and where their files are;
-the files come from [Spectrum Computing](https://spectrumcomputing.co.uk) when you open them.
+the files and the loading screens come from [Spectrum Computing](https://spectrumcomputing.co.uk).
 
 The debugger's default font, DejaVu Sans Mono 2.37 (regular and bold), is built into the binary so it looks the
 same on every platform. It keeps its own terms too - see [`LICENSE_DEJAVU`](LICENSE_DEJAVU).

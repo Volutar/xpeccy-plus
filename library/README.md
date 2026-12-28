@@ -12,5 +12,6 @@ It is gzip-compressed text. `tools/zxdb_index.py` in the
 describes its format. The line that starts with `V` says which day's dump it was made from.
 
 The list has names, years, authors, file addresses and links to maps only. It has no programs
-in it: Xpeccy+ downloads a file from Spectrum Computing when you open it. Programs whose
+or pictures in it: Xpeccy+ downloads a file from Spectrum Computing when you open it, and a
+program's loading screen when it is selected, unless you turn the screens off. Programs whose
 owners do not allow downloads are not in the list.

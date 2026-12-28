@@ -37,7 +37,8 @@ class xLibWin : public QDialog {
 		xDownload dl;
 		bool loading;			// a download is on
 		xDownload dlScr;		// the screen's, one at a time
-		bool scrBusy;
+		QString scrAsked;		// the one on its way, empty for none
+		QString scrOpen;		// a screen to open once it is had: Open came before it
 		QString scrPath;		// the screen to show, as the list has it; empty for none
 		QSet<QString> scrBad;		// not had since the window came: not asked for again
 		QTimer scrWait;			// the pick has to stand a moment
