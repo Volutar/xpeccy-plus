@@ -57,9 +57,9 @@ and it stays in the `library` folder of the settings folder for the next time. N
 
 ![Cheats downloaded for a game](images/cheats-known.png)
 
-A game is known if you opened it from the [Online Library](files.md#online-library), or if its
-tape, disk or snapshot is one that Xpeccy+ has the checksum of. Checking that sends nothing. A
-snapshot you saved yourself is not known.
+A game is known if you opened it from the [Online Library](files.md#online-library), or if
+Xpeccy+ has the checksum of its tape, disk or snapshot. Checking that sends nothing. A snapshot
+you saved yourself is not known.
 
 The line under the list says where the cheats come from. They may be for another release of the
 game, and most of these files do not say what the bytes were before, so the window cannot tell. If
@@ -67,6 +67,7 @@ the game crashes after you tick a trainer, open the game again. **Clear** emptie
 you open the game again.
 
 There is no message if the game has a cheat file of its own, in netplay, or while an RZX plays.
+It does not come again if you reopen the same game straight away.
 To turn the offer off, clear **Offer cheats** on the [File types page](options-file-types.md) of
 **Options**. The window then downloads nothing.
 
