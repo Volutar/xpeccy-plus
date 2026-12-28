@@ -17,7 +17,7 @@
 #define SNOW_PX_PER_FLAKE	1700	// picture area, logical px^2
 #define SNOW_MIN	80
 #define SNOW_MAX	1400
-#define SNOW_HZ_MAX	60		// a tick redraws the whole window in software: no need for more
+#define SNOW_HZ_MAX	60		// a tick redraws the whole picture: no need for more
 
 // per layer, far to near: size, fall speed (px/s), how much wind it takes,
 // how bright, its share of the flakes
@@ -69,7 +69,9 @@ void xSnowFall::start() {
 void xSnowFall::stop() {
 	if (tid) killTimer(tid);
 	tid = 0;
+	const bool was = isVisible();
 	hide();
+	if (was && redraw) redraw();
 	flakes.clear();
 	flakes.shrink_to_fit();
 }
@@ -207,12 +209,17 @@ void xSnowFall::timerEvent(QTimerEvent* ev) {
 	lastNs = now;
 	if (dt > 0.1) dt = 0.1;		// a host that stalled does not throw the snow about
 	step(dt);
-	update();
+	if (redraw) redraw();
+	else update();
 }
 
 void xSnowFall::paintEvent(QPaintEvent*) {
-	if (devicePixelRatioF() != spriteDpr) makeSprites();	// moved to a screen of another scale
 	QPainter p(this);
+	draw(p);
+}
+
+void xSnowFall::draw(QPainter& p) {
+	if (devicePixelRatioF() != spriteDpr) makeSprites();	// moved to a screen of another scale
 	p.setRenderHint(QPainter::SmoothPixmapTransform, true);		// turned crystals
 	double in = qMin(1.0, clock.nsecsElapsed() / 1e9 / SNOW_FADE_IN);
 	p.fillRect(rect(), QColor(0, 0, 0, (int)(SNOW_SHADE * in)));

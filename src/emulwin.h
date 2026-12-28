@@ -109,7 +109,11 @@ enum {
 };
 
 #include <QtOpenGL>
+#ifdef _WIN32
+#include <QOpenGLWindow>
+#else
 #include <QOpenGLWidget>
+#endif
 #include <QOpenGLBuffer>
 #include <QOpenGLVertexArrayObject>
 
@@ -171,9 +175,41 @@ QString net_peer_name(int peer);
 // The picture through OpenGL: a child that covers MainWin and only draws.
 // Keys and the mouse go past it to MainWin. Made only when gl_probe() says
 // yes - with no context a GL widget takes the whole window down.
+#ifdef _WIN32
+// A native window of its own: Game Capture in OBS takes the surface that swaps, and with a
+// QOpenGLWidget that is the whole window's, menu bar and all. Qt puts nothing over it: a
+// widget there is made native too (over_picture), a see-through one is drawn by paintOver().
+class xGLView : public QOpenGLWindow {
+	public:
+		xGLView(MainWin*);
+		void place(const QRect& rc) {box->setGeometry(rc);}
+		void repaint();		// at once, on screen or not
+		void makeCurrent();
+		GLuint defaultFramebufferObject();
+		QPaintDevice* canvas() {return dev.get();}
+	protected:
+		void initializeGL() override;
+		void paintGL() override;
+	private:
+		class xCanvas : public QOpenGLPaintDevice {
+			public:
+				xCanvas(QOpenGLFramebufferObject* f) : QOpenGLPaintDevice(f->size()), fbo(f) {}
+				void ensureActiveTarget() override {fbo->bind();}
+			private:
+				QOpenGLFramebufferObject* fbo;
+		};
+		void paintKept();
+		MainWin* mw;
+		QWidget* box;		// its place among MainWin's widgets, and its owner
+		std::unique_ptr<QOpenGLFramebufferObject> kept;	// the last frame
+		std::unique_ptr<xCanvas> dev;	// a painter's way into it: made with the context current
+};
+#else
 class xGLView : public QOpenGLWidget {
 	public:
 		xGLView(MainWin*);
+		void place(const QRect& rc) {setGeometry(rc);}
+		QPaintDevice* canvas() {return this;}
 	protected:
 		void initializeGL() override;
 		void resizeGL(int, int) override;
@@ -182,6 +218,13 @@ class xGLView : public QOpenGLWidget {
 	private:
 		MainWin* mw;
 };
+#endif
+
+// For a widget that comes up over the picture: made a native window where the picture is
+// one, or it would be under it. Opaque ones only.
+void over_picture(QWidget*);
+// over the other such windows: QWidget::raise() does nothing for its parent's last child
+void raise_native(QWidget*);
 
 class MainWin : public QWidget, protected QOpenGLFunctions {
 	Q_OBJECT
@@ -204,6 +247,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// note: what the OSD says once it is in
 		void openMedia(const QString& path, int id, int drv, int run, bool pinned = false, bool side = false,
 			const QString& note = QString());
+		void toFront();
+		void placeNative();
 		void handOver(const xSingleArgs&);	// files another start of the program brings
 		bool handReady = false;		// the start is over: they may be opened
 		// a tape or a disk, read in the background
@@ -477,7 +522,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		unsigned newShown:1;	// the next paint shows a frame not painted before, for lateShown()
 		int upSwaps;		// bufSwaps at the last upload the timer made, -1: upload
 		unsigned refit:1;	// geometry changed: re-read the frame before painting it
-		unsigned paintOwed:1;	// presentFrame asked, or resizeGL left an empty framebuffer
+		unsigned paintOwed:1;	// presentFrame asked, or a new size left an empty framebuffer
 		long long paintCount = 0;	// the picture's paints since start (presentFrame), for the control port
 		long long paintAt = 0;		// when the last one was, paceClockNs
 		long long paintGapMax = 0;	// the longest time between two since the control port last asked
@@ -900,7 +945,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool netFolderSend(int peer);
 		bool netFolderAsking = false;	// the host is asked about its folder card
 		void netOverlaysPlace();
-		QList<QWidget*> netOverlays();		// over the picture, for winshot
+		void netOverlaysChanged();		// one came or went
+		QList<QWidget*> netOverlays();		// those up now
 		void netDrawToggle();
 		void netDrawRoster();
 		void netPenIn(int peer, int on);
@@ -1122,6 +1168,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void focusOutEvent(QFocusEvent*) override;
 		void focusInEvent(QFocusEvent*) override;
 		void timerEvent(QTimerEvent*) override;
+		void moveEvent(QMoveEvent*) override;
 		void resizeEvent(QResizeEvent*) override;
 		void paintPlain(QPainter&);
 		xGLView* glw = nullptr;		// the picture through OpenGL; none: drawn here, plain
@@ -1138,8 +1185,13 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		GLuint curtxid;
 		QList<GLuint> queue;
 		void initializeGL();
+#ifndef _WIN32
 		void resizeGL(int,int);
+#endif
 		void paintGLView();
+		bool overUp();
+		void paintOver(QPainter&);
+		void updateOver();
 		void cleanupGL();
 		bool glReady = false;		// initializeGL has run: the textures and programs are real
 		xShaderChain chain;		// the shader's passes, and the built-in program

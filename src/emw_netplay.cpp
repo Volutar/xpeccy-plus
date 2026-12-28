@@ -671,7 +671,7 @@ void MainWin::netPauseShow() {
 	if (netPauseAsk.isEmpty()) {
 		if (netPauseBar) netPauseBar->hide();
 		netPauseTimer.stop();
-		netOverlaysPlace();
+		netOverlaysChanged();
 		return;
 	}
 	if (!netPauseBar) {
@@ -702,7 +702,7 @@ void MainWin::netPauseShow() {
 	if (names.size() > 1) who = QStringList(names.mid(0, names.size() - 1)).join(", ") + " and " + names.last();
 	netPauseText->setText(QString("%0 %1 for a pause").arg(who, (names.size() > 1) ? "ask" : "asks"));
 	netPauseBar->show();
-	netOverlaysPlace();
+	netOverlaysChanged();
 	if (!netPauseTimer.isActive()) netPauseTimer.start(500);
 }
 

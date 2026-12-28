@@ -21,6 +21,8 @@ class xSnowFall : public QWidget {
 		void start();
 		void stop();
 		std::function<void(QPainter&)> drawSign;	// the window's, at every paint
+		std::function<void()> redraw;	// set when the window paints the snow itself, by draw(): asks it to
+		void draw(QPainter&);
 	protected:
 		void paintEvent(QPaintEvent*) override;
 		void timerEvent(QTimerEvent*) override;

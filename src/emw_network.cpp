@@ -207,15 +207,15 @@ void MainWin::socketRead() {
 #endif
 			if (fsBar && fsBar->isVisible())		// it is over the picture
 				fsBar->render(&pnt, fsBar->pos());
-			if (mbHint && mbHint->isVisible())
-				mbHint->render(&pnt, mbHint->pos(), QRegion(), QWidget::DrawChildren);	// see-through: no background
-			if (snowFall->isVisible())
-				snowFall->render(&pnt, scr.topLeft() + snowFall->pos(), QRegion(), QWidget::DrawChildren);
+			pnt.save();
+			pnt.translate(scr.topLeft());
+			paintOver(pnt);
+			pnt.restore();
 			if (fsToolBox && fsToolBox->isVisible())
 				fsTool->render(&pnt, fsTool->mapTo(frame, QPoint(0, 0)));
 			// netplay's over the picture: a guest asks for a pause, a link lost, the wait for one
 			for (QWidget* w : netOverlays())
-				if (w && w->isVisible()) w->render(&pnt, scr.topLeft() + w->pos());
+				w->render(&pnt, scr.topLeft() + w->pos());
 			// the window's own, laid out over the picture when its arrow is open
 			if (toolBar->isVisible() && toolBar->geometry().intersects(scr))
 				toolBar->render(&pnt, toolBar->pos());

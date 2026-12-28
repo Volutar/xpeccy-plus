@@ -384,16 +384,25 @@ static void menu_column(QMenu* menu) {
 
 static MainWin* os_win = NULL;		// the window every open goes through, once there is one
 
+#if defined(__WIN32) && !defined(WM_DPICHANGED)
+#define WM_DPICHANGED	0x02E0		// the headers of Qt 5's MinGW stop at Windows 7
+#endif
+
 // Key messages go to the focused HWND; a child made native (winId()) needs this nativeEvent() too
 class xMainFrame : public QMainWindow {
-#if defined(__WIN32) && STICKY_KEY
+#if defined(__WIN32)
 	protected:
 #if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
 		bool nativeEvent(const QByteArray& type, void* msg, qintptr* res) override {
 #else
 		bool nativeEvent(const QByteArray& type, void* msg, long* res) override {
 #endif
+#if STICKY_KEY
 			win_mods_msg(msg);
+#endif
+			// Qt sees to it first
+			if (os_win && (((MSG*)msg)->message == WM_DPICHANGED))
+				QTimer::singleShot(0, os_win, &MainWin::placeNative);
 			return QMainWindow::nativeEvent(type, msg, res);
 		}
 #endif
@@ -687,6 +696,8 @@ int main(int ac,char** av) {
 	// raise the Windows timer resolution to 1ms for smoother frame timing
 	// (the default step is ~15ms, which makes usleep and timers coarse)
 	timeBeginPeriod(1);
+	// only the picture and what over_picture() marks become native windows, not their siblings too
+	QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
 #endif
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
 	QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
@@ -1623,7 +1634,7 @@ int main(int ac,char** av) {
 		QTimer::singleShot(0, &mwin, [&](){
 			ethread.start();
 			if (!vidOut.isEmpty() && mwin.recStart(vidOut)) vrec_manual();
-			mframe.raise();
+			mwin.toFront();
 			mframe.activateWindow();
 			if (dbg) mwin.doDebug();
 			saves_clean_old();

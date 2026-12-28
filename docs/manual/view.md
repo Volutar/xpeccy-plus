@@ -154,7 +154,7 @@ Turned off, the window gets back its frame and bars round the picture, where the
 window had it and at its size; one maximized before is maximized again. At the next start the
 borderless window comes back where it was left. Fullscreen from it goes back to it.
 
-This is the window to show in a stream: see [Streaming with OBS](capture.md#streaming-with-obs).
+To show only the picture in a stream, see [Streaming with OBS](capture.md#streaming-with-obs).
 
 ## Always on Top
 
