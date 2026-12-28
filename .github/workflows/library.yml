@@ -43,6 +43,11 @@ jobs:
           # the names carry the list's format: programs that read format 1 ask for these
           python3 tools/zxdb_index.py "$RUNNER_TEMP/dump.zip" -o new/zxdb-1.txt.gz --news new/zxdb-1.news
           cat new/zxdb-1.news
+          # one dated in the future would keep later ones out
+          if [[ "$(cut -d ' ' -f 1 new/zxdb-1.news)" > "$(date -u -d tomorrow +%F)" ]]; then
+            echo "The dump has a date in the future." >&2
+            exit 1
+          fi
 
       - name: Publish it if it is new
         run: |

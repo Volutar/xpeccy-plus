@@ -48,6 +48,7 @@ class xLibWin : public QDialog {
 		xDownload dlNews;		// a newer list: its date first, then the list
 		bool asking;			// that is on
 		bool asked;			// by a click on Update: what comes of it is said
+		QString late;			// what came of it while the line was a download's
 		bool fresh;			// a newer one is on the disk, not read yet
 		QLineEdit* find;
 		QComboBox* boxGroup;
@@ -79,6 +80,7 @@ class xLibWin : public QDialog {
 		void say(const QString& text);
 		void sayFound();
 		void busy(bool on);
+		bool idle() const {return !loading && scrOpen.isEmpty();}	// nothing on its way to be opened
 		void openPicked();
 		void downloaded(const dlStatus& st, const QString& path);
 };

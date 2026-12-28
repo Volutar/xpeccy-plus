@@ -45,7 +45,7 @@ from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
 
-FORMAT = 1
+FORMAT = 1                          # also the 1 of "zxdb-1" in library.yml and LIB_NEWS_URL (libwin.cpp)
 ENTRIES_MIN = 20000                 # fewer: the dump is not what this script knows
 TABLES = {
     "aliases", "authors", "contents", "downloads", "entries", "genretypes", "labels", "machinetypes",
@@ -315,7 +315,8 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(gzip.compress(text.encode("utf-8"), 9, mtime=0))
     if args.news:
-        args.news.write_text(f"{date} {hashlib.sha256(text.encode("utf-8")).hexdigest()}\n", encoding="ascii", newline="\n")
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        args.news.write_text(f"{date} {digest}\n", encoding="ascii", newline="\n")
     print(f"{args.out}: {args.out.stat().st_size} bytes, {len(text)} characters")
 
 
