@@ -72,7 +72,7 @@ def page_context(app, pagename, templatename, context, doctree):
     if "body" in context:
         context["body"] = context["body"].replace("{{ release }}", release)
         if app.builder.name == "html":
-            context["body"] = IMAGE_LINK.sub(r'\1="../', context["body"])
+            context["body"] = shared_images(context["body"], pagename)
     # each language is a site of its own beside this one: <out>/<lang>/<page>.html
     up = "../" * (pagename.count("/") + 1)
     context["lang_links"] = [
@@ -90,12 +90,19 @@ def page_context(app, pagename, templatename, context, doctree):
 # own set would be the same files again, 4 MB each. Sphinx copies the pictures to
 # builder.imagedir, but links a page to a fixed "_images", so the links are changed here.
 IMAGES = "../_images"
-IMAGE_LINK = re.compile(r'\b(src|href)="(?=(?:\.\./)*_images/)')
+IMAGE_LINK = re.compile(r'\b(src|href)="(?:\.\./)*_images/')
 
 
 def set_images(app):
     if app.builder.name == "html":
         app.builder.imagedir = IMAGES
+
+
+# made anew, not given one more "../": a picture with a :width: or :scale: is also a link to its
+# file, and that one Sphinx builds from imagedir, so it is right already
+def shared_images(body, pagename):
+    up = "../" * (pagename.count("/") + 1)
+    return IMAGE_LINK.sub(rf'\1="{up}_images/', body)
 
 
 # before the pictures are copied: one there already, from another language, must be the same
