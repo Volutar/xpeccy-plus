@@ -22,6 +22,10 @@ before that point is upstream's history and is not repeated here.
 - **Six-button gamepads**, such as the 8BitDo M30: the Gamepads window names their buttons as on the
   gamepad, and on the ZX Spectrum Next each presses its own letter. If Xpeccy+ does not know yours,
   type `input.gamepad.layout six` in the console.
+- **Online Library** in the File menu: find a game, a demo or a program by its title, author,
+  publisher or year among 26,500 in ZXDB, and open it. Xpeccy+ downloads the file from Spectrum
+  Computing and keeps it for the next time. Programs whose owners do not allow downloads are not
+  in the list.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
