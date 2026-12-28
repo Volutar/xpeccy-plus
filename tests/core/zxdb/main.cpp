@@ -113,6 +113,7 @@ int main(int argc, char** argv) {
 	std::printf("== paths\n");
 	for (const char* path : {"/pub/sinclair/games/i/IK+(TheHitSquad).tzx.zip", "/zxdb/sinclair/pokes/s/Sabre Wulf (1984)(Ultimate).pok",
 			"/pub/a/What?.tap.zip", "/pub/a/../../x.zip", "/pub/a/AUX.tap.zip", "/pub/a/com1.zip", "/pub/a/Company.zip",
+			"/pub/a/aux .zip", "/pub/a/conin$.zip", "/pub/a/COM\xc2\xb2.zip", "/pub/a/COM12.zip",
 			"/pub/a/dot./x.zip", "/pub/C:/x\\y.zip", "/pub/a/100%#1.zip", ""})
 		std::printf("%s\n  %s\n  %s\n", path, zxdb_local(path).c_str(), zxdb_url(path).c_str());
 	std::printf("%s\n", zxdb_page(2259).c_str());

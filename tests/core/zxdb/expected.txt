@@ -83,6 +83,18 @@ dump 2026-01-02
 /pub/a/Company.zip
   pub/a/Company.zip
   https://spectrumcomputing.co.uk/pub/a/Company.zip
+/pub/a/aux .zip
+  pub/a/_aux .zip
+  https://spectrumcomputing.co.uk/pub/a/aux%20.zip
+/pub/a/conin$.zip
+  pub/a/_conin$.zip
+  https://spectrumcomputing.co.uk/pub/a/conin%24.zip
+/pub/a/COM².zip
+  pub/a/_COM².zip
+  https://spectrumcomputing.co.uk/pub/a/COM%C2%B2.zip
+/pub/a/COM12.zip
+  pub/a/COM12.zip
+  https://spectrumcomputing.co.uk/pub/a/COM12.zip
 /pub/a/dot./x.zip
   pub/a/dot_/x.zip
   https://spectrumcomputing.co.uk/pub/a/dot./x.zip

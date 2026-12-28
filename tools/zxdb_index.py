@@ -10,10 +10,10 @@ Open Database License 1.0. The list is a database derived from it, under the sam
 takes the dump as it is downloaded from there and writes the list. The same dump gives
 the same list.
 
-What goes in: entries for the Spectrum and its clones that have a tape, disk, snapshot or
-cartridge the program opens on spectrumcomputing.co.uk. What does not: entries ZXDB marks
-as denied distribution or still for sale, entries whose publisher or an author refused in
-full or in part, and files kept under /denied/ or on other sites.
+What goes in: entries for the Spectrum and its clones that have a tape, disk or snapshot the
+program opens on spectrumcomputing.co.uk. What does not: entries ZXDB marks as denied
+distribution or still for sale, entries whose publisher or an author refused in full or in
+part, compilations with any of those in them, and files kept under /denied/ or on other sites.
 
 The format is UTF-8 text, gzip, a record a line, fields split by tabs:
 
@@ -40,7 +40,7 @@ from pathlib import Path
 
 FORMAT = 1
 TABLES = {
-    "aliases", "authors", "downloads", "entries", "genretypes", "labels", "machinetypes",
+    "aliases", "authors", "contents", "downloads", "entries", "genretypes", "labels", "machinetypes",
     "permissions", "publishers", "releases", "scores",
 }
 # other computers: SAM Coupe, QL, ZX80, ZX81, Jupiter ACE, Z88, Lambda 8300, AT Computer System
@@ -48,10 +48,9 @@ OTHER_MACHINES = {16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 29, 32, 34}
 DENIED = {"D", "S", "*"}
 MEDIA = {8, 10, 11, 17, 22}         # tape, snapshot, disk, Interface 2 cartridge, BUGFIX tape
 POKES = 74
-ROM_SETS = 110                      # for a machine, not a cartridge
 # what the program opens, the one to try first at the head
 EXTS = ["tzx", "pzx", "tap", "trd", "scl", "dsk", "udi", "fdi", "td0", "szx", "z80", "sna", "nex", "snx",
-        "spg", "hfe", "rom", "wav"]
+        "spg", "hfe", "wav"]
 MACHINE_NAMES = {
     1: "16K", 2: "16K/48K", 3: "48K", 4: "48K/128K", 5: "128K", 7: "+2", 8: "+3", 9: "+2A/+3", 10: "+2B",
     15: "Scorpion", 25: "ZX Evolution", 26: "ZX-Uno", 27: "ZX Spectrum Next",
@@ -175,6 +174,12 @@ def make(data, date):
         publishers[row["entry_id"], row["release_seq"]].append(labels[row["label_id"]])
         if row["label_id"] in refused:
             closed.add(row["entry_id"])
+    closed.update(row["id"] for row in data["entries"] if row["availabletype_id"] in DENIED)
+    # what holds a closed one is closed, and so is what holds that
+    more = closed
+    while more:
+        more = {row["container_id"] for row in data["contents"] if row["entry_id"] in more} - closed
+        closed |= more
     for row in data["aliases"]:
         titles[row["entry_id"]].append(clean(row["title"]))
     for row in data["releases"]:
@@ -192,9 +197,7 @@ def make(data, date):
 
     entries = []
     for row in data["entries"]:
-        if row["genretype_id"] == ROM_SETS:
-            continue
-        if row["availabletype_id"] in DENIED or row["machinetype_id"] in OTHER_MACHINES:
+        if row["machinetype_id"] in OTHER_MACHINES:
             continue
         if row["id"] in files and row["id"] not in closed:
             entries.append(row)

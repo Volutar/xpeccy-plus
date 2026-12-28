@@ -16,6 +16,7 @@
 #include "libwin.h"
 #include "xgui.h"
 #include "../xcore/arcpath.h"
+#include "../xcore/npsync.h"
 #include "../xcore/xcore.h"
 
 enum {LC_TITLE = 0, LC_YEAR, LC_PUBLISHER, LC_TYPE, LC_MACHINE, LC_SCORE, LC_COUNT};
@@ -333,6 +334,7 @@ void xLibWin::busy(bool on) {
 }
 
 void xLibWin::openPicked() {
+	if (np_sync_refuse()) return;		// a session joined with the window open
 	const int num = tree->indexOfTopLevelItem(tree->currentItem());
 	if ((num < 0) || (num >= files.size())) return;
 	const zxdbFile file = files[num];
@@ -354,6 +356,16 @@ void xLibWin::openPicked() {
 	dl_follow(this, &dl, bar, NULL, [this, path](const dlStatus& st) {downloaded(st, path);}, file.size);
 }
 
+// something in the archive is whole
+static bool lib_unpacks(const QString& path, QString* err) {
+	const QVector<arcEntry>* in = arc_entries(path, err);
+	if (!in) return false;
+	*err = "There is no file in it";
+	for (const arcEntry& ent : QVector<arcEntry>(*in))
+		if (!ent.folder && !arc_local(arc_join(path, ent.name), err).isEmpty()) return true;
+	return false;
+}
+
 void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 	busy(false);
 	if (st.state != DL_DONE) {
@@ -373,9 +385,8 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 		say(QString("Cannot write %0: %1").arg(QDir::toNativeSeparators(path), file.errorString()));
 		return;
 	}
-	QVector<arcEntry> in;
 	QString err;
-	if (zip && !arc_list(path, &in, &err)) {
+	if (zip && !lib_unpacks(path, &err)) {
 		QFile::remove(path);		// not kept: the next try downloads it again
 		say(QString("%0 cannot be read: %1").arg(name, err));
 		return;

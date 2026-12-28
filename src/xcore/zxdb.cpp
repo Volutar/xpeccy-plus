@@ -11,6 +11,7 @@
 
 #define ZXDB_FORMAT	1
 #define ZXDB_MAX	(64u << 20)	// unpacked; the list is 5 MB
+#define ZXDB_ROWS	200000		// entries; the list has 26,500
 #define ZXDB_HOST	"https://spectrumcomputing.co.uk"
 
 // ------------------------------------------------------------------ text
@@ -126,7 +127,7 @@ bool zxdbList::load(const char* data, size_t size, std::string* err) {
 			return false;
 		}
 	} else {
-		text.assign(data, size);
+		text.assign(data, std::min(size, (size_t)ZXDB_MAX));
 	}
 	int format = 0;
 	for (size_t pos = 0; pos < text.size();) {
@@ -149,7 +150,7 @@ bool zxdbList::load(const char* data, size_t size, std::string* err) {
 				if ((size_t)id >= genres.size()) genres.resize(id + 1);
 				genres[id].group = fld[1].empty() ? 0 : fld[1][0];
 				genres[id].name = fld[2];
-			} else if ((kind == 'E') && (id > 0)) {
+			} else if ((kind == 'E') && (id > 0) && (list.size() < ZXDB_ROWS)) {
 				xRow row;
 				row.entry.id = id;
 				row.entry.title = fld[1];
@@ -315,10 +316,16 @@ std::string zxdb_local(const std::string& path) {
 		// Windows drops a dot or a space at the end, and AUX.zip is a port there
 		if ((name.back() == '.') || (name.back() == ' ')) name.back() = '_';
 		std::string stem = name.substr(0, name.find('.'));
+		while (!stem.empty() && (stem.back() == ' ')) stem.pop_back();
+		stem.erase(0, stem.find_first_not_of(' '));
 		for (char& ch : stem)
 			if ((ch >= 'a') && (ch <= 'z')) ch -= 32;
-		static const char* ports[] = {"CON", "PRN", "AUX", "NUL"};
-		bool port = (stem.size() == 4) && (!stem.compare(0, 3, "COM") || !stem.compare(0, 3, "LPT")) && (stem[3] >= '0') && (stem[3] <= '9');
+		static const char* ports[] = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$"};
+		bool port = false;
+		if (!stem.compare(0, 3, "COM") || !stem.compare(0, 3, "LPT")) {
+			const std::string num = stem.substr(3);		// a superscript one too
+			port = ((num.size() == 1) && (num[0] >= '0') && (num[0] <= '9')) || (num == "\xc2\xb9") || (num == "\xc2\xb2") || (num == "\xc2\xb3");
+		}
 		for (const char* one : ports) port |= (stem == one);
 		if (port) name = "_" + name;
 		if (!res.empty()) res += '/';
