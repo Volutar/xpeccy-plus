@@ -1,4 +1,5 @@
 #include <QAbstractTableModel>
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
@@ -7,6 +8,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
+#include <QImageReader>
 #include <QKeyEvent>
 #include <QLocale>
 #include <QSignalBlocker>
@@ -28,6 +30,8 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 
 #define LIB_FILE_MAX	(64LL << 20)	// the largest in the list is a 38 MB recording
 
+#define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
+#define LIB_PIC_SIDE	4096
 #define LIB_TIP_WIDTH	270
 
 static QString lib_str(const std::string& txt) {
@@ -81,6 +85,18 @@ static QImage lib_screen(const QByteArray& scr) {
 		}
 	}
 	return img;
+}
+
+// a .scr, or a picture of any size; null for bytes that are neither
+static QImage lib_picture(const QString& path, const QByteArray& data) {
+	if (lib_is_scr(path)) return (data.size() == SCR_SIZE) ? lib_screen(data) : QImage();
+	QBuffer buf;
+	buf.setData(data);
+	buf.open(QIODevice::ReadOnly);
+	QImageReader rd(&buf);
+	const QSize size = rd.size();		// before it is unpacked: the bytes are the server's
+	if (size.isEmpty() || (size.width() > LIB_PIC_SIDE) || (size.height() > LIB_PIC_SIDE)) return QImage();
+	return rd.read();
 }
 
 // ------------------------------------------------------------------ the programs found
@@ -394,6 +410,7 @@ void xLibWin::sayFound() {
 void xLibWin::entryPicked() {
 	const QSignalBlocker quiet(tree);	// one pickScreen() for it all, at the end
 	files.clear();
+	scrFirst.clear();
 	tree->clear();
 	const int num = model->entry(view->currentIndex().row());
 	btnPage->setEnabled(num >= 0);
@@ -409,6 +426,8 @@ void xLibWin::entryPicked() {
 		labEntry->setText(about.join(".\n"));
 		labEntry->setToolTip(lib_tip(labEntry->text()));
 		for (const zxdbFile& file : list.files(num)) {
+			if (file.screen && scrFirst.isEmpty()) scrFirst = lib_str(file.path);
+			if (file.screen && !lib_is_scr(lib_str(file.path))) continue;	// the machine cannot show it
 			files.append(file);
 			QTreeWidgetItem* item = new QTreeWidgetItem(tree);
 			const QString name = lib_str(file.path);
@@ -433,17 +452,8 @@ void xLibWin::pickScreen() {
 		sayFound();
 	}
 	const int row = tree->indexOfTopLevelItem(tree->currentItem());
-	QString path;
-	if ((row >= 0) && (row < files.size()) && files[row].screen) {
-		path = lib_str(files[row].path);
-	} else {
-		for (const zxdbFile& file : files) {
-			if (!file.screen) continue;
-			path = lib_str(file.path);
-			break;
-		}
-	}
-	scrPath = path;
+	const bool own = (row >= 0) && (row < files.size()) && files[row].screen;
+	scrPath = own ? lib_str(files[row].path) : scrFirst;
 	showScreen();
 }
 
@@ -460,10 +470,16 @@ void xLibWin::showScreen() {
 		return;
 	}
 	QFile file(path);
-	const QByteArray scr = (lib_kept(path) && file.open(QFile::ReadOnly)) ? file.read(SCR_SIZE) : QByteArray();
-	if (scr.size() == SCR_SIZE) {
-		labScr->setPixmap(QPixmap::fromImage(lib_screen(scr)));
-		labScr->setToolTip("Double-click to open it in the machine");
+	QImage img;
+	if (lib_kept(path) && file.open(QFile::ReadOnly)) img = lib_picture(path, file.read(LIB_PIC_MAX));
+	if (!img.isNull()) {
+		if (img.size() != QSize(256, 192)) {
+			const qreal dpr = devicePixelRatioF();
+			img = img.scaled(QSize(256, 192) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+			img.setDevicePixelRatio(dpr);
+		}
+		labScr->setPixmap(QPixmap::fromImage(img));
+		if (lib_is_scr(path)) labScr->setToolTip("Double-click to open it in the machine");
 	} else if (scrBad.contains(scrPath)) {
 		labScr->setText("Screen not available");
 	} else {
@@ -475,12 +491,12 @@ void xLibWin::fetchScreen() {
 	if (!scrAsked.isEmpty() || loading || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
 	const QString want = scrPath;
 	scrAsked = want;
-	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), 15, SCR_SIZE);
+	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), 15, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
 	dl_follow(this, &dlScr, NULL, NULL, [this, want](const dlStatus& st) {
 		scrAsked.clear();
 		const QByteArray scr = (st.state == DL_DONE) ? dlScr.data() : QByteArray();
 		const QString path = lib_path(want.toUtf8().constData());
-		if ((scr.size() != SCR_SIZE) || !QDir().mkpath(QFileInfo(path).path()) || !file_put(path, scr)) scrBad.insert(want);
+		if (lib_picture(path, scr).isNull() || !QDir().mkpath(QFileInfo(path).path()) || !file_put(path, scr)) scrBad.insert(want);
 		showScreen();
 		const bool wanted = (scrOpen == want);
 		scrOpen.clear();

@@ -13,7 +13,7 @@ struct zxdbFile {
 	long size = 0;		// packed, 0 when not known
 	std::string release;	// "The Hit Squad, 1988"; empty for the first release
 	std::string note;
-	bool screen = false;	// a .scr of the program, not the program
+	bool screen = false;	// a picture of its screen, a .scr or not, not the program
 };
 
 struct zxdbEntry {

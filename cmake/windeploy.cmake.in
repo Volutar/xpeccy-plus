@@ -43,15 +43,16 @@ if(@TRIMDEPLOY@)
 #   ANGLE + opengl32sw - the OpenGL fallbacks. Not merely unused: under
 #                   QT_OPENGL=angle the app dies with 0xC0000005, and under
 #                   QT_OPENGL=software it draws a black screen. They cannot help.
-# imageformats keeps qjpeg only: PNG and BMP are built into QtGui (which is why
-# no qpng/qbmp plugin exists), and jpg is one of the offered screenshot formats.
+# imageformats keeps qjpeg and qgif only: PNG and BMP are built into QtGui (which is why
+# no qpng/qbmp plugin exists), jpg is one of the offered screenshot formats, and many of
+# the Online Library's screens are GIFs.
 
 set(DROP_DIRS bearer iconengines networkinformation tls)
 set(DROP_FILES
 	Qt5Svg.dll Qt6Svg.dll Qt6Pdf.dll
 	D3Dcompiler_47.dll libEGL.dll libGLESv2.dll opengl32sw.dll
 )
-set(KEEP_IMAGEFORMATS qjpeg.dll)
+set(KEEP_IMAGEFORMATS qjpeg.dll qgif.dll)
 
 foreach(d ${DROP_DIRS})
 	file(REMOVE_RECURSE "${CMAKE_INSTALL_PREFIX}/${d}")

@@ -72,11 +72,12 @@ if(@TRIMDEPLOY@)
 	foreach(d iconengines networkinformation tls platforminputcontexts)
 		file(REMOVE_RECURSE "${PLUGINS}/${d}")
 	endforeach()
-	# jpg is one of the screenshot formats; png and bmp are built into QtGui
+	# jpg is one of the screenshot formats, gif is for the Online Library; png and bmp are
+	# built into QtGui
 	file(GLOB imgplugins "${PLUGINS}/imageformats/*.dylib")
 	foreach(f ${imgplugins})
 		get_filename_component(n "${f}" NAME)
-		if(NOT n STREQUAL "libqjpeg.dylib")
+		if(NOT n MATCHES "^libq(jpeg|gif)\\.dylib$")
 			file(REMOVE "${f}")
 		endif()
 	endforeach()
