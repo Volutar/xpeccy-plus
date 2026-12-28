@@ -185,9 +185,9 @@ the toolbar and the status bar:
 2. In the source's **Edit Transform**, set **Bounds Type** to **Fit**: when you resize the
    window, the source keeps its place and size in the scene.
 
-Viewers see what Xpeccy+ draws in the picture: messages, signs, watches, the pointers and
-lines of netplay's navigators. They do not see menus, the bars that come over the picture in
-fullscreen, or netplay's questions with buttons.
+Viewers see what Xpeccy+ draws in the picture: messages, signs, watches, the Console, the
+pointers and lines of netplay's navigators. They do not see menus, the bars that come over
+the picture in fullscreen, or netplay's questions with buttons.
 
 A **Window Capture** source, the one to use on Linux and macOS, takes everything in the
 window. To show only the picture with it, turn on
