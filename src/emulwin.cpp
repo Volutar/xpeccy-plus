@@ -1888,8 +1888,8 @@ static bool sat_passes(QKeyEvent* ev) {
 	return ev->modifiers() & (Qt::AltModifier | Qt::ControlModifier | Qt::MetaModifier);
 }
 
-// What edits or copies text where there is some: Ctrl (on a Mac Cmd and Option too) with
-// one of these is no hotkey there
+// The focus is in a text and the key edits or copies it: Ctrl+C, Ctrl+Left and the like
+// (on a Mac with Cmd or Option too). It goes to the text, not to a hotkey.
 static bool sat_edits(QWidget* wid, QKeyEvent* ev) {
 	QLabel* lab = qobject_cast<QLabel*>(wid);
 	if (!qobject_cast<QLineEdit*>(wid) && !(lab && (lab->textInteractionFlags() & Qt::TextSelectableByMouse))) return false;

@@ -178,7 +178,7 @@ bool zxdbList::load(const char* data, size_t size, std::string* err) {
 		pos = end + 1;
 	}
 	if ((format == ZXDB_FORMAT) && !list.empty()) return true;
-	*err = (format > ZXDB_FORMAT) ? "The file is for a newer version" : "The file is not a list of the library";
+	*err = (format > ZXDB_FORMAT) ? "This list needs a newer Xpeccy+" : "The file is not a list of the library";
 	list.clear();
 	return false;
 }

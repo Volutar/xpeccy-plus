@@ -8,7 +8,6 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLocale>
-#include <QSaveFile>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -16,6 +15,7 @@
 #include "libwin.h"
 #include "xgui.h"
 #include "../xcore/arcpath.h"
+#include "../xcore/fileput.h"
 #include "../xcore/npsync.h"
 #include "../xcore/xcore.h"
 
@@ -46,7 +46,7 @@ class xLibModel : public QAbstractTableModel {
 			if ((dir != Qt::Horizontal) || (col < 0) || (col >= LC_COUNT)) return QVariant();
 			if (role == Qt::DisplayRole) return QString(names[col]);
 			if (role == Qt::TextAlignmentRole) return align(col);
-			if ((role == Qt::ToolTipRole) && (col == LC_SCORE)) return QString("Votes on World of Spectrum, up to 10");
+			if ((role == Qt::ToolTipRole) && (col == LC_SCORE)) return QString("How World of Spectrum users rated it");
 			return QVariant();
 		}
 		QVariant data(const QModelIndex& idx, int role) const override {
@@ -174,13 +174,14 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	labLine->setObjectName("libLine");
 	labLine->setTextFormat(Qt::PlainText);
 	labLine->setWordWrap(true);
+	labLine->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);	// a long name does not widen the window
 	bar = new QProgressBar;
 	bar->setTextVisible(false);
 	bar->setFixedWidth(120);
 	bar->hide();
 	btnPage = new QPushButton("Web Page");
 	btnPage->setObjectName("libPage");
-	btnPage->setToolTip("Open its page on Spectrum Computing in the browser");
+	btnPage->setToolTip("Open the program's page in the browser");
 	btnOpen = new QPushButton(QIcon(":/images/fileopen.png"), "Open");
 	btnOpen->setObjectName("libOpen");
 	QPushButton* btnClose = new QPushButton(QIcon(":/images/cancel.png"), "Close");
@@ -206,15 +207,15 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	lay->addWidget(labFrom);
 
 	connect(find, &QLineEdit::textChanged, this, &xLibWin::search);
-	connect(find, &QLineEdit::returnPressed, this, [this]() {if (!loading) openPicked();});
+	connect(find, &QLineEdit::returnPressed, this, &xLibWin::openPicked);
 	for (QComboBox* box : {boxGroup, boxMachine})
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::search);
 	connect(view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &xLibWin::entryPicked);
 	// not activated: some desktops send it on a single click, and macOS not on Enter
 	view->installEventFilter(this);
 	tree->installEventFilter(this);
-	connect(view, &QTreeView::doubleClicked, this, [this]() {if (!loading) openPicked();});
-	connect(tree, &QTreeWidget::itemDoubleClicked, this, [this]() {if (!loading) openPicked();});
+	connect(view, &QTreeView::doubleClicked, this, &xLibWin::openPicked);
+	connect(tree, &QTreeWidget::itemDoubleClicked, this, &xLibWin::openPicked);
 	connect(btnPage, &QPushButton::clicked, this, [this]() {
 		const int num = model->entry(view->currentIndex().row());
 		if (num >= 0) QDesktopServices::openUrl(QUrl(lib_str(zxdb_page(list.at(num).id))));
@@ -226,10 +227,9 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	connect(btnClose, &QPushButton::clicked, this, &QDialog::close);
 }
 
-xLibWin::~xLibWin() {}
-
 void xLibWin::say(const QString& text) {
-	labLine->setText(text);
+	QString line = text;
+	labLine->setText(line.replace(QDir::separator(), QString(QDir::separator()) + QChar(0x200b)));	// a path may wrap there
 }
 
 // The widths, on the first show: only then do the headers keep them
@@ -334,13 +334,13 @@ void xLibWin::busy(bool on) {
 }
 
 void xLibWin::openPicked() {
-	if (np_sync_refuse()) return;		// a session joined with the window open
+	if (loading || np_sync_refuse()) return;	// a session may be joined with the window open
 	const int num = tree->indexOfTopLevelItem(tree->currentItem());
 	if ((num < 0) || (num >= files.size())) return;
 	const zxdbFile file = files[num];
 	const QString local = lib_str(zxdb_local(file.path));
 	if (local.isEmpty()) {
-		say("The address of this file is not a valid one");
+		say("This file has a wrong address in the list");
 		return;
 	}
 	const QString path = library_cache() + "/" + local;
@@ -356,13 +356,20 @@ void xLibWin::openPicked() {
 	dl_follow(this, &dl, bar, NULL, [this, path](const dlStatus& st) {downloaded(st, path);}, file.size);
 }
 
-// something in the archive is whole
+// Something in the archive is whole. Three bad files are enough to say no: each may take
+// a while. With nowhere to unpack to it cannot be told, and the archive is kept.
 static bool lib_unpacks(const QString& path, QString* err) {
 	const QVector<arcEntry>* in = arc_entries(path, err);
 	if (!in) return false;
-	*err = "There is no file in it";
-	for (const arcEntry& ent : QVector<arcEntry>(*in))
-		if (!ent.folder && !arc_local(arc_join(path, ent.name), err).isEmpty()) return true;
+	QString none;
+	if (arc_temp_file("check", &none).isEmpty()) return true;
+	*err = "The archive is empty";
+	int bad = 0;
+	for (const arcEntry& ent : QVector<arcEntry>(*in)) {
+		if (ent.folder) continue;
+		if (!arc_local(arc_join(path, ent.name), err).isEmpty()) return true;
+		if (++bad == 3) break;
+	}
 	return false;
 }
 
@@ -380,9 +387,8 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 		say(QString("The server sent something other than %0").arg(name));
 		return;
 	}
-	QSaveFile file(path);
-	if (!QDir().mkpath(QFileInfo(path).path()) || !file.open(QFile::WriteOnly) || (file.write(data) != data.size()) || !file.commit()) {
-		say(QString("Cannot write %0: %1").arg(QDir::toNativeSeparators(path), file.errorString()));
+	if (!QDir().mkpath(QFileInfo(path).path()) || !file_put(path, data)) {
+		say("Cannot write " + QDir::toNativeSeparators(path));
 		return;
 	}
 	QString err;
@@ -403,7 +409,7 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 		const int key = static_cast<QKeyEvent*>(ev)->key();
 		if ((obj == view) || (obj == tree)) {
 			if ((key == Qt::Key_Return) || (key == Qt::Key_Enter)) {
-				if (!loading) openPicked();
+				openPicked();
 				return true;
 			}
 		} else if (obj == find) switch (key) {
@@ -416,12 +422,7 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 }
 
 void xLibWin::showWindow() {
-	if (conf.dbg.libpos != QPoint(-1, -1)) {
-		place_window(this, QRect(conf.dbg.libpos, conf.dbg.libsiz), PW_CLIENT);
-	} else {
-		resize(conf.dbg.libsiz);
-		center_over(this, parentWidget());
-	}
+	place_window(this, QRect(conf.dbg.libpos, conf.dbg.libsiz), PW_CLIENT | ((conf.dbg.libpos == QPoint(-1, -1)) ? PW_NOPLACE : 0));
 	show();
 	raise();
 	activateWindow();

@@ -5,7 +5,7 @@ gzip cut short: The file is damaged, 0 entries
 no end of line: ok, 9 entries
 empty: The file is not a list of the library, 0 entries
 another file: The file is not a list of the library, 0 entries
-a newer format: The file is for a newer version, 0 entries
+a newer format: This list needs a newer Xpeccy+, 0 entries
 broken lines: ok, 1 entries
 == entries
 dump 2026-01-02
@@ -108,3 +108,5 @@ dump 2026-01-02
   
   https://spectrumcomputing.co.uk
 https://spectrumcomputing.co.uk/entry/2259
+== shipped
+ok

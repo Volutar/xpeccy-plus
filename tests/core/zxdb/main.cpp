@@ -31,8 +31,25 @@ static void load(const char* what, const std::string& data) {
 	std::printf("%s: %s, %d entries\n", what, ok ? "ok" : err.c_str(), list.size());
 }
 
+// the list the program comes with: "ok" whatever dump it is of
+static std::string shipped(const char* path) {
+	std::ifstream in(path, std::ios::binary);
+	const std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	zxdbList list;
+	std::string err;
+	if (!list.load(data.data(), data.size(), &err)) return err;
+	if (list.size() < 20000) return "too few entries: " + std::to_string(list.size());
+	for (int i = 0; i < list.size(); i++) {
+		const std::vector<zxdbFile> files = list.files(i);
+		if (files.empty()) return "no file: " + list.at(i).title;
+		for (const zxdbFile& file : files)
+			if ("/" + zxdb_local(file.path) != file.path) return "changed on the disk: " + file.path;
+	}
+	return "ok";
+}
+
 int main(int argc, char** argv) {
-	if (argc != 2) return 2;
+	if (argc != 3) return 2;
 	std::ifstream in(argv[1], std::ios::binary);
 	std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 	std::string plain;
@@ -117,5 +134,8 @@ int main(int argc, char** argv) {
 			"/pub/a/dot./x.zip", "/pub/C:/x\\y.zip", "/pub/a/100%#1.zip", ""})
 		std::printf("%s\n  %s\n  %s\n", path, zxdb_local(path).c_str(), zxdb_url(path).c_str());
 	std::printf("%s\n", zxdb_page(2259).c_str());
+
+	std::printf("== shipped\n");
+	std::printf("%s\n", shipped(argv[2]).c_str());
 	return 0;
 }

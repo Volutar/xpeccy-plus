@@ -21,7 +21,6 @@ class xLibModel;
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
-		~xLibWin();
 		void showWindow();
 		std::function<void(const QString& path)> open;	// the file is on the disk
 	protected:

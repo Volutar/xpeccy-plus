@@ -74,6 +74,6 @@ std::string zxdb_fold(const std::string& text);
 // a file of the list as a path under the cache folder, every name one the host takes:
 // "pub/sinclair/games/e/Elite.tzx.zip"; empty for one that would lead out of it
 std::string zxdb_local(const std::string& path);
-// its address, what a URL does not take escaped
+// its address on the server, %XX for what a URL cannot have
 std::string zxdb_url(const std::string& path);
 std::string zxdb_page(int id);		// the entry's page
