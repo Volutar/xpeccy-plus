@@ -18,7 +18,7 @@
 #define FADE_MS		500	// the last moments of a message
 #define UP_MS		140	// a message's way to its new place
 #define DOWN_MS		280
-#define PAINT_MS	20	// ...it is on its way since the paint before, but no longer than this
+#define PAINT_MS	20	// a move counts from the paint before, at most this long ago
 #define SLIDE_MS	150	// the console's
 #define EDGE		5	// from the window's side, logical pixels
 #define WHEEL_ROW	40	// three rows a notch; a touchpad turns by less
@@ -186,10 +186,7 @@ void OsdLog::fontChanged() {
 	if (letters == OsdFont::changes()) return;
 	letters = OsdFont::changes();
 	dirty = true;
-	for (Live& l : live) {
-		l.img = QImage();
-		l.dpr = 0;
-	}
+	for (Live& l : live) l.dpr = 0;		// laid out anew, with no slide
 }
 
 // Where each line is now. When its place at rest changes, by whatever came, went or grew, it
@@ -206,7 +203,7 @@ void OsdLog::place(qint64 now, int room, bool jump) {
 		const int high = l.img.height();
 		if (!follows && (l.at <= 0)) {	// the first to be seen is there at once
 			l.at = high;
-			l.rest = 0;
+			l.rest = 0;		// so that the move below starts from here
 		} else if (!l.rest) {		// a new one comes from under it, or from under the stack
 			l.at = std::min(0.0, edge);
 		} else if ((l.rest > room) && (rest <= room)) {	// there is room for it now: from the upper edge
