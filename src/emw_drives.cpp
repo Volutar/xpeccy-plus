@@ -538,7 +538,8 @@ void MainWin::folderAsk() {
 	if (asking) return;
 	if (vfat_pin_news(conf.zx->sdc->vfat))
 		setMessage(" put the game on the card to keep saves ", 8.0);
-	if (xm_next_wants_card()) nextCard(true);
+	// a program being opened brings its card, or leaves the Next without one: known after its question
+	if (!media_next_asking() && xm_next_wants_card()) nextCard(true);
 	vFat* vf = fold_waiting(conf.zx);
 	if (!vf) return;
 	asking = true;

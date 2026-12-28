@@ -168,6 +168,11 @@ void media_set_current(const QString& path);
 // *mac comes back empty to keep the running one, false means do not open it
 bool media_machine(Computer*, const QString& path, int id, int drv, int run, std::string* mac);
 bool media_machine_known(Computer*, const QString& path, int id, int drv, int run);	// ...without asking
+// Asked next, before the machine is switched to mac (empty: the running one stays): a file that
+// starts through NextZXOS there has a System/Next to start from, downloaded now if the user
+// says so. false: do not open it (the user said no, or was told why)
+bool media_next_ready(Computer*, const QString& path, int id, const std::string& mac);
+bool media_next_asking();	// ...a window of it is up
 // a tape, or a disk going into drive A: there is a choice between running it and mounting it
 bool media_runnable(Computer*, const QString& path, int id, int drv);
 bool media_to_drive(Computer*, const QString& path, int id);	// a disk image, or a file put on one

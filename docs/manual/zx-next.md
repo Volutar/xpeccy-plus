@@ -56,8 +56,11 @@ The second Kickstarter's Next (KS2) with core 3.03 works as the KS3 does, but ha
 core of a real Next can be updated, so a KS1 with core 3.03 is also closer to
 **ZX Spectrum Next KS3**.
 
-A snapshot or an RZX recording opens on the model it was made on. `.nex` programs start on the
-model you have picked. From another machine, Xpeccy+ switches to **ZX Spectrum Next** for them.
+A snapshot or an RZX recording opens on the model it was made on. A `.nex` program starts on
+the model you have picked, and from another machine Xpeccy+ switches to **ZX Spectrum Next** for
+it. If the program asks for a core newer than 3.02.03, it opens on **ZX Spectrum Next KS3**,
+even if you have picked the other model. A model set for `.nex` on the
+[File types page](options-file-types.md) is used for every program.
 
 ### Buttons and memory
 
@@ -230,10 +233,10 @@ open another card or switch machines, and the settings keep it all along. If you
 `.szx` snapshot saved while a program was running, the program's card is made again.
 
 If there is no System/Next at all, Xpeccy+ offers to download the model's release and then
-starts the program. If a file or folder name has a space or letters that cannot be typed in
-NextZXOS, its short name is used on the card instead. If even that fails, the message is
-**The file name cannot be typed in NextZXOS**, and the card in the slot stays as it was,
-with whatever program is running from it.
+starts the program. **Cancel** leaves the machine you are on as it was. If a file or folder
+name has a space or letters that cannot be typed in NextZXOS, its short name is used on the
+card instead. If even that fails, the message is **The file name cannot be typed in
+NextZXOS**, and the card in the slot stays as it was, with whatever program is running from it.
 
 ## Snapshots
 
