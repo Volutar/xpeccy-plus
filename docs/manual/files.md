@@ -259,8 +259,9 @@ and the year of a later release, and **Note** says how the file differs.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
 **File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
-the next time it opens with no network. You can delete that folder at any time. **Web Page**
-opens the program's page on Spectrum Computing, with its instructions, maps and pictures.
+the next time it opens with no network. You can delete that folder, and Xpeccy+ downloads what
+you open again. Gamepad settings you saved for these games are in it too. **Web Page** opens
+the program's page on Spectrum Computing, with its instructions, maps and pictures.
 
 The list comes with Xpeccy+ and is as new as your copy of it. It is made from
 [ZXDB](https://github.com/zxdb/ZXDB), and the files are on
