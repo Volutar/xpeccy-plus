@@ -1582,6 +1582,7 @@ struct xConfig {
 		QSize cheatsiz;
 		QPoint libpos;		// Online Library, the same way
 		QSize libsiz;
+		int libscr;		// ...shows the loading screens
 	} dbg;
 };
 

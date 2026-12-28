@@ -41,7 +41,7 @@ static std::string shipped(const char* path) {
 	if (list.size() < 20000) return "too few entries: " + std::to_string(list.size());
 	for (int i = 0; i < list.size(); i++) {
 		const std::vector<zxdbFile> files = list.files(i);
-		if (files.empty()) return "no file: " + list.at(i).title;
+		if (files.empty() || files[0].screen) return "no file: " + list.at(i).title;
 		for (const zxdbFile& file : files)
 			if ("/" + zxdb_local(file.path) != file.path) return "changed on the disk: " + file.path;
 	}
@@ -89,7 +89,8 @@ int main(int argc, char** argv) {
 		std::printf("%d %s, %d, %s, %s, by %s, %s, %d/%d\n", ent.id, ent.title.c_str(), ent.year, list.machineName(ent.machine).c_str(),
 			list.genreName(ent.genre).c_str(), ent.authors.c_str(), ent.publisher.c_str(), ent.score, ent.votes);
 		for (const zxdbFile& file : list.files(i))
-			std::printf("  %s %ld [%s] [%s]\n", file.path.c_str(), file.size, file.release.c_str(), file.note.c_str());
+			std::printf("  %s %ld [%s] [%s]%s\n", file.path.c_str(), file.size, file.release.c_str(), file.note.c_str(), file.screen ? " screen" : "");
+		if (!list.map(i).empty()) std::printf("  map %s\n", zxdb_map(list.map(i)).c_str());
 	}
 
 	std::printf("== find\n");

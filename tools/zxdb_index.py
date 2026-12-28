@@ -24,9 +24,12 @@ The format is UTF-8 text, gzip, a record a line, fields split by tabs:
     E   entry id, title, year, machine id, genre id, authors, publishers, other titles,
         score x100, votes; authors, publishers and other titles are split by '|'
     F   path, size in bytes, publisher and year when not the entry's, note
+    S   as F: a .scr of the program's loading or opening screen, or one of the game itself
+        if it has neither; the note says which
+    W   id of its first page on maps.speccy.cz
     P   path, size in bytes: a .pok file
 
-F and P belong to the E above them, the best F first.
+F, S, W and P belong to the E above them, the best F and S first.
 """
 
 import argparse
@@ -41,13 +44,16 @@ from pathlib import Path
 FORMAT = 1
 TABLES = {
     "aliases", "authors", "contents", "downloads", "entries", "genretypes", "labels", "machinetypes",
-    "permissions", "publishers", "releases", "scores",
+    "permissions", "publishers", "releases", "scores", "webrefs",
 }
 # other computers: SAM Coupe, QL, ZX80, ZX81, Jupiter ACE, Z88, Lambda 8300, AT Computer System
 OTHER_MACHINES = {16, 17, 18, 19, 20, 21, 22, 23, 24, 28, 29, 32, 34}
 DENIED = {"D", "S", "*"}
 MEDIA = {8, 10, 11, 17, 22}         # tape, snapshot, disk, Interface 2 cartridge, BUGFIX tape
 POKES = 74
+SCREENS = {1: "loading screen", 3: "opening screen", 2: "game screen"}     # the best first
+SCREEN_SIZE = 6912
+MAPS = "http://maps.speccy.cz/map.php?id="
 # what the program opens, the one to try first at the head
 EXTS = ["tzx", "pzx", "tap", "trd", "scl", "dsk", "udi", "fdi", "td0", "szx", "z80", "sna", "nex", "snx",
         "spg", "hfe", "wav"]
@@ -155,6 +161,14 @@ def file_order(row):
     )
 
 
+def release_name(file, publishers, years):
+    key, seq = file["entry_id"], file["release_seq"]
+    if not seq:
+        return ""
+    year = file["release_year"] or years.get((key, seq)) or ""
+    return ", ".join(str(part) for part in (*publishers[key, seq], year) if part)
+
+
 def make(data, date):
     labels = {row["id"]: clean(row["name"]) for row in data["labels"]}
     genres = {row["id"]: row["text"] for row in data["genretypes"]}
@@ -185,15 +199,23 @@ def make(data, date):
     for row in data["releases"]:
         years[row["entry_id"], row["release_seq"]] = row["release_year"]
 
-    files, pokes = defaultdict(list), defaultdict(list)
+    files, screens, pokes = defaultdict(list), defaultdict(list), defaultdict(list)
     for row in data["downloads"]:
         path = row["file_link"]
         if not path.startswith(("/pub/", "/zxdb/")) or re.search(r"[\t|\\]|/\.\.?/", path):
             continue
         if row["filetype_id"] == POKES:
             pokes[row["entry_id"]].append(row)
+        elif row["filetype_id"] in SCREENS:
+            if path.lower().endswith(".scr") and row["file_size"] == SCREEN_SIZE:
+                screens[row["entry_id"]].append(row)
         elif row["filetype_id"] in MEDIA and file_ext(path) in EXTS:
             files[row["entry_id"]].append(row)
+
+    maps = {}
+    for row in sorted(data["webrefs"], key=lambda row: (len(row["link"]), row["link"])):
+        if row["link"].startswith(MAPS):
+            maps.setdefault(row["entry_id"], clean(row["link"][len(MAPS):]))
 
     entries = []
     for row in data["entries"]:
@@ -212,7 +234,7 @@ def make(data, date):
         out.append(f"M\t{key}\t{MACHINE_NAMES.get(key, machines[key])}")
     for key in sorted({row["genretype_id"] for row in entries} - {None}):
         out.append(f"G\t{key}\t{genre_group(genres[key])}\t{genre_name(genres[key])}")
-    count = 0
+    count = count_scr = 0
     for row in entries:
         key = row["id"]
         title = clean(row["title"])
@@ -223,11 +245,7 @@ def make(data, date):
             "|".join(authors[key]), "|".join(publishers[key, 0]), "|".join(own),
             round(score["score"] * 100) if score else "", score["votes"] if score else "")))
         for file in sorted(files[key], key=file_order):
-            seq = file["release_seq"]
-            release = ""
-            if seq:
-                year = file["release_year"] or years.get((key, seq)) or ""
-                release = ", ".join(str(part) for part in (*publishers[key, seq], year) if part)
+            release = release_name(file, publishers, years)
             note = clean(file["comments"] or "")
             if file["filetype_id"] == 22:
                 note = ", ".join(part for part in ("bug fix", note) if part)
@@ -235,9 +253,19 @@ def make(data, date):
                 note = ", ".join(part for part in ("demo version", note) if part)
             out.append(f"F\t{file['file_link']}\t{file['file_size'] or ''}\t{release}\t{note}".rstrip("\t"))
             count += 1
+        kinds = list(SCREENS)
+        shown = sorted(screens[key], key=lambda file: (kinds.index(file["filetype_id"]), file["release_seq"] or 0, file["file_link"]))
+        for file in shown:
+            if file["filetype_id"] == 2 and file is not shown[0]:
+                break
+            note = ", ".join(part for part in (SCREENS[file["filetype_id"]], clean(file["comments"] or "")) if part)
+            out.append(f"S\t{file['file_link']}\t{SCREEN_SIZE}\t{release_name(file, publishers, years)}\t{note}")
+            count_scr += 1
+        if key in maps:
+            out.append(f"W\t{maps[key]}")
         for file in sorted(pokes[key], key=lambda file: file["file_link"]):
             out.append(f"P\t{file['file_link']}\t{file['file_size'] or ''}".rstrip("\t"))
-    print(f"{len(entries)} entries, {count} files, "
+    print(f"{len(entries)} entries, {count} files, {count_scr} screens, {sum(row['id'] in maps for row in entries)} maps, "
           f"{sum(len(pokes[row['id']]) for row in entries)} .pok files")
     return "\n".join(out) + "\n"
 

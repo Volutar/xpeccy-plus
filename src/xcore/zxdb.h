@@ -13,6 +13,7 @@ struct zxdbFile {
 	long size = 0;		// packed, 0 when not known
 	std::string release;	// "The Hit Squad, 1988"; empty for the first release
 	std::string note;
+	bool screen = false;	// a .scr of the program, not the program
 };
 
 struct zxdbEntry {
@@ -44,7 +45,8 @@ class zxdbList {
 		int size() const {return (int)list.size();}
 		const std::string& date() const {return made;}	// of the dump, "2026-12-12"
 		const zxdbEntry& at(int idx) const {return list[idx].entry;}
-		std::vector<zxdbFile> files(int idx) const;		// the one to try first at the head
+		std::vector<zxdbFile> files(int idx) const;		// the one to try first at the head, screens last
+		std::string map(int idx) const;		// for zxdb_map(), empty for a program with none
 		std::string machineName(int id) const;
 		std::string genreName(int id) const;
 		// indexes for at(), the best match first; of equal ones, the most voted for
@@ -55,7 +57,7 @@ class zxdbList {
 			std::string title;	// its words folded, " head over heels"
 			std::string names;	// the other titles so, a '|' between two
 			std::string people;	// authors and publishers
-			size_t files = 0;	// where its F and P lines are in text
+			size_t files = 0;	// where its F, S, W and P lines are in text
 			size_t end = 0;
 		};
 		struct xGenre {
@@ -77,3 +79,4 @@ std::string zxdb_local(const std::string& path);
 // its address on the server, %XX for what a URL cannot have
 std::string zxdb_url(const std::string& path);
 std::string zxdb_page(int id);		// the entry's page
+std::string zxdb_map(const std::string& map);	// its page on maps.speccy.cz

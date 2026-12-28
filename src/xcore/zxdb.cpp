@@ -134,7 +134,7 @@ bool zxdbList::load(const char* data, size_t size, std::string* err) {
 		size_t end = text.find('\n', pos);
 		if (end == std::string::npos) end = text.size();
 		const char kind = ((end > pos + 1) && (text[pos + 1] == '\t')) ? text[pos] : 0;
-		if ((kind == 'F') || (kind == 'P')) {
+		if ((kind == 'F') || (kind == 'S') || (kind == 'W') || (kind == 'P')) {
 			if (!list.empty()) list.back().end = end;
 		} else if (kind) {
 			std::vector<std::string> fld = zx_fields(text, pos + 2, end);
@@ -188,7 +188,7 @@ std::vector<zxdbFile> zxdbList::files(int idx) const {
 	for (size_t pos = list[idx].files; pos < list[idx].end;) {
 		size_t end = text.find('\n', pos);
 		if (end == std::string::npos) end = text.size();
-		if (text[pos] == 'F') {
+		if ((text[pos] == 'F') || (text[pos] == 'S')) {
 			std::vector<std::string> fld = zx_fields(text, pos + 2, end);
 			fld.resize(4);
 			zxdbFile file;
@@ -196,11 +196,22 @@ std::vector<zxdbFile> zxdbList::files(int idx) const {
 			file.size = std::atol(fld[1].c_str());
 			file.release = fld[2];
 			file.note = fld[3];
+			file.screen = (text[pos] == 'S');
 			res.push_back(file);
 		}
 		pos = end + 1;
 	}
 	return res;
+}
+
+std::string zxdbList::map(int idx) const {
+	for (size_t pos = list[idx].files; pos < list[idx].end;) {
+		size_t end = text.find('\n', pos);
+		if (end == std::string::npos) end = text.size();
+		if ((text[pos] == 'W') && (end > pos + 2)) return text.substr(pos + 2, end - pos - 2);
+		pos = end + 1;
+	}
+	return std::string();
 }
 
 std::string zxdbList::machineName(int id) const {
@@ -334,9 +345,9 @@ std::string zxdb_local(const std::string& path) {
 	return res;
 }
 
-std::string zxdb_url(const std::string& path) {
-	std::string res = ZXDB_HOST;
-	for (char ch : path) {
+static std::string zx_escape(const std::string& txt) {
+	std::string res;
+	for (char ch : txt) {
 		const bool plain = ((ch >= 'a') && (ch <= 'z')) || ((ch >= 'A') && (ch <= 'Z')) || ((ch >= '0') && (ch <= '9'))
 			|| (ch && std::strchr("/-_.~", ch));
 		if (plain) {
@@ -350,6 +361,14 @@ std::string zxdb_url(const std::string& path) {
 	return res;
 }
 
+std::string zxdb_url(const std::string& path) {
+	return ZXDB_HOST + zx_escape(path);
+}
+
 std::string zxdb_page(int id) {
 	return ZXDB_HOST "/entry/" + std::to_string(id);
+}
+
+std::string zxdb_map(const std::string& map) {
+	return "https://maps.speccy.cz/map.php?id=" + zx_escape(map);
 }

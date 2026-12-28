@@ -13,10 +13,14 @@ dump 2026-01-02
   /pub/sinclair/games/b/BlueRobot.tzx.zip 40000 [] []
   /pub/sinclair/games/b/BlueRobot(Budget).tzx.zip 41000 [Budget, 1988] []
   /pub/sinclair/games/b/BlueRobot48.tap.zip 0 [] [part 1]
+  /pub/sinclair/screens/load/b/scr/BlueRobot.scr 6912 [] [loading screen] screen
+  /pub/sinclair/screens/load/b/scr/BlueRobot(Budget).scr 6912 [Budget, 1988] [loading screen] screen
+  map https://maps.speccy.cz/map.php?id=BlueRobot
 2 Blue Robot II, 1987, 48K/128K, Arcade: Platform, by Ann Example, Robot Soft, 800/90
   /pub/sinclair/games/b/BlueRobotII.dsk.zip 50000 [] []
 3 R-Jump, 1988, 48K/128K, Arcade: Platform, by Zoë Náhodný, Example S.A., 900/300
   /zxdb/sinclair/entries/0000003/R-Jump.tap.zip 0 [] []
+  map https://maps.speccy.cz/map.php?id=R%26Jump%3D1/../x%23y
 4 Robot, 2001, Pentagon 128, Demo, by X-Team, , 0/0
   /zxdb/sinclair/entries/0000004/ROBOT.trd.zip 1000 [] []
 5 Robot's World, 1985, , Arcade: Platform, by Bob Sample, , 650/12

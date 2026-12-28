@@ -12,11 +12,15 @@ E	1	Blue Robot	1985	3	13	Ann Example|Bob Sample	Robot Soft		700	50
 F	/pub/sinclair/games/b/BlueRobot.tzx.zip	40000
 F	/pub/sinclair/games/b/BlueRobot(Budget).tzx.zip	41000	Budget, 1988
 F	/pub/sinclair/games/b/BlueRobot48.tap.zip			part 1
+S	/pub/sinclair/screens/load/b/scr/BlueRobot.scr	6912		loading screen
+S	/pub/sinclair/screens/load/b/scr/BlueRobot(Budget).scr	6912	Budget, 1988	loading screen
+W	BlueRobot
 P	/zxdb/sinclair/pokes/b/Blue Robot (1985)(Robot Soft).pok	120
 E	2	Blue Robot II	1987	4	13	Ann Example	Robot Soft	Il Robot Blù 2	800	90
 F	/pub/sinclair/games/b/BlueRobotII.dsk.zip	50000
 E	3	R-Jump	1988	4	13	Zoë Náhodný	Example S.A.	RJ+|Salto R	900	300
 F	/zxdb/sinclair/entries/0000003/R-Jump.tap.zip
+W	R&Jump=1/../x#y
 E	4	Robot	2001	14	72	X-Team			0	0
 F	/zxdb/sinclair/entries/0000004/ROBOT.trd.zip	1000
 E	5	Robot's World	1985		13	Bob Sample			650	12

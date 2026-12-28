@@ -1,11 +1,14 @@
 #pragma once
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSet>
+#include <QTimer>
 #include <QTreeView>
 #include <QTreeWidget>
 #include <functional>
@@ -16,8 +19,8 @@
 class xLibModel;
 
 // File > Online Library: a program found in ZXDB's list (xcore/zxdb.h), one of its files
-// downloaded into the cache folder and opened. The search is local; the network sees one
-// request, for the file.
+// downloaded into the cache folder and opened. The search is local; the network sees the
+// requests for a file opened and, if they are shown, for the picked program's screen.
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
@@ -33,6 +36,11 @@ class xLibWin : public QDialog {
 		QList<zxdbFile> files;		// of the entry picked
 		xDownload dl;
 		bool loading;			// a download is on
+		xDownload dlScr;		// the screen's, one at a time
+		bool scrBusy;
+		QString scrPath;		// the screen to show, as the list has it; empty for none
+		QSet<QString> scrBad;		// not had since the window came: not asked for again
+		QTimer scrWait;			// the pick has to stand a moment
 		QLineEdit* find;
 		QComboBox* boxGroup;
 		QComboBox* boxMachine;
@@ -42,12 +50,18 @@ class xLibWin : public QDialog {
 		QTreeWidget* tree;
 		QLabel* labLine;
 		QProgressBar* bar;
+		QLabel* labScr;
+		QCheckBox* chkScr;
 		QPushButton* btnPage;
+		QPushButton* btnMap;
 		QPushButton* btnOpen;
 		void read();
 		void columns();
 		void search();
 		void entryPicked();
+		void pickScreen();
+		void showScreen();
+		void fetchScreen();
 		void say(const QString& text);
 		void sayFound();
 		void busy(bool on);
