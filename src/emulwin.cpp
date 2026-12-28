@@ -420,6 +420,7 @@ void MainWin::blBack() {
 		updateWindow();
 	}, max);
 	fsStillEnd();		// posted, so after blRetry()'s first step
+	QTimer::singleShot(BL_WAIT_MS, this, &MainWin::keepPlace);	// before a maximize hides the place
 }
 
 // The framed window as another config has it (blSync): its place and size, maximized too
@@ -562,8 +563,13 @@ static QPoint corner_to_qt(const QPoint& d, qreal r) {
 
 // a framed window of its own on the screen: not maximized, fullscreen or borderless, nor on its way out of fullscreen
 bool MainWin::cabShown() {
-	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && !conf.win.borderless && !frame->isMaximized()
-		&& !frame->isFullScreen() && !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
+	return frame->isVisible() && !conf.vid.fullScreen && !fsLast && framed();
+}
+
+// the window has its frame and a place of its own; fullscreen may be asked for already
+bool MainWin::framed() {
+	return !conf.win.borderless && !frame->isMaximized() && !frame->isFullScreen()
+		&& !frame->windowFlags().testFlag(Qt::FramelessWindowHint);
 }
 
 // picRect() from the widget's top, in the screen's pixels
@@ -740,6 +746,7 @@ void MainWin::updateWindow() {
 		// is up, Options after Apply, which is then no longer drawn over it while
 		// it still takes every key and click.
 		if (!fsWait && (!fsLast || !fsCovers())) {
+			if (in) keepPlace();
 			fsHome = QPoint(conf.xpos, conf.ypos);
 			fsFree = (winFree && !conf.vid.maximized) ? frame->size() : QSize();
 			fsFromBl = conf.win.borderless;
@@ -1964,9 +1971,10 @@ bool MainWin::eventFilter(QObject* obj, QEvent* ev) {
 			case QEvent::Move:
 				blFrameEvent();
 				// where the window goes back to: fullscreen and maximize move it too
-				if (!conf.win.borderless && !conf.vid.fullScreen && !frame->isFullScreen() && !frame->isMaximized()) {
-					conf.xpos = frame->pos().x();
-					conf.ypos = frame->pos().y();
+				if (!conf.vid.fullScreen && framed()) {
+					movedTo = frame->pos();
+					conf.xpos = movedTo.x();
+					conf.ypos = movedTo.y();
 				}
 				emit s_keywin_snap();
 				break;
@@ -2572,6 +2580,16 @@ void MainWin::placeNative() {
 #endif
 }
 
+// Reads the framed window's place again: out of the borderless window the last Move can come with
+// wrong margins, and no other follows. A place from a config (Import) is not the last Move's, and stays
+void MainWin::keepPlace() {
+	const QPoint none(-1, -1);		// the system's to place, as yet
+	if ((movedTo == none) || (QPoint(conf.xpos, conf.ypos) != movedTo)) return;
+	if (fsLast || !framed() || blBackDue || !frame->isVisible() || frame->isMinimized() || conf.vid.maximized) return;
+	conf.xpos = frame->pos().x();
+	conf.ypos = frame->pos().y();
+}
+
 // The view keeps the picture in its framebuffer and follows MainWin's size.
 void MainWin::resizeEvent(QResizeEvent*) {
 	if (glw) glw->place(rect());
@@ -2602,8 +2620,10 @@ void MainWin::startSize() {
 // The size for the next start: the one the window has, or goes back to from
 // maximized or fullscreen - none when that is the zoom's own. Taken on the way
 // out, when it is settled: during a maximize the resize comes before the state.
+// The framed window's place is kept here too.
 void MainWin::keepSize() {
 	if (conf.win.borderless || fsFromBl) return;	// taken on the way into borderless (blSet)
+	if (!conf.vid.fullScreen) keepPlace();
 	QSize sz;
 	if (conf.vid.fullScreen) {
 		sz = conf.vid.maximized ? fsNormal.size() : (winFree ? fsFree : QSize());

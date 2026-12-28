@@ -162,6 +162,8 @@ before that point is upstream's history and is not repeated here.
   of standing to one side, and Borderless Window no longer gets a title bar when you leave fullscreen.
   *(reported by Volutar)*
 - **Fullscreen** on Windows: the window no longer jumps around when you enter or leave fullscreen.
+- **Borderless Window**: after you turn it off, the next start opens the window exactly where it was.
+  Before, it could be a little to one side.
 
 ## 2026.12.1 - 2026-12-22
 
