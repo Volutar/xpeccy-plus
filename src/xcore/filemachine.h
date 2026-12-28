@@ -24,7 +24,8 @@ enum {
 	FMN_SNAPSHOT,		// what the file was taken on, see probe
 	FMN_RZX,		// the same, but it has to be that machine exactly
 	FMN_EXACT,		// the same, and a machine that is another model's stands in for none
-	FMN_DISK		// FMN_TRDOS or FMN_PLUS3DOS, as the disk's track 0 says
+	FMN_DISK,		// FMN_TRDOS or FMN_PLUS3DOS, as the disk's track 0 says
+	FMN_NEXT_KS3		// a .nex for a core newer than the first Next's
 };
 
 typedef struct {

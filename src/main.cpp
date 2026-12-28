@@ -480,6 +480,7 @@ static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 	std::string mac;
 	if (!pinned && !media_machine(conf.zx, path, FG_ALL, drv, run, &mac))
 		return;
+	if (!media_next_ready(conf.zx, path, FG_ALL, mac)) return;
 	if (!mac.empty())
 		mwin.setMachine(mac);
 	const bool screen = file_is_screen(conf.zx, path, FG_ALL);

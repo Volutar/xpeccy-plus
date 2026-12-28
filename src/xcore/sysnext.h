@@ -3,6 +3,7 @@
 #include <QString>
 #include <QStringList>
 #include <functional>
+#include <string>
 
 // System/Next, what the ZX Spectrum Next's SD card holds: its ROMs, NextZXOS and the
 // programs that come with it. It is not shipped with Xpeccy+ - its license passes on
@@ -38,7 +39,8 @@ QString sn_tags_url();				// GitLab's list of the repository's tags, as JSON
 int sn_pick(const QList<snRelease>&, const QString& own, bool here);
 
 QList<snRelease> sn_releases();			// sn_releases_in() the folders of this install
-QString sn_own_release();			// the release for the machine's model: its core came with it
+// the release for a machine's model (its id, empty: the running one): its core came with it
+QString sn_own_release(const std::string& mac = std::string());
 QString sn_cache_dir();				// <config>/downloads/: archives downloaded, kept for the next card
 
 // A .tar.gz or a .zip, by the name the archive goes by: both are read here, so making a
@@ -63,8 +65,8 @@ bool sn_card_ok(const QString& path);
 // System/Next as a program from elsewhere starts from (filer.cpp load_next), whatever card the
 // user has: --next-system's folder; else the release sn_pick() takes of those here, unpacked into
 // <config>/next-system/ from its archive and checked, once; else sysnext/ beside the program.
-// Empty, with *err saying why, when there is nothing to start from.
-QString sn_system_dir(QString* err);
+// Empty, with *err saying why, when there is nothing to start from. mac: as sn_own_release()
+QString sn_system_dir(QString* err, const std::string& mac = std::string());
 // a folder sn_system_dir() gives or gave: a snapshot's card record names one. beside: sysnext/
 // beside the program counts too, which in a user's install is their own card
 bool sn_system_is(const QString& path, bool beside = true);

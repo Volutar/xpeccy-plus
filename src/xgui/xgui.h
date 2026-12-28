@@ -359,7 +359,9 @@ void upd_from_file(QWidget* main, const QString& zip);	// --update-from, for tes
 bool ffmpeg_get(QWidget* parent);
 // the Next's own SD card, made from a System/Next release or picked; own: made here
 bool next_card_dialog(QWidget* parent, QString* path, bool* own, bool asked);
-bool next_system_download(QWidget* parent);	// System/Next for programs from elsewhere: asked, then downloaded
+// System/Next for the program in file on the machine mac (empty: the running one): asked, then downloaded
+enum {NSD_NO = 0, NSD_CANCEL, NSD_DONE};	// not possible here; the user said no, or was told why it failed
+int next_system_download(QWidget* parent, const QString& file, const std::string& mac);
 
 // a download (xcore/download.h) followed on a bar and a line, "45 of 190 MB";
 // done(status) once it has ended, whichever way. bar and line may be null; expect is

@@ -31,8 +31,9 @@ QList<snRelease> sn_releases() {
 	return sn_releases_in(sn_cache_dir(), QCoreApplication::applicationDirPath());
 }
 
-QString sn_own_release() {
-	const HardWare* hw = conf.zx ? conf.zx->hw : nullptr;
+QString sn_own_release(const std::string& mac) {
+	const xMachine* def = mac.empty() ? nullptr : xm_find(mac);
+	const HardWare* hw = def ? findHardware(def->hw.c_str()) : conf.zx ? conf.zx->hw : nullptr;
 	return (hw && (hw->id == HW_ZXNEXT) && (hw->board == HWB_NEXT_KS3)) ? "26.11a" : "24.11";
 }
 
@@ -220,7 +221,7 @@ static QString sn_system_make(const snRelease& rel, QString* err, bool* bad) {
 	return dir;
 }
 
-QString sn_system_dir(QString* err) {
+QString sn_system_dir(QString* err, const std::string& mac) {
 	err->clear();
 	if (!conf.path.nextSystem.empty()) {
 		QString dir = QString::fromLocal8Bit(conf.path.nextSystem.c_str());
@@ -232,7 +233,7 @@ QString sn_system_dir(QString* err) {
 	foreach(QFileInfo inf, QDir(sn_system_root()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
 		if (sn_system_ready(inf.absoluteFilePath())) sn_add_unpacked(&rels, inf.fileName(), sn_system_root() + "/" + inf.fileName());
 	}
-	const QString own = sn_own_release();
+	const QString own = sn_own_release(mac);
 	int pick = sn_pick(rels, own, true);
 	while (pick >= 0) {
 		const snRelease rel = rels.takeAt(pick);

@@ -88,6 +88,7 @@ static bool fm_takes(const HardWare* hw, int model, int ram, int dif, int need, 
 	switch (need) {
 		case FMN_TSCONF: return hwid == HW_TSLAB;
 		case FMN_NEXT: return hwid == HW_ZXNEXT;
+		case FMN_NEXT_KS3: return (hwid == HW_ZXNEXT) && (hw->board == HWB_NEXT_KS3);
 		case FMN_TRDOS: return autostart_can(hwid, dif, AS_DISK);
 		case FMN_PLUS3DOS: return autostart_can(hwid, dif, AS_DISK3);
 		case FMN_SNAPSHOT: return snapHwRuns(snap, snapid, model, ram);
@@ -203,6 +204,17 @@ static int fm_sna_guess(const char* path) {
 	return SNAP_HW_128K | SNAP_EDITOR | SNAP_UNSURE;
 }
 
+// The core a .nex asks for, in its header as NEXLOAD reads it, is newer than ZX Spectrum
+// Next's 3.02.03: NEXLOAD refuses the file there
+static bool fm_nex_ks3(const char* path) {
+	QFile file(QString::fromLocal8Bit(path));
+	if (!file.open(QIODevice::ReadOnly)) return false;
+	const QByteArray head = file.read(138);
+	if ((head.size() < 138) || !head.startsWith("Next")) return false;
+	const unsigned char* core = (const unsigned char*)head.constData() + 135;	// major, minor, subminor
+	return ((core[0] << 16) | (core[1] << 8) | core[2]) > 0x030203;
+}
+
 xFileMacPick fm_pick(int ftype, const char* path) {
 	xFileMacPick pick;
 	const xFileMac* row = fm_row(ftype);
@@ -220,6 +232,10 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 			target = "zxplus3";
 		}
 	}
+	if ((ftype == FL_NEX) && xm_find("zxnext-ks3") && fm_nex_ks3(path)) {
+		need = FMN_NEXT_KS3;
+		target = "zxnext-ks3";
+	}
 	if (row->probe) {
 		snap = row->probe(path);
 		if ((ftype == FL_SNA) && (snap & SNAP_IN_ROM))
@@ -233,7 +249,8 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 		}
 	}
 	// one machine for the whole format, unless it cannot take this very file
-	if ((pref != FM_AUTO) && (pref != FM_ASK) && fm_runs(pref, need, snap)) {
+	// (the older Next set for NEX is the user's answer for a newer core too)
+	if ((pref != FM_AUTO) && (pref != FM_ASK) && fm_runs(pref, (need == FMN_NEXT_KS3) ? FMN_NEXT : need, snap)) {
 		if (pref != conf.macId) pick.target = pref;
 		return pick;
 	}
@@ -284,14 +301,16 @@ xFileMacPick fm_pick(int ftype, const char* path) {
 			}
 			return true;
 		}
-		if (fits(conf.macId, model)) return true;
+		// a KS3 only a file switched to is for that file: the next one goes to its own Next
+		const bool lent = (need == FMN_NEXT) && fm_runs(conf.macId, FMN_NEXT_KS3);
+		if (!lent && fits(conf.macId, model)) return true;
 		can.clear();
 		add(target, model);
 		foreach(const xMachine& mac, xm_list())
 			add(mac.id, model);
 		if (can.empty()) return false;
 		pick.target = can.front();
-		xlog(XLG_FILE, XLL_INFO, "%s does not run on %s: %s", row->key, conf.macId.c_str(), pick.target.c_str());
+		xlog(XLG_FILE, XLL_INFO, lent ? "%s: from %s to %s" : "%s does not run on %s: %s", row->key, conf.macId.c_str(), pick.target.c_str());
 		return true;
 	};
 	// A .z80 names its model too, so Auto takes that one, as for an SZX - or any

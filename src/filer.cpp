@@ -1640,6 +1640,46 @@ bool media_machine(Computer* comp, const QString& path, int id, int drv, int run
 	return true;
 }
 
+static bool nextAsking = false;
+
+bool media_next_asking() {
+	return nextAsking;
+}
+
+bool media_next_ready(Computer* comp, const QString& path, int id, const std::string& mac) {
+	xFileTypeInfo* inf = file_type_of(comp, id, path);
+	if (!inf || ((inf->id != FL_NEX) && (inf->id != FL_SNX) && (inf->id != FL_SNA) && (inf->id != FL_Z80))) return true;
+	const xMachine* to = mac.empty() ? NULL : xm_find(mac);
+	const HardWare* hw = to ? findHardware(to->hw.c_str()) : comp->hw;
+	if (!hw || (hw->id != HW_ZXNEXT) || as_headless) return true;	// load_file says what is wrong
+	QString err;
+	const QString local = arc_local(path, &err);
+	if (local.isEmpty()) return true;
+	const QString dir = QFileInfo(local).absolutePath();
+	auto here = [&]() {
+		const QString sys = sn_system_dir(&err, mac);
+		return !sys.isEmpty() || !nex_system_above(dir, sys).isEmpty();
+	};
+	if (here()) return true;
+	const int held = pause_has(PR_FILE);
+	pause_add(PR_FILE);
+	nextAsking = true;
+	int got = NSD_DONE;
+	bool ok = false;
+	// a download that is not the release is deleted, and offered again
+	while (!ok && (got == NSD_DONE)) {
+		got = next_system_download(QApplication::activeWindow(), arc_name(path), mac);
+		ok = (got == NSD_DONE) && here();
+	}
+	if (got == NSD_NO) {
+		xlog(XLG_FILE, XLL_WARN, "next: %s", err.toUtf8().constData());
+		file_errors(ERR_NEX_SYSTEM);
+	}
+	nextAsking = false;
+	if (!held) pause_del(PR_FILE);
+	return ok;
+}
+
 bool media_runnable(Computer* comp, const QString& path, int id, int drv) {
 	xFileTypeInfo* inf = file_type_of(comp, id, path);
 	return inf && as_runnable(as_kind_of(inf->id), drv);
@@ -2274,9 +2314,6 @@ int load_file(Computer* comp, const char* name, int id, int drv) {
 	}
 	// whatever was loaded, the sound devices may stand elsewhere now
 	if (err == ERR_OK) comp->sndSeed = 1;
-	// a Next program with no System/Next here: offered, then opened again once it is
-	if ((err == ERR_NEX_SYSTEM) && conf.running && next_system_download(QApplication::activeWindow()))
-		return load_file(comp, name, id, drv);
 	file_errors(err);
 	return err;
 }
