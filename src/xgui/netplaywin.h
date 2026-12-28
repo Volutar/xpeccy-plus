@@ -89,8 +89,11 @@ void net_join_now(const QString& session, const QString& password, std::function
 QString net_guest_pause_name(int rule);
 class QComboBox;
 QComboBox* net_guest_pause_box();
-// the player's name, as Options > Network keeps it
+// the player's name, as Options > Network keeps it: made at random if there is none, so not
+// to be asked at a mere start; the field for it, empty; what the field has, kept
+std::string net_name();
 class QLineEdit;
 QLineEdit* net_name_edit();
+void net_name_keep(QLineEdit* name);
 // this side's row of a list of players, null if not in it
 const netPlayer* net_me(const std::vector<netPlayer>& list);
