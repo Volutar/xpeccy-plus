@@ -5841,6 +5841,7 @@ void MainWin::optApplied() {
 	// Guests' Pause from the Network page: the guests learn it as from the menu
 	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
 	stxtMaskOn();		// Crisp Text turned on by a config imported or reset
+	if (libWin) libWin->sync();
 }
 
 // Apply in the options dialog, with the dialog still open. The border size may

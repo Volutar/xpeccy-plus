@@ -9,7 +9,9 @@
 #include <QImage>
 #include <QKeyEvent>
 #include <QLocale>
+#include <QSignalBlocker>
 #include <QStorageInfo>
+#include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -26,7 +28,7 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 
 #define LIB_FILE_MAX	(64LL << 20)	// the largest in the list is a 38 MB recording
 
-#define LIB_SCR_SIZE	6912
+#define LIB_TIP_WIDTH	270
 
 static QString lib_str(const std::string& txt) {
 	return QString::fromUtf8(txt.data(), (int)txt.size());
@@ -38,14 +40,41 @@ static QString lib_path(const std::string& path) {
 	return local.isEmpty() ? local : library_cache() + "/" + local;
 }
 
+static bool lib_is_scr(const QString& path) {
+	return path.endsWith(".scr", Qt::CaseInsensitive);
+}
+
+// the file is there, and not a piece of something
+static bool lib_kept(const QString& path) {
+	const qint64 size = QFileInfo(path).size();
+	return lib_is_scr(path) ? (size == SCR_SIZE) : (size > 0);
+}
+
+// a tip of plain text, broken into lines
+static QString lib_tip(const QString& text) {
+	const QFontMetrics fm(QToolTip::font());
+	QStringList out;
+	for (const QString& para : text.split('\n')) {
+		QString line;
+		for (const QString& word : para.split(' ')) {
+			if (!line.isEmpty() && (fm.horizontalAdvance(line + ' ' + word) > LIB_TIP_WIDTH)) {
+				out << line;
+				line.clear();
+			}
+			line += line.isEmpty() ? word : ' ' + word;
+		}
+		out << line;
+	}
+	return plainTip(out.join('\n'));
+}
+
 static QImage lib_screen(const QByteArray& scr) {
 	QImage img(256, 192, QImage::Format_RGB32);
 	for (int y = 0; y < 192; y++) {
 		QRgb* line = reinterpret_cast<QRgb*>(img.scanLine(y));
-		const int row = ((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2);
 		for (int x = 0; x < 256; x++) {
-			const int atr = (unsigned char)scr[6144 + (y >> 3) * 32 + (x >> 3)];
-			const bool ink = (scr[row + (x >> 3)] << (x & 7)) & 0x80;
+			const int atr = (unsigned char)scr[zx_atr_adr_xy(x, y)];
+			const bool ink = (scr[zx_pix_adr_xy(x, y)] << (x & 7)) & 0x80;
 			const int col = ink ? atr : (atr >> 3);
 			const int lev = (atr & 0x40) ? 255 : 205;
 			line[x] = qRgb((col & 2) ? lev : 0, (col & 4) ? lev : 0, (col & 1) ? lev : 0);
@@ -214,12 +243,12 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	bar->setTextVisible(false);
 	bar->setFixedWidth(120);
 	bar->hide();
-	btnPage = new QPushButton(QIcon(":/images/globe-network.png"), "Web Page");
+	btnPage = new QPushButton(QIcon(":/images/spectrum-computing.png"), "Web Page");
 	btnPage->setObjectName("libPage");
 	btnPage->setToolTip("Open the program's page in the browser");
 	btnMap = new QPushButton(QIcon(":/images/grp-picture.png"), "Map");
 	btnMap->setObjectName("libMap");
-	btnMap->setToolTip("Open the game's map on maps.speccy.cz in the browser");
+	btnMap->setToolTip("Open the game's map on maps.speccy.cz");
 	btnOpen = new QPushButton(QIcon(":/images/fileopen.png"), "Open");
 	btnOpen->setObjectName("libOpen");
 	QPushButton* btnClose = new QPushButton(QIcon(":/images/cancel.png"), "Close");
@@ -363,6 +392,7 @@ void xLibWin::sayFound() {
 }
 
 void xLibWin::entryPicked() {
+	const QSignalBlocker quiet(tree);	// one pickScreen() for it all, at the end
 	files.clear();
 	tree->clear();
 	const int num = model->entry(view->currentIndex().row());
@@ -377,7 +407,7 @@ void xLibWin::entryPicked() {
 		if (!ent.authors.empty()) about << "By " + lib_str(ent.authors);
 		if (!ent.aliases.empty()) about << "Also known as " + lib_str(ent.aliases).split('|').join(", ");
 		labEntry->setText(about.join(".\n"));
-		labEntry->setToolTip(plainTip(labEntry->text()));
+		labEntry->setToolTip(lib_tip(labEntry->text()));
 		for (const zxdbFile& file : list.files(num)) {
 			files.append(file);
 			QTreeWidgetItem* item = new QTreeWidgetItem(tree);
@@ -388,7 +418,7 @@ void xLibWin::entryPicked() {
 			if (file.size > 0) item->setText(LF_SIZE, QString("%0 KB").arg((file.size + 1023) / 1024));
 			item->setTextAlignment(LF_SIZE, Qt::AlignRight | Qt::AlignVCenter);
 			foreach(int col, QList<int>() << LF_NAME << LF_RELEASE << LF_NOTE)
-				item->setToolTip(col, plainTip(item->text(col)));
+				item->setToolTip(col, lib_tip(item->text(col)));
 		}
 		tree->setCurrentItem(tree->topLevelItem(0));
 	}
@@ -398,6 +428,10 @@ void xLibWin::entryPicked() {
 
 // the screen of the file picked, or the program's first
 void xLibWin::pickScreen() {
+	if (!scrOpen.isEmpty()) {		// another one picked: the first is not to be opened
+		scrOpen.clear();
+		sayFound();
+	}
 	const int row = tree->indexOfTopLevelItem(tree->currentItem());
 	QString path;
 	if ((row >= 0) && (row < files.size()) && files[row].screen) {
@@ -426,8 +460,8 @@ void xLibWin::showScreen() {
 		return;
 	}
 	QFile file(path);
-	const QByteArray scr = ((file.size() == LIB_SCR_SIZE) && file.open(QFile::ReadOnly)) ? file.read(LIB_SCR_SIZE) : QByteArray();
-	if (scr.size() == LIB_SCR_SIZE) {
+	const QByteArray scr = (lib_kept(path) && file.open(QFile::ReadOnly)) ? file.read(SCR_SIZE) : QByteArray();
+	if (scr.size() == SCR_SIZE) {
 		labScr->setPixmap(QPixmap::fromImage(lib_screen(scr)));
 		labScr->setToolTip("Double-click to open it in the machine");
 	} else if (scrBad.contains(scrPath)) {
@@ -441,15 +475,14 @@ void xLibWin::fetchScreen() {
 	if (!scrAsked.isEmpty() || loading || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
 	const QString want = scrPath;
 	scrAsked = want;
-	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), 15, LIB_SCR_SIZE);
+	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), 15, SCR_SIZE);
 	dl_follow(this, &dlScr, NULL, NULL, [this, want](const dlStatus& st) {
 		scrAsked.clear();
 		const QByteArray scr = (st.state == DL_DONE) ? dlScr.data() : QByteArray();
 		const QString path = lib_path(want.toUtf8().constData());
-		if ((scr.size() != LIB_SCR_SIZE) || !QDir().mkpath(QFileInfo(path).path()) || !file_put(path, scr)) scrBad.insert(want);
+		if ((scr.size() != SCR_SIZE) || !QDir().mkpath(QFileInfo(path).path()) || !file_put(path, scr)) scrBad.insert(want);
 		showScreen();
-		const int num = tree->indexOfTopLevelItem(tree->currentItem());
-		const bool wanted = (scrOpen == want) && (num >= 0) && (num < files.size()) && (lib_str(files[num].path) == want);
+		const bool wanted = (scrOpen == want);
 		scrOpen.clear();
 		if (wanted) openPicked();
 	});
@@ -474,23 +507,23 @@ void xLibWin::openPicked() {
 		say("This file has a wrong address in the list");
 		return;
 	}
-	if (QFileInfo(path).size() > 0) {
+	if (lib_kept(path)) {
 		sayFound();		// in place of the last one's error
 		hide();
 		if (open) open(path);
 		return;
 	}
 	const QString want = lib_str(file.path);
+	say(QString("Downloading %0").arg(QFileInfo(path).fileName()));
 	if (scrAsked == want) {
 		scrOpen = want;
 		return;
 	}
 	busy(true);
-	say(QString("Downloading %0").arg(QFileInfo(path).fileName()));
 	dl.toMemory(lib_str(zxdb_url(file.path)), 0, LIB_FILE_MAX);
 	dl_follow(this, &dl, bar, NULL, [this, path, want](const dlStatus& st) {
 		downloaded(st, path);
-		if (!QFileInfo::exists(path)) scrBad.insert(want);
+		if (!lib_kept(path)) scrBad.insert(want);
 		showScreen();		// it waited for this one
 	}, file.size);
 }
@@ -525,9 +558,8 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 	const QByteArray data = dl.data();
 	const QString name = QFileInfo(path).fileName();
 	const bool zip = arc_type(path) == ARC_ZIP;
-	const bool scr = path.endsWith(".scr", Qt::CaseInsensitive);
 	// a page saying something in place of the file
-	if (data.isEmpty() || (zip ? !data.startsWith("PK") : scr ? (data.size() != LIB_SCR_SIZE) : data.trimmed().startsWith('<'))) {
+	if (data.isEmpty() || (zip ? !data.startsWith("PK") : lib_is_scr(path) ? (data.size() != SCR_SIZE) : data.trimmed().startsWith('<'))) {
 		say(QString("The server sent something other than %0").arg(name));
 		return;
 	}
@@ -574,7 +606,16 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 	return QDialog::eventFilter(obj, ev);
 }
 
+void xLibWin::sync() {
+	if (chkScr->isChecked() == bool(conf.dbg.libscr)) return;
+	const QSignalBlocker quiet(chkScr);
+	chkScr->setChecked(conf.dbg.libscr);
+	scrBad.clear();
+	showScreen();
+}
+
 void xLibWin::showWindow() {
+	sync();
 	place_window(this, QRect(conf.dbg.libpos, conf.dbg.libsiz), PW_CLIENT | ((conf.dbg.libpos == QPoint(-1, -1)) ? PW_NOPLACE : 0));
 	show();
 	raise();
@@ -594,6 +635,7 @@ void xLibWin::hideEvent(QHideEvent* ev) {
 	QDialog::hideEvent(ev);
 	if (ev->spontaneous()) return;		// minimized
 	scrWait.stop();
+	if (!scrOpen.isEmpty()) sayFound();
 	scrOpen.clear();
 	if (loading) dl.cancel();
 }

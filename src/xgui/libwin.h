@@ -25,6 +25,7 @@ class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
 		void showWindow();
+		void sync();			// the settings may have changed
 		std::function<void(const QString& path)> open;	// the file is on the disk
 	protected:
 		bool eventFilter(QObject*, QEvent*);
