@@ -78,6 +78,9 @@ before that point is upstream's history and is not repeated here.
 - **Signs over the picture** are redrawn in one style. They are smaller in a 1x window, and you can
   choose their size in Options > Appearance > Configure indicators. The SD card has a sign too. The
   status bar's tape, SD card and joystick lights are redrawn to match.
+- **Smaller downloads**: the Windows packages are about 12 MB smaller, as the manual's pictures are in
+  them once and not once for each language. Development builds now come without the manual, and
+  Help > Manual opens the current one on the web.
 
 ### Fixed
 
