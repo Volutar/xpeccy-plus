@@ -31,4 +31,5 @@ E	7	Каталог 7	1996	5	82		Город
 F	/zxdb/sinclair/entries/0000007/Katalog7.trd.zip	1
 E	8	Microbot	1999	27	13			
 F	/zxdb/sinclair/entries/0000008/Microbot.nex.zip	1
+S	/zxdb/sinclair/entries/0000008/Microbot-RUN-1.png	9000		game screen
 E	9	No Files Here	1990	3	13

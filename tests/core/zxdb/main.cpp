@@ -51,7 +51,7 @@ static std::string shipped(const char* path) {
 		for (const zxdbFile& file : files)
 			if ("/" + zxdb_local(file.path) != file.path) return "changed on the disk: " + file.path;
 	}
-	if ((screens < 10000) || (maps < 2000)) return "too few screens or maps: " + std::to_string(screens) + ", " + std::to_string(maps);
+	if ((screens < 20000) || (maps < 2000)) return "too few screens or maps: " + std::to_string(screens) + ", " + std::to_string(maps);
 	return "ok";
 }
 

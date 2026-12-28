@@ -24,8 +24,9 @@ The format is UTF-8 text, gzip, a record a line, fields split by tabs:
     E   entry id, title, year, machine id, genre id, authors, publishers, other titles,
         score x100, votes; authors, publishers and other titles are split by '|'
     F   path, size in bytes, publisher and year when not the entry's, note
-    S   as F: a .scr of the program's loading or opening screen, or one of the game itself
-        if it has neither; the note says which
+    S   as F: a picture of the program's loading or opening screen, or one of the game itself
+        if it has neither; the note says which. All are .scr files, but a PNG or GIF comes first
+        if it is better than any of them: a better kind, or as good and of an earlier release
     W   id of its page on maps.speccy.cz, of several the one named most like the title
     P   path, size in bytes: a .pok file
 
@@ -54,6 +55,8 @@ MEDIA = {8, 10, 11, 17, 22}         # tape, snapshot, disk, Interface 2 cartridg
 POKES = 74
 SCREENS = {1: "loading screen", 3: "opening screen", 2: "game screen"}     # the best first
 SCREEN_SIZE = 6912
+PICTURES = (".png", ".gif")
+PICTURE_MAX = 1 << 20
 MAPS = "http://maps.speccy.cz/map.php?id="
 # what the program opens, the one to try first at the head
 EXTS = ["tzx", "pzx", "tap", "trd", "scl", "dsk", "udi", "fdi", "td0", "szx", "z80", "sna", "nex", "snx",
@@ -162,6 +165,17 @@ def file_order(row):
     )
 
 
+def is_scr(file):
+    return file["file_link"].lower().endswith(".scr")
+
+
+def is_screen(file):
+    size = file["file_size"] or 0
+    if is_scr(file):
+        return size == SCREEN_SIZE
+    return file["file_link"].lower().endswith(PICTURES) and 0 < size <= PICTURE_MAX
+
+
 def squash(text):
     return "".join(ch for ch in text.lower() if ch.isalnum())
 
@@ -212,7 +226,7 @@ def make(data, date):
         if row["filetype_id"] == POKES:
             pokes[row["entry_id"]].append(row)
         elif row["filetype_id"] in SCREENS:
-            if path.lower().endswith(".scr") and row["file_size"] == SCREEN_SIZE:
+            if is_screen(row):
                 screens[row["entry_id"]].append(row)
         elif row["filetype_id"] in MEDIA and file_ext(path) in EXTS:
             files[row["entry_id"]].append(row)
@@ -264,12 +278,13 @@ def make(data, date):
             count += 1
         kinds = list(SCREENS)
         shown = sorted(screens[key], key=lambda file: (
-            kinds.index(file["filetype_id"]), file["release_seq"] or 0, bool(file["comments"]), file["file_link"]))
-        for file in shown:
-            if file["filetype_id"] == 2 and file is not shown[0]:
-                break
+            kinds.index(file["filetype_id"]), file["release_seq"] or 0, not is_scr(file), bool(file["comments"]), file["file_link"]))
+        # the best, the .scr files after it, and one of the game only for want of another .scr
+        scrs = [file for file in shown if is_scr(file)]
+        scrs = [file for file in scrs if file["filetype_id"] != 2] or scrs[:1]
+        for file in shown[:1] + [file for file in scrs if file is not shown[0]]:
             note = ", ".join(part for part in (SCREENS[file["filetype_id"]], clean(file["comments"] or "")) if part)
-            out.append(f"S\t{file['file_link']}\t{SCREEN_SIZE}\t{release_name(file, publishers, years)}\t{note}")
+            out.append(f"S\t{file['file_link']}\t{file['file_size']}\t{release_name(file, publishers, years)}\t{note}")
             count_scr += 1
         if key in maps:
             out.append(f"W\t{maps[key]}")

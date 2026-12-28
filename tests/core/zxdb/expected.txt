@@ -31,6 +31,7 @@ dump 2026-01-02
   /zxdb/sinclair/entries/0000007/Katalog7.trd.zip 1 [] []
 8 Microbot, 1999, ZX Spectrum Next, Arcade: Platform, by , , 0/0
   /zxdb/sinclair/entries/0000008/Microbot.nex.zip 1 [] []
+  /zxdb/sinclair/entries/0000008/Microbot-RUN-1.png 9000 [] [game screen] screen
 9 No Files Here, 1990, 48K, Arcade: Platform, by , , 0/0
 == find
 "": 1985: The Day After; R-Jump; Blue Robot II; Blue Robot; Robot's World; Robot; Каталог 7; Microbot; No Files Here;

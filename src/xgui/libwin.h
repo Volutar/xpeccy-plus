@@ -34,7 +34,8 @@ class xLibWin : public QDialog {
 		void resizeEvent(QResizeEvent*);
 	private:
 		zxdbList list;
-		QList<zxdbFile> files;		// of the entry picked
+		QList<zxdbFile> files;		// of the entry picked, a row of the tree each
+		QString scrFirst;		// the entry's own screen: a .scr, or a picture with no row
 		xDownload dl;
 		bool loading;			// a download is on
 		xDownload dlScr;		// the screen's, one at a time
