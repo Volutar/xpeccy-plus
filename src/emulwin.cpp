@@ -1888,6 +1888,26 @@ static bool sat_passes(QKeyEvent* ev) {
 	return ev->modifiers() & (Qt::AltModifier | Qt::ControlModifier | Qt::MetaModifier);
 }
 
+// The focus is in a text and the key edits or copies it: Ctrl+C, Ctrl+Left and the like
+// (on a Mac with Cmd or Option too). It goes to the text, not to a hotkey.
+static bool sat_edits(QWidget* wid, QKeyEvent* ev) {
+	QLabel* lab = qobject_cast<QLabel*>(wid);
+	if (!qobject_cast<QLineEdit*>(wid) && !(lab && (lab->textInteractionFlags() & Qt::TextSelectableByMouse))) return false;
+#ifdef __APPLE__
+	const Qt::KeyboardModifiers mods = Qt::ControlModifier | Qt::MetaModifier | Qt::AltModifier;
+#else
+	const Qt::KeyboardModifiers mods = Qt::ControlModifier;
+#endif
+	if (!(ev->modifiers() & mods)) return false;
+	switch (hotkey_key(ev)) {
+		case Qt::Key_Left: case Qt::Key_Right: case Qt::Key_Home: case Qt::Key_End:
+		case Qt::Key_Delete: case Qt::Key_Backspace: case Qt::Key_Insert:
+		case Qt::Key_A: case Qt::Key_C: case Qt::Key_V: case Qt::Key_X: case Qt::Key_Y: case Qt::Key_Z:
+			return true;
+	}
+	return false;
+}
+
 // On the whole application, since a key goes to whichever widget has the focus
 // in a window; an object of its own, so the main window's events pass it once.
 class xSatFilter : public QObject {
@@ -1908,7 +1928,7 @@ class xSatFilter : public QObject {
 			}
 			if (!wins.contains(wid->window())) return false;
 			bool all = allKeys.contains(wid->window()) && (kev->key() != Qt::Key_Escape);
-			if (!all && !sat_passes(kev)) return false;
+			if (!all && (!sat_passes(kev) || sat_edits(wid->window()->focusWidget(), kev))) return false;
 			if (QApplication::activeModalWidget() || (mw->hotkeyOf(kev) < 0)) return false;
 			if (ev->type() == QEvent::KeyPress) {
 				mw->kPress(kev);
@@ -4362,6 +4382,7 @@ void MainWin::initUserMenu() {
 	userMenu = menu;
 	// the same dialog as the Load hotkey, every kind of image at once
 	cutAction(userMenu, "Open...", XCUT_LOAD, "fileopen");
+	cutAction(userMenu, "Online Library...", XCUT_LIBRARY, "search");
 // submenu
 	bookmarkMenu = userMenu->addMenu(QIcon(":/images/star.png"),"Favorites");
 	userMenu->addSeparator();
@@ -4642,6 +4663,7 @@ void MainWin::initMenuBar() {
 	recentMenu->setToolTipsVisible(true);		// the item says the name, the tip where it is
 	fileMenu->addMenu(recentMenu);
 	cutAction(fileMenu, "Reload", XCUT_RELOAD, "refresh");
+	cutAction(fileMenu, "Online Library...", XCUT_LIBRARY, "search");
 	fileMenu->addSeparator();
 	cutAction(fileMenu, "Save...", XCUT_SAVE, "floppy");
 	cutAction(fileMenu, "Save Changed Disks", XCUT_FASTSAVE, "save_all");
@@ -5819,6 +5841,7 @@ void MainWin::optApplied() {
 	// Guests' Pause from the Network page: the guests learn it as from the menu
 	if (np_sync_status().state == NPS_HOST) netSetGuestPause(conf.netplay.guestPause);
 	stxtMaskOn();		// Crisp Text turned on by a config imported or reset
+	if (libWin) libWin->sync();
 }
 
 // Apply in the options dialog, with the dialog still open. The border size may
@@ -6314,6 +6337,21 @@ void MainWin::padWinModal() {
 void MainWin::cheatWinShow() {
 	if (np_sync_refuse()) return;
 	cheatWin->showWindow();
+}
+
+// what it downloads is opened as a file handed over by another start: once nothing is in the way
+void MainWin::libWinShow() {
+	if (np_sync_refuse()) return;
+	if (!libWin) {
+		libWin = new xLibWin(this);
+		addSatellite(libWin);
+		libWin->open = [this](const QString& path) {
+			xSingleArgs args;
+			args.files.append(qMakePair(0, path));
+			handOver(args);
+		};
+	}
+	libWin->showWindow();
 }
 
 bool MainWin::openCheats(const QString& path) {

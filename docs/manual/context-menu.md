@@ -20,7 +20,7 @@ on that menu's page:
 
 | Items | Described in |
 |---|---|
-| {icon}`fileopen` **Open...**, {icon}`star` **Favorites** | [File menu](files.md), [Favorites menu](favorites.md) |
+| {icon}`fileopen` **Open...**, {icon}`search` **Online Library...**, {icon}`star` **Favorites** | [File menu](files.md), [Favorites menu](favorites.md) |
 | {icon}`model-zx48` **Model**, {icon}`clock` **Turbo Mode**, {icon}`shutdown` **Reset** | [Machine menu](machines.md) |
 | {icon}`speaker` **Sound**: **Mute**, the **Board filter**'s choices and the **Output filters** | [Mute](machines.md#mute), [Board filter](options-sound.md#board-filter) |
 | {icon}`crt` **Display**, {icon}`palette` **ZX Palette**, **Borderless Window**, **Always on Top**, **Menu Bar** | [View menu](view.md) |

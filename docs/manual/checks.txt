@@ -14,6 +14,8 @@ en Hobeta
 en shader
 en cheats
 en pok
+en ZXDB
+en online library
 en netplay
 en video.border
 ru панель

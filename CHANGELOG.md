@@ -22,6 +22,11 @@ before that point is upstream's history and is not repeated here.
 - **Six-button gamepads**, such as the 8BitDo M30: the Gamepads window names their buttons as on the
   gamepad, and on the ZX Spectrum Next each presses its own letter. If Xpeccy+ does not know yours,
   type `input.gamepad.layout six` in the console.
+- **Online Library** in the File menu: find a game, a demo or a program by its title, author,
+  publisher or year among 26,500 in ZXDB, and open it. Xpeccy+ downloads the file from Spectrum
+  Computing and keeps it for the next time. The window shows the program's loading screen and has
+  links to its web page and its map. Programs whose owners do not allow downloads are not in the
+  list.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
@@ -65,6 +70,8 @@ before that point is upstream's history and is not repeated here.
   no longer cut off.
 - **Aa** in the status bar no longer moves the lights beside it when you turn Crisp Text on or off.
   It is gray while no text is redrawn.
+- **Text fields in tool windows**, such as the Watcher's: Ctrl+C, Ctrl+Left and the other editing
+  keys now work on the text, even if they are also hotkeys.
 - **Watcher** keeps its watches for each game between runs, and Debugger sessions (`.xdbg`) save
   them.
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have

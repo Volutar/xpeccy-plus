@@ -11,6 +11,7 @@ config/boot.$B binary
 # esxDOS as Papaya Dezign released it: dot commands have no extension, and every
 # file stays byte-identical to the release
 config/esxdos/** binary
+library/*.gz binary
 *.png binary
 *.ico binary
 *.icns binary

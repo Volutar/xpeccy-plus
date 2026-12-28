@@ -166,7 +166,9 @@ boot that its setup gives for Caps Shift, by default `boot.$c` from the SD card.
 **Other windows.** In the **Tape Player**, the **Disk Manager**, **Gamepads** and the other
 tool windows, the hotkeys on the F-keys, Pause and Scroll Lock, and those with Alt or Ctrl,
 still work. A key with no modifier, such as Del, Home or End, belongs to the window, and
-Esc closes the window. In the **RZX Player** every hotkey works except Esc.
+Esc closes the window. In a text field, Ctrl with an editing key, such as Ctrl+C or Ctrl+Left,
+edits the text and is not a hotkey. On a Mac, the same goes for Cmd and Option. In the **RZX
+Player** every hotkey works except Esc.
 
 ## macOS
 
@@ -198,6 +200,7 @@ on the numeric keypad: Alt+Num++ is Alt with the keypad plus.
 | Action | Modern | Classic |
 |---|---|---|
 | Open | F3 | F3 |
+| Online Library | - | - |
 | Recent Files | - | - |
 | Reload | - | - |
 | Next Tape or Disk | Shift+F3 | Shift+F3 |

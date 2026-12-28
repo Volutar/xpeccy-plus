@@ -287,6 +287,9 @@ QList<int> labels_rom_cells(const QString&);	// a ROM label's cells, a bank each
 bool labels_rom_only(const QString&);	// a built-in name (ROM label, system variable), not one of the user's
 xAdr label_home(xAdr);			// a label in ROM paged out: where its ROM runs, for typing
 QString xconf_install_dir();		// config of the installed program
+QString library_dir();			// the online library's list, beside the program
+QString library_cache();			// files downloaded from it
+QString library_keep(const QString& path);	// where to offer to save: path, or the last folder if path is in that cache
 QStringList labels_rom_names();		// every ROM label's full name: the list
 QStringList labels_builtin_names();	// ...with the system variables and the short names: completion
 xAdr labels_rom_cell(const QString&);	// a built-in name's cell, a ROM one paged in if any
@@ -719,6 +722,7 @@ enum {
 	XCUT_HEATWIN,
 	XCUT_PADWIN,
 	XCUT_CHEATS,
+	XCUT_LIBRARY,
 	XCUT_MUTE,
 	XCUT_FASTSAVE,
 	XCUT_NMI,
@@ -1576,6 +1580,9 @@ struct xConfig {
 		QSize nxsiz;
 		QPoint cheatpos;	// Cheats window, the same way
 		QSize cheatsiz;
+		QPoint libpos;		// Online Library, the same way
+		QSize libsiz;
+		int libscr;		// ...shows the loading screens
 	} dbg;
 };
 

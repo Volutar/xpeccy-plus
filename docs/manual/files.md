@@ -236,6 +236,51 @@ the file is opened as. **Disk** puts a disk into drive A, **RAW file to disk** w
 file onto disk A, and with **All files** the file's extension decides. A drive's own
 **Open...** (**Media > Floppy Drives**) puts the disk into that drive.
 
+## Online library
+
+```{index} Online Library, ZXDB, Spectrum Computing, download; game, search; game
+```
+
+![The Online Library window](images/library.png)
+
+1. What to look for, and which types and machines to show.
+2. The programs found, the best match first.
+3. The files of the selected program.
+
+**File > Online Library** finds a game, a demo or another program and opens it from the
+internet. Type a part of its title, an author, a publisher or a year, or several of them:
+`ocean 1987` shows what Ocean published in 1987. Accents and punctuation do not matter. With
+nothing typed, the window lists every program, those with the most votes first. Click a
+column's heading to sort by it.
+
+A program often has several files: a tape, a disk, versions for the 48K and the 128K, later
+releases. The one to try first is on top and already selected. **Release** names the publisher
+and the year of a later release, and **Note** says how the file differs.
+
+The picture on the right is the program's loading screen. If ZXDB has none, it is the opening
+screen or one of the game itself. Many programs have no picture at all. Double-click the
+picture, or its `.scr` file at the end of the list of files, to show it on the machine's own
+screen: see [Screens](#screens). To do without pictures, clear **Show loading screens**.
+
+Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
+**File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
+the next time it opens with no network. You can delete that folder, but gamepad settings you
+saved for these games are in it too.
+
+**Web Page** opens the program's page on Spectrum Computing in the browser, with its
+instructions, inlays and advertisements. **Map** opens the game's map on
+[maps.speccy.cz](https://maps.speccy.cz). It is gray for a program with no map there.
+
+The list comes with Xpeccy+ and is as new as your copy of it. It is made from
+[ZXDB](https://github.com/zxdb/ZXDB), and the files are on
+[Spectrum Computing](https://spectrumcomputing.co.uk). The search runs on your computer. The
+site gets a request for the file you open and, unless you turn the pictures off, for the screen
+of the selected program. A search selects the first program it finds. Programs whose owners do
+not allow downloads, those still on sale, and compilations with any of them are not in the
+list.
+
+The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
+
 ## Saving
 
 ```{index} Save, snapshot; saving, tape; saving, disk; saving

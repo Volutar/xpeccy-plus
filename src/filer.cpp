@@ -2784,7 +2784,7 @@ int save_back(Computer* comp, const char* path, int id, int drv) {
 		return save_file(comp, "", id, drv, 0, file);
 	}
 	QString img = path ? QString::fromLocal8Bit(path) : QString();
-	return save_file(comp, "", id, drv, 0, arc_split(img) ? arc_beside(img, QString()) : QString());
+	return save_file(comp, "", id, drv, 0, arc_split(img) ? library_keep(arc_beside(img, QString())) : QString());
 }
 
 
