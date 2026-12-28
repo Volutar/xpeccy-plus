@@ -717,6 +717,7 @@ bool saveConfig() {
 	fprintf(cfile, "cheats.window = %i:%i:%i:%i\n",conf.dbg.cheatpos.x(),conf.dbg.cheatpos.y(),conf.dbg.cheatsiz.width(),conf.dbg.cheatsiz.height());
 	fprintf(cfile, "library.window = %i:%i:%i:%i\n",conf.dbg.libpos.x(),conf.dbg.libpos.y(),conf.dbg.libsiz.width(),conf.dbg.libsiz.height());
 	fprintf(cfile, "library.screens = %s\n", YESNO(conf.dbg.libscr));
+	fprintf(cfile, "library.checked = %lld\n", conf.dbg.libnews);
 	fprintf(cfile, "regs.layout = %i\n", conf.dbg.reglayout);
 	fprintf(cfile, "regs.split = %s\n", YESNO(conf.dbg.regsplit));
 	fprintf(cfile, "labels.image = %s\n", YESNO(conf.dbg.imglabels));
@@ -1283,6 +1284,7 @@ void loadConfig() {
 	conf.dbg.libpos = QPoint(-1, -1);
 	conf.dbg.libsiz = QSize(960, 600);
 	conf.dbg.libscr = 1;
+	conf.dbg.libnews = 0;
 	conf.dbg.evotab = 0;
 	conf.dbg.evodetach = 0;
 	conf.dbg.evonames = 0;
@@ -1457,6 +1459,7 @@ void loadConfig() {
 						}
 					}
 					if (pnam == "library.screens") conf.dbg.libscr = arg.b;
+					if (pnam == "library.checked") conf.dbg.libnews = strtoll(pval.c_str(), NULL, 10);
 					if (pnam == "library.window") {
 						vect = splitstr(pval,":");
 						if (vect.size() > 3) {

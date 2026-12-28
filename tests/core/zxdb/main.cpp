@@ -55,6 +55,12 @@ static std::string shipped(const char* path) {
 	return "ok";
 }
 
+static void news(const std::string& text) {
+	std::string date, sha;
+	const bool ok = zxdb_news(text, &date, &sha);
+	std::printf("%s: %s %.8s\n", ok ? "ok" : "no", date.c_str(), sha.c_str());
+}
+
 int main(int argc, char** argv) {
 	if (argc != 3) return 2;
 	std::ifstream in(argv[1], std::ios::binary);
@@ -142,6 +148,21 @@ int main(int argc, char** argv) {
 			"/pub/a/dot./x.zip", "/pub/C:/x\\y.zip", "/pub/a/100%#1.zip", ""})
 		std::printf("%s\n  %s\n  %s\n", path, zxdb_local(path).c_str(), zxdb_url(path).c_str());
 	std::printf("%s\n", zxdb_page(2259).c_str());
+
+	std::printf("== news\n");
+	for (const std::string& data : {plain, gzip, gzip.substr(0, 300), std::string("V\t1\t2026-01-02"), std::string("V\t1\t2026-1-2 \n"),
+			std::string("V\t1"), std::string("no list"), std::string()})
+		std::printf("date [%s]\n", zxdb_date(data.data(), data.size()).c_str());
+	const std::string sha(64, 'a');
+	news("2026-12-12 " + sha + "\n");
+	news("2026-12-12 " + sha + "\r\nmore");
+	news("2026-12-12 " + sha);
+	news("2026-12-12 " + sha + "a\n");
+	news("2026-12-12 " + sha.substr(1) + "\n");
+	news("2026-12-12 " + sha.substr(1) + "G\n");
+	news("2026/12/12 " + sha + "\n");
+	news("<html>");
+	news("");
 
 	std::printf("== shipped\n");
 	std::printf("%s\n", shipped(argv[2]).c_str());

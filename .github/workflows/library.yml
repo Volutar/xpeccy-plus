@@ -1,0 +1,60 @@
+name: Library
+
+# The newest list of File > Online Library, for programs already installed: made weekly
+# from ZXDB by tools/zxdb_index.py and published under a fixed "library" tag, as a
+# pre-release, so it never takes the "Latest" badge. ZXDB puts out a new dump one to three
+# times a month; a week with none ends without publishing.
+#
+# The list published is newer than the one in the sources: a build carries the latter
+# (library/zxdb.txt.gz, updated by hand before a release) and downloads the former.
+#
+#   gh workflow run library.yml
+
+on:
+  schedule:
+    - cron: '30 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: library
+
+permissions:
+  contents: write
+
+jobs:
+  list:
+    name: make the list
+    if: github.repository == 'dotkoval/xpeccy-plus' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools
+            library
+
+      - name: Make it
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dump.zip" https://github.com/zxdb/ZXDB/raw/HEAD/ZXDB_mysql.sql.zip
+          mkdir new old
+          # the names carry the list's format: programs that read format 1 ask for these
+          python3 tools/zxdb_index.py "$RUNNER_TEMP/dump.zip" -o new/zxdb-1.txt.gz --news new/zxdb-1.news
+          cat new/zxdb-1.news
+
+      - name: Publish it if it is new
+        run: |
+          gh release view library > /dev/null 2>&1 || gh release create library --prerelease \
+            --title "Online Library list" --notes-file library/README.md
+          gh release download library -p zxdb-1.news -D old || echo "nothing published yet"
+          if cmp -s old/zxdb-1.news new/zxdb-1.news; then
+            echo "The published list is the newest: $(cut -d ' ' -f 1 new/zxdb-1.news)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # the list first: a program that comes in between sees the old date, or a sum
+          # that does not match, and asks again another day
+          gh release upload library new/zxdb-1.txt.gz --clobber
+          gh release upload library new/zxdb-1.news --clobber
+          echo "Published: $(cat new/zxdb-1.news)" >> "$GITHUB_STEP_SUMMARY"

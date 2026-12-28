@@ -96,15 +96,15 @@ static std::string zx_commas(const std::string& bars) {
 
 // ------------------------------------------------------------------ the file
 
-static bool zx_unpack(const char* data, size_t size, std::string* out) {
+static bool zx_unpack(const char* data, size_t size, std::string* out, size_t most = ZXDB_MAX) {
 	z_stream zs;
 	std::memset(&zs, 0, sizeof(zs));
 	if (inflateInit2(&zs, 15 + 16) != Z_OK) return false;	// gzip
 	zs.next_in = (Bytef*)const_cast<char*>(data);
 	zs.avail_in = (uInt)size;
-	std::vector<char> buf(1 << 18);
+	std::vector<char> buf(std::min(most, (size_t)1 << 18));
 	int res = Z_OK;
-	while ((res == Z_OK) && (out->size() < ZXDB_MAX)) {
+	while ((res == Z_OK) && (out->size() < most)) {
 		zs.next_out = (Bytef*)buf.data();
 		zs.avail_out = (uInt)buf.size();
 		res = inflate(&zs, Z_NO_FLUSH);
@@ -114,13 +114,45 @@ static bool zx_unpack(const char* data, size_t size, std::string* out) {
 	return res == Z_STREAM_END;
 }
 
+static bool zx_packed(const char* data, size_t size) {
+	return (size > 2) && ((unsigned char)data[0] == 0x1f) && ((unsigned char)data[1] == 0x8b);
+}
+
+static bool zx_is_date(const std::string& text) {
+	if (text.size() != 10) return false;
+	for (int i = 0; i < 10; i++) {
+		if (((i == 4) || (i == 7)) ? (text[i] != '-') : ((text[i] < '0') || (text[i] > '9'))) return false;
+	}
+	return true;
+}
+
+std::string zxdb_date(const char* data, size_t size) {
+	std::string head;
+	if (zx_packed(data, size)) zx_unpack(data, size, &head, 4096);
+	else head.assign(data, std::min(size, (size_t)4096));
+	const size_t pos = (head.compare(0, 2, "V\t") == 0) ? 0 : head.find("\nV\t");
+	if (pos == std::string::npos) return std::string();
+	const size_t date = head.find('\t', pos + 3);
+	const std::string res = (date == std::string::npos) ? std::string() : head.substr(date + 1, 10);
+	return zx_is_date(res) ? res : std::string();
+}
+
+bool zxdb_news(const std::string& text, std::string* date, std::string* sha) {
+	const std::string line = text.substr(0, text.find_first_of("\r\n"));
+	if ((line.size() != 75) || (line[10] != ' ') || !zx_is_date(line.substr(0, 10))) return false;
+	if (line.find_first_not_of("0123456789abcdef", 11) != std::string::npos) return false;
+	*date = line.substr(0, 10);
+	*sha = line.substr(11);
+	return true;
+}
+
 bool zxdbList::load(const char* data, size_t size, std::string* err) {
 	text.clear();
 	made.clear();
 	list.clear();
 	machines.clear();
 	genres.clear();
-	if ((size > 2) && ((unsigned char)data[0] == 0x1f) && ((unsigned char)data[1] == 0x8b)) {
+	if (zx_packed(data, size)) {
 		if (!zx_unpack(data, size, &text)) {
 			text.clear();
 			*err = "The file is damaged";

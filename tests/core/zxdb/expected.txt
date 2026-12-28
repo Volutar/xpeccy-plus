@@ -115,3 +115,21 @@ dump 2026-01-02
 https://spectrumcomputing.co.uk/entry/2259
 == shipped
 ok
+== news
+date [2026-01-02]
+date [2026-01-02]
+date [2026-01-02]
+date [2026-01-02]
+date []
+date []
+date []
+date []
+ok: 2026-12-12 aaaaaaaa
+ok: 2026-12-12 aaaaaaaa
+ok: 2026-12-12 aaaaaaaa
+no:  
+no:  
+no:  
+no:  
+no:  
+no:  

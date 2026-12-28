@@ -1583,6 +1583,7 @@ struct xConfig {
 		QPoint libpos;		// Online Library, the same way
 		QSize libsiz;
 		int libscr;		// ...shows the loading screens
+		long long libnews;	// ...asked for a newer list, seconds since 1970; 0 never
 	} dbg;
 };
 

@@ -20,7 +20,8 @@ class xLibModel;
 
 // File > Online Library: a program found in ZXDB's list (xcore/zxdb.h), one of its files
 // downloaded into the cache folder and opened. The search is local; the network sees the
-// requests for a file opened and, if they are shown, for the picked program's screen.
+// requests for a file opened and, if they are shown, for the picked program's screen. Once a
+// week, as the window opens, it asks our GitHub if there is a newer list.
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
@@ -44,6 +45,10 @@ class xLibWin : public QDialog {
 		QString scrPath;		// the screen to show, as the list has it; empty for none
 		QSet<QString> scrBad;		// not had since the window came: not asked for again
 		QTimer scrWait;			// the pick has to stand a moment
+		xDownload dlNews;		// a newer list: its date first, then the list
+		bool asking;			// that is on
+		bool asked;			// by a click on Update: what comes of it is said
+		bool fresh;			// a newer one is on the disk, not read yet
 		QLineEdit* find;
 		QComboBox* boxGroup;
 		QComboBox* boxMachine;
@@ -54,12 +59,18 @@ class xLibWin : public QDialog {
 		QLabel* labLine;
 		QProgressBar* bar;
 		QLabel* labScr;
+		QLabel* labFrom;
 		QCheckBox* chkScr;
 		QPushButton* btnPage;
 		QPushButton* btnMap;
 		QPushButton* btnOpen;
 		void read();
 		void columns();
+		void showDate();
+		void askNews(bool click);
+		void gotNews(const dlStatus& st);
+		void gotList(const dlStatus& st, const std::string& date, const std::string& sha);
+		void endNews(const QString& text, bool bad);
 		void search();
 		void entryPicked();
 		void pickScreen();
