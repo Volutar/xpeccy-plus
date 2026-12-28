@@ -365,6 +365,11 @@ static void replace_number(QString& cmd, const QString& num, const QString& with
 	}
 }
 
+// a word put into a pair or added to it: LD HL,nn, the Next's ADD HL,nn
+static bool dasm_word_imm(const QString& cmd) {
+	return (cmd.startsWith("LD ") || cmd.startsWith("ADD ")) && !cmd.contains('(');
+}
+
 // Show Labels off: the operands keep their numbers too
 void placeLabel(Computer* comp, dasmData& drow) {
 	if (!conf.dbg.labels) return;
@@ -378,6 +383,8 @@ void placeLabel(Computer* comp, dasmData& drow) {
 	while (work && (shift < 64)) {		// as far back as the longest system variable
 		xadr = dasm_xadr(comp, drow.oadr - shift);
 		lab = find_label(xadr, &rom, LAB_SYSVAR);
+		// a count or a zero far more often than an address: LD BC,#0010 is not PRINT_A_1
+		if (rom && (drow.oadr >= 0) && (drow.oadr < 0x100) && dasm_word_imm(drow.command)) return;
 		if (lab.isEmpty()) {
 			if (drow.oflag & OF_MEMADR) {
 				shift++;
