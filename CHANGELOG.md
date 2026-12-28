@@ -78,6 +78,13 @@ before that point is upstream's history and is not repeated here.
 - **Signs over the picture** are redrawn in one style. They are smaller in a 1x window, and you can
   choose their size in Options > Appearance > Configure indicators. The SD card has a sign too. The
   status bar's tape, SD card and joystick lights are redrawn to match.
+- **Tape Player**: the list now shows where each block starts, and the bar shows the time played and
+  the length of the whole tape.
+- **Virtual Keyboard**: its own right-click menu now has **Show**, so you can hide a docked keyboard
+  from there.
+- **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
+- **Netplay**: if you have not set your name, you now get one such as `Player-7K3F` instead of
+  Player. You can change it.
 
 ### Fixed
 
