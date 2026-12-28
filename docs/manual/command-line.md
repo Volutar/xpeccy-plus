@@ -152,7 +152,8 @@ These are for this run only:
 - `--no-gl` - draw the picture without OpenGL, and so with no shader. Xpeccy+ does
   this by itself when the computer's graphics have no usable OpenGL.
 - `--no-update-check` - do not look for a newer version (see
-  [Updates](getting-started.md#updates)).
+  [Updates](getting-started.md#updates)), nor for a newer list of the
+  [Online Library](files.md#online-library).
 
 ## Debugging
 

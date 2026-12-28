@@ -44,6 +44,7 @@ class zxdbList {
 		bool empty() const {return list.empty();}
 		int size() const {return (int)list.size();}
 		const std::string& date() const {return made;}	// of the dump, "2026-12-12"
+		const std::string& whole() const {return text;}	// the file, unpacked
 		const zxdbEntry& at(int idx) const {return list[idx].entry;}
 		std::vector<zxdbFile> files(int idx) const;		// the one to try first at the head, screens last
 		std::string map(int idx) const;		// for zxdb_map(), empty for a program with none
@@ -71,6 +72,10 @@ class zxdbList {
 		std::vector<xGenre> genres;
 };
 
+// the date alone, of a file load() would take; empty if it has none
+std::string zxdb_date(const char* data, size_t size);
+// what the server says of its newest list: "2026-12-12 <SHA-256 of its text, 64 hex digits>"
+bool zxdb_news(const std::string& text, std::string* date, std::string* sha);
 // lower case ASCII words, each after a space: "Élite: R-Type's" -> " elite r types"
 std::string zxdb_fold(const std::string& text);
 // a file of the list as a path under the cache folder, every name one the host takes:

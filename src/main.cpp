@@ -1657,6 +1657,7 @@ int main(int ac,char** av) {
 		});
 		QTimer::singleShot(5000, &optw, &SetupWin::prewarmFfmpeg);
 		// once the start has settled; only when due, never on a first start
+		conf.upd.off = noUpd;
 		if (!noUpd) QTimer::singleShot(6000, &mwin, [&mwin]() {upd_auto(&mwin);});
 		QTimer::singleShot(500, &mwin, [&mwin, updFrom]() {
 			upd_report(&mwin);

@@ -1,5 +1,8 @@
 #include <QAbstractTableModel>
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDate>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -21,6 +24,7 @@
 #include "xgui.h"
 #include "../xcore/arcpath.h"
 #include "../xcore/fileput.h"
+#include "../xcore/log.h"
 #include "../xcore/npsync.h"
 #include "../xcore/xcore.h"
 
@@ -32,8 +36,31 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 #define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
 #define LIB_TIP_WIDTH	270
 
+// the newest list, made weekly by .github/workflows/library.yml; 1 is its format
+// (FORMAT in tools/zxdb_index.py)
+#define LIB_NEWS_URL	"https://github.com/dotkoval/xpeccy-plus/releases/download/library/zxdb-1"
+#define LIB_LIST_MAX	(16 << 20)	// it is 1.5 MB
+#define LIB_WEEK	(7 * 86400)
+#define LIB_DAY		86400
+
 static QString lib_str(const std::string& txt) {
 	return QString::fromUtf8(txt.data(), (int)txt.size());
+}
+
+// the list downloaded, beside the cache folder: that one may be deleted
+static QString lib_newer() {
+	return QFileInfo(library_cache()).path() + "/zxdb.txt.gz";
+}
+
+// a list of a day to come would never give way to a later one; the clock may be a little off
+static bool lib_ahead(const std::string& date) {
+	const QDate day = QDate::fromString(lib_str(date), Qt::ISODate);
+	return !day.isValid() || (day > QDate::currentDate().addDays(3));
+}
+
+static std::string lib_sum(const zxdbList& list) {
+	const std::string& text = list.whole();
+	return QCryptographicHash::hash(QByteArray::fromRawData(text.data(), (int)text.size()), QCryptographicHash::Sha256).toHex().toStdString();
 }
 
 // where a file of the list is kept, empty for a path that is no good
@@ -147,7 +174,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	setWindowTitle("Online Library");
 	setObjectName("libraryWin");
 	setWindowIcon(QIcon(":/images/search.png"));
-	loading = false;
+	loading = asking = asked = fresh = false;
 
 	find = new QLineEdit;
 	find->setObjectName("libFind");
@@ -245,9 +272,10 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	bottom->addWidget(btnOpen);
 	bottom->addWidget(btnClose);
 
-	QLabel* labFrom = new QLabel("Data: <a href=\"https://github.com/zxdb/ZXDB\">ZXDB</a>, files: "
-		"<a href=\"https://spectrumcomputing.co.uk\">Spectrum Computing</a>");
-	labFrom->setOpenExternalLinks(true);
+	labFrom = new QLabel;
+	labFrom->setObjectName("libFrom");
+	labFrom->setMinimumWidth(1);		// a long error does not widen the window
+	showDate();
 	chkScr = new QCheckBox("Show loading screens");
 	chkScr->setObjectName("libScreens");
 	chkScr->setToolTip("Download the screen of the selected program");
@@ -303,6 +331,10 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 		else openPicked();
 	});
 	connect(btnClose, &QPushButton::clicked, this, &QDialog::close);
+	connect(labFrom, &QLabel::linkActivated, this, [this](const QString& link) {
+		if (link == "update") askNews(true);
+		else QDesktopServices::openUrl(QUrl(link));
+	});
 }
 
 void xLibWin::say(const QString& text) {
@@ -326,25 +358,141 @@ void xLibWin::columns() {
 	head->resizeSection(LF_SIZE, width("0000 KB"));
 }
 
-// the list, on the first show
+// The list: of the one that came with the program and the one downloaded since, the later,
+// or the other if that is no good. The program selected and the order stay.
 void xLibWin::read() {
-	QFile file(library_dir() + "/zxdb.txt.gz");
-	std::string err;
-	if (!file.open(QFile::ReadOnly)) {
-		err = file.errorString().toUtf8().constData();
-	} else {
-		const QByteArray data = file.readAll();
-		list.load(data.constData(), (size_t)data.size(), &err);
+	fresh = false;
+	QStringList paths;
+	paths << library_dir() + "/zxdb.txt.gz" << lib_newer();
+	QByteArray data[2];
+	std::string date[2];
+	QString err;		// about the program's own
+	for (int i = 0; i < 2; i++) {
+		QFile file(paths[i]);
+		if (file.open(QFile::ReadOnly)) data[i] = file.readAll();
+		else if (i == 0) err = file.errorString();
+		date[i] = zxdb_date(data[i].constData(), (size_t)data[i].size());
 	}
+	const int first = (!lib_ahead(date[1]) && (date[1] >= date[0])) ? 1 : 0;	// of one day: made again since
+	zxdbList got;
+	for (int i : {first, 1 - first}) {
+		std::string bad;
+		if (data[i].isEmpty()) continue;
+		if (got.load(data[i].constData(), (size_t)data[i].size(), &bad)) break;
+		if (i == 0) err = lib_str(bad);
+	}
+	const int num = model->entry(view->currentIndex().row());
+	const int id = (num >= 0) ? list.at(num).id : 0;
+	const int column = list.empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
+	const Qt::SortOrder order = view->header()->sortIndicatorOrder();
+	model->set(std::vector<int>());		// its rows are the old list's
+	list = std::move(got);
+	showDate();
 	const bool ok = !list.empty();
 	foreach(QWidget* wid, QList<QWidget*>() << find << boxGroup << boxMachine << view << tree)
 		wid->setEnabled(ok);
 	if (ok) {
 		search();
+		if ((column >= 0) && (column < LC_COUNT)) view->sortByColumn(column, order);
+		for (int row = 0; id && (row < model->rowCount()); row++) {
+			if (list.at(model->entry(row)).id != id) continue;
+			view->setCurrentIndex(model->index(row, 0));
+			view->scrollTo(view->currentIndex());
+			break;
+		}
 	} else {
 		entryPicked();
-		say(QString("Cannot read %0: %1").arg(QDir::toNativeSeparators(file.fileName()), lib_str(err)));
+		say(QString("Cannot read %0: %1").arg(QDir::toNativeSeparators(paths[0]), err));
 	}
+}
+
+// where all this is from, and of what day
+void xLibWin::showDate() {
+	QString text = "Data: <a href=\"https://github.com/zxdb/ZXDB\">ZXDB</a>";
+	const QDate date = QDate::fromString(lib_str(list.date()), Qt::ISODate);
+	if (date.isValid()) text += " of " + QLocale(QLocale::English).toString(date, "MMM d, yyyy");
+	if (asking) text += " (checking...)";
+	else text += " (<a href=\"update\">Update</a>" + (late.isEmpty() ? QString() : ": " + late.toHtmlEscaped()) + ")";
+	labFrom->setText(text + ", files: <a href=\"https://spectrumcomputing.co.uk\">Spectrum Computing</a>");
+}
+
+// ------------------------------------------------------------------ a newer list
+
+// by a click, or as the window opens: then once a week, and never with the program's own
+// check for updates off
+void xLibWin::askNews(bool click) {
+	if (asking) {
+		asked |= click;
+		return;
+	}
+	const qint64 now = QDateTime::currentSecsSinceEpoch();
+	if (click) {
+		if (fresh && idle()) read();
+	} else {
+		if (conf.upd.off || (upd_period() == UPC_NEVER) || !dl_available()) return;
+		if ((now < conf.dbg.libnext) && (conf.dbg.libnext <= now + LIB_WEEK)) return;	// further: the clock was set back
+	}
+	conf.dbg.libnext = now + LIB_DAY;	// a week once this one is done
+	late.clear();
+	asking = true;
+	asked = click;
+	showDate();
+	dlNews.toMemory(LIB_NEWS_URL ".news", 30, 1024);
+	dl_follow(this, &dlNews, NULL, NULL, [this](const dlStatus& st) {gotNews(st);});
+}
+
+void xLibWin::gotNews(const dlStatus& st) {
+	std::string date, sha;
+	if (st.state != DL_DONE) {
+		endNews(st.error, true);
+	} else if (!zxdb_news(dlNews.data().toStdString(), &date, &sha)) {
+		endNews("The server sent something other than the list's date", true);
+	} else if ((date < list.date()) || ((date == list.date()) && (sha == lib_sum(list)))) {
+		endNews("The list is up to date", false);
+	} else if (lib_ahead(date)) {
+		endNews("The new list has a date in the future", true);
+	} else {
+		dlNews.toMemory(LIB_NEWS_URL ".txt.gz", 300, LIB_LIST_MAX);
+		dl_follow(this, &dlNews, NULL, NULL, [this, date, sha](const dlStatus& got) {gotList(got, date, sha);});
+	}
+}
+
+void xLibWin::gotList(const dlStatus& st, const std::string& date, const std::string& sha) {
+	if (st.state != DL_DONE) {
+		endNews(st.error, true);
+		return;
+	}
+	const QByteArray data = dlNews.data();
+	std::string err;
+	zxdbList got;
+	if (!got.load(data.constData(), (size_t)data.size(), &err)) {
+		endNews("The new list cannot be read: " + lib_str(err), true);
+		return;
+	}
+	if ((got.date() != date) || (lib_sum(got) != sha)) {
+		endNews("The new list does not match its checksum", true);
+		return;
+	}
+	const QString path = lib_newer();
+	if (!file_put(path, data)) {
+		endNews("Cannot write " + QDir::toNativeSeparators(path), true);
+		return;
+	}
+	// not under the user's hands: unless asked for, it waits for the next show
+	fresh = true;
+	const bool now = asked && idle();
+	if (now) read();
+	endNews(now ? QString("The list is updated: %0 programs").arg(QLocale(QLocale::English).toString(got.size()))
+		: QString("Reopen the window for the new list"), false);
+}
+
+void xLibWin::endNews(const QString& text, bool bad) {
+	xlog(XLG_NET, bad ? XLL_WARN : XLL_INFO, "online library: %s", text.toUtf8().constData());
+	if (!bad) conf.dbg.libnext = QDateTime::currentSecsSinceEpoch() + LIB_WEEK;
+	asking = false;
+	if (asked && !idle()) late = text;
+	showDate();
+	if (asked && idle()) say(text);
 }
 
 void xLibWin::search() {
@@ -604,12 +752,17 @@ void xLibWin::showWindow() {
 	raise();
 	activateWindow();
 	scrBad.clear();
+	late.clear();
+	showDate();
 	if (list.empty()) {
 		read();
 		columns();
+	} else if (fresh) {
+		read();
 	} else {
 		showScreen();
 	}
+	askNews(false);
 	find->setFocus();
 	find->selectAll();
 }

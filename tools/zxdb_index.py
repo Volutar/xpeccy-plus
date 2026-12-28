@@ -8,7 +8,8 @@ Open Database License 1.0. The list is a database derived from it, under the sam
     python tools/zxdb_index.py ZXDB_mysql.sql.zip
 
 takes the dump as it is downloaded from there and writes the list. The same dump gives
-the same list.
+the same list. With --news it also writes a line with its date and its text's SHA-256, which
+Xpeccy+ asks for to see if there is a newer list (.github/workflows/library.yml).
 
 What goes in: entries for the Spectrum and its clones that have a tape, disk or snapshot the
 program opens on spectrumcomputing.co.uk. What does not: entries ZXDB marks as denied
@@ -35,6 +36,7 @@ F, S, W and P belong to the E above them, the best F and S first.
 
 import argparse
 import gzip
+import hashlib
 import io
 import re
 import sys
@@ -43,7 +45,8 @@ from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
 
-FORMAT = 1
+FORMAT = 1                          # also the 1 of "zxdb-1" in library.yml and LIB_NEWS_URL (libwin.cpp)
+ENTRIES_MIN = 20000                 # fewer: the dump is not what this script knows
 TABLES = {
     "aliases", "authors", "contents", "downloads", "entries", "genretypes", "labels", "machinetypes",
     "permissions", "publishers", "releases", "scores", "webrefs",
@@ -299,14 +302,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("dump", type=Path, help="ZXDB_mysql.sql.zip")
     parser.add_argument("-o", "--out", type=Path, default=Path(__file__).parent.parent / "library" / "zxdb.txt.gz")
+    parser.add_argument("--news", type=Path, help="write the list's date and its text's SHA-256 here")
     args = parser.parse_args()
     with zipfile.ZipFile(args.dump) as pack:
         info = next(item for item in pack.infolist() if item.filename.endswith(".sql"))
         with pack.open(info) as raw:
             data = read_dump(io.TextIOWrapper(raw, "utf-8", newline="\n"))
-    text = make(data, "%04d-%02d-%02d" % info.date_time[:3])
+    date = "%04d-%02d-%02d" % info.date_time[:3]
+    text = make(data, date)
+    if text.count("\nE\t") < ENTRIES_MIN:
+        sys.exit("too few entries, nothing written")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(gzip.compress(text.encode("utf-8"), 9, mtime=0))
+    if args.news:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        args.news.write_text(f"{date} {digest}\n", encoding="ascii", newline="\n")
     print(f"{args.out}: {args.out.stat().st_size} bytes, {len(text)} characters")
 
 

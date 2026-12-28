@@ -26,7 +26,7 @@ before that point is upstream's history and is not repeated here.
   publisher or year among 26,500 in ZXDB, and open it. Xpeccy+ downloads the file from Spectrum
   Computing and keeps it for the next time. The window shows the program's loading screen and has
   links to its web page and its map. Programs whose owners do not allow downloads are not in the
-  list.
+  list. Once a week the window checks for a newer list, and **Update** checks at once.
 - **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
   instead of starting another copy. Turn it off in Options > Application, or start one more copy
   with `--new-instance`.
