@@ -7,13 +7,10 @@
 #include <zlib.h>
 
 #include "../libxpeccy/filetypes/filetypes.h"
+#include "../xcore/library.h"
 
 #define PIC_PNG_SIDE	2048	// the largest in the list are 1920x1080
 #define PIC_GIF_SIDE	1024	// ...and 500x375
-
-bool lib_is_scr(const QString& path) {
-	return path.endsWith(".scr", Qt::CaseInsensitive);
-}
 
 static QImage lib_screen(const QByteArray& scr) {
 	QImage img(256, 192, QImage::Format_RGB32);
