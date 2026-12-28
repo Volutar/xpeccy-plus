@@ -247,7 +247,7 @@ QLineEdit* net_name_edit() {
 
 void net_name_keep(QLineEdit* name) {
 	conf.netplay.name = name->text().trimmed().toStdString();
-	net_name();		// emptied: another one
+	name->setText(QString::fromStdString(net_name()));	// emptied: another one, seen where the window stays
 }
 
 static QComboBox* net_role_box() {

@@ -4912,7 +4912,6 @@ void SetupWin::fillNetwork() {
 
 void SetupWin::applyNetwork() {
 	net_name_keep(leNetName);
-	leNetName->setText(QString::fromStdString(conf.netplay.name));	// Apply leaves the window open
 	conf.netplay.session = leNetSession->text().trimmed().toStdString();
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();
