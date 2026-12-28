@@ -1,5 +1,4 @@
 #include <QAbstractTableModel>
-#include <QBuffer>
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
@@ -8,7 +7,6 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
-#include <QImageReader>
 #include <QKeyEvent>
 #include <QLocale>
 #include <QSignalBlocker>
@@ -18,6 +16,7 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
+#include "libpic.h"
 #include "libwin.h"
 #include "xgui.h"
 #include "../xcore/arcpath.h"
@@ -31,7 +30,6 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 #define LIB_FILE_MAX	(64LL << 20)	// the largest in the list is a 38 MB recording
 
 #define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
-#define LIB_PIC_SIDE	4096
 #define LIB_TIP_WIDTH	270
 
 static QString lib_str(const std::string& txt) {
@@ -42,10 +40,6 @@ static QString lib_str(const std::string& txt) {
 static QString lib_path(const std::string& path) {
 	const QString local = lib_str(zxdb_local(path));
 	return local.isEmpty() ? local : library_cache() + "/" + local;
-}
-
-static bool lib_is_scr(const QString& path) {
-	return path.endsWith(".scr", Qt::CaseInsensitive);
 }
 
 // the file is there, and not a piece of something
@@ -70,33 +64,6 @@ static QString lib_tip(const QString& text) {
 		out << line;
 	}
 	return plainTip(out.join('\n'));
-}
-
-static QImage lib_screen(const QByteArray& scr) {
-	QImage img(256, 192, QImage::Format_RGB32);
-	for (int y = 0; y < 192; y++) {
-		QRgb* line = reinterpret_cast<QRgb*>(img.scanLine(y));
-		for (int x = 0; x < 256; x++) {
-			const int atr = (unsigned char)scr[zx_atr_adr_xy(x, y)];
-			const bool ink = (scr[zx_pix_adr_xy(x, y)] << (x & 7)) & 0x80;
-			const int col = ink ? atr : (atr >> 3);
-			const int lev = (atr & 0x40) ? 255 : 205;
-			line[x] = qRgb((col & 2) ? lev : 0, (col & 4) ? lev : 0, (col & 1) ? lev : 0);
-		}
-	}
-	return img;
-}
-
-// a .scr, or a picture of any size; null for bytes that are neither
-static QImage lib_picture(const QString& path, const QByteArray& data) {
-	if (lib_is_scr(path)) return (data.size() == SCR_SIZE) ? lib_screen(data) : QImage();
-	QBuffer buf;
-	buf.setData(data);
-	buf.open(QIODevice::ReadOnly);
-	QImageReader rd(&buf);
-	const QSize size = rd.size();		// before it is unpacked: the bytes are the server's
-	if (size.isEmpty() || (size.width() > LIB_PIC_SIDE) || (size.height() > LIB_PIC_SIDE)) return QImage();
-	return rd.read();
 }
 
 // ------------------------------------------------------------------ the programs found
@@ -491,7 +458,7 @@ void xLibWin::fetchScreen() {
 	if (!scrAsked.isEmpty() || loading || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
 	const QString want = scrPath;
 	scrAsked = want;
-	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), 15, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
+	dlScr.toMemory(lib_str(zxdb_url(want.toUtf8().constData())), lib_is_scr(want) ? 15 : 60, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
 	dl_follow(this, &dlScr, NULL, NULL, [this, want](const dlStatus& st) {
 		scrAsked.clear();
 		const QByteArray scr = (st.state == DL_DONE) ? dlScr.data() : QByteArray();
