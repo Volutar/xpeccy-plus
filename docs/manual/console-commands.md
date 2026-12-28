@@ -413,6 +413,12 @@ Each of them does what its [hotkey](hotkeys.md) does.
 |---|---|---|
 | `library.screens` | yes, no | Loading screens in the Online Library |
 
+### Cheats
+
+| Name | Values | What it is |
+|---|---|---|
+| `cheats.offer` | yes, no | Offer cheats for the games Xpeccy+ knows |
+
 ### Folders used as disks
 
 | Name | Values | What it is |

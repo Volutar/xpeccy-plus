@@ -1,0 +1,37 @@
+{
+  "files": {
+    "HeadOverHeels.tzx": {
+      "url": "https://spectrumcomputing.co.uk/pub/sinclair/games/h/HeadOverHeels.tzx.zip",
+      "sha256": "0ad22cd0b6d142501dedff92847aa165278d57d9d50530ee882bd2555346ccc5",
+      "member": "Head Over Heels.tzx"
+    }
+  },
+  "args": [
+    "-m",
+    "zx48",
+    "{media}/HeadOverHeels.tzx"
+  ],
+  "steps": [
+    [
+      "wait",
+      4000
+    ],
+    [
+      "run",
+      "run-action key.cheats"
+    ],
+    [
+      "wait",
+      2500
+    ],
+    [
+      "run",
+      "activate-window Cheats"
+    ],
+    [
+      "wait",
+      500
+    ]
+  ],
+  "frames": []
+}

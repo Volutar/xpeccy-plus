@@ -280,7 +280,8 @@ the check for updates of Xpeccy+ itself, only **Update** checks.
 
 The files are on [Spectrum Computing](https://spectrumcomputing.co.uk). The search runs on your
 computer. The site gets a request for the file you open and, unless you turn the pictures off,
-for the screen of the selected program. A search selects the first program it finds. Programs
+for the screen of the selected program. It also gets one for a game's cheats if you open the
+[Cheats](cheats.md#cheats-for-known-games) window. A search selects the first program it finds. Programs
 whose owners do not allow downloads, those still on sale, and compilations with any of them are
 not in the list.
 

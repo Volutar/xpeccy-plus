@@ -44,6 +44,31 @@ without a file (see [Cheats](command-line.md#cheats)). The window then says
 
 If a file is not a cheat file at all, Xpeccy+ refuses it with a message.
 
+## Cheats for known games
+
+```{index} Cheats; for known games, Online Library; cheats, Offer cheats
+```
+
+Xpeccy+ has cheats for about 2,800 games without a file of your own. When you open one of them,
+a message over the picture says **Cheats available** and how to get to them: the hotkey of
+**Cheats**, or **Tools > Cheats** if it has none. Open the window, and Xpeccy+ downloads the
+game's cheat file from [Spectrum Computing](https://spectrumcomputing.co.uk). It is a small file,
+and it stays in the `library` folder of the settings folder for the next time. Nothing is ticked.
+
+![Cheats downloaded for a game](images/cheats-known.png)
+
+A game is known if you opened it from the [Online Library](files.md#online-library), or if its
+tape, disk or snapshot is one that Xpeccy+ has the checksum of. Checking that sends nothing. A
+snapshot you saved yourself is not known.
+
+The line under the list says where the cheats come from. They may be for another release of the
+game, and most of these files do not say what the bytes were before, so the window cannot tell. If
+the game crashes after you tick a trainer, open the game again.
+
+There is no message if the game has a cheat file of its own, in netplay, or while an RZX plays.
+To turn the offer off, clear **Offer cheats** on the [File types page](options-file-types.md) of
+**Options**. The window then downloads nothing.
+
 ## Turning a trainer on
 
 ```{index} Cheats; does not match this release, Cheats; Value

@@ -9,7 +9,7 @@ Here you choose what opening a tape or a disk does - run it, mount it, or ask - 
 the media in the drives come back at the next start. The table shows which machine each
 kind of file opens on.
 
-```{index} machine; switched by a file, Opened on, Run opened media, Mount opened media, Remember mounted media, Save changes automatically
+```{index} machine; switched by a file, Opened on, Run opened media, Mount opened media, Remember mounted media, Save changes automatically, Offer cheats
 ```
 
 [Run a program](getting-started.md#run-a-program) explains what a file needs and which
@@ -26,6 +26,8 @@ The **General** group at the top of the page:
 - **Save changes automatically** - what the machine writes to a disk or a tape
   goes to its file about a second later, without a question. See
   [Saving by itself](disks.md#saving-by-itself).
+- **Offer cheats** - a message says when there are cheats for the game you open. See
+  [Cheats for known games](cheats.md#cheats-for-known-games).
 
 The **File types** group has a row per format:
 
