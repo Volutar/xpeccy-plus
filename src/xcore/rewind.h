@@ -26,6 +26,8 @@ void rewind_sound_quiet(long long n, long long nsFixed);	// n of them, silent
 void rewind_want(int);
 // 1 while the history is being played back (any thread)
 int rewind_active();
+// 1 while the key is down (any thread)
+int rewind_wanted();
 // how far back the picture shown is from where the rewind began, in tenths of a
 // second of emulated time; the last one stays after the key is let go (any thread)
 int rewind_back_tenths();

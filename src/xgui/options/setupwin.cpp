@@ -1565,13 +1565,17 @@ void SetupWin::okay() {
 	reject();
 }
 
+static QIcon colorIcon(const QColor& col) {
+	QPixmap pxm(16, 16);
+	pxm.fill(col);
+	return QIcon(pxm);
+}
+
 void setToolButtonColor(QToolButton* tb, QString nm, QString dc) {
 	QColor col = conf.pal[nm];
 	if (!col.isValid()) col = dc;
 	if (!col.isValid()) col = QColor(0,0,0,0);	// transparent
-	QPixmap pxm(16,16);
-	pxm.fill(col);
-	tb->setIcon(QIcon(pxm));
+	tb->setIcon(colorIcon(col));
 	tb->setProperty("colorName", nm);
 	tb->setProperty("defaultColor", dc);
 }
@@ -1974,7 +1978,9 @@ void SetupWin::fillPages() {
 	while ((fitted < 4) && comp->dif->flp[fitted]->fitted) fitted++;
 	setRFIndex(drvCountBox, qMax(1, fitted));
 	setRFIndex(cbBoot, conf.boot);
-	leBoot->setText(QDir::toNativeSeparators(QString::fromUtf8(conf.bootFile.c_str())));
+	bootColor = conf.bootColor;
+	bootFile = QString::fromUtf8(conf.bootFile.c_str());
+	showBoot();
 	setRFIndex(cbFlpInterleave, flp_get_interleave());
 	Floppy* flp = comp->dif->flp[0];
 		a80box->setChecked(flp->trk80);
@@ -2435,6 +2441,8 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	noflicMode = ui.cbNoflicMode->currentIndex();
 	noflicAhead = ui.cbNoflicAhead->isChecked() ? 1 : 0;
 	noflicGamma = ui.sbNoflicGamma->value();
+	const bool bootNew = (conf.bootColor != bootColor);
+	conf.bootColor = bootColor;
 	int greyWas = greyScale;
 	vid_set_grey(ui.grayscale->isChecked() ? 1 : 0);
 //	scanlines = ui.cbScanlines->isChecked() ? 1 : 0;
@@ -2464,7 +2472,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	palPending.clear();
 	if (palNew) loadPalette();
 	palButtons();
-	if (palNew || (greyScale != greyWas)) emit s_palette();
+	if (palNew || (greyScale != greyWas) || bootNew) emit s_palette();
 // sound
 	conf.snd.enabled = chkSndOn->isChecked() ? 1 : 0;
 	conf.snd.vol.dc = chkLowCut->isChecked() ? 1 : 0;
@@ -2524,7 +2532,7 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 	if (!conf.gpctrl->gameOn) conf.gpctrl->gameRevert();	// own bindings back now
 // flp
 	conf.boot = getRFIData(cbBoot);
-	conf.bootFile = QDir::fromNativeSeparators(leBoot->text().trimmed()).toUtf8().constData();
+	conf.bootFile = bootFile.toUtf8().constData();
 	boot_apply_options();
 	conf.storePaths = ui.mempaths->isChecked() ? 1 : 0;
 	conf.mediaSave = ui.cbMediaSave->isChecked() ? 1 : 0;
@@ -3037,27 +3045,6 @@ void SetupWin::buildDevices() {
 	xOptSheet disk;
 	disk.check(bdtbox, tr("Fast disk access"), tr("Skips drive and DOS delays"), true);
 	disk.line();
-	cbBoot->addItem(tr("Start the boot file"), TDB_FILE);
-	cbBoot->addItem(tr("Off"), TDB_OFF);
-	disk.field(tr("Disk with no boot file"), cbBoot,
-		tr("Starts the disk's only program or the boot file. The disk is not changed"));
-	leBoot = new QLineEdit;
-	leBoot->setPlaceholderText(tr("boot.$B, in the config folder"));
-	QToolButton* bootBtn = new QToolButton;
-	bootBtn->setIcon(QIcon(":/images/fileopen.png"));
-	bootBtn->setToolTip(tr("Pick a boot file"));
-	connect(bootBtn, &QToolButton::released, this, [this]() {
-		QString dir = leBoot->text().isEmpty() ? QString::fromLocal8Bit(conf.path.boot.c_str()) : leBoot->text();
-		QString file = QFileDialog::getOpenFileName(this, tr("Boot file"), dir, tr("Hobeta files (*.$b *.$B);;All files (*)"));
-		if (!file.isEmpty()) leBoot->setText(QDir::toNativeSeparators(file));
-	});
-	leBoot->setMinimumWidth(200);		// as the lists
-	bootRow = fieldPair(leBoot, bootBtn, false);
-	QLabel* bootLab = disk.field(tr("Boot file"), bootRow, tr("A BASIC program in a Hobeta file, up to 32 sectors"));
-	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, bootLab]() {
-		bootRow->setEnabled(getRFIData(cbBoot) != TDB_OFF);
-		bootLab->setEnabled(bootRow->isEnabled());
-	});
 	dosRomBox = new QComboBox;
 	dosRomBtn = new QToolButton;
 	dosRomBtn->setIcon(QIcon(":/images/fileopen.png"));
@@ -3082,6 +3069,14 @@ void SetupWin::buildDevices() {
 	});
 	disk.field(tr("Interleave"), cbFlpInterleave,
 		tr("Sector order on each track of a TRD or SCL image, set on opening. TR-DOS formats 1, 9, 2, 10..."));
+	cbBoot->addItem(tr("Show a file menu"), TDB_MENU);
+	cbBoot->addItem(QString(), TDB_FILE);		// named by its file: showBoot()
+	cbBoot->addItem(tr("Off"), TDB_OFF);
+	cbBoot->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+	bootBtn = new QToolButton;
+	connect(bootBtn, &QToolButton::released, this, &SetupWin::pickBoot);
+	connect(cbBoot, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SetupWin::showBoot);
+	disk.field(tr("Disk with no boot file"), fieldPair(cbBoot, bootBtn, false), tr("Starts a disk's only program, unless Off"));
 	// how many drives are on the cable, and what each is; the disk in one is
 	// the Drives menu's
 	drvCountBox = new QComboBox;
@@ -4430,6 +4425,37 @@ void SetupWin::selectDbgFont() {
 	dbgfnt = QFontDialog::getFont(&ok, dbgfnt, this, "Select font", QFontDialog::DontUseNativeDialog);
 	ui.leDbgFont->setText(QString("%0, %1 pt").arg(dbgfnt.family()).arg(dbgfnt.pointSize()));
 	ui.leDbgFont->setFont(dbgfnt);
+}
+
+// the boot file's name in the list, and the button of what is picked there
+void SetupWin::showBoot() {
+	const QString own = QString::fromLocal8Bit(conf.path.boot.c_str());
+	const QString path = bootFile.isEmpty() ? own : bootFile;
+	const QString name = cbBoot->fontMetrics().elidedText(QFileInfo(path).fileName(), Qt::ElideMiddle, 120);
+	cbBoot->setItemText(cbBoot->findData(TDB_FILE), tr("Start %0").arg(name));
+	const int kind = getRFIData(cbBoot);
+	bootBtn->setVisible(kind != TDB_OFF);
+	if (kind == TDB_MENU) {
+		bootBtn->setIcon(colorIcon(bootColor));
+		bootBtn->setToolTip(tr("Menu color"));
+	} else {
+		bootBtn->setIcon(QIcon(":/images/fileopen.png"));
+		bootBtn->setToolTip(tr("Boot file (BASIC in Hobeta, up to 32 sectors)"));
+	}
+}
+
+void SetupWin::pickBoot() {
+	if (getRFIData(cbBoot) == TDB_MENU) {
+		QColor col = QColorDialog::getColor(bootColor, this, tr("Menu color"), QColorDialog::DontUseNativeDialog);
+		if (col.isValid()) bootColor = col;
+	} else {
+		const QString own = QString::fromLocal8Bit(conf.path.boot.c_str());
+		QString file = QFileDialog::getOpenFileName(this, tr("Boot file"), bootFile.isEmpty() ? own : bootFile,
+			tr("Hobeta files (*.$b *.$B);;All files (*)"));
+		if (file.isEmpty()) return;
+		bootFile = (QFileInfo(file) == QFileInfo(own)) ? QString() : file;	// empty: the config folder's
+	}
+	showBoot();
 }
 
 // debuga palette

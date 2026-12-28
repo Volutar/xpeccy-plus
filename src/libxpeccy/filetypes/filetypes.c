@@ -512,6 +512,7 @@ int diskCreateFile(Floppy* flp, TRFile dsc, unsigned char* data, int len) {
 			dsc.sec -= 16;
 		}
 	}
+	if (flp->insert) x_media_writes++;	// rewind cannot go back past it
 	return ERR_OK;
 }
 

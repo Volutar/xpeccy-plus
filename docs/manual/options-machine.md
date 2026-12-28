@@ -162,11 +162,11 @@ The {icon}`settings` gear in the **Floppy disk** row of the **Machine** page ope
 
 - **Fast disk access** - no waiting for the drive or the disk system; see
   [Fast Disk Access](disks.md#fast-disk-access).
-- **Disk with no boot file**, **Boot file** - what starts on a TR-DOS disk that has no `boot`; see
-  [The boot file](disks.md#the-boot-file).
 - **TR-DOS ROM** - which ROM image the Beta Disk runs.
 - **Interleave** - the order of sectors on each track of a `.trd` or `.scl` image, set when
   the image is opened. TR-DOS formats its own disks as 1, 9, 2, 10...
+- **Disk with no boot file** - what starts on a TR-DOS disk that has no `boot`; see
+  [The boot file](disks.md#the-boot-file).
 - **Number of drives** - from one (A) to four (A to D). A +3 has two at most. A drive left
   out is not there at all, and programs find it missing.
 - **Drives** - for each drive, **80 cylinders**, **Double side** and **Sound**: how it

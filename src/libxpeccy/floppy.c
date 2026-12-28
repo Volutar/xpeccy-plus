@@ -486,8 +486,10 @@ static int boot_near(Floppy* flp, const unsigned char* data, int secs) {
 	t->rawlen = 0;
 	for (int i = 0; i < secs; i++) {
 		int pos = t->map[10 + i];
-		if (!pos || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02) || ((t->field[pos + 256] & 0x0f) != 0x04))
-			return 0;	// no such sector, or not of 256 bytes
+		if (!pos || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02)) return 0;
+		// of 256 bytes: the CRC is next, by its field or, in an HFE with none for it, by its value
+		if (((t->field[pos + 256] & 0x0f) != 0x04)
+				&& (getCrc(t->byte + pos - 4, 260) != ((t->byte[pos + 256] << 8) | t->byte[pos + 257]))) return 0;
 		memcpy(t->byte + pos, data + i * 256, 256);
 		unsigned short crc = getCrc(t->byte + pos - 4, 260);
 		t->byte[pos + 256] = crc >> 8;

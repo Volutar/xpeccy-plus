@@ -52,6 +52,7 @@
 #include "xcore/sound.h"
 #include "xcore/autostart.h"
 #include "xcore/rewind.h"
+#include "xcore/bootmenu.h"
 #include "xcore/fastload.h"
 #include "xcore/rzxseek.h"
 #include "xcore/rzxrecord.h"
@@ -5786,7 +5787,8 @@ void MainWin::renderFrame() {
 bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 	Computer* comp = conf.zx;
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG) || rewind_active()) return false;
-	if (!emu_draw_ahead(comp, prep, arg)) return false;
+	const bool menu = !scrView.on && bootmenu_redraw(comp, prep);
+	if (!menu && !emu_draw_ahead(comp, prep, arg)) return false;
 	publishHeld(scrView.on);
 	return true;
 }

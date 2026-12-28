@@ -479,6 +479,10 @@ void rewind_want(int on) {
 	rw_key = on;
 }
 
+int rewind_wanted() {
+	return rw_key;
+}
+
 int rewind_active() {
 	return rw_mode != RW_REC;
 }

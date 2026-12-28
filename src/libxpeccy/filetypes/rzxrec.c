@@ -229,6 +229,20 @@ void rzx_rec_touch(void) {
 	if (rzx_recording) rzx_rec_touched = 1;
 }
 
+// The machine goes round in place, held from outside, as the playback's will not: the log stands
+// at its last snapshot, made there
+void rzx_rec_stand(Computer* comp) {
+	rzxRecPos* rec = &comp->rzx.rec;
+	if (!rec->on || (rec->snaps < 1)) return;
+	while (rec->frames > rr_snap[rec->snaps - 1].frame) {
+		rec->frames--;
+		rec->inLen -= rr_frm[rec->frames].ins;
+	}
+	rec->fetch = 0;
+	rec->ins = 0;
+	rec->t = 0;
+}
+
 // A bookmark is made where a frame ends, as the frame's INT is about to be
 // taken: what the playback does at a snapshot block - load it, raise the INT -
 // is then what the machine did.

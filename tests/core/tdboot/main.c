@@ -8,6 +8,7 @@
 //		a reset, a file added to the disk, a failed load and the next command, but not with a
 //		read that lost data or the end of a #3D13 call; at the far cylinder; past what fits
 //	other	drive B, boot files that are none, an RZX being made and one playing
+//	menu	the machine held for the file menu, what is picked in it, a snapshot made meanwhile
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -27,6 +28,7 @@
 #define BUILTIN	99
 
 static int failures;
+static int asked;		// #18A4 was reached: TR-DOS looked for a file by its name
 static const char* romdir;
 static const char* dosrom;
 static char hob[4096];
@@ -70,7 +72,11 @@ static Computer* machine(void) {
 static void run_frames(Computer* comp, int n) {
 	while (n > 0) {
 		comp->flgFRM = 0;
-		while (!comp->flgFRM) compExec(comp);
+		while (!comp->flgFRM) {
+			if (comp->flgDOS && (comp->cpu->regPC == 0x18a4)) asked++;
+			compExec(comp);
+			comp->flgBRK = 0;		// the program's own cue to open the menu
+		}
 		n--;
 	}
 }
@@ -166,9 +172,9 @@ static void at_dos(Computer* comp) {
 	run_frames(comp, 150);
 }
 
-// until a program has left its number, else as long as any of it takes
+// until a program has left its number or the menu is asked for, else as long as any of it takes
 static void wait_mark(Computer* comp) {
-	for (int i = 0; (i < 400) && !mark(comp); i++) run_frames(comp, 1);
+	for (int i = 0; (i < 400) && !mark(comp) && !tdb_held(comp); i++) run_frames(comp, 1);
 }
 
 static void type(Computer* comp, const char* line) {
@@ -272,8 +278,10 @@ static void line(const char* name, const char* keys, int want) {
 	at_dos(comp);
 	tdb_kind = TDB_FILE;
 	memWr(comp->mem, MARK, 0);
+	asked = 0;
 	type(comp, keys);
 	is(name, mark(comp), want);
+	check("  looked for", asked);
 	check("  nothing shown", !flp->bootLeft && !comp->dif->bootAsk);
 	compDestroy(comp);
 }
@@ -296,8 +304,10 @@ static void own_call(void) {
 	memWr(comp->mem, MARK, 0);
 	for (int i = 0; i < (int)sizeof(code); i++) memWr(comp->mem, 45000 + i, code[i]);
 	comp->cpu->regPC = 45000;
+	asked = 0;
 	wait_mark(comp);
 	is("a program's own load of boot: No File(s)", mark(comp), 1);
+	check("  looked for", asked);
 	check("  nothing shown", !flp->bootLeft && !comp->dif->bootAsk);
 	compDestroy(comp);
 }
@@ -380,8 +390,10 @@ static void added(void) {
 	compDestroy(comp);
 	comp = shown(7, 0);
 	flp = comp->dif->flp[0];
+	unsigned writes = x_media_writes;
 	add_file(flp, "added", 'C', 3);
 	check("gone with a file added", !flp->bootLeft);
+	check("  and no rewind goes back past it", x_media_writes != writes);
 	compDestroy(comp);
 	// the rest read by #3D13 with C = 5, a sector a call
 	static const unsigned char code[] = {
@@ -558,6 +570,207 @@ static void other(void) {
 	compDestroy(comp);
 }
 
+// ---- menu
+
+// a program of machine code: LD A,val: LD (MARK),A: JR $
+static void add_code(Floppy* flp, const char* name, int val) {
+	unsigned char data[256] = {0x3e, 0, 0x32, MARK & 0xff, MARK >> 8, 0x18, 0xfe};
+	data[1] = val;
+	TRFile f = diskMakeDescriptor(name, 'C', 45000, 7);
+	f.slen = 1;
+	if (diskCreateFile(flp, f, data, 256) != ERR_OK) failures++;
+}
+
+// RUN on a disk of these: B a program, C code; each one's number its place from 1
+static Computer* menu(const char* ext, int session) {
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	for (int i = 0; ext[i]; i++) {
+		char fn[9];
+		sprintf(fn, "file%d", i + 1);
+		if (ext[i] == 'C') add_code(flp, fn, i + 1);
+		else add_file(flp, fn, ext[i], i + 1);
+	}
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_MENU;
+	tdb_session = session ? always : NULL;
+	memWr(comp->mem, MARK, 0);
+	type(comp, "r");
+	return comp;
+}
+
+static int picked(const char* ext, int all, int file) {
+	Computer* comp = menu(ext, 0);
+	tdbFile list[128];
+	int n = tdb_files(comp->dif->fdc->flp, list, all);
+	if (!tdb_held(comp) || (file >= n)) {
+		compDestroy(comp);
+		return -1;
+	}
+	tdb_pick(comp, (file < 0) ? NULL : &list[file]);
+	run_frames(comp, 1);
+	int done = !tdb_held(comp) && !comp->dif->bootAsk;
+	wait_mark(comp);
+	int res = done ? mark(comp) : -2;
+	compDestroy(comp);
+	return res;
+}
+
+static void menus(void) {
+	printf("== menu-%s\n", dosrom);
+	Computer* comp = menu("BCB", 0);
+	CPU* cpu = comp->cpu;
+	tdbFile list[128];
+	check("three files: held", tdb_held(comp) && !mark(comp));
+	is("  listed", tdb_files(comp->dif->fdc->flp, list, 0), 2);
+	is("  with the code", tdb_files(comp->dif->fdc->flp, list, 1), 3);
+	int sp = cpu->regSP, hl = cpu->regHL, de = cpu->regDE, bc = cpu->regBC;
+	run_frames(comp, 50);
+	check("  the same a second later", tdb_held(comp) && (cpu->regPC == 0x18aa) && (cpu->regSP == sp)
+		&& (cpu->regHL == hl) && (cpu->regDE == de) && (cpu->regBC == bc));
+	comp->dif->bootAsk = TDB_ASK_NONE;	// as a snapshot loaded has it
+	run_frames(comp, 1);
+	check("  loaded from a snapshot: held again", tdb_held(comp));
+	cpu->regPC = 0x18a4;
+	check("  PC moved by hand: not held", !tdb_held(comp));
+	cpu->regPC = 0x18aa;
+	tdb_kind = TDB_FILE;
+	run_frames(comp, 1);
+	wait_mark(comp);
+	is("  the boot file chosen in Options meanwhile", mark(comp), BOOT);
+	compDestroy(comp);
+	is("the second program", picked("BCB", 0, 1), 3);
+	is("the code", picked("BCB", 1, 1), 2);
+	is("code files alone", picked("CC", 0, 1), 2);
+	is("left with none", picked("BB", 0, -1), 0);
+	comp = menu("B", 0);
+	is("one program: no menu", mark(comp), 1);
+	compDestroy(comp);
+	comp = menu("", 0);
+	check("an empty disk: no menu", !tdb_held(comp) && !comp->dif->bootAsk);
+	compDestroy(comp);
+	comp = menu("BB", 1);
+	is("a session: the built-in boot", mark(comp), BUILTIN);
+	tdb_session = NULL;
+	compDestroy(comp);
+}
+
+// A recording made while the machine goes round with no menu over it (a rewind asked for, an
+// autostart typing): played, it comes to the same end
+static void recorded(void) {
+	char path[4200];
+	snprintf(path, sizeof(path), "%s.rzx", hob);
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_MENU;
+	memWr(comp->mem, MARK, 0);
+	int err = rzx_rec_start(comp);
+	type(comp, "r");
+	run_frames(comp, 50);
+	tdbFile list[128];
+	int there = tdb_held(comp) && (tdb_files(flp, list, 0) == 2);
+	int at = rzx_rec_frames(comp);
+	if (there) tdb_pick(comp, &list[1]);
+	wait_mark(comp);
+	run_frames(comp, 5);
+	there = there && (err == ERR_OK) && (mark(comp) == 2);
+	rzxRecImage* img = rzx_rec_take(comp);
+	rzx_rec_stop(comp);
+	err = rzx_rec_image_write(img, path, "tdboot", 1, 0, NULL, 0);
+	rzx_rec_image_free(img);
+	compDestroy(comp);
+	comp = machine();
+	check("recorded", there && (err == ERR_OK) && (loadRZX(comp, path, 0) == ERR_OK));
+	remove(path);
+	comp->rzx.start = 0;
+	comp->rzx.play = 1;
+	comp->rzx.fCount = 0;
+	comp->rzx.fCurrent = 0;
+	rewind(comp->rzx.file);
+	rzxGetFrame(comp);
+	comp->rzx.noint = 0;
+	int last = 0;
+	for (int i = 0; (i < 30000000) && comp->rzx.play; i++) {
+		if (mark(comp) != 2) last = comp->rzx.fCurrent;
+		compExec(comp);
+	}
+	check("  played to its end", !comp->rzx.overio && (mark(comp) == 2) && (last >= at));
+	if (comp->rzx.overio) fprintf(stderr, "over at %i of %i, held to %i\n", comp->rzx.fCurrent, comp->rzx.fTotal, at);
+	compDestroy(comp);
+}
+
+// The Magic button saves a running program, and the menu has it going on
+static void magic(void) {
+	printf("== magic-%s\n", dosrom);
+	static const unsigned char code[] = {0xf3, 0x21, MARK & 0xff, MARK >> 8, 0x34, 0x18, 0xfd};	// INC (MARK) forever
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	comp->flgDOS = 0;
+	comp->hw->mapMem(comp);
+	for (int i = 0; i < (int)sizeof(code); i++) memWr(comp->mem, 45000 + i, code[i]);
+	comp->cpu->regSP = 45900;
+	comp->cpu->regPC = 45000;
+	run_frames(comp, 5);
+	comp_irq(IRQ_NMI, comp);
+	run_frames(comp, 5);
+	comp_irq(IRQ_NMI_UP, comp);
+	run_frames(comp, 400);
+	at_dos(comp);
+	tdb_kind = TDB_MENU;
+	type(comp, "r");
+	tdbFile list[128];
+	int n = tdb_files(flp, list, 0);
+	is("saved, one file listed", n, 3);
+	check("  held", tdb_held(comp));
+	for (int i = 0; i < n; i++)
+		if (list[i].magic) tdb_pick(comp, &list[i]);
+	run_frames(comp, 400);
+	int was = mark(comp);
+	run_frames(comp, 1);
+	check("  goes on", (comp->cpu->regPC >= 45003) && (comp->cpu->regPC <= 45007) && (mark(comp) != was));
+	compDestroy(comp);
+}
+
+// ---- an HFE, whose sectors have no field of a CRC
+
+static void hfe(void) {
+	printf("== hfe-%s\n", dosrom);
+	char path[4200];
+	snprintf(path, sizeof(path), "%s.hfe", hob);
+	Computer* comp = machine();
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	check("written", saveHFE(comp, path, 0) == ERR_OK);
+	compDestroy(comp);
+	comp = machine();
+	check("read", loadHFE(comp, path, 0) == ERR_OK);
+	remove(path);
+	flp = comp->dif->flp[0];
+	run_frames(comp, 40);
+	tdb_kind = TDB_OFF;
+	at_dos(comp);
+	tdb_kind = TDB_FILE;
+	memWr(comp->mem, MARK, 0);
+	key(comp, "r");
+	check("a boot file shown on track 0", run_to(comp, "E", 0x18aa) && (compExec(comp), flp->bootLeft && !flp->bootCyl));
+	wait_mark(comp);
+	is("  and run", mark(comp), BOOT);
+	compDestroy(comp);
+}
+
 // ---- disk
 
 static void same_disk(void) {
@@ -613,10 +826,14 @@ int main(int ac, char** av) {
 		dosrom = roms[i];
 		runs();
 		lines();
+		menus();
+		recorded();
+		magic();
 	}
 	dosrom = roms[0];
 	show();
 	other();
+	hfe();
 	same_disk();
 	return failures ? 1 : 0;
 }

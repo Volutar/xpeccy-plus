@@ -33,6 +33,8 @@
 #include "version.h"
 #include "xcore/dezog.h"
 #include "xcore/watches.h"
+#include "xcore/bootmenu.h"
+#include "libxpeccy/trdosboot.h"
 
 #if USEMUTEX
 QMutex emutex;
@@ -103,10 +105,19 @@ static const std::vector<uint8_t>* lockedCells = &noCells;		// of the picture th
 static double frameBlend = 0.0;
 static bool frameBlendAdaptive = false;
 
+// pictures made while the machine stood: the file menu's
+static int stoodFrames = 0;
+
+// The shown picture's: the machine's frame that has ended (it is counted by now), and on by those
+// made while it stood. A look, Crisp Text's hold and antiflicker take the same number for the same frame
+int frame_number(Computer* comp) {
+	return comp->frmCount - 1 + stoodFrames;
+}
+
 // PAL's carrier against the dots: locked (5/8 cycle a dot) on all but a 48K, whose crystals run free
 static void frame_nums(Computer* comp, xFrameNums* n) {
 	Video* vid = comp->vid;
-	n->frame = comp->frmCount - 1;		// the frame that has ended: it is counted by now
+	n->frame = frame_number(comp);
 	n->fullX = vid->full.x;
 	n->fullY = vid->full.y;
 	n->cutX = vid->lcut.x;
@@ -124,6 +135,7 @@ static void frame_nums(Computer* comp, xFrameNums* n) {
 // The marks of bufimg, under shownGuard. Made when first asked for, as Crisp Text may be turned on over a
 // held picture: the history scrMix() keeps still ends with its frame
 static const std::vector<uint8_t>& mix_cells() {
+	if (const std::vector<uint8_t>* menu = bootmenu_cells()) return *menu;		// no frame of antiflicker's
 	if ((mixPic.swaps != bufSwaps) || !stxt_screen(conf.zx->vid)) return noCells;
 	if (!mixPic.made) {
 		mixPic.cells.resize(MIX_CELLS);
@@ -1095,21 +1107,35 @@ void xThread::emuCycle(Computer* comp) {
 	// step's conditions were asked there
 	if (comp->flgBRK)
 		takeHits(comp, &brkskip, false);
+	// a picture of what stands in for the machine, not its frame
+	auto standIn = [&]() {
+		conf.vid.fctime = paceClockNs();
+		conf.vid.fcount++;
+		vrec_frame(comp);
+		if (frame_hand_over(false)) emit s_frame();
+	};
 	while (!comp->flgBRK && conf.snd.fill && !finish && !conf.emu.pause) {
 		// the rewind history playing back stands in for the machine
 		if (rewinding) {
 			int rw = rewind_play(comp, &sndNsFixed);
 			if (rw) {
-				if (rw > 1) {
-					conf.vid.fctime = paceClockNs();
-					conf.vid.fcount++;
-					vrec_frame(comp);
-					if (frame_hand_over(false)) emit s_frame();	// the history's picture, not the machine's frame
-				}
+				if (rw > 1) standIn();
 				if (conf.snd.need <= 0) conf.snd.fill = 0;
 				continue;
 			}
 			rewinding = false;
+		}
+		// and so does the file menu of a TR-DOS disk with no boot
+		if (bootmenu_on()) {
+			int bt = bootmenu_play(comp, benchStop >= 0);
+			if (bt) {
+				if (bt > 1) {
+					stoodFrames++;
+					standIn();
+				}
+				if (conf.emu.fast || (benchStop >= 0) || (conf.snd.need <= 0)) conf.snd.fill = 0;
+				continue;
+			}
 		}
 		// exec 1 opcode (or handle INT, NMI)
 		int hooks = 1;		// the tape hooks below are still to look at the last step
@@ -1183,6 +1209,7 @@ void xThread::emuCycle(Computer* comp) {
 				comp->frmCount += ended;
 				takeHits(comp, &brkskip);
 				comp->frmCount -= ended;
+				if (tdb_held(comp) && !comp->flgBRK) bootmenu_open(comp);
 			}
 			// None of the tape tricks while a recording plays or is made: the
 			// machine takes its input from the recording alone, and a recording
@@ -1377,7 +1404,7 @@ void xThread::run() {
 		// paused, fast mode is still set by whoever holds it: the next frame
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
-		if (npHeld && !idle && !finish) QThread::msleep(1);	// fast mode, held: no spin on the lock
+		if (!idle && !finish && (npHeld || bootmenu_on())) QThread::msleep(1);	// fast mode, held: no spin on the lock
 #if USEMUTEX
 		if (idle && !finish) {
 			emutex.lock();
