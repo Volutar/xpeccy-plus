@@ -69,6 +69,8 @@ before that point is upstream's history and is not repeated here.
   no longer cut off.
 - **Aa** in the status bar no longer moves the lights beside it when you turn Crisp Text on or off.
   It is gray while no text is redrawn.
+- **Text fields in tool windows**, such as the Watcher's: Ctrl+C, Ctrl+Left and the other editing
+  keys now work on the text, even if they are also hotkeys.
 - **Watcher** keeps its watches for each game between runs, and Debugger sessions (`.xdbg`) save
   them.
 - **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
