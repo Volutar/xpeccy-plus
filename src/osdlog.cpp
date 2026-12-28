@@ -17,6 +17,7 @@
 #define STACK_LINES	5
 #define FADE_MS		500	// the last moments of a message
 #define SLIDE_MS	150
+#define CLOSE_MS	280	// a line's place closes: at 100 % a pixel a frame
 #define EDGE		5	// from the window's side, logical pixels
 #define WHEEL_ROW	40	// three rows a notch; a touchpad turns by less
 #define TIME_COLS	10	// "HH:mm:ss" and two spaces
@@ -138,21 +139,40 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	m.ms = qint64(secs * 1000);
 	for (Live& l : live) {
 		if (!tag || (l.tag != tag)) continue;
-		l = m;
+		l.renew(m);
 		return;
 	}
 	if (!live.isEmpty() && (live.last().text == text)) {
 		m.count = live.last().count + 1;
-		live.last() = m;
+		live.last().renew(m);
 		return;
 	}
 	live.append(m);
 	if (live.size() > STACK_LINES) live.removeFirst();
 }
 
+void OsdLog::Live::renew(const Live& m) {
+	text = m.text;
+	tag = m.tag;
+	count = m.count;
+	ms = m.ms;
+	since = m.since;
+	img = QImage();
+}
+
+void OsdLog::leave(int i) {
+	if (i > 0) {
+		const Live& l = live[i];
+		std::vector<Gap>& up = live[i - 1].gaps;
+		up.insert(up.end(), l.gaps.begin(), l.gaps.end());
+		if (l.high) up.push_back({l.high, -1});
+	}
+	live.removeAt(i);
+}
+
 void OsdLog::drop(int tag) {
 	for (int i = live.size() - 1; i >= 0; i--)
-		if (live[i].tag == tag) live.removeAt(i);
+		if (live[i].tag == tag) leave(i);
 }
 
 // in rows of cols letters at most, broken at a space where there is one; starts: the letter each begins at
@@ -183,7 +203,11 @@ void OsdLog::fontChanged() {
 	if (letters == OsdFont::changes()) return;
 	letters = OsdFont::changes();
 	dirty = true;
-	for (Live& l : live) l.img = QImage();
+	for (Live& l : live) {
+		l.img = QImage();
+		l.high = 0;
+		l.gaps.clear();
+	}
 }
 
 void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr) {
@@ -191,7 +215,7 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 	const qint64 now = clock.elapsed();
 	for (int i = live.size() - 1; i >= 0; i--) {
 		if (live[i].since < 0) live[i].since = now;
-		if (now - live[i].since >= live[i].ms) live.removeAt(i);
+		if (now - live[i].since >= live[i].ms) leave(i);
 	}
 	if (live.isEmpty()) {
 		wide = 0;
@@ -204,7 +228,10 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 	const int x = int(std::lround(EDGE * dpr));
 	const int cols = std::max(16, (int((win.width() - right) * dpr) - 2 * x) / cell.width() - 2);
 	wide = std::min(wide, cols);		// the window may be narrower now
-	for (Live& l : live) {
+	for (int n = 0; n < live.size(); n++) {
+		Live& l = live[n];
+		if (l.dpr != dpr) l.gaps.clear();
+		if ((l.dpr != dpr) || (l.cols != cols)) l.high = 0;	// the window changed: no slide
 		if (l.img.isNull() || (l.cols != cols) || (l.dpr != dpr)) {
 			const QStringList rows = wrap(counted(l.text, l.count), cols);
 			int len = 0;
@@ -221,6 +248,14 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 				font.letters(p, 0, i * cell.height(), rows[i], dpr, Qt::white);
 		}
 		wide = std::max(wide, l.img.width() / cell.width());
+		if (n && (l.high > l.img.height())) live[n - 1].gaps.push_back({l.high - l.img.height(), now});
+		l.high = l.img.height();
+	}
+	for (Live& l : live) {
+		for (Gap& g : l.gaps)
+			if (g.since < 0) g.since = now;
+		l.gaps.erase(std::remove_if(l.gaps.begin(), l.gaps.end(),
+			[=](const Gap& g) {return !fade || (now - g.since >= CLOSE_MS);}), l.gaps.end());
 	}
 
 	pnt.save();
@@ -228,15 +263,21 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 	pnt.setRenderHint(QPainter::SmoothPixmapTransform, false);
 	const double full = pnt.opacity();
 	const int top = int(win.height() * dpr) / 2;		// the older ones give way in a low window
-	int y = int(std::lround(below * dpr));
+	int rest = int(std::lround(below * dpr));		// where a line comes to stand
+	double open = 0;					// the gaps under it
 	for (int i = live.size() - 1; i >= 0; i--) {
 		const Live& l = live[i];
-		y -= l.img.height();
-		if ((y < top) && (i < live.size() - 1)) break;
+		rest -= l.img.height();
+		if ((rest < top) && (i < live.size() - 1)) break;
+		for (const Gap& g : l.gaps) open += g.high * (1.0 - double(now - g.since) / CLOSE_MS);
+		const int y = rest - int(std::lround(open));
+		const int cut = std::max(0, std::min(top, rest) - y);	// comes in from under the edge
+		const int high = l.img.height() - cut;
+		if (high <= 0) continue;
 		const qint64 left = l.ms - (now - l.since);
 		pnt.setOpacity((fade && (left < FADE_MS)) ? full * left / FADE_MS : full);
-		pnt.fillRect(x, y, (wide + 2) * cell.width(), l.img.height(), QColor(0, 0, 0, 128));
-		pnt.drawImage(x + cell.width(), y, l.img);
+		pnt.fillRect(x, y + cut, (wide + 2) * cell.width(), high, QColor(0, 0, 0, 128));
+		pnt.drawImage(x + cell.width(), y + cut, l.img, 0, cut, l.img.width(), high);
 	}
 	pnt.restore();
 }

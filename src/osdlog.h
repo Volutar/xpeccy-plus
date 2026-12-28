@@ -7,6 +7,7 @@
 #include <QStringList>
 #include <QTime>
 #include <deque>
+#include <vector>
 
 class OsdFont;
 class QPainter;
@@ -85,6 +86,10 @@ class OsdLog {
 			int dimEnd = 0;
 			Line(const QString& s, int k, bool o);	// s: arc_shown() marks the folder in it
 		};
+		struct Gap {			// left by a line that went, closing under those above it
+			int high;		// at first, device pixels
+			qint64 since;		// its first paint, -1: not yet
+		};
 		struct Live {
 			QString text;
 			int tag = OSDT_NONE;
@@ -94,7 +99,11 @@ class OsdLog {
 			QImage img;		// its letters, at cols and dpr
 			int cols = 0;
 			qreal dpr = 0;
+			int high = 0;		// img's height when last painted
+			std::vector<Gap> gaps;	// still closing right under it
+			void renew(const Live& m);	// another text in its place
 		};
+		void leave(int i);		// off the stack, those above come down
 		void put(const QString& text, const QTime& at, int kind, int tag, int count);
 		void push(const Line& l);
 		void scroll(int rows);			// up is positive
