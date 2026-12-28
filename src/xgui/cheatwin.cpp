@@ -383,12 +383,7 @@ void xCheatWin::upd() {
 }
 
 void xCheatWin::showWindow() {
-	if (conf.dbg.cheatpos != QPoint(-1, -1)) {
-		place_window(this, QRect(conf.dbg.cheatpos, conf.dbg.cheatsiz), PW_CLIENT);
-	} else {
-		resize(conf.dbg.cheatsiz);
-		center_over(this, parentWidget());
-	}
+	place_window(this, QRect(conf.dbg.cheatpos, conf.dbg.cheatsiz), PW_CLIENT | ((conf.dbg.cheatpos == QPoint(-1, -1)) ? PW_NOPLACE : 0));
 	show();
 	raise();
 	activateWindow();
