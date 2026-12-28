@@ -2482,6 +2482,16 @@ void MainWin::paintPlain(QPainter& pnt) {
 	pnt.restore();
 }
 
+// A window over the picture is placed in the frame's coordinates, and Qt places it anew
+// only when its own change
+void MainWin::moveEvent(QMoveEvent*) {
+#ifdef _WIN32
+	foreach(QWidget* w, netOverlays())
+		if (w && w->isVisible()) w->move(w->x(), w->y() + 1);
+	netOverlaysPlace();
+#endif
+}
+
 // The view keeps the picture in its framebuffer and follows MainWin's size.
 void MainWin::resizeEvent(QResizeEvent*) {
 	if (glw) glw->place(rect());
@@ -2577,7 +2587,7 @@ void MainWin::paintGLView() {
 	if (!paintOwed) return;
 	paintOwed = 0;
 	shotTick();
-	QPainter pnt(glw);
+	QPainter pnt(glw->canvas());
 	pnt.beginNativePainting();
 	glClearColor(0, 0, 0, 1);
 	glClear(GL_COLOR_BUFFER_BIT);
@@ -2703,7 +2713,7 @@ void MainWin::paintGLView() {
 		int rec = ownSign;		// as drawIcons() just chose it
 		bool snow = osdSigns.on(OsdSigns::SNOW) && !snowFall->isVisible();	// the snowfall draws it while up
 		QPainter top;
-		if ((rec != osd_none) || snow) top.begin(glw);
+		if ((rec != osd_none) || snow) top.begin(glw->canvas());
 		if (rec != osd_none) {
 			const QRect at = signPx().adjusted(-1, -1, 1, 1);
 			top.beginNativePainting();
@@ -2733,12 +2743,12 @@ void MainWin::paintGLView() {
 		if (snow) osdSigns.paintSnow(top);
 	}
 	if (marksAfter && !netMarkOf.isEmpty()) {
-		QPainter over(glw);
+		QPainter over(glw->canvas());
 		drawNetMarks(over);
 	}
 	// after the picture was read for a video: the console is the user's alone
 	if (osdLog.visible()) {
-		QPainter over(glw);
+		QPainter over(glw->canvas());
 		osdLog.drawConsole(over, osdFont, size(), widgetDpr(this));
 	}
 }
@@ -3355,6 +3365,12 @@ void MainWin::dragEnterEvent(QDragEnterEvent* ev) {
 	ev->accept();
 }
 
+// Raised, a window raises the picture's within it (a container does that), over the bars
+void MainWin::toFront() {
+	frame->raise();
+	if (glw) glw->lower();
+}
+
 void MainWin::dropEvent(QDropEvent* ev) {
 	if (!ev->mimeData()->hasUrls()) return;
 	ev->setDropAction(Qt::CopyAction);
@@ -3362,7 +3378,7 @@ void MainWin::dropEvent(QDropEvent* ev) {
 	// one drop is one medium: a second file would only land on top of the first
 	QString fpath = ev->mimeData()->urls().first().toLocalFile();
 	if (fpath.isEmpty()) return;		// something that is not a file here
-	frame->raise();
+	toFront();
 	activateWindow();
 #if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
 	bool ask = ev->modifiers() & Qt::ShiftModifier;
@@ -3432,7 +3448,7 @@ void MainWin::handOver(const xSingleArgs& args) {
 	if (hasToken) qputenv("XDG_ACTIVATION_TOKEN", args.token);
 	if (frame->isVisible()) {
 		if (frame->isMinimized()) frame->setWindowState(frame->windowState() & ~Qt::WindowMinimized);
-		frame->raise();
+		toFront();
 		frame->activateWindow();
 	}
 	QWidget* dlg = QApplication::activeModalWidget();
@@ -4779,11 +4795,13 @@ void MainWin::initMenuBar() {
 		fsPlace();
 		fsBar->raise();
 		fsBar->show();
+		raise_native(fsBar);
 		// the toolbar comes with it, if there is one in a window - there, under the bar,
 		// in place of the one the bar now covers
 		if (fsToolBox && conf.win.toolbar) {
 			fsToolBox->raise();
 			fsToolBox->show();
+			raise_native(fsToolBox);
 		}
 	});
 	fsReplace.setSingleShot(true);
@@ -4977,11 +4995,13 @@ static bool fs_window(QWidget* w) {
 	return (type != Qt::Popup) && (type != Qt::ToolTip);
 }
 
-// What has to be seen over the picture: a menu, the bar at the top, or a window
-// of ours - the docked keyboard, say, which is otherwise never drawn over one
+// What has to be seen over the picture: a menu, the bar at the top, netplay's bars, or a
+// window of ours - the docked keyboard, say, which is otherwise never drawn over one
 // scanned out on its own, yet takes the clicks.
 bool MainWin::fsHeld() {
 	if (QApplication::activePopupWidget() || (fsBar && fsBar->isVisible())) return true;
+	foreach(QWidget* w, netOverlays())
+		if (w && w->isVisible()) return true;
 	QRect scr = frame->geometry();
 	foreach(QWidget* w, QApplication::topLevelWidgets()) {
 		if ((w == frame) || !w->isVisible() || w->isMinimized() || !fs_window(w)) continue;

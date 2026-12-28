@@ -106,6 +106,13 @@ void MainWin::netOverlaysPlace() {
 		w->move(qMax(0, drawX + (drawW - w->width()) / 2), qMax(y, drawY + (drawH - w->height()) / 2));
 		w->raise();
 	}
+	raise_native(fsToolBox);	// the menu bar stays over them
+	raise_native(fsBar);
+}
+
+void MainWin::netOverlaysChanged() {
+	netOverlaysPlace();
+	fsCompose(false);		// seen over a fullscreen picture only when that is composed
 }
 
 QList<QWidget*> MainWin::netOverlays() {
@@ -138,7 +145,7 @@ void MainWin::netLostShow(const QString& text, const netButtons& buttons) {
 		});
 	}
 	bar->show();
-	netOverlaysPlace();
+	netOverlaysChanged();
 }
 
 void MainWin::netLostHide() {
@@ -148,7 +155,7 @@ void MainWin::netLostHide() {
 	s.bar->hide();
 	s.bar->deleteLater();
 	s.bar = nullptr;
-	netOverlaysPlace();
+	netOverlaysChanged();
 }
 
 // Rejoin when the last join can be asked again, and Continue
@@ -348,7 +355,7 @@ void MainWin::netWaitEnd() {
 	s.waitHost = false;
 	s.waitTimer.stop();
 	if (s.waitBox) s.waitBox->hide();
-	netOverlaysPlace();
+	netOverlaysChanged();
 	if (!was || !mine) return;
 	netWaitSend();
 	xlog(XLG_NET, XLL_INFO, "netplay: the game goes on");
@@ -420,7 +427,7 @@ void MainWin::netWaitShow() {
 	s.waitText->setText(lines.join("<br>"));
 	s.waitGo->setVisible(s.waitHost);
 	s.waitBox->show();
-	netOverlaysPlace();
+	netOverlaysChanged();
 	if (!s.waitTimer.isActive()) s.waitTimer.start(250);
 }
 

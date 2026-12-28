@@ -69,7 +69,9 @@ void xSnowFall::start() {
 void xSnowFall::stop() {
 	if (tid) killTimer(tid);
 	tid = 0;
+	const bool was = isVisible();
 	hide();
+	if (was && redraw) redraw();
 	flakes.clear();
 	flakes.shrink_to_fit();
 }

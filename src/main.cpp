@@ -1625,7 +1625,7 @@ int main(int ac,char** av) {
 		QTimer::singleShot(0, &mwin, [&](){
 			ethread.start();
 			if (!vidOut.isEmpty() && mwin.recStart(vidOut)) vrec_manual();
-			mframe.raise();
+			mwin.toFront();
 			mframe.activateWindow();
 			if (dbg) mwin.doDebug();
 			saves_clean_old();

@@ -304,7 +304,7 @@ static bool rawOn = false;
 #endif
 
 // Tells a mouse by steps from a VM, a remote desktop or a tablet (MOUSE_MOVE_ABSOLUTE).
-// To the frame: a winId() of this child would make native windows of it and its siblings
+// To the frame: a winId() of this child would make a native window of it
 void MainWin::rawMouse(bool on) {
 #ifdef _WIN32
 	if (on == rawOn) return;

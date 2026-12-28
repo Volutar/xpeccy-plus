@@ -185,21 +185,32 @@ class xGLView : public QOpenGLWindow {
 		void place(const QRect& rc) {box->setGeometry(rc);}
 		void repaint();		// at once, on screen or not
 		void makeCurrent();
+		GLuint defaultFramebufferObject();
+		QPaintDevice* canvas() {return dev.get();}
 	protected:
 		void initializeGL() override;
 		void resizeGL(int, int) override;
 		void paintGL() override;
-		void paintOverGL() override;
 	private:
+		class xCanvas : public QOpenGLPaintDevice {
+			public:
+				xCanvas(xGLView* v, const QSize& sz) : QOpenGLPaintDevice(sz), view(v) {}
+				void ensureActiveTarget() override;
+			private:
+				xGLView* view;
+		};
+		void paintKept();
 		MainWin* mw;
 		QWidget* box;		// its place among MainWin's widgets, and its owner
-		bool painted = false;	// Qt has made its framebuffer
+		std::unique_ptr<QOpenGLFramebufferObject> kept;	// the last frame
+		std::unique_ptr<xCanvas> dev;	// a painter's way into it: made with the context current
 };
 #else
 class xGLView : public QOpenGLWidget {
 	public:
 		xGLView(MainWin*);
 		void place(const QRect& rc) {setGeometry(rc);}
+		QPaintDevice* canvas() {return this;}
 	protected:
 		void initializeGL() override;
 		void resizeGL(int, int) override;
@@ -213,6 +224,8 @@ class xGLView : public QOpenGLWidget {
 // For a widget that comes up over the picture: made a native window where the picture is
 // one, or it would be under it. Opaque ones only.
 void over_picture(QWidget*);
+// over the other such windows: QWidget::raise() does nothing for its parent's last child
+void raise_native(QWidget*);
 
 class MainWin : public QWidget, protected QOpenGLFunctions {
 	Q_OBJECT
@@ -235,6 +248,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// note: what the OSD says once it is in
 		void openMedia(const QString& path, int id, int drv, int run, bool pinned = false, bool side = false,
 			const QString& note = QString());
+		void toFront();
 		void handOver(const xSingleArgs&);	// files another start of the program brings
 		bool handReady = false;		// the start is over: they may be opened
 		// a tape or a disk, read in the background
@@ -931,6 +945,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool netFolderSend(int peer);
 		bool netFolderAsking = false;	// the host is asked about its folder card
 		void netOverlaysPlace();
+		void netOverlaysChanged();		// one came or went
 		QList<QWidget*> netOverlays();		// over the picture, for winshot
 		void netDrawToggle();
 		void netDrawRoster();
@@ -1153,6 +1168,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void focusOutEvent(QFocusEvent*) override;
 		void focusInEvent(QFocusEvent*) override;
 		void timerEvent(QTimerEvent*) override;
+		void moveEvent(QMoveEvent*) override;
 		void resizeEvent(QResizeEvent*) override;
 		void paintPlain(QPainter&);
 		xGLView* glw = nullptr;		// the picture through OpenGL; none: drawn here, plain

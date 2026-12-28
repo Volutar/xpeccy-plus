@@ -220,10 +220,15 @@ void over_picture(QWidget* w) {
 #endif
 }
 
+void raise_native(QWidget* w) {
+	if (w && w->isVisible() && w->windowHandle()) w->windowHandle()->raise();
+}
+
 #ifdef _WIN32
-// PartialUpdateBlit: the last frame is kept in a framebuffer and put on screen again by
-// an expose, as a QOpenGLWidget does (see paintGLView)
-xGLView::xGLView(MainWin* p) : QOpenGLWindow(PartialUpdateBlit), mw(p) {
+// The last frame is kept in a framebuffer and put on screen again by an expose, as a
+// QOpenGLWidget does (see paintGLView). Not Qt's own (PartialUpdateBlit): at 125% and 150%
+// that is rounded down, a line short of the window
+xGLView::xGLView(MainWin* p) : mw(p) {
 	setFlag(Qt::WindowTransparentForInput);
 	box = QWidget::createWindowContainer(this, p);
 	box->setFocusPolicy(Qt::NoFocus);
@@ -237,31 +242,53 @@ void xGLView::repaint() {
 		update();		// marks it dirty; the request it posts then finds nothing to do
 		QEvent ev(QEvent::UpdateRequest);
 		QCoreApplication::sendEvent(this, &ev);
-	} else if (painted) {		// minimized: a video of the window goes on
+	} else if (isValid()) {		// minimized: a video of the window goes on
 		makeCurrent();
-		mw->paintGLView();
+		paintKept();
 		doneCurrent();
 	}
 }
 
-// Qt's own binds the framebuffer, there or not
+// No context is current here; paintKept() has the size
+void xGLView::resizeGL(int, int) { mw->paintOwed = 1; }
+
 void xGLView::makeCurrent() {
-	if (painted) QOpenGLWindow::makeCurrent();
-	else if (isValid()) context()->makeCurrent(this);
+	QOpenGLWindow::makeCurrent();
+	if (kept && isValid()) kept->bind();
 }
 
-void xGLView::paintGL() {
-	painted = true;
+GLuint xGLView::defaultFramebufferObject() {
+	return kept ? kept->handle() : QOpenGLWindow::defaultFramebufferObject();
+}
+
+void xGLView::xCanvas::ensureActiveTarget() {
+	view->context()->functions()->glBindFramebuffer(GL_FRAMEBUFFER, view->defaultFramebufferObject());
+}
+
+void xGLView::paintKept() {
+	const QSize sz = mw->devSize();
+	if (!kept || (kept->size() != sz)) {
+		kept.reset(new QOpenGLFramebufferObject(sz, QOpenGLFramebufferObject::CombinedDepthStencil));
+		dev.reset(new xCanvas(this, sz));
+		mw->paintOwed = 1;	// it is empty
+	}
+	dev->setDevicePixelRatio(devicePixelRatio());
+	kept->bind();
+	context()->functions()->glViewport(0, 0, sz.width(), sz.height());
 	mw->paintGLView();
 }
 
-// On the window's own surface, past the framebuffer kept. Qt leaves that one bound for
-// reading, and Game Capture reads what is bound at the swap: the surface, with this on it
-void xGLView::paintOverGL() {
-	context()->functions()->glBindFramebuffer(GL_FRAMEBUFFER, context()->defaultFramebufferObject());
-	QOpenGLPaintDevice dev(size() * devicePixelRatio());
-	dev.setDevicePixelRatio(devicePixelRatio());
-	mw->paintOver(&dev);
+void xGLView::paintGL() {
+	paintKept();
+	QOpenGLFunctions* gl = context()->functions();
+	const QRect all(QPoint(0, 0), kept->size());
+	gl->glDisable(GL_SCISSOR_TEST);
+	QOpenGLFramebufferObject::blitFramebuffer(nullptr, all, kept.get(), all);
+	// Game Capture reads what is bound at the swap: the surface, with paintOver() on it
+	gl->glBindFramebuffer(GL_FRAMEBUFFER, context()->defaultFramebufferObject());
+	QOpenGLPaintDevice top(all.size());
+	top.setDevicePixelRatio(devicePixelRatio());
+	mw->paintOver(&top);
 }
 #else
 xGLView::xGLView(MainWin* p) : mw(p) {
@@ -273,10 +300,10 @@ xGLView::xGLView(MainWin* p) : mw(p) {
 }
 
 void xGLView::paintEvent(QPaintEvent*) { mw->paintGLView(); }
+void xGLView::resizeGL(int w, int h) { mw->resizeGL(w, h); }
 #endif
 
 void xGLView::initializeGL() { mw->initializeGL(); }
-void xGLView::resizeGL(int w, int h) { mw->resizeGL(w, h); }
 
 void MainWin::initializeGL() {
 	qDebug() << __FUNCTION__;
