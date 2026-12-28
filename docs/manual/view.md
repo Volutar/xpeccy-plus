@@ -482,8 +482,8 @@ joystick on keys or a click here.
 
 A key takes clicks on itself and on the words over and under it. For the keyboard's
 menu, right-click between the rows or beside the keys. **View > Virtual Keyboard** and the
-**Virtual Keyboard** submenu of the picture's right-click menu have the same items, which is
-easier with the 128K's close-set keys:
+**Virtual Keyboard** submenu of the picture's right-click menu have the same items;
+those menus are easier to open with the 128K's close-set keys. The items are:
 
 - **Show** - shows or hides the keyboard. A docked keyboard has no close button: hide it here.
 - **Zoom x1**, **Zoom x1.5**, **Zoom x2**, **Zoom x3** - the size of the window. You can
