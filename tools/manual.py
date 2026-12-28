@@ -172,6 +172,9 @@ def cmd_html(opts):
     if OUT.exists():
         for p in OUT.iterdir():
             shutil.rmtree(p) if p.is_dir() else p.unlink()
+    # nor from its doctrees: of two pictures of one name the first page read keeps the name,
+    # and with old doctrees that differs from language to language, while the pictures are shared
+    shutil.rmtree(BUILD / "manual-doctrees" / "html", ignore_errors=True)
     for lang in languages():
         dst = OUT / lang
         sphinx("html", lang, dst)
