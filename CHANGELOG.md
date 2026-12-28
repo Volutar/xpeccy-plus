@@ -74,7 +74,7 @@ before that point is upstream's history and is not repeated here.
   bindings in the Gamepads window shows a message too.
 - **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
   sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
-  one before it. Older ones make room for it smoothly.
+  one before it. Messages slide up and down when others come and go.
 - **Signs over the picture** are redrawn in one style. They are smaller in a 1x window, and you can
   choose their size in Options > Appearance > Configure indicators. The SD card has a sign too. The
   status bar's tape, SD card and joystick lights are redrawn to match.
