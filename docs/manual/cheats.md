@@ -63,7 +63,8 @@ snapshot you saved yourself is not known.
 
 The line under the list says where the cheats come from. They may be for another release of the
 game, and most of these files do not say what the bytes were before, so the window cannot tell. If
-the game crashes after you tick a trainer, open the game again.
+the game crashes after you tick a trainer, open the game again. **Clear** empties the list until
+you open the game again.
 
 There is no message if the game has a cheat file of its own, in netplay, or while an RZX plays.
 To turn the offer off, clear **Offer cheats** on the [File types page](options-file-types.md) of
