@@ -368,10 +368,10 @@ static double color_lum(const QColor& c) {
 	return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
 }
 
-// black or white, whichever is read better there
+// White, or black where white has a contrast under 3. Not whichever has more: over a blue
+// or a green that is black by the numbers, and white by the eye
 static QColor color_over(const QColor& c) {
-	const double lum = color_lum(c);
-	return ((lum + 0.05) / 0.05 > 1.05 / (lum + 0.05)) ? Qt::black : Qt::white;
+	return (1.05 / (color_lum(c) + 0.05) < 3.0) ? Qt::black : Qt::white;
 }
 
 void xTapeBar::paintEvent(QPaintEvent*) {
