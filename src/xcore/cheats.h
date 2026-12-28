@@ -44,7 +44,7 @@ struct xCheatRow {
 };
 
 // open a .pok: 0, else the reader's POK_ERR_* (-1 can't read the file). picked = found
-// beside an image, which an image without one drops again
+// beside an image, or downloaded for it, which an image without one drops again
 int cheats_open(const QString& path, bool picked);
 // after an image opened: POKES/<name>.pok or <name>.pok beside it, any case; the same
 // image again turns every cheat off, bytes back

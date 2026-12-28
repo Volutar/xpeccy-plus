@@ -2388,6 +2388,29 @@ of the old file is kept</string>
               </property>
              </widget>
             </item>
+            <item row="3" column="0">
+             <widget class="QCheckBox" name="cbCheatOffer">
+              <property name="toolTip">
+               <string>The cheats are downloaded when you
+open the Cheats window for the game</string>
+              </property>
+              <property name="text">
+               <string>Offer cheats</string>
+              </property>
+             </widget>
+            </item>
+            <item row="3" column="1">
+             <widget class="QLabel" name="labCheatOfferHint">
+              <property name="font">
+               <font>
+                <italic>true</italic>
+               </font>
+              </property>
+              <property name="text">
+               <string>A message says when the online library has cheats for the game you open</string>
+              </property>
+             </widget>
+            </item>
            </layout>
           </widget>
          </item>

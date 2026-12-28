@@ -264,6 +264,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fileSay(const QString& what, const QString& path);
 		void mediaOpened(const QString& path, int id, int drv, int run, bool pinned, const QString& from, bool disk, const QString& note = QString());
 		void padGame(const QString&);		// an image opened: player 1 takes its .pad, or its own table back
+		void offerCheats();		// a game has been opened: it may have cheats in the online library
 		bool openCheats(const QString&);	// a .pok, into the Cheats window
 		void fsOverlay(QWidget*);
 		void setMachine(const std::string&);
@@ -567,6 +568,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QString tapeSparePlace;
 		quint64 spareGen = 0;
 		quint64 mountGen = 0;		// the last mount started (mountMedia)
+		quint64 cheatGen = 0;		// ...and the last game looked up (offerCheats)
+		QString cheatSaid;		// the image last offered cheats for
 		// a file another start of the program brought (handOver)
 		struct xHanded {
 			QString path;

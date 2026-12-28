@@ -61,15 +61,7 @@ static void news(const std::string& text) {
 	std::printf("%s: %s %.8s\n", ok ? "ok" : "no", date.c_str(), sha.c_str());
 }
 
-int main(int argc, char** argv) {
-	if (argc != 3) return 2;
-	std::ifstream in(argv[1], std::ios::binary);
-	std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	std::string plain;
-	for (char ch : text)
-		if (ch != '\r') plain += ch;		// a CRLF checkout
-	if (plain.empty()) return 2;
-
+static std::string packed(const std::string& plain) {
 	std::vector<unsigned char> pack(plain.size() + 1000);
 	z_stream zs = {};
 	deflateInit2(&zs, 9, Z_DEFLATED, 15 + 16, 9, Z_DEFAULT_STRATEGY);
@@ -78,8 +70,41 @@ int main(int argc, char** argv) {
 	zs.next_out = pack.data();
 	zs.avail_out = (uInt)pack.size();
 	deflate(&zs, Z_FINISH);
-	const std::string gzip((char*)pack.data(), pack.size() - zs.avail_out);
+	const std::string res((char*)pack.data(), pack.size() - zs.avail_out);
 	deflateEnd(&zs);
+	return res;
+}
+
+static void image(const std::string& data, const std::string& start) {
+	std::string sha = start;
+	sha.resize(40, '0');
+	std::printf("%s: %d\n", start.c_str(), zxdb_image(data.data(), data.size(), sha));
+}
+
+// the hashes the program comes with, against the list: a game of each has a .pok
+static std::string images(const char* path, const char* listPath) {
+	std::ifstream in(path, std::ios::binary), from(listPath, std::ios::binary);
+	const std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	const std::string text((std::istreambuf_iterator<char>(from)), std::istreambuf_iterator<char>());
+	zxdbList list;
+	std::string err;
+	if (!list.load(text.data(), text.size(), &err)) return err;
+	const int idx = list.entry(zxdb_image(data.data(), data.size(), "072c6c4d282b0000000000000000000000000000"));
+	if (idx < 0) return "a known image is not known";
+	if (list.poke(idx).empty()) return "no .pok: " + list.at(idx).title;
+	return list.at(idx).title;
+}
+
+int main(int argc, char** argv) {
+	if (argc != 4) return 2;
+	std::ifstream in(argv[1], std::ios::binary);
+	std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	std::string plain;
+	for (char ch : text)
+		if (ch != '\r') plain += ch;		// a CRLF checkout
+	if (plain.empty()) return 2;
+
+	const std::string gzip = packed(plain);
 
 	std::printf("== load\n");
 	load("plain", plain);
@@ -105,6 +130,20 @@ int main(int argc, char** argv) {
 			std::printf("  %s %ld [%s] [%s]%s\n", file.path.c_str(), file.size, file.release.c_str(), file.note.c_str(), file.screen ? " screen" : "");
 		if (!list.map(i).empty()) std::printf("  map %s\n", zxdb_map(list.map(i)).c_str());
 	}
+
+	std::printf("== cheats\n");
+	for (int i = 0; i < list.size(); i++)
+		if (!list.poke(i).empty()) std::printf("%d %s\n", list.at(i).id, list.poke(i).c_str());
+	std::printf("entry 5: %d, 77: %d\n", list.entry(5), list.entry(77));
+	for (const char* path : {"/pub/sinclair/games/b/BlueRobot.tzx.zip", "/pub/sinclair/games/b/BlueRobot48.tap.zip",
+			"/zxdb/sinclair/entries/0000003/R-Jump.tap.zip", "/zxdb/sinclair/entries/0000003/R-Jump.tap",
+			"/pub/sinclair/screens/load/b/scr/BlueRobot.scr", ""})
+		std::printf("[%s]: %d\n", path, list.holder(path));
+	const std::string known = packed("# hashes\nV\t1\n7 0123456789ab 0123456789ac\n12 abcdefabcdef\n");
+	for (const char* sha : {"0123456789ab", "0123456789ac", "abcdefabcdef", "bcdefabcdef0", "0123456789ad"}) image(known, sha);
+	std::printf("no hash: %d, cut short: %d, a newer format: %d\n", zxdb_image(known.data(), known.size(), ""),
+		zxdb_image(known.data(), known.size() / 2, "0123456789ab0000000000000000000000000000"),
+		zxdb_image(packed("#\nV\t2\n7 0123456789ab\n").data(), packed("#\nV\t2\n7 0123456789ab\n").size(), "0123456789ab0000000000000000000000000000"));
 
 	std::printf("== find\n");
 	find(list, "");
@@ -148,6 +187,8 @@ int main(int argc, char** argv) {
 			"/pub/a/dot./x.zip", "/pub/C:/x\\y.zip", "/pub/a/100%#1.zip", ""})
 		std::printf("%s\n  %s\n  %s\n", path, zxdb_local(path).c_str(), zxdb_url(path).c_str());
 	std::printf("%s\n", zxdb_page(2259).c_str());
+
+	std::printf("== images\n%s\n", images(argv[3], argv[2]).c_str());
 
 	std::printf("== news\n");
 	for (const std::string& data : {plain, gzip, gzip.substr(0, 300), std::string("V\t1\t2026-01-02"), std::string("V\t1\t2026-1-2 \n"),

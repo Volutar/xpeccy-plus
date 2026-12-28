@@ -17,3 +17,27 @@ The list has names, years, authors, file addresses and links to maps only. It ha
 or pictures in it: Xpeccy+ downloads a file from Spectrum Computing when you open it, and a
 program's loading screen when it is selected, unless you turn the screens off. Programs whose
 owners do not allow downloads are not in the list.
+
+## images.txt.gz
+
+`images.txt.gz` tells which game a tape, a disk or a snapshot is, by the start of its SHA-1. Xpeccy+
+uses it to offer cheats for the game you open. It has no cheats in it. `tools/zxdb_images.py` makes
+it from the database of [ZX Pokemaster](https://github.com/ladyeklipse/ZX-Pokemaster), which is under
+the MIT license:
+
+> Copyright (c) 2021 Elia Iliashenko
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+> associated documentation files (the "Software"), to deal in the Software without restriction,
+> including without limitation the rights to use, copy, modify, merge, publish, distribute,
+> sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or
+> substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+> NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+> NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+> DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+> OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

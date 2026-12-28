@@ -1489,6 +1489,7 @@ int main(int ac,char** av) {
 	if (!conf.labpath.isEmpty())
 		setLabelSet(QFileInfo(conf.labpath).fileName());
 	cli_cheats(mwin);		// and so do cheats
+	if (!cliHeadless && !cliImage.isEmpty()) mwin.offerCheats();
 	for (const QPair<QString, QString>& arg : brkArgs) {
 		if (arg.first == "--bp") {
 			bool ok = true;

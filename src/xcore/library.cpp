@@ -53,6 +53,18 @@ bool library_read(zxdbList* list, QString* err) {
 
 // ------------------------------------------------------------------ the files
 
+QString library_inside(const QString& path) {
+	const QString dir = QFileInfo(library_cache()).canonicalFilePath();
+	const QFileInfo info(path);
+	const QString at = QFileInfo(info.path()).canonicalFilePath() + "/";
+#ifdef _WIN32
+	const bool in = at.startsWith(dir + "/", Qt::CaseInsensitive);
+#else
+	const bool in = at.startsWith(dir + "/");
+#endif
+	return (in && !dir.isEmpty()) ? at.mid(dir.size()) + info.fileName() : QString();
+}
+
 QString library_path(const std::string& path) {
 	const QString local = lib_str(zxdb_local(path));
 	return local.isEmpty() ? local : library_cache() + "/" + local;
@@ -107,4 +119,26 @@ bool library_put(const QString& path, const QByteArray& data, QString* err) {
 		return false;
 	}
 	return true;
+}
+
+// ------------------------------------------------------------------ the cheats
+
+std::string library_cheats(const QString& image, const QString& hash) {
+	QString archive;
+	const QString file = library_inside(arc_split(image, &archive) ? archive : image);
+	int id = 0;
+	QFile known(library_dir() + "/images.txt.gz");
+	if (known.open(QFile::ReadOnly)) {
+		const QByteArray data = known.readAll();
+		id = zxdb_image(data.constData(), (size_t)data.size(), hash.toStdString());
+	}
+	if (!id && file.isEmpty()) return std::string();
+	zxdbList list;
+	QString err;
+	if (!library_read(&list, &err)) return std::string();
+	for (int idx : {file.isEmpty() ? -1 : list.holder(file.toUtf8().constData()), list.entry(id)}) {
+		const std::string path = (idx < 0) ? std::string() : list.poke(idx);
+		if (!path.empty()) return path;
+	}
+	return std::string();
 }

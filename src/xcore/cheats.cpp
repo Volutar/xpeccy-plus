@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 
 #include "cheats.h"
+#include "library.h"
 #include "npsync.h"
 #include "pathways.h"
 #include "xcore.h"
@@ -223,7 +224,8 @@ static QString pok_beside(const QString& image) {
 }
 
 // The same image again (Reload, Recent, a mount): every cheat off, bytes back (memory is
-// still theirs); the image the command line opened keeps the list it named.
+// still theirs); the image the command line opened keeps the list it named, and any keeps
+// the one downloaded for it.
 void cheats_pick(const QString& image) {
 	QString was;
 	QString keep;
@@ -233,7 +235,8 @@ void cheats_pick(const QString& image) {
 		keep = ch_keep;
 		ch_image = image;
 	}
-	if (!was.isEmpty() && bkm_same(image, was)) {
+	const bool same = !was.isEmpty() && bkm_same(image, was);
+	if (same) {
 		chLock lock;
 		ch_all_back();
 	}
@@ -242,7 +245,7 @@ void cheats_pick(const QString& image) {
 	if (!found.isEmpty() && (cheats_open(found, true) == POK_OK))
 		return;
 	chLock lock;
-	if (ch_picked) {
+	if (ch_picked && !(same && !ch_cli && !library_inside(ch_path).isEmpty())) {
 		ch_drop_file(ch_comp);
 		ch_changed();
 	}
