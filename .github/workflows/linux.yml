@@ -69,7 +69,7 @@ jobs:
           # for --help
           sudo apt-get install -y --no-install-recommends xvfb
 
-      # MANUAL=1 runs tools/manual.py with the python3 found first. A release's only: a dev
+      # MANUAL=1 runs tools/manual.py with the python3 found first. Releases only: a dev
       # build opens the manual on the web
       - name: Install the manual's tools
         if: inputs.release

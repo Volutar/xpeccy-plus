@@ -122,7 +122,7 @@ jobs:
           cmake --build "$RUNNER_TEMP/sdl2-build" -j "$(sysctl -n hw.ncpu)"
           cmake --install "$RUNNER_TEMP/sdl2-build"
 
-      # a release's only: a dev build opens the manual on the web.
+      # releases only: a dev build opens the manual on the web.
       # a venv: Homebrew's python refuses a plain pip install
       - name: Build the manual
         if: inputs.release

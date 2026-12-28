@@ -5226,11 +5226,12 @@ void MainWin::openManual() {
 	QDesktopServices::openUrl(manual_url());
 }
 
-// The manual, in the system's language when it has that one: a release's own from
-// its package, or the site's top where that is gone; a dev build's always main's
-// on the site. A page and a part of it, or the contents.
+// A release opens the manual in its package, or the site's top if that is gone.
+// A dev build always opens main's, /dev/. In the system's language if the manual
+// has it. A page and a part of it, or the contents.
 QUrl manual_url(const QString& page, const QString& part) {
 	QString lang = QLocale::system().uiLanguages().value(0).left(2).toLower();
+	if (!QString(XP_MANUAL_LANGS).split(',').contains(lang)) lang = "en";
 	QUrl url;
 #if XRELEASE_BUILD
 	const QString web = "https://dotkoval.github.io/xpeccy-plus/";
@@ -5241,16 +5242,12 @@ QUrl manual_url(const QString& page, const QString& part) {
 #else
 	QString dir = QCoreApplication::applicationDirPath() + "/manual";
 #endif
-	bool has = QFileInfo::exists(QString("%0/%1/index.html").arg(dir, lang));
-	QString file = QString("%0/%1/%2").arg(dir, has ? lang : QString("en"), page.isEmpty() ? QString("index.html") : page);
+	QString file = QString("%0/%1/%2").arg(dir, lang, page.isEmpty() ? QString("index.html") : page);
 	if (QFileInfo::exists(file)) url = QUrl::fromLocalFile(QFileInfo(file).absoluteFilePath());
 #else
 	const QString web = "https://dotkoval.github.io/xpeccy-plus/dev/";
 #endif
-	if (url.isEmpty()) {
-		if (!QString(XP_MANUAL_LANGS).split(',').contains(lang)) lang = "en";
-		url = QUrl(web + lang + "/" + page);
-	}
+	if (url.isEmpty()) url = QUrl(web + lang + "/" + page);
 	if (!part.isEmpty()) url.setFragment(part);
 	return url;
 }

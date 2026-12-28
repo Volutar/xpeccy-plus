@@ -591,7 +591,7 @@ endif()
 #
 # The user manual goes in when MANUAL_DIR names a built one (tools/manual.py);
 # CMake does not build it. It lies beside README in each layout, where a release
-# build looks for it (manual_url()); a dev build opens the web copy always.
+# build looks for it (manual_url()); a dev build always opens the web copy.
 
 set(MANUAL_DIR "" CACHE PATH "a built user manual to install (tools/manual.py)")
 set(SYSNEXT_DIR "" CACHE PATH "System/Next to install beside the program, for tests: a release has none (packaging/make-dist.ps1 -SysNext)")

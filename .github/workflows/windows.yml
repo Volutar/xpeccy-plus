@@ -138,7 +138,7 @@ jobs:
           path: build/pgo-set
           persist-credentials: false
 
-      # make-dist -Manual runs tools/manual.py with the python found first. A release's
+      # make-dist -Manual runs tools/manual.py with the python found first. Releases
       # only: a dev build opens the manual on the web
       - name: Install the manual's tools
         if: inputs.release
