@@ -160,7 +160,7 @@ before that point is upstream's history and is not repeated here.
   - Programs can now see when the NMI and DRIVE buttons (F9 and F10) are held.
   - Opening a `.nex` with no System/Next downloaded yet now asks one question instead of two, and
     Cancel leaves you on the machine you were on.
-  - A `.nex` that needs a newer core now opens on the ZX Spectrum Next KS3.
+  - A `.nex` that needs a core newer than 3.02.03 now opens on the ZX Spectrum Next KS3.
 - **Starting in fullscreen**: in the Windows 7 and 8.1 builds the window now covers the screen instead
   of standing to one side, and Borderless Window no longer gets a title bar when you leave fullscreen.
   *(reported by Volutar)*
