@@ -436,7 +436,7 @@ bool keyWindow::snapNative(QWidget* par) {
 	// Not Qt's isMinimized(): that lags behind the moves both ways
 	if (IsIconic(ph)) return true;
 	// Not made yet: Qt's place for now, the exact one once shown (showEvent). A winId()
-	// here would make the window before its time
+	// here would create the window now, before it is shown
 	if (!internalWinId()) return false;
 	RECT vr;
 	if (DwmGetWindowAttribute(ph, DWMWA_EXTENDED_FRAME_BOUNDS, &vr, sizeof(vr)) != S_OK)

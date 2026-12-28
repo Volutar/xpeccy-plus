@@ -205,12 +205,13 @@ void MainWin::socketRead() {
 #else
 			pnt.drawImage(scr.topLeft(), img.mirrored());
 #endif
-			if (fsBar && fsBar->isVisible())		// it is over the picture
-				fsBar->render(&pnt, fsBar->pos());
 			pnt.save();
+			pnt.setClipRect(scr);
 			pnt.translate(scr.topLeft());
 			paintOver(pnt);
 			pnt.restore();
+			if (fsBar && fsBar->isVisible())		// it is over the picture
+				fsBar->render(&pnt, fsBar->pos());
 			if (fsToolBox && fsToolBox->isVisible())
 				fsTool->render(&pnt, fsTool->mapTo(frame, QPoint(0, 0)));
 			// netplay's over the picture: a guest asks for a pause, a link lost, the wait for one

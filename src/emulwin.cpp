@@ -2491,16 +2491,20 @@ void MainWin::moveEvent(QMoveEvent*) {
 #endif
 }
 
-// The display's scale has changed. Qt 5 leaves the native children at their old size in
-// pixels when their size in its own units is the same; hidden ones it places when shown
+// The display's scale has changed. Qt 5 keeps a native child's old size in pixels if its
+// logical size is the same; hidden ones it places when shown. Qt 6 sees to it by a message
+// of its own, and the same place once more does no harm
 void MainWin::placeNative() {
-	foreach(QWidget* w, frame->findChildren<QWidget*>()) {
-		QWindow* win = w->windowHandle();
-		if (!win || !w->isVisible() || (w->window() != frame)) continue;
-		const QRect rc = win->geometry();
+#ifdef _WIN32
+	auto put = [this](QWindow* win, const QWidget* w) {
+		const QRect rc(w->mapTo(frame, QPoint(0, 0)), w->size());
 		win->setGeometry(rc.adjusted(0, 0, 0, 1));
 		win->setGeometry(rc);
-	}
+	};
+	foreach(QWidget* w, frame->findChildren<QWidget*>())
+		if (w->windowHandle() && w->isVisible() && (w->window() == frame)) put(w->windowHandle(), w);
+	if (glw) put(glw, this);
+#endif
 }
 
 // The view keeps the picture in its framebuffer and follows MainWin's size.
@@ -4866,7 +4870,8 @@ void MainWin::mbHintShow(bool on) {
 	if (!was) updateOver();
 }
 
-// What is see-through over the picture: no widget can be over a native window
+// Something see-through is over the picture: painted there, as a native window over it can
+// only be opaque
 bool MainWin::overUp() {
 	return snowFall->isVisible() || (mbHint && mbHint->isVisible());
 }
@@ -4878,20 +4883,10 @@ void MainWin::updateOver() {
 
 // pnt has its origin at MainWin's
 void MainWin::paintOver(QPainter& pnt) {
-	auto put = [&pnt](QWidget* w, QPoint at) {
-		pnt.save();
-		pnt.translate(at);
-		pnt.setClipRect(w->rect());
-	};
-	if (snowFall->isVisible()) {
-		put(snowFall, snowFall->pos());
-		snowFall->draw(pnt);
-		pnt.restore();
-	}
+	if (snowFall->isVisible()) snowFall->draw(pnt);		// all over MainWin
 	if (mbHint && mbHint->isVisible()) {
-		put(mbHint, mbHint->pos() - mapTo(frame, QPoint(0, 0)));
+		pnt.translate(mbHint->pos() - mapTo(frame, QPoint(0, 0)));
 		static_cast<xBarHint*>(mbHint)->draw(pnt);
-		pnt.restore();
 	}
 }
 
