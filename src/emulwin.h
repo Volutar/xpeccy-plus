@@ -441,6 +441,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QPoint fsHome;		// where the window goes back to from fullscreen, taken on the way in
 		QSize fsFree;		// and the size it goes back to, if it had one of its own (winFree)
 		QRect fsNormal;		// a maximized one: what Restore gives back afterwards
+		int fsStillGen = 0;		// the last fsStillEnd() is the one that counts
+		void fsStill();
+		void fsStillEnd();
 		// the borderless window: the picture only, moved and resized by the mouse (emw_mouse.cpp)
 		bool fsFromBl = false;		// fullscreen came from it: the way back goes there
 		bool fsLast = false;		// the last updateWindow() had fullscreen entered, not only laid out (fsWait)

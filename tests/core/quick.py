@@ -53,7 +53,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   tdboot    tdboot-bench: a TR-DOS disk with no boot - its only program or the boot file starts, what
             else is typed ends as before, the file is shown for one load, the disk stays as it is
   thread    thread-bench: xStdThread - every thread runs once, also when it ends before detach();
-            and no std::thread or std::async is started in src/ (src/xcore/xthread.h says why)
+            and no std::thread, std::async, CreateThread or _beginthread is started in src/
+            (src/xcore/xthread.h says why)
   vrecfit   vrecfit-bench: the video recorder's sound fitted to the pictures - a stream cut unevenly
             at frame ends stays the stream, host-timed frames stretched to their time
   autosave  autosave-bench: a changed disk or tape into its file by itself - what the machine wrote is
@@ -310,7 +311,9 @@ def bench_thread():
     found = []
     for f in sorted(f for f in src.rglob("*") if f.suffix in (".cpp", ".h", ".c", ".mm") and f.stem != "xthread"):
         for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            if re.search(r"\bstd::(thread|jthread|async)\b|\bpthread_create\b", line):
+            if "bench_prof_thread" in line:     # the bench's own profiler
+                continue
+            if re.search(r"\bstd::(thread|jthread|async)\b|\bpthread_create\b|\b(CreateThread|_beginthread(ex)?)\b", line):
                 found.append(f"{f.relative_to(ROOT).as_posix()}:{n}: {line.strip()}")
     res["sources"] = "\n".join(found) or "none outside xthread.h"
     return res
