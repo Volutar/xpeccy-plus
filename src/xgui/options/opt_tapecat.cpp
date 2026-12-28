@@ -3,7 +3,6 @@
 #include "xcore/xcore.h"
 
 #include <climits>
-#include <cmath>
 #include <QHeaderView>
 #include "../../filer.h"
 #include <QIcon>
@@ -320,8 +319,9 @@ void xTapeBar::setPlace(long long at, long long len) {
 	QString txt;
 	if (len > 0) {
 		at = qBound(0LL, at, len);
-		val = (int)(at * TBAR_STEPS / len);
-		txt = QString("%0%    %1 / %2").arg(at * 100 / len).arg(tape_time(at), tape_time(len));
+		const long long div = len / (LLONG_MAX / TBAR_STEPS) + 1;	// 1 but for a tape of years
+		val = (int)((at / div) * TBAR_STEPS / (len / div));
+		txt = QString("%0%    %1 / %2").arg(val / (TBAR_STEPS / 100)).arg(tape_time(at), tape_time(len));
 	}
 	if ((val == value()) && (txt == words)) return;
 	words = txt;
@@ -363,17 +363,6 @@ void xTapeBar::askStyle() {
 	known = true;
 }
 
-static double color_lum(const QColor& c) {
-	auto lin = [](double v) {return (v <= 0.03928) ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4);};
-	return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
-}
-
-// White, or black where white has a contrast under 3. Not whichever has more: over a blue
-// or a green that is black by the numbers, and white by the eye
-static QColor color_over(const QColor& c) {
-	return (1.05 / (color_lum(c) + 0.05) < 3.0) ? Qt::black : Qt::white;
-}
-
 void xTapeBar::paintEvent(QPaintEvent*) {
 	if (!known) askStyle();
 	QPainter pnt(this);
@@ -386,7 +375,7 @@ void xTapeBar::paintEvent(QPaintEvent*) {
 	if (words.isEmpty()) return;
 	const int need = fontMetrics().horizontalAdvance(words) + 2 * TBAR_GAP;
 	const bool beside = (wid + need <= in.width());
-	pnt.setPen(color_over(beside ? back : fill));
+	pnt.setPen(readableOn(beside ? back : fill, Qt::white));	// on a blue or a green too, not black
 	const QRect box = beside ? in.adjusted(wid + TBAR_GAP, 0, 0, 0) : QRect(in.left(), in.top(), wid - TBAR_GAP, in.height());
 	pnt.drawText(box, (beside ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter, words);
 }

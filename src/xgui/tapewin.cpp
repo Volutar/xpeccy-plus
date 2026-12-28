@@ -63,9 +63,8 @@ void TapeWin::show() {
 // on timer
 void TapeWin::updProgress(Tape* tape) {
 	if (!isVisible()) return;
-	// where the tape stands, playing or not: gated on ->on the bar kept whatever
-	// it read when the tape stopped, so a rewind left it at 63%. The list's sums,
-	// so it agrees with the Start column
+	// where the tape stands, playing or not; the list's sums, so it agrees with
+	// the Start column
 	long long at = 0;
 	if (!(tape->on && tape->rec)) {		// rec stays set after the stop
 		EmuLock lock;		// the pulses are read
@@ -197,9 +196,10 @@ void TapeWin::doExport() {
 	eui.sbLevel->setValue(conf.tape.exp.level);
 	eui.sbLead->setValue(conf.tape.exp.lead);
 	eui.sbTail->setValue(conf.tape.exp.tail);
-	long long secs = 0;
+	long long ticks = 0;
 	for (int i = 0; i < tap->blkCount; i++)
-		secs += tap->blkData[i].time;
+		ticks += tap->blkData[i].ticks;
+	const long long secs = ticks / TAPTPS;
 	// how big the file comes out: the one number that decides the rate in practice
 	auto showSize = [&]() {
 		int rate = getRFIData(eui.cbRate);

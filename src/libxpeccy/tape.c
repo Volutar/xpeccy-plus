@@ -303,7 +303,6 @@ TapeBlockInfo tapGetBlockInfo(Tape* tap, int blk) {
 	inf.textUtf8 = block->textUtf8;
 	inf.hasBytes = block->hasBytes;
 	inf.size = tapGetBlockSize(block);
-	inf.time = block->time;
 	inf.ticks = block->ticks;
 	inf.breakPoint = block->breakPoint;
 	inf.stopMark = block->stopMark;

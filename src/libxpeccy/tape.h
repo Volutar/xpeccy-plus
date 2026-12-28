@@ -75,8 +75,7 @@ typedef struct {
 	int par1;			// header: LINE for a program, address for code, name for an array
 	char text[TAPE_TEXT_LEN];	// what the image itself calls the block
 	int size;
-	int time;
-	long long ticks;
+	long long ticks;		// how long it plays
 } TapeBlockInfo;
 
 typedef struct {

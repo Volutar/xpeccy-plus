@@ -24,8 +24,7 @@
 
 // A level, as a bar with its own figure on it. The figure is drawn twice, once
 // over the bar and once over the ground, each in a colour that can be read
-// there: one colour over two backgrounds is what makes the tape player's
-// progress figure disappear into the bar in half the styles.
+// there: one color over two backgrounds disappears into the bar in half the styles.
 class xLevelCell : public QWidget {
 	Q_OBJECT
 	public:

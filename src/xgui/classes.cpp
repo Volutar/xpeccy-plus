@@ -61,6 +61,11 @@ QColor bg_tint(const QColor& bg) {
 	return (bg.lightness() < 128) ? bg.lighter(130) : bg.darker(107);
 }
 
+QColor readableOn(const QColor& bg, const QColor& want) {
+	if (qAbs(qGray(bg.rgb()) - qGray(want.rgb())) >= 80) return want;
+	return (bg.lightness() < 128) ? QColor(Qt::white) : QColor(Qt::black);
+}
+
 void setRegExp(QRegExpValidator& v, QString s) {
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
 	v.setRegExp(QRegExp(s));

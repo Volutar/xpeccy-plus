@@ -63,15 +63,6 @@ static const struct {
 
 #define LEV_STOPS	((int)(sizeof(levRamp) / sizeof(levRamp[0])))
 
-// A colour that can be read on `bg`: the one offered when it stands out enough,
-// black or white when it does not. Trusting one text colour over two different
-// backgrounds is what makes the tape player's progress figure vanish into the
-// bar - Gruvbox draws cream on mustard there and nothing can be read at all.
-static QColor readableOn(const QColor& bg, const QColor& want) {
-	if (qAbs(qGray(bg.rgb()) - qGray(want.rgb())) >= 80) return want;
-	return (bg.lightness() < 128) ? QColor(Qt::white) : QColor(Qt::black);
-}
-
 // Black digits have to be readable wherever the fill reaches them, so the guard
 // is against the darkest colour the ramp can put behind them.
 static QColor levInk() {
