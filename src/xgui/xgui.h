@@ -484,6 +484,7 @@ class TapeWin : public QDialog {
 		int state;
 		QByteArray tapeRaw;	// the path as the tape holds it, to notice a swap
 		int tapeChanged = -1;	// tape->changed as the title shows it
+		TapeCount played = {};	// how far the block has played, for the bar
 	private slots:
 		void doPlay();
 		void doRec();

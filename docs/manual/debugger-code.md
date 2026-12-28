@@ -414,6 +414,11 @@ listing shows the short name. If the short name would mean something else now, t
 listing shows the full name, with the system's part paler, and a tip over it shows the
 full name.
 
+A number below 0100 put into a register pair stays a number: `LD BC,#0010`, not
+`LD BC,PRINT_A_1`, as it is nearly always a count or a zero. The Next's `ADD HL,nn` is shown
+the same way. `CALL`, `JP`, `RST` and addresses in brackets keep the names, and a label of
+your own shows everywhere.
+
 The ROM lists also say which parts of the ROM are data. Where you have marked nothing
 yourself, those parts are shown as data: the 48K's character set at 3D00 as `DB` rows, the
 keyword and message tables as `DC "..."` (text whose last character has bit 7 set), and the

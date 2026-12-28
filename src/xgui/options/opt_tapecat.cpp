@@ -2,10 +2,12 @@
 #include "xgui/xgui.h"
 #include "xcore/xcore.h"
 
+#include <climits>
 #include <QHeaderView>
 #include "../../filer.h"
 #include <QIcon>
 #include <QPainter>
+#include <QStyleOptionProgressBar>
 
 // model
 
@@ -14,13 +16,23 @@ xTapeCatModel::xTapeCatModel(QObject* p):xTableModel(p) {
 	setCols(TCC_COUNT);
 	inf = NULL;
 	icoBrk = QIcon(":/images/stop.png");
-	icoDur = QIcon(":/images/clock.png");
+}
+
+static QString tape_time(long long ticks) {
+	return QString(getTimeString((int)qMin<long long>(ticks / TAPTPS, INT_MAX)).c_str());
+}
+
+long long xTapeCatModel::startOf(int row) const {
+	if (from.isEmpty() || (row < 0)) return 0;
+	return from.at(qMin(row, (int)from.size() - 1));
 }
 
 void xTapeCatModel::fill(Tape* tap) {
 	setRows(tap->blkCount);
 	if (inf) delete[] inf;
 	inf = NULL;
+	from.clear();
+	start.clear();
 	dur.clear();
 	name.clear();
 	named.clear();
@@ -28,14 +40,19 @@ void xTapeCatModel::fill(Tape* tap) {
 	if (row_count > 0) {
 		inf = new TapeBlockInfo[row_count];
 		tapGetBlocksInfo(tap, inf);
+		long long at = 0;
 		for (int i = 0; i < row_count; i++) {
 			QString nam = headName(i);
 			bool own = !nam.isEmpty();
-			dur << QString(getTimeString(inf[i].time).c_str());
+			start << tape_time(at);
+			from << at;
+			at += inf[i].ticks;
+			dur << tape_time(inf[i].ticks);
 			named << own;
 			name << (own ? nam : blockKind(i));
 			info << blockInfo(i);
 		}
+		from << at;
 	}
 	markRow(tap->block);
 	update();
@@ -102,9 +119,10 @@ QString xTapeCatModel::blockInfo(int row) const {
 	return res;
 }
 
-static QVariant tcmName[TCC_COUNT] = {"", "", "Size", "Content", "Info"};
+static QVariant tcmName[TCC_COUNT] = {"", "Start", "Length", "Size", "Content", "Info"};
 static QVariant tcmTips[TCC_COUNT] = {
 	"Stop the tape when it reaches this block",
+	"Where the block starts on the tape",
 	"How long the block plays",
 	"Bytes in the block",
 	"The name in the header, or the block type",
@@ -122,9 +140,8 @@ QVariant xTapeCatModel::headerData(int sec, Qt::Orientation ori, int role) const
 		case Qt::ToolTipRole:
 			res = tcmTips[sec];
 			break;
-		case TCC_IconRole:			// these two are too narrow for a word
+		case TCC_IconRole:			// this one is too narrow for a word
 			if (sec == TCC_BRK) res = icoBrk;
-			if (sec == TCC_DUR) res = icoDur;
 			break;
 	}
 	return res;
@@ -146,7 +163,7 @@ QVariant xTapeCatModel::data(const QModelIndex& idx, int role) const {
 				res = inf[row].breakPoint ? Qt::Checked : Qt::Unchecked;
 			break;
 		case Qt::TextAlignmentRole:
-			if ((col == TCC_DUR) || (col == TCC_SIZE))
+			if ((col == TCC_START) || (col == TCC_DUR) || (col == TCC_SIZE))
 				res = (int)(Qt::AlignRight | Qt::AlignVCenter);
 			else if ((col == TCC_NAME) && !isNamed(row))
 				res = (int)(Qt::AlignRight | Qt::AlignVCenter);
@@ -168,6 +185,8 @@ QVariant xTapeCatModel::data(const QModelIndex& idx, int role) const {
 			break;
 		case Qt::DisplayRole:
 			switch(col) {
+				case TCC_START: res = start[row];
+					break;
 				case TCC_DUR: res = dur[row];
 					break;
 				case TCC_SIZE:	if (inf[row].size > 0)
@@ -230,6 +249,7 @@ xTapeCatTable::xTapeCatTable(QWidget* p):QTableView(p) {
 	hdr->setStretchLastSection(true);		// Info takes the rest of the width
 	hdr->setMinimumSectionSize(TCC_MIN_WIDTH);
 	hdr->setSectionResizeMode(TCC_BRK, QHeaderView::ResizeToContents);
+	hdr->setSectionResizeMode(TCC_START, QHeaderView::ResizeToContents);
 	hdr->setSectionResizeMode(TCC_DUR, QHeaderView::ResizeToContents);
 	hdr->setSectionResizeMode(TCC_SIZE, QHeaderView::ResizeToContents);
 	hdr->setSectionResizeMode(TCC_NAME, QHeaderView::Interactive);
@@ -281,6 +301,91 @@ void xTapeCatTable::fill(Tape* tape) {
 	model->fill(tape);
 	scrollTo(model->index(tape->block, 0), QAbstractItemView::EnsureVisible);
 	setEnabled(tape->blkCount > 0);
+}
+
+// the bar
+
+#define TBAR_STEPS	10000
+#define TBAR_GAP	6		// between the fill's edge and the text
+
+xTapeBar::xTapeBar(QWidget* p):QProgressBar(p) {
+	setTextVisible(false);
+	setRange(0, TBAR_STEPS);
+	setValue(0);
+}
+
+void xTapeBar::setPlace(long long at, long long len) {
+	int val = 0;
+	QString txt;
+	if (len > 0) {
+		at = qBound(0LL, at, len);
+		const long long div = len / (LLONG_MAX / TBAR_STEPS) + 1;	// 1 but for a tape of years
+		val = (int)((at / div) * TBAR_STEPS / (len / div));
+		txt = QString("%0%    %1 / %2").arg(val / (TBAR_STEPS / 100)).arg(tape_time(at), tape_time(len));
+	}
+	if ((val == value()) && (txt == words)) return;
+	words = txt;
+	setValue(val);
+	update();
+}
+
+QSize xTapeBar::sizeHint() const {
+	QSize res = QProgressBar::sizeHint();
+	res.setHeight(qMax(res.height(), fontMetrics().height() + 6));
+	return res;
+}
+
+// The colors, read off a bar the style draws aside, a full one and an empty one: a theme's
+// sheet or a native style tells them no other way
+void xTapeBar::askStyle() {
+	QStyleOptionProgressBar opt;
+	initStyleOption(&opt);
+	opt.styleObject = NULL;			// a style animates a widget's
+	opt.textVisible = false;
+	opt.text.clear();
+	opt.rect = QRect(0, 0, 120, 24);
+	QColor got[2];
+	for (int full = 0; full < 2; full++) {
+		QImage img(opt.rect.size(), QImage::Format_ARGB32_Premultiplied);
+		img.fill(Qt::transparent);
+		opt.progress = full ? opt.maximum : opt.minimum;
+		QPainter pnt(&img);
+		style()->drawControl(QStyle::CE_ProgressBar, &opt, &pnt, this);
+		pnt.end();
+		got[full] = img.pixelColor(opt.rect.center());
+		if (!full) edge = img.pixelColor(0, opt.rect.center().y());
+	}
+	// a style with a thin bar, or one drawn some other way: the palette's
+	bool ok = (got[0].alpha() == 255) && (got[1].alpha() == 255) && (got[0] != got[1]);
+	back = ok ? got[0] : palette().color(QPalette::Base);
+	fill = ok ? got[1] : palette().color(QPalette::Highlight);
+	if (!ok || (edge.alpha() != 255)) edge = palette().color(QPalette::Mid);
+	known = true;
+}
+
+void xTapeBar::paintEvent(QPaintEvent*) {
+	if (!known) askStyle();
+	QPainter pnt(this);
+	pnt.setPen(edge);
+	pnt.setBrush(back);
+	pnt.drawRect(rect().adjusted(0, 0, -1, -1));
+	const QRect in = rect().adjusted(1, 1, -1, -1);
+	const int wid = (int)((long long)in.width() * value() / maximum());
+	pnt.fillRect(in.left(), in.top(), wid, in.height(), fill);
+	if (words.isEmpty()) return;
+	const int need = fontMetrics().horizontalAdvance(words) + 2 * TBAR_GAP;
+	const bool beside = (wid + need <= in.width());
+	pnt.setPen(readableOn(beside ? back : fill, Qt::white));	// on a blue or a green too, not black
+	const QRect box = beside ? in.adjusted(wid + TBAR_GAP, 0, 0, 0) : QRect(in.left(), in.top(), wid - TBAR_GAP, in.height());
+	pnt.drawText(box, (beside ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter, words);
+}
+
+void xTapeBar::changeEvent(QEvent* ev) {
+	QProgressBar::changeEvent(ev);
+	if ((ev->type() == QEvent::StyleChange) || (ev->type() == QEvent::PaletteChange)) {
+		known = false;
+		update();
+	}
 }
 
 // tape -> disk

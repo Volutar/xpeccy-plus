@@ -318,3 +318,12 @@ chunkloop.wav: error 12, 0 blocks, 0 signals, pulses 811C9DC5
 square.wav: error 0, 1 blocks, 262136 signals, pulses 97FBEEBE
 random: 1200 files, 2134 blocks, 12014908 signals, all 376164D4
 files over the caps: 0
+== played
+test.tap: 3 blocks, 49678658 ticks, 0 wrong; off by 3158 at most, 0 asked anew differ, 0 stops move it
+test.tzx: 7 blocks, 71023530 ticks, 0 wrong; off by 1530 at most, 0 asked anew differ, 0 stops move it
+test.pzx: 3 blocks, 49681493 ticks, 0 wrong; off by 2493 at most, 0 asked anew differ, 0 stops move it
+test2.pzx: 4 blocks, 35538287 ticks, 0 wrong; off by 2990 at most, 0 asked anew differ, 0 stops move it
+test3.pzx: 1 blocks, 8141251 ticks, 0 wrong; off by 251 at most, 0 asked anew differ, 0 stops move it
+num.tzx: 5 blocks, 58559504 ticks, 0 wrong; off by 3452 at most, 0 asked anew differ, 0 stops move it
+call.tzx: 3 blocks, 32263458 ticks, 0 wrong; off by 458 at most, 0 asked anew differ, 0 stops move it
+call2.tzx: 2 blocks, 21526950 ticks, 0 wrong; off by 1950 at most, 0 asked anew differ, 0 stops move it

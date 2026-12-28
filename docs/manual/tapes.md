@@ -46,7 +46,9 @@ At the right are three switches, described below: **Auto play / stop**, **Rewind
 **Fast loading**.
 
 In the middle is the list of the blocks on the tape, with buttons beside it. Under the list
-a bar shows how far the tape is into the current block.
+a bar shows how much of the whole tape has played: in percent, and as the time played and the
+length of the tape. How far the tape is into the current block is shown in the
+[status bar](#the-tape-in-the-status-bar).
 
 At the bottom are the buttons of the deck: {icon}`tape-rec` **Record**,
 {icon}`tape-play` **Play**, {icon}`tape-rewind` **Rewind to the start**,
@@ -71,10 +73,13 @@ Each row is one block of the tape:
 | Column | What it shows |
 |---|---|
 | {icon}`stop` | a box to stop the tape at this block |
-| {icon}`clock` | how long the block plays |
+| **Start** | where the block starts, as time from the beginning of the tape |
+| **Length** | how long the block plays |
 | **Size** | bytes in the block |
 | **Content** | the name in the header, in bold, or the kind of block in italics: *program*, *code*, *number array*, *character array*, *header*, *data*, or *custom* for a signal that is not bytes |
 | **Info** | what the header says, such as `PROGRAM LINE 10` or `CODE 32768,6912`, or the text a TZX or PZX gives the block |
+
+The times are for normal speed, whatever **Playback speed** is set to.
 
 The block the tape is at is marked, and the list keeps it in view as the tape plays.
 

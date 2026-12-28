@@ -4587,27 +4587,33 @@ QAction* MainWin::cutAction(QMenu* menu, const QString& name, int id, const QStr
 	return act;
 }
 
+// Show of the virtual keyboard's menus, its own too. Not the hotkey's shared action: this
+// one is ticked while the keyboard is up, the toolbar's is a plain button
+QAction* MainWin::keywinShow() {
+	if (keywinShowAct) return keywinShowAct;
+	keywinShowAct = new QAction("Show", this);
+	keywinShowAct->setCheckable(true);
+	keywinShowAct->setData(QString("keywin.show"));
+	connect(keywinShowAct, &QAction::triggered, this, [this]() {
+		xkey_press(XCUT_KEYBOARD, true);
+		xcut_release(XCUT_KEYBOARD);
+	});
+	cutActs.append({keywinShowAct, keywinShowAct->text(), XCUT_KEYBOARD});	// its key, shown
+	cutText(cutActs.last());
+	return keywinShowAct;
+}
+
 // The Virtual Keyboard submenu: Show, with its hotkey, then the keyboard's own
 // settings - the same as on a right click between its rows, where the 128K's
 // keys leave little room for one
 QMenu* MainWin::keywinMenu(QMenu* parent) {
 	QMenu* mnu = parent->addMenu(QIcon(":/images/vkeys.png"), "Virtual Keyboard");
-	// an action of its own, not the hotkey's shared one: this one is ticked while the
-	// keyboard is up, the toolbar's is a plain button
-	QAction* show = new QAction("Show", this);
-	show->setCheckable(true);
-	show->setData(QString("keywin.show"));
-	connect(show, &QAction::triggered, this, [this]() {
-		xkey_press(XCUT_KEYBOARD, true);
-		xcut_release(XCUT_KEYBOARD);
-	});
-	cutActs.append({show, show->text(), XCUT_KEYBOARD});	// its key, shown
-	connect(mnu, &QMenu::aboutToShow, this, [this, mnu, show]() {
+	connect(mnu, &QMenu::aboutToShow, this, [this, mnu]() {
 		// the keyboard's items are made anew, ticking what is now
 		mnu->clear();
 		foreach(QMenu* sub, mnu->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly))
 			sub->deleteLater();
-		mnu->addAction(show);
+		mnu->addAction(keywinShow());
 		mnu->addSeparator();
 		emit s_keywin_menu(mnu);
 	});

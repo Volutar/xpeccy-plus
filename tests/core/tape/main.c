@@ -14,6 +14,9 @@
 //	tapsave_numbers test.pzx saved as a .tap: numbered one to one, and changed, by our count
 //	szx_tape	num.tzx in an .szx at each block: the number written and the block a
 //			load puts it at: ours, on another core, older ones, another's
+//	played		every image played to its end: the time shown for each block against its
+//			pulses, and the time played in it against the time that went by, going
+//			on, asked anew, and after a stop
 //	long_levels	levels held longer than one signal may be: every signal, what a netplay guest
 //			gets, how long it plays
 //	flow_numbers	flow-*.tzx, played out of the file's order: our block for each of the file's
@@ -515,6 +518,51 @@ static void deck_pack(const char* dir) {
 	tape_destroy(tap);
 }
 
+static void played(const char* dir) {
+	static const char* file[] = {"test.tap", "test.tzx", "test.pzx", "test2.pzx", "test3.pzx", "num.tzx", "call.tzx", "call2.tzx"};
+	printf("== played\n");
+	for (size_t i = 0; i < sizeof(file) / sizeof(file[0]); i++) {
+		Computer* comp = load(dir, file[i]);
+		if (!comp) return;
+		Tape* tap = comp->tape;
+		long long sum = 0, off = 0;
+		int wrong = 0, asked = 0, differ = 0, stops = 0;
+		for (int k = 0; k < tap->blkCount; k++) {
+			long long own = 0;
+			for (int j = 0; j < tap->blkData[k].sigCount; j++) own += tap->blkData[k].data[j].size;
+			if (own != tap->blkData[k].ticks) wrong++;
+			sum += own;
+		}
+		TapeCount cnt = {0};
+		tapRewind(tap, 0);
+		tapPlay(tap);
+		long long gone = -(long long)tape_sig_len(tap);	// the lead-in is before the tape's beginning
+		long long before = 0;
+		int blk = 0;
+		while (tap->on && (tap->block < tap->blkCount)) {
+			tapSync(tap, 1000000);
+			if (!tap->tail) gone += TAPTPS / 1000;	// the run-out is past the tape's end
+			while ((blk < tap->block) && (blk < tap->blkCount)) before += tap->blkData[blk++].ticks;
+			if (tap->block >= tap->blkCount) break;
+			long long at = before + tape_played(tap, &cnt);
+			TapeCount anew = {0};
+			if (before + tape_played(tap, &anew) != at) differ++;
+			long long d = at - ((gone > 0) ? gone : 0);
+			if (d < 0) d = -d;
+			if (d > off) off = d;
+			if (!(++asked % 997)) {		// a stop and Play again: the same place
+				tapStop(tap);
+				tapSync(tap, 3000000);
+				if (before + tape_played(tap, &cnt) != at) stops++;
+				tapPlay(tap);
+			}
+		}
+		printf("%s: %d blocks, %lld ticks, %d wrong; off by %lld at most, %d asked anew differ, %d stops move it\n",
+			file[i], tap->blkCount, sum, wrong, off, differ, stops);
+		compDestroy(comp);
+	}
+}
+
 // Levels held for longer than one signal may be: as several, played for as long as they are, and
 // a guest takes them
 static void long_levels(const char* dir) {
@@ -735,6 +783,7 @@ int main(int argc, char** argv) {
 	rec_unstore();
 	tap_long(dir);
 	deck_pack(dir);
+	played(dir);
 	long_levels(dir);
 	for (size_t i = 0; i < sizeof(imgs) / sizeof(imgs[0]); i++) {
 		Computer* comp = load(dir, imgs[i].file);

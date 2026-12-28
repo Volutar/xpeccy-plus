@@ -75,7 +75,7 @@ typedef struct {
 	int par1;			// header: LINE for a program, address for code, name for an array
 	char text[TAPE_TEXT_LEN];	// what the image itself calls the block
 	int size;
-	int time;
+	long long ticks;		// how long it plays
 } TapeBlockInfo;
 
 typedef struct {
@@ -107,7 +107,8 @@ typedef struct {
 	int sigCount;
 	int pulses;			// signals not pauses, as blkAddPulse counts them (the TZX reader's pending block)
 	int full;			// it could not grow: no signal goes in any more
-	int time;
+	int time;			// how long it plays: whole seconds
+	long long ticks;		// ...and exactly, for a sum over the tape
 	int crc;
 	int fileBlock;			// the first block of the tape's file that went into it (tape_file_block)
 	int fileLast;			// ...and the last that put pulses in, not just a pause
@@ -252,6 +253,15 @@ typedef struct {
 	long long tickAcc;
 } TapePos;
 TapePos tape_pos(Tape*);
+
+// How long the block the tape is in has played, in tape ticks. The count goes on from the last
+// call's pulse, so to ask it every frame costs what was played since; {0} to start with
+typedef struct {
+	const TapeSignal* data;
+	int pos;
+	long long ticks;	// of the pulses before pos
+} TapeCount;
+long long tape_played(Tape*, TapeCount*);
 int tap_play_on(Tape*, int);
 void tape_set_speed(Tape*, int);
 void tapNextBlock(Tape*);

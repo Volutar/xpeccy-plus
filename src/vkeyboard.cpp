@@ -501,7 +501,12 @@ void keyWindow::placeUndocked() {
 }
 
 void keyWindow::showMenu(QPoint gpos) {
+	letGo();		// the menu would take the release
 	QMenu mnu(this);
+	if (showAct) {
+		mnu.addAction(showAct);
+		mnu.addSeparator();
+	}
 	fillMenu(&mnu);
 	mnu.exec(gpos);
 }
@@ -1226,18 +1231,20 @@ void keyWindow::latchKey(int n, const QByteArray& zx) {
 	update();
 }
 
-void keyWindow::mouseReleaseEvent(QMouseEvent* ev) {
-	if (ev->button() == Qt::LeftButton) {		// the Kempston's go up with no keyboard too
-		heldJoy = 0;
-		syncJoy();
-	}
+// the key the left button holds goes up
+void keyWindow::letGo() {
+	heldJoy = 0;		// the Kempston's with no keyboard too
+	syncJoy();
 	if (!kb) return;
-	if (ev->button() == Qt::LeftButton) {
-		pressKeys(heldZx, false);
-		heldZx.clear();
-		held = -1;
-	}
+	pressKeys(heldZx, false);
+	heldZx.clear();
+	held = -1;
 	update();
+}
+
+void keyWindow::mouseReleaseEvent(QMouseEvent* ev) {
+	if (ev->button() == Qt::LeftButton) letGo();
+	else if (kb) update();
 }
 
 void keyWindow::keyPressEvent(QKeyEvent* ev) {

@@ -28,6 +28,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QRandomGenerator>
 #include <QStyle>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -146,10 +147,16 @@ QString net_lobby_url(const QString& text) {
 int net_join_role = NPRO_PLAY;
 int net_host_role = -1;
 
-// this player's name in a session
-static std::string net_name() {
+// This player's name in a session. One who gave none gets a random one, made when it is
+// first needed and kept: nothing of the computer or its user is in it
+std::string net_name() {
 	const QString n = QString::fromStdString(conf.netplay.name).trimmed();
-	return n.isEmpty() ? std::string("Player") : n.toStdString();
+	if (!n.isEmpty()) return n.toStdString();
+	// no 0 O 1 I, which look alike, and no vowels, so that no word comes out
+	static const char sym[] = "23456789BCDFGHJKLMNPQRSTVWXYZ";
+	conf.netplay.name = "Player-";
+	for (int i = 0; i < 4; i++) conf.netplay.name += sym[QRandomGenerator::system()->bounded((int)sizeof(sym) - 1)];
+	return conf.netplay.name;
 }
 
 // The program, as a lobby lists it and a host is asked: the tag first (the lobby keeps 40
@@ -232,14 +239,15 @@ static QComboBox* net_server_box() {
 
 // the player's name, Options > Network's: changed here before a session, kept there too
 QLineEdit* net_name_edit() {
-	QLineEdit* name = new QLineEdit(QString::fromStdString(conf.netplay.name));
+	QLineEdit* name = new QLineEdit;
 	name->setMaxLength(NET_NAME_MAX);
-	name->setPlaceholderText("Player");
+	name->setPlaceholderText("A new random name");
 	return name;
 }
 
-static void net_name_keep(QLineEdit* name) {
+void net_name_keep(QLineEdit* name) {
 	conf.netplay.name = name->text().trimmed().toStdString();
+	name->setText(QString::fromStdString(net_name()));	// emptied: another one, seen where the window stays
 }
 
 static QComboBox* net_role_box() {
@@ -276,6 +284,7 @@ void net_host_dialog(QWidget* parent) {
 	dlg.setWindowTitle("Host a Session");
 	xOptSheet sheet;
 	QLineEdit* name = net_name_edit();
+	name->setText(QString::fromStdString(net_name()));
 	QLineEdit* session = new QLineEdit(QString::fromStdString(conf.netplay.session));
 	session->setMaxLength(NET_SESSION_MAX);
 	session->setPlaceholderText(net_machine());
@@ -495,6 +504,7 @@ xNetJoinWin::xNetJoinWin(QWidget* parent) : QDialog(parent) {
 	lay->addWidget(list, 1);
 	xOptSheet sheet;
 	name = net_name_edit();
+	name->setText(QString::fromStdString(net_name()));
 	name->setObjectName("npJoinName");
 	pass = new QLineEdit;
 	pass->setEchoMode(QLineEdit::Password);

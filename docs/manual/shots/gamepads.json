@@ -1,5 +1,5 @@
 {
-  "config": {"INPUT": {"gamepad": "0300b9695e0400008e02000000007200|-|Xbox 360 Controller"}},
+  "config": {"INPUT": {"gamepad": "Xbox 360 Controller"}},
   "steps": [["wait", 3000], ["run", "run-action key.padwin"], ["wait", 1500]],
   "frames": []
 }

@@ -245,6 +245,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// full: what the Console says instead, a name or a path too long for the picture
 		void setMessage(const QString&, const QString& full, double secs = 3.0);
 		void fillUserMenu();
+		QAction* keywinShow();
 		// side: another side of the set in the deck or the drive, picked from its list;
 		// note: what the OSD says once it is in
 		void openMedia(const QString& path, int id, int drv, int run, bool pinned = false, bool side = false,
@@ -771,6 +772,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QAction* cutAct(const QString& name, int id, const QString& icon = QString());
 		QAction* cutAction(QMenu*, const QString& name, int id, const QString& icon = QString());
 		QMenu* keywinMenu(QMenu*);
+		QAction* keywinShowAct = nullptr;
 		QMenu* sizeMenu;
 		QMenu* brdMenu;
 		QAction* brdAnyAct;		// View > Border > Allow Smaller Sizes

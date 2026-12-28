@@ -5,6 +5,9 @@
 #include <QLabel>
 #include <QProxyStyle>
 
+// a color that can be read on bg: the one offered when it stands out enough, else black or white
+QColor readableOn(const QColor& bg, const QColor& want);
+
 class xTableModel : public QAbstractTableModel {
 	Q_OBJECT
 	public:

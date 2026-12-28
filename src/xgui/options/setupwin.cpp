@@ -4877,7 +4877,7 @@ void SetupWin::buildNetwork() {
 }
 
 void SetupWin::fillNetwork() {
-	leNetName->setText(QString::fromStdString(conf.netplay.name));
+	leNetName->setText(QString::fromStdString(net_name()));
 	leNetSession->setText(QString::fromStdString(conf.netplay.session));
 	cbNetRelay->setChecked(conf.netplay.relayOnly);
 	cbNetGuestPause->setCurrentIndex(qMax(0, cbNetGuestPause->findData((int)conf.netplay.guestPause)));
@@ -4911,7 +4911,7 @@ void SetupWin::fillNetwork() {
 }
 
 void SetupWin::applyNetwork() {
-	conf.netplay.name = leNetName->text().trimmed().toStdString();
+	net_name_keep(leNetName);
 	conf.netplay.session = leNetSession->text().trimmed().toStdString();
 	conf.netplay.relayOnly = cbNetRelay->isChecked() ? 1 : 0;
 	conf.netplay.guestPause = cbNetGuestPause->currentData().toInt();

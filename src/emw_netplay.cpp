@@ -1161,14 +1161,13 @@ void MainWin::netTestOpen(int frame, const QString& path) {
 std::vector<netPlayer> MainWin::netPlayers() {
 	std::vector<netPlayer> out;
 	const npStatus st = np_status();
-	const QString me = conf.netplay.name.empty() ? QString("Player") : QString::fromStdString(conf.netplay.name);
 	netPlayer p;
 	if (st.role == NP_ROLE_HOST) {
 		p.id = NP_HOST_ID;
 		p.slot = (netHostRole == NPRO_PLAY) ? 0 : -1;	// its slot's, with its hands
 		p.role = netHostRole;
 		p.color = netColors.value(NP_HOST_ID, 0);
-		p.name = me + " (host)";
+		p.name = QString::fromStdString(net_name()) + " (host)";
 		p.me = true;
 		p.build = net_own_build();
 		out.push_back(p);
@@ -1209,7 +1208,7 @@ std::vector<netPlayer> MainWin::netPlayers() {
 		}
 		p.slot = np_sync_status().slot;
 		p.role = (p.slot >= 0) ? NPRO_PLAY : NPRO_OBSERVE;
-		p.name = me;
+		p.name = QString::fromStdString(net_name());
 		p.me = true;
 		out.push_back(p);
 	}
