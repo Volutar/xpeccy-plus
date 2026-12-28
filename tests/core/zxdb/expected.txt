@@ -1,0 +1,98 @@
+== load
+plain: ok, 9 entries
+gzip: ok, 9 entries
+gzip cut short: The file is damaged, 0 entries
+no end of line: ok, 9 entries
+empty: The file is not a list of the library, 0 entries
+another file: The file is not a list of the library, 0 entries
+a newer format: The file is for a newer version, 0 entries
+broken lines: ok, 1 entries
+== entries
+dump 2026-01-02
+1 Blue Robot, 1985, 48K, Arcade: Platform, by Ann Example, Bob Sample, Robot Soft, 700/50
+  /pub/sinclair/games/b/BlueRobot.tzx.zip 40000 [] []
+  /pub/sinclair/games/b/BlueRobot(Budget).tzx.zip 41000 [Budget, 1988] []
+  /pub/sinclair/games/b/BlueRobot48.tap.zip 0 [] [part 1]
+2 Blue Robot II, 1987, 48K/128K, Arcade: Platform, by Ann Example, Robot Soft, 800/90
+  /pub/sinclair/games/b/BlueRobotII.dsk.zip 50000 [] []
+3 R-Jump, 1988, 48K/128K, Arcade: Platform, by Zoë Náhodný, Example S.A., 900/300
+  /zxdb/sinclair/entries/0000003/R-Jump.tap.zip 0 [] []
+4 Robot, 2001, Pentagon 128, Demo, by X-Team, , 0/0
+  /zxdb/sinclair/entries/0000004/ROBOT.trd.zip 1000 [] []
+5 Robot's World, 1985, , Arcade: Platform, by Bob Sample, , 650/12
+  /pub/sinclair/games/r/RobotsWorld.z80.zip 1 [] []
+6 1985: The Day After, 1984, 48K, Arcade: Platform, by , , 500/400
+  /pub/sinclair/games/1/1985.tap.zip 1 [] []
+7 Каталог 7, 1996, 128K, Electronic Magazine, by , Город, 0/0
+  /zxdb/sinclair/entries/0000007/Katalog7.trd.zip 1 [] []
+8 Microbot, 1999, ZX Spectrum Next, Arcade: Platform, by , , 0/0
+  /zxdb/sinclair/entries/0000008/Microbot.nex.zip 1 [] []
+9 No Files Here, 1990, 48K, Arcade: Platform, by , , 0/0
+== find
+"": 1985: The Day After; R-Jump; Blue Robot II; Blue Robot; Robot's World; Robot; Каталог 7; Microbot; No Files Here;
+"robot": Robot; Robot's World; Blue Robot II; Blue Robot; Microbot;
+"blue robot": Blue Robot; Blue Robot II;
+"BLUE  Robot ii": Blue Robot II;
+"robot blue": Blue Robot II; Blue Robot;
+"robot blu": Blue Robot II; Blue Robot;
+"robots world": Robot's World;
+"robot's": Robot's World;
+"rjump": R-Jump;
+"r jump": R-Jump;
+"RJ+": R-Jump;
+"bot": Blue Robot II; Blue Robot; Robot's World; Robot; Microbot;
+"microbot": Microbot;
+"crobo": Microbot;
+"1985": 1985: The Day After; Blue Robot; Robot's World;
+"robot 1985": Blue Robot; Robot's World;
+"bob": Blue Robot; Robot's World;
+"zoe nahodny": R-Jump;
+"Zoë NÁHODNÝ jump": R-Jump;
+"каталог": Каталог 7;
+"КАТАЛОГ город": Каталог 7;
+"nothing like it":
+"+":
+== filters
+"" machine 1: 1985: The Day After; R-Jump; Blue Robot II; Blue Robot; No Files Here;
+"" machine 2: R-Jump; Blue Robot II; Каталог 7;
+"" machine 3: Robot;
+"" machine 5: Microbot;
+"" machine 6:
+"" group d: Robot;
+"robot" group g: Robot's World; Blue Robot II; Blue Robot; Microbot;
+"robot" machine 1 group g: Blue Robot II; Blue Robot;
+== paths
+/pub/sinclair/games/i/IK+(TheHitSquad).tzx.zip
+  pub/sinclair/games/i/IK+(TheHitSquad).tzx.zip
+  https://spectrumcomputing.co.uk/pub/sinclair/games/i/IK%2B%28TheHitSquad%29.tzx.zip
+/zxdb/sinclair/pokes/s/Sabre Wulf (1984)(Ultimate).pok
+  zxdb/sinclair/pokes/s/Sabre Wulf (1984)(Ultimate).pok
+  https://spectrumcomputing.co.uk/zxdb/sinclair/pokes/s/Sabre%20Wulf%20%281984%29%28Ultimate%29.pok
+/pub/a/What?.tap.zip
+  pub/a/What_.tap.zip
+  https://spectrumcomputing.co.uk/pub/a/What%3F.tap.zip
+/pub/a/../../x.zip
+  
+  https://spectrumcomputing.co.uk/pub/a/../../x.zip
+/pub/a/AUX.tap.zip
+  pub/a/_AUX.tap.zip
+  https://spectrumcomputing.co.uk/pub/a/AUX.tap.zip
+/pub/a/com1.zip
+  pub/a/_com1.zip
+  https://spectrumcomputing.co.uk/pub/a/com1.zip
+/pub/a/Company.zip
+  pub/a/Company.zip
+  https://spectrumcomputing.co.uk/pub/a/Company.zip
+/pub/a/dot./x.zip
+  pub/a/dot_/x.zip
+  https://spectrumcomputing.co.uk/pub/a/dot./x.zip
+/pub/C:/x\y.zip
+  pub/C_/x_y.zip
+  https://spectrumcomputing.co.uk/pub/C%3A/x%5Cy.zip
+/pub/a/100%#1.zip
+  pub/a/100%#1.zip
+  https://spectrumcomputing.co.uk/pub/a/100%25%231.zip
+
+  
+  https://spectrumcomputing.co.uk
+https://spectrumcomputing.co.uk/entry/2259

@@ -111,6 +111,10 @@ endif()
 # sibling images: the side/part sets of file names, the app's own source
 add_executable(siblings-bench core/siblings/main.cpp ${XROOT}/src/xcore/siblings.cpp)
 
+# the online library's list and search: the app's own source
+add_executable(zxdb-bench core/zxdb/main.cpp ${XROOT}/src/xcore/zxdb.cpp)
+target_link_libraries(zxdb-bench xpeccycore)
+
 # netplay's SD card from the host's to a guest's in memory: the app's own sources, Monocypher's hash
 set(MONO ${XROOT}/thirdparty/monocypher/src)
 add_executable(npcard-bench core/npcard/main.cpp ${XROOT}/src/xcore/npcard.cpp ${XROOT}/src/xcore/npwire.cpp ${XROOT}/src/xcore/xthread.cpp ${MONO}/monocypher.c)
@@ -157,6 +161,7 @@ if(MINGW)
 	target_link_options(vfat-bench PRIVATE -static)
 	target_link_options(esp-bench PRIVATE -static)
 	target_link_options(siblings-bench PRIVATE -static)
+	target_link_options(zxdb-bench PRIVATE -static)
 	target_link_options(npcard-bench PRIVATE -static)
 	target_link_options(npchan-bench PRIVATE -static)
 	target_link_options(drivesound-bench PRIVATE -static)

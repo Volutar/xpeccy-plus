@@ -1,0 +1,348 @@
+// The online library's list and its search (zxdb.h)
+
+#include "zxdb.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include <zlib.h>
+
+#define ZXDB_FORMAT	1
+#define ZXDB_MAX	(64u << 20)	// unpacked; the list is 5 MB
+#define ZXDB_HOST	"https://spectrumcomputing.co.uk"
+
+// ------------------------------------------------------------------ text
+
+// U+00C0..U+017F without their marks; '?' for one that is no letter
+static const char zx_latin[] =
+	"aaaaaaaceeeeiiiidnooooo?ouuuuytsaaaaaaaceeeeiiiidnooooo?ouuuuyty"
+	"aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiiijjkkklllllll"
+	"lllnnnnnnnnnoooooooorrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
+
+// the next character of UTF-8 text; a broken one is taken a byte at a time
+static unsigned zx_next(const std::string& txt, size_t* pos) {
+	const unsigned char ch = (unsigned char)txt[(*pos)++];
+	int more = (ch >= 0xf0) ? 3 : (ch >= 0xe0) ? 2 : (ch >= 0xc0) ? 1 : 0;
+	if (!more) return ch;
+	unsigned code = ch & (0x3f >> more);
+	for (size_t i = *pos; more; more--, i++) {
+		if ((i >= txt.size()) || (((unsigned char)txt[i] & 0xc0) != 0x80)) return ch;
+		code = (code << 6) | ((unsigned char)txt[i] & 0x3f);
+		if (more == 1) *pos = i + 1;
+	}
+	return code;
+}
+
+std::string zxdb_fold(const std::string& text) {
+	std::string res;
+	bool word = false;
+	for (size_t pos = 0; pos < text.size();) {
+		const size_t from = pos;
+		unsigned ch = zx_next(text, &pos);
+		// "Rock'n'Roll" is found as it is typed, with them or without
+		if ((ch == '\'') || (ch == '`') || (ch == 0x2019)) continue;
+		if ((ch >= 'A') && (ch <= 'Z')) ch += 32;
+		else if ((ch >= 0xc0) && (ch < 0x180)) ch = (unsigned char)zx_latin[ch - 0xc0];
+		else if ((ch >= 0x410) && (ch < 0x430)) ch += 32;	// Cyrillic, small
+		const bool ascii = ((ch >= 'a') && (ch <= 'z')) || ((ch >= '0') && (ch <= '9'));
+		if (!ascii && (ch < 0x180)) {
+			word = false;
+			continue;
+		}
+		if (!word) res += ' ';
+		word = true;
+		if (ascii) {
+			res += (char)ch;
+		} else if ((ch >= 0x430) && (ch < 0x450)) {
+			res += (char)(0xc0 | (ch >> 6));
+			res += (char)(0x80 | (ch & 0x3f));
+		} else {
+			res.append(text, from, pos - from);
+		}
+	}
+	return res;
+}
+
+static std::string zx_squeeze(const std::string& fold) {
+	std::string res(fold);
+	res.erase(std::remove(res.begin(), res.end(), ' '), res.end());
+	return res;
+}
+
+// a line's fields, from its first tab on
+static std::vector<std::string> zx_fields(const std::string& text, size_t from, size_t to) {
+	std::vector<std::string> res;
+	while (from < to) {
+		const char* tab = (const char*)std::memchr(text.data() + from, '\t', to - from);
+		const size_t end = tab ? size_t(tab - text.data()) : to;
+		res.emplace_back(text, from, end - from);
+		if (!tab) break;
+		from = end + 1;
+	}
+	return res;
+}
+
+static std::string zx_commas(const std::string& bars) {
+	std::string res;
+	for (char ch : bars) {
+		if (ch == '|') res += ", ";
+		else res += ch;
+	}
+	return res;
+}
+
+// ------------------------------------------------------------------ the file
+
+static bool zx_unpack(const char* data, size_t size, std::string* out) {
+	z_stream zs;
+	std::memset(&zs, 0, sizeof(zs));
+	if (inflateInit2(&zs, 15 + 16) != Z_OK) return false;	// gzip
+	zs.next_in = (Bytef*)const_cast<char*>(data);
+	zs.avail_in = (uInt)size;
+	std::vector<char> buf(1 << 18);
+	int res = Z_OK;
+	while ((res == Z_OK) && (out->size() < ZXDB_MAX)) {
+		zs.next_out = (Bytef*)buf.data();
+		zs.avail_out = (uInt)buf.size();
+		res = inflate(&zs, Z_NO_FLUSH);
+		out->append(buf.data(), buf.size() - zs.avail_out);
+	}
+	inflateEnd(&zs);
+	return res == Z_STREAM_END;
+}
+
+bool zxdbList::load(const char* data, size_t size, std::string* err) {
+	text.clear();
+	made.clear();
+	list.clear();
+	machines.clear();
+	genres.clear();
+	if ((size > 2) && ((unsigned char)data[0] == 0x1f) && ((unsigned char)data[1] == 0x8b)) {
+		if (!zx_unpack(data, size, &text)) {
+			text.clear();
+			*err = "The file is damaged";
+			return false;
+		}
+	} else {
+		text.assign(data, size);
+	}
+	int format = 0;
+	for (size_t pos = 0; pos < text.size();) {
+		size_t end = text.find('\n', pos);
+		if (end == std::string::npos) end = text.size();
+		const char kind = ((end > pos + 1) && (text[pos + 1] == '\t')) ? text[pos] : 0;
+		if ((kind == 'F') || (kind == 'P')) {
+			if (!list.empty()) list.back().end = end;
+		} else if (kind) {
+			std::vector<std::string> fld = zx_fields(text, pos + 2, end);
+			fld.resize(10);
+			const int id = std::atoi(fld[0].c_str());
+			if (kind == 'V') {
+				format = id;
+				made = fld[1];
+			} else if ((kind == 'M') && (id > 0) && (id < 1000)) {
+				if ((size_t)id >= machines.size()) machines.resize(id + 1);
+				machines[id] = fld[1];
+			} else if ((kind == 'G') && (id > 0) && (id < 1000)) {
+				if ((size_t)id >= genres.size()) genres.resize(id + 1);
+				genres[id].group = fld[1].empty() ? 0 : fld[1][0];
+				genres[id].name = fld[2];
+			} else if ((kind == 'E') && (id > 0)) {
+				xRow row;
+				row.entry.id = id;
+				row.entry.title = fld[1];
+				row.entry.year = std::atoi(fld[2].c_str());
+				row.entry.machine = std::atoi(fld[3].c_str());
+				row.entry.genre = std::atoi(fld[4].c_str());
+				row.entry.authors = zx_commas(fld[5]);
+				row.entry.publisher = zx_commas(fld[6]);
+				row.entry.aliases = fld[7];
+				row.entry.score = std::atoi(fld[8].c_str());
+				row.entry.votes = std::atoi(fld[9].c_str());
+				row.title = zxdb_fold(fld[1]);
+				for (size_t at = 0; at < fld[7].size();) {
+					size_t bar = fld[7].find('|', at);
+					if (bar == std::string::npos) bar = fld[7].size();
+					row.names += zxdb_fold(fld[7].substr(at, bar - at)) + "|";
+					at = bar + 1;
+				}
+				row.people = zxdb_fold(row.entry.authors + ", " + row.entry.publisher);
+				row.files = std::min(end + 1, text.size());
+				row.end = row.files;
+				list.push_back(std::move(row));
+			}
+		}
+		pos = end + 1;
+	}
+	if ((format == ZXDB_FORMAT) && !list.empty()) return true;
+	*err = (format > ZXDB_FORMAT) ? "The file is for a newer version" : "The file is not a list of the library";
+	list.clear();
+	return false;
+}
+
+std::vector<zxdbFile> zxdbList::files(int idx) const {
+	std::vector<zxdbFile> res;
+	for (size_t pos = list[idx].files; pos < list[idx].end;) {
+		size_t end = text.find('\n', pos);
+		if (end == std::string::npos) end = text.size();
+		if (text[pos] == 'F') {
+			std::vector<std::string> fld = zx_fields(text, pos + 2, end);
+			fld.resize(4);
+			zxdbFile file;
+			file.path = fld[0];
+			file.size = std::atol(fld[1].c_str());
+			file.release = fld[2];
+			file.note = fld[3];
+			res.push_back(file);
+		}
+		pos = end + 1;
+	}
+	return res;
+}
+
+std::string zxdbList::machineName(int id) const {
+	return ((id > 0) && ((size_t)id < machines.size())) ? machines[id] : std::string();
+}
+
+std::string zxdbList::genreName(int id) const {
+	return ((id > 0) && ((size_t)id < genres.size())) ? genres[id].name : std::string();
+}
+
+// ------------------------------------------------------------------ the search
+
+// ZXDB's machinetypes; one that runs on two kinds is in both
+static bool zx_machine_fits(int id, int want) {
+	switch (want) {
+		case ZXM_48: return (id >= 1) && (id <= 4);
+		case ZXM_128: return (id == 4) || (id == 5) || ((id >= 7) && (id <= 10));
+		case ZXM_PENTAGON: return (id == 14) || (id == 15) || (id == 31);	// Scorpion and ATM too
+		case ZXM_EVO: return id == 25;
+		case ZXM_NEXT: return id == 27;
+		case ZXM_TIMEX: return (id >= 11) && (id <= 13);
+		default: return true;
+	}
+}
+
+// How well a title takes the words, the least the best: 0 it is them, 1 it starts with
+// them, 2 a word of it starts with each, 3 each is somewhere in it, 4 not all are there
+static int zx_title_fit(const std::string& title, const std::string& fold, const std::string& squeezed, const std::vector<std::string>& words) {
+	if (title == fold) return 0;
+	if (!title.compare(0, fold.size(), fold)) return 1;
+	int res = 2;
+	for (const std::string& word : words) {
+		if (title.find(word) != std::string::npos) continue;	// with its space: a word's start
+		if ((word.size() > 3) && (title.find(word.c_str() + 1) != std::string::npos)) res = 3;
+		else {res = 4; break;}
+	}
+	if (res < 3) return res;
+	// "rtype" for "R-Type", "head over heels" for "HeadOverHeels"
+	if (squeezed.size() > 2) {
+		const std::string own = zx_squeeze(title);
+		if (own == squeezed) return 0;
+		if (!own.compare(0, squeezed.size(), squeezed)) return 1;
+	}
+	return res;
+}
+
+std::vector<int> zxdbList::find(const zxdbQuery& query) const {
+	const std::string fold = zxdb_fold(query.text);
+	const std::string squeezed = zx_squeeze(fold);
+	std::vector<std::string> words;
+	for (size_t pos = 0; pos < fold.size();) {
+		size_t end = fold.find(' ', pos + 1);
+		if (end == std::string::npos) end = fold.size();
+		words.push_back(fold.substr(pos, end - pos));
+		pos = end;
+	}
+	std::vector<int> res;
+	std::vector<unsigned char> fit(list.size());
+	// only punctuation typed: nothing has it
+	if (words.empty() && (query.text.find_first_not_of(' ') != std::string::npos)) return res;
+	for (size_t i = 0; i < list.size(); i++) {
+		const xRow& row = list[i];
+		if (!zx_machine_fits(row.entry.machine, query.machine)) continue;
+		if (query.group) {
+			const size_t genre = (size_t)row.entry.genre;
+			if ((genre >= genres.size()) || (genres[genre].group != query.group)) continue;
+		}
+		int best = 0;
+		if (!words.empty()) {
+			best = zx_title_fit(row.title, fold, squeezed, words);
+			for (size_t at = 0; (best > 0) && (at < row.names.size());) {
+				const size_t bar = row.names.find('|', at);
+				best = std::min(best, zx_title_fit(row.names.substr(at, bar - at), fold, squeezed, words));
+				at = bar + 1;
+			}
+			// the rest of the words: people and the year
+			if (best == 4) {
+				bool all = true;
+				for (const std::string& word : words) {
+					const bool year = row.entry.year && (std::to_string(row.entry.year) == word.c_str() + 1);
+					if (year || (row.title.find(word) != std::string::npos) || (row.names.find(word) != std::string::npos)
+						|| (row.people.find(word) != std::string::npos)) continue;
+					all = false;
+					break;
+				}
+				if (!all) continue;
+			}
+		}
+		fit[i] = (unsigned char)best;
+		res.push_back((int)i);
+	}
+	// the list is by title already
+	std::stable_sort(res.begin(), res.end(), [&](int a, int b) {
+		if (fit[a] != fit[b]) return fit[a] < fit[b];
+		return list[a].entry.votes > list[b].entry.votes;
+	});
+	return res;
+}
+
+// ------------------------------------------------------------------ the files
+
+std::string zxdb_local(const std::string& path) {
+	std::string res;
+	for (size_t pos = 0; pos < path.size();) {
+		size_t end = path.find('/', pos);
+		if (end == std::string::npos) end = path.size();
+		std::string name = path.substr(pos, end - pos);
+		pos = end + 1;
+		if (name.empty()) continue;
+		if ((name == ".") || (name == "..")) return std::string();
+		for (char& ch : name)
+			if (((unsigned char)ch < 32) || std::strchr("<>:\"\\|?*", ch)) ch = '_';
+		// Windows drops a dot or a space at the end, and AUX.zip is a port there
+		if ((name.back() == '.') || (name.back() == ' ')) name.back() = '_';
+		std::string stem = name.substr(0, name.find('.'));
+		for (char& ch : stem)
+			if ((ch >= 'a') && (ch <= 'z')) ch -= 32;
+		static const char* ports[] = {"CON", "PRN", "AUX", "NUL"};
+		bool port = (stem.size() == 4) && (!stem.compare(0, 3, "COM") || !stem.compare(0, 3, "LPT")) && (stem[3] >= '0') && (stem[3] <= '9');
+		for (const char* one : ports) port |= (stem == one);
+		if (port) name = "_" + name;
+		if (!res.empty()) res += '/';
+		res += name;
+	}
+	return res;
+}
+
+std::string zxdb_url(const std::string& path) {
+	std::string res = ZXDB_HOST;
+	for (char ch : path) {
+		const bool plain = ((ch >= 'a') && (ch <= 'z')) || ((ch >= 'A') && (ch <= 'Z')) || ((ch >= '0') && (ch <= '9'))
+			|| (ch && std::strchr("/-_.~", ch));
+		if (plain) {
+			res += ch;
+		} else {
+			char hex[4];
+			std::snprintf(hex, sizeof(hex), "%%%02X", (unsigned char)ch);
+			res += hex;
+		}
+	}
+	return res;
+}
+
+std::string zxdb_page(int id) {
+	return ZXDB_HOST "/entry/" + std::to_string(id);
+}

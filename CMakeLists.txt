@@ -596,6 +596,8 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 	# machine configuration: the emulator copies it into the user's config
 	# directory on the first run (see sysConfigDir() in src/xcore/config.cpp)
 	install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/ DESTINATION ${BUNDLE_RES}/config)
+	# the online library's list (tools/zxdb_index.py), a database under a license of its own
+	install(DIRECTORY ${CMAKE_SOURCE_DIR}/library/ DESTINATION ${BUNDLE_RES}/library)
 	install(FILES
 		${CMAKE_SOURCE_DIR}/LICENSE_eng
 		${CMAKE_SOURCE_DIR}/LICENSE_rus
@@ -654,6 +656,8 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 	# machine configuration: the emulator copies it into the user's config
 	# directory on the first run, so a package works right after installing
 	install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/ DESTINATION share/${PROJECT_NAME}/config)
+	# the online library's list (tools/zxdb_index.py), a database under a license of its own
+	install(DIRECTORY ${CMAKE_SOURCE_DIR}/library/ DESTINATION share/${PROJECT_NAME}/library)
 	# the icon file name must match Icon= in the .desktop file
 	foreach(ICON_SIZE 16 24 32 48 64 128 256 512)
 		install(FILES ${CMAKE_SOURCE_DIR}/images/icons/${PROJECT_NAME}-${ICON_SIZE}.png
@@ -691,6 +695,8 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
 
 	install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION .)
 	install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/ DESTINATION config)
+	# the online library's list (tools/zxdb_index.py), a database under a license of its own
+	install(DIRECTORY ${CMAKE_SOURCE_DIR}/library/ DESTINATION library)
 	install(FILES
 		${CMAKE_SOURCE_DIR}/README.md
 		${CMAKE_SOURCE_DIR}/CHANGELOG.md
