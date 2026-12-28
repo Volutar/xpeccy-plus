@@ -94,7 +94,13 @@ class OsdLog {
 			QImage img;		// its letters, at cols and dpr
 			int cols = 0;
 			qreal dpr = 0;
+			// its upper edge, in device pixels over the stack's lower edge
+			int rest = 0;		// where it comes to stand; 0: not placed yet
+			double at = 0;		// where it was painted last
+			double from = 0;	// it moves from here to rest,
+			qint64 began = 0;	// since then
 		};
+		void place(qint64 now, int room, bool jump);
 		void put(const QString& text, const QTime& at, int kind, int tag, int count);
 		void push(const Line& l);
 		void scroll(int rows);			// up is positive
@@ -104,6 +110,7 @@ class OsdLog {
 
 		std::deque<Line> lines;
 		QList<Live> live;
+		qint64 painted = 0;		// the stack's last paint
 		int wide = 0;			// the stack's width in letters: it only grows till the stack is empty
 		QElapsedTimer clock;
 

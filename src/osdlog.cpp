@@ -16,7 +16,10 @@
 #define LOG_LINES	1000	// the console keeps this many
 #define STACK_LINES	5
 #define FADE_MS		500	// the last moments of a message
-#define SLIDE_MS	150
+#define UP_MS		140	// a message's way to its new place
+#define DOWN_MS		280
+#define PAINT_MS	20	// a move counts from the paint before, at most this long ago
+#define SLIDE_MS	150	// the console's
 #define EDGE		5	// from the window's side, logical pixels
 #define WHEEL_ROW	40	// three rows a notch; a touchpad turns by less
 #define TIME_COLS	10	// "HH:mm:ss" and two spaces
@@ -132,22 +135,22 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	takeLog();			// they came before it
 	put(full.isEmpty() ? text : full, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
 
-	Live m;
-	m.text = text;
-	m.tag = tag;
-	m.ms = qint64(secs * 1000);
-	for (Live& l : live) {
-		if (!tag || (l.tag != tag)) continue;
-		l = m;
-		return;
+	Live* m = nullptr;		// the line that changes
+	for (Live& l : live)
+		if (tag && (l.tag == tag)) m = &l;
+	const bool again = !m && !live.isEmpty() && (live.last().text == text);
+	if (again) m = &live.last();
+	if (!m) {
+		if (live.size() == STACK_LINES) live.removeFirst();
+		live.append(Live());
+		m = &live.last();
 	}
-	if (!live.isEmpty() && (live.last().text == text)) {
-		m.count = live.last().count + 1;
-		live.last() = m;
-		return;
-	}
-	live.append(m);
-	if (live.size() > STACK_LINES) live.removeFirst();
+	m->text = text;
+	m->tag = tag;
+	m->count = again ? m->count + 1 : 1;
+	m->ms = qint64(secs * 1000);
+	m->since = -1;
+	m->img = QImage();
 }
 
 void OsdLog::drop(int tag) {
@@ -183,7 +186,41 @@ void OsdLog::fontChanged() {
 	if (letters == OsdFont::changes()) return;
 	letters = OsdFont::changes();
 	dirty = true;
-	for (Live& l : live) l.img = QImage();
+	for (Live& l : live) l.dpr = 0;		// laid out anew, with no slide
+}
+
+// Where each line is now. When its place at rest changes, by whatever came, went or grew, it
+// goes there evenly from where it was painted last. room: a line that comes to stand higher
+// is not shown; jump: all stand at rest at once
+void OsdLog::place(qint64 now, int room, bool jump) {
+	const qint64 before = std::max(painted, now - PAINT_MS);
+	painted = now;
+	int rest = 0;
+	for (const Live& l : live) rest += l.img.height();
+	bool follows = false;		// there is a line above to push up
+	double edge = 0;		// its lower edge as last painted
+	for (Live& l : live) {
+		const int high = l.img.height();
+		if (!follows && (l.at <= 0)) {	// the first to be seen is there at once
+			l.at = high;
+			l.rest = 0;		// so that the move below starts from here
+		} else if (!l.rest) {		// a new one comes from under it, or from under the stack
+			l.at = std::min(0.0, edge);
+		} else if ((l.rest > room) && (rest <= room)) {	// there is room for it now: from the upper edge
+			l.at = std::min(l.at, double(room + high));
+		}
+		follows = (rest <= room);
+		edge = l.at - high;
+		if (l.rest != rest) {
+			l.rest = rest;
+			l.from = l.at;
+			l.began = before;
+		}
+		if (jump) l.from = rest;
+		const double part = double(now - l.began) / ((l.from < rest) ? UP_MS : DOWN_MS);
+		l.at = (part < 1) ? l.from + (rest - l.from) * part : rest;
+		rest -= high;
+	}
 }
 
 void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr) {
@@ -204,7 +241,9 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 	const int x = int(std::lround(EDGE * dpr));
 	const int cols = std::max(16, (int((win.width() - right) * dpr) - 2 * x) / cell.width() - 2);
 	wide = std::min(wide, cols);		// the window may be narrower now
+	bool jump = !fade;
 	for (Live& l : live) {
+		if (l.rest && (l.dpr != dpr)) jump = true;	// letters of another size
 		if (l.img.isNull() || (l.cols != cols) || (l.dpr != dpr)) {
 			const QStringList rows = wrap(counted(l.text, l.count), cols);
 			int len = 0;
@@ -222,21 +261,28 @@ void OsdLog::drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below
 		}
 		wide = std::max(wide, l.img.width() / cell.width());
 	}
+	const int top = int(win.height() * dpr) / 2;		// the older ones give way in a low window
+	const int bottom = int(std::lround(below * dpr));
+	place(now, bottom - top, jump);
 
 	pnt.save();
 	pnt.setWorldTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr), true);
 	pnt.setRenderHint(QPainter::SmoothPixmapTransform, false);
 	const double full = pnt.opacity();
-	const int top = int(win.height() * dpr) / 2;		// the older ones give way in a low window
-	int y = int(std::lround(below * dpr));
+	int under = bottom;		// the upper edge of what is below: a line shows down to it
 	for (int i = live.size() - 1; i >= 0; i--) {
 		const Live& l = live[i];
-		y -= l.img.height();
-		if ((y < top) && (i < live.size() - 1)) break;
+		const int rest = bottom - l.rest;
+		if ((rest < top) && (i < live.size() - 1)) break;
+		const int y = bottom - int(std::lround(l.at));
+		const int cut = std::max(0, std::min(top, rest) - y);	// and comes in from under the edge
+		const int high = std::min(y + l.img.height(), under) - y - cut;
+		under = std::min(under, y);
+		if (high <= 0) continue;
 		const qint64 left = l.ms - (now - l.since);
 		pnt.setOpacity((fade && (left < FADE_MS)) ? full * left / FADE_MS : full);
-		pnt.fillRect(x, y, (wide + 2) * cell.width(), l.img.height(), QColor(0, 0, 0, 128));
-		pnt.drawImage(x + cell.width(), y, l.img);
+		pnt.fillRect(x, y + cut, (wide + 2) * cell.width(), high, QColor(0, 0, 0, 128));
+		pnt.drawImage(x + cell.width(), y + cut, l.img, 0, cut, l.img.width(), high);
 	}
 	pnt.restore();
 }
