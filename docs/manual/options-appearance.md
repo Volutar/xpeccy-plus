@@ -42,7 +42,7 @@ the **Options** window, and **Cancel** puts the indicators back as they were:
 | **CPU clock** | the clock in MHz, bottom right, while the CPU is not on its base clock - turbo or overclock |
 | **Messages** | what Xpeccy+ has just done, bottom left: "size x3", "quick save" and so on, up to five at a time. The [Console](tools.md#console) lists them even with this off |
 | **Snow notice** | the message, falling snow and blinking snowflake when a game causes ULA snow, and the snowflake while it snows on (see [When a game snows](ula-snow-floating-bus.md#when-a-game-snows)); the snow itself stays |
-| **Fade out** | signs and messages fade away instead of vanishing at once, and messages move up and down smoothly |
+| **Fade out** | signs and messages fade away instead of vanishing at once, and messages slide to their new places instead of jumping |
 | **Icon size** | the size of the signs: **16 x 16**, **24 x 24**, or **Auto (follow scale)** - 16 x 16 in a 1x window and 24 x 24 in a larger one. It also changes the signs in the top right corner |
 
 **Joystick**, **Mouse**, **Tape**, **Disk**, **FPS** and **CPU clock** are drawn on the
