@@ -527,6 +527,7 @@ static int tzxSymbol(Tape* tape, const unsigned char* def, int npulses) {
 		}
 		if (keep && (last->size + len <= TAPE_SIG_MAX)) {
 			last->size += len;
+			if (blk->sigCount == 0) tape->blkData[tape->blkCount - 1].ticks += len;	// in the block before
 		} else if (keep) {			// too long for one: on at the same level
 			if ((blk->sigCount == 0) && !blk->levSet) {	// ...in a new block, not turned over as its first
 				blk->levSet = 1;

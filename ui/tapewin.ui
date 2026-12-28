@@ -341,31 +341,9 @@ If off, the tape stays at the end</string>
       </layout>
      </item>
      <item row="1" column="0">
-      <widget class="QProgressBar" name="tapeBar">
+      <widget class="xTapeBar" name="tapeBar">
        <property name="toolTip">
-        <string>How far the tape is into the current block</string>
-       </property>
-       <property name="value">
-        <number>0</number>
-       </property>
-       <property name="textVisible">
-        <bool>false</bool>
-       </property>
-      </widget>
-     </item>
-     <item row="1" column="1">
-      <widget class="QLabel" name="labBarVal">
-       <property name="minimumSize">
-        <size>
-         <width>34</width>
-         <height>0</height>
-        </size>
-       </property>
-       <property name="alignment">
-        <set>Qt::AlignCenter</set>
-       </property>
-       <property name="text">
-        <string>0%</string>
+        <string>How much of the tape has played</string>
        </property>
       </widget>
      </item>
@@ -604,6 +582,11 @@ If off, the tape stays at the end</string>
   <customwidget>
    <class>xTapeCatTable</class>
    <extends>QTableView</extends>
+   <header>stdlib.h</header>
+  </customwidget>
+  <customwidget>
+   <class>xTapeBar</class>
+   <extends>QProgressBar</extends>
    <header>stdlib.h</header>
   </customwidget>
   <customwidget>

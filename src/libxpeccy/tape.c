@@ -304,6 +304,7 @@ TapeBlockInfo tapGetBlockInfo(Tape* tap, int blk) {
 	inf.hasBytes = block->hasBytes;
 	inf.size = tapGetBlockSize(block);
 	inf.time = block->time;
+	inf.ticks = block->ticks;
 	inf.breakPoint = block->breakPoint;
 	inf.stopMark = block->stopMark;
 	inf.stop48 = block->stop48;
@@ -973,6 +974,24 @@ TapePos tape_pos(Tape* tap) {
 	return p;
 }
 
+long long tape_played(Tape* tap, TapeCount* cnt) {
+	if ((tap->block < 0) || (tap->block >= tap->blkCount)) return 0;
+	const TapeBlock* blk = &tap->blkData[tap->block];
+	const int pos = (tap->pos < blk->sigCount) ? tap->pos : blk->sigCount;
+	if ((cnt->data != blk->data) || (cnt->pos > pos)) {
+		cnt->data = blk->data;
+		cnt->pos = 0;
+		cnt->ticks = 0;
+	}
+	while (cnt->pos < pos) cnt->ticks += blk->data[cnt->pos++].size;
+	// what is left of the last of them; a stopped tape keeps it aside, sigLen runs on
+	int left = 0;
+	if (pos && tap->on && !tap->tail) left = tape_sig_len(tap);
+	else if (pos && !tap->on && tap->paused.ok && (tap->paused.block == tap->block) && (tap->paused.pos == tap->pos)) left = tap->paused.sigLen;
+	const long long res = cnt->ticks - ((left > 0) ? left : 0);
+	return (res > 0) ? res : 0;
+}
+
 // Play from level vol with no lead-in: a block that runs straight on from one
 // the rom trap handed over
 int tap_play_on(Tape* tap, int vol) {
@@ -1214,6 +1233,7 @@ int tap_take_block(Tape* tap, TapeBlock* block) {
 	long long total = 0;
 	for (int i = 0; i < blk.sigCount; i++)
 		total += blk.data[i].size;		// total time (ticks)
+	blk.ticks = total;
 	total /= TAPTPS;
 	blk.time = (total > INT_MAX) ? INT_MAX : (int)total;	// seconds
 
@@ -1512,6 +1532,7 @@ static void deck_get_block(deckIn* in, TapeBlock* b, int room) {
 		if (n == DECK_PULSES) b->data[i] = deck_get_pulse(in);
 		else if (n < in->cnt) b->data[i] = in->sig[n];
 		else in->bad = 1;
+		if (!in->bad) b->ticks += b->data[i].size;
 	}
 	b->sigCount = i;
 }

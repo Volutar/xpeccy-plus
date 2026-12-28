@@ -63,17 +63,15 @@ void TapeWin::show() {
 // on timer
 void TapeWin::updProgress(Tape* tape) {
 	if (!isVisible()) return;
-	// where the tape stands in this block, playing or not: gated on ->on the bar
-	// kept whatever it read when the tape stopped, so a rewind left it at 63%
-	if (tape->rec || (tape->block >= tape->blkCount)) {
-		ui.tapeBar->setValue(0);
-	} else {
-		ui.tapeBar->setMaximum(tape->blkData[tape->block].sigCount);
-		ui.tapeBar->setValue(tape->pos);
+	// where the tape stands, playing or not: gated on ->on the bar kept whatever
+	// it read when the tape stopped, so a rewind left it at 63%. The list's sums,
+	// so it agrees with the Start column
+	long long at = 0;
+	if (!tape->rec) {
+		EmuLock lock;		// the pulses are read
+		at = ui.tapeList->startOf(tape->block) + tape_played(tape, &played);
 	}
-	// the bar keeps no text of its own: over a bright chunk the one colour a
-	// style sheet gives it is unreadable half the time
-	ui.labBarVal->setText(ui.tapeBar->text());
+	ui.tapeBar->setPlace(at, ui.tapeList->startOf(INT_MAX));
 }
 
 void TapeWin::upd(Tape* tape) {
@@ -124,6 +122,7 @@ void TapeWin::updList(Tape* tape) {
 	if (!isVisible()) return;	// fill() walks every block: not for a hidden list
 	int row = ui.tapeList->current();	// a refill drops the selection, and the
 	ui.tapeList->fill(tape);		// tape moves on while a block is picked
+	played = {};			// the blocks may be others
 	if ((row >= 0) && (row < tape->blkCount))
 		ui.tapeList->selectRow(row);
 }
