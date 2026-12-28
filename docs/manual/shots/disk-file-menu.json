@@ -1,5 +1,4 @@
 {
-  "config": {"VIDEO": {}},
   "args": ["-m", "pent", "-s", "2", "{media}/programs.trd"],
   "steps": [["wait", 9000]],
   "note": "The menu of a disk with no boot, its programs made by make_media.py"

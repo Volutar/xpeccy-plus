@@ -102,12 +102,12 @@ for one, that is when the machine boots from the disk or you enter `RUN` with no
 ![The menu of a TR-DOS disk's programs](images/disk-file-menu.png)
 
 Move with the cursor keys or `Q`, `A`, `O` and `P`, and start a program with `Enter`, `Space` or
-`M`. A joystick and the captured mouse work too. `C` also lists the disk's code files, and once
-more takes them away. `Caps Shift`+`Space` closes the menu and leaves you in TR-DOS. The menu lists
-what the Magic button saved as well; starting that goes on from where it was saved.
+`M`. A joystick and the grabbed mouse work too. `C` also lists the disk's code files, and once
+more takes them away. `Caps Shift`+`Space` closes the menu and leaves you in TR-DOS. Programs saved
+with the Magic button are in the menu too, and go on from where they were saved.
 
-Nothing is written to the disk: it is the same when you save it. Any other command works as on a real machine, so `RUN "name"` with a
-wrong name still says `No File(s)`.
+Nothing is written to the disk, so saving it changes nothing in it. Any other command works as on a
+real machine, so `RUN "name"` with a wrong name still says `No File(s)`.
 
 To change this, open the **Machine** page of **Options** and click the {icon}`settings` gear in
 the **Floppy disk** row. **Disk with no boot file** has:

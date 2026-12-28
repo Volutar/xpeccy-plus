@@ -10,7 +10,7 @@
     ["wait", 1200],
     ["click", "pageList", 60, 16],
     ["wait", 800],
-    ["click", "SetupWin", 461, 246],
+    ["click", "SetupWin", 429, 246],
     ["wait", 800],
     ["run", "activate-window Machine: Floppy Disk"],
     ["wait", 500]
