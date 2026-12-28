@@ -4,10 +4,10 @@
     ["wait", 1200],
     ["run", "activate-window Online Library"],
     ["run", "set-value libFind ritman"],
-    ["wait", 500]
+    ["wait", 3000]
   ],
   "frames": [
-    {"n": 1, "rect": [6, 6, 748, 32]},
+    {"n": 1, "rect": [6, 6, 948, 32]},
     {"n": 2, "widget": "libList"},
     {"n": 3, "widget": "libFiles"}
   ]
