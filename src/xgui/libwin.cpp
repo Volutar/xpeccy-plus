@@ -33,6 +33,7 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 
 #define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
 #define LIB_TIP_WIDTH	270
+#define LIB_PIC_WAIT	5000		// ms a slow picture may keep the next program's waiting
 
 // the newest list, made weekly by .github/workflows/library.yml; 1 is its format
 // (FORMAT in tools/zxdb_index.py)
@@ -431,8 +432,9 @@ void xLibWin::gotList(const dlStatus& st, const std::string& date, const std::st
 	fresh = true;
 	const bool now = asked && idle();
 	if (now) read();
-	endNews(now ? QString("The list is updated: %0 programs").arg(QLocale(QLocale::English).toString(got.size()))
-		: QString("Reopen the window for the new list"), false);
+	const QString count = QLocale(QLocale::English).toString(got.size());
+	endNews(now ? QString("The list is updated: %0 programs").arg(count)
+		: asked ? QString("Reopen the window for the new list") : QString("a new list, %0 programs").arg(count), false);
 }
 
 void xLibWin::endNews(const QString& text, bool bad) {
@@ -552,16 +554,23 @@ void xLibWin::showScreen() {
 }
 
 void xLibWin::fetchScreen() {
-	if (!scrAsked.isEmpty() || loading || !isVisible() || !conf.dbg.libscr) return;	// one on: its end looks again
+	if (loading || !isVisible() || !conf.dbg.libscr) return;
+	if (!scrAsked.isEmpty()) {		// one on: its end looks again
+		if (scrAsked == scrPath) return;
+		if (scrSince.elapsed() < LIB_PIC_WAIT) scrWait.start();
+		else dlScr.cancel();
+		return;
+	}
 	const QString want = scrPath;
 	scrAsked = want;
+	scrSince.start();
 	dlScr.toMemory(library_url(want.toUtf8().constData()), lib_is_scr(want) ? 15 : 60, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
 	dl_follow(this, &dlScr, NULL, NULL, [this, want](const dlStatus& st) {
 		scrAsked.clear();
 		const QByteArray scr = (st.state == DL_DONE) ? dlScr.data() : QByteArray();
 		const QString path = library_path(want.toUtf8().constData());
 		QString err;
-		if (lib_picture(path, scr).isNull() || !library_put(path, scr, &err)) scrBad.insert(want);
+		if ((st.state != DL_CANCEL) && (lib_picture(path, scr).isNull() || !library_put(path, scr, &err))) scrBad.insert(want);
 		showScreen();
 		const bool wanted = (scrOpen == want);
 		scrOpen.clear();

@@ -72,16 +72,17 @@ static std::string zx_squeeze(const std::string& fold) {
 	return res;
 }
 
-// a line's fields, from its first tab on
-static std::vector<std::string> zx_fields(const std::string& text, size_t from, size_t to) {
+// a line's fields, from its first tab on; what is past the last of num is not kept
+static std::vector<std::string> zx_fields(const std::string& text, size_t from, size_t to, size_t num) {
 	std::vector<std::string> res;
-	while (from < to) {
+	while ((from < to) && (res.size() < num)) {
 		const char* tab = (const char*)std::memchr(text.data() + from, '\t', to - from);
 		const size_t end = tab ? size_t(tab - text.data()) : to;
 		res.emplace_back(text, from, end - from);
 		if (!tab) break;
 		from = end + 1;
 	}
+	res.resize(num);
 	return res;
 }
 
@@ -169,8 +170,7 @@ bool zxdbList::load(const char* data, size_t size, std::string* err) {
 		if ((kind == 'F') || (kind == 'S') || (kind == 'W') || (kind == 'P')) {
 			if (!list.empty()) list.back().end = end;
 		} else if (kind) {
-			std::vector<std::string> fld = zx_fields(text, pos + 2, end);
-			fld.resize(10);
+			std::vector<std::string> fld = zx_fields(text, pos + 2, end, 10);
 			const int id = std::atoi(fld[0].c_str());
 			if (kind == 'V') {
 				format = id;
@@ -221,8 +221,7 @@ std::vector<zxdbFile> zxdbList::files(int idx) const {
 		size_t end = text.find('\n', pos);
 		if (end == std::string::npos) end = text.size();
 		if ((text[pos] == 'F') || (text[pos] == 'S')) {
-			std::vector<std::string> fld = zx_fields(text, pos + 2, end);
-			fld.resize(4);
+			std::vector<std::string> fld = zx_fields(text, pos + 2, end, 4);
 			zxdbFile file;
 			file.path = fld[0];
 			file.size = std::atol(fld[1].c_str());

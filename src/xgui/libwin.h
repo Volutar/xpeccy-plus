@@ -3,6 +3,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
@@ -41,6 +42,7 @@ class xLibWin : public QDialog {
 		bool loading;			// a download is on
 		xDownload dlScr;		// the screen's, one at a time
 		QString scrAsked;		// the one on its way, empty for none
+		QElapsedTimer scrSince;		// ...and since when
 		QString scrOpen;		// a screen to open once it is had: Open came before it
 		QString scrPath;		// the screen to show, as the list has it; empty for none
 		QSet<QString> scrBad;		// not had since the window came: not asked for again
