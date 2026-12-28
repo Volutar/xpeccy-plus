@@ -160,7 +160,7 @@ as new as the one it was built on - built on Ubuntu 22.04 it wants glibc 2.35 or
 
 ### Nix
 
-`flake.nix` builds the program and its manual against Qt 6 from nixpkgs:
+`flake.nix` builds the program against Qt 6 from nixpkgs:
 
 ```
 nix build github:dotkoval/xpeccy-plus

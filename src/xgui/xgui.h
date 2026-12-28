@@ -31,7 +31,7 @@
 
 // common
 
-// a page of the manual (the package's copy, else the web's) and a part of it
+// a page of the manual and a part of it: a release's own copy if it has one, else the web's
 QUrl manual_url(const QString& page = QString(), const QString& part = QString());
 
 // Boxes of plain text: a name in it is shown as it is, whatever is in it

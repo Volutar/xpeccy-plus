@@ -551,6 +551,14 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE XP_NETPLAY_SERVER="${NETPLAY_
 set(NETPLAY_SERVER2 "https://opqa.space/netplay" CACHE STRING "The netplay lobby a host falls back to, https://...")
 target_compile_definitions(${PROJECT_NAME} PRIVATE XP_NETPLAY_SERVER2="${NETPLAY_SERVER2}")
 
+# the languages the user manual is translated to, "es,ru,uk", for the copy on the web (manual_url())
+file(GLOB MANUAL_LANGS RELATIVE ${CMAKE_SOURCE_DIR}/docs/manual/locale
+	CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/docs/manual/locale/*/LC_MESSAGES)
+string(REPLACE "/LC_MESSAGES" "" MANUAL_LANGS "${MANUAL_LANGS}")
+string(REPLACE ";" "," MANUAL_LANGS "${MANUAL_LANGS}")
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/emulwin.cpp PROPERTIES
+	COMPILE_DEFINITIONS "XP_MANUAL_LANGS=\"${MANUAL_LANGS}\"")
+
 # netplay's console test tool (tools/netplay-probe/probe.cpp), not shipped
 option(NETPLAY_PROBE "Build netplay-probe, netplay's test tool" OFF)
 if(NETPLAY_PROBE)
@@ -582,8 +590,8 @@ endif()
 # same tree into a dmg.
 #
 # The user manual goes in when MANUAL_DIR names a built one (tools/manual.py);
-# CMake does not build it. It lies beside README in each layout, where
-# MainWin::openManual() looks for it.
+# CMake does not build it. It lies beside README in each layout, where a release
+# build looks for it (manual_url()); a dev build always opens the web copy.
 
 set(MANUAL_DIR "" CACHE PATH "a built user manual to install (tools/manual.py)")
 set(SYSNEXT_DIR "" CACHE PATH "System/Next to install beside the program, for tests: a release has none (packaging/make-dist.ps1 -SysNext)")

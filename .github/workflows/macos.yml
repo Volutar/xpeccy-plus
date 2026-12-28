@@ -122,8 +122,10 @@ jobs:
           cmake --build "$RUNNER_TEMP/sdl2-build" -j "$(sysctl -n hw.ncpu)"
           cmake --install "$RUNNER_TEMP/sdl2-build"
 
+      # releases only: a dev build opens the manual on the web.
       # a venv: Homebrew's python refuses a plain pip install
       - name: Build the manual
+        if: inputs.release
         run: |
           python3 -m venv "$RUNNER_TEMP/docs"
           "$RUNNER_TEMP/docs/bin/python3" -m pip install --disable-pip-version-check -r docs/manual/requirements.txt
@@ -161,7 +163,7 @@ jobs:
       - name: Configure
         run: |
           cmake -S . -B "$BUILD_DIR" \
-            -DMANUAL_DIR="$PWD/build/manual" \
+            -DMANUAL_DIR="${{ inputs.release && '$PWD/build/manual' || '' }}" \
             -DCMAKE_BUILD_TYPE=Release \
             -DXRELEASE=${{ inputs.release && 'ON' || 'OFF' }} \
             -DCMAKE_PREFIX_PATH="$QT_DIR" \

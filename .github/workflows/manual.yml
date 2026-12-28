@@ -2,9 +2,9 @@ name: Manual
 
 # Puts the user manual on GitHub Pages, every language. The top of the site is the manual
 # of the newest release, so it says what the released program does: what Help > Manual
-# opens in a build that carries no manual of its own. dev/ is main's, for the nightly
-# build, with a note over every page saying so. Until a release carries a manual, the top
-# sends the reader to dev/.
+# opens in a release whose own manual is gone. dev/ is main's, with a note over every page
+# saying so: a dev build carries no manual and opens this one. Until a release carries a
+# manual, the top sends the reader to dev/.
 #
 # Pages has to be set to "GitHub Actions" once, in the repository's settings
 # (Settings > Pages > Source). Runs on a release tag, on a push to main that changes the

@@ -29,12 +29,6 @@
             pkgs.cmake
             pkgs.pkg-config
             pkgs.qt6.wrapQtAppsHook
-            # the user manual (tools/manual.py, docs/manual/requirements.txt)
-            (pkgs.python3.withPackages (ps: [
-              ps.sphinx
-              ps.myst-parser
-              ps.furo
-            ]))
           ];
 
           buildInputs = [
@@ -50,17 +44,6 @@
           env = nixpkgs.lib.optionalAttrs (self ? lastModified) {
             SOURCE_DATE_EPOCH = toString self.lastModified;
           };
-
-          # the manual is built before CMake, which installs it from MANUAL_DIR; nixpkgs'
-          # Sphinx is not the one docs/manual/requirements.txt pins, so a new warning there
-          # leaves the manual out instead of failing the build
-          preConfigure = ''
-            if python3 tools/manual.py html; then
-              cmakeFlagsArray+=("-DMANUAL_DIR=$PWD/build/manual")
-            else
-              echo "the manual did not build: left out"
-            fi
-          '';
 
           cmakeFlags = [
             "-DQTVERSION=6"

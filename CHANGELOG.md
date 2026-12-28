@@ -92,6 +92,9 @@ before that point is upstream's history and is not repeated here.
 - **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
 - **Netplay**: if you have not set your name, you now get one such as `Player-7K3F` instead of
   Player. You can change it.
+- **Smaller downloads**: the Windows packages are about 12 MB smaller, because the manual's pictures
+  are stored once, not once per language. Development builds no longer include the manual: their
+  Help > Manual opens the latest one on the web.
 
 ### Fixed
 

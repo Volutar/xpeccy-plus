@@ -171,6 +171,7 @@ only if you turn the check on. It then offers the release page, not a file.
 ```{index} Manual
 ```
 
-**Help > Manual** opens this manual from Xpeccy+'s own files, so it needs no network.
+**Help > Manual** opens this manual from Xpeccy+'s own files, so it needs no network. In a
+development build it opens the manual on the web, which is kept up to date with these builds.
 It opens in the language of your system if the manual has that language, and in English if
 it does not. You can switch the language at the top of the left column.

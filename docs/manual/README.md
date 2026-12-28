@@ -1,8 +1,8 @@
 # The user manual
 
-The text a user reads from Help > Manual, from the package or on GitHub Pages. English
-is the source: one Markdown (MyST) page per chapter here. Every other language is a set
-of `.po` files under `locale/<lang>/LC_MESSAGES/`, one entry per paragraph.
+The text a user reads from Help > Manual: a release carries it, a dev build opens it on
+GitHub Pages. English is the source: one Markdown (MyST) page per chapter here. Every other
+language is a set of `.po` files under `locale/<lang>/LC_MESSAGES/`, one entry per paragraph.
 
 ```
 pip install -r docs/manual/requirements.txt
@@ -66,7 +66,9 @@ that it is for the nightly build. It runs on a release tag and on a push to main
 changes the manual. Until a release has a manual, the top sends the reader to `dev/`.
 
 **Pictures.** `images/` holds the pictures the pages show, one set for every language: the
-numbers on them are explained in the text. Each is made by `python tools/manual.py shots`
+numbers on them are explained in the text. The built manual has them once too, in
+`build/manual/_images`, beside the languages' folders (`IMAGES` in `conf.py`): a `<lang>` folder
+alone shows no pictures. Each is made by `python tools/manual.py shots`
 from its description in `shots/<name>.json` (Windows; see `tools/manual_shots.py`).
 Some show a game that may be downloaded (Exolon and Cybernoid from Spectrum Computing, Fire
 'n Ice too, Uwol from the TS-Labs catalogue, the ZX EMU Flickering Test from its GitHub
