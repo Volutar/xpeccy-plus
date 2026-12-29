@@ -411,6 +411,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 
 | Name | Values | What it is |
 |---|---|---|
+| `library.source` | zxdb, zxart | Whose programs the Online Library shows |
 | `library.screens` | yes, no | Loading screens in the Online Library |
 
 ### Cheats

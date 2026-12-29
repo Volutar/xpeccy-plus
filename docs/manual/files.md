@@ -238,12 +238,12 @@ file onto disk A, and with **All files** the file's extension decides. A drive's
 
 ## Online library
 
-```{index} Online Library, ZXDB, Spectrum Computing, download; game, search; game
+```{index} Online Library, ZXDB, ZXArt, Spectrum Computing, download; game, search; game
 ```
 
 ![The Online Library window](images/library.png)
 
-1. What to look for, and which types and machines to show.
+1. Where to look, what for, and which types and machines to show.
 2. The programs found, the best match first.
 3. The files of the selected program.
 
@@ -284,6 +284,32 @@ for the screen of the selected program. It also gets one for a game's cheats, th
 time you open the [Cheats](cheats.md#cheats-for-known-games) window for a game Xpeccy+ knows. A
 search selects the first program it finds. Programs whose owners do not allow downloads, those
 still on sale, and compilations with any of them are not in the list.
+
+### ZXArt
+
+```{index} ZXArt; Online Library, demo; download, zxart.ee
+```
+
+The first box of the window picks the source: ZXDB, described above, or
+[ZXArt](https://zxart.ee), with 58,000 programs, new demos among them. The window opens with the
+source you used last.
+
+ZXArt's list does not come with Xpeccy+. The first time, click **Download list**: Xpeccy+ gets it
+from the site, about 2 MB in 2-3 minutes. Demos come first, and you can search and open them
+while the rest is on its way. You can close the window too. If you click **Cancel** or quit
+Xpeccy+, **Continue** goes on from the same place.
+
+Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
+on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files. A program that
+the site does not give out, such as one still on sale, is in the list too, but **Open** is off.
+To vote for a program or comment on it, click **Web Page** and log in there.
+
+Once a day, when you open the window, Xpeccy+ asks ZXArt for the programs added since. **Update**
+asks at once. Changes to older programs come only with **Download again**, which gets the whole
+list anew. If you turned off the check for updates of Xpeccy+ itself, only the links work. The site
+gets no request until you click **Download list**.
+
+The list is in `zxart.txt.gz` in the settings folder. You can delete it.
 
 The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
 
