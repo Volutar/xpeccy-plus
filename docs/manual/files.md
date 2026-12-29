@@ -295,9 +295,10 @@ The first box of the window picks the source: ZXDB, described above, or
 source you used last.
 
 ZXArt's list does not come with Xpeccy+. The first time, click **Download list**: Xpeccy+ gets it
-from the site, about 2 MB in 4 minutes. Demos come first, and you can search and open them
-while the rest is on its way. You can close the window too. If you click **Cancel** or quit
-Xpeccy+, **Continue** goes on from the same place.
+from the site, 2.3 MB in about 4 minutes. Demos come first, in less than a minute, and you can
+search and open them while the rest is on its way. The bar at the bottom of the window fills once
+for the demos and once for the whole list. You can close the window too. If you click **Cancel**,
+quit Xpeccy+ or lose the connection, **Continue** goes on from the same place.
 
 Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
 on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files. A program that
