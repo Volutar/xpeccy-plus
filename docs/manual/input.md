@@ -415,7 +415,8 @@ added can do one of these:
   joystick it is;
 - **Key** - press a Spectrum key: pick it from the list, or click **Press** and press the PC
   key it is on. **Modifier** holds Caps Shift or Symbol Shift with it;
-- **Kempston** - press a direction or fire button of the first Kempston joystick;
+- **Kempston** - press a direction or fire button of the first Kempston joystick (on the ZX
+  Spectrum Next, of the player's own);
 - **Mouse** - move the Kempston mouse, press its button or turn its wheel. A move gets faster
   the longer it lasts;
 - **Action** - run any command of the emulator, as its hotkey does.
