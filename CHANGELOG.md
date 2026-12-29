@@ -38,8 +38,7 @@ before that point is upstream's history and is not repeated here.
   `quick.save` to do what a hotkey does, `dump` or `poke` to work with the machine. Tab completes
   names, `help` lists them, and `info` shows what to add to a bug report. The Console opens with
   that and the startup log.
-- **NeoGS ZX-DMA**: programs can now read and write the NeoGS card's memory directly, so games and
-  demos that need it start.
+- **NeoGS ZX-DMA**: games and demos that read or write the card's memory directly now work.
 - **Save changes automatically** in Options > File types: what a program writes to a disk or tape
   reaches its file about a second later, with no question. Hard disk and SD card images
   are also safer if the power fails. Off by default.
@@ -132,6 +131,8 @@ before that point is upstream's history and is not repeated here.
 - **SZX snapshots** with a TZX or PZX tape now open in other emulators at the tape block they
   were saved at, and theirs open here at the right block, also on a TZX tape with jumps, calls
   or loops. Snapshots saved before still open where they were.
+- **NeoGS on a Pentagon 1024**: a program that sends data to the card no longer switches the machine's
+  memory by accident and hangs.
 - **Tape images** that are cut short or damaged no longer hang Xpeccy+ or use up its memory.
 - **WAV tapes** with more than 10 minutes of silence in the middle no longer lose what comes after it.
 - **Auto play** no longer starts the tape in the player while High Steel waits for a key.
