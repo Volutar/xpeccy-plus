@@ -122,7 +122,7 @@ class xLibWin : public QDialog {
 		void usable(bool on);
 		int pickedId();
 		int pickedFile() const;		// a row of files, -1 for none
-		bool artUnknown();		// the program picked is one ZXArt was not asked about yet
+		bool artUnknown();		// ZXArt's files of the program picked are not known yet
 		std::vector<zxdbFile> artList(int id);
 		void artFetch();
 		void artGot(int id, const dlStatus& st);
