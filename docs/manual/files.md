@@ -243,7 +243,7 @@ file onto disk A, and with **All files** the file's extension decides. A drive's
 
 ![The Online Library window](images/library.png)
 
-1. Where to look, what for, and which types and machines to show.
+1. Where and what to look for, and which types and machines to show.
 2. The programs found, the best match first.
 3. The files of the selected program.
 
@@ -286,6 +286,8 @@ time you open the [Cheats](cheats.md#cheats-for-known-games) window for a game X
 search selects the first program it finds. Programs whose owners do not allow downloads, those
 still on sale, and compilations with any of them are not in the list.
 
+The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
+
 ### ZXArt
 
 ```{index} ZXArt; Online Library, demo; download, zxart.ee
@@ -308,12 +310,11 @@ To vote for a program or comment on it, click **Web Page** and log in there.
 
 Once a day, when you open the window, Xpeccy+ asks ZXArt for the programs added since. **Update**
 asks at once. Changes to older programs come only with **Download again**, which gets the whole
-list anew. If you turned off the check for updates of Xpeccy+ itself, only the links work. The site
-gets no request until you click **Download list**.
+list anew. If you stop it, your list stays as it was, and the next time it starts from the
+beginning. If you turned off the check for updates of Xpeccy+ itself, only a click on a link
+checks. The site gets no request until you click **Download list**.
 
 The list is in `zxart.txt.gz` in the settings folder. You can delete it.
-
-The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
 
 ## Saving
 
