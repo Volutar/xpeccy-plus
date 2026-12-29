@@ -260,7 +260,8 @@ and the year of a later release, and **Note** says how the file differs.
 The picture on the right is the program's loading screen. If ZXDB has none, it is the opening
 screen or one of the game itself. Some programs have no picture at all. If there is a `.scr`
 file at the end of the list of files, double-click it, or its picture, to show it on the
-machine's own screen: see [Screens](#screens). To do without pictures, clear **Show loading
+machine's own screen: see [Screens](#screens). When you close the picture with a key or a click,
+the window comes back as you left it. To do without pictures, clear **Show loading
 screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
