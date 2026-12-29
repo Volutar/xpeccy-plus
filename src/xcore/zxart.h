@@ -1,10 +1,9 @@
 #pragma once
 
 // ZXArt's programs for the online library. The list comes with the program (library/README.md
-// says how it is made) and is in the form of ZXDB's, so zxdbList reads and searches it. What was
-// added since is asked for from zxart.ee by its API, and the list with it is the user's own,
-// beside ZXDB's newer one. All of it can be downloaded anew too. A program's releases are asked
-// for as it is picked.
+// says how it is made), in the form of ZXDB's: zxdbList reads and searches it. What was added
+// since is asked for from zxart.ee by its API and kept, with the list, in the settings folder.
+// The whole list can be downloaded anew. A program's releases are asked for as it is picked.
 
 #include <atomic>
 #include <memory>
@@ -33,8 +32,8 @@ class zxartList {
 		int add(const std::string& json, int from, bool news, std::string* err);
 		std::string text() const;
 		int size() const {return (int)progs.size();}
-		std::string date;	// of the day its download began, or of the last news
-		std::string base;	// the former, also when news came since; may be empty with none
+		std::string date;	// the day up to which it has the news
+		std::string base;	// the day its download began; may be empty if it is the same
 		int part = ZXART_DEMOS;	// where the download goes on
 		int start = 0;
 		int missed = 0;		// programs the answers counted and did not have
@@ -49,7 +48,7 @@ class zxartList {
 
 // a list kept before its download was through
 bool zxart_is_part(const zxdbList& list);
-std::string zxart_base(const zxdbList& list);		// the day its download began
+std::string zxart_base(const zxdbList& list);		// zxartList::base, never empty
 // a page of the list; days: only what was added in so many, 0 for all
 std::string zxart_page_url(int part, int start, int days);
 std::string zxart_releases_url(int id);
@@ -83,8 +82,9 @@ class zxartFeed {
 		// where the user's own list is, and the one that came with the program; UTF-8
 		zxartFeed(const std::string& own, const std::string& came) : file(own), first(came) {}
 		~zxartFeed();			// stopped, and waited for: a second at most
-		// The user's own, or the one that came if that was made later, or if the own one is a part
-		// or no good. False for neither; err: the own one is there and cannot be read
+		// The user's own list, or the one that came if it was made later or the user's is a part or
+		// damaged: true if it took the place of one. Empty for neither; err: the user's own is
+		// there and cannot be read
 		bool read(zxdbList* list, std::string* err) const;
 		void start(int what);
 		void stop();

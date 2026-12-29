@@ -492,7 +492,7 @@ void xLibWin::enter() {
 	if (art() && list().empty()) {
 		zxdbList got;
 		std::string bad;
-		feed.read(&got, &bad);
+		if (feed.read(&got, &bad)) conf.dbg.artnext = 0;	// the news in the user's own are to be asked for again
 		if (!bad.empty()) xlog(XLG_NET, XLL_WARN, "zxart: %s", bad.c_str());
 		replace(std::move(got));
 		if (list().empty()) say(QString());

@@ -45,8 +45,10 @@ bool zxartFeed::read(zxdbList* list, std::string* err) const {
 	*list = zxdbList();
 	if (!feed_load(file, list)) *err = "Cannot read " + feed_name(file);
 	feed_load(first, &came);
-	if (!came.empty() && (list->empty() || zxart_is_part(*list) || (zxart_base(*list) < zxart_base(came)))) *list = std::move(came);
-	return !list->empty();
+	if (came.empty() || (!list->empty() && !zxart_is_part(*list) && (zxart_base(*list) >= zxart_base(came)))) return false;
+	const bool had = !list->empty();
+	*list = std::move(came);
+	return had;
 }
 
 void zxartFeed::start(int what) {
@@ -104,7 +106,6 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 	const QDate today = QDate::currentDate();
 	int days = 0, start = 0, made = 0, total = 0;
 	bool ahead = false;
-	auto day = [&today](int back) {return today.addDays(-back).toString(Qt::ISODate).toStdString();};
 	if (news) {
 		const QDate last = QDate::fromString(QString::fromStdString(list->date), Qt::ISODate);
 		// a day to come: the clock was ahead, and when the list was made is not known
@@ -161,9 +162,8 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 				return "ZXArt sent only a part of the list";
 			}
 			if (news && (list->missed <= ZXART_LOST)) {		// with more, all of it is asked for again
-				const std::string upto = day(list->missed ? FEED_BACK : 0);
+				const std::string upto = today.addDays(list->missed ? -FEED_BACK : 0).toString(Qt::ISODate).toStdString();
 				if (ahead || (upto > list->date)) list->date = upto;
-				if (list->base > list->date) list->base = list->date;
 			}
 			return std::string();
 		}
@@ -190,7 +190,16 @@ void zxartFeed::run(int what) {
 		st.error = err;
 		return;
 	}
-	if (list.date.empty()) list.date = QDate::currentDate().toString(Qt::ISODate).toStdString();
+	const std::string today = QDate::currentDate().toString(Qt::ISODate).toStdString();
+	if (list.date.empty()) list.date = today;
+	if (what == AGAIN) list.part = ZXART_ALL;	// nothing is shown before the end: no demos first
+	if (what != MORE) {
+		// not of a day to come, but with the clock behind, not older than the one that came either
+		zxdbList came;
+		feed_load(first, &came);
+		const std::string most = came.empty() ? today : std::max(today, zxart_base(came));
+		if ((what == AGAIN) || (list.base > most)) list.base = most;
+	}
 	const int had = list.size();
 	xlog(XLG_NET, XLL_INFO, "zxart: the list, %s, from %d programs", (what == NEWS) ? "news" : (what == AGAIN) ? "anew" : "on", had);
 	bytes = 0;
@@ -202,7 +211,7 @@ void zxartFeed::run(int what) {
 	const bool whole = !stopped && err.empty();
 	std::string bad;
 	if (((what == MORE) || whole) && !publish(list, &bad) && err.empty()) err = bad;
-	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %d KB in %d s, %s", list.size(), (int)(bytes >> 10), secs,
+	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %d not sent, %d KB in %d s, %s", list.size(), list.missed, (int)(bytes >> 10), secs,
 		stopped ? "stopped" : err.empty() ? "done" : err.c_str());
 	std::lock_guard<std::mutex> grd(lock);
 	st.on = false;
