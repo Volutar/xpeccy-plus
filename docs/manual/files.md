@@ -257,12 +257,12 @@ A program often has several files: a tape, a disk, versions for the 48K and the 
 releases. The one to try first is on top and already selected. **Release** names the publisher
 and the year of a later release, and **Note** says how the file differs.
 
-The picture on the right is the program's loading screen. If ZXDB has none, it is the opening
-screen or one of the game itself. Some programs have no picture at all. If there is a `.scr`
-file at the end of the list of files, double-click it, or its picture, to show it on the
-machine's own screen: see [Screens](#screens). When you close the picture with a key or a click,
-the window comes back as you left it. To do without pictures, clear **Show loading
-screens**.
+On the right are the program's screens: the loading screen first, then the opening screen and the
+game itself. A higher window shows more of them at once. If there are more than fit, click the
+arrows below them or turn the mouse wheel over them. Some programs have no picture at all.
+Double-click a picture that comes from a `.scr` file to show it on the machine's own screen: see
+[Screens](#screens). When you close it with a key or a click, the window comes back as you left
+it. To do without pictures, clear **Show screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
 **File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
@@ -281,7 +281,7 @@ the check for updates of Xpeccy+ itself, only **Update** checks.
 
 The files are on [Spectrum Computing](https://spectrumcomputing.co.uk). The search runs on your
 computer. The site gets a request for the file you open and, unless you turn the pictures off,
-for the screen of the selected program. It also gets one for a game's cheats, the first
+for the screens of the selected program. It also gets one for a game's cheats, the first
 time you open the [Cheats](cheats.md#cheats-for-known-games) window for a game Xpeccy+ knows. A
 search selects the first program it finds. Programs whose owners do not allow downloads, those
 still on sale, and compilations with any of them are not in the list.
