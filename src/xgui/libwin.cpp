@@ -72,8 +72,8 @@ static QString lib_fit(const QString& text, const QFontMetrics& fm, const QSize&
 	};
 	QString res = text;
 	for (int end = text.size(); !fits(res) && (end > 0);) {
-		end = text.lastIndexOf(' ', end - 1);
-		res = text.left(qMax(0, end)) + "...";
+		while ((--end > 0) && !text.at(end).isSpace()) {}
+		res = text.left(end) + "...";
 	}
 	return res;
 }
@@ -397,6 +397,8 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	connect(btnNext, &QToolButton::clicked, this, [this]() {flip(shotFit);});
 	connect(&askScr.wait, &QTimer::timeout, this, &xLibWin::fetchScreen);
 	connect(&askArt.wait, &QTimer::timeout, this, &xLibWin::artFetch);
+	connect(&askTold.wait, &QTimer::timeout, this, &xLibWin::toldFetch);
+	askTold.dl.header = ZXART_ENGLISH;
 	feedTick.setInterval(200);
 	connect(&feedTick, &QTimer::timeout, this, &xLibWin::feedLook);
 	connect(chkScr, &QCheckBox::toggled, this, [this](bool on) {
@@ -505,6 +507,7 @@ void xLibWin::setSource(int num) {
 	artOpen = 0;
 	askScr.wait.stop();
 	askArt.wait.stop();
+	askTold.wait.stop();
 	const QString text = find->text();
 	{
 		const QSignalBlocker quiet(find);	// the old rows are not the new list's
@@ -784,6 +787,7 @@ bool xLibWin::artUnknown() {
 
 void xLibWin::entryPicked() {
 	askArt.wait.stop();
+	askTold.wait.stop();
 	if (artOpen) sayFound();		// another one picked: the first is not to be opened
 	artOpen = artShown = 0;
 	const QSignalBlocker quiet(tree);
@@ -794,13 +798,11 @@ void xLibWin::entryPicked() {
 	const int num = model->entry(view->currentIndex().row());
 	btnPage->setEnabled(num >= 0);
 	btnMap->setEnabled((num >= 0) && !list().map(num).empty());
-	about.clear();
+	QStringList text;
 	if (num >= 0) {
 		const zxdbEntry& ent = list().at(num);
-		QStringList text;
 		if (!ent.authors.empty()) text << "By " + lib_str(ent.authors);
 		if (!ent.aliases.empty()) text << "Also known as " + lib_str(ent.aliases).split('|').join(", ");
-		about = text.join(".\n");
 		for (const zxdbFile& file : art() ? artList(ent.id) : list().files(num)) {
 			if (file.screen) {
 				shots << lib_str(file.path);
@@ -819,6 +821,9 @@ void xLibWin::entryPicked() {
 			if (!file.denied.empty()) item->setForeground(LF_NAME, palette().brush(QPalette::Disabled, QPalette::Text));
 		}
 		if (art() && artKnown.count(ent.id)) artShown = ent.id;
+		const auto told = artTold.find(ent.id);
+		if (art() && (told != artTold.end())) text << lib_str(told->second);
+		else if (artShown) askTold.wait.start();
 		if (art() && !artShown) {
 			if (files.isEmpty()) new QTreeWidgetItem(tree, QStringList("Asking ZXArt for the files..."));
 			askArt.wait.start();
@@ -827,10 +832,16 @@ void xLibWin::entryPicked() {
 		}
 		tree->setCurrentItem(tree->topLevelItem(0));
 	}
-	labEntry->setToolTip(about.isEmpty() ? QString() : lib_tip(about));
+	showAbout(text.join(".\n"));
 	filePicked();
 	askScr.wait.stop();
 	showScreens();
+}
+
+void xLibWin::showAbout(const QString& text) {
+	about = text;
+	labEntry->setToolTip(text.isEmpty() ? QString() : lib_tip(text));
+	placeSide();
 }
 
 void xLibWin::filePicked() {
@@ -1025,6 +1036,7 @@ void xLibWin::artGot(int id, const dlStatus& st) {
 		return;
 	}
 	artLook();
+	toldFetch();
 	if (wanted && !files.isEmpty()) {
 		if (files[0].denied.empty()) openPicked();
 	} else if (wanted) {
@@ -1050,6 +1062,41 @@ void xLibWin::artLook() {
 	for (int i = 1; i < files.size(); i++)
 		if (files[i].path == path) tree->setCurrentItem(tree->topLevelItem(i));
 	if (!why) labLine->setText(line);
+}
+
+// what the site says of the program picked, once its files are known
+void xLibWin::toldFetch() {
+	const int id = art() ? pickedId() : 0;
+	if (!id || artUnknown() || artTold.count(id) || !isVisible() || !askTold.take(QString::number(id))) return;
+	askTold.dl.toMemory(lib_str(zxart_details_url(id)), 30, ZXART_REL_MAX);
+	dl_follow(this, &askTold.dl, NULL, NULL, [this, id](const dlStatus& st) {
+		zxartAbout told;
+		std::string err = st.error.toStdString();
+		if ((st.state != DL_DONE) || !zxart_details(askTold.dl.data().toStdString(), &told, &err)) {
+			if (st.state != DL_CANCEL) xlog(XLG_NET, XLL_WARN, "zxart: program %i: %s", id, err.c_str());
+		} else if (told.more) {
+			askTold.dl.toMemory(lib_str(zxart_story_url(id)), 30, ZXART_REL_MAX);
+			dl_follow(this, &askTold.dl, NULL, NULL, [this, id, told](const dlStatus& got) {
+				zxartAbout all = told;
+				std::string story, bad;
+				if ((got.state == DL_DONE) && zxart_story(askTold.dl.data().toStdString(), &story, &bad) && !story.empty()) all.story = story;
+				toldGot(id, all);
+			});
+			return;
+		} else {
+			toldGot(id, told);
+			return;
+		}
+		askTold.path.clear();
+		if (id != pickedId()) toldFetch();	// it waited for this one
+	});
+}
+
+void xLibWin::toldGot(int id, const zxartAbout& told) {
+	artTold[id] = told.whole();
+	askTold.path.clear();
+	if (art() && (id == pickedId())) showAbout(lib_str(artTold[id]));
+	else toldFetch();
 }
 
 // a program opened opens with no network too
@@ -1199,6 +1246,7 @@ void xLibWin::hideEvent(QHideEvent* ev) {
 	if (ev->spontaneous()) return;		// minimized
 	askScr.wait.stop();
 	askArt.wait.stop();
+	askTold.wait.stop();
 	if (artOpen) sayFound();
 	artOpen = 0;
 	if (loading) dl.cancel();

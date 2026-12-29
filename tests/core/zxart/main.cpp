@@ -186,6 +186,15 @@ static void files() {
 		&& (got[0].path == "/zxart/3/c.TRD") && (got[1].path == "/zxart/4/d.$C") && (got[2].path == "/zxart/2/b.zip") && got[2].denied.empty() && !got[3].denied.empty());
 	check("no releases", zxart_files(rel(""), opens, &got, &err) && got.empty());
 	check("wrong types in releases", zxart_files(rel("5,{\"id\":[]},{\"id\":4,\"fileName\":{},\"isDownloadable\":true,\"screenshots\":\"x\"}"), opens, &got, &err) && got.empty());
+	zxartAbout told;
+	check("what is said of one", zxart_details("{\"h1\":\"256-byte intro \\\"Amiga\\\" by nik, made for Multi 2026\",\"generatedDescription\":\"<p>One &amp; <b>two</b><\\/p>\\n<p>Three<br>four<\\/p>\","
+		"\"party\":{\"title\":\"Multi 2026\",\"place\":7,\"compoLabel\":\"Intro 256b\"},\"authors\":[{\"title\":\"nik\"},{\"title\":\"Ann\"}],\"tabs\":{\"hasDescription\":true}}", &told, &err)
+		&& (told.text == "256-byte intro \"Amiga\" by nik, made for Multi 2026\nBy Ann\nMulti 2026, Intro 256b: place 7") && (told.story == "One & two\nThree\nfour") && told.more);
+	check("...little of it", zxart_details("{\"h1\":\"Game\",\"party\":null,\"authors\":7,\"tabs\":[]}", &told, &err) && (told.whole() == "Game") && !told.more);
+	check("...none", !zxart_details("{\"errorMessage\":\"x\"}", &told, &err) && !zxart_details("<p>", &told, &err) && !err.empty());
+	std::string story;
+	check("the authors' own words", zxart_story("{\"description\":\"a <b\\r\\nc\\r\\n\\r\\n d\",\"htmlDescription\":false}", &story, &err) && (story == "a <b c\nd"));
+	check("...cut", zxart_story("{\"description\":\"" + std::string(500, 'a') + " " + std::string(5000, 'b') + "\"}", &story, &err) && (story == std::string(500, 'a') + "..."));
 	check("no list of releases", !zxart_files("{\"releases\":7}", opens, &got, &err) && !zxart_files("<p>", opens, &got, &err) && !err.empty());
 	check("bad paths", zxart_url("/zxart/12x/a").empty() && zxart_url("/zxart//a").empty() && zxart_url("/zxart/12").empty() && zxart_url("/pub/a").empty());
 }

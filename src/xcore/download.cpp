@@ -333,12 +333,15 @@ void xDownload::run(QString url, QString part, int timeout, qint64 limit) {
 		api.easy_setopt(h, CURLOPT_XFERINFOFUNCTION, &dlTransfer::info);
 		api.easy_setopt(h, CURLOPT_XFERINFODATA, &t);
 		if (t.offset > 0) api.easy_setopt(h, CURLOPT_RESUME_FROM_LARGE, (curl_off_t)t.offset);
+		curl_slist* more = header.empty() ? nullptr : api.slist_append(nullptr, header.c_str());
+		if (more) api.easy_setopt(h, CURLOPT_HTTPHEADER, more);
 		xlog(XLG_NET, XLL_INFO, "download: %s%s", url8.constData(),
 			t.offset ? qPrintable(QString(" from byte %0").arg(t.offset)) : "");
 		CURLcode res = api.easy_perform(h);
 		long code = 0;
 		api.easy_getinfo(h, CURLINFO_RESPONSE_CODE, &code);
 		api.easy_cleanup(h);
+		if (more) api.slist_free_all(more);
 		xlog(XLG_NET, XLL_INFO, "download: %s, HTTP %ld, %s%s%s", host.toUtf8().constData(), code,
 			api.easy_strerror(res), *detail ? ": " : "", detail);
 		if (stop) {

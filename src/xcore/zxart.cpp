@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QStringList>
 
 #include "download.h"
@@ -18,6 +19,7 @@
 #define ZXART_GAP	20		// rows a page may lack: the site counts a few programs it does not send
 #define ZXART_TEXT	200		// characters of a name
 #define ZXART_FILES	100		// of a program
+#define ZXART_STORY	600		// characters of a description
 
 // another copy of the site on this computer, for tests
 static const std::string& art_host() {
@@ -47,10 +49,14 @@ static const struct {
 
 // ------------------------------------------------------------------ texts
 
+static void art_entities(QString* text) {
+	text->replace("&quot;", "\"").replace("&#039;", "'").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+}
+
 // one line of plain text, cut to a length
 static QString art_plain(const QString& text) {
 	QString res = text.left(ZXART_TEXT * 4);
-	res.replace("&quot;", "\"").replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+	art_entities(&res);
 	for (QChar& ch : res)
 		if (ch.category() == QChar::Other_Control) ch = ' ';
 	res = res.simplified().left(ZXART_TEXT);
@@ -213,6 +219,14 @@ std::string zxart_releases_url(int id) {
 	return art_host() + "/prod-releases/?id=" + std::to_string(id);
 }
 
+std::string zxart_details_url(int id) {
+	return art_host() + "/prod-details/?id=" + std::to_string(id);
+}
+
+std::string zxart_story_url(int id) {
+	return art_host() + "/prod-description/?id=" + std::to_string(id);
+}
+
 std::string zxart_page(int id) {
 	return ZXART_HOST "/prod/" + std::to_string(id);
 }
@@ -314,5 +328,61 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 	files->insert(files->end(), last.begin(), last.end());
 	files->insert(files->end(), denied.begin(), denied.end());
 	for (const auto& kind : screens) files->insert(files->end(), kind.begin(), kind.end());
+	return true;
+}
+
+// ------------------------------------------------------------------ what is said of a program
+
+// paragraphs of plain text, a line each, cut at a word
+static std::string art_story(const QString& from, bool html) {
+	static const QRegularExpression block("<\\s*(br|/p|/li|/div|/h[1-6])\\b[^>]*>", QRegularExpression::CaseInsensitiveOption);
+	static const QRegularExpression tag("<[^>]*>"), gap("\\n\\s*\\n");
+	QString text = from.left(ZXART_STORY * 8);
+	if (html) text.replace(block, "\n\n").remove(tag);
+	art_entities(&text);
+	text.remove('\r');
+	QStringList res;
+	for (const QString& part : text.split(gap)) {
+		QString line = part;
+		for (QChar& ch : line)
+			if (ch.category() == QChar::Other_Control) ch = ' ';
+		line = line.simplified();
+		if (!line.isEmpty()) res << line;
+	}
+	text = res.join('\n');
+	if (text.size() > ZXART_STORY) text = text.left(qMax(ZXART_STORY / 2, (int)text.lastIndexOf(' ', ZXART_STORY))) + "...";
+	return text.toStdString();
+}
+
+bool zxart_details(const std::string& json, zxartAbout* about, std::string* err) {
+	QJsonObject obj;
+	*about = zxartAbout();
+	if (!art_object(json, &obj, err)) return false;
+	if (!obj.value("h1").isString()) {
+		*err = "ZXArt did not send the program's description";
+		return false;
+	}
+	const QString head = art_text(obj, "h1");
+	QStringList lines, by;
+	if (!head.isEmpty()) lines << head;
+	for (const QString& name : art_names(obj, {"authors"}).split(", "))
+		if (!name.isEmpty() && !head.contains(name)) by << name;
+	if (!by.isEmpty()) lines << "By " + by.join(", ");
+	const QJsonObject party = obj.value("party").toObject();
+	const QString where = art_text(party, "title"), compo = art_text(party, "compoLabel");
+	const int place = art_num(party.value("place"), 999);
+	if (!where.isEmpty() && (place || !head.contains(where)))
+		lines << where + (compo.isEmpty() ? QString() : ", " + compo) + (place ? QString(": place %0").arg(place) : QString());
+	about->text = lines.join('\n').toStdString();
+	about->story = art_story(obj.value("generatedDescription").toString(), true);
+	about->more = obj.value("tabs").toObject().value("hasDescription").toBool();
+	return true;
+}
+
+bool zxart_story(const std::string& json, std::string* story, std::string* err) {
+	QJsonObject obj;
+	story->clear();
+	if (!art_object(json, &obj, err)) return false;
+	*story = art_story(obj.value("description").toString(), obj.value("htmlDescription").toBool());
 	return true;
 }

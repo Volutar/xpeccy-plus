@@ -80,6 +80,8 @@ class xLibWin : public QDialog {
 		};
 		std::map<int, artProg> artKnown;	// ZXArt's programs picked since the start
 		xLibAsk askArt;			// the files of one
+		std::map<int, std::string> artTold;	// what the site says of them
+		xLibAsk askTold;		// ...of one
 		int artOpen;			// one to open once its files are known
 		int artShown;			// the one whose files the tree has as the site gave them
 		zxartFeed feed;			// ZXArt's list
@@ -143,6 +145,9 @@ class xLibWin : public QDialog {
 		void artFetch();
 		void artGot(int id, const dlStatus& st);
 		void artLook();
+		void toldFetch();
+		void toldGot(int id, const zxartAbout& told);
+		void showAbout(const QString& text);
 		void artKeep(int id);
 		void showOpen();
 		void entryPicked();

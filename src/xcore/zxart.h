@@ -60,6 +60,20 @@ std::string zxart_page(int id);				// the program's page, for the browser
 // err set
 bool zxart_files(const std::string& json, bool (*opens)(const std::string& name), std::vector<zxdbFile>* files, std::string* err);
 bool zxart_is_path(const std::string& path);
+
+// What the site says of a program: its page's heading, who made it, the place at a party, and
+// a description, plain text all. The site answers in Russian without the header
+#define ZXART_ENGLISH	"X-Language: eng"
+struct zxartAbout {
+	std::string text;
+	std::string story;	// the description
+	bool more = false;	// there is one by the authors, to be asked for: in place of the site's
+	std::string whole() const {return text + ((text.empty() || story.empty()) ? "" : "\n") + story;}
+};
+std::string zxart_details_url(int id);
+std::string zxart_story_url(int id);
+bool zxart_details(const std::string& json, zxartAbout* about, std::string* err);
+bool zxart_story(const std::string& json, std::string* story, std::string* err);
 std::string zxart_url(const std::string& path);		// such a path on the site, empty for a bad one
 
 // The list's download, on a thread of its own: a page at a time, with a pause between two
