@@ -22,6 +22,17 @@
 
 class xLibModel;
 
+// What the window asks for by itself for the program picked: once the pick has stood a moment,
+// one at a time
+struct xLibAsk {
+	xDownload dl;
+	QString path;		// the one on its way, empty for none
+	QElapsedTimer since;
+	QTimer wait;
+	xLibAsk() {wait.setSingleShot(true); wait.setInterval(500);}
+	bool take(const QString& next);	// next may go; false: one is on, and its end looks again
+};
+
 // File > Online Library: a program found in ZXDB's list (xcore/zxdb.h), one of its files
 // downloaded into the cache folder and opened. The search is local; the network sees the
 // requests for a file opened and, if they are shown, for the picked program's screen. Once a
@@ -48,13 +59,10 @@ class xLibWin : public QDialog {
 		QString scrFirst;		// the entry's own screen: a .scr, or a picture with no row
 		xDownload dl;
 		bool loading;			// a download is on
-		xDownload dlScr;		// the screen's, one at a time
-		QString scrAsked;		// the one on its way, empty for none
-		QElapsedTimer scrSince;		// ...and since when
+		xLibAsk askScr;			// the screen
 		QString scrOpen;		// a screen to open once it is had: Open came before it
 		QString scrPath;		// the screen to show, as the list has it; empty for none
 		QSet<QString> scrBad;		// not had since the window came: not asked for again
-		QTimer scrWait;			// the pick has to stand a moment
 		xDownload dlNews;		// a newer list: its date first, then the list
 		bool asking;			// that is on
 		bool asked;			// by a click on Update: what comes of it is said
@@ -65,12 +73,9 @@ class xLibWin : public QDialog {
 			std::vector<zxdbFile> files;
 		};
 		std::map<int, artProg> artKnown;	// ZXArt's programs picked since the start
-		xDownload dlArt;		// the files of one, one at a time
-		int artAsked;			// the one on its way, 0 for none
-		QElapsedTimer artSince;
+		xLibAsk askArt;			// the files of one
 		int artOpen;			// one to open once its files are known
 		int artShown;			// the one whose files the tree has as the site gave them
-		QTimer artWait;
 		zxartFeed feed;			// ZXArt's list
 		QTimer feedTick;		// looks at it while it is on
 		bool feedAsked;			// by a click: what comes of it is said
@@ -114,7 +119,10 @@ class xLibWin : public QDialog {
 		void feedLook();
 		void showGet();
 		void search();
+		void usable(bool on);
 		int pickedId();
+		int pickedFile() const;		// a row of files, -1 for none
+		bool artUnknown();		// the program picked is one ZXArt was not asked about yet
 		std::vector<zxdbFile> artList(int id);
 		void artFetch();
 		void artGot(int id, const dlStatus& st);
@@ -133,5 +141,6 @@ class xLibWin : public QDialog {
 		void openProgram();		// ...or the first one, if that is a screen
 		void openScreen(const QString& path);
 		void openFile(int num);
+		void give(const QString& path, int id);	// on the disk now
 		void downloaded(const dlStatus& st, const QString& path, int id);
 };

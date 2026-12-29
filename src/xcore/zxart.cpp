@@ -4,15 +4,11 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <cstring>
-#include <ctime>
 
-#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStringList>
-#include <zlib.h>
 
 #include "download.h"
 
@@ -164,6 +160,12 @@ std::string zxartList::text() const {
 	return res;
 }
 
+// its line comes right after the date's
+static size_t art_part(const std::string& text) {
+	const size_t end = text.find('\n');
+	return ((end != std::string::npos) && !text.compare(end + 1, 2, "Z\t")) ? end + 1 : std::string::npos;
+}
+
 bool zxartList::load(const std::string& data) {
 	*this = zxartList();
 	zxdbList list;
@@ -177,10 +179,10 @@ bool zxartList::load(const std::string& data) {
 	}
 	part = ZXART_WHOLE;
 	const std::string& all = list.whole();
-	const size_t pos = all.find("\nZ\t");
+	const size_t pos = art_part(all);
 	if (pos != std::string::npos) {
-		const char* at = all.c_str() + pos + 3;
-		const size_t tab = all.find('\t', pos + 3);
+		const char* at = all.c_str() + pos + 2;
+		const size_t tab = all.find('\t', pos + 2);
 		part = (std::atoi(at) == ZXART_DEMOS) ? ZXART_DEMOS : ZXART_ALL;
 		start = (tab == std::string::npos) ? 0 : std::atoi(all.c_str() + tab + 1);
 		if ((start < 0) || (start > ZXART_ROWS)) start = 0;
@@ -189,22 +191,7 @@ bool zxartList::load(const std::string& data) {
 }
 
 bool zxart_is_part(const zxdbList& list) {
-	return list.whole().find("\nZ\t") != std::string::npos;
-}
-
-std::string zxart_pack(const std::string& text) {
-	z_stream zs;
-	std::memset(&zs, 0, sizeof(zs));
-	if (deflateInit2(&zs, 6, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK) return std::string();
-	std::string res(deflateBound(&zs, (uLong)text.size()) + 32, 0);
-	zs.next_in = (Bytef*)const_cast<char*>(text.data());
-	zs.avail_in = (uInt)text.size();
-	zs.next_out = (Bytef*)&res[0];
-	zs.avail_out = (uInt)res.size();
-	const int end = deflate(&zs, Z_FINISH);
-	res.resize(res.size() - zs.avail_out);
-	deflateEnd(&zs);
-	return (end == Z_STREAM_END) ? res : std::string();
+	return art_part(list.whole()) != std::string::npos;
 }
 
 // ------------------------------------------------------------------ addresses
@@ -251,18 +238,11 @@ static QString art_kind(const QString& type) {
 	return type;
 }
 
-// what Xpeccy+ opens, archives too; a Hobeta file is .$c, .$b
-static bool art_opens(const QString& type) {
-	static const QStringList types = {"tap", "tzx", "pzx", "wav", "trd", "scl", "dsk", "udi", "fdi", "td0", "hfe", "ima", "img",
-		"szx", "z80", "sna", "nex", "snx", "spg", "rzx", "scr", "rom", "bin", "zip", "gz", "7z"};
-	return types.contains(type.toLower()) || ((type.size() == 2) && (type[0] == '$'));
-}
-
 // the site knows what is in the archive, and none of it is for us
-static bool art_foreign(const QJsonObject& rel) {
+static bool art_foreign(const QJsonObject& rel, bool (*opens)(const std::string&)) {
 	const QJsonArray formats = rel.value("formats").toArray();
 	for (const QJsonValue& one : formats)
-		if (art_opens(art_text(one.toObject(), "format"))) return false;
+		if (opens("." + art_text(one.toObject(), "format").toStdString())) return false;
 	return !formats.isEmpty();
 }
 
@@ -272,7 +252,7 @@ static QString art_reason(const QString& status) {
 	return "The site does not give it out";
 }
 
-bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::string* err) {
+bool zxart_files(const std::string& json, bool (*opens)(const std::string& name), std::vector<zxdbFile>* files, std::string* err) {
 	files->clear();
 	QJsonObject obj;
 	if (!art_object(json, &obj, err)) return false;
@@ -318,11 +298,11 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 		if (!gives) {
 			file.denied = art_reason(art_text(rel, "prodLegalStatus")).toStdString();
 			note.prepend("Not available");
-		} else if (!art_opens(name.section('.', -1))) {
+		} else if (!opens(name.toStdString())) {
 			file.denied = "Xpeccy+ does not open files of this type";
 		}
 		file.note = note.join(", ").toStdString();
-		(!file.denied.empty() ? denied : art_foreign(rel) ? last : *files).push_back(file);
+		(!file.denied.empty() ? denied : art_foreign(rel, opens) ? last : *files).push_back(file);
 	}
 	files->insert(files->end(), last.begin(), last.end());
 	files->insert(files->end(), denied.begin(), denied.end());

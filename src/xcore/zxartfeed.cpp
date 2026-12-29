@@ -7,6 +7,7 @@
 #include <thread>
 
 #include <QDate>
+#include <QDir>
 #include <QFile>
 
 #include "download.h"
@@ -16,6 +17,11 @@
 #define FEED_TRIES	3	// of a page
 #define FEED_FAR	365	// days asked for if the list has no day to count from
 #define FEED_SHOW	5	// pages to a newer list on the screen and on the disk
+
+// a path for the user
+static std::string feed_name(const std::string& path) {
+	return QDir::toNativeSeparators(QString::fromStdString(path)).toStdString();
+}
 
 zxartFeed::~zxartFeed() {
 	halt = true;
@@ -55,18 +61,16 @@ bool zxartFeed::nap(int ms) {
 	return !halt;
 }
 
-// for the window, and on the disk if it is to be kept
-bool zxartFeed::publish(const zxartList& list, bool keep, std::string* err) {
+// on the disk, and for the window
+bool zxartFeed::publish(const zxartList& list, std::string* err) {
 	const std::string text = list.text();
 	std::unique_ptr<zxdbList> made(new zxdbList);
 	std::string bad;
 	if (!made->load(text.data(), text.size(), &bad)) return true;	// nothing in it yet
-	if (keep) {
-		const std::string pack = zxart_pack(text);
-		if (pack.empty() || !file_put(QString::fromStdString(file), QByteArray(pack.data(), (int)pack.size()))) {
-			*err = "Cannot write " + file;
-			return false;
-		}
+	const std::string pack = zxdb_pack(text);
+	if (pack.empty() || !file_put(QString::fromStdString(file), QByteArray(pack.data(), (int)pack.size()))) {
+		*err = "Cannot write " + feed_name(file);
+		return false;
 	}
 	std::lock_guard<std::mutex> grd(lock);
 	fresh = std::move(made);
@@ -135,7 +139,7 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 			if (news && !list->missed) list->date = today.toString(Qt::ISODate).toStdString();	// else asked for again
 			return std::string();
 		}
-		if ((what == MORE) && ((made % FEED_SHOW) == 1) && !publish(*list, true, &err)) return err;
+		if ((what == MORE) && ((made % FEED_SHOW) == 1) && !publish(*list, &err)) return err;
 		nap(pause);
 	}
 	return std::string();
@@ -147,7 +151,7 @@ void zxartFeed::run(int what) {
 	std::string err;
 	if ((what != AGAIN) && was.exists()) {
 		if (was.open(QFile::ReadOnly)) list.load(was.readAll().toStdString());
-		else err = "Cannot read " + file;	// another program may hold it: it is not to be written over
+		else err = "Cannot read " + feed_name(file);	// another program may hold it: it is not to be written over
 		was.close();
 	}
 	// the news of no list, or of a part, would take the place of the one on the screen
@@ -170,7 +174,7 @@ void zxartFeed::run(int what) {
 	const bool stopped = halt;
 	const bool whole = !stopped && err.empty();
 	std::string bad;
-	if (((what == MORE) || whole) && !publish(list, true, &bad) && err.empty()) err = bad;
+	if (((what == MORE) || whole) && !publish(list, &bad) && err.empty()) err = bad;
 	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %d KB in %d s, %s", list.size(), (int)(bytes >> 10), secs,
 		stopped ? "stopped" : err.empty() ? "done" : err.c_str());
 	std::lock_guard<std::mutex> grd(lock);

@@ -114,12 +114,18 @@ static bool lib_unpacks(const QString& path, QString* err) {
 	return false;
 }
 
+// not a page saying something in place of the file
+static bool lib_looks_right(const QString& path, const QByteArray& data) {
+	if (data.isEmpty()) return false;
+	if (arc_type(path) == ARC_ZIP) return data.startsWith("PK");
+	if (lib_is_scr(path)) return data.size() == SCR_SIZE;
+	return lib_is_giga(path, data.size()) || !data.trimmed().startsWith('<');
+}
+
 bool library_put(const QString& path, const QByteArray& data, QString* err) {
 	const QString name = QFileInfo(path).fileName();
 	const bool zip = arc_type(path) == ARC_ZIP;
-	// a page saying something in place of the file
-	if (data.isEmpty() || (zip ? !data.startsWith("PK") : lib_is_scr(path) ? (data.size() != SCR_SIZE)
-			: (!lib_is_giga(path, data.size()) && data.trimmed().startsWith('<')))) {
+	if (!lib_looks_right(path, data)) {
 		*err = QString("The server sent something other than %0").arg(name);
 		return false;
 	}

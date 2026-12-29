@@ -383,15 +383,13 @@ static void file_dialog_drives() {
 }
 #endif
 
-static bool ft_known_ext(const QString& name);
-
 // When a type is picked, Qt replaces whatever follows the last dot of the name with its
 // extension. If that was no extension we know, as in "Elite 1.2", or one of the type's own, as
 // a .trd is of a disk's, the name is put back
 static void file_dialog_keep_name(QFileDialog* dlg, const QString& before) {
 	QLineEdit* le = dlg->findChild<QLineEdit*>("fileNameEdit");
 	if (!le || (dlg->acceptMode() != QFileDialog::AcceptSave) || before.isEmpty() || (le->text() == before)) return;
-	bool keep = !ft_known_ext(before);
+	bool keep = !file_known_ext(before);
 	for (const QString& ext : dlg->selectedNameFilter().section('(', -1).remove(')').split(' '))
 		keep |= before.endsWith(ext.mid(1), Qt::CaseInsensitive);	// "*.trd"
 	if (!keep) return;
@@ -1198,7 +1196,7 @@ static bool ft_fits(const xFileTypeInfo* inf, const QString& path) {
 	return inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive);
 }
 
-static bool ft_known_ext(const QString& name) {
+bool file_known_ext(const QString& name) {
 	for (const xFileTypeInfo* inf = ft_tab; inf->id > 0; inf++)
 		if (ft_fits(inf, name)) return true;
 	return arc_type(name) != ARC_NONE;

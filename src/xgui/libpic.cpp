@@ -10,7 +10,7 @@
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../xcore/library.h"
 
-#define PIC_PNG_SIDE	2048	// the largest in the list are 1920x1080
+#define PIC_SIDE	2048	// the largest in the list are 1920x1080
 #define PIC_JPG_SCANS	32	// a progressive one has about 10; each goes over the whole picture
 #define PIC_GIF_SIDE	1024	// ...and 500x375
 
@@ -87,7 +87,7 @@ static QByteArray png_plain(const QByteArray& data, QSize* size) {
 			if (len != 13) return QByteArray();
 			const quint32 wid = qFromBigEndian<quint32>(data.constData() + pos + 8);
 			const quint32 hei = qFromBigEndian<quint32>(data.constData() + pos + 12);
-			if (!wid || !hei || (wid > PIC_PNG_SIDE) || (hei > PIC_PNG_SIDE)) return QByteArray();
+			if (!wid || !hei || (wid > PIC_SIDE) || (hei > PIC_SIDE)) return QByteArray();
 			*size = QSize(wid, hei);
 		}
 		const bool trns = (type == "tRNS") && !clear && packed.isEmpty();
@@ -101,16 +101,21 @@ static QByteArray png_plain(const QByteArray& data, QSize* size) {
 	return QByteArray();
 }
 
-static QImage png_picture(const QByteArray& data) {
-	QSize size;
-	QByteArray plain = png_plain(data, &size);
+// by Qt: plain is what png_plain() or jpeg_plain() made of the file
+static QImage pic_read(QByteArray plain, const char* format, const QSize& size) {
 	if (plain.isEmpty()) return QImage();
 	QBuffer buf(&plain);
 	buf.open(QIODevice::ReadOnly);
-	QImageReader rd(&buf, "png");
+	QImageReader rd(&buf, format);
 	rd.setAutoDetectImageFormat(false);	// else any plugin may take the file, SVG's too
 	const QImage img = rd.read();
 	return (img.size() == size) ? img : QImage();
+}
+
+static QImage png_picture(const QByteArray& data) {
+	QSize size;
+	const QByteArray plain = png_plain(data, &size);
+	return pic_read(plain, "png", size);
 }
 
 // As png_plain(): no profiles, camera data or texts, a known size, and not scan after scan
@@ -132,7 +137,7 @@ static QByteArray jpeg_plain(const QByteArray& data, QSize* size) {
 		if (frame) {
 			if (!size->isEmpty() || (len < 10)) return QByteArray();
 			*size = QSize((byte(pos + 7) << 8) | byte(pos + 8), (byte(pos + 5) << 8) | byte(pos + 6));
-			if (size->isEmpty() || (size->width() > PIC_PNG_SIDE) || (size->height() > PIC_PNG_SIDE)) return QByteArray();
+			if (size->isEmpty() || (size->width() > PIC_SIDE) || (size->height() > PIC_SIDE)) return QByteArray();
 		}
 		// the tables, the restart interval, JFIF's and Adobe's marks: how the colors are kept
 		if (frame || (mark == 0xc4) || (mark == 0xda) || (mark == 0xdb) || (mark == 0xdd) || (mark == 0xe0) || (mark == 0xee))
@@ -153,14 +158,8 @@ static QByteArray jpeg_plain(const QByteArray& data, QSize* size) {
 
 static QImage jpeg_picture(const QByteArray& data) {
 	QSize size;
-	QByteArray plain = jpeg_plain(data, &size);
-	if (plain.isEmpty()) return QImage();
-	QBuffer buf(&plain);
-	buf.open(QIODevice::ReadOnly);
-	QImageReader rd(&buf, "jpeg");
-	rd.setAutoDetectImageFormat(false);
-	const QImage img = rd.read();
-	return (img.size() == size) ? img : QImage();
+	const QByteArray plain = jpeg_plain(data, &size);
+	return pic_read(plain, "jpeg", size);
 }
 
 // A GIF's first frame, read here: Qt's plugin is not in every build, and it unpacks all the

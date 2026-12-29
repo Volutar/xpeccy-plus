@@ -42,16 +42,16 @@ enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};
 
 // a list kept before its download was through
 bool zxart_is_part(const zxdbList& list);
-std::string zxart_pack(const std::string& text);	// gzip
-// a page of the list; days: only what was added in so many
-std::string zxart_page_url(int part, int start, int days = 0);
+// a page of the list; days: only what was added in so many, 0 for all
+std::string zxart_page_url(int part, int start, int days);
 std::string zxart_releases_url(int id);
 std::string zxart_page(int id);				// the program's page, for the browser
 
 // A program's files out of the site's answer, what can be opened first, then a screen.
 // Their paths are ours, "/zxart/514822/name.zip" and "/zxart/screen/550408/name.scr": no
-// address in an answer is ever used. false with err set
-bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::string* err);
+// address in an answer is ever used. opens: whether we open a file of this name. false with
+// err set
+bool zxart_files(const std::string& json, bool (*opens)(const std::string& name), std::vector<zxdbFile>* files, std::string* err);
 bool zxart_is_path(const std::string& path);
 std::string zxart_url(const std::string& path);		// such a path on the site, empty for a bad one
 
@@ -87,5 +87,5 @@ class zxartFeed {
 		void run(int what);
 		bool nap(int ms);
 		std::string pages(zxartList* list, int what);
-		bool publish(const zxartList& list, bool keep, std::string* err);
+		bool publish(const zxartList& list, std::string* err);
 };

@@ -127,6 +127,21 @@ bool zxdb_unpack(const std::string& data, std::string* text, size_t most) {
 	return true;
 }
 
+std::string zxdb_pack(const std::string& text) {
+	z_stream zs;
+	std::memset(&zs, 0, sizeof(zs));
+	if (deflateInit2(&zs, 6, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK) return std::string();
+	std::string res(deflateBound(&zs, (uLong)text.size()) + 32, 0);
+	zs.next_in = (Bytef*)const_cast<char*>(text.data());
+	zs.avail_in = (uInt)text.size();
+	zs.next_out = (Bytef*)&res[0];
+	zs.avail_out = (uInt)res.size();
+	const int end = deflate(&zs, Z_FINISH);
+	res.resize(res.size() - zs.avail_out);
+	deflateEnd(&zs);
+	return (end == Z_STREAM_END) ? res : std::string();
+}
+
 static bool zx_is_date(const std::string& text) {
 	if (text.size() != 10) return false;
 	for (int i = 0; i < 10; i++) {

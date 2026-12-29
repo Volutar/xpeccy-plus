@@ -70,7 +70,7 @@ int dl_request(const std::string&, const std::string& url, const std::string&, c
 		}
 	}
 	*reply = page(rows, total);
-	if (packed) *reply = zxart_pack(*reply);
+	if (packed) *reply = zxdb_pack(*reply);
 	return 200;
 }
 
@@ -128,10 +128,10 @@ static void answers() {
 	zxartList again;
 	list.part = ZXART_ALL;
 	list.start = 3000;
-	check("kept and read", again.load(zxart_pack(list.text())) && (again.text() == list.text()) && (again.part == ZXART_ALL) && (again.start == 3000));
+	check("kept and read", again.load(zxdb_pack(list.text())) && (again.text() == list.text()) && (again.part == ZXART_ALL) && (again.start == 3000));
 	list.part = ZXART_WHOLE;
 	check("a whole one", again.load(list.text()) && (again.part == ZXART_WHOLE) && !zxart_is_part(shown(list)));
-	const std::string pack = zxart_pack(list.text());
+	const std::string pack = zxdb_pack(list.text());
 	check("a list cut short", !again.load(pack.substr(0, pack.size() / 2)) && !again.size());
 	add(&list, page(row(6) + "," + row(10), 2), 0, true);
 	check("news are last, the known in place", found(shown(list), "prog") == std::vector<int>({6, 5, 10}));
@@ -141,30 +141,36 @@ static void answers() {
 	check("half a page", add(&list, page(row(5), 500)) == -1);
 }
 
+static bool opens(const std::string& name) {
+	const size_t dot = name.rfind('.');
+	const std::string ext = (dot == std::string::npos) ? "" : name.substr(dot);
+	return (ext == ".zip") || (ext == ".tap") || (ext == ".trd") || (ext == ".TRD") || (ext == ".$C");
+}
+
 static void files() {
 	std::vector<zxdbFile> got;
 	std::string err;
 	auto rel = [](const std::string& body) {return "{\"releases\":[" + body + "]}";};
 	check("releases", zxart_files(rel("{\"id\":1,\"title\":\"Shop\",\"fileName\":\"\",\"isDownloadable\":false,\"prodLegalStatus\":\"insales\"},"
 		"{\"id\":514822,\"fileName\":\"un spoken#1.zip\",\"isDownloadable\":true,\"year\":2024,\"version\":\"1.1\",\"releaseType\":\"bugfix\",\"downloadUrl\":\"https://evil.example/x\","
-		"\"screenshots\":[{\"id\":7,\"fileName\":\"a.gif\"},{\"id\":8,\"fileName\":\"b.SCR\"},{\"id\":9,\"fileName\":\"c.png\"}]}"), &got, &err) && (got.size() == 3));
+		"\"screenshots\":[{\"id\":7,\"fileName\":\"a.gif\"},{\"id\":8,\"fileName\":\"b.SCR\"},{\"id\":9,\"fileName\":\"c.png\"}]}"), opens, &got, &err) && (got.size() == 3));
 	if (got.size() != 3) return;
 	check("what can be had first", got[0].denied.empty() && !got[1].denied.empty() && got[2].screen);
 	check("its text", (got[0].release == "2024") && (got[0].note == "Bug fix, version 1.1"));
 	check("our address, not the answer's", zxart_url(got[0].path) == "https://zxart.ee/releasefile/id:514822/un%20spoken%231.zip");
 	check("the .scr of the screens", zxart_url(got[2].path) == "https://zxart.ee/screenshot/id:8/b.SCR");
-	check("a gigascreen before a JPEG", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.jpg\"},{\"id\":6,\"fileName\":\"6.img\"}]}"), &got, &err)
+	check("a gigascreen before a JPEG", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.jpg\"},{\"id\":6,\"fileName\":\"6.img\"}]}"), opens, &got, &err)
 		&& (got.size() == 2) && (got[1].path == "/zxart/screen/6/6.img"));
-	check("a JPEG if there is nothing else", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.JPG\"},{\"id\":6,\"fileName\":\"b.s81\"}]}"), &got, &err)
+	check("a JPEG if there is nothing else", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.JPG\"},{\"id\":6,\"fileName\":\"b.s81\"}]}"), opens, &got, &err)
 		&& (got.size() == 2) && (got[1].path == "/zxart/screen/5/a.JPG"));
-	check("names that climb", zxart_files(rel("{\"id\":2,\"fileName\":\"../../../x.zip\",\"isDownloadable\":true},{\"id\":3,\"fileName\":\"..\",\"isDownloadable\":true}"), &got, &err)
+	check("names that climb", zxart_files(rel("{\"id\":2,\"fileName\":\"../../../x.zip\",\"isDownloadable\":true},{\"id\":3,\"fileName\":\"..\",\"isDownloadable\":true}"), opens, &got, &err)
 		&& (got.size() == 2) && (zxdb_local(got[0].path) == "zxart/2/.._.._.._x.zip") && zxdb_local(got[1].path).empty());
 	check("what opens first", zxart_files(rel("{\"id\":1,\"fileName\":\"a.pdf\",\"isDownloadable\":true},{\"id\":2,\"fileName\":\"b.zip\",\"isDownloadable\":true,\"formats\":[{\"format\":\"mp3\"}]},"
-		"{\"id\":3,\"fileName\":\"c.TRD\",\"isDownloadable\":true,\"formats\":[{\"format\":\"trd\"}]},{\"id\":4,\"fileName\":\"d.$C\",\"isDownloadable\":true}"), &got, &err) && (got.size() == 4)
+		"{\"id\":3,\"fileName\":\"c.TRD\",\"isDownloadable\":true,\"formats\":[{\"format\":\"trd\"}]},{\"id\":4,\"fileName\":\"d.$C\",\"isDownloadable\":true}"), opens, &got, &err) && (got.size() == 4)
 		&& (got[0].path == "/zxart/3/c.TRD") && (got[1].path == "/zxart/4/d.$C") && (got[2].path == "/zxart/2/b.zip") && got[2].denied.empty() && !got[3].denied.empty());
-	check("no releases", zxart_files(rel(""), &got, &err) && got.empty());
-	check("wrong types in releases", zxart_files(rel("5,{\"id\":[]},{\"id\":4,\"fileName\":{},\"isDownloadable\":true,\"screenshots\":\"x\"}"), &got, &err) && got.empty());
-	check("no list of releases", !zxart_files("{\"releases\":7}", &got, &err) && !zxart_files("<p>", &got, &err) && !err.empty());
+	check("no releases", zxart_files(rel(""), opens, &got, &err) && got.empty());
+	check("wrong types in releases", zxart_files(rel("5,{\"id\":[]},{\"id\":4,\"fileName\":{},\"isDownloadable\":true,\"screenshots\":\"x\"}"), opens, &got, &err) && got.empty());
+	check("no list of releases", !zxart_files("{\"releases\":7}", opens, &got, &err) && !zxart_files("<p>", opens, &got, &err) && !err.empty());
 	check("bad paths", zxart_url("/zxart/12x/a").empty() && zxart_url("/zxart//a").empty() && zxart_url("/zxart/12").empty() && zxart_url("/pub/a").empty());
 }
 
@@ -210,7 +216,7 @@ static void feeds() {
 
 	zxartList old = kept(path);
 	old.date = "2026-01-01";
-	const std::string text = zxart_pack(old.text());
+	const std::string text = zxdb_pack(old.text());
 	QFile file(path);
 	file.open(QFile::WriteOnly);
 	file.write(text.data(), (qint64)text.size());
@@ -221,7 +227,7 @@ static void feeds() {
 	// a list of some other day than today
 	auto keep = [&path](zxartList list, const std::string& date) {
 		list.date = date;
-		const std::string pack = zxart_pack(list.text());
+		const std::string pack = zxdb_pack(list.text());
 		QFile out(path);
 		out.open(QFile::WriteOnly);
 		out.write(pack.data(), (qint64)pack.size());
