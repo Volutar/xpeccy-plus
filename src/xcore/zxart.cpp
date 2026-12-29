@@ -18,6 +18,7 @@
 
 #define ZXART_HOST	"https://zxart.ee"
 #define ZXART_ROWS	200000		// programs; the site has 58,800
+#define ZXART_GAP	20		// rows a page may lack: the site counts a few programs it does not send
 #define ZXART_TEXT	200		// characters of a name
 #define ZXART_FILES	100		// of a program
 
@@ -96,7 +97,7 @@ static bool art_object(const std::string& json, QJsonObject* obj, std::string* e
 
 // ------------------------------------------------------------------ the list
 
-int zxartList::add(const std::string& json, int from, std::string* err) {
+int zxartList::add(const std::string& json, int from, bool news, std::string* err) {
 	QJsonObject obj;
 	if (!art_object(json, &obj, err)) return -1;
 	const QJsonValue count = obj.value("totalAmount");
@@ -106,18 +107,19 @@ int zxartList::add(const std::string& json, int from, std::string* err) {
 		return -1;
 	}
 	const QJsonArray rows = obj.value("responseData").toObject().value("zxProd").toArray();
-	// a page a few rows short is common, an empty one is not the list
-	if ((from >= 0) && (rows.size() * 2 < std::min(ZXART_PAGE, (int)total - from))) {
+	const int lack = std::max(0, std::min(ZXART_PAGE, (int)total - from) - (int)rows.size());
+	if ((lack > ZXART_GAP) || (news && lack && rows.isEmpty())) {
 		*err = "ZXArt gave only a part of the list";
 		return -1;
 	}
+	missed += lack;
 	int place = from;
 	for (const QJsonValue& one : rows) {
 		const QJsonObject row = one.toObject();
 		const int id = art_num(row.value("id"), 0x7fffffff);
 		xProg prog;
 		prog.title = art_text(row, "title").toStdString();
-		prog.rank = (from < 0) ? 0 : std::max(1, ZXART_ROWS - place++);
+		prog.rank = news ? 0 : std::max(1, ZXART_ROWS - place++);
 		if (!id || prog.title.empty()) continue;
 		if ((progs.size() >= ZXART_ROWS) && !progs.count(id)) break;
 		prog.year = art_year(row);
@@ -128,7 +130,7 @@ int zxartList::add(const std::string& json, int from, std::string* err) {
 			for (size_t i = 0; !prog.genre && (i < sizeof(art_types) / sizeof(*art_types)); i++)
 				if (art_types[i].id == cat) prog.genre = (int)i + 1;
 		}
-		if (from < 0) {			// news do not say its place: it keeps the one it has
+		if (news) {			// they do not say its place: it keeps the one it has
 			const auto was = progs.find(id);
 			if (was != progs.end()) prog.rank = was->second.rank;
 		}

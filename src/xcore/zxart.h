@@ -22,14 +22,15 @@
 class zxartList {
 	public:
 		bool load(const std::string& data);	// the file kept; false and empty for a bad one
-		// The programs of an answer, the first of them at place from in the site's order by rating;
-		// from < 0: in no order. The number the site has in total, or -1 with err set
-		int add(const std::string& json, int from, std::string* err);
+		// The programs of an answer that begins at place from, in the site's order by rating; news:
+		// of one that has no such order. The number the site has in total, or -1 with err set
+		int add(const std::string& json, int from, bool news, std::string* err);
 		std::string text() const;
 		int size() const {return (int)progs.size();}
 		std::string date;	// of the day its download began, or of the last news
 		int part = 0;		// where the download goes on: demos, all; ZXART_WHOLE once it is done
 		int start = 0;
+		int missed = 0;		// programs the answers counted and did not have
 	private:
 		struct xProg {
 			std::string title, groups;
@@ -64,6 +65,7 @@ class zxartFeed {
 			bool demos = false;	// they come first, and again among all
 			int done = 0;
 			int total = 0;		// 0: not known yet
+			bool stopped = false;	// it ended by stop()
 			std::string error;	// of the last one, for the user; empty if it ended well
 		};
 		zxartFeed(const std::string& path) : file(path) {}	// UTF-8

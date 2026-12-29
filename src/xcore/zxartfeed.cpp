@@ -14,6 +14,7 @@
 #include "log.h"
 
 #define FEED_TRIES	3	// of a page
+#define FEED_FAR	365	// days asked for if the list has no day to count from
 #define FEED_SHOW	5	// pages to a newer list on the screen and on the disk
 
 zxartFeed::~zxartFeed() {
@@ -79,7 +80,9 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 	int days = 0, start = 0, made = 0, total = 0;
 	if (news) {
 		const QDate last = QDate::fromString(QString::fromStdString(list->date), Qt::ISODate);
-		days = 2 + (int)std::max<qint64>(0, last.isValid() ? last.daysTo(today) : 0);	// the site's day may be another
+		// a day to come: the clock was ahead, and when the list was made is not known
+		const qint64 past = last.isValid() ? last.daysTo(today) : -1;
+		days = 2 + (int)((past < 0) ? FEED_FAR : past);		// the site's day may be another
 	}
 	{
 		std::lock_guard<std::mutex> grd(lock);
@@ -105,7 +108,7 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 			}
 			std::string json;
 			if (!zxdb_unpack(reply, &json, ZXART_MAX)) err = "ZXArt's answer is damaged";
-			else got = list->add(json, news ? -1 : start, &err);
+			else got = list->add(json, start, news, &err);
 		}
 		if (got < 0) return err;
 		total = got;
@@ -124,7 +127,12 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 			st.total = next ? 0 : total;
 		}
 		if (end && (news || (list->part == ZXART_WHOLE))) {
-			if (news) list->date = today.toString(Qt::ISODate).toStdString();
+			if (!news && (list->size() < total - total / 100)) {	// some pages came twice, or are of something else
+				list->part = ZXART_ALL;
+				list->start = 0;
+				return "ZXArt gave only a part of the list";
+			}
+			if (news && !list->missed) list->date = today.toString(Qt::ISODate).toStdString();	// else asked for again
 			return std::string();
 		}
 		if ((what == MORE) && ((made % FEED_SHOW) == 1) && !publish(*list, true, &err)) return err;
@@ -159,12 +167,14 @@ void zxartFeed::run(int what) {
 	err = pages(&list, what);
 	const int secs = (int)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - since).count();
 	// a list made anew takes the old one's place only once it is whole; news come whole or not at all
-	const bool whole = !halt && err.empty();
+	const bool stopped = halt;
+	const bool whole = !stopped && err.empty();
 	std::string bad;
 	if (((what == MORE) || whole) && !publish(list, true, &bad) && err.empty()) err = bad;
 	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %d KB in %d s, %s", list.size(), (int)(bytes >> 10), secs,
-		halt ? "stopped" : err.empty() ? "done" : err.c_str());
+		stopped ? "stopped" : err.empty() ? "done" : err.c_str());
 	std::lock_guard<std::mutex> grd(lock);
 	st.on = false;
+	st.stopped = stopped;
 	st.error = err;
 }

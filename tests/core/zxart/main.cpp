@@ -27,6 +27,9 @@ static int siteCode = 500;	// ...with this, 0: no connection
 static int siteStop;		// the feed is stopped at this request
 static bool siteShort;		// a page has a row less than asked for
 static int siteEmpty;		// pages from this one on have no rows
+static int siteRows = 1000;	// in a page, whatever was asked for
+static bool siteSame;		// every page is the first one
+static int siteNews = 2, siteNewsRows = 2;	// counted, and sent
 static zxartFeed* siteFeed;
 static std::vector<std::string> asked;
 
@@ -58,10 +61,10 @@ int dl_request(const std::string&, const std::string& url, const std::string&, c
 	std::string rows;
 	int total = demos ? siteDemos : siteTotal;
 	if (url.find("AddedDays") != std::string::npos) {
-		total = 2;
-		rows = row(1) + "," + row(9001);
+		total = siteNews;
+		for (int i = 0; i < siteNewsRows; i++) rows += (i ? "," : "") + row(i ? 9000 + i : 1);
 	} else {
-		for (int i = start; (i < start + 1000) && (i < total) && !(siteEmpty && ((int)asked.size() >= siteEmpty)); i++) {
+		for (int i = siteSame ? 0 : start; (i < (siteSame ? 0 : start) + siteRows) && (i < total) && !(siteEmpty && ((int)asked.size() >= siteEmpty)); i++) {
 			if (siteShort && (i == 7)) continue;
 			rows += (rows.empty() ? "" : ",") + row(i + 1);
 		}
@@ -74,9 +77,9 @@ int dl_request(const std::string&, const std::string& url, const std::string&, c
 
 // ------------------------------------------------------------------ the answers
 
-static int add(zxartList* list, const std::string& json, int from = 0) {
+static int add(zxartList* list, const std::string& json, int from = 0, bool news = false) {
 	std::string err;
-	const int res = list->add(json, from, &err);
+	const int res = list->add(json, from, news, &err);
 	return ((res < 0) == err.empty()) ? -2 : res;
 }
 
@@ -130,9 +133,12 @@ static void answers() {
 	check("a whole one", again.load(list.text()) && (again.part == ZXART_WHOLE) && !zxart_is_part(shown(list)));
 	const std::string pack = zxart_pack(list.text());
 	check("a list cut short", !again.load(pack.substr(0, pack.size() / 2)) && !again.size());
-	add(&list, page(row(6) + "," + row(10), 2), -1);
-	check("news are last, the known in place", found(shown(list), "prog") == std::vector<int>({6, 5, 10})
-		|| found(shown(list), "prog") == std::vector<int>({5, 6, 10}));
+	add(&list, page(row(6) + "," + row(10), 2), 0, true);
+	check("news are last, the known in place", found(shown(list), "prog") == std::vector<int>({6, 5, 10}));
+	list.missed = 0;
+	check("news with nothing in them", (add(&list, page("", 5), 0, true) == -1) && !list.missed);
+	check("news a few short", (add(&list, page(row(11), 5), 0, true) == 5) && (list.missed == 4));
+	check("half a page", add(&list, page(row(5), 500)) == -1);
 }
 
 static void files() {
@@ -212,11 +218,38 @@ static void feeds() {
 	check("what was added", run(&feed, zxartFeed::MORE).empty() && (asked.size() == 1) && (asked[0].find("AddedDays=") != std::string::npos)
 		&& (kept(path).size() == 2501) && (kept(path).date > old.date));
 
+	// a list of some other day than today
+	auto keep = [&path](zxartList list, const std::string& date) {
+		list.date = date;
+		const std::string pack = zxart_pack(list.text());
+		QFile out(path);
+		out.open(QFile::WriteOnly);
+		out.write(pack.data(), (qint64)pack.size());
+	};
+	const std::string today = kept(path).date;
+	keep(kept(path), "2026-01-01");
+	siteNews = 5;
+	check("news a few short: taken, and asked for again", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == "2026-01-01"));
+	siteNewsRows = 0;
+	check("news with no rows", !run(&feed, zxartFeed::NEWS).empty() && (asked.size() == 3) && (kept(path).date == "2026-01-01"));
+	siteNews = siteNewsRows = 2;
+	keep(kept(path), "2099-01-01");
+	check("a list of a day to come", run(&feed, zxartFeed::NEWS).empty() && (asked[0].find("AddedDays=367;") != std::string::npos) && (kept(path).date == today));
+
+	siteTotal = 3000;
+	siteRows = 500;
+	check("anew, half of each page: the old one stays", !run(&feed, zxartFeed::AGAIN).empty() && (kept(path).size() == 2501));
+	siteRows = 1000;
+	siteSame = true;
+	check("anew, one page again and again: the old one stays", !run(&feed, zxartFeed::AGAIN).empty() && (kept(path).size() == 2501));
+	siteSame = false;
+	siteTotal = 2500;
+
 	siteEmpty = 2;
 	check("anew, empty pages: the old one stays", !run(&feed, zxartFeed::AGAIN).empty() && (asked.size() == 4) && (kept(path).size() == 2501));
 	siteEmpty = 0;
 	siteStop = 3;
-	check("anew, stopped: the old one stays", run(&feed, zxartFeed::AGAIN).empty() && (kept(path).size() == 2501) && (kept(path).part == ZXART_WHOLE));
+	check("anew, stopped: the old one stays", run(&feed, zxartFeed::AGAIN).empty() && (kept(path).size() == 2501) && (kept(path).part == ZXART_WHOLE) && feed.state().stopped);
 	siteTotal = 2400;
 	siteShort = true;
 	check("anew: what is gone is gone", run(&feed, zxartFeed::AGAIN).empty() && (asked.size() == 5) && (kept(path).size() == 2399));

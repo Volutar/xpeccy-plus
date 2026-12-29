@@ -515,19 +515,21 @@ void xLibWin::feedStart(int what, bool click) {
 
 void xLibWin::feedLook() {
 	const zxartFeed::xState st = feed.state();	// before take(): the last list is there once it is off
-	const bool end = !st.on && (idle() || !art());
-	if (idle() || !art()) {
+	const bool free = idle() || !art();		// the list may be changed now
+	if (free) {
 		std::unique_ptr<zxdbList> got = feed.take();
 		if (got && art()) replace(std::move(*got));
 		else if (got) lists[LIB_ZXART] = std::move(*got);
 	}
-	if (end) {
+	if (free && !st.on) {
 		feedTick.stop();
 		artLate = lib_str(st.error);
-		if (!art() || !feedAsked) {
-		} else if (!st.error.empty()) say(artLate);
-		else if (!list().empty() && !zxart_is_part(list()))
-			say(QString("The list is up to date: %0 programs").arg(QLocale(QLocale::English).toString(list().size())));
+		if (art() && feedAsked) {
+			if (!st.error.empty()) say(artLate);
+			else if (st.stopped) say("Canceled");
+			else if (!list().empty() && !zxart_is_part(list()))
+				say(QString("The list is up to date: %0 programs").arg(QLocale(QLocale::English).toString(list().size())));
+		}
 	}
 	if (art()) {
 		showDate();
@@ -699,6 +701,7 @@ int xLibWin::pickedId() {
 
 void xLibWin::entryPicked() {
 	artWait.stop();
+	if (artOpen) sayFound();		// another one picked: the first is not to be opened
 	artOpen = artShown = 0;
 	const QSignalBlocker quiet(tree);	// one pickScreen() for it all, at the end
 	files.clear();
@@ -879,6 +882,10 @@ void xLibWin::artGot(int id, const dlStatus& st) {
 	}
 	if (!art() || (id != pickedId())) {		// another one is waited for
 		if (art() && pickedId() && !artKnown.count(pickedId()) && isVisible()) artWait.start();
+		return;
+	}
+	if (st.state == DL_CANCEL) {		// left, and picked again before this came
+		if (isVisible()) artWait.start();
 		return;
 	}
 	const bool wanted = (artOpen == id);
