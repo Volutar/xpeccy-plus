@@ -31,7 +31,7 @@ class xLibModel;
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
-		void showWindow();
+		void showWindow(bool back = false);	// back: from a screen it had opened, as it was left
 		void sync();			// the settings may have changed
 		std::function<void(const QString& path)> open;	// the file is on the disk
 	protected:
@@ -76,6 +76,7 @@ class xLibWin : public QDialog {
 		bool feedAsked;			// by a click: what comes of it is said
 		QString artLate;		// the error it ended with
 		bool sized = false;		// the columns have their widths
+		bool keyed = false;		// a key pressed since it was shown
 		bool why;			// the line says why a file cannot be downloaded
 		QComboBox* boxSource;
 		QLineEdit* find;
@@ -127,6 +128,9 @@ class xLibWin : public QDialog {
 		void sayFound();
 		void busy(bool on);
 		bool idle() const {return !loading && scrOpen.isEmpty() && !artOpen;}	// nothing on its way to be opened
-		void openPicked();
+		void openPicked();		// the file selected
+		void openProgram();		// ...or the first one, if that is a screen
+		void openScreen(const QString& path);
+		void openFile(int num);
 		void downloaded(const dlStatus& st, const QString& path, int id);
 };

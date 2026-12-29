@@ -274,7 +274,7 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 	if (conKey(ev)) return;
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
 			&& (hotkey_for(hotkey_key(ev), ev->modifiers(), pckAct->isChecked(), nullptr) < 0)) {
-		viewEnd();
+		viewClose();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}

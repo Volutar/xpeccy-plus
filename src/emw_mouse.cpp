@@ -49,7 +49,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	blDrag = BLD_NONE;
 	if (scrView.on && (ev->button() == Qt::LeftButton)) {
 		pressTaken = true;
-		viewEnd();
+		viewClose();
 		scrView.clickAt = ev->timestamp();
 		clickResumed = true;		// its release is not the machine's
 		return;

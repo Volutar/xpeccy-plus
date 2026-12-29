@@ -311,14 +311,14 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 		else feedStart(zxartFeed::MORE, true);
 	});
 	connect(find, &QLineEdit::textChanged, this, &xLibWin::search);
-	connect(find, &QLineEdit::returnPressed, this, &xLibWin::openPicked);
+	connect(find, &QLineEdit::returnPressed, this, &xLibWin::openProgram);
 	for (QComboBox* box : {boxGroup, boxMachine})
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::search);
 	connect(view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &xLibWin::entryPicked);
 	// not activated: some desktops send it on a single click, and macOS not on Enter
 	view->installEventFilter(this);
 	tree->installEventFilter(this);
-	connect(view, &QTreeView::doubleClicked, this, &xLibWin::openPicked);
+	connect(view, &QTreeView::doubleClicked, this, &xLibWin::openProgram);
 	connect(tree, &QTreeWidget::itemDoubleClicked, this, &xLibWin::openPicked);
 	connect(btnPage, &QPushButton::clicked, this, [this]() {
 		const int id = pickedId();
@@ -816,7 +816,7 @@ void xLibWin::fetchScreen() {
 		showScreen();
 		const bool wanted = (scrOpen == want);
 		scrOpen.clear();
-		if (wanted) openPicked();
+		if (wanted) openScreen(want);
 		artLook();
 	});
 }
@@ -921,16 +921,43 @@ void xLibWin::artKeep(int id) {
 }
 
 void xLibWin::openPicked() {
-	if (loading || np_sync_refuse()) return;	// a session may be joined with the window open
-	const int num = tree->indexOfTopLevelItem(tree->currentItem());
 	if (art() && files.isEmpty() && pickedId() && !artKnown.count(pickedId())) {
+		if (loading || np_sync_refuse()) return;
 		artOpen = pickedId();
 		say("Asking ZXArt for the files");
 		artWait.stop();
 		artFetch();
 		return;
 	}
-	if ((num < 0) || (num >= files.size()) || !files[num].denied.empty()) return;
+	openFile(tree->indexOfTopLevelItem(tree->currentItem()));
+}
+
+void xLibWin::openProgram() {
+	const int row = tree->indexOfTopLevelItem(tree->currentItem());
+	int num = 0;
+	if ((row >= 0) && (row < files.size()) && files[row].screen)
+		while ((num < files.size()) && files[num].screen) num++;
+	else num = -1;
+	if ((num < 0) || (num >= files.size())) openPicked();	// a screen is all there is
+	else openFile(num);
+}
+
+void xLibWin::openScreen(const QString& path) {
+	for (int i = 0; i < files.size(); i++) {
+		if (lib_str(files[i].path) != path) continue;
+		openFile(i);
+		break;
+	}
+}
+
+void xLibWin::openFile(int num) {
+	if (loading || np_sync_refuse()) return;	// a session may be joined with the window open
+	if ((num < 0) || (num >= files.size())) return;
+	if (!files[num].denied.empty()) {
+		say(lib_str(files[num].denied));
+		why = true;
+		return;
+	}
 	const zxdbFile file = files[num];
 	const QString path = library_path(file.path);
 	if (path.isEmpty()) {
@@ -983,9 +1010,13 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path, int id) {
 bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 	if (ev->type() == QEvent::KeyPress) {
 		const int key = static_cast<QKeyEvent*>(ev)->key();
+		// the key that closed a screen, still held
+		if (!keyed && static_cast<QKeyEvent*>(ev)->isAutoRepeat()) return true;
+		keyed = true;
 		if ((obj == view) || (obj == tree)) {
 			if ((key == Qt::Key_Return) || (key == Qt::Key_Enter)) {
-				openPicked();
+				if (obj == view) openProgram();
+				else openPicked();
 				return true;
 			}
 		} else if (obj == find) switch (key) {
@@ -995,12 +1026,7 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 		}
 	}
 	if ((obj == labScr) && (ev->type() == QEvent::MouseButtonDblClick)) {
-		for (int i = 0; i < files.size(); i++) {
-			if (lib_str(files[i].path) != scrPath) continue;
-			tree->setCurrentItem(tree->topLevelItem(i));
-			openPicked();
-			break;
-		}
+		openScreen(scrPath);
 		return true;
 	}
 	return QDialog::eventFilter(obj, ev);
@@ -1015,7 +1041,8 @@ void xLibWin::sync() {
 	showScreen();
 }
 
-void xLibWin::showWindow() {
+void xLibWin::showWindow(bool back) {
+	keyed = !back;
 	sync();
 	place_window(this, QRect(conf.dbg.libpos, conf.dbg.libsiz), PW_CLIENT | ((conf.dbg.libpos == QPoint(-1, -1)) ? PW_NOPLACE : 0));
 	show();
@@ -1028,6 +1055,7 @@ void xLibWin::showWindow() {
 	if (!sized) columns();
 	sized = true;
 	enter();
+	if (back) return;
 	find->setFocus();
 	find->selectAll();
 }
