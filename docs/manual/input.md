@@ -291,10 +291,15 @@ into the keyboard.
 ```
 
 You set the machine's joystick interface on the **Machine** page of **Options**, in the
-**Input** group: **Joystick** is **None**, **Kempston 5-bit** or **Kempston 8-bit**. The 8-bit
+**Input** group: **Joystick 1** is **None**, **Kempston 5-bit** or **Kempston 8-bit**. The 8-bit
 one has three more fire buttons, **Fire 2** to **Fire 4**. The Scorpion ZS 256 and its Turbo+
 have only the 5-bit one: the joystick port on the board has no lines for **Fire 2** to
 **Fire 4**.
+
+**Joystick 2** is **None** or **Kempston (port 55)**: a second Kempston joystick with one fire
+button, for a second player. Most games do not read it: port 55 is for new programs written for
+two Kempston joysticks. The Profi and ZXM-Phoenix cannot have it, as their boards use this port
+themselves.
 
 The ZX Spectrum Next has two joystick ports of its own, for pads with up to eight buttons: see
 [On the ZX Spectrum Next](#on-the-zx-spectrum-next).
@@ -357,14 +362,16 @@ set it to D-input.
 | Joystick | Up, down, left, right, fire |
 |---|---|
 | **Kempston** | the Kempston interface |
+| **Kempston 2 (port 55)** | the second Kempston interface |
 | **Sinclair / Interface II** | keys 9, 8, 6, 7, 0 |
 | **Sinclair port 2 (left)** | keys 4, 3, 1, 2, 5 |
 | **Cursor/Protek/AGF** | keys 7, 6, 5, 8, 0 |
 | **QAOP** | keys Q, A, O, P, and Space or M for fire, picked in the list beside it |
 | **Custom** | keys you choose (Q, A, O, P and Space by default), shown after the name |
 
-Picking **Kempston** switches the machine's Kempston joystick on if it is off. The rows
-**Fire 2** to **Fire 4** are shown only when the machine has the 8-bit Kempston.
+Picking **Kempston** or **Kempston 2 (port 55)** switches that joystick on in the machine if it is
+off. The rows **Fire 2** to **Fire 4** are shown only for **Kempston**, when the machine has the
+8-bit one.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```
@@ -422,7 +429,8 @@ changes.
 
 The Next reads every button of a Mega Drive pad, so **Kempston** has twelve rows there: the
 directions, **Fire (B)**, **Fire 2 (C)**, **A**, **START**, **X**, **Y**, **Z** and **MODE**.
-Player 1 is the left joystick port and player 2 the right one.
+Player 1 is the left joystick port and player 2 the right one. **Kempston 2 (port 55)** is the
+right port for either player.
 
 The buttons go by the kind of gamepad:
 
