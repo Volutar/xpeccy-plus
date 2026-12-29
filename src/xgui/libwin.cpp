@@ -168,7 +168,7 @@ class xLibModel : public QAbstractTableModel {
 
 // ------------------------------------------------------------------ the window
 
-xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
+xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (library_dir() + "/zxart.txt.gz").toStdString()) {
 	setWindowTitle("Online Library");
 	setObjectName("libraryWin");
 	setWindowIcon(QIcon(":/images/search.png"));
@@ -491,12 +491,9 @@ void xLibWin::showSource() {
 void xLibWin::enter() {
 	if (art() && list().empty()) {
 		zxdbList got;
-		QFile file(library_zxart());
 		std::string bad;
-		if (file.open(QFile::ReadOnly)) {
-			const QByteArray data = file.readAll();
-			if (!got.load(data.constData(), (size_t)data.size(), &bad)) xlog(XLG_NET, XLL_WARN, "zxart: %s: %s", file.fileName().toUtf8().constData(), bad.c_str());
-		}
+		feed.read(&got, &bad);
+		if (!bad.empty()) xlog(XLG_NET, XLL_WARN, "zxart: %s", bad.c_str());
 		replace(std::move(got));
 		if (list().empty()) say(QString());
 	} else if (!art() && (list().empty() || fresh)) {

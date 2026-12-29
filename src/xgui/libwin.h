@@ -37,8 +37,8 @@ struct xLibAsk {
 // downloaded into the cache folder and opened. The search is local; the network sees the
 // requests for a file opened and, if they are shown, for the picked program's screen. Once a
 // week, as the window opens, it asks our GitHub if there is a newer list.
-// The other source is ZXArt (xcore/zxart.h): its list is downloaded from the site by a click,
-// what was added since once a day, and a program's files are asked for as it is picked.
+// The other source is ZXArt (xcore/zxart.h): what was added to its list since is asked for once a
+// day, all of it by a click, and a program's files as it is picked.
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);

@@ -1,5 +1,6 @@
 // ZXArt in the Online Library (src/xcore/zxart.cpp, zxartfeed.cpp): the site's answers read,
 // bad ones too, the list made and kept, and its download, over a site made up here.
+#include <QDate>
 #include <QFile>
 #include <QTemporaryDir>
 #include <atomic>
@@ -91,6 +92,13 @@ static zxdbList shown(const zxartList& list) {
 	return res;
 }
 
+static bool load(zxartList* list, const std::string& data) {
+	zxdbList was;
+	std::string err;
+	was.load(data.data(), data.size(), &err);
+	return list->load(was);
+}
+
 static std::vector<int> found(const zxdbList& list, const char* text) {
 	zxdbQuery query;
 	query.text = text;
@@ -128,16 +136,21 @@ static void answers() {
 	zxartList again;
 	list.part = ZXART_ALL;
 	list.start = 3000;
-	check("kept and read", again.load(zxdb_pack(list.text())) && (again.text() == list.text()) && (again.part == ZXART_ALL) && (again.start == 3000));
+	check("kept and read", load(&again, zxdb_pack(list.text())) && (again.text() == list.text()) && (again.part == ZXART_ALL) && (again.start == 3000));
 	list.part = ZXART_WHOLE;
-	check("a whole one", again.load(list.text()) && (again.part == ZXART_WHOLE) && !zxart_is_part(shown(list)));
+	check("a whole one", load(&again, list.text()) && (again.part == ZXART_WHOLE) && !zxart_is_part(shown(list)));
 	const std::string pack = zxdb_pack(list.text());
-	check("a list cut short", !again.load(pack.substr(0, pack.size() / 2)) && !again.size());
+	check("a list cut short", !load(&again, pack.substr(0, pack.size() / 2)) && !again.size());
 	add(&list, page(row(6) + "," + row(10), 2), 0, true);
 	check("news are last, the known in place", found(shown(list), "prog") == std::vector<int>({6, 5, 10}));
 	list.missed = 0;
 	check("news with nothing in them", (add(&list, page("", 5), 0, true) == -1) && !list.missed);
 	check("news a few short", (add(&list, page(row(11), 5), 0, true) == 5) && (list.missed == 4));
+	check("the days of the list and of its news", [&]() {
+		list.base = "2026-12-01";
+		return load(&again, zxdb_pack(list.text())) && (again.date == "2026-12-29") && (again.base == "2026-12-01") && (zxart_base(shown(again)) == "2026-12-01")
+			&& (zxdb_date(again.text().data(), again.text().size()) == "2026-12-29") && !zxart_is_part(shown(again));
+	}());
 	check("half a page", add(&list, page(row(5), 500)) == -1);
 }
 
@@ -188,14 +201,14 @@ static std::string run(zxartFeed* feed, int what) {
 static zxartList kept(const QString& path) {
 	zxartList res;
 	QFile file(path);
-	if (file.open(QFile::ReadOnly)) res.load(file.readAll().toStdString());
+	if (file.open(QFile::ReadOnly)) load(&res, file.readAll().toStdString());
 	return res;
 }
 
 static void feeds() {
 	QTemporaryDir dir;
 	const QString path = dir.path() + "/zxart.txt.gz";
-	zxartFeed feed(path.toStdString());
+	zxartFeed feed(path.toStdString(), std::string());
 	feed.pause = feed.wait = 1;
 
 	siteFail = 1000;
@@ -234,10 +247,15 @@ static void feeds() {
 	};
 	const std::string today = kept(path).date;
 	keep(kept(path), "2026-01-01");
-	siteNews = 5;
-	check("news a few short: taken, and asked for again", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == "2026-01-01"));
+	siteNews = 6;
+	check("news short: taken, and asked for again", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == "2026-01-01"));
 	siteNewsRows = 0;
 	check("news with no rows", !run(&feed, zxartFeed::NEWS).empty() && (asked.size() == 3) && (kept(path).date == "2026-01-01"));
+	siteNews = 1;
+	const std::string back = QDate::currentDate().addDays(-3).toString(Qt::ISODate).toStdString();
+	check("one the site never sends: only the last days are asked for again", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == back));
+	keep(kept(path), today);
+	check("...and the day does not go back", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == today));
 	siteNews = siteNewsRows = 2;
 	keep(kept(path), "2099-01-01");
 	check("a list of a day to come", run(&feed, zxartFeed::NEWS).empty() && (asked[0].find("AddedDays=367;") != std::string::npos) && (kept(path).date == today));
@@ -262,7 +280,7 @@ static void feeds() {
 
 	siteFeed = nullptr;
 	{
-		zxartFeed slow(path.toStdString());
+		zxartFeed slow(path.toStdString(), std::string());
 		slow.pause = 60000;
 		slow.start(zxartFeed::AGAIN);
 		std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -270,10 +288,60 @@ static void feeds() {
 	check("closed as it goes on", kept(path).size() == 2399);
 }
 
+// the list that comes with the program, and the user's own
+static void shipped() {
+	QTemporaryDir dir;
+	const QString own = dir.path() + "/own.gz", came = dir.path() + "/came.gz";
+	zxartFeed feed(own.toStdString(), came.toStdString());
+	feed.pause = feed.wait = 1;
+	auto put = [](const QString& path, int id, const std::string& date, const std::string& base, int part) {
+		zxartList list;
+		add(&list, page(row(id), 1));
+		list.date = date;
+		list.base = base;
+		list.part = part;
+		const std::string pack = zxdb_pack(list.text());
+		QFile out(path);
+		out.open(QFile::WriteOnly);
+		out.write(pack.data(), (qint64)pack.size());
+	};
+	auto shows = [&feed]() {
+		zxdbList list;
+		std::string err;
+		return (feed.read(&list, &err) && err.empty()) ? list.at(0).id : 0;
+	};
+	check("no list at all", shows() == 0);
+	put(came, 100, "2026-06-01", "", ZXART_WHOLE);
+	check("the one that came", shows() == 100);
+	put(own, 200, "2026-06-20", "", ZXART_ALL);
+	check("...before a part", shows() == 100);
+	put(own, 200, "2026-06-20", "2026-05-01", ZXART_WHOLE);
+	check("...before an older one with news", shows() == 100);
+	put(own, 200, "2026-06-20", "2026-06-01", ZXART_WHOLE);
+	check("the same one with news", shows() == 200);
+	put(own, 200, "2026-06-20", "", ZXART_WHOLE);
+	check("the own one downloaded later", shows() == 200);
+	QFile bad(own);
+	bad.open(QFile::WriteOnly);
+	bad.write("<html>");
+	bad.close();
+	check("the own one no good", shows() == 100);
+
+	QFile::remove(own);
+	siteNews = siteNewsRows = 2;
+	const QByteArray was = [&came]() {QFile file(came); file.open(QFile::ReadOnly); return file.readAll();}();
+	check("news to the one that came", run(&feed, zxartFeed::NEWS).empty() && (asked.size() == 1) && (kept(own).size() == 3)
+		&& (kept(own).date > "2026-06-01") && (kept(own).base == "2026-06-01") && (shows() != 0));
+	check("...which stays as it was", [&]() {QFile file(came); file.open(QFile::ReadOnly); return file.readAll() == was;}());
+	check("news again: the day of the whole list stays", run(&feed, zxartFeed::NEWS).empty() && (kept(own).base == "2026-06-01"));
+	check("anew: a day of its own", run(&feed, zxartFeed::AGAIN).empty() && (kept(own).size() == siteTotal - 1) && (kept(own).base == kept(own).date));
+}
+
 int main() {
 	answers();
 	files();
 	feeds();
+	shipped();
 	std::printf("%d failed\n", failures);
 	return failures ? 1 : 0;
 }

@@ -104,7 +104,7 @@ int zxartList::add(const std::string& json, int from, bool news, std::string* er
 	}
 	const QJsonArray rows = obj.value("responseData").toObject().value("zxProd").toArray();
 	const int lack = std::max(0, std::min(ZXART_PAGE, (int)total - from) - (int)rows.size());
-	if ((lack > ZXART_GAP) || (news && lack && rows.isEmpty())) {
+	if ((lack > ZXART_GAP) || (news && (lack > ZXART_LOST) && rows.isEmpty())) {
 		*err = "ZXArt sent only a part of the list";
 		return -1;
 	}
@@ -148,7 +148,7 @@ std::string zxartList::text() const {
 		const int cmp = a.key.compare(b.key);
 		return cmp ? (cmp < 0) : (a.id < b.id);
 	});
-	std::string res = "V\t1\t" + date + "\n";
+	std::string res = "V\t1\t" + date + ((base.empty() || (base == date)) ? "" : "\t" + base) + "\n";
 	if (part != ZXART_WHOLE) res += "Z\t" + std::to_string(part) + "\t" + std::to_string(start) + "\n";
 	for (size_t i = 0; i < sizeof(art_types) / sizeof(*art_types); i++)
 		res += "G\t" + std::to_string(i + 1) + "\t" + art_types[i].group + "\t" + art_types[i].name + "\n";
@@ -166,19 +166,18 @@ static size_t art_part(const std::string& text) {
 	return ((end != std::string::npos) && !text.compare(end + 1, 2, "Z\t")) ? end + 1 : std::string::npos;
 }
 
-bool zxartList::load(const std::string& data) {
+bool zxartList::load(const zxdbList& list) {
 	*this = zxartList();
-	zxdbList list;
-	std::string err;
-	if (!list.load(data.data(), data.size(), &err)) return false;
-	date = zxdb_date(data.data(), data.size());
+	const std::string& all = list.whole();
+	if (list.empty()) return false;
+	date = zxdb_date(all.data(), all.size());
 	if (date.empty()) return false;
+	base = zxart_base(list);
 	for (int i = 0; i < list.size(); i++) {
 		const zxdbEntry& ent = list.at(i);
 		progs[ent.id] = {ent.title, ent.publisher, ent.year, ent.genre, ent.votes};
 	}
 	part = ZXART_WHOLE;
-	const std::string& all = list.whole();
 	const size_t pos = art_part(all);
 	if (pos != std::string::npos) {
 		const char* at = all.c_str() + pos + 2;
@@ -192,6 +191,12 @@ bool zxartList::load(const std::string& data) {
 
 bool zxart_is_part(const zxdbList& list) {
 	return art_part(list.whole()) != std::string::npos;
+}
+
+// after the date in its line, if there was news since
+std::string zxart_base(const zxdbList& list) {
+	const std::string line = list.whole().substr(0, list.whole().find('\n'));
+	return (std::count(line.begin(), line.end(), '\t') == 3) ? line.substr(line.rfind('\t') + 1) : list.date();
 }
 
 // ------------------------------------------------------------------ addresses

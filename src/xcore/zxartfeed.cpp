@@ -16,6 +16,7 @@
 
 #define FEED_TRIES	3	// of a page
 #define FEED_FAR	365	// days asked for if the list has no day to count from
+#define FEED_BACK	3	// days the news go back if a few did not come
 #define FEED_SHOW	5	// the list so far is shown and kept every so many pages
 
 // a path for the user
@@ -26,6 +27,26 @@ static std::string feed_name(const std::string& path) {
 zxartFeed::~zxartFeed() {
 	halt = true;
 	if (worker.joinable()) worker.join();
+}
+
+// false: it is there and cannot be opened
+static bool feed_load(const std::string& path, zxdbList* list) {
+	QFile file(QString::fromStdString(path));
+	if (!file.exists()) return true;
+	if (!file.open(QFile::ReadOnly)) return false;
+	const QByteArray data = file.readAll();
+	std::string bad;
+	if (!list->load(data.constData(), (size_t)data.size(), &bad)) xlog(XLG_NET, XLL_WARN, "zxart: %s: %s", path.c_str(), bad.c_str());
+	return true;
+}
+
+bool zxartFeed::read(zxdbList* list, std::string* err) const {
+	zxdbList came;
+	*list = zxdbList();
+	if (!feed_load(file, list)) *err = "Cannot read " + feed_name(file);
+	feed_load(first, &came);
+	if (!came.empty() && (list->empty() || zxart_is_part(*list) || (zxart_base(*list) < zxart_base(came)))) *list = std::move(came);
+	return !list->empty();
 }
 
 void zxartFeed::start(int what) {
@@ -82,11 +103,14 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 	const bool news = (what == NEWS);
 	const QDate today = QDate::currentDate();
 	int days = 0, start = 0, made = 0, total = 0;
+	bool ahead = false;
+	auto day = [&today](int back) {return today.addDays(-back).toString(Qt::ISODate).toStdString();};
 	if (news) {
 		const QDate last = QDate::fromString(QString::fromStdString(list->date), Qt::ISODate);
 		// a day to come: the clock was ahead, and when the list was made is not known
 		const qint64 past = last.isValid() ? last.daysTo(today) : -1;
 		days = 2 + (int)((past < 0) ? FEED_FAR : past);		// the site's day may be another
+		ahead = (past < 0);
 	}
 	{
 		std::lock_guard<std::mutex> grd(lock);
@@ -136,7 +160,11 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 				list->start = 0;
 				return "ZXArt sent only a part of the list";
 			}
-			if (news && !list->missed) list->date = today.toString(Qt::ISODate).toStdString();	// else asked for again
+			if (news && (list->missed <= ZXART_LOST)) {		// with more, all of it is asked for again
+				const std::string upto = day(list->missed ? FEED_BACK : 0);
+				if (ahead || (upto > list->date)) list->date = upto;
+				if (list->base > list->date) list->base = list->date;
+			}
 			return std::string();
 		}
 		if ((what == MORE) && ((made % FEED_SHOW) == 1) && !publish(*list, &err)) return err;
@@ -147,12 +175,11 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 
 void zxartFeed::run(int what) {
 	zxartList list;
-	QFile was(QString::fromStdString(file));
 	std::string err;
-	if ((what != AGAIN) && was.exists()) {
-		if (was.open(QFile::ReadOnly)) list.load(was.readAll().toStdString());
-		else err = "Cannot read " + feed_name(file);	// another program may hold it: it is not to be written over
-		was.close();
+	if (what != AGAIN) {
+		zxdbList was;
+		read(&was, &err);	// an error: another program may hold it, and it is not to be written over
+		list.load(was);
 	}
 	// the news of no list, or of a part, would take the place of the one on the screen
 	if ((what == NEWS) && err.empty() && (list.part != ZXART_WHOLE)) err = "The list is no longer on the disk";
