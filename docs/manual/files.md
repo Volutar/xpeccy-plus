@@ -295,7 +295,7 @@ The first box of the window picks the source: ZXDB, described above, or
 source you used last.
 
 ZXArt's list does not come with Xpeccy+. The first time, click **Download list**: Xpeccy+ gets it
-from the site, about 2 MB in 2-3 minutes. Demos come first, and you can search and open them
+from the site, about 2 MB in 4 minutes. Demos come first, and you can search and open them
 while the rest is on its way. You can close the window too. If you click **Cancel** or quit
 Xpeccy+, **Continue** goes on from the same place.
 
