@@ -415,7 +415,7 @@ static const szxField fld_gs[] = {
 	FLDEND
 };
 
-// a NeoGS's ZX-DMA, a record of its own once it was used: a sum without it is as before
+// a NeoGS's ZX-DMA, a record of its own: a sum has it only once it was used, a file while it is looked for too
 static const szxField fld_gsdma[] = {
 	FLD(GSound, dmaMod),
 	FLD(GSound, dmaOn),

@@ -606,7 +606,7 @@ __attribute__((always_inline)) static inline int memrd_in(Computer* comp, int ad
 	return memrd_watched(comp, adr, m1, card);
 }
 
-// #0000-#3FFF while a NeoGS's DMA is looked for: apart, so the others pay a test for it
+// #0000-#3FFF while a NeoGS's DMA is looked for: kept apart, so other accesses pay only one test
 __attribute__((noinline)) static int memrd_low(Computer* comp, int adr, int m1) {
 	return memrd_in(comp, adr, m1, comp_gs_sync(comp));
 }

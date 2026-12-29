@@ -135,9 +135,8 @@ int gsWrite(GSound*, int, int);
 int gsRead(GSound*, int, int*);
 // ZX-DMA: the CPU run up to ns past the time given; then a byte for the host or from it
 void gs_dma_run(GSound*, int ns);
-// (more: right after another, the bus still held)
 int gs_dma_rd(GSound*);
-void gs_dma_wr(GSound*, int, int more);
+void gs_dma_wr(GSound*, int, int more);	// more: right after another, the bus still held
 void gs_dma_frame(GSound*);	// the host's frame ends
 void gs_dma_drop(GSound*);	// a file puts another program in: a card left with the DMA on is reset
 void gs_dma_clear(GSound*);	// as from the power
