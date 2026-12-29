@@ -160,8 +160,8 @@ quit.
 On the very first start Xpeccy+ does not check for updates, and `--no-update-check`
 skips the check for one run. The check sends a request to `api.github.com`, and for the
 list of changes one more to `raw.githubusercontent.com`. The requests carry only the
-emulator's version. With **Never** or `--no-update-check`, the weekly check for a newer list of
-the [Online Library](files.md#online-library) is off too.
+emulator's version. With **Never** or `--no-update-check`, the
+[Online Library](files.md#online-library) does not check for newer lists either.
 
 A build you made yourself, or one from a Linux distribution's package, checks for updates
 only if you turn the check on. It then offers the release page, not a file.

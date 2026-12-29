@@ -307,7 +307,7 @@ asks the site for the programs added since. **Update** asks at once. If you turn
 for updates of Xpeccy+ itself, only **Update** asks.
 
 Changes to older programs come with a new version of Xpeccy+. To get them sooner, click
-**Download again**: it downloads the whole list anew, 2.3 MB in about 4 minutes. You can use the
+**Download again**: it downloads the whole list anew, about 2 MB in 3 to 4 minutes. You can use the
 window meanwhile, or close it. If you stop the download, your list stays as it was, and the next
 time it starts from the beginning.
 
