@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <set>
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -265,10 +266,10 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 		*err = "ZXArt did not send the program's files";
 		return false;
 	}
-	static const QStringList pics = {".scr", ".png", ".gif", ".img", ".jpg", ".jpeg"};	// what lib_picture() reads
+	static const QStringList pics = {".scr", ".png", ".gif", ".img", ".jpg", ".jpeg"};	// what lib_picture() reads, the best first
 	std::vector<zxdbFile> last, denied;
-	zxdbFile screen;
-	int best = pics.size();
+	std::vector<std::vector<zxdbFile>> screens(pics.size());
+	std::set<int> seen;
 	for (const QJsonValue& one : obj.value("releases").toArray()) {
 		const QJsonObject rel = one.toObject();
 		const int id = art_num(rel.value("id"), 0x7fffffff);
@@ -276,11 +277,12 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 		for (const QJsonValue& shot : rel.value("screenshots").toArray()) {
 			const int num = art_num(shot.toObject().value("id"), 0x7fffffff);
 			const QString name = art_text(shot.toObject(), "fileName").replace('/', '_');
-			for (int i = 0; num && (i < best); i++) {
-				if (!name.endsWith(pics[i], Qt::CaseInsensitive)) continue;
-				best = i;
+			for (int i = 0; num && (i < pics.size()) && ((int)seen.size() < ZXART_FILES); i++) {
+				if (!name.endsWith(pics[i], Qt::CaseInsensitive) || !seen.insert(num).second) continue;
+				zxdbFile screen;
 				screen.path = "/zxart/screen/" + std::to_string(num) + "/" + name.toStdString();
 				screen.screen = true;
+				screens[i].push_back(screen);
 			}
 		}
 		if (files->size() + last.size() + denied.size() >= ZXART_FILES) continue;
@@ -311,6 +313,6 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 	}
 	files->insert(files->end(), last.begin(), last.end());
 	files->insert(files->end(), denied.begin(), denied.end());
-	if (screen.screen) files->push_back(screen);
+	for (const auto& kind : screens) files->insert(files->end(), kind.begin(), kind.end());
 	return true;
 }

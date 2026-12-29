@@ -54,7 +54,7 @@ std::string zxart_page_url(int part, int start, int days);
 std::string zxart_releases_url(int id);
 std::string zxart_page(int id);				// the program's page, for the browser
 
-// A program's files out of the site's answer, what can be opened first, then a screen.
+// A program's files out of the site's answer, what can be opened first, then its screens.
 // Their paths are ours, "/zxart/514822/name.zip" and "/zxart/screen/550408/name.scr": no
 // address in an answer is ever used. opens: whether we open a file of this name. false with
 // err set

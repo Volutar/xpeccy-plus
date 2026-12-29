@@ -258,7 +258,7 @@ Marcos Cruz, used with his permission. Sources and terms of every list:
 `library/zxdb.txt.gz`, the list that File > Online Library searches, is a database derived from
 [ZXDB](https://github.com/zxdb/ZXDB) and stays under the Open Database License 1.0, like ZXDB
 itself - see [`library/README.md`](library/README.md). It names programs and where their files are;
-the files and the loading screens come from [Spectrum Computing](https://spectrumcomputing.co.uk).
+the files and the screens come from [Spectrum Computing](https://spectrumcomputing.co.uk).
 
 The library's other source is [ZXArt](https://zxart.ee), used with its owner's permission.
 `library/zxart.txt.gz` is the list of its programs; the programs and their pictures come from the site.

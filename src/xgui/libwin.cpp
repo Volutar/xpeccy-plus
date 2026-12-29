@@ -36,6 +36,8 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 
 #define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
 #define LIB_TIP_WIDTH	270
+#define LIB_SIDE_GAP	6
+#define LIB_SIDE_LINES	3		// of the text under the screens, however many of those there are
 #define LIB_ASK_SLOW	5000		// ms a slow screen or answer may keep the next program's waiting
 
 // the newest list, made weekly by .github/workflows/library.yml; 1 is its format
@@ -61,6 +63,19 @@ static QString lib_tip(const QString& text) {
 		out << line;
 	}
 	return plainTip(out.join('\n'));
+}
+
+// as much of a text as there is room for, by words
+static QString lib_fit(const QString& text, const QFontMetrics& fm, const QSize& room) {
+	auto fits = [&](const QString& txt) {
+		return fm.boundingRect(QRect(0, 0, room.width(), 10000), Qt::AlignLeft | Qt::TextWordWrap, txt).height() <= room.height();
+	};
+	QString res = text;
+	for (int end = text.size(); !fits(res) && (end > 0);) {
+		end = text.lastIndexOf(' ', end - 1);
+		res = text.left(qMax(0, end)) + "...";
+	}
+	return res;
 }
 
 // for zxart_files()
@@ -241,20 +256,35 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	get->addWidget(btnGet, 0, Qt::AlignHCenter);
 	get->addStretch();
 
-	labEntry = new QLabel;
+	side = new QWidget;		// no layout: two screens would keep the window from getting lower
+	side->installEventFilter(this);
+	labEntry = new QLabel(side);
 	labEntry->setObjectName("libEntry");
 	labEntry->setTextFormat(Qt::PlainText);
 	labEntry->setWordWrap(true);
 	labEntry->setTextInteractionFlags(Qt::TextSelectableByMouse);
 	labEntry->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-	labEntry->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);	// it takes what the list leaves
-	labScr = new QLabel;
-	labScr->setObjectName("libScreen");
-	labScr->setAlignment(Qt::AlignCenter);
-	labScr->setFrameShape(QFrame::StyledPanel);
-	labScr->setFixedSize(256 + 2 * labScr->frameWidth(), 192 + 2 * labScr->frameWidth());
-	labScr->installEventFilter(this);
-	labEntry->setMinimumWidth(labScr->width());		// with the screen hidden too
+	panFlip = new QWidget(side);
+	labFlip = new QLabel;
+	labFlip->setObjectName("libFlipText");
+	labFlip->setAlignment(Qt::AlignCenter);
+	btnPrev = new QToolButton;
+	btnPrev->setObjectName("libPrev");
+	btnPrev->setArrowType(Qt::LeftArrow);
+	btnPrev->setToolTip("Previous screens");
+	btnNext = new QToolButton;
+	btnNext->setObjectName("libNext");
+	btnNext->setArrowType(Qt::RightArrow);
+	btnNext->setToolTip("Next screens");
+	QHBoxLayout* turn = new QHBoxLayout(panFlip);
+	turn->setContentsMargins(0, 0, 0, 0);
+	turn->addWidget(btnPrev);
+	turn->addWidget(labFlip, 1);
+	turn->addWidget(btnNext);
+	addShot();
+	const QSize shot = labScr[0].lab->size();
+	side->setFixedWidth(shot.width());
+	side->setMinimumHeight(shot.height() + 2 * LIB_SIDE_GAP + panFlip->sizeHint().height() + LIB_SIDE_LINES * labEntry->fontMetrics().lineSpacing());
 
 	tree = new QTreeWidget;
 	tree->setObjectName("libFiles");
@@ -266,6 +296,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	tree->setAllColumnsShowFocus(true);
 	tree->header()->setStretchLastSection(false);
 	tree->header()->setSectionResizeMode(LF_NAME, QHeaderView::Stretch);
+	tree->header()->setSectionResizeMode(LF_NOTE, QHeaderView::Stretch);
 	tree->setFixedHeight(tree->header()->sizeHint().height() + 6 * (tree->fontMetrics().height() + 4));
 
 	labLine = new QLabel;
@@ -277,6 +308,10 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	bar->setTextVisible(false);
 	bar->setFixedWidth(120);
 	bar->hide();
+	btnNews = new QPushButton(QIcon(":/images/arrow-circle-double.png"), "Update");
+	btnNews->setObjectName("libUpdate");
+	btnAgain = new QPushButton;
+	btnAgain->setObjectName("libAgain");
 	btnPage = new QPushButton("Web Page");
 	btnPage->setObjectName("libPage");
 	btnPage->setToolTip("Open the program's page in the browser");
@@ -286,9 +321,11 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	btnOpen = new QPushButton(QIcon(":/images/fileopen.png"), "Open");
 	btnOpen->setObjectName("libOpen");
 	QPushButton* btnClose = new QPushButton(QIcon(":/images/cancel.png"), "Close");
-	foreach(QPushButton* btn, QList<QPushButton*>() << btnPage << btnMap << btnOpen << btnClose)
+	foreach(QPushButton* btn, QList<QPushButton*>() << btnNews << btnAgain << btnPage << btnMap << btnOpen << btnClose)
 		btn->setAutoDefault(false);
 	QHBoxLayout* bottom = new QHBoxLayout;
+	bottom->addWidget(btnNews);
+	bottom->addWidget(btnAgain);
 	bottom->addWidget(labLine, 1);
 	bottom->addWidget(bar);
 	bottom->addWidget(btnPage);
@@ -299,9 +336,9 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	labFrom = new QLabel;
 	labFrom->setObjectName("libFrom");
 	labFrom->setMinimumWidth(1);		// a long error does not widen the window
-	chkScr = new QCheckBox("Show loading screens");
+	chkScr = new QCheckBox("Show screens");
 	chkScr->setObjectName("libScreens");
-	chkScr->setToolTip("Download the screen of the selected program");
+	chkScr->setToolTip("Download the screens of the selected program");
 	chkScr->setChecked(conf.dbg.libscr);
 	QHBoxLayout* last = new QHBoxLayout;
 	last->addWidget(labFrom, 1);
@@ -316,18 +353,17 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	feedBar->setSizePolicy(keep);
 	feedBar->hide();
 
-	QVBoxLayout* about = new QVBoxLayout;
-	about->addWidget(labScr);
-	about->addWidget(labEntry, 1);
+	QVBoxLayout* left = new QVBoxLayout;
+	left->addWidget(view, 1);
+	left->addWidget(panGet, 1);
+	left->addWidget(tree);
 	QHBoxLayout* mid = new QHBoxLayout;
-	mid->addWidget(view, 1);
-	mid->addWidget(panGet, 1);
-	mid->addLayout(about);
+	mid->addLayout(left, 1);
+	mid->addWidget(side);
 
 	QVBoxLayout* lay = new QVBoxLayout(this);
 	lay->addLayout(top);
 	lay->addLayout(mid, 1);
-	lay->addWidget(tree);
 	lay->addLayout(bottom);
 	lay->addLayout(last);
 	lay->addWidget(feedBar);
@@ -338,14 +374,14 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 		else feedStart(zxartFeed::MORE, true);
 	});
 	connect(find, &QLineEdit::textChanged, this, &xLibWin::search);
-	connect(find, &QLineEdit::returnPressed, this, &xLibWin::openProgram);
+	connect(find, &QLineEdit::returnPressed, this, &xLibWin::openPicked);
 	for (QComboBox* box : {boxGroup, boxMachine})
 		connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::search);
 	connect(view->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &xLibWin::entryPicked);
 	// not activated: some desktops send it on a single click, and macOS not on Enter
 	view->installEventFilter(this);
 	tree->installEventFilter(this);
-	connect(view, &QTreeView::doubleClicked, this, &xLibWin::openProgram);
+	connect(view, &QTreeView::doubleClicked, this, &xLibWin::openPicked);
 	connect(tree, &QTreeWidget::itemDoubleClicked, this, &xLibWin::openPicked);
 	connect(btnPage, &QPushButton::clicked, this, [this]() {
 		const int id = pickedId();
@@ -356,7 +392,9 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 		const std::string map = (num >= 0) ? list().map(num) : std::string();
 		if (!map.empty()) QDesktopServices::openUrl(QUrl(lib_str(zxdb_map(map))));
 	});
-	connect(tree, &QTreeWidget::currentItemChanged, this, &xLibWin::pickScreen);
+	connect(tree, &QTreeWidget::currentItemChanged, this, &xLibWin::filePicked);
+	connect(btnPrev, &QToolButton::clicked, this, [this]() {flip(-shotFit);});
+	connect(btnNext, &QToolButton::clicked, this, [this]() {flip(shotFit);});
 	connect(&askScr.wait, &QTimer::timeout, this, &xLibWin::fetchScreen);
 	connect(&askArt.wait, &QTimer::timeout, this, &xLibWin::artFetch);
 	feedTick.setInterval(200);
@@ -364,20 +402,22 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	connect(chkScr, &QCheckBox::toggled, this, [this](bool on) {
 		conf.dbg.libscr = on ? 1 : 0;
 		scrBad.clear();
-		showScreen();
+		showScreens();
+	});
+	connect(btnNews, &QPushButton::clicked, this, [this]() {
+		if (art() && zxart_is_part(list())) feedStart(zxartFeed::MORE, true);
+		else askNews(true);
+	});
+	connect(btnAgain, &QPushButton::clicked, this, [this]() {
+		if (feed.state().on) feed.stop();
+		else feedStart(zxartFeed::AGAIN, true);
 	});
 	connect(btnOpen, &QPushButton::clicked, this, [this]() {
 		if (loading) dl.cancel();
 		else openPicked();
 	});
 	connect(btnClose, &QPushButton::clicked, this, &QDialog::close);
-	connect(labFrom, &QLabel::linkActivated, this, [this](const QString& link) {
-		if (link == "update") askNews(true);
-		else if (link == "more") feedStart(zxartFeed::MORE, true);
-		else if (link == "again") feedStart(zxartFeed::AGAIN, true);
-		else if (link == "stop") feed.stop();
-		else QDesktopServices::openUrl(QUrl(link));
-	});
+	connect(labFrom, &QLabel::linkActivated, this, [](const QString& link) {QDesktopServices::openUrl(QUrl(link));});
 	showSource();
 }
 
@@ -387,19 +427,23 @@ void xLibWin::say(const QString& text) {
 	labLine->setText(line.replace(QDir::separator(), QString(QDir::separator()) + QChar(0x200b)));	// a path may wrap there
 }
 
+// ZXArt's has the room of two columns less
+void xLibWin::columnBy() {
+	view->header()->resizeSection(LC_PUBLISHER, view->fontMetrics().horizontalAdvance(art() ? "ZOSYA entertainment, Electric Dreams" : "Electric Dreams Ltd") + 14);
+}
+
 // The widths, on the first show: only then do the headers keep them
 void xLibWin::columns() {
 	const QFontMetrics fm = view->fontMetrics();
 	auto width = [&fm](const char* text, int gap = 14) {return fm.horizontalAdvance(text) + gap;};
 	QHeaderView* head = view->header();
 	head->resizeSection(LC_YEAR, width("Year", 28));
-	head->resizeSection(LC_PUBLISHER, width("Electric Dreams Ltd"));
+	columnBy();
 	head->resizeSection(LC_TYPE, width("Puzzle: Problem-Solving"));
 	head->resizeSection(LC_MACHINE, width("ZX Spectrum Next"));
 	head->resizeSection(LC_SCORE, width("Score", 28));
 	head = tree->header();
 	head->resizeSection(LF_RELEASE, width("Firebird Software Ltd, 1987"));
-	head->resizeSection(LF_NOTE, width("Cracked to bypass the lock"));
 	head->resizeSection(LF_SIZE, width("0000 KB"));
 }
 
@@ -423,6 +467,7 @@ void xLibWin::replace(zxdbList&& got) {
 	const int id = pickedId();
 	const int num = pickedFile();
 	const std::string file = (num >= 0) ? files[num].path : std::string();
+	const int at = shotAt;
 	const int top = view->verticalScrollBar()->value();
 	const bool seen = view->viewport()->rect().intersects(view->visualRect(view->currentIndex()));
 	const int column = list().empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
@@ -446,6 +491,7 @@ void xLibWin::replace(zxdbList&& got) {
 		if (seen || !art()) view->scrollTo(view->currentIndex());	// not from under the user's eyes
 		for (int i = 0; i < files.size(); i++)
 			if (files[i].path == file) tree->setCurrentItem(tree->topLevelItem(i));
+		flip(at);
 		return;
 	}
 	if (art() && !id) view->verticalScrollBar()->setValue(top);
@@ -456,7 +502,6 @@ void xLibWin::replace(zxdbList&& got) {
 void xLibWin::setSource(int num) {
 	if ((num < 0) || (num >= LIB_SOURCES) || (num == src)) return;
 	if (loading) dl.cancel();
-	scrOpen.clear();
 	artOpen = 0;
 	askScr.wait.stop();
 	askArt.wait.stop();
@@ -483,6 +528,8 @@ void xLibWin::showSource() {
 	btnPage->setIcon(QIcon(art() ? ":/images/zxart.png" : ":/images/spectrum-computing.png"));
 	view->setColumnHidden(LC_MACHINE, art());
 	view->setColumnHidden(LC_SCORE, art());
+	tree->setColumnHidden(LF_SIZE, art());		// the site does not say
+	columnBy();
 	showDate();
 	showGet();
 }
@@ -502,7 +549,7 @@ void xLibWin::enter() {
 		usable(true);
 		search();
 	} else {
-		showScreen();
+		showScreens();
 		artLook();
 	}
 	askNews(false);
@@ -558,8 +605,25 @@ void xLibWin::feedLook() {
 	}
 }
 
+// what the buttons of the list do now
+void xLibWin::showNews() {
+	const zxartFeed::xState st = feed.state();
+	const bool none = list().empty();		// panGet has a button of its own
+	const bool whole = st.on && !st.news;
+	btnNews->setVisible(!art() || !none);
+	btnNews->setText((art() && zxart_is_part(list())) ? "Continue" : "Update");
+	btnNews->setEnabled(!(art() ? st.on : asking));
+	btnNews->setToolTip(!art() ? "Check for a newer list" : zxart_is_part(list()) ? "Download the rest of the list" : "Ask the site for new programs");
+	btnAgain->setVisible(art() && !none && (whole || !zxart_is_part(list())));
+	btnAgain->setText(whole ? "Cancel" : "Download again");
+	btnAgain->setIcon(QIcon(whole ? ":/images/cancel.png" : ":/images/arrow-down.png"));
+	btnAgain->setEnabled(whole || !st.on);
+	btnAgain->setToolTip(whole ? QString() : "Download the whole list anew, about 4 minutes");
+}
+
 // where all this is from, and of what day
 void xLibWin::showDate() {
+	showNews();
 	const QDate date = QDate::fromString(lib_str(list().date()), Qt::ISODate);
 	if (art()) {
 		const zxartFeed::xState st = feed.state();
@@ -571,14 +635,13 @@ void xLibWin::showDate() {
 		} else if (st.on) {
 			text += st.demos ? ", downloading the demos" : ", downloading the list";
 			if (st.total) text += QString(": %0 of %1").arg(loc.toString(st.done), loc.toString(st.total));
-			text += " (<a href=\"stop\">Cancel</a>)";
 		} else if (list().empty()) {
 			text += bad;
 		} else if (zxart_is_part(list())) {
-			text += QString(", %0 programs so far (<a href=\"more\">Continue</a>%1)").arg(loc.toString(list().size()), bad);
+			text += QString(", %0 programs so far").arg(loc.toString(list().size())) + bad;
 		} else {
 			if (date.isValid()) text += " of " + loc.toString(date, "MMM d, yyyy");
-			text += " (<a href=\"update\">Update</a>, <a href=\"again\">Download again</a>" + bad + ")";
+			text += bad;
 		}
 		if (labFrom->text() != text) labFrom->setText(text);	// a link under the mouse stays one
 		// from the start for the demos, and again for all
@@ -591,7 +654,7 @@ void xLibWin::showDate() {
 	QString text = "Data: <a href=\"https://github.com/zxdb/ZXDB\">ZXDB</a>";
 	if (date.isValid()) text += " of " + QLocale(QLocale::English).toString(date, "MMM d, yyyy");
 	if (asking) text += " (checking...)";
-	else text += " (<a href=\"update\">Update</a>" + (late.isEmpty() ? QString() : ": " + late.toHtmlEscaped()) + ")";
+	else if (!late.isEmpty()) text += " (" + late.toHtmlEscaped() + ")";
 	labFrom->setText(text + ", files: <a href=\"https://spectrumcomputing.co.uk\">Spectrum Computing</a>");
 }
 
@@ -723,26 +786,26 @@ void xLibWin::entryPicked() {
 	askArt.wait.stop();
 	if (artOpen) sayFound();		// another one picked: the first is not to be opened
 	artOpen = artShown = 0;
-	const QSignalBlocker quiet(tree);	// one pickScreen() for it all, at the end
+	const QSignalBlocker quiet(tree);
 	files.clear();
-	scrFirst.clear();
+	shots.clear();
+	shotAt = 0;
 	tree->clear();
 	const int num = model->entry(view->currentIndex().row());
 	btnPage->setEnabled(num >= 0);
 	btnMap->setEnabled((num >= 0) && !list().map(num).empty());
-	if (num < 0) {
-		labEntry->clear();
-		labEntry->setToolTip(QString());
-	} else {
+	about.clear();
+	if (num >= 0) {
 		const zxdbEntry& ent = list().at(num);
-		QStringList about;
-		if (!ent.authors.empty()) about << "By " + lib_str(ent.authors);
-		if (!ent.aliases.empty()) about << "Also known as " + lib_str(ent.aliases).split('|').join(", ");
-		labEntry->setText(about.join(".\n"));
-		labEntry->setToolTip(lib_tip(labEntry->text()));
+		QStringList text;
+		if (!ent.authors.empty()) text << "By " + lib_str(ent.authors);
+		if (!ent.aliases.empty()) text << "Also known as " + lib_str(ent.aliases).split('|').join(", ");
+		about = text.join(".\n");
 		for (const zxdbFile& file : art() ? artList(ent.id) : list().files(num)) {
-			if (file.screen && scrFirst.isEmpty()) scrFirst = lib_str(file.path);
-			if (file.screen && !lib_is_scr(lib_str(file.path))) continue;	// the machine cannot show it
+			if (file.screen) {
+				shots << lib_str(file.path);
+				continue;
+			}
 			files.append(file);
 			QTreeWidgetItem* item = new QTreeWidgetItem(tree);
 			const QString name = lib_str(file.path);
@@ -764,18 +827,14 @@ void xLibWin::entryPicked() {
 		}
 		tree->setCurrentItem(tree->topLevelItem(0));
 	}
-	pickScreen();
+	labEntry->setToolTip(about.isEmpty() ? QString() : lib_tip(about));
+	filePicked();
+	askScr.wait.stop();
+	showScreens();
 }
 
-// the screen of the file picked, or the program's first
-void xLibWin::pickScreen() {
-	if (!scrOpen.isEmpty()) {		// another one picked: the first is not to be opened
-		scrOpen.clear();
-		sayFound();
-	}
+void xLibWin::filePicked() {
 	const int row = pickedFile();
-	const bool own = (row >= 0) && files[row].screen;
-	scrPath = own ? lib_str(files[row].path) : scrFirst;
 	const bool no = (row >= 0) && !files[row].denied.empty();
 	if (no && !loading) {
 		say(lib_str(files[row].denied));
@@ -784,7 +843,6 @@ void xLibWin::pickScreen() {
 		sayFound();
 	}
 	showOpen();
-	showScreen();
 }
 
 void xLibWin::showOpen() {
@@ -793,40 +851,104 @@ void xLibWin::showOpen() {
 	btnOpen->setEnabled((row >= 0) ? files[row].denied.empty() : (files.isEmpty() && artUnknown()));
 }
 
-// from the cache at once, else asked for if the pick stands
-void xLibWin::showScreen() {
-	askScr.wait.stop();
-	labScr->setVisible(conf.dbg.libscr);
-	labScr->clear();
-	labScr->setToolTip(QString());
-	if (!conf.dbg.libscr) return;
-	const QString path = library_path(scrPath.toUtf8().constData());
-	if (path.isEmpty()) {
-		if (!files.isEmpty() || (art() && pickedId() && !artUnknown())) labScr->setText("No screen");
-		return;
-	}
-	QFile file(path);
-	QImage img;
-	if (library_kept(path) && file.open(QFile::ReadOnly)) img = lib_picture(path, file.read(LIB_PIC_MAX));
-	if (!img.isNull()) {
-		if (img.size() != QSize(256, 192)) {
-			const qreal dpr = devicePixelRatioF();
-			img = img.scaled(QSize(256, 192) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-			img.setDevicePixelRatio(dpr);
-		}
-		labScr->setPixmap(QPixmap::fromImage(img));
-		if (lib_is_scr(path)) labScr->setToolTip("Double-click to open it in the machine");
-	} else if (scrBad.contains(scrPath)) {
-		labScr->setText("Screen not available");
-	} else {
-		askScr.wait.start();
-	}
+void xLibWin::addShot() {
+	QLabel* lab = new QLabel(side);
+	lab->setObjectName("libScreen");
+	lab->setAlignment(Qt::AlignCenter);
+	lab->setFrameShape(QFrame::StyledPanel);
+	lab->setFixedSize(256 + 2 * lab->frameWidth(), 192 + 2 * lab->frameWidth());
+	lab->installEventFilter(this);
+	labScr.push_back({lab, QString()});
 }
 
+int xLibWin::shotsShown() const {
+	return qBound(1, (int)shots.size(), shotFit);	// one with none: it says so
+}
+
+// As many screens as fit, then the text
+void xLibWin::placeSide() {
+	const int step = labScr[0].lab->height() + LIB_SIDE_GAP;
+	const int text = LIB_SIDE_LINES * labEntry->fontMetrics().lineSpacing();
+	const int turn = panFlip->sizeHint().height() + LIB_SIDE_GAP;
+	const int room = side->height() - text;
+	shotFit = qMax(1, room / step);
+	if (shots.size() > shotFit) shotFit = qMax(1, (room - turn) / step);
+	shotAt = qBound(0, shotAt, (int)shots.size() - shotsShown());
+	while ((int)labScr.size() < shotsShown()) addShot();
+	const bool on = conf.dbg.libscr;
+	int y = 0;
+	for (int i = 0; i < (int)labScr.size(); i++) {
+		const bool used = on && (i < shotsShown());
+		labScr[i].lab->move(0, y);
+		labScr[i].lab->setVisible(used);
+		if (used) y += step;
+	}
+	const bool more = on && (shots.size() > shotsShown());
+	panFlip->setVisible(more);
+	if (more) {
+		panFlip->setGeometry(0, y, side->width(), turn - LIB_SIDE_GAP);
+		y += turn;
+		const int last = shotAt + shotsShown();
+		labFlip->setText(((shotsShown() > 1) ? QString("%0-%1 of %2").arg(shotAt + 1) : QString("%1 of %2")).arg(last).arg(shots.size()));
+		btnPrev->setEnabled(shotAt > 0);
+		btnNext->setEnabled(last < shots.size());
+	}
+	const QRect under(0, y, side->width(), side->height() - y);
+	labEntry->setGeometry(under);
+	labEntry->setText(lib_fit(about, labEntry->fontMetrics(), under.size()));
+}
+
+void xLibWin::flip(int by) {
+	const int was = shotAt;
+	shotAt = qBound(0, shotAt + by, qMax(0, (int)shots.size() - shotsShown()));
+	if (shotAt != was) showScreens();
+}
+
+// from the cache at once, else asked for if the pick stands
+void xLibWin::showScreens() {
+	placeSide();
+	bool ask = false;
+	for (int i = 0; i < (int)labScr.size(); i++) {
+		xShot& shot = labScr[i];
+		const QString want = (conf.dbg.libscr && (shotAt + i < shots.size()) && (i < shotsShown())) ? shots[shotAt + i] : QString();
+		if (!want.isEmpty() && (shot.path == want)) continue;
+		shot.path.clear();
+		shot.lab->clear();
+		shot.lab->setToolTip(QString());
+		if (want.isEmpty()) {
+			if (!i && (!files.isEmpty() || (art() && pickedId() && !artUnknown()))) shot.lab->setText("No screen");
+			continue;
+		}
+		const QString path = library_path(want.toUtf8().constData());
+		QFile file(path);
+		QImage img;
+		if (library_kept(path) && file.open(QFile::ReadOnly)) img = lib_picture(path, file.read(LIB_PIC_MAX));
+		if (!img.isNull()) {
+			if (img.size() != QSize(256, 192)) {
+				const qreal dpr = devicePixelRatioF();
+				img = img.scaled(QSize(256, 192) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+				img.setDevicePixelRatio(dpr);
+			}
+			shot.path = want;
+			shot.lab->setPixmap(QPixmap::fromImage(img));
+			if (lib_is_scr(path)) shot.lab->setToolTip("Double-click to open it in the machine");
+		} else if (path.isEmpty() || scrBad.contains(want)) {
+			shot.lab->setText("Screen not available");
+		} else {
+			ask = true;
+		}
+	}
+	if (!ask) askScr.wait.stop();
+	else if (!askScr.wait.isActive()) askScr.wait.start();
+}
+
+// the first one shown and not had
 void xLibWin::fetchScreen() {
 	if (loading || !isVisible() || !conf.dbg.libscr) return;
-	const QString want = scrPath;
-	if (!askScr.take(want)) return;
+	QString want;
+	for (int i = 0; want.isEmpty() && (i < shotsShown()) && (shotAt + i < shots.size()); i++)
+		if ((labScr[i].path != shots[shotAt + i]) && !scrBad.contains(shots[shotAt + i])) want = shots[shotAt + i];
+	if (want.isEmpty() || !askScr.take(want)) return;
 	askScr.dl.toMemory(library_url(want.toUtf8().constData()), lib_is_scr(want) ? 15 : 60, lib_is_scr(want) ? SCR_SIZE : LIB_PIC_MAX);
 	dl_follow(this, &askScr.dl, NULL, NULL, [this, want](const dlStatus& st) {
 		askScr.path.clear();
@@ -834,10 +956,9 @@ void xLibWin::fetchScreen() {
 		const QString path = library_path(want.toUtf8().constData());
 		QString err;
 		if ((st.state != DL_CANCEL) && (lib_picture(path, scr).isNull() || !library_put(path, scr, &err))) scrBad.insert(want);
-		showScreen();
-		const bool wanted = (scrOpen == want);
-		scrOpen.clear();
-		if (wanted) openScreen(want);
+		const bool same = shots.contains(want);
+		showScreens();
+		if (same && askScr.wait.isActive()) fetchScreen();	// the program's next one: at once
 		artLook();
 	});
 }
@@ -915,7 +1036,7 @@ void xLibWin::artGot(int id, const dlStatus& st) {
 // on its way: the end of that one looks again
 void xLibWin::artLook() {
 	const int id = art() ? pickedId() : 0;
-	if (!id || (artShown == id) || loading || !scrOpen.isEmpty()) return;
+	if (!id || (artShown == id) || loading) return;
 	if (artUnknown()) {
 		if (isVisible()) askArt.wait.start();
 		return;
@@ -923,7 +1044,9 @@ void xLibWin::artLook() {
 	const int row = pickedFile();
 	const std::string path = (row >= 0) ? files[row].path : std::string();
 	const QString line = labLine->text();
+	const int at = shotAt;
 	entryPicked();
+	flip(at);
 	for (int i = 1; i < files.size(); i++)
 		if (files[i].path == path) tree->setCurrentItem(tree->topLevelItem(i));
 	if (!why) labLine->setText(line);
@@ -946,29 +1069,9 @@ void xLibWin::openPicked() {
 		artFetch();
 		return;
 	}
-	openFile(pickedFile());
-}
-
-void xLibWin::openProgram() {
-	const int row = pickedFile();
-	int num = row;
-	if ((row >= 0) && files[row].screen)
-		for (num = 0; (num < files.size()) && files[num].screen;) num++;
-	if ((num < 0) || (num >= files.size())) openPicked();	// a screen is all there is
-	else openFile(num);
-}
-
-void xLibWin::openScreen(const QString& path) {
-	for (int i = 0; i < files.size(); i++) {
-		if (lib_str(files[i].path) != path) continue;
-		openFile(i);
-		break;
-	}
-}
-
-void xLibWin::openFile(int num) {
+	const int num = pickedFile();
 	if (loading || np_sync_refuse()) return;	// a session may be joined with the window open
-	if ((num < 0) || (num >= files.size())) return;
+	if (num < 0) return;
 	if (!files[num].denied.empty()) {
 		say(lib_str(files[num].denied));
 		why = true;
@@ -984,20 +1087,13 @@ void xLibWin::openFile(int num) {
 		give(path, art() ? pickedId() : 0);
 		return;
 	}
-	const QString want = lib_str(file.path);
 	say(QString("Downloading %0").arg(QFileInfo(path).fileName()));
-	if (askScr.path == want) {
-		scrOpen = want;
-		return;
-	}
-	scrOpen.clear();		// this one instead
 	busy(true);
 	dl.toMemory(library_url(file.path), 0, LIB_FILE_MAX);
 	const int id = art() ? pickedId() : 0;		// another may be picked meanwhile
-	dl_follow(this, &dl, bar, NULL, [this, path, want, id](const dlStatus& st) {
+	dl_follow(this, &dl, bar, NULL, [this, path, id](const dlStatus& st) {
 		downloaded(st, path, id);
-		if (!library_kept(path)) scrBad.insert(want);
-		showScreen();		// it waited for this one
+		showScreens();		// they waited for this one
 		artLook();
 	}, file.size);
 }
@@ -1041,8 +1137,7 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 		const int key = static_cast<QKeyEvent*>(ev)->key();
 		if ((obj == view) || (obj == tree)) {
 			if ((key == Qt::Key_Return) || (key == Qt::Key_Enter)) {
-				if (obj == view) openProgram();
-				else openPicked();
+				openPicked();
 				return true;
 			}
 		} else if (obj == find) switch (key) {
@@ -1051,9 +1146,19 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 				return true;
 		}
 	}
-	if ((obj == labScr) && (ev->type() == QEvent::MouseButtonDblClick)) {
-		openScreen(scrPath);
+	if ((obj == side) && (ev->type() == QEvent::Resize)) {
+		showScreens();
+	} else if ((obj == side) && (ev->type() == QEvent::Wheel)) {
+		wheel += static_cast<QWheelEvent*>(ev)->angleDelta().y();
+		flip(-wheel / 120);
+		wheel %= 120;
 		return true;
+	} else if (ev->type() == QEvent::MouseButtonDblClick) {
+		for (const xShot& shot : labScr)
+			if ((obj == shot.lab) && lib_is_scr(shot.path) && !loading && !np_sync_refuse()) {
+				give(library_path(shot.path.toUtf8().constData()), art() ? pickedId() : 0);
+				return true;
+			}
 	}
 	return QDialog::eventFilter(obj, ev);
 }
@@ -1064,7 +1169,7 @@ void xLibWin::sync() {
 	const QSignalBlocker quiet(chkScr);
 	chkScr->setChecked(conf.dbg.libscr);
 	scrBad.clear();
-	showScreen();
+	showScreens();
 }
 
 void xLibWin::showWindow(bool back) {
@@ -1094,8 +1199,7 @@ void xLibWin::hideEvent(QHideEvent* ev) {
 	if (ev->spontaneous()) return;		// minimized
 	askScr.wait.stop();
 	askArt.wait.stop();
-	if (!scrOpen.isEmpty() || artOpen) sayFound();
-	scrOpen.clear();
+	if (artOpen) sayFound();
 	artOpen = 0;
 	if (loading) dl.cancel();
 }

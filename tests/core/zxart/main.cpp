@@ -168,14 +168,15 @@ static void files() {
 	auto rel = [](const std::string& body) {return "{\"releases\":[" + body + "]}";};
 	check("releases", zxart_files(rel("{\"id\":1,\"title\":\"Shop\",\"fileName\":\"\",\"isDownloadable\":false,\"prodLegalStatus\":\"insales\"},"
 		"{\"id\":514822,\"fileName\":\"un spoken#1.zip\",\"isDownloadable\":true,\"year\":2024,\"version\":\"1.1\",\"releaseType\":\"bugfix\",\"downloadUrl\":\"https://evil.example/x\","
-		"\"screenshots\":[{\"id\":7,\"fileName\":\"a.gif\"},{\"id\":8,\"fileName\":\"b.SCR\"},{\"id\":9,\"fileName\":\"c.png\"}]}"), opens, &got, &err) && (got.size() == 3));
-	if (got.size() != 3) return;
+		"\"screenshots\":[{\"id\":7,\"fileName\":\"a.gif\"},{\"id\":8,\"fileName\":\"b.SCR\"},{\"id\":9,\"fileName\":\"c.png\"},{\"id\":7,\"fileName\":\"a.gif\"}]}"), opens, &got, &err) && (got.size() == 5));
+	if (got.size() != 5) return;
 	check("what can be had first", got[0].denied.empty() && !got[1].denied.empty() && got[2].screen);
 	check("its text", (got[0].release == "2024") && (got[0].note == "Bug fix, version 1.1"));
 	check("our address, not the answer's", zxart_url(got[0].path) == "https://zxart.ee/releasefile/id:514822/un%20spoken%231.zip");
 	check("the .scr of the screens", zxart_url(got[2].path) == "https://zxart.ee/screenshot/id:8/b.SCR");
+	check("...first, each once", (got[3].path == "/zxart/screen/9/c.png") && (got[4].path == "/zxart/screen/7/a.gif") && got[4].screen);
 	check("a gigascreen before a JPEG", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.jpg\"},{\"id\":6,\"fileName\":\"6.img\"}]}"), opens, &got, &err)
-		&& (got.size() == 2) && (got[1].path == "/zxart/screen/6/6.img"));
+		&& (got.size() == 3) && (got[1].path == "/zxart/screen/6/6.img"));
 	check("a JPEG if there is nothing else", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.JPG\"},{\"id\":6,\"fileName\":\"b.s81\"}]}"), opens, &got, &err)
 		&& (got.size() == 2) && (got[1].path == "/zxart/screen/5/a.JPG"));
 	check("names that climb", zxart_files(rel("{\"id\":2,\"fileName\":\"../../../x.zip\",\"isDownloadable\":true},{\"id\":3,\"fileName\":\"..\",\"isDownloadable\":true}"), opens, &got, &err)

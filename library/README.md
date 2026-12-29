@@ -15,7 +15,7 @@ gets it from. The line that starts with `V` says which day's dump it was made fr
 
 The list has names, years, authors, file addresses and links to maps only. It has no programs
 or pictures in it: Xpeccy+ downloads a file from Spectrum Computing when you open it, and a
-program's loading screen when it is selected, unless you turn the screens off. Programs whose
+program's screens when it is selected, unless you turn the screens off. Programs whose
 owners do not allow downloads are not in the list.
 
 ## zxart.txt.gz
