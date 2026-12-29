@@ -8,7 +8,8 @@
 extern "C" {
 #endif
 
-// what a RUN of a missing "boot" does, but a disk with one BASIC program starts that
+// what a RUN of a missing "boot" does, but a disk with one BASIC program starts that (TDB_MENU: not
+// with Magic's memory on it, that gets the menu)
 enum {
 	TDB_OFF = 0,	// "No File(s)"
 	TDB_FILE,	// the boot file, as if the disk had it

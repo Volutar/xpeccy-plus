@@ -1,6 +1,7 @@
 #include "bootmenu.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -44,13 +45,20 @@ static const unsigned char bmFont[96][5] = {
 	{0x00,0x00,0x7f,0x00,0x00},{0x00,0x41,0x36,0x08,0x00},{0x10,0x08,0x08,0x10,0x08},{0x00,0x18,0x18,0x00,0x00},
 };
 
+// whose menu it is, in its corner: 3x5 letters, a digit a row, 4 the left dot
+#define BM_SIGN_W	27
+static const char* const bmSign[] = {"55255", "65644", "74647", "34443", "34443", "55222", "02720"};	// XPECCY+
+
 // dots
 #define BM_LETTER	6
 #define BM_ROW		10
 #define BM_COL		(8 * BM_LETTER + 12)
 #define BM_ROWS		14		// at most
 #define BM_COLS		4		// seen at once
-#define BM_TOP		19		// the list, under the title
+#define BM_LINE		14		// the line under the title
+#define BM_TOP		19		// the list
+#define BM_PREV		22		// the signs of more columns, from the right side
+#define BM_NEXT		14
 #define BM_SLIDE	7		// frames the cursor takes to the next file
 #define BM_HOLD		16		// frames before a key held repeats, and between
 #define BM_REPEAT	4
@@ -68,12 +76,12 @@ struct bmLook {
 	int x, y, w, h, k;	// the panel, dots; lines a dot takes
 	int sl, st;		// ...in the screen
 	int cx, cy, sx;		// the cursor and the scroll
-	int cur, first, grey;
+	int first, grey;
 	unsigned color;
 };
 
 static struct {
-	Computer* comp = nullptr;	// null: closed
+	std::atomic<Computer*> comp {nullptr};	// null: closed
 	unsigned gen = 0;		// the disk, and what has been written to it
 	unsigned writes = 0;
 	tdbFile list[128];
@@ -310,13 +318,28 @@ struct bmCanvas {
 			p[2] = p[6] = c.b;
 		}
 	}
-	void text(int x, int y, const char* s, int n, bmRgb c) const {
+	// picked: the color over the cursor, whose corner is cx, cy
+	void text(int x, int y, const char* s, int n, bmRgb c, bmRgb picked, int cx, int cy) const {
 		for (int i = 0; (i < n) && s[i]; i++, x += BM_LETTER) {
 			const int ch = (unsigned char)s[i];
 			const unsigned char* f = bmFont[((ch >= 32) && (ch < 127)) ? ch - 32 : 95];
 			for (int a = 0; a < 5; a++)
 				for (int b = 0; b < 8; b++)
-					if ((f[a] & (1 << b)) && (x + a >= x0) && (x + a < x1)) put(x + a, y + b, c);
+					if ((f[a] & (1 << b)) && (x + a >= x0) && (x + a < x1)) {
+						const bool on = (x + a >= cx) && (x + a < cx + BM_COL) && (y + b >= cy) && (y + b < cy + BM_ROW);
+						put(x + a, y + b, on ? picked : c);
+					}
+		}
+	}
+	void text(int x, int y, const char* s, int n, bmRgb c) const {
+		text(x, y, s, n, c, c, 0, 0);
+	}
+	void sign(int x, int y, bmRgb c) const {
+		for (const char* f : bmSign) {
+			for (int b = 0; b < 5; b++)
+				for (int a = 0; a < 3; a++)
+					if ((f[b] - '0') & (4 >> a)) put(x + a, y + b, c);
+			x += 4;
 		}
 	}
 };
@@ -325,7 +348,7 @@ static bmLook bm_now(Computer* comp) {
 	const Video* vid = comp->vid;
 	bmLook l;
 	l.w = bm.cols * BM_COL + 8;
-	l.h = bm.rows * BM_ROW + 24;
+	l.h = bm.rows * BM_ROW + 29;
 	l.k = vid->linedbl ? 2 : 1;
 	l.x = std::max(0, vid->bord.x + (vid->scrn.x - l.w) / 2);
 	l.y = std::max(0, vid->bord.y + (vid->scrn.y - l.h) / 2);
@@ -335,7 +358,6 @@ static bmLook bm_now(Computer* comp) {
 	l.sx = (int)lround(bm.sx);
 	l.cx = l.x + 4 + (int)lround(bm.x) - l.sx;
 	l.cy = l.y + BM_TOP + (int)lround(bm.y);
-	l.cur = bm.cur;
 	l.first = bm.first;
 	l.grey = greyScale;
 	l.color = conf.bootColor.rgb();
@@ -375,17 +397,18 @@ static void bm_draw(const bmLook& l) {
 	cv.x0 = x + 4;
 	cv.x1 = x + w - 4;
 	for (int i = x + 5; i < x + w - 5; i++)
-		cv.put(i, y + 14, bm_mix(panel, edge, 0.45));
+		cv.put(i, y + BM_LINE, bm_mix(panel, edge, 0.45));
+	cv.sign(x + w - 3 - BM_SIGN_W, y + ht - 8, edge);
 	cv.text(x + 10, y + 4, bm.title, (w - 14) / BM_LETTER, edge);
-	if (l.first > 0) cv.text(x + w - 22, y + 4, "<", 1, edge);
-	if (l.first + bm.cols < bm.total) cv.text(x + w - 14, y + 4, ">", 1, edge);
+	if (l.first > 0) cv.text(x + w - BM_PREV, y + 4, "<", 1, edge);
+	if (l.first + bm.cols < bm.total) cv.text(x + w - BM_NEXT, y + 4, ">", 1, edge);
 	for (int j = l.cy; j < l.cy + BM_ROW; j++)
 		for (int i = std::max(l.cx, cv.x0); i < std::min(l.cx + BM_COL, cv.x1); i++)
 			cv.put(i, j, bm_mix(cv.get(i, j), cursor, 0.9));
 	for (int i = 0; i < bm.n; i++) {
 		const int tx = x + 10 + (i / bm.rows) * BM_COL - l.sx;
 		if ((tx + BM_COL < x) || (tx > x + w)) continue;
-		cv.text(tx, y + BM_TOP + 1 + (i % bm.rows) * BM_ROW, (const char*)bm.list[i].name, 8, (i == l.cur) ? picked : ink);
+		cv.text(tx, y + BM_TOP + 1 + (i % bm.rows) * BM_ROW, (const char*)bm.list[i].name, 8, ink, picked, l.cx, l.cy);
 	}
 }
 
@@ -470,6 +493,45 @@ void bootmenu_open(Computer* comp) {
 	bm.at = 0;
 	bm.swaps = -1;
 	xlog(XLG_FILE, XLL_INFO, "TR-DOS disk with no boot: menu, %i files", bm.n);
+}
+
+// the columns seen, one on; the cursor stays in them
+static void bm_scroll(int by) {
+	bm.first = std::max(0, std::min(bm.first + by, bm.total - bm.cols));
+	const int col = bm.cur / bm.rows;
+	const int to = std::max(bm.first, std::min(col, bm.first + bm.cols - 1));
+	bm_go(bm.cur + (to - col) * bm.rows);
+}
+
+bool bootmenu_point(Computer* comp, int x, int y, int act, int steps) {
+	if (!bm.comp) return false;
+	emu_lock();
+	bool on = false;
+	int w = 0;
+	if ((bm.comp == comp) && bm_allowed(comp)) {
+		const bmLook l = bm_now(comp);
+		x -= l.x;
+		y -= l.y;
+		w = l.w;
+		on = (x >= 0) && (x < w) && (y >= 0) && (y < l.h);
+	}
+	if (on && !bm.done) {
+		const int col = (x - 4) / BM_COL, row = (y - BM_TOP) / BM_ROW;
+		int at = -1;
+		if ((x >= 4) && (col < bm.cols) && (y >= BM_TOP) && (row < bm.rows)) at = (bm.first + col) * bm.rows + row;
+		if (at >= bm.n) at = -1;
+		if (act == BMP_WHEEL) {
+			if (steps) bm_go(bm.cur + steps);
+		} else if (at >= 0) {
+			if (at != bm.cur) bm_go(at);
+			if (act == BMP_CLICK) bm.done = BM_PICK;
+		} else if ((act == BMP_CLICK) && (y <= BM_LINE)) {
+			if (x >= w - BM_NEXT - 1) bm_scroll(1);
+			else if (x >= w - BM_PREV - 4) bm_scroll(-1);
+		}
+	}
+	emu_unlock();
+	return on;
 }
 
 int bootmenu_play(Computer* comp, bool each) {

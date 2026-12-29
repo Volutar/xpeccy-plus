@@ -47,12 +47,25 @@
   code files alone: 2: ok
   left with none: 0: ok
   one program: no menu: 1: ok
+    with code files, no menu: 2: ok
+  B@: held, listed: 2: ok
+  @B: held, listed: 2: ok
+  +B: held, listed: 2: ok
+  @: held, listed: 1: ok
+  +: held, listed: 1: ok
+  a program and Magic's: the program: 1: ok
+    in a session, no menu: 1: ok
+    with a boot file, no menu: 1: ok
+    a TR-DOS with no way to a menu: the boot file: 77: ok
   an empty disk: no menu: ok
   a session: the built-in boot: 99: ok
   recorded: ok
     played to its end: ok
 == magic-trdos.rom
   saved, one file listed: 3: ok
+    held: ok
+    goes on: ok
+  saved, one file listed: 2: ok
     held: ok
     goes on: ok
 == run-trdos504t.rom
@@ -104,12 +117,25 @@
   code files alone: 2: ok
   left with none: 0: ok
   one program: no menu: 1: ok
+    with code files, no menu: 2: ok
+  B@: held, listed: 2: ok
+  @B: held, listed: 2: ok
+  +B: held, listed: 2: ok
+  @: held, listed: 1: ok
+  +: held, listed: 1: ok
+  a program and Magic's: the program: 1: ok
+    in a session, no menu: 1: ok
+    with a boot file, no menu: 1: ok
+    a TR-DOS with no way to a menu: the boot file: 77: ok
   an empty disk: no menu: ok
   a session: the built-in boot: 99: ok
   recorded: ok
     played to its end: ok
 == magic-trdos504t.rom
   saved, one file listed: 3: ok
+    held: ok
+    goes on: ok
+  saved, one file listed: 2: ok
     held: ok
     goes on: ok
 == show-trdos.rom

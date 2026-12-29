@@ -31,6 +31,7 @@ static int failures;
 static int asked;		// #18A4 was reached: TR-DOS looked for a file by its name
 static const char* romdir;
 static const char* dosrom;
+static int otherLine;	// a TR-DOS that runs its line by other bytes: SET 3,(IY+1) as SET 3,(IY+1),A
 static char hob[4096];
 
 static void check(const char* name, int ok) {
@@ -58,6 +59,14 @@ static Computer* machine(void) {
 		}
 		n += (int)fread(comp->mem->romData + n, 1, MEM_512K - n, f);
 		fclose(f);
+	}
+	if (otherLine) {
+		static const unsigned char set[] = {0xfd, 0xcb, 0x01, 0xde, 0x18};
+		unsigned char* p = comp->mem->romData + n - 0x4000 + 0x027e;
+		int i = 0;
+		while ((i < 0x40) && memcmp(p + i, set, sizeof(set))) i++;
+		if (i < 0x40) p[i + 3] = 0xdf;
+		else failures++;
 	}
 	memSetSize(comp->mem, MEM_128K, n);
 	difSetHW(comp->dif, DIF_BDI);
@@ -581,24 +590,52 @@ static void add_code(Floppy* flp, const char* name, int val) {
 	if (diskCreateFile(flp, f, data, 256) != ERR_OK) failures++;
 }
 
-// RUN on a disk of these: B a program, C code; each one's number its place from 1
-static Computer* menu(const char* ext, int session) {
+// what Magic's memory looks like in a catalog; it cannot be gone on from
+static void add_magic(Floppy* flp, const char* name) {
+	static unsigned char data[0xc0 * 256];
+	TRFile f = diskMakeDescriptor(name, 'C', 16384, 0xc000);
+	f.slen = 0xc0;
+	if (diskCreateFile(flp, f, data, sizeof(data)) != ERR_OK) failures++;
+}
+
+// RUN on a disk of these: B a program, C code, @ Magic's memory, + that with a name added; each
+// one's number its place from 1
+static Computer* menu_kind(const char* ext, int session, int kind) {
 	Computer* comp = machine();
 	Floppy* flp = disk(comp);
 	for (int i = 0; ext[i]; i++) {
 		char fn[9];
 		sprintf(fn, "file%d", i + 1);
 		if (ext[i] == 'C') add_code(flp, fn, i + 1);
+		else if (ext[i] == '@') add_magic(flp, "@");
+		else if (ext[i] == '+') add_magic(flp, "@name");
 		else add_file(flp, fn, ext[i], i + 1);
 	}
 	run_frames(comp, 40);
 	tdb_kind = TDB_OFF;
 	at_dos(comp);
-	tdb_kind = TDB_MENU;
+	tdb_kind = kind;
 	tdb_session = session ? always : NULL;
 	memWr(comp->mem, MARK, 0);
 	type(comp, "r");
 	return comp;
+}
+
+static Computer* menu(const char* ext, int session) {
+	return menu_kind(ext, session, TDB_MENU);
+}
+
+// Magic's files cannot be started but from the menu
+static void beside_magic(const char* ext, int files) {
+	Computer* comp = menu(ext, 0);
+	tdbFile list[128];
+	int n = tdb_files(comp->dif->fdc->flp, list, 0);
+	int magics = 0;
+	for (int i = 0; i < n; i++) magics += list[i].magic ? 1 : 0;
+	char name[32];
+	snprintf(name, sizeof(name), "%s: held, listed", ext);
+	is(name, (tdb_held(comp) && !mark(comp) && (magics == 1)) ? n : -1, files);
+	compDestroy(comp);
 }
 
 static int picked(const char* ext, int all, int file) {
@@ -648,6 +685,27 @@ static void menus(void) {
 	comp = menu("B", 0);
 	is("one program: no menu", mark(comp), 1);
 	compDestroy(comp);
+	comp = menu("CBC", 0);
+	is("  with code files, no menu", mark(comp), 2);
+	compDestroy(comp);
+	beside_magic("B@", 2);
+	beside_magic("@B", 2);
+	beside_magic("+B", 2);
+	beside_magic("@", 1);
+	beside_magic("+", 1);
+	is("a program and Magic's: the program", picked("B@", 0, 0), 1);
+	comp = menu("B@", 1);
+	is("  in a session, no menu", mark(comp), 1);
+	tdb_session = NULL;
+	compDestroy(comp);
+	comp = menu_kind("B@", 0, TDB_FILE);
+	is("  with a boot file, no menu", mark(comp), 1);
+	compDestroy(comp);
+	otherLine = 1;
+	comp = menu("B@", 0);
+	is("  a TR-DOS with no way to a menu: the boot file", mark(comp), BOOT);
+	compDestroy(comp);
+	otherLine = 0;
 	comp = menu("", 0);
 	check("an empty disk: no menu", !tdb_held(comp) && !comp->dif->bootAsk);
 	compDestroy(comp);
@@ -707,13 +765,12 @@ static void recorded(void) {
 }
 
 // The Magic button saves a running program, and the menu has it going on
-static void magic(void) {
-	printf("== magic-%s\n", dosrom);
+static void magic(int programs) {
 	static const unsigned char code[] = {0xf3, 0x21, MARK & 0xff, MARK >> 8, 0x34, 0x18, 0xfd};	// INC (MARK) forever
 	Computer* comp = machine();
 	Floppy* flp = disk(comp);
 	add_file(flp, "one", 'B', 1);
-	add_file(flp, "two", 'B', 2);
+	if (programs > 1) add_file(flp, "two", 'B', 2);
 	run_frames(comp, 40);
 	tdb_kind = TDB_OFF;
 	at_dos(comp);
@@ -732,7 +789,7 @@ static void magic(void) {
 	type(comp, "r");
 	tdbFile list[128];
 	int n = tdb_files(flp, list, 0);
-	is("saved, one file listed", n, 3);
+	is("saved, one file listed", n, programs + 1);
 	check("  held", tdb_held(comp));
 	for (int i = 0; i < n; i++)
 		if (list[i].magic) tdb_pick(comp, &list[i]);
@@ -828,7 +885,9 @@ int main(int ac, char** av) {
 		lines();
 		menus();
 		recorded();
-		magic();
+		printf("== magic-%s\n", dosrom);
+		magic(2);
+		magic(1);
 	}
 	dosrom = roms[0];
 	show();

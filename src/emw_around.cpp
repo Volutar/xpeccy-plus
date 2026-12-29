@@ -779,17 +779,18 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform2f(aroundDraw.loc("u_backHex"), backHex ? hexW : 0.0f, backHex ? GLfloat(3 * BEZEL_HEX_ROWS) : 0.0f);
 	glUniform1i(aroundDraw.loc("u_backRun"), (backHex && backRun) ? 1 : 0);
 	glUniform1f(aroundDraw.loc("u_backTime"), GLfloat(backClock));
-	// a bent screen: the look's CURVE, CURVEX, CURVEY, eased in from 2.5 to 3.5 pixels a dot
-	float bx = 0.0f;
-	float by = 0.0f;
+	const QPointF bend = glassBend(ph);
+	glUniform2f(aroundDraw.loc("u_bend"), GLfloat(bend.x()), GLfloat(bend.y()));
+}
+
+// A bent screen, across and down: the look's CURVE, CURVEX, CURVEY, eased in from 2.5 to 3.5
+// pixels a dot. ph: the picture's height, pixels
+QPointF MainWin::glassBend(int ph) {
 	const float curve = chain.drawnParam("CURVE");
-	if ((curve > 0.0f) && (chainFrame.dots.height() > 0)) {
-		const double t = qBound(0.0, ph / double(chainFrame.dots.height()) - 2.5, 1.0);
-		const double k = curve * t * t * (3.0 - 2.0 * t);
-		bx = float(k * chain.drawnParam("CURVEX", 1.0f));
-		by = float(k * chain.drawnParam("CURVEY", 1.0f));
-	}
-	glUniform2f(aroundDraw.loc("u_bend"), bx, by);
+	if ((curve <= 0.0f) || (chainFrame.dots.height() <= 0)) return QPointF();
+	const double t = qBound(0.0, ph / double(chainFrame.dots.height()) - 2.5, 1.0);
+	const double k = curve * t * t * (3.0 - 2.0 * t);
+	return QPointF(k * chain.drawnParam("CURVEX", 1.0f), k * chain.drawnParam("CURVEY", 1.0f));
 }
 
 // The radius of the screen's round corners, pixels: a chain's parameter named CORNER is
