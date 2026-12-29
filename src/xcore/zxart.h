@@ -18,27 +18,30 @@
 #define ZXART_MAX	(8u << 20)	// an answer unpacked; one is 270 KB
 #define ZXART_REL_MAX	(1 << 20)	// a program's releases; most are under 10 KB
 
+enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};	// the parts of the download; the last: it is done
+
 // The list as it is made: answers go in, zxdbList's text comes out
 class zxartList {
 	public:
 		bool load(const std::string& data);	// the file kept; false and empty for a bad one
-		// The programs of an answer that begins at place from, in the site's order by rating; news:
-		// of one that has no such order. The number the site has in total, or -1 with err set
+		// Takes in one page of programs. from is how many come before it, in the site's order by
+		// rating. news: a page of what was added; a new program goes last, a known one keeps its
+		// place. Returns how many the site has in all pages, or -1 with err set
 		int add(const std::string& json, int from, bool news, std::string* err);
 		std::string text() const;
 		int size() const {return (int)progs.size();}
 		std::string date;	// of the day its download began, or of the last news
-		int part = 0;		// where the download goes on: demos, all; ZXART_WHOLE once it is done
+		int part = ZXART_DEMOS;	// where the download goes on
 		int start = 0;
 		int missed = 0;		// programs the answers counted and did not have
 	private:
 		struct xProg {
 			std::string title, groups;
-			int year, genre, rank;
+			int year, genre;
+			int rank;	// higher is better; written as the votes, which zxdbList sorts by
 		};
 		std::unordered_map<int, xProg> progs;
 };
-enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};
 
 // a list kept before its download was through
 bool zxart_is_part(const zxdbList& list);
@@ -58,7 +61,11 @@ std::string zxart_url(const std::string& path);		// such a path on the site, emp
 // The list's download, on a thread of its own: a page at a time, with a pause between two
 class zxartFeed {
 	public:
-		enum {MORE = 0, NEWS, AGAIN};	// on from where it stopped; added since, to a whole list only; all of it anew
+		enum {
+			MORE = 0,	// on from where it stopped; NEWS if nothing is left
+			NEWS,		// what was added since, to a whole list only
+			AGAIN,		// all of it anew; the old list stays until the new one is whole
+		};
 		struct xState {
 			bool on = false;
 			bool news = false;	// only what was added

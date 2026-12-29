@@ -7,8 +7,9 @@
 #include "zxdb.h"
 
 // The online library on this disk: which list is read, and the files downloaded, kept in
-// library_cache() (xcore.h) under their paths on the server. No window here: File > Online
-// Library uses it, and so do the cheats. A path of the list is zxdbFile.path.
+// library_cache() (xcore.h) under their paths in the list, zxdbFile.path: Spectrum Computing's
+// own, or ours for ZXArt's (zxart.h). No window here: File > Online Library uses it, and so do
+// the cheats.
 
 enum {LIB_ZXDB = 0, LIB_ZXART, LIB_SOURCES};	// conf.dbg.libsrc
 

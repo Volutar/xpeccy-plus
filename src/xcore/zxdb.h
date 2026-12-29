@@ -9,7 +9,7 @@
 #include <vector>
 
 struct zxdbFile {
-	std::string path;	// on the server, "/pub/sinclair/games/e/Elite.tzx.zip"
+	std::string path;	// on the server, "/pub/sinclair/games/e/Elite.tzx.zip"; ZXArt's: zxart_files()
 	long size = 0;		// packed, 0 when not known
 	std::string release;	// "The Hit Squad, 1988"; empty for the first release
 	std::string note;

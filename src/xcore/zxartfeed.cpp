@@ -16,7 +16,7 @@
 
 #define FEED_TRIES	3	// of a page
 #define FEED_FAR	365	// days asked for if the list has no day to count from
-#define FEED_SHOW	5	// pages to a newer list on the screen and on the disk
+#define FEED_SHOW	5	// the list so far is shown and kept every so many pages
 
 // a path for the user
 static std::string feed_name(const std::string& path) {
@@ -134,7 +134,7 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 			if (!news && (list->size() < total - total / 100)) {	// some pages came twice, or are of something else
 				list->part = ZXART_ALL;
 				list->start = 0;
-				return "ZXArt gave only a part of the list";
+				return "ZXArt sent only a part of the list";
 			}
 			if (news && !list->missed) list->date = today.toString(Qt::ISODate).toStdString();	// else asked for again
 			return std::string();

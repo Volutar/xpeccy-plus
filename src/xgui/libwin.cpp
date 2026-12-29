@@ -181,7 +181,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	boxSource->addItem("ZXDB");		// LIB_* order
 	boxSource->addItem("ZXArt");
 	boxSource->setCurrentIndex(src);
-	boxSource->setToolTip("Where the programs are from");
+	boxSource->setToolTip("Choose where to search");
 	find = new QLineEdit;
 	find->setObjectName("libFind");
 	find->setClearButtonEnabled(true);
@@ -233,7 +233,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	btnGet = new QPushButton;
 	btnGet->setObjectName("libGet");
 	btnGet->setAutoDefault(false);
-	btnGet->setStyleSheet("QPushButton {min-width: 160px; min-height: 28px;}");	// larger than the others; a style's own sheet has a size too
+	btnGet->setStyleSheet("QPushButton {min-width: 160px; min-height: 28px;}");	// not setMinimumSize(): our styles override it
 	QVBoxLayout* get = new QVBoxLayout(panGet);
 	get->addStretch();
 	get->addWidget(labGet);
@@ -520,7 +520,7 @@ void xLibWin::showGet() {
 	const bool on = feed.state().on;
 	labGet->setText(on ? "Downloading the list. The first programs will be here in a few seconds."
 		: "The list of ZXArt's programs is not on this computer yet.\n"
-		"Xpeccy+ downloads it from zxart.ee once: 2.3 MB, about 4 minutes.\n"
+		"The download from zxart.ee is 2.3 MB and takes about 4 minutes.\n"
 		"Demos come first, and you can use the window meanwhile.");
 	btnGet->setText(on ? "Cancel" : "Download list");
 	btnGet->setIcon(QIcon(on ? ":/images/cancel.png" : ":/images/arrow-down.png"));
@@ -693,7 +693,7 @@ void xLibWin::search() {
 	if (found.empty()) {
 		entryPicked();
 		say(!art() ? "Nothing found. Programs whose owners do not allow downloads are not listed."
-			: zxart_is_part(list()) ? "Nothing found in the part of the list that is here." : "Nothing found.");
+			: zxart_is_part(list()) ? "Nothing found in the downloaded part of the list." : "Nothing found.");
 		return;
 	}
 	// nothing looked for yet: nothing picked, so no screen is asked for either
@@ -763,7 +763,7 @@ void xLibWin::entryPicked() {
 			if (files.isEmpty()) new QTreeWidgetItem(tree, QStringList("Asking ZXArt for the files..."));
 			askArt.wait.start();
 		} else if (art() && files.isEmpty()) {
-			new QTreeWidgetItem(tree, QStringList("ZXArt has no files of it"));
+			new QTreeWidgetItem(tree, QStringList("The program has no files"));
 		}
 		tree->setCurrentItem(tree->topLevelItem(0));
 	}
@@ -902,7 +902,7 @@ void xLibWin::artGot(int id, const dlStatus& st) {
 		if (had) return;		// those kept will do
 		const QSignalBlocker quiet(tree);
 		tree->clear();
-		new QTreeWidgetItem(tree, QStringList("The files are not known"));
+		new QTreeWidgetItem(tree, QStringList("Cannot get the files"));
 		if (!loading) say(lib_str(bad));
 		return;
 	}

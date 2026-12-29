@@ -99,13 +99,13 @@ int zxartList::add(const std::string& json, int from, bool news, std::string* er
 	const QJsonValue count = obj.value("totalAmount");
 	const double total = count.toDouble(-1);
 	if ((obj.value("responseStatus").toString() != "success") || !count.isDouble() || (total < 0) || (total > ZXART_ROWS)) {
-		*err = "ZXArt did not give the list";
+		*err = "ZXArt did not send the list";
 		return -1;
 	}
 	const QJsonArray rows = obj.value("responseData").toObject().value("zxProd").toArray();
 	const int lack = std::max(0, std::min(ZXART_PAGE, (int)total - from) - (int)rows.size());
 	if ((lack > ZXART_GAP) || (news && lack && rows.isEmpty())) {
-		*err = "ZXArt gave only a part of the list";
+		*err = "ZXArt sent only a part of the list";
 		return -1;
 	}
 	missed += lack;
@@ -247,9 +247,9 @@ static bool art_foreign(const QJsonObject& rel, bool (*opens)(const std::string&
 }
 
 static QString art_reason(const QString& status) {
-	if (status == "insales") return "On sale: the site does not give it out";
+	if (status == "insales") return "It is on sale and cannot be downloaded";
 	if (status.startsWith("forbidden")) return "Its owner does not allow downloads";
-	return "The site does not give it out";
+	return "The site does not offer it";
 }
 
 bool zxart_files(const std::string& json, bool (*opens)(const std::string& name), std::vector<zxdbFile>* files, std::string* err) {
@@ -257,7 +257,7 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 	QJsonObject obj;
 	if (!art_object(json, &obj, err)) return false;
 	if (!obj.value("releases").isArray()) {
-		*err = "ZXArt did not give the program's files";
+		*err = "ZXArt did not send the program's files";
 		return false;
 	}
 	static const QStringList pics = {".scr", ".png", ".gif", ".img", ".jpg", ".jpeg"};	// what lib_picture() reads
