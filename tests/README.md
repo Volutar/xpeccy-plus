@@ -98,11 +98,12 @@ Label imports and expressions also have an optional Qt test, built against the p
 own readers and evaluator. It covers the Next's 8K pages, MMU changes, physical watches,
 save/reload and the existing 16K format. `watches-check` beside it covers which game has which
 of the Watcher's lists, and `single-check` which command lines hand their files to the copy
-already running. `libpic-check` reads the Online Library's pictures, good and bad files:
+already running. `libpic-check` reads the Online Library's pictures, good and bad files, and
+`zxart-check` its other source: ZXArt's answers, bad ones too, and the download of its list:
 
 ```
 cmake -S tests -B build/out/tests-qt -DXPECCY_QT_TESTS=ON -DQTVERSION=6 -DCMAKE_PREFIX_PATH=<Qt prefix> -DSDL2_INCLUDE_DIR=<SDL2 include>
-cmake --build build/out/tests-qt --target labels-check watches-check single-check libpic-check
+cmake --build build/out/tests-qt --target labels-check watches-check single-check libpic-check zxart-check
 ctest --test-dir build/out/tests-qt --output-on-failure
 ```
 

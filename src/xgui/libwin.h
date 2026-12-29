@@ -13,20 +13,36 @@
 #include <QTreeView>
 #include <QTreeWidget>
 #include <functional>
+#include <map>
 
 #include "../xcore/download.h"
+#include "../xcore/library.h"
+#include "../xcore/zxart.h"
 #include "../xcore/zxdb.h"
 
 class xLibModel;
+
+// What the window asks for by itself for the program picked: once the pick has stood a moment,
+// one at a time
+struct xLibAsk {
+	xDownload dl;
+	QString path;		// the one on its way, empty for none
+	QElapsedTimer since;
+	QTimer wait;
+	xLibAsk() {wait.setSingleShot(true); wait.setInterval(500);}
+	bool take(const QString& next);	// next may go; false: one is on, and its end looks again
+};
 
 // File > Online Library: a program found in ZXDB's list (xcore/zxdb.h), one of its files
 // downloaded into the cache folder and opened. The search is local; the network sees the
 // requests for a file opened and, if they are shown, for the picked program's screen. Once a
 // week, as the window opens, it asks our GitHub if there is a newer list.
+// The other source is ZXArt (xcore/zxart.h): its list is downloaded from the site by a click,
+// what was added since once a day, and a program's files are asked for as it is picked.
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
-		void showWindow();
+		void showWindow(bool back = false);	// back: from a screen it had opened, as it was left
 		void sync();			// the settings may have changed
 		std::function<void(const QString& path)> open;	// the file is on the disk
 	protected:
@@ -35,46 +51,84 @@ class xLibWin : public QDialog {
 		void moveEvent(QMoveEvent*);
 		void resizeEvent(QResizeEvent*);
 	private:
-		zxdbList list;
+		int src;			// LIB_ZXDB..
+		zxdbList lists[LIB_SOURCES];
+		zxdbList& list() {return lists[src];}
+		bool art() const {return src == LIB_ZXART;}
 		QList<zxdbFile> files;		// of the entry picked, a row of the tree each
 		QString scrFirst;		// the entry's own screen: a .scr, or a picture with no row
 		xDownload dl;
 		bool loading;			// a download is on
-		xDownload dlScr;		// the screen's, one at a time
-		QString scrAsked;		// the one on its way, empty for none
-		QElapsedTimer scrSince;		// ...and since when
+		xLibAsk askScr;			// the screen
 		QString scrOpen;		// a screen to open once it is had: Open came before it
 		QString scrPath;		// the screen to show, as the list has it; empty for none
 		QSet<QString> scrBad;		// not had since the window came: not asked for again
-		QTimer scrWait;			// the pick has to stand a moment
 		xDownload dlNews;		// a newer list: its date first, then the list
 		bool asking;			// that is on
 		bool asked;			// by a click on Update: what comes of it is said
 		QString late;			// what came of it while the line was a download's
 		bool fresh;			// a newer one is on the disk, not read yet
+		struct artProg {
+			QByteArray json;	// the site's answer
+			std::vector<zxdbFile> files;
+		};
+		std::map<int, artProg> artKnown;	// ZXArt's programs picked since the start
+		xLibAsk askArt;			// the files of one
+		int artOpen;			// one to open once its files are known
+		int artShown;			// the one whose files the tree has as the site gave them
+		zxartFeed feed;			// ZXArt's list
+		QTimer feedTick;		// looks at it while it is on
+		bool feedAsked;			// by a click: what comes of it is said
+		QString artLate;		// the error it ended with
+		bool sized = false;		// the columns have their widths
+		bool held = false;		// back from a screen: the key that closed it may be held still
+		QElapsedTimer backAt;		// ...and the click may be a double one
+		bool why;			// the line says why a file cannot be downloaded
+		QComboBox* boxSource;
 		QLineEdit* find;
 		QComboBox* boxGroup;
 		QComboBox* boxMachine;
 		QTreeView* view;
+		QWidget* panGet;		// in place of the list while there is none
+		QLabel* labGet;
+		QPushButton* btnGet;
 		xLibModel* model;
 		QLabel* labEntry;
 		QTreeWidget* tree;
 		QLabel* labLine;
 		QProgressBar* bar;
+		QProgressBar* feedBar;		// ZXArt's list on its way
 		QLabel* labScr;
 		QLabel* labFrom;
 		QCheckBox* chkScr;
 		QPushButton* btnPage;
 		QPushButton* btnMap;
 		QPushButton* btnOpen;
+		void setSource(int num);
+		void showSource();
+		void enter();
 		void read();
+		void replace(zxdbList&& got);
 		void columns();
 		void showDate();
 		void askNews(bool click);
 		void gotNews(const dlStatus& st);
 		void gotList(const dlStatus& st, const std::string& date, const std::string& sha);
 		void endNews(const QString& text, bool bad);
+		void feedStart(int what, bool click);
+		void feedLook();
+		void showGet();
 		void search();
+		void usable(bool on);
+		int pickedId();
+		int pickedFile() const;		// a row of files, -1 for none
+		bool artUnknown();		// the program picked is one ZXArt was not asked about yet
+		std::vector<zxdbFile> artList(int id);
+		void artFetch();
+		void artGot(int id, const dlStatus& st);
+		void artLook();
+		void artKeep(int id);
+		void showOpen();
 		void entryPicked();
 		void pickScreen();
 		void showScreen();
@@ -82,7 +136,11 @@ class xLibWin : public QDialog {
 		void say(const QString& text);
 		void sayFound();
 		void busy(bool on);
-		bool idle() const {return !loading && scrOpen.isEmpty();}	// nothing on its way to be opened
-		void openPicked();
-		void downloaded(const dlStatus& st, const QString& path);
+		bool idle() const {return !loading && scrOpen.isEmpty() && !artOpen;}	// nothing on its way to be opened
+		void openPicked();		// the file selected
+		void openProgram();		// ...or the first one, if that is a screen
+		void openScreen(const QString& path);
+		void openFile(int num);
+		void give(const QString& path, int id);	// on the disk now
+		void downloaded(const dlStatus& st, const QString& path, int id);
 };

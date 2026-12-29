@@ -150,6 +150,7 @@ struct xScrView {
 	bool on = false;
 	std::atomic<bool> shown{false};	// drawn once: what the machine does now ends it
 	bool waiting = false;		// at start-up: for the machine's first frame, which sets it up
+	bool lib = false;		// from the Online Library: it comes back as the user closes the view
 	QByteArray data;		// scr_read's
 	QByteArray under;		// the machine's frame it covers, put back as it ends
 	int underSwaps = -1;		// its bufSwaps, for its marks (frame_mix_back)
@@ -353,7 +354,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void padWinShow();
 		void padWinModal();
 		void cheatWinShow();
-		void libWinShow();
+		void libWinShow(bool back = false);
 		void doDebug();
 		void updateWindow();
 		void applyOnTop();
@@ -362,6 +363,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// the machine put back at once: open (false: said why), end (the machine goes on)
 		bool viewOpen(const QString& path);
 		void viewEnd();
+		void viewClose();		// by the user
 		void pause(bool, int);
 		bool inputResume();
 		void tapStateChanged(int,int);
@@ -735,6 +737,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xPadWin* pads();
 		xCheatWin* cheatWin;
 		xLibWin* libWin = nullptr;	// built on first use
+		QString libScreen;		// a screen it has given to open
 		QMenu* turboMenu;
 		QMenu* shdMenu;
 		QMenu* keyMenu;

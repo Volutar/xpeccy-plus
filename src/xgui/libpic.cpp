@@ -3,13 +3,15 @@
 #include <QBuffer>
 #include <QImageReader>
 #include <QtEndian>
+#include <cmath>
 #include <vector>
 #include <zlib.h>
 
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../xcore/library.h"
 
-#define PIC_PNG_SIDE	2048	// the largest in the list are 1920x1080
+#define PIC_SIDE	2048	// the largest in the list are 1920x1080
+#define PIC_JPG_SCANS	32	// a progressive one has about 10; each goes over the whole picture
 #define PIC_GIF_SIDE	1024	// ...and 500x375
 
 static QImage lib_screen(const QByteArray& scr) {
@@ -22,6 +24,29 @@ static QImage lib_screen(const QByteArray& scr) {
 			const int col = ink ? atr : (atr >> 3);
 			const int lev = (atr & 0x40) ? 255 : 205;
 			line[x] = qRgb((col & 2) ? lev : 0, (col & 4) ? lev : 0, (col & 1) ? lev : 0);
+		}
+	}
+	return img;
+}
+
+// two screens shown in turn, mixed as the eye does: by light, not by value
+static QImage lib_giga(const QByteArray& data) {
+	QImage img = lib_screen(data.left(SCR_SIZE));
+	const QImage other = lib_screen(data.mid(SCR_SIZE));
+	auto mix = [](int a, int b) {
+		return (a == b) ? a : qRound(std::pow((std::pow(a, 2.2) + std::pow(b, 2.2)) / 2, 1 / 2.2));
+	};
+	int mixed[3][3];
+	static const int levels[] = {0, 205, 255};
+	for (int i = 0; i < 9; i++) mixed[i / 3][i % 3] = mix(levels[i / 3], levels[i % 3]);
+	auto level = [](int val) {return (val > 205) ? 2 : (val ? 1 : 0);};
+	for (int y = 0; y < img.height(); y++) {
+		QRgb* line = reinterpret_cast<QRgb*>(img.scanLine(y));
+		const QRgb* with = reinterpret_cast<const QRgb*>(other.constScanLine(y));
+		for (int x = 0; x < img.width(); x++) {
+			line[x] = qRgb(mixed[level(qRed(line[x]))][level(qRed(with[x]))],
+				mixed[level(qGreen(line[x]))][level(qGreen(with[x]))],
+				mixed[level(qBlue(line[x]))][level(qBlue(with[x]))]);
 		}
 	}
 	return img;
@@ -62,7 +87,7 @@ static QByteArray png_plain(const QByteArray& data, QSize* size) {
 			if (len != 13) return QByteArray();
 			const quint32 wid = qFromBigEndian<quint32>(data.constData() + pos + 8);
 			const quint32 hei = qFromBigEndian<quint32>(data.constData() + pos + 12);
-			if (!wid || !hei || (wid > PIC_PNG_SIDE) || (hei > PIC_PNG_SIDE)) return QByteArray();
+			if (!wid || !hei || (wid > PIC_SIDE) || (hei > PIC_SIDE)) return QByteArray();
 			*size = QSize(wid, hei);
 		}
 		const bool trns = (type == "tRNS") && !clear && packed.isEmpty();
@@ -76,16 +101,65 @@ static QByteArray png_plain(const QByteArray& data, QSize* size) {
 	return QByteArray();
 }
 
-static QImage png_picture(const QByteArray& data) {
-	QSize size;
-	QByteArray plain = png_plain(data, &size);
+// by Qt: plain is what png_plain() or jpeg_plain() made of the file
+static QImage pic_read(QByteArray plain, const char* format, const QSize& size) {
 	if (plain.isEmpty()) return QImage();
 	QBuffer buf(&plain);
 	buf.open(QIODevice::ReadOnly);
-	QImageReader rd(&buf, "png");
+	QImageReader rd(&buf, format);
 	rd.setAutoDetectImageFormat(false);	// else any plugin may take the file, SVG's too
 	const QImage img = rd.read();
 	return (img.size() == size) ? img : QImage();
+}
+
+static QImage png_picture(const QByteArray& data) {
+	QSize size;
+	const QByteArray plain = png_plain(data, &size);
+	return pic_read(plain, "png", size);
+}
+
+// As png_plain(): no profiles, camera data or texts, a known size, and not scan after scan
+static QByteArray jpeg_plain(const QByteArray& data, QSize* size) {
+	auto byte = [&data](qint64 pos) {return int((unsigned char)data[int(pos)]);};
+	QByteArray res = data.left(2);
+	int scans = 0;
+	qint64 pos = 2;
+	while (pos + 4 <= data.size()) {
+		if (byte(pos) != 0xff) return QByteArray();
+		const int mark = byte(pos + 1);
+		if (mark == 0xff) {		// a filler
+			pos++;
+			continue;
+		}
+		const qint64 len = 2 + ((byte(pos + 2) << 8) | byte(pos + 3));
+		if ((len < 4) || (pos + len > data.size())) return QByteArray();
+		const bool frame = (mark >= 0xc0) && (mark <= 0xc2);
+		if (frame) {
+			if (!size->isEmpty() || (len < 10)) return QByteArray();
+			*size = QSize((byte(pos + 7) << 8) | byte(pos + 8), (byte(pos + 5) << 8) | byte(pos + 6));
+			if (size->isEmpty() || (size->width() > PIC_SIDE) || (size->height() > PIC_SIDE)) return QByteArray();
+		}
+		// the tables, the restart interval, JFIF's and Adobe's marks: how the colors are kept
+		if (frame || (mark == 0xc4) || (mark == 0xda) || (mark == 0xdb) || (mark == 0xdd) || (mark == 0xe0) || (mark == 0xee))
+			res += data.mid(int(pos), int(len));
+		else if (((mark < 0xe0) || (mark > 0xef)) && (mark != 0xfe))
+			return QByteArray();
+		pos += len;
+		if (mark != 0xda) continue;
+		if (size->isEmpty() || (++scans > PIC_JPG_SCANS)) return QByteArray();
+		const qint64 from = pos;
+		while ((pos + 1 < data.size()) && ((byte(pos) != 0xff) || !byte(pos + 1) || ((byte(pos + 1) & 0xf8) == 0xd0))) pos++;
+		res += data.mid(int(from), int(pos - from));
+		while ((pos + 1 < data.size()) && (byte(pos + 1) == 0xff)) pos++;
+		if ((pos + 1 < data.size()) && (byte(pos + 1) == 0xd9)) return res + QByteArray("\xff\xd9", 2);
+	}
+	return QByteArray();
+}
+
+static QImage jpeg_picture(const QByteArray& data) {
+	QSize size;
+	const QByteArray plain = jpeg_plain(data, &size);
+	return pic_read(plain, "jpeg", size);
 }
 
 // A GIF's first frame, read here: Qt's plugin is not in every build, and it unpacks all the
@@ -203,6 +277,8 @@ static QImage gif_picture(const QByteArray& data) {
 
 QImage lib_picture(const QString& path, const QByteArray& data) {
 	if (lib_is_scr(path)) return (data.size() == SCR_SIZE) ? lib_screen(data) : QImage();
+	if (lib_is_giga(path, data.size())) return lib_giga(data);
+	if (data.startsWith("\xff\xd8\xff")) return jpeg_picture(data);
 	if (data.startsWith("\x89PNG\r\n\x1a\n")) return png_picture(data);
 	if (data.startsWith("GIF87a") || data.startsWith("GIF89a")) return gif_picture(data);
 	return QImage();

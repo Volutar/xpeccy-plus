@@ -3596,6 +3596,7 @@ void MainWin::handNext() {
 	handFrom = one.from;
 	openMedia(one.path, FG_ALL, one.drv, (one.run < 0) ? conf.autorun : one.run);
 	handBusy = false;
+	if (one.path == libScreen) libScreen.clear();	// not shown: refused, or the Debugger took it
 	if (mountPath.isEmpty()) handFrom.clear();
 }
 
@@ -6076,6 +6077,8 @@ bool MainWin::viewOpen(const QString& path) {
 	}
 	viewEnd();
 	scrView.on = true;
+	scrView.lib = (path == libScreen);
+	libScreen.clear();
 	scrView.data = data;
 	scrView.pal = pal;
 	scrView.phase = 0;
@@ -6093,7 +6096,7 @@ void MainWin::viewStart() {
 	QTimer::singleShot(0, this, [this]() {
 		if (!scrView.on) return;
 		if (!viewDraw()) {
-			viewEnd();
+			viewClose();
 			xlog(XLG_FILE, XLL_WARN, "view: the machine cannot draw a frame now");
 			setMessage(" the screen cannot be shown now ");
 			return;
@@ -6107,6 +6110,7 @@ void MainWin::viewStart() {
 void MainWin::viewEnd() {
 	if (!scrView.on) return;
 	scrView.on = false;
+	scrView.lib = false;
 	scrView.shown = false;
 	scrView.waiting = false;
 	scrView.flash->stop();
@@ -6126,6 +6130,12 @@ void MainWin::viewEnd() {
 	scrView.under.clear();
 	pause(false, PR_VIEW);
 	stxtMaskOn();		// turned on during the view, and still paused
+}
+
+void MainWin::viewClose() {
+	const bool back = scrView.lib;
+	viewEnd();
+	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key or the click is done with
 }
 
 void MainWin::onPrfChange() {
@@ -6352,18 +6362,20 @@ void MainWin::cheatWinShow() {
 }
 
 // what it downloads is opened as a file handed over by another start: once nothing is in the way
-void MainWin::libWinShow() {
+void MainWin::libWinShow(bool back) {
 	if (np_sync_refuse()) return;
+	scrView.lib = false;
 	if (!libWin) {
 		libWin = new xLibWin(this);
 		addSatellite(libWin);
 		libWin->open = [this](const QString& path) {
+			libScreen = lib_is_scr(path) ? path : QString();
 			xSingleArgs args;
 			args.files.append(qMakePair(0, path));
 			handOver(args);
 		};
 	}
-	libWin->showWindow();
+	libWin->showWindow(back);
 }
 
 // Looked up on a thread of its own, in files on this computer: nothing is asked for on the

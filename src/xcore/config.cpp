@@ -69,6 +69,7 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 
 const char* stxt_name[] = {"no", "auto", "always", NULL};	// STXT_* order
 const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
+const char* library_name[] = {"zxdb", "zxart", NULL};	// LIB_* order
 const char* boot_name[] = {"off", "file", "menu", NULL};	// TDB_* order
 const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
@@ -699,8 +700,10 @@ bool saveConfig() {
 	fprintf(cfile, "next.window = %i:%i:%i:%i\n",conf.dbg.nxpos.x(),conf.dbg.nxpos.y(),conf.dbg.nxsiz.width(),conf.dbg.nxsiz.height());
 	fprintf(cfile, "cheats.window = %i:%i:%i:%i\n",conf.dbg.cheatpos.x(),conf.dbg.cheatpos.y(),conf.dbg.cheatsiz.width(),conf.dbg.cheatsiz.height());
 	fprintf(cfile, "library.window = %i:%i:%i:%i\n",conf.dbg.libpos.x(),conf.dbg.libpos.y(),conf.dbg.libsiz.width(),conf.dbg.libsiz.height());
+	fprintf(cfile, "library.source = %s\n", library_name[conf.dbg.libsrc]);
 	fprintf(cfile, "library.screens = %s\n", YESNO(conf.dbg.libscr));
 	fprintf(cfile, "library.next = %lld\n", conf.dbg.libnext);
+	fprintf(cfile, "library.zxart.next = %lld\n", conf.dbg.artnext);
 	fprintf(cfile, "regs.layout = %i\n", conf.dbg.reglayout);
 	fprintf(cfile, "regs.split = %s\n", YESNO(conf.dbg.regsplit));
 	fprintf(cfile, "labels.image = %s\n", YESNO(conf.dbg.imglabels));
@@ -1267,8 +1270,10 @@ void loadConfig() {
 	conf.dbg.cheatsiz = QSize(440, 380);
 	conf.dbg.libpos = QPoint(-1, -1);
 	conf.dbg.libsiz = QSize(960, 600);
+	conf.dbg.libsrc = 0;
 	conf.dbg.libscr = 1;
 	conf.dbg.libnext = 0;
+	conf.dbg.artnext = 0;
 	conf.dbg.evotab = 0;
 	conf.dbg.evodetach = 0;
 	conf.dbg.evonames = 0;
@@ -1442,8 +1447,10 @@ void loadConfig() {
 							fprt = atoi(vect[3].c_str()); if (fprt > 0) conf.dbg.cheatsiz.setHeight(fprt);
 						}
 					}
+					if (pnam == "library.source") conf.dbg.libsrc = rec_id(library_name, pval, 0);
 					if (pnam == "library.screens") conf.dbg.libscr = arg.b;
 					if (pnam == "library.next") conf.dbg.libnext = strtoll(pval.c_str(), NULL, 10);
+					if (pnam == "library.zxart.next") conf.dbg.artnext = strtoll(pval.c_str(), NULL, 10);
 					if (pnam == "library.window") {
 						vect = splitstr(pval,":");
 						if (vect.size() > 3) {

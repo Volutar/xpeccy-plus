@@ -238,12 +238,12 @@ file onto disk A, and with **All files** the file's extension decides. A drive's
 
 ## Online library
 
-```{index} Online Library, ZXDB, Spectrum Computing, download; game, search; game
+```{index} Online Library, ZXDB, ZXArt, Spectrum Computing, download; game, search; game
 ```
 
 ![The Online Library window](images/library.png)
 
-1. What to look for, and which types and machines to show.
+1. Where and what to look for, and which types and machines to show.
 2. The programs found, the best match first.
 3. The files of the selected program.
 
@@ -260,7 +260,8 @@ and the year of a later release, and **Note** says how the file differs.
 The picture on the right is the program's loading screen. If ZXDB has none, it is the opening
 screen or one of the game itself. Some programs have no picture at all. If there is a `.scr`
 file at the end of the list of files, double-click it, or its picture, to show it on the
-machine's own screen: see [Screens](#screens). To do without pictures, clear **Show loading
+machine's own screen: see [Screens](#screens). When you close the picture with a key or a click,
+the window comes back as you left it. To do without pictures, clear **Show loading
 screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
@@ -286,6 +287,34 @@ search selects the first program it finds. Programs whose owners do not allow do
 still on sale, and compilations with any of them are not in the list.
 
 The window has no hotkey until you give it one on the **Hotkeys** page of **Options**.
+
+### ZXArt
+
+```{index} ZXArt; Online Library, demo; download, zxart.ee
+```
+
+The first box of the window picks the source: ZXDB, described above, or
+[ZXArt](https://zxart.ee), with 58,000 programs, new demos among them. The window opens with the
+source you used last.
+
+ZXArt's list does not come with Xpeccy+. The first time, click **Download list**: Xpeccy+ gets it
+from the site, 2.3 MB in about 4 minutes. Demos come first, in less than a minute, and you can
+search and open them while the rest is on its way. The bar at the bottom of the window fills once
+for the demos and once for the whole list. You can close the window too. If you click **Cancel**,
+quit Xpeccy+ or lose the connection, **Continue** goes on from the same place.
+
+Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
+on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files. A program that
+the site does not give out, such as one still on sale, is in the list too, but **Open** is off.
+To vote for a program or comment on it, click **Web Page** and log in there.
+
+Once a day, when you open the window, Xpeccy+ asks ZXArt for the programs added since. **Update**
+asks at once. Changes to older programs come only with **Download again**, which gets the whole
+list anew. If you stop it, your list stays as it was, and the next time it starts from the
+beginning. If you turned off the check for updates of Xpeccy+ itself, only a click on a link
+checks. The site gets no request until you click **Download list**.
+
+The list is in `zxart.txt.gz` in the settings folder. You can delete it.
 
 ## Saving
 

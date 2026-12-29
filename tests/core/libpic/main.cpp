@@ -217,6 +217,51 @@ static void pngs() {
 	check("png, cut anywhere", calm);
 }
 
+// ------------------------------------------------------------------ JPEG
+
+static void jpegs() {
+	auto read = [](const QByteArray& data) {return lib_picture("a.jpg", data);};
+	auto make = [](int wid, int hei) {
+		QImage img(wid, hei, QImage::Format_RGB32);
+		img.fill(qRgb(200, 40, 90));
+		QByteArray res;
+		QBuffer buf(&res);
+		buf.open(QIODevice::WriteOnly);
+		img.save(&buf, "jpeg", 95);
+		return res;
+	};
+	auto part = [](int mark, const QByteArray& data) {
+		QByteArray res(4, char(0xff));
+		res[1] = char(mark);
+		qToBigEndian<quint16>(quint16(data.size() + 2), res.data() + 2);
+		return res + data;
+	};
+	const QByteArray whole = make(40, 24);
+	const QImage img = read(whole);
+	check("jpeg", (img.size() == QSize(40, 24)) && (qAbs(qRed(img.pixel(9, 9)) - 200) < 6) && (qAbs(qGreen(img.pixel(9, 9)) - 40) < 6));
+	const QImage told = read(whole.left(2) + part(0xfe, "a text") + part(0xe1, QByteArray("Exif\0\0", 6) + QByteArray(9000, 'x')) + whole.mid(2));
+	check("jpeg, a text and camera data left out", (told == img) && told.textKeys().isEmpty());
+	check("jpeg, too large", read(make(2049, 8)).isNull());
+	const int scan = whole.indexOf("\xff\xda");
+	QByteArray many = whole.left(whole.size() - 2);
+	for (int i = 0; i < 40; i++) many += whole.mid(scan, whole.size() - 2 - scan);
+	check("jpeg, scan after scan", (scan > 0) && read(many + whole.right(2)).isNull());
+	bool calm = true;
+	for (int size = 0; size < whole.size(); size++) calm &= read(whole.left(size)).isNull();
+	check("jpeg, cut anywhere", calm);
+	unsigned seed = 1;
+	for (int i = 0; i < 3000; i++) {	// any byte wrong: nothing, or a picture of a size allowed
+		QByteArray bad = whole;
+		for (int n = 0; n < 3; n++) {
+			seed = seed * 1103515245 + 12345;
+			bad[int((seed >> 8) % bad.size())] = char(seed >> 24);
+		}
+		const QImage got = read(bad);
+		calm &= got.isNull() || ((got.width() <= 2048) && (got.height() <= 2048));
+	}
+	check("jpeg, wrong bytes", calm);
+}
+
 int main() {
 	QByteArray scr(6912, 0);
 	scr[0] = char(0x80);
@@ -224,9 +269,15 @@ int main() {
 	const QImage img = lib_picture("a.SCR", scr);
 	check("scr", (img.size() == QSize(256, 192)) && (img.pixel(0, 0) == qRgb(255, 255, 0)) && (img.pixel(1, 0) == qRgb(0, 0, 0)));
 	check("scr of another size", lib_picture("a.scr", scr.left(6911)).isNull());
+	QByteArray giga = scr + scr;
+	giga[6912 + 6144] = 0x07;		// yellow and white in turn; black in both
+	const QImage two = lib_picture("a.img", giga);
+	check("gigascreen", (two.size() == QSize(256, 192)) && (two.pixel(0, 0) == qRgb(232, 232, 150)) && (two.pixel(1, 0) == qRgb(0, 0, 0)));
+	check("img of another size", lib_picture("a.img", giga + "a").isNull());
 	check("another format", lib_picture("a.gif", "BM not a picture").isNull() && lib_picture("a.png", QByteArray()).isNull());
 	gifs();
 	pngs();
+	jpegs();
 	std::printf("%d failed\n", failures);
 	return failures ? 1 : 0;
 }

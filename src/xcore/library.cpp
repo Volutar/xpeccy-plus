@@ -12,11 +12,16 @@
 #include "arcpath.h"
 #include "fileput.h"
 #include "xcore.h"
+#include "zxart.h"
 
 // ------------------------------------------------------------------ the list
 
 QString library_newer() {
 	return QFileInfo(library_cache()).path() + "/zxdb.txt.gz";
+}
+
+QString library_zxart() {
+	return QFileInfo(library_cache()).path() + "/zxart.txt.gz";
 }
 
 bool library_ahead(const std::string& date) {
@@ -79,7 +84,7 @@ QString library_path(const std::string& path) {
 }
 
 QString library_url(const std::string& path) {
-	return lib_str(zxdb_url(path));
+	return lib_str(zxart_is_path(path) ? zxart_url(path) : zxdb_url(path));
 }
 
 bool library_kept(const QString& path) {
@@ -109,11 +114,18 @@ static bool lib_unpacks(const QString& path, QString* err) {
 	return false;
 }
 
+// not a page saying something in place of the file
+static bool lib_looks_right(const QString& path, const QByteArray& data) {
+	if (data.isEmpty()) return false;
+	if (arc_type(path) == ARC_ZIP) return data.startsWith("PK");
+	if (lib_is_scr(path)) return data.size() == SCR_SIZE;
+	return lib_is_giga(path, data.size()) || !data.trimmed().startsWith('<');
+}
+
 bool library_put(const QString& path, const QByteArray& data, QString* err) {
 	const QString name = QFileInfo(path).fileName();
 	const bool zip = arc_type(path) == ARC_ZIP;
-	// a page saying something in place of the file
-	if (data.isEmpty() || (zip ? !data.startsWith("PK") : lib_is_scr(path) ? (data.size() != SCR_SIZE) : data.trimmed().startsWith('<'))) {
+	if (!lib_looks_right(path, data)) {
 		*err = QString("The server sent something other than %0").arg(name);
 		return false;
 	}
