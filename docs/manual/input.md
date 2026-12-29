@@ -298,8 +298,9 @@ one has three more fire buttons, **Fire 2** to **Fire 4**. The Scorpion ZS 256 a
 have only the 5-bit one: the joystick port on the board has no lines for **Fire 2** to
 **Fire 4**.
 
-**Joystick 2** is **None** or **Kempston (port 55)**: a second Kempston joystick with one fire
-button, for a second player. Most games do not read it: port 55 is for new programs written for
+**Joystick 2** is **None**, **Kempston 5-bit (port 55)** or **Kempston 8-bit (port 55)**: a second
+Kempston joystick, for a second player, with one fire button or with **Fire 2** to **Fire 4** too
+(on the Scorpions as well). Most games do not read it: port 55 is for new programs written for
 two Kempston joysticks. The Profi and ZXM-Phoenix cannot have it, as their boards use this port
 themselves.
 
@@ -374,7 +375,8 @@ set it to D-input.
 
 Picking **Kempston** or **Kempston 2 (port 55)** switches that joystick on in the machine if it is
 off. In a [netplay](netplay.md) session, only the host's pick does this, for everyone. The rows
-**Fire 2** to **Fire 4** are shown only for **Kempston**, when the machine has the 8-bit one.
+**Fire 2** to **Fire 4** are shown only when the machine's joystick is the 8-bit one. The pick
+switches on the 5-bit one: for the 8-bit, open **Options > Machine**.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```

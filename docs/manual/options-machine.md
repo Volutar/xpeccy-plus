@@ -45,7 +45,7 @@ effect with **Apply**. **Cancel** (or Esc) puts back what the window showed when
 | | **SD card** | ZX Evolution and ZX Spectrum Next: the card in use (for the Next, see [The SD card](zx-next.md#the-sd-card)). The other machines that take an SD card board: the board, one at a time - **None**, **divMMC** (48K, 128K, +2, +2A, +3, the Pentagons) or **Z-Controller** (the Pentagons, the Scorpions and the ZXM-Phoenix, see [Z-Controller](sd-hdd.md#z-controller)). The divMMC's RAM, EEPROM jumper and firmware are in its window (see [divMMC](divmmc.md)); while it is on, the row reads **SD card (!)** and the floppy and hard disk controllers are out of the machine |
 | | **Cartridge** | 48K and ALF only: the cartridge in use |
 | **Input** | **Joystick 1** | **None**, **Kempston 5-bit**, **Kempston 8-bit**; not 8-bit on the Scorpion ZS 256 and Turbo+; the ALF's cannot be changed (see [Joysticks](input.md#joysticks)) |
-| | **Joystick 2** | **None**, **Kempston (port 55)**; not on the Profi and ZXM-Phoenix, and the ALF's cannot be changed |
+| | **Joystick 2** | **None**, **Kempston 5-bit (port 55)**, **Kempston 8-bit (port 55)**; not on the Profi and ZXM-Phoenix, and the ALF's cannot be changed |
 | | **Mouse** | **None** or **Kempston mouse**; sensitivity and wheel in its window (see [Mouse](input.md#mouse)) |
 | | **PC keyboard** | ATM Turbo 2+ and ZX Evolution only: which scan codes the machine gets (see [Machines with a keyboard of their own](input.md#machines-with-a-keyboard-of-their-own)) |
 | **Sound** | **Board filter** | the **Sound** page's, the board's own - what it put between the beeper and your ears - or any filter, for this machine only (see [Board filter](#board-filter)) |
