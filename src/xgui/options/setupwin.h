@@ -280,7 +280,7 @@ class SetupWin : public QDialog {
 		QToolButton* dosRomBtn;
 		QComboBox* joyBox;
 		QComboBox* joy2Box;
-		int joyShown[2];	// the rows as filled: one not touched leaves the machine's
+		int joyShown[2];	// the machine's as last seen here: a row still at it was not touched
 		QComboBox* mouseBox;
 		QLabel* tapeSum;
 		QLabel* sdSum;

@@ -4388,8 +4388,7 @@ void SetupWin::joyRows(bool all) {
 	QComboBox* box[2] = {joyBox, joy2Box};
 	const int now[2] = {xm_joy_of(conf.zx), xm_joy2_of(conf.zx)};
 	for (int i = 0; i < 2; i++) {
-		if (!all && (box[i]->currentIndex() != joyShown[i])) continue;
-		box[i]->setCurrentIndex(now[i]);
+		if (all || (box[i]->currentIndex() == joyShown[i])) box[i]->setCurrentIndex(now[i]);
 		joyShown[i] = now[i];
 	}
 }
