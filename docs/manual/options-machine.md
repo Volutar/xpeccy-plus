@@ -288,7 +288,8 @@ are with **Separation** on the **Sound** page. The row puts one in the machine:
 - **Original** - the card as X-Trade made it. When a channel's volume changes, it clicks,
   as on the card, and each side carries some of the other;
 - **NeoGS** - the card NedoPC makes today: up to 8 channels, 4 MB of memory, no clicks,
-  and its own firmware. Programs written for the NeoGS find it. Its SD card slot and MP3
+  and its own firmware. Programs written for the NeoGS find it, and those that use its
+  ZX-DMA can read and write the card's memory directly. Its SD card slot and MP3
   chip are not there yet. The ZX Evolution machines come with one.
 
 The {icon}`settings` gear opens **Machine: General Sound**:

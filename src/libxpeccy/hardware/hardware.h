@@ -295,10 +295,10 @@ int zx_bank_of(Computer*, int);
 int zx_ack(Computer*);
 int zx_ear(Computer*);
 // the 48 basic rom itself is running: paged in at #0000, with neither TR-DOS nor
-// an extension holding the window. The tape trap asks the same question.
+// an extension holding the window, nor a NeoGS's DMA. The tape trap asks the same question.
 static inline int zx_rom_active(Computer* comp) {
 	return comp->flgROM && !comp->flgDOS && !comp->flgEXT
-		&& (comp->mem->map[0].type == MEM_ROM);
+		&& (comp->mem->map[0].type == MEM_ROM) && !gs_dma_on(comp->gs);
 }
 void zx_tape_detect(Computer*);
 enum {ZX_IN_EAR = 1, ZX_IN_KEYS};

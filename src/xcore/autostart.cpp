@@ -353,10 +353,12 @@ int autostart_arm(Computer* comp, int kind) {
 	// kept across a reset - esxDOS holds on to a tape attached in its browser,
 	// and LOAD "" would take that one - goes, and it boots as on a cold start.
 	np_settle_host();
-	if (as_board)
+	if (as_board) {
 		xm_power_cycle();
-	else
+	} else {
+		gs_dma_drop(comp->gs);
 		x_user_reset(comp, act->res);
+	}
 	if (act->snap) comp_snap_map(comp);
 	comp->keyb->scanmask = 0;
 	as_comp = comp;
@@ -418,6 +420,7 @@ int autostart_arm_nex(Computer* comp, const char* dir, const char* name, int wel
 	as_nex[n] = {NULL, 0};
 	if (!powered) {		// else the caller has just power-cycled it
 		np_settle_host();
+		gs_dma_drop(comp->gs);
 		x_user_reset(comp, RES_DEFAULT);
 	}
 	comp->keyb->scanmask = 0;

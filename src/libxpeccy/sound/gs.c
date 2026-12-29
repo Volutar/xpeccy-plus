@@ -162,6 +162,30 @@ static int gs_port_clean(GSound* gs, int port) {
 	return 0;
 }
 
+// The registers of the DMA module DMA_MOD picks. The SD's and the MP3's are not modelled
+static int gs_dma_port_rd(GSound* gs, int port) {
+	if (gs->dmaMod != GS_DMA_ZX) return 0xff;
+	switch (port) {
+		case 0x1c: return (gs->dmaAdr >> 16) & 0x3f;
+		case 0x1d: return (gs->dmaAdr >> 8) & 0xff;
+		case 0x1e: return gs->dmaAdr & 0xff;
+	}
+	return gs->dmaOn ? 0x80 : 0x00;		// bits 6:0 undefined
+}
+
+static void gs_dma_port_wr(GSound* gs, int port, int val) {
+	if (gs->dmaMod != GS_DMA_ZX) return;
+	switch (port) {
+		case 0x1c: gs->dmaAdr = (gs->dmaAdr & 0x00ffff) | ((val & 0x3f) << 16); break;
+		case 0x1d: gs->dmaAdr = (gs->dmaAdr & 0x3f00ff) | (val << 8); break;
+		case 0x1e: gs->dmaAdr = (gs->dmaAdr & 0x3fff00) | val; break;
+		case 0x1f:
+			gs->dmaOn = val >> 7;
+			if (!gs->dmaOn) gs->dmaReady = 0;	// lets /WAIT go
+			break;
+	}
+}
+
 // The original card decodes A3:A0; the NeoGS #00-#3F (ports.v)
 int gsiord(int port, void* ptr) {
 	GSound* gs = (GSound*)ptr;
@@ -175,7 +199,11 @@ int gsiord(int port, void* ptr) {
 		// SSTAT: no card (detect and protect pulled up), the MP3 control SPI
 		// idle, no data request from an MP3 chip
 		case 0x12: return 0x0e;
-		case 0x1b: return 0x00;						// DMA_MOD: none
+		case 0x1b: return gs->dmaMod;					// DMA_MOD
+		case 0x1c:							// DMA_HAD, MAD, LAD, CST
+		case 0x1d:
+		case 0x1e:
+		case 0x1f: return gs_dma_port_rd(gs, port);
 	}
 	// SD and MP3 SPI read #FF: nothing drives MISO
 	return (port <= 0x0b) ? gs_port_rd(gs, port) : 0xff;
@@ -216,6 +244,11 @@ void gsiowr(int port, int val, void* ptr) {
 			gs->cfg0 = val;
 			gs_remap(gs);
 			break;
+		case 0x1b: gs->dmaMod = val & 7; break;				// DMA_MOD
+		case 0x1c:							// DMA_HAD, MAD, LAD, CST
+		case 0x1d:
+		case 0x1e:
+		case 0x1f: gs_dma_port_wr(gs, port, val); break;
 		case 0x11:							// SCTRL: bit 7 sets or clears the rest
 			if (val & 0x80) gs->sctrl |= val & 0x3f;
 			else gs->sctrl &= ~val & 0x3f;
@@ -234,7 +267,8 @@ int gsintrq(void* ptr) {
 
 // What a reset line sets (ports.v rst_n): the CPU, and on the NeoGS GSCFG0
 // (#30: the flash mapped, 10 MHz) and SCTRL (#0B: both chip selects up, the
-// MP3 control at its first speed) - the pages at #8000 keep what they had.
+// MP3 control at its first speed), the DMA off - the pages at #8000 and the
+// DMA's address keep what they had.
 static void gs_reset_hw(GSound* gs) {
 	cpu_reset(gs->cpu);
 	gs_loop_forget(gs);
@@ -243,7 +277,21 @@ static void gs_reset_hw(GSound* gs) {
 		gs->sctrl = NGS_SCTRL_RESET;
 		gs->led = 1;
 	}
+	gs->dmaMod = 0;
+	gs->dmaOn = 0;
+	gs->dmaReady = 0;
+	gs->dmaFree = 0;
 	gs_remap(gs);
+}
+
+void gs_dma_clear(GSound* gs) {
+	gs->dmaMod = 0;
+	gs->dmaOn = 0;
+	gs->dmaLatch = 0xff;
+	gs->dmaAdr = 0;
+	gs->dmaReady = 0;
+	gs->dmaFree = 0;
+	gs->dmaLook = 0;
 }
 
 void gs_rom_refresh(GSound* gs) {
@@ -268,6 +316,7 @@ void gs_set_model(GSound* gs, int model) {
 	gs->rp0 = 0;
 	gs_rom_refresh(gs);
 	gs_reset_hw(gs);
+	gs->dmaLook = 0;
 	gs->due = 0;
 	gs->intDue = GS_INT_UNITS;
 }
@@ -288,6 +337,7 @@ void gs_power_on(GSound* gs) {
 	gs->cfg0 = 0;
 	gs->sctrl = NGS_SCTRL_RESET;
 	gs->led = 0;
+	gs_dma_clear(gs);
 	gsMixStamp++;
 	gs_set_model(gs, gs->model);
 }
@@ -498,6 +548,68 @@ void gsSettle(GSound* gs) {
 	if (gs->lpPark || (gs->due >= GS_INT_UNITS)) gs_run(gs, 0);
 }
 
+// ZX-DMA, the host's accesses (comp_gs_sync). A CPU parked in its loop stays there:
+// a clean loop writes no port, so it turns no DMA on or off. With the DMA on the time it is
+// owed runs out: that is from before the byte, which the loop may wait for, and its stall
+void gs_dma_run(GSound* gs, int ns) {
+	long long u = (long long)ns * GS_UNITS_NS;
+	gs->due += u;
+	gs_run(gs, 1);
+	if (gs->dmaOn) gs_run(gs, 0);
+	gs->due -= u;
+}
+
+// The host's accesses are looked at from its write to the card to GS_DMA_LOOK frame ends
+// after, and while the DMA is on or chosen. The card may turn it on at any time: that is
+// seen at an access looked at, a port read or a frame end - moments of the host's own,
+// not the mix's flushes, so a netplay's sides see the same.
+static void gs_dma_seen(GSound* gs) {
+	if ((gs->dmaMod == GS_DMA_ZX) || gs->dmaOn) gs->dmaLook = GS_DMA_LOOK;
+}
+
+void gs_dma_frame(GSound* gs) {
+	if (!gs->enable || (gs->model != GS_NEOGS)) return;
+	gs_run(gs, 1);
+	if (gs->dmaLook) gs->dmaLook--;
+	gs_dma_seen(gs);
+}
+
+// Another program is put in by a file. The machine's reset does not reach the card (its
+// ngs_promo.txt), and one left with the DMA on would stand in place of the ROM
+void gs_dma_drop(GSound* gs) {
+	if ((gs->dmaMod != GS_DMA_ZX) && !gs->dmaOn) return;	// a card taken out may come back
+	gsFlush(gs);
+	gs_reset_hw(gs);
+}
+
+// The byte's place in the RAM. The address counts on, and the CPU stands for t T: never
+// longer than the byte takes, so a host of any speed leaves it no pile of time
+static unsigned char* gs_dma_cell(GSound* gs, int t) {
+	unsigned char* p = gs->mem->ramData + (gs->dmaAdr & GS_DMA_ADR_RAM);
+	long long u = t * gs->tickUnits;
+	gs->dmaAdr = (gs->dmaAdr + 1) & GS_DMA_ADR_REG;
+	gs->due -= u;
+	gs->intDue -= u;
+	if (gs->intDue <= 0) {
+		gs->intDue += GS_INT_UNITS;
+		gs->cpu->intrq |= Z80_INT;
+		gs_loop_forget(gs);
+	}
+	return p;
+}
+
+// a read gets what the read before it fetched, and fetches the next
+int gs_dma_rd(GSound* gs) {
+	int res = gs->dmaLatch;
+	gs->dmaLatch = *gs_dma_cell(gs, GS_DMA_STALL);
+	return res;
+}
+
+void gs_dma_wr(GSound* gs, int val, int more) {
+	*gs_dma_cell(gs, more ? GS_DMA_MORE : GS_DMA_STALL) = val & 0xff;
+	gs_loop_forget(gs);		// what the CPU reads has changed
+}
+
 // the host's side: #B3 data, #BB command and state; the NeoGS adds #33,
 // GSCTR (write): #80 resets the card, #40 is its NMI, #20 toggles its LED
 
@@ -510,6 +622,7 @@ int gsCheck(GSound* gs, int adr) {
 static int gs_ctr(GSound* gs, int adr, int data) {
 	if (!gs->enable || (gs->model != GS_NEOGS) || ((adr & 0xff) != 0x33)) return 0;
 	gsFlush(gs);
+	gs->dmaLook = GS_DMA_LOOK;
 	if (data & 0x80) {
 		gs_reset_hw(gs);
 		gs->intDue = GS_INT_UNITS;
@@ -526,6 +639,7 @@ int gsWrite(GSound* gs, int adr, int data) {
 	if (gs_ctr(gs, adr, data)) return 1;
 	if (!gsCheck(gs, adr)) return 0;
 	gsFlush(gs);
+	if (gs->model == GS_NEOGS) gs->dmaLook = GS_DMA_LOOK;
 	if (adr & 8) {
 		gs->pbb_zx = data & 0xff;
 		gs->pstate |= 1;
@@ -540,6 +654,7 @@ int gsWrite(GSound* gs, int adr, int data) {
 int gsRead(GSound* gs, int adr, int* dptr) {
 	if (!gsCheck(gs, adr)) return 0;
 	gsFlush(gs);
+	gs_dma_seen(gs);
 	if (adr & 8) {
 		*dptr = gs->pstate;
 	} else {

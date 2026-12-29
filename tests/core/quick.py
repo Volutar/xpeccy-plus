@@ -29,7 +29,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   dsk       dsk-bench: EXTENDED DSK images the bench writes, read by the uPD765 through the +3's ports;
             a 1 MB TRD through the Beta disk's WD1793
   gs        gs-bench: the General Sound mix, original board and NeoGS, on fixed samples and volumes;
-            the firmwares in config/roms: their idle loop skipped, the card as when it is not
+            the NeoGS's ZX-DMA from a Pentagon's Z80, against its FPGA sources; the firmwares in
+            config/roms: their idle loop skipped, the card as when it is not
   beeper    beeper-bench: the beeper's filter by type - time constants, -3 dB points, the piezo's ring
   phoenix   phoenix-bench: the ZXM-Phoenix core against its board's equations - RAM and ROM pages,
             the ROM set on #37, the multicard's ports and clock, the frame and INT in turbo

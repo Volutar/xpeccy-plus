@@ -169,8 +169,10 @@ static void mem_derive_page(Memory* mem, int i) {
 	int ram = (pg->type == MEM_RAM);
 	int bank = ram ? ((pg->num << mem->pgshift) >> 14) : -1;
 	mem->bank[i] = (short)bank;
+	int bus = mem->lowBus && (i < 0x40);
+	if (bus) p = NULL;
 	mem->rdp[i] = p;
-	mem->wrp[i] = (pg->wr == memStdWr) ? (unsigned char*)pg->data : NULL;
+	mem->wrp[i] = ((pg->wr == memStdWr) && !bus) ? (unsigned char*)pg->data : NULL;
 	mem->m1p[i] = (mem_m1_dos_in(pg, i) || mem->m1trap[i]) ? NULL : p;
 	mem->m1dos[i] = mem_m1_dos_out(pg) ? NULL : mem->m1p[i];
 	int asic = ram && mem_bank_asic(bank);
@@ -269,6 +271,13 @@ void mem_set_m1trap(Memory* mem, int page, int bit, int on) {
 	if (v == mem->m1trap[page]) return;
 	mem->m1trap[page] = v;
 	mem_derive_page(mem, page);
+}
+
+void mem_set_low_bus(Memory* mem, int on) {
+	if (mem->lowBus == on) return;
+	mem->lowBus = on;
+	for (int i = 0; i < 0x40; i++)
+		mem_derive_page(mem, i);
 }
 
 void mem_set_cont(Memory* mem, int bit) {

@@ -75,6 +75,8 @@ typedef struct {
 	// pages, and mem_ovl_clear() puts its page back.
 	unsigned char ovl[256];
 	MemPage under[256];
+	// #0000-#3FFF goes through memrd()/memwr(), for a NeoGS's DMA: none of rdp..m1pa there
+	unsigned char lowBus;
 	// pages whose opcode fetches something has to see, a bit each (M1T_*): no m1p there
 	unsigned char m1trap[256];
 } Memory;
@@ -141,6 +143,7 @@ void mem_ovl_clear(Memory* mem, int page);
 #define M1T_BASIC	8	// BASIC typed letter by letter (basictype.c)
 void mem_set_m1trap(Memory* mem, int page, int bit, int on);
 void mem_set_cont(Memory*, int bit);	// the address bit of a contended page, 0: none
+void mem_set_low_bus(Memory*, int on);
 void mem_derive(Memory*);		// rdp..slow and cont again, after map[] was written behind memSetBank()
 
 void memPutData(Memory*,int,int,int,char*);

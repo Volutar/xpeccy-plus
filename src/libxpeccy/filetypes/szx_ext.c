@@ -415,6 +415,18 @@ static const szxField fld_gs[] = {
 	FLDEND
 };
 
+// a NeoGS's ZX-DMA, a record of its own once it was used: a sum without it is as before
+static const szxField fld_gsdma[] = {
+	FLD(GSound, dmaMod),
+	FLD(GSound, dmaOn),
+	FLD(GSound, dmaLatch),
+	FLD(GSound, dmaAdr),
+	FLD(GSound, dmaReady),		// from the file's moment, dmaFree too
+	FLD(GSound, dmaFree),
+	FLD(GSound, dmaLook),
+	FLDEND
+};
+
 // the tape as it plays: where it is, how far into the pulse, and what its
 // automatics have seen; the image itself is the medium's
 static const szxField fld_tape[] = {
@@ -639,6 +651,7 @@ static const szxField fld_rtc[] = {
 #define XR_GS	BID('G','S','X',' ')
 #define XR_TAPE	BID('T','A','P','E')
 #define XR_GSCPU	BID('G','S','C','P')
+#define XR_GSDMA	BID('G','S','D','M')	// a NeoGS's ZX-DMA
 #define XR_GSRAM	BID('G','S','R','X')	// a 32K page past what the GS block holds
 #define XR_LINK	BID('L','I','N','K')	// a carried image's name: kind, drive, the name
 #define XR_FRGN	BID('F','R','G','N')	// a medium's name came with a file from elsewhere: kind, drive, 1 when that gave none
@@ -1358,10 +1371,11 @@ static unsigned long long ext_sum_rec(unsigned long long h, int at, unsigned id,
 }
 
 // a record a file and a sum make otherwise: the machine's name, the card, the ESP, the fm
-// (a blob or the sum's part of it), carried names, the GS's RAM past 512K
+// (a blob or the sum's part of it), carried names, the GS's RAM past 512K and its
+// DMA (the times; no record at all while it is only looked for)
 static int ext_rec_unlike(unsigned id) {
 	return (id == XR_MACH) || (id == XR_SDCD) || (id == XR_ESP) || (id == XR_LINK) || (id == XR_FRGN)
-		|| (id == XR_GSRAM) || (xr_slot(id, XR_FM, 4) >= 0);
+		|| (id == XR_GSRAM) || (id == XR_GSDMA) || (xr_slot(id, XR_FM, 4) >= 0);
 }
 
 // the machine's records as a sum makes them, walked; fileLike: those a file makes otherwise left out
@@ -1865,6 +1879,7 @@ static void ext_gs(GSound* gs, const unsigned char* p, size_t n) {
 	memcpy(&tmp_, gs, sizeof(GSound));
 	tmp_.model = GS_ORIGINAL;		// a file from before the NeoGS has the original card
 	fld_get(&tmp_, fld_gs, p, n);
+	gs_dma_clear(gs);		// a record of its own says else (ext_gsdma)
 	// the card is the setting's: a snapshot of the other one starts it afresh
 	gsOther = (tmp_.model != gs->model);
 	if (gsOther) {
@@ -1904,6 +1919,22 @@ static void ext_gs(GSound* gs, const unsigned char* p, size_t n) {
 	gs->intDue = ((tmp_.intDue > 0) && (tmp_.intDue <= GS_INT_UNITS)) ? tmp_.intDue : GS_INT_UNITS;
 	gs->rp0 = tmp_.rp0;
 	gs_remap(gs);			// the page registers, which map memory as they say
+}
+
+static void ext_gsdma(Computer* comp, const unsigned char* p, size_t n) {
+	GSound* gs = comp->gs;
+	if (gs->model != GS_NEOGS) return;
+	GSound tmp_ = *gs;
+	fld_get(&tmp_, fld_gsdma, p, n);
+	gs->dmaMod = tmp_.dmaMod & 7;
+	gs->dmaOn = tmp_.dmaOn ? 1 : 0;
+	gs->dmaLatch = tmp_.dmaLatch;
+	gs->dmaAdr = tmp_.dmaAdr & GS_DMA_ADR_REG;
+	gs->dmaLook = (tmp_.dmaLook > GS_DMA_LOOK) ? GS_DMA_LOOK : tmp_.dmaLook;
+	int left = (tmp_.dmaFree > 0) && (tmp_.dmaFree <= GS_DMA_READY_MAX);
+	gs->dmaFree = left ? ext_ns(comp) + tmp_.dmaFree : 0;
+	left = left && (tmp_.dmaReady > 0) && (tmp_.dmaReady <= tmp_.dmaFree);
+	gs->dmaReady = left ? ext_ns(comp) + tmp_.dmaReady : 0;
 }
 
 // What the last file left for after its load - its card, its media's state - goes
@@ -2066,6 +2097,9 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			case XR_ZC: ext_zc(comp, p, n); break;
 			case XR_GS:
 				if (comp->gs && comp->gs->enable) ext_gs(comp->gs, p, n);
+				break;
+			case XR_GSDMA:
+				if (comp->gs && comp->gs->enable && !gsOther) ext_gsdma(comp, p, n);
 				break;
 			case XR_GSCPU:
 				if (comp->gs && comp->gs->enable && !gsOther) ext_cpu_into(comp->gs->cpu, p, n, 0);
@@ -2299,12 +2333,25 @@ void szx_wr_gs(szxBuf* b, szxBuf* d, Computer* comp) {
 		szx_wr_page(b, d, BID('G','S','R','P'), i, gs->mem->ramData + i * MEM_32K, MEM_32K);
 }
 
+static void ext_gsdma_save(szxBuf* b, Computer* comp) {
+	GSound gs = *comp->gs;
+	int used = gs.dmaMod || gs.dmaOn || gs.dmaAdr || (gs.dmaLatch != 0xff);
+	if (!used && (ext_for_sum || !gs.dmaLook)) return;
+	gs.dmaReady -= ext_ns(comp);
+	gs.dmaFree -= ext_ns(comp);
+	// done already; a sum leaves them out: two clocks may round them 1 ns apart
+	if ((gs.dmaReady < 0) || ext_for_sum) gs.dmaReady = 0;
+	if ((gs.dmaFree < 0) || ext_for_sum) gs.dmaFree = 0;
+	rec_fields(b, XR_GSDMA, &gs, fld_gsdma);
+}
+
 // the GS's own state past the GS block: its cpu exactly, and its ram past 512K
 static void ext_gs_save(szxBuf* b, Computer* comp) {
 	GSound* gs = comp->gs;
 	size_t mark;
 	int i;
 	rec_fields(b, XR_GS, gs, fld_gs);
+	ext_gsdma_save(b, comp);
 	rec_fields(b, XR_GSCPU, gs->cpu, fld_cpu);
 	// a sum has the GS's RAM from np_checksum, all of it and with nothing to pack
 	for (i = SZG_PAGES; !ext_for_sum && ((i + 1) * MEM_32K <= gs->mem->ramSize); i++) {
