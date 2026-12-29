@@ -435,6 +435,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int menusOpen = 0;		// menus of this window up, submenus counted (PR_MENU)
 		bool menuPick = false;		// the UI port picks an item: its aboutToShow opens nothing
 		bool clickResumed = false;	// the button down took the pause off: its release is not the machine's
+		bool menuPress = false;		// ...or was on the file menu: so is its release
+		int menuWheel = 0;		// the wheel's turn over it, less than a step
 		bool pressTaken = false;	// ...or ended a view: no gesture starts with it
 		QPoint gestureAt;		// where the gesture being done was clicked
 		bool gestureClick = false;	// ...while it is done
@@ -497,6 +499,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		Qt::Edges blEdgesAt(QPoint at);
 		void blHover(QPoint at);
 		void blCursorOff();
+		bool dotAt(QPointF w, QPoint* f);
+		bool menuPoint(QPointF w, int act, int steps = 0);
 		bool blEdgePress(QPoint at, QPoint gpos);
 		void blArm(QPoint gpos);
 		bool blDragTo(QMouseEvent* ev);
@@ -1264,6 +1268,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void aroundUniforms(const QRect& pic, const QSize& view, bool only, int fill, bool bezel);
 		void aroundDim(const QRect* clip);
 		double glassRadius(const QRect& pic);
+		QPointF glassBend(int ph);
 		// the cabinet around the picture (conf.vid.bezel, xgui/bezelskin)
 		xBezelSkin bezelSkin;
 		xBezelGeom bezelGeom;		// where it stands this paint

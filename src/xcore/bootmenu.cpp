@@ -1,6 +1,7 @@
 #include "bootmenu.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -55,6 +56,8 @@ static const char* const bmSign[] = {"55255", "65644", "74647", "34443", "34443"
 #define BM_ROWS		14		// at most
 #define BM_COLS		4		// seen at once
 #define BM_TOP		19		// the list, under the title
+#define BM_PREV		22		// the signs of more columns, from the right side
+#define BM_NEXT		14
 #define BM_SLIDE	7		// frames the cursor takes to the next file
 #define BM_HOLD		16		// frames before a key held repeats, and between
 #define BM_REPEAT	4
@@ -77,7 +80,7 @@ struct bmLook {
 };
 
 static struct {
-	Computer* comp = nullptr;	// null: closed
+	std::atomic<Computer*> comp {nullptr};	// null: closed
 	unsigned gen = 0;		// the disk, and what has been written to it
 	unsigned writes = 0;
 	tdbFile list[128];
@@ -283,6 +286,8 @@ static bool bm_look(Computer* comp) {
 
 // THE PICTURE
 
+static bmLook bm_now(Computer*);
+
 static bmRgb bm_mix(bmRgb a, bmRgb b, double k) {
 	return {(int)lround(a.r + (b.r - a.r) * k), (int)lround(a.g + (b.g - a.g) * k), (int)lround(a.b + (b.b - a.b) * k)};
 }
@@ -395,8 +400,8 @@ static void bm_draw(const bmLook& l) {
 		cv.put(i, y + 14, bm_mix(panel, edge, 0.45));
 	cv.sign(x + w - 3 - BM_SIGN_W, y + ht - 8, edge);
 	cv.text(x + 10, y + 4, bm.title, (w - 14) / BM_LETTER, edge);
-	if (l.first > 0) cv.text(x + w - 22, y + 4, "<", 1, edge);
-	if (l.first + bm.cols < bm.total) cv.text(x + w - 14, y + 4, ">", 1, edge);
+	if (l.first > 0) cv.text(x + w - BM_PREV, y + 4, "<", 1, edge);
+	if (l.first + bm.cols < bm.total) cv.text(x + w - BM_NEXT, y + 4, ">", 1, edge);
 	for (int j = l.cy; j < l.cy + BM_ROW; j++)
 		for (int i = std::max(l.cx, cv.x0); i < std::min(l.cx + BM_COL, cv.x1); i++)
 			cv.put(i, j, bm_mix(cv.get(i, j), cursor, 0.9));
@@ -488,6 +493,44 @@ void bootmenu_open(Computer* comp) {
 	bm.at = 0;
 	bm.swaps = -1;
 	xlog(XLG_FILE, XLL_INFO, "TR-DOS disk with no boot: menu, %i files", bm.n);
+}
+
+// the columns seen, one on; the cursor stays in them
+static void bm_scroll(int by) {
+	bm.first = std::max(0, std::min(bm.first + by, bm.total - bm.cols));
+	const int col = bm.cur / bm.rows;
+	const int to = std::max(bm.first, std::min(col, bm.first + bm.cols - 1));
+	bm_go(bm.cur + (to - col) * bm.rows);
+}
+
+bool bootmenu_point(Computer* comp, int x, int y, int act, int steps) {
+	if (!bm.comp) return false;
+	emu_lock();
+	bool on = false;
+	if ((bm.comp == comp) && bm_allowed(comp)) {
+		const bmLook l = bm_now(comp);
+		x -= l.x;
+		y = y / l.k - l.y;
+		on = (x >= 0) && (x < l.w) && (y >= 0) && (y < l.h);
+	}
+	if (on && !bm.done) {
+		const int w = bm.cols * BM_COL + 8;
+		const int col = (x - 4) / BM_COL, row = (y - BM_TOP) / BM_ROW;
+		int at = -1;
+		if ((x >= 4) && (col < bm.cols) && (y >= BM_TOP) && (row < bm.rows)) at = (bm.first + col) * bm.rows + row;
+		if (at >= bm.n) at = -1;
+		if (act == BMP_WHEEL) {
+			bm_go(bm.cur + steps);
+		} else if (at >= 0) {
+			if (at != bm.cur) bm_go(at);
+			if (act == BMP_CLICK) bm.done = BM_PICK;
+		} else if ((act == BMP_CLICK) && (y < BM_TOP - 4)) {
+			if (x >= w - (BM_PREV + BM_NEXT - BM_LETTER + 1) / 2) bm_scroll(1);
+			else if (x >= w - BM_PREV - 4) bm_scroll(-1);
+		}
+	}
+	emu_unlock();
+	return on;
 }
 
 int bootmenu_play(Computer* comp, bool each) {

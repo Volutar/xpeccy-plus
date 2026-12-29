@@ -2,6 +2,7 @@
 #include "xcore/npsync.h"
 #include "xcore/vscalers.h"
 #include "xcore/pacing.h"
+#include "xcore/bootmenu.h"
 
 #include <QApplication>
 #include <QMenu>
@@ -40,10 +41,42 @@ bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	return true;
 }
 
+// The dot of the frame seen at a point of the window, a bent screen counted. False off the picture
+bool MainWin::dotAt(QPointF w, QPoint* f) {
+	const Video* vid = conf.zx->vid;
+	const QRect pic = picRect();
+	const QRect glass = glassRect(pic);
+	if (pic.isEmpty() || glass.isEmpty() || (vid->vsze.x <= 0) || (vid->vsze.y <= 0)) return false;
+	const qreal dpr = widgetDpr(this);
+	const double px = w.x() * dpr;
+	const double py = devSize().height() - w.y() * dpr;		// both rects go up
+	// as the shader's warp(): about the glass's middle, straight past it
+	const double gx = (px - glass.x()) * 2.0 / glass.width() - 1.0;
+	const double gy = (py - glass.y()) * 2.0 / glass.height() - 1.0;
+	const double cx = qBound(-1.0, gx, 1.0);
+	const double cy = qBound(-1.0, gy, 1.0);
+	const QPointF bend = glassBend(pic.height());
+	const double x = px + cx * cy * cy * bend.x() * glass.width() / 2.0;
+	const double y = py + cy * cx * cx * bend.y() * glass.height() / 2.0;
+	const double u = (x - pic.x()) / pic.width();
+	const double v = 1.0 - (y - pic.y()) / pic.height();
+	if ((u < 0.0) || (u >= 1.0) || (v < 0.0) || (v >= 1.0)) return false;
+	*f = QPoint(vid->lcut.x + int(u * vid->vsze.x), vid->lcut.y + int(v * vid->vsze.y));
+	return true;
+}
+
+// The free pointer over the file menu of a TR-DOS disk (xcore/bootmenu.h)
+bool MainWin::menuPoint(QPointF w, int act, int steps) {
+	QPoint f;
+	if (!bootmenu_on() || grabMice || conf.emu.pause || conf.zx->flgDBG || scrView.on || osdLog.isDown()) return false;
+	return dotAt(w, &f) && bootmenu_point(conf.zx, f.x(), f.y(), act, steps);
+}
+
 void MainWin::mousePressEvent(QMouseEvent *ev){
 	Computer* comp = conf.zx;
 	const QPoint at(ev->xEventX, ev->xEventY);
 	pressTaken = false;
+	menuPress = false;
 	clickResumed = false;		// (a release lost in a switch to fullscreen: not this press's)
 	dotHeld = false;
 	blDrag = BLD_NONE;
@@ -83,6 +116,8 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 					x_mouse_press(comp, XM_LMB, 0);
 				} else if (!netMayPoint() && osdWatch.holds(QPointF(at) * widgetDpr(this))) {
 					watchGrab(at);
+				} else if (menuPoint(at, BMP_MOVE)) {
+					menuPress = true;	// started by the release
 				} else {
 					netPenPress(at);		// netplay: a stroke, if this side may draw
 					blArm(QPoint(ev->xGlobalX, ev->xGlobalY));	// a drag from here moves the window
@@ -110,6 +145,12 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 		clickResumed = true;
 		return;
 	}
+	// on the file menu, and the first click has started a file: not the picture's double click
+	if ((ev->button() == Qt::LeftButton) && menuPress) {
+		if (bootmenu_on()) mousePressEvent(ev);
+		else clickResumed = true;
+		return;
+	}
 	if ((ev->button() == Qt::LeftButton) && !pressTaken && mouseGesture(XMG_DBLCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY))) return;
 	QWidget::mouseDoubleClickEvent(ev);
 }
@@ -124,6 +165,10 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
 	if (clickResumed) {
 		clickResumed = false;
+		return;
+	}
+	if (menuPress && (ev->button() == Qt::LeftButton)) {
+		menuPoint(QPointF(ev->xEventX, ev->xEventY), BMP_CLICK);
 		return;
 	}
 	if (conf.emu.pause) return;
@@ -161,6 +206,8 @@ void MainWin::wheelEvent(QWheelEvent* ev) {
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
 			x_mouse_press(comp, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
+	} else if (!ev->modifiers() && menuPoint(ev->position(), BMP_WHEEL, -(menuWheel + ev->angleDelta().y()) / 120)) {
+		menuWheel = (menuWheel + ev->angleDelta().y()) % 120;
 	} else if (!mouseGesture(mouse_wheel_act(ev->angleDelta()), ev->modifiers(), ev->position().toPoint())) {
 		ev->ignore();
 	}
@@ -371,6 +418,7 @@ void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	if (blDrag && blDragTo(ev)) return;
 	if (watchDragTo(ev)) return;
 	if (!mouseHeld()) {
+		if (menuPoint(QPointF(ev->xEventX, ev->xEventY), BMP_MOVE) && menuPress) return;
 		if (!ev->buttons()) blHover(QPoint(ev->xEventX, ev->xEventY));
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {
