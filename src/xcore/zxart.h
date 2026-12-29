@@ -1,8 +1,9 @@
 #pragma once
 
-// ZXArt's programs for the online library. The list is the user's own: downloaded from zxart.ee
-// by its API once, kept beside ZXDB's in the same form (zxdbList reads and searches it), and
-// what was added since asked for. A program's releases are asked for as it is picked.
+// ZXArt's programs for the online library. The list comes with the program (library/README.md
+// says how it is made), in the form of ZXDB's: zxdbList reads and searches it. What was added
+// since is asked for from zxart.ee by its API and kept, with the list, in the settings folder.
+// The whole list can be downloaded anew. A program's releases are asked for as it is picked.
 
 #include <atomic>
 #include <memory>
@@ -16,6 +17,7 @@
 
 #define ZXART_PAGE	1000		// programs in an answer
 #define ZXART_MAX	(8u << 20)	// an answer unpacked; one is 270 KB
+#define ZXART_LOST	3		// news the site may count and never send
 #define ZXART_REL_MAX	(1 << 20)	// a program's releases; most are under 10 KB
 
 enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};	// the parts of the download; the last: it is done
@@ -23,14 +25,15 @@ enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};	// the parts of the download; th
 // The list as it is made: answers go in, zxdbList's text comes out
 class zxartList {
 	public:
-		bool load(const std::string& data);	// the file kept; false and empty for a bad one
+		bool load(const zxdbList& list);	// a list read already; false and empty for one with no programs or no day
 		// Takes in one page of programs. from is how many come before it, in the site's order by
 		// rating. news: a page of what was added; a new program goes last, a known one keeps its
 		// place. Returns how many the site has in all pages, or -1 with err set
 		int add(const std::string& json, int from, bool news, std::string* err);
 		std::string text() const;
 		int size() const {return (int)progs.size();}
-		std::string date;	// of the day its download began, or of the last news
+		std::string date;	// the day up to which it has the news
+		std::string base;	// the day its download began; may be empty if it is the same
 		int part = ZXART_DEMOS;	// where the download goes on
 		int start = 0;
 		int missed = 0;		// programs the answers counted and did not have
@@ -43,20 +46,38 @@ class zxartList {
 		std::unordered_map<int, xProg> progs;
 };
 
-// a list kept before its download was through
+// a list kept before its download was through; text: its first lines are enough
+bool zxart_is_part(const std::string& text);
 bool zxart_is_part(const zxdbList& list);
+// zxartList::base, or the date if it is the same; empty for a text with neither
+std::string zxart_base(const std::string& text);
+std::string zxart_base(const zxdbList& list);
 // a page of the list; days: only what was added in so many, 0 for all
 std::string zxart_page_url(int part, int start, int days);
 std::string zxart_releases_url(int id);
 std::string zxart_page(int id);				// the program's page, for the browser
 
-// A program's files out of the site's answer, what can be opened first, then a screen.
+// A program's files out of the site's answer, what can be opened first, then its screens.
 // Their paths are ours, "/zxart/514822/name.zip" and "/zxart/screen/550408/name.scr": no
 // address in an answer is ever used. opens: whether we open a file of this name. false with
 // err set
 bool zxart_files(const std::string& json, bool (*opens)(const std::string& name), std::vector<zxdbFile>* files, std::string* err);
 bool zxart_is_path(const std::string& path);
 std::string zxart_url(const std::string& path);		// such a path on the site, empty for a bad one
+
+// What the site says of a program: its page's heading, who made it, the place at a party, and
+// a description, plain text all. The site answers in Russian without the header
+#define ZXART_ENGLISH	"X-Language: eng"
+struct zxartAbout {
+	std::string text;
+	std::string story;	// the description
+	bool more = false;	// there is one by the authors, to be asked for: in place of the site's
+	std::string whole() const {return text + ((text.empty() || story.empty()) ? "" : "\n") + story;}
+};
+std::string zxart_details_url(int id);
+std::string zxart_story_url(int id);
+bool zxart_details(const std::string& json, zxartAbout* about, std::string* err);
+bool zxart_story(const std::string& json, std::string* story, std::string* err);
 
 // The list's download, on a thread of its own: a page at a time, with a pause between two
 class zxartFeed {
@@ -75,8 +96,13 @@ class zxartFeed {
 			bool stopped = false;	// it ended by stop()
 			std::string error;	// of the last one, for the user; empty if it ended well
 		};
-		zxartFeed(const std::string& path) : file(path) {}	// UTF-8
+		// where the user's own list is, and the one that came with the program; UTF-8
+		zxartFeed(const std::string& own, const std::string& came) : file(own), first(came) {}
 		~zxartFeed();			// stopped, and waited for: a second at most
+		// The user's own list, or the one that came if it was made later or the user's is a part,
+		// damaged or cannot be read: true if there was a file of the user's and it was passed over
+		// for the one that came. Empty for neither; err: the user's own is there and cannot be read
+		bool read(zxdbList* list, std::string* err) const;
 		void start(int what);
 		void stop();
 		xState state() const;
@@ -84,7 +110,7 @@ class zxartFeed {
 		int pause = 1000;	// ms between two pages
 		int wait = 5000;	// ...before one that failed is asked for again
 	private:
-		std::string file;
+		const std::string file, first;
 		mutable std::mutex lock;
 		xStdThread worker;
 		std::atomic<bool> halt{false};

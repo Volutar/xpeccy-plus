@@ -80,6 +80,8 @@ class zxdbList {
 // gzip, or plain text as it is; false for a damaged one or one of more than most bytes
 bool zxdb_unpack(const std::string& data, std::string* text, size_t most);
 std::string zxdb_pack(const std::string& text);	// gzip; empty if it cannot be made
+// the first lines of a list, gzip or plain: 4 KB at most, not checked
+std::string zxdb_head(const char* data, size_t size);
 // the date alone, of a file load() would take; empty if it has none
 std::string zxdb_date(const char* data, size_t size);
 // what the server says of its newest list: "2026-12-12 <SHA-256 of its text, 64 hex digits>"

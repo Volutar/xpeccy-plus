@@ -25,9 +25,8 @@ The format is UTF-8 text, gzip, a record a line, fields split by tabs:
     E   entry id, title, year, machine id, genre id, authors, publishers, other titles,
         score x100, votes; authors, publishers and other titles are split by '|'
     F   path, size in bytes, publisher and year when not the entry's, note
-    S   as F: a picture of the program's loading or opening screen, or one of the game itself
-        if it has neither; the note says which. All are .scr files, but a PNG or GIF comes first
-        if it is better than any of them: a better kind, or as good and of an earlier release
+    S   as F: a picture, .scr, PNG or GIF, of the program's loading or opening screen or of the
+        program itself, in this order; the note says which
     W   id of its page on maps.speccy.cz, of several the one named most like the title
     P   path, size in bytes: a .pok file, of several the one named most like the title first
 
@@ -289,10 +288,7 @@ def make(data, date):
         kinds = list(SCREENS)
         shown = sorted(screens[key], key=lambda file: (
             kinds.index(file["filetype_id"]), file["release_seq"] or 0, not is_scr(file), bool(file["comments"]), file["file_link"]))
-        # the best, the .scr files after it, and one of the game only for want of another .scr
-        scrs = [file for file in shown if is_scr(file)]
-        scrs = [file for file in scrs if file["filetype_id"] != 2] or scrs[:1]
-        for file in shown[:1] + [file for file in scrs if file is not shown[0]]:
+        for file in shown:
             note = ", ".join(part for part in (SCREENS[file["filetype_id"]], clean(file["comments"] or "")) if part)
             out.append(f"S\t{file['file_link']}\t{file['file_size']}\t{release_name(file, publishers, years)}\t{note}")
             count_scr += 1

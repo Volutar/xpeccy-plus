@@ -1585,7 +1585,7 @@ struct xConfig {
 		QPoint libpos;		// Online Library, the same way
 		QSize libsiz;
 		int libsrc;		// ...is on this source, LIB_ZXDB..
-		int libscr;		// ...shows the loading screens
+		int libscr;		// ...shows the screens
 		long long libnext;	// ...asks for a newer list from then on, seconds since 1970
 		long long artnext;	// ...for what ZXArt has added, the same
 	} dbg;

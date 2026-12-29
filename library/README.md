@@ -15,8 +15,19 @@ gets it from. The line that starts with `V` says which day's dump it was made fr
 
 The list has names, years, authors, file addresses and links to maps only. It has no programs
 or pictures in it: Xpeccy+ downloads a file from Spectrum Computing when you open it, and a
-program's loading screen when it is selected, unless you turn the screens off. Programs whose
+program's screens when it is selected, unless you turn the screens off. Programs whose
 owners do not allow downloads are not in the list.
+
+## zxart.txt.gz
+
+`zxart.txt.gz` is the list of programs on [ZXArt](https://zxart.ee), the library's other source, used
+with the permission of the site's owner. It has titles, years, groups, publishers, types and
+the order by rating, no programs or pictures. Any rights in them belong to their owners, and the MIT
+license of Xpeccy+ does not cover this file.
+
+Xpeccy+ makes it: **Download again** in the Online Library, with ZXArt picked, writes `zxart.txt.gz`
+to the settings folder. Before a release, that file is copied here right after the download, before
+Xpeccy+ adds any news to it: `zxart-check` refuses a list with news.
 
 ## images.txt.gz
 

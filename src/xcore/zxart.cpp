@@ -4,10 +4,12 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <set>
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QStringList>
 
 #include "download.h"
@@ -17,6 +19,7 @@
 #define ZXART_GAP	20		// rows a page may lack: the site counts a few programs it does not send
 #define ZXART_TEXT	200		// characters of a name
 #define ZXART_FILES	100		// of a program
+#define ZXART_STORY	600		// characters of a description
 
 // another copy of the site on this computer, for tests
 static const std::string& art_host() {
@@ -46,10 +49,37 @@ static const struct {
 
 // ------------------------------------------------------------------ texts
 
+// "&amp;", "&laquo;", "&#39;", "&#x27;"; what is not known stays
+static void art_entities(QString* text) {
+	static const struct {const char* name; ushort code;} known[] = {
+		{"quot", '"'}, {"apos", '\''}, {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"nbsp", ' '}, {"copy", 0xa9}, {"laquo", 0xab}, {"raquo", 0xbb},
+		{"ndash", 0x2013}, {"mdash", 0x2014}, {"lsquo", 0x2018}, {"rsquo", 0x2019}, {"ldquo", 0x201c}, {"rdquo", 0x201d}, {"bdquo", 0x201e},
+		{"hellip", 0x2026},
+	};
+	if (!text->contains('&')) return;
+	QString res;
+	for (int i = 0; i < text->size(); i++) {
+		const int end = (text->at(i) == '&') ? (int)text->mid(i, 12).indexOf(';') : -1;
+		const QString name = (end > 1) ? text->mid(i + 1, end - 1) : QString();
+		uint code = 0;
+		if (name.startsWith("#x", Qt::CaseInsensitive)) code = name.mid(2).toUInt(NULL, 16);
+		else if (name.startsWith('#')) code = name.mid(1).toUInt();
+		else for (const auto& one : known) if (name == one.name) code = one.code;
+		if ((code < 32) || (code > 0x10ffff) || ((code >= 0xd800) && (code < 0xe000))) {
+			res += text->at(i);
+			continue;
+		}
+		if (code > 0xffff) res += QChar(QChar::highSurrogate(code));
+		res += (code > 0xffff) ? QChar(QChar::lowSurrogate(code)) : QChar((ushort)code);
+		i += end;
+	}
+	*text = res;
+}
+
 // one line of plain text, cut to a length
 static QString art_plain(const QString& text) {
 	QString res = text.left(ZXART_TEXT * 4);
-	res.replace("&quot;", "\"").replace("&#039;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+	art_entities(&res);
 	for (QChar& ch : res)
 		if (ch.category() == QChar::Other_Control) ch = ' ';
 	res = res.simplified().left(ZXART_TEXT);
@@ -104,7 +134,7 @@ int zxartList::add(const std::string& json, int from, bool news, std::string* er
 	}
 	const QJsonArray rows = obj.value("responseData").toObject().value("zxProd").toArray();
 	const int lack = std::max(0, std::min(ZXART_PAGE, (int)total - from) - (int)rows.size());
-	if ((lack > ZXART_GAP) || (news && lack && rows.isEmpty())) {
+	if ((lack > ZXART_GAP) || (news && (lack > ZXART_LOST) && rows.isEmpty())) {
 		*err = "ZXArt sent only a part of the list";
 		return -1;
 	}
@@ -148,7 +178,7 @@ std::string zxartList::text() const {
 		const int cmp = a.key.compare(b.key);
 		return cmp ? (cmp < 0) : (a.id < b.id);
 	});
-	std::string res = "V\t1\t" + date + "\n";
+	std::string res = "V\t1\t" + date + ((base.empty() || (base == date)) ? "" : "\t" + base) + "\n";
 	if (part != ZXART_WHOLE) res += "Z\t" + std::to_string(part) + "\t" + std::to_string(start) + "\n";
 	for (size_t i = 0; i < sizeof(art_types) / sizeof(*art_types); i++)
 		res += "G\t" + std::to_string(i + 1) + "\t" + art_types[i].group + "\t" + art_types[i].name + "\n";
@@ -166,19 +196,18 @@ static size_t art_part(const std::string& text) {
 	return ((end != std::string::npos) && !text.compare(end + 1, 2, "Z\t")) ? end + 1 : std::string::npos;
 }
 
-bool zxartList::load(const std::string& data) {
+bool zxartList::load(const zxdbList& list) {
 	*this = zxartList();
-	zxdbList list;
-	std::string err;
-	if (!list.load(data.data(), data.size(), &err)) return false;
-	date = zxdb_date(data.data(), data.size());
+	const std::string& all = list.whole();
+	if (list.empty()) return false;
+	date = zxdb_date(all.data(), all.size());
 	if (date.empty()) return false;
+	base = zxart_base(list);
 	for (int i = 0; i < list.size(); i++) {
 		const zxdbEntry& ent = list.at(i);
 		progs[ent.id] = {ent.title, ent.publisher, ent.year, ent.genre, ent.votes};
 	}
 	part = ZXART_WHOLE;
-	const std::string& all = list.whole();
 	const size_t pos = art_part(all);
 	if (pos != std::string::npos) {
 		const char* at = all.c_str() + pos + 2;
@@ -190,8 +219,22 @@ bool zxartList::load(const std::string& data) {
 	return true;
 }
 
+bool zxart_is_part(const std::string& text) {
+	return art_part(text) != std::string::npos;
+}
+
 bool zxart_is_part(const zxdbList& list) {
-	return art_part(list.whole()) != std::string::npos;
+	return zxart_is_part(list.whole());
+}
+
+// after the date in its line, if there was news since
+std::string zxart_base(const std::string& text) {
+	const std::string line = text.substr(0, text.find('\n'));
+	return (std::count(line.begin(), line.end(), '\t') == 3) ? line.substr(line.rfind('\t') + 1) : zxdb_date(text.data(), text.size());
+}
+
+std::string zxart_base(const zxdbList& list) {
+	return zxart_base(list.whole());
 }
 
 // ------------------------------------------------------------------ addresses
@@ -205,6 +248,14 @@ std::string zxart_page_url(int part, int start, int days) {
 
 std::string zxart_releases_url(int id) {
 	return art_host() + "/prod-releases/?id=" + std::to_string(id);
+}
+
+std::string zxart_details_url(int id) {
+	return art_host() + "/prod-details/?id=" + std::to_string(id);
+}
+
+std::string zxart_story_url(int id) {
+	return art_host() + "/prod-description/?id=" + std::to_string(id);
 }
 
 std::string zxart_page(int id) {
@@ -260,10 +311,10 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 		*err = "ZXArt did not send the program's files";
 		return false;
 	}
-	static const QStringList pics = {".scr", ".png", ".gif", ".img", ".jpg", ".jpeg"};	// what lib_picture() reads
+	static const QStringList pics = {".scr", ".png", ".gif", ".img", ".jpg", ".jpeg"};	// what lib_picture() reads, the best first
 	std::vector<zxdbFile> last, denied;
-	zxdbFile screen;
-	int best = pics.size();
+	std::vector<std::vector<zxdbFile>> screens(pics.size());
+	std::set<int> seen;
 	for (const QJsonValue& one : obj.value("releases").toArray()) {
 		const QJsonObject rel = one.toObject();
 		const int id = art_num(rel.value("id"), 0x7fffffff);
@@ -271,11 +322,12 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 		for (const QJsonValue& shot : rel.value("screenshots").toArray()) {
 			const int num = art_num(shot.toObject().value("id"), 0x7fffffff);
 			const QString name = art_text(shot.toObject(), "fileName").replace('/', '_');
-			for (int i = 0; num && (i < best); i++) {
-				if (!name.endsWith(pics[i], Qt::CaseInsensitive)) continue;
-				best = i;
+			for (int i = 0; num && (i < pics.size()) && ((int)seen.size() < ZXART_FILES); i++) {
+				if (!name.endsWith(pics[i], Qt::CaseInsensitive) || !seen.insert(num).second) continue;
+				zxdbFile screen;
 				screen.path = "/zxart/screen/" + std::to_string(num) + "/" + name.toStdString();
 				screen.screen = true;
+				screens[i].push_back(screen);
 			}
 		}
 		if (files->size() + last.size() + denied.size() >= ZXART_FILES) continue;
@@ -306,6 +358,100 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 	}
 	files->insert(files->end(), last.begin(), last.end());
 	files->insert(files->end(), denied.begin(), denied.end());
-	if (screen.screen) files->push_back(screen);
+	for (const auto& kind : screens) files->insert(files->end(), kind.begin(), kind.end());
+	return true;
+}
+
+// ------------------------------------------------------------------ what is said of a program
+
+// the text of a page: no tags, an empty line where a block begins or ends
+static QString art_unhtml(const QString& from) {
+	static const QStringList blocks = {"p", "br", "li", "ul", "ol", "div", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6"};
+	QString res;
+	for (int i = 0; i < from.size();) {
+		int at = i + 1;
+		const bool close = (from.at(i) == '<') && (at < from.size()) && (from.at(at) == '/');
+		if (close) at++;
+		if ((from.at(i) != '<') || (at >= from.size()) || !(from.at(at).isLetter() || (from.at(at) == '!'))) {
+			res += from.at(i++);
+			continue;
+		}
+		int end = (int)from.indexOf('>', at);
+		if (end < 0) break;			// cut in the middle of a tag
+		QString name;
+		while ((at < end) && from.at(at).isLetterOrNumber()) name += from.at(at++).toLower();
+		if (blocks.contains(name)) res += "\n\n";
+		else if ((name == "td") || (name == "th")) res += ' ';
+		else if (!close && ((name == "style") || (name == "script"))) {
+			end = (int)from.indexOf("</" + name, end, Qt::CaseInsensitive) - 1;	// what is in them is no text
+			if (end < 0) break;
+		}
+		i = end + 1;
+	}
+	return res;
+}
+
+// paragraphs of plain text, a line each, cut at a word
+static std::string art_story(const QString& from, bool html) {
+	static const QRegularExpression gap("\\n\\s*\\n");
+	QString text = from.left(ZXART_STORY * 200);
+	if (html) text = art_unhtml(text);
+	art_entities(&text);
+	text.remove('\r');
+	QStringList res;
+	for (const QString& part : text.split(gap)) {
+		QString line = part;
+		for (QChar& ch : line)
+			if (ch.category() == QChar::Other_Control) ch = ' ';
+		line = line.simplified();
+		if (!line.isEmpty()) res << line;
+	}
+	text = res.join('\n');
+	if (text.size() > ZXART_STORY) {
+		text = text.left(qMax(ZXART_STORY / 2, (int)text.lastIndexOf(' ', ZXART_STORY)));
+		if (text.at(text.size() - 1).isHighSurrogate()) text.chop(1);
+		text += "...";
+	}
+	return text.toStdString();
+}
+
+// the name stands in the text as a word of its own
+static bool art_names_it(const QString& text, const QString& name) {
+	auto letter = [&text](int at) {return (at >= 0) && (at < text.size()) && text.at(at).isLetterOrNumber();};
+	for (int at = (int)text.indexOf(name); at >= 0; at = (int)text.indexOf(name, at + 1))
+		if (!letter(at - 1) && !letter(at + (int)name.size())) return true;
+	return false;
+}
+
+bool zxart_details(const std::string& json, zxartAbout* about, std::string* err) {
+	QJsonObject obj;
+	*about = zxartAbout();
+	if (!art_object(json, &obj, err)) return false;
+	if (!obj.value("h1").isString()) {
+		*err = "ZXArt did not send the program's description";
+		return false;
+	}
+	const QString head = art_text(obj, "h1");
+	QStringList lines, by;
+	if (!head.isEmpty()) lines << head;
+	for (const QString& name : art_names(obj, {"authors"}).split(", "))
+		if (!name.isEmpty() && !art_names_it(head, name)) by << name;
+	if (!by.isEmpty()) lines << "By " + by.join(", ");
+	const QJsonObject party = obj.value("party").toObject();
+	const QString where = art_text(party, "title"), compo = art_text(party, "compoLabel");
+	const int place = art_num(party.value("place"), 999);
+	if (!where.isEmpty() && (place || !head.contains(where)))
+		lines << where + (compo.isEmpty() ? QString() : ", " + compo) + (place ? QString(": place %0").arg(place) : QString());
+	about->text = lines.join('\n').toStdString();
+	about->story = art_story(obj.value("generatedDescription").toString(), true);
+	about->more = obj.value("tabs").toObject().value("hasDescription").toBool();
+	return true;
+}
+
+bool zxart_story(const std::string& json, std::string* story, std::string* err) {
+	QJsonObject obj;
+	story->clear();
+	if (!art_object(json, &obj, err)) return false;
+	*story = art_story(obj.value("description").toString(), obj.value("htmlDescription").toBool());
 	return true;
 }

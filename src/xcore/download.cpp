@@ -2,6 +2,8 @@
 
 #include "download.h"
 
+#include <new>
+
 #include <QDir>
 #include <QFile>
 #include <QUrl>
@@ -133,7 +135,7 @@ QString dl_error(const dlApi& api, CURLcode res, long code, const QString& host,
 		case CURLE_HTTP_RETURNED_ERROR:
 			if (code == 404) return QString("%0 has no such file (404)").arg(host);
 			return QString("%0 answered with error %1").arg(host).arg(code);
-		case CURLE_WRITE_ERROR:
+		case CURLE_WRITE_ERROR: case CURLE_ABORTED_BY_CALLBACK:
 			return writeErr.isEmpty() ? QString("The download could not be written") : writeErr;
 		case CURLE_PEER_FAILED_VERIFICATION:
 			return QString("The certificate of %0 is not trusted here").arg(host);
@@ -207,17 +209,35 @@ struct dlTransfer {
 			}
 		} else {
 			if (t->mem->size() + (qint64)len > t->limit) {
-				t->writeErr = "The server sent more than expected";
+				t->tooLarge();
 				return 0;
 			}
-			t->mem->append(data, (int)len);
+			// no exception may go through libcurl; a 32-bit program has little room in one piece
+			try {
+				curl_off_t whole = 0;
+				if (t->mem->isEmpty() && (t->api->easy_getinfo(t->h, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &whole) == CURLE_OK)
+					&& (whole > 0) && (whole <= t->limit)) t->mem->reserve((int)whole);
+				t->mem->append(data, (int)len);
+			} catch (const std::bad_alloc&) {
+				t->writeErr = "There is not enough memory for the file";
+				return 0;
+			}
 		}
 		return len;
+	}
+
+	void tooLarge() {
+		writeErr = (limit < (1 << 20)) ? QString("The server sent more than expected")
+			: QString("The file is larger than %0 MB").arg(limit >> 20);
 	}
 
 	static int info(void* user, curl_off_t dltotal, curl_off_t dlnow, curl_off_t, curl_off_t) {
 		dlTransfer* t = static_cast<dlTransfer*>(user);
 		if (t->owner->stop) return 1;		// aborts the transfer
+		if (t->mem && t->answered && t->body && (dltotal > t->limit)) {	// said at once, not once so much has come
+			t->tooLarge();
+			return 1;
+		}
 		// before the first chunk the total may be the whole file's or the rest's
 		if (!t->answered) {
 			t->owner->progress(t->offset, 0);
@@ -253,6 +273,13 @@ dlStatus xDownload::status() const {
 QByteArray xDownload::data() const {
 	std::lock_guard<std::mutex> grd(lock);
 	return mem;
+}
+
+QByteArray xDownload::take() {
+	std::lock_guard<std::mutex> grd(lock);
+	QByteArray res;
+	res.swap(mem);
+	return res;
 }
 
 void xDownload::progress(qint64 done, qint64 total) {
@@ -333,12 +360,15 @@ void xDownload::run(QString url, QString part, int timeout, qint64 limit) {
 		api.easy_setopt(h, CURLOPT_XFERINFOFUNCTION, &dlTransfer::info);
 		api.easy_setopt(h, CURLOPT_XFERINFODATA, &t);
 		if (t.offset > 0) api.easy_setopt(h, CURLOPT_RESUME_FROM_LARGE, (curl_off_t)t.offset);
+		curl_slist* more = header.empty() ? nullptr : api.slist_append(nullptr, header.c_str());
+		if (more) api.easy_setopt(h, CURLOPT_HTTPHEADER, more);
 		xlog(XLG_NET, XLL_INFO, "download: %s%s", url8.constData(),
 			t.offset ? qPrintable(QString(" from byte %0").arg(t.offset)) : "");
 		CURLcode res = api.easy_perform(h);
 		long code = 0;
 		api.easy_getinfo(h, CURLINFO_RESPONSE_CODE, &code);
 		api.easy_cleanup(h);
+		if (more) api.slist_free_all(more);
 		xlog(XLG_NET, XLL_INFO, "download: %s, HTTP %ld, %s%s%s", host.toUtf8().constData(), code,
 			api.easy_strerror(res), *detail ? ": " : "", detail);
 		if (stop) {

@@ -257,12 +257,12 @@ A program often has several files: a tape, a disk, versions for the 48K and the 
 releases. The one to try first is on top and already selected. **Release** names the publisher
 and the year of a later release, and **Note** says how the file differs.
 
-The picture on the right is the program's loading screen. If ZXDB has none, it is the opening
-screen or one of the game itself. Some programs have no picture at all. If there is a `.scr`
-file at the end of the list of files, double-click it, or its picture, to show it on the
-machine's own screen: see [Screens](#screens). When you close the picture with a key or a click,
-the window comes back as you left it. To do without pictures, clear **Show loading
-screens**.
+On the right are the program's screens: the loading screen first, then the opening screen and the
+game itself. A taller window shows more of them at once. If there are more than fit, click the
+arrows below them or turn the mouse wheel over them. Some programs have no picture at all.
+Double-click a picture that comes from a `.scr` file to show it on the machine's own screen: see
+[Screens](#screens). When you close it with a key or a click, the window comes back as you left
+it. To do without pictures, clear **Show screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
 **File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
@@ -281,7 +281,7 @@ the check for updates of Xpeccy+ itself, only **Update** checks.
 
 The files are on [Spectrum Computing](https://spectrumcomputing.co.uk). The search runs on your
 computer. The site gets a request for the file you open and, unless you turn the pictures off,
-for the screen of the selected program. It also gets one for a game's cheats, the first
+for the screens of the selected program. It also gets one for a game's cheats, the first
 time you open the [Cheats](cheats.md#cheats-for-known-games) window for a game Xpeccy+ knows. A
 search selects the first program it finds. Programs whose owners do not allow downloads, those
 still on sale, and compilations with any of them are not in the list.
@@ -297,24 +297,24 @@ The first box of the window picks the source: ZXDB, described above, or
 [ZXArt](https://zxart.ee), with 58,000 programs, new demos among them. The window opens with the
 source you used last.
 
-ZXArt's list does not come with Xpeccy+. The first time, click **Download list**: Xpeccy+ gets it
-from the site, 2.3 MB in about 4 minutes. Demos come first, in less than a minute, and you can
-search and open them while the rest is on its way. The bar at the bottom of the window fills once
-for the demos and once for the whole list. You can close the window too. If you click **Cancel**,
-quit Xpeccy+ or lose the connection, **Continue** goes on from the same place.
-
 Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
-on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files. A program that
-the site does not give out, such as one still on sale, is in the list too, but **Open** is off.
-To vote for a program or comment on it, click **Web Page** and log in there.
+on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files, its screens
+unless you turned them off, and what is said about it: who made it, its place at a demo party, a
+description. Some of these texts are only in Russian. If a text does not fit under the screens,
+point at it to read more. A program that the site does not give out, such as one still on sale, is
+in the list too, but **Open** is off. To vote for a program or comment on it, click **Web Page** and
+log in there.
 
-Once a day, when you open the window, Xpeccy+ asks ZXArt for the programs added since. **Update**
-asks at once. Changes to older programs come only with **Download again**, which gets the whole
-list anew. If you stop it, your list stays as it was, and the next time it starts from the
-beginning. If you turned off the check for updates of Xpeccy+ itself, only a click on a link
-checks. The site gets no request until you click **Download list**.
+This list comes with Xpeccy+ too. Once a day, when you open the window with ZXArt picked, Xpeccy+
+asks the site for the programs added since. **Update** asks at once. If you turned off the check
+for updates of Xpeccy+ itself, only **Update** asks.
 
-The list is in `zxart.txt.gz` in the settings folder. You can delete it.
+Changes to older programs come with a new version of Xpeccy+. To get them sooner, click
+**Download again**: it downloads the whole list again, about 2 MB in 3 to 4 minutes. You can use the
+window meanwhile, or close it. If you stop the download, your list stays as it was, and the next
+time it starts from the beginning.
+
+The updated list is in `zxart.txt.gz` in the settings folder. You can delete it.
 
 ## Saving
 
