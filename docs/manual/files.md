@@ -298,8 +298,10 @@ The first box of the window picks the source: ZXDB, described above, or
 source you used last.
 
 Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
-on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files. A program that
-the site does not give out, such as one still on sale, is in the list too, but **Open** is off.
+on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files and what is
+said about it: who made it, its place at a demo party, a description. Some of these texts are only
+in Russian. If a text does not fit under the screens, point at it to read more. A program that the
+site does not give out, such as one still on sale, is in the list too, but **Open** is off.
 To vote for a program or comment on it, click **Web Page** and log in there.
 
 This list comes with Xpeccy+ too. Once a day, when you open the window with ZXArt picked, Xpeccy+
