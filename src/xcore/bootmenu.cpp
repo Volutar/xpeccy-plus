@@ -153,7 +153,8 @@ static int bm_input(Computer* comp) {
 		if (bm_key(comp, 3, 1) || bm_key(comp, 4, 3)) k |= BM_UP;
 		if (bm_key(comp, 3, 0) || bm_key(comp, 4, 4)) k |= BM_PICK;
 	}
-	const int joy = comp->joy->state | comp->joyb->state;
+	int joy = comp->joy->state;
+	if (comp->joyb->type == XJ_KEMPSTON2) joy |= comp->joyb->state;
 	if (joy & XJ_UP) k |= BM_UP;
 	if (joy & XJ_DOWN) k |= BM_DOWN;
 	if (joy & XJ_LEFT) k |= BM_LEFT;

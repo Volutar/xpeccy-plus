@@ -277,18 +277,18 @@ int zx_dev_wr(Computer* comp, int adr, int val) {
 	return 0;
 }
 
+int zx_joy2_at(Computer* comp, int port) {
+	return ((port & 0xff) == 0x37) && (comp->joyb->type == XJ_KEMPSTON2);
+}
+
 int zx_dev_rd(Computer* comp, int adr, int* ptr) {
 	if (zc_in(comp->zc, adr, ptr, comp->flgDOS)) return 1;
 	return zx_dev_rd_bus(comp, adr, ptr);
 }
 
-int zx_joy2_at(Computer* comp, int port) {
-	return ((port & 0xff) == 0x37) && (comp->joyb->type == XJ_KEMPSTON2);
-}
-
 // ...less the Z-Controller, for a board that decodes its SD port itself
 int zx_dev_rd_bus(Computer* comp, int adr, int* ptr) {
-	// a card ahead of the board's own ports, as the Scorpion's mouse is: #37 is its #FF's too.
+	// before the board's own ports: the Scorpion decodes #37 as its #FF.
 	// In TR-DOS the disk's ports take it, as they do #1F
 	if (!comp->flgBDI && zx_joy2_at(comp, adr)) {
 		*ptr = joyInput(comp->joyb);

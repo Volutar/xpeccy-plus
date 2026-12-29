@@ -206,8 +206,8 @@ static int mac_word(xMacWord* tab, const std::string& val, int def, const char* 
 	return def;
 }
 
-// `joy`: the first joystick, and the second in a word after it. One key, not two: a build that
-// knows no second one must not take the line for its own in netplay's signature
+// `joy` holds both joysticks in one key, so that an older build in netplay sees a machine
+// unlike its own
 static void mac_joy_read(const std::string& val, int* joy, int* joy2, const char* id) {
 	QStringList w = QString::fromLocal8Bit(val.c_str()).split(' ', X_SkipEmptyParts);
 	*joy = mac_word(joyTab, w.isEmpty() ? val : w.at(0).toStdString(), MAC_JOY_KEMPSTON, id);
@@ -2587,13 +2587,10 @@ int xm_joy2_of(Computer* comp) {
 	return (comp->joyb->type == XJ_KEMPSTON2) ? MAC_JOY2_KEMPSTON : MAC_JOY2_NONE;
 }
 
-// A player set to drive a Kempston switches it on: picking it for a pad is all
-// it takes. The first is the stock 5-button one, the one most software reads;
-// it stays as a change to the machine, saved like any other. Only when a player
-// starts driving it - picked, its device come up, a machine loaded - so one
-// switched off in Options stays off. One a call. In a netplay session the host's
-// machine is everyone's: a guest's player switches nothing on, from its join, a host's
-// does for all.
+// Switches on a Kempston a player drives, one a call. Only when the player starts
+// driving it (picked, its device connected, a machine loaded), so one switched off in
+// Options stays off. Saved as a change to the machine. In netplay only the host's
+// player does it, for everyone.
 const char* xm_pad_joy() {
 	if (!macLive || !conf.zx || !conf.gpctrl || np_sync_guest()) return NULL;
 	for (int i = 0; i < 2; i++) {
@@ -2608,7 +2605,7 @@ const char* xm_pad_joy() {
 			return NULL;
 		}
 		np_change(NPV_MEDIA, [joy, type]() {
-			x_input_bump();		// frames run ahead go
+			x_input_bump();		// drop the frames run ahead
 			joy->extbuttons = 0;
 			joy->type = type;
 		});

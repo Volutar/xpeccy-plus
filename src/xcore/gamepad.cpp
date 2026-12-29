@@ -505,7 +505,7 @@ static const char* defKeys[2][PR_FIRE + 1][2] = {
 	{{"W", NULL}, {"S", NULL}, {"A", NULL}, {"D", NULL}, {"SPC", NULL}}
 };
 
-static bool padKempston(int s) {
+bool pad_scheme_kempston(int s) {
 	return (s == GPS_KEMPSTON) || (s == GPS_KEMPSTON2);
 }
 
@@ -654,7 +654,7 @@ int xGamepad::rowCount() {return rows.size();}
 // The extra fire buttons follow the machine: an 8-button Kempston has them, the Next all twelve.
 bool xGamepad::rowShown(int i) {
 	if ((i < PR_FIRE2) || (i >= PR_JOY)) return true;
-	if (!padKempston(scm)) return false;
+	if (!pad_scheme_kempston(scm)) return false;
 	if (pad_next()) return true;
 	return (scm == GPS_KEMPSTON) && (i < PR_X) && conf.zx && (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
 }
@@ -896,7 +896,7 @@ QList<xJoyMapEntry> xGamepad::defInputs(int i, bool keys) {
 	const char** face = asController() ? faceCtrl : faceRaw;
 	if (i < PR_FIRE) {
 		res.append(padAlias(i));
-	} else if (padKempston(scm) && pad_next()) {
+	} else if (pad_scheme_kempston(scm) && pad_next()) {
 		const char* src = (asController() ? nextCtrl[lay] : nextRaw)[i - PR_FIRE];
 		if (src) {
 			foreach(const QString& s, QString(src).split(' ')) res.append(padSrc(s.toUtf8().data()));
@@ -1034,7 +1034,7 @@ QString xGamepad::inputsName(const QList<xJoyMapEntry>& lst, int lay) {
 QString xGamepad::rowName(int i) {
 	if ((i < 0) || (i >= rows.size())) return QString();
 	if (i >= PR_JOY) return targetsName(rows[i].tgt);
-	if (padKempston(scm)) return QString(pad_role_name(i, pad_next()));
+	if (pad_scheme_kempston(scm)) return QString(pad_role_name(i, pad_next()));
 	return QString("%0 (%1)").arg(roleName[i], targetsName(rowTargets(i)));
 }
 

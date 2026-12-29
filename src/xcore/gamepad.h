@@ -115,6 +115,7 @@ enum {
 
 const char* pad_scheme_key(int);		// config word
 const char* pad_scheme_name(int);		// what the gui says
+bool pad_scheme_kempston(int);			// the first Kempston or the second
 bool pad_scheme_fits(int);			// the running machine can have this joystick
 int pad_scheme_kind(int);			// the joystick: both QAOPs are one
 const char* pad_kbd_key(int);			// GPK_* as config.conf has it, "" for none

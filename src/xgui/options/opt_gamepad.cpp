@@ -452,7 +452,7 @@ bool xPadRowEdit::edit(xGamepad* gp, int i) {
 	bool joy = (i >= 0) && (i < PR_JOY);
 	bool custom = joy && (gp->scheme() == GPS_CUSTOM);
 	bool own = !joy || custom;
-	setWindowTitle(joy ? QString(pad_role_name(i, ((gp->scheme() == GPS_KEMPSTON) || (gp->scheme() == GPS_KEMPSTON2)) && pad_next())) : QString((i < 0) ? "New Binding" : "Binding"));
+	setWindowTitle(joy ? QString(pad_role_name(i, pad_scheme_kempston(gp->scheme()) && pad_next())) : QString((i < 0) ? "New Binding" : "Binding"));
 	// the left side: the joystick's own and fixed, a key on Custom, anything on an extra row
 	QStringList tnames;
 	foreach(const xJoyMapEntry& t, gp->rowTargets(i)) tnames.append(xGamepad::getTargetName(t));
@@ -618,7 +618,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 		return rb;
 	};
 	radio(GPS_KEMPSTON, "Kempston", 0, 0);
-	radio(GPS_KEMPSTON2, pad_scheme_name(GPS_KEMPSTON2), 1, 0)->setToolTip("Turns on a second Kempston interface,\nfor programs that read port 55");
+	radio(GPS_KEMPSTON2, pad_scheme_name(GPS_KEMPSTON2), 1, 0)->setToolTip("The second Kempston joystick, on port 55.\nTurned on if the machine can have it");
 	radio(GPS_SINCLAIR1, pad_scheme_name(GPS_SINCLAIR1), 2, 0)->setToolTip("Also Sinclair 1, Interface 2 port 1\nKeys 6-0: left, right, down, up, fire");
 	radio(GPS_SINCLAIR2, pad_scheme_name(GPS_SINCLAIR2), 3, 0)->setToolTip("Also Sinclair 2, Interface 2 port 2\nKeys 1-5: left, right, down, up, fire");
 	radio(GPS_CURSOR, pad_scheme_name(GPS_CURSOR), 0, 1);
