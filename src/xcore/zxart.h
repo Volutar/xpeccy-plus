@@ -60,6 +60,7 @@ class zxartFeed {
 		enum {MORE = 0, NEWS, AGAIN};	// on from where it stopped; added since, to a whole list only; all of it anew
 		struct xState {
 			bool on = false;
+			bool news = false;	// only what was added
 			bool demos = false;	// they come first, and again among all
 			int done = 0;
 			int total = 0;		// 0: not known yet
@@ -78,6 +79,7 @@ class zxartFeed {
 		mutable std::mutex lock;
 		xStdThread worker;
 		std::atomic<bool> halt{false};
+		size_t bytes = 0;	// came over the network
 		xState st;
 		std::unique_ptr<zxdbList> fresh;
 		void run(int what);

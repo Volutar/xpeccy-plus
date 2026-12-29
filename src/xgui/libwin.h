@@ -90,6 +90,7 @@ class xLibWin : public QDialog {
 		QTreeWidget* tree;
 		QLabel* labLine;
 		QProgressBar* bar;
+		QProgressBar* feedBar;		// ZXArt's list on its way
 		QLabel* labScr;
 		QLabel* labFrom;
 		QCheckBox* chkScr;

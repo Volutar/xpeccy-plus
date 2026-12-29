@@ -280,6 +280,15 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	last->addWidget(labFrom, 1);
 	last->addWidget(chkScr);
 
+	feedBar = new QProgressBar;
+	feedBar->setObjectName("libFeed");
+	feedBar->setTextVisible(false);
+	feedBar->setFixedHeight(4);
+	QSizePolicy keep = feedBar->sizePolicy();
+	keep.setRetainSizeWhenHidden(true);	// the window does not jump as it comes
+	feedBar->setSizePolicy(keep);
+	feedBar->hide();
+
 	QVBoxLayout* about = new QVBoxLayout;
 	about->addWidget(labScr);
 	about->addWidget(labEntry, 1);
@@ -294,6 +303,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	lay->addWidget(tree);
 	lay->addLayout(bottom);
 	lay->addLayout(last);
+	lay->addWidget(feedBar);
 
 	connect(boxSource, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::setSource);
 	connect(btnGet, &QPushButton::clicked, this, [this]() {
@@ -481,7 +491,7 @@ void xLibWin::showGet() {
 	const bool on = feed.state().on;
 	labGet->setText(on ? "Downloading the list. The first programs will be here in a few seconds."
 		: "The list of ZXArt's programs is not on this computer yet.\n"
-		"Xpeccy+ downloads it from zxart.ee once: about 2 MB, 4 minutes.\n"
+		"Xpeccy+ downloads it from zxart.ee once: 2.3 MB, about 4 minutes.\n"
 		"Demos come first, and you can use the window meanwhile.");
 	btnGet->setText(on ? "Cancel" : "Download list");
 }
@@ -527,7 +537,9 @@ void xLibWin::showDate() {
 		const QLocale loc(QLocale::English);
 		const QString bad = artLate.isEmpty() ? QString() : ": " + artLate.toHtmlEscaped();
 		QString text = "Data and files: <a href=\"https://zxart.ee\">ZXArt</a>";
-		if (st.on) {
+		if (st.on && st.news) {
+			text += " (checking...)";
+		} else if (st.on) {
 			text += st.demos ? ", downloading the demos" : ", downloading the list";
 			if (st.total) text += QString(": %0 of %1").arg(loc.toString(st.done), loc.toString(st.total));
 			text += " (<a href=\"stop\">Cancel</a>)";
@@ -540,8 +552,13 @@ void xLibWin::showDate() {
 			text += " (<a href=\"update\">Update</a>, <a href=\"again\">Download again</a>" + bad + ")";
 		}
 		if (labFrom->text() != text) labFrom->setText(text);	// a link under the mouse stays one
+		// from the start for the demos, and again for all
+		feedBar->setRange(0, st.total);			// 0: not known yet
+		feedBar->setValue(st.total ? st.done : -1);
+		feedBar->setVisible(st.on && !st.news);
 		return;
 	}
+	feedBar->hide();
 	QString text = "Data: <a href=\"https://github.com/zxdb/ZXDB\">ZXDB</a>";
 	if (date.isValid()) text += " of " + QLocale(QLocale::English).toString(date, "MMM d, yyyy");
 	if (asking) text += " (checking...)";

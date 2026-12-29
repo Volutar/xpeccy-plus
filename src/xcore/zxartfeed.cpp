@@ -82,6 +82,7 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 	}
 	{
 		std::lock_guard<std::mutex> grd(lock);
+		st.news = news;
 		st.demos = !news && (list->part == ZXART_DEMOS);
 	}
 	std::string err;
@@ -94,6 +95,7 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 			std::string reply;
 			err.clear();
 			const int code = dl_request("GET", url, "", "", 60, &halt, &reply, &err, true);
+			bytes += reply.size();
 			if (halt) return std::string();
 			if (code != 200) {
 				if (code) err = "ZXArt answered with error " + std::to_string(code);
@@ -151,12 +153,15 @@ void zxartFeed::run(int what) {
 	if (list.date.empty()) list.date = QDate::currentDate().toString(Qt::ISODate).toStdString();
 	const int had = list.size();
 	xlog(XLG_NET, XLL_INFO, "zxart: the list, %s, from %d programs", (what == NEWS) ? "news" : (what == AGAIN) ? "anew" : "on", had);
+	bytes = 0;
+	const auto since = std::chrono::steady_clock::now();
 	err = pages(&list, what);
+	const int secs = (int)std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - since).count();
 	// a list made anew takes the old one's place only once it is whole; news come whole or not at all
 	const bool whole = !halt && err.empty();
 	std::string bad;
 	if (((what == MORE) || whole) && !publish(list, true, &bad) && err.empty()) err = bad;
-	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %s", list.size(),
+	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %d KB in %d s, %s", list.size(), (int)(bytes >> 10), secs,
 		halt ? "stopped" : err.empty() ? "done" : err.c_str());
 	std::lock_guard<std::mutex> grd(lock);
 	st.on = false;
