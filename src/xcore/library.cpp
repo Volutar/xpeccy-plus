@@ -118,7 +118,8 @@ bool library_put(const QString& path, const QByteArray& data, QString* err) {
 	const QString name = QFileInfo(path).fileName();
 	const bool zip = arc_type(path) == ARC_ZIP;
 	// a page saying something in place of the file
-	if (data.isEmpty() || (zip ? !data.startsWith("PK") : lib_is_scr(path) ? (data.size() != SCR_SIZE) : data.trimmed().startsWith('<'))) {
+	if (data.isEmpty() || (zip ? !data.startsWith("PK") : lib_is_scr(path) ? (data.size() != SCR_SIZE)
+			: (!lib_is_giga(path, data.size()) && data.trimmed().startsWith('<')))) {
 		*err = QString("The server sent something other than %0").arg(name);
 		return false;
 	}

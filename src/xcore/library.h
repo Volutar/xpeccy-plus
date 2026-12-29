@@ -22,6 +22,11 @@ static inline bool lib_is_scr(const QString& path) {
 	return path.endsWith(".scr", Qt::CaseInsensitive);
 }
 
+// a gigascreen, two screens in a row; an .img may be a disk too
+static inline bool lib_is_giga(const QString& path, qint64 size) {
+	return (size == 2 * 6912) && path.endsWith(".img", Qt::CaseInsensitive);
+}
+
 // the list downloaded, beside the cache folder: that one may be deleted
 QString library_newer();
 // a list of a day to come would never give way to a later one; the clock may be a little off

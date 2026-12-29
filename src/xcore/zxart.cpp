@@ -278,10 +278,10 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 		*err = "ZXArt did not give the program's files";
 		return false;
 	}
-	static const char* const pics[] = {".scr", ".png", ".gif"};	// what lib_picture() reads
+	static const QStringList pics = {".scr", ".img", ".png", ".gif", ".jpg", ".jpeg"};	// what lib_picture() reads
 	std::vector<zxdbFile> last, denied;
 	zxdbFile screen;
-	int best = 100;
+	int best = pics.size();
 	for (const QJsonValue& one : obj.value("releases").toArray()) {
 		const QJsonObject rel = one.toObject();
 		const int id = art_num(rel.value("id"), 0x7fffffff);
@@ -289,8 +289,8 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 		for (const QJsonValue& shot : rel.value("screenshots").toArray()) {
 			const int num = art_num(shot.toObject().value("id"), 0x7fffffff);
 			const QString name = art_text(shot.toObject(), "fileName").replace('/', '_');
-			for (int i = 0; num && (i < 3) && (i < best); i++) {
-				if (!name.endsWith(QLatin1String(pics[i]), Qt::CaseInsensitive)) continue;
+			for (int i = 0; num && (i < best); i++) {
+				if (!name.endsWith(pics[i], Qt::CaseInsensitive)) continue;
 				best = i;
 				screen.path = "/zxart/screen/" + std::to_string(num) + "/" + name.toStdString();
 				screen.screen = true;
