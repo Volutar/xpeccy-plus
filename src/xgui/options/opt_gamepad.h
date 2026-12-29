@@ -114,6 +114,7 @@ class xGamepadWidget : public QWidget {
 		QPushButton* btnReset;
 		QPushButton* btnLoad;
 		QButtonGroup* grpScheme;
+		QComboBox* cbKemp;		// the Kempston's port
 		QComboBox* cbQaop;
 		QTableView* table;
 		QSlider* sldTurbo;
