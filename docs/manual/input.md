@@ -167,7 +167,9 @@ for Enter, `C` for Caps Shift, `S` for Symbol Shift, and a space for Space.
 
 A PC key can also move the Kempston joystick: `JU`, `JD`, `JL`, `JR` for up, down, left and
 right, `JF` for fire, `J2` to `J4` for the extra buttons. On the ZX Spectrum Next, `J2`, `J3`
-and `J4` are C, A and START, and `JX`, `JY`, `JZ` and `JM` are X, Y, Z and MODE.
+and `J4` are C, A and START, and `JX`, `JY`, `JZ` and `JM` are X, Y, Z and MODE. Add `*` for the
+second joystick, as in `JF*`. For that, switch **Joystick 2** on in **Options > Machine** (the
+ALF and the ZX Spectrum Next always have it).
 
 A line `[macOS]`, `[Windows]` or `[Linux]`, in upper or lower case, starts the keys for that
 system only: the lines after it, up to the next such line, are read only on that system.
@@ -371,8 +373,8 @@ set it to D-input.
 | **Custom** | keys you choose (Q, A, O, P and Space by default), shown after the name |
 
 Picking **Kempston** or **Kempston 2 (port 55)** switches that joystick on in the machine if it is
-off. The rows **Fire 2** to **Fire 4** are shown only for **Kempston**, when the machine has the
-8-bit one.
+off. In a [netplay](netplay.md) session, only the host's pick does this, for everyone. The rows
+**Fire 2** to **Fire 4** are shown only for **Kempston**, when the machine has the 8-bit one.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```
@@ -413,7 +415,7 @@ added can do one of these:
   joystick it is;
 - **Key** - press a Spectrum key: pick it from the list, or click **Press** and press the PC
   key it is on. **Modifier** holds Caps Shift or Symbol Shift with it;
-- **Kempston** - press a Kempston direction or fire button;
+- **Kempston** - press a direction or fire button of the first Kempston joystick;
 - **Mouse** - move the Kempston mouse, press its button or turn its wheel. A move gets faster
   the longer it lasts;
 - **Action** - run any command of the emulator, as its hotkey does.
