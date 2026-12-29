@@ -16,6 +16,9 @@ saa_pent        pent      auto  2500  300     tape/testsaa.tap                  
 gs_pent         pent      auto  3000  300     disk/ATWP2_GS.TRD                     mac:sound.gs=yes --bench-full
 neogs_pent      pent      auto  3000  300     disk/ATWP2_GS.TRD                     mac:sound.gs=neogs --bench-full
 vocoders_pent   pent      auto  3000  300     disk/thevocoders.scl                  --bench-full
+# the NeoGS's ZX-DMA: the card's pictures read through the ROM window, and a demo that writes to it so too
+neogs_dma       pent      auto  3450  300     disk/neogs-dma.trd                    keys:2500:_/10,2800:1/10,3300:_/10,3400:w/200 mac:sound.gs=neogs --bench-full
+neogs_dma_link  pent1024  auto  3900  500     disk/thelink.scl                      mac:sound.gs=neogs mac:sound.psg.count=2 mac:sound.psg.type=ym2203 --bench-full
 boot_p1024      pent1024  boot  0     400
 powerup_p1024   pent1024  auto  8000  300     disk/powerup2.trd
 greatsh_p1024   pent1024  auto  3000  300     disk/GREAT_SH.TRD
