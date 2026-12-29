@@ -56,7 +56,7 @@ static QString art_plain(const QString& text) {
 	for (QChar& ch : res)
 		if (ch.category() == QChar::Other_Control) ch = ' ';
 	res = res.simplified().left(ZXART_TEXT);
-	if (!res.isEmpty() && res.back().isHighSurrogate()) res.chop(1);
+	if (!res.isEmpty() && res.at(res.size() - 1).isHighSurrogate()) res.chop(1);
 	return res;
 }
 
@@ -105,8 +105,14 @@ int zxartList::add(const std::string& json, int from, std::string* err) {
 		*err = "ZXArt did not give the list";
 		return -1;
 	}
+	const QJsonArray rows = obj.value("responseData").toObject().value("zxProd").toArray();
+	// a page a few rows short is common, an empty one is not the list
+	if ((from >= 0) && (rows.size() * 2 < std::min(ZXART_PAGE, (int)total - from))) {
+		*err = "ZXArt gave only a part of the list";
+		return -1;
+	}
 	int place = from;
-	for (const QJsonValue& one : obj.value("responseData").toObject().value("zxProd").toArray()) {
+	for (const QJsonValue& one : rows) {
 		const QJsonObject row = one.toObject();
 		const int id = art_num(row.value("id"), 0x7fffffff);
 		xProg prog;
@@ -243,6 +249,21 @@ static QString art_kind(const QString& type) {
 	return type;
 }
 
+// what Xpeccy+ opens, archives too; a Hobeta file is .$c, .$b
+static bool art_opens(const QString& type) {
+	static const QStringList types = {"tap", "tzx", "pzx", "wav", "trd", "scl", "dsk", "udi", "fdi", "td0", "hfe", "ima", "img",
+		"szx", "z80", "sna", "nex", "snx", "spg", "rzx", "scr", "rom", "bin", "zip", "gz", "7z"};
+	return types.contains(type.toLower()) || ((type.size() == 2) && (type[0] == '$'));
+}
+
+// the site knows what is in the archive, and none of it is for us
+static bool art_foreign(const QJsonObject& rel) {
+	const QJsonArray formats = rel.value("formats").toArray();
+	for (const QJsonValue& one : formats)
+		if (art_opens(art_text(one.toObject(), "format"))) return false;
+	return !formats.isEmpty();
+}
+
 static QString art_reason(const QString& status) {
 	if (status == "insales") return "On sale: the site does not give it out";
 	if (status.startsWith("forbidden")) return "Its owner does not allow downloads";
@@ -258,7 +279,7 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 		return false;
 	}
 	static const char* const pics[] = {".scr", ".png", ".gif"};	// what lib_picture() reads
-	std::vector<zxdbFile> denied;
+	std::vector<zxdbFile> last, denied;
 	zxdbFile screen;
 	int best = 100;
 	for (const QJsonValue& one : obj.value("releases").toArray()) {
@@ -275,7 +296,7 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 				screen.screen = true;
 			}
 		}
-		if (files->size() + denied.size() >= ZXART_FILES) continue;
+		if (files->size() + last.size() + denied.size() >= ZXART_FILES) continue;
 		const bool gives = rel.value("isDownloadable").toBool();
 		QString name = art_text(rel, "fileName");
 		if (name.isEmpty() && gives) continue;		// nothing to download
@@ -295,10 +316,13 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 		if (!gives) {
 			file.denied = art_reason(art_text(rel, "prodLegalStatus")).toStdString();
 			note.prepend("Not available");
+		} else if (!art_opens(name.section('.', -1))) {
+			file.denied = "Xpeccy+ does not open files of this type";
 		}
 		file.note = note.join(", ").toStdString();
-		(gives ? *files : denied).push_back(file);
+		(!file.denied.empty() ? denied : art_foreign(rel) ? last : *files).push_back(file);
 	}
+	files->insert(files->end(), last.begin(), last.end());
 	files->insert(files->end(), denied.begin(), denied.end());
 	if (screen.screen) files->push_back(screen);
 	return true;

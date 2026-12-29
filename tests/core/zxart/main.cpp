@@ -26,6 +26,7 @@ static int siteFail;		// so many requests from now on fail
 static int siteCode = 500;	// ...with this, 0: no connection
 static int siteStop;		// the feed is stopped at this request
 static bool siteShort;		// a page has a row less than asked for
+static int siteEmpty;		// pages from this one on have no rows
 static zxartFeed* siteFeed;
 static std::vector<std::string> asked;
 
@@ -60,7 +61,7 @@ int dl_request(const std::string&, const std::string& url, const std::string&, c
 		total = 2;
 		rows = row(1) + "," + row(9001);
 	} else {
-		for (int i = start; (i < start + 1000) && (i < total); i++) {
+		for (int i = start; (i < start + 1000) && (i < total) && !(siteEmpty && ((int)asked.size() >= siteEmpty)); i++) {
 			if (siteShort && (i == 7)) continue;
 			rows += (rows.empty() ? "" : ",") + row(i + 1);
 		}
@@ -148,6 +149,9 @@ static void files() {
 	check("the .scr of the screens", zxart_url(got[2].path) == "https://zxart.ee/screenshot/id:8/b.SCR");
 	check("names that climb", zxart_files(rel("{\"id\":2,\"fileName\":\"../../../x.zip\",\"isDownloadable\":true},{\"id\":3,\"fileName\":\"..\",\"isDownloadable\":true}"), &got, &err)
 		&& (got.size() == 2) && (zxdb_local(got[0].path) == "zxart/2/.._.._.._x.zip") && zxdb_local(got[1].path).empty());
+	check("what opens first", zxart_files(rel("{\"id\":1,\"fileName\":\"a.pdf\",\"isDownloadable\":true},{\"id\":2,\"fileName\":\"b.zip\",\"isDownloadable\":true,\"formats\":[{\"format\":\"mp3\"}]},"
+		"{\"id\":3,\"fileName\":\"c.TRD\",\"isDownloadable\":true,\"formats\":[{\"format\":\"trd\"}]},{\"id\":4,\"fileName\":\"d.$C\",\"isDownloadable\":true}"), &got, &err) && (got.size() == 4)
+		&& (got[0].path == "/zxart/3/c.TRD") && (got[1].path == "/zxart/4/d.$C") && (got[2].path == "/zxart/2/b.zip") && got[2].denied.empty() && !got[3].denied.empty());
 	check("no releases", zxart_files(rel(""), &got, &err) && got.empty());
 	check("wrong types in releases", zxart_files(rel("5,{\"id\":[]},{\"id\":4,\"fileName\":{},\"isDownloadable\":true,\"screenshots\":\"x\"}"), &got, &err) && got.empty());
 	check("no list of releases", !zxart_files("{\"releases\":7}", &got, &err) && !zxart_files("<p>", &got, &err) && !err.empty());
@@ -189,8 +193,9 @@ static void feeds() {
 	siteStop = 4;		// two pages of demos, one of all
 	check("stopped", run(&feed, zxartFeed::MORE).empty() && (kept(path).part == ZXART_ALL) && (kept(path).start == 1000));
 	check("...and shown", [&]() {auto list = feed.take(); return list && zxart_is_part(*list) && (list->size() == 1200);}());
+	check("no news of a part", !run(&feed, zxartFeed::NEWS).empty() && asked.empty() && (kept(path).start == 1000));
 	siteFail = 2;
-	check("on from there, two errors on the way", run(&feed, zxartFeed::NEWS).empty() && (asked.size() == 4)
+	check("on from there, two errors on the way", run(&feed, zxartFeed::MORE).empty() && (asked.size() == 4)
 		&& (asked[0].find("start:1000/") != std::string::npos) && (kept(path).size() == 2500) && (kept(path).part == ZXART_WHOLE));
 
 	zxartList old = kept(path);
@@ -203,6 +208,9 @@ static void feeds() {
 	check("what was added", run(&feed, zxartFeed::MORE).empty() && (asked.size() == 1) && (asked[0].find("AddedDays=") != std::string::npos)
 		&& (kept(path).size() == 2501) && (kept(path).date > old.date));
 
+	siteEmpty = 2;
+	check("anew, empty pages: the old one stays", !run(&feed, zxartFeed::AGAIN).empty() && (asked.size() == 4) && (kept(path).size() == 2501));
+	siteEmpty = 0;
 	siteStop = 3;
 	check("anew, stopped: the old one stays", run(&feed, zxartFeed::AGAIN).empty() && (kept(path).size() == 2501) && (kept(path).part == ZXART_WHOLE));
 	siteTotal = 2400;

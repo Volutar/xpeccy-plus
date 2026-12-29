@@ -47,7 +47,7 @@ std::string zxart_page_url(int part, int start, int days = 0);
 std::string zxart_releases_url(int id);
 std::string zxart_page(int id);				// the program's page, for the browser
 
-// A program's files out of the site's answer, what may be downloaded first, then a screen.
+// A program's files out of the site's answer, what can be opened first, then a screen.
 // Their paths are ours, "/zxart/514822/name.zip" and "/zxart/screen/550408/name.scr": no
 // address in an answer is ever used. false with err set
 bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::string* err);
@@ -57,7 +57,7 @@ std::string zxart_url(const std::string& path);		// such a path on the site, emp
 // The list's download, on a thread of its own: a page at a time, with a pause between two
 class zxartFeed {
 	public:
-		enum {MORE = 0, NEWS, AGAIN};	// on from where it stopped; added since; all of it anew
+		enum {MORE = 0, NEWS, AGAIN};	// on from where it stopped; added since, to a whole list only; all of it anew
 		struct xState {
 			bool on = false;
 			bool demos = false;	// they come first, and again among all

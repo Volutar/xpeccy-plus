@@ -148,7 +148,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	setObjectName("libraryWin");
 	setWindowIcon(QIcon(":/images/search.png"));
 	loading = asking = asked = fresh = feedAsked = why = false;
-	artAsked = artOpen = 0;
+	artAsked = artOpen = artShown = 0;
 	src = conf.dbg.libsrc;
 
 	boxSource = new QComboBox;
@@ -384,6 +384,7 @@ void xLibWin::replace(zxdbList&& got) {
 	const int id = pickedId();
 	const int file = tree->indexOfTopLevelItem(tree->currentItem());
 	const int top = view->verticalScrollBar()->value();
+	const bool seen = view->viewport()->rect().intersects(view->visualRect(view->currentIndex()));
 	const int column = list().empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
 	const Qt::SortOrder order = view->header()->sortIndicatorOrder();
 	model->set(&list(), std::vector<int>(), art());		// its rows are the old list's
@@ -403,7 +404,7 @@ void xLibWin::replace(zxdbList&& got) {
 		if (list().at(model->entry(row)).id != id) continue;
 		view->setCurrentIndex(model->index(row, 0));
 		if (art()) view->verticalScrollBar()->setValue(top);
-		view->scrollTo(view->currentIndex());
+		if (seen || !art()) view->scrollTo(view->currentIndex());	// not from under the user's eyes
 		if (art() && (file > 0) && (file < files.size())) tree->setCurrentItem(tree->topLevelItem(file));
 		return;
 	}
@@ -466,6 +467,7 @@ void xLibWin::enter() {
 		search();
 	} else {
 		showScreen();
+		artLook();
 	}
 	askNews(false);
 }
@@ -479,14 +481,14 @@ void xLibWin::showGet() {
 	const bool on = feed.state().on;
 	labGet->setText(on ? "Downloading the list. The first programs will be here in a few seconds."
 		: "The list of ZXArt's programs is not on this computer yet.\n"
-		"Xpeccy+ downloads it from zxart.ee once: about 2 MB, 2-3 minutes.\n"
+		"Xpeccy+ downloads it from zxart.ee once: about 2 MB, 4 minutes.\n"
 		"Demos come first, and you can use the window meanwhile.");
 	btnGet->setText(on ? "Cancel" : "Download list");
 }
 
 void xLibWin::feedStart(int what, bool click) {
 	if (feed.state().on) return;
-	late.clear();
+	artLate.clear();
 	feedAsked = click;
 	conf.dbg.artnext = QDateTime::currentSecsSinceEpoch() + LIB_DAY;
 	feed.start(what);
@@ -497,16 +499,18 @@ void xLibWin::feedStart(int what, bool click) {
 
 void xLibWin::feedLook() {
 	const zxartFeed::xState st = feed.state();	// before take(): the last list is there once it is off
+	const bool end = !st.on && (idle() || !art());
 	if (idle() || !art()) {
 		std::unique_ptr<zxdbList> got = feed.take();
 		if (got && art()) replace(std::move(*got));
 		else if (got) lists[LIB_ZXART] = std::move(*got);
-		if (!st.on) feedTick.stop();
 	}
-	if (!st.on && art() && !feedTick.isActive()) {
+	if (end) {
+		feedTick.stop();
 		artLate = lib_str(st.error);
-		if (feedAsked && !st.error.empty()) say(artLate);
-		else if (feedAsked && !list().empty() && !zxart_is_part(list()))
+		if (!art() || !feedAsked) {
+		} else if (!st.error.empty()) say(artLate);
+		else if (!list().empty() && !zxart_is_part(list()))
 			say(QString("The list is up to date: %0 programs").arg(QLocale(QLocale::English).toString(list().size())));
 	}
 	if (art()) {
@@ -672,7 +676,7 @@ int xLibWin::pickedId() {
 
 void xLibWin::entryPicked() {
 	artWait.stop();
-	artOpen = 0;
+	artOpen = artShown = 0;
 	const QSignalBlocker quiet(tree);	// one pickScreen() for it all, at the end
 	files.clear();
 	scrFirst.clear();
@@ -705,7 +709,8 @@ void xLibWin::entryPicked() {
 				item->setToolTip(col, lib_tip(item->text(col)));
 			if (!file.denied.empty()) item->setForeground(LF_NAME, palette().brush(QPalette::Disabled, QPalette::Text));
 		}
-		if (art() && !artKnown.count(ent.id)) {
+		if (art() && artKnown.count(ent.id)) artShown = ent.id;
+		if (art() && !artShown) {
 			if (files.isEmpty()) new QTreeWidgetItem(tree, QStringList("Asking ZXArt for the files..."));
 			artWait.start();
 		} else if (art() && files.isEmpty()) {
@@ -795,6 +800,7 @@ void xLibWin::fetchScreen() {
 		const bool wanted = (scrOpen == want);
 		scrOpen.clear();
 		if (wanted) openPicked();
+		artLook();
 	});
 }
 
@@ -863,12 +869,7 @@ void xLibWin::artGot(int id, const dlStatus& st) {
 		if (!loading) say(lib_str(bad));
 		return;
 	}
-	if (loading || !scrOpen.isEmpty()) return;	// not under a file on its way: the next pick shows them
-	const int row = tree->indexOfTopLevelItem(tree->currentItem());
-	const std::string path = (had && (row >= 0) && (row < files.size())) ? files[row].path : std::string();
-	entryPicked();
-	for (int i = 1; i < files.size(); i++)
-		if (files[i].path == path) tree->setCurrentItem(tree->topLevelItem(i));
+	artLook();
 	if (wanted && !files.isEmpty()) {
 		if (files[0].denied.empty()) openPicked();
 	} else if (wanted) {
@@ -876,11 +877,29 @@ void xLibWin::artGot(int id, const dlStatus& st) {
 	}
 }
 
+// The files of the program picked: shown if they are known, else asked for. Not under a file
+// on its way: the end of that one looks again
+void xLibWin::artLook() {
+	const int id = art() ? pickedId() : 0;
+	if (!id || (artShown == id) || loading || !scrOpen.isEmpty()) return;
+	if (!artKnown.count(id)) {
+		if (isVisible()) artWait.start();
+		return;
+	}
+	const int row = tree->indexOfTopLevelItem(tree->currentItem());
+	const std::string path = ((row >= 0) && (row < files.size())) ? files[row].path : std::string();
+	const QString line = labLine->text();
+	entryPicked();
+	for (int i = 1; i < files.size(); i++)
+		if (files[i].path == path) tree->setCurrentItem(tree->topLevelItem(i));
+	if (!why) labLine->setText(line);
+}
+
 // a program opened opens with no network too
-void xLibWin::artKeep(const std::string& from) {
-	const auto known = artKnown.find(pickedId());
-	if (!art() || !zxart_is_path(from) || (known == artKnown.end())) return;
-	const QString path = library_path(art_kept(known->first));
+void xLibWin::artKeep(int id) {
+	const auto known = artKnown.find(id);
+	if (known == artKnown.end()) return;
+	const QString path = library_path(art_kept(id));
 	if (QDir().mkpath(QFileInfo(path).path())) file_put(path, known->second.json);
 }
 
@@ -903,7 +922,7 @@ void xLibWin::openPicked() {
 	}
 	if (library_kept(path)) {
 		sayFound();		// in place of the last one's error
-		artKeep(file.path);
+		artKeep(art() ? pickedId() : 0);
 		hide();
 		if (open) open(path);
 		return;
@@ -916,14 +935,16 @@ void xLibWin::openPicked() {
 	}
 	busy(true);
 	dl.toMemory(library_url(file.path), 0, LIB_FILE_MAX);
-	dl_follow(this, &dl, bar, NULL, [this, path, want](const dlStatus& st) {
-		downloaded(st, path, want.toStdString());
+	const int id = art() ? pickedId() : 0;		// another may be picked meanwhile
+	dl_follow(this, &dl, bar, NULL, [this, path, want, id](const dlStatus& st) {
+		downloaded(st, path, id);
 		if (!library_kept(path)) scrBad.insert(want);
 		showScreen();		// it waited for this one
+		artLook();
 	}, file.size);
 }
 
-void xLibWin::downloaded(const dlStatus& st, const QString& path, const std::string& from) {
+void xLibWin::downloaded(const dlStatus& st, const QString& path, int id) {
 	busy(false);
 	if (st.state != DL_DONE) {
 		say((st.state == DL_CANCEL) ? QString("Canceled") : st.error);
@@ -934,7 +955,7 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path, const std::str
 		say(err);
 		return;
 	}
-	artKeep(from);
+	artKeep(id);
 	sayFound();
 	if (!isVisible()) return;		// closed as the last of it came: kept, not opened
 	hide();

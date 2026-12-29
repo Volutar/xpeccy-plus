@@ -69,6 +69,7 @@ class xLibWin : public QDialog {
 		int artAsked;			// the one on its way, 0 for none
 		QElapsedTimer artSince;
 		int artOpen;			// one to open once its files are known
+		int artShown;			// the one whose files the tree has as the site gave them
 		QTimer artWait;
 		zxartFeed feed;			// ZXArt's list
 		QTimer feedTick;		// looks at it while it is on
@@ -114,7 +115,8 @@ class xLibWin : public QDialog {
 		std::vector<zxdbFile> artList(int id);
 		void artFetch();
 		void artGot(int id, const dlStatus& st);
-		void artKeep(const std::string& from);
+		void artLook();
+		void artKeep(int id);
 		void showOpen();
 		void entryPicked();
 		void pickScreen();
@@ -125,5 +127,5 @@ class xLibWin : public QDialog {
 		void busy(bool on);
 		bool idle() const {return !loading && scrOpen.isEmpty() && !artOpen;}	// nothing on its way to be opened
 		void openPicked();
-		void downloaded(const dlStatus& st, const QString& path, const std::string& from);
+		void downloaded(const dlStatus& st, const QString& path, int id);
 };

@@ -133,17 +133,25 @@ std::string zxartFeed::pages(zxartList* list, int what) {
 void zxartFeed::run(int what) {
 	zxartList list;
 	QFile was(QString::fromStdString(file));
-	if ((what != AGAIN) && was.open(QFile::ReadOnly)) list.load(was.readAll().toStdString());
-	was.close();
-	if (!list.size() || (list.part != ZXART_WHOLE)) {
-		if (what == NEWS) what = MORE;
-	} else if (what == MORE) {
-		what = NEWS;
+	std::string err;
+	if ((what != AGAIN) && was.exists()) {
+		if (was.open(QFile::ReadOnly)) list.load(was.readAll().toStdString());
+		else err = "Cannot read " + file;	// another program may hold it: it is not to be written over
+		was.close();
+	}
+	// the news of no list, or of a part, would take the place of the one on the screen
+	if ((what == NEWS) && err.empty() && (list.part != ZXART_WHOLE)) err = "The list is no longer on the disk";
+	if ((what == MORE) && (list.part == ZXART_WHOLE)) what = NEWS;
+	if (!err.empty()) {
+		std::lock_guard<std::mutex> grd(lock);
+		st.on = false;
+		st.error = err;
+		return;
 	}
 	if (list.date.empty()) list.date = QDate::currentDate().toString(Qt::ISODate).toStdString();
 	const int had = list.size();
 	xlog(XLG_NET, XLL_INFO, "zxart: the list, %s, from %d programs", (what == NEWS) ? "news" : (what == AGAIN) ? "anew" : "on", had);
-	std::string err = pages(&list, what);
+	err = pages(&list, what);
 	// a list made anew takes the old one's place only once it is whole; news come whole or not at all
 	const bool whole = !halt && err.empty();
 	std::string bad;
