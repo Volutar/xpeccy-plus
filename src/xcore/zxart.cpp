@@ -219,14 +219,22 @@ bool zxartList::load(const zxdbList& list) {
 	return true;
 }
 
+bool zxart_is_part(const std::string& text) {
+	return art_part(text) != std::string::npos;
+}
+
 bool zxart_is_part(const zxdbList& list) {
-	return art_part(list.whole()) != std::string::npos;
+	return zxart_is_part(list.whole());
 }
 
 // after the date in its line, if there was news since
+std::string zxart_base(const std::string& text) {
+	const std::string line = text.substr(0, text.find('\n'));
+	return (std::count(line.begin(), line.end(), '\t') == 3) ? line.substr(line.rfind('\t') + 1) : zxdb_date(text.data(), text.size());
+}
+
 std::string zxart_base(const zxdbList& list) {
-	const std::string line = list.whole().substr(0, list.whole().find('\n'));
-	return (std::count(line.begin(), line.end(), '\t') == 3) ? line.substr(line.rfind('\t') + 1) : list.date();
+	return zxart_base(list.whole());
 }
 
 // ------------------------------------------------------------------ addresses

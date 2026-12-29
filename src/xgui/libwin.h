@@ -105,7 +105,7 @@ class xLibWin : public QDialog {
 		xLibModel* model;
 		QTreeWidget* tree;
 		QWidget* side;			// the screens, and under them what is known of the program
-		std::vector<xShot> labScr;	// as many as fit, one at least
+		std::vector<xShot> labScr;	// one at least; those not needed now are hidden
 		QWidget* panFlip;		// under them, if there are more
 		QLabel* labFlip;
 		QToolButton* btnPrev;
@@ -150,6 +150,7 @@ class xLibWin : public QDialog {
 		void artLook();
 		void toldFetch();
 		void toldEnd(int id, bool canceled);
+		void setAbout(const QString& text);
 		void showAbout(const QString& text);
 		void artKeep(int id);
 		void showOpen();

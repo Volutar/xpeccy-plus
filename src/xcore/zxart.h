@@ -25,7 +25,7 @@ enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};	// the parts of the download; th
 // The list as it is made: answers go in, zxdbList's text comes out
 class zxartList {
 	public:
-		bool load(const zxdbList& list);	// the file kept; false and empty for a bad one
+		bool load(const zxdbList& list);	// a list read already; false and empty for one with no programs or no day
 		// Takes in one page of programs. from is how many come before it, in the site's order by
 		// rating. news: a page of what was added; a new program goes last, a known one keeps its
 		// place. Returns how many the site has in all pages, or -1 with err set
@@ -46,9 +46,12 @@ class zxartList {
 		std::unordered_map<int, xProg> progs;
 };
 
-// a list kept before its download was through
+// a list kept before its download was through; text: its first lines are enough
+bool zxart_is_part(const std::string& text);
 bool zxart_is_part(const zxdbList& list);
-std::string zxart_base(const zxdbList& list);		// zxartList::base, never empty
+// zxartList::base, or the date if it is the same; empty for a text with neither
+std::string zxart_base(const std::string& text);
+std::string zxart_base(const zxdbList& list);
 // a page of the list; days: only what was added in so many, 0 for all
 std::string zxart_page_url(int part, int start, int days);
 std::string zxart_releases_url(int id);
@@ -60,6 +63,7 @@ std::string zxart_page(int id);				// the program's page, for the browser
 // err set
 bool zxart_files(const std::string& json, bool (*opens)(const std::string& name), std::vector<zxdbFile>* files, std::string* err);
 bool zxart_is_path(const std::string& path);
+std::string zxart_url(const std::string& path);		// such a path on the site, empty for a bad one
 
 // What the site says of a program: its page's heading, who made it, the place at a party, and
 // a description, plain text all. The site answers in Russian without the header
@@ -74,7 +78,6 @@ std::string zxart_details_url(int id);
 std::string zxart_story_url(int id);
 bool zxart_details(const std::string& json, zxartAbout* about, std::string* err);
 bool zxart_story(const std::string& json, std::string* story, std::string* err);
-std::string zxart_url(const std::string& path);		// such a path on the site, empty for a bad one
 
 // The list's download, on a thread of its own: a page at a time, with a pause between two
 class zxartFeed {
@@ -96,9 +99,9 @@ class zxartFeed {
 		// where the user's own list is, and the one that came with the program; UTF-8
 		zxartFeed(const std::string& own, const std::string& came) : file(own), first(came) {}
 		~zxartFeed();			// stopped, and waited for: a second at most
-		// The user's own list, or the one that came if it was made later or the user's is a part or
-		// damaged: true if it took the place of one. Empty for neither; err: the user's own is
-		// there and cannot be read
+		// The user's own list, or the one that came if it was made later or the user's is a part,
+		// damaged or cannot be read: true if there was a file of the user's and it was passed over
+		// for the one that came. Empty for neither; err: the user's own is there and cannot be read
 		bool read(zxdbList* list, std::string* err) const;
 		void start(int what);
 		void stop();

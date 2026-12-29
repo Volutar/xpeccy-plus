@@ -284,7 +284,6 @@ static void feeds() {
 	check("one the site never sends: only the last days are asked for again", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == back));
 	keep(kept(path), today);
 	check("...and the day does not go back", run(&feed, zxartFeed::NEWS).empty() && (kept(path).date == today));
-	siteNews = siteNewsRows = 2;
 	keep(kept(path), "2026-01-01");
 	siteNews = 1;
 	siteNewsRows = 0;
@@ -338,6 +337,16 @@ static void shipped() {
 		out.open(QFile::WriteOnly);
 		out.write(pack.data(), (qint64)pack.size());
 	};
+	auto passed = [&feed]() {		// the user's own, for the one that came
+		zxdbList list;
+		std::string err;
+		return feed.read(&list, &err);
+	};
+	auto spoil = [](const QString& path) {	// the head stays good
+		QFile file(path);
+		file.open(QFile::ReadWrite);
+		file.resize(file.size() - 12);
+	};
 	auto shows = [&feed]() {
 		zxdbList list;
 		std::string err;
@@ -346,21 +355,26 @@ static void shipped() {
 	};
 	check("no list at all", shows() == 0);
 	put(came, 100, "2026-06-01", "", ZXART_WHOLE);
-	check("the one that came", shows() == 100);
+	check("the one that came", (shows() == 100) && !passed());
 	put(own, 200, "2026-06-20", "", ZXART_ALL);
-	check("...before a part", shows() == 100);
+	check("...before a part", (shows() == 100) && passed());
 	put(own, 200, "2026-06-20", "2026-05-01", ZXART_WHOLE);
-	check("...before an older one with news", shows() == 100);
-	check("...and it took the place of one", [&]() {zxdbList list; std::string err; return feed.read(&list, &err);}());
+	check("...before an older one with news", (shows() == 100) && passed());
 	put(own, 200, "2026-06-20", "2026-06-01", ZXART_WHOLE);
-	check("the same one with news", shows() == 200);
+	check("the same one with news", (shows() == 200) && !passed());
 	put(own, 200, "2026-06-20", "", ZXART_WHOLE);
-	check("the user's own downloaded later", shows() == 200);
+	check("the user's own downloaded later", (shows() == 200) && !passed());
+	spoil(own);
+	check("...its end damaged: the one that came, and it is said", (shows() == 100) && passed());
+	put(own, 200, "2026-06-20", "2026-05-01", ZXART_WHOLE);
+	spoil(came);
+	check("the one that came damaged: the user's own, an older one too", (shows() == 200) && !passed());
+	put(came, 100, "2026-06-01", "", ZXART_WHOLE);
 	QFile bad(own);
 	bad.open(QFile::WriteOnly);
 	bad.write("<html>");
 	bad.close();
-	check("the user's own damaged", shows() == 100);
+	check("the user's own is something else", (shows() == 100) && passed());
 
 	put(own, 200, "2026-06-20", "", ZXART_ALL);
 	check("Continue with a part: news to the one that came", run(&feed, zxartFeed::MORE).empty() && (asked.size() == 1) && (kept(own).base == "2026-06-01"));

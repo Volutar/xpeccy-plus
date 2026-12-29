@@ -22,11 +22,12 @@ owners do not allow downloads are not in the list.
 
 `zxart.txt.gz` is the list of programs on [ZXArt](https://zxart.ee), the library's other source, used
 with the permission of the site's owner. It has titles, years, groups, publishers, types and
-the order by rating, no programs or pictures. Any rights in them belong to their owners, and the MIT license of Xpeccy+ does not cover this file.
+the order by rating, no programs or pictures. Any rights in them belong to their owners, and the MIT
+license of Xpeccy+ does not cover this file.
 
 Xpeccy+ makes it: **Download again** in the Online Library, with ZXArt picked, writes `zxart.txt.gz`
-to the settings folder. That file is copied here before a release. Xpeccy+ asks the site only for
-what was added since.
+to the settings folder. Before a release, that file is copied here right after the download, before
+Xpeccy+ adds any news to it: `zxart-check` refuses a list with news.
 
 ## images.txt.gz
 

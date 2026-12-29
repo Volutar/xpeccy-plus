@@ -150,10 +150,15 @@ static bool zx_is_date(const std::string& text) {
 	return true;
 }
 
-std::string zxdb_date(const char* data, size_t size) {
+std::string zxdb_head(const char* data, size_t size) {
 	std::string head;
 	if (zx_packed(data, size)) zx_unpack(data, size, &head, 4096);
-	else head.assign(data, std::min(size, (size_t)4096));
+	else if (size) head.assign(data, std::min(size, (size_t)4096));
+	return head;
+}
+
+std::string zxdb_date(const char* data, size_t size) {
+	const std::string head = zxdb_head(data, size);
 	const size_t pos = (head.compare(0, 2, "V\t") == 0) ? 0 : head.find("\nV\t");
 	if (pos == std::string::npos) return std::string();
 	const size_t date = head.find('\t', pos + 3);

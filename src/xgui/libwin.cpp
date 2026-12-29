@@ -438,7 +438,7 @@ void xLibWin::say(const QString& text) {
 	labLine->setText(line.replace(QDir::separator(), QString(QDir::separator()) + QChar(0x200b)));	// a path may wrap there
 }
 
-// ZXArt's has the room of two columns less
+// wider for ZXArt, which hides two columns
 void xLibWin::columnBy() {
 	const char* text = art() ? "ZOSYA entertainment, Electric Dreams" : "Electric Dreams Ltd";
 	view->header()->resizeSection(LC_PUBLISHER, byWidth[src] ? byWidth[src] : view->fontMetrics().horizontalAdvance(text) + 14);
@@ -578,7 +578,7 @@ void xLibWin::showGet() {
 	if (!none) return;
 	const bool on = feed.state().on;
 	labGet->setText(on ? "Downloading the list. The first programs will be here in a few seconds."
-		: "The list of ZXArt's programs is not on this computer yet.\n"
+		: "ZXArt's list, which comes with Xpeccy+, is missing or damaged.\n"
 		"The download from zxart.ee is 2.3 MB and takes about 4 minutes.\n"
 		"Demos come first, and you can use the window meanwhile.");
 	btnGet->setText(on ? "Cancel" : "Download list");
@@ -633,7 +633,7 @@ void xLibWin::showNews() {
 	btnNews->setVisible(!art() || !none);
 	btnNews->setText((art() && zxart_is_part(list())) ? "Continue" : "Update");
 	btnNews->setEnabled(!(art() ? st.on : asking));
-	btnNews->setToolTip(!art() ? "Check for a newer list" : zxart_is_part(list()) ? "Download the rest of the list" : "Ask the site for new programs");
+	btnNews->setToolTip(!art() ? "Check for a newer list" : zxart_is_part(list()) ? "Download the rest of the list" : "Check for new programs");
 	btnAgain->setVisible(art() && !none && (whole || !zxart_is_part(list())));
 	const QString text = whole ? "Cancel" : "Download again";
 	if (btnAgain->text() != text) {			// an icon set anew lays the window out again
@@ -641,7 +641,7 @@ void xLibWin::showNews() {
 		btnAgain->setIcon(QIcon(whole ? ":/images/cancel.png" : ":/images/arrow-down.png"));
 	}
 	btnAgain->setEnabled(whole || !st.on);
-	btnAgain->setToolTip(whole ? QString() : "Download the whole list anew, about 4 minutes");
+	btnAgain->setToolTip(whole ? QString() : "Download the whole list again (about 4 minutes)");
 }
 
 // where all this is from, and of what day
@@ -852,15 +852,19 @@ void xLibWin::entryPicked() {
 		}
 		tree->setCurrentItem(tree->topLevelItem(0));
 	}
-	showAbout(text.join(".\n"));
+	setAbout(text.join(".\n"));		// showScreens() lays it out
 	filePicked();
 	askScr.wait.stop();
 	showScreens();
 }
 
-void xLibWin::showAbout(const QString& text) {
+void xLibWin::setAbout(const QString& text) {
 	about = text;
 	labEntry->setToolTip(text.isEmpty() ? QString() : lib_tip(text));
+}
+
+void xLibWin::showAbout(const QString& text) {
+	setAbout(text);
 	placeSide();
 }
 
@@ -986,7 +990,8 @@ void xLibWin::fetchScreen() {
 		const QByteArray scr = (st.state == DL_DONE) ? askScr.dl.data() : QByteArray();
 		const QString path = library_path(want.toUtf8().constData());
 		QString err;
-		if ((st.state != DL_CANCEL) && (lib_picture(path, scr).isNull() || !library_put(path, scr, &err))) scrBad.insert(want);
+		// kept too: something may take the file away at once, and it would be asked for again and again
+		if ((st.state != DL_CANCEL) && (lib_picture(path, scr).isNull() || !library_put(path, scr, &err) || !library_kept(path))) scrBad.insert(want);
 		const bool same = shots.contains(want);
 		showScreens();
 		if (same && askScr.wait.isActive()) fetchScreen();	// the program's next one: at once

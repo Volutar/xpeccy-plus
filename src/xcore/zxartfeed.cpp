@@ -29,26 +29,36 @@ zxartFeed::~zxartFeed() {
 	if (worker.joinable()) worker.join();
 }
 
-// false: it is there and cannot be opened
-static bool feed_load(const std::string& path, zxdbList* list) {
+// the file's bytes, none if it is not there; false: it is there and cannot be opened
+static bool feed_bytes(const std::string& path, QByteArray* data) {
 	QFile file(QString::fromStdString(path));
 	if (!file.exists()) return true;
 	if (!file.open(QFile::ReadOnly)) return false;
-	const QByteArray data = file.readAll();
-	std::string bad;
-	if (!list->load(data.constData(), (size_t)data.size(), &bad)) xlog(XLG_NET, XLL_WARN, "zxart: %s: %s", path.c_str(), bad.c_str());
+	*data = file.readAll();
 	return true;
 }
 
+static std::string feed_head(const QByteArray& data) {
+	return zxdb_head(data.constData(), (size_t)data.size());
+}
+
+// The heads tell which one it is: only that one is read whole, and the other if it is damaged
 bool zxartFeed::read(zxdbList* list, std::string* err) const {
-	zxdbList came;
+	const std::string* paths[2] = {&file, &first};
+	QByteArray data[2];
 	*list = zxdbList();
-	if (!feed_load(file, list)) *err = "Cannot read " + feed_name(file);
-	feed_load(first, &came);
-	if (came.empty() || (!list->empty() && !zxart_is_part(*list) && (zxart_base(*list) >= zxart_base(came)))) return false;
-	const bool had = !list->empty();
-	*list = std::move(came);
-	return had;
+	const bool had = QFile::exists(QString::fromStdString(file));
+	if (!feed_bytes(file, &data[0])) *err = "Cannot read " + feed_name(file);
+	feed_bytes(first, &data[1]);
+	const std::string own = feed_head(data[0]), came = feed_head(data[1]);
+	const int best = (!zxart_is_part(own) && (zxart_base(own) >= zxart_base(came))) ? 0 : 1;
+	for (int i : {best, 1 - best}) {
+		std::string bad;
+		if (data[i].isEmpty()) continue;
+		if (list->load(data[i].constData(), (size_t)data[i].size(), &bad)) return had && (i == 1);
+		xlog(XLG_NET, XLL_WARN, "zxart: %s: %s", paths[i]->c_str(), bad.c_str());
+	}
+	return false;
 }
 
 void zxartFeed::start(int what) {
@@ -194,10 +204,10 @@ void zxartFeed::run(int what) {
 	if (list.date.empty()) list.date = today;
 	if (what == AGAIN) list.part = ZXART_ALL;	// nothing is shown before the end: no demos first
 	if (what != MORE) {
-		// not of a day to come, but with the clock behind, not older than the one that came either
-		zxdbList came;
-		feed_load(first, &came);
-		const std::string most = came.empty() ? today : std::max(today, zxart_base(came));
+		// today at most, but never older than the list that came: read() would take that one instead
+		QByteArray came;
+		feed_bytes(first, &came);
+		const std::string most = std::max(today, zxart_base(feed_head(came)));
 		if ((what == AGAIN) || (list.base > most)) list.base = most;
 	}
 	const int had = list.size();
