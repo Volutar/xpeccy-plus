@@ -1,7 +1,6 @@
 // Headless bench of the second Kempston, on #37 (000FUDLR as #1F's, Fire 2..4 on d5..d7 of the
-// 8-bit one): each contact through the
-// machine's own port decode, two at once, none; #1F beside it; the port as it was with none
-// fitted; TR-DOS's hold on the port.
+// 8-bit one): each contact through the machine's own port decode, two at once, none; #1F beside
+// it; the port as it was with none fitted; TR-DOS's hold on the port.
 //
 //	joy-bench
 

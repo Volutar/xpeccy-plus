@@ -280,7 +280,7 @@ void zx_nmi_up(Computer*);
 // a divMMC can sit on this machine's edge connector (the Sinclair models)
 int hw_takes_divmmc(const HardWare*);
 int hw_takes_gluk(const HardWare*);
-int hw_kempston8(const HardWare*);	// a Kempston with Fire 2..4 on d5..d7 can be fitted
+int hw_kempston8(const HardWare*);	// the Kempston on #1F can have Fire 2..4 on d5..d7
 int hw_takes_joy2(const HardWare*);	// a second Kempston, on #37, can be fitted
 int hw_has_sd(const HardWare*);		// the SD slot (comp->sdc): ZX Evo, TSConf, the Next
 // a Z-Controller can sit on this machine's ZX-BUS (the Pentagons, the Scorpions)

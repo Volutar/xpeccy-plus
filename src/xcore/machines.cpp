@@ -2578,7 +2578,7 @@ void xm_joy_set(Computer* comp, int joy, int joy2) {
 	comp->joy->extbuttons = ((joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
 	const bool two = (joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw);
 	comp->joyb->type = two ? XJ_KEMPSTON2 : XJ_NONE;
-	comp->joyb->extbuttons = (two && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card's own, so on the Scorpion too
+	comp->joyb->extbuttons = (two && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card, not the board's own port: the Scorpion takes it too
 }
 
 int xm_joy_of(Computer* comp) {
