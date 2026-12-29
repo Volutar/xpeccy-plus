@@ -133,25 +133,32 @@ static int tdb_name_len(const unsigned char* name) {
 	return len;
 }
 
-// The disk's one BASIC program that can be run by its name. 0: none or more
-static int tdb_only_program(Floppy* flp, unsigned char* name) {
-	TRFile cat[128];
-	int cnt = diskGetTRCatalog(flp, cat);
-	int res = -1;
-	for (int i = 0; i < cnt; i++) {
-		if ((cat[i].name[0] == 0x01) || (cat[i].ext != 'B')) continue;
-		if (res >= 0) return 0;
-		res = i;
-	}
-	if ((res < 0) || !tdb_name_len(cat[res].name)) return 0;
-	memcpy(name, &cat[res], 9);
-	return 1;
+static int tdb_may_ask(void) {
+	return (tdb_kind == TDB_MENU) && !tdb_in_session();
 }
 
 // Magic's 48K or the first of its 128K set: 192 sectors of code named @ and what the user added.
 // @0 to @8 are the set's pages
 static int tdb_is_magic(const TRFile* f) {
 	return (f->ext == 'C') && (f->name[0] == '@') && (f->slen == 0xc0);
+}
+
+// The disk's one BASIC program that can be run by its name. 0: none or more, or Magic's memory
+// beside it, which only the menu can start
+static int tdb_only_program(Floppy* flp, unsigned char* name) {
+	TRFile cat[128];
+	int cnt = diskGetTRCatalog(flp, cat);
+	int res = -1;
+	for (int i = 0; i < cnt; i++) {
+		if (cat[i].name[0] == 0x01) continue;
+		if (tdb_may_ask() && tdb_is_magic(&cat[i])) return 0;
+		if (cat[i].ext != 'B') continue;
+		if (res >= 0) return 0;
+		res = i;
+	}
+	if ((res < 0) || !tdb_name_len(cat[res].name)) return 0;
+	memcpy(name, &cat[res], 9);
+	return 1;
 }
 
 static int tdb_is_page(const TRFile* f) {
@@ -177,10 +184,6 @@ int tdb_files(Floppy* flp, tdbFile* dst, int all) {
 		}
 	}
 	return n;
-}
-
-static int tdb_may_ask(void) {
-	return (tdb_kind == TDB_MENU) && !tdb_in_session();
 }
 
 int tdb_held(Computer* comp) {

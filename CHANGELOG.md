@@ -66,7 +66,7 @@ before that point is upstream's history and is not repeated here.
 ### Changed
 
 - **TR-DOS disks with no boot file** still start, but Xpeccy+ no longer writes a boot file into them,
-  so a disk you save has only its own files. If the disk has a single BASIC program, that program
+  so a disk you save has only its own files. If all it has is a single BASIC program, that program
   starts at once. Any other disk shows a menu of its programs, which you can use with the keyboard,
   a joystick or the mouse. This works for `.hfe` disks and full disks too. In Options > Machine >
   Floppy disk you can set the menu's color, choose a boot file to start instead, or turn this off.
