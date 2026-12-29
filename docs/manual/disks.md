@@ -96,15 +96,16 @@ Most TR-DOS disks start with a file named `boot`, which the machine runs when it
 the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ starts it anyway when TR-DOS looks
 for one, that is when the machine boots from the disk or you enter `RUN` with no name:
 
-- a disk with a single BASIC program starts that program;
+- a disk with a single BASIC program, and nothing saved with the Magic button, starts that program;
 - any other disk with something to start shows a menu of its programs.
 
 ![The menu of a TR-DOS disk's programs](images/disk-file-menu.png)
 
 Move with the cursor keys or `Q`, `A`, `O` and `P`, and start a program with `Enter`, `Space` or
-`M`. A joystick and the grabbed mouse work too. `C` also lists the disk's code files, and once
-more takes them away. `Caps Shift`+`Space` closes the menu and leaves you in TR-DOS. Programs saved
-with the Magic button are in the menu too, and go on from where they were saved.
+`M`. With the mouse, point at a program and click it. The wheel moves the cursor, and `<` and `>` at
+the top show more columns. A joystick and the grabbed mouse work too. `C` also lists the disk's code
+files, and once more takes them away. `Caps Shift`+`Space` closes the menu and leaves you in TR-DOS.
+Programs saved with the Magic button are in the menu too, and go on from where they were saved.
 
 Nothing is written to the disk, so saving it changes nothing in it. Any other command works as on a
 real machine, so `RUN "name"` with a wrong name still says `No File(s)`.
