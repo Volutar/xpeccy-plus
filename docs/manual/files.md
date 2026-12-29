@@ -258,7 +258,7 @@ releases. The one to try first is on top and already selected. **Release** names
 and the year of a later release, and **Note** says how the file differs.
 
 On the right are the program's screens: the loading screen first, then the opening screen and the
-game itself. A higher window shows more of them at once. If there are more than fit, click the
+game itself. A taller window shows more of them at once. If there are more than fit, click the
 arrows below them or turn the mouse wheel over them. Some programs have no picture at all.
 Double-click a picture that comes from a `.scr` file to show it on the machine's own screen: see
 [Screens](#screens). When you close it with a key or a click, the window comes back as you left
@@ -298,18 +298,19 @@ The first box of the window picks the source: ZXDB, described above, or
 source you used last.
 
 Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
-on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files and what is
-said about it: who made it, its place at a demo party, a description. Some of these texts are only
-in Russian. If a text does not fit under the screens, point at it to read more. A program that the
-site does not give out, such as one still on sale, is in the list too, but **Open** is off.
-To vote for a program or comment on it, click **Web Page** and log in there.
+on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files, its screens
+unless you turned them off, and what is said about it: who made it, its place at a demo party, a
+description. Some of these texts are only in Russian. If a text does not fit under the screens,
+point at it to read more. A program that the site does not give out, such as one still on sale, is
+in the list too, but **Open** is off. To vote for a program or comment on it, click **Web Page** and
+log in there.
 
 This list comes with Xpeccy+ too. Once a day, when you open the window with ZXArt picked, Xpeccy+
 asks the site for the programs added since. **Update** asks at once. If you turned off the check
 for updates of Xpeccy+ itself, only **Update** asks.
 
 Changes to older programs come with a new version of Xpeccy+. To get them sooner, click
-**Download again**: it downloads the whole list anew, about 2 MB in 3 to 4 minutes. You can use the
+**Download again**: it downloads the whole list again, about 2 MB in 3 to 4 minutes. You can use the
 window meanwhile, or close it. If you stop the download, your list stays as it was, and the next
 time it starts from the beginning.
 
