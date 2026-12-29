@@ -278,7 +278,7 @@ bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::str
 		*err = "ZXArt did not give the program's files";
 		return false;
 	}
-	static const QStringList pics = {".scr", ".img", ".png", ".gif", ".jpg", ".jpeg"};	// what lib_picture() reads
+	static const QStringList pics = {".scr", ".png", ".gif", ".img", ".jpg", ".jpeg"};	// what lib_picture() reads
 	std::vector<zxdbFile> last, denied;
 	zxdbFile screen;
 	int best = pics.size();

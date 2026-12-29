@@ -76,7 +76,8 @@ class xLibWin : public QDialog {
 		bool feedAsked;			// by a click: what comes of it is said
 		QString artLate;		// the error it ended with
 		bool sized = false;		// the columns have their widths
-		bool keyed = false;		// a key pressed since it was shown
+		bool held = false;		// back from a screen: the key that closed it may be held still
+		QElapsedTimer backAt;		// ...and the click may be a double one
 		bool why;			// the line says why a file cannot be downloaded
 		QComboBox* boxSource;
 		QLineEdit* find;

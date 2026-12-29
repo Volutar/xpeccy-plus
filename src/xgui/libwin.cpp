@@ -1,5 +1,5 @@
 #include <QAbstractTableModel>
-#include <QCoreApplication>
+#include <QApplication>
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -16,6 +16,7 @@
 #include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWindow>
 #include <algorithm>
 
 #include "libpic.h"
@@ -392,7 +393,8 @@ void xLibWin::read() {
 
 void xLibWin::replace(zxdbList&& got) {
 	const int id = pickedId();
-	const int file = tree->indexOfTopLevelItem(tree->currentItem());
+	const int num = tree->indexOfTopLevelItem(tree->currentItem());
+	const std::string file = ((num >= 0) && (num < files.size())) ? files[num].path : std::string();
 	const int top = view->verticalScrollBar()->value();
 	const bool seen = view->viewport()->rect().intersects(view->visualRect(view->currentIndex()));
 	const int column = list().empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
@@ -415,7 +417,8 @@ void xLibWin::replace(zxdbList&& got) {
 		view->setCurrentIndex(model->index(row, 0));
 		if (art()) view->verticalScrollBar()->setValue(top);
 		if (seen || !art()) view->scrollTo(view->currentIndex());	// not from under the user's eyes
-		if (art() && (file > 0) && (file < files.size())) tree->setCurrentItem(tree->topLevelItem(file));
+		for (int i = 0; i < files.size(); i++)
+			if (files[i].path == file) tree->setCurrentItem(tree->topLevelItem(i));
 		return;
 	}
 	if (art() && !id) view->verticalScrollBar()->setValue(top);
@@ -977,6 +980,7 @@ void xLibWin::openFile(int num) {
 		scrOpen = want;
 		return;
 	}
+	scrOpen.clear();		// this one instead
 	busy(true);
 	dl.toMemory(library_url(file.path), 0, LIB_FILE_MAX);
 	const int id = art() ? pickedId() : 0;		// another may be picked meanwhile
@@ -1008,11 +1012,19 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path, int id) {
 
 // Up and Down in the search line walk the list, Enter in a list opens
 bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
+	if (obj == windowHandle()) {		// what closed a screen is not for this window
+		switch (ev->type()) {
+			case QEvent::KeyPress:
+				held = held && static_cast<QKeyEvent*>(ev)->isAutoRepeat();
+				return held;
+			case QEvent::MouseButtonPress: case QEvent::MouseButtonRelease: case QEvent::MouseButtonDblClick:
+				return backAt.isValid() && (backAt.elapsed() <= QApplication::doubleClickInterval());
+			default:
+				return false;
+		}
+	}
 	if (ev->type() == QEvent::KeyPress) {
 		const int key = static_cast<QKeyEvent*>(ev)->key();
-		// the key that closed a screen, still held
-		if (!keyed && static_cast<QKeyEvent*>(ev)->isAutoRepeat()) return true;
-		keyed = true;
 		if ((obj == view) || (obj == tree)) {
 			if ((key == Qt::Key_Return) || (key == Qt::Key_Enter)) {
 				if (obj == view) openProgram();
@@ -1042,10 +1054,13 @@ void xLibWin::sync() {
 }
 
 void xLibWin::showWindow(bool back) {
-	keyed = !back;
+	held = back;
+	if (back) backAt.start();
+	else backAt.invalidate();
 	sync();
 	place_window(this, QRect(conf.dbg.libpos, conf.dbg.libsiz), PW_CLIENT | ((conf.dbg.libpos == QPoint(-1, -1)) ? PW_NOPLACE : 0));
 	show();
+	windowHandle()->installEventFilter(this);
 	raise();
 	activateWindow();
 	scrBad.clear();

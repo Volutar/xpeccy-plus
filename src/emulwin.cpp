@@ -3596,6 +3596,7 @@ void MainWin::handNext() {
 	handFrom = one.from;
 	openMedia(one.path, FG_ALL, one.drv, (one.run < 0) ? conf.autorun : one.run);
 	handBusy = false;
+	if (one.path == libScreen) libScreen.clear();	// not shown: refused, or the Debugger took it
 	if (mountPath.isEmpty()) handFrom.clear();
 }
 

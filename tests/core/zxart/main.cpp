@@ -147,7 +147,7 @@ static void files() {
 	check("its text", (got[0].release == "2024") && (got[0].note == "Bug fix, version 1.1"));
 	check("our address, not the answer's", zxart_url(got[0].path) == "https://zxart.ee/releasefile/id:514822/un%20spoken%231.zip");
 	check("the .scr of the screens", zxart_url(got[2].path) == "https://zxart.ee/screenshot/id:8/b.SCR");
-	check("a gigascreen before a picture", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.jpg\"},{\"id\":6,\"fileName\":\"6.img\"}]}"), &got, &err)
+	check("a gigascreen before a JPEG", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.jpg\"},{\"id\":6,\"fileName\":\"6.img\"}]}"), &got, &err)
 		&& (got.size() == 2) && (got[1].path == "/zxart/screen/6/6.img"));
 	check("a JPEG if there is nothing else", zxart_files(rel("{\"id\":4,\"fileName\":\"a.tap\",\"isDownloadable\":true,\"screenshots\":[{\"id\":5,\"fileName\":\"a.JPG\"},{\"id\":6,\"fileName\":\"b.s81\"}]}"), &got, &err)
 		&& (got.size() == 2) && (got[1].path == "/zxart/screen/5/a.JPG"));

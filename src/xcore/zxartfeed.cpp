@@ -29,6 +29,7 @@ void zxartFeed::start(int what) {
 		std::lock_guard<std::mutex> grd(lock);
 		st = xState();
 		st.on = true;
+		st.news = (what == NEWS);
 	}
 	worker = xStdThread(&zxartFeed::run, this, what);
 }
