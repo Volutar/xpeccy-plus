@@ -295,14 +295,14 @@ into the keyboard.
 You set the machine's joystick interface on the **Machine** page of **Options**, in the
 **Input** group: **Joystick 1** is **None**, **Kempston 5-bit** or **Kempston 8-bit**. The 8-bit
 one has three more fire buttons, **Fire 2** to **Fire 4**. The Scorpion ZS 256 and its Turbo+
-have only the 5-bit one: the joystick port on the board has no lines for **Fire 2** to
-**Fire 4**.
+have only the 5-bit one as **Joystick 1**: the joystick port on the board has no lines for
+**Fire 2** to **Fire 4**.
 
 **Joystick 2** is **None**, **Kempston 5-bit (port 55)** or **Kempston 8-bit (port 55)**: a second
-Kempston joystick, for a second player, with one fire button or with **Fire 2** to **Fire 4** too
-(on the Scorpions as well). Most games do not read it: port 55 is for new programs written for
-two Kempston joysticks. The Profi and ZXM-Phoenix cannot have it, as their boards use this port
-themselves.
+Kempston joystick, for a second player. The 8-bit one has **Fire 2** to **Fire 4** too, and the
+Scorpions can have it as well. Most games do not read this joystick: port 55 is for new programs
+written for two Kempston joysticks. The Profi and ZXM-Phoenix cannot have it, as their boards use
+this port themselves.
 
 The ZX Spectrum Next has two joystick ports of its own, for pads with up to eight buttons: see
 [On the ZX Spectrum Next](#on-the-zx-spectrum-next).
@@ -374,9 +374,9 @@ set it to D-input.
 | **Custom** | keys you choose (Q, A, O, P and Space by default), shown after the name |
 
 Picking **Kempston** or **Kempston 2 (port 55)** switches that joystick on in the machine if it is
-off. In a [netplay](netplay.md) session, only the host's pick does this, for everyone. The rows
-**Fire 2** to **Fire 4** are shown only when the machine's joystick is the 8-bit one. The pick
-switches on the 5-bit one: for the 8-bit, open **Options > Machine**.
+off. It switches on the 5-bit one; for the 8-bit one, open **Options > Machine**. In a
+[netplay](netplay.md) session, only the host's pick does this, for everyone. The rows **Fire 2** to
+**Fire 4** are shown only for these two, when the machine's joystick is the 8-bit one.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```
@@ -418,7 +418,7 @@ added can do one of these:
 - **Key** - press a Spectrum key: pick it from the list, or click **Press** and press the PC
   key it is on. **Modifier** holds Caps Shift or Symbol Shift with it;
 - **Kempston** - press a direction or fire button of the first Kempston joystick (on the ZX
-  Spectrum Next, of the player's own);
+  Spectrum Next, the left one for player 1, the right one for player 2);
 - **Mouse** - move the Kempston mouse, press its button or turn its wheel. A move gets faster
   the longer it lasts;
 - **Action** - run any command of the emulator, as its hotkey does.
