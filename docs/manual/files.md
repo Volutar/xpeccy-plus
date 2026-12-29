@@ -297,24 +297,21 @@ The first box of the window picks the source: ZXDB, described above, or
 [ZXArt](https://zxart.ee), with 58,000 programs, new demos among them. The window opens with the
 source you used last.
 
-ZXArt's list does not come with Xpeccy+. The first time, click **Download list**: Xpeccy+ gets it
-from the site, 2.3 MB in about 4 minutes. Demos come first, in less than a minute, and you can
-search and open them while the rest is on its way. The bar at the bottom of the window fills once
-for the demos and once for the whole list. You can close the window too. If you click **Cancel**,
-quit Xpeccy+ or lose the connection, **Continue** goes on from the same place.
-
 Search as in ZXDB, by title, group, publisher or year. With nothing typed, the programs rated best
 on ZXArt are first. When you select a program, Xpeccy+ asks the site for its files. A program that
 the site does not give out, such as one still on sale, is in the list too, but **Open** is off.
 To vote for a program or comment on it, click **Web Page** and log in there.
 
-Once a day, when you open the window, Xpeccy+ asks ZXArt for the programs added since. **Update**
-asks at once. Changes to older programs come only with **Download again**, which gets the whole
-list anew. If you stop it, your list stays as it was, and the next time it starts from the
-beginning. If you turned off the check for updates of Xpeccy+ itself, only a click on a link
-checks. The site gets no request until you click **Download list**.
+This list comes with Xpeccy+ too. Once a day, when you open the window with ZXArt picked, Xpeccy+
+asks the site for the programs added since. **Update** asks at once. If you turned off the check
+for updates of Xpeccy+ itself, only **Update** asks.
 
-The list is in `zxart.txt.gz` in the settings folder. You can delete it.
+Changes to older programs come with a new version of Xpeccy+. To get them sooner, click
+**Download again**: it downloads the whole list anew, 2.3 MB in about 4 minutes. You can use the
+window meanwhile, or close it. If you stop the download, your list stays as it was, and the next
+time it starts from the beginning.
+
+The updated list is in `zxart.txt.gz` in the settings folder. You can delete it.
 
 ## Saving
 
