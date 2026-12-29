@@ -209,9 +209,11 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	btnGet = new QPushButton;
 	btnGet->setObjectName("libGet");
 	btnGet->setAutoDefault(false);
+	btnGet->setStyleSheet("QPushButton {min-width: 160px; min-height: 28px;}");	// larger than the others; a style's own sheet has a size too
 	QVBoxLayout* get = new QVBoxLayout(panGet);
 	get->addStretch();
 	get->addWidget(labGet);
+	get->addSpacing(16);
 	get->addWidget(btnGet, 0, Qt::AlignHCenter);
 	get->addStretch();
 
@@ -497,6 +499,7 @@ void xLibWin::showGet() {
 		"Xpeccy+ downloads it from zxart.ee once: 2.3 MB, about 4 minutes.\n"
 		"Demos come first, and you can use the window meanwhile.");
 	btnGet->setText(on ? "Cancel" : "Download list");
+	btnGet->setIcon(QIcon(on ? ":/images/cancel.png" : ":/images/arrow-down.png"));
 }
 
 void xLibWin::feedStart(int what, bool click) {
