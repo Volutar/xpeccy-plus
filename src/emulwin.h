@@ -191,6 +191,9 @@ class xGLView : public QOpenGLWindow {
 		QPaintDevice* canvas() {return dev.get();}
 	protected:
 		bool event(QEvent*) override;
+#if QT_VERSION < QT_VERSION_CHECK(6,0,0)
+		bool nativeEvent(const QByteArray&, void*, long*) override;
+#endif
 		void initializeGL() override;
 		void paintGL() override;
 	private:

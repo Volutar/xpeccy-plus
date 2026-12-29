@@ -13,6 +13,10 @@
 #include <memory>
 #include <vector>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace {
 
 // Interleaved quad: position (x,y) + texcoord (u,v), triangle strip order
@@ -244,6 +248,18 @@ bool xGLView::event(QEvent* ev) {
 	if (!handle() && ((t == QEvent::Expose) || (t == QEvent::Paint) || (t == QEvent::UpdateRequest))) return true;
 	return QOpenGLWindow::event(ev);
 }
+
+#if QT_VERSION < QT_VERSION_CHECK(6,0,0)
+// The mouse goes to the frame past this window. Qt 5 hands its messages on with their
+// place still counted from this window's corner, not the frame's
+bool xGLView::nativeEvent(const QByteArray& type, void* msg, long* res) {
+	if (static_cast<MSG*>(msg)->message == WM_NCHITTEST) {
+		*res = HTTRANSPARENT;
+		return true;
+	}
+	return QOpenGLWindow::nativeEvent(type, msg, res);
+}
+#endif
 
 void xGLView::repaint() {
 	if (isExposed()) {
