@@ -42,6 +42,11 @@ enum {
 #define NGS_CFG0_RESET	0x30
 #define NGS_SCTRL_RESET	0x0b		// SCTRL (#11) after a reset
 
+#define GS_DMA_ZX	1		// DMA_MOD: 1 ZX, 2 SD, 3 MP3
+#define GS_DMA_LOOK	2		// frame ends of the host the DMA is looked for after its write
+#define GS_DMA_RD_CLK	8		// a read's byte is there this many card clocks after it begins
+#define GS_DMA_WR_CLK	3		// a write is taken this many after it ends
+
 typedef struct {
 	unsigned enable:1;
 	unsigned reset:1;
@@ -68,6 +73,13 @@ typedef struct {
 	unsigned char vol4b5;	// bit 5 of the last VOL4 write (DAMNPORT2)
 	unsigned char sctrl;
 	unsigned char led;	// 1: lit
+	// ZX-DMA (dma_zx.v): the host's #0000-#3FFF goes to the card's RAM
+	unsigned char dmaMod;	// DMA_MOD: the module #1C-#1F are of
+	unsigned char dmaOn;	// DMA_CST bit 7
+	unsigned char dmaLatch;	// what the host's next read gets
+	int dmaAdr;		// 22 bits, counted on by each byte
+	long long dmaReady;	// the host's time (comp_ns) the byte under way is done
+	unsigned char dmaLook;	// the host's #0000-#3FFF is looked at: this many of its frame ends to go
 	// time
 	long long due;		// units owed to the CPU
 	long long intDue;	// units to the next INT
@@ -112,6 +124,14 @@ sndPair gsVolumeKept(GSound*, gsKept*);
 void gs_mix_moved(void);
 int gsWrite(GSound*, int, int);
 int gsRead(GSound*, int, int*);
+// ZX-DMA: the CPU run up to ns past the time given; then a byte for the host or from it
+void gs_dma_run(GSound*, int ns);
+int gs_dma_rd(GSound*);
+void gs_dma_wr(GSound*, int);
+// the host's frame ends, or it reads the card: is the DMA to be looked for
+void gs_dma_frame(GSound*);
+static inline int gs_dma_look(const GSound* gs) {return gs->enable && gs->dmaLook;}
+static inline int gs_dma_on(const GSound* gs) {return gs_dma_look(gs) && gs->dmaOn;}
 // the card's model: its image into the ROM space, its map, a reset
 void gs_set_model(GSound*, int);
 // the power comes on: the RAM empty, the card as it was made, from its reset

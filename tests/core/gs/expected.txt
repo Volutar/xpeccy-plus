@@ -82,3 +82,53 @@ time 9 sub-samples at once, parked: the DAC levels as at every step: ok
 parked, owed over a second: ok
 a NeoGS from the power: at #0000, owing nothing, the INT divider at 0, not parked: ok
 a frame on: its CPU as a fresh card's: ok
+== dma-ports
+reset: no module, its registers #FF: ok
+no module: nothing turns on: ok
+DMA_MOD has 3 bits: ok
+the address has 22 bits: ok
+DMA_CST: bit 7 alone: ok
+the SD's module: the ZX's keeps on, its address too: ok
+the card's reset: off, no module, the address kept: ok
+== dma-bytes
+the first read is the latch as it was: ok
+then the bytes in turn, whatever the address: ok
+the address reads as it counts: ok
+a new address: one byte of the old block first: ok
+writes go to the card in turn: ok
+the ROM is as it was: ok
+past 2M the RAM is the lower 2M again, the register counts on: ok
+the address wraps at 22 bits: ok
+#4000 and up are the machine's: ok
+off: the ROM again, the address stands: ok
+the machine's reset: off: ok
+== dma-fetch
+CALL 0 runs the card's bytes: ok
+== dma-ram
+a read is the RAM's, nothing taken: ok
+a write goes to both: ok
+== dma-program
+3.5 MHz, by the port: 10954 T
+LDIR and POP read the card's block: ok
+the same by step, in a quiet run and under the mix: ok
+3.5 MHz, by the clock: 14220 T
+LDIR and POP read the card's block: ok
+the same by step, in a quiet run and under the mix: ok
+7 MHz, by the port: 11012 T
+LDIR and POP read the card's block: ok
+the same by step, in a quiet run and under the mix: ok
+14 MHz, by the clock: 14240 T
+LDIR and POP read the card's block: ok
+the same by step, in a quiet run and under the mix: ok
+== dma-wait
+3.5 MHz: none: ok
+8 POPs, T more: 16 at 7 MHz, 94 at 14 MHz
+14 MHz: the card holds the Z80: ok
+== dma-snapshot
+taken and loaded: ok
+the DMA as it was: ok
+the block goes on: ok
+a snapshot without it turns it off: ok
+== neogs-iorqge
+a byte to #B3: the card's alone: ok
+no card: the board's #EFF7 sees it: ok

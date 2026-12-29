@@ -69,6 +69,8 @@ static void dirty(Computer* comp) {
 	gs->ch1 = gs->ch4 = gs->ch5 = gs->ch8 = MARK;
 	gs->pb3_gs = gs->pb3_zx = gs->pbb_zx = gs->pstate = MARK;
 	gs->cfg0 = gs->sctrl = MARK;
+	gs->dmaMod = gs->dmaOn = gs->dmaLook = 1;
+	gs->dmaLatch = gs->dmaAdr = MARK;
 }
 
 // the card's registers as it is made
@@ -76,7 +78,8 @@ static int gs_fresh(GSound* gs) {
 	return !gs->vol1 && !gs->vol4 && !gs->vol5 && !gs->vol8
 		&& (gs->ch1 == 0xff) && (gs->ch4 == 0xff) && (gs->ch5 == 0xff) && (gs->ch8 == 0xff)
 		&& !gs->pb3_gs && !gs->pb3_zx && !gs->pbb_zx && (gs->pstate == 0x7e)
-		&& (gs->cfg0 != MARK) && (gs->sctrl != MARK);
+		&& (gs->cfg0 != MARK) && (gs->sctrl != MARK)
+		&& !gs->dmaMod && !gs->dmaOn && !gs->dmaLook && !gs->dmaAdr && (gs->dmaLatch == 0xff);
 }
 
 static void power(Computer* comp) {

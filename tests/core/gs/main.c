@@ -16,6 +16,8 @@ void gsmemwr(int, int, void*);
 int gsiord(int, void*);
 void gsiowr(int, int, void*);
 
+int gs_dma_bench(void);		// dma.c
+
 static int failures;
 
 static void check(const char* name, int ok) {
@@ -400,6 +402,7 @@ int main(int argc, char** argv) {
 	neogs_ports(gs);
 	separation(gs);
 	gsDestroy(gs);
+	failures += gs_dma_bench();
 	// the firmwares: gs-bench GS.ROM NEOGS.ROM
 	if (argc > 2) {
 		loop_skip("original", GS_ORIGINAL, argv[1], GS_ROM_SIZE);

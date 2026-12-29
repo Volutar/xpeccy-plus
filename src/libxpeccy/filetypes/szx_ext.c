@@ -415,6 +415,17 @@ static const szxField fld_gs[] = {
 	FLDEND
 };
 
+// a NeoGS's ZX-DMA, a record of its own once it was used: a sum without it is as before
+static const szxField fld_gsdma[] = {
+	FLD(GSound, dmaMod),
+	FLD(GSound, dmaOn),
+	FLD(GSound, dmaLatch),
+	FLD(GSound, dmaAdr),
+	FLD(GSound, dmaReady),		// from the file's moment
+	FLD(GSound, dmaLook),
+	FLDEND
+};
+
 // the tape as it plays: where it is, how far into the pulse, and what its
 // automatics have seen; the image itself is the medium's
 static const szxField fld_tape[] = {
@@ -639,6 +650,7 @@ static const szxField fld_rtc[] = {
 #define XR_GS	BID('G','S','X',' ')
 #define XR_TAPE	BID('T','A','P','E')
 #define XR_GSCPU	BID('G','S','C','P')
+#define XR_GSDMA	BID('G','S','D','M')	// a NeoGS's ZX-DMA
 #define XR_GSRAM	BID('G','S','R','X')	// a 32K page past what the GS block holds
 #define XR_LINK	BID('L','I','N','K')	// a carried image's name: kind, drive, the name
 #define XR_FRGN	BID('F','R','G','N')	// a medium's name came with a file from elsewhere: kind, drive, 1 when that gave none
@@ -1865,6 +1877,11 @@ static void ext_gs(GSound* gs, const unsigned char* p, size_t n) {
 	memcpy(&tmp_, gs, sizeof(GSound));
 	tmp_.model = GS_ORIGINAL;		// a file from before the NeoGS has the original card
 	fld_get(&tmp_, fld_gs, p, n);
+	gs->dmaMod = gs->dmaOn = 0;		// a record of their own says else (ext_gsdma)
+	gs->dmaLatch = 0xff;
+	gs->dmaAdr = 0;
+	gs->dmaReady = 0;
+	gs->dmaLook = 0;
 	// the card is the setting's: a snapshot of the other one starts it afresh
 	gsOther = (tmp_.model != gs->model);
 	if (gsOther) {
@@ -1904,6 +1921,23 @@ static void ext_gs(GSound* gs, const unsigned char* p, size_t n) {
 	gs->intDue = ((tmp_.intDue > 0) && (tmp_.intDue <= GS_INT_UNITS)) ? tmp_.intDue : GS_INT_UNITS;
 	gs->rp0 = tmp_.rp0;
 	gs_remap(gs);			// the page registers, which map memory as they say
+}
+
+// a byte takes under 2 us at the card's slowest
+#define GS_DMA_READY_MAX	2000
+
+static void ext_gsdma(Computer* comp, const unsigned char* p, size_t n) {
+	GSound* gs = comp->gs;
+	if (gs->model != GS_NEOGS) return;
+	GSound tmp_ = *gs;
+	fld_get(&tmp_, fld_gsdma, p, n);
+	gs->dmaMod = tmp_.dmaMod & 7;
+	gs->dmaOn = tmp_.dmaOn ? 1 : 0;
+	gs->dmaLatch = tmp_.dmaLatch;
+	gs->dmaAdr = tmp_.dmaAdr & 0x3fffff;
+	gs->dmaLook = (tmp_.dmaLook > GS_DMA_LOOK) ? GS_DMA_LOOK : tmp_.dmaLook;
+	int left = (tmp_.dmaReady > 0) && (tmp_.dmaReady <= GS_DMA_READY_MAX);
+	gs->dmaReady = left ? ext_ns(comp) + tmp_.dmaReady : 0;
 }
 
 // What the last file left for after its load - its card, its media's state - goes
@@ -2066,6 +2100,9 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			case XR_ZC: ext_zc(comp, p, n); break;
 			case XR_GS:
 				if (comp->gs && comp->gs->enable) ext_gs(comp->gs, p, n);
+				break;
+			case XR_GSDMA:
+				if (comp->gs && comp->gs->enable && !gsOther) ext_gsdma(comp, p, n);
 				break;
 			case XR_GSCPU:
 				if (comp->gs && comp->gs->enable && !gsOther) ext_cpu_into(comp->gs->cpu, p, n, 0);
@@ -2299,12 +2336,23 @@ void szx_wr_gs(szxBuf* b, szxBuf* d, Computer* comp) {
 		szx_wr_page(b, d, BID('G','S','R','P'), i, gs->mem->ramData + i * MEM_32K, MEM_32K);
 }
 
+static void ext_gsdma_save(szxBuf* b, Computer* comp) {
+	GSound gs = *comp->gs;
+	int used = gs.dmaMod || gs.dmaOn || gs.dmaAdr || (gs.dmaLatch != 0xff);
+	if (!used && (ext_for_sum || !gs.dmaLook)) return;
+	gs.dmaReady -= ext_ns(comp);
+	// done already; a sum leaves it out: two clocks may round it 1 ns apart
+	if ((gs.dmaReady < 0) || ext_for_sum) gs.dmaReady = 0;
+	rec_fields(b, XR_GSDMA, &gs, fld_gsdma);
+}
+
 // the GS's own state past the GS block: its cpu exactly, and its ram past 512K
 static void ext_gs_save(szxBuf* b, Computer* comp) {
 	GSound* gs = comp->gs;
 	size_t mark;
 	int i;
 	rec_fields(b, XR_GS, gs, fld_gs);
+	ext_gsdma_save(b, comp);
 	rec_fields(b, XR_GSCPU, gs->cpu, fld_cpu);
 	// a sum has the GS's RAM from np_checksum, all of it and with nothing to pack
 	for (i = SZG_PAGES; !ext_for_sum && ((i + 1) * MEM_32K <= gs->mem->ramSize); i++) {
