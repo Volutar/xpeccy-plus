@@ -6215,6 +6215,7 @@ void MainWin::watchPads() {
 	// boards that take one: a machine switch, Options
 	int k8 = pad_next() ? 2 : (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
 	if (!pad_scheme_fits(GPS_KEMPSTON2)) k8 |= 4;
+	if ((conf.zx->joyb->type == XJ_KEMPSTON2) && conf.zx->joyb->extbuttons) k8 |= 8;
 	if (k8 != padK8) {
 		padK8 = k8;
 		conf.gpctrl->gpada->rebuild();

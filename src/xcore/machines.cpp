@@ -127,7 +127,7 @@ static xMacWord joyTab[] = {
 };
 
 static xMacWord joy2Tab[] = {
-	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {NULL, 0}
+	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {"kempston2-8", MAC_JOY2_KEMPSTON8}, {NULL, 0}
 };
 
 static xMacWord diskTab[] = {
@@ -2576,7 +2576,9 @@ static int mac_write(const std::string& id, const QList<xMacLine>& lines) {
 void xm_joy_set(Computer* comp, int joy, int joy2) {
 	comp->joy->type = (joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
 	comp->joy->extbuttons = ((joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
-	comp->joyb->type = ((joy2 == MAC_JOY2_KEMPSTON) && hw_takes_joy2(comp->hw)) ? XJ_KEMPSTON2 : XJ_NONE;
+	const bool two = (joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw);
+	comp->joyb->type = two ? XJ_KEMPSTON2 : XJ_NONE;
+	comp->joyb->extbuttons = (two && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card's own, so on the Scorpion too
 }
 
 int xm_joy_of(Computer* comp) {
@@ -2584,7 +2586,7 @@ int xm_joy_of(Computer* comp) {
 }
 
 int xm_joy2_of(Computer* comp) {
-	return (comp->joyb->type == XJ_KEMPSTON2) ? MAC_JOY2_KEMPSTON : MAC_JOY2_NONE;
+	return (comp->joyb->type != XJ_KEMPSTON2) ? MAC_JOY2_NONE : comp->joyb->extbuttons ? MAC_JOY2_KEMPSTON8 : MAC_JOY2_KEMPSTON;
 }
 
 // Switches on a Kempston a player drives, one a call. Only when the player starts

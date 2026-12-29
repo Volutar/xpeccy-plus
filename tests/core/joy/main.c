@@ -1,4 +1,5 @@
-// Headless bench of the second Kempston, on #37 (000FUDLR as #1F's): each contact through the
+// Headless bench of the second Kempston, on #37 (000FUDLR as #1F's, Fire 2..4 on d5..d7 of the
+// 8-bit one): each contact through the
 // machine's own port decode, two at once, none; #1F beside it; the port as it was with none
 // fitted; TR-DOS's hold on the port.
 //
@@ -46,16 +47,19 @@ static Computer* machine(const char* hw, int ram, int disk) {
 	return comp;
 }
 
-static const struct {int xj, val;} contact[] = {
-	{0, 0x00},
-	{XJ_UP, 0x08},
-	{XJ_DOWN, 0x04},
-	{XJ_LEFT, 0x02},
-	{XJ_RIGHT, 0x01},
-	{XJ_FIRE, 0x10},
-	{XJ_UP | XJ_RIGHT, 0x09},
-	{XJ_DOWN | XJ_LEFT | XJ_FIRE, 0x16},
-	{XJ_BUT2 | XJ_BUT3 | XJ_BUT4, 0x00},	// one button
+static const struct {int xj, val, val8;} contact[] = {		// 5-bit, 8-bit
+	{0, 0x00, 0x00},
+	{XJ_UP, 0x08, 0x08},
+	{XJ_DOWN, 0x04, 0x04},
+	{XJ_LEFT, 0x02, 0x02},
+	{XJ_RIGHT, 0x01, 0x01},
+	{XJ_FIRE, 0x10, 0x10},
+	{XJ_UP | XJ_RIGHT, 0x09, 0x09},
+	{XJ_DOWN | XJ_LEFT | XJ_FIRE, 0x16, 0x16},
+	{XJ_BUT2, 0x00, 0x20},
+	{XJ_BUT3, 0x00, 0x40},
+	{XJ_BUT4, 0x00, 0x80},
+	{XJ_LEFT | XJ_FIRE | XJ_BUT2, 0x12, 0x32},
 };
 
 // every contact as the port gives it; the high byte is not decoded
@@ -63,7 +67,8 @@ static int reads(Computer* comp) {
 	int ok = 1;
 	for (size_t i = 0; i < sizeof(contact) / sizeof(contact[0]); i++) {
 		comp->joyb->state = contact[i].xj;
-		if ((pin(comp, 0x0037) != contact[i].val) || (pin(comp, 0xff37) != contact[i].val)) ok = 0;
+		int val = comp->joyb->extbuttons ? contact[i].val8 : contact[i].val;
+		if ((pin(comp, 0x0037) != val) || (pin(comp, 0xff37) != val)) ok = 0;
 	}
 	comp->joyb->state = 0;
 	return ok;
@@ -78,6 +83,9 @@ static void fitted(const char* hw, int ram, int disk) {
 	comp->joyb->state = 0;
 	comp->joyb->type = XJ_KEMPSTON2;
 	check(hw, "#37 reads every contact", reads(comp));
+	comp->joyb->extbuttons = 1;
+	check(hw, "8-bit: Fire 2..4 on d5..d7", reads(comp));
+	comp->joyb->extbuttons = 0;
 	comp->joy->type = XJ_KEMPSTON;
 	comp->joy->state = XJ_LEFT;
 	comp->joyb->state = XJ_RIGHT;

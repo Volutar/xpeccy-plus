@@ -656,7 +656,10 @@ bool xGamepad::rowShown(int i) {
 	if ((i < PR_FIRE2) || (i >= PR_JOY)) return true;
 	if (!pad_scheme_kempston(scm)) return false;
 	if (pad_next()) return true;
-	return (scm == GPS_KEMPSTON) && (i < PR_X) && conf.zx && (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
+	if ((i >= PR_X) || !conf.zx) return false;
+	const bool second = (scm == GPS_KEMPSTON2);
+	const Joystick* joy = second ? conf.zx->joyb : conf.zx->joy;
+	return (joy->type == (second ? XJ_KEMPSTON2 : XJ_KEMPSTON)) && joy->extbuttons;
 }
 
 xPadRow xGamepad::row(int i) {

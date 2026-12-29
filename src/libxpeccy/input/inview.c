@@ -43,14 +43,14 @@ void iview_in(InView* iv, Computer* comp, int port, int val) {
 	if ((port & 0xff) == 0xfe) {
 		iview_keys(iv, frm, port, val);
 	} else if (((port & 0xff) == 0x1f) && !comp->flgDOS) {		// TR-DOS has the FDC there
-		val &= (next || comp->joy->extbuttons) ? 0xff : 0x1f;
+		val &= next ? 0xff : joy_lines(comp->joy);
 		// both ways at once is a port nothing answers, not a joystick
 		if (((val & 3) == 3) || ((val & 12) == 12)) return;
 		iv->s.joy = (iv->s.joy & ~0xff) | val;
 		iv->joyFrm = frm;
 	} else if (!comp->flgDOS && zx_joy2_at(comp, port)) {
 		if (((val & 3) == 3) || ((val & 12) == 12)) return;
-		iv->joyb = val & 0x1f;
+		iv->joyb = val & joy_lines(comp->joyb);
 		iv->joybFrm = frm;
 	} else if (next && (port == 0x253b) && (comp->next->nrsel == 0xb2)) {	// the left pad's X Z Y MODE
 		iv->s.joy = (iv->s.joy & 0xff) | ((val & 0x0e) << 7) | ((val & 1) << 11);

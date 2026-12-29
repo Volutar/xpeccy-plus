@@ -230,6 +230,11 @@ typedef struct {
 	int state;
 } Joystick;
 
+// a Kempston's lines wired: d0..d4, all eight with the extra buttons
+static inline int joy_lines(const Joystick* joy) {
+	return joy->extbuttons ? 0xff : 0x1f;
+}
+
 typedef struct {
 	char key;
 	int row;

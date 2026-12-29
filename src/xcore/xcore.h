@@ -981,7 +981,8 @@ enum {
 // the second joystick
 enum {
 	MAC_JOY2_NONE = 0,
-	MAC_JOY2_KEMPSTON	// on #37
+	MAC_JOY2_KEMPSTON,	// on #37
+	MAC_JOY2_KEMPSTON8	// with the extra buttons on d5..d7
 };
 void xm_joy_set(Computer*, int joy, int joy2);	// what the board has no place for is left out
 int xm_joy_of(Computer*);

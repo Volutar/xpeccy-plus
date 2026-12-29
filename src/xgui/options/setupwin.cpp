@@ -3175,7 +3175,7 @@ void SetupWin::buildDevices() {
 	grid = devGroup(cols, 1, 0, ":/images/joystick.png", tr("Input"));
 	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit"));
 	devRow(grid, tr("Joystick 1"), joyBox, NULL, NULL);
-	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston (port 55)"));
+	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit (port 55)") << tr("Kempston 8-bit (port 55)"));
 	devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
