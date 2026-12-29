@@ -207,7 +207,7 @@ video mean something different there.
 | `SMNV` | SMUC's NVRAM |
 | `SDC ` | the SD card |
 | `ZC  ` | a Z-Controller's SD port: `#77` as written, the byte last written to `#57`, the byte the last exchange got, the byte an `IN` reads, when the exchange going on ends |
-| `GSX `, `GSCP`, `GSRX`, `GSDM` | General Sound beyond `GS`/`GSRP`: its ports, its CPU's hidden state, RAM past the spec's pages, the NeoGS's ZX-DMA once it was used |
+| `GSX `, `GSCP`, `GSRX`, `GSDM` | General Sound beyond `GS`/`GSRP`: its ports, its CPU's hidden state, RAM past the spec's pages, the NeoGS's ZX-DMA |
 | `TAPE` | the tape's block by our own count (taken on any core), its position inside the block, the level, the pause |
 | `LINK` | a carried image's old name: `byte kind` (1 tape, 2 Beta disk, 3 +3 disk), `byte drive`, the name to the end |
 | `FRGN` | a tape or disk whose name came from a file from someone else: `byte kind`, `byte drive`, as in `LINK`, and `byte 1` when that file gave no name; saving it opens the Save dialog |
