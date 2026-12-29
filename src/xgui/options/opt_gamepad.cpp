@@ -12,6 +12,7 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMenu>
+#include <QStandardItemModel>
 #include <QStyleOptionButton>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -617,10 +618,13 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 		rgrid->addWidget(fieldPair(rb, tail, false), r, c);
 		return rb;
 	};
-	radio(GPS_KEMPSTON, "Kempston", 0, 0);
-	radio(GPS_KEMPSTON2, pad_scheme_name(GPS_KEMPSTON2), 1, 0)->setToolTip("The second Kempston joystick, on port 55.\nTurned on if the machine can have it");
-	radio(GPS_SINCLAIR1, pad_scheme_name(GPS_SINCLAIR1), 2, 0)->setToolTip("Also Sinclair 1, Interface 2 port 1\nKeys 6-0: left, right, down, up, fire");
-	radio(GPS_SINCLAIR2, pad_scheme_name(GPS_SINCLAIR2), 3, 0)->setToolTip("Also Sinclair 2, Interface 2 port 2\nKeys 1-5: left, right, down, up, fire");
+	cbKemp = new QComboBox;
+	cbKemp->addItem("Port 31", GPS_KEMPSTON);
+	cbKemp->addItem("Port 55", GPS_KEMPSTON2);
+	cbKemp->setToolTip("The port the program reads.\nNot every machine can have port 55");
+	radio(GPS_KEMPSTON, "Kempston", 0, 0, cbKemp);
+	radio(GPS_SINCLAIR1, pad_scheme_name(GPS_SINCLAIR1), 1, 0)->setToolTip("Also Sinclair 1, Interface 2 port 1\nKeys 6-0: left, right, down, up, fire");
+	radio(GPS_SINCLAIR2, pad_scheme_name(GPS_SINCLAIR2), 2, 0)->setToolTip("Also Sinclair 2, Interface 2 port 2\nKeys 1-5: left, right, down, up, fire");
 	radio(GPS_CURSOR, pad_scheme_name(GPS_CURSOR), 0, 1);
 	cbQaop = new QComboBox;
 	cbQaop->addItem("Space", GPS_QAOP);
@@ -722,6 +726,10 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 		if (said && ((gpad->keyboard() != kbd) || (gpad->padId().toConfig() != pad))) said("player", gpad->deviceName());
 	});
 	connect(grpScheme, QOverload<QAbstractButton*>::of(&QButtonGroup::buttonClicked), this, [this]() {schemeFromControls();});
+	connect(cbKemp, QOverload<int>::of(&QComboBox::activated), this, [this]() {
+		grpScheme->button(GPS_KEMPSTON)->setChecked(true);
+		schemeFromControls();
+	});
 	connect(cbQaop, QOverload<int>::of(&QComboBox::activated), this, [this]() {
 		grpScheme->button(GPS_QAOP)->setChecked(true);
 		schemeFromControls();
@@ -784,6 +792,11 @@ bool xGamepadWidget::tableChanged() {
 
 void xGamepadWidget::schemeFromControls() {
 	int id = grpScheme->checkedId();
+	if (id == GPS_KEMPSTON) id = cbKemp->currentData().toInt();
+	if ((id != gpad->scheme()) && !pad_scheme_fits(id)) {	// port 55 left in the list from another machine
+		cbKemp->setCurrentIndex(0);
+		id = GPS_KEMPSTON;
+	}
 	if (id == GPS_QAOP) id = cbQaop->currentData().toInt();
 	const bool other = (id != gpad->scheme());
 	gpad->setScheme(id);
@@ -855,11 +868,14 @@ void xGamepadWidget::updateList() {
 void xGamepadWidget::refresh() {
 	updateList();
 	int s = gpad->scheme();
+	cbKemp->setCurrentIndex((s == GPS_KEMPSTON2) ? 1 : 0);
+	// not every machine can have the second one
+	if (QStandardItemModel* items = qobject_cast<QStandardItemModel*>(cbKemp->model()))
+		items->item(1)->setEnabled(pad_scheme_fits(GPS_KEMPSTON2));
 	cbQaop->setCurrentIndex((s == GPS_QAOPM) ? 1 : 0);
 	s = pad_scheme_kind(s);
 	QAbstractButton* rb = grpScheme->button(s);
 	if (rb) rb->setChecked(true);
-	grpScheme->button(GPS_KEMPSTON2)->setEnabled(pad_scheme_fits(GPS_KEMPSTON2));
 	grpScheme->button(GPS_CUSTOM)->setText(gpad->schemeName(GPS_CUSTOM));
 	sldTurbo->blockSignals(true);
 	sldTurbo->setValue(gpad->turboRate());

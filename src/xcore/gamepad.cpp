@@ -2468,9 +2468,9 @@ bool xGamepadController::presetIs(const QStringList& lines, const QString& path)
 	return scratch.confLines() == lines;
 }
 
-// both QAOPs are one joystick, the key fire presses aside
+// both Kempstons are one joystick, the port aside, and both QAOPs, the key fire presses aside
 int pad_scheme_kind(int s) {
-	return (s == GPS_QAOPM) ? GPS_QAOP : s;
+	return (s == GPS_QAOPM) ? GPS_QAOP : (s == GPS_KEMPSTON2) ? GPS_KEMPSTON : s;
 }
 
 // A model never met before goes to the first slot with no pad of its own, so
