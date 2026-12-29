@@ -500,17 +500,17 @@ __attribute__((noinline)) static int memrd_watched(Computer*, int, int, int);
 
 // ZX-DMA of a NeoGS (zxbus.v, dma_zx.v): the card run up to this T of the instruction.
 // 1: the DMA is on, the access is the card's to see
-__attribute__((noinline)) static int comp_gs_sync(Computer* comp, int wr) {
+__attribute__((noinline)) static int comp_gs_sync(Computer* comp) {
 	int io = comp->runIO;
 	comp_run_io(comp);
 	comp->runIO = io;		// only the card is touched: a quiet run goes on
-	gs_dma_run(comp->gs, (int)FIXED_TO_NS(ticks_to_ns_fixed(comp, comp->cpu->t)), !wr);
+	gs_dma_run(comp->gs, (int)FIXED_TO_NS(ticks_to_ns_fixed(comp, comp->cpu->t)));
 	return comp->gs->dmaOn;
 }
 
 // The card holds /WAIT while the byte before is under way, whatever is paged in. It is
 // sampled in the middle of T2, at the end of which cpu->t stands. Returns the time then
-static long long comp_gs_wait(Computer* comp, int wr) {
+static long long comp_gs_wait(Computer* comp) {
 	GSound* gs = comp->gs;
 	long long tick = comp->nsPerTickFixed;
 	long long now = comp_ns(comp);
@@ -523,7 +523,7 @@ static long long comp_gs_wait(Computer* comp, int wr) {
 	long long late = NS_TO_FIXED(left) + tick / 2;
 	if ((late > 0) && (tick > 0)) {
 		comp->cpu->t += (int)((late + tick - 1) / tick);
-		comp_gs_sync(comp, wr);
+		comp_gs_sync(comp);
 		now = comp_ns(comp);
 	}
 	return now;
@@ -540,7 +540,7 @@ static void comp_gs_busy(Computer* comp, long long ns, int clk) {
 // machine's own read is done all the same: a fetch pages TR-DOS by its address
 static int comp_gs_rd(Computer* comp, int adr, int m1) {
 	int res = comp->hw->mrd(comp, adr, m1);
-	long long now = comp_gs_wait(comp, 0);
+	long long now = comp_gs_wait(comp);
 	if (!comp->gs->dmaOn || (mem_get_page(comp->mem, adr)->type != MEM_ROM)) return res;
 	comp_gs_busy(comp, now - FIXED_TO_NS(comp->nsPerTickFixed * 3 / 2), GS_DMA_RD_CLK);
 	return gs_dma_rd(comp->gs);
@@ -548,7 +548,7 @@ static int comp_gs_rd(Computer* comp, int adr, int m1) {
 
 // a write it takes whatever is there, beside the machine
 static void comp_gs_wr(Computer* comp, int val) {
-	long long now = comp_gs_wait(comp, 1);
+	long long now = comp_gs_wait(comp);
 	if (!comp->gs->dmaOn) return;
 	comp_gs_busy(comp, now + FIXED_TO_NS(comp->nsPerTickFixed), GS_DMA_WR_CLK);
 	gs_dma_wr(comp->gs, val);
@@ -576,7 +576,7 @@ static long long comp_board_ns(void* ptr) {
 int memrd(int adr, int m1, void* ptr) {
 	Computer* comp = (Computer*)ptr;
 	adr &= comp->cpu->busmask;
-	int card = !(adr & 0xc000) && gs_dma_look(comp->gs) && comp_gs_sync(comp, 0);
+	int card = !(adr & 0xc000) && gs_dma_look(comp->gs) && comp_gs_sync(comp);
 	if (m1) {
 		if (comp->div->model) comp_div_fetch(comp, adr);
 		int trap = card ? 0 : comp->mem->m1trap[(adr >> 8) & 0xff];	// not the ROM's code
@@ -675,7 +675,7 @@ __attribute__((noinline)) static void memwr_watched(Computer*, int, int);
 void memwr(int adr, int val, void* ptr) {
 	Computer* comp = (Computer*)ptr;
 	adr &= comp->cpu->busmask;
-	if (!(adr & 0xc000) && gs_dma_look(comp->gs) && comp_gs_sync(comp, 1))
+	if (!(adr & 0xc000) && gs_dma_look(comp->gs) && comp_gs_sync(comp))
 		comp_gs_wr(comp, val);
 	// nothing watches the write: stdMWr() without the two calls
 	if (!comp_mem_watched(comp)) {

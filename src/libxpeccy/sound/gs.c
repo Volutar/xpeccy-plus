@@ -540,12 +540,13 @@ void gsSettle(GSound* gs) {
 }
 
 // ZX-DMA, the host's accesses (comp_gs_sync). A CPU parked in its loop stays there:
-// a clean loop writes no port, so it turns no DMA on or off. park 0: before a write, which
-// the loop may be waiting for - the time owed is from before it
-void gs_dma_run(GSound* gs, int ns, int park) {
+// a clean loop writes no port, so it turns no DMA on or off. With the DMA on the time it is
+// owed runs out: that is from before the byte, which the loop may wait for, and its stall
+void gs_dma_run(GSound* gs, int ns) {
 	long long u = (long long)ns * GS_UNITS_NS;
 	gs->due += u;
-	gs_run(gs, park);
+	gs_run(gs, 1);
+	if (gs->dmaOn) gs_run(gs, 0);
 	gs->due -= u;
 }
 
@@ -567,7 +568,7 @@ void gs_dma_frame(GSound* gs) {
 // Another program is put in by a file. The machine's reset does not reach the card (its
 // ngs_promo.txt), and one left with the DMA on would stand in place of the ROM
 void gs_dma_drop(GSound* gs) {
-	if (!gs->enable || ((gs->dmaMod != GS_DMA_ZX) && !gs->dmaOn)) return;
+	if ((gs->dmaMod != GS_DMA_ZX) && !gs->dmaOn) return;	// a card taken out may come back
 	gsFlush(gs);
 	gs_reset_hw(gs);
 }

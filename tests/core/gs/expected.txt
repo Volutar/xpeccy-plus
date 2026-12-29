@@ -140,5 +140,6 @@ seen after its write: ok
 == dma-ends
 the user's reset leaves it on: ok
 a loader's turns it off: ok
+so too with the card taken out: ok
 turned on 40 frames after the host's write: ok
 the original card is not looked at: ok

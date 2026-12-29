@@ -341,6 +341,11 @@ static void ends(void) {
 	check("the user's reset leaves it on", gs_dma_on(gs));
 	compReset(comp, RES_48);
 	check("a loader's turns it off", !gs->dmaOn && !gs->dmaMod);
+	dma_on(comp, 0x81234);
+	gs->enable = 0;
+	compReset(comp, RES_48);
+	gs->enable = 1;
+	check("so too with the card taken out", !gs->dmaOn && !gs->dmaMod);
 	card_ram(comp);
 	gsWrite(gs, 0xbb, 0);
 	for (int i = 0; i < 40; i++) gs_dma_frame(gs);

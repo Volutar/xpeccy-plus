@@ -126,7 +126,7 @@ void gs_mix_moved(void);
 int gsWrite(GSound*, int, int);
 int gsRead(GSound*, int, int*);
 // ZX-DMA: the CPU run up to ns past the time given; then a byte for the host or from it
-void gs_dma_run(GSound*, int ns, int park);
+void gs_dma_run(GSound*, int ns);
 int gs_dma_rd(GSound*);
 void gs_dma_wr(GSound*, int);
 // the host's frame ends, or it reads the card: is the DMA to be looked for
