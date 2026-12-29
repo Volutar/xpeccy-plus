@@ -312,7 +312,7 @@ interface: a player set up in the **Gamepads** window presses those keys for you
 
 The ALF TV Game consoles have no keyboard. On them, the arrows with Space or Enter are the
 first joystick, and W, A, S, D with left Shift or left Ctrl are the second. A gamepad plays the
-first as **Kempston** and the second as **Kempston 2 (port 55)**.
+first as **Kempston** on **Port 31** and the second as **Kempston** on **Port 55**.
 
 ## Gamepads
 
@@ -365,18 +365,17 @@ set it to D-input.
 
 | Joystick | Up, down, left, right, fire |
 |---|---|
-| **Kempston** | the Kempston interface |
-| **Kempston 2 (port 55)** | the second Kempston interface |
+| **Kempston** | the Kempston interface: the first one, **Port 31**, or the second, **Port 55**, picked in the list beside it |
 | **Sinclair / Interface II** | keys 9, 8, 6, 7, 0 |
 | **Sinclair port 2 (left)** | keys 4, 3, 1, 2, 5 |
 | **Cursor/Protek/AGF** | keys 7, 6, 5, 8, 0 |
 | **QAOP** | keys Q, A, O, P, and Space or M for fire, picked in the list beside it |
 | **Custom** | keys you choose (Q, A, O, P and Space by default), shown after the name |
 
-Picking **Kempston** or **Kempston 2 (port 55)** switches that joystick on in the machine if it is
-off. It switches on the 5-bit one; for the 8-bit one, open **Options > Machine**. In a
-[netplay](netplay.md) session, only the host's pick does this, for everyone. The rows **Fire 2** to
-**Fire 4** are shown only for these two, when the machine's joystick is the 8-bit one.
+Picking **Kempston** switches on the machine's joystick at that port if it is off. It switches on
+the 5-bit one; for the 8-bit one, open **Options > Machine**. In a [netplay](netplay.md) session,
+only the host's pick does this, for everyone. The rows **Fire 2** to **Fire 4** are shown only for
+**Kempston**, when the machine's joystick at that port is the 8-bit one.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```
@@ -435,8 +434,8 @@ changes.
 
 The Next reads every button of a Mega Drive pad, so **Kempston** has twelve rows there: the
 directions, **Fire (B)**, **Fire 2 (C)**, **A**, **START**, **X**, **Y**, **Z** and **MODE**.
-Player 1 is the left joystick port and player 2 the right one. **Kempston 2 (port 55)** is the
-right port for either player.
+Player 1 is the left joystick port and player 2 the right one. **Port 55** is the right port for
+either player.
 
 The buttons go by the kind of gamepad:
 
