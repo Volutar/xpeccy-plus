@@ -32,7 +32,7 @@
 enum {LC_TITLE = 0, LC_YEAR, LC_PUBLISHER, LC_TYPE, LC_MACHINE, LC_SCORE, LC_COUNT};
 enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 
-#define LIB_FILE_MAX	(64LL << 20)	// the largest in the list is a 38 MB recording
+#define LIB_FILE_MAX	(256LL << 20)	// ZXArt has archives of 120 MB: a version for Windows beside the disks
 
 #define LIB_PIC_MAX	(1 << 20)	// a picture of the list is no larger
 #define LIB_TIP_WIDTH	270

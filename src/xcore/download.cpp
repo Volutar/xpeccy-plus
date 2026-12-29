@@ -133,7 +133,7 @@ QString dl_error(const dlApi& api, CURLcode res, long code, const QString& host,
 		case CURLE_HTTP_RETURNED_ERROR:
 			if (code == 404) return QString("%0 has no such file (404)").arg(host);
 			return QString("%0 answered with error %1").arg(host).arg(code);
-		case CURLE_WRITE_ERROR:
+		case CURLE_WRITE_ERROR: case CURLE_ABORTED_BY_CALLBACK:
 			return writeErr.isEmpty() ? QString("The download could not be written") : writeErr;
 		case CURLE_PEER_FAILED_VERIFICATION:
 			return QString("The certificate of %0 is not trusted here").arg(host);
@@ -207,7 +207,7 @@ struct dlTransfer {
 			}
 		} else {
 			if (t->mem->size() + (qint64)len > t->limit) {
-				t->writeErr = "The server sent more than expected";
+				t->tooLarge();
 				return 0;
 			}
 			t->mem->append(data, (int)len);
@@ -215,9 +215,18 @@ struct dlTransfer {
 		return len;
 	}
 
+	void tooLarge() {
+		writeErr = (limit < (1 << 20)) ? QString("The server sent more than expected")
+			: QString("The file is larger than %0 MB").arg(limit >> 20);
+	}
+
 	static int info(void* user, curl_off_t dltotal, curl_off_t dlnow, curl_off_t, curl_off_t) {
 		dlTransfer* t = static_cast<dlTransfer*>(user);
 		if (t->owner->stop) return 1;		// aborts the transfer
+		if (t->mem && t->answered && t->body && (dltotal > t->limit)) {	// said at once, not once so much has come
+			t->tooLarge();
+			return 1;
+		}
 		// before the first chunk the total may be the whole file's or the rest's
 		if (!t->answered) {
 			t->owner->progress(t->offset, 0);
