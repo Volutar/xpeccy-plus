@@ -280,7 +280,18 @@ static void gs_reset_hw(GSound* gs) {
 	gs->dmaMod = 0;
 	gs->dmaOn = 0;
 	gs->dmaReady = 0;
+	gs->dmaFree = 0;
 	gs_remap(gs);
+}
+
+void gs_dma_clear(GSound* gs) {
+	gs->dmaMod = 0;
+	gs->dmaOn = 0;
+	gs->dmaLatch = 0xff;
+	gs->dmaAdr = 0;
+	gs->dmaReady = 0;
+	gs->dmaFree = 0;
+	gs->dmaLook = 0;
 }
 
 void gs_rom_refresh(GSound* gs) {
@@ -326,9 +337,7 @@ void gs_power_on(GSound* gs) {
 	gs->cfg0 = 0;
 	gs->sctrl = NGS_SCTRL_RESET;
 	gs->led = 0;
-	gs->dmaAdr = 0;
-	gs->dmaLatch = 0xff;
-	gs->dmaLook = 0;
+	gs_dma_clear(gs);
 	gsMixStamp++;
 	gs_set_model(gs, gs->model);
 }
@@ -573,16 +582,12 @@ void gs_dma_drop(GSound* gs) {
 	gs_reset_hw(gs);
 }
 
-// The byte's place in the RAM: the sequencer's address has 21 bits of the register's 22
-// (dma_sequencer.v), so the upper 2M are out of reach. The address counts on, and the CPU
-// stands for the bus given and taken back (dma_access.v)
-#define GS_DMA_ADR_MASK	0x1fffff
-#define GS_DMA_STALL	5		// T
-
-static unsigned char* gs_dma_cell(GSound* gs) {
-	unsigned char* p = gs->mem->ramData + (gs->dmaAdr & GS_DMA_ADR_MASK);
-	long long u = GS_DMA_STALL * gs->tickUnits;
-	gs->dmaAdr = (gs->dmaAdr + 1) & 0x3fffff;
+// The byte's place in the RAM. The address counts on, and the CPU stands for t T: never
+// longer than the byte takes, so a host of any speed leaves it no pile of time
+static unsigned char* gs_dma_cell(GSound* gs, int t) {
+	unsigned char* p = gs->mem->ramData + (gs->dmaAdr & GS_DMA_ADR_RAM);
+	long long u = t * gs->tickUnits;
+	gs->dmaAdr = (gs->dmaAdr + 1) & GS_DMA_ADR_REG;
 	gs->due -= u;
 	gs->intDue -= u;
 	if (gs->intDue <= 0) {
@@ -596,12 +601,12 @@ static unsigned char* gs_dma_cell(GSound* gs) {
 // a read gets what the read before it fetched, and fetches the next
 int gs_dma_rd(GSound* gs) {
 	int res = gs->dmaLatch;
-	gs->dmaLatch = *gs_dma_cell(gs);
+	gs->dmaLatch = *gs_dma_cell(gs, GS_DMA_STALL);
 	return res;
 }
 
-void gs_dma_wr(GSound* gs, int val) {
-	*gs_dma_cell(gs) = val & 0xff;
+void gs_dma_wr(GSound* gs, int val, int more) {
+	*gs_dma_cell(gs, more ? GS_DMA_MORE : GS_DMA_STALL) = val & 0xff;
 	gs_loop_forget(gs);		// what the CPU reads has changed
 }
 

@@ -143,3 +143,16 @@ a loader's turns it off: ok
 so too with the card taken out: ok
 turned on 40 frames after the host's write: ok
 the original card is not looked at: ok
+== dma-fill
+3.5 MHz: no pile of time
+the RAM is filled: ok
+saved and loaded in the middle, the sums alike: ok
+14 MHz: no pile of time
+the RAM is filled: ok
+saved and loaded in the middle, the sums alike: ok
+28 MHz: no pile of time
+the RAM is filled: ok
+saved and loaded in the middle, the sums alike: ok
+56 MHz: no pile of time
+the RAM is filled: ok
+saved and loaded in the middle, the sums alike: ok

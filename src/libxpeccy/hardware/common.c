@@ -265,11 +265,11 @@ void zx_set_pal(Computer* comp) {
 
 // IDE_HELD when a card holding IORQGE took the port: a machine whose bus has the
 // line keeps its own ports out (the SMUC's and NemoIDE's ports are #FE's too on the
-// Pentagon); the +2A/+3 edge has none
+// Pentagon, the NeoGS's #B3 the Pentagon 1024's #EFF7); the +2A/+3 edge has none
 int zx_dev_wr(Computer* comp, int adr, int val) {
 	int res;
 	if (div_out(comp->div, adr, val)) return 1;
-	if (gsWrite(comp->gs, adr, val)) return (comp->gs->model == GS_NEOGS) ? IDE_HELD : 1;	// zxbus.v: IORQGE on its ports
+	if (gsWrite(comp->gs, adr, val)) return (comp->gs->model == GS_NEOGS) ? IDE_HELD : 1;
 	if (!comp->flgBDI && saaWrite(comp->saa, adr, val)) return 1;
 	if (!comp->flgBDI && sdrvWrite(comp->sdrv, adr, val)) return 1;
 	if ((res = ideOut(comp->ide, adr, val, comp->flgBDI))) return res;

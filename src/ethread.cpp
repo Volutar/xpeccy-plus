@@ -1014,10 +1014,9 @@ enum {TAPE_HOOK_LOAD, TAPE_HOOK_EDGE, TAPE_HOOK_SAVE, TAPE_HOOKS};
 static const int tapeHookPc[TAPE_HOOKS] = {LD_ROM_BASE + LDC_START, LD_ROM_BASE + LDC_EDGE1, 0x4d0};
 
 static int tape_hook_at(Computer* comp) {
-	if (!zx_rom_active(comp)) return -1;
 	int pc = comp->cpu->regPC;
 	for (int i = 0; i < TAPE_HOOKS; i++)
-		if (pc == tapeHookPc[i]) return i;
+		if (pc == tapeHookPc[i]) return zx_rom_active(comp) ? i : -1;
 	return -1;
 }
 

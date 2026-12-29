@@ -421,7 +421,8 @@ static const szxField fld_gsdma[] = {
 	FLD(GSound, dmaOn),
 	FLD(GSound, dmaLatch),
 	FLD(GSound, dmaAdr),
-	FLD(GSound, dmaReady),		// from the file's moment
+	FLD(GSound, dmaReady),		// from the file's moment, dmaFree too
+	FLD(GSound, dmaFree),
 	FLD(GSound, dmaLook),
 	FLDEND
 };
@@ -1370,10 +1371,11 @@ static unsigned long long ext_sum_rec(unsigned long long h, int at, unsigned id,
 }
 
 // a record a file and a sum make otherwise: the machine's name, the card, the ESP, the fm
-// (a blob or the sum's part of it), carried names, the GS's RAM past 512K
+// (a blob or the sum's part of it), carried names, the GS's RAM past 512K and its
+// DMA (the times; no record at all while it is only looked for)
 static int ext_rec_unlike(unsigned id) {
 	return (id == XR_MACH) || (id == XR_SDCD) || (id == XR_ESP) || (id == XR_LINK) || (id == XR_FRGN)
-		|| (id == XR_GSRAM) || (xr_slot(id, XR_FM, 4) >= 0);
+		|| (id == XR_GSRAM) || (id == XR_GSDMA) || (xr_slot(id, XR_FM, 4) >= 0);
 }
 
 // the machine's records as a sum makes them, walked; fileLike: those a file makes otherwise left out
@@ -1877,11 +1879,7 @@ static void ext_gs(GSound* gs, const unsigned char* p, size_t n) {
 	memcpy(&tmp_, gs, sizeof(GSound));
 	tmp_.model = GS_ORIGINAL;		// a file from before the NeoGS has the original card
 	fld_get(&tmp_, fld_gs, p, n);
-	gs->dmaMod = gs->dmaOn = 0;		// a record of their own says else (ext_gsdma)
-	gs->dmaLatch = 0xff;
-	gs->dmaAdr = 0;
-	gs->dmaReady = 0;
-	gs->dmaLook = 0;
+	gs_dma_clear(gs);		// a record of its own says else (ext_gsdma)
 	// the card is the setting's: a snapshot of the other one starts it afresh
 	gsOther = (tmp_.model != gs->model);
 	if (gsOther) {
@@ -1931,9 +1929,11 @@ static void ext_gsdma(Computer* comp, const unsigned char* p, size_t n) {
 	gs->dmaMod = tmp_.dmaMod & 7;
 	gs->dmaOn = tmp_.dmaOn ? 1 : 0;
 	gs->dmaLatch = tmp_.dmaLatch;
-	gs->dmaAdr = tmp_.dmaAdr & 0x3fffff;
+	gs->dmaAdr = tmp_.dmaAdr & GS_DMA_ADR_REG;
 	gs->dmaLook = (tmp_.dmaLook > GS_DMA_LOOK) ? GS_DMA_LOOK : tmp_.dmaLook;
-	int left = (tmp_.dmaReady > 0) && (tmp_.dmaReady <= GS_DMA_READY_MAX);
+	int left = (tmp_.dmaFree > 0) && (tmp_.dmaFree <= GS_DMA_READY_MAX);
+	gs->dmaFree = left ? ext_ns(comp) + tmp_.dmaFree : 0;
+	left = left && (tmp_.dmaReady > 0) && (tmp_.dmaReady <= tmp_.dmaFree);
 	gs->dmaReady = left ? ext_ns(comp) + tmp_.dmaReady : 0;
 }
 
@@ -2338,8 +2338,10 @@ static void ext_gsdma_save(szxBuf* b, Computer* comp) {
 	int used = gs.dmaMod || gs.dmaOn || gs.dmaAdr || (gs.dmaLatch != 0xff);
 	if (!used && (ext_for_sum || !gs.dmaLook)) return;
 	gs.dmaReady -= ext_ns(comp);
-	// done already; a sum leaves it out: two clocks may round it 1 ns apart
+	gs.dmaFree -= ext_ns(comp);
+	// done already; a sum leaves them out: two clocks may round them 1 ns apart
 	if ((gs.dmaReady < 0) || ext_for_sum) gs.dmaReady = 0;
+	if ((gs.dmaFree < 0) || ext_for_sum) gs.dmaFree = 0;
 	rec_fields(b, XR_GSDMA, &gs, fld_gsdma);
 }
 

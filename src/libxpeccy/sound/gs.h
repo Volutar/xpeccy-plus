@@ -43,10 +43,16 @@ enum {
 #define NGS_SCTRL_RESET	0x0b		// SCTRL (#11) after a reset
 
 #define GS_DMA_ZX	1		// DMA_MOD: 1 ZX, 2 SD, 3 MP3
-#define GS_DMA_LOOK	50		// frame ends of the host the DMA is looked for after its write: a second
+#define GS_DMA_LOOK	50		// frames: how long after the host's write the card may turn the DMA on
 #define GS_DMA_READY_MAX	2000	// ns: a byte takes less at the card's slowest
-#define GS_DMA_RD_CLK	8		// a read's byte is there this many card clocks after it begins
-#define GS_DMA_WR_CLK	3		// a write is taken this many after it ends
+// a byte's time in card clocks, and the T the card's CPU stands for it: the bus asked for,
+// given and taken back, or another byte while it is still held (dma_access.v)
+#define GS_DMA_CLK	8
+#define GS_DMA_STALL	5
+#define GS_DMA_MORE	2
+#define GS_DMA_ACK	3		// a write with the bus free is taken this many clocks after it ends
+#define GS_DMA_ADR_REG	0x3fffff	// the address: 22 bits in the registers,
+#define GS_DMA_ADR_RAM	0x1fffff	// 21 in the sequencer (dma_sequencer.v), so the upper 2M are out of reach
 
 typedef struct {
 	unsigned enable:1;
@@ -79,7 +85,8 @@ typedef struct {
 	unsigned char dmaOn;	// DMA_CST bit 7
 	unsigned char dmaLatch;	// what the host's next read gets
 	int dmaAdr;		// 22 bits, counted on by each byte
-	long long dmaReady;	// the host's time (comp_ns) the byte under way is done
+	long long dmaReady;	// the host's time (comp_ns) /WAIT holds its next byte to
+	long long dmaFree;	// ...and the card's bus is free, never before dmaReady
 	unsigned char dmaLook;	// the host's #0000-#3FFF is looked at: this many of its frame ends to go
 	// time
 	long long due;		// units owed to the CPU
@@ -123,15 +130,17 @@ typedef struct {
 } gsKept;
 sndPair gsVolumeKept(GSound*, gsKept*);
 void gs_mix_moved(void);
+int gsCheck(GSound*, int adr);	// #B3 or #BB, the card in
 int gsWrite(GSound*, int, int);
 int gsRead(GSound*, int, int*);
 // ZX-DMA: the CPU run up to ns past the time given; then a byte for the host or from it
 void gs_dma_run(GSound*, int ns);
+// (more: right after another, the bus still held)
 int gs_dma_rd(GSound*);
-void gs_dma_wr(GSound*, int);
-// the host's frame ends, or it reads the card: is the DMA to be looked for
-void gs_dma_frame(GSound*);
-void gs_dma_drop(GSound*);
+void gs_dma_wr(GSound*, int, int more);
+void gs_dma_frame(GSound*);	// the host's frame ends
+void gs_dma_drop(GSound*);	// a file puts another program in: a card left with the DMA on is reset
+void gs_dma_clear(GSound*);	// as from the power
 static inline int gs_dma_look(const GSound* gs) {return gs->enable && gs->dmaLook;}
 static inline int gs_dma_on(const GSound* gs) {return gs_dma_look(gs) && gs->dmaOn;}
 // the card's model: its image into the ROM space, its map, a reset

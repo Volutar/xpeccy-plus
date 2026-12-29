@@ -23,7 +23,8 @@ static void check(const char* name, int ok) {
 
 #define ORG	0x8000
 
-enum {BY_STEP, BY_QUIET, BY_RUN};	// compExec, comp_exec_quiet, comp_run_quiet
+// compExec, comp_exec_quiet, comp_run_quiet, compExec with a mix at every step
+enum {BY_STEP, BY_QUIET, BY_RUN, BY_MIX, BY_ALL};
 
 static Computer* machine(double mhz) {
 	Computer* comp = compCreate();
@@ -95,8 +96,9 @@ static int run(Computer* comp, int how, const unsigned char* code, int len) {
 	comp->cpu->regPC = ORG;
 	comp->cpu->flgHALT = 0;
 	for (int i = 0; !comp->cpu->flgHALT && (i < 2000000); i++) {
-		if (how == BY_STEP) compExec(comp);
+		if ((how == BY_STEP) || (how == BY_MIX)) compExec(comp);
 		else if ((how == BY_QUIET) || !comp_run_quiet(comp, &ns, NULL, 0)) comp_exec_quiet(comp);
+		if (how == BY_MIX) gsFlushMix(comp->gs);
 	}
 	return (int)(comp->tickTotal - was);
 }
@@ -246,25 +248,14 @@ static void both(double mhz, int clock) {
 		0x3a, 0, 0, 0x21, 0, 0, 0x11, 0, 0x90, 0x01, 0, 2, 0xed, 0xb0,
 		0x31, 0, 0, 0xe1, 0xd1, 0x22, 0, 0x92, 0xed, 0x53, 2, 0x92, 0x76
 	};
-	Computer* c[4];
-	int t[4], right = 1, alike = 1;
-	for (int k = 0; k < 4; k++) {
+	Computer* c[BY_ALL];
+	int t[BY_ALL], right = 1, alike = 1;
+	for (int k = 0; k < BY_ALL; k++) {
 		c[k] = machine(mhz);
 		GSound* gs = c[k]->gs;
 		card_ram(c[k]);
 		memcpy(gs->mem->ramData, prog, sizeof(prog));
-		if (k == 3) {			// compExec with a mix at every step
-			put(c[k], ORG, clock ? byClock : byPort, clock ? sizeof(byClock) : sizeof(byPort));
-			c[k]->cpu->regPC = ORG;
-			long long was = c[k]->tickTotal;
-			while (!c[k]->cpu->flgHALT) {
-				compExec(c[k]);
-				gsFlushMix(gs);
-			}
-			t[k] = (int)(c[k]->tickTotal - was);
-		} else {
-			t[k] = clock ? run(c[k], k, byClock, sizeof(byClock)) : run(c[k], k, byPort, sizeof(byPort));
-		}
+		t[k] = clock ? run(c[k], k, byClock, sizeof(byClock)) : run(c[k], k, byPort, sizeof(byPort));
 		for (int i = 0; i < 512 + 4; i++)
 			if (get(c[k], 0x9000 + i) != cell(0x71234 + i)) right = 0;
 		gsFlush(gs);
@@ -273,7 +264,7 @@ static void both(double mhz, int clock) {
 	printf("%g MHz, by the %s: %d T\n", mhz, clock ? "clock" : "port", t[0]);
 	check("LDIR and POP read the card's block", right);
 	check("the same by step, in a quiet run and under the mix", alike);
-	for (int k = 0; k < 4; k++) compDestroy(c[k]);
+	for (int k = 0; k < BY_ALL; k++) compDestroy(c[k]);
 }
 
 // POP reads 3 T apart: at 3.5 MHz the byte is there, faster the card holds /WAIT
@@ -286,7 +277,7 @@ static int pops(double mhz, int cfg, int on) {
 	comp->nsBase += popsBase;
 	gsiowr(0x0f, NGS_NOROM | cfg, comp->gs);
 	if (on) dma_on(comp, 0x70000);
-	comp->gs->dmaReady = popsReady;
+	comp->gs->dmaReady = comp->gs->dmaFree = popsReady;
 	// LD SP,0: POP HL x 8: HALT
 	int t = RUN(comp, BY_STEP, 0x31, 0, 0, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0x76);
 	compDestroy(comp);
@@ -326,6 +317,56 @@ static void flag(void) {
 	check("the flag is there", gs->mem->ramData[0x100] == 1);
 	check("seen after its write", gs->cpu->regHL < 10);
 	compDestroy(comp);
+}
+
+// the card's part of the sum and the host's CPU's: the ray of a machine just made is its own
+static void card_part(void* user, const char* name, unsigned long long h) {
+	unsigned long long* sum = (unsigned long long*)user;
+	if (!strncmp(name, "GS", 2) || !strncmp(name, "CPU", 3)) *sum = (*sum ^ h) * 0x100000001b3ULL;
+}
+
+static int cards_alike(Computer* a, Computer* b) {
+	npMach m;
+	unsigned long long x = 0, y = 0;
+	memset(&m, 0, sizeof(m));
+	np_checksum_parts(a, &m, card_part, &x);
+	np_checksum_parts(b, &m, card_part, &y);
+	return x && (x == y);
+}
+
+// The card's CPU stands for the bytes no longer than they take, whatever the host's speed:
+// 4K filled by PUSH, saved and loaded in the middle, goes on the same
+static void fill(double mhz) {
+	Computer* a = machine(mhz);
+	Computer* b = machine(mhz);
+	szxBuf file = {NULL, 0, 0, 0};
+	card_ram(a);
+	dma_on(a, 0x20000);
+	// LD SP,#4000: LD HL,#1234: LD B,0; PUSH HL x 8: DJNZ: HALT
+	static const unsigned char code[] = {0x31, 0, 0x40, 0x21, 0x34, 0x12, 0x06, 0,
+		0xe5, 0xe5, 0xe5, 0xe5, 0xe5, 0xe5, 0xe5, 0xe5, 0x10, 0xf6, 0x76};
+	put(a, ORG, code, sizeof(code));
+	a->cpu->regPC = ORG;
+	long long most = 0;
+	int err = 0, n = 0;
+	while (!a->cpu->flgHALT) {
+		compExec(a);
+		gsFlush(a->gs);
+		if (-a->gs->due > most) most = -a->gs->due;
+		if (++n == 1000) {
+			err = (szx_build(a, &file) != ERR_OK) || file.fail || loadSZX_buf(b, file.data, file.len);
+			err |= !cards_alike(a, b);
+			b->cpu->flgHALT = 0;
+		}
+	}
+	for (int i = 0; !err && !b->cpu->flgHALT && (i < 100000); i++) compExec(b);
+	gsFlush(b->gs);
+	printf("%g MHz: %s\n", mhz, (most < GS_INT_UNITS / 16) ? "no pile of time" : "TIME PILES UP");
+	check("the RAM is filled", (a->gs->mem->ramData[0x20000] == 0x12) && (a->gs->mem->ramData[0x20fff] == 0x34));
+	check("saved and loaded in the middle, the sums alike", !err && cards_alike(a, b));
+	free(file.data);
+	compDestroy(a);
+	compDestroy(b);
 }
 
 // The machine's reset leaves the card as it is; a file's start does not leave it in place
@@ -399,6 +440,11 @@ int gs_dma_bench(void) {
 	both(14, 1);
 	waits();
 	flag();
+	printf("== dma-fill\n");
+	fill(3.5);
+	fill(14);
+	fill(28);
+	fill(56);
 	ends();
 	snapshot();
 	return failures;

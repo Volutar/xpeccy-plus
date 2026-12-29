@@ -514,12 +514,10 @@ static long long comp_gs_wait(Computer* comp) {
 	GSound* gs = comp->gs;
 	long long tick = comp->nsPerTickFixed;
 	long long now = comp_ns(comp);
+	if (gs->dmaFree - now > GS_DMA_READY_MAX)	// the clock was set back since
+		gs->dmaReady = gs->dmaFree = 0;
 	long long left = gs->dmaReady - now;
 	if (left < -FIXED_TO_NS(tick)) return now;	// long done: no shift of a big number
-	if (left > GS_DMA_READY_MAX) {			// the clock was set back since
-		gs->dmaReady = 0;
-		return now;
-	}
 	long long late = NS_TO_FIXED(left) + tick / 2;
 	if ((late > 0) && (tick > 0)) {
 		comp->cpu->t += (int)((late + tick - 1) / tick);
@@ -529,11 +527,8 @@ static long long comp_gs_wait(Computer* comp) {
 	return now;
 }
 
-// the byte under way done at clk of the card's clocks after ns
-static void comp_gs_busy(Computer* comp, long long ns, int clk) {
-	GSound* gs = comp->gs;
-	if (gs->dmaReady > ns) ns = gs->dmaReady;
-	gs->dmaReady = ns + clk * gs->tickUnits / GS_UNITS_NS;
+static long long comp_gs_clk(Computer* comp, int clk) {
+	return clk * comp->gs->tickUnits / GS_UNITS_NS;
 }
 
 // The card takes a read only with the ROM paged there (CSROM), and shuts the ROM out. The
@@ -542,16 +537,28 @@ static int comp_gs_rd(Computer* comp, int adr, int m1) {
 	int res = comp->hw->mrd(comp, adr, m1);
 	long long now = comp_gs_wait(comp);
 	if (!comp->gs->dmaOn || (mem_get_page(comp->mem, adr)->type != MEM_ROM)) return res;
-	comp_gs_busy(comp, now - FIXED_TO_NS(comp->nsPerTickFixed * 3 / 2), GS_DMA_RD_CLK);
-	return gs_dma_rd(comp->gs);
+	GSound* gs = comp->gs;
+	now -= FIXED_TO_NS(comp->nsPerTickFixed * 3 / 2);
+	if (gs->dmaFree > now) now = gs->dmaFree;
+	gs->dmaReady = gs->dmaFree = now + comp_gs_clk(comp, GS_DMA_CLK);
+	return gs_dma_rd(gs);
 }
 
-// a write it takes whatever is there, beside the machine
+// A write it takes whatever is there, beside the machine. /WAIT holds the next access till
+// it is taken (dma_ack): at once with the bus free, else after the byte before it, and
+// that one's bus is held on for it
 static void comp_gs_wr(Computer* comp, int val) {
-	long long now = comp_gs_wait(comp);
-	if (!comp->gs->dmaOn) return;
-	comp_gs_busy(comp, now + FIXED_TO_NS(comp->nsPerTickFixed), GS_DMA_WR_CLK);
-	gs_dma_wr(comp->gs, val);
+	GSound* gs = comp->gs;
+	long long now = comp_gs_wait(comp) + FIXED_TO_NS(comp->nsPerTickFixed);
+	if (!gs->dmaOn) return;
+	int more = gs->dmaFree > now;
+	if (more) {
+		gs->dmaReady = gs->dmaFree = gs->dmaFree + comp_gs_clk(comp, GS_DMA_MORE);
+	} else {
+		gs->dmaReady = now + comp_gs_clk(comp, GS_DMA_ACK);
+		gs->dmaFree = now + comp_gs_clk(comp, GS_DMA_CLK);
+	}
+	gs_dma_wr(gs, val, more);
 }
 
 // A divMMC's automapper sees the fetch before its byte is read (div_m1). A
@@ -573,10 +580,8 @@ static long long comp_board_ns(void* ptr) {
 	return comp_ns((Computer*)ptr);
 }
 
-int memrd(int adr, int m1, void* ptr) {
-	Computer* comp = (Computer*)ptr;
-	adr &= comp->cpu->busmask;
-	int card = !(adr & 0xc000) && gs_dma_look(comp->gs) && comp_gs_sync(comp);
+// card: a NeoGS's DMA is on and sees the access
+__attribute__((always_inline)) static inline int memrd_in(Computer* comp, int adr, int m1, int card) {
 	if (m1) {
 		if (comp->div->model) comp_div_fetch(comp, adr);
 		int trap = card ? 0 : comp->mem->m1trap[(adr >> 8) & 0xff];	// not the ROM's code
@@ -599,6 +604,19 @@ int memrd(int adr, int m1, void* ptr) {
 		return mem_page_rd(pg, adr);
 	}
 	return memrd_watched(comp, adr, m1, card);
+}
+
+// #0000-#3FFF while a NeoGS's DMA is looked for: apart, so the others pay a test for it
+__attribute__((noinline)) static int memrd_low(Computer* comp, int adr, int m1) {
+	return memrd_in(comp, adr, m1, comp_gs_sync(comp));
+}
+
+int memrd(int adr, int m1, void* ptr) {
+	Computer* comp = (Computer*)ptr;
+	adr &= comp->cpu->busmask;
+	if (__builtin_expect(!(adr & 0xc000) && gs_dma_look(comp->gs), 0))
+		return memrd_low(comp, adr, m1);
+	return memrd_in(comp, adr, m1, 0);
 }
 
 static int memrd_watched(Computer* comp, int adr, int m1, int card) {
@@ -672,11 +690,7 @@ static int memrd_watched(Computer* comp, int adr, int m1, int card) {
 
 __attribute__((noinline)) static void memwr_watched(Computer*, int, int);
 
-void memwr(int adr, int val, void* ptr) {
-	Computer* comp = (Computer*)ptr;
-	adr &= comp->cpu->busmask;
-	if (!(adr & 0xc000) && gs_dma_look(comp->gs) && comp_gs_sync(comp))
-		comp_gs_wr(comp, val);
+__attribute__((always_inline)) static inline void memwr_in(Computer* comp, int adr, int val) {
 	// nothing watches the write: stdMWr() without the two calls
 	if (!comp_mem_watched(comp)) {
 		if (comp->hw->mwr == stdMWr)
@@ -686,6 +700,20 @@ void memwr(int adr, int val, void* ptr) {
 		return;
 	}
 	memwr_watched(comp, adr, val);
+}
+
+__attribute__((noinline)) static void memwr_low(Computer* comp, int adr, int val) {	// as memrd_low()
+	if (comp_gs_sync(comp)) comp_gs_wr(comp, val);
+	memwr_in(comp, adr, val);
+}
+
+void memwr(int adr, int val, void* ptr) {
+	Computer* comp = (Computer*)ptr;
+	adr &= comp->cpu->busmask;
+	if (__builtin_expect(!(adr & 0xc000) && gs_dma_look(comp->gs), 0))
+		memwr_low(comp, adr, val);
+	else
+		memwr_in(comp, adr, val);
 }
 
 static void memwr_watched(Computer* comp, int adr, int val) {
@@ -920,12 +948,14 @@ int iord(int port, void* ptr) {
 	int res = 0xff;
 	int logged = -1;	// a Next recording's byte: the device is read all the same, for what
 				// a read does to it (the SD card's next SPI transfer), as recorded;
-				// the Evo's AVR too, for the WAIT its answer costs
+				// the Evo's AVR too, for the WAIT its answer costs; a NeoGS, whose
+				// program waits for the host to take its byte before the DMA goes on
 	if (comp->rzx.play) {
 		if (comp->rzx.frm.pos < comp->rzx.frm.size) {
 			res = comp->rzx.frm.data[comp->rzx.frm.pos];
 			comp->rzx.frm.pos++;
-			if ((comp->hw->id == HW_ZXNEXT) || (comp->zifi->on && ((port & 0xff) == 0xef))) {
+			if ((comp->hw->id == HW_ZXNEXT) || (comp->zifi->on && ((port & 0xff) == 0xef))
+				|| ((comp->gs->model == GS_NEOGS) && gsCheck(comp->gs, port))) {
 				logged = res;
 			} else {
 				if (hit) hit->val = res & 0xff;
@@ -1974,7 +2004,8 @@ static inline unsigned char* const* comp_m1_tab(Computer* comp) {
 }
 
 // The rule for the tables: they are picked from hw->mrd/mwr, the watch flags, snowBad,
-// the rzx state, the bus mask, and flgDOS with a Beta disk. The pages they point to
+// the rzx state, the bus mask, flgDOS with a Beta disk, and gs_dma_look(), which takes
+// #0000-#3FFF out of them. The pages they point to
 // follow every remap by themselves (memSetBank keeps them), so only those inputs
 // matter, and inside a step only two can move under them: stdMRd() paging TR-DOS
 // (drops m1p) and zx_snow() setting snowBad (drops rdp, m1p). Anything else that sets
@@ -2071,10 +2102,10 @@ int comp_run_quiet(Computer* comp, int* ns, const int* stops, int nstops) {
 		comp->tickTotal += t;
 		comp->frmtCount += t;
 		if (vid->newFrame || comp->runIO || comp->flgBRK || cpu->flgHALT || (cpu->intrq & cpu->inten) || comp->snowBad) break;
-		if (stops && (cpu->regPC < 0x4000) && zx_rom_active(comp)) {
+		if (stops && (cpu->regPC < 0x4000)) {
 			int i;
 			for (i = 0; (i < nstops) && (cpu->regPC != stops[i]); i++);
-			if (i < nstops) break;
+			if ((i < nstops) && zx_rom_active(comp)) break;
 		}
 		if (step) step(comp);
 		comp->runStep = vid->stepFixed;
