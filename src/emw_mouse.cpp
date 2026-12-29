@@ -418,7 +418,9 @@ void MainWin::mouseMoveEvent(QMouseEvent *ev) {
 	if (blDrag && blDragTo(ev)) return;
 	if (watchDragTo(ev)) return;
 	if (!mouseHeld()) {
-		if (menuPoint(QPointF(ev->xEventX, ev->xEventY), BMP_MOVE) && menuPress) return;
+		// (a move that moved nothing would take the menu's cursor from the keys)
+		if (!ptrStill) menuPoint(QPointF(ev->xEventX, ev->xEventY), BMP_MOVE);
+		if (menuPress && ev->buttons()) return;
 		if (!ev->buttons()) blHover(QPoint(ev->xEventX, ev->xEventY));
 		// a drag: the Debugger follows; Dot Address (in the Debugger: Alt) goes on saying
 		if (ev->buttons() & Qt::LeftButton) {
@@ -722,7 +724,8 @@ void MainWin::ptrInit() {
 // activated or its cursor changes - the hiding itself would bring it back.
 // The event's position: on Wayland QCursor::pos() is not kept.
 void MainWin::ptrMoved(QPoint gpos) {
-	if (gpos == ptrLast) return;
+	ptrStill = (gpos == ptrLast);
+	if (ptrStill) return;
 	ptrLast = gpos;
 	ptrShow();
 	ptrArm();

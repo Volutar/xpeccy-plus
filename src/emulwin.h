@@ -511,6 +511,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		friend class xPtrFilter;
 		QTimer ptrIdle;
 		QPoint ptrLast;		// on the screen, at the last move that moved it
+		bool ptrStill = false;		// the last move moved nothing
 		bool ptrHidden = false;
 		int ptrMode = -1;	// the option and fullscreen at the last ptrSync
 		void ptrMoved(QPoint);

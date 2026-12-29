@@ -520,7 +520,7 @@ bool bootmenu_point(Computer* comp, int x, int y, int act, int steps) {
 		if ((x >= 4) && (col < bm.cols) && (y >= BM_TOP) && (row < bm.rows)) at = (bm.first + col) * bm.rows + row;
 		if (at >= bm.n) at = -1;
 		if (act == BMP_WHEEL) {
-			bm_go(bm.cur + steps);
+			if (steps) bm_go(bm.cur + steps);
 		} else if (at >= 0) {
 			if (at != bm.cur) bm_go(at);
 			if (act == BMP_CLICK) bm.done = BM_PICK;
