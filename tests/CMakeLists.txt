@@ -127,6 +127,10 @@ if(WIN32)
 	target_link_libraries(esp-bench ws2_32 iphlpapi)
 endif()
 
+# ZX pictures that are not a plain screen: the slide show's formats, bad files too
+add_executable(zxpic-check core/zxpic/main.cpp ${XROOT}/src/xcore/zxpic.cpp)
+set_target_properties(zxpic-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+
 # sibling images: the side/part sets of file names, the app's own source
 add_executable(siblings-bench core/siblings/main.cpp ${XROOT}/src/xcore/siblings.cpp)
 
