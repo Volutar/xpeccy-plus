@@ -317,7 +317,7 @@ void xDownload::run(QString url, QString part, int timeout, qint64 limit) {
 		char detail[CURL_ERROR_SIZE] = {0};
 		CURL* h = t.h;
 		api.easy_setopt(h, CURLOPT_URL, url8.constData());
-		dl_protocols(api, h);
+		dl_protocols(api, h, dl_local_http(url.toStdString()));
 		dl_common(api, h, detail, 20L, timeout);
 		api.easy_setopt(h, CURLOPT_FOLLOWLOCATION, 1L);
 		api.easy_setopt(h, CURLOPT_MAXREDIRS, 10L);
@@ -417,7 +417,7 @@ bool dl_local_http(const std::string& url) {
 
 int dl_request(const std::string& method, const std::string& url, const std::string& body,
 		const std::string& token, int timeout, const std::atomic<bool>* stop,
-		std::string* reply, std::string* error) {
+		std::string* reply, std::string* error, bool packed) {
 	reply->clear();
 	error->clear();
 	QString why;
@@ -438,6 +438,7 @@ int dl_request(const std::string& method, const std::string& url, const std::str
 	char detail[CURL_ERROR_SIZE] = {0};
 	curl_slist* hdr = nullptr;
 	if (!body.empty()) hdr = api.slist_append(hdr, "Content-Type: application/json");
+	if (packed) hdr = api.slist_append(hdr, "Accept-Encoding: gzip");	// our libcurl unpacks none itself
 	if (!token.empty()) hdr = api.slist_append(hdr, ("Authorization: Bearer " + token).c_str());
 	api.easy_setopt(h, CURLOPT_URL, url.c_str());
 	dl_protocols(api, h, dl_local_http(url));

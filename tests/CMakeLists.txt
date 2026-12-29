@@ -105,6 +105,15 @@ if(XPECCY_QT_TESTS)
 		target_link_options(libpic-check PRIVATE -static-libgcc -static-libstdc++)
 	endif()
 	add_test(NAME libpic COMMAND libpic-check)
+	# ZXArt's list, its download and files, over a site of the test's own
+	add_executable(zxart-check core/zxart/main.cpp ${XROOT}/src/xcore/zxart.cpp ${XROOT}/src/xcore/zxartfeed.cpp
+		${XROOT}/src/xcore/zxdb.cpp ${XROOT}/src/xcore/xthread.cpp)
+	set_target_properties(zxart-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(zxart-check PRIVATE xpeccycore Qt${QTVERSION}::Gui)
+	if(MINGW)
+		target_link_options(zxart-check PRIVATE -static-libgcc -static-libstdc++)
+	endif()
+	add_test(NAME zxart COMMAND zxart-check)
 endif()
 
 # the emulated ESP-01 on the Next's UART and the Evo's ZiFi, with its host sockets: the app's own sources

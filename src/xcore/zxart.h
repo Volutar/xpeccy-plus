@@ -1,0 +1,87 @@
+#pragma once
+
+// ZXArt's programs for the online library. The list is the user's own: downloaded from zxart.ee
+// by its API once, kept beside ZXDB's in the same form (zxdbList reads and searches it), and
+// what was added since asked for. A program's releases are asked for as it is picked.
+
+#include <atomic>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "xthread.h"
+#include "zxdb.h"
+
+#define ZXART_PAGE	1000		// programs in an answer
+#define ZXART_MAX	(8u << 20)	// an answer unpacked; one is 270 KB
+#define ZXART_REL_MAX	(1 << 20)	// a program's releases; most are under 10 KB
+
+// The list as it is made: answers go in, zxdbList's text comes out
+class zxartList {
+	public:
+		bool load(const std::string& data);	// the file kept; false and empty for a bad one
+		// The programs of an answer, the first of them at place from in the site's order by rating;
+		// from < 0: in no order. The number the site has in total, or -1 with err set
+		int add(const std::string& json, int from, std::string* err);
+		std::string text() const;
+		int size() const {return (int)progs.size();}
+		std::string date;	// of the day its download began, or of the last news
+		int part = 0;		// where the download goes on: demos, all; ZXART_WHOLE once it is done
+		int start = 0;
+	private:
+		struct xProg {
+			std::string title, groups;
+			int year, genre, rank;
+		};
+		std::unordered_map<int, xProg> progs;
+};
+enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};
+
+// a list kept before its download was through
+bool zxart_is_part(const zxdbList& list);
+std::string zxart_pack(const std::string& text);	// gzip
+// a page of the list; days: only what was added in so many
+std::string zxart_page_url(int part, int start, int days = 0);
+std::string zxart_releases_url(int id);
+std::string zxart_page(int id);				// the program's page, for the browser
+
+// A program's files out of the site's answer, what may be downloaded first, then a screen.
+// Their paths are ours, "/zxart/514822/name.zip" and "/zxart/screen/550408/name.scr": no
+// address in an answer is ever used. false with err set
+bool zxart_files(const std::string& json, std::vector<zxdbFile>* files, std::string* err);
+bool zxart_is_path(const std::string& path);
+std::string zxart_url(const std::string& path);		// such a path on the site, empty for a bad one
+
+// The list's download, on a thread of its own: a page at a time, with a pause between two
+class zxartFeed {
+	public:
+		enum {MORE = 0, NEWS, AGAIN};	// on from where it stopped; added since; all of it anew
+		struct xState {
+			bool on = false;
+			bool demos = false;	// they come first, and again among all
+			int done = 0;
+			int total = 0;		// 0: not known yet
+			std::string error;	// of the last one, for the user; empty if it ended well
+		};
+		zxartFeed(const std::string& path) : file(path) {}	// UTF-8
+		~zxartFeed();			// stopped, and waited for: a second at most
+		void start(int what);
+		void stop();
+		xState state() const;
+		std::unique_ptr<zxdbList> take();	// a newer list to show, null for none
+		int pause = 1000;	// ms between two pages
+		int wait = 5000;	// ...before one that failed is asked for again
+	private:
+		std::string file;
+		mutable std::mutex lock;
+		xStdThread worker;
+		std::atomic<bool> halt{false};
+		xState st;
+		std::unique_ptr<zxdbList> fresh;
+		void run(int what);
+		bool nap(int ms);
+		std::string pages(zxartList* list, int what);
+		bool publish(const zxartList& list, bool keep, std::string* err);
+};

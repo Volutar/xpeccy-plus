@@ -14,6 +14,7 @@ struct zxdbFile {
 	std::string release;	// "The Hit Squad, 1988"; empty for the first release
 	std::string note;
 	bool screen = false;	// a picture of its screen, a .scr or not, not the program
+	std::string denied;	// why it cannot be downloaded; empty if it can
 };
 
 struct zxdbEntry {
@@ -76,6 +77,8 @@ class zxdbList {
 		std::vector<xGenre> genres;
 };
 
+// gzip, or plain text as it is; false for a damaged one or one of more than most bytes
+bool zxdb_unpack(const std::string& data, std::string* text, size_t most);
 // the date alone, of a file load() would take; empty if it has none
 std::string zxdb_date(const char* data, size_t size);
 // what the server says of its newest list: "2026-12-12 <SHA-256 of its text, 64 hex digits>"
@@ -90,5 +93,6 @@ std::string zxdb_fold(const std::string& text);
 std::string zxdb_local(const std::string& path);
 // its address on the server, %XX for what a URL cannot have
 std::string zxdb_url(const std::string& path);
+std::string zxdb_escape(const std::string& text);	// %XX for what a URL cannot have, but "/"
 std::string zxdb_page(int id);		// the entry's page
 std::string zxdb_map(const std::string& map);	// its page on maps.speccy.cz

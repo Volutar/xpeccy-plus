@@ -119,6 +119,14 @@ static bool zx_packed(const char* data, size_t size) {
 	return (size > 2) && ((unsigned char)data[0] == 0x1f) && ((unsigned char)data[1] == 0x8b);
 }
 
+bool zxdb_unpack(const std::string& data, std::string* text, size_t most) {
+	text->clear();
+	if (zx_packed(data.data(), data.size())) return zx_unpack(data.data(), data.size(), text, most);
+	if (data.size() > most) return false;
+	*text = data;
+	return true;
+}
+
 static bool zx_is_date(const std::string& text) {
 	if (text.size() != 10) return false;
 	for (int i = 0; i < 10; i++) {
@@ -410,7 +418,7 @@ std::string zxdb_local(const std::string& path) {
 	return res;
 }
 
-static std::string zx_escape(const std::string& txt) {
+std::string zxdb_escape(const std::string& txt) {
 	std::string res;
 	for (char ch : txt) {
 		const bool plain = ((ch >= 'a') && (ch <= 'z')) || ((ch >= 'A') && (ch <= 'Z')) || ((ch >= '0') && (ch <= '9'))
@@ -427,7 +435,7 @@ static std::string zx_escape(const std::string& txt) {
 }
 
 std::string zxdb_url(const std::string& path) {
-	return ZXDB_HOST + zx_escape(path);
+	return ZXDB_HOST + zxdb_escape(path);
 }
 
 std::string zxdb_page(int id) {
@@ -435,5 +443,5 @@ std::string zxdb_page(int id) {
 }
 
 std::string zxdb_map(const std::string& map) {
-	return "https://maps.speccy.cz/map.php?id=" + zx_escape(map);
+	return "https://maps.speccy.cz/map.php?id=" + zxdb_escape(map);
 }

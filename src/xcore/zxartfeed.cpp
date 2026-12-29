@@ -1,0 +1,156 @@
+// The download of ZXArt's list (zxart.h)
+
+#include "zxart.h"
+
+#include <algorithm>
+#include <chrono>
+#include <thread>
+
+#include <QDate>
+#include <QFile>
+
+#include "download.h"
+#include "fileput.h"
+#include "log.h"
+
+#define FEED_TRIES	3	// of a page
+#define FEED_SHOW	5	// pages to a newer list on the screen and on the disk
+
+zxartFeed::~zxartFeed() {
+	halt = true;
+	if (worker.joinable()) worker.join();
+}
+
+void zxartFeed::start(int what) {
+	if (state().on) return;
+	if (worker.joinable()) worker.join();
+	halt = false;
+	{
+		std::lock_guard<std::mutex> grd(lock);
+		st = xState();
+		st.on = true;
+	}
+	worker = xStdThread(&zxartFeed::run, this, what);
+}
+
+void zxartFeed::stop() {
+	halt = true;
+}
+
+zxartFeed::xState zxartFeed::state() const {
+	std::lock_guard<std::mutex> grd(lock);
+	return st;
+}
+
+std::unique_ptr<zxdbList> zxartFeed::take() {
+	std::lock_guard<std::mutex> grd(lock);
+	return std::move(fresh);
+}
+
+bool zxartFeed::nap(int ms) {
+	for (; (ms > 0) && !halt; ms -= 50)
+		std::this_thread::sleep_for(std::chrono::milliseconds(std::min(ms, 50)));
+	return !halt;
+}
+
+// for the window, and on the disk if it is to be kept
+bool zxartFeed::publish(const zxartList& list, bool keep, std::string* err) {
+	const std::string text = list.text();
+	std::unique_ptr<zxdbList> made(new zxdbList);
+	std::string bad;
+	if (!made->load(text.data(), text.size(), &bad)) return true;	// nothing in it yet
+	if (keep) {
+		const std::string pack = zxart_pack(text);
+		if (pack.empty() || !file_put(QString::fromStdString(file), QByteArray(pack.data(), (int)pack.size()))) {
+			*err = "Cannot write " + file;
+			return false;
+		}
+	}
+	std::lock_guard<std::mutex> grd(lock);
+	fresh = std::move(made);
+	return true;
+}
+
+// an error for the user, empty for none or a stop
+std::string zxartFeed::pages(zxartList* list, int what) {
+	const bool news = (what == NEWS);
+	const QDate today = QDate::currentDate();
+	int days = 0, start = 0, made = 0, total = 0;
+	if (news) {
+		const QDate last = QDate::fromString(QString::fromStdString(list->date), Qt::ISODate);
+		days = 2 + (int)std::max<qint64>(0, last.isValid() ? last.daysTo(today) : 0);	// the site's day may be another
+	}
+	{
+		std::lock_guard<std::mutex> grd(lock);
+		st.demos = !news && (list->part == ZXART_DEMOS);
+	}
+	std::string err;
+	while (!halt) {
+		if (!news) start = list->start;
+		const std::string url = zxart_page_url(list->part, start, days);
+		int got = -1;
+		for (int i = 0; (got < 0) && (i < FEED_TRIES); i++) {
+			if (i && !nap(wait)) return std::string();
+			std::string reply;
+			err.clear();
+			const int code = dl_request("GET", url, "", "", 60, &halt, &reply, &err, true);
+			if (halt) return std::string();
+			if (code != 200) {
+				if (code) err = "ZXArt answered with error " + std::to_string(code);
+				if ((code == 429) || (code == 503)) return err;		// it asks to be left alone
+				continue;
+			}
+			std::string json;
+			if (!zxdb_unpack(reply, &json, ZXART_MAX)) err = "ZXArt's answer is damaged";
+			else got = list->add(json, news ? -1 : start, &err);
+		}
+		if (got < 0) return err;
+		total = got;
+		start += ZXART_PAGE;
+		const bool end = (start >= total);
+		if (!news) {
+			list->start = end ? 0 : start;
+			if (end) list->part++;
+		}
+		made++;
+		{
+			std::lock_guard<std::mutex> grd(lock);
+			const bool next = end && !news && (list->part == ZXART_ALL);
+			st.demos = !news && (list->part == ZXART_DEMOS);
+			st.done = next ? 0 : std::min(start, total);
+			st.total = next ? 0 : total;
+		}
+		if (end && (news || (list->part == ZXART_WHOLE))) {
+			if (news) list->date = today.toString(Qt::ISODate).toStdString();
+			return std::string();
+		}
+		if ((what == MORE) && ((made % FEED_SHOW) == 1) && !publish(*list, true, &err)) return err;
+		nap(pause);
+	}
+	return std::string();
+}
+
+void zxartFeed::run(int what) {
+	zxartList list;
+	QFile was(QString::fromStdString(file));
+	if ((what != AGAIN) && was.open(QFile::ReadOnly)) list.load(was.readAll().toStdString());
+	was.close();
+	if (!list.size() || (list.part != ZXART_WHOLE)) {
+		if (what == NEWS) what = MORE;
+	} else if (what == MORE) {
+		what = NEWS;
+	}
+	if (list.date.empty()) list.date = QDate::currentDate().toString(Qt::ISODate).toStdString();
+	const int had = list.size();
+	xlog(XLG_NET, XLL_INFO, "zxart: the list, %s, from %d programs", (what == NEWS) ? "news" : (what == AGAIN) ? "anew" : "on", had);
+	std::string err = pages(&list, what);
+	// a list made anew takes the old one's place only once it is whole; news come whole or not at all
+	const bool whole = !halt && err.empty();
+	std::string bad;
+	if (((what == MORE) || whole) && !publish(list, true, &bad) && err.empty()) err = bad;
+	xlog(XLG_NET, err.empty() ? XLL_INFO : XLL_WARN, "zxart: %d programs, %s", list.size(),
+		halt ? "stopped" : err.empty() ? "done" : err.c_str());
+	std::lock_guard<std::mutex> grd(lock);
+	st.on = false;
+	st.error = err;
+}
