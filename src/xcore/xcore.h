@@ -654,6 +654,7 @@ extern const char* recChromaName[];
 extern const char* recCodecName[];
 extern const char* stxt_name[];
 extern const char* autorun_name[];
+extern const char* library_name[];
 extern const char* boot_name[];		// TDB_* order
 extern const char* start_name[];
 extern const char* upd_check_name[];
@@ -1583,8 +1584,10 @@ struct xConfig {
 		QSize cheatsiz;
 		QPoint libpos;		// Online Library, the same way
 		QSize libsiz;
+		int libsrc;		// ...is on this source, LIB_ZXDB..
 		int libscr;		// ...shows the loading screens
 		long long libnext;	// ...asks for a newer list from then on, seconds since 1970
+		long long artnext;	// ...for what ZXArt has added, the same
 	} dbg;
 };
 

@@ -12,11 +12,16 @@
 #include "arcpath.h"
 #include "fileput.h"
 #include "xcore.h"
+#include "zxart.h"
 
 // ------------------------------------------------------------------ the list
 
 QString library_newer() {
 	return QFileInfo(library_cache()).path() + "/zxdb.txt.gz";
+}
+
+QString library_zxart() {
+	return QFileInfo(library_cache()).path() + "/zxart.txt.gz";
 }
 
 bool library_ahead(const std::string& date) {
@@ -79,7 +84,7 @@ QString library_path(const std::string& path) {
 }
 
 QString library_url(const std::string& path) {
-	return lib_str(zxdb_url(path));
+	return lib_str(zxart_is_path(path) ? zxart_url(path) : zxdb_url(path));
 }
 
 bool library_kept(const QString& path) {

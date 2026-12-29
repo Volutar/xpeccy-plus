@@ -621,6 +621,7 @@ static void app_vars() {
 		[](const QString& s) {conf.macStartId = s.toLocal8Bit().constData(); return QString();});
 	word("app.autorun", "GENERAL autorun", "Mount or run a tape or disk you open", autorun_name, CV_IO(conf.autorun));
 	yn("app.savepaths", "GENERAL savepaths", "Remember tapes and disks", CV_IO(conf.storePaths));
+	word("library.source", "DEBUGA library.source", "Whose programs the Online Library shows", library_name, CV_IO(conf.dbg.libsrc), CVA_LIBRARY);
 	yn("library.screens", "DEBUGA library.screens", "Loading screens in the Online Library", CV_IO(conf.dbg.libscr), CVA_LIBRARY);
 	yn("media.autosave", "GENERAL savemedia", "Save changed disks and tapes automatically", CV_IO(conf.mediaSave));
 	yn("cheats.offer", "GENERAL cheats.offer", "Offer cheats for the games Xpeccy+ knows", CV_IO(conf.cheatOffer));

@@ -10,6 +10,8 @@
 // library_cache() (xcore.h) under their paths on the server. No window here: File > Online
 // Library uses it, and so do the cheats. A path of the list is zxdbFile.path.
 
+enum {LIB_ZXDB = 0, LIB_ZXART, LIB_SOURCES};	// conf.dbg.libsrc
+
 #define LIB_POK_MAX	(64 << 10)	// the largest .pok in the list is 3350 bytes
 
 static inline QString lib_str(const std::string& txt) {
@@ -33,7 +35,8 @@ bool library_read(zxdbList* list, QString* err);
 QString library_inside(const QString& path);
 // where a file of the list is kept, empty for a path that is no good
 QString library_path(const std::string& path);
-QString library_url(const std::string& path);
+QString library_url(const std::string& path);	// on Spectrum Computing or ZXArt, by the path
+QString library_zxart();			// ZXArt's list, the user's own (zxart.h)
 bool library_kept(const QString& path);		// the file is there, and not a piece of something
 // a file downloaded, checked and put there; false with err set, for the user
 bool library_put(const QString& path, const QByteArray& data, QString* err);

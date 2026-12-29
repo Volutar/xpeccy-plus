@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QLocale>
 #include <QSignalBlocker>
+#include <QScrollBar>
 #include <QToolTip>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -42,6 +43,8 @@ enum {LF_NAME = 0, LF_RELEASE, LF_NOTE, LF_SIZE, LF_COUNT};
 #define LIB_WEEK	(7 * 86400)
 #define LIB_DAY		86400
 
+#define ART_WAIT	5000		// ms a slow answer about files may keep the next program's waiting
+
 // a tip of plain text, broken into lines
 static QString lib_tip(const QString& text) {
 	const QFontMetrics fm(QToolTip::font());
@@ -65,8 +68,10 @@ static QString lib_tip(const QString& text) {
 class xLibModel : public QAbstractTableModel {
 	public:
 		xLibModel(const zxdbList* l, QObject* p) : QAbstractTableModel(p), list(l) {}
-		void set(const std::vector<int>& found) {
+		void set(const zxdbList* l, const std::vector<int>& found, bool groups = false) {
 			beginResetModel();
+			list = l;
+			art = groups;
 			rows = found;
 			endResetModel();
 		}
@@ -76,7 +81,7 @@ class xLibModel : public QAbstractTableModel {
 		QVariant headerData(int col, Qt::Orientation dir, int role) const override {
 			static const char* names[LC_COUNT] = {"Title", "Year", "Publisher", "Type", "Machine", "Score"};
 			if ((dir != Qt::Horizontal) || (col < 0) || (col >= LC_COUNT)) return QVariant();
-			if (role == Qt::DisplayRole) return QString(names[col]);
+			if (role == Qt::DisplayRole) return QString((art && (col == LC_PUBLISHER)) ? "Group or publisher" : names[col]);
 			if (role == Qt::TextAlignmentRole) return align(col);
 			if ((role == Qt::ToolTipRole) && (col == LC_SCORE)) return QString("How World of Spectrum users rated it");
 			return QVariant();
@@ -117,6 +122,7 @@ class xLibModel : public QAbstractTableModel {
 		}
 	private:
 		const zxdbList* list;
+		bool art = false;	// ZXArt's
 		std::vector<int> rows;
 		static QVariant align(int col) {
 			return int(((col == LC_YEAR) || (col == LC_SCORE)) ? (Qt::AlignRight | Qt::AlignVCenter) : (Qt::AlignLeft | Qt::AlignVCenter));
@@ -137,15 +143,22 @@ class xLibModel : public QAbstractTableModel {
 
 // ------------------------------------------------------------------ the window
 
-xLibWin::xLibWin(QWidget* p) : QDialog(p) {
+xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString()) {
 	setWindowTitle("Online Library");
 	setObjectName("libraryWin");
 	setWindowIcon(QIcon(":/images/search.png"));
-	loading = asking = asked = fresh = false;
+	loading = asking = asked = fresh = feedAsked = why = false;
+	artAsked = artOpen = 0;
+	src = conf.dbg.libsrc;
 
+	boxSource = new QComboBox;
+	boxSource->setObjectName("libSource");
+	boxSource->addItem("ZXDB");		// LIB_* order
+	boxSource->addItem("ZXArt");
+	boxSource->setCurrentIndex(src);
+	boxSource->setToolTip("Where the programs are from");
 	find = new QLineEdit;
 	find->setObjectName("libFind");
-	find->setPlaceholderText("Title, author, publisher or year");
 	find->setClearButtonEnabled(true);
 	find->installEventFilter(this);
 	boxGroup = new QComboBox;
@@ -166,13 +179,14 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	boxMachine->addItem("ZX Spectrum Next", ZXM_NEXT);
 	boxMachine->addItem("Timex", ZXM_TIMEX);
 	QHBoxLayout* top = new QHBoxLayout;
+	top->addWidget(boxSource);
 	top->addWidget(find, 1);
 	top->addWidget(boxGroup);
 	top->addWidget(boxMachine);
 
 	view = new QTreeView;
 	view->setObjectName("libList");
-	model = new xLibModel(&list, this);
+	model = new xLibModel(&list(), this);
 	view->setModel(model);
 	view->setRootIsDecorated(false);
 	view->setUniformRowHeights(true);
@@ -183,6 +197,22 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	head->setStretchLastSection(false);
 	head->setSectionResizeMode(QHeaderView::Interactive);
 	head->setSectionResizeMode(LC_TITLE, QHeaderView::Stretch);
+
+	panGet = new QWidget;
+	panGet->setMinimumSize(view->minimumSize());
+	labGet = new QLabel;
+	labGet->setObjectName("libGetText");
+	labGet->setTextFormat(Qt::PlainText);
+	labGet->setAlignment(Qt::AlignCenter);
+	labGet->setWordWrap(true);
+	btnGet = new QPushButton;
+	btnGet->setObjectName("libGet");
+	btnGet->setAutoDefault(false);
+	QVBoxLayout* get = new QVBoxLayout(panGet);
+	get->addStretch();
+	get->addWidget(labGet);
+	get->addWidget(btnGet, 0, Qt::AlignHCenter);
+	get->addStretch();
 
 	labEntry = new QLabel;
 	labEntry->setObjectName("libEntry");
@@ -220,7 +250,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	bar->setTextVisible(false);
 	bar->setFixedWidth(120);
 	bar->hide();
-	btnPage = new QPushButton(QIcon(":/images/spectrum-computing.png"), "Web Page");
+	btnPage = new QPushButton("Web Page");
 	btnPage->setObjectName("libPage");
 	btnPage->setToolTip("Open the program's page in the browser");
 	btnMap = new QPushButton(QIcon(":/images/grp-picture.png"), "Map");
@@ -242,7 +272,6 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	labFrom = new QLabel;
 	labFrom->setObjectName("libFrom");
 	labFrom->setMinimumWidth(1);		// a long error does not widen the window
-	showDate();
 	chkScr = new QCheckBox("Show loading screens");
 	chkScr->setObjectName("libScreens");
 	chkScr->setToolTip("Download the screen of the selected program");
@@ -256,6 +285,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	about->addWidget(labEntry, 1);
 	QHBoxLayout* mid = new QHBoxLayout;
 	mid->addWidget(view, 1);
+	mid->addWidget(panGet, 1);
 	mid->addLayout(about);
 
 	QVBoxLayout* lay = new QVBoxLayout(this);
@@ -265,6 +295,11 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	lay->addLayout(bottom);
 	lay->addLayout(last);
 
+	connect(boxSource, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::setSource);
+	connect(btnGet, &QPushButton::clicked, this, [this]() {
+		if (feed.state().on) feed.stop();
+		else feedStart(zxartFeed::MORE, true);
+	});
 	connect(find, &QLineEdit::textChanged, this, &xLibWin::search);
 	connect(find, &QLineEdit::returnPressed, this, &xLibWin::openPicked);
 	for (QComboBox* box : {boxGroup, boxMachine})
@@ -276,18 +311,23 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	connect(view, &QTreeView::doubleClicked, this, &xLibWin::openPicked);
 	connect(tree, &QTreeWidget::itemDoubleClicked, this, &xLibWin::openPicked);
 	connect(btnPage, &QPushButton::clicked, this, [this]() {
-		const int num = model->entry(view->currentIndex().row());
-		if (num >= 0) QDesktopServices::openUrl(QUrl(lib_str(zxdb_page(list.at(num).id))));
+		const int id = pickedId();
+		if (id) QDesktopServices::openUrl(QUrl(lib_str(art() ? zxart_page(id) : zxdb_page(id))));
 	});
 	connect(btnMap, &QPushButton::clicked, this, [this]() {
 		const int num = model->entry(view->currentIndex().row());
-		const std::string map = (num >= 0) ? list.map(num) : std::string();
+		const std::string map = (num >= 0) ? list().map(num) : std::string();
 		if (!map.empty()) QDesktopServices::openUrl(QUrl(lib_str(zxdb_map(map))));
 	});
 	connect(tree, &QTreeWidget::currentItemChanged, this, &xLibWin::pickScreen);
 	scrWait.setSingleShot(true);
 	scrWait.setInterval(500);
 	connect(&scrWait, &QTimer::timeout, this, &xLibWin::fetchScreen);
+	artWait.setSingleShot(true);
+	artWait.setInterval(500);
+	connect(&artWait, &QTimer::timeout, this, &xLibWin::artFetch);
+	feedTick.setInterval(200);
+	connect(&feedTick, &QTimer::timeout, this, &xLibWin::feedLook);
 	connect(chkScr, &QCheckBox::toggled, this, [this](bool on) {
 		conf.dbg.libscr = on ? 1 : 0;
 		scrBad.clear();
@@ -300,11 +340,16 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p) {
 	connect(btnClose, &QPushButton::clicked, this, &QDialog::close);
 	connect(labFrom, &QLabel::linkActivated, this, [this](const QString& link) {
 		if (link == "update") askNews(true);
+		else if (link == "more") feedStart(zxartFeed::MORE, true);
+		else if (link == "again") feedStart(zxartFeed::AGAIN, true);
+		else if (link == "stop") feed.stop();
 		else QDesktopServices::openUrl(QUrl(link));
 	});
+	showSource();
 }
 
 void xLibWin::say(const QString& text) {
+	why = false;
 	QString line = text;
 	labLine->setText(line.replace(QDir::separator(), QString(QDir::separator()) + QChar(0x200b)));	// a path may wrap there
 }
@@ -331,35 +376,169 @@ void xLibWin::read() {
 	zxdbList got;
 	QString err;
 	library_read(&got, &err);
-	const int num = model->entry(view->currentIndex().row());
-	const int id = (num >= 0) ? list.at(num).id : 0;
-	const int column = list.empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
+	replace(std::move(got));
+	if (list().empty()) say(err);
+}
+
+void xLibWin::replace(zxdbList&& got) {
+	const int id = pickedId();
+	const int file = tree->indexOfTopLevelItem(tree->currentItem());
+	const int top = view->verticalScrollBar()->value();
+	const int column = list().empty() ? -1 : view->header()->sortIndicatorSection();	// before the first search it is Qt's own
 	const Qt::SortOrder order = view->header()->sortIndicatorOrder();
-	model->set(std::vector<int>());		// its rows are the old list's
-	list = std::move(got);
+	model->set(&list(), std::vector<int>(), art());		// its rows are the old list's
+	list() = std::move(got);
 	showDate();
-	const bool ok = !list.empty();
+	showGet();
+	const bool ok = !list().empty();
 	foreach(QWidget* wid, QList<QWidget*>() << find << boxGroup << boxMachine << view << tree)
 		wid->setEnabled(ok);
-	if (ok) {
-		search();
-		if ((column >= 0) && (column < LC_COUNT)) view->sortByColumn(column, order);
-		for (int row = 0; id && (row < model->rowCount()); row++) {
-			if (list.at(model->entry(row)).id != id) continue;
-			view->setCurrentIndex(model->index(row, 0));
-			view->scrollTo(view->currentIndex());
-			break;
-		}
-	} else {
+	if (!ok) {
 		entryPicked();
-		say(err);
+		return;
+	}
+	search();
+	if ((column >= 0) && (column < LC_COUNT)) view->sortByColumn(column, order);
+	for (int row = 0; id && (row < model->rowCount()); row++) {
+		if (list().at(model->entry(row)).id != id) continue;
+		view->setCurrentIndex(model->index(row, 0));
+		if (art()) view->verticalScrollBar()->setValue(top);
+		view->scrollTo(view->currentIndex());
+		if (art() && (file > 0) && (file < files.size())) tree->setCurrentItem(tree->topLevelItem(file));
+		return;
+	}
+	if (art() && !id) view->verticalScrollBar()->setValue(top);
+}
+
+// ------------------------------------------------------------------ the source
+
+void xLibWin::setSource(int num) {
+	if ((num < 0) || (num >= LIB_SOURCES) || (num == src)) return;
+	if (loading) dl.cancel();
+	scrOpen.clear();
+	artOpen = 0;
+	scrWait.stop();
+	artWait.stop();
+	const QString text = find->text();
+	{
+		const QSignalBlocker quiet(find);	// the old rows are not the new list's
+		model->set(&lists[num], std::vector<int>(), num == LIB_ZXART);
+		src = conf.dbg.libsrc = num;
+		find->setText(text);
+	}
+	{
+		const QSignalBlocker quiet(boxSource);
+		boxSource->setCurrentIndex(num);
+	}
+	showSource();
+	if (isVisible()) enter();
+}
+
+// what differs between the two
+void xLibWin::showSource() {
+	find->setPlaceholderText(art() ? "Title, group, publisher or year" : "Title, author, publisher or year");
+	boxMachine->setVisible(!art());
+	btnMap->setVisible(!art());
+	btnPage->setIcon(QIcon(art() ? ":/images/zxart.png" : ":/images/spectrum-computing.png"));
+	view->setColumnHidden(LC_MACHINE, art());
+	view->setColumnHidden(LC_SCORE, art());
+	showDate();
+	showGet();
+}
+
+// the source's list on the screen, read if it was not yet
+void xLibWin::enter() {
+	if (art() && list().empty()) {
+		zxdbList got;
+		QFile file(library_zxart());
+		std::string bad;
+		if (file.open(QFile::ReadOnly)) {
+			const QByteArray data = file.readAll();
+			if (!got.load(data.constData(), (size_t)data.size(), &bad)) xlog(XLG_NET, XLL_WARN, "zxart: %s: %s", file.fileName().toUtf8().constData(), bad.c_str());
+		}
+		replace(std::move(got));
+		if (list().empty()) say(QString());
+	} else if (!art() && (list().empty() || fresh)) {
+		read();
+	} else if (!model->rowCount()) {
+		foreach(QWidget* wid, QList<QWidget*>() << find << boxGroup << boxMachine << view << tree)
+			wid->setEnabled(true);
+		search();
+	} else {
+		showScreen();
+	}
+	askNews(false);
+}
+
+// in place of ZXArt's list, until the first of it is here
+void xLibWin::showGet() {
+	const bool none = art() && list().empty();
+	(none ? (QWidget*)view : panGet)->hide();	// first: the two side by side would widen the window
+	(none ? panGet : (QWidget*)view)->show();
+	if (!none) return;
+	const bool on = feed.state().on;
+	labGet->setText(on ? "Downloading the list. The first programs will be here in a few seconds."
+		: "The list of ZXArt's programs is not on this computer yet.\n"
+		"Xpeccy+ downloads it from zxart.ee once: about 2 MB, 2-3 minutes.\n"
+		"Demos come first, and you can use the window meanwhile.");
+	btnGet->setText(on ? "Cancel" : "Download list");
+}
+
+void xLibWin::feedStart(int what, bool click) {
+	if (feed.state().on) return;
+	late.clear();
+	feedAsked = click;
+	conf.dbg.artnext = QDateTime::currentSecsSinceEpoch() + LIB_DAY;
+	feed.start(what);
+	feedTick.start();
+	showDate();
+	showGet();
+}
+
+void xLibWin::feedLook() {
+	const zxartFeed::xState st = feed.state();	// before take(): the last list is there once it is off
+	if (idle() || !art()) {
+		std::unique_ptr<zxdbList> got = feed.take();
+		if (got && art()) replace(std::move(*got));
+		else if (got) lists[LIB_ZXART] = std::move(*got);
+		if (!st.on) feedTick.stop();
+	}
+	if (!st.on && art() && !feedTick.isActive()) {
+		artLate = lib_str(st.error);
+		if (feedAsked && !st.error.empty()) say(artLate);
+		else if (feedAsked && !list().empty() && !zxart_is_part(list()))
+			say(QString("The list is up to date: %0 programs").arg(QLocale(QLocale::English).toString(list().size())));
+	}
+	if (art()) {
+		showDate();
+		showGet();
 	}
 }
 
 // where all this is from, and of what day
 void xLibWin::showDate() {
+	const QDate date = QDate::fromString(lib_str(list().date()), Qt::ISODate);
+	if (art()) {
+		const zxartFeed::xState st = feed.state();
+		const QLocale loc(QLocale::English);
+		const QString bad = artLate.isEmpty() ? QString() : ": " + artLate.toHtmlEscaped();
+		QString text = "Data and files: <a href=\"https://zxart.ee\">ZXArt</a>";
+		if (st.on) {
+			text += st.demos ? ", downloading the demos" : ", downloading the list";
+			if (st.total) text += QString(": %0 of %1").arg(loc.toString(st.done), loc.toString(st.total));
+			text += " (<a href=\"stop\">Cancel</a>)";
+		} else if (list().empty()) {
+			text += bad;
+		} else if (zxart_is_part(list())) {
+			text += QString(", %0 programs so far (<a href=\"more\">Continue</a>%1)").arg(loc.toString(list().size()), bad);
+		} else {
+			if (date.isValid()) text += " of " + loc.toString(date, "MMM d, yyyy");
+			text += " (<a href=\"update\">Update</a>, <a href=\"again\">Download again</a>" + bad + ")";
+		}
+		if (labFrom->text() != text) labFrom->setText(text);	// a link under the mouse stays one
+		return;
+	}
 	QString text = "Data: <a href=\"https://github.com/zxdb/ZXDB\">ZXDB</a>";
-	const QDate date = QDate::fromString(lib_str(list.date()), Qt::ISODate);
 	if (date.isValid()) text += " of " + QLocale(QLocale::English).toString(date, "MMM d, yyyy");
 	if (asking) text += " (checking...)";
 	else text += " (<a href=\"update\">Update</a>" + (late.isEmpty() ? QString() : ": " + late.toHtmlEscaped()) + ")";
@@ -371,6 +550,16 @@ void xLibWin::showDate() {
 // by a click, or as the window opens: then once a week, and never with the program's own
 // check for updates off
 void xLibWin::askNews(bool click) {
+	if (art()) {
+		const qint64 now = QDateTime::currentSecsSinceEpoch();
+		if (!click) {
+			if (list().empty() || zxart_is_part(list())) return;
+			if (conf.upd.off || (upd_period() == UPC_NEVER) || !dl_available()) return;
+			if ((now < conf.dbg.artnext) && (conf.dbg.artnext <= now + LIB_DAY)) return;
+		}
+		feedStart(zxartFeed::NEWS, click);
+		return;
+	}
 	if (asking) {
 		asked |= click;
 		return;
@@ -397,7 +586,7 @@ void xLibWin::gotNews(const dlStatus& st) {
 		endNews(st.error, true);
 	} else if (!zxdb_news(dlNews.data().toStdString(), &date, &sha)) {
 		endNews("The server sent something other than the list's date", true);
-	} else if ((date < list.date()) || ((date == list.date()) && (sha == library_sum(list)))) {
+	} else if ((date < lists[LIB_ZXDB].date()) || ((date == lists[LIB_ZXDB].date()) && (sha == library_sum(lists[LIB_ZXDB])))) {
 		endNews("The list is up to date", false);
 	} else if (library_ahead(date)) {
 		endNews("The new list has a date in the future", true);
@@ -430,7 +619,7 @@ void xLibWin::gotList(const dlStatus& st, const std::string& date, const std::st
 	}
 	// not under the user's hands: unless asked for, it waits for the next show
 	fresh = true;
-	const bool now = asked && idle();
+	const bool now = asked && idle() && !art();
 	if (now) read();
 	const QString count = QLocale(QLocale::English).toString(got.size());
 	endNews(now ? QString("The list is updated: %0 programs").arg(count)
@@ -441,9 +630,10 @@ void xLibWin::endNews(const QString& text, bool bad) {
 	xlog(XLG_NET, bad ? XLL_WARN : XLL_INFO, "online library: %s", text.toUtf8().constData());
 	if (!bad) conf.dbg.libnext = QDateTime::currentSecsSinceEpoch() + LIB_WEEK;
 	asking = false;
-	if (asked && !idle()) late = text;
+	const bool here = idle() && !art();
+	if (asked && !here) late = text;
 	showDate();
-	if (asked && idle()) say(text);
+	if (asked && here) say(text);
 }
 
 void xLibWin::search() {
@@ -451,15 +641,17 @@ void xLibWin::search() {
 	query.text = find->text().toUtf8().constData();
 	query.machine = boxMachine->currentData().toInt();
 	query.group = (char)boxGroup->currentData().toInt();
-	const std::vector<int> found = list.find(query);
+	if (art()) query.machine = ZXM_ANY;
+	const std::vector<int> found = list().find(query);
 	// a new search is the best match first again
 	view->setSortingEnabled(false);
 	view->header()->setSortIndicator(-1, Qt::AscendingOrder);
-	model->set(found);
+	model->set(&list(), found, art());
 	view->setSortingEnabled(true);
 	if (found.empty()) {
 		entryPicked();
-		say("Nothing found. Programs whose owners do not allow downloads are not listed.");
+		say(!art() ? "Nothing found. Programs whose owners do not allow downloads are not listed."
+			: zxart_is_part(list()) ? "Nothing found in the part of the list that is here." : "Nothing found.");
 		return;
 	}
 	// nothing looked for yet: nothing picked, so no screen is asked for either
@@ -473,25 +665,32 @@ void xLibWin::sayFound() {
 	say(QString("%0 found").arg(QLocale(QLocale::English).toString(model->rowCount())));
 }
 
+int xLibWin::pickedId() {
+	const int num = model->entry(view->currentIndex().row());
+	return (num >= 0) ? list().at(num).id : 0;
+}
+
 void xLibWin::entryPicked() {
+	artWait.stop();
+	artOpen = 0;
 	const QSignalBlocker quiet(tree);	// one pickScreen() for it all, at the end
 	files.clear();
 	scrFirst.clear();
 	tree->clear();
 	const int num = model->entry(view->currentIndex().row());
 	btnPage->setEnabled(num >= 0);
-	btnMap->setEnabled((num >= 0) && !list.map(num).empty());
+	btnMap->setEnabled((num >= 0) && !list().map(num).empty());
 	if (num < 0) {
 		labEntry->clear();
 		labEntry->setToolTip(QString());
 	} else {
-		const zxdbEntry& ent = list.at(num);
+		const zxdbEntry& ent = list().at(num);
 		QStringList about;
 		if (!ent.authors.empty()) about << "By " + lib_str(ent.authors);
 		if (!ent.aliases.empty()) about << "Also known as " + lib_str(ent.aliases).split('|').join(", ");
 		labEntry->setText(about.join(".\n"));
 		labEntry->setToolTip(lib_tip(labEntry->text()));
-		for (const zxdbFile& file : list.files(num)) {
+		for (const zxdbFile& file : art() ? artList(ent.id) : list().files(num)) {
 			if (file.screen && scrFirst.isEmpty()) scrFirst = lib_str(file.path);
 			if (file.screen && !lib_is_scr(lib_str(file.path))) continue;	// the machine cannot show it
 			files.append(file);
@@ -504,10 +703,16 @@ void xLibWin::entryPicked() {
 			item->setTextAlignment(LF_SIZE, Qt::AlignRight | Qt::AlignVCenter);
 			foreach(int col, QList<int>() << LF_NAME << LF_RELEASE << LF_NOTE)
 				item->setToolTip(col, lib_tip(item->text(col)));
+			if (!file.denied.empty()) item->setForeground(LF_NAME, palette().brush(QPalette::Disabled, QPalette::Text));
+		}
+		if (art() && !artKnown.count(ent.id)) {
+			if (files.isEmpty()) new QTreeWidgetItem(tree, QStringList("Asking ZXArt for the files..."));
+			artWait.start();
+		} else if (art() && files.isEmpty()) {
+			new QTreeWidgetItem(tree, QStringList("ZXArt has no files of it"));
 		}
 		tree->setCurrentItem(tree->topLevelItem(0));
 	}
-	if (!loading) btnOpen->setEnabled(!files.isEmpty());
 	pickScreen();
 }
 
@@ -520,7 +725,22 @@ void xLibWin::pickScreen() {
 	const int row = tree->indexOfTopLevelItem(tree->currentItem());
 	const bool own = (row >= 0) && (row < files.size()) && files[row].screen;
 	scrPath = own ? lib_str(files[row].path) : scrFirst;
+	const bool no = (row >= 0) && (row < files.size()) && !files[row].denied.empty();
+	if (no && !loading) {
+		say(lib_str(files[row].denied));
+		why = true;
+	} else if (why) {
+		sayFound();
+	}
+	showOpen();
 	showScreen();
+}
+
+void xLibWin::showOpen() {
+	if (loading) return;
+	const int row = tree->indexOfTopLevelItem(tree->currentItem());
+	const int id = art() ? pickedId() : 0;
+	btnOpen->setEnabled(((row >= 0) && (row < files.size()) && files[row].denied.empty()) || (files.isEmpty() && id && !artKnown.count(id)));
 }
 
 // from the cache at once, else asked for if the pick stands
@@ -532,7 +752,7 @@ void xLibWin::showScreen() {
 	if (!conf.dbg.libscr) return;
 	const QString path = library_path(scrPath.toUtf8().constData());
 	if (path.isEmpty()) {
-		if (!files.isEmpty()) labScr->setText("No screen");
+		if (!files.isEmpty() || (art() && artKnown.count(pickedId()))) labScr->setText("No screen");
 		return;
 	}
 	QFile file(path);
@@ -584,13 +804,97 @@ void xLibWin::busy(bool on) {
 	bar->setRange(0, 0);
 	btnOpen->setText(on ? "Cancel" : "Open");
 	btnOpen->setIcon(QIcon(on ? ":/images/cancel.png" : ":/images/fileopen.png"));
-	btnOpen->setEnabled(on || !files.isEmpty());
+	btnOpen->setEnabled(on);
+	showOpen();
+}
+
+// ------------------------------------------------------------------ ZXArt's files
+
+static std::string art_kept(int id) {
+	return "/zxart/prod/" + std::to_string(id) + ".json";
+}
+
+// what is known of a program's files: asked for since the start, or kept as it was opened
+std::vector<zxdbFile> xLibWin::artList(int id) {
+	const auto known = artKnown.find(id);
+	if (known != artKnown.end()) return known->second.files;
+	std::vector<zxdbFile> res;
+	std::string err;
+	QFile file(library_path(art_kept(id)));
+	if (file.open(QFile::ReadOnly)) zxart_files(file.read(ZXART_REL_MAX).toStdString(), &res, &err);
+	return res;
+}
+
+void xLibWin::artFetch() {
+	const int id = pickedId();
+	if (!art() || !isVisible() || !id || artKnown.count(id)) return;
+	if (artAsked) {		// one on: its end looks again
+		if (artAsked == id) return;
+		if (artSince.elapsed() < ART_WAIT) artWait.start();
+		else dlArt.cancel();
+		return;
+	}
+	artAsked = id;
+	artSince.start();
+	dlArt.toMemory(lib_str(zxart_releases_url(id)), 30, ZXART_REL_MAX);
+	dl_follow(this, &dlArt, NULL, NULL, [this, id](const dlStatus& st) {artGot(id, st);});
+}
+
+void xLibWin::artGot(int id, const dlStatus& st) {
+	artAsked = 0;
+	artProg got;
+	std::string bad = st.error.toStdString();
+	if (st.state == DL_DONE) {
+		got.json = dlArt.data();
+		if (zxart_files(got.json.toStdString(), &got.files, &bad)) artKnown[id] = got;
+	}
+	if (!art() || (id != pickedId())) {		// another one is waited for
+		if (art() && pickedId() && !artKnown.count(pickedId()) && isVisible()) artWait.start();
+		return;
+	}
+	const bool wanted = (artOpen == id);
+	const bool had = !files.isEmpty();
+	artOpen = 0;
+	if (!artKnown.count(id)) {
+		if (had) return;		// those kept will do
+		const QSignalBlocker quiet(tree);
+		tree->clear();
+		new QTreeWidgetItem(tree, QStringList("The files are not known"));
+		if (!loading) say(lib_str(bad));
+		return;
+	}
+	if (loading || !scrOpen.isEmpty()) return;	// not under a file on its way: the next pick shows them
+	const int row = tree->indexOfTopLevelItem(tree->currentItem());
+	const std::string path = (had && (row >= 0) && (row < files.size())) ? files[row].path : std::string();
+	entryPicked();
+	for (int i = 1; i < files.size(); i++)
+		if (files[i].path == path) tree->setCurrentItem(tree->topLevelItem(i));
+	if (wanted && !files.isEmpty()) {
+		if (files[0].denied.empty()) openPicked();
+	} else if (wanted) {
+		sayFound();
+	}
+}
+
+// a program opened opens with no network too
+void xLibWin::artKeep(const std::string& from) {
+	const auto known = artKnown.find(pickedId());
+	if (!art() || !zxart_is_path(from) || (known == artKnown.end())) return;
+	const QString path = library_path(art_kept(known->first));
+	if (QDir().mkpath(QFileInfo(path).path())) file_put(path, known->second.json);
 }
 
 void xLibWin::openPicked() {
 	if (loading || np_sync_refuse()) return;	// a session may be joined with the window open
 	const int num = tree->indexOfTopLevelItem(tree->currentItem());
-	if ((num < 0) || (num >= files.size())) return;
+	if (art() && files.isEmpty() && pickedId() && !artKnown.count(pickedId())) {
+		artOpen = pickedId();
+		say("Asking ZXArt for the files");
+		artWait.stop();
+		artFetch();
+		return;
+	}
+	if ((num < 0) || (num >= files.size()) || !files[num].denied.empty()) return;
 	const zxdbFile file = files[num];
 	const QString path = library_path(file.path);
 	if (path.isEmpty()) {
@@ -599,6 +903,7 @@ void xLibWin::openPicked() {
 	}
 	if (library_kept(path)) {
 		sayFound();		// in place of the last one's error
+		artKeep(file.path);
 		hide();
 		if (open) open(path);
 		return;
@@ -612,13 +917,13 @@ void xLibWin::openPicked() {
 	busy(true);
 	dl.toMemory(library_url(file.path), 0, LIB_FILE_MAX);
 	dl_follow(this, &dl, bar, NULL, [this, path, want](const dlStatus& st) {
-		downloaded(st, path);
+		downloaded(st, path, want.toStdString());
 		if (!library_kept(path)) scrBad.insert(want);
 		showScreen();		// it waited for this one
 	}, file.size);
 }
 
-void xLibWin::downloaded(const dlStatus& st, const QString& path) {
+void xLibWin::downloaded(const dlStatus& st, const QString& path, const std::string& from) {
 	busy(false);
 	if (st.state != DL_DONE) {
 		say((st.state == DL_CANCEL) ? QString("Canceled") : st.error);
@@ -629,6 +934,7 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path) {
 		say(err);
 		return;
 	}
+	artKeep(from);
 	sayFound();
 	if (!isVisible()) return;		// closed as the last of it came: kept, not opened
 	hide();
@@ -663,6 +969,7 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 }
 
 void xLibWin::sync() {
+	if (conf.dbg.libsrc != src) setSource(conf.dbg.libsrc);
 	if (chkScr->isChecked() == bool(conf.dbg.libscr)) return;
 	const QSignalBlocker quiet(chkScr);
 	chkScr->setChecked(conf.dbg.libscr);
@@ -678,16 +985,11 @@ void xLibWin::showWindow() {
 	activateWindow();
 	scrBad.clear();
 	late.clear();
+	artLate.clear();
 	showDate();
-	if (list.empty()) {
-		read();
-		columns();
-	} else if (fresh) {
-		read();
-	} else {
-		showScreen();
-	}
-	askNews(false);
+	if (!sized) columns();
+	sized = true;
+	enter();
 	find->setFocus();
 	find->selectAll();
 }
@@ -696,8 +998,10 @@ void xLibWin::hideEvent(QHideEvent* ev) {
 	QDialog::hideEvent(ev);
 	if (ev->spontaneous()) return;		// minimized
 	scrWait.stop();
-	if (!scrOpen.isEmpty()) sayFound();
+	artWait.stop();
+	if (!scrOpen.isEmpty() || artOpen) sayFound();
 	scrOpen.clear();
+	artOpen = 0;
 	if (loading) dl.cancel();
 }
 
