@@ -833,6 +833,7 @@ static QMap<QString, xMacOver> macOver;
 // (import, reset to defaults) puts it back to that state on purpose.
 
 static bool macLive = false;
+static bool padWanted[2] = {false, false};	// xm_pad_joy(): a player drives that joystick already
 
 void xm_drop_running() {
 	macLive = false;
@@ -2387,6 +2388,7 @@ static void mac_switch(const std::string& id, const xMachine* mac) {
 	pause_del(PR_EXTRA);
 	emu_unlock();
 	macLive = true;
+	padWanted[0] = padWanted[1] = false;
 	xlog(XLG_CONF, XLL_INFO, "machine: %s (%s)", conf.macId.c_str(), conf.zx->hw->name);
 }
 
@@ -2588,23 +2590,25 @@ int xm_joy2_of(Computer* comp) {
 // A player set to drive a Kempston switches it on: picking it for a pad is all
 // it takes. The first is the stock 5-button one, the one most software reads;
 // it stays as a change to the machine, saved like any other. Only when a player
-// starts driving it - picked, its device come up, another machine - so one
+// starts driving it - picked, its device come up, a machine loaded - so one
 // switched off in Options stays off. One a call. In a netplay session the host's
-// machine is everyone's: a guest's player switches nothing on, a host's does for all.
+// machine is everyone's: a guest's player switches nothing on, from its join, a host's
+// does for all.
 const char* xm_pad_joy() {
-	static bool wanted[2] = {false, false};
-	static std::string onMac;
 	if (!macLive || !conf.zx || !conf.gpctrl || np_sync_guest()) return NULL;
-	if (onMac != conf.macId) wanted[0] = wanted[1] = false;
-	onMac = conf.macId;
 	for (int i = 0; i < 2; i++) {
 		const int type = i ? XJ_KEMPSTON2 : XJ_KEMPSTON;
 		Joystick* joy = i ? conf.zx->joyb : conf.zx->joy;
 		const bool want = conf.gpctrl->gpada->drives(type) || conf.gpctrl->gpadb->drives(type);
-		const bool fresh = want && !wanted[i];
-		wanted[i] = want;
+		const bool fresh = want && !padWanted[i];
+		padWanted[i] = want;
 		if (!fresh || (joy->type == type) || (i && !hw_takes_joy2(conf.zx->hw))) continue;
+		if (np_status().role == NP_ROLE_GUEST) {	// joining, the host's machine taken already
+			padWanted[i] = false;
+			return NULL;
+		}
 		np_change(NPV_MEDIA, [joy, type]() {
+			x_input_bump();		// frames run ahead go
 			joy->extbuttons = 0;
 			joy->type = type;
 		});

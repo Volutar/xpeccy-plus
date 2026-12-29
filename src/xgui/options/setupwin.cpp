@@ -1247,6 +1247,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		connect(btn, &QPushButton::clicked, this, [this]() {
 			emit s_padwin();	// returns when the window is closed
 			padSummary();
+			joyRows(false);
 		});
 		grd->addWidget(btn, 2, 0, 1, 2, Qt::AlignLeft);
 		// a row of its own, so the players' column keeps its width
@@ -1964,8 +1965,7 @@ void SetupWin::fillPages() {
 	ratWheel->setChecked(comp->mouse->hasWheel);
 	cbSwapButtons->setChecked(comp->mouse->swapButtons);
 	sldSensitivity->setValue(comp->mouse->sensitivity * 1000.0f);
-	joyBox->setCurrentIndex(xm_joy_of(comp));
-	joy2Box->setCurrentIndex(xm_joy2_of(comp));
+	joyRows(true);
 	padSummary();
 	cbPadFiles->setChecked(conf.gpctrl->gameOn);
 // flp
@@ -2342,7 +2342,11 @@ void SetupWin::applyMachine() {
 	comp->mouse->enable = own ? (nxMouseOn->isChecked() ? 1 : 0) : mouseBox->currentIndex();
 	if (!own) {
 		comp->mouse->hasWheel = ratWheel->isChecked() ? 1 : 0;
-		xm_joy_set(comp, joyBox->currentIndex(), joy2Box->currentIndex());
+		// a player's pick in Gamepads may have switched one on since the rows were filled
+		const int joy = joyBox->currentIndex();
+		const int joy2 = joy2Box->currentIndex();
+		xm_joy_set(comp, (joy == joyShown[0]) ? xm_joy_of(comp) : joy, (joy2 == joyShown[1]) ? xm_joy2_of(comp) : joy2);
+		joyRows(true);
 	}
 // flp
 	if (!own) {
@@ -4377,6 +4381,17 @@ void SetupWin::palRestore() {
 		emit s_palette();
 	}
 	palButtons();
+}
+
+// the joysticks the machine has; all: rows the user changed too
+void SetupWin::joyRows(bool all) {
+	QComboBox* box[2] = {joyBox, joy2Box};
+	const int now[2] = {xm_joy_of(conf.zx), xm_joy2_of(conf.zx)};
+	for (int i = 0; i < 2; i++) {
+		if (!all && (box[i]->currentIndex() != joyShown[i])) continue;
+		box[i]->setCurrentIndex(now[i]);
+		joyShown[i] = now[i];
+	}
 }
 
 // what each player's pad is and what it stands for, as the window has it

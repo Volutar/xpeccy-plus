@@ -280,6 +280,7 @@ class SetupWin : public QDialog {
 		QToolButton* dosRomBtn;
 		QComboBox* joyBox;
 		QComboBox* joy2Box;
+		int joyShown[2];	// the rows as filled: one not touched leaves the machine's
 		QComboBox* mouseBox;
 		QLabel* tapeSum;
 		QLabel* sdSum;
@@ -414,6 +415,7 @@ class SetupWin : public QDialog {
 		void delMachine();
 
 		void padSummary();
+		void joyRows(bool all);
 
 
 

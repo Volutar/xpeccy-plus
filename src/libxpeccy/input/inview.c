@@ -49,6 +49,7 @@ void iview_in(InView* iv, Computer* comp, int port, int val) {
 		iv->s.joy = (iv->s.joy & ~0xff) | val;
 		iv->joyFrm = frm;
 	} else if (!comp->flgDOS && zx_joy2_at(comp, port)) {
+		if (((val & 3) == 3) || ((val & 12) == 12)) return;
 		iv->joyb = val & 0x1f;
 		iv->joybFrm = frm;
 	} else if (next && (port == 0x253b) && (comp->next->nrsel == 0xb2)) {	// the left pad's X Z Y MODE

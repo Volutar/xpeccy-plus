@@ -509,8 +509,9 @@ static bool padKempston(int s) {
 	return (s == GPS_KEMPSTON) || (s == GPS_KEMPSTON2);
 }
 
+// the Next's and the ALF's second joystick is this scheme's too, fitted or not
 bool pad_scheme_fits(int s) {
-	return (s != GPS_KEMPSTON2) || pad_next() || (conf.zx && hw_takes_joy2(conf.zx->hw));
+	return (s != GPS_KEMPSTON2) || pad_next() || (conf.zx && ((conf.zx->hw->id == HW_ALF) || hw_takes_joy2(conf.zx->hw)));
 }
 
 const char* pad_scheme_key(int s) {
