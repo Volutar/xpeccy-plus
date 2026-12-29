@@ -43,7 +43,8 @@ enum {
 #define NGS_SCTRL_RESET	0x0b		// SCTRL (#11) after a reset
 
 #define GS_DMA_ZX	1		// DMA_MOD: 1 ZX, 2 SD, 3 MP3
-#define GS_DMA_LOOK	2		// frame ends of the host the DMA is looked for after its write
+#define GS_DMA_LOOK	50		// frame ends of the host the DMA is looked for after its write: a second
+#define GS_DMA_READY_MAX	2000	// ns: a byte takes less at the card's slowest
 #define GS_DMA_RD_CLK	8		// a read's byte is there this many card clocks after it begins
 #define GS_DMA_WR_CLK	3		// a write is taken this many after it ends
 
@@ -125,11 +126,12 @@ void gs_mix_moved(void);
 int gsWrite(GSound*, int, int);
 int gsRead(GSound*, int, int*);
 // ZX-DMA: the CPU run up to ns past the time given; then a byte for the host or from it
-void gs_dma_run(GSound*, int ns);
+void gs_dma_run(GSound*, int ns, int park);
 int gs_dma_rd(GSound*);
 void gs_dma_wr(GSound*, int);
 // the host's frame ends, or it reads the card: is the DMA to be looked for
 void gs_dma_frame(GSound*);
+void gs_dma_drop(GSound*);
 static inline int gs_dma_look(const GSound* gs) {return gs->enable && gs->dmaLook;}
 static inline int gs_dma_on(const GSound* gs) {return gs_dma_look(gs) && gs->dmaOn;}
 // the card's model: its image into the ROM space, its map, a reset

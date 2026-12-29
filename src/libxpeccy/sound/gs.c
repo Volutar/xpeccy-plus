@@ -305,6 +305,7 @@ void gs_set_model(GSound* gs, int model) {
 	gs->rp0 = 0;
 	gs_rom_refresh(gs);
 	gs_reset_hw(gs);
+	gs->dmaLook = 0;
 	gs->due = 0;
 	gs->intDue = GS_INT_UNITS;
 }
@@ -539,15 +540,16 @@ void gsSettle(GSound* gs) {
 }
 
 // ZX-DMA, the host's accesses (comp_gs_sync). A CPU parked in its loop stays there:
-// a clean loop writes no port, so it turns no DMA on or off
-void gs_dma_run(GSound* gs, int ns) {
+// a clean loop writes no port, so it turns no DMA on or off. park 0: before a write, which
+// the loop may be waiting for - the time owed is from before it
+void gs_dma_run(GSound* gs, int ns, int park) {
 	long long u = (long long)ns * GS_UNITS_NS;
 	gs->due += u;
-	gs_run(gs, 1);
+	gs_run(gs, park);
 	gs->due -= u;
 }
 
-// The host's accesses are looked at from its write to the card to the second frame end
+// The host's accesses are looked at from its write to the card to GS_DMA_LOOK frame ends
 // after, and while the DMA is on or chosen. The card may turn it on at any time: that is
 // seen at an access looked at, a port read or a frame end - moments of the host's own,
 // not the mix's flushes, so a netplay's sides see the same.
@@ -560,6 +562,14 @@ void gs_dma_frame(GSound* gs) {
 	gs_run(gs, 1);
 	if (gs->dmaLook) gs->dmaLook--;
 	gs_dma_seen(gs);
+}
+
+// Another program is put in by a file. The machine's reset does not reach the card (its
+// ngs_promo.txt), and one left with the DMA on would stand in place of the ROM
+void gs_dma_drop(GSound* gs) {
+	if (!gs->enable || ((gs->dmaMod != GS_DMA_ZX) && !gs->dmaOn)) return;
+	gsFlush(gs);
+	gs_reset_hw(gs);
 }
 
 // The byte's place in the RAM: the sequencer's address has 21 bits of the register's 22

@@ -277,11 +277,16 @@ static void both(double mhz, int clock) {
 }
 
 // POP reads 3 T apart: at 3.5 MHz the byte is there, faster the card holds /WAIT
+static long long popsBase = 0;	// the machine's clock at the start, ns
+static long long popsReady = 0;	// a byte under way by it
+
 static int pops(double mhz, int cfg, int on) {
 	Computer* comp = machine(mhz);
 	card_ram(comp);
+	comp->nsBase += popsBase;
 	gsiowr(0x0f, NGS_NOROM | cfg, comp->gs);
 	if (on) dma_on(comp, 0x70000);
+	comp->gs->dmaReady = popsReady;
 	// LD SP,0: POP HL x 8: HALT
 	int t = RUN(comp, BY_STEP, 0x31, 0, 0, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0xe1, 0x76);
 	compDestroy(comp);
@@ -292,7 +297,61 @@ static void waits(void) {
 	printf("== dma-wait\n");
 	check("3.5 MHz: none", (pops(3.5, 0x30, 1) == pops(3.5, 0x30, 0)) && (pops(3.5, 0x00, 1) == pops(3.5, 0x00, 0)));
 	printf("8 POPs, T more: %d at 7 MHz, %d at 14 MHz\n", pops(7, 0x30, 1) - pops(7, 0x30, 0), pops(14, 0x30, 1) - pops(14, 0x30, 0));
-	check("14 MHz: the card holds the Z80", pops(14, 0x30, 1) > pops(14, 0x30, 0));
+	int t = pops(14, 0x30, 1);
+	check("14 MHz: the card holds the Z80", t > pops(14, 0x30, 0));
+	popsBase = 150000000000000LL;	// 41 hours
+	check("the same after 41 hours", pops(14, 0x30, 1) == t);
+	popsBase = 0;
+	popsReady = 1LL << 40;		// the clock set back since
+	check("no wait for a time far ahead", pops(14, 0x30, 1) == t);
+	popsReady = 0;
+}
+
+// The card waits in a loop for a flag in its RAM, then counts: the flag the host writes is
+// seen from its write on, not in the time the loop was owed
+static void flag(void) {
+	static const unsigned char code[] = {0xf3, 0x3a, 0, 1, 0xb7, 0x28, 0xfa, 0x23, 0x18, 0xfd};
+	printf("== dma-flag\n");
+	Computer* comp = machine(3.5);
+	GSound* gs = comp->gs;
+	card_ram(comp);
+	memcpy(gs->mem->ramData, code, sizeof(code));
+	gs->mem->ramData[0x100] = 0;
+	gs->cpu->regHL = 0;
+	dma_on(comp, 0x100);
+	gs->dmaAdr = 0xff;
+	// LD A,(0): LD B,0: DJNZ $: DJNZ $: LD A,1: LD (0),A: HALT, the read moving the address to the flag
+	RUN(comp, BY_STEP, 0x3a, 0, 0, 0x06, 0, 0x10, 0xfe, 0x10, 0xfe, 0x3e, 1, 0x32, 0, 0, 0x76);
+	gsFlush(gs);
+	check("the flag is there", gs->mem->ramData[0x100] == 1);
+	check("seen after its write", gs->cpu->regHL < 10);
+	compDestroy(comp);
+}
+
+// The machine's reset leaves the card as it is; a file's start does not leave it in place
+// of the ROM. Another card has no DMA to look for. The card may be slow to turn it on
+static void ends(void) {
+	printf("== dma-ends\n");
+	Computer* comp = machine(3.5);
+	GSound* gs = comp->gs;
+	card_ram(comp);
+	gs->reset = 0;
+	dma_on(comp, 0x81234);
+	compUserReset(comp, RES_48);
+	check("the user's reset leaves it on", gs_dma_on(gs));
+	compReset(comp, RES_48);
+	check("a loader's turns it off", !gs->dmaOn && !gs->dmaMod);
+	card_ram(comp);
+	gsWrite(gs, 0xbb, 0);
+	for (int i = 0; i < 40; i++) gs_dma_frame(gs);
+	gsiowr(0x1b, GS_DMA_ZX, gs);
+	dma_adr(gs, 0x81234);
+	gsiowr(0x1f, 0x80, gs);
+	RUN(comp, BY_QUIET, 0x3a, 0, 0, 0x3a, 0, 0, 0x32, 0, 0x90, 0x76);
+	check("turned on 40 frames after the host's write", get(comp, 0x9000) == cell(0x81234));
+	gs_set_model(gs, GS_ORIGINAL);
+	check("the original card is not looked at", !gs_dma_look(gs));
+	compDestroy(comp);
 }
 
 // a snapshot in the middle of a block, into a machine whose card did something else
@@ -334,6 +393,8 @@ int gs_dma_bench(void) {
 	both(7, 0);
 	both(14, 1);
 	waits();
+	flag();
+	ends();
 	snapshot();
 	return failures;
 }

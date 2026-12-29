@@ -1923,9 +1923,6 @@ static void ext_gs(GSound* gs, const unsigned char* p, size_t n) {
 	gs_remap(gs);			// the page registers, which map memory as they say
 }
 
-// a byte takes under 2 us at the card's slowest
-#define GS_DMA_READY_MAX	2000
-
 static void ext_gsdma(Computer* comp, const unsigned char* p, size_t n) {
 	GSound* gs = comp->gs;
 	if (gs->model != GS_NEOGS) return;

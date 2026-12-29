@@ -124,6 +124,8 @@ the same by step, in a quiet run and under the mix: ok
 3.5 MHz: none: ok
 8 POPs, T more: 16 at 7 MHz, 94 at 14 MHz
 14 MHz: the card holds the Z80: ok
+the same after 41 hours: ok
+no wait for a time far ahead: ok
 == dma-snapshot
 taken and loaded: ok
 the DMA as it was: ok
@@ -132,3 +134,11 @@ a snapshot without it turns it off: ok
 == neogs-iorqge
 a byte to #B3: the card's alone: ok
 no card: the board's #EFF7 sees it: ok
+== dma-flag
+the flag is there: ok
+seen after its write: ok
+== dma-ends
+the user's reset leaves it on: ok
+a loader's turns it off: ok
+turned on 40 frames after the host's write: ok
+the original card is not looked at: ok
