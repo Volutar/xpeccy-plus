@@ -2347,6 +2347,7 @@ void SetupWin::applyMachine() {
 		const int joy2 = joy2Box->currentIndex();
 		xm_joy_set(comp, (joy == joyShown[0]) ? xm_joy_of(comp) : joy, (joy2 == joyShown[1]) ? xm_joy2_of(comp) : joy2);
 		joyRows(true);
+		padSummary();		// the joystick a player has goes by the machine's
 	}
 // flp
 	if (!own) {
@@ -3176,6 +3177,7 @@ void SetupWin::buildDevices() {
 	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit"));
 	devRow(grid, tr("Joystick 1"), joyBox, NULL, NULL);
 	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit (port 55)") << tr("Kempston 8-bit (port 55)"));
+	joy2Box->setObjectName("joy2Box");	// for the control port
 	devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;

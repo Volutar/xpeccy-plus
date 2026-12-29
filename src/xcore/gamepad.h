@@ -116,7 +116,7 @@ enum {
 const char* pad_scheme_key(int);		// config word
 const char* pad_scheme_name(int);		// what the gui says
 bool pad_scheme_kempston(int);			// the first Kempston or the second
-bool pad_scheme_fits(int);			// the running machine can have this joystick
+bool pad_joy2_on();				// the running machine has a second Kempston
 int pad_scheme_kind(int);			// the joystick: both Kempstons are one, both QAOPs too
 const char* pad_kbd_key(int);			// GPK_* as config.conf has it, "" for none
 int pad_kbd_find(const QString&);		// GPK_NONE if the word is not one
@@ -239,7 +239,8 @@ class xGamepad : public QObject {
 		QList<xJoyMapEntry> takeChanges();	// presses (rps) and releases a rebuild owes the machine
 
 		// the table
-		int scheme();
+		int scheme();			// the joystick played
+		int schemePicked();		// ...and the one picked, even a second Kempston the machine does not have
 		void setScheme(int);
 		int turboRate();		// presses a second
 		void setTurboRate(int);

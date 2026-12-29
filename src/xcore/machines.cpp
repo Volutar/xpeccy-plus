@@ -833,7 +833,7 @@ static QMap<QString, xMacOver> macOver;
 // (import, reset to defaults) puts it back to that state on purpose.
 
 static bool macLive = false;
-static bool padWanted[2] = {false, false};	// xm_pad_joy(): a player drives that joystick already
+static bool padWanted = false;		// xm_pad_joy(): a player drives the Kempston already
 
 void xm_drop_running() {
 	macLive = false;
@@ -2388,7 +2388,7 @@ static void mac_switch(const std::string& id, const xMachine* mac) {
 	pause_del(PR_EXTRA);
 	emu_unlock();
 	macLive = true;
-	padWanted[0] = padWanted[1] = false;
+	padWanted = false;
 	xlog(XLG_CONF, XLL_INFO, "machine: %s (%s)", conf.macId.c_str(), conf.zx->hw->name);
 }
 
@@ -2577,6 +2577,8 @@ void xm_joy_set(Computer* comp, int joy, int joy2) {
 	comp->joy->type = (joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
 	comp->joy->extbuttons = ((joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
 	const bool two = (joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw);
+	// the second one's player comes to the first, which stays as Options has it
+	if (!two && (comp->joyb->type == XJ_KEMPSTON2)) padWanted = true;
 	comp->joyb->type = two ? XJ_KEMPSTON2 : XJ_NONE;
 	comp->joyb->extbuttons = (two && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card, not the board's own port: the Scorpion takes it too
 }
@@ -2589,33 +2591,40 @@ int xm_joy2_of(Computer* comp) {
 	return (comp->joyb->type != XJ_KEMPSTON2) ? MAC_JOY2_NONE : comp->joyb->extbuttons ? MAC_JOY2_KEMPSTON8 : MAC_JOY2_KEMPSTON;
 }
 
-// Switches on a Kempston a player drives, one a call. Only when the player starts
-// driving it (picked, its device connected, a machine loaded), so one switched off in
-// Options stays off. Saved as a change to the machine. In netplay only the host's
-// player does it, for everyone.
-const char* xm_pad_joy() {
-	if (!macLive || !conf.zx || !conf.gpctrl || np_sync_guest()) return NULL;
+// Switches on the first Kempston for a player; the second is switched on in Options
+// alone. Only when the player starts driving it (picked, its device connected, a machine
+// loaded), so one switched off in Options stays off. Saved as a change to the machine.
+// In netplay only the host's player does it, for everyone.
+bool xm_pad_joy() {
+	if (!macLive || !conf.zx || !conf.gpctrl || np_sync_guest()) return false;
+	Joystick* joy = conf.zx->joy;
+	xGamepad* pad[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
+	static int picked[2] = {-1, -1};
+	bool want = false;
+	bool fresh = false;
 	for (int i = 0; i < 2; i++) {
-		const int type = i ? XJ_KEMPSTON2 : XJ_KEMPSTON;
-		Joystick* joy = i ? conf.zx->joyb : conf.zx->joy;
-		const bool want = conf.gpctrl->gpada->drives(type) || conf.gpctrl->gpadb->drives(type);
-		const bool fresh = want && !padWanted[i];
-		padWanted[i] = want;
-		if (!fresh || (joy->type == type) || (i && !hw_takes_joy2(conf.zx->hw))) continue;
-		if (np_status().role == NP_ROLE_GUEST) {	// joining, the host's machine taken already
-			padWanted[i] = false;
-			return NULL;
+		const int scm = pad[i]->schemePicked();
+		if (pad[i]->drives(XJ_KEMPSTON)) {
+			want = true;
+			// newly picked by a player
+			if ((scm == GPS_KEMPSTON) && (picked[i] != scm)) fresh = true;
 		}
-		np_change(NPV_MEDIA, [joy, type]() {
-			x_input_bump();		// drop the frames run ahead
-			joy->extbuttons = 0;
-			joy->type = type;
-		});
-		const char* name = i ? "Kempston 2" : "Kempston";
-		xlog(XLG_INPUT, XLL_INFO, "%s switched on for '%s': a player drives it", name, conf.macId.c_str());
-		return name;
+		picked[i] = scm;
 	}
-	return NULL;
+	if (want && !padWanted) fresh = true;
+	padWanted = want;
+	if (!fresh || (joy->type == XJ_KEMPSTON)) return false;
+	if (np_status().role == NP_ROLE_GUEST) {	// joining, the host's machine taken already
+		padWanted = false;
+		return false;
+	}
+	np_change(NPV_MEDIA, [joy]() {
+		x_input_bump();		// drop the frames run ahead
+		joy->extbuttons = 0;
+		joy->type = XJ_KEMPSTON;
+	});
+	xlog(XLG_INPUT, XLL_INFO, "Kempston switched on for '%s': a player drives it", conf.macId.c_str());
+	return true;
 }
 
 // keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order

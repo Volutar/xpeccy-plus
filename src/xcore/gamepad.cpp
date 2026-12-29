@@ -509,9 +509,9 @@ bool pad_scheme_kempston(int s) {
 	return (s == GPS_KEMPSTON) || (s == GPS_KEMPSTON2);
 }
 
-// the Next's and the ALF's second joystick is this scheme's too, fitted or not
-bool pad_scheme_fits(int s) {
-	return (s != GPS_KEMPSTON2) || pad_next() || (conf.zx && ((conf.zx->hw->id == HW_ALF) || hw_takes_joy2(conf.zx->hw)));
+// the second Kempston: the Next and the ALF have it built in, others when switched on in Options
+bool pad_joy2_on() {
+	return pad_next() || (conf.zx && ((conf.zx->hw->id == HW_ALF) || (conf.zx->joyb->type == XJ_KEMPSTON2)));
 }
 
 const char* pad_scheme_key(int s) {
@@ -654,10 +654,10 @@ int xGamepad::rowCount() {return rows.size();}
 // The extra fire buttons follow the machine: an 8-button Kempston has them, the Next all twelve.
 bool xGamepad::rowShown(int i) {
 	if ((i < PR_FIRE2) || (i >= PR_JOY)) return true;
-	if (!pad_scheme_kempston(scm)) return false;
+	if (!pad_scheme_kempston(scheme())) return false;
 	if (pad_next()) return true;
 	if ((i >= PR_X) || !conf.zx) return false;
-	const bool second = (scm == GPS_KEMPSTON2);
+	const bool second = (scheme() == GPS_KEMPSTON2);
 	const Joystick* joy = second ? conf.zx->joyb : conf.zx->joy;
 	return (joy->type == (second ? XJ_KEMPSTON2 : XJ_KEMPSTON)) && joy->extbuttons;
 }
@@ -688,7 +688,12 @@ void xGamepad::delRow(int i) {
 	rebuild();
 }
 
-int xGamepad::scheme() {return scm;}
+// on a machine without the second Kempston its player plays the first
+int xGamepad::scheme() {
+	return ((scm == GPS_KEMPSTON2) && !pad_joy2_on()) ? GPS_KEMPSTON : scm;
+}
+
+int xGamepad::schemePicked() {return scm;}
 
 void xGamepad::setScheme(int s) {
 	if ((s < 0) || (s >= GPS_COUNT)) s = GPS_KEMPSTON;
@@ -1005,8 +1010,9 @@ QList<xJoyMapEntry> xGamepad::rowTargets(int i) {
 	QList<xJoyMapEntry> res;
 	if ((i < 0) || (i >= rows.size())) return res;
 	if (i >= PR_JOY) return rows[i].tgt;
-	if (scm == GPS_CUSTOM) return customTargets(i);
-	if (schTab[scm].role[i]) res.append(padTgt(schTab[scm].role[i]));
+	const int s = scheme();
+	if (s == GPS_CUSTOM) return customTargets(i);
+	if (schTab[s].role[i]) res.append(padTgt(schTab[s].role[i]));
 	return res;
 }
 
@@ -1037,7 +1043,7 @@ QString xGamepad::inputsName(const QList<xJoyMapEntry>& lst, int lay) {
 QString xGamepad::rowName(int i) {
 	if ((i < 0) || (i >= rows.size())) return QString();
 	if (i >= PR_JOY) return targetsName(rows[i].tgt);
-	if (pad_scheme_kempston(scm)) return QString(pad_role_name(i, pad_next()));
+	if (pad_scheme_kempston(scheme())) return QString(pad_role_name(i, pad_next()));
 	return QString("%0 (%1)").arg(roleName[i], targetsName(rowTargets(i)));
 }
 
@@ -1053,7 +1059,7 @@ static QString padKeysShort(const QList<xJoyMapEntry>& lst) {
 
 // What the gui calls a joystick for this player: Custom with the keys it presses
 QString xGamepad::schemeName() {
-	return schemeName(scm);
+	return schemeName(scheme());
 }
 
 QString xGamepad::schemeName(int s) {

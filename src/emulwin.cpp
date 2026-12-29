@@ -6205,16 +6205,13 @@ void MainWin::watchClock() {
 	xlog(XLG_HW, XLL_INFO, "turbo x%g: CPU at %.2f MHz", comp->hwMul, xspeed_clock());
 }
 
-// A pad set to drive a Kempston switches it on, whatever brought that about:
+// A pad set to drive the first Kempston switches it on, whatever brought that about:
 // the pad plugged in, its scheme picked, or a machine switched to.
 void MainWin::watchPads() {
-	if (const char* name = xm_pad_joy())
-		setMessage(QString(" %0 switched on ").arg(name));
-	mapChanges();
-	// Fire 2..4 come and go with an 8-button Kempston, X Y Z MODE with the Next, Kempston 2 with the
-	// boards that take one: a machine switch, Options
+	// Fire 2..4 come and go with an 8-button Kempston, X Y Z MODE with the Next, Kempston 2 with
+	// the machine's Joystick 2: a machine switch, Options
 	int k8 = pad_next() ? 2 : (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
-	if (!pad_scheme_fits(GPS_KEMPSTON2)) k8 |= 4;
+	if (!pad_joy2_on()) k8 |= 4;
 	if ((conf.zx->joyb->type == XJ_KEMPSTON2) && conf.zx->joyb->extbuttons) k8 |= 8;
 	if (k8 != padK8) {
 		padK8 = k8;
@@ -6222,6 +6219,9 @@ void MainWin::watchPads() {
 		conf.gpctrl->gpadb->rebuild();
 		if (padWin) padWin->sync();
 	}
+	// after the rebuild: it asks what the players drive on this machine
+	if (xm_pad_joy()) setMessage(" Kempston switched on ");
+	mapChanges();
 }
 
 // An image opened: player 1 takes its .pad, or goes back to its own table.
@@ -6309,14 +6309,14 @@ void MainWin::fillPadMenu() {
 		padSaid(0, what, name);
 	};
 	for (int s = 0; s < GPS_COUNT; s++) {
+		if ((s == GPS_KEMPSTON2) && !pad_joy2_on()) continue;
 		QAction* act = padMenu->addAction(gp->schemeName(s), this, [gp, s, done]() {
-			if (gp->scheme() == s) return;
+			if (gp->schemePicked() == s) return;
 			gp->setScheme(s);
 			done("joystick", gp->schemeName(s));
 		});
 		act->setCheckable(true);
 		act->setChecked(gp->scheme() == s);
-		act->setEnabled(pad_scheme_fits(s));
 		xMenuGroup(padMenu, "schemes")->addAction(act);
 	}
 	// the presets, for the same player, switched as quickly

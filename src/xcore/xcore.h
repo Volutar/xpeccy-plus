@@ -504,7 +504,7 @@ int xm_set_hardware(std::string);
 // what the user changed on the machine that is running: into its own file, and
 // back out of it again
 void xm_save_over();
-const char* xm_pad_joy();		// switch on a joystick a pad drives; its name if it did, else NULL
+bool xm_pad_joy();		// switch on the first Kempston if a player has started driving it; true if it did
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
 std::string xm_rom_hints();	// where its ROMs came from, by file name: a guest's search starts there
 #define XM_SIG_MAX	(64 << 10)	// a peer's signature or ROM hints, bytes at most

@@ -12,7 +12,6 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMenu>
-#include <QStandardItemModel>
 #include <QStyleOptionButton>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -621,7 +620,10 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	cbKemp = new QComboBox;
 	cbKemp->addItem("Port 31", GPS_KEMPSTON);
 	cbKemp->addItem("Port 55", GPS_KEMPSTON2);
-	cbKemp->setToolTip("The port the program reads.\nNot every machine can have port 55");
+	cbKemp->setToolTip("The port the program reads");
+	QSizePolicy keep = cbKemp->sizePolicy();
+	keep.setRetainSizeWhenHidden(true);		// hidden with no second Kempston: the row keeps its place
+	cbKemp->setSizePolicy(keep);
 	radio(GPS_KEMPSTON, "Kempston", 0, 0, cbKemp);
 	radio(GPS_SINCLAIR1, pad_scheme_name(GPS_SINCLAIR1), 1, 0)->setToolTip("Also Sinclair 1, Interface 2 port 1\nKeys 6-0: left, right, down, up, fire");
 	radio(GPS_SINCLAIR2, pad_scheme_name(GPS_SINCLAIR2), 2, 0)->setToolTip("Also Sinclair 2, Interface 2 port 2\nKeys 1-5: left, right, down, up, fire");
@@ -792,13 +794,9 @@ bool xGamepadWidget::tableChanged() {
 
 void xGamepadWidget::schemeFromControls() {
 	int id = grpScheme->checkedId();
-	if (id == GPS_KEMPSTON) id = cbKemp->currentData().toInt();
-	if ((id != gpad->scheme()) && !pad_scheme_fits(id)) {	// port 55 left in the list from another machine
-		cbKemp->setCurrentIndex(0);
-		id = GPS_KEMPSTON;
-	}
+	if ((id == GPS_KEMPSTON) && pad_joy2_on()) id = cbKemp->currentData().toInt();
 	if (id == GPS_QAOP) id = cbQaop->currentData().toInt();
-	const bool other = (id != gpad->scheme());
+	const bool other = (id != gpad->schemePicked());
 	gpad->setScheme(id);
 	if (tableChanged() && other && said) said("joystick", gpad->schemeName());
 }
@@ -869,9 +867,7 @@ void xGamepadWidget::refresh() {
 	updateList();
 	int s = gpad->scheme();
 	cbKemp->setCurrentIndex((s == GPS_KEMPSTON2) ? 1 : 0);
-	// not every machine can have the second one
-	if (QStandardItemModel* items = qobject_cast<QStandardItemModel*>(cbKemp->model()))
-		items->item(1)->setEnabled(pad_scheme_fits(GPS_KEMPSTON2));
+	cbKemp->setVisible(pad_joy2_on());
 	cbQaop->setCurrentIndex((s == GPS_QAOPM) ? 1 : 0);
 	s = pad_scheme_kind(s);
 	QAbstractButton* rb = grpScheme->button(s);
