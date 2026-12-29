@@ -308,7 +308,8 @@ Sinclair, cursor and QAOP joysticks are keys on the Spectrum keyboard, so they n
 interface: a player set up in the **Gamepads** window presses those keys for you.
 
 The ALF TV Game consoles have no keyboard. On them, the arrows with Space or Enter are the
-first joystick, and W, A, S, D with left Shift or left Ctrl are the second.
+first joystick, and W, A, S, D with left Shift or left Ctrl are the second. A gamepad plays the
+first as **Kempston** and the second as **Kempston 2 (port 55)**.
 
 ## Gamepads
 
