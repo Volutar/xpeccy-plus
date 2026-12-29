@@ -621,7 +621,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	cbKemp = new QComboBox;
 	cbKemp->addItem("Port 31", GPS_KEMPSTON);
 	cbKemp->addItem("Port 55", GPS_KEMPSTON2);
-	cbKemp->setToolTip("31 is the first joystick,\n55 the second");
+	cbKemp->setToolTip("The port the program reads.\nNot every machine can have port 55");
 	radio(GPS_KEMPSTON, "Kempston", 0, 0, cbKemp);
 	radio(GPS_SINCLAIR1, pad_scheme_name(GPS_SINCLAIR1), 1, 0)->setToolTip("Also Sinclair 1, Interface 2 port 1\nKeys 6-0: left, right, down, up, fire");
 	radio(GPS_SINCLAIR2, pad_scheme_name(GPS_SINCLAIR2), 2, 0)->setToolTip("Also Sinclair 2, Interface 2 port 2\nKeys 1-5: left, right, down, up, fire");
@@ -793,6 +793,10 @@ bool xGamepadWidget::tableChanged() {
 void xGamepadWidget::schemeFromControls() {
 	int id = grpScheme->checkedId();
 	if (id == GPS_KEMPSTON) id = cbKemp->currentData().toInt();
+	if ((id != gpad->scheme()) && !pad_scheme_fits(id)) {	// port 55 left in the list from another machine
+		cbKemp->setCurrentIndex(0);
+		id = GPS_KEMPSTON;
+	}
 	if (id == GPS_QAOP) id = cbQaop->currentData().toInt();
 	const bool other = (id != gpad->scheme());
 	gpad->setScheme(id);
