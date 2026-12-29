@@ -260,8 +260,8 @@ Marcos Cruz, used with his permission. Sources and terms of every list:
 itself - see [`library/README.md`](library/README.md). It names programs and where their files are;
 the files and the loading screens come from [Spectrum Computing](https://spectrumcomputing.co.uk).
 
-The library's other source is [ZXArt](https://zxart.ee), used with its owner's permission. Its list
-does not come with the emulator: it is downloaded from the site when you ask for it.
+The library's other source is [ZXArt](https://zxart.ee), used with its owner's permission.
+`library/zxart.txt.gz` is the list of its programs; the programs and their pictures come from the site.
 
 The debugger's default font, DejaVu Sans Mono 2.37 (regular and bold), is built into the binary so it looks the
 same on every platform. It keeps its own terms too - see [`LICENSE_DEJAVU`](LICENSE_DEJAVU).

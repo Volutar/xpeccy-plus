@@ -18,6 +18,16 @@ or pictures in it: Xpeccy+ downloads a file from Spectrum Computing when you ope
 program's loading screen when it is selected, unless you turn the screens off. Programs whose
 owners do not allow downloads are not in the list.
 
+## zxart.txt.gz
+
+`zxart.txt.gz` is the list of programs on [ZXArt](https://zxart.ee), the library's other source, used
+with the permission of the site's owner. It has titles, years, groups, publishers and types only.
+Any rights in them belong to their owners, and the MIT license of Xpeccy+ does not cover this file.
+
+Xpeccy+ makes it: **Download again** in the Online Library, with ZXArt picked, writes `zxart.txt.gz`
+to the settings folder. That file is copied here before a release. What was added to the site
+since, Xpeccy+ asks the site for.
+
 ## images.txt.gz
 
 `images.txt.gz` tells which game a tape, a disk or a snapshot is, by the start of its SHA-1. Xpeccy+
