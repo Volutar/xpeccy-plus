@@ -63,8 +63,10 @@ static Computer* machine(void) {
 	if (otherLine) {
 		static const unsigned char set[] = {0xfd, 0xcb, 0x01, 0xde, 0x18};
 		unsigned char* p = comp->mem->romData + n - 0x4000 + 0x027e;
-		while (memcmp(p, set, sizeof(set))) p++;
-		p[3] = 0xdf;
+		int i = 0;
+		while ((i < 0x40) && memcmp(p + i, set, sizeof(set))) i++;
+		if (i < 0x40) p[i + 3] = 0xdf;
+		else failures++;
 	}
 	memSetSize(comp->mem, MEM_128K, n);
 	difSetHW(comp->dif, DIF_BDI);
@@ -682,6 +684,9 @@ static void menus(void) {
 	is("left with none", picked("BB", 0, -1), 0);
 	comp = menu("B", 0);
 	is("one program: no menu", mark(comp), 1);
+	compDestroy(comp);
+	comp = menu("CBC", 0);
+	is("  with code files, no menu", mark(comp), 2);
 	compDestroy(comp);
 	beside_magic("B@", 2);
 	beside_magic("@B", 2);

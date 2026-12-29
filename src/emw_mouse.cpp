@@ -50,7 +50,7 @@ bool MainWin::dotAt(QPointF w, QPoint* f) {
 	const qreal dpr = widgetDpr(this);
 	const double px = w.x() * dpr;
 	const double py = devSize().height() - w.y() * dpr;		// both rects go up
-	// as the shader's warp(): about the glass's middle, straight past it
+	// as the shader's warp(): about the glass's middle, the edge's shift kept past the glass
 	const double gx = (px - glass.x()) * 2.0 / glass.width() - 1.0;
 	const double gy = (py - glass.y()) * 2.0 / glass.height() - 1.0;
 	const double cx = qBound(-1.0, gx, 1.0);
@@ -76,7 +76,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	Computer* comp = conf.zx;
 	const QPoint at(ev->xEventX, ev->xEventY);
 	pressTaken = false;
-	menuPress = false;
+	if (ev->button() == Qt::LeftButton) menuPress = menuClick = false;
 	clickResumed = false;		// (a release lost in a switch to fullscreen: not this press's)
 	dotHeld = false;
 	blDrag = BLD_NONE;
@@ -117,7 +117,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 				} else if (!netMayPoint() && osdWatch.holds(QPointF(at) * widgetDpr(this))) {
 					watchGrab(at);
 				} else if (menuPoint(at, BMP_MOVE)) {
-					menuPress = true;	// started by the release
+					menuPress = menuClick = true;	// started by the release
 				} else {
 					netPenPress(at);		// netplay: a stroke, if this side may draw
 					blArm(QPoint(ev->xGlobalX, ev->xGlobalY));	// a drag from here moves the window
@@ -145,10 +145,10 @@ void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
 		clickResumed = true;
 		return;
 	}
-	// on the file menu, and the first click has started a file: not the picture's double click
-	if ((ev->button() == Qt::LeftButton) && menuPress) {
+	// the second press on the file menu; if the first click closed the menu, this one does nothing
+	if ((ev->button() == Qt::LeftButton) && menuClick) {
 		if (bootmenu_on()) mousePressEvent(ev);
-		else clickResumed = true;
+		else menuPress = true;		// (nor does its release)
 		return;
 	}
 	if ((ev->button() == Qt::LeftButton) && !pressTaken && mouseGesture(XMG_DBLCLICK, ev->modifiers(), QPoint(ev->xEventX, ev->xEventY))) return;
@@ -163,12 +163,13 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	}
 	// netplay: a stroke ends; one drawn by a drag takes no mouse
 	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
-	if (clickResumed) {
-		clickResumed = false;
+	if (menuPress && (ev->button() == Qt::LeftButton)) {
+		menuPress = false;
+		menuPoint(QPointF(ev->xEventX, ev->xEventY), BMP_CLICK);
 		return;
 	}
-	if (menuPress && (ev->button() == Qt::LeftButton)) {
-		menuPoint(QPointF(ev->xEventX, ev->xEventY), BMP_CLICK);
+	if (clickResumed) {
+		clickResumed = false;
 		return;
 	}
 	if (conf.emu.pause) return;
@@ -199,6 +200,7 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 
 void MainWin::wheelEvent(QWheelEvent* ev) {
 	Computer* comp = conf.zx;
+	const int turn = menuWheel + ev->angleDelta().y();
 	if (osdLog.isDown()) {
 		osdLog.wheel(ev->angleDelta().y());
 	} else if (comp->flgDBG) {
@@ -206,8 +208,8 @@ void MainWin::wheelEvent(QWheelEvent* ev) {
 	} else if (grabMice) {
 		if (comp->mouse->hasWheel)
 			x_mouse_press(comp, (ev->yDelta < 0) ? XM_WHEELDN : XM_WHEELUP, 0);
-	} else if (!ev->modifiers() && menuPoint(ev->position(), BMP_WHEEL, -(menuWheel + ev->angleDelta().y()) / 120)) {
-		menuWheel = (menuWheel + ev->angleDelta().y()) % 120;
+	} else if (!ev->modifiers() && menuPoint(ev->position(), BMP_WHEEL, -turn / 120)) {
+		menuWheel = turn % 120;
 	} else if (!mouseGesture(mouse_wheel_act(ev->angleDelta()), ev->modifiers(), ev->position().toPoint())) {
 		ev->ignore();
 	}

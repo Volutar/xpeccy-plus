@@ -55,7 +55,8 @@ static const char* const bmSign[] = {"55255", "65644", "74647", "34443", "34443"
 #define BM_COL		(8 * BM_LETTER + 12)
 #define BM_ROWS		14		// at most
 #define BM_COLS		4		// seen at once
-#define BM_TOP		19		// the list, under the title
+#define BM_LINE		14		// the line under the title
+#define BM_TOP		19		// the list
 #define BM_PREV		22		// the signs of more columns, from the right side
 #define BM_NEXT		14
 #define BM_SLIDE	7		// frames the cursor takes to the next file
@@ -286,8 +287,6 @@ static bool bm_look(Computer* comp) {
 
 // THE PICTURE
 
-static bmLook bm_now(Computer*);
-
 static bmRgb bm_mix(bmRgb a, bmRgb b, double k) {
 	return {(int)lround(a.r + (b.r - a.r) * k), (int)lround(a.g + (b.g - a.g) * k), (int)lround(a.b + (b.b - a.b) * k)};
 }
@@ -397,7 +396,7 @@ static void bm_draw(const bmLook& l) {
 	cv.x0 = x + 4;
 	cv.x1 = x + w - 4;
 	for (int i = x + 5; i < x + w - 5; i++)
-		cv.put(i, y + 14, bm_mix(panel, edge, 0.45));
+		cv.put(i, y + BM_LINE, bm_mix(panel, edge, 0.45));
 	cv.sign(x + w - 3 - BM_SIGN_W, y + ht - 8, edge);
 	cv.text(x + 10, y + 4, bm.title, (w - 14) / BM_LETTER, edge);
 	if (l.first > 0) cv.text(x + w - BM_PREV, y + 4, "<", 1, edge);
@@ -507,14 +506,15 @@ bool bootmenu_point(Computer* comp, int x, int y, int act, int steps) {
 	if (!bm.comp) return false;
 	emu_lock();
 	bool on = false;
+	int w = 0;
 	if ((bm.comp == comp) && bm_allowed(comp)) {
 		const bmLook l = bm_now(comp);
 		x -= l.x;
-		y = y / l.k - l.y;
-		on = (x >= 0) && (x < l.w) && (y >= 0) && (y < l.h);
+		y -= l.y;
+		w = l.w;
+		on = (x >= 0) && (x < w) && (y >= 0) && (y < l.h);
 	}
 	if (on && !bm.done) {
-		const int w = bm.cols * BM_COL + 8;
 		const int col = (x - 4) / BM_COL, row = (y - BM_TOP) / BM_ROW;
 		int at = -1;
 		if ((x >= 4) && (col < bm.cols) && (y >= BM_TOP) && (row < bm.rows)) at = (bm.first + col) * bm.rows + row;
@@ -524,8 +524,8 @@ bool bootmenu_point(Computer* comp, int x, int y, int act, int steps) {
 		} else if (at >= 0) {
 			if (at != bm.cur) bm_go(at);
 			if (act == BMP_CLICK) bm.done = BM_PICK;
-		} else if ((act == BMP_CLICK) && (y < BM_TOP - 4)) {
-			if (x >= w - (BM_PREV + BM_NEXT - BM_LETTER + 1) / 2) bm_scroll(1);
+		} else if ((act == BMP_CLICK) && (y <= BM_LINE)) {
+			if (x >= w - BM_NEXT - 1) bm_scroll(1);
 			else if (x >= w - BM_PREV - 4) bm_scroll(-1);
 		}
 	}

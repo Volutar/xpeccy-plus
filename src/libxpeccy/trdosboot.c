@@ -143,8 +143,8 @@ static int tdb_is_magic(const TRFile* f) {
 	return (f->ext == 'C') && (f->name[0] == '@') && (f->slen == 0xc0);
 }
 
-// The disk's one BASIC program that can be run by its name. 0: none or more, or where there can be
-// a menu (menu 1), Magic's memory beside it, which nothing else starts
+// The disk's one BASIC program that can be run by its name. 0: none or more. menu: also 0 with
+// Magic's memory on the disk, which only the menu can start
 static int tdb_only_program(Floppy* flp, unsigned char* name, int menu) {
 	TRFile cat[128];
 	int cnt = diskGetTRCatalog(flp, cat);

@@ -47,6 +47,7 @@
   code files alone: 2: ok
   left with none: 0: ok
   one program: no menu: 1: ok
+    with code files, no menu: 2: ok
   B@: held, listed: 2: ok
   @B: held, listed: 2: ok
   +B: held, listed: 2: ok
@@ -116,6 +117,7 @@
   code files alone: 2: ok
   left with none: 0: ok
   one program: no menu: 1: ok
+    with code files, no menu: 2: ok
   B@: held, listed: 2: ok
   @B: held, listed: 2: ok
   +B: held, listed: 2: ok

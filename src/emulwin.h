@@ -435,7 +435,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int menusOpen = 0;		// menus of this window up, submenus counted (PR_MENU)
 		bool menuPick = false;		// the UI port picks an item: its aboutToShow opens nothing
 		bool clickResumed = false;	// the button down took the pause off: its release is not the machine's
-		bool menuPress = false;		// ...or was on the file menu: so is its release
+		bool menuPress = false;		// the left button went down on the file menu, and is down
+		bool menuClick = false;		// the last left press was there
 		int menuWheel = 0;		// the wheel's turn over it, less than a step
 		bool pressTaken = false;	// ...or ended a view: no gesture starts with it
 		QPoint gestureAt;		// where the gesture being done was clicked
