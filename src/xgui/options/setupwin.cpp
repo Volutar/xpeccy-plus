@@ -1247,6 +1247,7 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 		connect(btn, &QPushButton::clicked, this, [this]() {
 			emit s_padwin();	// returns when the window is closed
 			padSummary();
+			joyRows(false);
 		});
 		grd->addWidget(btn, 2, 0, 1, 2, Qt::AlignLeft);
 		// a row of its own, so the players' column keeps its width
@@ -1964,7 +1965,7 @@ void SetupWin::fillPages() {
 	ratWheel->setChecked(comp->mouse->hasWheel);
 	cbSwapButtons->setChecked(comp->mouse->swapButtons);
 	sldSensitivity->setValue(comp->mouse->sensitivity * 1000.0f);
-	joyBox->setCurrentIndex((comp->joy->type != XJ_KEMPSTON) ? MAC_JOY_NONE : comp->joy->extbuttons ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON);
+	joyRows(true);
 	padSummary();
 	cbPadFiles->setChecked(conf.gpctrl->gameOn);
 // flp
@@ -2341,8 +2342,11 @@ void SetupWin::applyMachine() {
 	comp->mouse->enable = own ? (nxMouseOn->isChecked() ? 1 : 0) : mouseBox->currentIndex();
 	if (!own) {
 		comp->mouse->hasWheel = ratWheel->isChecked() ? 1 : 0;
-		comp->joy->type = (joyBox->currentIndex() != MAC_JOY_NONE) ? XJ_KEMPSTON : XJ_NONE;
-		comp->joy->extbuttons = ((joyBox->currentIndex() == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
+		// a player's pick in Gamepads may have switched one on since the rows were filled
+		const int joy = joyBox->currentIndex();
+		const int joy2 = joy2Box->currentIndex();
+		xm_joy_set(comp, (joy == joyShown[0]) ? xm_joy_of(comp) : joy, (joy2 == joyShown[1]) ? xm_joy2_of(comp) : joy2);
+		joyRows(true);
 	}
 // flp
 	if (!own) {
@@ -3170,7 +3174,9 @@ void SetupWin::buildDevices() {
 
 	grid = devGroup(cols, 1, 0, ":/images/joystick.png", tr("Input"));
 	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit"));
-	devRow(grid, tr("Joystick"), joyBox, NULL, NULL);
+	devRow(grid, tr("Joystick 1"), joyBox, NULL, NULL);
+	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit (port 55)") << tr("Kempston 8-bit (port 55)"));
+	devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
@@ -3752,6 +3758,9 @@ void SetupWin::showDevRows() {
 	// ALF reads its two joysticks its own way, on #1F and #FE
 	joyBox->setEnabled(hw != HW_ALF);
 	joyBox->setToolTip((hw == HW_ALF) ? fixed : QString());
+	const bool two = hw_takes_joy2(conf.zx->hw);
+	joy2Box->setEnabled(two);
+	joy2Box->setToolTip((hw == HW_ALF) ? fixed : two ? QString() : tr("This board uses port 55 itself"));
 	QStandardItemModel* joys = qobject_cast<QStandardItemModel*>(joyBox->model());
 	if (joys) {
 		bool k8 = hw_kempston8(conf.zx->hw);
@@ -4372,6 +4381,16 @@ void SetupWin::palRestore() {
 		emit s_palette();
 	}
 	palButtons();
+}
+
+// the joysticks the machine has; all: rows the user changed too
+void SetupWin::joyRows(bool all) {
+	QComboBox* box[2] = {joyBox, joy2Box};
+	const int now[2] = {xm_joy_of(conf.zx), xm_joy2_of(conf.zx)};
+	for (int i = 0; i < 2; i++) {
+		if (all || (box[i]->currentIndex() == joyShown[i])) box[i]->setCurrentIndex(now[i]);
+		joyShown[i] = now[i];
+	}
 }
 
 // what each player's pad is and what it stands for, as the window has it

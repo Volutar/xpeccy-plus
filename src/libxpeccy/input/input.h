@@ -24,7 +24,8 @@ enum {
 	XJ_NONE = 0,
 	XJ_KEMPSTON,
 	XJ_SINCLAIR_R,
-	XJ_SINCLAIR_L
+	XJ_SINCLAIR_L,
+	XJ_KEMPSTON2		// on #37
 };
 
 enum {
@@ -228,6 +229,11 @@ typedef struct {
 	int type;
 	int state;
 } Joystick;
+
+// a Kempston's lines wired: d0..d4, all eight with the extra buttons
+static inline int joy_lines(const Joystick* joy) {
+	return joy->extbuttons ? 0xff : 0x1f;
+}
 
 typedef struct {
 	char key;

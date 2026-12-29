@@ -149,6 +149,8 @@ libxpeccy as a static library and the benches in `core/` against it, into
 - **thread** - `xStdThread` (`src/xcore/xthread.h`), which starts every thread of ours: each runs once,
   also when it ends before `detach()`, and what it is given is freed. Its `sources` case fails
   on a `std::thread` or `std::async` in `src/`: MinGW breaks both at a thread's end.
+- **joy** - the second Kempston, on #37: what each machine reads there with one fitted and with
+  none, beside the first on #1F, in TR-DOS, and the boards that take none.
 - **pok** - the `.pok` reader over the hand-made files in `core/pok/files` (line ends,
   padding, every way a trainer goes bad), then pokes going in and out of a 16K, a 48K and
   a 128K: the original check, a page poked while another is paged in, undo, a rollback.

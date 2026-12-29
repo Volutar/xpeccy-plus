@@ -279,6 +279,8 @@ class SetupWin : public QDialog {
 		QComboBox* dosRomBox;
 		QToolButton* dosRomBtn;
 		QComboBox* joyBox;
+		QComboBox* joy2Box;
+		int joyShown[2];	// the machine's as last seen here: a row still at it was not touched
 		QComboBox* mouseBox;
 		QLabel* tapeSum;
 		QLabel* sdSum;
@@ -413,6 +415,7 @@ class SetupWin : public QDialog {
 		void delMachine();
 
 		void padSummary();
+		void joyRows(bool all);
 
 
 

@@ -603,7 +603,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void fillPadMenu();
 		bool padGameEdited();
 		void padSaid(int slot, const char* what, const QString& name);
-		int padK8 = -1;		// the joystick rows last seen: 1 an 8-button Kempston's, 2 the Next's, 0 any other's
+		int padK8 = -1;		// the joystick rows last seen: 1 an 8-button Kempston's, 2 the Next's, 0 any other's; +4 if Kempston 2 is not offered, +8 if it has 8 buttons
 		void showMedia(const QString&, int src);
 		bool shaderUsed();
 

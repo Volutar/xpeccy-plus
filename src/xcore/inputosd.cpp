@@ -32,7 +32,11 @@ static void iosd_host(Computer* comp, InState* st) {
 		st->joy = joy->state & XJ_ALL;
 	} else if (joy->type == XJ_KEMPSTON) {
 		st->joyLive = 1;
-		st->joy = joy->state & (joy->extbuttons ? 0xff : 0x1f);
+		st->joy = joy->state & joy_lines(joy);
+	}
+	if (comp->joyb->type == XJ_KEMPSTON2) {
+		st->joyLive = 1;
+		if (!st->joy) st->joy = comp->joyb->state & joy_lines(comp->joyb);	// one is drawn, as in iview_state()
 	}
 	Mouse* mou = comp->mouse;
 	if (mou->enable) {
@@ -54,6 +58,7 @@ int iosd_state(Computer* comp, InState* st) {
 		iosd_host(comp, st);
 	}
 	st->next = (comp->hw->id == HW_ZXNEXT);
-	st->ext = (comp->joy->type == XJ_KEMPSTON) && comp->joy->extbuttons;
+	st->ext = ((comp->joy->type == XJ_KEMPSTON) && comp->joy->extbuttons)
+		|| ((comp->joyb->type == XJ_KEMPSTON2) && comp->joyb->extbuttons);
 	return 1;
 }

@@ -43,7 +43,7 @@ target_include_directories(xpeccycore PUBLIC ${XLIB} ${ZLIB_INCLUDE_DIR})
 target_compile_definitions(xpeccycore PUBLIC ${XENDIAN})
 target_link_libraries(xpeccycore PUBLIC ${ZLIB_LIBRARY} Threads::Threads)
 
-set(BENCHES tsconf baseconf divmmc tape pok zxnext kbd brk dsk gs beeper phoenix smuc nmi power fdtrap basictype snapbeta snow tsuline savefail tdboot)
+set(BENCHES tsconf baseconf divmmc tape pok zxnext kbd brk dsk gs beeper phoenix smuc joy nmi power fdtrap basictype snapbeta snow tsuline savefail tdboot)
 foreach(BENCH ${BENCHES})
 	add_executable(${BENCH}-bench core/${BENCH}/main.c)
 	target_link_libraries(${BENCH}-bench xpeccycore)

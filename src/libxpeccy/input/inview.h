@@ -21,7 +21,7 @@ typedef struct {
 	unsigned char keys[8];	// half-rows in kbd->map order (A15 first), a set bit is a key down
 	unsigned joyLive:1;	// the program reads the kempston (or the machine has one)
 	unsigned mouseLive:1;	// ...and the mouse
-	unsigned ext:1;		// the kempston has eight buttons
+	unsigned ext:1;		// a kempston has eight buttons
 	unsigned next:1;	// a ZX Spectrum Next's pad: twelve lines
 	unsigned short joy;	// XJ_* as read: R L D U F, buttons 2-4, the Next's Y Z X MODE
 	unsigned char mbtn;	// IVM_*
@@ -35,6 +35,8 @@ typedef struct {
 	InState s;		// as last read; the live flags are worked out from the frames below
 	int keyFrm[8];		// frame each half-row was last known on
 	int joyFrm;
+	unsigned char joyb;	// the second Kempston, as read
+	int joybFrm;
 	int joyHiFrm;		// the Next's NR B2, with the lines port 1F does not have
 	int mouseFrm;
 } InView;

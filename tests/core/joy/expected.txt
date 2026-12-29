@@ -1,0 +1,75 @@
+== ports
+ZX48: takes a second one: ok
+ZX48: not fitted, a contact held: #37 as it was: ok
+ZX48: #37 reads every contact: ok
+ZX48: 8-bit: Fire 2..4 on d5..d7: ok
+ZX48: #1F and #37 apart: ok
+ZX48: TR-DOS: #37 is not the joystick's: ok
+ZX128: takes a second one: ok
+ZX128: not fitted, a contact held: #37 as it was: ok
+ZX128: #37 reads every contact: ok
+ZX128: 8-bit: Fire 2..4 on d5..d7: ok
+ZX128: #1F and #37 apart: ok
+ZX128: TR-DOS: #37 is not the joystick's: ok
+Plus2A: takes a second one: ok
+Plus2A: not fitted, a contact held: #37 as it was: ok
+Plus2A: #37 reads every contact: ok
+Plus2A: 8-bit: Fire 2..4 on d5..d7: ok
+Plus2A: #1F and #37 apart: ok
+Plus3: takes a second one: ok
+Plus3: not fitted, a contact held: #37 as it was: ok
+Plus3: #37 reads every contact: ok
+Plus3: 8-bit: Fire 2..4 on d5..d7: ok
+Plus3: #1F and #37 apart: ok
+Pentagon: takes a second one: ok
+Pentagon: not fitted, a contact held: #37 as it was: ok
+Pentagon: #37 reads every contact: ok
+Pentagon: 8-bit: Fire 2..4 on d5..d7: ok
+Pentagon: #1F and #37 apart: ok
+Pentagon: TR-DOS: #37 is not the joystick's: ok
+Pentagon1024SL: takes a second one: ok
+Pentagon1024SL: not fitted, a contact held: #37 as it was: ok
+Pentagon1024SL: #37 reads every contact: ok
+Pentagon1024SL: 8-bit: Fire 2..4 on d5..d7: ok
+Pentagon1024SL: #1F and #37 apart: ok
+Pentagon1024SL: TR-DOS: #37 is not the joystick's: ok
+Scorpion: takes a second one: ok
+Scorpion: not fitted, a contact held: #37 as it was: ok
+Scorpion: #37 reads every contact: ok
+Scorpion: 8-bit: Fire 2..4 on d5..d7: ok
+Scorpion: #1F and #37 apart: ok
+Scorpion: TR-DOS: #37 is not the joystick's: ok
+ScorpionTP: takes a second one: ok
+ScorpionTP: not fitted, a contact held: #37 as it was: ok
+ScorpionTP: #37 reads every contact: ok
+ScorpionTP: 8-bit: Fire 2..4 on d5..d7: ok
+ScorpionTP: #1F and #37 apart: ok
+ScorpionTP: TR-DOS: #37 is not the joystick's: ok
+ATM2: takes a second one: ok
+ATM2: not fitted, a contact held: #37 as it was: ok
+ATM2: #37 reads every contact: ok
+ATM2: 8-bit: Fire 2..4 on d5..d7: ok
+ATM2: #1F and #37 apart: ok
+ATM2: TR-DOS: #37 is not the joystick's: ok
+Baseconf: takes a second one: ok
+Baseconf: not fitted, a contact held: #37 as it was: ok
+Baseconf: #37 reads every contact: ok
+Baseconf: 8-bit: Fire 2..4 on d5..d7: ok
+Baseconf: #1F and #37 apart: ok
+Baseconf: TR-DOS: #37 is not the joystick's: ok
+TSConf: takes a second one: ok
+TSConf: not fitted, a contact held: #37 as it was: ok
+TSConf: #37 reads every contact: ok
+TSConf: 8-bit: Fire 2..4 on d5..d7: ok
+TSConf: #1F and #37 apart: ok
+TSConf: TR-DOS: #37 is not the joystick's: ok
+Robik: takes a second one: ok
+Robik: not fitted, a contact held: #37 as it was: ok
+Robik: #37 reads every contact: ok
+Robik: 8-bit: Fire 2..4 on d5..d7: ok
+Robik: #1F and #37 apart: ok
+Phoenix: has no place for it: ok
+Profi3: has no place for it: ok
+Profi: has no place for it: ok
+ALF: has no place for it: ok
+ZXNext: has no place for it: ok
