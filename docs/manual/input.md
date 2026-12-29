@@ -365,17 +365,18 @@ set it to D-input.
 
 | Joystick | Up, down, left, right, fire |
 |---|---|
-| **Kempston** | the Kempston interface: the first one, **Port 31**, or the second, **Port 55**, picked in the list beside it |
+| **Kempston** | the Kempston interface on **Port 31**, or the second one on **Port 55**, picked in the list beside it |
 | **Sinclair / Interface II** | keys 9, 8, 6, 7, 0 |
 | **Sinclair port 2 (left)** | keys 4, 3, 1, 2, 5 |
 | **Cursor/Protek/AGF** | keys 7, 6, 5, 8, 0 |
 | **QAOP** | keys Q, A, O, P, and Space or M for fire, picked in the list beside it |
 | **Custom** | keys you choose (Q, A, O, P and Space by default), shown after the name |
 
-Picking **Kempston** switches on the machine's joystick at that port if it is off. It switches on
-the 5-bit one; for the 8-bit one, open **Options > Machine**. In a [netplay](netplay.md) session,
-only the host's pick does this, for everyone. The rows **Fire 2** to **Fire 4** are shown only for
-**Kempston**, when the machine's joystick at that port is the 8-bit one.
+Picking **Kempston** switches on the machine's joystick on the chosen port if it is off. It
+switches on the 5-bit one; for the 8-bit one, open **Options > Machine**. In a
+[netplay](netplay.md) session, only the host's pick does this, for everyone. The rows **Fire 2** to
+**Fire 4** are shown only for **Kempston**, when the machine's joystick on that port is the 8-bit
+one.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```
@@ -487,10 +488,11 @@ Esc, or closing the question undoes the change.
 ```
 
 **Input > Gamepads** also lists the joysticks for player 1, with the device in use above
-them, so you can switch from Kempston to Sinclair mid-game without opening the window. Below
-them, **Saved presets** lists the same files as **Load...**, and **Reset to defaults** goes
-back to the joystick's defaults. The **Input** page of **Options** shows what each player
-has, with a **Gamepads...** button that opens the window.
+them, so you can switch from Kempston to Sinclair mid-game without opening the window.
+**Kempston 2 (port 55)** there is **Kempston** on **Port 55** in the window. Below them,
+**Saved presets** lists the same files as **Load...**, and **Reset to defaults** goes back to the
+joystick's defaults. The **Input** page of **Options** shows what each player has, with a
+**Gamepads...** button that opens the window.
 
 ## Mouse
 
