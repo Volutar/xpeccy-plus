@@ -2,6 +2,8 @@
 
 #include "download.h"
 
+#include <new>
+
 #include <QDir>
 #include <QFile>
 #include <QUrl>
@@ -210,7 +212,16 @@ struct dlTransfer {
 				t->tooLarge();
 				return 0;
 			}
-			t->mem->append(data, (int)len);
+			// no exception may go through libcurl; a 32-bit program has little room in one piece
+			try {
+				curl_off_t whole = 0;
+				if (t->mem->isEmpty() && (t->api->easy_getinfo(t->h, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &whole) == CURLE_OK)
+					&& (whole > 0) && (whole <= t->limit)) t->mem->reserve((int)whole);
+				t->mem->append(data, (int)len);
+			} catch (const std::bad_alloc&) {
+				t->writeErr = "There is not enough memory for the file";
+				return 0;
+			}
 		}
 		return len;
 	}
@@ -262,6 +273,13 @@ dlStatus xDownload::status() const {
 QByteArray xDownload::data() const {
 	std::lock_guard<std::mutex> grd(lock);
 	return mem;
+}
+
+QByteArray xDownload::take() {
+	std::lock_guard<std::mutex> grd(lock);
+	QByteArray res;
+	res.swap(mem);
+	return res;
 }
 
 void xDownload::progress(qint64 done, qint64 total) {

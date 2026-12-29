@@ -39,7 +39,7 @@ struct xLibAsk {
 // requests for a file opened and, if they are shown, for the picked program's screens. Once a
 // week, as the window opens, it asks our GitHub if there is a newer list.
 // The other source is ZXArt (xcore/zxart.h): what was added to its list since is asked for once a
-// day, all of it by a click, and a program's files as it is picked.
+// day, all of it by a click, and a program's files and what is said of it as it is picked.
 class xLibWin : public QDialog {
 	public:
 		xLibWin(QWidget* = NULL);
@@ -86,9 +86,11 @@ class xLibWin : public QDialog {
 		int artShown;			// the one whose files the tree has as the site gave them
 		zxartFeed feed;			// ZXArt's list
 		QTimer feedTick;		// looks at it while it is on
+		QElapsedTimer feedAt;		// started: the second click of two does not cancel it
 		bool feedAsked;			// by a click: what comes of it is said
 		QString artLate;		// the error it ended with
 		bool sized = false;		// the columns have their widths
+		int byWidth[LIB_SOURCES] = {};	// the publisher's as the user left it; 0: not yet
 		bool held = false;		// back from a screen: the key that closed it may be held still
 		QElapsedTimer backAt;		// ...and the click may be a double one
 		bool why;			// the line says why a file cannot be downloaded
@@ -135,6 +137,7 @@ class xLibWin : public QDialog {
 		void endNews(const QString& text, bool bad);
 		void feedStart(int what, bool click);
 		void feedLook();
+		void feedStop();
 		void showGet();
 		void search();
 		void usable(bool on);
@@ -146,7 +149,7 @@ class xLibWin : public QDialog {
 		void artGot(int id, const dlStatus& st);
 		void artLook();
 		void toldFetch();
-		void toldGot(int id, const zxartAbout& told);
+		void toldEnd(int id, bool canceled);
 		void showAbout(const QString& text);
 		void artKeep(int id);
 		void showOpen();

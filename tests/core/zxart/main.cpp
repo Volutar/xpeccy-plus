@@ -195,6 +195,20 @@ static void files() {
 	std::string story;
 	check("the authors' own words", zxart_story("{\"description\":\"a <b\\r\\nc\\r\\n\\r\\n d\",\"htmlDescription\":false}", &story, &err) && (story == "a <b c\nd"));
 	check("...cut", zxart_story("{\"description\":\"" + std::string(500, 'a') + " " + std::string(5000, 'b') + "\"}", &story, &err) && (story == std::string(500, 'a') + "..."));
+	auto html = [&err](const std::string& body) {
+		std::string got;
+		return zxart_story("{\"description\":\"" + body + "\",\"htmlDescription\":true}", &got, &err) ? got : "bad: " + err;
+	};
+	std::string word;
+	for (int i = 0; i < 60; i++) word += "<p style='margin: 0cm 0cm 10pt; line-height: 115%'><span lang='EN-US' style='font-size: 12pt'>Word here.</span></p>";
+	check("no piece of a tag", html(word).find('<') == std::string::npos);
+	check("blocks, cells, a style", html("Intro<p>First<P>Second<ul><li>a<li>b</ul><table><tr><td>Code</td><td>nik</td></tr></table><style>p {x}</style>, 1 < 2")
+		== "Intro\nFirst\nSecond\na\nb\nCode nik\n, 1 < 2");
+	check("entities", html("&laquo;x&raquo; it&rsquo;s &#39;y&#x27; &#8212; &amp;lt; &#0; &#xd800; &what; a&b") == "\xc2\xab" "x\xc2\xbb it\xe2\x80\x99s 'y' \xe2\x80\x94 &lt; &#0; &#xd800; &what; a&b");
+	std::string smile = "x";
+	for (int i = 0; i < 400; i++) smile += "\xf0\x9f\x98\x80";
+	check("no half of a character", html(smile).substr(html(smile).size() - 7) == "\xf0\x9f\x98\x80...");
+	check("a name inside a word", zxart_details("{\"h1\":\"Annihilation by nik-o\",\"authors\":[{\"title\":\"Ann\"},{\"title\":\"nik-o\"}]}", &told, &err) && (told.text == "Annihilation by nik-o\nBy Ann"));
 	check("no list of releases", !zxart_files("{\"releases\":7}", opens, &got, &err) && !zxart_files("<p>", opens, &got, &err) && !err.empty());
 	check("bad paths", zxart_url("/zxart/12x/a").empty() && zxart_url("/zxart//a").empty() && zxart_url("/zxart/12").empty() && zxart_url("/pub/a").empty());
 }

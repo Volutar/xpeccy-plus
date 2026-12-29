@@ -622,7 +622,7 @@ static void app_vars() {
 	word("app.autorun", "GENERAL autorun", "Mount or run a tape or disk you open", autorun_name, CV_IO(conf.autorun));
 	yn("app.savepaths", "GENERAL savepaths", "Remember tapes and disks", CV_IO(conf.storePaths));
 	word("library.source", "DEBUGA library.source", "Where the Online Library searches", library_name, CV_IO(conf.dbg.libsrc), CVA_LIBRARY);
-	yn("library.screens", "DEBUGA library.screens", "Loading screens in the Online Library", CV_IO(conf.dbg.libscr), CVA_LIBRARY);
+	yn("library.screens", "DEBUGA library.screens", "Screens in the Online Library", CV_IO(conf.dbg.libscr), CVA_LIBRARY);
 	yn("media.autosave", "GENERAL savemedia", "Save changed disks and tapes automatically", CV_IO(conf.mediaSave));
 	yn("cheats.offer", "GENERAL cheats.offer", "Offer cheats for the games Xpeccy+ knows", CV_IO(conf.cheatOffer));
 	yn("app.exit.confirm", "GENERAL exit.confirm", "Confirm exit", CV_IO(conf.confexit));

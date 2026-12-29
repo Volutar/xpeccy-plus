@@ -70,12 +70,20 @@ static QString lib_fit(const QString& text, const QFontMetrics& fm, const QSize&
 	auto fits = [&](const QString& txt) {
 		return fm.boundingRect(QRect(0, 0, room.width(), 10000), Qt::AlignLeft | Qt::TextWordWrap, txt).height() <= room.height();
 	};
-	QString res = text;
-	for (int end = text.size(); !fits(res) && (end > 0);) {
-		while ((--end > 0) && !text.at(end).isSpace()) {}
-		res = text.left(end) + "...";
+	if (fits(text)) return text;
+	int least = 0, most = text.size() - 1;
+	while (least < most) {
+		const int half = (least + most + 1) / 2;
+		if (fits(text.left(half) + "...")) least = half;
+		else most = half - 1;
 	}
-	return res;
+	while ((least > 0) && !text.at(least).isSpace()) least--;
+	return text.left(least) + "...";
+}
+
+// the height of LIB_SIDE_LINES lines, as they are laid out
+static int lib_lines(const QFontMetrics& fm) {
+	return fm.boundingRect(QRect(0, 0, 1000, 10000), Qt::AlignLeft | Qt::TextWordWrap, QString("X\n").repeated(LIB_SIDE_LINES - 1) + "X").height();
 }
 
 // for zxart_files()
@@ -284,7 +292,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	addShot();
 	const QSize shot = labScr[0].lab->size();
 	side->setFixedWidth(shot.width());
-	side->setMinimumHeight(shot.height() + 2 * LIB_SIDE_GAP + panFlip->sizeHint().height() + LIB_SIDE_LINES * labEntry->fontMetrics().lineSpacing());
+	side->setMinimumHeight(shot.height() + 2 * LIB_SIDE_GAP + panFlip->sizeHint().height() + lib_lines(labEntry->fontMetrics()));
 
 	tree = new QTreeWidget;
 	tree->setObjectName("libFiles");
@@ -312,6 +320,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 	btnNews->setObjectName("libUpdate");
 	btnAgain = new QPushButton;
 	btnAgain->setObjectName("libAgain");
+	for (QPushButton* btn : {btnNews, btnAgain}) btn->setFocusPolicy(Qt::TabFocus);	// gray after a click, it would hand the focus on
 	btnPage = new QPushButton("Web Page");
 	btnPage->setObjectName("libPage");
 	btnPage->setToolTip("Open the program's page in the browser");
@@ -370,7 +379,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 
 	connect(boxSource, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &xLibWin::setSource);
 	connect(btnGet, &QPushButton::clicked, this, [this]() {
-		if (feed.state().on) feed.stop();
+		if (feed.state().on) feedStop();
 		else feedStart(zxartFeed::MORE, true);
 	});
 	connect(find, &QLineEdit::textChanged, this, &xLibWin::search);
@@ -411,7 +420,7 @@ xLibWin::xLibWin(QWidget* p) : QDialog(p), feed(library_zxart().toStdString(), (
 		else askNews(true);
 	});
 	connect(btnAgain, &QPushButton::clicked, this, [this]() {
-		if (feed.state().on) feed.stop();
+		if (feed.state().on) feedStop();
 		else feedStart(zxartFeed::AGAIN, true);
 	});
 	connect(btnOpen, &QPushButton::clicked, this, [this]() {
@@ -431,7 +440,8 @@ void xLibWin::say(const QString& text) {
 
 // ZXArt's has the room of two columns less
 void xLibWin::columnBy() {
-	view->header()->resizeSection(LC_PUBLISHER, view->fontMetrics().horizontalAdvance(art() ? "ZOSYA entertainment, Electric Dreams" : "Electric Dreams Ltd") + 14);
+	const char* text = art() ? "ZOSYA entertainment, Electric Dreams" : "Electric Dreams Ltd";
+	view->header()->resizeSection(LC_PUBLISHER, byWidth[src] ? byWidth[src] : view->fontMetrics().horizontalAdvance(text) + 14);
 }
 
 // The widths, on the first show: only then do the headers keep them
@@ -504,6 +514,7 @@ void xLibWin::replace(zxdbList&& got) {
 void xLibWin::setSource(int num) {
 	if ((num < 0) || (num >= LIB_SOURCES) || (num == src)) return;
 	if (loading) dl.cancel();
+	if (sized) byWidth[src] = view->header()->sectionSize(LC_PUBLISHER);
 	artOpen = 0;
 	askScr.wait.stop();
 	askArt.wait.stop();
@@ -554,6 +565,7 @@ void xLibWin::enter() {
 	} else {
 		showScreens();
 		artLook();
+		toldFetch();
 	}
 	askNews(false);
 }
@@ -579,9 +591,14 @@ void xLibWin::feedStart(int what, bool click) {
 	feedAsked = click;
 	conf.dbg.artnext = QDateTime::currentSecsSinceEpoch() + LIB_DAY;
 	feed.start(what);
+	feedAt.start();
 	feedTick.start();
 	showDate();
 	showGet();
+}
+
+void xLibWin::feedStop() {
+	if (feedAt.elapsed() > QApplication::doubleClickInterval()) feed.stop();
 }
 
 void xLibWin::feedLook() {
@@ -618,8 +635,11 @@ void xLibWin::showNews() {
 	btnNews->setEnabled(!(art() ? st.on : asking));
 	btnNews->setToolTip(!art() ? "Check for a newer list" : zxart_is_part(list()) ? "Download the rest of the list" : "Ask the site for new programs");
 	btnAgain->setVisible(art() && !none && (whole || !zxart_is_part(list())));
-	btnAgain->setText(whole ? "Cancel" : "Download again");
-	btnAgain->setIcon(QIcon(whole ? ":/images/cancel.png" : ":/images/arrow-down.png"));
+	const QString text = whole ? "Cancel" : "Download again";
+	if (btnAgain->text() != text) {			// an icon set anew lays the window out again
+		btnAgain->setText(text);
+		btnAgain->setIcon(QIcon(whole ? ":/images/cancel.png" : ":/images/arrow-down.png"));
+	}
 	btnAgain->setEnabled(whole || !st.on);
 	btnAgain->setToolTip(whole ? QString() : "Download the whole list anew, about 4 minutes");
 }
@@ -879,12 +899,12 @@ int xLibWin::shotsShown() const {
 // As many screens as fit, then the text
 void xLibWin::placeSide() {
 	const int step = labScr[0].lab->height() + LIB_SIDE_GAP;
-	const int text = LIB_SIDE_LINES * labEntry->fontMetrics().lineSpacing();
+	const int text = lib_lines(labEntry->fontMetrics());
 	const int turn = panFlip->sizeHint().height() + LIB_SIDE_GAP;
 	const int room = side->height() - text;
 	shotFit = qMax(1, room / step);
 	if (shots.size() > shotFit) shotFit = qMax(1, (room - turn) / step);
-	shotAt = qBound(0, shotAt, (int)shots.size() - shotsShown());
+	shotAt = qBound(0, shotAt, qMax(0, (int)shots.size() - shotsShown()));
 	while ((int)labScr.size() < shotsShown()) addShot();
 	const bool on = conf.dbg.libscr;
 	int y = 0;
@@ -970,7 +990,6 @@ void xLibWin::fetchScreen() {
 		const bool same = shots.contains(want);
 		showScreens();
 		if (same && askScr.wait.isActive()) fetchScreen();	// the program's next one: at once
-		artLook();
 	});
 }
 
@@ -1068,35 +1087,40 @@ void xLibWin::artLook() {
 void xLibWin::toldFetch() {
 	const int id = art() ? pickedId() : 0;
 	if (!id || artUnknown() || artTold.count(id) || !isVisible() || !askTold.take(QString::number(id))) return;
+	askTold.wait.stop();
 	askTold.dl.toMemory(lib_str(zxart_details_url(id)), 30, ZXART_REL_MAX);
 	dl_follow(this, &askTold.dl, NULL, NULL, [this, id](const dlStatus& st) {
 		zxartAbout told;
 		std::string err = st.error.toStdString();
 		if ((st.state != DL_DONE) || !zxart_details(askTold.dl.data().toStdString(), &told, &err)) {
 			if (st.state != DL_CANCEL) xlog(XLG_NET, XLL_WARN, "zxart: program %i: %s", id, err.c_str());
-		} else if (told.more) {
-			askTold.dl.toMemory(lib_str(zxart_story_url(id)), 30, ZXART_REL_MAX);
-			dl_follow(this, &askTold.dl, NULL, NULL, [this, id, told](const dlStatus& got) {
-				zxartAbout all = told;
-				std::string story, bad;
-				if ((got.state == DL_DONE) && zxart_story(askTold.dl.data().toStdString(), &story, &bad) && !story.empty()) all.story = story;
-				toldGot(id, all);
-			});
-			return;
-		} else {
-			toldGot(id, told);
+			toldEnd(id, st.state == DL_CANCEL);
 			return;
 		}
-		askTold.path.clear();
-		if (id != pickedId()) toldFetch();	// it waited for this one
+		if (art() && (id == pickedId())) showAbout(lib_str(told.whole()));
+		if (!told.more) {
+			artTold[id] = told.whole();
+			toldEnd(id, false);
+			return;
+		}
+		askTold.dl.toMemory(lib_str(zxart_story_url(id)), 30, ZXART_REL_MAX);
+		dl_follow(this, &askTold.dl, NULL, NULL, [this, id, told](const dlStatus& got) {
+			zxartAbout all = told;
+			std::string story, bad;
+			if ((got.state == DL_DONE) && zxart_story(askTold.dl.data().toStdString(), &story, &bad)) {
+				if (!story.empty()) all.story = story;
+				artTold[id] = all.whole();		// else it is asked for again another time
+				if (art() && (id == pickedId())) showAbout(lib_str(artTold[id]));
+			}
+			toldEnd(id, got.state == DL_CANCEL);
+		});
 	});
 }
 
-void xLibWin::toldGot(int id, const zxartAbout& told) {
-	artTold[id] = told.whole();
+// another program may have waited for this one, or this one was left and picked again
+void xLibWin::toldEnd(int id, bool canceled) {
 	askTold.path.clear();
-	if (art() && (id == pickedId())) showAbout(lib_str(artTold[id]));
-	else toldFetch();
+	if (canceled || (id != pickedId())) toldFetch();
 }
 
 // a program opened opens with no network too
@@ -1152,7 +1176,7 @@ void xLibWin::downloaded(const dlStatus& st, const QString& path, int id) {
 		return;
 	}
 	QString err;
-	if (!library_put(path, dl.data(), &err)) {
+	if (!library_put(path, dl.take(), &err)) {
 		say(err);
 		return;
 	}
@@ -1203,7 +1227,8 @@ bool xLibWin::eventFilter(QObject* obj, QEvent* ev) {
 	} else if (ev->type() == QEvent::MouseButtonDblClick) {
 		for (const xShot& shot : labScr)
 			if ((obj == shot.lab) && lib_is_scr(shot.path) && !loading && !np_sync_refuse()) {
-				give(library_path(shot.path.toUtf8().constData()), art() ? pickedId() : 0);
+				const QString path = library_path(shot.path.toUtf8().constData());
+				if (library_kept(path)) give(path, art() ? pickedId() : 0);
 				return true;
 			}
 	}

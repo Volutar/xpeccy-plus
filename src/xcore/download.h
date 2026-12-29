@@ -34,6 +34,7 @@ class xDownload {
 		void cancel();
 		dlStatus status() const;
 		QByteArray data() const;	// toMemory, once DL_DONE
+		QByteArray take();		// ...and none of it kept here: a file may be large
 		std::string header;		// "Name: value" to send besides; not to be changed under a download
 	private:
 		friend struct dlTransfer;

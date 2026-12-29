@@ -49,8 +49,31 @@ static const struct {
 
 // ------------------------------------------------------------------ texts
 
+// "&amp;", "&laquo;", "&#39;", "&#x27;"; what is not known stays
 static void art_entities(QString* text) {
-	text->replace("&quot;", "\"").replace("&#039;", "'").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+	static const struct {const char* name; ushort code;} known[] = {
+		{"quot", '"'}, {"apos", '\''}, {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"nbsp", ' '}, {"copy", 0xa9}, {"laquo", 0xab}, {"raquo", 0xbb},
+		{"ndash", 0x2013}, {"mdash", 0x2014}, {"lsquo", 0x2018}, {"rsquo", 0x2019}, {"ldquo", 0x201c}, {"rdquo", 0x201d}, {"bdquo", 0x201e},
+		{"hellip", 0x2026},
+	};
+	if (!text->contains('&')) return;
+	QString res;
+	for (int i = 0; i < text->size(); i++) {
+		const int end = (text->at(i) == '&') ? (int)text->mid(i, 12).indexOf(';') : -1;
+		const QString name = (end > 1) ? text->mid(i + 1, end - 1) : QString();
+		uint code = 0;
+		if (name.startsWith("#x", Qt::CaseInsensitive)) code = name.mid(2).toUInt(NULL, 16);
+		else if (name.startsWith('#')) code = name.mid(1).toUInt();
+		else for (const auto& one : known) if (name == one.name) code = one.code;
+		if ((code < 32) || (code > 0x10ffff) || ((code >= 0xd800) && (code < 0xe000))) {
+			res += text->at(i);
+			continue;
+		}
+		if (code > 0xffff) res += QChar(QChar::highSurrogate(code));
+		res += (code > 0xffff) ? QChar(QChar::lowSurrogate(code)) : QChar((ushort)code);
+		i += end;
+	}
+	*text = res;
 }
 
 // one line of plain text, cut to a length
@@ -333,12 +356,38 @@ bool zxart_files(const std::string& json, bool (*opens)(const std::string& name)
 
 // ------------------------------------------------------------------ what is said of a program
 
+// the text of a page: no tags, an empty line where a block begins or ends
+static QString art_unhtml(const QString& from) {
+	static const QStringList blocks = {"p", "br", "li", "ul", "ol", "div", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6"};
+	QString res;
+	for (int i = 0; i < from.size();) {
+		int at = i + 1;
+		const bool close = (from.at(i) == '<') && (at < from.size()) && (from.at(at) == '/');
+		if (close) at++;
+		if ((from.at(i) != '<') || (at >= from.size()) || !(from.at(at).isLetter() || (from.at(at) == '!'))) {
+			res += from.at(i++);
+			continue;
+		}
+		int end = (int)from.indexOf('>', at);
+		if (end < 0) break;			// cut in the middle of a tag
+		QString name;
+		while ((at < end) && from.at(at).isLetterOrNumber()) name += from.at(at++).toLower();
+		if (blocks.contains(name)) res += "\n\n";
+		else if ((name == "td") || (name == "th")) res += ' ';
+		else if (!close && ((name == "style") || (name == "script"))) {
+			end = (int)from.indexOf("</" + name, end, Qt::CaseInsensitive) - 1;	// what is in them is no text
+			if (end < 0) break;
+		}
+		i = end + 1;
+	}
+	return res;
+}
+
 // paragraphs of plain text, a line each, cut at a word
 static std::string art_story(const QString& from, bool html) {
-	static const QRegularExpression block("<\\s*(br|/p|/li|/div|/h[1-6])\\b[^>]*>", QRegularExpression::CaseInsensitiveOption);
-	static const QRegularExpression tag("<[^>]*>"), gap("\\n\\s*\\n");
-	QString text = from.left(ZXART_STORY * 8);
-	if (html) text.replace(block, "\n\n").remove(tag);
+	static const QRegularExpression gap("\\n\\s*\\n");
+	QString text = from.left(ZXART_STORY * 200);
+	if (html) text = art_unhtml(text);
 	art_entities(&text);
 	text.remove('\r');
 	QStringList res;
@@ -350,8 +399,20 @@ static std::string art_story(const QString& from, bool html) {
 		if (!line.isEmpty()) res << line;
 	}
 	text = res.join('\n');
-	if (text.size() > ZXART_STORY) text = text.left(qMax(ZXART_STORY / 2, (int)text.lastIndexOf(' ', ZXART_STORY))) + "...";
+	if (text.size() > ZXART_STORY) {
+		text = text.left(qMax(ZXART_STORY / 2, (int)text.lastIndexOf(' ', ZXART_STORY)));
+		if (text.at(text.size() - 1).isHighSurrogate()) text.chop(1);
+		text += "...";
+	}
 	return text.toStdString();
+}
+
+// the name stands in the text as a word of its own
+static bool art_names_it(const QString& text, const QString& name) {
+	auto letter = [&text](int at) {return (at >= 0) && (at < text.size()) && text.at(at).isLetterOrNumber();};
+	for (int at = (int)text.indexOf(name); at >= 0; at = (int)text.indexOf(name, at + 1))
+		if (!letter(at - 1) && !letter(at + (int)name.size())) return true;
+	return false;
 }
 
 bool zxart_details(const std::string& json, zxartAbout* about, std::string* err) {
@@ -366,7 +427,7 @@ bool zxart_details(const std::string& json, zxartAbout* about, std::string* err)
 	QStringList lines, by;
 	if (!head.isEmpty()) lines << head;
 	for (const QString& name : art_names(obj, {"authors"}).split(", "))
-		if (!name.isEmpty() && !head.contains(name)) by << name;
+		if (!name.isEmpty() && !art_names_it(head, name)) by << name;
 	if (!by.isEmpty()) lines << "By " + by.join(", ");
 	const QJsonObject party = obj.value("party").toObject();
 	const QString where = art_text(party, "title"), compo = art_text(party, "compoLabel");
