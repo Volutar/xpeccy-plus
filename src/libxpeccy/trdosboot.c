@@ -143,15 +143,15 @@ static int tdb_is_magic(const TRFile* f) {
 	return (f->ext == 'C') && (f->name[0] == '@') && (f->slen == 0xc0);
 }
 
-// The disk's one BASIC program that can be run by its name. 0: none or more, or Magic's memory
-// beside it, which only the menu can start
-static int tdb_only_program(Floppy* flp, unsigned char* name) {
+// The disk's one BASIC program that can be run by its name. 0: none or more, or where there can be
+// a menu (menu 1), Magic's memory beside it, which nothing else starts
+static int tdb_only_program(Floppy* flp, unsigned char* name, int menu) {
 	TRFile cat[128];
 	int cnt = diskGetTRCatalog(flp, cat);
 	int res = -1;
 	for (int i = 0; i < cnt; i++) {
 		if (cat[i].name[0] == 0x01) continue;
-		if (tdb_may_ask() && tdb_is_magic(&cat[i])) return 0;
+		if (menu && tdb_is_magic(&cat[i])) return 0;
 		if (cat[i].ext != 'B') continue;
 		if (res >= 0) return 0;
 		res = i;
@@ -321,7 +321,7 @@ static void tdb_found(Computer* comp) {
 		ok = (dif->bootPick != TDB_PICK_LEAVE) && tdb_plant_line(comp, dif->bootName, dif->bootPick == TDB_PICK_MAGIC);
 	} else if ((dif->bootAsk == TDB_ASK_HOLD) && tdb_ask(comp)) {
 		return;			// held already: the disk is not read again at every step
-	} else if (tdb_only_program(dif->fdc->flp, name)) {
+	} else if (tdb_only_program(dif->fdc->flp, name, tdb_may_ask() && tdb_run_line(comp))) {
 		ok = tdb_plant_line(comp, name, 0) || tdb_plant_boot(comp);
 	} else if (tdb_ask(comp)) {
 		return;

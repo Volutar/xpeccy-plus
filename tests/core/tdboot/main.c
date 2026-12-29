@@ -31,6 +31,7 @@ static int failures;
 static int asked;		// #18A4 was reached: TR-DOS looked for a file by its name
 static const char* romdir;
 static const char* dosrom;
+static int otherLine;	// a TR-DOS that runs its line by other bytes: SET 3,(IY+1) as SET 3,(IY+1),A
 static char hob[4096];
 
 static void check(const char* name, int ok) {
@@ -58,6 +59,12 @@ static Computer* machine(void) {
 		}
 		n += (int)fread(comp->mem->romData + n, 1, MEM_512K - n, f);
 		fclose(f);
+	}
+	if (otherLine) {
+		static const unsigned char set[] = {0xfd, 0xcb, 0x01, 0xde, 0x18};
+		unsigned char* p = comp->mem->romData + n - 0x4000 + 0x027e;
+		while (memcmp(p, set, sizeof(set))) p++;
+		p[3] = 0xdf;
 	}
 	memSetSize(comp->mem, MEM_128K, n);
 	difSetHW(comp->dif, DIF_BDI);
@@ -689,6 +696,11 @@ static void menus(void) {
 	comp = menu_kind("B@", 0, TDB_FILE);
 	is("  with a boot file, no menu", mark(comp), 1);
 	compDestroy(comp);
+	otherLine = 1;
+	comp = menu("B@", 0);
+	is("  a TR-DOS with no way to a menu: the boot file", mark(comp), BOOT);
+	compDestroy(comp);
+	otherLine = 0;
 	comp = menu("", 0);
 	check("an empty disk: no menu", !tdb_held(comp) && !comp->dif->bootAsk);
 	compDestroy(comp);
