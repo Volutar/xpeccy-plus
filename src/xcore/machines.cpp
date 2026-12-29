@@ -126,6 +126,10 @@ static xMacWord joyTab[] = {
 	{"none", MAC_JOY_NONE}, {"kempston", MAC_JOY_KEMPSTON}, {"kempston8", MAC_JOY_KEMPSTON8}, {NULL, 0}
 };
 
+static xMacWord joy2Tab[] = {
+	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {NULL, 0}
+};
+
 static xMacWord diskTab[] = {
 	{"none", DIF_NONE}, {"trdos", DIF_BDI}, {"plus3", DIF_P3DOS}, {NULL, 0}
 };
@@ -191,6 +195,8 @@ static xMacWord fbusTab[] = {
 
 static int mac_snd_of(xMacWord* tab, const std::string& key, const std::string& val);
 
+static const char* mac_word_name(xMacWord* tab, int val);
+
 // id NULL: no warning for a value not in the table
 static int mac_word(xMacWord* tab, const std::string& val, int def, const char* id) {
 	for (int i = 0; tab[i].name; i++) {
@@ -198,6 +204,20 @@ static int mac_word(xMacWord* tab, const std::string& val, int def, const char* 
 	}
 	if (id) xlog(XLG_CONF, XLL_WARN, "machine %s: unknown value '%s'", id, val.c_str());
 	return def;
+}
+
+// `joy`: the first joystick, and the second in a word after it. One key, not two: a build that
+// knows no second one must not take the line for its own in netplay's signature
+static void mac_joy_read(const std::string& val, int* joy, int* joy2, const char* id) {
+	QStringList w = QString::fromLocal8Bit(val.c_str()).split(' ', X_SkipEmptyParts);
+	*joy = mac_word(joyTab, w.isEmpty() ? val : w.at(0).toStdString(), MAC_JOY_KEMPSTON, id);
+	*joy2 = (w.size() > 1) ? mac_word(joy2Tab, w.at(1).toStdString(), MAC_JOY2_NONE, id) : MAC_JOY2_NONE;
+}
+
+static std::string mac_joy_text(int joy, int joy2) {
+	std::string res = mac_word_name(joyTab, joy);
+	if (joy2 != MAC_JOY2_NONE) res += std::string(" ") + mac_word_name(joy2Tab, joy2);
+	return res;
 }
 
 // file
@@ -455,6 +475,7 @@ static void mac_defaults(xMachine& mac) {
 	mac.mouse = 0;
 	mac.mouseWheel = 0;
 	mac.joy = MAC_JOY_KEMPSTON;
+	mac.joy2 = MAC_JOY2_NONE;
 	mac.scantab = 0;
 	mac.kbdWiring = KBD_GW_NONE;
 	mac.joyMatrix = 0;
@@ -553,7 +574,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 		} else if (ln.sect == "input") {
 			if (nam == "mouse") mac.mouse = arg.b;
 			else if (nam == "mouse.wheel") mac.mouseWheel = arg.b;
-			else if (nam == "joy") mac.joy = mac_word(joyTab, val, MAC_JOY_KEMPSTON, id);
+			else if (nam == "joy") mac_joy_read(val, &mac.joy, &mac.joy2, id);
 			// the key before joy was; it only ever meant the buttons
 			else if ((nam == "joy.buttons") && (mac.joy != MAC_JOY_NONE)) mac.joy = arg.b ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
 			else if (nam == "kbd.scantab") mac.scantab = mac_word(scanTab, val, 0, id);
@@ -1738,8 +1759,7 @@ static void mac_from_def(const xMachine* mac) {
 	comp->div->eeWrite = mac->divmmcWr;
 	comp->mouse->enable = mac->mouse;
 	comp->mouse->hasWheel = mac->mouseWheel;
-	comp->joy->type = (mac->joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
-	comp->joy->extbuttons = ((mac->joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
+	xm_joy_set(comp, mac->joy, mac->joy2);
 	comp->keyb->pcmode = mac->scantab;
 	kbd_set_wiring(comp->keyb, mac->kbdWiring, mac->joyMatrix);
 	xm_ghost_set(comp, xm_np_session());
@@ -2503,8 +2523,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPick
 		mac_put_yn(out, "zcontroller", comp->zc->on, mac->zc);
 	mac_put_yn(out, "mouse", comp->mouse->enable, mac->mouse);
 	mac_put_yn(out, "mouse.wheel", comp->mouse->hasWheel, mac->mouseWheel);
-	int joy = (comp->joy->type != XJ_KEMPSTON) ? MAC_JOY_NONE : comp->joy->extbuttons ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
-	mac_put(out, "joy", mac_word_name(joyTab, joy), mac_word_name(joyTab, mac->joy));
+	mac_put(out, "joy", mac_joy_text(xm_joy_of(comp), xm_joy2_of(comp)), mac_joy_text(mac->joy, mac->joy2));
 	mac_put(out, "kbd.scantab", mac_word_name(scanTab, comp->keyb->pcmode), mac_word_name(scanTab, mac->scantab));
 	if (comp->hw->id == HW_ZXNEXT) out = mac_next_drop(out);
 	mac_put_roms(out, mac);
@@ -2552,24 +2571,48 @@ static int mac_write(const std::string& id, const QList<xMacLine>& lines) {
 	return conf_put(xm_user_path(id), txt) ? MACW_WROTE : MACW_FAIL;
 }
 
-// A player set to drive the Kempston switches it on: picking Kempston for a pad
-// is all it takes. It is the stock 5-button one, the one most software reads;
+void xm_joy_set(Computer* comp, int joy, int joy2) {
+	comp->joy->type = (joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
+	comp->joy->extbuttons = ((joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
+	comp->joyb->type = ((joy2 == MAC_JOY2_KEMPSTON) && hw_takes_joy2(comp->hw)) ? XJ_KEMPSTON2 : XJ_NONE;
+}
+
+int xm_joy_of(Computer* comp) {
+	return (comp->joy->type != XJ_KEMPSTON) ? MAC_JOY_NONE : comp->joy->extbuttons ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
+}
+
+int xm_joy2_of(Computer* comp) {
+	return (comp->joyb->type == XJ_KEMPSTON2) ? MAC_JOY2_KEMPSTON : MAC_JOY2_NONE;
+}
+
+// A player set to drive a Kempston switches it on: picking it for a pad is all
+// it takes. The first is the stock 5-button one, the one most software reads;
 // it stays as a change to the machine, saved like any other. Only when a player
 // starts driving it - picked, its device come up, another machine - so one
-// switched off in Options stays off.
-bool xm_pad_kempston() {
-	static bool wanted = false;
+// switched off in Options stays off. One a call. In a netplay session the host's
+// machine is everyone's: a guest's player switches nothing on, a host's does for all.
+const char* xm_pad_joy() {
+	static bool wanted[2] = {false, false};
 	static std::string onMac;
-	if (!macLive || !conf.zx || !conf.gpctrl) return false;
-	bool want = conf.gpctrl->gpada->drivesKempston() || conf.gpctrl->gpadb->drivesKempston();
-	bool fresh = want && (!wanted || (onMac != conf.macId));
-	wanted = want;
+	if (!macLive || !conf.zx || !conf.gpctrl || np_sync_guest()) return NULL;
+	if (onMac != conf.macId) wanted[0] = wanted[1] = false;
 	onMac = conf.macId;
-	if (!fresh || (conf.zx->joy->type == XJ_KEMPSTON)) return false;
-	conf.zx->joy->extbuttons = 0;
-	conf.zx->joy->type = XJ_KEMPSTON;
-	xlog(XLG_INPUT, XLL_INFO, "Kempston switched on for '%s': a player drives it", conf.macId.c_str());
-	return true;
+	for (int i = 0; i < 2; i++) {
+		const int type = i ? XJ_KEMPSTON2 : XJ_KEMPSTON;
+		Joystick* joy = i ? conf.zx->joyb : conf.zx->joy;
+		const bool want = conf.gpctrl->gpada->drives(type) || conf.gpctrl->gpadb->drives(type);
+		const bool fresh = want && !wanted[i];
+		wanted[i] = want;
+		if (!fresh || (joy->type == type) || (i && !hw_takes_joy2(conf.zx->hw))) continue;
+		np_change(NPV_MEDIA, [joy, type]() {
+			joy->extbuttons = 0;
+			joy->type = type;
+		});
+		const char* name = i ? "Kempston 2" : "Kempston";
+		xlog(XLG_INPUT, XLL_INFO, "%s switched on for '%s': a player drives it", name, conf.macId.c_str());
+		return name;
+	}
+	return NULL;
 }
 
 // keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order
@@ -2579,7 +2622,7 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 	QList<xMacLine> res;
 	for (const xMacLine& ln : lines) {
 		if ((ln.sect == "input") && (ln.name == "joy")) {
-			m.joy = mac_word(joyTab, ln.val, MAC_JOY_KEMPSTON, NULL);
+			mac_joy_read(ln.val, &m.joy, &m.joy2, NULL);
 		} else if ((ln.sect == "input") && (ln.name == "joy.buttons")) {
 			if (m.joy != MAC_JOY_NONE) m.joy = str2bool(ln.val) ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
 		} else if ((ln.sect == "sound") && (ln.name == "beeper")) {
@@ -2590,7 +2633,7 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 			res << ln;
 			continue;
 		}
-		res << mac_line("input", "joy", mac_word_name(joyTab, m.joy));
+		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2));
 	}
 	return res;
 }

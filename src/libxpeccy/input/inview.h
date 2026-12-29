@@ -35,6 +35,8 @@ typedef struct {
 	InState s;		// as last read; the live flags are worked out from the frames below
 	int keyFrm[8];		// frame each half-row was last known on
 	int joyFrm;
+	unsigned char joyb;	// the second Kempston, as read
+	int joybFrm;
 	int joyHiFrm;		// the Next's NR B2, with the lines port 1F does not have
 	int mouseFrm;
 } InView;

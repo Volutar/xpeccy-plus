@@ -10,6 +10,7 @@ void iview_reset(InView* iv) {
 	for (int i = 0; i < 8; i++)
 		iv->keyFrm[i] = -IV_STALE - 1;
 	iv->joyFrm = -IV_STALE - 1;
+	iv->joybFrm = -IV_STALE - 1;
 	iv->joyHiFrm = -IV_STALE - 1;
 	iv->mouseFrm = -IV_STALE - 1;
 }
@@ -47,6 +48,9 @@ void iview_in(InView* iv, Computer* comp, int port, int val) {
 		if (((val & 3) == 3) || ((val & 12) == 12)) return;
 		iv->s.joy = (iv->s.joy & ~0xff) | val;
 		iv->joyFrm = frm;
+	} else if (!comp->flgDOS && zx_joy2_at(comp, port)) {
+		iv->joyb = val & 0x1f;
+		iv->joybFrm = frm;
 	} else if (next && (port == 0x253b) && (comp->next->nrsel == 0xb2)) {	// the left pad's X Z Y MODE
 		iv->s.joy = (iv->s.joy & 0xff) | ((val & 0x0e) << 7) | ((val & 1) << 11);
 		iv->joyHiFrm = frm;
@@ -80,9 +84,11 @@ void iview_state(InView* iv, int frm, InState* st) {
 	// buttons go up when the program stops looking
 	int lo = iview_fresh(frm, iv->joyFrm);
 	int hi = iview_fresh(frm, iv->joyHiFrm);
-	st->joyLive = lo || hi;
+	int second = iview_fresh(frm, iv->joybFrm);
+	st->joyLive = lo || hi || second;
 	if (!lo) st->joy &= ~0xff;
 	if (!hi) st->joy &= 0xff;
+	if (second && !st->joy) st->joy = iv->joyb;	// one is drawn: the first, unless it is idle
 	st->mouseLive = iview_fresh(frm, iv->mouseFrm);
 	if (!st->mouseLive) st->mbtn = 0;
 }

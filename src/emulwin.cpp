@@ -3292,10 +3292,11 @@ void MainWin::drawIcons(QPainter& pnt) {
 		flp->wr = 0;
 	}
 // joystick
-	if (comp->joy->used) {
+	if (comp->joy->used || comp->joyb->used) {
 		joySeen = true;
 		if (led.joy && osd) osdSigns.show(OsdSigns::JOY, sign_joy, sbPix[SB_JOY_READ]);
 		comp->joy->used = 0;
+		comp->joyb->used = 0;
 	}
 // mouse
 	if (comp->mouse->used) {
@@ -6204,14 +6205,16 @@ void MainWin::watchClock() {
 	xlog(XLG_HW, XLL_INFO, "turbo x%g: CPU at %.2f MHz", comp->hwMul, xspeed_clock());
 }
 
-// A pad set to drive the Kempston switches it on, whatever brought that about:
+// A pad set to drive a Kempston switches it on, whatever brought that about:
 // the pad plugged in, its scheme picked, or a machine switched to.
 void MainWin::watchPads() {
-	if (xm_pad_kempston())
-		setMessage(" Kempston switched on ");
+	if (const char* name = xm_pad_joy())
+		setMessage(QString(" %0 switched on ").arg(name));
 	mapChanges();
-	// Fire 2..4 come and go with an 8-button Kempston, X Y Z MODE with the Next: a machine switch, Options
+	// Fire 2..4 come and go with an 8-button Kempston, X Y Z MODE with the Next, Kempston 2 with the
+	// boards that take one: a machine switch, Options
 	int k8 = pad_next() ? 2 : (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
+	if (!pad_scheme_fits(GPS_KEMPSTON2)) k8 |= 4;
 	if (k8 != padK8) {
 		padK8 = k8;
 		conf.gpctrl->gpada->rebuild();
@@ -6312,6 +6315,7 @@ void MainWin::fillPadMenu() {
 		});
 		act->setCheckable(true);
 		act->setChecked(gp->scheme() == s);
+		act->setEnabled(pad_scheme_fits(s));
 		xMenuGroup(padMenu, "schemes")->addAction(act);
 	}
 	// the presets, for the same player, switched as quickly

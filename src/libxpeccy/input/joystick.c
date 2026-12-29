@@ -7,8 +7,8 @@
 
 Joystick* joyCreate() {
 	Joystick* joy = (Joystick*)malloc(sizeof(Joystick));
+	memset(joy, 0, sizeof(Joystick));
 	joy->type = XJ_KEMPSTON;
-	joy->state = 0;
 	return joy;
 }
 
@@ -33,6 +33,9 @@ unsigned char joyInput(Joystick* joy) {
 		case XJ_KEMPSTON:
 			// the interface pulls d5..d7 low: idle reads 0, as its manual says
 			res = joy->extbuttons ? joy->state : (joy->state & 0x1f);
+			break;
+		case XJ_KEMPSTON2:
+			res = joy->state & 0x1f;
 			break;
 	}
 	return res;

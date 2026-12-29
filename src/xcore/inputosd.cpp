@@ -34,6 +34,10 @@ static void iosd_host(Computer* comp, InState* st) {
 		st->joyLive = 1;
 		st->joy = joy->state & (joy->extbuttons ? 0xff : 0x1f);
 	}
+	if (comp->joyb->type == XJ_KEMPSTON2) {
+		st->joyLive = 1;
+		if (!st->joy) st->joy = comp->joyb->state & 0x1f;	// one is drawn, as in iview_state()
+	}
 	Mouse* mou = comp->mouse;
 	if (mou->enable) {
 		st->mouseLive = 1;

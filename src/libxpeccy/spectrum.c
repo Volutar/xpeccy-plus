@@ -1166,6 +1166,7 @@ Computer* compCreate() {
 	// comp->cmos.kbuf = &comp->keyb->kbuf;
 	comp->joy = joyCreate();
 	comp->joyb = joyCreate();
+	comp->joyb->type = XJ_NONE;
 	comp->mouse = mouseCreate(comp_irq, comp);
 // storage
 	comp->tape = tape_create(comp_irq, comp);

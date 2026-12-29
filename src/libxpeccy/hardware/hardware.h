@@ -281,6 +281,7 @@ void zx_nmi_up(Computer*);
 int hw_takes_divmmc(const HardWare*);
 int hw_takes_gluk(const HardWare*);
 int hw_kempston8(const HardWare*);	// a Kempston with Fire 2..4 on d5..d7 can be fitted
+int hw_takes_joy2(const HardWare*);	// a second Kempston, on #37, can be fitted
 int hw_has_sd(const HardWare*);		// the SD slot (comp->sdc): ZX Evo, TSConf, the Next
 // a Z-Controller can sit on this machine's ZX-BUS (the Pentagons, the Scorpions)
 int hw_takes_zc(const HardWare*);
@@ -311,6 +312,7 @@ void xOutFFFD(Computer*, int, int);
 
 int xIn1F(Computer*, int);
 int zx_in_float(Computer*, int);	// a port nothing answers: the floating bus
+int zx_joy2_at(Computer*, int);		// the second Kempston is fitted and this is its port, #37
 int zx_in_joy(Computer*, int);		// #1F: Kempston, or the floating bus without one
 int xInFE(Computer*, int);
 int xInFFFD(Computer*, int);

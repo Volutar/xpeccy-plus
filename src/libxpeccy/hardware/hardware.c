@@ -221,6 +221,17 @@ int hw_kempston8(const HardWare* hw) {
 	return (hw->id != HW_SCORP) && (hw->id != HW_SCORPTP);
 }
 
+// #37 is the ROM set's register on the Phoenix, the 8255's on the Profi, the right
+// connector on the Next; the ALF has no expansion bus
+int hw_takes_joy2(const HardWare* hw) {
+	if (!hw) return 0;
+	switch (hw->id) {
+		case HW_PHOENIX: case HW_PROFI: case HW_PROFI3: case HW_ZXNEXT: case HW_ALF:
+			return 0;
+	}
+	return 1;
+}
+
 // the Gluk clock: an add-on made for the Pentagon, on the P1024's own board; the
 // Phoenix's multicard keeps one on the same ports
 int hw_takes_gluk(const HardWare* hw) {

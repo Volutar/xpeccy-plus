@@ -20,6 +20,7 @@ lightcorr_pzx   zx128     auto  19900 300     "tape/TheLightCorridor(128K)(CSW).
 lonewolf_pzx48  zx48      auto  21500 300     "tape/LoneWolf3-V1-SideB(48K).pzx"   cfg:TAPE.fast=no
 lonewolf_pzx128 zxplus2a  auto  23000 300     "tape/LoneWolf3-V1-SideA(128K).pzx"  cfg:TAPE.fast=no
 aytest_full     zx128     auto  3600  300     tape/AYtest_v0.2.tap                  keys:3000:E,3200:E,3400:1 --bench-full
+joy2_48         zx48      auto  1000  200     tape/joyports.tap                     cfg:TAPE.fast=yes "mac:input.joy=kempston kempston2" keys:1020:joy:left+fire/60,1040:joyb:up+right/60
 kmouse_128      zx128     auto  1500  100     tape/PD_v3.2.tap                      cfg:TAPE.fast=yes mac:input.mouse=yes
 ula128_p2       zxplus2   auto  2500  200     ULA/ula128.tap
 snow_p2         zxplus2   open  50    300     snap/basic_snow_+2.sna

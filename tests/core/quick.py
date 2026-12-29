@@ -36,6 +36,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             the ROM set on #37, the multicard's ports and clock, the frame and INT in turbo
   smuc      smuc-bench: SMUC 1.x answers in TR-DOS only, 2.x in any ROM; neither lets the machine's
             #FE see its ports
+  joy       joy-bench: a second Kempston on #37, each machine's decode, beside #1F; TR-DOS's hold
+            on the port, the boards with no place for it
   nmi       nmi-bench: the Beta disk's magic button, held as a level, against the Scorpion's
             schematic - a tap from the 128 menu lands, 48 BASIC never, an edge per return to RAM
   power     power-bench: the power on every core - nothing of what ran before is left in the RAM,
@@ -85,7 +87,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent
 ROOT = CORE.parent.parent
 BUILD = ROOT / "build" / "out" / "tests"
-BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "zxdb", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "nmi", "power", "drivesound", "fdtrap", "basictype", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "autosave", "tdboot", "thread")
+BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "zxdb", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "joy", "nmi", "power", "drivesound", "fdtrap", "basictype", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "autosave", "tdboot", "thread")
 EXE = ".exe" if os.name == "nt" else ""
 # the qt6-x64 toolchain of packaging/make-dist.ps1, used when nothing else is given
 WIN_MINGW = Path(r"C:\Qt\Tools\mingw1120_64")
@@ -247,6 +249,10 @@ def bench_smuc():
     return run_sections("smuc", [], rc=False)
 
 
+def bench_joy():
+    return run_sections("joy", [], rc=False)
+
+
 def bench_nmi():
     return run_sections("nmi", [str(ROOT / "config" / "roms")], rc=False)
 
@@ -387,7 +393,7 @@ def run(args, matches):
             continue
         got = {"tape": bench_tape, "pok": bench_pok, "vfat": bench_vfat, "zxnext": bench_zxnext,
                "siblings": bench_siblings, "zxdb": bench_zxdb, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
-               "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
+               "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "joy": bench_joy, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
                "fdtrap": bench_fdtrap, "basictype": bench_basictype, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline, "savefail": bench_savefail, "autosave": bench_autosave, "tdboot": bench_tdboot, "thread": bench_thread}.get(bench, lambda: bench_prog(bench, args.jobs))()
         got = {k: v for k, v in got.items() if matches(k, f"{bench}/{k}", args.k)}
         exp_path = CORE / bench / "expected.txt"

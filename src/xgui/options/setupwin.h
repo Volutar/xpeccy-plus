@@ -279,6 +279,7 @@ class SetupWin : public QDialog {
 		QComboBox* dosRomBox;
 		QToolButton* dosRomBtn;
 		QComboBox* joyBox;
+		QComboBox* joy2Box;
 		QComboBox* mouseBox;
 		QLabel* tapeSum;
 		QLabel* sdSum;

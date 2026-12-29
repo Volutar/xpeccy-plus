@@ -454,6 +454,7 @@ static const struct {
 	const char* role[PR_JOY];	// what each joystick row presses
 } schTab[GPS_COUNT] = {
 	{"kempston", "Kempston", {"JU", "JD", "JL", "JR", "JF", "J2", "J3", "J4", "JX", "JY", "JZ", "JM"}},
+	{"kempston2", "Kempston 2 (port 55)", {"BU", "BD", "BL", "BR", "BF", "B2", "B3", "B4", "BX", "BY", "BZ", "BM"}},
 	{"sinclair1", "Sinclair / Interface II", {"Z9", "Z8", "Z6", "Z7", "Z0"}},
 	{"sinclair2", "Sinclair port 2 (left)", {"Z4", "Z3", "Z1", "Z2", "Z5"}},
 	{"cursor", "Cursor/Protek/AGF", {"Z7", "Z6", "Z5", "Z8", "Z0"}},
@@ -503,6 +504,14 @@ static const char* defKeys[2][PR_FIRE + 1][2] = {
 	{{"UP", NULL}, {"DOWN", NULL}, {"LEFT", NULL}, {"RIGHT", NULL}, {"LC", "RC"}},
 	{{"W", NULL}, {"S", NULL}, {"A", NULL}, {"D", NULL}, {"SPC", NULL}}
 };
+
+static bool padKempston(int s) {
+	return (s == GPS_KEMPSTON) || (s == GPS_KEMPSTON2);
+}
+
+bool pad_scheme_fits(int s) {
+	return (s != GPS_KEMPSTON2) || pad_next() || (conf.zx && hw_takes_joy2(conf.zx->hw));
+}
 
 const char* pad_scheme_key(int s) {
 	return ((s >= 0) && (s < GPS_COUNT)) ? schTab[s].key : schTab[GPS_KEMPSTON].key;
@@ -644,9 +653,9 @@ int xGamepad::rowCount() {return rows.size();}
 // The extra fire buttons follow the machine: an 8-button Kempston has them, the Next all twelve.
 bool xGamepad::rowShown(int i) {
 	if ((i < PR_FIRE2) || (i >= PR_JOY)) return true;
-	if (scm != GPS_KEMPSTON) return false;
+	if (!padKempston(scm)) return false;
 	if (pad_next()) return true;
-	return (i < PR_X) && conf.zx && (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
+	return (scm == GPS_KEMPSTON) && (i < PR_X) && conf.zx && (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
 }
 
 xPadRow xGamepad::row(int i) {
@@ -886,7 +895,7 @@ QList<xJoyMapEntry> xGamepad::defInputs(int i, bool keys) {
 	const char** face = asController() ? faceCtrl : faceRaw;
 	if (i < PR_FIRE) {
 		res.append(padAlias(i));
-	} else if ((scm == GPS_KEMPSTON) && pad_next()) {
+	} else if (padKempston(scm) && pad_next()) {
 		const char* src = (asController() ? nextCtrl[lay] : nextRaw)[i - PR_FIRE];
 		if (src) {
 			foreach(const QString& s, QString(src).split(' ')) res.append(padSrc(s.toUtf8().data()));
@@ -1024,7 +1033,7 @@ QString xGamepad::inputsName(const QList<xJoyMapEntry>& lst, int lay) {
 QString xGamepad::rowName(int i) {
 	if ((i < 0) || (i >= rows.size())) return QString();
 	if (i >= PR_JOY) return targetsName(rows[i].tgt);
-	if (scm == GPS_KEMPSTON) return QString(pad_role_name(i, pad_next()));
+	if (padKempston(scm)) return QString(pad_role_name(i, pad_next()));
 	return QString("%0 (%1)").arg(roleName[i], targetsName(rowTargets(i)));
 }
 
@@ -1192,12 +1201,14 @@ QString xGamepad::heldText() {
 	return QString("%0: %1").arg(ins.join(" + "), outs.join(", "));
 }
 
-bool xGamepad::drivesKempston() {
+bool xGamepad::drives(int type) {
 	if (!isLive()) return false;
 	const bool next = pad_next();
 	foreach(const xJoyMapEntry& e, map) {
 		if (!next && !(e.dir & 0xff)) continue;		// X Y Z MODE: no Kempston has them
-		if ((e.dev == JMAP_JOY) || (slot && next && (e.dev == JMAP_JOYB))) return true;
+		// the Next's connectors are both its own Kempston
+		if (next ? (type == XJ_KEMPSTON) && ((e.dev == JMAP_JOY) || (e.dev == JMAP_JOYB))
+			: (e.dev == ((type == XJ_KEMPSTON2) ? JMAP_JOYB : JMAP_JOY))) return true;
 	}
 	return false;
 }
@@ -2224,7 +2235,7 @@ QString xGamepad::getTargetName(const xJoyMapEntry& jent) {
 		case JMAP_VJOY:
 			if (role < PR_JOY) dir = (role < PR_X) ? QString(roleName[role]).toLower() : QString(roleName[role]);
 			if (pad_next() && ((role == PR_FIRE3) || (role == PR_FIRE4))) dir = roleNameNext[role];
-			return QString((jent.dev == JMAP_JOY) ? "Kempston %0" : (jent.dev == JMAP_JOYB) ? "Joystick 2 %0"
+			return QString((jent.dev == JMAP_JOY) ? "Kempston %0" : (jent.dev == JMAP_JOYB) ? (pad_next() ? "Joystick 2 %0" : "Kempston 2 %0")
 				: "Joystick %0").arg(dir);
 		case JMAP_MOUSE:
 			for (i = 0; i < sizeof(mouBit) / sizeof(int); i++)

@@ -1964,7 +1964,8 @@ void SetupWin::fillPages() {
 	ratWheel->setChecked(comp->mouse->hasWheel);
 	cbSwapButtons->setChecked(comp->mouse->swapButtons);
 	sldSensitivity->setValue(comp->mouse->sensitivity * 1000.0f);
-	joyBox->setCurrentIndex((comp->joy->type != XJ_KEMPSTON) ? MAC_JOY_NONE : comp->joy->extbuttons ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON);
+	joyBox->setCurrentIndex(xm_joy_of(comp));
+	joy2Box->setCurrentIndex(xm_joy2_of(comp));
 	padSummary();
 	cbPadFiles->setChecked(conf.gpctrl->gameOn);
 // flp
@@ -2341,8 +2342,7 @@ void SetupWin::applyMachine() {
 	comp->mouse->enable = own ? (nxMouseOn->isChecked() ? 1 : 0) : mouseBox->currentIndex();
 	if (!own) {
 		comp->mouse->hasWheel = ratWheel->isChecked() ? 1 : 0;
-		comp->joy->type = (joyBox->currentIndex() != MAC_JOY_NONE) ? XJ_KEMPSTON : XJ_NONE;
-		comp->joy->extbuttons = ((joyBox->currentIndex() == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
+		xm_joy_set(comp, joyBox->currentIndex(), joy2Box->currentIndex());
 	}
 // flp
 	if (!own) {
@@ -3170,7 +3170,9 @@ void SetupWin::buildDevices() {
 
 	grid = devGroup(cols, 1, 0, ":/images/joystick.png", tr("Input"));
 	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit"));
-	devRow(grid, tr("Joystick"), joyBox, NULL, NULL);
+	devRow(grid, tr("Joystick 1"), joyBox, NULL, NULL);
+	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston (port 55)"));
+	devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
@@ -3752,6 +3754,9 @@ void SetupWin::showDevRows() {
 	// ALF reads its two joysticks its own way, on #1F and #FE
 	joyBox->setEnabled(hw != HW_ALF);
 	joyBox->setToolTip((hw == HW_ALF) ? fixed : QString());
+	const bool two = hw_takes_joy2(conf.zx->hw);
+	joy2Box->setEnabled(two);
+	joy2Box->setToolTip((hw == HW_ALF) ? fixed : two ? QString() : tr("This board uses port 55 itself"));
 	QStandardItemModel* joys = qobject_cast<QStandardItemModel*>(joyBox->model());
 	if (joys) {
 		bool k8 = hw_kempston8(conf.zx->hw);

@@ -504,7 +504,7 @@ int xm_set_hardware(std::string);
 // what the user changed on the machine that is running: into its own file, and
 // back out of it again
 void xm_save_over();
-bool xm_pad_kempston();		// switch the Kempston on if a pad drives it; true if it did
+const char* xm_pad_joy();		// switch on a joystick a pad drives; its name if it did, else NULL
 std::string xm_signature();	// what the running machine is, as text: equal means the same machine
 std::string xm_rom_hints();	// where its ROMs came from, by file name: a guest's search starts there
 #define XM_SIG_MAX	(64 << 10)	// a peer's signature or ROM hints, bytes at most
@@ -978,6 +978,15 @@ enum {
 	MAC_JOY_KEMPSTON8	// with the extra buttons on d5..d7
 };
 
+// the second joystick
+enum {
+	MAC_JOY2_NONE = 0,
+	MAC_JOY2_KEMPSTON	// on #37
+};
+void xm_joy_set(Computer*, int joy, int joy2);	// what the board has no place for is left out
+int xm_joy_of(Computer*);
+int xm_joy2_of(Computer*);
+
 // devices the board has on it, in a definition's builtin line
 enum {
 	MAC_BI_DISK = 1,
@@ -1088,7 +1097,8 @@ typedef struct {
 	unsigned zc:1;			// a Z-Controller on ZX-BUS (not with a divMMC)
 	unsigned mouse:1;
 	unsigned mouseWheel:1;
-	int joy;			// JOY_*
+	int joy;			// MAC_JOY_*
+	int joy2;			// MAC_JOY2_*
 	int scantab;			// KBD_*, 0 = the keyboard core's own type
 	int kbdWiring;			// KBD_GW_*: how its key matrix is wired, for ghosting
 	int joyMatrix;			// its Sinclair joystick sockets are in the key matrix

@@ -24,7 +24,8 @@ enum {
 	XJ_NONE = 0,
 	XJ_KEMPSTON,
 	XJ_SINCLAIR_R,
-	XJ_SINCLAIR_L
+	XJ_SINCLAIR_L,
+	XJ_KEMPSTON2		// on #37
 };
 
 enum {
