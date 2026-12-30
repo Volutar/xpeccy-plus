@@ -246,6 +246,10 @@ xGLView::xGLView(MainWin* p) : mw(p) {
 bool xGLView::event(QEvent* ev) {
 	const QEvent::Type t = ev->type();
 	if (!handle() && ((t == QEvent::Expose) || (t == QEvent::Paint) || (t == QEvent::UpdateRequest))) return true;
+	if ((t == QEvent::UpdateRequest) && drawn) {
+		drawn = false;
+		return true;
+	}
 	return QOpenGLWindow::event(ev);
 }
 
@@ -261,11 +265,19 @@ bool xGLView::nativeEvent(const QByteArray& type, void* msg, long* res) {
 }
 #endif
 
+void xGLView::update() {
+	drawn = false;
+	QOpenGLWindow::update();
+}
+
+// One swap a frame: the request update() posts comes after the paint and would swap again,
+// and two swaps close together make a VRR display's rate jump
 void xGLView::repaint() {
 	if (isExposed()) {
-		update();		// marks it dirty; the request it posts then finds nothing to do
+		update();		// Qt paints only what is marked dirty
 		QEvent ev(QEvent::UpdateRequest);
 		QCoreApplication::sendEvent(this, &ev);
+		drawn = true;
 	} else if (isValid()) {		// minimized: a video of the window goes on
 		makeCurrent();
 		paintKept();
