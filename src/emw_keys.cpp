@@ -282,7 +282,9 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
 			&& (hotkey_for(hotkey_key(ev), ev->modifiers(), pckAct->isChecked(), nullptr) < 0)) {
 		// not for the system's keys: the volume, a shot, a window moved
-		if (!slidesKey(ev) && !ev->text().isEmpty() && !(ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))) viewHint();
+		const int k = ev->key();
+		const bool plain = !ev->text().isEmpty() || ((k >= Qt::Key_Home) && (k <= Qt::Key_PageDown)) || ((k >= Qt::Key_F1) && (k <= Qt::Key_F35));
+		if (!slidesKey(ev) && plain && !(ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))) viewHint();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}
@@ -379,7 +381,7 @@ void MainWin::machineKey(Computer* comp, keyEntry* kent, bool down) {
 }
 
 // what can be done over a screen viewed: the look of the picture, shots of it, windows
-bool view_keeps(int xkey) {
+bool MainWin::viewKeeps(int xkey) {
 	switch (xkey) {
 		case XCUT_SCRSHOT: case XCUT_COMBOSHOT: case XCUT_SCRCOPY:
 		case XCUT_SIZEX1: case XCUT_SIZEX2: case XCUT_SIZEX3:
@@ -391,6 +393,8 @@ bool view_keeps(int xkey) {
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN: case XCUT_CONSOLE:
 		case XCUT_LIBRARY:
 			return true;
+		case XCUT_PAUSE:		// the show's own then
+			return slidesOn();
 	}
 	// Netplay's, as its menu items: none of them is the machine's
 	return (xkey >= XCUT_NP_OBSERVE_ALL) && (xkey <= XCUT_NP_UNASKED);
@@ -399,7 +403,7 @@ bool view_keeps(int xkey) {
 // cmd: a hotkey asked for from a menu, which a grabbed keyboard does not take;
 // ev: the key's own event, for what it typed (key_typed)
 void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
-	if (scrView.on && (xkey >= 0x10000) && !view_keeps(xkey)) viewEnd();
+	if (scrView.on && (xkey >= 0x10000) && !viewKeeps(xkey)) viewEnd();
 	keyEntry kent = getKeyEntry(xkey);
 	key_typed(ev, &kent);
 	int x;
@@ -658,7 +662,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pckAct->setChecked(!pckAct->isChecked());	// its message comes with the switch
 				break;
 			case XCUT_PAUSE:
-				pause(!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE), PR_PAUSE);
+				if (slidesOn() && scrView.on) slidesHold(!slidesHeld());
+				else pause(!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE), PR_PAUSE);
 				break;
 			case XCUT_DEBUG:
 				doDebug();		// a guest's machine is the host's: not here

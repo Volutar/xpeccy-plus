@@ -227,8 +227,13 @@ void MainWin::slidesSay() {
 	else if (slides->held) osdLog.show("Slide show paused", SLIDE_SAY, OSDT_SLIDE);
 }
 
+bool MainWin::slidesHeld() const {
+	return slidesOn() && scrView.on && slides->held;
+}
+
 void MainWin::slidesHold(bool hold) {
 	slides->held = hold;
+	syncActions();
 	if (hold) {
 		slides->tick.stop();
 		slides->src.stay();

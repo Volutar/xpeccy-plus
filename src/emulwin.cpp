@@ -919,8 +919,9 @@ void MainWin::pause(bool p, int msk) {
 
 // Resume by input: a key, a click, a pad takes off the user's own pause, no other.
 // Not while a recording plays: its player has that pause, and input is not the machine's.
+// Nor under a picture shown.
 bool MainWin::inputResume() {
-	if (!conf.pauseResume || conf.zx->rzx.play) return false;
+	if (!conf.pauseResume || conf.zx->rzx.play || scrView.on) return false;
 	if (!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE)) return false;
 	pause(false, PR_PAUSE);
 	return true;
@@ -6144,6 +6145,10 @@ void MainWin::viewPicture(const xZxPic& pic, int border) {
 	scrView.lib = false;
 	viewTake(pic, border);
 	if (was) return;
+	if (grabMice) {		// taken while a slide show was loading
+		x_mouse_release_all(conf.zx);
+		mouseGrabOff();
+	}
 	// at start-up the machine is set up by its first frame (the Next powers on in it): the
 	// view waits for that one (d_frame)
 	scrView.waiting = !hasPicture;
@@ -6225,7 +6230,7 @@ void MainWin::viewHint() {
 void MainWin::viewClose() {
 	const bool back = scrView.lib;
 	viewEnd();
-	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key is done with
+	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key or the menu is done with
 }
 
 void MainWin::onPrfChange() {

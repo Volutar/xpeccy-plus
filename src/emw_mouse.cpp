@@ -30,7 +30,7 @@ bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	// a netplay navigator's left button is its pen: a double click is two dots, not fullscreen
 	if (((act == XMG_LCLICK) || (act == XMG_DBLCLICK)) && netMayPoint()) return false;
 	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, grabMice ? Qt::NoModifier : mods));
-	if ((id < 0) || (scrView.on && !view_keeps(id))) return false;
+	if ((id < 0) || (scrView.on && !viewKeeps(id))) return false;
 	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;
 	gestureAt = at;
 	gestureClick = true;
@@ -140,6 +140,7 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 
 // a double click: a gesture (not after a resume) or the second press
 void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
+	scrView.click = false;
 	// the second press on the file menu; if the first click closed the menu, this one does nothing
 	if ((ev->button() == Qt::LeftButton) && menuClick) {
 		if (bootmenu_on()) mousePressEvent(ev);
@@ -155,8 +156,12 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	if (ev->button() == Qt::LeftButton) {
 		blDrag = BLD_NONE;
 		watchDrop();
-		if (scrView.click && scrView.on) viewHint();
-		scrView.click = false;
+		if (scrView.click) {	// not if it becomes a double click
+			QTimer::singleShot(QApplication::doubleClickInterval(), this, [this]() {
+				if (scrView.click && scrView.on) viewHint();
+				scrView.click = false;
+			});
+		}
 	}
 	// netplay: a stroke ends; one drawn by a drag takes no mouse
 	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
