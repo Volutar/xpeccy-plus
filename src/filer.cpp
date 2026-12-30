@@ -1072,7 +1072,7 @@ static xFileTypeInfo ft_tab[] = {
 	{FL_IMA, 1, ".ima", "*.ima", load_ima, NULL, "1.44 FDD image"},
 	{FL_PCIMG, 1, ".img", "*.img", load_ima, NULL, "1.44 FDD image"},
 	{FL_RZX, 0, ".rzx", "*.rzx", loadRZX, NULL, "RZX playback"},
-	{FL_SCR, 0, ".scr", "*.scr *.$c *.atr *.gsc *.ch$ *.mlt *.mc", loadSCR, NULL, "ZX screen"},
+	{FL_SCR, 0, ".scr", "*.scr *.$c *.atr *.attr *.gsc *.ch$ *.ch- *.chr$ *.mlt *.mc", loadSCR, NULL, "ZX screen"},
 	{FL_POK, 0, ".pok", "*.pok", NULL, NULL, "Cheats"},
 	{FL_RAW, 0, NULL, "*", loadRaw, NULL, "RAW file to TR-DOS disk"},			// * for all files; *.* for all files that have extension
 	{0, 0, NULL, NULL, NULL, NULL, NULL}
@@ -1249,8 +1249,19 @@ static bool file_hobeta_screen(const QString& path) {
 
 // two screens in an .img, by its size: no disk is that small
 static bool file_gigascreen(const QString& path) {
-	QString err;
-	return zxpic_may_be(path.toStdString(), QFileInfo(arc_local(path, &err)).size());
+	QString archive, entry, err;
+	qint64 size = -1;
+	if (arc_split(path, &archive, &entry)) {	// a large one is not unpacked for it
+		if (const QVector<arcEntry>* in = arc_entries(archive, &err))
+			for (const arcEntry& one : *in) if (one.name == entry) size = one.size;
+	} else {
+		size = QFileInfo(path).size();
+	}
+	return (size >= 0) && zxpic_may_be(path.toStdString(), size);
+}
+
+bool file_is_zxpic(const QString& path) {
+	return zxpic_ext(path.toStdString()) || file_gigascreen(path);
 }
 
 // what a file opened as id is: the group's own type when it has one (a raw

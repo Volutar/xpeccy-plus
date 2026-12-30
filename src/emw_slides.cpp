@@ -14,6 +14,7 @@
 #define SLIDE_LOOK	50	// ms between two looks at a request
 #define SLIDE_GAP	300	// ms from the end of one to the next
 #define SLIDE_SAY	3.0	// s a picture's name is shown
+#define SLIDE_WAIT	15	// s for an answer
 
 struct xSlideShow {
 	xSlides src;
@@ -26,7 +27,7 @@ struct xSlideShow {
 	QTimer tick;			// the next picture is due
 	bool on = false;
 	bool held = false;
-	bool said = false;		// the pictures come from the disk now
+	bool ending = false;		// the pad's button that ends it is down
 	zxartPic now;
 	xSlideShow() : src(library_cache()) {}
 };
@@ -78,8 +79,8 @@ void MainWin::slidesStart() {
 		};
 	}
 	slides->on = true;
-	slides->held = false;
-	setMessage(" Loading the pictures... ", SLIDE_SAY, OSDT_SLIDE);
+	slides->held = slides->ending = false;
+	setMessage(" Loading the pictures... ", SLIDE_WAIT, OSDT_SLIDE);
 	slides->src.start(slides_want());
 }
 
@@ -120,11 +121,15 @@ void MainWin::slidesLook() {
 		s->url.clear();
 		s->busy = true;
 		s->dl.header = s->list ? "Accept-Encoding: gzip" : "";
-		s->dl.toMemory(url, 15, s->list ? ZXART_REL_MAX : SLIDE_FILE_MAX);
+		s->dl.toMemory(url, SLIDE_WAIT, s->list ? ZXART_REL_MAX : SLIDE_FILE_MAX);
 	}
 }
 
 void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
+	if (np_sync_guest()) {		// joined while it was loading
+		slidesEnd();
+		return;
+	}
 	slides->now = about;
 	// under ULA+ the border is a color of the palette, which the site does not say
 	viewPicture(pic, (pic.scr.size() == SCR_ULAPLUS) ? -1 : about.border);
@@ -142,6 +147,7 @@ void MainWin::slidesHold(bool hold) {
 	slides->held = hold;
 	if (hold) {
 		slides->tick.stop();
+		slides->src.stay();
 		setMessage(" Slide show paused ", SLIDE_SAY, OSDT_SLIDE);
 	} else {
 		osdLog.drop(OSDT_SLIDE);
@@ -166,6 +172,7 @@ bool MainWin::slidesKey(QKeyEvent* ev) {
 		case Qt::Key_Space: slidesHold(!slides->held); return true;
 		case Qt::Key_Return:
 		case Qt::Key_Enter:
+			if (slides->now.id <= 0) return true;	// one of the disk's
 			slidesHold(true);	// still there as the user comes back
 			QDesktopServices::openUrl(QUrl(QString::fromStdString(zxart_pic_page(slides->now.id))));
 			return true;
@@ -176,24 +183,29 @@ bool MainWin::slidesKey(QKeyEvent* ev) {
 // A pad's press, by SDL's layout if it knows the pad: that one is sent both ways
 bool MainWin::slidesPad(xGamepad* gp, int type, int num, int state) {
 	if (!slidesOn() || !scrView.on || !padLive()) return false;
+	const bool ends = (gp->known() ? JOY_CBUTTON : JOY_BUTTON) == type && num == (gp->known() ? int(SDL_CONTROLLER_BUTTON_B) : 1);
+	if (ends) {			// as it goes up: held, it would be pressed in the game that goes on
+		if (!state && slides->ending) {	// once its other number has gone up too
+			QTimer::singleShot(0, this, [this]() {if (slidesOn()) viewClose();});
+		}
+		slides->ending = state;
+		return true;
+	}
 	if (!state) return true;
 	int by = 0;
-	bool first = false, second = false;
+	bool first = false;
 	if (gp->known()) {
 		if (type == JOY_CAXIS) by = (num == SDL_CONTROLLER_AXIS_LEFTX) ? state : 0;
 		if (type == JOY_CBUTTON) {
 			by = (num == SDL_CONTROLLER_BUTTON_DPAD_LEFT) ? -1 : (num == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) ? 1 : 0;
 			first = (num == SDL_CONTROLLER_BUTTON_A);
-			second = (num == SDL_CONTROLLER_BUTTON_B);
 		}
 	} else {
 		if ((type == JOY_AXIS) && !num) by = state;
 		if (type == JOY_HAT) by = (state & SDL_HAT_LEFT) ? -1 : (state & SDL_HAT_RIGHT) ? 1 : 0;
 		first = (type == JOY_BUTTON) && (num == 0);
-		second = (type == JOY_BUTTON) && (num == 1);
 	}
 	if (by) slidesGo((by < 0) ? -1 : 1);
 	else if (first) slidesHold(!slides->held);
-	else if (second) viewClose();
 	return true;
 }

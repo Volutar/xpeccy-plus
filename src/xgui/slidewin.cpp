@@ -156,7 +156,8 @@ void xSlideWin::showWindow() {
 	activateWindow();
 	btnStart->setFocus();
 	changed();
-	wait.start(0);
+	wait.stop();
+	next();
 }
 
 void xSlideWin::hideEvent(QHideEvent* ev) {
@@ -175,6 +176,7 @@ void xSlideWin::moveEvent(QMoveEvent* ev) {
 // ------------------------------------------------------------------ what the site is asked
 
 void xSlideWin::changed() {
+	turn++;
 	countFrom = count = 0;
 	const bool unknown = !author && !edAuthor->text().trimmed().isEmpty();
 	const bool empty = sbTo->value() >= SLIDE_OLDEST && (sbTo->value() < sbFrom->value());
@@ -208,11 +210,12 @@ void xSlideWin::next() {
 		wantCount = false;
 		asking = true;
 		const zxartWant now = want();
+		const unsigned mine = turn;
 		dl.header.clear();
 		dl.toMemory(QString::fromStdString(zxart_pics_url(now, countFrom)), 15, ZXART_REL_MAX);
-		dl_follow(this, &dl, NULL, NULL, [this](const dlStatus& st) {
+		dl_follow(this, &dl, NULL, NULL, [this, mine](const dlStatus& st) {
 			asking = false;
-			if (!wantCount) gotCount(st);		// else something has changed meanwhile
+			if (mine == turn) gotCount(st);
 			next();
 		});
 	}

@@ -516,14 +516,15 @@ int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, s
 		pic.authors = names.join(", ").toStdString();
 		// a text here, a number in the other answers
 		const QJsonValue year = row.value("year");
-		pic.year = year.isString() ? year.toString().toInt() : (int)year.toDouble();
-		if ((pic.year < 1970) || (pic.year > 2100)) pic.year = 0;
+		pic.year = art_num(year.isString() ? QJsonValue(year.toString().toDouble()) : year, 2100);
+		if (pic.year < 1970) pic.year = 0;
 		pic.rating = row.value("votes").toDouble();
 		const QJsonValue border = row.value("pictureBorder");
-		pic.border = (border.isString() ? border.toString().toInt() : (int)border.toDouble()) & 7;
+		pic.border = art_num(border.isString() ? QJsonValue(border.toString().toDouble()) : border, 7);
 		// a name of ours: the site's says nothing when the file is the only thing at hand
-		QString name = QString::fromStdString(pic.title).left(80).trimmed();
-		if (!names.isEmpty()) name = names.first().left(40).trimmed() + " - " + name;
+		// 255 bytes at most on Linux, and a letter may take three
+		QString name = QString::fromStdString(pic.title).left(48).trimmed();
+		if (!names.isEmpty()) name = names.first().left(24).trimmed() + " - " + name;
 		if (pic.year) name += QString(" (%0)").arg(pic.year);
 		name.replace('/', '_');
 		pic.path = "/zxart/picture/" + std::to_string(pic.file) + "/" + name.toStdString() + ext;

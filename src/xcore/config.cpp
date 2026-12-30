@@ -1464,7 +1464,10 @@ void loadConfig() {
 					if (pnam == "library.screens") conf.dbg.libscr = arg.b;
 					if (pnam == "library.next") conf.dbg.libnext = strtoll(pval.c_str(), NULL, 10);
 					if (pnam == "library.zxart.next") conf.dbg.artnext = strtoll(pval.c_str(), NULL, 10);
-					if (pnam == "slideshow.rating") conf.slides.rating = qBound(1.0, QByteArray(pval.c_str()).toDouble(), 5.0);
+					if (pnam == "slideshow.rating") {
+						const double rating = QByteArray(pval.c_str()).toDouble();
+						if ((rating >= 1) && (rating <= 5)) conf.slides.rating = rating;
+					}
 					if (pnam == "slideshow.from") conf.slides.from = slide_year(arg.i);
 					if (pnam == "slideshow.to") conf.slides.to = slide_year(arg.i);
 					if (pnam == "slideshow.order") conf.slides.order = rec_id(slides_order_name, pval, 0);

@@ -3651,6 +3651,11 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		}
 		return;
 	}
+	if (screen && file_is_zxpic(fpath)) {
+		if (held) pause(false, PR_FILE);
+		setMessage(" Close the Debugger to see this picture ");
+		return;
+	}
 	// cheats only fill their window: nothing is reset, replaced or started
 	if (file_is_pok(fpath)) {
 		if (openCheats(fpath)) recent_add(fpath);
@@ -6001,7 +6006,6 @@ static void view_paint(const xScrView& v) {
 		const unsigned char* dot = &v.dots[y / v.at.rows * ZXPIC_WID];
 		unsigned int* ptr = reinterpret_cast<unsigned int*>(bufimg + from);
 		for (int x = 0; x < ZXPIC_WID; x++) ptr[x * 2] = ptr[x * 2 + 1] = cols[dot[x]];
-		if (vidLayerMask) memset(vid_mask_of(bufimg) + from / 4, VID_MASK_OTHER, ZXPIC_WID * 2);
 	}
 }
 
@@ -6796,6 +6800,7 @@ void MainWin::resetTo(int res) {
 // finish on the new state, and a jump then takes the pc back from the reset.
 void MainWin::resetMachine(int res) {
 	if (np_sync_refuse()) return;
+	slidesEnd();		// one still loading: the machine is wanted
 	emu_lock();		// reset re-inits the hardware
 	np_settle_host();
 	x_user_reset(conf.zx, res);

@@ -272,8 +272,9 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		xcut_release(cutKeys.take(view_key(ev)));
 	}
 	if (conKey(ev)) return;
-	// Esc ends a slide show whatever it is bound to
-	if (slidesOn() && scrView.on && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
+	if (ev->isAutoRepeat() && scrView.keys.contains(view_key(ev))) return;	// held since the view took it
+	// Esc ends a slide show whatever it is bound to, one still loading too
+	if (slidesOn() && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
 		viewClose();
 		scrView.keys.insert(view_key(ev));
 		return;

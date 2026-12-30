@@ -46,6 +46,7 @@ class xSlideWin : public QDialog {
 		bool wantCount = false;
 		int countFrom = 0;		// an author's: they are counted here, page by page
 		int count = 0;
+		unsigned turn = 0;		// the fields have changed: an answer to an older one is dropped
 		QTimer wait;			// till the typing stops
 		void load();
 		zxartWant want() const;

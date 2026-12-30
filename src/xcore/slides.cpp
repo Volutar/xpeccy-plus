@@ -40,8 +40,8 @@ void xSlides::start(const zxartWant& what) {
 }
 
 void xSlides::stop() {
-	on = waiting = asking = more = offline = false;
-	asked = next = dry = bad = at = 0;
+	on = waiting = asking = more = offline = failed = false;
+	asked = next = dry = bad = at = shown = 0;
 	pics.clear();
 	pool.clear();
 	seen.clear();
@@ -59,6 +59,14 @@ void xSlides::go(int by) {
 	at = std::min(to, (int)pics.size());
 	waiting = true;
 	work();
+}
+
+void xSlides::stay() {
+	if (!waits()) return;
+	const auto it = std::find_if(pics.begin(), pics.end(), [this](const zxartPic& pic) {return pic.id == shown;});
+	if (it == pics.end()) return;
+	at = int(it - pics.begin());
+	waiting = false;
 }
 
 // ------------------------------------------------------------------ the disk
@@ -101,8 +109,9 @@ void xSlides::work() {
 		if (at >= (int)pics.size()) {
 			if (more) break;
 			if (pics.empty()) {
+				const QString why = offline ? gone : want.author ? "ZXArt has no such pictures by this author" : "ZXArt has no such pictures";
 				stop();
-				end(want.author ? "ZXArt has no such pictures by this author" : "ZXArt has no such pictures");
+				end(why);
 				return;
 			}
 			at = 0;			// over again
@@ -112,6 +121,7 @@ void xSlides::work() {
 		xZxPic got;
 		if (slide_read(data, pic.path, &got)) {
 			waiting = false;
+			shown = pic.id;
 			show(pic, got);
 		} else if (offline) {
 			drop(at);
@@ -141,6 +151,9 @@ void xSlides::answer(bool ok, int http, const QByteArray& data, const QString& e
 		else page(data);
 	} else if (asked && ((http == 200) || (http == 404) || (http == 410))) {
 		file(QByteArray());		// this one alone
+	} else if (asked && !failed && (http != 429) && (http != 503)) {
+		failed = true;			// a chance failure; the next one in a row is not
+		file(QByteArray());
 	} else {
 		leave(err);
 	}
@@ -153,6 +166,7 @@ void xSlides::file(const QByteArray& data) {
 	xZxPic got;
 	if (slide_read(data, it->path, &got)) {
 		bad = 0;
+		failed = false;
 		keep(asked, data);
 		const QString path = place(*it);
 		if (!path.isEmpty() && QDir().mkpath(QFileInfo(path).path())) file_put(path, data);
@@ -194,6 +208,7 @@ void xSlides::page(const QByteArray& data) {
 // no more requests in this show: those of the queue that are here, then the rest of the disk's
 void xSlides::leave(const QString& why) {
 	offline = true;
+	gone = why;
 	more = false;
 	pics.insert(pics.end(), pool.begin(), pool.end());
 	pool.clear();
@@ -204,12 +219,13 @@ void xSlides::leave(const QString& why) {
 	std::vector<zxartPic> kept;
 	const QDir dir(folder + "/zxart/picture");
 	for (const QString& num : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-		const int id = num.toInt();
-		if ((id <= 0) || there.count(id)) continue;
+		const int number = num.toInt();
+		if ((number <= 0) || there.count(number)) continue;
 		const QStringList names = QDir(dir.filePath(num)).entryList(QDir::Files);
 		if (names.isEmpty()) continue;
 		zxartPic pic = {};
-		pic.id = pic.file = id;
+		pic.file = number;
+		pic.id = -number;		// its page is not known
 		pic.border = -1;
 		pic.title = QFileInfo(names.first()).completeBaseName().toStdString();
 		pic.path = "/zxart/picture/" + num.toStdString() + "/" + names.first().toStdString();

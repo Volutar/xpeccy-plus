@@ -74,6 +74,7 @@ void file_errors(int);
 bool file_is_pok(const QString&);	// cheats: the Cheats window opens them, load_file does not
 bool file_is_medium(Computer*, const QString& path, int id);	// a tape or a disk, not a machine state
 bool file_is_screen(Computer*, const QString& path, int id);	// a ZX screen: neither, and not the game
+bool file_is_zxpic(const QString& path);	// ...one the machine cannot show by itself (xcore/zxpic.h)
 // the save dialog alone, for a file type the tables do not carry
 // suggest: a path to start from, folder and name; empty for the last folder
 QString file_ask_save(const char* title, const char* filter, const char* ext, const QString& suggest = QString(), const QString& own = QString());

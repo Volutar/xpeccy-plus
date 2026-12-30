@@ -20,7 +20,7 @@ static xZxPic got;
 
 // a buffer of exactly this size, so that a read past its end is seen
 static bool read(const Bytes& data, const char* name) {
-	unsigned char* own = new unsigned char[data.size() + 1];
+	unsigned char* own = new unsigned char[data.empty() ? 1 : data.size()];
 	if (!data.empty()) std::memcpy(own, data.data(), data.size());
 	const bool ok = zxpic_read(own, data.size(), name, &got);
 	delete[] own;

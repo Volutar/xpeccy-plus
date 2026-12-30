@@ -25,6 +25,7 @@ class xSlides {
 		void start(const zxartWant& want);	// its first picture is asked for at once
 		void stop();
 		void go(int by);			// 1 or -1; the picture comes by show()
+		void stay();				// the one shown stays: none is due
 		bool running() const {return on;}
 		bool waits() const {return on && waiting;}	// a picture is due and not here yet
 		// the owner's. ask: this address, and answer() with what came; none before that
@@ -46,7 +47,10 @@ class xSlides {
 		int next = 0;			// of the next page
 		int dry = 0;			// random pages with nothing new, in a row
 		int bad = 0;			// files that were no picture, in a row
+		bool failed = false;		// the last picture did not come
+		QString gone;			// why the site is not asked
 		int at = 0;			// the one shown, or due
+		int shown = 0;			// by its id, 0: none yet
 		std::vector<zxartPic> pics;
 		std::vector<zxartPic> pool;	// an author's, till they are all here
 		std::set<int> seen;

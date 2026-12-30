@@ -40,7 +40,7 @@ static void answers() {
 	std::string err;
 	int n = 0;
 	check("a search's answer", zxart_pics(list(row(5, "gigascreen") + "," + row(6, "sca") + "," + row(7, "chr$", "null"), 788), &got, &n, &err) == 788
-		&& (n == 3) && (got.size() == 2) && (got[0].authors == "A & B, C") && (got[0].year == 1999) && (got[0].border == 1) && !got[1].year);
+		&& (n == 3) && (got.size() == 2) && (got[0].authors == "A & B, C") && (got[0].year == 1999) && !got[0].border && !got[1].year);
 	check("...the paths", (got[0].path == "/zxart/picture/5/A & B - Pic 5 (1999).img") && (got[1].path == "/zxart/picture/7/A & B - Pic 7.ch$")
 		&& (zxart_url(got[0].path) == "https://zxart.ee/file/id:5"));
 	check("...the name shown", slide_name(got[0]) == "Pic 5 - A & B, C, 1999");
@@ -134,10 +134,12 @@ static void shows() {
 		check("...cut there: asked for again", (s.file() == 2) && s.src.waits());
 		s.fail(404);
 		check("not on the site: the next one", s.last() == 3);
+		s.src.go(1);
+		s.src.go(1);
 		s.src.stop();
 		s.src.answer(true, 200, scr(1), QString());
 		s.src.go(1);
-		check("stopped: nothing more", (s.shown.size() == 2) && !s.ended);
+		check("stopped: nothing more", (s.last() == 3) && !s.src.running() && !s.ended);
 	}
 	{
 		Show s(dir);
@@ -155,7 +157,7 @@ static void shows() {
 		s.give(list(rows(108, 112), 250));
 		check("...its repeats skipped", s.file() == 110);
 		s.fail(503);
-		check("the site is busy: on with those kept, no request more", (s.lost == 1) && !s.ended && (s.last() > 0) && !s.src.waits());
+		check("the site is busy: on with those kept, no request more", (s.lost == 1) && !s.ended && s.last() && !s.src.waits());
 		const int was = s.asked;
 		std::set<int> all;
 		for (int i = 0; i < 300; i++) {
@@ -214,15 +216,70 @@ static void shows() {
 		s.give(list(rows(101, 111, "1995") + "," + rows(111, 131, "1995", 3.9), 130, true));
 		check("...sifted, in order", s.file() == 101);
 		s.pic();
-		s.src.go(-1);
-		check("...the last of them", s.file() == 50 || s.url.empty() || s.src.waits());
+		for (int i = 0; i < 59; i++) {
+			s.src.go(1);
+			s.pic();
+		}
+		check("...all of them by year", (s.shown.size() == 60) && (s.shown[9] == 110) && (s.shown[10] == 1) && (s.last() == 50));
 	}
+}
+
+static void fails() {
+	QTemporaryDir tmp;
+	Show s(tmp.path());
+	s.src.start(best());
+	s.give(list(rows(1, 9), 8));
+	s.pic();
+	s.fail(500);
+	check("one failure: the next picture is asked for", (s.file() == 3) && !s.lost);
+	s.pic();
+	s.src.go(1);
+	s.fail(0);
+	check("...one more after a good one too", (s.file() == 5) && !s.lost);
+	s.fail(0);
+	check("two in a row: the disk's", (s.lost == 1) && s.url.empty());
+	Show t(tmp.path());
+	t.src.start(best());
+	t.fail(0);
+	check("a picture of the disk alone has no page", (t.lost == 1) && (t.last() < 0));
+	QTemporaryDir other;
+	QDir(other.path()).mkpath("zxart/picture/7");
+	QFile junk(other.path() + "/zxart/picture/7/x.scr");
+	junk.open(QFile::WriteOnly);
+	junk.write("junk");
+	junk.close();
+	Show u(other.path());
+	QString why;
+	u.src.end = [&why](const QString& text) {why = text;};
+	u.src.start(best());
+	u.fail(0);
+	check("only a damaged one is kept: why the site is not asked", why == "no");
+}
+
+static void holds() {
+	QTemporaryDir tmp;
+	Show s(tmp.path());
+	s.src.start(best());
+	s.src.stay();
+	check("held before the first picture: it is still due", s.src.waits());
+	s.give(list(rows(1, 6), 5));
+	s.pic();
+	s.src.go(1);
+	s.src.go(1);
+	s.src.stay();
+	check("held while the next is on its way: none is due", !s.src.waits());
+	s.pic();
+	check("...and as it comes the first one stays", s.last() == 1);
+	s.src.go(1);
+	check("...then goes on", s.last() == 2);
 }
 
 int main(int argc, char** argv) {
 	QCoreApplication app(argc, argv);
 	answers();
 	shows();
+	holds();
+	fails();
 	std::printf("%d failed\n", failures);
 	return failures ? 1 : 0;
 }
