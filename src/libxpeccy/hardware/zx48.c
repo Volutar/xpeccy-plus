@@ -77,19 +77,35 @@ static xPort spePortMap[] = {
 	{0x0000,0x0000,2,2,2,zx_in_float,NULL}		// a port nothing answers: the floating bus
 };
 
+// with the Fuller Box: its AY is on #3F and #5F, shut in TR-DOS, and nothing on #FFFD and #BFFD
+static xPort speBoxPortMap[] = {
+	{0x0001,0x00fe,2,2,2,xInFE,	xOutFE},
+	{0x00ff,0x003f,0,2,2,xInFFFD,	xOutFFFD},
+	{0x00ff,0x005f,0,2,2,NULL,	xOutBFFD},
+	{0x00e1,0x001f,0,2,2,spIn1F,	NULL},
+	{0x0320,0xfadf,2,2,2,xInFADF,	NULL},
+	{0x0720,0xfbdf,2,2,2,xInFBDF,	NULL},
+	{0x0720,0xffdf,2,2,2,xInFFDF,	NULL},
+	{0x0000,0x0000,2,2,2,zx_in_float,NULL}
+};
+
+static xPort* spe_ports(Computer* comp) {
+	return (comp->ts->type == TS_FULLER) ? speBoxPortMap : spePortMap;
+}
+
 void speOut(Computer* comp, int port, int val) {
 	difOut(comp->dif, port, val, comp->flgBDI);
 	// IORQGE reaches the ULA only: #FE (the map's first row) is shut out, the AY's
 	// ports are not
 	int held = (zx_dev_wr(comp, port, val) == IDE_HELD);
-	hwOut(held ? spePortMap + 1 : spePortMap, comp, port, val, 1);
+	hwOut(spe_ports(comp) + (held ? 1 : 0), comp, port, val, 1);
 }
 
 int speIn(Computer* comp, int port) {
 	int res;
 	if (difIn(comp->dif, port, &res, comp->flgBDI)) return res;
 	if (zx_dev_rd(comp, port, &res)) return res;
-	return hwIn(spePortMap, comp, port);
+	return hwIn(spe_ports(comp), comp, port);
 }
 
 HardWare z48_hw_core = {HW_ZX48,"ZX48","ZX 48K",MEM_64K | MEM_48K | MEM_16K,1.0,NULL,NULL,

@@ -32,7 +32,7 @@ enum {
 	TS_FULLER	// one AY on #3F, #5F and at a clock of its own: the Fuller Box
 };
 
-#define FULLER_AY_MHZ	1.63819
+#define FULLER_AY_MHZ	1.63819		// the figure sinclair.wiki.zxnet.co.uk gives, page AY-3-8912
 
 #include "sndcommon.h"
 

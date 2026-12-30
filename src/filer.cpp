@@ -1744,7 +1744,7 @@ static void szx_warn() {
 		{SZN_ISSUE, "another board issue (2/3), so EAR reads differently"},
 		{SZN_ULAPLUS, "ULA+ in use"},
 		{SZN_AY, "an AY"},
-		{SZN_FULLER, "a Fuller Box (a 48K's PSG in Options > Machine)"},
+		{SZN_FULLER, "a Fuller Box (Options > Machine, PSG)"},
 		{SZN_BETA, "a Beta 128 disk interface"},
 		{SZN_COVOX, "a Covox"},
 		{SZN_DEVICE, "a device not emulated here (Interface 1, Multiface, SpecDrum...)"},

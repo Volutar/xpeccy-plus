@@ -2,8 +2,7 @@
 // 8-bit one): each contact through the machine's own port decode, two at once, none; #1F beside
 // it; the port as it was with none fitted; TR-DOS's hold on the port. And of the Fuller
 // joystick, on #7F (F111RLDU, 0 for a contact made), alone and beside the first Kempston, and
-// the Fuller Box's AY, on #3F and #5F: its ports, its clock,
-// its snapshots.
+// the Fuller Box's AY, on #3F and #5F: its ports, its clock and its snapshots.
 //
 //	joy-bench [temporary folder]
 

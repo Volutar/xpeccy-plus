@@ -1074,6 +1074,7 @@ xOptSheet::xOptSheet() {
 	cols = new xSheetColumns(body);
 	cols->grids.append(grid);
 	pair = NULL;
+	note = NULL;
 	nameSet = 0;
 }
 

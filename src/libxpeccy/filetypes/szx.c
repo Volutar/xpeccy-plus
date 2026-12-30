@@ -410,17 +410,19 @@ static void szx_rd_ay(Computer* comp, szxLoad* ld, const unsigned char* p, size_
 	int i;
 	if (n < 18) return;
 	const int is48 = szx_is48(ld->mid);
+	const int fuller = is48 && (p[0] & SZY_FULLER);
+	const int ay128 = !is48 || (p[0] & SZY_128AY);
 	const int box = (comp->ts->type == TS_FULLER);
-	if (is48 && (p[0] & SZY_FULLER)) {
+	if (fuller) {
 		if (!box) szx_note(SZN_FULLER);
-	} else if ((!is48 || (p[0] & SZY_128AY)) && (box || (ay->type == SND_NONE))) {
+	} else if (ay128 && (box || (ay->type == SND_NONE))) {
 		szx_note(SZN_AY);
 	}
 	if (ay->type == SND_NONE) {
 		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has an AY, this machine has none");
 		return;
 	}
-	ld->aymute = box ? !(is48 && (p[0] & SZY_FULLER)) : (is48 && ((p[0] & (SZY_FULLER | SZY_128AY)) == SZY_FULLER));
+	ld->aymute = box ? !fuller : (fuller && !ay128);
 	comp->ts->curChip = ay;
 	for (i = 0; i < 16; i++)
 		ay_poke_reg(ay, i, p[2 + i]);

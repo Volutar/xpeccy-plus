@@ -1221,7 +1221,7 @@ bool xGamepad::drives(int type) {
 	if (!isLive()) return false;
 	const bool next = pad_next();
 	foreach(const xJoyMapEntry& e, map) {
-		if (!next && !(e.dir & ((type == XJ_FULLER) ? 0x1f : 0xff))) continue;	// X Y Z MODE: no Kempston has them
+		if (!next && !(e.dir & ((type == XJ_FULLER) ? 0x1f : 0xff))) continue;	// no Kempston has X Y Z MODE, a Fuller no Fire 2..4 either
 		// the Next's connectors are both its own Kempston
 		if (next ? (type == XJ_KEMPSTON) && ((e.dev == JMAP_JOY) || (e.dev == JMAP_JOYB))
 			: (e.dev == ((type == XJ_KEMPSTON) ? JMAP_JOY : JMAP_JOYB))) return true;
