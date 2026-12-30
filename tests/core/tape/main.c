@@ -22,6 +22,8 @@
 //	flow_numbers	flow-*.tzx, played out of the file's order: our block for each of the file's
 //	port_reads	the code around an IN from #FE: what it is taken for, and if such a loop
 //			starts a stopped tape and keeps a playing one
+//	tape_end	auto stop with nothing but a pause left, and with more: where the tape stands,
+//			and what the next loader's reads and a block added do there
 //	bounds		mkbounds.py's images: each crafted one as read, the random ones folded
 //			into a line; any that took over 2 s named
 //
@@ -751,6 +753,105 @@ static void port_reads(const char* dir) {
 	}
 }
 
+static void end_irq(int t, void* p) {
+}
+
+// Two data blocks with 1 s of pause after the first; ms: the pause after the second, alone: a pause
+// in a block of its own after them. Played on to block blk's pulses' end, or its pause (inPause)
+static Tape* end_tape(int ms, int alone, int blk, int inPause) {
+	Tape* tap = tape_create(end_irq, NULL);
+	unsigned char data[4] = {1, 2, 3, 4};
+	tap->detectOn = 1;
+	for (int i = 0; i < 2 + !!alone; i++) {
+		TapeBlock b;
+		memset(&b, 0, sizeof(b));
+		if (i < 2) b = makeTapeBlock(data, 4, 0);
+		int pause = (i == 0) ? 1000 : (i == 1) ? ms : alone;
+		if (pause) blkAddPause(&b, pause * TAPE_MS_TICKS);
+		tap_take_block(tap, &b);
+		blkClear(&b);
+	}
+	tap->changed = 0;
+	tapPlay(tap);
+	int last = tap->blkData[blk].sigCount - (inPause ? 0 : 1);
+	if (!inPause && TAP_VOL_PAUSE(tap->blkData[blk].data[last].vol)) last--;
+	for (int i = 0; (i < 10000000) && ((tap->block < blk) || (tap->pos < last)); i++)
+		tapSync(tap, 100000);
+	return tap;
+}
+
+// Reads of the port for so many frames, one every step T: 2000 is too far apart for a loader by its look alone
+static void end_reads(Tape* tap, int kind, int step, int frames) {
+	static int tick = 0;
+	unsigned char regs[7] = {0};
+	for (int t = 0; t < frames * 69888; t += step) {
+		tick += step;
+		regs[1]++;
+		tapDetectLoader(tap, tick, 0x8000, regs, -1, kind, 1);
+	}
+}
+
+static void end_say(const char* what, Tape* tap) {
+	TapePos p = tape_pos(tap);
+	printf("%s: %s, block %d of %d%s%s\n", what, tap->on ? "plays" : "stands", p.block, tap->blkCount,
+		p.pos ? ", inside it" : "", tap->wantNext ? ", the next tape asked for" : "");
+}
+
+static void tape_end(void) {
+	static const struct {const char* what; int ms, alone, blk, inPause, kind;} rows[] = {
+		{"the last pause, keys", 1000, 0, 1, 1, TAPE_RD_KEYS},
+		{"the last pause, other reads", 1000, 0, 1, 1, TAPE_RD_OTHER},
+		{"the last pause and a pause block, keys", 1000, 500, 1, 1, TAPE_RD_KEYS},
+		{"in the pause block, keys", 1000, 500, 2, 1, TAPE_RD_KEYS},
+		{"a pause with pulses after it, keys", 1000, 0, 0, 1, TAPE_RD_KEYS},
+		{"a pause with pulses after it, other reads", 1000, 0, 0, 1, TAPE_RD_OTHER},
+		{"the last pulse, other reads", 1000, 0, 1, 0, TAPE_RD_OTHER},
+		{"the last pause, a loader", 1000, 0, 1, 1, TAPE_RD_EAR},
+	};
+	printf("== tape_end\n");
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		Tape* tap = end_tape(rows[i].ms, rows[i].alone, rows[i].blk, rows[i].inPause);
+		TapePos was = tape_pos(tap);
+		end_reads(tap, rows[i].kind, 2000, 3);
+		end_say(rows[i].what, tap);
+		if (!tap->on && (tap->block < tap->blkCount)) {
+			tapPlay(tap);
+			TapePos now = tape_pos(tap);
+			printf("  goes on %s\n", ((now.block == was.block) && (now.pos == was.pos) && (now.sigLen == was.sigLen)) ? "from there" : "ELSEWHERE");
+		}
+		tape_destroy(tap);
+	}
+	Tape* tap = end_tape(0, 0, 1, 0);		// no pause: the run-out after the last pulse
+	while (!tap->tail) tapSync(tap, 100000);
+	end_reads(tap, TAPE_RD_KEYS, 2000, 3);
+	end_say("the run-out, keys", tap);
+	tape_destroy(tap);
+	tap = end_tape(1000, 0, 1, 1);
+	tapUserStop(tap);
+	end_reads(tap, TAPE_RD_KEYS, 2000, 3);
+	end_say("Stop by hand in the last pause", tap);
+	tape_destroy(tap);
+	// what comes after the auto stop
+	for (int i = 0; i < 4; i++) {
+		static const char* what[] = {"then a loader", "then a loader, one of a set", "then a loader, no rewind", "then a block added and Play"};
+		tap = end_tape(1000, 0, 1, 1);
+		tap->inSet = (i == 1);
+		tap->autorew = (i != 2);
+		end_reads(tap, TAPE_RD_KEYS, 2000, 3);
+		if (i < 3) {
+			end_reads(tap, TAPE_RD_EAR, 100, 1);
+		} else {
+			TapeBlock b = makeTapeBlock((unsigned char*)"abc", 3, 0);
+			tap_take_block(tap, &b);
+			blkClear(&b);
+			tapUserPlay(tap);
+		}
+		end_say(what[i], tap);
+		if (i == 3) printf("  %d ms of lead-in\n", tape_pos(tap).sigLen / TAPE_MS_TICKS);
+		tape_destroy(tap);
+	}
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: tape-bench <folder written by mktape.py>\n");
@@ -796,6 +897,7 @@ int main(int argc, char** argv) {
 	tap_numbers(dir);
 	szx_tape(dir);
 	port_reads(dir);
+	tape_end();
 	bounds(dir);
 	fflush(stdout);
 	return 0;

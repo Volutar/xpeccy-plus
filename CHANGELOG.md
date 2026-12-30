@@ -184,6 +184,8 @@ before that point is upstream's history and is not repeated here.
   memory by accident and hangs.
 - **Tape images** that are cut short or damaged no longer hang Xpeccy+ or use up its memory.
 - **WAV tapes** with more than 10 minutes of silence in the middle no longer lose what comes after it.
+- **Auto stop**: when a program has loaded and only silence is left on the tape, the tape now goes to its
+  end. Before, the Tape Player could stay at 99%.
 - **Auto play** no longer starts the tape in the player while High Steel waits for a key.
   *(reported by Sergej Wally)*
 - **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read

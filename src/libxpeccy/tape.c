@@ -564,7 +564,7 @@ void tapStop(Tape* tap) {
 	if (tap->on) {
 		xlog(XLG_TAPE, XLL_INFO, "stop, block %i of %i", tap->block, tap->blkCount);
 		tap->on = 0;
-		tap->paused.ok = !tap->rec && !tap->tail;
+		tap->paused.ok = !tap->rec && !tap->tail && (tap->block < tap->blkCount);
 		tap->paused.block = tap->block;
 		tap->paused.pos = tap->pos;
 		// a stop at a pulse's end (sigLen < 1) stands at that end however late a
@@ -774,7 +774,8 @@ static int tap_pulse_ahead(Tape* tap) {
 // (Saigon Combat Unit's). Nor does a key scan stop it in a pause: a deck plays
 // the whole gap, and a loader may time it. Once the next pulses come and only
 // the keys are read, the loader has gone - and in the last pause on the tape
-// there is nothing to wait for (Destiny Mission's 27 s after its game). A loop
+// there is nothing to wait for (Destiny Mission's 27 s after its game): the tape
+// goes to its end, where "Rewind at end" and the next tape of a set look for it. A loop
 // that moves nothing but the register its IN wrote, which holds what it read, is
 // waiting for a key on a playing tape too (Donald's Alphabet Chase's SPACE).
 // That register is inReg (A 0, B..L 1..6), -1 for none: OTLA reads by IN F,(C)
@@ -817,7 +818,12 @@ void tapDetectLoader(Tape* tap, int tick, int pc, const unsigned char* regs, int
 			tap->looseReads = 0;
 		} else if (tick - tap->detectAlien > TAPE_GONE_TICKS) {
 			xlog(XLG_TAPE, XLL_INFO, "auto stop: the tape port is read as no loader reads it");
-			tapStop(tap);
+			if (TAP_VOL_PAUSE(tap->volPlay) && !tap_pulse_ahead(tap)) {
+				tap->block = tap->blkCount - 1;		// past pauses in blocks of their own too
+				tapNextBlock(tap);
+			} else {
+				tapStop(tap);
+			}
 		}
 	} else if (tap->armed && (kind == TAPE_RD_EAR)) {
 		// The arm is flash loading's own doing, so it answers whether or
