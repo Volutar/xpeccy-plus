@@ -269,9 +269,11 @@ bool zxart_is_path(const std::string& path) {
 std::string zxart_url(const std::string& path) {
 	if (!zxart_is_path(path)) return std::string();
 	const bool screen = !path.compare(7, 7, "screen/");
-	const size_t from = screen ? 14 : 7;
+	const bool picture = !path.compare(7, 8, "picture/");
+	const size_t from = screen ? 14 : picture ? 15 : 7;
 	const size_t end = path.find('/', from);
 	if ((end == std::string::npos) || (end == from) || (path.find_first_not_of("0123456789", from) != end)) return std::string();
+	if (picture) return art_host() + "/file/id:" + path.substr(from, end - from);
 	return art_host() + (screen ? "/screenshot/id:" : "/releasefile/id:") + path.substr(from, end - from) + zxdb_escape(path.substr(end));
 }
 
@@ -453,5 +455,103 @@ bool zxart_story(const std::string& json, std::string* story, std::string* err) 
 	story->clear();
 	if (!art_object(json, &obj, err)) return false;
 	*story = art_story(obj.value("description").toString(), obj.value("htmlDescription").toBool());
+	return true;
+}
+
+// ------------------------------------------------------------------ pictures
+
+// the site's formats we show (zxpic.h), and the extension each is kept with
+static const struct {
+	const char* type;
+	const char* ext;
+} art_pics[] = {
+	{"standard", ".scr"}, {"ulaplus", ".scr"}, {"monochrome", ".scr"}, {"timex81", ".scr"}, {"attributes", ".atr"},
+	{"gigascreen", ".img"}, {"chr$", ".ch$"}, {"mlt", ".mlt"}, {"mc", ".mc"},
+};
+
+bool zxartWant::fits(const zxartPic& pic) const {
+	return (pic.rating >= rating) && (!from || (pic.year >= from)) && (!to || (pic.year && (pic.year <= to)));
+}
+
+std::string zxart_pics_url(const zxartWant& want, int start) {
+	const std::string part = "&start=" + std::to_string(start) + "&limit=" + std::to_string(ZXART_PICS);
+	if (want.author)
+		return art_host() + "/pictures-data/?action=picturesByElement&elementId=" + std::to_string(want.author) + part + "&sortColumn=votes&sortDir=desc";
+	std::string res = art_host() + "/picture-search/?rating=" + QString::number(want.rating).toStdString();
+	if (want.from) res += "&startYear=" + std::to_string(want.from);
+	if (want.to) res += "&endYear=" + std::to_string(want.to);
+	static const char* const orders[ZXPO_COUNT] = {"&sortParameter=votes&sortOrder=rand", "&sortParameter=votes&sortOrder=desc", "&sortParameter=year&sortOrder=asc"};
+	return res + orders[want.order] + part;
+}
+
+int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, std::string* err) {
+	QJsonObject obj;
+	*got = 0;
+	if (!art_object(json, &obj, err)) return -1;
+	// a search's answer, or an author's
+	const bool search = obj.contains("totalAmount");
+	const QJsonValue count = obj.value(search ? "totalAmount" : "total");
+	const QJsonValue list = obj.value(search ? "pictures" : "items");
+	if (!count.isDouble() || (count.toDouble() < 0) || (count.toDouble() > ZXART_ROWS) || !list.isArray()) {
+		*err = "ZXArt did not send the pictures";
+		return -1;
+	}
+	const QJsonArray rows = list.toArray();
+	*got = std::min(ZXART_PICS, (int)rows.size());
+	for (int i = 0; i < *got; i++) {
+		const QJsonObject row = rows.at(i).toObject();
+		const QString type = row.value("type").toString();
+		const char* ext = nullptr;
+		for (const auto& one : art_pics) if (type == one.type) ext = one.ext;
+		zxartPic pic;
+		pic.id = art_num(row.value("id"), 0x7fffffff);
+		pic.file = art_num(row.value("fileId"), 0x7fffffff);
+		if (!ext || !pic.id || !pic.file) continue;
+		pic.title = art_text(row, "title").toStdString();
+		QStringList names;
+		for (const QJsonValue& one : row.value("authors").toArray()) {
+			const QString name = art_text(one.toObject(), "name");
+			if (!name.isEmpty() && !names.contains(name) && (names.size() < 8)) names << name;
+		}
+		pic.authors = names.join(", ").toStdString();
+		// a text here, a number in the other answers
+		const QJsonValue year = row.value("year");
+		pic.year = year.isString() ? year.toString().toInt() : (int)year.toDouble();
+		if ((pic.year < 1970) || (pic.year > 2100)) pic.year = 0;
+		pic.rating = row.value("votes").toDouble();
+		const QJsonValue border = row.value("pictureBorder");
+		pic.border = (border.isString() ? border.toString().toInt() : (int)border.toDouble()) & 7;
+		// a name of ours: the site's says nothing when the file is the only thing at hand
+		QString name = QString::fromStdString(pic.title).left(80).trimmed();
+		if (!names.isEmpty()) name = names.first().left(40).trimmed() + " - " + name;
+		if (pic.year) name += QString(" (%0)").arg(pic.year);
+		name.replace('/', '_');
+		pic.path = "/zxart/picture/" + std::to_string(pic.file) + "/" + name.toStdString() + ext;
+		pics->push_back(pic);
+	}
+	return (int)count.toDouble();
+}
+
+std::string zxart_pic_page(int id) {
+	return ZXART_HOST "/picture/" + std::to_string(id);
+}
+
+std::string zxart_authors_url(const std::string& name) {
+	return art_host() + "/entity-lookup/?types=author,authorAlias&query=" + zxdb_escape(name);
+}
+
+bool zxart_authors(const std::string& json, std::vector<zxartAuthor>* list, std::string* err) {
+	QJsonObject obj;
+	if (!art_object(json, &obj, err)) return false;
+	if (!obj.value("items").isArray()) {
+		*err = "ZXArt did not send the authors";
+		return false;
+	}
+	for (const QJsonValue& one : obj.value("items").toArray()) {
+		zxartAuthor who;
+		who.id = art_num(one.toObject().value("id"), 0x7fffffff);
+		who.name = art_text(one.toObject(), "title").toStdString();
+		if (who.id && !who.name.empty() && (list->size() < 50)) list->push_back(who);
+	}
 	return true;
 }

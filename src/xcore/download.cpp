@@ -288,8 +288,9 @@ void xDownload::progress(qint64 done, qint64 total) {
 	st.total = total;
 }
 
-void xDownload::finish(int state, const QString& error) {
+void xDownload::finish(int state, const QString& error, int http) {
 	std::lock_guard<std::mutex> grd(lock);
+	st.http = http;
 	st.state = state;
 	st.error = error;
 }
@@ -387,7 +388,7 @@ void xDownload::run(QString url, QString part, int timeout, qint64 limit) {
 			res = CURLE_HTTP_RETURNED_ERROR;
 		}
 		if (res != CURLE_OK) {
-			finish(DL_FAIL, dl_error(api, res, code, host, t.writeErr, detail));
+			finish(DL_FAIL, dl_error(api, res, code, host, t.writeErr, detail), (int)code);
 			return;
 		}
 		if (file.isOpen()) {

@@ -19,6 +19,7 @@
 #define ZXART_MAX	(8u << 20)	// an answer unpacked; one is 270 KB
 #define ZXART_LOST	3		// news the site may count and never send
 #define ZXART_REL_MAX	(1 << 20)	// a program's releases; most are under 10 KB
+#define ZXART_PICS	100		// pictures in an answer, the site's most; 100 KB
 
 enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};	// the parts of the download; the last: it is done
 
@@ -78,6 +79,38 @@ std::string zxart_details_url(int id);
 std::string zxart_story_url(int id);
 bool zxart_details(const std::string& json, zxartAbout* about, std::string* err);
 bool zxart_story(const std::string& json, std::string* story, std::string* err);
+
+// Pictures, for the slide show. The site is asked for some of them at a time
+struct zxartPic {
+	int id;
+	int file;		// its number on the site, mostly the same
+	std::string title;
+	std::string authors;
+	int year;		// 0: not known
+	double rating;
+	int border;		// 0..7
+	std::string path;	// ours: "/zxart/picture/2574/title.img", by its format
+};
+enum {ZXPO_RANDOM = 0, ZXPO_BEST, ZXPO_YEAR, ZXPO_COUNT};	// conf.slides.order
+struct zxartWant {
+	double rating = 4;	// 1..5, no less than it
+	int from = 0, to = 0;	// years, 0 for any
+	int order = ZXPO_RANDOM;
+	int author = 0;		// 0: anyone
+	bool fits(const zxartPic& pic) const;
+};
+// an author's are asked for without the rating and the years, best first: fits() sifts them
+std::string zxart_pics_url(const zxartWant& want, int start);
+// Those of an answer that can be shown, in its order. Returns how many the site has in all,
+// or -1 with err set; got: how many the answer had, for the next start
+int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, std::string* err);
+std::string zxart_pic_page(int id);			// for the browser
+struct zxartAuthor {
+	int id;
+	std::string name;	// a real one and a country may come after it, in brackets
+};
+std::string zxart_authors_url(const std::string& name);		// by a part of it
+bool zxart_authors(const std::string& json, std::vector<zxartAuthor>* list, std::string* err);
 
 // The list's download, on a thread of its own: a page at a time, with a pause between two
 class zxartFeed {

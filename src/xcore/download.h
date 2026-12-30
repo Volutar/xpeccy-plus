@@ -20,6 +20,7 @@ struct dlStatus {
 	qint64 done = 0;	// bytes of the whole file, a resumed part included
 	qint64 total = 0;	// 0 while the server has not said
 	QString error;		// DL_FAIL: short, for the user
+	int http = 0;		// ...the server's code, 0 if it gave none
 };
 
 class xDownload {
@@ -46,7 +47,7 @@ class xDownload {
 		void start(const QString& url, const QString& part, int timeout, qint64 limit);
 		void run(QString url, QString part, int timeout, qint64 limit);
 		void progress(qint64 done, qint64 total);
-		void finish(int state, const QString& error);
+		void finish(int state, const QString& error, int http = 0);
 };
 
 // false when no libcurl can be had here; why says what to install
