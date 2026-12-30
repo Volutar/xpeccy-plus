@@ -90,8 +90,8 @@ is skipped without a word.
 | key | value | |
 |---|---|---|
 | `psg.count` | 0..3 | AY/YM chips (TurboSound) |
-| `psg.type` | `none` `ay` `ym` `ym2203` | |
-| `psg.frq` | MHz | an AY's clock, absent or 0 is Auto: half the CPU's `cpu.frq`; a `ym2203` runs at twice it |
+| `psg.type` | `none` `ay` `ym` `ym2203` `fuller` | `fuller` is the Fuller Box: one AY on `#3F` and `#5F`, not on `#FFFD` and `#BFFD`; on the 48K only, an `ay` elsewhere |
+| `psg.frq` | MHz | an AY's clock, absent or 0 is Auto: half the CPU's `cpu.frq`, 1.63819 for a `fuller`; a `ym2203` runs at twice it |
 | `psg.stereo` | `mono` `abc` `acb` `bac` `bca` `cab` `cba` | the board's layout, its spec: heard while the machine's `psg.layout` or, with none, config.conf's `[SOUND]` one is `spec` / `machine` (the default) |
 | `soundrive` | `none` `covox` `soundrive1` `soundrive2` | |
 | `gs` | yes/no | General Sound |
