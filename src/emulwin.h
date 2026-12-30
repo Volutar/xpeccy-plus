@@ -216,7 +216,7 @@ class xGLView : public QOpenGLWindow {
 				QOpenGLFramebufferObject* fbo;
 		};
 		void paintKept();
-		bool drawn = false;	// the picture is on screen, and an UpdateRequest for it still pending
+		bool skipRequest = false;	// the pending UpdateRequest is for a frame already on screen
 		MainWin* mw;
 		QWidget* box;		// its place among MainWin's widgets, and its owner
 		std::unique_ptr<QOpenGLFramebufferObject> kept;	// the last frame
