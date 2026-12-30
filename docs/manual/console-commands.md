@@ -225,6 +225,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `video.bezel.slope` | 0-60 | Slope corner radius |
 | `video.bezel.corner` | 0-60 | Outer corner radius |
 | `video.bezel.reflect` | 0-100 | Picture reflected in the bezel, % |
+| `video.bezel.blur` | 0-100 | How fast the bezel's reflection blurs, % |
 | `video.bezel.zoom.x` | 0-100 | Horizontal zoom into the picture, % |
 | `video.bezel.zoom.y` | 0-100 | Vertical zoom into the picture, % |
 | `video.bezel.behind` | `none`, `carbon`, `hexagons`, `hexagons-lit`, `picture` | What is behind the bezel |
