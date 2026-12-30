@@ -125,6 +125,8 @@ before that point is upstream's history and is not repeated here.
   more toward the outer edge, as on a real monitor. Before, it was a blur all the way. A new
   **Blur** slider sets how fast it blurs; each cabinet keeps its own value. **Frame** and
   **Themed Frame** now reflect less by default.
+- **Even frames**: with **Low latency** on, frames now come at even intervals, so motion is smoother
+  and the refresh rate of a G-Sync or FreeSync monitor is steadier.
 
 ### Fixed
 
