@@ -103,9 +103,10 @@ const ValueRow valueRows[BEZEL_VALUES] = {
 	{"slope", &conf.vid.bezelSlope, 0, BEZEL_CORNER_MAX, BEZEL_SLOPE_DEF},
 	{"corner", &conf.vid.bezelCorner, 0, BEZEL_CORNER_MAX, BEZEL_CORNER_DEF},
 	{"reflect", &conf.vid.bezelReflect, 0, 100, BEZEL_REFLECT_DEF},
+	{"blur", &conf.vid.bezelBlur, 0, 100, BEZEL_BLUR_DEF},
 	{"behind", &conf.vid.bezelBackdrop, 0, BEZEL_BACK_COUNT - 1, BEZEL_BACK_NONE},
 };
-const int kReflect = 5;
+const int kReflect = 5;		// from it to the backdrop: in %
 
 // (a careless or hostile skin is drawn in bounded time: what it may hold)
 const int kShapesMost = 5000;		// shapes drawn, repeats counted
@@ -217,12 +218,12 @@ void readInfo(xBezelSkin& sk, const QJsonObject& o) {
 	sk.order = o.contains("order") ? num(o, "order", 1000) : builtinOrder(sk.name);
 	sk.backdropImage = o.value("backdrop").toObject().value("image").toString();
 	if (!plainName(sk.backdropImage)) sk.backdropImage.clear();
-	// the sliders in units, Reflection in %; held to their ranges in bezel_own
+	// the sliders in units, Reflection and Blur in %; held to their ranges in bezel_own
 	const QJsonObject st = o.value("settings").toObject();
 	for (int i = 0; i < BEZEL_VALUES; i++) {
 		const QJsonValue v = st.value(QLatin1String(valueRows[i].key));
 		if (i == BEZEL_BACKDROP) sk.suits.v[i] = backOf(sk, st.value("backdrop"));
-		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i == kReflect) ? 1 : 10), 0, 1e6)));
+		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i >= kReflect) ? 1 : 10), 0, 1e6)));
 	}
 }
 
@@ -1611,16 +1612,17 @@ void bezel_store_read() {
 	}
 	const QString cur = QString::fromStdString(conf.vid.bezel);
 	if (!cur.isEmpty()) {
-		// (a configuration of before the backdrop: the skin's own)
+		// (a configuration of before the backdrop or Blur: the skin's own)
 		if (conf.vid.bezelBackdrop == BEZEL_BACK_TICK) conf.vid.bezelBackdrop = tickOn(info(cur));
 		for (int i = 0; i < BEZEL_VALUES; i++) {
 			int* c = valueRows[i].conf;
 			if (*c < 0) *c = valueOf(cur, i);
 			else bezel_keep(cur, i, *c);
 		}
-	} else if (conf.vid.bezelBackdrop == BEZEL_BACK_TICK) {
+	} else {
 		// (no cabinet: the one picked brings its own)
-		conf.vid.bezelBackdrop = -1;
+		if (conf.vid.bezelBackdrop == BEZEL_BACK_TICK) conf.vid.bezelBackdrop = -1;
+		if (conf.vid.bezelBlur < 0) conf.vid.bezelBlur = BEZEL_BLUR_DEF;
 	}
 }
 

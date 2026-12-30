@@ -202,6 +202,7 @@ static void video_vars() {
 		{"video.bezel.slope", "VIDEO bezel.slope.corner", "Slope corner radius", 0, BEZEL_CORNER_MAX, &conf.vid.bezelSlope, 3},
 		{"video.bezel.corner", "VIDEO bezel.corner", "Outer corner radius", 0, BEZEL_CORNER_MAX, &conf.vid.bezelCorner, 4},
 		{"video.bezel.reflect", "VIDEO bezel.reflect", "Picture reflected in the bezel, %", 0, 100, &conf.vid.bezelReflect, 5},
+		{"video.bezel.blur", "VIDEO bezel.blur", "How fast the bezel's reflection blurs, %", 0, 100, &conf.vid.bezelBlur, 6},
 		{"video.bezel.zoom.x", "VIDEO bezel.zoom.x", "Horizontal zoom into the picture, %", 0, 100, &conf.vid.bezelZoomX, -1},
 		{"video.bezel.zoom.y", "VIDEO bezel.zoom.y", "Vertical zoom into the picture, %", 0, 100, &conf.vid.bezelZoomY, -1},
 	};

@@ -108,6 +108,10 @@ before that point is upstream's history and is not repeated here.
 - **Smaller downloads**: the Windows packages are about 12 MB smaller, because the manual's pictures
   are stored once, not once per language. Development builds no longer include the manual: their
   Help > Manual opens the latest one on the web.
+- **Bezel**: the picture's reflection in the slope is now sharp by the glass and blurs more and
+  more toward the outer edge, as on a real monitor. Before, it was a blur all the way. A new
+  **Blur** slider sets how fast it blurs; each cabinet keeps its own value. **Frame** and
+  **Themed Frame** now reflect less by default.
 
 ### Fixed
 

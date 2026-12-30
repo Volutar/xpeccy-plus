@@ -848,7 +848,8 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	const xBezelGeom& g = bezelGeom;
 	// the mirror steps 1.8 pixels a pixel: at x1 that skips dots, so the least blur is wider there
 	glUniform1f(aroundDraw.loc("u_least"), GLfloat(0.9 * std::min(vid->vsze.x, pw) / std::max(pw, 1)));
-	glUniform1f(aroundDraw.loc("u_blur"), 1.0f);
+	// (50: as a real 1084S)
+	glUniform1f(aroundDraw.loc("u_blur"), GLfloat(conf.vid.bezelBlur / 50.0));
 	glUniform4f(aroundDraw.loc("u_bz"), GLfloat(g.ring), GLfloat(g.slope), GLfloat(g.openRad), GLfloat(g.slopeRad));
 	glUniform1f(aroundDraw.loc("u_glassR"), GLfloat(g.glassRad));
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));

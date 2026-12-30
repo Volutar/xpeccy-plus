@@ -58,6 +58,7 @@ bool sfill_sharp();
 #define BEZEL_RING_DEF		1
 #define BEZEL_RING_OLD		8	// the rim of before it was a setting (config: bezel.open)
 #define BEZEL_REFLECT_DEF	50
+#define BEZEL_BLUR_DEF		50
 #define BEZEL_CORNER_MAX		60
 #define BEZEL_GLASS_DEF		12
 #define BEZEL_SLOPE_DEF		12	// as the glass: the slope runs with it
