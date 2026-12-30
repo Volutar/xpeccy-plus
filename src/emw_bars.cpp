@@ -1525,7 +1525,8 @@ void MainWin::updateStatus() {
 				.arg(gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard())) : gp->padId().title());
 			if (joy1 && second) players.last() += QString(", %0").arg(name2);
 		}
-		tell(sbJoyIcon, (joy1 && joy2) ? QString("Kempston and %0 joysticks").arg(name2) : QString("%0 joystick").arg(joy2 ? name2 : "Kempston"), joyRead, players);
+		const QString both = (comp->joyb->type == XJ_FULLER) ? "Kempston and Fuller joysticks" : "Kempston joysticks";
+		tell(sbJoyIcon, (joy1 && joy2) ? both : QString("%0 joystick").arg(joy2 ? name2 : "Kempston"), joyRead, players);
 	}
 	if (mouse) {
 		QStringList grab;
