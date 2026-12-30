@@ -340,7 +340,8 @@ pictures there are. Click **Start**.
 
 The pictures are shown as [screens](#screens) are: over the machine, which stops for that time, with
 the border, the shader and the size that are set. With **Show names** on, each picture's name,
-author and year appear for a moment.
+author and year stay at the bottom of the window while it is shown. The [Console](tools.md#console)
+keeps the names of all the pictures shown, with **Show names** off too.
 
 | Key | Gamepad | What it does |
 |---|---|---|
