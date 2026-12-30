@@ -99,6 +99,8 @@ Settings...**, open its settings. The window shows every change at once.
   picture's corners are rounded with the glass's, whatever the look;
 - **Cabinet corners** - how round the cabinet's own corners are;
 - **Reflection** - how much of the picture's light the cabinet shows;
+- **Blur** - how fast the reflection blurs away from the glass. The reflection is sharp by the
+  glass and gets softer toward the slope's outer edge. At 0 it is sharp all the way;
 - **Zoom horizontal**, **Zoom vertical** - bring you closer to the screen: the cabinet runs past the
   window's edges, the wider side first, so the picture comes to the window's middle and all you
   may see of the cabinet is the frame round the screen. At 100 the picture is as big as without a

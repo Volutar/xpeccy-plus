@@ -1307,6 +1307,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void aroundDim(const QRect* clip);
 		double glassRadius(const QRect& pic);
 		QPointF glassBend(int ph);
+		int mirrorDepth(const QRect& pic);
 		// the cabinet around the picture (conf.vid.bezel, xgui/bezelskin)
 		xBezelSkin bezelSkin;
 		xBezelGeom bezelGeom;		// where it stands this paint
@@ -1334,6 +1335,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool bezelOn = false;		// a cabinet is drawn: chosen, its skin there, no old one-pass shader
 		// what is drawn is an overlay: its picture over the screen
 		bool overlayOn() const {return bezelOn && bezelSkin.overlay();}
+		xSoftTex bezelSharp;		// the picture at the machine's own dots, for its reflection by the glass
 		xSoftTex bezelSoft;		// the picture small and blurred, for its reflections
 		bool bezelSync();
 		void bezelFace(const QRect& pic, const QSize& view);

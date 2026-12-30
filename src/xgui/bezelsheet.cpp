@@ -28,6 +28,7 @@ const xSliderRow rows[xBezelSheet::Count] = {
 	{"bezelSlope", "Slope corners", "How round the slope's outer edge is", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_SLOPE_DEF},
 	{"bezelCorner", "Cabinet corners", "How round the cabinet's corners are", 0, BEZEL_CORNER_MAX, 2, 10, BEZEL_CORNER_DEF},
 	{"bezelReflect", "Reflection", "How much the cabinet reflects the picture's light", 0, 100, 5, 10, BEZEL_REFLECT_DEF},
+	{"bezelBlur", "Blur", "How fast the reflection blurs away from the glass", 0, 100, 5, 10, BEZEL_BLUR_DEF},
 	{"bezelZoomX", "Zoom horizontal", "Zooms in on the middle of the picture.\nThe sides of the cabinet go off-screen", 0, 100, 5, 10, 0},
 	{"bezelZoomY", "Zoom vertical", "Zooms in on the middle of the picture.\nThe top and bottom go off-screen", 0, 100, 5, 10, 0},
 };
@@ -52,7 +53,7 @@ static_assert(BEZEL_BACK_COUNT == 5, "the Backdrop list has an item for each");
 
 int* xBezelSheet::value(int i) {
 	int* vals[Count] = {&conf.vid.bezelDepth, &conf.vid.bezelRing, &conf.vid.bezelGlass, &conf.vid.bezelSlope, &conf.vid.bezelCorner,
-		&conf.vid.bezelReflect, &conf.vid.bezelZoomX, &conf.vid.bezelZoomY};
+		&conf.vid.bezelReflect, &conf.vid.bezelBlur, &conf.vid.bezelZoomX, &conf.vid.bezelZoomY};
 	return vals[i];
 }
 
@@ -200,7 +201,7 @@ void xBezelSheet::byInside() {
 // made as wide as the window. Their rows hidden, its own buttons shown
 void xBezelSheet::byKind() {
 	const bool over = bezel_is_overlay(QString::fromStdString(conf.vid.bezel));
-	for (int i = Depth; i <= Reflect; i++) {
+	for (int i = Depth; i <= Blur; i++) {
 		for (int c = 0; c < 2; c++) {
 			if (QLayoutItem* it = grid->itemAtPosition(i, c)) {
 				if (it->widget()) it->widget()->setVisible(!over);

@@ -1798,30 +1798,46 @@ namespace {
 
 // one texel = the mean of a block of the source's texels, read one by one.
 // u_from: the source's part, texels; u_blk: its texels a texel here;
-// u_gamma: the values are averaged as light out of that coding (1: as they are)
+// u_gamma: the values are averaged as light out of that coding (1: as they are);
+// u_rim: so many texels by each edge are read through a triangle two blocks wide instead of
+// the block, so that a pattern finer than a block (a mask, scanlines at a scale of 2.5)
+// leaves no beat there: four times the reads
 const char* softDownBody() {
 	return
 		"uniform highp sampler2D u_src;\n"
 		"uniform vec4 u_from;\n"
 		"uniform vec2 u_blk;\n"
 		"uniform float u_gamma;\n"
+		"uniform float u_rim;\n"
 		"out vec4 fragColor;\n"
 		"void main() {\n"
 		"    vec2 at = floor(gl_FragCoord.xy);\n"
+		"    vec2 mid = (at + 0.5) * u_blk;\n"
 		"    ivec2 org = ivec2(u_from.xy);\n"
 		"    ivec2 lo = min(ivec2(floor(at * u_blk)), ivec2(u_from.zw) - 1);\n"
 		"    ivec2 hi = min(ivec2(ceil((at + 1.0) * u_blk)), ivec2(u_from.zw));\n"
+		"    vec2 off = min(at + 0.5, u_from.zw / u_blk - at - 0.5);\n"
+		"    bool tent = min(off.x, off.y) < u_rim;\n"
+		"    if (tent) {\n"
+		"        lo = max(ivec2(floor(mid - u_blk)), ivec2(0));\n"
+		"        hi = min(ivec2(ceil(mid + u_blk)), ivec2(u_from.zw));\n"
+		"    }\n"
 		"    vec4 sum = vec4(0.0);\n"
 		"    float n = 0.0;\n"
 		"    for (int y = lo.y; y < hi.y; y++) {\n"
 		"        for (int x = lo.x; x < hi.x; x++) {\n"
 		"            vec4 c = texelFetch(u_src, org + ivec2(x, y), 0);\n"
 		"            if (u_gamma != 1.0) c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(u_gamma));\n"
-		"            sum += c;\n"
-		"            n += 1.0;\n"
+		"            float w = 1.0;\n"
+		"            if (tent) {\n"
+		"                vec2 t = max(1.0 - abs(vec2(float(x), float(y)) + 0.5 - mid) / u_blk, vec2(0.0));\n"
+		"                w = t.x * t.y;\n"
+		"            }\n"
+		"            sum += c * w;\n"
+		"            n += w;\n"
 		"        }\n"
 		"    }\n"
-		"    sum /= max(n, 1.0);\n"
+		"    sum /= max(n, 0.001);\n"
 		"    if (u_gamma != 1.0) sum.rgb = pow(sum.rgb, vec3(1.0 / u_gamma));\n"
 		"    fragColor = sum;\n"
 		"}\n";
@@ -1904,8 +1920,9 @@ void xShaderChain::softDrop(xSoftTex& t) {
 }
 
 bool xShaderChain::soften(xSoftTex& t, GLuint src, const QRect& from, const QSize& smallAsked, GLenum fmt, GLint wrap,
-		float gamma, bool full) {
+		float gamma, SoftMode mode, int rim) {
 	t.tex = 0;
+	t.plain = 0;
 	if (!src || from.isEmpty() || smallAsked.isEmpty() || !softPrograms()) return false;
 	const QSize small = smallAsked.boundedTo(from.size());
 	// The steps down. A block of thousands of texels is a long loop in few fragments,
@@ -1918,8 +1935,10 @@ bool xShaderChain::soften(xSoftTex& t, GLuint src, const QRect& from, const QSiz
 	}
 	if (sizes.empty() || (sizes.back() != small)) sizes.push_back(small);
 	const size_t down = sizes.size();
-	sizes.push_back(small);			// the blur's other texture
-	if (full) sizes.push_back(from.size());
+	// the blur's other texture, then the mode's own
+	if (mode != SOFT_SHRINK) sizes.push_back(small);
+	if (mode == SOFT_KEEP) sizes.push_back(small);
+	if (mode == SOFT_FULL) sizes.push_back(from.size());
 	GLint wasFbo = 0;
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &wasFbo);
 	GLint wasView[4];
@@ -1945,6 +1964,7 @@ bool xShaderChain::soften(xSoftTex& t, GLuint src, const QRect& from, const QSiz
 		QRect rc = from;
 		for (size_t i = 0; i < down; i++) {
 			const xSoftTex::Level& l = t.levels[i];
+			glUniform1f(softDown.loc("u_rim"), (i + 1 == down) ? GLfloat(rim) : 0.0f);
 			glBindFramebuffer(GL_FRAMEBUFFER, l.fbo);
 			glViewport(0, 0, l.size.width(), l.size.height());
 			glUniform4f(softDown.loc("u_from"), GLfloat(rc.x()), GLfloat(rc.y()), GLfloat(rc.width()), GLfloat(rc.height()));
@@ -1955,30 +1975,34 @@ bool xShaderChain::soften(xSoftTex& t, GLuint src, const QRect& from, const QSiz
 			rc = QRect(QPoint(0, 0), l.size);
 		}
 		// the wrap is set before the blur, so the blur at the edge sees what is read past it
-		const xSoftTex::Level& a = t.levels[down - 1];
-		const xSoftTex::Level& b = t.levels[down];
-		for (const xSoftTex::Level* l : {&a, &b}) {
-			glBindTexture(GL_TEXTURE_2D, l->tex);
+		for (size_t i = down - 1; i < t.levels.size() - ((mode == SOFT_FULL) ? 1 : 0); i++) {
+			glBindTexture(GL_TEXTURE_2D, t.levels[i].tex);
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
 			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
 		}
-		glUseProgram(softBlur.id());
-		glUniform1i(softBlur.loc("u_src"), 0);
-		glUniform1f(softBlur.loc("u_gamma"), gamma);
-		glViewport(0, 0, small.width(), small.height());
-		glBindFramebuffer(GL_FRAMEBUFFER, b.fbo);
-		glUniform2f(softBlur.loc("u_dir"), GLfloat(1.0 / small.width()), GLfloat(0));
-		glBindTexture(GL_TEXTURE_2D, a.tex);
-		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-		glBindFramebuffer(GL_FRAMEBUFFER, a.fbo);
-		glUniform2f(softBlur.loc("u_dir"), GLfloat(0), GLfloat(1.0 / small.height()));
-		glBindTexture(GL_TEXTURE_2D, b.tex);
-		glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-		t.tex = a.tex;
+		const xSoftTex::Level& a = t.levels[down - 1];
+		const xSoftTex::Level& out = (mode == SOFT_KEEP) ? t.levels[down + 1] : a;
+		if (mode != SOFT_SHRINK) {
+			const xSoftTex::Level& b = t.levels[down];
+			glUseProgram(softBlur.id());
+			glUniform1i(softBlur.loc("u_src"), 0);
+			glUniform1f(softBlur.loc("u_gamma"), gamma);
+			glViewport(0, 0, small.width(), small.height());
+			glBindFramebuffer(GL_FRAMEBUFFER, b.fbo);
+			glUniform2f(softBlur.loc("u_dir"), GLfloat(1.0 / small.width()), GLfloat(0));
+			glBindTexture(GL_TEXTURE_2D, a.tex);
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+			glBindFramebuffer(GL_FRAMEBUFFER, out.fbo);
+			glUniform2f(softBlur.loc("u_dir"), GLfloat(0), GLfloat(1.0 / small.height()));
+			glBindTexture(GL_TEXTURE_2D, b.tex);
+			glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+		}
+		t.tex = out.tex;
+		if (mode == SOFT_KEEP) t.plain = a.tex;
 		t.size = small;
-		if (full) {
+		if (mode == SOFT_FULL) {
 			const xSoftTex::Level& f = t.levels[down + 1];
 			glUseProgram(softCopy.id());
 			glUniform1i(softCopy.loc("u_src"), 0);
@@ -2043,7 +2067,7 @@ void xShaderChain::softInputs(const xChainFrame& frm, int blk) {
 			if (frame || ((p.tgt[0].tex != tex) && (p.tgt[1].tex != tex))) continue;
 			if (p.fmt && (p.fmt != GL_RGBA8) && caps.floatTarget) fmt = GL_RGBA16F;
 		}
-		if (soften(softPool[i], tex, QRect(QPoint(0, 0), size), small, fmt, GL_CLAMP_TO_EDGE, frame ? 2.2f : 1.0f, true)) {
+		if (soften(softPool[i], tex, QRect(QPoint(0, 0), size), small, fmt, GL_CLAMP_TO_EDGE, frame ? 2.2f : 1.0f, SOFT_FULL)) {
 			softTex[i] = softPool[i].tex;
 			done[i] = tex;
 		}

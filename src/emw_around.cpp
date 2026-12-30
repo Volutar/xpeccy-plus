@@ -39,6 +39,10 @@ const char* aroundDrawBody() {
 		"uniform highp sampler2D u_src;\n"
 		"uniform highp sampler2D u_face;\n"
 		"uniform highp sampler2D u_glow;\n"
+		"uniform highp sampler2D u_sharp;\n"
+		"uniform highp sampler2D u_half;\n"
+		"uniform float u_least;\n"
+		"uniform float u_blur;\n"
 		"uniform vec4 u_pic;\n"
 		"uniform vec2 u_view;\n"
 		"uniform float u_dim;\n"
@@ -143,6 +147,57 @@ const char* aroundDrawBody() {
 		// how much of the picture a mirror shows d past the picture's end, gone over `over`
 		"float seen(float d, float over) {\n"
 		"    return 1.0 - 0.75 * smoothstep(0.0, over, d);\n"
+		"}\n"
+		// the picture's dots as light (a square, with crisp()'s last power 1.1, for a power 2.2),
+		// share: how much of the copy at half their size
+		"vec3 dots(vec2 uv, float share) {\n"
+		"    vec3 c;\n"
+		"    if (share <= 0.0) c = textureLod(u_sharp, uv, 0.0).rgb;\n"
+		"    else if (share >= 0.999) c = textureLod(u_half, uv, 0.0).rgb;\n"
+		"    else c = mix(textureLod(u_sharp, uv, 0.0).rgb, textureLod(u_half, uv, 0.0).rgb, share);\n"
+		"    return c * c;\n"
+		"}\n"
+		// The picture's dots under a gaussian of s of them (up to 2.4): from 1.2 on the copy at half
+		// their size comes in. v: its variance, less the 0.33 of the copy itself. Along the glass's
+		// edge the dots 1 and 2 away are one tap between them; across it three taps, a dot apart,
+		// of variance v (wo: the outer two's share, half of it)
+		"vec3 crisp(vec2 uv, float s, bool side) {\n"
+		"    float lod = max(log2(s / 1.2), 0.0);\n"
+		"    float k = exp2(lod);\n"
+		"    vec2 d = k / vec2(textureSize(u_sharp, 0));\n"
+		"    s /= k;\n"
+		"    float v = max(s * s - 0.33, 0.001);\n"
+		"    vec2 go = side ? vec2(0.0, d.y) : vec2(d.x, 0.0);\n"
+		"    vec2 over = side ? vec2(d.x, 0.0) : vec2(0.0, d.y);\n"
+		"    float wo = min(0.5 * v, 0.333);\n"
+		"    float w1 = exp(-0.5 / v);\n"
+		"    float w2 = exp(-2.0 / v);\n"
+		"    float pair = w1 + w2;\n"
+		"    go *= 1.0 + w2 / max(pair, 1e-6);\n"
+		"    vec3 c = vec3(0.0);\n"
+		"    for (int i = -1; i <= 1; i++) {\n"
+		"        float w = (i == 0) ? 1.0 : pair;\n"
+		"        vec2 q = uv + go * float(i);\n"
+		"        c += w * ((1.0 - 2.0 * wo) * dots(q, lod)\n"
+		"            + wo * (dots(q - over, lod) + dots(q + over, lod)));\n"
+		"    }\n"
+		"    return pow(c / (1.0 + 2.0 * pair), vec3(1.1));\n"
+		"}\n"
+		// the light scattered some 11 dots wide around: nine taps, each made light on its own (the
+		// levels of u_glow are means of coded values: a coarse one is dark where black meets white).
+		// Their square is turned by a third, so they fall on nine even rows and columns, not three:
+		// even for a thin line
+		"vec3 scattered(vec2 uv) {\n"
+		"    vec2 d = 4.1 / vec2(textureSize(u_sharp, 0));\n"
+		"    vec3 c = vec3(0.0);\n"
+		"    for (int y = -1; y <= 1; y++) {\n"
+		"        for (int x = -1; x <= 1; x++) {\n"
+		"            float w = ((x == 0) ? 0.4 : 0.3) * ((y == 0) ? 0.4 : 0.3);\n"
+		"            vec3 t = textureLod(u_glow, uv + d * vec2(float(3 * x - y), float(x + 3 * y)), 1.0).rgb;\n"
+		"            c += w * t * t;\n"
+		"        }\n"
+		"    }\n"
+		"    return pow(c, vec3(1.1));\n"
 		"}\n"
 		"void main() {\n"
 		"    vec2 px = max(max(u_pic.xy - gl_FragCoord.xy, gl_FragCoord.xy - u_pic.xy - u_pic.zw), vec2(0.0));\n"
@@ -302,7 +357,14 @@ const char* aroundDrawBody() {
 		"    float seeT = seen(abs(pcW.x) - hg.x, fade);\n"
 		"    vec2 inS = vec2(sg.x * (hg.x - past.x * 1.8), clamp(pcW.y, -hg.y, hg.y));\n"
 		"    vec2 inT = vec2(clamp(pcW.x, -hg.x, hg.x), sg.y * (hg.y - past.y * 1.8));\n"
-		"    float lod = 3.0 * along + 2.0 * soft;\n"
+		// The mirror's blur, as a real 1084S has it: the edges softer with the distance from the
+		// glass (s, in dots), and more and more of the light a haze, scattered wide. The haze
+		// fades a stripe evenly: a wide blur alone eats it into a wedge. u_blur: 1 as the 1084S,
+		// 0 a mirror. u_glow has some 4 dots of blur of its own. A corner takes the wider of its
+		// blur and this one, not both: that would be nearly the whole picture's mean
+		"    float s = max(0.7 + 3.3 * u_blur * along, u_least);\n"
+		"    float haze = 1.0 - pow(1.0 - 0.85 * along, u_blur);\n"
+		"    float lod = max(0.5 * log2(max(s * s - 16.0, 1.0)), 2.0 * soft);\n"
 		// Over a round corner the mirror turns with the slope: a point looks in from the
 		// glass's corner its own way, between the two faces' (on a face: that face's).
 		// It shows what the faces show where the turn starts, or the corner is a streak
@@ -312,7 +374,21 @@ const char* aroundDrawBody() {
 		"    vec2 inD = sg * (min(abs(pcW), hg) - 1.8 * mix(past.y, past.x, face) * way);\n"
 		"    float seeD = seen(mix(u_bz.x - u_bz.z, u_bz.x + u_bz.y - u_bz.w, along), fade);\n"
 		"    float see = mix(mix(seeT, seeS, sideFace), seeD, soft);\n"
-		"    vec3 direct = see * lin(textureLod(u_glow, (unbend(inD, hg) + toPic) / u_pic.zw, lod).rgb);\n"
+		"    vec2 at = (unbend(inD, hg) + toPic) / u_pic.zw;\n"
+		// Under 4 dots of blur: the sharp copy's, up to 2.4, with the blurred one's 4 mixed in for
+		// the rest (w: by the variance, 10.24 = 4 * 4 - 2.4 * 2.4); a corner is the blurred copy's
+		"    vec3 direct = vec3(0.0);\n"
+		"    if ((u_reflect > 0.0) && (dOut < 0.5) && (dIn > -0.5)) {\n"
+		"        float n = min(s, 2.4);\n"
+		"        float w = max(soft * soft * (3.0 - 2.0 * soft), clamp((s * s - n * n) / 10.24, 0.0, 1.0));\n"
+		// (past the picture, a glass wider than it: no sharp streaks of its edge dots)
+		"        vec2 gone = (abs(at - 0.5) - 0.5) * vec2(textureSize(u_sharp, 0));\n"
+		"        w = max(w, clamp(0.5 * max(gone.x, gone.y), 0.0, 1.0));\n"
+		"        if (w > 0.0) direct = lin(textureLod(u_glow, at, lod).rgb);\n"
+		"        if (w < 0.98) direct = mix(crisp(at, n, sideFace > 0.5), direct, w);\n"
+		"        if (haze > 0.0) direct = mix(direct, scattered(at), haze);\n"
+		"    }\n"
+		"    direct *= see;\n"
 		"    vec3 spread = mix(lin(textureLod(u_glow, (unbend(vec2(inT.x, sg.y * hg.y), hg) + toPic) / u_pic.zw, 4.0).rgb),\n"
 		"        lin(textureLod(u_glow, (unbend(vec2(sg.x * hg.x, inS.y), hg) + toPic) / u_pic.zw, 4.0).rgb), sideFace);\n"
 		"    vec3 mean = lin(textureLod(u_glow, vec2(0.5), 16.0).rgb);\n"
@@ -357,6 +433,10 @@ const char* aroundDrawBody() {
 		"    fragColor = vec4(enc(col), 1.0);\n"
 		"}\n";
 }
+
+// aroundDrawBody()'s textures, by unit
+const int AROUND_TEX = 7;
+const char* const aroundTex[AROUND_TEX] = {"u_seen", "u_src", "u_face", "u_glow", "u_backTex", "u_sharp", "u_half"};
 
 } // anonymous namespace
 
@@ -404,6 +484,7 @@ void MainWin::initAround() {
 	seen = xSoftTex();
 	aroundSoft = xSoftTex();
 	bezelSoft = xSoftTex();
+	bezelSharp = xSoftTex();
 	faceTex = 0;
 	faceKey.clear();
 	backTex = 0;
@@ -419,6 +500,7 @@ void MainWin::dropAround(bool programToo) {
 	chain.softDrop(seen);
 	chain.softDrop(aroundSoft);
 	chain.softDrop(bezelSoft);
+	chain.softDrop(bezelSharp);
 	backPicKey.clear();
 	backPic = QImage();
 	aroundOk = false;
@@ -525,6 +607,22 @@ QRect MainWin::glassRect(const QRect& pic) {
 	// (the picture is over the glass by a dot and a logical pixel at the most: else it is not its glass)
 	const int over = int(std::ceil(pic.height() / double(std::max(conf.zx->vid->vsze.y, 1)) + drawDpr)) + 1;
 	return g.adjusted(-over, -over, over, over).contains(pic) ? g : pic;
+}
+
+// How far in from the picture's edge the slope's mirror looks, in dots: what the glass hides
+// of the picture, the glass's bend, the mirror's step over the widest slope, the filter's reach.
+// By aroundDrawBody()'s step, 1.8 pixels a pixel of the slope: 1.8 here is that, 1.4 half the
+// glass's bend and 1.8 of that half (0.5 * (1 + 1.8))
+int MainWin::mirrorDepth(const QRect& pic) {
+	const QRect glass = glassRect(pic);
+	const QPointF bend = glassBend(pic.height());
+	const xBezelGeom& g = bezelGeom;
+	const Video* vid = conf.zx->vid;
+	const double x = std::max({glass.left() - pic.left(), pic.right() - glass.right(), 0}) + 1.4 * glass.width() * std::fabs(bend.x())
+		+ 1.8 * (g.ring + g.slope + std::max(g.extra[0], g.extra[1]));
+	const double y = std::max({glass.top() - pic.top(), pic.bottom() - glass.bottom(), 0}) + 1.4 * glass.height() * std::fabs(bend.y())
+		+ 1.8 * (g.ring + g.slope + std::max(g.extra[2], g.extra[3]));
+	return 5 + int(std::max(x * vid->vsze.x / std::max(pic.width(), 1), y * vid->vsze.y / std::max(pic.height(), 1)));
 }
 
 // The cabinet's face as a texture the window's size, drawn again when the window, the
@@ -717,10 +815,7 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	const int ph = pic.height();
 	const int vw = view.width();
 	const int vh = view.height();
-	glUniform1i(aroundDraw.loc("u_seen"), 0);
-	glUniform1i(aroundDraw.loc("u_src"), 1);
-	glUniform1i(aroundDraw.loc("u_face"), 2);
-	glUniform1i(aroundDraw.loc("u_glow"), 3);
+	for (int i = 0; i < AROUND_TEX; i++) glUniform1i(aroundDraw.loc(aroundTex[i]), i);
 	glUniform4f(aroundDraw.loc("u_pic"), GLfloat(pic.x()), GLfloat(pic.y()), GLfloat(pw), GLfloat(ph));
 	glUniform2f(aroundDraw.loc("u_view"), GLfloat(vw), GLfloat(vh));
 	// the room the fill is in: the window, or the cabinet's glass when it goes inside
@@ -751,6 +846,10 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	glUniform1i(aroundDraw.loc("u_overlay"), (bezel && overlayOn()) ? 1 : 0);
 	if (!bezel) return;
 	const xBezelGeom& g = bezelGeom;
+	// the mirror steps 1.8 pixels a pixel: at x1 that skips dots, so the least blur is wider there
+	glUniform1f(aroundDraw.loc("u_least"), GLfloat(0.9 * std::min(vid->vsze.x, pw) / std::max(pw, 1)));
+	// (50: as a real 1084S)
+	glUniform1f(aroundDraw.loc("u_blur"), GLfloat(conf.vid.bezelBlur / 50.0));
 	glUniform4f(aroundDraw.loc("u_bz"), GLfloat(g.ring), GLfloat(g.slope), GLfloat(g.openRad), GLfloat(g.slopeRad));
 	glUniform1f(aroundDraw.loc("u_glassR"), GLfloat(g.glassRad));
 	glUniform4f(aroundDraw.loc("u_outer"), GLfloat(g.outer.x()), GLfloat(g.outer.y()), GLfloat(g.outer.width()), GLfloat(g.outer.height()));
@@ -769,7 +868,6 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 		GLfloat((bezelSkin.shadeRight >= 0) ? bezelSkin.shadeRight : bezelSkin.shadeSide));
 	glUniform1f(aroundDraw.loc("u_reflect"), GLfloat(conf.vid.bezelReflect / 100.0));
 	glUniform1f(aroundDraw.loc("u_edge"), GLfloat(g.edge));
-	glUniform1i(aroundDraw.loc("u_backTex"), 4);
 	glUniform1i(aroundDraw.loc("u_back"), (backTex && !inside) ? 1 : 0);
 	glUniform4f(aroundDraw.loc("u_backAt"), GLfloat(backAt.x()), GLfloat(backAt.y()), GLfloat(backAt.width()), GLfloat(backAt.height()));
 	glUniform1f(aroundDraw.loc("u_backLit"), GLfloat(lit));
@@ -868,6 +966,8 @@ void MainWin::aroundPaint(const QRect* clip) {
 	const QSize view = chainFrame.view;
 	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
 	const bool bezel = bezelOn;
+	// (an overlay reflects nothing)
+	const bool mirror = bezel && !overlayOn() && (conf.vid.bezelReflect > 0);
 	const bool edges = (conf.vid.sideFill == SFILL_EDGES);
 	const bool own = (conf.vid.sideFill == SFILL_MIRROR) || (conf.vid.sideFill == SFILL_LETTERBOX);
 	if (edges && !bezel) {
@@ -888,8 +988,10 @@ void MainWin::aroundPaint(const QRect* clip) {
 		// copy, Stretched Edges' blurred ones, a cabinet's face and its light
 		if (!edges) chain.softRelease();
 		if (!own) chain.softDrop(aroundSoft);
-		// (an overlay reflects nothing)
-		if (!bezel || overlayOn()) chain.softDrop(bezelSoft);
+		if (!mirror) {
+			chain.softDrop(bezelSoft);
+			chain.softDrop(bezelSharp);
+		}
 		if (!bezel) {
 			dropTex(faceTex, faceKey);
 			dropTex(backTex, backKey);
@@ -907,13 +1009,18 @@ void MainWin::aroundPaint(const QRect* clip) {
 			const int per = qBound(SFILL_BLUR_LOW, conf.vid.fillBlur, SFILL_BLUR_MAX);
 			const QSize sz((vid->vsze.x + per - 1) / per, (vid->vsze.y + per - 1) / per);
 			const GLint wrap = (conf.vid.sideFill == SFILL_MIRROR) ? GL_MIRRORED_REPEAT : GL_CLAMP_TO_EDGE;
-			aroundOk = chain.soften(aroundSoft, seen.tex, from, sz, GL_RGBA8, wrap, 2.2f, false);
+			aroundOk = chain.soften(aroundSoft, seen.tex, from, sz, GL_RGBA8, wrap, 2.2f, xShaderChain::SOFT_BLUR);
 		}
 		if (bezel && aroundOk) {
-			if (!overlayOn()) {
+			bezelFace(pic, view);		// first: it sets bezelGeom, which mirrorDepth() reads
+			if (mirror) {
 				// the reflection's own copy: the fill's follows the fill's Blur
 				const QSize sz((vid->vsze.x + 1) / 2, (vid->vsze.y + 1) / 2);
-				aroundOk = chain.soften(bezelSoft, seen.tex, from, sz, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, false);
+				const QSize dots(vid->vsze.x, vid->vsze.y);
+				const int rim = mirrorDepth(pic);
+				// sharp by the glass, and the blurred one out of it: the big picture is read once
+				aroundOk = chain.soften(bezelSharp, seen.tex, from, dots, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, xShaderChain::SOFT_SHRINK, rim)
+					&& chain.soften(bezelSoft, bezelSharp.tex, QRect(QPoint(0, 0), bezelSharp.size), sz, GL_RGBA8, GL_CLAMP_TO_EDGE, 2.2f, xShaderChain::SOFT_KEEP);
 				if (aroundOk) {
 					// wider and wider copies of it, down to the whole picture's mean
 					glBindTexture(GL_TEXTURE_2D, bezelSoft.tex);
@@ -922,7 +1029,6 @@ void MainWin::aroundPaint(const QRect* clip) {
 					glBindTexture(GL_TEXTURE_2D, 0);
 				}
 			}
-			bezelFace(pic, view);
 			bezelBackdrop(view);
 		}
 		// the running light on by the time between paints, a hold not counted (wrapped: a float's step)
@@ -946,17 +1052,17 @@ void MainWin::aroundPaint(const QRect* clip) {
 	glViewport(0, 0, view.width(), view.height());
 	glUseProgram(aroundDraw.id());
 	aroundUniforms(pic, view, false, own ? 1 : (edges ? 2 : 0), bezel);
-	const GLuint tex[4] = {seen.tex, own ? aroundSoft.tex : seen.tex, bezel ? faceTex : seen.tex, (bezel && !overlayOn()) ? bezelSoft.tex : seen.tex};
-	glActiveTexture(GL_TEXTURE4);
-	glBindTexture(GL_TEXTURE_2D, (bezel && backTex) ? backTex : seen.tex);
-	for (int i = 3; i >= 0; i--) {
+	// (by aroundTex; one that is not there is not read: the picture stands in)
+	const GLuint tex[AROUND_TEX] = {seen.tex, own ? aroundSoft.tex : 0, bezel ? faceTex : 0, bezelSoft.tex, bezel ? backTex : 0,
+		bezelSharp.tex, bezelSoft.plain};
+	for (int i = AROUND_TEX - 1; i >= 0; i--) {
 		glActiveTexture(GL_TEXTURE0 + i);
-		glBindTexture(GL_TEXTURE_2D, tex[i]);
+		glBindTexture(GL_TEXTURE_2D, tex[i] ? tex[i] : seen.tex);
 	}
 	vao.bind();
 	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 	vao.release();
-	for (int i = 4; i >= 0; i--) {
+	for (int i = AROUND_TEX - 1; i >= 0; i--) {
 		glActiveTexture(GL_TEXTURE0 + i);
 		glBindTexture(GL_TEXTURE_2D, 0);
 	}

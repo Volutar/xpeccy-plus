@@ -514,6 +514,7 @@ bool saveConfig() {
 	fprintf(cfile, "bezel.slope.corner = %i\n", conf.vid.bezelSlope);
 	fprintf(cfile, "bezel.corner = %i\n", conf.vid.bezelCorner);
 	fprintf(cfile, "bezel.reflect = %i\n", conf.vid.bezelReflect);
+	fprintf(cfile, "bezel.blur = %i\n", conf.vid.bezelBlur);
 	if (const char* behind = bezel_back_name(conf.vid.bezelBackdrop)) {
 		fprintf(cfile, "bezel.behind = %s\n", behind);
 		// (the old tick, for older builds; read only without bezel.behind)
@@ -1237,6 +1238,7 @@ void loadConfig() {
 	conf.vid.bezelSlope = BEZEL_SLOPE_DEF;
 	conf.vid.bezelCorner = BEZEL_CORNER_DEF;
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
+	conf.vid.bezelBlur = -1;
 	conf.vid.bezelBackdrop = -1;
 	conf.vid.bezelZoomX = 0;
 	conf.vid.bezelZoomY = 0;
@@ -1700,6 +1702,7 @@ void loadConfig() {
 					if (pnam=="bezel.slope.corner") conf.vid.bezelSlope = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.corner") conf.vid.bezelCorner = getRanged(arg.s, 0, BEZEL_CORNER_MAX);
 					if (pnam=="bezel.reflect") conf.vid.bezelReflect = getRanged(arg.s, 0, 100);
+					if (pnam=="bezel.blur") conf.vid.bezelBlur = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.behind") {
 						conf.vid.bezelBackdrop = bezel_back_id(pval.c_str());
 						bezelBehindRead = true;

@@ -199,8 +199,8 @@ struct xChainFrame {
 	int direction = 1;		// -1 while rewinding
 };
 
-// A texture shrunk and blurred (xShaderChain::soften): the steps down, the pair the blur
-// goes between and, where asked, the copy back at the first size.
+// A texture shrunk and blurred (xShaderChain::soften): the steps down, the blur's other
+// texture and, by the mode, the blurred one beside the shrunk or the copy back at the first size.
 struct xSoftTex {
 	struct Level {
 		GLuint tex = 0;
@@ -210,6 +210,7 @@ struct xSoftTex {
 	};
 	std::vector<Level> levels;
 	GLuint tex = 0;			// the result, 0: none
+	GLuint plain = 0;		// ...before the blur, where it was asked to be kept
 	QSize size;
 };
 
@@ -254,9 +255,16 @@ class xShaderChain : protected QOpenGLExtraFunctions {
 		// The part `from` of a texture (texels, rows as they are stored) averaged down to
 		// `small` texels and blurred there, 9 taps of sigma 2 texels across and down.
 		// gamma: the coding the values are averaged out of (2.2 for a picture, 1 for none);
-		// wrap: what the blur and whoever reads the result see past the edge; full: the
-		// result drawn back at from's size. false: nothing made (t.tex is 0)
-		bool soften(xSoftTex& t, GLuint src, const QRect& from, const QSize& small, GLenum fmt, GLint wrap, float gamma, bool full);
+		// wrap: what the blur and whoever reads the result see past the edge; rim: so many
+		// texels by each edge free of a mask's beats.
+		// false: nothing made (t.tex is 0)
+		enum SoftMode {
+			SOFT_BLUR,
+			SOFT_FULL,		// ...and the result drawn back at from's size
+			SOFT_KEEP,		// ...and t.plain is the shrunk one, not blurred
+			SOFT_SHRINK		// only shrunk
+		};
+		bool soften(xSoftTex& t, GLuint src, const QRect& from, const QSize& small, GLenum fmt, GLint wrap, float gamma, SoftMode mode, int rim = 0);
 		void softDrop(xSoftTex& t);
 		// one texture of that size and a framebuffer that draws into it, made again when
 		// the size or the format changed (the framebuffer is left bound then)
