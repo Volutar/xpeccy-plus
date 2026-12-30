@@ -63,9 +63,11 @@ For screenshots, video and sound files, see [Capture menu](capture.md).
 A screen file is shown over the machine, and the machine stops while it is shown. The
 picture is drawn the way the machine draws its own screen: with its border, through the
 shader, at the size and border size that are set. A shader's motion goes on over it, such
-as noise or the crawl of a 48K's color pattern. Press any key that is not a hotkey, or
-click the picture, and the machine goes on from where it stopped, with its memory, colors
-and border as they were.
+as noise or the crawl of a 48K's color pattern.
+
+Press Esc, or right-click the picture and choose **Close Picture**. The machine goes on from
+where it stopped, with its memory, colors and border as they were. A hotkey for the machine,
+such as Reset, closes the picture too. Those for the window, the volume and screenshots do not.
 
 | Size | What it holds |
 |---|---|
@@ -271,8 +273,8 @@ On the right are the program's screens: the loading screen first, then the openi
 game itself. A taller window shows more of them at once. If there are more than fit, click the
 arrows below them or turn the mouse wheel over them. Some programs have no picture at all.
 Double-click a picture that comes from a `.scr` file to show it on the machine's own screen: see
-[Screens](#screens). When you close it with a key or a click, the window comes back as you left
-it. To do without pictures, clear **Show screens**.
+[Screens](#screens). When you close it, the window comes back as you left it. To do without
+pictures, clear **Show screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
 **File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
@@ -355,10 +357,10 @@ downloaded as they play, up to 100 MB an hour, and are not kept.
 | Down | down | another tune, if there is music |
 | Space | the first button | pauses the show, or goes on |
 | Enter | | opens the picture's page on ZXArt, where you can vote and comment, and pauses the show |
-| Esc, any other key, a click | the second button | ends the show |
+| Esc | the second button | ends the show |
 
-A hotkey that you set to one of these keys works as the hotkey, except Esc. As the show ends, the
-machine goes on from where it stopped.
+**End Slide Show** in the right-click menu ends the show too. A hotkey that you set to one of these
+keys works as the hotkey, except Esc. As the show ends, the machine goes on from where it stopped.
 
 The pictures you have seen stay in the `library` folder of the settings folder, about 7 KB each. If
 the site does not answer, the show goes on with them. A few kinds of pictures are skipped: those made
