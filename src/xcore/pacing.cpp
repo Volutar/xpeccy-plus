@@ -6,6 +6,7 @@
 
 #include <QElapsedTimer>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 
@@ -29,6 +30,8 @@
 // drag, profile switch) the emulation should catch up a bit, not sprint
 // through everything it missed
 #define PACE_MAX_BACKLOG_MS 100
+// no stall counts for more than this: hours of a sleeping computer do not fit an int of samples
+#define PACE_STALL_NS	1000000000LL
 
 // The ring has to hold the latency ceiling and a full backlog at once, at the
 // highest rate offered. The three numbers live in two files and nothing else
@@ -147,15 +150,19 @@ bool pacing_lock_stalled() {
 	return (last < 0) || (paceClock.nsecsElapsed() - last > LOCK_STALL_NS);
 }
 
+// this clock hands the time out, not the display's vblanks (pacing_vblank)
+static bool clock_paces() {
+	return !lockN || pacing_lock_stalled();
+}
+
 // the time since the last call, as samples to make
 static void pace_hand_out() {
 	qint64 nowNs = paceClock.nsecsElapsed();
-	qint64 dtNs = nowNs - paceLastNs + paceRemainderNs;
+	qint64 dtNs = std::min<qint64>(nowNs - paceLastNs, PACE_STALL_NS) + paceRemainderNs;
 	paceLastNs = nowNs;
 	paceFull = false;
 
-	if (lockN && !pacing_lock_stalled()) {
-		// the vblanks hand the time out (pacing_vblank)
+	if (!clock_paces()) {
 		paceRemainderNs = 0;
 	} else if (!conf.emu.fast && !conf.emu.pause) {
 		dtNs = pace_trim(dtNs);
@@ -182,12 +189,14 @@ static void pace_hand_out() {
 
 void pacing_wait(long long toFrameNs) {
 	qint64 till = paceLastNs + PACE_STEP_NS;
-	// Told the same twice, the machine stands (rewind, the file menu): no frame of its own is
-	// coming. Nor is one while the ring takes no more, or by this clock under VSync's lock
-	const bool ends = (toFrameNs >= 0) && (toFrameNs != paceToFrame) && !paceFull && (!lockN || pacing_lock_stalled());
+	// told the same twice, the machine stands (rewind, the file menu): no frame of its own is coming
+	const bool runs = (toFrameNs >= 0) && (toFrameNs != paceToFrame);
 	paceToFrame = toFrameNs;
-	if (ends) {
-		// up to the sample past the frame's end, and one more: the machine is part of a sample on
+	if (runs && (conf.snd.need > 0)) {
+		// the cycle was cut short for a thread that wanted the lock: the rest is due now
+		till = 0;
+	} else if (runs && !paceFull && clock_paces()) {
+		// + 2: one sample to pass the frame's end, one for the part of a sample the machine is into
 		long long n = (long long)(toFrameNs / sndNsPerOutSample()) + 2 - conf.snd.need;
 		qint64 due = paceLastNs - paceRemainderNs + n * 1000000000LL / conf.snd.rate;
 		if ((n > 0) && (due < till + PACE_JOIN_NS)) till = due;
@@ -297,8 +306,7 @@ long long paceClockNs() {
 void pacingInit() {
 	paceClock.start();
 	xlog_set_clock(paceClockNs);	// only now does it read anything sensible
-	paceLastNs = paceClock.nsecsElapsed();
-	paceRemainderNs = 0;
+	pacing_restart();
 	nap = new paceNap;
 }
 

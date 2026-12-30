@@ -23,8 +23,8 @@
 // Between its runs the emulation thread waits here, 2 ms at a time, and fills
 // conf.snd.need from the real time that passed, no matter how big the audio
 // buffer is. Input is then read often. It also wakes at the moment the machine's
-// frame ends: a frame left to the next 2 ms step came up to a step late, each by
-// a different amount, and a VRR display's rate wavered with it. The audio ring
+// frame ends: a frame left to the next 2 ms step comes up to a step late, each by
+// a different amount, and a VRR display's rate wavers with it. The audio ring
 // buffer already separates making sound from playing it (see sndGetRingDistance
 // in sound.cpp), so pacing from the clock instead of the callback does not hurt
 // audio.
@@ -60,8 +60,10 @@ void pacingClose();	// the emulation thread has ended
 // toFrameNs of its time from here (-1: not known), and hands the samples out
 void pacing_wait(long long toFrameNs);
 void pacing_run_on();		// fast mode's: no wait
-void pacing_restart();		// the time up to now is not to be made up for
-void pacing_frame_end();	// mid-run: a computer that falls behind is told how far (Frame skip)
+void pacing_restart();		// the machine owes nothing for the time up to now
+// at a frame's end mid-run: hands out the time so far, 2 ms of it or more, so that
+// conf.snd.need says how far the machine is behind (Frame skip reads it)
+void pacing_frame_end();
 // any thread: the wait is over
 void pacing_wake();
 

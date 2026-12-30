@@ -1364,12 +1364,19 @@ void xThread::rzx_begin(Computer* comp) {
 
 void xThread::run() {
 	Computer* comp;
-	pacing_restart();		// the program's start took a while
+	pacing_restart();		// the window came up meanwhile: pacingInit() is long past
+	int pauseEnds = pause_ends();
 	static xThread* self;
 	self = this;
 	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
 	do {
 		emu_lock();
+		// a pause may have ended while this thread waited for the lock (a tape loaded
+		// under it): the machine owes nothing for that time
+		if (pauseEnds != pause_ends()) {
+			pauseEnds = pause_ends();
+			pacing_restart();
+		}
 		comp = conf.zx;
 		long long toFrame = -1;		// the machine's time to its frame's end, once it runs
 		bool npHeld = false;		// a netplay session holds the frames
@@ -1384,7 +1391,7 @@ void xThread::run() {
 			} else if (conf.emu.pause) {
 				np_sync_idle();
 			} else {
-				pacing_restart();	// nor is a session's hold, a state loaded in it
+				pacing_restart();	// held by a session: nothing owed for that either
 			}
 		}
 		emu_unlock();
@@ -1678,7 +1685,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	if (!comp) return 0;
 	blockSignals(true);
 	setOutput("NULL");
-	pacingClose();		// the budget is handed out here, not by the timer
+	pacingClose();		// the budget is handed out here, not by the clock
 	pause_del(~PR_DEZOG);		// a DeZog that came in early holds the machine already
 	// the bench picks its mode itself: fast loading would switch it under a tape,
 	// and it draws the frames fast mode would leave out
