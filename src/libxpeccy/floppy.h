@@ -142,6 +142,7 @@ void flpStep(Floppy*,int);
 int flp_last_cyl(Floppy*);		// the last cylinder the head reaches
 int flp_wide(Floppy*);			// cylinders of an image past 86, else 0
 int flp_save_cyls(Floppy*);		// cylinders and sides a file of the whole disk has to hold
+int flp_live_cyls(Floppy*);		// ...and a netplay guest's: all the head can find something on
 int flp_save_sides(Floppy*);
 int flp_track_blank(Floppy*, int tr);	// nothing on it: every byte 0, as a blank one reads in
 void flp_touch(Floppy*);		// the disk is changed

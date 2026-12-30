@@ -219,6 +219,16 @@ int flp_last_cyl(Floppy* flp) {
 	return wide ? (wide - 1) : (flp->trk80 ? 86 : 43);
 }
 
+// The readers lay out empty tracks past the disk's own cylinders (a TRD's 84), no file's
+// business, but the head gets there: a disk without them reads and writes otherwise
+int flp_live_cyls(Floppy* flp) {
+	int res = flp_save_cyls(flp);
+	for (int c = flp_last_cyl(flp); c >= res; c--) {
+		if (!flp_track_blank(flp, c << 1) || !flp_track_blank(flp, (c << 1) | 1)) return c + 1;
+	}
+	return res;
+}
+
 void flpStep(Floppy* flp, int dir) {
 	int was = flp->trk;
 	switch (dir) {

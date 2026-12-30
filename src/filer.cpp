@@ -566,7 +566,9 @@ static int build_szx(Computer* comp, szxBuf* b, bool carry = false, bool plain =
 	int plus3 = comp->dif && (comp->dif->type == DIF_P3DOS);
 	for (int i = 0; (i < 4) && comp->dif && ((comp->dif->type == DIF_BDI) || (plus3 && (i < 2))); i++) {
 		if (!dptr[i] || !(carry || ((nameless >> i) & 1))) continue;
-		dc[i].data = plus3 ? dsk_build(comp->dif->flp[i], &dc[i].size) : udi_build(comp->dif->flp[i], &dc[i].size);
+		Floppy* flp = comp->dif->flp[i];
+		dc[i].data = plus3 ? dsk_build(flp, &dc[i].size)
+			: udi_build_as(flp, plain ? flp_live_cyls(flp) : flp_save_cyls(flp), flp_save_sides(flp), &dc[i].size);
 		strcpy(dc[i].ext, plus3 ? "dsk" : "udi");
 	}
 	szx_set_carry(&tc, dc);
