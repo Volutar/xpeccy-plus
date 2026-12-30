@@ -658,6 +658,7 @@ extern const char* library_name[];
 extern const char* slides_order_name[];	// ZXPO_* order
 extern const char* slides_music_name[];	// ZXMUS_* order
 int slide_year(int year);			// 0, any, for one that is no year
+#define SLIDE_OLDEST	1982	// a year before it means any
 #define SLIDE_SECS_MIN	2
 #define SLIDE_SECS_MAX	3600
 extern const char* boot_name[];		// TDB_* order

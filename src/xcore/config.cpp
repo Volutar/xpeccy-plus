@@ -68,7 +68,7 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 }
 
 int slide_year(int year) {
-	return ((year < 1970) || (year > 2100)) ? 0 : year;
+	return ((year < SLIDE_OLDEST) || (year > 2100)) ? 0 : year;
 }
 
 const char* stxt_name[] = {"no", "auto", "always", NULL};	// STXT_* order

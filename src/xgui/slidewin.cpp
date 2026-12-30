@@ -12,7 +12,6 @@
 #include "xgui.h"
 #include "../xcore/xcore.h"
 
-#define SLIDE_OLDEST	1982		// the year before it means any
 #define SLIDE_COUNTED	10		// pages of an author's pictures looked through for their number
 
 zxartWant slides_want() {
@@ -85,10 +84,10 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	boxMusic = new QComboBox;
 	boxMusic->setObjectName("slideMusic");
 	boxMusic->addItems({"Off", "Best", "Demoscene", "From games", "AY", "Beeper", "Exotic"});	// ZXMUS_*
-	boxMusic->setToolTip("Plays random tunes of ZXArt, one after another. They are downloaded as they play, up to 100 MB an hour.");
+	boxMusic->setToolTip("Plays random tunes of ZXArt, one after another.\nThey are downloaded as they play, up to 100 MB\nan hour.");
 	chkNames = new QCheckBox("Show names");
 	chkNames->setObjectName("slideNames");
-	chkNames->setToolTip("Shows the name, author and year of each picture and tune.");
+	chkNames->setToolTip("Shows the name, author and year of each\npicture and tune.");
 	labCount = new QLabel;
 	labCount->setObjectName("slideCount");
 	btnStart = new QPushButton(QIcon(":/images/play-green.png"), "Start");
