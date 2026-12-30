@@ -204,15 +204,18 @@ static const char* mac_word_name(xMacWord* tab, int val);
 struct macLack {
 	std::string at;			// the key being read
 	std::string key, val;		// the first not known, key empty: none
-	std::string meant;		// ...its value here, empty: the key itself is not known
+	bool word = false;		// ...a value: the key is known
+	std::string meant;		// ...and what the machine takes it for
 };
 static thread_local macLack* macLackTo = nullptr;
 
+// meant NULL: the key itself is not known
 static void mac_lack(const std::string& val, const char* meant) {
 	if (!macLackTo || !macLackTo->key.empty()) return;
 	macLackTo->key = macLackTo->at;
 	macLackTo->val = val;
-	macLackTo->meant = meant;
+	macLackTo->word = (meant != NULL);
+	if (meant) macLackTo->meant = meant;
 }
 
 // id NULL: no warning for a value not in the table
@@ -540,13 +543,20 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "cpu.turbo") mac.turboSteps = val;
 			else if (nam == "builtin") {
 				mac.builtin = 0;
+				std::string taken;
+				bool lack = false;
 				foreach(QString w, QString::fromStdString(val).split(QRegularExpression("[ ,]+"), X_SkipEmptyParts)) {
 					if (w == "disk") mac.builtin |= MAC_BI_DISK;
 					else if (w == "ide") mac.builtin |= MAC_BI_IDE;
 					else if (w == "clock") mac.builtin |= MAC_BI_CLOCK;
-					else if (macLackTo) mac_lack(val, "");
-					else xlog(XLG_CONF, XLL_WARN, "machine %s: unknown builtin '%s'", id, w.toLocal8Bit().data());
+					else {
+						lack = true;
+						if (!macLackTo) xlog(XLG_CONF, XLL_WARN, "machine %s: unknown builtin '%s'", id, w.toLocal8Bit().data());
+						continue;
+					}
+					taken += (taken.empty() ? "" : " ") + w.toStdString();
 				}
+				if (lack) mac_lack(val, taken.c_str());
 			}
 			else if (nam == "reset") mac.resbank = mac_word(resetTab, val, RES_128, id);
 			else if (nam == "clock") mac.clock = mac_word(clockTab, val, MAC_CLOCK_NONE, id);
@@ -559,7 +569,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "shadow") mac.shadow = mac_word(shadowTab, val, MAC_SHADOW_NONE, id);
 			else if (nam == "snapshot") mac.snapModel = mac_word(snapTab, val, 0, id);
 			else if (nam == "inherit") {}	// mac_build's, and it is done with
-			else if (macLackTo) mac_lack(val, "");
+			else if (macLackTo) mac_lack(val, NULL);
 			else
 				xlog(XLG_CONF, XLL_WARN, "machine %s: unknown setting '%s'", id, nam.c_str());
 		} else if (ln.sect == "video") {
@@ -576,7 +586,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "border.any") mac.brdany = arg.b;
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
-			else mac_lack(val, "");
+			else mac_lack(val, NULL);
 		} else if (ln.sect == "sound") {
 			if (nam == "psg.count") mac.psgCount = toLimits(arg.i, 0, 3);
 			else if (nam == "psg.type") mac.psgType = mac_word(psgTypeTab, val, SND_AY, id);
@@ -590,7 +600,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			// the user's picks over Global, in their file only
 			else if (nam == "psg.layout") mac.snd.lay = mac_snd_of(stereoTab, nam, val);
 			else if (nam == "board.filter") mac.snd.board = mac_snd_of(beepTab, nam, val);
-			else mac_lack(val, "");
+			else mac_lack(val, NULL);
 		} else if (ln.sect == "storage") {
 			if (nam == "disk") mac.disk = mac_word(diskTab, val, DIF_NONE, id);
 			else if (nam == "ide") mac.ide = mac_word(ideTab, val, IDE_NONE, id);
@@ -604,7 +614,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "divmmc.ram") mac.divmmcRam = (arg.i > 128) ? 512 : 128;
 			else if (nam == "divmmc.eeprom") mac.divmmcWr = (val == "writable") ? 1 : 0;
 			else if (nam == "zcontroller") mac.zc = arg.b;
-			else mac_lack(val, "");
+			else mac_lack(val, NULL);
 		} else if (ln.sect == "input") {
 			if (nam == "mouse") mac.mouse = arg.b;
 			else if (nam == "mouse.wheel") mac.mouseWheel = arg.b;
@@ -620,7 +630,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "kbd.scantab") mac.scantab = mac_word(scanTab, val, 0, id);
 			else if (nam == "kbd.ghost") mac.kbdWiring = mac_word(ghostTab, val, KBD_GW_NONE, id);
 			else if (nam == "joy.sinclair") mac.joyMatrix = mac_word(joySinTab, val, 0, id);
-			else mac_lack(val, "");
+			else mac_lack(val, NULL);
 		} else if (ln.sect == "rom") {
 			if (nam == "banks") mac.romBanks = toLimits(arg.i, 1, ROM_ROLE_BANKS);
 			else if (nam == "gs") mac.roms.gsFile = val;
@@ -2721,7 +2731,7 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 			mac_apply(one, QList<xMacLine>() << ln);
 			macLackTo = nullptr;
 			if (lack.key.empty()) res << ln;
-			else if (!lack.meant.empty()) res << mac_line(ln.sect.c_str(), ln.name.c_str(), lack.meant);
+			else if (lack.word) res << mac_line(ln.sect.c_str(), ln.name.c_str(), lack.meant);
 			continue;
 		}
 		res << mac_line("input", "joy", mac_word_name(joyTab, m.joy));
