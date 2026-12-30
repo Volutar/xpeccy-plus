@@ -65,9 +65,8 @@ picture is drawn the way the machine draws its own screen: with its border, thro
 shader, at the size and border size that are set. A shader's motion goes on over it, such
 as noise or the crawl of a 48K's color pattern.
 
-Press Esc, or right-click the picture and choose **Close Picture**. The machine goes on from
-where it stopped, with its memory, colors and border as they were. A hotkey for the machine,
-such as Reset, closes the picture too. Those for the window, the volume and screenshots do not.
+To close it, press Esc, or right-click the picture and choose **Close Picture**. The machine goes
+on from where it stopped, with its memory, colors and border as they were.
 
 | Size | What it holds |
 |---|---|
@@ -90,10 +89,11 @@ Pictures that the ULA cannot show by itself open too:
 The border takes the color that most of the picture's edge has, leaving BRIGHT out. With a
 ULA+ palette, it takes the border color nearest to that.
 
-While the picture is shown, you can take screenshots, change the size, go fullscreen or
-switch the shader. An SCR or Hobeta screenshot saves the screen shown, but not a picture that
-the ULA cannot show. A hotkey that changes the machine, such as Reset, Open, Quick Load, Pause
-or the Debugger, first ends the picture. A reset or a switch to another machine ends it too.
+While the picture is shown, you can take screenshots, change the size or the volume, go
+fullscreen or switch the shader. An SCR or Hobeta screenshot saves the screen shown, but not a
+picture that the ULA cannot show. A hotkey that changes the machine, such as Reset, Open,
+Quick Load, Pause or the Debugger, first ends the picture. A reset or a switch to another
+machine ends it too.
 
 A screen never switches the machine, and it does not count as the game: the window title,
 pads, cheats and saves stay with the game that was in. The screen goes on the **Recent**
@@ -273,8 +273,8 @@ On the right are the program's screens: the loading screen first, then the openi
 game itself. A taller window shows more of them at once. If there are more than fit, click the
 arrows below them or turn the mouse wheel over them. Some programs have no picture at all.
 Double-click a picture that comes from a `.scr` file to show it on the machine's own screen: see
-[Screens](#screens). When you close it, the window comes back as you left it. To do without
-pictures, clear **Show screens**.
+[Screens](#screens). When you close it with Esc or from the menu, the window comes back as
+you left it. To do without pictures, clear **Show screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
 **File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
@@ -355,7 +355,7 @@ downloaded as they play, up to 100 MB an hour, and are not kept.
 |---|---|---|
 | Right, Left | right, left | the next picture, the one before |
 | Down | down | another tune, if there is music |
-| Space | the first button | pauses the show, or goes on |
+| Space, or the **Pause** hotkey | the first button | pauses the show, or goes on |
 | Enter | | opens the picture's page on ZXArt, where you can vote and comment, and pauses the show |
 | Esc | the second button | ends the show |
 
