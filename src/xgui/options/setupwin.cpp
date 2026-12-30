@@ -80,6 +80,8 @@
 
 // the SD card row's items
 enum {SD_BOARD_NONE = 0, SD_BOARD_DIVMMC, SD_BOARD_ZC};
+// Joystick 1's list: MAC_JOY_*, then this. Joystick 2's is MAC_JOY2_*
+enum {JOYROW_FULLER = MAC_JOY_KEMPSTON8 + 1};
 
 // the Fit list's items, in its order: keepratio and integerscale of the config
 enum {FIT_STRETCH = 0, FIT_KEEP, FIT_INT};
@@ -114,6 +116,23 @@ static xSlider* sep_slider(QLabel** lab) {
 	QObject::connect(sld, &QSlider::valueChanged, l, [l](int v) {l->setText(QString("%0%").arg(v));});
 	*lab = l;
 	return sld;
+}
+
+// The machine's joysticks as the two rows say them: a Fuller alone is the first
+static void joyRowsOf(Computer* comp, int* row) {
+	row[0] = xm_joy_of(comp);
+	row[1] = xm_joy2_of(comp);
+	if (row[0] != MAC_JOY_NONE) return;
+	if (row[1] == MAC_JOY2_FULLER) row[0] = JOYROW_FULLER;
+	row[1] = MAC_JOY2_NONE;
+}
+
+// an item the machine cannot take: out of the list, and off, so the wheel and the keys pass it by too
+static void comboRow(QComboBox* box, int row, bool on) {
+	QListView* view = qobject_cast<QListView*>(box->view());
+	if (view) view->setRowHidden(row, !on);
+	QStandardItemModel* items = qobject_cast<QStandardItemModel*>(box->model());
+	if (items) items->item(row)->setEnabled(on);
 }
 
 // a ROM list on its file: one missing, or of the user's own from elsewhere, goes in
@@ -2343,9 +2362,12 @@ void SetupWin::applyMachine() {
 	if (!own) {
 		comp->mouse->hasWheel = ratWheel->isChecked() ? 1 : 0;
 		// a player's pick in Gamepads may have switched one on since the rows were filled
-		const int joy = joyBox->currentIndex();
-		const int joy2 = joy2Box->currentIndex();
-		xm_joy_set(comp, (joy == joyShown[0]) ? xm_joy_of(comp) : joy, (joy2 == joyShown[1]) ? xm_joy2_of(comp) : joy2);
+		int now[2];
+		joyRowsOf(comp, now);
+		const int joy = (joyBox->currentIndex() == joyShown[0]) ? now[0] : joyBox->currentIndex();
+		const int joy2 = (joy2Box->currentIndex() == joyShown[1]) ? now[1] : joy2Box->currentIndex();
+		if (joy == JOYROW_FULLER) xm_joy_set(comp, MAC_JOY_NONE, MAC_JOY2_FULLER);
+		else xm_joy_set(comp, joy, (joy == MAC_JOY_NONE) ? int(MAC_JOY2_NONE) : joy2);
 		joyRows(true);
 		padSummary();		// the joystick a player has goes by the machine's
 	}
@@ -3174,11 +3196,14 @@ void SetupWin::buildDevices() {
 	slotRow << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << slotSum << btn;
 
 	grid = devGroup(cols, 1, 0, ":/images/joystick.png", tr("Input"));
-	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit"));
+	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit") << tr("Fuller (port 127)"));
+	joyBox->setObjectName("joyBox");	// for the control port
 	devRow(grid, tr("Joystick 1"), joyBox, NULL, NULL);
-	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit (port 55)") << tr("Kempston 8-bit (port 55)"));
+	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit (port 55)") << tr("Kempston 8-bit (port 55)") << tr("Fuller (port 127)"));
 	joy2Box->setObjectName("joy2Box");	// for the control port
-	devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
+	btn = devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
+	joy2Row << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << joy2Box << btn;
+	connect(joyBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showJoy2Row();});
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
@@ -3722,17 +3747,8 @@ void SetupWin::showDevRows() {
 	bool takesDiv = hw_takes_divmmc(conf.zx->hw);
 	bool takesZc = hw_takes_zc(conf.zx->hw);
 	foreach(QWidget* w, divRow) w->setVisible(takesDiv || takesZc);
-	// hidden from the list, and off, so the wheel and the keys pass them by too
-	QListView* boards = qobject_cast<QListView*>(divBox->view());
-	if (boards) {
-		boards->setRowHidden(SD_BOARD_DIVMMC, !takesDiv);
-		boards->setRowHidden(SD_BOARD_ZC, !takesZc);
-	}
-	QStandardItemModel* boardItems = qobject_cast<QStandardItemModel*>(divBox->model());
-	if (boardItems) {
-		boardItems->item(SD_BOARD_DIVMMC)->setEnabled(takesDiv);
-		boardItems->item(SD_BOARD_ZC)->setEnabled(takesZc);
-	}
+	comboRow(divBox, SD_BOARD_DIVMMC, takesDiv);
+	comboRow(divBox, SD_BOARD_ZC, takesZc);
 	QString divTip = takesDiv ? tr("Floppy and hard disk controllers are\nunavailable while divMMC is enabled") : QString();
 	divRow[0]->setToolTip(divTip);
 	divBox->setToolTip(divTip);
@@ -3760,9 +3776,10 @@ void SetupWin::showDevRows() {
 	// ALF reads its two joysticks its own way, on #1F and #FE
 	joyBox->setEnabled(hw != HW_ALF);
 	joyBox->setToolTip((hw == HW_ALF) ? fixed : QString());
-	const bool two = hw_takes_joy2(conf.zx->hw);
-	joy2Box->setEnabled(two);
-	joy2Box->setToolTip((hw == HW_ALF) ? fixed : two ? QString() : tr("This board uses port 55 itself"));
+	const bool fuller = hw_takes_fuller(conf.zx->hw);
+	comboRow(joyBox, JOYROW_FULLER, fuller);
+	comboRow(joy2Box, MAC_JOY2_FULLER, fuller);
+	showJoy2Row();
 	QStandardItemModel* joys = qobject_cast<QStandardItemModel*>(joyBox->model());
 	if (joys) {
 		bool k8 = hw_kempston8(conf.zx->hw);
@@ -4385,10 +4402,18 @@ void SetupWin::palRestore() {
 	palButtons();
 }
 
+// a second joystick only beside a Kempston, and where the board has a place for one
+void SetupWin::showJoy2Row() {
+	const int joy = joyBox->currentIndex();
+	const bool on = ((joy == MAC_JOY_KEMPSTON) || (joy == MAC_JOY_KEMPSTON8)) && hw_takes_joy2(conf.zx->hw);
+	foreach(QWidget* w, joy2Row) w->setVisible(on);
+}
+
 // the joysticks the machine has; all: rows the user changed too
 void SetupWin::joyRows(bool all) {
 	QComboBox* box[2] = {joyBox, joy2Box};
-	const int now[2] = {xm_joy_of(conf.zx), xm_joy2_of(conf.zx)};
+	int now[2];
+	joyRowsOf(conf.zx, now);
 	for (int i = 0; i < 2; i++) {
 		if (all || (box[i]->currentIndex() == joyShown[i])) box[i]->setCurrentIndex(now[i]);
 		joyShown[i] = now[i];

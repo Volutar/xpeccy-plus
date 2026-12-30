@@ -127,7 +127,8 @@ static xMacWord joyTab[] = {
 };
 
 static xMacWord joy2Tab[] = {
-	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {"kempston2-8", MAC_JOY2_KEMPSTON8}, {NULL, 0}
+	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {"kempston2-8", MAC_JOY2_KEMPSTON8},
+	{"fuller", MAC_JOY2_FULLER}, {NULL, 0}
 };
 
 static xMacWord diskTab[] = {
@@ -207,11 +208,12 @@ static int mac_word(xMacWord* tab, const std::string& val, int def, const char* 
 }
 
 // `joy` holds both joysticks in one key, so that an older build in netplay sees a machine
-// unlike its own
+// unlike its own. No port 55 without port 31
 static void mac_joy_read(const std::string& val, int* joy, int* joy2, const char* id) {
 	QStringList w = QString::fromLocal8Bit(val.c_str()).split(' ', X_SkipEmptyParts);
 	*joy = mac_word(joyTab, w.isEmpty() ? val : w.at(0).toStdString(), MAC_JOY_KEMPSTON, id);
 	*joy2 = (w.size() > 1) ? mac_word(joy2Tab, w.at(1).toStdString(), MAC_JOY2_NONE, id) : MAC_JOY2_NONE;
+	if ((*joy == MAC_JOY_NONE) && (*joy2 != MAC_JOY2_FULLER)) *joy2 = MAC_JOY2_NONE;
 }
 
 static std::string mac_joy_text(int joy, int joy2) {
@@ -2576,11 +2578,16 @@ static int mac_write(const std::string& id, const QList<xMacLine>& lines) {
 void xm_joy_set(Computer* comp, int joy, int joy2) {
 	comp->joy->type = (joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
 	comp->joy->extbuttons = ((joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
-	const bool two = (joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw);
-	// the second one's player comes to the first, which stays as Options has it
-	if (!two && (comp->joyb->type == XJ_KEMPSTON2)) padWanted = true;
-	comp->joyb->type = two ? XJ_KEMPSTON2 : XJ_NONE;
-	comp->joyb->extbuttons = (two && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card, not the board's own port: the Scorpion takes it too
+	int type = XJ_NONE;
+	if (joy2 == MAC_JOY2_FULLER) {
+		if (hw_takes_fuller(comp->hw)) type = XJ_FULLER;
+	} else if ((joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw)) {
+		type = XJ_KEMPSTON2;
+	}
+	// the player of one that goes comes to the first, which stays as Options has it
+	if ((comp->joyb->type != XJ_NONE) && (comp->joyb->type != type)) padWanted = true;
+	comp->joyb->type = type;
+	comp->joyb->extbuttons = ((type == XJ_KEMPSTON2) && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card, not the board's own port: the Scorpion takes it too
 }
 
 int xm_joy_of(Computer* comp) {
@@ -2588,11 +2595,15 @@ int xm_joy_of(Computer* comp) {
 }
 
 int xm_joy2_of(Computer* comp) {
-	return (comp->joyb->type != XJ_KEMPSTON2) ? MAC_JOY2_NONE : comp->joyb->extbuttons ? MAC_JOY2_KEMPSTON8 : MAC_JOY2_KEMPSTON;
+	switch (comp->joyb->type) {
+		case XJ_KEMPSTON2: return comp->joyb->extbuttons ? MAC_JOY2_KEMPSTON8 : MAC_JOY2_KEMPSTON;
+		case XJ_FULLER: return MAC_JOY2_FULLER;
+	}
+	return MAC_JOY2_NONE;
 }
 
-// Switches on the first Kempston for a player; the second is switched on in Options
-// alone. Only when the player starts driving it (picked, its device connected, a machine
+// Switches on the first Kempston for a player; the second and the Fuller are switched on in
+// Options alone. Only when the player starts driving it (picked, its device connected, a machine
 // loaded), so one switched off in Options stays off. Saved as a change to the machine.
 // In netplay only the host's player does it, for everyone.
 bool xm_pad_joy() {
