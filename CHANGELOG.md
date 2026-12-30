@@ -36,7 +36,8 @@ before that point is upstream's history and is not repeated here.
   about them. Once a day the window checks for new programs. **Web Page** opens the program's page,
   where you can vote and comment.
 - **Slide show**: File > Slide Show shows the pictures of zxart.ee over the machine, one after
-  another. Pick them by rating, years and author. The machine goes on when you end the show.
+  another, with music from the site if you like. Pick them by rating, years and author. The machine
+  goes on when you end the show.
 - **More picture formats** in File > Open: attributes alone, gigascreen, chr$, 8x1 multicolor
   (`.mlt`, `.mc`, Timex).
 - **Cheats for known games**: when you open one of about 2,800 games, a message says that there are
