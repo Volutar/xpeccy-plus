@@ -390,9 +390,9 @@ joystick on that port is the 8-bit one.
 
 The list with the port is shown only while the machine has the second Kempston, on port 55, and
 always on the ALF and the ZX Spectrum Next. If you switch the second Kempston or the Fuller off in
-**Options > Machine**, its player plays the first Kempston until you switch it on again. If the
-Fuller is the machine's only joystick and you pick **Kempston** here, the Kempston becomes
-**Joystick 1** and the Fuller **Joystick 2**.
+**Options > Machine**, its player plays the first Kempston, if the machine has one, until you switch
+it on again. If the Fuller is the machine's only joystick and you pick **Kempston** here, the
+Kempston becomes **Joystick 1** and the Fuller **Joystick 2**.
 
 ```{index} autofire, Turbo rate, Stick dead zone
 ```

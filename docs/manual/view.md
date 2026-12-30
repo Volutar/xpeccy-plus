@@ -559,10 +559,10 @@ while they are pressed. It is marked **EXPERIMENTAL** in the menu.
 
 - **Show** - the overlay on or off.
 - **Keyboard**, **Joystick**, **Mouse** - which parts to draw: the 40 Spectrum keys, the
-  Kempston joystick with its fire buttons, the Kempston mouse with its buttons and wheel. A
-  joystick or mouse the machine does not have is drawn faint. On a machine with two Kempston
-  joysticks, the second is drawn while the first is idle. On the ZX Spectrum Next, the joystick is
-  the left one, with all eight buttons.
+  Kempston or Fuller joystick with its fire buttons, the Kempston mouse with its buttons and wheel.
+  A joystick or mouse the machine does not have is drawn faint. On a machine with two joysticks, the
+  second is drawn while the first is idle. On the ZX Spectrum Next, the joystick is the left one,
+  with all eight buttons.
 - **Source** - where the overlay takes the input from:
   **Auto: replay or your keys** - what the program read while an RZX replay plays,
   and what you press the rest of the time; **What the program reads** - only the keys and
