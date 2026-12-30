@@ -156,6 +156,8 @@ before that point is upstream's history and is not repeated here.
   - Guests now play the tape at the host's tape speed. Before, a speed other than 100% could
     disconnect them.
   - On the ZX Spectrum Next, a guest that has just joined no longer needs a resync at once.
+  - On the ZX Spectrum Next, a rare resync in the middle of a game is gone.
+  - A guest that joins while the host pauses now sees **Held by the host** at once.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
