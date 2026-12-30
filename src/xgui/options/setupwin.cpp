@@ -836,8 +836,8 @@ void SetupWin::sndResetOwn(int grp) {
 void opt_fill_psg_boxes(QComboBox* cbcount, QComboBox* cbtype, QComboBox* cbfrq) {
 	cbcount->clear();
 	cbcount->addItem(QIcon(":/images/cancel.png"),"None",PSG_NONE);
-	cbcount->addItem(QString::fromUtf8("×1 - AY/YM"),PSG_ONE);
 	cbcount->addItem("Fuller Box",PSG_FULLER);
+	cbcount->addItem(QString::fromUtf8("×1 - AY/YM"),PSG_ONE);
 	cbcount->addItem(QString::fromUtf8("×2 - TurboSound"),PSG_TS);
 	cbcount->addItem(QString::fromUtf8("×2 - TurboSound FM"),PSG_TSFM);
 	cbcount->addItem(QString::fromUtf8("×3 - ZX Next"),PSG_NEXT);
