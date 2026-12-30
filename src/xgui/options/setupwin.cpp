@@ -1963,7 +1963,7 @@ void SetupWin::fillPages() {
 	if (comp->ts->chipA->type == SND_NONE) psg = PSG_NONE;
 	setRFIndex(cbPsgCount, psg);
 	setRFIndex(cbPsgType, (comp->ts->chipA->type == SND_NONE) ? SND_AY : comp->ts->chipA->type);
-	boxChip = (psg == PSG_FULLER) ? SND_AY : -1;	// chapsg() took the last machine's
+	boxChip = (psg == PSG_FULLER) ? SND_AY : -1;	// chapsg(), run by the pick above, noted the chip of the machine shown before
 	// the machine's own picks set quietly, then shown once; Machine spec stands on the marked value
 	sndOthersRead();
 	{
@@ -2366,11 +2366,9 @@ void SetupWin::applyMachine() {
 	comp->mouse->enable = own ? (nxMouseOn->isChecked() ? 1 : 0) : mouseBox->currentIndex();
 	if (!own) {
 		comp->mouse->hasWheel = ratWheel->isChecked() ? 1 : 0;
-		// a player's pick in Gamepads may have switched one on since the rows were filled
-		int now[2];
-		joyRowsOf(comp, now);
-		const int joy = (joyBox->currentIndex() == joyShown[0]) ? now[0] : joyBox->currentIndex();
-		const int joy2 = (joy2Box->currentIndex() == joyShown[1]) ? now[1] : joy2Box->currentIndex();
+		joyRows(false);		// a player's pick may have switched one on since the rows were filled
+		const int joy = joyBox->currentIndex();
+		const int joy2 = joy2Box->currentIndex();
 		if (joy == JOYROW_FULLER) xm_joy_set(comp, MAC_JOY_NONE, MAC_JOY2_FULLER);
 		else xm_joy_set(comp, joy, (joy == MAC_JOY_NONE) ? int(MAC_JOY2_NONE) : joy2);
 		joyRows(true);
@@ -3210,7 +3208,7 @@ void SetupWin::buildDevices() {
 	btn = devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	joy2Row << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << joy2Box << btn;
 	connect(joyBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showJoy2Row();});
-	connect(cbPsgCount, QOverload<int>::of(&QComboBox::activated), this, [this]() {boxJoy(true);});
+	connect(cbPsgCount, QOverload<int>::of(&QComboBox::activated), this, [this]() {boxJoyPick();});
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
@@ -4432,35 +4430,50 @@ void SetupWin::showJoy2Row() {
 
 // the joysticks the machine has; all: rows the user changed too
 void SetupWin::joyRows(bool all) {
-	QComboBox* box[2] = {joyBox, joy2Box};
+	QComboBox* row[2] = {joyBox, joy2Box};
 	int now[2];
 	joyRowsOf(conf.zx, now);
+	const bool put = (joyBox->currentIndex() == boxJoyPut[0]) && (joy2Box->currentIndex() == boxJoyPut[1]);
+	// a Fuller picked for the only one, and a player's pick in Gamepads has fitted a Kempston
+	// since: the Fuller goes beside it
+	if (!all && (joyBox->currentIndex() == JOYROW_FULLER) && (joyShown[0] == MAC_JOY_NONE)
+			&& ((now[0] == MAC_JOY_KEMPSTON) || (now[0] == MAC_JOY_KEMPSTON8))) {
+		joyBox->setCurrentIndex(now[0]);
+		joy2Box->setCurrentIndex(MAC_JOY2_FULLER);
+	}
 	for (int i = 0; i < 2; i++) {
-		if (all || (box[i]->currentIndex() == joyShown[i])) box[i]->setCurrentIndex(now[i]);
+		if (all || (row[i]->currentIndex() == joyShown[i])) row[i]->setCurrentIndex(now[i]);
 		if (boxJoyWas[i] == joyShown[i]) boxJoyWas[i] = now[i];		// the Box's way back goes by the machine too
 		joyShown[i] = now[i];
+		if (put) boxJoyPut[i] = row[i]->currentIndex();
 	}
-	if (all) boxJoy(false);
+	if (all) boxJoyNote();
 }
 
-// The Fuller Box picked by hand brings its joystick, where there is a free place; left before
-// Apply (the wheel and the arrows pass it) it takes the joystick back. set off: only note the rows
-void SetupWin::boxJoy(bool set) {
-	QComboBox* row[2] = {joyBox, joy2Box};
+// the rows as a Fuller Box picked from here on finds them
+void SetupWin::boxJoyNote() {
+	boxOn = (getRFIData(cbPsgCount) == PSG_FULLER);
+	boxJoyWas[0] = boxJoyPut[0] = joyBox->currentIndex();
+	boxJoyWas[1] = boxJoyPut[1] = joy2Box->currentIndex();
+}
+
+// The PSG picked by hand: the Fuller Box brings its joystick, where there is a free place; left
+// before Apply (the wheel and the arrows pass it) it takes the joystick back
+void SetupWin::boxJoyPick() {
 	const bool on = (getRFIData(cbPsgCount) == PSG_FULLER);
-	if (set && (on == boxOn)) return;
-	boxOn = on;
-	if (set && !on) {
+	if (on == boxOn) return;
+	if (!on) {
+		boxOn = false;
 		if ((joyBox->currentIndex() != boxJoyPut[0]) || (joy2Box->currentIndex() != boxJoyPut[1])) return;
-		for (int i = 0; i < 2; i++) row[i]->setCurrentIndex(boxJoyWas[i]);
+		joyBox->setCurrentIndex(boxJoyWas[0]);
+		joy2Box->setCurrentIndex(boxJoyWas[1]);
 		return;
 	}
-	for (int i = 0; i < 2; i++) boxJoyWas[i] = row[i]->currentIndex();
-	if (set) {
-		if (joyBox->currentIndex() == MAC_JOY_NONE) joyBox->setCurrentIndex(JOYROW_FULLER);
-		else if ((joyBox->currentIndex() != JOYROW_FULLER) && (joy2Box->currentIndex() == MAC_JOY2_NONE)) joy2Box->setCurrentIndex(MAC_JOY2_FULLER);
-	}
-	for (int i = 0; i < 2; i++) boxJoyPut[i] = row[i]->currentIndex();
+	boxJoyNote();
+	if (joyBox->currentIndex() == MAC_JOY_NONE) joyBox->setCurrentIndex(JOYROW_FULLER);
+	else if ((joyBox->currentIndex() != JOYROW_FULLER) && (joy2Box->currentIndex() == MAC_JOY2_NONE)) joy2Box->setCurrentIndex(MAC_JOY2_FULLER);
+	boxJoyPut[0] = joyBox->currentIndex();
+	boxJoyPut[1] = joy2Box->currentIndex();
 }
 
 // what each player's pad is and what it stands for, as the window has it

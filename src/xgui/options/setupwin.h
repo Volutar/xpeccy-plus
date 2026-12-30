@@ -422,7 +422,8 @@ class SetupWin : public QDialog {
 
 		void padSummary();
 		void joyRows(bool all);
-		void boxJoy(bool set);
+		void boxJoyNote();
+		void boxJoyPick();
 		void showJoy2Row();
 
 
