@@ -158,8 +158,10 @@ void xSlides::file(const QByteArray& data) {
 		if (!path.isEmpty() && QDir().mkpath(QFileInfo(path).path())) file_put(path, data);
 		return;
 	}
+	// a chr$ may be of any size, and most are larger than the screen
+	const bool large = !data.left(4).compare("chr$", Qt::CaseInsensitive);
 	drop(int(it - pics.begin()));
-	if (++bad >= SLIDE_BAD) leave("ZXArt sent something other than its pictures");
+	if (!large && (++bad >= SLIDE_BAD)) leave("ZXArt sent something other than its pictures");
 }
 
 void xSlides::page(const QByteArray& data) {

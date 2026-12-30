@@ -181,6 +181,10 @@ static void shows() {
 		s.src.start(best());
 		s.give("<html>");
 		check("not a list: the end", s.ended == 4);
+		s.src.start(best());
+		s.give(list(rows(1, 21), 20));
+		for (int i = 0; i < 19; i++) s.give(std::string("chr$\x80\x24\x09", 7));
+		check("chr$ larger than the screen: skipped, the site is well", (s.file() == 20) && (s.ended == 4));
 	}
 	{
 		Show s(tmp.filePath("rand"));

@@ -34,6 +34,7 @@ class QPushButton;
 #include "xgui/padwin.h"
 #include "xgui/cheatwin.h"
 #include "xgui/libwin.h"
+#include "xcore/slides.h"
 #include "libxpeccy/spectrum.h"
 #include "watcher.h"
 #include "vkeyboard.h"
@@ -139,6 +140,8 @@ QVector<QRect> fill_bars(const QRect& pic, const QSize& view, const QRect* clip)
 void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[4], GLfloat paper[4]);
 
 class MainWin;
+class xSlideWin;
+struct xSlideShow;		// emw_slides.cpp
 
 // where a command line comes from, and what its answers are given to (kind: OSDL_*)
 enum {CMD_CONSOLE = 0, CMD_PORT, CMD_SCRIPT, CMD_LINE};	// CMD_LINE: --exec's
@@ -365,6 +368,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void padWinModal();
 		void cheatWinShow();
 		void libWinShow(bool back = false);
+		void slideWinShow();
+		void slidesStart();		// as conf.slides says
+		bool slidesOn() const;
 		void doDebug();
 		void updateWindow();
 		void applyOnTop();
@@ -372,6 +378,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// A screen file shown over the paused machine, drawn by the machine's own video and
 		// the machine put back at once: open (false: said why), end (the machine goes on)
 		bool viewOpen(const QString& path);
+		void viewPicture(const xZxPic& pic, int border);	// border -1: found from it
 		void viewTake(const xZxPic& pic, int border);
 		void viewFlash();
 		void viewEnd();
@@ -755,6 +762,16 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xPadWin* pads();
 		xCheatWin* cheatWin;
 		xLibWin* libWin = nullptr;	// built on first use
+		xSlideWin* slideWin = nullptr;	// ...too
+		std::shared_ptr<xSlideShow> slides;	// ...and this with the first show
+		void slidesEnd();
+		void slidesLook();
+		void slidesShow(const zxartPic& about, const xZxPic& pic);
+		void slidesSay();
+		void slidesHold(bool hold);
+		void slidesGo(int by);
+		bool slidesKey(QKeyEvent* ev);
+		bool slidesPad(xGamepad* gp, int type, int num, int state);
 		QString libScreen;		// a screen it has given to open
 		QMenu* turboMenu;
 		QMenu* shdMenu;

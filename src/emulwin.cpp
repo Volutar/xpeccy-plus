@@ -1511,6 +1511,9 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 	foreach(const xJoyMapEntry& xjm, presslist)
 		mapOut(comp, xjm);
 	// a press that is not a hotkey resumes; the unpause replays it to the game
+	bool cut = false;
+	foreach(const xJoyMapEntry& xjm, presslist) cut |= mapIsHotkey(xjm);
+	if (!cut && slidesPad(gp, type, num, st)) return;
 	if (!padLive()) return;
 	bool press = presslist.isEmpty() && st && ((type == JOY_BUTTON) || (type == JOY_CBUTTON));
 	foreach(const xJoyMapEntry& xjm, presslist)
@@ -4674,6 +4677,7 @@ void MainWin::initMenuBar() {
 	fileMenu->addMenu(recentMenu);
 	cutAction(fileMenu, "Reload", XCUT_RELOAD, "refresh");
 	cutAction(fileMenu, "Online Library...", XCUT_LIBRARY, "search");
+	cutAction(fileMenu, "Slide Show...", XCUT_SLIDES, "grp-picture");
 	fileMenu->addSeparator();
 	cutAction(fileMenu, "Save...", XCUT_SAVE, "floppy");
 	cutAction(fileMenu, "Save Changed Disks", XCUT_FASTSAVE, "save_all");
@@ -6104,10 +6108,10 @@ bool MainWin::viewOpen(const QString& path) {
 	xZxPic pic;
 	const std::string name = QFileInfo(path).fileName().toStdString();
 	QFile file(local);
-	if (zxpic_may_be(name, file.size()) && file.open(QFile::ReadOnly)) {
-		const QByteArray raw = file.read(ZXPIC_MAX);
+	if ((zxpic_ext(name) || zxpic_may_be(name, file.size())) && file.open(QFile::ReadOnly)) {
+		const QByteArray raw = file.read(ZXPIC_MAX + 1);
 		if (!zxpic_read((const unsigned char*)raw.constData(), raw.size(), name, &pic)) {
-			file_errors(ERR_SCR_SIZE);
+			shitHappens("The picture is damaged, or larger than the ZX screen");
 			return false;
 		}
 	} else {
@@ -6121,16 +6125,24 @@ bool MainWin::viewOpen(const QString& path) {
 		pic.scr.resize(pal ? SCR_ULAPLUS : SCR_SIZE);
 	}
 	viewEnd();
-	scrView.on = true;
+	viewPicture(pic, -1);
 	scrView.lib = (path == libScreen);
 	libScreen.clear();
-	viewTake(pic, -1);
 	xlog(XLG_FILE, XLL_INFO, "view ZX screen: %s", path.toLocal8Bit().constData());
+	return true;
+}
+
+// in place of the one shown, if there is one
+void MainWin::viewPicture(const xZxPic& pic, int border) {
+	const bool was = scrView.on;
+	scrView.on = true;
+	scrView.lib = false;
+	viewTake(pic, border);
+	if (was) return;
 	// at start-up the machine is set up by its first frame (the Next powers on in it): the
 	// view waits for that one (d_frame)
 	scrView.waiting = !hasPicture;
 	if (!scrView.waiting) viewStart();
-	return true;
 }
 
 // another picture, with nothing of the machine between if one is shown
@@ -6173,6 +6185,7 @@ void MainWin::viewStart() {
 }
 
 void MainWin::viewEnd() {
+	slidesEnd();
 	if (!scrView.on) return;
 	scrView.on = false;
 	scrView.lib = false;

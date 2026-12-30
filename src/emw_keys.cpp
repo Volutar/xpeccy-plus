@@ -272,9 +272,15 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 		xcut_release(cutKeys.take(view_key(ev)));
 	}
 	if (conKey(ev)) return;
+	// Esc ends a slide show whatever it is bound to
+	if (slidesOn() && scrView.on && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
+		viewClose();
+		scrView.keys.insert(view_key(ev));
+		return;
+	}
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
 			&& (hotkey_for(hotkey_key(ev), ev->modifiers(), pckAct->isChecked(), nullptr) < 0)) {
-		viewClose();
+		if (!slidesKey(ev)) viewClose();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}
@@ -744,6 +750,9 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				break;
 			case XCUT_LIBRARY:
 				libWinShow();
+				break;
+			case XCUT_SLIDES:
+				slideWinShow();
 				break;
 			case XCUT_RESET:
 				resetMachine(RES_DEFAULT);

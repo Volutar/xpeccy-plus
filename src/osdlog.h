@@ -31,7 +31,8 @@ enum {
 	OSDT_SIZE,
 	OSDT_DOT,		// the address under the pointer
 	OSDT_ASK,		// netplay: how long till the host may be asked again
-	OSDT_CARD		// netplay: the host's SD card on its way
+	OSDT_CARD,		// netplay: the host's SD card on its way
+	OSDT_SLIDE		// the slide show's: a picture's name
 };
 
 // The messages over the picture: the last few stacked at the bottom left, and the console

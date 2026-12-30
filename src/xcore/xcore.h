@@ -655,6 +655,9 @@ extern const char* recCodecName[];
 extern const char* stxt_name[];
 extern const char* autorun_name[];
 extern const char* library_name[];
+extern const char* slides_order_name[];	// ZXPO_* order
+#define SLIDE_SECS_MIN	2
+#define SLIDE_SECS_MAX	3600
 extern const char* boot_name[];		// TDB_* order
 extern const char* start_name[];
 extern const char* upd_check_name[];
@@ -724,6 +727,7 @@ enum {
 	XCUT_PADWIN,
 	XCUT_CHEATS,
 	XCUT_LIBRARY,
+	XCUT_SLIDES,
 	XCUT_MUTE,
 	XCUT_FASTSAVE,
 	XCUT_NMI,
@@ -1600,6 +1604,17 @@ struct xConfig {
 		long long libnext;	// ...asks for a newer list from then on, seconds since 1970
 		long long artnext;	// ...for what ZXArt has added, the same
 	} dbg;
+	struct {			// the slide show of ZXArt's pictures
+		double rating = 4;	// 1..5: no less than it
+		int from = 0;		// years, 0 for any
+		int to = 0;
+		int order = 0;		// ZXPO_*
+		int secs = 10;		// each picture is shown for
+		int names = 1;
+		int author = 0;		// its number on the site, 0 for anyone
+		std::string authorName;	// UTF-8
+		QPoint pos = QPoint(-1, -1);
+	} slides;
 };
 
 // constants in the disasm listing (labels go bold instead of coloured)
