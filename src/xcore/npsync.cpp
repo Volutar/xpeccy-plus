@@ -481,7 +481,7 @@ static struct {
 	int barrierAt;			// the last frame end every record was waited for at
 	int sumEvery;			// a checksum every so many frame ends, 0: none
 	std::deque<std::pair<int, unsigned long long>> finalSums;	// the last final frame ends summed
-	int picHash;			// the picture hashed at each keep
+	int picHash;			// the picture hashed at each keep: 1 the whole raster, 2 what is drawn of it
 } npE;
 
 static npeFrame& npe_in(int f) {
@@ -582,8 +582,15 @@ static void npe_keep(Computer* comp, int f) {
 	if (npE.picHash) {
 		Video* vid = comp->vid;
 		unsigned long long h = 0xcbf29ce484222325ULL;
-		for (int y = 0; y < vid->full.y; y++)
-			h = x_mix64(h, bufimg + y * bytesPerLine, vid->full.x * 8);
+		if (npE.picHash == 2) {
+			// the rest is what the buffer held before: a guest's was blacked by its machine switch
+			const int x1 = std::min(vid->drb.x, vid->vend.x), y1 = std::min(vid->drb.y, vid->vend.y);
+			for (int y = vid->dlt.y; y < y1; y++)
+				h = x_mix64(h, bufimg + y * bytesPerLine + vid->dlt.x * 8, (x1 - vid->dlt.x) * 8);
+		} else {
+			for (int y = 0; y < vid->full.y; y++)
+				h = x_mix64(h, bufimg + y * bytesPerLine, vid->full.x * 8);
+		}
 		k.pic = h;
 	}
 }
@@ -1269,6 +1276,14 @@ static void npl_fill_absent(int f) {
 	npl_forward();
 }
 
+static void npl_say_hold(int peer) {
+	npwPut o;
+	o.u8(NPW_HOLD);
+	o.u8(npL.holding);
+	o.u32(npE.frame);
+	npl_send(peer, o.b, true);
+}
+
 // what the netplay thread has handed over: records, acknowledgements, PLAY and PLAYING
 static void npl_take_inbox() {
 	std::vector<std::pair<int, npwInput>> in;
@@ -1294,6 +1309,7 @@ static void npl_take_inbox() {
 		p.bareSerial = 0;
 		if (npL.stateLater.empty()) npL.laterSince = npe_now();
 		npL.stateLater.push_back(admit[i]);
+		if (npL.holding) npl_say_hold(admit[i]);	// its STATE comes only once the hold ends
 	}
 	for (int id : part) {
 		auto it = npL.peers.find(id);
@@ -2520,7 +2536,7 @@ static void npl_engine(Computer* comp, int nslots, int local) {
 	npl_table_seen();
 	pause_del(PR_MENU | PR_FOCUS | PR_SAVES);	// the window's own: they stop no one in a session
 	npE.sumEvery = npl_log ? 1 : NPE_SUM_STEP;
-	npE.picHash = npl_log ? 1 : 0;
+	npE.picHash = npl_log ? 2 : 0;
 }
 
 void np_sync_host_start(Computer* comp) {
@@ -3045,12 +3061,8 @@ void np_sync_phase(Computer* comp) {
 			x_media_spec = 0;
 			npE.wantedAt = x_media_wanted;
 		}
-		npwPut o;
-		o.u8(NPW_HOLD);
-		o.u8(want);
-		o.u32(npE.frame);
 		for (auto& it : npL.peers)
-			if (it.second.admitted) npl_send(it.first, o.b, true);
+			npl_say_hold(it.first);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session holds (%i)", want);
 	} else {
 		// what was pressed meanwhile went in as it was; the host's slot holds nothing from

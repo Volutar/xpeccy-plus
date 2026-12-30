@@ -322,6 +322,7 @@ parts the guest lacks.
 - `HOLD` (7), host: `[why: 1 a pause, 2 loading, 3 another, 4 Fast mode, 5 waiting for
   players][frame 4]` - the host's machine runs alone (a pause, autostart, fast loading, Fast
   mode, the Debugger, Options, a wait for guests lost) from that frame end; the guests wait, and the first STATE past that frame ends it.
+  A guest let in during a hold gets it at once, before its first STATE.
 - `PAUSE` (8), guest: `[on]` - a player's or a navigator's Pause, as the host's Guests' Pause
   says (the roster carries it: 0 the host's alone, 1 everyone's, 2 a request): the host pauses
   or goes on, and so holds everyone; or, with requests, shows the request, and a guest given the
