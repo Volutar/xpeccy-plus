@@ -1566,7 +1566,12 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	o.var(held.len);
 	o.bytes(held.data, held.len);
 	npc_put(o, card.kind, card.m, serial, card.parts);
-	npw_extras_put(o, {});
+	npwExtra cyls = {"cyls", false, {}};
+	for (int i = 0; i < 4; i++) {
+		Floppy* flp = comp->dif->flp[i];
+		cyls.data.push_back(flp->insert ? (uint8_t)flp_save_cyls(flp) : 0);
+	}
+	npw_extras_put(o, {cyls});
 	uLong raw = (uLong)(o.b.size() - 1);
 	uLongf zlen = compressBound(raw);
 	std::vector<uint8_t> z(zlen);
@@ -2947,6 +2952,14 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	conf.tape.edge = st.edge;
 	if (st.flash || st.edge) conf.tape.fast = 1;		// the speed-up itself is off in a session (fastload.cpp)
 	tape_apply_options(comp->tape);		// the tape's own copies, which the machine reads
+	// the disks came with the empty cylinders past them (flp_live_cyls): a file saved here has
+	// the host's own
+	for (const npwExtra& e : st.extras) {
+		for (size_t i = 0; (e.name == "cyls") && (i < 4) && (i < e.data.size()); i++) {
+			Floppy* flp = comp->dif->flp[i];
+			if (flp->insert && e.data[i] && (e.data[i] <= 128)) flp->cyls = e.data[i];
+		}
+	}
 	np_host_off(comp);
 	if (!np_hold_read(comp, &npM, st.hold, (int)st.holdLen)) return false;
 	ldcReads = st.ldc;

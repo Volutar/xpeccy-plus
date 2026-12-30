@@ -309,7 +309,9 @@ parts the guest lacks.
   or a broken one is the file in Xpeccy+. The held input also carries how long a click of the NMI
   button still holds it. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
   for what later builds add. A side passes over a name it does not know, but with must 1 it
-  leaves the session and says that the host's Xpeccy+ is newer. None are sent yet. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
+  leaves the session and says that the host's Xpeccy+ is newer. One is sent: `cyls` `[4]`, each
+  drive's cylinders as a file of its disk has them, 0 with no disk in (the SZX's disk has the empty
+  ones past them too, as far as the head goes). The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
   parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each
