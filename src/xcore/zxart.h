@@ -112,6 +112,19 @@ struct zxartAuthor {
 std::string zxart_authors_url(const std::string& name);		// by a part of it
 bool zxart_authors(const std::string& json, std::vector<zxartAuthor>* list, std::string* err);
 
+// A random tune of the site's radio, rated 4 and more
+enum {ZXMUS_OFF = 0, ZXMUS_BEST, ZXMUS_SCENE, ZXMUS_GAMES, ZXMUS_AY, ZXMUS_BEEPER, ZXMUS_EXOTIC, ZXMUS_COUNT};	// conf.slides.music
+struct zxartTune {
+	int id = 0;
+	std::string title;
+	std::string authors;
+	int year = 0;		// 0: not known
+	std::string url;	// its sound, Ogg Vorbis
+};
+std::string zxart_tune_url();			// by a POST of the body
+std::string zxart_tune_body(int kind);
+bool zxart_tune(const std::string& json, zxartTune* tune, std::string* err);
+
 // The list's download, on a thread of its own: a page at a time, with a pause between two
 class zxartFeed {
 	public:

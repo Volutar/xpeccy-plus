@@ -766,6 +766,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		std::shared_ptr<xSlideShow> slides;	// ...and this with the first show
 		void slidesEnd();
 		void slidesLook();
+		void slidesTune();
 		void slidesShow(const zxartPic& about, const xZxPic& pic);
 		void slidesSay();
 		void slidesHold(bool hold);

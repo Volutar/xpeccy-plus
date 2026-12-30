@@ -363,6 +363,10 @@ void xDownload::run(QString url, QString part, int timeout, qint64 limit) {
 		if (t.offset > 0) api.easy_setopt(h, CURLOPT_RESUME_FROM_LARGE, (curl_off_t)t.offset);
 		curl_slist* more = header.empty() ? nullptr : api.slist_append(nullptr, header.c_str());
 		if (more) api.easy_setopt(h, CURLOPT_HTTPHEADER, more);
+		if (!post.empty()) {
+			api.easy_setopt(h, CURLOPT_POSTFIELDS, post.c_str());
+			api.easy_setopt(h, CURLOPT_POSTFIELDSIZE, (long)post.size());
+		}
 		xlog(XLG_NET, XLL_INFO, "download: %s%s", url8.constData(),
 			t.offset ? qPrintable(QString(" from byte %0").arg(t.offset)) : "");
 		CURLcode res = api.easy_perform(h);

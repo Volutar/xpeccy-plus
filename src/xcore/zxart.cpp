@@ -15,6 +15,7 @@
 #include "download.h"
 
 #define ZXART_HOST	"https://zxart.ee"
+#define ZXART_MUSIC	"https://music.zxart.ee"
 #define ZXART_ROWS	200000		// programs; the site has 58,800
 #define ZXART_GAP	20		// rows a page may lack: the site counts a few programs it does not send
 #define ZXART_TEXT	200		// characters of a name
@@ -97,7 +98,8 @@ static int art_num(const QJsonValue& val, int most) {
 }
 
 static int art_year(const QJsonObject& obj) {
-	const int year = art_num(obj.value("year"), 2100);
+	const QJsonValue val = obj.value("year");	// a text in some answers
+	const int year = art_num(val.isString() ? QJsonValue(val.toString().toDouble()) : val, 2100);
 	return (year < 1970) ? 0 : year;
 }
 
@@ -484,6 +486,15 @@ std::string zxart_pics_url(const zxartWant& want, int start) {
 	return res + orders[want.order] + part;
 }
 
+static QStringList art_authors(const QJsonObject& row) {
+	QStringList names;
+	for (const QJsonValue& one : row.value("authors").toArray()) {
+		const QString name = art_text(one.toObject(), "name");
+		if (!name.isEmpty() && !names.contains(name) && (names.size() < 8)) names << name;
+	}
+	return names;
+}
+
 int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, std::string* err) {
 	QJsonObject obj;
 	*got = 0;
@@ -508,16 +519,9 @@ int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, s
 		pic.file = art_num(row.value("fileId"), 0x7fffffff);
 		if (!ext || !pic.id || !pic.file) continue;
 		pic.title = art_text(row, "title").toStdString();
-		QStringList names;
-		for (const QJsonValue& one : row.value("authors").toArray()) {
-			const QString name = art_text(one.toObject(), "name");
-			if (!name.isEmpty() && !names.contains(name) && (names.size() < 8)) names << name;
-		}
+		const QStringList names = art_authors(row);
 		pic.authors = names.join(", ").toStdString();
-		// a text here, a number in the other answers
-		const QJsonValue year = row.value("year");
-		pic.year = art_num(year.isString() ? QJsonValue(year.toString().toDouble()) : year, 2100);
-		if (pic.year < 1970) pic.year = 0;
+		pic.year = art_year(row);
 		pic.rating = row.value("votes").toDouble();
 		const QJsonValue border = row.value("pictureBorder");
 		pic.border = art_num(border.isString() ? QJsonValue(border.toString().toDouble()) : border, 7);
@@ -554,5 +558,44 @@ bool zxart_authors(const std::string& json, std::vector<zxartAuthor>* list, std:
 		who.name = art_text(one.toObject(), "title").toStdString();
 		if (who.id && !who.name.empty() && (list->size() < 50)) list->push_back(who);
 	}
+	return true;
+}
+
+// ------------------------------------------------------------------ music
+
+std::string zxart_tune_url() {
+	return art_host() + "/radio/?action=next-tune";
+}
+
+// as the site's own stations ask
+std::string zxart_tune_body(int kind) {
+	static const char* const more[ZXMUS_COUNT] = {
+		"", "",
+		",\"prodCategoriesInclude\":[204819]",
+		",\"prodCategoriesInclude\":[92177]",
+		",\"formatGroupsInclude\":[\"ay\",\"aycovox\",\"aydigitalay\",\"ts\",\"aynext\"]",
+		",\"formatGroupsInclude\":[\"beeper\",\"aybeeper\"]",
+		",\"formatGroupsInclude\":[\"digitalbeeper\",\"tsfm\",\"fm\",\"digitalay\",\"saa\",\"gs\"]",
+	};
+	return std::string("{\"criteria\":{\"minRating\":4") + more[kind] + "}}";
+}
+
+bool zxart_tune(const std::string& json, zxartTune* tune, std::string* err) {
+	QJsonObject obj;
+	*tune = zxartTune();
+	if (!art_object(json, &obj, err)) return false;
+	tune->id = art_num(obj.value("id"), 0x7fffffff);
+	tune->title = art_text(obj, "title").toStdString();
+	tune->authors = art_authors(obj).join(", ").toStdString();
+	tune->year = art_year(obj);
+	// only the file's name is taken from the address, "123_Author_Title.ogg"
+	const QString name = obj.value("mp3Url").toString().section('/', -1);
+	static const QRegularExpression good("^[0-9]+_[A-Za-z0-9_.~%()!',+-]*\\.ogg\\z");
+	if (!tune->id || (name.size() > 1000) || !good.match(name).hasMatch() || !name.startsWith(QString::number(tune->id) + "_")) {
+		*err = "ZXArt did not send a tune";
+		return false;
+	}
+	const bool own = art_host() != ZXART_HOST;
+	tune->url = (own ? art_host() : std::string(ZXART_MUSIC)) + "/music/" + name.toStdString();
 	return true;
 }

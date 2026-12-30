@@ -626,6 +626,7 @@ static void app_vars() {
 	num("slideshow.seconds", "DEBUGA slideshow.seconds", "Seconds each picture of the Slide Show stays", SLIDE_SECS_MIN, SLIDE_SECS_MAX, CV_IO(conf.slides.secs));
 	yn("slideshow.names", "DEBUGA slideshow.names", "Names in the Slide Show", CV_IO(conf.slides.names));
 	word("slideshow.order", "DEBUGA slideshow.order", "Which picture of the Slide Show is next", slides_order_name, CV_IO(conf.slides.order));
+	word("slideshow.music", "DEBUGA slideshow.music", "Music of the Slide Show", slides_music_name, CV_IO(conf.slides.music));
 	yn("media.autosave", "GENERAL savemedia", "Save changed disks and tapes automatically", CV_IO(conf.mediaSave));
 	yn("cheats.offer", "GENERAL cheats.offer", "Offer cheats for the games Xpeccy+ knows", CV_IO(conf.cheatOffer));
 	yn("app.exit.confirm", "GENERAL exit.confirm", "Confirm exit", CV_IO(conf.confexit));

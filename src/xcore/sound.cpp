@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "sound.h"
+#include "tune.h"
 #include "vidrec.h"
 #include "xcore.h"
 #include "rewind.h"
@@ -875,6 +876,14 @@ static void snd_start_playback() {
 		sndOutput->play();
 }
 
+// A tune over a held machine: the device may never have been started, and the ring is to fill
+// before the machine is heard
+void snd_wake_output() {
+	if (!sndHeld) return;
+	sndRefill = 1;
+	snd_start_playback();
+}
+
 // The master volume and the clip. Both ends: FM is signed, and a sample under
 // the low one wraps to the top of the range on the way into the ring
 static long long rwNs = 0;		// the time a sub-sample stands for, as rewind takes it
@@ -1650,6 +1659,7 @@ void sdlPlayAudio(void*, Uint8* stream, int len) {
 		}
 	}
 	while (len-- > 0) *(stream++) = 0;
+	if (want > 0) tune_mix((short*)out, want / 4, conf.snd.rate, conf.snd.vol.master);
 	if (conf.snd.mute && (want > 0)) memset(out, 0, (size_t)want);	// signed 16 bit: silence is zero
 	// how little the ring was left with. while idle it is not drained at all,
 	// so leave the mark alone.

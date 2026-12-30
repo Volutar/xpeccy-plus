@@ -75,6 +75,7 @@ const char* stxt_name[] = {"no", "auto", "always", NULL};	// STXT_* order
 const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
 const char* library_name[] = {"zxdb", "zxart", NULL};	// LIB_* order
 const char* slides_order_name[] = {"random", "best", "year", NULL};	// ZXPO_* order
+const char* slides_music_name[] = {"off", "best", "scene", "games", "ay", "beeper", "exotic", NULL};	// ZXMUS_* order
 const char* boot_name[] = {"off", "file", "menu", NULL};	// TDB_* order
 const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
@@ -715,6 +716,7 @@ bool saveConfig() {
 	fprintf(cfile, "slideshow.order = %s\n", slides_order_name[conf.slides.order]);
 	fprintf(cfile, "slideshow.seconds = %i\n", conf.slides.secs);
 	fprintf(cfile, "slideshow.names = %s\n", YESNO(conf.slides.names));
+	fprintf(cfile, "slideshow.music = %s\n", slides_music_name[conf.slides.music]);
 	fprintf(cfile, "slideshow.author = %i:%s\n", conf.slides.author, conf.slides.authorName.c_str());
 	fprintf(cfile, "slideshow.window = %i:%i\n", conf.slides.pos.x(), conf.slides.pos.y());
 	fprintf(cfile, "regs.layout = %i\n", conf.dbg.reglayout);
@@ -1473,6 +1475,7 @@ void loadConfig() {
 					if (pnam == "slideshow.order") conf.slides.order = rec_id(slides_order_name, pval, 0);
 					if ((pnam == "slideshow.seconds") && (arg.i > 0)) conf.slides.secs = qBound(SLIDE_SECS_MIN, arg.i, SLIDE_SECS_MAX);
 					if (pnam == "slideshow.names") conf.slides.names = arg.b;
+					if (pnam == "slideshow.music") conf.slides.music = rec_id(slides_music_name, pval, 0);
 					if (pnam == "slideshow.author") {
 						conf.slides.author = qMax(0, atoi(pval.c_str()));
 						const size_t colon = pval.find(':');

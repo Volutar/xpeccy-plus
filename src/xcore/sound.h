@@ -138,6 +138,7 @@ int snd_ring_fill_pos();
 int snd_ring_byte(int);
 int sndGetRingTargetBytes();
 int sndPlaybackActive();
+void snd_wake_output();		// the device plays from now on, the machine held or not
 void sndAutoTick(long long);
 
 int snd_wav_open(const char*);

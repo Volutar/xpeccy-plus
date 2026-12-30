@@ -4,6 +4,9 @@
 
 #include "emulwin.h"
 #include "xcore/npsync.h"
+#include "xcore/sound.h"
+#include "xcore/tune.h"
+#include "xcore/tunes.h"
 #include "xgui/slidewin.h"
 
 // THE SLIDE SHOW
@@ -16,6 +19,8 @@
 #define SLIDE_SAY	3.0	// s "paused" is shown with no name
 #define SLIDE_STAY	1e9	// s, a name: until the next picture
 #define SLIDE_WAIT	15	// s for an answer
+#define SLIDE_BEAT	100	// ms between two looks at the music
+#define SLIDE_TUNE	8.0	// s a tune's name is shown
 
 struct xSlideShow {
 	xSlides src;
@@ -30,6 +35,14 @@ struct xSlideShow {
 	bool held = false;
 	bool ending = false;		// the pad's button that ends it is down
 	zxartPic now;
+	// the music: its own requests, but the site gets one at a time of the two
+	xTune tune;
+	xTunes tunes;
+	xDownload tuneDl;
+	QString tuneUrl;		// to be asked for, empty for none
+	bool tuneAsk = false;		// ...which tune, not the tune itself
+	bool tuneBusy = false;
+	QTimer beat;
 	xSlideShow() : src(library_cache()) {}
 };
 
@@ -78,12 +91,31 @@ void MainWin::slidesStart() {
 			viewEnd();
 			shitHappens(why.toLocal8Bit().constData());
 		};
+		s->beat.setInterval(SLIDE_BEAT);
+		connect(&s->beat, &QTimer::timeout, this, &MainWin::slidesTune);
+		s->tunes.ask = [s](const std::string& url, const std::string& body) {
+			s->tuneUrl = QString::fromStdString(url);
+			s->tuneAsk = !body.empty();
+			s->tuneDl.post = body;
+			s->tuneDl.header = body.empty() ? "" : "Content-Type: application/json";
+		};
+		s->tunes.play = [this, s](const zxartTune& about, const QByteArray& ogg) {
+			snd_wake_output();
+			s->tune.play(ogg.toStdString(), conf.snd.rate);
+			const QString name = "Music: " + tune_name(about);
+			osdLog.note(name);
+			if (conf.slides.names) osdLog.show(name, SLIDE_TUNE, OSDT_TUNE);
+		};
+		s->tunes.lost = [this](const QString& why) {setMessage(" No more music: " + why + " ", 5.0);};
 	}
 	slides->on = true;
 	slides->held = slides->ending = false;
-	osdLog.note("Loading the pictures...", OSDT_SLIDE);	// not over the last name of the show before
 	setMessage(" Loading the pictures... ", SLIDE_WAIT, OSDT_SLIDE);
 	slides->src.start(slides_want());
+	if (slidesOn() && conf.slides.music && conf.snd.enabled) {
+		slides->tunes.start(conf.slides.music);
+		slides->beat.start();
+	}
 }
 
 void MainWin::slidesEnd() {
@@ -95,7 +127,35 @@ void MainWin::slidesEnd() {
 	slides->look.stop();
 	if (slides->busy) slides->dl.cancel();
 	slides->busy = false;
+	slides->beat.stop();
+	slides->tunes.stop();
+	slides->tune.stop();
+	slides->tuneUrl.clear();
+	if (slides->tuneBusy) slides->tuneDl.cancel();
+	slides->tuneBusy = false;
 	osdLog.drop(OSDT_SLIDE);
+	osdLog.drop(OSDT_TUNE);
+}
+
+void MainWin::slidesTune() {
+	xSlideShow* s = slides.get();
+	const dlStatus st = s->tuneDl.status();
+	if (st.state == DL_RUN) return;
+	if (s->tuneBusy) {
+		s->tuneBusy = false;
+		if (s->tuneAsk) s->since.start();
+		s->tunes.answer(st.state == DL_DONE, st.http, s->tuneDl.take(), st.error);
+	} else if (!s->tuneUrl.isEmpty()) {
+		if (s->tuneAsk && (s->busy || (s->since.isValid() && (s->since.elapsed() < SLIDE_GAP)))) return;
+		s->tuneBusy = true;
+		s->tuneDl.toMemory(s->tuneUrl, s->tuneAsk ? SLIDE_WAIT : 0, s->tuneAsk ? ZXART_REL_MAX : TUNE_FILE_MAX);
+		s->tuneUrl.clear();
+	} else if (s->tune.failed()) {
+		s->tune.stop();
+		s->tunes.damaged();
+	} else {
+		s->tunes.beat(s->tune.plays(), s->tune.rest());
+	}
 }
 
 void MainWin::slidesLook() {
@@ -118,7 +178,7 @@ void MainWin::slidesLook() {
 		s->src.answer(ok, ok ? 200 : st.http, data, err);
 	} else if (s->url.isEmpty()) {
 		s->look.stop();
-	} else if (!s->since.isValid() || (s->since.elapsed() >= SLIDE_GAP)) {
+	} else if (!(s->tuneBusy && s->tuneAsk) && (!s->since.isValid() || (s->since.elapsed() >= SLIDE_GAP))) {
 		const QString url = s->url;
 		s->url.clear();
 		s->busy = true;
@@ -139,16 +199,14 @@ void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
 	viewPicture(pic, said ? about.border : -1);
 	if (!slidesOn()) return;
 	osdLog.drop(OSDT_SLIDE);
-	osdLog.note(slide_name(about), OSDT_SLIDE);
+	osdLog.note(slide_name(about));		// the console's line, whatever is shown
 	slidesSay();
 	if (!slides->held) slides->tick.start(conf.slides.secs * 1000);
 }
 
 void MainWin::slidesSay() {
-	const QString name = slide_name(slides->now);		// the console's line whatever is shown
-	const bool held = slides->held;
-	if (conf.slides.names) osdLog.add(held ? name + " - paused" : name, SLIDE_STAY, OSDT_SLIDE, name);
-	else if (held) osdLog.add("Slide show paused", SLIDE_SAY, OSDT_SLIDE, name);
+	if (conf.slides.names) osdLog.show(slide_name(slides->now) + (slides->held ? " - paused" : ""), SLIDE_STAY, OSDT_SLIDE);
+	else if (slides->held) osdLog.show("Slide show paused", SLIDE_SAY, OSDT_SLIDE);
 }
 
 void MainWin::slidesHold(bool hold) {
@@ -177,6 +235,10 @@ bool MainWin::slidesKey(QKeyEvent* ev) {
 	switch (ev->key()) {
 		case Qt::Key_Left: slidesGo(-1); return true;
 		case Qt::Key_Right: slidesGo(1); return true;
+		case Qt::Key_Down:
+			if (!slides->tunes.running()) return false;
+			slides->tunes.skip();
+			return true;
 		case Qt::Key_Space: slidesHold(!slides->held); return true;
 		case Qt::Key_Return:
 		case Qt::Key_Enter:
@@ -201,19 +263,24 @@ bool MainWin::slidesPad(xGamepad* gp, int type, int num, int state) {
 	}
 	if (!state) return true;
 	int by = 0;
-	bool first = false;
+	bool first = false, down = false;
 	if (gp->known()) {
 		if (type == JOY_CAXIS) by = (num == SDL_CONTROLLER_AXIS_LEFTX) ? state : 0;
+		if (type == JOY_CAXIS) down = (num == SDL_CONTROLLER_AXIS_LEFTY) && (state > 0);
 		if (type == JOY_CBUTTON) {
+			down = (num == SDL_CONTROLLER_BUTTON_DPAD_DOWN);
 			by = (num == SDL_CONTROLLER_BUTTON_DPAD_LEFT) ? -1 : (num == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) ? 1 : 0;
 			first = (num == SDL_CONTROLLER_BUTTON_A);
 		}
 	} else {
 		if ((type == JOY_AXIS) && !num) by = state;
+		if (type == JOY_AXIS) down = (num == 1) && (state > 0);
+		if (type == JOY_HAT) down = state & SDL_HAT_DOWN;
 		if (type == JOY_HAT) by = (state & SDL_HAT_LEFT) ? -1 : (state & SDL_HAT_RIGHT) ? 1 : 0;
 		first = (type == JOY_BUTTON) && (num == 0);
 	}
 	if (by) slidesGo((by < 0) ? -1 : 1);
 	else if (first) slidesHold(!slides->held);
+	else if (down) slides->tunes.skip();
 	return true;
 }

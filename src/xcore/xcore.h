@@ -656,6 +656,7 @@ extern const char* stxt_name[];
 extern const char* autorun_name[];
 extern const char* library_name[];
 extern const char* slides_order_name[];	// ZXPO_* order
+extern const char* slides_music_name[];	// ZXMUS_* order
 #define SLIDE_SECS_MIN	2
 #define SLIDE_SECS_MAX	3600
 extern const char* boot_name[];		// TDB_* order
@@ -1611,6 +1612,7 @@ struct xConfig {
 		int order = 0;		// ZXPO_*
 		int secs = 10;		// each picture is shown for
 		int names = 1;
+		int music = 0;		// ZXMUS_*
 		int author = 0;		// its number on the site, 0 for anyone
 		std::string authorName;	// UTF-8
 		QPoint pos = QPoint(-1, -1);

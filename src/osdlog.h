@@ -32,7 +32,8 @@ enum {
 	OSDT_DOT,		// the address under the pointer
 	OSDT_ASK,		// netplay: how long till the host may be asked again
 	OSDT_CARD,		// netplay: the host's SD card on its way
-	OSDT_SLIDE		// the slide show's: a picture's name
+	OSDT_SLIDE,		// the slide show's: a picture's name
+	OSDT_TUNE		// ...a tune's
 };
 
 // The messages over the picture: the last few stacked at the bottom left, and the console
@@ -49,7 +50,9 @@ class OsdLog {
 		void drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr);
 		void dropStack() {live.clear(); wide = 0;}
 		void drop(int tag);		// a message no longer true, off the stack
-		void note(const QString& text, int tag);	// a new line of the console, where the tag's next messages go
+		// the two halves of add(): the stack's, the console's
+		void show(const QString& text, double secs, int tag);
+		void note(const QString& text);
 
 		void toggle();
 		bool isDown() const {return down;}	// takes the keys

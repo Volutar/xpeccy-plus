@@ -60,9 +60,13 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	sbSecs->setObjectName("slideSecs");
 	sbSecs->setRange(SLIDE_SECS_MIN, SLIDE_SECS_MAX);
 	sbSecs->setSuffix(" s");
+	boxMusic = new QComboBox;
+	boxMusic->setObjectName("slideMusic");
+	boxMusic->addItems({"Off", "Best", "Demoscene", "From games", "AY", "Beeper", "Exotic"});	// ZXMUS_*
+	boxMusic->setToolTip("Random tunes of ZXArt, one after another. They are downloaded as they play, up to 100 MB an hour.");
 	chkNames = new QCheckBox("Show names");
 	chkNames->setObjectName("slideNames");
-	chkNames->setToolTip("The picture's name, author and year below it.");
+	chkNames->setToolTip("The name, author and year of each picture and tune.");
 	labCount = new QLabel;
 	labCount->setObjectName("slideCount");
 	btnStart = new QPushButton(QIcon(":/images/play-green.png"), "Start");
@@ -99,6 +103,8 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	add("Order");
 	grid->addWidget(sbSecs, row, 1);
 	add("Each for");
+	grid->addWidget(boxMusic, row, 1);
+	add("Music");
 	grid->addWidget(chkNames, row, 1);
 	grid->setColumnStretch(1, 1);
 	QHBoxLayout* bottom = new QHBoxLayout;
@@ -136,6 +142,7 @@ void xSlideWin::load() {
 	edAuthor->setText(author ? QString::fromStdString(conf.slides.authorName) : QString());
 	boxOrder->setCurrentIndex(conf.slides.order);
 	sbSecs->setValue(conf.slides.secs);
+	boxMusic->setCurrentIndex(conf.slides.music);
 	chkNames->setChecked(conf.slides.names);
 }
 
@@ -274,6 +281,7 @@ void xSlideWin::go() {
 	conf.slides.authorName = author ? edAuthor->text().trimmed().toStdString() : std::string();
 	conf.slides.order = boxOrder->currentIndex();
 	conf.slides.secs = sbSecs->value();
+	conf.slides.music = boxMusic->currentIndex();
 	conf.slides.names = chkNames->isChecked() ? 1 : 0;
 	hide();
 	start();

@@ -36,6 +36,7 @@ class xSlideWin : public QDialog {
 		QStandardItemModel* found;
 		QComboBox* boxOrder;
 		QSpinBox* sbSecs;
+		QComboBox* boxMusic;
 		QCheckBox* chkNames;
 		QLabel* labCount;
 		QPushButton* btnStart;

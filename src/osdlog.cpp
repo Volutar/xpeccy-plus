@@ -134,7 +134,10 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	if (text.isEmpty()) return;
 	takeLog();			// they came before it
 	put(full.isEmpty() ? text : full, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
+	show(text, secs, tag);
+}
 
+void OsdLog::show(const QString& text, double secs, int tag) {
 	Live* m = nullptr;		// the line that changes
 	for (Live& l : live)
 		if (tag && (l.tag == tag)) m = &l;
@@ -153,10 +156,9 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	m->img = QImage();
 }
 
-void OsdLog::note(const QString& text, int tag) {
+void OsdLog::note(const QString& text) {
 	takeLog();
-	if (!lines.empty() && (lines.back().tag == tag)) lines.back().tag = OSDT_NONE;
-	put(text, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
+	put(text, QTime::currentTime(), OSDL_MESSAGE, OSDT_NONE, 1);
 }
 
 void OsdLog::drop(int tag) {
