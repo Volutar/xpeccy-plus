@@ -17,7 +17,6 @@
 #define SLIDE_LOOK	50	// ms between two looks at a request
 #define SLIDE_GAP	300	// ms from the end of one to the next
 #define SLIDE_SAY	3.0	// s "paused" is shown with no name
-#define SLIDE_STAY	1e9	// s, a name: until the next picture
 #define SLIDE_WAIT	15	// s for an answer
 #define SLIDE_BEAT	100	// ms between two looks at the music
 #define SLIDE_TUNE	8.0	// s a tune's name is shown
@@ -37,6 +36,7 @@ struct xSlideShow {
 	zxartPic now;
 	// the music: its own requests, but the site gets one at a time of the two
 	xTune tune;
+	int tuneRate = 0;		// the output's it was started at
 	xTunes tunes;
 	xDownload tuneDl;
 	QString tuneUrl;		// to be asked for, empty for none
@@ -82,9 +82,11 @@ void MainWin::slidesStart() {
 			s->look.start();
 		};
 		s->src.show = [this](const zxartPic& about, const xZxPic& pic) {slidesShow(about, pic);};
-		s->src.lost = [this](const QString& why) {
+		s->src.lost = [this, s](const QString& why) {
 			xlog(XLG_NET, XLL_WARN, "slide show: %s", why.toUtf8().constData());
 			setMessage(" No answer from ZXArt: showing the pictures downloaded before ", 5.0);
+			s->tunes.stop();		// nor is it asked for tunes; the one here plays on
+			s->tuneUrl.clear();
 		};
 		s->src.end = [this](const QString& why) {
 			slidesEnd();
@@ -101,7 +103,8 @@ void MainWin::slidesStart() {
 		};
 		s->tunes.play = [this, s](const zxartTune& about, const QByteArray& ogg) {
 			snd_wake_output();
-			s->tune.play(ogg.toStdString(), conf.snd.rate);
+			s->tuneRate = conf.snd.rate;
+			s->tune.play(ogg.toStdString(), s->tuneRate);
 			const QString name = "Music: " + tune_name(about);
 			osdLog.note(name);
 			if (conf.slides.names) osdLog.show(name, SLIDE_TUNE, OSDT_TUNE);
@@ -112,7 +115,7 @@ void MainWin::slidesStart() {
 	slides->held = slides->ending = false;
 	setMessage(" Loading the pictures... ", SLIDE_WAIT, OSDT_SLIDE);
 	slides->src.start(slides_want());
-	if (slidesOn() && conf.slides.music && conf.snd.enabled) {
+	if (slidesOn() && conf.slides.music && conf.snd.enabled && sndPlaybackActive()) {
 		slides->tunes.start(conf.slides.music);
 		slides->beat.start();
 	}
@@ -125,6 +128,7 @@ void MainWin::slidesEnd() {
 	slides->url.clear();
 	slides->tick.stop();
 	slides->look.stop();
+	if (slides->busy || slides->tuneBusy) slides->since.start();
 	if (slides->busy) slides->dl.cancel();
 	slides->busy = false;
 	slides->beat.stop();
@@ -139,6 +143,15 @@ void MainWin::slidesEnd() {
 
 void MainWin::slidesTune() {
 	xSlideShow* s = slides.get();
+	if (s->tune.plays()) {
+		snd_wake_output();		// other sound settings leave it waiting for the machine
+		if (s->tuneRate != conf.snd.rate) s->tunes.skip();
+		if (!conf.snd.enabled) {
+			s->tunes.stop();
+			s->tune.stop();
+			s->tuneUrl.clear();
+		}
+	}
 	const dlStatus st = s->tuneDl.status();
 	if (st.state == DL_RUN) return;
 	if (s->tuneBusy) {
@@ -146,14 +159,14 @@ void MainWin::slidesTune() {
 		if (s->tuneAsk) s->since.start();
 		s->tunes.answer(st.state == DL_DONE, st.http, s->tuneDl.take(), st.error);
 	} else if (!s->tuneUrl.isEmpty()) {
-		if (s->tuneAsk && (s->busy || (s->since.isValid() && (s->since.elapsed() < SLIDE_GAP)))) return;
+		if (s->tuneAsk && ((s->dl.status().state == DL_RUN) || (s->since.isValid() && (s->since.elapsed() < SLIDE_GAP)))) return;
 		s->tuneBusy = true;
 		s->tuneDl.toMemory(s->tuneUrl, s->tuneAsk ? SLIDE_WAIT : 0, s->tuneAsk ? ZXART_REL_MAX : TUNE_FILE_MAX);
 		s->tuneUrl.clear();
 	} else if (s->tune.failed()) {
 		s->tune.stop();
 		s->tunes.damaged();
-	} else {
+	} else if (scrView.on) {		// not over the running machine, before the first picture
 		s->tunes.beat(s->tune.plays(), s->tune.rest());
 	}
 }
@@ -178,7 +191,7 @@ void MainWin::slidesLook() {
 		s->src.answer(ok, ok ? 200 : st.http, data, err);
 	} else if (s->url.isEmpty()) {
 		s->look.stop();
-	} else if (!(s->tuneBusy && s->tuneAsk) && (!s->since.isValid() || (s->since.elapsed() >= SLIDE_GAP))) {
+	} else if (!(s->tuneAsk && (s->tuneDl.status().state == DL_RUN)) && (!s->since.isValid() || (s->since.elapsed() >= SLIDE_GAP))) {
 		const QString url = s->url;
 		s->url.clear();
 		s->busy = true;
@@ -205,7 +218,7 @@ void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
 }
 
 void MainWin::slidesSay() {
-	if (conf.slides.names) osdLog.show(slide_name(slides->now) + (slides->held ? " - paused" : ""), SLIDE_STAY, OSDT_SLIDE);
+	if (conf.slides.names) osdLog.show(slide_name(slides->now) + (slides->held ? " - paused" : ""), OSD_STAY, OSDT_SLIDE);
 	else if (slides->held) osdLog.show("Slide show paused", SLIDE_SAY, OSDT_SLIDE);
 }
 
@@ -236,7 +249,7 @@ bool MainWin::slidesKey(QKeyEvent* ev) {
 		case Qt::Key_Left: slidesGo(-1); return true;
 		case Qt::Key_Right: slidesGo(1); return true;
 		case Qt::Key_Down:
-			if (!slides->tunes.running()) return false;
+			if (!slides->tunes.running()) return slides->tune.plays();	// the last one
 			slides->tunes.skip();
 			return true;
 		case Qt::Key_Space: slidesHold(!slides->held); return true;

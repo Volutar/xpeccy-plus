@@ -591,10 +591,11 @@ bool zxart_tune(const std::string& json, zxartTune* tune, std::string* err) {
 	// only the file's name is taken from the address, "123_Author_Title.ogg"
 	const QString name = obj.value("mp3Url").toString().section('/', -1);
 	static const QRegularExpression good("^[0-9]+_[A-Za-z0-9_.~%()!',+-]*\\.ogg\\z");
-	if (!tune->id || (name.size() > 1000) || !good.match(name).hasMatch() || !name.startsWith(QString::number(tune->id) + "_")) {
+	if (!tune->id || !obj.value("mp3Url").isString()) {
 		*err = "ZXArt did not send a tune";
 		return false;
 	}
+	if ((name.size() > 1000) || !good.match(name).hasMatch() || !name.startsWith(QString::number(tune->id) + "_")) return true;
 	const bool own = art_host() != ZXART_HOST;
 	tune->url = (own ? art_host() : std::string(ZXART_MUSIC)) + "/music/" + name.toStdString();
 	return true;

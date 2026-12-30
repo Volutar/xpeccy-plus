@@ -4,9 +4,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
+#include <vector>
 
-#include <SDL.h>
 #define OV_EXCLUDE_STATIC_CALLBACKS
 #include <vorbis/vorbisfile.h>
 
@@ -18,6 +19,7 @@
 #define TUNE_NAP_MS	10
 #define TUNE_NO_OUTPUT	100		// naps till a fade that nobody plays is over
 #define TUNE_HOLES	200		// damaged places, more is no tune
+#define TUNE_TAPS	64		// of the resampler, at the lower rate of the two
 
 // One tune at a time. The worker writes at head, the callback reads at tail
 enum {
@@ -79,7 +81,7 @@ void xTune::end() {
 
 void xTune::stop() {
 	end();
-	on = false;
+	on = bad = false;
 	std::string().swap(data);
 }
 
@@ -122,14 +124,98 @@ namespace {
 struct tuneFile {
 	const std::string* data;
 	size_t at;
+	const std::atomic<bool>* quit;		// the end for libvorbisfile, which may read on and on
 	static size_t read(void* to, size_t size, size_t count, void* user) {
 		tuneFile* f = static_cast<tuneFile*>(user);
-		if (!size) return 0;
+		if (!size || *f->quit) return 0;
 		const size_t len = std::min(size * count, f->data->size() - f->at);
 		std::memcpy(to, f->data->data() + f->at, len);
 		f->at += len;
 		return len / size;
 	}
+};
+
+// A stream's sound at the output's rate, in stereo. SDL2's own (SDL_AudioStream) loses a part of a
+// frame at the end of each piece it is given, heard as a buzz; here the place runs on over them
+class tuneFit {
+	public:
+		tuneFit(int from, int to, int chans) : wide(chans > 1 ? 2 : 1) {
+			int div = from;
+			for (int rest = to; rest;) {
+				const int was = div % rest;
+				div = rest;
+				rest = was;
+			}
+			step = from / div;
+			phases = to / div;
+			if (step == phases) return;
+			const double low = std::min(1.0, double(to) / from);
+			taps = int(std::ceil(TUNE_TAPS / low / 2)) * 2;
+			tab.resize(size_t(phases) * taps);
+			const double pi = 3.14159265358979323846, cut = low * 0.93, beta = 8;
+			for (int p = 0; p < phases; p++) {
+				float* row = &tab[size_t(p) * taps];
+				double sum = 0;
+				for (int t = 0; t < taps; t++) {
+					const double x = t - (taps / 2 - 1) - double(p) / phases;
+					const double in = 2 * x / taps;
+					const double win = (std::fabs(in) < 1) ? bessel(beta * std::sqrt(1 - in * in)) / bessel(beta) : 0;
+					const double val = win * ((x == 0) ? cut : std::sin(pi * cut * x) / (pi * x));
+					row[t] = float(val);
+					sum += val;
+				}
+				for (int t = 0; t < taps; t++) row[t] = float(row[t] / sum);
+			}
+			past.assign(size_t(taps / 2 - 1) * 2, 0);	// the first frame out is the first one in
+		}
+		// what the piece makes; in: null for the silence that brings out the last of it
+		const std::vector<short>& put(const short* in, int frames) {
+			out.clear();
+			if (!in) frames = taps / 2;
+			for (int i = 0; i < frames; i++) {
+				past.push_back(in ? in[i * wide] : 0);
+				past.push_back(in ? in[i * wide + wide - 1] : 0);
+			}
+			if (!taps) {
+				out.swap(past);
+				past.clear();
+				return out;
+			}
+			const int have = int(past.size() / 2);
+			for (; at + taps <= have; at += (phase + step) / phases, phase = (phase + step) % phases) {
+				const float* row = &tab[size_t(phase) * taps];
+				const short* src = &past[size_t(at) * 2];
+				float l = 0, r = 0;
+				for (int t = 0; t < taps; t++) {
+					l += row[t] * src[t * 2];
+					r += row[t] * src[t * 2 + 1];
+				}
+				out.push_back(clip(l));
+				out.push_back(clip(r));
+			}
+			const int done = std::min(at, have);
+			past.erase(past.begin(), past.begin() + done * 2);
+			at -= done;
+			return out;
+		}
+	private:
+		int wide;
+		int step, phases;		// from / to, in lowest terms
+		int taps = 0;			// 0: the same rate
+		int at = 0, phase = 0;		// the next frame out: a frame of past, and a part of one
+		std::vector<float> tab;
+		std::vector<short> past, out;
+		static short clip(float val) {
+			return (short)std::lround(std::min(std::max(val, -32768.0f), 32767.0f));
+		}
+		static double bessel(double x) {
+			double sum = 1, term = 1;
+			for (int i = 1; term > sum * 1e-9; i++) {
+				term *= (x / 2 / i) * (x / 2 / i);
+				sum += term;
+			}
+			return sum;
+		}
 };
 
 }	// namespace
@@ -141,22 +227,18 @@ void xTune::run(int rate) {
 	head = 0;
 	tail = 0;
 	state = TS_FILL;
-	tuneFile file = {&data, 0};
+	tuneFile file = {&data, 0, &quit};
 	const ov_callbacks calls = {&tuneFile::read, nullptr, nullptr, nullptr};	// a stream: nothing seeks in it
 	OggVorbis_File ogg;
 	bool heard = false;
 	if (ov_open_callbacks(&file, &ogg, nullptr, 0, calls) == 0) {
-		SDL_AudioStream* fit = nullptr;
-		short in[4096], pcm[4096];
-		int part = -1, was = -1, holes = 0;
-		// what the stream has made of it so far, into the ring
-		auto pass = [&]() {
-			int got;
-			while ((got = SDL_AudioStreamGet(fit, pcm, sizeof(pcm))) > 0) {
-				heard = true;
-				if (!put(pcm, got / 4)) return false;
-			}
-			return true;
+		std::unique_ptr<tuneFit> fit;
+		short in[4096];
+		int part = -1, was = -1, holes = 0, chans = 0;
+		auto pass = [&](const short* pcm, int frames) {
+			const std::vector<short>& got = fit->put(pcm, frames);
+			if (!got.empty()) heard = true;
+			return put(got.data(), int(got.size() / 2));
 		};
 		while (!quit) {
 			const long got = ov_read(&ogg, (char*)in, sizeof(in), 0, 2, 1, &part);
@@ -168,28 +250,19 @@ void xTune::run(int rate) {
 			}
 			if (part != was) {		// the first one, or another joined to it
 				was = part;
-				if (fit) {
-					SDL_AudioStreamFlush(fit);
-					if (!pass()) break;
-					SDL_FreeAudioStream(fit);
-					fit = nullptr;
-				}
+				if (fit && !pass(nullptr, 0)) break;
 				const vorbis_info* about = ov_info(&ogg, -1);
-				if (!about || (about->channels < 1) || (about->channels > 2) || (about->rate < 8000) || (about->rate > 192000)) break;
-				fit = SDL_NewAudioStream(AUDIO_S16SYS, (Uint8)about->channels, (int)about->rate, AUDIO_S16SYS, 2, rate);
-				if (!fit) break;
+				if (!about || (about->channels < 1) || (about->channels > 2) || (about->rate < 8000) || (about->rate > 96000)) break;
+				chans = about->channels;
+				fit.reset(new tuneFit(int(about->rate), rate, chans));
 			}
-			if ((SDL_AudioStreamPut(fit, in, (int)got) < 0) || !pass()) break;
+			if (!pass(in, int(got / 2 / chans))) break;
 		}
-		if (fit) {
-			SDL_AudioStreamFlush(fit);
-			if (!quit) pass();
-			SDL_FreeAudioStream(fit);
-		}
+		if (fit && !quit) pass(nullptr, 0);
 		ov_clear(&ogg);
 	}
 	left = 0;
-	if (!heard) {
+	if (!heard && !quit) {
 		xlog(XLG_SOUND, XLL_WARN, "the tune cannot be played: %i bytes", (int)data.size());
 		bad = true;
 	}

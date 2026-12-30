@@ -138,6 +138,7 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 }
 
 void OsdLog::show(const QString& text, double secs, int tag) {
+	if (text.isEmpty()) return;
 	Live* m = nullptr;		// the line that changes
 	for (Live& l : live)
 		if (tag && (l.tag == tag)) m = &l;
@@ -157,6 +158,7 @@ void OsdLog::show(const QString& text, double secs, int tag) {
 }
 
 void OsdLog::note(const QString& text) {
+	if (text.isEmpty()) return;
 	takeLog();
 	put(text, QTime::currentTime(), OSDL_MESSAGE, OSDT_NONE, 1);
 }
@@ -164,6 +166,13 @@ void OsdLog::note(const QString& text) {
 void OsdLog::drop(int tag) {
 	for (int i = live.size() - 1; i >= 0; i--)
 		if (live[i].tag == tag) live.removeAt(i);
+	wide = 0;
+}
+
+void OsdLog::dropStack() {
+	for (int i = live.size() - 1; i >= 0; i--)
+		if (live[i].ms < qint64(OSD_STAY * 1000)) live.removeAt(i);
+	wide = 0;
 }
 
 // in rows of cols letters at most, broken at a space where there is one; starts: the letter each begins at

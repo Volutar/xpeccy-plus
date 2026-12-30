@@ -9,11 +9,11 @@
 #include <thread>
 #include <vector>
 
+#include <ogg/ogg.h>
+
 #include "../../../src/xcore/download.h"
 #include "../../../src/xcore/tunes.h"
-#ifdef TUNE_FILES
 #include "../../../src/xcore/tune.h"
-#endif
 
 static int failures;
 
@@ -37,9 +37,10 @@ static void answers() {
 		&& (got.url == "https://music.zxart.ee/music/417023_A_Tune_.ogg") && (tune_name(got) == "Tune & 417023 - A, B, 2008"));
 	check("...from another address: only the file's name is taken", zxart_tune(tune(5, "http://evil.example/x/5_t.ogg").toStdString(), &got, &err)
 		&& (got.url == "https://music.zxart.ee/music/5_t.ogg"));
+	check("...one we cannot play", zxart_tune(tune(5, "https://zxart.ee/file/id:5_audio/filename:a.mp3").toStdString(), &got, &err) && (got.id == 5) && got.url.empty());
 	bool none = true;
 	for (const char* file : {"", "5_t.mp3", "6_t.ogg", "5_t.ogg?x=1", "5_..\\\\t.ogg", "5_t.ogg/", "5_a b.ogg", "5_t.ogg\\n"})
-		none = none && !zxart_tune(tune(5, file).toStdString(), &got, &err);
+		none = none && (!zxart_tune(tune(5, file).toStdString(), &got, &err) || got.url.empty());
 	for (const char* bad : {"", "[]", "{}", "<html>", "{\"id\":\"5\",\"mp3Url\":\"5_t.ogg\"}", "{\"id\":5,\"mp3Url\":7}", "null"})
 		none = none && !zxart_tune(bad, &got, &err);
 	check("...of nonsense", none);
@@ -120,6 +121,25 @@ static void order() {
 	check("three failures in a row: no more music", (r.lost == 1) && !r.src.running());
 	r.src.beat(false, 0);
 	check("...and no requests", r.url.empty());
+	Radio rec;
+	for (int i = 0; i < 9; i++) {
+		rec.src.beat(false, 0);
+		rec.give(tune(5, "https://zxart.ee/file/id:5_audio/filename:a.mp3"));
+	}
+	check("tunes we cannot play are passed by", rec.src.running() && !rec.lost && rec.url.empty());
+	rec.src.beat(false, 0);
+	rec.give(tune(5, ""));
+	check("...but not for ever", rec.lost == 1);
+	Radio bad;
+	int files = 0;
+	for (int i = 1; (i < 20) && bad.src.running(); i++) {
+		bad.src.beat(false, 0);
+		bad.bring(i);
+		bad.src.beat(false, 0);
+		files++;
+		if (i != 2) bad.src.damaged();
+	}
+	check("damaged ones: three in a row end the music, a good one between counts them anew", (files == 5) && (bad.lost == 1));
 	Radio busy;
 	busy.src.beat(false, 0);
 	busy.fail(503);
@@ -132,7 +152,6 @@ static void order() {
 	check("stopped: an answer changes nothing", end.url.empty() && end.played.empty() && !end.lost);
 }
 
-#ifdef TUNE_FILES
 #define RATE	48000
 #define BLOCK	240
 #define LEVEL	9000
@@ -144,18 +163,18 @@ static std::string file(const char* name) {
 	return f.open(QFile::ReadOnly) ? f.readAll().toStdString() : std::string();
 }
 
-// what is heard till the tune's end and a while after, at most secs; some times faster than time goes
-static std::vector<short> hear(xTune& tune, double secs, double stopAt = 1e9) {
+// what is heard till the tune's end and a while after, at most secs; ten times faster than time goes
+static std::vector<short> hear(xTune& tune, double secs, double stopAt = 1e9, int rate = RATE) {
 	std::vector<short> res;
 	short buf[BLOCK * 2];
 	int after = RATE / 2;
 	while ((after > 0) && (res.size() < secs * RATE)) {
 		for (short& one : buf) one = short(level);
-		tune_mix(buf, BLOCK, RATE, 100);
+		tune_mix(buf, BLOCK, rate, 100);
 		for (int i = 0; i < BLOCK; i++) res.push_back(buf[i * 2]);
 		if (res.size() > stopAt * RATE) tune.stop();
 		if (!tune.plays()) after -= BLOCK;
-		if (!(res.size() % (BLOCK * 32))) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+		if (!(res.size() % (BLOCK * 32))) std::this_thread::sleep_for(std::chrono::milliseconds(16));
 	}
 	return res;
 }
@@ -177,6 +196,20 @@ static void look(const std::vector<short>& in, double* secs, double* freq, int* 
 	*freq = *secs ? ups / *secs : 0;
 }
 
+// all but the sine of 1 kHz in a second from the middle, in dB under it
+static double dirt(const std::vector<short>& in, int rate) {
+	const double w = 2 * 3.14159265358979323846 * 1000 / rate;
+	const size_t from = rate / 2;
+	double s = 0, c = 0, all = 0;
+	for (int i = 0; i < rate; i++) {
+		s += in[from + i] * std::sin(w * i);
+		c += in[from + i] * std::cos(w * i);
+		all += double(in[from + i]) * in[from + i];
+	}
+	const double sine = (s * s + c * c) * 2 / rate;
+	return 10 * std::log10((all - sine) / sine + 1e-12);
+}
+
 static void plays() {
 	xTune t;
 	double secs, freq;
@@ -188,8 +221,12 @@ static void plays() {
 	t.play(file("sine44.ogg"), RATE);
 	got = hear(t, 20);
 	look(got, &secs, &freq, &peak);
-	std::printf("44100 stereo: %.2f s of %.1f Hz, peak %d\n", secs, freq, peak);
-	check("a tune at another rate: its length and pitch", (secs > 1.95) && (secs < 2.05) && (std::fabs(freq - 1000) < 2) && !t.failed());
+	std::printf("44100 stereo: %.3f s of %.2f Hz, peak %d\n", secs, freq, peak);
+	t.play(file("sine44.ogg"), 44100);
+	const double own = dirt(hear(t, 20, 1e9, 44100), 44100), other = dirt(got, RATE);
+	std::printf("all but the sine: %.1f dB at the tune's rate, %.1f dB at another\n", own, other);
+	check("...as clean as at its own rate", (own < -45) && (other < own + 1));
+	check("a tune at another rate: its length and pitch", (secs > 1.95) && (secs < 2.05) && (std::fabs(freq - 1000) < 0.1) && !t.failed());
 	t.play(file("mono22.ogg"), RATE);
 	look(hear(t, 20), &secs, &freq, &peak);
 	std::printf("22050 mono: %.2f s of %.1f Hz\n", secs, freq);
@@ -216,6 +253,24 @@ static void plays() {
 	t.play(std::string(), RATE);
 	hear(t, 5);
 	check("...an empty one", t.failed());
+	t.stop();
+	check("...which is forgotten", !t.failed());
+	t.play(file("book.ogg"), RATE);
+	hear(t, 5);
+	check("...one with a codebook of a million entries", t.failed());
+	std::string many;				// begins of streams with no end: the library reads on
+	for (int i = 0; i < 150000; i++) {
+		unsigned char h[27] = {'O', 'g', 'g', 'S', 0, 2};
+		std::copy((char*)&i, (char*)&i + 4, h + 14);
+		ogg_page page = {h, 27, h, 0};
+		ogg_page_checksum_set(&page);
+		many.append((char*)h, 27);
+	}
+	t.play(std::move(many), RATE);
+	std::this_thread::sleep_for(std::chrono::milliseconds(50));
+	const auto was = std::chrono::steady_clock::now();
+	t.stop();
+	check("stopped at once while a file is still looked through", std::chrono::steady_clock::now() - was < std::chrono::milliseconds(500));
 	std::mt19937 gen(5);
 	const std::string good = file("sine44.ogg");
 	for (int i = 0; i < 60; i++) {
@@ -228,14 +283,11 @@ static void plays() {
 	check("sixty damaged ones", true);
 	t.play(file("sine44.ogg"), RATE);		// nobody plays the output: it ends with the object
 }
-#endif
 
 int main() {
 	answers();
 	order();
-#ifdef TUNE_FILES
 	plays();
-#endif
 	std::printf("%d failed\n", failures);
 	return failures ? 1 : 0;
 }

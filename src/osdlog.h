@@ -36,6 +36,8 @@ enum {
 	OSDT_TUNE		// ...a tune's
 };
 
+#define OSD_STAY	1e9	// s: shown till it is dropped by its tag
+
 // The messages over the picture: the last few stacked at the bottom left, and the console
 // with all of this run's. The GUI thread's.
 class OsdLog {
@@ -48,7 +50,7 @@ class OsdLog {
 		// win: the window; below: the stack's lower edge; right: kept free at the right
 		// (all in logical pixels)
 		void drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr);
-		void dropStack() {live.clear(); wide = 0;}
+		void dropStack();		// all but those that stay
 		void drop(int tag);		// a message no longer true, off the stack
 		// the two halves of add(): the stack's, the console's
 		void show(const QString& text, double secs, int tag);
@@ -116,7 +118,7 @@ class OsdLog {
 		std::deque<Line> lines;
 		QList<Live> live;
 		qint64 painted = 0;		// the stack's last paint
-		int wide = 0;			// the stack's width in letters: it only grows till the stack is empty
+		int wide = 0;			// the stack's width in letters: it only grows till a line is dropped or the stack is empty
 		QElapsedTimer clock;
 
 		bool down = false;

@@ -119,7 +119,7 @@ struct zxartTune {
 	std::string title;
 	std::string authors;
 	int year = 0;		// 0: not known
-	std::string url;	// its sound, Ogg Vorbis
+	std::string url;	// its sound, Ogg Vorbis; empty: one we cannot play, as a recording of its author's
 };
 std::string zxart_tune_url();			// by a POST of the body
 std::string zxart_tune_body(int kind);

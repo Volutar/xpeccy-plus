@@ -34,7 +34,9 @@ class xTunes {
 		bool ready = false;		// the next one is here
 		bool left = true;		// the one that plays may play to its end
 		int fails = 0;			// in a row
-		int twice = 0;			// answers in a row with a tune played already
+		int broken = 0;			// tunes in a row that could not be played
+		bool hurt = false;		// ...the last one given
+		int twice = 0;			// answers in a row with a tune not wanted: played already, or no use
 		zxartTune now;
 		QByteArray data;
 		std::deque<int> played;
