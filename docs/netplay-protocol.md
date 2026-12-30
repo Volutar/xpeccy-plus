@@ -238,30 +238,33 @@ parts the guest lacks.
   frame end, and another sends the machine to everyone again (a STATE). What the machine never
   reads is left out of the sum (the Z80's F, a copy of its flags; the Debugger's Step Out), so
   a Debugger on one side moves no sum.
-- `HELLO` (2), guest: `[tag][version][commit][machine][flags]`; the tag is
+- `HELLO` (2), guest: `[tag][version][commit][machine][flags][fields 8]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 6), the core 12 hex digits of a hash, made
+  or to the checksum's definition (`NP_PROTO`, now 7), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
   parts), `machines.cpp`, `szxmount` (a
   STATE's media and card), `tapetrap`, `fastload`, `sysnext*` (the Next's card), `esp*` and
-  `serial` (the ESP and its line); and of `config/boot.$B`, which a TR-DOS disk with no boot starts
-  in a session - the files the tree has, untracked ones too, as the build
+  `serial` (the ESP and its line); and of `config/boot.$B`, which a session starts when the host has
+  no other boot file - the files the tree has, untracked ones too, as the build
   compiles them (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither
   takes a slot), none to play. Another protocol is refused; another core plays, both sides told (the
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any
   other, by a STATE. A build before the tag sent its commit first and let in only its own; it is
   refused with the host's version in words. The host keeps a version and a commit to 40 bytes;
-  a machine over 64 KB is a broken hello. One change came in without a raise, until the next
-  raise: the Next's Y, Z, X and MODE are bits 1-4 of a joystick record's `which`, which older
-  builds do not look at. The hold, in a `STATE` and in the sum, stays version 4 as theirs, and is
-  5 only while a slot holds one of the four.
+  a machine over 64 KB is a broken hello. Fields (`np_print()`) is a hash of what the sum of this
+  machine is made of: the names and sizes of the SZX's records and of their fields, those the sum
+  passes over, and the hold's version. It is the same whatever the machine does. Two builds that
+  differ in it could never agree on a sum, so the host refuses the guest (`REFUSE` 8); on another
+  machine, whose fields they share, they play. So a new field of a machine's needs no raise, nor
+  does a new message (one of an unknown type is passed over) or a new extra of a `STATE`.
 - `REFUSE` (3), host: `[why][words]`, and with why 2 `[the host's machine][its ROMs' names]`;
   why is 1 a build before the tag, 2 another machine (a guest that has that machine alike
   switches to it and says hello again; one that has not borrows the host's for the session -
   once a join: refused again, the host has the last word), 4 no slot free, 5 a broken hello, 6
-  another protocol, 7 the host's Next card is a folder it did not send (3 is unused). The words name what differs: both versions, or the
+  another protocol, 7 the host's Next card is a folder it did not send, 8 the same machine with other
+  fields (3 is unused). The words name what differs: both versions, or the
   machine's lines and ROMs.
 - The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then each key's last
   value, by key, of the lines its definition is made of as the build put them together
@@ -270,7 +273,10 @@ parts the guest lacks.
   `rom<bank>.<KB>` for one that starts inside a bank, `gs`, `font`), `rom.image=<hash>:<bytes>`
   of the whole ROM space they made, and `rom.custom=` for a ROM a snapshot put in. A key whose
   meaning reads another's (the old `joy.buttons`, a `beeper` the build has no name for) is
-  put as the value it comes to, so the lines make one machine in any order. The user's sound
+  put as the value it comes to, so the lines make one machine in any order. Each joystick has a key
+  of its own, `input.joy` and `input.joy2`, though a machine's file keeps both in `joy`. A key of the
+  user's file that the build does not know is left out, and a word it does not know is put as what the
+  build takes it for; a guest sent one it does not know refuses the machine and names it. The user's sound
   and view picks are no part of it. Equal text is the same machine, whatever each build ships;
   a custom ROM of the host's is left out of the comparison, as its STATE brings it, while one
   of the guest's alone is a machine apart. A guest borrows the host's: the lines over the
@@ -280,18 +286,14 @@ parts the guest lacks.
   name opens nothing but a keymap of that plain name. The ROMs' names (`<slot>=<offset>:<file
   name>`, the offset in bytes, no folders) are never opened: they say where to look first and
   what is missing.
-  With the Fuller Box's chip (`psg.type=fuller`, a `psg.count` over 0) `input.joy` has a third
-  word, `fuller-box`, which nothing reads: builds up to 2026.12.1 pass over a chip they do not
-  know, but refuse the joystick.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,
   seed 4, power 4][flash loading][edge loading][tape: 1 auto play, 2 rewind at end, 4 next of a
-  set, 8..64 its speed][overclock 8][turbo step 8][fast disk access][machine][its ROMs' names][SZX][drift][your
-  slot's records known to 4][what they hold: a record][card]`
-  (the tape's speed: 1..11 in bits 3-6 for 95..105 %, 0 for 100 %. Builds up to 2026.12.1 send 0
-  at any speed and pass over it: they play in sync at 100 % only;
-  flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
+  set][tape speed: 95..105 %][overclock 8][turbo step 8][fast disk access][machine][its ROMs'
+  names][fields 8, as in HELLO][disk with no boot file: 0 off, 1 the boot file, 2 the menu][the boot
+  file, Hobeta][SZX][drift][your slot's records known to 4][what they hold: a record][card][extras]`
+  (flash and edge as they work: 0 with fast loading off; drift 1: sent for that guest's drift;
   what the slot holds as one record pressing all of it, on its records to that frame end) -
   the records of that frame end beside it, and the SZX with its tape and disks in it and every
   RAM page the checksum takes, past the model's own too (a 128K snapshot on a 48K fills some). Every record
@@ -302,7 +304,12 @@ parts the guest lacks.
   a guest another role with a STATE to it alone: another slot, or 255 for none; its records of
   the old slot past that frame end are dropped. A guest borrows the host's machine as after
   `REFUSE`. The held input carries whether the keyboard ghosts: the host's setting rules the
-  session, and the host's change to it is a STATE like the rest. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
+  session, and the host's change to it is a STATE like the rest. So does its boot file: every side
+  starts the host's on a TR-DOS disk with no boot, and with the menu (each side draws its own) the file too; none
+  or a broken one is the file in Xpeccy+. The held input also carries how long a click of the NMI
+  button still holds it. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
+  for what later builds add. A side passes over a name it does not know, but with must 1 it
+  leaves the session and says that the host's Xpeccy+ is newer. None are sent yet. The card: `[kind]`, 0 none, 2 a folder of the host's own that takes writes, 3 too big `[non-empty
   parts varint]` (counted no further than past 256; 0: an image file over 4 GB), 1 an image `[serial 4][sectors 4][end 4][read
   only][n varint]{[gap varint][hash 16]}` - its size, where it stops reading (FF past it), 1 if
   it takes no writes whatever its lock switch (which the SZX carries), and each
