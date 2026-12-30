@@ -31,17 +31,6 @@ class QKeyEvent;
 #include "xexpr.h"
 #include "dbgtext.h"
 
-#ifndef USEMUTEX
-#define USEMUTEX 0
-#endif
-
-#define NEW_SMP_METHOD 1
-// init: smpNeed = 0
-// each sdl_sound_callback smpNeed += (samples needed = bytes/4)
-// each sample in buffer: smpNeed--
-// if (smpNeed == 0) conf.snd.fill = 0 (end of emulation cycle)
-// after emulation cycle: wait for smpNeed!=0 (instead of sleepy)
-
 #if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
 	#define yDelta angleDelta().y()
 	#define xEventX position().x()
@@ -1318,6 +1307,7 @@ struct xConfig {
 		unsigned fast:1;
 		int pause;
 		int pauseReq;		// PR_*: asked for in fast mode, taken after a frame drawn whole
+		int pauseEnds;		// pauses taken off so far (pause_del)
 		// frames the emulation runs ahead of the timeline it keeps, to hide
 		// the machine's own reaction time. 0 = off (see ethread.cpp)
 		int runahead;
@@ -1435,8 +1425,8 @@ struct xConfig {
 		unsigned wavout:1;	// recording to wav, at the output rate
 		unsigned mute:1;	// the speakers only: recordings keep the sound
 		unsigned fill:1;	// 1 while snd buffer not filled, 0 at end of snd buffer
-		// samples the emulation still owes. Filled by the pacer's timer thread
-		// (pacing.cpp), drained by the emulation thread, so it has to be atomic -
+		// samples the emulation still owes. Filled by the pacer - under VSync on
+		// the vblank thread - and drained by the emulation thread, so it has to be atomic -
 		// as a plain int a decrement landing inside an addition wiped it out.
 		std::atomic<int> need;
 		int rate;
@@ -1685,7 +1675,10 @@ void stxt_mask_add(std::vector<uint8_t>& to, const std::vector<uint8_t>& cells);
 // A pause reason (PR_*) on or off. The gui, the emulation's thread and DeZog's
 // server all change the mask: a bit set by one is not lost to another's write
 static inline void pause_add(int msk) {__atomic_fetch_or(&conf.emu.pause, msk, __ATOMIC_SEQ_CST);}
-static inline void pause_del(int msk) {__atomic_fetch_and(&conf.emu.pause, ~msk, __ATOMIC_SEQ_CST);}
+static inline void pause_del(int msk) {
+	if (__atomic_fetch_and(&conf.emu.pause, ~msk, __ATOMIC_SEQ_CST) & msk) __atomic_fetch_add(&conf.emu.pauseEnds, 1, __ATOMIC_SEQ_CST);
+}
+static inline int pause_ends() {return __atomic_load_n(&conf.emu.pauseEnds, __ATOMIC_SEQ_CST);}
 static inline int pause_has(int msk) {return __atomic_load_n(&conf.emu.pause, __ATOMIC_SEQ_CST) & msk;}
 
 // Flash loading and edge detection are refinements of fast loading, on only with it

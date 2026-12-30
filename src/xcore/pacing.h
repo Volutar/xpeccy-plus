@@ -1,7 +1,11 @@
 #pragma once
 
-// Paces the emulation thread from a steady wall-clock timer instead of the
-// audio callback.
+#ifndef _WIN32
+#include <condition_variable>
+#include <mutex>
+#endif
+
+// Paces the emulation thread from the wall clock instead of the audio callback.
 //
 // Why:
 // The emulation thread runs until it has made conf.snd.need samples. That
@@ -16,17 +20,52 @@
 //     big input lag.
 //
 // Fix:
-// A small SDL timer fills conf.snd.need from real elapsed time, evenly, no
-// matter how big the audio buffer is. Frames are then made at a steady rate
-// and input is read often. The audio ring buffer already separates making
-// sound from playing it (see sndGetRingDistance in sound.cpp), so pacing
-// from the clock instead of the callback does not hurt audio.
+// Between its runs the emulation thread waits here, 2 ms at a time, and fills
+// conf.snd.need from the real time that passed, no matter how big the audio
+// buffer is. Input is then read often. It also wakes at the moment the machine's
+// frame ends: a frame left to the next 2 ms step comes up to a step late, each by
+// a different amount, and a VRR display's rate wavers with it. The audio ring
+// buffer already separates making sound from playing it (see sndGetRingDistance
+// in sound.cpp), so pacing from the clock instead of the callback does not hurt
+// audio.
 
 // monotonic ns since pacingInit(), the timebase the emulation thread runs on
 long long paceClockNs();
 
+// One thread's wait for a moment of paceClockNs, to well under a millisecond
+// where the system has the timer for it (Windows 10 1803 and newer)
+class paceNap {
+	public:
+		paceNap();
+		~paceNap();
+		paceNap(const paceNap&) = delete;
+		paceNap& operator=(const paceNap&) = delete;
+		void until(long long ns);	// or until wake()
+		void wake();			// from any thread; with no one waiting it ends the next wait
+	private:
+#ifdef _WIN32
+		void* tmr;
+		void* ev;
+#else
+		std::mutex guard;
+		std::condition_variable cond;
+		bool woken = false;
+#endif
+};
+
 void pacingInit();
-void pacingClose();
+void pacingClose();	// the emulation thread has ended
+
+// On the emulation thread. Waits for the next step or the end of the machine's frame,
+// toFrameNs of its time from here (-1: not known), and hands the samples out
+void pacing_wait(long long toFrameNs);
+void pacing_run_on();		// fast mode's: no wait
+void pacing_restart();		// the machine owes nothing for the time up to now
+// at a frame's end mid-run: hands out the time so far, 2 ms of it or more, so that
+// conf.snd.need says how far the machine is behind (Frame skip reads it)
+void pacing_frame_end();
+// any thread: the wait is over
+void pacing_wake();
 
 // VSync (xgui/dispsync.h). While locked the display's vblanks hand out the time
 // instead of the clock: one machine frame for every n of them, the machine run

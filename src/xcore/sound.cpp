@@ -18,8 +18,6 @@
 #include <iostream>
 #include <mutex>
 #include <vector>
-#include <QMutex>
-#include <QWaitCondition>
 
 #include <SDL.h>
 
@@ -66,7 +64,6 @@ static void scope_put(int lev) {
 }
 
 OutSys *sndOutput = NULL;
-// static int sndChunks = 882;
 
 #define DISCRATE 32
 // ns per sub-sample, 16.16. This turns emulated time into the sample budget the
@@ -182,10 +179,9 @@ static struct alignas(64) {
 	long long dropAt;	// where the last drop went in (snd_drop)
 	long long rwNsSent;	// the time a sub-sample stands for, as rewind was last told
 	int subPos;		// sub-samples made since the start: sb_pos as the sound thread will have it
-	int smpCount;
 	long long quiet;	// sub-samples of silence (Enabled off) not handed over yet
 	long long advSent;	// the devices' time handed over to the copy (snd_mirror_hold)
-} sp = {0, 0, 0, 0, -1, -1, 0, 0, 0, 0};
+} sp = {0, 0, 0, 0, -1, -1, 0, 0, 0};
 alignas(64) static std::atomic<long long> sqHead(0);	// what the consumer may take
 alignas(64) static std::atomic<long long> sqTail(0);	// what it has taken
 
@@ -1338,22 +1334,16 @@ int sndSync(Computer* comp) {
 				if (conf.snd.need > 0) conf.snd.need--;
 				ds_poll(comp);		// what the drives did, in its place among the sub-samples
 			}
-			sp.smpCount++;
 		} else if (conf.emu.fast) {
 			snd_drop();		// the GS's flush is all fast mode runs here
 			snd_mirror_keep_up(comp);
 		}
 	}
-#if NEW_SMP_METHOD
 	// fast mode makes no sound to wait for: emuCycle() runs it a frame at a
 	// time instead, rather than handing the machine back after every sample
 	if (conf.emu.fast) return 0;
 	if (conf.snd.need > 0) return 0;
-#else
-	if (sp.smpCount < sndChunks) return 0;
-#endif
 	conf.snd.fill = 0;
-	sp.smpCount = 0;
 	return 1;
 }
 
@@ -1474,8 +1464,8 @@ static void snd_log_setting() {
 }
 
 // Called from the pacer, which hands over its own reading of the clock. The
-// window is measured in time rather than in ticks so that a late or coarse SDL
-// timer cannot stretch it.
+// window is measured in time rather than in steps so that a late one
+// cannot stretch it.
 void sndAutoTick(long long nowNs) {
 	int dropped = sndDropBytes.exchange(0);
 	if (dropped > 0)
@@ -1486,8 +1476,9 @@ void sndAutoTick(long long nowNs) {
 	int under = sndUnderruns;
 	sndLowMark = SND_LOW_NONE;
 	sndUnderruns = 0;
-	// the audio thread only counts; the line is put together here, where a
-	// lock and a flush cost nothing that anybody hears
+	// the audio thread only counts; the line is put together here, on the
+	// emulation thread and maybe in a frame of it (pacing_frame_end): once per
+	// measuring window at most, and the ring plays on meanwhile
 	if (under > 0) {
 		// low went below zero to get here, so put the block back to say what
 		// the ring actually held
@@ -1503,18 +1494,10 @@ void sndAutoTick(long long nowNs) {
 // Sound output
 //------------------------
 
-#if USEMUTEX
-extern QMutex emutex;
-extern QWaitCondition qwc;
-#else
-extern int sleepy;
-#endif
-
 // NULL
 
 int null_open() {
 	xlog(XLG_SOUND, XLL_INFO, "no sound device");
-//	sndChunks = conf.snd.rate / 50 * DISCRATE;
 	return 1;
 }
 
@@ -1549,7 +1532,6 @@ double snd_scope_rate() {
 // what is queued on the sound thread
 void snd_pipe_reset() {
 	sp.subPos = 0;
-	sp.smpCount = 0;
 	snd_tok(SND_T_RESET);
 	snd_q_flush();
 }
@@ -1607,9 +1589,9 @@ void sdlPlayAudio(void*, Uint8* stream, int len) {
 	int want = len;
 	Uint8* out = stream;
 //	printf("len = %i\n",len);
-	// conf.snd.need is no longer filled here - it is filled from a steady
-	// timer in pacing.cpp, so frame making does not run in audio-buffer sized
-	// bursts. See pacing.h for why. This callback only plays the ring buffer.
+	// This only plays the ring buffer. conf.snd.need is the clock's to fill
+	// (pacing.cpp), or frames would be made in bursts of an audio buffer:
+	// see pacing.h.
 	int mark = sndDropMark.exchange(-1);
 	if (mark >= 0) {
 		int ahead = (mark - posp) & SND_RING_MASK;
@@ -1668,13 +1650,6 @@ void sdlPlayAudio(void*, Uint8* stream, int len) {
 		if (left < 0) sndUnderruns++;	// nothing to play: this is the click
 		if (left < sndLowMark) sndLowMark = left;
 	}
-#if USEMUTEX
-	qwc.wakeAll();
-#elif NEW_SMP_METHOD
-	sleepy = conf.snd.need ? 0 : 1;
-#else
-	sleepy = 0;
-#endif
 }
 
 const int sndRateTab[] = {48000, 44100, 0};
@@ -1747,7 +1722,6 @@ int sdlopen() {
 		res = 0;
 	} else {
 		xlog(XLG_SOUND, XLL_INFO, "SDL audio open: %i Hz, %i samples, format %i (wanted %i)", dsp.freq, dsp.samples, dsp.format, AUDIO_S16LSB);
-//		sndChunks = dsp.samples * DISCRATE;
 		conf.snd.need = dsp.samples;
 		res = 1;			// the device stays paused: sndSync starts it once the ring is full
 	}

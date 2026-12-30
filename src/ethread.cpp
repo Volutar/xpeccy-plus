@@ -1,6 +1,5 @@
 // emulation thread (non-GUI)
 
-#include <QWaitCondition>
 #include <QThread>
 #include <QTime>
 #include <algorithm>
@@ -35,13 +34,6 @@
 #include "xcore/watches.h"
 #include "xcore/bootmenu.h"
 #include "libxpeccy/trdosboot.h"
-
-#if USEMUTEX
-QMutex emutex;
-QWaitCondition qwc;
-#else
-int sleepy = 1;
-#endif
 
 // Guards the emulated machine against the GUI thread. The GUI takes it while it
 // switches profile, hardware or romset: those rebuild the machine (and even
@@ -397,11 +389,7 @@ xThread::xThread() {
 
 void xThread::stop() {
 	finish = 1;
-#if USEMUTEX
-	qwc.wakeAll();
-#else
-	sleepy = 0;
-#endif
+	pacing_wake();
 }
 
 // The rom's load has returned with the tape near the end of the block, not in
@@ -1280,6 +1268,7 @@ void xThread::emuCycle(Computer* comp) {
 			comp_media_tick(comp);
 			rewind_frame(comp, &sndNsFixed);
 			rewinding = rewind_active();
+			if (benchStop < 0) pacing_frame_end();
 			fast_picture_frame(comp);
 			brk_trace_flush();
 			serial_frame(comp);
@@ -1375,16 +1364,21 @@ void xThread::rzx_begin(Computer* comp) {
 
 void xThread::run() {
 	Computer* comp;
-	conf.snd.need = 0;		// reset sound buffer
+	pacing_restart();		// nothing owed for the time since pacingInit()
+	int pauseEnds = pause_ends();
 	static xThread* self;
 	self = this;
 	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
 	do {
-#if !USEMUTEX
-		sleepy = 1;
-#endif
 		emu_lock();
+		// a pause may have ended while this thread waited for the lock (a tape loaded
+		// under it): the machine owes nothing for that time
+		if (pauseEnds != pause_ends()) {
+			pauseEnds = pause_ends();
+			pacing_restart();
+		}
 		comp = conf.zx;
+		long long toFrame = -1;		// the machine's time to its frame's end, once it runs
 		bool npHeld = false;		// a netplay session holds the frames
 		if (comp) {
 			rzx_begin(comp);
@@ -1393,8 +1387,11 @@ void xThread::run() {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());
+				if (!conf.emu.pause) toFrame = vid_frame_left(comp->vid);
 			} else if (conf.emu.pause) {
 				np_sync_idle();
+			} else {
+				pacing_restart();	// held by a session: nothing owed for that either
 			}
 		}
 		emu_unlock();
@@ -1404,16 +1401,8 @@ void xThread::run() {
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
 		if (!idle && !finish && (npHeld || bootmenu_on())) QThread::msleep(1);	// fast mode, held: no spin on the lock
-#if USEMUTEX
-		if (idle && !finish) {
-			emutex.lock();
-			qwc.wait(&emutex);
-			emutex.unlock();
-		}
-#else
-		while (idle && sleepy && !finish)
-			usleep(10);
-#endif
+		if (!idle) pacing_run_on();
+		else if (!finish) pacing_wait(toFrame);
 	} while (!finish);
 	xstate_destroy(raState.state);
 	raState.state = NULL;
@@ -1696,7 +1685,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	if (!comp) return 0;
 	blockSignals(true);
 	setOutput("NULL");
-	pacingClose();		// the budget is handed out here, not by the timer
+	pacingClose();		// the budget is handed out here, not by the clock
 	pause_del(~PR_DEZOG);		// a DeZog that came in early holds the machine already
 	// the bench picks its mode itself: fast loading would switch it under a tape,
 	// and it draws the frames fast mode would leave out

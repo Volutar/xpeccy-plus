@@ -468,6 +468,11 @@ static inline void vid_settle(Video* vid) {
 	if ((vid->nsDrawFixed >= vid->nsPerDotFixed) && (vid->nsCalmFixed > vid->nsPerDotFixed))
 		vid_settle_slow(vid);
 }
+// the machine's ns to the end of the frame, from the ray as it stands
+static inline long long vid_frame_left(const Video* vid) {
+	long long dots = (long long)(vid->full.y - vid->ray.y) * vid->full.x - vid->ray.x;
+	return FIXED_TO_NS(dots * vid->nsPerDotFixed - vid->nsDrawFixed);
+}
 // Whole dots in f at period p (both 16.16 ns), the remainder left in *rem.
 // A span is nearly always a few dots, so they are counted off; the 64-bit
 // division only runs for a long stretch, where it is paid once per many dots.

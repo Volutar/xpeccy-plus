@@ -305,22 +305,6 @@ static IDXGIOutput* win_output(IDXGIFactory1* fac, HMONITOR mon) {
 	return nullptr;
 }
 
-#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
-#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
-#endif
-
-// the tick's hold, to well under a millisecond where Windows has the timer for it
-static void win_hold(HANDLE tmr, long long until) {
-	long long left = until - paceClockNs();
-	if (left <= 0) return;
-	LARGE_INTEGER due;
-	due.QuadPart = -(left / 100);		// relative, in 100 ns
-	if (tmr && SetWaitableTimer(tmr, &due, 0, nullptr, nullptr, FALSE))
-		WaitForSingleObject(tmr, (DWORD)(left / 1000000) + 50);
-	else
-		Sleep((DWORD)(left / 1000000));
-}
-
 // WaitForVBlank needs no device and no swap chain: it is the output's own
 // vblank, whatever the compositor does with the window.
 static void win_tick_loop() {
@@ -330,8 +314,7 @@ static void win_tick_loop() {
 		tickRun = false;
 		return;
 	}
-	HANDLE tmr = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-	if (!tmr) tmr = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+	paceNap nap;
 	HMONITOR have = nullptr;
 	IDXGIOutput* out = nullptr;
 	int quick = 0;
@@ -363,10 +346,9 @@ static void win_tick_loop() {
 		}
 		if (!ds_vblank(ns)) continue;
 		long long h = holdNs;
-		if (h > 0) win_hold(tmr, ns + h);
+		if (h > 0) nap.until(ns + h);
 		ds_call();
 	}
-	if (tmr) CloseHandle(tmr);
 	if (out) out->Release();
 	fac->Release();
 }
