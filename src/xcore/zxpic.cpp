@@ -55,6 +55,10 @@ static bool is_lines(const std::string& name, size_t size) {
 	return (size == PIC_LINES) && (ends(name, ".scr") || ends(name, ".mlt") || ends(name, ".mc"));
 }
 
+bool zxpic_ext(const std::string& name) {
+	return is_chr(name) || ends(name, ".atr") || ends(name, ".attr") || ends(name, ".gsc") || ends(name, ".mlt") || ends(name, ".mc");
+}
+
 bool zxpic_may_be(const std::string& name, size_t size) {
 	return is_attr(name, size) || is_giga(name, size) || is_lines(name, size) || (is_chr(name) && (size > 7) && (size <= ZXPIC_MAX));
 }

@@ -3983,7 +3983,7 @@ void MainWin::screenShot(bool clip) {
 		case SCR_SCR: fext = "scr"; break;
 		case SCR_HOB: fext = "$C"; break;
 	}
-	if (((frm == SCR_SCR) || (frm == SCR_HOB)) && !scrView.on && !shot_zx_screen(comp)) {
+	if (((frm == SCR_SCR) || (frm == SCR_HOB)) && (scrView.on ? !scrView.dots.empty() : !shot_zx_screen(comp))) {
 		scrCounter = 0;		// a series would only say it again
 		setMessage(" SCR needs the ZX screen ");
 		return;
@@ -5975,6 +5975,32 @@ void MainWin::renderFrame() {
 	emu_unlock();
 }
 
+// The dots of a picture that is no plain screen, over the frame drawn for it. Two frames are
+// mixed as the eye does: by light, not by value
+static void view_paint(const xScrView& v) {
+	const int row = bytesPerLine;
+	if (v.dots.empty() || (v.at.left < 0) || (v.at.top < 0) || ((v.at.left + ZXPIC_WID) * 8 > row)
+		|| ((v.at.top + ZXPIC_HEI) * v.at.rows * row > bufSize)) return;
+	unsigned int cols[256];
+	for (int i = 0; i < 256; i++) {
+		const unsigned int one = v.at.cols[i & 15], two = v.at.cols[i >> 4];
+		cols[i] = one;
+		if (one == two) continue;
+		cols[i] = 0xff000000;
+		for (int k = 0; k < 24; k += 8) {
+			const double a = (one >> k) & 0xff, b = (two >> k) & 0xff;
+			cols[i] |= (unsigned int)qRound(pow((pow(a, 2.2) + pow(b, 2.2)) / 2, 1 / 2.2)) << k;
+		}
+	}
+	for (int y = 0; y < ZXPIC_HEI * v.at.rows; y++) {
+		const int from = (v.at.top * v.at.rows + y) * row + v.at.left * 8;
+		const unsigned char* dot = &v.dots[y / v.at.rows * ZXPIC_WID];
+		unsigned int* ptr = reinterpret_cast<unsigned int*>(bufimg + from);
+		for (int x = 0; x < ZXPIC_WID; x++) ptr[x * 2] = ptr[x * 2 + 1] = cols[dot[x]];
+		if (vidLayerMask) memset(vid_mask_of(bufimg) + from / 4, VID_MASK_OTHER, ZXPIC_WID * 2);
+	}
+}
+
 // Paused: the next frame drawn and shown, the machine put back (emu_draw_ahead); prep
 // changes what the frame sees. Under the lock, the caller's; false: no frame
 bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
@@ -5982,6 +6008,7 @@ bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG) || rewind_active()) return false;
 	const bool menu = !scrView.on && bootmenu_redraw(comp, prep);
 	if (!menu && !emu_draw_ahead(comp, prep, arg)) return false;
+	if (scrView.on) view_paint(scrView);
 	publishHeld(scrView.on);
 	return true;
 }
@@ -6029,6 +6056,11 @@ static void view_prep(Computer* comp, void* arg) {
 	vid->still = 0;				// nor does a still frame (the Next's)
 	vid->stillOk = 0;
 	scr_put(comp, (const unsigned char*)v->data.constData(), v->pal, 1);
+	if (v->border >= 0) vid->brdcol = vid->nextbrd = v->border;
+	v->at.left = vid->bord.x;
+	v->at.top = vid->bord.y;
+	v->at.rows = vid->linedbl ? 2 : 1;
+	for (int i = 0; i < 16; i++) v->at.cols[i] = greyScale ? vid->gpal[i] : vid->pal[i];
 	CPU* cpu = comp->cpu;
 	cpu->flgHALT = 1;
 	cpu->flgIFF1 = 0;
@@ -6069,26 +6101,59 @@ bool MainWin::viewOpen(const QString& path) {
 		shitHappens(why.toLocal8Bit().constData());
 		return false;
 	}
-	QByteArray data(SCR_BUF, 0);
-	int pal = 0;
-	int err = scr_read(local.toLocal8Bit().constData(), (unsigned char*)data.data(), &pal);
-	if (err != ERR_OK) {
-		file_errors(err);
-		return false;
+	xZxPic pic;
+	const std::string name = QFileInfo(path).fileName().toStdString();
+	QFile file(local);
+	if (zxpic_may_be(name, file.size()) && file.open(QFile::ReadOnly)) {
+		const QByteArray raw = file.read(ZXPIC_MAX);
+		if (!zxpic_read((const unsigned char*)raw.constData(), raw.size(), name, &pic)) {
+			file_errors(ERR_SCR_SIZE);
+			return false;
+		}
+	} else {
+		pic.scr.resize(SCR_BUF);
+		int pal = 0;
+		int err = scr_read(local.toLocal8Bit().constData(), pic.scr.data(), &pal);
+		if (err != ERR_OK) {
+			file_errors(err);
+			return false;
+		}
+		pic.scr.resize(pal ? SCR_ULAPLUS : SCR_SIZE);
 	}
 	viewEnd();
 	scrView.on = true;
 	scrView.lib = (path == libScreen);
 	libScreen.clear();
-	scrView.data = data;
-	scrView.pal = pal;
-	scrView.phase = 0;
+	viewTake(pic, -1);
 	xlog(XLG_FILE, XLL_INFO, "view ZX screen: %s", path.toLocal8Bit().constData());
 	// at start-up the machine is set up by its first frame (the Next powers on in it): the
 	// view waits for that one (d_frame)
 	scrView.waiting = !hasPicture;
 	if (!scrView.waiting) viewStart();
 	return true;
+}
+
+// another picture, with nothing of the machine between if one is shown
+void MainWin::viewTake(const xZxPic& pic, int border) {
+	scrView.flash->stop();
+	scrView.phase = 0;
+	scrView.dots = pic.dots;
+	scrView.border = border;
+	scrView.pal = (pic.scr.size() == SCR_ULAPLUS);
+	if (pic.dots.empty()) {
+		scrView.data = QByteArray((const char*)pic.scr.data(), (int)pic.scr.size());
+	} else {
+		if (border < 0) scrView.border = pic.border;
+		scrView.data = QByteArray(SCR_SIZE, 0);		// under the dots
+	}
+	if (!scrView.shown) return;
+	viewDraw();
+	viewFlash();
+}
+
+void MainWin::viewFlash() {
+	if (scrView.dots.empty() && scr_flashes((const unsigned char*)scrView.data.constData(), scrView.pal))
+		scrView.flash->start(qMax(20, int(16LL * conf.zx->vid->nsPerFrame / 1000000)));
 }
 
 // held, then drawn from the event loop: the machine is not stepped before it is up
@@ -6103,8 +6168,7 @@ void MainWin::viewStart() {
 			return;
 		}
 		scrView.shown = true;
-		if (scr_flashes((const unsigned char*)scrView.data.constData(), scrView.pal))
-			scrView.flash->start(qMax(20, int(16LL * conf.zx->vid->nsPerFrame / 1000000)));
+		viewFlash();
 	});
 }
 
@@ -6116,6 +6180,7 @@ void MainWin::viewEnd() {
 	scrView.waiting = false;
 	scrView.flash->stop();
 	scrView.data.clear();
+	scrView.dots.clear();
 	// the machine's own picture, before anything holds it again; a new layout since: drawn
 	if (scrView.under.size() == bufSize) {
 		emu_lock();

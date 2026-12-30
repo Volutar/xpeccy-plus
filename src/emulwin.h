@@ -48,6 +48,7 @@ class QPushButton;
 #include "xgui/netplaywin.h"
 #include "xcore/npsync.h"
 #include "xcore/single.h"
+#include "xcore/zxpic.h"
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -155,7 +156,13 @@ struct xScrView {
 	QByteArray under;		// the machine's frame it covers, put back as it ends
 	int underSwaps = -1;		// its bufSwaps, for its marks (frame_mix_back)
 	int pal = 0;
+	std::vector<unsigned char> dots;	// not a plain screen: drawn over the frame (xZxPic.dots)
+	int border = -1;	// the color given with the picture, -1: found from it
 	int phase = 0;		// the FLASH shown
+	struct {		// of the frame drawn last: where the dots go, and the 16 colors
+		int left, top, rows;
+		unsigned int cols[16];
+	} at = {};
 	QTimer* flash = nullptr;
 	QSet<int> keys;		// keys that ended it: their release is not the machine's
 	ulong clickAt = 0;	// the click that ended it: a double click after it is its own
@@ -365,6 +372,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// A screen file shown over the paused machine, drawn by the machine's own video and
 		// the machine put back at once: open (false: said why), end (the machine goes on)
 		bool viewOpen(const QString& path);
+		void viewTake(const xZxPic& pic, int border);
+		void viewFlash();
 		void viewEnd();
 		void viewClose();		// by the user
 		void pause(bool, int);

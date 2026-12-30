@@ -24,5 +24,7 @@ struct xZxPic {
 // By the name's extension and the size: .scr (Timex 8x1 too), .atr, .img of two screens (.gsc),
 // chr$ up to 32x24 cells, .mlt, .mc. false for anything else; FLASH is not shown but in a plain one
 bool zxpic_read(const unsigned char* data, size_t size, const std::string& name, xZxPic* pic);
+// an extension only these pictures have: not .scr, nor .img, a disk's too
+bool zxpic_ext(const std::string& name);
 // the size and the extension alone: may be one of those; a plain screen is none
 bool zxpic_may_be(const std::string& name, size_t size);
