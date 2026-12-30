@@ -509,7 +509,8 @@ those menus are easier to open with the 128K's close-set keys. The items are:
 - **Release all keys** - releases every key.
 
 Keys you type while the window is in front go to the machine. Esc closes the window. If it
-is not docked, it opens again where you left it.
+is not docked, it opens again where you left it. While a [screen](files.md#screens) or the
+[slide show](files.md#slide-show) is shown, Esc closes that instead.
 
 ![The Spectrum 128 skin](images/virtual-keyboard-128.png)
 

@@ -92,8 +92,9 @@ ULA+ palette, it takes the border color nearest to that.
 While the picture is shown, you can take screenshots, change the size or the volume, go
 fullscreen or switch the shader. An SCR or Hobeta screenshot saves the screen shown, but not a
 picture that the ULA cannot show. A hotkey that changes the machine, such as Reset, Open,
-Quick Load, Pause or the Debugger, first ends the picture; as a mouse gesture it does nothing
-over a picture. A reset or a switch to another machine ends it too.
+Quick Load, Pause or the Debugger, first ends the picture. A mouse gesture set for such an
+action does nothing while the picture is shown. A reset or a switch to another machine ends
+the picture too.
 
 A screen never switches the machine, and it does not count as the game: the window title,
 pads, cheats and saves stay with the game that was in. The screen goes on the **Recent**
