@@ -10,6 +10,7 @@
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
+#include "xcore/serial.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
@@ -485,7 +486,9 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			if (ok) {
 				// the machine replaced, in part too when a tape or disk of it did not go in: what
 				// was set on the old one goes before leaving as well
+				serial_session_esp();		// else the load boots the module this side still has
 				lack = np_szx_put(conf.zx, st.szx, st.szxLen);
+				serial_session_esp();
 				x_state_replaced();		// a guest's own: np_event leaves it
 				ok = !lack && np_sync_state_in(conf.zx, peer, st);
 			}

@@ -11,6 +11,7 @@ struct Computer;
 #define SERIAL_ESP	"esp"		// the name that stands for the emulated ESP-01
 
 void serial_frame(Computer* comp);		// the emulation thread, at each frame end
+void serial_session_esp();			// a netplay session: the emulated ESP is taken out now
 // the port a UART goes to, empty: none - the config's; user: picked now, which also
 // replaces the command line's
 void serial_set(int uart, const QString& name, bool user = false);
