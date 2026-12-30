@@ -281,6 +281,7 @@ class SetupWin : public QDialog {
 		QComboBox* joyBox;
 		QComboBox* joy2Box;
 		QLabel* joyLabel;
+		QLabel* labPsgAuto;
 		QList<QWidget*> joy2Row;
 		int joyShown[2];	// the machine's as last seen here: a row still at it was not touched
 		QComboBox* mouseBox;

@@ -1164,7 +1164,7 @@ QLabel* xOptSheet::field(const QString& name, QWidget* wid, const QString& desc,
 	wid->setToolTip(QString());
 	label_for(nam, wid);
 	if (desc.isEmpty()) return nam;
-	QLabel* dsc = text(desc);
+	QLabel* dsc = note = text(desc);
 	grid->addWidget(dsc, row + 1, 2, Qt::AlignTop);
 	label_for(dsc, wid);
 	return nam;

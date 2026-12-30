@@ -978,6 +978,9 @@ enum {
 	MAC_JOY_KEMPSTON8	// with the extra buttons on d5..d7
 };
 
+// psg.type past SND_*: one AY as the Fuller Box has it
+enum {MAC_PSG_FULLER = 0x100};
+
 // the second joystick
 enum {
 	MAC_JOY2_NONE = 0,
@@ -1084,7 +1087,7 @@ typedef struct {
 	int brdmin;			// VID_BRD_*: the frame its own screen modes fill
 	unsigned brdany:1;		// ...smaller sizes can be picked too, the user's choice
 	int psgCount;
-	int psgType;			// SND_*
+	int psgType;			// SND_*, MAC_PSG_FULLER
 	double psgFrq;			// MHz, 0 = the chip type's own clock
 	int psgStereo;			// AY_*
 	xSndPicks snd;			// the user's own sound picks for it, SND_GLOBAL where none

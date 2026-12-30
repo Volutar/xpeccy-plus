@@ -94,7 +94,8 @@ typedef struct {
 } xMacWord;
 
 static xMacWord psgTypeTab[] = {
-	{"none", SND_NONE}, {"ay", SND_AY}, {"ym", SND_YM}, {"ym2203", SND_YM2203}, {NULL, 0}
+	{"none", SND_NONE}, {"ay", SND_AY}, {"ym", SND_YM}, {"ym2203", SND_YM2203},
+	{"fuller", MAC_PSG_FULLER}, {NULL, 0}
 };
 
 static xMacWord stereoTab[] = {
@@ -1512,6 +1513,10 @@ static int mac_psg_count(Computer* comp) {
 	return (comp->ts->type == TS_ZXNEXT) ? 3 : (comp->ts->type == TS_NEDOPC) ? 2 : 1;
 }
 
+static int mac_psg_type(Computer* comp) {
+	return (comp->ts->type == TS_FULLER) ? int(MAC_PSG_FULLER) : comp->ts->chipA->type;
+}
+
 // The clock is an AY's; an older file gave a YM2203 its own. No YM2203 runs
 // past 4.2 MHz, so a figure that would take it there is one of those.
 static double mac_psg_frq(int type, double frq) {
@@ -1546,12 +1551,18 @@ void xm_snd_apply() {
 
 static void mac_set_psg(Computer* comp, int count, int type, double frq, int stereo) {
 	aymChip* psg[3] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC};
+	bool box = false;
+	if (type == MAC_PSG_FULLER) {		// a machine that cannot take it has a plain AY
+		type = SND_AY;
+		box = (count > 0) && hw_takes_fuller_box(comp->hw);
+		if (box) count = 1;
+	}
 	for (int i = 0; i < 3; i++) {
 		psg[i]->stereo = stereo;
 		chip_set_type(psg[i], (i < count) ? type : SND_NONE);
 	}
+	comp->ts->type = box ? TS_FULLER : (count > 2) ? TS_ZXNEXT : (count > 1) ? TS_NEDOPC : TS_NONE;
 	ts_set_frq(comp->ts, mac_psg_frq(type, frq), comp->cpuFrq);	// 0: Auto
-	comp->ts->type = (count > 2) ? TS_ZXNEXT : (count > 1) ? TS_NEDOPC : TS_NONE;
 	comp->sndSeed = 1;		// the chips the sound thread mixes take it too
 }
 
@@ -2494,7 +2505,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPick
 	mac_put_yn(out, "DDpal", comp->flgDDP, mac->ddpal);
 	mac_put(out, "psg.count", mac_psg_count(comp), mac->psgCount);
 	if (mac_psg_count(comp) > 0) {		// with no chips there is nothing to keep
-		mac_put(out, "psg.type", mac_word_name(psgTypeTab, comp->ts->chipA->type), mac_word_name(psgTypeTab, mac->psgType));
+		mac_put(out, "psg.type", mac_word_name(psgTypeTab, mac_psg_type(comp)), mac_word_name(psgTypeTab, mac->psgType));
 		// 0 is Auto, in the definition and in the file
 		mac_put(out, "psg.frq", comp->ts->frq, mac->psgFrq);
 		mac_put(out, "psg.stereo", mac_word_name(stereoTab, comp->ts->chipA->stereo),

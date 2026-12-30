@@ -498,7 +498,7 @@ class xTwoPartPainter : public QObject {
 
 
 // what the PSG row offers: how many chips, and whether they are the FM ones
-enum {PSG_NONE = 0, PSG_ONE, PSG_TS, PSG_TSFM, PSG_NEXT};
+enum {PSG_NONE = 0, PSG_ONE, PSG_TS, PSG_TSFM, PSG_NEXT, PSG_FULLER};
 
 // the clock presets, as an AY's
 static const struct {double frq; const char* name;} psgFrqTab[] = {
@@ -837,6 +837,7 @@ void opt_fill_psg_boxes(QComboBox* cbcount, QComboBox* cbtype, QComboBox* cbfrq)
 	cbcount->clear();
 	cbcount->addItem(QIcon(":/images/cancel.png"),"None",PSG_NONE);
 	cbcount->addItem(QString::fromUtf8("×1 - AY/YM"),PSG_ONE);
+	cbcount->addItem("Fuller Box",PSG_FULLER);
 	cbcount->addItem(QString::fromUtf8("×2 - TurboSound"),PSG_TS);
 	cbcount->addItem(QString::fromUtf8("×2 - TurboSound FM"),PSG_TSFM);
 	cbcount->addItem(QString::fromUtf8("×3 - ZX Next"),PSG_NEXT);
@@ -898,6 +899,7 @@ void SetupWin::makeDevWidgets() {
 	cbScanTab = new QComboBox;
 	cbCpuTurbo = new QComboBox;
 	cbPsgCount = new QComboBox;
+	cbPsgCount->setObjectName("psgBox");	// for the control port
 	cbPsgType = new QComboBox;
 	cbPsgFrq = new QComboBox;
 	// the machine's own sound picks over the Sound page's (the texts: sndOwnShow, own_mark_spec)
@@ -1955,7 +1957,8 @@ void SetupWin::fillPages() {
 	sldDriveVol->setValue(conf.snd.drive.vol);
 	sndClipShow();
 
-	int psg = (comp->ts->type == TS_ZXNEXT) ? PSG_NEXT : (comp->ts->type == TS_NEDOPC) ? PSG_TS : PSG_ONE;
+	int psg = (comp->ts->type == TS_ZXNEXT) ? PSG_NEXT : (comp->ts->type == TS_NEDOPC) ? PSG_TS
+		: (comp->ts->type == TS_FULLER) ? PSG_FULLER : PSG_ONE;
 	if (comp->ts->chipA->type == SND_YM2203) psg = PSG_TSFM;
 	if (comp->ts->chipA->type == SND_NONE) psg = PSG_NONE;
 	setRFIndex(cbPsgCount, psg);
@@ -2331,11 +2334,11 @@ void SetupWin::applyMachine() {
 // sound
 	if (!own) {
 		int psg = getRFIData(cbPsgCount);
-		int chips = (psg == PSG_NEXT) ? 3 : ((psg == PSG_TS) || (psg == PSG_TSFM)) ? 2 : (psg == PSG_ONE) ? 1 : 0;
+		int chips = (psg == PSG_NEXT) ? 3 : ((psg == PSG_TS) || (psg == PSG_TSFM)) ? 2 : (psg == PSG_NONE) ? 0 : 1;
 		int chtype = (psg == PSG_TSFM) ? SND_YM2203 : getRFIData(cbPsgType);
 		if ((psg != PSG_TSFM) && (chtype == SND_YM2203)) chtype = SND_YM;
 		double psgFrq = opt_get_psg_frq(cbPsgFrq) / psgFrqMul;	// 0: Auto
-		int tsType = (chips > 2) ? TS_ZXNEXT : (chips > 1) ? TS_NEDOPC : TS_NONE;
+		int tsType = (psg == PSG_FULLER) ? TS_FULLER : (chips > 2) ? TS_ZXNEXT : (chips > 1) ? TS_NEDOPC : TS_NONE;
 		bool chipsNew = (comp->ts->type != tsType);
 		aymChip* chip[3] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC};
 		for (int i = 0; i < 3; i++) {			// one setting for all the chips
@@ -2347,8 +2350,8 @@ void SetupWin::applyMachine() {
 		}
 		// a chip of another type takes its clock here too (a YM2203 runs at twice the AY's)
 		if (chipsNew || (psgFrq != shown.psg)) {
-			ts_set_frq(comp->ts, psgFrq, comp->cpuFrq);
 			comp->ts->type = tsType;
+			ts_set_frq(comp->ts, psgFrq, comp->cpuFrq);
 			comp->sndSeed = 1;		// the chips the sound thread mixes take all of it
 		}
 		xm_set_gs(comp, gsBox->currentIndex());
@@ -3205,6 +3208,12 @@ void SetupWin::buildDevices() {
 	btn = devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	joy2Row << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << joy2Box << btn;
 	connect(joyBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showJoy2Row();});
+	// the Fuller Box picked by hand brings its joystick, where there is a free place
+	connect(cbPsgCount, QOverload<int>::of(&QComboBox::activated), this, [this]() {
+		if (getRFIData(cbPsgCount) != PSG_FULLER) return;
+		if (joyBox->currentIndex() == MAC_JOY_NONE) joyBox->setCurrentIndex(JOYROW_FULLER);
+		else if ((joyBox->currentIndex() != JOYROW_FULLER) && (joy2Box->currentIndex() == MAC_JOY2_NONE)) joy2Box->setCurrentIndex(MAC_JOY2_FULLER);
+	});
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
@@ -3226,6 +3235,7 @@ void SetupWin::buildDevices() {
 	psg.field(tr("Chip"), cbPsgType);
 	psg.field(tr("Clock"), fieldPair(cbPsgFrq, labPsgMhz, false),
 		tr("Auto follows the CPU clock"));
+	labPsgAuto = psg.note;		// chapsg()'s
 	psg.field(tr("Stereo"), fieldPair(cbOwnLay, NULL, false));
 	psg.row(QString(), ownLayNote);
 	devRow(grid, tr("PSG"), cbPsgCount, psg.body, "Machine: PSG");
@@ -3778,6 +3788,7 @@ void SetupWin::showDevRows() {
 	joyBox->setEnabled(hw != HW_ALF);
 	joyBox->setToolTip((hw == HW_ALF) ? fixed : QString());
 	const bool fuller = hw_takes_fuller(conf.zx->hw);
+	comboRow(cbPsgCount, cbPsgCount->findData(PSG_FULLER), hw_takes_fuller_box(conf.zx->hw));
 	comboRow(joyBox, JOYROW_FULLER, fuller);
 	comboRow(joy2Box, MAC_JOY2_FULLER, fuller);
 	showJoy2Row();
@@ -4309,21 +4320,24 @@ void SetupWin::chapsg() {
 	int psg = getRFIData(cbPsgCount);
 	int on = (psg != PSG_NONE);
 	int fm = (psg == PSG_TSFM);
-	// TurboSound FM is two YM2203 and nothing else; the others never are
+	const bool box = (psg == PSG_FULLER);
+	// TurboSound FM is two YM2203 and nothing else; the others never are. The Fuller Box is an AY
 	QStandardItemModel* types = qobject_cast<QStandardItemModel*>(cbPsgType->model());
 	int fmrow = cbPsgType->findData(SND_YM2203);
 	if (types && (fmrow >= 0)) types->item(fmrow)->setEnabled(fm);
 	if (fm) setRFIndex(cbPsgType, SND_YM2203);
+	else if (box) setRFIndex(cbPsgType, SND_AY);
 	else if (getRFIData(cbPsgType) == SND_YM2203) setRFIndex(cbPsgType, SND_YM);
-	cbPsgType->setEnabled(on && !fm);
+	cbPsgType->setEnabled(on && !fm && !box);
 	cbPsgFrq->setEnabled(on);
+	labPsgAuto->setText(box ? tr("Auto is the Box's own clock") : tr("Auto follows the CPU clock"));
 	// the clock is shown as the chip's own, and set as an AY's
 	int mul = chip_frq_mul(getRFIData(cbPsgType));
 	double ay = opt_get_psg_frq(cbPsgFrq) / psgFrqMul;	// 0: Auto
 	bool moved = (mul != psgFrqMul);
 	psgFrqMul = mul;
 	double base = xcpu_frq_parse(ui.cbCpuFrq->currentText(), conf.zx->cpuFrq);
-	QStringList txt(QString("Auto - %0").arg(base / 2 * mul, 0, 'g', 7));
+	QStringList txt(QString("Auto - %0").arg(box ? FULLER_AY_MHZ : base / 2 * mul, 0, 'g', 7));
 	for (const auto& p : psgFrqTab)
 		txt << QString("%0 - %1").arg(p.frq * mul, 0, 'g', 7).arg(p.name);
 	for (int i = 0; i < txt.size(); i++) {
