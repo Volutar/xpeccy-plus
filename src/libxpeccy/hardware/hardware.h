@@ -283,6 +283,7 @@ int hw_takes_gluk(const HardWare*);
 int hw_kempston8(const HardWare*);	// the Kempston on #1F can have Fire 2..4 on d5..d7
 int hw_takes_joy2(const HardWare*);	// a second Kempston, on #37, can be fitted
 int hw_takes_fuller(const HardWare*);	// a Fuller joystick, on #7F, can be fitted
+int hw_takes_fuller_box(const HardWare*);	// ...and the Box's AY, on #3F and #5F
 int hw_has_sd(const HardWare*);		// the SD slot (comp->sdc): ZX Evo, TSConf, the Next
 // a Z-Controller can sit on this machine's ZX-BUS (the Pentagons, the Scorpions)
 int hw_takes_zc(const HardWare*);

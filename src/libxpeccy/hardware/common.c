@@ -270,6 +270,10 @@ int zx_dev_wr(Computer* comp, int adr, int val) {
 	int res;
 	if (div_out(comp->div, adr, val)) return 1;
 	if (gsWrite(comp->gs, adr, val)) return (comp->gs->model == GS_NEOGS) ? IDE_HELD : 1;
+	if (!comp->flgBDI && (comp->ts->type == TS_FULLER)) {
+		if ((adr & 0xff) == 0x3f) tsOut(comp->ts, 0xfffd, val);
+		else if ((adr & 0xff) == 0x5f) tsOut(comp->ts, 0xbffd, val);	// a SounDrive there takes it too
+	}
 	if (!comp->flgBDI && saaWrite(comp->saa, adr, val)) return 1;
 	if (!comp->flgBDI && sdrvWrite(comp->sdrv, adr, val)) return 1;
 	if ((res = ideOut(comp->ide, adr, val, comp->flgBDI))) return res;
@@ -297,6 +301,13 @@ int zx_dev_rd_bus(Computer* comp, int adr, int* ptr) {
 	if (!comp->flgBDI && zx_joy2_at(comp, adr)) {
 		*ptr = joyInput(comp->joyb);
 		return 1;
+	}
+	if (!comp->flgBDI && (comp->ts->type == TS_FULLER) && ((adr & 0xff) == 0x3f)) {
+		int res = tsIn(comp->ts, 0xfffd);
+		if (res >= 0) {			// else the chip is not selected
+			*ptr = res;
+			return 1;
+		}
 	}
 	if (div_in(comp->div, adr, ptr)) return 1;
 	if (gsRead(comp->gs, adr, ptr)) return 1;
@@ -589,10 +600,10 @@ int xInFE(Computer* comp, int port) {
 	return res;
 }
 
-// no chip, a chip not selected, or a mouse switched off: the port is left
+// no chip here, a chip not selected, or a mouse switched off: the port is left
 // to the floating bus
 int xInFFFD(Computer* comp, int port) {
-	int res = (comp->ts->curChip->type == SND_NONE) ? -1 : tsIn(comp->ts, 0xfffd);
+	int res = ((comp->ts->curChip->type == SND_NONE) || (comp->ts->type == TS_FULLER)) ? -1 : tsIn(comp->ts, 0xfffd);
 	return (res < 0) ? zx_in_float(comp, port) : res;
 }
 
@@ -630,9 +641,9 @@ void xOutFE(Computer* comp, int port, int val) {
 }
 
 void xOutBFFD(Computer* comp, int port, int val) {
-	tsOut(comp->ts, 0xbffd, val);
+	if (comp->ts->type != TS_FULLER) tsOut(comp->ts, 0xbffd, val);
 }
 
 void xOutFFFD(Computer* comp, int port, int val) {
-	tsOut(comp->ts, 0xfffd, val);
+	if (comp->ts->type != TS_FULLER) tsOut(comp->ts, 0xfffd, val);
 }

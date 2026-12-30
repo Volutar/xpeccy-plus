@@ -131,7 +131,8 @@ enum {
 	SZN_BETA = 32,
 	SZN_COVOX = 64,
 	SZN_DEVICE = 128,	// one we do not emulate at all, switched on
-	SZN_ZC = 256		// a Z-Controller (szx_ext.c's record ZC)
+	SZN_ZC = 256,		// a Z-Controller (szx_ext.c's record ZC)
+	SZN_FULLER = 512	// a Fuller Box's AY
 };
 int szx_notes(void);		// SZN_* of the last load
 void szx_note(int);		// ...one more of them, as the load goes

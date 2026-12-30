@@ -65,7 +65,8 @@ enum {
 #define SZJ_FULLER	1
 #define SZJ_NONE	8
 #define SZM_MOUSE_KEMPSTON	2	// AMXM
-#define SZY_128AY	2		// AY
+#define SZY_FULLER	1		// AY, on a 48K
+#define SZY_128AY	2
 #define SZI_ENABLED	1		// IF1
 #define SZF_MF_DISABLED	0x10		// MFCE
 
@@ -407,11 +408,15 @@ static void szx_rd_ay(Computer* comp, szxLoad* ld, const unsigned char* p, size_
 	aymChip* ay = comp->ts->chipA;
 	int i;
 	if (n < 18) return;
+	const int is48 = szx_is48(ld->mid);
+	const int box = (comp->ts->type == TS_FULLER);
+	if (is48 && (p[0] & SZY_FULLER)) {
+		if (!box) szx_note(SZN_FULLER);
+	} else if ((!is48 || (p[0] & SZY_128AY)) && (box || (ay->type == SND_NONE))) {
+		szx_note(SZN_AY);
+	}
 	if (ay->type == SND_NONE) {
 		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has an AY, this machine has none");
-		// a 48K writes the block for a Fuller box too, which is no AY of ours
-		if (!szx_is48(ld->mid) || (p[0] & SZY_128AY))
-			szx_note(SZN_AY);
 		return;
 	}
 	comp->ts->curChip = ay;
@@ -1040,7 +1045,8 @@ static void szx_wr_ramp(szxBuf* b, szxBuf* d, Computer* comp, int page) {
 static void szx_wr_ay(szxBuf* b, szxBuf* d, Computer* comp, int mid) {
 	aymChip* ay = comp->ts->chipA;
 	int i;
-	sb_byte(d, szx_is48(mid) ? 2 : 0);	// on a 48K it is a Melodik: the 128's ports
+	// on a 48K a Melodik, with the 128's ports, or the Fuller Box
+	sb_byte(d, !szx_is48(mid) ? 0 : (comp->ts->type == TS_FULLER) ? SZY_FULLER : SZY_128AY);
 	sb_byte(d, ay->curReg);			// past 15 the chip is not selected
 	for (i = 0; i < 16; i++)
 		sb_byte(d, ay->reg[i]);

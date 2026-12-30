@@ -103,3 +103,17 @@ Profi: takes no Fuller: ok
 Robik: takes no Fuller: ok
 ALF: takes no Fuller: ok
 ZXNext: takes no Fuller: ok
+== fuller box
+ZX48: takes the Box: ok
+ZX48: x1 AY: #3F and #5F are not its ports: ok
+ZX48: x1 AY: #FFFD and #BFFD are: ok
+ZX48: x1 AY: half the CPU's clock: ok
+ZX48: the Box: every register through #3F and #5F: ok
+ZX48: the Box: nothing on #FFFD and #BFFD: ok
+ZX48: the Box: no such register, #3F as with none: ok
+ZX48: the Box: its own clock: ok
+ZX48: the Box: ...whatever the CPU's: ok
+ZX48: the Box: ...unless one is set: ok
+ZX48: the Box: its joystick beside it: ok
+ZX48: TR-DOS: #5F is not the Box's: ok
+ZX128: takes no Box: ok

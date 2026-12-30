@@ -1,7 +1,8 @@
 // Headless bench of the second Kempston, on #37 (000FUDLR as #1F's, Fire 2..4 on d5..d7 of the
 // 8-bit one): each contact through the machine's own port decode, two at once, none; #1F beside
 // it; the port as it was with none fitted; TR-DOS's hold on the port. And of the Fuller
-// joystick, on #7F (F111RLDU, 0 for a contact made), alone and beside the first Kempston.
+// joystick, on #7F (F111RLDU, 0 for a contact made), alone and beside the first Kempston, and
+// the Fuller Box's AY, on #3F and #5F: its ports, its clock.
 //
 //	joy-bench
 
@@ -152,6 +153,71 @@ static void fuller_on(const char* hw, int ram, int disk) {
 	compDestroy(comp);
 }
 
+static void pout(Computer* comp, int port, int val) {
+	comp->flgBDI = (comp->flgDOS && (comp->dif->type == DIF_BDI)) ? 1 : 0;
+	comp->hw->out(comp, port, val);
+}
+
+static int near_mhz(double a, double b) {
+	return (a - b < 1e-6) && (b - a < 1e-6);
+}
+
+static void fuller_box(void) {
+	const char* hw = "ZX48";
+	Computer* comp = machine(hw, MEM_48K, DIF_BDI);
+	aymChip* ay = comp->ts->chipA;
+	check(hw, "takes the Box", hw_takes_fuller_box(comp->hw));
+	int was3f = pin(comp, 0x3f);
+	pout(comp, 0x3f, 1);
+	pout(comp, 0x5f, 5);
+	check(hw, "x1 AY: #3F and #5F are not its ports", (ay->reg[1] == 0) && (pin(comp, 0x3f) == was3f));
+	pout(comp, 0xfffd, 1);
+	int wasay = pin(comp, 0xfffd);
+	pout(comp, 0xbffd, 9);
+	check(hw, "x1 AY: #FFFD and #BFFD are", (wasay == 0) && (pin(comp, 0xfffd) == 9));
+	check(hw, "x1 AY: half the CPU's clock", near_mhz(ay->frq, 1.75));
+	comp->ts->type = TS_FULLER;
+	ts_set_frq(comp->ts, 0, comp->cpuFrq);
+	compReset(comp, RES_128);
+	comp->flgDOS = 0;
+	int ok = 1;
+	for (int i = 0; i < 14; i++) {
+		pout(comp, 0x3f, i);
+		pout(comp, 0xaa5f, i + 1);		// OUT (n),A leaves A in the high byte
+	}
+	for (int i = 0; i < 14; i++) {
+		pout(comp, 0xff3f, i);
+		if ((pin(comp, 0x3f) != i + 1) || (ay->reg[i] != i + 1)) ok = 0;
+	}
+	check(hw, "the Box: every register through #3F and #5F", ok);
+	int idle = pin(comp, 0xbffd);
+	pout(comp, 0x3f, 2);
+	pout(comp, 0xfffd, 4);
+	pout(comp, 0xbffd, 0x77);
+	check(hw, "the Box: nothing on #FFFD and #BFFD", (pin(comp, 0xfffd) == idle) && (pin(comp, 0x3f) == 3) && (ay->reg[2] == 3) && (ay->reg[4] == 5));
+	pout(comp, 0x3f, 0x10);
+	check(hw, "the Box: no such register, #3F as with none", pin(comp, 0x3f) == was3f);
+	check(hw, "the Box: its own clock", near_mhz(ay->frq, FULLER_AY_MHZ));
+	compSetBaseFrq(comp, 4.0);
+	check(hw, "the Box: ...whatever the CPU's", near_mhz(ay->frq, FULLER_AY_MHZ));
+	ts_set_frq(comp->ts, 1.773447, comp->cpuFrq);
+	check(hw, "the Box: ...unless one is set", near_mhz(ay->frq, 1.773447));
+	comp->joyb->type = XJ_FULLER;
+	comp->joyb->state = XJ_FIRE;
+	pout(comp, 0x3f, 6);
+	check(hw, "the Box: its joystick beside it", (pin(comp, 0x7f) == 0x7f) && (pin(comp, 0x3f) == 7));
+	comp->flgDOS = 1;
+	comp->hw->mapMem(comp);
+	pout(comp, 0x5f, 0x1f);
+	comp->flgDOS = 0;
+	comp->hw->mapMem(comp);
+	check(hw, "TR-DOS: #5F is not the Box's", ay->reg[6] == 7);
+	compDestroy(comp);
+	comp = machine("ZX128", MEM_128K, DIF_NONE);
+	check("ZX128", "takes no Box", !hw_takes_fuller_box(comp->hw));
+	compDestroy(comp);
+}
+
 static void fuller_refused(const char* hw, int ram) {
 	Computer* comp = machine(hw, ram, DIF_NONE);
 	check(hw, "takes no Fuller", !hw_takes_fuller(comp->hw));
@@ -195,5 +261,7 @@ int main(void) {
 	fuller_refused("Robik", MEM_48K);
 	fuller_refused("ALF", MEM_128K);
 	fuller_refused("ZXNext", MEM_2M);
+	printf("== fuller box\n");
+	fuller_box();
 	return failures ? 1 : 0;
 }

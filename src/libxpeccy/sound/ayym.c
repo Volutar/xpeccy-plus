@@ -59,12 +59,14 @@ int chip_frq_mul(int type) {
 }
 
 // The clock of all the chips, in MHz, as an AY's: 0 is Auto, half the cpu's
-// base crystal, the way the boards divide it.
+// base crystal, the way the boards divide it; the Fuller Box's own crystal in
+// it (set ts->type first).
 void ts_set_frq(TSound* ts, double frq, double base) {
 	aymChip* chip[3] = {ts->chipA, ts->chipB, ts->chipC};
+	double own = (ts->type == TS_FULLER) ? FULLER_AY_MHZ : base / 2;
 	ts->frq = (frq > 0) ? frq : 0;
 	for (int i = 0; i < 3; i++) {
-		double f = ((ts->frq > 0) ? ts->frq : base / 2) * chip_frq_mul(chip[i]->type);
+		double f = ((ts->frq > 0) ? ts->frq : own) * chip_frq_mul(chip[i]->type);
 		chip[i]->frq = (f > 0) ? f : 0;		// 0: the type's own clock
 		chip_set_type(chip[i], chip[i]->type);
 	}
