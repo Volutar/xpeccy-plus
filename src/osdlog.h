@@ -49,6 +49,7 @@ class OsdLog {
 		void drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr);
 		void dropStack() {live.clear(); wide = 0;}
 		void drop(int tag);		// a message no longer true, off the stack
+		void note(const QString& text, int tag);	// a new line of the console, where the tag's next messages go
 
 		void toggle();
 		bool isDown() const {return down;}	// takes the keys

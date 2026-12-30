@@ -13,7 +13,8 @@
 
 #define SLIDE_LOOK	50	// ms between two looks at a request
 #define SLIDE_GAP	300	// ms from the end of one to the next
-#define SLIDE_SAY	3.0	// s a picture's name is shown
+#define SLIDE_SAY	3.0	// s "paused" is shown with no name
+#define SLIDE_STAY	1e9	// s, a name: until the next picture
 #define SLIDE_WAIT	15	// s for an answer
 
 struct xSlideShow {
@@ -80,6 +81,7 @@ void MainWin::slidesStart() {
 	}
 	slides->on = true;
 	slides->held = slides->ending = false;
+	osdLog.note("Loading the pictures...", OSDT_SLIDE);	// not over the last name of the show before
 	setMessage(" Loading the pictures... ", SLIDE_WAIT, OSDT_SLIDE);
 	slides->src.start(slides_want());
 }
@@ -135,12 +137,16 @@ void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
 	viewPicture(pic, (pic.scr.size() == SCR_ULAPLUS) ? -1 : about.border);
 	if (!slidesOn()) return;
 	osdLog.drop(OSDT_SLIDE);
+	osdLog.note(slide_name(about), OSDT_SLIDE);
 	slidesSay();
 	if (!slides->held) slides->tick.start(conf.slides.secs * 1000);
 }
 
 void MainWin::slidesSay() {
-	if (conf.slides.names) setMessage(" " + slide_name(slides->now) + " ", SLIDE_SAY, OSDT_SLIDE);
+	const QString name = slide_name(slides->now);		// the console's line whatever is shown
+	const bool held = slides->held;
+	if (conf.slides.names) osdLog.add(held ? name + " - paused" : name, SLIDE_STAY, OSDT_SLIDE, name);
+	else if (held) osdLog.add("Slide show paused", SLIDE_SAY, OSDT_SLIDE, name);
 }
 
 void MainWin::slidesHold(bool hold) {
@@ -148,7 +154,7 @@ void MainWin::slidesHold(bool hold) {
 	if (hold) {
 		slides->tick.stop();
 		slides->src.stay();
-		setMessage(" Slide show paused ", SLIDE_SAY, OSDT_SLIDE);
+		slidesSay();
 	} else {
 		osdLog.drop(OSDT_SLIDE);
 		slidesSay();

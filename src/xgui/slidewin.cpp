@@ -62,7 +62,7 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	sbSecs->setSuffix(" s");
 	chkNames = new QCheckBox("Show names");
 	chkNames->setObjectName("slideNames");
-	chkNames->setToolTip("The picture's name, author and year for a moment.");
+	chkNames->setToolTip("The picture's name, author and year below it.");
 	labCount = new QLabel;
 	labCount->setObjectName("slideCount");
 	btnStart = new QPushButton(QIcon(":/images/play-green.png"), "Start");

@@ -153,6 +153,12 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	m->img = QImage();
 }
 
+void OsdLog::note(const QString& text, int tag) {
+	takeLog();
+	if (!lines.empty() && (lines.back().tag == tag)) lines.back().tag = OSDT_NONE;
+	put(text, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
+}
+
 void OsdLog::drop(int tag) {
 	for (int i = live.size() - 1; i >= 0; i--)
 		if (live[i].tag == tag) live.removeAt(i);
