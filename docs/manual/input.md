@@ -168,8 +168,8 @@ for Enter, `C` for Caps Shift, `S` for Symbol Shift, and a space for Space.
 A PC key can also move the Kempston joystick: `JU`, `JD`, `JL`, `JR` for up, down, left and
 right, `JF` for fire, `J2` to `J4` for the extra buttons. On the ZX Spectrum Next, `J2`, `J3`
 and `J4` are C, A and START, and `JX`, `JY`, `JZ` and `JM` are X, Y, Z and MODE. Add `*` for the
-second joystick, as in `JF*`: port 55, or the Fuller if the machine has one. For that, switch it on
-in **Options > Machine** (the ALF and the ZX Spectrum Next always have a second joystick).
+second joystick, as in `JF*`: port 55, or the Fuller if the machine has one. Switch that joystick on
+in **Options > Machine** first (the ALF and the ZX Spectrum Next always have a second joystick).
 
 A line `[macOS]`, `[Windows]` or `[Linux]`, in upper or lower case, starts the keys for that
 system only: the lines after it, up to the next such line, are read only on that system.
@@ -298,9 +298,10 @@ group: **Joystick** is **None**, **Kempston 5-bit**, **Kempston 8-bit** or, on t
 **Fire 4**. The Scorpion ZS 256 and its Turbo+ have only the 5-bit one here: the joystick port on
 the board has no lines for **Fire 2** to **Fire 4**.
 
-Once you pick a Kempston, **Joystick** becomes **Joystick 1** and **Joystick 2** is shown below it:
-**None**, **Kempston 5-bit (port 55)**, **Kempston 8-bit (port 55)** or, on the same machines,
-**Fuller (port 127)**.
+Once you pick a Kempston, **Joystick** becomes **Joystick 1** and **Joystick 2** is shown below it,
+except on the Profi and ZXM-Phoenix, which cannot have a second joystick. It is **None**, **Kempston
+5-bit (port 55)**, **Kempston 8-bit (port 55)** or, on the machines that take it, **Fuller (port
+127)**.
 
 **Port 55** is a second Kempston joystick, for a second player. The 8-bit one has **Fire 2** to
 **Fire 4** too, and the Scorpions can have it as well. Most games do not read this joystick: port 55
@@ -506,10 +507,11 @@ Esc, or closing the question undoes the change.
 
 **Input > Gamepads** also lists the joysticks for player 1, with the device in use above them, so
 you can switch from Kempston to Sinclair mid-game without opening the window. **Kempston (port
-55)**, listed only when the machine has it, is **Kempston** on **Port 55** in the window. **Fuller**
-is listed on the same terms. Below the joysticks, **Saved presets** lists the same files as
-**Load...**, and **Reset to defaults** goes back to the joystick's defaults. The **Input** page of
-**Options** shows what each player has, with a **Gamepads...** button that opens the window.
+55)**, listed only when the machine has it, is **Kempston** on **Port 55** in the window.
+**Fuller**, too, is listed only when the machine has it. Below the joysticks, **Saved presets**
+lists the same files as **Load...**, and **Reset to defaults** goes back to the joystick's defaults.
+The **Input** page of **Options** shows what each player has, with a **Gamepads...** button that
+opens the window.
 
 ## Mouse
 

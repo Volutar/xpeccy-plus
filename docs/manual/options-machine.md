@@ -241,8 +241,8 @@ same.
 The **Fuller Box** has its AY on ports of its own, 63 and 95. Programs written for the 128K's sound
 chip are silent with it unless they know the Box too: for those, pick **x1 - AY/YM**. When you
 pick **Fuller Box**, the **Fuller** joystick is switched on as well, as **Joystick** or, beside a
-Kempston, as **Joystick 2**; a Kempston on port 55 stays. If you do not want the joystick, change it
-back before you press **OK** or **Apply**.
+Kempston, as **Joystick 2**; a Kempston on port 55 stays. If you do not want the joystick, set it
+back to **None**.
 
 ```{index} Machine: PSG, AY-3-8910, YM2149, YM2203, PSG; clock, PSG; stereo
 ```
