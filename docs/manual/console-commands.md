@@ -422,6 +422,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `slideshow.seconds` | 2-3600 | Seconds each picture of the Slide Show stays |
 | `slideshow.names` | yes, no | Names in the Slide Show |
 | `slideshow.order` | `random`, `best`, `year` | Which picture of the Slide Show is next |
+| `slideshow.music` | `off`, `best`, `scene`, `games`, `ay`, `beeper`, `exotic` | Music of the Slide Show |
 
 ### Cheats
 

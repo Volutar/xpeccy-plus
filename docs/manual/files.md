@@ -328,7 +328,7 @@ The updated list is in `zxart.txt.gz` in the settings folder. You can delete it.
 
 ## Slide show
 
-```{index} Slide Show, ZXArt; pictures, picture; slide show, demo art
+```{index} Slide Show, ZXArt; pictures, picture; slide show, demo art, music; slide show
 ```
 
 ![The Slide Show window](images/slideshow.png)
@@ -343,9 +343,15 @@ the border, the shader and the size that are set. With **Show names** on, each p
 author and year stay at the bottom of the window while it is shown. The [Console](tools.md#console)
 keeps the names of all the pictures shown, with **Show names** off too.
 
+**Music** plays random tunes of ZXArt, one after another, at the volume of the emulator: the
+best rated, those of the demoscene or from games, for the AY, the beeper, or for rarer sound
+hardware. A tune goes on as the pictures change, and while the show is paused. The tunes are
+downloaded as they play, up to 100 MB an hour, and are not kept.
+
 | Key | Gamepad | What it does |
 |---|---|---|
 | Right, Left | right, left | the next picture, the one before |
+| Down | down | another tune, if there is music |
 | Space | the first button | pauses the show, or goes on |
 | Enter | | opens the picture's page on ZXArt, where you can vote and comment, and pauses the show |
 | Esc, any other key, a click | the second button | ends the show |
@@ -357,8 +363,8 @@ The pictures you have seen stay in the `library` folder of the settings folder, 
 the site does not answer, the show goes on with them. A few kinds of pictures are skipped: those made
 for other machines, such as the SAM Coupe or the ZX Evolution, and those larger than the screen.
 
-The site gets a request for a list of pictures and one for each picture you have not seen yet. In
-netplay, a guest cannot start the show.
+The site gets a request for a list of pictures and one for each picture you have not seen yet, and
+two for each tune. In netplay, a guest cannot start the show.
 
 ## Saving
 
