@@ -133,8 +133,10 @@ void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
 		return;
 	}
 	slides->now = about;
-	// under ULA+ the border is a color of the palette, which the site does not say
-	viewPicture(pic, (pic.scr.size() == SCR_ULAPLUS) ? -1 : about.border);
+	// found from the picture under ULA+, where it is a color of the palette, and for 0: the site has
+	// it with nearly all pictures, so it is what stands there when nobody has said
+	const bool said = about.border && (pic.scr.size() != SCR_ULAPLUS);
+	viewPicture(pic, said ? about.border : -1);
 	if (!slidesOn()) return;
 	osdLog.drop(OSDT_SLIDE);
 	osdLog.note(slide_name(about), OSDT_SLIDE);
