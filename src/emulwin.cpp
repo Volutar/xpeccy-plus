@@ -4392,6 +4392,13 @@ void xRootMenu::keyPressEvent(QKeyEvent* ev) {
 void MainWin::initUserMenu() {
 	xRootMenu* menu = new xRootMenu(this);
 	userMenu = menu;
+	viewAct = userMenu->addAction(QIcon(":/images/cancel.png"), "Close Picture", this, &MainWin::viewClose);
+	viewAct->setVisible(false);
+	connect(userMenu, &QMenu::aboutToShow, this, [this]() {
+		viewAct->setText(slidesOn() ? "End Slide Show" : "Close Picture");
+		viewAct->setVisible(slidesOn() || scrView.on);
+	});
+	userMenu->addSeparator();
 	// the same dialog as the Load hotkey, every kind of image at once
 	cutAction(userMenu, "Open...", XCUT_LOAD, "fileopen");
 	cutAction(userMenu, "Online Library...", XCUT_LIBRARY, "search");
@@ -6192,6 +6199,7 @@ void MainWin::viewEnd() {
 	scrView.flash->stop();
 	scrView.data.clear();
 	scrView.dots.clear();
+	osdLog.drop(OSDT_VIEW);
 	// the machine's own picture, before anything holds it again; a new layout since: drawn
 	if (scrView.under.size() == bufSize) {
 		emu_lock();
@@ -6209,10 +6217,15 @@ void MainWin::viewEnd() {
 	stxtMaskOn();		// turned on during the view, and still paused
 }
 
+// any other key or a click: only Esc and the right-click menu close it
+void MainWin::viewHint() {
+	setMessage(slidesOn() ? " Press Esc to end the slide show " : " Press Esc to close the picture ", 3.0, OSDT_VIEW);
+}
+
 void MainWin::viewClose() {
 	const bool back = scrView.lib;
 	viewEnd();
-	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key or the click is done with
+	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key is done with
 }
 
 void MainWin::onPrfChange() {

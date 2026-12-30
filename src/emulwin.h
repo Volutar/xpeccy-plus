@@ -149,6 +149,8 @@ typedef std::function<void(const QString& text, int kind)> xCmdPut;
 bool con_free_text(const QString& line);
 struct xConVar;
 
+bool view_keeps(int xkey);	// a hotkey that does not end a view
+
 // a screen file shown over the paused machine (MainWin::viewOpen)
 struct xScrView {
 	bool on = false;
@@ -167,8 +169,8 @@ struct xScrView {
 		unsigned int cols[16];
 	} at = {};
 	QTimer* flash = nullptr;
-	QSet<int> keys;		// keys that ended it: their release is not the machine's
-	ulong clickAt = 0;	// the click that ended it: a double click after it is its own
+	QSet<int> keys;		// keys it took: their release is not the machine's
+	bool click = false;	// the left button is down on it and has dragged nothing
 };
 
 // Whether the picture can go through OpenGL here; why not, when it cannot
@@ -383,6 +385,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void viewFlash();
 		void viewEnd();
 		void viewClose();		// by the user
+		void viewHint();
 		void pause(bool, int);
 		bool inputResume();
 		void tapStateChanged(int,int);
@@ -749,6 +752,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void openServer(int port);
 		void closeServer();
 		QMenu* userMenu;
+		QAction* viewAct;		// its first item, while a picture is shown
 		QMenu* bookmarkMenu;
 		QMenu* profileMenu;
 		QMenu* resMenu;

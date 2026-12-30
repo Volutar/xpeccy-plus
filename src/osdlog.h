@@ -33,7 +33,8 @@ enum {
 	OSDT_ASK,		// netplay: how long till the host may be asked again
 	OSDT_CARD,		// netplay: the host's SD card on its way
 	OSDT_SLIDE,		// the slide show's: a picture's name
-	OSDT_TUNE		// ...a tune's
+	OSDT_TUNE,		// ...a tune's
+	OSDT_VIEW		// how a picture shown is closed
 };
 
 #define OSD_STAY	1e9	// s: shown till it is dropped by its tag
