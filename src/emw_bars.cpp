@@ -960,7 +960,7 @@ void MainWin::sbFitted() {
 	for (int i = 0; i < 4; i++)
 		sbDiskBox[i]->setVisible(comp->dif->flp[i]->fitted && (comp->dif->cfg != DIF_NONE));
 	sbCardBox->setVisible(comp_has_sd(comp) || comp->div->model);
-	const bool joy = (comp->joy->type == XJ_KEMPSTON) || (comp->joyb->type == XJ_KEMPSTON2);
+	const bool joy = (comp->joy->type == XJ_KEMPSTON) || (comp->joyb->type != XJ_NONE);
 	sbJoyIcon->setVisible(joy);
 	sbMouseIcon->setVisible(comp->mouse->enable);
 	sbInputBox->setVisible(joy || comp->mouse->enable);
@@ -1509,7 +1509,8 @@ void MainWin::updateStatus() {
 			QToolTip::showText(QCursor::pos(), tip, icon);
 	};
 	const bool joy1 = (comp->joy->type == XJ_KEMPSTON);
-	const bool joy2 = (comp->joyb->type == XJ_KEMPSTON2);
+	const bool joy2 = (comp->joyb->type != XJ_NONE);
+	const char* name2 = (comp->joyb->type == XJ_FULLER) ? "Fuller" : "Kempston 2";
 	bool mouse = comp->mouse->enable;
 	bool joyRead = light(sbJoyIcon, joySeen, sbJoyShown, SB_JOY_IDLE);
 	bool mouseRead = light(sbMouseIcon, mouseSeen, sbMouseShown, SB_MOUSE_IDLE);
@@ -1518,13 +1519,13 @@ void MainWin::updateStatus() {
 		xGamepad* pads[2] = {conf.gpctrl->gpada, conf.gpctrl->gpadb};
 		for (int i = 0; i < 2; i++) {
 			xGamepad* gp = pads[i];
-			const bool second = joy2 && gp->drives(XJ_KEMPSTON2);
+			const bool second = joy2 && gp->drives(comp->joyb->type);
 			if (!second && !(joy1 && gp->drives(XJ_KEMPSTON))) continue;
 			players << QString("Player %0: %1").arg(i + 1)
 				.arg(gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard())) : gp->padId().title());
-			if (joy1 && second) players.last() += ", Kempston 2";
+			if (joy1 && second) players.last() += QString(", %0").arg(name2);
 		}
-		tell(sbJoyIcon, (joy1 && joy2) ? "Kempston joysticks" : joy2 ? "Kempston 2 joystick" : "Kempston joystick", joyRead, players);
+		tell(sbJoyIcon, (joy1 && joy2) ? QString("Kempston and %0 joysticks").arg(name2) : QString("%0 joystick").arg(joy2 ? name2 : "Kempston"), joyRead, players);
 	}
 	if (mouse) {
 		QStringList grab;
