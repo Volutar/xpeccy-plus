@@ -158,6 +158,7 @@ before that point is upstream's history and is not repeated here.
   - On the ZX Spectrum Next, a guest that has just joined no longer needs a resync at once.
   - On the ZX Spectrum Next, a rare resync in the middle of a game is gone.
   - A guest that joins while the host pauses now sees **Held by the host** at once.
+  - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
