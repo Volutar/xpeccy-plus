@@ -43,7 +43,8 @@ the middle of a load would cut the tape mid-pulse. A loader that is busy between
 unpacking, decrypting - reads nothing at all, and that does not stop the tape either.
 
 A key scan during a pause between blocks does not stop the tape while there is more to play:
-a deck plays the whole pause, and a loader may be timing it.
+a deck plays the whole pause, and a loader may be timing it. In the last pause, with nothing
+after it, a key scan does stop the tape, and the tape goes to its end.
 
 **Pause, not stop.** When auto play stops the tape and starts it again with nothing in between,
 it goes on from the same point of the same pulse, like a deck's pause button. If it started
