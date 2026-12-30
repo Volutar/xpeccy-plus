@@ -299,9 +299,8 @@ group: **Joystick** is **None**, **Kempston 5-bit**, **Kempston 8-bit** or, on t
 the board has no lines for **Fire 2** to **Fire 4**.
 
 Once you pick a Kempston, **Joystick** becomes **Joystick 1** and **Joystick 2** is shown below it,
-except on the Profi and ZXM-Phoenix, which cannot have a second joystick. It is **None**, **Kempston
-5-bit (port 55)**, **Kempston 8-bit (port 55)** or, on the machines that take it, **Fuller (port
-127)**.
+except on the Profi and ZXM-Phoenix. It is **None**, **Kempston 5-bit (port 55)**, **Kempston 8-bit
+(port 55)** or, on the machines that take it, **Fuller (port 127)**.
 
 **Port 55** is a second Kempston joystick, for a second player. The 8-bit one has **Fire 2** to
 **Fire 4** too, and the Scorpions can have it as well. Most games do not read this joystick: port 55

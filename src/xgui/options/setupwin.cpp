@@ -4434,8 +4434,7 @@ void SetupWin::joyRows(bool all) {
 	int now[2];
 	joyRowsOf(conf.zx, now);
 	const bool put = (joyBox->currentIndex() == boxJoyPut[0]) && (joy2Box->currentIndex() == boxJoyPut[1]);
-	// a Fuller picked for the only one, and a player's pick in Gamepads has fitted a Kempston
-	// since: the Fuller goes beside it
+	// Fuller is picked here but not applied, and Gamepads has switched a Kempston on since: keep both
 	if (!all && (joyBox->currentIndex() == JOYROW_FULLER) && (joyShown[0] == MAC_JOY_NONE)
 			&& ((now[0] == MAC_JOY_KEMPSTON) || (now[0] == MAC_JOY_KEMPSTON8))) {
 		joyBox->setCurrentIndex(now[0]);

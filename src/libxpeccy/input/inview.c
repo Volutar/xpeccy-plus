@@ -43,8 +43,8 @@ void iview_in(InView* iv, Computer* comp, int port, int val) {
 	if ((port & 0xff) == 0xfe) {
 		iview_keys(iv, frm, port, val);
 	} else if (((port & 0xff) == 0x1f) && !comp->flgDOS) {		// TR-DOS has the FDC there
-		// a Fuller alone: #1F is the floating bus, but for a replay, whose byte may be a Kempston's.
-		// The Fuller's alone: a machine with no joystick is drawn as it always was
+		// with only a Fuller, #1F is the floating bus, but a replay's byte may be a Kempston's.
+		// With no joystick at all, what #1F reads is still drawn
 		if (!next && !comp->rzx.play && (comp->joy->type == XJ_NONE) && (comp->joyb->type == XJ_FULLER)) return;
 		val &= next ? 0xff : joy_lines(comp->joy);
 		// both ways at once is a port nothing answers, not a joystick
