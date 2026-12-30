@@ -182,6 +182,22 @@
   read: ok
   a boot file shown on track 0: ok
     and run: 77: ok
+== session
+  the host's file: 77: ok
+  the host's Off: 0: ok
+  the host's menu: the file: 77: ok
+  a file that is none: the built-in boot: 99: ok
+  a kind that is none: the file: 77: ok
+  the host's own settings, others than the session's: ok
+    taken: ok
+  a file on track 0: 10 snapshots, 2 with the file shown, 1 before it
+    the sums alike: ok
+    both start it: ok
+  a file past the image: 12 snapshots, 11 with the file shown, 1 before it
+    the sums alike: ok
+    both start it: ok
+  the fields' print, a boot or none: ok
+    another disk interface's: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

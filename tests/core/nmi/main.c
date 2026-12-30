@@ -12,6 +12,9 @@
 #include "spectrum.h"
 #include "cpu/Z80/z80.h"
 #include "xstate.h"
+#include "npinput.h"
+#include "filetypes/filetypes.h"
+#include "filetypes/szx.h"
 
 static int failures;
 static const char* romdir;
@@ -203,6 +206,66 @@ static void state_back(void) {
 	compDestroy(comp);
 }
 
+// flgFRM is the frame loop's to clear, which this bench has none of
+static int sums_alike(Computer* a, npMach* ma, Computer* b, npMach* mb) {
+	a->flgFRM = 0;
+	b->flgFRM = 0;
+	return np_checksum(a, ma) == np_checksum(b, mb);
+}
+
+// A tap, and frames later a netplay STATE (the snapshot and the hold) into another machine: both
+// take the same NMIs and let the button go at the same frame. RAM at #0000 keeps the line up
+static void over_state(const char* hw, const char* name, int ram0) {
+	int same = 1, sum = 1, mid = 0;
+	for (int wait = 0; wait < 4; wait++) {
+		Computer* comp = machine(hw, RES_128);
+		run_frames(comp, 300);
+		comp->cpu->flgIFF1 = 0;
+		comp->cpu->flgIFF2 = 0;
+		if (ram0) comp->hw->out(comp, 0x1ffd, 0x01);
+		int at = ram0 ? 0x0100 : 0x8000;
+		put(comp, at, "\x18\xfe", 2);		// JR $
+		if (ram0) put(comp, 0x0066, "\x18\xfe", 2);
+		comp->cpu->regPC = at;
+		comp->cpu->regSP = 0xbf00;
+		comp_irq(IRQ_NMI, comp);
+		comp_irq(IRQ_NMI_UP, comp);
+		run_frames(comp, wait);
+		npMach m;
+		memset(&m, 0, sizeof(m));
+		szxBuf b;
+		memset(&b, 0, sizeof(b));
+		npRec hold = {NULL, 0, 0};
+		szx_set_all_ram(1);
+		int ok = (szx_build(comp, &b) == ERR_OK) && !b.fail;
+		szx_set_all_ram(0);
+		npr_hold(&hold, comp, &m);
+		Computer* other = machine(hw, RES_128);
+		npMach om;
+		memset(&om, 0, sizeof(om));
+		ok = ok && (loadSZX_buf(other, b.data, b.len) == ERR_OK);
+		szx_ext_media(other, 0, 1);
+		ok = ok && np_hold_read(other, &om, hold.data, hold.len);
+		if (comp->flgNMIRQ) mid++;
+		if (!ok || !sums_alike(comp, &m, other, &om)) sum = 0;
+		for (int i = 0; i < 6; i++) {
+			int a = run_count(comp, 1, 0, NULL), c = run_count(other, 1, 0, NULL);
+			if ((a != c) || (comp->flgNMIRQ != other->flgNMIRQ) || (comp->cpu->regPC != other->cpu->regPC)) same = 0;
+			if (!sums_alike(comp, &m, other, &om)) sum = 0;
+		}
+		if (comp->flgNMIRQ) same = 0;
+		sb_free(&b);
+		npr_free(&hold);
+		compDestroy(comp);
+		compDestroy(other);
+	}
+	char buf[128];
+	snprintf(buf, sizeof(buf), "%s, a tap and a STATE: held in %i of 4, let go on both as one", name, mid);
+	check(buf, same);
+	snprintf(buf, sizeof(buf), "%s, a tap and a STATE: the sums", name);
+	check(buf, sum);
+}
+
 int main(int argc, char** argv) {
 	if (argc < 2) {
 		fprintf(stderr, "nmi-bench ROMDIR\n");
@@ -219,5 +282,9 @@ int main(int argc, char** argv) {
 	back_in_ram("Pentagon", "Pentagon");
 	ram_at_0();
 	state_back();
+	printf("== netplay\n");
+	over_state("Scorpion", "Scorpion", 0);
+	over_state("Scorpion", "Scorpion, RAM at #0000", 1);
+	over_state("Pentagon", "Pentagon", 0);
 	return failures ? 1 : 0;
 }

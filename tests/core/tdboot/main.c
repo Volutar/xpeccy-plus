@@ -9,6 +9,8 @@
 //		read that lost data or the end of a #3D13 call; at the far cylinder; past what fits
 //	other	drive B, boot files that are none, an RZX being made and one playing
 //	menu	the machine held for the file menu, what is picked in it, a snapshot made meanwhile
+//	session	the host's kind and file on every side, the menu as the file; a snapshot from the middle of
+//		a boot's load goes on as the machine it was taken of, and has its checksum
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -22,6 +24,8 @@
 #include "input/input.h"
 #include "filetypes/filetypes.h"
 #include "trdosboot.h"
+#include "npinput.h"
+#include "filetypes/szx.h"
 
 #define MARK	40000		// where the programs POKE
 #define BOOT	77		// what the boot file does, the disk's own programs 1, 2...
@@ -863,6 +867,110 @@ static void same_disk(void) {
 	compDestroy(comp);
 }
 
+// ---- a session
+
+// the disk of one machine in another's drive, as a STATE brings it
+static void same_programs(Computer* comp) {
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+}
+
+static int host_boot(int kind, const unsigned char* data, int len) {
+	tdb_session_set(kind, data, len);
+	return ran(NULL, 2, "BB", TDB_OFF, 1);
+}
+
+// Taken at every so many instructions of a RUN's load, loaded into another machine and both run on
+static void midboot(const char* name, int secs, int whole) {
+	int shownAt = 0, asks = 0, sums = 1, marks = 1, tried = 0;
+	make_boot(secs, whole, BOOT);
+	for (int step = 0; step < 24; step++) {
+		Computer* comp = machine();
+		same_programs(comp);
+		tdb_kind = TDB_OFF;
+		at_dos(comp);
+		tdb_kind = TDB_FILE;
+		memWr(comp->mem, MARK, 0);
+		key(comp, "r");
+		if (!run_to(comp, "E", 0x18a4)) failures++;
+		for (int i = 0; i < 1 + step * 2000; i++) compExec(comp);
+		if (mark(comp)) {
+			compDestroy(comp);
+			break;
+		}
+		tried++;
+		npMach m, om;
+		memset(&m, 0, sizeof(m));
+		memset(&om, 0, sizeof(om));
+		szxBuf b;
+		memset(&b, 0, sizeof(b));
+		npRec hold = {NULL, 0, 0};
+		if (comp->dif->flp[0]->bootLeft) shownAt++;
+		if (comp->dif->bootAsk == TDB_ASK_BOOT) asks++;
+		if ((szx_build(comp, &b) != ERR_OK) || b.fail) failures++;
+		npr_hold(&hold, comp, &m);
+		Computer* other = machine();
+		same_programs(other);
+		if (loadSZX_buf(other, b.data, b.len) != ERR_OK) failures++;
+		szx_ext_media(other, 0, 1);
+		if (!np_hold_read(other, &om, hold.data, hold.len)) failures++;
+		if (np_checksum(comp, &m) != np_checksum(other, &om)) sums = 0;
+		wait_mark(comp);
+		wait_mark(other);
+		if ((mark(comp) != BOOT) || (mark(other) != BOOT)) marks = 0;
+		sb_free(&b);
+		npr_free(&hold);
+		compDestroy(comp);
+		compDestroy(other);
+	}
+	printf("  %s: %d snapshots, %d with the file shown, %d before it\n", name, tried, shownAt, asks);
+	check("  the sums alike", sums);
+	check("  both start it", marks);
+}
+
+static void session(void) {
+	printf("== session\n");
+	unsigned char file[17 + 256];
+	const unsigned char* data;
+	int len;
+	make_boot(1, 0, BOOT);
+	FILE* f = fopen(hob, "rb");
+	if (!f || (fread(file, 1, sizeof(file), f) != sizeof(file))) failures++;
+	if (f) fclose(f);
+	remove(hob);			// a side without the host's file
+	is("the host's file", host_boot(TDB_FILE, file, sizeof(file)), BOOT);
+	is("the host's Off", host_boot(TDB_OFF, file, sizeof(file)), 0);
+	is("the host's menu: the file", host_boot(TDB_MENU, file, sizeof(file)), BOOT);
+	is("a file that is none: the built-in boot", host_boot(TDB_FILE, file, 10), BUILTIN);
+	is("a kind that is none: the file", host_boot(77, file, sizeof(file)), BOOT);
+	make_boot(1, 0, BOOT);
+	tdb_kind = TDB_MENU;
+	tdb_session_set(TDB_FILE, NULL, 0);
+	check("the host's own settings, others than the session's", tdb_session_stale());
+	tdb_session_own();
+	int kind = tdb_session_get(&data, &len);
+	check("  taken", !tdb_session_stale() && (kind == TDB_MENU) && (len == sizeof(file)) && !memcmp(data, file, len));
+	tdb_session_set(TDB_FILE, NULL, 0);
+	midboot("a file on track 0", 7, 7);
+	midboot("a file past the image", 12, 12);
+	// what the sum is made of: the same whatever the machine does
+	Computer* comp = machine();
+	unsigned long long p = np_print(comp);
+	same_programs(comp);
+	at_dos(comp);
+	int same = (np_print(comp) == p);
+	run_to(comp, "r", 0x18a4);
+	compExec(comp);
+	same = same && (np_print(comp) == p);
+	check("the fields' print, a boot or none", same);
+	difSetHW(comp->dif, DIF_P3DOS);
+	check("  another disk interface's", np_print(comp) != p);
+	compDestroy(comp);
+	make_boot(7, 7, BOOT);
+}
+
 int main(int ac, char** av) {
 	if (ac < 3) {
 		fprintf(stderr, "usage: tdboot-bench ROMDIR TMPDIR\n");
@@ -893,6 +1001,7 @@ int main(int ac, char** av) {
 	show();
 	other();
 	hfe();
+	session();
 	same_disk();
 	return failures ? 1 : 0;
 }
