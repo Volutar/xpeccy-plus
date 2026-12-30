@@ -160,7 +160,7 @@ const char* aroundDrawBody() {
 		// The picture's dots under a gaussian of s of them (up to 2.4): from 1.2 on the copy at half
 		// their size comes in. v: its variance, less the 0.33 of the copy itself. Along the glass's
 		// edge the dots 1 and 2 away are one tap between them; across it three taps, a dot apart,
-		// of variance v (wo: the outer two's share, half of it)
+		// of variance v (wo: the weight of each outer one, v / 2, a third at the most)
 		"vec3 crisp(vec2 uv, float s, bool side) {\n"
 		"    float lod = max(log2(s / 1.2), 0.0);\n"
 		"    float k = exp2(lod);\n"
@@ -185,8 +185,8 @@ const char* aroundDrawBody() {
 		"}\n"
 		// the light scattered some 11 dots wide around: nine taps, each made light on its own (the
 		// levels of u_glow are means of coded values: a coarse one is dark where black meets white).
-		// Their square is turned by a third, so they fall on nine even rows and columns, not three:
-		// even for a thin line
+		// Their square is turned by a third, so they fall on nine rows and columns, not three, and
+		// a thin line has no bands beside it
 		"vec3 scattered(vec2 uv) {\n"
 		"    vec2 d = 4.1 / vec2(textureSize(u_sharp, 0));\n"
 		"    vec3 c = vec3(0.0);\n"
@@ -967,7 +967,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 	if (!chainFrame.cur.tex || pic.isEmpty() || view.isEmpty()) return;
 	const bool bezel = bezelOn;
 	// (an overlay reflects nothing)
-	const bool mirror = bezel && !overlayOn() && (conf.vid.bezelReflect > 0);
+	const bool reflects = bezel && !overlayOn() && (conf.vid.bezelReflect > 0);
 	const bool edges = (conf.vid.sideFill == SFILL_EDGES);
 	const bool own = (conf.vid.sideFill == SFILL_MIRROR) || (conf.vid.sideFill == SFILL_LETTERBOX);
 	if (edges && !bezel) {
@@ -988,7 +988,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 		// copy, Stretched Edges' blurred ones, a cabinet's face and its light
 		if (!edges) chain.softRelease();
 		if (!own) chain.softDrop(aroundSoft);
-		if (!mirror) {
+		if (!reflects) {
 			chain.softDrop(bezelSoft);
 			chain.softDrop(bezelSharp);
 		}
@@ -1013,7 +1013,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 		}
 		if (bezel && aroundOk) {
 			bezelFace(pic, view);		// first: it sets bezelGeom, which mirrorDepth() reads
-			if (mirror) {
+			if (reflects) {
 				// the reflection's own copy: the fill's follows the fill's Blur
 				const QSize sz((vid->vsze.x + 1) / 2, (vid->vsze.y + 1) / 2);
 				const QSize dots(vid->vsze.x, vid->vsze.y);
@@ -1052,7 +1052,7 @@ void MainWin::aroundPaint(const QRect* clip) {
 	glViewport(0, 0, view.width(), view.height());
 	glUseProgram(aroundDraw.id());
 	aroundUniforms(pic, view, false, own ? 1 : (edges ? 2 : 0), bezel);
-	// (by aroundTex; one that is not there is not read: the picture stands in)
+	// (by aroundTex; where one is not there the picture stands in: what is read of it does not count)
 	const GLuint tex[AROUND_TEX] = {seen.tex, own ? aroundSoft.tex : 0, bezel ? faceTex : 0, bezelSoft.tex, bezel ? backTex : 0,
 		bezelSharp.tex, bezelSoft.plain};
 	for (int i = AROUND_TEX - 1; i >= 0; i--) {
