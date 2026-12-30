@@ -390,9 +390,9 @@ quick saves and autosaves are saved straight back to their files.
 
 An SZX opens on exactly the model it names. If that model is not one of the built-in
 machines, it opens on the nearest one. If the snapshot was taken with something the
-machine does not have - other ULA timings, ULA+, an AY, a disk interface, a device that
-is not emulated - a warning lists what is missing. The machine's settings are not changed
-to match.
+machine does not have - other ULA timings, ULA+, an AY, a Fuller Box, a disk interface,
+a device that is not emulated - a warning lists what is missing. The machine's settings
+are not changed to match.
 
 [SZX snapshots](szx.md) describes what an SZX holds and how Xpeccy+ reads it.
 

@@ -36,10 +36,10 @@ Both kinds of file are loaded on the model they name. If you open a Pentagon fil
 128K is running, the machine first switches to a Pentagon, because the frame position in the
 file means nothing on a machine with another frame. Only the user's own machine (one saved
 under its own id) on the same core is left as it is. If the file records settings that the
-machine does not match - ULA timings, board issue, ULA+, an AY, a Beta 128, a Covox, a
-device not emulated - they are not changed. The user is told, and the load goes on. A
-joystick, a mouse and a General Sound are only logged, because writers record whatever they
-were set to, used or not.
+machine does not match - ULA timings, board issue, ULA+, an AY, a Fuller Box, a Beta 128, a
+Covox, a device not emulated - they are not changed. The user is told, and the load goes on.
+A joystick, a mouse and a General Sound are only logged, because writers record whatever
+they were set to, used or not.
 
 ## Standard blocks
 
@@ -82,10 +82,11 @@ What the spec leaves open, and how it is read here:
   A reader that keeps a separate "EI was last" flag has to set it from IFF1 *or* IFF2.
 - **`Z80R.wMemPtr`** is the Z80's internal WZ register; it decides bits 3 and 5 of the flags
   after `BIT n,(HL)`.
-- **`AY.chCurrentRegister`** is the byte last written to `FFFD`, all eight bits. An AY or YM
-  answers only when the upper four bits are 0000. Any other number deselects the chip until
-  the next number is written, so writes go nowhere and a read sees the floating bus. A
-  reader should keep the byte, not mask it to four bits.
+- **`AY.chCurrentRegister`** is the byte last written to `FFFD` (port 63 of a Fuller Box,
+  flag 1 in `AY.chFlags`), all eight bits. An AY or YM answers only when the upper four
+  bits are 0000. Any other number deselects the chip until the next number is written, so
+  writes go nowhere and a read sees the floating bus. A reader should keep the byte, not
+  mask it to four bits.
 - **`B128`**: the system register (`FF`) is set, not written. If it were written, its MR bit
   going high would start the RESTORE that a real WD1793 runs when it comes out of reset, and
   the saved machine had finished that long ago. The `CONNECTED` flag is ignored on reading,
