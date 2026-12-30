@@ -196,6 +196,7 @@ class xGLView : public QOpenGLWindow {
 		xGLView(MainWin*);
 		void place(const QRect& rc) {box->setGeometry(rc);}
 		void repaint();		// at once, on screen or not
+		void update();
 		void makeCurrent();
 		GLuint defaultFramebufferObject();
 		QPaintDevice* canvas() {return dev.get();}
@@ -215,6 +216,7 @@ class xGLView : public QOpenGLWindow {
 				QOpenGLFramebufferObject* fbo;
 		};
 		void paintKept();
+		bool drawn = false;	// the picture is on screen, and an UpdateRequest for it still pending
 		MainWin* mw;
 		QWidget* box;		// its place among MainWin's widgets, and its owner
 		std::unique_ptr<QOpenGLFramebufferObject> kept;	// the last frame
