@@ -94,7 +94,8 @@ typedef struct {
 } xMacWord;
 
 static xMacWord psgTypeTab[] = {
-	{"none", SND_NONE}, {"ay", SND_AY}, {"ym", SND_YM}, {"ym2203", SND_YM2203}, {NULL, 0}
+	{"none", SND_NONE}, {"ay", SND_AY}, {"ym", SND_YM}, {"ym2203", SND_YM2203},
+	{"fuller", MAC_PSG_FULLER}, {NULL, 0}
 };
 
 static xMacWord stereoTab[] = {
@@ -127,7 +128,8 @@ static xMacWord joyTab[] = {
 };
 
 static xMacWord joy2Tab[] = {
-	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {"kempston2-8", MAC_JOY2_KEMPSTON8}, {NULL, 0}
+	{"none", MAC_JOY2_NONE}, {"kempston2", MAC_JOY2_KEMPSTON}, {"kempston2-8", MAC_JOY2_KEMPSTON8},
+	{"fuller", MAC_JOY2_FULLER}, {NULL, 0}
 };
 
 static xMacWord diskTab[] = {
@@ -207,11 +209,12 @@ static int mac_word(xMacWord* tab, const std::string& val, int def, const char* 
 }
 
 // `joy` holds both joysticks in one key, so that an older build in netplay sees a machine
-// unlike its own
+// unlike its own. No port 55 without port 31
 static void mac_joy_read(const std::string& val, int* joy, int* joy2, const char* id) {
 	QStringList w = QString::fromLocal8Bit(val.c_str()).split(' ', X_SkipEmptyParts);
 	*joy = mac_word(joyTab, w.isEmpty() ? val : w.at(0).toStdString(), MAC_JOY_KEMPSTON, id);
 	*joy2 = (w.size() > 1) ? mac_word(joy2Tab, w.at(1).toStdString(), MAC_JOY2_NONE, id) : MAC_JOY2_NONE;
+	if ((*joy == MAC_JOY_NONE) && (*joy2 != MAC_JOY2_FULLER)) *joy2 = MAC_JOY2_NONE;
 }
 
 static std::string mac_joy_text(int joy, int joy2) {
@@ -1510,6 +1513,10 @@ static int mac_psg_count(Computer* comp) {
 	return (comp->ts->type == TS_ZXNEXT) ? 3 : (comp->ts->type == TS_NEDOPC) ? 2 : 1;
 }
 
+static int mac_psg_type(Computer* comp) {
+	return (comp->ts->type == TS_FULLER) ? int(MAC_PSG_FULLER) : comp->ts->chipA->type;
+}
+
 // The clock is an AY's; an older file gave a YM2203 its own. No YM2203 runs
 // past 4.2 MHz, so a figure that would take it there is one of those.
 static double mac_psg_frq(int type, double frq) {
@@ -1544,12 +1551,18 @@ void xm_snd_apply() {
 
 static void mac_set_psg(Computer* comp, int count, int type, double frq, int stereo) {
 	aymChip* psg[3] = {comp->ts->chipA, comp->ts->chipB, comp->ts->chipC};
+	bool box = false;
+	if (type == MAC_PSG_FULLER) {		// a machine that cannot take it has a plain AY
+		type = SND_AY;
+		box = (count > 0) && hw_takes_fuller_box(comp->hw);
+		if (box) count = 1;
+	}
 	for (int i = 0; i < 3; i++) {
 		psg[i]->stereo = stereo;
 		chip_set_type(psg[i], (i < count) ? type : SND_NONE);
 	}
+	comp->ts->type = box ? TS_FULLER : (count > 2) ? TS_ZXNEXT : (count > 1) ? TS_NEDOPC : TS_NONE;
 	ts_set_frq(comp->ts, mac_psg_frq(type, frq), comp->cpuFrq);	// 0: Auto
-	comp->ts->type = (count > 2) ? TS_ZXNEXT : (count > 1) ? TS_NEDOPC : TS_NONE;
 	comp->sndSeed = 1;		// the chips the sound thread mixes take it too
 }
 
@@ -2492,7 +2505,7 @@ static void mac_put_all(QList<xMacLine>& out, const xMachine* mac, bool withPick
 	mac_put_yn(out, "DDpal", comp->flgDDP, mac->ddpal);
 	mac_put(out, "psg.count", mac_psg_count(comp), mac->psgCount);
 	if (mac_psg_count(comp) > 0) {		// with no chips there is nothing to keep
-		mac_put(out, "psg.type", mac_word_name(psgTypeTab, comp->ts->chipA->type), mac_word_name(psgTypeTab, mac->psgType));
+		mac_put(out, "psg.type", mac_word_name(psgTypeTab, mac_psg_type(comp)), mac_word_name(psgTypeTab, mac->psgType));
 		// 0 is Auto, in the definition and in the file
 		mac_put(out, "psg.frq", comp->ts->frq, mac->psgFrq);
 		mac_put(out, "psg.stereo", mac_word_name(stereoTab, comp->ts->chipA->stereo),
@@ -2576,11 +2589,16 @@ static int mac_write(const std::string& id, const QList<xMacLine>& lines) {
 void xm_joy_set(Computer* comp, int joy, int joy2) {
 	comp->joy->type = (joy == MAC_JOY_NONE) ? XJ_NONE : XJ_KEMPSTON;
 	comp->joy->extbuttons = ((joy == MAC_JOY_KEMPSTON8) && hw_kempston8(comp->hw)) ? 1 : 0;
-	const bool two = (joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw);
-	// the second one's player comes to the first, which stays as Options has it
-	if (!two && (comp->joyb->type == XJ_KEMPSTON2)) padWanted = true;
-	comp->joyb->type = two ? XJ_KEMPSTON2 : XJ_NONE;
-	comp->joyb->extbuttons = (two && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card, not the board's own port: the Scorpion takes it too
+	int type = XJ_NONE;
+	if (joy2 == MAC_JOY2_FULLER) {
+		if (hw_takes_fuller(comp->hw)) type = XJ_FULLER;
+	} else if ((joy2 != MAC_JOY2_NONE) && hw_takes_joy2(comp->hw)) {
+		type = XJ_KEMPSTON2;
+	}
+	// the player of one that goes comes to the first, which stays as Options has it
+	if ((comp->joyb->type != XJ_NONE) && (comp->joyb->type != type)) padWanted = true;
+	comp->joyb->type = type;
+	comp->joyb->extbuttons = ((type == XJ_KEMPSTON2) && (joy2 == MAC_JOY2_KEMPSTON8)) ? 1 : 0;	// a card, not the board's own port: the Scorpion takes it too
 }
 
 int xm_joy_of(Computer* comp) {
@@ -2588,11 +2606,15 @@ int xm_joy_of(Computer* comp) {
 }
 
 int xm_joy2_of(Computer* comp) {
-	return (comp->joyb->type != XJ_KEMPSTON2) ? MAC_JOY2_NONE : comp->joyb->extbuttons ? MAC_JOY2_KEMPSTON8 : MAC_JOY2_KEMPSTON;
+	switch (comp->joyb->type) {
+		case XJ_KEMPSTON2: return comp->joyb->extbuttons ? MAC_JOY2_KEMPSTON8 : MAC_JOY2_KEMPSTON;
+		case XJ_FULLER: return MAC_JOY2_FULLER;
+	}
+	return MAC_JOY2_NONE;
 }
 
-// Switches on the first Kempston for a player; the second is switched on in Options
-// alone. Only when the player starts driving it (picked, its device connected, a machine
+// Switches on the first Kempston for a player; the second and the Fuller are switched on in
+// Options alone. Only when the player starts driving it (picked, its device connected, a machine
 // loaded), so one switched off in Options stays off. Saved as a change to the machine.
 // In netplay only the host's player does it, for everyone.
 bool xm_pad_joy() {
@@ -2627,12 +2649,16 @@ bool xm_pad_joy() {
 	return true;
 }
 
-// keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order
+// keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order.
+// The Fuller Box is a third word of joy too, read by nobody: builds up to 2026.12.1 pass on a
+// psg.type they do not know and play an AY in its place, but refuse a joy they read otherwise
 static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 	xMachine m;
 	mac_defaults(m);
 	QList<xMacLine> res;
 	for (const xMacLine& ln : lines) {
+		if ((ln.sect == "sound") && (ln.name == "psg.type")) m.psgType = mac_word(psgTypeTab, ln.val, SND_AY, NULL);
+		else if ((ln.sect == "sound") && (ln.name == "psg.count")) m.psgCount = strtol(ln.val.c_str(), NULL, 0);
 		if ((ln.sect == "input") && (ln.name == "joy")) {
 			mac_joy_read(ln.val, &m.joy, &m.joy2, NULL);
 		} else if ((ln.sect == "input") && (ln.name == "joy.buttons")) {
@@ -2647,6 +2673,8 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 		}
 		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2));
 	}
+	if ((m.psgType == MAC_PSG_FULLER) && (m.psgCount > 0))
+		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2) + (m.joy2 ? "" : " none") + " fuller-box");
 	return res;
 }
 

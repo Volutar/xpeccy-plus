@@ -634,6 +634,7 @@ xGamepadWidget::xGamepadWidget(xGamepad* gp, QWidget* p):QWidget(p) {
 	cbQaop->setToolTip("The key fire presses");
 	radio(GPS_QAOP, "QAOP", 1, 1, cbQaop);
 	radio(GPS_CUSTOM, "Custom", 2, 1)->setToolTip("Spectrum keys you choose");
+	radio(GPS_FULLER, pad_scheme_name(GPS_FULLER), 3, 0)->setToolTip("Port 127, one fire button");
 	rgrid->setColumnStretch(1, 1);
 	grpScheme->button(GPS_KEMPSTON)->setToolTip("Turns on the Kempston interface.\nFire 2-4 need the 8-button kind");
 	grid->addWidget(new QLabel("Joystick"), row, 0, Qt::AlignTop);
@@ -868,6 +869,7 @@ void xGamepadWidget::refresh() {
 	int s = gpad->scheme();
 	cbKemp->setCurrentIndex((s == GPS_KEMPSTON2) ? 1 : 0);
 	cbKemp->setVisible(pad_joy2_on());
+	grpScheme->button(GPS_FULLER)->setVisible(pad_scheme_on(GPS_FULLER));
 	cbQaop->setCurrentIndex((s == GPS_QAOPM) ? 1 : 0);
 	s = pad_scheme_kind(s);
 	QAbstractButton* rb = grpScheme->button(s);

@@ -73,3 +73,51 @@ Profi3: has no place for it: ok
 Profi: has no place for it: ok
 ALF: has no place for it: ok
 ZXNext: has no place for it: ok
+== fuller
+ZX48: takes a Fuller: ok
+ZX48: not fitted, a contact held: #7F as it was: ok
+ZX48: #7F reads every contact: ok
+ZX48: the Fuller alone: #1F and #37 as they were: ok
+ZX48: #1F and #7F apart: ok
+ZX48: TR-DOS: #7F is not the joystick's: ok
+ZX128: takes a Fuller: ok
+ZX128: not fitted, a contact held: #7F as it was: ok
+ZX128: #7F reads every contact: ok
+ZX128: the Fuller alone: #1F and #37 as they were: ok
+ZX128: #1F and #7F apart: ok
+ZX128: TR-DOS: #7F is not the joystick's: ok
+Plus2A: takes a Fuller: ok
+Plus2A: not fitted, a contact held: #7F as it was: ok
+Plus2A: #7F reads every contact: ok
+Plus2A: the Fuller alone: #1F and #37 as they were: ok
+Plus2A: #1F and #7F apart: ok
+Plus3: takes a Fuller: ok
+Plus3: not fitted, a contact held: #7F as it was: ok
+Plus3: #7F reads every contact: ok
+Plus3: the Fuller alone: #1F and #37 as they were: ok
+Plus3: #1F and #7F apart: ok
+Pentagon: takes no Fuller: ok
+Scorpion: takes no Fuller: ok
+Phoenix: takes no Fuller: ok
+Profi: takes no Fuller: ok
+Robik: takes no Fuller: ok
+ALF: takes no Fuller: ok
+ZXNext: takes no Fuller: ok
+== fuller box
+ZX48: takes the Box: ok
+ZX48: x1 AY: #3F and #5F are not its ports: ok
+ZX48: x1 AY: #FFFD and #BFFD are: ok
+ZX48: x1 AY: half the CPU's clock: ok
+ZX48: the Box: every register through #3F and #5F: ok
+ZX48: the Box: nothing on #FFFD and #BFFD: ok
+ZX48: the Box: no such register, #3F as with none: ok
+ZX48: the Box: its own clock: ok
+ZX48: the Box: ...whatever the CPU's: ok
+ZX48: the Box: ...unless one is set: ok
+ZX48: the Box: its joystick beside it: ok
+ZX48: TR-DOS: #5F is not the Box's: ok
+ZX128: takes no Box: ok
+ZX48: x1 AY's tone, .szx and .z80, on x1 AY: plays on: ok
+ZX48: x1 AY's tone, .szx and .z80, on the Box: silent: ok
+ZX48: the Box's tone, .szx and .z80, on x1 AY: silent: ok
+ZX48: the Box's tone, .szx and .z80, on the Box: plays on: ok

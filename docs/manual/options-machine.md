@@ -44,12 +44,12 @@ effect with **Apply**. **Cancel** (or Esc) puts back what the window showed when
 | | **Hard disk** | the IDE interface; **Master** and **Slave** in its window (see [Hard disks](sd-hdd.md#hard-disks)) |
 | | **SD card** | ZX Evolution and ZX Spectrum Next: the card in use (for the Next, see [The SD card](zx-next.md#the-sd-card)). The other machines that take an SD card board: the board, one at a time - **None**, **divMMC** (48K, 128K, +2, +2A, +3, the Pentagons) or **Z-Controller** (the Pentagons, the Scorpions and the ZXM-Phoenix, see [Z-Controller](sd-hdd.md#z-controller)). The divMMC's RAM, EEPROM jumper and firmware are in its window (see [divMMC](divmmc.md)); while it is on, the row reads **SD card (!)** and the floppy and hard disk controllers are out of the machine |
 | | **Cartridge** | 48K and ALF only: the cartridge in use |
-| **Input** | **Joystick 1** | **None**, **Kempston 5-bit**, **Kempston 8-bit**; not 8-bit on the Scorpion ZS 256 and Turbo+; the ALF's cannot be changed (see [Joysticks](input.md#joysticks)) |
-| | **Joystick 2** | **None**, **Kempston 5-bit (port 55)**, **Kempston 8-bit (port 55)**; not on the Profi and ZXM-Phoenix, and the ALF's cannot be changed |
+| **Input** | **Joystick** | **Joystick 1** while **Joystick 2** is shown: **None**, **Kempston 5-bit**, **Kempston 8-bit**, **Fuller (port 127)**; not 8-bit on the Scorpion ZS 256 and Turbo+; Fuller on the 48K, 128K, +2, +2A and +3 only; the ALF's cannot be changed (see [Joysticks](input.md#joysticks)) |
+| | **Joystick 2** | shown while the first is a Kempston: **None**, **Kempston 5-bit (port 55)**, **Kempston 8-bit (port 55)**, **Fuller (port 127)** on the machines that take it; not on the Profi, ZXM-Phoenix and ALF |
 | | **Mouse** | **None** or **Kempston mouse**; sensitivity and wheel in its window (see [Mouse](input.md#mouse)) |
 | | **PC keyboard** | ATM Turbo 2+ and ZX Evolution only: which scan codes the machine gets (see [Machines with a keyboard of their own](input.md#machines-with-a-keyboard-of-their-own)) |
 | **Sound** | **Board filter** | the **Sound** page's, the board's own - what it put between the beeper and your ears - or any filter, for this machine only (see [Board filter](#board-filter)) |
-| | **PSG** | the AY/YM chips, from **None** to **x3 - ZX Next**; chip, clock and stereo in its window (see [PSG](#psg)) |
+| | **PSG** | the AY/YM chips, from **None** to **x3 - ZX Next**, and **Fuller Box** on the 48K; chip, clock and stereo in its window (see [PSG](#psg)) |
 | | **DAC** | **None**, **Covox only**, **Soundrive 1.05 mode 1** or **mode 2** |
 | | **General Sound** | **None**, **Original** or **NeoGS** (see [General Sound](#general-sound)); its ROM in its window |
 | | **SAA1099** | **Off** or **On** |
@@ -226,6 +226,7 @@ how many of them the machine has:
 | Choice | What you get |
 |---|---|
 | **None** | no sound chip |
+| **Fuller Box** | on the 48K only: the sound chip of the Fuller Box, a 1983 interface, for games that play through it |
 | **x1 - AY/YM** | one chip, three voices - the 128K machines and most clones |
 | **x2 - TurboSound** | two chips, six voices, for music written for TurboSound |
 | **x2 - TurboSound FM** | two YM2203 chips: TurboSound with FM synthesis, for music written for TurboSound FM |
@@ -233,6 +234,15 @@ how many of them the machine has:
 
 A program written for one chip plays on the first chip of two or three, and sounds the
 same.
+
+```{index} Fuller Box
+```
+
+The **Fuller Box** has its AY on ports of its own, 63 and 95. Programs written for the 128K's sound
+chip are silent with it unless they know the Box too: for those, pick **x1 - AY/YM**. When you
+pick **Fuller Box**, the **Fuller** joystick is switched on as well, as **Joystick** or, beside a
+Kempston, as **Joystick 2**; a Kempston on port 55 stays. If you do not want the joystick, set it
+back to **None**.
 
 ```{index} Machine: PSG, AY-3-8910, YM2149, YM2203, PSG; clock, PSG; stereo
 ```
@@ -244,12 +254,13 @@ The {icon}`settings` gear opens **Machine: PSG**:
 
 - **Chip** - **AY-3-8910** or **YM2149**. The two sound alike, but the YM2149 plays volume
   envelopes in finer steps. **YM2203** is the chip of TurboSound FM. Choosing
-  **x2 - TurboSound FM** sets it, and then the list is grayed out.
+  **x2 - TurboSound FM** sets it, and then the list is grayed out. With **Fuller Box** it
+  is always the AY-3-8910.
 - **Clock** - the chip's clock in MHz, which sets the pitch. **Auto** is half the
-  machine's base CPU clock, as the boards divide it, and the list shows the resulting
-  value. **1.773447** is the clock of the ZX Spectrum 128, +2 and +3, and **1.75** is the
-  clock of most clones. Music written for one of them sounds a little out of tune on the
-  other. You can also type a clock of your own.
+  machine's base CPU clock, as the boards divide it, or the Fuller Box's own **1.63819**, and
+  the list shows the resulting value. **1.773447** is the clock of the ZX Spectrum 128, +2 and
+  +3, and **1.75** is the clock of most clones. Music written for one of them sounds a little
+  out of tune on the other. You can also type a clock of your own.
 - **Stereo** - the order of the three voices from left to right for this machine. The
   first choice, the default, is the **PSG stereo** of the **Sound** page -
   **Global setting (ABC)**, or, with **By machine** there,

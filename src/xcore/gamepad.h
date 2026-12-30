@@ -63,6 +63,7 @@ typedef struct xJoyMapEntry {
 enum {
 	GPS_KEMPSTON = 0,	// Fire 2..4 too when the machine's Kempston has them
 	GPS_KEMPSTON2,		// port 55; the Next's right connector
+	GPS_FULLER,		// port 127
 	GPS_SINCLAIR1,		// Interface 2, keys 6-0
 	GPS_SINCLAIR2,		// Interface 2, keys 1-5
 	GPS_CURSOR,		// keys 5-8 and 0
@@ -117,6 +118,7 @@ const char* pad_scheme_key(int);		// config word
 const char* pad_scheme_name(int);		// what the gui says
 bool pad_scheme_kempston(int);			// the first Kempston or the second
 bool pad_joy2_on();				// the running machine has a second Kempston
+bool pad_scheme_on(int);			// the running machine has it: a second Kempston, a Fuller
 int pad_scheme_kind(int);			// the joystick: both Kempstons are one, both QAOPs too
 const char* pad_kbd_key(int);			// GPK_* as config.conf has it, "" for none
 int pad_kbd_find(const QString&);		// GPK_NONE if the word is not one
@@ -232,7 +234,7 @@ class xGamepad : public QObject {
 		int mapSize();
 		xJoyMapEntry mapItem(int);
 		QStringList whatDoes(int, int, int);	// targets of one input, for the gui
-		bool drives(int);		// XJ_KEMPSTON or XJ_KEMPSTON2: plays it
+		bool drives(int);		// XJ_KEMPSTON, XJ_KEMPSTON2 or XJ_FULLER: plays it
 		bool presses(int dev, int dir);		// a binding held now presses this JMAP_* target
 		bool bindsKey(int);
 		QList<xJoyMapEntry> dropHeld();		// let go of everything held: the releases

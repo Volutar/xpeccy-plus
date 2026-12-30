@@ -26,6 +26,18 @@ void joyRelease(Joystick* joy, int mask) {
 	joy->state &= ~mask;
 }
 
+// the Fuller's F111RLDU, 0 for a contact made
+static const struct {int xj; int bit;} fullerBit[5] = {
+	{XJ_UP, 0x01}, {XJ_DOWN, 0x02}, {XJ_LEFT, 0x04}, {XJ_RIGHT, 0x08}, {XJ_FIRE, 0x80}
+};
+
+int joy_fuller(int val) {
+	int res = 0;
+	for (int i = 0; i < 5; i++)
+		if (!(val & fullerBit[i].bit)) res |= fullerBit[i].xj;
+	return res;
+}
+
 unsigned char joyInput(Joystick* joy) {
 	unsigned char res = 0xff;
 	joy->used = 1;
@@ -34,6 +46,10 @@ unsigned char joyInput(Joystick* joy) {
 		case XJ_KEMPSTON2:
 			// the interface pulls d5..d7 low: idle reads 0, as its manual says
 			res = joy->state & joy_lines(joy);
+			break;
+		case XJ_FULLER:
+			for (int i = 0; i < 5; i++)
+				if (joy->state & fullerBit[i].xj) res &= ~fullerBit[i].bit;
 			break;
 	}
 	return res;

@@ -280,6 +280,9 @@ parts the guest lacks.
   name opens nothing but a keymap of that plain name. The ROMs' names (`<slot>=<offset>:<file
   name>`, the offset in bytes, no folders) are never opened: they say where to look first and
   what is missing.
+  With the Fuller Box's chip (`psg.type=fuller`, a `psg.count` over 0) `input.joy` has a third
+  word, `fuller-box`, which nothing reads: builds up to 2026.12.1 pass over a chip they do not
+  know, but refuse the joystick.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,

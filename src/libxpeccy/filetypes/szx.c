@@ -62,9 +62,11 @@ enum {
 
 #define SZK_ISSUE2	1		// KEYB
 #define SZJ_KEMPSTON	0		// JOY, KEYB
+#define SZJ_FULLER	1
 #define SZJ_NONE	8
 #define SZM_MOUSE_KEMPSTON	2	// AMXM
-#define SZY_128AY	2		// AY
+#define SZY_FULLER	1		// AY, on a 48K
+#define SZY_128AY	2
 #define SZI_ENABLED	1		// IF1
 #define SZF_MF_DISABLED	0x10		// MFCE
 
@@ -309,6 +311,7 @@ typedef struct {
 	int fe;
 	int paged;		// TR-DOS paged in (B128)
 	int gotram;
+	int aymute;		// the AY is on other ports than this machine's
 	int gotcpu;
 } szxLoad;
 
@@ -406,13 +409,20 @@ static void szx_rd_ay(Computer* comp, szxLoad* ld, const unsigned char* p, size_
 	aymChip* ay = comp->ts->chipA;
 	int i;
 	if (n < 18) return;
+	const int is48 = szx_is48(ld->mid);
+	const int fuller = is48 && (p[0] & SZY_FULLER);
+	const int ay128 = !is48 || (p[0] & SZY_128AY);
+	const int box = (comp->ts->type == TS_FULLER);
+	if (fuller) {
+		if (!box) szx_note(SZN_FULLER);
+	} else if (ay128 && (box || (ay->type == SND_NONE))) {
+		szx_note(SZN_AY);
+	}
 	if (ay->type == SND_NONE) {
 		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has an AY, this machine has none");
-		// a 48K writes the block for a Fuller box too, which is no AY of ours
-		if (!szx_is48(ld->mid) || (p[0] & SZY_128AY))
-			szx_note(SZN_AY);
 		return;
 	}
+	ld->aymute = box ? !fuller : (fuller && !ay128);
 	comp->ts->curChip = ay;
 	for (i = 0; i < 16; i++)
 		ay_poke_reg(ay, i, p[2 + i]);
@@ -649,6 +659,8 @@ static void szx_rd_joy(Computer* comp, const unsigned char* p, size_t n) {
 	if (n < 6) return;
 	if (((p[4] == SZJ_KEMPSTON) || (p[5] == SZJ_KEMPSTON)) && (comp->joy->type != XJ_KEMPSTON))
 		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has a Kempston joystick, this machine has none");
+	if (((p[4] == SZJ_FULLER) || (p[5] == SZJ_FULLER)) && (comp->joyb->type != XJ_FULLER))
+		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has a Fuller joystick, this machine has none");
 }
 
 static void szx_rd_amxm(Computer* comp, const unsigned char* p, size_t n) {
@@ -885,6 +897,8 @@ int loadSZX_buf(Computer* comp, const unsigned char* buf, size_t len) {
 
 	if (!ext || !szx_ext_load(comp, ext, extlen))
 		comp_set_frame_tick(comp, ld.tick);
+	// its program cannot reach this chip to end a note
+	if (ld.aymute) for (int i = 8; i < 11; i++) ay_poke_reg(comp->ts->chipA, i, 0);
 	return ERR_OK;
 }
 
@@ -1037,7 +1051,8 @@ static void szx_wr_ramp(szxBuf* b, szxBuf* d, Computer* comp, int page) {
 static void szx_wr_ay(szxBuf* b, szxBuf* d, Computer* comp, int mid) {
 	aymChip* ay = comp->ts->chipA;
 	int i;
-	sb_byte(d, szx_is48(mid) ? 2 : 0);	// on a 48K it is a Melodik: the 128's ports
+	// on a 48K a Melodik, with the 128's ports, or the Fuller Box
+	sb_byte(d, !szx_is48(mid) ? 0 : (comp->ts->type == TS_FULLER) ? SZY_FULLER : SZY_128AY);
 	sb_byte(d, ay->curReg);			// past 15 the chip is not selected
 	for (i = 0; i < 16; i++)
 		sb_byte(d, ay->reg[i]);
@@ -1190,10 +1205,12 @@ int szx_build(Computer* comp, szxBuf* out) {
 	szx_wr_crtr(&b, &d, comp);
 	szx_wr_z80r(&b, &d, comp, comp_get_frame_tick(comp));
 	szx_wr_spcr(&b, &d, comp, mid);
-	// the joystick on the first player and the keyboard as it is wired
+	// the players' joysticks (the format has none on #37) and the keyboard as it is wired
+	int kemp = (comp->joy->type == XJ_KEMPSTON);
+	int joyb = (comp->joyb->type == XJ_FULLER) ? SZJ_FULLER : SZJ_NONE;
 	sb_dword(&d, 0);
-	sb_byte(&d, (comp->joy->type == XJ_KEMPSTON) ? SZJ_KEMPSTON : SZJ_NONE);
-	sb_byte(&d, SZJ_NONE);
+	sb_byte(&d, kemp ? SZJ_KEMPSTON : joyb);	// the Fuller alone is the first player's
+	sb_byte(&d, kemp ? joyb : SZJ_NONE);
 	sb_block(&b, BID('J','O','Y',0), &d);
 	sb_dword(&d, (szx_is48(mid) && (comp->earback == EAR_ISSUE2)) ? SZK_ISSUE2 : 0);
 	sb_byte(&d, SZJ_NONE);

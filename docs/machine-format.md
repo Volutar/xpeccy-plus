@@ -90,8 +90,8 @@ is skipped without a word.
 | key | value | |
 |---|---|---|
 | `psg.count` | 0..3 | AY/YM chips (TurboSound) |
-| `psg.type` | `none` `ay` `ym` `ym2203` | |
-| `psg.frq` | MHz | an AY's clock, absent or 0 is Auto: half the CPU's `cpu.frq`; a `ym2203` runs at twice it |
+| `psg.type` | `none` `ay` `ym` `ym2203` `fuller` | `fuller` is the Fuller Box: one AY on `#3F` and `#5F`, not on `#FFFD` and `#BFFD`, for a `psg.count` of 1 or more; on the 48K only, an `ay` elsewhere |
+| `psg.frq` | MHz | an AY's clock, absent or 0 is Auto: half the CPU's `cpu.frq`, 1.63819 for a `fuller`; a `ym2203` runs at twice it |
 | `psg.stereo` | `mono` `abc` `acb` `bac` `bca` `cab` `cba` | the board's layout, its spec: heard while the machine's `psg.layout` or, with none, config.conf's `[SOUND]` one is `spec` / `machine` (the default) |
 | `soundrive` | `none` `covox` `soundrive1` `soundrive2` | |
 | `gs` | yes/no | General Sound |
@@ -116,7 +116,7 @@ is skipped without a word.
 |---|---|---|
 | `mouse` | yes/no | Kempston mouse |
 | `mouse.wheel` | yes/no | |
-| `joy` | `none` `kempston` `kempston8`, then `kempston2`, `kempston2-8` or nothing | what answers on `#1F`: nothing (the port reads the floating bus), a Kempston joystick, or one with the extra buttons on d5..d7. The older `joy.buttons = yes` still reads as `kempston8`. A second word, `kempston2`, is a second Kempston, on `#37` with one fire button, and `kempston2-8` one with the extra buttons on d5..d7: `joy = kempston kempston2`, `joy = none kempston2-8`. Not on the ZXM-Phoenix, the Profi, the ALF and the Next |
+| `joy` | `none` `kempston` `kempston8`, then `kempston2`, `kempston2-8`, `fuller` or nothing | what answers on `#1F`: nothing (the port reads the floating bus), a Kempston joystick, or one with the extra buttons on d5..d7. The older `joy.buttons = yes` still reads as `kempston8`. A second word, `kempston2`, is a second Kempston, on `#37` with one fire button, and `kempston2-8` one with the extra buttons on d5..d7: `joy = kempston kempston2`; only beside a first Kempston, and not on the ZXM-Phoenix, the Profi, the ALF and the Next. `fuller` is a Fuller joystick, on `#7F`: `joy = kempston fuller`, or the only one, `joy = none fuller`; only the 48K, 128K, +2, +2A and +3 can have it |
 | `kbd.scantab` | `none` `xt` `at` `ps2` | which PC keys the machine's keys sit on; `none` leaves the keyboard core's own type |
 | `kbd.ghost` | `no` `yes` `plus3` | how the key matrix is wired, for ghosting (Options > Input > Keyboard), `no` if absent: `no` for a keyboard behind a controller, which reads each key alone; `yes` for the 8x5 matrix with no diode per key; `plus3` for the +2A/+3's, with the wires that join two half-rows and the joystick sockets' COM wires |
 | `joy.sinclair` | `bus` `matrix` | where the Sinclair joysticks of a gamepad press their keys, `bus` if absent: `bus` as Interface 2 does, beside the matrix, so they never ghost; `matrix` into it, as the +2A/+3's sockets and the Pentagon 1024 SL's do |

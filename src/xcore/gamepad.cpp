@@ -454,7 +454,8 @@ static const struct {
 	const char* role[PR_JOY];	// what each joystick row presses
 } schTab[GPS_COUNT] = {
 	{"kempston", "Kempston", {"JU", "JD", "JL", "JR", "JF", "J2", "J3", "J4", "JX", "JY", "JZ", "JM"}},
-	{"kempston2", "Kempston 2 (port 55)", {"BU", "BD", "BL", "BR", "BF", "B2", "B3", "B4", "BX", "BY", "BZ", "BM"}},
+	{"kempston2", "Kempston (port 55)", {"BU", "BD", "BL", "BR", "BF", "B2", "B3", "B4", "BX", "BY", "BZ", "BM"}},
+	{"fuller", "Fuller", {"BU", "BD", "BL", "BR", "BF"}},
 	{"sinclair1", "Sinclair / Interface II", {"Z9", "Z8", "Z6", "Z7", "Z0"}},
 	{"sinclair2", "Sinclair port 2 (left)", {"Z4", "Z3", "Z1", "Z2", "Z5"}},
 	{"cursor", "Cursor/Protek/AGF", {"Z7", "Z6", "Z5", "Z8", "Z0"}},
@@ -512,6 +513,11 @@ bool pad_scheme_kempston(int s) {
 // the second Kempston: the Next and the ALF have it built in, others when switched on in Options
 bool pad_joy2_on() {
 	return pad_next() || (conf.zx && ((conf.zx->hw->id == HW_ALF) || (conf.zx->joyb->type == XJ_KEMPSTON2)));
+}
+
+bool pad_scheme_on(int s) {
+	if (s == GPS_FULLER) return conf.zx && (conf.zx->joyb->type == XJ_FULLER);
+	return (s != GPS_KEMPSTON2) || pad_joy2_on();
 }
 
 const char* pad_scheme_key(int s) {
@@ -688,9 +694,9 @@ void xGamepad::delRow(int i) {
 	rebuild();
 }
 
-// on a machine without the second Kempston its player plays the first
+// on a machine without the second Kempston or the Fuller its player plays the first Kempston
 int xGamepad::scheme() {
-	return ((scm == GPS_KEMPSTON2) && !pad_joy2_on()) ? GPS_KEMPSTON : scm;
+	return pad_scheme_on(scm) ? scm : GPS_KEMPSTON;
 }
 
 int xGamepad::schemePicked() {return scm;}
@@ -904,7 +910,7 @@ QList<xJoyMapEntry> xGamepad::defInputs(int i, bool keys) {
 	const char** face = asController() ? faceCtrl : faceRaw;
 	if (i < PR_FIRE) {
 		res.append(padAlias(i));
-	} else if (pad_scheme_kempston(scm) && pad_next()) {
+	} else if (pad_scheme_kempston(scheme()) && pad_next()) {
 		const char* src = (asController() ? nextCtrl[lay] : nextRaw)[i - PR_FIRE];
 		if (src) {
 			foreach(const QString& s, QString(src).split(' ')) res.append(padSrc(s.toUtf8().data()));
@@ -1039,11 +1045,11 @@ QString xGamepad::inputsName(const QList<xJoyMapEntry>& lst, int lay) {
 	return res.join(", ");
 }
 
-// "Up" on the Kempston, "Up (Q)" where it is a key; an extra row by what it presses
+// "Up" on the Kempston and the Fuller, "Up (Q)" where it is a key; an extra row by what it presses
 QString xGamepad::rowName(int i) {
 	if ((i < 0) || (i >= rows.size())) return QString();
 	if (i >= PR_JOY) return targetsName(rows[i].tgt);
-	if (pad_scheme_kempston(scheme())) return QString(pad_role_name(i, pad_next()));
+	if (pad_scheme_kempston(scheme()) || (scheme() == GPS_FULLER)) return QString(pad_role_name(i, pad_next()));
 	return QString("%0 (%1)").arg(roleName[i], targetsName(rowTargets(i)));
 }
 
@@ -1215,10 +1221,10 @@ bool xGamepad::drives(int type) {
 	if (!isLive()) return false;
 	const bool next = pad_next();
 	foreach(const xJoyMapEntry& e, map) {
-		if (!next && !(e.dir & 0xff)) continue;		// X Y Z MODE: no Kempston has them
+		if (!next && !(e.dir & ((type == XJ_FULLER) ? 0x1f : 0xff))) continue;	// no Kempston has X Y Z MODE, a Fuller no Fire 2..4 either
 		// the Next's connectors are both its own Kempston
 		if (next ? (type == XJ_KEMPSTON) && ((e.dev == JMAP_JOY) || (e.dev == JMAP_JOYB))
-			: (e.dev == ((type == XJ_KEMPSTON2) ? JMAP_JOYB : JMAP_JOY))) return true;
+			: (e.dev == ((type == XJ_KEMPSTON) ? JMAP_JOY : JMAP_JOYB))) return true;
 	}
 	return false;
 }
@@ -2245,7 +2251,8 @@ QString xGamepad::getTargetName(const xJoyMapEntry& jent) {
 		case JMAP_VJOY:
 			if (role < PR_JOY) dir = (role < PR_X) ? QString(roleName[role]).toLower() : QString(roleName[role]);
 			if (pad_next() && ((role == PR_FIRE3) || (role == PR_FIRE4))) dir = roleNameNext[role];
-			return QString((jent.dev == JMAP_JOY) ? "Kempston %0" : (jent.dev == JMAP_JOYB) ? (pad_next() ? "Joystick 2 %0" : "Kempston 2 %0")
+			return QString((jent.dev == JMAP_JOY) ? "Kempston %0" : (jent.dev == JMAP_JOYB)
+				? (pad_next() ? "Joystick 2 %0" : pad_scheme_on(GPS_FULLER) ? "Fuller %0" : "Kempston (port 55) %0")
 				: "Joystick %0").arg(dir);
 		case JMAP_MOUSE:
 			for (i = 0; i < sizeof(mouBit) / sizeof(int); i++)

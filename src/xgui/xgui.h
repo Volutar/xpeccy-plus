@@ -235,6 +235,7 @@ class xSheetColumns;
 class xOptSheet {
 	public:
 		QWidget* body;
+		QLabel* note;		// the description of the last field that has one
 		xOptSheet();
 		QGroupBox* group(const QString&, int side = -1, const QString& icon = QString());
 		// the name's label; icon: a 16 px picture where a check box would stand

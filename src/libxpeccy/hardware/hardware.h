@@ -282,6 +282,8 @@ int hw_takes_divmmc(const HardWare*);
 int hw_takes_gluk(const HardWare*);
 int hw_kempston8(const HardWare*);	// the Kempston on #1F can have Fire 2..4 on d5..d7
 int hw_takes_joy2(const HardWare*);	// a second Kempston, on #37, can be fitted
+int hw_takes_fuller(const HardWare*);	// a Fuller joystick, on #7F, can be fitted
+int hw_takes_fuller_box(const HardWare*);	// ...and the Box's AY, on #3F and #5F
 int hw_has_sd(const HardWare*);		// the SD slot (comp->sdc): ZX Evo, TSConf, the Next
 // a Z-Controller can sit on this machine's ZX-BUS (the Pentagons, the Scorpions)
 int hw_takes_zc(const HardWare*);
@@ -312,7 +314,7 @@ void xOutFFFD(Computer*, int, int);
 
 int xIn1F(Computer*, int);
 int zx_in_float(Computer*, int);	// a port nothing answers: the floating bus
-int zx_joy2_at(Computer*, int);		// the second Kempston is fitted and this is its port, #37
+int zx_joy2_at(Computer*, int);		// comp->joyb is fitted and this is its port: #37, or a Fuller's #7F
 int zx_in_joy(Computer*, int);		// #1F: Kempston, or the floating bus without one
 int xInFE(Computer*, int);
 int xInFFFD(Computer*, int);

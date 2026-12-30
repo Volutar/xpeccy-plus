@@ -291,14 +291,18 @@ int loadZ80_f(Computer* comp, FILE* file) {
 		tmp = fgetc(file);			// 36: skip (IF1)
 		tmp = fgetc(file);			// 37: flags
 		hw = z80_hardware(adr > 23, lst, tmp & 0x80);
+		// an AY on other ports than this machine's (b2 and b6: a Fuller Box's): no note left sounding
+		const int mute = ((hw == SNAP_HW_48K) && ((tmp & 0x44) == 0x44)) != (comp->ts->type == TS_FULLER);
 		reg = fgetc(file);			// 38: last out to fffd
 		for (tmp2 = 0; tmp2 < 16; tmp2++) {	// AY regs
 			tmp = fgetc(file);
+			if (mute && (tmp2 > 7) && (tmp2 < 11)) tmp = 0;
 			tsOut(comp->ts, 0xfffd, tmp2);
 			tsOut(comp->ts, 0xbffd, tmp);
 		}
 		comp->flgBDI = 0;
-		comp->hw->out(comp, 0xfffd, reg);
+		if (comp->ts->type == TS_FULLER) tsOut(comp->ts, 0xfffd, reg);
+		else comp->hw->out(comp, 0xfffd, reg);
 
 		if (adr > 23) {
 xlog(XLG_FILE, XLL_DEBUG, ".z80 version 3");
@@ -491,7 +495,7 @@ int saveZ80(Computer* comp, const char* name, int drv) {
 	fputc(hwi->byte, file);			// 34: hardware
 	fputc(comp->p7FFD, file);		// 35: last out to 7ffd
 	fputc(0x00, file);			// 36: no interface 1
-	fputc(psg ? 0x04 : 0x00, file);		// 37: flags (b2: ay in use)
+	fputc(!psg ? 0x00 : (comp->ts->type == TS_FULLER) ? 0x44 : 0x04, file);	// 37: flags (b2: ay in use, b6: the Fuller Box's)
 	fputc(psg ? comp->ts->chipA->curReg : 0, file);		// 38: last out to fffd
 	for (i = 0; i < 16; i++)		// 39: ay registers
 		fputc(psg ? comp->ts->chipA->reg[i] : 0, file);

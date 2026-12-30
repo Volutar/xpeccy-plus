@@ -232,6 +232,16 @@ int hw_takes_joy2(const HardWare* hw) {
 	return 1;
 }
 
+// made for the Sinclair edge connector; most clones have #7F for their own
+int hw_takes_fuller(const HardWare* hw) {
+	return hw && ((hw->id == HW_ZX48) || (hw->id == HW_ZX128) || (hw->id == HW_PLUS2A) || (hw->id == HW_PLUS3));
+}
+
+// the Box itself, with its AY: the later models have one on the board
+int hw_takes_fuller_box(const HardWare* hw) {
+	return hw && (hw->id == HW_ZX48);
+}
+
 // the Gluk clock: an add-on made for the Pentagon, on the P1024's own board; the
 // Phoenix's multicard keeps one on the same ports
 int hw_takes_gluk(const HardWare* hw) {

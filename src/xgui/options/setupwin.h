@@ -280,7 +280,13 @@ class SetupWin : public QDialog {
 		QToolButton* dosRomBtn;
 		QComboBox* joyBox;
 		QComboBox* joy2Box;
-		int joyShown[2];	// the machine's as last seen here: a row still at it was not touched
+		QLabel* joyLabel;
+		QLabel* labPsgAuto;
+		int boxChip = -1;	// the Fuller Box is picked: the PSG's chip before it
+		bool boxOn = false;	// ...and Joystick 1 and 2 before it and as it set them
+		int boxJoyWas[2] = {0, 0}, boxJoyPut[2] = {0, 0};
+		QList<QWidget*> joy2Row;
+		int joyShown[2] = {0, 0};	// the machine's as last seen here: a row still at it was not touched
 		QComboBox* mouseBox;
 		QLabel* tapeSum;
 		QLabel* sdSum;
@@ -416,6 +422,9 @@ class SetupWin : public QDialog {
 
 		void padSummary();
 		void joyRows(bool all);
+		void boxJoyNote();
+		void boxJoyPick();
+		void showJoy2Row();
 
 
 

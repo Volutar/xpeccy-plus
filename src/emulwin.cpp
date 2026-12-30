@@ -6284,11 +6284,12 @@ void MainWin::watchClock() {
 // A pad set to drive the first Kempston switches it on, whatever brought that about:
 // the pad plugged in, its scheme picked, or a machine switched to.
 void MainWin::watchPads() {
-	// Fire 2..4 come and go with an 8-button Kempston, X Y Z MODE with the Next, Kempston 2 with
-	// the machine's Joystick 2: a machine switch, Options
+	// What a player can have goes by the machine's joysticks: Fire 2..4 by an 8-bit Kempston, X Y Z
+	// MODE by the Next, port 55 and Fuller by one fitted. A machine switch or Options changes them
 	int k8 = pad_next() ? 2 : (conf.zx->joy->type == XJ_KEMPSTON) && conf.zx->joy->extbuttons;
 	if (!pad_joy2_on()) k8 |= 4;
 	if ((conf.zx->joyb->type == XJ_KEMPSTON2) && conf.zx->joyb->extbuttons) k8 |= 8;
+	if (pad_scheme_on(GPS_FULLER)) k8 |= 16;
 	if (k8 != padK8) {
 		padK8 = k8;
 		conf.gpctrl->gpada->rebuild();
@@ -6385,7 +6386,7 @@ void MainWin::fillPadMenu() {
 		padSaid(0, what, name);
 	};
 	for (int s = 0; s < GPS_COUNT; s++) {
-		if ((s == GPS_KEMPSTON2) && !pad_joy2_on()) continue;
+		if (!pad_scheme_on(s)) continue;
 		QAction* act = padMenu->addAction(gp->schemeName(s), this, [gp, s, done]() {
 			if (gp->schemePicked() == s) return;
 			gp->setScheme(s);

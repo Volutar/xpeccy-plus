@@ -34,7 +34,7 @@ static void iosd_host(Computer* comp, InState* st) {
 		st->joyLive = 1;
 		st->joy = joy->state & joy_lines(joy);
 	}
-	if (comp->joyb->type == XJ_KEMPSTON2) {
+	if (comp->joyb->type != XJ_NONE) {
 		st->joyLive = 1;
 		if (!st->joy) st->joy = comp->joyb->state & joy_lines(comp->joyb);	// one is drawn, as in iview_state()
 	}

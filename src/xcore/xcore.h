@@ -985,11 +985,15 @@ enum {
 	MAC_JOY_KEMPSTON8	// with the extra buttons on d5..d7
 };
 
+// psg.type past SND_*: one AY as the Fuller Box has it
+enum {MAC_PSG_FULLER = 0x100};
+
 // the second joystick
 enum {
 	MAC_JOY2_NONE = 0,
 	MAC_JOY2_KEMPSTON,	// on #37
-	MAC_JOY2_KEMPSTON8	// with the extra buttons on d5..d7
+	MAC_JOY2_KEMPSTON8,	// with the extra buttons on d5..d7
+	MAC_JOY2_FULLER		// on #7F; beside a first joystick or the only one
 };
 void xm_joy_set(Computer*, int joy, int joy2);	// what the board has no place for is left out
 int xm_joy_of(Computer*);
@@ -1090,7 +1094,7 @@ typedef struct {
 	int brdmin;			// VID_BRD_*: the frame its own screen modes fill
 	unsigned brdany:1;		// ...smaller sizes can be picked too, the user's choice
 	int psgCount;
-	int psgType;			// SND_*
+	int psgType;			// SND_*, MAC_PSG_FULLER
 	double psgFrq;			// MHz, 0 = the chip type's own clock
 	int psgStereo;			// AY_*
 	xSndPicks snd;			// the user's own sound picks for it, SND_GLOBAL where none
