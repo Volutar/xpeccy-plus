@@ -1,0 +1,8 @@
+{
+  "steps": [
+    ["run", "run-action key.slideshow"],
+    ["wait", 1500],
+    ["run", "activate-window Slide Show"],
+    ["wait", 1500]
+  ]
+}

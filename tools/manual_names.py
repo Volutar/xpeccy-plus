@@ -18,7 +18,7 @@ GROUPS = {
     "video": "Picture", "time": "Time", "window": "Windows", "osd": "Signs over the picture",
     "watches": "Watches",
     "shot": "Screenshots", "rec": "Video recording", "sound": "Sound", "tape": "Tapes",
-    "disk": "Disks", "media": "Disk and tape files", "library": "Online Library", "cheats": "Cheats", "folder": "Folders used as disks", "saves": "Saves",
+    "disk": "Disks", "media": "Disk and tape files", "library": "Online Library", "slideshow": "Slide show", "cheats": "Cheats", "folder": "Folders used as disks", "saves": "Saves",
     "input": "Keyboard, mouse and gamepads", "keywin": "Virtual keyboard",
     "debugger": "Debugger", "app": "Application", "netplay": "Netplay", "log": "Event log",
 }
