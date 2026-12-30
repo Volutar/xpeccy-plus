@@ -1477,8 +1477,8 @@ void sndAutoTick(long long nowNs) {
 	sndLowMark = SND_LOW_NONE;
 	sndUnderruns = 0;
 	// the audio thread only counts; the line is put together here, on the
-	// emulation thread and maybe in a frame of it (pacing_frame_end): once a
-	// window at most, and the ring plays on meanwhile
+	// emulation thread and maybe in a frame of it (pacing_frame_end): once per
+	// measuring window at most, and the ring plays on meanwhile
 	if (under > 0) {
 		// low went below zero to get here, so put the block back to say what
 		// the ring actually held

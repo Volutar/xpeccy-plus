@@ -192,14 +192,15 @@ void pacing_wait(long long toFrameNs) {
 	// told the same twice, the machine stands (rewind, the file menu): no frame of its own is coming
 	const bool runs = (toFrameNs >= 0) && (toFrameNs != paceToFrame);
 	paceToFrame = toFrameNs;
-	if (runs && (conf.snd.need > 0)) {
-		// the cycle was cut short for a thread that wanted the lock: the rest is due now
+	if ((toFrameNs >= 0) && (conf.snd.need > 0)) {
+		// due now: the cycle was cut short for a thread that wanted the lock, or a vblank
+		// came just after it
 		till = 0;
 	} else if (runs && !paceFull && clock_paces()) {
 		// + 2: one sample to pass the frame's end, one for the part of a sample the machine is into
-		long long n = (long long)(toFrameNs / sndNsPerOutSample()) + 2 - conf.snd.need;
+		long long n = (long long)(toFrameNs / sndNsPerOutSample()) + 2;
 		qint64 due = paceLastNs - paceRemainderNs + n * 1000000000LL / conf.snd.rate;
-		if ((n > 0) && (due < till + PACE_JOIN_NS)) till = due;
+		if (due < till + PACE_JOIN_NS) till = due;
 	}
 	nap->until(till);
 	pace_hand_out();

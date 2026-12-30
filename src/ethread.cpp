@@ -1364,7 +1364,7 @@ void xThread::rzx_begin(Computer* comp) {
 
 void xThread::run() {
 	Computer* comp;
-	pacing_restart();		// the window came up meanwhile: pacingInit() is long past
+	pacing_restart();		// nothing owed for the time since pacingInit()
 	int pauseEnds = pause_ends();
 	static xThread* self;
 	self = this;
