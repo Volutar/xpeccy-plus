@@ -1364,7 +1364,7 @@ void xThread::rzx_begin(Computer* comp) {
 
 void xThread::run() {
 	Computer* comp;
-	conf.snd.need = 0;		// reset sound buffer
+	pacing_restart();		// the program's start took a while
 	static xThread* self;
 	self = this;
 	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
@@ -1383,6 +1383,8 @@ void xThread::run() {
 				if (!conf.emu.pause) toFrame = vid_frame_left(comp->vid);
 			} else if (conf.emu.pause) {
 				np_sync_idle();
+			} else {
+				pacing_restart();	// nor is a session's hold, a state loaded in it
 			}
 		}
 		emu_unlock();

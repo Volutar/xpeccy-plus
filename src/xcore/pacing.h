@@ -60,6 +60,7 @@ void pacingClose();	// the emulation thread has ended
 // toFrameNs of its time from here (-1: not known), and hands the samples out
 void pacing_wait(long long toFrameNs);
 void pacing_run_on();		// fast mode's: no wait
+void pacing_restart();		// the time up to now is not to be made up for
 void pacing_frame_end();	// mid-run: a computer that falls behind is told how far (Frame skip)
 // any thread: the wait is over
 void pacing_wake();

@@ -196,6 +196,13 @@ void pacing_wait(long long toFrameNs) {
 	pace_hand_out();
 }
 
+void pacing_restart() {
+	conf.snd.need = 0;
+	paceLastNs = paceClock.nsecsElapsed();
+	paceRemainderNs = 0;
+	paceFull = false;
+}
+
 void pacing_run_on() {
 	pace_hand_out();
 }
