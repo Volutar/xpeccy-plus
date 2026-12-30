@@ -31,9 +31,10 @@ picture standing still would creep by a dot every few seconds.
 ## What sets the pace
 
 The computer's clock sets the machine's pace. Every 2 ms the emulation is given the time that
-has passed, as a number of sound samples to make, and it runs until it has made them. The
-sound card's own clock is not used for this, because the card asks for sound only every 10 to
-20 ms, which is too coarse to pace frames by.
+has passed, as a number of sound samples to make, and it runs until it has made them. Then it
+waits for the next step, or for the end of the machine's frame if that comes first, so frames
+come at even intervals. The sound card's own clock is not used for this, because the card asks
+for sound only every 10 to 20 ms, which is too coarse to pace frames by.
 
 The two clocks - the computer's and the sound card's - never quite agree. If nothing were done,
 the sound waiting to be played would slowly run out (a click) or pile up (more delay). So
