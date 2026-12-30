@@ -92,8 +92,8 @@ ULA+ palette, it takes the border color nearest to that.
 While the picture is shown, you can take screenshots, change the size or the volume, go
 fullscreen or switch the shader. An SCR or Hobeta screenshot saves the screen shown, but not a
 picture that the ULA cannot show. A hotkey that changes the machine, such as Reset, Open,
-Quick Load, Pause or the Debugger, first ends the picture. A reset or a switch to another
-machine ends it too.
+Quick Load, Pause or the Debugger, first ends the picture; as a mouse gesture it does nothing
+over a picture. A reset or a switch to another machine ends it too.
 
 A screen never switches the machine, and it does not count as the game: the window title,
 pads, cheats and saves stay with the game that was in. The screen goes on the **Recent**
@@ -101,7 +101,7 @@ list, but **Reload** still opens the game. The screen shows on every machine, wh
 video mode the machine is in: the picture is drawn as a plain ZX screen, without the
 machine's own modes and layers. A screen cannot be shown while a disk is being read or
 written, and a message says so. A screen named on the command line shows before the
-machine starts, and the machine starts after you press a key.
+machine starts, and the machine starts when you close the picture.
 
 ## Opening a file
 
@@ -273,8 +273,8 @@ On the right are the program's screens: the loading screen first, then the openi
 game itself. A taller window shows more of them at once. If there are more than fit, click the
 arrows below them or turn the mouse wheel over them. Some programs have no picture at all.
 Double-click a picture that comes from a `.scr` file to show it on the machine's own screen: see
-[Screens](#screens). When you close it with Esc or from the menu, the window comes back as
-you left it. To do without pictures, clear **Show screens**.
+[Screens](#screens). When you close it with Esc or from the right-click menu, the window
+comes back as you left it. To do without pictures, clear **Show screens**.
 
 Press Enter, double-click a row or click **Open**. Xpeccy+ downloads the file and opens it as
 **File > Open** does. A downloaded file stays in the `library` folder of the settings folder, so
@@ -355,7 +355,7 @@ downloaded as they play, up to 100 MB an hour, and are not kept.
 |---|---|---|
 | Right, Left | right, left | the next picture, the one before |
 | Down | down | another tune, if there is music |
-| Space, or the **Pause** hotkey | the first button | pauses the show, or goes on |
+| Space, or the **Pause** hotkey | the first button | pauses the show or resumes it |
 | Enter | | opens the picture's page on ZXArt, where you can vote and comment, and pauses the show |
 | Esc | the second button | ends the show |
 
