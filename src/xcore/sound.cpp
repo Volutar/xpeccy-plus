@@ -1474,8 +1474,8 @@ static void snd_log_setting() {
 }
 
 // Called from the pacer, which hands over its own reading of the clock. The
-// window is measured in time rather than in ticks so that a late or coarse SDL
-// timer cannot stretch it.
+// window is measured in time rather than in steps so that a late one
+// cannot stretch it.
 void sndAutoTick(long long nowNs) {
 	int dropped = sndDropBytes.exchange(0);
 	if (dropped > 0)
@@ -1502,13 +1502,6 @@ void sndAutoTick(long long nowNs) {
 //------------------------
 // Sound output
 //------------------------
-
-#if USEMUTEX
-extern QMutex emutex;
-extern QWaitCondition qwc;
-#else
-extern int sleepy;
-#endif
 
 // NULL
 
@@ -1607,8 +1600,8 @@ void sdlPlayAudio(void*, Uint8* stream, int len) {
 	int want = len;
 	Uint8* out = stream;
 //	printf("len = %i\n",len);
-	// conf.snd.need is no longer filled here - it is filled from a steady
-	// timer in pacing.cpp, so frame making does not run in audio-buffer sized
+	// conf.snd.need is no longer filled here - it is filled from the clock
+	// in pacing.cpp, so frame making does not run in audio-buffer sized
 	// bursts. See pacing.h for why. This callback only plays the ring buffer.
 	int mark = sndDropMark.exchange(-1);
 	if (mark >= 0) {
@@ -1668,13 +1661,6 @@ void sdlPlayAudio(void*, Uint8* stream, int len) {
 		if (left < 0) sndUnderruns++;	// nothing to play: this is the click
 		if (left < sndLowMark) sndLowMark = left;
 	}
-#if USEMUTEX
-	qwc.wakeAll();
-#elif NEW_SMP_METHOD
-	sleepy = conf.snd.need ? 0 : 1;
-#else
-	sleepy = 0;
-#endif
 }
 
 const int sndRateTab[] = {48000, 44100, 0};

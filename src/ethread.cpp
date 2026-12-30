@@ -1,6 +1,5 @@
 // emulation thread (non-GUI)
 
-#include <QWaitCondition>
 #include <QThread>
 #include <QTime>
 #include <algorithm>
@@ -35,13 +34,6 @@
 #include "xcore/watches.h"
 #include "xcore/bootmenu.h"
 #include "libxpeccy/trdosboot.h"
-
-#if USEMUTEX
-QMutex emutex;
-QWaitCondition qwc;
-#else
-int sleepy = 1;
-#endif
 
 // Guards the emulated machine against the GUI thread. The GUI takes it while it
 // switches profile, hardware or romset: those rebuild the machine (and even
@@ -397,11 +389,7 @@ xThread::xThread() {
 
 void xThread::stop() {
 	finish = 1;
-#if USEMUTEX
-	qwc.wakeAll();
-#else
-	sleepy = 0;
-#endif
+	pacing_wake();
 }
 
 // The rom's load has returned with the tape near the end of the block, not in
@@ -1280,6 +1268,7 @@ void xThread::emuCycle(Computer* comp) {
 			comp_media_tick(comp);
 			rewind_frame(comp, &sndNsFixed);
 			rewinding = rewind_active();
+			if (benchStop < 0) pacing_frame_end();
 			fast_picture_frame(comp);
 			brk_trace_flush();
 			serial_frame(comp);
@@ -1380,11 +1369,9 @@ void xThread::run() {
 	self = this;
 	np_replay_frame = [](Computer* c) {return self->npReplayFrame(c);};	// a netplay session's rollbacks
 	do {
-#if !USEMUTEX
-		sleepy = 1;
-#endif
 		emu_lock();
 		comp = conf.zx;
+		long long toFrame = -1;		// the machine's time to its frame's end, once it runs
 		bool npHeld = false;		// a netplay session holds the frames
 		if (comp) {
 			rzx_begin(comp);
@@ -1393,6 +1380,7 @@ void xThread::run() {
 				flate_cycle_begin(paceClockNs());
 				emuCycle(comp);
 				flate_cycle_end(paceClockNs());
+				if (!conf.emu.pause) toFrame = vid_frame_left(comp->vid);
 			} else if (conf.emu.pause) {
 				np_sync_idle();
 			}
@@ -1404,16 +1392,8 @@ void xThread::run() {
 		// sets it again, so it cannot stand for "run on" here
 		bool idle = !conf.emu.fast || conf.emu.pause;
 		if (!idle && !finish && (npHeld || bootmenu_on())) QThread::msleep(1);	// fast mode, held: no spin on the lock
-#if USEMUTEX
-		if (idle && !finish) {
-			emutex.lock();
-			qwc.wait(&emutex);
-			emutex.unlock();
-		}
-#else
-		while (idle && sleepy && !finish)
-			usleep(10);
-#endif
+		if (!idle) pacing_run_on();
+		else if (!finish) pacing_wait(toFrame);
 	} while (!finish);
 	xstate_destroy(raState.state);
 	raState.state = NULL;

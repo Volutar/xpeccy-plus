@@ -31,16 +31,12 @@ class QKeyEvent;
 #include "xexpr.h"
 #include "dbgtext.h"
 
-#ifndef USEMUTEX
-#define USEMUTEX 0
-#endif
-
 #define NEW_SMP_METHOD 1
 // init: smpNeed = 0
 // each sdl_sound_callback smpNeed += (samples needed = bytes/4)
 // each sample in buffer: smpNeed--
 // if (smpNeed == 0) conf.snd.fill = 0 (end of emulation cycle)
-// after emulation cycle: wait for smpNeed!=0 (instead of sleepy)
+// after emulation cycle: wait for the next step (pacing_wait)
 
 #if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
 	#define yDelta angleDelta().y()
@@ -1435,8 +1431,8 @@ struct xConfig {
 		unsigned wavout:1;	// recording to wav, at the output rate
 		unsigned mute:1;	// the speakers only: recordings keep the sound
 		unsigned fill:1;	// 1 while snd buffer not filled, 0 at end of snd buffer
-		// samples the emulation still owes. Filled by the pacer's timer thread
-		// (pacing.cpp), drained by the emulation thread, so it has to be atomic -
+		// samples the emulation still owes. Filled by the pacer - under VSync on
+		// the vblank thread - and drained by the emulation thread, so it has to be atomic -
 		// as a plain int a decrement landing inside an addition wiped it out.
 		std::atomic<int> need;
 		int rate;

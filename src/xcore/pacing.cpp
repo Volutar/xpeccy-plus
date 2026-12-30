@@ -1,23 +1,29 @@
-#include <SDL.h>
+// CreateWaitableTimerEx is Windows Vista's; a 32-bit MinGW defaults below it (Qt 5 needs Windows 7)
+#if defined(_WIN32) && (!defined(_WIN32_WINNT) || (_WIN32_WINNT < 0x0601))
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
+
 #include <QElapsedTimer>
 
 #include <atomic>
+#include <chrono>
 
 #include "pacing.h"
 #include "sound.h"
 #include "xcore.h"
 
-#if USEMUTEX
-#include <QMutex>
-#include <QWaitCondition>
-extern QMutex emutex;
-extern QWaitCondition qwc;
-#else
-extern int sleepy;
+#ifdef _WIN32
+#include <windows.h>
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
 #endif
 
-// wake period in ms, independent of the audio buffer size
-#define PACE_TICK_MS 2
+// the longest wait, independent of the audio buffer size
+#define PACE_STEP_NS	2000000LL
+// a frame that ends this soon after a step takes the step with it
+#define PACE_JOIN_NS	1000000LL
 
 // biggest backlog we let build up, in ms of sound. after a long stall (window
 // drag, profile switch) the emulation should catch up a bit, not sprint
@@ -56,10 +62,13 @@ static double lockOwedNs = 0;		// emulated time handed out, not yet a sample; vb
 static double lockErr = 0;		// the ring's smoothed shortfall, bytes; vblank thread
 static std::atomic<int> lockReset{0};	// the vblank thread starts its sums again
 
-static SDL_TimerID paceTimerId = 0;
 static QElapsedTimer paceClock;
+static paceNap* nap = nullptr;
+// the emulation thread's
 static qint64 paceLastNs = 0;
 static qint64 paceRemainderNs = 0;
+static bool paceFull = false;		// the ring was full: no samples were handed out
+static long long paceToFrame = -1;	// what the last wait was told
 
 // The sound card runs off its own crystal, this clock off the host's, and the
 // two never quite agree - left alone the ring slowly empties (a click) or fills
@@ -81,12 +90,56 @@ static qint64 pace_trim(qint64 dtNs) {
 	return dtNs + dtNs * ppm / 1000000;
 }
 
-static void pace_wake() {
-#if USEMUTEX
-	qwc.wakeAll();
+#ifdef _WIN32
+paceNap::paceNap() {
+	tmr = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+	if (!tmr) tmr = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+	ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+}
+
+paceNap::~paceNap() {
+	if (tmr) CloseHandle(tmr);
+	if (ev) CloseHandle(ev);
+}
+
+void paceNap::wake() {
+	SetEvent(ev);
+}
+
+void paceNap::until(long long ns) {
+	long long left = ns - paceClockNs();
+	if (left <= 0) return;
+	LARGE_INTEGER due;
+	due.QuadPart = -(left / 100);		// relative, in 100 ns
+	HANDLE han[2] = {ev, tmr};
+	if (tmr && SetWaitableTimer(tmr, &due, 0, nullptr, nullptr, FALSE))
+		WaitForMultipleObjects(2, han, FALSE, (DWORD)(left / 1000000) + 50);
+	else
+		WaitForSingleObject(ev, (DWORD)(left / 1000000) + 1);
+}
 #else
-	sleepy = 0;
+paceNap::paceNap() {}
+paceNap::~paceNap() {}
+
+void paceNap::wake() {
+	{
+		std::lock_guard<std::mutex> lock(guard);
+		woken = true;
+	}
+	cond.notify_one();
+}
+
+void paceNap::until(long long ns) {
+	long long left = ns - paceClockNs();
+	if (left <= 0) return;
+	std::unique_lock<std::mutex> lock(guard);
+	cond.wait_for(lock, std::chrono::nanoseconds(left), [this]() {return woken;});
+	woken = false;
+}
 #endif
+
+void pacing_wake() {
+	if (nap) nap->wake();
 }
 
 bool pacing_lock_stalled() {
@@ -94,10 +147,12 @@ bool pacing_lock_stalled() {
 	return (last < 0) || (paceClock.nsecsElapsed() - last > LOCK_STALL_NS);
 }
 
-static Uint32 pace_tick(Uint32 interval, void*) {
+// the time since the last call, as samples to make
+static void pace_hand_out() {
 	qint64 nowNs = paceClock.nsecsElapsed();
 	qint64 dtNs = nowNs - paceLastNs + paceRemainderNs;
 	paceLastNs = nowNs;
+	paceFull = false;
 
 	if (lockN && !pacing_lock_stalled()) {
 		// the vblanks hand the time out (pacing_vblank)
@@ -117,13 +172,36 @@ static Uint32 pace_tick(Uint32 interval, void*) {
 			if (conf.snd.need > maxNeed)
 				conf.snd.need = maxNeed;
 		}
+		paceFull = wait;
 	} else {
 		conf.snd.need = 0;
 		paceRemainderNs = 0;
 	}
 	sndAutoTick(nowNs);
-	pace_wake();
-	return interval;
+}
+
+void pacing_wait(long long toFrameNs) {
+	qint64 till = paceLastNs + PACE_STEP_NS;
+	// Told the same twice, the machine stands (rewind, the file menu): no frame of its own is
+	// coming. Nor is one while the ring takes no more, or by this clock under VSync's lock
+	const bool ends = (toFrameNs >= 0) && (toFrameNs != paceToFrame) && !paceFull && (!lockN || pacing_lock_stalled());
+	paceToFrame = toFrameNs;
+	if (ends) {
+		// up to the sample past the frame's end, and one more: the machine is part of a sample on
+		long long n = (long long)(toFrameNs / sndNsPerOutSample()) + 2 - conf.snd.need;
+		qint64 due = paceLastNs - paceRemainderNs + n * 1000000000LL / conf.snd.rate;
+		if ((n > 0) && (due < till + PACE_JOIN_NS)) till = due;
+	}
+	nap->until(till);
+	pace_hand_out();
+}
+
+void pacing_run_on() {
+	pace_hand_out();
+}
+
+void pacing_frame_end() {
+	if (paceClock.nsecsElapsed() - paceLastNs >= PACE_STEP_NS) pace_hand_out();
 }
 
 void pacing_lock(int n, double speed) {
@@ -202,7 +280,7 @@ void pacing_vblank(long long ns) {
 	int maxNeed = (int)(LOCK_MAX_FRAMES * comp->vid->nsPerFrame / per);
 	conf.snd.need += samples;
 	if (conf.snd.need > maxNeed) conf.snd.need = maxNeed;
-	pace_wake();
+	pacing_wake();
 }
 
 long long paceClockNs() {
@@ -214,12 +292,10 @@ void pacingInit() {
 	xlog_set_clock(paceClockNs);	// only now does it read anything sensible
 	paceLastNs = paceClock.nsecsElapsed();
 	paceRemainderNs = 0;
-	paceTimerId = SDL_AddTimer(PACE_TICK_MS, pace_tick, NULL);
+	nap = new paceNap;
 }
 
 void pacingClose() {
-	if (paceTimerId) {
-		SDL_RemoveTimer(paceTimerId);
-		paceTimerId = 0;
-	}
+	delete nap;
+	nap = nullptr;
 }
