@@ -85,6 +85,16 @@ def pin(top):
     os.utime(top, (PINNED, PINNED))
 
 
+def home_copy(case, image, tmp):
+    """home:copy - the image in a copy of its folder, which the machine may write to."""
+    if ("home", "copy") not in case.opts:
+        return image
+    home = tmp / f"home-{image.parent.name}"
+    shutil.copytree(image.parent, home)
+    pin(home)
+    return home / image.name
+
+
 def set_up(case, corpus, cfg, tmp):
     """Apply a case's options to its fresh config; returns the emulator arguments they add."""
     args, cards = [], []
@@ -213,11 +223,7 @@ def run_case(case, app, corpus, shots, timeout):
             cmd += set_up(case, corpus, cfg, Path(tmp))
         except OSError as e:
             return case, {"error": f"setup: {e}"}, 0.0
-        if ("home", "copy") in case.opts:
-            home = Path(tmp) / f"home-{image.parent.name}"
-            shutil.copytree(image.parent, home)
-            pin(home)
-            image = home / image.name
+        image = home_copy(case, image, Path(tmp))
         if case.how == "auto":
             cmd += ["--autostart", str(image)]
         elif case.how == "open":

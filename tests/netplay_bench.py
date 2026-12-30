@@ -57,6 +57,7 @@ def run(case, app, corpus, extra, timeout, frames):
         cmd = [str(app / R.EXE), "--confdir", str(cfg), "-m", case.machine]
         try:
             cmd += R.set_up(case, corpus, cfg, Path(tmp))
+            image = R.home_copy(case, image, Path(tmp))
         except OSError as e:
             return {"error": f"setup: {e}"}
         if case.how == "auto":
