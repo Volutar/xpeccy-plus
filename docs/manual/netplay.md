@@ -112,11 +112,13 @@ say one a day newer, can still join: both sides say **runs a different build** a
 version, and the light's tooltip says **Another build**. The machines may then drift apart now
 and then; the host's goes to the guest again (a resync), and the status bar says **Back in sync**.
 
-On the ZX Spectrum Next and the ZX Evolution (TSConf), Xpeccy+ 2027.1 and older versions cannot
-play together: the guest drops out after a few seconds.
+Xpeccy+ 2027.1 and older versions cannot play together: the host refuses the guest, and both see why.
+Two later versions may refuse each other on one machine, say the ZX Spectrum Next, and still play on
+another.
 
-While the session lasts, the host's settings for fast tape loading, tape speed and the processor
-clock are used too; yours come back when it ends.
+While the session lasts, the host's settings for fast tape loading, tape speed, the processor
+clock and [disks with no boot file](disks.md#the-boot-file) are used too; yours come back when it
+ends.
 
 The Next's SD card comes over: the card of a program the host opened, System/Next, or the
 host's own card, an image or a folder, up to 256 MB of files (the image itself up to 4 GB). Joining then
@@ -325,6 +327,9 @@ When neither works, the window or the status bar says why:
   with the same build. Update it.
 - **... Their netplay versions differ** - the two versions, both named, talk different
   netplay. Use the same build.
+- **... They cannot play together on ...** - the two versions emulate this machine too differently.
+  Use the same build, or pick another machine.
+- **The host's Xpeccy+ is newer and sends what yours does not know** - update your Xpeccy+.
 - **The host's machine differs: ...** with **It cannot run here: ...** - what differs
   is named, and what is missing here, say **ROM 0 (name) is not in your ROM folder**: copy
   that file into your ROM folder, then join again.

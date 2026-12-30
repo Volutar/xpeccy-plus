@@ -126,8 +126,8 @@ needs a double-sided disk of 80 cylinders.
 This works with the TR-DOS ROMs that come with Xpeccy+. With another version of TR-DOS, a disk
 with no `boot` may not start.
 
-In [netplay](netplay.md) there is no menu: everyone gets the boot file that comes with Xpeccy+,
-whatever these settings are.
+In [netplay](netplay.md) the host's choice and boot file apply to everyone. There is no menu: if the
+host has it on, the host's boot file starts instead.
 
 ## Fast Disk Access
 

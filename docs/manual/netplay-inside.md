@@ -61,7 +61,9 @@ stays at 0.
 
 Which builds play together is decided by what they do, not by their version: each sends a
 number for its netplay and a hash of the code that runs the machine. Another netplay is
-refused; other machine code plays, with a warning on both sides.
+refused; other machine code plays, with a warning on both sides. The guest also sends a hash of
+what the sum of this machine is made of. If the host's is another, the sums would never match, so
+the host refuses the guest on this machine.
 
 The host's machine also goes to everyone when the host changes it outside the game: opens a
 file, resets it, changes the processor clock, sets a poke. While the host pauses, has the Debugger
