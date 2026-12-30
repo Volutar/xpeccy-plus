@@ -25,6 +25,9 @@ LICENSE_LIBERATION -text
 LICENSE_TERMINUS -text
 # FreeType as released, byte for byte (thirdparty/freetype/README.xpeccy.md)
 thirdparty/freetype/** -text
+# libogg and libvorbis the same (thirdparty/vorbis/README.xpeccy.md)
+thirdparty/vorbis/ogg/** -text
+thirdparty/vorbis/vorbis/** -text
 
 # Linux files built from a Windows checkout, where autocrlf would otherwise give
 # them CRLF: bash chokes on the \r, and linuxdeploy reads "Icon=xpeccy-plus\r"
@@ -42,3 +45,4 @@ tools/z80test/LICENSE text eol=lf
 # the .pok reader's test files are about their line ends: CRLF, LF, none at the end
 tests/core/pok/files/*.pok binary
 res/drives/**/*.flac binary
+tests/core/tunes/files/*.ogg binary

@@ -284,6 +284,10 @@ the rules of his own engine. The recordings are decoded with [dr_flac](https://g
 0.13.4 by David Reid, which is in the public domain - see [`LICENSE_DRFLAC`](LICENSE_DRFLAC).
 Its source is in `thirdparty/dr_flac/`.
 
+The slide show's music is decoded with libogg 1.3.6 and libvorbis 1.3.7 by the
+[Xiph.Org Foundation](https://xiph.org), under the 3-clause BSD license - see
+[`LICENSE_VORBIS`](LICENSE_VORBIS). Their sources are in `thirdparty/vorbis/`.
+
 Netplay finds its way between two copies of Xpeccy+ with [libjuice](https://github.com/paullouisageneau/libjuice)
 1.7.6 by Paul-Louis Ageneau, under the Mozilla Public License 2.0 - see
 [`LICENSE_LIBJUICE`](LICENSE_LIBJUICE), and seals its packets with
