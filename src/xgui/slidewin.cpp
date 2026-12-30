@@ -6,6 +6,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QVBoxLayout>
 
 #include "xgui.h"
@@ -28,6 +29,29 @@ static QString slide_num(int num) {
 	return QLocale(QLocale::English).toString(num);
 }
 
+// A year, or "Any": the least value, and what an empty field and a year too early mean
+class xYearBox : public QSpinBox {
+	public:
+		xYearBox() {
+			setRange(SLIDE_OLDEST - 1, QDate::currentDate().year());
+			setSpecialValueText("Any");
+		}
+	protected:
+		// any part of the word may be left while a year is typed, and a digit takes its place
+		QValidator::State validate(QString& text, int& pos) const override {
+			static const QRegularExpression digit("[0-9]"), rest("[^0-9]");
+			if (text.contains(digit) && text.contains(rest)) {
+				text.remove(rest);
+				pos = text.size();
+			}
+			if ((text != specialValueText()) && specialValueText().startsWith(text)) return QValidator::Intermediate;
+			return QSpinBox::validate(text, pos);
+		}
+		void fixup(QString& text) const override {
+			if (text.toInt() < minimum()) text = QString::number(minimum());
+		}
+};
+
 xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	setWindowTitle("Slide Show");
 	setObjectName("slideWin");
@@ -40,10 +64,8 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	sbRating->setSingleStep(0.1);
 	sbRating->setLocale(QLocale::c());
 	auto year = [](const char* name) {
-		QSpinBox* box = new QSpinBox;
+		QSpinBox* box = new xYearBox;
 		box->setObjectName(name);
-		box->setRange(SLIDE_OLDEST - 1, QDate::currentDate().year());
-		box->setSpecialValueText("Any");
 		return box;
 	};
 	sbFrom = year("slideFrom");
@@ -125,6 +147,13 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	connect(sbRating, static_cast<void(QDoubleSpinBox::*)(double)>(&QDoubleSpinBox::valueChanged), this, &xSlideWin::changed);
 	connect(sbFrom, static_cast<void(QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, &xSlideWin::changed);
 	connect(sbTo, static_cast<void(QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, &xSlideWin::changed);
+	// one end takes the other with it
+	connect(sbFrom, static_cast<void(QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, [this](int year) {
+		if ((sbTo->value() >= SLIDE_OLDEST) && (sbTo->value() < year)) sbTo->setValue(year);
+	});
+	connect(sbTo, static_cast<void(QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, [this](int year) {
+		if ((year >= SLIDE_OLDEST) && (sbFrom->value() > year)) sbFrom->setValue(year);
+	});
 	connect(edAuthor, &QLineEdit::textEdited, this, &xSlideWin::typed);
 	connect(edAuthor, &QLineEdit::textChanged, this, [this](const QString& text) {
 		if (text.isEmpty() && author) typed();		// by its clear button
@@ -273,6 +302,8 @@ void xSlideWin::gotCount(const dlStatus& st) {
 }
 
 void xSlideWin::go() {
+	sbFrom->interpretText();	// a year being typed: a click on Start leaves it in the field on macOS
+	sbTo->interpretText();
 	const zxartWant now = want();
 	conf.slides.rating = now.rating;
 	conf.slides.from = now.from;
