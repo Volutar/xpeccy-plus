@@ -3199,6 +3199,7 @@ void SetupWin::buildDevices() {
 	joyBox = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit") << tr("Kempston 8-bit") << tr("Fuller (port 127)"));
 	joyBox->setObjectName("joyBox");	// for the control port
 	devRow(grid, tr("Joystick 1"), joyBox, NULL, NULL);
+	joyLabel = qobject_cast<QLabel*>(grid->itemAtPosition(grid->rowCount() - 1, 0)->widget());
 	joy2Box = devCombo(QStringList() << tr("None") << tr("Kempston 5-bit (port 55)") << tr("Kempston 8-bit (port 55)") << tr("Fuller (port 127)"));
 	joy2Box->setObjectName("joy2Box");	// for the control port
 	btn = devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
@@ -4402,11 +4403,13 @@ void SetupWin::palRestore() {
 	palButtons();
 }
 
-// a second joystick only beside a Kempston, and where the board has a place for one
+// a second joystick only beside a Kempston, and where the board has a place for one;
+// without it the first has no number
 void SetupWin::showJoy2Row() {
 	const int joy = joyBox->currentIndex();
 	const bool on = ((joy == MAC_JOY_KEMPSTON) || (joy == MAC_JOY_KEMPSTON8)) && hw_takes_joy2(conf.zx->hw);
 	foreach(QWidget* w, joy2Row) w->setVisible(on);
+	joyLabel->setText(on ? tr("Joystick 1") : tr("Joystick"));
 }
 
 // the joysticks the machine has; all: rows the user changed too

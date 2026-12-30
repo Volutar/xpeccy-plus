@@ -454,7 +454,7 @@ static const struct {
 	const char* role[PR_JOY];	// what each joystick row presses
 } schTab[GPS_COUNT] = {
 	{"kempston", "Kempston", {"JU", "JD", "JL", "JR", "JF", "J2", "J3", "J4", "JX", "JY", "JZ", "JM"}},
-	{"kempston2", "Kempston 2 (port 55)", {"BU", "BD", "BL", "BR", "BF", "B2", "B3", "B4", "BX", "BY", "BZ", "BM"}},
+	{"kempston2", "Kempston (port 55)", {"BU", "BD", "BL", "BR", "BF", "B2", "B3", "B4", "BX", "BY", "BZ", "BM"}},
 	{"fuller", "Fuller", {"BU", "BD", "BL", "BR", "BF"}},
 	{"sinclair1", "Sinclair / Interface II", {"Z9", "Z8", "Z6", "Z7", "Z0"}},
 	{"sinclair2", "Sinclair port 2 (left)", {"Z4", "Z3", "Z1", "Z2", "Z5"}},
@@ -2252,7 +2252,7 @@ QString xGamepad::getTargetName(const xJoyMapEntry& jent) {
 			if (role < PR_JOY) dir = (role < PR_X) ? QString(roleName[role]).toLower() : QString(roleName[role]);
 			if (pad_next() && ((role == PR_FIRE3) || (role == PR_FIRE4))) dir = roleNameNext[role];
 			return QString((jent.dev == JMAP_JOY) ? "Kempston %0" : (jent.dev == JMAP_JOYB)
-				? (pad_next() ? "Joystick 2 %0" : pad_scheme_on(GPS_FULLER) ? "Fuller %0" : "Kempston 2 %0")
+				? (pad_next() ? "Joystick 2 %0" : pad_scheme_on(GPS_FULLER) ? "Fuller %0" : "Kempston (port 55) %0")
 				: "Joystick %0").arg(dir);
 		case JMAP_MOUSE:
 			for (i = 0; i < sizeof(mouBit) / sizeof(int); i++)

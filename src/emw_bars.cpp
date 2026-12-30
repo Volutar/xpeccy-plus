@@ -1510,7 +1510,7 @@ void MainWin::updateStatus() {
 	};
 	const bool joy1 = (comp->joy->type == XJ_KEMPSTON);
 	const bool joy2 = (comp->joyb->type != XJ_NONE);
-	const char* name2 = (comp->joyb->type == XJ_FULLER) ? "Fuller" : "Kempston 2";
+	const bool fuller = (comp->joyb->type == XJ_FULLER);
 	bool mouse = comp->mouse->enable;
 	bool joyRead = light(sbJoyIcon, joySeen, sbJoyShown, SB_JOY_IDLE);
 	bool mouseRead = light(sbMouseIcon, mouseSeen, sbMouseShown, SB_MOUSE_IDLE);
@@ -1523,10 +1523,11 @@ void MainWin::updateStatus() {
 			if (!second && !(joy1 && gp->drives(XJ_KEMPSTON))) continue;
 			players << QString("Player %0: %1").arg(i + 1)
 				.arg(gp->isKeyboard() ? QString(pad_kbd_name(gp->keyboard())) : gp->padId().title());
-			if (joy1 && second) players.last() += QString(", %0").arg(name2);
+			if (joy1 && second) players.last() += fuller ? ", Fuller" : ", port 55";
 		}
-		const QString both = (comp->joyb->type == XJ_FULLER) ? "Kempston and Fuller joysticks" : "Kempston joysticks";
-		tell(sbJoyIcon, (joy1 && joy2) ? both : QString("%0 joystick").arg(joy2 ? name2 : "Kempston"), joyRead, players);
+		const char* name = (joy1 && joy2) ? (fuller ? "Kempston and Fuller joysticks" : "Kempston joysticks")
+			: fuller ? "Fuller joystick" : "Kempston joystick";
+		tell(sbJoyIcon, name, joyRead, players);
 	}
 	if (mouse) {
 		QStringList grab;
