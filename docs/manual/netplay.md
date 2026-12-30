@@ -153,7 +153,8 @@ the host opens a file, resets or changes the processor clock, the machine goes t
 While the host pauses, has the Debugger, Options or a file window open, or runs at full
 speed (**Fast**, a tape loading fast), the guests are held: their machine stands still with
 the pause sign over the picture, and **Held by the host** says why. It goes on when the
-host's machine comes over again.
+host's machine comes over again. If you join while the host pauses, you see the message too, and
+the host's machine comes when the host goes on.
 
 ### Pausing together
 
