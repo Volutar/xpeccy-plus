@@ -2501,6 +2501,10 @@ void np_sync_set_rule(int slot, const npSlotRule& rule) {
 // guest's pad Sinclair keys as often as not); the mouse is the host's
 static void npl_engine(Computer* comp, int nslots, int local) {
 	npe_start(comp, nslots, local, npl_log, 0, NULL);
+	// every frame is drawn on every side: undrawn, the Next's picture state differs. The frames
+	// a join catches up on do not ask fast_picture_frame()
+	vid_still_end(comp->vid);
+	comp->vid->stillOk = 0;
 	for (int s = 1; s < NP_SLOTS; s++)
 		npTable[s].mouse = 0;
 	npl_table_seen();

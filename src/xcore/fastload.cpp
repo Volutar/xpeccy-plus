@@ -735,7 +735,7 @@ void fast_picture_frame(Computer* comp) {
 	// something may stop the machine mid-frame and look at the picture to the ray,
 	// or writes memory past the machine's own writes (the tape's loaders)
 	vid->stillOk = !fp_watched(comp) && !rewind_active() && !rzx_seeking() && !autostart_busy()
-		&& !fastload_busy() && !comp->tape->on && !np_active();	// undrawn, the Next's picture state differs
+		&& !fastload_busy() && !comp->tape->on && !np_active() && !np_sync_on();	// a session (held too): see npl_engine
 	int drawn = (bufSwaps != fp_swaps);	// the frame that just ended swapped a picture in
 	fp_swaps = bufSwaps;
 	fp_last = drawn;
