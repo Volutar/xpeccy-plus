@@ -308,9 +308,9 @@ is for new programs written for two Kempston joysticks. The Profi and ZXM-Phoeni
 their boards use this port themselves.
 
 **Fuller** is the joystick of the Fuller Box, a 1983 interface: four directions and one fire button.
-Pick it for games that list Fuller among their controls. Only the joystick is there, not the Box's
-sound chip, and some games, such as Crazy Cars 2+, look for the chip and do not find the joystick
-without it.
+Pick it for games that list Fuller among their controls. Some games, such as Crazy Cars 2+, look for
+the Box's sound chip and take the joystick only with it: for those, pick **Fuller Box** for the
+**PSG** on the 48K, which switches the joystick on too (see [PSG](options-machine.md#psg)).
 
 A gamepad can play the second Kempston or the Fuller once you have switched it on here.
 

@@ -227,12 +227,21 @@ how many of them the machine has:
 |---|---|
 | **None** | no sound chip |
 | **x1 - AY/YM** | one chip, three voices - the 128K machines and most clones |
+| **Fuller Box** | on the 48K only: the sound chip of the Fuller Box, a 1983 interface, for games that play through it |
 | **x2 - TurboSound** | two chips, six voices, for music written for TurboSound |
 | **x2 - TurboSound FM** | two YM2203 chips: TurboSound with FM synthesis, for music written for TurboSound FM |
 | **x3 - ZX Next** | three chips, nine voices |
 
 A program written for one chip plays on the first chip of two or three, and sounds the
 same.
+
+```{index} Fuller Box
+```
+
+The **Fuller Box** has its AY on ports of its own, 63 and 95. Programs written for the 128K's sound
+chip are silent with it unless they know the Box too: for those, pick **x1 - AY/YM**. When you pick
+**Fuller Box**, the **Fuller** joystick is switched on as well, as **Joystick** or, beside a Kempston,
+as **Joystick 2**. If you do not want it, change it back before you press **OK** or **Apply**.
 
 ```{index} Machine: PSG, AY-3-8910, YM2149, YM2203, PSG; clock, PSG; stereo
 ```
@@ -244,10 +253,11 @@ The {icon}`settings` gear opens **Machine: PSG**:
 
 - **Chip** - **AY-3-8910** or **YM2149**. The two sound alike, but the YM2149 plays volume
   envelopes in finer steps. **YM2203** is the chip of TurboSound FM. Choosing
-  **x2 - TurboSound FM** sets it, and then the list is grayed out.
+  **x2 - TurboSound FM** sets it, and then the list is grayed out. The Fuller Box has an
+  AY-3-8910 and no other.
 - **Clock** - the chip's clock in MHz, which sets the pitch. **Auto** is half the
-  machine's base CPU clock, as the boards divide it, and the list shows the resulting
-  value. **1.773447** is the clock of the ZX Spectrum 128, +2 and +3, and **1.75** is the
+  machine's base CPU clock, as the boards divide it, or the Fuller Box's own **1.63819**, and
+  the list shows the resulting value. **1.773447** is the clock of the ZX Spectrum 128, +2 and +3, and **1.75** is the
   clock of most clones. Music written for one of them sounds a little out of tune on the
   other. You can also type a clock of your own.
 - **Stereo** - the order of the three voices from left to right for this machine. The
