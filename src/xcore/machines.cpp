@@ -199,22 +199,46 @@ static int mac_snd_of(xMacWord* tab, const std::string& key, const std::string& 
 
 static const char* mac_word_name(xMacWord* tab, int val);
 
+// While set, mac_apply() puts here the first key, or value of a key's words, this build does not
+// know, with no warning (netplay: a machine sent as text)
+struct macLack {
+	std::string at;			// the key being read
+	std::string key, val;		// the first not known, key empty: none
+	std::string meant;		// ...its value here, empty: the key itself is not known
+};
+static thread_local macLack* macLackTo = nullptr;
+
+static void mac_lack(const std::string& val, const char* meant) {
+	if (!macLackTo || !macLackTo->key.empty()) return;
+	macLackTo->key = macLackTo->at;
+	macLackTo->val = val;
+	macLackTo->meant = meant;
+}
+
 // id NULL: no warning for a value not in the table
 static int mac_word(xMacWord* tab, const std::string& val, int def, const char* id) {
 	for (int i = 0; tab[i].name; i++) {
 		if (!strcmp(tab[i].name, val.c_str())) return tab[i].val;
 	}
+	if (id && macLackTo) {
+		mac_lack(val, mac_word_name(tab, def));
+		return def;
+	}
 	if (id) xlog(XLG_CONF, XLL_WARN, "machine %s: unknown value '%s'", id, val.c_str());
 	return def;
 }
 
-// `joy` holds both joysticks in one key, so that an older build in netplay sees a machine
-// unlike its own. No port 55 without port 31
+// no port 55 without port 31
+static void mac_joy_pair(int joy, int* joy2) {
+	if ((joy == MAC_JOY_NONE) && (*joy2 != MAC_JOY2_FULLER)) *joy2 = MAC_JOY2_NONE;
+}
+
+// `joy` holds both joysticks in one key in a file; in netplay's signature the second is `joy2`
 static void mac_joy_read(const std::string& val, int* joy, int* joy2, const char* id) {
 	QStringList w = QString::fromLocal8Bit(val.c_str()).split(' ', X_SkipEmptyParts);
 	*joy = mac_word(joyTab, w.isEmpty() ? val : w.at(0).toStdString(), MAC_JOY_KEMPSTON, id);
 	*joy2 = (w.size() > 1) ? mac_word(joy2Tab, w.at(1).toStdString(), MAC_JOY2_NONE, id) : MAC_JOY2_NONE;
-	if ((*joy == MAC_JOY_NONE) && (*joy2 != MAC_JOY2_FULLER)) *joy2 = MAC_JOY2_NONE;
+	mac_joy_pair(*joy, joy2);
 }
 
 static std::string mac_joy_text(int joy, int joy2) {
@@ -499,6 +523,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 	foreach(const xMacLine& ln, lines) {
 		const std::string& nam = ln.name;
 		const std::string& val = ln.val;
+		if (macLackTo) macLackTo->at = nam;
 		arg.s = val.c_str();
 		arg.b = str2bool(val) ? 1 : 0;
 		arg.i = strtol(arg.s, NULL, 0);
@@ -519,6 +544,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 					if (w == "disk") mac.builtin |= MAC_BI_DISK;
 					else if (w == "ide") mac.builtin |= MAC_BI_IDE;
 					else if (w == "clock") mac.builtin |= MAC_BI_CLOCK;
+					else if (macLackTo) mac_lack(val, "");
 					else xlog(XLG_CONF, XLL_WARN, "machine %s: unknown builtin '%s'", id, w.toLocal8Bit().data());
 				}
 			}
@@ -532,7 +558,9 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "scrp.wait") mac.scrpwait = arg.b;
 			else if (nam == "shadow") mac.shadow = mac_word(shadowTab, val, MAC_SHADOW_NONE, id);
 			else if (nam == "snapshot") mac.snapModel = mac_word(snapTab, val, 0, id);
-			else if (nam != "inherit")	// mac_build's, and it is done with
+			else if (nam == "inherit") {}	// mac_build's, and it is done with
+			else if (macLackTo) mac_lack(val, "");
+			else
 				xlog(XLG_CONF, XLL_WARN, "machine %s: unknown setting '%s'", id, nam.c_str());
 		} else if (ln.sect == "video") {
 			if (nam == "geometry") mac.geometry = val;
@@ -548,6 +576,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "border.any") mac.brdany = arg.b;
 			else if (nam == "ULAplus") mac.ulaplus = arg.b;
 			else if (nam == "DDpal") mac.ddpal = arg.b;
+			else mac_lack(val, "");
 		} else if (ln.sect == "sound") {
 			if (nam == "psg.count") mac.psgCount = toLimits(arg.i, 0, 3);
 			else if (nam == "psg.type") mac.psgType = mac_word(psgTypeTab, val, SND_AY, id);
@@ -561,6 +590,7 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			// the user's picks over Global, in their file only
 			else if (nam == "psg.layout") mac.snd.lay = mac_snd_of(stereoTab, nam, val);
 			else if (nam == "board.filter") mac.snd.board = mac_snd_of(beepTab, nam, val);
+			else mac_lack(val, "");
 		} else if (ln.sect == "storage") {
 			if (nam == "disk") mac.disk = mac_word(diskTab, val, DIF_NONE, id);
 			else if (nam == "ide") mac.ide = mac_word(ideTab, val, IDE_NONE, id);
@@ -574,15 +604,23 @@ static void mac_apply(xMachine& mac, const QList<xMacLine>& lines) {
 			else if (nam == "divmmc.ram") mac.divmmcRam = (arg.i > 128) ? 512 : 128;
 			else if (nam == "divmmc.eeprom") mac.divmmcWr = (val == "writable") ? 1 : 0;
 			else if (nam == "zcontroller") mac.zc = arg.b;
+			else mac_lack(val, "");
 		} else if (ln.sect == "input") {
 			if (nam == "mouse") mac.mouse = arg.b;
 			else if (nam == "mouse.wheel") mac.mouseWheel = arg.b;
 			else if (nam == "joy") mac_joy_read(val, &mac.joy, &mac.joy2, id);
+			else if (nam == "joy2") {	// a signature's, after its joy
+				mac.joy2 = mac_word(joy2Tab, val, MAC_JOY2_NONE, id);
+				mac_joy_pair(mac.joy, &mac.joy2);
+			}
 			// the key before joy was; it only ever meant the buttons
-			else if ((nam == "joy.buttons") && (mac.joy != MAC_JOY_NONE)) mac.joy = arg.b ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
+			else if (nam == "joy.buttons") {
+				if (mac.joy != MAC_JOY_NONE) mac.joy = arg.b ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
+			}
 			else if (nam == "kbd.scantab") mac.scantab = mac_word(scanTab, val, 0, id);
 			else if (nam == "kbd.ghost") mac.kbdWiring = mac_word(ghostTab, val, KBD_GW_NONE, id);
 			else if (nam == "joy.sinclair") mac.joyMatrix = mac_word(joySinTab, val, 0, id);
+			else mac_lack(val, "");
 		} else if (ln.sect == "rom") {
 			if (nam == "banks") mac.romBanks = toLimits(arg.i, 1, ROM_ROLE_BANKS);
 			else if (nam == "gs") mac.roms.gsFile = val;
@@ -2281,9 +2319,16 @@ bool xm_borrow_find(const std::string& sig, const std::string& hints, std::strin
 		w.off = -1;
 		want.push_back(w);
 	}
+	macLack lack;
+	macLackTo = &lack;
 	xMachine mac = mac_of_lines(id, lines);
+	macLackTo = nullptr;
 	if (!findHardware(mac.hw.c_str())) {
 		if (why) *why = "this build has no " + mac.hw + " core";
+		return false;
+	}
+	if (!lack.key.empty()) {
+		if (why) *why = "your Xpeccy+ does not know its setting " + sig_val_words(lack.key) + " = " + sig_val_words(lack.val);
 		return false;
 	}
 	// the drives as this player hears them (no part of the signature): its own machine of that
@@ -2649,18 +2694,19 @@ bool xm_pad_joy() {
 	return true;
 }
 
-// keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order.
-// The Fuller Box is a third word of joy too, read by nobody: builds up to 2026.12.1 pass on a
-// psg.type they do not know and play an AY in its place, but refuse a joy they read otherwise
+// Keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order.
+// A key this build does not know, of the user's file, plays no part and is left out; a word it
+// does not know is put as what the machine takes it for
 static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 	xMachine m;
 	mac_defaults(m);
 	QList<xMacLine> res;
 	for (const xMacLine& ln : lines) {
-		if ((ln.sect == "sound") && (ln.name == "psg.type")) m.psgType = mac_word(psgTypeTab, ln.val, SND_AY, NULL);
-		else if ((ln.sect == "sound") && (ln.name == "psg.count")) m.psgCount = strtol(ln.val.c_str(), NULL, 0);
 		if ((ln.sect == "input") && (ln.name == "joy")) {
 			mac_joy_read(ln.val, &m.joy, &m.joy2, NULL);
+		} else if ((ln.sect == "input") && (ln.name == "joy2")) {
+			m.joy2 = mac_word(joy2Tab, ln.val, MAC_JOY2_NONE, NULL);
+			mac_joy_pair(m.joy, &m.joy2);
 		} else if ((ln.sect == "input") && (ln.name == "joy.buttons")) {
 			if (m.joy != MAC_JOY_NONE) m.joy = str2bool(ln.val) ? MAC_JOY_KEMPSTON8 : MAC_JOY_KEMPSTON;
 		} else if ((ln.sect == "sound") && (ln.name == "beeper")) {
@@ -2668,13 +2714,19 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 			res << mac_line("sound", "beeper", mac_word_name(beepTab, m.beepType));
 			continue;
 		} else {
-			res << ln;
+			macLack lack;
+			xMachine one;
+			mac_defaults(one);
+			macLackTo = &lack;
+			mac_apply(one, QList<xMacLine>() << ln);
+			macLackTo = nullptr;
+			if (lack.key.empty()) res << ln;
+			else if (!lack.meant.empty()) res << mac_line(ln.sect.c_str(), ln.name.c_str(), lack.meant);
 			continue;
 		}
-		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2));
+		res << mac_line("input", "joy", mac_word_name(joyTab, m.joy));
+		res << mac_line("input", "joy2", mac_word_name(joy2Tab, m.joy2));
 	}
-	if ((m.psgType == MAC_PSG_FULLER) && (m.psgCount > 0))
-		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2) + (m.joy2 ? "" : " none") + " fuller-box");
 	return res;
 }
 
