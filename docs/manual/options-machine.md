@@ -226,8 +226,8 @@ how many of them the machine has:
 | Choice | What you get |
 |---|---|
 | **None** | no sound chip |
-| **x1 - AY/YM** | one chip, three voices - the 128K machines and most clones |
 | **Fuller Box** | on the 48K only: the sound chip of the Fuller Box, a 1983 interface, for games that play through it |
+| **x1 - AY/YM** | one chip, three voices - the 128K machines and most clones |
 | **x2 - TurboSound** | two chips, six voices, for music written for TurboSound |
 | **x2 - TurboSound FM** | two YM2203 chips: TurboSound with FM synthesis, for music written for TurboSound FM |
 | **x3 - ZX Next** | three chips, nine voices |
