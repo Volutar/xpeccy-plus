@@ -23,6 +23,9 @@ before that point is upstream's history and is not repeated here.
   Options > Machine, 5-bit or 8-bit with Fire 2 to Fire 4. While it is on, you can pick
   **Port 55** for a player in the Gamepads window. The Profi and ZXM-Phoenix cannot have it, as their
   boards use this port.
+- **Fuller joystick**, on port 127, for games that list it among their controls: pick it for
+  **Joystick 1** or, beside a Kempston, for **Joystick 2** in Options > Machine, on the 48K, 128K, +2,
+  +2A and +3. While it is on, the Gamepads window lists **Fuller** too.
 - **Six-button gamepads**, such as the 8BitDo M30: the Gamepads window names their buttons as on the
   gamepad, and on the ZX Spectrum Next each presses its own letter. If Xpeccy+ does not know yours,
   type `input.gamepad.layout six` in the console.
