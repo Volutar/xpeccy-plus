@@ -144,6 +144,9 @@ void szx_ext_save(szxBuf*, Computer*);
 // the field ("": raw)
 typedef void (*szxSumPart)(void* user, int at, const char* rec, const char* key, unsigned long long h);
 unsigned long long szx_ext_sum(Computer*, unsigned long long h, szxSumPart part, void* user);
+// what those records are made of on this machine: their names and lengths, whatever they hold
+// now. Two builds that make another number of it cannot run one session on this machine
+unsigned long long szx_ext_print(Computer*);
 // the same fields into part, of a file of ours (a netplay STATE) or of the machine, less the
 // records the two make otherwise: what differs, a load did not take
 void szx_ext_sum_file(Computer*, const unsigned char* file, size_t len, szxSumPart part, void* user);

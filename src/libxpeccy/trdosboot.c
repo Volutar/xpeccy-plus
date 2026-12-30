@@ -31,6 +31,9 @@ int (*tdb_session)(void) = NULL;
 static char* tdb_path = NULL;
 static unsigned char tdb_own[TDB_FILE_MAX];
 static int tdb_ownLen = 0;
+static int tdb_sesKind = TDB_FILE;
+static unsigned char tdb_ses[TDB_FILE_MAX];
+static int tdb_sesLen = 0;
 
 // TR-DOS's variables, and the BASIC's
 #define TRV_NAME	0x5cdd	// the descriptor: name, type, start, length, sectors, sector, track
@@ -56,6 +59,12 @@ void tdb_set_builtin(const unsigned char* data, int len) {
 
 static int tdb_in_session(void) {
 	return tdb_session && tdb_session();
+}
+
+// what a missing boot does now
+static int tdb_kind_now(void) {
+	if (!tdb_in_session()) return tdb_kind;
+	return (tdb_sesKind == TDB_MENU) ? TDB_FILE : tdb_sesKind;
 }
 
 static int tdb_rdw(Computer* comp, int adr) {
@@ -106,9 +115,10 @@ static int tdb_sectors(const unsigned char* buf, int len) {
 	return (len > HOB_HEAD_SIZE + (secs - 1) * 256) ? secs : 0;
 }
 
-static int tdb_read(unsigned char* buf) {
+// this side's own, whatever a session has
+static int tdb_read_own(unsigned char* buf) {
 	memset(buf, 0, TDB_FILE_MAX);
-	if (tdb_path && !tdb_in_session()) {
+	if (tdb_path) {
 		FILE* file = x_open_plain(tdb_path);
 		int secs = 0;
 		if (file) {
@@ -123,6 +133,42 @@ static int tdb_read(unsigned char* buf) {
 	return tdb_sectors(buf, tdb_ownLen);
 }
 
+static int tdb_read(unsigned char* buf) {
+	if (!tdb_in_session()) return tdb_read_own(buf);
+	memset(buf, 0, TDB_FILE_MAX);
+	memcpy(buf, tdb_ses, tdb_sesLen);
+	int secs = tdb_sectors(buf, tdb_sesLen);
+	if (secs) return secs;
+	memset(buf, 0, TDB_FILE_MAX);
+	memcpy(buf, tdb_own, tdb_ownLen);
+	return tdb_sectors(buf, tdb_ownLen);
+}
+
+void tdb_session_set(int kind, const unsigned char* data, int len) {
+	tdb_sesKind = ((kind >= TDB_OFF) && (kind <= TDB_MENU)) ? kind : TDB_FILE;
+	tdb_sesLen = (data && (len > 0) && (len <= TDB_FILE_MAX)) ? len : 0;
+	if (tdb_sesLen) memcpy(tdb_ses, data, tdb_sesLen);
+}
+
+int tdb_session_get(const unsigned char** data, int* len) {
+	*data = tdb_ses;
+	*len = tdb_sesLen;
+	return tdb_sesKind;
+}
+
+void tdb_session_own(void) {
+	unsigned char buf[TDB_FILE_MAX];
+	int secs = tdb_read_own(buf);
+	tdb_session_set(tdb_kind, buf, secs ? HOB_HEAD_SIZE + secs * 256 : 0);
+}
+
+int tdb_session_stale(void) {
+	unsigned char buf[TDB_FILE_MAX];
+	int secs = tdb_read_own(buf);
+	int len = secs ? HOB_HEAD_SIZE + secs * 256 : 0;
+	return (tdb_kind != tdb_sesKind) || (len != tdb_sesLen) || memcmp(buf, tdb_ses, len);
+}
+
 // a name TR-DOS takes back from a line: no letter the line ends or skips at
 static int tdb_name_len(const unsigned char* name) {
 	int len = 8;
@@ -134,7 +180,7 @@ static int tdb_name_len(const unsigned char* name) {
 }
 
 static int tdb_may_ask(void) {
-	return (tdb_kind == TDB_MENU) && !tdb_in_session();
+	return tdb_kind_now() == TDB_MENU;
 }
 
 // Magic's 48K or the first of its 128K set: 192 sectors of code named @ and what the user added.
@@ -201,7 +247,7 @@ static void tdb_missing(Computer* comp) {
 	DiskIF* dif = comp->dif;
 	dif->bootAsk = TDB_ASK_NONE;
 	dif->bootPick = TDB_PICK_NONE;
-	if (comp->cpu->flgZ || ((tdb_kind == TDB_OFF) && !tdb_in_session())) return;
+	if (comp->cpu->flgZ || (tdb_kind_now() == TDB_OFF)) return;
 	if (!tdb_in_run(comp) || !tdb_known_rom(comp)) return;
 	for (int i = 0; i < 9; i++)
 		if ((memRd(comp->mem, TRV_NAME + i) & 0xff) != "boot    B"[i]) return;
@@ -223,6 +269,11 @@ static void tdb_ret_to(Computer* comp, int adr) {
 static void tdb_arm_end(Computer* comp, int on) {
 	mem_set_m1trap(comp->mem, 0x01d3 >> 8, M1T_TRDOS, on);
 	mem_set_m1trap(comp->mem, 0x030a >> 8, M1T_TRDOS, on);
+}
+
+void tdb_loaded(Computer* comp) {
+	for (int i = 0; i < 4; i++)
+		if (flp_boot_shown(comp->dif->flp[i])) tdb_arm_end(comp, 1);
 }
 
 static int tdb_plant_boot(Computer* comp) {
@@ -325,7 +376,7 @@ static void tdb_found(Computer* comp) {
 		ok = tdb_plant_line(comp, name, 0) || tdb_plant_boot(comp);
 	} else if (tdb_ask(comp)) {
 		return;
-	} else if ((tdb_kind == TDB_FILE) || tdb_in_session()) {
+	} else if (tdb_kind_now() == TDB_FILE) {
 		ok = tdb_plant_boot(comp);
 	}
 	dif->bootAsk = TDB_ASK_NONE;

@@ -87,9 +87,13 @@ static unsigned char flp_byte(Floppy* flp, flpTrack* t) {
 	return t->byte[flp->pos];
 }
 
+int flp_boot_shown(const Floppy* flp) {
+	return flp->bootLeft && (flp->bootGen == flp->gen);
+}
+
 // The track under the head: the boot file's where one is shown, for the disk it was made for
 static inline flpTrack* flp_under(Floppy* flp, int hd) {
-	if (flp->bootLeft && (flp->trk == flp->bootCyl) && (flp->bootGen == flp->gen) && (!hd || flp->bootCyl))
+	if (flp_boot_shown(flp) && (flp->trk == flp->bootCyl) && (!hd || flp->bootCyl))
 		return &flp->bootTrk[hd];
 	return &flp->data[(flp->trk << 1) | hd];
 }
@@ -525,11 +529,25 @@ int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int twice, i
 	if (!flp->bootTrk) return -1;
 	int far = !boot_near(flp, data, secs);
 	if (far && (!dside || !boot_far(flp, data, secs))) return -1;
+	flp->bootSecs = secs;
 	flp->bootCyl = far ? BOOT_FAR_CYL : 0;
 	flp->bootGen = flp->gen;
 	flp->bootLeft = far ? ~0u : ((1u << secs) - 1) << 9;
 	flp->bootTwice = (!far && (twice >= 0) && (twice < secs)) ? (1u << (9 + twice)) : 0;
 	return far ? (BOOT_FAR_CYL * 2) << 8 : 9;
+}
+
+const unsigned char* flp_boot_sector(const Floppy* flp, int n) {
+	const flpTrack* t = &flp->bootTrk[flp->bootCyl ? n >> 4 : 0];
+	return t->byte + t->map[flp->bootCyl ? 1 + (n & 15) : 10 + n];
+}
+
+int flp_boot_put(Floppy* flp, const unsigned char* data, int secs, int cyl, unsigned left, unsigned twice) {
+	if (cyl && (cyl != BOOT_FAR_CYL)) return 0;
+	if (flp_boot_show(flp, data, secs, -1, cyl != 0) < 0) return 0;
+	flp->bootLeft = (flp->bootCyl == cyl) ? (cyl ? ~0u : left & flp->bootLeft) : 0;
+	flp->bootTwice = cyl ? 0 : twice & flp->bootLeft;
+	return flp->bootLeft != 0;
 }
 
 void flp_boot_read(Floppy* flp, int hd, int sec) {

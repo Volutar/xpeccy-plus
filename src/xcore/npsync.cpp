@@ -26,6 +26,7 @@
 #include "../libxpeccy/filetypes/szx.h"
 #include "../libxpeccy/xlog.h"
 #include "../libxpeccy/basictype.h"
+#include "../libxpeccy/trdosboot.h"
 #include "../libxpeccy/xstate.h"
 #include "../libxpeccy/video/video.h"
 #include "../libxpeccy/xhash.h"
@@ -1078,7 +1079,8 @@ static struct {
 	double replayAvg, busyAvg;	// ns: a frame run again, a frame's work as it is shown
 	long long replayNsSeen, replayedSeen;
 	int keptFast, keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
-	int keptTape;			// ...NPT_*, its speed too
+	int keptTape;			// ...NPT_*
+	int keptSpeed;			// ...and its speed
 	double keptFrq;			// ...its overclock
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
@@ -1453,13 +1455,12 @@ static double npl_double(uint64_t u) {
 	return d;
 }
 
-static int npl_tape_get(Computer* comp) {
-	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0)
-		| npt_of_speed(comp->tape->speed);
+static int npl_tape_get() {
+	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
 }
 
-static void npl_tape_set(Computer* comp, int t) {
-	tape_set_speed(comp->tape, npt_speed(t));
+static void npl_tape_set(Computer* comp, int t, int speed) {
+	tape_set_speed(comp->tape, speed);
 	conf.tape.autostart = (t & NPT_AUTO) ? 1 : 0;
 	conf.tape.rewind = (t & NPT_REWIND) ? 1 : 0;
 	conf.tape.setNext = (t & NPT_NEXT) ? 1 : 0;
@@ -1477,9 +1478,10 @@ static void npl_put_table(npwPut& o) {
 }
 
 // STATE: [frame 4][your slot, 255 none][slots][table]{[record]}[hold][ldcReads 4][head]
-// [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][overclock 8]
-// [turbo step 8][fast disk access][machine id][its settings][szx][drift: 1, sent for its sums
-// gone apart][the Next's SD card: npc_put], byte strings as
+// [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][its speed][overclock 8]
+// [turbo step 8][fast disk access][the machine][its ROMs' names][np_print 8][TR-DOS's boot: TDB_*]
+// [its file][szx][drift: 1, sent for its sums gone apart][held: known to 4][record]
+// [the Next's SD card: npc_put][extras: npw_extras_put], byte strings as
 // [len varint][bytes], doubles as their bits. On the wire all after the type is deflated: [size varint][deflated]
 // (np_sync_state_open) - the picture so far and the tape and disks go whole
 struct nplCard {
@@ -1523,12 +1525,19 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	// guest's own fast loading is not the host's
 	o.u8(tape_flash());
 	o.u8(tape_edge());
-	o.u8(npl_tape_get(comp));
+	o.u8(npl_tape_get());
+	o.u8(comp->tape->speed);
 	o.u64(npl_bits(comp->frqMul));
 	o.u64(npl_bits(comp->turboStep));
 	o.u8((fdcFlag & FDC_FAST) ? 1 : 0);
 	o.str(xm_signature());
 	o.str(xm_rom_hints());
+	o.u64(np_print(comp));
+	const unsigned char* boot;
+	int bootLen;
+	o.u8(tdb_session_get(&boot, &bootLen));
+	o.var(bootLen);
+	o.bytes(boot, bootLen);
 	o.var((uint32_t)szx.size());
 	o.bytes(szx.data(), szx.size());
 	o.u8(drift ? 1 : 0);
@@ -1541,6 +1550,7 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	o.var(held.len);
 	o.bytes(held.data, held.len);
 	npc_put(o, card.kind, card.m, serial, card.parts);
+	npw_extras_put(o, {});
 	uLong raw = (uLong)(o.b.size() - 1);
 	uLongf zlen = compressBound(raw);
 	std::vector<uint8_t> z(zlen);
@@ -2519,6 +2529,7 @@ void np_sync_host_start(Computer* comp) {
 	emu_lock();
 	npl_reset();
 	npl_engine(comp, NP_SLOTS, 0);
+	tdb_session_own();
 	npL.host = 1;
 	npL.from[0] = 0;
 	npL.state = NPS_HOST;
@@ -2526,6 +2537,17 @@ void np_sync_host_start(Computer* comp) {
 	xm_snow_keep(comp);		// snow switched off for now is on again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: hosting, the input latched at frame ends");
+}
+
+uint64_t np_sync_print() {
+	EmuLock lk;
+	return conf.zx ? np_print(conf.zx) : 0;
+}
+
+void np_sync_boot() {
+	EmuLock lk;
+	if (!npL.host || (npL.state == NPS_OFF) || !tdb_session_stale()) return;
+	np_change(NPV_MEDIA, tdb_session_own);
 }
 
 void np_sync_admit(int peer, int slot) {
@@ -2582,11 +2604,16 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->flash = g.u8();
 	st->edge = g.u8();
 	st->tape = g.u8();
+	st->speed = g.u8();
 	st->frqMul = npl_double(g.u64());
 	st->turboStep = npl_double(g.u64());
 	st->fdcFast = g.u8();
 	st->sig = g.str();
 	st->hints = g.str();
+	st->print = g.u64();
+	st->boot = g.u8();
+	st->bootLen = g.var();
+	st->bootFile = g.bytes(st->bootLen);
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
 	st->drift = g.u8() != 0;
@@ -2594,10 +2621,11 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->heldLen = g.var();
 	st->held = g.bytes(st->heldLen);
 	if (!npc_get(g, &st->card, &st->cardMap, &st->cardSerial, &st->cardParts)) return false;
+	if (!npw_extras_get(g, &st->extras)) return false;
 	st->size = msg.size();
 	// a clock some hundred times the board's at most, as a turbo step goes
 	auto clock = [](double d) {return std::isfinite(d) && (d > 0) && (d <= 256);};
-	return !g.bad && st->hold && st->szx && !g.n && clock(st->frqMul) && clock(st->turboStep);
+	return !g.bad && st->hold && st->szx && !g.n && (st->speed >= 95) && (st->speed <= 105) && clock(st->frqMul) && clock(st->turboStep);
 }
 
 bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* msg) {
@@ -2821,7 +2849,8 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		x_media_spec = 0;
 	}
 	if ((npL.state == NPS_OFF) && !npL.kept) {
-		npL.keptTape = npl_tape_get(comp);
+		npL.keptTape = npl_tape_get();
+		npL.keptSpeed = comp->tape->speed;
 		npL.keptFrq = comp->frqMul;
 		npL.keptTurbo = comp->turboStep;
 		npL.keptFast = conf.tape.fast;
@@ -2835,7 +2864,8 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		}
 		npL.kept = 1;
 	}
-	npl_tape_set(comp, st.tape);
+	npl_tape_set(comp, st.tape, st.speed);
+	tdb_session_set(st.boot, st.bootFile, (int)std::min<uint32_t>(st.bootLen, INT_MAX));
 	compSetTurbo(comp, st.frqMul);
 	comp->turboStep = st.turboStep;
 	setFlagBit(st.fdcFast, &fdcFlag, FDC_FAST);
@@ -3041,7 +3071,7 @@ bool np_sync_own(npOwnConf* own) {
 	own->autostart = (npL.keptTape & NPT_AUTO) ? 1 : 0;
 	own->rewind = (npL.keptTape & NPT_REWIND) ? 1 : 0;
 	own->setNext = (npL.keptTape & NPT_NEXT) ? 1 : 0;
-	own->speed = npt_speed(npL.keptTape);
+	own->speed = npL.keptSpeed;
 	own->fast = npL.keptFast;
 	own->flash = npL.keptFlash;
 	own->edge = npL.keptEdge;
@@ -3135,7 +3165,7 @@ void np_sync_end(Computer* comp) {
 		conf.tape.fast = npL.keptFast;
 		conf.tape.flash = npL.keptFlash;
 		conf.tape.edge = npL.keptEdge;
-		npl_tape_set(comp, npL.keptTape);
+		npl_tape_set(comp, npL.keptTape, npL.keptSpeed);
 		tape_apply_options(comp->tape);
 		if (comp->frqMul != npL.keptFrq) {
 			compSetTurbo(comp, npL.keptFrq);

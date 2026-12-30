@@ -13,7 +13,7 @@ extern "C" {
 enum {
 	TDB_OFF = 0,	// "No File(s)"
 	TDB_FILE,	// the boot file, as if the disk had it
-	TDB_MENU	// the emulator's file menu; not in a session
+	TDB_MENU	// the emulator's file menu; in a session TDB_FILE
 };
 
 // DiskIF.bootAsk
@@ -37,11 +37,17 @@ typedef struct {
 } tdbFile;
 
 extern int tdb_kind;
-// set by the program: true while netplay is on, where every side does the same, TDB_FILE with the built-in file
+// set by the program: true while netplay is on, where every side does as the host's settings say
 extern int (*tdb_session)(void);
 
 void tdb_set_path(const char* path);				// a Hobeta file, read each time it is wanted
 void tdb_set_builtin(const unsigned char* data, int len);	// for a session, or a path that cannot be read
+// The session's kind (TDB_*, the host's as it has it) and file; TDB_FILE and none: the built-in one
+void tdb_session_set(int kind, const unsigned char* data, int len);
+int tdb_session_get(const unsigned char** data, int* len);	// the kind
+void tdb_session_own(void);					// the host's: this side's settings and file as they are now
+int tdb_session_stale(void);					// ...they are others by now
+void tdb_loaded(Computer*);					// a snapshot put the drives back, a boot file shown in them too
 void tdb_fetch(Computer*, int adr);				// an opcode fetch on an M1T_TRDOS page
 
 // The menu's side. A machine that is held raises flgBRK with no hit, each time it is run on with no pick

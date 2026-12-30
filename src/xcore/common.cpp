@@ -827,8 +827,8 @@ void tape_apply_options(Tape* tap) {
 	tap->flash = tape_flash();
 }
 
-// The boot file of a TR-DOS disk that has none, and the one built in: a netplay session has that
-// on every side, whatever the settings are
+// The boot file of a TR-DOS disk that has none, and the one built in. In a netplay session every
+// side has the host's
 void boot_apply_options() {
 	static const QByteArray own = []() {
 		QFile file(":/res/boot.hob");
@@ -841,6 +841,7 @@ void boot_apply_options() {
 	tdb_session = []() -> int {return np_active() || np_sync_on();};	// held too, which clears np_active()
 	tdb_set_path(path.constData());
 	tdb_kind = conf.boot;
+	np_sync_boot();
 	emu_unlock();
 }
 

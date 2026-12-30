@@ -12,6 +12,7 @@
 #include "../xhash.h"
 #include "../sdcard.h"
 #include "../nvram.h"
+#include "../trdosboot.h"
 
 void gsiowr(int, int, void*);		// sound/gs.c: the GS cpu's own ports
 
@@ -35,9 +36,16 @@ typedef struct {
 #define FLDRAW(key, off, sz)	{key, off, sz}
 #define FLDEND			{NULL, 0, 0}
 
+// set while szx_ext_print() has the records written: what they are made of goes into it, not
+// what they hold
+static unsigned long long* ext_print = NULL;
+static unsigned ext_print_id;		// the record being written
+static void ext_print_field(const szxField*);
+
 static void fld_put(szxBuf* d, const void* base, const szxField* tab) {
 	for (; tab->key; tab++) {
 		size_t k = strlen(tab->key);
+		if (ext_print) ext_print_field(tab);
 		sb_byte(d, (int)k);
 		sb_put(d, tab->key, k);
 		sb_word(d, (int)tab->size);
@@ -72,6 +80,10 @@ static int fld_get(void* base, const szxField* tab, const unsigned char* p, size
 }
 
 static void rec_begin(szxBuf* b, unsigned id, size_t* mark) {
+	if (ext_print) {
+		ext_print_id = id;
+		*ext_print = x_mix64(*ext_print, &id, 4);
+	}
 	sb_dword(b, id);
 	*mark = b->len;
 	sb_dword(b, 0);
@@ -80,6 +92,7 @@ static void rec_begin(szxBuf* b, unsigned id, size_t* mark) {
 static void rec_end(szxBuf* b, size_t mark) {
 	if (b->fail) return;
 	unsigned n = (unsigned)(b->len - mark - 4);
+	if (ext_print) *ext_print = x_mix64(*ext_print, &n, 4);
 	b->data[mark] = n & 0xff;
 	b->data[mark + 1] = (n >> 8) & 0xff;
 	b->data[mark + 2] = (n >> 16) & 0xff;
@@ -653,6 +666,7 @@ static const szxField fld_rtc[] = {
 #define XR_GSCPU	BID('G','S','C','P')
 #define XR_GSDMA	BID('G','S','D','M')	// a NeoGS's ZX-DMA
 #define XR_GSRAM	BID('G','S','R','X')	// a 32K page past what the GS block holds
+#define XR_TRDB	BID('T','R','D','B')	// TR-DOS's boot of a disk that has none, under way (ext_boot_save)
 #define XR_LINK	BID('L','I','N','K')	// a carried image's name: kind, drive, the name
 #define XR_FRGN	BID('F','R','G','N')	// a medium's name came with a file from elsewhere: kind, drive, 1 when that gave none
 #define XR_NEXT	BID('N','E','X','T')	// the ZX Spectrum Next's board
@@ -980,6 +994,47 @@ static void ext_tape_for_sum(Tape* t) {
 	t->mute = 0;
 }
 
+// [1: TR-DOS reads on for a boot it did not find]{[drive][sectors][cylinder][left 4][twice 4]
+// [the sectors' bytes]}: the boot files the drives show in place of the disk (flp_boot_show)
+static void ext_boot_save(szxBuf* b, Computer* comp) {
+	DiskIF* dif = comp->dif;
+	size_t mark;
+	int any = (dif->bootAsk == TDB_ASK_BOOT);
+	for (int i = 0; i < 4; i++) any |= flp_boot_shown(dif->flp[i]);
+	if (!any && !ext_print) return;
+	rec_begin(b, XR_TRDB, &mark);
+	if (!ext_print) sb_byte(b, dif->bootAsk == TDB_ASK_BOOT);
+	for (int i = 0; !ext_print && (i < 4); i++) {
+		Floppy* flp = dif->flp[i];
+		if (!flp_boot_shown(flp)) continue;
+		sb_byte(b, i);
+		sb_byte(b, flp->bootSecs);
+		sb_byte(b, flp->bootCyl);
+		sb_dword(b, flp->bootLeft);
+		sb_dword(b, flp->bootTwice);
+		for (int k = 0; k < flp->bootSecs; k++)
+			sb_put(b, flp_boot_sector(flp, k), 256);
+	}
+	rec_end(b, mark);
+}
+
+// ...the disks in and the drives as the file has them
+static void ext_boot_load(Computer* comp, const unsigned char* p, size_t n) {
+	DiskIF* dif = comp->dif;
+	size_t pos = 1;
+	if ((dif->type != DIF_BDI) || (n < 1)) return;
+	dif->bootAsk = p[0] ? TDB_ASK_BOOT : TDB_ASK_NONE;
+	while (pos + 11 <= n) {
+		const unsigned char* q = p + pos;
+		const size_t len = (size_t)q[1] * 256;
+		if ((q[0] > 3) || (len > n - pos - 11)) break;
+		if (!flp_boot_put(dif->flp[q[0]], q + 11, q[1], q[2], rd_dword(q + 3), rd_dword(q + 7)))
+			xlog(XLG_FILE, XLL_INFO, "szx: the boot file shown in drive %c does not go beside its disk", 'A' + q[0]);
+		pos += 11 + len;
+	}
+	tdb_loaded(comp);
+}
+
 void szx_ext_save(szxBuf* b, Computer* comp) {
 	size_t mark;
 	int i;
@@ -1088,7 +1143,8 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		rec_end(b, mark);
 		FDC* fdc = comp->dif->fdc;
 		int nid = (comp->dif->type == DIF_P3DOS) ? upd_format_ids(fdc) : 0;
-		if (nid > 0) {
+		if (ext_print) nid = 0;			// as many as a Format has taken, 4 bytes each
+		if ((nid > 0) || (ext_print && (comp->dif->type == DIF_P3DOS))) {
 			rec_begin(b, XR_FDCI, &mark);
 			for (i = 0; i < nid; i++) {
 				sb_byte(b, fdc->slst[i].trk);
@@ -1101,6 +1157,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 		for (i = 0; i < 4; i++)
 			if (comp->dif->flp[i]->fitted)
 				rec_fields(b, XR_FLP + ((unsigned)i << 24), comp->dif->flp[i], fld_flp);
+		if (comp->dif->type == DIF_BDI) ext_boot_save(b, comp);
 	}
 	if (comp->ide && (comp->ide->type != IDE_NONE)) {
 		unsigned char slave = (comp->ide->curDev == comp->ide->slave);
@@ -1131,7 +1188,7 @@ void szx_ext_save(szxBuf* b, Computer* comp) {
 	if (comp->gs && comp->gs->enable)
 		ext_gs_save(b, comp);
 	// one recorded onto no tape yet: a session's alone (tape_pack)
-	if (comp->tape && (comp->tape->blkCount || (comp->tape->rec && (ext_for_sum || ext_card_plain)))) {
+	if (comp->tape && (ext_print || comp->tape->blkCount || (comp->tape->rec && (ext_for_sum || ext_card_plain)))) {
 		Tape tape = *comp->tape;
 		tape.blkChange = 0;		// the window's to clear, not the tape's
 		if (ext_for_sum) ext_tape_for_sum(&tape);
@@ -1280,12 +1337,29 @@ static const struct {
 	{XR_CPU, "flags", NULL, 56, 1},
 	{XR_GSCPU, "regs", NULL, 63 * sizeof(xreg32) + offsetof(xreg32, ih), sizeof(((xreg32*)0)->ih)},
 	{XR_GSCPU, "flags", NULL, 56, 1},
+	// flgNMIOK, flgINTOK: the recorder's. compExec() clears the main CPU's; the GS's stays from its
+	// first INT on, and no load takes it (cpu_state_flags)
+	{XR_CPU, "flags", NULL, 52, 2},
+	{XR_GSCPU, "flags", NULL, 52, 2},
 	// the DACs' queue as played and the copper run so far move with this side's sound rate
 	{XR_NEXT, "snd", NULL, offsetof(xNextState, snd.out) - offsetof(xNextState, snd),
 		sizeof(((xNextState*)0)->snd) - (offsetof(xNextState, snd.out) - offsetof(xNextState, snd))},
 	{XR_NEXT, "copT", NULL, 0, sizeof(((xNextState*)0)->copT)},
 	{0, NULL, NULL, 0, 0}
 };
+
+// a field's name and size into the print, and what of it the sum leaves out
+static void ext_print_field(const szxField* f) {
+	unsigned long long h = x_mix64(*ext_print, f->key, strlen(f->key) + 1);
+	unsigned size = (unsigned)f->size;
+	h = x_mix64(h, &size, 4);
+	for (int i = 0; sum_skip[i].key; i++) {
+		if ((sum_skip[i].id != ext_print_id) || strcmp(sum_skip[i].key, f->key)) continue;
+		unsigned w[3] = {sum_skip[i].mask ? sum_skip[i].mask() : 0, (unsigned)sum_skip[i].off, (unsigned)sum_skip[i].len};
+		h = x_mix64(h, w, sizeof(w));
+	}
+	*ext_print = h;
+}
 
 // a field into the sum, what sum_skip leaves out of it zeroed (a field is under 64K)
 static unsigned long long sum_field(unsigned long long h, unsigned id, const unsigned char* key, size_t k, const unsigned char* val, size_t len) {
@@ -1401,6 +1475,19 @@ static unsigned long long ext_sum_walk(Computer* comp, unsigned long long h, szx
 // ext_for_sum, sum_skip). The RAM is the caller's, the GS's past 512K too
 unsigned long long szx_ext_sum(Computer* comp, unsigned long long h, szxSumPart part, void* user) {
 	return ext_sum_walk(comp, h, part, user, 0);
+}
+
+unsigned long long szx_ext_print(Computer* comp) {
+	static szxBuf b = {NULL, 0, 0, 0};
+	unsigned long long h = X_MIX_SEED;
+	b.len = 0;
+	b.fail = 0;
+	ext_for_sum = 1;
+	ext_print = &h;
+	szx_ext_save(&b, comp);
+	ext_print = NULL;
+	ext_for_sum = 0;
+	return h;
 }
 
 void szx_ext_sum_own(Computer* comp, szxSumPart part, void* user) {
@@ -1821,7 +1908,7 @@ static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) 
 	// the head over the track and the turns it made, as an index into the track and its weak copies
 	flp->pos = ((t->pos >= 0) && (t->pos < flp->trklen)) ? t->pos : 0;
 	flp->revs = (t->revs >= 0) ? t->revs : 0;
-	flp->bootLeft = 0;		// a boot file being shown is not in the file
+	flp->bootLeft = 0;		// one the file shows comes after (XR_TRDB)
 	free(t);
 }
 
@@ -2117,6 +2204,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 			case XR_FLP + (0u << 24): case XR_FLP + (1u << 24):
 			case XR_FLP + (2u << 24): case XR_FLP + (3u << 24):
 			case XR_TAPE:
+			case XR_TRDB:
 				break;		// held until the media are in, below
 			default:
 				if ((idx = xr_slot(id, XR_CHIP, 4)) >= 0) {
@@ -2243,6 +2331,8 @@ void szx_ext_media(Computer* comp, int carried, int tape_from) {
 		} else if ((idx = xr_slot(id, XR_FLP, 4)) >= 0) {
 			if (comp->dif && (comp->dif->type != DIF_NONE))
 				ext_flp(comp->dif->flp[idx], p, n, (carried >> idx) & 1);
+		} else if ((id == XR_TRDB) && comp->dif) {
+			ext_boot_load(comp, p, n);
 		}
 	}
 	free(ext_held);
@@ -2335,7 +2425,7 @@ void szx_wr_gs(szxBuf* b, szxBuf* d, Computer* comp) {
 
 static void ext_gsdma_save(szxBuf* b, Computer* comp) {
 	GSound gs = *comp->gs;
-	int used = gs.dmaMod || gs.dmaOn || gs.dmaAdr || (gs.dmaLatch != 0xff);
+	int used = ext_print || gs.dmaMod || gs.dmaOn || gs.dmaAdr || (gs.dmaLatch != 0xff);
 	if (!used && (ext_for_sum || !gs.dmaLook)) return;
 	gs.dmaReady -= ext_ns(comp);
 	gs.dmaFree -= ext_ns(comp);
