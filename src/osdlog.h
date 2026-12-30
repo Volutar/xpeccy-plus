@@ -106,6 +106,7 @@ class OsdLog {
 			double at = 0;		// where it was painted last
 			double from = 0;	// it moves from here to rest,
 			qint64 began = 0;	// since then
+			bool stays() const {return ms >= qint64(OSD_STAY * 1000);}
 		};
 		void place(qint64 now, int room, bool jump);
 		void put(const QString& text, const QTime& at, int kind, int tag, int count);

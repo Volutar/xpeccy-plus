@@ -34,7 +34,7 @@ static void answers() {
 	zxartTune got;
 	std::string err;
 	check("a tune's answer", zxart_tune(tune(417023).toStdString(), &got, &err) && (got.id == 417023) && (got.year == 2008)
-		&& (got.url == "https://music.zxart.ee/music/417023_A_Tune_.ogg") && (tune_name(got) == "Tune & 417023 - A, B, 2008"));
+		&& (got.url == "https://music.zxart.ee/music/417023_A_Tune_.ogg") && (zxart_caption(got.title, got.authors, got.year) == "Tune & 417023 - A, B, 2008"));
 	check("...from another address: only the file's name is taken", zxart_tune(tune(5, "http://evil.example/x/5_t.ogg").toStdString(), &got, &err)
 		&& (got.url == "https://music.zxart.ee/music/5_t.ogg"));
 	check("...one we cannot play", zxart_tune(tune(5, "https://zxart.ee/file/id:5_audio/filename:a.mp3").toStdString(), &got, &err) && (got.id == 5) && got.url.empty());
@@ -210,6 +210,20 @@ static double dirt(const std::vector<short>& in, int rate) {
 	return 10 * std::log10((all - sine) / sine + 1e-12);
 }
 
+// the pages' checksums as they should be, else the damage is thrown out with the page
+static void sums(std::string* ogg) {
+	unsigned char* at = (unsigned char*)&(*ogg)[0];
+	for (size_t pos = ogg->find("OggS"); (pos != std::string::npos) && (pos + 27 <= ogg->size()); pos = ogg->find("OggS", pos + 4)) {
+		const size_t head = 27 + at[pos + 26];
+		size_t body = 0;
+		if (pos + head > ogg->size()) return;
+		for (size_t i = 27; i < head; i++) body += at[pos + i];
+		if (pos + head + body > ogg->size()) return;
+		ogg_page page = {at + pos, (long)head, at + pos + head, (long)body};
+		ogg_page_checksum_set(&page);
+	}
+}
+
 static void plays() {
 	xTune t;
 	double secs, freq;
@@ -255,6 +269,15 @@ static void plays() {
 	check("...an empty one", t.failed());
 	t.stop();
 	check("...which is forgotten", !t.failed());
+	t.play(file("odd.ogg"), RATE);
+	hear(t, 5);
+	const bool odd = t.failed();
+	t.play(file("odd.ogg"), 95999);
+	hear(t, 5);
+	check("...one of 95999 Hz: its table would be too large", odd && !t.failed());
+	t.play(file("values.ogg"), RATE);
+	hear(t, 5);
+	check("...one with codebooks of eight million values", t.failed());
 	t.play(file("book.ogg"), RATE);
 	hear(t, 5);
 	check("...one with a codebook of a million entries", t.failed());
@@ -271,16 +294,19 @@ static void plays() {
 	const auto was = std::chrono::steady_clock::now();
 	t.stop();
 	check("stopped at once while a file is still looked through", std::chrono::steady_clock::now() - was < std::chrono::milliseconds(500));
+	int over = 0;
 	std::mt19937 gen(5);
 	const std::string good = file("sine44.ogg");
-	for (int i = 0; i < 60; i++) {
+	for (int i = 0; i < 30; i++) {
 		std::string bad = good;
 		for (int n = 1 + int(gen() % 40); n > 0; n--) bad[gen() % ((i & 1) ? bad.size() : 4000)] = char(gen());
 		if (!(i % 3)) bad.resize(gen() % bad.size());
+		sums(&bad);
 		t.play(std::move(bad), RATE);
-		hear(t, 0.6);
+		hear(t, 5);
+		if (!t.plays() || t.failed()) over++;
 	}
-	check("sixty damaged ones", true);
+	check("thirty damaged ones, their sums put right: each comes to an end", over == 30);
 	t.play(file("sine44.ogg"), RATE);		// nobody plays the output: it ends with the object
 }
 

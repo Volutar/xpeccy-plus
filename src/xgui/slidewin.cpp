@@ -85,10 +85,10 @@ xSlideWin::xSlideWin(QWidget* p) : QDialog(p) {
 	boxMusic = new QComboBox;
 	boxMusic->setObjectName("slideMusic");
 	boxMusic->addItems({"Off", "Best", "Demoscene", "From games", "AY", "Beeper", "Exotic"});	// ZXMUS_*
-	boxMusic->setToolTip("Random tunes of ZXArt, one after another. They are downloaded as they play, up to 100 MB an hour.");
+	boxMusic->setToolTip("Plays random tunes of ZXArt, one after another. They are downloaded as they play, up to 100 MB an hour.");
 	chkNames = new QCheckBox("Show names");
 	chkNames->setObjectName("slideNames");
-	chkNames->setToolTip("The name, author and year of each picture and tune.");
+	chkNames->setToolTip("Shows the name, author and year of each picture and tune.");
 	labCount = new QLabel;
 	labCount->setObjectName("slideCount");
 	btnStart = new QPushButton(QIcon(":/images/play-green.png"), "Start");
@@ -247,8 +247,9 @@ void xSlideWin::next() {
 		asking = true;
 		const zxartWant now = want();
 		const unsigned mine = turn;
-		dl.header.clear();
-		dl.toMemory(QString::fromStdString(zxart_pics_url(now, countFrom)), 15, ZXART_REL_MAX);
+		dl.header = ZXART_PACKED;
+		// an author's are counted here, of others the site says the number
+		dl.toMemory(QString::fromStdString(zxart_pics_url(now, countFrom, now.author ? ZXART_PICS : 1)), 15, ZXART_REL_MAX);
 		dl_follow(this, &dl, NULL, NULL, [this, mine](const dlStatus& st) {
 			asking = false;
 			if (mine == turn) gotCount(st);
@@ -279,9 +280,12 @@ void xSlideWin::gotNames(const dlStatus& st) {
 void xSlideWin::gotCount(const dlStatus& st) {
 	if (st.state == DL_CANCEL) return;
 	std::vector<zxartPic> pics;
-	std::string err = st.error.toStdString();
+	QByteArray data = dl.take();
+	QString why = st.error;
+	const bool ok = (st.state == DL_DONE) && zxart_unpack(&data, &why);
+	std::string err = why.toStdString();
 	int rows = 0;
-	const int total = (st.state == DL_DONE) ? zxart_pics(dl.data().toStdString(), &pics, &rows, &err) : -1;
+	const int total = ok ? zxart_pics(data.toStdString(), &pics, &rows, &err) : -1;
 	if (total < 0) {
 		labCount->setText(QString::fromStdString(err));	// those kept can be shown still
 		return;

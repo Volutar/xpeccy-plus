@@ -10,13 +10,6 @@
 #define TUNE_TWICE	3		// ...unless there seem to be no others
 #define TUNE_NO_USE	10		// answers in a row with one we cannot play
 
-QString tune_name(const zxartTune& tune) {
-	QString res = QString::fromStdString(tune.title);
-	if (!tune.authors.empty()) res += (res.isEmpty() ? "" : " - ") + QString::fromStdString(tune.authors);
-	if (tune.year) res += QString(", %0").arg(tune.year);
-	return res;
-}
-
 void xTunes::start(int what) {
 	stop();
 	kind = what;
@@ -71,7 +64,7 @@ void xTunes::answer(bool ok, int http, const QByteArray& got, const QString& err
 			return;
 		}
 		if (now.url.empty()) {
-			if (++twice >= TUNE_NO_USE) fail("ZXArt has none that can be played", true);
+			if (++twice >= TUNE_NO_USE) fail("ZXArt sent no tune that can be played", true);
 			return;
 		}
 		if ((std::find(played.begin(), played.end(), now.id) != played.end()) && (++twice < TUNE_TWICE)) return;

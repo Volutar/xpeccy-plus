@@ -154,8 +154,9 @@ if(WIN32)
 endif()
 
 # ZX pictures that are not a plain screen: the slide show's formats, bad files too
-add_executable(zxpic-check core/zxpic/main.cpp ${XROOT}/src/xcore/zxpic.cpp)
-set_target_properties(zxpic-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+add_executable(zxpic-bench core/zxpic/main.cpp ${XROOT}/src/xcore/zxpic.cpp)
+target_link_libraries(zxpic-bench xpeccycore)
+set_target_properties(zxpic-bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 # sibling images: the side/part sets of file names, the app's own source
 add_executable(siblings-bench core/siblings/main.cpp ${XROOT}/src/xcore/siblings.cpp)
@@ -211,6 +212,7 @@ if(MINGW)
 	target_link_options(esp-bench PRIVATE -static)
 	target_link_options(siblings-bench PRIVATE -static)
 	target_link_options(zxdb-bench PRIVATE -static)
+	target_link_options(zxpic-bench PRIVATE -static)
 	target_link_options(npcard-bench PRIVATE -static)
 	target_link_options(npchan-bench PRIVATE -static)
 	target_link_options(drivesound-bench PRIVATE -static)

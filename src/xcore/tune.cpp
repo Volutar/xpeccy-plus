@@ -20,6 +20,7 @@
 #define TUNE_NO_OUTPUT	100		// naps till a fade that nobody plays is over
 #define TUNE_HOLES	200		// damaged places, more is no tune
 #define TUNE_TAPS	64		// of the resampler, at the lower rate of the two
+#define TUNE_TABLE	(1 << 18)	// numbers in its table; 11025 to 192000 takes 164,000
 
 // One tune at a time. The worker writes at head, the callback reads at tail
 enum {
@@ -151,15 +152,17 @@ class tuneFit {
 			if (step == phases) return;
 			const double low = std::min(1.0, double(to) / from);
 			taps = int(std::ceil(TUNE_TAPS / low / 2)) * 2;
+			good = phases <= TUNE_TABLE / taps;
+			if (!good) return;
 			tab.resize(size_t(phases) * taps);
-			const double pi = 3.14159265358979323846, cut = low * 0.93, beta = 8;
+			const double pi = 3.14159265358979323846, cut = low * 0.93, beta = 8, top = bessel(beta);
 			for (int p = 0; p < phases; p++) {
 				float* row = &tab[size_t(p) * taps];
 				double sum = 0;
 				for (int t = 0; t < taps; t++) {
 					const double x = t - (taps / 2 - 1) - double(p) / phases;
 					const double in = 2 * x / taps;
-					const double win = (std::fabs(in) < 1) ? bessel(beta * std::sqrt(1 - in * in)) / bessel(beta) : 0;
+					const double win = (std::fabs(in) < 1) ? bessel(beta * std::sqrt(1 - in * in)) / top : 0;
 					const double val = win * ((x == 0) ? cut : std::sin(pi * cut * x) / (pi * x));
 					row[t] = float(val);
 					sum += val;
@@ -168,6 +171,7 @@ class tuneFit {
 			}
 			past.assign(size_t(taps / 2 - 1) * 2, 0);	// the first frame out is the first one in
 		}
+		bool fits() const {return good;}	// else these rates have too large a table
 		// what the piece makes; in: null for the silence that brings out the last of it
 		const std::vector<short>& put(const short* in, int frames) {
 			out.clear();
@@ -202,6 +206,7 @@ class tuneFit {
 		int wide;
 		int step, phases;		// from / to, in lowest terms
 		int taps = 0;			// 0: the same rate
+		bool good = true;
 		int at = 0, phase = 0;		// the next frame out: a frame of past, and a part of one
 		std::vector<float> tab;
 		std::vector<short> past, out;
@@ -255,6 +260,10 @@ void xTune::run(int rate) {
 				if (!about || (about->channels < 1) || (about->channels > 2) || (about->rate < 8000) || (about->rate > 96000)) break;
 				chans = about->channels;
 				fit.reset(new tuneFit(int(about->rate), rate, chans));
+				if (!fit->fits()) {
+					fit.reset();
+					break;
+				}
 			}
 			if (!pass(in, int(got / 2 / chans))) break;
 		}

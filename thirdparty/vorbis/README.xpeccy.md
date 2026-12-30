@@ -10,10 +10,12 @@ The slide show's music comes from ZXArt as Ogg Vorbis; `src/xcore/tune.cpp` deco
 - Kept: the sources of the two libraries and `vorbisfile.c`, their headers and
   `COPYING`; no encoder (`vorbisenc.c`), no tools. Ours: `ogg/include/ogg/config_types.h`, which
   configure would write.
-- **Changed**, one line in `vorbis/lib/codebook.c`: a codebook of more than 16384 entries is refused.
-  `vorbis_book_init_decode()` has two arrays of that length on the stack, and a few bytes in a file
-  can ask for millions: the program died. The encoder's largest book has 6561. `tests/core/tunes`
-  has such a file (`book.ogg`).
+- **Changed**, one line in `vorbis/lib/codebook.c`: a codebook of more than 16384 entries, or of more than
+  65536 values (entries times dimensions), is refused. A few bytes in a file can ask for millions of
+  either, and the program died: `vorbis_book_init_decode()` has two arrays of the entries on the
+  stack, `_book_unquantize()` does not check its calloc of the values. The encoder's largest book
+  has 6561 entries and 52488 values; 256 books, the most in a file, take 64 MB. `tests/core/tunes`
+  has such files (`book.ogg`, `values.ogg`).
 - Built as one static library, `xpvorbis`.
 - License: 3-clause BSD, the text in `LICENSE_VORBIS`.
 - 1.3.7 has an open bug, CVE-2026-137078: `ov_time_tell()` reads out of bounds after a failed seek.

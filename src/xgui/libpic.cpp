@@ -9,6 +9,7 @@
 
 #include "../libxpeccy/filetypes/filetypes.h"
 #include "../xcore/library.h"
+#include "../xcore/zxpic.h"
 
 #define PIC_SIDE	2048	// the largest in the list are 1920x1080
 #define PIC_JPG_SCANS	32	// a progressive one has about 10; each goes over the whole picture
@@ -29,16 +30,13 @@ static QImage lib_screen(const QByteArray& scr) {
 	return img;
 }
 
-// two screens shown in turn, mixed as the eye does: by light, not by value
+// two screens shown in turn
 static QImage lib_giga(const QByteArray& data) {
 	QImage img = lib_screen(data.left(SCR_SIZE));
 	const QImage other = lib_screen(data.mid(SCR_SIZE));
-	auto mix = [](int a, int b) {
-		return (a == b) ? a : qRound(std::pow((std::pow(a, 2.2) + std::pow(b, 2.2)) / 2, 1 / 2.2));
-	};
 	int mixed[3][3];
 	static const int levels[] = {0, 205, 255};
-	for (int i = 0; i < 9; i++) mixed[i / 3][i % 3] = mix(levels[i / 3], levels[i % 3]);
+	for (int i = 0; i < 9; i++) mixed[i / 3][i % 3] = zxpic_mix(levels[i / 3], levels[i % 3]);
 	auto level = [](int val) {return (val > 205) ? 2 : (val ? 1 : 0);};
 	for (int y = 0; y < img.height(); y++) {
 		QRgb* line = reinterpret_cast<QRgb*>(img.scanLine(y));

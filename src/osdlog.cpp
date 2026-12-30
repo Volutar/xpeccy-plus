@@ -145,7 +145,11 @@ void OsdLog::show(const QString& text, double secs, int tag) {
 	const bool again = !m && !live.isEmpty() && (live.last().text == text);
 	if (again) m = &live.last();
 	if (!m) {
-		if (live.size() == STACK_LINES) live.removeFirst();
+		if (live.size() == STACK_LINES) {
+			int old = 0;		// the first that does not stay
+			while ((old < STACK_LINES - 1) && live[old].stays()) old++;
+			live.removeAt(old);
+		}
 		live.append(Live());
 		m = &live.last();
 	}
@@ -171,7 +175,7 @@ void OsdLog::drop(int tag) {
 
 void OsdLog::dropStack() {
 	for (int i = live.size() - 1; i >= 0; i--)
-		if (live[i].ms < qint64(OSD_STAY * 1000)) live.removeAt(i);
+		if (!live[i].stays()) live.removeAt(i);
 	wide = 0;
 }
 

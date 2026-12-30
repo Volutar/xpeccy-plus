@@ -32,6 +32,7 @@ static int dot(int x, int y) {
 }
 
 int main() {
+	std::printf("== formats\n");
 	Bytes scr(6912, 0);
 	check("a plain screen", read(scr, "a.SCR") && (got.scr == scr) && got.dots.empty());
 	check("with a palette", read(Bytes(6976, 1), "a.scr") && (got.scr.size() == 6976));

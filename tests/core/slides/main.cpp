@@ -43,7 +43,7 @@ static void answers() {
 		&& (n == 3) && (got.size() == 2) && (got[0].authors == "A & B, C") && (got[0].year == 1999) && !got[0].border && !got[1].year);
 	check("...the paths", (got[0].path == "/zxart/picture/5/A & B - Pic 5 (1999).img") && (got[1].path == "/zxart/picture/7/A & B - Pic 7.ch$")
 		&& (zxart_url(got[0].path) == "https://zxart.ee/file/id:5"));
-	check("...the name shown", slide_name(got[0]) == "Pic 5 - A & B, C, 1999");
+	check("...the name shown", zxart_caption(got[0].title, got[0].authors, got[0].year) == "Pic 5 - A & B, C, 1999");
 	got.clear();
 	check("an author's", (zxart_pics(list(row(5, "mlt", "2001"), 1, true), &got, &n, &err) == 1) && (got.size() == 1) && (got[0].year == 2001));
 	got.clear();

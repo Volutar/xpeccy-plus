@@ -5984,8 +5984,7 @@ void MainWin::renderFrame() {
 	emu_unlock();
 }
 
-// The dots of a picture that is no plain screen, over the frame drawn for it. Two frames are
-// mixed as the eye does: by light, not by value
+// The dots of a picture that is no plain screen, over the frame drawn for it
 static void view_paint(const xScrView& v) {
 	const int row = bytesPerLine;
 	if (v.dots.empty() || (v.at.left < 0) || (v.at.top < 0) || ((v.at.left + ZXPIC_WID) * 8 > row)
@@ -5993,13 +5992,8 @@ static void view_paint(const xScrView& v) {
 	unsigned int cols[256];
 	for (int i = 0; i < 256; i++) {
 		const unsigned int one = v.at.cols[i & 15], two = v.at.cols[i >> 4];
-		cols[i] = one;
-		if (one == two) continue;
 		cols[i] = 0xff000000;
-		for (int k = 0; k < 24; k += 8) {
-			const double a = (one >> k) & 0xff, b = (two >> k) & 0xff;
-			cols[i] |= (unsigned int)qRound(pow((pow(a, 2.2) + pow(b, 2.2)) / 2, 1 / 2.2)) << k;
-		}
+		for (int k = 0; k < 24; k += 8) cols[i] |= (unsigned int)zxpic_mix((one >> k) & 0xff, (two >> k) & 0xff) << k;
 	}
 	for (int y = 0; y < ZXPIC_HEI * v.at.rows; y++) {
 		const int from = (v.at.top * v.at.rows + y) * row + v.at.left * 8;
@@ -6112,7 +6106,7 @@ bool MainWin::viewOpen(const QString& path) {
 	xZxPic pic;
 	const std::string name = QFileInfo(path).fileName().toStdString();
 	QFile file(local);
-	if ((zxpic_ext(name) || zxpic_may_be(name, file.size())) && file.open(QFile::ReadOnly)) {
+	if (file_is_zxpic(path) && file.open(QFile::ReadOnly)) {
 		const QByteArray raw = file.read(ZXPIC_MAX + 1);
 		if (!zxpic_read((const unsigned char*)raw.constData(), raw.size(), name, &pic)) {
 			shitHappens("The picture is damaged, or larger than the ZX screen");

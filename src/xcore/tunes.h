@@ -42,6 +42,3 @@ class xTunes {
 		std::deque<int> played;
 		void fail(const QString& why, bool last);
 };
-
-// "Cosmic Police! - riskej, 2008"
-QString tune_name(const zxartTune& tune);

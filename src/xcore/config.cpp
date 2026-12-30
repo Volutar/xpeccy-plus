@@ -67,7 +67,7 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 	return def;
 }
 
-static int slide_year(int year) {
+int slide_year(int year) {
 	return ((year < 1970) || (year > 2100)) ? 0 : year;
 }
 
@@ -1289,6 +1289,7 @@ void loadConfig() {
 	conf.dbg.libscr = 1;
 	conf.dbg.libnext = 0;
 	conf.dbg.artnext = 0;
+	conf.slides = decltype(conf.slides)();
 	conf.dbg.evotab = 0;
 	conf.dbg.evodetach = 0;
 	conf.dbg.evonames = 0;

@@ -44,6 +44,11 @@ struct xSlideShow {
 	bool tuneBusy = false;
 	QTimer beat;
 	xSlideShow() : src(library_cache()) {}
+	// zxart.ee gets one request at a time, with a pause after each
+	bool siteFree() const {
+		return (dl.status().state != DL_RUN) && !(tuneAsk && (tuneDl.status().state == DL_RUN))
+			&& (!since.isValid() || (since.elapsed() >= SLIDE_GAP));
+	}
 };
 
 void MainWin::slideWinShow() {
@@ -84,7 +89,7 @@ void MainWin::slidesStart() {
 		s->src.show = [this](const zxartPic& about, const xZxPic& pic) {slidesShow(about, pic);};
 		s->src.lost = [this, s](const QString& why) {
 			xlog(XLG_NET, XLL_WARN, "slide show: %s", why.toUtf8().constData());
-			setMessage(" No answer from ZXArt: showing the pictures downloaded before ", 5.0);
+			setMessage(" ZXArt does not answer. The show goes on with the pictures you have. ", 5.0);
 			s->tunes.stop();		// nor is it asked for tunes; the one here plays on
 			s->tuneUrl.clear();
 		};
@@ -105,7 +110,7 @@ void MainWin::slidesStart() {
 			snd_wake_output();
 			s->tuneRate = conf.snd.rate;
 			s->tune.play(ogg.toStdString(), s->tuneRate);
-			const QString name = "Music: " + tune_name(about);
+			const QString name = "Music: " + zxart_caption(about.title, about.authors, about.year);
 			osdLog.note(name);
 			if (conf.slides.names) osdLog.show(name, SLIDE_TUNE, OSDT_TUNE);
 		};
@@ -159,7 +164,7 @@ void MainWin::slidesTune() {
 		if (s->tuneAsk) s->since.start();
 		s->tunes.answer(st.state == DL_DONE, st.http, s->tuneDl.take(), st.error);
 	} else if (!s->tuneUrl.isEmpty()) {
-		if (s->tuneAsk && ((s->dl.status().state == DL_RUN) || (s->since.isValid() && (s->since.elapsed() < SLIDE_GAP)))) return;
+		if (s->tuneAsk && !s->siteFree()) return;
 		s->tuneBusy = true;
 		s->tuneDl.toMemory(s->tuneUrl, s->tuneAsk ? SLIDE_WAIT : 0, s->tuneAsk ? ZXART_REL_MAX : TUNE_FILE_MAX);
 		s->tuneUrl.clear();
@@ -180,22 +185,16 @@ void MainWin::slidesLook() {
 		s->since.start();
 		QString err = st.error;
 		QByteArray data = s->dl.take();
-		std::string text;
 		bool ok = (st.state == DL_DONE);
-		// (sent as it is if the server does not pack)
-		if (ok && s->list && data.startsWith("\x1f\x8b")) {
-			ok = zxdb_unpack(data.toStdString(), &text, ZXART_MAX);
-			data = QByteArray::fromStdString(text);
-			if (!ok) err = "ZXArt's answer is damaged";
-		}
+		if (ok && s->list) ok = zxart_unpack(&data, &err);
 		s->src.answer(ok, ok ? 200 : st.http, data, err);
 	} else if (s->url.isEmpty()) {
 		s->look.stop();
-	} else if (!(s->tuneAsk && (s->tuneDl.status().state == DL_RUN)) && (!s->since.isValid() || (s->since.elapsed() >= SLIDE_GAP))) {
+	} else if (s->siteFree()) {
 		const QString url = s->url;
 		s->url.clear();
 		s->busy = true;
-		s->dl.header = s->list ? "Accept-Encoding: gzip" : "";
+		s->dl.header = s->list ? ZXART_PACKED : "";
 		s->dl.toMemory(url, SLIDE_WAIT, s->list ? ZXART_REL_MAX : SLIDE_FILE_MAX);
 	}
 }
@@ -205,6 +204,11 @@ void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
 		slidesEnd();
 		return;
 	}
+	if (conf.zx->flgDBG) {		// a breakpoint, while it was loading
+		slidesEnd();
+		setMessage(" Close the Debugger to see the pictures ");
+		return;
+	}
 	slides->now = about;
 	// found from the picture under ULA+, where it is a color of the palette, and for 0: the site has
 	// it with nearly all pictures, so it is what stands there when nobody has said
@@ -212,13 +216,14 @@ void MainWin::slidesShow(const zxartPic& about, const xZxPic& pic) {
 	viewPicture(pic, said ? about.border : -1);
 	if (!slidesOn()) return;
 	osdLog.drop(OSDT_SLIDE);
-	osdLog.note(slide_name(about));		// the console's line, whatever is shown
+	osdLog.note(zxart_caption(about.title, about.authors, about.year));		// the console's line, whatever is shown
 	slidesSay();
 	if (!slides->held) slides->tick.start(conf.slides.secs * 1000);
 }
 
 void MainWin::slidesSay() {
-	if (conf.slides.names) osdLog.show(slide_name(slides->now) + (slides->held ? " - paused" : ""), OSD_STAY, OSDT_SLIDE);
+	const zxartPic& pic = slides->now;
+	if (conf.slides.names) osdLog.show(zxart_caption(pic.title, pic.authors, pic.year) + (slides->held ? " - paused" : ""), OSD_STAY, OSDT_SLIDE);
 	else if (slides->held) osdLog.show("Slide show paused", SLIDE_SAY, OSDT_SLIDE);
 }
 

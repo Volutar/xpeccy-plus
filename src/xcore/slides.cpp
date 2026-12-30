@@ -25,13 +25,6 @@ static std::mt19937& slide_rand() {
 	return gen;
 }
 
-QString slide_name(const zxartPic& pic) {
-	QString res = QString::fromStdString(pic.title);
-	if (!pic.authors.empty()) res += (res.isEmpty() ? "" : " - ") + QString::fromStdString(pic.authors);
-	if (pic.year) res += QString(", %0").arg(pic.year);
-	return res;
-}
-
 void xSlides::start(const zxartWant& what) {
 	stop();
 	want = what;

@@ -1247,8 +1247,8 @@ static bool file_hobeta_screen(const QString& path) {
 	return (head.size() == HOB_HEAD_SIZE) && scr_hobeta_head((const unsigned char*)head.constData(), file.size());
 }
 
-// two screens in an .img, by its size: no disk is that small
-static bool file_gigascreen(const QString& path) {
+// one of the pictures of zxpic.h by its size: an .img of two screens too, as no disk is that small
+static bool file_zxpic_size(const QString& path) {
 	QString archive, entry, err;
 	qint64 size = -1;
 	if (arc_split(path, &archive, &entry)) {	// a large one is not unpacked for it
@@ -1261,7 +1261,7 @@ static bool file_gigascreen(const QString& path) {
 }
 
 bool file_is_zxpic(const QString& path) {
-	return zxpic_ext(path.toStdString()) || file_gigascreen(path);
+	return zxpic_ext(path.toStdString()) || file_zxpic_size(path);
 }
 
 // what a file opened as id is: the group's own type when it has one (a raw
@@ -1274,7 +1274,7 @@ static xFileTypeInfo* file_type_of(Computer* comp, int id, const QString& path) 
 	if (inf && (inf->id == FL_HOBETA) && (id == FG_ALL) && path.endsWith(".$c", Qt::CaseInsensitive)
 			&& file_hobeta_screen(path))
 		return &ft_scr;
-	if (inf && (inf->id == FL_PCIMG) && (id == FG_ALL) && file_gigascreen(path)) return &ft_scr;
+	if (inf && (inf->id == FL_PCIMG) && (id == FG_ALL) && file_zxpic_size(path)) return &ft_scr;
 	return inf;
 }
 

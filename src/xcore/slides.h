@@ -65,6 +65,3 @@ class xSlides {
 		QString place(const zxartPic& pic) const;
 		QByteArray have(const zxartPic& pic);
 };
-
-// "Don't Pass - Gas13, 2000"
-QString slide_name(const zxartPic& pic);

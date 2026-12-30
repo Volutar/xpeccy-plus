@@ -5,15 +5,11 @@
 #include <algorithm>
 #include <cstring>
 
+#include "../libxpeccy/filetypes/filetypes.h"
+
 #define PIC_PIX		6144
-#define PIC_SCR		6912
-#define PIC_PLUS	6976		// with the ULA+ palette
 #define PIC_ATTR	768
 #define PIC_LINES	(2 * PIC_PIX)	// an attribute for each eight dots
-
-static int pix_adr(int x, int y) {
-	return ((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3);
-}
 
 static int line_adr(int x, int y) {
 	return (y << 5) | (x >> 3);
@@ -25,7 +21,7 @@ static unsigned char dot_color(int bits, int attr, int x) {
 }
 
 static unsigned char scr_dot(const unsigned char* scr, int x, int y) {
-	return dot_color(scr[pix_adr(x, y)], scr[PIC_PIX + ((y >> 3) << 5) + (x >> 3)], x);
+	return dot_color(scr[zx_pix_adr_xy(x, y)], scr[zx_atr_adr_xy(x, y)], x);
 }
 
 static bool ends(const std::string& name, const char* ext) {
@@ -44,7 +40,7 @@ static bool is_attr(const std::string& name, size_t size) {
 }
 
 static bool is_giga(const std::string& name, size_t size) {
-	return (size == 2 * PIC_SCR) && (ends(name, ".img") || ends(name, ".gsc") || ends(name, ".scr"));
+	return (size == 2 * SCR_SIZE) && (ends(name, ".img") || ends(name, ".gsc") || ends(name, ".scr"));
 }
 
 static bool is_chr(const std::string& name) {
@@ -111,25 +107,25 @@ static int edge_color(const std::vector<unsigned char>& dots) {
 
 bool zxpic_read(const unsigned char* data, size_t size, const std::string& name, xZxPic* pic) {
 	*pic = xZxPic();
-	if (ends(name, ".scr") && ((size == PIC_PIX) || (size == PIC_SCR) || (size == PIC_PLUS))) {
+	if (ends(name, ".scr") && ((size == PIC_PIX) || (size == SCR_SIZE) || (size == SCR_ULAPLUS))) {
 		pic->scr.assign(data, data + size);
-		if (size == PIC_PIX) pic->scr.resize(PIC_SCR, 0x38);	// black on white
+		if (size == PIC_PIX) pic->scr.resize(SCR_SIZE, 0x38);	// black on white
 		return true;
 	}
 	if (is_attr(name, size)) {	// every second dot is ink
-		pic->scr.resize(PIC_SCR);
+		pic->scr.resize(SCR_SIZE);
 		for (int y = 0; y < ZXPIC_HEI; y++)
-			std::memset(&pic->scr[pix_adr(0, y)], (y & 1) ? 0xaa : 0x55, 32);
+			std::memset(&pic->scr[zx_pix_adr_xy(0, y)], (y & 1) ? 0xaa : 0x55, 32);
 		std::copy(data, data + size, pic->scr.begin() + PIC_PIX);
 		return true;
 	}
 	if (is_giga(name, size)) {
-		put_dots(pic, [=](int x, int y) {return (unsigned char)(scr_dot(data, x, y) | (scr_dot(data + PIC_SCR, x, y) << 4));});
+		put_dots(pic, [=](int x, int y) {return (unsigned char)(scr_dot(data, x, y) | (scr_dot(data + SCR_SIZE, x, y) << 4));});
 	} else if (is_lines(name, size)) {
 		// .mlt has its attributes line by line, .mc its dots too; Timex's are both as the screen
 		const bool dots = ends(name, ".mc"), attrs = dots || ends(name, ".mlt");
 		put_dots(pic, [=](int x, int y) {
-			const unsigned char one = dot_color(data[dots ? line_adr(x, y) : pix_adr(x, y)], data[PIC_PIX + (attrs ? line_adr(x, y) : pix_adr(x, y))], x);
+			const unsigned char one = dot_color(data[dots ? line_adr(x, y) : zx_pix_adr_xy(x, y)], data[PIC_PIX + (attrs ? line_adr(x, y) : zx_pix_adr_xy(x, y))], x);
 			return (unsigned char)(one | (one << 4));
 		});
 	} else if (!is_chr(name) || !read_chr(data, size, pic)) {

@@ -5,6 +5,8 @@
 // since is asked for from zxart.ee by its API and kept, with the list, in the settings folder.
 // The whole list can be downloaded anew. A program's releases are asked for as it is picked.
 
+#include <QByteArray>
+#include <QString>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -18,7 +20,7 @@
 #define ZXART_PAGE	1000		// programs in an answer
 #define ZXART_MAX	(8u << 20)	// an answer unpacked; one is 270 KB
 #define ZXART_LOST	3		// news the site may count and never send
-#define ZXART_REL_MAX	(1 << 20)	// a program's releases; most are under 10 KB
+#define ZXART_REL_MAX	(1 << 20)	// any other answer: releases (most under 10 KB), pictures, authors, a tune
 #define ZXART_PICS	100		// pictures in an answer, the site's most; 100 KB
 
 enum {ZXART_DEMOS = 0, ZXART_ALL, ZXART_WHOLE};	// the parts of the download; the last: it is done
@@ -80,15 +82,21 @@ std::string zxart_story_url(int id);
 bool zxart_details(const std::string& json, zxartAbout* about, std::string* err);
 bool zxart_story(const std::string& json, std::string* story, std::string* err);
 
+// A header to send, and the answer that may come packed by it: unpacked here. false with err set
+#define ZXART_PACKED	"Accept-Encoding: gzip"
+bool zxart_unpack(QByteArray* data, QString* err);
+// "Don't Pass - Gas13, 2000": a picture's or a tune's; year 0 for none
+QString zxart_caption(const std::string& title, const std::string& authors, int year);
+
 // Pictures, for the slide show. The site is asked for some of them at a time
 struct zxartPic {
-	int id;
+	int id;			// negative: one kept on the disk, its page is not known
 	int file;		// its number on the site, mostly the same
 	std::string title;
 	std::string authors;
 	int year;		// 0: not known
 	double rating;
-	int border;		// 0..7
+	int border;		// 0..7, -1: not known
 	std::string path;	// ours: "/zxart/picture/2574/title.img", by its format
 };
 enum {ZXPO_RANDOM = 0, ZXPO_BEST, ZXPO_YEAR, ZXPO_COUNT};	// conf.slides.order
@@ -100,7 +108,7 @@ struct zxartWant {
 	bool fits(const zxartPic& pic) const;
 };
 // an author's are asked for without the rating and the years, best first: fits() sifts them
-std::string zxart_pics_url(const zxartWant& want, int start);
+std::string zxart_pics_url(const zxartWant& want, int start, int limit = ZXART_PICS);
 // Those of an answer that can be shown, in its order. Returns how many the site has in all,
 // or -1 with err set; got: how many the answer had, for the next start
 int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, std::string* err);

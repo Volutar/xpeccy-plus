@@ -623,6 +623,13 @@ static void app_vars() {
 	yn("app.savepaths", "GENERAL savepaths", "Remember tapes and disks", CV_IO(conf.storePaths));
 	word("library.source", "DEBUGA library.source", "Where the Online Library searches", library_name, CV_IO(conf.dbg.libsrc), CVA_LIBRARY);
 	yn("library.screens", "DEBUGA library.screens", "Screens in the Online Library", CV_IO(conf.dbg.libscr), CVA_LIBRARY);
+	xConVar& rate = num("slideshow.rating", "DEBUGA slideshow.rating", "Lowest rating of the Slide Show's pictures", 1, 5,
+		[]() -> double {return conf.slides.rating;}, [](double v) {conf.slides.rating = qRound(v * 10) / 10.0;});
+	rate.type = CVT_REAL;
+	num("slideshow.from", "DEBUGA slideshow.from", "First year of the Slide Show's pictures, 0 for any", 0, 2100,
+		[]() -> double {return conf.slides.from;}, [](double v) {conf.slides.from = slide_year(int(v));});
+	num("slideshow.to", "DEBUGA slideshow.to", "Last year of the Slide Show's pictures, 0 for any", 0, 2100,
+		[]() -> double {return conf.slides.to;}, [](double v) {conf.slides.to = slide_year(int(v));});
 	num("slideshow.seconds", "DEBUGA slideshow.seconds", "Seconds each picture of the Slide Show stays", SLIDE_SECS_MIN, SLIDE_SECS_MAX, CV_IO(conf.slides.secs));
 	yn("slideshow.names", "DEBUGA slideshow.names", "Names in the Slide Show", CV_IO(conf.slides.names));
 	word("slideshow.order", "DEBUGA slideshow.order", "Which picture of the Slide Show is next", slides_order_name, CV_IO(conf.slides.order));

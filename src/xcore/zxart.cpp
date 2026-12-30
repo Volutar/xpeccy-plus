@@ -462,6 +462,24 @@ bool zxart_story(const std::string& json, std::string* story, std::string* err) 
 
 // ------------------------------------------------------------------ pictures
 
+bool zxart_unpack(QByteArray* data, QString* err) {
+	if (!data->startsWith("\x1f\x8b")) return true;	// the server did not pack it
+	std::string text;
+	if (!zxdb_unpack(data->toStdString(), &text, ZXART_MAX)) {
+		*err = "ZXArt's answer is damaged";
+		return false;
+	}
+	*data = QByteArray::fromStdString(text);
+	return true;
+}
+
+QString zxart_caption(const std::string& title, const std::string& authors, int year) {
+	QString res = QString::fromStdString(title);
+	if (!authors.empty()) res += (res.isEmpty() ? "" : " - ") + QString::fromStdString(authors);
+	if (year) res += QString(", %0").arg(year);
+	return res;
+}
+
 // the site's formats we show (zxpic.h), and the extension each is kept with
 static const struct {
 	const char* type;
@@ -475,8 +493,8 @@ bool zxartWant::fits(const zxartPic& pic) const {
 	return (pic.rating >= rating) && (!from || (pic.year >= from)) && (!to || (pic.year && (pic.year <= to)));
 }
 
-std::string zxart_pics_url(const zxartWant& want, int start) {
-	const std::string part = "&start=" + std::to_string(start) + "&limit=" + std::to_string(ZXART_PICS);
+std::string zxart_pics_url(const zxartWant& want, int start, int limit) {
+	const std::string part = "&start=" + std::to_string(start) + "&limit=" + std::to_string(limit);
 	if (want.author)
 		return art_host() + "/pictures-data/?action=picturesByElement&elementId=" + std::to_string(want.author) + part + "&sortColumn=votes&sortDir=desc";
 	std::string res = art_host() + "/picture-search/?rating=" + QString::number(want.rating).toStdString();

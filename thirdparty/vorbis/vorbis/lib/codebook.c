@@ -157,7 +157,7 @@ static_codebook *vorbis_staticbook_unpack(oggpack_buffer *opb){
   s->dim=oggpack_read(opb,16);
   s->entries=oggpack_read(opb,24);
   if(s->entries==-1)goto _eofout;
-  if(s->entries>16384)goto _eofout; /* Xpeccy+: see README.xpeccy.md */
+  if(s->entries>16384 || s->entries*s->dim>65536)goto _eofout; /* Xpeccy+: see README.xpeccy.md */
 
   if(ov_ilog(s->dim)+ov_ilog(s->entries)>24)goto _eofout;
 
