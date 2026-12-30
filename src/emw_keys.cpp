@@ -144,6 +144,15 @@ static bool key_lone(QKeyEvent* ev) {
 	}
 }
 
+// a key that types, moves the cursor or is one of the F-keys, alone or with Shift: meant for
+// this window, unlike the system's (the volume, Print Screen, a window moved by Win and an arrow)
+static bool key_plain(QKeyEvent* ev) {
+	const int k = ev->key();
+	if (ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier)) return false;
+	return !ev->text().isEmpty() || (k == Qt::Key_Insert)
+		|| ((k >= Qt::Key_Home) && (k <= Qt::Key_PageDown)) || ((k >= Qt::Key_F1) && (k <= Qt::Key_F35));
+}
+
 #ifdef __APPLE__
 // for a tester's log: the key as Qt gave it, or as we did (a modifier with its side)
 static void mac_key_log(QKeyEvent* ev, bool down) {
@@ -273,15 +282,15 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 	}
 	if (conKey(ev)) return;
 	if (ev->isAutoRepeat() && scrView.keys.contains(view_key(ev))) return;	// held since the view took it
-	// Esc ends a slide show whatever it is bound to, one still loading too
-	if (slidesOn() && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
+	// Esc closes a picture shown whatever it is bound to, and a slide show still loading
+	if (viewUp() && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
 		viewClose();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
 			&& (hotkey_for(hotkey_key(ev), ev->modifiers(), pckAct->isChecked(), nullptr) < 0)) {
-		if (!slidesKey(ev)) viewClose();
+		if (!slidesKey(ev) && key_plain(ev)) viewHint();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}
@@ -377,18 +386,21 @@ void MainWin::machineKey(Computer* comp, keyEntry* kent, bool down) {
 		emit s_keywin_host(host_zx(comp, kent), down, right);
 }
 
-// what can be done over a screen viewed: the look of the picture, shots of it, windows
-static bool view_keeps(int xkey) {
+// what can be done over a screen viewed: the look of the picture, shots of it, the volume, windows
+bool MainWin::viewKeeps(int xkey) {
 	switch (xkey) {
 		case XCUT_SCRSHOT: case XCUT_COMBOSHOT: case XCUT_SCRCOPY:
 		case XCUT_SIZEX1: case XCUT_SIZEX2: case XCUT_SIZEX3:
 		case XCUT_SIZEX4: case XCUT_SIZEX5: case XCUT_SIZEX6:
 		case XCUT_FULLSCR: case XCUT_BORDERLESS: case XCUT_RATIO: case XCUT_INTSCALE: case XCUT_SMALLTEXT: case XCUT_MENUBAR:
-		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_OSD: case XCUT_MUTE: case XCUT_OPTIONS:
+		case XCUT_NOFLICK: case XCUT_RELOAD_SHD: case XCUT_OSD: case XCUT_OPTIONS:
+		case XCUT_MUTE: case XCUT_VOL_UP: case XCUT_VOL_DOWN:
 		case XCUT_HOTKEYS: case XCUT_RECENT: case XCUT_KEYBOARD: case XCUT_TAPWIN:
 		case XCUT_PADWIN: case XCUT_SCRWIN: case XCUT_SNDWIN: case XCUT_HEATWIN: case XCUT_CONSOLE:
 		case XCUT_LIBRARY:
 			return true;
+		case XCUT_PAUSE:		// the show's own then
+			return slidesOn();
 	}
 	// Netplay's, as its menu items: none of them is the machine's
 	return (xkey >= XCUT_NP_OBSERVE_ALL) && (xkey <= XCUT_NP_UNASKED);
@@ -397,7 +409,7 @@ static bool view_keeps(int xkey) {
 // cmd: a hotkey asked for from a menu, which a grabbed keyboard does not take;
 // ev: the key's own event, for what it typed (key_typed)
 void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
-	if (scrView.on && (xkey >= 0x10000) && !view_keeps(xkey)) viewEnd();
+	if (scrView.on && (xkey >= 0x10000) && !viewKeeps(xkey)) viewEnd();
 	keyEntry kent = getKeyEntry(xkey);
 	key_typed(ev, &kent);
 	int x;
@@ -656,7 +668,8 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pckAct->setChecked(!pckAct->isChecked());	// its message comes with the switch
 				break;
 			case XCUT_PAUSE:
-				pause(!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE), PR_PAUSE);
+				if (slidesShown()) slidesHold(!slidesHeld());
+				else pause(!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE), PR_PAUSE);
 				break;
 			case XCUT_DEBUG:
 				doDebug();		// a guest's machine is the host's: not here
@@ -800,7 +813,7 @@ void MainWin::keyReleaseEvent(QKeyEvent *ev) {
 #ifdef __APPLE__
 	mac_key_log(ev, false);
 #endif
-	if (scrView.keys.remove(view_key(ev))) return;	// it ended a view
+	if (scrView.keys.remove(view_key(ev))) return;	// a view took it
 	if (conKeys.remove(view_key(ev))) {	// the console's
 		releaseChord(ev, false);
 		return;

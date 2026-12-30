@@ -919,8 +919,9 @@ void MainWin::pause(bool p, int msk) {
 
 // Resume by input: a key, a click, a pad takes off the user's own pause, no other.
 // Not while a recording plays: its player has that pause, and input is not the machine's.
+// Nor under a picture shown.
 bool MainWin::inputResume() {
-	if (!conf.pauseResume || conf.zx->rzx.play) return false;
+	if (!conf.pauseResume || conf.zx->rzx.play || scrView.on) return false;
 	if (!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE)) return false;
 	pause(false, PR_PAUSE);
 	return true;
@@ -4392,6 +4393,13 @@ void xRootMenu::keyPressEvent(QKeyEvent* ev) {
 void MainWin::initUserMenu() {
 	xRootMenu* menu = new xRootMenu(this);
 	userMenu = menu;
+	viewAct = userMenu->addAction(QIcon(":/images/cancel.png"), "Close Picture", this, &MainWin::viewClose);
+	viewAct->setVisible(false);
+	connect(userMenu, &QMenu::aboutToShow, this, [this]() {
+		viewAct->setText(slidesOn() ? "End Slide Show" : "Close Picture");
+		viewAct->setVisible(viewUp());
+	});
+	userMenu->addSeparator();
 	// the same dialog as the Load hotkey, every kind of image at once
 	cutAction(userMenu, "Open...", XCUT_LOAD, "fileopen");
 	cutAction(userMenu, "Online Library...", XCUT_LIBRARY, "search");
@@ -6137,6 +6145,10 @@ void MainWin::viewPicture(const xZxPic& pic, int border) {
 	scrView.lib = false;
 	viewTake(pic, border);
 	if (was) return;
+	if (grabMice) {		// taken while a slide show was loading
+		x_mouse_release_all(conf.zx);
+		mouseGrabOff();
+	}
 	// at start-up the machine is set up by its first frame (the Next powers on in it): the
 	// view waits for that one (d_frame)
 	scrView.waiting = !hasPicture;
@@ -6192,6 +6204,7 @@ void MainWin::viewEnd() {
 	scrView.flash->stop();
 	scrView.data.clear();
 	scrView.dots.clear();
+	osdLog.drop(OSDT_VIEW);
 	// the machine's own picture, before anything holds it again; a new layout since: drawn
 	if (scrView.under.size() == bufSize) {
 		emu_lock();
@@ -6209,10 +6222,15 @@ void MainWin::viewEnd() {
 	stxtMaskOn();		// turned on during the view, and still paused
 }
 
+// for a click or a key that does nothing here: how to close it
+void MainWin::viewHint() {
+	setMessage(slidesOn() ? " Press Esc to end the slide show " : " Press Esc to close the picture ", 3.0, OSDT_VIEW);
+}
+
 void MainWin::viewClose() {
 	const bool back = scrView.lib;
 	viewEnd();
-	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key or the click is done with
+	if (back) QTimer::singleShot(0, this, [this]() {libWinShow(true);});	// once the key or the menu is done with
 }
 
 void MainWin::onPrfChange() {

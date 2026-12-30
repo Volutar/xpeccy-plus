@@ -167,8 +167,8 @@ struct xScrView {
 		unsigned int cols[16];
 	} at = {};
 	QTimer* flash = nullptr;
-	QSet<int> keys;		// keys that ended it: their release is not the machine's
-	ulong clickAt = 0;	// the click that ended it: a double click after it is its own
+	QSet<int> keys;		// keys it took: their release is not the machine's
+	bool click = false;	// clicked with nothing dragged: on till the time for a double click is over
 };
 
 // Whether the picture can go through OpenGL here; why not, when it cannot
@@ -371,6 +371,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void slideWinShow();
 		void slidesStart();		// as conf.slides says
 		bool slidesOn() const;
+		bool slidesShown() const;	// ...with a picture up, not loading the first
+		bool viewUp() const {return scrView.on || slidesOn();}	// Esc closes a picture, or a show still loading
 		void doDebug();
 		void updateWindow();
 		void applyOnTop();
@@ -383,6 +385,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void viewFlash();
 		void viewEnd();
 		void viewClose();		// by the user
+		void viewHint();
+		bool viewKeeps(int xkey);	// a hotkey that does not end it
 		void pause(bool, int);
 		bool inputResume();
 		void tapStateChanged(int,int);
@@ -457,7 +461,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool menuPress = false;		// the left button went down on the file menu, and is down
 		bool menuClick = false;		// the last left press was there
 		int menuWheel = 0;		// the wheel's turn over it, less than a step
-		bool pressTaken = false;	// ...or ended a view: no gesture starts with it
+		bool pressTaken = false;	// the last press resized the window or ended a pause: no gesture starts with it
 		QPoint gestureAt;		// where the gesture being done was clicked
 		bool gestureClick = false;	// ...while it is done
 		bool dotHeld = false;		// Dot Address by a click, its button still down
@@ -749,6 +753,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void openServer(int port);
 		void closeServer();
 		QMenu* userMenu;
+		QAction* viewAct;		// its first item, while a picture is shown or a slide show loads
 		QMenu* bookmarkMenu;
 		QMenu* profileMenu;
 		QMenu* resMenu;
@@ -770,6 +775,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void slidesShow(const zxartPic& about, const xZxPic& pic);
 		void slidesSay();
 		void slidesHold(bool hold);
+		bool slidesHeld() const;	// the show is paused on a picture
 		void slidesGo(int by);
 		bool slidesKey(QKeyEvent* ev);
 		bool slidesPad(xGamepad* gp, int type, int num, int state);

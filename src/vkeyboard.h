@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <QWidget>
 #include <QDialog>
 #include <QPaintEvent>
@@ -34,6 +35,7 @@ class keyWindow : public QDialog {
 	public:
 		keyWindow(QWidget* = NULL);
 		void setShowAct(QAction* act) {showAct = act;}	// the main window's Show, for the menu here
+		std::function<bool()> escOut;	// Esc is the main window's now: it closes the picture shown there
 	signals:
 		void s_key_press(QKeyEvent*);
 		void s_key_release(QKeyEvent*);
@@ -61,6 +63,7 @@ class keyWindow : public QDialog {
 			qint64 upAt;		// ms of followClock when let go of
 		};
 		Keyboard* kb;
+		bool escSent = false;	// Esc is down and went to the main window
 		QAction* showAct = nullptr;
 		keyEntry xent;
 		VkSkin skin;

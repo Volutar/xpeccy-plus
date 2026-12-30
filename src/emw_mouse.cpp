@@ -24,13 +24,14 @@ static unsigned rawAbs = 0;
 #define MOUSE_READ_NS	1000000000LL
 
 // A hotkey's gesture, not while grabbed (but the middle click, with any modifier: a game's
-// Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's
+// Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's.
+// Over a picture shown only what viewKeeps() lets: a click never ends it
 bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
 	// a netplay navigator's left button is its pen: a double click is two dots, not fullscreen
 	if (((act == XMG_LCLICK) || (act == XMG_DBLCLICK)) && netMayPoint()) return false;
 	int id = shortcut_mouse(SCG_MAIN, mouse_gesture(act, grabMice ? Qt::NoModifier : mods));
-	if (id < 0) return false;
+	if ((id < 0) || (scrView.on && !viewKeeps(id))) return false;
 	if ((act != XMG_WHEELUP) && (act != XMG_WHEELDN)) clickResumed = true;
 	gestureAt = at;
 	gestureClick = true;
@@ -80,17 +81,18 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	clickResumed = false;		// (a release lost in a switch to fullscreen: not this press's)
 	dotHeld = false;
 	blDrag = BLD_NONE;
-	if (scrView.on && (ev->button() == Qt::LeftButton)) {
-		pressTaken = true;
-		viewClose();
-		scrView.clickAt = ev->timestamp();
-		clickResumed = true;		// its release is not the machine's
-		return;
-	}
+	scrView.click = false;
 	// the borderless window's edge: resized from it, the machine never sees the press
 	if ((ev->button() == Qt::LeftButton) && blEdgePress(at, QPoint(ev->xGlobalX, ev->xGlobalY))) {
 		pressTaken = true;
 		clickResumed = true;
+		return;
+	}
+	if (scrView.on && (ev->button() == Qt::LeftButton)) {
+		clickResumed = true;		// its release is not the machine's
+		if (mouseGesture(XMG_LCLICK, ev->modifiers(), at)) return;
+		scrView.click = true;
+		blArm(QPoint(ev->xGlobalX, ev->xGlobalY));
 		return;
 	}
 	if (comp->flgDBG) {
@@ -137,14 +139,9 @@ void MainWin::mousePressEvent(QMouseEvent *ev){
 	}
 }
 
-// a double click: a view's end, a gesture (not after a resume) or the second press
+// a double click: a gesture (not after a resume) or the second press
 void MainWin::mouseDoubleClickEvent(QMouseEvent* ev) {
-	if (scrView.clickAt && (ev->button() == Qt::LeftButton)
-			&& (ev->timestamp() - scrView.clickAt <= (ulong)QApplication::doubleClickInterval())) {
-		scrView.clickAt = 0;
-		clickResumed = true;
-		return;
-	}
+	scrView.click = false;
 	// the second press on the file menu; if the first click closed the menu, this one does nothing
 	if ((ev->button() == Qt::LeftButton) && menuClick) {
 		if (bootmenu_on()) mousePressEvent(ev);
@@ -160,6 +157,12 @@ void MainWin::mouseReleaseEvent(QMouseEvent *ev) {
 	if (ev->button() == Qt::LeftButton) {
 		blDrag = BLD_NONE;
 		watchDrop();
+		if (scrView.click) {	// not if it becomes a double click
+			QTimer::singleShot(QApplication::doubleClickInterval(), this, [this]() {
+				if (scrView.click && scrView.on) viewHint();
+				scrView.click = false;
+			});
+		}
 	}
 	// netplay: a stroke ends; one drawn by a drag takes no mouse
 	const bool drew = (ev->button() == Qt::LeftButton) && netPenRelease();
@@ -554,6 +557,7 @@ bool MainWin::blDragTo(QMouseEvent* ev) {
 	if (blDrag == BLD_ARMED) {
 		if (!dragFar(d)) return true;
 		blDrag = BLD_MOVE;
+		scrView.click = false;
 		clickResumed = true;		// a drag, not a click: its release takes no mouse
 		ptrShow();
 		frame->move(blFramePos + d);

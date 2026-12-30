@@ -111,6 +111,8 @@ before that point is upstream's history and is not repeated here.
   status bar's tape, SD card and joystick lights are redrawn to match.
 - **Tape Player**: the list now shows where each block starts, and the bar shows the time played and
   the length of the whole tape.
+- **Screen files**: a click or a key pressed by accident no longer closes a screen shown over the
+  machine. Press Esc, or pick **Close Picture** in the right-click menu.
 - **Virtual Keyboard**: its own right-click menu now has **Show**, so you can hide a docked keyboard
   from there.
 - **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.

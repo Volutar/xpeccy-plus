@@ -1248,14 +1248,13 @@ void keyWindow::mouseReleaseEvent(QMouseEvent* ev) {
 }
 
 void keyWindow::keyPressEvent(QKeyEvent* ev) {
-	if (ev->key() == Qt::Key_Escape) {
-		hide();
-	} else {
-		emit s_key_press(ev);
-	}
+	const bool esc = (ev->key() == Qt::Key_Escape);
+	if (esc && !ev->isAutoRepeat()) escSent = escOut && escOut();
+	if (esc && !escSent) hide();
+	else emit s_key_press(ev);
 }
 
 void keyWindow::keyReleaseEvent(QKeyEvent* ev) {
-	if (ev->key() != Qt::Key_Escape)
+	if ((ev->key() != Qt::Key_Escape) || escSent)
 		emit s_key_release(ev);
 }

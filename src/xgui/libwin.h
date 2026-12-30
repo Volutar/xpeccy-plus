@@ -92,7 +92,7 @@ class xLibWin : public QDialog {
 		bool sized = false;		// the columns have their widths
 		int byWidth[LIB_SOURCES] = {};	// the publisher's as the user left it; 0: not yet
 		bool held = false;		// back from a screen: the key that closed it may be held still
-		QElapsedTimer backAt;		// ...and the click may be a double one
+		QElapsedTimer backAt;		// ...and the click on Close Picture may be a double one
 		bool why;			// the line says why a file cannot be downloaded
 		QComboBox* boxSource;
 		QLineEdit* find;

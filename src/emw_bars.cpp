@@ -1253,7 +1253,7 @@ void MainWin::tbLetGo() {
 // the buttons that are switches, read from what they switch
 void MainWin::syncActions() {
 	Computer* comp = conf.zx;
-	pauseAct->setChecked(conf.emu.pause & PR_PAUSE);
+	pauseAct->setChecked(slidesShown() ? slidesHeld() : bool(conf.emu.pause & PR_PAUSE));
 	fastAct->setChecked(conf.emu.fast);
 	ffAct->setChecked(conf.emu.tmode == XTM_FFWD);
 	slowAct->setChecked(conf.emu.tmode == XTM_SLOW);

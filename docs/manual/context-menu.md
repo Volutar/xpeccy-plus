@@ -31,6 +31,9 @@ on that menu's page:
 | {icon}`bug` **Tools** | [Tools menu](tools.md) |
 | {icon}`other` **Options...** | [Options](options.md) |
 
+While a [screen](files.md#screens) or the [slide show](files.md#slide-show) is shown, the first
+item is **Close Picture** or **End Slide Show**.
+
 If a menu has nothing for the running machine, it is not shown: **Disk Manager** needs
 floppy drives, **Cartridge** needs a cartridge slot, and **SD Card** needs an SD card slot.
 On macOS there is no **Menu Bar**: the menu bar is the system's.

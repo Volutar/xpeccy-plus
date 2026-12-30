@@ -484,7 +484,7 @@ static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 	if (!mac.empty())
 		mwin.setMachine(mac);
 	const bool screen = file_is_screen(conf.zx, path, FG_ALL);
-	if (screen && !cliHeadless) {		// shown over the machine, which starts after a key
+	if (screen && !cliHeadless) {		// shown over the machine, which starts as it is closed
 		if (mwin.viewOpen(path)) mwin.fileSay(media_place(path, FG_ALL, drv), path);
 		return;
 	}
@@ -1080,6 +1080,7 @@ int main(int ac,char** av) {
 	if (!bench) dbgw.nextSetDetached(conf.dbg.nxdetach);
 
 	keyw.setShowAct(mwin.keywinShow());
+	keyw.escOut = [&mwin]() {return mwin.viewUp();};
 	app.connect(&mwin, SIGNAL(s_keywin_shide()), &keyw, SLOT(switcher()));
 	app.connect(&mwin, &MainWin::s_keywin_conf, &keyw, &keyWindow::confChanged);
 	app.connect(&mwin, SIGNAL(s_keywin_upd(Keyboard*)), &keyw, SLOT(upd(Keyboard*)));
