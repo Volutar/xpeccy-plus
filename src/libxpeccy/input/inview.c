@@ -43,7 +43,8 @@ void iview_in(InView* iv, Computer* comp, int port, int val) {
 	if ((port & 0xff) == 0xfe) {
 		iview_keys(iv, frm, port, val);
 	} else if (((port & 0xff) == 0x1f) && !comp->flgDOS) {		// TR-DOS has the FDC there
-		if (!next && (comp->joy->type == XJ_NONE) && (comp->joyb->type == XJ_FULLER)) return;	// the floating bus
+		// the floating bus; a replay's byte may be a Kempston's all the same
+		if (!next && !comp->rzx.play && (comp->joy->type == XJ_NONE) && (comp->joyb->type == XJ_FULLER)) return;
 		val &= next ? 0xff : joy_lines(comp->joy);
 		// both ways at once is a port nothing answers, not a joystick
 		if (((val & 3) == 3) || ((val & 12) == 12)) return;
