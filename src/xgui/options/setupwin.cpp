@@ -1963,6 +1963,7 @@ void SetupWin::fillPages() {
 	if (comp->ts->chipA->type == SND_NONE) psg = PSG_NONE;
 	setRFIndex(cbPsgCount, psg);
 	setRFIndex(cbPsgType, (comp->ts->chipA->type == SND_NONE) ? SND_AY : comp->ts->chipA->type);
+	boxChip = (psg == PSG_FULLER) ? SND_AY : -1;	// chapsg() took the last machine's
 	// the machine's own picks set quietly, then shown once; Machine spec stands on the marked value
 	sndOthersRead();
 	{
@@ -2348,7 +2349,7 @@ void SetupWin::applyMachine() {
 				chipsNew = true;
 			}
 		}
-		if (comp->ts->curChip->type == SND_NONE) comp->ts->curChip = comp->ts->chipA;	// the one selected has gone
+		if (chipsNew && (comp->ts->curChip->type == SND_NONE)) comp->ts->curChip = comp->ts->chipA;	// the one selected has gone
 		// a chip of another type takes its clock here too (a YM2203 runs at twice the AY's)
 		if (chipsNew || (psgFrq != shown.psg)) {
 			comp->ts->type = tsType;
@@ -4436,6 +4437,7 @@ void SetupWin::joyRows(bool all) {
 	joyRowsOf(conf.zx, now);
 	for (int i = 0; i < 2; i++) {
 		if (all || (box[i]->currentIndex() == joyShown[i])) box[i]->setCurrentIndex(now[i]);
+		if (boxJoyWas[i] == joyShown[i]) boxJoyWas[i] = now[i];		// the Box's way back goes by the machine too
 		joyShown[i] = now[i];
 	}
 	if (all) boxJoy(false);
