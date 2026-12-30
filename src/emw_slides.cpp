@@ -65,6 +65,10 @@ bool MainWin::slidesOn() const {
 	return slides && slides->on;
 }
 
+bool MainWin::slidesShown() const {
+	return slidesOn() && scrView.on;
+}
+
 void MainWin::slidesStart() {
 	if (np_sync_refuse()) return;
 	if (conf.zx->flgDBG) {
@@ -228,7 +232,7 @@ void MainWin::slidesSay() {
 }
 
 bool MainWin::slidesHeld() const {
-	return slidesOn() && scrView.on && slides->held;
+	return slidesShown() && slides->held;
 }
 
 void MainWin::slidesHold(bool hold) {
@@ -254,13 +258,12 @@ void MainWin::slidesGo(int by) {
 
 // true: it was the show's
 bool MainWin::slidesKey(QKeyEvent* ev) {
-	if (!slidesOn() || !scrView.on || (ev->modifiers() & ~Qt::KeypadModifier)) return false;
+	if (!slidesShown() || (ev->modifiers() & ~Qt::KeypadModifier)) return false;
 	switch (ev->key()) {
 		case Qt::Key_Left: slidesGo(-1); return true;
 		case Qt::Key_Right: slidesGo(1); return true;
 		case Qt::Key_Down:
-			if (!slides->tunes.running()) return slides->tune.plays();	// the last one
-			slides->tunes.skip();
+			if (slides->tunes.running()) slides->tunes.skip();
 			return true;
 		case Qt::Key_Space: slidesHold(!slides->held); return true;
 		case Qt::Key_Return:
@@ -275,7 +278,7 @@ bool MainWin::slidesKey(QKeyEvent* ev) {
 
 // A pad's press, by SDL's layout if it knows the pad: that one is sent both ways
 bool MainWin::slidesPad(xGamepad* gp, int type, int num, int state) {
-	if (!slidesOn() || !scrView.on || !padLive()) return false;
+	if (!slidesShown() || !padLive()) return false;
 	const bool ends = (gp->known() ? JOY_CBUTTON : JOY_BUTTON) == type && num == (gp->known() ? int(SDL_CONTROLLER_BUTTON_B) : 1);
 	if (ends) {			// as it goes up: held, it would be pressed in the game that goes on
 		if (!state && slides->ending) {	// once its other number has gone up too

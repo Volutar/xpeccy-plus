@@ -24,7 +24,8 @@ static unsigned rawAbs = 0;
 #define MOUSE_READ_NS	1000000000LL
 
 // A hotkey's gesture, not while grabbed (but the middle click, with any modifier: a game's
-// Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's
+// Shift held must not keep the mouse) nor in the Debugger; a click's release is not the machine's.
+// Over a picture shown only what viewKeeps() lets: a click never ends it
 bool MainWin::mouseGesture(int act, Qt::KeyboardModifiers mods, QPoint at) {
 	if ((grabMice && (act != XMG_MCLICK)) || conf.zx->flgDBG) return false;
 	// a netplay navigator's left button is its pen: a double click is two dots, not fullscreen

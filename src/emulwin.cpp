@@ -4397,7 +4397,7 @@ void MainWin::initUserMenu() {
 	viewAct->setVisible(false);
 	connect(userMenu, &QMenu::aboutToShow, this, [this]() {
 		viewAct->setText(slidesOn() ? "End Slide Show" : "Close Picture");
-		viewAct->setVisible(slidesOn() || scrView.on);
+		viewAct->setVisible(viewUp());
 	});
 	userMenu->addSeparator();
 	// the same dialog as the Load hotkey, every kind of image at once
@@ -6222,7 +6222,7 @@ void MainWin::viewEnd() {
 	stxtMaskOn();		// turned on during the view, and still paused
 }
 
-// any other key or a click: only Esc and the right-click menu close it
+// for a click or a key that does nothing here: how to close it
 void MainWin::viewHint() {
 	setMessage(slidesOn() ? " Press Esc to end the slide show " : " Press Esc to close the picture ", 3.0, OSDT_VIEW);
 }

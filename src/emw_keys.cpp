@@ -144,6 +144,15 @@ static bool key_lone(QKeyEvent* ev) {
 	}
 }
 
+// a key that types, moves the cursor or is one of the F-keys, alone or with Shift: meant for
+// this window, unlike the system's (the volume, Print Screen, a window moved by Win and an arrow)
+static bool key_plain(QKeyEvent* ev) {
+	const int k = ev->key();
+	if (ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier)) return false;
+	return !ev->text().isEmpty() || (k == Qt::Key_Insert)
+		|| ((k >= Qt::Key_Home) && (k <= Qt::Key_PageDown)) || ((k >= Qt::Key_F1) && (k <= Qt::Key_F35));
+}
+
 #ifdef __APPLE__
 // for a tester's log: the key as Qt gave it, or as we did (a modifier with its side)
 static void mac_key_log(QKeyEvent* ev, bool down) {
@@ -274,17 +283,14 @@ void MainWin::keyPressEvent(QKeyEvent* ev) {
 	if (conKey(ev)) return;
 	if (ev->isAutoRepeat() && scrView.keys.contains(view_key(ev))) return;	// held since the view took it
 	// Esc closes a picture shown whatever it is bound to, and a slide show still loading
-	if ((scrView.on || slidesOn()) && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
+	if (viewUp() && !ev->isAutoRepeat() && (ev->key() == Qt::Key_Escape) && !ev->modifiers()) {
 		viewClose();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}
 	if (scrView.on && !ev->isAutoRepeat() && !key_lone(ev)
 			&& (hotkey_for(hotkey_key(ev), ev->modifiers(), pckAct->isChecked(), nullptr) < 0)) {
-		// not for the system's keys: the volume, a shot, a window moved
-		const int k = ev->key();
-		const bool plain = !ev->text().isEmpty() || ((k >= Qt::Key_Home) && (k <= Qt::Key_PageDown)) || ((k >= Qt::Key_F1) && (k <= Qt::Key_F35));
-		if (!slidesKey(ev) && plain && !(ev->modifiers() & ~(Qt::ShiftModifier | Qt::KeypadModifier))) viewHint();
+		if (!slidesKey(ev) && key_plain(ev)) viewHint();
 		scrView.keys.insert(view_key(ev));
 		return;
 	}
@@ -380,7 +386,7 @@ void MainWin::machineKey(Computer* comp, keyEntry* kent, bool down) {
 		emit s_keywin_host(host_zx(comp, kent), down, right);
 }
 
-// what can be done over a screen viewed: the look of the picture, shots of it, windows
+// what can be done over a screen viewed: the look of the picture, shots of it, the volume, windows
 bool MainWin::viewKeeps(int xkey) {
 	switch (xkey) {
 		case XCUT_SCRSHOT: case XCUT_COMBOSHOT: case XCUT_SCRCOPY:
@@ -662,7 +668,7 @@ void MainWin::xkey_press(int xkey, bool cmd, QKeyEvent* ev) {
 				pckAct->setChecked(!pckAct->isChecked());	// its message comes with the switch
 				break;
 			case XCUT_PAUSE:
-				if (slidesOn() && scrView.on) slidesHold(!slidesHeld());
+				if (slidesShown()) slidesHold(!slidesHeld());
 				else pause(!((conf.emu.pause | conf.emu.pauseReq) & PR_PAUSE), PR_PAUSE);
 				break;
 			case XCUT_DEBUG:

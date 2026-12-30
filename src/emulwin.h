@@ -168,7 +168,7 @@ struct xScrView {
 	} at = {};
 	QTimer* flash = nullptr;
 	QSet<int> keys;		// keys it took: their release is not the machine's
-	bool click = false;	// the left button went down on it and has dragged nothing
+	bool click = false;	// clicked with nothing dragged: on till the time for a double click is over
 };
 
 // Whether the picture can go through OpenGL here; why not, when it cannot
@@ -371,6 +371,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void slideWinShow();
 		void slidesStart();		// as conf.slides says
 		bool slidesOn() const;
+		bool slidesShown() const;	// ...with a picture up, not loading the first
+		bool viewUp() const {return scrView.on || slidesOn();}	// Esc closes a picture, or a show still loading
 		void doDebug();
 		void updateWindow();
 		void applyOnTop();
@@ -751,7 +753,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void openServer(int port);
 		void closeServer();
 		QMenu* userMenu;
-		QAction* viewAct;		// its first item, while a picture is shown
+		QAction* viewAct;		// its first item, while a picture is shown or a slide show loads
 		QMenu* bookmarkMenu;
 		QMenu* profileMenu;
 		QMenu* resMenu;
@@ -773,7 +775,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void slidesShow(const zxartPic& about, const xZxPic& pic);
 		void slidesSay();
 		void slidesHold(bool hold);
-		bool slidesHeld() const;	// a picture is shown, and stays
+		bool slidesHeld() const;	// the show is paused on a picture
 		void slidesGo(int by);
 		bool slidesKey(QKeyEvent* ev);
 		bool slidesPad(xGamepad* gp, int type, int num, int state);
