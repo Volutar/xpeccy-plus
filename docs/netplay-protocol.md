@@ -266,20 +266,22 @@ parts the guest lacks.
 - The machine, as `HELLO`, `REFUSE` and `STATE` carry it, is text: its id, then each key's last
   value, by key, of the lines its definition is made of as the build put them together
   (inherited, shipped, the user's file) and what the running machine changed on them, then
-  `rom.<slot>=<hash>:<bytes>` for each ROM file read, by its bytes, not its name (slots `rom<bank>`,
-  `rom<bank>.<KB>` for one that starts inside a bank, `gs`, `font`), `rom.image=<hash>:<bytes>`
-  of the whole ROM space they made, and `rom.custom=` for a ROM a snapshot put in. A key whose
-  meaning reads another's (the old `joy.buttons`, a `beeper` the build has no name for) is
-  put as the value it comes to, so the lines make one machine in any order. The user's sound
-  and view picks are no part of it. Equal text is the same machine, whatever each build ships;
-  a custom ROM of the host's is left out of the comparison, as its STATE brings it, while one
-  of the guest's alone is a machine apart. A guest borrows the host's: the lines over the
-  code's defaults, each ROM found by its bytes among the files its own ROM folder lists (the
-  one named as the host's first, any subfolder, any name), the whole compared after. The id
-  must be a plain file name (no folder, no device): it names the machine's NVRAM file; the
-  name opens nothing but a keymap of that plain name. The ROMs' names (`<slot>=<offset>:<file
-  name>`, the offset in bytes, no folders) are never opened: they say where to look first and
-  what is missing.
+  `rom.<slot>=<hash>:<bytes>` for each ROM file read, by its bytes, not its name (slots
+  `rom<bank>`, `rom<bank>.<KB>` for one that starts inside a bank, `gs`, `font`),
+  `rom.image=<hash>:<bytes>` of the whole ROM space they made, and `rom.custom=` for a ROM a
+  snapshot put in. A key whose meaning reads another's (the old `joy.buttons`, a `beeper` the
+  build has no name for) is put as the value it comes to, so the lines make one machine in any
+  order. With the Fuller Box's chip (`psg.type=fuller`) `input.joy` has a third word,
+  `fuller-box`, which nothing reads: builds up to 2026.12.1 would not see the chip they do not
+  know, but refuse the joystick. The user's sound and view picks are no part of it. Equal text
+  is the same machine, whatever each build ships; a custom ROM of the host's is left out of the
+  comparison, as its STATE brings it, while one of the guest's alone is a machine apart. A
+  guest borrows the host's: the lines over the code's defaults, each ROM found by its bytes
+  among the files its own ROM folder lists (the one named as the host's first, any subfolder,
+  any name), the whole compared after. The id must be a plain file name (no folder, no device):
+  it names the machine's NVRAM file; the name opens nothing but a keymap of that plain name.
+  The ROMs' names (`<slot>=<offset>:<file name>`, the offset in bytes, no folders) are never
+  opened: they say where to look first and what is missing.
 - `STATE` (4), host: the machine at a frame end, before that frame end's records:
   `[size][deflated]`, opened `[frame 4][your slot, 255: as you were][slots][slot table, 5 bytes
   a slot]{[record]}[held input][loader reads 4][picture so far][clock: seconds 8, ns 8, done 8,

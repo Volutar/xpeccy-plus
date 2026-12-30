@@ -2649,12 +2649,16 @@ bool xm_pad_joy() {
 	return true;
 }
 
-// keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order
+// keys that read another's (joy.buttons, a beeper not known) as the value they come to: any order.
+// The Fuller Box is a third word of joy too, read by nobody: builds up to 2026.12.1 pass on a
+// psg.type they do not know and play an AY in its place, but refuse a joy they read otherwise
 static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 	xMachine m;
 	mac_defaults(m);
 	QList<xMacLine> res;
 	for (const xMacLine& ln : lines) {
+		if ((ln.sect == "sound") && (ln.name == "psg.type")) m.psgType = mac_word(psgTypeTab, ln.val, SND_AY, NULL);
+		else if ((ln.sect == "sound") && (ln.name == "psg.count")) m.psgCount = atoi(ln.val.c_str());
 		if ((ln.sect == "input") && (ln.name == "joy")) {
 			mac_joy_read(ln.val, &m.joy, &m.joy2, NULL);
 		} else if ((ln.sect == "input") && (ln.name == "joy.buttons")) {
@@ -2669,6 +2673,8 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 		}
 		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2));
 	}
+	if ((m.psgType == MAC_PSG_FULLER) && (m.psgCount > 0))
+		res << mac_line("input", "joy", mac_joy_text(m.joy, m.joy2) + (m.joy2 ? "" : " none") + " fuller-box");
 	return res;
 }
 
