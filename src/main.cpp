@@ -695,7 +695,7 @@ int main(int ac,char** av) {
 	xlog_set_hook(osdlog_line);
 #if defined(__WIN32)
 	// raise the Windows timer resolution to 1ms for smoother frame timing
-	// (the default step is ~15ms, which makes usleep and timers coarse)
+	// (the default step is ~15ms, which makes sleeps and timers coarse)
 	timeBeginPeriod(1);
 	// only the picture and what over_picture() marks become native windows, not their siblings too
 	QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
@@ -783,7 +783,7 @@ int main(int ac,char** av) {
 	// On macOS Qt owns the native event queue. SDL video would also drain it
 	// from the gamepad timer's SDL_PollEvent(), including title-bar mouse events.
 	// SDL2 joystick events work without video.
-	Uint32 sdlFlags = SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_TIMER;
+	Uint32 sdlFlags = SDL_INIT_AUDIO | SDL_INIT_JOYSTICK;
 #if !defined(__APPLE__)
 	sdlFlags |= SDL_INIT_VIDEO;
 #endif
