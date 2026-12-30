@@ -20,9 +20,9 @@ before that point is upstream's history and is not repeated here.
 - **Gamepads on the ZX Spectrum Next**: every button of the Next's joysticks can be set in the
   Gamepads window, X, Y, Z and MODE too. Player 2's Kempston is now the right joystick.
 - **A second Kempston joystick**, on port 55, for two-player programs that read it: **Joystick 2** in
-  Options > Machine, 5-bit or 8-bit with Fire 2 to Fire 4. While it is on, you can pick
-  **Port 55** for a player in the Gamepads window. The Profi and ZXM-Phoenix cannot have it, as their
-  boards use this port.
+  Options > Machine, shown while **Joystick 1** is a Kempston, 5-bit or 8-bit with Fire 2 to Fire 4.
+  While it is on, you can pick **Port 55** for a player in the Gamepads window. The Profi and
+  ZXM-Phoenix cannot have it, as their boards use this port.
 - **Fuller joystick**, on port 127, for games that list it among their controls: pick it for
   **Joystick 1** or, beside a Kempston, for **Joystick 2** in Options > Machine, on the 48K, 128K, +2,
   +2A and +3. While it is on, the Gamepads window lists **Fuller** too.
