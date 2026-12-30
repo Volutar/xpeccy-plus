@@ -36,7 +36,7 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             the ROM set on #37, the multicard's ports and clock, the frame and INT in turbo
   smuc      smuc-bench: SMUC 1.x answers in TR-DOS only, 2.x in any ROM; neither lets the machine's
             #FE see its ports
-  joy       joy-bench: a second Kempston on #37, each machine's decode, beside #1F; TR-DOS's hold
+  joy       joy-bench: a second Kempston on #37, a Fuller on #7F, each machine's decode, beside #1F; TR-DOS's hold
             on the port, the boards with no place for it
   nmi       nmi-bench: the Beta disk's magic button, held as a level, against the Scorpion's
             schematic - a tap from the 128 menu lands, 48 BASIC never, an edge per return to RAM

@@ -1,6 +1,7 @@
 // Headless bench of the second Kempston, on #37 (000FUDLR as #1F's, Fire 2..4 on d5..d7 of the
 // 8-bit one): each contact through the machine's own port decode, two at once, none; #1F beside
-// it; the port as it was with none fitted; TR-DOS's hold on the port.
+// it; the port as it was with none fitted; TR-DOS's hold on the port. And of the Fuller
+// joystick, on #7F (F111RLDU, 0 for a contact made), alone and beside the first Kempston.
 //
 //	joy-bench
 
@@ -100,6 +101,63 @@ static void fitted(const char* hw, int ram, int disk) {
 	compDestroy(comp);
 }
 
+static const struct {int xj, val;} fuller[] = {
+	{0, 0xff},
+	{XJ_UP, 0xfe},
+	{XJ_DOWN, 0xfd},
+	{XJ_LEFT, 0xfb},
+	{XJ_RIGHT, 0xf7},
+	{XJ_FIRE, 0x7f},
+	{XJ_UP | XJ_RIGHT, 0xf6},
+	{XJ_DOWN | XJ_LEFT | XJ_FIRE, 0x79},
+	{XJ_BUT2 | XJ_BUT3 | XJ_BUT4, 0xff},
+};
+
+static int fuller_reads(Computer* comp) {
+	int ok = 1;
+	for (size_t i = 0; i < sizeof(fuller) / sizeof(fuller[0]); i++) {
+		comp->joyb->state = fuller[i].xj;
+		if ((pin(comp, 0x007f) != fuller[i].val) || (pin(comp, 0xff7f) != fuller[i].val)) ok = 0;
+		if (joy_fuller(fuller[i].val) != (fuller[i].xj & 0x1f)) ok = 0;
+	}
+	comp->joyb->state = 0;
+	return ok;
+}
+
+static void fuller_on(const char* hw, int ram, int disk) {
+	Computer* comp = machine(hw, ram, disk);
+	check(hw, "takes a Fuller", hw_takes_fuller(comp->hw));
+	int was7f = pin(comp, 0x7f);
+	int was1f = pin(comp, 0x1f);
+	int was37 = pin(comp, 0x37);
+	comp->joyb->state = XJ_UP | XJ_FIRE;
+	check(hw, "not fitted, a contact held: #7F as it was", pin(comp, 0x7f) == was7f);
+	comp->joyb->state = 0;
+	comp->joyb->type = XJ_FULLER;
+	check(hw, "#7F reads every contact", fuller_reads(comp));
+	comp->joyb->state = XJ_UP | XJ_FIRE;
+	check(hw, "the Fuller alone: #1F and #37 as they were", (pin(comp, 0x1f) == was1f) && (pin(comp, 0x37) == was37));
+	comp->joy->type = XJ_KEMPSTON;
+	comp->joy->state = XJ_LEFT;
+	comp->joyb->state = XJ_RIGHT;
+	check(hw, "#1F and #7F apart", ((pin(comp, 0x1f) & 0x1f) == XJ_LEFT) && (pin(comp, 0x7f) == 0xf7));
+	if (disk == DIF_BDI) {
+		comp->joyb->state = 0;
+		comp->flgDOS = 1;
+		comp->hw->mapMem(comp);
+		int idle = pin(comp, 0x7f);
+		comp->joyb->state = 0x1f;
+		check(hw, "TR-DOS: #7F is not the joystick's", pin(comp, 0x7f) == idle);
+	}
+	compDestroy(comp);
+}
+
+static void fuller_refused(const char* hw, int ram) {
+	Computer* comp = machine(hw, ram, DIF_NONE);
+	check(hw, "takes no Fuller", !hw_takes_fuller(comp->hw));
+	compDestroy(comp);
+}
+
 static void refused(const char* hw, int ram) {
 	Computer* comp = machine(hw, ram, DIF_NONE);
 	check(hw, "has no place for it", !hw_takes_joy2(comp->hw));
@@ -125,5 +183,17 @@ int main(void) {
 	refused("Profi", MEM_1M);
 	refused("ALF", MEM_128K);
 	refused("ZXNext", MEM_2M);
+	printf("== fuller\n");
+	fuller_on("ZX48", MEM_48K, DIF_BDI);
+	fuller_on("ZX128", MEM_128K, DIF_BDI);
+	fuller_on("Plus2A", MEM_128K, DIF_NONE);
+	fuller_on("Plus3", MEM_128K, DIF_P3DOS);
+	fuller_refused("Pentagon", MEM_128K);
+	fuller_refused("Scorpion", MEM_256K);
+	fuller_refused("Phoenix", MEM_1M);
+	fuller_refused("Profi", MEM_1M);
+	fuller_refused("Robik", MEM_48K);
+	fuller_refused("ALF", MEM_128K);
+	fuller_refused("ZXNext", MEM_2M);
 	return failures ? 1 : 0;
 }

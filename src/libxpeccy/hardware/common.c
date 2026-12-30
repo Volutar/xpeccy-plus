@@ -278,7 +278,11 @@ int zx_dev_wr(Computer* comp, int adr, int val) {
 }
 
 int zx_joy2_at(Computer* comp, int port) {
-	return ((port & 0xff) == 0x37) && (comp->joyb->type == XJ_KEMPSTON2);
+	switch (port & 0xff) {
+		case 0x37: return comp->joyb->type == XJ_KEMPSTON2;
+		case 0x7f: return comp->joyb->type == XJ_FULLER;
+	}
+	return 0;
 }
 
 int zx_dev_rd(Computer* comp, int adr, int* ptr) {

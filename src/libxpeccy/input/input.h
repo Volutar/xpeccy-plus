@@ -25,7 +25,8 @@ enum {
 	XJ_KEMPSTON,
 	XJ_SINCLAIR_R,
 	XJ_SINCLAIR_L,
-	XJ_KEMPSTON2		// on #37
+	XJ_KEMPSTON2,		// on #37
+	XJ_FULLER		// on #7F
 };
 
 enum {
@@ -279,6 +280,7 @@ Joystick* joyCreate();
 void joyDestroy(Joystick*);
 void joyPress(Joystick*, int);
 void joyRelease(Joystick*, int);
+int joy_fuller(int);			// a byte of #7F as XJ_*
 unsigned char joyInput(Joystick*);
 
 #ifdef __cplusplus

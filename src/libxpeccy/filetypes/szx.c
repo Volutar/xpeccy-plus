@@ -62,6 +62,7 @@ enum {
 
 #define SZK_ISSUE2	1		// KEYB
 #define SZJ_KEMPSTON	0		// JOY, KEYB
+#define SZJ_FULLER	1
 #define SZJ_NONE	8
 #define SZM_MOUSE_KEMPSTON	2	// AMXM
 #define SZY_128AY	2		// AY
@@ -649,6 +650,8 @@ static void szx_rd_joy(Computer* comp, const unsigned char* p, size_t n) {
 	if (n < 6) return;
 	if (((p[4] == SZJ_KEMPSTON) || (p[5] == SZJ_KEMPSTON)) && (comp->joy->type != XJ_KEMPSTON))
 		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has a Kempston joystick, this machine has none");
+	if (((p[4] == SZJ_FULLER) || (p[5] == SZJ_FULLER)) && (comp->joyb->type != XJ_FULLER))
+		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has a Fuller joystick, this machine has none");
 }
 
 static void szx_rd_amxm(Computer* comp, const unsigned char* p, size_t n) {
@@ -1190,10 +1193,12 @@ int szx_build(Computer* comp, szxBuf* out) {
 	szx_wr_crtr(&b, &d, comp);
 	szx_wr_z80r(&b, &d, comp, comp_get_frame_tick(comp));
 	szx_wr_spcr(&b, &d, comp, mid);
-	// the joystick on the first player and the keyboard as it is wired
+	// the players' joysticks (the format has none on #37) and the keyboard as it is wired
+	int kemp = (comp->joy->type == XJ_KEMPSTON);
+	int joyb = (comp->joyb->type == XJ_FULLER) ? SZJ_FULLER : SZJ_NONE;
 	sb_dword(&d, 0);
-	sb_byte(&d, (comp->joy->type == XJ_KEMPSTON) ? SZJ_KEMPSTON : SZJ_NONE);
-	sb_byte(&d, SZJ_NONE);
+	sb_byte(&d, kemp ? SZJ_KEMPSTON : joyb);	// the Fuller alone is the first player's
+	sb_byte(&d, kemp ? joyb : SZJ_NONE);
 	sb_block(&b, BID('J','O','Y',0), &d);
 	sb_dword(&d, (szx_is48(mid) && (comp->earback == EAR_ISSUE2)) ? SZK_ISSUE2 : 0);
 	sb_byte(&d, SZJ_NONE);
