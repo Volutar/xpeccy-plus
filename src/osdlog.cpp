@@ -134,14 +134,22 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	if (text.isEmpty()) return;
 	takeLog();			// they came before it
 	put(full.isEmpty() ? text : full, QTime::currentTime(), OSDL_MESSAGE, tag, 1);
+	show(text, secs, tag);
+}
 
+void OsdLog::show(const QString& text, double secs, int tag) {
+	if (text.isEmpty()) return;
 	Live* m = nullptr;		// the line that changes
 	for (Live& l : live)
 		if (tag && (l.tag == tag)) m = &l;
 	const bool again = !m && !live.isEmpty() && (live.last().text == text);
 	if (again) m = &live.last();
 	if (!m) {
-		if (live.size() == STACK_LINES) live.removeFirst();
+		if (live.size() == STACK_LINES) {
+			int old = 0;		// the first that does not stay
+			while ((old < STACK_LINES - 1) && live[old].stays()) old++;
+			live.removeAt(old);
+		}
 		live.append(Live());
 		m = &live.last();
 	}
@@ -153,9 +161,22 @@ void OsdLog::add(const QString& str, double secs, int tag, const QString& full) 
 	m->img = QImage();
 }
 
+void OsdLog::note(const QString& text) {
+	if (text.isEmpty()) return;
+	takeLog();
+	put(text, QTime::currentTime(), OSDL_MESSAGE, OSDT_NONE, 1);
+}
+
 void OsdLog::drop(int tag) {
 	for (int i = live.size() - 1; i >= 0; i--)
 		if (live[i].tag == tag) live.removeAt(i);
+	wide = 0;
+}
+
+void OsdLog::dropStack() {
+	for (int i = live.size() - 1; i >= 0; i--)
+		if (!live[i].stays()) live.removeAt(i);
+	wide = 0;
 }
 
 // in rows of cols letters at most, broken at a space where there is one; starts: the letter each begins at

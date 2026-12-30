@@ -21,6 +21,7 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   siblings  siblings-bench over core/siblings/folders.txt: which file names are sides of a set
   zxdb      zxdb-bench over core/zxdb/list.txt: the online library's list read, searched, its files'
             names on the disk and in a URL
+  zxpic     zxpic-bench: ZX pictures that are no plain screen, each format to dots; bad files refused
   npcard    npcard-bench: netplay's SD card, the host's image to a guest's in memory, every sector
             alike; writes, a guest's drift, a short image's end; 2000 broken messages
   npchan    npchan-bench: netplay's stream in virtual time over a line with a rate, a queue, delay
@@ -87,7 +88,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent
 ROOT = CORE.parent.parent
 BUILD = ROOT / "build" / "out" / "tests"
-BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "zxdb", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "joy", "nmi", "power", "drivesound", "fdtrap", "basictype", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "autosave", "tdboot", "thread")
+BENCHES = ("z80", "tsconf", "baseconf", "divmmc", "tape", "pok", "vfat", "zxnext", "kbd", "esp", "siblings", "zxdb", "zxpic", "npcard", "npchan", "brk", "dsk", "gs", "beeper", "phoenix", "smuc", "joy", "nmi", "power", "drivesound", "fdtrap", "basictype", "snapbeta", "vrecfit", "snow", "tsuline", "savefail", "autosave", "tdboot", "thread")
 EXE = ".exe" if os.name == "nt" else ""
 # the qt6-x64 toolchain of packaging/make-dist.ps1, used when nothing else is given
 WIN_MINGW = Path(r"C:\Qt\Tools\mingw1120_64")
@@ -305,6 +306,10 @@ def bench_drivesound():
     return run_sections("drivesound", [str(ROOT / "res" / "drives" / "fdd525"), str(ROOT / "res" / "drives" / "fdd35")])
 
 
+def bench_zxpic():
+    return run_sections("zxpic", [])
+
+
 def bench_npcard():
     with tempfile.TemporaryDirectory(prefix="xquick-") as tmp:
         return run_sections("npcard", [tmp])
@@ -392,7 +397,7 @@ def run(args, matches):
             passed, failed = passed + ok, failed + (not ok)
             continue
         got = {"tape": bench_tape, "pok": bench_pok, "vfat": bench_vfat, "zxnext": bench_zxnext,
-               "siblings": bench_siblings, "zxdb": bench_zxdb, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
+               "siblings": bench_siblings, "zxdb": bench_zxdb, "zxpic": bench_zxpic, "npcard": bench_npcard, "npchan": bench_npchan, "brk": bench_brk, "dsk": bench_dsk, "gs": bench_gs,
                "beeper": bench_beeper, "phoenix": bench_phoenix, "smuc": bench_smuc, "joy": bench_joy, "nmi": bench_nmi, "power": bench_power, "drivesound": bench_drivesound,
                "fdtrap": bench_fdtrap, "basictype": bench_basictype, "snapbeta": bench_snapbeta, "vrecfit": bench_vrecfit, "snow": bench_snow, "tsuline": bench_tsuline, "savefail": bench_savefail, "autosave": bench_autosave, "tdboot": bench_tdboot, "thread": bench_thread}.get(bench, lambda: bench_prog(bench, args.jobs))()
         got = {k: v for k, v in got.items() if matches(k, f"{bench}/{k}", args.k)}

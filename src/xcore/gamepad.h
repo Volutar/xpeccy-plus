@@ -247,6 +247,7 @@ class xGamepad : public QObject {
 		int rowCount();
 		bool rowShown(int);		// Fire 2..4 only where the Kempston has them, X Y Z MODE on the Next
 		int layout();			// GPL_*
+		bool known() const {return scptr != nullptr;}	// SDL has its buttons by name
 		void setLayout(int);
 		bool pickLayout(int);		// ...by the player: kept for the model; false: no pad picked
 		void rebuild();			// again: the machine's Kempston changed

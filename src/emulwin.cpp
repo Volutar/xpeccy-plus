@@ -1511,6 +1511,9 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 	foreach(const xJoyMapEntry& xjm, presslist)
 		mapOut(comp, xjm);
 	// a press that is not a hotkey resumes; the unpause replays it to the game
+	bool cut = false;
+	foreach(const xJoyMapEntry& xjm, presslist) cut |= mapIsHotkey(xjm);
+	if (!cut && slidesPad(gp, type, num, st)) return;
 	if (!padLive()) return;
 	bool press = presslist.isEmpty() && st && ((type == JOY_BUTTON) || (type == JOY_CBUTTON));
 	foreach(const xJoyMapEntry& xjm, presslist)
@@ -3648,6 +3651,11 @@ void MainWin::openMedia(const QString& path, int id, int drv, int run, bool pinn
 		}
 		return;
 	}
+	if (screen && file_is_zxpic(fpath)) {
+		if (held) pause(false, PR_FILE);
+		setMessage(" Close the Debugger to see this picture ");
+		return;
+	}
 	// cheats only fill their window: nothing is reset, replaced or started
 	if (file_is_pok(fpath)) {
 		if (openCheats(fpath)) recent_add(fpath);
@@ -3983,7 +3991,7 @@ void MainWin::screenShot(bool clip) {
 		case SCR_SCR: fext = "scr"; break;
 		case SCR_HOB: fext = "$C"; break;
 	}
-	if (((frm == SCR_SCR) || (frm == SCR_HOB)) && !scrView.on && !shot_zx_screen(comp)) {
+	if (((frm == SCR_SCR) || (frm == SCR_HOB)) && (scrView.on ? !scrView.dots.empty() : !shot_zx_screen(comp))) {
 		scrCounter = 0;		// a series would only say it again
 		setMessage(" SCR needs the ZX screen ");
 		return;
@@ -4674,6 +4682,7 @@ void MainWin::initMenuBar() {
 	fileMenu->addMenu(recentMenu);
 	cutAction(fileMenu, "Reload", XCUT_RELOAD, "refresh");
 	cutAction(fileMenu, "Online Library...", XCUT_LIBRARY, "search");
+	cutAction(fileMenu, "Slide Show...", XCUT_SLIDES, "grp-picture");
 	fileMenu->addSeparator();
 	cutAction(fileMenu, "Save...", XCUT_SAVE, "floppy");
 	cutAction(fileMenu, "Save Changed Disks", XCUT_FASTSAVE, "save_all");
@@ -5975,6 +5984,25 @@ void MainWin::renderFrame() {
 	emu_unlock();
 }
 
+// The dots of a picture that is no plain screen, over the frame drawn for it
+static void view_paint(const xScrView& v) {
+	const int row = bytesPerLine;
+	if (v.dots.empty() || (v.at.left < 0) || (v.at.top < 0) || ((v.at.left + ZXPIC_WID) * 8 > row)
+		|| ((v.at.top + ZXPIC_HEI) * v.at.rows * row > bufSize)) return;
+	unsigned int cols[256];
+	for (int i = 0; i < 256; i++) {
+		const unsigned int one = v.at.cols[i & 15], two = v.at.cols[i >> 4];
+		cols[i] = 0xff000000;
+		for (int k = 0; k < 24; k += 8) cols[i] |= (unsigned int)zxpic_mix((one >> k) & 0xff, (two >> k) & 0xff) << k;
+	}
+	for (int y = 0; y < ZXPIC_HEI * v.at.rows; y++) {
+		const int from = (v.at.top * v.at.rows + y) * row + v.at.left * 8;
+		const unsigned char* dot = &v.dots[y / v.at.rows * ZXPIC_WID];
+		unsigned int* ptr = reinterpret_cast<unsigned int*>(bufimg + from);
+		for (int x = 0; x < ZXPIC_WID; x++) ptr[x * 2] = ptr[x * 2 + 1] = cols[dot[x]];
+	}
+}
+
 // Paused: the next frame drawn and shown, the machine put back (emu_draw_ahead); prep
 // changes what the frame sees. Under the lock, the caller's; false: no frame
 bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
@@ -5982,6 +6010,7 @@ bool MainWin::drawAhead(void (*prep)(Computer*, void*), void* arg) {
 	if (!comp || comp->flgDBG || pause_has(PR_DEZOG) || rewind_active()) return false;
 	const bool menu = !scrView.on && bootmenu_redraw(comp, prep);
 	if (!menu && !emu_draw_ahead(comp, prep, arg)) return false;
+	if (scrView.on) view_paint(scrView);
 	publishHeld(scrView.on);
 	return true;
 }
@@ -6029,6 +6058,11 @@ static void view_prep(Computer* comp, void* arg) {
 	vid->still = 0;				// nor does a still frame (the Next's)
 	vid->stillOk = 0;
 	scr_put(comp, (const unsigned char*)v->data.constData(), v->pal, 1);
+	if (v->border >= 0) vid->brdcol = vid->nextbrd = v->border;
+	v->at.left = vid->bord.x;
+	v->at.top = vid->bord.y;
+	v->at.rows = vid->linedbl ? 2 : 1;
+	for (int i = 0; i < 16; i++) v->at.cols[i] = greyScale ? vid->gpal[i] : vid->pal[i];
 	CPU* cpu = comp->cpu;
 	cpu->flgHALT = 1;
 	cpu->flgIFF1 = 0;
@@ -6069,26 +6103,67 @@ bool MainWin::viewOpen(const QString& path) {
 		shitHappens(why.toLocal8Bit().constData());
 		return false;
 	}
-	QByteArray data(SCR_BUF, 0);
-	int pal = 0;
-	int err = scr_read(local.toLocal8Bit().constData(), (unsigned char*)data.data(), &pal);
-	if (err != ERR_OK) {
-		file_errors(err);
-		return false;
+	xZxPic pic;
+	const std::string name = QFileInfo(path).fileName().toStdString();
+	QFile file(local);
+	if (file_is_zxpic(path) && file.open(QFile::ReadOnly)) {
+		const QByteArray raw = file.read(ZXPIC_MAX + 1);
+		if (!zxpic_read((const unsigned char*)raw.constData(), raw.size(), name, &pic)) {
+			shitHappens("The picture is damaged, or larger than the ZX screen");
+			return false;
+		}
+	} else {
+		pic.scr.resize(SCR_BUF);
+		int pal = 0;
+		int err = scr_read(local.toLocal8Bit().constData(), pic.scr.data(), &pal);
+		if (err != ERR_OK) {
+			file_errors(err);
+			return false;
+		}
+		pic.scr.resize(pal ? SCR_ULAPLUS : SCR_SIZE);
 	}
 	viewEnd();
-	scrView.on = true;
+	viewPicture(pic, -1);
 	scrView.lib = (path == libScreen);
 	libScreen.clear();
-	scrView.data = data;
-	scrView.pal = pal;
-	scrView.phase = 0;
 	xlog(XLG_FILE, XLL_INFO, "view ZX screen: %s", path.toLocal8Bit().constData());
+	return true;
+}
+
+// in place of the one shown, if there is one
+void MainWin::viewPicture(const xZxPic& pic, int border) {
+	const bool was = scrView.on;
+	scrView.on = true;
+	scrView.lib = false;
+	viewTake(pic, border);
+	if (was) return;
 	// at start-up the machine is set up by its first frame (the Next powers on in it): the
 	// view waits for that one (d_frame)
 	scrView.waiting = !hasPicture;
 	if (!scrView.waiting) viewStart();
-	return true;
+}
+
+// another picture, with nothing of the machine between if one is shown
+void MainWin::viewTake(const xZxPic& pic, int border) {
+	scrView.flash->stop();
+	scrView.phase = 0;
+	scrView.dots = pic.dots;
+	scrView.border = border;
+	scrView.pal = (pic.scr.size() == SCR_ULAPLUS);
+	if (pic.dots.empty()) {
+		scrView.data = QByteArray((const char*)pic.scr.data(), (int)pic.scr.size());
+	} else {
+		if (border < 0) scrView.border = pic.border;
+		scrView.data = QByteArray(SCR_SIZE, 0);		// under the dots
+	}
+	if (!scrView.shown) return;
+	viewDraw();
+	viewFlash();
+}
+
+void MainWin::viewFlash() {
+	if (scrView.dots.empty() && scr_flashes((const unsigned char*)scrView.data.constData(), scrView.pal))
+		scrView.flash->start(qMax(20, int(16LL * conf.zx->vid->nsPerFrame / 1000000)));
 }
 
 // held, then drawn from the event loop: the machine is not stepped before it is up
@@ -6103,12 +6178,12 @@ void MainWin::viewStart() {
 			return;
 		}
 		scrView.shown = true;
-		if (scr_flashes((const unsigned char*)scrView.data.constData(), scrView.pal))
-			scrView.flash->start(qMax(20, int(16LL * conf.zx->vid->nsPerFrame / 1000000)));
+		viewFlash();
 	});
 }
 
 void MainWin::viewEnd() {
+	slidesEnd();
 	if (!scrView.on) return;
 	scrView.on = false;
 	scrView.lib = false;
@@ -6116,6 +6191,7 @@ void MainWin::viewEnd() {
 	scrView.waiting = false;
 	scrView.flash->stop();
 	scrView.data.clear();
+	scrView.dots.clear();
 	// the machine's own picture, before anything holds it again; a new layout since: drawn
 	if (scrView.under.size() == bufSize) {
 		emu_lock();
@@ -6718,6 +6794,7 @@ void MainWin::resetTo(int res) {
 // finish on the new state, and a jump then takes the pc back from the reset.
 void MainWin::resetMachine(int res) {
 	if (np_sync_refuse()) return;
+	slidesEnd();		// one still loading: the machine is wanted
 	emu_lock();		// reset re-inits the hardware
 	np_settle_host();
 	x_user_reset(conf.zx, res);

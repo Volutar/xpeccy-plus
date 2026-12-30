@@ -35,6 +35,11 @@ before that point is upstream's history and is not repeated here.
   other programs of zxart.ee and open them. The window shows their screens and what the site says
   about them. Once a day the window checks for new programs. **Web Page** opens the program's page,
   where you can vote and comment.
+- **Slide show**: File > Slide Show shows the pictures of zxart.ee over the machine, one after
+  another, with music from the site if you like. Pick them by rating, years and author. The machine
+  goes on when you end the show.
+- **More picture formats** in File > Open: attributes alone, gigascreen, chr$, 8x1 multicolor
+  (`.mlt`, `.mc`, Timex).
 - **Cheats for known games**: when you open one of about 2,800 games, a message says that there are
   cheats for it. Open **Tools > Cheats**, and Xpeccy+ downloads them from Spectrum Computing. None is
   on until you tick it. Turn the offer off in Options > File types.

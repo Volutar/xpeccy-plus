@@ -30,7 +30,7 @@ saves. Tapes and disks have pages of their own under the **Media** menu:
 | Any file | **RAW file to disk** | yes, onto disk A | no |
 | Cartridge | `.rom`, `.bin` | yes | no |
 | Recording | `.rzx` | yes | from the **Capture** menu |
-| Screen | `.scr`, a Hobeta screen (`.$C`) | yes, shown over the machine: see [Screens](#screens) | as a screenshot |
+| Screen | `.scr`, a Hobeta screen (`.$C`), `.atr`, `.img` of 13824 bytes, `.gsc`, `.ch$`, `.mlt`, `.mc` | yes, shown over the machine: see [Screens](#screens) | as a screenshot |
 | Cheats | `.pok` | yes, into the [Cheats](cheats.md) window | no |
 | Archive | `.zip`, `.gz`, `.7z` | yes, an image in it: see [Images in archives](#images-in-archives) | no |
 
@@ -75,13 +75,23 @@ and border as they were.
 
 A ULA+ palette shows on every machine, whether **ULA plus** is on or not. FLASH blinks.
 
+Pictures that the ULA cannot show by itself open too:
+
+| File | What it holds |
+|---|---|
+| `.atr`, 768 bytes | attributes alone, over a checkerboard |
+| `.img`, `.gsc` or `.scr`, 13824 bytes | gigascreen: two screens, whose colors are mixed with no flicker |
+| `.scr`, 12288 bytes | the Timex mode, 8x1 attributes |
+| `.mlt`, `.mc`, 12288 bytes | 8x1 multicolor |
+| `.ch$` | chr$, up to 32 by 24 characters |
+
 The border takes the color that most of the picture's edge has, leaving BRIGHT out. With a
 ULA+ palette, it takes the border color nearest to that.
 
 While the picture is shown, you can take screenshots, change the size, go fullscreen or
-switch the shader. An SCR or Hobeta screenshot saves the screen shown. A hotkey that
-changes the machine, such as Reset, Open, Quick Load, Pause or the Debugger, first ends the
-picture. A reset or a switch to another machine ends it too.
+switch the shader. An SCR or Hobeta screenshot saves the screen shown, but not a picture that
+the ULA cannot show. A hotkey that changes the machine, such as Reset, Open, Quick Load, Pause
+or the Debugger, first ends the picture. A reset or a switch to another machine ends it too.
 
 A screen never switches the machine, and it does not count as the game: the window title,
 pads, cheats and saves stay with the game that was in. The screen goes on the **Recent**
@@ -315,6 +325,47 @@ window meanwhile, or close it. If you stop the download, your list stays as it w
 time it starts from the beginning.
 
 The updated list is in `zxart.txt.gz` in the settings folder. You can delete it.
+
+## Slide show
+
+```{index} Slide Show, ZXArt; pictures, picture; slide show, demo art, music; slide show
+```
+
+![The Slide Show window](images/slideshow.png)
+
+**File > Slide Show** shows the pictures of [ZXArt](https://zxart.ee) one after another. Choose the
+lowest rating, the years, an author and the order, and how long each picture stays. For an author,
+type a part of the name and pick one from the list that opens. The window says how many
+pictures there are. Click **Start**.
+
+The pictures are shown as [screens](#screens) are: over the machine, which stops for that time, with
+the border, the shader and the size that are set. With **Show names** on, each picture's name,
+author and year stay at the bottom of the window while it is shown, and those of a tune appear as
+it starts. The [Console](tools.md#console) keeps the names of all the pictures and tunes, with
+**Show names** off too.
+
+**Music** plays random tunes of ZXArt, one after another, at the volume of the emulator: the
+best rated, those of the demoscene or from games, for the AY, the beeper, or for rarer sound
+hardware. A tune goes on as the pictures change, and while the show is paused. The tunes are
+downloaded as they play, up to 100 MB an hour, and are not kept.
+
+| Key | Gamepad | What it does |
+|---|---|---|
+| Right, Left | right, left | the next picture, the one before |
+| Down | down | another tune, if there is music |
+| Space | the first button | pauses the show, or goes on |
+| Enter | | opens the picture's page on ZXArt, where you can vote and comment, and pauses the show |
+| Esc, any other key, a click | the second button | ends the show |
+
+A hotkey that you set to one of these keys works as the hotkey, except Esc. As the show ends, the
+machine goes on from where it stopped.
+
+The pictures you have seen stay in the `library` folder of the settings folder, about 7 KB each. If
+the site does not answer, the show goes on with them. A few kinds of pictures are skipped: those made
+for other machines, such as the SAM Coupe or the ZX Evolution, and those larger than the screen.
+
+The site gets a request for a list of pictures and one for each picture you have not seen yet, and
+two for each tune. In netplay, a guest cannot start the show.
 
 ## Saving
 

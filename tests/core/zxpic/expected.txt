@@ -1,0 +1,19 @@
+== formats
+a plain screen: ok
+with a palette: ok
+the dots alone: black on white: ok
+attributes alone: ok
+a gigascreen: ok
+...under its other names: ok
+Timex: attributes as the dots: ok
+.mlt: attributes line by line: ok
+.mc: the dots too: ok
+a small chr$: in the middle: ok
+...cut short: ok
+...of a wrong width: ok
+...of a wrong width: ok
+...of a wrong width: ok
+...of a whole screen: ok
+the border: the outer dots' color: ok
+a disk's name and size: ok
+0 failed

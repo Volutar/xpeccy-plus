@@ -6,6 +6,7 @@
 #include "xcore/filemachine.h"
 #include "xcore/cheats.h"
 #include "xcore/sound.h"
+#include "xcore/zxpic.h"
 #include "xcore/arcpath.h"
 #include "xcore/saves.h"
 #include "xcore/watches.h"
@@ -1071,7 +1072,7 @@ static xFileTypeInfo ft_tab[] = {
 	{FL_IMA, 1, ".ima", "*.ima", load_ima, NULL, "1.44 FDD image"},
 	{FL_PCIMG, 1, ".img", "*.img", load_ima, NULL, "1.44 FDD image"},
 	{FL_RZX, 0, ".rzx", "*.rzx", loadRZX, NULL, "RZX playback"},
-	{FL_SCR, 0, ".scr", "*.scr *.$c", loadSCR, NULL, "ZX screen"},
+	{FL_SCR, 0, ".scr", "*.scr *.$c *.atr *.attr *.gsc *.ch$ *.ch- *.chr$ *.mlt *.mc", loadSCR, NULL, "ZX screen"},
 	{FL_POK, 0, ".pok", "*.pok", NULL, NULL, "Cheats"},
 	{FL_RAW, 0, NULL, "*", loadRaw, NULL, "RAW file to TR-DOS disk"},			// * for all files; *.* for all files that have extension
 	{0, 0, NULL, NULL, NULL, NULL, NULL}
@@ -1193,6 +1194,7 @@ xFileTypeInfo* file_detect_type(QString flt) {
 // a type's file by the name's end; a Hobeta's is "$" and the type of its own
 static bool ft_fits(const xFileTypeInfo* inf, const QString& path) {
 	if (inf->id == FL_HOBETA) return QFileInfo(path).suffix().startsWith('$');
+	if ((inf->id == FL_SCR) && zxpic_ext(path.toStdString())) return true;
 	return inf->ext && path.endsWith(inf->ext, Qt::CaseInsensitive);
 }
 
@@ -1245,6 +1247,23 @@ static bool file_hobeta_screen(const QString& path) {
 	return (head.size() == HOB_HEAD_SIZE) && scr_hobeta_head((const unsigned char*)head.constData(), file.size());
 }
 
+// one of the pictures of zxpic.h by its size: an .img of two screens too, as no disk is that small
+static bool file_zxpic_size(const QString& path) {
+	QString archive, entry, err;
+	qint64 size = -1;
+	if (arc_split(path, &archive, &entry)) {	// a large one is not unpacked for it
+		if (const QVector<arcEntry>* in = arc_entries(archive, &err))
+			for (const arcEntry& one : *in) if (one.name == entry) size = one.size;
+	} else {
+		size = QFileInfo(path).size();
+	}
+	return (size >= 0) && zxpic_may_be(path.toStdString(), size);
+}
+
+bool file_is_zxpic(const QString& path) {
+	return zxpic_ext(path.toStdString()) || file_zxpic_size(path);
+}
+
 // what a file opened as id is: the group's own type when it has one (a raw
 // file, a cartridge, a screen), otherwise whatever the extension says; a Hobeta
 // screen is a screen but through the Disk group
@@ -1255,6 +1274,7 @@ static xFileTypeInfo* file_type_of(Computer* comp, int id, const QString& path) 
 	if (inf && (inf->id == FL_HOBETA) && (id == FG_ALL) && path.endsWith(".$c", Qt::CaseInsensitive)
 			&& file_hobeta_screen(path))
 		return &ft_scr;
+	if (inf && (inf->id == FL_PCIMG) && (id == FG_ALL) && file_zxpic_size(path)) return &ft_scr;
 	return inf;
 }
 
@@ -1855,13 +1875,14 @@ QStringList media_candidates(Computer* comp, const QString& archive, int id, int
 		// a Hobeta screen as any file or a screen opens it, by its size; file_type_of reads the header
 		const bool hob = ((id == FG_ALL) || screen) && entry.name.endsWith(".$c", Qt::CaseInsensitive)
 			&& (entry.size == HOB_HEAD_SIZE + SCR_SIZE);
+		const bool pic = zxpic_may_be(entry.name.toStdString(), entry.size);
 		if (screen) {
-			if (hob || entry.name.endsWith(".scr", Qt::CaseInsensitive)) res.append(entry.name);
+			if (hob || pic || entry.name.endsWith(".scr", Qt::CaseInsensitive)) res.append(entry.name);
 			continue;
 		}
 		xFileTypeInfo* inf = file_find_hw_ext(comp->hw->id, entry.name);
 		if (!inf || !types.contains(inf->id)) continue;
-		((inf->id == FL_SCR) || hob ? screens : res).append(entry.name);
+		((inf->id == FL_SCR) || hob || (pic && (id == FG_ALL)) ? screens : res).append(entry.name);
 	}
 	if (res.isEmpty()) res = screens;
 	std::stable_sort(res.begin(), res.end(), natural_less);

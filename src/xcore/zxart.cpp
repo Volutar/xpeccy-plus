@@ -15,6 +15,7 @@
 #include "download.h"
 
 #define ZXART_HOST	"https://zxart.ee"
+#define ZXART_MUSIC	"https://music.zxart.ee"
 #define ZXART_ROWS	200000		// programs; the site has 58,800
 #define ZXART_GAP	20		// rows a page may lack: the site counts a few programs it does not send
 #define ZXART_TEXT	200		// characters of a name
@@ -97,7 +98,8 @@ static int art_num(const QJsonValue& val, int most) {
 }
 
 static int art_year(const QJsonObject& obj) {
-	const int year = art_num(obj.value("year"), 2100);
+	const QJsonValue val = obj.value("year");	// a text in some answers
+	const int year = art_num(val.isString() ? QJsonValue(val.toString().toDouble()) : val, 2100);
 	return (year < 1970) ? 0 : year;
 }
 
@@ -269,9 +271,11 @@ bool zxart_is_path(const std::string& path) {
 std::string zxart_url(const std::string& path) {
 	if (!zxart_is_path(path)) return std::string();
 	const bool screen = !path.compare(7, 7, "screen/");
-	const size_t from = screen ? 14 : 7;
+	const bool picture = !path.compare(7, 8, "picture/");
+	const size_t from = screen ? 14 : picture ? 15 : 7;
 	const size_t end = path.find('/', from);
 	if ((end == std::string::npos) || (end == from) || (path.find_first_not_of("0123456789", from) != end)) return std::string();
+	if (picture) return art_host() + "/file/id:" + path.substr(from, end - from);
 	return art_host() + (screen ? "/screenshot/id:" : "/releasefile/id:") + path.substr(from, end - from) + zxdb_escape(path.substr(end));
 }
 
@@ -453,5 +457,164 @@ bool zxart_story(const std::string& json, std::string* story, std::string* err) 
 	story->clear();
 	if (!art_object(json, &obj, err)) return false;
 	*story = art_story(obj.value("description").toString(), obj.value("htmlDescription").toBool());
+	return true;
+}
+
+// ------------------------------------------------------------------ pictures
+
+bool zxart_unpack(QByteArray* data, QString* err) {
+	if (!data->startsWith("\x1f\x8b")) return true;	// the server did not pack it
+	std::string text;
+	if (!zxdb_unpack(data->toStdString(), &text, ZXART_MAX)) {
+		*err = "ZXArt's answer is damaged";
+		return false;
+	}
+	*data = QByteArray::fromStdString(text);
+	return true;
+}
+
+QString zxart_caption(const std::string& title, const std::string& authors, int year) {
+	QString res = QString::fromStdString(title);
+	if (!authors.empty()) res += (res.isEmpty() ? "" : " - ") + QString::fromStdString(authors);
+	if (year) res += QString(", %0").arg(year);
+	return res;
+}
+
+// the site's formats we show (zxpic.h), and the extension each is kept with
+static const struct {
+	const char* type;
+	const char* ext;
+} art_pics[] = {
+	{"standard", ".scr"}, {"ulaplus", ".scr"}, {"monochrome", ".scr"}, {"timex81", ".scr"}, {"attributes", ".atr"},
+	{"gigascreen", ".img"}, {"chr$", ".ch$"}, {"mlt", ".mlt"}, {"mc", ".mc"},
+};
+
+bool zxartWant::fits(const zxartPic& pic) const {
+	return (pic.rating >= rating) && (!from || (pic.year >= from)) && (!to || (pic.year && (pic.year <= to)));
+}
+
+std::string zxart_pics_url(const zxartWant& want, int start, int limit) {
+	const std::string part = "&start=" + std::to_string(start) + "&limit=" + std::to_string(limit);
+	if (want.author)
+		return art_host() + "/pictures-data/?action=picturesByElement&elementId=" + std::to_string(want.author) + part + "&sortColumn=votes&sortDir=desc";
+	std::string res = art_host() + "/picture-search/?rating=" + QString::number(want.rating).toStdString();
+	if (want.from) res += "&startYear=" + std::to_string(want.from);
+	if (want.to) res += "&endYear=" + std::to_string(want.to);
+	static const char* const orders[ZXPO_COUNT] = {"&sortParameter=votes&sortOrder=rand", "&sortParameter=votes&sortOrder=desc", "&sortParameter=year&sortOrder=asc"};
+	return res + orders[want.order] + part;
+}
+
+static QStringList art_authors(const QJsonObject& row) {
+	QStringList names;
+	for (const QJsonValue& one : row.value("authors").toArray()) {
+		const QString name = art_text(one.toObject(), "name");
+		if (!name.isEmpty() && !names.contains(name) && (names.size() < 8)) names << name;
+	}
+	return names;
+}
+
+int zxart_pics(const std::string& json, std::vector<zxartPic>* pics, int* got, std::string* err) {
+	QJsonObject obj;
+	*got = 0;
+	if (!art_object(json, &obj, err)) return -1;
+	// a search's answer, or an author's
+	const bool search = obj.contains("totalAmount");
+	const QJsonValue count = obj.value(search ? "totalAmount" : "total");
+	const QJsonValue list = obj.value(search ? "pictures" : "items");
+	if (!count.isDouble() || (count.toDouble() < 0) || (count.toDouble() > ZXART_ROWS) || !list.isArray()) {
+		*err = "ZXArt did not send the pictures";
+		return -1;
+	}
+	const QJsonArray rows = list.toArray();
+	*got = std::min(ZXART_PICS, (int)rows.size());
+	for (int i = 0; i < *got; i++) {
+		const QJsonObject row = rows.at(i).toObject();
+		const QString type = row.value("type").toString();
+		const char* ext = nullptr;
+		for (const auto& one : art_pics) if (type == one.type) ext = one.ext;
+		zxartPic pic;
+		pic.id = art_num(row.value("id"), 0x7fffffff);
+		pic.file = art_num(row.value("fileId"), 0x7fffffff);
+		if (!ext || !pic.id || !pic.file) continue;
+		pic.title = art_text(row, "title").toStdString();
+		const QStringList names = art_authors(row);
+		pic.authors = names.join(", ").toStdString();
+		pic.year = art_year(row);
+		pic.rating = row.value("votes").toDouble();
+		const QJsonValue border = row.value("pictureBorder");
+		pic.border = art_num(border.isString() ? QJsonValue(border.toString().toDouble()) : border, 7);
+		// a name of ours: the site's says nothing when the file is the only thing at hand
+		// 255 bytes at most on Linux, and a letter may take three
+		QString name = QString::fromStdString(pic.title).left(48).trimmed();
+		if (!names.isEmpty()) name = names.first().left(24).trimmed() + " - " + name;
+		if (pic.year) name += QString(" (%0)").arg(pic.year);
+		name.replace('/', '_');
+		pic.path = "/zxart/picture/" + std::to_string(pic.file) + "/" + name.toStdString() + ext;
+		pics->push_back(pic);
+	}
+	return (int)count.toDouble();
+}
+
+std::string zxart_pic_page(int id) {
+	return ZXART_HOST "/picture/" + std::to_string(id);
+}
+
+std::string zxart_authors_url(const std::string& name) {
+	return art_host() + "/entity-lookup/?types=author,authorAlias&query=" + zxdb_escape(name);
+}
+
+bool zxart_authors(const std::string& json, std::vector<zxartAuthor>* list, std::string* err) {
+	QJsonObject obj;
+	if (!art_object(json, &obj, err)) return false;
+	if (!obj.value("items").isArray()) {
+		*err = "ZXArt did not send the authors";
+		return false;
+	}
+	for (const QJsonValue& one : obj.value("items").toArray()) {
+		zxartAuthor who;
+		who.id = art_num(one.toObject().value("id"), 0x7fffffff);
+		who.name = art_text(one.toObject(), "title").toStdString();
+		if (who.id && !who.name.empty() && (list->size() < 50)) list->push_back(who);
+	}
+	return true;
+}
+
+// ------------------------------------------------------------------ music
+
+std::string zxart_tune_url() {
+	return art_host() + "/radio/?action=next-tune";
+}
+
+// as the site's own stations ask
+std::string zxart_tune_body(int kind) {
+	static const char* const more[ZXMUS_COUNT] = {
+		"", "",
+		",\"prodCategoriesInclude\":[204819]",
+		",\"prodCategoriesInclude\":[92177]",
+		",\"formatGroupsInclude\":[\"ay\",\"aycovox\",\"aydigitalay\",\"ts\",\"aynext\"]",
+		",\"formatGroupsInclude\":[\"beeper\",\"aybeeper\"]",
+		",\"formatGroupsInclude\":[\"digitalbeeper\",\"tsfm\",\"fm\",\"digitalay\",\"saa\",\"gs\"]",
+	};
+	return std::string("{\"criteria\":{\"minRating\":4") + more[kind] + "}}";
+}
+
+bool zxart_tune(const std::string& json, zxartTune* tune, std::string* err) {
+	QJsonObject obj;
+	*tune = zxartTune();
+	if (!art_object(json, &obj, err)) return false;
+	tune->id = art_num(obj.value("id"), 0x7fffffff);
+	tune->title = art_text(obj, "title").toStdString();
+	tune->authors = art_authors(obj).join(", ").toStdString();
+	tune->year = art_year(obj);
+	// only the file's name is taken from the address, "123_Author_Title.ogg"
+	const QString name = obj.value("mp3Url").toString().section('/', -1);
+	static const QRegularExpression good("^[0-9]+_[A-Za-z0-9_.~%()!',+-]*\\.ogg\\z");
+	if (!tune->id || !obj.value("mp3Url").isString()) {
+		*err = "ZXArt did not send a tune";
+		return false;
+	}
+	if ((name.size() > 1000) || !good.match(name).hasMatch() || !name.startsWith(QString::number(tune->id) + "_")) return true;
+	const bool own = art_host() != ZXART_HOST;
+	tune->url = (own ? art_host() : std::string(ZXART_MUSIC)) + "/music/" + name.toStdString();
 	return true;
 }

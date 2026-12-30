@@ -405,6 +405,7 @@ int wav_export_rate(Computer*);
 // screen
 
 #define SCR_SIZE	0x1b00	// a ZX screen: pixels and attributes
+#define SCR_ULAPLUS	(SCR_SIZE + 64)	// ...and the ULA+ palette
 #define HOB_HEAD_SIZE	17	// a Hobeta file's header
 #define SCR_BUF		(HOB_HEAD_SIZE + SCR_SIZE + 64)
 

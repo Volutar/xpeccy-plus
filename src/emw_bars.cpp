@@ -603,6 +603,7 @@ void MainWin::initBars() {
 	QAction* favAct = new QAction(QIcon(":/images/star.png"), "Favorites", this);
 	add("menu.favorites", "File", favAct, TB_LIST, bookmarkMenu);
 	add("key.library", "File", cut("Online Library...", XCUT_LIBRARY, "search"), TB_PLAIN);
+	add("key.slideshow", "File", cut("Slide Show...", XCUT_SLIDES, "grp-picture"), TB_PLAIN);
 	add("key.reload", "File", cut("Reload", XCUT_RELOAD, "refresh"), TB_PLAIN);
 	add("key.save", "File", cut("Save...", XCUT_SAVE, "floppy"), TB_PLAIN);
 	add("key.fastsave", "File", cut("Save Changed Disks", XCUT_FASTSAVE, "save_all"), TB_PLAIN);

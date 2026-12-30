@@ -116,6 +116,7 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `padwin` | Gamepads |
 | `cheats` | Cheats |
 | `library` | Online Library |
+| `slideshow` | Slide Show |
 | `rzxwin` | RZX Player |
 | `scrwin` | Screen |
 | `sndwin` | Sound Chips |
@@ -411,8 +412,20 @@ Each of them does what its [hotkey](hotkeys.md) does.
 
 | Name | Values | What it is |
 |---|---|---|
-| `library.source` | zxdb, zxart | Where the Online Library searches |
+| `library.source` | `zxdb`, `zxart` | Where the Online Library searches |
 | `library.screens` | yes, no | Screens in the Online Library |
+
+### Slide show
+
+| Name | Values | What it is |
+|---|---|---|
+| `slideshow.rating` | 1-5 | Lowest rating of the Slide Show's pictures |
+| `slideshow.from` | 0-2100 | First year of the Slide Show's pictures, 0 for any |
+| `slideshow.to` | 0-2100 | Last year of the Slide Show's pictures, 0 for any |
+| `slideshow.seconds` | 2-3600 | Seconds each picture of the Slide Show stays |
+| `slideshow.names` | yes, no | Names in the Slide Show |
+| `slideshow.order` | `random`, `best`, `year` | Which picture of the Slide Show is next |
+| `slideshow.music` | `off`, `best`, `scene`, `games`, `ay`, `beeper`, `exotic` | Music of the Slide Show |
 
 ### Cheats
 

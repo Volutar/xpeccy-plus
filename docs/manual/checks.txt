@@ -16,6 +16,7 @@ en cheats
 en pok
 en ZXDB
 en online library
+en slide show
 en netplay
 en video.border
 ru панель

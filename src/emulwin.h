@@ -34,6 +34,7 @@ class QPushButton;
 #include "xgui/padwin.h"
 #include "xgui/cheatwin.h"
 #include "xgui/libwin.h"
+#include "xcore/slides.h"
 #include "libxpeccy/spectrum.h"
 #include "watcher.h"
 #include "vkeyboard.h"
@@ -48,6 +49,7 @@ class QPushButton;
 #include "xgui/netplaywin.h"
 #include "xcore/npsync.h"
 #include "xcore/single.h"
+#include "xcore/zxpic.h"
 #include "ethread.h"
 
 // the Reset menu's power cycle, beside the RES_* starts
@@ -138,6 +140,8 @@ QVector<QRect> fill_bars(const QRect& pic, const QSize& view, const QRect* clip)
 void fill_letterbox(const QSize& pic, const QRect& room, bool up, GLfloat cover[4], GLfloat paper[4]);
 
 class MainWin;
+class xSlideWin;
+struct xSlideShow;		// emw_slides.cpp
 
 // where a command line comes from, and what its answers are given to (kind: OSDL_*)
 enum {CMD_CONSOLE = 0, CMD_PORT, CMD_SCRIPT, CMD_LINE};	// CMD_LINE: --exec's
@@ -155,7 +159,13 @@ struct xScrView {
 	QByteArray under;		// the machine's frame it covers, put back as it ends
 	int underSwaps = -1;		// its bufSwaps, for its marks (frame_mix_back)
 	int pal = 0;
+	std::vector<unsigned char> dots;	// not a plain screen: drawn over the frame (xZxPic.dots)
+	int border = -1;	// the color given with the picture, -1: found from it
 	int phase = 0;		// the FLASH shown
+	struct {		// of the frame drawn last: where the dots go, and the 16 colors
+		int left, top, rows;
+		unsigned int cols[16];
+	} at = {};
 	QTimer* flash = nullptr;
 	QSet<int> keys;		// keys that ended it: their release is not the machine's
 	ulong clickAt = 0;	// the click that ended it: a double click after it is its own
@@ -358,6 +368,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void padWinModal();
 		void cheatWinShow();
 		void libWinShow(bool back = false);
+		void slideWinShow();
+		void slidesStart();		// as conf.slides says
+		bool slidesOn() const;
 		void doDebug();
 		void updateWindow();
 		void applyOnTop();
@@ -365,6 +378,9 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		// A screen file shown over the paused machine, drawn by the machine's own video and
 		// the machine put back at once: open (false: said why), end (the machine goes on)
 		bool viewOpen(const QString& path);
+		void viewPicture(const xZxPic& pic, int border);	// border -1: found from it
+		void viewTake(const xZxPic& pic, int border);
+		void viewFlash();
 		void viewEnd();
 		void viewClose();		// by the user
 		void pause(bool, int);
@@ -746,6 +762,17 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		xPadWin* pads();
 		xCheatWin* cheatWin;
 		xLibWin* libWin = nullptr;	// built on first use
+		xSlideWin* slideWin = nullptr;	// ...too
+		std::shared_ptr<xSlideShow> slides;	// ...and this with the first show
+		void slidesEnd();
+		void slidesLook();
+		void slidesTune();
+		void slidesShow(const zxartPic& about, const xZxPic& pic);
+		void slidesSay();
+		void slidesHold(bool hold);
+		void slidesGo(int by);
+		bool slidesKey(QKeyEvent* ev);
+		bool slidesPad(xGamepad* gp, int type, int num, int state);
 		QString libScreen;		// a screen it has given to open
 		QMenu* turboMenu;
 		QMenu* shdMenu;

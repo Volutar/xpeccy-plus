@@ -31,8 +31,12 @@ enum {
 	OSDT_SIZE,
 	OSDT_DOT,		// the address under the pointer
 	OSDT_ASK,		// netplay: how long till the host may be asked again
-	OSDT_CARD		// netplay: the host's SD card on its way
+	OSDT_CARD,		// netplay: the host's SD card on its way
+	OSDT_SLIDE,		// the slide show's: a picture's name
+	OSDT_TUNE		// ...a tune's
 };
+
+#define OSD_STAY	1e9	// s: shown till it is dropped by its tag
 
 // The messages over the picture: the last few stacked at the bottom left, and the console
 // with all of this run's. The GUI thread's.
@@ -46,8 +50,11 @@ class OsdLog {
 		// win: the window; below: the stack's lower edge; right: kept free at the right
 		// (all in logical pixels)
 		void drawStack(QPainter& pnt, OsdFont& font, const QSize& win, int below, int right, bool fade, qreal dpr);
-		void dropStack() {live.clear(); wide = 0;}
+		void dropStack();		// all but those that stay
 		void drop(int tag);		// a message no longer true, off the stack
+		// the two halves of add(): the stack's, the console's
+		void show(const QString& text, double secs, int tag);
+		void note(const QString& text);
 
 		void toggle();
 		bool isDown() const {return down;}	// takes the keys
@@ -99,6 +106,7 @@ class OsdLog {
 			double at = 0;		// where it was painted last
 			double from = 0;	// it moves from here to rest,
 			qint64 began = 0;	// since then
+			bool stays() const {return ms >= qint64(OSD_STAY * 1000);}
 		};
 		void place(qint64 now, int room, bool jump);
 		void put(const QString& text, const QTime& at, int kind, int tag, int count);
@@ -111,7 +119,7 @@ class OsdLog {
 		std::deque<Line> lines;
 		QList<Live> live;
 		qint64 painted = 0;		// the stack's last paint
-		int wide = 0;			// the stack's width in letters: it only grows till the stack is empty
+		int wide = 0;			// the stack's width in letters: it only grows till a line is dropped or the stack is empty
 		QElapsedTimer clock;
 
 		bool down = false;

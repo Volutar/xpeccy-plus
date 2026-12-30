@@ -67,9 +67,15 @@ static int rec_id(const char** tab, const std::string& nam, int def) {
 	return def;
 }
 
+int slide_year(int year) {
+	return ((year < 1970) || (year > 2100)) ? 0 : year;
+}
+
 const char* stxt_name[] = {"no", "auto", "always", NULL};	// STXT_* order
 const char* autorun_name[] = {"mount", "run", "ask", NULL};	// AR_* order
 const char* library_name[] = {"zxdb", "zxart", NULL};	// LIB_* order
+const char* slides_order_name[] = {"random", "best", "year", NULL};	// ZXPO_* order
+const char* slides_music_name[] = {"off", "best", "scene", "games", "ay", "beeper", "exotic", NULL};	// ZXMUS_* order
 const char* boot_name[] = {"off", "file", "menu", NULL};	// TDB_* order
 const char* start_name[] = {"last", "ask", "this", "unset", "resume", NULL};	// MS_* order
 static const char* fdlg_sort_name[] = {"name", "size", "type", "date", NULL};	// conf.fdlg.sort
@@ -704,6 +710,15 @@ bool saveConfig() {
 	fprintf(cfile, "library.screens = %s\n", YESNO(conf.dbg.libscr));
 	fprintf(cfile, "library.next = %lld\n", conf.dbg.libnext);
 	fprintf(cfile, "library.zxart.next = %lld\n", conf.dbg.artnext);
+	fprintf(cfile, "slideshow.rating = %i.%i\n", qRound(conf.slides.rating * 10) / 10, qRound(conf.slides.rating * 10) % 10);
+	fprintf(cfile, "slideshow.from = %i\n", conf.slides.from);
+	fprintf(cfile, "slideshow.to = %i\n", conf.slides.to);
+	fprintf(cfile, "slideshow.order = %s\n", slides_order_name[conf.slides.order]);
+	fprintf(cfile, "slideshow.seconds = %i\n", conf.slides.secs);
+	fprintf(cfile, "slideshow.names = %s\n", YESNO(conf.slides.names));
+	fprintf(cfile, "slideshow.music = %s\n", slides_music_name[conf.slides.music]);
+	fprintf(cfile, "slideshow.author = %i:%s\n", conf.slides.author, conf.slides.authorName.c_str());
+	fprintf(cfile, "slideshow.window = %i:%i\n", conf.slides.pos.x(), conf.slides.pos.y());
 	fprintf(cfile, "regs.layout = %i\n", conf.dbg.reglayout);
 	fprintf(cfile, "regs.split = %s\n", YESNO(conf.dbg.regsplit));
 	fprintf(cfile, "labels.image = %s\n", YESNO(conf.dbg.imglabels));
@@ -1274,6 +1289,7 @@ void loadConfig() {
 	conf.dbg.libscr = 1;
 	conf.dbg.libnext = 0;
 	conf.dbg.artnext = 0;
+	conf.slides = decltype(conf.slides)();
 	conf.dbg.evotab = 0;
 	conf.dbg.evodetach = 0;
 	conf.dbg.evonames = 0;
@@ -1451,6 +1467,26 @@ void loadConfig() {
 					if (pnam == "library.screens") conf.dbg.libscr = arg.b;
 					if (pnam == "library.next") conf.dbg.libnext = strtoll(pval.c_str(), NULL, 10);
 					if (pnam == "library.zxart.next") conf.dbg.artnext = strtoll(pval.c_str(), NULL, 10);
+					if (pnam == "slideshow.rating") {
+						const double rating = QByteArray(pval.c_str()).toDouble();
+						if ((rating >= 1) && (rating <= 5)) conf.slides.rating = rating;
+					}
+					if (pnam == "slideshow.from") conf.slides.from = slide_year(arg.i);
+					if (pnam == "slideshow.to") conf.slides.to = slide_year(arg.i);
+					if (pnam == "slideshow.order") conf.slides.order = rec_id(slides_order_name, pval, 0);
+					if ((pnam == "slideshow.seconds") && (arg.i > 0)) conf.slides.secs = qBound(SLIDE_SECS_MIN, arg.i, SLIDE_SECS_MAX);
+					if (pnam == "slideshow.names") conf.slides.names = arg.b;
+					if (pnam == "slideshow.music") conf.slides.music = rec_id(slides_music_name, pval, 0);
+					if (pnam == "slideshow.author") {
+						conf.slides.author = qMax(0, atoi(pval.c_str()));
+						const size_t colon = pval.find(':');
+						conf.slides.authorName = (colon == std::string::npos) ? std::string() : pval.substr(colon + 1);
+						if (conf.slides.authorName.empty()) conf.slides.author = 0;
+					}
+					if (pnam == "slideshow.window") {
+						vect = splitstr(pval,":");
+						if (vect.size() > 1) conf.slides.pos = QPoint(atoi(vect[0].c_str()), atoi(vect[1].c_str()));
+					}
 					if (pnam == "library.window") {
 						vect = splitstr(pval,":");
 						if (vect.size() > 3) {

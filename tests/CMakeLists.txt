@@ -116,6 +116,32 @@ if(XPECCY_QT_TESTS)
 		target_link_options(zxart-check PRIVATE -static-libgcc -static-libstdc++)
 	endif()
 	add_test(NAME zxart COMMAND zxart-check)
+
+	# the slide show's pictures: their order, bad files, a site that is gone
+	add_executable(slides-check core/slides/main.cpp ${XROOT}/src/xcore/slides.cpp ${XROOT}/src/xcore/zxart.cpp
+		${XROOT}/src/xcore/zxdb.cpp ${XROOT}/src/xcore/zxpic.cpp)
+	set_target_properties(slides-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(slides-check PRIVATE xpeccycore Qt${QTVERSION}::Gui)
+	if(MINGW)
+		target_link_options(slides-check PRIVATE -static-libgcc -static-libstdc++)
+	endif()
+	add_test(NAME slides COMMAND slides-check)
+
+	# the slide show's music: which tune is next, and tunes played
+	set(VORBIS_DIR ${XROOT}/thirdparty/vorbis)
+	file(GLOB VORBIS_SRC ${VORBIS_DIR}/ogg/src/*.c ${VORBIS_DIR}/vorbis/lib/*.c)
+	add_library(xpvorbis STATIC ${VORBIS_SRC})
+	target_include_directories(xpvorbis PUBLIC ${VORBIS_DIR}/ogg/include ${VORBIS_DIR}/vorbis/include PRIVATE ${VORBIS_DIR}/vorbis/lib)
+	target_compile_options(xpvorbis PRIVATE -w)
+	add_executable(tunes-check core/tunes/main.cpp ${XROOT}/src/xcore/tunes.cpp ${XROOT}/src/xcore/tune.cpp ${XROOT}/src/xcore/zxart.cpp
+		${XROOT}/src/xcore/zxdb.cpp ${XROOT}/src/xcore/xthread.cpp)
+	set_target_properties(tunes-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+	target_compile_definitions(tunes-check PRIVATE TUNE_FILES="${CMAKE_CURRENT_SOURCE_DIR}/core/tunes/files")
+	target_link_libraries(tunes-check PRIVATE xpeccycore xpvorbis Qt${QTVERSION}::Gui)
+	if(MINGW)
+		target_link_options(tunes-check PRIVATE -static-libgcc -static-libstdc++)
+	endif()
+	add_test(NAME tunes COMMAND tunes-check)
 endif()
 
 # the emulated ESP-01 on the Next's UART and the Evo's ZiFi, with its host sockets: the app's own sources
@@ -126,6 +152,11 @@ target_link_libraries(esp-bench xpeccycore)
 if(WIN32)
 	target_link_libraries(esp-bench ws2_32 iphlpapi)
 endif()
+
+# ZX pictures that are not a plain screen: the slide show's formats, bad files too
+add_executable(zxpic-bench core/zxpic/main.cpp ${XROOT}/src/xcore/zxpic.cpp)
+target_link_libraries(zxpic-bench xpeccycore)
+set_target_properties(zxpic-bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 # sibling images: the side/part sets of file names, the app's own source
 add_executable(siblings-bench core/siblings/main.cpp ${XROOT}/src/xcore/siblings.cpp)
@@ -181,6 +212,7 @@ if(MINGW)
 	target_link_options(esp-bench PRIVATE -static)
 	target_link_options(siblings-bench PRIVATE -static)
 	target_link_options(zxdb-bench PRIVATE -static)
+	target_link_options(zxpic-bench PRIVATE -static)
 	target_link_options(npcard-bench PRIVATE -static)
 	target_link_options(npchan-bench PRIVATE -static)
 	target_link_options(drivesound-bench PRIVATE -static)
