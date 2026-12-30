@@ -291,9 +291,12 @@ int loadZ80_f(Computer* comp, FILE* file) {
 		tmp = fgetc(file);			// 36: skip (IF1)
 		tmp = fgetc(file);			// 37: flags
 		hw = z80_hardware(adr > 23, lst, tmp & 0x80);
+		// an AY on other ports than this machine's (b2 and b6: a Fuller Box's): no note left sounding
+		const int mute = ((tmp & 0x44) == 0x44) != (comp->ts->type == TS_FULLER);
 		reg = fgetc(file);			// 38: last out to fffd
 		for (tmp2 = 0; tmp2 < 16; tmp2++) {	// AY regs
 			tmp = fgetc(file);
+			if (mute && (tmp2 > 7) && (tmp2 < 11)) tmp = 0;
 			tsOut(comp->ts, 0xfffd, tmp2);
 			tsOut(comp->ts, 0xbffd, tmp);
 		}

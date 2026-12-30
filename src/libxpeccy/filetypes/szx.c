@@ -311,6 +311,7 @@ typedef struct {
 	int fe;
 	int paged;		// TR-DOS paged in (B128)
 	int gotram;
+	int aymute;		// the AY is on other ports than this machine's
 	int gotcpu;
 } szxLoad;
 
@@ -419,6 +420,7 @@ static void szx_rd_ay(Computer* comp, szxLoad* ld, const unsigned char* p, size_
 		xlog(XLG_FILE, XLL_INFO, "szx: the snapshot has an AY, this machine has none");
 		return;
 	}
+	ld->aymute = box ? !(is48 && (p[0] & SZY_FULLER)) : (is48 && ((p[0] & (SZY_FULLER | SZY_128AY)) == SZY_FULLER));
 	comp->ts->curChip = ay;
 	for (i = 0; i < 16; i++)
 		ay_poke_reg(ay, i, p[2 + i]);
@@ -893,6 +895,8 @@ int loadSZX_buf(Computer* comp, const unsigned char* buf, size_t len) {
 
 	if (!ext || !szx_ext_load(comp, ext, extlen))
 		comp_set_frame_tick(comp, ld.tick);
+	// its program cannot reach this chip to end a note
+	if (ld.aymute) for (int i = 8; i < 11; i++) ay_poke_reg(comp->ts->chipA, i, 0);
 	return ERR_OK;
 }
 

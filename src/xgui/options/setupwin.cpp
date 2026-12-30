@@ -2348,6 +2348,7 @@ void SetupWin::applyMachine() {
 				chipsNew = true;
 			}
 		}
+		if (comp->ts->curChip->type == SND_NONE) comp->ts->curChip = comp->ts->chipA;	// the one selected has gone
 		// a chip of another type takes its clock here too (a YM2203 runs at twice the AY's)
 		if (chipsNew || (psgFrq != shown.psg)) {
 			comp->ts->type = tsType;
@@ -3208,12 +3209,7 @@ void SetupWin::buildDevices() {
 	btn = devRow(grid, tr("Joystick 2"), joy2Box, NULL, NULL);
 	joy2Row << grid->itemAtPosition(grid->rowCount() - 1, 0)->widget() << joy2Box << btn;
 	connect(joyBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {showJoy2Row();});
-	// the Fuller Box picked by hand brings its joystick, where there is a free place
-	connect(cbPsgCount, QOverload<int>::of(&QComboBox::activated), this, [this]() {
-		if (getRFIData(cbPsgCount) != PSG_FULLER) return;
-		if (joyBox->currentIndex() == MAC_JOY_NONE) joyBox->setCurrentIndex(JOYROW_FULLER);
-		else if ((joyBox->currentIndex() != JOYROW_FULLER) && (joy2Box->currentIndex() == MAC_JOY2_NONE)) joy2Box->setCurrentIndex(MAC_JOY2_FULLER);
-	});
+	connect(cbPsgCount, QOverload<int>::of(&QComboBox::activated), this, [this]() {boxJoy(true);});
 	mouseBox = devCombo(QStringList() << tr("None") << tr("Kempston mouse"));
 	xOptSheet mouse;
 	mouse.field(tr("Sensitivity"), fieldPair(sldSensitivity, NULL, true),
@@ -4321,7 +4317,14 @@ void SetupWin::chapsg() {
 	int on = (psg != PSG_NONE);
 	int fm = (psg == PSG_TSFM);
 	const bool box = (psg == PSG_FULLER);
-	// TurboSound FM is two YM2203 and nothing else; the others never are. The Fuller Box is an AY
+	// the Box is an AY; the chip before it comes back after it
+	if (box && (boxChip < 0)) {
+		boxChip = getRFIData(cbPsgType);
+	} else if (!box && (boxChip >= 0)) {
+		setRFIndex(cbPsgType, boxChip);
+		boxChip = -1;
+	}
+	// TurboSound FM is two YM2203 and nothing else; the others never are
 	QStandardItemModel* types = qobject_cast<QStandardItemModel*>(cbPsgType->model());
 	int fmrow = cbPsgType->findData(SND_YM2203);
 	if (types && (fmrow >= 0)) types->item(fmrow)->setEnabled(fm);
@@ -4435,6 +4438,27 @@ void SetupWin::joyRows(bool all) {
 		if (all || (box[i]->currentIndex() == joyShown[i])) box[i]->setCurrentIndex(now[i]);
 		joyShown[i] = now[i];
 	}
+	if (all) boxJoy(false);
+}
+
+// The Fuller Box picked by hand brings its joystick, where there is a free place; left before
+// Apply (the wheel and the arrows pass it) it takes the joystick back. set off: only note the rows
+void SetupWin::boxJoy(bool set) {
+	QComboBox* row[2] = {joyBox, joy2Box};
+	const bool on = (getRFIData(cbPsgCount) == PSG_FULLER);
+	if (set && (on == boxOn)) return;
+	boxOn = on;
+	if (set && !on) {
+		if ((joyBox->currentIndex() != boxJoyPut[0]) || (joy2Box->currentIndex() != boxJoyPut[1])) return;
+		for (int i = 0; i < 2; i++) row[i]->setCurrentIndex(boxJoyWas[i]);
+		return;
+	}
+	for (int i = 0; i < 2; i++) boxJoyWas[i] = row[i]->currentIndex();
+	if (set) {
+		if (joyBox->currentIndex() == MAC_JOY_NONE) joyBox->setCurrentIndex(JOYROW_FULLER);
+		else if ((joyBox->currentIndex() != JOYROW_FULLER) && (joy2Box->currentIndex() == MAC_JOY2_NONE)) joy2Box->setCurrentIndex(MAC_JOY2_FULLER);
+	}
+	for (int i = 0; i < 2; i++) boxJoyPut[i] = row[i]->currentIndex();
 }
 
 // what each player's pad is and what it stands for, as the window has it

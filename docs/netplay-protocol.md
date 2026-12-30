@@ -271,7 +271,7 @@ parts the guest lacks.
   `rom.image=<hash>:<bytes>` of the whole ROM space they made, and `rom.custom=` for a ROM a
   snapshot put in. A key whose meaning reads another's (the old `joy.buttons`, a `beeper` the
   build has no name for) is put as the value it comes to, so the lines make one machine in any
-  order. With the Fuller Box's chip (`psg.type=fuller`) `input.joy` has a third word,
+  order. With the Fuller Box's chip (`psg.type=fuller`, a `psg.count` over 0) `input.joy` has a third word,
   `fuller-box`, which nothing reads: builds up to 2026.12.1 would not see the chip they do not
   know, but refuse the joystick. The user's sound and view picks are no part of it. Equal text
   is the same machine, whatever each build ships; a custom ROM of the host's is left out of the

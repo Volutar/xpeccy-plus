@@ -2,15 +2,18 @@
 // 8-bit one): each contact through the machine's own port decode, two at once, none; #1F beside
 // it; the port as it was with none fitted; TR-DOS's hold on the port. And of the Fuller
 // joystick, on #7F (F111RLDU, 0 for a contact made), alone and beside the first Kempston, and
-// the Fuller Box's AY, on #3F and #5F: its ports, its clock.
+// the Fuller Box's AY, on #3F and #5F: its ports, its clock,
+// its snapshots.
 //
-//	joy-bench
+//	joy-bench [temporary folder]
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "spectrum.h"
+#include "filetypes/filetypes.h"
+#include "filetypes/szx.h"
 
 static int failures;
 
@@ -218,6 +221,35 @@ static void fuller_box(void) {
 	compDestroy(comp);
 }
 
+// a tone in a snapshot of one kind of AY, opened on the other and on its own
+static void fuller_snap(const char* dir) {
+	static const char* kind[2] = {"x1 AY", "the Box"};
+	char path[4096];
+	snprintf(path, sizeof(path), "%s/joy.z80", dir);
+	for (int from = 0; from < 2; from++) for (int to = 0; to < 2; to++) {
+		int vol[2];
+		Computer* comp = machine("ZX48", MEM_48K, DIF_NONE);
+		comp->ts->type = from ? TS_FULLER : TS_NONE;
+		pout(comp, from ? 0x3f : 0xfffd, 8);
+		pout(comp, from ? 0x5f : 0xbffd, 15);
+		szxBuf b;
+		int err = (szx_build(comp, &b) != ERR_OK) || b.fail || saveZ80(comp, path, 0);
+		compDestroy(comp);
+		for (int i = 0; i < 2; i++) {
+			comp = machine("ZX48", MEM_48K, DIF_NONE);
+			comp->ts->type = to ? TS_FULLER : TS_NONE;
+			err |= i ? loadZ80(comp, path, 0) : loadSZX_buf(comp, b.data, b.len);
+			vol[i] = comp->ts->chipA->reg[8];
+			compDestroy(comp);
+		}
+		sb_free(&b);
+		remove(path);
+		char what[96];
+		snprintf(what, sizeof(what), "%s's tone, .szx and .z80, on %s: %s", kind[from], kind[to], (from == to) ? "plays on" : "silent");
+		check("ZX48", what, !err && (vol[0] == vol[1]) && (vol[0] == ((from == to) ? 15 : 0)));
+	}
+}
+
 static void fuller_refused(const char* hw, int ram) {
 	Computer* comp = machine(hw, ram, DIF_NONE);
 	check(hw, "takes no Fuller", !hw_takes_fuller(comp->hw));
@@ -230,7 +262,7 @@ static void refused(const char* hw, int ram) {
 	compDestroy(comp);
 }
 
-int main(void) {
+int main(int argc, char** argv) {
 	printf("== ports\n");
 	fitted("ZX48", MEM_48K, DIF_BDI);
 	fitted("ZX128", MEM_128K, DIF_BDI);
@@ -263,5 +295,6 @@ int main(void) {
 	fuller_refused("ZXNext", MEM_2M);
 	printf("== fuller box\n");
 	fuller_box();
+	fuller_snap((argc > 1) ? argv[1] : ".");
 	return failures ? 1 : 0;
 }

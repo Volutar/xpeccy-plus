@@ -117,3 +117,7 @@ ZX48: the Box: ...unless one is set: ok
 ZX48: the Box: its joystick beside it: ok
 ZX48: TR-DOS: #5F is not the Box's: ok
 ZX128: takes no Box: ok
+ZX48: x1 AY's tone, .szx and .z80, on x1 AY: plays on: ok
+ZX48: x1 AY's tone, .szx and .z80, on the Box: silent: ok
+ZX48: the Box's tone, .szx and .z80, on x1 AY: silent: ok
+ZX48: the Box's tone, .szx and .z80, on the Box: plays on: ok

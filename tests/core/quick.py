@@ -250,7 +250,8 @@ def bench_smuc():
 
 
 def bench_joy():
-    return run_sections("joy", [], rc=False)
+    with tempfile.TemporaryDirectory(prefix="xquick-") as tmp:
+        return run_sections("joy", [tmp], rc=False)
 
 
 def bench_nmi():

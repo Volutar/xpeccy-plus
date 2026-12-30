@@ -2658,7 +2658,7 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 	QList<xMacLine> res;
 	for (const xMacLine& ln : lines) {
 		if ((ln.sect == "sound") && (ln.name == "psg.type")) m.psgType = mac_word(psgTypeTab, ln.val, SND_AY, NULL);
-		else if ((ln.sect == "sound") && (ln.name == "psg.count")) m.psgCount = atoi(ln.val.c_str());
+		else if ((ln.sect == "sound") && (ln.name == "psg.count")) m.psgCount = strtol(ln.val.c_str(), NULL, 0);
 		if ((ln.sect == "input") && (ln.name == "joy")) {
 			mac_joy_read(ln.val, &m.joy, &m.joy2, NULL);
 		} else if ((ln.sect == "input") && (ln.name == "joy.buttons")) {
