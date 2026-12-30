@@ -819,11 +819,14 @@ void tapDetectLoader(Tape* tap, int tick, int pc, const unsigned char* regs, int
 		} else if (tick - tap->detectAlien > TAPE_GONE_TICKS) {
 			xlog(XLG_TAPE, XLL_INFO, "auto stop: the tape port is read as no loader reads it");
 			if (TAP_VOL_PAUSE(tap->volPlay) && !tap_pulse_ahead(tap)) {
-				tap->block = tap->blkCount - 1;		// past pauses in blocks of their own too
-				tapNextBlock(tap);
-			} else {
-				tapStop(tap);
+				// not by tapNextBlock: blkChange is a tape in use, and the title and the
+				// saves would go to it from a snapshot opened meanwhile
+				tape_settle(tap);
+				tap->tail = 0;
+				tap->block = tap->blkCount;
+				tap->pos = 0;
 			}
+			tapStop(tap);
 		}
 	} else if (tap->armed && (kind == TAPE_RD_EAR)) {
 		// The arm is flash loading's own doing, so it answers whether or

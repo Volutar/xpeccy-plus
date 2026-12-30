@@ -756,8 +756,8 @@ static void port_reads(const char* dir) {
 static void end_irq(int t, void* p) {
 }
 
-// Two data blocks with 1 s of pause after the first; ms: the pause after the second, alone: a pause
-// in a block of its own after them. Played on to block blk's pulses' end, or its pause (inPause)
+// Two data blocks, 1 s of pause after the first and ms after the second, then a block of nothing
+// but a pause (alone, ms). Played on to the pause of block blk, or to its last pulse (not inPause)
 static Tape* end_tape(int ms, int alone, int blk, int inPause) {
 	Tape* tap = tape_create(end_irq, NULL);
 	unsigned char data[4] = {1, 2, 3, 4};
@@ -780,7 +780,7 @@ static Tape* end_tape(int ms, int alone, int blk, int inPause) {
 	return tap;
 }
 
-// Reads of the port for so many frames, one every step T: 2000 is too far apart for a loader by its look alone
+// Reads of the port for so many frames, one every step T: 2000 is too far apart for a loader's
 static void end_reads(Tape* tap, int kind, int step, int frames) {
 	static int tick = 0;
 	unsigned char regs[7] = {0};
@@ -812,8 +812,10 @@ static void tape_end(void) {
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		Tape* tap = end_tape(rows[i].ms, rows[i].alone, rows[i].blk, rows[i].inPause);
 		TapePos was = tape_pos(tap);
+		tap->blkChange = 0;
 		end_reads(tap, rows[i].kind, 2000, 3);
 		end_say(rows[i].what, tap);
+		if (tap->blkChange) printf("  taken for a tape in use\n");
 		if (!tap->on && (tap->block < tap->blkCount)) {
 			tapPlay(tap);
 			TapePos now = tape_pos(tap);
