@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 01:18+0100\n"
+"POT-Creation-Date: 2026-12-31 15:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -383,14 +383,18 @@ msgid ""
 "**Gamepads** and the other tool windows, the hotkeys on the F-keys, Pause"
 " and Scroll Lock, and those with Alt or Ctrl, still work. A key with no "
 "modifier, such as Del, Home or End, belongs to the window, and Esc closes"
-" the window. In the **RZX Player** every hotkey works except Esc."
+" the window. In a text field, Ctrl with an editing key, such as Ctrl+C or"
+" Ctrl+Left, edits the text and is not a hotkey. On a Mac, the same goes "
+"for Cmd and Option. In the **RZX Player** every hotkey works except Esc."
 msgstr ""
 "**Otras ventanas.** En el **Tape Player**, el **Disk Manager**, "
 "**Gamepads** y las demás ventanas de herramientas siguen funcionando los "
 "atajos de las teclas de función, Pause y Scroll Lock, y los que usan Alt "
 "o Ctrl. Las teclas sin modificador, como Del, Home o End, son de la "
-"ventana, y Esc la cierra. En el **RZX Player** funcionan todos los atajos"
-" menos Esc."
+"ventana, y Esc la cierra. En un campo de texto, Ctrl con una tecla de "
+"edición, como Ctrl+C o Ctrl+Left, edita el texto y no actúa como atajo. "
+"En un Mac ocurre lo mismo con Cmd y Option. En el **RZX Player** "
+"funcionan todos los atajos menos Esc."
 
 msgid "macOS"
 msgstr "macOS"
@@ -457,11 +461,17 @@ msgstr "Open"
 msgid "F3"
 msgstr "F3"
 
-msgid "Recent Files"
-msgstr "Recent Files"
+msgid "Online Library"
+msgstr "Online Library"
 
 msgid "-"
 msgstr "-"
+
+msgid "Slide Show"
+msgstr "Slide Show"
+
+msgid "Recent Files"
+msgstr "Recent Files"
 
 msgid "Reload"
 msgstr "Reload"
@@ -835,6 +845,12 @@ msgstr "Virtual Keyboard"
 msgid "Alt+K"
 msgstr "Alt+K"
 
+msgid "Watches"
+msgstr "Watches"
+
+msgid "Indicators and OSD"
+msgstr "Indicators and OSD"
+
 msgid "Input"
 msgstr "Input"
 
@@ -846,6 +862,9 @@ msgstr "ScrollLock, Alt+G"
 
 msgid "Alt+G"
 msgstr "Alt+G"
+
+msgid "Type BASIC by Letters"
+msgstr "Type BASIC by Letters"
 
 msgid "Grab Mouse"
 msgstr "Grab Mouse"
@@ -885,6 +904,12 @@ msgstr "Alt+A"
 
 msgid "Heat Map"
 msgstr "Heat Map"
+
+msgid "Console"
+msgstr "Console"
+
+msgid "Shift+`` ` ``"
+msgstr "Shift+`` ` ``"
 
 msgid "Dot Address"
 msgstr "Dot Address"

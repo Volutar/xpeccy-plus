@@ -1,0 +1,2726 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C)
+# This file is distributed under the same license as the Xpeccy+ package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Xpeccy+ 2027.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-31 15:47+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: es\n"
+"Language-Team: es <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Commands and settings"
+msgstr "Comandos y ajustes"
+
+msgid ""
+"These are the names the [Console](tools.md#console) knows. The [control "
+"port](options-application.md) and the files run with `exec` take the same"
+" ones."
+msgstr ""
+"Estos son los nombres que reconoce la [Console](tools.md#console). El "
+"[puerto de control](options-application.md) y los archivos que se "
+"ejecutan con `exec` admiten los mismos."
+
+msgid ""
+"A name on its own shows a setting, and a name with a value sets it: "
+"`sound.volume 80`."
+msgstr ""
+"Un nombre sin valor muestra el ajuste, y un nombre con un valor lo "
+"cambia: `sound.volume 80`."
+
+msgid "A yes/no setting takes `yes` and `no`, `on` and `off`, `1` and `0`."
+msgstr "Un ajuste de sí o no admite `yes` y `no`, `on` y `off`, `1` y `0`."
+
+msgid "`\"\"` stands for an empty text."
+msgstr "`\"\"` representa un texto vacío."
+
+msgid "Names can be typed in capital or small letters."
+msgstr "Los nombres se pueden escribir en mayúsculas o en minúsculas."
+
+msgid "A bezel, a shader, a palette or a style can go without its file extension."
+msgstr ""
+"Una carcasa, un shader, una paleta o un estilo se pueden indicar sin la "
+"extensión del archivo."
+
+msgid "Files with commands"
+msgstr "Archivos con comandos"
+
+msgid ""
+"`exec FILE` runs the commands in a text file, one on each line. A line "
+"that begins with `;` is a comment."
+msgstr ""
+"`exec FILE` ejecuta los comandos de un archivo de texto, uno por línea. "
+"Una línea que empieza por `;` es un comentario."
+
+msgid ""
+"To run a file at start, add `--exec \"exec FILE\"` to the [command line"
+"](command-line.md#debugging)."
+msgstr ""
+"Para ejecutar un archivo al arrancar, añade `--exec \"exec FILE\"` a la "
+"[línea de comandos](command-line.md#debugging)."
+
+msgid "Some settings are marked in the last column of the tables:"
+msgstr "Algunos ajustes llevan una indicación en la última columna de las tablas:"
+
+msgid ""
+"**this computer**: only you can change them, in the Console or in "
+"Options. A file with commands, `--exec` and the control port cannot. "
+"These are the folders and files, the network ports, FFmpeg, the automatic"
+" start of a recording, and in netplay the lobby, a session at start, "
+"guests let in without asking and the relay. A file with commands, "
+"`--exec` and the control port cannot use the `netplay.open` and "
+"`netplay.unasked` actions either."
+msgstr ""
+"**este ordenador**: solo puedes cambiarlos tú, en la Console o en "
+"Options. No se pueden cambiar desde un archivo con comandos, con `--exec`"
+" ni por el puerto de control. Son las carpetas y los archivos, los "
+"puertos de red, FFmpeg, el inicio automático de una grabación y, en el "
+"juego en red, el servidor, la sesión creada al arrancar, la admisión de "
+"invitados sin preguntar y el retransmisor. Tampoco se pueden usar las "
+"acciones `netplay.open` y `netplay.unasked` desde un archivo con "
+"comandos, con `--exec` ni por el puerto de control."
+
+msgid ""
+"**host**: in a [netplay](netplay.md) session, a guest cannot change them."
+" A guest cannot use the commands that change the machine either."
+msgstr ""
+"**anfitrión**: en una sesión de [juego en red](netplay.md), un invitado "
+"no puede cambiarlos. Tampoco puede usar los comandos que cambian la "
+"máquina."
+
+msgid ""
+"If a file with commands opens a file on another computer, Xpeccy+ asks "
+"you first. It never opens a shortcut named in such a file. After `quit`, "
+"the rest of the file is not run. The files one command runs can have "
+"10,000 lines and 4 MB in all."
+msgstr ""
+"Si un archivo con comandos abre un archivo de otro ordenador, Xpeccy+ te "
+"pregunta antes. Nunca abre un acceso directo indicado en un archivo así. "
+"Después de `quit`, el resto del archivo no se ejecuta. Los archivos que "
+"ejecuta un comando pueden tener en total 10 000 líneas y 4 MB como "
+"máximo."
+
+msgid "The control port changes no settings while the Options window is open."
+msgstr ""
+"El puerto de control no cambia ningún ajuste mientras la ventana Options "
+"está abierta."
+
+msgid "Commands"
+msgstr "Comandos"
+
+msgid "Command"
+msgstr "Comando"
+
+msgid "What it does"
+msgstr "Qué hace"
+
+msgid "`help [TEXT]`"
+msgstr "`help [TEXT]`"
+
+msgid "List commands and settings, or find those about TEXT"
+msgstr "Muestra la lista de comandos y ajustes, o busca los relacionados con TEXT"
+
+msgid "`info`"
+msgstr "`info`"
+
+msgid "Show the version, the start options and the system"
+msgstr "Muestra la versión, las opciones de arranque y el sistema"
+
+msgid "`open [FILE]`"
+msgstr "`open [FILE]`"
+
+msgid "Open a file, or show the Open window"
+msgstr "Abre un archivo, o muestra la ventana Open"
+
+msgid "`machine [NAME]`"
+msgstr "`machine [NAME]`"
+
+msgid "Switch to a machine, or list them"
+msgstr "Cambia a una máquina, o muestra la lista de máquinas"
+
+msgid "`reset`"
+msgstr "`reset`"
+
+msgid "Reset the machine"
+msgstr "Reinicia la máquina"
+
+msgid "`turbo [N]`"
+msgstr "`turbo [N]`"
+
+msgid "Switch the machine's turbo to the next step, or to N"
+msgstr "Pasa el turbo de la máquina al siguiente nivel, o a N"
+
+msgid "`overclock [N]`"
+msgstr "`overclock [N]`"
+
+msgid "Run the CPU N times faster"
+msgstr "Ejecuta la CPU N veces más rápido"
+
+msgid "`pause`"
+msgstr "`pause`"
+
+msgid "Pause the machine"
+msgstr "Pausa la máquina"
+
+msgid "`cont`"
+msgstr "`cont`"
+
+msgid "Resume after a pause"
+msgstr "Reanuda la máquina después de una pausa"
+
+msgid "`step`"
+msgstr "`step`"
+
+msgid "Run one instruction"
+msgstr "Ejecuta una instrucción"
+
+msgid "`toggle NAME`"
+msgstr "`toggle NAME`"
+
+msgid "Switch a yes/no setting, or the pause"
+msgstr "Cambia un ajuste de sí o no, o la pausa"
+
+msgid "`cpu`"
+msgstr "`cpu`"
+
+msgid "Show the CPU's name"
+msgstr "Muestra el nombre de la CPU"
+
+msgid "`cpuregs`"
+msgstr "`cpuregs`"
+
+msgid "Show all registers"
+msgstr "Muestra todos los registros"
+
+msgid "`getreg REG`"
+msgstr "`getreg REG`"
+
+msgid "Show a register"
+msgstr "Muestra un registro"
+
+msgid "`setreg REG N`"
+msgstr "`setreg REG N`"
+
+msgid "Set a register"
+msgstr "Cambia el valor de un registro"
+
+msgid "`eval EXPRESSION`"
+msgstr "`eval EXPRESSION`"
+
+msgid "Calculate an expression, as in a breakpoint's condition"
+msgstr "Calcula una expresión, como en la condición de un breakpoint"
+
+msgid "`poke ADR N`"
+msgstr "`poke ADR N`"
+
+msgid "Write a byte"
+msgstr "Escribe un byte"
+
+msgid "`pokew ADR N`"
+msgstr "`pokew ADR N`"
+
+msgid "Write a word"
+msgstr "Escribe una palabra"
+
+msgid "`memfill ADR COUNT N`"
+msgstr "`memfill ADR COUNT N`"
+
+msgid "Fill memory with a byte"
+msgstr "Rellena la memoria con un byte"
+
+msgid "`memcopy FROM COUNT TO`"
+msgstr "`memcopy FROM COUNT TO`"
+
+msgid "Copy memory"
+msgstr "Copia memoria"
+
+msgid "`dump ADR [ROWS]`"
+msgstr "`dump ADR [ROWS]`"
+
+msgid "Show memory, 16 bytes per row"
+msgstr "Muestra la memoria, 16 bytes por fila"
+
+msgid "`disasm ADR [ROWS]`"
+msgstr "`disasm ADR [ROWS]`"
+
+msgid "Show memory as instructions"
+msgstr "Muestra la memoria como instrucciones"
+
+msgid "`asm ADR INSTRUCTION`"
+msgstr "`asm ADR INSTRUCTION`"
+
+msgid "Write an instruction to memory"
+msgstr "Escribe una instrucción en la memoria"
+
+msgid "`exec FILE`"
+msgstr "`exec FILE`"
+
+msgid "Run the commands in a text file"
+msgstr "Ejecuta los comandos de un archivo de texto"
+
+msgid "`clear`"
+msgstr "`clear`"
+
+msgid "Empty the Console"
+msgstr "Vacía la Console"
+
+msgid "`exit`"
+msgstr "`exit`"
+
+msgid "Close the Console"
+msgstr "Cierra la Console"
+
+msgid "`quit`"
+msgstr "`quit`"
+
+msgid "Quit Xpeccy+"
+msgstr "Cierra Xpeccy+"
+
+msgid ""
+"In the Console, the numbers in the memory commands are read as in the "
+"[Debugger](debugger.md): `#8000`, `$8000` and `0x8000` are hex, and "
+"`32768` is decimal. An address can also be a label, or a register as "
+"`.HL`. On the control port, a number with no sign is hex."
+msgstr ""
+"En la Console, los números de los comandos de memoria se interpretan como"
+" en el [Debugger](debugger.md): `#8000`, `$8000` y `0x8000` son "
+"hexadecimales, y `32768` es decimal. Una dirección también puede ser una "
+"etiqueta, o un registro en la forma `.HL`. En el puerto de control, un "
+"número sin marca es hexadecimal."
+
+msgid "Actions"
+msgstr "Acciones"
+
+msgid "Each of them does what its [hotkey](hotkeys.md) does."
+msgstr "Cada una hace lo mismo que su [atajo](hotkeys.md)."
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "`options`"
+msgstr "`options`"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "`hotkeys`"
+msgstr "`hotkeys`"
+
+msgid "Hotkey List"
+msgstr "Hotkey List"
+
+msgid "`debugger`"
+msgstr "`debugger`"
+
+msgid "Debugger"
+msgstr "Debugger"
+
+msgid "`fast`"
+msgstr "`fast`"
+
+msgid "Fast Mode"
+msgstr "Fast Mode"
+
+msgid "`rewind`"
+msgstr "`rewind`"
+
+msgid "Rewind (Hold)"
+msgstr "Rewind (Hold)"
+
+msgid "`ffwd`"
+msgstr "`ffwd`"
+
+msgid "Fast Forward"
+msgstr "Fast Forward"
+
+msgid "`slowmo`"
+msgstr "`slowmo`"
+
+msgid "Slow Motion"
+msgstr "Slow Motion"
+
+msgid "`time.faster`"
+msgstr "`time.faster`"
+
+msgid "Faster"
+msgstr "Faster"
+
+msgid "`time.slower`"
+msgstr "`time.slower`"
+
+msgid "Slower"
+msgstr "Slower"
+
+msgid "`save`"
+msgstr "`save`"
+
+msgid "Save"
+msgstr "Save"
+
+msgid "`fastsave`"
+msgstr "`fastsave`"
+
+msgid "Save Changed Disks"
+msgstr "Save Changed Disks"
+
+msgid "`mouse.grab`"
+msgstr "`mouse.grab`"
+
+msgid "Grab Mouse"
+msgstr "Grab Mouse"
+
+msgid "`keyboard.grab`"
+msgstr "`keyboard.grab`"
+
+msgid "Grab Keyboard"
+msgstr "Grab Keyboard"
+
+msgid "`keyboard.basic`"
+msgstr "`keyboard.basic`"
+
+msgid "Type BASIC by Letters"
+msgstr "Type BASIC by Letters"
+
+msgid "`keyboard`"
+msgstr "`keyboard`"
+
+msgid "Virtual Keyboard"
+msgstr "Virtual Keyboard"
+
+msgid "`tapewin`"
+msgstr "`tapewin`"
+
+msgid "Tape Player"
+msgstr "Tape Player"
+
+msgid "`padwin`"
+msgstr "`padwin`"
+
+msgid "Gamepads"
+msgstr "Gamepads"
+
+msgid "`cheats`"
+msgstr "`cheats`"
+
+msgid "Cheats"
+msgstr "Cheats"
+
+msgid "`library`"
+msgstr "`library`"
+
+msgid "Online Library"
+msgstr "Online Library"
+
+msgid "`slideshow`"
+msgstr "`slideshow`"
+
+msgid "Slide Show"
+msgstr "Slide Show"
+
+msgid "`rzxwin`"
+msgstr "`rzxwin`"
+
+msgid "RZX Player"
+msgstr "RZX Player"
+
+msgid "`scrwin`"
+msgstr "`scrwin`"
+
+msgid "Screen"
+msgstr "Screen"
+
+msgid "`sndwin`"
+msgstr "`sndwin`"
+
+msgid "Sound Chips"
+msgstr "Sound Chips"
+
+msgid "`heatwin`"
+msgstr "`heatwin`"
+
+msgid "Heat Map"
+msgstr "Heat Map"
+
+msgid "`dotaddr`"
+msgstr "`dotaddr`"
+
+msgid "Dot Address"
+msgstr "Dot Address"
+
+msgid "`console`"
+msgstr "`console`"
+
+msgid "Console"
+msgstr "Console"
+
+msgid "`volume.up`"
+msgstr "`volume.up`"
+
+msgid "Volume Up"
+msgstr "Volume Up"
+
+msgid "`volume.down`"
+msgstr "`volume.down`"
+
+msgid "Volume Down"
+msgstr "Volume Down"
+
+msgid "`mute`"
+msgstr "`mute`"
+
+msgid "Mute"
+msgstr "Mute"
+
+msgid "`tape.play`"
+msgstr "`tape.play`"
+
+msgid "Tape Play/Stop"
+msgstr "Tape Play/Stop"
+
+msgid "`tape.rec`"
+msgstr "`tape.rec`"
+
+msgid "Tape Record/Stop"
+msgstr "Tape Record/Stop"
+
+msgid "`scrshot`"
+msgstr "`scrshot`"
+
+msgid "Screenshot"
+msgstr "Screenshot"
+
+msgid "`scrshot.combo`"
+msgstr "`scrshot.combo`"
+
+msgid "Screenshot Series"
+msgstr "Screenshot Series"
+
+msgid "`scrshot.copy`"
+msgstr "`scrshot.copy`"
+
+msgid "Screenshot to Clipboard"
+msgstr "Screenshot to Clipboard"
+
+msgid "`size.x1`"
+msgstr "`size.x1`"
+
+msgid "Size x1"
+msgstr "Size x1"
+
+msgid "`size.x2`"
+msgstr "`size.x2`"
+
+msgid "Size x2"
+msgstr "Size x2"
+
+msgid "`size.x3`"
+msgstr "`size.x3`"
+
+msgid "Size x3"
+msgstr "Size x3"
+
+msgid "`size.x4`"
+msgstr "`size.x4`"
+
+msgid "Size x4"
+msgstr "Size x4"
+
+msgid "`size.x5`"
+msgstr "`size.x5`"
+
+msgid "Size x5"
+msgstr "Size x5"
+
+msgid "`size.x6`"
+msgstr "`size.x6`"
+
+msgid "Size x6"
+msgstr "Size x6"
+
+msgid "`fullscreen`"
+msgstr "`fullscreen`"
+
+msgid "Fullscreen"
+msgstr "Fullscreen"
+
+msgid "`borderless`"
+msgstr "`borderless`"
+
+msgid "Borderless Window"
+msgstr "Borderless Window"
+
+msgid "`ratio`"
+msgstr "`ratio`"
+
+msgid "Keep Aspect Ratio"
+msgstr "Keep Aspect Ratio"
+
+msgid "`intscale`"
+msgstr "`intscale`"
+
+msgid "Integer Scale"
+msgstr "Integer Scale"
+
+msgid "`crisptext`"
+msgstr "`crisptext`"
+
+msgid "Crisp Text"
+msgstr "Crisp Text"
+
+msgid "`watches`"
+msgstr "`watches`"
+
+msgid "Watches"
+msgstr "Watches"
+
+msgid "`osd`"
+msgstr "`osd`"
+
+msgid "Indicators and OSD"
+msgstr "Indicators and OSD"
+
+msgid "`menubar`"
+msgstr "`menubar`"
+
+msgid "Menu Bar"
+msgstr "Menu Bar"
+
+msgid "`antiflicker`"
+msgstr "`antiflicker`"
+
+msgid "Anti-flicker"
+msgstr "Anti-flicker"
+
+msgid "`nmi`"
+msgstr "`nmi`"
+
+msgid "NMI"
+msgstr "NMI"
+
+msgid "`reset.48`"
+msgstr "`reset.48`"
+
+msgid "Reset to 48K"
+msgstr "Reset to 48K"
+
+msgid "`reset.128`"
+msgstr "`reset.128`"
+
+msgid "Reset to 128K"
+msgstr "Reset to 128K"
+
+msgid "`reset.dos`"
+msgstr "`reset.dos`"
+
+msgid "Reset to DOS"
+msgstr "Reset to DOS"
+
+msgid "`reset.service`"
+msgstr "`reset.service`"
+
+msgid "Reset to Service"
+msgstr "Reset to Service"
+
+msgid "`reset.hard`"
+msgstr "`reset.hard`"
+
+msgid "Hard Reset"
+msgstr "Hard Reset"
+
+msgid "`divmmc`"
+msgstr "`divmmc`"
+
+msgid "divMMC On/Off"
+msgstr "divMMC On/Off"
+
+msgid "`overclock.up`"
+msgstr "`overclock.up`"
+
+msgid "Overclock Up"
+msgstr "Overclock Up"
+
+msgid "`overclock.down`"
+msgstr "`overclock.down`"
+
+msgid "Overclock Down"
+msgstr "Overclock Down"
+
+msgid "`video.rec`"
+msgstr "`video.rec`"
+
+msgid "Record Video"
+msgstr "Record Video"
+
+msgid "`rzx.rec`"
+msgstr "`rzx.rec`"
+
+msgid "RZX: Record"
+msgstr "RZX: Record"
+
+msgid "`rzx.continue`"
+msgstr "`rzx.continue`"
+
+msgid "RZX: Open and Continue"
+msgstr "RZX: Open and Continue"
+
+msgid "`rzx.bookmark`"
+msgstr "`rzx.bookmark`"
+
+msgid "RZX: Add Bookmark"
+msgstr "RZX: Add Bookmark"
+
+msgid "`rzx.rollback`"
+msgstr "`rzx.rollback`"
+
+msgid "RZX: Rollback to Bookmark"
+msgstr "RZX: Rollback to Bookmark"
+
+msgid "`rzx.finalize`"
+msgstr "`rzx.finalize`"
+
+msgid "RZX: Stop and Finalize"
+msgstr "RZX: Stop and Finalize"
+
+msgid "`rzx.finalize.file`"
+msgstr "`rzx.finalize.file`"
+
+msgid "RZX: Finalize File"
+msgstr "RZX: Finalize File"
+
+msgid "`write.wav`"
+msgstr "`write.wav`"
+
+msgid "Record Sound to WAV"
+msgstr "Record Sound to WAV"
+
+msgid "`reload.shader`"
+msgstr "`reload.shader`"
+
+msgid "Reload Shader"
+msgstr "Reload Shader"
+
+msgid "`reload`"
+msgstr "`reload`"
+
+msgid "Reload"
+msgstr "Reload"
+
+msgid "`side.next`"
+msgstr "`side.next`"
+
+msgid "Next Tape or Disk"
+msgstr "Next Tape or Disk"
+
+msgid "`side.prev`"
+msgstr "`side.prev`"
+
+msgid "Previous Tape or Disk"
+msgstr "Previous Tape or Disk"
+
+msgid "`card.eject`"
+msgstr "`card.eject`"
+
+msgid "SD Card: Eject"
+msgstr "SD Card: Eject"
+
+msgid "`card.refresh`"
+msgstr "`card.refresh`"
+
+msgid "SD Card: Refresh"
+msgstr "SD Card: Refresh"
+
+msgid "`disk.door`"
+msgstr "`disk.door`"
+
+msgid "Disk: Open or Shut the Door"
+msgstr "Disk: Open or Shut the Door"
+
+msgid "`recent`"
+msgstr "`recent`"
+
+msgid "Recent Files"
+msgstr "Recent Files"
+
+msgid "`favorite.add`"
+msgstr "`favorite.add`"
+
+msgid "Add to Favorites"
+msgstr "Add to Favorites"
+
+msgid "`quick.save`"
+msgstr "`quick.save`"
+
+msgid "Quick Save"
+msgstr "Quick Save"
+
+msgid "`quick.load`"
+msgstr "`quick.load`"
+
+msgid "Quick Load"
+msgstr "Quick Load"
+
+msgid "`quick.undo`"
+msgstr "`quick.undo`"
+
+msgid "Undo Quick Load"
+msgstr "Undo Quick Load"
+
+msgid "`resume`"
+msgstr "`resume`"
+
+msgid "Resume Last Session"
+msgstr "Resume Last Session"
+
+msgid "`save.history`"
+msgstr "`save.history`"
+
+msgid "Save History"
+msgstr "Save History"
+
+msgid "`tape.start`"
+msgstr "`tape.start`"
+
+msgid "Tape Rewind to Start"
+msgstr "Tape Rewind to Start"
+
+msgid "`netplay.host`"
+msgstr "`netplay.host`"
+
+msgid "Netplay: Host"
+msgstr "Netplay: Host"
+
+msgid "`netplay.join`"
+msgstr "`netplay.join`"
+
+msgid "Netplay: Join"
+msgstr "Netplay: Join"
+
+msgid "`netplay.players`"
+msgstr "`netplay.players`"
+
+msgid "Netplay: Players"
+msgstr "Netplay: Players"
+
+msgid "`netplay.draw`"
+msgstr "`netplay.draw`"
+
+msgid "Netplay: Draw"
+msgstr "Netplay: Draw"
+
+msgid "`netplay.observeall`"
+msgstr "`netplay.observeall`"
+
+msgid "Netplay: Everyone Observes"
+msgstr "Netplay: Everyone Observes"
+
+msgid "`netplay.open`"
+msgstr "`netplay.open`"
+
+msgid "Netplay: Take New Guests"
+msgstr "Netplay: Take New Guests"
+
+msgid "`netplay.unasked`"
+msgstr "`netplay.unasked`"
+
+msgid "Netplay: Let In Without Asking"
+msgstr "Netplay: Let In Without Asking"
+
+msgid "`netplay.leave`"
+msgstr "`netplay.leave`"
+
+msgid "Netplay: Leave"
+msgstr "Netplay: Leave"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Picture"
+msgstr "Imagen"
+
+msgid "Values"
+msgstr "Valores"
+
+msgid "What it is"
+msgstr "Qué es"
+
+msgid "`video.size`"
+msgstr "`video.size`"
+
+msgid "1-6"
+msgstr "1-6"
+
+msgid "Window size"
+msgstr "Tamaño de la ventana"
+
+msgid "`video.fullscreen`"
+msgstr "`video.fullscreen`"
+
+msgid "yes, no"
+msgstr "yes, no"
+
+msgid "`video.ratio`"
+msgstr "`video.ratio`"
+
+msgid "Keep the aspect ratio, or stretch to fill"
+msgstr ""
+"Mantener la relación de aspecto, o estirar la imagen hasta llenar el "
+"espacio"
+
+msgid "`video.integerscale`"
+msgstr "`video.integerscale`"
+
+msgid "Scale by whole pixels only"
+msgstr "Escalar solo por píxeles enteros"
+
+msgid "`video.border`"
+msgstr "`video.border`"
+
+msgid "`no`, `tiny`, `small`, `medium`, `full`, `overscan`"
+msgstr "`no`, `tiny`, `small`, `medium`, `full`, `overscan`"
+
+msgid "Border size"
+msgstr "Tamaño del borde"
+
+msgid "`video.crisptext`"
+msgstr "`video.crisptext`"
+
+msgid "`no`, `auto`, `always`"
+msgstr "`no`, `auto`, `always`"
+
+msgid "Redraw small text sharper"
+msgstr "Volver a dibujar el texto pequeño con más nitidez"
+
+msgid "`video.antiflicker`"
+msgstr "`video.antiflicker`"
+
+msgid "0-100"
+msgstr "0-100"
+
+msgid "Anti-flicker strength, %"
+msgstr "Intensidad del antiparpadeo, %"
+
+msgid "`video.antiflicker.mode`"
+msgstr "`video.antiflicker.mode`"
+
+msgid "`2-frames`, `2-adaptive`, `3-frames`, `3-adaptive`"
+msgstr "`2-frames`, `2-adaptive`, `3-frames`, `3-adaptive`"
+
+msgid "Anti-flicker method"
+msgstr "Método de antiparpadeo"
+
+msgid "`video.antiflicker.gamma`"
+msgstr "`video.antiflicker.gamma`"
+
+msgid "1-3"
+msgstr "1-3"
+
+msgid "Gamma used to blend frames"
+msgstr "Gamma con la que se mezclan los fotogramas"
+
+msgid "`video.antiflicker.ahead`"
+msgstr "`video.antiflicker.ahead`"
+
+msgid "Use frames run ahead for Anti-flicker"
+msgstr "Usar en el antiparpadeo fotogramas ejecutados por adelantado"
+
+msgid "`video.grayscale`"
+msgstr "`video.grayscale`"
+
+msgid "Black and white picture"
+msgstr "Imagen en blanco y negro"
+
+msgid "`video.palette`"
+msgstr "`video.palette`"
+
+msgid "a palette, or `default`"
+msgstr "una paleta, o `default`"
+
+msgid "Color palette"
+msgstr "Paleta de colores"
+
+msgid "`video.shader`"
+msgstr "`video.shader`"
+
+msgid "a shader, or `none`"
+msgstr "un shader, o `none`"
+
+msgid "Display shader"
+msgstr "Shader de la imagen"
+
+msgid "`video.shader.preset`"
+msgstr "`video.shader.preset`"
+
+msgid "a preset of the shader, or `none`"
+msgstr "un preset del shader, o `none`"
+
+msgid "The shader's preset"
+msgstr "Preset del shader"
+
+msgid "`video.shader.flat`"
+msgstr "`video.shader.flat`"
+
+msgid "Turn off the shader's screen curvature"
+msgstr "Quitar la curvatura de pantalla del shader"
+
+msgid "`video.sidefill`"
+msgstr "`video.sidefill`"
+
+msgid "`black`, `edges`, `mirror`, `letterbox`"
+msgstr "`black`, `edges`, `mirror`, `letterbox`"
+
+msgid "What fills the sides of the picture"
+msgstr "Con qué se rellenan los lados de la imagen"
+
+msgid "`video.sidefill.border`"
+msgstr "`video.sidefill.border`"
+
+msgid "Show the machine's border beside the picture first"
+msgstr "Mostrar primero junto a la imagen el borde de la máquina"
+
+msgid "`video.sidefill.blur`"
+msgstr "`video.sidefill.blur`"
+
+msgid "0-16"
+msgstr "0-16"
+
+msgid "Side fill's blur"
+msgstr "Desenfoque del relleno lateral"
+
+msgid "`video.sidefill.brightness`"
+msgstr "`video.sidefill.brightness`"
+
+msgid "10-100"
+msgstr "10-100"
+
+msgid "Side fill's brightness, %"
+msgstr "Brillo del relleno lateral, %"
+
+msgid "`video.sidefill.fade`"
+msgstr "`video.sidefill.fade`"
+
+msgid "Darker towards the screen's edge, %"
+msgstr "Oscurecimiento hacia el borde de la pantalla, %"
+
+msgid "`video.sidefill.edge`"
+msgstr "`video.sidefill.edge`"
+
+msgid "0-32"
+msgstr "0-32"
+
+msgid "Soft edge beside the picture, dots"
+msgstr "Transición suave junto a la imagen, en puntos"
+
+msgid "`video.sidefill.stretch`"
+msgstr "`video.sidefill.stretch`"
+
+msgid "Mirror's stretch, %"
+msgstr "Estiramiento de Mirror, %"
+
+msgid "`video.bezel`"
+msgstr "`video.bezel`"
+
+msgid "a bezel, or `none`"
+msgstr "una carcasa, o `none`"
+
+msgid "Monitor bezel around the picture"
+msgstr "Carcasa de monitor alrededor de la imagen"
+
+msgid "`video.bezel.depth`"
+msgstr "`video.bezel.depth`"
+
+msgid "10-120"
+msgstr "10-120"
+
+msgid "How deep the screen sits in the bezel"
+msgstr "Profundidad de la pantalla dentro de la carcasa"
+
+msgid "`video.bezel.ring`"
+msgstr "`video.bezel.ring`"
+
+msgid "0-30"
+msgstr "0-30"
+
+msgid "Black rim around the glass"
+msgstr "Reborde negro alrededor del cristal"
+
+msgid "`video.bezel.glass`"
+msgstr "`video.bezel.glass`"
+
+msgid "0-60"
+msgstr "0-60"
+
+msgid "Glass corner radius"
+msgstr "Radio de las esquinas del cristal"
+
+msgid "`video.bezel.slope`"
+msgstr "`video.bezel.slope`"
+
+msgid "Slope corner radius"
+msgstr "Radio de las esquinas del bisel"
+
+msgid "`video.bezel.corner`"
+msgstr "`video.bezel.corner`"
+
+msgid "Outer corner radius"
+msgstr "Radio de las esquinas exteriores"
+
+msgid "`video.bezel.reflect`"
+msgstr "`video.bezel.reflect`"
+
+msgid "Picture reflected in the bezel, %"
+msgstr "Reflejo de la imagen en la carcasa, %"
+
+msgid "`video.bezel.blur`"
+msgstr "`video.bezel.blur`"
+
+msgid "How fast the bezel's reflection blurs, %"
+msgstr "Rapidez con que se desenfoca el reflejo de la carcasa, %"
+
+msgid "`video.bezel.zoom.x`"
+msgstr "`video.bezel.zoom.x`"
+
+msgid "Horizontal zoom into the picture, %"
+msgstr "Zoom horizontal sobre la imagen, %"
+
+msgid "`video.bezel.zoom.y`"
+msgstr "`video.bezel.zoom.y`"
+
+msgid "Vertical zoom into the picture, %"
+msgstr "Zoom vertical sobre la imagen, %"
+
+msgid "`video.bezel.behind`"
+msgstr "`video.bezel.behind`"
+
+msgid ""
+"`none`, `carbon`, `hexagons`, `hexagons-lit`, `picture`, `hexagons-"
+"rainbow`"
+msgstr ""
+"`none`, `carbon`, `hexagons`, `hexagons-lit`, `picture`, `hexagons-"
+"rainbow`"
+
+msgid "What is behind the bezel"
+msgstr "Qué hay detrás de la carcasa"
+
+msgid "`video.bezel.light`"
+msgstr "`video.bezel.light`"
+
+msgid "text"
+msgstr "texto"
+
+msgid "Color of the light in the hexagons, as #rrggbb"
+msgstr "Color de la luz de los hexágonos, como #rrggbb"
+
+msgid "`video.bezel.inside`"
+msgstr "`video.bezel.inside`"
+
+msgid "Bezel as wide as the window"
+msgstr "Carcasa tan ancha como la ventana"
+
+msgid "`video.bezel.dark`"
+msgstr "`video.bezel.dark`"
+
+msgid "Bezel in a dark room"
+msgstr "Carcasa en una habitación oscura"
+
+msgid "`video.vsync`"
+msgstr "`video.vsync`"
+
+msgid "Wait for the display's refresh"
+msgstr "Esperar al refresco de la pantalla"
+
+msgid "`video.lowlatency`"
+msgstr "`video.lowlatency`"
+
+msgid "Show each frame at once"
+msgstr "Mostrar cada fotograma al momento"
+
+msgid "`video.frameskip`"
+msgstr "`video.frameskip`"
+
+msgid "Skip frames when the computer is too slow"
+msgstr "Saltar fotogramas si el ordenador es demasiado lento"
+
+msgid "`video.runahead`"
+msgstr "`video.runahead`"
+
+msgid "0-2"
+msgstr "0-2"
+
+msgid "Frames to run ahead"
+msgstr "Fotogramas que se ejecutan por adelantado"
+
+msgid "Time"
+msgstr "Tiempo"
+
+msgid "`time.slowmo`"
+msgstr "`time.slowmo`"
+
+msgid "`2`, `4`, `8`"
+msgstr "`2`, `4`, `8`"
+
+msgid "Slow motion, times slower"
+msgstr "Cámara lenta: cuántas veces más despacio"
+
+msgid "`time.slowmo.hold`"
+msgstr "`time.slowmo.hold`"
+
+msgid "`toggle`, `hold`, `hybrid`"
+msgstr "`toggle`, `hold`, `hybrid`"
+
+msgid "How the Slow motion key works"
+msgstr "Funcionamiento de la tecla de la cámara lenta"
+
+msgid "`time.ffwd`"
+msgstr "`time.ffwd`"
+
+msgid "`2`, `4`, `8`, `16`"
+msgstr "`2`, `4`, `8`, `16`"
+
+msgid "Fast forward, times faster"
+msgstr "Avance rápido: cuántas veces más deprisa"
+
+msgid "`time.ffwd.hold`"
+msgstr "`time.ffwd.hold`"
+
+msgid "How the Fast forward key works"
+msgstr "Funcionamiento de la tecla del avance rápido"
+
+msgid "`time.fast.hold`"
+msgstr "`time.fast.hold`"
+
+msgid "How Fast mode's key works"
+msgstr "Funcionamiento de la tecla del modo rápido"
+
+msgid "`time.fast.picture`"
+msgstr "`time.fast.picture`"
+
+msgid "`raster`, `whole`"
+msgstr "`raster`, `whole`"
+
+msgid "Picture in Fast mode"
+msgstr "Imagen en el modo rápido"
+
+msgid "`time.fast.fps`"
+msgstr "`time.fast.fps`"
+
+msgid "1-100"
+msgstr "1-100"
+
+msgid "Frames a second shown in Fast mode"
+msgstr "Fotogramas por segundo que se muestran en el modo rápido"
+
+msgid "`time.rewind`"
+msgstr "`time.rewind`"
+
+msgid "Allow rewind"
+msgstr "Permitir retroceder en el tiempo"
+
+msgid "`time.rewind.step`"
+msgstr "`time.rewind.step`"
+
+msgid "1-50"
+msgstr "1-50"
+
+msgid "Frames between rewind points"
+msgstr "Fotogramas entre puntos de retroceso"
+
+msgid "`time.rewind.secs`"
+msgstr "`time.rewind.secs`"
+
+msgid "5-300"
+msgstr "5-300"
+
+msgid "Seconds kept for rewind"
+msgstr "Segundos que se guardan para retroceder"
+
+msgid "Windows"
+msgstr "Ventanas"
+
+msgid "`window.menubar`"
+msgstr "`window.menubar`"
+
+msgid "Menu bar"
+msgstr "Menu bar"
+
+msgid "`window.toolbar`"
+msgstr "`window.toolbar`"
+
+msgid "Toolbar"
+msgstr "Toolbar"
+
+msgid "`window.toolbar.icons`"
+msgstr "`window.toolbar.icons`"
+
+msgid "`auto`, `16`, `24`"
+msgstr "`auto`, `16`, `24`"
+
+msgid "Toolbar icon size"
+msgstr "Tamaño de los iconos de la barra de herramientas"
+
+msgid "`window.toolbar.locked`"
+msgstr "`window.toolbar.locked`"
+
+msgid "Toolbar buttons stay where they are"
+msgstr "Dejar fijos los botones de la barra de herramientas"
+
+msgid "`window.statusbar`"
+msgstr "`window.statusbar`"
+
+msgid "Status bar"
+msgstr "Status bar"
+
+msgid "`window.ontop`"
+msgstr "`window.ontop`"
+
+msgid "Always on top"
+msgstr "Always on top"
+
+msgid "`window.borderless`"
+msgstr "`window.borderless`"
+
+msgid "Borderless window"
+msgstr "Ventana sin bordes"
+
+msgid "`window.pointer.hide`"
+msgstr "`window.pointer.hide`"
+
+msgid "Auto-hide the pointer"
+msgstr "Ocultar automáticamente el puntero"
+
+msgid "`window.style`"
+msgstr "`window.style`"
+
+msgid "a style, or `system`"
+msgstr "un estilo, o `system`"
+
+msgid "Style of the windows"
+msgstr "Estilo de las ventanas"
+
+msgid "Signs over the picture"
+msgstr "Indicadores sobre la imagen"
+
+msgid "`osd.show`"
+msgstr "`osd.show`"
+
+msgid "Indicators and OSD, all at once"
+msgstr "Indicadores y OSD, todo a la vez"
+
+msgid "`osd.icons`"
+msgstr "`osd.icons`"
+
+msgid "Size of the signs"
+msgstr "Tamaño de los indicadores"
+
+msgid "`osd.mouse`"
+msgstr "`osd.mouse`"
+
+msgid "Mouse sign"
+msgstr "Indicador del ratón"
+
+msgid "`osd.joystick`"
+msgstr "`osd.joystick`"
+
+msgid "Joystick sign"
+msgstr "Indicador del joystick"
+
+msgid "`osd.keys`"
+msgstr "`osd.keys`"
+
+msgid "Keyboard scan sign"
+msgstr "Indicador de lectura del teclado"
+
+msgid "`osd.tape`"
+msgstr "`osd.tape`"
+
+msgid "Tape sign"
+msgstr "Indicador de la cinta"
+
+msgid "`osd.disk`"
+msgstr "`osd.disk`"
+
+msgid "Disk sign"
+msgstr "Indicador del disco"
+
+msgid "`osd.messages`"
+msgstr "`osd.messages`"
+
+msgid "Messages over the picture"
+msgstr "Mensajes sobre la imagen"
+
+msgid "`osd.font`"
+msgstr "`osd.font`"
+
+msgid "Font over the picture, as name,size,bold, or default"
+msgstr "Fuente sobre la imagen, como nombre,tamaño,bold, o default"
+
+msgid "`osd.fps`"
+msgstr "`osd.fps`"
+
+msgid "FPS sign"
+msgstr "Indicador FPS"
+
+msgid "`osd.halt`"
+msgstr "`osd.halt`"
+
+msgid "HALT sign"
+msgstr "Indicador HALT"
+
+msgid "`osd.clock`"
+msgstr "`osd.clock`"
+
+msgid "CPU clock sign"
+msgstr "Indicador de la frecuencia de CPU"
+
+msgid "`osd.fade`"
+msgstr "`osd.fade`"
+
+msgid "Signs and messages fade away"
+msgstr "Desvanecer poco a poco los indicadores y los mensajes"
+
+msgid "`osd.snownotice`"
+msgstr "`osd.snownotice`"
+
+msgid "Say when a game snows"
+msgstr "Avisar cuando un juego provoca nieve"
+
+msgid "`osd.input`"
+msgstr "`osd.input`"
+
+msgid "Input overlay"
+msgstr "Superposición de entrada"
+
+msgid "`osd.input.keys`"
+msgstr "`osd.input.keys`"
+
+msgid "Keyboard in the input overlay"
+msgstr "Teclado en la superposición de entrada"
+
+msgid "`osd.input.joystick`"
+msgstr "`osd.input.joystick`"
+
+msgid "Joystick in the input overlay"
+msgstr "Joystick en la superposición de entrada"
+
+msgid "`osd.input.mouse`"
+msgstr "`osd.input.mouse`"
+
+msgid "Mouse in the input overlay"
+msgstr "Ratón en la superposición de entrada"
+
+msgid "`osd.input.source`"
+msgstr "`osd.input.source`"
+
+msgid "`auto`, `reads`, `host`"
+msgstr "`auto`, `reads`, `host`"
+
+msgid "Input overlay shows the machine's reads, or your keys"
+msgstr "Mostrar en la superposición de entrada lo que lee la máquina, o tus teclas"
+
+msgid "`osd.input.pos`"
+msgstr "`osd.input.pos`"
+
+msgid "`bottom-left`, `bottom`, `bottom-right`, `top-left`, `top`, `top-right`"
+msgstr "`bottom-left`, `bottom`, `bottom-right`, `top-left`, `top`, `top-right`"
+
+msgid "Input overlay's place"
+msgstr "Posición de la superposición de entrada"
+
+msgid "`osd.input.size`"
+msgstr "`osd.input.size`"
+
+msgid "20-90"
+msgstr "20-90"
+
+#, python-format
+msgid "Input overlay's size, % of the picture"
+msgstr "Tamaño de la superposición de entrada, % de la imagen"
+
+msgid "`osd.input.opacity`"
+msgstr "`osd.input.opacity`"
+
+msgid "20-100"
+msgstr "20-100"
+
+msgid "Input overlay's opacity, %"
+msgstr "Opacidad de la superposición de entrada, %"
+
+msgid "`watches.osd`"
+msgstr "`watches.osd`"
+
+msgid "Watches over the picture"
+msgstr "Vigilancias sobre la imagen"
+
+msgid "Screenshots"
+msgstr "Capturas de pantalla"
+
+msgid "Only"
+msgstr "Solo"
+
+msgid "`shot.dir`"
+msgstr "`shot.dir`"
+
+msgid "Folder for screenshots"
+msgstr "Carpeta de las capturas de pantalla"
+
+msgid "this computer"
+msgstr "este ordenador"
+
+msgid "`shot.format`"
+msgstr "`shot.format`"
+
+msgid "`bmp`, `hobeta`, `jpg`, `png`, `scr`"
+msgstr "`bmp`, `hobeta`, `jpg`, `png`, `scr`"
+
+msgid "Screenshot format"
+msgstr "Formato de las capturas de pantalla"
+
+msgid "`shot.count`"
+msgstr "`shot.count`"
+
+msgid "0-99"
+msgstr "0-99"
+
+msgid "Screenshots in a series"
+msgstr "Número de capturas de una serie"
+
+msgid "`shot.interval`"
+msgstr "`shot.interval`"
+
+msgid "Frames between a series' shots"
+msgstr "Fotogramas entre las capturas de una serie"
+
+msgid "`shot.noborder`"
+msgstr "`shot.noborder`"
+
+msgid "Shots without the border"
+msgstr "Hacer las capturas sin el borde"
+
+msgid "`shot.source`"
+msgstr "`shot.source`"
+
+msgid "`picture`, `screen`"
+msgstr "`picture`, `screen`"
+
+msgid "The machine's picture, or the screen as shown"
+msgstr "La imagen de la máquina, o la pantalla tal como se ve"
+
+msgid "`shot.scale`"
+msgstr "`shot.scale`"
+
+msgid "1-4"
+msgstr "1-4"
+
+msgid "Scale of the machine's picture"
+msgstr "Escala de la imagen de la máquina"
+
+msgid "`shot.name`"
+msgstr "`shot.name`"
+
+msgid "Screenshot file name"
+msgstr "Nombre de archivo de las capturas de pantalla"
+
+msgid "Video recording"
+msgstr "Grabación de vídeo"
+
+msgid "`rec.ffmpeg`"
+msgstr "`rec.ffmpeg`"
+
+msgid "Path to FFmpeg"
+msgstr "Ruta de FFmpeg"
+
+msgid "`rec.dir`"
+msgstr "`rec.dir`"
+
+msgid "Folder for videos"
+msgstr "Carpeta de los vídeos"
+
+msgid "`rec.source`"
+msgstr "`rec.source`"
+
+msgid "`rec.scale`"
+msgstr "`rec.scale`"
+
+msgid "1-8"
+msgstr "1-8"
+
+msgid "`rec.fps`"
+msgstr "`rec.fps`"
+
+msgid "`machine`, `50`, `60`, `nominal`"
+msgstr "`machine`, `50`, `60`, `nominal`"
+
+msgid "Frame rate of videos"
+msgstr "Frecuencia de fotogramas de los vídeos"
+
+msgid "`rec.container`"
+msgstr "`rec.container`"
+
+msgid "`mp4`, `mkv`"
+msgstr "`mp4`, `mkv`"
+
+msgid "Video file format"
+msgstr "Formato del archivo de vídeo"
+
+msgid "`rec.codec`"
+msgstr "`rec.codec`"
+
+msgid ""
+"`h264`, `h265`, `ffv1`, `h264_nvenc`, `h265_nvenc`, `h264_amf`, "
+"`h265_amf`, `h264_qsv`, `h265_qsv`, `av1`, `av1_nvenc`, `av1_amf`, "
+"`av1_qsv`"
+msgstr ""
+"`h264`, `h265`, `ffv1`, `h264_nvenc`, `h265_nvenc`, `h264_amf`, "
+"`h265_amf`, `h264_qsv`, `h265_qsv`, `av1`, `av1_nvenc`, `av1_amf`, "
+"`av1_qsv`"
+
+msgid "Video codec"
+msgstr "Códec de vídeo"
+
+msgid "`rec.chroma`"
+msgstr "`rec.chroma`"
+
+msgid "`auto`, `420`, `444`"
+msgstr "`auto`, `420`, `444`"
+
+msgid "Color subsampling"
+msgstr "Submuestreo de color"
+
+msgid "`rec.crf`"
+msgstr "`rec.crf`"
+
+msgid "0-51"
+msgstr "0-51"
+
+msgid "Quality, lower is better"
+msgstr "Calidad, mejor cuanto más bajo es el valor"
+
+msgid "`rec.preset`"
+msgstr "`rec.preset`"
+
+msgid "`ultrafast`, `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`"
+msgstr "`ultrafast`, `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`"
+
+msgid "Encoder speed"
+msgstr "Velocidad del codificador"
+
+msgid "`rec.fps60`"
+msgstr "`rec.fps60`"
+
+msgid "Play 50 FPS machines at 60"
+msgstr "Pasar a 60 FPS los vídeos de las máquinas de 50 FPS"
+
+msgid "`rec.keeppitch`"
+msgstr "`rec.keeppitch`"
+
+msgid "Keep the sound's pitch in videos at 60 FPS"
+msgstr "Mantener el tono del sonido en los vídeos a 60 FPS"
+
+msgid "`rec.autostart`"
+msgstr "`rec.autostart`"
+
+msgid "Start recording by itself"
+msgstr "Empezar a grabar automáticamente"
+
+msgid "`rec.autostart.at`"
+msgstr "`rec.autostart.at`"
+
+msgid "Where recording starts by itself"
+msgstr "Dónde empieza la grabación automáticamente"
+
+msgid "`rec.autostop`"
+msgstr "`rec.autostop`"
+
+msgid "Stop recording by itself"
+msgstr "Dejar de grabar automáticamente"
+
+msgid "`rec.autostop.at`"
+msgstr "`rec.autostop.at`"
+
+msgid "Where recording stops by itself"
+msgstr "Dónde se detiene la grabación automáticamente"
+
+msgid "`rec.name`"
+msgstr "`rec.name`"
+
+msgid "Video file name"
+msgstr "Nombre del archivo de vídeo"
+
+msgid "`rec.audio`"
+msgstr "`rec.audio`"
+
+msgid "`aac`, `opus`, `auto`"
+msgstr "`aac`, `opus`, `auto`"
+
+msgid "Sound codec"
+msgstr "Códec de sonido"
+
+msgid "`rec.abitrate`"
+msgstr "`rec.abitrate`"
+
+msgid "64-512"
+msgstr "64-512"
+
+msgid "Sound bitrate, kbps"
+msgstr "Tasa de bits del sonido, kbps"
+
+msgid "`rec.extra`"
+msgstr "`rec.extra`"
+
+msgid "More FFmpeg options"
+msgstr "Opciones adicionales de FFmpeg"
+
+msgid "`rec.override.video`"
+msgstr "`rec.override.video`"
+
+msgid "FFmpeg options in place of the video ones"
+msgstr "Opciones de FFmpeg en lugar de las de vídeo"
+
+msgid "`rec.override.sound`"
+msgstr "`rec.override.sound`"
+
+msgid "FFmpeg options in place of the sound ones"
+msgstr "Opciones de FFmpeg en lugar de las de sonido"
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "`sound.enabled`"
+msgstr "`sound.enabled`"
+
+msgid "`sound.volume`"
+msgstr "`sound.volume`"
+
+msgid "Master volume, %"
+msgstr "Volumen general, %"
+
+msgid "`sound.mute`"
+msgstr "`sound.mute`"
+
+msgid "`sound.volume.beep`"
+msgstr "`sound.volume.beep`"
+
+msgid "0-200"
+msgstr "0-200"
+
+msgid "Beeper volume, %"
+msgstr "Volumen del beeper, %"
+
+msgid "`sound.mute.beep`"
+msgstr "`sound.mute.beep`"
+
+msgid "Mute Beeper"
+msgstr "Silenciar el beeper"
+
+msgid "`sound.volume.tape`"
+msgstr "`sound.volume.tape`"
+
+msgid "Tape volume, %"
+msgstr "Volumen de la cinta, %"
+
+msgid "`sound.mute.tape`"
+msgstr "`sound.mute.tape`"
+
+msgid "Mute Tape"
+msgstr "Silenciar la cinta"
+
+msgid "`sound.volume.ay`"
+msgstr "`sound.volume.ay`"
+
+msgid "PSG volume, %"
+msgstr "Volumen del PSG, %"
+
+msgid "`sound.mute.ay`"
+msgstr "`sound.mute.ay`"
+
+msgid "Mute PSG"
+msgstr "Silenciar el PSG"
+
+msgid "`sound.volume.gs`"
+msgstr "`sound.volume.gs`"
+
+msgid "General Sound volume, %"
+msgstr "Volumen de la General Sound, %"
+
+msgid "`sound.mute.gs`"
+msgstr "`sound.mute.gs`"
+
+msgid "Mute General Sound"
+msgstr "Silenciar la General Sound"
+
+msgid "`sound.volume.sdrv`"
+msgstr "`sound.volume.sdrv`"
+
+msgid "DAC volume, %"
+msgstr "Volumen del DAC, %"
+
+msgid "`sound.mute.sdrv`"
+msgstr "`sound.mute.sdrv`"
+
+msgid "Mute DAC"
+msgstr "Silenciar el DAC"
+
+msgid "`sound.volume.saa`"
+msgstr "`sound.volume.saa`"
+
+msgid "SAA1099 volume, %"
+msgstr "Volumen del SAA1099, %"
+
+msgid "`sound.mute.saa`"
+msgstr "`sound.mute.saa`"
+
+msgid "Mute SAA1099"
+msgstr "Silenciar el SAA1099"
+
+msgid "`sound.lowcut`"
+msgstr "`sound.lowcut`"
+
+msgid "Low cut (DC)"
+msgstr "Low cut (DC)"
+
+msgid "`sound.highcut`"
+msgstr "`sound.highcut`"
+
+msgid "High cut (anti-alias)"
+msgstr "High cut (anti-alias)"
+
+msgid "`sound.board`"
+msgstr "`sound.board`"
+
+msgid ""
+"`machine`, `off`, `speaker`, `tv`, `plus3`, `evo`, `scorpion`, `atm`, "
+"`piezo`, `lp5k`"
+msgstr ""
+"`machine`, `off`, `speaker`, `tv`, `plus3`, `evo`, `scorpion`, `atm`, "
+"`piezo`, `lp5k`"
+
+msgid "Board filter"
+msgstr "Board filter"
+
+msgid "`sound.psg.layout`"
+msgstr "`sound.psg.layout`"
+
+msgid "`machine`, `mono`, `abc`, `acb`, `bac`, `bca`, `cab`, `cba`"
+msgstr "`machine`, `mono`, `abc`, `acb`, `bac`, `bca`, `cab`, `cba`"
+
+msgid "PSG stereo layout"
+msgstr "Distribución estéreo del PSG"
+
+msgid "`sound.separation`"
+msgstr "`sound.separation`"
+
+msgid "Stereo width, %"
+msgstr "Amplitud del estéreo, %"
+
+msgid "`sound.output`"
+msgstr "`sound.output`"
+
+msgid "`NULL`, `SDL`"
+msgstr "`NULL`, `SDL`"
+
+msgid "Sound output"
+msgstr "Salida de sonido"
+
+msgid "`sound.rate`"
+msgstr "`sound.rate`"
+
+msgid "`48000`, `44100`"
+msgstr "`48000`, `44100`"
+
+msgid "Sample rate, Hz"
+msgstr "Frecuencia de muestreo, Hz"
+
+msgid "`sound.rate.auto`"
+msgstr "`sound.rate.auto`"
+
+msgid "Use the device's sample rate"
+msgstr "Usar la frecuencia de muestreo del dispositivo"
+
+msgid "`sound.latency`"
+msgstr "`sound.latency`"
+
+msgid "10-150"
+msgstr "10-150"
+
+msgid "Sound buffer, ms"
+msgstr "Búfer de sonido, ms"
+
+msgid "`sound.latency.auto`"
+msgstr "`sound.latency.auto`"
+
+msgid "Adjust the latency automatically"
+msgstr "Ajustar la latencia automáticamente"
+
+msgid "`sound.drive`"
+msgstr "`sound.drive`"
+
+msgid "Drive sound"
+msgstr "Sonido de las disqueteras"
+
+msgid "`sound.drive.volume`"
+msgstr "`sound.drive.volume`"
+
+msgid "Drive sound volume, %"
+msgstr "Volumen del sonido de las disqueteras, %"
+
+msgid "`sound.drive.pack.5.25`"
+msgstr "`sound.drive.pack.5.25`"
+
+msgid "`fdd35`, `fdd525`"
+msgstr "`fdd35`, `fdd525`"
+
+msgid "Sound set for 5.25\" drives, or a folder of sounds"
+msgstr "Juego de sonidos de las disqueteras de 5,25\", o una carpeta de sonidos"
+
+msgid "`sound.drive.pack.3.5`"
+msgstr "`sound.drive.pack.3.5`"
+
+msgid "Sound set for 3.5\" drives, or a folder of sounds"
+msgstr "Juego de sonidos de las disqueteras de 3,5\", o una carpeta de sonidos"
+
+msgid "`sound.gs.reset`"
+msgstr "`sound.gs.reset`"
+
+msgid "Reset General Sound with the machine"
+msgstr "Reiniciar la General Sound junto con la máquina"
+
+msgid "host"
+msgstr "anfitrión"
+
+msgid "`sound.gs.stereo`"
+msgstr "`sound.gs.stereo`"
+
+msgid "General Sound in stereo"
+msgstr "General Sound en estéreo"
+
+msgid "`sound.gs.neogs.rom`"
+msgstr "`sound.gs.neogs.rom`"
+
+msgid "NeoGS ROM file"
+msgstr "Archivo de ROM de la NeoGS"
+
+msgid "host, this computer"
+msgstr "anfitrión, este ordenador"
+
+msgid "Tapes"
+msgstr "Cintas"
+
+msgid "`tape.speed`"
+msgstr "`tape.speed`"
+
+msgid "95-105"
+msgstr "95-105"
+
+msgid "Tape speed, %"
+msgstr "Velocidad de la cinta, %"
+
+msgid "`tape.autoplay`"
+msgstr "`tape.autoplay`"
+
+msgid "Auto play and stop"
+msgstr "Reproducir y parar automáticamente"
+
+msgid "`tape.fast`"
+msgstr "`tape.fast`"
+
+msgid "Fast loading"
+msgstr "Fast loading"
+
+msgid "`tape.flash`"
+msgstr "`tape.flash`"
+
+msgid "Load standard blocks at once"
+msgstr "Cargar al instante los bloques estándar"
+
+msgid "`tape.edge`"
+msgstr "`tape.edge`"
+
+msgid "Speed up turbo loaders"
+msgstr "Acelerar los cargadores turbo"
+
+msgid "`tape.rewind`"
+msgstr "`tape.rewind`"
+
+msgid "Play starts a finished tape again"
+msgstr "Volver a empezar una cinta terminada al pulsar Play"
+
+msgid "`tape.rewind.set`"
+msgstr "`tape.rewind.set`"
+
+msgid "Play continues a finished tape with the next one of its set"
+msgstr "Seguir con la siguiente cinta del conjunto al pulsar Play en una terminada"
+
+msgid "`tape.export.rate`"
+msgstr "`tape.export.rate`"
+
+msgid "`0`, `44100`, `48000`, `96000`, `192000`"
+msgstr "`0`, `44100`, `48000`, `96000`, `192000`"
+
+msgid "WAV export's sample rate, 0 is auto"
+msgstr "Frecuencia de muestreo de la exportación a WAV, 0 es automática"
+
+msgid "`tape.export.bits`"
+msgstr "`tape.export.bits`"
+
+msgid "`16`, `8`"
+msgstr "`16`, `8`"
+
+msgid "WAV export's bits"
+msgstr "Bits de la exportación a WAV"
+
+msgid "`tape.export.level`"
+msgstr "`tape.export.level`"
+
+msgid "WAV export's level, %"
+msgstr "Nivel de la exportación a WAV, %"
+
+msgid "`tape.export.lead`"
+msgstr "`tape.export.lead`"
+
+msgid "0-10000"
+msgstr "0-10000"
+
+msgid "Silence before the WAV export's sound, ms"
+msgstr "Silencio antes del sonido de la exportación a WAV, ms"
+
+msgid "`tape.export.tail`"
+msgstr "`tape.export.tail`"
+
+msgid "Silence after the WAV export's sound, ms"
+msgstr "Silencio después del sonido de la exportación a WAV, ms"
+
+msgid "Disks"
+msgstr "Discos"
+
+msgid "`disk.fast`"
+msgstr "`disk.fast`"
+
+msgid "Fast disk access"
+msgstr "Acceso rápido al disco"
+
+msgid "`disk.interleave`"
+msgstr "`disk.interleave`"
+
+msgid "Sector interleave of new TR-DOS disks"
+msgstr "Entrelazado de los sectores en los discos TR-DOS nuevos"
+
+msgid "`disk.boot`"
+msgstr "`disk.boot`"
+
+msgid "`off`, `file`, `menu`"
+msgstr "`off`, `file`, `menu`"
+
+msgid "What a TR-DOS disk with no boot file starts"
+msgstr "Qué arranca en un disco TR-DOS sin archivo boot"
+
+msgid "`disk.boot.file`"
+msgstr "`disk.boot.file`"
+
+msgid "Boot file, or empty for boot.$B in the config folder"
+msgstr "Archivo boot, o vacío para el boot.$B de la carpeta de ajustes"
+
+msgid "`disk.boot.color`"
+msgstr "`disk.boot.color`"
+
+msgid "Color of the TR-DOS file menu, as #rrggbb"
+msgstr "Color del menú de archivos de TR-DOS, como #rrggbb"
+
+msgid "Disk and tape files"
+msgstr "Archivos de disco y de cinta"
+
+msgid "`media.autosave`"
+msgstr "`media.autosave`"
+
+msgid "Save changed disks and tapes automatically"
+msgstr "Guardar automáticamente los discos y las cintas modificados"
+
+msgid "`library.source`"
+msgstr "`library.source`"
+
+msgid "`zxdb`, `zxart`"
+msgstr "`zxdb`, `zxart`"
+
+msgid "Where the Online Library searches"
+msgstr "Dónde busca la Online Library"
+
+msgid "`library.screens`"
+msgstr "`library.screens`"
+
+msgid "Screens in the Online Library"
+msgstr "Pantallas en la Online Library"
+
+msgid "Slide show"
+msgstr "Pase de diapositivas"
+
+msgid "`slideshow.rating`"
+msgstr "`slideshow.rating`"
+
+msgid "1-5"
+msgstr "1-5"
+
+msgid "Lowest rating of the Slide Show's pictures"
+msgstr "Valoración mínima de las imágenes del Slide Show"
+
+msgid "`slideshow.from`"
+msgstr "`slideshow.from`"
+
+msgid "0-2100"
+msgstr "0-2100"
+
+msgid "First year of the Slide Show's pictures, 0 for any"
+msgstr "Primer año de las imágenes del Slide Show, 0 para cualquiera"
+
+msgid "`slideshow.to`"
+msgstr "`slideshow.to`"
+
+msgid "Last year of the Slide Show's pictures, 0 for any"
+msgstr "Último año de las imágenes del Slide Show, 0 para cualquiera"
+
+msgid "`slideshow.seconds`"
+msgstr "`slideshow.seconds`"
+
+msgid "2-3600"
+msgstr "2-3600"
+
+msgid "Seconds each picture of the Slide Show stays"
+msgstr "Segundos que se muestra cada imagen del Slide Show"
+
+msgid "`slideshow.names`"
+msgstr "`slideshow.names`"
+
+msgid "Names in the Slide Show"
+msgstr "Nombres en el Slide Show"
+
+msgid "`slideshow.order`"
+msgstr "`slideshow.order`"
+
+msgid "`random`, `best`, `year`"
+msgstr "`random`, `best`, `year`"
+
+msgid "Which picture of the Slide Show is next"
+msgstr "Qué imagen del Slide Show es la siguiente"
+
+msgid "`slideshow.music`"
+msgstr "`slideshow.music`"
+
+msgid "`off`, `best`, `scene`, `games`, `ay`, `beeper`, `exotic`"
+msgstr "`off`, `best`, `scene`, `games`, `ay`, `beeper`, `exotic`"
+
+msgid "Music of the Slide Show"
+msgstr "Música del Slide Show"
+
+msgid "`cheats.offer`"
+msgstr "`cheats.offer`"
+
+msgid "Offer cheats for the games Xpeccy+ knows"
+msgstr "Ofrecer trucos para los juegos que Xpeccy+ conoce"
+
+msgid "Folders used as disks"
+msgstr "Carpetas usadas como discos"
+
+msgid "`folder.write`"
+msgstr "`folder.write`"
+
+msgid "Write to folders used as disks"
+msgstr "Escribir en las carpetas usadas como discos"
+
+msgid "`folder.trash`"
+msgstr "`folder.trash`"
+
+msgid "Move files deleted from folder disks to the trash"
+msgstr ""
+"Enviar a la papelera los archivos borrados en las carpetas usadas como "
+"discos"
+
+msgid "Saves"
+msgstr "Guardados"
+
+msgid "`saves.pergame`"
+msgstr "`saves.pergame`"
+
+msgid "Keep saves in a folder for each game"
+msgstr "Tener una carpeta de guardados para cada juego"
+
+msgid "`saves.quick.keep`"
+msgstr "`saves.quick.keep`"
+
+msgid "1-99"
+msgstr "1-99"
+
+msgid "Quick saves kept"
+msgstr "Guardados rápidos que se conservan"
+
+msgid "`saves.media`"
+msgstr "`saves.media`"
+
+msgid "`links`, `carry`"
+msgstr "`links`, `carry`"
+
+msgid "Keep tapes and disks inside saves, or only link them"
+msgstr "Incluir las cintas y los discos en los guardados, o solo enlazarlos"
+
+msgid "`saves.snapshot.media`"
+msgstr "`saves.snapshot.media`"
+
+msgid "`ask`, `carry`, `links`"
+msgstr "`ask`, `carry`, `links`"
+
+msgid "Keep tapes and disks inside snapshots, or only link them"
+msgstr "Incluir las cintas y los discos en los snapshots, o solo enlazarlos"
+
+msgid "`saves.snapshot.load`"
+msgstr "`saves.snapshot.load`"
+
+msgid "Open a snapshot's tape and disks"
+msgstr "Abrir la cinta y los discos de un snapshot"
+
+msgid "`saves.exit`"
+msgstr "`saves.exit`"
+
+msgid "Save on exit"
+msgstr "Guardar al salir"
+
+msgid "`saves.exit.keep`"
+msgstr "`saves.exit.keep`"
+
+msgid "Saves on exit kept"
+msgstr "Guardados al salir que se conservan"
+
+msgid "`saves.auto`"
+msgstr "`saves.auto`"
+
+msgid "Save every few minutes"
+msgstr "Guardar cada pocos minutos"
+
+msgid "`saves.auto.minutes`"
+msgstr "`saves.auto.minutes`"
+
+msgid "1-60"
+msgstr "1-60"
+
+msgid "Minutes between autosaves"
+msgstr "Minutos entre guardados automáticos"
+
+msgid "`saves.auto.keep`"
+msgstr "`saves.auto.keep`"
+
+msgid "Autosaves kept"
+msgstr "Guardados automáticos que se conservan"
+
+msgid "`saves.folder`"
+msgstr "`saves.folder`"
+
+msgid "Folder for saves, \"\" for the default one"
+msgstr "Carpeta de los guardados, \"\" para la predeterminada"
+
+msgid "`saves.clean`"
+msgstr "`saves.clean`"
+
+msgid "Delete old saves at start"
+msgstr "Borrar los guardados antiguos al arrancar"
+
+msgid "`saves.clean.days`"
+msgstr "`saves.clean.days`"
+
+msgid "1-999"
+msgstr "1-999"
+
+msgid "Days after which a save is old"
+msgstr "Días a partir de los cuales un guardado es antiguo"
+
+msgid "`saves.keep.one`"
+msgstr "`saves.keep.one`"
+
+msgid "Always keep a game's newest save"
+msgstr "Conservar siempre el guardado más reciente de cada juego"
+
+msgid "Keyboard, mouse and gamepads"
+msgstr "Teclado, ratón y mandos"
+
+msgid "`input.mouse.swap`"
+msgstr "`input.mouse.swap`"
+
+msgid "Swap mouse buttons"
+msgstr "Intercambiar los botones del ratón"
+
+msgid "`input.mouse.sensitivity`"
+msgstr "`input.mouse.sensitivity`"
+
+msgid "0.1-1.9"
+msgstr "0.1-1.9"
+
+msgid "Mouse sensitivity"
+msgstr "Sensibilidad del ratón"
+
+msgid "`input.keymap`"
+msgstr "`input.keymap`"
+
+msgid "a layout, or `machine`"
+msgstr "un mapa de teclas, o `machine`"
+
+msgid "Keyboard layout"
+msgstr "Mapa de teclas"
+
+msgid "`input.keyboard.typing`"
+msgstr "`input.keyboard.typing`"
+
+msgid "Keys type the symbols printed on them"
+msgstr "Escribir con cada tecla el símbolo que tiene impreso"
+
+msgid "`input.keyboard.basic`"
+msgstr "`input.keyboard.basic`"
+
+msgid "48 BASIC is typed letter by letter"
+msgstr "Escribir el 48 BASIC letra a letra"
+
+msgid "`input.keyboard.ghosting`"
+msgstr "`input.keyboard.ghosting`"
+
+msgid "`off`, `solo`, `machine`"
+msgstr "`off`, `solo`, `machine`"
+
+msgid "Keyboard ghosting"
+msgstr "Pulsaciones fantasma del teclado"
+
+msgid "`input.gamepad.deadzone`"
+msgstr "`input.gamepad.deadzone`"
+
+msgid "Gamepad 1 dead zone, %"
+msgstr "Zona muerta del mando del jugador 1, %"
+
+msgid "`input.gamepad.layout`"
+msgstr "`input.gamepad.layout`"
+
+msgid "`xbox`, `six`"
+msgstr "`xbox`, `six`"
+
+msgid "Gamepad 1 is an Xbox or a six-button pad"
+msgstr "El mando del jugador 1 es de Xbox o de seis botones"
+
+msgid "`input.gamepad.deadzone2`"
+msgstr "`input.gamepad.deadzone2`"
+
+msgid "Gamepad 2 dead zone, %"
+msgstr "Zona muerta del mando del jugador 2, %"
+
+msgid "`input.gamepad.layout2`"
+msgstr "`input.gamepad.layout2`"
+
+msgid "Gamepad 2 is an Xbox or a six-button pad"
+msgstr "El mando del jugador 2 es de Xbox o de seis botones"
+
+msgid "`input.gamepad.files`"
+msgstr "`input.gamepad.files`"
+
+msgid "Use the gamepad files that come with games"
+msgstr "Usar los archivos de mando que vienen con los juegos"
+
+msgid "Virtual keyboard"
+msgstr "Teclado virtual"
+
+msgid "`keywin.dock`"
+msgstr "`keywin.dock`"
+
+msgid "Virtual keyboard under the window"
+msgstr "Teclado virtual debajo de la ventana"
+
+msgid "`keywin.skin`"
+msgstr "`keywin.skin`"
+
+msgid "a skin"
+msgstr "un diseño"
+
+msgid "Virtual keyboard skin"
+msgstr "Diseño del teclado virtual"
+
+msgid "`keywin.plain`"
+msgstr "`keywin.plain`"
+
+msgid "`black`, `white`, `magenta`, `washed`"
+msgstr "`black`, `white`, `magenta`, `washed`"
+
+msgid "Skin color when the skin goes by machine"
+msgstr "Color del diseño cuando se elige según la máquina"
+
+msgid "`keywin.bymachine`"
+msgstr "`keywin.bymachine`"
+
+msgid "Choose the skin by machine"
+msgstr "Elegir el diseño según la máquina"
+
+msgid "`keywin.hover`"
+msgstr "`keywin.hover`"
+
+msgid "Highlight the key under the pointer"
+msgstr "Resaltar la tecla que hay bajo el puntero"
+
+msgid "`debugger.data.rows`"
+msgstr "`debugger.data.rows`"
+
+msgid "1-16"
+msgstr "1-16"
+
+msgid "Bytes in a DB line"
+msgstr "Bytes en una línea DB"
+
+msgid "`debugger.data.words`"
+msgstr "`debugger.data.words`"
+
+msgid "Words in a DW line"
+msgstr "Palabras en una línea DW"
+
+msgid "`debugger.data.text`"
+msgstr "`debugger.data.text`"
+
+msgid "1-128"
+msgstr "1-128"
+
+msgid "Characters in a text line"
+msgstr "Caracteres en una línea de texto"
+
+msgid "`debugger.stack.offset`"
+msgstr "`debugger.stack.offset`"
+
+msgid "-16-16"
+msgstr "-16-16"
+
+msgid "First offset in the stack panel, even"
+msgstr "Primer desplazamiento del panel de la pila, par"
+
+msgid "`debugger.labels.image`"
+msgstr "`debugger.labels.image`"
+
+msgid "Load an image's labels with it"
+msgstr "Cargar con cada imagen de cinta o de disco sus etiquetas"
+
+msgid "`debugger.labels.rom`"
+msgstr "`debugger.labels.rom`"
+
+msgid "Names of ROM routines"
+msgstr "Nombres de las rutinas de la ROM"
+
+msgid "`debugger.labels.sysvars`"
+msgstr "`debugger.labels.sysvars`"
+
+msgid "Names of system variables"
+msgstr "Nombres de las variables del sistema"
+
+msgid "`debugger.session.machine`"
+msgstr "`debugger.session.machine`"
+
+msgid "Save the machine in a session"
+msgstr "Guardar la máquina en la sesión"
+
+msgid "`debugger.session.images`"
+msgstr "`debugger.session.images`"
+
+msgid "Save the tape and disks in a session"
+msgstr "Guardar la cinta y los discos en la sesión"
+
+msgid "`debugger.numbers`"
+msgstr "`debugger.numbers`"
+
+msgid "`hash`, `dollar`, `suffix`, `decimal`"
+msgstr "`hash`, `dollar`, `suffix`, `decimal`"
+
+msgid "How numbers look: #FFFF, $FFFF, FFFFh or 65535"
+msgstr "Aspecto de los números: #FFFF, $FFFF, FFFFh o 65535"
+
+msgid "`debugger.numbers.tips`"
+msgstr "`debugger.numbers.tips`"
+
+msgid "Tips on numbers"
+msgstr "Descripciones emergentes en los números"
+
+msgid "`debugger.show.ports`"
+msgstr "`debugger.show.ports`"
+
+msgid "Ports in the side panel"
+msgstr "Puertos en el panel lateral"
+
+msgid "`debugger.show.signals`"
+msgstr "`debugger.show.signals`"
+
+msgid "Signals in the side panel"
+msgstr "Señales en el panel lateral"
+
+msgid "`debugger.show.ray`"
+msgstr "`debugger.show.ray`"
+
+msgid "The beam in the side panel"
+msgstr "El haz en el panel lateral"
+
+msgid "`debugger.show.frame`"
+msgstr "`debugger.show.frame`"
+
+msgid "The frame in the side panel"
+msgstr "El fotograma en el panel lateral"
+
+msgid "`debugger.font`"
+msgstr "`debugger.font`"
+
+msgid "Debugger font, as name,size"
+msgstr "Fuente del Debugger, como nombre,tamaño"
+
+msgid "Application"
+msgstr "Aplicación"
+
+msgid "`app.start`"
+msgstr "`app.start`"
+
+msgid "`last`, `ask`, `this`, `resume`"
+msgstr "`last`, `ask`, `this`, `resume`"
+
+msgid "Machine at start"
+msgstr "Machine at start"
+
+msgid "`app.start.machine`"
+msgstr "`app.start.machine`"
+
+msgid "a machine's name, as `machine` lists them"
+msgstr "el nombre de una máquina, tal como lo muestra `machine`"
+
+msgid "The machine that \"this\" starts"
+msgstr "La máquina con la que arranca «this»"
+
+msgid "`app.autorun`"
+msgstr "`app.autorun`"
+
+msgid "`mount`, `run`, `ask`"
+msgstr "`mount`, `run`, `ask`"
+
+msgid "Mount or run a tape or disk you open"
+msgstr "Insertar o ejecutar la cinta o el disco que abras"
+
+msgid "`app.savepaths`"
+msgstr "`app.savepaths`"
+
+msgid "Remember tapes and disks"
+msgstr "Recordar las cintas y los discos"
+
+msgid "`app.exit.confirm`"
+msgstr "`app.exit.confirm`"
+
+msgid "Confirm exit"
+msgstr "Confirm exit"
+
+msgid "`app.single`"
+msgstr "`app.single`"
+
+msgid "Allow only one running copy"
+msgstr "Permitir una sola copia en marcha"
+
+msgid "`app.pause.inactive`"
+msgstr "`app.pause.inactive`"
+
+msgid "Pause in the background"
+msgstr "Pausar en segundo plano"
+
+msgid "`app.pause.menu`"
+msgstr "`app.pause.menu`"
+
+msgid "Pause while a menu is open"
+msgstr "Pausar mientras hay un menú abierto"
+
+msgid "`app.pause.resume`"
+msgstr "`app.pause.resume`"
+
+msgid "Any key resumes"
+msgstr "Reanudar con cualquier tecla"
+
+msgid "`app.control`"
+msgstr "`app.control`"
+
+msgid "Control port"
+msgstr "Control port"
+
+msgid "`app.control.port`"
+msgstr "`app.control.port`"
+
+msgid "1-65535"
+msgstr "1-65535"
+
+msgid "Control port's number"
+msgstr "Número del puerto de control"
+
+msgid "`app.dezog`"
+msgstr "`app.dezog`"
+
+msgid "DeZog port"
+msgstr "DeZog port"
+
+msgid "`app.dezog.port`"
+msgstr "`app.dezog.port`"
+
+msgid "DeZog port's number"
+msgstr "Número del puerto de DeZog"
+
+msgid "`app.update.check`"
+msgstr "`app.update.check`"
+
+msgid "`day`, `week`, `never`"
+msgstr "`day`, `week`, `never`"
+
+msgid "Check for updates"
+msgstr "Check for updates"
+
+msgid "`app.update.channel`"
+msgstr "`app.update.channel`"
+
+msgid "`releases`, `development`"
+msgstr "`releases`, `development`"
+
+msgid "Update channel"
+msgstr "Update channel"
+
+msgid "Netplay"
+msgstr "Juego en red"
+
+msgid "`netplay.server`"
+msgstr "`netplay.server`"
+
+msgid "Lobby address, \"\" for the default one"
+msgstr "Dirección del servidor de juego en red, \"\" para el predeterminado"
+
+msgid "`netplay.name`"
+msgstr "`netplay.name`"
+
+msgid "Your name"
+msgstr "Tu nombre"
+
+msgid "`netplay.session`"
+msgstr "`netplay.session`"
+
+msgid "Session name"
+msgstr "Nombre de la sesión"
+
+msgid "`netplay.relayonly`"
+msgstr "`netplay.relayonly`"
+
+msgid "Hide your address by connecting only through a relay"
+msgstr "Ocultar tu dirección conectando solo a través de un retransmisor"
+
+msgid "`netplay.guestpause`"
+msgstr "`netplay.guestpause`"
+
+msgid "`no`, `yes`, `ask`"
+msgstr "`no`, `yes`, `ask`"
+
+msgid "Guests may pause"
+msgstr "Permitir que los invitados pausen"
+
+msgid "`netplay.marksshot`"
+msgstr "`netplay.marksshot`"
+
+msgid "Marks in screenshots and video"
+msgstr "Señales en las capturas de pantalla y en los vídeos"
+
+msgid "`netplay.hostatstart`"
+msgstr "`netplay.hostatstart`"
+
+msgid "Host a session at start"
+msgstr "Crear una sesión al arrancar"
+
+msgid "`netplay.admitall`"
+msgstr "`netplay.admitall`"
+
+msgid "Let guests in without asking"
+msgstr "Admitir invitados sin preguntar"
+
+msgid "`netplay.sessionend`"
+msgstr "`netplay.sessionend`"
+
+msgid "`host`, `mine`"
+msgstr "`host`, `mine`"
+
+msgid "Keep the host's machine after a session, or return to yours"
+msgstr ""
+"Conservar la máquina del anfitrión después de una sesión, o volver a la "
+"tuya"
+
+msgid "`netplay.guestlost`"
+msgstr "`netplay.guestlost`"
+
+msgid "`go`, `players`, `anyone`"
+msgstr "`go`, `players`, `anyone`"
+
+msgid "Go on or wait when a guest loses the connection"
+msgstr "Seguir o esperar si un invitado pierde la conexión"
+
+msgid "`netplay.guestlost.wait`"
+msgstr "`netplay.guestlost.wait`"
+
+msgid "`30`, `60`, `300`, `0`"
+msgstr "`30`, `60`, `300`, `0`"
+
+msgid "Seconds to wait for a lost guest, 0 for no limit"
+msgstr ""
+"Segundos que se espera a un invitado que perdió la conexión, 0 para no "
+"poner límite"
+
+msgid "Event log"
+msgstr "Log de eventos"
+
+msgid "`log.enabled`"
+msgstr "`log.enabled`"
+
+msgid "Write the event log"
+msgstr "Escribir el log de eventos"
+
+msgid "`log.console`"
+msgstr "`log.console`"
+
+msgid "Write the log to the terminal too"
+msgstr "Escribir el log también en el terminal"
+
+msgid "`log.level`"
+msgstr "`log.level`"
+
+msgid "`error`, `warn`, `info`, `debug`, `trace`"
+msgstr "`error`, `warn`, `info`, `debug`, `trace`"
+
+msgid "Log level"
+msgstr "Nivel del log"
+
+msgid "`log.groups`"
+msgstr "`log.groups`"
+
+msgid "Log levels of groups, as video:debug,net:off"
+msgstr "Niveles del log por grupos, como video:debug,net:off"
+
+msgid "`log.dir`"
+msgstr "`log.dir`"
+
+msgid "Folder for logs, \"\" for the default one"
+msgstr "Carpeta de los logs, \"\" para la predeterminada"
+
+msgid "commands and settings"
+msgstr "comandos y ajustes"
+
+msgid "commands"
+msgstr "comandos"
+
+msgid "settings"
+msgstr "ajustes"
+
+msgid "by name"
+msgstr "por nombre"
+
+msgid "exec"
+msgstr "exec"
+
+msgid "--exec"
+msgstr "--exec"
+
+msgid "scripts"
+msgstr "scripts"
+

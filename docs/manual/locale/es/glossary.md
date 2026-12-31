@@ -165,3 +165,13 @@ names as written: 48K, 128K.
 | ghosting; to ghost; phantom keys | pulsaciones fantasma; «aparecen pulsaciones fantasma», «tiene pulsaciones fantasma»; teclas fantasma | **Ghosting** stays as the option's name and the heading. |
 | scripts and tools (control port) | scripts y herramientas | **Control port** stays as the name. |
 | shared folder (network); Windows shortcut (`.lnk`) | carpeta compartida; acceso directo de Windows | |
+| online library; slide show (in prose) | biblioteca en línea; pase de diapositivas, then «el pase» | **Online Library**, **Slide Show** stay as the names. |
+| Console | la Console | Feminine; the name stays English. |
+| control port (in prose) | puerto de control | |
+| typing by letters; keyword (48 BASIC) | letra a letra; palabra clave | |
+| boot file; file menu (TR-DOS); Magic button | archivo boot; menú de archivos; botón «mágico» | |
+| publisher; later release; inlays | editora; reedición; carátulas | |
+| rating; tune; demoscene; demo party | valoración; melodía; demoscene; demoparty | |
+| six-button pad; dead zone | mando de seis botones; zona muerta | |
+| yes/no setting | ajuste de sí o no | |
+| bit rate; buffer; interleave | tasa de bits; búfer; entrelazado | |
