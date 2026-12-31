@@ -10,6 +10,7 @@ class QCheckBox;
 class QComboBox;
 class QGridLayout;
 class QPushButton;
+class QToolButton;
 class xSlider;
 
 class xBezelSheet : public QWidget {
@@ -28,9 +29,12 @@ class xBezelSheet : public QWidget {
 		QCheckBox* inside;
 		QCheckBox* dark;
 		QComboBox* backdrop;
+		QToolButton* light;		// the hexagons' light: its color
 		QWidget* overlayRow;		// an overlay's own buttons: Place Screen, Remove
 		QPushButton* defaults;		// in the overlay's row while it shows
 		void byInside();
+		void byBackdrop();
+		void pickLight();
 		void byKind();
 		QWidget* dialogHost();
 		bool pickPicture();

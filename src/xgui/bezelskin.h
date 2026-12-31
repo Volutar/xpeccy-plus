@@ -72,13 +72,14 @@ struct xBezelShape {
 	QImage image;
 };
 
-// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Blur) that a skin has, then Backdrop
+// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Blur) that a skin has, then Backdrop and its light's color
 #define	BEZEL_BACKDROP	7
-#define	BEZEL_VALUES	8
+#define	BEZEL_LIGHT	8
+#define	BEZEL_VALUES	9
 
 // what a skin says suits it, by the order above (the sliders in their tenths); -1: not said
 struct xBezelSuits {
-	int v[BEZEL_VALUES] = {-1, -1, -1, -1, -1, -1, -1, -1};
+	int v[BEZEL_VALUES] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
 };
 
 struct xBezelSkin {

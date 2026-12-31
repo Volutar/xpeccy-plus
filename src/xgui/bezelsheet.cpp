@@ -7,6 +7,7 @@
 #include "xcore/vscalers.h"
 
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -17,6 +18,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QToolButton>
 #include <functional>
 
 namespace {
@@ -45,9 +47,9 @@ protected:
 	}
 };
 
-// (the skin's values are the sliders before Zoom, then the backdrop)
+// (the skin's values are the sliders before Zoom, then the backdrop and its light)
 static_assert(BEZEL_BACKDROP == xBezelSheet::ZoomX, "a skin's values end where Zoom starts");
-static_assert(BEZEL_BACK_COUNT == 5, "the Backdrop list has an item for each");
+static_assert(BEZEL_BACK_COUNT == 6, "the Backdrop list has an item for each");
 
 } // anonymous namespace
 
@@ -85,26 +87,40 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 		[this](int on) { conf.vid.bezelInside = on; byInside(); });
 	dark = tick(tr("Dark room"), "bezelDark", tr("Dims the room. The lamps glow,\nthe picture stays as it is"), Count + 1,
 		[](int on) { conf.vid.bezelDark = on; });
-	// what is behind it, by BEZEL_BACK_*
+	// what is behind it, an item's data its BEZEL_BACK_*
 	QLabel* lab = new QLabel(tr("Backdrop"));
 	lab->setToolTip(tr("What is behind the cabinet"));
 	KeyedCombo* keyedBack = new KeyedCombo;
 	backdrop = keyedBack;
 	backdrop->setObjectName("bezelBackdrop");
 	backdrop->setToolTip(lab->toolTip());
-	backdrop->addItems({tr("Side fill"), tr("Carbon fiber"), tr("Hexagons"), tr("Hexagons with running light"), tr("Your picture...")});
+	backdrop->addItem(tr("Side fill"), BEZEL_BACK_NONE);
+	backdrop->addItem(tr("Carbon fiber"), BEZEL_BACK_CARBON);
+	backdrop->addItem(tr("Hexagons"), BEZEL_BACK_HEX);
+	backdrop->addItem(tr("Hexagons with running light"), BEZEL_BACK_HEX_LIT);
+	backdrop->addItem(tr("Hexagons with rainbow lights"), BEZEL_BACK_HEX_RAINBOW);
+	backdrop->addItem(tr("Your picture..."), BEZEL_BACK_PICTURE);
 	new xWheelGuard(backdrop);
 	lay->addWidget(lab, Count + 2, 0);
-	lay->addWidget(backdrop, Count + 2, 1);
+	light = new QToolButton;
+	light->setObjectName("bezelLight");
+	light->setToolTip(tr("Light color"));
+	QHBoxLayout* brow = new QHBoxLayout;
+	brow->addWidget(backdrop, 1);
+	brow->addWidget(light);
+	lay->addLayout(brow, Count + 2, 1);
+	connect(light, &QToolButton::released, this, &xBezelSheet::pickLight);
 	label_for(lab, backdrop);
 	// (Your picture asks for one each time it is picked from the list; arrowed to, it is what is there)
-	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this, keyedBack](int back) {
+	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this, keyedBack](int idx) {
+		const int back = backdrop->itemData(idx).toInt();
 		if ((back == BEZEL_BACK_PICTURE) && !keyedBack->keyed && !pickPicture()) {
 			load();
 			return;
 		}
 		conf.vid.bezelBackdrop = back;
 		bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, back);
+		byBackdrop();
 		emit s_change();
 	});
 	// an overlay's: its screen placed again, or it removed (with its picture); Defaults
@@ -190,11 +206,29 @@ bool xBezelSheet::pickPicture() {
 	return !was.isEmpty() || (conf.vid.bezelBackdrop == BEZEL_BACK_PICTURE);
 }
 
+void xBezelSheet::pickLight() {
+	const QColor col = QColorDialog::getColor(QColor::fromRgb(QRgb(conf.vid.bezelLight)), dialogHost(), tr("Light color"),
+		QColorDialog::DontUseNativeDialog);
+	if (!col.isValid()) return;
+	conf.vid.bezelLight = int(col.rgb() & 0xffffff);
+	bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_LIGHT, conf.vid.bezelLight);
+	byBackdrop();
+	emit s_change();
+}
+
+// the hexagons' light has a color to set, but for the rainbow
+void xBezelSheet::byBackdrop() {
+	const int back = conf.vid.bezelBackdrop;
+	light->setIcon(color_icon(QColor::fromRgb(QRgb(conf.vid.bezelLight))));
+	light->setEnabled(backdrop->isEnabled() && ((back == BEZEL_BACK_HEX) || (back == BEZEL_BACK_HEX_LIT)));
+}
+
 // a cabinet as wide as the window has no corners of its own, nothing behind it
 void xBezelSheet::byInside() {
 	const bool over = bezel_is_overlay(QString::fromStdString(conf.vid.bezel));
 	sld[Corner]->setEnabled(!conf.vid.bezelInside);
 	backdrop->setEnabled(over || !conf.vid.bezelInside);
+	byBackdrop();
 }
 
 // An overlay has none of a cabinet's own: no depth, rim, corners or reflection, and it is not
@@ -233,7 +267,7 @@ void xBezelSheet::load() {
 		const QSignalBlocker c(backdrop);
 		inside->setChecked(conf.vid.bezelInside);
 		dark->setChecked(conf.vid.bezelDark);
-		backdrop->setCurrentIndex(qBound(0, conf.vid.bezelBackdrop, BEZEL_BACK_COUNT - 1));
+		backdrop->setCurrentIndex(qMax(0, backdrop->findData(conf.vid.bezelBackdrop)));
 	}
 	byKind();
 	byInside();
