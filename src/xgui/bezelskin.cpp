@@ -105,6 +105,7 @@ const ValueRow valueRows[BEZEL_VALUES] = {
 	{"reflect", &conf.vid.bezelReflect, 0, 100, BEZEL_REFLECT_DEF},
 	{"blur", &conf.vid.bezelBlur, 0, 100, BEZEL_BLUR_DEF},
 	{"behind", &conf.vid.bezelBackdrop, 0, BEZEL_BACK_COUNT - 1, BEZEL_BACK_NONE},
+	{"light", &conf.vid.bezelLight, 0, 0xffffff, BEZEL_LIGHT_DEF},
 };
 const int kReflect = 5;		// from it to the backdrop: in %
 
@@ -223,6 +224,7 @@ void readInfo(xBezelSkin& sk, const QJsonObject& o) {
 	for (int i = 0; i < BEZEL_VALUES; i++) {
 		const QJsonValue v = st.value(QLatin1String(valueRows[i].key));
 		if (i == BEZEL_BACKDROP) sk.suits.v[i] = backOf(sk, st.value("backdrop"));
+		else if (i == BEZEL_LIGHT) sk.suits.v[i] = bezel_light_of(QColor(v.toString()));
 		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i >= kReflect) ? 1 : 10), 0, 1e6)));
 	}
 }
@@ -1575,8 +1577,13 @@ void storeKeep(const QString& name, const QString& key, const QString& val, bool
 // the value a skin has: the user's, else its own
 int valueOf(const QString& name, int i) {
 	bezel_store_read();
+	const QString text = store.value(name).value(valueRows[i].key);
 	bool ok = false;
-	const int val = store.value(name).value(valueRows[i].key).toInt(&ok);
+	int val = text.toInt(&ok);
+	if (i == BEZEL_LIGHT) {
+		val = bezel_light_of(QColor(text));
+		ok = (val >= 0);
+	}
 	return ok ? heldOf(i, val) : bezel_own(name, i);
 }
 
@@ -1623,6 +1630,7 @@ void bezel_store_read() {
 		// (no cabinet: the one picked brings its own)
 		if (conf.vid.bezelBackdrop == BEZEL_BACK_TICK) conf.vid.bezelBackdrop = -1;
 		if (conf.vid.bezelBlur < 0) conf.vid.bezelBlur = BEZEL_BLUR_DEF;
+		if (conf.vid.bezelLight < 0) conf.vid.bezelLight = BEZEL_LIGHT_DEF;
 	}
 }
 
@@ -1635,7 +1643,16 @@ int bezel_own(const QString& name, int i) {
 void bezel_keep(const QString& name, int i, int value) {
 	if (name.isEmpty() || (i < 0) || (i >= BEZEL_VALUES)) return;
 	bezel_store_read();
-	storeKeep(name, valueRows[i].key, QString::number(value), value == bezel_own(name, i));
+	const QString text = (i == BEZEL_LIGHT) ? bezel_light_color(value).name() : QString::number(value);
+	storeKeep(name, valueRows[i].key, text, value == bezel_own(name, i));
+}
+
+int bezel_light_of(const QColor& col) {
+	return col.isValid() ? int(col.rgb() & 0xffffff) : -1;
+}
+
+QColor bezel_light_color(int light) {
+	return QColor::fromRgb(QRgb(light));
 }
 
 void bezel_pick(const QString& name) {

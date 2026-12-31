@@ -72,13 +72,14 @@ struct xBezelShape {
 	QImage image;
 };
 
-// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Blur) that a skin has, then Backdrop
+// The sliders conf.vid.bezel* by xBezelSheet's order (Depth .. Blur) that a skin has, then Backdrop and its light's color
 #define	BEZEL_BACKDROP	7
-#define	BEZEL_VALUES	8
+#define	BEZEL_LIGHT	8
+#define	BEZEL_VALUES	9
 
 // what a skin says suits it, by the order above (the sliders in their tenths); -1: not said
 struct xBezelSuits {
-	int v[BEZEL_VALUES] = {-1, -1, -1, -1, -1, -1, -1, -1};
+	int v[BEZEL_VALUES] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
 };
 
 struct xBezelSkin {
@@ -225,6 +226,9 @@ int bezel_own(const QString& name, int slider);
 // a slider moved while that skin was on: kept for it, unless it is back at its own
 void bezel_keep(const QString& name, int slider, int value);
 void bezel_reset(const QString& name);		// the sliders back at its own
+// the hexagons' light as conf.vid.bezelLight has it, 0xRRGGBB; -1: not a color
+int bezel_light_of(const QColor& col);
+QColor bezel_light_color(int light);
 // a skin picked (empty: none) goes on with its settings; the look stays the user's
 void bezel_pick(const QString& name);
 // the kept values as a whole, for a window that can be cancelled

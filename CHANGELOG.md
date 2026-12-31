@@ -75,6 +75,9 @@ before that point is upstream's history and is not repeated here.
   Letters. The ROM is not changed.
 - **Snapshot format** in File > Save: pick SZX, SNA or Z80 in the list of file types instead of
   typing the extension.
+- **Hexagons behind the bezel** can have a light of any color, not only red: use the button beside
+  **Backdrop** in the Bezel settings. A new backdrop, **Hexagons with rainbow lights**, gives each
+  light its own color.
 - **Streaming with OBS** on Windows: a Game Capture source now shows only the machine's picture, with
   no menu bar, toolbar or status bar. Borderless Window is no longer needed for that.
 

@@ -525,6 +525,7 @@ bool saveConfig() {
 		// (the old tick, for older builds; read only without bezel.behind)
 		fprintf(cfile, "bezel.backdrop = %s\n", YESNO(conf.vid.bezelBackdrop != BEZEL_BACK_NONE));
 	}
+	if (conf.vid.bezelLight >= 0) fprintf(cfile, "bezel.light = %s\n", bezel_light_color(conf.vid.bezelLight).name().toLatin1().data());
 	fprintf(cfile, "bezel.zoom.x = %i\n", conf.vid.bezelZoomX);
 	fprintf(cfile, "bezel.zoom.y = %i\n", conf.vid.bezelZoomY);
 	fprintf(cfile, "bezel.inside = %s\n", YESNO(conf.vid.bezelInside));
@@ -1245,6 +1246,7 @@ void loadConfig() {
 	conf.vid.bezelReflect = BEZEL_REFLECT_DEF;
 	conf.vid.bezelBlur = -1;
 	conf.vid.bezelBackdrop = -1;
+	conf.vid.bezelLight = -1;
 	conf.vid.bezelZoomX = 0;
 	conf.vid.bezelZoomY = 0;
 	conf.vid.bezelInside = 0;
@@ -1714,6 +1716,7 @@ void loadConfig() {
 					}
 					// (bezel.backdrop, the old tick: on is carbon or a picture, by the skin)
 					if ((pnam=="bezel.backdrop") && !bezelBehindRead) conf.vid.bezelBackdrop = arg.b ? BEZEL_BACK_TICK : BEZEL_BACK_NONE;
+					if (pnam=="bezel.light") conf.vid.bezelLight = bezel_light_of(QColor(QString::fromStdString(pval)));
 					// (one Zoom before: both ways)
 					if (pnam=="bezel.zoom") conf.vid.bezelZoomX = conf.vid.bezelZoomY = getRanged(arg.s, 0, 100);
 					if (pnam=="bezel.zoom.x") conf.vid.bezelZoomX = getRanged(arg.s, 0, 100);

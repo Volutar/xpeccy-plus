@@ -229,7 +229,8 @@ Each of them does what its [hotkey](hotkeys.md) does.
 | `video.bezel.blur` | 0-100 | How fast the bezel's reflection blurs, % |
 | `video.bezel.zoom.x` | 0-100 | Horizontal zoom into the picture, % |
 | `video.bezel.zoom.y` | 0-100 | Vertical zoom into the picture, % |
-| `video.bezel.behind` | `none`, `carbon`, `hexagons`, `hexagons-lit`, `picture` | What is behind the bezel |
+| `video.bezel.behind` | `none`, `carbon`, `hexagons`, `hexagons-lit`, `picture`, `hexagons-rainbow` | What is behind the bezel |
+| `video.bezel.light` | text | Color of the light in the hexagons, as #rrggbb |
 | `video.bezel.inside` | yes, no | Bezel as wide as the window |
 | `video.bezel.dark` | yes, no | Bezel in a dark room |
 | `video.vsync` | yes, no | Wait for the display's refresh |

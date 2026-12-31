@@ -76,6 +76,7 @@ const char* aroundDrawBody() {
 		"uniform float u_backLit;\n"
 		"uniform float u_backSheen;\n"
 		"uniform vec2 u_backHex;\n"
+		"uniform vec3 u_hexLight;\n"
 		"uniform int u_backRun;\n"
 		"uniform float u_backTime;\n"
 		"out vec4 fragColor;\n"
@@ -85,8 +86,13 @@ const char* aroundDrawBody() {
 		"    n ^= n >> 15; n *= 2654435761u; n ^= n >> 13; n *= 2246822519u; n ^= n >> 16;\n"
 		"    return float(n & 0xffffffu) / 16777215.0;\n"
 		"}\n"
-		// the hexagons' running light at p (radii, rows down): tailed charges along zigzag lines of walls
-		"float hexRun(vec2 p, float t) {\n"
+		// a pure color by its place on the color wheel, 0..1, as light
+		"vec3 hue(float h) {\n"
+		"    return pow(clamp(abs(mod(6.0 * h + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0), vec3(2.2));\n"
+		"}\n"
+		// the hexagons' running light at p (radii, rows down): tailed charges along zigzag lines of walls,
+		// all in one color or each in its own
+		"vec3 hexRun(vec2 p, float t, vec3 light, bool rainbow) {\n"
 		"    float q = (0.57735 * p.x - p.y / 3.0);\n"
 		"    float r = 0.66667 * p.y;\n"
 		"    vec3 c = vec3(q, -q - r, r);\n"
@@ -102,6 +108,7 @@ const char* aroundDrawBody() {
 		"    vec2 wm = mid + 0.86603 * vec2(cos(a), sin(a));\n"
 		"    int way = int(k) - 3 * (int(k) / 3);\n"
 		"    float li = 0.0;\n"
+		"    vec3 sum = vec3(0.0);\n"
 		"    for (int f = 0; f < 3; f++) {\n"
 		"        if (f == way) continue;\n"
 		"        float fa = float(f) * 1.04720;\n"
@@ -113,9 +120,13 @@ const char* aroundDrawBody() {
 		"        float u = (dot(p, dir) * sg - v * t) / gap + hash3(f, line, 6);\n"
 		"        float n = floor(u);\n"
 		"        float behind = (1.0 - (u - n)) * gap;\n"
-		"        if ((hash3(f + 3, line, int(n) + 1) < 0.3) && (behind < gap - 0.06)) li += exp(-behind / 1.3);\n"
+		"        if ((hash3(f + 3, line, int(n) + 1) < 0.3) && (behind < gap - 0.06)) {\n"
+		"            float e = exp(-behind / 1.3);\n"
+		"            li += e;\n"
+		"            sum += e * (rainbow ? hue(hash3(f + 6, line, int(n) + 1)) : light);\n"
+		"        }\n"
 		"    }\n"
-		"    return min(li, 1.5);\n"
+		"    return sum * min(1.0, 1.5 / max(li, 0.001));\n"
 		"}\n"
 		// the distance to a rectangle of half size h with corners of radius r, about the origin
 		"float box(vec2 p, vec2 h, float r) {\n"
@@ -283,16 +294,19 @@ const char* aroundDrawBody() {
 		"    if (u_back != 0) {\n"
 		"        vec2 bq = (gl_FragCoord.xy - u_backAt.xy) / u_backAt.zw;\n"
 		"        vec4 bt = texture(u_backTex, vec2(bq.x, 1.0 - bq.y));\n"
-		"        col = lin(bt.rgb) * u_backLit;\n"
+		"        col = lin(bt.rgb);\n"
+		// (the hexagons' channels (alpha) glow faintly)
+		"        if (u_backHex.x > 0.0) col += u_hexLight * (0.0425 * bt.a);\n"
+		"        col *= u_backLit;\n"
 		// (carbon under a clear coat: a broad band of light across it, from the top left)
 		"        vec2 sp = gl_FragCoord.xy / u_view;\n"
 		"        float st = sp.x * 0.8 + (1.0 - sp.y) * 0.6 - 0.55;\n"
 		"        col *= mix(1.0, 0.55 + 0.9 * exp(-st * st / 0.08), u_backSheen);\n"
-		// (the hexagons: lit from the top left; the light in a channel (alpha) its own, not dimmed)
+		// (the hexagons: lit from the top left; the light running in the channels its own, not dimmed)
 		"        if (u_backHex.x > 0.0) {\n"
 		"            col *= 0.75 + 0.5 * clamp(1.1 - (sp.x * 0.6 + (1.0 - sp.y) * 0.8), 0.0, 1.0);\n"
 		"            if ((u_backRun != 0) && (bt.a > 0.004) && (ft.a < 1.0))\n"
-		"                glow = vec3(1.0, 0.03, 0.015) * (0.5 * bt.a * hexRun(vec2(bq.x, 1.0 - bq.y) * u_backHex, u_backTime));\n"
+		"                glow = 0.5 * bt.a * hexRun(vec2(bq.x, 1.0 - bq.y) * u_backHex, u_backTime, u_hexLight, u_backRun == 2);\n"
 		"        }\n"
 		"    }\n"
 		// An overlay: what is behind it, the screen in its glass (black where the look cut its
@@ -747,8 +761,9 @@ void MainWin::bezelBackdrop(const QSize& view) {
 		dropTex(backTex, backKey);
 		return;
 	}
-	const bool hex = (back == BEZEL_BACK_HEX) || (back == BEZEL_BACK_HEX_LIT);
-	backRun = (back == BEZEL_BACK_HEX_LIT);
+	backRainbow = (back == BEZEL_BACK_HEX_RAINBOW);
+	backRun = backRainbow || (back == BEZEL_BACK_HEX_LIT);
+	const bool hex = backRun || (back == BEZEL_BACK_HEX);
 	const QColor color = bezelSkin.backdrop();
 	const int cell = std::max(3, int(std::lround(view.height() / 135.0)));
 	const int serial = bezel_backdrop_serial();
@@ -875,7 +890,11 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	// the hexagons' lattice in a tile, in cells' radii (0: not hexagons); their light, its time
 	const GLfloat hexW = GLfloat(BEZEL_HEX_CELLS * 1.7320508);
 	glUniform2f(aroundDraw.loc("u_backHex"), backHex ? hexW : 0.0f, backHex ? GLfloat(3 * BEZEL_HEX_ROWS) : 0.0f);
-	glUniform1i(aroundDraw.loc("u_backRun"), (backHex && backRun) ? 1 : 0);
+	// (beside lights of all colors the channels are gray)
+	const QColor light = backRainbow ? QColor(110, 110, 110) : bezel_light_color(conf.vid.bezelLight);
+	glUniform3f(aroundDraw.loc("u_hexLight"), GLfloat(std::pow(light.redF(), 2.2)), GLfloat(std::pow(light.greenF(), 2.2)),
+		GLfloat(std::pow(light.blueF(), 2.2)));
+	glUniform1i(aroundDraw.loc("u_backRun"), !(backHex && backRun) ? 0 : backRainbow ? 2 : 1);
 	glUniform1f(aroundDraw.loc("u_backTime"), GLfloat(backClock));
 	const QPointF bend = glassBend(ph);
 	glUniform2f(aroundDraw.loc("u_bend"), GLfloat(bend.x()), GLfloat(bend.y()));

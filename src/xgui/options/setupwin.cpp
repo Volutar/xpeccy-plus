@@ -1587,7 +1587,7 @@ void SetupWin::okay() {
 	reject();
 }
 
-static QIcon colorIcon(const QColor& col) {
+QIcon color_icon(const QColor& col) {
 	QPixmap pxm(16, 16);
 	pxm.fill(col);
 	return QIcon(pxm);
@@ -1597,7 +1597,7 @@ void setToolButtonColor(QToolButton* tb, QString nm, QString dc) {
 	QColor col = conf.pal[nm];
 	if (!col.isValid()) col = dc;
 	if (!col.isValid()) col = QColor(0,0,0,0);	// transparent
-	tb->setIcon(colorIcon(col));
+	tb->setIcon(color_icon(col));
 	tb->setProperty("colorName", nm);
 	tb->setProperty("defaultColor", dc);
 }
@@ -4540,7 +4540,7 @@ void SetupWin::showBoot() {
 	const int kind = getRFIData(cbBoot);
 	bootBtn->setVisible(kind != TDB_OFF);
 	if (kind == TDB_MENU) {
-		bootBtn->setIcon(colorIcon(bootColor));
+		bootBtn->setIcon(color_icon(bootColor));
 		bootBtn->setToolTip(tr("Menu color"));
 	} else {
 		bootBtn->setIcon(QIcon(":/images/fileopen.png"));
@@ -5505,6 +5505,7 @@ void SetupWin::bezelTake() {
 	bezelWasInside = (conf.vid.bezelInside != 0);
 	bezelWasDark = (conf.vid.bezelDark != 0);
 	bezelWasBackdrop = conf.vid.bezelBackdrop;
+	bezelWasLight = conf.vid.bezelLight;
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		bezelWasVal[i] = *xBezelSheet::value(i);
 	bezelKept = bezel_store_take();
@@ -5518,7 +5519,7 @@ void SetupWin::bezelPut() {
 	if (!bezelWas.empty() && !bezel_names().contains(QString::fromStdString(bezelWas))) bezelWas.clear();
 	if (files) bezelList();
 	bool same = !files && (conf.vid.bezel == bezelWas) && ((conf.vid.bezelInside != 0) == bezelWasInside)
-		&& ((conf.vid.bezelDark != 0) == bezelWasDark) && (conf.vid.bezelBackdrop == bezelWasBackdrop);
+		&& ((conf.vid.bezelDark != 0) == bezelWasDark) && (conf.vid.bezelBackdrop == bezelWasBackdrop) && (conf.vid.bezelLight == bezelWasLight);
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		same = same && (*xBezelSheet::value(i) == bezelWasVal[i]);
 	if (same) return;
@@ -5526,6 +5527,7 @@ void SetupWin::bezelPut() {
 	conf.vid.bezelInside = bezelWasInside ? 1 : 0;
 	conf.vid.bezelDark = bezelWasDark ? 1 : 0;
 	conf.vid.bezelBackdrop = bezelWasBackdrop;
+	conf.vid.bezelLight = bezelWasLight;
 	for (int i = 0; i < xBezelSheet::Count; i++)
 		*xBezelSheet::value(i) = bezelWasVal[i];
 	emit s_fill();

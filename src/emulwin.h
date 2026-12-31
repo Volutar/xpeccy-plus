@@ -1322,6 +1322,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool backSheen = false;		// ...carbon: a clear coat's sheen over it
 		bool backHex = false;		// ...hexagons: the room's light over them
 		bool backRun = false;		// ...and a light running along their channels, by backClock
+		bool backRainbow = false;	// ...each of a color of its own, not conf.vid.bezelLight
 		double backClock = 0;		// its seconds: on in each paint, by the time since the last one
 		QElapsedTimer backTick;		// (at most 0.1 s: hidden, no paint, so it stands)
 		double backHold = -1;		// >= 0: held at that second (control port, for shots)

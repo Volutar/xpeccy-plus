@@ -129,6 +129,7 @@ class SetupWin : public QDialog {
 		bool bezelWasInside;
 		bool bezelWasDark;
 		int bezelWasBackdrop;
+		int bezelWasLight;
 		xBezelStore bezelKept;		// each cabinet's settings, as applied
 		xSlider* sldFill[5];		// blur, brightness, fade, edge, stretch
 		QLabel* fillOff;		// Blur's Off, Stretched Edges' alone

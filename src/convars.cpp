@@ -221,6 +221,16 @@ static void video_vars() {
 			conf.vid.bezelBackdrop = int(v);
 			bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_BACKDROP, int(v));
 		}, CVA_FILL);
+	text("video.bezel.light", "VIDEO bezel.light", "Color of the light in the hexagons, as #rrggbb", []() {
+			bezel_store_read();
+			return bezel_light_color(conf.vid.bezelLight).name();
+		}, [](const QString& s) {
+			const int light = bezel_light_of(QColor(s));
+			if (light < 0) return QString("not a color");
+			conf.vid.bezelLight = light;
+			bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_LIGHT, light);
+			return QString();
+		}, CVA_FILL);
 	yn("video.bezel.inside", "VIDEO bezel.inside", "Bezel as wide as the window", CV_IO(conf.vid.bezelInside), CVA_FILL);
 	yn("video.bezel.dark", "VIDEO bezel.dark", "Bezel in a dark room", CV_IO(conf.vid.bezelDark), CVA_FILL);
 

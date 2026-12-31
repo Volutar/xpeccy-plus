@@ -63,13 +63,15 @@ bool sfill_sharp();
 #define BEZEL_GLASS_DEF		12
 #define BEZEL_SLOPE_DEF		12	// as the glass: the slope runs with it
 #define BEZEL_CORNER_DEF		12
-// what is behind it (conf.vid.bezelBackdrop), in the Bezel sheet's order
+#define BEZEL_LIGHT_DEF		0xff3426	// the hexagons' light (conf.vid.bezelLight): red
+// what is behind it (conf.vid.bezelBackdrop); bezels/values.conf has these numbers: a new one goes last
 enum {
 	BEZEL_BACK_NONE = 0,	// the side fill
 	BEZEL_BACK_CARBON,
 	BEZEL_BACK_HEX,
 	BEZEL_BACK_HEX_LIT,	// ...with a light running along the walls' channels
 	BEZEL_BACK_PICTURE,	// the user's (or the skin's) picture
+	BEZEL_BACK_HEX_RAINBOW,	// the hexagons, each running light of a color of its own
 	BEZEL_BACK_COUNT,
 	BEZEL_BACK_TICK = 100	// a config of the Backdrop tick, on: made one of these when the skins are read
 };

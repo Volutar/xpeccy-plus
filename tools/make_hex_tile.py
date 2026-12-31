@@ -1,6 +1,6 @@
 # The Hexagons backdrop of the bezels: a seamless tile of beveled hex cells - raised walls with
-# steep chamfers, recessed wells of random depth with perforated floors, a dark red channel
-# along the walls - and the channel's light alone, for the running light. Generated: ours.
+# steep chamfers, recessed wells of random depth with perforated floors, a channel along the
+# walls - and the mask of the channel's light, which the shader draws in the user's color. Generated: ours.
 # usage: python tools/make_hex_tile.py res/bezels/hexagons.jpg res/bezels/hexagons-glow.png
 # needs numpy, scipy, Pillow. Drawn for a 2160-pixel window (the app scales it to the window):
 # 4 cells across, 2 double rows down; the lattice fits the tile exactly (x stretched by under
@@ -14,7 +14,6 @@ from scipy import ndimage
 out, glow_out = sys.argv[1], sys.argv[2]
 VH = 2160
 N, M = 4, 2
-RED = 0.5                   # the channel's light at rest
 
 S = VH / 2160.0
 R = VH / 21.0               # a cell's outer radius (pointy top), to the wall's middle
@@ -108,13 +107,12 @@ col += (0.14 * spec * occ * shadow)[..., None] * np.array([0.9, 0.95, 1.0], f32)
 edge = np.exp(-((d - WT) / (0.8 * S)) ** 2) * np.clip(-(px * L[0] + py * L[1]) / R, 0, 1)
 col += (0.05 * edge * shadow)[..., None]
 col *= (1 - 0.9 * hole)[..., None]
-# the channel's light: brighter at its bottom, a little spilling onto the wall
-glowv = (groove ** 2) * (0.85 + 0.3 * tab[ids, 1])
-spill = blur(glowv, 2.5 * S)
-col += (RED * (0.085 * glowv + 0.03 * spill))[..., None] * np.array([1.0, 0.025, 0.015], f32)
 
 img = (np.clip(col, 0, 1) ** (1 / 2.2) * 255).round().astype(np.uint8)
 Image.fromarray(img).save(out, quality=92, subsampling=0)
+# the channel's light: brighter at its bottom, a little spilling onto the wall
+glowv = (groove ** 2) * (0.85 + 0.3 * tab[ids, 1])
+spill = blur(glowv, 2.5 * S)
 glow = (np.clip(glowv + 0.5 * spill, 0, 1) * 255).round().astype(np.uint8)
 Image.fromarray(glow).save(glow_out, optimize=True)
 print(out, W, H)

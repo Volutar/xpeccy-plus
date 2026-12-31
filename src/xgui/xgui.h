@@ -48,6 +48,7 @@ void showInfo(const char*);
 int getRFIData(QComboBox*);
 QString getRFSData(QComboBox*);
 void setRFIndex(QComboBox*, QVariant, int = 0);
+QIcon color_icon(const QColor&);		// a color button's: a square of it
 int comboFitWidth(QComboBox*);
 QColor bg_tint(const QColor&);
 

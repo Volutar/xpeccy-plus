@@ -110,15 +110,17 @@ Settings...**, open its settings. The window shows every change at once.
   first, so the cabinet fits the picture and the side fill is around the cabinet;
 - **Dark room** - the cabinet as in a dim room: its plastic in a faint warm light, its
   lamps glowing. The picture stays as it is;
-- **Backdrop** - what is behind the cabinet: **Side fill** - the side fill chosen in
-  **Side fill**; **Carbon fiber**; **Hexagons** - a sci-fi wall of hex cells with a dark red
-  channel along their walls; **Hexagons with running light** - the same, with red light
-  running along the channels; **Your picture...** - asks for a PNG or JPEG picture, which
-  then covers the whole window. The picture is copied into the configuration's `bezels`
-  folder as `backdrop.png` or `backdrop.jpg`, so it stays when the file it came from is
-  moved; one put there by hand is taken too. **Frame** has the hexagons with running light at
-  first, **Themed Frame** carbon fiber (or your picture, if there is one), the monitors the
-  side fill. With **Full width** nothing is behind the cabinet.
+- **Backdrop** - what is behind the cabinet: **Side fill** - the side fill chosen in **Side
+  fill**; **Carbon fiber**; **Hexagons** - a sci-fi wall of hex cells with a dim light in the
+  channels along their walls; **Hexagons with running light** - the same, with brighter light
+  running along the channels; **Hexagons with rainbow lights** - each light has a color of its
+  own; **Your picture...** - asks for a PNG or JPEG picture, which then covers the whole window.
+  The picture is copied into the configuration's `bezels` folder as `backdrop.png` or
+  `backdrop.jpg`, so it stays when the file it came from is moved; one put there by hand is
+  taken too. **Frame** has the hexagons with running light at first, **Themed Frame** carbon
+  fiber (or your picture, if there is one), the monitors the side fill. With **Full width**
+  nothing is behind the cabinet. The button beside the list sets the color of the light in
+  **Hexagons** and **Hexagons with running light**, red at first.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either: the **Bezel** list is gray then. Cabinets of your own are small text files: see
