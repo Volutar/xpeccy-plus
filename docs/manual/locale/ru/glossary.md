@@ -160,3 +160,12 @@ or ":" becomes two sentences. No «является», «данный». Markup 
 | streaming; stream | трансляция; транслировать | Not «стрим». |
 | scripts and tools (control port) | скрипты и утилиты | |
 | shared folder (network); Windows shortcut | общая папка; ярлык Windows | |
+| Online library (in prose) | онлайн-библиотека | **Online Library** stays as the name. |
+| slide show; the show; tune | слайд-шоу; показ; мелодия | **Slide Show** stays as the name. |
+| demoscene; demo party; rating | демосцена; демопати; оценка | |
+| Console | Console (feminine: «Console открыта») | Stays English. |
+| control port (in prose) | порт управления | |
+| boot file; file menu (TR-DOS) | файл boot; меню файлов | |
+| typing by letters; keyword (48 BASIC) | набирать по буквам; ключевое слово | |
+| six-button pad; bumper; receiver | шестикнопочный геймпад; бампер; приёмник | |
+| core (ZX Spectrum Next); checksum | ядро; контрольная сумма | |

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Xpeccy+ 2026.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 16:16+0100\n"
+"POT-Creation-Date: 2026-12-31 15:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ru\n"
@@ -119,11 +119,24 @@ msgid "1024 or 2048 KB"
 msgstr "1024 или 2048 КБ"
 
 msgid ""
-"a group of its own: Z80N up to 28 MHz, three AYs and DACs, divMMC and SD "
-"card, Wi-Fi; see [ZX Spectrum Next](zx-next.md)"
+"the first Kickstarter's board and the N-Go: Z80N up to 28 MHz, three AYs "
+"and DACs, divMMC and SD card, Wi-Fi; see [ZX Spectrum Next](zx-next.md)"
 msgstr ""
-"отдельная группа: Z80N до 28 МГц, три AY и ЦАП, divMMC и SD-карта, Wi-Fi;"
-" см. [ZX Spectrum Next](zx-next.md)"
+"плата первого Kickstarter и N-Go: Z80N до 28 МГц, три AY и ЦАП, divMMC и "
+"SD-карта, Wi-Fi; см. [ZX Spectrum Next](zx-next.md)"
+
+msgid "**ZX Spectrum Next KS3**"
+msgstr "**ZX Spectrum Next KS3**"
+
+msgid "4096 KB"
+msgstr "4096 КБ"
+
+msgid ""
+"the third Kickstarter's board with core 3.03: faster at 28 MHz, zxnDDMA; "
+"see [The two models](zx-next.md#the-two-models)"
+msgstr ""
+"плата третьего Kickstarter с ядром 3.03: быстрее на 28 МГц, есть zxnDDMA;"
+" см. [Две модели](zx-next.md#the-two-models)"
 
 msgid "**Pentagon**"
 msgstr "**Pentagon**"
@@ -215,9 +228,6 @@ msgstr ""
 
 msgid "**ZX Evolution (BaseConf)**"
 msgstr "**ZX Evolution (BaseConf)**"
-
-msgid "4096 KB"
-msgstr "4096 КБ"
 
 msgid ""
 "the ZX Evolution board running BaseConf: two YM (TurboSound), Covox; "
@@ -853,6 +863,9 @@ msgstr "ZX Spectrum +3"
 
 msgid "ZX Spectrum Next"
 msgstr "ZX Spectrum Next"
+
+msgid "ZX Spectrum Next KS3"
+msgstr "ZX Spectrum Next KS3"
 
 msgid "Pentagon"
 msgstr "Pentagon"
