@@ -236,8 +236,8 @@ parts the guest lacks.
   (its delay) that they reach each peer no later than the peer affords. A guest's checksum is of
   its last final frame end of the 50th (0: none yet); the host compares it with its own of that
   frame end, and another sends the machine to everyone again (a STATE). What the machine never
-  reads is left out of the sum (the Z80's F, a copy of its flags; the Debugger's Step Out), so
-  a Debugger on one side moves no sum.
+  reads is left out of the sum (the Z80's F, a copy of its flags; the Debugger's Step Out, its
+  breakpoints and heat map), so a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags][fields 8]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
   or to the checksum's definition (`NP_PROTO`, now 7), the core 12 hex digits of a hash, made
@@ -255,10 +255,15 @@ parts the guest lacks.
   refused with the host's version in words. The host keeps a version and a commit to 40 bytes;
   a machine over 64 KB is a broken hello. Fields (`np_print()`) is a hash of what the sum of this
   machine is made of: the names and sizes of the SZX's records and of their fields, those the sum
-  passes over, and the hold's version. It is the same whatever the machine does. Two builds that
+  passes over, the numbers of the layouts that have no names (a record of plain bytes, as `TRDB`),
+  the hold's and the sum's own. It is the same whatever the machine does. Two builds that
   differ in it could never agree on a sum, so the host refuses the guest (`REFUSE` 8); on another
   machine, whose fields they share, they play. So a new field of a machine's needs no raise, nor
-  does a new message (one of an unknown type is passed over) or a new extra of a `STATE`.
+  does a new message (one of an unknown type is passed over) or a new extra of a `STATE`. The print
+  moves, with no raise, by a number raised by hand: for a plain record's layout (`ext_raw_ver()`,
+  refused on the machines that have it), the hold's (`NP_HOLD_VER`) and the sum's rules
+  (`NP_SUM_VER`), these two on every machine. A raise is for what the print does not see: a new kind
+  of input record, or any change to a message there is.
 - `REFUSE` (3), host: `[why][words]`, and with why 2 `[the host's machine][its ROMs' names]`;
   why is 1 a build before the tag, 2 another machine (a guest that has that machine alike
   switches to it and says hello again; one that has not borrows the host's for the session -
@@ -307,7 +312,9 @@ parts the guest lacks.
   session, and the host's change to it is a STATE like the rest. So does its boot file: every side
   starts the host's on a TR-DOS disk with no boot, and with the menu (each side draws its own) the file too; none
   or a broken one is the file in Xpeccy+. The held input also carries how long a click of the NMI
-  button still holds it. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
+  button still holds it. The SZX's records also set, for the session, the host's drives (40 or 80
+  tracks, sides, an empty one's write protection), cards' lock switches, IDE LBA and DMA, and General
+  Sound's reset with the machine; the guest keeps its own for the end. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
   for what later builds add. A side passes over a name it does not know, but with must 1 it
   leaves the session and says that the host's Xpeccy+ is newer. One is sent: `cyls` `[4]`, each
   drive's cylinders as a file of its disk has them, 0 with no disk in (the SZX's disk has the empty

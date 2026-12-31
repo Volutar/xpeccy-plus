@@ -117,9 +117,10 @@ before that point is upstream's history and is not repeated here.
   from there.
 - **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
 - **Netplay**:
-  - This version and older ones cannot play together. When one joins the other, both are told so.
-  - A TR-DOS disk with no boot file starts the host's boot file for everyone, or nothing if the
-    host has this off.
+  - This version and older ones cannot play together. If one tries to join the other, both players
+    see why it cannot.
+  - On a TR-DOS disk with no boot file, netplay shows no file menu. The host's boot file starts for
+    everyone, or nothing if the host has this turned off.
   - If you have not set your name, you now get one such as `Player-7K3F` instead of Player. You can
     change it.
 - **Smaller downloads**: the Windows packages are about 12 MB smaller, because the manual's pictures
@@ -159,6 +160,10 @@ before that point is upstream's history and is not repeated here.
   - On the ZX Spectrum Next, a rare resync in the middle of a game is gone.
   - A guest that joins while the host pauses now sees **Held by the host** at once.
   - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
+  - Breakpoints no longer spoil a session. A guest's are counted and logged, but do not stop its
+    machine.
+  - Floppy drives or an SD card's write protection set differently from the host's no longer cause
+    endless resyncs.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
