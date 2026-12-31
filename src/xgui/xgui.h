@@ -48,6 +48,7 @@ void showInfo(const char*);
 int getRFIData(QComboBox*);
 QString getRFSData(QComboBox*);
 void setRFIndex(QComboBox*, QVariant, int = 0);
+QIcon color_icon(const QColor&);		// a color button's: a square of it
 int comboFitWidth(QComboBox*);
 QColor bg_tint(const QColor&);
 
@@ -162,9 +163,6 @@ struct xSliderRow {const char* id; const char* name; const char* tip; int min; i
 xSlider* slider_row(QGridLayout* lay, int row, const xSliderRow& r);
 // ...and the button under such rows that puts each slider back to its row's def
 QPushButton* slider_defaults(QGridLayout* lay, int row, const char* id, const xSliderRow* rows, xSlider* const* sld, int count);
-
-// a color button's icon: a square of it
-QIcon color_icon(const QColor& col);
 
 // a closed list the wheel does not change: what is under it scrolls instead
 class xWheelGuard : public QObject {

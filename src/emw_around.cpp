@@ -76,7 +76,7 @@ const char* aroundDrawBody() {
 		"uniform float u_backLit;\n"
 		"uniform float u_backSheen;\n"
 		"uniform vec2 u_backHex;\n"
-		"uniform vec3 u_backLight;\n"
+		"uniform vec3 u_hexLight;\n"
 		"uniform int u_backRun;\n"
 		"uniform float u_backTime;\n"
 		"out vec4 fragColor;\n"
@@ -296,7 +296,7 @@ const char* aroundDrawBody() {
 		"        vec4 bt = texture(u_backTex, vec2(bq.x, 1.0 - bq.y));\n"
 		"        col = lin(bt.rgb);\n"
 		// (the hexagons' channels (alpha) glow faintly)
-		"        if (u_backHex.x > 0.0) col += u_backLight * (0.0425 * bt.a);\n"
+		"        if (u_backHex.x > 0.0) col += u_hexLight * (0.0425 * bt.a);\n"
 		"        col *= u_backLit;\n"
 		// (carbon under a clear coat: a broad band of light across it, from the top left)
 		"        vec2 sp = gl_FragCoord.xy / u_view;\n"
@@ -306,7 +306,7 @@ const char* aroundDrawBody() {
 		"        if (u_backHex.x > 0.0) {\n"
 		"            col *= 0.75 + 0.5 * clamp(1.1 - (sp.x * 0.6 + (1.0 - sp.y) * 0.8), 0.0, 1.0);\n"
 		"            if ((u_backRun != 0) && (bt.a > 0.004) && (ft.a < 1.0))\n"
-		"                glow = 0.5 * bt.a * hexRun(vec2(bq.x, 1.0 - bq.y) * u_backHex, u_backTime, u_backLight, u_backRun == 2);\n"
+		"                glow = 0.5 * bt.a * hexRun(vec2(bq.x, 1.0 - bq.y) * u_backHex, u_backTime, u_hexLight, u_backRun == 2);\n"
 		"        }\n"
 		"    }\n"
 		// An overlay: what is behind it, the screen in its glass (black where the look cut its
@@ -891,8 +891,8 @@ void MainWin::aroundUniforms(const QRect& pic, const QSize& view, bool only, int
 	const GLfloat hexW = GLfloat(BEZEL_HEX_CELLS * 1.7320508);
 	glUniform2f(aroundDraw.loc("u_backHex"), backHex ? hexW : 0.0f, backHex ? GLfloat(3 * BEZEL_HEX_ROWS) : 0.0f);
 	// (beside lights of all colors the channels are gray)
-	const QColor light = backRainbow ? QColor(110, 110, 110) : QColor::fromRgb(QRgb(conf.vid.bezelLight));
-	glUniform3f(aroundDraw.loc("u_backLight"), GLfloat(std::pow(light.redF(), 2.2)), GLfloat(std::pow(light.greenF(), 2.2)),
+	const QColor light = backRainbow ? QColor(110, 110, 110) : bezel_light_color(conf.vid.bezelLight);
+	glUniform3f(aroundDraw.loc("u_hexLight"), GLfloat(std::pow(light.redF(), 2.2)), GLfloat(std::pow(light.greenF(), 2.2)),
 		GLfloat(std::pow(light.blueF(), 2.2)));
 	glUniform1i(aroundDraw.loc("u_backRun"), !(backHex && backRun) ? 0 : backRainbow ? 2 : 1);
 	glUniform1f(aroundDraw.loc("u_backTime"), GLfloat(backClock));

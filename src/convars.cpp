@@ -223,12 +223,12 @@ static void video_vars() {
 		}, CVA_FILL);
 	text("video.bezel.light", "VIDEO bezel.light", "Color of the light in the hexagons, as #rrggbb", []() {
 			bezel_store_read();
-			return QColor::fromRgb(QRgb(conf.vid.bezelLight)).name();
+			return bezel_light_color(conf.vid.bezelLight).name();
 		}, [](const QString& s) {
-			const QColor col(s);
-			if (!col.isValid()) return QString("not a color");
-			conf.vid.bezelLight = int(col.rgb() & 0xffffff);
-			bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_LIGHT, conf.vid.bezelLight);
+			const int light = bezel_light_of(QColor(s));
+			if (light < 0) return QString("not a color");
+			conf.vid.bezelLight = light;
+			bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_LIGHT, light);
 			return QString();
 		}, CVA_FILL);
 	yn("video.bezel.inside", "VIDEO bezel.inside", "Bezel as wide as the window", CV_IO(conf.vid.bezelInside), CVA_FILL);

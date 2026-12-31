@@ -226,6 +226,9 @@ int bezel_own(const QString& name, int slider);
 // a slider moved while that skin was on: kept for it, unless it is back at its own
 void bezel_keep(const QString& name, int slider, int value);
 void bezel_reset(const QString& name);		// the sliders back at its own
+// the hexagons' light as conf.vid.bezelLight has it, 0xRRGGBB; -1: not a color
+int bezel_light_of(const QColor& col);
+QColor bezel_light_color(int light);
 // a skin picked (empty: none) goes on with its settings; the look stays the user's
 void bezel_pick(const QString& name);
 // the kept values as a whole, for a window that can be cancelled

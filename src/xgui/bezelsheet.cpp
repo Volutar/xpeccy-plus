@@ -112,8 +112,8 @@ xBezelSheet::xBezelSheet(QWidget* parent) : QWidget(parent) {
 	connect(light, &QToolButton::released, this, &xBezelSheet::pickLight);
 	label_for(lab, backdrop);
 	// (Your picture asks for one each time it is picked from the list; arrowed to, it is what is there)
-	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this, keyedBack](int idx) {
-		const int back = backdrop->itemData(idx).toInt();
+	connect(backdrop, QOverload<int>::of(&QComboBox::activated), this, [this, keyedBack]() {
+		const int back = getRFIData(backdrop);
 		if ((back == BEZEL_BACK_PICTURE) && !keyedBack->keyed && !pickPicture()) {
 			load();
 			return;
@@ -207,19 +207,19 @@ bool xBezelSheet::pickPicture() {
 }
 
 void xBezelSheet::pickLight() {
-	const QColor col = QColorDialog::getColor(QColor::fromRgb(QRgb(conf.vid.bezelLight)), dialogHost(), tr("Light color"),
-		QColorDialog::DontUseNativeDialog);
-	if (!col.isValid()) return;
-	conf.vid.bezelLight = int(col.rgb() & 0xffffff);
-	bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_LIGHT, conf.vid.bezelLight);
+	const int col = bezel_light_of(QColorDialog::getColor(bezel_light_color(conf.vid.bezelLight), dialogHost(), tr("Light color"),
+		QColorDialog::DontUseNativeDialog));
+	if (col < 0) return;
+	conf.vid.bezelLight = col;
+	bezel_keep(QString::fromStdString(conf.vid.bezel), BEZEL_LIGHT, col);
 	byBackdrop();
 	emit s_change();
 }
 
-// the hexagons' light has a color to set, but for the rainbow
+// the light's button: its color, gray where there is none to set
 void xBezelSheet::byBackdrop() {
 	const int back = conf.vid.bezelBackdrop;
-	light->setIcon(color_icon(QColor::fromRgb(QRgb(conf.vid.bezelLight))));
+	light->setIcon(color_icon(bezel_light_color(conf.vid.bezelLight)));
 	light->setEnabled(backdrop->isEnabled() && ((back == BEZEL_BACK_HEX) || (back == BEZEL_BACK_HEX_LIT)));
 }
 
@@ -267,7 +267,7 @@ void xBezelSheet::load() {
 		const QSignalBlocker c(backdrop);
 		inside->setChecked(conf.vid.bezelInside);
 		dark->setChecked(conf.vid.bezelDark);
-		backdrop->setCurrentIndex(qMax(0, backdrop->findData(conf.vid.bezelBackdrop)));
+		setRFIndex(backdrop, conf.vid.bezelBackdrop);
 	}
 	byKind();
 	byInside();

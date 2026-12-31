@@ -124,12 +124,6 @@ const int kRoundOneMost = 32;
 const int kRoundMost = 512;
 const int kCornersMost = 20000;		// all polygons' corners: past it the rest are not drawn
 
-// "#rrggbb" as 0xRRGGBB; -1: not a color
-int lightOf(const QString& s) {
-	const QColor col(s);
-	return col.isValid() ? int(col.rgb() & 0xffffff) : -1;
-}
-
 QPainterPath svgPath(const QString& d);
 
 // (a file is anyone's: its numbers are held to what can be drawn)
@@ -230,7 +224,7 @@ void readInfo(xBezelSkin& sk, const QJsonObject& o) {
 	for (int i = 0; i < BEZEL_VALUES; i++) {
 		const QJsonValue v = st.value(QLatin1String(valueRows[i].key));
 		if (i == BEZEL_BACKDROP) sk.suits.v[i] = backOf(sk, st.value("backdrop"));
-		else if (i == BEZEL_LIGHT) sk.suits.v[i] = lightOf(v.toString());
+		else if (i == BEZEL_LIGHT) sk.suits.v[i] = bezel_light_of(QColor(v.toString()));
 		else if (v.isDouble()) sk.suits.v[i] = int(std::lround(held(v.toDouble() * ((i >= kReflect) ? 1 : 10), 0, 1e6)));
 	}
 }
@@ -1587,7 +1581,7 @@ int valueOf(const QString& name, int i) {
 	bool ok = false;
 	int val = text.toInt(&ok);
 	if (i == BEZEL_LIGHT) {
-		val = lightOf(text);
+		val = bezel_light_of(QColor(text));
 		ok = (val >= 0);
 	}
 	return ok ? heldOf(i, val) : bezel_own(name, i);
@@ -1649,8 +1643,16 @@ int bezel_own(const QString& name, int i) {
 void bezel_keep(const QString& name, int i, int value) {
 	if (name.isEmpty() || (i < 0) || (i >= BEZEL_VALUES)) return;
 	bezel_store_read();
-	const QString text = (i == BEZEL_LIGHT) ? QColor::fromRgb(QRgb(value)).name() : QString::number(value);
+	const QString text = (i == BEZEL_LIGHT) ? bezel_light_color(value).name() : QString::number(value);
 	storeKeep(name, valueRows[i].key, text, value == bezel_own(name, i));
+}
+
+int bezel_light_of(const QColor& col) {
+	return col.isValid() ? int(col.rgb() & 0xffffff) : -1;
+}
+
+QColor bezel_light_color(int light) {
+	return QColor::fromRgb(QRgb(light));
 }
 
 void bezel_pick(const QString& name) {
