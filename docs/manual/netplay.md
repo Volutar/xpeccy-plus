@@ -149,6 +149,8 @@ Only the host controls the machine. On a guest, opening a file, a reset, the tap
 **Fast** and the Debugger are refused with **Only the host can do that** in the status bar,
 and the **Machine** page of Options is grayed out. What the host does reaches everyone: when
 the host opens a file, resets or changes the processor clock, the machine goes to the guests again.
+If you have the Debugger open when you join, it closes. Your breakpoints are counted and logged,
+but do not stop the machine.
 
 While the host pauses, has the Debugger, Options or a file window open, or runs at full
 speed (**Fast**, a tape loading fast), the guests are held: their machine stands still with
@@ -330,7 +332,7 @@ When neither works, the window or the status bar says why:
   netplay. Use the same build.
 - **... They cannot play together on ...** - the two versions emulate this machine too differently.
   Use the same build, or pick another machine.
-- **The host's Xpeccy+ is newer and sends what yours does not know** - update your Xpeccy+.
+- **The host's Xpeccy+ is newer and uses something yours does not support** - update your Xpeccy+.
 - **The host's machine differs: ...** with **It cannot run here: ...** - what differs
   is named, and what is missing here, say **ROM 0 (name) is not in your ROM folder**: copy
   that file into your ROM folder, then join again.
