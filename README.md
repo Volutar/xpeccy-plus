@@ -53,8 +53,9 @@ On top of upstream build `20260807`:
   floating bus and ULA snow are there (a game that snows says so), timing tests come out as
   photographed on real machines, and frames are handed over at the machine's real rate rather
   than on a 20 ms timer.
-- **The ZX Spectrum Next** from its FPGA core: NextZXOS on a card of its own, Wi-Fi
-  included, and a program from your computer starts on a card of its own too. And divMMC
+- **The ZX Spectrum Next** from its FPGA core, the third Kickstarter's KS3 too: NextZXOS on a
+  card of its own, Wi-Fi included, and a program from your computer starts on a card of its own
+  too. And divMMC
   with esxDOS on the 48K to the +3 and the Pentagons, the Z-Controller's SD card on the
   Pentagons and Scorpions.
 - **Input lag** measured with a photosensor and kept low, and run ahead for less still.
@@ -65,9 +66,13 @@ On top of upstream build `20260807`:
   toolbar of your choosing and a status bar, or only the picture for a stream. Hotkeys come in
   Modern and Classic layouts that leave the machine its own keys, with your changes kept on
   top, and symbol keys type what is printed on them.
+- **An online library.** Tens of thousands of games, demos and other programs of ZXDB and ZXArt,
+  found by title, author or year, with their screens, and opened from the same window. A slide show
+  of ZXArt's pictures, and cheats offered for the games it knows.
 - **Media that starts itself.** A tape or disk opens and runs, or asks first, from the menu, a
   drop or the command line, on a machine that can run it, straight from a zip, gz or 7z;
-  the other sides of a set are found by their names. A Disk manager lists and copies
+  the other sides of a set are found by their names, and a TR-DOS disk with no boot file shows
+  a menu of its programs. A Disk manager lists and copies
   what is on a TR-DOS or +3DOS disk, and a host folder can stand in for an SD card or a hard
   disk, keeping what the machine saves there.
 - **Disk drives.** HFE images from floppy emulators, read and saved as recorded, a drive door
@@ -82,10 +87,13 @@ On top of upstream build `20260807`:
 - **Netplay.** Play one machine together over the internet with no ports to open: up to
   four players, more pointing at the picture or watching.
 - **Gamepads.** A pad plays at once as any joystick interface, its buttons bind to keys,
-  Kempston or emulator actions, and the keyboard can be a player too.
+  Kempston or emulator actions, and the keyboard can be a player too. A second Kempston and the
+  Fuller joystick are there for the programs that read them.
 - **Video recording** to MP4 or MKV through FFmpeg, which the emulator offers to get, RZX
   recording with rewind and bookmarks, and screenshots at the machine's own size, named after
   the game or put into the clipboard.
+- **A console** with every setting and command by name, and values from memory, such as lives or
+  a timer, shown over the running game.
 - **A debugger worth using.** Movable panels, conditional breakpoints that can log, a listing
   that reads like one, with the ROMs and system variables named and labels offered as you
   type, a memory heat map, register layouts to choose from, ZX Evo and Next panels, a screen
