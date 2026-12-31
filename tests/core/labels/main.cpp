@@ -27,6 +27,7 @@ int str_num(QString str, bool* ok) {
 	if (str.startsWith('#') || str.startsWith('$')) return str.mid(1).toInt(ok, 16);
 	return str.toInt(ok, 0);
 }
+bool np_sync_guest() {return false;}
 void emu_lock() {}
 void emu_unlock() {}
 static QString gameImage;		// the game that runs
