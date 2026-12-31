@@ -221,7 +221,6 @@ struct npOwnConf {
 	int speed = 100;		// the tape's
 	int fdcFast = 0;
 	int lba[2] = {0, 0};		// the IDE master's and slave's
-	int trk80[4] = {}, doubleSide[4] = {}, protect[4] = {};	// the floppy drives
 	int gsReset = 0;		// General Sound reset with the machine
 	int lock[3] = {};		// the lock switches: the SD card's, the divMMC's two
 };

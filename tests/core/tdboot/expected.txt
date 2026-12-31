@@ -206,6 +206,14 @@
   Next: one print: ok
   Next KS3: one print: ok
   another disk interface, another print: ok
+== drives
+  in the session, a disk in and out: the host's: ok
+  the config has the user's own: ok
+  over, the host's disk in: the host's: ok
+  a second session: the user's own still kept: ok
+  another disk in: the user's own: ok
+  the host's disk out: the user's own: ok
+  over with no disk in: the user's own: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

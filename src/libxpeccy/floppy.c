@@ -573,9 +573,38 @@ void flp_boot_read(Floppy* flp, int hd, int sec) {
 	}
 }
 
+int flp_own_kind(const Floppy* flp) {
+	if (flp->own != FLP_OWN_LIVE) return flp->ownKind;
+	return (flp->trk80 ? FLP_80 : 0) | (flp->doubleSide ? FLP_DS : 0) | (flp->protect ? FLP_RO : 0);
+}
+
+void flp_set_kind(Floppy* flp, int kind) {
+	flp->trk80 = (kind & FLP_80) ? 1 : 0;
+	flp->doubleSide = (kind & FLP_DS) ? 1 : 0;
+	flp->protect = (kind & FLP_RO) ? 1 : 0;
+}
+
+void flp_own_keep(Floppy* flp) {
+	flp->ownKind = flp_own_kind(flp);
+	flp->own = FLP_OWN_HELD;
+}
+
+static void flp_own_back(Floppy* flp) {
+	if (flp->own != FLP_OWN_NEXT) return;
+	flp_set_kind(flp, flp->ownKind);
+	flp->own = FLP_OWN_LIVE;
+}
+
+void flp_own_end(Floppy* flp) {
+	if (flp->own != FLP_OWN_HELD) return;
+	flp->own = FLP_OWN_NEXT;
+	if (!flp->insert) flp_own_back(flp);
+}
+
 // if path is NULL, insert new unformatted disk
 // for uPD765: RDY state changed -> interrupt
 void flp_insert(Floppy* flp, const char* path) {
+	flp_own_back(flp);
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
 	flp->insert = 1;
 	flp->door = 0;
@@ -593,6 +622,7 @@ void flp_insert(Floppy* flp, const char* path) {
 // in: its tracks and name by pointer, the drive's head, motor and sides as they
 // are. What the drive held goes back in disk, to be freed away from the emulation.
 void flp_take_disk(Floppy* flp, Floppy* disk) {
+	flp_own_back(flp);
 	flpTrack* data = flp->data;
 	char* path = flp->path;
 	flp->data = disk->data;
@@ -655,6 +685,7 @@ void flp_eject(Floppy* flp) {
 	flp->insert = 0;
 	flp->dwait = 5e8;
 	flp->bootLeft = 0;
+	flp_own_back(flp);
 }
 
 void flpGetTrack(Floppy* flp,int tr,unsigned char* dst) {

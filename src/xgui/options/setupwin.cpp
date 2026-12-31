@@ -2583,8 +2583,12 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 		QCheckBox* trk80[4] = {a80box, b80box, c80box, d80box};
 		QCheckBox* ds[4] = {adsbox, bdsbox, cdsbox, ddsbox};
 		for (int i = 0; i < 4; i++) {
-			comp->dif->flp[i]->trk80 = trk80[i]->isChecked() ? 1 : 0;
-			comp->dif->flp[i]->doubleSide = ds[i]->isChecked() ? 1 : 0;
+			Floppy* flp = comp->dif->flp[i];
+			const int t80 = trk80[i]->isChecked() ? 1 : 0, sides = ds[i]->isChecked() ? 1 : 0;
+			// a session's host's drive, changed here: the user's own now
+			if ((t80 != (int)flp->trk80) || (sides != (int)flp->doubleSide)) flp->own = FLP_OWN_LIVE;
+			flp->trk80 = t80;
+			flp->doubleSide = sides;
 		}
 // hdd
 		comp->ide->master->type = getRFIData(hm_type);

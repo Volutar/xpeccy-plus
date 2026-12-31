@@ -1247,6 +1247,7 @@ static unsigned sum_vid_host(void) {
 		v.stillBreak = 1;
 		v.nodraw = 1;
 		v.debug = 1;
+		v.tail = 1;		// the dark rest of a picture the Debugger opened in
 		v.upd = 1;		// the window's to take, at its own pace
 		memcpy(&mask, (const unsigned char*)&v + fld_vid[0].off, 4);	// "bits1"
 	}
@@ -1331,13 +1332,14 @@ static const struct {
 	{XR_CHIP + (1u << 24), "bits", sum_chip_stale, 0, 0},
 	{XR_CHIP + (2u << 24), "bits", sum_chip_stale, 0, 0},
 	{XR_CHIP + (3u << 24), "bits", sum_chip_stale, 0, 0},
-	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
-	// the Debugger's flags: a hit, a step, what of its breakpoints there is to look for, the heat map
-	{XR_COMP, "sysflag", NULL, 0, 2},
+	// the Debugger's flags: a hit, a step, the memory map, what of its breakpoints there is to
+	// look for, the heat map
+	{XR_COMP, "sysflag", NULL, 0, 3},
 	{XR_COMP, "sysflag", NULL, 10, 1},
 	{XR_COMP, "sysflag", NULL, 16, 2},
 	{XR_COMP, "sysflag", NULL, 20, 2},
 	{XR_COMP, "sysflag", NULL, 23, 1},
+	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
 	// the Z80's F, a copy of flags[] made when someone reads AF (the Debugger, on one side)
 	{XR_CPU, "regs", NULL, offsetof(xreg32, l), 1},

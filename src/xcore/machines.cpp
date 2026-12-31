@@ -1896,12 +1896,18 @@ static std::string xm_next_user_card() {
 }
 
 // ...and its lock switch
-static int xm_next_user_lock() {
+int xm_next_user_lock() {
 	Computer* comp = conf.zx;
 	if (xm_next_none_in()) return noneLock;
 	if (xm_next_launch_in()) return launchLock;
 	npOwnConf own;		// a guest's, not the host's it has for the session
 	return np_sync_own(&own) ? own.lock[0] : comp->sdc->lock;
+}
+
+void xm_next_user_lock_set(int lock) {
+	if (xm_next_none_in()) noneLock = lock;
+	else if (xm_next_launch_in()) launchLock = lock;
+	else sdcSetLock(conf.zx->sdc, lock);
 }
 
 bool xm_next_launch(const QString& what, const QString& base, const QString& sub, const QString& subName, const QString* only, int* entries,
@@ -2898,9 +2904,10 @@ void xm_over_migrate() {
 
 std::string getDiskString(Floppy* flp) {
 	std::string res = "40SW";
-	if (flp->trk80) res[0] = '8';
-	if (flp->doubleSide) res[2] = 'D';
-	if (flp->protect) res[3] = 'R';
+	const int kind = flp_own_kind(flp);	// not a netplay host's
+	if (kind & FLP_80) res[0] = '8';
+	if (kind & FLP_DS) res[2] = 'D';
+	if (kind & FLP_RO) res[3] = 'R';
 	if (flp->path) {
 		res += ':';
 		res += std::string(flp->path);
@@ -3017,16 +3024,11 @@ void xm_save_media(FILE* file) {
 	auto skip = [comp](int slot) {return media_not_ours(comp, slot) || media_nameless(comp, slot);};
 	const char* tape = skip(4) ? NULL : comp->tape->path;
 	fprintf(file, "tape = %s\n", tape ? tape : "");
-	// a guest's own drives, LBA and locks, not the host's it has for the session
+	// a guest's own LBA and locks, not the host's it has for the session
 	npOwnConf own;
 	const bool guest = np_sync_own(&own);
 	for (int i = 0; i < 4; i++) {
 		std::string disk = getDiskString(comp->dif->flp[i]);
-		if (guest) {
-			disk[0] = own.trk80[i] ? '8' : '4';
-			disk[2] = own.doubleSide[i] ? 'D' : 'S';
-			disk[3] = own.protect[i] ? 'R' : 'W';
-		}
 		if (skip(i)) disk.resize(4);		// the drive, no disk
 		fprintf(file, "disk.%c = %s\n", 'A' + i, disk.c_str());
 	}

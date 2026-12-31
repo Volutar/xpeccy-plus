@@ -1058,6 +1058,41 @@ static void prints(void) {
 	compDestroy(comp);
 }
 
+// A netplay guest's drive: the host's while its disk is in, the user's own back after
+static void drives(void) {
+	const int host = FLP_80 | FLP_DS;
+	Floppy* flp = flp_spare();
+	Floppy* disk = flp_spare();
+	printf("== drives\n");
+	flp_set_kind(flp, FLP_RO);
+	flp_own_keep(flp);
+	flp_set_kind(flp, host);
+	flp_insert(flp, NULL);
+	flp_eject(flp);
+	check("in the session, a disk in and out: the host's", flp->trk80 && flp->doubleSide && !flp->protect);
+	check("the config has the user's own", flp_own_kind(flp) == FLP_RO);
+	flp_insert(flp, NULL);
+	flp_own_end(flp);
+	check("over, the host's disk in: the host's", flp->trk80 && flp->doubleSide && !flp->protect);
+	flp_own_keep(flp);
+	flp_own_end(flp);
+	check("a second session: the user's own still kept", flp_own_kind(flp) == FLP_RO);
+	flp_set_kind(disk, flp_own_kind(flp));
+	flp_take_disk(flp, disk);
+	check("another disk in: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
+	flp_own_keep(flp);
+	flp_set_kind(flp, host);
+	flp_own_end(flp);
+	flp_eject(flp);
+	check("the host's disk out: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
+	flp_own_keep(flp);
+	flp_set_kind(flp, host);
+	flp_own_end(flp);
+	check("over with no disk in: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
+	flpDestroy(disk);
+	flpDestroy(flp);
+}
+
 int main(int ac, char** av) {
 	if (ac < 3) {
 		fprintf(stderr, "usage: tdboot-bench ROMDIR TMPDIR\n");
@@ -1090,6 +1125,7 @@ int main(int ac, char** av) {
 	hfe();
 	session();
 	prints();
+	drives();
 	same_disk();
 	return failures ? 1 : 0;
 }

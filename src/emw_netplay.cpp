@@ -7,6 +7,7 @@
 #include "libxpeccy/filetypes/szx.h"
 #include "version.h"
 #include "xcore/buildinfo.h"
+#include "xcore/dezog.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
@@ -507,7 +508,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netOwnMac.clear();
 			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
-			if (pause_has(PR_DEBUG)) emit s_debug_off();	// open since before the join: it holds the machine
+			netOwnPausesEnd();
 			// in a game again: a link lost before it is over
 			netStateTaken();
 		} else if (lack > 0) {
@@ -594,6 +595,19 @@ void MainWin::netLeaveSaying(const QString& text) {
 	box->setAttribute(Qt::WA_DeleteOnClose);
 	box->setWindowModality(Qt::NonModal);
 	box->show();
+}
+
+// guest, the host's machine in: what stopped this side's own before the join holds none of the
+// host's. A window open since then stays open, as one opened in a session
+void MainWin::netOwnPausesEnd() {
+	if (pause_has(PR_DEBUG)) emit s_debug_off();
+	dezog_end();
+	if (pause_has(PR_VIEW)) viewEnd();
+	const int own = ~(PR_QUIT | PR_EXIT | PR_EXTRA | PR_NETLOST | PR_DEBUG);
+	if (!((conf.emu.pause | conf.emu.pauseReq) & own)) return;
+	pause_del(PR_PAUSE);		// not by pause(): that asks the host to go on
+	conf.emu.pauseReq &= ~PR_PAUSE;
+	pause(false, own & ~PR_PAUSE);
 }
 
 // A pause in a session: one for the window's sake (a menu, the focus, Save History) stops

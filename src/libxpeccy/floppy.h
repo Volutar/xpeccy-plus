@@ -66,6 +66,15 @@ enum {
 	FLP_RAW_HFE3
 };
 
+// A netplay guest's drive is the host's (flp_own_keep), and stays so after the session while
+// the host's disk is in: a game that plays on needs it
+enum {
+	FLP_OWN_LIVE = 0,	// the user's own
+	FLP_OWN_HELD,		// the host's, in a session
+	FLP_OWN_NEXT		// the session is over: the user's back with the disk out, or another in
+};
+enum {FLP_80 = 1, FLP_DS = 2, FLP_RO = 4};
+
 typedef struct {
 	unsigned trk80:1;	// fdd is 80T
 	unsigned doubleSide:1;	// fdd is DS
@@ -95,6 +104,8 @@ typedef struct {
 	unsigned bootTwice;	// ...and which of them the DOS reads once more than the program
 	unsigned char bootSecs;	// the file's sectors, 32 at most
 	unsigned char bootCyl;	// where it is shown until the head steps off: 0 (side 0 only), or a cylinder past the image
+	unsigned char own;	// FLP_OWN_*
+	unsigned char ownKind;	// the user's drive while own is set: FLP_80 | FLP_DS | FLP_RO
 	char* path;
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
@@ -113,6 +124,10 @@ typedef struct {
 } Floppy;
 
 Floppy* flpCreate(int, cbflpirq, void*);
+void flp_own_keep(Floppy*);
+void flp_own_end(Floppy*);
+int flp_own_kind(const Floppy*);	// the user's own drive: FLP_80 | FLP_DS | FLP_RO
+void flp_set_kind(Floppy*, int kind);
 void flpDestroy(Floppy*);
 
 void flp_set_path(Floppy*, const char*);

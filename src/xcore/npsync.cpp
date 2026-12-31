@@ -1092,7 +1092,6 @@ static struct {
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
 	int keptLba[2], keptDma[2];	// ...and its IDE drives' LBA and DMA (master, slave): a STATE sets the host's (DMA: no setting puts it back)
-	int kept80[4], keptSides[4], keptProtect[4];	// ...its floppy drives
 	int keptGsReset;		// ...General Sound's reset with the machine
 	int keptLock[3];		// ...its cards' lock switches: the SD card's, the divMMC's two
 	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
@@ -2887,14 +2886,9 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 			npL.keptLba[i] = ata[i]->hasLBA;
 			npL.keptDma[i] = ata[i]->hasDMA;
 		}
-		for (int i = 0; i < 4; i++) {
-			const Floppy* flp = comp->dif->flp[i];
-			npL.kept80[i] = flp->trk80;
-			npL.keptSides[i] = flp->doubleSide;
-			npL.keptProtect[i] = flp->protect;
-		}
-		const SDCard* card[3] = {comp->sdc, comp->div->card[0], comp->div->card[1]};
-		for (int i = 0; i < 3; i++) npL.keptLock[i] = card[i]->lock;
+		for (int i = 0; i < 4; i++) flp_own_keep(comp->dif->flp[i]);
+		npL.keptLock[0] = xm_next_user_lock();	// not that of a card in for the user's
+		for (int i = 0; i < 2; i++) npL.keptLock[i + 1] = comp->div->card[i]->lock;
 		npL.kept = 1;
 	}
 	npl_tape_set(comp, st.tape, st.speed);
@@ -3116,11 +3110,6 @@ bool np_sync_own(npOwnConf* own) {
 	own->gsReset = npL.keptGsReset;
 	own->lba[0] = npL.keptLba[0];
 	own->lba[1] = npL.keptLba[1];
-	for (int i = 0; i < 4; i++) {
-		own->trk80[i] = npL.kept80[i];
-		own->doubleSide[i] = npL.keptSides[i];
-		own->protect[i] = npL.keptProtect[i];
-	}
 	for (int i = 0; i < 3; i++) own->lock[i] = npL.keptLock[i];
 	return true;
 }
@@ -3223,15 +3212,10 @@ void np_sync_end(Computer* comp) {
 			ata[i]->hasLBA = npL.keptLba[i];
 			ata[i]->hasDMA = npL.keptDma[i];
 		}
-		for (int i = 0; i < 4; i++) {
-			Floppy* flp = comp->dif->flp[i];
-			flp->trk80 = npL.kept80[i];
-			flp->doubleSide = npL.keptSides[i];
-			flp->protect = npL.keptProtect[i];
-		}
-		SDCard* card[3] = {comp->sdc, comp->div->card[0], comp->div->card[1]};
-		for (int i = 0; i < 3; i++)
-			if (!card[i]->mem) sdcSetLock(card[i], npL.keptLock[i]);	// not on the host's card, still in the slot
+		for (int i = 0; i < 4; i++) flp_own_end(comp->dif->flp[i]);
+		xm_next_user_lock_set(npL.keptLock[0]);
+		for (int i = 0; i < 2; i++)
+			if (!comp->div->card[i]->mem) sdcSetLock(comp->div->card[i], npL.keptLock[i + 1]);
 		rewind_clear();		// its states are the session's machine, the host's drives' LBA too
 		npL.kept = 0;
 	}

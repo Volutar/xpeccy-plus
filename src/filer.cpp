@@ -2431,10 +2431,8 @@ int media_mount_begin(Computer* comp, const QString& path, int id, int drv, xMou
 		Floppy* flp = comp->dif->flp[m->drv];
 		m->flp = flpCreate(flp->id, mount_no_irq, nullptr);
 		// what the drive is, and the protect tab a disk keeps unless its file says
-		m->flp->trk80 = flp->trk80;
-		m->flp->doubleSide = flp->doubleSide;
+		flp_set_kind(m->flp, flp_own_kind(flp));
 		m->flp->trklen = flp->trklen;
-		m->flp->protect = flp->protect;
 	} else {
 		m->tape = tape_create(nullptr, nullptr);
 	}

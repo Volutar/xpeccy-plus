@@ -966,6 +966,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QMap<int, netBuild> netPeerBuild;	// host: each guest's, from its HELLO, for the roster
 		int netResyncSeen = 0;			// resyncs said: one with a build of another core says so
 		int netPauseMask(int msk, bool on);
+		void netOwnPausesEnd();
 		// a guest's Pause (Guests' Pause, NPGP_*)
 		QMap<int, qint64> netPauseAsk;		// host: the guests asking for a pause, since when
 		QSet<int> netPauseGiven;		// host: those it was given to: they may go on
