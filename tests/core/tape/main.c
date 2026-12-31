@@ -774,7 +774,6 @@ static Tape* end_tape(int ms, int alone, int blk, int inPause) {
 	tap->changed = 0;
 	tapPlay(tap);
 	int last = tap->blkData[blk].sigCount - (inPause ? 0 : 1);
-	if (!inPause && TAP_VOL_PAUSE(tap->blkData[blk].data[last].vol)) last--;
 	for (int i = 0; (i < 10000000) && ((tap->block < blk) || (tap->pos < last)); i++)
 		tapSync(tap, 100000);
 	return tap;
@@ -798,19 +797,19 @@ static void end_say(const char* what, Tape* tap) {
 }
 
 static void tape_end(void) {
-	static const struct {const char* what; int ms, alone, blk, inPause, kind;} rows[] = {
-		{"the last pause, keys", 1000, 0, 1, 1, TAPE_RD_KEYS},
-		{"the last pause, other reads", 1000, 0, 1, 1, TAPE_RD_OTHER},
-		{"the last pause and a pause block, keys", 1000, 500, 1, 1, TAPE_RD_KEYS},
-		{"in the pause block, keys", 1000, 500, 2, 1, TAPE_RD_KEYS},
-		{"a pause with pulses after it, keys", 1000, 0, 0, 1, TAPE_RD_KEYS},
-		{"a pause with pulses after it, other reads", 1000, 0, 0, 1, TAPE_RD_OTHER},
-		{"the last pulse, other reads", 1000, 0, 1, 0, TAPE_RD_OTHER},
-		{"the last pause, a loader", 1000, 0, 1, 1, TAPE_RD_EAR},
+	static const struct {const char* what; int alone, blk, inPause, kind;} rows[] = {
+		{"the last pause, keys", 0, 1, 1, TAPE_RD_KEYS},
+		{"the last pause, other reads", 0, 1, 1, TAPE_RD_OTHER},
+		{"the last pause and a pause block, keys", 500, 1, 1, TAPE_RD_KEYS},
+		{"in the pause block, keys", 500, 2, 1, TAPE_RD_KEYS},
+		{"a pause with pulses after it, keys", 0, 0, 1, TAPE_RD_KEYS},
+		{"a pause with pulses after it, other reads", 0, 0, 1, TAPE_RD_OTHER},
+		{"the last pulse, other reads", 0, 1, 0, TAPE_RD_OTHER},
+		{"the last pause, a loader", 0, 1, 1, TAPE_RD_EAR},
 	};
 	printf("== tape_end\n");
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
-		Tape* tap = end_tape(rows[i].ms, rows[i].alone, rows[i].blk, rows[i].inPause);
+		Tape* tap = end_tape(1000, rows[i].alone, rows[i].blk, rows[i].inPause);
 		TapePos was = tape_pos(tap);
 		tap->blkChange = 0;
 		end_reads(tap, rows[i].kind, 2000, 3);

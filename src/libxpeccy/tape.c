@@ -564,6 +564,7 @@ void tapStop(Tape* tap) {
 	if (tap->on) {
 		xlog(XLG_TAPE, XLL_INFO, "stop, block %i of %i", tap->block, tap->blkCount);
 		tap->on = 0;
+		// at the end there is no pulse to go on from: a block added later starts afresh
 		tap->paused.ok = !tap->rec && !tap->tail && (tap->block < tap->blkCount);
 		tap->paused.block = tap->block;
 		tap->paused.pos = tap->pos;
@@ -819,8 +820,8 @@ void tapDetectLoader(Tape* tap, int tick, int pc, const unsigned char* regs, int
 		} else if (tick - tap->detectAlien > TAPE_GONE_TICKS) {
 			xlog(XLG_TAPE, XLL_INFO, "auto stop: the tape port is read as no loader reads it");
 			if (TAP_VOL_PAUSE(tap->volPlay) && !tap_pulse_ahead(tap)) {
-				// not by tapNextBlock: blkChange is a tape in use, and the title and the
-				// saves would go to it from a snapshot opened meanwhile
+				// not tapNextBlock(): its blkChange marks the tape as in use, and the title
+				// and the saves would leave a snapshot opened meanwhile for the tape
 				tape_settle(tap);
 				tap->tail = 0;
 				tap->block = tap->blkCount;
