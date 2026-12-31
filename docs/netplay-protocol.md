@@ -314,7 +314,8 @@ parts the guest lacks.
   or a broken one is the file in Xpeccy+. The held input also carries how long a click of the NMI
   button still holds it. The SZX's records also set, for the session, the host's drives (40 or 80
   tracks, sides, an empty one's write protection), cards' lock switches, IDE LBA and DMA, and General
-  Sound's reset with the machine; the guest keeps its own for the end. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
+  Sound's reset with the machine; the guest's own come back at the end, a drive's once the host's
+  disk is out of it. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
   for what later builds add. A side passes over a name it does not know, but with must 1 it
   leaves the session and says that the host's Xpeccy+ is newer. One is sent: `cyls` `[4]`, each
   drive's cylinders as a file of its disk has them, 0 with no disk in (the SZX's disk has the empty

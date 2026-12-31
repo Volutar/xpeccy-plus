@@ -160,6 +160,7 @@ before that point is upstream's history and is not repeated here.
   - On the ZX Spectrum Next, a rare resync in the middle of a game is gone.
   - A guest that joins while the host pauses now sees **Held by the host** at once.
   - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
+  - If your own machine was paused when you joined, the game no longer stands still.
   - Breakpoints no longer spoil a session. A guest's are counted and logged, but do not stop its
     machine.
   - Floppy drives or an SD card's write protection set differently from the host's no longer cause
