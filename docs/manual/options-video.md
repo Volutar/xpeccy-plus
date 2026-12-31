@@ -119,8 +119,8 @@ Settings...**, open its settings. The window shows every change at once.
   `backdrop.jpg`, so it stays when the file it came from is moved; one put there by hand is
   taken too. **Frame** has the hexagons with running light at first, **Themed Frame** carbon
   fiber (or your picture, if there is one), the monitors the side fill. With **Full width**
-  nothing is behind the cabinet. The button beside the list sets the color of the light, red at
-  first.
+  nothing is behind the cabinet. The button beside the list sets the color of the light in
+  **Hexagons** and **Hexagons with running light**, red at first.
 
 Without OpenGL there is no bezel. A shader file kept under **Legacy shaders** does not get
 one either: the **Bezel** list is gray then. Cabinets of your own are small text files: see
