@@ -5,9 +5,9 @@
 
 An item with a box and an arrow at its right end opens a page in your browser.
 
-- **Manual** - this manual, from Xpeccy+'s own files; see
-  [This manual](getting-started.md#this-manual). A development build comes without them, so
-  there the item opens the copy on the web and has the mark.
+- **Manual** - this manual, from Xpeccy+'s own files; see [This
+  manual](getting-started.md#this-manual). A development build comes without them, so there the
+  item opens the copy on the web and has the box with an arrow.
 - **Project Page** - the project's page on GitHub, in your browser.
 - **What's New** - the list of changes of every version.
 - **Report a Problem** - the page where you report problems. Say which version you run

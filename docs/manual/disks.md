@@ -76,8 +76,9 @@ An `.hfe` is saved in the version it was opened in; a disk with weak sectors is 
 HFE v3, which can hold them. Tracks recorded in FM (single density) read as unformatted.
 
 Xpeccy+ puts a `.trd` you open into a drive. On a ZX Evolution (TSConf), Wild Commander can also
-mount a `.trd` from the SD card, and a program that works from a drive may hang there. To test
-this, copy the `.trd` to the [SD card](sd-hdd.md#sd-card) and mount it in Wild Commander.
+mount a `.trd` from the SD card, and a program that works from a `.trd` in a drive may hang when
+Wild Commander mounts it. To test this, copy the `.trd` to the [SD card](sd-hdd.md#sd-card) and
+mount it in Wild Commander.
 
 A **Hobeta** file is not a disk but a single TR-DOS file. Opening it into a drive adds the
 file to the disk that is there. If the drive is empty, it gets a new TR-DOS disk with the
@@ -92,9 +93,9 @@ into several parts.
 ```{index} boot file, file menu, Disk with no boot file
 ```
 
-Most TR-DOS disks start with a file named `boot`, which the machine runs when it boots from
-the disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ starts it anyway when TR-DOS looks
-for one, that is when the machine boots from the disk or you enter `RUN` with no name:
+Most TR-DOS disks start with a file named `boot`, which the machine runs when it boots from the
+disk. If a TR-DOS disk has no `boot` of its own, Xpeccy+ starts the disk anyway when TR-DOS looks
+for that file, that is when the machine boots from the disk or you enter `RUN` with no name:
 
 - a disk with a single BASIC program, and nothing saved with the Magic button, starts that program;
 - any other disk with something to start shows a menu of its programs.
@@ -102,10 +103,11 @@ for one, that is when the machine boots from the disk or you enter `RUN` with no
 ![The menu of a TR-DOS disk's programs](images/disk-file-menu.png)
 
 Move with the cursor keys or `Q`, `A`, `O` and `P`, and start a program with `Enter`, `Space` or
-`M`. With the mouse, point at a program and click it. The wheel moves the cursor, and `<` and `>` at
-the top show more columns. A joystick and the grabbed mouse work too. `C` also lists the disk's code
-files, and once more takes them away. `Caps Shift`+`Space` closes the menu and leaves you in TR-DOS.
-Programs saved with the Magic button are in the menu too, and go on from where they were saved.
+`M`. With the mouse, point at a program and click it. The wheel moves the cursor, and `<` and `>`
+at the top show more columns. A joystick and the grabbed mouse work too. `C` adds the disk's code
+files to the list; press it again to take them off. `Caps Shift`+`Space` closes the menu and
+leaves you in TR-DOS. Programs saved with the Magic button are in the menu too, and go on from
+where they were saved.
 
 Nothing is written to the disk, so saving it changes nothing in it. Any other command works as on a
 real machine, so `RUN "name"` with a wrong name still says `No File(s)`.
@@ -126,8 +128,8 @@ needs a double-sided disk of 80 cylinders.
 This works with the TR-DOS ROMs that come with Xpeccy+. With another version of TR-DOS, a disk
 with no `boot` may not start.
 
-In [netplay](netplay.md) the host's choice and boot file apply to everyone. There is no menu: if the
-host has it on, the host's boot file starts instead.
+In [netplay](netplay.md) the host's choice and boot file apply to everyone. The menu is not shown
+in netplay: if the host has picked it, the host's boot file starts instead.
 
 ## Fast Disk Access
 

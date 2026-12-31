@@ -49,11 +49,12 @@ If a file is not a cheat file at all, Xpeccy+ refuses it with a message.
 ```{index} Cheats; for known games, Online Library; cheats, Offer cheats
 ```
 
-Xpeccy+ has cheats for about 2,800 games without a file of your own. When you open one of them,
-a message over the picture says **Cheats available** and how to get to them: the hotkey of
-**Cheats**, or **Tools > Cheats** if it has none. Open the window, and Xpeccy+ downloads the
-game's cheat file from [Spectrum Computing](https://spectrumcomputing.co.uk). It is a small file,
-and it stays in the `library` folder of the settings folder for the next time. Nothing is ticked.
+For about 2,800 games Xpeccy+ can get the cheats itself, so you need no file of your own. When you
+open one of them, a message over the picture says **Cheats available** and how to get to them: the
+hotkey of **Cheats**, or **Tools > Cheats** if it has none. Open the window, and Xpeccy+ downloads
+the game's cheat file from [Spectrum Computing](https://spectrumcomputing.co.uk). It is a small
+file, and it stays in the `library` folder of the settings folder for the next time. Nothing is
+ticked.
 
 ![Cheats downloaded for a game](images/cheats-known.png)
 
@@ -62,9 +63,9 @@ Xpeccy+ has the checksum of its tape, disk or snapshot. Checking that sends noth
 you saved yourself is not known.
 
 The line under the list says where the cheats come from. They may be for another release of the
-game, and most of these files do not say what the bytes were before, so the window cannot tell. If
-the game crashes after you tick a trainer, open the game again. **Clear** empties the list until
-you open the game again.
+game, and most of these files do not say what the bytes were before, so the window cannot tell if
+they fit yours. If the game crashes after you tick a trainer, open the game again. **Clear**
+empties the list until you open the game again.
 
 There is no message if the game has a cheat file of its own, in netplay, or while an RZX plays.
 It does not come again if you reopen the same game straight away.

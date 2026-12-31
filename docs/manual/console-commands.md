@@ -33,11 +33,11 @@ To run a file at start, add `--exec "exec FILE"` to the
 
 Some settings are marked in the last column of the tables:
 
-- **this computer**: only you can change them, in the Console or in Options. A file with
-  commands, `--exec` and the control port cannot. These are the folders and files, the network
-  ports, FFmpeg, the automatic start of a recording, and in netplay the lobby, a session at
-  start, guests let in without asking and the relay. They cannot use the
-  `netplay.open` and `netplay.unasked` actions either.
+- **this computer**: only you can change them, in the Console or in Options. A file with commands,
+  `--exec` and the control port cannot. These are the folders and files, the network ports,
+  FFmpeg, the automatic start of a recording, and in netplay the lobby, a session at start, guests
+  let in without asking and the relay. A file with commands, `--exec` and the control port cannot
+  use the `netplay.open` and `netplay.unasked` actions either.
 - **host**: in a [netplay](netplay.md) session, a guest cannot change them. A guest cannot use
   the commands that change the machine either.
 

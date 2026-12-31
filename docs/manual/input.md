@@ -363,9 +363,9 @@ except in two cases:
 
 If Xpeccy+ takes a gamepad for the wrong kind, pick the gamepad in **Device** and type
 `input.gamepad.layout six` in the [console](console-commands.md) for a six-button one, or
-`input.gamepad.layout xbox` for an Xbox one. For player 2, the command is
-`input.gamepad.layout2`. Xpeccy+ remembers the choice. The first one for a model counts for both
-players, and a later one only for the player you make it for. If the window shows the buttons by
+`input.gamepad.layout xbox` for an Xbox one. For player 2, the command is `input.gamepad.layout2`.
+Xpeccy+ remembers the choice. The first choice for a gamepad model counts for both players. A
+later choice counts only for the player you make it for. If the window shows the buttons by
 number, as **Button 0**, the command does not change them.
 
 On macOS, a gamepad in X-input mode is not seen at all. If it has an X-input / D-input switch,
@@ -385,9 +385,9 @@ set it to D-input.
 
 Picking **Kempston** on **Port 31**, or with no list beside it, switches on the machine's
 **Joystick** if it is off. It switches on the 5-bit one; for the 8-bit one, open **Options >
-Machine**. In a [netplay](netplay.md) session, only the host's pick does this, for everyone. The
-rows **Fire 2** to **Fire 4** are shown only for **Kempston**, when the machine's joystick on that
-port is the 8-bit one.
+Machine**. In a [netplay](netplay.md) session, only the host's pick switches it on, and it does so
+for everyone. The rows **Fire 2** to **Fire 4** are shown only for **Kempston**, when the
+machine's joystick on that port is the 8-bit one.
 
 The list with the port is shown only while the machine has the second Kempston, on port 55, and
 always on the ALF and the ZX Spectrum Next. If you switch the second Kempston or the Fuller off in

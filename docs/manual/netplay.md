@@ -112,7 +112,7 @@ say one a day newer, can still join: both sides say **runs a different build** a
 version, and the light's tooltip says **Another build**. The machines may then drift apart now
 and then; the host's goes to the guest again (a resync), and the status bar says **Back in sync**.
 
-Xpeccy+ 2027.1 and older versions cannot play together: the host refuses the guest, and both see why.
+Xpeccy+ 2027.1 cannot play with older versions: the host refuses the guest, and both see why.
 Two later versions may refuse each other on one machine, say the ZX Spectrum Next, and still play on
 another.
 

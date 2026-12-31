@@ -360,8 +360,9 @@ downloaded as they play, up to 100 MB an hour, and are not kept.
 | Enter | | opens the picture's page on ZXArt, where you can vote and comment, and pauses the show |
 | Esc | the second button | ends the show |
 
-**End Slide Show** in the right-click menu ends the show too. A hotkey that you set to one of these
-keys works as the hotkey, except Esc. As the show ends, the machine goes on from where it stopped.
+**End Slide Show** in the right-click menu ends the show too. If one of these keys is also a
+hotkey of yours, it works as the hotkey, except Esc, which always ends the show. As the show ends,
+the machine goes on from where it stopped.
 
 The pictures you have seen stay in the `library` folder of the settings folder, about 7 KB each. If
 the site does not answer, the show goes on with them. A few kinds of pictures are skipped: those made
