@@ -11,36 +11,15 @@ before that point is upstream's history and is not repeated here.
 
 ### Added
 
-- **ZX Spectrum Next KS3**: a new machine, the third Kickstarter's Next with core 3.03 and 4 MB.
-  It runs faster at 28 MHz, and its DMA (the zxnDDMA) can copy a rectangle, skip a transparent
-  color or fill an area. It starts from the same SD card as the ZX Spectrum Next.
-- **System/Next 26.11a**: the ZX Spectrum Next SD Card window can make a card with the new release,
-  downloaded from specnext.com. The window offers it on the KS3 and 24.11 on the ZX Spectrum Next,
-  and you can pick either on both.
-- **Gamepads on the ZX Spectrum Next**: every button of the Next's joysticks can be set in the
-  Gamepads window, X, Y, Z and MODE too. Player 2's Kempston is now the right joystick.
-- **A second Kempston joystick**, on port 55, for two-player programs that read it: **Joystick 2** in
-  Options > Machine, shown while the first is a Kempston, 5-bit or 8-bit with Fire 2 to Fire 4.
-  While it is on, you can pick **Port 55** for a player in the Gamepads window. The Profi and
-  ZXM-Phoenix cannot have it, as their boards use this port.
-- **Fuller joystick**, on port 127, for games that list it among their controls: pick it for
-  **Joystick** or, beside a Kempston, for **Joystick 2** in Options > Machine, on the 48K, 128K, +2,
-  +2A and +3. While it is on, the Gamepads window lists **Fuller** too.
-- **Fuller Box** for the 48K: its sound chip, on ports 63 and 95, is a new choice for **PSG** in
-  Options > Machine, and picking it switches the Fuller joystick on too. Crazy Cars 2+ plays through
-  it.
-- **Six-button gamepads**, such as the 8BitDo M30: the Gamepads window names their buttons as on the
-  gamepad, and on the ZX Spectrum Next each presses its own letter. If Xpeccy+ does not know yours,
-  type `input.gamepad.layout six` in the console.
 - **Online Library** in the File menu: find a game, a demo or a program by its title, author,
-  publisher or year among 26,500 in ZXDB, and open it. Xpeccy+ downloads the file from Spectrum
-  Computing and keeps it for the next time. The window shows the program's screens and has
-  links to its web page and its map. Programs whose owners do not allow downloads are not in the
-  list. Once a week the window checks for a newer list, and **Update** checks at once.
-- **ZXArt in the Online Library**: pick **ZXArt** in the first box to search 58,000 demos, games and
-  other programs of zxart.ee and open them. The window shows their screens and what the site says
-  about them. Once a day the window checks for new programs. **Web Page** opens the program's page,
-  where you can vote and comment.
+  publisher or year, and open it. The window shows the program's screens and has a link to its web
+  page. Downloaded files are kept for the next time.
+  - **ZXDB**: 26,500 programs, downloaded from Spectrum Computing, with links to games' maps.
+    Programs whose owners do not allow downloads are not in the list. Once a week the window checks
+    for a newer list, and **Update** checks at once.
+  - **ZXArt**: 58,000 demos, games and other programs of zxart.ee, with what the site says about
+    them. Pick it in the first box. Once a day the window checks for new programs. A few programs,
+    such as those still on sale, are listed but cannot be opened.
 - **Slide show**: File > Slide Show shows the pictures of zxart.ee over the machine, one after
   another, with music from the site if you like. Pick them by rating, years and author. The machine
   goes on when you end the show.
@@ -49,37 +28,55 @@ before that point is upstream's history and is not repeated here.
 - **Cheats for known games**: when you open one of about 2,800 games, a message says that there are
   cheats for it. Open **Tools > Cheats**, and Xpeccy+ downloads them from Spectrum Computing. None is
   on until you tick it. Turn the offer off in Options > File types.
-- **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
-  instead of starting another copy. Turn it off in Options > Application, or start one more copy
-  with `--new-instance`.
+- **ZX Spectrum Next KS3**: a new machine, the third Kickstarter's Next with core 3.03 and 4 MB.
+  It runs faster at 28 MHz, and its DMA can copy a rectangle, skip a transparent color or fill an
+  area. The ZX Spectrum Next SD Card window can make a card with **System/Next 26.11a** for it; you
+  can pick 26.11a or 24.11 on both Next machines.
+- **Joysticks and gamepads**:
+  - **A second Kempston joystick**, on port 55, for two-player programs that read it: **Joystick 2**
+    in Options > Machine, shown while the first is a Kempston, 5-bit or 8-bit with Fire 2 to Fire 4.
+    While it is on, you can pick **Port 55** for a player in the Gamepads window. The Profi and
+    ZXM-Phoenix cannot have it, as their boards use this port.
+  - **Fuller joystick**, on port 127, for games that list it among their controls: pick it for
+    **Joystick** or, beside a Kempston, for **Joystick 2**, on the 48K, 128K, +2, +2A and +3.
+  - **Fuller Box** for the 48K: its sound chip, on ports 63 and 95, is a new choice for **PSG** in
+    Options > Machine, and picking it switches the Fuller joystick on too. Crazy Cars 2+ plays
+    through it.
+  - **ZX Spectrum Next**: every button of the Next's joysticks can be set in the Gamepads window, X,
+    Y, Z and MODE too, and the input overlay shows them. Player 2's Kempston is now the right
+    joystick.
+  - **Six-button gamepads**, such as the 8BitDo M30: the Gamepads window names their buttons as on
+    the gamepad, and on the ZX Spectrum Next each presses its own letter. If Xpeccy+ does not know
+    yours, type `input.gamepad.layout six` in the Console.
 - **Console**: Shift+\` or Tools > Console opens a list of the messages from Xpeccy+, with warnings
   and errors from the event log. Type `video.border full` or `sound.volume 80` to change a setting,
   `quick.save` to do what a hotkey does, `dump` or `poke` to work with the machine. Tab completes
-  names, `help` lists them, and `info` shows what to add to a bug report. The Console opens with
-  that and the startup log.
-- **NeoGS ZX-DMA**: games and demos that read or write the card's memory directly now work.
-- **Save changes automatically** in Options > File types: what a program writes to a disk or tape
-  reaches its file about a second later, with no question. Hard disk and SD card images
-  are also safer if the power fails. Off by default.
-- **Files with commands**: `exec FILE` in the Console runs them, and `--exec` on the command line
-  runs a command at start. The control port takes the same commands.
+  names, `help` lists them, and `info` shows what to add to a bug report. `exec FILE` runs a file
+  with commands, and `--exec` on the command line runs a command at start. The control port takes
+  the same commands.
 - **Watches over the picture**: the Watcher can show values from memory, such as lives, ammo or a
   timer, over the running game. Turn on **Show over the picture** for a watch and drag the block
-  where you want it. Screenshots and videos have it if their source is **Screen**.
-- **Font over the picture**: choose the font of messages, watches and the Console in Options >
-  Appearance.
-- **Indicators and OSD** in the View menu hides everything drawn over the picture at once. You can
-  give it a hotkey.
+  where you want it. Screenshots and videos have it if their source is **Screen**. The Watcher now
+  keeps its watches for each game between runs, and Debugger sessions (`.xdbg`) save them.
+- **Save changes automatically** in Options > File types: what a program writes to a disk or tape
+  reaches its file about a second later, with no question. Off by default.
 - **48 BASIC by letters**: type PRINT as P, R, I, N, T, as in 128 BASIC, on the 48K, in the 48 BASIC
   of the other machines and at the TR-DOS prompt. Turn it on in Input > Keymap > Type BASIC by
   Letters. The ROM is not changed.
-- **Snapshot format** in File > Save: pick SZX, SNA or Z80 in the list of file types instead of
-  typing the extension.
 - **Hexagons behind the bezel** can have a light of any color, not only red: use the button beside
   **Backdrop** in the Bezel settings. A new backdrop, **Hexagons with rainbow lights**, gives each
   light its own color.
-- **Streaming with OBS** on Windows: a Game Capture source now shows only the machine's picture, with
-  no menu bar, toolbar or status bar. Borderless Window is no longer needed for that.
+- **Streaming with OBS** on Windows: a Game Capture source now shows only the picture and what is
+  drawn over it, such as messages, with no menu bar, toolbar or status bar. Borderless Window is no
+  longer needed for that.
+- **Single instance**: a file you open while Xpeccy+ is running now opens in the same window
+  instead of starting another copy. On Windows and Linux you can turn it off in Options >
+  Application, or start one more copy with `--new-instance`.
+- **Indicators and OSD** in the View menu hides the indicators, messages, watches and the input
+  overlay at once. You can give it a hotkey.
+- **Snapshot format** in File > Save: pick SZX, SNA or Z80 in the list of file types instead of
+  typing the extension.
+- **NeoGS ZX-DMA**: games and demos that read or write the card's memory directly now work.
 
 ### Changed
 
@@ -90,35 +87,23 @@ before that point is upstream's history and is not repeated here.
   disks too. In Options > Machine > Floppy disk you can set the menu's color, choose a boot file to
   start instead, or turn this off.
 - **Crisp Text** now has three modes in View > Crisp Text: Off, Auto and Always. Auto redraws text
-  only on screens that have it and leaves games and pictures alone, so you can keep it on. Always
-  works as before; use it for a screen with little text. Alt+C switches the modes. If you had Crisp
-  Text on, it is now in Auto.
+  only on screens that have it and leaves most games and pictures alone, so you can keep it on.
+  Always works as before; use it for a screen with little text. Alt+C switches the modes. If you had
+  Crisp Text on, it is now in Auto. Its **Aa** sign in the status bar is gray while no text is
+  redrawn, and no longer moves the lights beside it.
+- **Even frames**: with **Low latency** on, frames now come at even intervals, so motion is smoother
+  and the refresh rate of a G-Sync or FreeSync monitor is steadier.
+- **Bezel**: the picture's reflection in the bezel's inner edge is now sharp by the glass and blurs
+  more and more away from it, as on a real monitor. A new **Blur** slider sets how fast it blurs;
+  each bezel keeps its own value. **Frame** and **Themed Frame** now reflect less by default.
+- **Messages and signs over the picture**:
+  - Messages have a new font with Cyrillic, Ukrainian and accented letters, sharp at any screen
+    scale. Options > Appearance can set another one. Up to five messages are shown at once, and they
+    slide up and down when others come and go.
+  - Signs are redrawn in one style. They are smaller in a 1x window, and you can choose their size in
+    Options > Appearance > Configure indicators. The SD card has a sign too.
 - **Status bar** has two rows in a small window, so the machine's name, the lights and the speed are
-  no longer cut off.
-- **Aa** in the status bar no longer moves the lights beside it when you turn Crisp Text on or off.
-  It is gray while no text is redrawn.
-- **Text fields in tool windows**, such as the Watcher's: Ctrl+C, Ctrl+Left and the other editing
-  keys now work on the text, even if they are also hotkeys.
-- **Watcher** keeps its watches for each game between runs, and Debugger sessions (`.xdbg`) save
-  them.
-- **File dialogs** on Windows no longer show shortcuts and links to files on computers you have
-  not opened anything from, or shortcuts that do not say where they lead or cannot be read.
-- **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
-  The message about a connected gamepad names its joystick, and picking a device, a joystick or
-  bindings in the Gamepads window shows a message too.
-- **Messages over the picture** have a new font with Cyrillic, Ukrainian and accented letters,
-  sharp at any screen scale. Up to five are now shown at once, so a new one no longer hides the
-  one before it. Messages slide up and down when others come and go.
-- **Signs over the picture** are redrawn in one style. They are smaller in a 1x window, and you can
-  choose their size in Options > Appearance > Configure indicators. The SD card has a sign too. The
-  status bar's tape, SD card and joystick lights are redrawn to match.
-- **Tape Player**: the list now shows where each block starts, and the bar shows the time played and
-  the length of the whole tape.
-- **Screen files**: a click or a key pressed by accident no longer closes a screen shown over the
-  machine. Press Esc, or pick **Close Picture** in the right-click menu.
-- **Virtual Keyboard**: its own right-click menu now has **Show**, so you can hide a docked keyboard
-  from there.
-- **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
+  no longer cut off. Its tape, SD card and joystick lights are redrawn to match the signs.
 - **Netplay**:
   - This version and older ones cannot play together. If one tries to join the other, both players
     see why it cannot.
@@ -126,124 +111,133 @@ before that point is upstream's history and is not repeated here.
     everyone, or nothing if the host has this turned off.
   - If you have not set your name, you now get one such as `Player-7K3F` instead of Player. You can
     change it.
-- **Smaller downloads**: the Windows packages are about 12 MB smaller, because the manual's pictures
-  are stored once, not once per language. Development builds no longer include the manual: their
-  Help > Manual opens the latest one on the web.
-- **Bezel**: the picture's reflection in the slope is now sharp by the glass and blurs more and
-  more toward the outer edge, as on a real monitor. Before, it was a blur all the way. A new
-  **Blur** slider sets how fast it blurs; each cabinet keeps its own value. **Frame** and
-  **Themed Frame** now reflect less by default.
-- **Even frames**: with **Low latency** on, frames now come at even intervals, so motion is smoother
-  and the refresh rate of a G-Sync or FreeSync monitor is steadier.
+  - A guest can no longer use DeZog, import settings or reset them to defaults during a session.
+- **Tape Player**: the list now shows where each block starts, and the bar shows the time played and
+  the length of the whole tape.
+- **Gamepads**: **Custom** now shows the Spectrum keys it presses, such as `Custom (OKZX + Space)`.
+  The message about a connected gamepad names its joystick, and picking a device, a joystick or
+  bindings in the Gamepads window shows a message too.
+- **Screen files**: a click or a key pressed by accident no longer closes a screen shown over the
+  machine. Press Esc, or pick **Close Picture** in the right-click menu.
+- **Virtual Keyboard**: its own right-click menu now has **Show**, so you can hide a docked keyboard
+  from there.
+- **Text fields in tool windows**, such as the Watcher's: Ctrl+C, Ctrl+Left and the other editing
+  keys now work on the text, even if they are also hotkeys.
+- **Smaller downloads**: the manual's pictures are stored once, not once per language. Development
+  builds no longer include the manual: their Help > Manual opens the latest one on the web.
+- **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
 
 ### Fixed
 
-- **Rare crashes on Windows** at start and when a file dialog opens for the first time. A drive
-  could also be missing from the dialog's list.
-- **Saving to a full or missing disk** now shows an error and leaves the old file whole. Before,
-  Xpeccy+ could say the file was saved, close, and leave it cut short.
-- **Saving a disk** no longer loses part of it. With a drive set to one side or 40 tracks in Options,
-  a larger disk was cut when saved as DSK, UDI or HFE. TRD, UDI and DSK also lost tracks past 80 or 84.
-- **Saving as SCL** a disk that is not TR-DOS, or one with a damaged catalog, now shows an error.
-  Before, Xpeccy+ could crash.
-- **Recording to tape**: a TAP saved from the Tape Player now has the bytes the program wrote. Before,
-  every byte of #80 and more could lose its top bit.
+- **Rare crashes on Windows**: at start, when a file dialog opens for the first time, or when VSync
+  is turned on again on some computers. A drive could also be missing from the dialog's list.
+- **Saving files**:
+  - Saving to a full or missing disk now shows an error and leaves the old file whole. Before,
+    Xpeccy+ could say the file was saved, close, and leave it cut short.
+  - Saving a disk no longer loses part of it. With a drive set to one side or 40 tracks in Options, a
+    larger disk was cut when saved as DSK, UDI or HFE. TRD, UDI and DSK also lost tracks past 80 or
+    84.
+  - Saving as SCL a disk that is not TR-DOS, or one with a damaged catalog, now shows an error.
+    Before, Xpeccy+ could crash.
+  - A TAP saved from the Tape Player after a recording now has the bytes the program wrote. Before,
+    every byte of #80 and more could lose its top bit.
+  - Saving under a name with no extension now asks before it replaces a file. Before, `Elite`
+    replaced `Elite.szx` without a question. A name such as `Elite 1.2` also stays whole when you
+    pick another type.
+  - Hard disk and SD card images are safer if the power fails.
 - **Rewind** no longer empties a drive whose disk was put in after the moment you go back to. An unsaved
-  disk could be lost this way with no question.
-- **Gamepads**: picking another connected gamepad for a player now switches to it. Before, the window
-  showed the new one while the old one went on playing.
+  disk could be lost this way with no question. A disk you took out since stays out.
+- **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read
+  error. Before, it got zeros and could write them back over the file. The folder also keeps its
+  **Write Protect** at a Hard Reset and when you switch machines; before, it was turned off.
+- **Files on other computers** on Windows: Xpeccy+ now also asks before an SZX snapshot, an RZX
+  recording or a Debugger session opens a file there through a link in a folder. Links that lead to
+  a shared folder you have not opened anything from are not shown in file dialogs, and not used for
+  what Xpeccy+ finds by itself: other sides, labels, gamepad bindings, cheats and files of a folder
+  used as a disk or card.
+- **Keys and hotkeys**:
+  - Fast forward, slow motion, rewind and Fast mode no longer stay on after you release the key if
+    you pressed or released Shift, Ctrl or Alt meanwhile, or switched to another window.
+  - A Spectrum key no longer gets stuck when you press Shift, Ctrl or Alt before letting it go.
+  - On Windows, Shift, Ctrl and Alt reach the machine at once. Before, they came up to 20 ms late,
+    and a quick press could be missed.
+- **Gamepads**:
+  - Picking another connected gamepad for a player now switches to it. Before, the window showed the
+    new one while the old one went on playing.
+  - A fire button you hold no longer lets go when you release another button, or a Turbo one, set to
+    the same fire. The same goes for two buttons on one action, such as Fast mode, even if one is set
+    to the action's PC key.
 - **Netplay**:
   - A tape the host records on or edits now changes for the guests too. Before, they were
-    disconnected.
-  - A disk or tape the host changes from the Debugger, the Tape Player or the Disk Manager now
-    changes for the guests too.
+    disconnected. So does a disk or tape the host changes from the Debugger, the Tape Player or the
+    Disk Manager.
   - Guests now play the tape at the host's tape speed. Before, a speed other than 100% could
     disconnect them.
-  - On the ZX Spectrum Next, a guest that has just joined no longer needs a resync at once.
-  - On the ZX Spectrum Next, a rare resync in the middle of a game is gone.
-  - A guest that joins while the host pauses now sees **Held by the host** at once.
-  - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
-  - If your own machine was paused when you joined, the game no longer stands still.
-  - Started with `--confdir` and a relative path, Xpeccy+ could not join a host whose machine differs
-    from its own. Now it can.
-  - Breakpoints no longer spoil a session. A guest's are counted and logged, but do not stop its
-    machine.
-  - Floppy drives or an SD card's write protection set differently from the host's no longer cause
-    endless resyncs.
+  - A player whose computer is busy for a few seconds, for example reading a big file, is no longer
+    taken for disconnected.
+  - Endless resyncs are gone when a guest's floppy drives or SD card protection are set differently
+    from the host's, and on TSConf when a program writes to the SD card.
+  - On the ZX Spectrum Next, guests no longer need a resync right after joining, or now and then in
+    the middle of a game.
   - Your own SD card with **Write Protect** on is no longer written to when the host's card is not
     protected. This happened on TSConf.
-  - On TSConf, a program that wrote to the SD card could cause endless resyncs. It no longer does.
+  - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
+  - A guest that joins while the host pauses now sees **Held by the host** at once, and if your own
+    machine was paused when you joined, the game no longer stands still.
+  - Breakpoints no longer spoil a session. A guest's are counted and logged, but do not stop its
+    machine.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
-- **A folder used as an SD card** keeps its **Write Protect** at a Hard Reset and when you switch
-  machines. Before, it was turned off, and the machine could write to the folder.
-- **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
-  release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
-  another window.
-- **SZX snapshots** with a TZX or PZX tape now open in other emulators at the tape block they
-  were saved at, and theirs open here at the right block, also on a TZX tape with jumps, calls
-  or loops. Snapshots saved before still open where they were.
-- **NeoGS on a Pentagon 1024**: a program that sends data to the card no longer switches the machine's
-  memory by accident and hangs.
-- **Tape images** that are cut short or damaged no longer hang Xpeccy+ or use up its memory.
-- **WAV tapes** with more than 10 minutes of silence in the middle no longer lose what comes after it.
-- **Auto stop**: when a program has loaded and only silence is left on the tape, the tape now goes to its
-  end. Before, the Tape Player could stay at 99%.
-- **Auto play** no longer starts the tape in the player while High Steel waits for a key.
-  *(reported by Sergej Wally)*
-- **Folder as a disk or card**: if a file in the folder cannot be read, the machine gets a read
-  error. Before, it got zeros and could write them back over the file.
+  - Started with `--confdir` and a relative path, Xpeccy+ could not join a host whose machine differs
+    from its own. Now it can.
+- **Tapes**:
+  - Auto play no longer starts the tape in the player while High Steel waits for a key.
+    *(reported by Sergej Wally)*
+  - When a program has loaded and only silence is left on the tape, the tape now goes to its end.
+    Before, the Tape Player could stay at 99%.
+  - Tape images that are cut short or damaged no longer hang Xpeccy+ or use up its memory.
+  - WAV tapes with more than 10 minutes of silence in the middle no longer lose what comes after it.
+  - SZX snapshots with a TZX or PZX tape now open in other emulators at the tape block they were
+    saved at, and theirs open here at the right block, also on a TZX tape with jumps, calls or loops.
+    Snapshots saved before still open where they were.
 - **Quick saves**: each program of an archive now has its own saves, and so does a Hobeta file
   picked from a drive's list. Saves made before still load.
-- **Saving under a name with no extension** now asks before it replaces a file. Before, `Elite`
-  replaced `Elite.szx` without a question. A name such as `Elite 1.2` also stays whole when you
-  pick another type.
-- **SZX snapshots, RZX recordings and Debugger sessions** on Windows: Xpeccy+ now also asks before
-  it opens a file on another computer through a link in a folder.
-- **Files beside an image** on Windows: other sides, labels, gamepad bindings and cheats that are
-  links to a shared folder you have not opened anything from are no longer used. Links in a folder
-  used as a disk or card are left out the same way.
-- **Shift, Ctrl and Alt** on Windows now reach the machine at once. Before, they came up to 20 ms
-  late, and a quick press could be missed.
-- **Keyboard**: a Spectrum key no longer gets stuck when you press Shift, Ctrl or Alt before letting
-  it go.
-- **Gamepads**: a fire button you hold no longer lets go when you release another button, or a
-  Turbo one, set to the same fire. The same goes for two buttons on one action, such as Fast mode,
-  even if one is set to the action's PC key.
+- **NeoGS on a Pentagon 1024**: a program that sends data to the card no longer switches the machine's
+  memory by accident and hangs.
 - **ZX Evolution (TSConf)**:
   - A screen line now shows only the tiles and sprites the real machine has time for; the rest
     are cut off. How many fit depends on the video mode and on how much the CPU uses the memory.
-  - DMA now runs as fast as on the real machine while the picture is drawn: a little slower with
-    the graphics on, faster with them turned off.
+  - DMA now takes as long as on the real machine while the picture is drawn. Compared to 2026.12.1,
+    it is a little slower with the graphics on and faster with them turned off.
   - At 14 MHz the CPU now slows down as on the real machine when it writes to memory while a
     256-color picture is drawn, and short DMA transfers take as long as on the real one.
     *(reported by Alfest)*
   - Opening an SPG file whose resident address is below `#4000` now shows a warning, because Wild
     Commander cannot start it. *(reported by Alfest)*
-- **Crisp Text**:
-  - T, 1, s and х in some e-zines are drawn right again.
-  - N in the e-zine Body is no longer drawn as b, and ^ has a sharp point.
-  - The first letter of a line that starts at the screen's left edge is now redrawn too.
-  - The Independent Faraon Text Editor's text is now redrawn in full, with its w, W and Ж.
-  - Text in 4 dot fonts now starts where the machine draws it, not half a dot to the left.
-  - The ) of the intro Esprit is now rounded like its (.
-  - With Anti-flicker on, moving logos and scrollers no longer get solid bars and odd marks.
-    *(reported by Volutar)*
 - **ZX Spectrum Next**:
   - Switching the CPU speed now takes as long as on the real machine.
-  - `--bench-shot` pictures no longer have lines of an old frame at the bottom after a switch from
-    50 to 60 Hz. *(reported by Alfest)*
-  - NEXTEST-KS3, the test program on the 26.11a card, now runs on the ZX Spectrum Next KS3.
-  - Programs can now see when the NMI and DRIVE buttons (F9 and F10) are held.
+  - With a 3-frame Anti-flicker mode on, a still picture no longer keeps traces of what was there
+    before.
+  - Programs can now see when the NMI and DRIVE buttons are held (F9 and F10 with Grab Keyboard on).
   - Opening a `.nex` with no System/Next downloaded yet now asks one question instead of two, and
     Cancel leaves you on the machine you were on.
   - A `.nex` that needs a core newer than 3.02.03 now opens on the ZX Spectrum Next KS3.
-- **Starting in fullscreen**: in the Windows 7 and 8.1 builds the window now covers the screen instead
-  of standing to one side, and Borderless Window no longer gets a title bar when you leave fullscreen.
-  *(reported by Volutar)*
-- **Fullscreen** on Windows: the window no longer jumps around when you enter or leave fullscreen.
-- **Borderless Window**: after you turn it off, the next start opens the window exactly where it was.
-  Before, it could be a little to one side.
+  - `--bench-shot` pictures no longer have lines of an old frame at the bottom after a switch from
+    50 to 60 Hz. *(reported by Alfest)*
+- **Window**:
+  - On Windows, the window no longer jumps around when you enter or leave fullscreen.
+  - Started in fullscreen, the Windows 7 and 8.1 builds now cover the screen instead of standing to
+    one side, and Borderless Window no longer gets a title bar when you leave fullscreen.
+    *(reported by Volutar)*
+  - After you turn Borderless Window off, the next start opens the window exactly where it was.
+    Before, it could be a little to one side.
+- **Crisp Text**:
+  - With Anti-flicker on, moving logos and scrollers no longer get solid bars and odd marks.
+    *(reported by Volutar)*
+  - The first letter of a line that starts at the screen's left edge is now redrawn too, and text in
+    4 dot fonts starts where the machine draws it, not half a dot to the left.
+  - The Independent Faraon Text Editor's text is now redrawn in full, and letters that came out wrong
+    in some e-zines and intros are right: T, 1, s, N, W and others.
 
 ## 2026.12.1 - 2026-12-22
 
