@@ -282,6 +282,24 @@ IN A,(C) / AND D, D #40: ear, starts, keeps
 IN A,(#FE) / LD C,A / BIT 3,C (Fred): keys, does not start, stops
 IN A,(#FE) / AND #3F (St. Dragon): keys, does not start, stops
 IN A,(#FE) / BIT 6,A: ear, starts, keeps
+== tape_end
+the last pause, keys: stands, block 2 of 2
+the last pause, other reads: stands, block 2 of 2
+the last pause and a pause block, keys: stands, block 3 of 3
+in the pause block, keys: stands, block 3 of 3
+a pause with pulses after it, keys: plays, block 0 of 2, inside it
+a pause with pulses after it, other reads: stands, block 0 of 2, inside it
+  goes on from there
+the last pulse, other reads: stands, block 1 of 2, inside it
+  goes on from there
+the last pause, a loader: plays, block 1 of 2, inside it
+the run-out, keys: stands, block 2 of 2
+Stop by hand in the last pause: stands, block 1 of 2, inside it
+then a loader: plays, block 0 of 2
+then a loader, one of a set: stands, block 2 of 2, the next tape asked for
+then a loader, no rewind: stands, block 2 of 2
+then a block added and Play: plays, block 2 of 3
+  500 ms of lead-in
 == bounds
 cut26.tzx: error 0, 1 blocks, 3257 signals, pulses 0E9A1E49
 pauseloop.tzx: error 0, 1 blocks, 240000 signals, pulses 91CB97C5
