@@ -165,3 +165,12 @@ the English, nothing added.
 | ghosting; phantom keys (index) | фантомні натискання; фантомні клавіші | **Ghosting** stays as the option's name, the heading too. A machine ghosts: «у неї бувають фантомні натискання». |
 | control port (in prose); scripts and tools | порт керування; скрипти та інструменти | **Control port** stays as the name. |
 | shared folder (network) | спільна мережева папка | |
+| online library; slide show (in prose) | онлайн-бібліотека; слайд-шоу, «показ» for a running show | **Online Library**, **Slide Show** stay as the names. |
+| tune; rating; votes | мелодія; оцінка; голоси | |
+| demoscene; demo party | демосцена; демопаті | |
+| typing by letters; keyword (48 BASIC) | набір літера за літерою; ключове слово | |
+| file menu (TR-DOS); Magic button | меню файлів; кнопка Magic | |
+| six-button pad; left, right bumper; dead zone | шестикнопковий геймпад; лівий, правий бампер; мертва зона | |
+| core (ZX Spectrum Next); checksum | ядро; контрольна сума | |
+| sample rate; bit rate | частота дискретизації; бітрейт | |
+| yes/no setting | налаштування «так/ні» | |

@@ -1,0 +1,2713 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C)
+# This file is distributed under the same license as the Xpeccy+ package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Xpeccy+ 2027.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-31 15:47+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: uk\n"
+"Language-Team: uk <LL@li.org>\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "Commands and settings"
+msgstr "Команди й налаштування"
+
+msgid ""
+"These are the names the [Console](tools.md#console) knows. The [control "
+"port](options-application.md) and the files run with `exec` take the same"
+" ones."
+msgstr ""
+"Тут зібрано імена, які розуміє [Console](tools.md#console). Ті самі імена"
+" приймають [порт керування](options-application.md) і файли, які виконує "
+"команда `exec`."
+
+msgid ""
+"A name on its own shows a setting, and a name with a value sets it: "
+"`sound.volume 80`."
+msgstr ""
+"Саме ім'я показує налаштування, а ім'я зі значенням задає його: "
+"`sound.volume 80`."
+
+msgid "A yes/no setting takes `yes` and `no`, `on` and `off`, `1` and `0`."
+msgstr "Налаштування «так/ні» приймає `yes` і `no`, `on` і `off`, `1` і `0`."
+
+msgid "`\"\"` stands for an empty text."
+msgstr "`\"\"` означає порожній текст."
+
+msgid "Names can be typed in capital or small letters."
+msgstr "Імена можна набирати великими або малими літерами."
+
+msgid "A bezel, a shader, a palette or a style can go without its file extension."
+msgstr ""
+"Корпус монітора, шейдер, палітру чи стиль можна вказувати без розширення "
+"файлу."
+
+msgid "Files with commands"
+msgstr "Файли з командами"
+
+msgid ""
+"`exec FILE` runs the commands in a text file, one on each line. A line "
+"that begins with `;` is a comment."
+msgstr ""
+"`exec FILE` виконує команди з текстового файлу, по одній у рядку. Рядок, "
+"що починається з `;`, — це коментар."
+
+msgid ""
+"To run a file at start, add `--exec \"exec FILE\"` to the [command line"
+"](command-line.md#debugging)."
+msgstr ""
+"Щоб виконати файл під час запуску, треба додати в [командний рядок"
+"](command-line.md#debugging) `--exec \"exec FILE\"`."
+
+msgid "Some settings are marked in the last column of the tables:"
+msgstr "Деякі налаштування позначено в останньому стовпці таблиць:"
+
+msgid ""
+"**this computer**: only you can change them, in the Console or in "
+"Options. A file with commands, `--exec` and the control port cannot. "
+"These are the folders and files, the network ports, FFmpeg, the automatic"
+" start of a recording, and in netplay the lobby, a session at start, "
+"guests let in without asking and the relay. A file with commands, "
+"`--exec` and the control port cannot use the `netplay.open` and "
+"`netplay.unasked` actions either."
+msgstr ""
+"**цей комп'ютер**: змінити таке налаштування можете лише ви самі, у "
+"Console або в Options. Файл із командами, `--exec` і порт керування цього"
+" зробити не можуть. Сюди належать папки й файли, мережеві порти, FFmpeg, "
+"автоматичний початок запису, а в мережевій грі — сервер, створення сесії "
+"під час запуску, вхід гостей без запитання й ретранслятор. Дії "
+"`netplay.open` і `netplay.unasked` для файлу з командами, `--exec` і "
+"порту керування теж недоступні."
+
+msgid ""
+"**host**: in a [netplay](netplay.md) session, a guest cannot change them."
+" A guest cannot use the commands that change the machine either."
+msgstr ""
+"**хост**: у сесії [мережевої гри](netplay.md) гість не може змінити таке "
+"налаштування. Команди, які змінюють машину, гостеві теж недоступні."
+
+msgid ""
+"If a file with commands opens a file on another computer, Xpeccy+ asks "
+"you first. It never opens a shortcut named in such a file. After `quit`, "
+"the rest of the file is not run. The files one command runs can have "
+"10,000 lines and 4 MB in all."
+msgstr ""
+"Якщо файл із командами відкриває файл на іншому комп'ютері, Xpeccy+ "
+"спершу запитує вас. Ярлик, указаний у такому файлі, ніколи не "
+"відкривається. Після `quit` решта файлу не виконується. Усі файли, які "
+"виконує одна команда, разом можуть мати до 10 000 рядків і 4 МБ."
+
+msgid "The control port changes no settings while the Options window is open."
+msgstr "Поки відкрито вікно Options, порт керування налаштувань не змінює."
+
+msgid "Commands"
+msgstr "Команди"
+
+msgid "Command"
+msgstr "Команда"
+
+msgid "What it does"
+msgstr "Що робить"
+
+msgid "`help [TEXT]`"
+msgstr "`help [TEXT]`"
+
+msgid "List commands and settings, or find those about TEXT"
+msgstr "Показати список команд і налаштувань або знайти ті, що стосуються TEXT"
+
+msgid "`info`"
+msgstr "`info`"
+
+msgid "Show the version, the start options and the system"
+msgstr "Показати версію, параметри запуску й відомості про систему"
+
+msgid "`open [FILE]`"
+msgstr "`open [FILE]`"
+
+msgid "Open a file, or show the Open window"
+msgstr "Відкрити файл або показати вікно відкриття файлу"
+
+msgid "`machine [NAME]`"
+msgstr "`machine [NAME]`"
+
+msgid "Switch to a machine, or list them"
+msgstr "Перемкнутися на машину або показати список машин"
+
+msgid "`reset`"
+msgstr "`reset`"
+
+msgid "Reset the machine"
+msgstr "Скинути машину"
+
+msgid "`turbo [N]`"
+msgstr "`turbo [N]`"
+
+msgid "Switch the machine's turbo to the next step, or to N"
+msgstr "Перемкнути турбо машини на наступний ступінь або на N"
+
+msgid "`overclock [N]`"
+msgstr "`overclock [N]`"
+
+msgid "Run the CPU N times faster"
+msgstr "Розігнати процесор у N разів"
+
+msgid "`pause`"
+msgstr "`pause`"
+
+msgid "Pause the machine"
+msgstr "Поставити машину на паузу"
+
+msgid "`cont`"
+msgstr "`cont`"
+
+msgid "Resume after a pause"
+msgstr "Продовжити після паузи"
+
+msgid "`step`"
+msgstr "`step`"
+
+msgid "Run one instruction"
+msgstr "Виконати одну команду процесора"
+
+msgid "`toggle NAME`"
+msgstr "`toggle NAME`"
+
+msgid "Switch a yes/no setting, or the pause"
+msgstr "Перемкнути налаштування «так/ні» або паузу"
+
+msgid "`cpu`"
+msgstr "`cpu`"
+
+msgid "Show the CPU's name"
+msgstr "Показати назву процесора"
+
+msgid "`cpuregs`"
+msgstr "`cpuregs`"
+
+msgid "Show all registers"
+msgstr "Показати всі регістри"
+
+msgid "`getreg REG`"
+msgstr "`getreg REG`"
+
+msgid "Show a register"
+msgstr "Показати регістр"
+
+msgid "`setreg REG N`"
+msgstr "`setreg REG N`"
+
+msgid "Set a register"
+msgstr "Задати значення регістра"
+
+msgid "`eval EXPRESSION`"
+msgstr "`eval EXPRESSION`"
+
+msgid "Calculate an expression, as in a breakpoint's condition"
+msgstr "Обчислити вираз, як в умові точки зупинки"
+
+msgid "`poke ADR N`"
+msgstr "`poke ADR N`"
+
+msgid "Write a byte"
+msgstr "Записати байт"
+
+msgid "`pokew ADR N`"
+msgstr "`pokew ADR N`"
+
+msgid "Write a word"
+msgstr "Записати слово"
+
+msgid "`memfill ADR COUNT N`"
+msgstr "`memfill ADR COUNT N`"
+
+msgid "Fill memory with a byte"
+msgstr "Заповнити пам'ять байтом"
+
+msgid "`memcopy FROM COUNT TO`"
+msgstr "`memcopy FROM COUNT TO`"
+
+msgid "Copy memory"
+msgstr "Скопіювати пам'ять"
+
+msgid "`dump ADR [ROWS]`"
+msgstr "`dump ADR [ROWS]`"
+
+msgid "Show memory, 16 bytes per row"
+msgstr "Показати пам'ять, по 16 байтів у рядку"
+
+msgid "`disasm ADR [ROWS]`"
+msgstr "`disasm ADR [ROWS]`"
+
+msgid "Show memory as instructions"
+msgstr "Показати пам'ять як команди процесора"
+
+msgid "`asm ADR INSTRUCTION`"
+msgstr "`asm ADR INSTRUCTION`"
+
+msgid "Write an instruction to memory"
+msgstr "Записати команду процесора в пам'ять"
+
+msgid "`exec FILE`"
+msgstr "`exec FILE`"
+
+msgid "Run the commands in a text file"
+msgstr "Виконати команди з текстового файлу"
+
+msgid "`clear`"
+msgstr "`clear`"
+
+msgid "Empty the Console"
+msgstr "Очистити Console"
+
+msgid "`exit`"
+msgstr "`exit`"
+
+msgid "Close the Console"
+msgstr "Закрити Console"
+
+msgid "`quit`"
+msgstr "`quit`"
+
+msgid "Quit Xpeccy+"
+msgstr "Закрити Xpeccy+"
+
+msgid ""
+"In the Console, the numbers in the memory commands are read as in the "
+"[Debugger](debugger.md): `#8000`, `$8000` and `0x8000` are hex, and "
+"`32768` is decimal. An address can also be a label, or a register as "
+"`.HL`. On the control port, a number with no sign is hex."
+msgstr ""
+"У Console числа в командах для роботи з пам'яттю читаються так само, як у"
+" [Debugger](debugger.md): `#8000`, `$8000` і `0x8000` — шістнадцяткові, а"
+" `32768` — десяткове. Адресою може бути й мітка або регістр у вигляді "
+"`.HL`. На порту керування число без ознаки — шістнадцяткове."
+
+msgid "Actions"
+msgstr "Дії"
+
+msgid "Each of them does what its [hotkey](hotkeys.md) does."
+msgstr "Кожна дія робить те саме, що її [гаряча клавіша](hotkeys.md)."
+
+msgid "Name"
+msgstr "Ім'я"
+
+msgid "`options`"
+msgstr "`options`"
+
+msgid "Options"
+msgstr "Options"
+
+msgid "`hotkeys`"
+msgstr "`hotkeys`"
+
+msgid "Hotkey List"
+msgstr "Hotkey List"
+
+msgid "`debugger`"
+msgstr "`debugger`"
+
+msgid "Debugger"
+msgstr "Debugger"
+
+msgid "`fast`"
+msgstr "`fast`"
+
+msgid "Fast Mode"
+msgstr "Fast Mode"
+
+msgid "`rewind`"
+msgstr "`rewind`"
+
+msgid "Rewind (Hold)"
+msgstr "Rewind (Hold)"
+
+msgid "`ffwd`"
+msgstr "`ffwd`"
+
+msgid "Fast Forward"
+msgstr "Fast Forward"
+
+msgid "`slowmo`"
+msgstr "`slowmo`"
+
+msgid "Slow Motion"
+msgstr "Slow Motion"
+
+msgid "`time.faster`"
+msgstr "`time.faster`"
+
+msgid "Faster"
+msgstr "Faster"
+
+msgid "`time.slower`"
+msgstr "`time.slower`"
+
+msgid "Slower"
+msgstr "Slower"
+
+msgid "`save`"
+msgstr "`save`"
+
+msgid "Save"
+msgstr "Save"
+
+msgid "`fastsave`"
+msgstr "`fastsave`"
+
+msgid "Save Changed Disks"
+msgstr "Save Changed Disks"
+
+msgid "`mouse.grab`"
+msgstr "`mouse.grab`"
+
+msgid "Grab Mouse"
+msgstr "Grab Mouse"
+
+msgid "`keyboard.grab`"
+msgstr "`keyboard.grab`"
+
+msgid "Grab Keyboard"
+msgstr "Grab Keyboard"
+
+msgid "`keyboard.basic`"
+msgstr "`keyboard.basic`"
+
+msgid "Type BASIC by Letters"
+msgstr "Type BASIC by Letters"
+
+msgid "`keyboard`"
+msgstr "`keyboard`"
+
+msgid "Virtual Keyboard"
+msgstr "Virtual Keyboard"
+
+msgid "`tapewin`"
+msgstr "`tapewin`"
+
+msgid "Tape Player"
+msgstr "Tape Player"
+
+msgid "`padwin`"
+msgstr "`padwin`"
+
+msgid "Gamepads"
+msgstr "Gamepads"
+
+msgid "`cheats`"
+msgstr "`cheats`"
+
+msgid "Cheats"
+msgstr "Cheats"
+
+msgid "`library`"
+msgstr "`library`"
+
+msgid "Online Library"
+msgstr "Online Library"
+
+msgid "`slideshow`"
+msgstr "`slideshow`"
+
+msgid "Slide Show"
+msgstr "Slide Show"
+
+msgid "`rzxwin`"
+msgstr "`rzxwin`"
+
+msgid "RZX Player"
+msgstr "RZX Player"
+
+msgid "`scrwin`"
+msgstr "`scrwin`"
+
+msgid "Screen"
+msgstr "Screen"
+
+msgid "`sndwin`"
+msgstr "`sndwin`"
+
+msgid "Sound Chips"
+msgstr "Sound Chips"
+
+msgid "`heatwin`"
+msgstr "`heatwin`"
+
+msgid "Heat Map"
+msgstr "Heat Map"
+
+msgid "`dotaddr`"
+msgstr "`dotaddr`"
+
+msgid "Dot Address"
+msgstr "Dot Address"
+
+msgid "`console`"
+msgstr "`console`"
+
+msgid "Console"
+msgstr "Console"
+
+msgid "`volume.up`"
+msgstr "`volume.up`"
+
+msgid "Volume Up"
+msgstr "Volume Up"
+
+msgid "`volume.down`"
+msgstr "`volume.down`"
+
+msgid "Volume Down"
+msgstr "Volume Down"
+
+msgid "`mute`"
+msgstr "`mute`"
+
+msgid "Mute"
+msgstr "Mute"
+
+msgid "`tape.play`"
+msgstr "`tape.play`"
+
+msgid "Tape Play/Stop"
+msgstr "Tape Play/Stop"
+
+msgid "`tape.rec`"
+msgstr "`tape.rec`"
+
+msgid "Tape Record/Stop"
+msgstr "Tape Record/Stop"
+
+msgid "`scrshot`"
+msgstr "`scrshot`"
+
+msgid "Screenshot"
+msgstr "Screenshot"
+
+msgid "`scrshot.combo`"
+msgstr "`scrshot.combo`"
+
+msgid "Screenshot Series"
+msgstr "Screenshot Series"
+
+msgid "`scrshot.copy`"
+msgstr "`scrshot.copy`"
+
+msgid "Screenshot to Clipboard"
+msgstr "Screenshot to Clipboard"
+
+msgid "`size.x1`"
+msgstr "`size.x1`"
+
+msgid "Size x1"
+msgstr "Size x1"
+
+msgid "`size.x2`"
+msgstr "`size.x2`"
+
+msgid "Size x2"
+msgstr "Size x2"
+
+msgid "`size.x3`"
+msgstr "`size.x3`"
+
+msgid "Size x3"
+msgstr "Size x3"
+
+msgid "`size.x4`"
+msgstr "`size.x4`"
+
+msgid "Size x4"
+msgstr "Size x4"
+
+msgid "`size.x5`"
+msgstr "`size.x5`"
+
+msgid "Size x5"
+msgstr "Size x5"
+
+msgid "`size.x6`"
+msgstr "`size.x6`"
+
+msgid "Size x6"
+msgstr "Size x6"
+
+msgid "`fullscreen`"
+msgstr "`fullscreen`"
+
+msgid "Fullscreen"
+msgstr "Fullscreen"
+
+msgid "`borderless`"
+msgstr "`borderless`"
+
+msgid "Borderless Window"
+msgstr "Borderless Window"
+
+msgid "`ratio`"
+msgstr "`ratio`"
+
+msgid "Keep Aspect Ratio"
+msgstr "Keep Aspect Ratio"
+
+msgid "`intscale`"
+msgstr "`intscale`"
+
+msgid "Integer Scale"
+msgstr "Integer Scale"
+
+msgid "`crisptext`"
+msgstr "`crisptext`"
+
+msgid "Crisp Text"
+msgstr "Crisp Text"
+
+msgid "`watches`"
+msgstr "`watches`"
+
+msgid "Watches"
+msgstr "Watches"
+
+msgid "`osd`"
+msgstr "`osd`"
+
+msgid "Indicators and OSD"
+msgstr "Indicators and OSD"
+
+msgid "`menubar`"
+msgstr "`menubar`"
+
+msgid "Menu Bar"
+msgstr "Menu Bar"
+
+msgid "`antiflicker`"
+msgstr "`antiflicker`"
+
+msgid "Anti-flicker"
+msgstr "Anti-flicker"
+
+msgid "`nmi`"
+msgstr "`nmi`"
+
+msgid "NMI"
+msgstr "NMI"
+
+msgid "`reset.48`"
+msgstr "`reset.48`"
+
+msgid "Reset to 48K"
+msgstr "Reset to 48K"
+
+msgid "`reset.128`"
+msgstr "`reset.128`"
+
+msgid "Reset to 128K"
+msgstr "Reset to 128K"
+
+msgid "`reset.dos`"
+msgstr "`reset.dos`"
+
+msgid "Reset to DOS"
+msgstr "Reset to DOS"
+
+msgid "`reset.service`"
+msgstr "`reset.service`"
+
+msgid "Reset to Service"
+msgstr "Reset to Service"
+
+msgid "`reset.hard`"
+msgstr "`reset.hard`"
+
+msgid "Hard Reset"
+msgstr "Hard Reset"
+
+msgid "`divmmc`"
+msgstr "`divmmc`"
+
+msgid "divMMC On/Off"
+msgstr "divMMC On/Off"
+
+msgid "`overclock.up`"
+msgstr "`overclock.up`"
+
+msgid "Overclock Up"
+msgstr "Overclock Up"
+
+msgid "`overclock.down`"
+msgstr "`overclock.down`"
+
+msgid "Overclock Down"
+msgstr "Overclock Down"
+
+msgid "`video.rec`"
+msgstr "`video.rec`"
+
+msgid "Record Video"
+msgstr "Record Video"
+
+msgid "`rzx.rec`"
+msgstr "`rzx.rec`"
+
+msgid "RZX: Record"
+msgstr "RZX: Record"
+
+msgid "`rzx.continue`"
+msgstr "`rzx.continue`"
+
+msgid "RZX: Open and Continue"
+msgstr "RZX: Open and Continue"
+
+msgid "`rzx.bookmark`"
+msgstr "`rzx.bookmark`"
+
+msgid "RZX: Add Bookmark"
+msgstr "RZX: Add Bookmark"
+
+msgid "`rzx.rollback`"
+msgstr "`rzx.rollback`"
+
+msgid "RZX: Rollback to Bookmark"
+msgstr "RZX: Rollback to Bookmark"
+
+msgid "`rzx.finalize`"
+msgstr "`rzx.finalize`"
+
+msgid "RZX: Stop and Finalize"
+msgstr "RZX: Stop and Finalize"
+
+msgid "`rzx.finalize.file`"
+msgstr "`rzx.finalize.file`"
+
+msgid "RZX: Finalize File"
+msgstr "RZX: Finalize File"
+
+msgid "`write.wav`"
+msgstr "`write.wav`"
+
+msgid "Record Sound to WAV"
+msgstr "Record Sound to WAV"
+
+msgid "`reload.shader`"
+msgstr "`reload.shader`"
+
+msgid "Reload Shader"
+msgstr "Reload Shader"
+
+msgid "`reload`"
+msgstr "`reload`"
+
+msgid "Reload"
+msgstr "Reload"
+
+msgid "`side.next`"
+msgstr "`side.next`"
+
+msgid "Next Tape or Disk"
+msgstr "Next Tape or Disk"
+
+msgid "`side.prev`"
+msgstr "`side.prev`"
+
+msgid "Previous Tape or Disk"
+msgstr "Previous Tape or Disk"
+
+msgid "`card.eject`"
+msgstr "`card.eject`"
+
+msgid "SD Card: Eject"
+msgstr "SD Card: Eject"
+
+msgid "`card.refresh`"
+msgstr "`card.refresh`"
+
+msgid "SD Card: Refresh"
+msgstr "SD Card: Refresh"
+
+msgid "`disk.door`"
+msgstr "`disk.door`"
+
+msgid "Disk: Open or Shut the Door"
+msgstr "Disk: Open or Shut the Door"
+
+msgid "`recent`"
+msgstr "`recent`"
+
+msgid "Recent Files"
+msgstr "Recent Files"
+
+msgid "`favorite.add`"
+msgstr "`favorite.add`"
+
+msgid "Add to Favorites"
+msgstr "Add to Favorites"
+
+msgid "`quick.save`"
+msgstr "`quick.save`"
+
+msgid "Quick Save"
+msgstr "Quick Save"
+
+msgid "`quick.load`"
+msgstr "`quick.load`"
+
+msgid "Quick Load"
+msgstr "Quick Load"
+
+msgid "`quick.undo`"
+msgstr "`quick.undo`"
+
+msgid "Undo Quick Load"
+msgstr "Undo Quick Load"
+
+msgid "`resume`"
+msgstr "`resume`"
+
+msgid "Resume Last Session"
+msgstr "Resume Last Session"
+
+msgid "`save.history`"
+msgstr "`save.history`"
+
+msgid "Save History"
+msgstr "Save History"
+
+msgid "`tape.start`"
+msgstr "`tape.start`"
+
+msgid "Tape Rewind to Start"
+msgstr "Tape Rewind to Start"
+
+msgid "`netplay.host`"
+msgstr "`netplay.host`"
+
+msgid "Netplay: Host"
+msgstr "Netplay: Host"
+
+msgid "`netplay.join`"
+msgstr "`netplay.join`"
+
+msgid "Netplay: Join"
+msgstr "Netplay: Join"
+
+msgid "`netplay.players`"
+msgstr "`netplay.players`"
+
+msgid "Netplay: Players"
+msgstr "Netplay: Players"
+
+msgid "`netplay.draw`"
+msgstr "`netplay.draw`"
+
+msgid "Netplay: Draw"
+msgstr "Netplay: Draw"
+
+msgid "`netplay.observeall`"
+msgstr "`netplay.observeall`"
+
+msgid "Netplay: Everyone Observes"
+msgstr "Netplay: Everyone Observes"
+
+msgid "`netplay.open`"
+msgstr "`netplay.open`"
+
+msgid "Netplay: Take New Guests"
+msgstr "Netplay: Take New Guests"
+
+msgid "`netplay.unasked`"
+msgstr "`netplay.unasked`"
+
+msgid "Netplay: Let In Without Asking"
+msgstr "Netplay: Let In Without Asking"
+
+msgid "`netplay.leave`"
+msgstr "`netplay.leave`"
+
+msgid "Netplay: Leave"
+msgstr "Netplay: Leave"
+
+msgid "Settings"
+msgstr "Налаштування"
+
+msgid "Picture"
+msgstr "Зображення"
+
+msgid "Values"
+msgstr "Значення"
+
+msgid "What it is"
+msgstr "Що це"
+
+msgid "`video.size`"
+msgstr "`video.size`"
+
+msgid "1-6"
+msgstr "1-6"
+
+msgid "Window size"
+msgstr "Розмір вікна"
+
+msgid "`video.fullscreen`"
+msgstr "`video.fullscreen`"
+
+msgid "yes, no"
+msgstr "yes, no"
+
+msgid "`video.ratio`"
+msgstr "`video.ratio`"
+
+msgid "Keep the aspect ratio, or stretch to fill"
+msgstr "Зберігати співвідношення сторін чи розтягувати зображення на все вікно"
+
+msgid "`video.integerscale`"
+msgstr "`video.integerscale`"
+
+msgid "Scale by whole pixels only"
+msgstr "Масштабувати лише цілими пікселями"
+
+msgid "`video.border`"
+msgstr "`video.border`"
+
+msgid "`no`, `tiny`, `small`, `medium`, `full`, `overscan`"
+msgstr "`no`, `tiny`, `small`, `medium`, `full`, `overscan`"
+
+msgid "Border size"
+msgstr "Розмір бордюру"
+
+msgid "`video.crisptext`"
+msgstr "`video.crisptext`"
+
+msgid "`no`, `auto`, `always`"
+msgstr "`no`, `auto`, `always`"
+
+msgid "Redraw small text sharper"
+msgstr "Перемальовувати дрібний текст чіткіше"
+
+msgid "`video.antiflicker`"
+msgstr "`video.antiflicker`"
+
+msgid "0-100"
+msgstr "0-100"
+
+msgid "Anti-flicker strength, %"
+msgstr "Сила усунення мерехтіння, %"
+
+msgid "`video.antiflicker.mode`"
+msgstr "`video.antiflicker.mode`"
+
+msgid "`2-frames`, `2-adaptive`, `3-frames`, `3-adaptive`"
+msgstr "`2-frames`, `2-adaptive`, `3-frames`, `3-adaptive`"
+
+msgid "Anti-flicker method"
+msgstr "Спосіб усунення мерехтіння"
+
+msgid "`video.antiflicker.gamma`"
+msgstr "`video.antiflicker.gamma`"
+
+msgid "1-3"
+msgstr "1-3"
+
+msgid "Gamma used to blend frames"
+msgstr "Гамма для змішування кадрів"
+
+msgid "`video.antiflicker.ahead`"
+msgstr "`video.antiflicker.ahead`"
+
+msgid "Use frames run ahead for Anti-flicker"
+msgstr "Використовувати для усунення мерехтіння кадри, обчислені наперед"
+
+msgid "`video.grayscale`"
+msgstr "`video.grayscale`"
+
+msgid "Black and white picture"
+msgstr "Чорно-біле зображення"
+
+msgid "`video.palette`"
+msgstr "`video.palette`"
+
+msgid "a palette, or `default`"
+msgstr "палітра або `default`"
+
+msgid "Color palette"
+msgstr "Палітра кольорів"
+
+msgid "`video.shader`"
+msgstr "`video.shader`"
+
+msgid "a shader, or `none`"
+msgstr "шейдер або `none`"
+
+msgid "Display shader"
+msgstr "Шейдер зображення"
+
+msgid "`video.shader.preset`"
+msgstr "`video.shader.preset`"
+
+msgid "a preset of the shader, or `none`"
+msgstr "набір налаштувань шейдера або `none`"
+
+msgid "The shader's preset"
+msgstr "Набір налаштувань шейдера"
+
+msgid "`video.shader.flat`"
+msgstr "`video.shader.flat`"
+
+msgid "Turn off the shader's screen curvature"
+msgstr "Вимикати в шейдері вигин екрана"
+
+msgid "`video.sidefill`"
+msgstr "`video.sidefill`"
+
+msgid "`black`, `edges`, `mirror`, `letterbox`"
+msgstr "`black`, `edges`, `mirror`, `letterbox`"
+
+msgid "What fills the sides of the picture"
+msgstr "Чим заповнювати місце з боків зображення"
+
+msgid "`video.sidefill.border`"
+msgstr "`video.sidefill.border`"
+
+msgid "Show the machine's border beside the picture first"
+msgstr "Спершу показувати поруч із зображенням бордюр машини"
+
+msgid "`video.sidefill.blur`"
+msgstr "`video.sidefill.blur`"
+
+msgid "0-16"
+msgstr "0-16"
+
+msgid "Side fill's blur"
+msgstr "Розмиття бічного заповнення"
+
+msgid "`video.sidefill.brightness`"
+msgstr "`video.sidefill.brightness`"
+
+msgid "10-100"
+msgstr "10-100"
+
+msgid "Side fill's brightness, %"
+msgstr "Яскравість бічного заповнення, %"
+
+msgid "`video.sidefill.fade`"
+msgstr "`video.sidefill.fade`"
+
+msgid "Darker towards the screen's edge, %"
+msgstr "Затемнення до краю екрана, %"
+
+msgid "`video.sidefill.edge`"
+msgstr "`video.sidefill.edge`"
+
+msgid "0-32"
+msgstr "0-32"
+
+msgid "Soft edge beside the picture, dots"
+msgstr "М'який край біля зображення, у точках"
+
+msgid "`video.sidefill.stretch`"
+msgstr "`video.sidefill.stretch`"
+
+msgid "Mirror's stretch, %"
+msgstr "Розтягнення відображення, %"
+
+msgid "`video.bezel`"
+msgstr "`video.bezel`"
+
+msgid "a bezel, or `none`"
+msgstr "корпус або `none`"
+
+msgid "Monitor bezel around the picture"
+msgstr "Корпус монітора навколо зображення"
+
+msgid "`video.bezel.depth`"
+msgstr "`video.bezel.depth`"
+
+msgid "10-120"
+msgstr "10-120"
+
+msgid "How deep the screen sits in the bezel"
+msgstr "Наскільки глибоко екран утоплено в корпусі"
+
+msgid "`video.bezel.ring`"
+msgstr "`video.bezel.ring`"
+
+msgid "0-30"
+msgstr "0-30"
+
+msgid "Black rim around the glass"
+msgstr "Чорний обідок навколо скла"
+
+msgid "`video.bezel.glass`"
+msgstr "`video.bezel.glass`"
+
+msgid "0-60"
+msgstr "0-60"
+
+msgid "Glass corner radius"
+msgstr "Радіус заокруглення кутів скла"
+
+msgid "`video.bezel.slope`"
+msgstr "`video.bezel.slope`"
+
+msgid "Slope corner radius"
+msgstr "Радіус заокруглення кутів скосу"
+
+msgid "`video.bezel.corner`"
+msgstr "`video.bezel.corner`"
+
+msgid "Outer corner radius"
+msgstr "Радіус заокруглення зовнішніх кутів"
+
+msgid "`video.bezel.reflect`"
+msgstr "`video.bezel.reflect`"
+
+msgid "Picture reflected in the bezel, %"
+msgstr "Відображення зображення в корпусі, %"
+
+msgid "`video.bezel.blur`"
+msgstr "`video.bezel.blur`"
+
+msgid "How fast the bezel's reflection blurs, %"
+msgstr "Як швидко розмивається відображення в корпусі, %"
+
+msgid "`video.bezel.zoom.x`"
+msgstr "`video.bezel.zoom.x`"
+
+msgid "Horizontal zoom into the picture, %"
+msgstr "Наближення зображення по горизонталі, %"
+
+msgid "`video.bezel.zoom.y`"
+msgstr "`video.bezel.zoom.y`"
+
+msgid "Vertical zoom into the picture, %"
+msgstr "Наближення зображення по вертикалі, %"
+
+msgid "`video.bezel.behind`"
+msgstr "`video.bezel.behind`"
+
+msgid ""
+"`none`, `carbon`, `hexagons`, `hexagons-lit`, `picture`, `hexagons-"
+"rainbow`"
+msgstr ""
+"`none`, `carbon`, `hexagons`, `hexagons-lit`, `picture`, `hexagons-"
+"rainbow`"
+
+msgid "What is behind the bezel"
+msgstr "Що позаду корпусу"
+
+msgid "`video.bezel.light`"
+msgstr "`video.bezel.light`"
+
+msgid "text"
+msgstr "текст"
+
+msgid "Color of the light in the hexagons, as #rrggbb"
+msgstr "Колір світла в шестикутниках у вигляді #rrggbb"
+
+msgid "`video.bezel.inside`"
+msgstr "`video.bezel.inside`"
+
+msgid "Bezel as wide as the window"
+msgstr "Корпус на всю ширину вікна"
+
+msgid "`video.bezel.dark`"
+msgstr "`video.bezel.dark`"
+
+msgid "Bezel in a dark room"
+msgstr "Корпус у темній кімнаті"
+
+msgid "`video.vsync`"
+msgstr "`video.vsync`"
+
+msgid "Wait for the display's refresh"
+msgstr "Чекати на оновлення екрана"
+
+msgid "`video.lowlatency`"
+msgstr "`video.lowlatency`"
+
+msgid "Show each frame at once"
+msgstr "Показувати кожен кадр одразу"
+
+msgid "`video.frameskip`"
+msgstr "`video.frameskip`"
+
+msgid "Skip frames when the computer is too slow"
+msgstr "Пропускати кадри, якщо комп'ютер не встигає"
+
+msgid "`video.runahead`"
+msgstr "`video.runahead`"
+
+msgid "0-2"
+msgstr "0-2"
+
+msgid "Frames to run ahead"
+msgstr "На скільки кадрів забігати наперед"
+
+msgid "Time"
+msgstr "Час"
+
+msgid "`time.slowmo`"
+msgstr "`time.slowmo`"
+
+msgid "`2`, `4`, `8`"
+msgstr "`2`, `4`, `8`"
+
+msgid "Slow motion, times slower"
+msgstr "Сповільнення, у скільки разів"
+
+msgid "`time.slowmo.hold`"
+msgstr "`time.slowmo.hold`"
+
+msgid "`toggle`, `hold`, `hybrid`"
+msgstr "`toggle`, `hold`, `hybrid`"
+
+msgid "How the Slow motion key works"
+msgstr "Як працює клавіша Slow Motion"
+
+msgid "`time.ffwd`"
+msgstr "`time.ffwd`"
+
+msgid "`2`, `4`, `8`, `16`"
+msgstr "`2`, `4`, `8`, `16`"
+
+msgid "Fast forward, times faster"
+msgstr "Прискорення, у скільки разів"
+
+msgid "`time.ffwd.hold`"
+msgstr "`time.ffwd.hold`"
+
+msgid "How the Fast forward key works"
+msgstr "Як працює клавіша Fast Forward"
+
+msgid "`time.fast.hold`"
+msgstr "`time.fast.hold`"
+
+msgid "How Fast mode's key works"
+msgstr "Як працює клавіша Fast Mode"
+
+msgid "`time.fast.picture`"
+msgstr "`time.fast.picture`"
+
+msgid "`raster`, `whole`"
+msgstr "`raster`, `whole`"
+
+msgid "Picture in Fast mode"
+msgstr "Зображення у швидкому режимі"
+
+msgid "`time.fast.fps`"
+msgstr "`time.fast.fps`"
+
+msgid "1-100"
+msgstr "1-100"
+
+msgid "Frames a second shown in Fast mode"
+msgstr "Скільки кадрів на секунду показувати у швидкому режимі"
+
+msgid "`time.rewind`"
+msgstr "`time.rewind`"
+
+msgid "Allow rewind"
+msgstr "Дозволяти відкат"
+
+msgid "`time.rewind.step`"
+msgstr "`time.rewind.step`"
+
+msgid "1-50"
+msgstr "1-50"
+
+msgid "Frames between rewind points"
+msgstr "Кількість кадрів між точками відкату"
+
+msgid "`time.rewind.secs`"
+msgstr "`time.rewind.secs`"
+
+msgid "5-300"
+msgstr "5-300"
+
+msgid "Seconds kept for rewind"
+msgstr "Скільки секунд зберігати для відкату"
+
+msgid "Windows"
+msgstr "Вікна"
+
+msgid "`window.menubar`"
+msgstr "`window.menubar`"
+
+msgid "Menu bar"
+msgstr "Menu bar"
+
+msgid "`window.toolbar`"
+msgstr "`window.toolbar`"
+
+msgid "Toolbar"
+msgstr "Toolbar"
+
+msgid "`window.toolbar.icons`"
+msgstr "`window.toolbar.icons`"
+
+msgid "`auto`, `16`, `24`"
+msgstr "`auto`, `16`, `24`"
+
+msgid "Toolbar icon size"
+msgstr "Розмір значків панелі інструментів"
+
+msgid "`window.toolbar.locked`"
+msgstr "`window.toolbar.locked`"
+
+msgid "Toolbar buttons stay where they are"
+msgstr "Закріплювати кнопки панелі інструментів на місцях"
+
+msgid "`window.statusbar`"
+msgstr "`window.statusbar`"
+
+msgid "Status bar"
+msgstr "Status bar"
+
+msgid "`window.ontop`"
+msgstr "`window.ontop`"
+
+msgid "Always on top"
+msgstr "Always on top"
+
+msgid "`window.borderless`"
+msgstr "`window.borderless`"
+
+msgid "Borderless window"
+msgstr "Вікно без рамки"
+
+msgid "`window.pointer.hide`"
+msgstr "`window.pointer.hide`"
+
+msgid "Auto-hide the pointer"
+msgstr "Ховати нерухомий вказівник миші"
+
+msgid "`window.style`"
+msgstr "`window.style`"
+
+msgid "a style, or `system`"
+msgstr "стиль або `system`"
+
+msgid "Style of the windows"
+msgstr "Стиль вікон"
+
+msgid "Signs over the picture"
+msgstr "Знаки поверх зображення"
+
+msgid "`osd.show`"
+msgstr "`osd.show`"
+
+msgid "Indicators and OSD, all at once"
+msgstr "Усі індикатори й повідомлення поверх зображення разом"
+
+msgid "`osd.icons`"
+msgstr "`osd.icons`"
+
+msgid "Size of the signs"
+msgstr "Розмір знаків"
+
+msgid "`osd.mouse`"
+msgstr "`osd.mouse`"
+
+msgid "Mouse sign"
+msgstr "Знак миші"
+
+msgid "`osd.joystick`"
+msgstr "`osd.joystick`"
+
+msgid "Joystick sign"
+msgstr "Знак джойстика"
+
+msgid "`osd.keys`"
+msgstr "`osd.keys`"
+
+msgid "Keyboard scan sign"
+msgstr "Знак опитування клавіатури"
+
+msgid "`osd.tape`"
+msgstr "`osd.tape`"
+
+msgid "Tape sign"
+msgstr "Знак стрічки"
+
+msgid "`osd.disk`"
+msgstr "`osd.disk`"
+
+msgid "Disk sign"
+msgstr "Знак диска"
+
+msgid "`osd.messages`"
+msgstr "`osd.messages`"
+
+msgid "Messages over the picture"
+msgstr "Повідомлення поверх зображення"
+
+msgid "`osd.font`"
+msgstr "`osd.font`"
+
+msgid "Font over the picture, as name,size,bold, or default"
+msgstr "Шрифт поверх зображення у вигляді name,size,bold або default"
+
+msgid "`osd.fps`"
+msgstr "`osd.fps`"
+
+msgid "FPS sign"
+msgstr "Індикатор FPS"
+
+msgid "`osd.halt`"
+msgstr "`osd.halt`"
+
+msgid "HALT sign"
+msgstr "Індикатор HALT"
+
+msgid "`osd.clock`"
+msgstr "`osd.clock`"
+
+msgid "CPU clock sign"
+msgstr "Індикатор частоти процесора"
+
+msgid "`osd.fade`"
+msgstr "`osd.fade`"
+
+msgid "Signs and messages fade away"
+msgstr "Знаки й повідомлення поступово згасають"
+
+msgid "`osd.snownotice`"
+msgstr "`osd.snownotice`"
+
+msgid "Say when a game snows"
+msgstr "Повідомляти, коли в грі йде сніг"
+
+msgid "`osd.input`"
+msgstr "`osd.input`"
+
+msgid "Input overlay"
+msgstr "Індикація введення"
+
+msgid "`osd.input.keys`"
+msgstr "`osd.input.keys`"
+
+msgid "Keyboard in the input overlay"
+msgstr "Клавіатура в індикації введення"
+
+msgid "`osd.input.joystick`"
+msgstr "`osd.input.joystick`"
+
+msgid "Joystick in the input overlay"
+msgstr "Джойстик в індикації введення"
+
+msgid "`osd.input.mouse`"
+msgstr "`osd.input.mouse`"
+
+msgid "Mouse in the input overlay"
+msgstr "Миша в індикації введення"
+
+msgid "`osd.input.source`"
+msgstr "`osd.input.source`"
+
+msgid "`auto`, `reads`, `host`"
+msgstr "`auto`, `reads`, `host`"
+
+msgid "Input overlay shows the machine's reads, or your keys"
+msgstr "Що показує індикація введення: те, що читає машина, чи ваші натискання"
+
+msgid "`osd.input.pos`"
+msgstr "`osd.input.pos`"
+
+msgid "`bottom-left`, `bottom`, `bottom-right`, `top-left`, `top`, `top-right`"
+msgstr "`bottom-left`, `bottom`, `bottom-right`, `top-left`, `top`, `top-right`"
+
+msgid "Input overlay's place"
+msgstr "Місце індикації введення"
+
+msgid "`osd.input.size`"
+msgstr "`osd.input.size`"
+
+msgid "20-90"
+msgstr "20-90"
+
+#, python-format
+msgid "Input overlay's size, % of the picture"
+msgstr "Розмір індикації введення, % від зображення"
+
+msgid "`osd.input.opacity`"
+msgstr "`osd.input.opacity`"
+
+msgid "20-100"
+msgstr "20-100"
+
+msgid "Input overlay's opacity, %"
+msgstr "Непрозорість індикації введення, %"
+
+msgid "`watches.osd`"
+msgstr "`watches.osd`"
+
+msgid "Watches over the picture"
+msgstr "Спостереження поверх зображення"
+
+msgid "Screenshots"
+msgstr "Скриншоти"
+
+msgid "Only"
+msgstr "Лише"
+
+msgid "`shot.dir`"
+msgstr "`shot.dir`"
+
+msgid "Folder for screenshots"
+msgstr "Папка для скриншотів"
+
+msgid "this computer"
+msgstr "цей комп'ютер"
+
+msgid "`shot.format`"
+msgstr "`shot.format`"
+
+msgid "`bmp`, `hobeta`, `jpg`, `png`, `scr`"
+msgstr "`bmp`, `hobeta`, `jpg`, `png`, `scr`"
+
+msgid "Screenshot format"
+msgstr "Формат скриншотів"
+
+msgid "`shot.count`"
+msgstr "`shot.count`"
+
+msgid "0-99"
+msgstr "0-99"
+
+msgid "Screenshots in a series"
+msgstr "Кількість скриншотів у серії"
+
+msgid "`shot.interval`"
+msgstr "`shot.interval`"
+
+msgid "Frames between a series' shots"
+msgstr "Кількість кадрів між скриншотами серії"
+
+msgid "`shot.noborder`"
+msgstr "`shot.noborder`"
+
+msgid "Shots without the border"
+msgstr "Скриншоти без бордюру"
+
+msgid "`shot.source`"
+msgstr "`shot.source`"
+
+msgid "`picture`, `screen`"
+msgstr "`picture`, `screen`"
+
+msgid "The machine's picture, or the screen as shown"
+msgstr "Зображення машини або екран таким, яким його показано"
+
+msgid "`shot.scale`"
+msgstr "`shot.scale`"
+
+msgid "1-4"
+msgstr "1-4"
+
+msgid "Scale of the machine's picture"
+msgstr "Масштаб зображення машини"
+
+msgid "`shot.name`"
+msgstr "`shot.name`"
+
+msgid "Screenshot file name"
+msgstr "Ім'я файлу скриншота"
+
+msgid "Video recording"
+msgstr "Запис відео"
+
+msgid "`rec.ffmpeg`"
+msgstr "`rec.ffmpeg`"
+
+msgid "Path to FFmpeg"
+msgstr "Шлях до FFmpeg"
+
+msgid "`rec.dir`"
+msgstr "`rec.dir`"
+
+msgid "Folder for videos"
+msgstr "Папка для відео"
+
+msgid "`rec.source`"
+msgstr "`rec.source`"
+
+msgid "`rec.scale`"
+msgstr "`rec.scale`"
+
+msgid "1-8"
+msgstr "1-8"
+
+msgid "`rec.fps`"
+msgstr "`rec.fps`"
+
+msgid "`machine`, `50`, `60`, `nominal`"
+msgstr "`machine`, `50`, `60`, `nominal`"
+
+msgid "Frame rate of videos"
+msgstr "Частота кадрів відео"
+
+msgid "`rec.container`"
+msgstr "`rec.container`"
+
+msgid "`mp4`, `mkv`"
+msgstr "`mp4`, `mkv`"
+
+msgid "Video file format"
+msgstr "Формат файлу відео"
+
+msgid "`rec.codec`"
+msgstr "`rec.codec`"
+
+msgid ""
+"`h264`, `h265`, `ffv1`, `h264_nvenc`, `h265_nvenc`, `h264_amf`, "
+"`h265_amf`, `h264_qsv`, `h265_qsv`, `av1`, `av1_nvenc`, `av1_amf`, "
+"`av1_qsv`"
+msgstr ""
+"`h264`, `h265`, `ffv1`, `h264_nvenc`, `h265_nvenc`, `h264_amf`, "
+"`h265_amf`, `h264_qsv`, `h265_qsv`, `av1`, `av1_nvenc`, `av1_amf`, "
+"`av1_qsv`"
+
+msgid "Video codec"
+msgstr "Відеокодек"
+
+msgid "`rec.chroma`"
+msgstr "`rec.chroma`"
+
+msgid "`auto`, `420`, `444`"
+msgstr "`auto`, `420`, `444`"
+
+msgid "Color subsampling"
+msgstr "Кольорова субдискретизація"
+
+msgid "`rec.crf`"
+msgstr "`rec.crf`"
+
+msgid "0-51"
+msgstr "0-51"
+
+msgid "Quality, lower is better"
+msgstr "Якість: що менше число, то краща"
+
+msgid "`rec.preset`"
+msgstr "`rec.preset`"
+
+msgid "`ultrafast`, `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`"
+msgstr "`ultrafast`, `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`"
+
+msgid "Encoder speed"
+msgstr "Швидкість кодувальника"
+
+msgid "`rec.fps60`"
+msgstr "`rec.fps60`"
+
+msgid "Play 50 FPS machines at 60"
+msgstr "Доводити відео машин із 50 FPS до 60 FPS"
+
+msgid "`rec.keeppitch`"
+msgstr "`rec.keeppitch`"
+
+msgid "Keep the sound's pitch in videos at 60 FPS"
+msgstr "Зберігати висоту звуку у відео з 60 FPS"
+
+msgid "`rec.autostart`"
+msgstr "`rec.autostart`"
+
+msgid "Start recording by itself"
+msgstr "Починати запис автоматично"
+
+msgid "`rec.autostart.at`"
+msgstr "`rec.autostart.at`"
+
+msgid "Where recording starts by itself"
+msgstr "Де запис починається автоматично"
+
+msgid "`rec.autostop`"
+msgstr "`rec.autostop`"
+
+msgid "Stop recording by itself"
+msgstr "Зупиняти запис автоматично"
+
+msgid "`rec.autostop.at`"
+msgstr "`rec.autostop.at`"
+
+msgid "Where recording stops by itself"
+msgstr "Де запис зупиняється автоматично"
+
+msgid "`rec.name`"
+msgstr "`rec.name`"
+
+msgid "Video file name"
+msgstr "Ім'я файлу відео"
+
+msgid "`rec.audio`"
+msgstr "`rec.audio`"
+
+msgid "`aac`, `opus`, `auto`"
+msgstr "`aac`, `opus`, `auto`"
+
+msgid "Sound codec"
+msgstr "Аудіокодек"
+
+msgid "`rec.abitrate`"
+msgstr "`rec.abitrate`"
+
+msgid "64-512"
+msgstr "64-512"
+
+msgid "Sound bitrate, kbps"
+msgstr "Бітрейт звуку, кбіт/с"
+
+msgid "`rec.extra`"
+msgstr "`rec.extra`"
+
+msgid "More FFmpeg options"
+msgstr "Додаткові параметри FFmpeg"
+
+msgid "`rec.override.video`"
+msgstr "`rec.override.video`"
+
+msgid "FFmpeg options in place of the video ones"
+msgstr "Параметри FFmpeg замість параметрів відео"
+
+msgid "`rec.override.sound`"
+msgstr "`rec.override.sound`"
+
+msgid "FFmpeg options in place of the sound ones"
+msgstr "Параметри FFmpeg замість параметрів звуку"
+
+msgid "Sound"
+msgstr "Звук"
+
+msgid "`sound.enabled`"
+msgstr "`sound.enabled`"
+
+msgid "`sound.volume`"
+msgstr "`sound.volume`"
+
+msgid "Master volume, %"
+msgstr "Загальна гучність, %"
+
+msgid "`sound.mute`"
+msgstr "`sound.mute`"
+
+msgid "`sound.volume.beep`"
+msgstr "`sound.volume.beep`"
+
+msgid "0-200"
+msgstr "0-200"
+
+msgid "Beeper volume, %"
+msgstr "Гучність біпера, %"
+
+msgid "`sound.mute.beep`"
+msgstr "`sound.mute.beep`"
+
+msgid "Mute Beeper"
+msgstr "Вимикати звук біпера"
+
+msgid "`sound.volume.tape`"
+msgstr "`sound.volume.tape`"
+
+msgid "Tape volume, %"
+msgstr "Гучність стрічки, %"
+
+msgid "`sound.mute.tape`"
+msgstr "`sound.mute.tape`"
+
+msgid "Mute Tape"
+msgstr "Вимикати звук стрічки"
+
+msgid "`sound.volume.ay`"
+msgstr "`sound.volume.ay`"
+
+msgid "PSG volume, %"
+msgstr "Гучність PSG, %"
+
+msgid "`sound.mute.ay`"
+msgstr "`sound.mute.ay`"
+
+msgid "Mute PSG"
+msgstr "Вимикати звук PSG"
+
+msgid "`sound.volume.gs`"
+msgstr "`sound.volume.gs`"
+
+msgid "General Sound volume, %"
+msgstr "Гучність General Sound, %"
+
+msgid "`sound.mute.gs`"
+msgstr "`sound.mute.gs`"
+
+msgid "Mute General Sound"
+msgstr "Вимикати звук General Sound"
+
+msgid "`sound.volume.sdrv`"
+msgstr "`sound.volume.sdrv`"
+
+msgid "DAC volume, %"
+msgstr "Гучність ЦАП, %"
+
+msgid "`sound.mute.sdrv`"
+msgstr "`sound.mute.sdrv`"
+
+msgid "Mute DAC"
+msgstr "Вимикати звук ЦАП"
+
+msgid "`sound.volume.saa`"
+msgstr "`sound.volume.saa`"
+
+msgid "SAA1099 volume, %"
+msgstr "Гучність SAA1099, %"
+
+msgid "`sound.mute.saa`"
+msgstr "`sound.mute.saa`"
+
+msgid "Mute SAA1099"
+msgstr "Вимикати звук SAA1099"
+
+msgid "`sound.lowcut`"
+msgstr "`sound.lowcut`"
+
+msgid "Low cut (DC)"
+msgstr "Low cut (DC)"
+
+msgid "`sound.highcut`"
+msgstr "`sound.highcut`"
+
+msgid "High cut (anti-alias)"
+msgstr "High cut (anti-alias)"
+
+msgid "`sound.board`"
+msgstr "`sound.board`"
+
+msgid ""
+"`machine`, `off`, `speaker`, `tv`, `plus3`, `evo`, `scorpion`, `atm`, "
+"`piezo`, `lp5k`"
+msgstr ""
+"`machine`, `off`, `speaker`, `tv`, `plus3`, `evo`, `scorpion`, `atm`, "
+"`piezo`, `lp5k`"
+
+msgid "Board filter"
+msgstr "Board filter"
+
+msgid "`sound.psg.layout`"
+msgstr "`sound.psg.layout`"
+
+msgid "`machine`, `mono`, `abc`, `acb`, `bac`, `bca`, `cab`, `cba`"
+msgstr "`machine`, `mono`, `abc`, `acb`, `bac`, `bca`, `cab`, `cba`"
+
+msgid "PSG stereo layout"
+msgstr "Розташування каналів PSG у стерео"
+
+msgid "`sound.separation`"
+msgstr "`sound.separation`"
+
+msgid "Stereo width, %"
+msgstr "Ширина стерео, %"
+
+msgid "`sound.output`"
+msgstr "`sound.output`"
+
+msgid "`NULL`, `SDL`"
+msgstr "`NULL`, `SDL`"
+
+msgid "Sound output"
+msgstr "Виведення звуку"
+
+msgid "`sound.rate`"
+msgstr "`sound.rate`"
+
+msgid "`48000`, `44100`"
+msgstr "`48000`, `44100`"
+
+msgid "Sample rate, Hz"
+msgstr "Частота дискретизації, Гц"
+
+msgid "`sound.rate.auto`"
+msgstr "`sound.rate.auto`"
+
+msgid "Use the device's sample rate"
+msgstr "Брати частоту дискретизації звукового пристрою"
+
+msgid "`sound.latency`"
+msgstr "`sound.latency`"
+
+msgid "10-150"
+msgstr "10-150"
+
+msgid "Sound buffer, ms"
+msgstr "Буфер звуку, мс"
+
+msgid "`sound.latency.auto`"
+msgstr "`sound.latency.auto`"
+
+msgid "Adjust the latency automatically"
+msgstr "Підбирати затримку автоматично"
+
+msgid "`sound.drive`"
+msgstr "`sound.drive`"
+
+msgid "Drive sound"
+msgstr "Звук дисководів"
+
+msgid "`sound.drive.volume`"
+msgstr "`sound.drive.volume`"
+
+msgid "Drive sound volume, %"
+msgstr "Гучність звуку дисководів, %"
+
+msgid "`sound.drive.pack.5.25`"
+msgstr "`sound.drive.pack.5.25`"
+
+msgid "`fdd35`, `fdd525`"
+msgstr "`fdd35`, `fdd525`"
+
+msgid "Sound set for 5.25\" drives, or a folder of sounds"
+msgstr "Набір звуків для 5,25-дюймових дисководів або папка зі звуками"
+
+msgid "`sound.drive.pack.3.5`"
+msgstr "`sound.drive.pack.3.5`"
+
+msgid "Sound set for 3.5\" drives, or a folder of sounds"
+msgstr "Набір звуків для 3,5-дюймових дисководів або папка зі звуками"
+
+msgid "`sound.gs.reset`"
+msgstr "`sound.gs.reset`"
+
+msgid "Reset General Sound with the machine"
+msgstr "Скидати General Sound разом із машиною"
+
+msgid "host"
+msgstr "хост"
+
+msgid "`sound.gs.stereo`"
+msgstr "`sound.gs.stereo`"
+
+msgid "General Sound in stereo"
+msgstr "General Sound у стерео"
+
+msgid "`sound.gs.neogs.rom`"
+msgstr "`sound.gs.neogs.rom`"
+
+msgid "NeoGS ROM file"
+msgstr "Файл ПЗП NeoGS"
+
+msgid "host, this computer"
+msgstr "хост, цей комп'ютер"
+
+msgid "Tapes"
+msgstr "Стрічки"
+
+msgid "`tape.speed`"
+msgstr "`tape.speed`"
+
+msgid "95-105"
+msgstr "95-105"
+
+msgid "Tape speed, %"
+msgstr "Швидкість стрічки, %"
+
+msgid "`tape.autoplay`"
+msgstr "`tape.autoplay`"
+
+msgid "Auto play and stop"
+msgstr "Автоматичний запуск і зупинка стрічки"
+
+msgid "`tape.fast`"
+msgstr "`tape.fast`"
+
+msgid "Fast loading"
+msgstr "Fast loading"
+
+msgid "`tape.flash`"
+msgstr "`tape.flash`"
+
+msgid "Load standard blocks at once"
+msgstr "Завантажувати стандартні блоки миттєво"
+
+msgid "`tape.edge`"
+msgstr "`tape.edge`"
+
+msgid "Speed up turbo loaders"
+msgstr "Прискорювати турбозавантажувачі"
+
+msgid "`tape.rewind`"
+msgstr "`tape.rewind`"
+
+msgid "Play starts a finished tape again"
+msgstr "Play запускає стрічку, що закінчилася, з початку"
+
+msgid "`tape.rewind.set`"
+msgstr "`tape.rewind.set`"
+
+msgid "Play continues a finished tape with the next one of its set"
+msgstr "Play після стрічки, що закінчилася, запускає наступну з її комплекту"
+
+msgid "`tape.export.rate`"
+msgstr "`tape.export.rate`"
+
+msgid "`0`, `44100`, `48000`, `96000`, `192000`"
+msgstr "`0`, `44100`, `48000`, `96000`, `192000`"
+
+msgid "WAV export's sample rate, 0 is auto"
+msgstr "Частота дискретизації для експорту у WAV, 0 — автоматично"
+
+msgid "`tape.export.bits`"
+msgstr "`tape.export.bits`"
+
+msgid "`16`, `8`"
+msgstr "`16`, `8`"
+
+msgid "WAV export's bits"
+msgstr "Розрядність для експорту у WAV, біт"
+
+msgid "`tape.export.level`"
+msgstr "`tape.export.level`"
+
+msgid "WAV export's level, %"
+msgstr "Рівень для експорту у WAV, %"
+
+msgid "`tape.export.lead`"
+msgstr "`tape.export.lead`"
+
+msgid "0-10000"
+msgstr "0-10000"
+
+msgid "Silence before the WAV export's sound, ms"
+msgstr "Тиша перед звуком під час експорту у WAV, мс"
+
+msgid "`tape.export.tail`"
+msgstr "`tape.export.tail`"
+
+msgid "Silence after the WAV export's sound, ms"
+msgstr "Тиша після звуку під час експорту у WAV, мс"
+
+msgid "Disks"
+msgstr "Диски"
+
+msgid "`disk.fast`"
+msgstr "`disk.fast`"
+
+msgid "Fast disk access"
+msgstr "Швидкий доступ до диска"
+
+msgid "`disk.interleave`"
+msgstr "`disk.interleave`"
+
+msgid "Sector interleave of new TR-DOS disks"
+msgstr "Чергування секторів на нових дисках TR-DOS"
+
+msgid "`disk.boot`"
+msgstr "`disk.boot`"
+
+msgid "`off`, `file`, `menu`"
+msgstr "`off`, `file`, `menu`"
+
+msgid "What a TR-DOS disk with no boot file starts"
+msgstr "Що запускається з диска TR-DOS без файлу boot"
+
+msgid "`disk.boot.file`"
+msgstr "`disk.boot.file`"
+
+msgid "Boot file, or empty for boot.$B in the config folder"
+msgstr "Файл boot; порожнє значення — boot.$B у папці налаштувань"
+
+msgid "`disk.boot.color`"
+msgstr "`disk.boot.color`"
+
+msgid "Color of the TR-DOS file menu, as #rrggbb"
+msgstr "Колір меню файлів TR-DOS у вигляді #rrggbb"
+
+msgid "Disk and tape files"
+msgstr "Файли дисків і стрічок"
+
+msgid "`media.autosave`"
+msgstr "`media.autosave`"
+
+msgid "Save changed disks and tapes automatically"
+msgstr "Зберігати змінені диски й стрічки автоматично"
+
+msgid "`library.source`"
+msgstr "`library.source`"
+
+msgid "`zxdb`, `zxart`"
+msgstr "`zxdb`, `zxart`"
+
+msgid "Where the Online Library searches"
+msgstr "Де шукає Online Library"
+
+msgid "`library.screens`"
+msgstr "`library.screens`"
+
+msgid "Screens in the Online Library"
+msgstr "Екрани програм в Online Library"
+
+msgid "Slide show"
+msgstr "Слайд-шоу"
+
+msgid "`slideshow.rating`"
+msgstr "`slideshow.rating`"
+
+msgid "1-5"
+msgstr "1-5"
+
+msgid "Lowest rating of the Slide Show's pictures"
+msgstr "Найнижча оцінка зображень слайд-шоу"
+
+msgid "`slideshow.from`"
+msgstr "`slideshow.from`"
+
+msgid "0-2100"
+msgstr "0-2100"
+
+msgid "First year of the Slide Show's pictures, 0 for any"
+msgstr "Перший рік зображень слайд-шоу, 0 — будь-який"
+
+msgid "`slideshow.to`"
+msgstr "`slideshow.to`"
+
+msgid "Last year of the Slide Show's pictures, 0 for any"
+msgstr "Останній рік зображень слайд-шоу, 0 — будь-який"
+
+msgid "`slideshow.seconds`"
+msgstr "`slideshow.seconds`"
+
+msgid "2-3600"
+msgstr "2-3600"
+
+msgid "Seconds each picture of the Slide Show stays"
+msgstr "Скільки секунд показувати кожне зображення слайд-шоу"
+
+msgid "`slideshow.names`"
+msgstr "`slideshow.names`"
+
+msgid "Names in the Slide Show"
+msgstr "Назви в слайд-шоу"
+
+msgid "`slideshow.order`"
+msgstr "`slideshow.order`"
+
+msgid "`random`, `best`, `year`"
+msgstr "`random`, `best`, `year`"
+
+msgid "Which picture of the Slide Show is next"
+msgstr "Яке зображення слайд-шоу наступне"
+
+msgid "`slideshow.music`"
+msgstr "`slideshow.music`"
+
+msgid "`off`, `best`, `scene`, `games`, `ay`, `beeper`, `exotic`"
+msgstr "`off`, `best`, `scene`, `games`, `ay`, `beeper`, `exotic`"
+
+msgid "Music of the Slide Show"
+msgstr "Музика слайд-шоу"
+
+msgid "`cheats.offer`"
+msgstr "`cheats.offer`"
+
+msgid "Offer cheats for the games Xpeccy+ knows"
+msgstr "Пропонувати чити для ігор, які знає Xpeccy+"
+
+msgid "Folders used as disks"
+msgstr "Папки як диски"
+
+msgid "`folder.write`"
+msgstr "`folder.write`"
+
+msgid "Write to folders used as disks"
+msgstr "Записувати в папки, що використовуються як диски"
+
+msgid "`folder.trash`"
+msgstr "`folder.trash`"
+
+msgid "Move files deleted from folder disks to the trash"
+msgstr "Переміщувати файли, видалені з дисків-папок, у кошик"
+
+msgid "Saves"
+msgstr "Збереження"
+
+msgid "`saves.pergame`"
+msgstr "`saves.pergame`"
+
+msgid "Keep saves in a folder for each game"
+msgstr "Складати збереження кожної гри в окрему папку"
+
+msgid "`saves.quick.keep`"
+msgstr "`saves.quick.keep`"
+
+msgid "1-99"
+msgstr "1-99"
+
+msgid "Quick saves kept"
+msgstr "Скільки швидких збережень зберігати"
+
+msgid "`saves.media`"
+msgstr "`saves.media`"
+
+msgid "`links`, `carry`"
+msgstr "`links`, `carry`"
+
+msgid "Keep tapes and disks inside saves, or only link them"
+msgstr "Вкладати стрічки й диски у збереження чи лише посилатися на них"
+
+msgid "`saves.snapshot.media`"
+msgstr "`saves.snapshot.media`"
+
+msgid "`ask`, `carry`, `links`"
+msgstr "`ask`, `carry`, `links`"
+
+msgid "Keep tapes and disks inside snapshots, or only link them"
+msgstr "Вкладати стрічки й диски у снапшоти чи лише посилатися на них"
+
+msgid "`saves.snapshot.load`"
+msgstr "`saves.snapshot.load`"
+
+msgid "Open a snapshot's tape and disks"
+msgstr "Відкривати стрічку й диски снапшота"
+
+msgid "`saves.exit`"
+msgstr "`saves.exit`"
+
+msgid "Save on exit"
+msgstr "Зберігати під час виходу"
+
+msgid "`saves.exit.keep`"
+msgstr "`saves.exit.keep`"
+
+msgid "Saves on exit kept"
+msgstr "Скільки автозбережень під час виходу зберігати"
+
+msgid "`saves.auto`"
+msgstr "`saves.auto`"
+
+msgid "Save every few minutes"
+msgstr "Зберігати кожні кілька хвилин"
+
+msgid "`saves.auto.minutes`"
+msgstr "`saves.auto.minutes`"
+
+msgid "1-60"
+msgstr "1-60"
+
+msgid "Minutes between autosaves"
+msgstr "Кількість хвилин між автозбереженнями"
+
+msgid "`saves.auto.keep`"
+msgstr "`saves.auto.keep`"
+
+msgid "Autosaves kept"
+msgstr "Скільки автозбережень зберігати"
+
+msgid "`saves.folder`"
+msgstr "`saves.folder`"
+
+msgid "Folder for saves, \"\" for the default one"
+msgstr "Папка для збережень, \"\" — папка за замовчуванням"
+
+msgid "`saves.clean`"
+msgstr "`saves.clean`"
+
+msgid "Delete old saves at start"
+msgstr "Видаляти старі збереження під час запуску"
+
+msgid "`saves.clean.days`"
+msgstr "`saves.clean.days`"
+
+msgid "1-999"
+msgstr "1-999"
+
+msgid "Days after which a save is old"
+msgstr "Через скільки днів збереження вважається старим"
+
+msgid "`saves.keep.one`"
+msgstr "`saves.keep.one`"
+
+msgid "Always keep a game's newest save"
+msgstr "Завжди лишати найновіше збереження гри"
+
+msgid "Keyboard, mouse and gamepads"
+msgstr "Клавіатура, миша й геймпади"
+
+msgid "`input.mouse.swap`"
+msgstr "`input.mouse.swap`"
+
+msgid "Swap mouse buttons"
+msgstr "Міняти кнопки миші місцями"
+
+msgid "`input.mouse.sensitivity`"
+msgstr "`input.mouse.sensitivity`"
+
+msgid "0.1-1.9"
+msgstr "0.1-1.9"
+
+msgid "Mouse sensitivity"
+msgstr "Чутливість миші"
+
+msgid "`input.keymap`"
+msgstr "`input.keymap`"
+
+msgid "a layout, or `machine`"
+msgstr "карта клавіш або `machine`"
+
+msgid "Keyboard layout"
+msgstr "Карта клавіш"
+
+msgid "`input.keyboard.typing`"
+msgstr "`input.keyboard.typing`"
+
+msgid "Keys type the symbols printed on them"
+msgstr "Клавіші вводять надруковані на них символи"
+
+msgid "`input.keyboard.basic`"
+msgstr "`input.keyboard.basic`"
+
+msgid "48 BASIC is typed letter by letter"
+msgstr "Набирати 48 BASIC літера за літерою"
+
+msgid "`input.keyboard.ghosting`"
+msgstr "`input.keyboard.ghosting`"
+
+msgid "`off`, `solo`, `machine`"
+msgstr "`off`, `solo`, `machine`"
+
+msgid "Keyboard ghosting"
+msgstr "Фантомні натискання клавіатури"
+
+msgid "`input.gamepad.deadzone`"
+msgstr "`input.gamepad.deadzone`"
+
+msgid "Gamepad 1 dead zone, %"
+msgstr "Мертва зона геймпада гравця 1, %"
+
+msgid "`input.gamepad.layout`"
+msgstr "`input.gamepad.layout`"
+
+msgid "`xbox`, `six`"
+msgstr "`xbox`, `six`"
+
+msgid "Gamepad 1 is an Xbox or a six-button pad"
+msgstr "Геймпад гравця 1 — Xbox чи шестикнопковий"
+
+msgid "`input.gamepad.deadzone2`"
+msgstr "`input.gamepad.deadzone2`"
+
+msgid "Gamepad 2 dead zone, %"
+msgstr "Мертва зона геймпада гравця 2, %"
+
+msgid "`input.gamepad.layout2`"
+msgstr "`input.gamepad.layout2`"
+
+msgid "Gamepad 2 is an Xbox or a six-button pad"
+msgstr "Геймпад гравця 2 — Xbox чи шестикнопковий"
+
+msgid "`input.gamepad.files`"
+msgstr "`input.gamepad.files`"
+
+msgid "Use the gamepad files that come with games"
+msgstr "Використовувати файли геймпада, які додаються до ігор"
+
+msgid "Virtual keyboard"
+msgstr "Віртуальна клавіатура"
+
+msgid "`keywin.dock`"
+msgstr "`keywin.dock`"
+
+msgid "Virtual keyboard under the window"
+msgstr "Віртуальна клавіатура під вікном"
+
+msgid "`keywin.skin`"
+msgstr "`keywin.skin`"
+
+msgid "a skin"
+msgstr "скін"
+
+msgid "Virtual keyboard skin"
+msgstr "Скін віртуальної клавіатури"
+
+msgid "`keywin.plain`"
+msgstr "`keywin.plain`"
+
+msgid "`black`, `white`, `magenta`, `washed`"
+msgstr "`black`, `white`, `magenta`, `washed`"
+
+msgid "Skin color when the skin goes by machine"
+msgstr "Колір скіна, коли скін вибирається за машиною"
+
+msgid "`keywin.bymachine`"
+msgstr "`keywin.bymachine`"
+
+msgid "Choose the skin by machine"
+msgstr "Вибирати скін за машиною"
+
+msgid "`keywin.hover`"
+msgstr "`keywin.hover`"
+
+msgid "Highlight the key under the pointer"
+msgstr "Підсвічувати клавішу під вказівником"
+
+msgid "`debugger.data.rows`"
+msgstr "`debugger.data.rows`"
+
+msgid "1-16"
+msgstr "1-16"
+
+msgid "Bytes in a DB line"
+msgstr "Кількість байтів у рядку DB"
+
+msgid "`debugger.data.words`"
+msgstr "`debugger.data.words`"
+
+msgid "Words in a DW line"
+msgstr "Кількість слів у рядку DW"
+
+msgid "`debugger.data.text`"
+msgstr "`debugger.data.text`"
+
+msgid "1-128"
+msgstr "1-128"
+
+msgid "Characters in a text line"
+msgstr "Кількість символів у рядку тексту"
+
+msgid "`debugger.stack.offset`"
+msgstr "`debugger.stack.offset`"
+
+msgid "-16-16"
+msgstr "-16-16"
+
+msgid "First offset in the stack panel, even"
+msgstr "Перше зміщення на панелі стека, парне"
+
+msgid "`debugger.labels.image`"
+msgstr "`debugger.labels.image`"
+
+msgid "Load an image's labels with it"
+msgstr "Завантажувати разом з образом його мітки"
+
+msgid "`debugger.labels.rom`"
+msgstr "`debugger.labels.rom`"
+
+msgid "Names of ROM routines"
+msgstr "Назви процедур ПЗП"
+
+msgid "`debugger.labels.sysvars`"
+msgstr "`debugger.labels.sysvars`"
+
+msgid "Names of system variables"
+msgstr "Назви системних змінних"
+
+msgid "`debugger.session.machine`"
+msgstr "`debugger.session.machine`"
+
+msgid "Save the machine in a session"
+msgstr "Зберігати в сеансі машину"
+
+msgid "`debugger.session.images`"
+msgstr "`debugger.session.images`"
+
+msgid "Save the tape and disks in a session"
+msgstr "Зберігати в сеансі стрічку й диски"
+
+msgid "`debugger.numbers`"
+msgstr "`debugger.numbers`"
+
+msgid "`hash`, `dollar`, `suffix`, `decimal`"
+msgstr "`hash`, `dollar`, `suffix`, `decimal`"
+
+msgid "How numbers look: #FFFF, $FFFF, FFFFh or 65535"
+msgstr "Який вигляд мають числа: #FFFF, $FFFF, FFFFh чи 65535"
+
+msgid "`debugger.numbers.tips`"
+msgstr "`debugger.numbers.tips`"
+
+msgid "Tips on numbers"
+msgstr "Підказки до чисел"
+
+msgid "`debugger.show.ports`"
+msgstr "`debugger.show.ports`"
+
+msgid "Ports in the side panel"
+msgstr "Порти на бічній панелі"
+
+msgid "`debugger.show.signals`"
+msgstr "`debugger.show.signals`"
+
+msgid "Signals in the side panel"
+msgstr "Сигнали на бічній панелі"
+
+msgid "`debugger.show.ray`"
+msgstr "`debugger.show.ray`"
+
+msgid "The beam in the side panel"
+msgstr "Промінь на бічній панелі"
+
+msgid "`debugger.show.frame`"
+msgstr "`debugger.show.frame`"
+
+msgid "The frame in the side panel"
+msgstr "Кадр на бічній панелі"
+
+msgid "`debugger.font`"
+msgstr "`debugger.font`"
+
+msgid "Debugger font, as name,size"
+msgstr "Шрифт Debugger у вигляді name,size"
+
+msgid "Application"
+msgstr "Застосунок"
+
+msgid "`app.start`"
+msgstr "`app.start`"
+
+msgid "`last`, `ask`, `this`, `resume`"
+msgstr "`last`, `ask`, `this`, `resume`"
+
+msgid "Machine at start"
+msgstr "Machine at start"
+
+msgid "`app.start.machine`"
+msgstr "`app.start.machine`"
+
+msgid "a machine's name, as `machine` lists them"
+msgstr "назва машини, як її показує `machine`"
+
+msgid "The machine that \"this\" starts"
+msgstr "Машина, яку запускає \"this\""
+
+msgid "`app.autorun`"
+msgstr "`app.autorun`"
+
+msgid "`mount`, `run`, `ask`"
+msgstr "`mount`, `run`, `ask`"
+
+msgid "Mount or run a tape or disk you open"
+msgstr "Вставляти чи запускати відкриті стрічки й диски"
+
+msgid "`app.savepaths`"
+msgstr "`app.savepaths`"
+
+msgid "Remember tapes and disks"
+msgstr "Запам'ятовувати стрічки й диски"
+
+msgid "`app.exit.confirm`"
+msgstr "`app.exit.confirm`"
+
+msgid "Confirm exit"
+msgstr "Confirm exit"
+
+msgid "`app.single`"
+msgstr "`app.single`"
+
+msgid "Allow only one running copy"
+msgstr "Дозволяти лише одну запущену копію"
+
+msgid "`app.pause.inactive`"
+msgstr "`app.pause.inactive`"
+
+msgid "Pause in the background"
+msgstr "Ставити на паузу, коли вікно неактивне"
+
+msgid "`app.pause.menu`"
+msgstr "`app.pause.menu`"
+
+msgid "Pause while a menu is open"
+msgstr "Ставити на паузу, поки відкрито меню"
+
+msgid "`app.pause.resume`"
+msgstr "`app.pause.resume`"
+
+msgid "Any key resumes"
+msgstr "Будь-яка клавіша знімає паузу"
+
+msgid "`app.control`"
+msgstr "`app.control`"
+
+msgid "Control port"
+msgstr "Control port"
+
+msgid "`app.control.port`"
+msgstr "`app.control.port`"
+
+msgid "1-65535"
+msgstr "1-65535"
+
+msgid "Control port's number"
+msgstr "Номер порту керування"
+
+msgid "`app.dezog`"
+msgstr "`app.dezog`"
+
+msgid "DeZog port"
+msgstr "DeZog port"
+
+msgid "`app.dezog.port`"
+msgstr "`app.dezog.port`"
+
+msgid "DeZog port's number"
+msgstr "Номер порту DeZog"
+
+msgid "`app.update.check`"
+msgstr "`app.update.check`"
+
+msgid "`day`, `week`, `never`"
+msgstr "`day`, `week`, `never`"
+
+msgid "Check for updates"
+msgstr "Check for updates"
+
+msgid "`app.update.channel`"
+msgstr "`app.update.channel`"
+
+msgid "`releases`, `development`"
+msgstr "`releases`, `development`"
+
+msgid "Update channel"
+msgstr "Update channel"
+
+msgid "Netplay"
+msgstr "Мережева гра"
+
+msgid "`netplay.server`"
+msgstr "`netplay.server`"
+
+msgid "Lobby address, \"\" for the default one"
+msgstr "Адреса сервера мережевої гри, \"\" — адреса за замовчуванням"
+
+msgid "`netplay.name`"
+msgstr "`netplay.name`"
+
+msgid "Your name"
+msgstr "Ваше ім'я"
+
+msgid "`netplay.session`"
+msgstr "`netplay.session`"
+
+msgid "Session name"
+msgstr "Назва сесії"
+
+msgid "`netplay.relayonly`"
+msgstr "`netplay.relayonly`"
+
+msgid "Hide your address by connecting only through a relay"
+msgstr "Приховувати вашу адресу, з'єднуючись лише через ретранслятор"
+
+msgid "`netplay.guestpause`"
+msgstr "`netplay.guestpause`"
+
+msgid "`no`, `yes`, `ask`"
+msgstr "`no`, `yes`, `ask`"
+
+msgid "Guests may pause"
+msgstr "Гості можуть ставити паузу"
+
+msgid "`netplay.marksshot`"
+msgstr "`netplay.marksshot`"
+
+msgid "Marks in screenshots and video"
+msgstr "Позначки на скриншотах і у відео"
+
+msgid "`netplay.hostatstart`"
+msgstr "`netplay.hostatstart`"
+
+msgid "Host a session at start"
+msgstr "Створювати сесію під час запуску"
+
+msgid "`netplay.admitall`"
+msgstr "`netplay.admitall`"
+
+msgid "Let guests in without asking"
+msgstr "Впускати гостей без запитання"
+
+msgid "`netplay.sessionend`"
+msgstr "`netplay.sessionend`"
+
+msgid "`host`, `mine`"
+msgstr "`host`, `mine`"
+
+msgid "Keep the host's machine after a session, or return to yours"
+msgstr "Залишати після сесії машину хоста чи повертатися до своєї"
+
+msgid "`netplay.guestlost`"
+msgstr "`netplay.guestlost`"
+
+msgid "`go`, `players`, `anyone`"
+msgstr "`go`, `players`, `anyone`"
+
+msgid "Go on or wait when a guest loses the connection"
+msgstr "Продовжувати гру чи чекати, якщо гість утратив з'єднання"
+
+msgid "`netplay.guestlost.wait`"
+msgstr "`netplay.guestlost.wait`"
+
+msgid "`30`, `60`, `300`, `0`"
+msgstr "`30`, `60`, `300`, `0`"
+
+msgid "Seconds to wait for a lost guest, 0 for no limit"
+msgstr "Скільки секунд чекати на гостя, що втратив з'єднання, 0 — без обмеження"
+
+msgid "Event log"
+msgstr "Журнал подій"
+
+msgid "`log.enabled`"
+msgstr "`log.enabled`"
+
+msgid "Write the event log"
+msgstr "Вести журнал подій"
+
+msgid "`log.console`"
+msgstr "`log.console`"
+
+msgid "Write the log to the terminal too"
+msgstr "Виводити журнал ще й у термінал"
+
+msgid "`log.level`"
+msgstr "`log.level`"
+
+msgid "`error`, `warn`, `info`, `debug`, `trace`"
+msgstr "`error`, `warn`, `info`, `debug`, `trace`"
+
+msgid "Log level"
+msgstr "Рівень журналу"
+
+msgid "`log.groups`"
+msgstr "`log.groups`"
+
+msgid "Log levels of groups, as video:debug,net:off"
+msgstr "Рівні журналу для груп у вигляді video:debug,net:off"
+
+msgid "`log.dir`"
+msgstr "`log.dir`"
+
+msgid "Folder for logs, \"\" for the default one"
+msgstr "Папка для журналів, \"\" — папка за замовчуванням"
+
+msgid "commands and settings"
+msgstr "команди й налаштування"
+
+msgid "commands"
+msgstr "команди"
+
+msgid "settings"
+msgstr "налаштування"
+
+msgid "by name"
+msgstr "за іменем"
+
+msgid "exec"
+msgstr "exec"
+
+msgid "--exec"
+msgstr "--exec"
+
+msgid "scripts"
+msgstr "скрипти"
+
