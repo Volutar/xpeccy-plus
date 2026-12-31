@@ -2918,9 +2918,8 @@ std::string getDiskString(Floppy* flp) {
 
 static void mac_set_disk(Floppy* flp, std::string st) {
 	if (st.size() < 4) return;
-	flp->trk80 = (st.substr(0, 2) == "80") ? 1 : 0;
-	flp->doubleSide = (st.substr(2, 1) == "D") ? 1 : 0;
-	flp->protect = (st.substr(3, 1) == "R") ? 1 : 0;
+	flp_user_kind(flp, FLP_80 | FLP_DS | FLP_RO, ((st.substr(0, 2) == "80") ? FLP_80 : 0)
+		| ((st.substr(2, 1) == "D") ? FLP_DS : 0) | ((st.substr(3, 1) == "R") ? FLP_RO : 0));
 	if (flp->path || (st.size() < 5) || !conf.storePaths) return;
 	st = st.substr(5);
 	if (st.size() > 1)

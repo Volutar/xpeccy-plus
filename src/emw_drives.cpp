@@ -284,7 +284,7 @@ void MainWin::fillCardMenu(QMenu* m, int card) {
 	act->setEnabled(!dir || (sdc->vfat && sdc->vfat->writable));
 	connect(act, &QAction::toggled, this, [card](bool on) {
 		if (np_sync_refuse()) return;		// a guest's cards are the host's
-		sdcSetLock(sd_card(conf.zx, card), on ? 1 : 0);
+		np_change(NPV_MEDIA, [card, on]() {sdcSetLock(sd_card(conf.zx, card), on ? 1 : 0);});
 	});
 }
 

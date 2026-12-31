@@ -12,6 +12,8 @@
 //	session	the host's kind and file on every side, the menu as the file; a snapshot from the middle of
 //		a boot's load goes on as the machine it was taken of, and has its checksum
 //	print	what the checksum is made of, on six machines: one number whatever the machine does
+//	drives	a netplay guest's drive and its cards' locks: the host's in a session, the user's own after,
+//		and in a state gone back to
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -26,6 +28,8 @@
 #include "filetypes/filetypes.h"
 #include "trdosboot.h"
 #include "npinput.h"
+#include "sdcard.h"
+#include "xstate.h"
 #include "filetypes/szx.h"
 
 #define MARK	40000		// where the programs POKE
@@ -1095,6 +1099,24 @@ static void drives(void) {
 	check("over with no disk in: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
 	flpDestroy(disk);
 	flpDestroy(flp);
+	// a state from the session, the host's disk in; then the user's own disk and locks
+	Computer* comp = machine();
+	xState* st = xstate_create();
+	flp = comp->dif->flp[1];
+	flp_set_kind(flp, FLP_80 | FLP_DS | FLP_RO);
+	flp_own_keep(flp);
+	flp_set_kind(flp, 0);
+	flp_insert(flp, NULL);
+	flp_own_end(flp);
+	sdcSetLock(comp->sdc, 0);
+	int ok = xstate_save(st, comp);
+	flp_insert(flp, NULL);
+	sdcSetLock(comp->sdc, 1);
+	ok = ok && xstate_go_back(st, comp);
+	check("gone back to a state from then: the drive the user's own", ok && flp->trk80 && flp->doubleSide && flp->protect && (flp->own == FLP_OWN_LIVE));
+	check("...and the card's lock", ok && comp->sdc->lock);
+	xstate_destroy(st);
+	compDestroy(comp);
 }
 
 int main(int ac, char** av) {

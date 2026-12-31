@@ -1334,11 +1334,11 @@ static const struct {
 	{XR_CHIP + (3u << 24), "bits", sum_chip_stale, 0, 0},
 	// the Debugger's flags: a hit, a step, the memory map, what of its breakpoints there is to
 	// look for, the heat map
-	{XR_COMP, "sysflag", NULL, 0, 3},
-	{XR_COMP, "sysflag", NULL, 10, 1},
-	{XR_COMP, "sysflag", NULL, 16, 2},
-	{XR_COMP, "sysflag", NULL, 20, 2},
-	{XR_COMP, "sysflag", NULL, 23, 1},
+	{XR_COMP, "sysflag", NULL, 0, 3},	// flgBRK, flgDBG, flgMAP
+	{XR_COMP, "sysflag", NULL, 10, 1},	// flgIBRK
+	{XR_COMP, "sysflag", NULL, 16, 2},	// flgHEAT, flgCOND
+	{XR_COMP, "sysflag", NULL, 20, 2},	// flgBRKPRE, flgBRKMEM
+	{XR_COMP, "sysflag", NULL, 23, 1},	// flgBRKIO
 	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
 	// the Z80's F, a copy of flags[] made when someone reads AF (the Debugger, on one side)
@@ -2205,7 +2205,9 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 				break;
 			case XR_SDC:
 				if (comp->sdc) {
+					const int lock = comp->sdc->lock;	// the user's, as their card is
 					fld_get(comp->sdc, fld_sdc, p, n);
+					if (!szx_ext_session) comp->sdc->lock = lock;
 					ext_sdc_check(comp->sdc);
 				}
 				break;

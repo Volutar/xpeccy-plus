@@ -240,7 +240,7 @@ parts the guest lacks.
   breakpoints and heat map), so a Debugger on one side moves no sum.
 - `HELLO` (2), guest: `[tag][version][commit][machine][flags][fields 8]`; the tag is
   `n<protocol>.<core>`: the protocol a number raised by hand with any change to these messages
-  or to the checksum's definition (`NP_PROTO`, now 7), the core 12 hex digits of a hash, made
+  (`NP_PROTO`, now 7), the core 12 hex digits of a hash, made
   at build time with line ends left out, of the sources that decide what the machine does:
   `src/libxpeccy`, `src/ethread.cpp` (the frame loop, the tape traps' catch), `src/filer.cpp`
   (the file types, the host's SZX), and in `src/xcore` `npsync`, `npcard` (the Next's card in
@@ -315,7 +315,8 @@ parts the guest lacks.
   button still holds it. The SZX's records also set, for the session, the host's drives (40 or 80
   tracks, sides, an empty one's write protection), cards' lock switches, IDE LBA and DMA, and General
   Sound's reset with the machine; the guest's own come back at the end, a drive's once the host's
-  disk is out of it. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
+  disk is out of it. A card of the guest's own whose lock is on is not written meanwhile, whatever the
+  host's says: the machine is answered as the host's. The extras: `[n varint]{[name][must][length varint][bytes]}`, 64 at most,
   for what later builds add. A side passes over a name it does not know, but with must 1 it
   leaves the session and says that the host's Xpeccy+ is newer. One is sent: `cyls` `[4]`, each
   drive's cylinders as a file of its disk has them, 0 with no disk in (the SZX's disk has the empty

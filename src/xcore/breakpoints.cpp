@@ -1030,7 +1030,7 @@ static void brk_stop_add(int why, const xBrkPoint* ptr, const xBrkHit* h) {
 // were asked on the state after the step before. One that stopped nothing is
 // stepped over (*skip), or the same check fires again and the machine stands still.
 // BRK_GO_DBG: open the debugger (flgBRK stays set); BRK_GO_CLOSE: the machine
-// asked to quit; BRK_GO: run on, as always on a netplay guest.
+// asked to quit, a netplay guest's too; BRK_GO: run on, as a guest does instead of BRK_GO_DBG.
 int brk_take_hits(Computer* comp, int* skip, bool conds) {
 	static std::vector<xBrkPoint*> pts;
 	static std::vector<int> seen;

@@ -382,19 +382,28 @@ int xstate_load(xState* st, Computer* comp) {
 }
 
 int xstate_go_back(xState* st, Computer* comp) {
-	struct {int insert, door, dwait, protect;} was[4];
+	struct {int insert, door, dwait, kind, own, ownKind;} was[4];
+	SDCard* card[3] = {comp->sdc, comp->div ? comp->div->card[0] : NULL, comp->div ? comp->div->card[1] : NULL};
+	int lock[3];
 	int i;
+	for (i = 0; i < 3; i++) lock[i] = card[i] ? card[i]->lock : 0;
 	for (i = 0; comp->dif && (i < 4); i++) {
 		Floppy* flp = comp->dif->flp[i];
 		was[i].insert = flp->insert;
 		was[i].door = flp->door;
 		was[i].dwait = flp->dwait;
-		was[i].protect = flp->protect;
+		was[i].kind = (flp->trk80 ? FLP_80 : 0) | (flp->doubleSide ? FLP_DS : 0) | (flp->protect ? FLP_RO : 0);
+		was[i].own = flp->own;
+		was[i].ownKind = flp->ownKind;
 	}
 	if (!xstate_load(st, comp)) return 0;
+	for (i = 0; i < 3; i++)
+		if (card[i]) card[i]->lock = lock[i];
 	for (i = 0; comp->dif && (i < 4); i++) {
 		Floppy* flp = comp->dif->flp[i];
-		flp->protect = was[i].protect;
+		flp_set_kind(flp, was[i].kind);
+		flp->own = was[i].own;
+		flp->ownKind = was[i].ownKind;
 		if (flp->insert == was[i].insert) continue;
 		flp->insert = was[i].insert;
 		flp->door = was[i].door;

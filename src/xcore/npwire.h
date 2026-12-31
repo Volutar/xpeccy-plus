@@ -15,9 +15,9 @@
 #define NPW_SLOTS	4		// = NP_SLOTS (npinput.h)
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
-// The messages' format and the checksum's rules, raised by hand with any change to them. Not
-// for a new field of a machine's own: np_print() has builds refuse each other on that machine
-// alone. Nor for a new message, or a named extra at a STATE's end (npwExtra)
+// The messages' format, raised by hand with any change to it. Not for a new field of a
+// machine's own or the checksum's rules (NP_SUM_VER, szx_ext.c): np_print() has builds refuse
+// each other by those. Nor for a new message, or a named extra at a STATE's end (npwExtra)
 #define NP_PROTO	7
 
 enum {

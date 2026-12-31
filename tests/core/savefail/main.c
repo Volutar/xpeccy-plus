@@ -7,7 +7,8 @@
 //			then a save elsewhere, and one over the old file: whole, the medium saved
 //	file/*		the file itself: a name taken beside it, one held or locked by another program, a
 //			read-only one, a link, a long path. What a system has no way to try is said to stderr
-//	sector/*	a sector of an HDD and of an SD card image not taken: the machine is told
+//	sector/*	a sector of an HDD and of an SD card image not taken: the machine is told;
+//			a netplay guest's own protected card: accepted, and the image as it was
 //
 //	savefail-bench TMPDIR
 
@@ -360,6 +361,60 @@ static void windows_files(void) {
 }
 #endif
 
+// CMD24 as a program sends it, by either engine: the card's data response
+static int card_write(SDCard* sdc, unsigned lba, int byte) {
+	int res = 0xff;
+	unsigned char out[6 + 3 + 1 + 512 + 2];
+	memset(out, 0xff, sizeof(out));
+	out[0] = 0x58;
+	for (int i = 0; i < 4; i++) out[1 + i] = (lba >> (24 - 8 * i)) & 0xff;
+	out[9] = 0xfe;
+	memset(out + 10, byte, 512);
+	for (int i = 0; sdc->spec && (i < 10000) && (sdc_xfer(sdc, 0xff) != 0xff); i++);	// busy with the last one
+	for (int i = 0; i < (int)sizeof(out); i++) {
+		if (sdc->spec) sdc_xfer(sdc, out[i]);
+		else sdcWrite(sdc, out[i]);
+		if (!sdc->spec && (i == 6)) sdcRead(sdc);	// R1
+	}
+	for (int i = 0; (i < 8) && (res == 0xff); i++) res = sdc->spec ? sdc_xfer(sdc, 0xff) : (sdcRead(sdc) & 0xff);
+	return res & 0x0f;
+}
+
+static int image_byte(const char* img, long at) {
+	FILE* f = fopen(img, "rb");
+	if (!f) return -1;
+	fseek(f, at, SEEK_SET);
+	int res = fgetc(f);
+	fclose(f);
+	return res;
+}
+
+static void sealed(const char* img) {
+	SDCard* card[2] = {sdcCreate(), sdc_create_spec()};
+	for (int i = 0; i < 2; i++) {
+		SDCard* sdc = card[i];
+		const char* nam = i ? "a spec card" : "a card";
+		char text[80];
+		sdcSetImage(sdc, img);
+		sdc->on = 1;
+		sdc->cs = 0;
+		sdc->idle = 0;
+		sdc->sdhc = 1;
+		sdc->spimode = 1;
+		sdc->lock = 1;
+		snprintf(text, sizeof(text), "%s, its lock on: refused", nam);
+		check(text, (card_write(sdc, 7 + i, 0x11) == 0x0d) && !image_byte(img, (7 + i) * 512));
+		sdc->lock = 0;
+		sdc->sealed = 1;
+		snprintf(text, sizeof(text), "%s under a host's lock: accepted, not written", nam);
+		check(text, (card_write(sdc, 7 + i, 0x22) == 0x05) && !image_byte(img, (7 + i) * 512));
+		sdc->sealed = 0;
+		snprintf(text, sizeof(text), "%s, the session over: written", nam);
+		check(text, (card_write(sdc, 7 + i, 0x33) == 0x05) && (image_byte(img, (7 + i) * 512) == 0x33));
+		sdcDestroy(sdc);
+	}
+}
+
 static void sectors(void) {
 	char img[4096];
 	unsigned char* zero = calloc(1, 1 << 20);
@@ -387,6 +442,7 @@ static void sectors(void) {
 	snprintf(img, sizeof(img), "%s/sd.img", dir);
 	fout_put(img, zero, 1 << 20, 0);
 	free(zero);
+	sealed(img);
 	SDCard* sdc = comp->sdc;
 	sdcSetImage(sdc, img);
 	sdc->addr = 5;

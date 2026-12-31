@@ -216,6 +216,8 @@
   another disk in: the user's own: ok
   the host's disk out: the user's own: ok
   over with no disk in: the user's own: ok
+  gone back to a state from then: the drive the user's own: ok
+  ...and the card's lock: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

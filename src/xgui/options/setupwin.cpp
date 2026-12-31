@@ -3858,12 +3858,14 @@ void SetupWin::cfgLoaded() {
 }
 
 void SetupWin::cfgImport() {
+	if (np_sync_refuse()) return;
 	QString path = QFileDialog::getOpenFileName(this, tr("Import settings"),
 		QString::fromLocal8Bit(conf.path.confDir.c_str()) + SLASH CFG_NAME,
 		tr(CFG_FILTER));
 	if (path.isEmpty()) return;
 	if (!areSure("Load the settings from this file?\n"
 		"All your settings are replaced, this machine included.")) return;
+	if (np_sync_refuse()) return;		// a join may end while it asks
 	if (!xconf_import(path)) {
 		shitHappens("Could not read the settings file");
 		return;
@@ -3872,7 +3874,9 @@ void SetupWin::cfgImport() {
 }
 
 void SetupWin::cfgReset() {
+	if (np_sync_refuse()) return;
 	if (!areSure("Reset to the emulator's default settings?\nYour own machines are kept.")) return;
+	if (np_sync_refuse()) return;
 	if (!xconf_reset()) {
 		shitHappens("Could not read the settings");
 		return;

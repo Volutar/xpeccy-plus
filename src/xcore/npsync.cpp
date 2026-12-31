@@ -2889,6 +2889,9 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		for (int i = 0; i < 4; i++) flp_own_keep(comp->dif->flp[i]);
 		npL.keptLock[0] = xm_next_user_lock();	// not that of a card in for the user's
 		for (int i = 0; i < 2; i++) npL.keptLock[i + 1] = comp->div->card[i]->lock;
+		// the host's lock comes with its STATE, the cards stay this side's
+		comp->sdc->sealed = npL.keptLock[0];
+		for (int i = 0; i < 2; i++) comp->div->card[i]->sealed = npL.keptLock[i + 1];
 		npL.kept = 1;
 	}
 	npl_tape_set(comp, st.tape, st.speed);
@@ -3214,6 +3217,8 @@ void np_sync_end(Computer* comp) {
 		}
 		for (int i = 0; i < 4; i++) flp_own_end(comp->dif->flp[i]);
 		xm_next_user_lock_set(npL.keptLock[0]);
+		comp->sdc->sealed = 0;
+		for (int i = 0; i < 2; i++) comp->div->card[i]->sealed = 0;
 		for (int i = 0; i < 2; i++)
 			if (!comp->div->card[i]->mem) sdcSetLock(comp->div->card[i], npL.keptLock[i + 1]);
 		rewind_clear();		// its states are the session's machine, the host's drives' LBA too

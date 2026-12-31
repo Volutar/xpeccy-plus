@@ -58,10 +58,12 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   tsuline   tsuline-bench: what TSConf's sprites and tiles have time for in a line, over random lines -
             the sums of the dots the original Verilog puts out (core/tsuline/README.md)
   savefail  savefail-bench: the savers on a file that takes no bytes - the error, the disk or tape
-            still changed, the old file whole, nothing left beside; HDD and SD sectors not taken
+            still changed, the old file whole, nothing left beside; HDD and SD sectors not taken;
+            a netplay guest's own protected card not written
   tdboot    tdboot-bench: a TR-DOS disk with no boot - its only program or the boot file starts, what
             else is typed ends as before, the file is shown for one load, the disk stays as it is;
-            a session with the host's file, a snapshot from the middle of a boot's load
+            a session with the host's file, a snapshot from the middle of a boot's load; what
+            netplay's checksum is made of, a guest's drives and card locks its own after a session
   thread    thread-bench: xStdThread - every thread runs once, also when it ends before detach();
             and no std::thread, std::async, CreateThread or _beginthread is started in src/
             (src/xcore/xthread.h says why)
