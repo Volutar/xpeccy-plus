@@ -167,6 +167,8 @@ before that point is upstream's history and is not repeated here.
     machine.
   - Floppy drives or an SD card's write protection set differently from the host's no longer cause
     endless resyncs.
+  - Your own SD card with **Write Protect** on is no longer written to when the host's card is not
+    protected. This happened on TSConf.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
