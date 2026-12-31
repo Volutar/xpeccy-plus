@@ -991,7 +991,7 @@ DebugWin::DebugWin(QWidget* par):QMainWindow(par) {
 	// restoreState refuses a state whose version differs, and leaves docks it
 	// finds no entry for wherever they happen to be - which is how an old file
 	// scatters the new panels. Refused or damaged: fall back to the default.
-	QString path = conf.path.confDir.c_str();
+	QString path = QString::fromLocal8Bit(conf.path.confDir.c_str());
 	path.append("/debuga.layout");
 	QFile file(path);
 	if (file.open(QFile::ReadOnly)) {
@@ -1012,7 +1012,7 @@ DebugWin::~DebugWin() {
 	// user left (see hideEvent), so take the kept one
 	QByteArray state = isVisible() ? saveState(DBG_LAYOUT_VERSION) : dockLayout;
 	if (state.isEmpty()) state = saveState(DBG_LAYOUT_VERSION);
-	QString path = conf.path.confDir.c_str();
+	QString path = QString::fromLocal8Bit(conf.path.confDir.c_str());
 	path.append("/debuga.layout");
 	conf_put(path, state);
 	dumpwin->deleteLater();

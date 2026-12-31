@@ -135,7 +135,7 @@ std::string conf_dir(const char* confdir) {
 	// whole, as the usual one is: a ROM found under a relative one was looked for in it twice over
 	if (confdir) {
 		const QString dir = QDir::fromNativeSeparators(QString::fromLocal8Bit(confdir));
-		return QDir::toNativeSeparators(QDir::cleanPath(QDir::current().absoluteFilePath(dir))).toLocal8Bit().constData();
+		return QDir::toNativeSeparators(QDir::cleanPath(QFileInfo(dir).absoluteFilePath())).toLocal8Bit().constData();
 	}
 #if defined(__WIN32)
 	// beside the exe, not argv[0]: that is what was typed, a bare name from a console
