@@ -387,8 +387,9 @@ bool DebugWin::stop() {
 	Computer* comp = conf.zx;
 	if (!ui_asm.cbAccT->isChecked())
 		tCount = comp->tickCount;	// before compExec to add current opcode T
-	// DeZog holds the machine: closing the window leaves it where DeZog shows it
-	if (comp->flgDBG && !pause_has(PR_DEZOG)) {
+	// DeZog holds the machine: closing the window leaves it where DeZog shows it. A netplay
+	// guest's is the host's, no instruction of this side's own on it
+	if (comp->flgDBG && !pause_has(PR_DEZOG) && !np_sync_guest()) {
 		// one opcode, and the scope has to hear it too or the wave has a notch
 		// in it at every resume
 		int tm;

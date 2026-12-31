@@ -219,8 +219,9 @@ int flp_last_cyl(Floppy* flp) {
 	return wide ? (wide - 1) : (flp->trk80 ? 86 : 43);
 }
 
-// The readers lay out empty tracks past the disk's own cylinders (a TRD's 84), no file's
-// business, but the head gets there: a disk without them reads and writes otherwise
+// What a netplay guest needs of the disk: flp_save_cyls(), and as far as the head goes the empty
+// tracks a reader laid out past them (a TRD's 84). A file has no use for those, but without them
+// the disk reads and writes otherwise
 int flp_live_cyls(Floppy* flp) {
 	int res = flp_save_cyls(flp);
 	for (int c = flp_last_cyl(flp); c >= res; c--) {
@@ -500,7 +501,7 @@ static int boot_near(Floppy* flp, const unsigned char* data, int secs) {
 	t->rawlen = 0;
 	for (int i = 0; i < secs; i++) {
 		int pos = t->map[10 + i];
-		if (!pos || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02)) return 0;
+		if ((pos < 4) || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02)) return 0;
 		// of 256 bytes: the CRC is next, by its field or, in an HFE with none for it, by its value
 		if (((t->field[pos + 256] & 0x0f) != 0x04)
 				&& (getCrc(t->byte + pos - 4, 260) != ((t->byte[pos + 256] << 8) | t->byte[pos + 257]))) return 0;

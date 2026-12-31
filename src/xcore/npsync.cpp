@@ -585,7 +585,7 @@ static void npe_keep(Computer* comp, int f) {
 		if (npE.picHash == 2) {
 			// the rest is what the buffer held before: a guest's was blacked by its machine switch
 			const int x1 = std::min(vid->drb.x, vid->vend.x), y1 = std::min(vid->drb.y, vid->vend.y);
-			for (int y = vid->dlt.y; y < y1; y++)
+			for (int y = vid->dlt.y; (x1 > vid->dlt.x) && (y < y1); y++)
 				h = x_mix64(h, bufimg + y * bytesPerLine + vid->dlt.x * 8, (x1 - vid->dlt.x) * 8);
 		} else {
 			for (int y = 0; y < vid->full.y; y++)
@@ -1092,6 +1092,9 @@ static struct {
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
 	int keptLba[2], keptDma[2];	// ...and its IDE drives' LBA and DMA (master, slave): a STATE sets the host's (DMA: no setting puts it back)
+	int kept80[4], keptSides[4], keptProtect[4];	// ...its floppy drives
+	int keptGsReset;		// ...General Sound's reset with the machine
+	int keptLock[3];		// ...its cards' lock switches: the SD card's, the divMMC's two
 	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
 	std::atomic<int> holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
 	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
@@ -2878,11 +2881,20 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		npL.keptFlash = conf.tape.flash;
 		npL.keptEdge = conf.tape.edge;
 		npL.keptFdc = fdcFlag & FDC_FAST;
+		npL.keptGsReset = comp->gs->reset;
 		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
 		for (int i = 0; i < 2; i++) {
 			npL.keptLba[i] = ata[i]->hasLBA;
 			npL.keptDma[i] = ata[i]->hasDMA;
 		}
+		for (int i = 0; i < 4; i++) {
+			const Floppy* flp = comp->dif->flp[i];
+			npL.kept80[i] = flp->trk80;
+			npL.keptSides[i] = flp->doubleSide;
+			npL.keptProtect[i] = flp->protect;
+		}
+		const SDCard* card[3] = {comp->sdc, comp->div->card[0], comp->div->card[1]};
+		for (int i = 0; i < 3; i++) npL.keptLock[i] = card[i]->lock;
 		npL.kept = 1;
 	}
 	npl_tape_set(comp, st.tape, st.speed);
@@ -3101,8 +3113,15 @@ bool np_sync_own(npOwnConf* own) {
 	own->flash = npL.keptFlash;
 	own->edge = npL.keptEdge;
 	own->fdcFast = npL.keptFdc ? 1 : 0;
+	own->gsReset = npL.keptGsReset;
 	own->lba[0] = npL.keptLba[0];
 	own->lba[1] = npL.keptLba[1];
+	for (int i = 0; i < 4; i++) {
+		own->trk80[i] = npL.kept80[i];
+		own->doubleSide[i] = npL.keptSides[i];
+		own->protect[i] = npL.keptProtect[i];
+	}
+	for (int i = 0; i < 3; i++) own->lock[i] = npL.keptLock[i];
 	return true;
 }
 
@@ -3198,11 +3217,21 @@ void np_sync_end(Computer* comp) {
 		}
 		comp->turboStep = npL.keptTurbo;
 		setFlagBit(npL.keptFdc, &fdcFlag, FDC_FAST);
+		comp->gs->reset = npL.keptGsReset;
 		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
 		for (int i = 0; i < 2; i++) {
 			ata[i]->hasLBA = npL.keptLba[i];
 			ata[i]->hasDMA = npL.keptDma[i];
 		}
+		for (int i = 0; i < 4; i++) {
+			Floppy* flp = comp->dif->flp[i];
+			flp->trk80 = npL.kept80[i];
+			flp->doubleSide = npL.keptSides[i];
+			flp->protect = npL.keptProtect[i];
+		}
+		SDCard* card[3] = {comp->sdc, comp->div->card[0], comp->div->card[1]};
+		for (int i = 0; i < 3; i++)
+			if (!card[i]->mem) sdcSetLock(card[i], npL.keptLock[i]);	// not on the host's card, still in the slot
 		rewind_clear();		// its states are the session's machine, the host's drives' LBA too
 		npL.kept = 0;
 	}

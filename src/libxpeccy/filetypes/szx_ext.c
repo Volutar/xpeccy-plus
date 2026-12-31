@@ -79,10 +79,14 @@ static int fld_get(void* base, const szxField* tab, const unsigned char* p, size
 	return got;
 }
 
+static int ext_raw_ver(unsigned id);
+
 static void rec_begin(szxBuf* b, unsigned id, size_t* mark) {
 	if (ext_print) {
+		const int ver = ext_raw_ver(id);
 		ext_print_id = id;
 		*ext_print = x_mix64(*ext_print, &id, 4);
+		if (ver) *ext_print = x_mix64(*ext_print, &ver, 4);
 	}
 	sb_dword(b, id);
 	*mark = b->len;
@@ -1328,6 +1332,12 @@ static const struct {
 	{XR_CHIP + (2u << 24), "bits", sum_chip_stale, 0, 0},
 	{XR_CHIP + (3u << 24), "bits", sum_chip_stale, 0, 0},
 	// the Debugger's list of TSConf's DMAs: each start is tickTotal, the process's count
+	// the Debugger's flags: a hit, a step, what of its breakpoints there is to look for, the heat map
+	{XR_COMP, "sysflag", NULL, 0, 2},
+	{XR_COMP, "sysflag", NULL, 10, 1},
+	{XR_COMP, "sysflag", NULL, 16, 2},
+	{XR_COMP, "sysflag", NULL, 20, 2},
+	{XR_COMP, "sysflag", NULL, 23, 1},
 	{XR_COMP, "tsconf", NULL, offsetof(Computer, tsconf.dmalog) - offsetof(Computer, tsconf), sizeof(((Computer*)0)->tsconf.dmalog)},
 	// the Z80's F, a copy of flags[] made when someone reads AF (the Debugger, on one side)
 	{XR_CPU, "regs", NULL, offsetof(xreg32, l), 1},
@@ -1347,6 +1357,18 @@ static const struct {
 	{XR_NEXT, "copT", NULL, 0, sizeof(((xNextState*)0)->copT)},
 	{0, NULL, NULL, 0, 0}
 };
+
+// A record of bytes with no names: the print sees its length alone, so a change of what they
+// mean raises its number here. 0: a record of fields
+static int ext_raw_ver(unsigned id) {
+	switch (id) {
+		case XR_RAMS: case XR_MAP: case XR_RAY:
+		case XR_TS:		// the chip after the fields
+		case XR_FDCP: case XR_FDCI: case XR_TRDB:
+			return 1;
+	}
+	return (xr_slot(id, XR_FM, 4) >= 0) ? 1 : 0;
+}
 
 // a field's name and size into the print, and what of it the sum leaves out
 static void ext_print_field(const szxField* f) {
@@ -1892,12 +1914,19 @@ static void ext_fdc(Computer* comp, const unsigned char* p, size_t n) {
 		fdc->flp = fdc->flop[comp->dif->sys & 3];
 }
 
+int szx_ext_session = 0;
+
 // carried: the disk in it came out of the file, so it is unsaved where the
 // one saved was
 static void ext_flp(Floppy* flp, const unsigned char* p, size_t n, int carried) {
 	Floppy* t = (Floppy*)ext_take_head(flp, offsetof(Floppy, path), fld_flp, p, n);
 	if (!t) return;
 	if (carried) flp->changed = t->changed;
+	if (szx_ext_session) {		// a session's STATE: the host's drive, and the tab of one with no disk in
+		flp->trk80 = t->trk80;
+		flp->doubleSide = t->doubleSide;
+		if (!flp->insert) flp->protect = t->protect;
+	}
 	flp->motor = t->motor;
 	flp->virt = t->virt;
 	flp->door = t->door;
@@ -1924,8 +1953,6 @@ static void ext_sdc_check(SDCard* c) {
 	if ((c->out.len < 0) || (c->out.len > (int)sizeof(c->out.data)) || (c->out.pos < 0) || (c->out.pos > c->out.len))
 		c->out.pos = c->out.len = 0;
 }
-
-int szx_ext_session = 0;
 
 static void ext_ata(ATADev* ata, const unsigned char* p, size_t n) {
 	if (!ata) return;
@@ -2221,7 +2248,7 @@ int szx_ext_load(Computer* comp, const unsigned char* ext, size_t len) {
 						card->vfat = keep.vfat;
 						card->capacity = keep.capacity;
 						card->maxlba = keep.maxlba;
-						card->lock = keep.lock;
+						if (!szx_ext_session) card->lock = keep.lock;
 						card->sdhc = keep.sdhc;
 						card->spec = 1;
 						ext_sdc_check(card);

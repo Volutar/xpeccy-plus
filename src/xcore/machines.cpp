@@ -1899,7 +1899,9 @@ static std::string xm_next_user_card() {
 static int xm_next_user_lock() {
 	Computer* comp = conf.zx;
 	if (xm_next_none_in()) return noneLock;
-	return xm_next_launch_in() ? launchLock : comp->sdc->lock;
+	if (xm_next_launch_in()) return launchLock;
+	npOwnConf own;		// a guest's, not the host's it has for the session
+	return np_sync_own(&own) ? own.lock[0] : comp->sdc->lock;
 }
 
 bool xm_next_launch(const QString& what, const QString& base, const QString& sub, const QString& subName, const QString* only, int* entries,
@@ -2338,7 +2340,7 @@ bool xm_borrow_find(const std::string& sig, const std::string& hints, std::strin
 		return false;
 	}
 	if (!lack.key.empty()) {
-		if (why) *why = "your Xpeccy+ does not know its setting " + sig_val_words(lack.key) + " = " + sig_val_words(lack.val);
+		if (why) *why = "your Xpeccy+ does not support its setting " + sig_val_words(lack.key) + " = " + sig_val_words(lack.val);
 		return false;
 	}
 	// the drives as this player hears them (no part of the signature): its own machine of that
@@ -2710,6 +2712,8 @@ bool xm_pad_joy() {
 static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 	xMachine m;
 	mac_defaults(m);
+	const xMachine blank = m;
+	xMachine one;
 	QList<xMacLine> res;
 	for (const xMacLine& ln : lines) {
 		if ((ln.sect == "input") && (ln.name == "joy")) {
@@ -2725,8 +2729,7 @@ static QList<xMacLine> mac_sig_resolve(const QList<xMacLine>& lines) {
 			continue;
 		} else {
 			macLack lack;
-			xMachine one;
-			mac_defaults(one);
+			one = blank;
 			macLackTo = &lack;
 			mac_apply(one, QList<xMacLine>() << ln);
 			macLackTo = nullptr;
@@ -3014,16 +3017,23 @@ void xm_save_media(FILE* file) {
 	auto skip = [comp](int slot) {return media_not_ours(comp, slot) || media_nameless(comp, slot);};
 	const char* tape = skip(4) ? NULL : comp->tape->path;
 	fprintf(file, "tape = %s\n", tape ? tape : "");
+	// a guest's own drives, LBA and locks, not the host's it has for the session
+	npOwnConf own;
+	const bool guest = np_sync_own(&own);
 	for (int i = 0; i < 4; i++) {
 		std::string disk = getDiskString(comp->dif->flp[i]);
+		if (guest) {
+			disk[0] = own.trk80[i] ? '8' : '4';
+			disk[2] = own.doubleSide[i] ? 'D' : 'S';
+			disk[3] = own.protect[i] ? 'R' : 'W';
+		}
 		if (skip(i)) disk.resize(4);		// the drive, no disk
 		fprintf(file, "disk.%c = %s\n", 'A' + i, disk.c_str());
 	}
-	// a guest's own LBA, not the host's it has for the session
-	npOwnConf own;
-	if (!np_sync_own(&own)) {
+	if (!guest) {
 		own.lba[0] = comp->ide->master->hasLBA;
 		own.lba[1] = comp->ide->slave->hasLBA;
+		for (int i = 0; i < 2; i++) own.lock[i + 1] = comp->div->card[i]->lock;
 	}
 	fprintf(file, "hdd.master.type = %i\n", comp->ide->master->type);
 	fprintf(file, "hdd.master.lba = %s\n", YESNO(own.lba[0]));
@@ -3041,7 +3051,7 @@ void xm_save_media(FILE* file) {
 	for (int i = 0; i < 2; i++) {
 		SDCard* card = comp->div->card[i];
 		fprintf(file, "divmmc.card%d = %s\n", i + 1, card->image ? card->image : "");
-		fprintf(file, "divmmc.card%d.lock = %s\n", i + 1, YESNO(card->lock));
+		fprintf(file, "divmmc.card%d.lock = %s\n", i + 1, YESNO(own.lock[i + 1]));
 	}
 	fprintf(file, "cartrige = %s\n", comp->slot->path ? comp->slot->path : "");
 }

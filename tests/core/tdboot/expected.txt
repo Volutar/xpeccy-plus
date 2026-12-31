@@ -197,7 +197,15 @@
     the sums alike: ok
     both start it: ok
   the fields' print, a boot or none: ok
-    another disk interface's: ok
+== print
+  48K, nothing fitted: one print: ok
+  Pentagon, TurboSound FM, NeoGS: one print: ok
+  +3: in a Format: ok
+  +3: one print: ok
+  TSConf: one print: ok
+  Next: one print: ok
+  Next KS3: one print: ok
+  another disk interface, another print: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

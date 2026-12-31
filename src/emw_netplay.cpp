@@ -386,8 +386,8 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		};
 		const std::string later = ok ? npw_extras_lack(st.extras) : std::string();
 		if (!later.empty()) {
-			netLeaveSaying(QString("Left the session. The host's Xpeccy+ is newer and sends what yours does not know (%0). Update Xpeccy+")
-				.arg(QString::fromStdString(later)));
+			xlog(XLG_NET, XLL_WARN, "netplay: the host's machine needs \"%s\", which this build does not know", later.c_str());
+			netLeaveSaying("Left the session. The host's Xpeccy+ is newer and uses something yours does not support. Update Xpeccy+");
 			return;
 		}
 		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
@@ -507,6 +507,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netOwnMac.clear();
 			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
+			if (pause_has(PR_DEBUG)) emit s_debug_off();	// open since before the join: it holds the machine
 			// in a game again: a link lost before it is over
 			netStateTaken();
 		} else if (lack > 0) {

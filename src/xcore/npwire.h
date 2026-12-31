@@ -105,8 +105,9 @@ struct npwGet {
 	std::string str();
 };
 
-// A STATE's end: [n varint]{[name][must][bytes]}, what later builds add to it. A side passes over
-// one it does not know, but with must set it cannot run the machine without it
+// A STATE's end: [n varint]{[name][must][bytes]}, what is added to it with no raise: "cyls", and
+// what later builds send. A side passes over one it does not know, but with must set it cannot run
+// the machine without it
 struct npwExtra {
 	std::string name;
 	bool must = false;
@@ -115,7 +116,7 @@ struct npwExtra {
 #define NPW_EXTRAS_MAX	64
 void npw_extras_put(npwPut& o, const std::vector<npwExtra>& list);
 bool npw_extras_get(npwGet& g, std::vector<npwExtra>* list);	// false: broken
-// the first with must that this build does not know, its name to be shown; empty: none
+// the first with must (this build sends and knows none such), its name for the log; empty: none
 std::string npw_extras_lack(const std::vector<npwExtra>& list);
 
 struct npwRecord {

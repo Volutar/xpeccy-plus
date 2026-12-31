@@ -182,7 +182,7 @@ struct npSyncState {
 	npcManifest cardMap;		// ...NPC_CARD: its parts, which came before it as serial
 	uint32_t cardSerial = 0;
 	uint32_t cardParts = 0;		// ...NPC_BIG: its non-empty parts, 0 an image file over the limit
-	std::vector<npwExtra> extras;	// what a later build says besides
+	std::vector<npwExtra> extras;	// the named ones: npwExtra
 	size_t size = 0;		// the message's bytes
 };
 // what the running machine's checksum is made of (np_print), under the emulation's lock
@@ -221,6 +221,9 @@ struct npOwnConf {
 	int speed = 100;		// the tape's
 	int fdcFast = 0;
 	int lba[2] = {0, 0};		// the IDE master's and slave's
+	int trk80[4] = {}, doubleSide[4] = {}, protect[4] = {};	// the floppy drives
+	int gsReset = 0;		// General Sound reset with the machine
+	int lock[3] = {};		// the lock switches: the SD card's, the divMMC's two
 };
 bool np_sync_own(npOwnConf*);
 // between the emulation's cycles (held): true while the machine must wait for records

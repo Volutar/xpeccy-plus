@@ -115,10 +115,16 @@ static int tdb_sectors(const unsigned char* buf, int len) {
 	return (len > HOB_HEAD_SIZE + (secs - 1) * 256) ? secs : 0;
 }
 
+static int tdb_read_builtin(unsigned char* buf) {
+	memset(buf, 0, TDB_FILE_MAX);
+	memcpy(buf, tdb_own, tdb_ownLen);
+	return tdb_sectors(buf, tdb_ownLen);
+}
+
 // this side's own, whatever a session has
 static int tdb_read_own(unsigned char* buf) {
-	memset(buf, 0, TDB_FILE_MAX);
 	if (tdb_path) {
+		memset(buf, 0, TDB_FILE_MAX);
 		FILE* file = x_open_plain(tdb_path);
 		int secs = 0;
 		if (file) {
@@ -127,10 +133,8 @@ static int tdb_read_own(unsigned char* buf) {
 		}
 		if (secs) return secs;
 		if (!x_runahead) xlog(XLG_FILE, XLL_WARN, "boot file %s: no BASIC program in Hobeta of 1-%i sectors", tdb_path, TDB_MAX_SECS);
-		memset(buf, 0, TDB_FILE_MAX);
 	}
-	memcpy(buf, tdb_own, tdb_ownLen);
-	return tdb_sectors(buf, tdb_ownLen);
+	return tdb_read_builtin(buf);
 }
 
 static int tdb_read(unsigned char* buf) {
@@ -138,10 +142,13 @@ static int tdb_read(unsigned char* buf) {
 	memset(buf, 0, TDB_FILE_MAX);
 	memcpy(buf, tdb_ses, tdb_sesLen);
 	int secs = tdb_sectors(buf, tdb_sesLen);
-	if (secs) return secs;
-	memset(buf, 0, TDB_FILE_MAX);
-	memcpy(buf, tdb_own, tdb_ownLen);
-	return tdb_sectors(buf, tdb_ownLen);
+	return secs ? secs : tdb_read_builtin(buf);
+}
+
+// this side's own file as a session has it: its length, 0 with none
+static int tdb_own_file(unsigned char* buf) {
+	int secs = tdb_read_own(buf);
+	return secs ? HOB_HEAD_SIZE + secs * 256 : 0;
 }
 
 void tdb_session_set(int kind, const unsigned char* data, int len) {
@@ -158,14 +165,13 @@ int tdb_session_get(const unsigned char** data, int* len) {
 
 void tdb_session_own(void) {
 	unsigned char buf[TDB_FILE_MAX];
-	int secs = tdb_read_own(buf);
-	tdb_session_set(tdb_kind, buf, secs ? HOB_HEAD_SIZE + secs * 256 : 0);
+	int len = tdb_own_file(buf);
+	tdb_session_set(tdb_kind, buf, len);
 }
 
 int tdb_session_stale(void) {
 	unsigned char buf[TDB_FILE_MAX];
-	int secs = tdb_read_own(buf);
-	int len = secs ? HOB_HEAD_SIZE + secs * 256 : 0;
+	int len = tdb_own_file(buf);
 	return (tdb_kind != tdb_sesKind) || (len != tdb_sesLen) || memcmp(buf, tdb_ses, len);
 }
 

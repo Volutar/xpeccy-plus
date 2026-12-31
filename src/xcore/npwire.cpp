@@ -68,7 +68,7 @@ bool npw_extras_get(npwGet& g, std::vector<npwExtra>* list) {
 
 std::string npw_extras_lack(const std::vector<npwExtra>& list) {
 	for (const npwExtra& e : list) {
-		if (!e.must) continue;		// this build knows none
+		if (!e.must) continue;		// this build knows none that has it
 		std::string name;
 		for (char c : e.name.substr(0, 40)) name += ((c >= 0x20) && (c < 0x7f)) ? c : '?';
 		return name.empty() ? "?" : name;

@@ -11,6 +11,7 @@
 //	menu	the machine held for the file menu, what is picked in it, a snapshot made meanwhile
 //	session	the host's kind and file on every side, the menu as the file; a snapshot from the middle of
 //		a boot's load goes on as the machine it was taken of, and has its checksum
+//	print	what the checksum is made of, on six machines: one number whatever the machine does
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -955,7 +956,6 @@ static void session(void) {
 	tdb_session_set(TDB_FILE, NULL, 0);
 	midboot("a file on track 0", 7, 7);
 	midboot("a file past the image", 12, 12);
-	// what the sum is made of: the same whatever the machine does
 	Computer* comp = machine();
 	unsigned long long p = np_print(comp);
 	same_programs(comp);
@@ -965,10 +965,97 @@ static void session(void) {
 	compExec(comp);
 	same = same && (np_print(comp) == p);
 	check("the fields' print, a boot or none", same);
-	difSetHW(comp->dif, DIF_P3DOS);
-	check("  another disk interface's", np_print(comp) != p);
 	compDestroy(comp);
 	make_boot(7, 7, BOOT);
+}
+
+// What the sum is made of (np_print): the same whatever the machine does. A wrong one refuses
+// two equal builds
+static void prints(void) {
+	static const struct {
+		const char* name;
+		const char* hw;
+		int mem, dif, chip, neogs;
+	} macs[] = {
+		{"48K, nothing fitted", "ZX48", MEM_48K, DIF_NONE, SND_NONE, 0},
+		{"Pentagon, TurboSound FM, NeoGS", "Pentagon", MEM_128K, DIF_BDI, SND_YM2203, 1},
+		{"+3", "Plus3", MEM_128K, DIF_P3DOS, SND_AY, 0},
+		{"TSConf", "TSConf", MEM_4M, DIF_BDI, SND_YM, 1},
+		{"Next", "ZXNext", MEM_2M, DIF_NONE, SND_AY, 0},
+		{"Next KS3", "ZXNextKS3", MEM_4M, DIF_NONE, SND_AY, 0},
+	};
+	static unsigned char data[300];
+	unsigned long long of[sizeof(macs) / sizeof(macs[0])];
+	printf("== print\n");
+	for (int m = 0; m < (int)(sizeof(macs) / sizeof(macs[0])); m++) {
+		Computer* comp = compCreate();
+		char name[80];
+		snprintf(name, sizeof(name), "%s: the core", macs[m].name);
+		if (!compSetHardware(comp, macs[m].hw)) {
+			check(name, 0);
+			compDestroy(comp);
+			continue;
+		}
+		memSetSize(comp->mem, macs[m].mem, MEM_64K);
+		difSetHW(comp->dif, macs[m].dif);
+		aymChip* chips[2] = {comp->ts->chipA, comp->ts->chipB};
+		for (int i = 0; i < 2; i++) chip_set_type(chips[i], macs[m].chip);
+		if (macs[m].neogs) {
+			comp->gs->enable = 1;
+			gs_set_model(comp->gs, GS_NEOGS);
+		}
+		compReset(comp, RES_DEFAULT);
+		const unsigned long long p = of[m] = np_print(comp);
+		const char* moved = NULL;	// the first state with another print
+		#define STATE(what) do {if (!moved && (np_print(comp) != p)) moved = what;} while (0)
+		for (int f = 0; f < 5; f++) {
+			comp->flgFRM = 0;
+			for (int i = 0; (i < 200000) && !comp->flgFRM; i++) compExec(comp);
+		}
+		STATE("after frames");
+		tapAddFile(comp->tape, "DATA", 3, sizeof(data), 0x8000, 0x8000, data, 1);
+		tapPlay(comp->tape);
+		STATE("a tape plays");
+		tapEject(comp->tape);
+		STATE("the tape out");
+		tapRec(comp->tape);
+		STATE("a tape recorded");
+		tapStop(comp->tape);
+		tapEject(comp->tape);
+		if (macs[m].dif != DIF_NONE) {
+			flp_insert(comp->dif->flp[0], NULL);
+			STATE("a disk in");
+			flp_eject(comp->dif->flp[0]);
+			STATE("the disk out");
+		}
+		if (macs[m].dif == DIF_P3DOS) {
+			// in a Format's step that takes the sectors: a record more, longer with each
+			FDC* fdc = comp->dif->fdc;
+			int id = 0;
+			do {
+				dif_plan_set(comp->dif, id);
+				fdc->pos = 3;
+				fdc->scnt = 9;
+			} while ((upd_format_ids(fdc) != 9) && (++id < 40));
+			check("+3: in a Format", id < 40);
+			STATE("a Format runs");
+		}
+		if (macs[m].neogs) {
+			comp->gs->dmaOn = 1;		// its DMA used: a record more
+			STATE("the NeoGS's DMA");
+		}
+		#undef STATE
+		snprintf(name, sizeof(name), "%s: one print%s%s", macs[m].name, moved ? ", another " : "", moved ? moved : "");
+		check(name, !moved);
+		for (int i = 0; i < m; i++)
+			if (of[i] == of[m]) check("  another machine's", 0);
+		compDestroy(comp);
+	}
+	Computer* comp = machine();
+	const unsigned long long p = np_print(comp);
+	difSetHW(comp->dif, DIF_P3DOS);
+	check("another disk interface, another print", np_print(comp) != p);
+	compDestroy(comp);
 }
 
 int main(int ac, char** av) {
@@ -1002,6 +1089,7 @@ int main(int ac, char** av) {
 	other();
 	hfe();
 	session();
+	prints();
 	same_disk();
 	return failures ? 1 : 0;
 }

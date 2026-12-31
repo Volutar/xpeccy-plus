@@ -381,6 +381,7 @@ bool saveConfig() {
 		own.flash = conf.tape.flash;
 		own.edge = conf.tape.edge;
 		own.fdcFast = (fdcFlag & FDC_FAST) ? 1 : 0;
+		own.gsReset = conf.zx->gs->reset;
 	}
 	fprintf(cfile, "fdcturbo = %s\n", YESNO(own.fdcFast));
 	fprintf(cfile, "folder.write = %s\n", YESNO(conf.fold.rw));
@@ -594,7 +595,7 @@ bool saveConfig() {
 	// psg.frq and psg.stereo belong to the machine now and are not written here
 	// any more; an older config still sets them, the once
 	fprintf(cfile, "separation = %i\n", conf.snd.sep);	// the GS's as well
-	fprintf(cfile, "gs.reset = %s\n", YESNO(conf.zx->gs->reset));
+	fprintf(cfile, "gs.reset = %s\n", YESNO(own.gsReset));
 	fprintf(cfile, "gs.stereo = %i\n", conf.zx->gs->stereo);
 	fprintf(cfile, "gs.neogs.rom = %s\n", conf.ngsFile.c_str());
 

@@ -41,12 +41,12 @@ extern int tdb_kind;
 extern int (*tdb_session)(void);
 
 void tdb_set_path(const char* path);				// a Hobeta file, read each time it is wanted
-void tdb_set_builtin(const unsigned char* data, int len);	// for a session, or a path that cannot be read
+void tdb_set_builtin(const unsigned char* data, int len);	// with no path set, or a file that cannot be read, a session's too
 // The session's kind (TDB_*, the host's as it has it) and file; TDB_FILE and none: the built-in one
 void tdb_session_set(int kind, const unsigned char* data, int len);
 int tdb_session_get(const unsigned char** data, int* len);	// the kind
 void tdb_session_own(void);					// the host's: this side's settings and file as they are now
-int tdb_session_stale(void);					// ...they are others by now
+int tdb_session_stale(void);					// this side's settings or file are others than the session's
 void tdb_loaded(Computer*);					// a snapshot put the drives back, a boot file shown in them too
 void tdb_fetch(Computer*, int adr);				// an opcode fetch on an M1T_TRDOS page
 

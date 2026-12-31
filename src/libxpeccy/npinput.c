@@ -808,7 +808,10 @@ void np_ext_parts(Computer* comp, const unsigned char* file, size_t len, npSumPa
 	free(to);
 }
 
+// raised with a change to what np_sum_walk() sums besides the records' fields, or how
+#define NP_SUM_VER	1
+
 unsigned long long np_print(Computer* comp) {
-	const int hold = NP_HOLD_VER;
-	return x_mix64(szx_ext_print(comp), (const unsigned char*)&hold, sizeof(hold));
+	const int ver[2] = {NP_HOLD_VER, NP_SUM_VER};
+	return x_mix64(szx_ext_print(comp), (const unsigned char*)ver, sizeof(ver));
 }
